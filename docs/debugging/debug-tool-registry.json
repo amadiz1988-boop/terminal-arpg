@@ -281,12 +281,13 @@
         "current-predecessor-inherited-asset-retirement",
         "APPLIED same-owner forward retirement: exact release, journal, stages, lease, fence, retained product and sealed component; KRM_RETIREMENT_PRODUCER enables readonly exact-input replay and negative transport cases",
         "accepted same-component retirement across authenticated Web overlays; actual f26/f29 readonly replay and hash-case equivalence",
+        "finalized private-add retirement: authenticated product/component, canonical retirement authorization, reintroduction rejection and unchanged legacy routing",
         "private-component-delta-binding",
         "native-product-test-only-checkout-binding"
       ],
-      "command": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "test": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "limits": "Bounded component fixtures; inherited helper isolates overlay transport and source gate mocks Git. Real current overlay and Native receipt checks remain required. No Production mutation or Browser proof."
+      "command": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "test": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "limits": "Current affected component matrix uses existing sourceModule and transport/schema fixtures with one own tiny temp <=64KiB and verified-parent finally cleanup. Actual finalized-web API and canonical retirement evidence were read separately; component PASS does not certify final receipts, private source schema, Native/APPLIED proof or full reader. No existing suite/build reruns, 80MB bundle expansion, Production mutation or Browser proof."
     },
     {
       "id": "hunt-config-hub",

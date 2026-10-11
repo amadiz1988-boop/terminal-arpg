@@ -104,6 +104,77 @@ function sourceModule(p,names,imports){
   return vm.runInNewContext(code+'\n;({'+names.join(',')+'});',{sameHash,...imports,process:{...process,argv:[]},console,Buffer,TextDecoder,URL},{filename:p});
 }
 
+test('finalized private-add retirement preserves authority and legacy routes',async t=>{
+ const parent=fs.realpathSync.native(os.tmpdir()),temp=fs.mkdtempSync(path.join(parent,'g124-finalized-retirement-'));
+ t.after(()=>{assert.equal(path.dirname(path.resolve(temp)).toLowerCase(),parent.toLowerCase());
+  assert.match(path.basename(temp),/^g124-finalized-retirement-/);fs.rmSync(temp,{recursive:true});
+  assert.equal(fs.existsSync(temp),false);console.log(JSON.stringify({FINALIZED_RETIREMENT_FIXTURE_CLEANED:temp}));});
+ const retired='public/ro/client/ui/original/login/t_login.jpg',authorization=identity.KRM.rollover.predecessor.web_overlays
+  .flatMap(o=>o.live_amendment?.removed||[]).find(r=>r.path===retired);
+ const row={relative_path:retired,sha256:authorization.predecessor_sha256.toLowerCase(),size:1};
+ const prior={relative_path:'public/ro/old.txt',sha256:'a'.repeat(64),size:1},assets=[prior,...Array.from({length:5},(_,i)=>
+  ({relative_path:'public/ro/new'+i+'.mp3',sha256:'b'.repeat(64),size:i+1}))];
+ const baseBytes=Buffer.from(json({assets:[row,prior]})),candidateBytes=Buffer.from(json({assets}));
+ fs.writeFileSync(path.join(temp,'manifest.json'),baseBytes);fs.writeFileSync(path.join(temp,'candidate.json'),candidateBytes);
+ assert.ok(baseBytes.length+candidateBytes.length<=65536);
+ const fixture=()=>{
+  const spec={terminal:'FINALIZED',transaction_id:'BASE',journal_revision:13,lease_id:'lease',journal_sha256:'a'.repeat(64),
+   bundle_sha256:'b'.repeat(64),final_receipt_sha256:'c'.repeat(64),release:{web_sha:'web',native_sha:'native',asset_sha:'old'},
+   web_overlays:[{transaction_id:'WEB',final_receipt_sha256:'e'.repeat(64)}]};
+  const d={kind:'NATIVE_SUCCESSOR',owner_task_id:'owner',digest:'f'.repeat(64),predecessor:{product:{deploy_id:'WEB',native_sha:'native',
+   receipt_sha256:'e'.repeat(64)},transaction:{transaction_id:'CTRL',status:'FAILED_CLOSED'}}};
+  const c={owner:'owner',binding:{release_manifest_digest:d.digest,predecessor:structuredClone(d.predecessor)},
+   assets:{git_sha:'new',manifest_path:'candidate.json',manifest_sha256:sha(candidateBytes),asset_tree_sha256:'a'.repeat(64),
+    components:{existing_runtime_release:{manifest_sha256:sha(baseBytes)}}},rollover:{evidence_closure:'ACCEPTED_BASELINE_V1',predecessor:spec}};
+  const files=assets.map(r=>({path:r.relative_path,sha256:r.sha256,size:r.size,source_class:'PRIVATE_ASSET_RELEASE'}));
+  const m={files:structuredClone(files),asset_manifest_sha256:c.assets.manifest_sha256,
+   private_asset_checkout_root:temp,private_asset_base_package_root:temp};
+  const w={fr:{asset_git_sha:'new'},m:{release_data:{kind:'WEB_PRIVATE_ADD'},asset_manifest_sha256:c.assets.manifest_sha256,files:structuredClone(files)},
+   b:{product:{transaction_id:'BASE',final_receipt:{sha256:spec.final_receipt_sha256}},release:structuredClone(spec.release),baseline:[files[0]]},
+   chain:{files:structuredClone(files)}};
+  const j={status:'FINALIZED',revision:13,lease:{lease_id:'lease'},final_receipt:{path:'final.json',sha256:spec.final_receipt_sha256}},
+   receipt={result:'PROMOTED',transaction_id:'BASE',bundle_sha256:spec.bundle_sha256,release:structuredClone(spec.release)},
+   policy={rollover:{predecessor:{web_overlays:[{live_amendment:{removed:[structuredClone(authorization)]}}]}}};
+  const f={c,d,m,w,j,receipt,policy,present:false,badBase:false,directCalls:0};
+  // Transport/schema fixtures isolate the new branch. Actual finalized receipts were separately read, never copied here.
+  f.gate=sourceModule('ops/ro-stack/krm-private-asset-gate.mjs',['verifyKrmFinalizedRetirementSources','retirementSources'],{
+   ...baseline,...material,...identity,...executorContract,...rolloverAdmission,path,spawnSync,fileURLToPath,KRM:policy,
+   fs:{...fs,existsSync:p=>p===baseline.boundedPath(temp,retired)?f.present:fs.existsSync(p),
+    readFileSync:(p,...args)=>f.badBase&&p===path.join(temp,'manifest.json')?Buffer.from('{}'):fs.readFileSync(p,...args)},
+   isPinnedKrmManifest:()=>true,validateManifest:()=>c.assets.asset_tree_sha256,validateReleaseData:x=>x,
+   readFinalizedWebProduct:()=>{f.directCalls++;return w;},verifyReference:(_root,r)=>{
+    if(r.path.endsWith('bundle.json'))throw Error('LEGACY_READER_ENTRY');
+    if(r.path.endsWith('journal.json'))return j;if(r.path==='final.json')return receipt;throw Error('UNEXPECTED_REFERENCE');}});
+  f.run=()=>f.gate.verifyKrmFinalizedRetirementSources(m,temp,c,0,d);return f;
+ };
+ await t.test('accepts five additions and exact canonical retirement',()=>{const f=fixture();assert.equal(f.run()[0].relative_path,retired);assert.equal(f.directCalls,1);});
+ const cases={
+  'owner':f=>f.d.owner_task_id='foreign','digest':f=>f.d.digest='0'.repeat(64),
+  'predecessor':f=>f.c.binding.predecessor.product.native_sha='foreign',
+  'final hash':f=>f.c.rollover.predecessor.web_overlays[0].final_receipt_sha256='0'.repeat(64),
+  'component':f=>f.w.fr.asset_git_sha='foreign','manifest hash':f=>f.m.asset_manifest_sha256='0'.repeat(64),
+  'private-add kind':f=>f.w.m.release_data.kind='WEB_ONLY','base product':f=>f.w.b.product.transaction_id='foreign',
+  'journal status':f=>f.j.status='APPLIED','journal revision':f=>f.j.revision++,
+  'native receipt':f=>f.receipt.bundle_sha256='0'.repeat(64),'base hash':f=>f.badBase=true,
+  'private row size':f=>f.w.m.files[0].size++,'prior row hash':f=>f.w.b.baseline[0]={...f.w.b.baseline[0],sha256:'0'.repeat(64)},
+  'missing authorization':f=>f.policy.rollover.predecessor.web_overlays[0].live_amendment.removed=[],
+  'wrong authorization':f=>f.policy.rollover.predecessor.web_overlays[0].live_amendment.removed[0].predecessor_sha256='0'.repeat(64),
+  'prior reintroduction':f=>f.w.b.baseline.push({path:retired,source_class:'GIT_SOURCE'}),
+  'final chain reintroduction':f=>f.w.chain.files.push({path:retired}),
+  'candidate payload reintroduction':f=>f.m.files.push({path:retired}),'live reintroduction':f=>f.present=true,
+ };
+ for(const [name,edit] of Object.entries(cases))await t.test('rejects '+name,()=>{const f=fixture();edit(f);assert.throws(f.run,/KRM_.*RETIREMENT_/);});
+ for(const mode of ['APPLIED','Native','same component','nested','sealed'])await t.test('keeps legacy '+mode,()=>{
+  const f=fixture();let run=f.run;
+  if(mode==='APPLIED')f.c.rollover.predecessor.terminal='APPLIED';if(mode==='Native')f.d.predecessor.product.deploy_id='NATIVE';
+  if(mode==='same component')f.c.assets.git_sha='old';
+  if(mode==='nested')run=()=>f.gate.verifyKrmFinalizedRetirementSources(f.m,temp,f.c,1,f.d);
+  if(mode==='sealed')run=()=>f.gate.retirementSources(f.m,temp,f.c,0,f.d,{load:()=>{throw Error('LEGACY_READER_ENTRY');}});
+  assert.throws(run,/LEGACY_READER_ENTRY/);assert.equal(f.directCalls,0);
+ });
+ console.log(JSON.stringify({FINALIZED_RETIREMENT_COMPONENT_CASES:1+Object.keys(cases).length+5,fixtureFiles:2,fixtureBytes:baseBytes.length+candidateBytes.length}));
+});
+
 // Optional exact-input replay: no fixture tree, writes, full baseline probe or seal.
 test('APPLIED retirement exact predecessor replay and negative proof cases',
  {skip:!process.env.KRM_RETIREMENT_PRODUCER},async t=>{
