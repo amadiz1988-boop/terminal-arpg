@@ -74,11 +74,7 @@ export function predecessorLease(p,dir) {
 export const predecessorOriginalLease=(p,dir)=>p.terminal?(predecessorLease(p,dir),null):verifyReference(dir,p.lease);
 export const predecessorJournalStatus=p=>p.terminal?'FINALIZED':'APPLIED';
 
-// Composite predecessor (G8L-89): a FINALIZED KRM base followed by Web-only
-// overlays that promoted without a KRM journal. Each overlay is admitted only
-// from its own durable, hash-bound receipts; no journal is ever synthesized.
-// Every overlay consumed one fencing generation, so the next successor fence
-// continues after the last overlay rather than after the KRM base lease.
+// Terminal fences authenticate the final KRM base, overlays and failed closures.
 export const WEB_OVERLAY_SCHEMAS=Object.freeze(['web-only-login-final-v1','web-only-g95-final-v1','web-only-v2-final-v1']);
 export const WEB_OVERLAY_KEYS=Object.freeze(['final_receipt','closed','lease_released','dashboard_receipt']);
 export const webOverlays=p=>p?.web_overlays||[];
@@ -86,15 +82,13 @@ export function predecessorNextFence(p,lease,composite=null) {
   const next=(lease?.fencing_generation??0)+webOverlays(p).length+
     webOverlays(p).reduce((n,o)=>n+consumedFailureCount(o.consumed_failed_evidence||[]),0)+1;
   if(composite?.state?.last_failed_transaction_closure===undefined)return next;
-  check(p.terminal && webOverlays(p).length>0,'KRM_TERMINAL_FAILED_FENCE_CONTEXT');
+  check(p.terminal && composite.chain?.last,'KRM_TERMINAL_FAILED_FENCE_CONTEXT');
   const proof=assertCompositeState(composite.root,composite.state,{chain:composite.chain,
     baseRelease:composite.baseRelease,scan:false,closureOptions:composite.closureOptions||{}});
   check(proof.product_fence===next-1,'KRM_TERMINAL_FAILED_FENCE_PRODUCT');
   return proof.next_fence;
 }
-// A failed control transaction after the final overlay also consumed a fence.
-// Read the sealed predecessor state, then authenticate its immutable closure;
-// neither the current shared state nor a bare higher generation is authority.
+// Verify the sealed predecessor state before advancing its fence.
 export function verifiedPredecessorNextFence(bundle,base,lease,contract=historicalKrm,
   {root=bundle.production_root,closureOptions={testMode:bundle.test_mode}}={}) {
   const p=bundle.predecessor,state=verifyReference(base,p.state);
@@ -105,15 +99,21 @@ export function verifiedPredecessorNextFence(bundle,base,lease,contract=historic
       pending.fencing_generation===lease.fencing_generation && pending.lease_id===lease.lease_id &&
       pending.transaction_id===p.transaction_id && state.pending_krm_transaction===p.transaction_id,
       'KRM_APPLIED_FENCE_CONTEXT');
-    // An older failed-control marker belongs to the retained product history.
-    // This active journal already consumed that fence when it was applied.
     return predecessorNextFence(p,lease);
   }
   if(state.last_failed_transaction_closure===undefined)return predecessorNextFence(p,lease);
   const old=predecessorEvidence(bundle,base,{path:'.local/ro-stack/krm-transactions/'+p.transaction_id+'/bundle/bundle.json',
     sha256:p.bundle_sha256}).value;
-  const effective=effectivePredecessor(bundle,base,old,lease,contract);
-  return predecessorNextFence(p,lease,{root,state,chain:effective.chain,baseRelease:old.release,closureOptions});
+  const effective=effectivePredecessor(bundle,base,old,lease,contract),ref=p.terminal?.final_receipt;
+  const chain=effective.chain||{last:{transaction_id:p.transaction_id,fence:lease.fencing_generation,
+    final_receipt:{path:ref?.original_path??ref?.path,sha256:ref?.sha256},web_sha:effective.release.web_sha,asset_sha:effective.release.asset_sha}};
+  const next=predecessorNextFence(p,lease,{root,state,chain,baseRelease:old.release,closureOptions});
+  if(!webOverlays(p).length && state.last_failed_transaction_closure.fencing_generation<lease.fencing_generation){
+    const latest=state.latest_deployment_transaction_state,j=verifyReference(base,p.journal);
+    check(latest?.transaction_id===p.transaction_id&&latest.status==='FINALIZED'&&latest.fence===lease.fencing_generation&&
+      latest.revision===j.revision&&sameHash(latest.receipt_sha256,ref.sha256),'KRM_TERMINAL_FINALIZED_CONTROL_CHANGED');
+  }
+  return next;
 }
 const OVERLAY_RECEIPT_FILES={final_receipt:'final-receipt.json',closed:'closed.json',lease_released:'lease-released.json'};
 const DASHBOARD_RECEIPT=/^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}\/deploy-receipt\.json$/;

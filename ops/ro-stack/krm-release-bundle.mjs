@@ -26,6 +26,7 @@ import {G108_PINS,verifyG108Amendment} from './krm-successor16-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {HUNT_REPAIR_CONTINUATION,verifyHuntRepairTooling,verifyAcceptanceContinuationTooling} from './krm-v2-authority.mjs';
+import {CF970,verifyCF970Tooling} from './krm-hunt-cf970-continuation.mjs';
 import {REFINE_CLOSURE_CONTINUATION,verifyRefineClosureTooling,HUNT_CLOSURE_CONTINUATION,verifyHuntClosureTooling,G105_UNSTARTED_CONTINUATION,verifyG105ContinuationTooling,G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,G112_CLOSURE_CONTINUATION,G106_CLOSURE_CONTINUATION,verifyG111AssetsContinuationTooling} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
@@ -516,7 +517,9 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',S16_TRANSACTION,'bundle/bundle.json').toLowerCase();
     const g108Amended=sameHash(sha256,G108_PINS.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha&&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',G108_PINS.transaction_id,'bundle/bundle.json').toLowerCase();
-    if(sameHash(sha256,HUNT_REPAIR_CONTINUATION.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
+    if(sameHash(sha256,CF970.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
+      verifyCF970Tooling({bundle:b,bundleHash:sha256,producerRelease:binding?.release,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
+    else if(sameHash(sha256,HUNT_REPAIR_CONTINUATION.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
       verifyHuntRepairTooling({bundle:b,bundleHash:sha256,producerRelease:binding?.release,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(sameHash(sha256,REFINE_CLOSURE_CONTINUATION.bundle_sha256)&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
       verifyRefineClosureTooling({bundle:b,bundleHash:sha256,producerRelease:binding?.release,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});

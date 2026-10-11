@@ -15,7 +15,7 @@ import {readV2InheritedAssetProof,assertV2InheritedAssetSet} from '../krm-web-on
 import { executeKrm } from '../krm-release-executor.mjs';
 import { rolloverFixture } from './krm-executor-fixture.mjs';
 import { at,read,hash,writeNew,atomic,reference,STATE,verifyKrmFinalReceipt,predecessorNextFence,
-  verifyWebOverlayChain,webOverlayReferences,assertCompositeState } from '../krm-executor-contract.mjs';
+  verifyWebOverlayChain,webOverlayReferences,assertCompositeState,verifiedPredecessorNextFence } from '../krm-executor-contract.mjs';
 import { manifestDigest } from '../web-complete-manifest.mjs';
 import { KRM_LEASE,KRM_PENDING } from '../krm-successor-contract.mjs';
 import { KRM,krmRetiredAssetPaths } from '../krm-release-identity.mjs';
@@ -453,6 +453,20 @@ test('historical failed closure is bound to the later finalized native product',
   const options={testMode:true,postPins:f.pins,pins:f.adapter.closurePins};
   const call=d=>precheckCompositePredecessor(f.root,[],{details:true,releaseData:sealReleaseData(d),closureOptions:options});
   const d=install(),valid=call(d);
+  const state=read(at(f.root,STATE)),jr=reference(f.root,at(tx,'journal.json')),fr=reference(f.root,at(tx,'final-receipt.json'));
+  state.latest_deployment_transaction_state={transaction_id:id,status:'FINALIZED',fence:30,revision:13,receipt_sha256:fr.sha256};
+  atomic(at(f.root,STATE),state);
+  const p={transaction_id:id,bundle_sha256:hash(at(tx,'bundle/bundle.json')),journal:jr,lease:null,pending:null,
+    state:reference(f.root,at(f.root,STATE)),terminal:{final_receipt:fr,closed:reference(f.root,at(tx,'closed.json')),
+      lease_released:reference(f.root,at(tx,'lease-released.json'))},history:[{...reference(f.root,at(tx,'bundle/bundle.json')),original_path:path.relative(f.root,at(tx,'bundle/bundle.json')).replaceAll('\\','/')} ]};
+  const fence=()=>verifiedPredecessorNextFence({predecessor:p,production_root:f.root,test_mode:true},f.root,
+    read(at(tx,'journal.json')).lease,KRM,{root:f.root,closureOptions:options});
+  assert.equal(fence(),31,'actual zero-overlay consumer authenticates retained failed history');
+  for(const [key,value]of Object.entries({transaction_id:'FOREIGN',status:'FAILED_CLOSED',fence:31,revision:14,receipt_sha256:'F'.repeat(64)})){
+    const changed=structuredClone(state);changed.latest_deployment_transaction_state[key]=value;atomic(at(f.root,STATE),changed);
+    p.state=reference(f.root,at(f.root,STATE));assert.throws(fence,/KRM_TERMINAL_FINALIZED_CONTROL_CHANGED/);
+  }
+  atomic(at(f.root,STATE),state);p.state=reference(f.root,at(f.root,STATE));
   assert.equal(valid.pass,true);assert.equal(valid.product_fence,30);assert.equal(valid.current_fence,30);
   assert.equal(valid.next_fence,31);assert.equal(valid.failed_closure,null);
   assert.deepEqual(read(at(f.root,STATE)).last_failed_transaction_closure,saved.last_failed_transaction_closure);
