@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {G138_PROFILE,G138_PINS,G138_RUNTIME,G138_TEST_PATH,G138_CONFIG,G138_ARTIFACTS,G138_BASELINE,
-  G138_F682,G138_F682_MAP,g138Profile,assertG138ArtifactBindings,assertG138CompositeArtifacts,
+  G138_F682,G138_F682_MAP,G138_FINAL,g138Profile,assertG138SourceDelta,assertG138ArtifactBindings,assertG138CompositeArtifacts,
   assertG138CompositeMap,assertG138ReuseInputs,assertG138CompositeBodies,g138ReuseSourcePaths,G138_TRACKED_REUSE} from '../krm-g138-build.mjs';
 import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
@@ -25,10 +25,92 @@ const f682Contract=()=>{const c=contract(),F=G138_F682;
   Object.assign(c.native,{accepted_source_sha:F.source,release_ref:F.ref});
   Object.assign(c.native_build,{source_sha:F.source,source_tree:F.tree,parent_sha:F.parent,
     release_ref:F.ref,evidence:{...F.evidence}});return c;};
+test('G138 final profile remains closed without accepted final bindings',()=>{
+  const c=f682Contract(),source='a113a33fd11da12b5de1345a78fdb1cc19ca23c5';
+  c.native.accepted_source_sha=c.native_build.source_sha=source;
+  assert.throws(()=>scopedProfile(c),/KRM_G138_PROFILE/);
+  if(!G138_FINAL.enabled){c.native.accepted_source_sha=c.native_build.source_sha=G138_FINAL.source;
+    assert.throws(()=>scopedProfile(c),/KRM_G138_PROFILE/);}
+});
+test('G138 source delta preserves the two existing exact allowlists',()=>{
+  const delta=[...G138_RUNTIME,G138_TEST_PATH].sort(),map=['src/map/persistent_agent.cpp'];
+  assert.equal(assertG138SourceDelta(delta,null,G138_PINS),true);
+  assert.equal(assertG138SourceDelta(delta,map),true);
+  assert.throws(()=>assertG138SourceDelta([...delta,'src/map/unrelated.cpp'].sort(),map),/SOURCE_DELTA/);
+  assert.throws(()=>assertG138SourceDelta(delta,[...map,'src/map/persistent_agent_state.cpp']),/COMPOSITE_SOURCE_DELTA/);
+});
+const finalContract=()=>{const c=f682Contract(),F=G138_FINAL;
+  Object.assign(c.native,{accepted_source_sha:F.source,release_ref:F.ref});
+  Object.assign(c.native_build,{source_sha:F.source,source_tree:F.tree,parent_sha:F.parent,release_ref:F.ref,
+    changed_runtime_paths:[...F.runtime_paths],changed_test_paths:[...F.test_paths],evidence:{...F.evidence}});return c;};
+test('Final Native exact source uses the existing scoped route after real bindings',()=>{
+  assert.equal(G138_FINAL.enabled,true);const c=finalContract();assert.equal(scopedProfile(c),c.native_build);
+  assert.equal(assertG138SourceDelta([...G138_FINAL.runtime_paths,...G138_FINAL.test_paths].sort(),
+    [...G138_FINAL.delta_paths],G138_FINAL),true);
+});
+for(const [name,change] of [
+  ['source',c=>c.native.accepted_source_sha=c.native_build.source_sha='0'.repeat(40)],
+  ['tree',c=>c.native_build.source_tree=G138_F682.tree],
+  ['parent',c=>c.native_build.parent_sha=G138_F682.source],
+  ['ref',c=>c.native.release_ref=c.native_build.release_ref=G138_F682.ref],
+  ['runtime path',c=>c.native_build.changed_runtime_paths.push('src/map/unrelated.cpp')],
+  ['test path',c=>c.native_build.changed_test_paths.push('tools/unrelated.py')],
+  ['config path',c=>c.native_build.changed_config_paths.push(G138_CONFIG[0])],
+  ['old map receipt',c=>c.native_build.evidence.map_build=G138_F682.evidence.map_build],
+])test('Final Native profile rejects '+name,()=>{const c=finalContract();change(c);
+  assert.throws(()=>scopedProfile(c),/KRM_G138_PROFILE/);});
 const splitRoots=()=>({native:path.resolve('f682-fixture/native'),build:path.resolve('f682-fixture/old'),
   map:path.resolve('f682-fixture/new-map'),metadata:path.resolve('f682-fixture/metadata')});
 const splitArtifacts=r=>[...G138_ARTIFACTS.slice(0,5).map(([p,bytes,sha256])=>({path:path.join(r.build,p),bytes,sha256})),
   ...G138_F682_MAP.map(([p,bytes,sha256])=>({path:path.join(r.map,p),bytes,sha256}))];
+const finalArtifacts=r=>[...G138_ARTIFACTS.slice(0,5).map(([p,bytes,sha256])=>({path:path.join(r.build,p),bytes,sha256})),
+  ...G138_FINAL.map_artifacts.map(([p,bytes,sha256])=>({path:path.join(r.map,p),bytes,sha256}))];
+test('Final Native artifacts use the new map and retain the old char and libraries',()=>{
+  const roots=splitRoots();assert.equal(assertG138CompositeArtifacts(finalArtifacts(roots),roots,G138_FINAL),true);
+});
+for(const [name,change] of [
+  ['old map',rows=>rows[5].sha256=G138_F682_MAP[0][2]],
+  ['map bytes',rows=>rows[5].bytes++],
+  ['map hash',rows=>rows[5].sha256='0'.repeat(64)],
+  ['symbols bytes',rows=>rows[6].bytes++],
+  ['symbols hash',rows=>rows[6].sha256='0'.repeat(64)],
+  ['old char changed',rows=>rows[3].sha256='0'.repeat(64)],
+  ['old library changed',rows=>rows[0].sha256='0'.repeat(64)],
+  ['wrong map root',rows=>rows[5].path=path.resolve('wrong-root/map-server.exe')],
+])test('Final Native artifacts reject '+name,()=>{const roots=splitRoots(),rows=finalArtifacts(roots);change(rows);
+  assert.throws(()=>assertG138CompositeArtifacts(rows,roots,G138_FINAL),/KRM_G138_COMPOSITE_ARTIFACTS/);});
+let finalPacket;
+const finalMapFixture=()=>{if(!finalPacket){const root=G138_FINAL.map_root,
+  handoff=JSON.parse(fs.readFileSync(path.join(root,'logs/final-handoff.json'))),
+  attempt=JSON.parse(fs.readFileSync(handoff.attempt.path)),post=JSON.parse(fs.readFileSync(handoff.postcheck.path)),
+  plan=JSON.parse(fs.readFileSync(attempt.plan.path));
+  finalPacket={handoff,attempt,post,plan,roots:{native:handoff.sourceRoot,map:root,build:path.dirname(plan.readOnlyReuseRoot)}};}
+  return structuredClone(finalPacket);};
+const validateFinalMap=f=>assertG138CompositeMap(f.handoff,f.attempt,f.post,f.plan,f.roots,G138_FINAL);
+test('Final Native real receipt shape preserves the immutable plan and exact output argv',()=>{
+  const f=finalMapFixture();assert.deepEqual(validateFinalMap(f),[...f.plan.reusedLibrariesAndChar,f.handoff.exe,f.handoff.pdb]);
+  assert.equal(f.plan.source.head,G138_F682.source);assert.equal(f.attempt.source.head,G138_FINAL.source);
+});
+for(const [name,change] of [
+  ['source',f=>f.attempt.source.head=G138_F682.source],
+  ['tree',f=>f.attempt.source.tree=G138_F682.tree],
+  ['parent',f=>f.handoff.parent=G138_F682.source],
+  ['dirty source',f=>f.attempt.source.clean=false],
+  ['failed build',f=>f.attempt.exitCode=1],
+  ['pending postcheck',f=>f.post.result='PENDING'],
+  ['attempt hash',f=>f.handoff.attempt.sha256='0'.repeat(64)],
+  ['attempt bytes',f=>f.handoff.attempt.bytes++],
+  ['postcheck hash',f=>f.handoff.postcheck.sha256='0'.repeat(64)],
+  ['postcheck bytes',f=>f.handoff.postcheck.bytes++],
+  ['old map',f=>f.handoff.exe.sha256=G138_F682_MAP[0][2]],
+  ['wrong root',f=>f.roots.map=path.resolve('wrong-map')],
+  ['old output argv',f=>f.attempt.argv=[...f.plan.actualBuildCliDraft]],
+  ['changed compiler flags',f=>f.attempt.argv.push('/p:Optimization=Disabled')],
+  ['reuse root',f=>f.plan.readOnlyReuseRoot=f.roots.map],
+  ['5 TU claim',f=>f.post.compileCommandRecords=5],
+  ['58 object reuse',f=>f.attempt.objectReuse58Adopted=true],
+])test('Final Native receipts reject '+name,()=>{const f=finalMapFixture();change(f);
+  assert.throws(()=>validateFinalMap(f),/KRM_G138_/);});
 const mapFixture=()=>{const roots=splitRoots(),F=G138_F682,rows=splitArtifacts(roots),
   source={root:roots.native,head:F.source,tree:F.tree,parent:F.parent,clean:true};
   return {roots,rows,handoff:{schema:'native-f682-final-build-cleanup-handoff-v1',

@@ -16,10 +16,10 @@
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",
       "layers": ["DEPLOYMENT"],
-      "covers": ["G138 existing-build exact scoped profile", "F682 map with retained 6e829 char/libs split roots", "Original 22/89 source identities and dc91 eight-row rollback", "Composite receipt, artifact and reuse-input rejection"],
-      "command": "node --test --test-name-pattern=\"F682|G138 exact profile|G138 profile rejects|G138 artifact gate|G138 requires|G138 evidence\" ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "test": "node --test --test-name-pattern=\"F682|G138 exact profile|G138 profile rejects|G138 artifact gate|G138 requires|G138 evidence\" ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "limits": "Direct component validators and existing scoped caller routing only. Original G138 profile retained. One tiny filesystem fixture cleans its own temp. Native f682/6e829 source/build pins are fixed in krm-g138-build.mjs. No actual private-receipt import, binary execution, Native build, original 22/89 suite rerun, DB, Browser, runtime, release admission or Production proof. This candidate registry entry is not adoption into frozen T/W or shared canonical C."
+      "covers": ["G138 existing-build exact scoped profile", "F682 and exact B5FB map with retained 6e829 char/libs split roots", "B5FB immutable F682 plan and actual map63 output argv", "Original 22/89 source identities and dc91 eight-row rollback", "Composite receipt, artifact and reuse-input rejection"],
+      "command": "node --test --test-name-pattern=\"F682|Final Native|G138 final|G138 source delta|G138 exact profile|G138 profile rejects|G138 artifact gate|G138 requires|G138 evidence\" ops/ro-stack/tests/test-krm-g138-build.mjs",
+      "test": "node --test --test-name-pattern=\"F682|Final Native|G138 final|G138 source delta|G138 exact profile|G138 profile rejects|G138 artifact gate|G138 requires|G138 evidence\" ops/ro-stack/tests/test-krm-g138-build.mjs",
+      "limits": "Direct component validators and existing scoped caller routing only. Original G138 and F682 profiles retained; B5FB source and build bindings are exact PC-accepted pins. Final receipt tests read the existing non-Production metadata without copying binaries. One tiny filesystem fixture cleans its own temp. No actual full private-receipt import, binary execution, Native build, original 22/89 suite rerun, DB, Browser, runtime, release admission or Production proof. This candidate registry entry is not adoption into frozen T/W or shared canonical C."
     },
     {
       "id": "g135-authority-read",

@@ -40,6 +40,37 @@ export const G138_F682=Object.freeze({source:'f6825b85ae3b93bfd702fb3955703e6a74
 export const G138_F682_MAP=[
   ['bin/map-server.exe',6909440,'14e6572b38a0f5c1d7ff87175111c48fa2a4d184eca48d956425c70d10f9e600'],
   ['bin/map-server.pdb',60198912,'43569922730f1f20458657276c8333c5174804c6527180ad2339fd8cc8d4362e']];
+// Enable only after PC accepts the final source and actual successful map receipts.
+export const G138_FINAL=Object.freeze({enabled:true,
+  source:'b5fb1dfa1c9860f3b235c5c7fe8dbd16ce344b24',tree:'3452dd74ed55d4291f13b0bf9ffac6b0ce51f088',
+  parent:'a113a33fd11da12b5de1345a78fdb1cc19ca23c5',baseline:G138_PINS.baseline,
+  ref:'refs/heads/codex/g108-native-windows-error-macro-fix-20261011',repository:G138_PINS.repository,
+  evidence:Object.freeze({...G138_PINS.evidence,map_build:'f2252d66d8acde9532f039871a7f8c6913965f07324b1ed20f4b5816637a39be'}),
+  attempt:'2e087868ee12358c058c8317cae12a2e5a3d69e239ca1418ee97bab9cacaf96f',attempt_bytes:194137,
+  postcheck:'33a31c8bf9cbeeced6bf7dc1c2d74c27fb2af8922fe597a73e42f653bcaf81f3',postcheck_bytes:86562,
+  plan:G138_F682.plan,input_inventory:G138_F682.input_inventory,
+  map_root:'C:/Users/Administrator/.codex/visualizations/2026/10/03/01a0fffe-6fc4-7982-8764-b8cef9aaa061/g138-option-a-final-preparation/native-b5fb-map-build-20261011',map_artifacts:Object.freeze([
+    Object.freeze(['bin/map-server.exe',6913024,'8417478b5c9a96879e78e7e3dfc74c93abc78c8c6542bf5c4919066defdb65bd']),
+    Object.freeze(['bin/map-server.pdb',60215296,'a39bd5828427f45ade93f08c4a971dcb4a2fe9af574b35f4c62fc7b5de0fa40b'])]),
+  runtime_paths:Object.freeze([...G138_RUNTIME,'src/map/persistent_agent_authority_read.inc',
+    'src/map/persistent_agent_quest_sequence_step_parser.inc']),
+  test_paths:Object.freeze([G138_TEST_PATH,'tools/pa-command-contract/test-authority-read.py',
+    'tools/pa-command-contract/test-authority-reconnect.py','tools/pa-command-contract/test-parser-boundary.py']),
+  delta_base:G138_F682.source,delta_paths:Object.freeze(['src/map/persistent_agent.cpp',
+    'src/map/persistent_agent_authority_read.inc','src/map/persistent_agent_quest_sequence_step_parser.inc',
+    'src/map/persistent_agent_state.cpp','src/map/persistent_agent_state.hpp',
+    'tools/pa-command-contract/test-authority-read.py','tools/pa-command-contract/test-authority-reconnect.py',
+    'tools/pa-command-contract/test-cr3-direct.py','tools/pa-command-contract/test-parser-boundary.py']),
+  changed_map_checkout_paths:Object.freeze(['src/map/persistent_agent.cpp','src/map/persistent_agent_state.cpp',
+    'src/map/persistent_agent_state.hpp'])});
+const profilePins=sha=>sha===G138_F682.source?G138_F682:
+  G138_FINAL.enabled===true&&sha===G138_FINAL.source?G138_FINAL:G138_PINS;
+const runtimePaths=F=>F.runtime_paths||G138_RUNTIME,testPaths=F=>F.test_paths||[G138_TEST_PATH];
+export function assertG138SourceDelta(delta,mapDelta,F=G138_F682){
+  need(eq(delta,[...runtimePaths(F),...testPaths(F)].sort()),'SOURCE_DELTA');
+  if(F!==G138_PINS)need(eq(mapDelta,F.delta_paths||['src/map/persistent_agent.cpp']),'COMPOSITE_SOURCE_DELTA');
+  return true;
+}
 export const G138_TRACKED_REUSE=['mysql/libmysql','pcre/pcre8','zlib/zlib'].flatMap(x=>{
   const [dir,name]=x.split('/');return ['lib','dll'].map(ext=>`3rdparty/${dir}/lib/x64/${name}.${ext}`);});
 export const G138_BASELINE=[
@@ -64,14 +95,14 @@ const ref=r=>{need(r&&/^[a-f0-9]{64}$/i.test(r.sha256||'')&&Number.isSafeInteger
 const member=(j,suffix)=>{const rows=(j.references||[]).filter(r=>r.path.replaceAll('\\','/').endsWith('/'+suffix));
   need(rows.length===1,'EVIDENCE_MEMBER');return rows[0];};
 export function g138Profile(c){
-  const p=c?.native_build,F=p?.source_sha===G138_F682.source?G138_F682:G138_PINS;
+  const p=c?.native_build,F=profilePins(p?.source_sha);
   keys(p,['schema_version','profile','source_sha','source_tree','baseline_sha','parent_sha','release_ref',
     'config_paths','changed_runtime_paths','changed_test_paths','changed_config_paths','evidence']);
   need(p.schema_version===1&&p.profile===G138_PROFILE&&p.source_sha===F.source&&p.source_tree===F.tree&&
     p.baseline_sha===F.baseline&&p.parent_sha===(F.parent||F.baseline)&&p.release_ref===F.ref&&
     c.native?.repository===F.repository&&c.native.accepted_source_sha===F.source&&c.native.release_ref===F.ref&&
     c.rollover?.native_mode==='APPLY'&&c.rollover.predecessor?.release?.native_sha===F.baseline&&
-    eq(p.config_paths,G138_CONFIG)&&eq(p.changed_runtime_paths,G138_RUNTIME)&&eq(p.changed_test_paths,[G138_TEST_PATH])&&
+    eq(p.config_paths,G138_CONFIG)&&eq(p.changed_runtime_paths,runtimePaths(F))&&eq(p.changed_test_paths,testPaths(F))&&
     eq(p.changed_config_paths,[])&&eq(p.evidence,F.evidence),'PROFILE');return p;
 }
 export function assertG138ArtifactBindings(rows,root){
@@ -79,14 +110,17 @@ export function assertG138ArtifactBindings(rows,root){
   need(eq(rows.map(r=>[path.resolve(r.path).toLowerCase(),r.bytes,r.sha256?.toLowerCase()]),
     G138_ARTIFACTS.map(([p,n,h])=>[path.resolve(root,p).toLowerCase(),n,h])),'ARTIFACT_PAIR');return true;
 }
-export function assertG138CompositeArtifacts(rows,roots){
+export function assertG138CompositeArtifacts(rows,roots,F=G138_F682){
   need(path.resolve(roots.map).toLowerCase()!==path.resolve(roots.build).toLowerCase(),'SPLIT_ROOTS');
+  const map=F===G138_F682?G138_F682_MAP:F.map_artifacts;
+  need(Array.isArray(map)&&map.length===2,'FINAL_ARTIFACT_BINDINGS_REQUIRED');
   const expected=[...G138_ARTIFACTS.slice(0,5).map(([p,n,h])=>[path.resolve(roots.build,p).toLowerCase(),n,h]),
-    ...G138_F682_MAP.map(([p,n,h])=>[path.resolve(roots.map,p).toLowerCase(),n,h])];
+    ...map.map(([p,n,h])=>[path.resolve(roots.map,p).toLowerCase(),n,h])];
   need(eq(rows?.map(r=>[path.resolve(r.path).toLowerCase(),r.bytes,r.sha256?.toLowerCase()]),expected),'COMPOSITE_ARTIFACTS');return true;
 }
-export function assertG138CompositeMap(handoff,attempt,post,plan,roots){
-  const F=G138_F682,source=s=>s?.head===F.source&&s.tree===F.tree&&s.parent===F.parent&&s.clean===true&&
+export function assertG138CompositeMap(handoff,attempt,post,plan,roots,F=G138_F682){
+  if(F===G138_FINAL)return assertG138FinalCompositeMap(handoff,attempt,post,plan,roots);
+  const source=s=>s?.head===F.source&&s.tree===F.tree&&s.parent===F.parent&&s.clean===true&&
     path.resolve(s.root).toLowerCase()===path.resolve(roots.native).toLowerCase();
   need(handoff.schema==='native-f682-final-build-cleanup-handoff-v1'&&
     handoff.state==='SINGLE_MAP_BUILD_AND_EXACT_SUCCESS_CLEANUP_PASS'&&handoff.sourceSha===F.source&&
@@ -104,10 +138,43 @@ export function assertG138CompositeMap(handoff,attempt,post,plan,roots){
   need(source(plan.source)&&plan.buildOutputRoot&&path.resolve(plan.buildOutputRoot).toLowerCase()===path.resolve(roots.map).toLowerCase()&&
     path.resolve(plan.readOnlyReuseRoot).toLowerCase()===path.resolve(roots.build,'lib').toLowerCase()&&
     plan.originalInputInventory?.sha256===F.input_inventory,'MAP_PLAN');
-  const rows=[...plan.reusedLibrariesAndChar,handoff.exe,handoff.pdb];assertG138CompositeArtifacts(rows,roots);
-  assertG138CompositeArtifacts([...plan.reusedLibrariesAndChar,post.exe,post.pdb],roots);return rows;
+  const rows=[...plan.reusedLibrariesAndChar,handoff.exe,handoff.pdb];assertG138CompositeArtifacts(rows,roots,F);
+  assertG138CompositeArtifacts([...plan.reusedLibrariesAndChar,post.exe,post.pdb],roots,F);return rows;
 }
-export function assertG138ReuseInputs(plan,inventory,observe,oid,roots=null){
+export function assertG138FinalCompositeMap(h,a,p,plan,roots){
+  const F=G138_FINAL,s=a.source,equalRoot=(x,y)=>path.resolve(x).toLowerCase()===path.resolve(y).toLowerCase();
+  need(F.enabled&&h.schema==='native-b5fb-map63-final-handoff-v1'&&
+    h.state==='MAP63_PLUS_LTCG_BUILD_AND_POSTCHECK_PASS_CLEANUP_HOLD'&&h.sourceSha===F.source&&h.sourceTree===F.tree&&
+    h.parent===F.parent&&h.sourceClean===true&&equalRoot(h.sourceRoot,roots.native)&&h.productionTouched===false&&
+    h.tests22or89Rerun===false&&h.exeExecuted===false,'MAP_HANDOFF');
+  need(h.attempt?.sha256===F.attempt&&h.attempt.bytes===F.attempt_bytes&&h.postcheck?.sha256===F.postcheck&&
+    h.postcheck.bytes===F.postcheck_bytes&&a.plan?.sha256===F.plan,'MAP_RECEIPT_PINS');
+  need(a.schema==='native-b5fb-map63-build-attempt-v1'&&a.state==='BUILD_EXIT_ZERO_POSTCHECK_PENDING'&&a.exitCode===0&&
+    a.attempt===1&&a.maxAttempts===1&&s?.head===F.source&&s.tree===F.tree&&s.clean===true&&
+    s.branch===F.ref.slice(11)&&equalRoot(s.root,roots.native)&&a.sourceCleanAfterBuild===true&&
+    a.oldProtectedAfterMatch===true&&a.productionTouched===false&&a.objectReuse58Adopted===false&&
+    p.schema==='native-b5fb-map63-success-postcheck-v1'&&p.result==='PASS'&&p.sourceSha===F.source&&p.sourceTree===F.tree&&
+    p.sourceClean===true&&p.relevantBuilders?.length===0&&p.input29Matches===29&&p.source72Matches===72&&
+    p.protected50Matches===50&&p.externalPrecompile276Matches===276&&p.errors===0&&p.actualClBatches===2&&
+    p.actualLinkBatches===1&&p.compileReadRecords===63&&p.compileCommandRecords===63&&
+    p.copy87Readback?.length===87&&p.productionTouched===false&&p.exeExecuted===false,'MAP_BUILD_RECEIPTS');
+  need(plan.source?.head===G138_F682.source&&plan.source.tree===G138_F682.tree&&
+    plan.source.parent===G138_F682.parent&&plan.source.clean===true&&equalRoot(plan.source.root,roots.native)&&
+    equalRoot(plan.readOnlyReuseRoot,path.join(roots.build,'lib'))&&
+    plan.originalInputInventory?.sha256===F.input_inventory&&Array.isArray(plan.actualBuildCliDraft),'MAP_PLAN');
+  // The accepted plan remains F682; only these three output arguments changed for the new build.
+  const root=path.resolve(roots.map).replaceAll('\\','/'),out={OutDir:root+'/bin/',IntDir:root+'/obj/map-server/',G138BuildRoot:root+'/'};
+  const expected=plan.actualBuildCliDraft.map(v=>{const m=/^\/p:(OutDir|IntDir|G138BuildRoot)=/.exec(v);
+    return m?'/p:'+m[1]+'='+out[m[1]]:v;});
+  need(eq(a.argv,expected)&&equalRoot(a.cwd,roots.native),'MAP_ARGV');
+  need(h.inputs29Match===true&&h.source72Match===true&&h.external276PrecompileMatch===true&&h.protected50Match===true&&
+    h.compiledObjectCount===63&&h.postBuildCopyCount===87&&h.msbuildInvocationCount===1&&
+    h.actualClBatches===2&&h.actualLinkBatches===1&&h.removedIntermediateCount===0&&
+    p.intermediate65Preserved===true&&p.cleanupCredit===0,'MAP_POSTCHECK_BINDINGS');
+  const rows=[...plan.reusedLibrariesAndChar,h.exe,h.pdb];assertG138CompositeArtifacts(rows,roots,F);
+  assertG138CompositeArtifacts([...plan.reusedLibrariesAndChar,p.exe,p.pdb],roots,F);return rows;
+}
+export function assertG138ReuseInputs(plan,inventory,observe,oid,roots=null,candidate=G138_F682.source){
   const rows=plan.freshToolchainSdkAndDirectLinkInputBindings;
   need(Array.isArray(rows)&&rows.length===24&&inventory.toolchainAndDirectLinkInputs?.length===20,'REUSE_INPUT_SET');
   const inputs=new Map(rows.map(r=>[path.resolve(r.path).toLowerCase(),r]));need(inputs.size===24,'REUSE_INPUT_DUPLICATE');
@@ -117,7 +184,7 @@ export function assertG138ReuseInputs(plan,inventory,observe,oid,roots=null){
     if(rel||old.previewGitBlob!==undefined){need(rel&&typeof roots?.native==='string'&&path.isAbsolute(roots.native)&&
       typeof plan.source?.root==='string'&&path.resolve(plan.source.root).toLowerCase()===path.resolve(roots.native).toLowerCase(),'REUSE_TRACKED_ROOT');
       need(old.trackedBytesExactPreview===true&&/^[a-f0-9]{40}$/.test(old.previewGitBlob||'')&&
-        oid(G138_PINS.source,rel)===old.previewGitBlob&&oid(G138_F682.source,rel)===old.previewGitBlob,'REUSE_TRACKED_BLOB');}
+        oid(G138_PINS.source,rel)===old.previewGitBlob&&oid(candidate,rel)===old.previewGitBlob,'REUSE_TRACKED_BLOB');}
     const key=path.resolve(rel?path.join(roots.native,rel):old.path).toLowerCase(),r=inputs.get(key);
     need(!seen.has(key),'REUSE_INPUT_COLLISION');seen.add(key);
     need(r&&r.bytes===old.bytes&&r.sha256===old.sha256,'REUSE_INPUT_CHANGED');}
@@ -126,17 +193,17 @@ export function assertG138ReuseInputs(plan,inventory,observe,oid,roots=null){
   need(eq(projects?.map(r=>r.project),['3rdparty/libconfig/libconfig.vcxproj','3rdparty/rapidyaml/ryml.vcxproj',
     'src/common/common.vcxproj','src/char/char-server.vcxproj']),'REUSE_PROJECT_SET');
   for(const project of projects){need(/^[a-f0-9]{40}$/.test(project.projectBlob||'')&&
-    oid(G138_PINS.source,project.project)===project.projectBlob&&oid(G138_F682.source,project.project)===project.projectBlob,'REUSE_PROJECT_CHANGED');
+    oid(G138_PINS.source,project.project)===project.projectBlob&&oid(candidate,project.project)===project.projectBlob,'REUSE_PROJECT_CHANGED');
     for(const r of project.inputs){need(typeof r.path==='string'&&!path.isAbsolute(r.path)&&!r.path.includes('..')&&
       r.path!=='src/map/persistent_agent.cpp'&&/^[a-f0-9]{40}$/.test(r.previewGitBlob||'')&&
-      oid(G138_PINS.source,r.path)===r.previewGitBlob&&oid(G138_F682.source,r.path)===r.previewGitBlob,'REUSE_SOURCE_CHANGED');}}
+      oid(G138_PINS.source,r.path)===r.previewGitBlob&&oid(candidate,r.path)===r.previewGitBlob,'REUSE_SOURCE_CHANGED');}}
   return true;
 }
 export const g138ReuseSourcePaths=inventory=>[...new Set([...inventory.projects.filter(r=>r.project!=='src/map/map-server.vcxproj')
   .flatMap(r=>[r.project,...r.inputs.map(x=>x.path)]),...G138_TRACKED_REUSE])];
-export function assertG138CompositeBodies(proof,text){
+export function assertG138CompositeBodies(proof,text,candidate=G138_F682.source){
   need(proof.tpFunctionBodies?.length===13&&new Set(proof.tpFunctionBodies.map(r=>r.path+':'+r.symbol)).size===13,'COMPOSITE_BODY_SET');
-  for(const r of proof.tpFunctionBodies)need(functionBody(text(G138_F682.source,r.path),r.symbol)===
+  for(const r of proof.tpFunctionBodies)need(functionBody(text(candidate,r.path),r.symbol)===
     functionBody(text(G138_PINS.source,r.path),r.symbol),'COMPOSITE_BODY_CHANGED');return true;
 }
 // Reuse the exact bounded extraction recipe from the accepted test-cr3-direct.py.
@@ -160,8 +227,8 @@ function sourceBodies(native,proof){
   return true;
 }
 export function g138Coverage(b){
-  const composite=b.native_git_sha===G138_F682.source,F=composite?G138_F682:G138_PINS;
-  need(b.native_build?.profile===G138_PROFILE&&b.native_git_sha===(composite?G138_F682.source:G138_PINS.source)&&b.tests_result==='PASS'&&
+  const F=profilePins(b.native_git_sha),composite=F!==G138_PINS;
+  need(b.native_build?.profile===G138_PROFILE&&b.native_git_sha===F.source&&b.tests_result==='PASS'&&
     b.native_build.source_sha===F.source&&b.native_build.source_tree===F.tree&&b.native_build.parent_sha===(F.parent||F.baseline)&&
     b.native_build.baseline_sha===F.baseline&&b.native_build.release_ref===F.ref&&
     b.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&
@@ -172,16 +239,15 @@ export function g138Coverage(b){
     b.test_applicability[1].source_body_equivalence===true&&b.test_applicability[1].db_verified===false&&
     b.test_applicability[1].runtime_verified===false&&b.native_rebuilt===false&&b.binaries_copied===false&&
     b.tests_executed_by_importer===false&&b.production_touched===false,'COVERAGE');
-  if(composite)need(eq(b.artifact_source_identities,{map:G138_F682.source,char:G138_PINS.source,libraries:G138_PINS.source,
+  if(composite)need(eq(b.artifact_source_identities,{map:F.source,char:G138_PINS.source,libraries:G138_PINS.source,
     login:G138_PINS.baseline,config:G138_PINS.baseline})&&b.test_applicability[2]?.disposition==='REUSE_EXACT_THIRTEEN_TP_BODIES'&&
-    b.test_applicability[2].product_source_sha===G138_F682.source&&b.test_applicability[2].test_source_sha===G138_PINS.source&&
+    b.test_applicability[2].product_source_sha===F.source&&b.test_applicability[2].test_source_sha===G138_PINS.source&&
     b.test_applicability[2].source_body_equivalence===true&&b.test_applicability[2].db_verified===false&&
     b.test_applicability[2].runtime_verified===false,'COMPOSITE_COVERAGE');return true;
 }
 export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
   keys(i,['schema_version','owner_task_id','contract','roots','evidence']);
-  const c=i.contract,p=g138Profile(c),roots=i.roots,composite=p.source_sha===G138_F682.source,
-    F=composite?G138_F682:G138_PINS,O=G138_PINS;
+  const c=i.contract,p=g138Profile(c),roots=i.roots,F=profilePins(p.source_sha),composite=F!==G138_PINS,O=G138_PINS;
   keys(roots,composite?['native','build','map','metadata']:['native','build','metadata']);Object.values(roots).forEach(safe);
   need(i.schema_version==='krm-scoped-native-build-input-v1'&&i.owner_task_id===owner&&c.owner===owner&&
     requested===F.source,'OWNER_SOURCE');
@@ -190,9 +256,8 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
     git(roots.native,'remote','get-url','origin')===F.repository,'SOURCE');
   git(roots.native,'merge-base','--is-ancestor',F.baseline,requested);
   const delta=git(roots.native,'diff','--name-only',F.baseline,requested).split(/\r?\n/).filter(Boolean);
-  need(eq(delta,[...G138_RUNTIME,G138_TEST_PATH].sort()),'SOURCE_DELTA');
-  if(composite)need(eq(git(roots.native,'diff','--name-only',O.source,requested).split(/\r?\n/).filter(Boolean),
-    ['src/map/persistent_agent.cpp']),'COMPOSITE_SOURCE_DELTA');
+  assertG138SourceDelta(delta,composite?git(roots.native,'diff','--name-only',F.delta_base||O.source,requested)
+    .split(/\r?\n/).filter(Boolean):null,F);
   keys(i.evidence,Object.keys(F.evidence));const files={};
   for(const [k,r]of Object.entries(i.evidence)){need(r.sha256?.toLowerCase()===F.evidence[k],'EVIDENCE_PIN');files[k]=ref(r);}
   const baseline=json(files.baseline),build=json(files.build),publication=json(files.publication),disabled=json(files.disabled),tail=json(files.tail);
@@ -216,7 +281,7 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
     git(roots.native,'rev-parse',O.source+':'+r.relativePath)===r.candidateGitBlob&&
     path.resolve(r.checkoutBinding.path).toLowerCase()===path.resolve(roots.native,r.relativePath).toLowerCase(),'SOURCE_BLOB');
     // The sealed old PA disk hash belongs to 6e829; never apply it to f682's changed PA file.
-    if(!composite||r.relativePath!=='src/map/persistent_agent.cpp')ref(r.checkoutBinding);}
+    if(!composite||!(F.changed_map_checkout_paths||['src/map/persistent_agent.cpp']).includes(r.relativePath))ref(r.checkoutBinding);}
   need(build.sourceSuperset.nameStatusDelta.length===13,'SOURCE_BLOB_SET');
   need(disabled.privateCheckpoint===O.source&&disabled.newPreviewTree===O.tree&&disabled.baseline===F.baseline&&
     disabled.original89==='RETAINED_NOT_RERUN_NOT_NEW_RUNTIME_PROOF'&&disabled.enabledAtomicTailUnchanged===true&&
@@ -227,14 +292,16 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
   if(composite){
     mapBuild=json(files.map_build);const mapAttempt=json(ref(mapBuild.attempt)),mapPost=json(ref(mapBuild.postcheck)),
       plan=json(ref(mapAttempt.plan)),inventory=json(ref(plan.originalInputInventory));
-    artifactRows=assertG138CompositeMap(mapBuild,mapAttempt,mapPost,plan,roots);
-    ref(mapPost.plan);ref(plan.originalSuccessfulReceipt);
+    artifactRows=assertG138CompositeMap(mapBuild,mapAttempt,mapPost,plan,roots,F);
+    if(F!==G138_FINAL)ref(mapPost.plan);else {need(mapAttempt.sourceBindings?.length===72,'MAP_SOURCE_BINDINGS');
+      mapAttempt.sourceBindings.forEach(ref);}
+    ref(plan.originalSuccessfulReceipt);
     const paths=g138ReuseSourcePaths(inventory);
     const trees=new Map([O.source,requested].map(sha=>[sha,new Map(git(roots.native,'ls-tree','-r',sha,'--',...paths)
       .split(/\r?\n/).filter(Boolean).map(row=>{const [meta,p]=row.split('\t');return [p,meta.split(' ')[2]];}))]));
-    assertG138ReuseInputs(plan,inventory,ref,(sha,p)=>trees.get(sha).get(p),roots);
+    assertG138ReuseInputs(plan,inventory,ref,(sha,p)=>trees.get(sha).get(p),roots,requested);
     const texts=new Map();assertG138CompositeBodies(proof,(sha,p)=>{const key=sha+':'+p;
-      if(!texts.has(key))texts.set(key,git(roots.native,'show',key).replace(/\r\n/g,'\n'));return texts.get(key);});
+      if(!texts.has(key))texts.set(key,git(roots.native,'show',key).replace(/\r\n/g,'\n'));return texts.get(key);},requested);
   }
   const disabledResultRef=member(disabled,'disabled-direct-once/result.json'),tailResultRef=member(tail,'final/result.json');
   const d=json(ref(disabledResultRef)),t=json(ref(tailResultRef));
