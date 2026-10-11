@@ -266,6 +266,20 @@
       "command": "node --test scripts/test-http-error-status.mjs",
       "test": "node --test scripts/test-http-error-status.mjs",
       "limits": "Accepted source 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test e9a753ccd4d4ced788bd5d9b2d944bf9d97a225a; module 8b7028f8354463fbdb851132e3f962563db9228b. Pure helper only; outer dashboard catch wiring is statically reviewed. No real database disconnect, HTTP transport, public error-message rendering, Browser, live or Production proof. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only."
+    },
+    {
+      "id": "g126-log-realapp-browser",
+      "status": "PARTIAL",
+      "path": "C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010/scripts/test-g126-log-browser.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "Pinned8d1bf synthetic HTTP login/select/entry/LOG formal runner: source, parser and hashes verified; original594d assertions preserved. Current Browser observations NOT_RUN."
+      ],
+      "command": "node scripts/test-g126-log-browser.mjs --source 8d1bf388943d1a74f1850b8575a76c6c8ad6c562 --fallback-asset C:/Users/Administrator/.codex/artifacts/ci824-krm-final-assets-v1.2.0/package/assets/public/ro/client/paperdoll/novice-male.png --output C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/g126-source-browser/formal8d1bf",
+      "limits": "REAL_APP_ISOLATED_SYNTHETIC_HTTP only. Candidate runner12eb2ead source-ready; current8d1bf Browser NOT_RUN, historical594d evidence retained separately. Pending-character SOURCE_ONLY; Production/live audio/physical phone NOT_RUN. Cwd=C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010; child PLAYWRIGHT_MODULE=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright; GIT_OPTIONAL_LOCKS=0; GIT_NO_LAZY_FETCH=1. Output path is proposed/uncreated; registry grants no execution or output reservation.",
+      "gapIds": []
     }
   ],
   "gaps": [
