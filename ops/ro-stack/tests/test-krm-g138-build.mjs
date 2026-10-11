@@ -41,9 +41,20 @@ const mapFixture=()=>{const roots=splitRoots(),F=G138_F682,rows=splitArtifacts(r
       source:{...source},exitCode:0,onlySingleMapAttempt:true,sourceRootClean:true,charNotRebuilt:true,
       threeLibrariesReusedNotRebuilt:true,toolchainSdkInputsAndReuseUnchanged:true,oldProtectedAfterAllHashesMatch:true,
       productionTouched:false,plan:{sha256:F.plan},exe:rows[5],pdb:rows[6]},
-    plan:{source:{...source},buildOutputRoot:roots.map,readOnlyReuseRoot:roots.build,
+    plan:{source:{...source},buildOutputRoot:roots.map,readOnlyReuseRoot:path.join(roots.build,'lib'),
       originalInputInventory:{sha256:F.input_inventory},reusedLibrariesAndChar:rows.slice(0,5)}};};
 const validateMap=f=>assertG138CompositeMap(f.handoff,f.attempt,f.post,f.plan,f.roots);
+test('F682 map plan accepts the real lib reuse root and unchanged artifact roots',()=>{
+  const f=mapFixture();assert.equal(f.plan.readOnlyReuseRoot,path.join(f.roots.build,'lib'));
+  assert.deepEqual(validateMap(f),f.rows);
+  assert.equal(f.rows[0].path,path.join(f.roots.build,'lib/libconfig.lib'));
+  assert.equal(f.rows[3].path,path.join(f.roots.build,'bin/char-server.exe'));
+});
+for(const [name,reuse] of [
+  ['build root',f=>f.roots.build],
+  ['wrong lib',f=>path.join(f.roots.map,'lib')],
+])test('F682 map plan rejects '+name,()=>{const f=mapFixture();f.plan.readOnlyReuseRoot=reuse(f);
+  assert.throws(()=>validateMap(f),/KRM_G138_MAP_PLAN/);});
 test('F682 compatible profile retains the existing formal scoped route and dc91 rollback',()=>{
   const c=f682Contract();assert.equal(scopedProfile(c),c.native_build);
   assert.equal(scopedProfile(contract()).source_sha,G138_PINS.source);

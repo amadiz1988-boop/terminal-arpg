@@ -100,7 +100,7 @@ export function assertG138CompositeMap(handoff,attempt,post,plan,roots){
     post.threeLibrariesReusedNotRebuilt===true&&post.toolchainSdkInputsAndReuseUnchanged===true&&
     post.oldProtectedAfterAllHashesMatch===true&&post.productionTouched===false,'MAP_BUILD_RECEIPTS');
   need(source(plan.source)&&plan.buildOutputRoot&&path.resolve(plan.buildOutputRoot).toLowerCase()===path.resolve(roots.map).toLowerCase()&&
-    path.resolve(plan.readOnlyReuseRoot).toLowerCase()===path.resolve(roots.build).toLowerCase()&&
+    path.resolve(plan.readOnlyReuseRoot).toLowerCase()===path.resolve(roots.build,'lib').toLowerCase()&&
     plan.originalInputInventory?.sha256===F.input_inventory,'MAP_PLAN');
   const rows=[...plan.reusedLibrariesAndChar,handoff.exe,handoff.pdb];assertG138CompositeArtifacts(rows,roots);
   assertG138CompositeArtifacts([...plan.reusedLibrariesAndChar,post.exe,post.pdb],roots);return rows;
