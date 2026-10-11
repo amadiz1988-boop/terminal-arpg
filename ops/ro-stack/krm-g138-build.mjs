@@ -40,6 +40,8 @@ export const G138_F682=Object.freeze({source:'f6825b85ae3b93bfd702fb3955703e6a74
 export const G138_F682_MAP=[
   ['bin/map-server.exe',6909440,'14e6572b38a0f5c1d7ff87175111c48fa2a4d184eca48d956425c70d10f9e600'],
   ['bin/map-server.pdb',60198912,'43569922730f1f20458657276c8333c5174804c6527180ad2339fd8cc8d4362e']];
+export const G138_TRACKED_REUSE=['mysql/libmysql','pcre/pcre8','zlib/zlib'].flatMap(x=>{
+  const [dir,name]=x.split('/');return ['lib','dll'].map(ext=>`3rdparty/${dir}/lib/x64/${name}.${ext}`);});
 export const G138_BASELINE=[
   ['char-server.exe','ca1c26cd5a3e263b6b2c635c91f3a25593868498b3827a615cd03cffa525725f'],
   ['login-server.exe','4163ae009f4f3ae0375923b145de6d2a8eaf87ca51966fc5acb92dfcebd54a82'],
@@ -105,11 +107,19 @@ export function assertG138CompositeMap(handoff,attempt,post,plan,roots){
   const rows=[...plan.reusedLibrariesAndChar,handoff.exe,handoff.pdb];assertG138CompositeArtifacts(rows,roots);
   assertG138CompositeArtifacts([...plan.reusedLibrariesAndChar,post.exe,post.pdb],roots);return rows;
 }
-export function assertG138ReuseInputs(plan,inventory,observe,oid){
+export function assertG138ReuseInputs(plan,inventory,observe,oid,roots=null){
   const rows=plan.freshToolchainSdkAndDirectLinkInputBindings;
   need(Array.isArray(rows)&&rows.length===24&&inventory.toolchainAndDirectLinkInputs?.length===20,'REUSE_INPUT_SET');
   const inputs=new Map(rows.map(r=>[path.resolve(r.path).toLowerCase(),r]));need(inputs.size===24,'REUSE_INPUT_DUPLICATE');
-  for(const old of inventory.toolchainAndDirectLinkInputs){const r=inputs.get(path.resolve(old.path).toLowerCase());
+  const seen=new Set(),oldRoot=path.resolve('C:/Users/Administrator/source/ghost-island-rathena');
+  for(const old of inventory.toolchainAndDirectLinkInputs){const rel=G138_TRACKED_REUSE.find(p=>
+    path.resolve(oldRoot,p).toLowerCase()===path.resolve(old.path).toLowerCase());
+    if(rel||old.previewGitBlob!==undefined){need(rel&&typeof roots?.native==='string'&&path.isAbsolute(roots.native)&&
+      typeof plan.source?.root==='string'&&path.resolve(plan.source.root).toLowerCase()===path.resolve(roots.native).toLowerCase(),'REUSE_TRACKED_ROOT');
+      need(old.trackedBytesExactPreview===true&&/^[a-f0-9]{40}$/.test(old.previewGitBlob||'')&&
+        oid(G138_PINS.source,rel)===old.previewGitBlob&&oid(G138_F682.source,rel)===old.previewGitBlob,'REUSE_TRACKED_BLOB');}
+    const key=path.resolve(rel?path.join(roots.native,rel):old.path).toLowerCase(),r=inputs.get(key);
+    need(!seen.has(key),'REUSE_INPUT_COLLISION');seen.add(key);
     need(r&&r.bytes===old.bytes&&r.sha256===old.sha256,'REUSE_INPUT_CHANGED');}
   rows.forEach(r=>{need(r.matchesOriginalReceipt===true,'REUSE_INPUT_UNCONFIRMED');observe(r);});
   const projects=inventory.projects?.filter(r=>r.project!=='src/map/map-server.vcxproj');
@@ -122,8 +132,8 @@ export function assertG138ReuseInputs(plan,inventory,observe,oid){
       oid(G138_PINS.source,r.path)===r.previewGitBlob&&oid(G138_F682.source,r.path)===r.previewGitBlob,'REUSE_SOURCE_CHANGED');}}
   return true;
 }
-export const g138ReuseSourcePaths=inventory=>[...new Set(inventory.projects.filter(r=>r.project!=='src/map/map-server.vcxproj')
-  .flatMap(r=>[r.project,...r.inputs.map(x=>x.path)]))];
+export const g138ReuseSourcePaths=inventory=>[...new Set([...inventory.projects.filter(r=>r.project!=='src/map/map-server.vcxproj')
+  .flatMap(r=>[r.project,...r.inputs.map(x=>x.path)]),...G138_TRACKED_REUSE])];
 export function assertG138CompositeBodies(proof,text){
   need(proof.tpFunctionBodies?.length===13&&new Set(proof.tpFunctionBodies.map(r=>r.path+':'+r.symbol)).size===13,'COMPOSITE_BODY_SET');
   for(const r of proof.tpFunctionBodies)need(functionBody(text(G138_F682.source,r.path),r.symbol)===
@@ -222,7 +232,7 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
     const paths=g138ReuseSourcePaths(inventory);
     const trees=new Map([O.source,requested].map(sha=>[sha,new Map(git(roots.native,'ls-tree','-r',sha,'--',...paths)
       .split(/\r?\n/).filter(Boolean).map(row=>{const [meta,p]=row.split('\t');return [p,meta.split(' ')[2]];}))]));
-    assertG138ReuseInputs(plan,inventory,ref,(sha,p)=>trees.get(sha).get(p));
+    assertG138ReuseInputs(plan,inventory,ref,(sha,p)=>trees.get(sha).get(p),roots);
     const texts=new Map();assertG138CompositeBodies(proof,(sha,p)=>{const key=sha+':'+p;
       if(!texts.has(key))texts.set(key,git(roots.native,'show',key).replace(/\r\n/g,'\n'));return texts.get(key);});
   }

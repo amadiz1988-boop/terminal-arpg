@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {G138_PROFILE,G138_PINS,G138_RUNTIME,G138_TEST_PATH,G138_CONFIG,G138_ARTIFACTS,G138_BASELINE,
   G138_F682,G138_F682_MAP,g138Profile,assertG138ArtifactBindings,assertG138CompositeArtifacts,
-  assertG138CompositeMap,assertG138ReuseInputs,assertG138CompositeBodies,g138ReuseSourcePaths} from '../krm-g138-build.mjs';
+  assertG138CompositeMap,assertG138ReuseInputs,assertG138CompositeBodies,g138ReuseSourcePaths,G138_TRACKED_REUSE} from '../krm-g138-build.mjs';
 import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -108,6 +108,51 @@ const reuseFixture=()=>{const rows=Array.from({length:24},(_,i)=>({path:path.res
   return {plan:{freshToolchainSdkAndDirectLinkInputBindings:rows},inventory:{toolchainAndDirectLinkInputs:rows.slice(0,20).map(r=>({...r})),
     projects:['3rdparty/libconfig/libconfig.vcxproj','3rdparty/rapidyaml/ryml.vcxproj','src/common/common.vcxproj','src/char/char-server.vcxproj']
       .map((project,i)=>({project,projectBlob:'1'.repeat(40),inputs:[{path:'src/common/reused-'+i+'.cpp',previewGitBlob:'1'.repeat(40)}]}))}};};
+const trackedBindings=[
+  [26956,'c07364508508b7e8ac7306caf8ff6d9d0a8b2127d7073e6a1cf0dce34fe81adb','e841718fe1914ea4d77275cb586e207178b1f724'],
+  [5482496,'543b10adcc1b73cfd092042c8c5775b345ccb04dc3bdff4fc78020a981553c96','d2783859f6f550bc279527ee0dbf54345d03247e'],
+  [7572,'b28d421f663c50aa457ccd994ff150bd5f1d1fdfa3a3ae0a20c44ba4758b7b8c','dd84b87efaa53f1dfd50d5238a4d18614035c33f'],
+  [371200,'2b8e27c6426ca6e9ea70a574df7135349e4fc6b594f47b2a2c1555b2bb2427f3','bd2182c6a9221d8c5007bba3553db2cc258ee310'],
+  [14782,'89834d733e1916f7d8bd82dfacf7e83b0d8589419b1f6a6f683221b05f19f79d','8920907e5fe7b80475ea77d93c1c1344585bc230'],
+  [81408,'12d6974a65e801665b6d1c494f9ea18b498a01f50b3c4a587141a4db4b5e6fa4','21b6ebb24a38277b144aaa59b9833c9e3c0387e2']];
+const relocatedFixture=()=>{const f=reuseFixture();f.roots={native:path.resolve('f682-fixture/native')};f.plan.source={root:f.roots.native};
+  G138_TRACKED_REUSE.forEach((p,i)=>{const [bytes,sha256,previewGitBlob]=trackedBindings[i];
+    f.inventory.toolchainAndDirectLinkInputs[i]={path:path.resolve('C:/Users/Administrator/source/ghost-island-rathena',p),
+      bytes,sha256,previewGitBlob,trackedBytesExactPreview:true};
+    f.plan.freshToolchainSdkAndDirectLinkInputBindings[i]={path:path.join(f.roots.native,p),bytes,sha256,matchesOriginalReceipt:true};});
+  f.oid=(sha,p)=>trackedBindings[G138_TRACKED_REUSE.indexOf(p)]?.[2]||'1'.repeat(40);
+  f.observe=r=>assert.equal(r.matchesOriginalReceipt,true);return f;};
+test('F682 tracked relocation accepts pinned row shapes through the formal caller block',()=>{
+  const f=relocatedFixture(),seen=[],source=fs.readFileSync(new URL('../krm-g138-build.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('    const paths=g138ReuseSourcePaths(inventory);'),end=source.indexOf('    const texts=new Map();',start);
+  assert.ok(start>=0&&end>start);const git=(root,...a)=>{assert.equal(root,f.roots.native);
+    assert.equal(a[0],'ls-tree');for(const p of G138_TRACKED_REUSE)assert.ok(a.slice(4).includes(p));
+    return a.slice(4).map(p=>'100644 blob '+f.oid(a[2],p)+'\t'+p).join('\n');};
+  new Function('g138ReuseSourcePaths','git','roots','O','requested','assertG138ReuseInputs','plan','inventory','ref',source.slice(start,end))
+    (g138ReuseSourcePaths,git,f.roots,G138_PINS,G138_F682.source,assertG138ReuseInputs,f.plan,f.inventory,r=>seen.push(r.path));
+  assert.equal(new Set(seen).size,24);assert.equal(f.inventory.toolchainAndDirectLinkInputs.filter(r=>!r.previewGitBlob).length,14);
+  assert.deepEqual(seen,f.plan.freshToolchainSdkAndDirectLinkInputBindings.map(r=>r.path));
+});
+for(const [name,change] of [
+  ['bytes changed',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].bytes++],
+  ['hash changed',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].sha256='0'.repeat(64)],
+  ['preview blob changed',f=>f.inventory.toolchainAndDirectLinkInputs[0].previewGitBlob='0'.repeat(40)],
+  ['missing preview blob',f=>delete f.inventory.toolchainAndDirectLinkInputs[0].previewGitBlob],
+  ['unconfirmed tracked bytes',f=>f.inventory.toolchainAndDirectLinkInputs[0].trackedBytesExactPreview=false],
+  ['old Git blob changed',f=>{const oid=f.oid;f.oid=(sha,p)=>sha===G138_PINS.source&&G138_TRACKED_REUSE.includes(p)?'0'.repeat(40):oid(sha,p);}],
+  ['new Git blob changed',f=>{const oid=f.oid;f.oid=(sha,p)=>sha===G138_F682.source&&G138_TRACKED_REUSE.includes(p)?'0'.repeat(40):oid(sha,p);}],
+  ['missing validated roots',f=>f.roots=null],
+  ['wrong relative path',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].path=path.join(f.roots.native,'3rdparty/mysql/lib/x64/wrong.lib')],
+  ['unknown original root',f=>f.inventory.toolchainAndDirectLinkInputs[0].path=path.resolve('unknown-old',G138_TRACKED_REUSE[0])],
+  ['unknown plan root',f=>f.plan.source.root=path.resolve('unknown-new')],
+  ['unknown fresh root',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].path=path.resolve('unknown-new',G138_TRACKED_REUSE[0])],
+  ['SDK relocation',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[6].path=path.resolve('moved-sdk/input-6')],
+  ['fresh collision',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].path=f.plan.freshToolchainSdkAndDirectLinkInputBindings[1].path],
+  ['old collision',f=>f.inventory.toolchainAndDirectLinkInputs[1]={...f.inventory.toolchainAndDirectLinkInputs[0]}],
+  ['unconfirmed fresh row',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].matchesOriginalReceipt=false],
+  ['changed fresh observation',f=>f.observe=()=>{throw Error('FRESH_REF_CHANGED');}],
+])test('F682 tracked relocation rejects '+name,()=>{const f=relocatedFixture();change(f);
+  assert.throws(()=>assertG138ReuseInputs(f.plan,f.inventory,f.observe,f.oid,f.roots),/KRM_G138_|FRESH_REF_CHANGED/);});
 test('F682 reuse binds the original direct inputs and unchanged char/library Git inputs',()=>{
   const f=reuseFixture(),seen=[],available=new Set(g138ReuseSourcePaths(f.inventory));
   assert.equal(assertG138ReuseInputs(f.plan,f.inventory,r=>seen.push(r),(sha,p)=>available.has(p)?'1'.repeat(40):undefined),true);
