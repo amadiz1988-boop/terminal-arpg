@@ -945,7 +945,20 @@ export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){
     product.native_sha===old.release.native_sha&&product.asset_sha===(effective.chain?.last?.asset_sha??old.release.asset_sha)&&
     product.inventory_sha256===effectivePredecessorInventoryHash(effective.files),
     'BUNDLE_PRODUCT_PREDECESSOR_IDENTITY');
-  const failed=state.last_failed_transaction_closure;
+  const marker=state.last_failed_transaction_closure,latest=state.latest_deployment_transaction_state;
+  requireFact(!marker||Number.isSafeInteger(marker.fencing_generation)&&marker.fencing_generation>=0&&
+    marker.fencing_generation<=state.fencing_generation,'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
+  const retained=marker&&marker.fencing_generation<product.fence&&state.fencing_generation===product.fence&&
+    transaction.status==='FINALIZED'&&transaction.transaction_id===product.deploy_id&&
+    transaction.receipt_sha256===product.receipt_sha256&&latest?.status==='FINALIZED'&&
+    latest.transaction_id===product.deploy_id&&latest.fence===product.fence&&
+    latest.receipt_sha256===product.receipt_sha256&&latest.revision===transaction.revision&&
+    (last||transaction.revision===journal.revision);
+  const failed=retained?null:marker;
+  requireFact(!failed||failed.fencing_generation===state.fencing_generation&&failed.fencing_generation>product.fence&&
+    latest?.status==='FAILED_CLOSED'&&latest.transaction_id===failed.transaction_id&&
+    latest.fence===state.fencing_generation&&latest.revision===transaction.revision&&
+    latest.receipt_sha256===failed.terminal_receipt?.sha256,'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
   requireFact(transaction.fence===state.fencing_generation&&
     transaction.transaction_id===(failed?.transaction_id||product.deploy_id)&&
     transaction.receipt_sha256===(failed?.terminal_receipt?.sha256||product.receipt_sha256)&&

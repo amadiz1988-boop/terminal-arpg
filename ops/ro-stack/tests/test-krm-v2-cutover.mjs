@@ -21,6 +21,62 @@ import {executeNative,archiveFailedNativeOperation,finalizeRunningNativeStage} f
 import {commitAcceptedBaseline} from '../production-deployment-state.mjs';
 const root=fileURLToPath(new URL('../../..',import.meta.url));
 const toolSha='e'.repeat(40);
+test('V2 retained failed history requires exact current FINALIZED binding',()=>{
+  const source=fs.readFileSync(new URL('../krm-v2-authority.mjs',import.meta.url),'utf8');
+  const clause=source.slice(source.indexOf('  const marker=state.last_failed_transaction_closure'),
+    source.indexOf('  return releaseReceiptIdentity(d);',source.indexOf('  const marker=state.last_failed_transaction_closure')));
+  assert.ok(clause.startsWith('  const marker='));
+  const check=new Function('state','product','transaction','journal','last','requireFact',clause);
+  const need=(ok,code)=>{if(!ok)throw Error('V2_'+code);};
+  const product={deploy_id:'FINAL',fence:38,receipt_sha256:'a'.repeat(64)};
+  const transaction={transaction_id:'FINAL',fence:38,status:'FINALIZED',revision:13,receipt_sha256:product.receipt_sha256};
+  const state={fencing_generation:38,latest_deployment_transaction_state:{...transaction},
+    last_failed_transaction_closure:{transaction_id:'OLD_FAILED',fencing_generation:36,terminal_receipt:{sha256:'b'.repeat(64)}}};
+  const run=(s=state,t=transaction,j={revision:13})=>check(s,product,t,j,null,need);
+  assert.doesNotThrow(()=>run());const original=structuredClone(state);
+  const edits=[x=>x.state.last_failed_transaction_closure.fencing_generation=38,
+    x=>x.state.last_failed_transaction_closure.fencing_generation=39,
+    x=>x.state.last_failed_transaction_closure.fencing_generation=-1,
+    x=>x.state.last_failed_transaction_closure.fencing_generation=NaN,
+    x=>x.state.fencing_generation++,x=>x.transaction.fence++,
+    x=>x.transaction.transaction_id='OLD_FAILED',x=>x.transaction.status='FAILED_CLOSED',
+    x=>x.transaction.receipt_sha256='b'.repeat(64),x=>x.transaction.revision++,x=>x.journal.revision++,
+    x=>x.state.latest_deployment_transaction_state.revision++,
+    x=>x.state.latest_deployment_transaction_state.status='FAILED_CLOSED',
+    x=>x.state.latest_deployment_transaction_state.transaction_id='OTHER',
+    x=>x.state.latest_deployment_transaction_state.fence++,
+    x=>x.state.latest_deployment_transaction_state.receipt_sha256='b'.repeat(64)];
+  for(const edit of edits){const x={state:structuredClone(state),transaction:{...transaction},journal:{revision:13}};
+    edit(x);assert.throws(()=>run(x.state,x.transaction,x.journal),/V2_BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY/);}
+  assert.deepEqual(state,original);
+  const noHistory=structuredClone(state);delete noHistory.last_failed_transaction_closure;
+  assert.doesNotThrow(()=>run(noHistory));
+  console.log('V2_RETAINED_FAILED_COMPONENT '+JSON.stringify({negativeCases:edits.length,historyPreserved:true}));
+});
+test('V2 current FAILED_CLOSED retains exact control receipt fence and revision',()=>{
+  const source=fs.readFileSync(new URL('../krm-v2-authority.mjs',import.meta.url),'utf8');
+  const start=source.indexOf('  const marker=state.last_failed_transaction_closure');
+  const clause=source.slice(start,source.indexOf('  return releaseReceiptIdentity(d);',start));
+  const check=new Function('state','product','transaction','journal','last','requireFact',clause);
+  const need=(ok,code)=>{if(!ok)throw Error('V2_'+code);},product={deploy_id:'FINAL',fence:35,receipt_sha256:'a'.repeat(64)};
+  const transaction={transaction_id:'FAILED',fence:36,status:'FAILED_CLOSED',revision:4,receipt_sha256:'b'.repeat(64)};
+  const state={fencing_generation:36,latest_deployment_transaction_state:{...transaction},
+    last_failed_transaction_closure:{transaction_id:'FAILED',fencing_generation:36,terminal_receipt:{sha256:transaction.receipt_sha256}}};
+  const run=(s=state,t=transaction)=>check(s,product,t,{revision:13},null,need);
+  assert.doesNotThrow(()=>run());
+  const edits=[x=>x.transaction.status='FINALIZED',x=>x.transaction.transaction_id=product.deploy_id,
+    x=>x.transaction.receipt_sha256=product.receipt_sha256,x=>x.transaction.fence++,x=>x.transaction.revision++,
+    x=>x.state.last_failed_transaction_closure.fencing_generation--,
+    x=>x.state.last_failed_transaction_closure.fencing_generation++,
+    x=>x.state.last_failed_transaction_closure.terminal_receipt.sha256='c'.repeat(64),
+    x=>x.state.latest_deployment_transaction_state.receipt_sha256='c'.repeat(64),
+    x=>x.state.latest_deployment_transaction_state.revision++,x=>x.state.latest_deployment_transaction_state.fence++,
+    x=>x.state.latest_deployment_transaction_state.transaction_id='FOREIGN',
+    x=>x.state.latest_deployment_transaction_state.status='FINALIZED'];
+  for(const edit of edits){const x={state:structuredClone(state),transaction:{...transaction}};edit(x);
+    assert.throws(()=>run(x.state,x.transaction),/V2_BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY/);}
+  console.log('V2_CURRENT_FAILED_COMPONENT '+JSON.stringify({negativeCases:edits.length,productJournalRevisionDistinct:true}));
+});
 function cutover(f){
   const d=structuredClone(f.m.release_data);
   d.cutover={schema_version:'krm-canonical-cutover-v2',product_version:'test-'+d.release_id,executor_exact_sha:toolSha,
