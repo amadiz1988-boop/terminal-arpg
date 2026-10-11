@@ -99,6 +99,7 @@ import { CommitType } from './quest-runtime/contracts.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { createLoginFailureGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
+import { createSerializedAccountGate } from './account-admission.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   readEdenCourseARollout,
@@ -389,8 +390,7 @@ const openKoreAmmoItemTypes = Object.freeze({
   Throwweapon: 10,
 });
 let databaseQueue = Promise.resolve();
-let accountQueue = Promise.resolve();
-let pendingAccountRequests = 0;
+const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
 const loginFailures = createLoginFailureGate();
 const sessionCache = new Map();
@@ -5684,18 +5684,12 @@ async function serializedLoginOrRegister(
   registrationClient,
   developerRegistration = false,
 ) {
-  if (pendingAccountRequests >= 12)
-    throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
-  pendingAccountRequests += 1;
-  const task = accountQueue.then(() =>
+  const outcome = await accountGate.run(registrationClient, () =>
     loginOrRegister(username, password, sex, registrationClient, developerRegistration),
   );
-  accountQueue = task.catch(() => {});
-  try {
-    return await task;
-  } finally {
-    pendingAccountRequests -= 1;
-  }
+  if (outcome.busy)
+    throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
+  return outcome.result;
 }
 
 // VOLUNTARY_RELEASE (CI-824 2026-10-02, user wording 刪除角色): the player
