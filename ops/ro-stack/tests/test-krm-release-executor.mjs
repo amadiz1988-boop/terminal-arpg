@@ -489,6 +489,135 @@ test('G108 exact overnight deferral requires actual technical browser and screen
 import {G111_VISUAL_FOLLOWUP} from '../krm-executor-contract.mjs';
 import {G111B_TECHNICAL_CLOSURE,assertG111BClosureBinding} from '../krm-executor-contract.mjs';
 import {G111B_CLOSURE_CONTINUATION,validateG111AssetsContinuationAuthority,assertG111BClosureAction,REPOSITORY} from '../krm-v2-authority.mjs';
+import {ACCEPTANCE_CONTINUATION_SCHEMA,ACCEPTANCE_ACTIONS,ACCEPTANCE_PATHS,validateAcceptanceContinuation,
+  assertAcceptanceRetainedTooling,assertAcceptanceContinuationState,acceptanceVerifierIdentity,validateAcceptanceVerifierProvenance} from '../krm-v2-authority.mjs';
+import {sealAcceptanceEvidence} from '../krm-release-executor.mjs';
+
+function notificationProofs(dir,release,transaction_id='arbitrary-notification-transaction'){
+  fs.mkdirSync(dir,{recursive:true});
+  for(const viewport of ['desktop','mobile'])fs.writeFileSync(at(dir,viewport+'.png'),'isolated screenshot bytes '+viewport);
+  const technical={pass:true,transaction_id,release},values={functional:technical,
+    browser:{...technical,mode:'TEST_PLAYER_REAL_APP',horizontal_overflow:false,
+      desktop:{pass:true,width:1440,height:1000,screenshot:reference(dir,at(dir,'desktop.png'))},
+      mobile:{pass:true,width:390,height:844,screenshot:reference(dir,at(dir,'mobile.png'))}},
+    user_visual:{pass:false,observed:false,transaction_id,release,status:'NOT_OBSERVED',disposition:'NOTIFICATION_ONLY'}};
+  const a={schema_version:'krm-acceptance-v1',transaction_id,lease_id:'fixture-lease',bundle_sha256:'a'.repeat(64),release,gates:{}};
+  const save=()=>{for(const [key,v]of Object.entries(values)){atomic(at(dir,key+'.json'),v);a.gates[key]={pass:v.pass,evidence:reference(dir,at(dir,key+'.json'))};}
+    atomic(at(dir,'acceptance.json'),a);return {acceptanceFile:at(dir,'acceptance.json'),acceptanceSha256:hash(at(dir,'acceptance.json'))};};
+  save();return {a,values,save};
+}
+const notificationContract={web:{accepted_source_sha:'1'.repeat(40)},native:{accepted_source_sha:'2'.repeat(40)},assets:{git_sha:'3'.repeat(40)}};
+const notificationRelease={web_sha:'1'.repeat(40),native_sha:'2'.repeat(40),asset_sha:'3'.repeat(40)};
+test('notification closure keeps human false and verifies relocated screenshots',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'notification-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const f=notificationProofs(dir,notificationRelease),result=verifyAcceptanceGates(f.a,dir,notificationContract);
+  assert.deepEqual(result,{pass:true,technical_pass:true,user_visual:{pass:false,observed:false,status:'NOT_OBSERVED',disposition:'NOTIFICATION_ONLY'}});
+  const ctx={root:dir,txRoot:at(dir,'transaction'),contract:notificationContract};
+  const {copied}=sealAcceptanceEvidence(ctx,f.a,at(dir,'acceptance.json'));
+  assert.deepEqual(verifyAcceptanceGates(copied,ctx.txRoot,notificationContract),result);
+  fs.writeFileSync(at(ctx.txRoot,'acceptance/mobile.png'),'tampered');
+  assert.throws(()=>verifyAcceptanceGates(copied,ctx.txRoot,notificationContract),/SCREENSHOT_REQUIRED/);
+});
+test('notification closure independently rejects missing browser or untruthful human evidence',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'notification-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const edits=[f=>f.values.functional.pass=false,f=>f.values.browser.pass=false,f=>f.values.browser.mode='ISOLATED',
+    f=>f.values.browser.desktop.pass=false,f=>f.values.browser.mobile.pass=false,
+    f=>f.values.browser.desktop.width=1000,f=>f.values.browser.desktop.height=900,
+    f=>f.values.browser.mobile.width=400,f=>f.values.browser.mobile.height=900,
+    f=>f.values.browser.horizontal_overflow=true,f=>delete f.values.browser.desktop.screenshot,
+    f=>f.values.browser.mobile.screenshot.sha256='0'.repeat(64),f=>f.values.user_visual.observed=true,
+    f=>f.values.user_visual.status='OBSERVED',f=>f.values.user_visual.disposition='BYPASS',
+    f=>f.values.user_visual.transaction_id='another',f=>f.values.user_visual.release={...notificationRelease,web_sha:'9'.repeat(40)},
+    f=>f.values.user_visual.pass=true];
+  for(const edit of edits){const f=notificationProofs(dir,notificationRelease);edit(f);f.save();assert.throws(()=>verifyAcceptanceGates(f.a,dir,notificationContract));}
+  const missing=notificationProofs(dir,notificationRelease);fs.unlinkSync(at(dir,'mobile.png'));
+  assert.throws(()=>verifyAcceptanceGates(missing.a,dir,notificationContract),/ENOENT/);
+});
+test('notification closure finalizes an applied fixture without replay and preserves outer identity',async t=>{
+  const f=fixture();t.after(()=>fs.rmSync(f.base,{recursive:true,force:true}));await run(f);const before=structuredClone(f.calls);
+  const dir=at(f.base,'notification'),p=notificationProofs(dir,f.bundle.release,f.opts.transactionId),j=read(at(tx(f),'journal.json'));
+  p.a.lease_id=j.lease.lease_id;p.a.bundle_sha256=f.opts.bundleSha256;
+  for(const edit of [a=>a.transaction_id='wrong',a=>a.lease_id='wrong',a=>a.bundle_sha256='0'.repeat(64),a=>a.release=notificationRelease]){
+    const original=structuredClone(p.a);edit(p.a);await assert.rejects(run(f,'acceptance',p.save()),/ACCEPTANCE_IDENTITY_INVALID/);
+    Object.assign(p.a,original);
+  }
+  p.a.transaction_id=f.opts.transactionId;p.a.lease_id=j.lease.lease_id;p.a.bundle_sha256=f.opts.bundleSha256;p.a.release=f.bundle.release;
+  const inputs=p.save();assert.equal((await run(f,'acceptance',inputs)).result,'ACCEPTANCE_VERIFIED');
+  assert.equal((await run(f,'finalize',inputs)).result,'FINALIZED');
+  assert.deepEqual(f.calls,before);const receipt=read(at(tx(f),'final-receipt.json'));
+  assert.equal(receipt.live_acceptance_results.user_visual.pass,false);assert.equal(receipt.live_acceptance_results.user_visual.status,'NOT_OBSERVED');
+  assert.equal(read(at(f.root,STATE)).deployment_lease,'RELEASED');assert.equal(fs.existsSync(at(f.root,KRM_LEASE)),false);
+});
+function acceptanceAuthorityFixture(){
+  const old='1'.repeat(40),next='2'.repeat(40),oldFp='3'.repeat(64),nextFp='4'.repeat(64),transaction_id='generic-closure-fixture';
+  const d={kind:'NATIVE_SUCCESSOR',release_id:transaction_id,owner_task_id:'fixture-owner',digest:'5'.repeat(64),
+    cutover:{executor_exact_sha:old,bundle_sha256:'6'.repeat(64)},executor:{sha256:oldFp}};
+  const admission={status:'ACTIVE',owner_task_id:d.owner_task_id,manifest_digest:d.digest,product_version:transaction_id};
+  const historical={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:REPOSITORY,
+    tooling_sha:old,executor_fingerprint:oldFp,release_admissions:{[transaction_id]:admission}};
+  const x={schema_version:ACCEPTANCE_CONTINUATION_SCHEMA,original:{transaction_id,owner_task_id:d.owner_task_id,executor_sha:old,
+    fingerprint:oldFp,authority_sha:'7'.repeat(40),release_digest:d.digest,bundle_sha256:d.cutover.bundle_sha256,
+    release_sha256:'8'.repeat(64),producer_release_sha256:'9'.repeat(64)},executor_sha:next,fingerprint:nextFp,
+    changed_paths:[...ACCEPTANCE_PATHS].sort(),diff_sha256:'a'.repeat(64),
+    closure:{production_root:path.resolve(os.tmpdir(),'closure-root'),lease_id:'fixture-lease',fencing_generation:37,journal_revision:12,allowed_actions:[...ACCEPTANCE_ACTIONS]}};
+  const authority={...historical,tooling_sha:next,executor_fingerprint:nextFp,release_admissions:{[transaction_id]:{...admission,executor_continuation:x}}};
+  const facts={repository:REPOSITORY,head:next,remote_tooling_sha:next,clean:true,fingerprint:nextFp,
+    acceptance_changed_paths:x.changed_paths,acceptance_diff_sha256:x.diff_sha256,acceptance_original_authority_bytes:JSON.stringify(historical)};
+  return {d,x,authority,facts};
+}
+test('notification closure admits only exact verifier delta and closure actions',()=>{
+  const f=acceptanceAuthorityFixture();for(const action of ACCEPTANCE_ACTIONS){assert.deepEqual(validateAcceptanceContinuation(f.d,f.authority,f.facts,action),f.x);
+    assert.doesNotThrow(()=>assertG111BClosureAction({acceptance_continuation:f.x},action));}
+  for(const action of ['apply','upgrade','rollover','resume','abort','recover-runtime','recover-web','mutation-entry']){
+    assert.throws(()=>validateAcceptanceContinuation(f.d,f.authority,f.facts,action),/ACTION/);
+    assert.throws(()=>assertG111BClosureAction({acceptance_continuation:f.x},action),/ACTION/);}
+  for(const edit of [f=>f.x.original.executor_sha='0'.repeat(40),f=>f.x.original.fingerprint='0'.repeat(64),
+    f=>f.x.original.bundle_sha256='0'.repeat(64),f=>f.x.original.release_digest='0'.repeat(64),f=>f.x.original.owner_task_id='wrong',
+    f=>f.facts.head='0'.repeat(40),f=>f.facts.remote_tooling_sha='0'.repeat(40),f=>f.facts.clean=false,
+    f=>f.facts.fingerprint='0'.repeat(64),f=>f.x.changed_paths.push('ops/ro-stack/dashboard/app.js'),
+    f=>f.facts.acceptance_diff_sha256='0'.repeat(64),f=>f.authority.release_admissions[f.d.release_id].manifest_digest='0'.repeat(64),
+    f=>f.x.closure.allowed_actions.push('apply')]){const f=acceptanceAuthorityFixture();edit(f);assert.throws(()=>validateAcceptanceContinuation(f.d,f.authority,f.facts,'finalize'));}
+});
+test('notification closure preserves every unchanged tool and abort or helper hash',()=>{
+  const f=acceptanceAuthorityFixture(),changed=ACCEPTANCE_PATHS[0],unchanged='ops/ro-stack/krm-abort.mjs';
+  const bundle={executor_tooling:[{path:changed,sha256:'1'.repeat(64)},{path:unchanged,sha256:'2'.repeat(64)}],
+    abort_tooling:[{path:unchanged,sha256:'2'.repeat(64)},{path:'ops/ro-stack/krm-abort-lineage.mjs',sha256:'3'.repeat(64)}],
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:'4'.repeat(64)}};
+  const hashes=Object.fromEntries([...bundle.executor_tooling,...bundle.abort_tooling,bundle.dashboard_caller_helper].map(r=>[r.path,r.sha256]));hashes[changed]='9'.repeat(64);
+  assert.equal(assertAcceptanceRetainedTooling(bundle,bundle.executor_tooling.map(r=>r.path),p=>hashes[p],[changed]),true);
+  for(const p of [unchanged,'ops/ro-stack/krm-abort-lineage.mjs',bundle.dashboard_caller_helper.path]){
+    const h={...hashes,[p]:'0'.repeat(64)};assert.throws(()=>assertAcceptanceRetainedTooling(bundle,bundle.executor_tooling.map(r=>r.path),p=>h[p],[changed]),/RETAINED_TOOLING/);}
+});
+test('notification closure checks fresh applied anchors and refuses existing terminal markers',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'closure-anchors-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const f=acceptanceAuthorityFixture(),txRoot=at(root,'.local/ro-stack/krm-transactions/'+f.d.release_id),lease={lease_id:'fixture-lease',fencing_generation:37};
+  const bundle={sql:[{}],native:[],files:[]};fs.mkdirSync(txRoot,{recursive:true});
+  const stages=Object.fromEntries(['sql-0','native','assets','web'].map(s=>{const p=at(txRoot,'stages/'+s+'.json');atomic(p,{result:'COMPLETE'});return [s,reference(root,p)];}));
+  const rollbackFile=at(txRoot,'rollback.json'),handoffFile=at(txRoot,'handoff.complete.json');atomic(rollbackFile,{});atomic(handoffFile,{});
+  const rollback=reference(root,rollbackFile),j={status:'APPLIED',revision:12,lease,stages,rollback};atomic(at(txRoot,'journal.json'),j);
+  const controls={journal:reference(root,at(txRoot,'journal.json'))};
+  for(const [key,p]of Object.entries({state:STATE,lease:KRM_LEASE,pending:KRM_PENDING})){atomic(at(root,p),{});controls[key]=reference(root,at(root,p));}
+  fs.writeFileSync(at(txRoot,'release-data.json'),'isolated release bytes');f.x.original.release_sha256=hash(at(txRoot,'release-data.json'));
+  Object.assign(f.x.closure,{production_root:root,controls,stages,rollback,handoff:reference(root,handoffFile)});
+  const ctx={root,txRoot,transactionId:f.d.release_id,lease,bundle};assert.doesNotThrow(()=>assertAcceptanceContinuationState(ctx,{acceptance_continuation:f.x}));
+  for(const marker of ['terminal.intent.json','final-receipt.json','closed.json','lease-released.json']){atomic(at(txRoot,marker),{});
+    assert.throws(()=>assertAcceptanceContinuationState(ctx,{acceptance_continuation:f.x}),/TERMINAL_OR_RELEASE/);fs.unlinkSync(at(txRoot,marker));}
+  for(const key of Object.keys(controls)){const p=at(root,controls[key].path),bytes=fs.readFileSync(p);fs.appendFileSync(p,' ');
+    assert.throws(()=>assertAcceptanceContinuationState(ctx,{acceptance_continuation:f.x}));fs.writeFileSync(p,bytes);}
+  for(const edit of [j=>j.revision++,j=>j.status='READY',j=>j.lease={...lease,fencing_generation:38},j=>j.stages={}]){
+    const changed=structuredClone(j);edit(changed);atomic(at(txRoot,'journal.json'),changed);assert.throws(()=>assertAcceptanceContinuationState(ctx,{acceptance_continuation:f.x}));}
+});
+test('notification closure terminal provenance binds verifier authority and continuation',()=>{
+  const f=acceptanceAuthorityFixture(),authorityHash='b'.repeat(64),identity={executor_sha:f.x.executor_sha,executor_fingerprint:f.x.fingerprint,
+    authority_sha:'c'.repeat(40),authority_file_sha256:authorityHash,acceptance_continuation:f.x};
+  const receipt={transaction_id:f.d.release_id,owner_task_id:f.d.owner_task_id,lease_id:f.x.closure.lease_id,fencing_generation:37,
+    bundle:{sha256:f.d.cutover.bundle_sha256},...acceptanceVerifierIdentity(identity)};
+  assert.equal(validateAcceptanceVerifierProvenance(receipt,f.d,f.authority,authorityHash,f.facts),true);
+  for(const edit of [r=>delete r.verifier_provenance,r=>r.verifier_provenance.executor_sha='0'.repeat(40),
+    r=>r.verifier_provenance.fingerprint='0'.repeat(64),r=>r.verifier_provenance.authority_file_sha256='0'.repeat(64),
+    r=>r.verifier_provenance.continuation_sha256='0'.repeat(64),r=>r.verifier_provenance.continuation.original.executor_sha='0'.repeat(40),
+    r=>r.lease_id='wrong',r=>r.fencing_generation=38]){const r=structuredClone(receipt);edit(r);assert.throws(()=>validateAcceptanceVerifierProvenance(r,f.d,f.authority,authorityHash,f.facts));}
+});
 test('G111B executor continuation preserves sealed producer and only permits closure actions',()=>{
   const p=G111B_CLOSURE_CONTINUATION;
   const d={release_id:p.transaction_id,owner_task_id:p.owner,digest:p.release_digest,

@@ -34,7 +34,8 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 
-import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction} from './krm-v2-authority.mjs';
+import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction,
+  assertAcceptanceContinuationState,acceptanceVerifierIdentity} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
 import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY,huntPostcopyClaim,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery} from './krm-executor-contract.mjs';
 const historicalKrm=KRM;
@@ -166,7 +167,7 @@ function context(root,transactionId,testMode) {
     if(fixture){ctx.g108TestPins=fixture.pins;ctx.g108RecoveryTooling=fixture.tooling;ctx.g108TestAssets=fixture.assets;}
   }
   if(!testMode||exists(at(txRoot,'release-data.json'))){
-    const d=validateCutover(read(at(txRoot,'release-data.json')));if(!testMode)canonicalLiveAuthority(d);
+    const d=validateCutover(read(at(txRoot,'release-data.json')));if(!testMode)ctx.executionAuthority=canonicalLiveAuthority(d);
     assertBundleRelease(d,opened.bundle,j.bundle_sha256,opened.manifest,opened.bundleRoot,opened.binding);
     check(d.release_id===transactionId&&d.owner_task_id===j.owner_task_id&&
       j.lease.release_manifest_digest===d.digest&&j.lease.executor_sha===d.cutover.executor_exact_sha,'V2_SEALED_IDENTITY_CHANGED');
@@ -1074,6 +1075,8 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');
   const release=isHuntNativeRecovery(ctx)?lockExecutor(ctx,{reclaimStale:false}):lock(ctx);let stage='prepare';
   try {
+    assertG111BClosureAction(ctx.executionAuthority,action);
+    assertAcceptanceContinuationState(ctx,ctx.executionAuthority);
     const terminal=at(ctx.txRoot,'closed.json');
     if(exists(terminal)) {
       const ref=read(terminal).receipt,receipt=verifyReference(ctx.root,ref);verifyKrmFinalReceipt(receipt,ctx.root,{currentBytes:false,contract:ctx.contract});
@@ -1352,6 +1355,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
     const accepted=acceptance(ctx,acceptanceFile,acceptanceSha256);
     const {sealed,copied}=sealAcceptanceEvidence(ctx,accepted,acceptanceFile);
     const hub=g108HubAmendment(ctx),job=g108JobWebAmendment(ctx),effective=g108JobEffectiveContract(KRM,job);
+    const acceptedResults=verifyAcceptanceGates(copied,ctx.txRoot,effective);
     const receipt=bind(ctx,{schema_version:'krm-deployment-receipt-v1',deploy_id:ctx.transactionId,result:'PROMOTED',
       ...(hub?{config_amendment:hub.reference,effective_config_identity:hub.identity,
         risk_acceptance:hub.risk_acceptance,persistence_status:hub.persistence_status}:{}),
@@ -1363,9 +1367,11 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
         predecessorNativeRecovery(ctx.bundle,ctx.bundleRoot).generation.path))}:
         recoveryGeneration(ctx)?{runtime_generation:recoveryGeneration(ctx).reference}:{}),
       ...(ctx.bundle.predecessor?{handoff:reference(ctx.root,at(ctx.txRoot,'handoff.complete.json'))}:{}),
-      live_acceptance_results:verifyAcceptanceGates(copied,ctx.txRoot,effective),runtime:health,openkore_runtime_count:0,
+      live_acceptance_results:acceptedResults,runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
-      history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{})});
+      history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{}),
+      ...acceptanceVerifierIdentity(ctx.executionAuthority?.acceptance_continuation||acceptedResults.user_visual?.disposition==='NOTIFICATION_ONLY'
+        ?ctx.executionAuthority:null)});
     writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
   }
   const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract});
@@ -1623,7 +1629,7 @@ async function main(validationProfile) {
     const postRebootContinuation=args['post-reboot-continuation']==='true';
     validationProfile.phaseSync('entry_authority',()=>{
       const identity=canonicalLiveAuthority(releaseData,{continuationAction:postRebootContinuation?args.action.slice(3):undefined,recoveryAction:args.action.slice(3)});
-      if(identity.g106_technical_closure||identity.g105_technical_closure||identity.hunt_technical_closure||identity.refine_technical_closure)assertG111BClosureAction(identity,args.action.slice(3));
+      assertG111BClosureAction(identity,args.action.slice(3));
       return identity;
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');

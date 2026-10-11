@@ -13,7 +13,7 @@ import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData,dataHash,isPrivateAddition,privateAdditionRow} from './krm-release-data.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION} from './krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION,verifyAcceptanceVerifierProvenance} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
 export const STATE = '.local/ro-stack/production-deployment-state.json';
@@ -1297,6 +1297,8 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
       receipt.product_version===d.cutover?.product_version&&receipt.owner_task_id===d.owner_task_id&&d.release_id===receipt.transaction_id&&
       receipt.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&receipt.receipt_identity.EXECUTOR_SHA===d.cutover?.executor_exact_sha&&
       receipt.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&receipt.receipt_identity.MANIFEST_DIGEST===d.digest,'V2_TERMINAL_RELEASE_IDENTITY');
+    if(receipt.live_acceptance_results?.user_visual?.disposition==='NOTIFICATION_ONLY'||receipt.verifier_provenance)
+      verifyAcceptanceVerifierProvenance(receipt,d);
   }
   check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(bundle.schema_version) &&
     equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');
@@ -2307,17 +2309,22 @@ export function verifyAcceptanceGates(a,base,KRM){
   for(const key of ['functional','browser','user_visual']){
     const gate=a.gates?.[key];check(gate?.evidence?.path&&gate.evidence.sha256,'KRM_ACCEPTANCE_GATE_REQUIRED:'+key);
     const proof=verifyReference(base,gate.evidence);proofs[key]=proof;
+    check(key!=='user_visual'||(proof.status!=='NOT_OBSERVED'&&proof.disposition!=='NOTIFICATION_ONLY')||
+      gate.pass===false&&proof.pass===false,'KRM_VISUAL_NOTIFICATION_TRUTH');
     const deferred=key==='user_visual'&&gate.pass===false;
     check((deferred?proof.pass===false:gate.pass===true&&proof.pass===true)&&equal(proof.release,identities(KRM))&&
       (key==='user_visual'||proof.transaction_id===a.transaction_id),'KRM_ACCEPTANCE_EVIDENCE_INVALID:'+key);
     if(deferred){
-      const followup=a.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id;
-      const d=followup?g111VisualFollowup(a,proof):a.transaction_id===G108_SERVICE_VISUAL_DEFERRAL.transaction_id?G108_SERVICE_VISUAL_DEFERRAL:
+      const notification=proof.status==='NOT_OBSERVED'&&proof.disposition==='NOTIFICATION_ONLY';
+      const followup=!notification&&a.transaction_id===G111_VISUAL_FOLLOWUP.transaction_id;
+      const d=notification?{status:'NOT_OBSERVED',disposition:'NOTIFICATION_ONLY'}:
+        followup?g111VisualFollowup(a,proof):a.transaction_id===G108_SERVICE_VISUAL_DEFERRAL.transaction_id?G108_SERVICE_VISUAL_DEFERRAL:
         a.release?.web_sha===G108_JOB_WEB.web_sha?{...G108_VISUAL_DEFERRAL,
         release:{...G108_VISUAL_DEFERRAL.release,web_sha:G108_JOB_WEB.web_sha}}:G108_VISUAL_DEFERRAL;
-      check(followup||a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
+      check(notification?proof.transaction_id===a.transaction_id&&proof.observed===false:
+        followup||a.transaction_id===d.transaction_id&&a.lease_id===d.lease_id&&sameHash(a.bundle_sha256,d.bundle_sha256)&&equal(a.release,d.release)&&
         equal(proof.authorization,d)&&proof.transaction_id===d.transaction_id&&proof.observed===false&&proof.status===d.status&&proof.disposition===d.disposition,
-        'KRM_G108_VISUAL_DEFERRAL_NOT_AUTHORIZED');
+        notification?'KRM_VISUAL_NOTIFICATION_INVALID':'KRM_G108_VISUAL_DEFERRAL_NOT_AUTHORIZED');
       const browser=proofs.browser;
       check(browser.mode==='TEST_PLAYER_REAL_APP'&&browser.desktop?.pass===true&&browser.mobile?.pass===true&&
         browser.desktop.width===1440&&browser.desktop.height===1000&&browser.mobile.width===390&&browser.mobile.height===844&&
@@ -2326,7 +2333,8 @@ export function verifyAcceptanceGates(a,base,KRM){
         const ref=browser[viewport].screenshot;
         check(ref?.path&&sameHash(hash(at(path.dirname(at(base,a.gates.browser.evidence.path)),ref.path)),ref.sha256),'KRM_G108_BROWSER_SCREENSHOT_REQUIRED');
       }
-      return {pass:true,technical_pass:true,user_visual:{pass:false,observed:followup,status:d.status,disposition:d.disposition,authorization_id:d.authorization_id}};
+      return {pass:true,technical_pass:true,user_visual:{pass:false,observed:followup,status:d.status,disposition:d.disposition,
+        ...(d.authorization_id?{authorization_id:d.authorization_id}:{})}};
     }
   }
   return {pass:true};

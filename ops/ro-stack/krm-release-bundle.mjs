@@ -25,7 +25,7 @@ import {S16_TRANSACTION,S16_BUNDLE,verifySuccessor16Amendment} from './krm-succe
 import {G108_PINS,verifyG108Amendment} from './krm-successor16-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
-import {HUNT_REPAIR_CONTINUATION,verifyHuntRepairTooling} from './krm-v2-authority.mjs';
+import {HUNT_REPAIR_CONTINUATION,verifyHuntRepairTooling,verifyAcceptanceContinuationTooling} from './krm-v2-authority.mjs';
 import {REFINE_CLOSURE_CONTINUATION,verifyRefineClosureTooling,HUNT_CLOSURE_CONTINUATION,verifyHuntClosureTooling,G105_UNSTARTED_CONTINUATION,verifyG105ContinuationTooling,G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,G112_CLOSURE_CONTINUATION,G106_CLOSURE_CONTINUATION,verifyG111AssetsContinuationTooling} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
@@ -504,7 +504,7 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     }
   } else check(!b.config && !b.config_identity_sha256 && !b.asset_delta && !b.asset_component &&
     b.sql_adoption_count===undefined && !b.config_mode && !b.native_mode && !b.web_mode && b.config_launcher_update===undefined,'KRM_CONFIG_WITHOUT_ROLLOVER');
-  let webRecoveryTooling=null,s16RecoveryTooling=null,g108RecoveryTooling=null;
+  let webRecoveryTooling=null,s16RecoveryTooling=null,g108RecoveryTooling=null,acceptanceTooling=null;
   if(!testMode) {
     const webAmended=sha256.toUpperCase()===WEB_RECOVERY_BUNDLE &&
       path.resolve(file).toLowerCase()===path.resolve(root,'.local/ro-stack/krm-transactions',WEB_RECOVERY_TRANSACTION,'bundle/bundle.json').toLowerCase();
@@ -533,6 +533,8 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
     else if(amended)verifyRecoveryToolingAmendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles});
     else if(s10Amended)verifySuccessor10Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(s16Amended)s16RecoveryTooling=verifySuccessor16Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
+    else if(binding&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
+      acceptanceTooling=verifyAcceptanceContinuationTooling({bundle:b,bundleHash:sha256,producerRelease:binding.release,root,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else {
       check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');
@@ -589,5 +591,6 @@ export function verifyBundle(file,sha256,root,testMode=false,binding) {
   }
   for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
   return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{}),...(webRecoveryTooling?{webRecoveryTooling}:{}),
+    ...(acceptanceTooling?{acceptanceTooling}:{}),
     ...(s16RecoveryTooling?{s16RecoveryTooling}:{}),...(g108RecoveryTooling?{g108RecoveryTooling}:{})};
 }
