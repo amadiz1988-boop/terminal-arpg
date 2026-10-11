@@ -10,6 +10,36 @@ import {G138_PROFILE,G138_PINS,G138_RUNTIME,G138_TEST_PATH,G138_CONFIG,G138_ARTI
 import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
+test('Final test checkout preserves historical proof and verifies current bindings',()=>{
+  const source=fs.readFileSync(new URL('../krm-g138-build.mjs',import.meta.url),'utf8');
+  const guards=source.slice(source.indexOf('const need='),source.indexOf('const member='));
+  const historical=source.match(/if\(!composite\|\|[^\n]*ref\(r\.checkoutBinding\);/);
+  const current=source.match(/need\(mapAttempt\.sourceBindings\?\.length===72,[\s\S]*?mapAttempt\.sourceBindings\.forEach\(ref\);/);
+  assert.ok(historical);assert.ok(current);
+  // Execute the actual importer clauses and ref hash validator, with one tiny file.
+  const check=new Function('fs','path','createHash','G138_FINAL','G138_PINS',guards+
+    `return (F,r,mapAttempt)=>{const composite=F!==G138_PINS;${historical[0]}if(F===G138_FINAL){${current[0]}}};`)
+    (fs,path,createHash,G138_FINAL,G138_PINS);
+  const parent=fs.realpathSync.native(os.tmpdir()),temp=fs.mkdtempSync(path.join(parent,'g124-final-test-'));
+  try{
+    const file=path.join(temp,'test.py');fs.writeFileSync(file,'new');
+    const actual={path:file,bytes:3,sha256:hash('new')},stale={...actual,sha256:hash('old')};
+    const row={relativePath:G138_TEST_PATH,checkoutBinding:stale};
+    const bindings=Array.from({length:72},()=>({...actual}));
+    assert.doesNotThrow(()=>check(G138_FINAL,row,{sourceBindings:bindings}));
+    assert.throws(()=>check(G138_FINAL,row,{sourceBindings:[stale,...bindings.slice(1)]}),/REFERENCE_CHANGED/);
+    assert.throws(()=>check(G138_FINAL,row,{sourceBindings:bindings.slice(1)}),/MAP_SOURCE_BINDINGS/);
+    assert.throws(()=>check(G138_F682,row,{}),/REFERENCE_CHANGED/);
+    assert.throws(()=>check(G138_PINS,row,{}),/REFERENCE_CHANGED/);
+    assert.throws(()=>check(G138_FINAL,{...row,relativePath:'src/map/unchanged.cpp'},
+      {sourceBindings:bindings}),/REFERENCE_CHANGED/);
+    console.log(JSON.stringify({FINAL_TEST_CHECKOUT_COMPONENT_CASES:6,fixtureFiles:1,fixtureBytes:3}));
+  }finally{
+    assert.equal(path.dirname(path.resolve(temp)).toLowerCase(),parent.toLowerCase());
+    assert.match(path.basename(temp),/^g124-final-test-/);fs.rmSync(temp,{recursive:true});
+    assert.equal(fs.existsSync(temp),false);console.log(JSON.stringify({FINAL_TEST_CHECKOUT_CLEANED:temp}));
+  }
+});
 const contract=()=>({owner:'G124_G138_DIRECT_IMPORT_FIXTURE',native:{repository:G138_PINS.repository,
   accepted_source_sha:G138_PINS.source,release_ref:G138_PINS.ref},rollover:{native_mode:'APPLY',
     predecessor:{release:{native_sha:G138_PINS.baseline}}},native_build:{schema_version:1,profile:G138_PROFILE,

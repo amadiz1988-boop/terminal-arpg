@@ -62,7 +62,7 @@ export const G138_FINAL=Object.freeze({enabled:true,
     'tools/pa-command-contract/test-authority-read.py','tools/pa-command-contract/test-authority-reconnect.py',
     'tools/pa-command-contract/test-cr3-direct.py','tools/pa-command-contract/test-parser-boundary.py']),
   changed_map_checkout_paths:Object.freeze(['src/map/persistent_agent.cpp','src/map/persistent_agent_state.cpp',
-    'src/map/persistent_agent_state.hpp'])});
+    'src/map/persistent_agent_state.hpp',G138_TEST_PATH])});
 const profilePins=sha=>sha===G138_F682.source?G138_F682:
   G138_FINAL.enabled===true&&sha===G138_FINAL.source?G138_FINAL:G138_PINS;
 const runtimePaths=F=>F.runtime_paths||G138_RUNTIME,testPaths=F=>F.test_paths||[G138_TEST_PATH];
