@@ -125,15 +125,25 @@ export function g138Profile(c){
   const p=c?.native_build,F=profilePins(p?.source_sha);
   keys(p,['schema_version','profile','source_sha','source_tree','baseline_sha','parent_sha','release_ref',
     'config_paths','changed_runtime_paths','changed_test_paths','changed_config_paths','evidence']);
-  const prior=c.rollover?.predecessor,control=c.binding?.predecessor?.transaction;
+  const prior=c.rollover?.predecessor,control=c.binding?.predecessor?.transaction,product=c.binding?.predecessor?.product;
+  const appliedAdopt=c.rollover?.evidence_closure==='CURRENT_BASELINE_V1'&&prior?.terminal==='APPLIED'&&
+    control?.status==='APPLIED'&&prior.owner_task_id===c.owner&&
+    control.receipt_sha256?.toLowerCase()===prior.journal_sha256?.toLowerCase();
+  const finalizedAdopt=c.rollover?.evidence_closure==='ACCEPTED_BASELINE_V1'&&prior?.terminal==='FINALIZED'&&
+    control?.status==='FINALIZED'&&(!prior.owner_task_id||prior.owner_task_id===c.owner)&&
+    /^[a-f0-9]{64}$/i.test(prior.final_receipt_sha256||'')&&
+    control.receipt_sha256?.toLowerCase()===prior.final_receipt_sha256.toLowerCase()&&
+    product?.receipt_sha256?.toLowerCase()===prior.final_receipt_sha256.toLowerCase()&&
+    product.deploy_id===prior.transaction_id&&product.native_sha===F.source&&
+    Number.isSafeInteger(control.fence)&&control.fence>0&&product.fence===control.fence;
   const completedAdopt=F===G138_FINAL&&c.rollover?.native_mode==='ADOPT'&&
-    c.rollover.config?.mode==='ADOPT'&&c.rollover.evidence_closure==='CURRENT_BASELINE_V1'&&
-    c.binding?.native_build_sha256?.toLowerCase()===F.completed_receipt&&prior?.terminal==='APPLIED'&&
-    prior.release?.native_sha===F.source&&prior.owner_task_id===c.owner&&typeof prior.lease_id==='string'&&prior.lease_id.length>0&&
+    c.rollover.config?.mode==='ADOPT'&&(appliedAdopt||finalizedAdopt)&&
+    c.binding?.native_build_sha256?.toLowerCase()===F.completed_receipt&&
+    prior.release?.native_sha===F.source&&typeof prior.lease_id==='string'&&prior.lease_id.length>0&&
     typeof c.owner==='string'&&c.owner.length>0&&typeof prior.transaction_id==='string'&&prior.transaction_id.length>0&&
     Number.isSafeInteger(prior.journal_revision)&&
-    control?.status==='APPLIED'&&control.transaction_id===prior.transaction_id&&control.revision===prior.journal_revision&&
-    /^[a-f0-9]{64}$/i.test(prior.journal_sha256||'')&&control.receipt_sha256?.toLowerCase()===prior.journal_sha256.toLowerCase();
+    control.transaction_id===prior.transaction_id&&control.revision===prior.journal_revision&&
+    /^[a-f0-9]{64}$/i.test(prior.journal_sha256||'');
   need(p.schema_version===1&&p.profile===G138_PROFILE&&p.source_sha===F.source&&p.source_tree===F.tree&&
     p.baseline_sha===F.baseline&&p.parent_sha===(F.parent||F.baseline)&&p.release_ref===F.ref&&
     c.native?.repository===F.repository&&c.native.accepted_source_sha===F.source&&c.native.release_ref===F.ref&&

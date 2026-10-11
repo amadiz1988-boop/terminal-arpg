@@ -96,6 +96,42 @@ test('Completed G138 ADOPT reuses exact receipt profile and current Native basel
   assert.throws(()=>assertScopedBaseline(altered,baseline,c),/KRM_SCOPED_/);
   assert.equal(scopedProfile(finalContract()).source_sha,G138_FINAL.source,'original APPLY stays exact');
 });
+test('Completed G138 FINALIZED ADOPT binds the final receipt and accepted product',()=>{
+  const c=finalContract();
+  Object.assign(c.rollover,{native_mode:'ADOPT',evidence_closure:'ACCEPTED_BASELINE_V1',config:{mode:'ADOPT'}});
+  Object.assign(c.rollover.predecessor,{terminal:'FINALIZED',transaction_id:'TX',journal_revision:13,
+    journal_sha256:'a'.repeat(64),final_receipt_sha256:'b'.repeat(64),lease_id:'lease',
+    release:{native_sha:G138_FINAL.source}});
+  c.binding={native_build_sha256:G138_FINAL.completed_receipt,predecessor:{
+    transaction:{transaction_id:'TX',status:'FINALIZED',revision:13,fence:38,receipt_sha256:'B'.repeat(64)},
+    product:{deploy_id:'TX',native_sha:G138_FINAL.source,fence:38,receipt_sha256:'B'.repeat(64)}}};
+  assert.deepEqual(krmNativeConfigPaths(c),G138_CONFIG);
+  assert.equal(scopedProfile(c),c.native_build);
+  const edits=[x=>x.rollover.evidence_closure='CURRENT_BASELINE_V1',
+    x=>x.rollover.predecessor.terminal='APPLIED',x=>x.binding.predecessor.transaction.status='APPLIED',
+    x=>x.binding.native_build_sha256='0'.repeat(64),x=>x.rollover.predecessor.final_receipt_sha256='a'.repeat(64),
+    x=>x.binding.predecessor.transaction.receipt_sha256='a'.repeat(64),
+    x=>x.binding.predecessor.product.receipt_sha256='a'.repeat(64),
+    x=>x.rollover.predecessor.journal_sha256='invalid',x=>x.binding.predecessor.transaction.revision++,
+    x=>x.binding.predecessor.transaction.transaction_id='FOREIGN',x=>x.binding.predecessor.product.deploy_id='FOREIGN',
+    x=>x.binding.predecessor.transaction.fence++,x=>x.binding.predecessor.product.fence=0,
+    x=>x.rollover.predecessor.owner_task_id='FOREIGN',x=>x.rollover.predecessor.lease_id='',
+    x=>x.rollover.predecessor.release.native_sha=G138_PINS.source,
+    x=>x.binding.predecessor.product.native_sha=G138_PINS.source,x=>x.native.accepted_source_sha=G138_PINS.source,
+    x=>x.rollover.native_mode='APPLY',x=>x.rollover.config.mode='APPLY',x=>x.native_build.config_paths.pop()];
+  for(const edit of edits){const bad=structuredClone(c);edit(bad);assert.throws(()=>krmNativeConfigPaths(bad),/KRM_G138_PROFILE/);}
+  const rows=[...['char-server.exe','login-server.exe','map-server.exe'],...G138_CONFIG].map(p=>({path:p,sha256:hash(p)}));
+  const build={native_build:c.native_build,artifacts:rows.slice(0,3),config_artifacts:rows.slice(3).map(r=>({...r,source_path:r.path}))};
+  const baseline={release:{native_sha:G138_FINAL.source},native:rows.map(r=>({...r,path:'.local/ro-stack/rathena/'+r.path}))};
+  assert.equal(assertScopedBaseline(build,baseline,c),true);
+  const badConfig=structuredClone(build);badConfig.config_artifacts[0].sha256='0'.repeat(64);
+  assert.throws(()=>assertScopedBaseline(badConfig,baseline,c),/KRM_SCOPED_/);
+  const badPreimage=structuredClone(baseline);badPreimage.native[3].sha256='0'.repeat(64);
+  assert.throws(()=>assertScopedBaseline(build,badPreimage,c),/KRM_SCOPED_/);
+  console.log('COMPLETED_G138_FINALIZED_COMPONENT_PASS '+JSON.stringify({negativeCases:edits.length,
+    configNegativeCases:2,completedReceipt:G138_FINAL.completed_receipt,journalReceiptDistinct:true}));
+});
+
 test('Completed G138 ADOPT exact named inputs preserve D056 and eight live preimages',
  {skip:!process.env.KRM_SUCCESSOR_PROFILE_INPUT},()=>{
   const packet=JSON.parse(fs.readFileSync(process.env.KRM_SUCCESSOR_PROFILE_INPUT)),i=packet.inputs;
