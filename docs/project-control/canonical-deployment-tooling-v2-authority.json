@@ -1207,7 +1207,46 @@
       "manifest_digest": "8971A0B778E9CB9DD3A1169106DFFD129FB9C1EB24FE806B646E5948024571D2",
       "product_version": "G145_APP_ICON_F35_20261010",
       "executor_fingerprint": "42D52DC3F01E420F17C34343A4A4F5A8CA47317BAC332CADB8A9CD4ECAC4F06A",
-      "executor_sha": "4eaddc277b540bb8b062a0735a763a80be7a5d70"
+      "executor_sha": "4eaddc277b540bb8b062a0735a763a80be7a5d70",
+      "recovery_continuation": {
+        "schema_version": "g145-failed-closure-continuation-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "postapply-precheck",
+          "close-failed"
+        ],
+        "producer": {
+          "sha": "4eaddc277b540bb8b062a0735a763a80be7a5d70",
+          "fingerprint": "42D52DC3F01E420F17C34343A4A4F5A8CA47317BAC332CADB8A9CD4ECAC4F06A",
+          "authority_sha": "82db6e49b39ef9f3e5afad3d4c27213da956e56e",
+          "authority_sha256": "aad5bb74c1b96c3b4248c9954042190ffc007d72b2b61160e87b98a0da185df0"
+        },
+        "tuple": {
+          "transaction_id": "G145_APP_ICON_F35_20261010",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "3170c47d-9db7-42cc-b655-3d41bdf2dfe0",
+          "fencing_generation": 36
+        },
+        "anchors": {
+          "admission": "1538AB23D787D3F3747029D6A0F0D8304292A7C954A961E0D7B864455D35562A",
+          "manifest": "36B7D379018BAE86E3518C2D02FC3530DDED4E78C185B28419E6EA2FADC029D9",
+          "appliedJournal": "ad01a1b91f21ff14877d454e8395621c8b7f206e134c27c2461bbaae77b6fe5b",
+          "state": "e0acfd2fb0b50d9960d07fb2fe0e5b994c72d5f342ee4bc42d84f89d219dedff",
+          "applyReceipt": "ee3ecec7903a1dc3022d5a7f47da19a69b8757719f15002b56ef4e1b76ca4789"
+        },
+        "verifier": {
+          "sha": "5c34d00e212b8d9c2a7b78f7e772ccbe73e70694",
+          "fingerprint": "96B30BEEB64B31C0EB457C27584881A87314997AC32D854486F2684AC3CA6551",
+          "ref": "refs/heads/codex/pc9-g145-failed-closure-tooling-20261011"
+        },
+        "diff_sha256": "C3DE30873AE2282F455936CD75494346E0CC7CF1BA2A049AD95D4B6FAC6FB740",
+        "failure_evidence": [
+          {
+            "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/next-release-readonly-20261010/g145-rollback-corrected-run/live-acceptance.json",
+            "sha256": "cd5ad22a40cf3a8a7acc80f0a0a8a4d5065612fb254330c2195924b2f25f7969"
+          }
+        ]
+      }
     }
   },
   "workline": "G8L-96",
