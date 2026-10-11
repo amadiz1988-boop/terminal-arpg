@@ -88,7 +88,17 @@ export function acceptedBaselineRetirements({base,candidate,bundle,manifest,abse
 export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0,releaseData=m?.release_data) {
   return retirementSources(m,productionRoot,krm,depth,releaseData);
 }
-function finalizedWebRetirements(m,root,krm,releaseData) {
+function retirementAssetManifest(m,krm,binding) {
+  if(!binding?.assetManifest)return readKrmAssetManifest(m.private_asset_checkout_root,krm);
+  check(binding.contract===krm&&sameHash(m.asset_manifest_sha256,krm.assets.manifest_sha256),
+    'KRM_INHERITED_RETIREMENT_MANIFEST');
+  // Carry only the previous component authenticated at the additive boundary;
+  // its original checkout may now contain the successor's working manifest.
+  const candidate=binding.assetManifest;
+  check(isPinnedKrmManifest(candidate,krm)&&validateManifest(candidate,krm)===krm.assets.asset_tree_sha256,'KRM_ASSET_MANIFEST_INVALID');
+  return candidate;
+}
+function finalizedWebRetirements(m,root,krm,releaseData,inheritedBinding) {
   const d=validateReleaseData(releaseData),spec=krm.rollover.predecessor,p=d.predecessor.product;
   check(d.kind==='NATIVE_SUCCESSOR'&&d.owner_task_id===krm.owner&&
     sameHash(d.digest,krm.binding?.release_manifest_digest)&&equal(d.predecessor,krm.binding?.predecessor),
@@ -108,7 +118,7 @@ function finalizedWebRetirements(m,root,krm,releaseData) {
     receipt.result==='PROMOTED'&&receipt.transaction_id===spec.transaction_id&&
     sameHash(receipt.bundle_sha256,spec.bundle_sha256)&&equal(receipt.release,spec.release),
     'KRM_FINALIZED_RETIREMENT_PREDECESSOR');
-  const candidate=readKrmAssetManifest(m.private_asset_checkout_root,krm),byPath=new Map(candidate.assets.map(r=>[r.relative_path,r])),
+  const candidate=retirementAssetManifest(m,krm,inheritedBinding),byPath=new Map(candidate.assets.map(r=>[r.relative_path,r])),
     rows=web.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
   check(rows.length===candidate.assets.length&&rows.every(r=>sameHash(byPath.get(r.path)?.sha256,r.sha256)&&byPath.get(r.path)?.size===r.size)&&
     b.baseline.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').every(r=>sameHash(byPath.get(r.path)?.sha256,r.sha256)),
@@ -131,7 +141,7 @@ function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,in
   if(!sealed&&authenticatedBinding&&spec?.terminal==='FINALIZED'&&krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&
     spec.web_overlays?.length===1&&releaseData?.predecessor?.product?.deploy_id===spec.web_overlays[0].transaction_id&&
     krm.assets.git_sha!==spec.release.asset_sha)
-    return finalizedWebRetirements(m,productionRoot,krm,releaseData);
+    return finalizedWebRetirements(m,productionRoot,krm,releaseData,inheritedBinding);
   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id;
   const dir=boundedPath(productionRoot,tx+'/bundle');
   const load=r=>sealed?sealed.load(r):verifyReference(productionRoot,r);
@@ -185,7 +195,7 @@ function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,in
     sameHash(assetHash,binding.contract.assets?.manifest_sha256)&&krm.assets.git_sha===binding.contract.assets?.git_sha;
   if(krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&m.private_asset_base_package_root&&/^[a-f0-9]{64}$/i.test(assetHash||'')&&
     (component?.sha256?.toLowerCase()===assetHash.toLowerCase()||adoptedComponent)&&binding.contract.assets?.manifest_sha256?.toLowerCase()===assetHash.toLowerCase()) {
-    const oldManifest=readBundle(bundle.manifest),candidate=component?readBundle(component):readKrmAssetManifest(m.private_asset_checkout_root,krm);
+    const oldManifest=readBundle(bundle.manifest),candidate=component?readBundle(component):retirementAssetManifest(m,krm,inheritedBinding);
     check(bundle.release?.asset_sha===binding.contract.assets?.git_sha&&krm.assets.git_sha===binding.contract.assets?.git_sha&&
       oldManifest.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase()&&m.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase(),
       'KRM_ACCEPTED_RETIREMENT_COMPONENT');
@@ -205,12 +215,27 @@ function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,in
     // Each predecessor is checked against its own sealed contract.
     if(depth>=4||bundle.release?.asset_sha!==binding.contract.assets?.git_sha)return [];
     if(Boolean(bundle.asset_delta)!==Boolean(bundle.asset_component))return [];
-    const inherited=retirementSources(m,productionRoot,binding.contract,depth+1,binding.release,
+    const changedComponent=!sameHash(assetHash,binding.contract.assets.manifest_sha256);
+    let inheritedAssets=inheritedBinding?.assetManifest;
+    if(changedComponent) {
+      const release=validateReleaseData(releaseData);
+      check(release.owner_task_id===krm.owner&&sameHash(release.digest,krm.binding?.release_manifest_digest)&&
+        equal(release.predecessor,krm.binding?.predecessor)&&release.sources.assets.sha===krm.assets.git_sha,
+        'KRM_FINALIZED_RETIREMENT_BINDING');
+      const ref=krm.rollover.assets?.previous;
+      check(sameHash(m.asset_manifest_sha256,assetHash)&&path.isAbsolute(ref?.path||'')&&sameHash(ref.sha256,binding.contract.assets.manifest_sha256),
+        'KRM_FINALIZED_RETIREMENT_COMPONENT');
+      const bytes=fs.readFileSync(ref.path);
+      check(sameHash(krmDigest(bytes),ref.sha256),'KRM_FINALIZED_RETIREMENT_COMPONENT');
+      inheritedAssets=JSON.parse(bytes);
+    }
+    const predecessorManifest=readBundle(bundle.manifest);
+    const inherited=retirementSources(predecessorManifest,productionRoot,binding.contract,depth+1,binding.release,
       prior?.terminal==='APPLIED'?{predecessor:bundle.predecessor,read:readBundle,load:r=>{
         const matches=[bundle.predecessor.journal,...bundle.predecessor.history].filter(x=>x.original_path===r.path&&sameHash(x.sha256,r.sha256));
         check(matches.length>0&&matches.every(x=>x.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
         return readBundle(matches[0]);
-      }}:null,binding);
+      }}:null,inheritedAssets?{...binding,assetManifest:inheritedAssets}:binding);
     if(bundle.asset_delta) {
       const component=bundle.asset_component,contract=binding.contract;
       check(component.candidate.sha256?.toLowerCase()===contract.assets.manifest_sha256?.toLowerCase()&&
@@ -224,6 +249,17 @@ function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,in
       check(inherited.every(r=>!candidate.assets.some(x=>x.relative_path===r.relative_path)&&
         !bundle.files.some(x=>x.path===r.relative_path)),'KRM_FINALIZED_RETIREMENT_CHANGED');
     }
+    if(changedComponent) {
+      const previous=inheritedAssets,candidate=retirementAssetManifest(m,krm,inheritedBinding);
+      const removed=inherited.filter(r=>previous.assets.some(x=>x.relative_path===r.relative_path))
+        .map(r=>({path:r.relative_path,before_sha256:r.sha256}));
+      verifyKrmCompositeAssetExtension(previous,candidate,krm,removed);
+      check(inherited.every(r=>!candidate.assets.some(x=>x.relative_path.toLowerCase()===r.relative_path.toLowerCase())),
+        'KRM_FINALIZED_RETIREMENT_CHANGED');
+    }
+    check(inherited.every(r=>!m.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
+      !bundle.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
+      !fs.existsSync(boundedPath(productionRoot,r.relative_path))), 'KRM_FINALIZED_RETIREMENT_CHANGED');
     return checkedRetirements(inherited);
   }
   check(bundle.release.asset_sha===binding.contract.assets?.git_sha&&
