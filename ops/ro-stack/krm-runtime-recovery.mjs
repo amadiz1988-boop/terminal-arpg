@@ -25,6 +25,51 @@ const check=(condition,code)=>{if(!condition)throw Error(code);};
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex').toUpperCase();
 const same=(a,b)=>/^[A-F0-9]{64}$/i.test(a||'')&&a.toUpperCase()===String(b).toUpperCase();
 
+export function assertRuntime(r) {
+  check(r?.pass===true && ['login','char','map'].every(x=>r.counts?.[x]===1 && r.pids?.[x]>0) &&
+    r.dashboard_pid>0 && r.database_pid>0 && r.openkore_runtime_count===0 &&
+    r.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES','KRM_SINGLE_RUNTIME_REQUIRED');
+  return r;
+}
+// Project verified receipt bytes into the existing adoption interface, retaining the original durable reference.
+export function projectNativeGeneration(bundle,runtime,identity,{completed=false}={}) {
+  assertRuntime(runtime);
+  const services=Object.fromEntries(['login','char','map'].map(n=>{
+    const process=runtime.processes?.[n],row=bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe'));
+    check(process?.pid===runtime.pids[n] && Number.isFinite(Date.parse(process.started_at)) &&
+      typeof process.executable_path==='string' && row && runtime.native_port_owners?.[n]?.length===1 &&
+      runtime.native_port_owners[n][0]===process.pid,completed?'KRM_COMPLETED_NATIVE_GENERATION_INVALID':'KRM_TERMINAL_NATIVE_RUNTIME_INVALID');
+    return [n,{pid:process.pid,start_time:process.started_at,exe_path:process.executable_path,exe_hash:row.sha256,config_identity:bundle.config_identity_sha256}];
+  }));
+  const generation=runtime.procdump_receipt?.runtimeGenerationId;
+  if(completed)check(typeof generation==='string' && generation.length>0 && new Set(Object.values(services).map(x=>x.pid)).size===3,
+    'KRM_COMPLETED_NATIVE_GENERATION_INVALID');
+  return {schema_version:'krm-runtime-generation-v1',...identity,...(completed?{runtime_generation_id:generation}:{}),runtime,services};
+}
+export function completedNativeStageGeneration(bundle,{predecessor:p,journal:j,lease,state,pending,old,stage:r,owner,stageCount}) {
+  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),stage=j.stages?.native;
+  check(j.status==='APPLIED' && Number.isSafeInteger(j.revision) && j.revision>0 && j.transaction_id===p.transaction_id &&
+    j.owner_task_id===owner && same(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
+    lease.transaction_id===p.transaction_id && lease.owner_task_id===owner && same(lease.bundle_sha256,p.bundle_sha256) &&
+    pending.transaction_id===p.transaction_id && pending.lease_id===lease.lease_id && pending.owner_task_id===owner &&
+    pending.fencing_generation===lease.fencing_generation && same(pending.bundle_sha256,p.bundle_sha256) && equal(pending.release,old.release) &&
+    state.production_drift==='OPEN' && state.deployment_lease==='ACTIVE' && state.pending_krm_transaction===p.transaction_id &&
+    state.fencing_generation===lease.fencing_generation && Object.keys(j.stages).length===stageCount,
+    'KRM_COMPLETED_NATIVE_CONTROL_INVALID');
+  check(stage.path==='.local/ro-stack/krm-transactions/'+p.transaction_id+'/stages/native.json' &&
+    r.stage==='native' && r.result==='COMPLETE' && r.transaction_id===p.transaction_id && r.owner_task_id===owner &&
+    r.lease_id===lease.lease_id && r.fencing_generation===lease.fencing_generation && same(r.bundle_sha256,p.bundle_sha256) &&
+    same(r.config_identity_sha256,old.config_identity_sha256) && !r.actual?.reused_from && r.actual?.result==='COMPLETE' &&
+    r.actual.transaction_id===p.transaction_id && r.actual.lease_id===lease.lease_id &&
+    equal(r.actual.artifacts,old.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))) &&
+    bundle.release.native_sha===old.release.native_sha && bundle.config_mode==='ADOPT' &&
+    same(bundle.config_identity_sha256,old.config_identity_sha256) && bundle.native.length===old.native.length &&
+    bundle.native.every(x=>old.native.some(y=>x.path===y.path && same(x.sha256,y.sha256) && same(x.preimage_sha256,y.sha256))),
+    'KRM_COMPLETED_NATIVE_STAGE_INVALID');
+  return projectNativeGeneration(bundle,r.actual.runtime_after,{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
+    lease_id:lease.lease_id,fencing_generation:lease.fencing_generation,original_native_stage:stage},{completed:true});
+}
+
 // The release bundle stays byte-for-byte sealed. This single transaction can
 // admit a separately published, immutable tooling tag whose delta is bounded.
 export function verifyRecoveryToolingAmendment({bundle,bundleHash,toolingRoot,executorFiles}) {

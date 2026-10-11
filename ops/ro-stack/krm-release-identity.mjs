@@ -198,7 +198,8 @@ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha25
     cfg?.mode==='APPLY' && cfg.value===true && canonical(cfg.changed_keys)===canonical(['WebHuntSafetyEnabled']) &&
     control.transaction_id!==product.deploy_id && control.fence>product.fence;
   const appliedControl=control.status==='APPLIED' && p?.terminal==='APPLIED' &&
-    contract.rollover.native_mode==='APPLY' && cfg?.mode==='ADOPT' && overlays.length===0 &&
+    ['APPLY','ADOPT'].includes(contract.rollover.native_mode) && cfg?.mode==='ADOPT' && overlays.length===0 &&
+    (contract.rollover.native_mode!=='ADOPT' || p.release?.native_sha===contract.native.accepted_source_sha) &&
     contract.rollover.evidence_closure==='CURRENT_BASELINE_V1' &&
     p.owner_task_id===owner && typeof p.lease_id==='string' && p.lease_id.length>0 &&
     p.transaction_id===control.transaction_id && p.journal_revision===control.revision &&
