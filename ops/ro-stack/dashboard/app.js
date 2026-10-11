@@ -5629,8 +5629,8 @@ function setCharacterHeader(c, derived) {
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
   $('#baseBar').style.width = pct(baseExp ?? 0, baseExpMax ?? 0);
   $('#jobBar').style.width = pct(jobExp ?? 0, jobExpMax ?? 0);
-  $('#weight').textContent =
-    String(derived?.weight ?? 0) + ' / ' + String(derived?.maxWeight ?? 0);
+  $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
+    ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
 }
