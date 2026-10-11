@@ -13,6 +13,8 @@ const loadSkillTree = () => (skillTreePromise ??= fetch('/ro/data/skill-trees.js
   .then((response) => (response.ok ? response.json() : null)).catch(() => null));
 
 function itemIconPath(itemId) {
+  const indexed = window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) });
+  if (indexed?.assetStatus === 'ready' && indexed.asset?.webPath) return indexed.asset.webPath;
   const known = [...HEAL_POTIONS, ...BUFF_POTIONS].find((item) => item.id === Number(itemId));
   if (known) return known.icon ? ITEM(known.icon) : null;
   if (Number(itemId) === 601) return ITEM('Wing_Of_Fly');
@@ -104,7 +106,7 @@ function create(root, getContext) {
           below: c.deathGuard.on ? stepper('combat.deathGuard.count', LIMITS.deathCount, ' 次') +
             chips('combat.deathGuard.window', DEATH_GUARD_WINDOWS.map((value) => [value, value + ' 分'])) : '' }),
         group('輔助藥水'),
-        ...BUFF_POTIONS.map((potion) => row({ icon: potion.icon ? ITEM(potion.icon) : null, title: potion.name,
+        ...BUFF_POTIONS.map((potion) => row({ icon: itemIconPath(potion.id), title: potion.name,
           sub: view.supply.buy[potion.id] > 0 ? '效果消失時自動補喝' : '補給清單數量為 0，請在補給頁設定購買',
           ctl: sw('combat.buffs.' + potion.id) })),
       ] : []),
@@ -144,16 +146,16 @@ function create(root, getContext) {
     const { classId } = ctx(); const ammo = ammoForClass(classId); const list = [];
     list.push([ITEM('Wing_Of_Fly'), '蒼蠅翅膀'], [ITEM('Wing_Of_Butterfly'), '蝴蝶翅膀']);
     if (ammo) list.push([ITEM(ammo.icon), ammo.name]);
-    for (const potion of HEAL_POTIONS) list.push([potion.icon ? ITEM(potion.icon) : null, potion.name]);
+    for (const potion of HEAL_POTIONS) list.push([itemIconPath(potion.id), potion.name]);
     if (safety()) for (const potion of BUFF_POTIONS)
-      if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([potion.icon ? ITEM(potion.icon) : null, potion.name]);
+      if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([itemIconPath(potion.id), potion.name]);
     return list.map(([src, name]) => '<span class="hs-chip is-lock">' + (src ? '<img src="' + src + '" alt="">' : '') + esc(name) + '</span>').join('');
   }
   const inventoryName = (id) => ctx().inventory?.find((item) => Number(item.itemId) === Number(id))?.name ?? '道具 #' + id;
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
-    const buyRows = [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({ icon: potion.icon ? ITEM(potion.icon) : null,
+    const buyRows = [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({ icon: itemIconPath(potion.id),
       title: potion.name, sub: HEAL_POTIONS.includes(potion) ? '回復類：補到這個數量' : '輔助類：回世界樹時順便補',
       ctl: stepper('supply.buy.' + potion.id, LIMITS.buy) })).join('');
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
