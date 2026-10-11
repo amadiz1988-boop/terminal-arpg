@@ -100,6 +100,7 @@ import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
 import { createLoginFailureGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
 import { createSerializedAccountGate } from './account-admission.mjs';
+import { httpErrorStatus } from './http-error-status.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
   readEdenCourseARollout,
@@ -3048,7 +3049,6 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
   });
   return command;
 }
-
 
 // A Dashboard restart must not erase a player-confirmed map change between
 // START_NAVIGATION and the arrival-triggered START_FARM. The intent file is
@@ -13248,7 +13248,7 @@ async function handleDashboardRequest(request, response) {
     return json(response, 404, { error: 'not_found' });
   } catch (error) {
     console.error('Dashboard request failed:', error);
-    const status = Number(error?.statusCode) || 400;
+    const status = httpErrorStatus(error);
     const headers = Number(error?.retryAfter)
       ? { 'retry-after': String(error.retryAfter) }
       : {};
