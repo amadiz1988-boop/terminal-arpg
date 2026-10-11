@@ -109,6 +109,70 @@ test('Completed G138 ADOPT exact named inputs preserve D056 and eight live preim
   assert.equal(hash(fs.readFileSync(i.buildReceipt)),i.buildSha256.toLowerCase());
   console.log('COMPLETED_G138_EXACT_INPUT_PASS '+JSON.stringify({configPaths:5,nativeRows:8,buildReused:true,productionTouched:false}));
 });
+test('Historical G138 complete Native admission reuses immutable D056 and rollover gate',
+ {skip:!process.env.KRM_HISTORICAL_METADATA_INPUT},async()=>{
+  const packetFile=process.env.KRM_HISTORICAL_METADATA_INPUT,packet=JSON.parse(fs.readFileSync(packetFile)),i=packet.inputs;
+  assert.equal(hash(fs.readFileSync(packetFile)),'bfbd8835cba9ca716d7840c80677df84c53047bb7de1496c0ce8e0be94251886');
+  const binding=loadKrmSealBinding(i),c=binding.contract,b=JSON.parse(fs.readFileSync(i.buildReceipt));
+  assert.equal(hash(fs.readFileSync(i.buildReceipt)),G138_FINAL.completed_receipt);
+  assert.equal(hash(fs.readFileSync(b.input_identity.path)),'87f0d72ee33c1bd3253fcd1516791d1e61dd6f135a268dbe5d15fae7a94168bb');
+  const root=JSON.parse(fs.readFileSync(i.manifestPath)).production_root,tx=c.rollover.predecessor.transaction_id;
+  const bundle=JSON.parse(fs.readFileSync(path.join(root,'.local/ro-stack/krm-transactions',tx,'bundle/bundle.json')));
+  const controls=['production-deployment-state.json','production-deployment-lease/lease.json','krm-successor.pending.json',
+    'krm-transactions/'+tx+'/journal.json'].map(p=>path.join(root,'.local/ro-stack',p));
+  const before=controls.map(p=>hash(fs.readFileSync(p)));
+  const {inspectKrmNativeBuild,verifyKrmSource}=await import('../krm-successor-contract.mjs');
+  const {verifyKrmBuildTestCoverage}=await import('../krm-release-precheck.mjs');
+  const {shutdownContract}=await import('../native-promotion-contract.mjs');
+  const source=fs.readFileSync(new URL('../krm-release-precheck.mjs',import.meta.url),'utf8');
+  const clause=source.match(/const build = await attempt\('NATIVE_BUILD',\(\)=>run\('build',\(\)=>\{[\s\S]*?\n  \}\)\);/);
+  assert.ok(clause,'execute exact existing NATIVE_BUILD callback');
+  const run=new (async()=>{}).constructor('inspectKrmNativeBuild','verifyKrmBuildTestCoverage','assertScopedBaseline',
+    'verifyKrmSource','shutdownContract','buildReceipt','nativeRoot','KRM','baseline','attempt','run',
+    source.match(/const check = [^\n]+/)[0]+clause[0]+';return build;');
+  try{
+    const result=await run(inspectKrmNativeBuild,verifyKrmBuildTestCoverage,assertScopedBaseline,verifyKrmSource,
+      shutdownContract,i.buildReceipt,b.source_root,c,{bundle},async(_,fn)=>fn(),(_,fn)=>fn());
+    assert.deepEqual(result,b);assert.equal(verifyKrmBuildTestCoverage(result),true);
+    assert.equal(assertScopedBaseline(result,bundle,c),true);
+    assert.equal(/nativeBuild:!!build/.test(source),true);assert.ok(result,'real rollover nativeBuild projection');
+    for(const row of bundle.native)assert.equal(hash(fs.readFileSync(path.join(root,row.path))),row.sha256.toLowerCase());
+    assert.equal(hash(fs.readFileSync(i.buildReceipt)),i.buildSha256);
+    assert.equal(hash(fs.readFileSync(b.input_identity.path)),b.input_identity.sha256);
+    console.log('HISTORICAL_G138_COMPLETE_NATIVE_PASS '+JSON.stringify({producer:b.metadata_producer,
+      configPaths:result.config_artifacts.length,nativeRows:bundle.native.length,buildCoverage:true,scopedBaseline:true,
+      shutdownContract:true,rolloverNativeBuild:true,inputSha256:b.input_identity.sha256,receiptSha256:i.buildSha256,
+      productionTouched:false,oldCodeExecuted:false,buildReused:true}));
+  }finally{assert.deepEqual(controls.map(p=>hash(fs.readFileSync(p))),before);}
+});
+
+test('Historical G138 producer and complete receipt reject identity and artifact mismatches',
+ {skip:!process.env.KRM_HISTORICAL_METADATA_INPUT},async()=>{
+  const i=JSON.parse(fs.readFileSync(process.env.KRM_HISTORICAL_METADATA_INPUT)).inputs;
+  const c=loadKrmSealBinding(i).contract,b=JSON.parse(fs.readFileSync(i.buildReceipt)),m=b.metadata_producer;
+  const {g138MetadataProducer}=await import('../krm-g138-build.mjs');
+  const {inspectKrmNativeBuild}=await import('../krm-successor-contract.mjs');
+  const {verifyKrmBuildTestCoverage}=await import('../krm-release-precheck.mjs');
+  assert.deepEqual(g138MetadataProducer(m.root,m,b.input_identity.sha256,b.native_git_sha),m);
+  for(const edit of [x=>x.git_sha='0'.repeat(40),x=>x.module_sha256='0'.repeat(64),x=>x.root+='/foreign',
+    x=>x.created_at='2026-10-11T12:40:44.198Z',x=>x.extra='foreign']){
+    const bad=structuredClone(m);edit(bad);
+    assert.throws(()=>g138MetadataProducer(m.root,bad,b.input_identity.sha256,b.native_git_sha),/KRM_G138_/);
+  }
+  assert.throws(()=>g138MetadataProducer(m.root,m,'0'.repeat(64),b.native_git_sha),/KRM_G138_METADATA_CHANGED/);
+  assert.throws(()=>g138MetadataProducer(m.root,m,b.input_identity.sha256,G138_PINS.source),/KRM_G138_METADATA_CHANGED/);
+  for(const edit of [x=>x.artifacts[0].sha256='0'.repeat(64),x=>x.input_identity.sha256='0'.repeat(64),
+    x=>x.metadata_producer.created_at='2026-10-11T12:40:44.198Z']){
+    const bad=structuredClone(b);edit(bad);
+    assert.throws(()=>inspectExistingNativeBuild(bad,b.source_root,c),/KRM_EXISTING_|KRM_G138_/);
+  }
+  const badSource=structuredClone(c);badSource.native.accepted_source_sha=G138_PINS.source;
+  assert.throws(()=>inspectKrmNativeBuild(i.buildReceipt,b.source_root,badSource),/KRM_EXISTING_RECEIPT_IDENTITY/);
+  const badCoverage=structuredClone(b);badCoverage.tests_run[0].checks=0;
+  assert.throws(()=>verifyKrmBuildTestCoverage(badCoverage),/KRM_G138_/);
+  console.log('HISTORICAL_G138_NEGATIVES_PASS '+JSON.stringify({metadata:7,completeReceipt:3,source:1,coverage:1,
+    receiptUnchanged:hash(fs.readFileSync(i.buildReceipt))===i.buildSha256,oldCodeExecuted:false,productionTouched:false}));
+});
 test('Final Native exact source uses the existing scoped route after real bindings',()=>{
   assert.equal(G138_FINAL.enabled,true);const c=finalContract();assert.equal(scopedProfile(c),c.native_build);
   assert.equal(assertG138SourceDelta([...G138_FINAL.runtime_paths,...G138_FINAL.test_paths].sort(),

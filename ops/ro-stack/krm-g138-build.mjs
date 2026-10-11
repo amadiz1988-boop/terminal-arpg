@@ -43,6 +43,11 @@ export const G138_F682_MAP=[
 // Enable only after PC accepts the final source and actual successful map receipts.
 export const G138_FINAL=Object.freeze({enabled:true,
   completed_receipt:'d056a4f4fb94de49926ce18446a52dede909ff0c7a6fa629fbb1618f7a9d536e',
+  metadata:Object.freeze({input:'87f0d72ee33c1bd3253fcd1516791d1e61dd6f135a268dbe5d15fae7a94168bb',
+    git_sha:'7dcddd79b57800dcb7ce9c45f658581ba5c139ee',
+    authority:'399055bb9756e7aab39b8e922f7c9812a8ec62df',
+    module_sha256:'abac2a45447ca0fa493f573ab0141ff01f39240f7f80392db34aadc0f7baf31a',
+    created_at:'2026-10-11T12:40:44.197Z'}),
   source:'b5fb1dfa1c9860f3b235c5c7fe8dbd16ce344b24',tree:'3452dd74ed55d4291f13b0bf9ffac6b0ce51f088',
   parent:'a113a33fd11da12b5de1345a78fdb1cc19ca23c5',baseline:G138_PINS.baseline,
   ref:'refs/heads/codex/g108-native-windows-error-macro-fix-20261011',repository:G138_PINS.repository,
@@ -95,6 +100,27 @@ const ref=r=>{need(r&&/^[a-f0-9]{64}$/i.test(r.sha256||'')&&Number.isSafeInteger
   const b=fs.readFileSync(safe(r.path));need(b.length===r.bytes&&hash(b)===r.sha256.toLowerCase(),'REFERENCE_CHANGED');return r.path;};
 const member=(j,suffix)=>{const rows=(j.references||[]).filter(r=>r.path.replaceAll('\\','/').endsWith('/'+suffix));
   need(rows.length===1,'EVIDENCE_MEMBER');return rows[0];};
+export function g138MetadataProducer(root,metadata,inputHash,source){
+  const H=G138_FINAL.metadata;
+  if(metadata&&source===G138_FINAL.source&&inputHash===H.input){
+    keys(metadata,['root','git_sha','module_sha256','created_at']);
+    need(metadata.root===root&&metadata.git_sha===H.git_sha&&metadata.module_sha256===H.module_sha256&&
+      metadata.created_at===H.created_at,'METADATA_CHANGED');
+    const repository='https://github.com/amadiz1988-boop/terminal-arpg.git';
+    need(git(root,'remote','get-url','origin')===repository,'METADATA_REPOSITORY');
+    git(root,'merge-base','--is-ancestor',H.git_sha,'HEAD');
+    const authority=JSON.parse(git(root,'show',H.authority+':docs/project-control/canonical-deployment-tooling-v2-authority.json'));
+    need(authority.status==='ACTIVE'&&authority.repository===repository&&authority.tooling_sha===H.git_sha&&
+      authority.tooling_ref==='refs/heads/codex/canonical-deployment-tooling-v2','METADATA_AUTHORITY');
+    // Original Windows checkout bytes are CRLF; read the exact Git blob as data.
+    const blob=execFileSync('git',['-C',root,'show',H.git_sha+':ops/ro-stack/krm-g138-build.mjs'],{windowsHide:true,maxBuffer:4*2**20});
+    need(hash(Buffer.from(blob.toString('utf8').replace(/\r?\n/g,'\r\n')))===metadata.module_sha256,'METADATA_MODULE');
+    return {...metadata};
+  }
+  const producer={root,git_sha:git(root,'rev-parse','HEAD'),module_sha256:hash(fs.readFileSync(new URL(import.meta.url))),
+    created_at:metadata?.created_at||new Date().toISOString()};
+  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');return producer;
+}
 export function g138Profile(c){
   const p=c?.native_build,F=profilePins(p?.source_sha);
   keys(p,['schema_version','profile','source_sha','source_tree','baseline_sha','parent_sha','release_ref',
@@ -327,8 +353,7 @@ export function importG138Build(i,inputFile,inputHash,{owner,sha:requested,metad
   baseline.artifacts.forEach(observe);const login=observe(baseline.artifacts[1]),configs=baseline.config_artifacts.map(observe);
   const observed=artifactRows.map(r=>{ref(r);return {path:path.basename(r.path),source_file:r.path,sha256:r.sha256,size:r.bytes};});
   const char=observed[3],map=observed[5],symbols=[observed[4],observed[6]];
-  const producer={root:roots.metadata,git_sha:git(roots.metadata,'rev-parse','HEAD'),module_sha256:hash(fs.readFileSync(new URL(import.meta.url))),created_at:metadata?.created_at||new Date().toISOString()};
-  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
+  const producer=g138MetadataProducer(roots.metadata,metadata,inputHash,requested);
   const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',
     receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',owner_task_id:owner,native_git_sha:requested,canonical_repository:F.repository,
     canonical_branch:F.ref.slice(11),native_build:p,source_root:roots.native,source_tree_state:'CLEAN',
