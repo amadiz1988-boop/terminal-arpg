@@ -3,7 +3,7 @@
   "status": "ACTIVE",
   "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
   "tooling_ref": "refs/heads/codex/canonical-deployment-tooling-v2",
-  "tooling_sha": "99302e290f19d55571b72f4f5611455fa8b63aa5",
+  "tooling_sha": "11c67e7c2b887df5f57037ec06475e4d9c575892",
   "executor_schema": "krm-fixed-executor-v2",
   "release_manifest_schema": "krm-release-data-v2",
   "release_admissions": {
@@ -1484,9 +1484,9 @@
     "project_control_acceptance": "PENDING_EXACT_SHA_ACK"
   },
   "admission_policy": "RELEASE_NOT_ADMITTED_UNTIL_ACTIVE_EXACT_DIGEST_OWNER_PRODUCT_VERSION_RECORD_IS_PUBLISHED",
-  "previous_tooling_sha": "3de27224c92168a3ae3ca5a82991cdca42572387",
-  "executor_fingerprint": "128B0B48EEF2CBB037FC5C12E0D079B990B84877DCD2AC321FF1C3A3A5F09719",
-  "updated_at": "2026-10-10T08:14:50.078Z",
+  "previous_tooling_sha": "99302e290f19d55571b72f4f5611455fa8b63aa5",
+  "executor_fingerprint": "BB178383E6AE3500BE727DB63127191E5494A3410D445FD49EAAE163CB8901F3",
+  "updated_at": "2026-10-11T22:08:19.963Z",
   "historical_verifiers_retained": true,
   "source_validation_history": [
     {
