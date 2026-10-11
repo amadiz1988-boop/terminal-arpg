@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {G138_PROFILE,G138_PINS,G138_RUNTIME,G138_TEST_PATH,G138_CONFIG,G138_ARTIFACTS,G138_BASELINE,
-  g138Profile,assertG138ArtifactBindings} from '../krm-g138-build.mjs';
+  G138_F682,G138_F682_MAP,g138Profile,assertG138ArtifactBindings,assertG138CompositeArtifacts,
+  assertG138CompositeMap,assertG138ReuseInputs,assertG138CompositeBodies,g138ReuseSourcePaths} from '../krm-g138-build.mjs';
 import {importExistingNativeBuild,inspectExistingNativeBuild} from '../krm-successor-contract.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -17,6 +18,143 @@ const contract=()=>({owner:'G124_G138_DIRECT_IMPORT_FIXTURE',native:{repository:
     changed_test_paths:[G138_TEST_PATH],changed_config_paths:[],evidence:{...G138_PINS.evidence}}});
 test('G138 exact profile uses existing scoped routing',()=>{
   const c=contract();assert.equal(isScopedProfile(G138_PROFILE),true);assert.equal(scopedProfile(c),c.native_build);
+});
+// Component fixtures exercise the same validators used by the existing importer.
+// They do not import actual receipts, execute binaries or recreate Native builds.
+const f682Contract=()=>{const c=contract(),F=G138_F682;
+  Object.assign(c.native,{accepted_source_sha:F.source,release_ref:F.ref});
+  Object.assign(c.native_build,{source_sha:F.source,source_tree:F.tree,parent_sha:F.parent,
+    release_ref:F.ref,evidence:{...F.evidence}});return c;};
+const splitRoots=()=>({native:path.resolve('f682-fixture/native'),build:path.resolve('f682-fixture/old'),
+  map:path.resolve('f682-fixture/new-map'),metadata:path.resolve('f682-fixture/metadata')});
+const splitArtifacts=r=>[...G138_ARTIFACTS.slice(0,5).map(([p,bytes,sha256])=>({path:path.join(r.build,p),bytes,sha256})),
+  ...G138_F682_MAP.map(([p,bytes,sha256])=>({path:path.join(r.map,p),bytes,sha256}))];
+const mapFixture=()=>{const roots=splitRoots(),F=G138_F682,rows=splitArtifacts(roots),
+  source={root:roots.native,head:F.source,tree:F.tree,parent:F.parent,clean:true};
+  return {roots,rows,handoff:{schema:'native-f682-final-build-cleanup-handoff-v1',
+    state:'SINGLE_MAP_BUILD_AND_EXACT_SUCCESS_CLEANUP_PASS',sourceSha:F.source,sourceTree:F.tree,parent:F.parent,
+    sourceRoot:roots.native,sourceClean:true,productionTouched:false,tests22or89Rerun:false,
+    attempt:{sha256:F.attempt},postcheck:{sha256:F.postcheck},exe:rows[5],pdb:rows[6]},
+    attempt:{schema:'native-f682-single-map-build-attempt-v1',state:'PASS_BUILD_EXIT',exitCode:0,
+      source:{...source},productionTouched:false,plan:{sha256:F.plan}},
+    post:{schema:'native-f682-map-build-postcheck-v1',state:'BUILD_AND_SOURCE_INPUT_OUTPUT_POSTCHECK_PASS',
+      source:{...source},exitCode:0,onlySingleMapAttempt:true,sourceRootClean:true,charNotRebuilt:true,
+      threeLibrariesReusedNotRebuilt:true,toolchainSdkInputsAndReuseUnchanged:true,oldProtectedAfterAllHashesMatch:true,
+      productionTouched:false,plan:{sha256:F.plan},exe:rows[5],pdb:rows[6]},
+    plan:{source:{...source},buildOutputRoot:roots.map,readOnlyReuseRoot:roots.build,
+      originalInputInventory:{sha256:F.input_inventory},reusedLibrariesAndChar:rows.slice(0,5)}};};
+const validateMap=f=>assertG138CompositeMap(f.handoff,f.attempt,f.post,f.plan,f.roots);
+test('F682 compatible profile retains the existing formal scoped route and dc91 rollback',()=>{
+  const c=f682Contract();assert.equal(scopedProfile(c),c.native_build);
+  assert.equal(scopedProfile(contract()).source_sha,G138_PINS.source);
+  const baseline={release:{native_sha:G138_PINS.baseline},native:G138_BASELINE.map(([p,sha256])=>({path:'.local/ro-stack/rathena/'+p,sha256}))};
+  const build={native_build:c.native_build,accepted_baseline_artifacts:G138_BASELINE.map(([path,sha256])=>({path,sha256}))};
+  assert.equal(assertScopedBaseline(build,baseline),true);
+  for(const row of baseline.native){const bad=structuredClone(baseline);bad.native.find(r=>r.path===row.path).sha256='0'.repeat(64);
+    assert.throws(()=>assertScopedBaseline(build,bad),/KRM_SCOPED_BASELINE_ARTIFACT/);}
+});
+for(const [name,mutate] of [
+  ['source',c=>c.native_build.source_sha='0'.repeat(40)],
+  ['parent',c=>c.native_build.parent_sha=G138_PINS.baseline],
+  ['tree',c=>c.native_build.source_tree=G138_PINS.tree],
+  ['ref',c=>c.native_build.release_ref=G138_PINS.ref],
+  ['missing new map receipt',c=>delete c.native_build.evidence.map_build],
+  ['new map receipt pin',c=>c.native_build.evidence.map_build='0'.repeat(64)],
+  ['candidate Copy config',c=>c.native_build.changed_config_paths.push(G138_CONFIG[0])],
+])test('F682 profile rejects '+name,()=>{const c=f682Contract();mutate(c);assert.throws(()=>scopedProfile(c),/KRM_G138_/);});
+test('F682 split-root map receipt pairs with the old char and libraries',()=>{
+  const f=mapFixture();assert.equal(assertG138CompositeArtifacts(f.rows,f.roots),true);
+  assert.deepEqual(validateMap(f),f.rows);
+  assert.equal(f.rows[3].sha256,G138_ARTIFACTS[3][2]);assert.equal(f.rows[5].sha256,G138_F682_MAP[0][2]);
+});
+for(const [name,mutate] of [
+  ['old map presented as new',f=>f.rows[5].sha256=G138_ARTIFACTS[5][2]],
+  ['new map hash',f=>f.rows[5].sha256='0'.repeat(64)],
+  ['new map symbol hash',f=>f.rows[6].sha256='0'.repeat(64)],
+  ['char reuse hash',f=>f.rows[3].sha256='0'.repeat(64)],
+  ['library reuse hash',f=>f.rows[0].sha256='0'.repeat(64)],
+  ['single copied root',f=>f.roots.map=f.roots.build],
+  ['copy config payload',f=>f.rows.push({path:path.join(f.roots.map,G138_CONFIG[0]),bytes:1,sha256:'0'.repeat(64)})],
+])test('F682 split artifacts reject '+name,()=>{const f=mapFixture();mutate(f);assert.throws(()=>assertG138CompositeArtifacts(f.rows,f.roots),/KRM_G138_/);});
+for(const [name,mutate] of [
+  ['missing attempt',f=>delete f.handoff.attempt],
+  ['attempt pin',f=>f.handoff.attempt.sha256='0'.repeat(64)],
+  ['postcheck pin',f=>f.handoff.postcheck.sha256='0'.repeat(64)],
+  ['source parent',f=>f.attempt.source.parent=G138_PINS.baseline],
+  ['source tree',f=>f.post.source.tree=G138_PINS.tree],
+  ['old map source',f=>f.post.source.head=G138_PINS.source],
+  ['char falsely rebuilt',f=>f.post.charNotRebuilt=false],
+  ['libs falsely rebuilt',f=>f.post.threeLibrariesReusedNotRebuilt=false],
+  ['reuse inputs changed',f=>f.post.toolchainSdkInputsAndReuseUnchanged=false],
+  ['old receipt relabeled CHAR_MAP',f=>f.attempt.state='CHAR_MAP_BUILD_PASS'],
+  ['dirty source',f=>f.post.source.clean=false],
+  ['map plan pin',f=>f.attempt.plan.sha256='0'.repeat(64)],
+  ['original inputs pin',f=>f.plan.originalInputInventory.sha256='0'.repeat(64)],
+  ['candidate config as retained library',f=>f.plan.reusedLibrariesAndChar[0]={path:path.join(f.roots.map,G138_CONFIG[0]),bytes:1,sha256:'0'.repeat(64)}],
+])test('F682 map receipt rejects '+name,()=>{const f=mapFixture();mutate(f);assert.throws(()=>validateMap(f),/KRM_G138_/);});
+const reuseFixture=()=>{const rows=Array.from({length:24},(_,i)=>({path:path.resolve('f682-fixture/input-'+i),bytes:1,
+  sha256:hash(String(i)),matchesOriginalReceipt:true}));
+  return {plan:{freshToolchainSdkAndDirectLinkInputBindings:rows},inventory:{toolchainAndDirectLinkInputs:rows.slice(0,20).map(r=>({...r})),
+    projects:['3rdparty/libconfig/libconfig.vcxproj','3rdparty/rapidyaml/ryml.vcxproj','src/common/common.vcxproj','src/char/char-server.vcxproj']
+      .map((project,i)=>({project,projectBlob:'1'.repeat(40),inputs:[{path:'src/common/reused-'+i+'.cpp',previewGitBlob:'1'.repeat(40)}]}))}};};
+test('F682 reuse binds the original direct inputs and unchanged char/library Git inputs',()=>{
+  const f=reuseFixture(),seen=[],available=new Set(g138ReuseSourcePaths(f.inventory));
+  assert.equal(assertG138ReuseInputs(f.plan,f.inventory,r=>seen.push(r),(sha,p)=>available.has(p)?'1'.repeat(40):undefined),true);
+  assert.equal(seen.length,24);
+});
+for(const [name,mutate] of [
+  ['direct hash changed',f=>f.inventory.toolchainAndDirectLinkInputs[0].sha256='0'.repeat(64)],
+  ['direct size changed',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].bytes++],
+  ['missing input',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings.pop()],
+  ['duplicate input',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[1]=f.plan.freshToolchainSdkAndDirectLinkInputBindings[0]],
+  ['unconfirmed input',f=>f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].matchesOriginalReceipt=false],
+  ['char compiling changed PA',f=>f.inventory.projects[3].inputs[0].path='src/map/persistent_agent.cpp'],
+  ['missing project identity',f=>delete f.inventory.projects[3].projectBlob],
+  ['missing input identity',f=>delete f.inventory.projects[3].inputs[0].previewGitBlob],
+])test('F682 reuse rejects '+name,()=>{const f=reuseFixture();mutate(f);assert.throws(()=>assertG138ReuseInputs(f.plan,f.inventory,()=>{},()=> '1'.repeat(40)),/KRM_G138_/);});
+test('F682 reuse rejects a changed char Git input',()=>{const f=reuseFixture();
+  assert.throws(()=>assertG138ReuseInputs(f.plan,f.inventory,()=>{},(sha,p)=>sha===G138_F682.source&&p.endsWith('.cpp')?'0'.repeat(40):'1'.repeat(40)),/REUSE_SOURCE_CHANGED/);});
+test('F682 tiny direct-input file check rejects changed bytes and cleans its own fixture',t=>{
+  const parent=fs.realpathSync.native(os.tmpdir()),temp=fs.mkdtempSync(path.join(parent,'g124-f682-tiny-'));
+  t.after(()=>{assert.equal(path.dirname(path.resolve(temp)).toLowerCase(),parent.toLowerCase());
+    assert.match(path.basename(temp),/^g124-f682-tiny-/);fs.rmSync(temp,{recursive:true});assert.equal(fs.existsSync(temp),false);
+    console.log('F682_FIXTURE_CLEANED '+temp);});
+  const f=reuseFixture();f.plan.freshToolchainSdkAndDirectLinkInputBindings.forEach((r,i)=>{
+    r.path=path.join(temp,'input-'+i);const body=Buffer.from(String(i));fs.writeFileSync(r.path,body);r.bytes=body.length;r.sha256=hash(body);});
+  f.inventory.toolchainAndDirectLinkInputs=f.plan.freshToolchainSdkAndDirectLinkInputBindings.slice(0,20).map(r=>({...r}));
+  const observe=r=>{const body=fs.readFileSync(r.path);assert.equal(body.length,r.bytes);assert.equal(hash(body),r.sha256);};
+  assert.equal(assertG138ReuseInputs(f.plan,f.inventory,observe,()=> '1'.repeat(40)),true);
+  fs.writeFileSync(f.plan.freshToolchainSdkAndDirectLinkInputBindings[0].path,'x');
+  assert.throws(()=>assertG138ReuseInputs(f.plan,f.inventory,observe,()=> '1'.repeat(40)),/Expected values/);
+  console.log(JSON.stringify({F682_FIXTURE:temp,files:fs.readdirSync(temp).length,bytes:38}));
+});
+const bodiesFixture=()=>({tpFunctionBodies:Array.from({length:13},(_,i)=>({path:'src/map/persistent_agent.cpp',symbol:'void retained_'+i+'('}))});
+const bodiesText=()=>Array.from({length:13},(_,i)=>'void retained_'+i+'() { keep(); }').join('\n');
+test('F682 thirteen TP bodies remain byte equal to the retained 6e source',()=>{
+  assert.equal(assertG138CompositeBodies(bodiesFixture(),()=>bodiesText()),true);
+  assert.throws(()=>assertG138CompositeBodies(bodiesFixture(),sha=>sha===G138_F682.source?bodiesText().replace('keep();','changed();'):bodiesText()),/COMPOSITE_BODY_CHANGED/);
+  const bad=bodiesFixture();bad.tpFunctionBodies[12]=bad.tpFunctionBodies[0];
+  assert.throws(()=>assertG138CompositeBodies(bad,()=>bodiesText()),/COMPOSITE_BODY_SET/);
+});
+test('F682 coverage preserves 22/89 source identities and never claims char rebuilt or SQL proof',()=>{
+  const b={native_build:f682Contract().native_build,native_git_sha:G138_F682.source,tests_result:'PASS',
+    evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',tests_run:[
+      {test_suite:'ATOMIC_TP_DISABLED_SOURCE_STUBS',checks:22,result:'PASS',source_sha:G138_PINS.source},
+      {test_suite:'ATOMIC_TP_FINAL_SAVE_STUBS',checks:89,result:'PASS',source_sha:G138_PINS.testSource}],
+    test_applicability:[{}, {disposition:'REUSE_EXACT_TWELVE_FUNCTIONS_WITH_SQL_TRANSPORT_STUBS',source_body_equivalence:true,db_verified:false,runtime_verified:false},
+      {disposition:'REUSE_EXACT_THIRTEEN_TP_BODIES',product_source_sha:G138_F682.source,test_source_sha:G138_PINS.source,
+        source_body_equivalence:true,db_verified:false,runtime_verified:false}],
+    artifact_source_identities:{map:G138_F682.source,char:G138_PINS.source,libraries:G138_PINS.source,login:G138_PINS.baseline,config:G138_PINS.baseline},
+    native_rebuilt:false,binaries_copied:false,tests_executed_by_importer:false,production_touched:false};
+  assert.equal(scopedCoverage(b),true);
+  const old=structuredClone(b);old.native_build=contract().native_build;old.native_git_sha=G138_PINS.source;
+  delete old.artifact_source_identities;old.test_applicability.pop();assert.equal(scopedCoverage(old),true);
+  for(const mutate of [x=>x.tests_run[0].source_sha=G138_F682.source,x=>x.tests_run[1].source_sha=G138_F682.source,
+    x=>x.artifact_source_identities.char=G138_F682.source,x=>x.test_applicability[2].db_verified=true,
+    x=>x.native_build.source_sha=G138_PINS.source,x=>x.native_git_sha=G138_PINS.source,
+    x=>x.native_build.parent_sha=G138_PINS.baseline,x=>x.native_build.source_tree=G138_PINS.tree,
+    x=>x.native_build.release_ref=G138_PINS.ref]){
+    const bad=structuredClone(b);mutate(bad);assert.throws(()=>scopedCoverage(bad),/KRM_G138_/);}
 });
 test('G138 evidence pins are complete SHA256 values',()=>{for(const h of Object.values(G138_PINS.evidence))assert.match(h,/^[a-f0-9]{64}$/);});
 for(const [name,change] of [
