@@ -69,7 +69,7 @@ export async function rolloverBegin(args,{lock,authority,context,otherLocks}) {
       sha256:p.bundle_sha256}).value;
     const predecessorOwner=verifiedPredecessorOwner(p,bundleRoot,priorBundle);
     const effective=effectivePredecessor(bundle,bundleRoot,priorBundle,baseLease,contract);
-    const generation=verifiedPredecessorNextFence(bundle,bundleRoot,baseLease,contract,{root,closureOptions:{testMode}})-1;
+    const generation=verifiedPredecessorNextFence(bundle,bundleRoot,baseLease,contract,{root,closureOptions:args.closureOptions||{testMode}})-1;
     check(Number.isSafeInteger(generation) && generation>=0 && generation<Number.MAX_SAFE_INTEGER,'KRM_FENCE_GENERATION_INVALID');
     const lease={...baseLease,transaction_id:transactionId,bundle_sha256:bundleHash,owner_task_id:contract.owner,owner_window:contract.owner,
       fencing_generation:generation+1,predecessor_transaction_id:p.transaction_id,

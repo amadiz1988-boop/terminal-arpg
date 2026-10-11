@@ -1065,21 +1065,21 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
   if(action==='rollover' || exists(at(txRoot,'handoff.intent.json')) &&
     (!exists(at(txRoot,'journal.json')) || read(at(txRoot,'journal.json')).status==='HANDOFF')) {
     if(exists(at(txRoot,'journal.json')) && read(at(txRoot,'journal.json')).status!=='HANDOFF')ctx=context(root,transactionId,testMode);
-    else ctx=await rolloverBegin({root:assertRoot(root,testMode),transactionId,bundleFile,bundleSha256,testMode,afterDurable,adapterFactory,v2ReleaseData},
+    else ctx=await rolloverBegin({root:assertRoot(root,testMode),transactionId,bundleFile,bundleSha256,testMode,afterDurable,adapterFactory,v2ReleaseData,closureOptions:testMode?{testMode,pins:closurePins,postPins:closureAdapter?.postPins}:{}},
       {lock,authority,context,otherLocks});
   }
   else if(exists(at(txRoot,'journal.json')))ctx=context(root,transactionId,testMode);
   else {check(['apply','upgrade'].includes(action)||exists(at(txRoot,'initialization.json')),'KRM_TRANSACTION_NOT_INITIALIZED');
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
     ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory);}
-  if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');
+  if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');ctx.closureOptions=testMode?{testMode,pins:closurePins,postPins:closureAdapter?.postPins}:undefined;
   const release=isHuntNativeRecovery(ctx)?lockExecutor(ctx,{reclaimStale:false}):lock(ctx);let stage='prepare';
   try {
     assertG111BClosureAction(ctx.executionAuthority,action);
     assertAcceptanceContinuationState(ctx,ctx.executionAuthority);
     const terminal=at(ctx.txRoot,'closed.json');
     if(exists(terminal)) {
-      const ref=read(terminal).receipt,receipt=verifyReference(ctx.root,ref);verifyKrmFinalReceipt(receipt,ctx.root,{currentBytes:false,contract:ctx.contract});
+      const ref=read(terminal).receipt,receipt=verifyReference(ctx.root,ref);verifyKrmFinalReceipt(receipt,ctx.root,{currentBytes:false,contract:ctx.contract,closureOptions:ctx.closureOptions});
       return {result:'ALREADY_FINALIZED',transaction_id:transactionId,receipt:ref,mutated:false};
     }
     const released=at(ctx.txRoot,'lease-released.json'),liveLease=at(ctx.root,KRM_LEASE);
@@ -1087,7 +1087,7 @@ export async function executeKrm({action,root,transactionId,bundleFile,bundleSha
       const releaseProof=read(released),ref=releaseProof.terminal_receipt;
       check(releaseProof.transaction_id===transactionId && releaseProof.lease_id===ctx.lease.lease_id &&
         sameHash(releaseProof.bundle_sha256,ctx.bundleHash),'KRM_RELEASE_PROOF_INVALID');
-      verifyKrmFinalReceipt(verifyReference(ctx.root,ref),ctx.root,{currentBytes:false,contract:ctx.contract});
+      verifyKrmFinalReceipt(verifyReference(ctx.root,ref),ctx.root,{currentBytes:false,contract:ctx.contract,closureOptions:ctx.closureOptions});
       check(!exists(at(ctx.root,KRM_PENDING))||read(at(ctx.root,KRM_PENDING)).transaction_id!==transactionId,
         'KRM_PENDING_NOT_CLOSED');
       // The lease already left this owner; only finish its private journal.
@@ -1374,7 +1374,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
         ?ctx.executionAuthority:null)});
     writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
   }
-  const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract});
+  const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract,closureOptions:ctx.closureOptions});
   // Re-prove health even after a final receipt / state-write interruption.
   assertRuntime(await a.snapshot());for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,receipt.stages[s]));
   const state=read(at(ctx.root,STATE)),ref=reference(ctx.root,finalPath);

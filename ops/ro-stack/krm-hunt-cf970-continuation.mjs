@@ -11,7 +11,7 @@ export const CF970=Object.freeze({transaction_id:'PC10_WEBB634_PRIVATE9DB_NATIVE
   authority_sha:'6eb96b3d58993e8ab3abc12abd42e0ee242bb5fc'});
 export const CF970_SCHEMA='hunt-cf970-unstarted-executor-continuation-v1';
 export const CF970_PATHS=Object.freeze(['ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-release-bundle.mjs',
-  'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-hunt-cf970-continuation.mjs',
+  'ops/ro-stack/krm-v2-authority.mjs','ops/ro-stack/krm-hunt-cf970-continuation.mjs','ops/ro-stack/krm-rollover.mjs','ops/ro-stack/krm-release-executor.mjs',
   'ops/ro-stack/tests/test-krm-composite-predecessor.mjs','ops/ro-stack/tests/test-krm-hunt-cf970-continuation.mjs']);
 const check=(v,code)=>{if(!v)throw Error('V2_CF970_'+code);};
 const hex=(v,n)=>new RegExp('^[a-f0-9]{'+n+'}$','i').test(v||'');

@@ -1267,7 +1267,7 @@ export function g108JobWebAmendment(ctx) {
 export const g108JobEffectiveContract=(contract,amendment)=>amendment?
   {...contract,web:{...contract.web,accepted_source_sha:G108_JOB_WEB.web_sha}}:contract;
 
-export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm}={}) {
+export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=historicalKrm,closureOptions}={}) {
   const KRM=contract;
   check(receipt?.schema_version==='krm-deployment-receipt-v1' && receipt.result==='PROMOTED' &&
     equal(receipt.release,identities(KRM)) && ([G111B_TECHNICAL_CLOSURE.transaction_id,G112_TECHNICAL_CLOSURE.transaction_id,G106_TECHNICAL_CLOSURE.transaction_id,G105_TECHNICAL_CLOSURE.transaction_id,HUNT_TECHNICAL_CLOSURE.transaction_id,REFINE_TECHNICAL_CLOSURE.transaction_id].includes(receipt.transaction_id)
@@ -1328,7 +1328,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
     const h=verifyReference(root,receipt.handoff),intent=verifyReference(root,h.intent),old=predecessorLease(bundle.predecessor,bundleRoot);
     check(h.transaction_id===receipt.transaction_id && h.lease_id===receipt.lease_id && h.lease_id===old.lease_id &&
       sameHash(h.bundle_sha256,receipt.bundle.sha256) && sameHash(h.config_identity_sha256,bundle.config_identity_sha256) &&
-      h.fencing_generation===receipt.fencing_generation && h.fencing_generation===verifiedPredecessorNextFence(bundle,bundleRoot,old,KRM,{root}) &&
+      h.fencing_generation===receipt.fencing_generation && h.fencing_generation===verifiedPredecessorNextFence(bundle,bundleRoot,old,KRM,{root,...(closureOptions?{closureOptions}:{})}) &&
       equal(intent.original.lease,predecessorOriginalLease(bundle.predecessor,bundleRoot)) &&
       intent.next.lease.transaction_id===receipt.transaction_id &&
       intent.next.lease.fencing_generation===h.fencing_generation,'KRM_TERMINAL_HANDOFF_INVALID');
