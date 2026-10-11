@@ -67,3 +67,19 @@ export function createLoginFailureGate({
   };
 }
 
+export function createAdminTokenGate({ windowMs = 300_000, max = 10, clock = Date.now } = {}) {
+  const failures = createFailureLimiter({ windowMs, max, clock });
+  return {
+    allow(client, supplied, expected) {
+      const token = String(expected ?? '');
+      const given = String(supplied ?? '');
+      if (!token || !given) return false;
+      if (failures.isBlocked(String(client))) return false;
+      if (secretsMatch(given, token)) return true;
+      failures.recordFailure(String(client));
+      return false;
+    },
+  };
+}
+
+export const adminTokenGate = createAdminTokenGate();

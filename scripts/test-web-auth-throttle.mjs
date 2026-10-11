@@ -4,6 +4,7 @@ import {
   ACTIVE_ACCOUNT_SQL,
   SESSION_RECHECK_MS,
   createFailureLimiter,
+  createAdminTokenGate,
   createLoginFailureGate,
   secretsMatch,
   sessionRecheckExpiry,
@@ -73,3 +74,15 @@ test('session recheck expires at the earlier of the session and 60 seconds', () 
   assert.equal(sessionRecheckExpiry(50_000, 10_000), 50_000);
 });
 
+test('admin token gate blocks one key after ten failures', () => {
+  let now = 1_000;
+  const gate = createAdminTokenGate({ clock: () => now });
+  for (let i = 0; i < 10; i += 1) assert.equal(gate.allow('a', 'bad', 'secret'), false);
+  assert.equal(gate.allow('a', 'secret', 'secret'), false);
+  assert.equal(gate.allow('b', 'secret', 'secret'), true);
+  assert.equal(gate.allow('c', '', 'secret'), false);
+  assert.equal(gate.allow('c', 'secret', ''), false);
+  assert.equal(gate.allow('c', 'secret', 'secret'), true);
+  now += 300_001;
+  assert.equal(gate.allow('a', 'secret', 'secret'), true);
+});

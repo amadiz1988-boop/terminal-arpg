@@ -97,7 +97,7 @@ import {
 } from './quest-runtime/job-adapter-contract.mjs';
 import { CommitType } from './quest-runtime/contracts.mjs';
 import { JOB_MAPPING_SOURCE, resolveJobName } from './job-name-resolver.mjs';
-import { createLoginFailureGate } from './web-auth-throttle.mjs';
+import { createLoginFailureGate, adminTokenGate } from './web-auth-throttle.mjs';
 import { createWebAuthSession } from './web-auth-session.mjs';
 import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
@@ -5543,11 +5543,10 @@ function adminActorFromRequest(request) {
   if (isAdminSurfaceHost(request)) return 'CLOUDFLARE_ACCESS_EDGE';
   if (!loopbackRequest(request)) return null;
   const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
-  const localToken = String(process.env.RO_LOCAL_ADMIN_TOKEN ?? '');
   const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
-  if (loopbackRequest(request) && localActor && localToken && supplied && supplied === localToken)
-    return localActor;
-  return null;
+  if (!localActor || !adminTokenGate.allow(clientAddress(request), supplied, process.env.RO_LOCAL_ADMIN_TOKEN))
+    return null;
+  return localActor;
 }
 
 async function supportSessionFromRequest(request) {
