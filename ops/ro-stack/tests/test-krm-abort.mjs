@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import vm from 'node:vm';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {KRM,krmDigest,krmAdditiveSqlRetention} from '../krm-release-identity.mjs';
 import {executeKrm} from '../krm-release-executor.mjs';
 import {inspectAbortState,precheckKrmAbort,abortNativeGate,verifyAbortSqlState,awaitAbortNativeReady,precheckKrmAbortReconcile} from '../krm-abort.mjs';
@@ -15,6 +17,83 @@ import {rolloverBegin} from '../krm-rollover.mjs';
 import {rolloverRollback} from '../krm-rollover-admission.mjs';
 import {verifyBundle} from '../krm-release-bundle.mjs';
 import {at,read,hash,writeNew,atomic,reference,verifyReference,STATE,identities,phaseRows,verifyAdoption} from '../krm-executor-contract.mjs';
+
+const currentRef='refs/heads/codex/canonical-deployment-tooling-v2',currentWorkline='PC9_FIRST_BATCH_NATIVE_WEB_INTEGRATION_20261011';
+function publishedGuard(git) {
+  const source=fs.readFileSync('ops/ro-stack/krm-abort.mjs','utf8'),body=source.slice(source.indexOf('function verifyPublishedProof('),source.indexOf('// POST_FAILURE_RECONCILE'));
+  return new Function('read','hash','git','check','sameHash','at','KRM','toolingRoot','TOOLING_REF',body+';return verifyPublishedProof;')(
+    read,hash,git,(v,c)=>{if(!v)throw Error(c);},(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase(),at,KRM,process.cwd(),currentRef);
+}
+test('Current V2 published abort guard preserves proof authority and legacy routes',async t=>{
+  const parent=fs.realpathSync.native(os.tmpdir()),temp=fs.mkdtempSync(path.join(parent,'krm-current-abort-guard-'));
+  t.after(()=>{assert.equal(path.dirname(temp),parent);assert.match(path.basename(temp),/^krm-current-abort-guard-/);fs.rmSync(temp,{recursive:true});assert.equal(fs.existsSync(temp),false);});
+  const source='ops/ro-stack/krm-abort.mjs',head='a'.repeat(40),args={proofFile:path.join(temp,'proof.json')};
+  const fixture=()=>{
+    const proof={result:'PASS',workline:currentWorkline,production_touched:false,files:[{path:source,sha256:hash(source)}]},
+      c={currentV2:true,contract:{workline:currentWorkline,tooling_ref:currentRef,web:{repository:KRM.web.repository}}},
+      identity={executor_schema:'krm-fixed-executor-v2',release_manifest_schema:'krm-release-data-v2',executor_sha:head};
+    const f={proof,c,identity,dirty:false,origin:KRM.web.repository,remote:head,symbolic:KRM.tooling_ref,calls:[]};
+    f.guard=publishedGuard((_root,...a)=>{f.calls.push(a);if(a[0]==='rev-parse')return head;if(a[0]==='status')return f.dirty?' M source':'';
+      if(a[0]==='remote')return f.origin;if(a[0]==='symbolic-ref')return f.symbolic;if(a[0]==='ls-remote')return f.remote+'\t'+a.at(-1);return '';});
+    f.run=()=>{fs.writeFileSync(args.proofFile,JSON.stringify(proof));args.proofSha256=hash(args.proofFile);if(f.badHash)args.proofSha256='0'.repeat(64);return f.guard(args,currentWorkline,c,f.identity);};return f;
+  };
+  await t.test('accepts canonical exact authority without a local branch label',()=>{const f=fixture();f.run();assert.ok(!f.calls.some(a=>a[0]==='symbolic-ref'));});
+  const negatives={workline:f=>f.proof.workline='foreign',hash:f=>f.badHash=true,result:f=>f.proof.result='FAIL',
+    'production flag':f=>f.proof.production_touched=true,'source hash':f=>f.proof.files[0].sha256='0'.repeat(64),
+    'empty sources':f=>f.proof.files=[],authority:f=>f.identity=null,'authority SHA':f=>f.identity.executor_sha='b'.repeat(40),
+    'authority schema':f=>f.identity.executor_schema='foreign','release schema':f=>f.identity.release_manifest_schema='foreign',
+    'contract workline':f=>f.c.contract.workline='foreign',ref:f=>f.c.contract.tooling_ref=KRM.tooling_ref,
+    dirty:f=>f.dirty=true,origin:f=>f.origin='foreign',remote:f=>f.remote='b'.repeat(40)};
+  for(const[name,edit]of Object.entries(negatives))await t.test('rejects '+name,()=>{const f=fixture();edit(f);assert.throws(f.run,/KRM_ABORT_/);});
+  await t.test('legacy route keeps its historical published ref',()=>{const f=fixture();f.c.currentV2=false;f.identity=null;f.run();assert.ok(f.calls.some(a=>a[0]==='symbolic-ref'));});
+  await t.test('legacy route rejects a canonical local branch',()=>{const f=fixture();f.c.currentV2=false;f.symbolic=currentRef;assert.throws(f.run,/PUBLISHED_TOOLING/);});
+  const sourceText=fs.readFileSync(source,'utf8');assert.match(sourceText,/const authority=assertV2TransactionAuthority\(args\)/);
+  assert.equal((sourceText.match(/verifyPublishedProof\(args,c\.currentV2\?c\.contract\.workline:[^\n]+c,authority\)/g)||[]).length,2);
+  console.log(JSON.stringify({CURRENT_V2_ABORT_GUARD_CASES:18,fixtureBytes:fs.statSync(args.proofFile).size,transport:'Git and returned authority are component facts; no live authority proof'}));
+});
+
+// Reuse the existing true V2 reverse fixture without registering or running its old tests.
+async function currentReverseFixture(t) {
+  const p=path.resolve('ops/ro-stack/tests/test-krm-seal-binding.mjs'),url=pathToFileURL(p),text=fs.readFileSync(p,'utf8'),scope={};
+  for(const m of text.matchAll(/^import (.*?) from ['"]([^'"]+)['"];\r?$/gm)){
+    const ns=m[2]==='node:test'?{default:()=>{}}:await import(m[2].startsWith('.')?new URL(m[2],url).href:m[2]);
+    if(m[1].startsWith('{'))for(const r of m[1].slice(1,-1).split(',')){const[a,b]=r.trim().split(/\s+as\s+/);scope[b||a]=ns[a];}
+    else scope[m[1]]=ns.default;
+  }
+  let code=text.replace(/^import .*? from ['"][^'"]+['"];\r?\n/gm,'').replaceAll('import.meta.url',JSON.stringify(url.href));
+  const identity="owner='G108 current fixture';contract.owner=owner;";assert.ok(code.includes(identity));
+  code=code.replace(identity,"owner='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';contract.owner=owner;contract.workline='"+currentWorkline+"';contract.tooling_ref='"+currentRef+"';");
+  code=code.replaceAll("release_id:'ISOLATED_CURRENT'","release_id:'PC9_NATIVE_B5FB_WEB081_PRIVATE14DF_20261011'");
+  code=code.replace(/import\('([.][^']+)'\)/g,(_m,r)=>'import('+JSON.stringify(new URL(r,url).href)+')');
+  const fixture=vm.runInNewContext(code+'\n;reverseFixture;',{...scope,process,Buffer,URL,structuredClone,setTimeout,clearTimeout,
+    console:{...console,log:()=>{}}},{filename:p,importModuleDynamically:vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
+  return fixture(t,{huntConfig:true});
+}
+test('Current V2 isolated rollback proof for the new workline',{skip:!process.env.KRM_CURRENT_V2_ABORT_PROOF},async()=>{
+  const {inspectAbortState}=await import('../krm-abort.mjs'),{assertV2TransactionAuthority}=await import('../krm-v2-authority.mjs'),
+    {fixedExecutorIdentity}=await import('../krm-release-data.mjs'),after=[];let f,proof;
+  try{
+    f=await currentReverseFixture({after:fn=>after.push(fn)});const c=inspectAbortState(f.abort),journal=path.relative(f.root,at(f.tx,'journal.json')).replaceAll('\\','/'),
+      before=c.preserved_history.filter(r=>r.path!==journal).map(r=>[r.path,hash(at(f.root,r.path))]);
+    assert.equal(c.contract.workline,currentWorkline);assert.equal(c.contract.owner,'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1');
+    const identity=assertV2TransactionAuthority(f.abort),head=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim(),fp=fixedExecutorIdentity(process.cwd());
+    const input=f.write(f.base,'guard-input.json',{workline:currentWorkline,result:'PASS',production_touched:false,files:fp.files,evidence_domain:'ISOLATED_GUARD_INPUT_ONLY'});
+    publishedGuard((root,...a)=>a[0]==='ls-remote'?head+'\t'+currentRef:spawnSync('git',a,{cwd:root,encoding:'utf8'}).stdout.trim())({proofFile:input,proofSha256:hash(input)},currentWorkline,c,identity);
+    const result=await executeKrm(f.abort);assert.equal(result.result,'ABORTED');assert.deepEqual(Array.from(f.lifecycle),['stop','start']);
+    const restored=[...c.restoreNative,...c.restoreConfig,...c.restorePayload].map(r=>({path:r.path,expected:r.sha256,actual:fs.existsSync(at(f.root,r.path))?hash(at(f.root,r.path)):null}));
+    for(const r of restored)assert.equal(r.actual,r.expected);for(const[p,h]of before)assert.equal(hash(at(f.root,p)),h);
+    assert.equal(read(at(f.tx,'journal.json')).status,'ABORTED');assert.equal(read(at(f.tx,'abort/intent.json')).max_attempts,1);
+    assert.equal(read(at(f.tx,'abort/payload/deploy-receipt.json')).result,'RESTORED');assert.equal(read(at(f.root,KRM_LEASE)).status,'ACTIVE');
+    assert.equal(fs.existsSync(at(f.tx,'final-receipt.json')),false);assert.equal(f.runtime.openkore_runtime_count,0);
+    proof={schema_version:'current-v2-abort-isolated-proof-v1',workline:currentWorkline,result:'PASS',production_touched:false,
+      source_git_sha:head,executor_fingerprint:fp.sha256,files:fp.files,owner:c.contract.owner,transaction_id:c.transactionId,
+      restored,lifecycle:f.lifecycle,abort_receipt:read(at(f.tx,'abort/receipt.json')),preserved_history_count:before.length,
+      evidence_domain:'ACTUAL_V2_ENTRY_AND_FILE_RESTORE_WITH_ISOLATED_NATIVE_SQL_GIT_FACTS',live_authority_verified:false};
+  }finally{for(const fn of after)await fn();if(f)assert.equal(fs.existsSync(f.base),false);}
+  const output=path.resolve(process.env.KRM_CURRENT_V2_ABORT_PROOF),expected=path.resolve('C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/next-release-readonly-20261010/b5fb-081-native-abort-isolated-proof-20261011.json');
+  assert.equal(output,expected);const bytes=JSON.stringify({...proof,fixture_cleanup:'PASS'},null,2)+'\n';assert.ok(Buffer.byteLength(bytes)<4*2**20);
+  fs.writeFileSync(output,bytes,{flag:'wx'});console.log(JSON.stringify({CURRENT_V2_ABORT_PROOF:{path:output,size:Buffer.byteLength(bytes),sha256:hash(output),workline:currentWorkline}}));
+});
 
 // Same record shape inspectKrmAppliedSql returns from the canonical classifier:
 // {state,evidence:{path,sha256,table,reasons,information_schema,measured_at}}.

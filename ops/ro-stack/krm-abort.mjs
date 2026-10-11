@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {KRM,krmNativeConfigPaths} from './krm-release-identity.mjs';
 import {verifyBundle} from './krm-release-bundle.mjs';
-import {assertBundleRelease,assertV2TransactionAuthority,loadRelease} from './krm-v2-authority.mjs';
+import {assertBundleRelease,assertV2TransactionAuthority,loadRelease,TOOLING_REF} from './krm-v2-authority.mjs';
 import {verifyKrmRollbackBackups} from './krm-successor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verifyReference,verifyHistoryReference,
@@ -297,10 +297,21 @@ export async function precheckKrmAbort(args) {
     native_restore:rowIdentity(c.restoreNative),production_touched:false};
 }
 
-function verifyPublishedProof(args,workline) {
+function verifyPublishedProof(args,workline,current=null,authority=null) {
   const proof=read(args.proofFile);check(sameHash(hash(args.proofFile),args.proofSha256)&&proof.result==='PASS'&&
     proof.workline===workline&&proof.production_touched===false,'KRM_ABORT_ISOLATED_PROOF_REQUIRED');
   const head=git(toolingRoot,'rev-parse','HEAD');
+  if(current?.currentV2){
+    check(workline===current.contract.workline&&current.contract.tooling_ref===TOOLING_REF&&
+      authority?.executor_schema==='krm-fixed-executor-v2'&&authority.release_manifest_schema==='krm-release-data-v2'&&
+      authority.executor_sha===head&&!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')&&
+      git(toolingRoot,'remote','get-url','origin')===current.contract.web.repository&&
+      git(toolingRoot,'ls-remote','--refs','origin',TOOLING_REF)===head+'\t'+TOOLING_REF,
+      'KRM_ABORT_CURRENT_V2_PUBLISHED_TOOLING_REQUIRED');
+    check(proof.files?.length>0&&proof.files.every(r=>sameHash(hash(at(toolingRoot,r.path)),r.sha256)),
+      'KRM_ABORT_PROOF_SOURCE_CHANGED');
+    return;
+  }
   check(!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')&&
     git(toolingRoot,'symbolic-ref','HEAD')===KRM.tooling_ref&&
     git(toolingRoot,'remote','get-url','origin')===KRM.web.repository&&
@@ -381,13 +392,13 @@ export async function precheckKrmAbortReconcile(args) {
     sql:live.sql,production_touched:false};
 }
 export async function reconcileKrmAbort(args,{lock}) {
-  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority(args);
   const c=inspectAbortState({...args,reconcile:true});
   check(!exists(at(c.txRoot,'executor.lock.json')),'KRM_ABORT_RECONCILE_ACTOR_EXISTS');
   const release=lock(c);let began=false;
   try {
     assertOwned(c);const prior=priorAttempt(c,args);
-    if(!c.testMode)verifyPublishedProof(args,'G8L-73');
+    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-73',c,authority);
     const a=await adapters(c,args.adapterFactory),live=await verifyReconcileLive(c,args,a,prior);
     priorAttempt(c,args);assertOwned(c);began=true;
     const expected=rowIdentity(c.product.native),actual=c.product.native.map(r=>({path:r.path,sha256:hash(at(c.root,r.path))}));
@@ -433,13 +444,13 @@ export async function reconcileKrmAbort(args,{lock}) {
 }
 
 export async function executeKrmAbort(args,{lock,restorePayload}) {
-  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority(args);
   const c=inspectAbortState(args),release=lock(c);let began=false;
   try {
     assertOwned(c);check(!exists(at(c.txRoot,'abort/intent.json')),'KRM_ABORT_ATTEMPT_ALREADY_USED');
     const a=await adapters(c,args.adapterFactory),before=nativeHealth(c,await a.runtime('snapshot'));
     verifyAbortSqlState(c,await a.sql(),'KRM_ABORT_SQL_STATE');await a.health();
-    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-72');
+    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-72',c,authority);
     assertOwned(c);
     const journalBefore=at(c.txRoot,'abort/journal-before.json');
     if(c.currentV2){fs.mkdirSync(path.dirname(journalBefore),{recursive:true});fs.copyFileSync(at(c.txRoot,'journal.json'),journalBefore,fs.constants.COPYFILE_EXCL);

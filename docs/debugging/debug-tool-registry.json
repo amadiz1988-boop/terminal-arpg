@@ -200,12 +200,15 @@
         "Versioned flat hash predecessor objects with complete ordered logical aliases and offline recovery; retained v1 reader",
         "G106 hash-bound original-producer recovery through existing rollback and nine-CAS failed closure; offline first-failure fence, sealed inherited-asset WeakMap proof and ordinary successor",
         "Authenticated terminal failed-control fence after the last overlay, shared by rollover, adoption-chain, history and final-receipt consumers",
-        "APPLIED V2 same-owner forward successor: exact journal/stages/lease/current preimages, retained FINALIZED product, same lease ordered fence transfer, own-bound accepted-baseline adoption and new acceptance only"
+        "APPLIED V2 same-owner forward successor: exact journal/stages/lease/current preimages, retained FINALIZED product, same lease ordered fence transfer, own-bound accepted-baseline adoption and new acceptance only",
+        "Current V2 abort published tooling uses returned exact authority; current-workline isolated reverse proof preserves legacy proof/source gates"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL|G106 postapply\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs; node --test --test-name-pattern=\"G106\" ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs",
       "directAuctionTest": "node --test --test-concurrency=1 --test-name-pattern=auction ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-hub-package.mjs",
       "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs", "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
+      "directCurrentV2AbortTest": "node --test --test-concurrency=1 --test-name-pattern=\"Current V2 published abort guard\" ops/ro-stack/tests/test-krm-abort.mjs",
+      "directCurrentV2AbortProof": "KRM_CURRENT_V2_ABORT_PROOF=<exact authorized proof output> node --test --test-concurrency=1 --test-name-pattern=\"Current V2 isolated rollback proof\" ops/ro-stack/tests/test-krm-abort.mjs; actual V2 reverse fixture and file restore with isolated Native/SQL/Git facts, current workline assigned before producer binding; no live authority or Production proof",
       "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
       "gapIds": [
         "GAP-G8L104-ACCELERATOR-CERTIFICATION"
