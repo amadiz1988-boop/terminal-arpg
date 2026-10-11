@@ -191,7 +191,7 @@
       "covers": [
         "Deterministic hash-bound deploy plan and stale-base guard",
         "Materialization and dependency-bound validation reuse",
-        "Shared stale-lock recovery and immutable terminal resume",
+        "Shared stale-lock recovery and immutable terminal resume; exact G145 failed closure, preserved canonical producer and nine-CAS consumed predecessor reader; test-krm-g145-failed-closure.mjs",
         "Read-only live collector and Admin deployment monitor",
         "Web/abort SQL inspection bound to verified current sealed contract; ordered six-current/four-legacy schemas plus exact Native557 auction eight-table seventh migration, retained financial data and fail-closed partial/mismatch classification",
         "Exact Native557 auction Hub script update only, ten predecessor preimages, unchanged stack/launcher/seven Hub targets, existing initial-install collision and ADOPT guards",
@@ -205,7 +205,7 @@
       "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL|G106 postapply\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs; node --test --test-name-pattern=\"G106\" ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs",
       "directAuctionTest": "node --test --test-concurrency=1 --test-name-pattern=auction ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-hub-package.mjs",
-      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs", "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
       "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
       "gapIds": [
         "GAP-G8L104-ACCELERATOR-CERTIFICATION"

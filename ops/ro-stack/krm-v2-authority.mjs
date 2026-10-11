@@ -1,5 +1,5 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
-import fs from 'node:fs';
+import fs from 'node:fs'; import {G145_CLOSURE,G145_VERIFIER_REF,validateG145ClosureAuthority} from './krm-g145-failed-closure.mjs';
 import path from 'node:path';
 import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION,BUNDLE_V2,verifyPredecessorObjects} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
@@ -630,7 +630,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
-  const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
+  const g145=d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?validateG145ClosureAuthority(d,authority,facts,recoveryAction):null; const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
     validateG114F34RecoveryAuthority(d,authority,facts,recoveryAction):null;
   const g114=d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
     validateG114RecoveryAuthority(d,authority,facts,recoveryAction):null;
@@ -654,7 +654,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
     validateRefineClosureAuthority(d,authority,facts):null;
   const huntRepair=d.release_id===HUNT_REPAIR_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateHuntRepairAuthority(d,authority,facts,recoveryAction):null;
-  if(!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  if(!g145&&!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -675,7 +675,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
       same(d.changes.map(r=>r.path).sort(),exact)&&d.changes.every(r=>r.operation!=='DELETE')&&
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
-  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
+  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:g145?facts.head:authority.tooling_sha,...(g145?{g145_recovery:g145}:{}),
     ...(huntRepair?{hunt_repair_continuation:huntRepair}:{}),
     ...(f34?{g114_f34_recovery:f34}:{}),...(g114?{g114_recovery:g114}:{}),...(recovery?{g106_recovery:recovery}:{}),...(huntRecovery?{hunt_recovery:huntRecovery,hunt_technical_closure:huntRecovery}:{}),
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
@@ -721,7 +721,7 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
-    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(G145_VERIFIER_REF),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
   if(d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)
     facts.g114_f34_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',G114_F34_RECOVERY.tooling,'HEAD'));
   if(d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)

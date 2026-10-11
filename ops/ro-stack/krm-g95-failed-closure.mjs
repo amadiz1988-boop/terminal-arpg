@@ -16,7 +16,7 @@ import {git,manifestDigest} from './web-complete-manifest.mjs';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
 import {HUNT_ABORT_CLOSURE,verifyHuntAbortTerminal,verifyHuntAbortData,huntAbortPacketPaths} from './krm-hunt-abort-closure.mjs';
-import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs';
+import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs'; import {G145_CLOSURE} from './krm-g145-failed-closure.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -315,7 +315,7 @@ export function verifyFailedClosurePacket(packet,load,options={}){
     check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
     return {...chain(r,pr,get(huntPrefix+'failed-closure/intent.json').value.originals.state.value),consumed_fence_count:(pr.consumed_fence_count??1)+1};
   }
-  for(const recoveryId of [G114_F34_RECOVERY.transaction,G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
+  for(const recoveryId of [G145_CLOSURE.transaction,G114_F34_RECOVERY.transaction,G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
   const recoveryPins=postapplyPins(recoveryId,options);
   const recoveryPrefix='.local/ro-stack/krm-transactions/'+recoveryPins.transaction+'/';
   if(packet.some(r=>(r.original_path??r.path)===recoveryPrefix+'journal.json')){
