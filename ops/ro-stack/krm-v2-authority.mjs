@@ -1,5 +1,5 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
-import fs from 'node:fs'; import {G145_CLOSURE,G145_VERIFIER_REF,validateG145ClosureAuthority} from './krm-g145-failed-closure.mjs';
+import fs from 'node:fs'; import {G145_CLOSURE,g145VerifierRef,validateG145ClosureAuthority} from './krm-g145-failed-closure.mjs';
 import path from 'node:path';
 import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION,BUNDLE_V2,verifyPredecessorObjects} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
@@ -721,7 +721,7 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
-    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(G145_VERIFIER_REF),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
+    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
   if(d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)
     facts.g114_f34_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',G114_F34_RECOVERY.tooling,'HEAD'));
   if(d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)

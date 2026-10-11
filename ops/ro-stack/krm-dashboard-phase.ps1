@@ -33,7 +33,7 @@ function Get-KrmBoundedPath([string]$Root, [string]$Relative) {
 }
 
 function Write-KrmDurableRecord([string]$Path, $Value) {
-  if ($script:oldStartRequired) { $Value['reauth_old_start_gate']=$script:oldStartDrain }
+  if ($script:oldStartRequired) { $Value['reauth_old_start_gate']=$script:oldStartDrain }; if($V2Transaction -ceq 'G145_APP_ICON_F35_20261010'){$Value['reauth_exited_nodes']=@($script:reauthExitedNodes)}
   Assert-KrmNoReparse $Path
   Write-Receipt -Path $Path -Value $Value
   # CreateNew gives no-overwrite semantics; force the record to disk before any
@@ -725,10 +725,10 @@ function Get-G106DashboardCallerCheck($Proof, $Identity) {
   }
 }
 # Read-only observation for the canonical executor's incident-bound reconciliation.
-function Get-G106ReconciliationObservation([string]$Root, [int]$DashboardPid, [int]$OriginalParent, [int]$OriginalChild) {
-  $scriptPath=(Join-Path $Root 'ops/ro-stack/dashboard.mjs').Replace('/','\');$producers=@()
+function Get-G106ReconciliationObservation([string]$Root, [int]$DashboardPid, [int]$OriginalParent, [int]$OriginalChild, [string]$Transaction) {
+  $scriptPath=(Join-Path $Root 'ops/ro-stack/dashboard.mjs').Replace('/','\');$producers=@();$exited=@()
   foreach($node in @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -OperationTimeoutSec 5)) {
-    if(-not $node.CommandLine){throw "REAUTH_NODE_IDENTITY_UNKNOWN:$($node.ProcessId)"}
+    if(-not $node.CommandLine){if($Transaction -ceq 'G145_APP_ICON_F35_20261010'){$current=@(Get-CimInstance Win32_Process -Filter ("ProcessId="+[int]$node.ProcessId) -OperationTimeoutSec 5 -ErrorAction Stop);if($current.Count -eq 0){$exited+=@{pid=$node.ProcessId;creation_date=$node.CreationDate;observed_absent_at=[DateTime]::UtcNow.ToString('o')};continue}};throw "REAUTH_NODE_IDENTITY_UNKNOWN:$($node.ProcessId)"}
     if($node.CommandLine -match '(?i)dashboard\.mjs(?:["\s]|$)') {
       if(-not $node.ExecutablePath -or $node.CommandLine.Replace('/','\').IndexOf($scriptPath,[StringComparison]::OrdinalIgnoreCase) -lt 0){throw 'REAUTH_FOREIGN_DASHBOARD_PRODUCER'}
       $producers += [int]$node.ProcessId
@@ -740,7 +740,7 @@ function Get-G106ReconciliationObservation([string]$Root, [int]$DashboardPid, [i
   try {$scheduler.Connect();$taskPath=$task[0].TaskPath+$task[0].TaskName
     if(@($scheduler.GetRunningTasks(0)|Where-Object Path -eq $taskPath).Count){throw 'REAUTH_WATCHDOG_STILL_RUNNING'}
   } finally {if([Runtime.InteropServices.Marshal]::IsComObject($scheduler)){[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($scheduler)}}
-  return @{identity=(Get-LaunchProcessIdentity $DashboardPid);producer_pids=@($producers)
+  return @{identity=(Get-LaunchProcessIdentity $DashboardPid);producer_pids=@($producers);exited_nodes=@($exited)
     listener_pids=@(Get-NetTCPConnection -State Listen -ErrorAction Stop|Where-Object LocalPort -eq 8788|ForEach-Object {[int]$_.OwningProcess})
     watchdog_disabled=$true;actors_ended=(@(Get-CimInstance Win32_Process -Filter "ProcessId=$OriginalParent OR ProcessId=$OriginalChild" -OperationTimeoutSec 5).Count -eq 0)}
 }
@@ -761,11 +761,11 @@ function Invoke-G106DashboardRecovery {
       ($RecoveryTestContextSha256 -and -not $isolated) -or
       $SimulateFailureAfter -or $SimulateStartFailure -or $SimulateDashboardDown -or
       (-not $isolated -and (((-not ($V2Transaction -ceq 'G106_WORLD_TREE_UI_20261008' -and $OwnerTaskId -ceq 'WORLD_TREE_INSTANT_SWITCH_20261008')) -and
-      (-not ($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009' -and $OwnerTaskId -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'))) -or
+      (-not ($V2Transaction -cin @('G114_WORLD_TREE_SERVICE_UI_20261009','G145_APP_ICON_F35_20261010') -and $OwnerTaskId -ceq 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'))) -or
       [IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine $canonicalProduction)) -or
       $RecoveryAdmissionSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'G106_SERVICE_ARGUMENTS' }
   $plan=@{Production=[IO.Path]::GetFullPath($ProductionRoot)}
-  $serviceDir=if($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009'){'recovery/g114-dashboard-service-1'}else{'recovery/g106-dashboard-service-2'}
+  $serviceDir=if($V2Transaction -ceq 'G145_APP_ICON_F35_20261010'){'recovery/g145-dashboard-service-1'}elseif($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009'){'recovery/g114-dashboard-service-1'}else{'recovery/g106-dashboard-service-2'}
   $runRoot=Get-KrmBoundedPath $plan.Production ('.local/ro-stack/krm-transactions/'+$V2Transaction+'/'+$serviceDir)
   if ((Get-Sha256 (Join-Path $runRoot 'admission.json')) -ine $RecoveryAdmissionSha256) { throw 'G106_SERVICE_ADMISSION_HASH_CHANGED' }
   $record=@{schema_version='g106-dashboard-service-result-v1';transaction_id=$V2Transaction;admission_sha256=$RecoveryAdmissionSha256;failure_phase='ADMISSION'}

@@ -410,7 +410,7 @@ function Get-DashboardProducerSnapshot {
   $producers = @()
   foreach ($node in $nodes) {
     if (-not $node.CommandLine) {
-      if ($V2Transaction -ceq 'G114_WORLD_TREE_SERVICE_UI_20261009') {
+      if ($V2Transaction -cin @('G114_WORLD_TREE_SERVICE_UI_20261009','G145_APP_ICON_F35_20261010')) {
         $current=@(Get-CimInstance Win32_Process -Filter ("ProcessId="+[int]$node.ProcessId) -OperationTimeoutSec 5 -ErrorAction Stop)
         if ($current.Count -eq 0) {
           $script:reauthExitedNodes=@($script:reauthExitedNodes)+@{pid=$node.ProcessId;creation_date=$node.CreationDate;observed_absent_at=[DateTime]::UtcNow.ToString('o')}
@@ -986,7 +986,7 @@ try {
   Confirm-ReauthRecovery
   if($script:g106RollbackGate){$callerCheck=Get-G106DashboardCallerCheck $script:krmCallerJobProof (Get-LaunchProcessIdentity $after.DashboardPid);if(@($callerCheck.Values | Where-Object {$_ -ne $true}).Count){throw 'G106_ROLLBACK_CALLER_UNPROVEN'}}
   $rollbackReceipt = [ordered]@{ timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = 'ROLLBACK';
-    reauth_old_start_gate = $script:oldStartDrain;
+    reauth_old_start_gate = $script:oldStartDrain; reauth_exited_nodes = @($script:reauthExitedNodes);
     result = 'PREIMAGE_RESTORED'; manifest_sha256 = $plan.ManifestHash; candidate_commit = $plan.Commit;
     candidate_root = $plan.Candidate;
     production_root = $plan.Production; files_changed = @($plan.Entries | ForEach-Object { $_.Path });
@@ -1033,7 +1033,7 @@ try {
     try { Write-Receipt -Path $failureReceiptFile -Value ([ordered]@{
       timestamp = [DateTimeOffset]::UtcNow.ToString('o'); mode = if ($Deploy) { 'DEPLOY' } else { 'ROLLBACK' };
       status = 'FAILED'; result = 'FAIL_CLOSED'; failure_phase = $failurePhase; failure_reason = $failure;
-      reauth_old_start_gate = $script:oldStartDrain;
+      reauth_old_start_gate = $script:oldStartDrain; reauth_exited_nodes = @($script:reauthExitedNodes);
       producer_identity_failure = $script:reauthOpaqueNode;
       manifest_hash = if ($plan) { $plan.ManifestHash } else { $null };
       manifest_sha256 = if ($plan) { $plan.ManifestHash } else { $null };

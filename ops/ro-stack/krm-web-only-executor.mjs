@@ -1,6 +1,6 @@
 // G95 actions of the canonical KRM executor. Shared lease, transaction directory,
 // journal, lock, receipts and Dashboard deployment implementation remain canonical.
-import fs from 'node:fs';
+import fs from 'node:fs'; import {G145_CLOSURE,G145_SERVICE,G145_ROLLBACK,isG145Incident as g145,g145ClosurePhase,g145RecoveryState,verifyG145ServiceIncident} from './krm-g145-failed-closure.mjs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
@@ -594,7 +594,7 @@ export function g95PayloadGate(args){
   check(j.status===(isRollback?'APPLIED':'READY')&&equal(i.manifest,p.manifest)&&
     attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&attempt.transaction_id===c.transactionId,'G95_EXECUTOR_DISPATCH_REQUIRED');
   process.kill(lock.pid,0);candidate(m);
-  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
   else check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
   const inputs=continuing?interruptedRollbackInputs(c,p,a,m):null;
   if(continuing)check(equal(attempt.evidence,inputs.refs),'G106_ROLLBACK_CONTINUATION_BINDING');
@@ -608,22 +608,22 @@ export function g95PayloadGate(args){
 export function verifyG106RecoveryPayload(c,p,a,m){
   check(!c.recoveryPins||c.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
   const pin=recoveryPins(c);
-  check(['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)&&(c.testMode||(c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)), 'G106_RECOVERY_ACTION');
+  check((['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)||g145ClosurePhase(c))&&(c.testMode||(c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)), 'G106_RECOVERY_ACTION');
   check(c.transactionId===pin.transaction&&c.owner===pin.owner&&p.lease.lease_id===pin.leaseId&&p.lease.fencing_generation===pin.fence&&
     sameHash(hash(at(c.txRoot,'admission.json')),pin.admission)&&sameHash(hash(at(c.txRoot,'manifest.json')),pin.manifest)&&
-    sameHash(hash(at(c.root,STATE)),pin.state)&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
+    (g145(c)?g145RecoveryState(c,pin,hash(at(c.root,STATE))):sameHash(hash(at(c.root,STATE)),pin.state))&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
     'G106_RECOVERY_SEALED_INPUT');
   const j=read(at(c.txRoot,'journal.json')),applied={schema_version:j.schema_version,transaction_id:j.transaction_id,
     owner_task_id:j.owner_task_id,status:'APPLIED',revision:2,lease:p.lease,stages:j.stages,manifest:a.manifest};
-  check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status)&&sameHash(digest(serial(applied)),pin.appliedJournal)&&
+  check((['APPLIED','ROLLBACK_RESTORED'].includes(j.status)||g145ClosurePhase(c)&&j.status==='FAILED_CLOSED')&&sameHash(digest(serial(applied)),pin.appliedJournal)&&
     sameHash(j.stages.web.sha256,pin.applyReceipt)&&sameHash(hash(at(c.root,j.stages.web.path)),pin.applyReceipt)&&
     m.release_data.digest===pin.digest&&m.release_data.executor.sha256===pin.fingerprint,'G106_RECOVERY_ORIGINAL');
   candidate(m);return {producer:pin.tooling,verifier:c.liveTooling?.executor_sha??'ISOLATED',manifest_sha256:pin.manifest};
 }
 
-const g114=c=>c.transactionId===G114_RECOVERY.transaction||(c.testMode&&c.servicePins?.profile==='G114_F30_V1');
-const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:c.transactionId===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:g114(c)?G114_RECOVERY:G106_RECOVERY;
-const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:g114(c)?G114_SERVICE:G106_SERVICE;
+const g114=c=>c.transactionId===G114_RECOVERY.transaction||(c.testMode&&c.servicePins?.profile==='G114_F30_V1'); const restored=c=>g114(c)||g145(c);
+const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:g145(c)?G145_CLOSURE:c.transactionId===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:g114(c)?G114_RECOVERY:G106_RECOVERY;
+const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:g145(c)?G145_SERVICE:g114(c)?G114_SERVICE:G106_SERVICE;
 function servicePredecessor(c,p){
   const pin=servicePins(c).previous;if(!pin)return [];
   const dir=at(c.txRoot,pin.directory),file=at(dir,'admission.json'),old=external(file,pin.admissionSha256);
@@ -643,7 +643,7 @@ function serviceEvidence(c,p,a,m){
   const refs=[[at(c.root,pin.failure),pin.failureSha256],[at(c.txRoot,'rollback.attempt.json'),pin.attemptSha256],
     [at(c.txRoot,'rollback.dispatch.json'),pin.dispatchSha256]];
   for(const [f,h]of refs)check(sameHash(hash(f),h),'G106_SERVICE_INCIDENT_CHANGED');
-  const failure=read(refs[0][0]),attempt=read(refs[1][0]),dispatch=read(refs[2][0]);
+  const failure=read(refs[0][0]),attempt=read(refs[1][0]),dispatch=read(refs[2][0]); if(g145(c))verifyG145ServiceIncident(c,failure,attempt);
   check(failure.failure_phase==='ROLLBACK_DASHBOARD_STOP'&&failure.error==='REAUTH_NODE_IDENTITY_UNKNOWN'&&
     failure.reauth_old_start_gate?.passed===false&&failure.reauth_old_start_gate.start_attempted===false&&
     failure.dashboard_pid_after===0&&failure.rollback_performed===false&&
@@ -745,7 +745,7 @@ async function recoverDashboard(c){
   if(!exists(at(dir,'reconciled.json')))writeNew(at(dir,'reconciled.json'),{result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,verified_at:now()});
   return {result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,replayed:completed};
 }
-const reconciliationPins=c=>c.testMode&&c.reconciliationPins?c.reconciliationPins:g114(c)?servicePins(c):G106_SERVICE_RECONCILIATION;
+const reconciliationPins=c=>c.testMode&&c.reconciliationPins?c.reconciliationPins:restored(c)?servicePins(c):G106_SERVICE_RECONCILIATION;
 // Reuse successful canonical service receipts for this incident. Reconciliation
 // observes the same generation after parent/child exit and never launches it.
 function restoredServiceInputs(c,p,a,m,{afterRollback=false}={}){
@@ -755,7 +755,7 @@ function restoredServiceInputs(c,p,a,m,{afterRollback=false}={}){
   check(gate.schema_version==='g106-dashboard-service-admission-v1'&&gate.transaction_id===c.transactionId&&gate.owner_task_id===c.owner&&
     gate.lease_id===p.lease.lease_id&&gate.fencing_generation===p.lease.fencing_generation&&gate.min_drain_ms===600000&&gate.max_attempts===1&&
     equal(gate.native_identity,a.native_identity)&&equal(gate.protected_files,[...m.files,...a.baseline.native,...a.baseline.config].map(({path,sha256})=>({path,sha256})))&&
-    (c.testMode||gate.verifier?.executor_sha===c.liveTooling.executor_sha&&equal(gate.verifier?.g114_recovery,c.liveTooling.g114_recovery)),
+    (c.testMode||(g145(c)?equal(gate.verifier,c.liveTooling):gate.verifier?.executor_sha===c.liveTooling.executor_sha&&equal(gate.verifier?.g114_recovery,c.liveTooling.g114_recovery))),
     'G114_SERVICE_ADMISSION');
   serviceResult(c,p,gate,result,hash(at(dir,'admission.json')));
   check(child.status===0&&child.error===null&&child.signal===null&&Number.isSafeInteger(child.pid)&&child.pid>0&&
@@ -801,7 +801,7 @@ function restoredRollbackEvidence(c,requireAttempt){
 }
 
 function reconciliationInputs(c,p,a,m){
-  if(g114(c))return restoredServiceInputs(c,p,a,m);
+  if(restored(c))return restoredServiceInputs(c,p,a,m);
   const pin=reconciliationPins(c),dir=at(c.txRoot,pin.directory);serviceEvidence(c,p,a,m);
   check(pin.directory===servicePins(c).directory&&!['result.json','reconciled.json'].some(f=>exists(at(dir,f))),'G106_RECONCILIATION_OUTCOME_CONFLICT');
   const refs=Object.entries(pin.files).map(([f,h])=>{external(at(dir,f),h);return reference(c.root,at(dir,f));});
@@ -830,7 +830,7 @@ function reconciliationInputs(c,p,a,m){
 async function observeReconciliation(c,i){
   if(c.testMode)return c.adapter.reconcileObservation();
   const quote=s=>"'"+s.replaceAll("'","''")+"'";
-  const code=`$ErrorActionPreference='Stop'; . ${quote(at(here,'job-breakaway-launch.ps1'))}; . ${quote(at(here,'krm-dashboard-phase.ps1'))}; Get-G106ReconciliationObservation -Root ${quote(c.root)} -DashboardPid ${i.pin.generation.pid} -OriginalParent ${i.gate.executor_claim.pid} -OriginalChild ${i.child.pid} | ConvertTo-Json -Depth 10 -Compress`;
+  const code=`$ErrorActionPreference='Stop'; . ${quote(at(here,'job-breakaway-launch.ps1'))}; . ${quote(at(here,'krm-dashboard-phase.ps1'))}; Get-G106ReconciliationObservation -Root ${quote(c.root)} -DashboardPid ${i.pin.generation.pid} -OriginalParent ${i.gate.executor_claim.pid} -OriginalChild ${i.child.pid} -Transaction ${quote(c.transactionId)} | ConvertTo-Json -Depth 10 -Compress`;
   const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(code,'utf16le').toString('base64')],{encoding:'utf8',windowsHide:true,env:windowsPowerShellEnv(),timeout:30000,maxBuffer:1024*1024});
   check(r.status===0&&!r.error,'G106_RECONCILIATION_OBSERVATION:'+String(r.stderr||r.error||'').slice(0,1000));return JSON.parse(r.stdout.trim());
 }
@@ -843,7 +843,7 @@ async function reconcileDashboard(c){
   const core={schema_version:'g106-dashboard-service-adoption-v1',result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',transaction_id:c.transactionId,
     owner_task_id:c.owner,lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,journal_revision:2,lease_released:false,max_new_launches:0,
     original_evidence:i.refs,original_verifier:i.pin.original_verifier,reconciliation_verifier:c.liveTooling??{test_mode:true},
-    generation:i.pin.generation,original_child_exit:i.child.status,original_result_absent:!g114(c),historical_drain:i.failure.reauth_old_start_gate};
+    generation:i.pin.generation,original_child_exit:i.child.status,original_result_absent:!restored(c),historical_drain:i.failure.reauth_old_start_gate};
   const saved=replayed?read(file):null;
   if(saved)check(equal(saved.core,core)&&equal(Object.keys(saved).sort(),['core','executor_claim','first_observation','last_observation','verified_at'])&&Number.isFinite(Date.parse(saved.verified_at))&&
     saved.executor_claim?.transaction_id===c.transactionId&&Number.isSafeInteger(saved.executor_claim.pid)&&typeof saved.executor_claim.token==='string','G106_RECONCILIATION_RECEIPT_CHANGED');
@@ -863,10 +863,10 @@ async function reconcileDashboard(c){
   cut(c,'g106-reconciliation-adoption');
   return {result:core.result,receipt:reference(c.root,file),journal_revision:2,lease_released:false,replayed};
 }
-const rollbackPins=c=>c.testMode&&c.rollbackPins?c.rollbackPins:g114(c)?{directory:'recovery/g114-interrupted-rollback-1'}:G106_ROLLBACK_CONTINUATION;
+const rollbackPins=c=>c.testMode&&c.rollbackPins?c.rollbackPins:g145(c)?G145_ROLLBACK:g114(c)?{directory:'recovery/g114-interrupted-rollback-1'}:G106_ROLLBACK_CONTINUATION;
 const rollbackRecord=(c,name)=>at(c.txRoot,rollbackPins(c).directory+'/'+name);
 export function g106RollbackEvidence(c,requireAttempt=false){
-  if(g114(c))return restoredRollbackEvidence(c,requireAttempt);
+  if(restored(c))return restoredRollbackEvidence(g145ClosurePhase(c)&&!c.profile?context(c):c,requireAttempt);
   check(c.testMode===true||(!c.rollbackPins&&!c.servicePins&&!c.reconciliationPins&&!c.recoveryPins),'G106_RECOVERY_PINS_TEST_ONLY');
   const pin=rollbackPins(c),s=servicePins(c),q=reconciliationPins(c),p=recoveryPins(c);
   const dirs=[s.previous?.directory,s.directory,pin.directory].filter(Boolean),refs=[];
@@ -924,7 +924,7 @@ async function apply(c){
 }
 async function rollback(c){
   const {p,a,m}=persisted(c);owned(c,p,a);await unchanged(c,a);
-  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
   const j=read(at(c.txRoot,'journal.json'));check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status),'G95_ROLLBACK_APPLIED_REQUIRED');
   const intent=read(at(c.txRoot,'web.intent.json')),file=at(c.root,intent.run_root+'/rollback-receipt.json');
   const continuing=c.action==='resume-rollback',attemptFile=continuing?rollbackRecord(c,'attempt.json'):at(c.txRoot,'rollback.attempt.json');
