@@ -1,3 +1,13 @@
+## 2026-10-12 18:06:29 +08:00（台灣時間） | 卡住
+- Linear 任務：G8L-156
+- 做了什麼：完成開始回報與 B01 首個來源提交 ef822386 三方預檢，確認 3 個衝突後依使用者要求停止，未選版或寫入整合內容。AGENTS.md 為內容衝突；docs/project-control/deployment-scope-stop-rules.md 及 docs/project-control/structure-efficiency-direction-v1.md 為 modify/delete 衝突，main 無檔、來源修改。
+- 動到的分支和 commit SHA：feat/G8L-156-mainline-batch-1 已從 origin/main 建立，仍為 94604916a769909d0bd36ee9962748f3a8e3e206；control-log 開始紀錄 2e373c0a17f9d9e6abe8a74262b3bba9589fa27a。
+- 推送結果：開始紀錄已推 origin/control-log 並同步 Linear；任務分支尚未推送，因衝突待決且沒有整合提交。
+- 有沒有部署：沒有；未修改 ops/ro-stack/、未切換共享工作樹、未新增 worktree、未合併 main。
+- 測試結果：git merge-tree --write-tree --merge-base=ef822386^ origin/main ef822386 返回 1，3 個衝突路徑；預檢 tree eaf37b39fdbd1d7affe0b2d78bd446e2aa5e1418 的 ops/ro-stack/ 差異為空。尚未執行整合後結構預算或產品測試；日誌 diff --check 通過。
+- 下一步打算做什麼：等待使用者選定衝突處理方向，再整合 B01、測試、推送並開 PR 到 main。PR 尚未建立，任務維持 In Progress。
+- 需要使用者決定的事：是否允許保留 main 現行權威與發布條款，再依 R00 精簡分拆 AGENTS.md，並引入上述兩份 R00 規則文件。所有 3 項衝突處置為 RETURN_TO_USER。全專案進行中分支數未確認；本任務新增 1 條。
+
 ## 2026-10-12 18:04:26 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
 - 做了什麼：開始主線整合第 1 批 B01，只從 R00 提取精簡規則、原廠 UI 規則退休與結構預算。先做三方衝突預檢，有衝突列出交使用者決定。
