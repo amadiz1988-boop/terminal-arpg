@@ -23,7 +23,7 @@ class Element extends EventTarget {
 const tick=()=>new Promise(r=>setImmediate(r));
 const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
-function setup({identity=7,view=null,pending=null,timers={setTimeout,clearTimeout}}={}){
+function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout}}={}){
   const document=new Element('document'),window=new EventTarget(),data=new Map(),posts=[];
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
@@ -38,6 +38,7 @@ function setup({identity=7,view=null,pending=null,timers={setTimeout,clearTimeou
   window.getServiceEntryIdentity=()=>identity;
   if(view)storage.setItem('service-entry-view-7',view);
   if(pending)storage.setItem('service-entry-pending-7',JSON.stringify(pending));
+  if(ready)storage.setItem('service-entry-ready-7',JSON.stringify(ready));
   const snapshot={charId:7,revision:21,map:'prt_in',consistent:true,available:true,shops:[{npcName:'Tool Dealer',targetMap:'prt_in'}],
     services:[{npcName:'Tool Dealer',targetMap:'prt_in'}],service:{npc:'Tool Dealer',map:'prt_in'}};
   let entryBody;
@@ -78,11 +79,34 @@ for(const kind of ['KAFRA','REFINE','CARD_SYNTHESIS'])test(`${kind} uses the sam
   assert.equal(f.posts.length,1);assert.equal(f.posts[0].serviceKind,kind);
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(mounts,1);
 });
-test('identity never ready reaches the failure deadline without an invalid command',async()=>{
+test('identity timeout stays in the service error page; late identity requires explicit retry',async()=>{
   let expire;const f=setup({identity:null,view:'MERCHANT',timers:{setTimeout:cb=>{expire=cb;return 1;},clearTimeout:()=>{}}});
   f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
   expire();await tick();assert.equal(f.panels.merchant.dataset.serviceError,'SERVICE_IDENTITY_WAIT_TIMEOUT');
+  assert.equal(f.panels.merchant.classList.contains('active'),true);
+  assert.equal(f.farm.isConnected,false);assert.equal(f.document.querySelector('#log'),null);
+  f.document.querySelector('.service-entry-retry').click();await tick();assert.equal(f.posts.length,0);
   f.setIdentity(7);f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
+  f.document.querySelector('.service-entry-retry').click();await tick();assert.equal(f.posts.length,1);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+});
+test('explicit navigation cancels waiting restore so its timeout cannot reopen the old service',async()=>{
+  let expire;const f=setup({identity:null,view:'MERCHANT',timers:{setTimeout:cb=>{expire=cb;return 1;},clearTimeout:()=>{}}});
+  f.window.ServiceEntryContext.restore(7);f.tabs.quests.click();expire();await tick();
+  assert.equal(f.panels.quests.classList.contains('active'),true);
+  assert.equal(f.panels.merchant.dataset.serviceError,undefined);assert.equal(f.posts.length,0);
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
+});
+test('retry after identity timeout reconciles the saved READY receipt without a new command or film',async()=>{
+  let expire;const ready={charId:7,action:'service_enter',serviceKind:'MERCHANT',expectedRevision:20,
+    commandId:'123e4567-e89b-42d3-a456-426614174000',presentation:'FULL'};
+  const f=setup({identity:null,view:'MERCHANT',ready,timers:{setTimeout:cb=>{expire=cb;return 1;},clearTimeout:()=>{}}});
+  f.window.ServiceEntryContext.restore(7);expire();await tick();
+  f.setIdentity(7);f.window.ServiceEntryContext.restore(7);await tick();assert.equal(f.posts.length,0);
+  f.document.querySelector('.service-entry-retry').click();await tick();
+  assert.equal(f.mounts,1);assert.equal(f.posts.length,0);
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,ready.commandId);
+  assert.equal(f.document.classList.contains('service-entry-film-active'),false);
 });
 test('character switch and a getter change in the queued microtask cannot restore old service',async()=>{
   const f=setup({identity:null,view:'MERCHANT'});f.window.ServiceEntryContext.restore(7);
