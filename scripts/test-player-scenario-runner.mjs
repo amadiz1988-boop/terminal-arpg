@@ -21,6 +21,7 @@ import {
   positionChanged,
   run,
   summarizeFarmMapPlan,
+  eventScenarioReady,
 } from './player-scenario-runner.mjs';
 
 function runCli(args) {
@@ -39,6 +40,11 @@ function runCli(args) {
 }
 
 const defaults = parseCli(['--scenario', 'start-farm']);
+assert.equal(eventScenarioReady('combat-cycle', {}, new Set(['MONSTER_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED'])), true);
+assert.equal(eventScenarioReady('combat-cycle', {}, new Set(['MONSTER_ATTACK'])), false);
+assert.equal(eventScenarioReady('supply-return', {mode: 'AUTO_FARM'}, new Set(['SUPPLY_RETURN', 'MONSTER_HIT'])), true);
+assert.equal(eventScenarioReady('supply-return', {mode: 'PERSISTENT_IDLE'}, new Set(['SUPPLY_RETURN', 'MONSTER_HIT'])), false);
+assert.throws(() => new Set(['MONSTER_HIT']).includes('MONSTER_HIT'), /includes is not a function/);
 assert.equal(defaults.dryRun, true, 'dry-run must be the default');
 assert.equal(defaults.json, false);
 
@@ -282,4 +288,4 @@ try {
   await rm(credentialDir, { recursive: true, force: true });
 }
 
-console.log('PLAYER_SCENARIO_RUNNER_TEST_PASS checks=77');
+console.log('PLAYER_SCENARIO_RUNNER_TEST_PASS checks=82');
