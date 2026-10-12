@@ -13,3 +13,18 @@ krm-finite-archive.mjs assertArchiveCaps 第 18–21 行：三項均須 plan <= 
 方案 C：先保留現狀，明確承認仍需診斷產生精確數字，不宣稱已節省 plan-only 成本。
 
 本輪未修改容量契約、未產生或猜測正式上限檔。請使用者選 A、B 或 C。
+
+## 4. 八個 main 既有檔案原樣確認：NO_FIX
+
+逐檔比較 56ba8214、7edb27b8 與本輪任務 HEAD 的 Git blob ID，8/8 完全相等，包含換行位元組。無須改動檔案內容。
+
+| 檔案 | 三者共同 Git blob SHA | 結果 |
+| --- | --- | --- |
+| ops/ro-stack/deploy-native-candidate.mjs | aa78da3124210ec06ace8609067bd65efe3f44f4 | 相同 |
+| ops/ro-stack/manifest-runtime-closure.mjs | ce5a6242e73a0afaa2da8f0602ed015c2488dcd8 | 相同 |
+| ops/ro-stack/native-amendment-chain.mjs | 2e7016af355a6562bb3113a29038c1a3a04cc434 | 相同 |
+| ops/ro-stack/native-command-contract-amendment.mjs | abeb43c72fc1dbf356e65356121d956b8d621faa | 相同 |
+| ops/ro-stack/native-runtime-contract-artifact.mjs | 5dced0a4242afebb7bc008271bf443bcfb2ba376 | 相同 |
+| ops/ro-stack/private-asset-release-gate.mjs | 300d599de038941570605d7b08d942ee3765cdfc | 相同 |
+| ops/ro-stack/web-complete-manifest.mjs | 95985744a0f2c72f4a7955f26df7a06c3454ae5c | 相同 |
+| scripts/materialize-web-runtime-assets.mjs | e20e51a0251976b861057bcaed3565afbab81e6d | 相同 |
