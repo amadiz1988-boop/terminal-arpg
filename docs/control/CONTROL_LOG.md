@@ -1,3 +1,13 @@
+## 2026-10-12 19:24:42 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-160
+- 做了什麼：AGENTS.md 新增「AI 分工與派工規則」精簡段落，涵蓋 Grok Bot 中控、Codex CLI 模型與實作、專案管家唯讀巡檢、Cursor/Claude 暫停、任務命名、日誌、背景最多 2 個、人類批准與禁止 force push。原有內容逐字保留，新增 4 行，總計 400 行。PR #5：https://github.com/amadiz1988-boop/terminal-arpg/pull/5 。
+- 動到的分支和 commit SHA：docs/G8L-160-ai-workflow，ef92918a33d288fe838c8e5fccc56c144b5ba9f8，基於 origin/main b6d68b29332758e14dce6be38d7136fb19d184ae。worktree 為 C:/Users/Administrator/.codex/worktrees/G8L-160-ai-workflow；共享 control-log 只新增本筆紀錄。
+- 推送結果：成功，已推 origin/docs/G8L-160-ai-workflow 並設定 upstream。main 沒有 CONTROL_LOG.md，因此任務 PR 僅修改 AGENTS.md；開工與完成紀錄另推 control-log。
+- 有沒有部署：沒有；PR 保持開啟待審，未合併。
+- 測試結果：通過，npm run pretest 結構預算零違規；npm run test:structure-budget 10/10；commit hook staged 結構檢查與 git diff --check 通過。新增中文 UTF-8 已核實，原 checkout 分支、status 及 27 個 tracked dirty 檔案位元組／缺檔狀態均保留。
+- 下一步打算做什麼：等待使用者審查 PR #5。本輪無待推修改；本任務 1 條分支，全專案進行中分支總數未確認。
+- 需要使用者決定的事：PR 合併確認。
+
 ## 2026-10-12 19:24:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-160
 - 做了什麼：補正本輪開工日誌的中文編碼；先前 Windows PowerShell 管線將中文轉為問號，保留既有紀錄不改，以下以正確 UTF-8 重新列明任務。依授權從 origin/main 建立 docs/G8L-160-ai-workflow worktree，AGENTS.md 僅新增 AI 分工與派工段落；main 未含 CONTROL_LOG.md，任務分支只改 AGENTS.md。
