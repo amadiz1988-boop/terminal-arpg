@@ -18,6 +18,8 @@ if ($ReauthGateOnly) {
   # parameter, environment variable, authority bypass or Production clock injection.
   function Get-RecoveryClock { @{ms=[long]$script:ms;utc=$script:epoch.AddMilliseconds($script:ms+$script:wallOffset)} }
   function Assert-V2Ownership {
+    $script:ownershipChecks++
+    $script:ms=(Get-RecoveryClock).ms
     if ($script:ms -ge 1000) {
       if ($script:case -eq 'fence-loss') { throw 'V2_TEST_FENCE_CHANGED' }
       if ($script:case -eq 'budget-midwait') { $script:PayloadBudgetMilliseconds=1000 }
@@ -52,7 +54,7 @@ if ($ReauthGateOnly) {
   )
   $results=@()
   foreach ($row in $cases) {
-    $script:case=$row.name; $script:ms=0; $script:wallOffset=0; $script:fixtureDrainMilliseconds=0
+    $script:case=$row.name; $script:ms=0; $script:wallOffset=0; $script:fixtureDrainMilliseconds=0; $script:ownershipChecks=0
     $script:epoch=([DateTimeOffset]'2026-10-05T00:00:00Z').UtcDateTime; $script:oldStartDrain=$null
     $script:oldStartFault=$false; $script:oldStartRequired=$false; $script:oldStartHold=$false
     $script:watchdogChanged=$true; $script:enabled=0; $script:fixtureDashboardPid=0
@@ -78,7 +80,10 @@ if ($ReauthGateOnly) {
           Wait-ReauthOldStart
           Assert-Test ($script:oldStartDrain.elapsed_ms -ge 600000) 'TTL_SHORTENED'
           if ($row.name -eq 'duplicate-start') { Assert-ReauthOldStart; Assert-ReauthOldStart }
-          elseif ($row.name -eq 'full-ttl-old-start') { Invoke-DashboardStart; Confirm-ReauthRecovery; Resume-WebWatchdog; Assert-Test ($script:enabled -eq 1) 'SUCCESS_WATCHDOG_NOT_RELEASED' }
+          elseif ($row.name -eq 'full-ttl-old-start') {
+            Assert-Test ($script:ownershipChecks -le 3) 'TEST_CLOCK_REPEATS_HUNDREDS_OF_OWNERSHIP_READS'
+            Invoke-DashboardStart; Confirm-ReauthRecovery; Resume-WebWatchdog; Assert-Test ($script:enabled -eq 1) 'SUCCESS_WATCHDOG_NOT_RELEASED'
+          }
         }
       }
     } catch { $failure=$_.Exception.Message }
