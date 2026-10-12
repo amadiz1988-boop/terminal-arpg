@@ -1,3 +1,6 @@
+## 2026-10-12 23:58:56 +08:00 | MERGE START G8L-166
+- 中控（Grok Bot）審查後合併 terminal-arpg #21（https://github.com/amadiz1988-boop/terminal-arpg/pull/21，70201277）：KRM Native successor 綁定 exact SHA 208b9d6a、修 collector undefined.path；hash／owner／lease／fence／rollback／exact-digest 檢查保留。npm 133/133、KRM 148/148、structure-budget 10/10。工作自 G8L-162 移至 G8L-166。未部署。
+
 ## 2026-10-12 23:52 +08:00 | DONE（PR 待中控合併）| G8L-162 KRM Native successor binding
 
 - 成果：已開 PR #21：https://github.com/amadiz1988-boop/terminal-arpg/pull/21 。分支 fix/G8L-162-krm-native-successor-binding 已 push；HEAD 70201277aae829341fcb2afc3980978c5b4bd49d，遠端 SHA 已核對一致。
