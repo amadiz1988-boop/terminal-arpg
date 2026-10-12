@@ -1,3 +1,4 @@
+import {assertDeployablePath,isLocalIngestPath} from '../ops/ro-stack/local-ingest-policy.mjs';
 // Build web-runtime-assets-v1.2.0: the verified v1.1.0 package plus the
 // approved UI theme runtime art (UI_THEME_PRODUCT_SCOPE_V1). The Production
 // pin (web-runtime-*-v1.json and production-release-authority.json) is not
@@ -17,6 +18,7 @@ if (args.length !== 6 || args[0] !== '--base-package' || args[2] !== '--package'
   throw new Error('usage: --base-package V1_1_0_PACKAGE_DIR --package NEW_DIR --web-head SHA');
 const base = resolve(args[1]);
 const destination = resolve(args[3]);
+assertDeployablePath(base); assertDeployablePath(destination);
 const webHead = args[5];
 if (!/^[0-9a-f]{40}$/.test(webHead)) throw new Error('web_head_sha_required');
 const production = resolve('C:/Users/Administrator/ghost-island-production/ro-stack').toLowerCase();
@@ -117,7 +119,8 @@ if (validateManifest(manifest) !== tree) throw new Error('manifest_tree_invalid'
 const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 1)}\n`);
 
 mkdirSync(destination, { recursive: false });
-cpSync(join(base, 'assets'), join(destination, 'assets'), { recursive: true, errorOnExist: true });
+cpSync(join(base, 'assets'), join(destination, 'assets'), { recursive: true, errorOnExist: true,
+  filter: (source,target) => !isLocalIngestPath(source) && !isLocalIngestPath(target) });
 for (const asset of additions) {
   const target = join(destination, 'assets', ...asset.relative_path.split('/'));
   mkdirSync(dirname(target), { recursive: true });

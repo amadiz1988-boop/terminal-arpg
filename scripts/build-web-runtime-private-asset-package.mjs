@@ -1,3 +1,4 @@
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,6 +16,7 @@ if (args.length !== 6 || args[0] !== '--source-root' || args[2] !== '--client-ro
 const source = resolve(args[1]);
 const client = resolve(args[3]);
 const destination = resolve(args[5]);
+for (const root of [source,client,destination]) assertDeployablePath(root);
 const production = resolve('C:/Users/Administrator/ghost-island-production/ro-stack').toLowerCase();
 const publicRepo = resolve('.').toLowerCase();
 const inside = (candidate, root) => candidate === root || candidate.startsWith(root + sep);

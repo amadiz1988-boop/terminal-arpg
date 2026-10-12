@@ -1,0 +1,242 @@
+{
+  "id": "wartortle",
+  "displayName": "卡咪龜",
+  "version": "ro-v2",
+  "status": "ro-style-derived",
+  "generatedAt": "2026-10-06T17:33:16+00:00",
+  "builder": "scripts/build-ro-style-pets.py",
+  "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
+  "sources": [
+    {
+      "file": "03.jpg",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/卡咪龜/03.jpg",
+      "sha256": "cdde8eee13a1c0e016ab090e01269971734461fe02b9f3915d36c9161e28fe8a",
+      "facing": "left",
+      "crop": [
+        2,
+        2,
+        733,
+        762
+      ],
+      "targetHeight": 56,
+      "maxWidth": 76,
+      "spriteSize": [
+        54,
+        56
+      ],
+      "originalModified": false
+    }
+  ],
+  "emoteSource": {
+    "archive": "assets/source-references/ragnarok-client/data0.grf",
+    "archiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+    "act": "data/sprite/이팩트/emotion.act",
+    "spr": "data/sprite/이팩트/emotion.spr",
+    "actSha256": "cd2a4deec39c522cc10a8c8b2d265b7510f8273f42a7c3c881057caec856aa26",
+    "sprSha256": "157f07c6ba2d9fedb8ebd262f179aee8159da014dc4953cca032fb5be1ba3b52",
+    "actions": {
+      "heart": 3,
+      "note": 2,
+      "anger": 7,
+      "sob": 28,
+      "sweat": 5,
+      "yawn": 44
+    }
+  },
+  "logicalCell": {
+    "width": 96,
+    "height": 96
+  },
+  "pivot": {
+    "x": 48,
+    "y": 92
+  },
+  "directions": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back",
+    "back-right",
+    "right",
+    "front-right"
+  ],
+  "directionSources": {
+    "front": "authored 3/4 view",
+    "front-left": "mirrored authored 3/4 view",
+    "left": "mirrored authored 3/4 view",
+    "back-left": "mirrored authored 3/4 view",
+    "back": "substituted with authored 3/4 view (no licensed back view)",
+    "back-right": "mirrored authored 3/4 view",
+    "right": "mirrored authored 3/4 view",
+    "front-right": "mirrored authored 3/4 view"
+  },
+  "runtimeRow": 6,
+  "moods": {
+    "喜": "happy",
+    "怒": "angry",
+    "哀": "sad",
+    "樂": "play"
+  },
+  "animations": {
+    "idle": {
+      "file": "idle.webp",
+      "frames": 6,
+      "frameDelayMs": 150,
+      "durationMs": 900,
+      "playback": "loop",
+      "emote": null
+    },
+    "walk": {
+      "file": "walk.webp",
+      "frames": 8,
+      "frameDelayMs": 100,
+      "durationMs": 800,
+      "playback": "loop",
+      "emote": null
+    },
+    "run": {
+      "file": "run.webp",
+      "frames": 8,
+      "frameDelayMs": 62,
+      "durationMs": 496,
+      "playback": "loop",
+      "emote": null
+    },
+    "happy": {
+      "file": "happy.webp",
+      "frames": 10,
+      "frameDelayMs": 100,
+      "durationMs": 1000,
+      "playback": "once",
+      "emote": {
+        "name": "heart",
+        "roEmotionAct": 3
+      }
+    },
+    "play": {
+      "file": "play.webp",
+      "frames": 12,
+      "frameDelayMs": 90,
+      "durationMs": 1080,
+      "playback": "once",
+      "emote": {
+        "name": "note",
+        "roEmotionAct": 2
+      }
+    },
+    "angry": {
+      "file": "angry.webp",
+      "frames": 10,
+      "frameDelayMs": 80,
+      "durationMs": 800,
+      "playback": "once",
+      "emote": {
+        "name": "anger",
+        "roEmotionAct": 7
+      }
+    },
+    "sad": {
+      "file": "sad.webp",
+      "frames": 10,
+      "frameDelayMs": 140,
+      "durationMs": 1400,
+      "playback": "once",
+      "emote": {
+        "name": "sob",
+        "roEmotionAct": 28
+      }
+    },
+    "pant": {
+      "file": "pant.webp",
+      "frames": 6,
+      "frameDelayMs": 100,
+      "durationMs": 600,
+      "playback": "once",
+      "emote": {
+        "name": "sweat",
+        "roEmotionAct": 5
+      }
+    },
+    "sleep": {
+      "file": "sleep.webp",
+      "frames": 8,
+      "frameDelayMs": 150,
+      "durationMs": 1200,
+      "playback": "hold",
+      "emote": {
+        "name": "yawn",
+        "roEmotionAct": 44
+      }
+    }
+  },
+  "outputs": {
+    "idle": {
+      "width": 576,
+      "height": 768,
+      "sha256": "93eb48ab7eeebf3a47cd06816d67f0b6926dbd79e9d62b3069ea0c20d7724980"
+    },
+    "walk": {
+      "width": 768,
+      "height": 768,
+      "sha256": "fc50cd667504d95aafca2761522c920ab94ac34ab5e0e0227649489c6beef55b"
+    },
+    "run": {
+      "width": 768,
+      "height": 768,
+      "sha256": "8a202c1a60250d0543e87931cb769cea1e5eede2832397ddf5f41cc35334e0b5"
+    },
+    "happy": {
+      "width": 960,
+      "height": 768,
+      "sha256": "0eb9645bbaf6cff22cbfe7234d9f5461e0fc116d319d83f15fc5e3eec44f9ffa"
+    },
+    "play": {
+      "width": 1152,
+      "height": 768,
+      "sha256": "88d495ffa09e19dd1828ffd7df97bb6359bbfc52ac59d2f853911d316c491d75"
+    },
+    "angry": {
+      "width": 960,
+      "height": 768,
+      "sha256": "b368ed8e47779ef94f1fce9cebf998bda94ae7fc472016f9a956876bc6f415e6"
+    },
+    "sad": {
+      "width": 960,
+      "height": 768,
+      "sha256": "9810d3fa0bbfde1b49e122c065166d851734fa05e58f528353dd827613f3618b"
+    },
+    "pant": {
+      "width": 576,
+      "height": 768,
+      "sha256": "d213bcfea0383bf942d2eea724b19c93c7e6190dbb92f13b92339623b94073f1"
+    },
+    "sleep": {
+      "width": 768,
+      "height": 768,
+      "sha256": "89e878d99b08bf695817bbad5800ff3a92bd939b2bda664d29e1ba7e0a92f75b"
+    }
+  },
+  "style": [
+    "RO 3/4 monster scale inside 96px cell",
+    "warm muted palette",
+    "coloured in-line outline",
+    "cartoon line art recoloured to local dark shade",
+    "binary alpha",
+    "nearest-neighbour transforms",
+    "original RO emotion bubbles",
+    "lossless WebP"
+  ],
+  "sourceReferences": [
+    {
+      "pointer": "/sources/0/path",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/卡咪龜/03.jpg",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/emoteSource/archive",
+      "path": "assets/source-references/ragnarok-client/data0.grf",
+      "status": "external-not-ingested"
+    }
+  ]
+}

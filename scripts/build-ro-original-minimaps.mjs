@@ -1,3 +1,4 @@
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -39,6 +40,7 @@ const outputRoot = join(repo, 'public', 'ro', 'client', 'minimaps');
 const manifestPath = join(outputRoot, 'manifest.json');
 const mapIndexPath = join(repo, 'docs', 'ro-asset-index', 'maps.json');
 const clientExe = join(client, 'Ragnarok.exe');
+for (const root of [repo, client, grfLibraryDir, outputRoot]) assertDeployablePath(root);
 const archiveNames = ['data.grf', 'data0.grf', 'event.grf'];
 const acceptanceMaps = ['prontera', 'prt_fild05', 'prt_fild08', 'pay_dun00'];
 

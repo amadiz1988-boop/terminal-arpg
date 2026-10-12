@@ -7,7 +7,7 @@
   "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
   "sourceFiles": [
     {
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
       "sha256": "856a525c5ce104a19667626171110c40df30ce1a5322a62ea0ea2eb4b18f1cae",
       "format": "jpeg",
       "width": 1792,
@@ -17,23 +17,23 @@
   ],
   "referenceFiles": [
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
       "sha256": "712e86180b2a7d3e6b95c683f34c2d7475b4416cbe90cd3335e1a6dcb23e4f01"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
       "sha256": "1a0b8dd9ca732c69fc568983bfc9565fd7619a2f8c5cefa6180c9e90012f69c5"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
       "sha256": "825167954abad90312ca7c9decede50ab732d6030a5a87d1fe3ec6540fceae95"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
       "sha256": "d63d01c49dd3fa2b725aed28a3e30e3685bc97baf54ec80b8f2e5e06a682573a"
     }
   ],
-  "selectedSource": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+  "selectedSource": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
   "sourceExtraction": [
     {
       "sourceBounds": {
@@ -203,35 +203,35 @@
   },
   "animations": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 75,
       "loop": true
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 50,
       "loop": true
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 63,
       "loop": false
     },
     "run": {
-      "file": "run.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 38,
       "loop": true
     },
     "pant": {
-      "file": "pant.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp",
       "frames": 6,
       "columns": 8,
       "frameDurationMs": 100,
@@ -248,7 +248,7 @@
       ]
     },
     "sleep": {
-      "file": "sleep.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp",
       "frames": 6,
       "columns": 8,
       "frameDurationMs": 300,
@@ -3511,34 +3511,66 @@
   },
   "outputs": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp",
       "sha256": "31b717c5694d75f97f8eef725f71b44aa6e0beb9de73aaa28d25c4c8aa8dc7df",
       "bytes": 10414
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp",
       "sha256": "f7e05fe74042bc22b7c9df84f8ef57e1bb287ac9745fe335d1564bd92fb77ec9",
       "bytes": 15006
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp",
       "sha256": "ec0598435dde55f02c9babe3d6446b52dd1ca2ebcee67c16b2e9bfd9679f11a8",
       "bytes": 19402
     },
     "run": {
-      "file": "run.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp",
       "sha256": "a63d3232c810a75e2690df69cffa0d8caca50bc44c1cc6f104d61fbfa4afa8f0",
       "bytes": 21160
     },
     "pant": {
-      "file": "pant.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp",
       "sha256": "93b1019b555fc541d102c6f6c00236c33717b3c2cc2c696c297607092702bd91",
       "bytes": 12884
     },
     "sleep": {
-      "file": "sleep.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp",
       "sha256": "704957101c2853e80a471babf4c82992660eaace14c6d36a715f7d48b5257170",
       "bytes": 9286
     }
-  }
+  },
+  "sourceReferences": [
+    {
+      "pointer": "/sourceFiles/0/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/0/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/1/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/2/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/3/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/selectedSource",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "status": "missing"
+    }
+  ]
 }

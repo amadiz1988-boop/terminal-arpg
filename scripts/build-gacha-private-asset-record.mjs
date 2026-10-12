@@ -1,3 +1,4 @@
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 // Builds the tracked hash record for the World Tree gacha private assets.
 // Default is a dry run that prints the summary. --execute writes the record; --stage <dir> also copies the
 // exact source bytes to a non-Production staging directory for the manifest-driven deployment owner.
@@ -9,6 +10,7 @@ const args = process.argv.slice(2), arg = (k) => { const i = args.indexOf(k); re
 const source = path.resolve(arg('--source') || 'C:/Users/Administrator/Pictures/ROIMG');
 const stage = arg('--stage'), execute = args.includes('--execute');
 const out = path.resolve('docs/project-control/world-tree-gacha-v1-private-assets.json');
+assertDeployablePath(source); if(stage)assertDeployablePath(path.resolve(stage));
 if (stage && /ghost-island-production/i.test(path.resolve(stage))) throw Error('PRODUCTION_STAGE_FORBIDDEN');
 const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku') };
 const pick = [];

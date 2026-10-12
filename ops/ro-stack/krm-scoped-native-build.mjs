@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Bounded integration of a current-baseline mob-drop change. This is a build
 // receipt consumer; source publication, lease and live admission stay external.
 import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';import {G138_PROFILE,g138Profile,g138Coverage,importG138Build} from './krm-g138-build.mjs';
@@ -72,7 +73,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha=p=>hash(fs.readFileSync(p));
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:4*2**20}).trim();
-const safe=p=>{
+const safe=p=>{assertDeployablePath(p);
   need(path.isAbsolute(p),'ABSOLUTE_PATH');
   need(!path.resolve(p).toLowerCase().split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION_INPUT');
   need(fs.realpathSync.native(p).toLowerCase()===path.resolve(p).toLowerCase()&&!fs.lstatSync(p).isSymbolicLink(),'INPUT_REPARSE');return p;

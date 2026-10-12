@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,10 +68,10 @@ function finiteBaselineRefsMeasured(p,load){
 // stay as references in memory; no staging copy is made to calculate the plan.
 export class FiniteArchiveSeal {
   constructor(){this.rows=new Map();}
-  add(name,row){fail(typeof name==='string'&&!path.isAbsolute(name)&&!name.split('/').some(s=>!s||s==='.'||s==='..'),'PATH');
+  add(name,row){assertDeployablePath(name);fail(typeof name==='string'&&!path.isAbsolute(name)&&!name.split('/').some(s=>!s||s==='.'||s==='..'),'PATH');
     const previous=this.rows.get(name);fail(!previous||sha(previous.sha256,row.sha256)&&previous.bytes===row.bytes,'FILE_CONFLICT');
     this.rows.set(name,{path:name,...row});return {path:name,sha256:row.sha256};}
-  source(name,file,expected){fail(fs.lstatSync(file).isFile()&&sha(digest(fs.readFileSync(file)),expected),'SOURCE_CHANGED');
+  source(name,file,expected){assertDeployablePath(file);fail(fs.lstatSync(file).isFile()&&sha(digest(fs.readFileSync(file)),expected),'SOURCE_CHANGED');
     return this.add(name,{file,bytes:fs.statSync(file).size,sha256:expected.toUpperCase()});}
   bytes(name,bytes){bytes=Buffer.from(bytes);return this.add(name,{buffer:bytes,bytes:bytes.length,sha256:digest(bytes)});}
   value(name,value){return this.bytes(name,json(value));}
@@ -94,7 +95,7 @@ export class FiniteArchiveSeal {
     if(!planOnly)assertArchiveCaps(plan,limits);
     this.bytes('bundle.json',bytes);return {bundle:JSON.parse(bytes),plan};
   }
-  write(output,copy,write){fail(!fs.existsSync(output),'OUTPUT_EXISTS');
+  write(output,copy,write){assertDeployablePath(output);fail(!fs.existsSync(output),'OUTPUT_EXISTS');
     // Recheck all input bytes before creating the first output directory.
     for(const row of this.rows.values())if(row.file)fail(sha(digest(fs.readFileSync(row.file)),row.sha256)&&fs.statSync(row.file).size===row.bytes,'SOURCE_CHANGED');
     fs.mkdirSync(output,{recursive:false});for(const row of this.rows.values()){
@@ -107,6 +108,7 @@ export class FiniteArchiveSeal {
 
 export function verifyFiniteArchive(...args){return timedSync('verifyFiniteArchive',()=>verifyFiniteArchiveMeasured(...args));}
 function verifyFiniteArchiveMeasured(bundle,root,contract,load){
+  assertDeployablePath(root);
   const plan=bundle.archive_plan;if(!plan){fail(!contract.rollover?.archive_limits,'PLAN_REQUIRED');return;} // Immutable old seals retain their reader.
   fail(plan.schema_version===FINITE_ARCHIVE,'SCHEMA');archiveLimits(contract.rollover?.archive_limits);
   const closure=finiteBaselineRefs(bundle.predecessor,load);fail(same(closure,plan.baseline_references),'PLAN_BASELINE');
@@ -119,7 +121,7 @@ function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   fail(same([...expected].sort(),plan.files.map(r=>r.path).sort())&&new Set(plan.files.map(r=>r.path)).size===plan.files.length,'FILE_CLOSURE');
   const stripped={...bundle};delete stripped.archive_plan;let total=0;
   fail(plan.metadata_reserve_bytes===numericHeadroom(stripped)+numericHeadroom(JSON.parse(fs.readFileSync(path.join(root,bundle.preflight.path))))+256,'METADATA_RESERVE');
-  for(const row of plan.files){fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
+  for(const row of plan.files){assertDeployablePath(row.path);fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
     const file=path.resolve(root,row.path);fail(file.startsWith(path.resolve(root)+path.sep)&&fs.lstatSync(file).isFile(),'FILE_PATH');
     const bytes=fs.readFileSync(file);fail(bytes.length===row.bytes&&sha(row.path==='bundle.json'?digest(json(stripped)):digest(bytes),row.sha256),'FILE_CHANGED');total+=bytes.length;}
   const physical=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);

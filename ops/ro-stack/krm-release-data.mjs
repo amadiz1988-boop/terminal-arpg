@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Versioned, declarative data contract. No lease, process, network or mutation API.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,7 @@ export const same=(a,b)=>canonical(a)===canonical(b);
 const keys=(o,allowed)=>fail(o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>allowed.includes(k)),'UNKNOWN_FIELD');
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 export function safePath(p){
+  assertDeployablePath(p);
   fail(typeof p==='string'&&p.length>0&&!/[\\:\x00-\x1f<>"|?*]/.test(p)&&!path.isAbsolute(p)&&
     p.split('/').every(x=>x&&x!=='.'&&x!=='..'&&!/[. ]$/.test(x)&&! /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)),'PATH_INVALID');
   return p;

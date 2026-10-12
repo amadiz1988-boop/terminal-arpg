@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Exact e783 map rebuild on the accepted b5fb component baseline. No runtime entrypoint.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +25,7 @@ const need=(v,c)=>{if(!v)throw Error('KRM_RECOVERY_'+c);};
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{windowsHide:true,maxBuffer:16*2**20}).toString().trim();
 const norm=p=>path.resolve(p).toLowerCase(),samePath=(a,b)=>norm(a)===norm(b);
-const safe=p=>{need(typeof p==='string'&&path.isAbsolute(p),'ABSOLUTE_PATH');
+const safe=p=>{assertDeployablePath(p);need(typeof p==='string'&&path.isAbsolute(p),'ABSOLUTE_PATH');
   need(!norm(p).split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION');
   need(norm(fs.realpathSync.native(p))===norm(p)&&!fs.lstatSync(p).isSymbolicLink(),'REPARSE');return p;};
 const observe=p=>{const b=fs.readFileSync(safe(p));return {path:p,bytes:b.length,sha256:hash(b)};};
@@ -209,6 +210,7 @@ export function importRecoveryBuild(i,inputFile,inputHash,{owner,sha,metadata=nu
 export function inspectRecoveryJob(file){const i=json(safe(file)),ctx=context(i);return {i,ctx};}
 // Only HUNT invokes this after its capacity guard and source/tool publication are accepted.
 export function buildRecoveryMap(file){const {i,ctx}=inspectRecoveryJob(file),root=i.roots.map;
+  assertDeployablePath(root);
   need(!fs.existsSync(root),'FRESH_OUTPUT_REQUIRED');
   need(git(i.roots.native,'ls-remote','--refs','origin',P.ref).split(/\s/)[0]===P.source,'SOURCE_REMOTE');
   need(git(i.roots.metadata,'status','--porcelain=v1')===''&&
