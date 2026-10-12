@@ -1,0 +1,18 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "exchange_test_b",
+  "wiring": "TEMPLATE",
+  "template": "priced-command-service@1",
+  "handler": "item_exchange",
+  "environment": "TEST_ONLY",
+  "npcId": "G8L_WtExchangeB",
+  "displayName": "Exchange Clerk B",
+  "title": "測試兌換 B",
+  "order": 910,
+  "sprite": "4_M_DWARF",
+  "position": {"x": 29, "y": 12, "approachX": 29, "approachY": 13},
+  "dialogue": ["第二位同類 NPC，沿用同一兌換核心。"],
+  "open": "ENABLED",
+  "fee": {"status": "SET", "zeny": 1200},
+  "params": {"inputItemId": 914, "inputQuantity": 5, "rewardNote": "TEST_FIXTURE_ONLY"}
+}

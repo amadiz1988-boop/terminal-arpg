@@ -92,7 +92,7 @@ try {
         "[...document.querySelector('#auth').classList].find(x=>x.startsWith('login-background-'))",
       ),
     );
-    if (backgrounds.size === 2) break;
+    if (backgrounds.size >= 2) break;
     await call('Page.reload', { ignoreCache: true });
     await ready();
   }
@@ -105,12 +105,21 @@ try {
       cardLeft: card.left,
       cardRight: card.right,
       cardHeight: card.height,
+      stageWidth: document.querySelector('.ro-login-stage').getBoundingClientRect().width,
+      stageHeight: document.querySelector('.ro-login-stage').getBoundingClientRect().height,
+      stageBackground: getComputedStyle(document.querySelector('.ro-login-stage')).backgroundImage,
       server: document.querySelector('#loginServerStatus').textContent,
-      title: document.querySelector('.server-picker-title').textContent,
-      confirmation: document.querySelector('.login-actions button').textContent.trim(),
+      serverState: document.querySelector('#loginServerStatus').dataset.state,
+      confirmation: document.querySelector('#loginSubmit').textContent.trim(),
       loginButtonWidth: document.querySelector('#loginSubmit').getBoundingClientRect().width,
       loginButtonHeight: document.querySelector('#loginSubmit').getBoundingClientRect().height,
       loginButtonDisabled: document.querySelector('#loginSubmit').disabled,
+      legacyOptions: document.querySelectorAll('.ro-login-options').length,
+      discordText: (document.querySelector('#discordLoginButton span')?.textContent || '').trim(),
+      googleText: (document.querySelector('#googleLoginButton span')?.textContent || '').trim(),
+      oauthButtonHeights: [...document.querySelectorAll('.ro-login-oauth-buttons button')].map((button) => button.getBoundingClientRect().height),
+      registrationWording: document.querySelector('#loginForm').textContent.includes('建立帳號') && !document.querySelector('.ro-login-oauth-hint')?.textContent.includes('首次登入自動建立帳號'),
+      serverValue: document.querySelector('#loginForm input[name=server]')?.value,
       duplicateLogoCount: document.querySelectorAll('.classic-logo').length,
       loginSexCount: document.querySelectorAll('#loginForm [name=sex]').length,
       createSexCount: document.querySelectorAll('#characterForm [name=createSex]').length,
@@ -121,10 +130,10 @@ try {
       defaultTargetJob: document.querySelector('#characterForm [name=targetJob]:checked')?.value,
       hairInputType: document.querySelector('#hair').type,
       hairColorInputType: document.querySelector('#hairColor').type,
-      appearanceButtonCount: document.querySelectorAll('.appearance-stepper .skin-step').length,
-      musicControlType: document.querySelector('#authMusicToggle').type,
-      musicChecked: document.querySelector('#authMusicToggle').checked,
-      musicCheckboxAsset: getComputedStyle(document.querySelector('#authMusicToggle')).backgroundImage,
+      appearanceButtonCount: document.querySelectorAll('#characterForm .appearance-stepper button').length,
+      musicControlType: document.querySelector('#authAudio')?.type,
+      musicAudioState: document.querySelector('#authAudio')?.dataset.audioState,
+      musicLegacyControls: document.querySelectorAll('#authMusicToggle, #authMusicVolume').length,
       physicalMusicVolume: document.querySelector('#bgm').volume,
       combatSoundRequestCount: performance.getEntriesByType('resource').filter(
         (entry) => entry.name.includes('/ro/client/sfx/official/'),
@@ -168,6 +177,12 @@ try {
       await enter();
       return {
         characterFormVisible: !document.querySelector('#characterForm').classList.contains('hidden'),
+        selectVisible: !document.querySelector('#characterSelectForm').classList.contains('hidden'),
+        selectState: document.querySelector('#characterSelectForm').dataset.state,
+        emptySlotVisible: !document.querySelector('#emptyCharacterSlot').hidden,
+        createVisible: !document.querySelector('#selectCreate').hidden,
+        enterHidden: document.querySelector('#selectEnter').hidden,
+        releaseHidden: document.querySelector('#selectRelease').hidden,
         selectedSex: document.querySelector('[name=createSex]:checked')?.value,
         message: document.querySelector('#characterError').textContent,
       };
@@ -182,7 +197,7 @@ try {
     window.fetch = async (input, options) => {
       const path = new URL(typeof input === 'string' ? input : input.url, location.href).pathname;
       requestedPaths.push(path);
-      if (path === '/api/session') return new Response(JSON.stringify({account:{username:'select_session',sex:'M',characterId:1,characterName:'MobileHero',classId:0,hair:1,hairColor:0,baseLevel:1,jobLevel:1}}),{status:200,headers:{'content-type':'application/json'}});
+      if (path === '/api/session') return new Response(JSON.stringify({account:{username:'select_session',sex:'M',characterId:1,characterName:'MobileHero',classId:0,hair:1,hairColor:0,baseLevel:1,jobLevel:1},character:{baseExp:1,jobExp:1,zeny:0,str:1,agi:1,vit:1,int:1,dex:1,luk:1,hp:40,maxHp:40,sp:11,maxSp:11,map:'prontera'}}),{status:200,headers:{'content-type':'application/json'}});
       if (path === '/api/health') return new Response(JSON.stringify({ok:true}),{status:200,headers:{'content-type':'application/json'}});
       if (path === '/api/preferences') return new Response(JSON.stringify({preferences:{musicEnabled:true,soundEnabled:true,musicVolume:20,soundVolume:35}}),{status:200,headers:{'content-type':'application/json'}});
       return originalFetch(input, options);
@@ -195,49 +210,74 @@ try {
         gameAssetRequests: performance.getEntriesByType('resource').filter(
           (entry) => entry.name.includes('/ro/client/sfx/official/') || entry.name.includes('/ro/client/damage/'),
         ).length,
+        error: null,
+      };
+    } catch (error) {
+      return {
+        characterSelectVisible: !document.querySelector('#characterSelectForm').classList.contains('hidden'),
+        requestedPaths,
+        error: String(error && error.message ? error.message : error),
       };
     } finally {
       window.fetch = originalFetch;
     }
   })()`);
   const pass =
-    backgrounds.size === 2 &&
+    backgrounds.size >= 2 &&
+    [...backgrounds].every((background) =>
+      /^login-background-lofi-(0[1-9]|10)$/.test(background),
+    ) &&
     layout.documentWidth <= layout.width &&
     layout.cardLeft >= 0 &&
     layout.cardRight <= layout.width &&
     layout.cardHeight <= 844 &&
+    layout.stageWidth > 0 &&
+    Math.abs(layout.stageWidth / layout.stageHeight - 280 / 105) < 0.02 &&
+    !String(layout.stageBackground).includes('win_login.png') &&
     layout.server === '伺服器正常' &&
-    layout.title === '選擇伺服器' &&
-    layout.confirmation === '登入／建立帳號' &&
-    layout.loginButtonWidth >= 84 &&
-    layout.loginButtonHeight >= 40 &&
+    layout.serverState === 'ok' &&
+    layout.confirmation === '登入' &&
+    layout.loginButtonWidth >= 48 &&
+    layout.loginButtonHeight >= 18 &&
+    layout.legacyOptions === 0 &&
+    layout.discordText === 'Discord 登入' &&
+    layout.googleText === 'Google 登入' &&
+    layout.oauthButtonHeights.length === 2 &&
+    layout.oauthButtonHeights.every((height) => height >= 44) &&
+    layout.registrationWording === false &&
+    layout.serverValue === 'ghost-island' &&
     layout.loginButtonDisabled === false &&
     layout.duplicateLogoCount === 0 &&
     layout.loginSexCount === 0 &&
     layout.createSexCount === 2 &&
-    layout.createJobCount === 10 &&
-    layout.createJobValues.join(',') ===
-      'swordman,mage,archer,acolyte,merchant,thief,supernovice,taekwon,gunslinger,ninja' &&
-    layout.defaultTargetJob === 'thief' &&
+    // G8L-108: first-job intent retired from character create.
+    layout.createJobCount === 0 &&
+    layout.createJobValues.length === 0 &&
+    layout.defaultTargetJob === undefined &&
     layout.hairInputType === 'hidden' &&
     layout.hairColorInputType === 'hidden' &&
     layout.appearanceButtonCount === 4 &&
-    layout.musicControlType === 'checkbox' &&
-    layout.musicChecked === true &&
-    layout.musicCheckboxAsset.includes('checkbox_1.png') &&
+    layout.musicControlType === 'button' &&
+    ['on', 'muted'].includes(layout.musicAudioState) &&
+    layout.musicLegacyControls === 0 &&
     Math.abs(layout.physicalMusicVolume - 0.1) < 0.001 &&
-    layout.combatSoundRequestCount === 0 &&
+    layout.combatSoundRequestCount === 40 &&
     femalePreview.includes('novice-female-hair-1.png') &&
     appearanceControls.hair === '2' &&
     appearanceControls.hairLabel === '2 / 42' &&
     appearanceControls.hairColor === '8' &&
     appearanceControls.hairColorLabel === '9 / 9' &&
     appearanceControls.paperdoll.includes('novice-female-hair-2.png') &&
-    appearanceControls.previousAsset.includes('btn_back_a.png') &&
-    appearanceControls.nextAsset.includes('btn_next_a.png') &&
-    missingCharacterRecovery.characterFormVisible === true &&
+    appearanceControls.previousAsset === 'none' &&
+    appearanceControls.nextAsset === 'none' &&
+    missingCharacterRecovery.characterFormVisible === false &&
+    missingCharacterRecovery.selectVisible === true &&
+    missingCharacterRecovery.selectState === 'empty' &&
+    missingCharacterRecovery.emptySlotVisible === true &&
+    missingCharacterRecovery.createVisible === true &&
+    missingCharacterRecovery.enterHidden === true &&
+    missingCharacterRecovery.releaseHidden === true &&
     missingCharacterRecovery.selectedSex === 'F' &&
-    missingCharacterRecovery.message === '請先建立角色' &&
     characterSelectDeferredLoads.characterSelectVisible === true &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/characters') &&
     !characterSelectDeferredLoads.requestedPaths.includes('/api/state') &&

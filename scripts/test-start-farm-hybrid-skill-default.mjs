@@ -7,6 +7,8 @@ import { runInNewContext } from 'node:vm';
 import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { loadCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const buildStart = source.indexOf('async function buildCanonicalFarmRules(');
@@ -28,8 +30,11 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 const context = {
+  farmOperations: createFarmOperationLifecycle(), isKafraAction,
   instancesRoot: root, loadCanonicalConfig, resolveFarmExecutionProfile,
   nativeSupplyPolicyCommandEnabled: false,
+  nativeSupplyServicePlan: async () => ({ shopServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }], shopNpcName: 'G8L_HubMerchant' }),
+  nativeDeathSupplyServicePlan: async () => null,
   readCharacterSavePoint: async () => null, SUPPLY_TOWN_SERVICES: {},
   HttpError, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(['start_farm']),
   readPersistentAgentRollout: async () => ({ allowed: true }), recordRolloutEvent: async () => {},
@@ -114,6 +119,7 @@ try {
     'targetMap', 'lootEnabled', 'skillEnabled', 'skillId', 'survivalEnabled',
     'deathRecoveryEnabled', 'combatProfile', 'attackMode', 'attackUseWeapon',
     'huntRelocationEnabled', 'attackDistance', 'attackMaxDistance', 'attackSkillSlots',
+    'shopNpcName', 'shopServiceRoute', 'supplyNpcName', 'supplyServiceRoute',
   ].sort());
   await rejects(hybrid, { skillEnabled: false }, 409, 'PROFILE_HYBRID_REQUIRES_BOTH');
   assert.equal((await start(hybrid, { skillEnabled: true })).skillEnabled, true);

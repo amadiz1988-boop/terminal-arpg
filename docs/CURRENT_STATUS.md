@@ -1,5 +1,246 @@
 # 目前狀態
 
+## 2026-10-09 HUNT R2 負重投影修正候選
+
+原始 Native live-status 有 weight/max_weight，Player API 與背包卻顯示 0/0。
+Dashboard 現補齊既有欄位 SELECT、row/view 與 live snapshot，保留 Native 原始單位及 freshness。
+直接投影 6 checks、共用 view 轉職 30 checks PASS。尚未部署，真實 Browser 驗收待 R2 發布。
+補給、交易、角色資料與 UI 設計沒有變更；短暫背包空白無可重現證據，維持 UNKNOWN。
+
+## 2026-10-07 G106 已選呈現來源整合
+
+已在 20bec6 基線語意整合 93dbeeb 已選呈現，保留 G112 背包分類與桌機 5 排／手機 3 排、G104 loading/readback。帳號 master_volume 為追加欄位來源候選。來源測試 72 PASS，隔離 Browser 三組 PASS；Production、正式素材發布、真實玩家驗收未執行。詳見 [G106 發布準備](project-control/g106-presentation-integration-20261007.md)。
+
+## 2026-10-04 G8L-108 轉職剩餘技能點與音樂來源候選
+
+PC9 使用者追加規則：Native 在轉職 options 與 pc_jobchange 前即時檢查 skill_point == 0，
+保留一轉 10/10、二轉 40/40 與既有權威／回執。Web 顯示剩餘點數與配點提示。
+新確認的轉職回執與讀回完成、原角色模型更新後，沿中央 levelUp 音效播放一次；
+還原既有指令、重複回執與失敗不觸發。原靜音／音量流程維持。
+南門循環為使用者 One Step Closer、既有 Streamside；世界樹 g8l_hub 循環為使用者
+Theme of Prontera22、One Step Closer、Streamside。同圖資料刷新保留進度。
+兩個 MP3 的來源、bytes/hash 與私有准入需求記錄於 ro-user-map-music-g108.json，
+音檔未提交 Git；原 BGM30 首播追加已被此決策取代。
+Native accepted57 基線與 backup7f 分支各自保存，新來源待 PC ACK，
+既有發布 pin／完整建置 receipt 維持歷史來源；Production／DB／服務沒有操作。
+本輪證據為 Native world/SQL doubles、translation-unit syntax、Web component/VM、
+隔離實際 Dashboard Browser。真人聽覺與 Production 玩家驗收沒有執行。
+
+## 2026-10-03 G8L-108 上線前原始碼強化（Native 建置待 PC 決定）
+
+舊一轉志願已無任何寫入者；唯一寫入函式與退休後殘留判斷已刪除，其餘只讀或在入口回 409。
+Native 以 `rAthena.sln Release|x64` 完整建置時，G108 新增的中文字串常值因專案未設 /utf-8 而使 map-server 編譯失敗；
+加 /utf-8 的診斷建置可完成連結，Native 測試全 PASS。依停止條件未改 Native，等待 PC 選擇修法。
+私有髮色素材 756/756 已建立雜湊清單，缺圖只允許 0 號色退回同髮型。OAuth 兩家憑證就緒且回呼相符，
+但 dashboard-service.ps1 尚無注入接縫（G104 範圍）。48 點回填改為候選集合雜湊確認、比對後寫入與逐筆讀回，未執行。
+詳見 `docs/project-control/g8l108-preproduction-hardening.md`。
+
+## 2026-10-03 G8L-108 創角髮型選擇器（原版調色盤）
+
+創角改為一次顯示 42 個髮型（各自預設色），上方原版髮色色塊只改預覽與選中的髮型。756 張男女 × 髮型 × 髮色合成圖由
+新的產圖腳本從授權客戶端 GRF 產生，放在私有資產區，未進 Git。遊戲內紙娃娃改用頭部接合、
+顯示實際髮色的新圖。CI-824 玻璃創角分支的合併報告見
+`docs/project-control/g8l108-ci824-glass-merge-report.md`。
+
+## 2026-10-03 G8L-108 整合 CI-824 玻璃創角、角色欄位與 OAuth 登入
+
+使用者要求把本機分支 `codex/ci824-character-create-glass-v1`（6 個提交）全部整合進 G108。
+玻璃創角卡、角色選擇空白欄位、一次性自願刪除角色（FREE_AGENT）、Google／Discord 登入、
+關閉密碼註冊、隱私頁與 48 點初始能力點回填工具（預設 dry-run，未執行）都已併入。
+依 PC 決定，玻璃創角卡不含一轉志願，前端驗證與草稿也不再處理 targetJob；
+新角色仍出生在南門外並直接掛機，初始能力點改為 rAthena Renewal 的 48 點。
+建角合約 61、外觀合約 9、直接掛機 11、服務入口准入 19 等元件與隔離 Browser
+桌面＋390x844（新角色 16、世界樹 16、G107 18、G24 還原 16）通過。OAuth 憑證未設定，未部署。
+
+## 2026-10-03 G8L-108 創角移除一轉志願
+
+PC 決定 REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE。創角畫面不再顯示「一轉志願職業」，
+建角請求只送名稱、性別、髮型、髮色，伺服器不讀也不寫 targetJob。新角色一律為初心者，
+一轉只在世界樹 → 轉職選擇（Base Lv 10／Job Lv 10）。舊角色殘留的 terminal_target_job$ 保留但忽略：
+新手任務 advance／graduate／resume／協調器、/api/job-target 與學院 route/talk 全部回 409 或略過。
+元件 11 項、隔離 Browser 桌面＋390x844 新角色 16 步與既有世界樹回歸通過；Native 未修改，Production 未觸碰。
+詳見 `docs/project-control/g8l108-south-gate-direct-farm-checkpoint.md`。
+
+## 2026-10-03 G8L-108 南門出生與直接 Auto Farm 來源交接點
+
+新角色出生在普隆德拉南門外 prt_fild08 (170,375)，存檔點為南門卡普拉 prontera (150,33)，
+不再寫入一轉志願，也不再啟動新手任務或 AUTO_QUEST。claim_agent 生效且角色在線後，
+伺服器以既有世界地圖農場啟動路徑在原地開始 Auto Farm 一次，沿用 canonical 規則與指令帳本。
+來源證據 8 項、直接掛機元件 10 項與隔離 Browser 桌面＋390x844 檢查通過；Native 未修改，
+live 創角、TEST_PLAYER 與 Production 未執行。
+詳見 `docs/project-control/g8l108-south-gate-direct-farm-checkpoint.md`。
+
+## 2026-10-03 G8L-108 世界樹 UI、轉職畫面與一階卡片批次來源交接點
+
+「任務」頁改為世界樹服務入口，沿用 G95 同一欄位；頂部導覽收斂為 9 個頁籤，
+商人、倉庫、精煉、卡片合成、轉職只由世界樹開啟。轉職門檻正式啟用：
+一轉 Base／Job Lv 10、二轉 40，未達標只顯示等級差距。卡片合成標示一二三階，
+僅一階提供一鍵放入與 Native 單一批次命令（最多 20 次），二三階每次手動 3 張並確認。
+G24 還原修正已語意整合。Web 235 項、Native 102／49／708／85 項與隔離 Browser
+桌面＋390×844 檢查通過；live Native、TEST_PLAYER 與 Production 未執行。
+詳見 `docs/project-control/g8l108-ui-phase-checkpoint.md`。
+
+## 2026-10-03 G8L-108 轉職功能來源交接點，UI 待切模型
+
+以已接受的 G107 Web `999819fd` 與 Native `10572b3f` 為基線，精確移植
+Hub 同圖直接服務、750ms 持久化入口冷卻與保留總逾時的有界 250ms 輪詢。
+新增單一 `G8L_HubJobChange`、Native 規則表與 `pc_jobchange` adapter，
+Web 僅傳送選擇與讀取 Native 選項、收據和職業讀回。保留 G107 產生器、
+共用服務 core、Skill、舊 Quest source 及 G104 Card Synthesis 准入缺口。
+159 項 Web component 檢查、36 項 Native 轉職、85 項入口、58 項 C++ 准入
+與 56 項記憶體 SQL 條件檢查通過；兩個實際 Native translation unit 語法檢查通過。
+一轉與二轉的 Base／Job 正式數值尚未提供，表格保持未啟用。
+依使用者要求停在 UI 實作前；HTML／CSS／app.js 未變更，三個產生器 UI block 待處理。
+現行偵錯登記表因兩支工具未 tracked 而 FAIL，Card pool 原始 bytes/provenance
+雜湊差異保持 OPEN。未執行 live gameplay、Browser、完整 binary link 或 Production。
+完整交接與續作條件見 `docs/project-control/g8l108-direct-job-functional-checkpoint.md`。
+
+## 2026-10-02 Google／Discord 登入與帳號註冊政策（source candidate）
+
+- 新增 Google 登入（OpenID Connect，只取 `openid profile`），與既有 Discord 共用 `ops/ro-stack/oauth-account-auth.mjs`。首次以 Google 或 Discord 登入時自動建立帳號，綁定一種即可遊玩；帳號設定可再綁定另一種。
+- 帳號密碼註冊關閉；既有帳號密碼照常登入。開發端（Cloudflare Access Admin 網域、本機 admin token、未經 Cloudflare 的本機直連）保有註冊權，且不受註冊頻率限制。OAuth 建帳號沿用 `assertRegistrationAllowed` 頻率限制。
+- 刪除角色需同時綁定 Google 與 Discord，每帳號一次；無密碼帳號以 OAuth 重新驗證（`web_account_reauth`，10 分鐘）。未來角色自主同樣需兩者皆綁定。
+- 更正：rAthena `login`、`char` 為 MyISAM，不受交易保護。刪除角色的交易只涵蓋放棄紀錄、自動化旗標與重新驗證；`char_num` 移動以「紀錄存在才更新」條件與讀回驗證保護。OAuth 建帳號若後續失敗，可能留下無密碼也無綁定、無法登入的 `login` 列。
+- 部署前需設定 Google 與 Discord OAuth 憑證，見 `docs/oauth-login-registration-v1.md`；未設定時兩顆登入鈕停用，新玩家將無法建立帳號。
+- 測試：`test-google-oauth-account` 10、`test-discord-identity-store` 25、Discord 帳號綁定 11、創角與刪除角色 60、補發 14、login-ui、玻璃契約 9、服務入口 45。未部署。
+
+## 2026-10-02 創角玻璃介面與原生初始能力點（source candidate）
+
+- 分支 `codex/ci824-character-create-glass-v1`，基線 `2fb04f83`（Dashboard 目錄與 `dashboard.mjs` 和現行 Production 相同）。尚未部署。
+- 新角色改寫入 rAthena 原生 `status_point=48`，與 `pc_resetstate` 重置結果一致；既有角色未補發。
+- 一轉志願取消預設盜賊，玩家必須自行選擇；志願建立後仍不可更改。名稱允許中文，新增 23 位元組上限與 `Server` 保留字檢查。
+- 創角頁改為與登入、角色選擇、遊戲內相同的玻璃樣式，新增「返回登入」、送出鎖定、同帳號建立鎖、中文斷線訊息與草稿保留；創角錯誤加入可顯示名單。
+- 沒有角色時進入角色選擇頁的空白欄位；雙擊空白欄位或按「創造角色」進入創角，創角頁「返回」回到角色選擇頁。
+- 角色選擇頁「刪除角色」依 `docs/roadmap/character-autonomy-player-agency.md` 的 `VOLUNTARY_RELEASE` 實作：再次輸入帳號密碼後，角色轉為 `FREE_AGENT`，資料完整保留，記錄於 `web_character_releases`，每個帳號一生只能刪除一次（已使用時按鈕停用），`char_num` 移至 64 至 127，玩家帳號永久無法取回並可建立下一名角色。掛機中先以 `stop_farm` 停到待機。Native 尚無 WORLD_OWNED 控制權狀態，角色在 rAthena 仍掛於原帳號，自主生活待 Life Director 與 Native owner 接續。
+- 48 點補發已獲使用者核准，與部署同批執行。工具 `scripts/backfill-start-status-points.mjs` 預設唯讀；只寫離線角色，每名角色一次。2026-10-02 唯讀預覽：48 名缺 48 點，35 名離線可補、13 名在線略過。尚未執行。
+- 角色自主（未實作）限已綁定 Discord 的帳號使用，決策記錄於 `docs/roadmap/character-autonomy-player-agency.md`。
+- 貓族（Doram）維持不開放。
+- `npm run test:character-create`、`npm run test:start-points-backfill` 與 `npm run test:login-ui` 為本項驗證；Production 實際建立或放棄角色、補發、TEST_PLAYER Browser 驗收與部署均未執行。
+
+## 2026-09-30 G8L-95 遊戲內玻璃 UI 來源候選，部署准入阻擋
+
+依正式站 live-canonical `86430f46` 精確整合已核准預覽，正式化六個前端檔案，
+保留登入、選角與 r017。55 項來源測試及 72 組隔離 Browser 畫面檢查通過。
+TEST_PLAYER 裝備穿脫取得 CONFIRMED 並恢復基準；倉庫存入遭現行後端以
+`STORAGE_SCRIPT_NOT_READY` 拒絕，存取驗收未通過。能力加點與商店買賣仍待驗。
+132 個 Lo-fi 與 32 張角色主題圖完成私人來源核對，未提交素材。
+S16 已 FAILED_CLOSED、租約釋放；現行 predecessor 檢查仍要求 fence12，與合法
+fence13 衝突，停止 apply。Production 前端、Native、治理記錄均未變更。
+完整範圍、證據與續作條件見 `docs/project-control/game-ui-glass-v1-source-report.md`。
+
+## 2026-09-28 G8L-24 API 防濫用來源候選
+
+已認證的同帳號三種服務共用准入鎖與 8000ms 節流；不同 commandId 並行請求
+會被拒絕，相同 ID 與相同 payload 取得既有結果。持久化 pending／requested_at／
+accepted_at 核對在 Dashboard 重啟後仍保留，429 帶 Retry-After。
+記憶體最多 1024 帳號、64 同時操作與每帳號每窗口 8 次請求，並限制同 ID 等待者。
+原始 ownership、revision、rollout、payload hash 與 Native authority 持續生效。
+Parent 合併 KRM、服務入口、防濫用與 Combat 投影測試 166/166 PASS。
+實際隔離 Browser 已確認完整影片、三入口鎖定與播放失敗同命令重試；這些證據
+不代表 Production 驗收或壓力測試。Native 持久化准入與最後部署仍待完成。
+
+## 2026-09-28 G8L-24 完整動畫與重複觸發防護補充
+
+依使用者追加要求，三個服務共用同一進行中入口鎖。動畫與抵達尚未全部完成時，
+服務按鈕暫停操作，其他頁籤事件也不能中斷並重新觸發服務動畫。媒體播放共用單一
+Promise，實際 ended 才滿足畫面開啟條件；下載、播放或逾時失敗會顯示重試，
+保留既有 Native 命令 identity 核對，不以媒體 fallback 開啟服務 UI。
+因此下方較早紀錄的「動畫完成或有界媒體 fallback」行為已由本決策取代。
+前端聚焦 42/42 PASS，含 300 次交替按鈕、100 次並行 session/media 呼叫、
+早期拒絕仍等待既有動畫、播放失敗後同 ID 重試，以及封版視覺來源保持。
+API 與 Native 防濫用整合及最終 Production 驗收另行記錄，不以此來源測試宣告完成。
+
+## 2026-09-28 G8L-25 Native Combat Observation Web reader 來源候選
+
+Web Combat Log 改讀 Native 固定契約 `persistent_agent_combat_event`，查詢前驗證
+account／char 與 PA state 歸屬，查詢內再次限定兩者；既有 Life guards 保留。
+只投影 COMBAT_HIT／MONSTER_KILL／LOOT_ACQUIRED，保留來源歸因及 opaque event ID，
+不混入 Life IDs、攻擊意圖或推測事件。最新 5000 筆先取出，再套用兩小時與 cursor 篩選，
+每頁最多 200 筆。BIGINT 全程為十進位字串，HTTP cursor 使用 `combat:v1:` namespace；
+舊 Life 游標首次讀取重設，新來源增量重連保持精度。缺表回傳可觀察 unavailable 狀態。
+Combat Log 文字／DOM／音效／動畫與封版 CSS 保留；只更新事件 identity／排序／去重接線。
+合併服務入口與 Combat 聚焦測試 128/128 通過，含舊游標 932120 升級及超過 2^53
+的 caller／URL／poll／render 流程；active Web entrypoint 與隔離 HTTP fixture 檢查通過。
+SQL 保留範圍以 source query 與合成資料驗證，實際 MariaDB／Native live 留待 Parent。
+隔離 Browser fixture 已更新固定 envelope；Production 未修改，未宣告 live PASS。
+
+
+## 2026-09-28 G8L-24 服務入口隔離與 Heimdall 轉場來源候選
+
+服務入口改用獨立 panel；進入時將 Farm DOM 脫離文件，明確離開後還原同一份內容。
+只送出 Native `SERVICE_ENTER_V1` 高階 intent，動畫完成或有界媒體 fallback 後，仍須核對
+CONFIRMED receipt、角色／服務 identity、revision、最新 catalog、live 地圖與座標才掛載封版 UI。
+保留 pending commandId 的重試／session restore，關閉 Browser 不傳送 PA 取消命令。
+Merchant／Refine／Kafra 封版視覺 CSS 與 surface composition、Task／Farm IA、Combat source 保留。
+A2 `9c4f78d0` 的 Heimdall 媒體以窄範圍 semantic port 重用；兩個私有 hash URL 提供
+immutable cache 與 MP4 Range 206，binary 由 Parent 以 private Git `a0937d6` 准入。
+穩定 UI 後 2500ms 預載一次，SaveData／弱網延後；入口手勢解鎖與有聲拒絕後靜音重試，
+影片使用 body 下獨立全螢幕 contain 層，封版服務容器尺寸保持原值。
+114 項聚焦來源／DOM 模擬測試與 active Web entrypoint 通過；完整 npm test/lint 因此工作樹
+未安裝 vitest/oxlint 而未執行。Browser／Native live／Production 驗收留給 Parent，未宣告 PASS。
+隔離 fixture：`scripts/service-entry-browser-fixture.mjs`；本輪 Production 未修改。
+
+
+## 2026-09-28 G8L-21 Combat Log 來源修正與隔離驗證
+
+Player Log 從 Native ledger 保留事件 ID 與原始時間，排除索敵、攻擊意圖及重試訊息；
+增量查詢依最早未讀 ID 分頁，相同 ID 去重，不合併不同 ID 的同時間／同傷害事件。
+聚焦測試 9/9 通過；1440×900、390×844 來源 fixture Browser 去重與 LOG 幾何對照通過。
+HTML／CSS／資產與 KRM 資訊架構保持原樣。Native 無變更，Production 未觸及；
+真實玩家 Production 驗收與 Git checkpoint 由 parent 負責，尚未宣告 Production PASS。
+完整結果保存於本機 artifacts/ci824-krm-successor-20260928-01/combat-result.json 及 .md。
+
+## 2026-09-28 KRM 最終 UI 與風險整合，等待目視核准
+
+ca626aa0 上逐段整合 ef495af 的掛機／系統資訊架構，接上 Native 8382039d 的依祝福
+區分風險投影。精煉已完成已知風險一次確認、未知阻擋及送出前 freshness／identity 核對。
+110 項來源測試、共用 route／entrypoint、1440×900 與 390×844 隔離 Browser 通過。
+商店／精煉封版呈現、卡普拉四造型與裝置保存維持；Task 內容與 Browser 幾何不變。
+原 ca626aa0 Native risk 缺口已解除。最終候選圖集待使用者本人核准，Production 未修改，
+部署准入仍屬後續 PC 階段。詳見 [最終整合回傳](project-control/ci824-krm-final-ui-risk-integration-v1.md)。
+
+## 2026-09-28 KRM 封版收尾候選，精煉風險投影待補
+
+續接 e641eb62：商店多品項沿用封版數量欄，每次只保留一列選取；精煉所有權威 options
+與祝福資格已接到既有對話框。Native 現行投影沒有 BREAK／DOWNGRADE 風險，
+因此候選精煉提交保持阻擋，須由 Native owner 補契約後完成確認流程。
+54 項來源測試、桌機／390×844 隔離操作與封版幾何比對通過；這些不等同完整精煉
+功能或 Production PASS。卡普拉四造型維持「系統設定 → 卡普拉造型」。
+本次候選截圖已產生，最終 UI gate 尚未達成，仍須使用者目視核准。Production 未修改。
+詳見 [收尾候選與 Native 契約缺口](project-control/ci824-krm-ui-finalization-v1.md)。
+
+## 2026-09-28 KRM 視覺恢復與卡普拉新配置
+
+Merchant / Refine 已依交接來源恢復影片、原視窗、道具格、清單與主要控制，交易
+controller / contract 保持不變。桌機與 390×844 原稿初始 geometry 比對一致；
+source 54 項與隔離操作測試通過，仍不構成完整封版 / Production 驗收。
+使用者追加授權 F 決定 Kafra 配置，現採左倉庫、右人物、下方背包；四個造型選項
+依後續指示移到「系統設定 → 卡普拉造型」，裝置保存、下次開啟套用。
+Kafra 的歷史 approval 缺口由本次新配置授權取代，無需再選歷史候選。
+Merchant 多品項與單項契約、Refine 多 option / 祝福 / 權威風險資訊仍須 PC 決策。
+Production 未修改，部署 HOLD 保留。詳見
+[恢復與決策紀錄](project-control/ci824-krm-ui-restoration-v1.md)。
+
+## 2026-09-28 KRM UI Fidelity Hold
+
+`CURRENT_PHASE=BLOCKED / UI_FIDELITY_RECONCILIATION`。
+使用者指出 Merchant、Refine、Kafra 與已討論介面不一致，停止 UI 部署與驗收宣告。
+Merchant/Refine 有歷史使用者派工要求保留已接受介面；Kafra exact approval 綁定為 UNKNOWN。
+商人三件媒體、卡普拉 37 張主題圖仍在原來源，但未納入 release；Refine 存在外層尺寸、
+控制與流程差異。既有隔離操作測試不構成 frozen UI fidelity PASS。
+交易 source 保留，Production 未由本 KRM 工作線修改；部署須等待 Project Control ACK。
+詳見 [UI provenance 與決策報告](project-control/ci824-krm-ui-fidelity-hold-v1.md)。
+
+## 2026-09-28 KRM current-Production forward-port
+
+Merchant、Refine、Kafra 的接受 patch 已逐段移植到 GitHub 可重建基底
+`3b9a02c97befd301b72ecbbe48eb603106181ed6`，保留現有玩家紀錄、小地圖、技能與治理。
+54 項服務來源測試及桌面／390×844 合併隔離操作測試已有紀錄；該紀錄不證明
+封版 UI 一致性，正式 UI acceptance 依上方 HOLD 撤回。Production 未修改。
+Native successor 准入受既有首次 promotion scope 限制，正式發布仍未完成。
+來源、重疊區段與精確停止條件見
+[KRM forward-port 記錄](project-control/ci824-krm-forward-port-v1.md)。
+
 ## 2026-09-27 CI-824-TW Death Return 後繼候選
 
 - D 正式交回 `6b87b345f18049d4cbba6d68cc1fee0447f6081e`，base `b5938a67`，Recovery policy 維持 VALID_POLICY_RESULT。F exact source admission PASS；乾淨候選 package 已核對三個 binary、schema provenance、D 最終 v3 raw build log/binlog、19 組既有程式與 3 組 death/catalog 證據，另執行 canonical quarantine idle harness PASS。工具只准入此 exact successor，先前 promotion tuples 留作歷史核驗。受控部署與最終 Player Farm/Stop 尚待執行；Player LOG 已正式分類 NEW_AUTHORIZED_PROJECTION_REQUIRED，不冒充玩家 feed PASS。
@@ -82,6 +323,18 @@
 ## 2026-09-26 F 五張原廠掛機地圖 Native 准入阻擋
 
 - 授權的 Native `15d5c35` 已通過來源權威、f7 祖先與精確三檔差異檢查；25 項新來源檢查 PASS，並已推至 Native GitHub main。Fresh Release x64 編譯成功，但既有 canonical 離線測試仍要求舊怪物來源白名單，以 `M1_DYNAMIC_NORMAL_SPAWN_SOURCE_FAILED` 中止。完整證據與下一授權需求見 [五圖 Native 建置阻擋](project-control/m1-v15-five-map-native-build-blocker-2026-09-26.md)。Production 保持 f7，五圖 live 驗收尚未執行。
+## 2026-09-27 A2 海姆達爾最終來源整合
+
+- 使用私有 a0937d6 的 content-hashed 立繪／影片映射；正常 UI 顯示後 2.5 秒預載，Save-Data／弱網延後；確認手勢僅靜音準備，server ACCEPT 後才呈現。舊彩虹橋獨立音效序列與音效 fallback 已移除，取代下方 2026-09-26 的舊 fallback 記錄。
+- READY 最多等 800ms；影片失敗、拒播、timeout 都進黑幕，權威抵達仍可返回。保留先抵達時播完當前影片的 A2 行為。桌機／手機 contain，手機鎖捲動。
+- 18 項呈現／媒體測試、世界地圖 40 cases、供給 cutover 72 tests 與投影測試通過；1440×900／390×844 隔離 Browser 已驗證成功與失敗路徑。公開海姆達爾 binary = 0，Production／Native／玩家狀態未改。
+- F 負責 immutable headers、私有 binary staging、controlled deploy 與最後真實 Browser smoke。精確清單與證據見 [A2 最終來源交接](project-control/a2-heimdall-final-source-integration-v1.md)。
+
+## 2026-09-26 彩虹橋海姆達爾主題與傳送影片來源候選
+
+- 彩虹橋介面套用海姆達爾專屬主題：深色夜空框架、金色標題與彩虹分隔線；世界地圖本身維持原比例且不被遮擋。下方地圖清單以海姆達爾立繪為背景，城鎮、野外、洞穴按鈕及分頁改為半透明玻璃按鈕，讓背景透出。傳送確認窗與地圖資訊彈窗同步換色。
+- 玩家在確認窗按下確定且伺服器接受傳送後，全螢幕播放 7.33 秒海姆達爾插劍傳送影片；影片內含原 `warp` 與 `fly_wing` 音效，因此取代這兩段音效播放。播完若伺服器尚未確認抵達，停在黑幕顯示「正在前往…」，確認後回到原介面並顯示抵達提示。影片無法載入時改播原本兩段音效。
+- 影片與立繪放在私有素材目錄 `ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/`，依既有規則不進 Git；正式部署前需納入私有素材套件。桌機 1440×900 與手機 390×844 的隔離 Dashboard 瀏覽器驗證通過；Production 未部署，沒有執行正式玩家傳送。
 
 ## 2026-09-26 彩虹橋地圖清單呈現來源候選
 
@@ -894,3 +1147,20 @@
 - 來源候選已移除一般怪出生檔案的 `fields/dungeons` 路徑白名單、`restricted 7` 的通用傳送否決及 Web 固定掛機落點要求。Web 對無著陸提示的掛機地圖，以既有 `world_map_teleport` 命令送 `anchorX=0, anchorY=0`，由 Native 挑選與核定安全格。
 - 五張目標 `ver_eju`、`ver_tunn`、`verus03`、`niflheim`、`tur_dun05` 均通過來源 catalog 與 Player 投影。可見掛機圖由 274 重算為 281；額外兩張 `lasa_fild01`、`lasa_fild02` 由相同常駐出生規則取得准入。`mag_dun03`、`lhz_dun03`、`ein_dun03` 仍因 `nowarpto` 關閉；`thor_v03` 仍無有效一般掛機怪。
 - 既有 `prepare_farm_switch` 補給前置命令要求正座標。無固定落點且權威補給預檢失敗時，Web 回覆 `WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE`，不送虛構座標。一般五圖 Player live、Settings、World Map、Kafra Browser、音效聆聽及 final receipt 均尚未取得新版 Production 證據。
+
+## G8L-111 彩虹橋來源整合候選，2026-10-04
+
+隔離分支 codex/g111-rainbow-world-map-integration，base ccfaa8b64b7516739f0d08984ed819cdddffa00a。
+新版固定方格／列表／Glass 呈現接入既有掛機及城鎮 handler；灰狼 current 已修正並重播驗證。
+27/27 最近 source tests、44 synthetic cases、實際 app 的桌機／手機合成 HTTP Browser 通過。
+Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 保留發布 ownership。
+詳細來源、證據、發布增量及限制：[G111 整合報告](project-control/g111-rainbow-integration.md)。
+
+## 2026-10-09 HUNT R2 observation preparation
+
+- HUNT settings f29 remains the accepted deployed baseline; G123 reached ROLLBACK_RESTORED rev3 / ACTIVE HOLD. R2 activation and full player acceptance remain pending.
+- Added read-only scripts/hunt-r2-native-observer.mjs over existing canonical Native log discovery. begin records a byte boundary; collect returns fresh exact-character lines with a 1 MiB bound, rotation rejection and incomplete-line deferral. Capture never declares gameplay PASS.
+- Registered GAP-HUNT-R2-NATIVE-OBSERVATION and its bounded observer. Direct tests: 13 checks PASS, including stale/cross-character exclusion, partial lines, rotation and overflow. No product/runtime code changed.
+- Existing source semantics are read at deployed Native c17e0af97d5818b06ebc8dfc63c14da68aab7fba; current local Native checkout is a different branch and was not changed.
+- Latest read-only actor150105: group0, isTest true, SERVER_AGENT/PERSISTENT_IDLE, activeCommandCount0, Zeny9925. Actor150034 is not resident. These observations do not grant a fixture reset or substitute actual R2 player acceptance.
+- Production R2 flag remains off until an exact PC-adopted configuration activation/restart/recovery package. G114 card UI/BGM/auction are independent.

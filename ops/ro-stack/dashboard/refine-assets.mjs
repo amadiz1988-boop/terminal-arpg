@@ -1,0 +1,27 @@
+// Accepted private asset checkpoint 54929c86afac7396bfd4bf182af20727f4301c01; URLs only.
+export const refineAssets = {
+  "/ro/client/town-service/smithy.png": "/ro/client/town-service/smithy.11f7bb046677fb1f.png",
+  "/ro/client/town-service/bt_refining_normal.png": "/ro/client/town-service/bt_refining_normal.6952289ef4672d32.png",
+  "/ro/client/town-service/bt_refining_press.png": "/ro/client/town-service/bt_refining_press.bb695a5d5a171225.png",
+  "/ro/client/town-service/bt_refining_disable.png": "/ro/client/town-service/bt_refining_disable.a853341f7777db75.png",
+  "/ro/client/town-service/slot_item_off.png": "/ro/client/town-service/slot_item_off.b63c1181400fd8eb.png",
+  "/ro/client/town-service/ico_notice.png": "/ro/client/town-service/ico_notice.31050cb70b8e2cb3.png",
+  "/ro/client/town-service/slot_select_blue0.png": "/ro/client/town-service/slot_select_blue0.12608397dcb3c6a0.png",
+  "/ro/client/town-service/slot_select_red.png": "/ro/client/town-service/slot_select_red.e0c56d11a04e3f20.png",
+  "/ro/client/town-service/bt_refining_again_success_normal.png": "/ro/client/town-service/bt_refining_again_success_normal.8c34852f13eb24d8.png",
+  "/ro/client/town-service/bt_refining_again_success_press.png": "/ro/client/town-service/bt_refining_again_success_press.3a6f9fab74c258b8.png",
+  "/ro/client/town-service/bt_refining_return_success_normal.png": "/ro/client/town-service/bt_refining_return_success_normal.8085ff2f5683b533.png",
+  "/ro/client/town-service/bt_refining_return_success_press.png": "/ro/client/town-service/bt_refining_return_success_press.e6a69a51fa464ac6.png",
+  "/ro/client/town-service/bt_refining_return_fail_normal.png": "/ro/client/town-service/bt_refining_return_fail_normal.c2958829114e39c1.png",
+  "/ro/client/town-service/bt_refining_return_fail_press.png": "/ro/client/town-service/bt_refining_return_fail_press.6f1bf6d4172bf856.png",
+  "/ro/client/town-service/bs_refine_1.wav": "/ro/client/town-service/bs_refine_1.d241b3cabcdab873.wav",
+  "/ro/client/town-service/bs_refine_2.wav": "/ro/client/town-service/bs_refine_2.b70a666a1fd76b12.wav",
+  "/ro/client/town-service/bs_refine_success.wav": "/ro/client/town-service/bs_refine_success.ff24c32cffe9e1be.wav",
+  "/ro/client/town-service/bs_refine_failed.wav": "/ro/client/town-service/bs_refine_failed.9dd6478fa974553a.wav",
+  "/assets/ui-themes/forge-brothers/forge-loop.mp4": "/assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
+  "/assets/ui-themes/forge-brothers/forge-poster.jpg": "/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
+  "/assets/ui-themes/forge-brothers/forge-success.jpg": "/assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
+  "/assets/ui-themes/forge-brothers/forge-fail.jpg": "/assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
+  "/ro/client/items/Knife.png": "/ro/client/items/Knife.c8215ff5ef135c09.png",
+  "/ro/client/items/Phracon.png": "/ro/client/items/Phracon.991391e6d3296648.png"
+};

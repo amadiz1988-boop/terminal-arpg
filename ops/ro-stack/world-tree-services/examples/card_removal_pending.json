@@ -1,0 +1,18 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "card_removal",
+  "wiring": "TEMPLATE",
+  "template": "priced-command-service@1",
+  "handler": "card_removal",
+  "environment": "PRODUCTION",
+  "npcId": "G8L_HubCardRemoval",
+  "displayName": "Card Remover",
+  "title": "拆卡",
+  "order": 50,
+  "sprite": "4_M_ALCHE_A",
+  "position": {"x": 29, "y": 24, "approachX": 29, "approachY": 23},
+  "dialogue": ["拆卡服務費用尚未定案。"],
+  "open": "DISABLED",
+  "fee": {"status": "PENDING"},
+  "params": {}
+}

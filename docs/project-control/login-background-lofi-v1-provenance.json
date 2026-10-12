@@ -1,0 +1,25 @@
+{
+  "record": "LOGIN_BACKGROUND_LOFI_V1",
+  "classification": "USER_APPROVED_CUSTOM_VISUAL",
+  "source_type": "USER_PROVIDED_REFERENCE + AI_DERIVATIVE",
+  "source_status": "USER_APPROVED",
+  "original_ro_asset": "NO",
+  "presentation": "LOGIN_AND_CHARACTER_SELECT_ONLY",
+  "original_asset_files": "RETAINED_NOT_DELETED",
+  "claim": "This login and character-select presentation is a user-approved custom visual. It is not original Ragnarok Online UI.",
+  "runtime_assets": {
+    "path_glob": "public/ro/client/ui/login-background-lofi-*",
+    "file_count": 132,
+    "git": "IGNORED_BY_PUBLIC_CLIENT_BINARY_RULE",
+    "delivery": "PRIVATE_RUNTIME_BYTES_REQUIRED_FOR_DEPLOY"
+  },
+  "retained_original_files_not_used_as_chrome": [
+    "win_login.png",
+    "btn_connect_a.png",
+    "btn_connect_b.png",
+    "chk_saveoff.png",
+    "chk_saveon.png",
+    "win_select2.png",
+    "box_select.png"
+  ]
+}

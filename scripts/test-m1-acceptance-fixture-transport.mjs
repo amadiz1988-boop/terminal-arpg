@@ -121,6 +121,51 @@ for (const profile of ['M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1']) {
   assert.equal((await sample.transport.submit({ profile, zeny: 999 }, local)).status, 422);
 }
 const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
+for (const [profile, event] of [['M1_REFINE_SETUP_V1', 'REFINE_FIXTURE_READY'],
+  ['M1_REFINE_CLEANUP_V1', 'REFINE_FIXTURE_CLEANED']]) {
+  const sample = fixture({ event });
+  const response = await sample.transport.submit({ profile }, local);
+  assert.equal(response.status, 202);
+  assert.equal(response.body.targetCharId, 150105);
+  assert.deepEqual(sample.queued.payload, { adminSessionId: local.sessionId, targetCharId: 150105, profile });
+  assert.equal(sample.grants[0].createdFrom, profile);
+  sample.commandStatus = 'CONFIRMED';
+  const result = (await sample.transport.result(sample.queued.id, local)).body;
+  assert.equal(result.state, 'CONFIRMED');
+  assert.equal(result.profile, profile);
+  for (const extra of [{ itemId: 1010 }, { itemId: 999 }, { quantity: 1 }, { targetQuantity: 1 },
+    { count: 2 }, { accountId: 2000163 }, { charId: 150105 }, { targetCharId: 150105 },
+    { recipe: 'costType0' }, { costType: 0 }, { refine: 2 }, { targetItemId: 1201 }, { action: 'service_refine_item' }]) {
+    const denied = fixture({ event });
+    assert.equal((await denied.transport.submit({ profile, ...extra }, local)).status, 422);
+    assert.equal(denied.queued, null);
+    assert.equal(denied.grants.length, 0);
+  }
+  for (const context of [cloud, { ...local, context: 'PLAYER_SESSION', authMethod: 'PLAYER_COOKIE' },
+    { context: 'SUPPORT_SESSION', authMethod: 'LOCAL_ADMIN_TOKEN', actorAdminId: 'x', sessionId: randomUUID() }]) {
+    const denied = fixture({ event });
+    assert.equal((await denied.transport.submit({ profile }, context)).status, 403);
+    assert.equal(denied.queued, null);
+  }
+  for (const options of [{ testFlag: 0 }, { accountId: 2000164 }, { registryValue: { identities: [] } }]) {
+    const denied = fixture({ event, ...options });
+    assert.equal((await denied.transport.submit({ profile }, local)).status, 403);
+    assert.equal(denied.queued, null);
+  }
+  const wrongEvent = fixture({ event: 'PREREQUISITES_READY' });
+  await wrongEvent.transport.submit({ profile }, local);
+  wrongEvent.commandStatus = 'CONFIRMED';
+  const mismatch = (await wrongEvent.transport.result(wrongEvent.queued.id, local)).body;
+  assert.equal(mismatch.state, 'FAILED');
+  assert.equal(mismatch.reason, 'NATIVE_RESULT_MISSING');
+}
+for (const profile of ['M1_REFINE_SETUP_V2', 'M1_REFINE_V1', 'm1_refine_setup_v1', 'M1_ITEM_501_V1'])
+  assert.equal((await fixture().transport.submit({ profile }, local)).status, 422);
+assert.match(dashboardSource, /'M1_REFINE_SETUP_V1',\s*'M1_REFINE_CLEANUP_V1'\]\.includes\(normalized\.createdFrom\)/);
+for (const file of ['app.js', 'refine-ui.mjs', 'refine-session.mjs', 'refine-contract.mjs', 'index.html']) {
+  const playerSource = await readFile(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
+  assert.equal(/M1_REFINE_|test-fixture/.test(playerSource), false, file);
+}
 const health = fixture({ event: 'HEALTH_READY' });
 const healthQueued = await health.transport.submit({ profile: healthProfile }, local);
 assert.equal(healthQueued.status, 202);

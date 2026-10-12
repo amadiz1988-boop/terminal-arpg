@@ -8,22 +8,28 @@
   "files": {
     "app/game-shell.tsx": 960,
     "game/ro/world/simulation.ts": 864,
-    "ops/ro-stack/dashboard.mjs": 12632,
-    "ops/ro-stack/dashboard/app.js": 11142,
+    "ops/ro-stack/dashboard.mjs": 13397,
+    "ops/ro-stack/dashboard/app.js": 11811,
     "ops/ro-stack/krm-executor-contract.mjs": 2337,
     "ops/ro-stack/krm-release-executor.mjs": 1703,
     "ops/ro-stack/krm-rollover-admission.mjs": 1110,
     "ops/ro-stack/krm-successor-contract.mjs": 1017,
     "ops/ro-stack/krm-v2-authority.mjs": 989,
     "ops/ro-stack/krm-web-only-executor.mjs": 1156,
-    "ops/ro-stack/openkore-plugins/status-export/status-export.pl": 2557,
+    "ops/ro-stack/openkore-plugins/status-export/status-export.pl": 5807,
     "ops/ro-stack/quest-runtime/assassin-adapter.mjs": 890,
     "ops/ro-stack/quest-runtime/runtime.mjs": 815,
     "ops/ro-stack/ro-stack.ps1": 866,
-    "ops/ro-stack/server-manager/RoServerManager.Core.psm1": 888,
-    "ops/ro-stack/web-experience/telemetry-aggregator.mjs": 1253,
+    "ops/ro-stack/web-experience/telemetry-aggregator.mjs": 1268,
     "ops/ro-stack/web-observation.mjs": 862,
-    "tests/governance/reuse-gate.test.ts": 809
+    "tests/governance/reuse-gate.test.ts": 809,
+    "ops/ro-stack/dashboard/pet-companion.js": 1076,
+    "ops/ro-stack/dashboard/rift-viewer/rift-viewer.js": 1323,
+    "ops/ro-stack/server-manager/RoServerManager.Core.psm1": 888,
+    "scripts/lib/player-scenario/farm/scenarios.mjs": 882,
+    "scripts/test-persistent-agent-web-canary-runtime.mjs": 949,
+    "scripts/test-pet-companion-ui.mjs": 832,
+    "ops/ro-stack/dashboard/world-map-grid-config.js": 865
   },
   "source": {
     "commit": "94604916a769909d0bd36ee9962748f3a8e3e206",
@@ -36,5 +42,41 @@
         "reason": "W1-B 保留原分支已驗收的 888 行 PowerShell 模組與原始 bytes。服務控制、私有 script scope 與 Export-ModuleMember 共用模組作用域；本批僅離線整合，拆分需另驗證載入及實際 lifecycle，留待有授權的獨立工作。"
       }
     ]
+  },
+  "mergeProvenance": {
+    "main": "ecebfe32abffb1aa4971987730563bae7e3b6316",
+    "productionWeb": "0018c997e6d234ca0aef85854d20596dcf6ced11",
+    "conflictingFileBaselines": {
+      "ops/ro-stack/dashboard.mjs": {
+        "main": 12632,
+        "productionWeb": 13397
+      },
+      "ops/ro-stack/dashboard/app.js": {
+        "main": 11142,
+        "productionWeb": 11811
+      },
+      "ops/ro-stack/openkore-plugins/status-export/status-export.pl": {
+        "main": 2557,
+        "productionWeb": 5807
+      },
+      "ops/ro-stack/ro-stack.ps1": {
+        "main": 866,
+        "productionWeb": 822
+      },
+      "ops/ro-stack/web-experience/telemetry-aggregator.mjs": {
+        "main": 1253,
+        "productionWeb": 1268
+      }
+    },
+    "additionalExistingFiles": {
+      "ops/ro-stack/dashboard/world-map-grid-config.js": {
+        "lines": 865,
+        "reason": "G8L-117 原樣整合來源既有 865 行設定檔，人工衝突處理禁止修改遊戲邏輯；此批登記並保留，後續拆分由原功能線處理。"
+      }
+    },
+    "integrationRefresh": {
+      "main": "f83ec7e14be8a2206eab831a5afe4483b5b836f8",
+      "reason": "G8L-117 作業期間中控合併 G8L-159、G8L-102、G8L-76；保留已合併 main 的條目與 source.integrationExceptions，僅處理 baseline 衝突。"
+    }
   }
 }

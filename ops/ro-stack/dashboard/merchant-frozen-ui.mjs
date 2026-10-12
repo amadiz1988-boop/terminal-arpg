@@ -1,0 +1,81 @@
+import {registerServiceEntry} from './service-entry.mjs';
+import {MerchantController} from './merchant-ui.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
+
+// The frozen shopSurface composition. Only data, command and status binding differ.
+export function merchantSurface(controller) {
+  const scene=create('div','town-service-scene shop-scene');
+  const film=merchantFilm();scene.append(film,film.voice,forgeSoundToggle(film,'商人聲'));
+  const frame=roWindow('商店','');
+  const list=create('div','town-service-trade-list'),total=create('b'),notice=create('p','town-service-notice');
+  notice.id='merchantStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+  const quantities=new Map(),bag=[];let mode='buy',shop=null,lastSnapshot=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
+  const rows=()=>mode==='buy'?shop?.buy??[]:shop?.sell??[];
+  const pending=()=>controller.busy||Boolean(controller.pending);
+  const sum=()=>rows().reduce((n,row)=>n+(quantities.get(row)||0)*row.unitPrice,0);
+  const updateTotal=()=>{total.textContent=zeny(sum());};
+  const foot=create('div','town-service-foot'),confirm=create('button','primary','確定');confirm.type='button';
+  const wallet=create('span'),sumLabel=create('span','town-service-total','合計 ');sumLabel.append(total);foot.append(wallet,sumLabel,confirm);
+  const bagWindow=previewBagWindow(bag,item=>{
+    if(mode!=='sell'||pending())return;
+    // Inventory index, never itemId alone, selects the authoritative sell row.
+    const row=shop?.sell.find(r=>r.inventoryIndex===item.inventoryIndex&&r.itemId===item.itemId);
+    if(!row)return;
+    quantityDialog(scene,'販賣',item,amount=>{
+      const input=[...list.querySelectorAll('input')].find(i=>i.dataset.index===String(row.inventoryIndex));
+      if(input){input.value=String(Math.min(amount,row.amount));input.dispatchEvent(new Event('input',{bubbles:true}));}
+    });
+  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});
+  const paintRows=()=>{
+    list.replaceChildren(...rows().map(row=>{
+      const item=displayItem(row),line=create('label','town-service-trade-row'),qty=create('input');
+      qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
+      qty.min='0';qty.max=String(mode==='buy'?row.maxQuantityPerCommand:row.amount);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending();
+      qty.setAttribute('aria-label',`${item.name} 數量`);
+      qty.addEventListener('input',()=>{
+        const n=Math.max(0,Math.min(Number(qty.max),Math.floor(Number(qty.value)||0)));
+        if(n>0){quantities.clear();for(const input of list.querySelectorAll('input'))if(input!==qty)input.value='0';}
+        qty.value=String(n);quantities.set(row,n);updateTotal();
+      });
+      const owned=mode==='sell'?create('small','',`持有 ${row.amount}`):null;
+      line.append(itemIcon(item),create('span','town-service-trade-name',item.name),...(owned?[owned]:[]),create('span','town-service-price',zeny(row.unitPrice)),qty);
+      return line;
+    }));updateTotal();bagWindow.render();
+  };
+  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;quantities.clear();paintRows();});
+  frame.append(tabbar,list,foot,notice);scene.append(frame,bagWindow.frame);
+  const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易'};
+  scene.render=(state,snapshot,detail)=>{
+    scene.dataset.state=state;
+    if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();bag.splice(0,bag.length,...(snapshot?.inventory??[]).map(displayItem));}
+    // Frozen UI has one shop. Do not invent a shop picker or silently choose one.
+    shop=snapshot?.available&&snapshot?.shops?.length===1?snapshot.shops[0]:null;
+    frame.querySelector('.town-service-preview-tag').textContent=shop?.displayName??shop?.npcName??'';
+    wallet.textContent=snapshot?.consistent?`持有 ${zeny(snapshot.zeny)}`:'讀取中';
+    notice.textContent=labels[state]||'';
+    if(typeof detail==='string')notice.textContent+=`：${detail}`;
+    if(!snapshot?.consistent)notice.textContent=snapshot?.reason||'等待商店資料';
+    else if(!shop)notice.textContent=snapshot.shops?.length>1?'目前有多個商店，入口對應待確認':'目前沒有可用商店';
+    confirm.disabled=pending()||!shop;
+    for(const t of tabbar.children)t.disabled=pending();
+    if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;merchantCheer(film);}
+    paintRows();
+  };
+  confirm.addEventListener('click',()=>{
+    if(pending()||!shop)return;
+    const selected=rows().filter(row=>(quantities.get(row)||0)>0);
+    if(selected.length!==1){notice.textContent='每次請選擇一項商品；數量可調整。';return;}
+    void controller.submit(shop,selected[0],mode==='buy'?'BUY':'SELL',quantities.get(selected[0])).catch(e=>notice.textContent=e.message);
+  });
+  scene.render(controller.state,controller.snapshot,controller.detail);return scene;
+}
+
+export function mountMerchant(){
+  let scene=null;
+  const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
+  registerServiceEntry('MERCHANT', {close:closeSurface, mount:({host,snapshot,isCurrent})=>{
+    if(!isCurrent())return;
+    controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
+    void controller.resume(snapshot).catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
+  }});
+}

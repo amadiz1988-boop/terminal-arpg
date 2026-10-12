@@ -77,21 +77,11 @@ function bar(percent, warn = 70, crit = 90) {
   return `<span class="${p >= crit ? 'bar crit' : p >= warn ? 'bar warn' : 'bar'}"><i style="width:${p}%"></i></span> <span class="muted">${p}%</span>`;
 }
 
-// Job names come from the existing player mapping (dashboard/app.js `jobNames`) —
-// single source, not duplicated here.
-let jobNames = {};
-async function loadJobNames() {
-  try {
-    const text = await (await fetch('/app.js')).text();
-    const m = text.match(/const\s+jobNames\s*=\s*(\{[\s\S]*?\n\s*\})/);
-    if (m) jobNames = Function(`"use strict";return (${m[1]})`)() ?? {};
-  } catch { jobNames = {}; }
-}
 function jobName(character) {
   if (character && typeof character === 'object' && character.jobName) return character.jobName;
   const classId = typeof character === 'object' ? character?.classId : character;
-  const n = jobNames[Number(classId)];
-  return n || `未支援職業 (#${classId})`;
+  // The server resolves job names (job-name-resolver.mjs); an unmapped class stays visible as its id.
+  return `未支援職業 (#${classId})`;
 }
 
 function freshnessLabel(value) {
@@ -709,5 +699,5 @@ el('search').addEventListener('input', () => { state.search = el('search').value
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([k]) => k === t)) { state.tab = t; renderTabs(); renderTop(); render(); } });
 if (!TABS.some(([k]) => k === state.tab)) state.tab = 'overview';
 renderTabs(); renderLoading();
-(async () => { await loadJobNames(); refresh(true); })();
+refresh(true);
 setInterval(() => { if (!state.busy) refresh(); }, 10_000);

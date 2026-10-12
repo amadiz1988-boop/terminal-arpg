@@ -963,3 +963,717 @@
     max-width: none;
   }
 }
+
+/* Glass login & character select (user-requested: maximise background view).
+ * Original client bitmaps stay as the window chrome, rendered translucent over a
+ * blurred backdrop. */
+.ro-login-card {
+  width: min(420px, calc(100vw - 18px));
+  max-width: 420px;
+}
+
+.ro-login-stage,
+.ro-character-select-stage {
+  background: rgb(255 255 255 / 12%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  box-shadow: 0 8px 26px rgb(10 20 40 / 28%), inset 0 0 0 1px rgb(255 255 255 / 38%);
+  isolation: isolate;
+}
+
+.ro-login-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url('/ro/client/ui/original/login/win_login.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.ro-login-field,
+.ro-login-save-account,
+#loginForm #loginSubmit.ro-login-connect {
+  z-index: 2;
+}
+
+.ro-login-field input {
+  background: rgb(255 255 255 / 55%);
+}
+
+.ro-login-loading {
+  background: rgb(255 255 255 / 55%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.ro-login-options {
+  gap: 3px;
+  padding: 5px 8px 6px;
+  background: rgb(255 255 255 / 22%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(135%);
+  box-shadow: 0 8px 22px rgb(10 20 40 / 22%), inset 0 0 0 1px rgb(255 255 255 / 34%);
+  text-shadow: 0 0 3px rgb(255 255 255 / 90%);
+}
+
+.ro-login-options .discord-login-button {
+  margin: 0 auto;
+  min-height: 24px;
+  font-size: 12px;
+}
+
+.ro-login-registration {
+  text-align: center;
+  color: #33424f;
+}
+
+.ro-login-options #authError {
+  min-height: 0;
+  text-align: center;
+}
+
+.ro-login-options #authError:empty {
+  display: none;
+}
+
+.ro-character-select-stage::before {
+  z-index: 0;
+  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: auto;
+  background: url('/ro/client/ui/original/character-select/win_select2.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+/* Soft glass panel hides the two unused slot frames of the single-slot account. */
+.ro-character-select-stage::after {
+  content: '';
+  position: absolute;
+  left: 0.5%;
+  right: 0.5%;
+  top: 5.9%;
+  height: 47.2%;
+  z-index: 0;
+  background: rgb(255 255 255 / 10%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.ro-character-select-stage #characterSelectError {
+  z-index: 1;
+}
+
+.ro-character-select-stage .ro-character-single-slot {
+  z-index: 1;
+}
+
+.ro-select-character-name,
+.ro-select-character-meta,
+.ro-select-character-level,
+.ro-select-character-value,
+.ro-select-character-stat-values b,
+.ro-select-character-supplement {
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%), 0 0 1px rgb(255 255 255 / 95%);
+}
+
+/* Login-page music speaker, same control as the in-game quick audio toggle. */
+.auth-audio {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 30%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #263954;
+  box-shadow: 0 3px 12px rgb(10 20 40 / 25%);
+  cursor: pointer;
+}
+
+.auth-audio .quick-audio-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-audio[data-audio-state="muted"] {
+  background: rgb(255 235 235 / 40%);
+  color: #8a4f4f;
+}
+
+.auth.hidden .auth-audio {
+  display: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ro-login-stage,
+  .ro-character-select-stage,
+  .ro-login-options {
+    background: rgb(255 255 255 / 70%);
+  }
+}
+
+/* Single compact glass login card: every control lives inside the original
+ * 280x120 win_login coordinate stage; no extra panel below it. */
+.ro-login-card {
+  position: relative;
+  width: min(360px, calc(100vw - 18px));
+  max-width: 360px;
+  overflow: visible;
+}
+
+.ro-login-card .ro-login-scale-shell {
+  overflow: visible;
+}
+
+.ro-login-card .ro-login-stage {
+  background: rgb(255 255 255 / 7%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  backdrop-filter: blur(8px) saturate(130%);
+}
+
+.ro-login-card .ro-login-stage::before {
+  opacity: 0.36;
+}
+
+.ro-login-card .ro-login-field input {
+  background: rgb(255 255 255 / 40%);
+}
+
+.ro-login-registration {
+  position: absolute;
+  left: 32.5%;
+  top: 67%;
+  width: 45.357%;
+  z-index: 2;
+  color: #26323d;
+  font: 700 clamp(10px, 1.8vw, 13px)/1.2 Tahoma, 'Microsoft JhengHei', sans-serif;
+  text-align: center;
+  text-shadow: 0 0 3px rgb(255 255 255 / 90%);
+  white-space: nowrap;
+}
+
+#loginForm .ro-login-discord {
+  position: absolute;
+  left: 50%;
+  top: 78.5%;
+  width: 30.5% !important;
+  min-width: 0 !important;
+  height: 19.5% !important;
+  min-height: 0 !important;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  z-index: 2;
+  border: 1px solid rgb(88 101 242 / 60%);
+  border-radius: 3px;
+  background: rgb(88 101 242 / 78%);
+  color: #fff;
+  font: 700 clamp(16px, 3.4vw, 24px)/1 Tahoma, 'Microsoft JhengHei', sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#loginForm .ro-login-discord .ro-login-discord-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+#loginForm .ro-login-discord:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ro-login-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 0 8px;
+  color: #b01e1e;
+  text-shadow: 0 0 3px #fff, 0 0 2px #fff;
+  font: 700 12px/1.3 Tahoma, 'Microsoft JhengHei', sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ro-login-error:empty {
+  display: none;
+}
+
+/* Server connection status, top-right banner beside the music speaker. */
+.auth-server-status {
+  position: fixed;
+  top: 18px;
+  right: 58px;
+  z-index: 5;
+  padding: 4px 10px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 30%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #263954;
+  font: 700 11px/1.2 Tahoma, 'Microsoft JhengHei', sans-serif;
+  box-shadow: 0 3px 12px rgb(10 20 40 / 25%);
+}
+
+.auth-server-status::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #c9a227;
+  vertical-align: 1px;
+}
+
+.auth-server-status[data-state="ok"]::before { background: #2fb45a; }
+.auth-server-status[data-state="down"]::before { background: #d04242; }
+
+.auth.hidden .auth-server-status {
+  display: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ro-login-card .ro-login-stage {
+    background: rgb(255 255 255 / 72%);
+  }
+}
+
+
+/* Text-only glass login (user decision 2026-09-29): no win_login bitmap, no title
+ * bar, every label rendered as HTML text in one font. Stage is 280x105 (the
+ * original 280x120 minus the 15px title bar). */
+#auth {
+  --login-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+}
+
+#auth,
+#auth input,
+#auth button,
+#auth small,
+#auth strong,
+#auth b,
+#auth span {
+  font-family: var(--login-font) !important;
+}
+
+.ro-login-card .ro-login-stage {
+  aspect-ratio: 280 / 105;
+  border-radius: 6px;
+}
+
+.ro-login-card .ro-login-stage::before {
+  display: none;
+}
+
+.ro-login-card .ro-login-loading {
+  inset: 0;
+  border-radius: 6px;
+}
+
+.ro-login-card .ro-login-field {
+  left: 30%;
+  width: 60%;
+  height: 18.1%;
+}
+
+.ro-login-card .ro-login-id { top: 12%; }
+.ro-login-card .ro-login-password { top: 37%; }
+
+.ro-login-card .ro-login-field input {
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 45%);
+  color: #1f2d3a;
+  font-size: clamp(13px, 2.4vw, 16px);
+}
+
+.ro-login-card .ro-login-field > .sr-only {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  overflow: visible;
+  transform: translateY(-50%);
+  color: #1f2d3a;
+  font-size: clamp(13px, 2.4vw, 16px);
+  font-weight: 700;
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+  white-space: nowrap;
+}
+
+.ro-login-card .ro-login-registration {
+  left: 30%;
+  width: 60%;
+  top: 59%;
+  font-size: clamp(12px, 2.1vw, 14px);
+}
+
+.ro-login-card .ro-login-save-account {
+  left: 4%;
+  top: 77%;
+  width: auto;
+  height: 19.05%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+}
+
+.ro-login-card .ro-login-save-account:has(input:checked) {
+  background: none;
+}
+
+.ro-login-card .ro-login-save-account input {
+  position: static;
+  width: 15px;
+  height: 15px;
+  opacity: 1;
+  accent-color: #4a6fa5;
+}
+
+.ro-login-card .ro-login-save-account > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  overflow: visible;
+  color: #1f2d3a;
+  font-size: clamp(12px, 2.2vw, 15px);
+  font-weight: 700;
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+}
+
+#loginForm .ro-login-discord,
+#loginForm #loginSubmit.ro-login-connect {
+  top: 76%;
+  height: 21% !important;
+  border-radius: 5px;
+  font-size: clamp(15px, 3vw, 20px) !important;
+  font-weight: 700;
+}
+
+#loginForm .ro-login-discord {
+  left: 44%;
+  width: 30% !important;
+}
+
+#loginForm #loginSubmit.ro-login-connect {
+  left: 76%;
+  width: 20% !important;
+  border: 1px solid rgb(255 255 255 / 70%);
+  background: linear-gradient(#6f9ad6, #3f69a8) !important;
+  color: transparent;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 25%);
+}
+
+#loginForm #loginSubmit.ro-login-connect::after {
+  content: '登入';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(15px, 3vw, 20px);
+  font-weight: 700;
+}
+
+#loginForm #loginSubmit.ro-login-connect:active {
+  background: linear-gradient(#3f69a8, #6f9ad6) !important;
+}
+
+
+/* Text-only glass character select (user decision 2026-09-29): same style as the
+ * login card, one character frame, original-style stat table built in HTML/CSS. */
+.ro-character-select-card {
+  width: min(460px, calc(100vw - 18px));
+  max-width: 460px;
+}
+
+.ro-character-select-card .ro-character-select-stage {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) minmax(0, 0.8fr);
+  grid-auto-rows: auto;
+  gap: 3px 6px;
+  aspect-ratio: auto;
+  padding: 14px 14px 12px;
+  border-radius: 6px;
+  overflow: visible;
+  background: rgb(255 255 255 / 7%);
+  image-rendering: auto;
+}
+
+.ro-character-select-card .ro-character-select-stage::before,
+.ro-character-select-card .ro-character-select-stage::after {
+  display: none;
+}
+
+.ro-character-select-card .ro-character-select-stage > *,
+.ro-character-select-card .ro-select-character-summary > *,
+.ro-character-select-card .ro-select-character-stat-values > * {
+  position: static;
+  width: auto;
+  inset: auto;
+}
+
+.ro-character-select-card .ro-select-character-summary,
+.ro-character-select-card .ro-select-character-stat-values {
+  display: contents;
+}
+
+/* Character frame */
+.ro-character-select-card .character-slots {
+  grid-column: 1;
+  grid-row: 1 / span 7;
+  display: block;
+}
+
+.ro-character-select-card .ro-character-single-slot {
+  position: relative;
+  display: block !important;
+  width: 100%;
+  height: 100%;
+  min-height: 172px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 22%);
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 25%);
+}
+
+.ro-character-select-card .ro-character-single-slot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  width: 76px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(20 30 45 / 22%);
+  transform: translateX(-50%);
+}
+
+.ro-character-select-card .ro-character-single-slot .select-character-paperdoll {
+  position: absolute;
+  left: 50%;
+  bottom: -25px;
+  z-index: 1;
+  transform: translateX(-50%) scale(1.42);
+  transform-origin: 50% 73.5%;
+  pointer-events: none;
+}
+
+/* Original-style stat rows: blue label cell + pale value cell. */
+.ro-character-select-card .ro-select-character-name,
+.ro-character-select-card .ro-select-character-meta,
+.ro-character-select-card .ro-select-character-level,
+.ro-character-select-card .ro-select-character-value,
+.ro-character-select-card .ro-select-character-stat-values b {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 21px;
+  padding: 0;
+  overflow: hidden;
+  background: rgb(232 239 250 / 62%);
+  color: #1f2d3a;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 21px;
+  text-shadow: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ro-character-select-card .ro-select-character-name::before,
+.ro-character-select-card .ro-select-character-meta::before,
+.ro-character-select-card .ro-select-character-level::before,
+.ro-character-select-card .ro-select-character-value::before,
+.ro-character-select-card .ro-select-character-stat-values b::before {
+  padding: 0 5px;
+  background: rgb(176 196 226 / 88%);
+  color: #25406b;
+  font-weight: 700;
+}
+
+.ro-character-select-card .ro-select-character-name { grid-column: 2; grid-row: 1; font-weight: 700; }
+.ro-character-select-card .ro-select-character-meta { grid-column: 2; grid-row: 2; }
+.ro-character-select-card .ro-select-character-level { grid-column: 2; grid-row: 3; }
+.ro-character-select-card .ro-select-character-exp { grid-column: 2; grid-row: 4; }
+.ro-character-select-card .ro-select-character-hp { grid-column: 2; grid-row: 5; }
+.ro-character-select-card .ro-select-character-sp { grid-column: 2; grid-row: 6; }
+.ro-character-select-card .ro-select-character-map { grid-column: 2; grid-row: 7; }
+
+.ro-character-select-card .ro-select-character-name::before { content: 'Name'; }
+.ro-character-select-card .ro-select-character-meta::before { content: 'Job'; }
+.ro-character-select-card .ro-select-character-level::before { content: 'Lv.'; }
+.ro-character-select-card .ro-select-character-exp::before { content: 'EXP'; }
+.ro-character-select-card .ro-select-character-hp::before { content: 'HP'; }
+.ro-character-select-card .ro-select-character-sp::before { content: 'SP'; }
+.ro-character-select-card .ro-select-character-map::before { content: 'MAP'; }
+
+.ro-character-select-card .ro-select-character-stat-values b { grid-column: 3; grid-template-columns: 38px minmax(0, 1fr); }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(1) { grid-row: 1; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(2) { grid-row: 2; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(3) { grid-row: 3; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(4) { grid-row: 4; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(5) { grid-row: 5; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(6) { grid-row: 6; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(1)::before { content: 'STR'; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(2)::before { content: 'AGI'; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(3)::before { content: 'VIT'; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(4)::before { content: 'INT'; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(5)::before { content: 'DEX'; }
+.ro-character-select-card .ro-select-character-stat-values b:nth-child(6)::before { content: 'LUK'; }
+
+.ro-character-select-card .ro-select-character-value,
+.ro-character-select-card .ro-select-character-stat-values b,
+.ro-character-select-card .ro-select-character-name,
+.ro-character-select-card .ro-select-character-meta,
+.ro-character-select-card .ro-select-character-level {
+  padding-right: 4px;
+}
+
+.ro-character-select-card .ro-select-character-name > *,
+.ro-character-select-card .ro-select-character-value > * { min-width: 0; }
+
+/* Job EXP / weight / Zeny line */
+.ro-character-select-card .ro-select-character-supplement {
+  grid-column: 1 / -1;
+  grid-row: 8;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 4px;
+  color: #1f2d3a;
+  font-size: 12px;
+  text-shadow: 0 0 3px rgb(255 255 255 / 95%);
+}
+
+.ro-character-select-card .ro-select-character-supplement b {
+  color: #25406b;
+  font-weight: 700;
+}
+
+/* Actions: same glass buttons as the login card. */
+.ro-character-select-card .character-select-actions {
+  grid-column: 1 / -1;
+  grid-row: 9;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ro-character-select-card .character-select-actions .official-skin-button {
+  width: auto !important;
+  min-width: 96px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 5px !important;
+  background: rgb(255 255 255 / 40%) !important;
+  color: #1f2d3a !important;
+  font-size: 15px !important;
+  font-weight: 700;
+  image-rendering: auto;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 20%);
+}
+
+.ro-character-select-card .character-select-actions #selectEnter {
+  background: linear-gradient(#6f9ad6, #3f69a8) !important;
+  color: #fff !important;
+}
+
+.ro-character-select-card #characterSelectError {
+  grid-column: 1 / -1;
+  grid-row: 10;
+  color: #b01e1e;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 0 3px #fff;
+}
+
+.ro-character-select-card #characterSelectError:empty { display: none; }
+
+@media (max-width: 480px) {
+  .ro-character-select-card .ro-character-select-stage {
+    grid-template-columns: 96px minmax(0, 1fr) minmax(0, 0.85fr);
+    padding: 10px;
+  }
+  .ro-character-select-card .ro-character-single-slot .select-character-paperdoll {
+    bottom: -25px;
+    transform: translateX(-50%) scale(1.42);
+    transform-origin: 50% 73.5%;
+  }
+  .ro-character-select-card .ro-select-character-name,
+  .ro-character-select-card .ro-select-character-meta,
+  .ro-character-select-card .ro-select-character-level,
+  .ro-character-select-card .ro-select-character-value,
+  .ro-character-select-card .ro-select-character-stat-values b {
+    grid-template-columns: 38px minmax(0, 1fr);
+    font-size: 11px;
+  }
+  .ro-character-select-card .ro-select-character-stat-values b { grid-template-columns: 32px minmax(0, 1fr); }
+  .ro-character-select-card .ro-select-character-supplement { flex-wrap: wrap; gap: 4px 10px; }
+}
+
+
+.ro-character-select-card .ro-character-select-stage .ro-character-single-slot {
+  left: auto;
+  top: auto;
+  width: 100%;
+  height: 100%;
+}
+
+.ro-character-select-card .ro-select-character-name::before,
+.ro-character-select-card .ro-select-character-meta::before,
+.ro-character-select-card .ro-select-character-level::before,
+.ro-character-select-card .ro-select-character-value::before,
+.ro-character-select-card .ro-select-character-stat-values b::before {
+  margin-right: 5px;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+@media (max-width: 480px) {
+  .ro-character-select-card .ro-select-character-name::before,
+  .ro-character-select-card .ro-select-character-meta::before,
+  .ro-character-select-card .ro-select-character-level::before,
+  .ro-character-select-card .ro-select-character-value::before,
+  .ro-character-select-card .ro-select-character-stat-values b::before {
+    padding: 0 3px;
+    font-size: 10px;
+  }
+  .ro-character-select-card .ro-select-character-name,
+  .ro-character-select-card .ro-select-character-meta,
+  .ro-character-select-card .ro-select-character-level,
+  .ro-character-select-card .ro-select-character-value {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+}

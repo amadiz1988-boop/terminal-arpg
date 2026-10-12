@@ -6,7 +6,7 @@ import { CONFIG_FORM_SCHEMA, clone, defaultCanonicalConfig } from '../ops/ro-sta
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const reproduceBlur = process.argv.includes('--reproduce-blur');
 const execution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true) };
 const base = defaultCanonicalConfig();
@@ -48,7 +48,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
-  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  browser = await chromium.launch({ channel: process.env.KRM_BROWSER_CHANNEL||'msedge', headless: true });
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     stored = clone(base);
     const mobile = viewport.width === 390;
@@ -56,7 +56,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:' + server.address().port);
-    await page.getByText('設定已讀取', { exact: true }).waitFor();
+    await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
     for (const value of [-1, 0, 1]) {
       const candidate = clone(stored);
       candidate.combat.attack.mode = value;
@@ -79,6 +79,7 @@ try {
     }
     // Even a dispatched DOM event on the output must not change saved state.
     await mode.evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.getByRole('tab', { name: '補給', exact: true }).click();
     const weight = page.locator('[data-config-path="supply.weightTriggerPercent"]');
     await page.evaluate(() => {
       window.settingsEvents = [];
@@ -138,7 +139,8 @@ try {
     expected.supply.weightTriggerPercent = 74;
     assert.deepEqual(stored, expected);
     await page.reload();
-    await page.getByText('設定已讀取', { exact: true }).waitFor();
+    await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
+    await page.getByRole('tab', { name: '補給', exact: true }).click();
     assert.equal(await page.locator('[data-config-path="supply.weightTriggerPercent"]').inputValue(), '74');
     assert.equal(await mode.textContent(), '主動攻擊');
     const saveDirect = async (control, value, verify) => {
@@ -153,7 +155,8 @@ try {
       assert.equal(writes, prior + 1);
       verify();
       await page.reload();
-      await page.getByText('設定已讀取', { exact: true }).waitFor();
+      await page.locator('.config-editor-status').filter({ hasText: /^$/ }).waitFor({ state: 'attached' });
+      await page.getByRole('tab', { name: '補給', exact: true }).click();
       assert.equal(await control.inputValue(), value);
     };
     await saveDirect(weight, '75', () => assert.deepEqual(stored, base));

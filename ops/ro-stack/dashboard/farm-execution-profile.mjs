@@ -3,8 +3,19 @@
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
 import { resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
+import { resolveHuntSafety } from './config-schema.mjs';
+import { huntSafetyCommandEnabled } from './config-capabilities.mjs';
 
-export function resolveFarmExecutionProfile(config, farmPayload) {
+// HUNT_SETTINGS_V3 Native start_farm.huntSafety projection.
+export function huntSafetyPayload(config) {
+  const value = resolveHuntSafety(config);
+  return { butterflyBelowPercent: value.butterflyBelowPercent, mobbedEscapeCount: value.mobbedEscapeCount,
+    mvpAvoid: value.mvpAvoid, buffItems: [...value.buffItems],
+    ...(value.deathGuard ? { deathGuard: { count: value.deathGuard.count,
+      windowMs: value.deathGuard.windowMinutes * 60000 } } : {}) };
+}
+
+export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled() } = {}) {
   const profile = config?.combat?.profile;
   const attackMode = config?.combat?.attack?.mode;
   const attackUseWeapon = config?.combat?.attack?.useWeapon;
@@ -54,5 +65,6 @@ export function resolveFarmExecutionProfile(config, farmPayload) {
     ...(hpPotion.rules.length ? { hpPotionRules: hpPotion.rules } : {}),
     ...(attackSkills.slots.length ? { skillId: attackSkills.slots[0].skillId, attackSkillSlots: attackSkills.slots } : {}),
     ...(selfRecoverySkills.slots.length ? { selfRecoverySkillSlots: selfRecoverySkills.slots } : {}),
+    ...(huntSafety ? { huntSafety: huntSafetyPayload(config) } : {}),
   } };
 }

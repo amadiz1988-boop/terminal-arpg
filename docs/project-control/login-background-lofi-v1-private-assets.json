@@ -1,0 +1,677 @@
+{
+  "record": "LOGIN_BACKGROUND_LOFI_V1_PRIVATE_ASSETS",
+  "file_count": 132,
+  "total_bytes": 8521290,
+  "removed_untracked_backgrounds": {
+    "state": "REMOVED_FROM_PRODUCTION",
+    "git_tracked": false,
+    "loader_reference": "ops/ro-stack/dashboard/app.js setRandomLoginBackground",
+    "files": [
+      "public/ro/client/ui/original/login/t_login.jpg",
+      "public/ro/client/ui/login-background-01.png",
+      "public/ro/client/ui/login-background-02.png"
+    ]
+  },
+  "files": [
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-1-patch.png",
+      "size": 14768,
+      "sha256": "B40A388F7DC393528860B5AEFBC6B8CF3DB74A232BDBEBC05DCEA54F5D3A50E2"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-1.png",
+      "size": 13927,
+      "sha256": "A5501B16BC4247A4F63B3927A3A06B6A634CD8144B7AA758D4A38843CDEADFAD"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-2-patch.png",
+      "size": 9715,
+      "sha256": "362AA313A7282FDA874DD9D85DFAD83F8280CCB69D92071C8396B7D2D331F705"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-2.png",
+      "size": 8713,
+      "sha256": "A25182DFED7869FA3CA7BFC3BBDD73372D1261FD8C71DCC1BC9E8462034BD6D7"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-3-patch.png",
+      "size": 17217,
+      "sha256": "3B05E5E3277F460D76171A5672E47F69E6CFCA661399875E05C2CA1F243A5E6B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall-poring-3.png",
+      "size": 16128,
+      "sha256": "72EADD0C4E5E89CC81F69678845B8BA707B3F5AE63D37056B3C244A73C9374D8"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-tall.webp",
+      "size": 268142,
+      "sha256": "7436A0F1DA0E65F5FA14A7D3774BC900E6EC227EE7D66DACEDB5289F6730BD58"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-1-patch.png",
+      "size": 11748,
+      "sha256": "BE7D8577D6D8B2853B598C944B14CBFD56E5FD827231111A48470060962CF256"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-1.png",
+      "size": 10313,
+      "sha256": "34FD7C5EDEBE95BA8B68AA3A43026EAD262152D78AEF4C3BCC0BDC70102535E8"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-2-patch.png",
+      "size": 13228,
+      "sha256": "B363EA16ACE6EB363222CFDC7BB9DEE7638784D4FF91A7E77DCDE942233E5665"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-2.png",
+      "size": 11876,
+      "sha256": "0F2DD79CF42635D22F6317DB313114A35F705A423DE1747DF58DF3C1FFE66127"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-3-patch.png",
+      "size": 8090,
+      "sha256": "5ECD16D2E49214A4A688A58CD1BB0B56FC2B976A2B6983813EA5A98143EAE362"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide-poring-3.png",
+      "size": 6110,
+      "sha256": "36EBBD35DE4C627C9C493F00C61E3C07B8E9A1CD418183F5BAFE15F70EF4946F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-01-wide.webp",
+      "size": 278586,
+      "sha256": "8A2D84F7C42AE78A56ECE93793EA7ED3308339451196A7E8E0428E10FD23701E"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-1-patch.png",
+      "size": 29450,
+      "sha256": "245D317F0FCB65388F155D225EDB9E198D073D7EA3735DEA6C2096A9619C6A8E"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-1.png",
+      "size": 27629,
+      "sha256": "3BF828CA9897C7FC00B4C70B6FF4043FD2980D9425DCC80BF6748C9BC23EAAD2"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-2-patch.png",
+      "size": 16801,
+      "sha256": "5C8B7AB3BBCD85FCC720D103A23BB6932B995972AC2BF56D2843F4CDB97C8F98"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-2.png",
+      "size": 14570,
+      "sha256": "1397A3A82B7BE86B70BEB8E82A19C69E0EB1792BA6F74542F28C468133C18EEF"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-3-patch.png",
+      "size": 8918,
+      "sha256": "D82A4BA4CC76C7DF82029E385E274F6CB634B35827EA57458B595279661CCBC4"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall-poring-3.png",
+      "size": 6198,
+      "sha256": "E62E4E0262E73E41905F0327DFC0F286B492C31E5E2A3DC8924A4E5CADF86728"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-tall.webp",
+      "size": 361578,
+      "sha256": "0682E9621E5CD0516CF37C52259DC3D4D26ECC896065199FFFA262933991CE1D"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-1-patch.png",
+      "size": 24989,
+      "sha256": "0A77333794736D229A0B708D5241AF867F924F271D5CBCC76E4AC6EBDC48ABCA"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-1.png",
+      "size": 22363,
+      "sha256": "81A0A74FC4C1EAD491D56A2A8A98FACBA6D35C574112C4F3C5DC636FAEDA3F6F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-2-patch.png",
+      "size": 5126,
+      "sha256": "34F7B4EC7C5B3661371A662A15BC9852986E0961B7E544830F3FE2E16E5FC1A7"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-2.png",
+      "size": 2821,
+      "sha256": "12CF4AB6114857A87FF3EE4E3DBE29B2CC35880B6F41BB50219DCFB63C83E800"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-3-patch.png",
+      "size": 7374,
+      "sha256": "76E46EB04CC06F526289B374998510CE10BD51A35FA413678952508141434C3D"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-3.png",
+      "size": 5071,
+      "sha256": "23C048C7A34030ADE7B55F3C2751F32FB152F199E76892ED085ED760B5AED230"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-4-patch.png",
+      "size": 15265,
+      "sha256": "3A3327378FD71E4DA6C7C5D9D8524EC6502D91B9084D7D6234BC1FCE15015897"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide-poring-4.png",
+      "size": 12817,
+      "sha256": "6933F307C6A8C245B887313AF578CF33A2BA517CCFE1FF9F44387E62BB49D41F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-02-wide.webp",
+      "size": 341312,
+      "sha256": "4BA6890E4A0EE88066FACAE0ECD00A35CA6FB0B9DACF02F1BE50105D667FF789"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-1-patch.png",
+      "size": 44650,
+      "sha256": "BF2DE433E6F1DA7C7EA09BF436A70273000E1A6644F5E92CE52133E356AC2C4A"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-1.png",
+      "size": 46912,
+      "sha256": "0DE4B15EB34CD85EDDF78E5369E585F4A433B775195054D855A4D67D3AD1E695"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-2-patch.png",
+      "size": 20992,
+      "sha256": "F2B3A2B71B1ECD381B0E16A5820E02ACA2EB0333EE3D17D121B6DB3D5E774B2D"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-2.png",
+      "size": 20199,
+      "sha256": "B2B9E45C4D249B9DFE4A497604040B109729359855167286F9187DDF2C8BE266"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-3-patch.png",
+      "size": 14171,
+      "sha256": "21FF448420B68FB6F5F41D71E628753F0CFEFBDA05FCAA251985AB8E8AB30ECE"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall-poring-3.png",
+      "size": 14567,
+      "sha256": "A6052C8C73F34DC7174744A3BE8C21E7C61507D256F2DED4EA23865C1AF59A32"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-tall.webp",
+      "size": 329306,
+      "sha256": "B478323538BAC51AF97984120D8EDBECC45A6BD8ACE06FA4310BF609CD4D2138"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-1-patch.png",
+      "size": 42679,
+      "sha256": "7E2BF882D0B74C0384B20B8110A8DA8478764A18817CE95C5286FD5F0B86ED7A"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-1.png",
+      "size": 47015,
+      "sha256": "06D965E52380210BFAA7D28DBB0CA1C6B63321E75EFB391BAD68F7FE8D26D543"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-2-patch.png",
+      "size": 19839,
+      "sha256": "50CC38512BA321DDB2B01C9CB3F106C6CC478423DF9F49CA636CDB53CC81AE19"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-2.png",
+      "size": 18954,
+      "sha256": "1368142BD0C77B1F2ED373675AE4AF1A6B79F0B6ED6DD27EEEB1FD4F2C4392FB"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-3-patch.png",
+      "size": 9988,
+      "sha256": "59A1E6A43769B804EF83C20C0C182039DCB5CC403F4FEDBB526BBA572063DDEA"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide-poring-3.png",
+      "size": 9370,
+      "sha256": "FE3BADECD8A07E3D265F960B47234CA7FE13DB65B69D90E250FA35DC74EC09BC"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-03-wide.webp",
+      "size": 329092,
+      "sha256": "FFABF06E075BEBB7756669497E0F27A5A9AD59D5BF8D859181E31398C63D90AC"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-tall-poring-1-patch.png",
+      "size": 52184,
+      "sha256": "862EBB0772FADD19804B75C90A88518BB2D08D1CAD425DD5E47C6D51A4245D33"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-tall-poring-1.png",
+      "size": 55971,
+      "sha256": "E5E34B8E566B927AF0114E58193E660B074FC9784A1EB92D472685CBB41AC2FE"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-tall-poring-2-patch.png",
+      "size": 12978,
+      "sha256": "26A944ABD38D0E1FA8EFF75D58873ADBF7D94857C76CC55ECC2FE7CAF93D5B9F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-tall-poring-2.png",
+      "size": 11177,
+      "sha256": "B570F3611F426C7525BA7C723D9EF7DC78632711854555234D5DFFA4D257F07E"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-tall.webp",
+      "size": 382194,
+      "sha256": "56A5D70E8A455EEFC9E7D16D4F8A904ED5DBB6C9896039677E5ED167ACF6BD5A"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-wide-poring-1-patch.png",
+      "size": 35228,
+      "sha256": "D6AA6E604A56BD4D4DF5882EAEF656475C5EBE3153E7CE65BB07B51891F50E40"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-wide-poring-1.png",
+      "size": 37462,
+      "sha256": "97B0EC3F41F5BB5339E74787E4C377D9E9EEEEF2952D86077FF338D707C521AD"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-wide-poring-2-patch.png",
+      "size": 9285,
+      "sha256": "89AA32CCEEE3F8DFC316F240EA9FEA34B6CB550EC447D21BAE1D472FDDE553C2"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-wide-poring-2.png",
+      "size": 6909,
+      "sha256": "AEFF9073ADF3CEB333756774CAAAAC3DFB4BEAD60FE7C4E17AB308BF64259BE9"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-04-wide.webp",
+      "size": 361920,
+      "sha256": "7D065C0D233FE29501BD3E130522D1E144FAE1A75BDCDB3656D0D4CF8904AB0F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-tall-poring-1-patch.png",
+      "size": 37725,
+      "sha256": "55C359ED7EB59F830CA1B23D1814DCDF91A0BFEB071844BAE5550C7D901D4459"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-tall-poring-1.png",
+      "size": 39158,
+      "sha256": "8AD1695E332A453322E965CCA3BF0C26874857764445AE3739B0036329E08DC2"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-tall-poring-2-patch.png",
+      "size": 18153,
+      "sha256": "2BB3B15133E1BBDA0E589BB8C1A81E9FD32FC5D2CFBCBBD3D7D6F81BC2603EAF"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-tall-poring-2.png",
+      "size": 17621,
+      "sha256": "5EFEC04D88C0BFADC6ED50F3D89BCE9E7154C4643ABE9BD3D7E67CB15CAE30AA"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-tall.webp",
+      "size": 302990,
+      "sha256": "0119C6631EBB052FB1C511672739E3B22D15ABEA8BDB29C480DE83155F5ACE9B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-wide-poring-1-patch.png",
+      "size": 36342,
+      "sha256": "B4B2D366DF158986AD2DBAE78D97C2B4BE1DCF803EAB110109A77BDA9E992CB5"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-wide-poring-1.png",
+      "size": 39335,
+      "sha256": "FBDA8934FED5C1B824C5340916C00F91B5B7D7D06D816E6C9321C7E61D068FD3"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-wide-poring-2-patch.png",
+      "size": 16720,
+      "sha256": "D422D858EC3384DF2882C82E5AF75139D4E93AC27E2E7237E9727634FD737AD5"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-wide-poring-2.png",
+      "size": 15520,
+      "sha256": "7FFDCD3DC1024DBD515367567B433591FB6066A1A19572AA5174DF8A6283FA86"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-05-wide.webp",
+      "size": 300000,
+      "sha256": "8D59BAE6A8A35B8CFA5E03E310DC564364D2EF0E74785E9BD518922BAF699F54"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-tall-poring-1-patch.png",
+      "size": 11214,
+      "sha256": "41E719FDCBF67C6843E88062648A82CA2FA34AF68942C8B86ECD8411D665FA05"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-tall-poring-1.png",
+      "size": 9090,
+      "sha256": "8A1C95A1F3A772D9414ED723B3369CA2E0BE80F27F8B0CD9DA7250378D20A988"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-tall-poring-2-patch.png",
+      "size": 8339,
+      "sha256": "70BF89C2FBB5A7E8D4E5385B99258D56969E926CEC8EFFF0229B6382DAE563A3"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-tall-poring-2.png",
+      "size": 5708,
+      "sha256": "94F6FB9DD857A048F6B4F0A74FA4652EB4A9B7776604FBF6473FA580AC8F93D6"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-tall.webp",
+      "size": 333380,
+      "sha256": "C29FD1C6F6A0371409691AA7DA358D14CD33626AB8FB78C1ADDB52082E382CBC"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-wide-poring-1-patch.png",
+      "size": 11232,
+      "sha256": "22DB9739BF00A6398895D3D549DAAF5815D4A412E6A85C0751F42F561F81A871"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-wide-poring-1.png",
+      "size": 8340,
+      "sha256": "21143D5AA78F84F10F8AE5327B61E7D73667C6FA1FFC47A364FAFE7ABD8D2E41"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-06-wide.webp",
+      "size": 343426,
+      "sha256": "59A0E0EC7B67062D0FDB1069CCB40F266DC6085D9D8235DD7493A6360AAA7F10"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-tall-poring-1-patch.png",
+      "size": 15671,
+      "sha256": "3FFED4152CCF48A09CF66AF917D6A65283877CB7A97C23F08729404346D12238"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-tall-poring-1.png",
+      "size": 12458,
+      "sha256": "7DC99B4E8BD7F515724DCFF646F352481F41EE901B4906A8C1AD77B77259FA85"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-tall-poring-2-patch.png",
+      "size": 14053,
+      "sha256": "D23650D960FA740A2E271B0774162715B2C516DD470598898A47CB187E52E22B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-tall-poring-2.png",
+      "size": 11026,
+      "sha256": "87DF33BA594D9DF6C129127F2E627CD227455D6316DD12B82B5F91886C0B6F79"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-tall.webp",
+      "size": 298948,
+      "sha256": "E8413AAC977CF2A628CA0FBB01D45D64655D94C2C68A9273E5DFA6E3DC3720E4"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-wide-poring-1-patch.png",
+      "size": 10315,
+      "sha256": "07C5A209CEF25C59FD49920F98117886F073F276B630E20A625FDD6D2717CEED"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-wide-poring-1.png",
+      "size": 7554,
+      "sha256": "02268E47D4D45DADA6A529FD5F5F6929ED0830A112AD8FB456A6ADA4BFBAFD9D"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png",
+      "size": 12530,
+      "sha256": "E5E54B08F9C53C5D988A83E40A5EA9B5BE6D9388912C5D3CB3877E41BEF9D72A"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-wide-poring-2.png",
+      "size": 9525,
+      "sha256": "0956265B7D00CC808859395A65E35814A23D83E1121D43132F7E5F3E9F288D4C"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-07-wide.webp",
+      "size": 313218,
+      "sha256": "060106F542D046DA7CE2A321C75E56B541B2330E350AD7F0B52AEB77D03CAAAC"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-1-patch.png",
+      "size": 6758,
+      "sha256": "CAC936851C458C8499480680327B29A967EF5FC28C7BE4D002AF2511BD91E74F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-1.png",
+      "size": 4961,
+      "sha256": "2AF72E3CA0C4F1DC828A7CBF7CAD307320878C74C362A9B6E3D0C6C0E0F4EF30"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-2-patch.png",
+      "size": 15323,
+      "sha256": "92BB970881641C5AA85B12F7D17712466BE0B15512EBA4E25451E716BDD7555B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-2.png",
+      "size": 13185,
+      "sha256": "158E7D5ABB7F72A0E641173984F27C6F509C99D397F56F46D9CA73E68DDAFD4B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-3-patch.png",
+      "size": 9035,
+      "sha256": "E15CC0591D6BDEFD177F6D0507728E3605226BD365F91B052BD1D454FA74F62B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall-poring-3.png",
+      "size": 5954,
+      "sha256": "AE39683667ED60133683E0ECF5BD498F878034DDFB116B57C1A5E4E468C7F269"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-tall.webp",
+      "size": 337522,
+      "sha256": "85F150F8909FC561F6F15217FD435E2E6E1DCAAC6F670182DF503BDF0AAF8618"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-1-patch.png",
+      "size": 6234,
+      "sha256": "E8463E9EB444B3D417A5A804D9E4894193C4FAB2900413185F8C6312DB70F256"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-1.png",
+      "size": 4351,
+      "sha256": "E68795EA1EEE155E8B8DC84C28747F5825DAEB29511C8DD70EBF035002CD0693"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-2-patch.png",
+      "size": 12180,
+      "sha256": "6CB19C16B9796A24388DC62CABACAD4B484434994CDACCCD742DF367125176AB"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-2.png",
+      "size": 10090,
+      "sha256": "90C914B447131572136A44BFE45D084FAF97EB7C15305236987A57FA1F087B01"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-3-patch.png",
+      "size": 7450,
+      "sha256": "FFA6D9B11446D190E0F37DCBF570249AEDCA5DD2F1DF08006C7EB8C325D327B6"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide-poring-3.png",
+      "size": 5087,
+      "sha256": "849315DDFFD5E92871205B3410CB1CCA1E92EB1CBCA5DEB330B5AE6E61FF8804"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-08-wide.webp",
+      "size": 249982,
+      "sha256": "26DE63BB4F00C5D45883A8FD2AB4C31713ED0C562C458C9D3A30BA1526744E94"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-1-patch.png",
+      "size": 49270,
+      "sha256": "3AE886E1E307F11477DD477C106044F8CB0A04CF64774D0966D1E146CF33A42B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-1.png",
+      "size": 53795,
+      "sha256": "ABE4D2FBD1EEA1505D3C15B755CE901F1530970FCB12B40BD46CFFC7D0D4C133"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-2-patch.png",
+      "size": 21461,
+      "sha256": "EFA5ADC0C1103C6E5E1CD635D0D29C7BEFEC054916547B8E1DCDF4B9E3C4616D"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-2.png",
+      "size": 22011,
+      "sha256": "E1A8B3FB5814FB5B54F5D0628A0C8305E0C74D03BDBFAEB02E19E9D78A55282A"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-3-patch.png",
+      "size": 10727,
+      "sha256": "C3B4D23D972B0B816AC9F731DBDFA1F6500ADC1894DF80441053C8DE7644A9D5"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-3.png",
+      "size": 8653,
+      "sha256": "5147DFFCDEEEA619E4BB6A282A5AD9A1472F1B22932274045C7B676A613B6F2B"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-4-patch.png",
+      "size": 27654,
+      "sha256": "A80D9C51AA7EBAFB40C18AC75BBF9FDD315FA88CFADB8F52BA859D46140A5D89"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-4.png",
+      "size": 28731,
+      "sha256": "CE68C36C8F0AAE350EC259F1F281E9358112D34168958BE9F40A5992FBED03D6"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-5-patch.png",
+      "size": 31473,
+      "sha256": "E002353860BB70FF1727D3A2696A7311498A4A360CEE73577D3EE32300786486"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall-poring-5.png",
+      "size": 38000,
+      "sha256": "1FCD84F1D6D4C9F5426FD521E0C4D33F60700BFC8DDCEBC2B8D0F4275711EF14"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-tall.webp",
+      "size": 342100,
+      "sha256": "146461A82A911179A297E632C2E75BC572F23C47880997042A176A0DBEB06871"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-1-patch.png",
+      "size": 33257,
+      "sha256": "A93F68704A46BC0F4B28CA1EE8AE9C040C4829C94F633E14D691934EE4B03587"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-1.png",
+      "size": 35280,
+      "sha256": "FF9AFB77F43E2CE12D7AD42759C2CE4FB5C3C9CB37CCC744543A5A794B3E0B91"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-2-patch.png",
+      "size": 14992,
+      "sha256": "013184F35118653F7583993195002EE1FBCC251894CF0EF153ACD099EF5F6709"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-2.png",
+      "size": 13359,
+      "sha256": "E134A8119C45D6DD9A49D65A997B9445EB7A97FA305ECA973A45AB04DF31D1AD"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-3-patch.png",
+      "size": 8409,
+      "sha256": "04D334EE87CA54E1573CBABD3B3D5E8F4D61E532815468035AB0252E73D4FAA4"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide-poring-3.png",
+      "size": 6822,
+      "sha256": "CD83F7E31CC7945BC66E9F8A42F3C08CDCB189382C37D139F00790EB8C9DCDAF"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-09-wide.webp",
+      "size": 314418,
+      "sha256": "CD09E828EC8B25BD5DB492AC8CF64262270AA93030EF39DA847430A0FC8565E1"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-1-patch.png",
+      "size": 15338,
+      "sha256": "32B116916202CC39D604CC4184D175C3B62BE033F3D1348B6D1A955035754FC3"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-1.png",
+      "size": 16203,
+      "sha256": "A0D44C45045BF0D7E42C55CD4BCD6B775E710DA7F0E9A5963B3D0361C12D6CA9"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-2-patch.png",
+      "size": 34376,
+      "sha256": "DD5C5D361E5E0EAA9ABFE52E02FC8E380C7C24187298EC6D19CBAFB06C713551"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-2.png",
+      "size": 33156,
+      "sha256": "291A456CAB433D6A781FE614CD0FBF784076905CA5D38A73B78C637DA3340750"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-3-patch.png",
+      "size": 11126,
+      "sha256": "1D2C42DF9D92D18DB59B8BAAF8F85C8CD7B17092F6ACFA792EACD42700695CF8"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-3.png",
+      "size": 7791,
+      "sha256": "1FEED1B1DDF4D719E1E66B1B6CBB3731C9FAAF644C6BDA0A9A63642EE8F60BBD"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-4-patch.png",
+      "size": 15059,
+      "sha256": "BB7AC3E501CA58F1BD144DB1AA345B8429D6E4B14A2192E7386EE1EE8EF96B37"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall-poring-4.png",
+      "size": 13693,
+      "sha256": "D3C512F301F857AA2978B8096EEBD284816B7F5B299872038F4AFA5F6B1ECBB6"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-tall.webp",
+      "size": 379894,
+      "sha256": "8959842F012C1B9E8E0CDF10BACFE111A377A586587AA36DE9296126F1F03A6C"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-1-patch.png",
+      "size": 10687,
+      "sha256": "7BA08B2F5D95B23236547441C5F21876982BE34E0BEFAF897CC5F6C8ADFE6628"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-1.png",
+      "size": 11476,
+      "sha256": "F2CE2E02A4843AF78AE8A5C16D371C650A4B6FD45074B7CE196EE521CD5F39C1"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-2-patch.png",
+      "size": 15422,
+      "sha256": "2C49D135E8D8D18BDA612C0B612AECAF80329BCA1BEB2C772BD533BCB5253A0F"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-2.png",
+      "size": 14536,
+      "sha256": "1C501F426A67A0C912504D8D68969686D976B9DB4EDB67285687350430572166"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-3-patch.png",
+      "size": 8649,
+      "sha256": "AC562CAC9D621E5F045AB0DDAEE0DCA165567DEADD06DC607718FA2AC9C6A990"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-3.png",
+      "size": 5791,
+      "sha256": "15A976FCF0A723464433CC56BD5B8DE5392BC66A7B696B574B488D1F40BD34D2"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-4-patch.png",
+      "size": 12954,
+      "sha256": "04E3F074D7F12A30FFEAE7346BD188FE605B3C21D2E73AF3DD5C157EC087FED7"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide-poring-4.png",
+      "size": 11513,
+      "sha256": "F24040AD1EB2435C42AE2D2FAFCADFEE40587D1B2AAEC17AE35887B370AE08BD"
+    },
+    {
+      "path": "public/ro/client/ui/login-background-lofi-10-wide.webp",
+      "size": 371626,
+      "sha256": "4CF9E26554435875234F124CA0BBDAA392B23A11CD272656E2F2E0E8956C7BEE"
+    }
+  ]
+}

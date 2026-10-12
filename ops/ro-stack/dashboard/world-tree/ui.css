@@ -1,0 +1,25 @@
+/* CI-824-TW World Tree shared service window; reuses town-service window chrome. */
+.world-tree-window { max-width: 520px; }
+.world-tree-content { padding: 8px 10px 0; display: grid; gap: 6px; }
+.world-tree-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; }
+.world-tree-fee { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.world-tree-submit, .world-tree-acknowledge { min-height: 36px; min-width: 88px; }
+.world-tree-result { display: grid; place-items: center; min-height: 24px; padding: 0 10px; }
+.world-tree-result-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.world-tree-reveal { position: relative; width: min(220px, 70vw); height: 120px; border: 0; border-radius: 8px; cursor: pointer;
+  background: radial-gradient(circle at 50% 45%, #fff6d0 0%, #c9a35a 35%, #3a2a12 75%); overflow: hidden; }
+.world-tree-reveal-glow { position: absolute; inset: 20%; border-radius: 50%; background: #fffbe6; opacity: .7;
+  animation: world-tree-reveal-pulse .9s ease-in-out infinite alternate; }
+.world-tree-reveal-hint { position: absolute; left: 0; right: 0; bottom: 8px; color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; }
+@keyframes world-tree-reveal-pulse { from { transform: scale(.7); opacity: .4; } to { transform: scale(1.15); opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .world-tree-reveal-glow { animation: none; } }
+.world-tree-exchange { display: grid; gap: 6px; font-size: 13px; }
+.world-tree-exchange-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+/* The shared quantity dialog is a single row; World Tree confirm stacks summary, fee and rule. */
+.world-tree-scene .town-service-quantity-window { max-width: min(420px, calc(100vw - 24px)); }
+.world-tree-scene .town-service-quantity-body { flex-direction: column; align-items: stretch; }
+.world-tree-scene .town-service-quantity-body p { margin: 0; }
+@media (max-width: 480px) {
+  .world-tree-footer { flex-direction: column; align-items: stretch; }
+  .world-tree-submit { width: 100%; }
+}

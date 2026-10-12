@@ -1,0 +1,14 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "kafra",
+  "wiring": "LEGACY_MANUAL",
+  "environment": "PRODUCTION",
+  "npcId": "#G8L_HubStorage",
+  "displayName": null,
+  "title": "倉庫",
+  "order": 30,
+  "sprite": "112",
+  "position": {"x": 19, "y": 24, "approachX": 19, "approachY": 23},
+  "open": "ENABLED",
+  "fee": {"status": "EXTERNAL", "ref": "npc:F_KafStor fee 40 Zeny"}
+}

@@ -581,6 +581,7 @@ function Start-Stack {
       $previousAgentServiceEnabled = $env:PERSISTENT_AGENT_SERVICE_ENABLED
       $previousAgentServiceMaps = $env:PERSISTENT_AGENT_SERVICE_MAPS
       $previousAgentServiceNpcs = $env:PERSISTENT_AGENT_SERVICE_NPCS
+      $previousAgentRefineNpcs = $env:PERSISTENT_AGENT_REFINE_NPCS
       $previousAgentServiceItems = $env:PERSISTENT_AGENT_SERVICE_ITEMS
       $previousAgentServiceDestinations = $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS
       $previousAgentServiceTimeout = $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS
@@ -640,6 +641,7 @@ function Start-Stack {
         $env:PERSISTENT_AGENT_SERVICE_ENABLED = if ($config.PersistentAgentServiceEnabled) { '1' } else { '0' }
         $env:PERSISTENT_AGENT_SERVICE_MAPS = (@($config.PersistentAgentServiceMapAllowlist) -join ',')
         $env:PERSISTENT_AGENT_SERVICE_NPCS = (@($config.PersistentAgentServiceNpcAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_REFINE_NPCS = (@($config.PersistentAgentRefineNpcAllowlist) -join ',')
         $env:PERSISTENT_AGENT_SERVICE_ITEMS = (@($config.PersistentAgentServiceItemAllowlist) -join ',')
         $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS = (@($config.PersistentAgentServiceDestinationAllowlist) -join ',')
         $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS = [string]$config.PersistentAgentServiceTimeoutMilliseconds
@@ -704,6 +706,7 @@ function Start-Stack {
           if ($null -eq $previousAgentServiceEnabled) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_ENABLED = $previousAgentServiceEnabled }
           if ($null -eq $previousAgentServiceMaps) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_MAPS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_MAPS = $previousAgentServiceMaps }
           if ($null -eq $previousAgentServiceNpcs) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_NPCS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_NPCS = $previousAgentServiceNpcs }
+          if ($null -eq $previousAgentRefineNpcs) { Remove-Item Env:PERSISTENT_AGENT_REFINE_NPCS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_REFINE_NPCS = $previousAgentRefineNpcs }
           if ($null -eq $previousAgentServiceItems) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_ITEMS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_ITEMS = $previousAgentServiceItems }
           if ($null -eq $previousAgentServiceDestinations) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_DESTINATIONS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_DESTINATIONS = $previousAgentServiceDestinations }
           if ($null -eq $previousAgentServiceTimeout) { Remove-Item Env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVICE_TIMEOUT_MS = $previousAgentServiceTimeout }

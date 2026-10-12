@@ -79,10 +79,10 @@ assert.match(switchSource, /kind === 'farm' && currentMap === mapId[\s\S]*?cost:
 const admittedSelection = switchSource.slice(switchSource.indexOf('relocationRequests.add(charId)'));
 assert.ok(admittedSelection.indexOf("kind === 'farm' && currentMap === mapId") <
   admittedSelection.indexOf('readFarmMapSupplyPreflight(account, controller)'));
-assert.match(switchSource, /if \(nativeSupplyPolicyCommandEnabled && kind === 'farm'\) \{\s*const preflight/);
+assert.match(switchSource, /if \(nativeSupplyPolicyCommandEnabled && kind === 'farm'\) \{\s*controller = await ensureIdleFarmSupplyPolicy\(account, controller\);\s*const preflight/);
 assert.match(switchSource, /nativeSupplyPolicyCommandEnabled && kind === 'farm'\s*\? \{ nextFarmMap: mapId \} : null/);
-assert.match(dashboard, /if \(farmRules\.supplyPolicy\.enabled\) \{[\s\S]*?Object\.assign\(farmRules, services\)/);
-assert.match(dashboard, /if \(!nativeSupplyPolicyCommandEnabled \|\| !farmRules\.supplyPolicy\.enabled\) \{[\s\S]*?farmRules\.supplyServiceRoute = route/);
+assert.match(dashboard, /const services = await nativeSupplyServicePlan\(account\);\s*Object\.assign\(farmRules, services\)/);
+assert.match(dashboard, /farmRules\.supplyServiceRoute = services\.shopServiceRoute/);
 assert.ok(dashboard.includes("pending.stage === 'WAIT_PREPARED_FARM'"));
 assert.ok(dashboard.includes("'SUPPLY_SERVICE_UNAVAILABLE'"));
 assert.ok(dashboard.includes('attempts: Math.min(3'));

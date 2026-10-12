@@ -8,15 +8,28 @@
     "NATIVE_RECEIVE",
     "RATHENA_AUTHORITY",
     "RECONCILE",
-    "DATA_INDEX"
+    "DATA_INDEX",
+    "API",
+    "AUTH",
+    "COMMAND_DISPATCH",
+    "NATIVE_ACCEPT",
+    "BROWSER"
   ],
   "tools": [
     {
       "id": "hunt-recovery-scoped-build-v1",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["Exact e783 five-file delta against accepted b5fb", "Existing scoped profile routing and retained config/baseline", "New map artifact and compiler include trace binding", "Retained library/source/SDK hash rejection", "PDB header length and original successful attempt continuation with distinct producer/verifier provenance"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact e783 five-file delta against accepted b5fb",
+        "Existing scoped profile routing and retained config/baseline",
+        "New map artifact and compiler include trace binding",
+        "Retained library/source/SDK hash rejection",
+        "PDB header length and original successful attempt continuation with distinct producer/verifier provenance"
+      ],
       "command": "node --test --test-name-pattern=\"PDB|Postbuild\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
       "limits": "Current affected tests cover actual-header bytes and synthetic original-attempt rejection without compiling or cleanup. Earlier seven contract/reference tests are retained. Read-only --inspect-postbuild verifies the exact original successful MSBuild attempt, eight pinned references, source/inputs/traces/artifacts and both tool identities; it writes no receipt. Only HUNT uses published --resume-postbuild for exact cleanup and receipt, then import. No new build, runtime, DB, deployment or Browser proof."
@@ -41,8 +54,17 @@
       "id": "g138-existing-build-import-v1",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["G138 existing-build exact scoped profile", "F682 and exact B5FB map with retained 6e829 char/libs split roots", "B5FB immutable F682 plan and actual map63 output argv", "Original 22/89 source identities and dc91 eight-row rollback", "Composite receipt, artifact and reuse-input rejection", "Final test checkout historical exception and current source hash rejection"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "G138 existing-build exact scoped profile",
+        "F682 and exact B5FB map with retained 6e829 char/libs split roots",
+        "B5FB immutable F682 plan and actual map63 output argv",
+        "Original 22/89 source identities and dc91 eight-row rollback",
+        "Composite receipt, artifact and reuse-input rejection",
+        "Final test checkout historical exception and current source hash rejection"
+      ],
       "command": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
       "test": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
       "limits": "Current affected run executes the actual historical checkout clause and current 72-ref hash clause with one 3-byte file, then cleans only its own temp. Repeated synthetic references prove the component guard, not actual Native source coverage. Earlier accepted 131 checks and original 22/89 source proof are retained without rerun. Original G138 and F682 profiles keep their historical test hash checks. No full private-receipt import, binary execution, Native build, DB, Browser, runtime, release admission or Production proof. This candidate registry entry is not adoption into frozen T/W or shared canonical C."
@@ -232,7 +254,8 @@
       "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL|G106 postapply\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs; node --test --test-name-pattern=\"G106\" ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs",
       "directAuctionTest": "node --test --test-concurrency=1 --test-name-pattern=auction ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-hub-package.mjs",
-      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs", "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
+      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
       "directCurrentV2AbortTest": "node --test --test-concurrency=1 --test-name-pattern=\"Current V2 published abort guard\" ops/ro-stack/tests/test-krm-abort.mjs",
       "directCurrentV2AbortProof": "KRM_CURRENT_V2_ABORT_PROOF=<exact authorized proof output> node --test --test-concurrency=1 --test-name-pattern=\"Current V2 isolated rollback proof\" ops/ro-stack/tests/test-krm-abort.mjs; actual V2 reverse fixture and file restore with isolated Native/SQL/Git facts, current workline assigned before producer binding; no live authority or Production proof",
       "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
@@ -322,7 +345,9 @@
       "id": "hunt-config-hub",
       "status": "READY",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
-      "layers": ["DEPLOYMENT"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
       "covers": [
         "HUNT single-key APPLY using the existing flag primitive; exact ten-row baseline retains all eight Hub targets",
         "Configuration apply skips nine unchanged files; exact absent-key rollback bytes survive an interrupted write",
@@ -331,18 +356,29 @@
       "command": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "test": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY|WebHuntSafetyEnabled|precheck selects unchanged\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "limits": "Config/source components and tiny isolated fixtures only. No runtime, SQL, live activation or Browser proof. Final Native B1 candidate, binary/config rollback, Dashboard restart and native failed-closure require their own exact acceptance.",
-      "gapIds": ["GAP-G124-HUNT-CONFIG-HUB"]
+      "gapIds": [
+        "GAP-G124-HUNT-CONFIG-HUB"
+      ]
     },
     {
       "id": "hunt-native-abort-closure",
       "status": "READY",
       "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["HUNT Native APPLY successful abort only; latest accepted product retained", "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification", "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle", "HUNT producer overlay preimage hash representation; test-krm-overlay-preimage-case.mjs and actual readonly f26/f29 predecessor replay"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "HUNT Native APPLY successful abort only; latest accepted product retained",
+        "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification",
+        "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle",
+        "HUNT producer overlay preimage hash representation; test-krm-overlay-preimage-case.mjs and actual readonly f26/f29 predecessor replay"
+      ],
       "command": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "test": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "limits": "Actual PS1 file operations with isolated Native/SQL runtime facts. Live final candidate, rejected or incomplete abort recovery and Browser acceptance are not proven.",
-      "gapIds": ["GAP-G124-NATIVE-ABORT-CLOSURE"]
+      "gapIds": [
+        "GAP-G124-NATIVE-ABORT-CLOSURE"
+      ]
     },
     {
       "id": "g126-web-source-policy",
@@ -381,8 +417,14 @@
       "id": "hunt-b1-build-consumer",
       "status": "READY",
       "path": "ops/ro-stack/krm-scoped-native-build.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["Corrected B1 runtime-only map build imports actual accepted c17 baseline char/login and five configs", "Distinct baseline and direct parent with two exact tested patches, seven extracted functions, five test inputs, build log and artifact hashes", "Separates accepted 8 effect-source and 40 oracle-selector checks from unexecuted historical suites"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Corrected B1 runtime-only map build imports actual accepted c17 baseline char/login and five configs",
+        "Distinct baseline and direct parent with two exact tested patches, seven extracted functions, five test inputs, build log and artifact hashes",
+        "Separates accepted 8 effect-source and 40 oracle-selector checks from unexecuted historical suites"
+      ],
       "command": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
       "limits": "Metadata and identity checks only. Corrected813a actual importer and rejection cases verified; old1e40 candidate rejected. Final release still requires exact producer/source authority binding. No rebuild or live mutation."
@@ -391,8 +433,13 @@
       "id": "hunt-farm-restore-build-consumer",
       "status": "READY",
       "path": "ops/ro-stack/krm-scoped-native-build.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["813a actual applied baseline through two accepted patches to exact HUNT FarmRestore source; map-only existing build import with retained char/login and five config/data files", "Exact patch text, actual source inputs, binary and PDB, raw build logs, capacity guard and reused component-test source binding"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "813a actual applied baseline through two accepted patches to exact HUNT FarmRestore source; map-only existing build import with retained char/login and five config/data files",
+        "Exact patch text, actual source inputs, binary and PDB, raw build logs, capacity guard and reused component-test source binding"
+      ],
       "command": "node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
       "test": "KRM_FARM_RESTORE_INPUT=<hash-bound-input> node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
       "limits": "Import-only source and artifact verification. No compilation, binary copying or runtime launch; reused SQL/effect doubles do not prove live restart or gameplay. Actual import cases require the explicit input environment variable."
@@ -474,6 +521,284 @@
       "command": "node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
       "test": "APP_ICON_SOURCE_ROOT=<exact-source-root> node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
       "limits": "Source component checks only. Proposal exercised with explicit loader against frozen T; not adopted tool, release, publication, anonymous resource, Browser or real phone acceptance."
+    },
+    {
+      "id": "hunt-live-weight-projection",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/test-hunt-live-weight-projection.mjs",
+      "layers": [
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "Native live-status weight SELECT/parser/view/snapshot to Player inventory projection"
+      ],
+      "command": "node scripts/test-hunt-live-weight-projection.mjs",
+      "limits": "Actual Dashboard functions with isolated SQL/controller doubles. Source regression only; no SQL, service or Player mutation. Browser verification follows admitted deployment.",
+      "gapIds": [
+        "GAP-HUNT-LIVE-WEIGHT-PROJECTION"
+      ]
+    },
+    {
+      "id": "hunt-r2-b1-total-source-repro",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/visualizations/2026/10/07/01a1166b-d3f9-7210-af5d-893ef57d6ba1/hunt-r2-readiness-20261009/b1-total-repro.cpp",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "exact c17 combined healing stock source-component mismatch"
+      ],
+      "command": "cmd /c build-b1-repro.cmd in hunt-r2-readiness-20261009",
+      "limits": "Candidate evidence only. Includes exact c17 header and invokes actual helper. No full Native build, Production mutation or live gameplay claim. Original Native owner handles the fix.",
+      "gapIds": [
+        "GAP-HUNT-R2-B1-TOTAL-SOURCE"
+      ]
+    },
+    {
+      "id": "card-synthesis-contract-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT"
+      ],
+      "covers": [
+        "card-synthesis-actual-server-helper-payload",
+        "card-synthesis-native-contract-shape",
+        "card-synthesis-required-batch-bounds"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Candidate-only entries require semantic append/repointing at shared adoption.",
+      "gapIds": [
+        "GAP-G108-CARD-HELPER-CONTRACT"
+      ]
+    },
+    {
+      "id": "card-synthesis-native-source-guard-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "RECONCILE"
+      ],
+      "covers": [
+        "card-synthesis-unknown-result-routing",
+        "card-synthesis-no-clean-rejection-after-draw"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "Existing source guard at Native57a505e5df6ea8ad85b2fc92c14cb066fd3533e9, LF SHA2560087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337. Wrapper verifies guard/config/PA source pins before invocation. Static source guard only; no Native build/execution or durable exactly-once proof. Shared admission remains pending.",
+      "gapIds": [
+        "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
+      ]
+    },
+    {
+      "id": "g104-card-feedback-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/diagnose-card-synthesis-feedback.mjs",
+      "layers": [
+        "COMMAND_DISPATCH"
+      ],
+      "covers": [
+        "fresh-read-first-feedback",
+        "pending-command-preservation"
+      ],
+      "command": "node scripts/diagnose-card-synthesis-feedback.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-kafra-request-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-kafra-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "pending-projection-amplification",
+        "rapid-click-single-post",
+        "authoritative-dual-readback",
+        "terminal-rejection-not-masked-by-snapshot-reason"
+      ],
+      "command": "node --test scripts/test-kafra-web.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-card-browser-feedback",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/card-synthesis-browser-fixture.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "feedback-dom-timing",
+        "confirmed-reel-dom-timing",
+        "click-to-visible-loading-shell",
+        "fresh-post-command-readback-timeline",
+        "reel-after-confirmation"
+      ],
+      "command": "CARD_SYNTHESIS_FEEDBACK_AUDIT_MS=800 node scripts/card-synthesis-browser-fixture.mjs",
+      "limits": "Own candidate only; isolated injected-cost or Browser fixture. No real authority, Production/public, cold/warm or percentile proof. Preserve existing canonical trace tools; semantic append at adoption.",
+      "gapIds": [
+        "GAP-G104-SERVICE-FEEDBACK-COST"
+      ]
+    },
+    {
+      "id": "g104-merchant-entry-request-cost",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-merchant-web.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "verified-entry-no-duplicate-catalog-get",
+        "pending-original-command-reconciliation",
+        "ordinary-reload-refresh"
+      ],
+      "command": "node --test scripts/test-merchant-web.mjs scripts/test-merchant-service-identity.mjs",
+      "limits": "Candidate source tests only; request count 1 to 0 on already verified service-entry mount. No first-visible or live timing improvement claim; polling and receipt/revision/generation/Zeny gates unchanged. Semantic append only on shared adoption.",
+      "gapIds": [
+        "GAP-G104-MERCHANT-ENTRY-REQUEST"
+      ]
+    },
+    {
+      "id": "g106-master-volume-preferences",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-master-volume-preferences.mjs",
+      "layers": [
+        "API",
+        "RECONCILE"
+      ],
+      "covers": [
+        "master-volume-account-isolation",
+        "preference-default-clamp-omission"
+      ],
+      "command": "node scripts/test-master-volume-preferences.mjs",
+      "test": "Source VM or real headless Edge with isolated transports; evidence in G106 report",
+      "limits": "No Production, real database, Native, or player acceptance",
+      "gapIds": [
+        "GAP-G106-PRESENTATION-AUDIO"
+      ]
+    },
+    {
+      "id": "g106-presentation-isolated-browser",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-g106-presentation-browser.mjs",
+      "layers": [
+        "BROWSER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "service-media-mute-gain",
+        "job-film-account-reload",
+        "card-loading-reels",
+        "inventory-categories-rows"
+      ],
+      "command": "node scripts/test-g106-presentation-browser.mjs",
+      "test": "Source VM or real headless Edge with isolated transports; evidence in G106 report",
+      "limits": "No Production, real database, Native, or player acceptance",
+      "gapIds": [
+        "GAP-G106-PRESENTATION-AUDIO"
+      ]
+    },
+    {
+      "id": "hunt-r2-native-observer",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/hunt-r2-native-observer.mjs",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "HUNT R2/A3 fresh actor-scoped Native evidence",
+        "life-ledger-excluded TEST_PLAYER diagnostics"
+      ],
+      "command": "node scripts/hunt-r2-native-observer.mjs begin --char 150105 --output <capture.json>; node scripts/hunt-r2-native-observer.mjs collect --capture <capture.json> --output <observation.json>",
+      "test": "node scripts/test-hunt-r2-native-observer.mjs",
+      "limits": "Read-only canonical log discovery via native-combat-observer. At most 1 MiB per window; never dispatches gameplay or infers PASS. Pair Native lines with authenticated command/config/inventory/HP/map/status readback and Browser acceptance.",
+      "gapIds": [
+        "GAP-HUNT-R2-NATIVE-OBSERVATION"
+      ]
+    },
+    {
+      "id": "g128-web-auth-source-v1",
+      "status": "READY",
+      "path": "scripts/test-web-auth-session.mjs",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "covers": [
+        "inactive-account-session-query",
+        "session-cache-60-second-cap",
+        "support-session-fields-expiry-use",
+        "presence-first-observation",
+        "login-request-gate-before-password-failure-count"
+      ],
+      "command": "node --test scripts/test-web-auth-session.mjs",
+      "test": "node --test scripts/test-web-auth-throttle.mjs",
+      "limits": "Accepted source 08aad95969ff7468c2a2a4c86332c9a35331788e, preserved in published 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test 030817c430ffed2b2ad227dbe53109eafe588b55; module cfbbefcb7eef567b255cfe68d267261a4f6b5c26; throttle f01562717e8c99ff7a293d546d646d2223ef59fe; support c7590aadbd5a2a1648cbfa76141a433a4b5152d9. Injected clock/SQL/cache/callbacks only; dashboard adapter is statically reviewed, not exercised. No DB, service, Browser, live or Production proof. Existing results reused only while exact sources and direct dependencies remain unchanged. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only.",
+      "gapIds": [
+        "GAP-G128-LOGIN-SESSION-SOURCE"
+      ]
+    },
+    {
+      "id": "g131-account-admission-source-v1",
+      "status": "READY",
+      "path": "scripts/test-account-admission.mjs",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "covers": [
+        "single-source-overlap-rejection",
+        "global-serial-order-preserved",
+        "12-admitted-cap",
+        "task-finally-source-release"
+      ],
+      "command": "node --test scripts/test-account-admission.mjs",
+      "test": "node --test scripts/test-account-admission.mjs",
+      "limits": "Accepted source c13a9428c2d84393d0b8ad0e59b6ff0386c50369, preserved in published 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test 5d3083eb0a4e46cd1d4a6e75762683ffc9b43602; module 800d6ac877fb9f7923bb6f6e0436fa0d857da47a. In-memory admission gate only. Trusted source is supplied by dashboard caller; shared-IP overlap is subject to the same gate. No distributed attack resistance, latency, DB, Browser, live or Production proof. Password migration remains deferred. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only."
+    },
+    {
+      "id": "g130-http-error-status-source-v1",
+      "status": "READY",
+      "path": "scripts/test-http-error-status.mjs",
+      "layers": [
+        "API"
+      ],
+      "covers": [
+        "explicit-400-599-precedence",
+        "six-known-disconnect-codes-503",
+        "type-reference-errors-500",
+        "legacy-validation-default-preserved"
+      ],
+      "command": "node --test scripts/test-http-error-status.mjs",
+      "test": "node --test scripts/test-http-error-status.mjs",
+      "limits": "Accepted source 35ea29a1bdb507ca931ae4e6b6daf8e45bff2bb6. Git blobs: test e9a753ccd4d4ced788bd5d9b2d944bf9d97a225a; module 8b7028f8354463fbdb851132e3f962563db9228b. Pure helper only; outer dashboard catch wiring is statically reviewed. No real database disconnect, HTTP transport, public error-message rendering, Browser, live or Production proof. Preserved unchanged in composite 7343a29817a389bd08a0c3d5cc2357322b153d3c; candidate registration only."
+    },
+    {
+      "id": "g126-log-realapp-browser",
+      "status": "PARTIAL",
+      "path": "C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010/scripts/test-g126-log-browser.mjs",
+      "layers": [
+        "BROWSER"
+      ],
+      "covers": [
+        "Pinned8d1bf synthetic HTTP login/select/entry/LOG formal runner: source, parser and hashes verified; original594d assertions preserved. Current Browser observations NOT_RUN."
+      ],
+      "command": "node scripts/test-g126-log-browser.mjs --source 8d1bf388943d1a74f1850b8575a76c6c8ad6c562 --fallback-asset C:/Users/Administrator/.codex/artifacts/ci824-krm-final-assets-v1.2.0/package/assets/public/ro/client/paperdoll/novice-male.png --output C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/g126-source-browser/formal8d1bf",
+      "limits": "REAL_APP_ISOLATED_SYNTHETIC_HTTP only. Candidate runner12eb2ead source-ready; current8d1bf Browser NOT_RUN, historical594d evidence retained separately. Pending-character SOURCE_ONLY; Production/live audio/physical phone NOT_RUN. Cwd=C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010; child PLAYWRIGHT_MODULE=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright; GIT_OPTIONAL_LOCKS=0; GIT_NO_LAZY_FETCH=1. Output path is proposed/uncreated; registry grants no execution or output reservation.",
+      "gapIds": []
     }
   ],
   "gaps": [
@@ -494,7 +819,9 @@
       "owner": "G124",
       "capability": "Exact f34 source-only rollback and failed closure with unchanged producer and runtime-verified receipt",
       "requiredTool": "Reuse canonical postapply closure and composite predecessor",
-      "closedBy": ["krm-composite-predecessor-current-v2"],
+      "closedBy": [
+        "krm-composite-predecessor-current-v2"
+      ],
       "note": "Source and isolated tests only; publication and live rollback/closure require separate PC adoption."
     },
     {
@@ -512,9 +839,13 @@
       "status": "CLOSED",
       "owner": "G8L-124",
       "capability": "Close a successful HUNT Native APPLY abort with retained latest product, controlled restart evidence and resumable metadata CAS",
-      "layers": ["DEPLOYMENT"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
       "requiredTool": "hunt-native-abort-closure",
-      "closedBy": ["hunt-native-abort-closure"],
+      "closedBy": [
+        "hunt-native-abort-closure"
+      ],
       "note": "Source and isolated successful-abort closure only; complete release and live proof remain HUNT-owned."
     },
     {
@@ -522,9 +853,13 @@
       "status": "CLOSED",
       "owner": "G8L-124",
       "capability": "Existing HUNT single-key configuration primitive with retained Hub rows and exact failed-control producer binding",
-      "layers": ["DEPLOYMENT"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
       "requiredTool": "hunt-config-hub",
-      "closedBy": ["hunt-config-hub"],
+      "closedBy": [
+        "hunt-config-hub"
+      ],
       "note": "Shared source component only; complete Native APPLY release and recovery/closure remain separate pending exact B1 candidate."
     },
     {
@@ -628,6 +963,120 @@
       "closedBy": [
         "g106-dashboard-service-recovery"
       ]
+    },
+    {
+      "id": "GAP-HUNT-LIVE-WEIGHT-PROJECTION",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Trace Native weight read model through actual Player API projection functions",
+      "requiredTool": "Bounded source-function regression over existing Dashboard pipeline",
+      "closedBy": [
+        "hunt-live-weight-projection"
+      ],
+      "resolutionScope": "SOURCE_DIAGNOSTIC_ONLY; deployment and Browser acceptance pending"
+    },
+    {
+      "id": "GAP-HUNT-R2-B1-TOTAL-SOURCE",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Reproduce omitted healing stock when no purchase target exists",
+      "requiredTool": "Minimal source-component probe using exact deployed Native helper and actual Web default policy",
+      "closedBy": [
+        "hunt-r2-b1-total-source-repro"
+      ],
+      "resolutionScope": "DIAGNOSTIC_ONLY; gameplay defect OPEN with original Native owner"
+    },
+    {
+      "id": "GAP-G108-CARD-HELPER-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Actual card server helper-built payload source diagnostic",
+      "requiredTool": "Thin source-only wrapper over pinned server branch and existing fixtures",
+      "closedBy": [
+        "card-synthesis-contract-source-v1"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G108-CARD-NATIVE-SOURCE-GUARD",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Candidate registration of inherited Native card source guard",
+      "requiredTool": "Register existing pinned source guard; shared registry adoption pending",
+      "closedBy": [
+        "card-synthesis-native-source-guard-v1"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G104-SERVICE-FEEDBACK-COST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded card first-feedback and Kafra pending projection request cost",
+      "requiredTool": "Extend existing controller tests and isolated Browser fixture",
+      "closedBy": [
+        "g104-card-feedback-cost",
+        "g104-kafra-request-cost",
+        "g104-card-browser-feedback"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY; live correlation remains unmeasured"
+    },
+    {
+      "id": "GAP-G104-MERCHANT-ENTRY-REQUEST",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "Bounded merchant entry duplicate catalog request diagnosis",
+      "requiredTool": "Existing controller tests extended with request count and pending readback checks",
+      "closedBy": [
+        "g104-merchant-entry-request-cost"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-G106-PRESENTATION-AUDIO",
+      "status": "CLOSED",
+      "owner": "G106_PRESENTATION_INTEGRATION_20261007",
+      "capability": "Account master volume and selected service presentation regression",
+      "requiredTool": "Extend existing browser fixtures and run actual preference functions against isolated SQL adapter",
+      "closedBy": [
+        "g106-master-volume-preferences",
+        "g106-presentation-isolated-browser"
+      ],
+      "resolutionScope": "OWN_CANDIDATE_ONLY"
+    },
+    {
+      "id": "GAP-HUNT-R2-NATIVE-OBSERVATION",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Fresh actor-scoped Native evidence for HUNT R2/A3 when TEST_PLAYER is life-ledger excluded",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "requiredTool": "Reuse native-combat-observer canonical log discovery; bounded read-only byte-window capture. No gameplay PASS from log capture alone.",
+      "closedBy": [
+        "hunt-r2-native-observer"
+      ]
+    },
+    {
+      "id": "GAP-G128-LOGIN-SESSION-SOURCE",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Registered existing direct source tests for login failure gating and session lookup/cache semantics",
+      "layers": [
+        "AUTH",
+        "API"
+      ],
+      "requiredTool": "Existing scripts/test-web-auth-session.mjs plus scripts/test-web-auth-throttle.mjs; static dashboard adapter review",
+      "closedBy": [
+        "g128-web-auth-source-v1"
+      ],
+      "resolutionScope": "SOURCE_TEST_REGISTRATION_ONLY",
+      "note": "Registration closure only. No DB, Browser, live, deployment or feature completion. Historical GAP_ROUTED report remains historical; do not rewrite its receipt."
     }
-  ]
+  ],
+  "registrationScope": "G108_G104_G106_CANDIDATE_FRAGMENT",
+  "candidateOnly": true,
+  "sharedAdoption": "PENDING_PC_SEMANTIC_APPEND; this fragment must not replace the shared registry",
+  "policyDoc": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/docs/debugging/debug-tooling-policy.md",
+  "checker": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/scripts/check-debug-tool-evidence.mjs"
 }

@@ -22,12 +22,12 @@ for (const path of [
 const config = defaultCanonicalConfig();
 const policy = nativeSupplyPolicy(config);
 assert.deepEqual([policy.enabled, policy.storageEnabled, policy.sellEnabled, policy.buyEnabled],
-  [false, true, true, true]);
-assert.equal(policy.weightTriggerPercent, 75);
-assert.equal(policy.inventorySlotTrigger, 99);
+  [true, true, false, true]); // Hunt Settings V3: supply on, store only, never sell.
+assert.equal(policy.weightTriggerPercent, 80);
+assert.equal(policy.inventorySlotTrigger, 95);
 assert.deepEqual(policy.itemRules[0], { itemId: 0, keepAmount: 0, storage: true, sell: false });
 assert.deepEqual(policy.itemRules.find((row) => row.itemId === 501),
-  { itemId: 501, keepAmount: 100, storage: false, sell: false });
+  { itemId: 501, keepAmount: 30000, storage: false, sell: false });
 assert.deepEqual(policy.buyRules.map((row) => row.itemId), [501]);
 config.supply.itemRules.push({ ...config.supply.itemRules[0], item: '909',
   keepAmount: 3, storage: false, sell: true });
