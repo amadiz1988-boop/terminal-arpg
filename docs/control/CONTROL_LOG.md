@@ -1,3 +1,16 @@
+## 2026-10-12 21:22:17 +08:00 | DONE DEPLOY-1（本輪結束，正式部署 BLOCKED）
+- Linear 任務：G8L-117、G8L-125、G8L-145；結果同步留言，維持卡片狀態。
+- 做了什麼：完成 START 推送與三卡開工、固定 SHA 驗證、Bullet 排除及 worktree 容量檢查；偵測既有正式交易與指定回滾基線衝突後，依使用者第 4 項立即停止部署，只保存唯讀阻擋證據。沒有正式 precheck／admit／apply／health／acceptance／finalize 操作。
+- 動到的分支和 commit SHA：control-log 的 START 623e7e0d877824d6ce4ea3da1ab8990394e207d5 已推送；本筆僅新增於最上方。detached worktree C:/Users/Administrator/.codex/worktrees/deploy-6b189292 為 6b18929200250339f9e32c60787006377b5fc0cb，乾淨、未改來源、未新增部署分支。全專案進行中分支數未確認。
+- 推送結果：START 與三卡同文同步成功；本筆單檔 UTF-8 commit 與一般 push 後另回報 SHA。沒有未推送的產品變更；本次本機容量／timing／阻擋證據保留，不納 Git。
+- 有沒有部署：沒有；本次未改 Production、未操作角色、未啟停服務、未改 config.toml 或主資料夾未提交內容，沒有接管或修改既有 lease／journal。
+- 停止原因：21:21:30 +08:00 實際 state 為 Web b634297d32e85be19e2399e4f2fe50639607f6f6／Native b5fb1dfa1c9860f3b235c5c7fe8dbd16ce344b24／private 9db78ab0fe3dc974835494c14167578526c538a1；drift OPEN、lease ACTIVE、fence 40。pending PC10_NATIVE_E783_WEB742_RECOVERY_20261012，journal APPLIED revision 12，owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1。該 lease 目標 Web 74290a56ce7015c9b951f713f326bd6625ef9e22／Native e783ec59ec552f70e7fe1f99b7734810302aec56；Web／Native／assets COMPLETE 階段收據 hash 與 journal 核符。這是既有另一 owner 的交易，包含使用者明確排除的 Bullet SHA。state 的上一份 PROMOTED final receipt hash 587e98ec86b787b696b21f8fec63e058f0ace655adaf7c1757a4aadfb86cf90c 核符，指定 Web 0018c997／private 14df 已非該 state 基線。
+- 測試結果：git rev-parse 完整 SHA 核符；git merge-base --is-ancestor 74290a56 6b189292 exit 1，固定來源不含 Bullet commit。worktree 容量 PASS，新增峰值預估 190861982 bytes，freeBytes 330486345728，預留後剩餘 330295483746。轉蛋 2,145 檔及三張 HUNT PNG 尚未 staging／private package 驗證；回滾計畫因基線與 active owner 衝突未產出可執行版本，沒有 apply。
+- 驗收結果：a 世界樹轉蛋、b 服務頁刷新還原、c 三藥水圖示、d 桌機／手機視窗、e 主畫面圖示／manifest、f 買入→回程→續掛、g Server Control Center Health 全為 NOT_RUN，原因為正式前置停止。截圖無。本次未發生部署寫入，回滾 NOT_EXECUTED；未擅自回滾另一 owner 的 APPLIED 交易。
+- 時間與證據：START 21:17:35 至本輪停止回報 21:22:17，共 4 分 42 秒，屬準備與停止查核。正式部署總時間 NOT_MEASURED、最慢 KRM 步驟 N/A，無法與上次約 39 分鐘比較。KRM_TIMING_SUMMARY=1 的唯讀證據程序總計 33.1622ms，唯一查核 span 6.8158ms；不代表正式 KRM 部署。timing：C:/Users/Administrator/.codex/worktrees/deploy-6b189292/.local/ro-stack/deployment-records/timings/KRM_TIMING_SUMMARY-2026-10-12T13-21-30.027Z-29080-59bd812d-bad8-494e-95a2-d77d20ecc525.json。阻擋證據：C:/Users/Administrator/AppData/Local/Temp/codex-deploy-1-6b189292/stop-evidence.json；同目錄保存 worktree-capacity-plan.json／worktree-capacity-result.json。
+- 下一步打算做什麼：本輪停止；先由原 HUNT／中控處理既有 fence 40 交易及 Bullet 排除衝突，確認正式回復基線、drift CLOSED 與 lease RELEASED 後，另行接續固定 6b189292 的部署。沒有臨場修工具、繞過 gate 或改用後續 SHA。
+- 需要使用者決定的事：如何處置既有 APPLIED Web 74290a56／Native e783ec59 交易，以及恢復指定 Web 0018c997／Native b5fb1dfa／private 14df 基線的安排；DEPLOY-1 不代替原 owner 回復或結案。
+
 ## 2026-10-12 21:17:35 +08:00 | START DEPLOY-1
 - Linear 任務：G8L-117、G8L-125、G8L-145；僅留言，不改狀態。
 - 做了什麼：依使用者 2026-10-12 21:15「同意正式部署」授權，開始固定來源正式部署。git rev-parse 已確認完整 Web SHA 6b18929200250339f9e32c60787006377b5fc0cb。
