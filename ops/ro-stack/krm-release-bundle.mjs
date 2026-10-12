@@ -1,3 +1,4 @@
+import {createBundleVerificationCache} from './krm-bundle-verification-cache.mjs';
 import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits} from './krm-finite-archive.mjs';
 import {auctionWebSchema} from './krm-auction-web-schema.mjs';
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
@@ -376,7 +377,13 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   return {bundle:at(output,'bundle.json'),sha256:hash(at(output,'bundle.json')),file_count:files.length,production_touched:false};
 }
 
+const cachedBundleVerification=createBundleVerificationCache();
 export function verifyBundle(file,sha256,root,testMode=false,binding) {
+  check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
+  const scope=JSON.stringify([path.resolve(file),path.resolve(root),testMode]);
+  return cachedBundleVerification(sha256,scope,binding,()=>verifyBundleUncached(file,sha256,root,testMode,binding));
+}
+function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const b=read(file),dir=path.dirname(file);
   binding=binding || (b.producer_binding?restoreKrmSealBinding(b,dir,verifyReference):undefined);
