@@ -1,3 +1,11 @@
+## 2026-10-13 07:18:21 +08:00 | MERGE START | G8L-169 PR #26
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/26 (head 897c5ca51340f68ac76d90e0f2cbf6195da6172d)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content: HP60 producer metadata measured at 6931504 bytes. The hash-bound capacity plan has extraBytes=8716288 (measured value +25%, rounded up to 64KiB), plan SHA256 1737961B526E8AFAF11777D596D61E3E3890DECAEED00389872E3D208365F7FB, and the real guard PASSES. On failure the budget check now reports required_bytes/budget_bytes. The check itself is kept (bytes<=extraBytes). This is a read-only inspect plus a refactor; the source hash and live control re-verification are kept. The f11 failure attempt is preserved.
+- Tests: npm test 133/133, all KRM 238/238 (0 skip), structure-budget PASS.
+- Implementation run: model=gpt-6.1-sol effort=xhigh (f12a session 01a13253-1b71-79b1-8f43-c292c92da26a)
+- Review and merge: Grok Bot (中控 executor). The card stays In Progress until live acceptance passes.
 ## 2026-10-13 07:15:16 +08:00 | PR READY | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；本輪READY_FOR_PR_REVIEW_ONLY，Linear卡片讀回維持In Progress，不標Done。G8L-166、G8L-168沒有新增工作留言或狀態操作。
