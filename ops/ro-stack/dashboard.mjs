@@ -27,6 +27,7 @@ import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboar
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import {serveGachaMedia, readGachaEntry} from './gacha-media.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
+import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import {
@@ -10927,17 +10928,13 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
-function adminTestFixtureTransportContext(request) {
-  const localActor = adminActorFromRequest(request);
-  const localHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(request.headers.host ?? ''));
-  if (localActor && localHost && loopbackRequest(request))
-    return { context: 'ADMIN_TRANSPORT', actorAdminId: localActor,
-      authMethod: 'LOCAL_ADMIN_TOKEN' };
-  if (isAdminSurfaceHost(request))
-    return { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
-      authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
-  return null;
-}
+const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });
+const handleCrSupplyConfigTest = createCrSupplyConfigTestRoute({ instancesRoot,
+  readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
+  readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
+    ownership: await getOwnershipStatus(account, account.characterId) }),
+  readCommand: (account, id) => getOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
+  resolveAdminContext: adminTestFixtureTransportContext, requestBody, json });
 
 async function grantNativeTestFixtureCommand(normalized) {
   // One short-lived command grant satisfies Native's existing session check.
@@ -11311,6 +11308,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (await handleAdminFixtureNavigationRequest(url, request, response)) return;
     if (await handleAdminTestFixtureCommand(url, request, response)) return;
+    if (await handleCrSupplyConfigTest(url, request, response)) return;
     if (url.pathname === '/api/account' && request.method === 'DELETE') {
       const token = cookie(request, 'ro_session');
       if (token) {
