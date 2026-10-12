@@ -502,14 +502,22 @@ export function validateAcceptanceVerifierProvenance(receipt,d,authority,authori
     receipt.transaction_id===x.original.transaction_id&&receipt.owner_task_id===x.original.owner_task_id&&
     receipt.lease_id===x.closure.lease_id&&receipt.fencing_generation===x.closure.fencing_generation&&
     sameHash(receipt.bundle.sha256,x.original.bundle_sha256),'ACCEPTANCE_VERIFIER_CONTINUATION');
-  else requireFact(p.continuation===null&&p.continuation_sha256===null&&p.executor_sha===d.cutover.executor_exact_sha&&
-    sameHash(p.fingerprint,d.executor.sha256),'ACCEPTANCE_VERIFIER_ORIGINAL');
+  else {
+    const cf970=validateCF970Continuation(d,authority,facts,'finalize');
+    requireFact(p.continuation===null&&p.continuation_sha256===null&&p.executor_sha===(cf970?.executor_sha??d.cutover.executor_exact_sha)&&
+      sameHash(p.fingerprint,cf970?.fingerprint??d.executor.sha256)&&(!cf970||receipt.transaction_id===d.release_id&&
+      receipt.owner_task_id===d.owner_task_id&&sameHash(receipt.bundle?.sha256,CF970.bundle_sha256)),'ACCEPTANCE_VERIFIER_ORIGINAL');
+  }
   return true;
 }
 export function verifyAcceptanceVerifierProvenance(receipt,d){
   const p=receipt.verifier_provenance;requireFact(p&&hex(p.authority_sha,40),'ACCEPTANCE_VERIFIER_PROVENANCE');
   const bytes=gitBytes('show',p.authority_sha+':'+AUTHORITY_PATH),a=JSON.parse(bytes),x=acceptanceContinuation(d,a);
   const facts={repository:REPOSITORY,head:p.executor_sha,remote_tooling_sha:p.executor_sha,clean:true,fingerprint:p.fingerprint};
+  if(acceptanceContinuation(d,a)?.schema_version===CF970_SCHEMA)Object.assign(facts,{
+    cf970_changed_paths:git('diff','--name-only',CF970.producer,p.executor_sha).split(/\r?\n/).filter(Boolean).sort(),
+    cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,p.executor_sha)),
+    cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
   if(x?.schema_version===ACCEPTANCE_CONTINUATION_SCHEMA)Object.assign(facts,{
     acceptance_changed_paths:git('diff','--name-only',x.original.executor_sha,p.executor_sha).split(/\r?\n/).filter(Boolean).sort(),
     acceptance_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',x.original.executor_sha,p.executor_sha)),
