@@ -1,3 +1,15 @@
+## 2026-10-12 23:52 +08:00 | DONE（PR 待中控合併）| G8L-162 KRM Native successor binding
+
+- 成果：已開 PR #21：https://github.com/amadiz1988-boop/terminal-arpg/pull/21 。分支 fix/G8L-162-krm-native-successor-binding 已 push；HEAD 70201277aae829341fcb2afc3980978c5b4bd49d，遠端 SHA 已核對一致。
+- 修正：新增限定 Native 208b9d6a707b12015e4f155e7a628b782a25b94b 的 HP60 scoped build profile，接回既有 Python → KRM importer，綁定原始 build/test evidence、input identity 與 receipt 重驗；collector 依 Web/Native receipt 選取 manifest，APPLIED Native 使用當前 bundle，另列最後 PROMOTED product。
+- 安全：hash、owner、lease、fence、rollback 與 successor exact-digest admission 維持強制。原始 DEPLOYABLE=false receipt 沒有改寫，新 receipt 只到 READY_FOR_SEAL_NOT_ADMITTED；未發布正式 admission。
+- 驗證：npm test 133/133 PASS；structure-budget PASS、自測 10/10；主線全部 KRM 測試加 seal-once-v2 timing 148/148 PASS，包含本次 62 項回歸，零 skip。原始 HP60 artifact import/reinspection、Python CLI 與完整隔離 collector fixture PASS；程序替換、竄改、缺漏及 wildcard admission 維持拒絕。debug 報告檢查 PASS sha256:a62a29518e23e376。
+- 範圍：共 10 檔，613 行新增、12 行刪除；正式機未接觸，未部署／重啟／修改 lease、state、journal。Player／Browser／正式延遲與掉幀數值 NOT MEASURED，保留給下一輪正式驗收。
+- 報告與下一輪 CLI：https://github.com/amadiz1988-boop/terminal-arpg/blob/70201277aae829341fcb2afc3980978c5b4bd49d/docs/project-control/G8L-162_KRM_NATIVE_SUCCESSOR_BINDING.md
+- 推送與收尾：本任務程式及報告全部已 push，工作樹 clean；測試原件與產物留在本機，不入 Git。本輪新增任務分支 1 條，另用共用 control-log；全專案進行中分支數未確認。Linear G8L-162 只留言，不改狀態。
+- 下一步：停在 PR，等中控合併及下一輪部署指令。沒有新增玩法決策需要使用者處理。
+
+
 ## 2026-10-12 23:29 +08:00 | START | G8L-162 KRM Native successor binding
 
 - 任務：依中控授權，從最新 origin/main 建立 fix/G8L-162-krm-native-successor-binding，修正 exact Native SHA 208b9d6a707b12015e4f155e7a628b782a25b94b 的 build contract、import binding、receipt、successor exact-digest admission，以及 collector undefined.path。
