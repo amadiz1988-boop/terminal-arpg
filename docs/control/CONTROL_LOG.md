@@ -1,3 +1,13 @@
+## 2026-10-12 21:04:30 +08:00 | START 編碼更正
+- Linear 任務：G8L-158
+- 做了什麼：保留 cc5e3ef1 的中文轉碼錯誤紀錄，補上原 START 全文。依使用者授權，核對 PR #15 的 21 筆 Git 與 208 筆 LFS 素材，準備移至私有、永不部署的目錄；先查部署選取與 runtime 引用，遇到遊戲依賴即停在搬移前回報。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，起點 2348e5e2；同步 origin/main 的一般 merge 為 7f0a9b516f5b11da7aacf3e961d81e284e90b314；日誌在 W 內 detached origin/control-log，僅變更 docs/control/CONTROL_LOG.md。
+- 推送結果：本輪工作尚未開始；本筆日誌推送結果於提交後回報。
+- 有沒有部署：沒有。
+- 測試結果：本輪尚未執行。
+- 下一步打算做什麼：同步 Linear 後 fetch origin，一般 merge origin/main；盤點 runtime、隔離素材、補部署 guard，執行必要測試與 229 筆 hash 核對。
+- 需要使用者決定的事：若 Dashboard 實際依賴本批素材，列出引用並停下；其他無。
+
 ## 2026-10-12 21:02:51 +08:00 | ?? / START
 - Linear ???G8L-158
 - ?????????????? PR #15 ? 21 ? Git ? 208 ? LFS ????????????????????????? runtime ??????????????????
