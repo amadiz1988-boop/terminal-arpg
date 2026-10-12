@@ -1,3 +1,12 @@
+## 2026-10-13 07:35:39 +08:00 | START | G8L-169 f13 正式部署
+
+- 任務：G8L-169，model=gpt-6.1-sol effort=xhigh，中控授權純修 bug 正式部署；卡片讀到Done，已依本輪指令改回In Progress，只有Native與Web正式機驗收全過才可標Done。G8L-166、G8L-168不寫新工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。PR #27已讀回merged，main=256d8070a6cf91280276cfd291ce70bfb60757b5；既有工作樹已fetch、merge origin/main、普通push且clean，無rebase/force push/新worktree。authority parent=ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc。
+- 範圍卡：問題等級=證明保證；依已合併runbook，以新capacity plan真實guard/producer→pin→bind→binding-check→真實archivePlanOnly及seal capacity guard→materialize→authority prepare/publish→precheck/admit/seal→沿用lease90a7785d-c967-40e0-963e-249b3ec2a6b9、fence40→41正式apply Native208b9d6a→health；TEST_PLAYER桌機/手機、補給往返HP60與API p50/p95/FPS/long task/記憶體證據→原驗收流程hash-bound acceptance→finalize，核對PROMOTED/FINALIZED、lease RELEASED、drift CLOSED。全過後Web6b189292 WEB_ONLY，保留原private assets、排除G8L-158，真實release/source/tests與完整部署鏈、a–g桌機/手機/效能驗收。
+- PowerShell：caller helper用GetFileSha256/ReadReleaseJson/WriteStepTiming/InvokeKrmStep/InvokeCapacityGuard，執行前Get-Command -All檢查conflicts=0，均非單字母，保留內建alias。只調整caller呼叫名稱，不修改既有工具/文件。KRM_TIMING_SUMMARY=1，每步記錄實際caller與工具耗時；每份hash以實際bytes計算，沒有預填PASS或digest。
+- 最小解／停止：tracked預估僅CONTROL_LOG；當批證據存.local/g8l169-f13，producer依hash-bound plan固定空輸出.local/g8l169-f12/producer，不覆寫f11/f12既有失敗證據。任何前置或驗收失敗立即停止，保留實際數值及錯誤原文，不rollback、不改工具後重試；若需修工具/文件，只開PR到main並停在PR。禁止手改state/lease/journal/receipt、hack lease、手動restart、改config.toml或碰主專案dirty工作；Server Control Center只Health check。
+- 交付：UTF-8 %TEMP%/gb-f13-r.txt，含每步PASS/BLOCK/耗時、deploy id、SHA、驗收/效能、總耗時vs舊39分鐘、最慢步驟、待決策與實際model/effort。START/DONE去重只插CONTROL_LOG最上方、保留舊bytes，control-log commit只改CONTROL_LOG.md、UTF-8 commit -F、普通push，同段全文貼G8L-169。
+
 ## 2026-10-13 07:33:28 +08:00 | MERGE START | G8L-169 PR #27
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/27 (head d29e52a5c89549f00eab541efdee603767399bb2)
