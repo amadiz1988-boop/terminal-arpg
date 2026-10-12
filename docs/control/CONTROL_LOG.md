@@ -1,3 +1,13 @@
+## 2026-10-12 18:03:48 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-155
+- 做了什麼：開始唯讀查核 ro-asset-index 歷史 skill 與本機素材，僅撰寫還原方案、逐檔大小用途與分類報告。保留既有 dirty/untracked 工作，不搬移或刪除素材。
+- 動到的分支和 commit SHA：control-log 基線 0db1213d3c509d89afc8e0376bd6c85d23512aaa；報告分支 docs/G8L-155-asset-inventory 將從最新 origin/main 94604916a769909d0bd36ee9962748f3a8e3e206 建立。
+- 推送結果：本筆尚未提交推送；提交後核對 origin/control-log 並將原文同步 Linear。
+- 有沒有部署：沒有。
+- 測試結果：尚未執行文件驗收；已核對 Linear 任務與歷史 6e15f1cb 的 SKILL.md。
+- 下一步打算做什麼：確認 229 筆素材的精確分母，查核 skill 相依缺口，完成 docs/control/G8L-155_ASSET_REPORT.md 並推送指定分支。
+- 需要使用者決定的事：還原採用方案及素材保存去向於報告完成後集中列出。全專案活動分支數尚未確認，既有歷史 refs 不等同活動任務。
+
 ## 2026-10-12 18:03:37 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：開始核對通過後收尾；唯讀盤點 Windows 排程、捷徑及其他腳本的 v1 呼叫，另存計時總表，建立 main PR。
