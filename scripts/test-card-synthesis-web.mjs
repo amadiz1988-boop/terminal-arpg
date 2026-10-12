@@ -272,6 +272,37 @@ await at('loading window mounts before fresh GET and starts reels only after con
   globalThis.MutationObserver = class {observe() {} disconnect() {}};
   let scene;
   try {
+    // Reproduce the actual pending-preview activation with real surface/controller code.
+    const preview = harness(); preview.c.snapshot = null;
+    scene = cardSynthesisSurface(preview.c);
+    const renderPreview = (snapshot, state = 'IDLE') => { preview.c.snapshot = snapshot; scene.render(state, snapshot, null); };
+    const poolButtons = () => scene.querySelector('.card-synthesis-pools').children;
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled, 'null preview cannot transact');
+    for (const invalid of [{...snap, charId: undefined}, {...snap, accountId: 0}, {...snap, charId: '9'}, {...snap, consistent: false}, {...snap, expiresInMs: 0}]) {
+      renderPreview(invalid); assert.ok(poolButtons().every(b => b.disabled), 'invalid initial identity stays locked');
+    }
+    renderPreview(snap);
+    assert.equal(scene.dataset.state, 'IDLE', 'null preview must accept first authoritative identity');
+    assert.ok(poolButtons().every(b => !b.disabled), 'loaded same actor can choose pools');
+    scene.querySelector('.card-synthesis-autofill').listeners.click();
+    assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false, 'valid selection enables confirmation only');
+    preview.c.pending = {commandId: id}; renderPreview(snap, 'WAITING_CONFIRMATION');
+    assert.ok(poolButtons().every(b => b.disabled), 'pending command remains locked');
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
+    preview.c.pending = null; preview.c.checking = true; renderPreview(snap, 'RECONCILING');
+    assert.ok(poolButtons().every(b => b.disabled), 'readback in progress remains locked');
+    preview.c.checking = false; renderPreview(snap); assert.ok(poolButtons().every(b => !b.disabled));
+    for (const field of ['charId', 'accountId']) {
+      renderPreview({...snap, [field]: snap[field] + 1});
+      assert.equal(scene.dataset.state, 'STALE_CHARACTER'); assert.ok(poolButtons().every(b => b.disabled));
+      assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
+      renderPreview(snap);
+    }
+    scene.dispose(); const disposedState = scene.dataset.state;
+    renderPreview({...snap, charId: 22}, 'CONFIRMED'); assert.equal(scene.dataset.state, disposedState, 'late render cannot revive disposed scene');
+    preview.c.snapshot = null; scene = cardSynthesisSurface(preview.c); renderPreview(snap);
+    assert.equal(scene.dataset.state, 'IDLE'); assert.ok(poolButtons().every(b => !b.disabled), 'reopened preview binds again');
+    scene.dispose();
     const gate = () => { let release; const promise = new Promise(r => { release = r; }); return {promise, release}; };
     const fresh = gate(), post = gate(), command = gate(), readback = gate(); let reads = 0, posts = 0;
     const saved = new Map();

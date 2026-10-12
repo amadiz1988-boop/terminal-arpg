@@ -70,10 +70,15 @@
 
 /* User-authorized Kafra adaptation. The original art and category bitmaps are
    unchanged; layout shares the Merchant L composition and service host. */
-.kafra-scene { --kafra-list-w: min(340px, 36%); }
+.kafra-scene { --kafra-list-w: min(340px, 36%); --kafra-bag-height: 220px; }
 .kafra-art { right: 0; bottom: 0; height: 100%; max-width: 66%; object-position: right bottom; }
 .kafra-scene .town-service-storage-window { top: 8px; left: 8px; width: var(--kafra-list-w); height: calc(100% - 16px); max-height: none; }
-.kafra-scene .town-service-bag-window { top: auto; bottom: 8px; left: calc(var(--kafra-list-w) + 16px); width: min(430px, calc(100% - var(--kafra-list-w) - 24px)); min-width: 0; height: 152px; max-height: none; }
+.kafra-scene .town-service-bag-window { top: auto; bottom: 8px; left: calc(var(--kafra-list-w) + 16px); width: min(430px, calc(100% - var(--kafra-list-w) - 24px)); min-width: 0; height: var(--kafra-bag-height); max-height: calc(100% - 16px); }
+.kafra-scene .town-service-bag-window > .titlebar,
+.kafra-scene .town-service-bag-window > .town-service-foot { flex-shrink: 0; }
+.kafra-bag-resize { position: absolute; top: 0; left: 0; right: 76px; height: 12px; z-index: 3; cursor: ns-resize; touch-action: none; }
+.kafra-bag-resize:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.kafra-bag-resize::after { content: ''; position: absolute; top: 3px; left: 40%; width: 20%; height: 2px; background: currentColor; opacity: .45; }
 .kafra-scene .town-service-bag-grid { grid-template-columns: repeat(auto-fill, 44px); }
 .kafra-scene .town-service-slot { width: 44px; height: 44px; }
 .kafra-scene .town-service-slot:disabled,.kafra-scene .town-service-storage-row:disabled { opacity: .55; cursor: wait; }
@@ -84,10 +89,10 @@
 .kafra-scene .town-service-quantity-body { flex-wrap: wrap; }
 @media (max-width: 520px) {
   .minimap-wrap.town-service-open:has(.kafra-scene) { height: 660px; }
-  .kafra-scene .town-service-storage-window { top: 8px; bottom: 168px; left: 8px; width: 56%; height: auto; max-height: none; }
+  .kafra-scene .town-service-storage-window { top: 8px; bottom: 236px; left: 8px; width: 56%; height: auto; max-height: none; }
   .kafra-scene .kafra-art { top: 8px; bottom: auto; right: 0; height: calc(100% - 176px); max-width: 50%; object-position: right top; }
   .kafra-scene .town-service-storage-tabs { flex-basis: 30px; width: 30px; height: 352px; }
-  .kafra-scene .town-service-bag-window { top: auto; bottom: 8px; left: 8px; width: calc(100% - 16px); height: 152px; }
+  .kafra-scene .town-service-bag-window { top: auto; bottom: 8px; left: 8px; width: calc(100% - 16px); }
   .kafra-scene .town-service-storage-name { white-space: normal; overflow-wrap: anywhere; }
   .kafra-scene .town-service-storage-row { min-height: 44px; }
 }
@@ -296,4 +301,21 @@
     pointer-events: none;
   }
   .kafra-film-scene .town-service-window { background: rgb(28 16 8 / 30%); }
+}
+
+/* Phone storage uses the same icon/quantity slots as the inventory bag. */
+@media (max-width: 520px) {
+  .kafra-scene .town-service-storage-list {
+    display: grid; grid-template-columns: repeat(auto-fill, 44px);
+    align-content: start; gap: 3px; padding: 8px;
+  }
+  .kafra-scene .town-service-storage-row {
+    position: relative; display: grid; place-items: center;
+    width: 44px; height: 44px; min-height: 44px; padding: 2px;
+    border: 1px solid rgb(255 214 150 / 40%); border-radius: 4px;
+    background: rgb(255 255 255 / 14%);
+  }
+  .kafra-scene .town-service-storage-name { display: none; }
+  .kafra-scene .town-service-storage-row b { position: absolute; right: 2px; bottom: 0; }
+  .kafra-scene .town-service-storage-list > .town-service-empty { grid-column: 1 / -1; }
 }

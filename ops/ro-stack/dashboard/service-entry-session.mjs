@@ -19,11 +19,13 @@ export class ServiceEntrySession {
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
   detach() { this.generation++; this.busy = false; }
-  async enter(serviceKind, charId, play, {restore = false} = {}) {
+  async enter(serviceKind, charId, play, {restore = false, controllerHint = null} = {}) {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
     const ticket = ++this.generation, current = () => ticket === this.generation;
-    this.emit('TRANSITION');
+    // Use the already-rendered controller only for an inert first frame. Fresh
+    // ownership, command receipt and readback below still gate all interaction.
+    this.emit(serviceEntryPresentation(controllerHint, charId) === 'LOCAL' ? 'LOCAL_PENDING' : 'TRANSITION');
     let mediaResult, media, terminalConfirmed = false, presentation = 'DEFERRED';
     const startMedia = () => {
       media ??= Promise.resolve().then(play).catch(() => 'failed').then(r => {mediaResult = r;});
@@ -67,6 +69,8 @@ export class ServiceEntrySession {
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
         const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
         presentation = serviceEntryPresentation(controller, charId);
+        if(presentation === 'LOCAL')this.emit('LOCAL_PENDING');
+        else {this.localCharId=null;this.emit('TRANSITION');}
         if(restore && presentation==='DEFERRED')throw Error('SERVICE_CONTROLLER_UNAVAILABLE');
         if (presentation === 'FULL') startMedia();
         serviceEntryPayload(body); intent = {charId, presentation, ...body};
@@ -130,6 +134,7 @@ export class ServiceEntrySession {
               // the original server receipt and current readback, with no activation/film.
               this.storage.setItem(readyKey(charId), JSON.stringify(intent));
               this.storage.removeItem(key(charId));
+              this.localCharId=latest.map==='g8l_hub'?charId:null;
               this.emit('READY', {snapshot:latest, receipt:command.receipt, mediaResult}); return true;
             }
           }

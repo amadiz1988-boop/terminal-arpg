@@ -66,6 +66,7 @@ export function jobChangeSurface(snapshot, session) {
     body.append(choices); footer.hidden = false;
     confirm.disabled = session.busy || done || chosen === null;
   };
+  scene.setSnapshot=fresh=>{snapshot=fresh;chosen=null;showStats(snapshot?.currentJob,snapshot?.baseLevel??'—',snapshot?.jobLevel??'—');paintChoices();};
   const dialog = () => {
     const option = snapshot.options.find(o => o.nextJob === chosen); if (!option || session.busy || done) return;
     scene.querySelector('.town-service-quantity')?.remove();
@@ -111,11 +112,13 @@ export function mountJobChange({storage = globalThis.localStorage} = {}) {
     if (state === 'CONFIRMED' && detail.freshTransition)
       document.dispatchEvent(new CustomEvent('ro-job-change-readback', {detail}));
   }});
-  registerServiceEntry('JOB_CHANGE', {close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent}) => {
+  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     scene = jobChangeSurface(snapshot, session); openSurface(scene, host);
     // A persisted intent (reload, lost response) is re-read by its original command id only.
-    if (snapshot?.charId && storage.getItem(`job-change-pending-${snapshot.charId}`)) void session.confirm(snapshot, null);
+    const activate=fresh=>{scene.setSnapshot(fresh);
+      if (fresh?.charId && storage.getItem(`job-change-pending-${fresh.charId}`)) void session.confirm(fresh, null);};
+    if(pending)return activate;activate(snapshot);
   }});
 }
 if (typeof document !== 'undefined') mountJobChange();
