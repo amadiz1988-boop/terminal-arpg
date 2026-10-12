@@ -1,0 +1,28 @@
+{
+  "schema": "krm-archive-limit-source-v1",
+  "policy": "APPROVED_MAXIMUM_20_PERCENT",
+  "rounding": "ceil(actual * 6 / 5)",
+  "margin_percent": 20,
+  "observed_at": "2026-10-12T11:14:07.717865+00:00",
+  "source": {
+    "path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\krm-transactions\\PC10_NATIVE_E783_WEB742_RECOVERY_20261012\\bundle\\bundle.json",
+    "sha256": "936f5544b767fb886b1dbefebffcc180559a50b90cd4162dfde9d2027cf796a6",
+    "transaction_id": "PC10_NATIVE_E783_WEB742_RECOVERY_20261012",
+    "sealed_at": "2026-10-12T05:02:42.467Z",
+    "journal_path": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\krm-transactions\\PC10_NATIVE_E783_WEB742_RECOVERY_20261012\\journal.json",
+    "journal_sha256": "9dcf7a44b96af6213db2a30b092c5b249e9aa450fbbfbe819936dfa0637c2e1c",
+    "status": "APPLIED",
+    "selection": "Latest actual finite archive among canonical production transaction bundle/bundle.json files; one finite archive found.",
+    "checks": "Bundle SHA matches journal; all listed file sizes and totals match disk. Payload hashes are not reread by this source selection."
+  },
+  "actual": {
+    "objects": 7615,
+    "references": 7655,
+    "physical_bytes": 521308356
+  },
+  "limits": {
+    "objects": 9138,
+    "references": 9186,
+    "physical_bytes": 625570028
+  }
+}

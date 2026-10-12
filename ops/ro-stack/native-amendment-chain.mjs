@@ -470,7 +470,9 @@ function atomic(file, value) {
   fs.renameSync(temporary, file);
 }
 
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export function applyNextNativeAmendment(root, plan, now = new Date()) {
+  legacyIsolatedOnly(root);
   const { input, candidateManifestPath, currentHashes } = plan;
   const dir = boundedPath(root, '.local/ro-stack');
   const leaseFile = path.join(dir, 'production-deployment-lease/lease.json');

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 // One approved Native runtime contract artifact, bound to the existing M1
 // candidate and owner lease. This is intentionally not an arbitrary-file deployer.
 import fs from 'node:fs';
@@ -203,6 +204,7 @@ export function preflightContractArtifact({ prodRoot, nativeRoot, githubRoot, ma
 }
 
 export function restoreContractPreimage({ target, backup, oldHash }) {
+  legacyIsolatedOnly(path.dirname(target));
   need(equalHash(digest(backup), oldHash), 'NATIVE_CONTRACT_ROLLBACK_PREIMAGE_INVALID');
   const restore = target + '.restore-' + randomUUID();
   fs.copyFileSync(backup, restore, fs.constants.COPYFILE_EXCL);
@@ -212,6 +214,7 @@ export function restoreContractPreimage({ target, backup, oldHash }) {
 }
 
 export function replaceContractImage({ target, staged, displaced, backup, oldHash, newHash, afterReplace }) {
+  legacyIsolatedOnly(path.dirname(target));
   need(equalHash(digest(target), oldHash) && equalHash(digest(backup), oldHash) &&
     equalHash(digest(staged), newHash), 'NATIVE_CONTRACT_REPLACE_PRECONDITION_INVALID');
   fs.renameSync(target, displaced);
@@ -227,6 +230,7 @@ export function replaceContractImage({ target, staged, displaced, backup, oldHas
 }
 
 export function deployContractArtifact({ prodRoot, nativeRoot, githubRoot, manifestFile }) {
+  legacyIsolatedOnly(prodRoot);
   const p = inputs(prodRoot, nativeRoot, githubRoot, manifestFile);
   preflightContractArtifact({ prodRoot, nativeRoot, githubRoot, manifestFile });
   const lock = path.join(p.local, 'native-runtime-contract-artifact.lock');
@@ -301,7 +305,7 @@ function args(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const a = args(process.argv.slice(2));
-    need(['prepare', 'dry-run', 'deploy'].includes(a.action), 'ACTION_INVALID');
+    need(['prepare', 'dry-run'].includes(a.action), 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     need(a.prod && a.native && a.github && a.build, 'ROOTS_REQUIRED');
     const input = { prodRoot: path.resolve(a.prod), nativeRoot: path.resolve(a.native),
       githubRoot: path.resolve(a.github), buildRoot: path.resolve(a.build),

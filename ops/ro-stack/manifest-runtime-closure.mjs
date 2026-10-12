@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { parse } = require('acorn');
 export function runtimeClosure(manifest, candidateRoot, productionRoot, complete = false) {
+// Metadata-only imports do not use the parser; every closure operation requires it.
+const { parse } = require('acorn');
 const listed = new Set(manifest.files.map((file) => file.path.replaceAll('\\', '/')));
 const visited = new Set();
 const references = new Map();

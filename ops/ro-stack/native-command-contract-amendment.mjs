@@ -188,8 +188,10 @@ export function preflightCommandContractAmendment({ root, nativeRoot, manifestFi
     rollback_executables_ready:true, rollback_previous_contract_ready:true };
 }
 
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 export async function deployCommandContractAmendment({ root, nativeRoot, manifestFile, manifestSha256,
   adapter, governanceSha, timeoutMs = 60000 }) {
+  legacyIsolatedOnly(root);
   need(/^[a-f0-9]{40}$/i.test(governanceSha || ''), 'GOVERNANCE_SHA_REQUIRED');
   const preflight = preflightCommandContractAmendment({root,nativeRoot,manifestFile,manifestSha256});
   const x = anchored(root,manifestFile,nativeRoot), lock = path.join(x.dir,'native-command-contract-amendment.lock');

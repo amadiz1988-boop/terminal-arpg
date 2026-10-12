@@ -1,0 +1,2025 @@
+{
+  "schema_version": 1,
+  "mode": "CI824_KRM_GOVERNED_SUCCESSOR_V1",
+  "workline": "CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1",
+  "owner": "F｜M1 KRM Service Release",
+  "tooling_ref": "refs/heads/codex/g8l92-successor-tooling-v2",
+  "web": {
+    "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+    "release_ref": "refs/heads/codex/g8l92-storage-integrated",
+    "accepted_source_sha": "be5756c2637771e426cb5ea56ba815321301c708"
+  },
+  "native": {
+    "repository": "https://github.com/amadiz1988-boop/ghost-island-rathena.git",
+    "release_ref": "refs/heads/codex/g8l92-storage-native",
+    "accepted_source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
+    "source_root": "C:\\Users\\Administrator\\source\\ghost-island-rathena"
+  },
+  "baseline": {
+    "web_sha": "3b9a02c97befd301b72ecbbe48eb603106181ed6",
+    "native_sha": "ac00001cb53bb013e52712329bbfae4539739380",
+    "receipt": ".local/ro-stack/deployment-receipts/M1_PLAYER_LOG_WEB_86a663ba-1a0d-41be-a252-07eb2af01714.json",
+    "receipt_sha256": "636e9f1ff9f088950a2a48de207a3db8286d141849c9ca89679a905d2d0411f0"
+  },
+  "assets": {
+    "remote_model": "GITHUB_PRIVATE_COMPOSITE",
+    "repository": "amadiz1988-boop/ghost-island-assets",
+    "release_ref": "refs/heads/codex/krm-service-assets-v3",
+    "git_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9",
+    "release_tag": "ci824-m1-krm-service-entry-v2",
+    "package_id": "ghost-island-web-runtime-assets-v1",
+    "package_version": "ci824-m1-krm-successor10-v3",
+    "asset_count": 5380,
+    "manifest_path": "krm/v1/manifest/manifest.json",
+    "manifest_sha256": "f4586d070b0565fcc2e7ba3615433c8ded52cd57280a4c4f2912f537e4d912c7",
+    "package_metadata_path": "krm/v1/asset-package.json",
+    "package_sha256": "17855e3bc83d70a422a2f54bb886546410fef35f9c6f532353208d1c9ef4eb88",
+    "asset_tree_sha256": "e664b4e52974173fb25f6241ff5cd4bbefd98834f8de3edcdf97971c2fe33163",
+    "components": {
+      "existing_runtime_release": {
+        "release_id": 396406644,
+        "release_tag": "web-runtime-assets-v1.2.0",
+        "package_sha256": "3d756f09a31bd0f254b6a1296b6850848bf96918fe1c416c48cd63b1aadf3f34",
+        "manifest_sha256": "17744c6acf75363d819b4b5b4e996da874fde87569559b45e7d7e6696f3eb787",
+        "archive_sha256": "13ed604b844b152d8c3c749bc104f12f81030e59b7042598a8d0a13b594a61b3",
+        "asset_count": 5139
+      },
+      "refine_private_git": {
+        "git_commit": "54929c86afac7396bfd4bf182af20727f4301c01",
+        "manifest_path": "refine/v1/manifest/package.json",
+        "manifest_sha256": "b6d59682c2ba35db70e1a8120cdb30b2bb39468d4f82c87fd8939e4bcd79fabc",
+        "asset_count": 24
+      },
+      "krm_exact_overlay": {
+        "web_head": "edd0972f98dd4588b4e5cbd68171331624f94eff",
+        "native_head": "8382039d762786ede1cbfef4a46297c2042aaf60",
+        "source_manifest_sha256": "75d8e5722bd5fa8ec9a1c47379b7c2a409e5621c0c124ee4b21009f52c3994ae",
+        "admission_sha256": "77785131c693d36f76a8e09a5b24583fbd4c68c480d8caf3299c792160b37b40",
+        "asset_count": 48
+      },
+      "heimdall_private_git": {
+        "git_commit": "a0937d618522d673395eb2ce761054d20f59f02f",
+        "manifest_path": "heimdall/v1/manifest/manifest.json",
+        "manifest_sha256": "2a29aa055f29be4af3a4dd36b58e2cdf3f65eeac7e86e6677a721ab1d3d4898b",
+        "asset_count": 2
+      },
+      "successor10_private_git": {
+        "git_commit": "5bd84156481f2ad294d4e1c22b2398951328656d",
+        "manifest_path": "successor10/v1/manifest/manifest.json",
+        "manifest_sha256": "2da6810fe86b04a91a8471ea3ce9c2f4d8c70e10fdb1104247a59b2042f92e42",
+        "asset_count": 167
+      }
+    },
+    "additional_paths": [
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-fail.a0a549e3d7e7ae14.jpg",
+        "size": 221212,
+        "sha256": "a0a549e3d7e7ae144ce6b41363b16e54c139d843d7a9c15aaaacaa9350305d2e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-loop.a1faadc75564ce18.mp4",
+        "size": 1891608,
+        "sha256": "a1faadc75564ce1846959689fb856d93b32d719b719ba0fe08b03f2eda0cb5bd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-poster.3f190afe4397ad8f.jpg",
+        "size": 156838,
+        "sha256": "3f190afe4397ad8fa8840979e6083246ace2348a04ad2d99d132743fe7723dde"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/forge-brothers/forge-success.038c953dcdd69bfc.jpg",
+        "size": 262434,
+        "sha256": "038c953dcdd69bfc4b7ac68b81264e8cdd1a03a284c18cb464013f4090e56718"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_01.f204250a806fbf9e.png",
+        "size": 126977,
+        "sha256": "f204250a806fbf9e5fa92c1028a39ef1570b4db5d23f34b59b9ed0381d8840df"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_02.54f7216005c9161e.png",
+        "size": 118248,
+        "sha256": "54f7216005c9161e691e36b466487df36915123d21490fae0d9aaaf63e40e3b4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_03.46bd7db7c3556085.png",
+        "size": 121569,
+        "sha256": "46bd7db7c35560852242cb27e6e43617efcd3a47f7456763f1145f0307f47b84"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_04.e46b6ec212a46971.png",
+        "size": 101571,
+        "sha256": "e46b6ec212a46971bb21e686536d8e8c43423ce27e8abfc4cca9e3306c918718"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_05.c53e1f14723f9316.png",
+        "size": 151269,
+        "sha256": "c53e1f14723f93161fe22120f5d3337f3a26edbd318e8c3a5628aa358d66af85"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_06.8b05477953b07ddb.png",
+        "size": 165876,
+        "sha256": "8b05477953b07ddb0012ce96fdb1676327bffafcb5e8c77019643c62c0fb3205"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_07.51c1bb9b04a6e96c.png",
+        "size": 127473,
+        "sha256": "51c1bb9b04a6e96ccc15861982d54af8ea5667c979ef778956efa79377f9c1df"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/COMIC/kafra_08.52be95725c2428e5.png",
+        "size": 132091,
+        "sha256": "52be95725c2428e5514d26b25e72ac92aae1193836500898f8f00773020ece21"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_01.5be641758be6f1b3.png",
+        "size": 247211,
+        "sha256": "5be641758be6f1b309ac29949c2254b6662969417d16385d06fd72f751b05d62"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_02.99137f4e1a339489.png",
+        "size": 219145,
+        "sha256": "99137f4e1a339489f0e0f08d6850d3b01fa754497fcc672d73e9e15fae165d13"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_03.fd4b19c75a6037f4.png",
+        "size": 228115,
+        "sha256": "fd4b19c75a6037f41e43ff77e49e00430750ff5c974eaf26c4f47a02d7641699"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_04.081dfd2ba5f747e8.png",
+        "size": 246441,
+        "sha256": "081dfd2ba5f747e85420c1c7a88aa1171c308c2884d039474d24152ddd92f9bd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_05.7bf78b02d2de656e.png",
+        "size": 252684,
+        "sha256": "7bf78b02d2de656e7d4138e88e8394ccba949413cd4e834e8d11a3609ef04baa"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_06.c1b34ec3de902a89.png",
+        "size": 294664,
+        "sha256": "c1b34ec3de902a8971454b5f51184af80d4ce53355739eeee39b0b6f35ec0b71"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_07.e81d250a354689e5.png",
+        "size": 214434,
+        "sha256": "e81d250a354689e5f52af3123b9cf020f6dff595a6379d6392b481266d79d9c6"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_08.32ad968418d5cafe.png",
+        "size": 245759,
+        "sha256": "32ad968418d5cafe4b73cdd2ee2bcbd254ad1111599d7de9a8321e46ff245dfd"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_09.8b52879ea97b8d72.png",
+        "size": 264393,
+        "sha256": "8b52879ea97b8d723edc7c8c9f977d6d771c7d9a5dbb08106785b17f6e222bd2"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/KID/kafra_do01.2cfd57cff453e647.png",
+        "size": 205873,
+        "sha256": "2cfd57cff453e6472d7774f1a5a3f8f6a9af2b06263111fc60f1ba5f0f755f3e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_01.ff2aec411948cf0d.png",
+        "size": 344486,
+        "sha256": "ff2aec411948cf0d0ea1b7377a675816529509a8829f6c821da1f93e117f2494"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_02.50f150420ca6577d.png",
+        "size": 364865,
+        "sha256": "50f150420ca6577d41344f4365f6c6930069df2bf383eda475c86766dd05d3e4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_03.ff4d167bd6b0e331.png",
+        "size": 321655,
+        "sha256": "ff4d167bd6b0e331a60834d0880c09771912d09b87b25ae57a7fa73807fb2f47"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_04.fcf670317e315bef.png",
+        "size": 224440,
+        "sha256": "fcf670317e315bef2928dea97b48b74ae846c0e8f9fe2d1c3b108dff77e6d3d9"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_05.88fdc7496ce68adc.png",
+        "size": 317760,
+        "sha256": "88fdc7496ce68adc0f45ede639a9bf72ef2c2cedcd8cb339a450b6e265f00a89"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_06.4cce99f5dd6956f6.png",
+        "size": 311268,
+        "sha256": "4cce99f5dd6956f66e57146e3e7396dcd8ea492a5745443b0cf3c5c717e2c13d"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_07.1ab18629a3e730ff.png",
+        "size": 219143,
+        "sha256": "1ab18629a3e730ff4e755c3e275500dc7329fdf668d072f7e90f9bc9e2e2c2c7"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_08.28d8085cb3555829.png",
+        "size": 225494,
+        "sha256": "28d8085cb355582995e76cd417edd3a04ad96ac6f3513a8b93932eb61c160578"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/MLF/kafra_09.b1d5f04d0164591c.png",
+        "size": 270312,
+        "sha256": "b1d5f04d0164591c534e45d27e40a579e115f390f70f6a1d58420368efe0eb39"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_01.fe6218a9afe54eff.png",
+        "size": 191722,
+        "sha256": "fe6218a9afe54eff01379329b8a080b52e3733243bd952125db471b515aa8178"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_02.30297662a9177012.png",
+        "size": 201499,
+        "sha256": "30297662a9177012b89099e758d5861d2b716d9febc6e1e30226b8e00adbbdad"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_03.7036609fc2db0caa.png",
+        "size": 217922,
+        "sha256": "7036609fc2db0caa80851f3c3e0644a9bc7d5bd3edf4209dda5a0824b00466a2"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_04.2b75f8ba1de0a3e1.png",
+        "size": 161331,
+        "sha256": "2b75f8ba1de0a3e10d63aeb8183acc171c64ddd6ead7ed1ac968f5823c878300"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_05.6a34d78772f4e113.png",
+        "size": 208269,
+        "sha256": "6a34d78772f4e1133da0e38952a83be6fed03873f6d646c37860525d91534c91"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_06.4e49a7f783ae4cbf.png",
+        "size": 214353,
+        "sha256": "4e49a7f783ae4cbf910a6ee36a0bdc873376b490828be480893e42b1e6a0eddf"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_07.4eb99bd846260b23.png",
+        "size": 61968,
+        "sha256": "4eb99bd846260b233641c96cfc7e22730636f2b236a1ecb22a7ad6cbb1e9b606"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_08.536c1bf81f2c9d9a.png",
+        "size": 144853,
+        "sha256": "536c1bf81f2c9d9acfd87f99d9af7f7215ff35ad8d705e9d7e9d0e1fe7a29e05"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_09.295a65d05e614375.png",
+        "size": 150066,
+        "sha256": "295a65d05e614375afc877ba6785d9b25a75b40e518ef48a9b5cd30fd0abfcfe"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ORIGINAL/kafra_do01.18605f2d0251f2d1.png",
+        "size": 176190,
+        "sha256": "18605f2d0251f2d1dc370d33ab1844b205992440b2e48bd47348ab562d925a04"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_01.247d4c0ea4eaeaf7.png",
+        "size": 1705,
+        "sha256": "247d4c0ea4eaeaf72a21adced26cf10d2f047c792cf63c7dc16afa60181b55d4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_02.dfacd63332d3d990.png",
+        "size": 1805,
+        "sha256": "dfacd63332d3d9904f3ee6b33e57c496674f6244e63190ff402584c300cf9faf"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_03.bc5a30e5a8081a7c.png",
+        "size": 1827,
+        "sha256": "bc5a30e5a8081a7cf868da51773f9f5ead856dfac04b13efe89cead3bb9b3803"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_04.e9bc3800da39163c.png",
+        "size": 1821,
+        "sha256": "e9bc3800da39163c6ac58f2a7042a47d53ee4233a94ed6fd643305b5ddb55f00"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_05.9edc4b8150ed27cc.png",
+        "size": 1818,
+        "sha256": "9edc4b8150ed27cc1fbff7edda77d52a6cddf24cfa7b4e1f789cf79ef2ec390c"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_06.8f789a498ebcd7bf.png",
+        "size": 1810,
+        "sha256": "8f789a498ebcd7bf5922f82cdba277f2d9edee9d98b0d7031dc14c1c3c35d312"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_07.cdd6f812f03ac0fd.png",
+        "size": 1811,
+        "sha256": "cdd6f812f03ac0fd36923ff781da14140b999d7cbaca506336f8ae3fad4c2266"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/ui/tab_item_08.55da0c7d11e9713f.png",
+        "size": 1804,
+        "sha256": "55da0c7d11e9713f06d0ef6bf5741e3473b2bf66c0cdb492c76a08d90df2d414"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-loop.mp4",
+        "size": 1967036,
+        "sha256": "53c10ee702ce0778d8e53213b30cb5ba27036b5a492daca1c7d7637f284a17d4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-poster.jpg",
+        "size": 205807,
+        "sha256": "730388401eb4220eafb4debddf474bf407f4adb06092439643eb0aef06882690"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/merchant-trump/merchant-voice.mp3",
+        "size": 802525,
+        "sha256": "705d17b9933f8217fb10e540f245020e4bfd60a6ce6e758b298b7d400c8cd033"
+      },
+      {
+        "relative_path": "public/ro/client/items/Knife.c8215ff5ef135c09.png",
+        "size": 317,
+        "sha256": "c8215ff5ef135c09a5c51a96e449f7d886199f45fae578598fb5c3b708fd07a3"
+      },
+      {
+        "relative_path": "public/ro/client/items/Phracon.991391e6d3296648.png",
+        "size": 404,
+        "sha256": "991391e6d32966481089fcccccc3e3c953da90bfaa26f6147f43e6dc6cf32bc5"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_1.d241b3cabcdab873.wav",
+        "size": 7690,
+        "sha256": "d241b3cabcdab87353f63e2c8e9f6b8b2131bd3409b3d36b46117a8f68164df2"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_2.b70a666a1fd76b12.wav",
+        "size": 7834,
+        "sha256": "b70a666a1fd76b12cdeee30343b8d818ae47a30c3d6d568c4dc6b989f10d80c3"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_failed.9dd6478fa974553a.wav",
+        "size": 29514,
+        "sha256": "9dd6478fa974553adb99493f001f637bee796ec5fed1265cb6bc588ee285d56d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bs_refine_success.ff24c32cffe9e1be.wav",
+        "size": 64434,
+        "sha256": "ff24c32cffe9e1be3981018544ec20788b117de6496e37dc620333dc5ba432b6"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_again_success_normal.8c34852f13eb24d8.png",
+        "size": 3498,
+        "sha256": "8c34852f13eb24d855f9aa5aa3b59c34c2b826f30e712835b18b3752fef84f99"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_again_success_press.3a6f9fab74c258b8.png",
+        "size": 3466,
+        "sha256": "3a6f9fab74c258b8b671326f418973ce49213c3653058e9ddb3b84b0de43c59e"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_disable.a853341f7777db75.png",
+        "size": 2343,
+        "sha256": "a853341f7777db7596e5d54070f36cfb46755b8fcc55313e8fbd4ea9a614ef2b"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_normal.6952289ef4672d32.png",
+        "size": 3746,
+        "sha256": "6952289ef4672d3297cbbfebd831b29a76fa9d560b860e73abe8e723ebd442fc"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_press.bb695a5d5a171225.png",
+        "size": 3699,
+        "sha256": "bb695a5d5a1712257ade890a272d7977ad85f0a1e17fe6d594ac98f1d109935a"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_fail_normal.c2958829114e39c1.png",
+        "size": 2380,
+        "sha256": "c2958829114e39c150ff08cf2e6c7492b1a08618bc1d8f5e25907fedfe4e39e1"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_fail_press.6f1bf6d4172bf856.png",
+        "size": 2422,
+        "sha256": "6f1bf6d4172bf856994f2868f4dc39b321c976e3efb574eb71763cce1e9182d7"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_success_normal.8085ff2f5683b533.png",
+        "size": 2415,
+        "sha256": "8085ff2f5683b533274c870a2c91dfbb04939efe54e67debab589a29f068e2a6"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/bt_refining_return_success_press.e6a69a51fa464ac6.png",
+        "size": 2369,
+        "sha256": "e6a69a51fa464ac62c8dfd6a39283524719464de31a87ed1034ed4a51d697f2d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/ico_notice.31050cb70b8e2cb3.png",
+        "size": 194,
+        "sha256": "31050cb70b8e2cb3e14949e71e4f231b1eb62d1645c594cce84af0f5b642fa8d"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_item_off.b63c1181400fd8eb.png",
+        "size": 2720,
+        "sha256": "b63c1181400fd8eb36120450424c02322f5401163ab1b2fa3047aa565e626756"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_select_blue0.12608397dcb3c6a0.png",
+        "size": 4026,
+        "sha256": "12608397dcb3c6a03d52548e8dd1af0f331d115252ad6de5d6b4354369968f1c"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/slot_select_red.e0c56d11a04e3f20.png",
+        "size": 4057,
+        "sha256": "e0c56d11a04e3f20c0de7e69593711bd5ddfda4bd18f475d5a71bf622e1a5f0e"
+      },
+      {
+        "relative_path": "public/ro/client/town-service/smithy.11f7bb046677fb1f.png",
+        "size": 262,
+        "sha256": "11f7bb046677fb1f79a82860723fc30194cb4bfb820cfc32f64a2c69176548ce"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp",
+        "size": 130856,
+        "sha256": "06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heimdall-transfer.1fe0ba29ba67.mp4",
+        "size": 4362901,
+        "sha256": "1fe0ba29ba676f54c2f7834107dd76bef973ea95faaa84e3bd66dce8bc59d4d1"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.e4fa7a52b98bd3f7.wav",
+        "size": 1323044,
+        "sha256": "e4fa7a52b98bd3f7b314e6ba92230ad671f9e9ff0381b2e60681ff8346814486"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.670e65025f660413.mp4",
+        "size": 1527398,
+        "sha256": "670e65025f6604138fac25e41c880c3534b95a9201b19b3c508ff9e4d1253b7b"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.935e2ac021c57997.jpg",
+        "size": 186939,
+        "sha256": "935e2ac021c57997e68a8f84f019ad67ed3c977e151be11ecd7dde6a5e927e85"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.47dd16da6156819c.mp4",
+        "size": 1414694,
+        "sha256": "47dd16da6156819cc3159e3e280c552cc9e05121bc785d0e48e603257c0d9a61"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.5c5798e37c234b9e.jpg",
+        "size": 160767,
+        "sha256": "5c5798e37c234b9eba69dbfa3c3e9c88b12ff5523bf3d72f704cd922f3987217"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.3c5e9bc34a2b54d9.jpg",
+        "size": 182389,
+        "sha256": "3c5e9bc34a2b54d9d4bd9317848691bc947eed6aaffc18c03f7f42295eaecc57"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.8427089f28d921a4.mp4",
+        "size": 1535907,
+        "sha256": "8427089f28d921a48dc2fb680cebb1b6f806d7a2e63f4f033a2d4d55f8c2270e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.082f57aec7ff78ac.mp4",
+        "size": 1506084,
+        "sha256": "082f57aec7ff78ac92ae482cf87ccee05ad2650ce69703125bd09d44e6eb675d"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.60afd54789c969b0.jpg",
+        "size": 180677,
+        "sha256": "60afd54789c969b07118e7a004b8a4ce0b8d36b546f5536c6c9aadf1a8d149e5"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.3d01ed85808ed004.jpg",
+        "size": 165636,
+        "sha256": "3d01ed85808ed004ca02aee45dcda0d2a7cedc649023f9f9b71e22ce4ef64fc1"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.55d344fc05b74b12.mp4",
+        "size": 1457258,
+        "sha256": "55d344fc05b74b120e9c34845176ee12711aa0ade2e2c0d04755879a2fc499e5"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.7dc8d57bcb775e32.mp4",
+        "size": 1413831,
+        "sha256": "7dc8d57bcb775e32684a996c83c8e1b9ccb823854984073c1d5b741a5255c681"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.e0b5d588273b6cd2.jpg",
+        "size": 173408,
+        "sha256": "e0b5d588273b6cd2f86e604e9ffd9f4c61bd6c11e07346d88bdc078e0ae602d9"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.42973ef2a76ede23.jpg",
+        "size": 190618,
+        "sha256": "42973ef2a76ede2390ae48af57f422602826a51b990ec16b94878a6f0ef74dbb"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.6791c8e6f9ea5d53.mp4",
+        "size": 1556889,
+        "sha256": "6791c8e6f9ea5d53140a6152e71767fba8060afa6fca83ddf38f1a0c79c45aa4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.5a6f855d60398bef.jpg",
+        "size": 195972,
+        "sha256": "5a6f855d60398befd4e3719feebb03debc41e4cb74d9bd514b023eca576b9b76"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.7ba9b2763796ae57.mp4",
+        "size": 1687648,
+        "sha256": "7ba9b2763796ae5798259a8a12bcc57679457450b46c25fb68ba7d0bab199129"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.236922397755c399.mp4",
+        "size": 1503611,
+        "sha256": "236922397755c3996ec2d1f12a72724e03a5d95d3b09848330c475481fa901c9"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.67bbd7b3b8f10f38.jpg",
+        "size": 176355,
+        "sha256": "67bbd7b3b8f10f38e9682ea04a63d1d23e41264363c8fbf49b14a721307e704e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.9c05a90df39f5275.mp4",
+        "size": 1600500,
+        "sha256": "9c05a90df39f5275b4c55801116a93c49730260d7d5044a71736187e60aabdb8"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.e24a43d7d17a8234.jpg",
+        "size": 202743,
+        "sha256": "e24a43d7d17a8234535a3ff567e77a10733c47a3c22693919a672115ede5eca8"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a1472210f9ea4926.wav",
+        "size": 192044,
+        "sha256": "a1472210f9ea49269b4cc397f0526588d8afc36e5166cb5352321ccbb2e6fe1b"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.49760e509a09dfd8.mp4",
+        "size": 1505697,
+        "sha256": "49760e509a09dfd8827c152e2b6618d281da4b354e75197ea3888f00d570ab51"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.e737c00c606fe769.jpg",
+        "size": 183210,
+        "sha256": "e737c00c606fe769a2877404cb7d6b9fd5dbe168668436878a1e624894b93d4e"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.3c4888f737513747.mp4",
+        "size": 1602808,
+        "sha256": "3c4888f737513747110bd655cdeba5b65a3e05340a8ce2599755dbfad55ea3ff"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
+        "size": 180421,
+        "sha256": "73c19980ad1a998dd63496b27763a4477848b093bda95a065b728d53703b218d"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp",
+        "size": 151196,
+        "sha256": "49fd488c8954c8c0594939ac292ec33a0dfa16e2ffeadbbb919e847beaa4e0a3"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp",
+        "size": 158440,
+        "sha256": "6eca6b994400b960b5ca7e87add8bccee7d7e4b067e62a1e551a273f591eb6df"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop.08417e985387.webp",
+        "size": 444278,
+        "sha256": "08417e985387c2d7762bd18c2280f492ad9da8d8efcd27741ddb9037438aa1da"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute-wide.fb224b03103b.mp4",
+        "size": 7782265,
+        "sha256": "fb224b03103b73de03b540f4638dce8b903e4f7f5d1b15679845e885364c1203"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute.f0fb0dccc84d.mp4",
+        "size": 4572449,
+        "sha256": "f0fb0dccc84db357a998d2c6274f0b4a131a7bec4ddd83e36021cc937eb88094"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern-wide.133e4c8cf018.mp4",
+        "size": 7602497,
+        "sha256": "133e4c8cf0186c2c58da45952bfb1dde4612b4b14451f12b55ac1652c86ed5ad"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern.985695009d94.mp4",
+        "size": 4414225,
+        "sha256": "985695009d949001d5bbb0085d7a133e223166181588663bf66f3697f4dcc79a"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave-wide.45f3b775c7c5.mp4",
+        "size": 7818615,
+        "sha256": "45f3b775c7c57bddc9054b3c143b3bd30eb4447fae1260ec9b94d1a317c8ceb4"
+      },
+      {
+        "relative_path": "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave.937ff4f2c63d.mp4",
+        "size": 4574600,
+        "sha256": "937ff4f2c63d0b40f220ae09d48e3c1b8306697f39a6418db30277787bd6f3e4"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-1-patch.png",
+        "size": 14768,
+        "sha256": "b40a388f7dc393528860b5aefbc6b8cf3db74a232bdbebc05dcea54f5d3a50e2"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-1.png",
+        "size": 13927,
+        "sha256": "a5501b16bc4247a4f63b3927a3a06b6a634cd8144b7aa758d4a38843cdeadfad"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-2-patch.png",
+        "size": 9715,
+        "sha256": "362aa313a7282fda874dd9d85dfad83f8280ccb69d92071c8396b7d2d331f705"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-2.png",
+        "size": 8713,
+        "sha256": "a25182dfed7869fa3ca7bfc3bbdd73372d1261fd8c71dcc1bc9e8462034bd6d7"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-3-patch.png",
+        "size": 17217,
+        "sha256": "3b05e5e3277f460d76171a5672e47f69e6cfca661399875e05c2ca1f243a5e6b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall-poring-3.png",
+        "size": 16128,
+        "sha256": "72eadd0c4e5e89cc81f69678845b8ba707b3f5ae63d37056b3c244a73c9374d8"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-tall.webp",
+        "size": 268142,
+        "sha256": "7436a0f1da0e65f5fa14a7d3774bc900e6ec227ee7d66dacedb5289f6730bd58"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-1-patch.png",
+        "size": 11748,
+        "sha256": "be7d8577d6d8b2853b598c944b14cbfd56e5fd827231111a48470060962cf256"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-1.png",
+        "size": 10313,
+        "sha256": "34fd7c5edebe95ba8b68aa3a43026ead262152d78aef4c3bcc0bdc70102535e8"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-2-patch.png",
+        "size": 13228,
+        "sha256": "b363ea16ace6eb363222cfdc7bb9dee7638784d4ff91a7e77dcde942233e5665"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-2.png",
+        "size": 11876,
+        "sha256": "0f2dd79cf42635d22f6317db313114a35f705a423de1747df58df3c1ffe66127"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-3-patch.png",
+        "size": 8090,
+        "sha256": "5ecd16d2e49214a4a688a58cd1bb0b56fc2b976a2b6983813ea5a98143eae362"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide-poring-3.png",
+        "size": 6110,
+        "sha256": "36ebbd35de4c627c9c493f00c61e3c07b8e9a1cd418183f5bafe15f70ef4946f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-01-wide.webp",
+        "size": 278586,
+        "sha256": "8a2d84f7c42ae78a56ece93793ea7ed3308339451196a7e8e0428e10fd23701e"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-1-patch.png",
+        "size": 29450,
+        "sha256": "245d317f0fcb65388f155d225edb9e198d073d7ea3735dea6c2096a9619c6a8e"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-1.png",
+        "size": 27629,
+        "sha256": "3bf828ca9897c7fc00b4c70b6ff4043fd2980d9425dcc80bf6748c9bc23eaad2"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-2-patch.png",
+        "size": 16801,
+        "sha256": "5c8b7ab3bbcd85fcc720d103a23bb6932b995972ac2bf56d2843f4cdb97c8f98"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-2.png",
+        "size": 14570,
+        "sha256": "1397a3a82b7be86b70beb8e82a19c69e0eb1792ba6f74542f28c468133c18eef"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-3-patch.png",
+        "size": 8918,
+        "sha256": "d82a4ba4cc76c7df82029e385e274f6cb634b35827ea57458b595279661ccbc4"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall-poring-3.png",
+        "size": 6198,
+        "sha256": "e62e4e0262e73e41905f0327dfc0f286b492c31e5e2a3dc8924a4e5cadf86728"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-tall.webp",
+        "size": 361578,
+        "sha256": "0682e9621e5cd0516cf37c52259dc3d4d26ecc896065199fffa262933991ce1d"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-1-patch.png",
+        "size": 24989,
+        "sha256": "0a77333794736d229a0b708d5241af867f924f271d5cbcc76e4ac6ebdc48abca"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-1.png",
+        "size": 22363,
+        "sha256": "81a0a74fc4c1ead491d56a2a8a98facba6d35c574112c4f3c5dc636faeda3f6f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-2-patch.png",
+        "size": 5126,
+        "sha256": "34f7b4ec7c5b3661371a662a15bc9852986e0961b7e544830f3fe2e16e5fc1a7"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-2.png",
+        "size": 2821,
+        "sha256": "12cf4ab6114857a87ff3ee4e3dbe29b2cc35880b6f41bb50219dcfb63c83e800"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-3-patch.png",
+        "size": 7374,
+        "sha256": "76e46eb04cc06f526289b374998510ce10bd51a35fa413678952508141434c3d"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-3.png",
+        "size": 5071,
+        "sha256": "23c048c7a34030ade7b55f3c2751f32fb152f199e76892ed085ed760b5aed230"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-4-patch.png",
+        "size": 15265,
+        "sha256": "3a3327378fd71e4da6c7c5d9d8524ec6502d91b9084d7d6234bc1fce15015897"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide-poring-4.png",
+        "size": 12817,
+        "sha256": "6933f307c6a8c245b887313af578cf33a2ba517ccfe1ff9f44387e62bb49d41f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-02-wide.webp",
+        "size": 341312,
+        "sha256": "4ba6890e4a0ee88066facae0ecd00a35ca6fb0b9dacf02f1be50105d667ff789"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-1-patch.png",
+        "size": 44650,
+        "sha256": "bf2de433e6f1da7c7ea09bf436a70273000e1a6644f5e92ce52133e356ac2c4a"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-1.png",
+        "size": 46912,
+        "sha256": "0de4b15eb34cd85eddf78e5369e585f4a433b775195054d855a4d67d3ad1e695"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-2-patch.png",
+        "size": 20992,
+        "sha256": "f2b3a2b71b1ecd381b0e16a5820e02aca2eb0333ee3d17d121b6db3d5e774b2d"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-2.png",
+        "size": 20199,
+        "sha256": "b2b9e45c4d249b9dfe4a497604040b109729359855167286f9187ddf2c8be266"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-3-patch.png",
+        "size": 14171,
+        "sha256": "21ff448420b68fb6f5f41d71e628753f0cfefbda05fcaa251985ab8e8ab30ece"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall-poring-3.png",
+        "size": 14567,
+        "sha256": "a6052c8c73f34dc7174744a3be8c21e7c61507d256f2ded4ea23865c1af59a32"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-tall.webp",
+        "size": 329306,
+        "sha256": "b478323538bac51af97984120d8edbecc45a6bd8ace06fa4310bf609cd4d2138"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-1-patch.png",
+        "size": 42679,
+        "sha256": "7e2bf882d0b74c0384b20b8110a8da8478764a18817ce95c5286fd5f0b86ed7a"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-1.png",
+        "size": 47015,
+        "sha256": "06d965e52380210bfaa7d28dbb0ca1c6b63321e75efb391bad68f7fe8d26d543"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-2-patch.png",
+        "size": 19839,
+        "sha256": "50cc38512ba321ddb2b01c9cb3f106c6cc478423df9f49ca636cdb53cc81ae19"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-2.png",
+        "size": 18954,
+        "sha256": "1368142bd0c77b1f2ed373675ae4af1a6b79f0b6ed6dd27eeeb1fd4f2c4392fb"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-3-patch.png",
+        "size": 9988,
+        "sha256": "59a1e6a43769b804ef83c20c0c182039dcb5cc403f4fedbb526bba572063ddea"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide-poring-3.png",
+        "size": 9370,
+        "sha256": "fe3badecd8a07e3d265f960b47234ca7fe13db65b69d90e250fa35dc74ec09bc"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-03-wide.webp",
+        "size": 329092,
+        "sha256": "ffabf06e075bebb7756669497e0f27a5a9ad59d5bf8d859181e31398c63d90ac"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-tall-poring-1-patch.png",
+        "size": 52184,
+        "sha256": "862ebb0772fadd19804b75c90a88518bb2d08d1cad425dd5e47c6d51a4245d33"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-tall-poring-1.png",
+        "size": 55971,
+        "sha256": "e5e34b8e566b927af0114e58193e660b074fc9784a1eb92d472685cbb41ac2fe"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-tall-poring-2-patch.png",
+        "size": 12978,
+        "sha256": "26a944abd38d0e1fa8eff75d58873adbf7d94857c76cc55ecc2fe7caf93d5b9f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-tall-poring-2.png",
+        "size": 11177,
+        "sha256": "b570f3611f426c7525ba7c723d9ef7dc78632711854555234d5dffa4d257f07e"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-tall.webp",
+        "size": 382194,
+        "sha256": "56a5d70e8a455eefc9e7d16d4f8a904ed5dbb6c9896039677e5ed167acf6bd5a"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-wide-poring-1-patch.png",
+        "size": 35228,
+        "sha256": "d6aa6e604a56bd4d4df5882eaef656475c5ebe3153e7ce65bb07b51891f50e40"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-wide-poring-1.png",
+        "size": 37462,
+        "sha256": "97b0ec3f41f5bb5339e74787e4c377d9e9eeeef2952d86077ff338d707c521ad"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-wide-poring-2-patch.png",
+        "size": 9285,
+        "sha256": "89aa32cceee3f8dfc316f240ea9fea34b6cb550ec447d21bae1d472fdde553c2"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-wide-poring-2.png",
+        "size": 6909,
+        "sha256": "aeff9073adf3ceb333756774caaaac3dfb4bead60fe7c4e17ab308bf64259be9"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-04-wide.webp",
+        "size": 361920,
+        "sha256": "7d065c0d233fe29501bd3e130522d1e144fae1a75bdcdb3656d0d4cf8904ab0f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-tall-poring-1-patch.png",
+        "size": 37725,
+        "sha256": "55c359ed7eb59f830ca1b23d1814dcdf91a0bfeb071844bae5550c7d901d4459"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-tall-poring-1.png",
+        "size": 39158,
+        "sha256": "8ad1695e332a453322e965cca3bf0c26874857764445ae3739b0036329e08dc2"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-tall-poring-2-patch.png",
+        "size": 18153,
+        "sha256": "2bb3b15133e1bbda0e589bb8c1a81e9fd32fc5d2cfbcbbd3d7d6f81bc2603eaf"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-tall-poring-2.png",
+        "size": 17621,
+        "sha256": "5efec04d88c0bfadc6ed50f3d89bce9e7154c4643abe9bd3d7e67cb15cae30aa"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-tall.webp",
+        "size": 302990,
+        "sha256": "0119c6631ebb052fb1c511672739e3b22d15abea8bdb29c480de83155f5ace9b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-wide-poring-1-patch.png",
+        "size": 36342,
+        "sha256": "b4b2d366df158986ad2dbae78d97c2b4be1dcf803eab110109a77bda9e992cb5"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-wide-poring-1.png",
+        "size": 39335,
+        "sha256": "fbda8934fed5c1b824c5340916c00f91b5b7d7d06d816e6c9321c7e61d068fd3"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-wide-poring-2-patch.png",
+        "size": 16720,
+        "sha256": "d422d858ec3384df2882c82e5af75139d4e93ac27e2e7237e9727634fd737ad5"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-wide-poring-2.png",
+        "size": 15520,
+        "sha256": "7ffdcd3dc1024dbd515367567b433591fb6066a1a19572aa5174df8a6283fa86"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-05-wide.webp",
+        "size": 300000,
+        "sha256": "8d59bae6a8a35b8cfa5e03e310dc564364d2ef0e74785e9bd518922baf699f54"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-tall-poring-1-patch.png",
+        "size": 11214,
+        "sha256": "41e719fdcbf67c6843e88062648a82ca2fa34af68942c8b86ecd8411d665fa05"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-tall-poring-1.png",
+        "size": 9090,
+        "sha256": "8a1c95a1f3a772d9414ed723b3369ca2e0be80f27f8b0cd9da7250378d20a988"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-tall-poring-2-patch.png",
+        "size": 8339,
+        "sha256": "70bf89c2fbb5a7e8d4e5385b99258d56969e926cec8efff0229b6382dae563a3"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-tall-poring-2.png",
+        "size": 5708,
+        "sha256": "94f6fb9dd857a048f6b4f0a74fa4652eb4a9b7776604fbf6473fa580ac8f93d6"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-tall.webp",
+        "size": 333380,
+        "sha256": "c29fd1c6f6a0371409691aa7da358d14cd33626ab8fb78c1addb52082e382cbc"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-wide-poring-1-patch.png",
+        "size": 11232,
+        "sha256": "22db9739bf00a6398895d3d549daaf5815d4a412e6a85c0751f42f561f81a871"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-wide-poring-1.png",
+        "size": 8340,
+        "sha256": "21143d5aa78f84f10f8ae5327b61e7d73667c6fa1ffc47a364fafe7abd8d2e41"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-06-wide.webp",
+        "size": 343426,
+        "sha256": "59a0e0ec7b67062d0fdb1069ccb40f266dc6085d9d8235dd7493a6360aaa7f10"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-tall-poring-1-patch.png",
+        "size": 15671,
+        "sha256": "3ffed4152ccf48a09cf66af917d6a65283877cb7a97c23f08729404346d12238"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-tall-poring-1.png",
+        "size": 12458,
+        "sha256": "7dc99b4e8bd7f515724dcff646f352481f41ee901b4906a8c1ad77b77259fa85"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-tall-poring-2-patch.png",
+        "size": 14053,
+        "sha256": "d23650d960fa740a2e271b0774162715b2c516dd470598898a47cb187e52e22b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-tall-poring-2.png",
+        "size": 11026,
+        "sha256": "87df33ba594d9df6c129127f2e627cd227455d6316dd12b82b5f91886c0b6f79"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-tall.webp",
+        "size": 298948,
+        "sha256": "e8413aac977cf2a628ca0fbb01d45d64655d94c2c68a9273e5dfa6e3dc3720e4"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-wide-poring-1-patch.png",
+        "size": 10315,
+        "sha256": "07c5a209cef25c59fd49920f98117886f073f276b630e20a625fdd6d2717ceed"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-wide-poring-1.png",
+        "size": 7554,
+        "sha256": "02268e47d4d45dada6a529fd5f5f6929ed0830a112ad8fb456a6ada4bfbafd9d"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png",
+        "size": 12530,
+        "sha256": "e5e54b08f9c53c5d988a83e40a5ea9b5be6d9388912c5d3cb3877e41bef9d72a"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-wide-poring-2.png",
+        "size": 9525,
+        "sha256": "0956265b7d00cc808859395a65e35814a23d83e1121d43132f7e5f3e9f288d4c"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-07-wide.webp",
+        "size": 313218,
+        "sha256": "060106f542d046da7ce2a321c75e56b541b2330e350ad7f0b52aeb77d03caaac"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-1-patch.png",
+        "size": 6758,
+        "sha256": "cac936851c458c8499480680327b29a967ef5fc28c7be4d002af2511bd91e74f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-1.png",
+        "size": 4961,
+        "sha256": "2af72e3ca0c4f1dc828a7cbf7cad307320878c74c362a9b6e3d0c6c0e0f4ef30"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-2-patch.png",
+        "size": 15323,
+        "sha256": "92bb970881641c5aa85b12f7d17712466be0b15512eba4e25451e716bdd7555b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-2.png",
+        "size": 13185,
+        "sha256": "158e7d5abb7f72a0e641173984f27c6f509c99d397f56f46d9ca73e68ddafd4b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-3-patch.png",
+        "size": 9035,
+        "sha256": "e15cc0591d6bdefd177f6d0507728e3605226bd365f91b052bd1d454fa74f62b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall-poring-3.png",
+        "size": 5954,
+        "sha256": "ae39683667ed60133683e0ecf5bd498f878034ddfb116b57c1a5e4e468c7f269"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-tall.webp",
+        "size": 337522,
+        "sha256": "85f150f8909fc561f6f15217fd435e2e6e1dcaac6f670182df503bdf0aaf8618"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-1-patch.png",
+        "size": 6234,
+        "sha256": "e8463e9eb444b3d417a5a804d9e4894193c4fab2900413185f8c6312db70f256"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-1.png",
+        "size": 4351,
+        "sha256": "e68795ea1eee155e8b8dc84c28747f5825daeb29511c8dd70ebf035002cd0693"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-2-patch.png",
+        "size": 12180,
+        "sha256": "6cb19c16b9796a24388dc62cabacad4b484434994cdacccd742df367125176ab"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-2.png",
+        "size": 10090,
+        "sha256": "90c914b447131572136a44bfe45d084faf97eb7c15305236987a57fa1f087b01"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-3-patch.png",
+        "size": 7450,
+        "sha256": "ffa6d9b11446d190e0f37dcbf570249aedca5dd2f1df08006c7eb8c325d327b6"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide-poring-3.png",
+        "size": 5087,
+        "sha256": "849315ddffd5e92871205b3410cb1cca1e92eb1cbca5deb330b5ae6e61ff8804"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-08-wide.webp",
+        "size": 249982,
+        "sha256": "26de63bb4f00c5d45883a8fd2ab4c31713ed0c562c458c9d3a30ba1526744e94"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-1-patch.png",
+        "size": 49270,
+        "sha256": "3ae886e1e307f11477dd477c106044f8cb0a04cf64774d0966d1e146cf33a42b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-1.png",
+        "size": 53795,
+        "sha256": "abe4d2fbd1eea1505d3c15b755ce901f1530970fcb12b40bd46cffc7d0d4c133"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-2-patch.png",
+        "size": 21461,
+        "sha256": "efa5adc0c1103c6e5e1cd635d0d29c7befec054916547b8e1dcdf4b9e3c4616d"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-2.png",
+        "size": 22011,
+        "sha256": "e1a8b3fb5814fb5b54f5d0628a0c8305e0c74d03bdbfaeb02e19e9d78a55282a"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-3-patch.png",
+        "size": 10727,
+        "sha256": "c3b4d23d972b0b816ac9f731dbdfa1f6500adc1894df80441053c8de7644a9d5"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-3.png",
+        "size": 8653,
+        "sha256": "5147dffcdeeea619e4bb6a282a5ad9a1472f1b22932274045c7b676a613b6f2b"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-4-patch.png",
+        "size": 27654,
+        "sha256": "a80d9c51aa7ebafb40c18ac75bbf9fdd315fa88cfadb8f52ba859d46140a5d89"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-4.png",
+        "size": 28731,
+        "sha256": "ce68c36c8f0aae350ec259f1f281e9358112d34168958be9f40a5992fbed03d6"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-5-patch.png",
+        "size": 31473,
+        "sha256": "e002353860bb70ff1727d3a2696a7311498a4a360cee73577d3ee32300786486"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall-poring-5.png",
+        "size": 38000,
+        "sha256": "1fcd84f1d6d4c9f5426fd521e0c4d33f60700bfc8ddcebc2b8d0f4275711ef14"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-tall.webp",
+        "size": 342100,
+        "sha256": "146461a82a911179a297e632c2e75bc572f23c47880997042a176a0dbeb06871"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-1-patch.png",
+        "size": 33257,
+        "sha256": "a93f68704a46bc0f4b28ca1ee8ae9c040c4829c94f633e14d691934ee4b03587"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-1.png",
+        "size": 35280,
+        "sha256": "ff9afb77f43e2ce12d7ad42759c2ce4fb5c3c9cb37ccc744543a5a794b3e0b91"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-2-patch.png",
+        "size": 14992,
+        "sha256": "013184f35118653f7583993195002ee1fbcc251894cf0ef153acd099ef5f6709"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-2.png",
+        "size": 13359,
+        "sha256": "e134a8119c45d6dd9a49d65a997b9445eb7a97fa305eca973a45ab04df31d1ad"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-3-patch.png",
+        "size": 8409,
+        "sha256": "04d334ee87ca54e1573cbabd3b3d5e8f4d61e532815468035ab0252e73d4faa4"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide-poring-3.png",
+        "size": 6822,
+        "sha256": "cd83f7e31cc7945bc66e9f8a42f3c08cdcb189382c37d139f00790eb8c9dcdaf"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-09-wide.webp",
+        "size": 314418,
+        "sha256": "cd09e828ec8b25bd5db492ac8cf64262270aa93030ef39da847430a0fc8565e1"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-1-patch.png",
+        "size": 15338,
+        "sha256": "32b116916202cc39d604cc4184d175c3b62be033f3d1348b6d1a955035754fc3"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-1.png",
+        "size": 16203,
+        "sha256": "a0d44c45045bf0d7e42c55cd4bcd6b775e710da7f0e9a5963b3d0361c12d6ca9"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-2-patch.png",
+        "size": 34376,
+        "sha256": "dd5c5d361e5e0eaa9abfe52e02fc8e380c7c24187298ec6d19cbafb06c713551"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-2.png",
+        "size": 33156,
+        "sha256": "291a456cab433d6a781fe614cd0fbf784076905ca5d38a73b78c637da3340750"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-3-patch.png",
+        "size": 11126,
+        "sha256": "1d2c42df9d92d18db59b8baaf8f85c8cd7b17092f6acfa792eacd42700695cf8"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-3.png",
+        "size": 7791,
+        "sha256": "1feed1b1ddf4d719e1e66b1b6cbb3731c9faaf644c6bda0a9a63642ee8f60bbd"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-4-patch.png",
+        "size": 15059,
+        "sha256": "bb7ac3e501ca58f1bd144db1aa345b8429d6e4b14a2192e7386ee1ee8ef96b37"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall-poring-4.png",
+        "size": 13693,
+        "sha256": "d3c512f301f857aa2978b8096eebd284816b7f5b299872038f4afa5f6b1ecbb6"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-tall.webp",
+        "size": 379894,
+        "sha256": "8959842f012c1b9e8e0cdf10bacfe111a377a586587aa36de9296126f1f03a6c"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-1-patch.png",
+        "size": 10687,
+        "sha256": "7ba08b2f5d95b23236547441c5f21876982be34e0befaf897cc5f6c8adfe6628"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-1.png",
+        "size": 11476,
+        "sha256": "f2ce2e02a4843af78ae8a5c16d371c650a4b6fd45074b7ce196ee521cd5f39c1"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-2-patch.png",
+        "size": 15422,
+        "sha256": "2c49d135e8d8d18bda612c0b612aecaf80329bca1beb2c772bd533bcb5253a0f"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-2.png",
+        "size": 14536,
+        "sha256": "1c501f426a67a0c912504d8d68969686d976b9db4edb67285687350430572166"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-3-patch.png",
+        "size": 8649,
+        "sha256": "ac562cac9d621e5f045ab0ddaee0dca165567deadd06dc607718fa2ac9c6a990"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-3.png",
+        "size": 5791,
+        "sha256": "15a976fcf0a723464433cc56bd5b8de5392bc66a7b696b574b488d1f40bd34d2"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-4-patch.png",
+        "size": 12954,
+        "sha256": "04e3f074d7f12a30ffeae7346bd188fe605b3c21d2e73af3dd5c157ec087fed7"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide-poring-4.png",
+        "size": 11513,
+        "sha256": "f24040ad1eb2435c42ae2d2fafcadfee40587d1b2aaec17ae35887b370ae08bd"
+      },
+      {
+        "relative_path": "public/ro/client/ui/login-background-lofi-10-wide.webp",
+        "size": 371626,
+        "sha256": "4cf9e26554435875234f124ca0bbdaa392b23a11cd272656e2f2e0e8956c7bee"
+      }
+    ],
+    "schema_version": 1
+  },
+  "sql": [
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_merchant.sql",
+      "git_blob_sha256": "8d4adfa7d76918299977be23516be924494eb4f4b1ad9bb7448e60eeb6ca1431"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_refine_options.sql",
+      "git_blob_sha256": "8fd99f4eca9f4a66851cf3686b46336a85ff5ff018ce241b6ab06a48e27ebfeb"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260927_kafra_storage.sql",
+      "git_blob_sha256": "ccacc7c2e0738b1073e7ceb126558f3ed8d875fd43c06429baa38b85355125ad"
+    },
+    {
+      "path": "sql-files/upgrades/upgrade_20260928_combat_observation.sql",
+      "git_blob_sha256": "2fdf07fa113dedc01256c255d57a570102da15e6e6105f4dfa70cb84e077eff2",
+      "schema_contract": {
+        "kind": "ADDITIVE_CREATE_TABLE",
+        "table": "persistent_agent_combat_event",
+        "life_schema_unchanged": true,
+        "retention": {
+          "seconds": 7200,
+          "maxRowsPerCharacter": 5000
+        },
+        "rollback": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA",
+        "collation": {
+          "character_set_default": "utf8mb4"
+        },
+        "columns": [
+          {
+            "name": "cursor",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "auto_increment",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "event_id",
+            "type": "varchar(96)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "ascii",
+            "collation": "ascii_bin"
+          },
+          {
+            "name": "account_id",
+            "type": "int unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "char_id",
+            "type": "int unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "runtime_instance_id",
+            "type": "char(36)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "ascii",
+            "collation": "ascii_bin"
+          },
+          {
+            "name": "producer_sequence",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "execution_epoch",
+            "type": "bigint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime(3)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "event_type",
+            "type": "enum('COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED')",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "map",
+            "type": "varchar(31)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "source",
+            "type": "varchar(48)",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          },
+          {
+            "name": "is_test",
+            "type": "tinyint unsigned",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": null,
+            "collation": null
+          },
+          {
+            "name": "facts",
+            "type": "longtext",
+            "nullable": "NO",
+            "default": null,
+            "extra": "",
+            "charset": "utf8mb4",
+            "collation": {
+              "character_set_default": "utf8mb4"
+            }
+          }
+        ],
+        "primary": [
+          "cursor"
+        ],
+        "indexes": [
+          {
+            "name": "combat_event_id",
+            "non_unique": 0,
+            "columns": [
+              "event_id"
+            ]
+          },
+          {
+            "name": "combat_owner_cursor",
+            "non_unique": 1,
+            "columns": [
+              "account_id",
+              "char_id",
+              "cursor"
+            ]
+          },
+          {
+            "name": "combat_age",
+            "non_unique": 1,
+            "columns": [
+              "occurred_at",
+              "cursor"
+            ]
+          }
+        ],
+        "checks": [
+          {
+            "name": null,
+            "clause": "JSON_VALID(`facts`) AND OCTET_LENGTH(`facts`) <= 4096"
+          }
+        ]
+      }
+    }
+  ],
+  "rollback": {
+    "target": "PINNED_CURRENT_GITHUB_FIRST_BASELINE",
+    "native": "ALL_THREE_BINARIES_AND_COMMAND_CONTRACT",
+    "web": "MANIFEST_PREIMAGES_INCLUDING_NEW_PATH_REMOVAL",
+    "sql": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA",
+    "automatic_destructive_sql": false,
+    "lease_release": "ONLY_AFTER_VERIFIED_ROLLBACK_OR_FINAL_ACCEPTANCE"
+  },
+  "rollover": {
+    "schema_version": "krm-rollover-authority-v1",
+    "authorization": "CI824_PRODUCTION_GAMEPLAY_RESTORE_V1_G8L92_STORAGE",
+    "predecessor": {
+      "transaction_id": "CI824_KRM_SERVICE_SUCCESSOR_20260929_12",
+      "bundle_sha256": "ADC81F7926E77F88C60235AB48B388E648EAFA0E74CED17092F926F3634A6CD0",
+      "journal_revision": 11,
+      "lease_id": "90a7785d-c967-40e0-963e-249b3ec2a6b9",
+      "release": {
+        "web_sha": "cd725ec02c42ccc3370b4d9a2d5bf219eec692f3",
+        "native_sha": "5b8c789e1192d24ccfa75b1fb390116493210735",
+        "asset_sha": "591f755faef9cc235c2d4d5f009ca072dbcbf7e9"
+      },
+      "journal_sha256": "441880B8E7B6655DB6F1836C3C62E0463F227DB563F8D909D9091EC9DC4892D3",
+      "terminal": "FINALIZED",
+      "final_receipt_sha256": "A32FD443CD89FC21CC0583775D8EF79F07F43F06EF77299B9EEFE2E45C531060",
+      "web_overlays": [
+        {
+          "transaction_id": "CI824_WEB_LOGIN_SELECT_20260930_15",
+          "final_receipt_sha256": "CE76E93E23F88E867746E5D12FAD766E25C4AA43B59F17FA262F5AD258AB8781",
+          "live_amendment": {
+            "schema_version": "krm-web-overlay-live-amendment-v1",
+            "record": "LOGIN_SELECT_LIVE_CANONICAL",
+            "overlay_transaction_id": "CI824_WEB_LOGIN_SELECT_20260930_15",
+            "live_canonical_sha": "86430f46d8ca3623af22688beeccb2277c2cf7f5",
+            "live_canonical_ref": "refs/heads/codex/login-select-live-canonical",
+            "materialization": "PRODUCTION_BYTES_CRLF; GIT_SOURCE_LF; LF_NORMALIZED_EQUAL",
+            "files": [
+              {
+                "path": "ops/ro-stack/dashboard/app.js",
+                "sha256": "CCD80AE70F8D20A54D1D6CA35096201ED0DCEB2D4FE63BCCD9D4A8F36BA1E476",
+                "receipt_sha256": "003583E8C27EA549D27684D28325E23F23830D12EAFC038B208CC1618A45830F",
+                "source_lf_sha256": "D80D11FB5FA56433E24B005B231F7730F27D19A32AFF778CD69CEDCA402DAC21"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/index.html",
+                "sha256": "C443363E779AD6E936FE728D5BA042D5EF35C20B91BA345A7FDDE068BB1BB796",
+                "receipt_sha256": "77B117B613CF4C4079770020BCF0BE0D2119BA83BC171B08A2C643761AFB0A62",
+                "source_lf_sha256": "0989388C24F2F1E5E9DA3FCEC09AA207565D3A7019C40724FCEE1BE7F95F7794"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/ro-ui-kit.css",
+                "sha256": "F17B18BC75B2AA4E0C8AAD60DF8AE447DA96C1DEE44A62FE3AEEE806393822CC",
+                "receipt_sha256": "25F1470DA4186E85B4D7CB8A8E45E4F3F9331B602ECBE3CDC538EC1DBFB745F3",
+                "source_lf_sha256": "3F13F4E0AAA3D52F71ED144FEC3F1C5CA7B1306F82099DC6B9150106BDFAEB80"
+              },
+              {
+                "path": "ops/ro-stack/dashboard/styles.css",
+                "sha256": "038C3118B443FC6561AEE94BCF9062B73DA340A50C7B1DE9A1E8A5785EFF3525",
+                "receipt_sha256": "AEA4EC1BC83EDE9CA7A771AAECAB0FF70ABABCCFCB63AC8B2582128D535874A7",
+                "source_lf_sha256": "CFBB8FB18E861AB1099CD2C9E9E6D39AC5607A32829EDFA928D5C5B662B547F8"
+              }
+            ],
+            "removed": [
+              {
+                "path": "public/ro/client/ui/original/login/t_login.jpg",
+                "predecessor_sha256": "68B999EEAF42555A4FE1E889F3DD779D0F32E63464FCDAAC6A93BCFCF971E3C8"
+              }
+            ],
+            "untracked_removed": [
+              "public/ro/client/ui/login-background-01.png",
+              "public/ro/client/ui/login-background-02.png"
+            ],
+            "login_select_ui_status": "PRODUCTION_CANONICAL",
+            "old_login_select_ui_overwrite": "FORBIDDEN"
+          }
+        }
+      ]
+    },
+    "config": {
+      "path": "ops/ro-stack/stack.config.psd1",
+      "preimage_sha256": "2c17d2e87dd71da9f3ce51211ebfa9fb538cd175b62cd945493e998c9cec84c0",
+      "sha256": "2c17d2e87dd71da9f3ce51211ebfa9fb538cd175b62cd945493e998c9cec84c0",
+      "source_sha256": "d58080c656f5d499576beb36307a363ba21fc25d366825f9f864df25fec24256",
+      "launcher_path": "ops/ro-stack/ro-stack.ps1",
+      "launcher_sha256": "E56645171F881C094B4AE03A332707F44B5EC00300AC5AAF367049A002CB7DB3",
+      "changed_keys": [
+        "PersistentAgentServiceMapAllowlist",
+        "PersistentAgentServiceNpcAllowlist",
+        "PersistentAgentRefineNpcAllowlist",
+        "PersistentAgentServiceItemAllowlist"
+      ],
+      "mode": "ADOPT"
+    },
+    "assets": {
+      "previous": {
+        "path": "C:/Users/Administrator/.codex/artifacts/ci824-krm-service-assets-fresh-20260928/krm/v1/manifest/manifest.json",
+        "sha256": "529b07ff0cbfc396d5c9368edcef656e3e5d9e5d40a136c96fd56154afe3c3f9"
+      },
+      "candidate": {
+        "path": "C:/Users/Administrator/.codex/artifacts/ci824-g8l86/assets-fresh-591f755f/krm/v1/manifest/manifest.json",
+        "sha256": "f4586d070b0565fcc2e7ba3615433c8ded52cd57280a4c4f2912f537e4d912c7"
+      }
+    },
+    "native_mode": "APPLY",
+    "hub_package": {
+      "schema_version": "krm-hub-package-v1",
+      "package_root": "C:/Users/Administrator/.codex/artifacts/ci824-g8l42-world-tree/native-hub-package-v2",
+      "native_git_sha": "75b28c2cb28faf4e7a7ead618b88ceed82430a61",
+      "manifest_sha256": "dacc6e78407693ab0d176ee10fd23eddd6d8aee59d64b6a509a98cfc4829b717",
+      "targets": [
+        {
+          "path": ".local/ro-stack/rathena/db/import/map_cache.dat",
+          "sha256": "0c959c3e937fd2af07d7779541e9f5dd296a96077efad25c29ae9f1aaec6ef4d",
+          "preimage_sha256": "0c959c3e937fd2af07d7779541e9f5dd296a96077efad25c29ae9f1aaec6ef4d"
+        },
+        {
+          "path": ".local/ro-stack/rathena/db/import/map_index.txt",
+          "sha256": "d540b23145c18fea4226da6319543805a492da3a24c02cd01df58d3c1dcb12bd",
+          "preimage_sha256": "d540b23145c18fea4226da6319543805a492da3a24c02cd01df58d3c1dcb12bd"
+        },
+        {
+          "path": ".local/ro-stack/rathena/conf/import/map_conf.txt",
+          "sha256": "6db10107250860173d983688c5e1af82a495dc20cec8d24a5d4ac5d6247b8b13",
+          "preimage_sha256": "6db10107250860173d983688c5e1af82a495dc20cec8d24a5d4ac5d6247b8b13"
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/scripts_custom.conf",
+          "sha256": "a7d31f5f6d7ca86456271ecdcab901f0e6c5ba03c2d11b502f0e1f74bc285a34",
+          "preimage_sha256": "a7d31f5f6d7ca86456271ecdcab901f0e6c5ba03c2d11b502f0e1f74bc285a34"
+        },
+        {
+          "path": ".local/ro-stack/rathena/conf/import/g8l_hub_map.conf",
+          "sha256": "b720cf0dc2128c9f8b9202cc4c7e4b0fdf5d6bfe2283cef0a23b0958b3f0dd88",
+          "preimage_sha256": "b720cf0dc2128c9f8b9202cc4c7e4b0fdf5d6bfe2283cef0a23b0958b3f0dd88"
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub.txt",
+          "sha256": "4fd504f6fb36a62215d0407e6be7ace378b6de5c3d2638ec2bc7be33f9fda729",
+          "preimage_sha256": "4fd504f6fb36a62215d0407e6be7ace378b6de5c3d2638ec2bc7be33f9fda729"
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/custom/g8l_service_hub_merchant.txt",
+          "sha256": "5693ba7c9c68b62521bba70613ce506669a060df7c0d829d2b512560c0fdabc4",
+          "preimage_sha256": "5693ba7c9c68b62521bba70613ce506669a060df7c0d829d2b512560c0fdabc4"
+        },
+        {
+          "path": ".local/ro-stack/rathena/npc/g8l_service_hub.conf",
+          "sha256": "d18649556988f8cbf8ade7c0573615a61fa1ed69901e837791afb53a6ef62acc",
+          "preimage_sha256": "d18649556988f8cbf8ade7c0573615a61fa1ed69901e837791afb53a6ef62acc"
+        }
+      ]
+    },
+    "asset_additions": [
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-ambient.e4fa7a52b98bd3f7.wav",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.670e65025f660413.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k01.935e2ac021c57997.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.47dd16da6156819c.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k02.5c5798e37c234b9e.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.3c5e9bc34a2b54d9.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k03.8427089f28d921a4.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.082f57aec7ff78ac.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k04.60afd54789c969b0.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.3d01ed85808ed004.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k05.55d344fc05b74b12.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.7dc8d57bcb775e32.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k06.e0b5d588273b6cd2.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.42973ef2a76ede23.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k07.6791c8e6f9ea5d53.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.5a6f855d60398bef.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k08.7ba9b2763796ae57.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.236922397755c399.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-k09.67bbd7b3b8f10f38.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.9c05a90df39f5275.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-kdo.e24a43d7d17a8234.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-shock.a1472210f9ea4926.wav",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.49760e509a09dfd8.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-z01.e737c00c606fe769.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.3c4888f737513747.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/kafra/JENSEN/jensen-zdo.73c19980ad1a998d.jpg",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop.08417e985387.webp",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute-wide.fb224b03103b.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-salute.f0fb0dccc84d.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern-wide.133e4c8cf018.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-stern.985695009d94.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave-wide.45f3b775c7c5.mp4",
+      "ops/ro-stack/dashboard/assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-wave.937ff4f2c63d.mp4",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-01-tall.webp",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-01-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-01-wide.webp",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-02-tall.webp",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-4-patch.png",
+      "public/ro/client/ui/login-background-lofi-02-wide-poring-4.png",
+      "public/ro/client/ui/login-background-lofi-02-wide.webp",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-03-tall.webp",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-03-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-03-wide.webp",
+      "public/ro/client/ui/login-background-lofi-04-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-04-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-04-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-04-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-04-tall.webp",
+      "public/ro/client/ui/login-background-lofi-04-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-04-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-04-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-04-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-04-wide.webp",
+      "public/ro/client/ui/login-background-lofi-05-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-05-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-05-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-05-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-05-tall.webp",
+      "public/ro/client/ui/login-background-lofi-05-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-05-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-05-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-05-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-05-wide.webp",
+      "public/ro/client/ui/login-background-lofi-06-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-06-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-06-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-06-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-06-tall.webp",
+      "public/ro/client/ui/login-background-lofi-06-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-06-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-06-wide.webp",
+      "public/ro/client/ui/login-background-lofi-07-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-07-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-07-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-07-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-07-tall.webp",
+      "public/ro/client/ui/login-background-lofi-07-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-07-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-07-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-07-wide.webp",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-08-tall.webp",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-08-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-08-wide.webp",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-4-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-4.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-5-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-tall-poring-5.png",
+      "public/ro/client/ui/login-background-lofi-09-tall.webp",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-09-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-09-wide.webp",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-4-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-tall-poring-4.png",
+      "public/ro/client/ui/login-background-lofi-10-tall.webp",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-1-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-1.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-2-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-2.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-3-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-3.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-4-patch.png",
+      "public/ro/client/ui/login-background-lofi-10-wide-poring-4.png",
+      "public/ro/client/ui/login-background-lofi-10-wide.webp"
+    ]
+  },
+  "native_build": {
+    "schema_version": 1,
+    "profile": "NATIVE_SOURCE_DIRECT_PASS",
+    "source_sha": "f2eb52a885a0ebdd0ec463e9fa5dd6ed1c016d9e",
+    "release_ref": "refs/heads/codex/g8l92-storage-native",
+    "restart_contract": {
+      "source_path": "tools/pa-restart-restore/Test-PaRestartRestore.ps1",
+      "source_blob_oid": "3d7bfc8faa2afaf640891734a6727294594eed25",
+      "sha256": "C161414A281C843458885C3B3DCC544A87806BA6DCBB8A8249C5A9374CF610AD",
+      "checks": 41
+    },
+    "focused_tests": [
+      {
+        "test": "tools/pa-command-contract/test-service-approach.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-approach.py",
+          "tools/pa-command-contract/test-service-approach.cpp",
+          "src/map/persistent_agent.cpp"
+        ],
+        "output": "service-approach",
+        "pass_marker": "SERVICE_APPROACH_CHECKS 20 FAILURES 0",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "service-approach-extracted.cpp",
+          "service-approach-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-service-entry.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-entry.py",
+          "tools/pa-command-contract/test-service-entry.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_service_hub.hpp"
+        ],
+        "output": "service-entry",
+        "pass_marker": "HUB_SERVICE_ENTRY checks=67 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "entry-extracted.cpp",
+          "entry-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-combat-observation.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-combat-observation.py",
+          "tools/pa-command-contract/test-combat-observation.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent.hpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/persistent_agent_state.hpp",
+          "src/map/status.cpp",
+          "src/map/mob.cpp"
+        ],
+        "output": "combat-observation",
+        "pass_marker": "COMBAT_OBSERVATION checks=88 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "combat-extracted.cpp",
+          "combat-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-combat-observation-sql.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-combat-observation-sql.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/status.cpp",
+          "src/map/mob.cpp",
+          "sql-files/upgrades/upgrade_20260928_combat_observation.sql",
+          "tools/pa-command-contract/combat-observation-read.sql"
+        ],
+        "output": "combat-sql",
+        "pass_marker": "COMBAT_SQL_CONTRACT checks=48 engine=SQLITE_MEMORY native_predicates=EXTRACTED mariadb_live=NOT_RUN",
+        "artifacts": []
+      },
+      {
+        "test": "tools/pa-command-contract/test-service-entry-abuse.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-service-entry-abuse.py",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/persistent_agent_state.hpp"
+        ],
+        "output": "service-entry-abuse",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "admission-extracted.cpp",
+          "admission-test.exe",
+          "test.obj"
+        ],
+        "pass_marker": "SERVICE_ENTRY_ABUSE_CPP checks=58 failed=0"
+      },
+      {
+        "test": "tools/shared-service-hub/test_hub_package.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/shared-service-hub/test_hub_package.py",
+          "tools/shared-service-hub/build.py",
+          "tools/shared-service-hub/hub.json",
+          "tools/shared-service-hub/merchant-research.json",
+          "src/map/persistent_agent.cpp"
+        ],
+        "output": "hub-package",
+        "pass_marker": "HUB_PACKAGE_TEST_PASS",
+        "artifacts": [
+          "result.json",
+          "tests.log"
+        ]
+      },
+      {
+        "test": "tools/shared-service-hub/run_cpp_contract_test.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/shared-service-hub/run_cpp_contract_test.py",
+          "tools/shared-service-hub/test_hub_contract.cpp",
+          "tools/shared-service-hub/test_map_server_header.cpp",
+          "src/map/map-server.vcxproj",
+          "src/map/persistent_agent_service_hub.hpp"
+        ],
+        "output": "hub-cpp",
+        "pass_marker": "HUB_CPP_CONTRACT_PASS",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "hub_contract.exe",
+          "hub_contract.obj",
+          "map_server_header.exe",
+          "map_server_header.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-refine-fixture.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-refine-fixture.py",
+          "tools/pa-command-contract/test-refine-fixture.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/m1_acceptance_fixture.hpp"
+        ],
+        "output": "refine-fixture",
+        "pass_marker": "REFINE_FIXTURE_NATIVE checks=69 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "refine-fixture-extracted.cpp",
+          "refine-fixture-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-public-chat-observation.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-public-chat-observation.py",
+          "tools/pa-command-contract/test-public-chat-observation.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/persistent_agent_state.cpp",
+          "src/map/clif.cpp"
+        ],
+        "output": "public-chat-observation",
+        "pass_marker": "PUBLIC_CHAT_OBSERVATION checks=20 failed=0 layer=EXTRACTED_NATIVE_OFFLINE",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "public-chat-extracted.cpp",
+          "public-chat-test.exe",
+          "test.obj"
+        ]
+      },
+      {
+        "test": "tools/pa-command-contract/test-storage-fixture.py",
+        "runner": "python-output",
+        "inputs": [
+          "tools/pa-command-contract/test-storage-fixture.py",
+          "tools/pa-command-contract/test-storage-fixture.cpp",
+          "tools/pa-command-contract/test-service-approach.py",
+          "src/map/persistent_agent.cpp",
+          "src/map/m1_acceptance_fixture.hpp"
+        ],
+        "output": "storage-fixture",
+        "pass_marker": "STORAGE_FIXTURE_NATIVE_TEST_PASS checks=42",
+        "artifacts": [
+          "result.json",
+          "tests.log",
+          "compile.log",
+          "compile.cmd",
+          "storage-fixture-extracted.cpp",
+          "storage-fixture-test.exe",
+          "test.obj"
+        ]
+      }
+    ],
+    "combat_tests": [
+      "tools/pa-command-contract/test-combat-observation.py",
+      "tools/pa-command-contract/test-combat-observation-sql.py"
+    ]
+  }
+}
