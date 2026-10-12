@@ -1,3 +1,13 @@
+## 2026-10-12 20:11:52 +08:00 | 完成
+- Linear 任務：G8L-159
+- 做了什麼：依 Native committed source 核實 FLY_WING_RELOCATED 經 record_life_event 寫入 persistent_life_event；測試預期補列事件。AGENTS.md 只替換指定並行規則，另依 UTF-8 無 BOM 要求移除既有檔首 BOM。PR #6：https://github.com/amadiz1988-boop/terminal-arpg/pull/6；Linear 已設 In Review。
+- 動到的分支和 commit SHA：fix/G8L-159-fly-wing-event-list，d89be313845d4856bf68911c333460be1acd959a；control-log 僅追加本檔。W9 基底 ecebfe32abffb1aa4971987730563bae7e3b6316；Native 唯讀來源 41a000578ea3edab3ce5cd02c1ef1eae45d9ea7a（persistent_agent.cpp:2656、698；persistent_agent_state.cpp:2721、2735）。本任務 1 條分支，全專案進行中總數未確認。
+- 推送結果：fix 分支已一般 push 成功，同名 upstream 已設定，遠端 head 與本機一致；本筆日誌自身 SHA 及推送結果於對話回報。
+- 有沒有部署：沒有；未合併 PR、未推 main、未改 gameplay、未改 config.toml，主資料夾及 G8L-160 工作分支未動。W9 保留供中控合併後移除。
+- 測試結果：修正前目標 7/8 通過、1 失敗；修正後 8/8 通過。npm test 104/104、6/6 測試檔通過；structure-budget 測試 10/10、AGENTS 400 行、violations 0；均 exit 0，UTF-8 無 BOM bytes 核對通過。NON_RUNTIME_CHANGE；main 缺少 check-debug-tool-evidence.mjs，該檢查 NOT_RUN，未擴大補工具。
+- 下一步打算做什麼：中控審查 PR #6，依使用者確認合併後移除 W9。所有 task 修改已推送；測試輸出與證據只留 W9/.local/G8L-159，不提交 logs 或依賴。
+- 需要使用者決定的事：PR 審查；本輪不自行合併或部署。首次開工紀錄中文編碼損失已於 8b8e54d6 追加 UTF-8 更正，原紀錄保留。
+
 ## 2026-10-12 20:11:52 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-117／G8L-22、G8L-125；W1-A。
 - 做了什麼：已 fetch 並建立唯一隔離 worktree；開始正式 Web 線與轉蛋入口的兩階段合併，人工處理限指定衝突，保留雙邊內容。
