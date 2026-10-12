@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 const rows=[];
 export function summarizeTimings(spans,total_ms){
@@ -15,11 +18,27 @@ export function beginTiming(phase,total=false){
 }
 export function timedSync(phase,fn){const end=beginTiming(phase);let status='FAILED';try{const value=fn();status='COMPLETED';return value;}finally{end(status);}}
 export async function timedAsync(phase,fn){const end=beginTiming(phase);let status='FAILED';try{const value=await fn();status='COMPLETED';return value;}finally{end(status);}}
-// Diagnostics never write receipts, change eligibility or mask an original error.
+export function timingDirectory(env=process.env,cwd=process.cwd()){
+  return path.resolve(cwd,env.KRM_TIMING_DIR||'.local/ro-stack/deployment-records/timings');
+}
+export function persistTimingReport(report,directory=timingDirectory()){
+  fs.mkdirSync(directory,{recursive:true});
+  const stamp=new Date().toISOString().replaceAll(':','-');
+  const file=path.join(directory,`KRM_TIMING_SUMMARY-${stamp}-${process.pid}-${randomUUID()}.json`);
+  fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n',{encoding:'utf8',flag:'wx'});
+  return file;
+}
+// Diagnostics never change receipts, eligibility or the original exit status.
 process.once('exit',()=>{
   if(!rows.length)return;
+  const report={schema:'krm-process-timing-v1',pid:process.pid,time_origin_ms:performance.timeOrigin,...summarizeTimings(rows,performance.now())};
   try{
-    const report={schema:'krm-process-timing-v1',pid:process.pid,time_origin_ms:performance.timeOrigin,...summarizeTimings(rows,performance.now())};
+    const file=persistTimingReport(report);
+    try{process.stderr.write('KRM_TIMING_FILE '+file+'\n');}catch{}
+  }catch(error){
+    try{process.stderr.write('KRM_TIMING_PERSIST_FAILED '+error.message+'\n');}catch{}
+  }
+  try{
     process.stderr.write('KRM_TIMING_SUMMARY '+JSON.stringify(report)+'\n');
     process.stderr.write('phase\tstart_ms\tend_ms\tduration_ms\n'+[...report.steps,...report.gaps].sort((a,b)=>a.start_ms-b.start_ms).map(r=>[r.phase,r.start_ms.toFixed(3),r.end_ms.toFixed(3),r.duration_ms.toFixed(3)].join('\t')).join('\n')+'\n');
   }catch{/* Timing output must not change the operation outcome. */}

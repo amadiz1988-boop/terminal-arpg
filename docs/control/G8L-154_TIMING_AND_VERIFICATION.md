@@ -44,3 +44,17 @@ verifyBundle 每次先計算 bundle 檔案 SHA256；同 process 以 SHA256 為 k
 先前禁止刪除的要求繼續遵守；本輪小型隔離 fixture 保留，路徑列於測試輸出的 G8L154_ISOLATED_FIXTURES_RETAINED。容量計畫的 finallyCleanup 欄位並未在本輪實際執行，不宣稱已清理。測試輸出、容量計畫及離線組裝只留本機，未當成部署工具的執行輸入。沒有新 worktree／分支、沒有 Production mutation、沒有 main merge。
 
 範圍內檢查：快取 context 混用 FIX_MINIMAL（加入路徑／目標／binding 分隔）；原 shell stdout JSON 保留 FIX_MINIMAL（計時只輸出 stderr）；history 展開 NO_FIX（明示延後）；正式 source authority 採用仍須下一次發布時依既有流程核定，不能用本輪離線 PASS 替代。
+
+## 收尾：外部入口唯讀盤點與計時另存
+
+2026-10-12：檢查 252 個 Windows 排程動作、337 個 .lnk 捷徑，沒有 seal-once.mjs 或 bind-finite-limits.mjs 的直接引用，讀取錯誤為零。捷徑範圍為使用者／公用 Desktop、使用者／全機 Start Menu、Quick Launch、Documents、Downloads。
+
+其他腳本以 rg --hidden --no-ignore 搜尋 .codex/worktrees、.chatgpt-projects、visualizations、Documents/Codex-Research、source、ghost-island-production/ro-stack；副檔名 ps1/psm1/cmd/bat/mjs/js/cjs/py/sh/vbs/wsf，排除 node_modules、.git、target，零命中、零錯誤。僅檢查文字引用與捷徑目標／參數，未證明動態拼接命令、其他磁碟或未列入目錄均不存在呼叫。排程、捷徑及外部腳本均未修改。完整範圍見 G8L-154_V1_EXTERNAL_AUDIT.json、G8L-154_V1_SCRIPT_AUDIT.json。
+
+計時落檔：預設 <process.cwd()>/.local/ro-stack/deployment-records/timings/；可設定 KRM_TIMING_DIR 為本批部署紀錄目錄，子程序沿用環境變數。每個 Node process 退出時新增 KRM_TIMING_SUMMARY-<UTC ISO時間>-<PID>-<UUID>.json，使用 wx 防覆寫，內容與 stderr 的 KRM_TIMING_SUMMARY 相同。總表 steps 含時間戳、耗時；gaps 列出空白區間。目錄位於 sealed bundle 之外，不修改 manifest、journal、receipt 或 lease。
+
+寫入失敗會在 stderr 輸出 KRM_TIMING_PERSIST_FAILED，既有業務退出碼保持不變；stderr 無法寫入時仍先嘗試存檔。硬終止程序不保證執行 exit hook。
+
+收尾測試 77/77，零失敗、零跳過。新增兩個測試涵蓋時間檔名、獨立檔案、內容一致、預設／指定目錄、process exit 自動寫入、寫入失敗仍保留退出碼和 stderr 摘要。closeout-tests.txt SHA256：74b9cc9e62c24e2d8bae0c98091394fc823d5f1b5deedfe4030a2a8d4c2eaba7。
+
+下一次正式部署必須取得使用者明示確認；部署後回報本批 KRM_TIMING_SUMMARY。本輪只開 main PR，不合併、不部署。
