@@ -27,10 +27,8 @@ export function cardAlchemistStage(scene) {
   Object.assign(video, {loop: false, playsInline: true, preload: 'auto', poster: T.poster, muted: true});
   video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('disablepictureinpicture', ''); video.setAttribute('aria-hidden', 'true');
   video.src = T.src;
-  const banner = create('div', 'card-alchemist-banner');
-  banner.append(create('span', 'card-alchemist-role', '卡片合成師'), create('strong', 'card-alchemist-name', CARD_ALCHEMIST_NAME));
   const lines = create('div', 'card-alchemist-lines'); lines.setAttribute('aria-live', 'polite');
-  scene.prepend(video, banner, lines); scene.classList.add('card-alchemist-scene');
+  scene.prepend(video, lines); scene.classList.add('card-alchemist-scene');
   let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
   const music = serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'});
   const mixBgm = () => music.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);

@@ -140,7 +140,12 @@ import {CardSynthesisController} from '/card-synthesis-session.mjs';
 import {openSurface} from '/krm-frozen-shared.mjs';
 let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
 if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
-window.__controller=c;await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));await c.resume();
+window.__controller=c;
+if(new URLSearchParams(location.search).has('preview')) {
+  scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));
+  await c.read();scene.render(c.state,c.snapshot,c.detail);
+} else {await c.read();scene=cardSynthesisSurface(c);openSurface(scene,document.getElementById('host'));}
+await c.resume();
 if (${feedbackAuditMs} > 0) {
   const out=document.createElement('output'); out.id='feedback-timing'; out.setAttribute('aria-label','隔離延遲量測');
   out.style.cssText='max-width:100%;overflow-wrap:anywhere;min-width:0';
