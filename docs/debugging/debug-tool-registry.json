@@ -17,6 +17,20 @@
   ],
   "tools": [
     {
+      "id": "g8l166-krm-native-contract-port",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-g8l166-native-contract.mjs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "covers": [
+        "Native snapshot and owned successor gate through actual isolated PowerShell function ASTs",
+        "56ba content provenance and complete executor fingerprint dependencies",
+        "Reviewed main exact tooling pin for the fixed HP60 APPLIED forward scope"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-g8l166-native-contract.mjs ops/ro-stack/tests/test-krm-hp60-binding.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-g8l166-native-contract.mjs",
+      "limits": "SOURCE_AND_ISOLATED_FIXTURE only. Windows PowerShell required; no Production inspection, lifecycle action, lease mutation, admission publication or live acceptance."
+    },
+    {
       "id": "g8l162-hp60-krm-binding",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-hp60-build.mjs",

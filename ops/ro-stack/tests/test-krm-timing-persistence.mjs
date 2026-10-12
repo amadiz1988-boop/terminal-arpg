@@ -1,10 +1,12 @@
-import test from 'node:test';
+import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {persistTimingReport,timingDirectory} from '../krm-timing.mjs';
-const output=fs.mkdtempSync(path.resolve('timing-persistence-test-'));
+const output=fs.mkdtempSync(path.join(os.tmpdir(),'timing-persistence-test-'));
+after(()=>fs.rmSync(output,{recursive:true,force:true}));
 test('timestamped files preserve complete report and never overwrite',()=>{
  const report={schema:'krm-process-timing-v1',steps:[],gaps:[{duration_ms:12}],total_ms:12};
  const a=persistTimingReport(report,output),b=persistTimingReport(report,output);

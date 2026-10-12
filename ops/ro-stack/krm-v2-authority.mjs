@@ -10,6 +10,7 @@ import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor
 import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 import {HUNT_NATIVE_RECOVERY,HUNT_BOOT_RECOVERY,HUNT_POSTCOPY_RECOVERY,HUNT_RUNNING_RECOVERY} from './krm-executor-contract.mjs';
 import {CF970,CF970_SCHEMA,validateCF970Continuation} from './krm-hunt-cf970-continuation.mjs';
+import {toolingRefForRelease,assertHp60Release} from './krm-hp60-successor.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -738,9 +739,10 @@ export function validateG114F34RecoveryAuthority(d,authority,facts,action){
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G114_F34_FAILURE');return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){
+  assertHp60Release(d);
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
-    authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
+    authority.repository===REPOSITORY&&authority.tooling_ref===toolingRefForRelease(d)&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
   const acceptance=validateAcceptanceContinuation(d,authority,facts,recoveryAction),cf970=validateCF970Continuation(d,authority,facts,recoveryAction);
   const g145=d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?validateG145ClosureAuthority(d,authority,facts,recoveryAction):null; const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
@@ -834,7 +836,7 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
   // No implicit fetch. The exact advertised authority commit must be present locally.
   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
   const facts={repository,head:git('rev-parse','HEAD'),
-    remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
+    remote_tooling_sha:remote(toolingRefForRelease(d)),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
   const acceptance=acceptanceContinuation(d,authority);
   if(acceptance?.schema_version===CF970_SCHEMA)Object.assign(facts,{cf970_changed_paths:git('diff','--name-only',CF970.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort(),cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,'HEAD')),cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
