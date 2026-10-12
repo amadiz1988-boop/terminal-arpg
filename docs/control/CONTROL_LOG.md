@@ -1,3 +1,13 @@
+## 2026-10-12 18:10:45 | 完成
+- Linear 任務：G8L-154
+- 做了什麼：完成 v1 外部入口唯讀盤點及計時總表保存；建立 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/3 指向 main，列出全部改動、10 筆 SHA 與測試證據。252 個排程、337 個捷徑及指定目錄腳本未找到字面 v1 呼叫，讀取錯誤為零；動態命令與掃描範圍外不納入結論，外部呼叫者未修改。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，905a963db27fa54ae9ccd2c879535f835223d906；control-log 僅新增本筆 docs/control/CONTROL_LOG.md。此工作使用 1 條任務分支與共用日誌分支，全專案進行中分支總數未重新盤點。
+- 推送結果：成功，任務分支已推 origin；本筆日誌獨立推送 control-log。此範圍無待推程式修改，離線測試輸出與 fixture 留本機作證據，不加入部署程式。
+- 有沒有部署：沒有；未合併 main，未重啟服務。
+- 測試結果：通過，77/77，0 失敗、0 跳過，退出碼 0。包含原版等價性、快取跨 process 重驗、有限容量拒絕、計時保存與 stderr 一致、寫入失敗保留退出碼。輸出 SHA256：74b9cc9e62c24e2d8bae0c98091394fc823d5f1b5deedfe4030a2a8d4c2eaba7。
+- 下一步打算做什麼：等待 PR 核對與正式部署授權。核准後將 KRM_TIMING_DIR 指定本批部署紀錄目錄，部署後回報 KRM_TIMING_SUMMARY；預設保存於工作目錄 .local/ro-stack/deployment-records/timings/，JSON 檔名含 UTC 時間、PID 與 UUID。
+- 需要使用者決定的事：PR 核對及下一次正式部署確認；本輪到此收尾，不自行合併或部署。
+
 ## 2026-10-12 18:10:08 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
 - 做了什麼：使用者已核准 3 項衝突解法，接續 B01。保留 main 權威與發布條款，依 R00 精簡分拆 AGENTS.md 並引入兩份規則文件。80457695 核心規則逐字留在主檔，加入 CONTROL_LOG 與 Linear 同文回報全文，分拆保留連結並列出條款異動。
