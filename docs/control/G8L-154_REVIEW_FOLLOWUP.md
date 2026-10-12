@@ -28,3 +28,29 @@ krm-finite-archive.mjs assertArchiveCaps 第 18–21 行：三項均須 plan <= 
 | ops/ro-stack/private-asset-release-gate.mjs | 300d599de038941570605d7b08d942ee3765cdfc | 相同 |
 | ops/ro-stack/web-complete-manifest.mjs | 95985744a0f2c72f4a7955f26df7a06c3454ae5c | 相同 |
 | scripts/materialize-web-runtime-assets.mjs | e20e51a0251976b861057bcaed3565afbab81e6d | 相同 |
+
+## 2、3、5. 處置與驗證
+
+| 項目 | 處置 | 結果 |
+| --- | --- | --- |
+| apply 前完整重驗 | FIX_MINIMAL | verifyBundle 新增 forceFull，begin、rolloverBegin 及 apply/upgrade/rollover/resume 的 context 完整重驗。快取命中不影響這些寫入入口。 |
+| 快取可變結果 | FIX_MINIMAL | 快取儲存值及強制完整驗證結果均深層 Object.freeze，包含巢狀陣列與欄位。 |
+| seal 失敗計時 | NO_FIX，新增回歸測試 | 原 PR 已以 process.exitCode 決定 FAILED/COMPLETED；執行原 wrapper 原碼，隔離模組依賴，驗證 seal 拋錯及錯誤記錄寫入失敗均 FAILED，成功 COMPLETED。無需重改既有邏輯。 |
+
+測試層級：unit／isolated executor fixture。沒有正式服務、資料庫或 Production 存取，沒有 gameplay 加速。既有 small fixture 保留本機，不建立 runtime 副本。
+
+最終 86/86 通過、0 失敗、0 跳過，node 退出碼 0。包含原 release-tooling 66 項、cache 4 項、timing 2 項、offline regression 9 項、timing persistence 2 項、seal wrapper 3 項。
+
+新增覆蓋：同 process 第二次強制驗證拒絕已改引用 payload；apply 在初始化／adapter 呼叫前拒絕；resume 在寫入 journal 前拒絕；正常 fixture apply 可達 APPLIED_AWAITING_ACCEPTANCE；深層 frozen 回傳不可污染。
+
+首次新增正常 apply 測試將預期值誤寫為 APPLIED，實際既有契約為 APPLIED_AWAITING_ACCEPTANCE。修正測試預期後全通過，未修改正式返回行為。
+
+測試命令（離線組裝目錄，G8L154_BASELINE_MODULE 指向 56ba8214 的原始 bundle 模組）：
+```text
+node --test ops/ro-stack/tests/test-krm-release-tooling.mjs ops/ro-stack/tests/test-krm-bundle-verification-cache.mjs ops/ro-stack/tests/test-krm-timing.mjs ops/ro-stack/tests/test-g8l154-offline-regression.mjs ops/ro-stack/tests/test-krm-timing-persistence.mjs ops/ro-stack/tests/test-seal-once-v2-timing.mjs
+```
+輸出 review-final-tests.txt SHA256：B203A41B26626CF8A16CD2810C44DB0890A44E80AD35BF68721B6550D9A8CBFA。
+
+提交紀錄：容量提案 35c5d651；強制重驗 8f014315；LF 換行修復 be71e346（保留已推歷史，未 rebase/force push）；深層凍結 64d754b9；8 檔 blob 核對 6b47a9c6；seal 狀態回歸 d444099b。後續只補本報告與 apply/resume 驗證。
+
+未部署、未合併。第 1 項待使用者核定方案，不能宣稱 plan-only 成本已消除。

@@ -69,3 +69,22 @@ test('real cached and forced bundle results are deeply frozen',()=>{
   assert.throws(()=>{result.bundle.files[0].sha256='tampered';},TypeError);
  }
 });
+
+
+test('isolated valid apply succeeds with frozen verification objects',async()=>{
+ const f=make();current(...args(f));
+ const result=await executeKrm({...f.opts,action:'apply'});
+ assert.equal(result.result,'APPLIED_AWAITING_ACCEPTANCE');
+ assert.deepEqual(fs.readFileSync(path.join(f.root,f.bundle.files[0].path)),fs.readFileSync(path.join(f.bundleRoot,f.bundle.files[0].source)));
+});
+
+test('resume rejects changed transaction payload after prior cached validation',async()=>{
+ const f=make();
+ await assert.rejects(executeKrm({...f.opts,action:'apply',afterDurable:async point=>{if(point==='initial-journal')throw Error('TEST_PAUSE');}}),/TEST_PAUSE/);
+ const tx=path.join(f.root,'.local/ro-stack/krm-transactions',f.opts.transactionId),file=path.join(tx,'bundle/bundle.json');
+ current(file,f.opts.bundleSha256,f.root,true);
+ fs.appendFileSync(path.join(tx,'bundle',f.bundle.files[0].source),'changed');
+ const journal=fs.readFileSync(path.join(tx,'journal.json'));
+ await assert.rejects(executeKrm({...f.opts,action:'resume'}),/KRM_STAGED_BYTES_CHANGED/);
+ assert.deepEqual(fs.readFileSync(path.join(tx,'journal.json')),journal);
+});
