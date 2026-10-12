@@ -1,3 +1,13 @@
+## 2026-10-13 00:04:52 +08:00 | START | G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
+
+- 任務：依中控授權，以已合併 main 33647b66280087652c093470e0e90d1f134273dd 的 KRM 工具接續 HP60 Native successor，再部署固定 Web 6b18929200250339f9e32c60787006377b5fc0cb。
+- 任務分支已先 push：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。START 前 HEAD c6f8399a457786b5106ee7e0e91791db58acdc41，遠端 SHA 已核對一致；重用既有工作樹，沒有新增 worktree。
+- Native 固定 208b9d6a707b12015e4f155e7a628b782a25b94b Release build；沿用 PC10_NATIVE_E783_WEB742_RECOVERY_20261012 的 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9，以 KRM NATIVE_SUCCESSOR 推進 fence 40→41。實際 lease／journal／pending 由工具刷新。
+- 驗收：TEST_PLAYER HP60、補給買入→回程→續掛、CR1／CR2、桌機與手機真實 Browser；記錄首頁、API p50／p95、操作延遲、long task／掉幀、截圖與兩次部署 timing。全部 PASS 才 acceptance／finalize。
+- 第二次發布以 Native 結案後實際正式版本作回滾基準，KRM_TIMING_SUMMARY=1，包含轉蛋私有素材與三張藥水 PNG，確認排除 G8L-158 新素材；Server Control Center 僅 Health。
+- 停止條件：precheck 失敗即停止回報；驗收發現缺陷停止且不回滾。重啟僅由 KRM 執行；保留 hash／lease owner／fence／rollback／exact-digest admission，沒有手改正式紀錄或接管。
+- 本次尚未部署。canonical tooling ref 仍為 56ba8214de58dd246f2a3d32bb91408fd9ae148e，將先核對既有 exact tooling 採用流程。Linear 三卡只留言，不改狀態。
+
 ## 2026-10-12 23:58:56 +08:00 | MERGE START G8L-166
 - 中控（Grok Bot）審查後合併 terminal-arpg #21（https://github.com/amadiz1988-boop/terminal-arpg/pull/21，70201277）：KRM Native successor 綁定 exact SHA 208b9d6a、修 collector undefined.path；hash／owner／lease／fence／rollback／exact-digest 檢查保留。npm 133/133、KRM 148/148、structure-budget 10/10。工作自 G8L-162 移至 G8L-166。未部署。
 
