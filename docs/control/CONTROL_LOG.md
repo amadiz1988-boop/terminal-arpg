@@ -1,3 +1,16 @@
+## 2026-10-13 03:01:09 +08:00 | DONE | G8L-166 main exact pin 與 digest admission
+
+- 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。SOURCE_READY_FOR_REVIEW；停在 PR，等待中控審查合併，不改 Linear 狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。START 前已 fetch、merge 最新 origin/main 1f589211 並 push；本輪 commit ab3c50fbf142213ad89be186316ddbd6c122f026 已普通 push，沿既有工作樹，沒有新分支／worktree／rebase／force push。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/24 ，base=main，OPEN；完整契約、安全理由、合併後指令與證據：https://github.com/amadiz1988-boop/terminal-arpg/blob/ab3c50fbf142213ad89be186316ddbd6c122f026/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。
+- 修正：新增固定 HP60 admission 的 main exact tooling_pin，原 inputs 先重驗再重綁 actual reviewed main／fingerprint；完整 sealed bundle 算真正 cutover digest。既有 consumer 只投影 HP60 named pin，原 authority 全域欄位與歷史 admissions 原值保留。
+- 安全：原 Native208／owner／lease90a7785d／APPLIED rev12／fence40→41／rollback／hash／exact-digest 全部強制。prepare／publish 重驗 bundle、state／journal／old bundle hash及原 predecessor verifier；isolated-index commit-tree 只改 authority JSON、一個 parent，publish 明確 execute、普通 atomic fast-forward，競爭更新拒絕；沒有假 digest 或跳驗。
+- 測試：npm test133/133 PASS；全部現有 KRM211/211 PASS、0 skip，含新publication／rebind38/38及原208 artifact import重驗；structure-budget PASS、0 violations，executor1703行保持；UTF-8 PowerShell AST解析PASS，未執行正式命令。debug task registry projection及報告digest PASS sha256:f1ef7a9b56c176c5。
+- 中控合併後：填實際 reviewed main SHA，clean HEAD／published main／authority parent全驗；hp60-authority-pin→bind→容量guard→v2-materialize→prepare（真正cutover digest）→publish→v2-precheck→admit→seal→原lease/fence41 apply→health；真實TEST_PLAYER HP60／CR1／CR2／桌機手機及體驗全PASS才acceptance→finalize。缺原合法HP60 inputs／回滾／容量證據就停止；main／parent改變拒絕；驗收缺陷停止且不回滾。完整可執行旗標在PR及報告。
+- 交付：指定 %TEMP% gb-f9-pr.txt 已寫入並讀回驗證，含PR／SHA／測試／合併後完整PowerShell指令。正式publication／admission／deploy／Browser均NOT_RUN；本輪不讀寫正式機、不重啟、不回滾、不手改lease／state／journal／receipt、不改config.toml、不碰主資料夾。
+- 推送與界限：本任務工作分支1條、另沿用control-log，全案活躍分支數UNKNOWN；沒有未推送tracked程式變更。原始測試證據留本機.local，未提交runtime／binary／private evidence。沒有自動合併或部署。
+- CONTROL_LOG：本段去重後只插最上方，舊bytes保持不變；control-log commit僅改docs/control/CONTROL_LOG.md；同段全文原樣貼Linear G8L-166。
+
 ## 2026-10-13 02:27:03 +08:00 | START | G8L-166 main exact pin 與 digest admission
 
 - 任務：中控授權修復前輪准入前置阻擋，model=gpt-6.1-sol effort=xhigh；本輪只用 Linear G8L-166，停在 PR，等待中控審查合併。
