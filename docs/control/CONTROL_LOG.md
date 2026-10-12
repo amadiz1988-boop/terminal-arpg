@@ -1,3 +1,14 @@
+## 2026-10-13 00:20:04 +08:00 | START | G8L-167 CONTROL_LOG model／effort 紀錄
+
+- 工作：在 AGENTS.md「AI 分工與派工規則」加入 START 實際 model／effort 紀錄要求與 Opus 5.5、gpt-6-astra 推理上限提醒，保留其餘內容。
+- 實際執行：model=gpt-6.1-sol effort=xhigh；依本次 session 01a130e6-6e66-7051-bcf7-56fd902d2aaa 的 turn_context 記錄確認。
+- 任務分支已先 push：https://github.com/amadiz1988-boop/terminal-arpg/tree/docs/G8L-167-model-effort-log 。從最新 origin/main 33647b66280087652c093470e0e90d1f134273dd 建立，START 前 HEAD 與遠端 SHA 相同。
+- 工作樹：C:/Users/Administrator/.codex/worktrees/docs-G8L-167-model-effort-log；重用既有 control-log 工作樹記錄日誌，日誌 commit 只改 docs/control/CONTROL_LOG.md。
+- 測試：worktree storage-budget PASS；AGENTS.md 修改、UTF-8 無 BOM、400 行上限、structure-budget 與 git diff --check 尚未執行。
+- 部署：未部署；主工作目錄檔案不修改；不 force push、不合併 PR，交中控審查。
+- 下一步：本段單獨提交並推送 control-log，全文同步 Linear G8L-167；完成單句修改與驗證後，以指定 UTF-8 commit 訊息推送任務分支並開 PR 到 main。
+- 待決策：無；全專案進行中分支數未確認。本段日誌自身的 SHA 與同步結果於提交、推送及留言後回報。
+
 ## 2026-10-13 00:18:29 +08:00 | CORRECTION G8L-166 START 00:04
 - 更正 2026-10-13 00:04 的 G8L-166 START 條目：該次 Codex 實際使用 model=gpt-6.1-sol effort=xhigh（session 01a130d7-3e81-7631-b837-5f279a3b7dd3，依 codex exec 日誌標頭查證）。原條目保留不改。
 
