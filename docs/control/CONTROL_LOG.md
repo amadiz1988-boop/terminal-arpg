@@ -1,3 +1,13 @@
+## 2026-10-12 19:36:40 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-154
+- 做了什麼：依使用者指定，僅在既有 worktree G8L-160-ai-workflow 修復方案 B 文件 UTF-8 亂碼，再將 origin/main 合入 G8L-154 任務分支並測試。主資料夾、index.lock 與 config.toml 不作操作。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation 起點 a74b534c1b84e393c406567304c8b1defa9e55e5；origin/main b6d68b29332758e14dce6be38d7136fb19d184ae；control-log 本筆。
+- 推送結果：起點已推送，本輪修正尚未提交；開始日誌將以一般 push 推送。
+- 有沒有部署：沒有。
+- 測試結果：本輪沒跑；上一輪容量測試 95/95 為歷史證據。
+- 下一步打算做什麼：UTF-8 無 BOM 修正文檔、一般 merge、npm test 及 structure-budget 測試；推送後追加更正 19:12:25／19:17:06 日誌，切回 docs/G8L-160-ai-workflow 並確認乾淨。
+- 需要使用者決定的事：無；任一步受阻就停下回報，不新增 worktree。
+
 ## 2026-10-12 19:24:42 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-160
 - 做了什麼：AGENTS.md 新增「AI 分工與派工規則」精簡段落，涵蓋 Grok Bot 中控、Codex CLI 模型與實作、專案管家唯讀巡檢、Cursor/Claude 暫停、任務命名、日誌、背景最多 2 個、人類批准與禁止 force push。原有內容逐字保留，新增 4 行，總計 400 行。PR #5：https://github.com/amadiz1988-boop/terminal-arpg/pull/5 。
