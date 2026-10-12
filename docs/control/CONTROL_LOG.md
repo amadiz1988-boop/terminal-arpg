@@ -1,3 +1,19 @@
+## 2026-10-13 00:10:38 +08:00 | DONE（DEPLOYMENT BLOCKED）| G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
+
+- 結果：最新 main 33647b66280087652c093470e0e90d1f134273dd 的 KRM 唯讀 collector 回傳 BLOCK，依本輪前置失敗停止條件收尾。部署 READY／DONE=NO；此 DONE 僅記錄本次執行嘗試與停止報告。
+- 任務分支先於 START push，範圍與報告皆已推送：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。HEAD d30ac7353abcefda75c407585ad06e670e3b591f；沒有新增 worktree。START control-log 1381d78fe96e3692329798073deeca35d45a8e3f 全文已貼至三卡並核對一致。
+- A：BLOCKED BEFORE MATERIALIZE／APPLY。accelerator-collect exit0、result BLOCK、production_mutated=false、payload_unchanged=true；沒有重現 undefined.path。錯誤含 HOST_BOOT_UNKNOWN、SINGLE_RUNTIME_NOT_PROVEN、JOB_GATE／PORT_OWNERSHIP login／char／map、IDENTITY_UNKNOWN dashboard／database、LIFECYCLE_BUSY_OR_UNKNOWN、KRM_START_OWNERSHIP_PROCESS。未執行 v2-materialize／v2-precheck／admit／seal／apply。
+- 根因：main 的 native-runtime-adapter.ps1 Get-Snapshot 沒有 collector 所需 host_boot、services、native_port_owners、in_any_job、launcher_pids、lifecycle_lock_present 與 dashboard／database counts。Assert-NativeLeaseOwned 也缺少 CI824_KRM_GOVERNED_SUCCESSOR_V1 分流。與正式 tooling 56ba 的 adapter 比較為新增 11 行、刪除 600 行；Dashboard caller／service 相關 helper 亦未完整保留。
+- 基本 runtime：單独唯讀 snapshot pass=true，login／char／map 各一，Dashboard PID37376、MariaDB PID9348，OpenKore0。此 BLOCK 是必要契約與 ownership 證據未成立，未宣稱正式服務停機。
+- 正式現況：玩家仍使用 e783／Web742／private9db；HP60 修正未上線。交易 PC10_NATIVE_E783_WEB742_RECOVERY_20261012 維持 APPLIED rev12，lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE、fence40、pending存在、drift OPEN。state／lease／pending／journal 前後 hash 均一致；journal SHA256 9dcf7a44b96af6213db2a30b092c5b249e9aa450fbbfbe819936dfa0637c2e1c，map binary SHA256 4f6f03e8d7af83ac30aceb3918d00586bd6f9cf53a039989184aba95e5209a40。
+- B／C：HP60、CR1／CR2、補給循環、桌機／手機 Browser NOT_RUN；acceptance／finalize NOT_RUN，沒有新 final-receipt、PROMOTED 或 RELEASED。沒有本輪截圖，也沒有觀測到需人工登入的阻擋。
+- D：WAIT_C／NOT_RUN。固定 Web 6b18929200250339f9e32c60787006377b5fc0cb、private package 排除 G8L-158、轉蛋與三張藥水 PNG、a–g 驗收都未執行；Server Control Center Stop／Start 沒有操作。
+- E：兩次正式部署未開始，部署總時間、最慢五步與舊39分鐘比較 NOT_MEASURED。KRM_TIMING_SUMMARY=1 已設定；collector profile合計16.0756161秒僅為唯讀前置量測，不能當部署時間或加速成果。首頁載入、API p50／p95、操作延遲、long task／掉幀均 NOT_MEASURED。
+- 正式採用另缺：canonical tooling ref 仍56ba8214de58dd246f2a3d32bb91408fd9ae148e，authority ref ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc，新 forward exact admission不存在；56ba非33647 main祖先。本輪沒有修改 refs／authority、force push、手改 lease／state／journal、重啟、回滾或操作角色。
+- 建議中控接續：補齊既有 runtime adapter 與直接相依 helper 的 KRM 契約，保留 hash／owner／fence／lease檢查，測完整實際 adapter；再以可快轉 Git 歷史發布 exact tooling／fingerprint，由既有 producer 產生 successor digest 與正式 admission，才重開部署。此為技術阻擋，沒有新增玩法決策。
+- 完整報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/d30ac7353abcefda75c407585ad06e670e3b591f/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。原回滾計畫：https://github.com/amadiz1988-boop/terminal-arpg/blob/control-log/docs/control/G8L-162_NATIVE_FORWARD_PLAN.md 。本機保留 collector、runtime snapshot、authority projection 與 controls-unchanged 原件，不入 Git。
+- 推送與列管：本輪新增任務分支一條，另用共享 control-log；全專案活躍分支數 UNKNOWN。兩份 tracked 文件已推送；machine evidence 僅本機。文件 diff-check／staged structure-budget PASS；未改程式，不重跑前輪有效測試。CONTROL_LOG 僅最上方新增本段，Linear G8L-166／162／117 貼全文且不改狀態。
+
 ## 2026-10-13 00:04:52 +08:00 | START | G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
 
 - 任務：依中控授權，以已合併 main 33647b66280087652c093470e0e90d1f134273dd 的 KRM 工具接續 HP60 Native successor，再部署固定 Web 6b18929200250339f9e32c60787006377b5fc0cb。
