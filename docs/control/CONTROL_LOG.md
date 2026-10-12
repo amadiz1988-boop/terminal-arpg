@@ -1,3 +1,13 @@
+## 2026-10-12 21:13:14 +08:00 | START
+- Linear 任務：G8L-158
+- 做了什麼：依使用者方案 B 保留 18 筆 runtime 引用原路徑，將其餘 211 筆搬至私有永不部署目錄，更新精確 LFS 路徑、manifest、寵物相對路徑、README 及所有發布選取 guard。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，起點 61a202dd90ab015fee1dd43d644637dcf8374165；本筆於指定 W detached origin/control-log 僅提交 CONTROL_LOG.md。
+- 推送結果：起點已在 origin；本輪尚未修改素材。日誌推送結果與 SHA 於對話回報。
+- 有沒有部署：沒有。
+- 測試結果：本輪尚未執行；預定 npm test、structure-budget、git lfs fsck、229 筆 hash 及 18 筆引用解析。
+- 下一步打算做什麼：切回 feat，一般 merge origin/main，完成隔離與測試後一般 push 並更新 PR #15。
+- 需要使用者決定的事：無，方案 B 已授權；18 筆標記 runtime-pending G8L-161。
+
 ## 2026-10-12 21:10:31 +08:00 | 中止 / 本輪核查完成
 - Linear 任務：G8L-158
 - 做了什麼：依使用者第 4 項停止線，確認本批 18 筆素材有 runtime source／Web app manifest 引用，其中 8 筆為 HTML／CSS／showcase 直接引用。停止搬移，229 筆維持原路徑；提交逐檔引用行號報告並更新 PR #15，私有隔離尚未完成。
