@@ -336,5 +336,59 @@
       "6": "kafra",
       "7": "style"
     }
-  }
+  },
+  "sounds": [
+    {
+      "id": "bs_refine_1",
+      "sourceArchive": "data0.grf",
+      "sourceArchiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+      "sourcePath": "data/wav/effect/refine/bs_refine_1.wav",
+      "sourceSha256": "d241b3cabcdab87353f63e2c8e9f6b8b2131bd3409b3d36b46117a8f68164df2",
+      "bytes": 7690,
+      "webPath": "/ro/client/town-service/bs_refine_1.wav",
+      "conversion": "Read-only GRF 0x102 extraction; WAV bytes unchanged",
+      "intendedUse": "refine: hammer strike 1 and 3 during processing",
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    },
+    {
+      "id": "bs_refine_2",
+      "sourceArchive": "data0.grf",
+      "sourceArchiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+      "sourcePath": "data/wav/effect/refine/bs_refine_2.wav",
+      "sourceSha256": "b70a666a1fd76b12cdeee30343b8d818ae47a30c3d6d568c4dc6b989f10d80c3",
+      "bytes": 7834,
+      "webPath": "/ro/client/town-service/bs_refine_2.wav",
+      "conversion": "Read-only GRF 0x102 extraction; WAV bytes unchanged",
+      "intendedUse": "refine: hammer strike 2 during processing",
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    },
+    {
+      "id": "bs_refine_success",
+      "sourceArchive": "data0.grf",
+      "sourceArchiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+      "sourcePath": "data/wav/effect/refine/bs_refine_success.wav",
+      "sourceSha256": "ff24c32cffe9e1be3981018544ec20788b117de6496e37dc620333dc5ba432b6",
+      "bytes": 64434,
+      "webPath": "/ro/client/town-service/bs_refine_success.wav",
+      "conversion": "Read-only GRF 0x102 extraction; WAV bytes unchanged",
+      "intendedUse": "refine result: success",
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    },
+    {
+      "id": "bs_refine_failed",
+      "sourceArchive": "data0.grf",
+      "sourceArchiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+      "sourcePath": "data/wav/effect/refine/bs_refine_failed.wav",
+      "sourceSha256": "9dd6478fa974553adb99493f001f637bee796ec5fed1265cb6bc588ee285d56d",
+      "bytes": 29514,
+      "webPath": "/ro/client/town-service/bs_refine_failed.wav",
+      "conversion": "Read-only GRF 0x102 extraction; WAV bytes unchanged",
+      "intendedUse": "refine result: failure",
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    }
+  ]
 }

@@ -251,19 +251,37 @@ function closeSurface() {
 // change pauses the forge film explicitly.
 function stopSurfaceMedia(surface) {
   for (const video of surface?.querySelectorAll('video') ?? []) {
+    video.merchantCleanup?.();
     video.pause();
     video.removeAttribute('src');
     video.load();
   }
 }
 
-// ---------- Refinery: Sindri & Brok forge film ----------
+// ---------- Refinery: Sindri & Brok forge stage ----------
+// The forge film replaces the original refine board background. Slot
+// positions are measured on the 1672x941 keyframes and projected through the
+// film camera (x * 0.6086 - 28.8, y * 0.6083 - 24.2 on a 960x540 frame).
+const FORGE_ART = '/assets/ui-themes/forge-brothers';
 const FORGE_FILM = Object.freeze({
-  src: '/assets/ui-themes/forge-brothers/forge-loop.mp4',
-  poster: '/assets/ui-themes/forge-brothers/forge-poster.jpg',
-  // Heavy strike inside the 7.2 s loop; the Refine window shakes with it.
+  src: `${FORGE_ART}/forge-loop.mp4`,
+  poster: `${FORGE_ART}/forge-poster.jpg`,
+  // Heavy strike inside the 7.2 s loop; the forge stage shakes with it.
   heavyStrikes: [5.85],
 });
+const FORGE_REACTION = Object.freeze({
+  success: `${FORGE_ART}/forge-success.jpg`,
+  fail: `${FORGE_ART}/forge-fail.jpg`,
+});
+const REFINE_UI = '/ro/client/town-service';
+// Renewal refine UI sounds: data0.grf data/wav/effect/refine/ (town-service-assets.json).
+const REFINE_SOUND = Object.freeze({
+  strike: [`${REFINE_UI}/bs_refine_1.wav`, `${REFINE_UI}/bs_refine_2.wav`, `${REFINE_UI}/bs_refine_1.wav`],
+  success: `${REFINE_UI}/bs_refine_success.wav`,
+  fail: `${REFINE_UI}/bs_refine_failed.wav`,
+});
+// rAthena renewal safe limits: level 1 weapons +7, armour +4.
+const refineSafeLimit = (item) => (item.kind === 'weapon' ? 7 : 4);
 
 function forgeSoundAllowed() {
   try {
@@ -277,55 +295,162 @@ function forgeVolume() {
   try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100)) * 0.7; } catch { return 0.5; }
 }
 
-function forgeBanner(frame) {
-  const banner = create('div', 'forge-banner');
+function forgeQuake(target, strong = false) {
+  target.classList.remove('forge-quake', 'forge-quake-strong');
+  void target.offsetWidth;
+  target.classList.add(strong ? 'forge-quake-strong' : 'forge-quake');
+}
+
+function forgeFilm(shakeTarget) {
   const video = create('video', 'forge-film');
   Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: FORGE_FILM.poster });
   video.setAttribute('playsinline', '');
   video.setAttribute('disablepictureinpicture', '');
   video.src = FORGE_FILM.src;
-  const names = create('div', 'forge-names');
-  names.append(create('span', 'forge-name', '辛德里'), create('span', 'forge-name', '布洛克'));
-  const sound = create('button', 'forge-sound');
-  sound.type = 'button';
-  const paintSound = () => {
-    sound.textContent = video.muted ? '🔇' : '🔊';
-    sound.title = video.muted ? '開啟鍛造聲' : '關閉鍛造聲';
-    sound.setAttribute('aria-label', sound.title);
-  };
-  sound.addEventListener('click', () => {
-    video.muted = !video.muted;
-    video.volume = forgeVolume();
-    if (video.paused) void video.play().catch(() => {});
-    paintSound();
-  });
-  banner.append(video, names, sound);
   // Try with sound first; browsers without a recent gesture fall back to muted.
   video.muted = !forgeSoundAllowed();
   video.volume = forgeVolume();
   void video.play().catch(() => {
     video.muted = true;
-    paintSound();
     return video.play();
   }).catch(() => {});
-  paintSound();
   let last = 0;
   video.addEventListener('timeupdate', () => {
     const now = video.currentTime;
     for (const at of FORGE_FILM.heavyStrikes) {
       const crossed = last <= now ? last < at && now >= at : now >= at || last < at;
-      if (!crossed || now - at > 0.3) continue;
-      frame.classList.remove('forge-quake');
-      void frame.offsetWidth;
-      frame.classList.add('forge-quake');
+      if (crossed && now - at <= 0.3) forgeQuake(shakeTarget);
     }
     last = now;
   });
-  frame.addEventListener('animationend', () => frame.classList.remove('forge-quake'));
-  return banner;
+  shakeTarget.addEventListener('animationend', (event) => {
+    if (event.target === shakeTarget) shakeTarget.classList.remove('forge-quake', 'forge-quake-strong');
+  });
+  return video;
+}
+
+function forgeSoundToggle(video, label = '鍛造聲') {
+  const sound = create('button', 'forge-sound');
+  sound.type = 'button';
+  const paint = () => {
+    sound.textContent = video.muted ? '🔇' : '🔊';
+    sound.title = video.muted ? `開啟${label}` : `關閉${label}`;
+    sound.setAttribute('aria-label', sound.title);
+  };
+  sound.addEventListener('click', () => {
+    video.muted = !video.muted;
+    video.volume = forgeVolume();
+    const phase = video.closest('.forge-stage')?.dataset.phase ?? '';
+    if (video.paused && !phase.startsWith('result')) void video.play().catch(() => {});
+  });
+  video.addEventListener('volumechange', paint);
+  paint();
+  return sound;
+}
+
+function forgeSparks(count) {
+  const layer = create('span', 'forge-sparks');
+  for (let index = 0; index < count; index += 1) {
+    const spark = create('i');
+    const angle = (Math.PI * 2 * index) / count + Math.random() * 0.5;
+    const reach = 60 + Math.random() * 130;
+    spark.style.setProperty('--dx', `${(Math.cos(angle) * reach).toFixed(0)}px`);
+    spark.style.setProperty('--dy', `${(Math.sin(angle) * reach - 50).toFixed(0)}px`);
+    spark.style.animationDelay = `${(Math.random() * 0.2).toFixed(2)}s`;
+    layer.append(spark);
+  }
+  return layer;
 }
 
 function roWindow(title, subtitle) {
+  return roWindowFrame(title, subtitle);
+}
+
+// ---------- Item shop: merchant film ----------
+// 8 s loop: idle, a welcoming wave at 1.8 s and a sales shout at 4.9 s.
+const MERCHANT_FILM = Object.freeze({
+  src: '/assets/ui-themes/merchant-trump/merchant-loop.mp4',
+  poster: '/assets/ui-themes/merchant-trump/merchant-poster.jpg',
+  shoutAt: 4.9,
+  shoutEnd: 6.7,
+});
+// Original client coin sound (docs/ro-ui-sound-index.json ui.notification.coin).
+const MERCHANT_COIN = '/ro/client/sfx/official/get_coin.wav';
+// Optional voice line supplied by the project owner. Missing file = silent.
+const MERCHANT_VOICE = '/assets/ui-themes/merchant-trump/merchant-voice.mp3';
+const phoneLayout = () => window.matchMedia('(max-width: 520px)').matches;
+
+function playMerchantVoice(video) {
+  const voice = video.voice;
+  if (!voice || video.muted || voice.ended || !voice.paused) return;
+  voice.volume = Math.min(1, forgeVolume() / 0.7);
+  void voice.play().catch(() => {});
+}
+
+function merchantFilm() {
+  const video = create('video', 'merchant-film');
+  Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: MERCHANT_FILM.poster });
+  video.setAttribute('playsinline', '');
+  video.setAttribute('disablepictureinpicture', '');
+  video.src = MERCHANT_FILM.src;
+  video.voice = new Audio(MERCHANT_VOICE);
+  video.voice.preload = 'auto';
+  video.voice.hidden = true;
+  video.muted = !forgeSoundAllowed();
+  video.volume = forgeVolume();
+  const syncSound = () => {
+    if (video.muted) video.voice.pause();
+    else playMerchantVoice(video);
+  };
+  video.addEventListener('volumechange', syncSound);
+  video.addEventListener('playing', syncSound);
+  void video.play().catch(() => {
+    video.muted = true;
+    return video.play();
+  }).catch(() => {});
+  // One complete voice line per visit; the ambient film loops independently.
+  // Size the close-up to the same cover crop used by the original mobile view.
+  const resize = new ResizeObserver(() => {
+    const scene = video.parentElement;
+    if (scene) video.style.setProperty('--merchant-closeup-scale',
+      String(Math.max(1, scene.clientHeight / (scene.clientWidth * 9 / 16))));
+  });
+  let frameId;
+  const sync = () => {
+    if (!video.isConnected) return;
+    const now = video.currentTime;
+    video.classList.toggle('merchant-zoom', phoneLayout() &&
+      now >= MERCHANT_FILM.shoutAt && now < MERCHANT_FILM.shoutEnd);
+    frameId = requestAnimationFrame(sync);
+  };
+  frameId = requestAnimationFrame(() => {
+    if (video.parentElement) resize.observe(video.parentElement);
+    sync();
+  });
+  video.merchantCleanup = () => {
+    cancelAnimationFrame(frameId);
+    resize.disconnect();
+    video.removeEventListener('volumechange', syncSound);
+    video.removeEventListener('playing', syncSound);
+    video.voice.pause();
+    video.voice.removeAttribute('src');
+    video.voice.load();
+  };
+  return video;
+}
+
+// A confirmed deal cues the merchant's shout and a coin jingle.
+function merchantCheer(video) {
+  video.currentTime = MERCHANT_FILM.shoutAt - 0.2;
+  void video.play().catch(() => {});
+  playMerchantVoice(video);
+  if (video.muted || !forgeSoundAllowed()) return;
+  const coin = new Audio(MERCHANT_COIN);
+  coin.volume = Math.min(1, forgeVolume() / 0.7);
+  void coin.play().catch(() => {});
+}
+
+function roWindowFrame(title, subtitle) {
   const frame = create('section', 'window town-service-window');
   const bar = create('div', 'titlebar');
   bar.append(create('span', '', title), create('span', 'town-service-preview-tag', subtitle));
@@ -557,6 +682,8 @@ function storageSurface(service) {
 
 function shopSurface(service) {
   const scene = create('div', 'town-service-scene shop-scene');
+  const film = merchantFilm();
+  scene.append(film, film.voice, forgeSoundToggle(film, '商人聲'));
   const frame = roWindow('商店', service.npcName);
   const list = create('div', 'town-service-trade-list');
   const total = create('b');
@@ -598,7 +725,11 @@ function shopSurface(service) {
   const foot = create('div', 'town-service-foot');
   const confirm = create('button', 'primary', '確定');
   confirm.type = 'button';
-  confirm.addEventListener('click', () => { notice.textContent = '預覽模式：交易尚未連接伺服器。'; });
+  confirm.addEventListener('click', () => {
+    notice.textContent = '預覽模式：交易尚未連接伺服器。';
+    const sum = rows().reduce((acc, item) => acc + (quantities.get(item.itemId) ?? 0) * item.price, 0);
+    if (sum > 0) merchantCheer(film);
+  });
   const wallet = create('span', '', `持有 ${zeny(TOWN_SERVICE_PREVIEW.zeny)}`);
   const sum = create('span', 'town-service-total', '合計 ');
   sum.append(total);
@@ -627,49 +758,140 @@ function shopSurface(service) {
 
 function refineSurface(service) {
   const scene = create('div', 'town-service-scene refine-scene');
-  const frame = roWindow('精煉', service.npcName);
-  const body = create('div', 'town-service-refine');
-  const list = create('div', 'town-service-refine-list');
-  const board = create('div', 'town-service-refine-board');
-  const background = create('img', 'refine-bg');
-  background.alt = '';
-  const plate = create('span', 'refine-plate');
-  const slot = create('span', 'refine-slot');
-  const material = create('span', 'refine-material');
+  const frame = roWindow('精煉', '辛德里與布羅克');
+  frame.classList.add('forge-window');
+  const stage = create('div', 'forge-stage');
+  const video = forgeFilm(stage);
+  const reaction = create('img', 'forge-reaction');
+  reaction.alt = '';
+  const flash = create('span', 'forge-flash');
+  const plate = create('span', 'forge-plate');
+  const risk = create('span', 'forge-risk');
+  const riskIcon = create('img');
+  riskIcon.src = `${REFINE_UI}/ico_notice.png`;
+  riskIcon.alt = '';
+  risk.append(riskIcon, create('span', '', '超過安全精煉值，失敗時裝備會消失'));
+  const slot = create('span', 'forge-slot forge-slot-item');
+  slot.title = '精煉中的裝備';
+  const material = create('span', 'forge-slot forge-slot-material');
+  const blessing = create('span', 'forge-slot forge-slot-blessing');
+  blessing.title = '鐵匠的祝福（預留位置）';
+  const result = create('span', 'forge-result');
+  const actions = create('div', 'forge-actions');
   const button = create('button', 'refine-button');
   button.type = 'button';
   const cost = create('span', 'refine-cost');
   button.append(cost);
+  const again = create('button', 'forge-result-button forge-again', '再次精煉');
+  const back = create('button', 'forge-result-button forge-return', '返回');
+  again.type = 'button';
+  back.type = 'button';
+  actions.append(button, again, back);
+  const listPanel = create('div', 'forge-list');
+  const listToggle = create('button', 'forge-list-toggle', '可精煉裝備');
+  listToggle.type = 'button';
+  listToggle.setAttribute('aria-expanded', 'true');
+  const list = create('div', 'forge-list-rows');
+  listPanel.append(listToggle, list);
   const notice = create('p', 'town-service-notice');
-  board.append(background, plate, slot, material, button);
+  stage.append(video, reaction, flash, plate, risk, material, blessing, slot, result,
+    forgeSoundToggle(video));
+  const body = create('div', 'forge-refine');
+  body.append(stage, actions, listPanel);
+  // Stage and action bar share one phase so the result buttons follow the film.
+  const setPhase = (phase) => { stage.dataset.phase = phase; body.dataset.phase = phase; };
+  setPhase('wait');
+
+  const items = TOWN_SERVICE_PREVIEW.refine.map((item) => ({ ...item }));
   let selected = null;
+  let timer = 0;
   const paint = () => {
-    background.src = selected
-      ? `/ro/client/town-service/${selected.kind === 'weapon' ? 'bg_refininga_ready_00' : 'bg_refiningb_ready_00'}.png`
-      : '/ro/client/town-service/bg_refining_wait_00.png';
-    plate.textContent = selected ? `+${selected.refine} ${selected.name}` : '';
+    const phase = stage.dataset.phase;
+    const busy = phase === 'process' || phase.startsWith('result');
+    plate.textContent = selected ? `+${selected.refine} ${selected.name}` : '請選擇要精煉的裝備';
+    plate.classList.toggle('empty', !selected);
     slot.replaceChildren(...(selected ? [itemIcon(selected)] : []));
     material.replaceChildren(...(selected ? [itemIcon(selected.material)] : []));
-    material.title = selected ? selected.material.name : '';
-    button.disabled = !selected;
-    button.dataset.state = selected ? 'normal' : 'disable';
+    material.title = selected ? `精煉材料：${selected.material.name}` : '精煉材料';
+    material.classList.toggle('filled', Boolean(selected));
+    risk.hidden = !selected || busy || selected.refine < refineSafeLimit(selected);
+    button.disabled = !selected || busy;
+    button.dataset.state = selected && !busy ? 'normal' : 'disable';
     cost.textContent = selected ? Number(selected.cost).toLocaleString('en-US') : '';
-    for (const row of list.children) row.classList.toggle('selected', row.dataset.itemId === String(selected?.itemId));
+    list.replaceChildren(...items.map((item) => {
+      const row = create('button', 'forge-list-row');
+      row.type = 'button';
+      row.disabled = busy;
+      row.classList.toggle('selected', item === selected);
+      row.append(itemIcon(item), create('span', '', `+${item.refine} ${item.name}`));
+      row.addEventListener('click', () => {
+        selected = item;
+        notice.textContent = '';
+        setPhase('ready');
+        paint();
+      });
+      return row;
+    }));
+    if (!items.length) list.append(create('span', 'town-service-empty', '沒有可精煉的裝備'));
   };
-  for (const item of TOWN_SERVICE_PREVIEW.refine) {
-    const row = create('button', 'town-service-refine-row');
-    row.type = 'button';
-    row.dataset.itemId = String(item.itemId);
-    row.append(itemIcon(item), create('span', '', `+${item.refine} ${item.name}`));
-    row.addEventListener('click', () => { selected = item; notice.textContent = ''; paint(); });
-    list.append(row);
-  }
+  const playRefineSound = (src) => {
+    if (video.muted || !forgeSoundAllowed()) return;
+    const audio = new Audio(src);
+    audio.volume = Math.min(1, forgeVolume() / 0.7);
+    void audio.play().catch(() => {});
+  };
+  const showResult = (success) => {
+    const item = selected;
+    setPhase(success ? 'result-success' : 'result-fail');
+    video.pause();
+    reaction.src = FORGE_REACTION[success ? 'success' : 'fail'];
+    stage.querySelector('.forge-sparks')?.remove();
+    if (success) {
+      item.refine += 1;
+      stage.append(forgeSparks(28));
+      result.textContent = `精煉成功！ +${item.refine} ${item.name}`;
+    } else {
+      items.splice(items.indexOf(item), 1);
+      selected = null;
+      result.textContent = `精煉失敗… +${item.refine} ${item.name} 已損毀`;
+    }
+    forgeQuake(stage, !success);
+    playRefineSound(REFINE_SOUND[success ? 'success' : 'fail']);
+    notice.textContent = '預覽模式：精煉結果為模擬，尚未連接伺服器。';
+    paint();
+  };
+  const reset = () => {
+    clearTimeout(timer);
+    stage.querySelector('.forge-sparks')?.remove();
+    setPhase(selected ? 'ready' : 'wait');
+    result.textContent = '';
+    void video.play().catch(() => {});
+    paint();
+  };
   button.addEventListener('pointerdown', () => { if (!button.disabled) button.dataset.state = 'press'; });
   button.addEventListener('pointerup', () => { if (!button.disabled) button.dataset.state = 'normal'; });
   button.addEventListener('pointerleave', () => { if (!button.disabled) button.dataset.state = 'normal'; });
-  button.addEventListener('click', () => { notice.textContent = '預覽模式：精煉尚未連接伺服器。'; });
-  body.append(list, board);
-  frame.querySelector('.titlebar').after(forgeBanner(frame));
+  button.addEventListener('click', () => {
+    if (!selected || button.disabled) return;
+    setPhase('process');
+    paint();
+    // Three hammer blows build up to the result.
+    [0, 420, 840].forEach((at, index) => setTimeout(() => {
+      forgeQuake(stage, index === 2);
+      playRefineSound(REFINE_SOUND.strike[index]);
+    }, at));
+    const chance = selected.refine < refineSafeLimit(selected) ? 1 : 0.5;
+    timer = setTimeout(() => showResult(Math.random() < chance), 1400);
+  });
+  again.addEventListener('click', () => {
+    reset();
+    if (selected) button.click();
+  });
+  back.addEventListener('click', reset);
+  listToggle.addEventListener('click', () => {
+    const collapsed = listPanel.classList.toggle('collapsed');
+    listToggle.setAttribute('aria-expanded', String(!collapsed));
+  });
   frame.append(body, notice);
   paint();
   scene.append(frame);

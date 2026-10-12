@@ -1,5 +1,13 @@
 # 目前狀態
 
+## 2026-09-27 商人手機鏡頭與提供音檔，本機預覽
+
+- 在 forge-brothers-refine-v1 預覽續作：手機先完整呈現 16:9 商人影片，4.9 至 6.7 秒切近景，之後退回全景；桌機構圖保留。
+- 使用使用者提供的 123.mp3，原檔與 merchant-voice.mp3 SHA256 相同：705D17B9933F8217FB10E540F245020E4BFD60A6CE6E758B298B7D400C8CD033。未剪輯、未淡入淡出。每次開啟播放一遍，靜音暫停，關閉清理。
+- 本機 Browser：390x844 全景／近景截圖、買賣頁籤切換、數量合計、靜音暫停、無水平溢出已驗證；音訊元素播放進度已確認。JS syntax PASS。交易仍為既有預覽，未驗證真實交易。
+- 作業系統 reduce motion 開啟時保留全景／近景構圖切換，省略縮放過渡。
+- Production 未修改。私有素材不入 Git。town-service-ui.js 與 town-service.css 含先前未提交的精煉／商人修改，本次不可獨立切出完整功能，GIT_CHECKPOINT = BLOCKED_BY_MIXED_FILE，保留 WIP 待整體檢閱。
+
 ## 2026-09-25 M1 legacy launcher GitHub-first 來源重建
 
 - 已在隔離的 V15 Web 候選中以 Production `ro-stack.ps1` 精確 preimage 重建 launcher，保留現行生命週期、PA/Service/Supply 投影與 single-runtime 行為，加入明確的 M1 Supply 啟動環境投影。來源對帳及能力矩陣見 [M1 launcher reconciliation](project-control/m1-legacy-launcher-reconciliation-v1.md)。
