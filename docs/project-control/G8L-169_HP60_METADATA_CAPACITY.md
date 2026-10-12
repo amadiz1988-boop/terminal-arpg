@@ -46,7 +46,7 @@ assembly 與來源重驗只抽出共用函式，正式 producer 的 hash、owner
 
 ## 合併後指令，全部 NOT_RUN
 
-先由中控確認本 PR 已合併、記錄新部署 START，再於同工作樹執行下列命令。工具採實際 origin/main SHA；PR head 不直接當 main。每步 nonzero/STOP_RECOVER 即停止，沒有 retry、restart、rollback。Native 成功 finalize 後才進 Web。所有未來 digest 由真實檔案計算。
+先由中控確認本 PR 已合併、記錄新部署 START，再於同工作樹執行下列命令。工具採實際 origin/main SHA；PR head 不直接當 main。每步 nonzero/STOP_RECOVER 即停止，沒有 retry、restart、rollback。Native 成功 finalize 後才進 Web。所有未來 digest 由真實檔案計算。Hash helper 使用 `GetFileSha256`，避免 PowerShell 內建 `h → Get-History` 別名優先解析。
 
 ```powershell
 $ErrorActionPreference='Stop'
@@ -66,7 +66,7 @@ $prod='C:/Users/Administrator/ghost-island-production/ro-stack'
 $lease='90a7785d-c967-40e0-963e-249b3ec2a6b9'
 $dir=Join-Path $PWD '.local/g8l169-f12'
 $utf8=[System.Text.UTF8Encoding]::new($false)
-function H($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash }
+function GetFileSha256($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash }
 function J($p) { Get-Content -LiteralPath $p -Raw -Encoding utf8 | ConvertFrom-Json }
 function K($name,[string[]]$a) {
   $timer=[Diagnostics.Stopwatch]::StartNew()
@@ -78,32 +78,32 @@ function K($name,[string[]]$a) {
   if ($exit) { throw "STOP_$name" }; $text | ConvertFrom-Json
 }
 $guard='C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/scripts/storage-budget-guard.mjs'
-if ((H $guard) -ne '1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B') { throw 'GUARD_CHANGED' }
+if ((GetFileSha256 $guard) -ne '1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B') { throw 'GUARD_CHANGED' }
 function G($plan,$output) {
   $raw=& node $guard --plan $plan
   if ($LASTEXITCODE) { throw 'CAPACITY_BLOCKED' }
   [IO.File]::WriteAllText("$output.raw",($raw -join "`n")+"`n",$utf8)
   $r=($raw -join "`n")|ConvertFrom-Json
-  $r|Add-Member -NotePropertyName plan_sha256 -NotePropertyValue (H $plan)
+  $r|Add-Member -NotePropertyName plan_sha256 -NotePropertyValue (GetFileSha256 $plan)
   [IO.File]::WriteAllText($output,($r|ConvertTo-Json -Depth 8)+"`n",$utf8)
 }
 $seed=Join-Path $PWD '.local/hp60-input.json'
-if ((H $seed) -ne '4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A') { throw 'SEED_CHANGED' }
+if ((GetFileSha256 $seed) -ne '4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A') { throw 'SEED_CHANGED' }
 $plan=Join-Path $PWD 'ops/ro-stack/plans/G8L-169-hp60-producer-capacity-plan.json'
 $output=(J $plan).outputRoot
 if (-not (Test-Path -LiteralPath $output)) { New-Item -ItemType Directory -Path $output|Out-Null }
 if (@(Get-ChildItem -LiteralPath $output -Force).Count) { throw 'OUTPUT_NOT_FRESH' }
 $capacity=Join-Path $dir 'producer-capacity-result.json'; G $plan $capacity
 $limits=Join-Path $PWD '.local/g8l168-f11/archive-limits.json'
-if ((H $limits) -ne 'BE8B2140D845DE2E7E705225C13C89444378B5C3ED1E6CCAEC2BFB4E1248C950') { throw 'CAPS_CHANGED' }
+if ((GetFileSha256 $limits) -ne 'BE8B2140D845DE2E7E705225C13C89444378B5C3ED1E6CCAEC2BFB4E1248C950') { throw 'CAPS_CHANGED' }
 $common=@('--owner',$owner,'--transaction',$tx,'--production-root',$prod)
 $authority=$common+@('--tooling-sha',$main,'--authority-parent',$parent)
-$p=K 'produce' ($authority+@('--action','hp60-authority-produce','--inputs',$seed,'--inputs-sha256',(H $seed),'--output',$output,'--capacity-plan',$plan,'--capacity-plan-sha256',(H $plan),'--capacity-result',$capacity,'--capacity-result-sha256',(H $capacity),'--archive-limits',$limits,'--archive-limits-sha256',(H $limits)))
+$p=K 'produce' ($authority+@('--action','hp60-authority-produce','--inputs',$seed,'--inputs-sha256',(GetFileSha256 $seed),'--output',$output,'--capacity-plan',$plan,'--capacity-plan-sha256',(GetFileSha256 $plan),'--capacity-result',$capacity,'--capacity-result-sha256',(GetFileSha256 $capacity),'--archive-limits',$limits,'--archive-limits-sha256',(GetFileSha256 $limits)))
 foreach($name in @('pin','bind','authority')) { New-Item -ItemType Directory -Path (Join-Path $dir $name)|Out-Null }
 $pin=K 'pin' ($authority+@('--action','hp60-authority-pin','--output',(Join-Path $dir 'pin')))
-$b=K 'bind' ($authority+@('--action','hp60-authority-bind','--inputs',$p.inputs.path,'--inputs-sha256',(H $p.inputs.path),'--output',(Join-Path $dir 'bind')))
+$b=K 'bind' ($authority+@('--action','hp60-authority-bind','--inputs',$p.inputs.path,'--inputs-sha256',(GetFileSha256 $p.inputs.path),'--output',(Join-Path $dir 'bind')))
 $i=J $b.inputs.path
-$sealArgs=$common+@('--action','v2-materialize','--seal-contract',$i.contractFile,'--seal-contract-sha256',(H $i.contractFile),'--release',$i.releaseFile,'--release-sha256',(H $i.releaseFile),'--manifest',$i.manifestPath,'--manifest-sha256',(H $i.manifestPath),'--build-receipt',$i.buildReceipt,'--build-receipt-sha256',(H $i.buildReceipt),'--native-root',(J $seed).roots.native)
+$sealArgs=$common+@('--action','v2-materialize','--seal-contract',$i.contractFile,'--seal-contract-sha256',(GetFileSha256 $i.contractFile),'--release',$i.releaseFile,'--release-sha256',(GetFileSha256 $i.releaseFile),'--manifest',$i.manifestPath,'--manifest-sha256',(GetFileSha256 $i.manifestPath),'--build-receipt',$i.buildReceipt,'--build-receipt-sha256',(GetFileSha256 $i.buildReceipt),'--native-root',(J $seed).roots.native)
 K 'binding-check' $sealArgs
 ```
 
@@ -134,10 +134,10 @@ $sp=[ordered]@{schema='storage-plan-v1';operation='seal';owner=$owner;scope='NON
 $sealPlan=Join-Path $dir 'seal-capacity-plan.json'
 [IO.File]::WriteAllText($sealPlan,($sp|ConvertTo-Json -Depth 12)+"`n",$utf8)
 $sealCapacity=Join-Path $dir 'seal-capacity-result.json'; G $sealPlan $sealCapacity
-$s=K 'materialize' ($sealArgs+@('--execute','true','--output',$sealed,'--capacity-plan',$sealPlan,'--capacity-plan-sha256',(H $sealPlan),'--capacity-result',$sealCapacity,'--capacity-result-sha256',(H $sealCapacity)))
-$a=K 'authority-prepare' ($authority+@('--action','hp60-authority-prepare','--bundle',$s.bundle,'--bundle-sha256',(H $s.bundle),'--output',(Join-Path $dir 'authority')))
-K 'authority-publish' ($authority+@('--action','hp60-authority-publish','--execute','true','--publication-plan',$a.plan.path,'--publication-plan-sha256',(H $a.plan.path)))
-$v2=$common+@('--release',$a.cutover.path,'--release-sha256',(H $a.cutover.path),'--bundle',$s.bundle,'--bundle-sha256',(H $s.bundle))
+$s=K 'materialize' ($sealArgs+@('--execute','true','--output',$sealed,'--capacity-plan',$sealPlan,'--capacity-plan-sha256',(GetFileSha256 $sealPlan),'--capacity-result',$sealCapacity,'--capacity-result-sha256',(GetFileSha256 $sealCapacity)))
+$a=K 'authority-prepare' ($authority+@('--action','hp60-authority-prepare','--bundle',$s.bundle,'--bundle-sha256',(GetFileSha256 $s.bundle),'--output',(Join-Path $dir 'authority')))
+K 'authority-publish' ($authority+@('--action','hp60-authority-publish','--execute','true','--publication-plan',$a.plan.path,'--publication-plan-sha256',(GetFileSha256 $a.plan.path)))
+$v2=$common+@('--release',$a.cutover.path,'--release-sha256',(GetFileSha256 $a.cutover.path),'--bundle',$s.bundle,'--bundle-sha256',(GetFileSha256 $s.bundle))
 foreach($phase in @('precheck','admit','seal')) { K $phase ($v2+@('--action',"v2-$phase")) }
 K 'apply' ($v2+@('--action','v2-apply','--execute','true','--lease-id',$lease,'--fence','41','--revision','0'))
 K 'health' ($v2+@('--action','v2-health','--execute','true','--lease-id',$lease,'--fence','41'))
@@ -146,25 +146,25 @@ K 'health' ($v2+@('--action','v2-health','--execute','true','--lease-id',$lease,
 if (-not (Test-Path -LiteralPath $acceptanceFile)) { throw 'LIVE_ACCEPTANCE_MISSING' }
 foreach($phase in @('acceptance','finalize')) {
   $revision=(J (Join-Path $prod ".local/ro-stack/krm-transactions/$tx/journal.json")).revision
-  K $phase ($v2+@('--action',"v2-$phase",'--execute','true','--lease-id',$lease,'--fence','41','--revision',"$revision",'--acceptance',$acceptanceFile,'--acceptance-sha256',(H $acceptanceFile)))
+  K $phase ($v2+@('--action',"v2-$phase",'--execute','true','--lease-id',$lease,'--fence','41','--revision',"$revision",'--acceptance',$acceptanceFile,'--acceptance-sha256',(GetFileSha256 $acceptanceFile)))
 }
 ```
 
 核對 successor journal FINALIZED、final receipt PROMOTED、lease RELEASED、drift CLOSED，再接 Web。Web release/admission、完整 manifest、source checkout、test evidence 與 a～g Browser acceptance 尚未產生，本 PR 不預填它們的 deploy id/hash。以已發布的 `WEB_ONLY` release 綁 `sources.web.sha=6b18929200250339f9e32c60787006377b5fc0cb`、Native208及真實前代 final receipt，保留原 private assets，驗證排除 G8L-158。由中控提供當批真實 `$webReleaseFile/$webSourceRoot/$webTestsFile/$webAcceptanceFile/$webTx`；缺任一即停止。
 
 ```powershell
-$web=$common[0..1]+@('--transaction',$webTx,'--production-root',$prod,'--release',$webReleaseFile,'--release-sha256',(H $webReleaseFile))
+$web=$common[0..1]+@('--transaction',$webTx,'--production-root',$prod,'--release',$webReleaseFile,'--release-sha256',(GetFileSha256 $webReleaseFile))
 if ((J $webReleaseFile).sources.web.sha -ne '6b18929200250339f9e32c60787006377b5fc0cb') { throw 'WEB_SHA_CHANGED' }
 $webManifest=Join-Path $dir 'web-manifest.json'; $webCandidate=Join-Path $dir 'web-candidate'
 K 'web-prepare' ($web+@('--action','v2-prepare','--source-root',$webSourceRoot,'--candidate-root',$webCandidate,'--output',$webManifest))
-$w=$web+@('--manifest',$webManifest,'--manifest-sha256',(H $webManifest),'--source-root',$webSourceRoot,'--candidate-root',$webCandidate,'--tests',$webTestsFile,'--tests-sha256',(H $webTestsFile))
+$w=$web+@('--manifest',$webManifest,'--manifest-sha256',(GetFileSha256 $webManifest),'--source-root',$webSourceRoot,'--candidate-root',$webCandidate,'--tests',$webTestsFile,'--tests-sha256',(GetFileSha256 $webTestsFile))
 K 'web-precheck' ($w+@('--action','v2-precheck'))
 $webAdmission=Join-Path $dir 'web-admission.json'
 K 'web-admit' ($w+@('--action','v2-admit','--output',$webAdmission))
-$w=$w+@('--admission',$webAdmission,'--admission-sha256',(H $webAdmission))
+$w=$w+@('--admission',$webAdmission,'--admission-sha256',(GetFileSha256 $webAdmission))
 foreach($phase in @('seal','apply','health')) { K "web-$phase" ($w+@('--action',"v2-$phase",'--execute','true')) }
 # 真實 a～g desktop/mobile 與效能全過，產生當批 hash-bound acceptance 後才做以下兩步。
-foreach($phase in @('acceptance','finalize')) { K "web-$phase" ($w+@('--action',"v2-$phase",'--execute','true','--acceptance',$webAcceptanceFile,'--acceptance-sha256',(H $webAcceptanceFile))) }
+foreach($phase in @('acceptance','finalize')) { K "web-$phase" ($w+@('--action',"v2-$phase",'--execute','true','--acceptance',$webAcceptanceFile,'--acceptance-sha256',(GetFileSha256 $webAcceptanceFile))) }
 ```
 
 每次執行的 caller 與 KRM_TIMING_SUMMARY 均保留；兩批正式驗收通過後才比較完整總時間與舊39分鐘。本輪正式執行、health、Browser、效能及39分鐘比較均 NOT_RUN/NOT_MEASURED。
