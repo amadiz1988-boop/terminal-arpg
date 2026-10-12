@@ -34,7 +34,7 @@ const packet={schema:'hunt-e783-web742-concentrated-admission-recovery-v1',recor
  native:'e783ec59ec552f70e7fe1f99b7734810302aec56',web:'74290a56ce7015c9b951f713f326bd6625ef9e22',
  config_source:'fe8a0504ed65ef41474e1a030fdab405b63d389e',config_value:[5,516],
  bundle:reader.bundle,cutover:reader.cutover,release_digest:reader.release_digest,
- refs:['tool-source-authority-verification.json','bound-inputs-capped-v2.json','archive-plan-only-result.json',
+ refs:['tool-source-authority-verification.json','bound-inputs-capped-v2.json',
   'finite-seal-capacity-plan-v2.json','finite-seal-capacity-result-v2.json','seal-execution-v2.json',
   'seal-reader-receipt.json','named-admission-review.json','current-recovery-proof-gap.json'].map(n=>ref(D+'/'+n)),
  original_map_build:ref(R+'/hunt-cycle-e783-map-build-20261012/map-build-receipt.json'),original_native_import:reader.native_import,

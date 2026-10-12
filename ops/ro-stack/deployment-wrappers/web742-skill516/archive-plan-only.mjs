@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+if(!process.argv.includes('--diagnostic'))throw Error('ARCHIVE_PLAN_ONLY_DIAGNOSTIC_ONLY');
 const D=path.dirname(fileURLToPath(import.meta.url));
 const S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));

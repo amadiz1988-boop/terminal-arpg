@@ -7,12 +7,15 @@ const D=path.dirname(fileURLToPath(import.meta.url)),R=path.dirname(path.dirname
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};};
 const put=(name,v)=>fs.writeFileSync(D+'/'+name,JSON.stringify(v,null,2)+'\n',{flag:'wx'});
-const planFile=D+'/archive-plan-only-result.json',plan=read(planFile);
-assert.equal(plan.production_touched,false);assert.equal(plan.output_created,false);
-const p=plan.archive_plan,carryFile=R+'/hunt-cycle-e783-postbuild-capacity-plan-20261012.json',carry=read(carryFile);
-assert.equal(p.files.reduce((s,r)=>s+r.bytes,0),p.physical_bytes);
-assert.equal(p.objects,7615);assert.equal(p.references,7655);assert.equal(p.physical_bytes,521308257);
-const cap={objects:p.objects,references:p.references,physical_bytes:p.physical_bytes+p.metadata_reserve_bytes};
+// Capacity limits are supplied by the approved release input, not a second seal pass.
+const limitsIndex=process.argv.indexOf('--limits');
+assert.ok(limitsIndex>=0 && process.argv[limitsIndex+1],'APPROVED_ARCHIVE_LIMITS_FILE_REQUIRED');
+const limitsFile=path.resolve(process.argv[limitsIndex+1]),cap=read(limitsFile);
+assert.deepEqual(Object.keys(cap).sort(),['objects','physical_bytes','references']);
+assert.ok(Object.values(cap).every(n=>Number.isSafeInteger(n)&&n>0),'INVALID_ARCHIVE_LIMITS');
+const carryFile=R+'/hunt-cycle-e783-postbuild-capacity-plan-20261012.json',carry=read(carryFile);
+const budget=carry.accounting.newReleaseSealApplyRecoveryBrowserReserve;
+assert.ok(cap.physical_bytes<budget,'ARCHIVE_LIMIT_EXCEEDS_CARRY_BUDGET');
 const old=read(D+'/bound-inputs.json'),contract=read(old.inputs.contractFile);
 assert.equal(contract.rollover.archive_limits,undefined);
 contract.rollover.archive_limits=cap;
@@ -21,16 +24,14 @@ const inputs={...old.inputs,contractFile:D+'/successor-seal-contract-capped-v2.j
   contractSha256:ref(D+'/successor-seal-contract-capped-v2.json').sha256};
 const {loadKrmSealBinding}=await import('file:///C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline/ops/ro-stack/krm-release-identity.mjs');
 loadKrmSealBinding(inputs);
-put('bound-inputs-capped-v2.json',{...old,inputs,archive_limits:cap,archive_plan:ref(planFile)});
-const budget=carry.accounting.newReleaseSealApplyRecoveryBrowserReserve;
-assert.equal(budget,4940890112);assert.ok(cap.physical_bytes<budget);
+put('bound-inputs-capped-v2.json',{...old,inputs,archive_limits:cap,approved_archive_limits:ref(limitsFile)});
 put('finite-seal-capacity-plan-v2.json',{schema:'storage-plan-v1',operation:'seal',owner:inputs.owner,
  outputRoot:D+'/sealed',scope:'NON_PRODUCTION',freeBytes:0,
- files:p.files,extraBytes:carry.extraBytes-p.physical_bytes,
+ files:[],extraBytes:carry.extraBytes,
  evidenceContract:'REFERENCE_ONLY_V1',referenceVerification:'PASS',previousBytes:728403724,
- notes:'Real formal plan-only verified the finite accepted-baseline closure. Exact objects/references; Formal plan numeric metadata headroom within existing full-chain ceiling. Prior capacity comparison reference retained; not a new measurement of the old physical seal. No history tree or runtime clone.',
- accounting:{carry_plan:ref(carryFile),finite_plan:ref(planFile),single_new_seal_forecast:p.physical_bytes,
-  single_new_seal_cap:cap.physical_bytes,seal_metadata_headroom:p.metadata_reserve_bytes,
+ notes:'Conservative full-chain carry budget retained. Formal seal checks the exact archive plan against approved limits before writing; no preliminary seal is run.',
+ accounting:{carry_plan:ref(carryFile),approved_archive_limits:ref(limitsFile),
+  single_new_seal_cap:cap.physical_bytes,
   later_apply_recovery_browser_reserve:budget-cap.physical_bytes,
   shared_metadata:carry.accounting.sharedToolWebMetadataReserve,
   conservative_prior_carry:carry.accounting.priorConservativeCarry,
