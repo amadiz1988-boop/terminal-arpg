@@ -573,3 +573,13 @@
 - 玩家看得到的變化：圖示PR補橙／黃／狂暴藥水圖示；viewport PR限制道具欄於可見畫面並顯示職業讀取中；CR入口無普通玩家UI變化且預設關閉；手機寵物修正與主畫面圖示已在main，本輪無新增差異。以上均為程式碼行為，沒有本輪livePASS。
 - 下一步打算做什麼：中控選擇合併PR #12／13／14；#13亦有來源前置b634圖示，但沒有依賴#12分支。後續部署須確認三藥水private package檔案與hash，補真Player桌機／手機viewport與圖示、Admin CR設定／Native補給返程／恢復／restore，以及iOS／Android主畫面實機驗收；全部NOT_RUN。證據C:/Users/Administrator/.codex/worktrees/w2-2-evidence/verification.json及各測試log。本窗同步DONE後停止。
 - 需要使用者決定的事：Bullet裝備入口分類變更若要採用，另由中控確認；其餘本輪施工已完成。
+
+## 2026-10-12 21:03:51 +08:00 | START | W2-3
+- Linear 任務：G8L-160
+- 做了什麼：開工，調整 AGENTS.md 合併決策權句子，正式部署與既有遊戲功能衝突的決策交使用者，合併 PR 由 Grok Bot（中控）判斷執行。
+- 動到的分支和 commit SHA：control-log；任務分支 docs/G8L-160-merge-policy 待從最新 origin/main 建立，指定 worktree 為 C:/Users/Administrator/.codex/worktrees/docs-G8L-160-merge-policy。
+- 推送結果：本筆 START 尚未提交，接續單獨 commit 並推送。
+- 有沒有部署：沒有。
+- 測試結果：尚未執行；先核對 UTF-8 編碼與精確修改範圍，再跑 structure-budget。
+- 下一步打算做什麼：START 推送後同步 Linear，fetch origin，建立指定 worktree，修改指定句子、驗證、commit、push 並開 PR 到 main。
+- 需要使用者決定的事：無；本任務止於 PR 交付，其他內容與 config.toml 維持原狀，主資料夾內容不修改。
