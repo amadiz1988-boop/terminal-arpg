@@ -1,3 +1,7 @@
+## 2026-10-12 22:53:13 +08:00 | MERGE START G8L-162 / G8L-117
+- 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
+- 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
+
 ## 2026-10-12 22:34:10 +08:00 | DONE G8L-162 HP60 source 修正與 G8L-117 runner PR
 - Linear 任務：G8L-162／G8L-117；本筆 DONE 是兩個 source PR 與研究計畫交付，Production 修復尚未部署。
 - HP60 判定與修正：internal relocation 共用正式 Stop 清空玩家 HP rows，首次 survival tick 轉用舊 70／80% 門檻，真 bug 已修。導航前讀取 validated farm intent，暫停保留 HP 藥水、含 HP／SP 條件的 self recovery skill rows 與 timers，服務結束及 farm resume 繼承相同規則 cooldown。正式 Stop、Web 設定、pc_useitem 路徑不變；沒有獨立 SP potion rows，global SP defaults 不改。
