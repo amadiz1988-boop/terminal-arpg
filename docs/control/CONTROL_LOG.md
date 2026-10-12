@@ -1,3 +1,13 @@
+## 2026-10-13 06:21:44 +08:00 | START | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
+
+- 任務：Linear G8L-168，model=gpt-6.1-sol effort=xhigh；中控授權技術修正。G8L-166 維持 Done，本輪只在 G8L-168 記錄新工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。沿用 PR #25 與既有工作樹，已 fetch、merge origin/main 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9 再普通 push，HEAD=a44eae803ab117c48e3ec3fd7f6b58efe3e3327e。既有未追蹤 Python 快取保留；tracked clean。
+- A：在 CONTROL_LOG 最上方新增 CORRECTION，保留舊 bytes；更正 f10 START／DONE 的 model/effort 與 PR #24 MERGE START 記錄先後，同段全文貼 G8L-168。run log session=01a131d3-ab12-7663-baaf-1f04f10a323a 已核得 model=gpt-6.1-sol effort=xhigh。
+- B：測試容量 fixture 補 finallyCleanup:true，沿用原 storage-budget guard，不放寬檢查；跑 npm test、全部 KRM 測試與 structure-budget。全過再普通 push、將 https://github.com/amadiz1988-boop/terminal-arpg/pull/25 改 Ready for review，停在 PR。
+- 範圍卡：問題等級=正確；最小解為容量計畫一個必要欄位與更正／驗證報告，預估2～3份tracked文件；驗收為三組檢查全過及PR ready。測試使用來源／隔離fixture，保留原HP60 build evidence，沒有 gameplay acceleration 或正式 runtime 操作。
+- 邊界：本輪不合併、不碰正式機、不改config.toml、不碰主專案資料夾；沒有新分支／worktree／rebase／force push。control-log 每個 commit 僅改CONTROL_LOG.md，UTF-8 commit -F；START／CORRECTION／DONE去重並全文貼G8L-168。
+- 交付：UTF-8 %TEMP% gb-f11a-r.txt，列PR head SHA、測試數字、diff摘要、CORRECTION commit及Linear留言id。本任務工作分支1條，另沿用control-log；全案活躍分支數UNKNOWN。
+
 ## 2026-10-13 04:56:05 +08:00 | DONE | G8L-166 f10 successor producer 與正式 Native／Web 發布
 
 - 任務：G8L-166，model=gpt-6 effort=UNKNOWN；執行環境未提供可查證 effort。本輪 DEPLOYMENT_BLOCKED／DRAFT_PR_ONLY；DONE 記錄停止交件完成，正式 Native／Web 尚未完成，不改 Linear 狀態。
