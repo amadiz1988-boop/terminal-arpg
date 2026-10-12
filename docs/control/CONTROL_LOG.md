@@ -1,3 +1,13 @@
+## 2026-10-12 20:18:57 +08:00（台灣時間） | 完成 W1-B
+- Linear 任務：G8L-102、G8L-76；兩卡狀態維持原狀。
+- 做了什麼：在唯一新建 worktree 依序從 origin/main ecebfe32abffb1aa4971987730563bae7e3b6316 建立兩條整合分支，merge 指定來源。兩次均無衝突，Server Manager 的 8 個新增 Git blobs 與 Schema 的 14 個新增 Git blobs 均保留來源 bytes；G8L-102 額外登記 Core 888 行 baseline 與保留模組作用域、避免擴大 lifecycle 驗收的理由。
+- 動到的分支和 commit SHA：feat/G8L-102-server-control-center ae061fdf873bb3fb3cfd1bff01ba1be63ae10f20，來源 83a5d45d152f1c1141089f82994119554880aa03，PR #7 https://github.com/amadiz1988-boop/terminal-arpg/pull/7；feat/G8L-76-project-schema-restore 41c2a94d9d7fd74efbadc49477ec8bad72c789a9，來源 9ac2273f1095d07c87659bc13c10057303b8e940，PR #8 https://github.com/amadiz1988-boop/terminal-arpg/pull/8；control-log 僅追加本筆。本任務進行中工作分支 2 條；全專案進行中分支總數【資料不足，無法確認】。
+- 推送結果：兩條整合分支均已一般 push 成功並建立到 main 的 PR，遠端 SHA 已核對；兩個 PR 均 OPEN、mergeable=true，未合併。日誌自身 SHA、push 與 Linear 同文同步結果於當次對話回報。
+- 有沒有部署：沒有。未啟停任何伺服器、未連正式機或任何 DB、未改正式 ops 狀態或 config.toml、未 force push、未 rebase 已推送分支、未合併 main。主專案工作樹及未提交內容保留。
+- 測試結果：G8L-102 離線 PowerShell 61/61 PASS；首次 L2 因 Out-String 80 欄換行造成比對失敗，設定 Out-String:Width=4096 後重跑原測試通過，測試來源未改。G8L-76 靜態來源 11 項 PASS，reference 42 表皆有 Git CREATE 來源，Web migration 001～014、23 條 Dashboard DDL、6 份 Native Git SQL 來源可讀；MariaDB --apply／結構比對／重套冪等性 SKIPPED。兩分支 structure-budget PASS、其測試各 10/10 PASS、active-web-entrypoint 靜態檢查 PASS。兩分支 npm test 均 103 PASS／1 FAIL，與未合併 main 同為 G8L-159 的 FLY_WING_RELOCATED 清單差異；lint 均有 4 個 TS2345，均在與 main bytes 一致的 native-combat-log.test.ts。Schema source dump 的 diff-check 有第 1 行尾端空白及第 723 行 EOF 空行，NO_FIX 保留歷史快照 bytes；main 已知測試／lint 問題交中控及原 owner，範圍外不修。新寫 baseline、commit 訊息及本筆日誌均驗證 UTF-8 無 BOM，中文字未變成問號。
+- 下一步打算做什麼：由中控審查並合併 PR #7／#8。Server Manager 部署、實際 GUI、Stop→Start→Health／Restart、G31 實機整合；Schema 隔離 MariaDB 重建、欄位／索引／engine 比對、冪等性與後續部署驗收均未執行。本次來源整合交付後停止。
+- 需要使用者決定的事：無新增決策。兩個工作提交均已推送；測試輸出及依賴引用僅保留唯一 worktree 的 ignored .local/w1-b 與 node_modules，未納入 Git。
+
 ## 2026-10-12 20:11:52 +08:00 | 完成
 - Linear 任務：G8L-159
 - 做了什麼：依 Native committed source 核實 FLY_WING_RELOCATED 經 record_life_event 寫入 persistent_life_event；測試預期補列事件。AGENTS.md 只替換指定並行規則，另依 UTF-8 無 BOM 要求移除既有檔首 BOM。PR #6：https://github.com/amadiz1988-boop/terminal-arpg/pull/6；Linear 已設 In Review。
