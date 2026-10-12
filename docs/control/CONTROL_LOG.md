@@ -1,3 +1,13 @@
+## 2026-10-12 21:17:35 +08:00 | START DEPLOY-1
+- Linear 任務：G8L-117、G8L-125、G8L-145；僅留言，不改狀態。
+- 做了什麼：依使用者 2026-10-12 21:15「同意正式部署」授權，開始固定來源正式部署。git rev-parse 已確認完整 Web SHA 6b18929200250339f9e32c60787006377b5fc0cb。
+- 動到的分支和 commit SHA：control-log 僅在最上方新增本筆；部署來源固定 main 的上述 SHA，預定 detached worktree C:/Users/Administrator/.codex/worktrees/deploy-6b189292。後續 main、PR #15／G8L-158 與 Bullet 改分類 commit 74290a56 均不納入。
+- 推送結果：本筆提交後一般 push origin/control-log，結果於本次回報。
+- 有沒有部署：尚未；先完成 START 與 Linear 同步，再依現行 KRM precheck → admit → apply → health → acceptance → finalize，啟用 KRM_TIMING_SUMMARY=1。
+- 測試結果：尚未；apply 前核對來源範圍、Bullet 排除、容量、轉蛋 2,145 檔及 HUNT 三張 PNG 私有 hash，記錄回到 Web 0018c997／Native b5fb1dfa／private 14df 的具體回滾計畫。
+- 下一步打算做什麼：閱讀固定 SHA 的 AGENTS 與部署 runbook，完成正式流程與 TEST_PLAYER 桌機／手機驗收、截圖和 timings。任何前置檢查失敗、容量不足或範圍外玩法差異立即停止；部署失敗依計畫回滾。
+- 需要使用者決定的事：目前無；不改 config.toml、不碰主資料夾未提交內容，Server Control Center 僅 Health，不執行 Stop／Start／Restart。
+
 ## 2026-10-12 21:13:14 +08:00 | START
 - Linear 任務：G8L-158
 - 做了什麼：依使用者方案 B 保留 18 筆 runtime 引用原路徑，將其餘 211 筆搬至私有永不部署目錄，更新精確 LFS 路徑、manifest、寵物相對路徑、README 及所有發布選取 guard。
