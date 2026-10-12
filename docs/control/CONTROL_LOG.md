@@ -1,3 +1,13 @@
+## 2026-10-12 18:10:08 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-156
+- 做了什麼：使用者已核准 3 項衝突解法，接續 B01。保留 main 權威與發布條款，依 R00 精簡分拆 AGENTS.md 並引入兩份規則文件。80457695 核心規則逐字留在主檔，加入 CONTROL_LOG 與 Linear 同文回報全文，分拆保留連結並列出條款異動。
+- 動到的分支和 commit SHA：feat/G8L-156-mainline-batch-1，94604916a769909d0bd36ee9962748f3a8e3e206；control-log 前次卡住紀錄 15d11c36a2eecf2e7d2387483c33e94012d3d16b。
+- 推送結果：前次日誌已推送；本段整合尚未提交。
+- 有沒有部署：沒有；本段不部署、不合併 main、不碰 ops/ro-stack/ 部署工具。
+- 測試結果：尚未執行本段測試；origin/main 再核對仍為 94604916。
+- 下一步打算做什麼：整合核准範圍，驗證核心條款與連結、結構預算及相關測試，推送並開 PR 到 main。
+- 需要使用者決定的事：既有 3 項衝突已核准；新增衝突再回報。全專案進行中分支數尚未確認。
+
 ## 2026-10-12 18:06:29 +08:00（台灣時間） | 卡住
 - Linear 任務：G8L-156
 - 做了什麼：完成開始回報與 B01 首個來源提交 ef822386 三方預檢，確認 3 個衝突後依使用者要求停止，未選版或寫入整合內容。AGENTS.md 為內容衝突；docs/project-control/deployment-scope-stop-rules.md 及 docs/project-control/structure-efficiency-direction-v1.md 為 modify/delete 衝突，main 無檔、來源修改。
