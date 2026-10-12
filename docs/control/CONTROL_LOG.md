@@ -1,3 +1,6 @@
+## 2026-10-13 00:33:28 +08:00 | MERGE START G8L-167
+- 中控（Grok Bot）審查後合併 terminal-arpg #22（https://github.com/amadiz1988-boop/terminal-arpg/pull/22，7f57a721）：AGENTS.md 加一句，START 須寫實際 model／effort，Opus 5.5 與 gpt-6-astra 上限 medium。純文件，不部署。
+
 ## 2026-10-13 00:22:43 +08:00 | DONE（PR 待中控合併）| G8L-167 CONTROL_LOG model／effort 紀錄
 
 - 成果：AGENTS.md「AI 分工與派工規則」只新增指定的一句，要求 CONTROL_LOG START／Linear START 依命令列或 session 寫明實際 model／effort，並明定 Opus 5.5 與 gpt-6-astra 上限 medium，超過須先告知使用者；其他內容保留。
