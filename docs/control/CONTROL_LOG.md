@@ -1,3 +1,13 @@
+## 2026-10-13 04:36:43 +08:00 | START | G8L-166 f10 successor producer 與正式 Native／Web 發布
+
+- 任務：G8L-166，model=gpt-6 effort=UNKNOWN；實際 effort 未由本執行環境提供，不沿用前輪或指定模型值。中控已授權正式 bug 部署。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已 fetch、merge origin/main 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9 並普通 push，HEAD=b4f64424d920a6278d30ec3439189e9371df1eec；沿用既有工作樹，tracked clean。
+- 工作：執行原 successor producer 產生 PC10_G8L162_HP60_NATIVE_FORWARD_20261012 的 contract／release／manifest／build receipt hash-bound inputs，Native 208b9d6a；依 PR #24 pin→bind→檢查→materialize→prepare→publish→precheck→admit→seal→原 lease90a7785d、fence40→41 apply→health→desktop／mobile HP60補給往返與效能→acceptance→finalize，核對 PROMOTED／FINALIZED、lease及drift收尾。KRM_TIMING_SUMMARY=1。
+- 後續：Native全過才發布 Web 6b18929200250339f9e32c60787006377b5fc0cb，排除G8L-158素材，驗a～g，記錄總耗時／各步／最慢步驟與舊39分鐘比較。
+- 範圍卡：證明保證；最小解為原producer與既有KRM序列，預估僅任務報告／CONTROL_LOG及TEMP結果，不新增機制。原hash／owner／lease／fence／rollback／exact-digest維持。
+- 停止條件：任何正式前置失敗或驗收缺陷即停止；不改工具後重試、不回滾、不手改state／lease／journal／receipt、不hack接手、不手動重啟、不改config.toml、不碰主專案dirty工作。需要工具修改時只開PR到main並停在PR，不自行合併。Server Control Center只Health check。
+- 紀錄：START／DONE去重後插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，commit使用UTF-8 -F；同段全文貼G8L-166。最終結果寫%TEMP% gb-f10-r.txt。本任務工作分支1條、另沿用control-log；全案活躍分支數UNKNOWN。
+
 ## 2026-10-13 03:14:42 +08:00 | DONE | G8L-166 main01d95e56 正式 Native 與 Web 部署
 
 - 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。本輪STOPPED_BEFORE_HP60_AUTHORITY_BIND／DEPLOYMENT_BLOCKED；DONE僅指停止回報完成，Native／Web上線與驗收尚未完成，不改Linear狀態。
