@@ -21,3 +21,26 @@ verifyBundle 每次先計算 bundle 檔案 SHA256；同 process 以 SHA256 為 k
 涵蓋活動中的 12 支包裝腳本、verifyBundle／完整驗證、verifyFiniteArchive、finiteBaselineRefs、既有 PRECHECK／CONSTRUCT 等 phase、executeKrm 的 apply／health、readback 與 history.map(sealRef)。history 遍歷邏輯未改。封存兩支 v1 維持原始位元組。
 
 2 個計時測試通過，確認 gap 算法、重疊不重計及同步／非同步值和原始例外保持一致。語法檢查通過。這是 source 計時接線，原本寫死的 S 工具路徑仍保留；正式使用新工具須依既有發布流程採用新 commit，並未修改既有工作窗或 Production。
+
+## 第 6 項：離線對照完成
+
+- 修改前：既有 release-tooling 測試 66/66。
+- 修改後：同一套 66/66；快取 3、計時 2、真實 bundle／容量回歸 4，總計 75/75，0 失敗、0 跳過。
+- 真實 fixture 驗證成功回傳內容與原版 deepEqual；錯誤 bundle hash 及改動 payload 的拒絕錯誤碼相同。
+- 同程序重複呼叫重用成功結果；另啟 Node process 對已改動 payload 完整重驗並拒絕。
+- 正式 finite finish 在無外部 plan-only 執行下接受合法上限，仍拒絕容量不足、objects 不一致及 metadata 預算不相干。測試中的 planOnly 僅用來建立小型 fixture 的預期值，沒有存取 Production。
+- 計時總表實際產生，包含重疊區間與啟動／步驟間／結束空白。未量測完整 Production 部署耗時或程序間人為等待。
+
+測試位置：C:\Users\Administrator\.codex\visualizations\2026\10\11\01a12b4d-544b-7b93-bfc8-b377e045cb89\g8l154-offline
+
+完整輸出：final-offline-tests.txt，SHA256 039e4dd59f1b6bc0b1a4a579d96e3cd69d9f8b19d60e28688b9cf73862f97fc0。原版 bundle 為 git show 56ba8214:ops/ro-stack/krm-release-bundle.mjs 的原始位元組，另存離線測試目录，不部署。
+
+重現方式：設定 G8L154_BASELINE_MODULE 為原版 bundle 模組的 file URL，同目錄保有原版相對依賴；執行 node --test ops/ro-stack/tests/test-krm-release-tooling.mjs ops/ro-stack/tests/test-krm-bundle-verification-cache.mjs ops/ro-stack/tests/test-krm-timing.mjs ops/ro-stack/tests/test-g8l154-offline-regression.mjs。未設定 baseline 時，兩個前後對照案例明示 skipped，不當作對照通過。
+
+既有 fixture 與 release-tooling 測試原樣來自 56ba8214，blob 如下：
+- ops/ro-stack/tests/krm-executor-fixture.mjs: b2ab901428d1764dc0ccbaac5fdfbc560448e0f8
+- ops/ro-stack/tests/test-krm-release-tooling.mjs: ded46db7950b2e4efd5755b1f59d9f09516daba5
+
+先前禁止刪除的要求繼續遵守；本輪小型隔離 fixture 保留，路徑列於測試輸出的 G8L154_ISOLATED_FIXTURES_RETAINED。容量計畫的 finallyCleanup 欄位並未在本輪實際執行，不宣稱已清理。測試輸出、容量計畫及離線組裝只留本機，未當成部署工具的執行輸入。沒有新 worktree／分支、沒有 Production mutation、沒有 main merge。
+
+範圍內檢查：快取 context 混用 FIX_MINIMAL（加入路徑／目標／binding 分隔）；原 shell stdout JSON 保留 FIX_MINIMAL（計時只輸出 stderr）；history 展開 NO_FIX（明示延後）；正式 source authority 採用仍須下一次發布時依既有流程核定，不能用本輪離線 PASS 替代。
