@@ -1,3 +1,10 @@
+## 2026-10-13 03:05 (Asia/Taipei) MERGE START — G8L-166 PR #24
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/24 (head ab3c50fbf142213ad89be186316ddbd6c122f026)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content: HP60 main exact tooling pin and sealed digest admission (krm-hp60-authority-publication.mjs). The hash, owner, lease, fence, rollback and exact-digest checks are kept (assertHp60Release is kept; the pin must match executor_exact_sha and executor.sha256).
+- Tests: npm test 133/133, KRM 211/211, structure-budget PASS.
+- Implementation run: model=gpt-6.1-sol effort=xhigh (session 01a1315d-9946-7a01-b423-3b6c56fc4a58)
+- Review and merge: Grok Bot (中控 executor)
 ## 2026-10-13 03:01:09 +08:00 | DONE | G8L-166 main exact pin 與 digest admission
 
 - 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。SOURCE_READY_FOR_REVIEW；停在 PR，等待中控審查合併，不改 Linear 狀態。
