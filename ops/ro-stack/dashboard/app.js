@@ -9205,15 +9205,24 @@ function playerAutomationStatus(status) {
   // OPENKORE ownership is not a player-relevant automation state in this
   // control surface; the existing 掛機 status line already covers it.
   if (status.controller !== 'SERVER_AGENT') return null;
-  if (status.farmRunning === false) return '狀態：已停止';
+  if (status.farmRunning === false)
+    return isTownIdleMap(status.liveStatus?.map) ? '狀態：城鎮待機' : '狀態：已停止';
   const live = status.liveStatus;
   const phase = typeof live?.phase === 'string' ? live.phase.trim() : '';
   const phaseLabel = phase ? playerAutomationPhaseLabels[phase] : null;
   if (phaseLabel) return `狀態：${phaseLabel}`;
   const mode =
     typeof status.agentMode === 'string' ? status.agentMode.trim() : '';
+  if (mode === 'PERSISTENT_IDLE' && isTownIdleMap(live?.map)) return '狀態：城鎮待機';
   const modeLabel = mode ? playerAutomationModeLabels[mode] : null;
   return modeLabel ? `狀態：${modeLabel}` : null;
+}
+
+// PERSISTENT_IDLE inside a town reads as 城鎮待機; the runtime state is unchanged.
+function isTownIdleMap(map) {
+  if (!map) return false;
+  return mapInfoData?.maps?.[map]?.category === 'TOWN' ||
+    window.GhostIslandTownService?.isTownServiceMap?.(map) === true;
 }
 
 // Player-facing reason when an automation intent is not currently accepted.

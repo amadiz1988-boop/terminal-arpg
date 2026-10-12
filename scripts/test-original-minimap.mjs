@@ -39,13 +39,15 @@ for (const map of ['prt_fild05', 'prt_fild08', 'pay_dun00', 'prontera']) {
 const square = minimap.fitRect(720, 420, 512, 512);
 assert.deepEqual(plain(square), { x: 150, y: 0, width: 420, height: 420 });
 const map = { width: 300, height: 200 };
+// Original minimaps keep the map aspect centred in the square image: a
+// 300x200 map fills the width and leaves 70px bands above and below.
 assert.deepEqual(plain(minimap.worldMapCoordinate({ x: 0, y: 200 }, map, square)), {
   x: 150,
-  y: 0,
+  y: 70,
 });
 assert.deepEqual(plain(minimap.worldMapCoordinate({ x: 300, y: 0 }, map, square)), {
   x: 570,
-  y: 420,
+  y: 350,
 });
 assert.deepEqual(plain(minimap.worldMapCoordinate({ x: 150, y: 100 }, map, square)), {
   x: 360,

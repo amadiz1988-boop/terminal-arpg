@@ -27,35 +27,46 @@
     };
   }
 
+  // An original RO minimap image keeps the map's aspect ratio centred inside
+  // its (usually square) canvas, so non-square maps have side or top bands.
+  function mapContentBox(rect, map) {
+    const mapWidth = Math.max(1, Number(map?.width) || 1);
+    const mapHeight = Math.max(1, Number(map?.height) || 1);
+    const scale = Math.min(rect.width / mapWidth, rect.height / mapHeight);
+    return {
+      x: rect.x + (rect.width - mapWidth * scale) / 2,
+      y: rect.y + (rect.height - mapHeight * scale) / 2,
+      scale,
+      mapWidth,
+      mapHeight,
+    };
+  }
+
   function viewportRect(baseRect, map, player, zoom = 1, canvas = {}) {
     const factor = Math.min(8, Math.max(1, Number(zoom) || 1));
     if (factor === 1) return { ...baseRect };
     const width = baseRect.width * factor;
     const height = baseRect.height * factor;
-    const mapWidth = Math.max(1, Number(map?.width) || 1);
-    const mapHeight = Math.max(1, Number(map?.height) || 1);
+    const content = mapContentBox({ x: 0, y: 0, width, height }, map);
+    const { mapWidth, mapHeight } = content;
     const playerX = Math.min(mapWidth, Math.max(0, Number(player?.x) || 0));
     const playerY = Math.min(mapHeight, Math.max(0, Number(player?.y) || 0));
     const canvasWidth = Math.max(1, Number(canvas.width) || baseRect.width);
     const canvasHeight = Math.max(1, Number(canvas.height) || baseRect.height);
-    let x = canvasWidth / 2 - (playerX / mapWidth) * width;
-    let y = canvasHeight / 2 - ((mapHeight - playerY) / mapHeight) * height;
+    let x = canvasWidth / 2 - (content.x + playerX * content.scale);
+    let y = canvasHeight / 2 - (content.y + (mapHeight - playerY) * content.scale);
     x = width <= canvasWidth ? (canvasWidth - width) / 2 : Math.min(0, Math.max(canvasWidth - width, x));
     y = height <= canvasHeight ? (canvasHeight - height) / 2 : Math.min(0, Math.max(canvasHeight - height, y));
     return { x, y, width, height };
   }
 
   function worldMapCoordinate(position, map, rect) {
-    const mapWidth = Math.max(1, Number(map?.width) || 1);
-    const mapHeight = Math.max(1, Number(map?.height) || 1);
+    const content = mapContentBox(rect, map);
     const x = Number(position?.x);
     const y = Number(position?.y);
     return {
-      x: rect.x + (Number.isFinite(x) ? x : 0) * (rect.width / mapWidth),
-      y:
-        rect.y +
-        (mapHeight - (Number.isFinite(y) ? y : 0)) *
-          (rect.height / mapHeight),
+      x: content.x + (Number.isFinite(x) ? x : 0) * content.scale,
+      y: content.y + (content.mapHeight - (Number.isFinite(y) ? y : 0)) * content.scale,
     };
   }
 

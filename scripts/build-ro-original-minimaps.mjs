@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+import { TOWNINFO_MARKS } from '../ops/ro-stack/dashboard/towninfo-marks.mjs';
 
 const repo = process.cwd();
 const client =
@@ -41,6 +42,8 @@ const mapIndexPath = join(repo, 'docs', 'ro-asset-index', 'maps.json');
 const clientExe = join(client, 'Ragnarok.exe');
 const archiveNames = ['data.grf', 'data0.grf', 'event.grf'];
 const acceptanceMaps = ['prontera', 'prt_fild05', 'prt_fild08', 'pay_dun00'];
+// Every map with original client minimap marks (System/Towninfo.lub).
+const townMarkMaps = Object.keys(TOWNINFO_MARKS);
 
 const hashBytes = (bytes) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -69,7 +72,7 @@ const specialTransportMaps = (releaseRegistry.specialTransportBacklog ?? [])
   .map((entry) => entry.MAP)
   .filter(Boolean);
 const requestedMaps = [
-  ...new Set([...standardMaps, ...specialTransportMaps, ...acceptanceMaps]),
+  ...new Set([...standardMaps, ...specialTransportMaps, ...acceptanceMaps, ...townMarkMaps]),
 ].sort();
 
 if (standardMaps.length !== 136)
@@ -148,6 +151,7 @@ try {
   const clientExecutableSha256 = hashFile(clientExe);
   const standardSet = new Set(standardMaps);
   const specialSet = new Set(specialTransportMaps);
+  const acceptanceSet = new Set(acceptanceMaps);
   const entries = [];
 
   for (const map of requestedMaps) {
@@ -156,7 +160,9 @@ try {
       ? 'STANDARD_FARM_MAP_RELEASE'
       : specialSet.has(map)
         ? 'SPECIAL_TRANSPORT_HOLD'
-        : 'VISUAL_ACCEPTANCE_SAMPLE';
+        : acceptanceSet.has(map)
+          ? 'VISUAL_ACCEPTANCE_SAMPLE'
+          : 'TOWN_MINIMAP_MARKS';
     if (!extracted) {
       entries.push({
         map,
@@ -229,6 +235,7 @@ try {
       standardFarmRelease: summarize(standardMaps),
       specialTransportHold: summarize(specialTransportMaps),
       acceptanceSamples: summarize(acceptanceMaps),
+      townMinimapMarks: summarize(townMarkMaps),
     },
     entries,
   };
