@@ -1,3 +1,13 @@
+## 2026-10-12 19:24:00 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-160
+- 做了什麼：補正本輪開工日誌的中文編碼；先前 Windows PowerShell 管線將中文轉為問號，保留既有紀錄不改，以下以正確 UTF-8 重新列明任務。依授權從 origin/main 建立 docs/G8L-160-ai-workflow worktree，AGENTS.md 僅新增 AI 分工與派工段落；main 未含 CONTROL_LOG.md，任務分支只改 AGENTS.md。
+- 動到的分支和 commit SHA：docs/G8L-160-ai-workflow，基準 b6d68b29332758e14dce6be38d7136fb19d184ae；目前工作提交尚未建立。共享 control-log 只新增本筆。
+- 推送結果：任務提交尚未進行；前筆日誌已推送但中文編碼錯誤，本筆補正保留歷史。
+- 有沒有部署：沒有。
+- 測試結果：pretest 結構檢查及 structure-budget 10/10 已通過；中文修正後重核文字與既有內容。
+- 下一步打算做什麼：確認全段 UTF-8 與 400 行上限、commit、push、開 PR，完成 Linear 同步。
+- 需要使用者決定的事：無，PR 保留待審。
+
 ## 2026-10-12 19:19:21 +08:00?????? | ??
 - Linear ???G8L-160
 - ?????????????? origin/main ?? docs/G8L-160-ai-workflow worktree?AGENTS.md ????? AI ????????main ?? CONTROL_LOG.md???????? AGENTS.md?
