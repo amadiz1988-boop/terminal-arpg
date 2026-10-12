@@ -1610,6 +1610,17 @@ function loopbackRequest(request) {
     address === '::ffff:127.0.0.1'
   );
 }
+const adminSurfaceHosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+function adminSurfaceRequest(request) {
+  if (!loopbackRequest(request)) return false;
+  if (request.headers['cf-ray'] || request.headers['cf-connecting-ip'])
+    return false;
+  const host = String(request.headers.host ?? '').toLowerCase();
+  const hostname = host.startsWith('[')
+    ? host.slice(0, host.indexOf(']') + 1)
+    : host.split(':')[0];
+  return adminSurfaceHosts.has(hostname);
+}
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
   const allowed = [
@@ -5195,11 +5206,21 @@ async function handleDashboardRequest(request, response) {
     );
     requestMetricUrl = url;
     if (!url.pathname.startsWith('/api/')) {
+      if (
+        url.pathname.startsWith('/admin/') &&
+        !adminSurfaceRequest(request)
+      )
+        return json(response, 404, { error: 'not_found' });
       if (await serveFile(url.pathname, response)) return;
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
+    if (
+      url.pathname.startsWith('/api/admin/') &&
+      !adminSurfaceRequest(request)
+    )
+      return json(response, 404, { error: 'not_found' });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim();
