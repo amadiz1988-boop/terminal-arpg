@@ -1,8 +1,12 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('readback',false);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const P='C:/Users/Administrator/ghost-island-production/ro-stack';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -46,3 +50,6 @@ try{
  console.log(JSON.stringify({result:receipt.result,bundle:receipt.bundle,cutover:receipt.cutover,
   release_digest:receipt.release_digest,archive_actual:receipt.archive_actual,mutation_scope:receipt.mutation_scope}));
 }catch(e){put('seal-reader-error.json',{started,finished:new Date().toISOString(),error:e.message,stack:e.stack,production_touched:false});console.error(e.stack);process.exitCode=1;}
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

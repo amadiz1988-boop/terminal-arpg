@@ -1,3 +1,4 @@
+import {timedSync} from './krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -22,7 +23,8 @@ function assertArchiveCaps(plan,limits){
 
 // Derive only direct baseline consumers. No recursive predecessor traversal,
 // complete prior install inventory or prior rollback backup is a dependency.
-export function finiteBaselineRefs(p,load){
+export function finiteBaselineRefs(...args){return timedSync('finiteBaselineRefs',()=>finiteBaselineRefsMeasured(...args));}
+function finiteBaselineRefsMeasured(p,load){
   const prefix='.local/ro-stack/krm-transactions/'+p.transaction_id,base=prefix+'/bundle/',found=new Map();
   const available=new Map([...p.history,...['journal','lease','pending','state'].map(k=>p[k]),
     ...Object.values(p.terminal||{}),...(p.web_overlays||[]).flatMap(o=>Object.values(o).flat())]
@@ -104,7 +106,8 @@ export class FiniteArchiveSeal {
   }
 }
 
-export function verifyFiniteArchive(bundle,root,contract,load){
+export function verifyFiniteArchive(...args){return timedSync('verifyFiniteArchive',()=>verifyFiniteArchiveMeasured(...args));}
+function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   const plan=bundle.archive_plan;if(!plan){fail(!contract.rollover?.archive_limits,'PLAN_REQUIRED');return;} // Immutable old seals retain their reader.
   fail(plan.schema_version===FINITE_ARCHIVE,'SCHEMA');archiveLimits(contract.rollover?.archive_limits);
   const closure=finiteBaselineRefs(bundle.predecessor,load);fail(same(closure,plan.baseline_references),'PLAN_BASELINE');

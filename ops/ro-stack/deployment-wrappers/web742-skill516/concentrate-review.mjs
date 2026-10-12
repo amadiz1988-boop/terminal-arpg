@@ -1,8 +1,12 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.concentrate-review',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),R=path.dirname(path.dirname(D));
 const S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline',P='C:/Users/Administrator/ghost-island-production/ro-stack';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -65,3 +69,6 @@ current.new_release={...current.new_release,bundle:reader.bundle,cutover:reader.
 fs.writeFileSync(currentPath,JSON.stringify(current,null,2)+'\n');
 console.log(JSON.stringify({result:packet.result,packet:ref(D+'/concentrated-admission-and-recovery.json'),
  gap:ref(D+'/current-recovery-proof-gap.json'),proposedAuthority:named.authority_child,productionTouched:false}));
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

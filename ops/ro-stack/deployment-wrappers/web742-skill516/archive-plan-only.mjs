@@ -1,6 +1,10 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+const finishWrapperTiming=beginTiming('wrapper.archive-plan-only',true);
+let wrapperTimingStatus='FAILED';
+try {
 if(!process.argv.includes('--diagnostic'))throw Error('ARCHIVE_PLAN_ONLY_DIAGNOSTIC_ONLY');
 const D=path.dirname(fileURLToPath(import.meta.url));
 const S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
@@ -21,3 +25,6 @@ try {
  fs.writeFileSync(D+'/archive-plan-only-result.json',JSON.stringify({started,finished:new Date().toISOString(),...result},null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({result:'ARCHIVE_PLAN_ONLY_PASS',plan:result.archive_plan,productionTouched:false}));
 }catch(e){fs.writeFileSync(D+'/archive-plan-only-error.json',JSON.stringify({started,finished:new Date().toISOString(),error:e.message,stack:e.stack,timings:e.seal_phase_timings,productionTouched:false},null,2)+'\n',{flag:'wx'});console.error(e.stack);process.exitCode=1;}
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

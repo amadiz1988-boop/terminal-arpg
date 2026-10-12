@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {timedAsync} from './krm-timing.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1026,7 +1027,8 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
   return {result:'CANCELLED',receipt:reference(root,receiptFile),production_touched:false};
 }
 
-export async function executeKrm({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
+export async function executeKrm(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options));}
+async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
   check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');

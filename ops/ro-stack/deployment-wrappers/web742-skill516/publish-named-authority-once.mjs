@@ -1,9 +1,13 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.publish-named-authority-once',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};};
@@ -41,3 +45,6 @@ const receipt={...intent,finished:new Date().toISOString(),push_exit:result.stat
 fs.writeFileSync(D+'/named-publication.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({result:receipt.result,authority:r.authority_child,push_exit:result.status,publication:ref(D+'/named-publication.json')}));
 if(receipt.result!=='PUBLISHED_EXACT_NAMED_AUTHORITY')process.exitCode=1;
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

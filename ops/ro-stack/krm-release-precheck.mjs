@@ -1,3 +1,4 @@
+import {beginTiming} from './krm-timing.mjs';
 import fs from 'node:fs';
 import {isScopedProfile,scopedCoverage,assertScopedBaseline} from './krm-scoped-native-build.mjs';
 import {sqlSourceRoot,sqlStateAllowed} from './krm-web-column.mjs';
@@ -45,9 +46,10 @@ export function assertKrmBoundPredecessorState(predecessor,state) {
 // Diagnostic wall time only. Rows never carry error text or payload data, and
 // they never influence eligibility; the original value is returned or rethrown.
 export async function measureKrmReleasePhase(rows,phase,fn) {
+  const finishTiming=beginTiming(phase,phase==='SEAL_TOTAL');
   const started_at=new Date().toISOString(),start=performance.now();let status='FAILED';
   try { const value=await fn();status='COMPLETED';return value; }
-  finally { rows.push({phase,status,started_at,duration_ms:performance.now()-start}); }
+  finally { finishTiming(status);rows.push({phase,status,started_at,ended_at:new Date().toISOString(),duration_ms:performance.now()-start}); }
 }
 
 export function attachKrmPhaseTimings(error,key,rows) {

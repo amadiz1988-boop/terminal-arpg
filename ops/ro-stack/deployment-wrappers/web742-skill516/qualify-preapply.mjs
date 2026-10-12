@@ -1,9 +1,13 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.qualify-preapply',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const P='C:/Users/Administrator/ghost-island-production/ro-stack';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -67,3 +71,6 @@ try{
  console.log(JSON.stringify({result:'PREAPPLY_QUALIFICATION_PASS',proof:result.proof,runtime:result.runtime,
   qualification:ref(D+'/current-preapply-qualification.json'),productionTouched:false}));
 }catch(e){put('current-preapply-qualification-error.json',{started,finished:new Date().toISOString(),error:e.message,stack:e.stack,production_touched:false});console.error(e.stack);process.exitCode=1;}
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

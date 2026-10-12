@@ -13,3 +13,11 @@ binder 不再讀 archive-plan-only-result.json；concentrate-review 不再要求
 verifyBundle 每次先計算 bundle 檔案 SHA256；同 process 以 SHA256 為 key，僅同一路徑、production root、testMode、binding 物件及 inputs 才重用成功結果。失敗不保存；其他情境完整重驗。不同 process 各有自己的記憶體 Map，不寫跨程序快取。依需求，重用時不重讀 payload/history；若其他程序修改 payload 而 bundle 本身未變，本程序不會重新檢出，apply 新程序仍完整驗證。
 
 新增快取測試 3/3 通過，涵蓋成功重用、hash/context/binding 變更、失敗重試及新 cache 隔離。
+
+## 第 5 項
+
+新增 krm-timing.mjs，以 process monotonic clock 記錄 started_at、ended_at、duration_ms。程序退出時 stderr 輸出 KRM_TIMING_SUMMARY JSON 與 tab 分隔總表，stdout 保留業務 JSON。包裝腳本的既有 stderr 收集可保留子程序總表。摘要以区間聯集計算，列出啟動、步驟間與結尾 UNMEASURED_GAP，巢狀耗時不可直接相加。跨程序各自出表，不把未觀測的程序間等待偽裝成已量測。
+
+涵蓋活動中的 12 支包裝腳本、verifyBundle／完整驗證、verifyFiniteArchive、finiteBaselineRefs、既有 PRECHECK／CONSTRUCT 等 phase、executeKrm 的 apply／health、readback 與 history.map(sealRef)。history 遍歷邏輯未改。封存兩支 v1 維持原始位元組。
+
+2 個計時測試通過，確認 gap 算法、重疊不重計及同步／非同步值和原始例外保持一致。語法檢查通過。這是 source 計時接線，原本寫死的 S 工具路徑仍保留；正式使用新工具須依既有發布流程採用新 commit，並未修改既有工作窗或 Production。

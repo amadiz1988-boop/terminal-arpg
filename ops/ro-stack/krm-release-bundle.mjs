@@ -1,3 +1,4 @@
+import {timedSync} from './krm-timing.mjs';
 import {createBundleVerificationCache} from './krm-bundle-verification-cache.mjs';
 import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits} from './krm-finite-archive.mjs';
 import {auctionWebSchema} from './krm-auction-web-schema.mjs';
@@ -117,7 +118,7 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
     }
     return {path:destination,sha256:sha,original_path:logical};
   };
-  const history=p.history.map(sealRef),controls=Object.fromEntries(
+  const history=timedSync('history.map(sealRef)',()=>p.history.map(sealRef)),controls=Object.fromEntries(
     ['journal','lease','pending','state'].map(k=>[k,p[k]?sealRef(p[k]):null]));
   const historyIndex=indexPredecessorHistory(history);
   const sealedOverlay=ref=>{
@@ -378,10 +379,11 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
 }
 
 const cachedBundleVerification=createBundleVerificationCache();
-export function verifyBundle(file,sha256,root,testMode=false,binding) {
+export function verifyBundle(...args) {return timedSync('verifyBundle',()=>verifyBundleMeasured(...args));}
+function verifyBundleMeasured(file,sha256,root,testMode=false,binding) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const scope=JSON.stringify([path.resolve(file),path.resolve(root),testMode]);
-  return cachedBundleVerification(sha256,scope,binding,()=>verifyBundleUncached(file,sha256,root,testMode,binding));
+  return cachedBundleVerification(sha256,scope,binding,()=>timedSync('verifyBundle.full',()=>verifyBundleUncached(file,sha256,root,testMode,binding)));
 }
 function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');

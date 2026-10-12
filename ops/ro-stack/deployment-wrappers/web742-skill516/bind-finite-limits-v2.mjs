@@ -1,8 +1,12 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.bind-finite-limits-v2',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),R=path.dirname(path.dirname(D));
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};};
@@ -38,3 +42,6 @@ put('finite-seal-capacity-plan-v2.json',{schema:'storage-plan-v1',operation:'sea
   aggregate_projected_bytes:carry.extraBytes,cleanupCredit:0,allocatedPeak:'NOT_MEASURED'}});
 console.log(JSON.stringify({result:'FINITE_LIMITS_BOUND',limits:cap,inputs:ref(D+'/bound-inputs-capped-v2.json'),
  capacityPlan:ref(D+'/finite-seal-capacity-plan-v2.json'),productionTouched:false}));
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

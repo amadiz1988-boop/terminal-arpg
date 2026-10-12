@@ -1,9 +1,13 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.prepare-named-admission',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),R=path.dirname(path.dirname(D));
 const S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -48,3 +52,6 @@ put('named-admission-review.json',{schema:'hunt-e783-web742-named-admission-revi
  recovery_proof:'OLD_WORKLINE_AND_12_SOURCE_HASHES_CHANGED_G124_CURRENT_PROOF_REQUIRED'});
 console.log(JSON.stringify({result:'NAMED_AUTHORITY_DRAFT_READY',authority_child:child,transaction:d.release_id,
  reader:ref(D+'/seal-reader-receipt.json'),review:ref(D+'/named-admission-review.json'),productionTouched:false}));
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

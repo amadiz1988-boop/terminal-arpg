@@ -1,8 +1,12 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.prepare-apply-capacity',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),R=path.dirname(path.dirname(D));
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};};
@@ -26,3 +30,6 @@ const plan={schema:'storage-plan-v1',operation:'seal',owner:release.owner_task_i
 fs.writeFileSync(D+'/apply-complete-chain-capacity-plan.json',JSON.stringify(plan,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({result:'APPLY_FUTURE_CAPACITY_PLAN_READY',plan:ref(D+'/apply-complete-chain-capacity-plan.json'),
  projected:plan.accounting.projected_remaining,formalBundleCopy:copyBytes,productionTouched:false}));
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

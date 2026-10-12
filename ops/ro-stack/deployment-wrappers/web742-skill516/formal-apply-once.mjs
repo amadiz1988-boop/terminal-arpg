@@ -1,9 +1,13 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
+const finishWrapperTiming=beginTiming('wrapper.formal-apply-once',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url)),S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')};};
@@ -50,3 +54,6 @@ fs.writeFileSync(prefix+'.execution.json',JSON.stringify(receipt,null,2)+'\n',{f
 console.log(JSON.stringify({event:'FORMAL_APPLY_FINISHED',code:status.code,signal:status.signal,
  execution:ref(prefix+'.execution.json'),stdout:receipt.stdout,stderr:receipt.stderr}));
 if(status.code!==0)process.exitCode=1;
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}

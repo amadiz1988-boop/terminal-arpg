@@ -1,6 +1,10 @@
+import {beginTiming} from '../../krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+const finishWrapperTiming=beginTiming('wrapper.seal-once-v2',true);
+let wrapperTimingStatus='FAILED';
+try {
 const D=path.dirname(fileURLToPath(import.meta.url));
 const S='C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline';
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -20,3 +24,6 @@ try {
  fs.writeFileSync(D+'/seal-execution-v2.json',JSON.stringify({started,finished:new Date().toISOString(),...result},null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({result:'FINITE_SEAL_PASS',...result}));
 }catch(e){fs.writeFileSync(D+'/seal-error-v2.json',JSON.stringify({started,finished:new Date().toISOString(),error:e.message,stack:e.stack,timings:e.seal_phase_timings,productionTouched:false},null,2)+'\n',{flag:'wx'});console.error(e.stack);process.exitCode=1;}
+
+wrapperTimingStatus=process.exitCode?'FAILED':'COMPLETED';
+} finally {finishWrapperTiming(wrapperTimingStatus);}
