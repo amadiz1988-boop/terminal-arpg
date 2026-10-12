@@ -87,9 +87,9 @@
       "builder": "scripts/build-bulbasaur-pet-assets.mjs",
       "finalMethod": "deterministic local crop, border-sampled background rejection, largest-component extraction, enclosed-detail restoration, light-edge fringe stripping, nearest-neighbor reconstruction, shared-palette quantization, one-pixel outline, and frame-by-frame pixel transforms",
       "formalFiles": [
-        "idle.webp",
-        "walk.webp",
-        "happy.webp"
+        "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp",
+        "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp",
+        "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp"
       ]
     },
     "grokBuild": {
@@ -139,7 +139,7 @@
           "height": 96
         },
         {
-          "file": "idle.grok-preview.webp",
+          "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp",
           "sha256": "ea5881f4e87f13f7bd1dac5be8d878a1359cc0675eb3684976ede17da47173e7",
           "width": 768,
           "height": 768,
@@ -212,7 +212,7 @@
   },
   "atlases": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp",
       "frameWidth": 96,
       "frameHeight": 96,
       "frames": 8,
@@ -220,7 +220,7 @@
       "loop": true
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp",
       "frameWidth": 96,
       "frameHeight": 96,
       "frames": 8,
@@ -228,7 +228,7 @@
       "loop": true
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp",
       "frameWidth": 96,
       "frameHeight": 96,
       "frames": 8,
@@ -244,7 +244,7 @@
     "cellHeight": 96
   },
   "shadow": {
-    "file": "shadow.png",
+    "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png",
     "width": 44,
     "height": 12,
     "opacity": 0.26,
@@ -257,22 +257,22 @@
       "bytes": 5276
     },
     {
-      "file": "idle.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp",
       "sha256": "e44fda8101566532b1d3547a0280f301218a1339ecfd93a8b8a1bdb3eba9c662",
       "bytes": 13508
     },
     {
-      "file": "walk.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp",
       "sha256": "506f36c15612e0a3c1b58c3e36799200f79cfecceee3704fcdd6d1c97aa4206f",
       "bytes": 12844
     },
     {
-      "file": "happy.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp",
       "sha256": "a84aa3750882ca8b30bbc167e78a989c142b9b6ade7a7dd6d2e7506d20a1d088",
       "bytes": 14866
     },
     {
-      "file": "shadow.png",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png",
       "sha256": "fd636bd78721dacc62755034610cc3897f049db5b1e212ceb6a141508b8f54ef",
       "bytes": 592
     }
@@ -297,7 +297,7 @@
   },
   "previewAtlases": {
     "idle": {
-      "file": "idle.grok-preview.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp",
       "frameWidth": 96,
       "frameHeight": 96,
       "rows": 8,

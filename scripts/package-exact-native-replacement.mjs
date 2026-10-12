@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 // Package the PC-approved D Release artifacts; never rebuild/overwrite them.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,7 @@ const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,v)=>x.startsWith('
 async function main(){
   need(a.output && a.artifacts,'OUTPUT_AND_ARTIFACT_ROOT_REQUIRED');
   const output=path.resolve(a.output), donor=fs.realpathSync(a.artifacts);
+  assertDeployablePath(output); assertDeployablePath(donor); assertDeployablePath(p.committedReport);
   const resume=a['resume-before-tests']==='true';
   need((!fs.existsSync(output) || resume && !fs.existsSync(path.join(output,'tests')) && !fs.existsSync(path.join(output,'build-receipt.json'))) && !output.toLowerCase().startsWith(root.toLowerCase()+path.sep) &&
     !output.toLowerCase().startsWith('c:\\users\\administrator\\ghost-island-production\\'), 'FRESH_EXTERNAL_OUTPUT_REQUIRED');

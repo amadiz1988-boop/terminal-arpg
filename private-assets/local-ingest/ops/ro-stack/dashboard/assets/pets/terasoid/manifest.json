@@ -58,7 +58,7 @@
   },
   "animations": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp",
       "width": 768,
       "height": 768,
       "frames": 8,
@@ -153,7 +153,7 @@
       "sha256": "f5247e26d72b359d1f9ea87dce05a245be82f47864a2ce07d0a961f1f6aec82a"
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp",
       "width": 576,
       "height": 768,
       "frames": 6,
@@ -232,7 +232,7 @@
       "sha256": "a72af666c7d9f6a63e6e904d641fccef545292d62dbe965a7a937624d78a25a1"
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/happy.webp",
       "width": 768,
       "height": 768,
       "frames": 8,

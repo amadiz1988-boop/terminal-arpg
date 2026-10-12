@@ -1,3 +1,4 @@
+import {isLocalIngestPath} from './local-ingest-policy.mjs';
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
@@ -22,6 +23,7 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   }),
 });
 export function webRuntimeSourceClass(p) {
+  if (isLocalIngestPath(p)) return null;
   if (typeof p !== 'string' || /[\\:\x00-\x1f<>"|?*]/.test(p) || p.split('/').some(x =>
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)))
     return null;

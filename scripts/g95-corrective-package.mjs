@@ -1,6 +1,8 @@
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createHash}from'node:crypto';import{execFileSync}from'node:child_process';import{pathToFileURL}from'node:url';
 // Offline review package only. No release ID, lease, admission or live dispatch capability.
-const [source,production,out,tooling]=process.argv.slice(2);assert.ok(source&&production&&out&&tooling,'EXPLICIT_ROOTS_REQUIRED');
+const [source,production,out,tooling]=process.argv.slice(2);
+for(const root of [source,production,out,tooling])assertDeployablePath(root);assert.ok(source&&production&&out&&tooling,'EXPLICIT_ROOTS_REQUIRED');
 for(const root of [source,production,tooling])assert.ok(!path.resolve(out).toLowerCase().startsWith(path.resolve(root).toLowerCase()+path.sep)&&path.resolve(out).toLowerCase()!==path.resolve(root).toLowerCase(),'EXTERNAL_OUTPUT_REQUIRED');
 const hash=b=>createHash('sha256').update(b).digest('hex'),read=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const mod=p=>import(pathToFileURL(path.join(tooling,'ops/ro-stack',p)));
@@ -18,7 +20,7 @@ const git=(...a)=>execFileSync('git',a,{cwd:source,windowsHide:true,encoding:'ut
 assert.equal(git('status','--porcelain'),'','CLEAN_EXACT_SOURCE_REQUIRED');
 const allowed=git('diff','--name-only','86430f46d8ca3623af22688beeccb2277c2cf7f5','HEAD','--','ops/ro-stack/dashboard').split(/\r?\n/).filter(Boolean);
 const inventory=[],changes=[],eolRetained=[];fs.mkdirSync(out,{recursive:true});
-for(const old of manifest.files){
+for(const old of manifest.files){assertDeployablePath(old.path);
  const file=path.join(production,old.path),exists=fs.existsSync(file),before=exists?fs.readFileSync(file):null;
  assert.equal(before?hash(before):null,old.production_preimage==='ABSENT'?null:old.production_preimage_sha256.toLowerCase(),'LIVE_PREIMAGE_DRIFT:'+old.path);
  let candidate=before;

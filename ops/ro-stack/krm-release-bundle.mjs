@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
 import {createBundleVerificationCache,freezeVerifiedBundle} from './krm-bundle-verification-cache.mjs';
 import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits} from './krm-finite-archive.mjs';
@@ -61,11 +62,12 @@ export function verifyKrmSqlSuperset(bundle,previous,contract=historicalKrm) {
 const executorFiles=['job-breakaway-launch.ps1','krm-launch-ownership.mjs','krm-release-executor.mjs','krm-executor-contract.mjs','krm-release-bundle.mjs',
   'krm-authority-adapter.mjs','krm-dashboard-phase.ps1','deploy-dashboard-manifest.ps1','native-runtime-adapter.ps1',
   'deploy-native-candidate.mjs','krm-successor-contract.mjs','krm-release-identity.mjs',
-  'legacy-production-baseline.mjs','governance-json.ps1','procdump-process-identity.ps1',
+  'legacy-production-baseline.mjs','local-ingest-policy.mjs','governance-json.ps1','procdump-process-identity.ps1',
   'krm-rollover-admission.mjs','krm-release-precheck.mjs','krm-rollover.mjs']
   .map(p=>'ops/ro-stack/'+p);
 
 export function copyVerified(source,target,sha256) {
+  assertDeployablePath(source); assertDeployablePath(target);
   check(sameHash(hash(source),sha256),'KRM_BUNDLE_SOURCE_CHANGED');
   fs.mkdirSync(path.dirname(target),{recursive:true});
   if(!fs.existsSync(target)) {

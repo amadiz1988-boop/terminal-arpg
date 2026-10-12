@@ -1,5 +1,6 @@
 """Canonical private GitHub build. Outputs stay outside source and Production."""
 import argparse
+from local_ingest_policy import assert_deployable_path
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ def read(p):
 
 
 def digest(p):
+    assert_deployable_path(p)
     return hashlib.file_digest(open(p, 'rb'), 'sha256').hexdigest().upper()
 
 
@@ -74,6 +76,7 @@ def execute(args):
     require(not replacement, 'EXACT_APPROVED_ARTIFACT_PACKAGE_REQUIRED')
     require(bool(args.output), 'OUTPUT_REQUIRED')
     dest = Path(args.output).resolve()
+    assert_deployable_path(dest)
     production = Path(r'C:\Users\Administrator\ghost-island-production\ro-stack').resolve()
     require(not dest.exists() and not dest.is_relative_to(ROOT) and not dest.is_relative_to(production),
             'FRESH_EXTERNAL_OUTPUT_REQUIRED')

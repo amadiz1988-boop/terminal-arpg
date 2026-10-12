@@ -1,8 +1,8 @@
-# G8L-158 私有隔離續作：runtime 停止線報告
+# G8L-158 方案 B：執行期暫留素材
 
-使用者要求：runtime 實際依賴本批素材時，先列出引用並停下，保留遊戲行為。經 W 內程式與清單核對，已確認直接引用，故未移動 229 筆素材，也未修改 .gitattributes、素材 manifest、部署 guard 或 runtime 程式。
+使用者已決定方案 B。下列 18 筆保留原路徑與原 bytes，manifest 標記 deployment_status=runtime-pending、followup_task=G8L-161；該任務負責後續替換。其餘 211 筆已 git mv 至 private-assets/local-ingest/，供私有 Git 保存，永不部署。
 
-作業 worktree：C:/Users/Administrator/.codex/worktrees/G8L-158-asset-ingest。分支：feat/G8L-158-local-asset-ingest。一般 merge origin/main 已完成，SHA 7f0a9b516f5b11da7aacf3e961d81e284e90b314；無 rebase／force push。
+作業限定既有 W：C:/Users/Administrator/.codex/worktrees/G8L-158-asset-ingest，分支 feat/G8L-158-local-asset-ingest。開工前已 fetch 並一般 merge origin/main，merge SHA c2244deb573cc521edfe1f83b7f2c311fa86bbb0。原 runtime 停止線由使用者方案 B 解決。
 
 ## 引用清單
 
@@ -29,26 +29,18 @@
 | ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp | ops/ro-stack/dashboard/pet-sprite-source.js:24; ops/ro-stack/dashboard/pet-sprite-source.js:27; ops/ro-stack/dashboard/pet-sprite-source.js:28 |
 | ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:25; ops/ro-stack/dashboard/pet-sprite-source.js:26 |
 
-## 載入與影響
 
-- Dashboard index.html 第 12、13 行直接請求 apple-touch-icon 與 app-icon/manifest.json，該 manifest 第 11、17 行再請求 192／512 圖示。
-- styles.css 第 1687、1752、1761、1798 行以背景圖片直接載入本批 bulbasaur shadow／idle／walk／happy；pet-showcase.js 第 5、6、48 行亦以這些圖片顯示寵物。
-- app.js 第 72 行載入 pet-sprite-source.js；該模組第 5 行預設 grok-v1，第 81～86 行列六個本批動畫，第 24～29 行列三個 terasoid 動畫。這些是已載入 runtime 模組中的解析來源；本輪沒有觀測實際玩家動畫 request，不將配置引用誇大為 live PASS。
-- dashboard.mjs 第 287 行將 webRoot 固定為 dashboard，第 10640～10651 行把 /assets/ 和 /app-icon/ 請求解析到該處並 readFile。移出素材後，原 URL 無檔案可讀，除非另有經核准的獨立 runtime 供應。
-- web-runtime-source-policy.mjs 第 8～10 行還明列三個 app 圖示為 Dashboard source；這批素材尚未完成「永不部署」隔離。
+## 驗證與後續
 
-## 驗證結果
+- npm test：8 個檔案，133/133 通過；其中 local-ingest-exclusion.test.ts 為 19/19。
+- structure-budget：10/10 通過；pretest agentsLines=400、violations=0。
+- git lfs fsck：OK。229/229 payload hash、size、storage 與 manifest 相符，208 LFS、21 Git。
+- 18/18 Dashboard 程式／app manifest 引用可解析，原檔 hash 保持一致。此為來源碼檢查，沒有 Browser／Production 驗收。
+- 3 份移動後的 pet manifest 更新 28 個相對路徑，28/28 可解析。ingest_sha256 留存搬移前 committed blob hash，source_sha256 留存更早來源 hash；兩者已有前次來源路徑轉換，不能混為同一 hash。
+- 跨 process 與 write 前的既有驗證不變，詳見 [部署排除清單](G8L-158_DEPLOY_EXCLUSION.md)。
+- 額外 UI theme private asset release 離線回歸：5/5 通過。
+- 額外 test-web-full-manifest.mjs 未進入測試，其 pwsh 前置工具不在目前 PATH。本次不安装或改寫該既有測試；npm 與新增隔離測試均完成。
 
-- npm test：7 個檔案、114/114 通過，exit 0。
-- npm run test:structure-budget：10/10 通過，exit 0；pretest agentsLines=400、violations=0。
-- git lfs fsck：OK，exit 0。
-- 229/229 committed Git blob／LFS pointer＋LFS payload hash、大小與 storage 符合 manifest；Git 21、LFS 208。
-- 工作目錄 raw bytes 228/229 相符。g8land-logo.svg 被 checkout 轉為 CRLF，多 2 bytes；Git blob 3581 bytes 與 manifest SHA 相同，工作檔 3583 bytes。僅 CRLF／LF 差異，未修改該檔案。
-- 新增報告與 commit message 以 UTF-8 無 BOM、LF 寫入。開始日誌首次中文轉碼失敗的紀錄保留，另以 ff51994b 追加 UTF-8 更正。
-- 部署排除測試未建立／未執行：已依 runtime 停止線停止搬移，不能宣稱隔離完成。
+PR #15 保持未合併。本次沒有部署、推 main、改 config.toml、新增／移除 worktree，未操作主專案資料夾。授權狀態保留 unverified。G8L-161 接手時先核對這 18 筆 URL 與產品素材替換方案。
 
-## 待使用者決定
-
-這份 PR 尚未完成私有隔離。先決定已引用素材的 runtime 供應：例如核准另一條正式素材發行來源，保留既有 URL，再把這批未確認來源副本全部移到 private-assets/local-ingest/。在供應方案核定前，不以空圖、替代圖片、改 UI 或刪 runtime 引用來通過隔離；未自動裁定授權，也未新增檔案副本。
-
-PR #15 保持未合併，未部署、未推 main、未改 config.toml，W 與原本 4 個 untracked LFS hook helper 保留。下一步為核對引用清單及 runtime 供應決策，再續作素材搬移與部署排除。
+額外 Native promotion 離線回歸已通過前 47 項，其後在未修改的 test-native-start-adapter.mjs:102 停止：測試預期污染 PSModulePath 後 Get-FileHash 不可用（exit 7），本機實測為可用（exit 0）。這是既有環境重現前提不成立，未改測試或 launcher；本輪不將該完整套件標成 PASS。

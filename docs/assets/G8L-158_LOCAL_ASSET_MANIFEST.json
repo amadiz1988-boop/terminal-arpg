@@ -20,11 +20,14 @@
         "sourcePolicy": null,
         "report_reason": "iOS 主畫面圖示；index.html 直接引用"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/apple-touch-icon.png",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A002",
-      "path": "ops/ro-stack/dashboard/app-icon/g8land-logo.png",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/app-icon/g8land-logo.png",
       "sha256": "f25404b16a228d87099e2b354c8af3a5d0542727cfba36232221b74164e4c830",
       "size": 79584,
       "storage": "git",
@@ -37,11 +40,13 @@
         "sourcePolicy": null,
         "report_reason": "專案標誌點陣來源；保留原檔"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/g8land-logo.png",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A003",
-      "path": "ops/ro-stack/dashboard/app-icon/g8land-logo.svg",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/app-icon/g8land-logo.svg",
       "sha256": "d571d62c1c67d964a9bc1c37d469a61d2873fd4f46a061303891d1e9b6b6d4df",
       "size": 3581,
       "storage": "git",
@@ -54,7 +59,9 @@
         "sourcePolicy": null,
         "report_reason": "專案標誌向量來源；PNG 重建鏈未驗證"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/g8land-logo.svg",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A004",
@@ -71,7 +78,10 @@
         "sourcePolicy": null,
         "report_reason": "Web app 192 圖示；manifest 引用"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/icon-192.png",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A005",
@@ -88,7 +98,10 @@
         "sourcePolicy": null,
         "report_reason": "Web app 512 圖示；manifest 引用"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/icon-512.png",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A006",
@@ -105,11 +118,14 @@
         "sourcePolicy": null,
         "report_reason": "Web app 名稱、色彩與 192／512 圖示路徑"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/app-icon/manifest.json",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A007",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/angry.webp",
       "sha256": "57c67a250fd7f92d5ae7174e466fbbe58731c42307c8f1f4cf3557dbb1eb704b",
       "size": 15508,
       "storage": "lfs",
@@ -122,11 +138,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A008",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/happy.webp",
       "sha256": "e4b894582e4926819cec32647d0befaaf8985aa17db6437bdae9ae1ae8a2ab03",
       "size": 9778,
       "storage": "lfs",
@@ -139,11 +157,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A009",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/idle.webp",
       "sha256": "981679faab3541796e4d21aa185af8d27c77caae75621e95e3df3e4b7a84cdb3",
       "size": 4958,
       "storage": "lfs",
@@ -156,11 +176,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A010",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/manifest.json",
       "sha256": "7611bfef085e65099ef3ed66c7ab443ba4b3d4970dc8d6d8f58c22d39a64297f",
       "size": 5942,
       "storage": "git",
@@ -176,11 +198,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A011",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/pant.webp",
       "sha256": "002413a72cb94035749f91d6bffedd2d38ddfe4e747bb41ed5c9ba4550a89509",
       "size": 5354,
       "storage": "lfs",
@@ -193,11 +217,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A012",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/play.webp",
       "sha256": "a303672ec85f6bd411530101fb569c58fb0507d0eae592c989257a68dc6472c9",
       "size": 8648,
       "storage": "lfs",
@@ -210,11 +236,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A013",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/run.webp",
       "sha256": "36fa57956b750b22cd4f11628212ca67924d11997b387dc0156914ff501e1e7c",
       "size": 5382,
       "storage": "lfs",
@@ -227,11 +255,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A014",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sad.webp",
       "sha256": "6b8a5d67706f17b43407034d6e3837b38bbfab97b52c63f5181bd81cd3291064",
       "size": 19570,
       "storage": "lfs",
@@ -244,11 +274,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A015",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sleep.webp",
       "sha256": "0fedf35a6266c0c50fd47eb9f75452cddc660bbbcebfde3a66ef9161d43faf4e",
       "size": 16918,
       "storage": "lfs",
@@ -261,11 +293,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A016",
-      "path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/walk.webp",
       "sha256": "756a8580b51c9f0a1badf4e373aedfc35ec0394a682c7eb0d9e333c3e5343483",
       "size": 5054,
       "storage": "lfs",
@@ -278,11 +312,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "blastoise 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A017",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.grok-preview.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.grok-preview.webp",
       "sha256": "971d6d61bd1a45b63c1c7664722b966314561fd38c024f83c71dfb5328238545",
       "size": 4592,
       "storage": "lfs",
@@ -295,11 +331,13 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 方向預覽；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.grok-preview.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A018",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.webp",
       "sha256": "017a388eed7e5551913ba384b28d9737b79fd3857790b0556ed3e230be19bcd1",
       "size": 5276,
       "storage": "lfs",
@@ -312,7 +350,9 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 方向預覽；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A019",
@@ -329,7 +369,10 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 高興；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A020",
@@ -346,13 +389,16 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 待機；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A021",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/manifest.json",
-      "sha256": "5db15fd3bba014f010b1e94cad68a34cdbb795e6ab5697b9ffb885aa18d50527",
-      "size": 91231,
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/manifest.json",
+      "sha256": "586514b815458008a168ab65870c50a519653d472cd0d155fdd743fbb84d7103",
+      "size": 92191,
       "storage": "git",
       "source": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/manifest.json",
       "source_sha256": "8cbe840a6ee7a783c1ed0dfc3f90ed9c1909ed8f0ba11d2050b7265a7822f8b3",
@@ -365,8 +411,66 @@
       },
       "transformations": [
         "absolute-source-paths-to-repo-relative",
-        "source-reference-status"
-      ]
+        "source-reference-status",
+        {
+          "operation": "manifest-relative-path-update",
+          "references": [
+            [
+              "idle.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp"
+            ],
+            [
+              "run.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp"
+            ],
+            [
+              "pant.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp"
+            ],
+            [
+              "sleep.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp"
+            ],
+            [
+              "idle.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp"
+            ],
+            [
+              "run.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp"
+            ],
+            [
+              "pant.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp"
+            ],
+            [
+              "sleep.webp",
+              "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp"
+            ]
+          ],
+          "source_sha256": "5db15fd3bba014f010b1e94cad68a34cdbb795e6ab5697b9ffb885aa18d50527"
+        }
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/manifest.json",
+      "deployment_status": "never-deploy",
+      "ingest_sha256": "5db15fd3bba014f010b1e94cad68a34cdbb795e6ab5697b9ffb885aa18d50527",
+      "ingest_size": 91231
     },
     {
       "id": "A022",
@@ -383,7 +487,10 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 喘氣；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A023",
@@ -400,7 +507,10 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 跑步；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A024",
@@ -417,7 +527,10 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 睡覺；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A025",
@@ -434,7 +547,10 @@
         "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
         "report_reason": "bulbasaur 走路；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A026",
@@ -451,7 +567,10 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 高興；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A027",
@@ -468,7 +587,10 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 待機；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A028",
@@ -485,13 +607,16 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 待機；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A029",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/manifest.json",
-      "sha256": "b8a15c11ec4c2e277dabae5136dd4ef428d59e5e5d21ab8083fa016239aa3fca",
-      "size": 13176,
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/manifest.json",
+      "sha256": "1d069f8537865bdec1e0be41c8ad77603d8c45a751627bf6e5057eab2511645e",
+      "size": 14073,
       "storage": "git",
       "source": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/ops/ro-stack/dashboard/assets/pets/bulbasaur/manifest.json",
       "source_sha256": "513130e71cbd08fe21faa02b0425a1c1ad82ae8d9fc4e7474559b15004dd49dc",
@@ -504,12 +629,74 @@
       },
       "transformations": [
         "absolute-source-paths-to-repo-relative",
-        "source-reference-status"
-      ]
+        "source-reference-status",
+        {
+          "operation": "manifest-relative-path-update",
+          "references": [
+            [
+              "idle.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp"
+            ],
+            [
+              "idle.grok-preview.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp"
+            ],
+            [
+              "idle.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp"
+            ],
+            [
+              "shadow.png",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png"
+            ],
+            [
+              "idle.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp"
+            ],
+            [
+              "shadow.png",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png"
+            ],
+            [
+              "idle.grok-preview.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp"
+            ]
+          ],
+          "source_sha256": "b8a15c11ec4c2e277dabae5136dd4ef428d59e5e5d21ab8083fa016239aa3fca"
+        }
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/manifest.json",
+      "deployment_status": "never-deploy",
+      "ingest_sha256": "b8a15c11ec4c2e277dabae5136dd4ef428d59e5e5d21ab8083fa016239aa3fca",
+      "ingest_size": 13176
     },
     {
       "id": "A030",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/angry.webp",
       "sha256": "58b71b6e2dfc792002c3f816d0b638b756f5942a15336d026569f2de8cbcfdd2",
       "size": 10844,
       "storage": "lfs",
@@ -522,11 +709,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A031",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/happy.webp",
       "sha256": "13156ebd350e45d8c285e37d1a8f4e12b813028d8809dd2e95c1377693de4d31",
       "size": 6988,
       "storage": "lfs",
@@ -539,11 +728,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A032",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/idle.webp",
       "sha256": "9d09187d25c09ff26b7e8f3e5c1c3f02d2ebcd509639f8a2db95badf702d52cb",
       "size": 3394,
       "storage": "lfs",
@@ -556,11 +747,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A033",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/manifest.json",
       "sha256": "989628618c7e6909f42d65b26ad51fc27b10124a5e5701648ea120ccffcdaf35",
       "size": 5954,
       "storage": "git",
@@ -576,11 +769,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A034",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/pant.webp",
       "sha256": "bccf947da0a226b88a73a0972be36bea1a14ad294d25bfa440b0eb8afb1674ec",
       "size": 4152,
       "storage": "lfs",
@@ -593,11 +788,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A035",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/play.webp",
       "sha256": "43e7007cdd1b34253546809668632f6f44a349b2ed9aaff2f69c60cfd1e150cd",
       "size": 6970,
       "storage": "lfs",
@@ -610,11 +807,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A036",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/run.webp",
       "sha256": "ff8a98e66e038d53a9e00bf6b34203dcd5c01513c30f8aa4dbd81ecb6f4394bb",
       "size": 3644,
       "storage": "lfs",
@@ -627,11 +826,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A037",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sad.webp",
       "sha256": "05f18f64a015363d1f18ba3e89026e9ab109ec3397a346cbf3e586b119fd7562",
       "size": 14556,
       "storage": "lfs",
@@ -644,11 +845,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A038",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sleep.webp",
       "sha256": "39c484c78246fcdd7197422a4d5316c160fece05b984d7863372bc3ad57a2902",
       "size": 12166,
       "storage": "lfs",
@@ -661,11 +864,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A039",
-      "path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/walk.webp",
       "sha256": "fd92f6e2ec463630a68fe5ffa4b5ec1ca315bce42fe3d579d593a3c41b014899",
       "size": 3656,
       "storage": "lfs",
@@ -678,7 +883,9 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "bulbasaur 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A040",
@@ -695,7 +902,10 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 陰影；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A041",
@@ -712,11 +922,14 @@
         "sourcePolicy": "User-supplied authorized JPEG files; originals read-only and never modified.",
         "report_reason": "bulbasaur 走路；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A042",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/angry.webp",
       "sha256": "779634d40d2b6667ba80a8c13fed8767045d266bf7e899f05d63927ace35bc57",
       "size": 20266,
       "storage": "lfs",
@@ -729,11 +942,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A043",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/happy.webp",
       "sha256": "20d3c5a3e06161090ba648a145b85b5d99a3bdf29b231b9356354df01d6dbe8a",
       "size": 12258,
       "storage": "lfs",
@@ -746,11 +961,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A044",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/idle.webp",
       "sha256": "1cecc365dc95aa4771639df97850ec06a83e83e89bb65419eb8c18163f1ac9f4",
       "size": 7458,
       "storage": "lfs",
@@ -763,11 +980,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A045",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/manifest.json",
       "sha256": "2c1a0c8900cd0d5a04674b876d802b2edd512e6fbfd2a71aa43e8b0566aa533b",
       "size": 6136,
       "storage": "git",
@@ -783,11 +1002,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A046",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/pant.webp",
       "sha256": "8c92e4bb064b9a3d2a77f8de4f497c681a65422641f6bd93ae30c9540cbb7ff1",
       "size": 6922,
       "storage": "lfs",
@@ -800,11 +1021,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A047",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/play.webp",
       "sha256": "c13ab3888dfb6733d42e1d83d8acb671aa2bc371caa8f2f6a02ea7debe8f8369",
       "size": 10494,
       "storage": "lfs",
@@ -817,11 +1040,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A048",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/run.webp",
       "sha256": "533d2929bd2f4506e765034de5a78572e53859d8db829cc03b133c6d39dd383c",
       "size": 6646,
       "storage": "lfs",
@@ -834,11 +1059,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A049",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sad.webp",
       "sha256": "54cc5b03b072f2eeabcb005c1b3a2b0f2cef9434c12e463ba4a5caa94d5bc296",
       "size": 26288,
       "storage": "lfs",
@@ -851,11 +1078,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A050",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sleep.webp",
       "sha256": "5edb9eb2cee625dee9638602bd2c1a4841bf120711d625bcfe990c7c3822cff4",
       "size": 22712,
       "storage": "lfs",
@@ -868,11 +1097,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A051",
-      "path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/walk.webp",
       "sha256": "af5625208b5c98e7cf79f86f6ae2f84261c07b4199b4b59df6eb223555243a96",
       "size": 6700,
       "storage": "lfs",
@@ -885,11 +1116,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charizard 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A052",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/angry.webp",
       "sha256": "41609dd52df375c603328436804ef9bc96518e982762fa46ebfa1c64a4eee96a",
       "size": 8746,
       "storage": "lfs",
@@ -902,11 +1135,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 生氣；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A053",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/happy.webp",
       "sha256": "a1ddcfce7584031a11238fcf75d216edd217999c94ceed1962567707d5a254ae",
       "size": 6102,
       "storage": "lfs",
@@ -919,11 +1154,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 高興；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A054",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/idle.webp",
       "sha256": "9732fa2e97e945af5ed00b10afcec21880b14dfe261674ae17be2d30ade70a16",
       "size": 2736,
       "storage": "lfs",
@@ -936,11 +1173,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 待機；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A055",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/manifest.json",
       "sha256": "9f363ecbaec22c1caf78beac6ccaf3f2e75a57d740c053b3bd359fb4506a0436",
       "size": 5943,
       "storage": "git",
@@ -956,11 +1195,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A056",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/pant.webp",
       "sha256": "974294d644cfb2010279ad39ec3288146667ad715b0af31668ea7ac89d502de0",
       "size": 3496,
       "storage": "lfs",
@@ -973,11 +1214,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 喘氣；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A057",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/play.webp",
       "sha256": "1d3a419d029c242f7e80d59162481a924124eb9304e24e6b848a0fbd5e594bdc",
       "size": 5786,
       "storage": "lfs",
@@ -990,11 +1233,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 玩耍；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A058",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/run.webp",
       "sha256": "107618e7214976ef9c03be750cb2cce5c283e43de07410b42752ba8ea3b30547",
       "size": 3114,
       "storage": "lfs",
@@ -1007,11 +1252,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 跑步；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A059",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sad.webp",
       "sha256": "c0da71b1acbd29d9e4d33d5d4b95402ba2ca731dc8868639ef4672142adf8af5",
       "size": 11030,
       "storage": "lfs",
@@ -1024,11 +1271,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 難過；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A060",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sleep.webp",
       "sha256": "1ba970e166064181afa677986160ab67bdbd2e8f18b13594e16b9961b73a9625",
       "size": 9332,
       "storage": "lfs",
@@ -1041,11 +1290,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 睡覺；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A061",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/walk.webp",
       "sha256": "edd32b28b1b5440079a4cf4880a4ff3b492d5d70a7ad431a70e846a12088941d",
       "size": 3072,
       "storage": "lfs",
@@ -1058,11 +1309,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmander 走路；小火龍舊版，保留來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A062",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/angry.webp",
       "sha256": "9168d8b71803cda760483e748340bc64293925ef263bbcd10fa464586be2ff35",
       "size": 16432,
       "storage": "lfs",
@@ -1075,11 +1328,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 生氣；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A063",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/happy.webp",
       "sha256": "cb304bf79675f140baa11191ff4d7c6d5ae95564aec9251986956faafa913c48",
       "size": 21524,
       "storage": "lfs",
@@ -1092,11 +1347,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 高興；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A064",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/idle.webp",
       "sha256": "0d1aaee17b4a1e323b251b23258875476315b3eff0f51c6bd3768b40199eca8b",
       "size": 16276,
       "storage": "lfs",
@@ -1109,11 +1366,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 待機；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A065",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/manifest.json",
       "sha256": "f0b0945142afb93cab9e58aa35a37a9076ea8cd50f7d472332d477187ca70dc9",
       "size": 5911,
       "storage": "git",
@@ -1129,11 +1388,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A066",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/pant.webp",
       "sha256": "610019580e92d30ed69ff9f795223faa45df3a4180c42112c9f5deb5fa2b0762",
       "size": 7834,
       "storage": "lfs",
@@ -1146,11 +1407,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 喘氣；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A067",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/play.webp",
       "sha256": "7b255e904eef04382baf15264d121b9c1ac76e45d4b8482069dbb359551a0184",
       "size": 13304,
       "storage": "lfs",
@@ -1163,11 +1426,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 玩耍；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A068",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/run.webp",
       "sha256": "b6c7b25664165305cd19c176e237708142dfce02c529953569a7fdf5f1f94612",
       "size": 15748,
       "storage": "lfs",
@@ -1180,11 +1445,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 跑步；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A069",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sad.webp",
       "sha256": "403a4b945a2e2c26719d09210f1c8c2bad082c2733fc8e1a62a9d85454258930",
       "size": 20394,
       "storage": "lfs",
@@ -1197,11 +1464,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 難過；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A070",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sleep.webp",
       "sha256": "9fb8f8fdd1ab1e4d8f33079e73845f3bd539014e21afe20c6b336aa3d6891b50",
       "size": 17780,
       "storage": "lfs",
@@ -1214,11 +1483,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 睡覺；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A071",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/walk.webp",
       "sha256": "158edb62836943d9695e9f2023b7de24583259fc8de86584dd39c8e6d24a3620",
       "size": 15566,
       "storage": "lfs",
@@ -1231,11 +1502,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
         "report_reason": "charmander 走路；小火龍現行 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A072",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/angry.webp",
       "sha256": "d0f1227bae286f85fdf99820fb88642a1b8620d15725733e3b99cbc85f8a94d9",
       "size": 10578,
       "storage": "lfs",
@@ -1248,11 +1521,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A073",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/happy.webp",
       "sha256": "f8f0383d5c720c5bb7e50e00fe568b5a9635f438293806d34f441c91a60cce46",
       "size": 6964,
       "storage": "lfs",
@@ -1265,11 +1540,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A074",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/idle.webp",
       "sha256": "d29270231810a5545f18d6210c713f9d9faab23c19acafad3b114541c920bb89",
       "size": 3678,
       "storage": "lfs",
@@ -1282,11 +1559,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A075",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/manifest.json",
       "sha256": "9567f0f5fb479d6fa973e999a41b11b0d988f16c465b82166e9775b7067f685c",
       "size": 6039,
       "storage": "git",
@@ -1302,11 +1581,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A076",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/pant.webp",
       "sha256": "bc9a3fafec7aef93271a84da7d3b82ae985b002332686a97b429027fa91caaa8",
       "size": 3916,
       "storage": "lfs",
@@ -1319,11 +1600,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A077",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/play.webp",
       "sha256": "143ca6552b7f971aa5c5f6b081afac07935848e074ecbf8242b775dd057c8efb",
       "size": 6952,
       "storage": "lfs",
@@ -1336,11 +1619,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A078",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/run.webp",
       "sha256": "efa235fc63b6e01f7db8dcc7f708e0dd26f25eade6d9de213030a97b0049f9fc",
       "size": 3744,
       "storage": "lfs",
@@ -1353,11 +1638,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A079",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sad.webp",
       "sha256": "7e1dd334791b8b59596ad1966a52ff10635cf36cb79d02dddef7ea128cb3a23e",
       "size": 13316,
       "storage": "lfs",
@@ -1370,11 +1657,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A080",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sleep.webp",
       "sha256": "30cc7afcc6eaf95678ecfdff9fa7db66b4f046774e37ed6f80e5c48d611ba49d",
       "size": 11664,
       "storage": "lfs",
@@ -1387,11 +1676,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A081",
-      "path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/walk.webp",
       "sha256": "5d66bbe1afefadf80ce1780e7e48b7f9eebe117c87aba00fad152a8182c644ea",
       "size": 3890,
       "storage": "lfs",
@@ -1404,11 +1695,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "charmeleon 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A082",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/angry.webp",
       "sha256": "3a1c84b8bc176d1b6cf0584b7eca30e76341e50cc987ebcd7314d6be90e1b8fe",
       "size": 11866,
       "storage": "lfs",
@@ -1421,11 +1714,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A083",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/happy.webp",
       "sha256": "0ad9ea37d32931e2baffe747ff91862a6e4ff08cde6cf6cc855e0d829d53ad29",
       "size": 7560,
       "storage": "lfs",
@@ -1438,11 +1733,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A084",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/idle.webp",
       "sha256": "34a2a776df4778a7abed6550be4bda48c07d5f8edaf224172e0e933e00f08ba9",
       "size": 4164,
       "storage": "lfs",
@@ -1455,11 +1752,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A085",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/manifest.json",
       "sha256": "77221a4ce4fd3bea3ba0ae04aa96d0ed3a615b6d8a5edd5ab35c9c77f171cb7e",
       "size": 5941,
       "storage": "git",
@@ -1475,11 +1774,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A086",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/pant.webp",
       "sha256": "6de52c429c72cb30443b83462a657426690098330c7a92a57b23920c8312a20f",
       "size": 4476,
       "storage": "lfs",
@@ -1492,11 +1793,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A087",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/play.webp",
       "sha256": "88f9a7a360d79b663335e4d58b34333d7c5ba03fce8bb5ee29b9d1bcd4b32023",
       "size": 7328,
       "storage": "lfs",
@@ -1509,11 +1812,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A088",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/run.webp",
       "sha256": "9255da949441cbd00722a7b92d2e469ffbc8bc65f9a41fdd20acb2e848437762",
       "size": 4062,
       "storage": "lfs",
@@ -1526,11 +1831,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A089",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sad.webp",
       "sha256": "d1ba03bf1a6d259f30aacf72cb2a157033be01b1cd2c8f6f188d18c83f7a5b93",
       "size": 15434,
       "storage": "lfs",
@@ -1543,11 +1850,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A090",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sleep.webp",
       "sha256": "8b6486eb6502bdc633867f50b53a014a6bb38086f9139cf43326cf16970ed57f",
       "size": 13068,
       "storage": "lfs",
@@ -1560,11 +1869,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A091",
-      "path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/walk.webp",
       "sha256": "e4fc078af0d888d2fca615f7a60707304bad1fc2dcdf23d9f3167d6187e91b69",
       "size": 3946,
       "storage": "lfs",
@@ -1577,11 +1888,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "ivysaur 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A092",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/angry.webp",
       "sha256": "56af0627ada0f6c396c36e718cd8f85b8540d1e800df5fbc582e888051bf5950",
       "size": 7480,
       "storage": "lfs",
@@ -1594,11 +1907,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A093",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/happy.webp",
       "sha256": "7860282078d4258289fccbff17369f78dbfcabdcf710f4f4d4ba18c955360f2d",
       "size": 5452,
       "storage": "lfs",
@@ -1611,11 +1926,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A094",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/idle.webp",
       "sha256": "c9575766e0db12b41ff7c28fdadb8601444b4efb0a31c293f97184e352a7883b",
       "size": 2526,
       "storage": "lfs",
@@ -1628,11 +1945,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A095",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/manifest.json",
       "sha256": "48def37925e3f9f079cdcf7f39b31db0610cf4f369be46cc7c3e2b11a75b7b1a",
       "size": 6037,
       "storage": "git",
@@ -1648,11 +1967,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A096",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/pant.webp",
       "sha256": "4cccfed9d5d6e487716a54b8a7b54865ecd57152eba7b832ab5e40b8e6f67bd7",
       "size": 2986,
       "storage": "lfs",
@@ -1665,11 +1986,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A097",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/play.webp",
       "sha256": "37f89551a6394040f7f59bf7eee35ff39e1be208f97e0a2aed8ddc151d109e4d",
       "size": 5326,
       "storage": "lfs",
@@ -1682,11 +2005,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A098",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/run.webp",
       "sha256": "a96262e3e2d2f8f875ba06ad62c20878f26d8bf366ee29b2f1b21a19a1ce89cc",
       "size": 2618,
       "storage": "lfs",
@@ -1699,11 +2024,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A099",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sad.webp",
       "sha256": "59411dc522124f20639889c8fa29b3b88af24615224c11f5d1b3bd2bcec85bb1",
       "size": 9616,
       "storage": "lfs",
@@ -1716,11 +2043,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A100",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sleep.webp",
       "sha256": "368e2837715988775e8053ea28736e1d092af02be4ee8cb74b9dba768b17406a",
       "size": 8278,
       "storage": "lfs",
@@ -1733,11 +2062,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A101",
-      "path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/walk.webp",
       "sha256": "626c77ee9375f28194c30d8399b7ff3cb2f13299eb426b710193177151481967",
       "size": 2808,
       "storage": "lfs",
@@ -1750,11 +2081,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "pikachu 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A102",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/angry.webp",
       "sha256": "15236474a6ba84b274290978730b7c470d7822260044acf01d47eafbb6dcf7b1",
       "size": 8992,
       "storage": "lfs",
@@ -1767,11 +2100,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A103",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/happy.webp",
       "sha256": "0a89fde5df301511c0795116083c3c29ee0ea00f336fd541d2691abed64c2b1b",
       "size": 5884,
       "storage": "lfs",
@@ -1784,11 +2119,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A104",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/idle.webp",
       "sha256": "5a0841fdd33e3a70589d987e9065325e5c42858f6136dfdf4392dd86109731e4",
       "size": 3110,
       "storage": "lfs",
@@ -1801,11 +2138,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A105",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/manifest.json",
       "sha256": "c62ce90a271c092085a05c27fdec9e62ccedc43dfb0709e5a313f5e5cd18814d",
       "size": 5942,
       "storage": "git",
@@ -1821,11 +2160,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A106",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/pant.webp",
       "sha256": "0b54731ac1249707ab77d6628075b0edfe50e4699a32a6324f8fd6a1f81c70a5",
       "size": 3424,
       "storage": "lfs",
@@ -1838,11 +2179,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A107",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/play.webp",
       "sha256": "c744c3ddabb599b5f8304cecd62056d874a51e3c3e665d2992b7aaeee4e32a64",
       "size": 6226,
       "storage": "lfs",
@@ -1855,11 +2198,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A108",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/run.webp",
       "sha256": "4df9ff019e74dccb3d141fd2720318e5e4ab1473669b2b0567d09a1f3fd27ef0",
       "size": 3158,
       "storage": "lfs",
@@ -1872,11 +2217,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A109",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sad.webp",
       "sha256": "a5bf63a26c561dd22389c39a7f89242d01ca880f4f99f5530d8934e31274e976",
       "size": 11396,
       "storage": "lfs",
@@ -1889,11 +2236,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A110",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sleep.webp",
       "sha256": "2bfaf1462e9adb1aa51f59db24969edb6b0583cce5498156225ab7e585f8d593",
       "size": 9808,
       "storage": "lfs",
@@ -1906,11 +2255,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A111",
-      "path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/walk.webp",
       "sha256": "97e5736648b6c6b1e0d90a4eec1a5f75da4b0564138d530db2c4f67f2f0c5b38",
       "size": 3304,
       "storage": "lfs",
@@ -1923,7 +2274,9 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "squirtle 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A112",
@@ -1940,7 +2293,10 @@
         "sourcePolicy": "User-confirmed legally authorized Stone Age client; source files read-only.",
         "report_reason": "terasoid 高興；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/happy.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A113",
@@ -1957,13 +2313,16 @@
         "sourcePolicy": "User-confirmed legally authorized Stone Age client; source files read-only.",
         "report_reason": "terasoid 待機；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A114",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/manifest.json",
-      "sha256": "cf7f5bd7729a9585fd3463cb80321e6f67a9753f2cb9db88f9f46f1e6a0a1d4e",
-      "size": 7463,
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/manifest.json",
+      "sha256": "398640b01da438ff51fab2692cfde50a2ac94b6e6446900e1e9b48e854e2b618",
+      "size": 7667,
       "storage": "git",
       "source": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/ops/ro-stack/dashboard/assets/pets/terasoid/manifest.json",
       "source_sha256": "79a86c76f018880ae4f0d6cbe071130b5234727ab26bf4ca7e9e8d1e49f81dd0",
@@ -1976,12 +2335,34 @@
       },
       "transformations": [
         "absolute-source-paths-to-repo-relative",
-        "source-reference-status"
-      ]
+        "source-reference-status",
+        {
+          "operation": "manifest-relative-path-update",
+          "references": [
+            [
+              "idle.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp"
+            ],
+            [
+              "walk.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp"
+            ],
+            [
+              "happy.webp",
+              "../../../../../../../../ops/ro-stack/dashboard/assets/pets/terasoid/happy.webp"
+            ]
+          ],
+          "source_sha256": "cf7f5bd7729a9585fd3463cb80321e6f67a9753f2cb9db88f9f46f1e6a0a1d4e"
+        }
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/manifest.json",
+      "deployment_status": "never-deploy",
+      "ingest_sha256": "cf7f5bd7729a9585fd3463cb80321e6f67a9753f2cb9db88f9f46f1e6a0a1d4e",
+      "ingest_size": 7463
     },
     {
       "id": "A115",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/angry.webp",
       "sha256": "dc199c178b4dc65cc1056868a0ee153ab94a8f347ffef8808a8955d83f0e02ff",
       "size": 43342,
       "storage": "lfs",
@@ -1994,11 +2375,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A116",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/happy.webp",
       "sha256": "e8ba1ad01443e1ff494fb0043188f42ec13fcaf74a5a495bed5dbaf859e70579",
       "size": 47208,
       "storage": "lfs",
@@ -2011,11 +2394,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A117",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/idle.webp",
       "sha256": "1bb48eafd496c19f1be4eb87fb32f5f971c01bf8b20043829e1178e6e6e6e334",
       "size": 43264,
       "storage": "lfs",
@@ -2028,11 +2413,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A118",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/manifest.json",
       "sha256": "046341ee93d7a8e645931d0c9b1b31a301a1fc38e3d35878ed2156515d8a68df",
       "size": 6211,
       "storage": "git",
@@ -2048,11 +2435,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A119",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/pant.webp",
       "sha256": "d66be0c8accf0ed86be629dd950bdfd7c63c61733be5660723dbf7b19100c104",
       "size": 12242,
       "storage": "lfs",
@@ -2065,11 +2454,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A120",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/play.webp",
       "sha256": "302586b1c0b54d2f5947baa2fdcd6d7a1fe3e7cdbcc8251dfa3e49ae1a5ef7f5",
       "size": 25890,
       "storage": "lfs",
@@ -2082,11 +2473,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A121",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/run.webp",
       "sha256": "43583ee90a50f3450b896ef6994f5d6ac5409994ec52e84b0e6b225eace2b205",
       "size": 41068,
       "storage": "lfs",
@@ -2099,11 +2492,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A122",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sad.webp",
       "sha256": "ae8a753e970f78630eeaa239b56f74954220595e41d9c56b494ef6d0f8afe5b5",
       "size": 55076,
       "storage": "lfs",
@@ -2116,11 +2511,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A123",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sleep.webp",
       "sha256": "f0f3ccdfdf0cbcdf71762250e835cbf1a6f1223f731d644d2d272e0f19970239",
       "size": 49396,
       "storage": "lfs",
@@ -2133,11 +2530,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A124",
-      "path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/walk.webp",
       "sha256": "dd7e3ff44a475d58a17e7f7c1bd40ac4f9a8f81976261ee9d8b7f6ffb5cebe1b",
       "size": 41198,
       "storage": "lfs",
@@ -2150,7 +2549,9 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "terasoid 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A125",
@@ -2167,11 +2568,14 @@
         "sourcePolicy": "User-confirmed legally authorized Stone Age client; source files read-only.",
         "report_reason": "terasoid 走路；舊版／預覽／來源，保留證據"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp",
+      "deployment_status": "runtime-pending",
+      "followup_task": "G8L-161"
     },
     {
       "id": "A126",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/angry.webp",
       "sha256": "e184f23119ad011ddad1ce0af1f3d557a21c53da341944253ffc246ac4ac107e",
       "size": 16456,
       "storage": "lfs",
@@ -2184,11 +2588,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A127",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/happy.webp",
       "sha256": "e352749f9cc221127909a43bccc480211a07ed2d0d128fa3890de7044e13511b",
       "size": 9710,
       "storage": "lfs",
@@ -2201,11 +2607,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A128",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/idle.webp",
       "sha256": "06fb690e4d0fb2d49e626ee572dd19277e6ed82a29cec2fd34a14e4ab59dafce",
       "size": 5202,
       "storage": "lfs",
@@ -2218,11 +2626,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A129",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/manifest.json",
       "sha256": "b422b70681b619906a497028ed050c8dc25f245e6770f441f79977a8b57d8ab6",
       "size": 5945,
       "storage": "git",
@@ -2238,11 +2648,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A130",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/pant.webp",
       "sha256": "f75b1f1c48af4f059e15fc9387412a772baadcfe9c6fb2fd79cfb9d543907754",
       "size": 5342,
       "storage": "lfs",
@@ -2255,11 +2667,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A131",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/play.webp",
       "sha256": "6aff893d90e4a11ffcea5624d588c5952e6ffe713b1e27be6a9926a9a111d548",
       "size": 8502,
       "storage": "lfs",
@@ -2272,11 +2686,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A132",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/run.webp",
       "sha256": "4579ef8b90d9a78f31bbc442888c2d4aa203dec16caea7ef508a2f798b9ea917",
       "size": 5338,
       "storage": "lfs",
@@ -2289,11 +2705,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A133",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sad.webp",
       "sha256": "a3c675f1454854591081b841b25dbfb48a345fd1edd56de56b3aa05ba301e837",
       "size": 20912,
       "storage": "lfs",
@@ -2306,11 +2724,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A134",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sleep.webp",
       "sha256": "744aeea4aa31015b94106b957283a4e4d014c0eb651c3f165870f3686927d35c",
       "size": 18228,
       "storage": "lfs",
@@ -2323,11 +2743,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A135",
-      "path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/walk.webp",
       "sha256": "4fbf3944f9ff0e7a688de2cfbe3f4bc3b69e0d051083a18af880245308d589ba",
       "size": 5282,
       "storage": "lfs",
@@ -2340,11 +2762,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "venusaur 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A136",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/angry.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/angry.webp",
       "sha256": "b368ed8e47779ef94f1fce9cebf998bda94ae7fc472016f9a956876bc6f415e6",
       "size": 11264,
       "storage": "lfs",
@@ -2357,11 +2781,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 生氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/angry.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A137",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/happy.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/happy.webp",
       "sha256": "0eb9645bbaf6cff22cbfe7234d9f5461e0fc116d319d83f15fc5e3eec44f9ffa",
       "size": 7484,
       "storage": "lfs",
@@ -2374,11 +2800,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 高興；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/happy.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A138",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/idle.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/idle.webp",
       "sha256": "93eb48ab7eeebf3a47cd06816d67f0b6926dbd79e9d62b3069ea0c20d7724980",
       "size": 4012,
       "storage": "lfs",
@@ -2391,11 +2819,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 待機；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/idle.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A139",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/manifest.json",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/manifest.json",
       "sha256": "a21d6403671f93562658c0ded459b1f2b1480091412b09792c017c73a080f9ee",
       "size": 5942,
       "storage": "git",
@@ -2411,11 +2841,13 @@
       "transformations": [
         "absolute-source-paths-to-repo-relative",
         "source-reference-status"
-      ]
+      ],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/manifest.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A140",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/pant.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/pant.webp",
       "sha256": "d213bcfea0383bf942d2eea724b19c93c7e6190dbb92f13b92339623b94073f1",
       "size": 4102,
       "storage": "lfs",
@@ -2428,11 +2860,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 喘氣；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/pant.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A141",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/play.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/play.webp",
       "sha256": "88d495ffa09e19dd1828ffd7df97bb6359bbfc52ac59d2f853911d316c491d75",
       "size": 6738,
       "storage": "lfs",
@@ -2445,11 +2879,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 玩耍；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/play.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A142",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/run.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/run.webp",
       "sha256": "8a202c1a60250d0543e87931cb769cea1e5eede2832397ddf5f41cc35334e0b5",
       "size": 3918,
       "storage": "lfs",
@@ -2462,11 +2898,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 跑步；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/run.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A143",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sad.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sad.webp",
       "sha256": "9810d3fa0bbfde1b49e122c065166d851734fa05e58f528353dd827613f3618b",
       "size": 14232,
       "storage": "lfs",
@@ -2479,11 +2917,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 難過；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sad.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A144",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sleep.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sleep.webp",
       "sha256": "89e878d99b08bf695817bbad5800ff3a92bd939b2bda664d29e1ba7e0a92f75b",
       "size": 12242,
       "storage": "lfs",
@@ -2496,11 +2936,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 睡覺；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sleep.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A145",
-      "path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/walk.webp",
+      "path": "private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/walk.webp",
       "sha256": "fc50cd667504d95aafca2761522c920ab94ac34ab5e0e0227649489c6beef55b",
       "size": 3848,
       "storage": "lfs",
@@ -2513,11 +2955,13 @@
         "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
         "report_reason": "wartortle 走路；現行 ro-v2 renderer"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/walk.webp",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A146",
-      "path": "assets/local-ingest/r2/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "path": "private-assets/local-ingest/assets/local-ingest/r2/public/ro/client/effects/bbonline-card-synthesis/assets.json",
       "sha256": "2c40359157707fbfbba8599e534c77326f2e2fcc3915086406ed0448f16c8170",
       "size": 8585565,
       "storage": "lfs",
@@ -2530,11 +2974,13 @@
         "sourcePolicy": null,
         "report_reason": "卡片合成特效 resources/materials/textures 封包；產製鏈未驗證"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r2/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A147",
-      "path": "assets/local-ingest/r3/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "path": "private-assets/local-ingest/assets/local-ingest/r3/public/ro/client/effects/bbonline-card-synthesis/assets.json",
       "sha256": "2c40359157707fbfbba8599e534c77326f2e2fcc3915086406ed0448f16c8170",
       "size": 8585565,
       "storage": "lfs",
@@ -2547,11 +2993,13 @@
         "sourcePolicy": null,
         "report_reason": "卡片合成特效 resources/materials/textures 封包；產製鏈未驗證"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r3/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A148",
-      "path": "assets/local-ingest/r4/public/ro/maps/alb2trea.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/alb2trea.fld2.gz",
       "sha256": "7f7df7b3b0f1db3300bd33e0ea387070480d687b17245ceb8d55fe238409e75c",
       "size": 617,
       "storage": "lfs",
@@ -2564,11 +3012,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/alb2trea.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A149",
-      "path": "assets/local-ingest/r4/public/ro/maps/alberta.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/alberta.fld2.gz",
       "sha256": "c813923e04ba7a6747edea52401bd3a6a27a647be175e023f78719ad5ed3a613",
       "size": 2146,
       "storage": "lfs",
@@ -2581,11 +3031,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/alberta.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A150",
-      "path": "assets/local-ingest/r4/public/ro/maps/aldebaran.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/aldebaran.fld2.gz",
       "sha256": "5d2460175826a27467f330b477bdd79955c52b5118cd340205b8756434c52882",
       "size": 3192,
       "storage": "lfs",
@@ -2598,11 +3050,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/aldebaran.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A151",
-      "path": "assets/local-ingest/r4/public/ro/maps/amatsu.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/amatsu.fld2.gz",
       "sha256": "54ce54f24c10cad7041e4dd155f6ac5f7a99864d747c7845f48ed748cf282807",
       "size": 2730,
       "storage": "lfs",
@@ -2615,11 +3069,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/amatsu.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A152",
-      "path": "assets/local-ingest/r4/public/ro/maps/ayothaya.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/ayothaya.fld2.gz",
       "sha256": "568c7d8a60ad47dfe94df60e148f56a231a3a1009f5fd520e10dd729ac268d43",
       "size": 1617,
       "storage": "lfs",
@@ -2632,11 +3088,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/ayothaya.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A153",
-      "path": "assets/local-ingest/r4/public/ro/maps/brasilis.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/brasilis.fld2.gz",
       "sha256": "71ef7c6cc838192f59a1839b65a1473a5a0669bb32d5be75cdb6cba04f600782",
       "size": 4000,
       "storage": "lfs",
@@ -2649,11 +3107,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/brasilis.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A154",
-      "path": "assets/local-ingest/r4/public/ro/maps/cmd_fild07.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/cmd_fild07.fld2.gz",
       "sha256": "f02e161f178bba0fc60f2d44acff3089655081cd51a698818d785be4956707a5",
       "size": 3647,
       "storage": "lfs",
@@ -2666,11 +3126,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/cmd_fild07.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A155",
-      "path": "assets/local-ingest/r4/public/ro/maps/comodo.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/comodo.fld2.gz",
       "sha256": "9d81b343bcc54954d1ad21659e7d41502d5501072c3b0bb2cbc4417f9d13cf15",
       "size": 4751,
       "storage": "lfs",
@@ -2683,11 +3145,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/comodo.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A156",
-      "path": "assets/local-ingest/r4/public/ro/maps/dewata.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/dewata.fld2.gz",
       "sha256": "a56295f00f66187453ffeb7bce3d1aa60370050928f07dd885db98d9868029e4",
       "size": 3377,
       "storage": "lfs",
@@ -2700,11 +3164,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/dewata.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A157",
-      "path": "assets/local-ingest/r4/public/ro/maps/dicastes01.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/dicastes01.fld2.gz",
       "sha256": "696ef6ebf9ec2e97ad99079b0dd76e541bf981e4edfcf71860c05db9c3fc6da6",
       "size": 3140,
       "storage": "lfs",
@@ -2717,11 +3183,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/dicastes01.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A158",
-      "path": "assets/local-ingest/r4/public/ro/maps/einbech.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/einbech.fld2.gz",
       "sha256": "ab774d109043f80405b569961254c2d263861ef08c7a7f9e5f61059ea7c360ba",
       "size": 2161,
       "storage": "lfs",
@@ -2734,11 +3202,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/einbech.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A159",
-      "path": "assets/local-ingest/r4/public/ro/maps/einbroch.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/einbroch.fld2.gz",
       "sha256": "93d1342746960d0229eba9870874893d8c71283dba4ffa2ac8c45ad0e8ee32b6",
       "size": 2759,
       "storage": "lfs",
@@ -2751,11 +3221,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/einbroch.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A160",
-      "path": "assets/local-ingest/r4/public/ro/maps/gef_fild10.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/gef_fild10.fld2.gz",
       "sha256": "0454b47fe91eec1d4c80fb85fd0ad7d85eaa6d4438c2327d42225e627ef022c0",
       "size": 3957,
       "storage": "lfs",
@@ -2768,11 +3240,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/gef_fild10.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A161",
-      "path": "assets/local-ingest/r4/public/ro/maps/gonryun.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/gonryun.fld2.gz",
       "sha256": "edf79477ad2f52f6f7bdf4768c471b74f804056478404c87bd215dcc175b296d",
       "size": 3070,
       "storage": "lfs",
@@ -2785,11 +3259,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/gonryun.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A162",
-      "path": "assets/local-ingest/r4/public/ro/maps/harboro1.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/harboro1.fld2.gz",
       "sha256": "3c7907e23c3bd82a48ca457ab620bbdb08cf8d3d208fc6fffa7b982a6f62ada7",
       "size": 2952,
       "storage": "lfs",
@@ -2802,11 +3278,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/harboro1.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A163",
-      "path": "assets/local-ingest/r4/public/ro/maps/hugel.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/hugel.fld2.gz",
       "sha256": "d627b4cec7b3df8d404d0f2b03df30a944260d3ed6697dcf2d0f2b4004ee2bae",
       "size": 2610,
       "storage": "lfs",
@@ -2819,11 +3297,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/hugel.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A164",
-      "path": "assets/local-ingest/r4/public/ro/maps/icecastle.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/icecastle.fld2.gz",
       "sha256": "f5f57db87038e808daea7ddeffbb0ae0c73dffbbdfaf83a8d7f0ca7327b0caca",
       "size": 2553,
       "storage": "lfs",
@@ -2836,11 +3316,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/icecastle.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A165",
-      "path": "assets/local-ingest/r4/public/ro/maps/izlu2dun.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/izlu2dun.fld2.gz",
       "sha256": "96637ccdfafe3721d55c1daf5ff811224899c3d56e4bcdbd1947c9df928f1a68",
       "size": 1006,
       "storage": "lfs",
@@ -2853,11 +3335,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/izlu2dun.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A166",
-      "path": "assets/local-ingest/r4/public/ro/maps/jor_albe.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/jor_albe.fld2.gz",
       "sha256": "4521d921ab5c14683c8038f4063ac50f9b3d2d2a5c0fa1011d532f1265a66a33",
       "size": 1541,
       "storage": "lfs",
@@ -2870,11 +3354,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/jor_albe.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A167",
-      "path": "assets/local-ingest/r4/public/ro/maps/jor_mbase.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/jor_mbase.fld2.gz",
       "sha256": "b2e440c7359b727e873a058d60d79641962844e037d3887b86c1ab088b80de1d",
       "size": 3353,
       "storage": "lfs",
@@ -2887,11 +3373,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/jor_mbase.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A168",
-      "path": "assets/local-ingest/r4/public/ro/maps/lasagna.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/lasagna.fld2.gz",
       "sha256": "7616a1d809dbab6e50b3918488b1eb899bf2f04ba5f8db7f2f754e4d3c2e6ab1",
       "size": 5101,
       "storage": "lfs",
@@ -2904,11 +3392,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/lasagna.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A169",
-      "path": "assets/local-ingest/r4/public/ro/maps/lighthalzen.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/lighthalzen.fld2.gz",
       "sha256": "ea6d1d783bff32c77620cdcd653ef4edf913cb11db86f82200bc9c10c9b76669",
       "size": 4001,
       "storage": "lfs",
@@ -2921,11 +3411,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/lighthalzen.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A170",
-      "path": "assets/local-ingest/r4/public/ro/maps/louyang.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/louyang.fld2.gz",
       "sha256": "eec994cc5c12d4c5244c3cbf17e1baa50cbe7ad723dcf186d50c3b907f60eb7d",
       "size": 3589,
       "storage": "lfs",
@@ -2938,11 +3430,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/louyang.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A171",
-      "path": "assets/local-ingest/r4/public/ro/maps/malangdo.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/malangdo.fld2.gz",
       "sha256": "c65c53f90371cec0890c6eac2675c874caa3d5b0f89bae82f70c0d752adff39d",
       "size": 2147,
       "storage": "lfs",
@@ -2955,11 +3449,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/malangdo.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A172",
-      "path": "assets/local-ingest/r4/public/ro/maps/malaya.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/malaya.fld2.gz",
       "sha256": "7e4b16118a7cddb9d29775d1d700f202a92931c5d96d1bb7a3fd7153c3b26209",
       "size": 4806,
       "storage": "lfs",
@@ -2972,11 +3468,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/malaya.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A173",
-      "path": "assets/local-ingest/r4/public/ro/maps/mjolnir_02.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/mjolnir_02.fld2.gz",
       "sha256": "8b3f99d297305addbf5f2e421c752cf94440b7e6dc998e1d65ead00dd29573fe",
       "size": 4631,
       "storage": "lfs",
@@ -2989,11 +3487,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/mjolnir_02.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A174",
-      "path": "assets/local-ingest/r4/public/ro/maps/mora.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/mora.fld2.gz",
       "sha256": "eecd76dad24b22077959afffb9655b789d3c6eb46b43412d51db6973cf308585",
       "size": 1212,
       "storage": "lfs",
@@ -3006,11 +3506,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/mora.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A175",
-      "path": "assets/local-ingest/r4/public/ro/maps/moscovia.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/moscovia.fld2.gz",
       "sha256": "5ec861bebbfd33fb65a6839fa83a57d066cb8ecb0be6eca05c5edb70e11c3876",
       "size": 2420,
       "storage": "lfs",
@@ -3023,11 +3525,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/moscovia.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A176",
-      "path": "assets/local-ingest/r4/public/ro/maps/niflheim.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/niflheim.fld2.gz",
       "sha256": "377ce79a3a3026cae25acecd283438ec604d569b8552988da05c5f8ecf26e6c1",
       "size": 4580,
       "storage": "lfs",
@@ -3040,11 +3544,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/niflheim.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A177",
-      "path": "assets/local-ingest/r4/public/ro/maps/prt_in.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/prt_in.fld2.gz",
       "sha256": "bfdd51b3fbb7c295376b6408adffeb2d5dde298cef7394259ed03b546cf66283",
       "size": 1554,
       "storage": "lfs",
@@ -3057,11 +3563,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/prt_in.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A178",
-      "path": "assets/local-ingest/r4/public/ro/maps/prt_mk.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/prt_mk.fld2.gz",
       "sha256": "aa1c2be16fb31acf6a3ee6b25af836c933331cd1ffc9021c31b55df41c1fdd87",
       "size": 1185,
       "storage": "lfs",
@@ -3074,11 +3582,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/prt_mk.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A179",
-      "path": "assets/local-ingest/r4/public/ro/maps/rachel.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/rachel.fld2.gz",
       "sha256": "7642c88e8c9b1debaa816fd9bebc05163d46de29684dbab3d7a00381115c95e0",
       "size": 2986,
       "storage": "lfs",
@@ -3091,11 +3601,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/rachel.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A180",
-      "path": "assets/local-ingest/r4/public/ro/maps/tra_fild01.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/tra_fild01.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3108,11 +3620,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/tra_fild01.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A181",
-      "path": "assets/local-ingest/r4/public/ro/maps/tra_fild02.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/tra_fild02.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3125,11 +3639,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/tra_fild02.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A182",
-      "path": "assets/local-ingest/r4/public/ro/maps/tra_fild03.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/tra_fild03.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3142,11 +3658,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/tra_fild03.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A183",
-      "path": "assets/local-ingest/r4/public/ro/maps/umbala.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/umbala.fld2.gz",
       "sha256": "6a2da9cce2ba9ff9dff76a4cb05297727898b74756b2945141c51661173497b8",
       "size": 1930,
       "storage": "lfs",
@@ -3159,11 +3677,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/umbala.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A184",
-      "path": "assets/local-ingest/r4/public/ro/maps/veins.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/veins.fld2.gz",
       "sha256": "a04fc034cb93f242f13d70ba775709f6f767bd57211072b5579e4960c5365af2",
       "size": 4318,
       "storage": "lfs",
@@ -3176,11 +3696,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/veins.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A185",
-      "path": "assets/local-ingest/r4/public/ro/maps/xmas.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/xmas.fld2.gz",
       "sha256": "bc3ed2052df5af5b1598a673e6555d16755ed904114cb772a1fe1164b5a1ad3d",
       "size": 3266,
       "storage": "lfs",
@@ -3193,11 +3715,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/xmas.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A186",
-      "path": "assets/local-ingest/r4/public/ro/maps/yuno.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r4/public/ro/maps/yuno.fld2.gz",
       "sha256": "e01afa552848be66bc80e13c32a675e8254d667e66ef489c933bd8750ef12f0c",
       "size": 5189,
       "storage": "lfs",
@@ -3210,11 +3734,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r4/public/ro/maps/yuno.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A187",
-      "path": "assets/local-ingest/r5/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "path": "private-assets/local-ingest/assets/local-ingest/r5/public/ro/client/effects/bbonline-card-synthesis/assets.json",
       "sha256": "2c40359157707fbfbba8599e534c77326f2e2fcc3915086406ed0448f16c8170",
       "size": 8585565,
       "storage": "lfs",
@@ -3227,11 +3753,13 @@
         "sourcePolicy": null,
         "report_reason": "卡片合成特效 resources/materials/textures 封包；產製鏈未驗證"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r5/public/ro/client/effects/bbonline-card-synthesis/assets.json",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A188",
-      "path": "assets/local-ingest/r6/public/ro/custom/bgm/hioriyitai.mp3",
+      "path": "private-assets/local-ingest/assets/local-ingest/r6/public/ro/custom/bgm/hioriyitai.mp3",
       "sha256": "aa56d2489cdd88fdc50368fa7386f7b62a6a10b0e27ca9324d24cf77b6602edc",
       "size": 7785835,
       "storage": "lfs",
@@ -3244,11 +3772,13 @@
         "sourcePolicy": null,
         "report_reason": "自訂 BGM 錄音；不可由程式重建，保存原檔"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r6/public/ro/custom/bgm/hioriyitai.mp3",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A189",
-      "path": "assets/local-ingest/r6/public/ro/custom/bgm/homura-the-first-take.mp3",
+      "path": "private-assets/local-ingest/assets/local-ingest/r6/public/ro/custom/bgm/homura-the-first-take.mp3",
       "sha256": "c2bfeed472c931f238320425cab2d50d5b54e4b8207fb12fb16018a715b967a5",
       "size": 5938272,
       "storage": "lfs",
@@ -3261,11 +3791,13 @@
         "sourcePolicy": null,
         "report_reason": "自訂 BGM 錄音；不可由程式重建，保存原檔"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r6/public/ro/custom/bgm/homura-the-first-take.mp3",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A190",
-      "path": "assets/local-ingest/r6/public/ro/custom/bgm/let-it-out.mp3",
+      "path": "private-assets/local-ingest/assets/local-ingest/r6/public/ro/custom/bgm/let-it-out.mp3",
       "sha256": "3f77b6404b94fa0d7fea63a836cae15bc50f96aa81b1ae25dc42478b8166def5",
       "size": 5955019,
       "storage": "lfs",
@@ -3278,11 +3810,13 @@
         "sourcePolicy": null,
         "report_reason": "自訂 BGM 錄音；不可由程式重建，保存原檔"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r6/public/ro/custom/bgm/let-it-out.mp3",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A191",
-      "path": "assets/local-ingest/r7/public/ro/maps/alb2trea.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/alb2trea.fld2.gz",
       "sha256": "7f7df7b3b0f1db3300bd33e0ea387070480d687b17245ceb8d55fe238409e75c",
       "size": 617,
       "storage": "lfs",
@@ -3295,11 +3829,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/alb2trea.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A192",
-      "path": "assets/local-ingest/r7/public/ro/maps/alberta.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/alberta.fld2.gz",
       "sha256": "c813923e04ba7a6747edea52401bd3a6a27a647be175e023f78719ad5ed3a613",
       "size": 2146,
       "storage": "lfs",
@@ -3312,11 +3848,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/alberta.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A193",
-      "path": "assets/local-ingest/r7/public/ro/maps/aldebaran.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/aldebaran.fld2.gz",
       "sha256": "5d2460175826a27467f330b477bdd79955c52b5118cd340205b8756434c52882",
       "size": 3192,
       "storage": "lfs",
@@ -3329,11 +3867,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/aldebaran.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A194",
-      "path": "assets/local-ingest/r7/public/ro/maps/amatsu.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/amatsu.fld2.gz",
       "sha256": "54ce54f24c10cad7041e4dd155f6ac5f7a99864d747c7845f48ed748cf282807",
       "size": 2730,
       "storage": "lfs",
@@ -3346,11 +3886,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/amatsu.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A195",
-      "path": "assets/local-ingest/r7/public/ro/maps/ayothaya.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/ayothaya.fld2.gz",
       "sha256": "568c7d8a60ad47dfe94df60e148f56a231a3a1009f5fd520e10dd729ac268d43",
       "size": 1617,
       "storage": "lfs",
@@ -3363,11 +3905,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/ayothaya.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A196",
-      "path": "assets/local-ingest/r7/public/ro/maps/brasilis.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/brasilis.fld2.gz",
       "sha256": "71ef7c6cc838192f59a1839b65a1473a5a0669bb32d5be75cdb6cba04f600782",
       "size": 4000,
       "storage": "lfs",
@@ -3380,11 +3924,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/brasilis.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A197",
-      "path": "assets/local-ingest/r7/public/ro/maps/cmd_fild07.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/cmd_fild07.fld2.gz",
       "sha256": "f02e161f178bba0fc60f2d44acff3089655081cd51a698818d785be4956707a5",
       "size": 3647,
       "storage": "lfs",
@@ -3397,11 +3943,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/cmd_fild07.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A198",
-      "path": "assets/local-ingest/r7/public/ro/maps/comodo.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/comodo.fld2.gz",
       "sha256": "9d81b343bcc54954d1ad21659e7d41502d5501072c3b0bb2cbc4417f9d13cf15",
       "size": 4751,
       "storage": "lfs",
@@ -3414,11 +3962,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/comodo.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A199",
-      "path": "assets/local-ingest/r7/public/ro/maps/dewata.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/dewata.fld2.gz",
       "sha256": "a56295f00f66187453ffeb7bce3d1aa60370050928f07dd885db98d9868029e4",
       "size": 3377,
       "storage": "lfs",
@@ -3431,11 +3981,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/dewata.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A200",
-      "path": "assets/local-ingest/r7/public/ro/maps/dicastes01.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/dicastes01.fld2.gz",
       "sha256": "696ef6ebf9ec2e97ad99079b0dd76e541bf981e4edfcf71860c05db9c3fc6da6",
       "size": 3140,
       "storage": "lfs",
@@ -3448,11 +4000,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/dicastes01.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A201",
-      "path": "assets/local-ingest/r7/public/ro/maps/einbech.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/einbech.fld2.gz",
       "sha256": "ab774d109043f80405b569961254c2d263861ef08c7a7f9e5f61059ea7c360ba",
       "size": 2161,
       "storage": "lfs",
@@ -3465,11 +4019,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/einbech.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A202",
-      "path": "assets/local-ingest/r7/public/ro/maps/einbroch.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/einbroch.fld2.gz",
       "sha256": "93d1342746960d0229eba9870874893d8c71283dba4ffa2ac8c45ad0e8ee32b6",
       "size": 2759,
       "storage": "lfs",
@@ -3482,11 +4038,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/einbroch.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A203",
-      "path": "assets/local-ingest/r7/public/ro/maps/gef_fild10.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/gef_fild10.fld2.gz",
       "sha256": "0454b47fe91eec1d4c80fb85fd0ad7d85eaa6d4438c2327d42225e627ef022c0",
       "size": 3957,
       "storage": "lfs",
@@ -3499,11 +4057,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/gef_fild10.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A204",
-      "path": "assets/local-ingest/r7/public/ro/maps/gonryun.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/gonryun.fld2.gz",
       "sha256": "edf79477ad2f52f6f7bdf4768c471b74f804056478404c87bd215dcc175b296d",
       "size": 3070,
       "storage": "lfs",
@@ -3516,11 +4076,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/gonryun.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A205",
-      "path": "assets/local-ingest/r7/public/ro/maps/harboro1.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/harboro1.fld2.gz",
       "sha256": "3c7907e23c3bd82a48ca457ab620bbdb08cf8d3d208fc6fffa7b982a6f62ada7",
       "size": 2952,
       "storage": "lfs",
@@ -3533,11 +4095,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/harboro1.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A206",
-      "path": "assets/local-ingest/r7/public/ro/maps/hugel.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/hugel.fld2.gz",
       "sha256": "d627b4cec7b3df8d404d0f2b03df30a944260d3ed6697dcf2d0f2b4004ee2bae",
       "size": 2610,
       "storage": "lfs",
@@ -3550,11 +4114,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/hugel.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A207",
-      "path": "assets/local-ingest/r7/public/ro/maps/icecastle.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/icecastle.fld2.gz",
       "sha256": "f5f57db87038e808daea7ddeffbb0ae0c73dffbbdfaf83a8d7f0ca7327b0caca",
       "size": 2553,
       "storage": "lfs",
@@ -3567,11 +4133,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/icecastle.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A208",
-      "path": "assets/local-ingest/r7/public/ro/maps/izlu2dun.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/izlu2dun.fld2.gz",
       "sha256": "96637ccdfafe3721d55c1daf5ff811224899c3d56e4bcdbd1947c9df928f1a68",
       "size": 1006,
       "storage": "lfs",
@@ -3584,11 +4152,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/izlu2dun.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A209",
-      "path": "assets/local-ingest/r7/public/ro/maps/jor_albe.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/jor_albe.fld2.gz",
       "sha256": "4521d921ab5c14683c8038f4063ac50f9b3d2d2a5c0fa1011d532f1265a66a33",
       "size": 1541,
       "storage": "lfs",
@@ -3601,11 +4171,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/jor_albe.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A210",
-      "path": "assets/local-ingest/r7/public/ro/maps/jor_mbase.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/jor_mbase.fld2.gz",
       "sha256": "b2e440c7359b727e873a058d60d79641962844e037d3887b86c1ab088b80de1d",
       "size": 3353,
       "storage": "lfs",
@@ -3618,11 +4190,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/jor_mbase.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A211",
-      "path": "assets/local-ingest/r7/public/ro/maps/lasagna.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/lasagna.fld2.gz",
       "sha256": "7616a1d809dbab6e50b3918488b1eb899bf2f04ba5f8db7f2f754e4d3c2e6ab1",
       "size": 5101,
       "storage": "lfs",
@@ -3635,11 +4209,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/lasagna.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A212",
-      "path": "assets/local-ingest/r7/public/ro/maps/lighthalzen.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/lighthalzen.fld2.gz",
       "sha256": "ea6d1d783bff32c77620cdcd653ef4edf913cb11db86f82200bc9c10c9b76669",
       "size": 4001,
       "storage": "lfs",
@@ -3652,11 +4228,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/lighthalzen.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A213",
-      "path": "assets/local-ingest/r7/public/ro/maps/louyang.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/louyang.fld2.gz",
       "sha256": "eec994cc5c12d4c5244c3cbf17e1baa50cbe7ad723dcf186d50c3b907f60eb7d",
       "size": 3589,
       "storage": "lfs",
@@ -3669,11 +4247,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/louyang.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A214",
-      "path": "assets/local-ingest/r7/public/ro/maps/malangdo.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/malangdo.fld2.gz",
       "sha256": "c65c53f90371cec0890c6eac2675c874caa3d5b0f89bae82f70c0d752adff39d",
       "size": 2147,
       "storage": "lfs",
@@ -3686,11 +4266,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/malangdo.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A215",
-      "path": "assets/local-ingest/r7/public/ro/maps/malaya.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/malaya.fld2.gz",
       "sha256": "7e4b16118a7cddb9d29775d1d700f202a92931c5d96d1bb7a3fd7153c3b26209",
       "size": 4806,
       "storage": "lfs",
@@ -3703,11 +4285,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/malaya.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A216",
-      "path": "assets/local-ingest/r7/public/ro/maps/mjolnir_02.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/mjolnir_02.fld2.gz",
       "sha256": "8b3f99d297305addbf5f2e421c752cf94440b7e6dc998e1d65ead00dd29573fe",
       "size": 4631,
       "storage": "lfs",
@@ -3720,11 +4304,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/mjolnir_02.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A217",
-      "path": "assets/local-ingest/r7/public/ro/maps/mora.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/mora.fld2.gz",
       "sha256": "eecd76dad24b22077959afffb9655b789d3c6eb46b43412d51db6973cf308585",
       "size": 1212,
       "storage": "lfs",
@@ -3737,11 +4323,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/mora.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A218",
-      "path": "assets/local-ingest/r7/public/ro/maps/moscovia.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/moscovia.fld2.gz",
       "sha256": "5ec861bebbfd33fb65a6839fa83a57d066cb8ecb0be6eca05c5edb70e11c3876",
       "size": 2420,
       "storage": "lfs",
@@ -3754,11 +4342,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/moscovia.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A219",
-      "path": "assets/local-ingest/r7/public/ro/maps/niflheim.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/niflheim.fld2.gz",
       "sha256": "377ce79a3a3026cae25acecd283438ec604d569b8552988da05c5f8ecf26e6c1",
       "size": 4580,
       "storage": "lfs",
@@ -3771,11 +4361,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/niflheim.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A220",
-      "path": "assets/local-ingest/r7/public/ro/maps/prt_in.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/prt_in.fld2.gz",
       "sha256": "bfdd51b3fbb7c295376b6408adffeb2d5dde298cef7394259ed03b546cf66283",
       "size": 1554,
       "storage": "lfs",
@@ -3788,11 +4380,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/prt_in.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A221",
-      "path": "assets/local-ingest/r7/public/ro/maps/prt_mk.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/prt_mk.fld2.gz",
       "sha256": "aa1c2be16fb31acf6a3ee6b25af836c933331cd1ffc9021c31b55df41c1fdd87",
       "size": 1185,
       "storage": "lfs",
@@ -3805,11 +4399,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/prt_mk.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A222",
-      "path": "assets/local-ingest/r7/public/ro/maps/rachel.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/rachel.fld2.gz",
       "sha256": "7642c88e8c9b1debaa816fd9bebc05163d46de29684dbab3d7a00381115c95e0",
       "size": 2986,
       "storage": "lfs",
@@ -3822,11 +4418,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/rachel.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A223",
-      "path": "assets/local-ingest/r7/public/ro/maps/tra_fild01.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/tra_fild01.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3839,11 +4437,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/tra_fild01.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A224",
-      "path": "assets/local-ingest/r7/public/ro/maps/tra_fild02.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/tra_fild02.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3856,11 +4456,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/tra_fild02.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A225",
-      "path": "assets/local-ingest/r7/public/ro/maps/tra_fild03.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/tra_fild03.fld2.gz",
       "sha256": "5ba9f210b86d9bba4dfa4235868d00e0904c81c23351bd94ff2058b30132045d",
       "size": 553,
       "storage": "lfs",
@@ -3873,11 +4475,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/tra_fild03.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A226",
-      "path": "assets/local-ingest/r7/public/ro/maps/umbala.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/umbala.fld2.gz",
       "sha256": "6a2da9cce2ba9ff9dff76a4cb05297727898b74756b2945141c51661173497b8",
       "size": 1930,
       "storage": "lfs",
@@ -3890,11 +4494,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/umbala.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A227",
-      "path": "assets/local-ingest/r7/public/ro/maps/veins.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/veins.fld2.gz",
       "sha256": "a04fc034cb93f242f13d70ba775709f6f767bd57211072b5579e4960c5365af2",
       "size": 4318,
       "storage": "lfs",
@@ -3907,11 +4513,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/veins.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A228",
-      "path": "assets/local-ingest/r7/public/ro/maps/xmas.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/xmas.fld2.gz",
       "sha256": "bc3ed2052df5af5b1598a673e6555d16755ed904114cb772a1fe1164b5a1ad3d",
       "size": 3266,
       "storage": "lfs",
@@ -3924,11 +4532,13 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/xmas.fld2.gz",
+      "deployment_status": "never-deploy"
     },
     {
       "id": "A229",
-      "path": "assets/local-ingest/r7/public/ro/maps/yuno.fld2.gz",
+      "path": "private-assets/local-ingest/assets/local-ingest/r7/public/ro/maps/yuno.fld2.gz",
       "sha256": "e01afa552848be66bc80e13c32a675e8254d667e66ef489c933bd8750ef12f0c",
       "size": 5189,
       "storage": "lfs",
@@ -3941,7 +4551,9 @@
         "sourcePolicy": null,
         "report_reason": "地圖 field 壓縮資料，保留可重建來源"
       },
-      "transformations": []
+      "transformations": [],
+      "original_path": "assets/local-ingest/r7/public/ro/maps/yuno.fld2.gz",
+      "deployment_status": "never-deploy"
     }
   ],
   "source_references": [
@@ -4095,5 +4707,12 @@
       "source": "C:\\Users\\Administrator\\Pictures\\ROIMG\\御三家\\卡咪龜\\03.jpg",
       "status": "external-not-ingested"
     }
-  ]
+  ],
+  "isolation_root": "private-assets/local-ingest/",
+  "isolation_policy": "NEVER_DEPLOY; runtime-pending entries retain original paths until G8L-161",
+  "isolation_counts": {
+    "never_deploy": 211,
+    "runtime_pending": 18,
+    "followup_task": "G8L-161"
+  }
 }

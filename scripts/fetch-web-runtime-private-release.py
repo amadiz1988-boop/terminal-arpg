@@ -1,5 +1,6 @@
 """Fetch and verify the Git-pinned immutable private package. No remote mutations."""
 import argparse
+from local_ingest_policy import assert_deployable_path
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -38,6 +39,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def execute(args):
     root = Path(args.checkout).resolve(strict=True)
+    assert_deployable_path(root)
     # Defaults are the Production-pinned files; a prepared next release can be
     # verified by naming its versioned files under docs/project-control.
     control = root / 'docs/project-control'
@@ -94,6 +96,7 @@ def execute(args):
         return proof
     require(bool(args.destination), 'private_destination_required')
     destination = Path(args.destination).resolve()
+    assert_deployable_path(destination)
     require(not destination.exists() and not destination.is_relative_to(root) and
             not destination.is_relative_to(production), 'unsafe_destination')
     destination.mkdir(parents=True, exist_ok=False)
@@ -149,6 +152,7 @@ def execute(args):
     tree_rows = ''
     for asset in remote['assets']:
         path = asset['relative_path']
+        assert_deployable_path(path)
         approved = (path.startswith(('public/ro/client/', 'ops/ro-stack/dashboard/assets/pets/')) or
                     path == 'ops/ro-stack/dashboard/skill-ui-assets.json' or UI_THEME_ASSET_PATH.match(path))
         require(approved and ':' not in path and '\\' not in path and all(p not in ('', '.', '..') for p in path.split('/')), 'unsafe_package_path')
@@ -161,6 +165,8 @@ def execute(args):
     package_root = destination / 'package'
     with zipfile.ZipFile(archive) as package:
         names = package.namelist()
+        for name in names:
+            assert_deployable_path(name)
         require(set(names) == set(expected) and len(names) == len(expected) and len(set(n.casefold() for n in names)) == len(names), 'unexpected_archive_entries')
         for entry in package.infolist():
             asset = expected[entry.filename]

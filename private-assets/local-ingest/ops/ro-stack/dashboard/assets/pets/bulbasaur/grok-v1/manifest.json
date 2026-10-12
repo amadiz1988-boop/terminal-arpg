@@ -203,35 +203,35 @@
   },
   "animations": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 75,
       "loop": true
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 50,
       "loop": true
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 63,
       "loop": false
     },
     "run": {
-      "file": "run.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp",
       "frames": 8,
       "columns": 8,
       "frameDurationMs": 38,
       "loop": true
     },
     "pant": {
-      "file": "pant.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp",
       "frames": 6,
       "columns": 8,
       "frameDurationMs": 100,
@@ -248,7 +248,7 @@
       ]
     },
     "sleep": {
-      "file": "sleep.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp",
       "frames": 6,
       "columns": 8,
       "frameDurationMs": 300,
@@ -3511,32 +3511,32 @@
   },
   "outputs": {
     "idle": {
-      "file": "idle.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp",
       "sha256": "31b717c5694d75f97f8eef725f71b44aa6e0beb9de73aaa28d25c4c8aa8dc7df",
       "bytes": 10414
     },
     "walk": {
-      "file": "walk.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp",
       "sha256": "f7e05fe74042bc22b7c9df84f8ef57e1bb287ac9745fe335d1564bd92fb77ec9",
       "bytes": 15006
     },
     "happy": {
-      "file": "happy.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp",
       "sha256": "ec0598435dde55f02c9babe3d6446b52dd1ca2ebcee67c16b2e9bfd9679f11a8",
       "bytes": 19402
     },
     "run": {
-      "file": "run.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp",
       "sha256": "a63d3232c810a75e2690df69cffa0d8caca50bc44c1cc6f104d61fbfa4afa8f0",
       "bytes": 21160
     },
     "pant": {
-      "file": "pant.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp",
       "sha256": "93b1019b555fc541d102c6f6c00236c33717b3c2cc2c696c297607092702bd91",
       "bytes": 12884
     },
     "sleep": {
-      "file": "sleep.webp",
+      "file": "../../../../../../../../../ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp",
       "sha256": "704957101c2853e80a471babf4c82992660eaace14c6d36a715f7d48b5257170",
       "bytes": 9286
     }
