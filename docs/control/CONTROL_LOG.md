@@ -1,3 +1,15 @@
+## 2026-10-12 23:07:33 +08:00 | DONE G8L-165 決策權與玩家體驗完成定義
+- Linear 任務：G8L-165；本筆 DONE 為使用者指定的規則文件與 PR 交付，合併由 Grok Bot（中控）決定。
+- 做了什麼：於 AGENTS.md「AI 分工與派工規則」後新增「決策權與完成定義」三條繁體中文規則，明定使用者的遊戲內容與功能方向決策權、Grok Bot 的技術決策與純修 bug 正式部署決策權，以及 AI 團隊玩家體驗自測自修。PR 與正式驗收均須記錄首頁載入時間、主要 API p50/p95、操作反應時間、long task／掉幀；退化自行修正，使用者只審成果。
+- 一致性與保存：同步調整派工、持續授權、UI Policy、Completion Definition；依 R3 將被取代原文保存至[條款異動紀錄](https://github.com/amadiz1988-boop/terminal-arpg/blob/5693aa4e52aaa4f7bcc2c22292e3143af62663c4/docs/project-control/decision-log/2026-10-12-g8l-165-decision-authority-and-done.md)。既有 Web／Native promotion 段落只合併換行，全部文字保留，AGENTS.md 為 399 行。
+- 動到的分支和 commit SHA：docs/G8L-165-agents-rules，5693aa4e52aaa4f7bcc2c22292e3143af62663c4，從最新 origin/main 9e1b422fc339a99a29d502b9964548bb4f6670c5 建立；共用日誌分支 control-log，START e7ff42278217a0aab7eb51e02f97dfd4c4b40362。本次工作 commit 使用 git -c i18n.commitEncoding=utf-8 commit -F，訊息為「G8L-165: 新增決策權與玩家體驗完成定義」。
+- 推送與 PR 結果：任務分支一般 push 成功，遠端 SHA 已核對，沒有未推送工作提交；[PR #20](https://github.com/amadiz1988-boop/terminal-arpg/pull/20) 已開至 main，已確認僅有 2 個文件、1 個 commit、可合併，保留中控審查。START 已推送並核對 Linear 留言逐字一致；本筆 DONE 單獨提交推送後全文原樣同步 Linear。
+- 有沒有部署：沒有；本次沒有合併 main、操作正式 runtime、不 force push、不改 config.toml、不碰主資料夾未提交內容。
+- 測試結果：容量 preflight PASS；全樹、staged 及 commit hook structure-budget PASS，399／400 行、0 violations；兩份文件 UTF-8 無 BOM、嚴格 UTF-8 解碼、replacement character 與問號亂碼檢查 PASS；三條規則及量測項目、原文保存、promotion 文字一致性、相對連結、diff --check 與 staged diff --check PASS。4 項範圍內 review finding 均 FIX_MINIMAL，無剩餘範圍內缺陷；沒有擴大 review 或執行產品測試。Web／Browser／效能量測 N/A，這是規則文件修訂，沒有宣稱玩家體驗改善。
+- 分支與未推送項目：已確認遠端未合併 G8L 任務分支 1 條（本任務）；另 1 條 G8L-117 已合併待中控清理。其餘 legacy 分支活動狀態未確認。指定 worktree 自動產生的 4 個 untracked .githooks 包裝檔與 .local 本機容量／提交資料未納入 Git；沒有本次規則內容只留本機。
+- 下一步打算做什麼：同步 DONE 後停止本任務，交 Grok Bot 審查 PR #20 及決定合併；Linear 狀態本輪不改。
+- 需要使用者決定的事：無。
+
 ## 2026-10-12 22:58:59 +08:00 | START G8L-165 決策權與玩家體驗完成定義
 - Linear 任務：G8L-165。
 - 做了什麼：開始 AGENTS.md 三條繁體中文規則修訂；範圍為使用者遊戲內容決策權、Grok Bot 技術與純修 bug 正式部署決策權、AI 團隊玩家體驗自測自修及量測完成定義，並調整同檔衝突句子。
