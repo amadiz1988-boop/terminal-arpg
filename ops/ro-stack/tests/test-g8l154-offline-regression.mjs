@@ -59,3 +59,13 @@ test('apply rejects cached bundle with changed payload before initialization or 
  assert.equal(fs.existsSync(path.join(f.root,'.local/ro-stack/krm-transactions',f.opts.transactionId)),false);
  assert.deepEqual(fs.readFileSync(path.join(f.root,f.bundle.files[0].path)),before);
 });
+
+
+test('real cached and forced bundle results are deeply frozen',()=>{
+ const f=make();
+ for(const options of [{},{forceFull:true}]){
+  const result=current(...args(f),undefined,options);
+  assert.ok(Object.isFrozen(result));assert.ok(Object.isFrozen(result.bundle.files[0]));
+  assert.throws(()=>{result.bundle.files[0].sha256='tampered';},TypeError);
+ }
+});

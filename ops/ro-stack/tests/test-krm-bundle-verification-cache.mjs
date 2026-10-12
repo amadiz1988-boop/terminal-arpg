@@ -19,3 +19,15 @@ test('failure is not cached and a fresh process-local cache validates again',()=
  assert.equal(n,2);cache('aa','r',undefined,()=>++n);
  createBundleVerificationCache()('aa','r',undefined,()=>++n);assert.equal(n,4);
 });
+
+
+test('cached nested objects and arrays cannot be poisoned by a caller',()=>{
+ const cache=createBundleVerificationCache();let n=0;
+ const run=()=>{n++;return {bundle:{files:[{sha256:'original'}]}};};
+ const first=cache('aa','r',undefined,run);
+ assert.ok(Object.isFrozen(first));assert.ok(Object.isFrozen(first.bundle.files));
+ assert.throws(()=>{first.bundle.files[0].sha256='tampered';},TypeError);
+ assert.throws(()=>first.bundle.files.push({}),TypeError);
+ const next=cache('aa','r',undefined,run);
+ assert.equal(next.bundle.files[0].sha256,'original');assert.equal(n,1);
+});

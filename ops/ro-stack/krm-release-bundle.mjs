@@ -1,5 +1,5 @@
 import {timedSync} from './krm-timing.mjs';
-import {createBundleVerificationCache} from './krm-bundle-verification-cache.mjs';
+import {createBundleVerificationCache,freezeVerifiedBundle} from './krm-bundle-verification-cache.mjs';
 import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits} from './krm-finite-archive.mjs';
 import {auctionWebSchema} from './krm-auction-web-schema.mjs';
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
@@ -384,7 +384,7 @@ function verifyBundleMeasured(file,sha256,root,testMode=false,binding,{forceFull
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const scope=JSON.stringify([path.resolve(file),path.resolve(root),testMode]);
   const verify=()=>timedSync('verifyBundle.full',()=>verifyBundleUncached(file,sha256,root,testMode,binding));
-  if(forceFull)return verify();
+  if(forceFull)return freezeVerifiedBundle(verify());
   return cachedBundleVerification(sha256,scope,binding,verify);
 }
 function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
