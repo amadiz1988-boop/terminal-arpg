@@ -1,3 +1,13 @@
+## 2026-10-12 22:58:59 +08:00 | START G8L-165 決策權與玩家體驗完成定義
+- Linear 任務：G8L-165。
+- 做了什麼：開始 AGENTS.md 三條繁體中文規則修訂；範圍為使用者遊戲內容決策權、Grok Bot 技術與純修 bug 正式部署決策權、AI 團隊玩家體驗自測自修及量測完成定義，並調整同檔衝突句子。
+- 動到的分支和 commit SHA：任務分支 docs/G8L-165-agents-rules 將從最新 origin/main 9e1b422fc339a99a29d502b9964548bb4f6670c5 建立；指定 worktree 已核對尚不存在；共用日誌分支 control-log 基線 4b9597da63c2319f81b6700dbf26aee5c266bac4。
+- 推送結果：任務分支尚未建立或推送；本筆 START 單獨提交及一般推送後，全文原樣同步 Linear。
+- 有沒有部署：沒有；本次交付 PR 到 main，由 Grok Bot 審查及決定合併。
+- 測試結果：尚未執行文件驗收；已核對 Linear 任務、最新 main、control-log clean 且與 origin 一致。後續檢查 UTF-8 無 BOM、無問號亂碼、structure-budget 與 diff --check。
+- 下一步打算做什麼：先推送並同步 START，再執行容量 preflight、建立指定 worktree、修改、驗證、提交、push、開 PR；DONE 同樣只插於 CONTROL_LOG 最上方並原文同步 Linear。
+- 需要使用者決定的事：無；本次不 force push、不改 config.toml、不碰主資料夾未提交內容。已觀測遠端 G8L 命名工作分支 1 條，其餘 legacy 分支活動狀態未確認。
+
 ## 2026-10-12 22:57:15 +08:00 | START G8L-162／G8L-117 Native HP60 successor 與固定 Web 正式部署
 - 任務：G8L-162／G8L-117，後續 Web 驗收結果同步 G8L-125／G8L-145。依使用者與中控本輪明確授權執行正式部署，純 bug 修正不逐步請人類批准。
 - 已授目標 A至C：核對 Native PR #1 已合併與 exact source 208b9d6a707b12015e4f155e7a628b782a25b94b，沿用 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9，從 APPLIED PC10_NATIVE_E783_WEB742_RECOVERY_20261012 走 NATIVE_SUCCESSOR，KRM 推 fence40至41；全部驗收 PASS 後 acceptance／finalize 至 PROMOTED。
