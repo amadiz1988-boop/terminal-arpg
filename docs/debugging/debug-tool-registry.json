@@ -16,10 +16,10 @@
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
       "layers": ["DEPLOYMENT"],
-      "covers": ["Exact e783 five-file delta against accepted b5fb", "Existing scoped profile routing and retained config/baseline", "New map artifact and compiler include trace binding", "Retained library/source/SDK hash rejection"],
-      "command": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "covers": ["Exact e783 five-file delta against accepted b5fb", "Existing scoped profile routing and retained config/baseline", "New map artifact and compiler include trace binding", "Retained library/source/SDK hash rejection", "PDB header length and original successful attempt continuation with distinct producer/verifier provenance"],
+      "command": "node --test --test-name-pattern=\"PDB|Postbuild\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
-      "limits": "Direct contract and reference tests with synthetic compiler traces and one 3-byte temporary file, removed in finally. No actual Native compilation, full receipt import, runtime, DB, deployment or Browser proof. HUNT must execute the source-bound map builder after published tooling and capacity approval."
+      "limits": "Current affected tests cover actual-header bytes and synthetic original-attempt rejection without compiling or cleanup. Earlier seven contract/reference tests are retained. Read-only --inspect-postbuild verifies the exact original successful MSBuild attempt, eight pinned references, source/inputs/traces/artifacts and both tool identities; it writes no receipt. Only HUNT uses published --resume-postbuild for exact cleanup and receipt, then import. No new build, runtime, DB, deployment or Browser proof."
     },
     {
       "id": "g138-existing-build-import-v1",

@@ -13,6 +13,12 @@ export const RECOVERY_PINS=Object.freeze({source:'e783ec59ec552f70e7fe1f99b77348
 export const RECOVERY_PATHS=['src/map/persistent_agent.cpp','src/map/persistent_agent_recovery_policy.hpp',
   'src/map/persistent_agent_survival.inc','tools/pa-recovery-policy/build-and-test-recovery-policy.ps1',
   'tools/pa-recovery-policy/test_recovery_policy.cpp'];
+export const RECOVERY_POSTBUILD=Object.freeze({
+  blocker:'db1361d0a13dc3e4aade348fb46dfcc1e7a672642091cf6fcfe444fe489e7ef9',blocker_bytes:4635,
+  job:'2d5cbd14acbab996565c993a9f5127826f92d79b9fc749ee0b730f23e0e22969',
+  authority:'db7f664e145b109622283fb075e42549a610e3f9',
+  producer:Object.freeze({git_sha:'271adec93900adfdf56410c30cdef4bc3e969c36',
+    module_sha256:'d7bc35d927ad99d4e255720fb0362070268b99d6333f5791ff8f66de5f7717c6'})});
 const P=RECOVERY_PINS,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hash=b=>createHash('sha256').update(b).digest('hex');
 const need=(v,c)=>{if(!v)throw Error('KRM_RECOVERY_'+c);};
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
@@ -96,12 +102,17 @@ export function assertRecoveryBuild(b,i,ctx){need(b.schema_version==='hunt-recov
   b.exit_code===0&&b.attempts===1&&b.runtime_started===false&&b.production_touched===false&&
   eq(b.argv,ctx.argv)&&samePath(b.cwd,i.roots.native)&&eq(b.input_evidence,i.evidence)&&
   eq(b.source_inputs,ctx.inputs)&&eq(b.retained,ctx.retained)&&eq(b.external_inputs,ctx.external)&&
-  eq(b.tooling,ctx.tooling)&&
+  eq(b.tooling,b.postbuild_continuation?RECOVERY_POSTBUILD.producer:ctx.tooling)&&
+  (!b.postbuild_continuation||eq(b.postbuild_continuation.verifier,ctx.tooling))&&
   b.cleanup?.result==='PASS'&&eq(b.cleanup.paths,['obj','tmp']),'BUILD_RECEIPT');
   need(b.artifacts?.length===2&&b.artifacts.every((r,n)=>samePath(r.path,path.join(i.roots.map,'bin',n?'map-server.pdb':'map-server.exe'))&&
     r.bytes>0)&&b.artifacts[0].sha256!==ctx.baseline.binary_sha256,'NEW_MAP_ARTIFACTS');return true;
 }
-function verifyBuild(b,i,ctx){assertRecoveryBuild(b,i,ctx);b.artifacts.forEach(recoveryRef);
+export function assertRecoveryPdbHeader(bytes){const magic=Buffer.from('Microsoft C/C++ MSF 7.00\r\n','ascii');
+  need(Buffer.isBuffer(bytes)&&bytes.subarray(0,magic.length).equals(magic),'PDB');return true;}
+export function verifyRecoveryBuild(b,i,ctx){assertRecoveryBuild(b,i,ctx);
+  if(b.postbuild_continuation)need(eq(b,continuationReceipt(i,ctx)),'CONTINUATION_CHANGED');
+  b.artifacts.forEach(recoveryRef);
   need(samePath(b.log.path,path.join(i.roots.map,'logs/build.log')),'LOG_PATH');recoveryRef(b.log);
   const names=['CL.read.1.tlog','CL.command.1.tlog','link.read.1.tlog'];
   need(b.traces?.length===3&&b.traces.every((r,n)=>samePath(r.path,path.join(i.roots.map,'logs',names[n]))),'TRACE_PATHS');
@@ -110,7 +121,49 @@ function verifyBuild(b,i,ctx){assertRecoveryBuild(b,i,ctx);b.artifacts.forEach(r
   const pe=fs.readFileSync(b.artifacts[0].path),offset=pe.readUInt32LE(0x3c);
   need(pe.toString('ascii',0,2)==='MZ'&&pe.toString('ascii',offset,offset+4)==='PE\0\0'&&
     pe.readUInt16LE(offset+4)===0x8664&&pe.readUInt16LE(offset+24)===0x20b,'PE_X64');
-  need(fs.readFileSync(b.artifacts[1].path).toString('ascii',0,24)==='Microsoft C/C++ MSF 7.00\r\n','PDB');return true;
+  assertRecoveryPdbHeader(fs.readFileSync(b.artifacts[1].path));return true;
+}
+export function assertRecoveryAttempt(a,before,ctx,i){need(a.source_sha===P.source&&a.exit_code===0&&a.error===null&&
+  a.runtime_started===false&&a.production_touched===false&&eq(a.argv,ctx.argv)&&samePath(a.cwd,i.roots.native)&&
+  eq(before.source,ctx.s)&&eq(before.inputs,ctx.inputs)&&eq(before.retained,ctx.retained)&&
+  eq(before.external,ctx.external)&&eq(before.argv,ctx.argv),'ORIGINAL_ATTEMPT_CHANGED');return true;}
+function continuationReceipt(i,ctx){const F=RECOVERY_POSTBUILD,root=i.roots.map,
+    blockerRef={path:path.join(path.dirname(root),'hunt-cycle-e783-postbuild-pdb-blocker-20261012.json'),bytes:F.blocker_bytes,sha256:F.blocker},
+    blocker=json(recoveryRef(blockerRef));
+  need(blocker.source===P.source&&blocker.tool===F.producer.git_sha&&blocker.authority===F.authority&&
+    blocker.attempts===1&&blocker.builder_exit===0&&blocker.wrapper_exit===1&&blocker.error==='KRM_RECOVERY_PDB','ORIGINAL_PRODUCER');
+  const names=['attempt.json','source-before.json','bin/map-server.exe','bin/map-server.pdb','logs/build.log',
+    'logs/CL.read.1.tlog','logs/CL.command.1.tlog','logs/link.read.1.tlog'];
+  need(blocker.refs?.length===names.length&&blocker.refs.every((r,n)=>samePath(r.path,path.join(root,names[n]))),'ORIGINAL_REF_SET');
+  blocker.refs.forEach(recoveryRef);const [attempt,sourceBefore,exe,pdb,log,...traces]=blocker.refs;
+  const a=json(attempt.path),before=json(sourceBefore.path);assertRecoveryAttempt(a,before,ctx,i);need(eq(a.log,log),'ORIGINAL_LOG');
+  git(i.roots.metadata,'merge-base','--is-ancestor',F.producer.git_sha,'HEAD');
+  const old=execFileSync('git',['-C',i.roots.metadata,'show',F.producer.git_sha+':ops/ro-stack/krm-recovery-build.mjs'],{windowsHide:true});
+  need(hash(Buffer.from(old.toString('utf8').replace(/\r?\n/g,'\r\n')))===F.producer.module_sha256,'ORIGINAL_TOOL_BYTES');
+  return {schema_version:'hunt-recovery-map-build-v1',result:'PASS',owner_task_id:P.owner,source_sha:P.source,source_tree:P.tree,
+    baseline_sha:P.parent,exit_code:0,attempts:1,argv:ctx.argv,cwd:i.roots.native,input_evidence:i.evidence,
+    source_inputs:ctx.inputs,retained:ctx.retained,external_inputs:ctx.external,tooling:F.producer,
+    artifacts:[exe,pdb],traces,log,runtime_started:false,production_touched:false,cleanup:{result:'PASS',paths:['obj','tmp']},
+    postbuild_continuation:{blocker:blockerRef,attempt,source_before:sourceBefore,original_authority:F.authority,
+      verifier:ctx.tooling,recompiled:false}};
+}
+export function inspectRecoveryPostbuild(file){need(observe(file).sha256===RECOVERY_POSTBUILD.job,'ORIGINAL_JOB');
+  const {i,ctx}=inspectRecoveryJob(file),b=continuationReceipt(i,ctx);verifyRecoveryBuild(b,i,ctx);return {i,ctx,b};}
+function finishRecoveryReceipt(root,b){
+  need(!fs.existsSync(path.join(root,'map-build-receipt.json')),'RECEIPT_EXISTS');
+  for(const name of b.cleanup.paths){const target=path.resolve(root,name);need(target.startsWith(path.resolve(root)+path.sep),'CLEANUP_BOUNDARY');
+    safe(target);fs.rmSync(target,{recursive:true});need(!fs.existsSync(target),'CLEANUP_FAILED');}
+  fs.writeFileSync(path.join(root,'map-build-receipt.json'),JSON.stringify(b,null,2)+'\n',{flag:'wx'});
+  return observe(path.join(root,'map-build-receipt.json'));
+}
+export function resumeRecoveryPostbuild(file){const {i,b}=inspectRecoveryPostbuild(file);
+  need(git(i.roots.metadata,'status','--porcelain=v1')===''&&
+    git(i.roots.metadata,'ls-remote','--refs','origin','refs/heads/codex/canonical-deployment-tooling-v2').split(/\s/)[0]===
+    git(i.roots.metadata,'rev-parse','HEAD'),'PUBLISHED_TOOLING');
+  // An exited original invocation is mandatory; never remove intermediates of a live compiler.
+  const builders=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+    "@(Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('MSBuild.exe','cl.exe','link.exe') }).Count"],{windowsHide:true}).toString().trim();
+  need(builders==='0','BUILD_INFLIGHT');return finishRecoveryReceipt(i.roots.map,b);
 }
 export function recoveryCoverage(b){need(b.native_build?.profile===RECOVERY_PROFILE&&b.native_git_sha===P.source&&
   b.native_build.source_sha===P.source&&b.native_build.baseline_sha===P.parent&&b.tests_result==='PASS'&&
@@ -123,7 +176,7 @@ export function importRecoveryBuild(i,inputFile,inputHash,{owner,sha,metadata=nu
   need(i.schema_version==='krm-scoped-native-build-input-v1'&&owner===P.owner&&i.owner_task_id===owner&&sha===P.source,'OWNER');
   keys(i.evidence,Object.keys(p.evidence));for(const [k,r]of Object.entries(i.evidence))need(r.sha256===p.evidence[k],'PROFILE_BINDING');
   const {map_build,...evidence}=i.evidence,job={schema_version:'hunt-recovery-map-job-v1',owner_task_id:owner,roots:i.roots,evidence},ctx=context(job);
-  const b=json(recoveryRef(map_build));verifyBuild(b,job,ctx);
+  const b=json(recoveryRef(map_build));verifyRecoveryBuild(b,job,ctx);
   const producer={root:i.roots.metadata,git_sha:git(i.roots.metadata,'rev-parse','HEAD'),
     module_sha256:hash(fs.readFileSync(fileURLToPath(import.meta.url))),created_at:metadata?.created_at||new Date().toISOString()};
   need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
@@ -139,7 +192,8 @@ export function importRecoveryBuild(i,inputFile,inputHash,{owner,sha,metadata=nu
     test_applicability:[{disposition:'REUSE_ACCEPTED_BASELINE_TEST_RESULTS_WITH_ORIGINAL_SOURCE_IDENTITIES',source_sha:P.parent,
       receipt:evidence.baseline,atomic_tp_thirteen_bodies_unchanged:true,db_verified:false,runtime_verified:false,live_acceptance:'NOT_RUN'}],
     artifact_source_identities:{...base.artifact_source_identities,map:sha},
-    original_build:{references:i.evidence,map_source_sha:sha,canonical_builder_executed:true},metadata_producer:producer,
+    original_build:{references:i.evidence,map_source_sha:sha,canonical_builder_executed:true,
+      build_producer:b.tooling,postbuild_verifier:b.postbuild_continuation?.verifier||null},metadata_producer:producer,
     input_identity:{path:path.resolve(inputFile),sha256:inputHash},native_rebuilt:false,binaries_copied:false,
     tests_executed_by_importer:false,production_touched:false};recoveryCoverage(result);return result;
 }
@@ -172,13 +226,14 @@ export function buildRecoveryMap(file){const {i,ctx}=inspectRecoveryJob(file),ro
     artifacts:['map-server.exe','map-server.pdb'].map(n=>observe(path.join(root,'bin',n))),traces,log:observe(log),
     runtime_started:false,production_touched:false,cleanup:{result:'PASS',paths:['obj','tmp']}};
   // Verify bytes and compiler trace before disposing of only this attempt's intermediates.
-  verifyBuild(b,i,ctx);
-  for(const name of b.cleanup.paths){const target=path.resolve(root,name);need(target.startsWith(path.resolve(root)+path.sep),'CLEANUP_BOUNDARY');
-    safe(target);fs.rmSync(target,{recursive:true});need(!fs.existsSync(target),'CLEANUP_FAILED');}
-  write('map-build-receipt.json',b);return observe(path.join(root,'map-build-receipt.json'));
+  verifyRecoveryBuild(b,i,ctx);
+  return finishRecoveryReceipt(root,b);
 }
 if(process.argv[1]&&samePath(process.argv[1],fileURLToPath(import.meta.url))){try{
-  need(process.argv.length===4&&['--inspect-job','--build'].includes(process.argv[2]),'USAGE');
-  const result=process.argv[2]==='--build'?buildRecoveryMap(process.argv[3]):(()=>{const {ctx}=inspectRecoveryJob(process.argv[3]);
+  need(process.argv.length===4&&['--inspect-job','--build','--inspect-postbuild','--resume-postbuild'].includes(process.argv[2]),'USAGE');
+  const mode=process.argv[2],result=mode==='--build'?buildRecoveryMap(process.argv[3]):
+    mode==='--resume-postbuild'?resumeRecoveryPostbuild(process.argv[3]):mode==='--inspect-postbuild'?(()=>{
+      const {b}=inspectRecoveryPostbuild(process.argv[3]);return {result:'POSTBUILD_VERIFIED_READONLY',producer:b.tooling,
+        verifier:b.postbuild_continuation.verifier,artifacts:b.artifacts,recompiled:false,cleanup:'NOT_RUN',receipt:'NOT_WRITTEN'};})():(()=>{const {ctx}=inspectRecoveryJob(process.argv[3]);
     return {result:'BUILD_INPUTS_READY_NOT_BUILT',source:ctx.s,argv:ctx.argv,declaredInputs:ctx.inputs.length,compileUnits:ctx.units.length};})();
   console.log(JSON.stringify(result));}catch(e){console.error(JSON.stringify({result:'FAIL',error:e.message}));process.exitCode=1;}}

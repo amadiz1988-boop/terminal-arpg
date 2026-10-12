@@ -5,11 +5,32 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {RECOVERY_PROFILE,RECOVERY_PINS as P,RECOVERY_PATHS,recoveryProfile,assertRecoverySource,
-  recoveryArgv,assertRecoveryBuild,assertRecoveryTrace,recoveryRef,recoveryCoverage} from '../krm-recovery-build.mjs';
+  recoveryArgv,assertRecoveryBuild,assertRecoveryTrace,recoveryRef,recoveryCoverage,
+  assertRecoveryPdbHeader,assertRecoveryAttempt,RECOVERY_POSTBUILD} from '../krm-recovery-build.mjs';
 import {G138_FINAL,G138_PINS,G138_CONFIG,g138Profile} from '../krm-g138-build.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 import {krmNativeConfigPaths} from '../krm-release-identity.mjs';
 const copy=x=>structuredClone(x),H='a'.repeat(64);
+test('PDB magic accepts all intended bytes and rejects old 24-byte slice, truncation and corruption',()=>{
+  const actual=Buffer.from('4D6963726F736F667420432F432B2B204D534620372E30300D0A1A4453000000','hex');
+  assert.equal(Buffer.byteLength('Microsoft C/C++ MSF 7.00\r\n'),26);
+  assert.equal(actual.subarray(0,24).equals(Buffer.from('Microsoft C/C++ MSF 7.00\r\n')),false);
+  assert.equal(assertRecoveryPdbHeader(actual),true);
+  for(const b of [actual.subarray(0,24),actual.subarray(0,25),Buffer.alloc(32),Buffer.from(actual)]){
+    if(b.length===32&&b[0]!==0)b[25]=0;assert.throws(()=>assertRecoveryPdbHeader(b),/KRM_RECOVERY_PDB/);}
+});
+test('Postbuild original successful attempt requires matching source, inputs, retained bytes and invocation',()=>{
+  const ctx={s:{head:P.source},argv:['map','exact'],inputs:[{sha256:H}],retained:[{sha256:H}],external:[{sha256:H}]},
+    i={roots:{native:path.resolve('native-fixture')}},before={source:ctx.s,argv:ctx.argv,inputs:ctx.inputs,retained:ctx.retained,external:ctx.external},
+    a={source_sha:P.source,exit_code:0,error:null,runtime_started:false,production_touched:false,argv:ctx.argv,cwd:i.roots.native};
+  assert.equal(assertRecoveryAttempt(a,before,ctx,i),true);
+  for(const mutate of [a=>a.exit_code=1,a=>a.error='compile error',a=>a.source_sha=P.parent,a=>a.argv=['wrong'],
+    a=>a.cwd=path.resolve('wrong-root'),a=>a.runtime_started=true,a=>a.production_touched=true]){
+    const bad=copy(a);mutate(bad);assert.throws(()=>assertRecoveryAttempt(bad,before,ctx,i),/ORIGINAL_ATTEMPT_CHANGED/);}
+  for(const k of ['source','argv','inputs','retained','external']){const bad=copy(before);bad[k]=null;
+    assert.throws(()=>assertRecoveryAttempt(a,bad,ctx,i),/ORIGINAL_ATTEMPT_CHANGED/);}
+  assert.equal(RECOVERY_POSTBUILD.producer.git_sha,'271adec93900adfdf56410c30cdef4bc3e969c36');
+});
 const contract=()=>({owner:P.owner,native:{repository:G138_PINS.repository,accepted_source_sha:P.source,release_ref:P.ref},
   rollover:{native_mode:'APPLY',predecessor:{release:{native_sha:P.parent}}},native_build:{schema_version:1,
     profile:RECOVERY_PROFILE,source_sha:P.source,source_tree:P.tree,baseline_sha:P.parent,parent_sha:P.parent,release_ref:P.ref,
