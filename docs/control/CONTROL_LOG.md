@@ -1,3 +1,20 @@
+## 2026-10-13 01:24:04 +08:00 | DONE | G8L-166 main1f589211 正式 Native 與 Web 續作
+
+- 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。本輪結果 DEPLOYMENT_BLOCKED_BEFORE_MATERIALIZE；DONE 指停止回報完成，Native／Web 正式部署尚未完成。只在 G8L-166 留言，不改卡片狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。START 前已 fetch、merge main1f589211 並 push；本輪實際工具為 1f589211f8aa7c7d5ca7d9c0abaf198f22eea24b。報告 commit d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3 已 push，沒有新分支／worktree／rebase／force push。
+- A 已通過：main #23 的 accelerator-collect 實際 PASS、errors=[]、payload_unchanged=true、production_mutated=false；login／char／map／Dashboard／DB 各1，OpenKore=0。KRM dependencies component PASS，production-capabilities.json 已存在，沒有此項缺檔阻擋。
+- A 阻擋：GitHub authority 仍為 ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc，tooling_ref=codex/canonical-deployment-tooling-v2、SHA=56ba8214de58dd246f2a3d32bb91408fd9ae148e，沒有 PC10_G8L162_HP60_NATIVE_FORWARD_20261012 admission。main HP60 scope 要求 refs/heads/main @ 1f589211、fingerprint E1AAAB78EB8624AC7153E93F5B636CA9BA0A77EF381B5B739B9998FE29BDB9CF（77 inputs）。ref／SHA／fingerprint／exact-digest admission 不符。
+- 停止位置：READ_ONLY_PUBLISHED_AUTHORITY_PREREQUISITE。CANONICAL_AUTHORITY_REQUIRED 為 source predicate 對應 gate，沒有執行正式 v2-precheck，沒有 sealed candidate；materialize／admit／seal／apply 全未執行。main 的一次性 publisher 固定舊 worktree／package／authority child／71 inputs，publication argv 採 force-with-lease，本輪沒有執行或改寫該流程。
+- 正式現況：PC10_NATIVE_E783_WEB742_RECOVERY_20261012 仍 APPLIED rev12／fence40；owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1，既有 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE。state／lease／pending／journal hash 前後一致；pending 存在、drift OPEN。effective Native=e783ec59、Web=74290a56、assets=9db78ab0；HP60 修正及指定 Web 尚未上線，未驗可見畫面。
+- B：HP60 60%→補給回程→63～79%不喝／低於60%才喝、CR1／CR2 買入→回程→續掛、桌機／手機 Browser 全 NOT_RUN。首頁載入、API p50／p95、操作反應、long task>50ms／掉幀全 NOT_MEASURED；截圖 NONE。沒有進入 SSO，沒有觀測到人工登入阻擋。
+- C：acceptance／finalize NOT_RUN，沒有新 final-receipt、沒有 PROMOTED／FINALIZED、lease 未 RELEASED、pending 未清空、drift 未 CLOSED；沒有轉移 fence40→41。
+- D：WAIT_C／NOT_RUN。固定 Web 6b18929200250339f9e32c60787006377b5fc0cb 的 package、G8L-158 排除、轉蛋／三張藥水素材與 a～g 均未驗；未部署／finalize，Server Control Center 未執行 Health／Stop／Start。
+- E：KRM_TIMING_SUMMARY=1 已設定。兩次正式部署 NOT_STARTED，總時間／最慢五步 NOT_MEASURED，不能與舊39分鐘比較。collector 已記錄呼叫合計17.3668428秒，僅 MEASURED_CALLS_ONLY；dependencies component 0.2358ms，該 summary process lifetime107.4362ms，皆非部署總時間。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。列出 exact GitHub 證據、各段結果、停止位置、timing 界限與 review 處置。git diff --check／structure-budget PASS；前輪 npm133／KRM176 為歷史來源測試，本輪未重跑。
+- 中控接續：在 reviewed 既有 KRM publication 機制補 main exact pin／77-input fingerprint／固定 HP60 successor admission，保留 parent CAS、舊 admissions、hash／owner／lease／fence／rollback／exact-digest，採 fast-forward 普通 push。由原 producer 產生實際 bounded seal／cutover digest 後登記，不用 placeholder、不放寬 gate；完成工具採用後才沿原 lease40→41 續部署。這是技術缺口，無新增玩法或使用者確認需求。
+- 邊界與未推送：正式機只讀、沒有重啟／回滾／角色操作，沒有手改 lease／state／journal／receipt；config.toml 與主資料夾未修改。本任務工作分支1條、另沿用control-log，全案活躍分支數 UNKNOWN。原始 collector／timing／fixture 證據只留本機 .local，未加入公開Git；沒有未推送 tracked 程式變更。
+- CONTROL_LOG：本段去重後只插最上方，舊 bytes 保持不變；control-log commit 僅改 docs/control/CONTROL_LOG.md。本段全文原樣貼 Linear G8L-166。
+
 ## 2026-10-13 01:04:40 +08:00 | START | G8L-166 main1f589211 正式 Native 與 Web 續作
 
 - 任務：中控已合併 #23 並授權純修 bug 正式部署，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，沿原 owner／lease 續作。
