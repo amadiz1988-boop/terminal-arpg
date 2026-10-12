@@ -1,3 +1,13 @@
+## 2026-10-12 20:42:36 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-157
+- 做了什麼：修訂還原 ro-asset-index SKILL.md，移除 ro-original-ui 依賴與過時 runtime 權威，補 7 份 references、3 支抽取器及唯讀 validator，新增 10 項測試與來源報告。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/11 待審。
+- 動到的分支和 commit SHA：feat/G8L-157-ro-asset-index-skill，d528718c1aae1820f4c1a8d68ba9d4ada73d812e；開始日誌 54384698。本筆於專用 worktree detached origin/control-log 單獨提交。
+- 推送結果：任務分支成功推送且遠端 SHA 一致。14 檔 +2058/-0，所有任務修改已推；本筆自身日誌推送及 Linear 同步結果於當次對話回報。全專案活動分支數未盤點。
+- 有沒有部署：沒有；未合併 PR，未抽取、生成或入庫素材。主專案與 G8L-160 分支均未修改。
+- 測試結果：npm test 114/114（7 個檔案，含新增 10 項）通過；structure-budget 10/10 通過、整體及 staged 零違規；7 份索引 validator PASS、skill frontmatter PASS、3/3 抽取器語法解析通過；UTF-8 無 BOM 14/14、diff --check PASS。
+- 下一步打算做什麼：Linear 改 In Review，專用 worktree 切回 feat/G8L-157-ro-asset-index-skill 保持乾淨並保留，交中控審 PR。
+- 需要使用者決定的事：PR 審查與合併。外部 Client／GRF DLL 抽取及未修復 builder/sync 屬後續範圍，本輪沒有擴大。
+
 ## 2026-10-12 20:33:16 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-157
 - 做了什麼：依 G8L-155 報告修訂還原 ro-asset-index skill，使用 6e15f1cb 文字基準，補 b0f01cf8 references／抽取器及 ac6f2d49 validator；保留 main 既有索引和 resolver。
