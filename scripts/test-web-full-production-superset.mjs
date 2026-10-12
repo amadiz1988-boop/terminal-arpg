@@ -28,8 +28,8 @@ for (const id of [
   'configEditor', 'discordLoginButton', 'discordRequiredGate',
   'discordRequiredLink', 'discordRequiredMessage',
 ]) check(ids.includes(id), `missing UI control ${id}`);
-check(html.includes('src="/config-editor.js?v=config-v1"'),
-  'M1 character configuration editor module');
+check(html.includes('src="/hunt-settings.js?v=hunt-settings-v3"'),
+  'Hunt Settings V3 character configuration module');
 check(!ids.includes('supplyForm') && !ids.includes('supplyWeight'),
   'superseded Supply fields are unavailable in the Player UI');
 check(app.includes('mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId)'),

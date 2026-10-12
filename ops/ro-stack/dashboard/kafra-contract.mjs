@@ -1,0 +1,157 @@
+const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
+const uuid = (s) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(s ?? ''));
+const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
+  ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
+export const isKafraAction = (s) => ['service_storage_deposit', 'service_storage_withdraw'].includes(s);
+export function kafraServiceProjection(map, snapshot, legacyService = null) {
+  if (map !== 'g8l_hub') return legacyService;
+  const service = snapshot?.service;
+  // Hub availability is published by Native. Never manufacture a ready endpoint
+  // from the player's map or from a Browser-supplied NPC name.
+  return service?.map === 'g8l_hub' && service.npc === '#G8L_HubStorage' && service.storageMenuIndex === 1
+    ? service : null;
+}
+export function sameIdentity(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = Object.keys(a).sort();
+  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && sameIdentity(a[k], b[k]));
+}
+export function validItemIdentity(v) {
+  return v && typeof v === 'object' &&
+    ['internalId','itemId','equip','identify','refine','attribute','expireTime','favorite','bound','equipSwitch','enchantGrade'].every(k => int(v[k])) &&
+    int(v.itemId, 1) && typeof v.uniqueId === 'string' && /^\d{1,20}$/.test(v.uniqueId) &&
+    Array.isArray(v.cards) && v.cards.length === 4 && v.cards.every(n => int(n)) &&
+    Array.isArray(v.options) && v.options.length === 5 && v.options.every(o => o &&
+      int(o.id) && Number.isSafeInteger(o.value) && int(o.param));
+}
+const validRows = (rows, index) => Array.isArray(rows) &&
+  new Set(rows.map(r => r?.[index])).size === rows.length && rows.every(r =>
+    int(r?.[index]) && int(r.itemId, 1) && int(r.amount, 1) &&
+    validItemIdentity(r.itemIdentity) && r.itemIdentity.itemId === r.itemId);
+
+export function kafraSnapshot({ accountId, charId, state, live, model, storageRow, service, now = Date.now() }) {
+  const unavailable = reason => ({ accountId, charId, available: false, consistent: false, reason });
+  if (state?.accountId !== accountId || state?.charId !== charId || !state.agentEnabled ||
+      state.controlOwner !== 'SERVER_AGENT' || state.ownershipState !== 'SERVER_AGENT')
+    return unavailable('KAFRA_OWNER_UNAVAILABLE');
+  const revision = model?.character?.revision;
+  const inventoryGeneration = model?.character?.inventoryGeneration;
+  const value = storageRow?.snapshot;
+  if (!live?.fresh || live.accountId !== accountId || !int(revision) || !int(inventoryGeneration, 1) ||
+      state.revision !== revision || live.revision !== revision || storageRow?.revision !== revision ||
+      !int(storageRow?.generation, 1) || !int(storageRow?.updatedAt, 1) ||
+      now - storageRow.updatedAt > 15000 || storageRow.updatedAt > now + 1000 ||
+      value?.schemaVersion !== 1 || value.accountId !== accountId || value.storId !== 0 ||
+      !int(value.capacity, 1) || !int(value.usedSlots) ||
+      !validRows(value.entries, 'storageIndex') || value.entries.length !== value.usedSlots ||
+      !validRows(model.inventory, 'inventoryIndex') ||
+      model.inventory.some(r => r.inventoryGeneration !== inventoryGeneration))
+    return unavailable('KAFRA_READBACK_STALE');
+  const available = storageRow.available === true && !storageRow.activeCommandId && Boolean(service) &&
+    state.agentMode === 'PERSISTENT_IDLE';
+  return { accountId, charId, storId: 0, revision, inventoryGeneration,
+    storageGeneration: storageRow.generation, inventory: model.inventory,
+    storage: value.entries, capacity: value.capacity, usedSlots: value.usedSlots,
+    map: live.map, service, consistent: true, available,
+    reason: available ? null : 'KAFRA_SERVICE_UNAVAILABLE' };
+}
+
+export function normalizeKafraPayload(body, accountId, charId) {
+  const deposit = body.action === 'service_storage_deposit';
+  const index = deposit ? 'inventoryIndex' : 'storageIndex';
+  if (!isKafraAction(body.action) || body.accountId !== accountId || body.charId !== charId ||
+      body.storId !== 0 || !int(body[index]) || !int(body.itemId, 1) ||
+      !int(body.quantity, 1) || body.quantity > 30000 || !int(body.inventoryGeneration, 1) ||
+      !int(body.storageGeneration, 1) || !validItemIdentity(body.itemIdentity) ||
+      body.itemIdentity.itemId !== body.itemId || typeof body.npcName !== 'string' ||
+      !/^[A-Za-z0-9_ #:-]{1,64}$/.test(body.npcName) || !/^[a-z0-9_]{1,31}$/.test(body.targetMap) ||
+      !int(body.storageMenuIndex, 1) || body.storageMenuIndex > 8)
+    throw new Error('KAFRA_INTENT_INVALID');
+  // Fixed field order retains the existing payload-hash idempotency convention.
+  return { npcName: body.npcName, targetMap: body.targetMap, accountId, charId, storId: 0,
+    itemId: body.itemId, quantity: body.quantity, inventoryGeneration: body.inventoryGeneration,
+    storageGeneration: body.storageGeneration, storageMenuIndex: body.storageMenuIndex,
+    [index]: body[index], itemIdentity: canonical(body.itemIdentity) };
+}
+export function kafraCommandPayload(snapshot, row, operation, quantity, commandId) {
+  const deposit = operation === 'DEPOSIT';
+  const index = deposit ? 'inventoryIndex' : 'storageIndex';
+  const rows = deposit ? snapshot?.inventory : snapshot?.storage;
+  if (!['DEPOSIT','WITHDRAW'].includes(operation) || !uuid(commandId) ||
+      !snapshot?.consistent || !snapshot.available || !rows?.includes(row) || !int(quantity, 1) || quantity > row.amount ||
+      deposit && row.inventoryGeneration !== snapshot.inventoryGeneration)
+    throw new Error('KAFRA_SELECTION_STALE');
+  const action = deposit ? 'service_storage_deposit' : 'service_storage_withdraw';
+  return { action, commandId, expectedRevision: snapshot.revision,
+    ...normalizeKafraPayload({ action, accountId: snapshot.accountId, charId: snapshot.charId,
+      storId: 0, npcName: snapshot.service.npc, targetMap: snapshot.service.map,
+      storageMenuIndex: snapshot.service.storageMenuIndex, itemId: row.itemId, quantity,
+      inventoryGeneration: snapshot.inventoryGeneration, storageGeneration: snapshot.storageGeneration,
+      [index]: row[index], itemIdentity: row.itemIdentity }, snapshot.accountId, snapshot.charId) };
+}
+export function validateKafraSelection(snapshot, body) {
+  const operation = body.action === 'service_storage_deposit' ? 'DEPOSIT' : 'WITHDRAW';
+  const index = operation === 'DEPOSIT' ? 'inventoryIndex' : 'storageIndex';
+  const rows = operation === 'DEPOSIT' ? snapshot.inventory : snapshot.storage;
+  const row = rows?.find(r => r[index] === body[index]);
+  if (snapshot.revision !== body.expectedRevision || snapshot.inventoryGeneration !== body.inventoryGeneration ||
+      snapshot.storageGeneration !== body.storageGeneration || !row || row.itemId !== body.itemId ||
+      !sameIdentity(row.itemIdentity, body.itemIdentity)) throw new Error('KAFRA_SELECTION_STALE');
+  const expected = kafraCommandPayload(snapshot, row, operation, body.quantity, body.commandId);
+  if (!sameIdentity(normalizeKafraPayload(body, snapshot.accountId, snapshot.charId),
+      normalizeKafraPayload(expected, snapshot.accountId, snapshot.charId))) throw new Error('KAFRA_SELECTION_STALE');
+}
+export function parseKafraReceipt(r) {
+  if (!r || !uuid(r.commandId) || !['DEPOSIT','WITHDRAW'].includes(r.operation) ||
+      !int(r.accountId, 1) || !int(r.charId, 1) || r.storId !== 0 ||
+      !['CONFIRMED','REJECTED','UNCERTAIN'].includes(r.outcome) || typeof r.reason !== 'string') return null;
+  if (r.outcome !== 'CONFIRMED') return r;
+  const amounts = ['sourceAmountBefore','sourceAmountAfter','destinationAmountBefore','destinationAmountAfter'];
+  if (!int(r.sourceIndex) || !int(r.destinationIndex) || !int(r.itemId, 1) || !int(r.amount, 1) ||
+      !validItemIdentity(r.itemIdentity) || r.itemIdentity.itemId !== r.itemId ||
+      !['inventoryGenerationBefore','inventoryGenerationAfter','storageGenerationBefore','storageGenerationAfter',
+        'resultingRevision','capacityBefore','capacityAfter'].every(k => int(r[k], 1)) ||
+      !amounts.every(k => int(r[k])) || r.sourceAmountBefore - r.sourceAmountAfter !== r.amount ||
+      r.destinationAmountAfter - r.destinationAmountBefore !== r.amount ||
+      r.inventoryGenerationAfter <= r.inventoryGenerationBefore || r.storageGenerationAfter <= r.storageGenerationBefore ||
+      !['zenyBefore','zenyAfter','storageTicketsBefore','storageTicketsAfter'].every(k => int(r[k])) ||
+      !['inventoryBefore','storageBefore','inventoryAfter','storageAfter'].every(k => Array.isArray(r[k]) && r[k].every(v => v === null ||
+        int(v?.amount, 1) && validItemIdentity(v.itemIdentity)))) return null;
+  const [sourceBefore, sourceAfter, destBefore, destAfter] = r.operation === 'DEPOSIT'
+    ? [r.inventoryBefore, r.inventoryAfter, r.storageBefore, r.storageAfter]
+    : [r.storageBefore, r.storageAfter, r.inventoryBefore, r.inventoryAfter];
+  const transferable = value => Object.fromEntries(Object.entries(value ?? {}).filter(([k]) =>
+    !['internalId','equip','equipSwitch','favorite'].includes(k)));
+  if (sourceBefore.length !== sourceAfter.length || destBefore.length !== destAfter.length ||
+      sourceBefore[r.sourceIndex]?.amount !== r.sourceAmountBefore ||
+      (sourceAfter[r.sourceIndex]?.amount ?? 0) !== r.sourceAmountAfter ||
+      (destBefore[r.destinationIndex]?.amount ?? 0) !== r.destinationAmountBefore ||
+      destAfter[r.destinationIndex]?.amount !== r.destinationAmountAfter ||
+      !sameIdentity(sourceBefore[r.sourceIndex]?.itemIdentity, r.itemIdentity) ||
+      sourceAfter[r.sourceIndex] && !sameIdentity(sourceAfter[r.sourceIndex].itemIdentity, r.itemIdentity) ||
+      !sameIdentity(transferable(destAfter[r.destinationIndex]?.itemIdentity), transferable(r.itemIdentity)) ||
+      destBefore[r.destinationIndex] && !sameIdentity(transferable(destBefore[r.destinationIndex].itemIdentity), transferable(r.itemIdentity)) ||
+      sourceBefore.some((v, i) => i !== r.sourceIndex && !sameIdentity(v, sourceAfter[i])) ||
+      destBefore.some((v, i) => i !== r.destinationIndex && !sameIdentity(v, destAfter[i]))) return null;
+  return r;
+}
+export function receiptMatchesIntent(r, p) {
+  return r?.commandId === p.commandId && r.accountId === p.accountId && r.charId === p.charId &&
+    r.operation === (p.action === 'service_storage_deposit' ? 'DEPOSIT' : 'WITHDRAW') &&
+    r.storId === p.storId && r.itemId === p.itemId && r.amount === p.quantity &&
+    r.resultingRevision > p.expectedRevision &&
+    r.sourceIndex === (p.inventoryIndex ?? p.storageIndex) && sameIdentity(r.itemIdentity, p.itemIdentity) &&
+    r.inventoryGenerationBefore === p.inventoryGeneration && r.storageGenerationBefore === p.storageGeneration;
+}
+const rowsMatch = (rows, slots, index) => rows.length === slots.filter(Boolean).length &&
+  rows.every(r => slots[r[index]]?.amount === r.amount && sameIdentity(slots[r[index]]?.itemIdentity, r.itemIdentity));
+export function kafraReadbackReady(snapshot, receipt, intent) {
+  const r = parseKafraReceipt(receipt);
+  return Boolean(r?.outcome === 'CONFIRMED' && receiptMatchesIntent(r, intent) && snapshot?.consistent &&
+    snapshot.charId === r.charId && snapshot.accountId === r.accountId &&
+    snapshot.revision >= r.resultingRevision && snapshot.inventoryGeneration >= r.inventoryGenerationAfter &&
+    snapshot.storageGeneration >= r.storageGenerationAfter &&
+    (snapshot.inventoryGeneration > r.inventoryGenerationAfter || rowsMatch(snapshot.inventory, r.inventoryAfter, 'inventoryIndex')) &&
+    (snapshot.storageGeneration > r.storageGenerationAfter || rowsMatch(snapshot.storage, r.storageAfter, 'storageIndex')));
+}

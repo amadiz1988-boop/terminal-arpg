@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kafra Jensen film harness</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css"><link rel="stylesheet" href="/krm-frozen.css"><link rel="stylesheet" href="/kafra-ui.css"><link rel="stylesheet" href="/service-entry.css">
+<body><main id="game"><section class="window map-window"><div class="minimap-wrap service-entry-host" data-service-kind="KAFRA"></div></section></main>
+<script type="module">
+import {KafraController} from '/kafra-ui.mjs';
+import {kafraSurface} from '/kafra-surface.mjs';
+import {openSurface,closeSurface} from '/krm-frozen-shared.mjs';
+const manifest=await (await fetch('/kafra-themes-manifest.json')).json();let scene;
+const controller=new KafraController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
+window.openKafra=async()=>{closeSurface();scene=kafraSurface(controller,manifest);openSurface(scene,document.querySelector('.service-entry-host'));await controller.open();};
+window.closeKafra=()=>closeSurface();window.harnessReady=true;
+</script></body></html>

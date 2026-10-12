@@ -1,6 +1,10 @@
 // Convert one character's saved configuration into the bounded native policy.
 // Names are deliberately excluded: item identity must be a numeric rAthena ID.
-export function nativeSupplyPolicy(config) {
+// HUNT_SETTINGS_V3: with the matching Native, healing rows (501-504) share one
+// combined threshold, the largest configured healing minimum.
+const HEAL_TOTAL_ITEMS = new Set([501, 502, 503, 504]);
+export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'undefined' &&
+  process.env?.PA_HUNT_SAFETY_V1_ENABLED === '1' } = {}) {
   const supply = config?.supply;
   const enabled = supply?.enabled;
   const storageEnabled = supply?.services?.storage?.enabled;
@@ -46,6 +50,8 @@ export function nativeSupplyPolicy(config) {
   if (buyRules.length > 32) throw new Error('SUPPLY_POLICY_UNAVAILABLE');
   if (new Set(buyRules.map((row) => row.itemId)).size !== buyRules.length)
     throw new Error('SUPPLY_POLICY_UNAVAILABLE');
+  const healMinimums = buyRules.filter((row) => HEAL_TOTAL_ITEMS.has(row.itemId)).map((row) => row.minAmount);
   return { enabled, storageEnabled, sellEnabled, buyEnabled,
-    weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules };
+    weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules,
+    ...(healTotal && healMinimums.length ? { healTotalBelow: Math.max(...healMinimums) } : {}) };
 }

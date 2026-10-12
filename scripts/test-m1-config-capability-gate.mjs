@@ -50,11 +50,12 @@ const changed = (mutate, execution = editableSupply) => {
   mutate(after);
   return configWriteAdmission(before, after, execution);
 };
-assert.deepEqual(changed((config) => { config.supply.enabled = true; }),
+// Hunt Settings V3 defaults supply.enabled=true and weight=80; mutate away from them.
+assert.deepEqual(changed((config) => { config.supply.enabled = false; }),
   { ok: true, unsupportedPaths: [] });
-assert.deepEqual(changed((config) => { config.supply.enabled = true; }, unaccepted),
+assert.deepEqual(changed((config) => { config.supply.enabled = false; }, unaccepted),
   { ok: false, unsupportedPaths: ['supply.enabled'] });
-assert.deepEqual(changed((config) => { config.supply.weightTriggerPercent = 80; }),
+assert.deepEqual(changed((config) => { config.supply.weightTriggerPercent = 70; }),
   { ok: false, unsupportedPaths: ['supply.weightTriggerPercent'] });
 assert.deepEqual(changed((config) => { config.combat.profile = 'SKILL_CAST'; }),
   { ok: false, unsupportedPaths: ['combat.profile'] });

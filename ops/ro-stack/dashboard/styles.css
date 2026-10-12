@@ -326,31 +326,44 @@ button {
 .chat-feed {
   height: 138px;
   overflow: auto;
-  padding: 5px 7px;
+  padding: 3px 6px;
   background: rgba(255, 255, 255, 0.86);
-  font-size: 12px;
+  font-size: 13px;
 }
+/* One message per line in reading order: time, channel, name：message.
+   Long text wraps back to the left edge instead of into a narrow column. */
 .chat-line {
-  display: grid;
-  grid-template-columns: 42px 34px minmax(62px, 120px) 1fr;
-  gap: 5px;
-  padding: 2px 1px;
-  line-height: 1.35;
+  display: block;
+  padding: 3px 4px;
+  border-bottom: 1px solid rgb(116 131 149 / 18%);
+  color: #1f2c38;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.chat-line:last-child {
+  border-bottom: 0;
+}
+.chat-line.own {
+  border-radius: 2px;
+  background: rgb(53 109 163 / 9%);
+}
 .chat-line time {
+  margin-right: 5px;
   color: #778089;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .chat-line b {
+  margin-left: 4px;
   color: #234f83;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.chat-line b:not(:empty)::after {
+  content: '：';
+  color: #778089;
+  font-weight: normal;
 }
 .chat-channel-badge {
-  align-self: start;
+  display: inline-block;
   min-width: 32px;
   padding: 1px 3px;
   border: 1px solid #738395;
@@ -361,6 +374,7 @@ button {
   font-weight: bold;
   line-height: 1.3;
   text-align: center;
+  vertical-align: 1px;
   white-space: nowrap;
 }
 .chat-line.private .chat-channel-badge {
@@ -465,9 +479,10 @@ button {
   color: #a56d17;
 }
 .chat-line.voice audio {
+  display: block;
   width: min(280px, 100%);
   height: 27px;
-  vertical-align: middle;
+  margin-top: 2px;
 }
 .chat-line.pending {
   opacity: 0.62;
@@ -1547,10 +1562,6 @@ button {
   .chat-feed {
     height: 132px;
   }
-  .chat-line {
-    grid-template-columns: 38px minmax(58px, 92px) 1fr;
-    gap: 4px;
-  }
   .emotion-palette {
     grid-template-columns: repeat(7, 1fr);
   }
@@ -2325,6 +2336,269 @@ body.world-map-open {
     font-size: 11px;
   }
 }
+/* Rainbow Bridge: Heimdall theme. Art and film live in the private
+   assets/ui-themes/rainbow-bridge folder. The world map itself stays unobstructed. */
+#worldMapOverlay,
+#worldMapConfirm,
+#worldMapDetail,
+#worldMapArrivalToast {
+  --bifrost-gold: #ecc97c;
+  --bifrost-gold-soft: rgb(236 201 124 / 48%);
+  --bifrost-ink: #fbf4e2;
+  --bifrost-night: #12162e;
+  --bifrost-violet: #34284f;
+  --bifrost-art: url('/assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp');
+  --bifrost-glass: linear-gradient(180deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 55%, rgb(255 255 255 / 5%));
+  --bifrost-glass-hover: linear-gradient(180deg, rgb(255 226 160 / 24%), rgb(255 226 160 / 6%));
+}
+#worldMapOverlay {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgb(120 86 168 / 45%), transparent 60%),
+    rgb(7 9 20 / 93%);
+}
+#worldMapOverlay .world-map-shell {
+  border: 1px solid var(--bifrost-gold-soft);
+  background: var(--bifrost-night);
+  box-shadow: 0 0 0 1px #000a, 0 18px 60px #000d, 0 0 42px rgb(236 201 124 / 12%);
+}
+#worldMapOverlay .world-map-header {
+  position: relative;
+  z-index: 1;
+  border-bottom: 1px solid var(--bifrost-gold-soft);
+  background: linear-gradient(90deg, #1a2044, var(--bifrost-violet) 50%, #1a2044);
+}
+#worldMapOverlay .world-map-header::after,
+#worldMapConfirm .titlebar::after,
+#worldMapDetail .world-map-detail-heading::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #ff9d9d, #ffcf7a, #fff194, #9ee7a4,
+    #86cdff, #bba5ff, transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+#worldMapOverlay .world-map-header h2 {
+  color: var(--bifrost-gold);
+  letter-spacing: 0.14em;
+  text-shadow: 0 0 12px rgb(236 201 124 / 45%), 0 1px 0 #000;
+}
+#worldMapOverlay .world-map-stage {
+  background:
+    radial-gradient(ellipse at 50% 58%, rgb(255 196 120 / 14%), transparent 62%),
+    linear-gradient(#151a36, #1c1832);
+}
+#worldMapOverlay .world-map-canvas {
+  box-shadow: 0 0 0 1px rgb(236 201 124 / 55%), 0 0 0 4px #0009,
+    0 10px 30px #000b, 0 0 38px rgb(236 201 124 / 16%);
+}
+#worldMapOverlay .world-map-destinations {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-top: 1px solid var(--bifrost-gold-soft);
+  background: var(--bifrost-night);
+  color: var(--bifrost-ink);
+}
+/* Sunset wash behind the whole panel, then Heimdall himself. */
+#worldMapOverlay .world-map-destinations::before,
+#worldMapOverlay .world-map-destinations::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+#worldMapOverlay .world-map-destinations::before {
+  inset: -24px;
+  background: var(--bifrost-art) center 12% / cover no-repeat;
+  filter: blur(14px) saturate(1.25) brightness(0.72);
+}
+#worldMapOverlay .world-map-destinations::after {
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(14 17 38 / 62%) 0%, rgb(14 17 38 / 30%) 48%, rgb(14 17 38 / 0%) 76%),
+    var(--bifrost-art) right 3% top -120px / 540px auto no-repeat;
+}
+#worldMapOverlay .world-map-list-heading h3 {
+  color: var(--bifrost-gold);
+  text-shadow: 0 1px 2px #000;
+}
+#worldMapOverlay .world-map-destination,
+#worldMapOverlay .world-map-category-tabs button,
+#worldMapOverlay .world-map-list-heading button,
+#worldMapOverlay .world-map-header > button,
+#worldMapDetail button:not(.official-skin-button) {
+  border: 1px solid rgb(255 236 190 / 34%);
+  border-radius: 5px;
+  background: var(--bifrost-glass);
+  color: var(--bifrost-ink);
+  text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / 70%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 0 0 1px rgb(255 255 255 / 4%),
+    0 2px 8px rgb(0 0 0 / 20%);
+  backdrop-filter: blur(2.5px) saturate(1.3) brightness(1.08);
+  -webkit-backdrop-filter: blur(2.5px) saturate(1.3) brightness(1.08);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+#worldMapOverlay .world-map-destination:hover,
+#worldMapOverlay .world-map-destination:focus-visible,
+#worldMapOverlay .world-map-category-tabs button:hover,
+#worldMapOverlay .world-map-list-heading button:hover,
+#worldMapOverlay .world-map-header > button:hover,
+#worldMapDetail button:not(.official-skin-button):hover {
+  border-color: rgb(236 201 124 / 88%);
+  background: var(--bifrost-glass-hover);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 0 14px rgb(236 201 124 / 38%);
+}
+#worldMapOverlay .world-map-category-tabs button[aria-selected="true"],
+#worldMapDetail .world-map-floor-button.selected,
+#worldMapDetail .world-map-overlap-choice[aria-pressed="true"] {
+  border-color: var(--bifrost-gold);
+  background: linear-gradient(180deg, rgb(236 201 124 / 58%), rgb(176 128 58 / 42%));
+  color: #fffaf0;
+  font-weight: bold;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%), 0 0 14px rgb(236 201 124 / 34%);
+}
+#worldMapOverlay .world-map-destinations input {
+  border: 1px solid rgb(255 236 190 / 32%);
+  border-radius: 5px;
+  background: rgb(8 10 26 / 28%);
+  color: var(--bifrost-ink);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+}
+#worldMapOverlay .world-map-destinations input::placeholder {
+  color: rgb(251 244 226 / 62%);
+}
+#worldMapOverlay .world-map-region-index-list {
+  scrollbar-color: rgb(236 201 124 / 50%) transparent;
+}
+#worldMapConfirm {
+  background: rgb(5 7 18 / 64%);
+}
+#worldMapConfirm .world-map-confirm-card {
+  width: min(100%, 340px);
+  overflow: hidden;
+  border: 1px solid rgb(236 201 124 / 72%);
+  background: var(--bifrost-night);
+  color: var(--bifrost-ink);
+  box-shadow: 0 0 32px rgb(236 201 124 / 20%), 0 18px 50px #000d;
+}
+#worldMapConfirm .titlebar,
+#worldMapDetail .world-map-detail-heading {
+  position: relative;
+  border-bottom: 1px solid var(--bifrost-gold-soft);
+  background: linear-gradient(90deg, #1a2044, var(--bifrost-violet) 50%, #1a2044);
+  color: var(--bifrost-gold);
+}
+#worldMapConfirm .world-map-confirm-body {
+  min-height: 92px;
+  padding: 16px 14px 10px;
+  background:
+    linear-gradient(90deg, rgb(18 22 46 / 96%) 42%, rgb(18 22 46 / 45%)),
+    var(--bifrost-art) right -26px top 16% / 180px auto no-repeat;
+}
+#worldMapConfirm .world-map-confirm-question {
+  color: #fffaf0;
+  text-shadow: 0 1px 2px #000;
+}
+#worldMapConfirm #worldMapConfirmCost {
+  color: var(--bifrost-gold);
+}
+#worldMapConfirm .world-map-confirm-actions {
+  border-top: 1px solid rgb(236 201 124 / 32%);
+  background: rgb(8 10 24 / 82%);
+}
+#worldMapDetail {
+  border: 1px solid rgb(236 201 124 / 72%);
+  background:
+    linear-gradient(rgb(18 22 46 / 94%), rgb(18 22 46 / 90%)),
+    var(--bifrost-art) right -40px top 10% / 260px auto no-repeat,
+    var(--bifrost-night);
+  color: var(--bifrost-ink);
+  box-shadow: 0 0 32px rgb(236 201 124 / 18%), 0 14px 46px #000d;
+}
+#worldMapArrivalToast {
+  border: 1px solid var(--bifrost-gold);
+  background: linear-gradient(90deg, #1a2044, var(--bifrost-violet), #1a2044);
+  color: var(--bifrost-gold);
+  box-shadow: 0 0 20px rgb(236 201 124 / 25%);
+}
+.world-map-travel-cinematic {
+  position: fixed;
+  z-index: 1250;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.world-map-travel-cinematic.hidden { display: none; }
+.world-map-travel-cinematic video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
+.world-map-travel-cinematic-status {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 12%;
+  margin: 0;
+  transform: translateX(-50%);
+  color: #ecc97c;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 12px rgb(236 201 124 / 55%);
+  animation: bifrost-status-pulse 1.6s ease-in-out infinite;
+}
+.world-map-travel-cinematic-status.hidden { display: none; }
+.world-map-travel-backdrop { display: none; }
+/* Desktop plays its own 16:9 film, rendered with the same camera, so the sides move,
+   flash and fade with the centre. Up to 16:9 the film covers the screen. On wider
+   screens it is contained, and the still backdrops fill the side bars, blurred and
+   dimmed, following the film's light. */
+@media (min-aspect-ratio: 1/1) and (min-width: 701px) {
+  .world-map-travel-cinematic video { object-fit: cover; }
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 701px) and (min-aspect-ratio: 16/9) {
+  .world-map-travel-cinematic video { object-fit: contain; }
+  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop {
+    display: block;
+    position: absolute;
+    inset: -40px;
+    background: #000 center / cover no-repeat;
+    filter: blur(24px) brightness(calc(var(--heimdall-backdrop-light, 0) * 0.7));
+  }
+  /* Close-up continuation, faded in while the film pushes into the face. */
+  .world-map-travel-cinematic[data-presentation='playing'] .world-map-travel-backdrop::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--heimdall-closeup-art, none) center / cover no-repeat;
+    opacity: var(--heimdall-backdrop-closeup, 0);
+  }
+}
+@keyframes bifrost-status-pulse {
+  50% { opacity: 0.45; }
+}
+@media (max-width: 700px) {
+  #worldMapOverlay .world-map-destinations::after {
+    background:
+      linear-gradient(180deg, rgb(14 17 38 / 50%) 0%, rgb(14 17 38 / 18%) 38%, rgb(14 17 38 / 42%) 100%),
+      var(--bifrost-art) center 16% / 100% auto no-repeat;
+  }
+  .world-map-travel-cinematic video {
+    object-fit: contain;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-map-travel-cinematic-status { animation: none; }
+}
+
 .auth {
   position: fixed;
   inset: 0;
@@ -2348,8 +2622,79 @@ body.world-map-open {
   background-repeat: no-repeat;
   background-size: cover;
 }
-.auth.login-background-original::before {
-  background-image: url('/ro/client/ui/original/login/t_login.jpg');
+.auth.login-background-lofi-01::before {
+  background-image: url('/ro/client/ui/login-background-lofi-01-wide.webp');
+}
+.auth.login-background-lofi-02::before {
+  background-image: url('/ro/client/ui/login-background-lofi-02-wide.webp');
+}
+.auth.login-background-lofi-03::before {
+  background-image: url('/ro/client/ui/login-background-lofi-03-wide.webp');
+}
+.auth.login-background-lofi-04::before {
+  background-image: url('/ro/client/ui/login-background-lofi-04-wide.webp');
+}
+.auth.login-background-lofi-05::before {
+  background-image: url('/ro/client/ui/login-background-lofi-05-wide.webp');
+}
+.auth.login-background-lofi-06::before {
+  background-image: url('/ro/client/ui/login-background-lofi-06-wide.webp');
+}
+.auth.login-background-lofi-07::before {
+  background-image: url('/ro/client/ui/login-background-lofi-07-wide.webp');
+}
+.auth.login-background-lofi-08::before {
+  background-image: url('/ro/client/ui/login-background-lofi-08-wide.webp');
+}
+.auth.login-background-lofi-09::before {
+  background-image: url('/ro/client/ui/login-background-lofi-09-wide.webp');
+}
+.auth.login-background-lofi-10::before {
+  background-image: url('/ro/client/ui/login-background-lofi-10-wide.webp');
+}
+/* Lo-fi scenes: portrait phones get a dedicated tall composition. */
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  .auth.login-background-lofi-01::before {
+    background-image: url('/ro/client/ui/login-background-lofi-01-tall.webp');
+  }
+  .auth.login-background-lofi-02::before {
+    background-image: url('/ro/client/ui/login-background-lofi-02-tall.webp');
+  }
+  .auth.login-background-lofi-03::before {
+    background-image: url('/ro/client/ui/login-background-lofi-03-tall.webp');
+  }
+  .auth.login-background-lofi-04::before {
+    background-image: url('/ro/client/ui/login-background-lofi-04-tall.webp');
+  }
+  .auth.login-background-lofi-05::before {
+    background-image: url('/ro/client/ui/login-background-lofi-05-tall.webp');
+  }
+  .auth.login-background-lofi-06::before {
+    background-image: url('/ro/client/ui/login-background-lofi-06-tall.webp');
+  }
+  .auth.login-background-lofi-07::before {
+    background-image: url('/ro/client/ui/login-background-lofi-07-tall.webp');
+  }
+  .auth.login-background-lofi-08::before {
+    background-image: url('/ro/client/ui/login-background-lofi-08-tall.webp');
+  }
+  .auth.login-background-lofi-09::before {
+    background-image: url('/ro/client/ui/login-background-lofi-09-tall.webp');
+  }
+  .auth.login-background-lofi-10::before {
+    background-image: url('/ro/client/ui/login-background-lofi-10-tall.webp');
+  }
+}
+.auth[class*='login-background-lofi-']::after {
+  background: transparent;
+}
+.auth-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .auth::after {
   z-index: -1;
@@ -3380,26 +3725,20 @@ html {
 .config-editor {
   padding: 8px;
 }
-.config-editor-header,
 .config-editor-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.config-editor-header h3,
 .config-panel h4,
 .config-group h5 {
   margin: 0;
 }
-.config-editor-header h3 {
-  color: #234765;
-  font-size: 16px;
-}
 .config-editor-status {
   color: #53616b;
   font-size: 12px;
-  text-align: right;
+  text-align: left;
 }
 .config-tabs {
   display: grid;
@@ -4913,3 +5252,209 @@ html {
   padding: 0.55rem 0.8rem;
 }
 .support-debug-banner button { margin-left: auto; }
+
+/* Second-level tabs (掛機 監控/設定, 掛機設定 categories, 系統設定).
+   Same RO look as the chat channel strip; scrolls horizontally on phones. */
+.ro-subtabs {
+  display: flex;
+  overflow-x: auto;
+  /* Size from the parent so eight tabs scroll instead of widening the page. */
+  contain: inline-size;
+  min-width: 0;
+  scrollbar-width: thin;
+  border: 1px solid #748394;
+  background: #cbd2d6;
+}
+.ro-subtabs button {
+  flex: 0 0 auto;
+  min-width: 64px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  border-right: 1px solid #91a0aa;
+  border-bottom: 2px solid transparent;
+  background: linear-gradient(#eef1f2, #c4ccd1);
+  color: #24394d;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ro-subtabs button.active {
+  border-bottom-color: #356da3;
+  background: #fff;
+  color: #173f70;
+  font-weight: bold;
+}
+[data-subtab-group][hidden],
+.config-panel[hidden] {
+  display: none !important;
+}
+.config-setting-tabs {
+  margin-top: 0;
+}
+/* 掛機 toolbar: 監控/設定 on the left, hunting actions on the right. */
+.hunt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border: 1px solid #748394;
+  background: #cbd2d6;
+}
+.hunt-toolbar > .ro-subtabs {
+  contain: none;
+  flex: 0 0 auto;
+  border: 0;
+}
+.hunt-actions {
+  display: flex;
+  gap: 4px;
+  padding: 3px 4px;
+}
+.hunt-action {
+  min-height: 24px;
+  padding: 1px 10px;
+  border: 1px solid #405b79;
+  background: linear-gradient(#fff, #cbd4dc);
+  color: #1f3954;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hunt-action.primary {
+  background: linear-gradient(#e9fff2, #9fd8b7);
+}
+.hunt-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#game .log-titlebar > span:not(:first-child) {
+  font-weight: normal;
+  font-size: 12px;
+}
+.log-map-position {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hunt-stats-window .session-grid {
+  border-top: 0;
+}
+/* 本次掛機統計: target lives in the titlebar; eight stats in two rows of four. */
+.hunt-stats-window .notice:empty {
+  display: none;
+}
+#game .hunt-stats-window .titlebar > .hunt-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: normal;
+  font-size: 12px;
+}
+#game .hunt-stats-window .session-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#game .hunt-stats-window .session-grid div {
+  padding: 4px 8px;
+  min-width: 0;
+}
+#game .hunt-stats-window .session-grid span {
+  font-size: 11px;
+  color: #5f6870;
+}
+#game .hunt-stats-window .session-grid b {
+  display: block;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Loot cells: long names truncate before the amount. Phones use three
+   columns; wide screens use eight, aligned with the stat row above. */
+#game .hunt-stats-window .loot-summary div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  border-bottom: 1px solid #dde1e3;
+}
+#game .hunt-stats-window .loot-summary {
+  gap: 0;
+  background: #f4f5f1;
+}
+#game .hunt-stats-window .loot-summary span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#game .hunt-stats-window .loot-summary b {
+  float: none;
+  white-space: nowrap;
+}
+#game .hunt-stats-window .loot-summary p {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  #game .hunt-stats-window .loot-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #game .hunt-stats-window .loot-summary div {
+    padding: 5px 6px;
+  }
+  #game .hunt-stats-window .loot-summary div:not(:nth-child(3n + 1)) {
+    border-left: 1px solid #dde1e3;
+  }
+}
+@media (min-width: 721px) {
+  #game .hunt-stats-window .session-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  #game .hunt-stats-window .session-grid div + div {
+    border-left: 1px solid #dde1e3;
+  }
+  #game .hunt-stats-window .loot-summary {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  #game .hunt-stats-window .loot-summary div,
+  #game .hunt-stats-window .loot-summary p {
+    padding: 3px 8px;
+  }
+  #game .hunt-stats-window .loot-summary div:not(:nth-child(8n + 1)) {
+    border-left: 1px solid #dde1e3;
+  }
+}
+.hunt-stats-window .loot-summary {
+  border-top: 1px solid #a0a9ad;
+}
+@media (max-width: 520px) {
+  .hunt-action {
+    min-height: 32px;
+    padding: 2px 8px;
+  }
+  .ro-subtabs button {
+    min-width: 48px;
+    padding: 4px 6px;
+  }
+  /* Eight setting categories as a 4x2 grid: no sideways scrolling. */
+  .config-setting-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .config-setting-tabs button {
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  .config-setting-tabs button:nth-child(n + 5) {
+    border-top: 1px solid #91a0aa;
+  }
+}
+body.heimdall-transfer-active { overflow: hidden; overscroll-behavior: none; }
+.world-map-travel-cinematic { touch-action: none; overscroll-behavior: none; }
+.world-map-travel-cinematic-status { max-width: 90vw; width: max-content; text-align: center; overflow-wrap: anywhere; }

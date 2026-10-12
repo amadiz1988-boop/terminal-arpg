@@ -108,6 +108,8 @@ export function createLiveStatusView(row, { now = Date.now(), maxAgeMs = LIVE_ST
     sp: toInteger(row.sp),
     maxSp: toInteger(row.maxSp),
     zeny: toInteger(row.zeny),
+    weight: toInteger(row.weight),
+    maxWeight: toInteger(row.maxWeight),
     map: row.map ? String(row.map) : null,
     x: toInteger(row.x),
     y: toInteger(row.y),

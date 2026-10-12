@@ -1,0 +1,52 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "registrationScope": "G108_JOB_AUDIO_CANDIDATE_FRAGMENT",
+  "candidateOnly": true,
+  "sharedAdoption": "PENDING_PC_SEMANTIC_APPEND; retain shared unrelated rows",
+  "layers": ["NATIVE_ACCEPT", "RECONCILE", "BROWSER", "ASSET_RENDER"],
+  "tools": [
+    {
+      "id": "g108-job-change-native-contract-v2",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/pa-command-contract/test-job-change.py",
+      "layers": ["NATIVE_ACCEPT"],
+      "covers": ["job-change-skill-points", "job-change-stale-precheck", "job-change-no-mutation"],
+      "command": "C:/Python311/python.exe C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/pa-command-contract/test-job-change.py --output <fresh non-production path>",
+      "test": "Existing Native test-job-change.cpp, 124 executable checks",
+      "limits": "World/SQL doubles with actual policy/runtime adapter/dispatcher; no Native runtime, DB or Production",
+      "gapIds": ["GAP-G108-JOB-POINTS-AUDIO"]
+    },
+    {
+      "id": "g108-job-audio-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-job-change-service.mjs",
+      "layers": ["RECONCILE", "ASSET_RENDER"],
+      "covers": ["job-change-readback-sound", "job-change-reload-no-sound", "job-change-model-sound-once"],
+      "command": "node C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-job-change-service.mjs",
+      "test": "29 existing/extended component checks",
+      "limits": "Source VM and synthetic request/storage; audible playback requires separate Browser evidence",
+      "gapIds": ["GAP-G108-JOB-POINTS-AUDIO"]
+    },
+    {
+      "id": "g108-job-audio-isolated-browser-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-g108-job-audio-browser.mjs",
+      "layers": ["BROWSER", "ASSET_RENDER", "RECONCILE"],
+      "covers": ["job-change-readback-sound", "job-change-model-sound-once", "user-map-music-first-playlist", "user-map-music-decode", "audio-mute"],
+      "command": "node C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-g108-job-audio-browser.mjs --output <non-production evidence path>",
+      "test": "Real app Desktop and 390x844 isolated Browser",
+      "limits": "Fixture-only HTTP authority; exact user audio source files served read-only. Does not prove Native runtime, human hearing or Production",
+      "gapIds": ["GAP-G108-JOB-POINTS-AUDIO"]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-G108-JOB-POINTS-AUDIO",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Native unspent points and successful model-bound sound with requested map playlists",
+      "requiredTool": "Register existing Native/source harnesses and extend isolated real-app Browser audio checks",
+      "closedBy": ["g108-job-change-native-contract-v2", "g108-job-audio-source-v1", "g108-job-audio-isolated-browser-v1"]
+    }
+  ]
+}

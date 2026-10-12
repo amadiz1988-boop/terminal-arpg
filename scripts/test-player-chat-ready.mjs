@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+// G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
+// Native-confirmed feed AND the outbound capability for the channel are proven.
+const app = (await readFile('ops/ro-stack/dashboard/app.js', 'utf8')).replace(/\r\n/g, '\n');
+
+function balanced(source, open) {
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}' && --depth === 0) return i + 1;
+  }
+  throw new Error('UNBALANCED');
+}
+function functionSource(name) {
+  const start = app.search(new RegExp('(?:async )?function ' + name + '\\('));
+  assert.ok(start >= 0, 'missing function ' + name);
+  const open = app.indexOf('{', app.indexOf(')', start));
+  return app.slice(start, balanced(app, open));
+}
+function constSource(name) {
+  const start = app.indexOf('const ' + name + ' = {');
+  assert.ok(start >= 0, 'missing const ' + name);
+  return app.slice(start, balanced(app, app.indexOf('{', start))) + ';';
+}
+function submitSource() {
+  const marker = "$('#chatForm').onsubmit = ";
+  const start = app.indexOf(marker);
+  assert.ok(start >= 0, 'missing chat submit handler');
+  const open = app.indexOf('{', app.indexOf('=>', start));
+  return app.slice(start + marker.length, balanced(app, open));
+}
+
+function element(extra = {}) {
+  const el = { disabled: false, textContent: '', value: '', placeholder: '', hidden: false, removed: false,
+    dataset: {}, classes: new Set(), focus() { this.focused = true; },
+    querySelector: () => null, append() {}, remove() { this.removed = true; }, scrollTop: 0, scrollHeight: 0, ...extra };
+  el.classList = { contains: (c) => el.classes.has(c), add: (c) => el.classes.add(c), remove: (c) => el.classes.delete(c) };
+  return el;
+}
+const READY = { publicText: { outbound: true, inbound: true, reason: null }, emotion: false, voice: false };
+function harness({ authenticated = true, name = 'Tester', gameHidden = false } = {}) {
+  const els = {};
+  for (const id of ['#chatInput', '#chatSend', '#emotionToggle', '#voiceRecord', '#chatStatus',
+    '#chatSendChannel', '#chatRecipientRow', '#chatRecipient', '#chatFeed'])
+    els[id] = element();
+  els['#game'] = element();
+  els['#game'].classList.contains = (c) => c === 'hidden' && els['#game'].isHidden;
+  els['#game'].isHidden = gameHidden;
+  const calls = [], timers = [], rows = [];
+  const state = { apiImpl: async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY }) };
+  const code = [
+    'let authenticated=env.authenticated,currentCharacterName=env.name,chatReady=false,chatTransportReady=false,chatCapabilities=null,',
+    "currentChatSendChannel='public',socialTimer=null,socialPollActive=false,socialPollFailures=0,socialCursor=null,lastState={character:{charId:150105}};",
+    "function currentWebInterest(){return authenticated===false||els['#game'].isHidden?'NO_WEB':'COMBAT';}",
+    constSource('chatErrorTexts'), functionSource('chatErrorText'), functionSource('chatCapabilityReady'),
+    functionSource('chatPrerequisitesMet'), functionSource('chatChannelHint'),
+    functionSource('applyChatReadiness'), functionSource('selectChatSendChannel'),
+    functionSource('pollSocial'), functionSource('trackChatCommand'), 'const submit=' + submitSource() + ';',
+    'return {submit,pollSocial,applyChatReadiness,selectChatSendChannel,trackChatCommand,',
+    'get chatReady(){return chatReady},get failures(){return socialPollFailures}};',
+  ].join('\n');
+  const stubs = {
+    els, env: { authenticated, name },
+    $: (selector) => els[selector], show() {},
+    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般' }, private: { label: '密語', target: true } },
+    ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
+    api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
+    renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
+    POLL_RETRY_MAX_MS: 30000, performance: { now: () => 0 },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); if (ms <= 500) queueMicrotask(fn); return timers.length; }, clearTimeout() {},
+    socialNode: () => { const row = element(); const span = element(); row.querySelector = () => span; row.span = span; rows.push(row); return row; },
+    pendingChatKey: (...parts) => parts.join('|'), pendingChatRows: new Map(), currentChatChannel: 'all',
+  };
+  const run = new Function(...Object.keys(stubs), code)(...Object.values(stubs));
+  return { run, els, calls, timers, state, rows, pending: stubs.pendingChatRows };
+}
+const enabled = (h) => !h.els['#chatInput'].disabled && !h.els['#chatSend'].disabled;
+const settle = async () => { for (let i = 0; i < 80; i += 1) await Promise.resolve(); };
+let checks = 0;
+const check = async (name, fn) => { await fn(); checks += 1; console.log('PASS ' + name); };
+
+await check('ready_transition_centralized', () => {
+  assert.equal((app.match(/chatReady\s*=[^=]/g) || []).length, 2);
+  assert.match(functionSource('enterGame'), /void pollSocial\(\);/);
+  assert.match(functionSource('enterGame'), /applyChatReadiness\(false,/);
+});
+await check('ready_only_when_inbound_and_outbound_proven', async () => {
+  const h = harness();
+  h.run.applyChatReadiness(false, '同步');
+  assert.equal(enabled(h), false);
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, true);
+  assert.equal(enabled(h), true);
+  assert.equal(h.calls[0].url, '/api/social');
+});
+await check('outbound_unavailable_fails_closed_with_reason', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: { publicText: { outbound: false, inbound: true, reason: 'CHAT_CHARACTER_OFFLINE' } } });
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, false);
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /不在線上/);
+});
+await check('missing_capabilities_fail_closed', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [] });
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, false);
+  assert.equal(enabled(h), false);
+});
+await check('unauth_hidden_or_no_character_fail_closed', async () => {
+  for (const options of [{ authenticated: false }, { gameHidden: true }]) {
+    const h = harness(options);
+    await h.run.pollSocial();
+    assert.equal(h.run.chatReady, false);
+    assert.equal(enabled(h), false);
+    assert.equal(h.calls.length, 0);
+  }
+  const h = harness({ name: '' });
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, false);
+});
+await check('inbound_failure_closes_then_reconnect_recovers', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.state.apiImpl = async () => { throw new Error('network down'); };
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, false);
+  assert.equal(h.els['#chatStatus'].textContent, '對話重新連線中');
+  h.state.apiImpl = async () => ({ cursor: 'c2', events: [], capabilities: READY });
+  await h.run.pollSocial();
+  assert.equal(h.run.chatReady, true);
+  h.state.apiImpl = async () => { throw new Error('請先登入'); };
+  await h.run.pollSocial();
+  assert.equal(h.els['#chatStatus'].textContent, '請重新登入後使用對話');
+});
+await check('single_flight_poll', async () => {
+  const h = harness();
+  let release;
+  h.state.apiImpl = () => new Promise((resolve) => { release = () => resolve({ cursor: 'c1', events: [], capabilities: READY }); });
+  const first = h.run.pollSocial();
+  await h.run.pollSocial();
+  release();
+  await first;
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.run.chatReady, true);
+});
+await check('non_public_channel_emotion_voice_closed', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('private');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  assert.equal(h.els['#emotionToggle'].disabled, true);
+  assert.equal(h.els['#voiceRecord'].disabled, true);
+  h.run.selectChatSendChannel('public');
+  assert.equal(enabled(h), true);
+  assert.equal(h.els['#voiceRecord'].disabled, true);
+  assert.equal(h.els['#emotionToggle'].disabled, true);
+});
+await check('send_while_not_ready_rejected_without_request', async () => {
+  const h = harness();
+  h.run.applyChatReadiness(false, '同步');
+  h.els['#chatInput'].value = 'hello';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.els['#chatInput'].value, 'hello');
+});
+await check('send_posts_session_bound_command_without_identity', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.calls.length = 0;
+  h.els['#chatInput'].value = ' hello hub ';
+  h.state.apiImpl = async (url, options) => url === '/api/social' ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' } : new Promise(() => {});
+  await h.run.submit({ preventDefault() {} });
+  const sent = JSON.parse(h.calls[0].options.body);
+  assert.deepEqual(Object.keys(sent).sort(), ['action', 'channel', 'commandId', 'message']);
+  assert.equal(sent.message, 'hello hub');
+  assert.match(sent.commandId, /^[0-9a-f-]{36}$/);
+  assert.equal(h.pending.has(sent.commandId), true);
+  assert.equal(h.rows[0].classes.has('error'), false);
+});
+await check('native_byte_limit_checked_before_send', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.calls.length = 0;
+  h.els['#chatInput'].value = '字'.repeat(27);
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.els['#chatInput'].value, '字'.repeat(27));
+  assert.match(h.els['#chatStatus'].textContent, /太長/);
+});
+await check('native_reject_marks_row_failed', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.els['#chatInput'].value = 'blocked';
+  let id;
+  h.state.apiImpl = async (url, options) => {
+    if (url === '/api/social') { id = JSON.parse(options.body).commandId; return { commandId: id }; }
+    if (url.endsWith(id)) return { command: { status: 'REJECTED', reasonCode: 'MESSAGE_REJECTED_BY_NATIVE_POLICY' } };
+    return { cursor: 'c1', events: [], capabilities: READY };
+  };
+  await h.run.submit({ preventDefault() {} });
+  await settle();
+  assert.ok(h.calls.some((c) => c.url === '/api/ro/agents/150105/ownership/commands/' + id));
+  assert.equal(h.rows[0].classes.has('error'), true);
+  assert.equal(h.pending.has(id), false);
+  assert.match(h.els['#chatStatus'].textContent, /拒絕/);
+});
+await check('native_confirm_requests_authoritative_feed_row_stays_pending', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.els['#chatInput'].value = 'ok';
+  let id, feedReads = 0;
+  h.state.apiImpl = async (url, options) => {
+    if (url === '/api/social' && options) { id = JSON.parse(options.body).commandId; return { commandId: id }; }
+    if (url.includes('/ownership/commands/')) return { command: { status: 'CONFIRMED' } };
+    feedReads += 1;
+    return { cursor: 'c2', events: [], capabilities: READY };
+  };
+  await h.run.submit({ preventDefault() {} });
+  await settle();
+  assert.equal(feedReads, 1);
+  // Confirmation alone does not complete the row; only the feed event does.
+  assert.equal(h.pending.has(id), true);
+  assert.equal(h.rows[0].classes.has('error'), false);
+});
+await check('server_command_identity_mismatch_fails', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.els['#chatInput'].value = 'x';
+  h.state.apiImpl = async () => ({ commandId: '00000000-0000-0000-0000-000000000001' });
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(h.rows[0].classes.has('error'), true);
+});
+await check('login_expiry_closes_controls', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.els['#chatInput'].value = 'again';
+  h.state.apiImpl = async () => { throw new Error('登入已過期'); };
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(h.run.chatReady, false);
+  assert.equal(h.els['#chatSend'].disabled, true);
+});
+
+// renderSocialDelta: the authoritative event replaces the pending row only by
+// exact command identity; another sender's identical text never does.
+await check('feed_event_replaces_pending_by_command_identity', () => {
+  const appended = [];
+  const feed = element({ childElementCount: 0, append: (n) => appended.push(n), replaceChildren() {}, querySelector: () => null });
+  const pending = new Map(), mine = element(), other = element();
+  pending.set('11111111-1111-1111-1111-111111111111', mine);
+  pending.set('public||same', other);
+  const status = element();
+  const fn = new Function('$', 'socialEvents', 'pendingChatRows', 'currentCharacterName', 'socialNode', 'applyChatFilter', 'pendingChatKey',
+    functionSource('isInternalChatEvent') + '\n' + functionSource('renderSocialDelta') + '\nreturn renderSocialDelta;')(
+    (s) => (s === '#chatFeed' ? feed : status), [], pending, 'Tester', () => element(), () => {}, (...p) => p.join('|'));
+  fn([{ type: 'chat', channel: 'public', sender: 'Tester', message: 'same', at: 1, commandId: '22222222-2222-2222-2222-222222222222', own: false }]);
+  assert.equal(other.removed, false);
+  assert.equal(mine.removed, false);
+  fn([{ type: 'chat', channel: 'public', sender: 'Tester', message: 'hi', at: 2, commandId: '11111111-1111-1111-1111-111111111111', own: true }]);
+  assert.equal(mine.removed, true);
+  assert.equal(pending.has('11111111-1111-1111-1111-111111111111'), false);
+  assert.equal(appended.at(-1).dataset.commandId, '11111111-1111-1111-1111-111111111111');
+  assert.match(status.textContent, /已確認/);
+});
+
+console.log('PLAYER_CHAT_READY_PASS checks=' + checks);

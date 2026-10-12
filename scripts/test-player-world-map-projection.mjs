@@ -132,17 +132,18 @@ assert.match(app, /renderWorldMapDestinationList\(\)/);
 assert.doesNotMatch(app, /world-map-town-label|worldMapTownLabels/);
 assert.doesNotMatch(html, /id="worldMapTownLabels"|id="worldMapTowns"/);
 assert.match(html, /id="worldMapNotice"/);
-assert.match(html, /id="worldMapSaveCurrentTown"/);
+assert.doesNotMatch(html, /id="worldMapSaveCurrentTown"/);
 assert.match(html, /id="worldMapDetail"[^>]*role="dialog"/);
 assert.doesNotMatch(app, /儲存點：\$\{town\.savedPoint/);
 assert.doesNotMatch(app, /平均 Lv\. \$\{\(Math\.round\(row\.averageLevel/);
 assert.match(app, /showWorldMapNotice\(farmTargetBlockedMessage\(error\.message\)\)/);
 assert.match(app, /api\('\/api\/world-map-teleport'/);
-assert.match(app, /api\('\/api\/saved-town'/);
+assert.doesNotMatch(app, /api\('\/api\/saved-town'/);
 const dashboard = await readFile(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 assert.match(dashboard, /playerWorldMapProjection\.townRows\.get\(mapId\)/);
 assert.match(dashboard, /playerWorldMapProjection\.farmRows\.get\(mapId\)/);
-assert.match(dashboard, /saveX: town\.savedPoint\.x, saveY: town\.savedPoint\.y/);
+assert.match(dashboard, /if \(mapId !== 'g8l_hub'\) throw new HttpError\(409, 'HUB_SAVE_REQUIRED'\)/);
+assert.match(dashboard, /targetMap: mapId, saveX: 19, saveY: 16/);
 console.log(JSON.stringify({ result: 'PASS', nativeKafraMaps: 26,
   nativeSaveDestinations: 39, playerFarmMaps: projection.farmRows.size,
   playerTownNodes: projection.townRows.size,

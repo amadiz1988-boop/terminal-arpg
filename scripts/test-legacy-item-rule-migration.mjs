@@ -132,6 +132,7 @@ try {
       loadCanonicalConfig, instancesRoot: root, resolveFarmExecutionProfile, nativeSupplyPolicy,
       nativeSupplyPolicyCommandEnabled: flag, HttpError,
       nativeSupplyServicePlan: async () => ({ shopServiceRoute: [], shopNpcName: 'fixture_shop' }),
+      nativeDeathSupplyServicePlan: async () => null,
       readCharacterSavePoint: async () => null, SUPPLY_TOWN_SERVICES: {},
     });
     const base = { targetMap: 'pay_fild07', lootEnabled: true, skillEnabled: false, skillId: 0,

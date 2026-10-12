@@ -1,0 +1,14 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "refine",
+  "wiring": "LEGACY_MANUAL",
+  "environment": "PRODUCTION",
+  "npcId": "G8L_HubRefine",
+  "displayName": "Sindri and Brok",
+  "title": "精煉",
+  "order": 20,
+  "sprite": "4_M_DWARF",
+  "position": {"x": 24, "y": 20, "approachX": 24, "approachY": 19},
+  "open": "ENABLED",
+  "fee": {"status": "EXTERNAL", "ref": "rathena:db/re/refine.yml via refineui"}
+}

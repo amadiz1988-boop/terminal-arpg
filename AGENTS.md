@@ -1,4 +1,4 @@
-﻿## 分支、提交與 Linear 規則（最優先，與其他規則衝突時以這裡為準）
+## 分支、提交與 Linear 規則（最優先，與其他規則衝突時以這裡為準）
 
 ### 主線
 - main 是唯一的主線，所有工作最後都要合併回 main。
@@ -221,6 +221,13 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 執行 substantial Repository 工作前，先依 `.agents/skills/task-model-router/SKILL.md` 判斷建議模型、推理強度與速度，並在施工前提醒使用者。該 Skill 只負責建議，不得改變任務 scope，也不得自行宣稱已切換模型。
 
+## World Tree Service NPC
+
+新增或修改世界樹（g8l_hub）功能 NPC 前，先讀 `.agents/skills/world-tree-service-npc/SKILL.md`。
+服務以 `ops/ro-stack/world-tree-services/` 設定與 `scripts/world-tree-service-gen.mjs` 產生；同類 NPC 只加設定，
+不複製核心。每項服務都收 Zeny，費用未定時維持 `PENDING`／`DISABLED`。費用、物品、容量與結果只由 Native 決定，
+Web 不自動重送。`*.generated.*` 與 index.html 的 `world-tree:*` 區塊不得手改。產生流程不含 allowlist、reload、重啟或部署。
+
 ## Project Control 不變原則
 
 本節固定 Project Control 1／2／3 歸納出的開發方法，避免更換 Project Control 對話後：開發方向遺失、已完成能力被重新實作、派工格式退化、工作線 scope 失控、大量 recursive search、infrastructure／refactor 蓋過玩家功能恢復，或功能恢復而沒有 Git checkpoint。
@@ -269,15 +276,12 @@ C:\Users\Administrator\ghost-island-production\ro-stack
 `.tmp-*` worktree 只能作為歷史證據、patch evidence、isolated work，不得作為 canonical production source。
 
 ### 6. Single Runtime Policy
-
 只允許 canonical `login`、`char`、`map`、`Dashboard`、`MariaDB`。禁止啟第二套 login／char／map runtime。需要 runtime proof 時，使用既有 canonical runtime。
 
 ### 7. OpenKore Policy
-
 OpenKore runtime count 必須保持 `0`。OpenKore 不得重新成為 runtime dependency。OpenKore Exit 文件只能作 `LAST_GOOD` / historical evidence。
 
 ### 8. Project Control Priority
-
 優先順序：
 
 ```text
@@ -292,13 +296,11 @@ OpenKore runtime count 必須保持 `0`。OpenKore 不得重新成為 runtime de
 不得讓 launcher refactor、retry harness、framework、architecture cleanup、tooling redesign 長期阻塞玩家功能恢復；除非它是當前功能真正的 `FIRST_BROKEN_TRANSITION`。
 
 ### 9. UI Policy
-
 UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic redesign。功能恢復優先。
 
 2026-10-12 使用者決策：UI 採現行重製設計，解除原廠 UI 樣式與還原流程要求。素材來源驗證及集中索引繼續適用；歷史原廠 UI 還原規範不再作為現行 UI 工作的前置條件。
 
 ### 11. Git Checkpoint Policy
-
 已完成工作不能長期只存在 dirty／untracked tree。重大 continuation 或 Project Control migration 前，應建立 Git checkpoint。
 
 changes 分類：
@@ -328,7 +330,6 @@ git restore .
 Production 已部署但 Git 無法 fresh-checkout 重建：不能視為真正完成。
 
 ### 12. Completion Definition
-
 功能真正 `DONE` 必須符合適用項目：
 
 ```text
@@ -346,7 +347,6 @@ For user-facing Web features:
 DONE requires BROWSER_UI_PASS when the acceptance criteria depend on visible UI behavior.
 
 ### 15. Reporting Discipline
-
 報告分清 `FACT` / `INFERENCE` / `UNKNOWN`。Evidence 不足時寫 `UNKNOWN`，不得猜測。Worker completion report 不寫聊天式回顧，固定使用：
 
 ```text
