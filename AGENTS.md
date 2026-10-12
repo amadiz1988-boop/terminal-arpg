@@ -196,6 +196,8 @@ OpenKore runtime count 必須保持 `0`。OpenKore 不得重新成為 runtime de
 
 UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic redesign。功能恢復優先。
 
+2026-10-12 使用者決策：UI 採現行重製設計，解除原廠 UI 樣式與還原流程要求。素材來源驗證及集中索引繼續適用；歷史原廠 UI 還原規範不再作為現行 UI 工作的前置條件。
+
 ### 11. Git Checkpoint Policy
 
 已完成工作不能長期只存在 dirty／untracked tree。重大 continuation 或 Project Control migration 前，應建立 Git checkpoint。

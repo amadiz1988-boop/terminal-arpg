@@ -101,7 +101,6 @@ git diff --check
 - `debug-bug`：依錯誤證據定位、最小修正、回歸測試並記錄結果。
 - `nearest-valid-test-state`：大型測試先定義被測功能與合法起點，優先使用 fixture／checkpoint，限制高成本前置與 Full E2E。
 - `navigation-stall-safety`：任務、NPC、補給與掛機導航必須有可觀察進度、有限重試、替代路線及安全終止。
-- `ro-original-ui`：RO 原廠 UI／UX、視覺資產、音效、Sprite、按鈕、視窗與 Icon 還原時，執行 Original Asset First、來源驗證、視覺比較與 provenance 登錄。
 - `ro-asset-index`：RO 道具、裝備、技能、怪物、NPC、地圖、紙娃娃、繁中名稱與原廠內容圖片的集中索引、來源驗證及 Web resolver。
 
-使用方式可直接在任務中指定 `$project-handoff`、`$implement-feature`、`$debug-bug` 或 `$ro-original-ui`，也可由符合描述的工作按需觸發。RO 原廠還原相關工作強制讀取 `ro-original-ui`。這些 Skill 不取代本文件的驗證、來源與修改邊界規則。
+使用方式可直接在任務中指定 `$project-handoff`、`$implement-feature` 或 `$debug-bug`，也可由符合描述的工作按需觸發。這些 Skill 不取代本文件的驗證、來源與修改邊界規則。
