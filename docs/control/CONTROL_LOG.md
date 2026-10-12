@@ -1,3 +1,18 @@
+## 2026-10-13 04:56:05 +08:00 | DONE | G8L-166 f10 successor producer 與正式 Native／Web 發布
+
+- 任務：G8L-166，model=gpt-6 effort=UNKNOWN；執行環境未提供可查證 effort。本輪 DEPLOYMENT_BLOCKED／DRAFT_PR_ONLY；DONE 記錄停止交件完成，正式 Native／Web 尚未完成，不改 Linear 狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已 fetch、merge origin/main 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9 再普通 push，工具候選 bd632847911ee2f79e87a34a8246c194df212d5e、最終報告 a44eae803ab117c48e3ec3fd7f6b58efe3e3327e 已推送；沿原工作樹與分支，沒有 rebase／force push／新 worktree。
+- 第一個 BLOCK：原 prepare-release producer 固定 e783／Web742／FINALIZED，沒有 HP60 Native208／APPLIED rev12 fence40 入口。未執行錯誤交易；依工具修改停止線交付 https://github.com/amadiz1988-boop/terminal-arpg/pull/25 ，Draft、base=main、未合併。候選 hp60-authority-produce 重用原 importer／binding／APPLIED verifier／sealer，保留 hash／owner／lease／fence／rollback／exact-digest／容量檢查，僅生成新 metadata。
+- SOURCE／ISOLATED FIXTURE：直接相關 producer／publication／binding／build 117/117 PASS、0 fail、0 skip、3233.949ms，含原208 evidence重驗；producer正反例26/26。diff-check、staged structure-budget與commit hook PASS；本任務debug registry投影及最終report digest PASS ca1daae746ffad2c。
+- 第二個 BLOCK：擴大回歸容量計畫漏 finallyCleanup:true，guard exit1／FIXTURE_FINALLY_REQUIRED。保留原計畫／結果，沒有修計畫後重試、沒有放寬 guard；npm test／全部KRM NOT_RUN。直接117項在本次容量前置之前執行，未宣稱本次容量PASS；因此 PR 保持 Draft。
+- 正式步驟：新producer四份正式inputs、pin／bind／檢查／materialize／prepare／publish／precheck／admit／seal／apply／health／acceptance／finalize均 BLOCK、NOT_RUN。目標Native deploy id=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，SHA=208b9d6a707b12015e4f155e7a628b782a25b94b；未部署。原lease90a7785d-c967-40e0-963e-249b3ec2a6b9未取得或接管，未切fence40→41；沒有新PROMOTED／FINALIZED／lease及drift收尾證據，當前正式實況UNKNOWN。
+- 驗收／Web：HP60補給往返／CR1／CR2／desktop／mobile NOT_RUN；首頁、API p50／p95、操作反應、long task>50ms、掉幀 NOT_MEASURED，截圖NONE。固定Web6b18929200250339f9e32c60787006377b5fc0cb／G8L-158素材排除／private package／a～g全部 BLOCK、NOT_RUN，沒有Web deploy id；Server Control Center沒有Health／Stop／Start操作。
+- Timing：直接測試設定 KRM_TIMING_SUMMARY=1。START 04:36:43 至本段交件前 2026-10-13 04:56:05 +08:00 為 1162.64 秒，含Git／查找／工具候選／測試／報告，僅工作區間。正式部署未開始，各正式步驟／總耗時／最慢步驟 NOT_MEASURED，不能與舊39分鐘比較；單次限定測試3.233949秒只代表source validation。
+- 中控接續：審查Draft PR #25，處理容量計畫與整批驗證缺口，再發布新的 reviewed main 與真實hash-bound producer inputs。無新增玩法、數值、費用、獎池、UI或資料保存事項需人類決定；本輪不自行合併、部署或重試。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/a44eae803ab117c48e3ec3fd7f6b58efe3e3327e/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。UTF-8結果已寫入 C:/Users/Administrator/AppData/Local/Temp/gb-f10-r.txt，列各步PASS／BLOCK、deploy id／SHA／驗收／效能／耗時及界限；原始證據只留本機.local，不進Git。
+- 邊界／推送：正式機、config.toml、主專案dirty工作未修改；沒有手改state／lease／journal／receipt、hack接手、手動重啟或回滾。本任務工作分支1條，另沿用control-log；全案活躍分支數UNKNOWN。無未推送tracked程式變更；測試生成scripts/__pycache__/local_ingest_policy.cpython-311.pyc因精確刪除遭自動核准審查拒絕 blocked by policy 留本機，未繞過、未提交。
+- CONTROL_LOG：本段去重後只插最上方，舊bytes保持；control-log commit僅改docs/control/CONTROL_LOG.md，UTF-8 commit -F；本段全文原樣貼Linear G8L-166。
+
 ## 2026-10-13 04:36:43 +08:00 | START | G8L-166 f10 successor producer 與正式 Native／Web 發布
 
 - 任務：G8L-166，model=gpt-6 effort=UNKNOWN；實際 effort 未由本執行環境提供，不沿用前輪或指定模型值。中控已授權正式 bug 部署。
