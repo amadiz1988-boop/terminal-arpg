@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "R5 line baseline. Files above newFileMaxLines that existed at registration; registered files above registerAboveLines must not grow. Tighten with --write-baseline --execute.",
+  "policy": {
+    "newFileMaxLines": 800,
+    "registerAboveLines": 1500
+  },
+  "files": {
+    "app/game-shell.tsx": 960,
+    "game/ro/world/simulation.ts": 864,
+    "ops/ro-stack/dashboard.mjs": 12632,
+    "ops/ro-stack/dashboard/app.js": 11142,
+    "ops/ro-stack/openkore-plugins/status-export/status-export.pl": 2557,
+    "ops/ro-stack/quest-runtime/assassin-adapter.mjs": 890,
+    "ops/ro-stack/quest-runtime/runtime.mjs": 815,
+    "ops/ro-stack/ro-stack.ps1": 866,
+    "ops/ro-stack/web-experience/telemetry-aggregator.mjs": 1253,
+    "ops/ro-stack/web-observation.mjs": 862,
+    "tests/governance/reuse-gate.test.ts": 809
+  },
+  "source": {
+    "commit": "94604916a769909d0bd36ee9962748f3a8e3e206",
+    "reason": "G8L-156 初次在 main 啟用 R5，依未修改的 main Git blobs 登記現有大檔；沒有放寬既有 main 基線。"
+  }
+}
