@@ -1,3 +1,6 @@
+## 2026-10-13 01:02:22 +08:00 | MERGE START G8L-166 #23
+- 中控（Grok Bot）審查後合併 terminal-arpg #23（https://github.com/amadiz1988-boop/terminal-arpg/pull/23，d8db051f，分支 chore/G8L-166-hp60-native-web-release）：自 56ba8214 內容移植 native runtime adapter 完整欄位與 CI824_KRM_GOVERNED_SUCCESSOR_V1 lease gate，successor 綁定 Native 208b9d6a、fence40→41、main exact tooling pin；hash／owner／lease／fence／rollback 檢查保留，launcher timeout 保留。npm 133/133、KRM 176/176、structure-budget PASS。未部署。
+
 ## 2026-10-13 00:54:20 +08:00 | DONE | G8L-166 KRM 契約內容移植
 
 - 任務：G8L-166 工具續作完成，model=gpt-6.1-sol effort=xhigh（本 session turn_context 已核實）。本輪只使用 G8L-166，不在 G8L-162／G8L-117 留新工作，不改 Linear 狀態。
