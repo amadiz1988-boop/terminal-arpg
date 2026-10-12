@@ -1,3 +1,21 @@
+## 2026-10-12 22:34:10 +08:00 | DONE G8L-162 HP60 source 修正與 G8L-117 runner PR
+- Linear 任務：G8L-162／G8L-117；本筆 DONE 是兩個 source PR 與研究計畫交付，Production 修復尚未部署。
+- HP60 判定與修正：internal relocation 共用正式 Stop 清空玩家 HP rows，首次 survival tick 轉用舊 70／80% 門檻，真 bug 已修。導航前讀取 validated farm intent，暫停保留 HP 藥水、含 HP／SP 條件的 self recovery skill rows 與 timers，服務結束及 farm resume 繼承相同規則 cooldown。正式 Stop、Web 設定、pc_useitem 路徑不變；沒有獨立 SP potion rows，global SP defaults 不改。
+- Native PR：[ghost-island-rathena #1](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/1)，fix/G8L-162-hp-rules-after-supply，HEAD 208b9d6a707b12015e4f155e7a628b782a25b94b，已一般 push。依使用者從 e783 開分支、base=main，PR 同時帶入正式 e783 線與本次 5 檔修正，完整 PR 為 61 commits／176 files；本輪沒有額外 review 所有既有正式線差異。
+- Native build／測試：Release x64 Rebuild PASS，exit0、0 error、284秒、sourceUnchanged。recovery 三段 pause/resume、HP63至79%與60%禁喝、59%可用、五筆2497 maxHP越界值、cooldown與idle pending intent PASS；M1 supply alignment 20 source checks PASS；farm engagement 51 cases PASS；command contract 143 cases PASS。
+- 舊測試限制：pa-supply-recovery 36 PASS／2 FAIL，仍查已退休 Save Point／翅膀 source tokens；Test-M1StopContinuation 在 fixture 單行身分字串比對阻擋。e783 與現在同樣不符合這三個 token，屬基線測試缺口，NO_FIX，未宣稱完整 Stop suite PASS。正式 Stop body 經 EOL 正規化後完全一致，SHA256 f56523311fae09f9fd145f26cacd2766d8d5e2a4b0707754cbee7aeeb53c4952。
+- Runner PR：[terminal-arpg #18](https://github.com/amadiz1988-boop/terminal-arpg/pull/18)，fix/G8L-117-acceptance-runners，HEAD 342dd0b27f84d9c558d83da2206fa485eb5b1897，從最新 origin/main ec038fab 建立並已一般 push，只改 5 檔驗收工具／測試。CR1 Set.has 修正已存在於 main 087239ba，本次直接 Set regression 固定契約；CR2 recognizer 支援 M1_FARM_SUPPLY_ACCEPTED／SUPPLY_RETURN_TELEPORT_CONFIRMED，限定最新一輪及回程後同 target 真實扣血，timeout 未延長。
+- Runner 測試：player-scenario runner 82 checks PASS；Native observer 29 checks PASS；既存 CR2 window 唯讀重播辨識 started／complete／returned=true、21個有效hit。此為歷史證據重播，新 TEST_PLAYER／Browser／live cycle 都 NOT_RUN。private 原 driver 不改，修正副本 cr2-tool-runner-fixed.mjs 改用共用 supplyCycleFlags(events)，syntax PASS，留供中控採用。
+- KRM 計畫：[docs/control/G8L-162_NATIVE_FORWARD_PLAN.md](G8L-162_NATIVE_FORWARD_PLAN.md) 已完成並隨本筆 push。工具支援 APPLIED forward NATIVE_SUCCESSOR，保留 owner／lease_id、由 rollover 合法推 fence40至41；新 SHA 不得塞入舊 sealed 交易。需中控合併、exact Native build／producer inputs 與 canonical admission，才可執行 v2-materialize、v2-precheck／admit／seal、v2-apply、health、TEST_PLAYER及桌機手機Browser、acceptance、finalize。文件附精確 flags、fail-closed 條件、KRM abort 技術計畫；驗收發現 bug 依原限制停止回報，不自動回滾。估算採用22至45分鐘，互動Access登入與合併授權等待不計入；回滾另授權且未實測。
+- 證據路徑：C:/Users/Administrator/.codex/worktrees/control-log/.local/g8l162-closeout/，含 native-release-build/receipt.json、build.log、recovery.log、m1-supply.log、farm-engagement.log、command-contract.log、runner-scenario.log、runner-r2.log、cr2-replay.json、native-baseline-checks.json、worker-report.md。
+- Debug gate：USED hunt-r2-native-observer，DEBUG_TOOL_CHECK = PASS sha256:9a79ca159e22319e，--final 已 PASS；僅證明本輪 source regression／saved-window replay，沒有現場玩家 PASS。
+- CONTROL_LOG／Linear：本筆僅插入 CONTROL_LOG 最上方，舊紀錄 bytes 不動；UTF-8 git -c i18n.commitEncoding=utf-8 commit -F 後 push，將本段全文原樣貼 G8L-162／G8L-117，不改 Linear 狀態。
+- 分支盤點：本輪兩個 source 工作分支都已 push；兩 repo 已確認 G8L 命名遠端工作分支共3條（含既有 docs/G8L-155），GitHub open PR共3個（含既有 Web #2）。其餘 legacy codex 分支是否仍執行 UNKNOWN，未清理他人分支。
+- 未推送項目：build binaries／symbols／logs與本機測試證據依規則不進Git；Web自身worktree有4個commit自動產生的untracked .githooks，未提交；沒有本輪程式碼只留本機。
+- 清理限制：自動審核拒絕刪除已完成建置中間產物，僅回傳 blocked by policy。已停止清理，384檔共1739277101bytes保留，沒有繞過工具拒絕。
+- Production：不部署、不重啟、不回滾、不操作或重新讀取正式 lease/state/journal、不force push、不改config.toml、不碰主資料夾未提交內容；未執行KRM acceptance/finalize，沒有PROMOTED或RELEASED宣稱。
+- 下一步：本輪停止，等待中控合併兩PR並決定新Native forward採用；固定fence40的限制若繼續生效，現有工具換Native為BLOCKED。
+
 ## 2026-10-12 21:59:13 +08:00 | START G8L-162 HP60 修正與驗收工具
 - Linear 任務：G8L-162；runner修正另屬G8L-117，一卡一分支一PR。
 - 做了什麼：依使用者「HP60是bug，現在修」授權，從Native e783ec59開fix/G8L-162-hp-rules-after-supply及自己的指定worktree；Web runner從最新origin/main開fix/G8L-117-acceptance-runners。
