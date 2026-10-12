@@ -22,7 +22,7 @@
   PersistentAgentFarmMobAllowlist = @(1076,1052)
   PersistentAgentLootEnabled = $true
   PersistentAgentSkillEnabled = $true
-  PersistentAgentSkillAllowlist = @(5)
+  PersistentAgentSkillAllowlist = @(5, 516)
   PersistentAgentSurvivalEnabled = $true
   PersistentAgentHpThresholdPercent = 70
   PersistentAgentHpSafePercent = 80
