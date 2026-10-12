@@ -39,6 +39,10 @@
 - 紀錄中的 SHA 與推送結果描述寫入當下已完成的工作提交。該筆日誌自身的 SHA 在提交後才存在，推送結果在推送後才確定；開始時尚未執行者明示尚未執行。日誌自身的最終 SHA 與同步結果在當次對話回報，不遞迴產生「回報的回報」。
 - 每次結束另在對話回報任務、分支、SHA、推送與同步結果、未推送項目及原因。未盤點的全專案進行中分支數明示未確認。
 
+## AI 分工與派工規則
+
+Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；Codex CLI 為主要實作，預設 `gpt-6.1-sol xhigh`，僅在需要高推理時使用 `gpt-6-astra`；專案管家定時唯讀檢查 Linear／Git；Cursor 與 Claude 暫不使用，之後依額度與使用者決定再加入。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。同時背景任務最多 2 個；合併 main、正式部署及核心契約變更須先詢問使用者；禁止 force push。
+
 ## Complete Web promotion payload
 
 WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD
