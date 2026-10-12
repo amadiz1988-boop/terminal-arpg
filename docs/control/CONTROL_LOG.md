@@ -1,3 +1,13 @@
+## 2026-10-12 20:30:24 +08:00（台灣時間） | 完成來源整合，待中控合併
+- Linear 任務：G8L-117／G8L-22、G8L-125；W1-A。
+- 做了什麼：完成正式 Web 0018c997 的 109 個獨有提交整合及相依轉蛋線合併，僅建立一個 worktree。第一階段人工限 AGENTS.md、debug-tool-registry.json、structure-budget-baseline.json：保留 main 核心及 AI 規則、來源新增 NPC 段落、42 個工具與 22 個 gap，baseline 聯集並保留雙邊數值來源；865 行既有設定檔原樣登記。轉蛋合併無衝突，雙邊世界樹按鈕全保留；僅對齊轉蛋五首音樂及共用清單測試，抽獎與兌換仍 fail-closed。
+- 動到的分支和 commit SHA：chore/G8L-117-sync-production-web 最終 a4bfb794e14ae435a2674c6f9e0f0a9ea7d3b937（初次 merge 82b9dd13fcd0b3703911adafc13d38522b454ec9）；feat/G8L-125-world-tree-gacha 最終 e167448ffdc51f23300972c88db6f3673aeaeb4c（初次 merge 531afde6da307672481d49b802800feb5a76e057）；日誌分支 control-log。作業期間中控已合入 G8L-159／102／76，任務分支同步 main f83ec7e14be8a2206eab831a5afe4483b5b836f8，解除新 baseline 衝突；本任務未合併 main。
+- 推送結果：兩個產品分支已推送成功並核對遠端 SHA；PR #9 https://github.com/amadiz1988-boop/terminal-arpg/pull/9 到 main，PR #10 https://github.com/amadiz1988-boop/terminal-arpg/pull/10 的 base 為 chore/G8L-117-sync-production-web，依賴 #9；兩者 GitHub mergeable=true。本筆日誌接續提交推送及同文同步三卡，結果於當次對話回報。
+- 有沒有部署：沒有；未連正式機、未改正式狀態或 config.toml、未加入私有素材二進位檔、未納入主資料夾未提交內容。
+- 測試結果：最新 main 及兩個最終分支 npm test PASS 104/104；轉蛋測試 PASS 6/6；structure-budget PASS，AGENTS 400 行、24 個 baseline 條目，structure-budget 測試 PASS 10/10；active-web-entrypoint PASS。初始 main／正式 Web 來源／初次合併均為 103 PASS、1 項 FLY_WING_RELOCATED 既有 FAIL，由已合入的 G8L-159 修正；本任務未另修。lint 保留相同 4 項既有 native-combat-log string|null 錯誤（NO_FIX）。人工衝突檔及轉蛋 PR diff --check PASS；來源 8 項 EOF 空行與新 main SQL reference 尾端空白保留。音樂差異 FIX_MINIMAL，重跑 6/6 PASS。
+- 下一步打算做什麼：中控先審查／合併 #9，再調整 #10 base 並合併；選定 exact release 後依正式流程驗證完整私有素材、部署及 TEST_PLAYER 桌機／手機 Browser 入口、他圖提示、影片音樂、交易停用與返回。Native 抽獎／兌換契約仍待完成；G8L-117 原卡剩餘產品涵蓋維持 OPEN。證據位於 C:/Users/Administrator/AppData/Local/Temp/codex-w1-a-20261012-4nm5kc9p/。
+- 需要使用者決定的事：無；本次待審產品分支 2 條，全專案進行中分支數未確認。產品成果均已推送；Linear 卡狀態保持原樣，部署及實機驗收 NOT_RUN。
+
 ## 2026-10-12 20:18:57 +08:00（台灣時間） | 完成 W1-B
 - Linear 任務：G8L-102、G8L-76；兩卡狀態維持原狀。
 - 做了什麼：在唯一新建 worktree 依序從 origin/main ecebfe32abffb1aa4971987730563bae7e3b6316 建立兩條整合分支，merge 指定來源。兩次均無衝突，Server Manager 的 8 個新增 Git blobs 與 Schema 的 14 個新增 Git blobs 均保留來源 bytes；G8L-102 額外登記 Core 888 行 baseline 與保留模組作用域、避免擴大 lifecycle 驗收的理由。
