@@ -15,8 +15,9 @@
 | commit 訊息 | `wip: handoff before cursor migration` |
 | 已核讀遠端 SHA | `dd1d433b002902da2432d16c43d923537531e342` |
 | 來源快照推送結果 | FAIL：non-fast-forward；來源快照與遠端分別有 84／1 個獨有 commit |
+| HANDOFF 推送結果 | FAIL：包含本文件的交接提交亦遭 non-fast-forward 拒絕，文件已保存於本機 Git |
 
-本文件自身的 commit SHA 由 `git log -1 --format=%H -- HANDOFF.md` 查得，避免在文件內產生自我引用。其提交及推送結果另見收尾回報。
+本文件自身的 commit SHA 由 `git log -1 --format=%H -- HANDOFF.md` 查得，避免在文件內產生自我引用。最終完整 SHA 另見對話收尾回報；本窗來源快照及交接文件尚未進入 origin。
 
 ## 任務目標與已完成部分
 
