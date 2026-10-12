@@ -1,0 +1,68 @@
+{
+    "schema":  "storage-plan-v1",
+    "operation":  "build",
+    "owner":  "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+    "scope":  "NON_PRODUCTION",
+    "outputRoot":  "C:\\Users\\Administrator\\.codex\\worktrees\\fix-G8L-162-krm-native-successor-binding\\.local\\g8l169-f14\\producer",
+    "files":  [
+
+              ],
+    "extraBytes":  8716288,
+    "cleanupAfterVerifiedSuccess":  true,
+    "finallyCleanup":  true,
+    "maxAttempts":  1,
+    "preserve":  [
+                     "binary",
+                     "symbols",
+                     "receipt",
+                     "sourceIdentity",
+                     "testEvidence"
+                 ],
+    "measurementBasis":  {
+                             "task":  "G8L-169",
+                             "seedSha256":  "4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A",
+                             "publishedToolingSha":  "736fe5dbfe84d4366155f0604afd77df76e7bd95",
+                             "metadataBytes":  6931504,
+                             "metadataFiles":  [
+                                                   {
+                                                       "path":  "native-build-input.json",
+                                                       "bytes":  417612,
+                                                       "sha256":  "6A86F658A37C26C204E55C48E6CFCD64E919B54AA4D4F53F928F831A3A3B48E7"
+                                                   },
+                                                   {
+                                                       "path":  "manifest.json",
+                                                       "bytes":  3877254,
+                                                       "sha256":  "A50EE1F3F0BF65A7C40164ADB73066D56A3A84DB61506CE16FD368A503674A64"
+                                                   },
+                                                   {
+                                                       "path":  "native-build.json",
+                                                       "bytes":  11600,
+                                                       "sha256":  "123F567B71250ED364DD8ECD884B6C0FB9C9858578D113E7AC5CC3BFED5DC25D"
+                                                   },
+                                                   {
+                                                       "path":  "producer-contract.json",
+                                                       "bytes":  396544,
+                                                       "sha256":  "138BECDC3C1D99CD4E81C5F5FAA83066E79AF8C0B2E2B7DDA483C83AB3AADED2"
+                                                   },
+                                                   {
+                                                       "path":  "producer-release.json",
+                                                       "bytes":  2224732,
+                                                       "sha256":  "EFB0A6E25088B64390C9F5CE3C1F281F1420956FFE20EDC780B8F8DA4E53BD0B"
+                                                   },
+                                                   {
+                                                       "path":  "seal-inputs.json",
+                                                       "bytes":  1036,
+                                                       "sha256":  "12D618648A80C6B1EBA58E68A106DE878752A3FCFC424EDC0C30F1E458A782EB"
+                                                   },
+                                                   {
+                                                       "path":  "producer-evidence.json",
+                                                       "bytes":  2726,
+                                                       "sha256":  "64488C6708DA259177B396FCA06D62071AC689792792B3BF33141750B9A47DC9"
+                                                   }
+                                               ],
+                             "headroomPercent":  25,
+                             "roundUpBytes":  65536,
+                             "headroomBytes":  1784784
+                         },
+    "notes":  "Metadata only, exact serializer and original hash-bound HP60 seed. 25% allows reviewed tooling identity/path metadata variation; 64KiB rounds JSON/path growth. No binary/compiler/runtime/archive copies. No intermediates; original binary/symbol/receipt/source/test evidence retained by reference. Fixture-owned temporary trees use finally cleanup. Retain final metadata and evidence; never delete sealed bytes. New f14 output only: preserve original f13 producer files and original plan. Retain accepted 25%/64KiB budget basis; f13 actual metadata was 6931519 bytes. Fresh real guard and actual merged-main metadata budget check remain required; no future PASS is claimed."
+}

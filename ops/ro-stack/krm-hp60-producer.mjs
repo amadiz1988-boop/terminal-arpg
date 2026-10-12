@@ -10,6 +10,7 @@ import {verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,verifyReference,sameHash,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {manifestDigest} from './web-complete-manifest.mjs';
+import {SKILL516} from './krm-skill516-config.mjs';
 import {archiveLimits} from './krm-finite-archive.mjs';
 import {timedSync} from './krm-timing.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_PRODUCER_'+code);};
@@ -41,6 +42,19 @@ export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManif
     release:structuredClone(bundle.release),web_overlays:[]};
   contract.rollover={...contract.rollover,predecessor:spec,native_mode:'APPLY',evidence_closure:'CURRENT_BASELINE_V1',
     config:{...contract.rollover.config,mode:'ADOPT'},asset_additions:[]};
+  if(oldContract.rollover?.source_config_amendment){
+    const {before,...retained}=bundle.predecessor?.source_config_amendment||{};
+    const previous=oldContract.rollover.predecessor;
+    need(same(oldContract.rollover.source_config_amendment,SKILL516)&&same(retained,SKILL516)&&
+      previous.terminal==='FINALIZED'&&oldContract.rollover.config.path===SKILL516.source.path&&
+      before?.path==='.local/ro-stack/krm-transactions/'+previous.transaction_id+'/bundle/config/stack.config.psd1'&&
+      sameHash(before.sha256,SKILL516.before_sha256)&&
+      sameHash(bundle.config?.find(r=>r.path===SKILL516.source.path)?.sha256,SKILL516.sha256),
+      'RETAINED_CONFIG_AMENDMENT');
+    // The sealed predecessor already applied this exact source amendment.
+    // Retain its evidence and config bytes, without requesting the operation again.
+    delete contract.rollover.source_config_amendment;
+  }
   hp60Profile(contract);
   // Exact approved maxima belong to this batch; the sealer checks the actual closure.
   // Do not inherit the predecessor's limits or use an uncapped legacy seal.
