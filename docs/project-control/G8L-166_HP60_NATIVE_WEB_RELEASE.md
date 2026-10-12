@@ -4,7 +4,7 @@
 
 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
 
-PR：待建立 Draft PR。
+PR：[Draft PR #25](https://github.com/amadiz1988-boop/terminal-arpg/pull/25)，保持未合併。
 
 前輪報告：[b4f64424](https://github.com/amadiz1988-boop/terminal-arpg/blob/b4f64424d920a6278d30ec3439189e9371df1eec/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md)；已合併 [PR #24](https://github.com/amadiz1988-boop/terminal-arpg/pull/24)，main=01d95e56a787c3df6ecc4c1222427c5d8b28a8f9。原 main pin 與 deployment sequence 保留在該歷史版本。
 
@@ -30,7 +30,7 @@ PR：待建立 Draft PR。
 | 原208 build evidence import/reinspection | PASS；KRM_HP60_INPUT 指向原 hash-bound seed，唯讀核驗。 |
 | 擴大回歸容量 preflight | BLOCK：FIXTURE_FINALLY_REQUIRED，exit1。 |
 | npm test／全部KRM | NOT_RUN；依前置失敗停止，沒有修計畫再試。 |
-| diff-check／staged structure gate | 交件前核驗，結果以 commit／DONE 為準。 |
+| diff-check／staged structure gate | PASS；staged codeFiles=4、registered=24、violations=0，commit hook PASS。 |
 | 正式 producer CLI | NOT_RUN；新程式未合併，不以 fixture 輸入當正式輸入。 |
 
 容量失敗是本輪準備的測試計畫漏 `finallyCleanup:true`。guard 程式在 scripts/storage-budget-guard.mjs:61 要求此欄位；保留原計畫與 BLOCK 結果，沒有更改 guard 或補欄位重跑。直接117項在本次擴大回歸容量檢查之前執行；不宣稱本次容量PASS。新增擴大回歸尚未開始，不能宣稱完整 regression PASS。該限制使本 PR 保持 Draft。
@@ -111,4 +111,4 @@ DEBUG_TOOL_COMMAND = KRM_HP60_INPUT=<原hash-bound seed> node --test ops/ro-stac
 DEBUG_TOOL_RESULT = PASS
 DEBUG_TOOL_EVIDENCE = SOURCE_AND_ISOLATED_FIXTURE 117/117；原208 evidence reinspection；擴大測試前置BLOCK、正式producer未執行。
 DEBUG_TOOL_GAP_ID = GAP-G8L166-HP60-PRODUCER
-DEBUG_TOOL_CHECK = PASS sha256:17b874972625da34
+DEBUG_TOOL_CHECK = PASS sha256:ca1daae746ffad2c
