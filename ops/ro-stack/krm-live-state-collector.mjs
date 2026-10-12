@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {bytesHash,dataHash,safePath,same} from './krm-release-data.mjs';
-import {STATE,transactionPath} from './krm-executor-contract.mjs';
+import {STATE,transactionPath,stagesFor,verifyAdoption,verifyReference,adoptedWebOwnershipReference} from './krm-executor-contract.mjs';
+import {KRM,restoreKrmSealBinding} from './krm-release-identity.mjs';
+import {verifyStartOwnership,assertDashboardCurrentIdentity} from './krm-launch-ownership.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {runnerStatus,discoverSessionRuns,DEFAULT_RUNNER_ROOT} from './krm-session-runner.mjs';
 import {terminalPrefixIndex,profileValidation} from './krm-accelerator-evidence.mjs';
@@ -76,16 +78,66 @@ export function deploymentMonitor(root,{runDirectories,runnerRoot=DEFAULT_RUNNER
     transaction,phases:resume?.phases??[],resume,
     runners:runDirectories.map(d=>runnerStatus(d)),anchors,anchor_digest:dataHash(anchors),errors,product_drift:s?.production_drift??'UNKNOWN',product_success:receiptValid};
 }
-function payloadObservation(root,monitor){
+function boundFile(root,ref,code){
+  check(ref&&typeof ref.path==='string'&&/^[a-f0-9]{64}$/i.test(ref.sha256||''),code+'_REFERENCE');
+  const r=file(root,ref.path);check(r.present&&!r.error&&r.sha256===ref.sha256.toUpperCase(),code+'_CHANGED');return r;
+}
+function nativePayload(root,monitor,receipt){
+  const tx=monitor.transaction.id,td=transactionPath(root,tx),rel=n=>path.relative(root,path.join(td,n)).replaceAll('\\','/');
+  const j=file(root,rel('journal.json')).value;
+  const applied=j?.schema_version==='krm-executor-journal-v1'&&j.status==='APPLIED';
+  let bundle,journal,transactionId;
+  if(applied){
+    const lease=file(root,KRM_LEASE).value,pending=file(root,KRM_PENDING).value;
+    check(j.transaction_id===tx&&lease?.transaction_id===tx&&lease?.status==='ACTIVE'&&
+      j.owner_task_id===lease?.owner_task_id&&j.lease?.lease_id===lease?.lease_id&&
+      j.lease?.fencing_generation===lease?.fencing_generation&&lease?.fencing_generation===monitor.transaction.fence&&
+      pending?.transaction_id===tx&&pending?.lease_id===lease?.lease_id&&
+      pending?.owner_task_id===lease?.owner_task_id&&pending?.fencing_generation===lease?.fencing_generation&&
+      lease?.bundle_sha256?.toUpperCase()===j.bundle_sha256?.toUpperCase()&&pending?.bundle_sha256?.toUpperCase()===j.bundle_sha256?.toUpperCase(),
+      'COLLECTOR_APPLIED_OWNER_FENCE');
+    bundle=boundFile(root,{path:rel('bundle/bundle.json'),sha256:j.bundle_sha256},'COLLECTOR_BUNDLE');
+    journal=j;transactionId=tx;
+  }else{
+    check(receipt.schema_version==='krm-deployment-receipt-v1','COLLECTOR_RECEIPT_SCHEMA');
+    bundle=boundFile(root,receipt.bundle,'COLLECTOR_BUNDLE');transactionId=receipt.transaction_id;
+    journal=file(root,path.relative(root,path.join(transactionPath(root,transactionId),'journal.json')).replaceAll('\\','/')).value;
+    check(journal?.status==='FINALIZED'&&journal.transaction_id===transactionId&&
+      journal.final_receipt?.sha256?.toUpperCase()===monitor.last_successful_product.receipt.sha256,'COLLECTOR_FINAL_JOURNAL');
+  }
+  const b=bundle.value;
+  check(b&&b.owner_task_id===journal.owner_task_id&&journal.bundle_sha256?.toUpperCase()===bundle.sha256,'COLLECTOR_BUNDLE_IDENTITY');
+  check(stagesFor(b).every(s=>journal.stages?.[s]),'COLLECTOR_APPLY_INCOMPLETE');
+  for(const r of Object.values(journal.stages))boundFile(root,r,'COLLECTOR_STAGE');
+  boundFile(root,journal.rollback,'COLLECTOR_ROLLBACK');
+  const manifestPath=path.posix.join(path.posix.dirname(bundle.path),safePath(b.manifest?.path));
+  const manifest=boundFile(root,{path:manifestPath,sha256:b.manifest?.sha256},'COLLECTOR_MANIFEST');
+  check(manifest.value?.files?.length>0&&Array.isArray(b.native)&&b.native.length>0&&Array.isArray(b.config??[]),'COLLECTOR_INVENTORY');
+  return {manifest,rows:[...manifest.value.files,...b.native,...(b.config??[]),
+    ...(manifest.value.removed_files??[]).map(r=>({path:r.path,sha256:null}))],
+    native:{bundle:evidence(bundle),bundleHash:bundle.sha256,
+      journal:{status:journal.status,lease:journal.lease,stages:journal.stages},transactionId},
+    payload_basis:applied?'CURRENT_APPLIED_KRM_BUNDLE':'FINALIZED_KRM_BUNDLE'};
+}
+export function payloadObservation(root,monitor){
   check(monitor.last_successful_product.verified,'COLLECTOR_FINAL_RECEIPT_NOT_BOUND');
-  const receipt=file(root,monitor.last_successful_product.receipt.path).value,ref=receipt.complete_manifest;
-  const manifest=file(root,ref.path);check(manifest.sha256===ref.sha256&&manifest.value?.files?.length>0,'COLLECTOR_MANIFEST_IDENTITY');
-  const rows=[...manifest.value.files,...(manifest.value.removed_files??[]).map(r=>({path:r.path,sha256:null}))];
-  if(receipt.admission?.path){const admission=file(root,receipt.admission.path);check(admission.sha256===receipt.admission.sha256,'COLLECTOR_ADMISSION_CHANGED');
-    rows.push(...(admission.value?.baseline?.native??[]),...(admission.value?.baseline?.config??[]),...(admission.value?.baseline?.absent??[]));}
+  const receipt=boundFile(root,monitor.last_successful_product.receipt,'COLLECTOR_FINAL_RECEIPT').value;
+  const j=monitor.transaction.id?file(root,path.relative(root,path.join(transactionPath(root,monitor.transaction.id),'journal.json')).replaceAll('\\','/')).value:null;
+  let manifest,rows,native=null,payload_basis='FINALIZED_WEB_MANIFEST';
+  if(j?.schema_version==='krm-executor-journal-v1'&&j.status==='APPLIED'||receipt.schema_version==='krm-deployment-receipt-v1'){
+    ({manifest,rows,native,payload_basis}=nativePayload(root,monitor,receipt));
+  }else{
+    manifest=boundFile(root,receipt.complete_manifest,'COLLECTOR_MANIFEST');
+    check(manifest.value?.files?.length>0,'COLLECTOR_MANIFEST_IDENTITY');
+    rows=[...manifest.value.files,...(manifest.value.removed_files??[]).map(r=>({path:r.path,sha256:null}))];
+    if(receipt.admission?.path){const admission=boundFile(root,receipt.admission,'COLLECTOR_ADMISSION');
+      rows.push(...(admission.value?.baseline?.native??[]),...(admission.value?.baseline?.config??[]),...(admission.value?.baseline?.absent??[]));}
+  }
   const seen=new Map();for(const r of rows){const p=safePath(r.path),absolute=guardedPath(root,p);
-    const actual=fs.existsSync(absolute)?bytesHash(fs.readFileSync(absolute)):null;check(actual===(r.sha256?.toUpperCase()??null),'COLLECTOR_PAYLOAD_CHANGED:'+p);seen.set(p,actual);}
-  return {manifest:evidence(manifest),inventory:[...seen].sort(([a],[b])=>a.localeCompare(b)).map(([path,sha256])=>({path,sha256})),receipt};
+    const expected=r.sha256?.toUpperCase()??null;check(expected===null||/^[A-F0-9]{64}$/.test(expected),'COLLECTOR_ROW_HASH');
+    check(!seen.has(p)||seen.get(p)===expected,'COLLECTOR_CONFLICTING_ROW:'+p);
+    const actual=fs.existsSync(absolute)?bytesHash(fs.readFileSync(absolute)):null;check(actual===expected,'COLLECTOR_PAYLOAD_CHANGED:'+p);seen.set(p,actual);}
+  return {manifest:evidence(manifest),inventory:[...seen].sort(([a],[b])=>a.localeCompare(b)).map(([path,sha256])=>({path,sha256})),receipt,native,payload_basis};
 }
 export async function collectDeploymentState({root,fixtureRoot,runtimeReader,runDirectories}){
   const fixture=fixtureRoot!==undefined;
@@ -111,8 +163,28 @@ export async function collectDeploymentState({root,fixtureRoot,runtimeReader,run
   }
   if(runtime.lifecycle_lock_present!==false||runtime.launcher_pids?.length!==0)errors.push('LIFECYCLE_BUSY_OR_UNKNOWN');
   if(runtime.procdump_process_identity?.PROCESS_IDENTITY_MATCH!=='YES'||!runtime.procdump_receipt||runtime.procdump_account!=='NT AUTHORITY\\SYSTEM')errors.push('PROCDUMP_CURRENT_IDENTITY_NOT_PROVEN');
-  if(payloadAfter){try{const manifest=file(root,payloadAfter.receipt.complete_manifest.path).value;
-    dashboardOwnership=currentDashboardOwnership({root,txRoot:transactionPath(root,after.last_successful_product.id),manifest,current:runtime.services?.dashboard});
+  if(payloadAfter){try{const manifest=file(root,payloadAfter.manifest.path).value;
+    if(payloadAfter.native){
+      const n=payloadAfter.native,bundle=boundFile(root,n.bundle,'COLLECTOR_BUNDLE').value,
+        stage=boundFile(root,n.journal.stages.web,'COLLECTOR_STAGE').value;
+      check(bundle.launch_ownership==='krm-start-ownership-v1','COLLECTOR_DASHBOARD_OWNERSHIP_CONTRACT');
+      let ref,proof;
+      if(stage.actual?.reused_from){
+        const base=path.dirname(path.join(root,n.bundle.path));
+        const contract=bundle.producer_binding?restoreKrmSealBinding(bundle,base,verifyReference).contract:KRM;
+        const inherited=verifyAdoption(bundle,base,'web',stage.actual,contract);
+        check(inherited.web_ownership,'COLLECTOR_ADOPTED_WEB_OWNERSHIP');
+        ref=adoptedWebOwnershipReference(root,inherited.web_ownership);
+        proof=boundFile(root,ref,'COLLECTOR_DASHBOARD_PROOF').value;
+      }else{
+        const payload=boundFile(root,stage.actual?.receipt,'COLLECTOR_WEB_RECEIPT').value;
+        ref=payload.job_independence;proof=boundFile(root,ref,'COLLECTOR_DASHBOARD_PROOF').value;
+        verifyStartOwnership({root,bundle,bundleHash:n.bundleHash,transactionId:n.transactionId,lease:n.journal.lease},
+          ref,'dashboard',{...runtime,DashboardPid:runtime.services?.dashboard?.pid});
+      }
+      assertDashboardCurrentIdentity(proof,runtime.services?.dashboard,{dashboard_pid:runtime.services?.dashboard?.pid});
+      dashboardOwnership={proof:ref,source:'KRM_WEB_STAGE'};
+    }else dashboardOwnership=currentDashboardOwnership({root,txRoot:transactionPath(root,after.last_successful_product.id),manifest,current:runtime.services?.dashboard});
     check(dashboardOwnership,'REBOOT_DASHBOARD_OWNERSHIP_PROOF_REQUIRED');}catch(e){errors.push(e.message);}}
   return {schema_version:'krm-live-state-collector-v1',result:errors.length?'BLOCK':'PASS',errors,scope:fixture?'ISOLATED_FIXTURE':'READ_ONLY_LIVE',
     monitor:after,host_boot:runtime.host_boot,counts:runtime.counts,identities,port_ownership:runtime.native_port_owners,
