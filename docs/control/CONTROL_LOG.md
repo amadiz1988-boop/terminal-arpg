@@ -1,3 +1,41 @@
+## 2026-10-12 19:42:19 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-154
+- 做了什麼：在指定 W 完成步驟 4、5；一般推送文件修復與 main 同步提交，追加 UTF-8 更正 19:12:25 與 19:17:06 的兩筆亂碼紀錄。舊紀錄原樣保留，更正全文及來源列於下方。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation；文件修復 2fbbfc01716a4a62aea8a0854ff40f957f28f686；一般 merge c7459530c31d782ec4b9f4c77530594b76d31575，合入 origin/main b6d68b29332758e14dce6be38d7136fb19d184ae。control-log 僅新增本檔案；本任務 1 條分支，全專案進行中總數未重新盤點。
+- 推送結果：任務分支成功，遠端 HEAD 已核對 c7459530；本筆更正日誌以一般 push 推送 control-log。任務分支無待推提交，測試輸出與 node_modules 留在 W 的 ignored 路徑。
+- 有沒有部署：沒有；未合併到 main、未 force push、未 rebase、未新增 worktree，未操作主資料夾及其 index.lock，未修改 config.toml。
+- 測試結果：沿用上一輪結果，npm test 103 通過、1 失敗（104 項、6 個測試檔）；structure-budget 前置檢查 PASS、0 違規，獨立測試 10/10 通過。使用者已確認 FLY_WING_RELOCATED 的失敗為 main 既有問題，由 G8L-159 追蹤，不阻擋本任務；本輪未重跑或修測試。方案 B 文件問號 0、連續問號 0、無 BOM。
+- 下一步打算做什麼：推送本筆後切回 docs/G8L-160-ai-workflow @ ef92918a33d288fe838c8e5fccc56c144b5ba9f8，核對乾淨狀態；PR #3 留待核對，正式部署仍須另經使用者確認。
+- 需要使用者決定的事：本輪無。
+
+### 更正對象：2026-10-12 19:12:25 +08:00 的 G8L-154 亂碼紀錄
+
+依原始 Linear 留言 cfccd004-60e2-43d1-a349-898ef0e768e0 恢復如下；此為歷史內容，原紀錄保留。
+
+> ## 2026-10-12 19:12:25 +08:00 | 開始
+> - Linear 任務：G8L-154
+> - 做了什麼：依使用者授權採容量方案 B，三項實際用量小於等於核定上限即通過；以最近實際封存值加 20% 寫設定與來源，保留來源 hash、有限引用集合及 totals 檢查。
+> - 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，起點 fb10512a39b866f4677a3d7c6c2144425d49e51e；control-log 僅本日誌檔案。
+> - 推送結果：起點已推；本輪程式修改尚未開始。
+> - 有沒有部署：沒有。
+> - 測試結果：本輪沒跑，將執行離線容量邊界與既有回歸測試。
+> - 下一步打算做什麼：核對實際 bundle 計畫、產生 ceil(actual * 1.2) 設定、最小修改並測試推送，更新 PR #3。
+> - 需要使用者決定的事：無；本輪不合併、不部署、不 force push。
+
+### 更正對象：2026-10-12 19:17:06 +08:00 的 G8L-154 亂碼紀錄
+
+依原始 Linear 留言 46f9c254-dade-40d1-9f23-3d5bc6b6e06d 恢復如下；此為歷史內容，原紀錄保留。
+
+> ## 2026-10-12 19:17:06 +08:00 | 完成
+> - Linear 任務：G8L-154
+> - 做了什麼：採核定容量方案 B，三項實際用量 <= 上限；保留來源 hash、有限引用集合、實際 totals、額外檔案拒絕與 carry budget。設定以最近 canonical Production 實際有限封存加 20% 向上取整，objects=9138、references=9186、physical_bytes=625570028；來源路徑與 SHA 已寫 archive-limits-source.json，PR #3 已更新。
+> - 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，a74b534c1b84e393c406567304c8b1defa9e55e5；control-log 僅追加本檔。此任務使用 1 條分支，全專案進行中分支總數未盤點。
+> - 推送結果：成功，任務分支已推 origin；本範圍無待推程式變更。離線測試輸出與 fixture 留本機。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/3 保持 open、未合併。
+> - 有沒有部署：沒有；僅唯讀核對 Production 封存 metadata、檔案大小及 totals，沒有服務或資料修改。
+> - 測試結果：通過，95/95、0 失敗、0 跳過、exit 0；wrapper 語法通過。包含 seal/readback 等於上限、20% 餘裕、每一項超限、hash/totals/引用集合/額外檔案拒絕。輸出 SHA256 83CE795E0E7F34F03B35C4452EC197DC76B5A3A350A232256E20522C98346CA2。
+> - 下一步打算做什麼：等待 PR 核對；正式部署須另經使用者確認，部署後才提供實測 KRM_TIMING_SUMMARY。
+> - 需要使用者決定的事：本輪無；未合併、未部署、未 force push。
+
 ## 2026-10-12 19:36:40 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依使用者指定，僅在既有 worktree G8L-160-ai-workflow 修復方案 B 文件 UTF-8 亂碼，再將 origin/main 合入 G8L-154 任務分支並測試。主資料夾、index.lock 與 config.toml 不作操作。
