@@ -41,7 +41,7 @@
 
 ## AI 分工與派工規則
 
-Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；Codex CLI 為主要實作，預設 `gpt-6.1-sol xhigh`，僅在需要高推理時使用 `gpt-6-astra`；專案管家定時唯讀檢查 Linear／Git；Cursor 與 Claude 暫不使用，之後依額度與使用者決定再加入。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。合併 main、正式部署及核心契約變更須先詢問使用者；禁止 force push。
+Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；Codex CLI 為主要實作，預設 `gpt-6.1-sol xhigh`，僅在需要高推理時使用 `gpt-6-astra`；專案管家定時唯讀檢查 Linear／Git；Cursor 與 Claude 暫不使用，之後依額度與使用者決定再加入。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。只有正式部署，以及與既有遊戲功能衝突的決策需要使用者決定；合併 PR 由 Grok Bot（中控）判斷執行；禁止 force push。
 
 ## Complete Web promotion payload
 
