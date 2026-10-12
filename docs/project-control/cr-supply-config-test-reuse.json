@@ -43,6 +43,7 @@
       "matureCapabilityLoss": "NONE",
       "resultEquivalentOrBetter": "PASS"
     },
+    "quantityCorrection": "PC FIX_MINIMAL: settings.minAmount is item count, using existing nativeSupplyPolicy/parser upper limit30000; CR2 stock300/min301/max333. Existing HP60% and inventory unchanged. Prior percent-like name and 100/500 limits removed; no gameplay semantic change.",
     "evidenceLimit": "Source contract equivalence only. Real CR supply cycle, Admin Browser execution and deployment NOT_RUN.",
     "recordTiming": "Prior bounded discovery preserved in task outputs; structured record finalized after source draft, before checkpoint or adoption. This does not claim the structured evaluator ran before the draft."
   }
