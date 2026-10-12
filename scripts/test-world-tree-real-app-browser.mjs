@@ -15,7 +15,8 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const index = process.argv.indexOf('--output');
 assert.ok(index > 0, 'An explicit non-production evidence --output is required');
 const output = path.resolve(process.argv[index + 1]);
-const restoreOnly=process.argv.includes('--restore-only');
+const identityTimeoutOnly=process.argv.includes('--identity-timeout-only');
+const restoreOnly=process.argv.includes('--restore-only') || identityTimeoutOnly;
 assert.ok(!/ghost-island-production/i.test(output));
 fs.mkdirSync(output, {recursive: true});
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'world-tree-real-app-'));
@@ -83,6 +84,33 @@ try {
         assert.equal(await page.locator('[data-tab="exchange_test_b"]').count(), phase === 'A+B' ? 1 : 0);
         assert.equal(await page.locator('[data-tab="exchange_pending"]').count(), 0);
         step('real app identity; services only in World Tree portal; enabled entries listed once; pending absent');
+        if(identityTimeoutOnly){
+          await page.evaluate(()=>sessionStorage.setItem('service-entry-view-9','EXCHANGE_TEST_A'));
+          stateGate=new Promise(r=>{releaseState=r;});
+          await page.reload();await page.locator('#selectEnter').waitFor({state:'visible'});await page.locator('#selectEnter').click();
+          await page.waitForFunction(()=>document.querySelector('#exchange_test_a')?.dataset.serviceRestoreState==='WAITING_IDENTITY');
+          assert.equal(fixture.metrics.entryPosts.length,0);
+          await page.waitForFunction(()=>document.querySelector('#exchange_test_a')?.dataset.serviceError==='SERVICE_IDENTITY_WAIT_TIMEOUT');
+          assert.equal(await page.locator('#exchange_test_a').evaluate(n=>n.classList.contains('active')),true,
+            'identity failure must remain on the restored service page');
+          assert.equal(await page.locator('#hunt').count(),0,'Farm and its combat log must stay isolated on restore failure');
+          assert.equal(await page.locator('#exchange_test_a .service-entry-status').isVisible(),true);
+          assert.equal(fixture.metrics.entryPosts.length,0);
+          assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('service-entry-film-active')),false);
+          await page.locator('#exchange_test_a .service-entry-retry').click();
+          assert.equal(fixture.metrics.entryPosts.length,0,'retry before exact identity must not admit a command');
+          step('held real-app identity expires into visible service failure with no command or Farm/log fallback');
+          await shot('identity-timeout');
+          stateGate=null;releaseState();
+          await page.waitForFunction(()=>window.getServiceEntryIdentity?.()===9);
+          assert.equal(fixture.metrics.entryPosts.length,0,'late identity must not repeat initial restore');
+          await page.locator('#exchange_test_a .service-entry-retry').click();
+          await page.locator('#exchange_test_a .world-tree-scene').waitFor();
+          assert.equal(fixture.metrics.entryPosts.length,1);
+          assert.equal(await page.locator('#hunt').count(),0);
+          step('late identity waits for explicit retry; retry uses normal authoritative receipt/readback gates');
+          continue;
+        }
         if(restoreOnly){
           assert.equal(fixture.metrics.entryPosts.length,0);
           step('fresh real app shell without persisted view has no restore activation');
@@ -173,7 +201,7 @@ try {
   fs.writeFileSync(path.join(output, 'evidence.json'), JSON.stringify({result: pass ? 'PASS' : 'FAIL',
     layer: 'ISOLATED_REAL_APP_BROWSER', sourceHashes, results, errors, consoleErrors,
     missingAssets: [...missingAssets], assetCoverage: 'NOT_MEASURED; unavailable private media receive empty 204 responses',
-    nativeAuthority: 'MOCK_ONLY', productionTouched: false, restoreOnly,
+    nativeAuthority: 'MOCK_ONLY', productionTouched: false, restoreOnly, identityTimeoutOnly,
     skillArtwork:'NOT_MEASURED; explicit empty fixture skill index',BFCache:'actual app persisted-event replay; browser cache eligibility NOT_MEASURED',
     tempCleanup: !fs.existsSync(temp)}, null, 2));
 }
