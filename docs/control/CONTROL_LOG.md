@@ -1,3 +1,13 @@
+## 2026-10-12 22:57:15 +08:00 | START G8L-162／G8L-117 Native HP60 successor 與固定 Web 正式部署
+- 任務：G8L-162／G8L-117，後續 Web 驗收結果同步 G8L-125／G8L-145。依使用者與中控本輪明確授權執行正式部署，純 bug 修正不逐步請人類批准。
+- 已授目標 A至C：核對 Native PR #1 已合併與 exact source 208b9d6a707b12015e4f155e7a628b782a25b94b，沿用 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9，從 APPLIED PC10_NATIVE_E783_WEB742_RECOVERY_20261012 走 NATIVE_SUCCESSOR，KRM 推 fence40至41；全部驗收 PASS 後 acceptance／finalize 至 PROMOTED。
+- 已授目標 D：C 完成後才部署固定 Web SHA 6b18929200250339f9e32c60787006377b5fc0cb，保留新正式 Native，以 C 的實際正式版本作回復基準，私有素材含轉蛋與三張藥水 PNG，排除 G8L-158 新素材，KRM_TIMING_SUMMARY=1。
+- 驗收：TEST_PLAYER HP60、補給買入→回程→續掛，已修 CR1／CR2 runner，桌機與手機真實 Browser，Web a至g，首頁／API p50 p95／操作反應／long task／掉幀數值與截圖；兩次部署總時間與最慢5步對照舊39分鐘。
+- 原則：precheck 失敗即停止回報；apply 前 exact 回滾計畫存在；canonical 重啟僅由 KRM；驗收發現壞掉停止回報、不回滾、不假報 PASS。Browser 若卡 Cloudflare Access 登入，停止 Browser 部分並精確回報，其餘已授可獨立項目續作，不繞過認證、不取 cookie。
+- 保護：不接管或手改 lease/state/journal/receipt、不 force push、不改 config.toml、不碰主資料夾未提交內容、不手動 Stop／Start。Server Control Center 僅 Health。
+- Git／紀錄：control-log 本輪 commit 僅修改 docs/control/CONTROL_LOG.md，新增条目只插最上方、舊 bytes 保留；commit 用 git -c i18n.commitEncoding=utf-8 commit -F。本段 push 後全文原樣貼 G8L-162／G8L-117；Linear 狀態不改、連結用完整 GitHub URL。
+- 來源：[Native PR #1](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/1)、[Runner PR #18](https://github.com/amadiz1988-boop/terminal-arpg/pull/18)、[既有 Native forward 計畫](https://github.com/amadiz1988-boop/terminal-arpg/blob/4b7378daa8e3a2222a624938e02de408c91caaa7/docs/control/G8L-162_NATIVE_FORWARD_PLAN.md)。
+
 ## 2026-10-12 22:53:44 +08:00 | MERGE START G8L-162 / G8L-117
 - 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
 - 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
