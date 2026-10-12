@@ -33,7 +33,15 @@
   },
   "source": {
     "commit": "94604916a769909d0bd36ee9962748f3a8e3e206",
-    "reason": "G8L-156 初次在 main 啟用 R5，依未修改的 main Git blobs 登記現有大檔；沒有放寬既有 main 基線。"
+    "reason": "G8L-156 初次在 main 啟用 R5，依未修改的 main Git blobs 登記現有大檔；沒有放寬既有 main 基線。",
+    "integrationExceptions": [
+      {
+        "task": "G8L-102",
+        "file": "ops/ro-stack/server-manager/RoServerManager.Core.psm1",
+        "commit": "83a5d45d152f1c1141089f82994119554880aa03",
+        "reason": "W1-B 保留原分支已驗收的 888 行 PowerShell 模組與原始 bytes。服務控制、私有 script scope 與 Export-ModuleMember 共用模組作用域；本批僅離線整合，拆分需另驗證載入及實際 lifecycle，留待有授權的獨立工作。"
+      }
+    ]
   },
   "mergeProvenance": {
     "main": "ecebfe32abffb1aa4971987730563bae7e3b6316",
@@ -65,6 +73,10 @@
         "lines": 865,
         "reason": "G8L-117 原樣整合來源既有 865 行設定檔，人工衝突處理禁止修改遊戲邏輯；此批登記並保留，後續拆分由原功能線處理。"
       }
+    },
+    "integrationRefresh": {
+      "main": "f83ec7e14be8a2206eab831a5afe4483b5b836f8",
+      "reason": "G8L-117 作業期間中控合併 G8L-159、G8L-102、G8L-76；保留已合併 main 的條目與 source.integrationExceptions，僅處理 baseline 衝突。"
     }
   }
 }
