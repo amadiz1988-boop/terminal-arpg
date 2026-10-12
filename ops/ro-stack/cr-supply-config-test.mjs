@@ -13,6 +13,7 @@ export const CR_SUPPLY_TARGETS = Object.freeze({
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HEAL = ['501', '502', '503', '504'];
+const MAX_ITEM_COUNT = 30_000; // nativeSupplyPolicy / rAthena MAX_AMOUNT, item quantity.
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const only = (value, keys) => object(value) && Object.keys(value).every(k => keys.includes(k));
@@ -34,19 +35,19 @@ export function createAdminTestFixtureContext({ adminActorFromRequest, loopbackR
 }
 
 export function crSupplySettings(config, settings) {
-  if (!only(settings, ['potionBelow', 'buy']) || !Number.isInteger(settings.potionBelow) ||
-      settings.potionBelow < 1 || settings.potionBelow > 100 || !only(settings.buy, HEAL) ||
+  if (!only(settings, ['minAmount', 'buy']) || !Number.isInteger(settings.minAmount) ||
+      settings.minAmount < 1 || settings.minAmount > MAX_ITEM_COUNT || !only(settings.buy, HEAL) ||
       !Object.keys(settings.buy).length) fail(422, 'cr_supply_settings_invalid');
   const next = clone(config);
   const rules = next.supply.services.buy.rules;
   for (const item of HEAL) {
     if (!Object.hasOwn(settings.buy, item)) continue;
     const amount = settings.buy[item];
-    if (!Number.isInteger(amount) || amount < settings.potionBelow || amount > 500)
+    if (!Number.isInteger(amount) || amount < settings.minAmount || amount > MAX_ITEM_COUNT)
       fail(422, 'cr_supply_settings_invalid');
     const prior = rules.find(row => String(row.item) === item);
     const row = clone(prior ?? defaultConfigRow('buy'));
-    Object.assign(row, { item, disabled: false, minAmount: settings.potionBelow, maxAmount: amount });
+    Object.assign(row, { item, disabled: false, minAmount: settings.minAmount, maxAmount: amount });
     next.supply.services.buy.rules = next.supply.services.buy.rules
       .filter(entry => String(entry.item) !== item);
     next.supply.services.buy.rules.push(row);

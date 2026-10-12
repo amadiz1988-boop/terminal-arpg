@@ -3,6 +3,7 @@
 ## 2026-10-12 CR1／CR2 Admin 補給測試設定來源
 
 兩個指定角色沿用正常 config／Native authority，新增真正 Admin 的供應設定 snapshot／apply／restore；support 維持拒絕。來源驗證完成，正式採用、Admin Browser 與真 CR cycle 尚未執行。交 PC 與 HUNT 合併發布；G106 未操作角色、Production 或 Native。契約與重用證據見 [本次入口](project-control/cr-supply-config-test-entry.md)。
+PC 核讀後修正數量門檻：minAmount 沿用 Native 30,000 上限，CR2 原持有300可設定 min301/max333；玩家 HP60%保持原值，來源／合成驗證與 exact child checkpoint 另回 PC，e25 父版先不採用。
 
 ## 2026-10-09 HUNT R2 負重投影修正候選
 

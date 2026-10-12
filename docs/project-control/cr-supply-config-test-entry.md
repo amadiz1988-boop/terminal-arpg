@@ -17,7 +17,7 @@ CR2 使用同一路由及 `role=CR2`。
 PREPARE 範例中的 expectedRevision 必須取自剛讀回的 config；requestId 每個操作生成一個 UUID，重送保持相同 body。
 
 ```json
-{"role":"CR1","operation":"PREPARE","requestId":"00000000-0000-4000-8000-000000000001","expectedRevision":7,"settings":{"potionBelow":50,"buy":{"501":200}}}
+{"role":"CR1","operation":"PREPARE","requestId":"00000000-0000-4000-8000-000000000001","expectedRevision":7,"settings":{"minAmount":50,"buy":{"501":200}}}
 ```
 
 RESTORE 使用 PREPARE receipt.snapshotId，expectedRevision 取最新 GET；還原會產生新的設定 revision。
@@ -26,7 +26,15 @@ RESTORE 使用 PREPARE receipt.snapshotId，expectedRevision 取最新 GET；還
 {"role":"CR1","operation":"RESTORE","requestId":"00000000-0000-4000-8000-000000000002","snapshotId":"00000000-0000-4000-8000-000000000001","expectedRevision":8}
 ```
 
-門檻為 1～100；指定 501～504 的補充量須為整數、至少達門檻、上限 500。
+`settings.minAmount` 是物品數量，指定 buy 的值是補至數量。兩者均為整數；本次補給前置門檻為 1～30,000，補至數量至少達門檻、上限 30,000。
+上限依 `native-supply-policy.mjs` 的 buyRules 與 Native `parse_m1_supply_policy` → `m1_buy_range_valid` → `MAX_AMOUNT=30000`；這個欄位只改補給數量門檻，玩家 HP 60% 設定保持原值。
+CR2 持有紅水 300 的合法前置範例：
+
+```json
+{"role":"CR2","operation":"PREPARE","requestId":"00000000-0000-4000-8000-000000000003","expectedRevision":7,"settings":{"minAmount":301,"buy":{"501":333}}}
+```
+
+expectedRevision 使用最新 GET 值；原 `potionBelow` 名稱不再接受，避免與 HP 百分比混用。
 實際補給是否觸發取決於 Native 的持有量、現行狀態、資金與合法交易；本入口不修改這些資料。
 設定只改 supply.enabled、buy.enabled 及指定藥水 row 的 disabled/minAmount/maxAmount。
 其他補給項目、combat、角色身分與權限保持原值。
@@ -110,5 +118,6 @@ MINING_DONE = NO; inherited reference reused
 Direct source／synthetic checks 以本批集中報告為準；既有 fixture、support、web-auth session 5 tests、HUNT settings 49 checks PASS。
 Support 舊測試以搬移前函式位置作斷言，baseline b634 已失效；改核對現行 web-auth-session 實作與接線。
 `FIX_MINIMAL`：role prototype 名稱拒絕、pending 後讀回收斂、Native exact identity、pending restore 拒絕、舊 support 測試定位。
+PC quantity finding 處置為 `FIX_MINIMAL`：舊門檻錯限 100，301／333 被拒絕 422；改名 minAmount 並沿用 Native 數量上限。直接合成驗證 CR2 stock300→min301/max333、上限30000、越界拒絕、HP60%與持有量保持原值及 restore。
 `NO_FIX`：Native recovery 與實際 cycle 留原 HUNT／CR owner，依既有派工執行。
 Source checkpoint 及已登記工具結果由集中交件報告給 PC；candidate registry 僅語意 append，禁止覆蓋共享 registry。

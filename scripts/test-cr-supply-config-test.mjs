@@ -48,7 +48,7 @@ function fixture(role = 'CR1', overrides = {}) {
   const service = createCrSupplyConfigTestTransport(deps);
   const call = (body, extra = {}) => service.request({ method: 'POST', body, adminContext: admin, ...extra });
   const prepare = (extra = {}) => ({ role, operation: 'PREPARE', requestId: randomUUID(),
-    expectedRevision: state.config.revision, settings: { potionBelow: 50, buy: { 501: 200 } }, ...extra });
+    expectedRevision: state.config.revision, settings: { minAmount: 50, buy: { 501: 200 } }, ...extra });
   const restore = () => ({ role, operation: 'RESTORE', requestId: randomUUID(),
     snapshotId: state.receipt.snapshotId, expectedRevision: state.config.revision });
   const get = () => service.request({ method: 'GET', body: { role }, adminContext: admin });
@@ -64,7 +64,7 @@ for (const role of ['CR1', 'CR2']) {
   eq(nativeSupplyPolicy(f.state.config).buyRules.find(row => row.itemId === 501),
     { itemId: 501, minAmount: 50, maxAmount: 200 });
   eq((await f.call(body)).status, 200); eq(f.state.saves, 1);
-  eq((await f.call({ ...body, settings: { potionBelow: 60, buy: { 501: 200 } } })).status, 409);
+  eq((await f.call({ ...body, settings: { minAmount: 60, buy: { 501: 200 } } })).status, 409);
   // Concurrent unrelated settings survive supply-only restoration.
   f.state.config.combat.attack.useWeapon = false; f.state.config.revision++;
   const restore = f.restore(); eq((await f.call(restore)).status, 200);
@@ -83,12 +83,32 @@ for (const role of ['TEST_PLAYER', 'CR3', '__proto__', 'constructor'])
   eq((await denied.call(denied.prepare({ role }))).status, 403);
 eq((await denied.call(denied.prepare({ accountId: 2000102 }))).status, 422);
 eq((await denied.call(denied.prepare({ expectedRevision: 6 }))).status, 409);
-for (const settings of [{ potionBelow: 0, buy: { 501: 200 } }, { potionBelow: 101, buy: { 501: 200 } },
-  { potionBelow: 50, buy: { 501: 49 } }, { potionBelow: 50, buy: { 501: 501 } },
-  { potionBelow: 50, buy: { 512: 100 } }, { potionBelow: 50, buy: {} },
-  { potionBelow: 50, buy: { 501: 200 }, weight: 80 }])
+for (const settings of [{ minAmount: 0, buy: { 501: 200 } }, { minAmount: 30001, buy: { 501: 30001 } },
+  { minAmount: 50, buy: { 501: 49 } }, { minAmount: 50, buy: { 501: 30001 } },
+  { minAmount: 1.5, buy: { 501: 200 } }, { minAmount: 50, buy: { 501: 200.5 } },
+  { potionBelow: 301, buy: { 501: 333 } },
+  { minAmount: 50, buy: { 512: 100 } }, { minAmount: 50, buy: {} },
+  { minAmount: 50, buy: { 501: 200 }, weight: 80 }])
   eq((await denied.call(denied.prepare({ settings }))).status, 422);
 eq(denied.state.saves, 0); eq(denied.state.receipt, null);
+// CR2 lawful prerequisite: existing stock 300, buy minimum 301, refill target 333.
+const cr2 = fixture('CR2');
+cr2.state.inventory = [{ itemId: 501, amount: 300 }];
+for (const row of cr2.state.config.combat.itemUse) row.conditions.hp = '<60%';
+const cr2Original = clone(cr2.state.config), cr2Inventory = clone(cr2.state.inventory);
+eq((await cr2.call(cr2.prepare({ settings: { minAmount: 301, buy: { 501: 333 } } }))).status, 200);
+eq(nativeSupplyPolicy(cr2.state.config).buyRules.find(row => row.itemId === 501),
+  { itemId: 501, minAmount: 301, maxAmount: 333 });
+eq(nativeSupplyPolicy(cr2.state.config, { healTotal: true }).healTotalBelow, 301);
+eq(cr2.state.inventory[0].amount < 301 && cr2.state.inventory[0].amount < 333, true);
+eq(cr2.state.inventory, cr2Inventory); eq(cr2.state.config.combat, cr2Original.combat);
+eq((await cr2.call(cr2.restore())).status, 200);
+eq(cr2.state.config.supply, cr2Original.supply);
+eq(cr2.state.config.combat, cr2Original.combat); eq(cr2.state.inventory, cr2Inventory);
+const upper = fixture('CR2');
+eq((await upper.call(upper.prepare({ settings: { minAmount: 30000, buy: { 501: 30000 } } }))).status, 200);
+eq(nativeSupplyPolicy(upper.state.config).buyRules.find(row => row.itemId === 501),
+  { itemId: 501, minAmount: 30000, maxAmount: 30000 });
 eq((await fixture('CR1', { readIdentity: async () => ({ accountId: 2000102, charId: 150069, name: 'changed' }) })
   .call(denied.prepare())).status, 403);
 const busy = fixture(); busy.locks.set(150069, 'other'); eq((await busy.call(busy.prepare())).status, 409);
