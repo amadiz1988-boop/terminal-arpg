@@ -1,3 +1,18 @@
+## 2026-10-13 03:14:42 +08:00 | DONE | G8L-166 main01d95e56 正式 Native 與 Web 部署
+
+- 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。本輪STOPPED_BEFORE_HP60_AUTHORITY_BIND／DEPLOYMENT_BLOCKED；DONE僅指停止回報完成，Native／Web上線與驗收尚未完成，不改Linear狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。START前已fetch、merge指定main01d95e56a787c3df6ecc4c1222427c5d8b28a8f9並普通push；結果報告commit b4f64424d920a6278d30ec3439189e9371df1eec已push，工作樹clean，沿既有工作樹，沒有rebase／force push／新分支。
+- PASS：hp60-authority-pin實際成功，main exact SHA一致，fingerprint=4D4D3847A6A400437791A52BFD32D08AB0AABD315279E5E23965208EFCF934E2；authority parent Git讀回ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc，未發布新authority。
+- 第一個BLOCK：PR24的OriginalInputsFile前提未成立。核查既有任務／control-log G8L162／原release目錄未找到本次合法四份HP60 producer seal inputs；.local/hp60-input.json僅build import，原bound-inputs.json屬PC10_NATIVE_E783_WEB427_RECOVERY_20261012、Native=e783ec59、FINALIZED前代，不能替代Native208／APPLIED rev12 fence40的HP60 binding。未做全機搜尋、未用不符檔案嘗試bind，沒有聲稱未執行命令返回KRM錯誤碼。
+- 後續：bind／容量檢查／v2-materialize／prepare／publish／precheck／admit／seal／Native apply／health／acceptance／finalize全部BLOCK、NOT_RUN。Native目標deploy id=PC10_G8L162_HP60_NATIVE_FORWARD_20261012、SHA208b9d6a；未部署，未切fence40→41，未取得／接管lease。
+- 驗收與效能：HP60補給往返／CR1／CR2／desktop／mobile全部NOT_RUN；首頁、API p50／p95、操作反應、long task>50ms／掉幀全NOT_MEASURED，截圖NONE。Browser／SSO未進入，沒有觀測到人工登入需求；玩家本輪未收到新部署，目前可見畫面未驗。
+- 收尾／Web：沒有新PROMOTED／FINALIZED／final-receipt／lease RELEASED／pending=null／drift CLOSED；本輪未讀寫正式lease／runtime，當前實況UNKNOWN。固定Web6b18929200250339f9e32c60787006377b5fc0cb未建立deploy id／新回滾基準，private package／G8L-158排除／a～g全部NOT_RUN，Server Control Center沒有任何Health／Stop／Start操作。
+- Timing：KRM_TIMING_SUMMARY=1已設定；pin未輸出tool summary，caller Stopwatch實測2510.4634ms。唯一且最慢已量KRM步驟為pin，沒有另四項；Native／Web部署NOT_STARTED，部署總時間／完整timing NOT_MEASURED，不能與舊39分鐘比較。工作紀錄03:05:21～03:11:00為339秒，含Git／log／查找，非部署速度。
+- 中控處置：指定既有合法HP60 contract／release／manifest／build receipt hash-bound inputs位置，或安排原successor producer依真實前代／Native208／Web與private inventory生成完整binding，再另派正式續作。本輪遵守前置失敗停止，不代填fake digest／fixture、不改工具重試、不回滾；沒有新增玩法／UI／數值事項需使用者決定。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/b4f64424d920a6278d30ec3439189e9371df1eec/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。指定%TEMP% gb-f9-r.txt已寫入並讀回，含每步PASS／BLOCK、deploy id／SHA／驗收／效能／timing／中控缺口；原pin與輸入對照留本機.local/g8l166-main01-release。git diff --check／staged structure-budget PASS；只有報告變更，前輪source測試未重跑。
+- 邊界／推送：正式機、config.toml、主資料夾未改，不手改state／lease／journal／receipt、不hack接手、不手動重啟。本任務工作分支1條、另沿用control-log，全案活躍分支數UNKNOWN；沒有未推送tracked變更，原始evidence不進公開Git。
+- CONTROL_LOG：本段去重後只插最上方，舊bytes不動；control-log commit僅改docs/control/CONTROL_LOG.md；同段全文原樣貼Linear G8L-166。
+
 ## 2026-10-13 03:05:21 +08:00 | START | G8L-166 main01d95e56 正式 Native 與 Web 部署
 
 - 任務：中控已合併 PR #24 並授權正式 bug 部署，model=gpt-6.1-sol effort=xhigh；只用 Linear G8L-166，沿原 owner／lease。
