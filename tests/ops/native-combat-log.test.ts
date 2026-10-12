@@ -9,6 +9,7 @@ describe('native SERVER_AGENT combat log projection', () => {
   it('only lists event types the native Event Ledger actually persists', () => {
     expect([...NATIVE_COMBAT_EVENT_TYPES].sort()).toEqual(
       [
+        'FLY_WING_RELOCATED',
         'LOOT_ACQUIRED',
         'MAP_CHANGED',
         'MONSTER_ATTACK',
