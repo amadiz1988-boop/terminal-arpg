@@ -1,6 +1,7 @@
 // Bounded integration of a current-baseline mob-drop change. This is a build
 // receipt consumer; source publication, lease and live admission stay external.
 import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';import {G138_PROFILE,g138Profile,g138Coverage,importG138Build} from './krm-g138-build.mjs';
+import {RECOVERY_PROFILE,recoveryProfile,recoveryCoverage,importRecoveryBuild} from './krm-recovery-build.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -63,7 +64,7 @@ export const REFINE_DATA_PINS=Object.freeze({
 });
 const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
 const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
-export const SCOPED_PROFILES=[G138_PROFILE,AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
+export const SCOPED_PROFILES=[RECOVERY_PROFILE,G138_PROFILE,AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -225,6 +226,7 @@ export function verifyFarmRestoreTestSources(current,tested,parent){
   return true;
 }
 export function scopedProfile(c){
+  if(c?.native_build?.profile===RECOVERY_PROFILE)return recoveryProfile(c);
   if(c?.native_build?.profile===AUCTION_PROFILE)return auctionProfile(c);if(c?.native_build?.profile===G138_PROFILE)return g138Profile(c);
   if(c?.native_build?.profile===FUNDS_RESUME_PROFILE){const p=c.native_build,F=FUNDS_RESUME_PINS;
     need(p.schema_version===1&&p.source_sha===F.source&&p.baseline_sha===F.parent&&p.parent_sha===F.parent&&p.test_source_sha===F.test_source&&
@@ -258,6 +260,7 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===RECOVERY_PROFILE)return recoveryCoverage(result);
   if(result.native_build?.profile===AUCTION_PROFILE)return auctionCoverage(result);if(result.native_build?.profile===G138_PROFILE)return g138Coverage(result);
   if(result.native_build?.profile===FUNDS_RESUME_PROFILE){
     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
@@ -321,6 +324,7 @@ export function assertScopedBaseline(build,baseline,contract=null){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===RECOVERY_PROFILE)return importRecoveryBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===AUCTION_PROFILE)return importAuctionBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});if(i?.contract?.native_build?.profile===G138_PROFILE)return importG138Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===FUNDS_RESUME_PROFILE)return importFundsResumeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===FARM_RESTORE_PROFILE)return importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});

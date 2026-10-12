@@ -12,6 +12,16 @@
   ],
   "tools": [
     {
+      "id": "hunt-recovery-scoped-build-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Exact e783 five-file delta against accepted b5fb", "Existing scoped profile routing and retained config/baseline", "New map artifact and compiler include trace binding", "Retained library/source/SDK hash rejection"],
+      "command": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "limits": "Direct contract and reference tests with synthetic compiler traces and one 3-byte temporary file, removed in finally. No actual Native compilation, full receipt import, runtime, DB, deployment or Browser proof. HUNT must execute the source-bound map builder after published tooling and capacity approval."
+    },
+    {
       "id": "g138-existing-build-import-v1",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",
