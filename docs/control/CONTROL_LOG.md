@@ -1,3 +1,13 @@
+## 2026-10-12 21:10:31 +08:00 | 中止 / 本輪核查完成
+- Linear 任務：G8L-158
+- 做了什麼：依使用者第 4 項停止線，確認本批 18 筆素材有 runtime source／Web app manifest 引用，其中 8 筆為 HTML／CSS／showcase 直接引用。停止搬移，229 筆維持原路徑；提交逐檔引用行號報告並更新 PR #15，私有隔離尚未完成。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest；一般 merge origin/main 為 7f0a9b516f5b11da7aacf3e961d81e284e90b314；報告 33458d59、格式修正後 HEAD 61a202dd90ab015fee1dd43d644637dcf8374165；control-log 僅本檔案。
+- 推送結果：成功，功能分支已一般 push，PR https://github.com/amadiz1988-boop/terminal-arpg/pull/15 保持 open、未合併；本筆日誌於 W detached origin/control-log 提交推送，最終日誌 SHA 在對話回報。無待推素材／報告修改；原 4 個 untracked LFS hook helper 及 .local 測試輸出留本機。本任務 1 條功能分支，全專案進行中分支數未盤點。
+- 有沒有部署：沒有；未推 main、未合併 PR、未改 config.toml、未移除 W；主專案資料夾未操作。
+- 測試結果：npm test 7 檔案 114/114、structure-budget 10/10、agentsLines=400／violations=0、git lfs fsck OK；229/229 committed Git blob／LFS pointer＋payload SHA256／大小／storage 通過（Git 21、LFS 208）。工作目錄 raw bytes 228/229，SVG checkout CRLF 多 2 bytes，Git blob 與 manifest hash 相同。部署排除測試未建立，不能宣稱隔離完成。
+- 下一步打算做什麼：先核定已引用素材的 runtime 供應，保留既有 URL，再續作 private-assets/local-ingest/ 候選隔離位置、部署排除與搬移後測試。引用證據見 docs/assets/G8L-158_RUNTIME_DEPENDENCIES.md。
+- 需要使用者決定的事：已引用素材改由哪個已授權來源供應；依使用者要求停在搬移前。START 首筆中文轉碼失敗保留原紀錄，ff51994b 已追加 UTF-8 更正。
+
 ## 2026-10-12 21:04:30 +08:00 | START 編碼更正
 - Linear 任務：G8L-158
 - 做了什麼：保留 cc5e3ef1 的中文轉碼錯誤紀錄，補上原 START 全文。依使用者授權，核對 PR #15 的 21 筆 Git 與 208 筆 LFS 素材，準備移至私有、永不部署的目錄；先查部署選取與 runtime 引用，遇到遊戲依賴即停在搬移前回報。
