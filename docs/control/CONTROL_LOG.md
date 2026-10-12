@@ -1,3 +1,11 @@
+## 2026-10-13 06:35:25 +08:00 | MERGE START | G8L-168 PR #25
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/25 (head 8a47d4a45f26cf298ee90bfa72b402b7fb2f8986)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content: adds the HP60 APPLIED successor producer (krm-hp60-producer.mjs, a new file) and the hp60-authority-produce action. The capacity fixture now has finallyCleanup:true. The storage guard, admission, hash, owner, lease, fence, rollback and exact-digest checks are unchanged (review: the diff deletes no checks; it only extends the action list).
+- Tests: npm test 133/133, all KRM 237/237 (0 skip), structure-budget PASS, storage guard PASS.
+- Implementation runs: model=gpt-6.1-sol effort=xhigh (f10 session 01a131d3, f11a session 01a13232-1ccf-7613-85c3-8f85e20bd623)
+- Review and merge: Grok Bot (中控 executor)
 ## 2026-10-13 06:28:43 +08:00 | DONE | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；本輪驗收完成，READY_FOR_REVIEW_ONLY。G8L-166維持Done，沒有在G8L-166新增工作留言或狀態操作。
