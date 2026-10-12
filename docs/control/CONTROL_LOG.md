@@ -1,3 +1,14 @@
+## 2026-10-13 06:28:43 +08:00 | DONE | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
+
+- 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；本輪驗收完成，READY_FOR_REVIEW_ONLY。G8L-166維持Done，沒有在G8L-166新增工作留言或狀態操作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已fetch、merge origin/main 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9再普通push，PR head=8a47d4a45f26cf298ee90bfa72b402b7fb2f8986；https://github.com/amadiz1988-boop/terminal-arpg/pull/25 已Ready for review，GitHub讀回draft=false、merged=false、state=open。本輪停在PR，沒有合併。
+- 修正與diff：保留f10原始BLOCK計畫，新增可審查的本機容量fixture，補finallyCleanup:true，owner=G8L-168；producer原有t.after清理保留。原storage guard／producer／admission碼未改，guard SHA256前後一致1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B。本輪任務diff=fixture＋G8L-168報告2檔、+77/-0；PR完整diff=8檔、+492/-165，包含原producer候選。
+- 測試：storage guard PASS（errors/warnings=[]、exit0）；npm test133/133、8files、exit0；全部11份KRM237/237、0fail/skip/cancelled/todo、exit0；獨立structure-budget PASS（agents399、codeFiles792、registered24、violations0），staged／hook／diff-check PASS。debug report投影與digest PASS b918fe9b8c64af53。npm caller8715.291ms、KRM caller3757.7945ms、structure194.1135ms、容量43.1433ms。首次KRM shell陣列讀取在Node啟動前停止，修正呼叫方式後一次完整suite通過。
+- CORRECTION：control-log commit=a9f071d1bb73ddb16489c6d7bcc069258e538e50，僅改CONTROL_LOG.md，已普通push；同段全文貼G8L-168，Linear留言id=d1b15f8f-74b3-447f-8b14-12791864e698。原run log確認f10為gpt-6.1-sol/xhigh；PR24的Linear03:03:53.577、GitHub合併03:03:55、CONTROL_LOG commit03:04:03，記錄晚於合併，違反先記錄再合併。原歷史bytes保留。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/8a47d4a45f26cf298ee90bfa72b402b7fb2f8986/docs/project-control/G8L-168_HP60_PRODUCER_FIXTURE_REVIEW.md 。UTF-8 C:/Users/Administrator/AppData/Local/Temp/gb-f11a-r.txt 已寫入並讀回，列PR SHA、測試數字、diff、更正commit/留言id與邊界。原始測試輸出只留本機.local；capacity fixture固定本機outputRoot，移機按實際路徑重核。
+- 邊界／推送：本輪不碰正式機、不改config.toml、不碰主專案dirty工作；正式producer／Native／Web／Browser NOT_RUN。沒有rebase／force push／新分支／worktree。本任務工作分支1條，另沿用control-log，全案活躍數UNKNOWN；無未推送tracked變更。本機私有evidence及前輪Python快取未提交；快取沿前輪政策拒絕保留，這輪沒有清理操作。
+- CONTROL_LOG：START／CORRECTION／DONE各一則、只插最上方，舊bytes保留；每個control-log commit只改CONTROL_LOG.md、UTF-8 commit -F、普通push。DONE同段全文貼G8L-168，不改Linear狀態。
+
 ## 2026-10-13 06:23:18 +08:00 | CORRECTION | G8L-168 f11a 更正 f10 model 與 PR #24 記錄順序
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh。分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。本輪僅在G8L-168新增紀錄，G8L-166維持Done；原條目與留言保留。
