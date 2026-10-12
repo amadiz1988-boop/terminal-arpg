@@ -1,0 +1,131 @@
+diff --git a/ops/ro-stack/dashboard.mjs b/ops/ro-stack/dashboard.mjs
+index e84d0ce..57f8fd9 100644
+--- a/ops/ro-stack/dashboard.mjs
++++ b/ops/ro-stack/dashboard.mjs
+@@ -89,6 +89,20 @@ import {
+   loadWarpGraph,
+   planWebRelocation,
+ } from './persistent-agent/map-route.mjs';
++import {
++  planRelocation,
++  RELOCATION_POLICY,
++} from './persistent-agent/relocation-policy.mjs';
++import {
++  createRelocationProgress,
++  nextRelocationAction,
++} from './persistent-agent/relocation-executor.mjs';
++import {
++  existingCommandsForStep,
++} from './persistent-agent/relocation-command-surface.mjs';
++import {
++  kafraContextForPlan,
++} from './persistent-agent/kafra-content.mjs';
+ import {
+   CharacterProjectionCache,
+   CharacterViewerRegistry,
+@@ -1593,6 +1607,46 @@ async function reconcileRelocations() {
+       } else if (pending.stage === 'WAIT_FARM') {
+         if (mode === 'AUTO_FARM' && currentMap === pending.targetMap)
+           pendingRelocations.delete(charId);
++      } else if (pending.stage === 'RELOCATION' && pending.relocationPlan) {
++        // Wait for authoritative progress (revision bump) between commands.
++        if (pending.commandPending && revision === pending.commandRevision)
++          continue;
++        pending.commandPending = false;
++        const observation = { currentMap, agentMode: mode };
++        const next = nextRelocationAction(pending.relocationPlan,
++          pending.relocationProgress, observation);
++        if (next.reason) {
++          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${next.reason}`);
++          pendingRelocations.delete(charId);
++          continue;
++        }
++        if (next.done) {
++          pendingRelocations.delete(charId);
++          continue;
++        }
++        if (!next.action)
++          continue; // waiting for an authoritative observation
++        const stageIndex = next.stageIndex;
++        const step = pending.relocationPlan.steps[stageIndex];
++        const expanded = existingCommandsForStep(step, { kafra: pending.kafraContext });
++        if (expanded.missing || expanded.commands.length === 0) {
++          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=kafra_dialog_failed missing=${expanded.missing ?? 'none'}`);
++          pendingRelocations.delete(charId);
++          continue;
++        }
++        const sent = pending.commandIndexByStage[stageIndex] ?? 0;
++        if (sent >= expanded.commands.length)
++          continue; // stage commands sent; wait for the authoritative confirmation
++        const command = expanded.commands[sent];
++        await queueOwnershipCommand(
++          account,
++          charId,
++          { action: command.action, expectedRevision: revision },
++          command.payload,
++        );
++        pending.commandIndexByStage[stageIndex] = sent + 1;
++        pending.commandPending = true;
++        pending.commandRevision = revision;
+       }
+     } catch (error) {
+       pending.attempts = Number(pending.attempts ?? 0) + 1;
+@@ -1654,8 +1708,56 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
+   observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+ 
+   if (!plan.route) {
+-    if (plan.reason !== 'already_at_destination')
+-      throw new HttpError(409, plan.reason ?? 'route_unavailable');
++    if (plan.reason !== 'already_at_destination') {
++      // CP-R2: classify cross-region movement with the restored last-good planner
++      // so the failure is exact (farm_target_invalid / hub_unreachable /
++      // butterfly_missing / service_destination_unavailable / ...) instead of a
++      // blanket no_direct_route. DIRECT plans are unaffected (they resolve above).
++      const relocationPlan = planRelocation({
++        currentMap,
++        target: { targetMap: mapId, mobId, source: 'selected' },
++        graph: physicalMapGraph,
++        mapSummary: map,
++      });
++      if (relocationPlan.policy === RELOCATION_POLICY.UNREACHABLE)
++        throw new HttpError(409, relocationPlan.reason ?? 'farm_target_invalid');
++      // Reachable cross-region plan (walk to hub -> Kafra save -> Butterfly Wing
++      // 602 -> Kafra dialogue transfer -> walk). Executed stage by stage by the
++      // existing reconcile loop through EXISTING contract actions only.
++      const farmActive = Boolean(controller.agentMode) &&
++        controller.agentMode !== 'PERSISTENT_IDLE';
++      let stopCommand = null;
++      if (farmActive) {
++        stopCommand = await queueOwnershipCommand(account, charId, {
++          action: 'stop_farm',
++          expectedRevision: Number(controller.revision),
++        });
++      }
++      pendingRelocations.set(charId, {
++        accountId: Number(account.accountId),
++        charId,
++        targetMap: mapId,
++        mobId,
++        stage: 'RELOCATION',
++        relocationPlan,
++        relocationProgress: createRelocationProgress(),
++        kafraContext: kafraContextForPlan(relocationPlan),
++        commandIndexByStage: {},
++        commandPending: false,
++        commandRevision: 0,
++        attempts: 0,
++        busy: false,
++        deadline: Date.now() + RELOCATION_DEADLINE_MS,
++      });
++      return {
++        policy: relocationPlan.policy,
++        route: null,
++        targetMap: mapId,
++        mobId,
++        command: stopCommand,
++        grindTarget,
++      };
++    }
+     pendingRelocations.delete(charId);
+     const command = await queueOwnershipCommand(
+       account,

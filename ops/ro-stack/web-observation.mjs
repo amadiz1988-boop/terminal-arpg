@@ -583,6 +583,94 @@ export function coalesceCombatEventLines(lines) {
   return output;
 }
 
+// Native SERVER_AGENT Event Ledger vocabulary. The map-server Persistent Agent
+// persists these factual transitions to `persistent_life_event`. They are the
+// only native combat-visible events: per-hit ATTACK/HIT/TARGET/HP-change
+// events do not exist natively yet (see GAP list in the restore report).
+export const NATIVE_COMBAT_EVENT_TYPES = Object.freeze([
+  'MONSTER_TARGET',
+  'MONSTER_ATTACK',
+  'MONSTER_HIT',
+  'MONSTER_KILL',
+  'LOOT_ACQUIRED',
+  'MAP_CHANGED',
+  'NPC_INTERACTION',
+  'SESSION_STARTED',
+  'SESSION_ENDED',
+]);
+
+export function parseLifeEventFacts(facts) {
+  if (facts && typeof facts === 'object') return facts;
+  try {
+    const parsed = JSON.parse(String(facts ?? ''));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function monsterLineFields(event) {
+  const facts = parseLifeEventFacts(event.facts);
+  const mobId = Number(facts.mobId);
+  const entityId = Number(facts.entityId ?? facts.targetId ?? facts.mobId);
+  const known = Number.isSafeInteger(mobId) && mobId > 0;
+  const name =
+    String(event.mobName ?? '').trim() ||
+    (known ? `Monster #${mobId}` : 'Unknown');
+  const suffix =
+    Number.isSafeInteger(entityId) && entityId > 0 ? ` (${entityId})` : '';
+  return { facts, name, suffix };
+}
+
+// Translate one native ledger fact into the combat-terminal line grammar the
+// existing (last-good) renderer already understands. MONSTER_HIT keeps the
+// entity identity in the id slot so the existing damage-float/sound path works.
+export function nativeLifeEventLine(event = {}) {
+  const type = String(event.eventType ?? '');
+  const facts = parseLifeEventFacts(event.facts);
+  switch (type) {
+    case 'MONSTER_TARGET': {
+      const { name, suffix } = monsterLineFields(event);
+      return `You are now attacking Monster ${name}${suffix}`;
+    }
+    case 'MONSTER_ATTACK': {
+      const { name, suffix } = monsterLineFields(event);
+      return `You attack Monster ${name}${suffix}`;
+    }
+    case 'MONSTER_HIT': {
+      const { name, suffix } = monsterLineFields(event);
+      const damage = Number(facts.damage);
+      return `You attack Monster ${name}${suffix} (Dmg: ${
+        Number.isFinite(damage) ? Math.trunc(damage) : 0
+      })`;
+    }
+    case 'MONSTER_KILL': {
+      const { name, suffix } = monsterLineFields(event);
+      return `Target Monster ${name}${suffix} died`;
+    }
+    case 'LOOT_ACQUIRED': {
+      const itemId = Number(facts.itemId);
+      const amount = Math.max(1, Number(facts.amount ?? 1));
+      const name =
+        String(event.itemName ?? '').trim() ||
+        (Number.isSafeInteger(itemId) && itemId > 0
+          ? `Item #${itemId}`
+          : 'Unknown');
+      return `Item added to inventory: ${name} (${itemId}) x ${amount}`;
+    }
+    case 'MAP_CHANGED':
+      return `Map Change: ${String(event.map ?? facts.map ?? '').trim() || 'unknown'}`;
+    case 'NPC_INTERACTION':
+      return `NPC Interaction: ${String(facts.npc ?? 'npc')}${facts.cancelled ? ' (cancelled)' : ''}`;
+    case 'SESSION_STARTED':
+      return 'Server Agent session started';
+    case 'SESSION_ENDED':
+      return 'Server Agent session ended';
+    default:
+      return null;
+  }
+}
+
 export function publicObservationPolicy() {
   return OBSERVATION_POLICY;
 }

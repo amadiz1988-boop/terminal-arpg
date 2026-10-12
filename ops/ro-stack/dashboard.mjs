@@ -90,14 +90,31 @@ import {
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
 import {
+  planRelocation,
+  RELOCATION_POLICY,
+} from './persistent-agent/relocation-policy.mjs';
+import {
+  createRelocationProgress,
+  nextRelocationAction,
+} from './persistent-agent/relocation-executor.mjs';
+import {
+  existingCommandsForStep,
+} from './persistent-agent/relocation-command-surface.mjs';
+import {
+  kafraContextForPlan,
+} from './persistent-agent/kafra-content.mjs';
+import {
   CharacterProjectionCache,
   CharacterViewerRegistry,
   DomainRevisionTracker,
+  NATIVE_COMBAT_EVENT_TYPES,
   OBSERVATION_POLICY,
   ObservationInterest,
   coalesceCombatEventLines,
   coalesceCombatEvents,
   legacyObservationMode,
+  nativeLifeEventLine,
+  parseLifeEventFacts,
   projectLiveSnapshot,
   publicObservationPolicy,
   revisionKeyForInterest,
@@ -117,6 +134,7 @@ import {
 import {
   getRoAssetPublicSnapshot,
   resolveItemAsset,
+  resolveMonsterDisplayName,
   resolveNpcAsset,
 } from './ro-asset-resolver.mjs';
 
@@ -1122,6 +1140,23 @@ async function readPersistentAgentLiveStatusView(charId) {
   });
 }
 
+// True when the character is owned by the native SERVER_AGENT controller. Used
+// by the combat terminal to pick the native Event Ledger source instead of the
+// OpenKore worker text log. Tolerates a missing read model and never throws.
+async function characterIsServerAgentControlled(characterId) {
+  const charId = Number(characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0) return false;
+  try {
+    const live = await readPersistentAgentLiveStatusRow(charId);
+    return (
+      live?.controlOwner === SERVER_AGENT_OWNER &&
+      live?.ownershipState === SERVER_AGENT_OWNER
+    );
+  } catch {
+    return false;
+  }
+}
+
 // --- SERVER_AGENT authoritative read model (P2F) ---------------------------
 // Written by the map-server Persistent Agent from authoritative rAthena state.
 // Read-only here. These are the authoritative projections for SERVER_AGENT
@@ -1246,6 +1281,90 @@ async function readServerAgentReadModel(charId) {
     if (persistentAgentReadModelSchemaUnavailable(error)) return null;
     throw error;
   }
+}
+
+// Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
+// has no OpenKore worker text log, so the last-good text-log projection is
+// always empty for it. The combat terminal is fed from the authoritative
+// rAthena Persistent Life event ledger instead. Read-only, bounded, and only
+// used when the character is owned by SERVER_AGENT.
+function persistentLifeEventSchemaUnavailable(error) {
+  return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
+    String(error?.message ?? error),
+  );
+}
+
+function nativeCombatEventLineForRow(event) {
+  let mobName = '';
+  let itemName = '';
+  if (event.eventType.startsWith('MONSTER_')) {
+    const mobId = Number(event.facts.mobId);
+    if (Number.isSafeInteger(mobId) && mobId > 0)
+      mobName = resolveMonsterDisplayName({ mobId }) ?? '';
+  } else if (event.eventType === 'LOOT_ACQUIRED') {
+    const itemId = Number(event.facts.itemId);
+    if (Number.isSafeInteger(itemId) && itemId > 0)
+      itemName = localizedItemName(itemId) ?? '';
+  }
+  return nativeLifeEventLine({ ...event, mobName, itemName });
+}
+
+async function readNativeCombatLog(
+  characterId,
+  requestedEventId,
+  limit = logProjectionInitialLines,
+) {
+  const charId = Number(characterId);
+  if (!Number.isSafeInteger(charId) || charId <= 0)
+    return { available: false, lines: [], cursor: 0, reset: true };
+  const hasCursor =
+    Number.isSafeInteger(requestedEventId) && requestedEventId > 0;
+  const types = NATIVE_COMBAT_EVENT_TYPES.map((type) => `'${type}'`).join(',');
+  let output;
+  try {
+    output = await sql(
+      `SELECT event_id,event_type,map,facts FROM persistent_life_event ` +
+        `WHERE char_id=${charId} AND event_type IN (${types}) ` +
+        `ORDER BY occurred_at DESC, event_id DESC LIMIT ${Number(limit)};`,
+    );
+  } catch (error) {
+    if (persistentLifeEventSchemaUnavailable(error))
+      return { available: false, lines: [], cursor: 0, reset: true };
+    throw error;
+  }
+  const events = (output ? output.split(/\r?\n/) : [])
+    .filter(Boolean)
+    .map((line) => {
+      const row = line.split('\t');
+      return {
+        eventId: Number(row[0]),
+        eventType: row[1] || '',
+        map: row[2] && row[2] !== 'NULL' ? row[2] : '',
+        facts: parseLifeEventFacts(row[3]),
+      };
+    })
+    .filter((event) => Number.isSafeInteger(event.eventId))
+    .sort((left, right) => left.eventId - right.eventId);
+  const newest = events.reduce(
+    (maximum, event) => Math.max(maximum, event.eventId),
+    0,
+  );
+  if (!hasCursor)
+    return {
+      available: true,
+      lines: events.map(nativeCombatEventLineForRow).filter(Boolean),
+      cursor: newest,
+      reset: true,
+    };
+  return {
+    available: true,
+    lines: events
+      .filter((event) => event.eventId > requestedEventId)
+      .map(nativeCombatEventLineForRow)
+      .filter(Boolean),
+    cursor: Math.max(requestedEventId, newest),
+    reset: false,
+  };
 }
 
 // Map the authoritative inventory rows to the browser-facing item shape the
@@ -1593,6 +1712,46 @@ async function reconcileRelocations() {
       } else if (pending.stage === 'WAIT_FARM') {
         if (mode === 'AUTO_FARM' && currentMap === pending.targetMap)
           pendingRelocations.delete(charId);
+      } else if (pending.stage === 'RELOCATION' && pending.relocationPlan) {
+        // Wait for authoritative progress (revision bump) between commands.
+        if (pending.commandPending && revision === pending.commandRevision)
+          continue;
+        pending.commandPending = false;
+        const observation = { currentMap, agentMode: mode };
+        const next = nextRelocationAction(pending.relocationPlan,
+          pending.relocationProgress, observation);
+        if (next.reason) {
+          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${next.reason}`);
+          pendingRelocations.delete(charId);
+          continue;
+        }
+        if (next.done) {
+          pendingRelocations.delete(charId);
+          continue;
+        }
+        if (!next.action)
+          continue; // waiting for an authoritative observation
+        const stageIndex = next.stageIndex;
+        const step = pending.relocationPlan.steps[stageIndex];
+        const expanded = existingCommandsForStep(step, { kafra: pending.kafraContext });
+        if (expanded.missing || expanded.commands.length === 0) {
+          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=kafra_dialog_failed missing=${expanded.missing ?? 'none'}`);
+          pendingRelocations.delete(charId);
+          continue;
+        }
+        const sent = pending.commandIndexByStage[stageIndex] ?? 0;
+        if (sent >= expanded.commands.length)
+          continue; // stage commands sent; wait for the authoritative confirmation
+        const command = expanded.commands[sent];
+        await queueOwnershipCommand(
+          account,
+          charId,
+          { action: command.action, expectedRevision: revision },
+          command.payload,
+        );
+        pending.commandIndexByStage[stageIndex] = sent + 1;
+        pending.commandPending = true;
+        pending.commandRevision = revision;
       }
     } catch (error) {
       pending.attempts = Number(pending.attempts ?? 0) + 1;
@@ -1654,8 +1813,56 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
   observationConfigCache.delete(`grind:${Number(account.accountId)}`);
 
   if (!plan.route) {
-    if (plan.reason !== 'already_at_destination')
-      throw new HttpError(409, plan.reason ?? 'route_unavailable');
+    if (plan.reason !== 'already_at_destination') {
+      // CP-R2: classify cross-region movement with the restored last-good planner
+      // so the failure is exact (farm_target_invalid / hub_unreachable /
+      // butterfly_missing / service_destination_unavailable / ...) instead of a
+      // blanket no_direct_route. DIRECT plans are unaffected (they resolve above).
+      const relocationPlan = planRelocation({
+        currentMap,
+        target: { targetMap: mapId, mobId, source: 'selected' },
+        graph: physicalMapGraph,
+        mapSummary: map,
+      });
+      if (relocationPlan.policy === RELOCATION_POLICY.UNREACHABLE)
+        throw new HttpError(409, relocationPlan.reason ?? 'farm_target_invalid');
+      // Reachable cross-region plan (walk to hub -> Kafra save -> Butterfly Wing
+      // 602 -> Kafra dialogue transfer -> walk). Executed stage by stage by the
+      // existing reconcile loop through EXISTING contract actions only.
+      const farmActive = Boolean(controller.agentMode) &&
+        controller.agentMode !== 'PERSISTENT_IDLE';
+      let stopCommand = null;
+      if (farmActive) {
+        stopCommand = await queueOwnershipCommand(account, charId, {
+          action: 'stop_farm',
+          expectedRevision: Number(controller.revision),
+        });
+      }
+      pendingRelocations.set(charId, {
+        accountId: Number(account.accountId),
+        charId,
+        targetMap: mapId,
+        mobId,
+        stage: 'RELOCATION',
+        relocationPlan,
+        relocationProgress: createRelocationProgress(),
+        kafraContext: kafraContextForPlan(relocationPlan),
+        commandIndexByStage: {},
+        commandPending: false,
+        commandRevision: 0,
+        attempts: 0,
+        busy: false,
+        deadline: Date.now() + RELOCATION_DEADLINE_MS,
+      });
+      return {
+        policy: relocationPlan.policy,
+        route: null,
+        targetMap: mapId,
+        mobId,
+        command: stopCommand,
+        grindTarget,
+      };
+    }
     pendingRelocations.delete(charId);
     const command = await queueOwnershipCommand(
       account,
@@ -6978,10 +7185,24 @@ async function handleDashboardRequest(request, response) {
             ? coalesceCombatEventLines(deltaLines)
             : [],
         combatDelta = coalesceCombatEvents(deltaLines);
+      let nativeLog = null;
+      if (interest === ObservationInterest.COMBAT_PAGE) {
+        const serverAgentControlled =
+          rawLive?.serverAgentReadModel === true ||
+          (!rawLines.length &&
+            (await characterIsServerAgentControlled(account.characterId)));
+        if (serverAgentControlled)
+          nativeLog = await readNativeCombatLog(
+            account.characterId,
+            Number.isInteger(requested) && requested >= 0 ? requested : null,
+          );
+      }
       return json(response, 200, {
-        cursor: session.projection.cursor,
-        reset: !valid,
-        lines: rawLines,
+        cursor: nativeLog?.available
+          ? nativeLog.cursor
+          : session.projection.cursor,
+        reset: nativeLog?.available ? nativeLog.reset : !valid,
+        lines: nativeLog?.available ? nativeLog.lines : rawLines,
         combatDelta:
           interest === ObservationInterest.COMBAT_PAGE
             ? undefined
