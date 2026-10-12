@@ -1,3 +1,12 @@
+## 2026-10-12 21:59:13 +08:00 | START G8L-162 HP60 修正與驗收工具
+- Linear 任務：G8L-162；runner修正另屬G8L-117，一卡一分支一PR。
+- 做了什麼：依使用者「HP60是bug，現在修」授權，從Native e783ec59開fix/G8L-162-hp-rules-after-supply及自己的指定worktree；Web runner從最新origin/main開fix/G8L-117-acceptance-runners。
+- 驗收範圍：M1補給/內部relocation首次survival tick沿用玩家HP規則，核同類SP/補給規則；正式Stop、Web設定、cooldown、pc_useitem路徑不變。回歸60%門檻、63至79%禁喝、低於60%可喝，Release x64零error及M1/farm engagement/command contract相關測試。
+- KRM範圍：研究APPLIED交易PC10_NATIVE_E783_WEB742_RECOVERY_20261012下的合法forward/recovery接續，交精確指令、回滾計畫及時間估算；只寫計畫。
+- 動到的分支與推送：本筆只新增control-log最上方，UTF-8 commit -F後一般push；Native與runner各測試通過後push及開PR，Native PR base=main並明列e783正式線與修正一併整合。
+- 限制：不部署、不重啟、不操作lease/state/journal，不force push，不改config.toml，不碰主資料夾未提交內容。完成兩PR與計畫後停止等中控合併。
+- 下一步：本筆push後將同段全文原樣貼Linear G8L-162，再完成容量preflight、兩個source修正與驗證。
+
 ## 2026-10-12 21:50:56 +08:00 | DONE HUNT RECOVERY CLOSEOUT（本輪停止，PROMOTION BLOCKED）
 - Linear 任務：G8L-117／G8L-22；結果留言，不改狀態。
 - 做了什麼：START 已推送並同步開工；原始 CONFIRMED command、registered Native observer window、durable picklog與exact e783來源核查，HP60判定為真bug。依使用者第1項停止，等使用者決定，沒有 acceptance/finalize。
