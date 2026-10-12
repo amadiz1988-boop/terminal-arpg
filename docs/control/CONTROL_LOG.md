@@ -1,3 +1,13 @@
+## 2026-10-13 01:04:40 +08:00 | START | G8L-166 main1f589211 正式 Native 與 Web 續作
+
+- 任務：中控已合併 #23 並授權純修 bug 正式部署，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，沿原 owner／lease 續作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已先 fetch、merge 最新 origin/main 並 push，HEAD=1f589211f8aa7c7d5ca7d9c0abaf198f22eea24b；工作樹 clean，沒有 rebase／force push。
+- A：以 main1f589211 KRM，從 APPLIED PC10_NATIVE_E783_WEB742_RECOVERY_20261012、既有 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 走 NATIVE_SUCCESSOR fence40→41，Native=208b9d6a Release build；沿用原始 build 與證據。KRM_TIMING_SUMMARY=1；apply 前有回滾計畫；重啟限 KRM，precheck 失敗停止，驗收缺陷停止且不回滾。
+- B／C：TEST_PLAYER 驗 HP60 與買入→回程→續掛，使用 CR1／CR2；桌機＋手機真實 Browser／Cloudflare SSO。量測首頁、API p50／p95、操作反應、long task 與掉幀，留數值與截圖。全部 PASS 才 acceptance／finalize，核 PROMOTED／FINALIZED、final-receipt、lease RELEASED、pending=null、drift CLOSED。
+- D／E：Native 完成後，以實際正式版本作新回滾基準，部署固定 Web 6b18929200250339f9e32c60787006377b5fc0cb，納入轉蛋與三張藥水素材、排除 G8L-158 新素材；驗 a–g 及同樣體驗量測，再 finalize。Server Control Center 只 Health；收集兩次 timing 總時間與最慢五步，對比舊 39 分鐘。
+- 邊界：不接管、不手改 lease／state／journal／receipt，不手動重啟、不回滾、不改 config.toml、不碰主資料夾未提交內容。只用本任務一條分支及共用 control-log；本輪 START／DONE 去重、只插最上方，control-log commit 只改 CONTROL_LOG.md；本段全文原樣貼 G8L-166。
+- 前輪暫存：兩個測試目錄原 bytes 已保留於本任務 .local 證據區，沒有刪除；未加入 Git，未修改正式檔案。
+
 ## 2026-10-13 01:02:22 +08:00 | MERGE START G8L-166 #23
 - 中控（Grok Bot）審查後合併 terminal-arpg #23（https://github.com/amadiz1988-boop/terminal-arpg/pull/23，d8db051f，分支 chore/G8L-166-hp60-native-web-release）：自 56ba8214 內容移植 native runtime adapter 完整欄位與 CI824_KRM_GOVERNED_SUCCESSOR_V1 lease gate，successor 綁定 Native 208b9d6a、fence40→41、main exact tooling pin；hash／owner／lease／fence／rollback 檢查保留，launcher timeout 保留。npm 133/133、KRM 176/176、structure-budget PASS。未部署。
 
