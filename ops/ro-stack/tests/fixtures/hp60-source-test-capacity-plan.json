@@ -1,0 +1,14 @@
+{
+    "schema":  "storage-plan-v1",
+    "operation":  "test",
+    "owner":  "G8L-168",
+    "outputRoot":  "C:\\Users\\Administrator\\.codex\\worktrees\\fix-G8L-162-krm-native-successor-binding\\.local\\g8l168-f11a",
+    "scope":  "NON_PRODUCTION",
+    "files":  [
+
+              ],
+    "extraBytes":  67108864,
+    "maxAttempts":  1,
+    "finallyCleanup":  true,
+    "notes":  "Source npm and KRM regression only. Existing HP60 evidence is read in place; isolated temporary trees use existing test.after/finally cleanup. No runtime copy or compiler."
+}
