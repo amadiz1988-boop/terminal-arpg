@@ -10,6 +10,7 @@ import {STATE,assertRoot,hash,read,verifyReference,stagesFor,adoptsStage,sameHas
 import {readKrmSealInput,loadKrmSealBinding} from './krm-release-identity.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
+import {produceHp60Inputs} from './krm-hp60-producer.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_PUBLICATION_'+code);};
 const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(v);
 const json=v=>JSON.stringify(v,null,2)+'\n';
@@ -132,11 +133,12 @@ export function assertAuthorityCommit({root,parent,child,proposal}){
 }
 export const authorityPushArgs=child=>{need(hex(child,40),'CHILD_SHA');return ['push','--atomic','origin',child+':'+AUTHORITY_REF];};
 export async function hp60AuthorityAction(args){
-  need(['hp60-authority-pin','hp60-authority-bind','hp60-authority-prepare','hp60-authority-publish'].includes(args.action),'ACTION');
+  need(['hp60-authority-produce','hp60-authority-pin','hp60-authority-bind','hp60-authority-prepare','hp60-authority-publish'].includes(args.action),'ACTION');
   need(args.owner===S.owner&&args.transaction===S.transaction&&args['test-mode']!=='true','EXACT_SCOPE');
   if(args.action==='hp60-authority-publish')need(args.execute==='true','EXPLICIT_PUBLICATION_REQUIRED');
   else need(args.execute!=='true','PREPARE_READ_ONLY');
   const live=liveInputs(args);
+  if(args.action==='hp60-authority-produce')return produceHp60Inputs(args,live.facts);
   if(args.action==='hp60-authority-pin')return {result:'KRM_HP60_MAIN_PIN_READY',
     pin:put(outputDirectory(args.output),'tooling-pin.json',mainToolingPin(live.facts)),
     authority_parent:args['authority-parent'],production_touched:false,admission_published:false,lease_acquired:false};

@@ -17,6 +17,20 @@
   ],
   "tools": [
     {
+      "id": "g8l166-hp60-producer",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-hp60-producer.mjs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "covers": [
+        "APPLIED rev12 HP60 producer through actual seal binding, rebind and predecessor consumers",
+        "Native-only delta, immutable original inputs, current preimages and computed digest",
+        "Owner, lease, fence, journal, stage, payload, schema and archive-limit rejection matrix"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-hp60-producer.mjs ops/ro-stack/tests/test-krm-hp60-binding.mjs ops/ro-stack/tests/test-krm-hp60-build.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hp60-producer.mjs",
+      "limits": "SOURCE_AND_ISOLATED_FIXTURE only. Original HP60 importer evidence is opt-in read-only. Production producer, authority publication, seal, apply and Browser acceptance are NOT_RUN; merge and reviewed main exact pin remain required."
+    },
+    {
       "id": "g8l166-krm-main-exact-admission",
       "status": "READY",
       "path": "ops/ro-stack/krm-hp60-authority-publication.mjs",
@@ -864,6 +878,16 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L166-HP60-PRODUCER",
+      "status": "CLOSED",
+      "owner": "G8L-166",
+      "capability": "Original e783 FINALIZED-only producer cannot create the fixed HP60 APPLIED rev12 successor inputs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "requiredTool": "Hash-bound HP60 producer using the original importer, seal binding and APPLIED predecessor verifier",
+      "closedBy": ["g8l166-hp60-producer"],
+      "resolutionScope": "SOURCE_AND_ISOLATED_FIXTURE_ONLY; production producer and deployment remain NOT_RUN"
+    },
     {
       "id": "GAP-G106-CR-SUPPLY-CONFIG-SOURCE",
       "status": "CLOSED",
