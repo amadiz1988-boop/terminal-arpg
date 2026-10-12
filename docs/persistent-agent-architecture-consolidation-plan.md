@@ -422,3 +422,23 @@ PR-1不納入B工作線的Haunted、Condition AST與roaming delta，也不修改
 Component gate驗證9份golden scenario及8個負面案例：重複reservation、錯誤`para_suv01`、Zeny不足、native cooldown active、stale quest、active ownership、entity count mismatch、reward baseline mismatch。負面案例均確認reservation清除及runtime未啟動。Evidence會從PR-1 manifest與artifact provenance自動記錄repository、rAthena、patch、manifest與binary identity。
 
 操作合約與authority矩陣記錄於`docs/persistent-agent-test-provisioning.md`。本PR只完成component層驗證，沒有將fixture結果標成Course A或Haunted runtime PASS。下一個consolidation工作可進入ExecutionEpoch與callback cancellation，且所有runtime matrix應先使用本gate。
+
+## 21. Consolidation PR-3 Design: Execution Lifetime and Shutdown Cancellation
+
+狀態：**DESIGN PHASE PASS / IMPLEMENTATION WAITING_B_FINAL_REGRESSION**。詳細規格位於`docs/persistent-agent-execution-lifetime-design.md`。本輪只讀盤點PR14.1 canonical、locked rAthena native callback contract及B integration snapshot，production runtime semantic modifications為零。
+
+靜態盤點共16類cross-tick/continuation work：六個Agent process timer、recovery deadline、B kill-search/roaming、三個native unit timer、char reconnect、server-owned auth completion、delayed save、route completion及dialog/script/warp completion。canonical HIGH risk為10類；納入B pending roaming後為11類。可確認的cross-tick raw pointer storage為2處：`PersistentAgentRuntime::sd`需migration，native `auth_node::sd`由native lifecycle持有但仍列B shutdown evidence項。
+
+正式Execution Identity由CID、runtime instance、execution epoch、entity incarnation、task revision、step generation與one-shot completion token組成。所有callback先以CID重新解析runtime與當前entity，再依instance、epoch、revision、generation、token、ownership與shutdown phase驗證，callback不得跨tick持有Agent自有raw pointer。
+
+timer ownership採`ProcessDriverRegistry`與per-CID `AgentAsyncRegistry`兩層模型。B已證明六組Agent timer id可追蹤、generation可invalidate、shutdown可顯式取消。正式模型仍要求每個timer有owner、purpose與Execution Identity，並在release/shutdown提供cancel-all能力。
+
+`FINAL_CHARACTER_SAVE_OWNER = NATIVE_MAP_QUIT`。pure PR14.1已證明Agent prepare與native `map_quit`在同CID、同tick各送一次full-character save，因此duplicate save ownership成立；歷史invalid pointer的唯一因果仍未證明。Agent shutdown只保存Agent metadata，native `map_quit`唯一負責final full-character save。
+
+### 21.1 B Runtime Evidence Incorporated
+
+`PROVEN`：六組Agent timer id已保存並於shutdown顯式取消；execution generation先invalidate；native action接著停止；final full-character save交由native `map_quit`。`HIGH_RISK`：runtime長期`sd*`與roaming token fence仍需PR-3 migration。`UNPROVEN`：raw pointer尚未形成已證實UAF；現有char-server protocol沒有per-character durable ACK證據。`clean_shutdown_at`只代表`SAVE_DISPATCHED_CLEANLY`，不可表示`SAVE_DURABLY_ACKNOWLEDGED`。
+
+shutdown barrier更新為`DRAFT_EVIDENCE_BACKED`：STOP_NEW_WORK → INVALIDATE_EXECUTION_EPOCH → CANCEL_AGENT_TIMERS → INVALIDATE_NAV_SEARCH_TOKENS → STOP_NATIVE_ACTIONS → PERSIST_AGENT_STATE → HAND_CHARACTER_TO_NATIVE_QUIT → NATIVE_FINAL_SAVE → DETACH_RUNTIME → FINAL_CLEANUP。
+
+implementation仍分7個behavior-preserving sub-PR，順序為Execution Identity、timer registry、navigation/roaming token、quest/NPC/dialog callback、shutdown barrier、save ownership cleanup、remaining raw-pointer cleanup。只有B回報`ACTIVE_ROAMING_SHUTDOWN_5_5`、`ACTIVE_QUEST_SHUTDOWN_3_3`、`TRUE_DUPLICATE_MAP_SERVER`、`QUARANTINE_SAFE_RELEASE`、`COURSE_A_93_93`、`RELEASE_X64`、`PATCH_REPRODUCIBILITY`、`CRASH_0`、`LEAK_0`全部PASS，狀態才可改為`PR3_IMPLEMENTATION_READY=YES`。目前分類為`WAITING_FINAL_REGRESSION`。
