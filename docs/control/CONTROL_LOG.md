@@ -562,3 +562,14 @@
 - 測試結果：容量 preflight PASS，預留計畫 2613190844 bytes；後續各件執行 npm test、structure-budget 與相關專用測試。
 - 下一步打算做什麼：推送 START 並在四張 Linear 卡留言開工，然後逐件檢查來源、整合、測試、推送與開 PR。
 - 需要使用者決定的事：無；測試入口預設關閉及既有功能衝突依來源證據查核。
+## 2026-10-12 20:56:41 +08:00（台灣時間） | DONE 來源整合完成，待中控合併 | W2-2
+- Linear 任務：G8L-119、G8L-106、G8L-114、G8L-145；只留言結果，不改卡片狀態。
+- 做了什麼：完成五件來源查核，三個有差異分支已推送及各開 PR 到 main；每件建立前均 fetch origin，全部獨立從當時最新 origin/main 建立，未疊分支。
+- 動到的分支和 commit SHA：fix/G8L-119-mobile-pet-label＝4439a055c2a2a326a3a89f28b983788a4152d064（空差異，來源2e8c1965已在main，跳過）；feat/G8L-106-hunt-icons-card-banner＝5e7da91c0e7333904c0b8650f7b0592f07b361fd，PR #12 https://github.com/amadiz1988-boop/terminal-arpg/pull/12；feat/G8L-106-supply-test-entry＝b9c3ce7adb33f6eb4afff90d9f6c5c4054a6b2b0，PR #13 https://github.com/amadiz1988-boop/terminal-arpg/pull/13；fix/G8L-114-viewport-clamp＝4d12041d75b2faacec2995826f78b35a4e1dfb20，PR #14 https://github.com/amadiz1988-boop/terminal-arpg/pull/14；feat/G8L-145-app-icon＝eacd48b05615d83892e5a7ea2907689497728063（空差異，85fc947c的3PNG／manifest與HTML引用已在main，跳過）。START日誌a5174e0d起始短碼，本筆日誌自身SHA於提交後回報。
+- 推送結果：三個產品分支已逐件核對 ls-remote SHA 相符，worktree全clean。G119與G145兩個空差異分支留本機供核對，未push、未開空PR。gh不在PATH，使用GitHub API connector建PR。本輪進行中待合併分支3條；全專案進行中數量【資料不足，無法確認】。
+- 有沒有部署：沒有；未合併main、未連正式機或正式資料庫、未改config.toml。主專案未提交內容完整保留，無force push或rebase。
+- 測試結果：G119與G106圖示npm test各104/104；G106測試入口、G114、G145各114/114。五件structure-budget及其10/10測試PASS。HUNT model49、cardWeb31、KafraWeb23/23、viewport元件runnerPASS；CR source/synthetic205 checks於healTotal關／開各PASS，預設未設／0／true的GET/POST拒絕、啟用1可用、關閉時讀寫0。App原PNG尺寸180/192/512及bytes／manifest完全相符。UTF-8無BOM、新增文字無問號亂碼、diff --check與遠端SHA核對PASS。三PR對最新main eacd48b0唯讀merge-tree均exit0。lint三分支與main同4項既有native-combat-log TS2345，新增失敗0，NO_FIX。
+- Review處置：2e5c2c51角落姓名移除及ff9a05ff服務介面已在main，空套用跳過；registry衝突FIX_MINIMAL，保留main全部條目，只追加來源工具/gap並使用相對runner路徑；CR缺少關閉門檻FIX_MINIMAL，沿用RO_TEST_FIXTURE_COMMANDS_ENABLED=1，其餘預設503；74290a56 Bullet分類RETURN_TO_USER，原etc改equipment會影響普通玩家裝備入口，本批跳過整個commit；2060ac96 HANDOFF保留為歷史紀錄，明列742未搬移。
+- 玩家看得到的變化：圖示PR補橙／黃／狂暴藥水圖示；viewport PR限制道具欄於可見畫面並顯示職業讀取中；CR入口無普通玩家UI變化且預設關閉；手機寵物修正與主畫面圖示已在main，本輪無新增差異。以上均為程式碼行為，沒有本輪livePASS。
+- 下一步打算做什麼：中控選擇合併PR #12／13／14；#13亦有來源前置b634圖示，但沒有依賴#12分支。後續部署須確認三藥水private package檔案與hash，補真Player桌機／手機viewport與圖示、Admin CR設定／Native補給返程／恢復／restore，以及iOS／Android主畫面實機驗收；全部NOT_RUN。證據C:/Users/Administrator/.codex/worktrees/w2-2-evidence/verification.json及各測試log。本窗同步DONE後停止。
+- 需要使用者決定的事：Bullet裝備入口分類變更若要採用，另由中控確認；其餘本輪施工已完成。
