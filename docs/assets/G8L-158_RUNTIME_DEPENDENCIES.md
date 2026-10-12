@@ -20,14 +20,14 @@
 | ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp | ops/ro-stack/dashboard/pet-sprite-source.js:84 |
 | ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp | ops/ro-stack/dashboard/pet-sprite-source.js:86 |
 | ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:82 |
-| ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp | ops/ro-stack/dashboard/pet-showcase.js:6?ops/ro-stack/dashboard/pet-sprite-source.js:15?ops/ro-stack/dashboard/styles.css:1798 |
+| ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp | ops/ro-stack/dashboard/pet-showcase.js:6; ops/ro-stack/dashboard/pet-sprite-source.js:15; ops/ro-stack/dashboard/styles.css:1798 |
 | ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp | ops/ro-stack/dashboard/pet-sprite-source.js:76 |
-| ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp | ops/ro-stack/dashboard/pet-showcase.js:5?ops/ro-stack/dashboard/pet-sprite-source.js:13?ops/ro-stack/dashboard/styles.css:1752 |
+| ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp | ops/ro-stack/dashboard/pet-showcase.js:5; ops/ro-stack/dashboard/pet-sprite-source.js:13; ops/ro-stack/dashboard/styles.css:1752 |
 | ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png | ops/ro-stack/dashboard/styles.css:1687 |
-| ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:14?ops/ro-stack/dashboard/styles.css:1761 |
+| ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:14; ops/ro-stack/dashboard/styles.css:1761 |
 | ops/ro-stack/dashboard/assets/pets/terasoid/happy.webp | ops/ro-stack/dashboard/pet-sprite-source.js:29 |
-| ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp | ops/ro-stack/dashboard/pet-sprite-source.js:24?ops/ro-stack/dashboard/pet-sprite-source.js:27?ops/ro-stack/dashboard/pet-sprite-source.js:28 |
-| ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:25?ops/ro-stack/dashboard/pet-sprite-source.js:26 |
+| ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp | ops/ro-stack/dashboard/pet-sprite-source.js:24; ops/ro-stack/dashboard/pet-sprite-source.js:27; ops/ro-stack/dashboard/pet-sprite-source.js:28 |
+| ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp | ops/ro-stack/dashboard/pet-sprite-source.js:25; ops/ro-stack/dashboard/pet-sprite-source.js:26 |
 
 ## 載入與影響
 
