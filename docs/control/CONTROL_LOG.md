@@ -1,3 +1,6 @@
+## 2026-10-13 00:18:29 +08:00 | CORRECTION G8L-166 START 00:04
+- 更正 2026-10-13 00:04 的 G8L-166 START 條目：該次 Codex 實際使用 model=gpt-6.1-sol effort=xhigh（session 01a130d7-3e81-7631-b837-5f279a3b7dd3，依 codex exec 日誌標頭查證）。原條目保留不改。
+
 ## 2026-10-13 00:10:38 +08:00 | DONE（DEPLOYMENT BLOCKED）| G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
 
 - 結果：最新 main 33647b66280087652c093470e0e90d1f134273dd 的 KRM 唯讀 collector 回傳 BLOCK，依本輪前置失敗停止條件收尾。部署 READY／DONE=NO；此 DONE 僅記錄本次執行嘗試與停止報告。
