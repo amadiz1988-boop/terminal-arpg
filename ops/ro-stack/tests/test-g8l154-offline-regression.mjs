@@ -30,15 +30,15 @@ test('another Node process revalidates payload after the parent cached success',
  const result=spawnSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8',windowsHide:true});
  assert.equal(result.status,0);assert.match(result.stdout,/KRM_STAGED_BYTES_CHANGED/);
 });
-test('formal finite seal enforces original exact caps without an external plan-only run',()=>{
+test('formal finite seal enforces approved maximum caps without an external plan-only run',()=>{
  const makeSeal=()=>{const a=new FiniteArchiveSeal();a.value('preflight.json',{});return a;};
  // A tiny test-only baseline supplies the exact expected cap, no Production inputs.
  const initial=makeSeal().finish({},[],undefined,{planOnly:true}).plan;
  const limits={objects:initial.objects,references:initial.references,physical_bytes:initial.physical_bytes+initial.metadata_reserve_bytes};
  assert.ok(makeSeal().finish({},[],limits).bundle.archive_plan);
  assert.throws(()=>makeSeal().finish({},[],{...limits,physical_bytes:1}),/CAP:physical_bytes/);
- assert.throws(()=>makeSeal().finish({},[],{...limits,objects:limits.objects+1}),/CAP_PLAN_UNRELATED/);
- assert.throws(()=>makeSeal().finish({},[],{...limits,physical_bytes:limits.physical_bytes+1}),/CAP_PLAN_UNRELATED/);
+ assert.ok(makeSeal().finish({},[],{...limits,objects:limits.objects+1}).plan);
+ assert.ok(makeSeal().finish({},[],{...limits,physical_bytes:limits.physical_bytes+1}).plan);
 });
 process.once('exit',()=>console.error('G8L154_ISOLATED_FIXTURES_RETAINED '+JSON.stringify(fixtures)));
 

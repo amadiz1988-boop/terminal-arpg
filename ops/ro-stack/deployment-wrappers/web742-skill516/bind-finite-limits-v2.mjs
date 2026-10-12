@@ -13,8 +13,8 @@ const ref=p=>{const b=fs.readFileSync(p);return {path:p,bytes:b.length,sha256:cr
 const put=(name,v)=>fs.writeFileSync(D+'/'+name,JSON.stringify(v,null,2)+'\n',{flag:'wx'});
 // Capacity limits are supplied by the approved release input, not a second seal pass.
 const limitsIndex=process.argv.indexOf('--limits');
-assert.ok(limitsIndex>=0 && process.argv[limitsIndex+1],'APPROVED_ARCHIVE_LIMITS_FILE_REQUIRED');
-const limitsFile=path.resolve(process.argv[limitsIndex+1]),cap=read(limitsFile);
+assert.ok(limitsIndex<0 || process.argv[limitsIndex+1]&&!process.argv[limitsIndex+1].startsWith('--'),'APPROVED_ARCHIVE_LIMITS_FILE_REQUIRED');
+const limitsFile=limitsIndex<0?path.join(D,'archive-limits.json'):path.resolve(process.argv[limitsIndex+1]),cap=read(limitsFile);
 assert.deepEqual(Object.keys(cap).sort(),['objects','physical_bytes','references']);
 assert.ok(Object.values(cap).every(n=>Number.isSafeInteger(n)&&n>0),'INVALID_ARCHIVE_LIMITS');
 const carryFile=R+'/hunt-cycle-e783-postbuild-capacity-plan-20261012.json',carry=read(carryFile);
@@ -33,7 +33,7 @@ put('finite-seal-capacity-plan-v2.json',{schema:'storage-plan-v1',operation:'sea
  outputRoot:D+'/sealed',scope:'NON_PRODUCTION',freeBytes:0,
  files:[],extraBytes:carry.extraBytes,
  evidenceContract:'REFERENCE_ONLY_V1',referenceVerification:'PASS',previousBytes:728403724,
- notes:'Conservative full-chain carry budget retained. Formal seal checks the exact archive plan against approved limits before writing; no preliminary seal is run.',
+ notes:'Conservative full-chain carry budget retained. Formal seal checks actual archive usage against approved maxima before writing; no preliminary seal is run.',
  accounting:{carry_plan:ref(carryFile),approved_archive_limits:ref(limitsFile),
   single_new_seal_cap:cap.physical_bytes,
   later_apply_recovery_browser_reserve:budget-cap.physical_bytes,

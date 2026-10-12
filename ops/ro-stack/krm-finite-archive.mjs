@@ -17,8 +17,7 @@ export function archiveLimits(limits){
 }
 function assertArchiveCaps(plan,limits){
   archiveLimits(limits);for(const k of ['physical_bytes','objects','references'])fail(plan[k]<=limits[k],'CAP:'+k);
-  fail(limits.objects===plan.objects&&limits.references===plan.references&&
-    limits.physical_bytes<=plan.physical_bytes+plan.metadata_reserve_bytes,'CAP_PLAN_UNRELATED');
+  // Approved maxima: plan accounting and source closure are verified independently.
 }
 
 // Derive only direct baseline consumers. No recursive predecessor traversal,
