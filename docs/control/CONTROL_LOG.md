@@ -1,3 +1,13 @@
+## 2026-10-12 18:25:52 | 完成
+- Linear 任務：G8L-154
+- 做了什麼：PR #3 本輪核對修正與證據完成。第 2 項 apply/rollover/resume 完整重驗、第 3 項深層 frozen、第 4 項 8/8 原始 blob 相同、第 5 項 seal 錯誤狀態回歸通過。第 1 項確認上限仍缺獨立來源，方案待使用者決定，未宣稱節省 plan-only。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation；35c5d651 容量提案、8f014315 強制重驗、be71e346 換行修復、64d754b9 凍結、6b47a9c6 原樣比對、d444099b seal 測試、fb10512a39b866f4677a3d7c6c2144425d49e51e 最終證據。另 control-log 只推本檔案。
+- 推送結果：成功，各項提交已在 origin；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/3 已更新並保持 open、未合併。本輪無待推修改；離線 fixture／輸出留本機，不進程式提交。本任務 1 條分支，全專案進行中總數未盤點。
+- 有沒有部署：沒有；測試僅隔離 fixture，未操作正式服務。
+- 測試結果：通過，86/86、0 失敗、0 跳過、exit 0。新增正常 apply、污染 payload 後 apply/resume 拒絕、深層 frozen、seal 錯誤與紀錄寫入錯誤均 FAILED。輸出 SHA256 B203A41B26626CF8A16CD2810C44DB0890A44E80AD35BF68721B6550D9A8CBFA。
+- 下一步打算做什麼：等待容量方案及 PR 核對；正式部署仍須另行確認。
+- 需要使用者決定的事：A 保留精確契約且重用同次計畫（流程改動較大）；B 改為核定上限內通過並保留來源/實際 totals/有限引用檢查（建議，涉及核心契約）；C 暫留診斷且不宣稱省時。本輪沒有改容量契約。
+
 ## 2026-10-12 18:22:54 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-156
 - 做了什麼：完成 B01 的核准整合並開 PR #4。80457695 核心規則逐字留在 AGENTS.md，CONTROL_LOG 九條通用回報規則完整加入主檔；保留 main 權威與發布條款、Single Runtime，分拆索引及條款異動清單已提交。主檔 396 行，部署規則 260 行。
