@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {deriveHp60Producer,hp60ProducerFiles} from '../krm-hp60-producer.mjs';
+import {deriveHp60Producer,hp60ProducerFiles,hp60MetadataSummary,assertHp60MetadataBudget} from '../krm-hp60-producer.mjs';
 import {hp60AuthorityAction,rebindHp60Inputs} from '../krm-hp60-authority-publication.mjs';
 import {HP60_SUCCESSOR as S} from '../krm-hp60-successor.mjs';
 import {HP60_PINS as P} from '../krm-hp60-build.mjs';
@@ -113,4 +113,14 @@ for(const [name,change] of [
 test('production CLI rejects test-mode and execute before any live input or write',async()=>{
   for(const extra of [{'test-mode':'true'},{execute:'true'}])await assert.rejects(hp60AuthorityAction({
     action:'hp60-authority-produce',owner:S.owner,transaction:S.transaction,...extra}),/EXACT_SCOPE|PREPARE_READ_ONLY/);
+});
+test('metadata budget counts UTF-8 bytes and reports required bytes before output',()=>{
+  const files=new Map([['one.json',Buffer.from('{"字":"值"}\n')],['two.json',Buffer.from('{}\n')]]);
+  const before=[...files].map(([name,bytes])=>[name,Buffer.from(bytes)]),summary=hp60MetadataSummary(files);
+  assert.equal(summary.metadata_bytes,17);
+  assert.deepEqual(summary.metadata_files.map(r=>r.bytes),[14,3]);
+  assert.equal(summary.metadata_files[0].sha256,bytesHash(files.get('one.json')));
+  assert.throws(()=>assertHp60MetadataBudget(summary,16),/KRM_HP60_PRODUCER_METADATA_BUDGET required_bytes=17 budget_bytes=16/);
+  assert.doesNotThrow(()=>assertHp60MetadataBudget(summary,17));
+  assert.deepEqual([...files],before);
 });
