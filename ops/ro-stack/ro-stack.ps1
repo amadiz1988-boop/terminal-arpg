@@ -164,7 +164,7 @@ function Setup-Stack {
   Checkout-PinnedRepository $config.RAthenaRepository $config.RAthenaCommit $rathenaRoot
   Checkout-PinnedRepository $config.OpenKoreRepository $config.OpenKoreCommit $openkoreRoot
 
-  $persistentAgentPatch = Join-Path $scriptRoot 'patches\persistent-agent.patch'
+  $persistentAgentPatch = Join-Path $scriptRoot 'patches\persistent-agent-rollout.patch'
   if (-not (Test-Path $persistentAgentPatch)) { throw 'The Persistent Agent source patch was not found.' }
   if (Select-String -LiteralPath (Join-Path $rathenaRoot 'src\map\pc.hpp') -SimpleMatch 'server_ai' -Quiet) {
     throw 'Legacy server-ai-mvp patch detected. Restore the managed rAthena checkout to the pinned commit, then rerun setup.'
@@ -265,6 +265,23 @@ function Setup-Stack {
   }
   $persistentAgentMigration = (Join-Path $scriptRoot 'sql\001-persistent-agent.sql').Replace('\', '/')
   Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentMigration" $config.MainDatabase
+  $persistentAgentRestartMigration = (Join-Path $scriptRoot 'sql\003-persistent-agent-restart-ownership.sql').Replace('\', '/')
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRestartMigration" $config.MainDatabase
+  $persistentAgentRolloutMigration = (Join-Path $scriptRoot 'sql\004-persistent-agent-rollout.sql').Replace('\', '/')
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRolloutMigration" $config.MainDatabase
+  $globalEnabled = if ($config.PersistentAgentEnabled) { 1 } else { 0 }
+  $courseAEnabled = if ($config.PersistentAgentEdenCourseAEnabled) { 1 } else { 0 }
+  $hauntedEnabled = if ($config.PersistentAgentHauntedCaveEnabled) { 1 } else { 0 }
+  Invoke-MariaDb $DatabaseRootPassword "UPDATE persistent_agent_rollout_policy SET global_enabled=$globalEnabled,eden_course_a_enabled=$courseAEnabled,eden_haunted_cave_enabled=$hauntedEnabled,revision=revision+1 WHERE policy_id=1;" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "DELETE FROM persistent_agent_rollout_allowlist WHERE course_key IN ('eden_course_a_v1','eden_haunted_cave_v1');" $config.MainDatabase
+  $courseAAccounts = @($config.PersistentAgentAccountAllowlist) + @($config.PersistentAgentEdenCourseAAccountAllowlist) | ForEach-Object { [int]$_ } | Where-Object { $_ -gt 0 } | Sort-Object -Unique
+  $courseACharacters = @($config.PersistentAgentEdenCourseACharacterAllowlist) | ForEach-Object { [int]$_ } | Where-Object { $_ -gt 0 } | Sort-Object -Unique
+  $hauntedAccounts = @($config.PersistentAgentHauntedCaveAccountAllowlist) | ForEach-Object { [int]$_ } | Where-Object { $_ -gt 0 } | Sort-Object -Unique
+  $hauntedCharacters = @($config.PersistentAgentHauntedCaveCharacterAllowlist) | ForEach-Object { [int]$_ } | Where-Object { $_ -gt 0 } | Sort-Object -Unique
+  foreach ($accountId in $courseAAccounts) { Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist(account_id,char_id,course_key,enabled) VALUES($accountId,0,'eden_course_a_v1',1);" $config.MainDatabase }
+  foreach ($charId in $courseACharacters) { Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist(account_id,char_id,course_key,enabled) VALUES(0,$charId,'eden_course_a_v1',1);" $config.MainDatabase }
+  foreach ($accountId in $hauntedAccounts) { Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist(account_id,char_id,course_key,enabled) VALUES($accountId,0,'eden_haunted_cave_v1',1);" $config.MainDatabase }
+  foreach ($charId in $hauntedCharacters) { Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist(account_id,char_id,course_key,enabled) VALUES(0,$charId,'eden_haunted_cave_v1',1);" $config.MainDatabase }
   $interUser = [string]$secrets.interServerUser
   $interPassword = [string]$secrets.interServerPassword
   $internalSql = "INSERT INTO login (account_id,userid,user_pass,sex,email) VALUES (1,'$interUser','$interPassword','S','server@local.invalid') " +
@@ -309,12 +326,34 @@ function Start-Stack {
       $previousAgentDeathRecoveryEnabled = $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED
       $previousAgentRespawnDelay = $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS
       $previousAgentRespawnAttempts = $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS
+      $phase2AgentEnvironmentNames = @(
+        'PERSISTENT_AGENT_CID_ALLOWLIST','PERSISTENT_AGENT_NAVIGATION_ENABLED',
+        'PERSISTENT_AGENT_NAVIGATION_MAPS','PERSISTENT_AGENT_NAVIGATION_MAX_RETRIES',
+        'PERSISTENT_AGENT_NAVIGATION_STUCK_MS','PERSISTENT_AGENT_NPC_ENABLED',
+        'PERSISTENT_AGENT_NPC_MAPS','PERSISTENT_AGENT_NPCS','PERSISTENT_AGENT_NPC_TIMEOUT_MS',
+        'PERSISTENT_AGENT_NPC_MAX_RETRIES','PERSISTENT_AGENT_QUEST_ENABLED',
+        'PERSISTENT_AGENT_QUEST_TASKS','PERSISTENT_AGENT_QUEST_IDS',
+        'PERSISTENT_AGENT_QUEST_SEQUENCES','PERSISTENT_AGENT_QUEST_REWARD_ITEMS',
+        'PERSISTENT_AGENT_QUEST_CONDITION_ITEMS','PERSISTENT_AGENT_QUEST_CHAR_VARS',
+		'PERSISTENT_AGENT_QUEST_RELOCATION_ITEMS',
+        'PERSISTENT_AGENT_QUEST_TIMEOUT_MS','PERSISTENT_AGENT_QUEST_MAX_RETRIES'
+      )
+      $phase2PreviousAgentEnvironment = @{}
+      foreach ($name in $phase2AgentEnvironmentNames) {
+        $phase2PreviousAgentEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+      }
       if ($server.name -eq 'map') {
         $env:PERSISTENT_AGENT_ENABLED = if ($config.PersistentAgentEnabled) { '1' } else { '0' }
-        $env:PERSISTENT_AGENT_ALLOWLIST = (@($config.PersistentAgentAccountAllowlist) -join ',')
+        $runtimeAccountAllowlist = @($config.PersistentAgentAccountAllowlist) + @($config.PersistentAgentEdenCourseAAccountAllowlist) + @($config.PersistentAgentHauntedCaveAccountAllowlist) | Sort-Object -Unique
+        $runtimeCharacterAllowlist = @($config.PersistentAgentCharacterAllowlist) + @($config.PersistentAgentEdenCourseACharacterAllowlist) + @($config.PersistentAgentHauntedCaveCharacterAllowlist) | Sort-Object -Unique
+        $env:PERSISTENT_AGENT_ALLOWLIST = ($runtimeAccountAllowlist -join ',')
+        $env:PERSISTENT_AGENT_CID_ALLOWLIST = ($runtimeCharacterAllowlist -join ',')
         $env:PERSISTENT_AGENT_POLL_MS = [string]$config.PersistentAgentPollMilliseconds
         $env:PERSISTENT_AGENT_FARM_MAPS = (@($config.PersistentAgentFarmMapAllowlist) -join ',')
-        $env:PERSISTENT_AGENT_FARM_MOBS = (@($config.PersistentAgentFarmMobAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_FARM_MOBS = (@(
+          @($config.PersistentAgentFarmMobAllowlist)
+          @($config.PersistentAgentQuestMobAllowlist)
+        ) | Sort-Object -Unique) -join ','
         $env:PERSISTENT_AGENT_LOOT_ENABLED = if ($config.PersistentAgentLootEnabled) { '1' } else { '0' }
         $env:PERSISTENT_AGENT_SKILL_ENABLED = if ($config.PersistentAgentSkillEnabled) { '1' } else { '0' }
         $env:PERSISTENT_AGENT_SKILLS = (@($config.PersistentAgentSkillAllowlist) -join ',')
@@ -329,6 +368,25 @@ function Start-Stack {
         $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED = if ($config.PersistentAgentDeathRecoveryEnabled) { '1' } else { '0' }
         $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS = [string]$config.PersistentAgentRespawnDelayMilliseconds
         $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS = [string]$config.PersistentAgentRespawnMaxAttempts
+        $env:PERSISTENT_AGENT_NAVIGATION_ENABLED = if ($config.PersistentAgentNavigationEnabled) { '1' } else { '0' }
+        $env:PERSISTENT_AGENT_NAVIGATION_MAPS = (@($config.PersistentAgentNavigationMapAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_NAVIGATION_MAX_RETRIES = [string]$config.PersistentAgentNavigationMaxRetries
+        $env:PERSISTENT_AGENT_NAVIGATION_STUCK_MS = [string]$config.PersistentAgentNavigationStuckMilliseconds
+        $env:PERSISTENT_AGENT_NPC_ENABLED = if ($config.PersistentAgentNpcEnabled) { '1' } else { '0' }
+        $env:PERSISTENT_AGENT_NPC_MAPS = (@($config.PersistentAgentNpcMapAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_NPCS = (@($config.PersistentAgentNpcAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_NPC_TIMEOUT_MS = [string]$config.PersistentAgentNpcTimeoutMilliseconds
+        $env:PERSISTENT_AGENT_NPC_MAX_RETRIES = [string]$config.PersistentAgentNpcMaxRetries
+        $env:PERSISTENT_AGENT_QUEST_ENABLED = if ($config.PersistentAgentQuestEnabled) { '1' } else { '0' }
+        $env:PERSISTENT_AGENT_QUEST_TASKS = (@($config.PersistentAgentQuestTaskAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_IDS = (@($config.PersistentAgentQuestIdAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_SEQUENCES = (@($config.PersistentAgentQuestSequenceAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_REWARD_ITEMS = (@($config.PersistentAgentQuestRewardItemAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_CONDITION_ITEMS = (@($config.PersistentAgentQuestConditionItemAllowlist) -join ',')
+		$env:PERSISTENT_AGENT_QUEST_RELOCATION_ITEMS = (@($config.PersistentAgentQuestRelocationItemAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_CHAR_VARS = (@($config.PersistentAgentQuestCharacterVariableAllowlist) -join ',')
+        $env:PERSISTENT_AGENT_QUEST_TIMEOUT_MS = [string]$config.PersistentAgentQuestTimeoutMilliseconds
+        $env:PERSISTENT_AGENT_QUEST_MAX_RETRIES = [string]$config.PersistentAgentQuestMaxRetries
       }
       try {
         $process = Start-Process -FilePath $path -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
@@ -353,6 +411,9 @@ function Start-Stack {
           if ($null -eq $previousAgentDeathRecoveryEnabled) { Remove-Item Env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_DEATH_RECOVERY_ENABLED = $previousAgentDeathRecoveryEnabled }
           if ($null -eq $previousAgentRespawnDelay) { Remove-Item Env:PERSISTENT_AGENT_RESPAWN_DELAY_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_RESPAWN_DELAY_MS = $previousAgentRespawnDelay }
           if ($null -eq $previousAgentRespawnAttempts) { Remove-Item Env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_RESPAWN_MAX_ATTEMPTS = $previousAgentRespawnAttempts }
+          foreach ($name in $phase2AgentEnvironmentNames) {
+            [Environment]::SetEnvironmentVariable($name, $phase2PreviousAgentEnvironment[$name], 'Process')
+          }
         }
       }
       $processes += [pscustomobject]@{ name=$server.name; id=$process.Id; path=$path; stdout=$out; stderr=$err }

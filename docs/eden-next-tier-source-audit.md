@@ -1213,7 +1213,7 @@ The pre-write collision scan found no `7113002` or `eden_haunted_cave_v1` in the
 | `taskId` | `7113002` |
 | `sequenceId` | `eden_haunted_cave_v1` |
 
-`eden-haunted-cave.json` contains 108 typed steps, the official `7138 -> 7139 -> 7140 -> 7141` chain, Base Lv.26 through 32, Mark `6219 OR 22508`, `para_suv01` gates `12 -> 13 -> 14 -> 15 -> 16 -> 22 -> 23`, 9 job branches, 12 legal weapon outcomes, Skeleton `1076 x15`, Poporing `1031 x10`, no collect objective, fixed rewards `2457 + 15010`, one selected weapon, zero quest EXP, zero Job EXP and zero Zeny.
+`eden-haunted-cave.json` contains 110 typed steps after the Phase 2 Officer dialog reconciliation, the official `7138 -> 7139 -> 7140 -> 7141` chain, Base Lv.26 through 32, Mark `6219 OR 22508`, `para_suv01` gates `12 -> 13 -> 14 -> 15 -> 16 -> 22 -> 23`, 9 job branches, 12 legal weapon outcomes, Skeleton `1076 x15`, Poporing `1031 x10`, no collect objective, fixed rewards `2457 + 15010`, one selected weapon, zero quest EXP, zero Job EXP and zero Zeny.
 
 Static contract result is `PASS`: valid JSON, unique choice values, one fallback, complete choice-to-reward coverage, 19 bounded routes, maximum route length 14, no GO_MAP terminal mismatch, and zero prohibited fixture marker.
 
@@ -1275,6 +1275,160 @@ The previous Michael route ended with same-map `portalTo` and omitted its landin
 
 #### Reconciliation result
 
-The final sequence remains 108 typed steps. Source reconciliation changed the admission gate to Base Lv.26 through 32 and corrected the Michael same-map portal landing. Hooksha and `in_orcs01` remain excluded. Static source and route completeness are closed for Phase 1.
+The Phase 1 sequence had 108 typed steps. Phase 2 runtime reconciliation added two source-required Officer dialog continuations, one for each Eden entry, so the current sequence has 110 typed steps. Source reconciliation changed the admission gate to Base Lv.26 through 32 and corrected the Michael same-map portal landing. Hooksha and `in_orcs01` remain excluded.
 
 Post-reconciliation validation is `PASS`: the full Release x64 solution rebuilt successfully; the materialized rAthena source delta passes `git diff --cached --check`; the formal document and sequence pass `git diff --cached --check` when the generated unified-diff artifact is excluded; the artifact itself passes reverse apply validation and reproduces all 12 source files exactly after line-ending normalization. A whole-tree `git diff --cached --check` reports unified-diff context marker spaces inside `persistent-agent.patch`; these are required patch syntax and do not occur in the materialized source delta.
+
+## Haunted Phase 2 Route Failure Root-Cause
+
+### Step 14 runtime reconstruction
+
+The failed run stored character `1601101` at `payon (186,120)`, task status `FAILED`, revision 26 and reason `QUEST_SEQUENCE_ROUTE_FAILED`. No reconnect was active. The preceding navigation used callback token 2; the failed `GO_NPC` did not allocate a new navigation token because route activation rejected the current map before navigation began.
+
+The locked Officer source has three continuation boundaries before the warp takes effect: `next` at lines 220 and 226, then menu index 1, then the selected branch presents another message and executes `close2` before `warp "moc_para01",31,14` at lines 229 through 233. The 108-step sequence had only the first two `DIALOG_NEXT` steps and the menu. Its next typed action therefore ran while the native dialog remained in `WAIT_NEXT`, before `close2` and `warp` executed.
+
+Source evidence:
+
+| Fact | Locked evidence |
+| --- | --- |
+| Officer implementation | `npc/re/quests/eden/eden_common.txt:216-239` |
+| Payon Officer identity | `npc/re/quests/eden/eden_common.txt:252`, `Eden Teleport Officer#12` at `payon (177,111)` |
+| Exact scripted warp | `npc/re/quests/eden/eden_common.txt:229-233`, destination `moc_para01 (31,14)` |
+| Boya identity | `npc/re/quests/eden/eden_quests.txt:23`, `Instructor Boya#para01` at `moc_para01 (25,35)` |
+
+There is no random landing range in the scripted warp. During three concurrent corrected runs, the authoritative standing cells after transfer were `moc_para01 (34,17)`, `(28,14)` and `(28,11)`. rAthena placed occupied arrivals on nearby passable cells. The route checkpoint at `(31,14)` accepted each authoritative current-map position and then traversed `(22,22)`, `(14,30)`, `(18,34)`, `(23,34)` into Boya interaction range.
+
+### Expected versus actual executor behavior
+
+| Surface | Expected | Failed run | Corrected run |
+| --- | --- | --- | --- |
+| Officer dialog | Advance the post-menu `WAIT_NEXT`, close the dialog and execute the native warp | Post-menu continuation was absent | Added one generic `DIALOG_NEXT` after each Officer menu selection |
+| Step 14 current map | `moc_para01` | `payon` | `moc_para01` |
+| `GO_NPC` activation | Current map matches the route's first map, then same-map pathfinding starts | `route.front().map != current_map`; activation returned false before callback creation | Same-map route activated and reached Boya with retry 0 |
+| Failure classification | No failure | `WRONG_CURRENT_MAP_ASSUMPTION`, surfaced as `QUEST_SEQUENCE_ROUTE_FAILED` | Boya route passed 3 of 3 |
+
+The bottom-level subtype is a wrong-current-map precondition caused by the omitted native dialog continuation. It is not a no-route, pathfinding, portal, timeout, leash, NPC lookup, checkpoint, retry exhaustion or stale callback failure.
+
+### Targeted route gates
+
+Three isolated production-sequence characters completed the corrected Officer transfer, authoritative arrival reconciliation, Boya `GO_NPC`, `TALK_NPC` and the following dialog step. Result: `PASS 3/3`.
+
+Negative route validation also passed. A Boya step with a deliberately wrong `payon` endpoint failed closed as `QUEST_SEQUENCE_ROUTE_FAILED`. An unreachable `payon (0,0)` route produced `PATH_INVALID`, consumed the bounded retry budget and terminated with `PATH_RETRY_EXHAUSTED`. Cancelling three active navigations invalidated their tokens; after three seconds every character remained `PERSISTENT_IDLE` with unchanged revision and coordinates, proving pending work did not advance after cancellation.
+
+### Stack and E2E result
+
+The isolated stack started cleanly after all `PERSISTENT_AGENT_*` environment variables were removed. Login, character and map services reached ready state, the 110-step JSON loaded through static contract validation, and map server logged `PersistentAgent: disabled`. Formal configuration parses successfully with global persistent agent OFF, Course A OFF, Haunted Cave OFF and empty Haunted account and character allowlists. The static Course A rollout contract remains accepted by the shared rollout test; no Course A runtime regression was run in this scoped task.
+
+The resumed normal Haunted E2E passed the corrected Boya route, Quest 7138 admission, Karl handoff and navigation to `pay_dun00`. It then reached the next first failure at step 47, `KILL_MONSTER` Skeleton 1076: natural progress reached 8 of 15 before the 120000 ms quest step timeout produced `QUEST_STEP_TIMEOUT`. Testing stopped at that failure. This timeout is the current Phase 2 blocker and was not changed in this route-only task.
+
+Changed formal files for this root-cause task are the sequence JSON, its static expected step count, this audit and `docs/CURRENT_STATUS.md`. No executor core, source patch, Dashboard, rollout, allowlist, SQL or stack implementation was changed. The cumulative source patch SHA-256 remains `76C600F099542E4EFB64D5B3A00350F5FE519A45FB94AB44727644B39AA1384A`; reverse apply check passes and a fresh `git diff --cached --binary --full-index` is byte-for-byte identical.
+
+## Haunted Phase 2 Kill-Step Timeout Semantics
+
+### Timeout authority and original behavior
+
+The executor default is `60000` ms in `src/map/persistent_agent.cpp:432`. Production stack configuration sets `PersistentAgentQuestTimeoutMilliseconds = 120000` in `ops/ro-stack/stack.config.psd1:58`; `ops/ro-stack/ro-stack.ps1:386-387` exports it as `PERSISTENT_AGENT_QUEST_TIMEOUT_MS`, and `persistent_agent.cpp:548-550` reads and bounds it. The failed Skeleton step therefore used the configured 120000 ms value.
+
+Before this change, the timeout was one fixed absolute timer for the current typed step. The timer started when the step became current. Kill progress, combat, movement, target reacquisition, no-target waiting and respawn waiting did not refresh it. Map restore and character-server reconnect recreated the in-memory tick. No elapsed time, deadline or last-progress timestamp was persisted.
+
+The failed production-sequence timeline was:
+
+| Event | Timestamp | Progress |
+| --- | --- | --- |
+| Step start | `2026-09-14 08:25:01.721` | 0/15 |
+| Natural kills | `08:25:03.982`, `08:25:07.153`, `08:25:10.753`, `08:25:18.508`, `08:25:25.689`, `08:25:27.810`, `08:25:31.174`, `08:25:35.873` | 1/15 through 8/15 |
+| Last acquired target before eighth kill | `08:25:32.687` | 7/15 |
+| Fixed timeout | `2026-09-14 08:27:01.756` | 8/15 |
+
+Eight authoritative kills completed within approximately 34 seconds. The executor then remained alive without a route or target-reacquisition error until the fixed deadline. The evidence classification is `NORMAL_PROGRESS`: valid progress occurred, then natural local target availability was insufficient for the fixed whole-step deadline.
+
+### Locked Skeleton spawn truth
+
+The active Renewal spawn source is `npc/re/mobs/dungeons/pay_dun.txt:21-26`. On `pay_dun00`, Skeleton 1076 has 35 map-wide spawns with a 5000 ms respawn delay. The same map also has Zombie 1015 x40, Familiar 1005 x15, Poporing 1031 x15, Red Plant 1078 x15 and Black Mushroom 1084 x3. The Skeleton spawn declaration uses `0,0`, so it is distributed across the map rather than confined to the executor's local scan area. Quest 7139 requires `SKELETON x15` in `db/re/quest_db.yml:3623-3627`.
+
+The current generic farm loop scans only within range 60 of the standing cell and waits in place when no matching target is found. It does not roam the map. Consequently, 15 natural kills can exceed 120 seconds even with healthy combat, and a bounded no-progress timeout can still fail when all locally visible targets are exhausted.
+
+### Selected generic timeout contract
+
+`KILL_MONSTER` now accepts an optional data-driven policy:
+
+```json
+{
+  "timeoutPolicy": {
+    "mode": "NO_PROGRESS",
+    "noProgressMs": 120000,
+    "absoluteMs": 600000
+  }
+}
+```
+
+Validation is fail-closed. The object is legal only on `KILL_MONSTER`, contains exactly the three documented fields, requires `NO_PROGRESS`, bounds `noProgressMs` to 5000 through 300000 ms, and requires `absoluteMs` to be at least `noProgressMs` and no more than 1800000 ms. A legacy kill step without this object retains the configured absolute step timeout.
+
+The executor persists `_killTiming` inside the existing `target_rules` state under the current revision/CAS path. It stores schema version, sequence step, Quest ID, mob ID, target count, last authoritative quest count, wall-clock start time and wall-clock last-progress time. Only an increase in the authoritative quest objective count updates `lastProgressAtMs`. Target selection, movement, combat attempts, no-target waiting and wrong-mob activity cannot extend the window. Wall-clock timestamps remain unchanged across map and character-server restart, so downtime counts against both limits. No SQL migration is required.
+
+The two distinct terminal reasons are `KILL_MONSTER_NO_PROGRESS_TIMEOUT` and `KILL_MONSTER_ABSOLUTE_TIMEOUT`. The implementation is generic and contains no Haunted Cave, Skeleton or Quest 7139 condition.
+
+### Targeted verification
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| Full Release x64 compile | `PASS` | `rAthena.sln` linked with zero errors; only pre-existing third-party C4819 warnings remained |
+| Static timeout-policy contract | `PASS` | Haunted and Course A sequence policies accepted; invalid absolute less than no-progress rejected |
+| Bounded no-progress failure | `PASS` | A zero-target run failed as `KILL_MONSTER_NO_PROGRESS_TIMEOUT` after the configured window |
+| Natural progress beyond the former absolute limit | `PASS` | Skeleton count advanced to 10/15, including progress at approximately 106 seconds after start; the old whole-step 120-second failure did not occur |
+| Natural Skeleton 15/15 | `FAIL` | The run stopped at 10/15 after 120 seconds without a locally visible target |
+| Map restart semantics | `PASS` | Persisted start and last-progress timestamps survived clean shutdown; restore immediately enforced the already elapsed no-progress window |
+| Character-server restart semantics | `PASS` | The task reconciled and continued with unchanged start timestamp; only subsequent authoritative kills advanced last progress |
+| Stale revision protection | `PASS` | A stale command was rejected without task mutation; subsequent atomic cancel used the current revision |
+| Crash and leak check | `PASS` | Isolated map-server shutdown completed and reported `Memory manager: No memory leaks found` |
+| Patch reproduction | `PASS` | Fresh-base apply succeeded and all 12 materialized source file hashes matched |
+
+The fresh cumulative patch SHA-256 is `124E7086CB19495A65952477FD31A985F8DCA3AFD94D0637C79894175D3F30E0`.
+
+### Regression and gate result
+
+Course A runtime regression is `FAIL`. Its 93-step production sequence is rejected at the final `CONFIRM_REWARD` because the current generic parser requires `equipmentPolicy`, while the Course A step supplies only `expectedRewards`. This is a pre-execution typed-contract compatibility defect and is independent of the kill timeout change. Course A normal E2E, kill, restart, reward and ownership gates therefore did not complete.
+
+Haunted E2E was not resumed because the required Skeleton 15/15 targeted gate failed at 10/15. Phase 2 remains `NO_GO`. The immediate blockers are the generic farm loop's fixed local scan with no roaming and the Course A `CONFIRM_REWARD` contract incompatibility. Both are outside this timeout-semantics task and remain unchanged.
+
+## Haunted Phase 2 Course A Compatibility and Generic Bounded Roaming
+
+### Reward contract compatibility
+
+The regression was caused by the new `CONFIRM_REWARD` parser treating `equipmentPolicy` as mandatory for every reward step. Course A uses four fixed rewards, 5583, 2560, 2456 and 15009, and has no selectable equipment branch. The generic contract now requires `equipmentPolicy` only when `branchRewards` is present. If supplied, the policy is still validated strictly as `GRANT_ONLY`. A fixed legacy reward may omit it.
+
+Static contract gates pass for the legacy Course A reward, Haunted branch reward with `GRANT_ONLY`, missing policy rejection on selectable rewards, invalid policy rejection, valid `GRANT_ONLY`, and unchanged completed-replay handling. Current outputs are `PERSISTENT_AGENT_QUEST_JOURNAL_CONTRACT_PASS` and `HAUNTED_CAVE_PHASE2_STATIC_PASS`, with 110 Haunted steps and 11 branch definitions.
+
+Before roaming was added, an isolated Course A run completed all 93 steps. It granted exactly one each of 5583, 2560, 2456 and 15009, completed Quest 7132, survived a clean map-server restart during its first kill step, released ownership at revision 144 and reported no memory leak.
+
+### Generic bounded roaming
+
+An optional `searchPolicy` is defined only for `KILL_MONSTER` steps:
+
+```json
+{
+  "mode": "BOUNDED_ROAMING",
+  "anchorX": 73,
+  "anchorY": 78,
+  "scanRadius": 60,
+  "maxRadius": 100,
+  "ringStep": 25,
+  "maxAttempts": 32,
+  "searchIntervalMs": 1000,
+  "movementTimeoutMs": 15000
+}
+```
+
+The executor delegates each movement to the existing navigation primitive. A pure helper generates a deterministic eight-sector expanding-ring waypoint from the policy and attempt number. Before movement, the candidate is bounded by the anchor radius, map limits, passable-cell checks and `path_search_long`. A target reacquisition cancels the current search token and resumes combat. Search attempts and movement time are bounded. Exhaustion waits for the existing no-progress policy to fail closed.
+
+Only an increase in the authoritative quest count updates `last_progress_at`. Waypoint arrival, movement, target scanning and stale completion tokens do not refresh the kill-progress clock or the 600000 ms absolute ceiling. Quest progress, start time, last-progress time and absolute deadline remain persisted by the existing `_killTiming` state. A restart may recompute a waypoint, while the persisted clocks remain unchanged.
+
+Targeted natural-spawn verification completed Skeleton 1076 at 15/15 without fixture spawns. A narrow-scan run proved nearby-target exhaustion starts deterministic roaming, a new legal target resumes combat, 32 attempts exhaust, and movement cannot prevent `KILL_MONSTER_NO_PROGRESS_TIMEOUT`. Clean map restart restored the kill step and advanced persisted progress from 6 to 7. Character-server restart reconciled revision 12 and retained progress. The helper test rejected a stale movement token. Clean shutdown reported no memory leak.
+
+### Final Course A regression and stop result
+
+The final Course A run on the roaming-enabled binary loaded successfully and passed the former `equipmentPolicy` rejection point at sequence start. It reached step 40, Quest 7129, and advanced Condor 1009 from 0 to 5 of 10. Multiple remaining matching targets within scan range 60 were repeatedly rejected as `UNREACHABLE`; no further authoritative progress occurred, and revision 62 failed with `KILL_MONSTER_NO_PROGRESS_TIMEOUT`.
+
+This final regression is `FAIL`. Course A has no `searchPolicy`, so the new roaming path was not active for this legacy sequence. In accordance with the task stop gate, no further executor or Course A sequence change was made and Haunted E2E was not resumed. Phase 2 remains `NO_GO`. The blocker is a data-contract decision for legacy Course A kill steps: either explicitly opt those steps into the generic bounded search policy and re-run the full regression, or provide equivalent bounded target-reacquisition semantics through a separately reviewed generic default.
+
+The cumulative patch applies cleanly to a fresh detached `e985006171d2eb320ee512a653f4c83aea3d81b6` worktree. Reproduced C++ content matches the materialized integration source after line-ending normalization. Patch SHA-256 is `5D9CFFBAD6F66A22A64CB79447FCFB381F5B045D0F822318409C3A3B9FACEDB7`.

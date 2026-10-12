@@ -238,6 +238,23 @@
 - 能力值按鈕長按 380ms 後開始連續加點，間隔由 220ms 漸進縮短至 65ms；每次仍等待伺服器確認，放開或移出按鈕立即停止。
 - `npm run test:eden-equipment`、JavaScript 語法、PowerShell 語法、差異格式與 OpenKore 實機載入通過。未執行完整 `npm run test:release`，本輪未進行公開發布。
 
+## 2026-09-14 Haunted Cave Phase 2 Boya 路線查核
+
+- Step 14 的 `QUEST_SEQUENCE_ROUTE_FAILED` 根因為 Payon Eden Officer 選單後少一個原生 `DIALOG_NEXT`。角色仍站在 `payon (186,120)` 時就啟動以 `moc_para01` 為首段的 Boya route，current-map precondition 因而拒絕。
+- 兩次 Eden Officer 入口各補一個 data-only `DIALOG_NEXT`，sequence 由 108 調整為 110 steps。未修改 generic executor core。
+- Boya targeted route 連續 3 次通過，三個 authoritative arrival cell 為 `moc_para01 (34,17)`、`(28,14)`、`(28,11)`，全數經正式 checkpoint 抵達 Boya並進入後續對話。
+- wrong endpoint 與 unreachable target 均正確 fail closed；unreachable route 以 `PATH_RETRY_EXHAUSTED` 結束。取消中的 navigation 經三秒確認沒有 stale callback 推進。
+- 隔離 stack clean start 通過，default Persistent Agent、Course A、Haunted Cave 均為 OFF；sequence、feature flag 與 allowlist contract 可讀。Normal Haunted E2E 的下一個第一失敗點為 Skeleton 8/15 時的 `QUEST_STEP_TIMEOUT`，Phase 2 維持 `NO_GO`。
+- Target runtime 關閉時 map 與 char server 均回報無 memory leak。累積 patch 未變更，SHA-256 為 `76C600F099542E4EFB64D5B3A00350F5FE519A45FB94AB44727644B39AA1384A`，full-index 重產結果位元級一致。
+
+## 2026-09-14 Haunted Cave Phase 2 擊殺逾時語意
+
+- Step 47 原本使用 stack 設定的 120000 ms whole-step absolute timeout。Skeleton 在前 34 秒自然推進至 8/15，之後沒有 route 或 target reacquire error，分類為 `NORMAL_PROGRESS`。
+- `KILL_MONSTER` 新增可選的 generic `NO_PROGRESS` policy，包含 bounded `noProgressMs` 與 `absoluteMs`。只有 authoritative quest kill count 增加才刷新 progress；時間資料經既有 `target_rules` revision/CAS 持久化，map 與 char-server restart 不會重設期限。
+- zero-target bounded timeout、map restart、char-server restart、stale revision、Release x64 compile、static contract、clean shutdown 與 patch reproduction 均通過。自然 Skeleton 測試可在舊 120 秒期限後繼續，最後於 10/15 因本地 range 60 內沒有目標而觸發 no-progress timeout。
+- Skeleton 15/15 targeted gate 未通過，因此未恢復 Haunted E2E。下一個 runtime blocker 為 generic farm loop 固定本地掃描且不巡圖，本輪未處理。
+- Course A 93-step sequence 在執行前因最後一個 `CONFIRM_REWARD` 缺少目前 parser 強制的 `equipmentPolicy` 而遭拒，runtime regression 未通過。Phase 2 維持 `NO_GO`。累積 patch SHA-256 更新為 `124E7086CB19495A65952477FD31A985F8DCA3AFD94D0637C79894175D3F30E0`。
+
 ## 2026-09-12 原廠傷害與暴擊素材實機驗收
 
 - 本機 `main` 已納入 PR #1 提交 `6c624f2`，並以 GrfCL 對 Gravity RagnarokOnline 的 `data.grf`、`data0.grf` 進行唯讀擷取。

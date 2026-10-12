@@ -31,6 +31,18 @@ import {
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
+import {
+  buildEdenCourseAQuestJournal,
+  buildHauntedCaveQuestJournal,
+  normalizeQuestSequenceDefinition,
+  resolveQuestAdmission,
+} from './persistent-agent/quest-journal-contract.mjs';
+import {
+  readEdenCourseARollout,
+  readHauntedCaveRollout,
+  readPersistentAgentRollout,
+  recordRolloutEvent,
+} from './persistent-agent/rollout-gate.mjs';
 
 const execFileAsync = promisify(execFile);
 const scryptAsync = promisify(scrypt);
@@ -48,6 +60,17 @@ const twroItemTablePath = join(
   'twRO',
   'items.txt',
 );
+const questSequenceRoot = join(dirname(fileURLToPath(import.meta.url)), 'persistent-agent', 'quest-sequences');
+const edenCourseASequence = normalizeQuestSequenceDefinition(JSON.parse(
+  await readFile(join(questSequenceRoot, 'eden-course-a.json'), 'utf8'),
+));
+const hauntedCaveSequence = normalizeQuestSequenceDefinition(JSON.parse(
+  await readFile(join(questSequenceRoot, 'eden-haunted-cave.json'), 'utf8'),
+));
+const questSequences = new Map([
+  [edenCourseASequence.sequenceId, edenCourseASequence],
+  [hauntedCaveSequence.sequenceId, hauntedCaveSequence],
+]);
 const port = Number(process.env.RO_DASHBOARD_PORT ?? 8788);
 const host = process.env.RO_DASHBOARD_HOST ?? '127.0.0.1';
 const mime = {
@@ -197,8 +220,11 @@ const ownershipActions = new Set([
   'claim_agent',
   'release_agent',
   'start_farm',
+  'start_quest_sequence',
+  'cancel_task',
   'stop',
 ]);
+const rolloutGatedActions = new Set(['claim_agent', 'start_farm', 'start_quest_sequence']);
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -244,6 +270,15 @@ async function getOwnershipStatus(account, charId) {
   };
 }
 
+async function getOwnershipStatusOrNull(account, charId) {
+  try {
+    return await getOwnershipStatus(account, charId);
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 404) return null;
+    throw error;
+  }
+}
+
 async function getOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
@@ -264,6 +299,19 @@ async function queueOwnershipCommand(account, charId, body) {
   const action = String(body.action ?? '');
   if (!ownershipActions.has(action))
     throw new HttpError(422, 'invalid_transition');
+  if (rolloutGatedActions.has(action)) {
+    const courseKey = action === 'start_quest_sequence' ? String(body.sequenceId ?? '') : null;
+    const gate = await readPersistentAgentRollout(sql, account.accountId, charId, { courseKey });
+    if (!gate.allowed) {
+      await recordRolloutEvent(sql, {
+        accountId: account.accountId,
+        charId,
+        eventType: 'ROLLOUT_REJECTED',
+        errorCode: gate.reason,
+      }).catch(() => {});
+      throw new HttpError(403, gate.reason);
+    }
+  }
   const expectedRevision = Number(body.expectedRevision);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision');
@@ -289,6 +337,20 @@ async function queueOwnershipCommand(account, charId, body) {
       survivalEnabled: body.survivalEnabled === true,
       deathRecoveryEnabled: body.deathRecoveryEnabled === true,
     };
+  } else if (action === 'start_quest_sequence') {
+    const sequenceId = String(body.sequenceId ?? '');
+    const sequence = questSequences.get(sequenceId);
+    if (!sequence || Number(body.taskId) !== Number(sequence.taskId))
+      throw new HttpError(422, 'invalid_transition');
+    const requestedChoices = body.choices && typeof body.choices === 'object' && !Array.isArray(body.choices)
+      ? body.choices
+      : {};
+    payloadObject = { ...sequence, choices: requestedChoices };
+  } else if (action === 'cancel_task') {
+    const taskId = Number(body.taskId ?? 0);
+    if (!Number.isSafeInteger(taskId) || taskId < 0)
+      throw new HttpError(422, 'invalid_transition');
+    payloadObject = taskId > 0 ? { taskId } : {};
   }
   const payload = JSON.stringify(payloadObject);
   const payloadHash = createHash('sha256')
@@ -1126,9 +1188,16 @@ const edenEquipment26Quests = Object.freeze({
   },
 });
 const edenEquipment26Rewards = Object.freeze([
-  { itemId: 1747, name: 'Eden Bow I' },
   { itemId: 2457, name: 'Eden Team Boots II' },
   { itemId: 15010, name: 'Eden Team Uniform II' },
+  { itemId: 1192, name: 'Eden Slayer I' },
+  { itemId: 13423, name: 'Eden Saber I' },
+  { itemId: 13050, name: 'Eden Dagger I' },
+  { itemId: 16004, name: 'Eden Mace I' },
+  { itemId: 1747, name: 'Eden Bow I' },
+  { itemId: 1650, name: 'Eden Staff I' },
+  { itemId: 13112, name: 'Eden Revolver I' },
+  { itemId: 1699, name: 'Eden Foxtail I' },
 ]);
 const edenMilestones = Object.freeze([
   { id: 'member', title: '加入伊甸園', minimumLevel: 1, implemented: true },
@@ -1161,7 +1230,7 @@ async function queryEdenProgress(charId, baseLevel = 0) {
     rewardOutput,
   ] = await Promise.all([
     sql(
-      `SELECT COALESCE(SUM(amount),0) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (6219,22508);`,
+      `SELECT nameid,SUM(amount) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (6219,22508) GROUP BY nameid;`,
     ),
     sql(
       `SELECT value FROM char_reg_num WHERE char_id=${Number(charId)} AND \`key\`='para_suv01' AND \`index\`=0 LIMIT 1;`,
@@ -1176,7 +1245,8 @@ async function queryEdenProgress(charId, baseLevel = 0) {
       `SELECT nameid,SUM(amount) FROM inventory WHERE char_id=${Number(charId)} AND nameid IN (${[...edenEquipment12Rewards, ...edenEquipment26Rewards].map((item) => item.itemId).join(',')}) GROUP BY nameid;`,
     ),
   ]);
-  const member = Number(markOutput || 0) > 0;
+  const markAmounts = new Map(markOutput ? markOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number)) : []);
+  const member = Number(markAmounts.get(6219) || 0) > 0 || Number(markAmounts.get(22508) || 0) > 0;
   const trainingStage = Number(progressOutput || 0);
   const equipmentRecord = Number(equipmentRecordOutput || 0);
   const questStates = new Map(
@@ -1194,6 +1264,7 @@ async function queryEdenProgress(charId, baseLevel = 0) {
       ? rewardOutput.split(/\r?\n/).map((line) => line.split('\t').map(Number))
       : [],
   );
+  const itemAmounts = Object.fromEntries([...markAmounts, ...rewardAmounts]);
   const reward = edenEquipment12Rewards.map((item) => ({
     ...item,
     name: localizedItemName(item.itemId, item.name),
@@ -1218,7 +1289,10 @@ async function queryEdenProgress(charId, baseLevel = 0) {
       }
     : null;
   const rewardComplete = reward.every((item) => item.amount > 0);
-  const rewardComplete26 = reward26.slice(1).every((item) => item.amount > 0);
+  const rewardComplete26 =
+    [2457, 15010].every((itemId) => Number(rewardAmounts.get(itemId) || 0) > 0) &&
+    [1192, 13423, 13050, 16004, 1747, 1650, 13112, 1699]
+      .some((itemId) => Number(rewardAmounts.get(itemId) || 0) > 0);
   const completionStages = Object.freeze({
     member: member,
     equipment12:
@@ -1353,6 +1427,7 @@ async function queryEdenProgress(charId, baseLevel = 0) {
     rewardComplete,
     rewardComplete26,
     questStates: Object.fromEntries(questStates),
+    itemAmounts,
     milestones,
   };
 }
@@ -1968,7 +2043,7 @@ function claimTaskCommandLock(accountId) {
   return () => taskCommandLocks.delete(key);
 }
 
-async function queueEdenTask(account, taskId) {
+async function queueEdenTask(account, taskId, requestedChoices = {}) {
   if (!account.characterId) throw new Error('請先建立角色');
   const releaseLock = claimTaskCommandLock(account.accountId);
   let queued = false;
@@ -1977,6 +2052,26 @@ async function queueEdenTask(account, taskId) {
       throw new HttpError(409, 'not_available');
     if (!['member', 'equipment12', 'equipment26'].includes(taskId))
       throw new HttpError(409, 'not_available');
+
+    const sequence = taskId === 'equipment12'
+      ? edenCourseASequence
+      : taskId === 'equipment26'
+        ? hauntedCaveSequence
+        : null;
+    if (sequence) {
+      const gate = taskId === 'equipment12'
+        ? await readEdenCourseARollout(sql, account.accountId, Number(account.characterId))
+        : await readHauntedCaveRollout(sql, account.accountId, Number(account.characterId));
+      if (!gate.allowed) {
+        await recordRolloutEvent(sql, {
+          accountId: account.accountId,
+          charId: Number(account.characterId),
+          eventType: 'ROLLOUT_REJECTED',
+          errorCode: gate.reason,
+        }).catch(() => {});
+        throw new HttpError(403, gate.reason);
+      }
+    }
 
     const character = await queryCharacter(account.accountId);
     if (!character) throw new Error('找不到角色');
@@ -1998,10 +2093,14 @@ async function queueEdenTask(account, taskId) {
         (progress.rewardComplete || progress.trainingStage >= 12))
     )
       throw new HttpError(409, 'already_completed');
+    if (!progress.member)
+      throw new HttpError(409, 'prerequisite_incomplete');
     if (!allowedFirstJobIds.has(Number(character.classId)))
       throw new HttpError(409, 'prerequisite_incomplete');
     if (Number(character.baseLevel) < (isEquipment26 ? 26 : 12))
       throw new HttpError(409, 'prerequisite_incomplete');
+    if (isEquipment26 && Number(character.baseLevel) > 32)
+      throw new HttpError(409, 'not_available');
     if (
       !isEquipment26 &&
       progress.trainingStage === 0 &&
@@ -2023,39 +2122,57 @@ async function queueEdenTask(account, taskId) {
       .split('\t')
       .map(Number);
     const requiredSlots = isEquipment26
-      ? edenEquipment26Rewards.length
+      ? 3
       : edenEquipment12Rewards.length;
     if (inventorySlots - inventoryCount < requiredSlots)
       throw new HttpError(409, 'inventory_full');
 
-    await setAutomationIntent(account.accountId, true);
-    const id = instanceId(account.accountId);
-    const session = await currentLog(id);
-    if (!session.running) await startWorker(account);
-
-    const deadline = Date.now() + 25_000;
-    while (Date.now() < deadline) {
-      const [live, worker] = await Promise.all([
-        currentStatusSnapshot(id),
-        currentLog(id),
-      ]);
-      if (worker.running && live) {
-        if (live.onboarding?.active || live.edenJourney?.active)
-          throw new HttpError(409, 'command_rejected');
-        queued = true;
-        return await queueCharacterCommand(
-          account,
-          isEquipment26 ? 'eden_equipment26' : 'eden_equipment12',
-          String(
-            isEquipment26 && progress.trainingStage === 12
-              ? 0
-              : progress.trainingStage,
-          ),
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
+    const ownership = await getOwnershipStatusOrNull(account, Number(account.characterId));
+    if (!ownership) throw new HttpError(409, 'ownership_not_found');
+    if (ownership.owner === 'OPENKORE' && ownership.ownershipState === 'OPENKORE') {
+      queued = true;
+      return {
+        executor: 'SERVER_AGENT',
+        ownershipTransition: 'CLAIMING_AGENT',
+        command: await queueOwnershipCommand(account, Number(account.characterId), {
+          action: 'claim_agent', expectedRevision: ownership.revision,
+        }),
+      };
     }
-    throw new Error('角色連線逾時，請再試一次');
+    if (ownership.owner !== 'SERVER_AGENT' || ownership.ownershipState !== 'SERVER_AGENT')
+      throw new HttpError(409, 'ownership_conflict');
+    if (ownership.agentMode === 'AUTO_QUEST' && ownership.targetRules?.sequenceId === sequence.sequenceId) {
+      queued = true;
+      return { executor: 'SERVER_AGENT', resumed: true, revision: ownership.revision };
+    }
+    if (ownership.agentMode !== 'PERSISTENT_IDLE')
+      throw new HttpError(409, 'command_rejected');
+    let choices = {};
+    if (isEquipment26) {
+      try {
+        choices = resolveQuestAdmission(sequence, {
+          baseLevel: character.baseLevel,
+          jobLevel: character.jobLevel,
+          classId: character.classId,
+          charVariables: { para_suv01: progress.trainingStage },
+          items: progress.itemAmounts,
+          quests: progress.questStates,
+        }, requestedChoices).choices;
+      } catch (error) {
+        if (['reward_choice_required', 'reward_choice_invalid'].includes(error?.message))
+          throw new HttpError(409, error.message);
+        throw error;
+      }
+    }
+    queued = true;
+    return {
+      executor: 'SERVER_AGENT',
+      command: await queueOwnershipCommand(account, Number(account.characterId), {
+        action: 'start_quest_sequence', taskId: sequence.taskId,
+        sequenceId: sequence.sequenceId, choices, expectedRevision: ownership.revision,
+      }),
+    };
+
   } finally {
     if (!queued) releaseLock();
   }
@@ -3079,7 +3196,7 @@ createServer(async (request, response) => {
           world: await publicWorldHealth(),
         });
       const id = instanceId(account.accountId),
-        [session, derived, world, onboarding, edenProgress, supplyCycle] =
+        [session, derived, world, onboarding, edenProgress, supplyCycle, ownershipStatus] =
           await Promise.all([
             currentLog(id),
             currentStatusSnapshot(id),
@@ -3087,6 +3204,7 @@ createServer(async (request, response) => {
             queryOnboardingProgress(account.characterId),
             queryEdenProgress(account.characterId),
             readSupplyCycle(account),
+            getOwnershipStatusOrNull(account, Number(account.characterId)),
           ]),
         storedCharacter = derived
           ? null
@@ -3202,6 +3320,42 @@ createServer(async (request, response) => {
         equipment26.canReport = true;
         equipment26.nextAction = '返回 Eden Member Karl 回報';
       }
+      const [courseARollout, hauntedRollout] = await Promise.all([
+        readEdenCourseARollout(sql, account.accountId, account.characterId),
+        readHauntedCaveRollout(sql, account.accountId, account.characterId),
+      ]);
+      const ownershipFor = (sequenceId) =>
+        ownershipStatus?.targetRules?.sequenceId === sequenceId ? ownershipStatus : null;
+      const equipment12Reward = eden.milestones.find((entry) => entry.id === 'equipment12')?.reward ?? [];
+      const courseAJournal = buildEdenCourseAQuestJournal({
+        ownership: ownershipFor(edenCourseASequence.sequenceId),
+        questStates: edenProgress.questStates,
+        rewards: equipment12Reward,
+        member: edenProgress.member,
+        firstJobEligible: allowedFirstJobIds.has(Number(character?.classId)),
+        baseLevel: Number(character?.baseLevel ?? 0),
+        openKoreJourney: null,
+        localizedItemName,
+      });
+      const hauntedJournal = buildHauntedCaveQuestJournal({
+        sequence: hauntedCaveSequence,
+        ownership: ownershipFor(hauntedCaveSequence.sequenceId),
+        questStates: edenProgress.questStates,
+        items: edenProgress.itemAmounts,
+        baseLevel: Number(character?.baseLevel ?? 0),
+        jobLevel: Number(character?.jobLevel ?? 0),
+        classId: Number(character?.classId ?? 0),
+        charVariables: { para_suv01: edenProgress.trainingStage },
+        rollout: hauntedRollout,
+        localizedItemName,
+      });
+      eden.questJournals = {
+        equipment12: courseAJournal,
+        equipment26: hauntedJournal,
+      };
+      eden.questJournal = ownershipStatus?.targetRules?.sequenceId === hauntedCaveSequence.sequenceId
+        ? hauntedJournal
+        : courseAJournal;
       return json(response, 200, {
         account: { username: account.username },
         running: session.running,
@@ -3212,6 +3366,12 @@ createServer(async (request, response) => {
         derived,
         onboarding,
         eden,
+        questJournal: eden.questJournal,
+        questJournals: eden.questJournals,
+        persistentAgentRollout: {
+          edenCourseA: courseARollout,
+          edenHauntedCave: hauntedRollout,
+        },
         supplyCycle,
         world,
         ...parsed,
@@ -3345,7 +3505,11 @@ createServer(async (request, response) => {
       return json(
         response,
         202,
-        await queueEdenTask(account, String(body.taskId ?? '')),
+        await queueEdenTask(
+          account,
+          String(body.taskId ?? ''),
+          body.choices && typeof body.choices === 'object' ? body.choices : {},
+        ),
       );
     }
     if (url.pathname === '/api/status-reset' && request.method === 'POST')

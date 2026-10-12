@@ -504,6 +504,7 @@ let authenticated = false,
   damageAccumulation = new Map(),
   currentMusic = musicSources.title,
   currentCreateSex = 'M';
+const edenRewardChoices = new Map();
 let audioPrefs = (() => {
   try {
     return {
@@ -3574,10 +3575,22 @@ function renderOnboarding(onboarding, character, running, live) {
   $('#questList').replaceChildren(...entries);
   renderTaskActionLog(live);
 }
+function questJournalMilestoneView(journal) {
+  return {
+    currentActionLabel: journal.currentActionLabel,
+    mobObjectives: journal.mobObjectives,
+    rewardSummary: journal.rewardSummary,
+    failureMessage: journal.failure ? journal.failure.message : null,
+    readyToReport: journal.taskStatus === 'READY_TO_REPORT',
+  };
+}
+
 function renderEden(eden, character) {
   const journey = eden?.journey,
     member = Boolean(eden?.member || journey?.member),
-    active = Boolean(journey?.active),
+    journals = eden?.questJournals ?? {},
+    activeJournal = Object.values(journals).find((entry) => entry?.taskStatus === 'ACTIVE'),
+    active = Boolean(journey?.active || activeJournal),
     eligible = allowedFirstJobIds.has(Number(character?.classId));
   $('#edenSummary').textContent = active
     ? journey?.taskId === 'equipment12'
@@ -3617,16 +3630,20 @@ function renderEden(eden, character) {
     returning_hunt: '已取得伊甸園徽章，正在返回普隆德拉原野 08。',
     complete: '入團已完成，角色已返回普隆德拉原野 08 並恢復掛機。',
   };
-  $('#edenNotice').textContent = journey?.error
+  $('#edenNotice').textContent = activeJournal?.failure?.message || journey?.error
     ? `任務停止：${journey.error}`
-    : active || journey?.completed
-      ? (phaseNotices[journey?.phase] ?? '正在同步伊甸園任務狀態。')
+    : activeJournal
+      ? activeJournal.currentActionLabel
+      : active || journey?.completed
+        ? (phaseNotices[journey?.phase] ?? '正在同步伊甸園任務狀態。')
       : member
         ? `已取得伊甸園徽章。Base Lv.${Number(character?.baseLevel ?? 0)} 可依序進行 Lv.12、26、40 裝備訓練。`
         : eligible
           ? '會從目前地圖前往普隆德拉，使用遊戲內建傳送服務，向秘書 Lime Evenor 正式入團。'
           : '完成一轉後開放伊甸園入團與階段裝備訓練。';
   const milestones = (eden?.milestones ?? []).map((milestone) => {
+    const journal = journals[milestone.id] ?? null;
+    const journalView = journal ? questJournalMilestoneView(journal) : null;
     const row = document.createElement('button'),
       title = document.createElement('span'),
       level = document.createElement('small'),
@@ -3634,6 +3651,7 @@ function renderEden(eden, character) {
       nextAction = document.createElement('small'),
       report = document.createElement('small'),
       reward = document.createElement('small'),
+      choice = document.createElement('small'),
       status = document.createElement('b');
     row.type = 'button';
     row.className = `eden-milestone ${milestone.status}`;
@@ -3644,17 +3662,23 @@ function renderEden(eden, character) {
       milestone.id === 'member'
         ? '原生 NPC 入團'
         : `Base Lv.${milestone.minimumLevel}${milestone.id === 'equipment12' ? ' 至 19' : milestone.id === 'equipment26' ? ' 至 32' : ''}`;
-    const progress = milestone.progress;
+    const progress = journalView?.mobObjectives?.find((entry) => !entry.completed) ?? milestone.progress;
     objective.className = 'eden-milestone-detail';
-    objective.textContent = `目標：${milestone.currentObjective || '等待解鎖'}${progress ? `　${Number(progress.count)} / ${Number(progress.goal)}` : ''}`;
+    objective.textContent = `目標：${journalView?.currentActionLabel || milestone.currentObjective || '等待解鎖'}${progress ? `　${Number(progress.current ?? progress.count)} / ${Number(progress.required ?? progress.goal)}` : ''}`;
     nextAction.className = 'eden-milestone-detail';
-    nextAction.textContent = `下一步：${milestone.nextAction || '等待任務資料'}`;
+    nextAction.textContent = `下一步：${journal?.targetNpc || journal?.targetMap || milestone.nextAction || '等待任務資料'}`;
     report.className = 'eden-milestone-detail';
     report.textContent = `回報：${milestone.canReport ? '可回報' : '尚未達成'}`;
     reward.className = 'eden-milestone-reward';
-    reward.textContent = `獎勵：${(milestone.reward ?? []).map((item) => item.name).join('、') || '尚未接入'}`;
-    status.textContent = questStatusNames[milestone.status] ?? '未開始';
-    row.append(title, level, objective, nextAction, report, reward, status);
+    reward.textContent = `獎勵：${(journalView?.rewardSummary ?? milestone.reward ?? []).map((item) => item.name).join('、') || '尚未接入'}`;
+    const legalOptions = journal?.rewardChoice?.legalOptions ?? [];
+    choice.className = 'eden-milestone-detail';
+    choice.textContent = legalOptions.length
+      ? `武器選項：${legalOptions.map((option) => option.name).join('、')}${journal.rewardChoice.selected ? `　已鎖定 ${journal.rewardChoice.selected}` : ''}`
+      : '';
+    const journalStatus = { AVAILABLE: 'available', ACTIVE: 'active', READY_TO_REPORT: 'active', COMPLETED: 'complete', FAILED: 'locked', PAUSED: 'locked' }[journal?.taskStatus];
+    status.textContent = questStatusNames[journalStatus ?? milestone.status] ?? '未開始';
+    row.append(title, level, objective, nextAction, report, reward, choice, status);
     row.onclick = () => {
       document
         .querySelectorAll('.eden-milestone')
@@ -3662,7 +3686,7 @@ function renderEden(eden, character) {
     };
     row.ondblclick = () => {
       if (milestone.status === 'complete') return;
-      runEdenTask(milestone.id);
+      runEdenTask(milestone.id, journal);
     };
     return row;
   });
@@ -3876,7 +3900,23 @@ async function resumeOnboarding(questId) {
   }
   setTimeout(refresh, 300);
 }
-async function runEdenTask(taskId) {
+async function runEdenTask(taskId, journal = null) {
+  const choices = {};
+  const rewardChoice = journal?.rewardChoice;
+  if (Array.isArray(rewardChoice?.legalOptions) && rewardChoice.legalOptions.length > 1 && !rewardChoice.selected) {
+    const answer = window.prompt(
+      rewardChoice.legalOptions.map((option, index) => `${index + 1}. ${option.name}`).join('\n'),
+      '1',
+    );
+    if (answer === null) return;
+    const selected = rewardChoice.legalOptions[Number(answer) - 1];
+    if (!selected) {
+      $('#edenNotice').textContent = '請選擇伺服器列出的合法武器選項';
+      return;
+    }
+    choices[rewardChoice.choiceKey] = selected.value;
+    edenRewardChoices.set(taskId, selected.value);
+  }
   const startedAt = Date.now();
   const taskNames = {
     member: '加入伊甸園',
@@ -3901,7 +3941,7 @@ async function runEdenTask(taskId) {
     await api('/api/eden/task', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ taskId }),
+      body: JSON.stringify({ taskId, choices }),
     });
     $('#edenNotice').textContent =
       taskId === 'equipment12'
@@ -3922,6 +3962,12 @@ async function runEdenTask(taskId) {
       target_unresolved: '無法解析任務怪物目標',
       inventory_full: '道具欄至少需要四個空位',
       command_rejected: '已有任務正在執行，這次操作已拒絕',
+      reward_choice_required: '請先選擇合法的職業武器',
+      reward_choice_invalid: '武器選項已變更，請重新整理後選擇',
+      rollout_disabled: 'Server Agent rollout 尚未開啟',
+      rollout_not_allowlisted: '此角色尚未列入 rollout 名單',
+      eden_course_a_disabled: 'Course A rollout 尚未開啟',
+      eden_haunted_cave_disabled: 'Haunted Cave rollout 尚未開啟',
     };
     $('#edenNotice').textContent = messages[error.message] ?? error.message;
   }
