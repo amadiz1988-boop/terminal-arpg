@@ -1,3 +1,13 @@
+## 2026-10-13 06:39:44 +08:00 | START | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
+
+- 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；中控已合併PR #25，使用者同意本輪正式bug部署。G8L-166維持Done，本輪只在G8L-168記錄新工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已fetch、merge origin/main再普通push，HEAD與origin/main均736fe5dbfe84d4366155f0604afd77df76e7bd95；PR #25 GitHub merge SHA一致。沿既有工作樹，tracked clean；僅前輪已知scripts/__pycache__/local_ingest_policy.cpython-311.pyc未追蹤。
+- Native：用此exact main與原hash-bound HP60 seed跑hp60-authority-produce，正式四份inputs成功後pin→bind→檢查→materialize→prepare→publish→precheck→admit→seal→原lease90a7785d-c967-40e0-963e-249b3ec2a6b9、fence40→41 apply→health→desktop/mobile HP60補給往返與效能→acceptance→finalize，確認PROMOTED/FINALIZED、lease及drift收尾。Native208b9d6a707b12015e4f155e7a628b782a25b94b。
+- Web：Native全過才部署6b18929200250339f9e32c60787006377b5fc0cb，排除G8L-158素材，驗a～g。KRM_TIMING_SUMMARY=1，每個實際步驟計時；API p50/p95、FPS、long task、記憶體及兩批總耗時、最慢步驟與旧39分鐘比較均依實測記錄。
+- 範圍卡：證明保證；最小解為已審producer/KRM及既有驗收入口，沿用原build/receipt，不改工具。預估只新增CONTROL_LOG/TEMP與必要metadata。Source準備僅針對本工作樹上述單一已知測試快取；前輪工具清理被拒，本輪僅嘗試更小單檔範圍，仍拒絕即停止，不繞過。
+- 邊界：任何前置失敗或驗收缺陷即停止，不回滾、不改工具重試；需工具修改只開PR到main並停在PR，不自行合併。不改config.toml、不碰主專案dirty工作、不手改state/lease/journal/receipt、不hack接手、不手動重啟；Server Control Center僅Health。
+- 交付：START/DONE去重，只插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，UTF-8 commit -F；同段全文貼G8L-168。UTF-8 %TEMP% gb-f11-r.txt列每步PASS/BLOCK與時間、deploy id/SHA/驗收/效能/總時間vs39min/最慢步驟/決策/model。本任務工作分支1條，另用control-log，全案活躍数UNKNOWN。
+
 ## 2026-10-13 06:35:25 +08:00 | MERGE START | G8L-168 PR #25
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/25 (head 8a47d4a45f26cf298ee90bfa72b402b7fb2f8986)
