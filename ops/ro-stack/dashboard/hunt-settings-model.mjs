@@ -5,15 +5,15 @@ import { HUNT_SAFETY_BUFF_ITEMS, clone, defaultConfigRow, getConfigPath, resolve
 
 export const HEAL_POTIONS = Object.freeze([
   Object.freeze({ id: 501, name: '紅色藥水', icon: 'Red_Potion' }),
-  Object.freeze({ id: 502, name: '橙色藥水', icon: null }),
-  Object.freeze({ id: 503, name: '黃色藥水', icon: null }),
+  Object.freeze({ id: 502, name: '橙色藥水', icon: 'Orange_Potion' }),
+  Object.freeze({ id: 503, name: '黃色藥水', icon: 'Yellow_Potion' }),
   Object.freeze({ id: 504, name: '白色藥水', icon: 'White_Potion' }),
 ]);
 export const HEAL_IDS = Object.freeze(HEAL_POTIONS.map((item) => item.id));
 export const BUFF_POTIONS = Object.freeze([
   Object.freeze({ id: 645, name: '集中藥水', icon: 'Center_Potion' }),
   Object.freeze({ id: 656, name: '覺醒藥水', icon: 'Awakening_Potion' }),
-  Object.freeze({ id: 657, name: '狂暴藥水', icon: null }),
+  Object.freeze({ id: 657, name: '狂暴藥水', icon: 'Berserk_Potion' }),
 ]);
 export const DEATH_GUARD_WINDOWS = Object.freeze([5, 10, 30]);
 export const ATTACK_STYLES = Object.freeze([
