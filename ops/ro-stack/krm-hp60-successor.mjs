@@ -1,0 +1,41 @@
+// Exact HP60 forward scope. Authority still pins SHA, fingerprint and digest.
+export const LEGACY_TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
+export const MAIN_TOOLING_REF='refs/heads/main';
+export const HP60_SUCCESSOR=Object.freeze({
+  transaction:'PC10_G8L162_HP60_NATIVE_FORWARD_20261012',
+  predecessor:'PC10_NATIVE_E783_WEB742_RECOVERY_20261012',
+  owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
+  lease:'90a7785d-c967-40e0-963e-249b3ec2a6b9',
+  native:'208b9d6a707b12015e4f155e7a628b782a25b94b',
+  parent:'e783ec59ec552f70e7fe1f99b7734810302aec56',
+  journal:'9DCF7A44B96AF6213DB2A30B092C5B249E9AA450FBBFBE819936DFA0637C2E1C',
+  revision:12,fence:40,nextFence:41,
+});
+const p=HP60_SUCCESSOR;
+const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_SUCCESSOR_'+code);};
+export const isHp60Successor=d=>d?.release_id===p.transaction||
+  d?.kind==='NATIVE_SUCCESSOR'&&d?.sources?.native?.sha===p.native;
+export function assertHp60Release(d){
+  if(!isHp60Successor(d))return;
+  const t=d.predecessor?.transaction;
+  need(d.release_id===p.transaction&&d.sources?.native?.sha===p.native&&d.kind==='NATIVE_SUCCESSOR'&&d.owner_task_id===p.owner&&
+    d.executor?.adapter==='canonical-krm-native','SCOPE');
+  need(t?.transaction_id===p.predecessor&&t.status==='APPLIED'&&t.fence===p.fence&&t.revision===p.revision&&
+    t.receipt_sha256?.toUpperCase()===p.journal,'PREDECESSOR');
+  need(d.cutover?.mutation_scope?.length===1&&d.cutover.mutation_scope[0]==='NATIVE','MUTATION_SCOPE');
+}
+export function toolingRefForRelease(d){
+  assertHp60Release(d);
+  return isHp60Successor(d)?MAIN_TOOLING_REF:LEGACY_TOOLING_REF;
+}
+export function assertHp60Contract(d,c){
+  if(!isHp60Successor(d))return;
+  assertHp60Release(d);
+  const r=c.rollover,pred=r?.predecessor;
+  need(c.tooling_ref===MAIN_TOOLING_REF,'TOOLING_REF');
+  need(pred?.lease_id===p.lease&&pred.owner_task_id===p.owner&&pred.terminal==='APPLIED'&&
+    pred.transaction_id===p.predecessor&&pred.journal_revision===p.revision&&
+    pred.journal_sha256?.toUpperCase()===p.journal&&pred.release?.native_sha===p.parent,'LEASE_BINDING');
+  need(r.native_mode==='APPLY'&&r.config?.mode==='ADOPT'&&r.evidence_closure==='CURRENT_BASELINE_V1'&&
+    !(pred.web_overlays||[]).length,'RETAINED_BASELINE');
+}

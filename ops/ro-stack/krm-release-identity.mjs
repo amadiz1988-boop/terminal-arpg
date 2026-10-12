@@ -6,6 +6,7 @@ import {webColumn,webColumnRetention,WEB_COLUMN_PATH} from './krm-web-column.mjs
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {validateReleaseData,canonical,fixedExecutorIdentity} from './krm-release-data.mjs';
+import {assertHp60Contract,toolingRefForRelease} from './krm-hp60-successor.mjs';
 import { createHash } from 'node:crypto';
 
 // Tooling authority is independent of the immutable player Web candidate.
@@ -176,6 +177,7 @@ function sealValidatorIdentity() {
 export function loadKrmSealBinding(inputs) {return bindKrmSealInputs(inputs,readKrmSealInput);}
 function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner},reader) {
   const contract=reader(contractFile,contractSha256),release=validateReleaseData(reader(releaseFile,releaseSha256));
+  assertHp60Contract(release,contract);
   ensure(Object.keys(contract).every(k=>Object.keys(KRM).includes(k)||['binding','native_build_reuse'].includes(k)),'CONTRACT_FIELDS');
   ensure(contract.schema_version===1 && contract.mode===KRM.mode && release.kind==='NATIVE_SUCCESSOR','CONTRACT_KIND');
   ensure(typeof owner==='string' && owner===contract.owner && owner===release.owner_task_id,'OWNER');
@@ -257,7 +259,7 @@ export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,ro
 export function assertKrmSealExecutor(binding,toolingRoot) {
   ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
   const git=(...args)=>{const r=spawnSync('git',args,{cwd:toolingRoot,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:2**20});ensure(r.status===0,'EXECUTOR_SOURCE_UNAVAILABLE');return r.stdout.trim();};
-  const ref='refs/heads/codex/canonical-deployment-tooling-v2',sha=binding.release.cutover?.executor_exact_sha;
+  const ref=toolingRefForRelease(binding.release),sha=binding.release.cutover?.executor_exact_sha;
   ensure(binding.contract.tooling_ref===ref && /^[a-f0-9]{40}$/i.test(sha||'') && git('rev-parse','HEAD')===sha &&
     !git('status','--porcelain=v1','--untracked-files=all') && git('remote','get-url','origin')===binding.release.sources.web.repository &&
     fixedExecutorIdentity(toolingRoot).sha256===binding.release.executor.sha256,'EXECUTOR_IDENTITY');
