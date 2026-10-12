@@ -1,3 +1,13 @@
+## 2026-10-12 21:38:01 +08:00 | 完成
+- Linear 任務：G8L-158
+- 做了什麼：完成方案 B：211 筆 git mv 到 private-assets/local-ingest/，18 筆 runtime 原路徑暫留並標記 G8L-161；更新精確 LFS、素材及寵物 manifest、README、部署選取 guard 與測試，PR #15 說明已更新。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，299e244bfa75726b41e56d976405a93226b2db36；一般 merge origin/main 為 c2244deb573cc521edfe1f83b7f2c311fa86bbb0。本筆於指定 W detached origin/control-log 僅提交 CONTROL_LOG.md。
+- 推送結果：成功，origin feat HEAD 已核對等於上述 SHA；本筆 control-log 的獨立 SHA 及推送結果於對話回報。
+- 有沒有部署：沒有；沒有合併 PR、推 main、rebase、force push、改 config.toml、新增或移除 worktree，未操作主專案工作目錄。
+- 測試結果：npm test 133/133（8 檔，新隔離測試 19/19）、structure-budget 10/10、LFS fsck OK、229/229 payload 與 staged blob/pointer hash、18/18 引用、28/28 manifest 連結、UI theme 回歸 5/5 通過。額外 Web full-manifest 缺 pwsh 未進入測試；Native promotion 前 47 項通過後，既有測試 :102 的 PowerShell 污染環境預期 exit 7、本機 exit 0，完整套件未 PASS，未改該測試或 launcher。
+- 下一步打算做什麼：PR #15 維持開啟供核收；18 筆素材替換由 G8L-161 接續。切回既有 feat 分支，保留原 4 個 untracked LFS hook helper。
+- 需要使用者決定的事：無，本輪方案 B 已授權；素材授權狀態仍為 unverified。
+
 ## 2026-10-12 21:22:17 +08:00 | DONE DEPLOY-1（本輪結束，正式部署 BLOCKED）
 - Linear 任務：G8L-117、G8L-125、G8L-145；結果同步留言，維持卡片狀態。
 - 做了什麼：完成 START 推送與三卡開工、固定 SHA 驗證、Bullet 排除及 worktree 容量檢查；偵測既有正式交易與指定回滾基線衝突後，依使用者第 4 項立即停止部署，只保存唯讀阻擋證據。沒有正式 precheck／admit／apply／health／acceptance／finalize 操作。
