@@ -1,3 +1,14 @@
+## 2026-10-13 00:22:43 +08:00 | DONE（PR 待中控合併）| G8L-167 CONTROL_LOG model／effort 紀錄
+
+- 成果：AGENTS.md「AI 分工與派工規則」只新增指定的一句，要求 CONTROL_LOG START／Linear START 依命令列或 session 寫明實際 model／effort，並明定 Opus 5.5 與 gpt-6-astra 上限 medium，超過須先告知使用者；其他內容保留。
+- 實際執行：model=gpt-6.1-sol effort=xhigh；依本次 session 01a130e6-6e66-7051-bcf7-56fd902d2aaa 的 turn_context 記錄確認。
+- 任務分支已 push：https://github.com/amadiz1988-boop/terminal-arpg/tree/docs/G8L-167-model-effort-log 。HEAD 7f57a721bf7ca7771557b44761b59d9902d09e7a，遠端 SHA 核對一致；commit 為「G8L-167: START 紀錄須含 model 與 effort」，以 git -c i18n.commitEncoding=utf-8 commit -F 建立，只改 AGENTS.md。
+- PR #22 已開到 main：https://github.com/amadiz1988-boop/terminal-arpg/pull/22 。基準為最新 origin/main 33647b66280087652c093470e0e90d1f134273dd；PR 差異為 1 檔、1 行新增及 1 行刪除。
+- 驗證：AGENTS.md 399 行、UTF-8 無 BOM、移除新增句後與修改前全文相同；worktree storage-budget、structure-budget 全檔／staged、git diff --check 均 PASS。
+- 日誌：START commit 62c78e44edfe0f5880e34968973782aae783961e 只改 docs/control/CONTROL_LOG.md，已推送 origin/control-log；Linear G8L-167 留言 4409edb6-1ffc-436e-9b33-dc3ae7e2885d 全文核對一致。本段 DONE 同樣只改日誌，提交推送後全文同步該任務。
+- 範圍與 review：指定 worktree 完成；主工作目錄檔案未修改，未 force push、未部署／重啟。Git LFS 在新 worktree 自動產生 4 個未追蹤 hook，NO_FIX，保留本機且不納入文件任務提交；本任務沒有未推送的已完成變更。
+- 下一步與待決策：交中控審查 PR、合併及處理任務分支／worktree；本輪不合併。全專案進行中分支數未確認。本段日誌自身的 SHA 與同步結果於提交、推送及留言後回報。
+
 ## 2026-10-13 00:19:54 +08:00 | START | G8L-166 KRM 契約內容移植
 
 - 任務：中控授權工具續作，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，停在一個 PR，不接觸正式機。
