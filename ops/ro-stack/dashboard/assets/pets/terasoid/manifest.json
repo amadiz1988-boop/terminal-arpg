@@ -5,33 +5,33 @@
   "version": 2,
   "generatedAt": "2026-09-12T19:35:02.329475+00:00",
   "sourcePolicy": "User-confirmed legally authorized Stone Age client; source files read-only.",
-  "sourceClient": "C:\\SODASA0627\\SODASA528\\stoneage",
+  "sourceClient": "assets/source-references/stoneage/.",
   "sourceLookup": {
     "nameTable": "lua/file.cf:19",
     "portraitGraphicId": 63694,
     "animationId": 100374,
-    "resourceDirectory": "C:\\SODASA0627\\SODASA528\\stoneage\\path\\pet",
+    "resourceDirectory": "assets/source-references/stoneage/path/pet",
     "palette": "data/pal/Palet_4.sap",
     "paletteStorage": "BGR converted to RGB"
   },
   "sourceFiles": {
-    "C:\\SODASA0627\\SODASA528\\stoneage\\path\\pet\\adrn.bin": {
+    "assets/source-references/stoneage/path/pet/adrn.bin": {
       "bytes": 7904412,
       "sha256": "98f827982bac9f671eeb67daab2d7674edff09b758b4d44a7bd6b66ca7220784"
     },
-    "C:\\SODASA0627\\SODASA528\\stoneage\\path\\pet\\real.bin": {
+    "assets/source-references/stoneage/path/pet/real.bin": {
       "bytes": 381170444,
       "sha256": "38142bb2c0c32f7a008af47601c3bc99b26732116b295ec13e1f650fa44ed062"
     },
-    "C:\\SODASA0627\\SODASA528\\stoneage\\path\\pet\\spradrn.bin": {
+    "assets/source-references/stoneage/path/pet/spradrn.bin": {
       "bytes": 4020,
       "sha256": "ad2b8061d80130ae06f9cb2f452eae3c75445a6df86a54c34ae538b9a0558206"
     },
-    "C:\\SODASA0627\\SODASA528\\stoneage\\path\\pet\\spr.bin": {
+    "assets/source-references/stoneage/path/pet/spr.bin": {
       "bytes": 1975648,
       "sha256": "b7393c53bdb5122da40c687345fcec459680562807f5eea5999d211615a72a4c"
     },
-    "C:\\SODASA0627\\SODASA528\\stoneage\\data\\pal\\Palet_4.sap": {
+    "assets/source-references/stoneage/data/pal/Palet_4.sap": {
       "bytes": 708,
       "sha256": "9a995ac1d9641eda9d1305d3f6a5ffc2783ee87a3c4f557d9808b89ed5ed0251"
     }
@@ -335,5 +335,42 @@
     "happy": "source action 0 expressive frames sampled to eight companion frames"
   },
   "transparency": "RLE background runs converted to alpha 0",
-  "sourceModified": false
+  "sourceModified": false,
+  "sourceReferences": [
+    {
+      "pointer": "/sourceClient",
+      "path": "assets/source-references/stoneage/.",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceLookup/resourceDirectory",
+      "path": "assets/source-references/stoneage/path/pet",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceFiles/@key",
+      "path": "assets/source-references/stoneage/path/pet/adrn.bin",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceFiles/@key",
+      "path": "assets/source-references/stoneage/path/pet/real.bin",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceFiles/@key",
+      "path": "assets/source-references/stoneage/path/pet/spradrn.bin",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceFiles/@key",
+      "path": "assets/source-references/stoneage/path/pet/spr.bin",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/sourceFiles/@key",
+      "path": "assets/source-references/stoneage/data/pal/Palet_4.sap",
+      "status": "external-not-ingested"
+    }
+  ]
 }

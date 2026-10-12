@@ -10,7 +10,7 @@
       "file": "01.jpg",
       "role": "front-left and back-left authored silhouettes",
       "usedInFinalPixels": true,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\01.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/01.jpg",
       "format": "jpeg",
       "width": 735,
       "height": 521,
@@ -21,7 +21,7 @@
       "file": "05.jpg",
       "role": "turnaround cross-check; omitted because 07 has the same useful angles without page labels",
       "usedInFinalPixels": false,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\05.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/05.jpg",
       "format": "jpeg",
       "width": 735,
       "height": 386,
@@ -32,7 +32,7 @@
       "file": "07.jpg",
       "role": "front, left and back authored silhouettes",
       "usedInFinalPixels": true,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\07.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/07.jpg",
       "format": "jpeg",
       "width": 735,
       "height": 454,
@@ -43,7 +43,7 @@
       "file": "08.jpg",
       "role": "pose and proportion reference",
       "usedInFinalPixels": false,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\08.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/08.jpg",
       "format": "jpeg",
       "width": 735,
       "height": 490,
@@ -54,7 +54,7 @@
       "file": "12.jpg",
       "role": "expression reference for happy timing",
       "usedInFinalPixels": false,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\12.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/12.jpg",
       "format": "jpeg",
       "width": 736,
       "height": 1104,
@@ -65,7 +65,7 @@
       "file": "14.jpg",
       "role": "weight-shift reference for walk and happy motion",
       "usedInFinalPixels": false,
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\14.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/14.jpg",
       "format": "jpeg",
       "width": 735,
       "height": 750,
@@ -98,27 +98,27 @@
       "builder": "scripts/build-grok-bulbasaur-preview.mjs",
       "sourceFiles": [
         {
-          "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+          "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
           "sha256": "856a525c5ce104a19667626171110c40df30ce1a5322a62ea0ea2eb4b18f1cae"
         },
         {
-          "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+          "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
           "sha256": "712e86180b2a7d3e6b95c683f34c2d7475b4416cbe90cd3335e1a6dcb23e4f01"
         },
         {
-          "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+          "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
           "sha256": "1a0b8dd9ca732c69fc568983bfc9565fd7619a2f8c5cefa6180c9e90012f69c5"
         },
         {
-          "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+          "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
           "sha256": "825167954abad90312ca7c9decede50ab732d6030a5a87d1fe3ec6540fceae95"
         },
         {
-          "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+          "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
           "sha256": "d63d01c49dd3fa2b725aed28a3e30e3685bc97baf54ec80b8f2e5e06a682573a"
         }
       ],
-      "selectedSource": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "selectedSource": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
       "auditFile": "tmp/grok-bulbasaur/audit.json",
       "preprocessingSteps": [
         "metadata and alpha audit",
@@ -307,5 +307,67 @@
       "timing": "static hold; source has no animation frames",
       "formalReplacementEligible": false
     }
-  }
+  },
+  "sourceReferences": [
+    {
+      "pointer": "/sources/0/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/01.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/sources/1/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/05.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/sources/2/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/07.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/sources/3/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/08.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/sources/4/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/12.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/sources/5/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/14.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/sourceFiles/0/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/sourceFiles/1/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/sourceFiles/2/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/sourceFiles/3/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/sourceFiles/4/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/generation/grokBuild/selectedSource",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "status": "missing"
+    }
+  ]
 }

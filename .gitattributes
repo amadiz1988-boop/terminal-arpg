@@ -5,3 +5,232 @@ public/ro/data/monster-names-tw.json text eol=lf
 public/ro/client/world-map/positions.json text eol=lf
 public/ro/client/world-map/manifest.json text eol=lf
 .githooks/* text eol=lf
+
+# G8L-158: exact paths only; no extension-wide LFS rules.
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.grok-preview.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/authored-directions.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.grok-preview.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/shadow.png filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/bulbasaur/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/terasoid/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/happy.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/idle.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/pant.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/play.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/run.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sad.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/sleep.webp filter=lfs diff=lfs merge=lfs -text
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/walk.webp filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r2/public/ro/client/effects/bbonline-card-synthesis/assets.json filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r3/public/ro/client/effects/bbonline-card-synthesis/assets.json filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/alb2trea.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/alberta.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/aldebaran.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/amatsu.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/ayothaya.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/brasilis.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/cmd_fild07.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/comodo.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/dewata.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/dicastes01.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/einbech.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/einbroch.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/gef_fild10.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/gonryun.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/harboro1.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/hugel.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/icecastle.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/izlu2dun.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/jor_albe.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/jor_mbase.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/lasagna.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/lighthalzen.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/louyang.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/malangdo.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/malaya.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/mjolnir_02.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/mora.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/moscovia.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/niflheim.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/prt_in.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/prt_mk.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/rachel.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/tra_fild01.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/tra_fild02.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/tra_fild03.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/umbala.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/veins.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/xmas.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r4/public/ro/maps/yuno.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r5/public/ro/client/effects/bbonline-card-synthesis/assets.json filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r6/public/ro/custom/bgm/hioriyitai.mp3 filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r6/public/ro/custom/bgm/homura-the-first-take.mp3 filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r6/public/ro/custom/bgm/let-it-out.mp3 filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/alb2trea.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/alberta.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/aldebaran.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/amatsu.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/ayothaya.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/brasilis.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/cmd_fild07.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/comodo.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/dewata.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/dicastes01.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/einbech.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/einbroch.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/gef_fild10.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/gonryun.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/harboro1.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/hugel.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/icecastle.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/izlu2dun.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/jor_albe.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/jor_mbase.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/lasagna.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/lighthalzen.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/louyang.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/malangdo.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/malaya.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/mjolnir_02.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/mora.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/moscovia.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/niflheim.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/prt_in.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/prt_mk.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/rachel.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/tra_fild01.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/tra_fild02.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/tra_fild03.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/umbala.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/veins.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/xmas.fld2.gz filter=lfs diff=lfs merge=lfs -text
+assets/local-ingest/r7/public/ro/maps/yuno.fld2.gz filter=lfs diff=lfs merge=lfs -text
+
+# G8L-158 text manifests stay UTF-8 with LF.
+ops/ro-stack/dashboard/app-icon/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/bulbasaur/grok-v1/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/bulbasaur/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/bulbasaur/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/charizard/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/charmander/ro-v3/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/charmeleon/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/ivysaur/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/pikachu/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/squirtle/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/terasoid/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/terasoid/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/venusaur/ro-v2/manifest.json text eol=lf
+ops/ro-stack/dashboard/assets/pets/wartortle/ro-v2/manifest.json text eol=lf
+docs/assets/G8L-158_LOCAL_ASSET_MANIFEST.json text eol=lf

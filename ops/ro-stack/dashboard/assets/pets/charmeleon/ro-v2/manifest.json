@@ -1,0 +1,248 @@
+{
+  "id": "charmeleon",
+  "displayName": "火恐龍",
+  "version": "ro-v2",
+  "status": "ro-style-derived",
+  "generatedAt": "2026-10-06T17:43:05+00:00",
+  "builder": "scripts/build-ro-style-pets.py",
+  "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used.",
+  "sources": [
+    {
+      "file": "01.jpg",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/火恐龍/01.jpg",
+      "sha256": "34b348c64a84330c24e57cce4d60aa376729f750c2c8a624c1edd757645790c3",
+      "facing": "right",
+      "crop": [
+        16,
+        13,
+        691,
+        809
+      ],
+      "enclosedBackgroundSeeds": [
+        [
+          287,
+          454
+        ]
+      ],
+      "targetHeight": 58,
+      "maxWidth": 72,
+      "spriteSize": [
+        49,
+        58
+      ],
+      "originalModified": false
+    }
+  ],
+  "emoteSource": {
+    "archive": "assets/source-references/ragnarok-client/data0.grf",
+    "archiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a",
+    "act": "data/sprite/이팩트/emotion.act",
+    "spr": "data/sprite/이팩트/emotion.spr",
+    "actSha256": "cd2a4deec39c522cc10a8c8b2d265b7510f8273f42a7c3c881057caec856aa26",
+    "sprSha256": "157f07c6ba2d9fedb8ebd262f179aee8159da014dc4953cca032fb5be1ba3b52",
+    "actions": {
+      "heart": 3,
+      "note": 2,
+      "anger": 7,
+      "sob": 28,
+      "sweat": 5,
+      "yawn": 44
+    }
+  },
+  "logicalCell": {
+    "width": 96,
+    "height": 96
+  },
+  "pivot": {
+    "x": 48,
+    "y": 92
+  },
+  "directions": [
+    "front",
+    "front-left",
+    "left",
+    "back-left",
+    "back",
+    "back-right",
+    "right",
+    "front-right"
+  ],
+  "directionSources": {
+    "front": "authored 3/4 view",
+    "front-left": "mirrored authored 3/4 view",
+    "left": "mirrored authored 3/4 view",
+    "back-left": "mirrored authored 3/4 view",
+    "back": "substituted with authored 3/4 view (no licensed back view)",
+    "back-right": "mirrored authored 3/4 view",
+    "right": "mirrored authored 3/4 view",
+    "front-right": "mirrored authored 3/4 view"
+  },
+  "runtimeRow": 6,
+  "moods": {
+    "喜": "happy",
+    "怒": "angry",
+    "哀": "sad",
+    "樂": "play"
+  },
+  "animations": {
+    "idle": {
+      "file": "idle.webp",
+      "frames": 6,
+      "frameDelayMs": 150,
+      "durationMs": 900,
+      "playback": "loop",
+      "emote": null
+    },
+    "walk": {
+      "file": "walk.webp",
+      "frames": 8,
+      "frameDelayMs": 100,
+      "durationMs": 800,
+      "playback": "loop",
+      "emote": null
+    },
+    "run": {
+      "file": "run.webp",
+      "frames": 8,
+      "frameDelayMs": 62,
+      "durationMs": 496,
+      "playback": "loop",
+      "emote": null
+    },
+    "happy": {
+      "file": "happy.webp",
+      "frames": 10,
+      "frameDelayMs": 100,
+      "durationMs": 1000,
+      "playback": "once",
+      "emote": {
+        "name": "heart",
+        "roEmotionAct": 3
+      }
+    },
+    "play": {
+      "file": "play.webp",
+      "frames": 12,
+      "frameDelayMs": 90,
+      "durationMs": 1080,
+      "playback": "once",
+      "emote": {
+        "name": "note",
+        "roEmotionAct": 2
+      }
+    },
+    "angry": {
+      "file": "angry.webp",
+      "frames": 10,
+      "frameDelayMs": 80,
+      "durationMs": 800,
+      "playback": "once",
+      "emote": {
+        "name": "anger",
+        "roEmotionAct": 7
+      }
+    },
+    "sad": {
+      "file": "sad.webp",
+      "frames": 10,
+      "frameDelayMs": 140,
+      "durationMs": 1400,
+      "playback": "once",
+      "emote": {
+        "name": "sob",
+        "roEmotionAct": 28
+      }
+    },
+    "pant": {
+      "file": "pant.webp",
+      "frames": 6,
+      "frameDelayMs": 100,
+      "durationMs": 600,
+      "playback": "once",
+      "emote": {
+        "name": "sweat",
+        "roEmotionAct": 5
+      }
+    },
+    "sleep": {
+      "file": "sleep.webp",
+      "frames": 8,
+      "frameDelayMs": 150,
+      "durationMs": 1200,
+      "playback": "hold",
+      "emote": {
+        "name": "yawn",
+        "roEmotionAct": 44
+      }
+    }
+  },
+  "outputs": {
+    "idle": {
+      "width": 576,
+      "height": 768,
+      "sha256": "d29270231810a5545f18d6210c713f9d9faab23c19acafad3b114541c920bb89"
+    },
+    "walk": {
+      "width": 768,
+      "height": 768,
+      "sha256": "5d66bbe1afefadf80ce1780e7e48b7f9eebe117c87aba00fad152a8182c644ea"
+    },
+    "run": {
+      "width": 768,
+      "height": 768,
+      "sha256": "efa235fc63b6e01f7db8dcc7f708e0dd26f25eade6d9de213030a97b0049f9fc"
+    },
+    "happy": {
+      "width": 960,
+      "height": 768,
+      "sha256": "f8f0383d5c720c5bb7e50e00fe568b5a9635f438293806d34f441c91a60cce46"
+    },
+    "play": {
+      "width": 1152,
+      "height": 768,
+      "sha256": "143ca6552b7f971aa5c5f6b081afac07935848e074ecbf8242b775dd057c8efb"
+    },
+    "angry": {
+      "width": 960,
+      "height": 768,
+      "sha256": "d0f1227bae286f85fdf99820fb88642a1b8620d15725733e3b99cbc85f8a94d9"
+    },
+    "sad": {
+      "width": 960,
+      "height": 768,
+      "sha256": "7e1dd334791b8b59596ad1966a52ff10635cf36cb79d02dddef7ea128cb3a23e"
+    },
+    "pant": {
+      "width": 576,
+      "height": 768,
+      "sha256": "bc9a3fafec7aef93271a84da7d3b82ae985b002332686a97b429027fa91caaa8"
+    },
+    "sleep": {
+      "width": 768,
+      "height": 768,
+      "sha256": "30cc7afcc6eaf95678ecfdff9fa7db66b4f046774e37ed6f80e5c48d611ba49d"
+    }
+  },
+  "style": [
+    "RO 3/4 monster scale inside 96px cell",
+    "warm muted palette",
+    "coloured in-line outline",
+    "cartoon line art recoloured to local dark shade",
+    "binary alpha",
+    "nearest-neighbour transforms",
+    "original RO emotion bubbles",
+    "lossless WebP"
+  ],
+  "sourceReferences": [
+    {
+      "pointer": "/sources/0/path",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/火恐龍/01.jpg",
+      "status": "external-not-ingested"
+    },
+    {
+      "pointer": "/emoteSource/archive",
+      "path": "assets/source-references/ragnarok-client/data0.grf",
+      "status": "external-not-ingested"
+    }
+  ]
+}

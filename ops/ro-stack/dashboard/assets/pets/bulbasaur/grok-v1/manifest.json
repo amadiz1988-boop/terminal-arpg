@@ -7,7 +7,7 @@
   "sourcePolicy": "Derived only from user-supplied authorized Grok turnaround files; originals remain read-only.",
   "sourceFiles": [
     {
-      "path": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
       "sha256": "856a525c5ce104a19667626171110c40df30ce1a5322a62ea0ea2eb4b18f1cae",
       "format": "jpeg",
       "width": 1792,
@@ -17,23 +17,23 @@
   ],
   "referenceFiles": [
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
       "sha256": "712e86180b2a7d3e6b95c683f34c2d7475b4416cbe90cd3335e1a6dcb23e4f01"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
       "sha256": "1a0b8dd9ca732c69fc568983bfc9565fd7619a2f8c5cefa6180c9e90012f69c5"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
       "sha256": "825167954abad90312ca7c9decede50ab732d6030a5a87d1fe3ec6540fceae95"
     },
     {
-      "source": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+      "source": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
       "sha256": "d63d01c49dd3fa2b725aed28a3e30e3685bc97baf54ec80b8f2e5e06a682573a"
     }
   ],
-  "selectedSource": "C:\\Users\\Administrator\\Desktop\\御三家\\妙蛙種子\\grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+  "selectedSource": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
   "sourceExtraction": [
     {
       "sourceBounds": {
@@ -3540,5 +3540,37 @@
       "sha256": "704957101c2853e80a471babf4c82992660eaace14c6d36a715f7d48b5257170",
       "bytes": 9286
     }
-  }
+  },
+  "sourceReferences": [
+    {
+      "pointer": "/sourceFiles/0/path",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/0/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-cf7f56a9-8879-4107-98ab-22b08f1a6a55.png",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/1/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-d6b31429-ea90-4830-97e3-f1236b17777a.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/2/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-e85178d0-1236-40e2-8d3f-0a86da1b21e6.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/referenceFiles/3/source",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-eceb2cd7-cb5b-4f54-848d-429082bff475.jpg",
+      "status": "missing"
+    },
+    {
+      "pointer": "/selectedSource",
+      "path": "assets/source-references/user/Desktop/御三家/妙蛙種子/grok-91b7ef52-f5bf-438e-a69b-440f6d171b50.jpg",
+      "status": "missing"
+    }
+  ]
 }
