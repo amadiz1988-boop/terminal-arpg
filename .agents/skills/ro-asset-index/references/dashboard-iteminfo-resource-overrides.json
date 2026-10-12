@@ -1,0 +1,688 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-09-14",
+  "source": "Authorized local Client System/iteminfo_new.lub and data.grf",
+  "method": "ItemID to line-anchored identifiedResourceName, recover exact UTF-8 constant from LUB, then exact normalized GRF item bitmap match",
+  "entries": [
+    {
+      "itemId": 521,
+      "aegisName": "Leaflet_Of_Aloe",
+      "identifiedDisplayName": "蘆薈葉子",
+      "resourceName": "알로에잎사귀",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\알로에잎사귀.bmp"
+    },
+    {
+      "itemId": 607,
+      "aegisName": "Yggdrasilberry",
+      "identifiedDisplayName": "天地樹果",
+      "resourceName": "이그드라실열매",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이그드라실열매.bmp"
+    },
+    {
+      "itemId": 608,
+      "aegisName": "Seed_Of_Yggdrasil",
+      "identifiedDisplayName": "天地樹芽",
+      "resourceName": "이그드라실씨앗",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이그드라실씨앗.bmp"
+    },
+    {
+      "itemId": 617,
+      "aegisName": "Old_Violet_Box",
+      "identifiedDisplayName": "神秘紫箱",
+      "resourceName": "오래된보라상자",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\오래된보라상자.bmp"
+    },
+    {
+      "itemId": 623,
+      "aegisName": "Earthworm_The_Dude",
+      "identifiedDisplayName": "變態蚯蚓",
+      "resourceName": "멋쟁이지렁이",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\멋쟁이지렁이.bmp"
+    },
+    {
+      "itemId": 630,
+      "aegisName": "Dew_Laden_Moss",
+      "identifiedDisplayName": "青苔",
+      "resourceName": "아침이슬이끼",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\아침이슬이끼.bmp"
+    },
+    {
+      "itemId": 643,
+      "aegisName": "Pet_Incubator",
+      "identifiedDisplayName": "攜帶用孵蛋器",
+      "resourceName": "알부화기",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\알부화기.bmp"
+    },
+    {
+      "itemId": 645,
+      "aegisName": "Center_Potion",
+      "identifiedDisplayName": "集中藥水",
+      "resourceName": "집중포션",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\집중포션.bmp"
+    },
+    {
+      "itemId": 686,
+      "aegisName": "Earth_Scroll_1_3",
+      "identifiedDisplayName": "地震術等",
+      "resourceName": "대지의주문서",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\대지의주문서.bmp"
+    },
+    {
+      "itemId": 692,
+      "aegisName": "Wind_Scroll_1_3",
+      "identifiedDisplayName": "雷擊術等",
+      "resourceName": "바람의주문서",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\바람의주문서.bmp"
+    },
+    {
+      "itemId": 694,
+      "aegisName": "Ghost_Scroll_1_3",
+      "identifiedDisplayName": "聖靈召喚等級3",
+      "resourceName": "염의주문서",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\염의주문서.bmp"
+    },
+    {
+      "itemId": 695,
+      "aegisName": "Ghost_Scroll_1_5",
+      "identifiedDisplayName": "聖靈召喚等級5",
+      "resourceName": "염의주문서",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\염의주문서.bmp"
+    },
+    {
+      "itemId": 700,
+      "aegisName": "Cold_Scroll_2_1",
+      "identifiedDisplayName": "冰凍術等",
+      "resourceName": "물의주문서",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\물의주문서.bmp"
+    },
+    {
+      "itemId": 720,
+      "aegisName": "Skyblue_Jewel",
+      "identifiedDisplayName": "天藍寶石",
+      "resourceName": "하늘색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\하늘색보석.bmp"
+    },
+    {
+      "itemId": 721,
+      "aegisName": "Azure_Jewel",
+      "identifiedDisplayName": "綠寶",
+      "resourceName": "초록색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\초록색보석.bmp"
+    },
+    {
+      "itemId": 722,
+      "aegisName": "Scarlet_Jewel",
+      "identifiedDisplayName": "珍珠",
+      "resourceName": "분홍색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\분홍색보석.bmp"
+    },
+    {
+      "itemId": 724,
+      "aegisName": "Cardinal_Jewel_",
+      "identifiedDisplayName": "詛咒紅寶",
+      "resourceName": "진홍색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\진홍색보석.bmp"
+    },
+    {
+      "itemId": 725,
+      "aegisName": "Red_Jewel",
+      "identifiedDisplayName": "大紅寶石",
+      "resourceName": "붉은색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\붉은색보석.bmp"
+    },
+    {
+      "itemId": 727,
+      "aegisName": "White_Jewel",
+      "identifiedDisplayName": "白寶",
+      "resourceName": "하얀색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\하얀색보석.bmp"
+    },
+    {
+      "itemId": 729,
+      "aegisName": "Bluish_Green_Jewel",
+      "identifiedDisplayName": "青綠寶石",
+      "resourceName": "청록색보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\청록색보석.bmp"
+    },
+    {
+      "itemId": 731,
+      "aegisName": "Crystal_Jewel_",
+      "identifiedDisplayName": "2克拉鑽石",
+      "resourceName": "투명한보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\투명한보석.bmp"
+    },
+    {
+      "itemId": 732,
+      "aegisName": "Crystal_Jewel__",
+      "identifiedDisplayName": "3克拉鑽石",
+      "resourceName": "투명한보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\투명한보석.bmp"
+    },
+    {
+      "itemId": 733,
+      "aegisName": "Crystal_Jewel___",
+      "identifiedDisplayName": "受損的鑽",
+      "resourceName": "투명한보석",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\투명한보석.bmp"
+    },
+    {
+      "itemId": 736,
+      "aegisName": "White_Platter",
+      "identifiedDisplayName": "白色盤子",
+      "resourceName": "하얀접시",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\하얀접시.bmp"
+    },
+    {
+      "itemId": 737,
+      "aegisName": "Black_Ladle",
+      "identifiedDisplayName": "黑色杓子",
+      "resourceName": "검은국자",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\검은국자.bmp"
+    },
+    {
+      "itemId": 902,
+      "aegisName": "Tree_Root",
+      "identifiedDisplayName": "樹根",
+      "resourceName": "나무뿌리",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\나무뿌리.bmp"
+    },
+    {
+      "itemId": 907,
+      "aegisName": "Resin",
+      "identifiedDisplayName": "枯木",
+      "resourceName": "고목나무진",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\고목나무진.bmp"
+    },
+    {
+      "itemId": 908,
+      "aegisName": "Spawn",
+      "identifiedDisplayName": "青蛙",
+      "resourceName": "개구리알",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\개구리알.bmp"
+    },
+    {
+      "itemId": 928,
+      "aegisName": "Insect_Feeler",
+      "identifiedDisplayName": "昆蟲觸角",
+      "resourceName": "벌레더듬이",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\벌레더듬이.bmp"
+    },
+    {
+      "itemId": 934,
+      "aegisName": "Mementos",
+      "identifiedDisplayName": "亡者遺",
+      "resourceName": "사자의유품",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\사자의유품.bmp"
+    },
+    {
+      "itemId": 936,
+      "aegisName": "Scales_Shell",
+      "identifiedDisplayName": "鱗片皮膚",
+      "resourceName": "비늘피부",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\비늘피부.bmp"
+    },
+    {
+      "itemId": 941,
+      "aegisName": "Nose_Ring",
+      "identifiedDisplayName": "牛鼻",
+      "resourceName": "쇠고랑",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\쇠고랑.bmp"
+    },
+    {
+      "itemId": 945,
+      "aegisName": "Raccoon_Leaf",
+      "identifiedDisplayName": "變身葉子",
+      "resourceName": "너구리나뭇잎",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\너구리나뭇잎.bmp"
+    },
+    {
+      "itemId": 946,
+      "aegisName": "Snail's_Shell",
+      "identifiedDisplayName": "蝸牛",
+      "resourceName": "달팽이껍질",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\달팽이껍질.bmp"
+    },
+    {
+      "itemId": 952,
+      "aegisName": "Cactus_Needle",
+      "identifiedDisplayName": "仙人掌刺",
+      "resourceName": "선인장침",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\선인장침.bmp"
+    },
+    {
+      "itemId": 955,
+      "aegisName": "Worm_Peelings",
+      "identifiedDisplayName": "昆蟲外殼",
+      "resourceName": "벌레껍질",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\벌레껍질.bmp"
+    },
+    {
+      "itemId": 957,
+      "aegisName": "Decayed_Nail",
+      "identifiedDisplayName": "亡者指",
+      "resourceName": "망자의손톱",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\망자의손톱.bmp"
+    },
+    {
+      "itemId": 958,
+      "aegisName": "Horrendous_Mouth",
+      "identifiedDisplayName": "亡者牙",
+      "resourceName": "망자의이빨",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\망자의이빨.bmp"
+    },
+    {
+      "itemId": 993,
+      "aegisName": "Yellow_Live",
+      "identifiedDisplayName": "地靈礦石",
+      "resourceName": "윈드오브버듀어",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\윈드오브버듀어.bmp"
+    },
+    {
+      "itemId": 1028,
+      "aegisName": "Wild_Boar's_Mane",
+      "identifiedDisplayName": "野豬",
+      "resourceName": "맷돼지의갈기털",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\맷돼지의갈기털.bmp"
+    },
+    {
+      "itemId": 1066,
+      "aegisName": "Tree_Of_Archer_1",
+      "identifiedDisplayName": "天地樹枝",
+      "resourceName": "궁수전직나무",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\궁수전직나무.bmp"
+    },
+    {
+      "itemId": 1067,
+      "aegisName": "Tree_Of_Archer_2",
+      "identifiedDisplayName": "智慧樹枝",
+      "resourceName": "궁수전직나무",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\궁수전직나무.bmp"
+    },
+    {
+      "itemId": 1068,
+      "aegisName": "Tree_Of_Archer_3",
+      "identifiedDisplayName": "世界樹枝",
+      "resourceName": "궁수전직나무",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\궁수전직나무.bmp"
+    },
+    {
+      "itemId": 1256,
+      "aegisName": "Katar_Of_Cold_Icicle",
+      "identifiedDisplayName": "冰靈拳刃",
+      "resourceName": "물의카타르",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\물의카타르.bmp"
+    },
+    {
+      "itemId": 1967,
+      "aegisName": "Whip_Of_Earth",
+      "identifiedDisplayName": "大地鞭子",
+      "resourceName": "땅의채찍",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\땅의채찍.bmp"
+    },
+    {
+      "itemId": 1971,
+      "aegisName": "Electric_Wire",
+      "identifiedDisplayName": "電線",
+      "resourceName": "바람의채찍",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\바람의채찍.bmp"
+    },
+    {
+      "itemId": 2305,
+      "aegisName": "Adventure_Suit",
+      "identifiedDisplayName": "冒險",
+      "resourceName": "어드밴쳐슈츠",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\어드밴쳐슈츠.bmp"
+    },
+    {
+      "itemId": 2306,
+      "aegisName": "Adventurere's_Suit_",
+      "identifiedDisplayName": "冒險",
+      "resourceName": "어드밴쳐슈츠",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\어드밴쳐슈츠.bmp"
+    },
+    {
+      "itemId": 4017,
+      "aegisName": "Savage_Babe_Card",
+      "identifiedDisplayName": "小野豬卡",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4023,
+      "aegisName": "Desert_Wolf_Babe_Card",
+      "identifiedDisplayName": "沙漠幼狼卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4048,
+      "aegisName": "Poison_Spore_Card",
+      "identifiedDisplayName": "毒魔菇卡",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4078,
+      "aegisName": "Savage_Card",
+      "identifiedDisplayName": "野豬卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4086,
+      "aegisName": "Soldier_Skeleton_Card",
+      "identifiedDisplayName": "邪骸士兵卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4094,
+      "aegisName": "Archer_Skeleton_Card",
+      "identifiedDisplayName": "邪骸弓箭手卡",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4126,
+      "aegisName": "Minorous_Card",
+      "identifiedDisplayName": "米洛斯卡",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4521,
+      "aegisName": "Sedora_Card",
+      "identifiedDisplayName": "賽杜拉卡",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4522,
+      "aegisName": "Sropho_Card",
+      "identifiedDisplayName": "深海電鰻卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4523,
+      "aegisName": "Pot_Dofle_Card",
+      "identifiedDisplayName": "醬缸章魚卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 4524,
+      "aegisName": "King_Dramoh_Card",
+      "identifiedDisplayName": "大腳龍蝦卡片",
+      "resourceName": "이름없는카드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\이름없는카드.bmp"
+    },
+    {
+      "itemId": 5014,
+      "aegisName": "Fin_Helm",
+      "identifiedDisplayName": "劍士頭盔",
+      "resourceName": "핀헬름",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\핀헬름.bmp"
+    },
+    {
+      "itemId": 7033,
+      "aegisName": "Poison_Spore",
+      "identifiedDisplayName": "毒魔菇芽",
+      "resourceName": "버섯포자",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\버섯포자.bmp"
+    },
+    {
+      "itemId": 7041,
+      "aegisName": "Fine_Grit",
+      "identifiedDisplayName": "黃晶沙的一",
+      "resourceName": "별의조각",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\별의조각.bmp"
+    },
+    {
+      "itemId": 7068,
+      "aegisName": "Burn_Tree",
+      "identifiedDisplayName": "燃燒一半的木材",
+      "resourceName": "타다만장작",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\타다만장작.bmp"
+    },
+    {
+      "itemId": 7798,
+      "aegisName": "Dark_Debris",
+      "identifiedDisplayName": "黑暗之碎",
+      "resourceName": "굳어버린용암",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\굳어버린용암.bmp"
+    },
+    {
+      "itemId": 7799,
+      "aegisName": "Dark_Crystal",
+      "identifiedDisplayName": "黑暗之結晶體",
+      "resourceName": "마력석_검정",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\마력석_검정.bmp"
+    },
+    {
+      "itemId": 10003,
+      "aegisName": "Transparent_Headgear",
+      "identifiedDisplayName": "潛水頭盔",
+      "resourceName": "투명머리보호대",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\투명머리보호대.bmp"
+    },
+    {
+      "itemId": 12679,
+      "aegisName": "Sg_White_Potion_Box",
+      "identifiedDisplayName": "城戰白色藥水",
+      "resourceName": "응급처치상자",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\응급처치상자.bmp"
+    },
+    {
+      "itemId": 12735,
+      "aegisName": "Runstone_Ancient",
+      "identifiedDisplayName": "古代盧恩原石",
+      "resourceName": "룬의원석_고대",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\룬의원석_고대.bmp"
+    },
+    {
+      "itemId": 16040,
+      "aegisName": "Scarlet_Mace",
+      "identifiedDisplayName": "緋紅色鐵",
+      "resourceName": "진홍의메이스",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\진홍의메이스.bmp"
+    },
+    {
+      "itemId": 21001,
+      "aegisName": "Velum_Claymore",
+      "identifiedDisplayName": "戰神十字巨劍",
+      "resourceName": "크라스나야",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\크라스나야.bmp"
+    },
+    {
+      "itemId": 22508,
+      "aegisName": "Para_Team_Mark_",
+      "identifiedDisplayName": "伊甸園徽",
+      "resourceName": "아홉세계의권위",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\아홉세계의권위.bmp"
+    },
+    {
+      "itemId": 28705,
+      "aegisName": "Scarlet_Dagger",
+      "identifiedDisplayName": "緋紅色大駒短",
+      "resourceName": "진홍의대거",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\진홍의대거.bmp"
+    },
+    {
+      "itemId": 1192,
+      "aegisName": "P_Slayer1",
+      "identifiedDisplayName": "P.雙手劍Ⅰ",
+      "resourceName": "브로드소드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\브로드소드.bmp"
+    },
+    {
+      "itemId": 1193,
+      "aegisName": "P_Slayer2",
+      "identifiedDisplayName": "P.雙手劍 Ⅱ",
+      "resourceName": "카츠발게르",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\카츠발게르.bmp"
+    },
+    {
+      "itemId": 1197,
+      "aegisName": "P_Slayer3",
+      "identifiedDisplayName": "P.雙手劍Ⅲ",
+      "resourceName": "크레이모어",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\크레이모어.bmp"
+    },
+    {
+      "itemId": 2457,
+      "aegisName": "Para_Team_Boots2",
+      "identifiedDisplayName": "伊甸園短靴 Ⅱ",
+      "resourceName": "비다르의부츠",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\비다르의부츠.bmp"
+    },
+    {
+      "itemId": 2458,
+      "aegisName": "Para_Team_Boots3",
+      "identifiedDisplayName": "伊甸園短靴 Ⅲ",
+      "resourceName": "비다르의부츠",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\비다르의부츠.bmp"
+    },
+    {
+      "itemId": 13423,
+      "aegisName": "P_Sabre1",
+      "identifiedDisplayName": "P.騎兵劍Ⅰ",
+      "resourceName": "스타블레이드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\스타블레이드.bmp"
+    },
+    {
+      "itemId": 13424,
+      "aegisName": "P_Sabre2",
+      "identifiedDisplayName": "P.騎兵劍Ⅱ",
+      "resourceName": "레이피어",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\레이피어.bmp"
+    },
+    {
+      "itemId": 13434,
+      "aegisName": "P_Saber3",
+      "identifiedDisplayName": "P.騎兵劍Ⅲ",
+      "resourceName": "블레이드",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\블레이드.bmp"
+    },
+    {
+      "itemId": 15010,
+      "aegisName": "Para_Team_Uniform2",
+      "identifiedDisplayName": "伊甸園制服Ⅱ",
+      "resourceName": "은혜의성의",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\은혜의성의.bmp"
+    },
+    {
+      "itemId": 15011,
+      "aegisName": "Para_Team_Uniform3",
+      "identifiedDisplayName": "伊甸園制服 Ⅲ",
+      "resourceName": "은혜의성의",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\은혜의성의.bmp"
+    },
+    {
+      "itemId": 656,
+      "aegisName": "Awakening_Potion",
+      "identifiedDisplayName": "覺醒藥水",
+      "resourceName": "각성포션",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\각성포션.bmp"
+    },
+    {
+      "itemId": 940,
+      "aegisName": "Grasshopper's_Leg",
+      "identifiedDisplayName": "蝗蟲後腿",
+      "resourceName": "메뚜기뒷다리",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\메뚜기뒷다리.bmp"
+    },
+    {
+      "itemId": 1069,
+      "aegisName": "Mushroom_Of_Thief_1",
+      "identifiedDisplayName": "毒香菇",
+      "resourceName": "도둑전직버섯",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\도둑전직버섯.bmp"
+    },
+    {
+      "itemId": 1070,
+      "aegisName": "Mushroom_Of_Thief_2",
+      "identifiedDisplayName": "惡臭香菇",
+      "resourceName": "도둑전직버섯",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\도둑전직버섯.bmp"
+    },
+    {
+      "itemId": 1243,
+      "aegisName": "Novice_Knife",
+      "identifiedDisplayName": "初心者專用笨拙短劍",
+      "resourceName": "망고슈",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\망고슈.bmp"
+    },
+    {
+      "itemId": 1747,
+      "aegisName": "P_Bow1",
+      "identifiedDisplayName": "P.弓Ⅰ",
+      "resourceName": "도둑의활",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\도둑의활.bmp"
+    },
+    {
+      "itemId": 6593,
+      "aegisName": "Cryptura_Hair_Coupon",
+      "identifiedDisplayName": "克里圖拉美髮券",
+      "resourceName": "퀴즈참가권",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\퀴즈참가권.bmp"
+    },
+    {
+      "itemId": 12325,
+      "aegisName": "N_Magnifier",
+      "identifiedDisplayName": "新手專用放大鏡",
+      "resourceName": "돋보기",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\돋보기.bmp"
+    },
+    {
+      "itemId": 13041,
+      "aegisName": "N_Main_Gauche",
+      "identifiedDisplayName": "新手專用笨拙短劍",
+      "resourceName": "망고슈",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\망고슈.bmp"
+    },
+    {
+      "itemId": 22542,
+      "aegisName": "Center_Potion_B",
+      "identifiedDisplayName": "集中藥水",
+      "resourceName": "집중포션",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\집중포션.bmp"
+    },
+    {
+      "itemId": 11518,
+      "aegisName": "N_Blue_Potion",
+      "identifiedDisplayName": "新手用藍色藥水",
+      "resourceName": "파란포션",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\파란포션.bmp",
+      "mappingType": "rathena-equivalent",
+      "sourceItemId": 505
+    },
+    {
+      "itemId": 11614,
+      "aegisName": "Fresh_Milk",
+      "identifiedDisplayName": "新鮮牛奶",
+      "resourceName": "우유",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\우유.bmp",
+      "mappingType": "rathena-equivalent",
+      "sourceItemId": 519
+    },
+    {
+      "itemId": 11615,
+      "aegisName": "Sweet_Potato_",
+      "identifiedDisplayName": "地瓜",
+      "resourceName": "고구마",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\고구마.bmp",
+      "mappingType": "rathena-equivalent",
+      "sourceItemId": 516
+    },
+    {
+      "itemId": 23488,
+      "aegisName": "Firstaid_Box_25",
+      "identifiedDisplayName": "急救箱（25）",
+      "resourceName": "응급처치상자",
+      "source": "data.grf:data\\texture\\유저인터페이스\\item\\응급처치상자.bmp",
+      "mappingType": "rathena-equivalent",
+      "sourceItemId": 23484
+    }
+  ]
+}

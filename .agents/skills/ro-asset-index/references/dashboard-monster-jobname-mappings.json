@@ -1,0 +1,768 @@
+{
+  "schemaVersion": 1,
+  "source": "Authorized Client data.grf:data/luafiles514/lua files/datainfo/jobname.lub (jobname-1962360501.lua)",
+  "entries": [
+    {
+      "mobId": 1001,
+      "aegisName": "SCORPION",
+      "resourceName": "Scorpion",
+      "clientMappingLine": 488
+    },
+    {
+      "mobId": 1002,
+      "aegisName": "PORING",
+      "resourceName": "Poring",
+      "clientMappingLine": 489
+    },
+    {
+      "mobId": 1004,
+      "aegisName": "HORNET",
+      "resourceName": "Hornet",
+      "clientMappingLine": 491
+    },
+    {
+      "mobId": 1005,
+      "aegisName": "FARMILIAR",
+      "resourceName": "Farmiliar",
+      "clientMappingLine": 492
+    },
+    {
+      "mobId": 1007,
+      "aegisName": "FABRE",
+      "resourceName": "Fabre",
+      "clientMappingLine": 494
+    },
+    {
+      "mobId": 1008,
+      "aegisName": "PUPA",
+      "resourceName": "Pupa",
+      "clientMappingLine": 495
+    },
+    {
+      "mobId": 1009,
+      "aegisName": "CONDOR",
+      "resourceName": "Condor",
+      "clientMappingLine": 496
+    },
+    {
+      "mobId": 1010,
+      "aegisName": "WILOW",
+      "resourceName": "Wilow",
+      "clientMappingLine": 497
+    },
+    {
+      "mobId": 1011,
+      "aegisName": "CHONCHON",
+      "resourceName": "Chocho",
+      "clientMappingLine": 498
+    },
+    {
+      "mobId": 1012,
+      "aegisName": "RODA_FROG",
+      "resourceName": "Roda_frog",
+      "clientMappingLine": 499
+    },
+    {
+      "mobId": 1015,
+      "aegisName": "ZOMBIE",
+      "resourceName": "Zombie",
+      "clientMappingLine": 502
+    },
+    {
+      "mobId": 1016,
+      "aegisName": "ARCHER_SKELETON",
+      "resourceName": "Skel_archer",
+      "clientMappingLine": 503
+    },
+    {
+      "mobId": 1018,
+      "aegisName": "CREAMY",
+      "resourceName": "Creamy",
+      "clientMappingLine": 505
+    },
+    {
+      "mobId": 1019,
+      "aegisName": "PECOPECO",
+      "resourceName": "Pecopeco",
+      "clientMappingLine": 506
+    },
+    {
+      "mobId": 1020,
+      "aegisName": "MANDRAGORA",
+      "resourceName": "Mandragora",
+      "clientMappingLine": 507
+    },
+    {
+      "mobId": 1026,
+      "aegisName": "MUNAK",
+      "resourceName": "Munak",
+      "clientMappingLine": 513
+    },
+    {
+      "mobId": 1028,
+      "aegisName": "SOLDIER_SKELETON",
+      "resourceName": "Skel_soldier",
+      "clientMappingLine": 515
+    },
+    {
+      "mobId": 1029,
+      "aegisName": "ISIS",
+      "resourceName": "Isis",
+      "clientMappingLine": 516
+    },
+    {
+      "mobId": 1031,
+      "aegisName": "POPORING",
+      "resourceName": "Poporing",
+      "clientMappingLine": 518
+    },
+    {
+      "mobId": 1032,
+      "aegisName": "VERIT",
+      "resourceName": "Vorit",
+      "clientMappingLine": 519
+    },
+    {
+      "mobId": 1041,
+      "aegisName": "MUMMY",
+      "resourceName": "Mummy",
+      "clientMappingLine": 528
+    },
+    {
+      "mobId": 1044,
+      "aegisName": "OBEAUNE",
+      "resourceName": "Obeaune",
+      "clientMappingLine": 531
+    },
+    {
+      "mobId": 1045,
+      "aegisName": "MARC",
+      "resourceName": "Marc",
+      "clientMappingLine": 532
+    },
+    {
+      "mobId": 1047,
+      "aegisName": "PECOPECO_EGG",
+      "resourceName": "Peco_egg",
+      "clientMappingLine": 534
+    },
+    {
+      "mobId": 1048,
+      "aegisName": "THIEF_BUG_EGG",
+      "resourceName": "Thief_bug_egg",
+      "clientMappingLine": 535
+    },
+    {
+      "mobId": 1051,
+      "aegisName": "THIEF_BUG",
+      "resourceName": "Thief_bug_larva",
+      "clientMappingLine": 538
+    },
+    {
+      "mobId": 1055,
+      "aegisName": "MUKA",
+      "resourceName": "Muka",
+      "clientMappingLine": 542
+    },
+    {
+      "mobId": 1056,
+      "aegisName": "SMOKIE",
+      "resourceName": "Smokie",
+      "clientMappingLine": 543
+    },
+    {
+      "mobId": 1063,
+      "aegisName": "LUNATIC",
+      "resourceName": "Lunatic",
+      "clientMappingLine": 550
+    },
+    {
+      "mobId": 1065,
+      "aegisName": "STROUF",
+      "resourceName": "STROUF",
+      "clientMappingLine": 552
+    },
+    {
+      "mobId": 1066,
+      "aegisName": "VADON",
+      "resourceName": "VADON",
+      "clientMappingLine": 553
+    },
+    {
+      "mobId": 1067,
+      "aegisName": "CORNUTUS",
+      "resourceName": "CORNUTUS",
+      "clientMappingLine": 554
+    },
+    {
+      "mobId": 1068,
+      "aegisName": "HYDRA",
+      "resourceName": "HYDRA",
+      "clientMappingLine": 555
+    },
+    {
+      "mobId": 1069,
+      "aegisName": "SWORD_FISH",
+      "resourceName": "SWORD_FISH",
+      "clientMappingLine": 556
+    },
+    {
+      "mobId": 1070,
+      "aegisName": "KUKRE",
+      "resourceName": "KUKRE",
+      "clientMappingLine": 557
+    },
+    {
+      "mobId": 1076,
+      "aegisName": "SKELETON",
+      "resourceName": "SKELETON",
+      "clientMappingLine": 563
+    },
+    {
+      "mobId": 1077,
+      "aegisName": "POISON_SPORE",
+      "resourceName": "POISON_SPORE",
+      "clientMappingLine": 564
+    },
+    {
+      "mobId": 1078,
+      "aegisName": "RED_PLANT",
+      "resourceName": "RED_PLANT",
+      "clientMappingLine": 565
+    },
+    {
+      "mobId": 1079,
+      "aegisName": "BLUE_PLANT",
+      "resourceName": "BLUE_PLANT",
+      "clientMappingLine": 566
+    },
+    {
+      "mobId": 1080,
+      "aegisName": "GREEN_PLANT",
+      "resourceName": "GREEN_PLANT",
+      "clientMappingLine": 567
+    },
+    {
+      "mobId": 1081,
+      "aegisName": "YELLOW_PLANT",
+      "resourceName": "YELLOW_PLANT",
+      "clientMappingLine": 568
+    },
+    {
+      "mobId": 1082,
+      "aegisName": "WHITE_PLANT",
+      "resourceName": "WHITE_PLANT",
+      "clientMappingLine": 569
+    },
+    {
+      "mobId": 1083,
+      "aegisName": "SHINING_PLANT",
+      "resourceName": "SHINING_PLANT",
+      "clientMappingLine": 570
+    },
+    {
+      "mobId": 1084,
+      "aegisName": "BLACK_MUSHROOM",
+      "resourceName": "BLACK_MUSHROOM",
+      "clientMappingLine": 571
+    },
+    {
+      "mobId": 1085,
+      "aegisName": "RED_MUSHROOM",
+      "resourceName": "RED_MUSHROOM",
+      "clientMappingLine": 572
+    },
+    {
+      "mobId": 1090,
+      "aegisName": "MASTERING",
+      "resourceName": "MASTERING",
+      "clientMappingLine": 577
+    },
+    {
+      "mobId": 1094,
+      "aegisName": "AMBERNITE",
+      "resourceName": "AMBERNITE",
+      "clientMappingLine": 581
+    },
+    {
+      "mobId": 1096,
+      "aegisName": "ANGELING",
+      "resourceName": "ANGELING",
+      "clientMappingLine": 583
+    },
+    {
+      "mobId": 1107,
+      "aegisName": "DESERT_WOLF_B",
+      "resourceName": "DESERT_WOLF_B",
+      "clientMappingLine": 594
+    },
+    {
+      "mobId": 1108,
+      "aegisName": "DEVIACE",
+      "resourceName": "DEVIACE",
+      "clientMappingLine": 595
+    },
+    {
+      "mobId": 1110,
+      "aegisName": "DOKEBI",
+      "resourceName": "DOKEBI",
+      "clientMappingLine": 597
+    },
+    {
+      "mobId": 1111,
+      "aegisName": "DRAINLIAR",
+      "resourceName": "DRAINLIAR",
+      "clientMappingLine": 598
+    },
+    {
+      "mobId": 1113,
+      "aegisName": "DROPS",
+      "resourceName": "DROPS",
+      "clientMappingLine": 600
+    },
+    {
+      "mobId": 1116,
+      "aegisName": "EGGYRA",
+      "resourceName": "EGGYRA",
+      "clientMappingLine": 603
+    },
+    {
+      "mobId": 1118,
+      "aegisName": "FLORA",
+      "resourceName": "FLORA",
+      "clientMappingLine": 605
+    },
+    {
+      "mobId": 1120,
+      "aegisName": "GHOSTRING",
+      "resourceName": "GHOSTRING",
+      "clientMappingLine": 607
+    },
+    {
+      "mobId": 1129,
+      "aegisName": "HORONG",
+      "resourceName": "HORONG",
+      "clientMappingLine": 616
+    },
+    {
+      "mobId": 1141,
+      "aegisName": "MARINA",
+      "resourceName": "MARINA",
+      "clientMappingLine": 628
+    },
+    {
+      "mobId": 1142,
+      "aegisName": "MARINE_SPHERE",
+      "resourceName": "MARINE_SPHERE",
+      "clientMappingLine": 629
+    },
+    {
+      "mobId": 1144,
+      "aegisName": "MARSE",
+      "resourceName": "MARSE",
+      "clientMappingLine": 631
+    },
+    {
+      "mobId": 1146,
+      "aegisName": "MATYR",
+      "resourceName": "MATYR",
+      "clientMappingLine": 633
+    },
+    {
+      "mobId": 1149,
+      "aegisName": "MINOROUS",
+      "resourceName": "MINOROUS",
+      "clientMappingLine": 636
+    },
+    {
+      "mobId": 1158,
+      "aegisName": "PHEN",
+      "resourceName": "PHEN",
+      "clientMappingLine": 645
+    },
+    {
+      "mobId": 1161,
+      "aegisName": "PLANKTON",
+      "resourceName": "PLANKTON",
+      "clientMappingLine": 648
+    },
+    {
+      "mobId": 1166,
+      "aegisName": "SAVAGE",
+      "resourceName": "SAVAGE",
+      "clientMappingLine": 653
+    },
+    {
+      "mobId": 1167,
+      "aegisName": "SAVAGE_BABE",
+      "resourceName": "SAVAGE_BABE",
+      "clientMappingLine": 654
+    },
+    {
+      "mobId": 1170,
+      "aegisName": "SOHEE",
+      "resourceName": "SOHEE",
+      "clientMappingLine": 657
+    },
+    {
+      "mobId": 1180,
+      "aegisName": "NINE_TAIL",
+      "resourceName": "NINE_TAIL",
+      "clientMappingLine": 667
+    },
+    {
+      "mobId": 1185,
+      "aegisName": "WHISPER_",
+      "resourceName": "WHISPER",
+      "clientMappingLine": 672
+    },
+    {
+      "mobId": 1186,
+      "aegisName": "WHISPER_BOSS",
+      "resourceName": "WHISPER_BOSS",
+      "clientMappingLine": 673
+    },
+    {
+      "mobId": 1188,
+      "aegisName": "BON_GUN",
+      "resourceName": "BON_GUN",
+      "clientMappingLine": 675
+    },
+    {
+      "mobId": 1191,
+      "aegisName": "MIMIC",
+      "resourceName": "MIMIC",
+      "clientMappingLine": 678
+    },
+    {
+      "mobId": 1194,
+      "aegisName": "ARCLOUSE",
+      "resourceName": "ARCLOUSE",
+      "clientMappingLine": 681
+    },
+    {
+      "mobId": 1242,
+      "aegisName": "MARIN",
+      "resourceName": "MARIN",
+      "clientMappingLine": 729
+    },
+    {
+      "mobId": 1264,
+      "aegisName": "MERMAN",
+      "resourceName": "Merman",
+      "clientMappingLine": 751
+    },
+    {
+      "mobId": 1277,
+      "aegisName": "GREATEST_GENERAL",
+      "resourceName": "Greatest_General",
+      "clientMappingLine": 764
+    },
+    {
+      "mobId": 1290,
+      "aegisName": "SKELETON_GENERAL",
+      "resourceName": "SKELETON_GENERAL",
+      "clientMappingLine": 777
+    },
+    {
+      "mobId": 1297,
+      "aegisName": "ANCIENT_MUMMY",
+      "resourceName": "ANCIENT_MUMMY",
+      "clientMappingLine": 784
+    },
+    {
+      "mobId": 1301,
+      "aegisName": "AM_MUT",
+      "resourceName": "AM_MUT",
+      "clientMappingLine": 788
+    },
+    {
+      "mobId": 1307,
+      "aegisName": "CAT_O_NINE_TAIL",
+      "resourceName": "CAT_O_NINE_TAIL",
+      "clientMappingLine": 794
+    },
+    {
+      "mobId": 1494,
+      "aegisName": "KIND_OF_BEETLE",
+      "resourceName": "KIND_OF_BEETLE",
+      "clientMappingLine": 981
+    },
+    {
+      "mobId": 1582,
+      "aegisName": "DEVILING",
+      "resourceName": "DEVILING",
+      "clientMappingLine": 1069
+    },
+    {
+      "mobId": 1918,
+      "aegisName": "MOROCC_1",
+      "resourceName": "MOROCC_1",
+      "clientMappingLine": 1405
+    },
+    {
+      "mobId": 1919,
+      "aegisName": "MOROCC_2",
+      "resourceName": "MOROCC_2",
+      "clientMappingLine": 1406
+    },
+    {
+      "mobId": 1920,
+      "aegisName": "MOROCC_3",
+      "resourceName": "MOROCC_3",
+      "clientMappingLine": 1407
+    },
+    {
+      "mobId": 1921,
+      "aegisName": "MOROCC_4",
+      "resourceName": "MOROCC_4",
+      "clientMappingLine": 1408
+    },
+    {
+      "mobId": 2198,
+      "aegisName": "KING_DRAMOH",
+      "resourceName": "KING_DRAMOH",
+      "clientMappingLine": 1792
+    },
+    {
+      "mobId": 2201,
+      "aegisName": "SROPHO",
+      "resourceName": "SROPHO",
+      "clientMappingLine": 1796
+    },
+    {
+      "mobId": 2203,
+      "aegisName": "POT_DOFLE",
+      "resourceName": "POT_DOFLE",
+      "clientMappingLine": 1798
+    },
+    {
+      "mobId": 2204,
+      "aegisName": "SEDORA",
+      "resourceName": "SEDORA",
+      "clientMappingLine": 1799
+    },
+    {
+      "mobId": 2398,
+      "aegisName": "LITTLE_PORING",
+      "resourceName": "LITTLE_PORING",
+      "clientMappingLine": 2058
+    },
+    {
+      "mobId": 2401,
+      "aegisName": "G_PORING",
+      "resourceName": "PORING",
+      "clientMappingLine": 2075
+    },
+    {
+      "mobId": 2408,
+      "aegisName": "DUMMY_10",
+      "resourceName": "PECO_EGG",
+      "clientMappingLine": 2082
+    },
+    {
+      "mobId": 2413,
+      "aegisName": "DUMMY_10_FIRE",
+      "resourceName": "ANT_EGG",
+      "clientMappingLine": 2087
+    },
+    {
+      "mobId": 2606,
+      "aegisName": "C4_ZOMBIE",
+      "resourceName": "ZOMBIE",
+      "clientMappingLine": 2343
+    },
+    {
+      "mobId": 2628,
+      "aegisName": "C2_VADON",
+      "resourceName": "VADON",
+      "clientMappingLine": 2365
+    },
+    {
+      "mobId": 2648,
+      "aegisName": "C3_SOLDIER_SKELETON",
+      "resourceName": "SKEL_SOLDIER",
+      "clientMappingLine": 2385
+    },
+    {
+      "mobId": 2649,
+      "aegisName": "C4_SOLDIER_SKELETON",
+      "resourceName": "SKEL_SOLDIER",
+      "clientMappingLine": 2386
+    },
+    {
+      "mobId": 2651,
+      "aegisName": "C1_SOHEE",
+      "resourceName": "SOHEE",
+      "clientMappingLine": 2388
+    },
+    {
+      "mobId": 2669,
+      "aegisName": "C4_SEDORA",
+      "resourceName": "SEDORA",
+      "clientMappingLine": 2406
+    },
+    {
+      "mobId": 2671,
+      "aegisName": "C1_SAVAGE_BABE",
+      "resourceName": "SAVAGE_BABE",
+      "clientMappingLine": 2408
+    },
+    {
+      "mobId": 2673,
+      "aegisName": "C3_SAVAGE",
+      "resourceName": "SAVAGE",
+      "clientMappingLine": 2410
+    },
+    {
+      "mobId": 2678,
+      "aegisName": "C3_RODA_FROG",
+      "resourceName": "RODA_FROG",
+      "clientMappingLine": 2415
+    },
+    {
+      "mobId": 2696,
+      "aegisName": "C3_PORING",
+      "resourceName": "PORING",
+      "clientMappingLine": 2433
+    },
+    {
+      "mobId": 2697,
+      "aegisName": "C4_PORING",
+      "resourceName": "PORING",
+      "clientMappingLine": 2434
+    },
+    {
+      "mobId": 2698,
+      "aegisName": "C5_PORING",
+      "resourceName": "PORING",
+      "clientMappingLine": 2435
+    },
+    {
+      "mobId": 2699,
+      "aegisName": "C1_PORING",
+      "resourceName": "PORING",
+      "clientMappingLine": 2436
+    },
+    {
+      "mobId": 2703,
+      "aegisName": "C5_POPORING",
+      "resourceName": "POPORING",
+      "clientMappingLine": 2440
+    },
+    {
+      "mobId": 2705,
+      "aegisName": "C2_POISON_SPORE",
+      "resourceName": "POISON_SPORE",
+      "clientMappingLine": 2442
+    },
+    {
+      "mobId": 2707,
+      "aegisName": "C4_PLANKTON",
+      "resourceName": "PLANKTON",
+      "clientMappingLine": 2444
+    },
+    {
+      "mobId": 2713,
+      "aegisName": "C5_PHEN",
+      "resourceName": "PHEN",
+      "clientMappingLine": 2450
+    },
+    {
+      "mobId": 2718,
+      "aegisName": "C5_PECOPECO",
+      "resourceName": "PECOPECO",
+      "clientMappingLine": 2455
+    },
+    {
+      "mobId": 2739,
+      "aegisName": "C1_MUMMY",
+      "resourceName": "MUMMY",
+      "clientMappingLine": 2476
+    },
+    {
+      "mobId": 2740,
+      "aegisName": "C2_MUMMY",
+      "resourceName": "MUMMY",
+      "clientMappingLine": 2477
+    },
+    {
+      "mobId": 2741,
+      "aegisName": "C3_MUKA",
+      "resourceName": "MUKA",
+      "clientMappingLine": 2478
+    },
+    {
+      "mobId": 2744,
+      "aegisName": "C1_MOROCC_1",
+      "resourceName": "MOROCC_1",
+      "clientMappingLine": 2481
+    },
+    {
+      "mobId": 2748,
+      "aegisName": "C5_MINOROUS",
+      "resourceName": "MINOROUS",
+      "clientMappingLine": 2485
+    },
+    {
+      "mobId": 2753,
+      "aegisName": "C5_MIMIC",
+      "resourceName": "MIMIC",
+      "clientMappingLine": 2490
+    },
+    {
+      "mobId": 2757,
+      "aegisName": "C4_MERMAN",
+      "resourceName": "MERMAN",
+      "clientMappingLine": 2494
+    },
+    {
+      "mobId": 2770,
+      "aegisName": "C2_LUNATIC",
+      "resourceName": "LUNATIC",
+      "clientMappingLine": 2507
+    },
+    {
+      "mobId": 2776,
+      "aegisName": "C3_LITTLE_PORING",
+      "resourceName": "LITTLE_PORING",
+      "clientMappingLine": 2513
+    },
+    {
+      "mobId": 2790,
+      "aegisName": "C2_ISIS",
+      "resourceName": "ISIS",
+      "clientMappingLine": 2527
+    },
+    {
+      "mobId": 2798,
+      "aegisName": "C5_HORNET",
+      "resourceName": "HORNET",
+      "clientMappingLine": 2535
+    },
+    {
+      "mobId": 2851,
+      "aegisName": "C4_DOKEBI",
+      "resourceName": "DOKEBI",
+      "clientMappingLine": 2588
+    },
+    {
+      "mobId": 2856,
+      "aegisName": "C4_DESERT_WOLF_B",
+      "resourceName": "DESERT_WOLF_B",
+      "clientMappingLine": 2593
+    },
+    {
+      "mobId": 2864,
+      "aegisName": "C2_CORNUTUS",
+      "resourceName": "CORNUTUS",
+      "clientMappingLine": 2601
+    },
+    {
+      "mobId": 2872,
+      "aegisName": "C5_CHONCHON",
+      "resourceName": "CHOCHO",
+      "clientMappingLine": 2609
+    }
+  ]
+}
