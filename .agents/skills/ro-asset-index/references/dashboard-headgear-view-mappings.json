@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-09-14",
+  "sources": [
+    "Gravity RagnarokOnline data.grf: data/luafiles514/lua files/datainfo/accessoryid.lub",
+    "Gravity RagnarokOnline data.grf: data/luafiles514/lua files/datainfo/accname.lub",
+    ".local/ro-stack/rathena/db/re/item_db_equip.yml"
+  ],
+  "method": "Match rAthena ItemID and View to the official Client ACCESSORY_IDs table, then resolve the exact Korean sprite stem through the official AccNameTable.",
+  "entries": [
+    { "viewId": 2, "slot": "headTop", "resource": "고양이머리띠", "itemIds": [2213] },
+    { "viewId": 4, "slot": "headTop", "resource": "꽃", "itemIds": [2207] },
+    { "viewId": 16, "slot": "headTop", "resource": "햇", "itemIds": [2221] },
+    { "viewId": 17, "slot": "headTop", "resource": "리본", "itemIds": [2209] },
+    { "viewId": 18, "slot": "headTop", "resource": "서클릿", "itemIds": [2233] },
+    { "viewId": 37, "slot": "headTop", "resource": "장식용해바라기", "itemIds": [2253] },
+    { "viewId": 38, "slot": "headTop", "resource": "천사의머리띠", "itemIds": [2254] },
+    { "viewId": 39, "slot": "headTop", "resource": "악마의머리띠", "itemIds": [2255] },
+    { "viewId": 42, "slot": "headTop", "resource": "새하얀뿔", "itemIds": [2257] },
+    { "viewId": 49, "slot": "headLow", "resource": "광대코", "itemIds": [2262] },
+    { "viewId": 51, "slot": "headTop", "resource": "무낙모자", "itemIds": [2264] },
+    { "viewId": 56, "slot": "headLow", "resource": "꽃잎", "itemIds": [2269] },
+    { "viewId": 57, "slot": "headLow", "resource": "풀잎", "itemIds": [2270] },
+    { "viewId": 59, "slot": "headTop", "resource": "정지표지판", "itemIds": [2272] },
+    { "viewId": 61, "slot": "headTop", "resource": "망자의머리띠", "itemIds": [2274] },
+    { "viewId": 63, "slot": "headMid", "resource": "도끼눈", "itemIds": [2276] },
+    { "viewId": 64, "slot": "headTop", "resource": "간호모", "itemIds": [2277] },
+    { "viewId": 66, "slot": "headTop", "resource": "심지", "itemIds": [2279] },
+    { "viewId": 69, "slot": "headTop", "resource": "영혼고리", "itemIds": [2282] },
+    { "viewId": 72, "slot": "headTop", "resource": "명사수의사과", "itemIds": [2285] },
+    { "viewId": 94, "slot": "headTop", "resource": "풋사랑", "itemIds": [5008] },
+    { "viewId": 97, "slot": "headTop", "resource": "안테나", "itemIds": [5011] },
+    { "viewId": 100, "slot": "headMid", "resource": "핀헬름", "itemIds": [5014] },
+    { "viewId": 101, "slot": "headTop", "resource": "장식용알껍질", "itemIds": [5015, 5055] },
+    { "viewId": 120, "slot": "headTop", "resource": "포링모자", "itemIds": [5035] },
+    { "viewId": 139, "slot": "headTop", "resource": "본건모자", "itemIds": [5046] },
+    { "viewId": 465, "slot": "headTop", "resource": "퍼레이드모자", "itemIds": [5583] },
+    { "viewId": 872, "slot": "headTop", "resource": "크리투라학원모자", "itemIds": [18730] }
+  ]
+}
