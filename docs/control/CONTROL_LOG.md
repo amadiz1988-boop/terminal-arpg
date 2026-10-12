@@ -1,3 +1,11 @@
+## 2026-10-13 06:23:18 +08:00 | CORRECTION | G8L-168 f11a 更正 f10 model 與 PR #24 記錄順序
+
+- 任務：G8L-168，model=gpt-6.1-sol effort=xhigh。分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。本輪僅在G8L-168新增紀錄，G8L-166維持Done；原條目與留言保留。
+- 更正一：2026-10-13 04:36:43 G8L-166 f10 START 與04:56:05 DONE 原記 model=gpt-6 effort=UNKNOWN；實際 run log session 01a131d3-ab12-7663-baaf-1f04f10a323a 的 turn_context（2026-10-12T20:35:18.676Z）為 model=gpt-6.1-sol effort=xhigh。現已直接讀取該session原始JSONL核對。
+- 更正二：PR #24 MERGE START 的Linear留言87e1734c-24fe-4f95-858c-5c629ba1e4c1先於2026-10-13 03:03:53.577 +08:00貼出；GitHub於03:03:55 +08:00合併 https://github.com/amadiz1988-boop/terminal-arpg/pull/24 ，merge SHA=01d95e56a787c3df6ecc4c1222427c5d8b28a8f9。CONTROL_LOG條目commit c6bab44dce13e1c136be56652d6cbe5c1b3e73bc 於03:04:03 +08:00才完成，晚於合併，違反先記錄再合併。路徑錯誤原因由本輪中控指令確認；順序以Linear createdAt、GitHub merged_at與Git CommitDate核對，原條目的03:05文字時間保留。
+- 證據：本機run log C:/Users/Administrator/.codex/sessions/2026/10/13/rollout-2026-10-13T04-35-17-01a131d3-ab12-7663-baaf-1f04f10a323a.jsonl；Git commit https://github.com/amadiz1988-boop/terminal-arpg/commit/c6bab44dce13e1c136be56652d6cbe5c1b3e73bc ；GitHub PR #24 API與原Linear留言。更正紀錄不宣稱原順序合規。
+- 本段去重後插CONTROL_LOG最上方，只改CONTROL_LOG.md，UTF-8 commit -F並普通push；同段全文貼G8L-168。沒有新合併、沒有正式機操作。
+
 ## 2026-10-13 06:21:44 +08:00 | START | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
 
 - 任務：Linear G8L-168，model=gpt-6.1-sol effort=xhigh；中控授權技術修正。G8L-166 維持 Done，本輪只在 G8L-168 記錄新工作。
