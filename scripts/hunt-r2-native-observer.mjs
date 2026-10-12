@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {nativeCombatContext} from './lib/player-scenario/native-combat-observer.mjs';
+import {supplyCycleFlagsForLines} from './lib/player-scenario/supply-cycle-recognizer.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const LIMIT = 1024 * 1024;
@@ -53,7 +54,8 @@ export async function collectWindow(capture) {
       gameplayPass: 'NOT_EVALUATED', charId: capture.charId, source: capture.file,
       startedAt: capture.startedAt, collectedAt: new Date().toISOString(),
       fromByte: capture.offset, throughByte: capture.offset + completeBytes,
-      trailingBytesDeferred: size - completeBytes, lines};
+      trailingBytesDeferred: size - completeBytes, lines,
+      supplyCycle: supplyCycleFlagsForLines(lines, capture.charId)};
   } finally { await handle.close(); }
 }
 
