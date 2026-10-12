@@ -613,3 +613,13 @@
 - 測試結果：npm test 104/104、structure-budget PASS 及其 10/10、還原與 receipt/readback 29/29、實際首頁桌機與手機 22 步 PASS、任務 debug fragment --final PASS。既有 service-entry-web 1 項舊 UI pin 與 admission 16 項缺少 httpErrorStatus 的失敗已記錄，未新增失敗。
 - 下一步打算做什麼：交中控審 PR、處理既有測試基線、整合部署後以 TEST_PLAYER 驗收正式桌機與手機首頁。SOURCE/ISOLATED_BROWSER 完成；正式 LIVE_ACCEPTANCE=NOT_RUN。任務分支未推送內容為 0；本機證據與 dependency junction 留在 Git 外。已確認開啟 PR 的分支 3 條，全專案未開 PR 的進行中分支數未確認。
 - 需要使用者決定的事：無；Linear 卡片狀態保持不變。
+
+## 2026-10-12 21:10:08 +08:00 | DONE | W2-3
+- Linear 任務：G8L-160
+- 做了什麼：AGENTS.md 僅替換合併決策權句子：只有正式部署，以及與既有遊戲功能衝突的決策需要使用者決定；合併 PR 由 Grok Bot（中控）判斷執行。其餘內容保留，PR #17：https://github.com/amadiz1988-boop/terminal-arpg/pull/17。
+- 動到的分支和 commit SHA：docs/G8L-160-merge-policy，d1d7e2885a5f43dc64575df48f144fd1710ceba7，基於 origin/main 1a162c89273c69320295c81221959b7b778ed49c；worktree 為 C:/Users/Administrator/.codex/worktrees/docs-G8L-160-merge-policy。control-log 的 START 為 dcdd7b456fd85c063394e51607d7dbec470ccbe1，經一般 merge 1a1c00e3264636a7a467ed8a0e734b10ee70b234 保留共用日誌其他紀錄並推送。
+- 推送結果：任務分支成功，遠端 SHA 已核對；START 已推送並同步 Linear。本筆 DONE 接續單獨提交推送，日誌 SHA 於對話回報。
+- 有沒有部署：沒有；未合併 PR、未 force push、未修改 config.toml 或主資料夾工作內容。
+- 測試結果：通過。容量 preflight PASS；AGENTS.md UTF-8 無 BOM、精確單句替換、400 行，無新增問號或替代字元；兩個既有問號均為英文問句。git diff --check 通過；structure-budget 零違規、相關測試 10/10，commit hook staged 檢查通過。
+- 下一步打算做什麼：同步本筆 DONE 到 Linear 後交付，由 Grok Bot（中控）判斷 PR 合併。
+- 需要使用者決定的事：無。本任務進行中分支 1 條；全專案進行中分支數未確認。本輪無待推送的任務修改。
