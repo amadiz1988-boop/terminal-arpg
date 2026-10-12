@@ -28,6 +28,18 @@ export function toolingRefForRelease(d){
   assertHp60Release(d);
   return isHp60Successor(d)?MAIN_TOOLING_REF:LEGACY_TOOLING_REF;
 }
+// Named pins retain the legacy authority for all historical transactions.
+export function hp60ToolingAuthority(d,authority){
+  if(!isHp60Successor(d))return authority;
+  assertHp60Release(d);
+  const pin=authority?.release_admissions?.[p.transaction]?.tooling_pin;
+  if(pin===undefined)return authority; // Existing globally pinned main contract.
+  need(pin&&Object.keys(pin).sort().join(',')==='executor_fingerprint,schema_version,tooling_ref,tooling_sha'&&
+    pin.schema_version==='krm-exact-tooling-pin-v1'&&pin.tooling_ref===MAIN_TOOLING_REF&&
+    /^[a-f0-9]{40}$/i.test(pin.tooling_sha||'')&&/^[a-f0-9]{64}$/i.test(pin.executor_fingerprint||'')&&
+    pin.tooling_sha===d.cutover.executor_exact_sha&&pin.executor_fingerprint===d.executor.sha256,'TOOLING_PIN');
+  return {...authority,tooling_ref:pin.tooling_ref,tooling_sha:pin.tooling_sha,executor_fingerprint:pin.executor_fingerprint};
+}
 export function assertHp60Contract(d,c){
   if(!isHp60Successor(d))return;
   assertHp60Release(d);
