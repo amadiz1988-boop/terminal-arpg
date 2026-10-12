@@ -1,3 +1,14 @@
+## 2026-10-13 03:05:21 +08:00 | START | G8L-166 main01d95e56 正式 Native 與 Web 部署
+
+- 任務：中控已合併 PR #24 並授權正式 bug 部署，model=gpt-6.1-sol effort=xhigh；只用 Linear G8L-166，沿原 owner／lease。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已 fetch、merge 指定 origin/main 並普通 push，HEAD=01d95e56a787c3df6ecc4c1222427c5d8b28a8f9，工作樹 clean；沿用既有工作樹，沒有 rebase／force push。
+- Native：依 https://github.com/amadiz1988-boop/terminal-arpg/pull/24 的 hp60-authority-pin→bind→容量與binding檢查→v2-materialize→prepare→publish→precheck→admit→seal→apply→health；Native208b9d6a，APPLIED前代PC10_NATIVE_E783_WEB742_RECOVERY_20261012，原lease90a7785d-c967-40e0-963e-249b3ec2a6b9、fence40→41。apply前真實回滾計畫／preimages必須存在。
+- 驗收：Native上線後由TEST_PLAYER驗HP60補給往返、63～79%不喝／低於60%才喝、CR1／CR2循環，desktop＋mobile真實Browser與首頁／API p50 p95／操作反應／long task／掉幀量測；完整證據PASS才acceptance／finalize，確認PROMOTED／FINALIZED、final-receipt、lease RELEASED、pending=null、drift CLOSED。
+- Web：Native全過後部署固定6b18929200250339f9e32c60787006377b5fc0cb，排除G8L-158新素材，納入轉蛋私有素材與三張藥水PNG；驗a～g及同樣效能數值，Server Control Center只Health。
+- 範圍卡：證明保證；最小解為已審KRM exact主線流程，重用合法inputs／build／receipt；預估更新一份任務報告及CONTROL_LOG，不改工具或玩法。KRM_TIMING_SUMMARY=1，兩次部署記總時間／各步驟／最慢步驟，與舊39分鐘比較。
+- 停止條件：任何必要前置失敗或驗收缺陷即停止回報，不修改工具重試、不回滾；不接管、不手改state／lease／journal／receipt、不手動重啟、不改config.toml、不碰主資料夾未提交內容。
+- 交付：DONE只插CONTROL_LOG最上方，舊條目不動，control-log commit僅改CONTROL_LOG.md；本段全文原樣貼G8L-166。最終結果寫%TEMP% gb-f9-r.txt，正式與Browser結果按實際觀測列PASS／BLOCK／NOT_RUN。
+
 ## 2026-10-13 03:05 (Asia/Taipei) MERGE START — G8L-166 PR #24
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/24 (head ab3c50fbf142213ad89be186316ddbd6c122f026)
 - Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
