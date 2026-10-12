@@ -522,6 +522,12 @@ async function consumerFixture(t,{reverse=false,privateDelta=false,retirement=fa
   const baseline={state,stateHash:hash(at(f.root,STATE)),bundle:oldBundle,predecessor,effective_inventory_sha256:effectivePredecessorInventoryHash(oldBundle.files),assetDelta:inspectRolloverAssetDelta(oldBundle.files.filter(r=>!manifest.removed_files.some(x=>x.path===r.path)),rows,contract)};const adapters={web:()=>validateFiles(manifest,{candidateRoot:candidate,productionRoot:f.root,contract,
     expected:{paths:rows.map(r=>r.path),tracked:new Set(rows.filter(r=>r.source_class==='GIT_SOURCE').map(r=>r.path)),assets:new Map(rows.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').map(r=>[r.path,{size:r.size,sha256:r.sha256}]))}}),baseline:()=>baseline,nativeSource:()=>({}),build:()=>build,tooling:()=>({git_sha:g108Recovery?git(toolingRoot,'rev-parse','HEAD').toString().trim():'4'.repeat(40),ref:contract.tooling_ref}),capabilities:()=>({pass:true}),sql:()=>({pass:true}),runtime:()=>({...f.runtime,procdump_process_identity:{PROCESS_IDENTITY_MATCH:'YES'}})};
   const options={manifestPath,nativeRoot:native,buildReceipt,productionRoot:f.root,owner,output,rollover:true,testMode:true,testAdapters:adapters,binding:loadKrmSealBinding(inputs)};
+  if(evidenceClosure==='ACCEPTED_BASELINE_V1'){
+    const dry=await sealKrmBundle({...options,archivePlanOnly:true});assert.equal(fs.existsSync(output),false);
+    contract.rollover.archive_limits={physical_bytes:dry.archive_plan.physical_bytes+dry.archive_plan.metadata_reserve_bytes,
+      objects:dry.archive_plan.objects,references:dry.archive_plan.references};
+    write(f.base,'producer-contract-input.json',contract);inputs.contractSha256=hash(inputs.contractFile);options.binding=loadKrmSealBinding(inputs);
+  }
   const sealed=await sealKrmBundle(options),opened=verifyBundle(sealed.bundle,sealed.sha256,f.root,true);
   const {stagesFor,adoptsStage}=await import('../krm-executor-contract.mjs');const final=sealReleaseData({...release,cutover:{schema_version:'krm-canonical-cutover-v2',product_version:'fixture-current-v1',executor_exact_sha:git(toolingRoot,'rev-parse','HEAD').toString().trim(),sql_identity:dataHash(opened.bundle.sql),config_identity:dataHash(opened.bundle.config),web_overlay_chain:[],mutation_scope:[...new Set(stagesFor(opened.bundle).filter(s=>!adoptsStage(opened.bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort(),rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:dataHash(opened.bundle.rollback)},bundle_sha256:sealed.sha256}});
   const finalFile=write(f.base,'final-release.json',final);
@@ -966,4 +972,66 @@ test('APPLIED forward rejects foreign owner lease fence stale journal preimages 
   const stageFile=at(f.root,f.journal.stages.native.path),stageBytes=fs.readFileSync(stageFile);
   try{fs.writeFileSync(stageFile,'{}');assert.throws(f.baseline);}finally{fs.writeFileSync(stageFile,stageBytes);}
   assert.equal(read(at(f.root,KRM_LEASE)).transaction_id,f.journal.transaction_id);
+});
+
+test('finite archive true producer enforces exact closure caps before output and reader rejects altered plan',async t=>{
+  const f=await consumerFixture(t,{evidenceClosure:'ACCEPTED_BASELINE_V1'});
+  const {verifyFiniteArchive}=await import('../krm-finite-archive.mjs');const {verifyReference,verifyPredecessorObjects}=await import('../krm-executor-contract.mjs');
+  const b=f.opened.bundle,root=f.opened.bundleRoot,context=verifyPredecessorObjects(b,root),load=r=>verifyReference(context,r);
+  const metrics=verifyFiniteArchive(b,root,f.contract,load);for(const k of ['physical_bytes','objects','references'])assert.ok(metrics[k]<=f.contract.rollover.archive_limits[k]);
+  for(const k of ['physical_bytes','objects','references']){
+    const bad=structuredClone(f.contract);bad.rollover.archive_limits[k]=metrics[k]-1;assert.throws(()=>verifyFiniteArchive(b,root,bad,load),/KRM_FINITE_ARCHIVE_CAP/);
+  }
+  for(const mutate of [x=>x.predecessor.history=x.predecessor.history.filter(r=>!r.original_path.endsWith('/bundle/bundle.json')),x=>x.predecessor.history.find(r=>r.original_path.endsWith('/bundle/bundle.json')).sha256='0'.repeat(64),x=>x.predecessor.history.push({...x.predecessor.history[0],original_path:'unrelated/history.json'}),x=>delete x.archive_plan,x=>x.archive_plan.metadata_reserve_bytes++,x=>x.archive_plan.baseline_references.pop(),x=>x.archive_plan.baseline_references.push({path:'irrelevant',sha256:'A'.repeat(64)}),
+    x=>x.archive_plan.baseline_references[0].sha256='0'.repeat(64),x=>x.archive_plan.files.pop(),x=>x.archive_plan.files[0].sha256='0'.repeat(64)]){
+    const bad=structuredClone(b);mutate(bad);assert.throws(()=>verifyFiniteArchive(bad,root,f.contract,load),/KRM_FINITE_ARCHIVE_/);
+  }
+  const unrelated='unrelated-old-history.bin';fs.writeFileSync(at(root,unrelated),'not a consumer');
+  try{assert.throws(()=>verifyFiniteArchive(b,root,f.contract,load),/KRM_FINITE_ARCHIVE_EXTRA_PHYSICAL_FILE/);}finally{fs.unlinkSync(at(root,unrelated));}
+  const originalNow=performance.now;let before,after,actual;
+  performance.now=()=>0;
+  try{
+    const options={...f.options,output:at(f.base,'same-batch-after-history')};
+    before=await sealKrmBundle({...options,archivePlanOnly:true});
+    for(let n=0;n<4;n++)for(const kind of ['payload','rollback'])f.write(f.root,'.local/ro-stack/krm-transactions/UNRELATED_'+n+'/'+kind+'/old.bin',Buffer.alloc(256*1024,n));
+    after=await sealKrmBundle({...options,archivePlanOnly:true});
+    for(const k of ['physical_bytes','objects','references'])assert.equal(before.archive_plan[k],after.archive_plan[k],k+' remains fixed after unrelated ancestors and payload/rollback growth');
+    actual=await sealKrmBundle(options);const readback=verifyBundle(actual.bundle,actual.sha256,f.root,true);
+    assert.equal(readback.bundle.archive_plan.physical_bytes,after.archive_plan.physical_bytes);
+    console.log('G124_UNRELATED_HISTORY_TRUE_SEAL '+JSON.stringify({before:before.archive_plan.physical_bytes,after:after.archive_plan.physical_bytes,
+      objects:after.archive_plan.objects,references:after.archive_plan.references,added_history_bytes:4*2*256*1024,physical_write_and_reader:'PASS'}));
+  }finally{performance.now=originalNow;}
+  const limited=structuredClone(f.contract);limited.rollover.archive_limits.physical_bytes=metrics.physical_bytes-4096;f.write(f.base,'producer-contract-input.json',limited);
+  const inputs={...f.inputs,contractSha256:hash(f.inputs.contractFile)},output=at(f.base,'cap-rejected-output');
+  await assert.rejects(sealKrmBundle({...f.options,output,binding:loadKrmSealBinding(inputs)}),/KRM_FINITE_ARCHIVE_CAP/);
+  assert.equal(fs.existsSync(output),false,'cap failure precedes mkdir');
+  const absent=structuredClone(f.contract);delete absent.rollover.archive_limits;f.write(f.base,'producer-contract-input.json',absent);
+  const missingOutput=at(f.base,'missing-plan-limits-output');
+  await assert.rejects(sealKrmBundle({...f.options,output:missingOutput,binding:loadKrmSealBinding({...f.inputs,contractSha256:hash(f.inputs.contractFile)})}),/KRM_FINITE_ARCHIVE_LIMITS_REQUIRED/);
+  assert.equal(fs.existsSync(missingOutput),false,'missing limits precedes mkdir');
+  console.log('G124_TRUE_FINITE_ARCHIVE '+JSON.stringify({...metrics,metadata_overhead:'included in physical_bytes including final bundle and embedded plan',production_touched:false}));
+});
+
+
+
+
+
+test('finite archive true asset_delta producer plans writes and reads both component manifests and rejects wide caps before output',async t=>{
+  const f=await consumerFixture(t,{evidenceClosure:'ACCEPTED_BASELINE_V1',privateDelta:true});
+  const b=f.opened.bundle;assert.equal(b.asset_delta.added.length,1);
+  for(const key of ['previous','candidate']){
+    const r=b.asset_component[key];assert.equal(r.path,'assets/'+key+'-manifest.json');
+    assert.equal(hash(at(f.opened.bundleRoot,r.path)),r.sha256);
+    assert.ok(b.archive_plan.files.some(x=>x.path===r.path&&x.sha256.toLowerCase()===r.sha256.toLowerCase()));
+  }
+  const dry=await sealKrmBundle({...f.options,output:at(f.base,'asset-delta-readonly-plan'),archivePlanOnly:true});
+  assert.equal(dry.output_created,false);assert.equal(fs.existsSync(at(f.base,'asset-delta-readonly-plan')),false);
+  for(const k of ['physical_bytes','objects','references']){
+    const wide=structuredClone(f.contract);wide.rollover.archive_limits[k]+=k==='physical_bytes'?dry.archive_plan.metadata_reserve_bytes+1024:1;
+    f.write(f.base,'producer-contract-input.json',wide);const output=at(f.base,'wide-cap-'+k);
+    const options={...f.options,output,binding:loadKrmSealBinding({...f.inputs,contractSha256:hash(f.inputs.contractFile)})};
+    await assert.rejects(sealKrmBundle(options),/KRM_FINITE_ARCHIVE_CAP_PLAN_UNRELATED/);assert.equal(fs.existsSync(output),false);
+  }
+  console.log('G124_TRUE_ASSET_DELTA_BRANCH '+JSON.stringify({physical_bytes:b.archive_plan.physical_bytes,objects:b.archive_plan.objects,
+    references:b.archive_plan.references,component_manifest_count:2,planOnly_write_verifyBundle:'PASS',wide_caps_before_mkdir:'3/3 PASS',production_touched:false}));
 });

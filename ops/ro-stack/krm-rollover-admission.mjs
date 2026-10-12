@@ -247,7 +247,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
         'KRM_PREDECESSOR_PAYLOAD_RECEIPT_INVALID');
       if(b.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
         sameHash(payload.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_PAYLOAD_FENCE_INVALID');
-      for(const x of payload.files.filter(x=>x.preimage_sha256!==null))
+      for(const x of payload.files.filter(x=>!bounded && x.preimage_sha256!==null))
         check(x.backup_path && sameHash(hash(at(root,x.backup_path)),x.preimage_sha256),'KRM_PREDECESSOR_PAYLOAD_BACKUP_CHANGED');
     }
   }
@@ -303,7 +303,9 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
     for(const row of [...(bundle.native||[]),...(bundle.sql||[]),...(bundle.files||[]),...(bundle.config||[])])
       if(row.source)addBytes(logicalBase+'/'+row.source,row.sha256,canonicalBase+'/'+row.source);
   };
-  payloads(b,tx+'/bundle');
+  // FINALIZED acceptance binds the current inventory and receipts. Its old
+  // install payloads and rollback preimages are no longer recovery inputs.
+  if(!bounded)payloads(b,tx+'/bundle');
   for(const [logical,value]of values) {
     const original=/(?:^|\/predecessor-evidence\/)(\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/bundle\.json)$/.exec(logical);
     if(original && ['krm-admitted-bundle-v1',BUNDLE_V2].includes(value.schema_version)) {
@@ -311,7 +313,7 @@ export function inspectAppliedRolloverHistory(root,b,j,lease,bundleHash,transact
         history.find(r=>r.path===logical)?.sha256},root,value);
       if(!currentOnly)payloads(value,path.posix.dirname(logical),path.posix.dirname(original[1]));
     }
-    if(!currentOnly || currentValues.has(logical))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
+    if(!bounded && (!currentOnly || currentValues.has(logical)))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
       ...(value.config_preimages||[]),...(value.files||[])])if(row.backup_path)
       addBytes(row.backup_path,row.preimage_sha256??row.sha256);
   }
@@ -349,7 +351,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM,releaseDat
   KRM.owner=verifiedPredecessorOwner(spec,root,b);
   const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   const effectiveFiles=job?.files||b.files,effectiveRelease=job?{...b.release,web_sha:G108_JOB_WEB.web_sha}:b.release;
-  const terminal=spec.terminal==='FINALIZED';
+  const terminal=spec.terminal==='FINALIZED',evidenceClosure=KRM.rollover?.evidence_closure??null,
+    bounded=evidenceClosure===ACCEPTED_BASELINE_CLOSURE;
   check(['APPLIED','FINALIZED'].includes(spec.terminal??'APPLIED'),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
   const overlaySpec=spec.web_overlays||[];
   check(Array.isArray(overlaySpec) && (!overlaySpec.length || terminal),'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
@@ -414,11 +417,9 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM,releaseDat
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
   assertFiles(root,[...b.native,...productionFiles,...(hub?.config||b.config||[]),...(chain?.absent||[])]);
-  const rollback=verifyReference(root,j.rollback);verifyPredecessorRollback(root,rollback,b);
+  const rollback=verifyReference(root,j.rollback);if(!bounded)verifyPredecessorRollback(root,rollback,b);
   const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
-  const evidenceClosure=KRM.rollover?.evidence_closure??null;
-  const bounded=evidenceClosure===ACCEPTED_BASELINE_CLOSURE;
   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
     {objectFormat:true,evidenceClosure,contract}));
   if(applied && !history.some(r=>r.path===applied.product_receipt.path && sameHash(r.sha256,applied.product_receipt.sha256)))

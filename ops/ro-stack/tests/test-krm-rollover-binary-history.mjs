@@ -595,7 +595,8 @@ test('v2 third generation rejects a changed nested predecessor object before lea
 });
 
 test('accepted baseline seals only current dependencies then rolls over and finalizes offline evidence',async t=>{
-  const {f,next}=await thirdGeneration(t,{bounded:true});
+  const measured=await measureReads(()=>thirdGeneration(t,{bounded:true})),{f,next}=measured.value;
+  console.log('G124_FINITE_SEAL_MEASURED '+JSON.stringify({read_bytes:measured.bytes,read_calls:measured.calls,ms:measured.ms,aliases:next.predecessor_evidence.aliases.length}));
   console.log('G104_ACCEPTED_BASELINE_COUNTS '+JSON.stringify({references:next.predecessor.history.length,
     objects:next.predecessor_evidence.objects.length,bytes:next.predecessor_evidence.objects.reduce((n,r)=>n+r.bytes,0)}));
   assert.equal((await executeKrm({...f.opts,action:'rollover'})).result,'APPLIED_AWAITING_ACCEPTANCE');
@@ -620,9 +621,11 @@ test('accepted baseline ignores unavailable audit objects and unrelated history 
     verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true);
   }finally{fs.readFileSync=originalRead;}
   const payload=at(prevTx,'bundle/'+previous.native[0].source),bytes=fs.readFileSync(payload);
-  try{fs.appendFileSync(payload,'!');assert.throws(collect,/KRM_OFFLINE_CLOSURE_HASH_CHANGED/);}finally{fs.writeFileSync(payload,bytes);}
+  try{fs.appendFileSync(payload,'!');assert.deepEqual(collect(),expected,'finalized install payload is audit-only');}finally{fs.writeFileSync(payload,bytes);}
   const rb=read(at(f.root,j.rollback.path)),row=rb.native_preimages.find(r=>r.backup_path),backup=at(f.root,row.backup_path),saved=fs.readFileSync(backup);
-  try{fs.appendFileSync(backup,'!');assert.throws(collect,/KRM_OFFLINE_CLOSURE_HASH_CHANGED/);}finally{fs.writeFileSync(backup,saved);}
+  try{fs.appendFileSync(backup,'!');assert.deepEqual(collect(),expected,'finalized rollback bytes are audit-only');}finally{fs.writeFileSync(backup,saved);}
+  const required=at(f.root,j.stages.native.path),stageBytes=fs.readFileSync(required);
+  try{fs.appendFileSync(required,'!');assert.throws(collect,/KRM_EVIDENCE_HASH_CHANGED/);}finally{fs.writeFileSync(required,stageBytes);}
   const spec=KRM.rollover.predecessor;
   try{KRM.rollover.predecessor={...spec,final_receipt_sha256:'0'.repeat(64)};assert.throws(collect,/KRM_ACCEPTED_BASELINE_NOT_BOUND/);
     assert.throws(()=>verifyBundle(f.opts.bundleFile,f.opts.bundleSha256,f.root,true),/KRM_ACCEPTED_BASELINE_NOT_BOUND|KRM_TERMINAL/);
@@ -710,4 +713,10 @@ test('old evidence closure modes measured on the same generation fixture',
   {skip:!process.env.KRM_GENERATION_COMPARE,timeout:60*60*1000},async t=>{
   for(const closure of ['CURRENT_BASELINE_V1',null])
     await t.test(String(closure),async tt=>{await generationChain(tt,closure,[1,4,6]);});
+});
+
+test('finite accepted baseline keeps closure counts across 1 and 4 ancestors',async t=>{
+  const samples=await generationChain(t,'ACCEPTED_BASELINE_V1',[1,4]);
+  assert.equal(samples[0].references,samples[1].references);
+  assert.equal(samples[0].objects,samples[1].objects);
 });
