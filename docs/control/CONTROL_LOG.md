@@ -1,3 +1,11 @@
+## 2026-10-13 07:33:28 +08:00 | MERGE START | G8L-169 PR #27
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/27 (head d29e52a5c89549f00eab541efdee603767399bb2)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content: documentation-only fix in the release runbook (docs/project-control/G8L-169_HP60_METADATA_CAPACITY.md, 1 file, +18/-18). The hash helper H was shadowed by PowerShell's built-in h alias (Get-History), so it is renamed GetFileSha256 and all 25 call sites are updated. It still uses Get-FileHash -LiteralPath -Algorithm SHA256, and every check is kept. This is the cause of the f12 preflight exit1. No production writes.
+- Tests: PowerShell 3/3 block parse PASS; helper behaviour matches Get-FileHash; structure staged PASS.
+- Implementation run: model=gpt-6.1-sol effort=xhigh (f12 session 01a13269-7cbf-7d23-b7bd-0161299eaa75)
+- Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress.
 ## 2026-10-13 07:31:17 +08:00 | DONE | G8L-169 f12 正式部署 BLOCK，停在 PR #27
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；DONE 僅指本輪停止交件，正式部署未完成。卡片已改回並讀回 In Progress，未標 Done；G8L-166、G8L-168沒有新工作。
