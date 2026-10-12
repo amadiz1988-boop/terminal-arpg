@@ -1,3 +1,13 @@
+## 2026-10-13 02:27:03 +08:00 | START | G8L-166 main exact pin 與 digest admission
+
+- 任務：中控授權修復前輪准入前置阻擋，model=gpt-6.1-sol effort=xhigh；本輪只用 Linear G8L-166，停在 PR，等待中控審查合併。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已先 fetch、merge 最新 origin/main 1f589211f8aa7c7d5ca7d9c0abaf198f22eea24b 並 push；任務 HEAD=d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3，工作樹 clean，沿用既有工作樹，沒有 rebase／force push。
+- 原始需求：用既有 KRM authority／pin／admission 機制實作 main exact tooling pin 與真實 digest admission，使 Native 208b9d6a、APPLIED fence40→NATIVE_SUCCESSOR fence41 可被正式 admit。合併後綁實際 reviewed main SHA、fingerprint、實際 sealed digest。
+- 驗收與最小解：定位既有發布接點，修此 exact scope、加實際契約與負面測試，npm test／KRM／structure-budget 全過；開一個 PR 到 main，附合併後 admission／部署指令與安全理由，將 PR 編號／SHA／測試／指令寫入指定 TEMP 交付檔。
+- 範圍卡：證明保證；預估6～8份程式／測試／文件；延用 authority 及 exact pin，保留 hash／owner／lease／fence／rollback／exact-digest，拒絕假 digest、跳驗與 placeholder admission。唯隔離測試，本輪不發布 authority、不做正式 admission／部署、不讀寫正式機。
+- 邊界：不改 config.toml，不碰主資料夾未提交內容，不接管、不手改 lease／state／journal／receipt、不重啟、不回滾；只用本任務一條分支與 control-log。START／DONE 去重並只插 CONTROL_LOG 最上方，control-log commit 只改 CONTROL_LOG.md；本段全文原樣貼 G8L-166。
+- 前輪證據：https://github.com/amadiz1988-boop/terminal-arpg/blob/d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。collector PASS，authority 仍56ba且未登記HP60；本輪驗證來源與隔離結果，正式／Browser保持NOT_RUN。
+
 ## 2026-10-13 01:24:04 +08:00 | DONE | G8L-166 main1f589211 正式 Native 與 Web 續作
 
 - 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。本輪結果 DEPLOYMENT_BLOCKED_BEFORE_MATERIALIZE；DONE 指停止回報完成，Native／Web 正式部署尚未完成。只在 G8L-166 留言，不改卡片狀態。
