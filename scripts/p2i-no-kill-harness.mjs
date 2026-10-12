@@ -17,7 +17,7 @@
 // explicit timeout and reports the last observed state.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, openSync, closeSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -49,7 +49,7 @@ const LOG_DB = arg('log-db', 'test_web_canary_log');
 const CID = Number(arg('cid', '150301'));
 const AID = Number(arg('aid', '2000301'));
 const BASELINE_CID = Number(arg('baseline-cid', '150067'));
-const MAP_LOG = arg('map-log', join(repo, '..', '.tmp-pa-iso-runtime', 'p2i-no-kill-map.out'));
+const MAP_LOG = arg('map-log', join(repo, '..', '.tmp-pa-iso-runtime', 'p2i-runner-map.out'));
 const CANDIDATE = arg('candidate', join(repo, '..', '.tmp-pa-iso-runtime', 'candidate-v1-p2i'));
 
 const secretsPath = join(repo, '..', 'terminal-arpg', '.local', 'ro-stack', 'secrets.json');
@@ -104,13 +104,45 @@ export async function readAuthority(cid) {
     const [questId, state] = row.split('\t');
     questStates[Number(questId)] = Number(state);
   }
-  const map = (await sql(`SELECT last_map FROM \`char\` WHERE char_id=${cid}`)) || null;
-  return { variables, questStates, map, items: {} };
+  const position = await readPosition(cid);
+  let map = null;
+  let x = null;
+  let y = null;
+  if (position) {
+    const [positionMap, coordinates] = position.split(':');
+    const [positionX, positionY] = String(coordinates ?? '').split(',');
+    map = positionMap || null;
+    x = Number.isSafeInteger(Number(positionX)) ? Number(positionX) : null;
+    y = Number.isSafeInteger(Number(positionY)) ? Number(positionY) : null;
+  }
+  return { variables, questStates, map, x, y, items: {} };
 }
 
+// Authoritative live position: the Persistent Agent read model is exported every
+// PERSISTENT_AGENT_LIVE_STATUS_EXPORT_MS and reflects real traversal, including
+// mid-route movement. Fall back to the char table when the read model is absent.
 export async function readPosition(cid) {
+  try {
+    const liveRow = await sql(
+      `SELECT CONCAT(COALESCE(map,''),':',x,',',y) FROM persistent_agent_live_status WHERE char_id=${cid}`,
+    );
+    if (liveRow) return liveRow;
+  } catch {
+    // read model not available; fall through to the persistent char row.
+  }
   const row = await sql(`SELECT CONCAT(last_map,':',last_x,',',last_y) FROM \`char\` WHERE char_id=${cid}`);
   return row || null;
+}
+
+// Stable `map:x,y` key for a normalized authority, or null when the live
+// position is not yet observable. Used to prove real traversal before injecting
+// an isolated map restart.
+export function noKillPositionKey(authority) {
+  const map = authority?.map == null ? null : String(authority.map);
+  const hasX = authority?.x != null && Number.isSafeInteger(Number(authority.x));
+  const hasY = authority?.y != null && Number.isSafeInteger(Number(authority.y));
+  if (!map || !hasX || !hasY) return null;
+  return `${map}:${Number(authority.x)},${Number(authority.y)}`;
 }
 
 export async function readNoKillPhase(cid) {
@@ -136,6 +168,24 @@ export function countMarkers(mapLogText, patterns, window) {
     if (matches) count += matches.length;
   }
   return count;
+}
+
+function readMapLogText() {
+  try {
+    return readFileSync(MAP_LOG, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function combatMarkers(text, cid) {
+  return {
+    attack: countMarkers(text, [new RegExp(`AUTO_FARM_ATTACK cid=${cid}\\b`, 'g')]),
+    kill: countMarkers(text, [
+      new RegExp(`AUTO_FARM_KILL cid=${cid}\\b`, 'g'),
+      new RegExp(`SKILL_KILL cid=${cid}\\b`, 'g'),
+    ]),
+  };
 }
 
 export async function countKillsInWindow(cid, startedAt, endedAt) {
@@ -203,15 +253,32 @@ export function buildNoKillReadyState() {
 // critical RESTART_MAP are delegated, never re-implemented here.
 export function runStackRunner(action, { capture = false } = {}) {
   const runner = join(repo, '..', '.tmp-p2i-native-quest-runtime-v1', 'tools', 'p2i-native-quest-runtime', 'stack-runner.ps1');
-  // Server-spawning actions must not inherit this process's stdio pipes: the
-  // long-lived servers would keep the pipe open and block spawnSync forever.
-  const stdio = capture ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'ignore', 'ignore'];
-  const result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', runner, '-Action', action], {
-    encoding: 'utf8',
-    stdio,
-  });
-  if (result.status !== 0) throw new Error(`STACK_RUNNER_${action}_FAILED ${result.stderr || result.stdout}`);
-  return capture ? String(result.stdout ?? '').trim() : '';
+  // Capture the runner's stdout/stderr through FILES, never pipes. The runner
+  // starts long-lived servers; if they inherited a pipe handle the synchronous
+  // caller would block until those servers exit. Files keep the result fully
+  // observable (exit code + output) without that inheritance hazard.
+  const base = join(repo, '..', '.tmp-pa-iso-runtime', `stack-runner-${String(action).toLowerCase()}`);
+  const outPath = `${base}.out`;
+  const errPath = `${base}.err`;
+  const outFd = openSync(outPath, 'w');
+  const errFd = openSync(errPath, 'w');
+  let result;
+  try {
+    result = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', runner, '-Action', action], {
+      encoding: 'utf8',
+      stdio: ['ignore', outFd, errFd],
+    });
+  } finally {
+    closeSync(outFd);
+    closeSync(errFd);
+  }
+  const stdout = existsSync(outPath) ? String(readFileSync(outPath, 'utf8')).trim() : '';
+  const stderr = existsSync(errPath) ? String(readFileSync(errPath, 'utf8')).trim() : '';
+  if (result.error) throw new Error(`STACK_RUNNER_${action}_FAILED spawn_error=${result.error.message}`);
+  if (result.status !== 0) {
+    throw new Error(`STACK_RUNNER_${action}_FAILED exit=${result.status} signal=${result.signal ?? 'none'} output=${stderr || stdout || '(no output)'}`);
+  }
+  return capture ? stdout : '';
 }
 
 export function stackStatus() {
@@ -537,12 +604,31 @@ export async function liveEntry({ dryRun = false } = {}) {
     heartbeat(2, 'fixture verified');
     if (!dryRun) result.claim = await enqueueOwnership('claim_agent', { account_id: AID });
     heartbeat(3, 'claim');
-    const onCycle = async (entry) => {
-      if (entry.phase === 'NAVIGATING' && entry.authority >= 4 && !result.restart_injected && !dryRun) {
-        heartbeat(6, 'map restart');
-        result.restart = runStackRunner('RESTART_MAP');
-        result.restart_injected = true;
-        heartbeat(7, 'resumed');
+    const onCycle = async (entry, _reconciled, authority) => {
+      // A map restart may only interrupt navigation AFTER real traversal
+      // progress is observed while the objective is still NAVIGATING. Same-map
+      // position equality with the start does not prove movement.
+      if (!dryRun && entry.phase === 'NAVIGATING' && entry.authority >= 4) {
+        const observed = noKillPositionKey(authority);
+        if (observed && result.navigation_progress_start == null) {
+          result.navigation_progress_start = result.navigation_start_position ?? observed;
+        }
+        if (
+          observed &&
+          result.navigation_progress_start != null &&
+          observed !== result.navigation_progress_start &&
+          !result.restart_injected
+        ) {
+          result.navigation_traversal_progress = observed;
+          result.still_navigating_on_restart = true;
+          // RESTART_MAP truncates the map-server log, so snapshot the combat
+          // markers produced before the restart; the proof sums pre + post.
+          result.markers_before_restart = combatMarkers(readMapLogText(), CID);
+          heartbeat(6, `map restart after observed traversal ${result.navigation_progress_start} -> ${observed}`);
+          result.restart = runStackRunner('RESTART_MAP');
+          result.restart_injected = true;
+          heartbeat(7, 'resumed');
+        }
       }
       if (entry.phase === 'RECONCILING' && !result.duplicate_injected && !dryRun) {
         const state = await readStateRow(CID);
@@ -609,7 +695,77 @@ async function livePreflight() {
   return result;
 }
 
-const mode = MODE === 'loop-preflight' ? loopPreflight : MODE === 'live-preflight' ? livePreflight : MODE === 'live' ? () => liveEntry({ dryRun: false }) : preflight;
+// One-shot corrective live proof. Fresh isolated Assassin NO_KILL_READY fixture
+// -> real adapter/bridge/PA transport -> real traversal -> RESTART_MAP only
+// after observed progress -> duplicate request -> Barcardi OnTouch
+// (ASSIN_Q 4->5 / quest 8005) -> completion with 0 attacks and 0 kills.
+async function liveAcceptance() {
+  const result = { mode: 'live-acceptance' };
+  heartbeat(1, 'fresh isolated Assassin fixture');
+  await prepareFreshFixture();
+  const trialState = await persistNoKillReadyState();
+  result.persisted_phase = trialState.assassin.noKillPhase;
+  result.fixture = (await isFixtureClean()) ? 'PASS' : 'FAIL';
+  if (result.fixture !== 'PASS') throw new Error('FIXTURE_INVALID');
+  const authorityBefore = await readAuthority(CID);
+  result.authority_before = authorityBefore.variables.ASSIN_Q;
+  result.start_position = await readPosition(CID);
+
+  result.live = await liveEntry({ dryRun: false });
+
+  const authorityAfter = await readAuthority(CID);
+  result.authority_after = authorityAfter.variables.ASSIN_Q;
+  result.quest_8005_present = Boolean(authorityAfter.questStates[8005]);
+  result.assin_q_sequence = [...new Set((result.live.loop ?? []).map((entry) => entry.authority))];
+  const post = combatMarkers(readMapLogText(), CID);
+  const pre = result.live.markers_before_restart ?? { attack: 0, kill: 0 };
+  result.attack_marker_count = Number(pre.attack ?? 0) + Number(post.attack ?? 0);
+  result.kill_marker_count = Number(pre.kill ?? 0) + Number(post.kill ?? 0);
+  result.picklog_kill_count = await countKillsInWindow(CID, '2000-01-01 00:00:00', '2100-01-01 00:00:00');
+  result.no_kill_phase_after = await readNoKillPhase(CID);
+
+  const checks = {
+    restart_injected: result.live.restart_injected === true,
+    restart_after_traversal_progress: result.live.still_navigating_on_restart === true,
+    real_traversal: result.live.navigation_start_position !== result.live.navigation_end_position,
+    duplicate_request_no_enqueue: Number(result.live.duplicate_enqueued ?? 1) === 0,
+    assin_q_3_to_4_to_5: result.assin_q_sequence.includes(4) && result.assin_q_sequence.includes(5),
+    quest_8005_present: result.quest_8005_present === true,
+    attack_count_zero: result.attack_marker_count === 0,
+    kill_count_zero: result.kill_marker_count === 0 && result.picklog_kill_count === 0,
+  };
+  result.checks = checks;
+  result.status = Object.values(checks).every(Boolean) ? 'NO_KILL_LIVE_PASS' : 'NO_KILL_LIVE_FAILED';
+  return result;
+}
+
+// Bounded lifecycle preflight: START -> STATUS -> STOP through the real runner
+// contract. Proves the harness now receives a non-null START result and that the
+// isolated stack reaches full readiness before any NO_KILL acceptance rerun.
+async function stackPreflight() {
+  const result = { mode: 'stack-preflight' };
+  result.status_before = stackStatus();
+  result.start_raw = runStackRunner('START', { capture: true });
+  result.stack_start_result_not_null = result.start_raw.length > 0;
+  const status = stackStatus();
+  result.stack_status = status;
+  result.start_status_ok = Boolean(
+    status &&
+      status.LOGIN_READY === 'YES' &&
+      status.CHAR_READY === 'YES' &&
+      status.MAP_READY === 'YES' &&
+      status.PRODUCTION_PORTS_UNTOUCHED === 'YES',
+  );
+  result.stop_raw = runStackRunner('STOP', { capture: true });
+  result.status_after_stop = stackStatus();
+  result.status =
+    result.stack_start_result_not_null && result.start_status_ok
+      ? 'START_STATUS_STOP_PREFLIGHT_PASS'
+      : 'START_STATUS_STOP_PREFLIGHT_FAILED';
+  return result;
+}
+
+const mode = MODE === 'loop-preflight' ? loopPreflight : MODE === 'live-preflight' ? livePreflight : MODE === 'stack-preflight' ? stackPreflight : MODE === 'live-acceptance' ? liveAcceptance : MODE === 'live' ? () => liveEntry({ dryRun: false }) : preflight;
 try {
   const result = await mode();
   heartbeat(12, `harness_status=${result.status}`);

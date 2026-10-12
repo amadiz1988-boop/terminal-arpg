@@ -290,6 +290,39 @@ function authorityQuestState(authority, questId) {
   return Number(authority?.questStates?.[questId] ?? -1);
 }
 
+function authoritativeNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = Number(value);
+  return Number.isSafeInteger(numeric) ? numeric : null;
+}
+
+// Authoritative arrival requires BOTH the destination map AND a live position
+// inside the objective tolerance. Same-map equality is not arrival: the
+// Assassin no-kill route starts and ends on in_moc_16, so comparing maps alone
+// would declare arrival before any traversal happened.
+function authoritativeArrival(authority, objective) {
+  if (!objective || typeof objective !== 'object') return false;
+  const objectiveMap = objective.map == null ? null : String(objective.map);
+  const authorityMap = authority?.map == null ? null : String(authority.map);
+  if (!objectiveMap || authorityMap !== objectiveMap) return false;
+  const destinationX = authoritativeNumber(objective.x);
+  const destinationY = authoritativeNumber(objective.y);
+  const currentX = authoritativeNumber(authority?.x);
+  const currentY = authoritativeNumber(authority?.y);
+  if (
+    destinationX === null ||
+    destinationY === null ||
+    currentX === null ||
+    currentY === null
+  )
+    return false;
+  const tolerance = Math.max(0, authoritativeNumber(objective.range) ?? 0);
+  return (
+    Math.abs(currentX - destinationX) <= tolerance &&
+    Math.abs(currentY - destinationY) <= tolerance
+  );
+}
+
 export function assassinEligibility(authority) {
   const failures = [];
   if (Number(authority?.currentJob) !== THIEF_JOB_ID) failures.push('JOB_MUST_BE_THIEF');
@@ -650,7 +683,7 @@ export function reconcileAssassinState(state, authority) {
   if (
     phase === AssassinPhase.NO_KILL_ACTIVE &&
     state.assassin.noKillPhase === AssassinNoKillPhase.NAVIGATING &&
-    (authority?.map === state.currentObjective?.map ||
+    (authoritativeArrival(authority, state.currentObjective) ||
       (assinQ >= 5 && authorityQuestState(authority, 8005) >= 0))
   ) {
     return evolve(state, {

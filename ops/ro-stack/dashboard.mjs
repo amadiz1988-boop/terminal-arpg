@@ -4518,7 +4518,10 @@ async function queueJobChangeAction(account, input) {
   const action = String(input.action ?? ''),
     job = String(input.job ?? ''),
     id = instanceId(account.accountId),
-    snapshot = await currentStatusSnapshot(id);
+    // SERVER_AGENT characters have no OpenKore status.json; their authoritative
+    // snapshot comes from the Persistent Agent read model. OpenKore characters
+    // still resolve through status.json first (unchanged legacy path).
+    snapshot = await currentCharacterLiveSnapshot(account, id);
   if (!snapshot) throw new Error('角色目前不在線上');
   const charId = Number(account.characterId);
   if (

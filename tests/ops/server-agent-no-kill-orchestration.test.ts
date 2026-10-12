@@ -42,11 +42,13 @@ function state(noKillPhase, extra = {}) {
   };
 }
 
-const authority = (assinQ, quests = {}, map = 'in_moc_16') => ({
+const authority = (assinQ, quests = {}, map = 'in_moc_16', x = null, y = null) => ({
   variables: { ASSIN_Q: assinQ },
   questStates: quests,
   items: {},
   map,
+  x,
+  y,
 });
 
 describe('NO_KILL_ROUTE sub-phase orchestration', () => {
@@ -101,8 +103,23 @@ describe('NO_KILL_ROUTE sub-phase orchestration', () => {
     expect(reconcileAssassinState(state('START_PENDING'), authority(4)).assassin.noKillPhase).toBe(
       AssassinNoKillPhase.NAVIGATING,
     );
+    // Same map is not arrival: the route starts and ends on in_moc_16.
     expect(
       reconcileAssassinState(state('NAVIGATING', { completedSteps: [] }), authority(4)).assassin.noKillPhase,
+    ).toBe(AssassinNoKillPhase.NAVIGATING);
+    expect(
+      reconcileAssassinState(state('NAVIGATING', { completedSteps: [] }), authority(4, {}, 'in_moc_16', 87, 102))
+        .assassin.noKillPhase,
+    ).toBe(AssassinNoKillPhase.NAVIGATING);
+    // Authoritative arrival inside the objective tolerance advances.
+    expect(
+      reconcileAssassinState(state('NAVIGATING', { completedSteps: [] }), authority(4, {}, 'in_moc_16', 87, 46))
+        .assassin.noKillPhase,
+    ).toBe(AssassinNoKillPhase.RECONCILING);
+    // Native completion while still NAVIGATING is also authoritative.
+    expect(
+      reconcileAssassinState(state('NAVIGATING', { completedSteps: [] }), authority(5, { 8005: 1 })).assassin
+        .noKillPhase,
     ).toBe(AssassinNoKillPhase.RECONCILING);
     const done = reconcileAssassinState(state('RECONCILING'), authority(5, { 8005: 1 }));
     expect(done.assassin.phase).toBe(AssassinPhase.MAZE);

@@ -91,15 +91,40 @@ assert.equal(navTranslation.action, 'start_navigation');
 assert.deepEqual(navTranslation.payload.route, [{ map: 'in_moc_16', x: 87, y: 48 }]);
 ok('navigating_dispatches_navigation');
 
-// 5. Destination reached advances to RECONCILING.
-const arrived = reconcileAssassinState(assassinState('NAVIGATING'), {
+// 5. Same-map equality is NOT arrival: the route starts and ends on in_moc_16,
+//    so the start position must not advance the phase.
+const sameMapNoProgress = reconcileAssassinState(assassinState('NAVIGATING'), {
+  variables: { ASSIN_Q: 4 },
+  questStates: {},
+  items: {},
+  map: 'in_moc_16',
+  x: 87,
+  y: 102,
+});
+assert.equal(sameMapNoProgress.assassin.noKillPhase, AssassinNoKillPhase.NAVIGATING);
+ok('same_map_start_position_does_not_advance');
+
+// 5b. Missing authoritative position fails closed (no false arrival).
+const missingPosition = reconcileAssassinState(assassinState('NAVIGATING'), {
   variables: { ASSIN_Q: 4 },
   questStates: {},
   items: {},
   map: 'in_moc_16',
 });
+assert.equal(missingPosition.assassin.noKillPhase, AssassinNoKillPhase.NAVIGATING);
+ok('missing_authoritative_position_does_not_advance');
+
+// 5c. Authoritative arrival within the objective tolerance advances.
+const arrived = reconcileAssassinState(assassinState('NAVIGATING'), {
+  variables: { ASSIN_Q: 4 },
+  questStates: {},
+  items: {},
+  map: 'in_moc_16',
+  x: 87,
+  y: 46,
+});
 assert.equal(arrived.assassin.noKillPhase, AssassinNoKillPhase.RECONCILING);
-ok('destination_reached_advances_to_reconciling');
+ok('authoritative_destination_arrival_advances_to_reconciling');
 
 // 6. RECONCILING emits no fake finish command (reconcile-only).
 const reconcileTranslation = translateQuestObjective(startObjective('RECONCILING'));
