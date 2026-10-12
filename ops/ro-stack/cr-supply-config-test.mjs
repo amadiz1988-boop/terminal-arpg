@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { atomicJsonWrite, canonicalConfigPath } from './dashboard/config-storage.mjs';
 import { clone, defaultConfigRow } from './dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
+import { fixtureTransportEnabled } from './test-fixture-command.mjs';
 
 export const CR_SUPPLY_TARGETS = Object.freeze({
   CR1: Object.freeze({ accountId: 2000102, characterId: 150069, name: '賴清德' }),
@@ -199,10 +200,15 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
   return { request };
 }
 
-export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody, json, ...dependencies }) {
+export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody, json,
+  enabled = () => fixtureTransportEnabled('GENERIC'), ...dependencies }) {
   const transport = createCrSupplyConfigTestTransport(dependencies);
   return async (url, request, response) => {
     if (url.pathname !== '/api/admin/test-fixture/cr-supply-config') return false;
+    if (!enabled()) {
+      json(response, 503, { error: 'fixture_transport_disabled' });
+      return true;
+    }
     const adminContext = resolveAdminContext(request);
     const body = adminContext && request.method === 'POST' ? await requestBody(request, 8192) :
       request.method === 'GET' ? Object.fromEntries(url.searchParams) : {};

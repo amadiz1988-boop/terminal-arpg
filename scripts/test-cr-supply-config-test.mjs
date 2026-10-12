@@ -160,6 +160,7 @@ try {
 const ctx = createAdminTestFixtureContext({ adminActorFromRequest: r => r.actor,
   loopbackRequest: r => r.local, isAdminSurfaceHost: r => r.headers.host === 'admin.g8land.com' });
 const routed = fixture(), output = [], route = createCrSupplyConfigTestRoute({ ...routed.deps,
+  enabled: () => true,
   resolveAdminContext: ctx, requestBody: async r => r.body,
   json: (_response, status, body) => output.push({ status, body }) });
 const url = new URL('https://admin.g8land.com/api/admin/test-fixture/cr-supply-config?role=CR1');
@@ -167,6 +168,31 @@ await route(url, { method: 'GET', headers: { host: 'play.g8land.com' }, actor: '
 eq(output.pop().status, 403);
 await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, body: routed.prepare() }, {});
 eq(output.pop().status, 200);
+// The HTTP entry stays closed until the existing generic fixture flag is exactly 1.
+const priorFlag = process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
+let disabledReads = 0;
+const gatedOutput = [], gated = fixture();
+const gatedRoute = createCrSupplyConfigTestRoute({ ...gated.deps,
+  resolveAdminContext: r => { disabledReads++; return ctx(r); },
+  requestBody: async r => { disabledReads++; return r.body; },
+  json: (_response, status, body) => gatedOutput.push({ status, body }) });
+try {
+  for (const value of [undefined, '0', 'true']) {
+    if (value === undefined) delete process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
+    else process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = value;
+    for (const method of ['GET', 'POST']) {
+      eq(await gatedRoute(url, { method, headers: { host: 'admin.g8land.com' }, body: gated.prepare() }, {}), true);
+      eq(gatedOutput.pop(), { status: 503, body: { error: 'fixture_transport_disabled' } });
+    }
+  }
+  eq(disabledReads, 0); eq(gated.state.saves, 0); eq(gated.state.writes, []);
+  process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = '1';
+  await gatedRoute(url, { method: 'GET', headers: { host: 'admin.g8land.com' } }, {});
+  eq(gatedOutput.pop().status, 200); eq(gated.state.saves, 0);
+} finally {
+  if (priorFlag === undefined) delete process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
+  else process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = priorFlag;
+}
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const invocation = source.indexOf('if (await handleCrSupplyConfigTest(url, request, response)) return');
 for (const guard of ["supportRequestContext && url.pathname.startsWith('/api/admin/')", '!mutationOriginAllowed(request)']) {
