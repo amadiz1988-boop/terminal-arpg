@@ -1,6 +1,77 @@
 # G8L-166 HP60 main exact pin 與真實 digest admission
 
-## 結果與範圍
+## 2026-10-13 正式續作結果：bind 前置 BLOCK
+
+本輪採 main 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9，model=gpt-6.1-sol effort=xhigh。任務分支先 merge 指定 main 並普通 push；START 已置頂 CONTROL_LOG 並全文貼 G8L-166。實際 hp60-authority-pin PASS；停在原 HP60 producer input 檢查，沒有執行 bind、publication 或正式部署。依本輪使用者停止條件，沒有修改工具或重試。
+
+### 第一個阻擋與證據
+
+PR #24 的 bind 要求原合法四份 hash-bound inputs：contractFile／contractSha256、releaseFile／releaseSha256、manifestPath／manifestSha256、buildReceipt／buildSha256、owner。該 release 必須是 PC10_G8L162_HP60_NATIVE_FORWARD_20261012、Native208b9d6a、APPLIED前代PC10_NATIVE_E783_WEB742_RECOVERY_20261012 rev12／fence40，並有原lease及完整rollback／inventory綁定。
+
+本輪只核查本任務 .local、control-log 的 g8l162-krm-binding／g8l162-live-20261012，以及原 hunt-cycle-e783-web427-release-20261012 目錄，JSON搜尋限定深度3／單檔2MiB。這些既有接續證據中未找到本次合法 HP60 producer inputs；未做全機搜尋。
+
+| 找到的原件 | 核對結果 |
+| --- | --- |
+| .local/hp60-input.json | schema=krm-scoped-native-build-input-v1，僅contract／roots／evidence的build import輸入，缺四份seal inputs欄位。SHA256=4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A。 |
+| .local/hp60-cli-receipt.json | 原Native208的import receipt，SHA256=FB67589C7F847EAE8E427877C3C11261130C01B80C8584441BD390C6982A94CD；不是四份producer input。本輪未重跑import／build。 |
+| 原release目錄 bound-inputs.json | 外層包含inputs；內層四份binding對應PC10_NATIVE_E783_WEB427_RECOVERY_20261012、Native=e783ec59、前代PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012 FINALIZED、legacy tooling ref。SHA256=91651355B865A5F5DB37BD89ECC98CEB30CA331884D3FA3522D5C2504C9B3DFA。 |
+
+不能把build import JSON當作seal inputs，也不能把e783舊producer當作HP60 successor。此次BLOCK為實際輸入前提不成立，沒有聲稱某個未執行的KRM命令返回錯誤碼。
+
+### 各步結果
+
+| 步驟 | 結果 | 耗時／說明 |
+| --- | --- | --- |
+| 任務分支 fetch／merge／push、START | PASS | main exact一致；Git與紀錄耗時未單獨量測。 |
+| hp60-authority-pin | PASS | 2510.4634ms，caller Stopwatch；輸出真實main pin。 |
+| 原HP60四份input檢查 | BLOCK | 找到的檔案型別／交易／Native／前代不符；本次正確input未找到。 |
+| hp60-authority-bind | BLOCK，NOT_RUN | 缺合法OriginalInputsFile；未用不符的檔案嘗試。 |
+| 封存容量檢查 | BLOCK，NOT_RUN | 本批精確producer／file plan未成立。 |
+| v2-materialize | BLOCK，NOT_RUN | 未產生candidate／bundle。 |
+| hp60-authority-prepare | BLOCK，NOT_RUN | 未產生真實cutover digest。 |
+| hp60-authority-publish | BLOCK，NOT_RUN | authority ref沒有發布。 |
+| v2-precheck | BLOCK，NOT_RUN | 未執行正式gate。 |
+| v2-admit | BLOCK，NOT_RUN | 未取得新admission。 |
+| v2-seal | BLOCK，NOT_RUN | 未建立正式seal。 |
+| Native apply／fence40→41 | BLOCK，NOT_RUN | 沒有上線208、沒有切換fence、沒有取得或接管lease。 |
+| Native health | BLOCK，NOT_RUN | 本輪未接觸正式runtime。 |
+| HP60／CR1／CR2／desktop／mobile | BLOCK，NOT_RUN | 沒有新版本，沒有角色或Browser操作，截圖NONE。 |
+| acceptance | BLOCK，NOT_RUN | 沒有玩家PASS evidence。 |
+| finalize | BLOCK，NOT_RUN | 沒有新final-receipt；PROMOTED／FINALIZED、lease RELEASED、pending=null、drift CLOSED未達成。 |
+| Web6b189292、private package／G8L-158排除 | BLOCK，NOT_RUN | Native完成是前置；尚未產生Web deploy id或新回滾基準。 |
+| Web a～g與Server Control Center Health | BLOCK，NOT_RUN | 轉蛋／重整還原／藥水／視窗邊界／manifest／HUNT／Health全部未驗；沒有Stop／Start。 |
+
+### Pin、部署識別與效能
+
+實際pin：refs/heads/main @ 01d95e56a787c3df6ecc4c1222427c5d8b28a8f9；fingerprint=4D4D3847A6A400437791A52BFD32D08AB0AABD315279E5E23965208EFCF934E2；pin檔SHA256=FC19A63525E42F3B608EB26A4DDD3EE28F08455BC23DC6153D7095050953160B。Git讀回authority parent=ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc，未改寫。
+
+Native目標deploy id=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，target SHA=208b9d6a707b12015e4f155e7a628b782a25b94b；Web target SHA=6b18929200250339f9e32c60787006377b5fc0cb。二者均未部署。原lease id=90a7785d-c967-40e0-963e-249b3ec2a6b9是本輪指定輸入，沒有讀寫正式lease，當前ACTIVE／RELEASED與drift實況UNKNOWN。前輪APPLIED資訊是歷史證據，不能當作本輪live readback。
+
+KRM_TIMING_SUMMARY=1已設定，pin stderr未產生timing summary。唯一實際KRM呼叫為pin，caller量測2.5104634秒；最慢已量步驟即pin，沒有另外四個已量步驟。START 03:05:21至結果紀錄03:11:00為339秒，包含Git／log／輸入查找，屬工作紀錄區間。Native／Web部署皆NOT_STARTED，部署總時間／完整步驟timing NOT_MEASURED，不能拿提前停止與舊39分鐘比較。
+
+首頁載入、API p50／p95、操作反應、long task>50ms／掉幀全部NOT_MEASURED；Browser／SSO未進入，沒有觀測到人工登入需求，截圖NONE。玩家本輪未收到新部署；目前可見畫面未驗，不能宣告HP60或Web功能PASS。
+
+### 中控所需處置與停止線
+
+中控需指定既有合法HP60 seal-input檔的實際位置，或安排原successor producer依真實前代、Native208 receipt及現行Web／private inventory生成四份完整binding。補齊後另派一次正式續作，先重驗當次reviewed main／authority／lease／前代／rollback／容量；不能重用e783 contract、測試fixture、假digest或手改正式紀錄。本輪沒有需要使用者決定的新玩法／UI／數值事項。
+
+本輪只更新本報告與CONTROL_LOG，原工具、config.toml、主資料夾、正式機未改。原pin／input對照及計時證據保留本任務.local/g8l166-main01-release；指定交付檔為%TEMP% gb-f9-r.txt。本任務工作分支1條，另沿用control-log；全案活躍分支數UNKNOWN。
+
+Review finding：缺合法HP60 producer inputs → RETURN_TO_USER（回中控補工程輸入），依使用者明文停止，不在途改工具重試；擴大搜尋／自行構造fixture → NO_FIX，無正式source及binding證據。
+
+LAST_GOOD = main01 exact pin PASS。
+CURRENT = STOPPED_BEFORE_HP60_AUTHORITY_BIND。
+FIRST_BROKEN_TRANSITION = OriginalInputsFile所指原HP60 producer seal binding未取得。
+ROOT_CAUSE = PR24序列依賴預先存在的四份真實HP60 inputs；現場接續資料只有build import及e783舊producer。
+MINIMAL_FIX = 本輪停止；由中控補合法inputs後另派續作。
+TESTS = 未改程式，不重跑前輪source測試；本輪KRM pin PASS。
+LIVE_ACCEPTANCE = NOT_RUN。
+PRODUCTION_TOUCHED = NO。
+READY / DONE = BLOCKED_DEPLOYMENT，DONE僅代表本輪停止回報完成。
+
+## PR #24 合併前來源紀錄（歷史）
+
+以下契約、指令、測試及 debug digest 為 PR #24 合併前紀錄，保留來源證據；本輪實際執行與停止位置以上方正式續作結果為準。
 
 本輪修復既有 KRM 發布入口，停在 PR，沒有操作正式機或發布 authority。採本 PR 合併後的 reviewed main SHA；1f589211 是前輪來源基準，不能以本 PR head 冒充 main。
 前輪 [d7c1d702 部署阻擋報告](https://github.com/amadiz1988-boop/terminal-arpg/blob/d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md) 保留實際 collector PASS／authority BLOCK 證據。
