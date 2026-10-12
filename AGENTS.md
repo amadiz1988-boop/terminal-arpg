@@ -1,4 +1,34 @@
-﻿# 鬼島傳說工作規則
+﻿## 分支、提交與 Linear 規則（最優先，與其他規則衝突時以這裡為準）
+
+### 主線
+- main 是唯一的主線，所有工作最後都要合併回 main。
+- 整合工作依照 MAINLINE_INTEGRATION_PLAN.md 的批次順序進行，一次只處理一批，驗收通過才進行下一批。
+
+### Linear 對應
+- 每個任務都要有 Linear 任務（編號格式 G8L-數字）。沒有 Linear 任務就不要開分支，要先請使用者建立任務。
+- 一個 Linear 任務只對應一條分支。
+- 分支命名：<類型>/G8L-<編號>-<簡短英文描述>，例如 feat/G8L-123-refine-ui、fix/G8L-456-login-crash。類型限 feat、fix、refactor、docs、test、chore。
+- commit 訊息格式：G8L-<編號>: <中文說明>，例如 G8L-123: 修正精煉材料流程。
+- PR 標題也要以 G8L-<編號> 開頭。
+
+### 分支數量
+- 每條分支都從最新的 origin/main 開出。
+- 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
+- 不要開新的 worktree，除非使用者明確同意。
+
+### 提交與推送
+- 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
+- 任務完成並驗收通過後，合併回 main，再刪除那條分支（本機和遠端都刪）。
+- 禁止 force push、對已推送的分支 rebase，以及 reset --hard，除非使用者明確同意。
+
+### 回報
+每次工作結束時，回報以下內容：
+- 這次處理的 Linear 任務編號
+- 動了哪些分支，以及推送結果
+- 目前進行中的分支數量
+- 還有哪些沒推送，以及原因
+
+# 鬼島傳說工作規則
 
 本文件是每個 Work／Codex 工作的第一份上下文。專案目前以 `ops/ro-stack/dashboard.mjs` 提供的 8788 Dashboard 為唯一玩家入口，rAthena Renewal、SERVER_AGENT／PA 與 MariaDB 為現行服務。OpenKore 保留為歷史參考，runtime count 維持 0。Vinext 瀏覽器 demo 與 D1 API 原型只保留為封存程式碼，接手時依 `docs/CURRENT_STATUS.md` 判斷實際執行環境。
 
