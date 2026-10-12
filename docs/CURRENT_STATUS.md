@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-12 CR1／CR2 Admin 補給測試設定來源
+
+兩個指定角色沿用正常 config／Native authority，新增真正 Admin 的供應設定 snapshot／apply／restore；support 維持拒絕。來源驗證完成，正式採用、Admin Browser 與真 CR cycle 尚未執行。交 PC 與 HUNT 合併發布；G106 未操作角色、Production 或 Native。契約與重用證據見 [本次入口](project-control/cr-supply-config-test-entry.md)。
+
 ## 2026-10-09 HUNT R2 負重投影修正候選
 
 原始 Native live-status 有 weight/max_weight，Player API 與背包卻顯示 0/0。
