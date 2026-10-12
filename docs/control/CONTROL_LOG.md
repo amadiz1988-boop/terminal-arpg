@@ -502,3 +502,13 @@
 - 下一步打算做什麼：<下一步>
 - 需要使用者決定的事：<事項或無>
 ```
+
+## 2026-10-12 20:40:15 +08:00 | START | W2-1
+- Linear 任務：G8L-24
+- 做了什麼：開工，修正 GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING；先用實際 index.html 與 app.js fixture 重現，再等待權威角色身分就緒後單次還原，保留 receipt/readback 與服務頁隔離。
+- 動到的分支和 commit SHA：control-log；產品分支 fix/G8L-24-service-restore-timing 將從最新 origin/main 4439a055c2a2a326a3a89f28b983788a4152d064 建立。
+- 推送結果：本筆紀錄尚未提交，接續單獨提交並推送。
+- 有沒有部署：沒有；本任務不連正式機或正式資料庫、不合併 main。
+- 測試結果：容量 preflight PASS；產品測試尚未執行。
+- 下一步打算做什麼：同步 Linear 開工留言，建立任務專用 worktree，重現、最小修正、跑 npm test 與專用測試、開 PR。
+- 需要使用者決定的事：無
