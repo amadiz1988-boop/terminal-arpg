@@ -1,3 +1,13 @@
+## 2026-10-12 20:47:00 +08:00 | START
+- Linear 任務：G8L-158
+- 做了什麼：更正前筆 START 中文編碼，保留原紀錄；開始依 G8L-155 @22aef584 將 21 筆 Git 與 208 筆 LFS 素材入庫；修正 15 份寵物 manifest 路徑並記錄 11 個缺失來源，授權只抄既有證據。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，origin/main 起點 eacd48b0；本筆於專用 W detached origin/control-log 提交。
+- 推送結果：開始日誌提交後一般推送 origin/control-log；素材尚未開始。
+- 有沒有部署：沒有。
+- 測試結果：沒跑。
+- 下一步打算做什麼：精確 attributes、Git LFS local 安裝、入庫清單、npm test 與 structure-budget、PR 到 main。
+- 需要使用者決定的事：unverified 授權類別集中交中控審閱；本輪不變更遊戲。
+
 ## 2026-10-12 20:45:13 +08:00 | START
 - Linear ???G8L-158
 - ???????? G8L-155 @22aef584 ? 21 ? Git ? 208 ? LFS ??????? 15 ??? manifest ????? 11 ???????????????
