@@ -17,7 +17,17 @@ export function resizeKafraBag(scene, frame) {
   grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');
   grip.setAttribute('aria-label','道具欄高度，向上拖曳加高');grip.title='向上拖曳加高道具欄';frame.append(grip);
   let drag=null,height=220;
-  const limits=()=>({min:220,max:Math.max(220,scene.clientHeight-16)});
+  const limits=()=>{
+    const rect=scene.getBoundingClientRect();
+    const nav=document.querySelector('#game > nav.tabs');
+    const edge=nav&&getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect().top:window.innerHeight;
+    const bottom=Math.min(rect.bottom-8,edge-8);
+    const top=Math.max(rect.top+8,8);
+    // Keep the bag inside the visible part of its scene, including after focus scroll.
+    const max=Math.max(0,Math.min(scene.clientHeight-16,bottom-top));
+    frame.style.bottom=`${Math.max(8,rect.bottom-bottom)}px`;
+    return {min:Math.min(220,max),max};
+  };
   const apply=value=>{
     const {min,max}=limits();height=Math.max(min,Math.min(max,value));
     scene.style.setProperty('--kafra-bag-height',`${height}px`);
@@ -36,8 +46,11 @@ export function resizeKafraBag(scene, frame) {
     event.preventDefault();const {min,max}=limits();
     apply(event.key==='Home'?min:event.key==='End'?max:height+(event.key==='ArrowUp'?47:-47));
   });
-  const observer=new ResizeObserver(()=>apply(height));observer.observe(scene);
-  return ()=>{drag=null;observer.disconnect();};
+  const refresh=()=>{if(scene.isConnected)apply(height);};
+  const observer=new ResizeObserver(refresh);observer.observe(scene);
+  window.addEventListener('scroll',refresh,{passive:true});
+  window.addEventListener('resize',refresh);
+  return ()=>{drag=null;observer.disconnect();window.removeEventListener('scroll',refresh);window.removeEventListener('resize',refresh);};
 }
 // New composition authorized by the user on 2026-09-28. Historical candidate
 // assets are reused; this file does not claim an earlier UI approval.
