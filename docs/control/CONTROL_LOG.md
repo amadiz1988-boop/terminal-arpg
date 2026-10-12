@@ -1,3 +1,13 @@
+## 2026-10-12 20:55:54 +08:00 | 完成
+- Linear 任務：G8L-158
+- 做了什麼：依 G8L-155 @22aef584 入庫 229 筆素材；Git 21 筆修正後 380886 bytes（0.363 MiB），LFS 208 個路徑 47163865 bytes（44.979 MiB），去重 165 物件 29881876 bytes（28.498 MiB）。15 份 manifest 改相對路徑，11 個缺失來源明記 missing，19 個存在來源明記 external-not-ingested；保存來源原始 hash／sourcePolicy，授權全部 unverified。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，2348e5e2a038161e6db4d6449b378e1a3239a55e；control-log 僅本檔案於 W detached 提交。PR #15：https://github.com/amadiz1988-boop/terminal-arpg/pull/15。本任務 1 條功能分支，全專案進行中總數未重新盤點。
+- 推送結果：成功，同名分支一般 push；LFS 165/165 上傳完成。素材／清單無待推修改；git lfs install 產生的 4 個本機 .githooks helper 與測試輸出不入庫。
+- 有沒有部署：沒有；未推 main、未合併 PR、未動來源工作窗分支或 config.toml，W 保留。
+- 測試結果：通過，npm test 7 檔案 114/114；structure-budget 專用 10/10、pretest agentsLines=400、violations=0；229/229 staged Git blob／LFS pointer hash／大小／storage 核對；Git LFS fsck OK。初次 START 中文轉碼錯誤已保留原紀錄並追加 UTF-8 更正，後續文字無 BOM。
+- 下一步打算做什麼：交中控核對 PR，Linear 轉 In Review。78 個 .fld2.bin 保留來源位置，未入庫、未清理。
+- 需要使用者決定的事：unverified 類別為寵物 139 筆、應用圖示／標誌 6 筆、BBOnline 3 筆、地圖 78 筆、MP3 3 筆；sourcePolicy 的授權自述已逐字保存，未自行裁定授權。
+
 ## 2026-10-12 20:47:00 +08:00 | START
 - Linear 任務：G8L-158
 - 做了什麼：更正前筆 START 中文編碼，保留原紀錄；開始依 G8L-155 @22aef584 將 21 筆 Git 與 208 筆 LFS 素材入庫；修正 15 份寵物 manifest 路徑並記錄 11 個缺失來源，授權只抄既有證據。
