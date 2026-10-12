@@ -1,3 +1,13 @@
+## 2026-10-12 17:48:40 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-154
+- 做了什麼：開始第三段第 3 至 6 項；取消正式前置 plan-only、程序內 bundle 驗證重用、補齊含 history 與空白時間的計時，執行離線前後對照。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，7edb27b851c12330f0e550338b60acfc09e08962；control-log。
+- 推送結果：前段成功，本段尚未提交。
+- 有沒有部署：沒有
+- 測試結果：本段尚未執行。
+- 下一步打算做什麼：取得修改前測試基準，各項獨立提交推送，完成後同步日誌及 Linear。
+- 需要使用者決定的事：無。
+
 ## 2026-10-12 17:46:30 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
 - 做了什麼：完成已核定 35 個依賴的原始 Git blob 收錄與配套 Git JSON。補記 finite archive 程式碼證據：bundle 第 286 行判斷、287 行建立 archive；343 行仍呼叫 sealPredecessorObjects，111 行走 archive.source，137 行跳過舊驗證，372 至 374 行完成容量检查與寫入。119 行 history.map 保留。
