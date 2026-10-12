@@ -512,3 +512,13 @@
 - 測試結果：容量 preflight PASS；產品測試尚未執行。
 - 下一步打算做什麼：同步 Linear 開工留言，建立任務專用 worktree，重現、最小修正、跑 npm test 與專用測試、開 PR。
 - 需要使用者決定的事：無
+
+## 2026-10-12 20:41:08 +08:00（台灣時間） | START 開工 | W2-2
+- Linear 任務：G8L-119、G8L-106、G8L-114、G8L-145。
+- 做了什麼：開始五件 Web 來源整合，逐件 fetch 並從最新 origin/main 建立獨立 worktree，以 cherry-pick -x 搬移指定提交；已存在內容跳過，衝突保留 main 現行行為。
+- 動到的分支和 commit SHA：fix/G8L-119-mobile-pet-label、feat/G8L-106-hunt-icons-card-banner、feat/G8L-106-supply-test-entry、fix/G8L-114-viewport-clamp、feat/G8L-145-app-icon；起始 origin/main 4439a055c2a2a326a3a89f28b983788a4152d064。日誌以專用 detached worktree 推送至 control-log，避免干擾其他工作者。
+- 推送結果：產品尚未提交；本筆日誌提交與推送結果於當次對話回報。
+- 有沒有部署：沒有；本輪僅建立程式碼 PR，不合併 main、不連正式機與正式資料庫、不改 config.toml。
+- 測試結果：容量 preflight PASS，預留計畫 2613190844 bytes；後續各件執行 npm test、structure-budget 與相關專用測試。
+- 下一步打算做什麼：推送 START 並在四張 Linear 卡留言開工，然後逐件檢查來源、整合、測試、推送與開 PR。
+- 需要使用者決定的事：無；測試入口預設關閉及既有功能衝突依來源證據查核。
