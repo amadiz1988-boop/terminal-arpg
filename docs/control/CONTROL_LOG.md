@@ -1,3 +1,13 @@
+## 2026-10-12 20:33:16 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-157
+- 做了什麼：依 G8L-155 報告修訂還原 ro-asset-index skill，使用 6e15f1cb 文字基準，補 b0f01cf8 references／抽取器及 ac6f2d49 validator；保留 main 既有索引和 resolver。
+- 動到的分支和 commit SHA：feat/G8L-157-ro-asset-index-skill 從 origin/main f83ec7e1 開出；專用 worktree C:/Users/Administrator/.codex/worktrees/G8L-157-asset-skill。control-log 使用此 worktree detached origin/control-log 單檔追加。
+- 推送結果：任務實作尚未提交；本筆日誌自身提交與推送結果於對話回報。
+- 有沒有部署：沒有。
+- 測試結果：本輪未執行；將跑 skill 驗證、npm test 及 structure-budget。
+- 下一步打算做什麼：移除原廠 UI 依賴與過時 runtime 權威敘述，補最小相容依賴，測試後 UTF-8 提交推送及開 PR 到 main。
+- 需要使用者決定的事：無。採本次最前面的作業位置覆寫指令；不改 G8L-160 分支、不碰主專案、不合併、不部署。
+
 ## 2026-10-12 20:30:24 +08:00（台灣時間） | 完成來源整合，待中控合併
 - Linear 任務：G8L-117／G8L-22、G8L-125；W1-A。
 - 做了什麼：完成正式 Web 0018c997 的 109 個獨有提交整合及相依轉蛋線合併，僅建立一個 worktree。第一階段人工限 AGENTS.md、debug-tool-registry.json、structure-budget-baseline.json：保留 main 核心及 AI 規則、來源新增 NPC 段落、42 個工具與 22 個 gap，baseline 聯集並保留雙邊數值來源；865 行既有設定檔原樣登記。轉蛋合併無衝突，雙邊世界樹按鈕全保留；僅對齊轉蛋五首音樂及共用清單測試，抽獎與兌換仍 fail-closed。
