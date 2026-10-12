@@ -1,3 +1,13 @@
+## 2026-10-12 19:06:00 +08:00（台灣時間） | 開始
+- Linear 任務：G8L-156
+- 做了什麼：依使用者新指示開始套用 pr4-review-fix.patch，只新增六筆 structure baseline 並原樣搬移整合計畫到 docs/control/；另外驗證 FLY_WING_RELOCATED 是否為 origin/main 既有失敗，成立則另建 G8L 任務，本 PR 不修 gameplay。
+- 動到的分支和 commit SHA：feat/G8L-156-mainline-batch-1，e074c3088e3e5fd2b9bdd636712c663f6009c445；origin/main 94604916a769909d0bd36ee9962748f3a8e3e206；共用日誌分支 control-log。
+- 推送結果：前版 PR #4 已推送；本次修正尚未提交。
+- 有沒有部署：沒有；不合併 PR、不部署、不 force push。
+- 測試結果：已讀取既有試合併證據，structure PASS、npm test 103 passed／1 failed；純 main 尚待本次直接重現。
+- 下一步打算做什麼：開始日誌推送及 Linear 同文同步後，套用指定 patch、核對 scope 及相關測試，推送 PR #4，再寫完成日誌。沿用既有隔離 trial 與鎖定依賴，不新增 worktree、不修改共享 dirty 檔案。
+- 需要使用者決定的事：無；新衝突依原要求回報。全專案進行中分支總數未確認。本輪沒有開始任何清理動作。
+
 ## 2026-10-12 18:25:52 | 完成
 - Linear 任務：G8L-154
 - 做了什麼：PR #3 本輪核對修正與證據完成。第 2 項 apply/rollover/resume 完整重驗、第 3 項深層 frozen、第 4 項 8/8 原始 blob 相同、第 5 項 seal 錯誤狀態回歸通過。第 1 項確認上限仍缺獨立來源，方案待使用者決定，未宣稱節省 plan-only。
