@@ -1,3 +1,7 @@
+## 2026-10-12 22:53:44 +08:00 | MERGE START G8L-162 / G8L-117
+- 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
+- 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
+
 ## 2026-10-12 22:53:13 +08:00 | MERGE START G8L-162 / G8L-117
 - 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
 - 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
