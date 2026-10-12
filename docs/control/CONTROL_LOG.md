@@ -1,3 +1,13 @@
+## 2026-10-12 17:56:08 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-154
+- 做了什麼：第 5 項完成，接上包裝腳本、核心驗證、precheck／construct、apply／health、readback 與 history 遍歷計時，stderr 輸出總表與空白區間。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，bc2ed24574ff3e65a1bcdd109b1f8896190a0352。
+- 推送結果：成功，origin 同名分支已核對。
+- 有沒有部署：沒有；沒有合併 main。
+- 測試結果：計時算法與原始返回值／例外保留測試 2/2 通過，語法檢查通過。
+- 下一步打算做什麼：第 6 項使用真實模組的隔離 fixture 比較修改前後結果及跨程序重驗。
+- 需要使用者決定的事：無。
+
 ## 2026-10-12 17:52:58 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
 - 做了什麼：第 4 項完成，同 process 以 bundle SHA256 重用成功完整驗證；每次仍檢查 bundle hash，context 或 binding 變更重驗，跨程序不共用快取。
