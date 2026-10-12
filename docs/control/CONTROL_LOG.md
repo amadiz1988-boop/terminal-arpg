@@ -1,3 +1,18 @@
+## 2026-10-13 06:48:34 +08:00 | DONE | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
+
+- 任務：G8L-168，model=gpt-6.1-sol effort=xhigh。本輪DEPLOYMENT_BLOCKED_BEFORE_INPUT_WRITE；DONE記錄停止回報完成，正式Native/Web尚未完成。G8L-166維持Done，沒有新增工作留言或狀態操作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已fetch、merge origin/main再普通push，HEAD/remote=736fe5dbfe84d4366155f0604afd77df76e7bd95；PR #25 GitHub已合併且merge SHA一致。主專案dirty工作未動，原工作樹現clean；本輪只清理本工作樹唯一已知Python測試快取，單檔操作PASS（5.734ms），沒有清理主專案或正式檔。
+- PASS前置：新metadata容量計畫真實guard PASS，caller42.3051ms，extraBytes2097152，plan SHA256 C5401AF3306F9FFF4FA82CE9268AEE742BC069A34151296ADFB4774C98946007。guard原始輸出保留，另由實際plan bytes計算plan_sha256綁定。當批有限archive maxima=8192objects/8192references/1073741824bytes，按前代實測7615/7655/521308356制定，未沿用舊caps；未進seal，這些maxima不代表封包驗證PASS。
+- 第一個BLOCK：已使用main736正式執行hp60-authority-produce，owner=HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1，authority parent=ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc；原seed SHA256 4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A。真實返回STOP_RECOVER／KRM_HP60_PRODUCER_METADATA_BUDGET、exit1、caller9594.0926ms；producer輸出目錄仍空、正式四份seal inputs未產生、新successor交易目錄不存在。
+- 原因與停止：本輪由執行者設定的2MiB metadata budget不足。published producer在計算所有metadata bytes後、任何輸出寫入前檢查bytes<=plan.extraBytes；錯誤沒有回報所需actual bytes，故實際metadata總量UNKNOWN。依使用者前置失敗停止，本輪沒有調高計畫重試、沒有修改工具、沒有生成fake inputs或digest，沒有新工具PR需求。
+- 後續：pin/bind/檢查/materialize/prepare/publish/precheck/admit/seal/apply/health/acceptance/finalize全部BLOCK、NOT_RUN，各步耗時NOT_MEASURED。Native目標deploy id=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，SHA208b9d6a707b12015e4f155e7a628b782a25b94b；未部署，未切fence40→41，未取得或接管lease。
+- 正式唯讀收尾：原PC10_NATIVE_E783_WEB742_RECOVERY_20261012仍APPLIED rev12、journal hash9DCF7A44B96AF6213DB2A30B092C5B249E9AA450FBBFBE819936DFA0637C2E1C；原lease90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE、fence40、pending指向原交易、drift OPEN。effective bundle Native=e783ec59ec552f70e7fe1f99b7734810302aec56、Web74290a56ce7015c9b951f713f326bd6625ef9e22、assets9db78ab0fe3dc974835494c14167578526c538a1。本輪無Production mutation、restart或rollback；沒有新PROMOTED/FINALIZED/lease RELEASED/drift CLOSED證據。初次收尾讀回用了兩個錯誤控制檔路徑；保留原讀回，最後採既有KRM_LEASE/KRM_PENDING exports的真實路徑，沒有把找不到錯路徑判為正式檔缺失。
+- 驗收/效能/Web：HP60補給往返、desktop/mobile、CR1/CR2 NOT_RUN；API p50/p95、FPS、long task、記憶體NOT_MEASURED、截圖NONE。固定Web6b18929200250339f9e32c60787006377b5fc0cb未建立deploy id、未部署；G8L-158排除、private package、a～g均BLOCK/NOT_RUN。Server Control Center沒有Health/Stop/Start操作。當前runtime health未量測。
+- Timing：KRM_TIMING_SUMMARY=1實際生效，producer process total9569.0817ms、hp60.producer FAILED6993.0384ms、unmeasured2576.0433ms；caller完整9594.0926ms。唯一且最慢已執行KRM步驟為producer，完整部署總時間與最慢步驟NOT_MEASURED，不能與舊39min比較。START06:39:44至producer返回06:43:26.099為222.099秒，僅工作區間，含來源準備/讀取/計畫；正式Native/Web apply均未開始。
+- 中控接續/人類決策：重新核估真實producer metadata總量，建立足額且hash-bound的當批容量計畫後另派續作；保留此失敗attempt，不在本輪重試。這是caller容量輸入問題，現有guard與budget檢查維持，沒有已證明需要改工具程式碼的缺陷；若後續確需工具修改，仍須PR到main並停在PR。沒有新增玩法/數值/費用/獎池/UI/資料保存事項需使用者決定。
+- 交付與推送：UTF-8 C:/Users/Administrator/AppData/Local/Temp/gb-f11-r.txt含逐步PASS/BLOCK、耗時、deploy id/SHA/驗收/效能/對39min比較/最慢步驟/決策/model。原producer argv/raw output/timing、容量原件、有限caps basis及authoritative stop readback保留本機.local，不進Git。任務分支維持main736，無source變更或未推送tracked變更；本任務工作分支1條，另用control-log，全案活躍數UNKNOWN。
+- CONTROL_LOG：本段去重只插最上方，舊bytes保留；control-log commit僅CONTROL_LOG.md，UTF-8 commit -F、普通push；同段全文貼G8L-168，不改Linear狀態。不改config.toml、不手改state/lease/journal/receipt、不hack接手、不手動重啟、不回滾。
+
 ## 2026-10-13 06:39:44 +08:00 | START | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；中控已合併PR #25，使用者同意本輪正式bug部署。G8L-166維持Done，本輪只在G8L-168記錄新工作。
