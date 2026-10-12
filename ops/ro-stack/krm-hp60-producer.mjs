@@ -111,7 +111,7 @@ export function hp60ProducerFiles(draft,build,output){
   const inputsRef=put('seal-inputs.json',inputs);return {files,inputs,inputsRef};
 }
 export function produceHp60Inputs(args,facts){return timedSync('hp60.producer',()=>produceMeasured(args,facts));}
-function produceMeasured(args,facts){
+function assembleHp60Metadata(args,facts){
   const root=assertRoot(args['production-root'],false),output=outputDirectory(args.output);
   const seed=readKrmSealInput(args.inputs,args['inputs-sha256']);
   const plan=readKrmSealInput(args['capacity-plan'],args['capacity-plan-sha256']);
@@ -162,11 +162,37 @@ function produceMeasured(args,facts){
     archive_limits:ref(args['archive-limits']),
     payload_rows:current.size,release_digest:draft.release.digest,production_touched:false,lease_acquired:false});
   const bytes=[...files.values()].reduce((n,b)=>n+b.length,0);
-  need(bytes<=plan.extraBytes,'METADATA_BUDGET');
+  return {output,files,inputs,inputsRef,draft,controls,bytes,plan};
+}
+export function hp60MetadataSummary(files){
+  const metadata_files=[...files].map(([path,bytes])=>({path,bytes:bytes.length,sha256:bytesHash(bytes)}));
+  return {metadata_bytes:metadata_files.reduce((n,r)=>n+r.bytes,0),metadata_files};
+}
+export function assertHp60MetadataBudget(summary,budget){
+  need(summary.metadata_bytes<=budget,
+    'METADATA_BUDGET required_bytes='+summary.metadata_bytes+' budget_bytes='+budget);
+}
+function verifyProducerSources(args,controls){
   for(const [p,sha] of [[args.inputs,args['inputs-sha256']],[args['archive-limits'],args['archive-limits-sha256']],
     [args['capacity-plan'],args['capacity-plan-sha256']],[args['capacity-result'],args['capacity-result-sha256']]])
     need(sameHash(hash(p),sha),'SOURCE_CHANGED_BEFORE_OUTPUT');
   for(const r of controls)need(sameHash(hash(r.path),r.sha256),'LIVE_CHANGED_BEFORE_OUTPUT');
+}
+// Read-only inspection shares the exact serializer and all input/predecessor checks.
+// It returns sizes and hashes only, and never enters the producer write loop.
+export function inspectHp60Metadata(args,facts){
+  return timedSync('hp60.metadata_inspect',()=>{
+    const prepared=assembleHp60Metadata(args,facts);
+    verifyProducerSources(args,prepared.controls);
+    return {result:'KRM_HP60_PRODUCER_METADATA_MEASURED',...hp60MetadataSummary(prepared.files),
+      budget_bytes:prepared.plan.extraBytes,within_budget:prepared.bytes<=prepared.plan.extraBytes,
+      production_touched:false,output_written:false,lease_acquired:false};
+  });
+}
+function produceMeasured(args,facts){
+  const {output,files,inputs,inputsRef,draft,controls,bytes,plan}=assembleHp60Metadata(args,facts);
+  assertHp60MetadataBudget(hp60MetadataSummary(files),plan.extraBytes);
+  verifyProducerSources(args,controls);
   for(const [name,bytes] of files)fs.writeFileSync(path.join(output,name),bytes,{flag:'wx'});
   loadKrmSealBinding(inputs);
   for(const r of controls)need(sameHash(hash(r.path),r.sha256),'LIVE_CHANGED_AFTER_OUTPUT');

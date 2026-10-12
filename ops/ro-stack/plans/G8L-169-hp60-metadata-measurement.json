@@ -1,0 +1,89 @@
+{
+  "schema_version": "g8l169-hp60-metadata-measurement-v1",
+  "task": "G8L-169",
+  "model": "gpt-6.1-sol",
+  "effort": "xhigh",
+  "mode": "READ_ONLY_ASSEMBLY_NO_PRODUCER_WRITE",
+  "original_published_facts": {
+    "repository": "https://github.com/amadiz1988-boop/terminal-arpg.git",
+    "head": "736fe5dbfe84d4366155f0604afd77df76e7bd95",
+    "remote_tooling_sha": "736fe5dbfe84d4366155f0604afd77df76e7bd95",
+    "clean": true,
+    "fingerprint": "04A53BCA1CA05090C322BAD6F05C5F6D7F51539CDDAF75F217C6E75CC361C8F8"
+  },
+  "measurement_source_sha256": "60DD80DC845B1AEC30ED3365115F7549AED6FBEC24FE3A7B47BA523E2BF2EA7C",
+  "seed": {
+    "path": "C:\\Users\\Administrator\\.codex\\worktrees\\fix-G8L-162-krm-native-successor-binding\\.local\\hp60-input.json",
+    "sha256": "4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A",
+    "bytes": 92437
+  },
+  "f11": {
+    "measured_at": "2026-10-12T23:00:13.338Z",
+    "elapsed_ms": 6964.6864,
+    "metadata_bytes": 6931504,
+    "metadata_files": [
+      {"path":"native-build-input.json","bytes":417612,"sha256":"6A86F658A37C26C204E55C48E6CFCD64E919B54AA4D4F53F928F831A3A3B48E7"},
+      {"path":"manifest.json","bytes":3877254,"sha256":"A50EE1F3F0BF65A7C40164ADB73066D56A3A84DB61506CE16FD368A503674A64"},
+      {"path":"native-build.json","bytes":11600,"sha256":"123F567B71250ED364DD8ECD884B6C0FB9C9858578D113E7AC5CC3BFED5DC25D"},
+      {"path":"producer-contract.json","bytes":396544,"sha256":"138BECDC3C1D99CD4E81C5F5FAA83066E79AF8C0B2E2B7DDA483C83AB3AADED2"},
+      {"path":"producer-release.json","bytes":2224732,"sha256":"EFB0A6E25088B64390C9F5CE3C1F281F1420956FFE20EDC780B8F8DA4E53BD0B"},
+      {"path":"seal-inputs.json","bytes":1036,"sha256":"12D618648A80C6B1EBA58E68A106DE878752A3FCFC424EDC0C30F1E458A782EB"},
+      {"path":"producer-evidence.json","bytes":2726,"sha256":"64488C6708DA259177B396FCA06D62071AC689792792B3BF33141750B9A47DC9"}
+    ],
+    "budget_bytes": 2097152,
+    "within_budget": false,
+    "output_files_after": []
+  },
+  "new_plan": {
+    "path": "ops/ro-stack/plans/G8L-169-hp60-producer-capacity-plan.json",
+    "sha256": "1737961B526E8AFAF11777D596D61E3E3890DECAEED00389872E3D208365F7FB",
+    "measured_at": "2026-10-12T23:01:25.370Z",
+    "elapsed_ms": 6914.5139,
+    "metadata_bytes": 6931520,
+    "metadata_files": [
+      {"path":"native-build-input.json","bytes":417612,"sha256":"6A86F658A37C26C204E55C48E6CFCD64E919B54AA4D4F53F928F831A3A3B48E7"},
+      {"path":"manifest.json","bytes":3877254,"sha256":"A50EE1F3F0BF65A7C40164ADB73066D56A3A84DB61506CE16FD368A503674A64"},
+      {"path":"native-build.json","bytes":11600,"sha256":"16C9A1F9096C987A6F1196D27BE90118FF92CCB049CA00D79EA0A44A2469AC1D"},
+      {"path":"producer-contract.json","bytes":396544,"sha256":"B401ECF5384A161F4E27CDEE6A5441912C550C6ADC5BC0CE44CC9B47E6B8138E"},
+      {"path":"producer-release.json","bytes":2224732,"sha256":"EFB0A6E25088B64390C9F5CE3C1F281F1420956FFE20EDC780B8F8DA4E53BD0B"},
+      {"path":"seal-inputs.json","bytes":1036,"sha256":"DA88B517F37CCBB7A9E7F18D29B7C2145A670A69037819D7A1F156BC0BDD0B8E"},
+      {"path":"producer-evidence.json","bytes":2742,"sha256":"4B1036E5E1AAB6218529030C4FC3A86CD526788FF553CD465C70FAFAA8982046"}
+    ],
+    "budget_bytes": 8716288,
+    "headroom_bytes": 1784768,
+    "within_budget": true,
+    "output_files_after": [],
+    "capacity_guard": {
+      "result": "PASS",
+      "errors": [],
+      "warnings": [],
+      "projectedBytes": 8716288,
+      "freeBytes": 323608305664,
+      "remainingBytes": 323599589376,
+      "capacityAlerts": [],
+      "requiresCapacityReport": false,
+      "repeatedBytes": 0,
+      "limits": {
+        "newBytes": 5368709120,
+        "freeReserve": 107374182400,
+        "repeatedBytes": 268435456,
+        "maxFiles": 100000,
+        "growthRatio": 1.25
+      },
+      "authority": "CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT"
+    },
+    "guard_sha256": "1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B"
+  },
+  "f11_preserved": [
+    {"path":".local/g8l168-f11/producer-argv.json","sha256":"DD929E18BAEA2EF3062A85D5DE7D6873B5C58C452D1F9D4EBF45D22E2D587910","bytes":1660},
+    {"path":".local/g8l168-f11/producer-capacity-plan.json","sha256":"C5401AF3306F9FFF4FA82CE9268AEE742BC069A34151296ADFB4774C98946007","bytes":804},
+    {"path":".local/g8l168-f11/producer-capacity-result.json","sha256":"FA5AC56D00FF6D82435605C6F190FEAC3BB0E662EE453B26AD04329FE877C230","bytes":753},
+    {"path":".local/g8l168-f11/archive-limits.json","sha256":"BE8B2140D845DE2E7E705225C13C89444378B5C3ED1E6CCAEC2BFB4E1248C950","bytes":89},
+    {"path":".local/g8l168-f11/producer-raw.log","sha256":"B13A1A5EDF956D7D0ADC6EA82B5A4D7DCA71F58785C1C9485A932E50DEDECD63","bytes":1043},
+    {"path":".local/g8l168-f11/producer-timing.json","sha256":"B693070E1AA4D7AE32B41A6E14A4A80086009FA37C50710F3BB6C664D423A202","bytes":362}
+  ],
+  "production_touched": false,
+  "formal_producer_run": false,
+  "lease_acquired": false,
+  "interpretation": "Metadata hashes are measurement evidence only, never deployable seal inputs. The original clean main facts were captured before the inspection-only source extraction; no dirty source is admitted. Merge SHA/fingerprint and actual capacity free-space must be freshly checked after review."
+}

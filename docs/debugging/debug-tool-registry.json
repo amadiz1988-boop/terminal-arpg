@@ -24,11 +24,12 @@
       "covers": [
         "APPLIED rev12 HP60 producer through actual seal binding, rebind and predecessor consumers",
         "Native-only delta, immutable original inputs, current preimages and computed digest",
-        "Owner, lease, fence, journal, stage, payload, schema and archive-limit rejection matrix"
+        "Owner, lease, fence, journal, stage, payload, schema and archive-limit rejection matrix",
+        "Shared read-only metadata assembly, exact UTF-8 sizes and budget required_bytes diagnostics"
       ],
       "command": "node --test ops/ro-stack/tests/test-krm-hp60-producer.mjs ops/ro-stack/tests/test-krm-hp60-binding.mjs ops/ro-stack/tests/test-krm-hp60-build.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-hp60-producer.mjs",
-      "limits": "SOURCE_AND_ISOLATED_FIXTURE only. Original HP60 importer evidence is opt-in read-only. Production producer, authority publication, seal, apply and Browser acceptance are NOT_RUN; merge and reviewed main exact pin remain required."
+      "limits": "SOURCE_AND_ISOLATED_FIXTURE plus opt-in read-only metadata inspection. Original HP60 importer and predecessor evidence remain hash-checked; inspection emits only byte counts/hashes and never enters the write loop. Production producer, authority publication, seal, apply and Browser acceptance are NOT_RUN; merge and reviewed main exact pin remain required."
     },
     {
       "id": "g8l166-krm-main-exact-admission",
