@@ -1,3 +1,6 @@
+## 2026-10-12 23:11:11 +08:00 | MERGE START G8L-165
+- 中控（Grok Bot）審查後合併 terminal-arpg #20（https://github.com/amadiz1988-boop/terminal-arpg/pull/20，5693aa4e）：AGENTS.md 新增「決策權與完成定義」三條規則，被取代原文保存於 decision-log。純文件，不部署。
+
 ## 2026-10-12 23:07:33 +08:00 | DONE G8L-165 決策權與玩家體驗完成定義
 - Linear 任務：G8L-165；本筆 DONE 為使用者指定的規則文件與 PR 交付，合併由 Grok Bot（中控）決定。
 - 做了什麼：於 AGENTS.md「AI 分工與派工規則」後新增「決策權與完成定義」三條繁體中文規則，明定使用者的遊戲內容與功能方向決策權、Grok Bot 的技術決策與純修 bug 正式部署決策權，以及 AI 團隊玩家體驗自測自修。PR 與正式驗收均須記錄首頁載入時間、主要 API p50/p95、操作反應時間、long task／掉幀；退化自行修正，使用者只審成果。
