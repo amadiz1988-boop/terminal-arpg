@@ -69,3 +69,15 @@ ACCEPTED_BASELINE_CLOSURE 控制舊證據驗證的終止邊界。它允許停在
 第 4 至 6 項尚未施工：驗證重用、跨模組計時及前後等價測試需先選定依賴版本，避免把測試跑在其他 worktree 版本上。
 
 待選 finding：RETURN_TO_USER，依使用者多版本先詢問要求。硬編碼路徑：NO_FIX，依先列清單規則保留。history 讀取：NO_FIX，依本輪明示延後。
+
+## 使用者選定後的續作
+
+使用者已確認 35 個依賴統一採用 56ba8214 原始 Git blob，上文待選狀態保留為盤點時點紀錄。8 個舊版僅替換任務分支 Git tree，實體主工作目錄與其並行修改不覆寫。程式碼離線組裝位於 C:\Users\Administrator\.codex\visualizations\2026\10\11\01a12b4d-544b-7b93-bfc8-b377e045cb89\g8l154-offline，沒有新建 worktree。
+
+三份 import-time JSON 來源如下：
+
+- `docs/project-control/ci824-krm-release-contract.json`：56ba8214；blob `3bf573502d15a898e879859d6c2459cb01bf3de1`；SHA256 `cbd05e7516db1ba091caef034d332401bc9409544bc299f78688f6dce2a76fbd`。
+- `docs/project-control/production-capabilities.json`：56ba8214；blob `d8defe0d0e0298c97b16781de76f2ca63c0e0b2c`；SHA256 `b460aeeb409f80a988688299a2c65b6ca3fe99b3a0c176cf775b9a1ca9a65840`。
+- `docs/project-control/world-tree-auction-v1-private-assets.json`：56ba8214；blob `2ff36f299b53dc33dc0dbc389277aff41463c526`；SHA256 `5d00cd236d378056c6598f082020eaa906d54532c7f3c37f5dd2575264e8cd93`。
+
+Production closure 路徑證據：contract:759 定義 ACCEPTED_BASELINE_V1；bundle:286-293 建立 finite archive；bundle:343 仍呼叫 sealPredecessorObjects 並傳 archive；bundle:111 改走 archive.source，137 跳過非 archive 驗證；372-374 以 finish 檢查容量及 write 寫入。119 行 history.map 保留，不能宣稱未呼叫 sealPredecessorObjects 或不讀 history。

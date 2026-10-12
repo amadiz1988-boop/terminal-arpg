@@ -1,0 +1,276 @@
+{
+  "record": "WORLD_TREE_AUCTION_V1_PRIVATE_ASSETS",
+  "schemaVersion": 1,
+  "publicGitTracked": false,
+  "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+  "fileCount": 22,
+  "totalBytes": 51926082,
+  "assetTreeSha256": "67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1",
+  "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
+  "mediaDecode": "NOT_MEASURED",
+  "redistributionLicense": "NOT_VERIFIED",
+  "weekdayTimezone": "Asia/Taipei",
+  "weekdays": [
+    {
+      "weekday": 1,
+      "id": "pride",
+      "name": "傲慢",
+      "bgm": "requiem",
+      "playOrder": [
+        "requiem",
+        "money",
+        "steppers",
+        "2step",
+        "narvik",
+        "koshitantan",
+        "riot"
+      ]
+    },
+    {
+      "weekday": 2,
+      "id": "wrath",
+      "name": "憤怒",
+      "bgm": "riot",
+      "playOrder": [
+        "riot",
+        "requiem",
+        "money",
+        "steppers",
+        "2step",
+        "narvik",
+        "koshitantan"
+      ]
+    },
+    {
+      "weekday": 3,
+      "id": "envy",
+      "name": "嫉妒",
+      "bgm": "koshitantan",
+      "playOrder": [
+        "koshitantan",
+        "riot",
+        "requiem",
+        "money",
+        "steppers",
+        "2step",
+        "narvik"
+      ]
+    },
+    {
+      "weekday": 4,
+      "id": "greed",
+      "name": "貪婪",
+      "bgm": "money",
+      "playOrder": [
+        "money",
+        "steppers",
+        "2step",
+        "narvik",
+        "koshitantan",
+        "riot",
+        "requiem"
+      ]
+    },
+    {
+      "weekday": 5,
+      "id": "lust",
+      "name": "色慾",
+      "bgm": "narvik",
+      "playOrder": [
+        "narvik",
+        "koshitantan",
+        "riot",
+        "requiem",
+        "money",
+        "steppers",
+        "2step"
+      ]
+    },
+    {
+      "weekday": 6,
+      "id": "gluttony",
+      "name": "暴食",
+      "bgm": "steppers",
+      "playOrder": [
+        "steppers",
+        "2step",
+        "narvik",
+        "koshitantan",
+        "riot",
+        "requiem",
+        "money"
+      ]
+    },
+    {
+      "weekday": 7,
+      "id": "sloth",
+      "name": "怠惰",
+      "bgm": "2step",
+      "playOrder": [
+        "2step",
+        "narvik",
+        "koshitantan",
+        "riot",
+        "requiem",
+        "money",
+        "steppers"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "Hunter X Hunter 2011 Ost 3   Riot Extended_128k.m4a",
+      "role": "bgm",
+      "bytes": 3245378,
+      "sha256": "83fbe06d28631104e49959453d435ec3104c535e8d549451fb287489449b1cde",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "Koshitantan..._320k.mp3",
+      "role": "bgm",
+      "bytes": 3875565,
+      "sha256": "a5c45d7059b25e1e3bbc4f2b85a913cf4e58e6bbecc8ce34a258ac443827605a",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "Most Epic Anime OST - Requiem Aranea!_320k.mp3",
+      "role": "bgm",
+      "bytes": 5414445,
+      "sha256": "34f9bfa03c78b1d7d45bc288ba80c9d4a7d5c8cd06da6b649432f53010025013",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "Tales Weaver OST - Steppers on line_320k.mp3",
+      "role": "bgm",
+      "bytes": 5889645,
+      "sha256": "475902701648478df0e4bc342dafeea46f63edd122b3d541ef906fb569513be7",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "Tales Weaver OST - money money money_320k.mp3",
+      "role": "bgm",
+      "bytes": 4452525,
+      "sha256": "ff884a0a405f50c6c647d2a30a8bd36dd27e784f16fbdab8227ba1d2640c9986",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "TalesWeaver - Is This 2Step _320k.mp3",
+      "role": "bgm",
+      "bytes": 3903405,
+      "sha256": "661183114a0a9687f861e6668015f8cfd64fb6092ad629c2ca2c0d527729117a",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    },
+    {
+      "path": "films/sin-1-pride-poster.jpg",
+      "role": "poster",
+      "bytes": 246360,
+      "sha256": "19f3898c18b44008c52a0fffc26316943c95004c090edf810ade0f80ee79c88b",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-1-pride.mp4",
+      "role": "video",
+      "bytes": 2102063,
+      "sha256": "163a7d46ca392107ee3eea44a15b8c8d56dec33bdaf65251246bb8e09c186ebe",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-2-wrath-poster.jpg",
+      "role": "poster",
+      "bytes": 243913,
+      "sha256": "c71ee558d058731739108c9984748607b1a2b9240a9ec16407e71d075fc1ccf9",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-2-wrath.mp4",
+      "role": "video",
+      "bytes": 2479562,
+      "sha256": "d9884087e0a19f69b3e3995e3b25a70c617ba79fc77c2c7e523a58000af8c0b2",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-3-envy-poster.jpg",
+      "role": "poster",
+      "bytes": 269519,
+      "sha256": "8cfde545306c02d6aa020a719e648316170f950e96a1dee876828de905bff5ea",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-3-envy.mp4",
+      "role": "video",
+      "bytes": 2664828,
+      "sha256": "ad218832314f3cdea20f07ff965582efa20b7206ab99aced58e4737af2ec80b4",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-4-greed-poster.jpg",
+      "role": "poster",
+      "bytes": 264397,
+      "sha256": "d4893c1321bb861d58d3ba7713a3d964e16444bd0f72d767406c73047f8790a4",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-4-greed.mp4",
+      "role": "video",
+      "bytes": 2575820,
+      "sha256": "48e4cec3baeb4d60c4dae9aa2c8a67634289e2d681808f050a852b57c8f50ada",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-5-lust-poster.jpg",
+      "role": "poster",
+      "bytes": 246885,
+      "sha256": "6b659ecca550787155db21cdc3c75ee1dc35894264a730120ee9c84b78c68df9",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-5-lust.mp4",
+      "role": "video",
+      "bytes": 2325310,
+      "sha256": "d82ec6ce85dca697fc09306d222a575906bca0cc70f89072659b88f6f04dcbec",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-6-gluttony-poster.jpg",
+      "role": "poster",
+      "bytes": 249271,
+      "sha256": "aa6a55ceb193141d224a5c0ca0116b311cedc8c52637d9411cad8671c81e03a5",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-6-gluttony.mp4",
+      "role": "video",
+      "bytes": 2212956,
+      "sha256": "a194964c57ad195ae38d1a7ebf5e2574e0ba3c52fab031adfc7cc69dac083ca4",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-7-sloth-poster.jpg",
+      "role": "poster",
+      "bytes": 220685,
+      "sha256": "325eaa3b365cc7748cc1ee17865d505f7cb7ee0fd1460e0dc425cd30638e16ad",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-7-sloth.mp4",
+      "role": "video",
+      "bytes": 1925074,
+      "sha256": "3b5e9f24d9bb0d8188c6b4eaac2af990d58d404f4a6f9ef87f2f2147025d4cbb",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "manifest.json",
+      "role": "manifest",
+      "bytes": 5791,
+      "sha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
+      "sourceKind": "USER_PROVIDED_MANIFEST"
+    },
+    {
+      "path": "테일즈위버 OST - Good Evening,Narvik_320k.mp3",
+      "role": "bgm",
+      "bytes": 7112685,
+      "sha256": "302873c2e87c3db91027e36887d6a4a8820d883ada51ee4190ba403b3ad3a6a4",
+      "sourceKind": "USER_PROVIDED_AUDIO"
+    }
+  ]
+}

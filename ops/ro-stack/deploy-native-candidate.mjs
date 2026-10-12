@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -21,15 +22,45 @@ function call(args) {
 }
 export const NATIVE_STAGE_PHASE='FIRST_PROMOTION_NATIVE_STAGE_COMPLETE';
 export const reconciledPrefix='native-deploy-reconciled-';
+// Includes the 300 s governed gate, 150 s lifecycle gate, stream drain and
+// bounded headroom. Snapshot is read-only and retains its existing limit.
+export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
+// Held G108 measured one full validation at ~7 min; its readonly gate has
+// 20 min headroom. One gate + unchanged 150 s lifecycle + 150 s drain/snapshot.
+// stop and start are separate adapter invocations, each with this finite bound.
+export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
+  if(action==='snapshot')return 180000;
+  // Exact f32 NOT_STARTED continuation: 30 min gate + 5 min lifecycle/drain budget.
+  // This is a finite recovery budget, not a measured verifier duration.
+  if(['stop','start','database-bootstrap','attach-procdump'].includes(action)&&owner==='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'&&
+    leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&lease?.owner_task_id===owner&&lease.lease_id===leaseId&&
+    lease.transaction_id==='HUNT_SETTINGS_V3_R2_REPAIR_20261009'&&lease.fencing_generation===32&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576')return 2100000;
+  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
+    lease?.transaction_id==='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2'&&lease.owner_task_id===owner&&
+    lease.lease_id===leaseId&&lease.fencing_generation===18&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA')return 1500000;
+  // G108 service index: its readonly gate re-verifies the same sealed bundle the
+  // executor needed ~18 min to admit; 300 s killed the first stop gate.
+  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
+    lease?.transaction_id==='G108_SERVICE_INDEX_20261006_bfd4c1a'&&lease.owner_task_id===owner&&
+    lease.lease_id===leaseId&&lease.fencing_generation===19&&lease.status==='ACTIVE'&&
+    lease.bundle_sha256==='5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0')return 2100000;
+  return NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
+};
 // Lifecycle actions start long-lived services that inherit open handles. They
 // run with file-backed stdio so the caller waits only for the adapter process;
 // snapshot starts no service and keeps its JSON stdout pipe.
 // script is an isolated-fixture boundary; the CLI never passes it.
 export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(here,'native-runtime-adapter.ps1')}={}) {
-  return async action => {
+  return async (action,extra=[]) => {
+    // Only the post-reboot lifecycle passes an extra, exactly bounded attempt number.
+    check(extra.length===0||(action.startsWith('post-reboot-')&&extra.length===2&&extra[0]==='-Attempt'&&/^[1-3]$/.test(extra[1])),'NATIVE_ADAPTER_EXTRA_ARGUMENT');
     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
-      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId];
-    const options={windowsHide:true,timeout:180000,env:windowsPowerShellEnv()};
+      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
+    const leaseFile=path.join(root,'.local/ro-stack/production-deployment-lease/lease.json');
+    const lease=['stop','start','database-bootstrap','attach-procdump'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
+    const options={windowsHide:true,timeout:nativeCallerTimeout(action,lease,owner,leaseId),env:windowsPowerShellEnv()};
     if(action==='snapshot'){
       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});
       check(r.status===0 && !r.error,'NATIVE_RUNTIME_SNAPSHOT_FAILED');
@@ -48,6 +79,7 @@ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(h
 // The adapter boundary allows isolated lifecycle fixtures. CLI has no test-mode
 // or adapter injection and accepts only the canonical Production directory.
 export async function executeNative({root,file,sha256,owner,leaseId,authority,adapter,inspect=inspectNativeCandidate,webAdmission}) {
+  legacyIsolatedOnly(root);
   const dir=boundedPath(root,'.local/ro-stack'), stateFile=path.join(dir,'production-deployment-state.json');
   const leaseFile=path.join(dir,'production-deployment-lease/lease.json');
   const state=readJson(stateFile),lease=readJson(leaseFile);
@@ -167,6 +199,7 @@ export async function executeNative({root,file,sha256,owner,leaseId,authority,ad
 // and renames the journal. Staged candidate bytes are retained for audit.
 export const failedOperationPrefix='native-deploy-failed-';
 export function archiveFailedNativeOperation({root,owner,governanceSha,now=new Date()}) {
+  legacyIsolatedOnly(root);
   check(typeof owner==='string' && owner.length>0,'ARCHIVE_OWNER_REQUIRED');
   const dir=boundedPath(root,'.local/ro-stack'),lock=path.join(dir,'native-deploy.lock');
   check(fs.existsSync(lock),'NATIVE_OPERATION_RECORD_ABSENT');
@@ -220,6 +253,7 @@ export function evidenceRuntimePids(evidence) {
 // stage. The failed operation journal is renamed intact, never rewritten.
 export function finalizeRunningNativeStage({root,file,sha256,owner,leaseId,authority,failedOutput,oldPids,snapshot,apiHealth,
   governanceSha,inspect=inspectNativeCandidate,now=new Date(),dryRun=false}) {
+  if(!dryRun)legacyIsolatedOnly(root);
   const dir=boundedPath(root,'.local/ro-stack'),stateFile=path.join(dir,'production-deployment-state.json');
   const leaseFile=path.join(dir,'production-deployment-lease/lease.json'),pendingFile=boundedPath(root,pendingPath);
   const receiptFile=boundedPath(root,nativeReceiptPath),lock=path.join(dir,'native-deploy.lock');
@@ -327,8 +361,34 @@ export function finalizeRunningNativeStage({root,file,sha256,owner,leaseId,autho
 
 async function main(){
   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
+  if(a.action!=='krm-precheck')check(false,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
   const root=path.resolve(a['production-root']||'');
   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
+  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize','krm-rollover'].includes(a.action)) {
+    check(a.execute==='true' && a.owner,'KRM_EXPLICIT_EXECUTE_REQUIRED');
+    const {executeKrm}=await import('./krm-release-executor.mjs');
+    console.log(JSON.stringify(await executeKrm({action:a.action.slice(4),root,owner:a.owner,transactionId:a.transaction,
+      bundleFile:a.bundle,bundleSha256:a['bundle-sha256'],acceptanceFile:a.acceptance,acceptanceSha256:a['acceptance-sha256']})));
+    return;
+  }
+  if(a.action==='krm-precheck'){
+    check(a.manifest && a['native-root'] && a.owner && a.execute!=='true','KRM_PRECHECK_ARGUMENTS_REQUIRED');
+    const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
+    const result=await precheckKrmRelease({manifestPath:path.resolve(a.manifest),productionRoot:root,
+      nativeRoot:path.resolve(a['native-root']),buildReceipt:a['build-receipt']?path.resolve(a['build-receipt']):null,owner:a.owner,
+      rollover:a.rollover==='true'});
+    if(a.output){
+      const dest=path.resolve(a.output),relative=path.relative(root,dest);
+      check(relative.startsWith('..'+path.sep)||path.isAbsolute(relative),'KRM_OUTPUT_MUST_BE_EXTERNAL');
+      write(dest,result);
+    }
+    const {rollback_plan,runtime,...summary}=result;
+    console.log(JSON.stringify({...summary,rollback_plan_file:a.output||null,
+      rollback_web_path_count:rollback_plan?.web_preimages.length,
+      runtime_healthy:runtime?.pass===true}));
+    if(!result.eligible)process.exitCode=1;
+    return;
+  }
   check(git(sourceRoot,'status','--porcelain=v1','--untracked-files=all')==='','GOVERNANCE_SOURCE_DIRTY');
   const sha=git(sourceRoot,'rev-parse','HEAD'),url=git(sourceRoot,'remote','get-url','origin');
   check(url==='https://github.com/amadiz1988-boop/terminal-arpg.git','GOVERNANCE_REMOTE_INVALID');

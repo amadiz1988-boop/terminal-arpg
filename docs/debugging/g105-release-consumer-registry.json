@@ -1,0 +1,205 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "candidateOnly": true,
+  "layers": [
+    "DEPLOYMENT"
+  ],
+  "tools": [
+    {
+      "id": "g105-scoped-release-consumer",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-scoped-native-build.mjs",
+      "command": "node --test --test-name-pattern 'replacement Native|derived data|coverage describes|accepted local artifacts|G112 retains|incompatible old code|G106 exact Web SQL|G105 coupled' ops/ro-stack/tests/test-krm-scoped-native-build.mjs ops/ro-stack/tests/test-krm-g112-release-consumers.mjs ops/ro-stack/tests/test-krm-authority-adapter.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "six-sql-retention",
+        "scoped-native-build-import",
+        "derived-mob-data-binding",
+        "native-data-coupled-preimages",
+        "savepoint-preservation"
+      ],
+      "limits": "Source and isolated doubles only. G105_IMPORT_INPUT enables real existing-evidence readback. Publication, live precheck, lease, apply and player acceptance remain separate.",
+      "gapIds": [
+        "GAP-G105-RELEASE-CONSUMER"
+      ]
+    },
+    {
+      "status": "READY",
+      "gapIds": [
+        "GAP-G105-ACCEPTED-RETIREMENT"
+      ],
+      "id": "g105-accepted-retirement",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "command": "node --test --test-name-pattern \"accepted same component|accepted retirement requires|finalized Native predecessor|asset-adopting finalized\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "covers": [
+        "accepted-current-baseline-retirement",
+        "explicit-retirement-authority",
+        "no-history-recursion"
+      ],
+      "layers": [
+        "DEPLOYMENT"
+      ]
+    },
+    {
+      "id": "g105-sealed-six-sql-verify",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g112-release-consumers.mjs",
+      "command": "node --test --test-name-pattern \"six SQL retention\" ops/ro-stack/tests/test-krm-g112-release-consumers.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "six-to-six-ordered-sql-adoption",
+        "current-contract-validation",
+        "retained-five-to-six"
+      ],
+      "limits": "Direct helper tests only; immutable seal full verification still requires exact executor authority. No publication or apply.",
+      "gapIds": [
+        "GAP-G105-SEALED-SIX-SQL-VERIFY"
+      ]
+    },
+    {
+      "id": "g105-unstarted-continuation",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g105-continuation.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-g105-continuation.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "exact-unstarted-g105-admission",
+        "immutable-producer-binding",
+        "retained-executor-diff",
+        "closure-only-regression"
+      ],
+      "limits": "Isolated authority facts; optional G105_TEST_SEALED_ROOT reads immutable artifacts. Does not publish or grant Production authority."
+    },
+    {
+      "id": "g105-technical-closure",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-g105-closure.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-g105-closure.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "exact-g105-technical-closure",
+        "false-product-human-claim-rejection",
+        "closure-action-fence"
+      ],
+      "limits": "Source isolated tests only; publication and live closure require separate PC adoption. Original seal, product=false, human=false and prior14OPEN retained.",
+      "gapIds": []
+    },
+    {
+      "id": "g105-refine-data-only",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-scoped-native-build.mjs",
+      "command": "node --test --test-name-pattern \"refine data-only|derived data|coverage describes\" ops/ro-stack/tests/test-krm-scoped-native-build.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "accepted-hunt-unchanged-binaries-and-config",
+        "exact-129-material-row-restoration",
+        "converter-manifest-audit-provenance",
+        "reject-wrong-baseline-binary-config-provenance"
+      ],
+      "limits": "Local receipt importer only; G105_REFINE_IMPORT_INPUT enables real existing-evidence round-trip. No publication, seal, lifecycle or Production admission.",
+      "gapIds": [
+        "GAP-G105-REFINE-DATA-ONLY"
+      ]
+    },
+    {
+      "id": "g105-materialized-source",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/tests/test-krm-materialized-source.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-materialized-source.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "strict-eol-byte-reproduction",
+        "independently-verified-private-assets",
+        "reject-staged-unbound-semantic-symlink-path-changes"
+      ],
+      "limits": "Source admission only; actual fixture input optional, full package admission separately required. No publication, seal or live grant.",
+      "gapIds": [
+        "GAP-G105-MATERIALIZED-SOURCE"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-G105-RELEASE-CONSUMER",
+      "status": "CLOSED",
+      "owner": "G105_DROP_ZENY_INTEGRATION_20261007",
+      "capability": "Admit current-baseline Native replacement plus derived mob DB using accepted build evidence",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing importer, bundle, precheck and authority adapter",
+      "closedBy": [
+        "g105-scoped-release-consumer"
+      ],
+      "resolutionScope": "SOURCE_CANDIDATE_ONLY"
+    },
+    {
+      "status": "CLOSED",
+      "requiredTool": "Existing private asset consumer and direct tests",
+      "owner": "G105_DROP_ZENY_INTEGRATION_20261007",
+      "closedBy": [
+        "g105-accepted-retirement"
+      ],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "capability": "Retain explicitly authorized retirement in unchanged accepted asset component",
+      "resolutionScope": "SOURCE_CANDIDATE_ONLY",
+      "id": "GAP-G105-ACCEPTED-RETIREMENT"
+    },
+    {
+      "id": "GAP-G105-SEALED-SIX-SQL-VERIFY",
+      "status": "CLOSED",
+      "owner": "G105_DROP_ZENY_INTEGRATION_20261007",
+      "capability": "Real sealed SQL rows retained six-to-six with current contract validation",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing verifyKrmSqlSuperset direct tests and exact sealed-row readback",
+      "closedBy": [
+        "g105-sealed-six-sql-verify"
+      ],
+      "resolutionScope": "SOURCE_HELPER_ONLY; full seal executor admission remains blocked"
+    },
+    {
+      "id": "GAP-G105-REFINE-DATA-ONLY",
+      "status": "CLOSED",
+      "owner": "G105_REFINE_DROP_RESTORE_20261008",
+      "capability": "Import one restored mob data artifact with unchanged accepted HUNT Native binaries and configs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing scoped Native build profile/import/coverage plus direct tests",
+      "resolutionScope": "SOURCE_CANDIDATE_ONLY; 9 direct tests PASS including real input round-trip; publication and live admission pending",
+      "closedBy": [
+        "g105-refine-data-only"
+      ]
+    },
+    {
+      "id": "GAP-G105-MATERIALIZED-SOURCE",
+      "status": "CLOSED",
+      "owner": "G105_REFINE_DROP_RESTORE_20261008",
+      "capability": "Admit accepted EOL materialization and verified private assets while preserving exact Git identity",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing Web admission with strict source helpers and direct regression test",
+      "closedBy": [
+        "g105-materialized-source"
+      ],
+      "resolutionScope": "SOURCE_ADMISSION_ONLY; 15 direct tests PASS including retained38+1 input; full Web provenance/closure/preimage admission remains separately verified"
+    }
+  ]
+}

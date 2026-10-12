@@ -1,0 +1,633 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": [
+    "DEPLOYMENT",
+    "PA_STATE",
+    "OWNERSHIP",
+    "NATIVE_RECEIVE",
+    "RATHENA_AUTHORITY",
+    "RECONCILE",
+    "DATA_INDEX"
+  ],
+  "tools": [
+    {
+      "id": "hunt-recovery-scoped-build-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Exact e783 five-file delta against accepted b5fb", "Existing scoped profile routing and retained config/baseline", "New map artifact and compiler include trace binding", "Retained library/source/SDK hash rejection", "PDB header length and original successful attempt continuation with distinct producer/verifier provenance"],
+      "command": "node --test --test-name-pattern=\"PDB|Postbuild\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "limits": "Current affected tests cover actual-header bytes and synthetic original-attempt rejection without compiling or cleanup. Earlier seven contract/reference tests are retained. Read-only --inspect-postbuild verifies the exact original successful MSBuild attempt, eight pinned references, source/inputs/traces/artifacts and both tool identities; it writes no receipt. Only HUNT uses published --resume-postbuild for exact cleanup and receipt, then import. No new build, runtime, DB, deployment or Browser proof."
+    },
+    {
+      "id": "hunt-skill516-source-config-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-skill516-config.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact CR1 Git source and single-key byte equivalence",
+        "Finite seal effective config adoption and rollback preserving approved516",
+        "Original595 Native import provenance retained after tool checkpoint"
+      ],
+      "command": "node --test --test-name-pattern=\"skill516\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"retained595 metadata\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "limits": "Exact skill516 source amendment for this FINALIZED predecessor and Native e783 APPLY only; offline tests and read-only proof do not grant Production or Browser PASS."
+    },
+    {
+      "id": "g138-existing-build-import-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["G138 existing-build exact scoped profile", "F682 and exact B5FB map with retained 6e829 char/libs split roots", "B5FB immutable F682 plan and actual map63 output argv", "Original 22/89 source identities and dc91 eight-row rollback", "Composite receipt, artifact and reuse-input rejection", "Final test checkout historical exception and current source hash rejection"],
+      "command": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
+      "test": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
+      "limits": "Current affected run executes the actual historical checkout clause and current 72-ref hash clause with one 3-byte file, then cleans only its own temp. Repeated synthetic references prove the component guard, not actual Native source coverage. Earlier accepted 131 checks and original 22/89 source proof are retained without rerun. Original G138 and F682 profiles keep their historical test hash checks. No full private-receipt import, binary execution, Native build, DB, Browser, runtime, release admission or Production proof. This candidate registry entry is not adoption into frozen T/W or shared canonical C."
+    },
+    {
+      "id": "g135-authority-read",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py",
+      "layers": [
+        "PA_STATE",
+        "OWNERSHIP",
+        "NATIVE_RECEIVE"
+      ],
+      "covers": [
+        "authority-read actual source extracted C++ isolated regression"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py --output <fresh-nonproduction-evidence>",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-read.py --output <fresh-nonproduction-evidence>",
+      "limits": "Offline source-extract harness with stubs. No full translation unit, MariaDB, runtime, Browser or Production proof."
+    },
+    {
+      "id": "g137-parser-boundary",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py",
+      "layers": [
+        "NATIVE_RECEIVE",
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "parser-boundary actual source extracted C++ isolated regression"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py --source C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp --max-inventory 100",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-parser-boundary.py --source C:/Users/Administrator/source/ghost-island-rathena/src/map/persistent_agent.cpp --max-inventory 100",
+      "limits": "Offline source-extract harness with stubs. No full translation unit, MariaDB, runtime, Browser or Production proof."
+    },
+    {
+      "id": "g138-teleport-restart-predicates",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "layers": [
+        "RECONCILE",
+        "PA_STATE"
+      ],
+      "covers": [
+        "Accepted teleport command blocks recovery; source SQL predicates in isolated SQLite restart snapshot"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "test": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-teleport-restart-predicates.py",
+      "limits": "Read-only Native source; in-memory SQLite. Does not prove full process crash, MariaDB durability, money safety or live recovery."
+    },
+    {
+      "id": "g142-authority-reconnect",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-reconnect.py",
+      "layers": [
+        "PA_STATE",
+        "RECONCILE",
+        "OWNERSHIP"
+      ],
+      "covers": [
+        "Actual reconnect guard ERROR/MISSING/identity and paused timeout budgets"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-authority-reconnect.py --output <fresh-nonproduction-evidence>",
+      "test": "same command; --expect-residual only on parent source",
+      "limits": "Actual extracted C++ with SQL/engine stubs; not full translation unit, runtime or MariaDB proof."
+    },
+    {
+      "id": "cr3-native-direct",
+      "status": "READY",
+      "path": "C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py",
+      "layers": [
+        "PA_STATE",
+        "OWNERSHIP",
+        "RECONCILE"
+      ],
+      "covers": [
+        "CR3 F1 checkpoint producer/restore recovery",
+        "CR3 F6 canonical warp index",
+        "CR3 F8 quarantine persistence diagnostics",
+        "G141 release CAS preserves farm config",
+        "CR3 F5 known-not-started versus confirmation UNKNOWN",
+        "CR3 F10 nested dialogue checkpoints",
+        "G138 current asynchronous save counterexamples",
+        "G138 char storage admission extracted C++"
+      ],
+      "command": "python C:/Users/Administrator/source/ghost-island-rathena/tools/pa-command-contract/test-cr3-direct.py --case <f1|f6|f8|g141|f5|f10|g138|g138_schema> --output <fresh-nonproduction-evidence>",
+      "test": "Run each case once after storage capacity PASS. Before fix must reproduce failure; fixed extraction passes.",
+      "limits": "Actual extracted C++ compiled by MSVC; engine/SQL transport and G141 release callee are stubs. Not full translation-unit, Native runtime, SQL transaction, Browser or Production acceptance. g138 PASS reproduces open defects. g138_schema is an uncalled schema admission only; no enabled atomic route."
+    },
+    {
+      "id": "krm-composite-predecessor-current-v2",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Current finalized native product with authenticated retained historical failed closure",
+        "Exact G114 f34 rollback closure and next WEB_ONLY predecessor, isolated cutpoint and rejection coverage",
+        "Active failure successor, forged marker, sealed lineage and same/newer fence rejection"
+      ],
+      "command": "precheckCompositePredecessor(root, [], { details: true, releaseData }) from the registered current source path; read-only actual entry",
+      "test": "node --test --test-name-pattern=\"f34|historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
+      "limits": "Read-only Production precheck and isolated fixture only. Source publication and deployment require exact separate adoption. Historical lower fence requires finalized owner/receipt/bundle/baseline proof; legacy 89-92 entry remains historical.",
+      "gapIds": [
+        "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER"
+      ]
+    },
+    {
+      "id": "krm-file-metadata-monitor",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-live-state-collector.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact deploymentMonitor export; FILE_METADATA_ONLY state/lease/pending and guarded receipt projection",
+        "Import without Acorn; actual runtimeClosure still requires admitted Acorn parser"
+      ],
+      "command": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "test": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "limits": "SOURCE_AND_ISOLATED_METADATA_FIXTURE only; deploymentMonitor requires runDirectories=[]; NO_FULL_COLLECTOR/runtime/DB/secrets; actual parser tests use existing admitted Acorn8.18.0 context; no G108 P1 invocation until separate PC source/pair ACK and one-attempt admission",
+      "gapIds": [
+        "GAP-G108-P1-ACORN-ENTRY"
+      ]
+    },
+    {
+      "id": "g8l96-post-reboot-reconciliation",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-release-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Same-transaction post-reboot evidence using the existing KRM executor",
+        "Immutable historical executor bridge, stale receipt rejection and read-only preflight",
+        "Existing detached Native lifecycle selection and fail-closed ProcDump/job proof",
+        "Bounded G95 v2 post-reboot lifecycle: v2 lease guard, tracked stop, detached restart, sentinel ProcDump wait, NO_JOB Dashboard caller-job start, counted attempts"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1",
+      "limits": "Isolated fixtures and offline command fixture only until PC paired exact SHA ACK and separate lifecycle authorization; live v2-post-reboot-preflight is read-only; KRM never attaches ProcDump itself",
+      "gapIds": [
+        "GAP-G8L96-POST-REBOOT-CONTINUATION"
+      ]
+    },
+    {
+      "id": "g8l96-web-runtime-support-path",
+      "status": "READY",
+      "path": "ops/ro-stack/diagnose-web-runtime-support-path.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "WEB_ONLY exact support path admission and existing KRM payload engine",
+        "Hash-bound post-G93 Web overlay replacement history using the shared runtime source policy"
+      ],
+      "command": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs --history",
+      "test": "node --test ops/ro-stack/tests/test-krm-runtime-support-path.mjs ops/ro-stack/tests/test-krm-history-runtime-support.mjs",
+      "limits": "Isolated temp roots only; no Production access",
+      "gapIds": [
+        "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH"
+      ]
+    },
+    {
+      "id": "g8l104-deployment-accelerator",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-release-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Deterministic hash-bound deploy plan and stale-base guard",
+        "Materialization and dependency-bound validation reuse",
+        "Shared stale-lock recovery and immutable terminal resume; exact G145 failed closure, preserved canonical producer and nine-CAS consumed predecessor reader; test-krm-g145-failed-closure.mjs",
+        "Read-only live collector and Admin deployment monitor",
+        "Web/abort SQL inspection bound to verified current sealed contract; ordered six-current/four-legacy schemas plus exact Native557 auction eight-table seventh migration, retained financial data and fail-closed partial/mismatch classification",
+        "Exact Native557 auction Hub script update only, ten predecessor preimages, unchanged stack/launcher/seven Hub targets, existing initial-install collision and ADOPT guards",
+        "Finalized WEB_ONLY direct predecessor from exact final receipt, journal, plan, admission and complete manifest; preserved SQL/Native/assets and prior tombstones; canonical f29 overlay verifier and downstream baseline shape",
+        "Browser Doctor and hidden session-independent one-shot runner",
+        "Versioned flat hash predecessor objects with complete ordered logical aliases and offline recovery; retained v1 reader",
+        "G106 hash-bound original-producer recovery through existing rollback and nine-CAS failed closure; offline first-failure fence, sealed inherited-asset WeakMap proof and ordinary successor",
+        "Authenticated terminal failed-control fence after the last overlay, shared by rollover, adoption-chain, history and final-receipt consumers",
+        "APPLIED V2 same-owner forward successor: exact journal/stages/lease/current preimages, retained FINALIZED product, same lease ordered fence transfer, own-bound accepted-baseline adoption and new acceptance only",
+        "Current V2 abort published tooling uses returned exact authority; current-workline isolated reverse proof preserves legacy proof/source gates"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL|G106 postapply\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs; node --test --test-name-pattern=\"G106\" ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs",
+      "directAuctionTest": "node --test --test-concurrency=1 --test-name-pattern=auction ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs", "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
+      "directCurrentV2AbortTest": "node --test --test-concurrency=1 --test-name-pattern=\"Current V2 published abort guard\" ops/ro-stack/tests/test-krm-abort.mjs",
+      "directCurrentV2AbortProof": "KRM_CURRENT_V2_ABORT_PROOF=<exact authorized proof output> node --test --test-concurrency=1 --test-name-pattern=\"Current V2 isolated rollback proof\" ops/ro-stack/tests/test-krm-abort.mjs; actual V2 reverse fixture and file restore with isolated Native/SQL/Git facts, current workline assigned before producer binding; no live authority or Production proof",
+      "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
+      "gapIds": [
+        "GAP-G8L104-ACCELERATOR-CERTIFICATION"
+      ]
+    },
+    {
+      "id": "krm-hub-package-admission",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact legacy three-service and G106 fourth G8L_HubCardSynth Hub identity",
+        "Hash-bound Hub package and exact NPC allowlist planning with existing KRM validator",
+        "Exact ordered G108 fifth G8L_HubJobChange / JOB_CHANGE / display identity, retaining accepted legacy three/four"
+      ],
+      "command": "node --test --test-name-pattern=\"G106|G108\" ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "limits": "Source/isolated temporary Hub fixtures only; no Production release admission, prepare, lease, runtime mutation or second executor",
+      "gapIds": [
+        "GAP-G8L106-KRM-HUB-CARD-SYNTH"
+      ]
+    },
+    {
+      "id": "krm-bound-seal-producer",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/krm-release-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Hash-bound explicit producer contract; current owner/source versus historical predecessor",
+        "Composite bundle verifier carries canonical root/testMode to authenticated terminal checks; marker/no-marker, tampered terminal/state and test-root isolation; test-krm-g95-consumed-fence.mjs",
+        "Existing precheck/constructor using isolated protected-reader adapters; dry CLI and verify-only seal",
+        "USER_PROVIDED_AUDIO only for existing public/ro/client/bgm flat MP3 paths",
+        "Verified sealed context through V2 admission/apply handoff; exact command/card/job config profile and owned preimage plan; Native rollback execution remains uncertified"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "SOURCE_AND_OFFLINE_FIXTURE_ONLY; NO actual seal/Production/SQL/secrets; current-source admission and operation authority remain independently required",
+      "gapIds": [
+        "GAP-G108-V2-REAL-SEAL-BINDING"
+      ]
+    },
+    {
+      "id": "g108-current-baseline-closure-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "current-baseline-release-admission",
+        "ancestral-payload-alias-fanout",
+        "current-rollback-offline-readback"
+      ],
+      "command": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "test": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
+      "limits": "Isolated nearest existing fixture only, no real Native/SQL/runtime/lease, exact fixture cleanup. Does not prove Production or Browser acceptance.",
+      "gapIds": [
+        "GAP-G108-CURRENT-BASELINE-CLOSURE"
+      ]
+    },
+    {
+      "id": "g108-inherited-retirement-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "current-predecessor-inherited-asset-retirement",
+        "APPLIED same-owner forward retirement: exact release, journal, stages, lease, fence, retained product and sealed component; KRM_RETIREMENT_PRODUCER enables readonly exact-input replay and negative transport cases",
+        "accepted same-component retirement across authenticated Web overlays; actual f26/f29 readonly replay and hash-case equivalence",
+        "finalized private-add retirement: authenticated product/component, canonical retirement authorization, reintroduction rejection and unchanged legacy routing",
+        "private-component-delta-binding",
+        "native-product-test-only-checkout-binding"
+      ],
+      "command": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "test": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
+      "limits": "Current affected component matrix uses existing sourceModule and transport/schema fixtures with one own tiny temp <=64KiB and verified-parent finally cleanup. Actual finalized-web API and canonical retirement evidence were read separately; component PASS does not certify final receipts, private source schema, Native/APPLIED proof or full reader. No existing suite/build reruns, 80MB bundle expansion, Production mutation or Browser proof."
+    },
+    {
+      "id": "hunt-config-hub",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": [
+        "HUNT single-key APPLY using the existing flag primitive; exact ten-row baseline retains all eight Hub targets",
+        "Configuration apply skips nine unchanged files; exact absent-key rollback bytes survive an interrupted write",
+        "Native APPLY producer separates FINALIZED product from FAILED_CLOSED control and precheck binds the actual terminal revision"
+      ],
+      "command": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY|WebHuntSafetyEnabled|precheck selects unchanged\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "Config/source components and tiny isolated fixtures only. No runtime, SQL, live activation or Browser proof. Final Native B1 candidate, binary/config rollback, Dashboard restart and native failed-closure require their own exact acceptance.",
+      "gapIds": ["GAP-G124-HUNT-CONFIG-HUB"]
+    },
+    {
+      "id": "hunt-native-abort-closure",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["HUNT Native APPLY successful abort only; latest accepted product retained", "Exact nine-step metadata CAS with interrupted-prefix resume and closed terminal/packet verification", "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle", "HUNT producer overlay preimage hash representation; test-krm-overlay-preimage-case.mjs and actual readonly f26/f29 predecessor replay"],
+      "command": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "limits": "Actual PS1 file operations with isolated Native/SQL runtime facts. Live final candidate, rejected or incomplete abort recovery and Browser acceptance are not proven.",
+      "gapIds": ["GAP-G124-NATIVE-ABORT-CLOSURE"]
+    },
+    {
+      "id": "g126-web-source-policy",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact player-gameplay-log module and three-file WEB_ONLY release",
+        "Adjacent unknown paths, Native mutations and schema expansion remain rejected"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "test": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
+      "limits": "Policy/actual release-data consumer only; publication and live UI acceptance remain separate."
+    },
+    {
+      "id": "auction-be00-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-auction-build.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact clean be00 current-dc91 build import; 3098 observed inputs and actual EXE/PDB hashes",
+        "Accepted login/char and four unchanged configs retained; command config exact Git identity",
+        "Direct source/config/evidence rejection and existing precheck/replay consumers",
+        "Exact be00 Native SQL and NPC update plus single media-root config addition; test-krm-hub-package.mjs auction cases",
+        "Exact three-table Web bookkeeping migration through existing SQL source, schema, superset and retained rollback consumers; test-krm-authority-adapter.mjs auction cases"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-auction-build.mjs",
+      "test": "KRM_AUCTION_INPUT=<exact-input> node --test ops/ro-stack/tests/test-krm-auction-build.mjs",
+      "limits": "Metadata import only. Source package test results are reused with SQLite/world/SQL doubles, not MariaDB or live restart proof. NPC and SQL paths are proposals; publication and release admission remain separate."
+    },
+    {
+      "id": "hunt-b1-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-scoped-native-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Corrected B1 runtime-only map build imports actual accepted c17 baseline char/login and five configs", "Distinct baseline and direct parent with two exact tested patches, seven extracted functions, five test inputs, build log and artifact hashes", "Separates accepted 8 effect-source and 40 oracle-selector checks from unexecuted historical suites"],
+      "command": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hunt-b1-build.mjs",
+      "limits": "Metadata and identity checks only. Corrected813a actual importer and rejection cases verified; old1e40 candidate rejected. Final release still requires exact producer/source authority binding. No rebuild or live mutation."
+    },
+    {
+      "id": "hunt-farm-restore-build-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-scoped-native-build.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["813a actual applied baseline through two accepted patches to exact HUNT FarmRestore source; map-only existing build import with retained char/login and five config/data files", "Exact patch text, actual source inputs, binary and PDB, raw build logs, capacity guard and reused component-test source binding"],
+      "command": "node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
+      "test": "KRM_FARM_RESTORE_INPUT=<hash-bound-input> node --test ops/ro-stack/tests/test-krm-farm-restore-build.mjs",
+      "limits": "Import-only source and artifact verification. No compilation, binary copying or runtime launch; reused SQL/effect doubles do not prove live restart or gameplay. Actual import cases require the explicit input environment variable."
+    },
+    {
+      "id": "g106-dashboard-service-recovery",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-web-only-executor.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "G114 f30 exact incident recovery: successful service receipt, zero-launch reconciliation and single resume-rollback; opaque producer only excluded after an authoritative absent-PID read; test-g114-producer-exit.mjs",
+        "G114 f30 failed-close: exact successful recovery history and rollback receipt, existing nine-CAS closure, terminal packet and first-failure successor; test-krm-g114-postapply-closure.mjs",
+        "HUNT f28 failed closure after G106 f27: sealed producer/rollback pins, exact recovery authority, nine CAS resume, recursive terminal/packet and successor fence29",
+        "Exact G106 interrupted rollback service-only restoration; immutable original attempt, APPLIED rev2 and ACTIVE fence27",
+        "Incident/adoption-bound resume-rollback unique claim, preserved original attempt, existing restore and receipt before revision3; exact recovery inventory for failed closure",
+        "G106 terminal and packet verifier: exact raw owner logs by authenticated hash; required JSON remains strict; empty/nonJSON and tampered evidence regressions",
+        "Direct finalized product plus verified failed-control predecessor: separate product/control revisions, exact marker/id/fence/terminal receipt and rejected mismatches",
+        "Direct prepare through consecutive FAILED_CLOSED admissions to exact FINALIZED product; canonical per-hop proofs, decreasing fence, repeated-identity rejection; test-krm-composite-predecessor.mjs HUNT direct consecutive",
+        "Seal preclaim inherited-control recognizes only an exact process-held root/release/owner/token claim; foreign or forged locks and journal/handoff conflicts remain rejected",
+        "Incident-bound service2 existing-generation reconciliation, full caller proof and append-only adoption with zero lifecycle operations",
+        "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation",
+        "Real Node parent to PS5.1 file entry, durable pre-attempt failure and child output, exact CIM generation comparison, hash-bound admission-only continuation preserving previous records"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
+      "test": "$env:G106_REAL_DRAIN='1'; node --test --test-name-pattern=\"G106 service full real\" ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
+      "limits": "Source and isolated fixtures only until exact publication/admission/runtime authorization. Reconciliation tests start at consumed-start failure and require zero lifecycle callbacks. Full drain remains separate opt-in; no service launched by tests.",
+      "gapIds": [
+        "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE"
+      ]
+    },
+    {
+      "id": "g122-private-add-consumer",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-g122-private-add.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact G121 one playlist REPLACE and five authenticated private ADD rows; source/package/hash rejection and retained Native/SQL/config boundary",
+        "Actual private Git object binary verification without checkout; isolated apply/finalize/rollback and next-product receipt reading"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-g122-private-add.mjs",
+      "test": "G122_READ_CONTRACT=<authenticated read contract> node --test ops/ro-stack/tests/test-g122-private-add.mjs; G122_ISOLATED=1 node --test ops/ro-stack/tests/test-g122-private-add.mjs",
+      "limits": "Actual-object case requires explicit read contract and otherwise skips. Lifecycle fixtures substitute five tiny payload pins and enable existing OS-temp proof authority through a test-local loader; file changes, leases and receipts use actual consumer code. No live prepare, publication, service, player or Browser proof."
+    },
+    {
+      "id": "storage-budget-guard-v1",
+      "status": "READY",
+      "path": "scripts/storage-budget-guard.mjs",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "storage-plan-budget",
+        "recursive-predecessor-copy-prevention",
+        "duplicate-content-budget",
+        "build-fixture-retention-declarations"
+      ],
+      "command": "node scripts/storage-budget-guard.mjs --plan <exact-plan.json>",
+      "test": "node --test scripts/test-storage-budget-guard.mjs",
+      "limits": "Read-only caller-plan preflight. No deletion authority, content hash verification, or automatic interception of pinned legacy producers.",
+      "gapIds": [
+        "GAP-STORAGE-RECURSIVE-EVIDENCE"
+      ]
+    },
+    {
+      "id": "g145-app-icon-source-policy",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/web-runtime-source-policy.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact three app-icon PNG source paths and existing manifest; adjacent assets and traversal rejection",
+        "Five-file WEB_ONLY ADD metadata and unchanged deployment root guard"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
+      "test": "APP_ICON_SOURCE_ROOT=<exact-source-root> node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
+      "limits": "Source component checks only. Proposal exercised with explicit loader against frozen T; not adopted tool, release, publication, anonymous resource, Browser or real phone acceptance."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
+      "status": "OPEN",
+      "owner": "KRM release tooling owner / Project Control",
+      "capability": "Versioned evidence reference format and automatic producer capacity admission",
+      "layers": [
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Versioned canonical KRM producer integration with reference resolution, SHA256, offline restore and rollback compatibility tests. Pinned historical copies remain unchanged.",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G114-F34-POSTAPPLY-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Exact f34 source-only rollback and failed closure with unchanged producer and runtime-verified receipt",
+      "requiredTool": "Reuse canonical postapply closure and composite predecessor",
+      "closedBy": ["krm-composite-predecessor-current-v2"],
+      "note": "Source and isolated tests only; publication and live rollback/closure require separate PC adoption."
+    },
+    {
+      "id": "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Current f33 native product retains authenticated f30 failed closure without treating it as an active successor",
+      "requiredTool": "Reuse current precheckCompositePredecessor and assertCompositeState with sealed historical marker classification",
+      "closedBy": [
+        "krm-composite-predecessor-current-v2"
+      ]
+    },
+    {
+      "id": "GAP-G124-NATIVE-ABORT-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G8L-124",
+      "capability": "Close a successful HUNT Native APPLY abort with retained latest product, controlled restart evidence and resumable metadata CAS",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "hunt-native-abort-closure",
+      "closedBy": ["hunt-native-abort-closure"],
+      "note": "Source and isolated successful-abort closure only; complete release and live proof remain HUNT-owned."
+    },
+    {
+      "id": "GAP-G124-HUNT-CONFIG-HUB",
+      "status": "CLOSED",
+      "owner": "G8L-124",
+      "capability": "Existing HUNT single-key configuration primitive with retained Hub rows and exact failed-control producer binding",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "hunt-config-hub",
+      "closedBy": ["hunt-config-hub"],
+      "note": "Shared source component only; complete Native APPLY release and recovery/closure remain separate pending exact B1 candidate."
+    },
+    {
+      "id": "GAP-G108-P1-ACORN-ENTRY",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "P1 FILE_METADATA_ONLY monitor import without eagerly requiring runtimeClosure parser",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "krm-file-metadata-monitor; runDirectories=[] synthetic metadata entry and mandatory Acorn parser boundary",
+      "closedBy": [
+        "krm-file-metadata-monitor"
+      ],
+      "note": "SOURCE_ENTRY_AND_ISOLATED_FIXTURE_ONLY; bounded10 PASS; actual G108 P1 remains NOT_RUN by G104 and requires PC new admission; no Production health proof"
+    },
+    {
+      "id": "GAP-G8L96-POST-REBOOT-CONTINUATION",
+      "status": "CLOSED",
+      "owner": "G8L-96",
+      "capability": "Explicit versioned post-reboot continuation of immutable APPLIED WEB_ONLY release",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend canonical KRM executor and isolated fixtures; no second executor",
+      "closedBy": [
+        "g8l96-post-reboot-reconciliation"
+      ]
+    },
+    {
+      "id": "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH",
+      "status": "CLOSED",
+      "owner": "G8L-96",
+      "capability": "Exact Dashboard runtime support source admission",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing KRM fixture and validators; no new executor",
+      "closedBy": [
+        "g8l96-web-runtime-support-path"
+      ]
+    },
+    {
+      "id": "GAP-G8L104-ACCELERATOR-CERTIFICATION",
+      "status": "CLOSED",
+      "owner": "G8L-104",
+      "capability": "Evidence-bound planning, failure replay, detached runner and read-only supervisor",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing canonical KRM executor and reuse established Windows primitives",
+      "closedBy": [
+        "g8l104-deployment-accelerator"
+      ]
+    },
+    {
+      "id": "GAP-G8L106-KRM-HUB-CARD-SYNTH",
+      "status": "CLOSED",
+      "owner": "G8L-104",
+      "capability": "Bounded G106 Hub CardSynth identity and NPC allowlist compatibility",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend existing hubPackage/inspectHubPackageTargets and direct fixture; preserve Merchant/Refine/Storage, no generic NPC admission",
+      "closedBy": [
+        "krm-hub-package-admission"
+      ]
+    },
+    {
+      "id": "GAP-G108-V2-REAL-SEAL-BINDING",
+      "status": "IN_PROGRESS",
+      "owner": "G8L-104",
+      "capability": "Explicit immutable binding through existing precheck/seal producer and truthful supplied BGM metadata",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend canonical KRM producer; no second executor or global KRM override"
+    },
+    {
+      "id": "GAP-G108-CURRENT-BASELINE-CLOSURE",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Current accepted deployment baseline without ancestral payload alias fan-out",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Existing bounded rollover binary-history fixture with current payload, provenance hash and offline rollback checks",
+      "closedBy": [
+        "g108-current-baseline-closure-v1"
+      ]
+    },
+    {
+      "id": "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE",
+      "status": "CLOSED",
+      "owner": "G8L-112 original deployment tool owner",
+      "capability": "Exact G106 Dashboard service continuation after opaque-node stop with consumed rollback attempt",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "requiredTool": "Extend current executor/phase and existing direct tests without weakening node identity or consuming the original attempt",
+      "closedBy": [
+        "g106-dashboard-service-recovery"
+      ]
+    }
+  ]
+}
