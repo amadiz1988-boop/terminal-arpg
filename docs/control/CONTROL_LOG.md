@@ -1,3 +1,17 @@
+## 2026-10-12 21:50:56 +08:00 | DONE HUNT RECOVERY CLOSEOUT（本輪停止，PROMOTION BLOCKED）
+- Linear 任務：G8L-117／G8L-22；結果留言，不改狀態。
+- 做了什麼：START 已推送並同步開工；原始 CONFIRMED command、registered Native observer window、durable picklog與exact e783來源核查，HP60判定為真bug。依使用者第1項停止，等使用者決定，沒有 acceptance/finalize。
+- 玩家影響與證據：CID150075/AID2000111 命令789c5fcb-61c5-424b-9b4c-5fc21498a1ff設定501/569低於60%用藥、timeout1000ms；maxHP2497。Native五次hpBefore1575/1652/1787/1897/1976，分別63.08/66.16/71.57/75.97/79.13%，各扣1瓶501；此輪五瓶違反門檻。RECOVERING_ENTER threshold70/safe80，恢復至2088/2497才續導航。有效循環17筆消耗、14筆g8l_hub；9份證據hash核符。等待時間NOT_MEASURED。
+- 根因及建議：exact Native e783ec59的persistent_agent.cpp:4905內部導航呼叫stop_farm_runtime，:4509清hp_potion_rules，:6545 shop完成後才恢復；survival空rows套legacy70/80。此為來源支持推論，玩家違規用藥為FACT。建議各M1內部導航段首次survival tick前保留或恢復已驗證父HP rows，保留正式Stop清除語意、movement/attack pause、pc_useitem權威/cooldown。處置RETURN_TO_USER，本輪不改遊戲邏輯。
+- runner與PR：CR1 names.includes修正NOT_RUN；CR2 BOUNDED_OBSERVATION_TIMEOUT根因已核，tool-runner.mjs:63/66期待SUPPLY_STARTED/SUPPLY_COMPLETE，實際M1_FARM_SUPPLY_ACCEPTED/RETURN均存在。正式修正及PR NOT_RUN；未新增fix/G8L-117-acceptance-runners分支/worktree，停止條件先觸發，不能延長等待或將timeout改PASS。
+- 驗收結果：既有實際購買89瓶/返程/續掛觀測沿用；HP60 FAIL。新TEST_PLAYER cycle、桌機Browser、手機Browser均NOT_RUN；本輪截圖無。既有登入阻擋截圖 C:/Users/Administrator/.codex/visualizations/2026/10/08/01a11ab3-9512-7c50-b29b-07610986d40a/cr2-hsiao-cycle-20261012/brave-admin-auth-required.jpg 僅登入前置，非本次玩家驗收。Cloudflare Access Admin入口https://admin.g8land.com/admin/server-ops.html#characters，具體帳號電子郵件未確認，本輪未重查/繞過登入。
+- finalize與lease：KRM唯讀monitor核PC10_NATIVE_E783_WEB742_RECOVERY_20261012 APPLIED rev12、fence40；lease90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE，owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1；pending仍為本交易，drift OPEN，交易final-receipt不存在。acceptance/finalize NOT_RUN，未PROMOTED、未RELEASED；沒有改寫lease/state/journal/receipt。
+- 動到的分支和commit SHA：只control-log；START beaad0491305f765638c91151c7ec078e454d1c1已push且核遠端一致。其他窗口追加後，乾淨工作樹由beaad049 fast-forward至26d28e914d862411fb3761eea6c8095683e2c044，原紀錄bytes保留。本筆僅單檔新增，依指定UTF-8 commit -F與一般push，實際DONE SHA另回報。
+- 推送及分支數：沒有未推產品source變更；本機忽略的唯讀script/json/report及原始runtime證據不納Git。遠端符合G8L任務命名的分支觀測2條（docs/G8L-155-asset-inventory、feat/G8L-158-local-asset-ingest），全專案進行中分支數【資料不足，無法確認】；本輪新增0條。
+- 測試及報告：node C:/Users/Administrator/.codex/worktrees/control-log/.local/g8l117-hunt-closeout-20261012/hp60-review.mjs exit0，判定核驗PASS、gameplay FAIL。hp60-review.json SHA256 ed490c18ae74c5c96a18e08f7ea706a6276f2b15a8ffc63174fb477d8878df18；同根hp60-review-report.md SHA256 b8b9f39b329184960cbc9e73ebf6dd2176aa4354c19991a925e65b3e9600925e。DEBUG_TOOL_CHECK PASS sha256:adf5f190bb83a0bc，--final exit0。
+- 有沒有部署：沒有；本輪Production/角色零寫入、零重啟、零回滾，現行map-server binary hash與e783既有build核符。不force push、不改config.toml、不碰主目錄未提交內容。
+- 下一步與使用者決定：是否先修Native導航期間保留玩家HP門檻，再接續兩runner PR、TEST_PLAYER桌機手機Browser及KRM acceptance/finalize。依使用者真bug停止指令，完成紀錄及兩卡留言後停止等待決定。
+
 ## 2026-10-12 21:44:22 +08:00 | 完成
 - Linear 任務：G8L-158
 - 做了什麼：完成舊 checkpoint 選取點補正及文件更正，隔離方案 B 收尾。211 筆保持 private-assets/local-ingest/，18 筆原路徑暫留 G8L-161；PR #15 已更新最新 HEAD 及排除說明。
