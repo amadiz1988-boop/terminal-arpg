@@ -23,6 +23,24 @@
   ],
   "tools": [
     {
+      "id": "krm-composite-predecessor-current-v2",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Current finalized native product with authenticated retained historical failed closure",
+        "Active failure successor, forged marker, sealed lineage and same/newer fence rejection"
+      ],
+      "command": "precheckCompositePredecessor(root, [], { details: true, releaseData }) from the registered current source path; read-only actual entry",
+      "test": "node --test --test-name-pattern=\"historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
+      "limits": "Read-only Production precheck and isolated fixture only. Source publication and deployment require exact separate adoption. Historical lower fence requires finalized owner/receipt/bundle/baseline proof; legacy 89-92 entry remains historical.",
+      "gapIds": [
+        "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER"
+      ]
+    },
+    {
       "id": "g104-card-feedback-cost",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/worktrees/gacha-world-tree-entry-v1/terminal-arpg/scripts/diagnose-card-synthesis-feedback.mjs",
@@ -131,6 +149,86 @@
       ]
     },
     {
+      "id": "g108-job-change-native-contract-v2",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/pa-command-contract/test-job-change.py",
+      "layers": [
+        "NATIVE_ACCEPT"
+      ],
+      "covers": [
+        "job-change-skill-points",
+        "job-change-stale-precheck",
+        "job-change-no-mutation"
+      ],
+      "command": "C:/Python311/python.exe C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/pa-command-contract/test-job-change.py --output <fresh non-production path>",
+      "test": "Existing Native test-job-change.cpp, 124 executable checks",
+      "limits": "World/SQL doubles with actual policy/runtime adapter/dispatcher; no Native runtime, DB or Production",
+      "gapIds": [
+        "GAP-G108-JOB-POINTS-AUDIO"
+      ]
+    },
+    {
+      "id": "g108-job-audio-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-job-change-service.mjs",
+      "layers": [
+        "RECONCILE",
+        "ASSET_RENDER"
+      ],
+      "covers": [
+        "job-change-readback-sound",
+        "job-change-reload-no-sound",
+        "job-change-model-sound-once"
+      ],
+      "command": "node C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-job-change-service.mjs",
+      "test": "29 existing/extended component checks",
+      "limits": "Source VM and synthetic request/storage; audible playback requires separate Browser evidence",
+      "gapIds": [
+        "GAP-G108-JOB-POINTS-AUDIO"
+      ]
+    },
+    {
+      "id": "g108-job-audio-isolated-browser-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-g108-job-audio-browser.mjs",
+      "layers": [
+        "BROWSER",
+        "ASSET_RENDER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "job-change-readback-sound",
+        "job-change-model-sound-once",
+        "user-map-music-first-playlist",
+        "user-map-music-decode",
+        "audio-mute"
+      ],
+      "command": "node C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/test-g108-job-audio-browser.mjs --output <non-production evidence path>",
+      "test": "Real app Desktop and 390x844 isolated Browser",
+      "limits": "Fixture-only HTTP authority; exact user audio source files served read-only. Does not prove Native runtime, human hearing or Production",
+      "gapIds": [
+        "GAP-G108-JOB-POINTS-AUDIO"
+      ]
+    },
+    {
+      "id": "krm-file-metadata-monitor",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg/ops/ro-stack/krm-live-state-collector.mjs",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "covers": [
+        "Exact deploymentMonitor export; FILE_METADATA_ONLY state/lease/pending and guarded receipt projection",
+        "Import without Acorn; actual runtimeClosure still requires admitted Acorn parser"
+      ],
+      "command": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg/ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "test": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" C:/Users/Administrator/.codex/worktrees/g8l96-safe-deployment-v2/terminal-arpg/ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "limits": "SOURCE_AND_ISOLATED_METADATA_FIXTURE only; deploymentMonitor requires runDirectories=[]; NO_FULL_COLLECTOR/runtime/DB/secrets; actual parser tests use existing admitted Acorn8.18.0 context; no G108 P1 invocation until separate PC source/pair ACK and one-attempt admission",
+      "gapIds": [
+        "GAP-G108-P1-ACORN-ENTRY"
+      ]
+    },
+    {
       "id": "pc9-backup-engine-v1",
       "status": "PARTIAL",
       "path": "ops/server-reliability/config/backup/backup-runner.mjs",
@@ -193,6 +291,28 @@
       ]
     },
     {
+      "id": "service-entry-restore-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l24-service-restore/terminal-arpg/scripts/test-service-entry-context.mjs",
+      "layers": [
+        "BROWSER",
+        "CONTROLLER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "service-restore-identity-readiness",
+        "persisted-command-reconciliation",
+        "ready-refresh-without-activation",
+        "BFCache-restore-deduplication"
+      ],
+      "command": "node --test C:/Users/Administrator/.codex/worktrees/g8l24-service-restore/terminal-arpg/scripts/test-service-entry-context.mjs C:/Users/Administrator/.codex/worktrees/g8l24-service-restore/terminal-arpg/scripts/test-service-entry-web.mjs C:/Users/Administrator/.codex/worktrees/g8l24-service-restore/terminal-arpg/scripts/test-world-tree-entry.mjs",
+      "test": "node scripts/test-world-tree-real-app-browser.mjs --restore-only --output <non-production-evidence>",
+      "limits": "Isolated headless synthetic transport and actual Browser app shell only; no Native/Production claim. Fixed failure deadline never triggers entry.",
+      "gapIds": [
+        "GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING"
+      ]
+    },
+    {
       "id": "storage-budget-guard-v1",
       "status": "READY",
       "path": "scripts/storage-budget-guard.mjs",
@@ -210,29 +330,6 @@
       "limits": "Read-only caller-plan preflight. No deletion authority, content hash verification, or automatic interception of pinned legacy producers.",
       "gapIds": [
         "GAP-STORAGE-RECURSIVE-EVIDENCE"
-      ]
-    },
-    {
-      "id": "unified-incident-bundle-v1",
-      "status": "PARTIAL",
-      "path": "ops/server-reliability/incident-bundle.mjs",
-      "layers": [
-        "RUNTIME_HEALTH",
-        "PA_STATE",
-        "EVENT_LEDGER",
-        "RECONCILE"
-      ],
-      "covers": [
-        "incident-bundle",
-        "cross-layer-evidence",
-        "backup-visibility",
-        "clock-correlation"
-      ],
-      "command": "node ops/server-reliability/incident-bundle.mjs --capture [--db-char <id>] [--input <evidence.json>] --name g8l31-<unique>",
-      "test": "node --test ops/server-reliability/test-incident-bundle.mjs ops/server-reliability/test-incident-adoption.mjs",
-      "limits": "Default dry-run. Versioned incident-bundle-v1 index; pure trigger simulation only. Explicit one-shot local capture; fixed read-only SQL and health, no mutation/restart/install. Imported evidence does not establish live acceptance. Resident triggers, notifications, recovery, backup restore and full causal trace remain unactivated.",
-      "gapIds": [
-        "GAP-G8L31-INCIDENT-BUNDLE"
       ]
     },
     {
@@ -256,6 +353,29 @@
       "gapIds": [
         "GAP-G8L99-STRUCTURAL-SCAN",
         "GAP-G8L99-SEMANTIC-COVERAGE"
+      ]
+    },
+    {
+      "id": "unified-incident-bundle-v1",
+      "status": "PARTIAL",
+      "path": "ops/server-reliability/incident-bundle.mjs",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "covers": [
+        "incident-bundle",
+        "cross-layer-evidence",
+        "backup-visibility",
+        "clock-correlation"
+      ],
+      "command": "node ops/server-reliability/incident-bundle.mjs --capture [--db-char <id>] [--input <evidence.json>] --name g8l31-<unique>",
+      "test": "node --test ops/server-reliability/test-incident-bundle.mjs ops/server-reliability/test-incident-adoption.mjs",
+      "limits": "Default dry-run. Versioned incident-bundle-v1 index; pure trigger simulation only. Explicit one-shot local capture; fixed read-only SQL and health, no mutation/restart/install. Imported evidence does not establish live acceptance. Resident triggers, notifications, recovery, backup restore and full causal trace remain unactivated.",
+      "gapIds": [
+        "GAP-G8L31-INCIDENT-BUNDLE"
       ]
     },
     {
@@ -286,6 +406,24 @@
       ]
     },
     {
+      "id": "krm-composite-predecessor-review",
+      "status": "READY",
+      "path": "C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\pc-release-tooling-89-92\\ops\\ro-stack\\krm-release-executor.mjs",
+      "layers": [
+        "OWNERSHIP",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "composite-predecessor",
+        "deployment-lease-fence",
+        "retired-login-asset-manifest"
+      ],
+      "command": "node C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\pc-release-tooling-89-92\\ops\\ro-stack\\krm-release-executor.mjs --action composite-precheck --production-root C:/Users/Administrator/ghost-island-production/ro-stack --overlays C:\\Users\\Administrator\\.codex\\.chatgpt-projects\\g-p-6a9bcb57afdc8191966436643af8acdf\\terminal-arpg\\.local\\pc-release-tooling-89-92\\docs\\project-control\\ci824-login-select-web-overlays.json",
+      "test": "node --test ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-retired-login-assets.mjs",
+      "limits": "Read-only REVIEW tooling in Git worktree codex/ci824-g8l89-92-tooling-review-v1; no apply/takeover authorization. Manifest retirement is restricted to exact contract SHA, approved login filenames, verified package preimage and absent candidate paths. Production owner remains F."
+    },
+    {
       "id": "player-scenario-runner",
       "status": "READY",
       "path": "scripts/player-scenario-runner.mjs",
@@ -313,11 +451,71 @@
         "merchant-sell",
         "storage-deposit",
         "storage-withdraw",
+        "storage-entry",
         "refine-item"
       ],
       "command": "node scripts/player-scenario-runner.mjs --scenario <name> --char <id> --username <name> [--execute] --json",
       "test": "node scripts/test-player-scenario-runner.mjs && node scripts/test-service-scenarios.mjs",
-      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-* 以 receipt 加 /api/merchant 回讀判定；storage-*、refine-item 先做契約比對，Web 無回讀時回報 BLOCKED。"
+      "limits": "預設 dry-run；live mutation 需 --execute 與合法 auth。merchant-* 以 receipt 加 /api/merchant 回讀判定；storage-* 使用 /api/kafra、原 commandId、Native receipt、背包與倉庫雙向回讀及 Zeny/券數觀察；目標 Web source 須先完成 exact SHA 契約比對。目前 canonical Web 尚無 /api/kafra，故預設 parity 會 FAIL。refine-item 仍停在契約比對。Browser 可見狀態仍需另行驗收。"
+    },
+    {
+      "id": "teleport-validation-system-v1",
+      "status": "PARTIAL",
+      "path": "scripts/teleport-validation.mjs",
+      "layers": [
+        "API",
+        "AUTH",
+        "OWNERSHIP",
+        "CONTROLLER",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT",
+        "RATHENA_AUTHORITY",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "covers": [
+        "teleport-destination-inventory",
+        "teleport-all-pair-graph",
+        "teleport-smoke-30",
+        "teleport-representative",
+        "teleport-full-live-runner",
+        "teleport-negative-policy",
+        "fly-wing",
+        "butterfly-wing"
+      ],
+      "command": "node scripts/teleport-validation.mjs --profile catalog|smoke|representative|full|negative|wings [--execute --json <file>]",
+      "test": "node scripts/test-teleport-validation.mjs",
+      "limits": "Source graph and mocked contracts tested. Live mutation requires --execute, exact TEST_PLAYER identity and checkpoint. Native world_map_teleport/use_item receipts, Dashboard command receipt projection, and approved boundary fixtures are not yet available; no live PASS claimed.",
+      "gapIds": [
+        "GAP-G8L89-NATIVE-DESTINATION-CATALOG",
+        "GAP-G8L89-NATIVE-TELEPORT-RECEIPT",
+        "GAP-G8L89-WEB-RECEIPT-READBACK",
+        "GAP-G8L89-BOUNDARY-FIXTURES"
+      ]
+    },
+    {
+      "id": "teleport-ui-automation-v1",
+      "status": "PARTIAL",
+      "path": "scripts/teleport-ui-validation.mjs",
+      "layers": [
+        "BROWSER",
+        "API",
+        "RATHENA_AUTHORITY",
+        "RECONCILE",
+        "ASSET_RENDER"
+      ],
+      "covers": [
+        "world-map-button-state",
+        "world-map-price",
+        "world-map-cooldown-countdown",
+        "world-map-animation-state"
+      ],
+      "command": "node scripts/teleport-ui-validation.mjs --destination <map> [--expect-cooldown] [--execute --json <file>]",
+      "test": "node scripts/test-teleport-validation.mjs",
+      "limits": "Headless browser harness is source-tested only. Current World Map source uses audio cues; video-start and automatic cooldown countdown remain unproven and fail closed. Service UI paths are not covered.",
+      "gapIds": [
+        "GAP-G8L89-SERVICE-UI-AUTOMATION"
+      ]
     },
     {
       "id": "player-action-trace",
@@ -592,6 +790,58 @@
       ]
     },
     {
+      "id": "card-synthesis-contract-source-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "NATIVE_ACCEPT"
+      ],
+      "covers": [
+        "card-synthesis-actual-server-helper-payload",
+        "card-synthesis-native-contract-shape",
+        "card-synthesis-required-batch-bounds"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Shared registration points to accepted pinned G108 candidate source; this wrapper is absent from shared checkout. No source relocation or portability claim.",
+      "gapIds": [
+        "GAP-G108-CARD-HELPER-CONTRACT"
+      ],
+      "sourcePin": {
+        "commit": "9fcb0e323b058dec867d3c52a6528ea02684f182",
+        "path": "scripts/diagnose-card-synthesis-contract.mjs",
+        "lfSha256": "45bace333620a964db20f44c05a195e2b956b04ef7ae17313a94adbb468d0975"
+      },
+      "availability": "PINNED_G108_CANDIDATE_SOURCE_ONLY; SHARED_CHECKOUT_SOURCE_ABSENT"
+    },
+    {
+      "id": "card-synthesis-native-source-guard-v1",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "RECONCILE"
+      ],
+      "covers": [
+        "card-synthesis-unknown-result-routing",
+        "card-synthesis-no-clean-rejection-after-draw"
+      ],
+      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs\"",
+      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
+      "limits": "Existing source guard at Native57a505e5df6ea8ad85b2fc92c14cb066fd3533e9, LF SHA2560087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337. Wrapper verifies guard/config/PA source pins before invocation. Static source guard only; no Native build/execution or durable exactly-once proof. Shared metadata references the tracked pinned candidate guard; no shared Native source relocation or runtime admission.",
+      "gapIds": [
+        "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
+      ],
+      "sourcePin": {
+        "commit": "57a505e5df6ea8ad85b2fc92c14cb066fd3533e9",
+        "path": "tools/card-economy/card-synthesis-source-guard.mjs",
+        "lfSha256": "0087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337"
+      },
+      "availability": "PINNED_G108_CANDIDATE_SOURCE_ONLY; SHARED_CHECKOUT_SOURCE_ABSENT"
+    },
+    {
       "id": "g8l104-deployment-accelerator",
       "status": "READY",
       "path": "C:/Users/Administrator/.codex/worktrees/g108-current-baseline-seal-repair-20261005/ops/ro-stack/krm-release-executor.mjs",
@@ -631,9 +881,47 @@
       "gapIds": [
         "GAP-G8L106-KRM-HUB-CARD-SYNTH"
       ]
+    },
+    {
+      "id": "hunt-r2-native-observer",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/hunt-r2-native-observer.mjs",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "covers": [
+        "HUNT R2/A3 fresh actor-scoped Native evidence",
+        "life-ledger-excluded TEST_PLAYER diagnostics"
+      ],
+      "command": "node scripts/hunt-r2-native-observer.mjs begin --char 150105 --output <capture.json>; node scripts/hunt-r2-native-observer.mjs collect --capture <capture.json> --output <observation.json>",
+      "test": "node scripts/test-hunt-r2-native-observer.mjs",
+      "limits": "Read-only canonical log discovery via native-combat-observer. At most 1 MiB per window; never dispatches gameplay or infers PASS. Pair Native lines with authenticated command/config/inventory/HP/map/status readback and Browser acceptance.",
+      "gapIds": [
+        "GAP-HUNT-R2-NATIVE-OBSERVATION"
+      ]
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G127-STORAGE-OPEN-ADMISSION",
+      "status": "OPEN",
+      "owner": "G8L-127 / Native D",
+      "capability": "Native personal-storage permission and test-fixture admission",
+      "layers": ["NATIVE_ACCEPT"],
+      "requiredTool": "Source-pinned actual-body storage admission diagnostic with explicit SQL, permission and packet doubles; live and script-engine limits must remain separate.",
+      "closedBy": [],
+      "note": "G127 dc91 isolated 18-case evidence is supplemental only. command-contract-parity returned INCONCLUSIVE HELPER_BUILT_PAYLOAD. Registration records the coverage gap and does not certify the harness or Player acceptance."
+    },
+    {
+      "id": "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER",
+      "status": "CLOSED",
+      "owner": "G124",
+      "capability": "Current f33 native product retains authenticated f30 failed closure without treating it as an active successor",
+      "requiredTool": "Reuse current precheckCompositePredecessor and assertCompositeState with sealed historical marker classification",
+      "closedBy": [
+        "krm-composite-predecessor-current-v2"
+      ]
+    },
     {
       "id": "GAP-G104-SERVICE-FEEDBACK-COST",
       "status": "CLOSED",
@@ -684,6 +972,32 @@
       "resolutionScope": "SOURCE_AND_ISOLATED_SQLITE_ONLY"
     },
     {
+      "id": "GAP-G108-JOB-POINTS-AUDIO",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Native unspent points and successful model-bound sound with requested map playlists",
+      "requiredTool": "Register existing Native/source harnesses and extend isolated real-app Browser audio checks",
+      "closedBy": [
+        "g108-job-change-native-contract-v2",
+        "g108-job-audio-source-v1",
+        "g108-job-audio-isolated-browser-v1"
+      ]
+    },
+    {
+      "id": "GAP-G108-P1-ACORN-ENTRY",
+      "status": "CLOSED",
+      "owner": "G104",
+      "capability": "P1 FILE_METADATA_ONLY monitor import without eagerly requiring runtimeClosure parser",
+      "layers": [
+        "RUNTIME_HEALTH"
+      ],
+      "requiredTool": "krm-file-metadata-monitor; runDirectories=[] synthetic metadata entry and mandatory Acorn parser boundary",
+      "closedBy": [
+        "krm-file-metadata-monitor"
+      ],
+      "note": "SOURCE_ENTRY_AND_ISOLATED_FIXTURE_ONLY; bounded10 PASS; actual G108 P1 remains NOT_RUN by G104 and requires PC new admission; no Production health proof"
+    },
+    {
       "id": "GAP-PC9-BACKUP-ENGINE-SOURCE",
       "status": "CLOSED",
       "owner": "PC9/G31",
@@ -730,6 +1044,17 @@
       "note": "CLOSED only for source/diagnostic registration. Existing <= rule retains 35 candidates; 11 ABOVE_NATIVE rows remain UNKNOWN. Each eventual grant is exactly +48. Three deficits greater than48 are not proven to originate entirely from retired creation. No DB write or release authorization. Standalone CLI lacks row/time bounds; retained bounded invocation is explicitly referenced in tool limits."
     },
     {
+      "id": "GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING",
+      "status": "CLOSED",
+      "owner": "G8L-24 Service Entry V2",
+      "capability": "Persisted service-view restoration identity timing and receipt reconciliation",
+      "requiredTool": "Bounded existing Service Entry context/session and actual app shell restore fixture",
+      "closedBy": [
+        "service-entry-restore-v1"
+      ],
+      "note": "CLOSED means diagnostic tool coverage only; source PC ACK and Production acceptance remain separate."
+    },
+    {
       "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
       "status": "OPEN",
       "owner": "KRM release tooling owner / Project Control",
@@ -739,23 +1064,6 @@
       ],
       "requiredTool": "Versioned canonical KRM producer integration with reference resolution, SHA256, offline restore and rollback compatibility tests. Pinned historical copies remain unchanged.",
       "closedBy": []
-    },
-    {
-      "id": "GAP-G8L31-INCIDENT-BUNDLE",
-      "status": "CLOSED",
-      "owner": "G8L-31",
-      "capability": "Source-only one-shot incident bundle with explicit evidence gaps and hash verification",
-      "layers": [
-        "RUNTIME_HEALTH",
-        "PA_STATE",
-        "EVENT_LEDGER",
-        "RECONCILE"
-      ],
-      "requiredTool": "Extend existing runtime evidence through a versioned read-only bundle adapter",
-      "closedBy": [
-        "unified-incident-bundle-v1"
-      ],
-      "note": "Only the source prototype gap is closed. Production admission, automatic triggers, Native correlation gaps and restore verification remain pending."
     },
     {
       "id": "GAP-G8L99-SEMANTIC-COVERAGE",
@@ -780,6 +1088,23 @@
       "closedBy": [
         "project-slimming-scanner-v1"
       ]
+    },
+    {
+      "id": "GAP-G8L31-INCIDENT-BUNDLE",
+      "status": "CLOSED",
+      "owner": "G8L-31",
+      "capability": "Source-only one-shot incident bundle with explicit evidence gaps and hash verification",
+      "layers": [
+        "RUNTIME_HEALTH",
+        "PA_STATE",
+        "EVENT_LEDGER",
+        "RECONCILE"
+      ],
+      "requiredTool": "Extend existing runtime evidence through a versioned read-only bundle adapter",
+      "closedBy": [
+        "unified-incident-bundle-v1"
+      ],
+      "note": "Only the source prototype gap is closed. Production admission, automatic triggers, Native correlation gaps and restore verification remain pending."
     },
     {
       "id": "GAP-G8L97-UNIFIED-EVIDENCE",
@@ -811,6 +1136,83 @@
       "owner": "G8L-97 / Project Control / Native owner",
       "requiredTool": "Bind accepted exact-identity fixture transports and Native event correlation to the existing adapters; reuse G8L-89/91/93 admission decisions and G8L-75 isolation gate",
       "status": "OPEN"
+    },
+    {
+      "id": "GAP-KRM-COMPOSITE-MANIFEST",
+      "capability": "composite-predecessor and retired login manifest diagnosis",
+      "layers": [
+        "OWNERSHIP",
+        "RECONCILE",
+        "DATA_INDEX"
+      ],
+      "owner": "F",
+      "requiredTool": "registered canonical read-only composite executor plus bounded retirement regression",
+      "status": "CLOSED",
+      "closedBy": [
+        "krm-composite-predecessor-review"
+      ]
+    },
+    {
+      "id": "GAP-G8L89-NATIVE-DESTINATION-CATALOG",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "Read-only Native per-map teleport eligibility inventory for exact parity with Web destinations and map source",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "DATA_INDEX"
+      ],
+      "requiredTool": "Native policy export or bounded read-only admission probe with mapId, class, level, fee, cooldown and reason",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-SERVICE-UI-AUTOMATION",
+      "status": "OPEN",
+      "owner": "B",
+      "capability": "Headless UI assertions for Merchant, Refine, and Storage entry/switch, modal state, and animation suppression in Hub",
+      "layers": [
+        "BROWSER",
+        "RECONCILE",
+        "ASSET_RENDER"
+      ],
+      "requiredTool": "Bounded real-browser service control harness with TEST_PLAYER auth and authoritative service readback",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-NATIVE-TELEPORT-RECEIPT",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "World Map and travel-wing terminal receipts with commandId, source, destination, fee or item outcome, and resulting revision",
+      "layers": [
+        "NATIVE_ACCEPT",
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "requiredTool": "Native receipt contract and bounded regression; the validation tool must remain fail-closed until receipt and readback match",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-WEB-RECEIPT-READBACK",
+      "status": "OPEN",
+      "owner": "A",
+      "capability": "Ownership command GET returns whitelisted Native receipts for teleport, service entry, and travel wings",
+      "layers": [
+        "API",
+        "RECONCILE"
+      ],
+      "requiredTool": "Bounded authenticated command receipt projection for TEST_PLAYER with exact commandId and character ownership",
+      "closedBy": []
+    },
+    {
+      "id": "GAP-G8L89-BOUNDARY-FIXTURES",
+      "status": "OPEN",
+      "owner": "D",
+      "capability": "TEST_PLAYER level, exact Zeny, cooldown reset, and save-point boundary fixtures with cleanup and residual check",
+      "layers": [
+        "RATHENA_AUTHORITY",
+        "RECONCILE"
+      ],
+      "requiredTool": "Approved isolated fixture adapter that never fabricates teleport outcome or receipt",
+      "closedBy": []
     },
     {
       "id": "GAP-MERCHANT-CATALOG-DIAGNOSTIC",
@@ -894,7 +1296,7 @@
         "player-scenario-runner",
         "command-contract-parity"
       ],
-      "note": "診斷工具完成；live 存取驗證依 GAP-SERVICE-WEB-READBACK。"
+      "note": "Storage runner 已接入 /api/kafra、終態收據與雙向讀回；live 存取仍依 exact deployed Web source、合法 fixture 與 Browser 驗收。"
     },
     {
       "id": "GAP-TRACE-EVENT-LEDGER",
@@ -946,6 +1348,30 @@
       "closedBy": []
     },
     {
+      "id": "GAP-G108-CARD-HELPER-CONTRACT",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Actual card server helper-built payload source diagnostic",
+      "requiredTool": "Thin source-only wrapper over pinned server branch and existing fixtures",
+      "closedBy": [
+        "card-synthesis-contract-source-v1"
+      ],
+      "resolutionScope": "SHARED_METADATA_SOURCE_DIAGNOSTIC_ONLY_WITH_PINNED_CANDIDATE",
+      "note": "CLOSED covers source diagnostic registration only. Existing accepted fixture33 evidence retained; no auth/DB/CAS/RNG/receipt execution/Player/Production proof."
+    },
+    {
+      "id": "GAP-G108-CARD-NATIVE-SOURCE-GUARD",
+      "status": "CLOSED",
+      "owner": "G8L-108",
+      "capability": "Shared metadata registration of accepted pinned Native card source guard",
+      "requiredTool": "Reference existing tracked pinned candidate guard; shared source relocation and Product authority remain separate",
+      "closedBy": [
+        "card-synthesis-native-source-guard-v1"
+      ],
+      "resolutionScope": "SHARED_METADATA_SOURCE_DIAGNOSTIC_ONLY_WITH_PINNED_CANDIDATE",
+      "note": "CLOSED covers source diagnostic registration only. Existing accepted fixture33 evidence retained; no auth/DB/CAS/RNG/receipt execution/Player/Production proof."
+    },
+    {
       "id": "GAP-G8L104-ACCELERATOR-CERTIFICATION",
       "status": "CLOSED",
       "owner": "G8L-104",
@@ -970,6 +1396,31 @@
       "closedBy": [
         "krm-hub-package-admission"
       ]
+    },
+    {
+      "id": "GAP-HUNT-R2-NATIVE-OBSERVATION",
+      "status": "CLOSED",
+      "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "capability": "Fresh actor-scoped Native evidence for HUNT R2/A3 when TEST_PLAYER is life-ledger excluded",
+      "layers": [
+        "RATHENA_AUTHORITY"
+      ],
+      "requiredTool": "Reuse native-combat-observer canonical log discovery; bounded read-only byte-window capture. No gameplay PASS from log capture alone.",
+      "closedBy": [
+        "hunt-r2-native-observer"
+      ]
+    },
+    {
+      "id": "GAP-G137-PARSER-NUMERIC-RANGE-BOUNDARY",
+      "status": "OPEN",
+      "owner": "Native108 / Project Control",
+      "capability": "Numeric range and truncation boundary for Native PA payload parsers (get<uint32>/get<int32> after is_number_unsigned/is_number_integer): extracted real parser bodies against 0, MAX, MAX+1, UINT64 max, negative, float and normal identity, plus the Web end branches",
+      "layers": [
+        "NATIVE_RECEIVE",
+        "COMMAND_DISPATCH"
+      ],
+      "requiredTool": "Git-tracked harness equivalent to the G8L-137 g137-parser-boundary.py and g137-web-boundary.mjs (extract real function bodies, compile with the project nlohmann json, headless, read-only); evidence in the G8L-137 evidence directory",
+      "closedBy": []
     }
   ]
 }

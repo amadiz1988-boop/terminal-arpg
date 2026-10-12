@@ -9,14 +9,27 @@
     <meta name="theme-color" content="#566d8b" />
     <title>鬼島傳說｜冒險掛機</title>
     <link rel="icon" href="/ro/client/paperdoll/novice-male.png" />
+    <link rel="apple-touch-icon" href="/app-icon/apple-touch-icon.png" />
+    <link rel="manifest" href="/app-icon/manifest.json" />
+    <meta name="apple-mobile-web-app-title" content="鬼島傳說" />
     <script src="/ro-floor-theme.js?v=1"></script>
-    <link rel="stylesheet" href="/styles.css?v=r071-lost-ui-restoration" />
-    <link rel="stylesheet" href="/ro-ui-kit.css?v=r014-lost-ui-restoration" />
+    <link rel="stylesheet" href="/styles.css?v=r072-login-glass" />
+    <link rel="stylesheet" href="/ro-ui-kit.css?v=r017-select-shadow" />
     <link rel="stylesheet" href="/ro-floor-theme.css?v=1" />
     <link rel="stylesheet" href="/merchant-ui.css?v=merchant-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
+      <button
+        id="authAudio"
+        class="quick-audio auth-audio"
+        type="button"
+        aria-label="背景音樂開啟，點擊靜音"
+        aria-pressed="false"
+        data-audio-state="on"
+        title="背景音樂開關"
+      ><svg class="quick-audio-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="quick-audio-speaker" d="M2.5 6h2L7.5 3v10L4.5 10h-2z" /><path class="quick-audio-wave" d="M9.6 5.4a3.4 3.4 0 0 1 0 5.2M11.8 3.8a6 6 0 0 1 0 8.4" /><path class="quick-audio-mute" d="M9.8 6l4 4M13.8 6l-4 4" /></svg></button>
+      <small id="loginServerStatus" class="auth-server-status" role="status">連線確認中</small>
       <form id="loginForm" class="auth-card ro-login-card">
         <div class="ro-login-scale-shell">
           <div class="ro-login-stage">
@@ -52,33 +65,16 @@
               aria-label="登入或建立帳號"
               disabled
             >登入／建立帳號</button>
+            <small class="ro-login-registration">首次登入即建立帳號</small>
+            <button id="discordLoginButton" class="discord-login-button ro-login-discord" type="button" aria-label="使用 Discord 登入" disabled><svg class="ro-login-discord-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.873-1.295 1.226-1.994a.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.011c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.182 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.175 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg><span>Discord</span></button>
             <label class="ro-login-save-account">
               <input id="rememberAccount" type="checkbox" />
               <span class="sr-only">儲存帳號</span>
             </label>
           </div>
         </div>
-        <div class="ro-login-options">
-          <button id="discordLoginButton" class="discord-login-button" type="button" disabled>使用 Discord 登入</button>
-          <label class="ro-login-server">
-            <input class="sr-only" type="radio" name="server" value="ghost-island" checked />
-            <span>鬼島傳說</span>
-            <small id="loginServerStatus">連線確認中</small>
-          </label>
-          <div class="audio-settings compact ro-login-audio">
-            <label>
-              音樂
-              <input id="authMusicVolume" type="range" min="0" max="100" value="20" />
-              <output id="authMusicValue">20%</output>
-            </label>
-            <label class="audio-check">
-              <input id="authMusicToggle" type="checkbox" checked />
-              <span>播放背景音樂</span>
-            </label>
-          </div>
-          <small class="ro-login-registration">首次登入會建立帳號，角色資料於創角畫面設定。</small>
-          <strong id="authError" aria-live="polite">正在載入登入功能</strong>
-        </div>
+        <input class="sr-only" type="radio" name="server" value="ghost-island" checked />
+        <strong id="authError" class="ro-login-error" aria-live="polite">正在載入登入功能</strong>
       </form>
       <section id="discordRequiredGate" class="window hidden" aria-live="polite">
         <div class="titlebar"><span>需要綁定 Discord 才能繼續</span><span>帳號安全</span></div>
@@ -322,6 +318,11 @@
           ><button id="logout" class="logout">登出</button>
         </div>
       </header>
+      <div id="supportDebugBanner" class="support-debug-banner hidden" role="status" aria-live="polite">
+        <strong>支援偵錯模式</strong>
+        <span id="supportDebugDetails"></span>
+        <button id="supportDebugEnd" type="button">結束偵錯</button>
+      </div>
       <section class="window" data-pet-anchor="character-summary">
         <div class="titlebar"><span>基本訊息視窗</span><span>●</span></div>
         <div class="basic">
@@ -1012,12 +1013,19 @@
           <div class="audio-settings floor-theme-settings">
             <label>背景樣式
               <select id="roFloorTheme">
-                <option value="prontera-stone">普隆德拉石磚</option>
-                <option value="field-grass">野外草地</option>
-                <option value="morocc-sand">夢羅克沙地</option>
-                <option value="legacy-green">綠色經典</option>
+                <option value="prontera-stone">普隆德拉白色鵝卵石 (prt_city_bot01)</option>
+                <option value="prt-bot01">紅灰格紋石板 (prt_bot01)</option>
+                <option value="prt-bot03">紅色地毯 (prt_bot03)</option>
+                <option value="prt-bot04">方形石板 (prt_bot04)</option>
+                <option value="prt-bot06">木紋地板 (prt_bot06)</option>
+                <option value="prt-city-bot02">城內方石 (prt_city_bot02)</option>
+                <option value="prt-city-bot03">青苔方石 (prt_city_bot03)</option>
+                <option value="prt-city-bot04">徽章石地 (prt_city_bot04)</option>
+                <option value="prt-city-bot05">青苔鵝卵石 (prt_city_bot05)</option>
+                <option value="prt-pr-bottom01">深色鵝卵石 (prt_pr_bottom01)</option>
               </select>
             </label>
+            <div class="ro-floor-theme-preview" role="img" aria-label="目前所選地板圖樣預覽"></div>
           </div>
         </div>
         <div class="window" id="accountSettings">
@@ -1200,13 +1208,29 @@
               ><input id="petCompanionToggle" type="checkbox" checked />
               <span>顯示桌面寵物</span></label
             ><label class="visual-select"
-              >寵物選擇（測試）
+              >寵物選擇
               <select id="petCompanionSpecies">
-                <option value="bulbasaur" selected>妙蛙種子</option>
-                <option value="terasoid">帖拉所伊朵</option>
-                <option value="baphomet">巴風特</option>
-                <option value="angeling">天使波利</option>
-                <option value="moonlight">月夜貓</option>
+                <optgroup label="現有寵物">
+                  <option value="terasoid">帖拉所伊朵</option>
+                  <option value="baphomet">巴風特</option>
+                  <option value="angeling">天使波利</option>
+                  <option value="moonlight">月夜貓</option>
+                </optgroup>
+                <optgroup label="御三家（RO 風格）">
+                  <option value="bulbasaur" selected>妙蛙種子</option>
+                  <option value="ivysaur">妙蛙草</option>
+                  <option value="venusaur">妙蛙花</option>
+                  <option value="charmander">小火龍</option>
+                  <option value="charmeleon">火恐龍</option>
+                  <option value="charizard">噴火龍</option>
+                  <option value="squirtle">傑尼龜</option>
+                  <option value="wartortle">卡咪龜</option>
+                  <option value="blastoise">水箭龜</option>
+                  <option value="pikachu">皮卡丘</option>
+                </optgroup>
+                <optgroup label="JRO × Puzzle &amp; Dragons">
+                  <option value="tamadora">たまドラ</option>
+                </optgroup>
               </select></label
             ><label class="pet-size-setting"
               >寵物大小
@@ -1403,10 +1427,11 @@
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script type="module" src="/config-editor.js?v=config-v1"></script>
     <script
-      src="/app.js?v=r102-lost-ui-restoration"
+      src="/app.js?v=r108-login-glass"
       defer
       fetchpriority="high"
     ></script>
+    <script src="/login-ambient.js?v=lofi-v1" defer></script>
     <script src="/player-web-observability.js?v=v1" defer></script>
     <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>
     <script type="module" src="/auction-shell.mjs?v=auction-v1"></script>

@@ -59,6 +59,14 @@
 
 這些限制處理大量註冊、密碼猜測、慢速運算與佇列耗盡。流量型 DDoS 必須由固定 Cloudflare Tunnel、WAF、邊緣 Rate Limiting 與來源主機防火牆共同承擔；Quick Tunnel 沒有可稽核的專案級 WAF 規則，因此不能列為完整 DDoS 防護。
 
+## 2026-09-13 Cloudflare 固定入口防護快照
+
+- `g8land.com` Free zone 的 Network-layer、SSL/TLS 與 HTTP DDoS managed protection 均顯示 Active；HTTP DDoS protection 由 Cloudflare 固定啟用。
+- 固定入口新增一條 Active Rate Limiting Rule「保護帳號登入註冊」：只比對 URI Path `/api/account`，以 IP 分組，10 秒內超過 10 次即 Block 10 秒。
+- 受控公開測試使用無效帳號名稱，不建立帳號；第 11 與第 12 次請求由 Cloudflare 回覆 error 1015。等待 10 秒後，同一路徑重新到達 Dashboard 並回覆預期的 HTTP 400。
+- `/api/health`、登入後遊戲畫面、戰鬥、掛機、地圖、聊天及狀態輪詢路徑不符合此規則。測試期間公開健康檢查維持 HTTP 200，既有登入畫面持續顯示世界伺服器正常。
+- Bot Fight Mode 維持關閉，避免全網域挑戰干擾手機 API 輪詢；Turnstile 與更細緻的登入風險驗證仍列為後續工作。
+
 ## 驗收清單
 
 1. 跨來源 POST、PUT、PATCH、DELETE 收到 HTTP 403。

@@ -8,13 +8,17 @@
 
 ```
 PERSISTENT_AGENT_CANONICAL_SOURCE:
-C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\.tmp-pa-gate3-live-status-integration-v1
-PERSISTENT_AGENT_CANONICAL_BRANCH: canonical/persistent-agent-gate3-v1
-PERSISTENT_AGENT_CANONICAL_HEAD:   ba0e4433b310e6932464700d93bd37175d71077b
-PERSISTENT_AGENT_LINEAGE:          3ffdad1 -> 5ed8f0d -> 866f423 -> ea5b995 -> c41cc4c -> a3cea54 -> 1fd30bd -> ba0e443
+C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\.tmp-p2d-pa-equipment-action-v1
+PERSISTENT_AGENT_CANONICAL_BRANCH: canonical/persistent-agent-p2f-v1
+PERSISTENT_AGENT_CANONICAL_HEAD:   fd12d2a10ac0109a5f802be2c24107afd11f7419
+PERSISTENT_AGENT_LINEAGE:          3ffdad1 -> 5ed8f0d -> 866f423 -> ea5b995 -> c41cc4c -> a3cea54 -> 1fd30bd -> ba0e443 -> 704a4ac (P2B) -> b13a8e2 (P2C NAV4) -> ab44223 (P2D) -> fd12d2a (P2F)
+PERSISTENT_AGENT_SUPERSEDED_HEAD: ba0e4433b310e6932464700d93bd37175d71077b (superseded; MUST NOT be runtime truth)
 PERSISTENT_AGENT_MILESTONE_REF:    milestone/gate3-multimap-relocation-pass-20260917 -> ba0e4433b310e6932464700d93bd37175d71077b
+P2F_READ_MODEL_COMMIT:             fd12d2a10ac0109a5f802be2c24107afd11f7419 (P2F-HEADLESS-WEB-READ-MODEL)
+WEB_P2F_READ_MODEL_COMMIT:         b6e5a6aafed39ac01eb411f1411e48c2d56a2400 (feature/p2f-headless-web-read-model)
 ```
 
+- 2026-09-18 canonical advance：`.tmp-p2d-pa-equipment-action-v1` 升格為 canonical PA source，因為該 lineage 同時包含 P2B supply、P2C NAV4 integration、P2D equip/unequip 與 P2F authoritative read model。`ba0e443` 僅為 P2B 之前的中間里程碑，已被 `ab44223` 取代，不得再作為 runtime truth。
 - 未來 Persistent Agent source 變更只從上列 canonical worktree 開始。
 - 舊 canonical worktree `.tmp-gate1a-player-flow-v1`（branch `canonical/persistent-agent-no-client-v1` @ `a3cea54`）自 `2026-09-17` canonical advance 起為 `LEGACY_DIRTY_REFERENCE` / `SOURCE_AUTHORITY=NO`：其工作樹保持 dirty 且唯讀，不得 reset／stash／clean／checkout／branch-switch／commit／delete。
 - 歷史 PA worktree（`.tmp-server-agent-no-client-controller-v1`、`.tmp-pa-lifecycle-consolidation-v1`）為 frozen read-only reference，不得刪除、不得作為來源權威。

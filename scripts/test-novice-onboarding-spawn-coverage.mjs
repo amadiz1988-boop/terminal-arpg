@@ -47,10 +47,10 @@ function assertOutcome(outcome, spawnMap) {
   assert.equal(outcome.s00StepIndex, 0);
   assert.equal(outcome.usedStageMapping, false);
   assert.equal(outcome.routeOriginValidated, true);
-  assert.equal(outcome.sequenceCount, 1);
-  assert.equal(outcome.s00DispatchCount, 1);
 
   if (spawnMap === 'iz_int') {
+    assert.equal(outcome.sequenceCount, 1);
+    assert.equal(outcome.s00DispatchCount, 1);
     assert.equal(outcome.status, 'PASS');
     assert.equal(outcome.mode, 'DIRECT_S00');
     assert.equal(outcome.authoritativeMap, 'iz_int');
@@ -60,9 +60,18 @@ function assertOutcome(outcome, spawnMap) {
 
   assert.equal(outcome.status, 'PASS');
   assert.equal(outcome.mode, 'PRE_S00_NORMALIZATION');
+  assert.equal(outcome.sequenceCount, 0);
+  assert.equal(outcome.s00DispatchCount, 0);
   assert.equal(outcome.normalizationMap, 'iz_int');
   assert.equal(outcome.authoritativeMap, 'iz_int');
-  assert.equal(outcome.normalizationCompleteBeforeDispatch, true);
+  assert.equal(outcome.normalizationCompleteBeforeDispatch, false);
+  assert.deepEqual(outcome.firstLeg.route, [
+    { map: spawnMap, x: 18, y: 30 },
+  ]);
+  assert.deepEqual(outcome.secondLeg.route, [
+    { map: 'iz_int', x: 52, y: 30 },
+  ]);
+  assert.equal(outcome.secondLeg.expectedDestinationMap, 'iz_int');
 }
 
 async function loadAdapter() {

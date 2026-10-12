@@ -95,6 +95,8 @@ active; a safety halt never authorizes a workaround or broader search.
 
 Canonical `PROJECT_CONTROL_STOP_CONDITIONS`:
 
+2026-10-10 standing human delegation: the following conditions route workers to Project Control, not automatically to the human. PC resolves engineering authorization, shared-root/owner conflicts and exact release adoption within the accepted product outcome, then supplies the full conditional continuation. Escalate to the human only when the solution changes or departs from the human-confirmed functional conclusion or requires a new product decision. Follow AGENTS.md and deployment-scope-stop-rules.md「中控成果導向持續授權」. Preserve evidence gates, data and tool/security boundaries; verify the durable human authority instead of asking the human to repeat authorization in each window.
+
 ```text
 PC_STOP_1  = another explicit owner / workline is required
 PC_STOP_2  = established product specification must change

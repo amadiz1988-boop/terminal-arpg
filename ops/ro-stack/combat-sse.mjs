@@ -11,6 +11,16 @@ function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, Number(value) || 0));
 }
 
+// A SERVER_AGENT-owned character has no OpenKore worker text log, and the
+// combat SSE frame loader reads only that text-log projection. The native
+// Event Ledger is delivered through /api/events polling. Keep SERVER_AGENT
+// characters on polling so their native combat log is not replaced by an
+// empty SSE stream. Pure and side-effect free so it is unit-testable.
+export function gateCombatSseForServerAgent(state, serverAgentControlled) {
+  if (!state || !serverAgentControlled) return state;
+  return { ...state, eligible: false, transport: 'polling' };
+}
+
 function booleanValue(value) {
   return /^(?:1|true|yes|on)$/i.test(String(value ?? '').trim());
 }

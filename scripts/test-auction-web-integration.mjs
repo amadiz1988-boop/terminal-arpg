@@ -88,6 +88,55 @@ test('character read sandwich rejects concurrent revision/identity drift, preser
   const good = await readAuctionCharacter(async (q) => hex(q.includes('FROM persistent_agent_live_inventory') ? inventory : row), { accountId:1,characterId:10 });
   assert.equal(good.consistent, true); assert.equal(good.inventory[0].itemIdentity.uniqueId, '18446744073709551615');
 });
+test('character freshness follows live_status only; a coalesced older live_character row stays accepted', async () => {
+  const ident = auctionFixture().inventory[0].itemIdentity;
+  const rowBase = { charId:10,accountId:1,name:'x',revision:'4',liveRevision:'4',characterRevision:'4',inventoryGeneration:'2',zeny:100,slots:1,maxSlots:100,weight:400,maxWeight:10000,owner:'SERVER_AGENT',resident:1 };
+  const invBase = { inventoryIndex:0,inventoryGeneration:'2',itemId:1202,amount:1,identityJson:JSON.stringify(ident) };
+  const hex = (x) => Buffer.from(JSON.stringify(x)).toString('hex');
+  const account = { accountId:1,characterId:10 };
+  // SQL-shape stub: computes ageMs from the timestamps the submitted query names. It models the query text,
+  // not MariaDB time semantics. LEAST(l,r) is the older timestamp, i.e. the larger age.
+  const run = (o = {}, maxAge) => {
+    const { statusAgeMs = 1000, characterAgeMs = 29000, row = {}, inventory = [invBase], after = {} } = o;
+    let characterQueries = 0; const queries = [];
+    const sql = async (q) => {
+      if (q.includes('FROM persistent_agent_live_inventory')) return inventory.map(hex).join('\n');
+      queries.push(q); characterQueries += 1;
+      const ageMs = /r\.updated_at/.test(q) ? Math.max(statusAgeMs, characterAgeMs) : statusAgeMs;
+      return hex({ ...rowBase, ...row, ageMs, ...(characterQueries > 1 ? after : {}) });
+    };
+    return readAuctionCharacter(sql, account, maxAge).then((r) => Object.assign(r, { queries }));
+  };
+  const fresh = await run();
+  assert.equal(fresh.consistent, true); assert.equal(fresh.reason, null);
+  assert.match(fresh.queries[0], /TIMESTAMPDIFF\(MICROSECOND,l\.updated_at,/);
+  assert.doesNotMatch(fresh.queries[0], /r\.updated_at/);
+  assert.equal((await run({ statusAgeMs: 15000 })).consistent, true);
+  assert.equal((await run({ statusAgeMs: 15001 })).consistent, false);
+  assert.equal((await run({ statusAgeMs: 15001 })).reason, 'AUCTION_READ_MODEL_STALE');
+  assert.equal((await run({ statusAgeMs: 4000 }, 3000)).consistent, false);
+  assert.equal((await run({ statusAgeMs: -1 })).consistent, false);
+});
+test('character read rejects status/character revision, generation, slot, owner and resident mismatches', async () => {
+  const ident = auctionFixture().inventory[0].itemIdentity;
+  const rowBase = { charId:10,accountId:1,name:'x',revision:'4',liveRevision:'4',characterRevision:'4',inventoryGeneration:'2',zeny:100,slots:1,maxSlots:100,weight:400,maxWeight:10000,owner:'SERVER_AGENT',resident:1,ageMs:1 };
+  const invBase = { inventoryIndex:0,inventoryGeneration:'2',itemId:1202,amount:1,identityJson:JSON.stringify(ident) };
+  const hex = (x) => Buffer.from(JSON.stringify(x)).toString('hex');
+  const read = (row, inventory = [invBase], after = {}) => {
+    let n = 0;
+    return readAuctionCharacter(async (q) => q.includes('FROM persistent_agent_live_inventory') ? inventory.map(hex).join('\n') :
+      hex({ ...rowBase, ...row, ...(++n > 1 ? after : {}) }), { accountId:1,characterId:10 });
+  };
+  assert.equal((await read({})).consistent, true);
+  for (const row of [{ liveRevision:'3' }, { characterRevision:'3' }, { revision:'5' }, { owner:'WEB' }, { resident:0 }, { slots:2 }, { inventoryGeneration:'3' }])
+    assert.equal((await read(row)).consistent, false, JSON.stringify(row));
+  assert.equal((await read({}, [{ ...invBase, inventoryGeneration:'1' }])).consistent, false);
+  assert.equal((await read({}, [{ ...invBase, itemId:1203 }])).consistent, false);
+  assert.equal((await read({}, [])).consistent, false);
+  // Concurrent change between the two row SELECTs (the second SELECT sees different values).
+  for (const after of [{ liveRevision:'5' }, { characterRevision:'5' }, { inventoryGeneration:'3' }, { zeny:99 }, { weight:401 }, { slots:2 }])
+    assert.equal((await read({}, [invBase], after)).consistent, false, JSON.stringify(after));
+});
 test('projection preserves exact identity and literal mail text, includes closed watched rows', () => {
   const raw = auctionFixture(); raw.watchListings = [{ ...raw.market[0], state:'SOLD' }];
   const p = auctionProjection(raw);

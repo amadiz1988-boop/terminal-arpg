@@ -17,6 +17,17 @@ const PROVENANCE_TYPES = new Set(["GIT_SHA", "FILE_HASH_BASED", "UNKNOWN"]);
 const SOURCE_PATTERN = /^[A-Z0-9_:-]{1,64}$/;
 const ANONYMOUS_KEY_PATTERN = /^(?:anon|session)_[A-Za-z0-9._:-]{1,95}$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/;
+const TIMING_FIELDS = Object.freeze([
+  "requestStartedAt",
+  "responseAt",
+  "authoritativeStateAt",
+  "visibleAt",
+  "clientTotalMs",
+  "fetchTotalMs",
+  "serverMs",
+  "networkBrowserWaitMs",
+  "frontendApplyMs",
+]);
 const FORBIDDEN_FIELDS = Object.freeze([
   "password",
   "sessionToken",
@@ -397,7 +408,7 @@ function normalizeEvent(raw, actionIndex) {
     !safeIdentifier(raw.provenanceValue)
   )
     errors.push("INVALID_PROVENANCE_VALUE");
-  for (const name of ["durationMs", "authorityDurationMs", "visibleDurationMs", "freshnessMs"]) {
+  for (const name of ["durationMs", "authorityDurationMs", "visibleDurationMs", "freshnessMs", ...TIMING_FIELDS]) {
     if (
       raw[name] !== null &&
       raw[name] !== undefined &&
@@ -429,6 +440,7 @@ function normalizeEvent(raw, actionIndex) {
       authorityDurationMs: nonNegative(raw.authorityDurationMs),
       visibleDurationMs: nonNegative(raw.visibleDurationMs),
       freshnessMs: nonNegative(raw.freshnessMs),
+      ...Object.fromEntries(TIMING_FIELDS.map((field) => [field, nonNegative(raw[field])])),
       success: nullableBoolean(raw.success),
       error: nullableBoolean(raw.error),
       reject: nullableBoolean(raw.reject),
@@ -580,6 +592,9 @@ export function createTelemetrySampler(registry, options = {}) {
       provenanceType: event.provenanceType,
       provenanceValue: event.provenanceValue,
       authoritySource: event.authoritySource,
+      // Keep one bounded representative timing sample on the emitted batch
+      // event; aggregate duration samples remain the canonical distribution.
+      ...Object.fromEntries(TIMING_FIELDS.map((field) => [field, event[field]])),
       aggregate: {
         sampleCount: entry.count,
         affectedUserCount: entry.affectedUsers.size,

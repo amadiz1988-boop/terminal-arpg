@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { evaluatePromotion, gitRefReachable } from '../production-promotion-gate.mjs';
+import { evaluateWebOnlyPromotion, LOGIN_SELECT_CONTRACT } from '../production-promotion-gate.mjs';
 import { receiptComplete, canCloseDrift } from '../production-deployment-state.mjs';
 
 const web = 'a'.repeat(40);
@@ -104,4 +105,31 @@ try {
   test('deploy requires owner lease', () => blocked(check({ lease: null }, 'deploy'), 'DEPLOYMENT_LEASE_NOT_OWNED'));
   test('undefined release ref blocks deploy', () => blocked(check({ authority: { web: { repository: repo, release_ref: null } } }), 'CANONICAL_RELEASE_REF_UNDEFINED'));
 } finally { fs.rmSync(root, { recursive: true, force: true }); }
+const target = 'c'.repeat(40);
+const webOnlyState = { ...state, current_web_git_sha: web, current_native_git_sha: native,
+  current_asset_git_sha: 'd'.repeat(40), accepted_capabilities: ['skill-tree', 'native-server-agent'],
+  current_deploy_id: 'CI824_BASE', last_deploy_receipt: 'receipt.json', production_drift: 'CLOSED' };
+const webOnlyEvidence = { schemaVersion: 'web-only-promotion-v1', bypass: false, force: false, repository: repo,
+  releaseRef: 'refs/heads/codex/login-lofi-integrated', nativeReleaseRef: 'refs/heads/codex/ci824-successor10-native',
+  sha: target, head: target, commitExists: true, dirty: false, webTipMatch: true, nativeTipMatch: true,
+  requiredFilesTracked: true, owner: 'GOV', baseReceiptAccepted: true, nativeUnchanged: true, assetsUnchanged: true,
+  sqlUnchanged: true, configUnchanged: true, deltaExact: true, deltaHashesDiffer: true, productDiffExact: true,
+  inheritedCapabilityCount: 2, baseCapabilityCount: 2, deltaContractPass: true, deltaTestCount: LOGIN_SELECT_CONTRACT.length };
+const webOnly = (changes = {}, mode = 'precheck') => evaluateWebOnlyPromotion({ authority, state: webOnlyState,
+  evidence: webOnlyEvidence, lease: null, mode, ...changes });
+test('finalized base web-only delta inherits accepted capabilities', () => {
+  const result = webOnly();
+  assert.equal(result.eligible, true);
+  assert.equal(result.promotion_shape, 'FINALIZED_BASE_WEB_ONLY_DELTA');
+  assert.equal(result.inherited_capability_count, 2);
+  assert.equal(result.native_changed, false);
+  assert.equal(result.assets_changed, false);
+});
+test('web-only bypass flag stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, bypass: true } }), 'WEB_ONLY_SCHEMA_INVALID'));
+test('web-only fifth-file scope stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, deltaExact: false } }), 'WEB_ONLY_DELTA_SCOPE_INVALID'));
+test('web-only native change stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, nativeUnchanged: false } }), 'WEB_ONLY_NATIVE_CHANGED'));
+test('web-only asset change stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, assetsUnchanged: false } }), 'WEB_ONLY_ASSET_CHANGED'));
+test('web-only missing inherited capability stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, inheritedCapabilityCount: 1 } }), 'WEB_ONLY_CAPABILITY_INHERITANCE_FAILED'));
+test('web-only deploy still requires owner lease', () => blocked(webOnly({}, 'deploy'), 'DEPLOYMENT_LEASE_NOT_OWNED'));
+test('web-only release tip mismatch stays closed', () => blocked(webOnly({ evidence: { ...webOnlyEvidence, webTipMatch: false } }), 'DEPLOY_SHA_NOT_ON_CANONICAL_GITHUB_REF'));
 process.stdout.write(`GOVERNANCE_TEST_COUNT=${count}\n`);

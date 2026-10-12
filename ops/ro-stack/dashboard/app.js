@@ -57,13 +57,13 @@ function loadGameplayModules() {
       void loadSkillTrees().catch(() => null);
       await Promise.all([
         loadDeferredScript('/pet-showcase.js?v=r001'),
-        loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware'),
-        loadDeferredScript('/pet-sprite-source.js?v=r007-terasoid-move'),
+        loadDeferredScript('/pet-companion-settings.js?v=r004-pad-tamadora'),
+        loadDeferredScript('/pet-sprite-source.js?v=r008-pad-tamadora'),
         loadDeferredScript('/npc-visual-manifest.js?v=r001'),
       ]);
       await Promise.all([
         loadDeferredScript('/mission-interaction-stage.js?v=r002'),
-        loadDeferredScript('/pet-companion.js?v=r011-card-preview-avoid'),
+        loadDeferredScript('/pet-companion.js?v=r012-pad-tamadora'),
       ]);
     })();
   }
@@ -1015,12 +1015,37 @@ function resetCompletedQuestSection() {
   if ($('#completedQuestList')) $('#completedQuestList').replaceChildren();
 }
 function setRandomLoginBackground() {
-  const verifiedBackgrounds = ['login-background-original'];
+  const verifiedBackgrounds = [
+    'login-background-lofi-01',
+    'login-background-lofi-02',
+    'login-background-lofi-03',
+    'login-background-lofi-04',
+    'login-background-lofi-05',
+    'login-background-lofi-06',
+    'login-background-lofi-07',
+    'login-background-lofi-08',
+    'login-background-lofi-09',
+    'login-background-lofi-10',
+  ];
+  const previous = (() => {
+    try {
+      return sessionStorage.getItem('ghost-island.login-background.last');
+    } catch {
+      return null;
+    }
+  })();
+  const candidates = verifiedBackgrounds.filter((name) => name !== previous);
   const bytes = new Uint32Array(1);
   crypto.getRandomValues(bytes);
-  $('#auth').classList.add(
-    verifiedBackgrounds[bytes[0] % verifiedBackgrounds.length],
-  );
+  const selected = (candidates.length ? candidates : verifiedBackgrounds)[
+    bytes[0] % (candidates.length ? candidates.length : verifiedBackgrounds.length)
+  ];
+  const auth = $('#auth');
+  auth.classList.remove(...verifiedBackgrounds);
+  auth.classList.add(selected);
+  try {
+    sessionStorage.setItem('ghost-island.login-background.last', selected);
+  } catch {}
 }
 const webLatencyTrace = {
   enabled: false,
@@ -1109,7 +1134,6 @@ function applyWebExperienceTelemetry(config = {}) {
       globalThis.playerWebObservability?.record('ROUTE_NAVIGATION', 'route_complete_ms', routeMs, 'ms', { source: 'navigation_timing' });
       globalThis.__playerWebObservabilityInitialRouteRecorded = true;
     }
-
   }
 }
 
@@ -1139,6 +1163,39 @@ function telemetryAuthorityDuration(trace) {
   const stages = ['db', 'projection', 'bridge'];
   const values = stages.map((stage) => Number(timing[stage])).filter(Number.isFinite);
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+}
+
+function experienceTimingBreakdown(trace, visibleAtMs = performance.now() - trace.startedAt) {
+  const last = trace?.requests?.at(-1);
+  const numberOrNaN = (value) => value === null || value === undefined ? Number.NaN : Number(value);
+  const requestStartedAt = numberOrNaN(last?.requestStartMs);
+  const fetchTotalMs = numberOrNaN(last?.durationMs);
+  const serverMs = numberOrNaN(trace?.serverMs ?? last?.serverTiming?.app);
+  const measuredResponseAt = numberOrNaN(last?.responseReceivedMs);
+  const trustedServerMs = Number.isFinite(serverMs) && serverMs > 0 ? serverMs : Number.NaN;
+  const responseAt = Number.isFinite(measuredResponseAt) &&
+    (measuredResponseAt > 0 || !Number.isFinite(fetchTotalMs) || fetchTotalMs <= 0) &&
+    (!Number.isFinite(requestStartedAt) || !Number.isFinite(fetchTotalMs) ||
+      measuredResponseAt >= requestStartedAt + fetchTotalMs - 1)
+    ? measuredResponseAt
+    : Number.isFinite(fetchTotalMs)
+      ? Math.max(0, Number.isFinite(requestStartedAt) ? requestStartedAt : 0) + fetchTotalMs
+      : Number.NaN;
+  const networkBrowserWaitMs = Number.isFinite(fetchTotalMs) && Number.isFinite(trustedServerMs)
+    ? Math.max(0, fetchTotalMs - trustedServerMs)
+    : null;
+  const frontendApplyMs = Number.isFinite(responseAt) && Number.isFinite(visibleAtMs)
+    ? Math.max(0, visibleAtMs - responseAt)
+    : null;
+  return {
+    requestStartedAt: Number.isFinite(requestStartedAt) ? requestStartedAt : null,
+    responseAt: Number.isFinite(responseAt) ? responseAt : null,
+    clientTotalMs: Number.isFinite(visibleAtMs) ? visibleAtMs : null,
+    fetchTotalMs: Number.isFinite(fetchTotalMs) ? fetchTotalMs : null,
+    serverMs: Number.isFinite(trustedServerMs) ? trustedServerMs : null,
+    networkBrowserWaitMs,
+    frontendApplyMs,
+  };
 }
 
 // WEB_REAL_USER_EXPERIENCE_V1: batched, bounded, fail-soft browser telemetry
@@ -1237,7 +1294,15 @@ function sendWebExperienceTelemetry(event) {
       );
   } catch {}
   if (!webExperienceTelemetry.actions.has(actionId)) return;
-  const metric = (value) => (Number.isFinite(Number(value)) ? Number(value) : null);
+  const metric = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    return Number.isFinite(Number(value)) ? Number(value) : null;
+  };
+  const trustedServerMetric = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : null;
+  };
+  const serverMetric = trustedServerMetric(event.serverMs);
   const payload = {
     actionId,
     durationMs: metric(event.durationMs),
@@ -1258,8 +1323,19 @@ function sendWebExperienceTelemetry(event) {
     responseAt: metric(event.responseAt),
     authoritativeStateAt: metric(event.authoritativeStateAt),
     visibleAt: metric(event.visibleAt),
-    serverMs: metric(event.serverMs),
+    serverMs: serverMetric,
+    clientTotalMs: metric(event.clientTotalMs),
+    fetchTotalMs: metric(event.fetchTotalMs),
+    networkBrowserWaitMs: serverMetric === null ? null : metric(event.networkBrowserWaitMs),
+    frontendApplyMs: metric(event.frontendApplyMs),
     playerPerceivedMs: metric(event.playerPerceivedMs),
+    gapMs: metric(event.gapMs),
+    gapP50Ms: metric(event.gapP50Ms),
+    gapP95Ms: metric(event.gapP95Ms),
+    gapP99Ms: metric(event.gapP99Ms),
+    gapCountGt500Ms: metric(event.gapCountGt500Ms),
+    gapCountGt1000Ms: metric(event.gapCountGt1000Ms),
+    gapCountGt2000Ms: metric(event.gapCountGt2000Ms),
     errorCode: /^[A-Z0-9_]{1,64}$/.test(String(event.errorCode ?? ''))
       ? String(event.errorCode)
       : null,
@@ -1302,8 +1378,9 @@ function markExperienceRequest(trace) {
 function experienceServerMs(trace) {
   const timing = trace?.requests?.at(-1)?.serverTiming ?? {};
   const app = Number(timing.app);
-  if (Number.isFinite(app)) return app;
-  return telemetryAuthorityDuration(trace);
+  if (Number.isFinite(app) && app > 0) return app;
+  const authority = telemetryAuthorityDuration(trace);
+  return Number.isFinite(authority) && authority > 0 ? authority : null;
 }
 function markExperienceResponse(trace) {
   if (!trace || trace.responseAt !== null) return trace;
@@ -1335,6 +1412,7 @@ async function settleExperienceTrace(trace, options = {}) {
       );
     if (trace.visibleAt === null) trace.visibleAt = performance.now();
     const perceived = trace.visibleAt - trace.startedAt;
+    const timing = experienceTimingBreakdown(trace, trace.visibleAt - trace.startedAt);
     const success =
       options.success === true ? true : options.success === false ? false : null;
     sendWebExperienceTelemetry({
@@ -1345,6 +1423,7 @@ async function settleExperienceTrace(trace, options = {}) {
       authoritativeStateAt: trace.authoritativeStateAt - trace.startedAt,
       visibleAt: perceived,
       serverMs: trace.serverMs,
+      ...timing,
       durationMs: perceived,
       visibleDurationMs: perceived,
       authorityDurationMs: trace.serverMs,
@@ -1400,6 +1479,8 @@ function beginLatencyInteraction(name, options = {}) {
     name,
     startedAt: Number(options.startedAt ?? performance.now()),
     wallStartedAt: Date.now(),
+    // Capture browser request timing even when optional server tracing is off.
+    captureRequests: true,
     requests: [],
     metadata: { ...(options.metadata ?? {}) },
   };
@@ -1449,11 +1530,32 @@ async function completeLatencyInteraction(trace, metadata = {}) {
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
   const actionId = telemetryActionForInteraction(trace.name);
+  const visibleAtMs = performance.now() - trace.startedAt;
+  const timing = experienceTimingBreakdown(trace, visibleAtMs);
+  const responseBoundary = Number(timing.responseAt) > 0
+    ? timing.responseAt
+    : Number(timing.fetchTotalMs) > 0
+      ? timing.fetchTotalMs
+      : null;
+  const serverBoundary = Number(timing.serverMs) > 0 ? timing.serverMs : null;
+  const componentTiming = {
+    ...timing,
+    responseAt: responseBoundary,
+    serverMs: serverBoundary,
+    networkBrowserWaitMs:
+      responseBoundary !== null && serverBoundary !== null && Number.isFinite(timing.fetchTotalMs)
+        ? Math.max(0, timing.fetchTotalMs - serverBoundary)
+        : null,
+    frontendApplyMs:
+      responseBoundary !== null && Number.isFinite(visibleAtMs)
+        ? Math.max(0, visibleAtMs - responseBoundary)
+        : null,
+  };
   sendWebExperienceTelemetry({
     name: trace.name,
     actionId,
-    durationMs: performance.now() - trace.startedAt,
-    visibleDurationMs: performance.now() - trace.startedAt,
+    durationMs: visibleAtMs,
+    visibleDurationMs: visibleAtMs,
     authorityDurationMs: telemetryAuthorityDuration(trace),
     success: metadata.success,
     error: metadata.error,
@@ -1462,6 +1564,7 @@ async function completeLatencyInteraction(trace, metadata = {}) {
     stale: metadata.stale,
     freshnessMs: metadata.freshnessMs,
     authoritySource: metadata.authoritySource,
+    ...componentTiming,
   });
   if (!webLatencyTrace.enabled) return;
   const navigation = performance.getEntriesByType('navigation')[0],
@@ -1550,8 +1653,15 @@ const api = async (url, options = {}) => {
     throw error;
   }
   if (!r.ok) {
-    const error = new Error(data.error || '操作失敗');
+    const serverError = String(data.error || '操作失敗');
+    const playerMessage = /openkore/i.test(serverError)
+      ? '此角色的控制狀態需要處理，請聯絡管理員。'
+      : /rathena|renewal/i.test(serverError)
+        ? '操作暫時無法完成，請稍後再試。'
+        : serverError;
+    const error = new Error(playerMessage);
     error.status = r.status;
+    error.code = data.code ?? serverError;
     error.payload = data;
     throw error;
   }
@@ -3186,7 +3296,7 @@ function syncAudioControls() {
     if ($(`#${id}`)) $(`#${id}`).textContent = `${audioPrefs.musicVolume}%`;
   $('#soundVolume').value = audioPrefs.soundVolume;
   $('#soundValue').textContent = `${audioPrefs.soundVolume}%`;
-  $('#authMusicToggle').checked = audioPrefs.musicEnabled;
+  if ($('#authMusicToggle')) $('#authMusicToggle').checked = audioPrefs.musicEnabled;
   $('#musicToggle').checked = audioPrefs.musicEnabled;
   $('#soundToggle').checked = audioPrefs.soundEnabled;
   $('#damageFloatToggle').checked = audioPrefs.damageFloatsEnabled;
@@ -3242,6 +3352,17 @@ function syncAudioControls() {
       muted ? '音效已靜音，點擊恢復' : '音效開啟，點擊靜音',
     );
     audioToggle.title = muted ? '音效已靜音' : '音效開啟';
+  }
+  const authAudio = $('#authAudio');
+  if (authAudio) {
+    const audible = Boolean(audioPrefs.musicEnabled && !audioPrefs.muted);
+    authAudio.dataset.audioState = audible ? 'on' : 'muted';
+    authAudio.setAttribute('aria-pressed', String(!audible));
+    authAudio.setAttribute(
+      'aria-label',
+      audible ? '背景音樂開啟，點擊靜音' : '背景音樂已靜音，點擊播放',
+    );
+    authAudio.title = audible ? '背景音樂開啟' : '背景音樂已靜音';
   }
 }
 
@@ -4393,43 +4514,17 @@ async function ensureMap(name) {
   }
 }
 function sampleMinimapTrack(track, now) {
-  if (!track || now >= track.until)
-    return { x: track?.toX ?? 0, y: track?.toY ?? 0 };
-  const progress = Math.max(
-    0,
-    Math.min(1, (now - track.since) / (track.until - track.since)),
-  );
-  const eased = progress * progress * (3 - 2 * progress);
-  return {
-    x: track.fromX + (track.toX - track.fromX) * eased,
-    y: track.fromY + (track.toY - track.fromY) * eased,
-  };
+  const api = minimapMotionApi();
+  return api
+    ? api.sampleMotionTrack(track, now)
+    : { x: track?.toX ?? 0, y: track?.toY ?? 0, mode: 'authoritative-hold' };
 }
-function updateMinimapTrack(key, x, y, now) {
+function updateMinimapTrack(key, x, y, now, options = {}) {
   const previous = minimapTracks.get(key);
-  if (!previous) {
-    minimapTracks.set(key, {
-      fromX: x,
-      fromY: y,
-      toX: x,
-      toY: y,
-      since: now,
-      until: now,
-    });
-    return;
-  }
-  if (previous.toX === x && previous.toY === y) return;
-  const current = sampleMinimapTrack(previous, now),
-    distance = Math.hypot(x - current.x, y - current.y),
-    duration = distance > 6 ? 0 : Math.max(260, Math.min(420, distance * 145));
-  minimapTracks.set(key, {
-    fromX: duration ? current.x : x,
-    fromY: duration ? current.y : y,
-    toX: x,
-    toY: y,
-    since: now,
-    until: now + duration,
-  });
+  const api = minimapMotionApi();
+  if (!api) return;
+  const next = api.updateMotionTrack(previous, x, y, now, options);
+  if (next) minimapTracks.set(key, next);
 }
 function minimapPresenceApi() {
   return globalThis.minimapPresence ?? null;
@@ -4529,6 +4624,9 @@ function updateMinimapTargets(live, options = {}) {
   if (minimapLive?.map && minimapLive.map !== live.map) {
     minimapTracks.clear();
     minimapPlayerStale = false;
+    minimapMotionLastMap = String(live.map ?? '');
+    minimapMotionLastAuthoritativeAt = null;
+    minimapMotionLastReceivedAt = now;
   }
   // STALE: authoritative state is delayed. Keep the last known terrain and
   // marker tracks on screen (the freshness banner shows 資料延遲) instead of
@@ -4540,17 +4638,21 @@ function updateMinimapTargets(live, options = {}) {
     && Boolean(playerStale)
     && Boolean(minimapLive?.map);
   noteMinimapDeliveryGap(live, now);
+  const motionOptions = {
+    authoritativeAt: live?.freshness?.authoritativeAt ?? live?.updatedAt,
+    statusIntervalMs: live?.statusIntervalMs,
+  };
   if (!retainStale) {
-    updateMinimapTrack('self', live.playerX, live.playerY, now);
+    updateMinimapTrack('self', live.playerX, live.playerY, now, motionOptions);
     for (const monster of monsters) {
       const key = `monster:${monster.id}`;
       nextKeys.add(key);
-      updateMinimapTrack(key, monster.x, monster.y, now);
+      updateMinimapTrack(key, monster.x, monster.y, now, motionOptions);
     }
     for (const player of players) {
       const key = `player:${player.id}`;
       nextKeys.add(key);
-      updateMinimapTrack(key, player.x, player.y, now);
+      updateMinimapTrack(key, player.x, player.y, now, motionOptions);
     }
     for (const key of minimapTracks.keys())
       if (!nextKeys.has(key)) minimapTracks.delete(key);
@@ -4592,6 +4694,13 @@ function updateMinimapTargets(live, options = {}) {
       success: !stale,
       stale,
       freshnessMs: Number.isFinite(freshnessAgeMs) ? freshnessAgeMs : null,
+      gapMs: minimapMotionRumSnapshot().max,
+      gapP50Ms: minimapMotionRumSnapshot().p50,
+      gapP95Ms: minimapMotionRumSnapshot().p95,
+      gapP99Ms: minimapMotionRumSnapshot().p99,
+      gapCountGt500Ms: minimapMotionRumSnapshot().countGt500Ms,
+      gapCountGt1000Ms: minimapMotionRumSnapshot().countGt1000Ms,
+      gapCountGt2000Ms: minimapMotionRumSnapshot().countGt2000Ms,
       durationMs: Number.isFinite(freshnessAgeMs) ? freshnessAgeMs : null,
       visibleDurationMs: Number.isFinite(freshnessAgeMs) ? freshnessAgeMs : null,
       playerPerceivedMs: Number.isFinite(freshnessAgeMs) ? freshnessAgeMs : null,
@@ -4663,7 +4772,9 @@ function terrainLayer() {
 function paintMinimap(now) {
   minimapFrame = null;
   if (!minimapLive) return;
-  if (now - minimapLastPaint < 30) {
+  // Keep marker playback aligned with the browser's 60 FPS frame budget.
+  // Delivery cadence remains governed by the authoritative position poll/SSE.
+  if (now - minimapLastPaint < 1000 / 60) {
     minimapFrame = requestAnimationFrame(paintMinimap);
     return;
   }
@@ -6154,13 +6265,13 @@ const farmTargetRouteBlockerMessages = {
   route_unrepresentable: '目前無法自動前往此掛機地圖',
   service_destination_unavailable: '目前無法自動前往此掛機地圖',
   post_service_route_unreachable: '目前無法自動前往此掛機地圖',
+  farm_map_not_released: '此地圖尚未開放自動掛機',
   SUPPLY_REQUIRED: '角色需要先完成補給，所選掛機地圖已保留',
   SUPPLY_PREFLIGHT_UNAVAILABLE: '補給狀態暫時無法確認，所選掛機地圖已保留',
   SUPPLY_HOME_REQUIRED: '請先設定有效的儲存主城；所選掛機地圖已保留',
   SUPPLY_SERVICE_UNAVAILABLE: '城內服務暫時無法使用；所選掛機地圖已保留',
   SUPPLY_POLICY_UNAVAILABLE: '補給規則暫時無法確認；所選掛機地圖已保留',
   SUPPLY_NOT_REQUIRED: '補給需求已解除；正在重新確認切圖',
-  farm_map_not_released: '此地圖尚未開放自動掛機',
 };
 function farmTargetBlockedMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ?? reason;
@@ -6184,7 +6295,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
-    '怪物、重生與掉落採用啟用中的 rAthena Renewal 腳本及資料庫';
+    '怪物、重生與掉落資料以目前遊戲世界的設定為準';
   $('#mapMonsterList').replaceChildren(
     ...map.monsters.map((monster) => {
       const details = document.createElement('details');
@@ -7389,7 +7500,7 @@ function renderAssassinQuest(runtime, character) {
   } else if (phase === 'NAVIGATING') {
     description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'in_moc_16'}。角色正在依正式導航路線移動。`;
   } else if (phase === 'AT_GUILD') {
-    description.textContent = '已抵達 Huey。按下接受後，rAthena 會再次驗證職業、Job Level、技能點與正式任務狀態。';
+    description.textContent = '已抵達 Huey。接受考試前，系統會再次確認職業、Job 等級、技能點與任務進度。';
     controls.append(jobQuestButton('接受刺客轉職考試', () => assassinAction('ACCEPT_QUEST')));
   } else if (phase === 'QUIZ') {
     description.textContent = `十題答對九題即可通過。已嘗試 ${Number(assassin.quiz?.attempts ?? 0)} 次。`;
@@ -7452,11 +7563,11 @@ function renderAssassinQuest(runtime, character) {
     description.textContent = 'Quiz、精準試煉、潛行試煉、迷宮及公會長認可均已完成。Frozen Heart 已由伺服器確認。';
     controls.append(jobQuestButton('完成轉職', commitAssassinJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Assassin Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '刺客轉職已完成，任務進度已更新。';
   } else {
     description.textContent = stage.status === 'FAILED'
       ? `本階段未通過。成績 ${Number(stage.score ?? 0)} / 10，可直接重試此階段。`
-      : '正在等待 rAthena 回報正式任務狀態。';
+      : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED'
@@ -7563,7 +7674,7 @@ function renderRogueQuest(runtime, character) {
     }
     controls.append(jobQuestButton('重新檢查並提交', () => rogueAction('SUBMIT_RESOURCE')));
   } else if (phase === 'BRANCH_READY') {
-    description.textContent = '資源已由 rAthena 扣除。聯絡人由伺服器決定並持久化，重新整理不會重抽。';
+    description.textContent = '申請費與材料已交付。聯絡人已確定，重新整理後仍會保留。';
     controls.append(jobQuestButton('取得聯絡人', () => rogueAction('ASSIGN_BRANCH')));
   } else if (phase === 'BRANCH') {
     description.textContent = `${stage.contact}：${stage.requirement}。NPC 提示的密碼為「${stage.passwordHint}」。`;
@@ -7588,12 +7699,12 @@ function renderRogueQuest(runtime, character) {
   } else if (phase === 'ROUTE_ACTIVE') {
     description.textContent = 'THREAT_AVOID 已套用。角色會避開你指定的高威脅目標；無法安全繞行時會返回本路線 checkpoint。';
   } else if (phase === 'FINAL_READY') {
-    description.textContent = '地下路線與正式 NPC 狀態已由 rAthena 確認。按下後執行最終 Job Change。';
+    description.textContent = '地下路線與公會長考驗已完成。按下後即可完成轉職。';
     controls.append(jobQuestButton('完成轉職', commitRogueJobChange, 'primary'));
   } else if (phase === 'COMPLETED') {
-    description.textContent = 'rAthena 已完成 Rogue Job Change，任務狀態與 Dashboard 已同步。';
+    description.textContent = '流氓轉職已完成，任務進度已更新。';
   } else {
-    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在等待 rAthena 回報正式任務狀態。';
+    description.textContent = stage.status === 'INVALID_INPUT' ? '密碼錯誤，可直接重試；前面進度已保留。' : stage.status === 'FAILED' ? `本階段未通過。成績 ${Number(stage.score ?? 0)}，可直接重試 Quiz。` : '正在確認任務進度。';
   }
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = stage.status === 'FAILED' || stage.status === 'INVALID_INPUT' || stage.status === 'INSUFFICIENT'
@@ -7654,11 +7765,11 @@ function renderKnightQuest(runtime, character) {
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_in'}。導航沿用現有安全中斷與死亡恢復。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受騎士轉職考試', () => knightAction('ACCEPT_QUEST'))); }
   else if (phase === 'ITEM_ASSIGNING') { description.textContent = stage.jobLevel50Skip ? 'Job Lv.50 會依原始規則跳過材料收集。' : 'Sir Andrew 會依原始隨機規則固定一組材料。'; controls.append(jobQuestButton('取得材料要求', () => knightAction('ASSIGN_ITEMS'))); }
-  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料會由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
+  else if (phase === 'ITEM_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => knightAction('SUBMIT_ITEMS'))); }
   else if (phase === 'QUIZ') { description.textContent = `八題必須全部答對。失敗只重試本測驗，已嘗試 ${Number(knight.quiz?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-quiz', 'SUBMIT_QUIZ', 8)); }
   else if (phase === 'WAVE_READY') { description.textContent = '開始前會檢查配置、HP 與補給。進場後連續完成三波正式怪物，每波限時三分鐘。'; controls.append(jobQuestButton('檢查配置與補給後開始', () => knightAction('START_WAVES'), 'primary')); }
   else if (phase === 'WAVE_ACTIVE' || phase === 'WAVE_STARTING') description.textContent = `第 ${Number(stage.wave ?? knight.wave?.current ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? knight.wave?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'ETHICS') { description.textContent = `依目前載入的 rAthena 程式判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
+  else if (phase === 'ETHICS') { description.textContent = `依本次考試規則判定作答。已嘗試 ${Number(knight.ethics?.attempts ?? 0)} 次。`; controls.append(choiceQuiz(stage, 'knight-ethics', 'SUBMIT_ETHICS', 10)); }
   else if (phase === 'NO_KILL_READY') { description.textContent = '開始前會檢查補給。進場後 NO_ATTACK 會關閉普攻、攻擊技能與 fallback target，維持五分鐘。'; controls.append(jobQuestButton('檢查補給並開始', () => knightAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') { const elapsed = stage.startedAtUnix ? Math.max(0, Math.floor(Date.now() / 1000) - Number(stage.startedAtUnix)) : 0; const remaining = Math.max(0, 300 - elapsed); description.textContent = `禁止攻擊，剩餘 ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}。HP ${Number(stage.hp ?? character?.hp ?? 0)} / ${Number(stage.maxHp ?? character?.maxHp ?? 0)}，紅色藥水 ${Number(stage.supply ?? 0)}。`; }
   else if (phase === 'FINAL_DIALOG') {
@@ -7668,8 +7779,8 @@ function renderKnightQuest(runtime, character) {
     const plan = makeSelect('plan', dialog.plans ?? []); const planFollow = makeSelect('planFollow', dialog.plans?.[0]?.followups ?? []); plan.onchange = () => { planFollow.replaceChildren(...(dialog.plans?.[Number(plan.value)]?.followups ?? []).map((label, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = label; return option; })); };
     form.append(reason, reasonFollow, plan, planFollow); form.onsubmit = (event) => { event.preventDefault(); knightAction('SUBMIT_FINAL_DIALOG', { reason: Number(reason.value), reasonFollowup: Number(reasonFollow.value), plan: Number(plan.value), planFollowup: Number(planFollow.value) }); }; const submit = jobQuestButton('提交面談回答', () => {}, 'primary'); submit.type = 'submit'; submit.onclick = null; form.append(submit); controls.append(form);
   } else if (phase === 'FINAL_READY') { description.textContent = '所有考驗與 7 瓶 Awakening Potion 獎勵條件已由伺服器確認。'; controls.append(jobQuestButton('完成轉職', commitKnightJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成騎士 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'COMPLETED') description.textContent = '騎士轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'FAILED' ? '本階段未通過，可直接重試；先前 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED', 'INSUFFICIENT', 'READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${knightPhaseNames[phase] ?? phase}`;
 }
@@ -7708,15 +7819,15 @@ function renderCrusaderQuest(runtime, character) {
   if (phase === 'IDLE') { description.textContent = '志願已保存。正式任務會在抵達 Senior Crusader 並由伺服器受理後開始。'; controls.append(jobQuestButton('前往普隆德拉十字軍總部', () => crusaderAction('NAVIGATE_GUILD'))); }
   else if (phase === 'NAVIGATING') description.textContent = `目前：${stage.currentMap || character?.map || '同步中'}　目標：${stage.nextMap || 'prt_cas'}。`;
   else if (phase === 'AT_GUILD') { description.textContent = '接受前會再次驗證 Swordman、Job Lv.40、剩餘技能點與正式任務狀態。'; controls.append(jobQuestButton('接受十字軍轉職考試', () => crusaderAction('ACCEPT_QUEST'), 'primary')); }
-  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。材料由 rAthena 驗證並消耗。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
+  else if (phase === 'MATERIAL_REQUIRED') { const items = (stage.items ?? []).map((entry) => `${entry.name} × ${entry.amount}`).join('、'); description.textContent = `需交付：${items}。提交時會確認並收取材料。`; if (stage.status === 'INSUFFICIENT') { const missing = document.createElement('small'); missing.textContent = (stage.missingItems ?? []).map((entry) => `${entry.name} 尚缺 ${entry.missing}`).join('、'); controls.append(missing); } controls.append(jobQuestButton('重新檢查並提交', () => crusaderAction('SUBMIT_MATERIALS'))); }
   else if (phase === 'NO_KILL_READY') { const ready = stage.equipmentRequirement?.ready === true; description.textContent = ready ? '念珠已裝備。進場後角色停止攻擊，主動避開敵人並穿越走廊。' : '需要裝備念珠才能開始試煉。'; controls.append(jobQuestButton('檢查裝備與補給後開始', () => crusaderAction('START_NO_KILL'), 'primary')); }
   else if (phase === 'NO_KILL_ACTIVE' || phase === 'NO_KILL_STARTING') description.textContent = '禁止擊殺規則已啟用。角色停止攻擊，正在避開敵人並前往走廊另一端；Trial 期間不會離場補給。';
   else if (phase === 'QUIZ') { description.textContent = `本次為第 ${Number(stage.setId ?? crusader.quiz?.setId ?? 0)} 組十題。首考需 90 分，重考 80 分；失敗只重試 Quiz。`; controls.append(choiceQuiz(stage, 'crusader-quiz', 'SUBMIT_QUIZ', 10, crusaderAction)); }
-  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時由 rAthena 消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
+  else if (phase === 'BATTLE_READY') { const rosaryReady = stage.equipmentRequirement?.ready === true; const water = Number(stage.holyWater?.current ?? 0); description.textContent = `${rosaryReady ? '念珠已裝備' : '需要裝備念珠'}，聖水 ${water} / 1。入場時需消耗 1 瓶聖水，四分鐘內完成三波不死系戰鬥。`; controls.append(jobQuestButton('檢查裝備、聖水與補給後開始', () => crusaderAction('START_BATTLE'), 'primary')); }
   else if (phase === 'BATTLE_ACTIVE' || phase === 'BATTLE_STARTING') description.textContent = `第 ${Number(stage.wave ?? crusader.battle?.wave ?? 1)} / 3 波，已擊殺 ${Number(stage.kills ?? crusader.battle?.kills ?? 0)} / ${Number(stage.total ?? 0)}。Trial 期間鎖定，不會中途離場補給。`;
-  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已由 rAthena 確認。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
-  else if (phase === 'COMPLETED') description.textContent = 'rAthena 已完成十字軍 Job Change、任務完成與獎勵發放。';
-  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在等待 rAthena 回報正式任務狀態。';
+  else if (phase === 'FINAL_READY') { description.textContent = `所有考驗已完成。獎勵為白色藥水 × ${Number(stage.reward?.amount ?? 6)}。`; controls.append(jobQuestButton('完成轉職', commitCrusaderJobChange, 'primary')); }
+  else if (phase === 'COMPLETED') description.textContent = '十字軍轉職已完成，獎勵已發放。';
+  else description.textContent = stage.status === 'EQUIPMENT_REQUIRED' ? '需要裝備念珠才能開始試煉。' : stage.type === 'SUPPLY' ? '缺少聖水或戰鬥補給，正在依安全中斷規則處理。' : ['FAILED','INSUFFICIENT','READY_TO_RETRY'].includes(stage.status) ? '本階段可直接重試，既有 checkpoint 已保留。' : '正在確認任務進度。';
   root.replaceChildren(heading, description, controls);
   $('#assassinNotice').textContent = ['FAILED','INSUFFICIENT','EQUIPMENT_REQUIRED','READY_TO_RETRY'].includes(stage.status) ? '本階段未推進，既有 checkpoint 已保留。' : `伺服器 revision ${Number(runtime?.revision ?? 0)}・${crusaderPhaseNames[phase] ?? phase}`;
 }
@@ -7829,7 +7940,7 @@ function renderOnboarding(onboarding, character, running, live) {
     ? '新生訓練完成'
     : migratedFirstJob
       ? '一轉完成，任務未記錄'
-      : 'Renewal 新生訓練';
+      : '新生訓練';
   $('#questNotice').textContent = complete
     ? character?.map === 'prt_fild08'
       ? '已抵達普隆德拉原野 08 並開始掛機。後續會依角色等級提供推薦地圖。'
@@ -8151,8 +8262,8 @@ function renderWorldMapTowns() {
 }
 
 async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
-  let nextCommandPollAt = 0;
   const deadline = Date.now() + timeoutMs;
+  let nextCommandPollAt = 0;
   while (Date.now() < deadline) {
     if (command?.commandId && command?.charId && Date.now() >= nextCommandPollAt) {
       const status = await api(`/api/ro/agents/${command.charId}/ownership/commands/${command.commandId}`);
@@ -8341,6 +8452,26 @@ async function beginDiscordLink() {
   location.assign(result.authorizationUrl);
 }
 
+function syncSupportDebugBanner(supportSession) {
+  const banner = $('#supportDebugBanner');
+  const details = $('#supportDebugDetails');
+  if (!banner || !details) return;
+  if (!supportSession?.supportSessionId) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const remaining = Math.max(0, Number(supportSession.remainingMs ?? 0));
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+  details.textContent = `角色 ${supportSession.effectiveCharId} · 帳號 ${supportSession.effectiveAccountId} · 操作者 ${supportSession.actorAdminId} · 模式 ${supportSession.mode} · 剩餘 ${minutes}:${String(seconds).padStart(2, '0')}`;
+  banner.classList.remove('hidden');
+}
+
+$('#supportDebugEnd')?.addEventListener('click', async () => {
+  await api('/api/support-session/revoke', { method: 'POST' });
+  window.location.reload();
+});
+
 async function refreshOnce(full, latencyTrace = null) {
   try {
     const interest = currentWebInterest(),
@@ -8434,6 +8565,10 @@ async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
   if (stateRefreshInFlight) {
+    if (latencyTrace) {
+      await stateRefreshInFlight;
+      return await refresh(options);
+    }
     if (full && !stateRefreshInFlightFull) {
       await stateRefreshInFlight;
       return await refresh(options);
@@ -8583,8 +8718,10 @@ async function enter(latencyTrace = null) {
     readLoginHealth(latencyTrace),
   ]);
   $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
+  $('#loginServerStatus').dataset.state = health.ok ? 'ok' : 'down';
   applyObservationPolicy(session.observationPolicy);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
+  syncSupportDebugBanner(session.supportSession);
   const returnNotice = discordReturnNotice();
   syncDiscordUi(session.discord);
   authenticated = Boolean(session.account);
@@ -9355,8 +9492,15 @@ for (const input of document.querySelectorAll('[name=createSex]'))
       $('#hair').value,
     );
   };
-$('#authMusicVolume').oninput = (event) =>
-  setAudio({ musicVolume: Number(event.target.value) });
+if ($('#authMusicVolume'))
+  $('#authMusicVolume').oninput = (event) =>
+    setAudio({ musicVolume: Number(event.target.value) });
+$('#authAudio').onclick = () =>
+  setAudio(
+    audioPrefs.musicEnabled && !audioPrefs.muted
+      ? { muted: true }
+      : { muted: false, musicEnabled: true },
+  );
 $('#musicVolume').oninput = (event) =>
   setAudio({ musicVolume: Number(event.target.value) });
 $('#soundVolume').oninput = (event) =>
@@ -9375,8 +9519,9 @@ $('#damageFloatPositionY').oninput = (event) =>
   setAudio({ damageFloatPositionY: Number(event.target.value) });
 $('#damageFloatArc').oninput = (event) =>
   setAudio({ damageFloatArc: Number(event.target.value) });
-$('#authMusicToggle').onchange = (event) =>
-  setAudio({ musicEnabled: event.target.checked });
+if ($('#authMusicToggle'))
+  $('#authMusicToggle').onchange = (event) =>
+    setAudio({ musicEnabled: event.target.checked });
 $('#rememberAccount').onchange = (event) => {
   if (!event.target.checked) persistRememberedAccount('');
 };
@@ -9387,8 +9532,8 @@ $('#soundToggle').onchange = (event) =>
 $('#damageFloatToggle').onchange = (event) =>
   setAudio({ damageFloatsEnabled: event.target.checked });
 $('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted });
-document.addEventListener('pointerdown', () => unlockAudio(true));
-document.addEventListener('keydown', () => unlockAudio(true));
+document.addEventListener('pointerdown', () => unlockAudio(true), true);
+document.addEventListener('keydown', () => unlockAudio(true), true);
 hydrateRememberedAccount();
 setRandomLoginBackground();
 syncAudioControls();
@@ -10498,6 +10643,7 @@ enter(initialEntryTrace).then(
 ).catch((error) => {
   setAuthLoading(false);
   $('#loginServerStatus').textContent = '無法連線';
+  $('#loginServerStatus').dataset.state = 'down';
   $('#authError').textContent = error.message;
   $('#loginSubmit').disabled = false;
 });

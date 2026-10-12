@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 
 const indexRoot = new URL('../../docs/ro-asset-index/', import.meta.url);
+// Authoritative equipment classification generated from the rAthena item DB.
+// The curated equipment.json only covers asset-verified items; this file makes
+// "is this equippable / which slot" complete without lowering native validation.
+const classificationUrl = new URL('equipment-classification.json', indexRoot);
 const indexFiles = Object.freeze({
   items: 'items.json', equipment: 'equipment.json', skills: 'skills.json',
   monsters: 'monsters.json', npcs: 'npcs.json', maps: 'maps.json',
@@ -26,10 +30,59 @@ function valuesFor(entry) {
   ].filter((value) => value !== null && value !== undefined);
 }
 function signature() {
-  return Object.values(indexFiles).map((name) => {
+  const parts = Object.values(indexFiles).map((name) => {
     const info = statSync(new URL(name, indexRoot));
     return `${name}:${info.size}:${info.mtimeMs}`;
-  }).join('|');
+  });
+  try {
+    const cls = statSync(classificationUrl);
+    parts.push(`equipment-classification:${cls.size}:${cls.mtimeMs}`);
+  } catch {
+    parts.push('equipment-classification:absent');
+  }
+  return parts.join('|');
+}
+function mergeEquipmentClassification(entries) {
+  let classification;
+  try {
+    classification = JSON.parse(readFileSync(classificationUrl, 'utf8')).entries ?? [];
+  } catch {
+    return;
+  }
+  const byId = new Map(entries.map((entry) => [Number(entry.itemId), entry]));
+  for (const cls of classification) {
+    const existing = byId.get(Number(cls.itemId));
+    if (existing) {
+      if (existing.slots == null) existing.slots = cls.slots;
+      if (!existing.equipLocations?.length) existing.equipLocations = cls.equipLocations;
+      if (existing.viewId == null) existing.viewId = cls.viewId;
+      if (existing.equipSlot == null) existing.equipSlot = cls.equipSlot;
+      if (!existing.category) existing.category = 'equipment';
+      if (existing.weaponType == null && cls.subType) existing.weaponType = cls.subType;
+      continue;
+    }
+    entries.push({
+      itemId: cls.itemId,
+      aegisName: cls.aegisName,
+      internalName: cls.aegisName,
+      enName: cls.enName,
+      canonicalZhHant: cls.enName,
+      aliases: [cls.aegisName, cls.enName].filter(Boolean),
+      type: cls.type,
+      category: 'equipment',
+      equipment: true,
+      consumable: false,
+      stackable: false,
+      assetStatus: 'missing',
+      verificationGrade: 'X',
+      translationStatus: 'missing',
+      slots: cls.slots,
+      equipLocations: cls.equipLocations,
+      equipSlot: cls.equipSlot,
+      viewId: cls.viewId,
+      weaponType: cls.subType ?? null,
+    });
+  }
 }
 function loadIndexes(force = false) {
   const now = Date.now();
@@ -42,6 +95,7 @@ function loadIndexes(force = false) {
   for (const [kind, name] of Object.entries(indexFiles)) {
     const payload = JSON.parse(readFileSync(new URL(name, indexRoot), 'utf8'));
     const entries = payload.entries ?? [];
+    if (kind === 'equipment') mergeEquipmentClassification(entries);
     const lookup = new Map();
     for (const entry of entries) {
       for (const value of valuesFor(entry)) {

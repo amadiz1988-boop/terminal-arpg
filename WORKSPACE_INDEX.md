@@ -272,13 +272,16 @@ NON_CANONICAL_EDIT: STOP -> report NON_CANONICAL_PA_WORKTREE
 ## C | Web / UI
 
 ```
+WEB_SOURCE_AUTHORITY: terminal-arpg (CANONICAL WEB SOURCE; see Workline B)
 WORKLINE:        C
-STATUS:          ACTIVE
-ACTIVE_WORKTREE: C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\terminal-arpg-phase4a-canonical
-ACTIVE_BRANCH:   fix/mobile-layout-regression-20260916
-CANONICAL_HEAD:  verify on entry (git rev-parse HEAD)
-SOURCE_OF_TRUTH: terminal-arpg-phase4a-canonical (Phase4A closure docs + candidate/web-experience-phase4a lineage)
-LAST_VERIFIED:   2026-09-16
+STATUS:          HISTORICAL_WORKLINE
+HISTORICAL_WORKTREE: C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\terminal-arpg-phase4a-canonical
+HISTORICAL_BRANCH:   fix/mobile-layout-regression-20260916 (frozen)
+CANONICAL_HEAD:  historical only
+CLASSIFICATION:  LAST_GOOD_EVIDENCE / historical reference
+SOURCE_AUTHORITY: NO
+SOURCE_OF_TRUTH: terminal-arpg (canonical Web source)
+LAST_VERIFIED:   2026-09-19
 DO_NOT_SEARCH:   C:\ root, project root, other worktrees
 ```
 
@@ -328,23 +331,27 @@ ROUTING_STALE:   NO
 ## F | Web / SERVER_AGENT W1–W4 Closure
 
 ```
+WEB_SOURCE_AUTHORITY: terminal-arpg (CANONICAL WEB SOURCE; see Workline B)
 WORKLINE:        F
-STATUS:          CLOSED (W1/W2/W3/W4 PASS)
+STATUS:          HISTORICAL_WORKLINE (W1/W2/W3/W4 PASS)
 ROLE:            WEB_SERVER_AGENT_W1_W4_PROVENANCE
-ACTIVE_WORKTREE: C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\.tmp-web-server-agent-w4-closure
-ACTIVE_BRANCH:   closure/web-server-agent-w4-v1
-CANONICAL_HEAD:  728b0eac9792b50ea5861dd95247ee23fe65bf90
+HISTORICAL_WORKTREE: C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\.tmp-web-server-agent-w4-closure
+HISTORICAL_BRANCH:   closure/web-server-agent-w4-v1
+CLOSURE_HEAD:    728b0eac9792b50ea5861dd95247ee23fe65bf90
+CLASSIFICATION:  LAST_GOOD_EVIDENCE / HISTORICAL_WORKLINE
+SOURCE_AUTHORITY: NO
 BASE:            e179a996e0dcddd217e87d1e4b94c62576fc8ab3 (candidate/web-experience-phase4a lineage)
 CLOSURE_COMMITS: bfa9e6f (W1) -> 0d46f26 (W2/W3) -> 9960141 (W4) -> 728b0ea (test infra)
 TREE_HASH:       3021dad0ac5f47a8120cbd073fc79172138317b4
 MILESTONE_REF:   milestone/web-w1-w4-server-agent-integration-pass-20260917 -> 728b0eac9792b50ea5861dd95247ee23fe65bf90
-SOURCE_OF_TRUTH: terminal-arpg/docs/openkore-exit-source-of-truth.md
-LAST_VERIFIED:   2026-09-17
-SEARCH_SCOPE:    ACTIVE_WORKTREE_ONLY
+EVIDENCE_REFERENCE: terminal-arpg/docs/openkore-exit-source-of-truth.md
+LAST_VERIFIED:   2026-09-19
+SEARCH_SCOPE:    HISTORICAL (evidence reads only)
 CROSS_WORKTREE_ALLOWED: NO
-NOTE: Web closure lineage 為 W1–W4 web source 的唯一乾淨來源。`terminal-arpg` dirty web tree 仍為
-      READ_ONLY 參照（未作為 base、其 web source 未被本輪修改）；未來 web source 變更自此 closure lineage 開始。
-NEXT: AUTOMATED_PRODUCTION_CANARY
+NOTE: 本 closure 為 W1–W4 的 HISTORICAL_WORKLINE / LAST_GOOD_EVIDENCE。
+      Canonical Web source 為 `terminal-arpg`（見 Workline B）。不得再把本 closure 當作
+      ACTIVE_WORKTREE / SOURCE_OF_TRUTH，也不得把新 web source 變更搬回本 closure。
+NEXT: BROWSER RUM ACCEPTANCE (WEB_REAL_USER_EXPERIENCE_V2)
 ```
 
 ---
@@ -353,8 +360,8 @@ NEXT: AUTOMATED_PRODUCTION_CANARY
 
 Do NOT open `C:\` or `g-p-6a9bcb57afdc8191966436643af8acdf\` as daily coding workspace.
 Open the ACTIVE_WORKTREE directly. Examples:
-- Workline B (Web / Dashboard, canonical) → `terminal-arpg`
-- Workline C → `terminal-arpg-phase4a-canonical`
+- Workline B (Web / Dashboard, CANONICAL WEB SOURCE) → `terminal-arpg`
+- Workline C (HISTORICAL_WORKLINE / LAST_GOOD_EVIDENCE only) → `terminal-arpg-phase4a-canonical`
 
 Persistent Agent native edits belong ONLY to `CANONICAL_NATIVE_SOURCE` (`C:\Users\Administrator\source\ghost-island-rathena`); the `.tmp-p2d-pa-equipment-action-v1` lineage is `HISTORICAL_EVIDENCE` / `LAST_GOOD_LINEAGE` only.
 `.tmp-server-agent-no-client-controller-v1` is a frozen reference, not a workspace.

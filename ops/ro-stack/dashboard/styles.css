@@ -1243,6 +1243,9 @@ button {
   background: #fbeceb;
   color: #8a3b3b;
 }
+.controller-badge[hidden] {
+  display: none;
+}
 .canary-controls button {
   min-width: 0;
 }
@@ -1370,7 +1373,18 @@ button {
     grid-template-columns: 43px 1fr;
   }
 }
-
+.support-debug-banner {
+  align-items: center;
+  background: #402b13;
+  border: 1px solid #d99a3d;
+  border-radius: 6px;
+  color: #ffe7b0;
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  padding: 0.55rem 0.8rem;
+}
+.support-debug-banner button { margin-left: auto; }
 .pet-companion-layer {
   --pet-size-effective: var(--pet-size, 72px);
   position: fixed;
@@ -1482,9 +1496,6 @@ button {
 .pet-companion[data-pet-renderer='sprite'] .pet-shadow {
   opacity: 1;
 }
-.pet-companion[data-pet-species='terasoid'] .pet-shadow {
-  display: none;
-}
 .pet-state {
   grid-area: 1/1;
   align-self: start;
@@ -1561,6 +1572,7 @@ button {
   animation: pet-sprite-frames 504ms linear 1 forwards;
 }
 .pet-companion[data-pet-variable-atlas='true'] .pet-sprite {
+  background-image: var(--pet-sprite-image);
   background-size:
     calc(var(--pet-sheet-columns) * var(--pet-size-effective))
     calc(8 * var(--pet-size-effective));
@@ -2055,8 +2067,79 @@ body.world-map-open {
   background-repeat: no-repeat;
   background-size: cover;
 }
-.auth.login-background-original::before {
-  background-image: url('/ro/client/ui/original/login/t_login.jpg');
+.auth.login-background-lofi-01::before {
+  background-image: url('/ro/client/ui/login-background-lofi-01-wide.webp');
+}
+.auth.login-background-lofi-02::before {
+  background-image: url('/ro/client/ui/login-background-lofi-02-wide.webp');
+}
+.auth.login-background-lofi-03::before {
+  background-image: url('/ro/client/ui/login-background-lofi-03-wide.webp');
+}
+.auth.login-background-lofi-04::before {
+  background-image: url('/ro/client/ui/login-background-lofi-04-wide.webp');
+}
+.auth.login-background-lofi-05::before {
+  background-image: url('/ro/client/ui/login-background-lofi-05-wide.webp');
+}
+.auth.login-background-lofi-06::before {
+  background-image: url('/ro/client/ui/login-background-lofi-06-wide.webp');
+}
+.auth.login-background-lofi-07::before {
+  background-image: url('/ro/client/ui/login-background-lofi-07-wide.webp');
+}
+.auth.login-background-lofi-08::before {
+  background-image: url('/ro/client/ui/login-background-lofi-08-wide.webp');
+}
+.auth.login-background-lofi-09::before {
+  background-image: url('/ro/client/ui/login-background-lofi-09-wide.webp');
+}
+.auth.login-background-lofi-10::before {
+  background-image: url('/ro/client/ui/login-background-lofi-10-wide.webp');
+}
+/* Lo-fi scenes: portrait phones get a dedicated tall composition. */
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  .auth.login-background-lofi-01::before {
+    background-image: url('/ro/client/ui/login-background-lofi-01-tall.webp');
+  }
+  .auth.login-background-lofi-02::before {
+    background-image: url('/ro/client/ui/login-background-lofi-02-tall.webp');
+  }
+  .auth.login-background-lofi-03::before {
+    background-image: url('/ro/client/ui/login-background-lofi-03-tall.webp');
+  }
+  .auth.login-background-lofi-04::before {
+    background-image: url('/ro/client/ui/login-background-lofi-04-tall.webp');
+  }
+  .auth.login-background-lofi-05::before {
+    background-image: url('/ro/client/ui/login-background-lofi-05-tall.webp');
+  }
+  .auth.login-background-lofi-06::before {
+    background-image: url('/ro/client/ui/login-background-lofi-06-tall.webp');
+  }
+  .auth.login-background-lofi-07::before {
+    background-image: url('/ro/client/ui/login-background-lofi-07-tall.webp');
+  }
+  .auth.login-background-lofi-08::before {
+    background-image: url('/ro/client/ui/login-background-lofi-08-tall.webp');
+  }
+  .auth.login-background-lofi-09::before {
+    background-image: url('/ro/client/ui/login-background-lofi-09-tall.webp');
+  }
+  .auth.login-background-lofi-10::before {
+    background-image: url('/ro/client/ui/login-background-lofi-10-tall.webp');
+  }
+}
+.auth[class*='login-background-lofi-']::after {
+  background: transparent;
+}
+.auth-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .auth::after {
   z-index: -1;
@@ -2198,7 +2281,7 @@ body.world-map-open {
   gap: 10px;
 }
 .logout {
-  margin-left: 6px;
+  margin-left: 10px;
   background: #d5dcd6;
   border: 1px solid #819086;
   padding: 5px 8px;
@@ -3529,8 +3612,14 @@ html {
   font: 12px/1.45 Tahoma, 'Microsoft JhengHei', sans-serif;
 }
 .card-art-preview:not(.mobile) .item-detail-description:empty,
-.card-art-preview:not(.mobile) #cardArtPreviewAction {
+.card-art-preview:not(.actionable) #cardArtPreviewAction {
   display: none;
+}
+.card-art-preview.anchored .card-art-preview-panel {
+  pointer-events: auto;
+}
+.card-art-preview.anchored.actionable .card-art-preview-panel {
+  cursor: default;
 }
 .card-art-preview.mobile #cardArtPreviewAction {
   display: block;
@@ -3920,7 +4009,7 @@ html {
   .brand > div:last-child {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 6px;
   }
   .quick-audio,
   .logout {
@@ -4024,6 +4113,34 @@ html {
 }
 .map-legend .portal {
   color: #ff9854;
+}
+.map-window .titlebar > span:first-child {
+  flex: 0 0 auto;
+}
+.map-window #mapPosition {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-freshness {
+  flex: 0 0 auto;
+  margin-left: 7px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.map-freshness[data-state='live'] {
+  color: #d7ffe9;
+}
+.map-freshness[data-state='slow'] {
+  color: #ffe9a8;
+}
+.map-freshness[data-state='stale'] {
+  color: #ffb3a7;
+}
+.map-freshness[data-state='unknown'] {
+  color: #dfe7ef;
 }
 .map-info-source {
   padding: 7px 9px;

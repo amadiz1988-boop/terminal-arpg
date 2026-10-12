@@ -18,11 +18,12 @@ import {
 } from "./telemetry-aggregator.mjs";
 
 export const CANARY_ACTIONS = Object.freeze([
-  "automation_start",
-  "automation_stop",
-  "minimap_marker_update",
-  "quest_open",
-  "inventory_open",
+  "stat_allocate", "equip_item", "unequip_item", "use_item", "npc_dialog_action", "minimap_freshness",
+  "skill_allocate", "equipment_change", "item_use", "automation_start", "automation_stop", "mode_switch",
+  "target_switch", "farm_map_switch", "minimap_marker_update", "minimap_open", "minimap_close",
+  "map_transition_visible", "quest_open", "dialog_visible", "choice_submit", "journal_update",
+  "inventory_open", "storage_open", "shop_open", "login", "character_select", "enter_game",
+  "combat_state_visible", "target_change_visible",
 ]);
 
 const CANARY_ACTION_SET = new Set(CANARY_ACTIONS);
@@ -31,8 +32,20 @@ const DEVICE_CLASSES = new Set(["desktop", "mobile", "tablet", "other", "unknown
 const DEFAULT_MAX_FILE_BYTES = 8 * 1024 * 1024;
 const DEFAULT_MAX_ROTATED_FILES = 2;
 const DEFAULT_HOT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const TIMING_FIELDS = Object.freeze([
+  "requestStartedAt",
+  "responseAt",
+  "authoritativeStateAt",
+  "visibleAt",
+  "clientTotalMs",
+  "fetchTotalMs",
+  "serverMs",
+  "networkBrowserWaitMs",
+  "frontendApplyMs",
+]);
 
 function finiteNonNegative(value) {
+  if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
@@ -153,7 +166,13 @@ function normalizedClientEvent(input, metadata, registry) {
     return { ok: false, errors: ["CANARY_ACTION_NOT_ALLOWED"] };
   const action = registry.actions.find((candidate) => candidate.actionId === actionId);
   if (!action) return { ok: false, errors: ["UNKNOWN_ACTION"] };
-  const measurementErrors = ["durationMs", "authorityDurationMs", "visibleDurationMs", "freshnessMs"]
+  const measurementErrors = [
+    "durationMs",
+    "authorityDurationMs",
+    "visibleDurationMs",
+    "freshnessMs",
+    ...TIMING_FIELDS,
+  ]
     .filter((name) => input[name] !== null && input[name] !== undefined && finiteNonNegative(input[name]) === null)
     .map((name) => "INVALID_" + name.toUpperCase());
   const flagErrors = ["success", "error", "reject", "timeout", "stale"]
@@ -174,6 +193,7 @@ function normalizedClientEvent(input, metadata, registry) {
     authorityDurationMs: finiteNonNegative(input.authorityDurationMs),
     visibleDurationMs: finiteNonNegative(input.visibleDurationMs),
     freshnessMs: finiteNonNegative(input.freshnessMs),
+    ...Object.fromEntries(TIMING_FIELDS.map((field) => [field, finiteNonNegative(input[field])])),
     success: nullableBoolean(input.success),
     error: nullableBoolean(input.error),
     reject: nullableBoolean(input.reject),

@@ -71,6 +71,27 @@
       ]
     },
     {
+      "id": "g8l31-unified-observability-research",
+      "name": "Unified observability and incident evidence research",
+      "url": "https://opentelemetry.io/docs/specs/otel/logs/data-model/",
+      "sourceType": "Generic OSS",
+      "category": "Event Log / Rollout Telemetry",
+      "license": "REFERENCE_ONLY; Apache-2.0 / MIT / AGPL-3.0 / BSD-2-Clause candidates",
+      "repository": "open-telemetry/opentelemetry-collector",
+      "version": "research-2026-10-01; installation versions not pinned",
+      "lastCheckedAt": "2026-10-01T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-09-30",
+      "status": "ADOPT_PATTERN",
+      "rating": "A",
+      "applicableWorklines": ["A", "C"],
+      "solves": "Six-layer incident correlation, event/observation clock distinction and backup verification visibility",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "MEDIUM",
+      "notes": "G8L-31 source-only adapters reuse existing runtime incident and G8L-97 utilities. No install. Report includes current Windows MariaBackup support and superseding ProcDump map-sidecar contract.",
+      "evidenceLinks": ["docs/project-control/unified-observability-incident-research.md", "https://opentelemetry.io/docs/specs/otel/logs/data-model/", "https://github.com/prometheus-community/windows_exporter", "https://mariadb.com/docs/server/server-usage/backup-and-restore/mariadb-backup/mariadb-backup-overview"]
+    },
+    {
       "id": "g8l97-unified-testing-research",
       "name": "Unified testing and Browser authority evidence",
       "url": "https://playwright.dev/docs/intro",
@@ -1851,6 +1872,34 @@
       ]
     },
     {
+      "id": "oss-robrowserlegacy-reference",
+      "name": "roBrowserLegacy",
+      "url": "https://github.com/MrAntares/roBrowserLegacy/tree/6470972260221c0fe0cd4825b66c5ac5fb20055a",
+      "sourceType": "RO ecosystem",
+      "category": "Web Presentation / Movement Timing",
+      "license": "GPL-3.0",
+      "repository": "MrAntares/roBrowserLegacy",
+      "version": "6470972260221c0fe0cd4825b66c5ac5fb20055a",
+      "lastCheckedAt": "2026-09-21T00:00:00+08:00",
+      "lastMeaningfulActivity": "2026-09-19",
+      "status": "REFERENCE_ONLY",
+      "rating": "B",
+      "applicableWorklines": [
+        "B",
+        "C"
+      ],
+      "solves": "Canvas minimap render loop、path-aware movement timing、entity lifecycle、combat presentation timing、SPR/ACT parsing",
+      "integrationCost": "MEDIUM",
+      "maintenanceRisk": "MEDIUM",
+      "licenseRisk": "REQUIRES_COMPATIBILITY_REVIEW",
+      "notes": "僅作概念與行為參考。未核准直接重用 GPL-3.0 source code。Live demo 僅觀察到 launcher；本輪未觀察到 map 或 combat scene。研究報告：docs/research/robrowserlegacy-giant-shoulder-mining-v1.md",
+      "evidenceLinks": [
+        "https://github.com/MrAntares/roBrowserLegacy/tree/6470972260221c0fe0cd4825b66c5ac5fb20055a",
+        "https://github.com/MrAntares/roBrowserLegacy/blob/6470972260221c0fe0cd4825b66c5ac5fb20055a/LICENSE",
+        "https://mrantares.github.io/roBrowserLegacy/master/"
+      ]
+    },
+    {
       "id": "openkore-supply-combat-config-ui-v1",
       "capability": "OpenKore supply/combat configuration UI replacement",
       "sources": [
@@ -1888,9 +1937,6 @@
       "freshness": "CURRENT",
       "stale_reference": false,
       "version_conflict": "OpenKore runtime remains disabled; Ghost Island uses rAthena/PA coordinates and Canvas presentation."
-    }
-  ]
-}
     },
     {
       "id": "rathena-auction-escrow-mail-v1",
@@ -1912,3 +1958,6 @@
       "freshness": "CURRENT",
       "stale_reference": false,
       "version_conflict": "Ghost Island uses PA service transactions and project tables; native auction transaction flow is REJECT_LEGACY."
+    }
+  ]
+}

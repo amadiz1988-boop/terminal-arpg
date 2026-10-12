@@ -162,6 +162,16 @@ Player realism
 
 Fixture 必須使用隔離帳號或隔離環境，記錄建立方式、調整項目、可重置方式與對正式有效性的限制。Fixture 結果不得直接列入正式玩家平衡、排行榜或公開功能完成度。
 
+## Destructive Test Boundary（Single Runtime Policy）
+
+依 `docs/single-runtime-policy.md`，`EXTRA_TEST_SERVER_ALLOWED = NO`、
+`SECOND_RATHENA_STACK_ALLOWED = NO`。需要 deliberate map crash、duplicate
+owner、quarantine、stale runtime corruption、destructive DB mutation 或
+competing physical map-server 的測試，禁止在 production runtime 進行，也不得
+另開第二套 rAthena stack。改用 unit test、persistence-layer test、
+state-machine harness 或 controlled claimant fixture；若仍無法取得證據，
+STOP 並回報 Project Control。
+
 ## 測試報告標籤
 
 所有後續測試報告至少標示：

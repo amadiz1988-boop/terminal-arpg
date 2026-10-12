@@ -43,6 +43,10 @@ export const RELOCATION_STATE = Object.freeze({
 
 export const RELOCATION_REASON = Object.freeze({
   FARM_TARGET_INVALID: 'farm_target_invalid',
+  // Explicit terminal blocker for a valid, farmable map the relocation planner
+  // cannot reach with the movement primitives enabled in production (canonical
+  // walking topology plus any enabled service transfer). Never a silent no-op.
+  FARM_ROUTE_UNAVAILABLE: 'farm_route_unavailable',
   HUB_UNREACHABLE: 'hub_unreachable',
   BUTTERFLY_MISSING: 'butterfly_missing',
   SAVEPOINT_VERIFICATION_FAILED: 'savepoint_verification_failed',
@@ -64,11 +68,43 @@ export const STEP = Object.freeze({
   START_FARM: 'START_FARM',
 });
 
+// Web relocation coordinator deadline policy (server-side, PURE).
+//
+// The coordinator must never abandon a pending relocation before the native
+// navigation runtime's own route-aware budget can legitimately finish. It
+// mirrors the native policy (persistent_agent_navigation_timeout.hpp: 120000 ms
+// per route step, capped at 16 steps / 3600000 ms) and adds a small bounded
+// coordinator grace so the two sides never race on the same millisecond.
+//
+// It is a function of the ALREADY RESOLVED route step count only: no per-map
+// table, no second route planner, no map special case.
+//   1 step  -> 180000 ms (short-route behaviour unchanged)
+//   6 steps -> 780000 ms
+//   12 steps-> 1500000 ms
+//   capped  -> 1980000 ms (16 steps)
+export const RELOCATION_STEP_BUDGET_MS = 120_000;
+export const RELOCATION_STEP_CAP = 16;
+export const RELOCATION_BUDGET_CAP_MS = 3_600_000;
+export const RELOCATION_COORDINATOR_GRACE_MS = 60_000;
+
+export function coordinatorDeadlineMsForRouteSteps(routeSteps) {
+  const requested = Number.isFinite(Number(routeSteps))
+    ? Math.trunc(Number(routeSteps))
+    : 1;
+  const steps = Math.max(1, Math.min(requested, RELOCATION_STEP_CAP));
+  const budget = Math.min(
+    steps * RELOCATION_STEP_BUDGET_MS,
+    RELOCATION_BUDGET_CAP_MS,
+  );
+  return budget + RELOCATION_COORDINATOR_GRACE_MS;
+}
+
 const mapIdPattern = /^[a-z0-9_]{1,31}$/;
 
+// MOB_SELECTION_REMOVED: a farm target is map-only. A legacy mobId is ignored,
+// never required, never a filter and never re-emitted.
 function isUsableTarget(target) {
-  return target != null && mapIdPattern.test(String(target.targetMap ?? '')) &&
-    Number.isInteger(target.mobId) && target.mobId > 0;
+  return target != null && mapIdPattern.test(String(target.targetMap ?? ''));
 }
 
 // Priority: 1) active persisted task target, 2) player-selected grind target,
@@ -81,7 +117,7 @@ export function selectFarmTarget({ persistedTaskTarget = null, selectedGrindTarg
     ['canonical_fallback', canonicalFallback],
   ]) {
     if (isUsableTarget(candidate))
-      return { targetMap: candidate.targetMap, mobId: candidate.mobId, source };
+      return { targetMap: candidate.targetMap, source };
   }
   return { reason: RELOCATION_REASON.FARM_TARGET_INVALID };
 }
@@ -140,11 +176,11 @@ export function planRelocation({ currentMap, target, graph, mapSummary = null,
     return unreachable(RELOCATION_REASON.FARM_TARGET_INVALID);
 
   const targetMap = resolved.targetMap;
-  const base = { targetMap, mobId: resolved.mobId, targetSource: resolved.source ?? null };
+  const base = { targetMap, targetSource: resolved.source ?? null };
 
   if (currentMap === targetMap) {
     return { policy: RELOCATION_POLICY.DIRECT, state: RELOCATION_STATE.READY_TO_START_FARM,
-      reason: null, ...base, steps: [{ kind: STEP.START_FARM, targetMap, mobId: resolved.mobId }] };
+      reason: null, ...base, steps: [{ kind: STEP.START_FARM, targetMap }] };
   }
 
   const direct = walkingRoute(graph, currentMap, targetMap);
@@ -153,7 +189,7 @@ export function planRelocation({ currentMap, target, graph, mapSummary = null,
       reason: null, ...base,
       steps: [
         { kind: STEP.DIRECT_TO_TARGET, route: direct },
-        { kind: STEP.START_FARM, targetMap, mobId: resolved.mobId },
+        { kind: STEP.START_FARM, targetMap },
       ] };
   }
 
@@ -224,7 +260,7 @@ export function planRelocation({ currentMap, target, graph, mapSummary = null,
     steps.push({ kind: STEP.VERIFY_SERVICE_ARRIVAL, expectedMap: destination.hub.saveMap });
     steps.push({ kind: STEP.DIRECT_TO_TARGET, route: postRoute });
   }
-  steps.push({ kind: STEP.START_FARM, targetMap, mobId: resolved.mobId });
+  steps.push({ kind: STEP.START_FARM, targetMap });
 
   return { policy, state: stateAfterHub, reason: null, ...base, hubId: hub.id, steps };
 }

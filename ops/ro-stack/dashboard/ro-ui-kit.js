@@ -207,6 +207,8 @@
     };
     const category = source.category ?? runtime.category ?? '';
     addStat('類型', itemCategoryLabels[category] ?? (category || null));
+    const amount = itemDetailNumber(source.amount ?? runtime.amount);
+    if (amount !== null && amount > 0) addStat('數量', amount);
     const attack = itemDetailNumber(source.attack ?? runtime.attack);
     if (attack !== null && attack > 0) addStat('ATK', attack);
     const defense = itemDetailNumber(source.defense ?? runtime.defense);

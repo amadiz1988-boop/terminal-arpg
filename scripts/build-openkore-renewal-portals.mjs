@@ -42,6 +42,11 @@ const renewalIzlude = [
   'izlude_in 172 158 izlude_in 172 136',
   'izlude_in 172 116 izlude_in 172 94',
   'izlude_in 171 97 izlude_in 172 119',
+  // The upstream tRO table records the Izlude -> Byalan Island (izlu2dun)
+  // Sailor warp at the pre-renewal NPC position. Renewal moves that NPC to
+  // izlude 197,205 (npc/re/cities/izlude.txt), so re-state the canonical
+  // paid transport here instead of dropping it with the other izlude lines.
+  'izlude 197 205 izlu2dun 107 50 150 c r0',
   'izlude 125 257 iz_ac01 99 29',
   'izlude 130 257 iz_ac01 99 29',
   'izlude_a 125 257 iz_ac01_a 99 29',
@@ -77,6 +82,38 @@ const renewalProntera = [
   'prt_church 168 19 prt_church 105 81',
   'prt_church 31 19 prt_church 94 81',
   'prt_church 90 81 prt_church 27 19',
+];
+const renewalKafraRoute = [
+  'prontera 146 89 morocc 156 46 2000 1 w1 c r2 c r3',
+];
+const renewalEdenRoute = [
+  // rAthena's #eden_out OnTouch script defaults to Prontera and may return to
+  // the city recorded by nak_warp. Treat Prontera as the route-planning exit;
+  // OpenKore recalculates from the actual destination after the map change.
+  'moc_para01 30 10 prontera 116 72',
+];
+const renewalEdenInternalRoutes = [
+  // This rAthena revision keeps Eden's disconnected floors in one map. The
+  // upstream tRO table still calls the upper floor moc_paraup, which strands
+  // Eden Group Mark users at moc_para01 (171,115).
+  'moc_para01 57 27 moc_para01 162 26',
+  'moc_para01 158 26 moc_para01 55 27',
+  'moc_para01 48 16 moc_para01 48 164',
+  'moc_para01 47 161 moc_para01 47 18',
+  'moc_para01 107 12 moc_para01 47 37',
+  'moc_para01 100 27 moc_para01 47 85',
+  'moc_para01 49 86 moc_para01 103 27',
+  'moc_para01 113 32 moc_para01 105 92',
+  'moc_para01 102 92 moc_para01 109 33',
+  'moc_para01 41 187 moc_para01 179 93',
+  'moc_para01 179 90 moc_para01 41 185',
+  'moc_para01 17 187 moc_para01 132 159',
+  'moc_para01 132 156 moc_para01 17 185',
+  'moc_para01 29 187 moc_para01 180 159',
+  'moc_para01 180 156 moc_para01 29 185',
+];
+const renewalContinentalGuardRoute = [
+  'moc_fild01 84 19 moc_fild20 208 207 0 w1 c c r1',
 ];
 const renewalMageRoute = [
   'prontera 22 203 prt_fild05 367 205',
@@ -122,11 +159,23 @@ const renewalThiefRoute = [
   'moc_prydb1 100 191 moc_pryd01 90 105',
 ];
 const replacementKeys = new Set(
-  [...renewalMageRoute, ...renewalArcherRoute, ...renewalThiefRoute].map(
-    (line) => line.split(/\s+/).slice(0, 4).join(' '),
-  ),
+  [
+    ...renewalKafraRoute,
+    ...renewalEdenRoute,
+    ...renewalEdenInternalRoutes,
+    ...renewalContinentalGuardRoute,
+    ...renewalMageRoute,
+    ...renewalArcherRoute,
+    ...renewalThiefRoute,
+  ].map((line) => line.split(/\s+/).slice(0, 4).join(' ')),
 );
 const replacementKey = (line) => line.trim().split(/\s+/).slice(0, 4).join(' ');
+const edenInternalSourceKeys = new Set(
+  renewalEdenInternalRoutes.map((line) =>
+    line.split(/\s+/).slice(0, 3).join(' '),
+  ),
+);
+const sourceKey = (line) => line.trim().split(/\s+/).slice(0, 3).join(' ');
 const sourceLines = (await readFile(source, 'utf8')).split(/\r?\n/);
 if (sourceLines.length < 3000)
   throw new Error(
@@ -143,11 +192,20 @@ const output = sourceLines.filter(
     !/^prontera\s+237\s+317\s+prt_church\s/.test(line) &&
     !/^prt_church\s/.test(line) &&
     !/^moc_fild11\s+189\s+360\s+moc_fild20\s/.test(line) &&
+    // The active rAthena Continental Guard script only returns these NPCs
+    // to morocc. tRO's two moc_fild01 destinations create a false map-route
+    // cycle through the Lv.132+ dimensional fissure.
+    !/^moc_fild20\s+\d+\s+\d+\s+moc_fild01\s/.test(line) &&
+    !edenInternalSourceKeys.has(sourceKey(line)) &&
     !replacementKeys.has(replacementKey(line)),
 );
 output.push(
   ...renewalIzlude,
   ...renewalProntera,
+  ...renewalKafraRoute,
+  ...renewalEdenRoute,
+  ...renewalEdenInternalRoutes,
+  ...renewalContinentalGuardRoute,
   ...renewalMageRoute,
   ...renewalArcherRoute,
   ...renewalThiefRoute,

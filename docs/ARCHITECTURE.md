@@ -13,7 +13,7 @@
 | 世界服務 | 固定版 rAthena Login／Character／Map Server | Renewal 世界、NPC、任務、戰鬥結果與物品規則 |
 | 持久化 | MariaDB | rAthena 帳號、角色、物品、任務及 Dashboard 工作階段與偏好 |
 | 服務控制 | `ops/ro-stack/ro-stack.ps1`、`dashboard-service.ps1`、根目錄 `.cmd` | 啟動、停止、健康檢查與朋友測試 |
-| 公開測試入口 | Cloudflare outbound-only Tunnel → `127.0.0.1:8788` | 暫時 HTTPS 入口；Quick Tunnel 網址不是固定網域 |
+| 公開測試入口 | Cloudflare Named Tunnel → `127.0.0.1:8788` | 固定 HTTPS 入口 `https://play.g8land.com`；15 秒 watchdog 驗證公開健康並恢復 Tunnel 程序 |
 | 資產與轉換 | `public/ro/`、`scripts/`、`third_party/openkore/` | 地圖、紙娃娃、圖示、音效、BGM 與來源資料轉換 |
 
 `.local/ro-stack/` 保存本機來源 checkout、執行檔、密碼、log 與程序狀態，不加入 Git。
@@ -54,6 +54,8 @@ rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源。
 - NPC script 發放任務獎勵，Dashboard 不直接發物品或改寫完成狀態。
 - 同一角色的命令由 Dashboard 與 OpenKore bridge 做最小互斥及擁有權驗證。
 
+二轉任務使用 Adapter 架構。`job-quest-service.mjs` 協調通用 lifecycle，`job-adapter-contract.mjs` 驗證職業內容契約及權威 Job Change commit。職業專屬的 Quest ID、題庫、試煉、路線、物品與 Job ID 保存在該職業 Adapter。OpenKore 只執行通用 objective 與受格式限制的 `quest_server_command` descriptor。完整契約見 [JOB_QUEST_ADAPTER_CONTRACT.md](JOB_QUEST_ADAPTER_CONTRACT.md)。
+
 ## 來源與資產邊界
 
 - `game/ro/source.ts` 鎖定 rAthena Renewal `e985006171d2eb320ee512a653f4c83aea3d81b6` 與 OpenKore `51de1ddfc4449ae5217f6886de702f87ca934030`。
@@ -80,7 +82,7 @@ rAthena 與 MariaDB 是角色、物品、任務與世界狀態的權威來源。
 
 ## 目前架構缺口
 
-- 固定公開網域、Tunnel 斷線回復、監控與長時間多人運作尚未完成驗收。
+- 固定公開網域與 Tunnel 程序斷線回復已完成；Windows 開機自動啟動、主機層監督與長時間多人運作尚未完成驗收。
 - 新 Dashboard 的綜合發布指令尚未建立，舊 Vinext `test:release` 已停用。
 - 完整職業、技能、地圖、NPC、補給、二轉與社交流程仍按 [CURRENT_STATUS.md](CURRENT_STATUS.md) 逐項驗收。
 - 工作樹含大量尚未提交變更，提交前需依功能切片整理並執行對應測試。

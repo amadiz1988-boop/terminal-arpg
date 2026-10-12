@@ -91,6 +91,8 @@ export function createAuctionService({ sql, pool, character, catalog = () => {
 }
 
 // Existing PA read models only. Revision sandwich detects updates across SELECTs.
+// Age uses live_status only: Native coalesces identical live_character writes for up to 30 s, so its
+// updated_at is not a freshness signal. The revision and inventoryGeneration equality checks below bind it.
 export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
   const cid = account?.characterId, aid = account?.accountId;
   if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
@@ -99,7 +101,7 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     'inventoryGeneration',CAST(r.inventory_generation AS CHAR),'zeny',l.zeny,'map',l.map,'resident',l.resident,
     'owner',s.control_owner,'slots',l.inventory_slots,'maxSlots',l.inventory_max_slots,'weight',l.weight,'maxWeight',l.max_weight,
     'guildLeader',EXISTS(SELECT 1 FROM guild g WHERE g.guild_id=c.guild_id AND g.char_id=c.char_id),
-    'ageMs',TIMESTAMPDIFF(MICROSECOND,LEAST(l.updated_at,r.updated_at),CURRENT_TIMESTAMP(3))/1000))
+    'ageMs',TIMESTAMPDIFF(MICROSECOND,l.updated_at,CURRENT_TIMESTAMP(3))/1000))
     FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id AND c.account_id=s.account_id
     JOIN persistent_agent_live_status l ON l.char_id=s.char_id AND l.account_id=s.account_id
     JOIN persistent_agent_live_character r ON r.char_id=s.char_id AND r.account_id=s.account_id

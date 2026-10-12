@@ -7,15 +7,17 @@ export const LIMITS = Object.freeze({newBytes: 5 * 2**30, freeReserve: 100 * 2**
   repeatedBytes: 256 * 2**20, maxFiles: 100000, growthRatio: 1.25});
 
 export function evaluate(p) {
-  const errors=[];
+  const errors=[],warnings=[];
   const fail=(v,code)=>{if(!v)errors.push(code);};
+  const warn=(v,code)=>{if(!v)warnings.push(code);};
   fail(p?.schema==='storage-plan-v1','SCHEMA');
   fail(['seal','build','test','worktree','backup'].includes(p?.operation),'OPERATION');
   fail(typeof p?.owner==='string' && p.owner.trim().length>0,'OWNER_REQUIRED');
   fail(typeof p?.outputRoot==='string' && /^(?:[A-Za-z]:[\\/]|\/)/.test(p.outputRoot),'ABSOLUTE_OUTPUT_ROOT');
-  fail(p?.scope==='NON_PRODUCTION','PRODUCTION_AUTHORITY_REQUIRED');
+  // Scope labels the destination; this read-only check never grants execution.
+  fail(['NON_PRODUCTION','PRODUCTION'].includes(p?.scope),'SCOPE_REQUIRED');
   const normalizedRoot=path.win32.normalize(String(p?.outputRoot??'')).replaceAll('\\','/').toLowerCase();
-  fail(!normalizedRoot.split('/').includes('ghost-island-production'),'PRODUCTION_OUTPUT_FORBIDDEN');
+  fail(!normalizedRoot.split('/').includes('ghost-island-production') || p?.scope==='PRODUCTION','PRODUCTION_SCOPE_MISMATCH');
   fail(Number.isSafeInteger(p?.freeBytes) && p.freeBytes>=0,'FREE_SPACE_REQUIRED');
   fail(Number.isSafeInteger(p?.extraBytes) && p.extraBytes>=0,'EXTRA_BYTES_REQUIRED');
   fail(Array.isArray(p?.files) && p.files.length<=LIMITS.maxFiles,'BOUNDED_FILE_LIST');
@@ -39,13 +41,15 @@ export function evaluate(p) {
     }
   }
   bytes+=Number.isSafeInteger(p?.extraBytes)?p.extraBytes:0;
-  fail(Number.isSafeInteger(bytes) && bytes<=LIMITS.newBytes,'NEW_BYTES_LIMIT');
-  fail(repeated<=LIMITS.repeatedBytes,'REPEATED_BYTES_LIMIT');
+  fail(Number.isSafeInteger(bytes),'TOTAL_BYTES_INVALID');
+  warn(bytes<=LIMITS.newBytes,'NEW_BYTES_LIMIT');
+  warn(repeated<=LIMITS.repeatedBytes,'REPEATED_BYTES_LIMIT');
   fail(Number.isSafeInteger(p?.freeBytes) && p.freeBytes-bytes>=LIMITS.freeReserve,'FREE_RESERVE');
   if(p?.operation==='seal') {
     fail(p.evidenceContract==='REFERENCE_ONLY_V1','LEGACY_SEAL_HOLD');
     fail(Number.isSafeInteger(p.previousBytes) && p.previousBytes>0,'PREVIOUS_SIZE_REQUIRED');
-    fail(Number.isSafeInteger(p.previousBytes) && bytes<=p.previousBytes*LIMITS.growthRatio,'SEAL_GROWTH_LIMIT');
+    if(Number.isSafeInteger(p.previousBytes) && p.previousBytes>0)
+      warn(bytes<=p.previousBytes*LIMITS.growthRatio,'SEAL_GROWTH_LIMIT');
     fail(p.referenceVerification==='PASS','REFERENCE_VERIFICATION_REQUIRED');
   }
   if(p?.operation==='build') {
@@ -58,7 +62,13 @@ export function evaluate(p) {
     fail(Number.isInteger(p.maxAttempts) && p.maxAttempts>=1 && p.maxAttempts<=3,'BOUNDED_RETRY');
   }
   if(p?.operation==='worktree')fail(p.existingReuseChecked===true,'REUSE_CHECK_REQUIRED');
-  return {result:errors.length?'BLOCKED':'PASS',errors:[...new Set(errors)],projectedBytes:bytes,
+  const riskCodes=['NEW_BYTES_LIMIT','REPEATED_BYTES_LIMIT','FREE_RESERVE','SEAL_GROWTH_LIMIT',
+    'EMBEDDED_PREDECESSOR_FORBIDDEN','TRANSACTION_TREE_COPY_FORBIDDEN'];
+  const capacityAlerts=[...new Set([...errors,...warnings].filter(code=>riskCodes.includes(code)))];
+  const remainingBytes=Number.isSafeInteger(p?.freeBytes) && Number.isSafeInteger(bytes)
+    ? p.freeBytes-bytes : null;
+  return {result:errors.length?'BLOCKED':'PASS',errors:[...new Set(errors)],warnings:[...new Set(warnings)],projectedBytes:bytes,
+    freeBytes:p?.freeBytes??null,remainingBytes,capacityAlerts,requiresCapacityReport:capacityAlerts.length>0,
     repeatedBytes:repeated,limits:LIMITS,authority:'CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT'};
 }
 

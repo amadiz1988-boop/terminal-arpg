@@ -20,10 +20,19 @@
 - 直接驗證 26 項通過，含隔離 WinForms 控制項、重新整理、過期與 1024/920 寬度繪圖。桌面捷徑指向本 checkout；尚未以正式部署進行 live 驗收。Production、服務、runner、read model 與部署權限均未修改。
 - 證據：`C:/Users/Administrator/Documents/Codex-Research/g104-current-window-20261006/progress-ui/`；使用方式見 `ops/ro-stack/server-manager/README.md`。G104 整體仍 OPEN。
 
+## 2026-10-01 G8L-31 Unified incident source prototype
+
+Research/inventory and source-only read-only incident bundle: [research](project-control/unified-observability-incident-research.md), [return and evidence limits](project-control/unified-observability-incident-status.md). Source review candidate; no installation, Production mutation, lease or restart.
+
 ## 2026-09-24 M1 世界移動與掛機規格
 
 - 產品決策唯一權威：[M1 世界移動、補給與介面產品決策 V1](project-control/canonical-m1-world-travel-supply-ui-v1.md)，狀態 `CANONICAL / ACTIVE`。玩家換掛機地圖與 Supply 世界段採直接權威傳送；城內補給仍用既有 Navigation。可見根及其正常常駐樓層依新規格分類，舊 STANDARD、28/136 與泛用 `QUEST_ACCESS_REVIEW_REQUIRED` 限制只保留歷史證據。
 - 此項為規格固化；來源實作、合成測試、本機 Browser 與 Production 玩家 Browser 的完成狀態各自核定，本段不宣告 M1 產品驗收通過。
+
+## 2026-09-24 Player Web 技術字樣清理
+
+- 已盤點玩家 Dashboard 的地圖情報、世界地圖、新生訓練及刺客、流氓、騎士、十字軍轉職文案；將畫面上的 rAthena、OpenKore、Renewal 名稱改為玩家可理解的說明。伺服器錯誤含這些名稱時，玩家端改顯示一般提示，原始錯誤碼仍保留供診斷。
+- 來源版本 `494899eb`；正式環境僅更新 `dashboard/app.js` 與 `dashboard/index.html`，manifest 收據 `manifest-9d2776aab4c146cd90b20fdff5951da7`。Browser 已確認地圖情報與任務頁新文案；104 項測試通過，正式服務健康，OpenKore 執行數為 0。全專案 lint 仍有既存的 `native-combat-log.test.ts` 四處型別錯誤。
 
 ## 2026-09-23 更換掛機地圖的大地圖迷霧移除
 
@@ -55,6 +64,12 @@
 
 - 現行工程優先序仍以 `docs/openkore-exit-source-of-truth.md` 為唯一依據。
 - 本節不描述實作細節；規劃內容見 `docs/PROJECT_ROADMAP.md`。
+
+## 2026-09-19 PL1-B Factual Diary Web UI
+
+- 已完成既有 Persistent Life 視窗的 factual Diary rendering：依 PL1-A response 是否提供 factual Diary window 顯示，支援 `COMPLETED`、`INTERRUPTED` 與 `ACTIVE` session 的 unseen window；保留零值 counts，呈現離線時間、起訖地圖、擊殺、loot、NPC 互動、地圖變更與死亡，並以 API 的 `eventId`、`sequence`、`occurredAt`、`eventType`、`map`、`facts`、`source`、`label` 建立 highlights 與可展開 timeline。
+- 已補上非阻塞 loading、empty／active session 隱藏、API error fail-open 與既有 `/latest/seen` dismiss 行為。未使用 LLM／Sepia，未修改 Native、D/S/R/R2，未部署 Production。
+- 驗證：`node --check`、`test:persistent-life:diary-ui` 10/10、`test:active-web-entrypoint`、`test:character-state-integrity`、`test:persistent-life` 12/12 通過。PL1-A Production live confirmation 尚未提供，部署與 Browser Diary acceptance 待後續執行。
 
 ## 2026-09-17 UI1 玩家道具說明清理與紙娃娃攻擊同步
 
@@ -764,6 +779,24 @@
 - 1,000 reconnect 全數恢復；分批 hidden → foreground 全數恢復；5 個刻意 slow viewers 均被 64 KiB queue gate 要求 resnapshot，正常 viewers 未受拖累；單角色第 9 viewer 正確拒絕。
 - 最終封存時正式 `play.g8land.com` direct canary 為 p50/p95/p99 141/143/143ms；390×844 UI 三次均通過，p95 分別為 148/143/147ms、resume 最大 627.4ms、polling request 0、application error 0，未觀察到真人 Web 體驗退化。
 - rAthena、production Dashboard、OpenKore 均未重啟。DB 沒有 query storm，connection pool 維持 deferred。完整證據位於 `.local/ro-stack/evidence/PHASE4_1000_SSE_CANONICAL`。
+
+## 2026-09-17 UI4 技能與地圖繁中名稱
+
+- 玩家戰鬥 LOG 的技能名稱改走共用 canonical resolver：`localizedSkillName` 先以 `window.roAssetResolver.resolveSkillDisplayName`（`docs/ro-asset-index/skills.json`，來源為 rAthena skill_tree 與 OpenKore twRO skillnametable）解析，再回退 `skill-trees.json`；`[主動技能] Bash Lv.10` 現顯示 `[主動技能] 狂擊 Lv.10`。
+- 尋路／換地圖 LOG 統一使用 `mapDisplayName` / `mapDisplayLabel`：既有 `mapNames` → `resolveMapDisplayName`（maps index）→ `/ro/data/map-info.json`，並固定保留 map id。`[尋路] 計算路徑：Sograt Desert (moc_fild11): 175, 196` 現顯示 `[尋路] 計算路徑：蘇克拉特沙漠 11 (moc_fild11)：175, 196`。
+- `ro-asset-resolver`（browser 與 server）新增 `resolveSkillDisplayName` / `resolveMapDisplayName`；`app.js` 啟動時預抓 `map-info.json` 與 `skill-trees.json`，玩家只需正常重載頁面即可取得新版（`app.js?v=r085-skill-map-zh-tw`）。
+- 未建立任何新翻譯表、未使用 runtime 機翻、未修改技能數值、導航演算法或 PA runtime；未重啟 Dashboard／rAthena／OpenKore。
+- 已知界線：13 張只存在於 OpenKore twRO `maps.txt`（`.local`，非 Web 供應來源）的地圖仍會以英文名稱 + map id 顯示；後續需把該表納入 Web 供應的可見索引（需重啟 Dashboard），本輪未執行。
+
+## 2026-09-23 RO 原廠彩色 minimap 來源實作
+
+- 以授權 Gravity Client `data.grf` 的 `data/texture/유저인터페이스/map/*.bmp` 建立唯讀、可重跑的 BMP 轉 PNG 管線；manifest 記錄 archive、來源與輸出 SHA256、尺寸、可用性及 typed fallback。
+- Standard farm release 136/136 有原廠圖；Special / Transport hold 21/24 有原廠圖，缺少 `harboro2`、`jawaii_in`、`yggdrasil01`，固定回退既有 FLD2 collision renderer。
+- Player renderer 預設原廠圖，背景與 marker 採同一組 map width／height 與 Y 軸反轉投影；player、monster、NPC、portal、route 均為獨立 overlay。`RO_MINIMAP_DEBUG` 可切換原廠圖／collision 與 1× 至 8× zoom，不改路徑與碰撞權威。
+- OpenKore `Field.pm`、Wx `MapViewer.pm`、Wx config semantics 已完成鎖定來源稽核，記錄於 `docs/openkore-reference/minimap-field-wx-map-v1.md`。`sticking` 的原始語義是 map-cell hover/click 命中半徑，OpenKore 沒有 marker anti-overlap 證據。
+- `prt_fild05`、`prt_fild08`、`pay_dun00`、`prontera` 的來源 Browser fixture 在 desktop 與 390×844 通過彩圖、切圖、zoom、手動 collision、缺圖 fallback 及 overlay 驗收；390 px viewport 無水平溢位。
+- `assets:minimaps:build`、`test:minimap-original`、`test:minimap-presence`、`test:minimap-position-projection`、`test:minimap-terrain` 與 asset schema 通過。完整 `test:ro-asset-index` 另停在既有 monster 2894 資產缺失，該檔案不在本 workline 修改範圍。
+- 本輪沒有部署 Production、沒有重啟 Dashboard／rAthena、OpenKore runtime 維持 0。Production Player Browser 與移動中 live marker 驗收未執行。
 
 ## 2026-09-24 M1 World Map 傳送音效來源候選
 

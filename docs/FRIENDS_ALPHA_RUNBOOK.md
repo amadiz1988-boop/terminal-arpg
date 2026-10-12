@@ -3,11 +3,11 @@
 ## 啟動
 
 1. 在主機雙擊 `start-friends-alpha.cmd`。
-2. 等待視窗顯示 `Friends Alpha is ready` 與 `https://...trycloudflare.com`。
+2. 等待視窗顯示 `Friends Alpha is ready` 與 `https://play.g8land.com`。
 3. 主機保持開機、連線與喚醒狀態。
-4. 將該 HTTPS 網址傳給測試玩家。
+4. 將 `https://play.g8land.com` 傳給測試玩家。
 
-啟動腳本同時啟用 15 秒本機 watchdog。Dashboard 或 Quick Tunnel 程序中斷時會自動重啟；rAthena 每 30 秒檢查一次，連續兩次失敗後自動恢復，兩次恢復至少間隔 120 秒。若 Tunnel 重建，新的臨時網址會寫入 `.local/ro-stack/dashboard/tunnel-state.json`。
+啟動腳本同時啟用 15 秒本機 watchdog。Dashboard 或 Named Tunnel 程序中斷時會自動重啟；rAthena 每 30 秒檢查一次，連續兩次失敗後自動恢復，兩次恢復至少間隔 120 秒。Tunnel 重建後網址仍為 `https://play.g8land.com`，目前程序與固定入口會寫入 `.local/ro-stack/dashboard/tunnel-state.json`。
 
 進行預定維護前，先執行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ops\ro-stack\demo-watchdog.ps1 pause`。維護完成後執行相同指令並將最後一個參數改為 `resume`。暫停只關閉 rAthena 自動恢復，Dashboard 與 Tunnel 仍會持續監看。
 
@@ -36,7 +36,6 @@
 
 ## 已知限制
 
-- `trycloudflare.com` 為臨時網址，每次重新啟動可能改變。
 - 主機休眠、關機或斷網時，朋友無法連線。
 - Windows 登入後仍需啟動本機遊戲服務；服務完成啟動後會自動恢復先前仍在掛機的角色。
-- 正式百人測試仍需固定網域、TLS、備份、監控與程序監督服務。
+- 正式百人測試仍需 Windows 開機自動啟動、備份、主機層監督與長時間多人驗收。
