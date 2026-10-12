@@ -5,6 +5,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fixture} from './krm-executor-fixture.mjs';
 import {verifyBundle as current} from '../krm-release-bundle.mjs';
+import {executeKrm} from '../krm-release-executor.mjs';
 import {FiniteArchiveSeal} from '../krm-finite-archive.mjs';
 const baseline=process.env.G8L154_BASELINE_MODULE?await import(process.env.G8L154_BASELINE_MODULE):null;
 const fixtures=[];
@@ -40,3 +41,21 @@ test('formal finite seal enforces original exact caps without an external plan-o
  assert.throws(()=>makeSeal().finish({},[],{...limits,physical_bytes:limits.physical_bytes+1}),/CAP_PLAN_UNRELATED/);
 });
 process.once('exit',()=>console.error('G8L154_ISOLATED_FIXTURES_RETAINED '+JSON.stringify(fixtures)));
+
+
+test('forced second verification rejects changed referenced payload in the same process',()=>{
+ const f=make();current(...args(f));
+ fs.appendFileSync(path.join(f.bundleRoot,f.bundle.files[0].source),'changed');
+ assert.throws(()=>current(...args(f),undefined,{forceFull:true}),/KRM_STAGED_BYTES_CHANGED/);
+});
+
+test('apply rejects cached bundle with changed payload before initialization or adapter writes',async()=>{
+ const f=make();current(...args(f));
+ const before=fs.readFileSync(path.join(f.root,f.bundle.files[0].path));
+ fs.appendFileSync(path.join(f.bundleRoot,f.bundle.files[0].source),'changed');
+ let adapterCalls=0;
+ await assert.rejects(executeKrm({...f.opts,action:'apply',adapterFactory:()=>{adapterCalls++;throw Error('must not reach adapter');}}),/KRM_STAGED_BYTES_CHANGED/);
+ assert.equal(adapterCalls,0);
+ assert.equal(fs.existsSync(path.join(f.root,'.local/ro-stack/krm-transactions',f.opts.transactionId)),false);
+ assert.deepEqual(fs.readFileSync(path.join(f.root,f.bundle.files[0].path)),before);
+});

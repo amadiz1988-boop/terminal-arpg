@@ -380,10 +380,12 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
 
 const cachedBundleVerification=createBundleVerificationCache();
 export function verifyBundle(...args) {return timedSync('verifyBundle',()=>verifyBundleMeasured(...args));}
-function verifyBundleMeasured(file,sha256,root,testMode=false,binding) {
+function verifyBundleMeasured(file,sha256,root,testMode=false,binding,{forceFull=false}={}) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
   const scope=JSON.stringify([path.resolve(file),path.resolve(root),testMode]);
-  return cachedBundleVerification(sha256,scope,binding,()=>timedSync('verifyBundle.full',()=>verifyBundleUncached(file,sha256,root,testMode,binding)));
+  const verify=()=>timedSync('verifyBundle.full',()=>verifyBundleUncached(file,sha256,root,testMode,binding));
+  if(forceFull)return verify();
+  return cachedBundleVerification(sha256,scope,binding,verify);
 }
 function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');

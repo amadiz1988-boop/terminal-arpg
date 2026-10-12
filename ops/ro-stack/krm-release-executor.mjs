@@ -148,10 +148,10 @@ async function authority(ctx,injected) {
   check(!ctx.testMode,'KRM_ISOLATED_AUTHORITY_ADAPTER_REQUIRED');
   return (await import('./krm-authority-adapter.mjs')).createKrmAuthorityAdapter(ctx);
 }
-function context(root,transactionId,testMode) {
+function context(root,transactionId,testMode,verification) {
   root=assertRoot(root,testMode);
   const txRoot=transactionPath(root,transactionId),j=read(at(txRoot,'journal.json'));
-  const file=at(txRoot,'bundle/bundle.json'),opened=verifyBundle(file,j.bundle_sha256,root,testMode),KRM=opened.contract||historicalKrm;
+  const file=at(txRoot,'bundle/bundle.json'),opened=verifyBundle(file,j.bundle_sha256,root,testMode,undefined,verification),KRM=opened.contract||historicalKrm;
   check(j.transaction_id===transactionId && j.owner_task_id===KRM.owner,'KRM_JOURNAL_IDENTITY_INVALID');
   if(opened.bundle.predecessor)check(exists(at(txRoot,'handoff.complete.json')) && j.status!=='HANDOFF',
     'KRM_HANDOFF_INCOMPLETE');
@@ -230,7 +230,7 @@ async function begin({root,transactionId,bundleFile,bundleSha256,testMode,afterD
     bundleSha256=existing.bundle_sha256;
     bundleFile=exists(at(txRoot,'bundle/bundle.json'))?at(txRoot,'bundle/bundle.json'):existing.bundle_file;
   } else check(!exists(txRoot),'KRM_INITIALIZATION_AMBIGUOUS_STOP_RECOVER');
-  const opened=verifyBundle(bundleFile,bundleSha256,root,testMode),{bundle}=opened;
+  const opened=verifyBundle(bundleFile,bundleSha256,root,testMode,undefined,{forceFull:true}),{bundle}=opened;
   check(!bundle.predecessor,'KRM_ROLLOVER_ACTION_REQUIRED');
   check((existing||!exists(path.dirname(at(root,KRM_LEASE)))) && !exists(at(root,KRM_PENDING)) &&
     otherLocks.every(p=>!exists(at(root,'.local/ro-stack/'+p))),'KRM_ACTIVE_DEPLOYMENT_TRANSACTION');
@@ -1063,14 +1063,16 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
   check(!afterDurable || testMode,'KRM_FAULT_INJECTION_TEST_ONLY');
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   check(!exists(at(txRoot,'cancelled.json')),'KRM_TRANSACTION_CANCELLED');
+  // Apply/resume must revalidate referenced bytes even after a same-process precheck.
+  const executionContext=(...args)=>context(...args,{forceFull:['apply','upgrade','rollover','resume'].includes(action)});
   let ctx;
   if(action==='rollover' || exists(at(txRoot,'handoff.intent.json')) &&
     (!exists(at(txRoot,'journal.json')) || read(at(txRoot,'journal.json')).status==='HANDOFF')) {
-    if(exists(at(txRoot,'journal.json')) && read(at(txRoot,'journal.json')).status!=='HANDOFF')ctx=context(root,transactionId,testMode);
+    if(exists(at(txRoot,'journal.json')) && read(at(txRoot,'journal.json')).status!=='HANDOFF')ctx=executionContext(root,transactionId,testMode);
     else ctx=await rolloverBegin({root:assertRoot(root,testMode),transactionId,bundleFile,bundleSha256,testMode,afterDurable,adapterFactory,v2ReleaseData,closureOptions:testMode?{testMode,pins:closurePins,postPins:closureAdapter?.postPins}:{}},
-      {lock,authority,context,otherLocks});
+      {lock,authority,context:executionContext,otherLocks});
   }
-  else if(exists(at(txRoot,'journal.json')))ctx=context(root,transactionId,testMode);
+  else if(exists(at(txRoot,'journal.json')))ctx=executionContext(root,transactionId,testMode);
   else {check(['apply','upgrade'].includes(action)||exists(at(txRoot,'initialization.json')),'KRM_TRANSACTION_NOT_INITIALIZED');
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
     ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory);}
