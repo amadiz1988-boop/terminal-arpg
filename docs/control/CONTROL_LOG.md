@@ -1,3 +1,13 @@
+## 2026-10-12 21:42:19 +08:00 | 開始
+- Linear 任務：G8L-158
+- 做了什麼：收尾核對發現舊 deploy-dashboard-checkpoint.ps1 仍可執行，補上該既有選取點的隔離路徑明確排除並延伸原 PowerShell 測試；更正文件，deploy-web-journey-atomic.ps1 在 W 不存在。此補正屬原要求「所有部署選取點」，不改正式部署政策。
+- 動到的分支和 commit SHA：feat/G8L-158-local-asset-ingest，起點 299e244bfa75726b41e56d976405a93226b2db36；control-log 前次已推送 6ac2e4f72b376815b3374664facefb1943aa312a。
+- 推送結果：前段成功；補正尚未施工，本筆控制日誌獨立 SHA 及結果於對話回報。
+- 有沒有部署：沒有。
+- 測試結果：前段 npm test 133/133、structure-budget 10/10、229 hash 通過；補正後重跑隔離測試。
+- 下一步打算做什麼：補 guard、修文件、驗證、一般推送 feat／control-log，更新 PR #15。
+- 需要使用者決定的事：無。
+
 ## 2026-10-12 21:38:01 +08:00 | 完成
 - Linear 任務：G8L-158
 - 做了什麼：完成方案 B：211 筆 git mv 到 private-assets/local-ingest/，18 筆 runtime 原路徑暫留並標記 G8L-161；更新精確 LFS、素材及寵物 manifest、README、部署選取 guard 與測試，PR #15 說明已更新。
