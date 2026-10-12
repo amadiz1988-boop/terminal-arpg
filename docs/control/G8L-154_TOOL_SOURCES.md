@@ -1,6 +1,6 @@
 # G8L-154 原樣工具來源清單
 
-日期：2026-10-12。狀態：14 個指定本機包裝腳本已原樣收錄；3 個 KRM 核心檔案待使用者選版本，本文件不代表部署就緒。
+日期：2026-10-12。狀態：使用者已選定 56ba8214 原始 Git blobs；三個核心檔案與 14 個指定本機包裝腳本已原樣收錄。本段收錄完成，靜態相容性缺口如下，本文件不代表部署就緒。
 
 ## 收錄規則
 
@@ -31,11 +31,11 @@
 
 這些檔案仍引用本機 S 工具路徑、concentrated-package.json、封存、receipt、authority 等外部資料。原樣收錄不構成可攜化或可執行部署驗收。publish-named-authority-once.mjs 會使用外部 publication_argv，prepare-named-admission.mjs 內含歷史 force-with-lease argv；本次僅保存字節，不執行，也不授權沿用歷史發布命令。
 
-## 核心檔案版本待選
+## 核心檔案採用版本
 
-候選 A：origin/codex/canonical-deployment-tooling-v2，SHA `56ba8214de58dd246f2a3d32bb91408fd9ae148e`。本次 ls-remote 核對一致。
+採用 A：origin/codex/canonical-deployment-tooling-v2，SHA `56ba8214de58dd246f2a3d32bb91408fd9ae148e`。本次 ls-remote 核對一致。依使用者確認，以 `git show 56ba8214:<路徑>` 的二進位 stdout 直接寫入，未使用 S 副本、未轉換換行。三檔位於 `ops/ro-stack/`，Git blob IDs 逐一等於下表。
 
-候選 B：本機 `C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep`，branch `codex/g106-recovery-consumers-v1`，HEAD `4eaddc277b540bb8b062a0735a763a80be7a5d70`。本機 bytes 為獨立來源，HEAD 不自動證明工作檔等同 Git blob。
+未採用 B：本機 `C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep`，branch `codex/g106-recovery-consumers-v1`，HEAD `4eaddc277b540bb8b062a0735a763a80be7a5d70`。三檔完整路徑為此目錄下 `ops/ro-stack/krm-release-executor.mjs`、`ops/ro-stack/krm-release-bundle.mjs`、`ops/ro-stack/krm-executor-contract.mjs`。本機 bytes 為獨立來源，HEAD 不自動證明工作檔等同 Git blob。副本保留，未修改或刪除；逐檔原始 SHA-256 見後方盤點表。
 
 S 副本：`C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-baseline`，HEAD `d0e0ecc7568bc52a891749c14e692d6ae89dad0e`。下列三檔正規化換行後相同於候選 A；原始 bytes 不同，不能冒稱逐字節相同。
 
@@ -45,7 +45,7 @@ S 副本：`C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-ba
 | krm-release-bundle.mjs | `14ff9e736571526a9b15838e88dc5898ca1f66a8` | `e1d75763b6440207b6ba1a7d388e12a512864ed51c8d70af219590103875e5d9` | +76/-40 |
 | krm-executor-contract.mjs | `c6f7f8207fd96efc1390127c3e705beb74816df0` | `83cd6cea9e41d9ba94cb929bed406c24fca11dd89727edefe34febbaa9a4f3cb` | +48/-44 |
 
-差異摘要：executor 增加 acceptance continuation 與 verifier identity／closure 傳遞；bundle 接入有限封存及 archive limits；contract 改變 Native ADOPT generation 驗證及 user_visual notification/驗收來源檢查。這些有行為差異，依使用者指示保留待選，未自行挑選。
+差異摘要：executor 增加 acceptance continuation 與 verifier identity／closure 傳遞；bundle 接入有限封存及 archive limits；contract 改變 Native ADOPT generation 驗證及 user_visual notification/驗收來源檢查。這些有行為差異，使用者已明確選定 A；下方比較保留作為來源證據，沒有套用額外修改。
 
 ## 登記 worktree 同名版本盤點
 
@@ -700,3 +700,96 @@ S 副本：`C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-ba
 ## 原樣保存驗證
 
 14/14 來源與收錄檔逐 byte 相同，14/14 通過 node --check（只解析語法，不執行 import 或腳本）。原始 formal-apply-once.mjs 第 22、45 行及 formal-health-once.mjs 第 22、28、51 行包含額外 CR，git diff --check 回報 trailing whitespace；依原樣要求保留，不修改來源或收錄檔。本清單自身已移除 diff 展示空白行的行末空白。此處只代表原樣收錄與語法檢查，不代表部署功能通過。
+
+## 2026-10-12 靜態介面相容性核對
+
+範圍：讀取 56ba8214 的函式簽名、回傳欄位、CLI parser，以及原始 Q 目錄的 packet／review／seal-error JSON。未 import 核心模組、未執行 14 個腳本、未存取即時服務作功能驗證。語法檢查不證明依賴已齊全。
+
+| 包裝腳本 | 使用的介面 | 結果／限制 |
+| --- | --- | --- |
+| archive-plan-only.mjs | sealKrmBundle(options)，archivePlanOnly:true | 參數存在；archive_plan、production_touched、output_created 回傳符合。依賴 binding、有限封存與外部輸入，未執行 |
+| seal-once.mjs | sealKrmBundle(options)，archivePlanOnly:false | 函式簽名相容；使用舊 bound-inputs-capped.json，原始 seal-error.json 已記錄 KRM_FINITE_ARCHIVE_CAP_PLAN_UNRELATED，不標成可用 PASS |
+| seal-once-v2.mjs | 同上，bound-inputs-capped-v2.json | 參數與 bundle、sha256、file_count 回傳相符；只核介面，未重跑封存 |
+| read-seal-and-cutover.mjs | verifyBundle(file,sha256,root,false,binding)、stagesFor(bundle)、adoptsStage(bundle,stage) | 參數及 bundle／manifest／bundleRoot 回傳相符；另需 release-data／identity／v2-authority |
+| formal-admit-once.mjs | packet.commands.admit：v2-admit | 原始 packet 的 production-root、owner、transaction、release、release-sha256、bundle、bundle-sha256 均被 parser 接受；V2_ADMITTED_BUNDLE_VERIFIED 回傳存在 |
+| formal-apply-once.mjs | packet.commands.apply：v2-apply，加 execute true | CLI 參數符合；APPLIED_AWAITING_ACCEPTANCE 回傳存在；外部 packet 決定真正 executor，並非自動使用本次收錄位置 |
+| formal-health-once.mjs | packet.commands.health：v2-health，加 execute true | CLI 參數符合；本腳本未解析 health 語意結果，主要保存 exit code／stdout／狀態；不能視為完整功能驗收 |
+| bind-finite-limits.mjs | 不直接呼叫三個核心；loadKrmSealBinding(inputs) | 56ba8214 的 identity export 存在；舊固定 64MiB 額外上限與後续 seal-once 的歷史拒絕對應，保留不修 |
+| bind-finite-limits-v2.mjs | 不直接呼叫三核心；loadKrmSealBinding(inputs) | 使用 plan.metadata_reserve_bytes；identity export 存在；外部 plan 與輸入仍須具備 |
+| concentrate-review.mjs | 建立 executor CLI argv，未執行核心 | 產生的 v2-admit／apply／health flags 符合上述 parser；寫死歷史 transaction／source／hash，並非通用新批次輸入 |
+| prepare-apply-capacity.mjs | 只讀 bundle／reader JSON，不直接呼叫核心 | 使用 archive_plan.files／physical_bytes 等既有欄位；固定歷史數值，不保證其他批次相容 |
+| prepare-named-admission.mjs | Git 操作與 package／reader JSON，不直接呼叫核心 | 不屬三核心函式相容性；歷史 authority／25 admissions／路徑與 force-with-lease argv 原樣保留，未執行 |
+| publish-named-authority-once.mjs | fixedExecutorIdentity(S)，Git publication argv | release-data export 存在；另要求 S HEAD 等於 review.source、71 files 與 fingerprint，當前 S HEAD d0e0ecc... 不等於原始 review 的 56ba8214，原樣重跑會不符前置斷言 |
+| qualify-preapply.mjs | fixedExecutorIdentity、canonicalLiveAuthority、runtimeAdapter | 不直接呼叫三核心；56ba8214 的相關 exports 存在；同樣要求 S HEAD 56ba8214，而當前 S 為 d0e0ecc...；不執行 runtime snapshot |
+
+介面佐證：executor 第 1551 行 parser、1626 起 v2 dispatch、1650 起 admit、1659 起 execute 與 executeKrm 呼叫；bundle 第 189／206 行 seal、372 起 plan／bundle 回傳、379 行 verifyBundle 及 612 行回傳；contract 第 380／381 行 stagesFor／adoptsStage。附屬 export 以 git show 56ba8214:ops/ro-stack/{krm-release-identity,krm-release-data,krm-v2-authority}.mjs 只讀核對。
+
+### 相容性缺口（僅列出，未修）
+
+1. 本機綁定：多數腳本仍寫死 S 工具目錄，formal 三腳本從外部 packet 取得 executor。收錄路徑改變不會自動讓它們使用本分支三檔。
+2. 外部資料未收錄：腳本透過 import.meta.url 的目錄 D 讀取 bound-inputs、concentrated-admission-and-recovery、named-admission-review、receipt、sealed 等 JSON；新的收錄目錄只有腳本，且兩層上方 R 的相對配置也不同。單靠這 17 檔不能直接重建原來工作目錄。
+3. 不完整依賴：三檔 import 的其他模組尚未全部存在於本分支。以下列出直接靜態／literal dynamic import 缺檔，不宣稱是完整遞迴 closure。依本次僅收指定 17 檔要求，未自行補入。
+4. 歷史 binding：v1 的 64MiB 上限有既存拒絕紀錄；發布／preapply 對 HEAD、fingerprint、檔案數、transaction、receipt 等硬編碼也無法泛用於新批次。
+5. 靜態 callable 介面未找到缺少參數或 export 的問題，但路徑、輸入、依賴與版本前置條件不滿足。整體判定為「原樣收錄完成；獨立執行未就緒」，不是 runtime PASS。
+
+三個核心檔案均通過 node --check，原始 Git blob／工作檔位元組相等。14 個腳本與前次提交及原始 Q 目錄 bytes 持續一致。未執行部署、未測試正式環境、未加入計時。
+
+### krm-release-executor.mjs
+
+- `ops/ro-stack/krm-abort.mjs`
+- `ops/ro-stack/krm-accelerator-evidence.mjs`
+- `ops/ro-stack/krm-authority-adapter.mjs`
+- `ops/ro-stack/krm-deploy-plan.mjs`
+- `ops/ro-stack/krm-g95-failed-closure.mjs`
+- `ops/ro-stack/krm-g95-postapply-closure.mjs`
+- `ops/ro-stack/krm-g95-stale-lock-recovery.mjs`
+- `ops/ro-stack/krm-g95-terminal-resume.mjs`
+- `ops/ro-stack/krm-hunt-abort-closure.mjs`
+- `ops/ro-stack/krm-launch-ownership.mjs`
+- `ops/ro-stack/krm-live-state-collector.mjs`
+- `ops/ro-stack/krm-release-data.mjs`
+- `ops/ro-stack/krm-release-identity.mjs`
+- `ops/ro-stack/krm-rollover-admission.mjs`
+- `ops/ro-stack/krm-rollover.mjs`
+- `ops/ro-stack/krm-runtime-recovery.mjs`
+- `ops/ro-stack/krm-session-runner.mjs`
+- `ops/ro-stack/krm-successor-contract.mjs`
+- `ops/ro-stack/krm-successor10-recovery.mjs`
+- `ops/ro-stack/krm-successor16-failed-closure.mjs`
+- `ops/ro-stack/krm-successor16-recovery.mjs`
+- `ops/ro-stack/krm-v2-authority.mjs`
+- `ops/ro-stack/krm-web-column.mjs`
+- `ops/ro-stack/krm-web-only-executor.mjs`
+- `ops/ro-stack/krm-web-recovery.mjs`
+
+### krm-release-bundle.mjs
+
+- `ops/ro-stack/krm-abort-lineage.mjs`
+- `ops/ro-stack/krm-auction-web-schema.mjs`
+- `ops/ro-stack/krm-finite-archive.mjs`
+- `ops/ro-stack/krm-hunt-cf970-continuation.mjs`
+- `ops/ro-stack/krm-release-identity.mjs`
+- `ops/ro-stack/krm-release-precheck.mjs`
+- `ops/ro-stack/krm-rollover-admission.mjs`
+- `ops/ro-stack/krm-runtime-recovery.mjs`
+- `ops/ro-stack/krm-scoped-native-build.mjs`
+- `ops/ro-stack/krm-successor-contract.mjs`
+- `ops/ro-stack/krm-successor10-recovery.mjs`
+- `ops/ro-stack/krm-successor16-recovery.mjs`
+- `ops/ro-stack/krm-v2-authority.mjs`
+- `ops/ro-stack/krm-web-column.mjs`
+- `ops/ro-stack/krm-web-recovery.mjs`
+
+### krm-executor-contract.mjs
+
+- `ops/ro-stack/krm-abort-lineage.mjs`
+- `ops/ro-stack/krm-g95-failed-closure.mjs`
+- `ops/ro-stack/krm-launch-ownership.mjs`
+- `ops/ro-stack/krm-release-data.mjs`
+- `ops/ro-stack/krm-release-identity.mjs`
+- `ops/ro-stack/krm-runtime-recovery.mjs`
+- `ops/ro-stack/krm-skill516-config.mjs`
+- `ops/ro-stack/krm-successor10-recovery.mjs`
+- `ops/ro-stack/krm-v2-authority.mjs`
+- `ops/ro-stack/krm-web-only-admission.mjs`
+- `ops/ro-stack/web-runtime-source-policy.mjs`
