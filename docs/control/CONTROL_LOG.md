@@ -1,3 +1,13 @@
+## 2026-10-12 19:11:31 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-156；另建 G8L-159 記錄 main 既有測試失敗，尚未施工。
+- 做了什麼：指定 pr4-review-fix.patch 已完整套用，新增六筆 structure baseline，整合計畫原樣搬至 docs/control/MAINLINE_INTEGRATION_PLAN.md。PR #4 已更新；AGENTS.md 核心規則及 ops/ro-stack/ 未修改。
+- 動到的分支和 commit SHA：feat/G8L-156-mainline-batch-1，d57bbeaab5b9a104711a8d80a0125bac366d7ec4；control-log 開始紀錄 42a11e5c17e4226e922e654ab91b37ff5ca71de4。PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/4 。
+- 推送結果：成功，origin 任務分支完整 SHA 已核對，本機與遠端 0/0；PR 保持 open、未合併，Linear In Review。任務沒有未推送來源提交。
+- 有沒有部署：沒有；未合併 PR、未 force push、未新開 worktree、未改 gameplay。既有 trial 與失敗診斷保留，本輪沒有執行清理。
+- 測試結果：patch 無衝突且候選 Git tree 等於既有已測候選；文件 rename similarity 100%；結構預算測試 10/10、實際 hook、diff --check 通過。既有 PR #3＋#4 相同試合併樹重新結構檢查 PASS：593 程式檔／17 登記／0 違規。沿用該樹既有 npm test 103 passed／1 failed。另從 main 94604916 原始 Git blobs 直接重現 combat-log 測試 7 passed／1 failed，exit 1；FLY_WING_RELOCATED 預期清單差異已確認為 main 既有失敗，記入 G8L-159，本 PR 未修或跳過。R4_WARN 來自獨立索引與 trial 檔案集合差異，未當作 canonical dirty 數量。
+- 下一步打算做什麼：交使用者審閱 PR #4；G8L-159 保持 Backlog，後續依 Native Event Ledger 權威契約確認後另案最小修正。證據位於 .local/g8l-156-pr3-review-20261012/followup-main-proof.json、followup-main-test.log、followup-structure-check.log、followup-budget-tests.log；失敗來源 fixture owner G8L-156，2026-10-14 檢視保留需求。
+- 需要使用者決定的事：PR 審閱。本任務沿用 1 條分支，沒有新增任務分支；全專案進行中分支總數未確認。既有隔離區與本輪本機測試證據不納入來源提交。
+
 ## 2026-10-12 19:06:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
 - 做了什麼：依使用者新指示開始套用 pr4-review-fix.patch，只新增六筆 structure baseline 並原樣搬移整合計畫到 docs/control/；另外驗證 FLY_WING_RELOCATED 是否為 origin/main 既有失敗，成立則另建 G8L 任務，本 PR 不修 gameplay。
