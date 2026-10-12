@@ -1,3 +1,13 @@
+## 2026-10-12 21:37:40 +08:00 | START HUNT RECOVERY CLOSEOUT
+- Linear 任務：G8L-117；僅留言，不改狀態。
+- 做了什麼：依使用者 2026-10-12 21:34「同意接手往前收尾」授權，開始核查正式交易 PC10_NATIVE_E783_WEB742_RECOVERY_20261012 的 HP60 發現；真 bug 即停止並交使用者決定。
+- 動到的分支和 commit SHA：control-log，起點 00dedd7e845044c6ec765aa1772e077cb44142cb；只在本檔最上方新增紀錄。runner 修改僅在停止條件未觸發時，依指定 fix/G8L-117-acceptance-runners 分支及 worktree 執行。
+- 推送結果：本筆使用 UTF-8 commit 訊息與一般 push；實際 SHA、遠端讀回及 Linear 結果於收尾回報。
+- 有沒有部署：尚未；只沿用既有 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9／fence40，使用 KRM 工具；不接管或改寫 lease、不手改 state/journal/receipt、不重啟、不回滾。
+- 測試結果：尚未；先核 HP60 原始 command、Native 日誌、durable ledger 與 exact source；若無 bug 才修驗收 runner，並做 TEST_PLAYER 桌機與手機真實 Browser 驗收。全部 PASS 才執行 KRM acceptance/finalize。
+- 下一步打算做什麼：START push 及 G8L-117 開工留言後核查 HP60；Cloudflare Access admin 登入無法合法完成時，精確回報帳號、登入方式與網址並停止。
+- 需要使用者決定的事：若 HP60 真 bug，回報玩家影響及最小修法後等決定；目前無額外決策。不 force push、不改 config.toml、不碰主目錄未提交內容。觀測本機 branch 401 條、worktree 130 個；全專案進行中分支數尚未確認。
+
 ## 2026-10-12 21:22:17 +08:00 | DONE DEPLOY-1（本輪結束，正式部署 BLOCKED）
 - Linear 任務：G8L-117、G8L-125、G8L-145；結果同步留言，維持卡片狀態。
 - 做了什麼：完成 START 推送與三卡開工、固定 SHA 驗證、Bullet 排除及 worktree 容量檢查；偵測既有正式交易與指定回滾基線衝突後，依使用者第 4 項立即停止部署，只保存唯讀阻擋證據。沒有正式 precheck／admit／apply／health／acceptance／finalize 操作。
