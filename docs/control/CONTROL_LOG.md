@@ -1,3 +1,14 @@
+## 2026-10-13 07:31:17 +08:00 | DONE | G8L-169 f12 正式部署 BLOCK，停在 PR #27
+
+- 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；DONE 僅指本輪停止交件，正式部署未完成。卡片已改回並讀回 In Progress，未標 Done；G8L-166、G8L-168沒有新工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。先 fetch/merge origin/main 後普通 push，部署前 main=0a02c454777e327eee96936ac5be877926eee29d；最小文件修正 head/remote=d29e52a5c89549f00eab541efdee603767399bb2，工作樹 clean。無 rebase、force push、新分支或 worktree，主專案 dirty 工作/config.toml未動。
+- BLOCK：合併後指令的 H 函式被 PowerShell 5.1.22621.963 內建 h→Get-History alias 優先解析，第一個 guard SHA helper 呼叫 exit1，無法把工具路徑轉為 System.Int64；failed exec_command wall91.043ms。照搬指令時漏了 alias 衝突。guard呼叫0、producer呼叫0、KRM executor呼叫0、正式輸出0檔、Production寫入0；錯誤發生在 producer metadata budget 檢查之前，本輪 actual metadata bytes=NOT_MEASURED。既有 plan extraBytes8716288、前輪唯讀6931520bytes僅背景，沒有當作本輪PASS。
+- 停止／正式狀態：任一前置失敗依指令停止，未重試 guard/producer/發布/部署/驗收，沒有 rollback、手動restart、state/lease/journal/receipt編輯或lease hack。Native208b9d6a707b12015e4f155e7a628b782a25b94b與Web6b18929200250339f9e32c60787006377b5fc0cb均未部署，當批deploy id/receipt/acceptance未生成。原lease90a7785d-c967-40e0-963e-249b3ec2a6b9讀回ACTIVE/fence40；前代APPLIED rev12、journal SHA256 9DCF7A44B96AF6213DB2A30B092C5B249E9AA450FBBFBE819936DFA0637C2E1C，driftOPEN。successor正式transaction目錄不存在；health與TEST_PLAYER桌機/手機/補給、Web a–g NOT_RUN，API p50/p95、FPS、long task、記憶體全NOT_MEASURED。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/27 。只改G8L-169_HP60_METADATA_CAPACITY.md的helper名稱GetFileSha256及全部25呼叫，1檔+18/-18，原hash與owner/lease/fence/rollback/exact-digest檢查保留，沒有部署工具程式或capacity plan修改。讀回open、draft=false、merged=false、mergeable=true/clean、exact head相符；停在PR，不自行合併，也未用修正後指令重試正式鏈。
+- 驗證：PowerShell三段指令parse3/3、語法錯誤0，hash helper1/1與直接Get-FileHash結果相同，原h alias保留；helper101.4556ms。structure staged及commit hook PASS，agents399/codeFiles0/registered24/violations0，87.3363ms；diff check PASS。僅文件變更，npm/KRM未重跑，前輪PR26來源證據133/133與238/238不作本輪正式驗收。原f11六份attempt逐檔SHA全部未變；seed92437bytes與plan4579bytes、SHA256 1737961B526E8AFAF11777D596D61E3E3890DECAEED00389872E3D208365F7FB讀回記入報告。
+- 耗時／報告：UTF-8 %TEMP%/gb-f12-r.txt已寫入讀回，逐步PASS/BLOCK與NOT_RUN、實際錯誤、deploy/SHA、驗收/效能、control狀態、PR/head、待決策齊備；本輪START07:22:07至07:29:58資料時間471.147秒，含治理/停止診斷/PR，完整正式部署總耗時NOT_MEASURED，不能與舊39分鐘比較或宣稱加速。已量測caller最慢來源同步3714.3551ms，START commit/push3403.2895ms，文件commit/fetch/merge/push3462.9252ms，皆不作正式階段數據。證據保留.local/g8l169-f12，原run-context與失敗紀錄未覆寫。
+- 下一步／待決策：由中控審查PR27及決定合併後另派正式續作；無新增玩法/數值/UI/資料保存事項需人類決策。本任務工作分支1條，另用共享control-log；全案活躍分支數UNKNOWN。無未推送tracked變更，Git ignored私有當批證據保留不提交。START commit2984c8313d996ccbd981e9154b6e808e44823019、Linear comment9d252a6d-8858-43e9-9ed3-2f178bb8204f；本段去重只插最上方、保留舊bytes，control-log commit僅CONTROL_LOG.md、UTF-8 commit -F、普通push，同段全文貼G8L-169。
+
 ## 2026-10-13 07:22:07 +08:00 | START | G8L-169 f12 正式部署
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；中控授權純修 bug 正式部署。卡片合併 PR 後顯示 Done，已依本輪指令改回 In Progress，只有正式機全驗收通過才可標 Done。G8L-166、G8L-168不寫新工作。
