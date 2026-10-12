@@ -1,0 +1,50 @@
+{
+  "PRE_IMPLEMENTATION_REUSE_GATE": {
+    "featureId": "G106_CR_SUPPLY_CONFIG_TEST_ENTRY",
+    "featureName": "CR1 CR2 Admin supply prerequisite transport",
+    "scope": "NEW_CAPABILITY",
+    "taskCategory": "NEW_CAPABILITY",
+    "categories": ["supply_settings"],
+    "openKoreRelevant": true,
+    "checks": {
+      "currentProject": { "status": "CHECKED", "evidence": "dashboard.mjs readPlayerConfig/savePlayerConfig/adminTestFixtureTransportContext; config-storage.mjs CAS and atomicJsonWrite; native-supply-policy.mjs" },
+      "legacyProject": { "status": "CHECKED", "evidence": "docs/openkore-reference/supply.md; locked historical config buyAuto 501 maxAmount 100; reference-index.yml SHOP_BUY" },
+      "reuseRegistry": { "status": "REGISTRY_HIT", "reference": "ops/research/external-reuse-registry.json openkore-supply-combat-config-ui-v1" },
+      "rAthena": { "status": "CHECKED", "evidence": "Canonical src/map/persistent_agent.cpp process_configure_supply_policy: resident runtime admission, policy parser, mutation CAS, targetRules persistence and command confirmation; read only" },
+      "openKore": { "status": "CHECKED", "evidence": "Inherited docs/openkore-reference/supply.md and reference-index.yml SHOP_BUY, locked 51de1ddfc4449ae5217f6886de702f87ca934030; raw upstream source unavailable locally and not rechecked" },
+      "externalEcosystem": { "status": "NOT_APPLICABLE", "reason": "Existing canonical Admin/config/Native implementation supplies all necessary primitives; no ecosystem implementation or dependency is introduced" },
+      "genericOSS": { "status": "NOT_APPLICABLE", "reason": "Existing Node builtins and project modules suffice; no new package or algorithm" }
+    },
+    "decision": "PORTABLE_LOGIC",
+    "freshResearchPerformed": false,
+    "registryUpdateRequired": false,
+    "registryUpdate": { "status": "NO_CHANGE", "evidence": "Bounded existing project lookup; no new external findings or adoption" },
+    "capabilityScope": "Two authorized actor Admin supply config snapshot/apply/restore only; existing gameplay execution unchanged",
+    "matureReferenceApplicable": true,
+    "referenceGate": "PASS",
+    "deltaReferenceAuditRequired": true,
+    "capabilityDelta": { "addsCapability": true, "replacesCapability": false,
+      "changesBehavior": false, "changesConfigurationSemantics": false,
+      "changesCapabilityUi": false, "changesExceptionRecovery": true,
+      "changesMatureCapabilityDataModel": false },
+    "matureReferenceMatrix": {
+      "currentGiCapability": "Existing genuine Admin fixture context and normal character config CAS plus configure_supply_policy; no named ordinary actor Admin config setter",
+      "openKoreCapability": "Preserved buyAuto minAmount/maxAmount trigger and replenish semantics, route/service/transaction authority; inherited dossier only",
+      "rAthenaCapability": "Existing process_configure_supply_policy validates resident runtime and supported state, CAS applies policy, confirms Native command",
+      "otherMatureReference": "NOT_APPLICABLE: no external subsystem is needed",
+      "matureExceptionBehavior": "Existing config validation, revision conflict and Native queued/rejected state remain authoritative; test API reports pending without success",
+      "matureRecoveryBehavior": "Snapshot before write; restore only saved supply against current config revision, reject supply drift and pending command; unrelated settings preserved",
+      "matureConfigSemantics": "Same config schema and nativeSupplyPolicy converter; only existing healing IDs 501-504 and accepted min/max fields",
+      "matureUiSemantics": "NOT_APPLICABLE: no player UI change",
+      "directReuse": "read/savePlayerConfig, readAdminCharacterIdentity, controller/ownership/command readback, atomicJsonWrite, config schema",
+      "adapt": "Restrict genuine Admin to exact named CR1/CR2 account and character pairs; supply-only bounded receipt",
+      "projectPolicy": "Keep support denied; no player session, is_test, group, fixture rename, SQL game mutation, additional runtime or Native change",
+      "improvements": "Authorized test preparation and restoration using existing gameplay authority rather than bypassing support",
+      "matureCapabilityLoss": "NONE",
+      "resultEquivalentOrBetter": "PASS"
+    },
+    "quantityCorrection": "PC FIX_MINIMAL: settings.minAmount is item count, using existing nativeSupplyPolicy/parser upper limit30000; CR2 stock300/min301/max333. Existing HP60% and inventory unchanged. Prior percent-like name and 100/500 limits removed; no gameplay semantic change.",
+    "evidenceLimit": "Source contract equivalence only. Real CR supply cycle, Admin Browser execution and deployment NOT_RUN.",
+    "recordTiming": "Prior bounded discovery preserved in task outputs; structured record finalized after source draft, before checkpoint or adoption. This does not claim the structured evaluator ran before the draft."
+  }
+}

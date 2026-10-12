@@ -17,6 +17,26 @@
   ],
   "tools": [
     {
+      "id": "g106-cr-supply-config-source",
+      "status": "READY",
+      "path": "scripts/test-cr-supply-config-test.mjs",
+      "layers": [
+        "AUTH",
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "Two named CR actors Admin supply config admission, snapshot/restore, Native receipt reconciliation"
+      ],
+      "command": "node scripts/test-cr-supply-config-test.mjs",
+      "test": "node scripts/test-cr-supply-config-test.mjs",
+      "limits": "Source/synthetic doubles only; no live Admin, Native, Browser, actor command or deployment acceptance. Default bounded no runtime mutation.",
+      "gapIds": [
+        "GAP-G106-CR-SUPPLY-CONFIG-SOURCE"
+      ]
+    },
+    {
       "id": "hunt-recovery-scoped-build-v1",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
@@ -802,6 +822,23 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G106-CR-SUPPLY-CONFIG-SOURCE",
+      "status": "CLOSED",
+      "owner": "G106_PRESENTATION_INTEGRATION_20261007",
+      "capability": "Direct source validation of explicitly authorized CR1/CR2 Admin supply prerequisites without support expansion",
+      "layers": [
+        "AUTH",
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "requiredTool": "Bounded direct module and route test using existing config schema and Native projection doubles",
+      "closedBy": [
+        "g106-cr-supply-config-source"
+      ],
+      "resolutionScope": "SOURCE_TEST_ONLY; PC semantic append required, never replace shared registry"
+    },
     {
       "id": "GAP-STORAGE-RECURSIVE-EVIDENCE",
       "status": "OPEN",

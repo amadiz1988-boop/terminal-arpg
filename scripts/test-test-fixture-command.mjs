@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import {
   createTestFixtureCommandTransport,
   normalizeTestFixtureCommand,
@@ -151,7 +152,7 @@ assert.equal(result.body.resolvedGroup, 99);
 assert.equal('adminSessionId' in result.body, false);
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-assert.match(dashboard, /function adminTestFixtureTransportContext\(request\)/);
+assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
 assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
 assert.match(dashboard, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
@@ -162,11 +163,7 @@ assert.ok(dashboard.indexOf("if (url.pathname.startsWith('/api/admin/')") <
 assert.match(dashboard, /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(dashboard, /const createdFrom = \['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1'/);
 assert.match(dashboard, /'\$\{createdFrom\}',\$\{createdAt\}/);
-const contextStart = dashboard.indexOf('function adminTestFixtureTransportContext(request) {');
-const contextEnd = dashboard.indexOf('\n}', contextStart);
-assert.ok(contextStart > 0 && contextEnd > contextStart);
-const contextSource = dashboard.slice(contextStart, contextEnd + 2);
-const adminContextFor = runInNewContext(`(${contextSource})`, {
+const adminContextFor = createAdminTestFixtureContext({
   adminActorFromRequest: (req) => req.localActor ?? null,
   loopbackRequest: (req) => req.socket.remoteAddress === '127.0.0.1',
   isAdminSurfaceHost: (req) => req.headers.host === 'admin.g8land.com',

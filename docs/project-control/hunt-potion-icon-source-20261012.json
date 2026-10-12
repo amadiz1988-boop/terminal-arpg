@@ -1,0 +1,135 @@
+{
+  "schema": "three-original-hunt-potion-icons-v1",
+  "status": "SOURCE_VERIFIED_BROWSER_PENDING",
+  "verifiedAt": "2026-10-12",
+  "client": {
+    "version": "2.0.0.1",
+    "executableSha256": "41511e6294eabed6f174667539acd5dd0432de083a43b1869dda4846bb4c621c",
+    "iteminfoSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+    "archiveSha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad"
+  },
+  "items": [
+    {
+      "itemId": 502,
+      "key": "Orange_Potion",
+      "sourcePath": "data\\texture\\유저인터페이스\\item\\주홍포션.bmp",
+      "resourceName": "주홍포션.bmp",
+      "sourceArchive": "data.grf",
+      "archiveSha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+      "bytes": 1654,
+      "sha256": "433d7ca1e845bdd9a3e17d6963f88cd7c456b6444a97add9ee5e9df6cde76633",
+      "exactMatches": 1,
+      "png": {
+        "key": "Orange_Potion",
+        "width": 24,
+        "height": 24,
+        "transparentPixels": 346,
+        "unchangedOpaquePixels": 230,
+        "allPixelsVerified": true,
+        "pngBytes": 466,
+        "pngSha256": "2a40ef6981a4eed1e5e31d309f2ec26f144f2d4087a62e5e72a8ca9af57ed25e"
+      },
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    },
+    {
+      "itemId": 503,
+      "key": "Yellow_Potion",
+      "sourcePath": "data\\texture\\유저인터페이스\\item\\노란포션.bmp",
+      "resourceName": "노란포션.bmp",
+      "sourceArchive": "data.grf",
+      "archiveSha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+      "bytes": 1654,
+      "sha256": "16fd3b49e7c4a327278ecf12bc38f75e3ead807e24ba4bbb1b908187755cae21",
+      "exactMatches": 1,
+      "png": {
+        "key": "Yellow_Potion",
+        "width": 24,
+        "height": 24,
+        "transparentPixels": 346,
+        "unchangedOpaquePixels": 230,
+        "allPixelsVerified": true,
+        "pngBytes": 477,
+        "pngSha256": "596533f82825938e112a08c95f4273503271c728b961e89cd8a004346c470963"
+      },
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    },
+    {
+      "itemId": 657,
+      "key": "Berserk_Potion",
+      "sourcePath": "data\\texture\\유저인터페이스\\item\\버서크포션.bmp",
+      "resourceName": "버서크포션.bmp",
+      "sourceArchive": "data.grf",
+      "archiveSha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+      "bytes": 1654,
+      "sha256": "1c736b664efa9eeffd20adec2c79628f42f1f2b1ae0242f06a8c893bd7d59c5a",
+      "exactMatches": 1,
+      "png": {
+        "key": "Berserk_Potion",
+        "width": 24,
+        "height": 24,
+        "transparentPixels": 413,
+        "unchangedOpaquePixels": 163,
+        "allPixelsVerified": true,
+        "pngBytes": 486,
+        "pngSha256": "ef03e008b5232028f35e86d5f7f5ecee07793f6634ccf751c6ed4b063531ef9e"
+      },
+      "sourceVerified": true,
+      "clientBehaviorVerified": false
+    }
+  ],
+  "restoredSkills": [
+    {
+      "rel": ".agents/skills/ro-asset-index/SKILL.md",
+      "bytes": 8337,
+      "sha256": "6d18bfbc987399bce583c4ff7f75ce3ac9dce264cc274753d4a0a7cf765ebd1e"
+    },
+    {
+      "rel": ".agents/skills/ro-original-ui/SKILL.md",
+      "bytes": 11017,
+      "sha256": "1166136d58484352f697b9f32af6bffb1b2f4aa457bf4915824e248267022174"
+    },
+    {
+      "rel": ".agents/skills/ro-asset-index/references/index-schema.md",
+      "bytes": 1310,
+      "sha256": "84209c1bc5f816c19b30382bb473b8a1c66b784b17787b6a51681f3ce6e5794a"
+    },
+    {
+      "rel": "docs/ro-ui-original-baseline.md",
+      "bytes": 11705,
+      "sha256": "dd12cddf017c13edd463979687102a04d6d5149f3ab1bf258e88c29f48d76562"
+    },
+    {
+      "rel": "docs/ro-ui-restoration-progress.md",
+      "bytes": 7274,
+      "sha256": "798138766df8712c553d68e79cd96c2f3fb4c8cc35bd54294615ede9d2b3630f"
+    },
+    {
+      "rel": "docs/ro-ui-asset-index.json",
+      "bytes": 188762,
+      "sha256": "0510dd0be0e4d39a5110b49e0159a44341df8313c18c59ec9250befe73afc4e2"
+    },
+    {
+      "rel": "docs/ro-ui-sound-index.json",
+      "bytes": 29038,
+      "sha256": "a9f997ac31dfbf840f043838e787b877a589c7ca8b2e8f5ec52c6117a65d2868"
+    },
+    {
+      "rel": "docs/RO_OFFICIAL_UI_ASSET_POLICY.md",
+      "bytes": 4133,
+      "sha256": "c00619b95d5afa7a2867d03203ef559c9f6cb3ebc1907dd0bdb2162d64212bc7"
+    }
+  ],
+  "acceptance": {
+    "SOURCE_VERIFIED": "PASS",
+    "PIXEL_EQUIVALENCE": "PASS",
+    "CLIENT_BEHAVIOR_VERIFIED": "NOT_OBSERVED",
+    "Fidelity": "NOT_A",
+    "BROWSER": "NOT_RUN_AFTER_DEPLOYMENT_REQUIRED",
+    "MOBILE_TOUCH": "N/A; no change to hitboxes or actions",
+    "COMPOSITE_LAYOUT": "N/A; three static icons only",
+    "PAPER_DOLL": "N/A; outside scope"
+  },
+  "monitor": "OPEN_ORDINARY_PLAYER_IDENTITY_NOT_CONFIRMED"
+}
