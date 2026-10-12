@@ -13,6 +13,7 @@ import { KRM_LEASE,KRM_PENDING,krmNativeRollbackRows } from './krm-successor-con
 import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
 import {dataHash,validateReleaseData,isPrivateAddition,validatePrivateAddition} from './krm-release-data.mjs';
 import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
+import {liveSkill516} from './krm-skill516-config.mjs';
 
 const historicalKrm=KRM;
 export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
@@ -416,7 +417,8 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM,releaseDat
   check(byPath.size===manifest.files.length && productionFiles.every(r=>retired.some(x=>x.path===r.path)||sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
-  assertFiles(root,[...b.native,...productionFiles,...(hub?.config||b.config||[]),...(chain?.absent||[])]);
+  const amended=liveSkill516(root,b,contract),effectiveConfig=amended?.config||hub?.config||b.config;
+  assertFiles(root,[...b.native,...productionFiles,...(effectiveConfig||[]),...(chain?.absent||[])]);
   const rollback=verifyReference(root,j.rollback);if(!bounded)verifyPredecessorRollback(root,rollback,b);
   const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
   const history=[reference(root,journalFile),reference(root,bundleFile)];
@@ -456,11 +458,12 @@ export function inspectRolloverPredecessor(root,manifest,contract=KRM,releaseDat
     state:reference(root,at(root,STATE)),history,...(evidenceClosure?{evidence_closure:evidenceClosure}:{}),
     ...(terminal?{terminal:terminalRefs}:{}),
     ...(overlays?{web_overlays:overlays}:{}),
+    ...(amended?{source_config_amendment:amended.reference}:{}),
     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
   const webStage=verifyReference(root,j.stages.web),webReceiptSupported=!!(job || !bounded && webStage.actual?.reused_from ||
     !webStage.actual?.recovery_attempt && webStage.actual?.receipt?.path===tx+'/payload/web/deploy-receipt.json');
   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
-    effective_web:{files:productionFiles,config:hub?.config||b.config,release:{...effectiveRelease,
+    effective_web:{files:productionFiles,config:effectiveConfig,release:{...effectiveRelease,
       web_sha:chain?.last.live_canonical_sha||chain?.last.web_sha||effectiveRelease.web_sha},chain,receipt_supported:webReceiptSupported},
     effective_inventory_sha256:effectivePredecessorInventoryHash(productionFiles),
     ...(applied?{product_inventory_sha256:applied.product_inventory_sha256}:{}),
@@ -990,7 +993,9 @@ export function prepareRolloverConfig(root,sourceRoot,manifest,baseline,KRM=hist
       const hub=g108HubAmendment({root,txRoot,transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:journal.lease});
       check(hub,'KRM_G108_HUB_INCOMPLETE');
       b={...b,config:hub.config,config_identity_sha256:hub.identity};
-    }else check(!baseline?.config_amendment&&!baseline?.effective_config,'KRM_G108_HUB_IDENTITY');
+     }else check(!baseline?.config_amendment&&!baseline?.effective_config,'KRM_G108_HUB_IDENTITY');
+     const amended=liveSkill516(root,b,KRM);
+     if(amended)b={...b,config:amended.config,config_identity_sha256:amended.identity};
     const rows=b?.config,launcher=manifest.files.find(r=>r.path===c.launcher_path);
     // A Hub-applied predecessor carries its eight Hub targets. Adoption keeps
     // those exact applied bytes; the contract must pin each as its own preimage.

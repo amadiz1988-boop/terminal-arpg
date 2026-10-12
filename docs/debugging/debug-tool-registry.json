@@ -22,6 +22,22 @@
       "limits": "Current affected tests cover actual-header bytes and synthetic original-attempt rejection without compiling or cleanup. Earlier seven contract/reference tests are retained. Read-only --inspect-postbuild verifies the exact original successful MSBuild attempt, eight pinned references, source/inputs/traces/artifacts and both tool identities; it writes no receipt. Only HUNT uses published --resume-postbuild for exact cleanup and receipt, then import. No new build, runtime, DB, deployment or Browser proof."
     },
     {
+      "id": "hunt-skill516-source-config-v1",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-skill516-config.mjs",
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Exact CR1 Git source and single-key byte equivalence",
+        "Finite seal effective config adoption and rollback preserving approved516",
+        "Original595 Native import provenance retained after tool checkpoint"
+      ],
+      "command": "node --test --test-name-pattern=\"skill516\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "test": "node --test --test-name-pattern=\"retained595 metadata\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "limits": "Exact skill516 source amendment for this FINALIZED predecessor and Native e783 APPLY only; offline tests and read-only proof do not grant Production or Browser PASS."
+    },
+    {
       "id": "g138-existing-build-import-v1",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",

@@ -7,7 +7,7 @@ import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRAB
 import { assertRecoveryLive,assertRuntime,projectNativeGeneration,completedNativeStageGeneration } from './krm-runtime-recovery.mjs';
 export {assertRuntime};
 import {nativeNotStarted} from './krm-successor10-recovery.mjs';
-
+import {sealedSkill516} from './krm-skill516-config.mjs';
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
@@ -354,7 +354,6 @@ export function assertNoLiveTransaction(root,self=null,closureOptions={}) {
     else check(!fs.existsSync(path.join(tx,'handoff.intent.json')),'KRM_COMPOSITE_FOREIGN_HANDOFF_INTENT:'+name);
   }
 }
-// Effective predecessor Web rows for any caller holding the sealed bundle.
 export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKrm) {
   const p=bundle.predecessor;
   const terminal=p.terminal?verifyReference(dir,p.terminal.final_receipt):null;
@@ -365,7 +364,8 @@ export function effectivePredecessor(bundle,dir,oldBundle,lease,KRM=historicalKr
   },terminal.config_amendment,oldBundle,lease,p.bundle_sha256):null;
   check(!terminal?.effective_config_identity||corrected&&sameHash(terminal.effective_config_identity,corrected.identity),
     'KRM_G108_HUB_EFFECTIVE_CONFIG');
-  const config=corrected?.config??oldBundle.config,config_identity_sha256=corrected?.identity??oldBundle.config_identity_sha256;
+  const amended=sealedSkill516(bundle,dir,oldBundle,KRM);
+  const config=amended?.config??corrected?.config??oldBundle.config,config_identity_sha256=amended?.identity??corrected?.identity??oldBundle.config_identity_sha256;
   const job=terminal?.web_amendment?verifyG108JobWebRecord(r=>predecessorEvidence(bundle,dir,r).value,
     terminal.web_amendment,oldBundle,lease):null;
   if(job)check(terminal.web_git_sha===G108_JOB_WEB.web_sha&&equal(terminal.effective_release,{...oldBundle.release,web_sha:G108_JOB_WEB.web_sha}),
@@ -386,8 +386,7 @@ export const phaseRows = (b,s) => s==='native'?b.native:s==='config'?b.config:
     (s!=='assets' || !b.asset_delta || b.asset_delta.added.some(x=>x.path===r.path)) &&
     !(b.config||[]).some(c=>c.path.toLowerCase()===r.path.toLowerCase())).concat(s==='web'?(b.removed_files||[]):[]);
 export const adoptedAssetRows = b => b.asset_delta?.adopted || b.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
-// Adoption requires the entire effective Web representation and its existing
-// receipt lineage. Overlay caller ownership is a distinct, unsupported contract.
+// Adoption preserves the complete effective Web representation and receipt lineage.
 export function unchangedWebMatches(b,effective) {
   if(!b.predecessor || b.asset_delta || effective.chain || effective.receipt_supported===false || b.release.web_sha!==effective.release?.web_sha ||
     !equal((b.config||[]).map(r=>r.path).sort(),(effective.config||[]).map(r=>r.path).sort()))return false;

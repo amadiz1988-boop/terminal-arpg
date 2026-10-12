@@ -132,6 +132,7 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
       ...(o.complete_manifest?{complete_manifest:sealedOverlay(o.complete_manifest)}:{}),
       ...(o.live_amendment?{live_amendment:o.live_amendment}:{})}))}:{}),
     ...(p.aborted_lineage?{aborted_lineage:p.aborted_lineage}:{})};
+   if(p.source_config_amendment)predecessor.source_config_amendment=p.source_config_amendment;
   const predecessor_evidence={schema_version:PREDECESSOR_OBJECTS_V2,objects:[...objects.values()],aliases:[...aliases.values()]};
   if(!archive)verifyPredecessorObjects({schema_version:BUNDLE_V2,predecessor,predecessor_evidence},output);
   return {predecessor,predecessor_evidence};

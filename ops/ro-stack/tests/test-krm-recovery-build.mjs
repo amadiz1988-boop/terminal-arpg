@@ -6,11 +6,20 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {RECOVERY_PROFILE,RECOVERY_PINS as P,RECOVERY_PATHS,recoveryProfile,assertRecoverySource,
   recoveryArgv,assertRecoveryBuild,assertRecoveryTrace,recoveryRef,recoveryCoverage,
-  assertRecoveryPdbHeader,assertRecoveryAttempt,RECOVERY_POSTBUILD} from '../krm-recovery-build.mjs';
+  assertRecoveryPdbHeader,assertRecoveryAttempt,RECOVERY_POSTBUILD,preserveRecoveryMetadata} from '../krm-recovery-build.mjs';
 import {G138_FINAL,G138_PINS,G138_CONFIG,g138Profile} from '../krm-g138-build.mjs';
 import {isScopedProfile,scopedProfile,scopedCoverage,assertScopedBaseline} from '../krm-scoped-native-build.mjs';
 import {krmNativeConfigPaths} from '../krm-release-identity.mjs';
 const copy=x=>structuredClone(x),H='a'.repeat(64);
+test('retained595 metadata verifies original Git bytes and rejects changed producer receipt or timestamp',()=>{
+  const root=process.cwd(),metadata={root,git_sha:'595be8115f4c10eed5547811730a06fd6c57983f',
+    module_sha256:'42a05da782df264076eb1c2038462ebe016cc4ae0d5b30239b8d6f9fbe0eb43a',created_at:'2026-10-12T03:55:10.769Z'},
+    map={sha256:'2cb0637e76dfba4564148b5e954e437670c10fef58412e4457502362609cf8b4'};
+  assert.deepEqual(preserveRecoveryMetadata(metadata,map,root),{git_sha:metadata.git_sha,module_sha256:metadata.module_sha256});
+  for(const key of ['root','git_sha','module_sha256','created_at']){const bad={...metadata,[key]:'wrong'};
+    assert.throws(()=>preserveRecoveryMetadata(bad,map,root),/METADATA_CHANGED/);}
+  assert.throws(()=>preserveRecoveryMetadata(metadata,{sha256:H},root),/METADATA_CHANGED/);
+});
 test('PDB magic accepts all intended bytes and rejects old 24-byte slice, truncation and corruption',()=>{
   const actual=Buffer.from('4D6963726F736F667420432F432B2B204D534620372E30300D0A1A4453000000','hex');
   assert.equal(Buffer.byteLength('Microsoft C/C++ MSF 7.00\r\n'),26);

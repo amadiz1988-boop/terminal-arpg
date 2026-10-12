@@ -171,15 +171,24 @@ export function recoveryCoverage(b){need(b.native_build?.profile===RECOVERY_PROF
   b.tests_run.at(-1).source_sha===P.source&&b.tests_run.at(-1).receipt.sha256===P.test&&
   b.native_rebuilt===false&&b.binaries_copied===false&&b.tests_executed_by_importer===false&&b.production_touched===false&&
   b.artifact_source_identities?.map===P.source&&b.original_build?.map_source_sha===P.source,'COVERAGE');return true;}
+export function preserveRecoveryMetadata(metadata,mapBuild,root){
+  const verifier={git_sha:'595be8115f4c10eed5547811730a06fd6c57983f',
+    module_sha256:'42a05da782df264076eb1c2038462ebe016cc4ae0d5b30239b8d6f9fbe0eb43a'};
+  need(eq(metadata,{root, ...verifier,created_at:'2026-10-12T03:55:10.769Z'})&&
+    mapBuild.sha256==='2cb0637e76dfba4564148b5e954e437670c10fef58412e4457502362609cf8b4','METADATA_CHANGED');
+  git(root,'merge-base','--is-ancestor',verifier.git_sha,'HEAD');
+  const bytes=execFileSync('git',['-C',root,'show',verifier.git_sha+':ops/ro-stack/krm-recovery-build.mjs'],{windowsHide:true});
+  need(hash(Buffer.from(bytes.toString().replace(/\r?\n/g,'\r\n')))===verifier.module_sha256,'METADATA_SOURCE');return verifier;
+}
 export function importRecoveryBuild(i,inputFile,inputHash,{owner,sha,metadata=null}){
   keys(i,['schema_version','owner_task_id','contract','roots','evidence']);const p=recoveryProfile(i.contract);
   need(i.schema_version==='krm-scoped-native-build-input-v1'&&owner===P.owner&&i.owner_task_id===owner&&sha===P.source,'OWNER');
   keys(i.evidence,Object.keys(p.evidence));for(const [k,r]of Object.entries(i.evidence))need(r.sha256===p.evidence[k],'PROFILE_BINDING');
   const {map_build,...evidence}=i.evidence,job={schema_version:'hunt-recovery-map-job-v1',owner_task_id:owner,roots:i.roots,evidence},ctx=context(job);
+  if(metadata)ctx.tooling=preserveRecoveryMetadata(metadata,map_build,i.roots.metadata);
   const b=json(recoveryRef(map_build));verifyRecoveryBuild(b,job,ctx);
-  const producer={root:i.roots.metadata,git_sha:git(i.roots.metadata,'rev-parse','HEAD'),
+  const producer=metadata||{root:i.roots.metadata,git_sha:git(i.roots.metadata,'rev-parse','HEAD'),
     module_sha256:hash(fs.readFileSync(fileURLToPath(import.meta.url))),created_at:metadata?.created_at||new Date().toISOString()};
-  need(!metadata||eq(metadata,producer),'METADATA_CHANGED');
   const converted=b.artifacts.map(r=>({path:path.basename(r.path),source_file:r.path,sha256:r.sha256,size:r.bytes})),base=ctx.baseline;
   const result={schema_version:'native-build-v1',evidence_kind:'ACCEPTED_EXISTING_BUILD_REFERENCES_V1',
     receipt_status:'READY_FOR_SEAL_NOT_ADMITTED',owner_task_id:owner,native_git_sha:sha,canonical_repository:G138_PINS.repository,
