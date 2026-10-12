@@ -1,3 +1,12 @@
+## 2026-10-13 07:22:07 +08:00 | START | G8L-169 f12 正式部署
+
+- 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；中控授權純修 bug 正式部署。卡片合併 PR 後顯示 Done，已依本輪指令改回 In Progress，只有正式機全驗收通過才可標 Done。G8L-166、G8L-168不寫新工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。沿用原工作樹，已 fetch、merge origin/main 後普通 push，HEAD/main/task remote=0a02c454777e327eee96936ac5be877926eee29d；PR #26 真實 merged SHA 相符，工作樹 clean。原 authority parent=ac6c9d0ceadcb36f0f8a71e2094d3c200e7549fc；無 rebase、force push 或新 worktree。
+- 範圍卡：問題等級=證明保證；依 G8L-169_HP60_METADATA_CAPACITY.md 已合併指令，真實 capacity guard → producer → pin/bind/binding-check → archivePlanOnly/當批 seal capacity guard → materialize → authority prepare/publish → precheck/admit/seal → 沿用 lease 90a7785d-c967-40e0-963e-249b3ec2a6b9、fence40→41 Native208 apply/health → TEST_PLAYER desktop/mobile HP60 含補給往返及效能 → 真實 hash-bound acceptance/finalize，核對 PROMOTED/FINALIZED、lease RELEASED、drift CLOSED；全過後才 Web6b189292 WEB_ONLY，保留原 private assets 並排除 G8L-158，走完整正式鏈與 a–g desktop/mobile/效能驗收。
+- 實測前提：既有量測6931520 metadata bytes，新 plan extraBytes8716288；本輪重新計算實際 plan/seed/result digest 並執行真實 guard，不重用旧 PASS。KRM_TIMING_SUMMARY=1，每步 caller及工具耗時保存；當批 producer/封包/acceptance/deploy id 尚未生成，不預填 digest 或 PASS。原 f11、f12a attempt保留不覆寫。
+- 最小解與停止線：重用原工具及驗收流程，任一前置或驗收失敗立即停止，回報 actual 數值；不回滾、不改工具後重試。若需要工具修正，另開 PR 到 main 並停在 PR、不自行合併。Server Control Center 只 Health check；禁止手改 state/lease/journal/receipt、hack lease、手動重啟、改 config.toml 或碰主專案 dirty 工作。預估 tracked 修改僅 CONTROL_LOG，當批證據與報告另存，不新增玩法、數值或 UI。
+- 交付：UTF-8 %TEMP%/gb-f12-r.txt，含每步 PASS/BLOCK/耗時、deploy id、SHA、驗收與 API p50/p95/FPS/long task/記憶體、總耗時對舊39分鐘、最慢步驟、待決策及實際 model/effort。START/DONE 去重只插最上方，control-log commit僅 CONTROL_LOG.md、UTF-8 commit -F，普通 push，同段全文貼 G8L-169。
+
 ## 2026-10-13 07:18:21 +08:00 | MERGE START | G8L-169 PR #26
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/26 (head 897c5ca51340f68ac76d90e0f2cbf6195da6172d)
