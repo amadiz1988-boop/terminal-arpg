@@ -1,3 +1,13 @@
+## 2026-10-12 18:22:54 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-156
+- 做了什麼：完成 B01 的核准整合並開 PR #4。80457695 核心規則逐字留在 AGENTS.md，CONTROL_LOG 九條通用回報規則完整加入主檔；保留 main 權威與發布條款、Single Runtime，分拆索引及條款異動清單已提交。主檔 396 行，部署規則 260 行。
+- 動到的分支和 commit SHA：feat/G8L-156-mainline-batch-1，e074c3088e3e5fd2b9bdd636712c663f6009c445；control-log 接續開始紀錄 0fd629b0ff3a72b91412e7163ac36c5b9a8b0b48。PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/4 。
+- 推送結果：任務分支已推 origin 並核對完整 SHA，本機與 origin 差異 0/0；PR 指向 main，open、未合併。任務來源沒有未推送提交。
+- 有沒有部署：沒有；ops/ro-stack/ 相對 main 零差異，未刪主線檔案，未切換共享工作樹，未新增 worktree。
+- 測試結果：既有結構預算測試 10/10；核心規則、CONTROL_LOG、main 權威、Single Runtime、連結與範圍共 9 項核對通過；524 個受預算管制的程式檔 Git blob 行數核對通過；實際 pre-commit hook、暫存預算及 diff --check 通過。R4_WARN 來自稀疏驗證目錄，不代表 canonical dirty 數量。全產品、Browser 及 Production 驗收未執行。
+- 下一步打算做什麼：交使用者審閱 PR 與 docs/project-control/decision-log/2026-10-12-g8l-156-b01-rule-changes.md；Linear 已設 In Review，保留任務分支，不自行合併或續做其他批次。
+- 需要使用者決定的事：PR 審閱。新制 G8L 任務分支已核實 3 條（154、155、156）；舊分支活動狀態未全面盤點。暫存 candidate 目錄及 candidate.index 清理被自動安全審查以 blocked by policy 拒絕，未提供細項理由，保留不繞過；位置 C:/Users/Administrator/.codex/visualizations/2026/10/12/01a12f8f-ebf3-7391-943f-807f972c6bf4/，owner G8L-156，僅來源驗證副本與獨立索引，未推 Git。
+
 ## 2026-10-12 18:18:09 | 開始
 - Linear 任務：G8L-154
 - 做了什麼：處理 PR #3 五項核對意見；容量上限來源先分析提案，apply 完整重驗、快取不可變回傳、八個原始 blob 比對及失敗計時各自處理。
