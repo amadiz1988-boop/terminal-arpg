@@ -66,8 +66,10 @@ export function existingCommandsForStep(step, context = {}) {
         { action: EXISTING_ACTION.DIALOG_CLOSE, payload: {} },
       ] };
     case 'START_FARM':
+      // MOB_SELECTION_REMOVED: the Web emits a map-only start_farm payload; no
+      // mobId is generated or forwarded. AUTO_FARM chooses the monster.
       return { commands: [{ action: EXISTING_ACTION.START_FARM, payload: {
-        targetMap: step.targetMap, mobId: step.mobId,
+        targetMap: step.targetMap,
         lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true } }] };
     case 'VERIFY_SAVEPOINT':
     case 'VERIFY_SERVICE_ARRIVAL':
