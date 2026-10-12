@@ -1550,10 +1550,10 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
   return {eligible:true,transaction_id:transactionId,lease_id:leaseId,...fence(ctx),...(boot?{hunt_boot:{...boot.authorization,deadline_ms:boot.deadline_ms}}:{}),
     ...((isG108Recovery(ctx)||isHuntNativeRecovery(ctx))&&nativeAction==='stop'?{g108_original_runtime:intent.expected.runtime}:{})};
 }
-
 async function main(validationProfile) {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true'};
+  if(['hp60-authority-pin','hp60-authority-bind','hp60-authority-prepare','hp60-authority-publish'].includes(args.action))return (await import('./krm-hp60-authority-publication.mjs')).hp60AuthorityAction(args);
   if(args.action==='v2-materialize'){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const binding=loadKrmSealBinding({contractFile:args['seal-contract'],contractSha256:args['seal-contract-sha256'],

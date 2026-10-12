@@ -10,7 +10,7 @@ import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor
 import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 import {HUNT_NATIVE_RECOVERY,HUNT_BOOT_RECOVERY,HUNT_POSTCOPY_RECOVERY,HUNT_RUNNING_RECOVERY} from './krm-executor-contract.mjs';
 import {CF970,CF970_SCHEMA,validateCF970Continuation} from './krm-hunt-cf970-continuation.mjs';
-import {toolingRefForRelease,assertHp60Release} from './krm-hp60-successor.mjs';
+import {toolingRefForRelease,assertHp60Release,hp60ToolingAuthority} from './krm-hp60-successor.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -739,7 +739,7 @@ export function validateG114F34RecoveryAuthority(d,authority,facts,action){
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G114_F34_FAILURE');return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){
-  assertHp60Release(d);
+  assertHp60Release(d);authority=hp60ToolingAuthority(d,authority);
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===toolingRefForRelease(d)&&

@@ -17,6 +17,20 @@
   ],
   "tools": [
     {
+      "id": "g8l166-krm-main-exact-admission",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-hp60-authority-publication.mjs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "covers": [
+        "Fixed HP60 named main pin, real computed digest and immutable historical authority",
+        "Original build/inventory/lease binding reinspection after reviewed main SHA changes",
+        "Isolated real Git fast-forward publication, stale-parent rejection and no force push"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-hp60-authority-publication.mjs ops/ro-stack/tests/test-krm-hp60-binding.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-hp60-authority-publication.mjs",
+      "limits": "SOURCE_AND_ISOLATED_FIXTURE only. No real authority publication, Production admission, lease transfer or Browser acceptance. Real prepare/publish revalidate the actual sealed bundle and live owner/lease/fence before normal Git publication."
+    },
+    {
       "id": "g8l166-krm-native-contract-port",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g8l166-native-contract.mjs",
