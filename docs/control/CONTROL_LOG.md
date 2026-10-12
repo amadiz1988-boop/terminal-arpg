@@ -1,3 +1,12 @@
+## 2026-10-13 00:19:54 +08:00 | START | G8L-166 KRM 契約內容移植
+
+- 任務：中控授權工具續作，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，停在一個 PR，不接觸正式機。
+- 分支：沿用 https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已先 git fetch；最新 origin/main 33647b66280087652c093470e0e90d1f134273dd 已包含於分支 HEAD d30ac7353abcefda75c407585ad06e670e3b591f，無須新增 merge；已 push 並確認 Everything up-to-date。
+- 來源：56ba8214de58dd246f2a3d32bb91408fd9ae148e 的必要 KRM 契約，以內容移植進現有分支，保留 main 的 HP60 profile 與 collector 修正，不嫁接或合併舊 tooling 分支歷史。
+- 範圍：native runtime snapshot 的 host_boot／services／ports／job／launcher／lifecycle lock／dashboard-db counts、CI824_KRM_GOVERNED_SUCCESSOR_V1 lease 驗證、APPLIED fence40→NATIVE_SUCCESSOR fence41 與 Native 208b9d6a exact binding，正式 tooling 採 main reviewed exact SHA。
+- 驗收：新增正反向回歸測試，npm test、KRM 測試、structure-budget 全過，push 並開單一 PR 到 main。hash／owner／lease／fence／rollback／exact-digest 檢查保留。
+- 邊界：不部署、不讀寫正式 runtime／lease／state／journal、不改 config.toml、不碰主資料夾；不 rebase、不 force push、不開其他任務分支。CONTROL_LOG 只在最上方新增，該 commit 只改 CONTROL_LOG.md；本段全文貼 G8L-166。
+
 ## 2026-10-13 00:20:04 +08:00 | START | G8L-167 CONTROL_LOG model／effort 紀錄
 
 - 工作：在 AGENTS.md「AI 分工與派工規則」加入 START 實際 model／effort 紀錄要求與 Opus 5.5、gpt-6-astra 推理上限提醒，保留其餘內容。
