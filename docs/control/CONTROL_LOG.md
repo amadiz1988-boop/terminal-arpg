@@ -1,3 +1,15 @@
+## 2026-10-13 00:54:20 +08:00 | DONE | G8L-166 KRM 契約內容移植
+
+- 任務：G8L-166 工具續作完成，model=gpt-6.1-sol effort=xhigh（本 session turn_context 已核實）。本輪只使用 G8L-166，不在 G8L-162／G8L-117 留新工作，不改 Linear 狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。START 前先 fetch／push；後續最新 main c8239ffb87eada99449341619f54a095a3e0e7cf 已用 merge ce68b6b5dc4737cafbb3c9fe6829fec6cfa70e31 納入並 push，沒有 rebase／force push。本任務工作分支 1 條；全案活躍數 UNKNOWN。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/23 ，base=main、OPEN、mergeable=true。Head d8db051f73976a958ce3c630e7e6fe71612c7ac0 已 push；本輪停在 PR，等待中控 review／merge。
+- 內容：由 56ba8214de58dd246f2a3d32bb91408fd9ae148e 移植 Native Get-Snapshot 完整欄位、CI824 lease 分流、普通 start ownership proof，及 job-breakaway-launch／krm-session-runner／krm-dashboard-phase／dashboard-caller-job 直接依賴；沒有合併或嫁接舊 tooling 歷史。phase 可執行 token／字串完整保留，798 行，預算未放寬。main 的 HP60 profile／receipt import／collector 修正保留。
+- 安全契約：固定 APPLIED rev12／fence40／既有 lease 90a7785d → Native successor fence41，Native=208b9d6a707b12015e4f155e7a628b782a25b94b。此 exact scope 採 refs/heads/main 的 reviewed exact tooling SHA；clean HEAD、remote SHA、fingerprint、owner、lease、fence、rollback、hash、exact-digest admission 仍然強制。增加 caller helper fingerprint，沒有移除任何必需 hash。
+- 測試：npm test 133/133；KRM 176/176、0 skip，含原始 Native build import 重驗；其中 HP60 binding 31 項、Native contract 入口 17 項（含實際 PS function AST 隔離檢查 38 項）。來源 helper SHA／phase token／snapshot token 比對 PASS。structure-budget PASS、budget 自測 10/10、容量 preflight PASS；本任務 registry projection／final debug digest PASS。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/chore/G8L-166-hp60-native-web-release/docs/project-control/G8L-166_KRM_CONTRACT_PORT.md 。記錄移植來源、契約欄位、安全理由、測試界限、review 處置及未推送項目。合併後需以實際 reviewed main merge SHA 重算 fingerprint／release digest，依既有流程登記 exact admission；本輪沒有發布 authority。
+- 邊界：正式機、lease／state／journal、lifecycle、部署與 Browser 都未操作；config.toml、主資料夾沒有修改。正式驗收 NOT_RUN，不宣稱部署完成。本輪 CONTROL_LOG commit 僅改 CONTROL_LOG.md，在最上方新增本段，舊條目不動；本段全文原樣貼 G8L-166。
+- 未推送：本機測試證據保留 .local；首次測試留下 scripts/__pycache__/ 一個 pyc 與 timing-persistence-test-SiQAvK/ 三個 fixture JSON，排除提交。工具政策拒絕精確清理指令，沒有提供更細原因，未繞過；已補後續 fixture 清理及 Python 不寫 bytecode。
+
 ## 2026-10-13 00:33:28 +08:00 | MERGE START G8L-167
 - 中控（Grok Bot）審查後合併 terminal-arpg #22（https://github.com/amadiz1988-boop/terminal-arpg/pull/22，7f57a721）：AGENTS.md 加一句，START 須寫實際 model／effort，Opus 5.5 與 gpt-6-astra 上限 medium。純文件，不部署。
 
