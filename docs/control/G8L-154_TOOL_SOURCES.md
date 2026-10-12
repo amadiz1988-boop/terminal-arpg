@@ -793,3 +793,8 @@ S 副本：`C:/Users/Administrator/.codex/worktrees/struct-w1-bounded-release-ba
 - `ops/ro-stack/krm-v2-authority.mjs`
 - `ops/ro-stack/krm-web-only-admission.mjs`
 - `ops/ro-stack/web-runtime-source-policy.mjs`
+
+## 第三段第 2 項：封存 v1
+
+2026-10-12：seal-once.mjs 與 bind-finite-limits.mjs 原樣移至 ops/ro-stack/deployment-wrappers/web742-skill516/archive/；現行入口保留 v2。上文原始收錄路徑與相容性表是歷史紀錄。
+任務分支 git grep 的檔名引用僅在本文件，未找到程式呼叫 v1；此結論不涵蓋外部排程或其他歷史 worktree。原 Q 目錄不變。兩檔 node --check 通過，移前移後 Git blob 相同。封存檔只供查閱，搬移後相對 D/R 路徑不得作為執行入口。
