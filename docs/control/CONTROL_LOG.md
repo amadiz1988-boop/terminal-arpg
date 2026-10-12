@@ -1,3 +1,15 @@
+## 2026-10-13 07:15:16 +08:00 | PR READY | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
+
+- 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；本輪READY_FOR_PR_REVIEW_ONLY，Linear卡片讀回維持In Progress，不標Done。G8L-166、G8L-168沒有新增工作留言或狀態操作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已fetch、merge origin/main後普通push，head=897c5ca51340f68ac76d90e0f2cbf6195da6172d，base main736fe5dbfe84d4366155f0604afd77df76e7bd95；工作樹clean。本輪6檔+386/-5，沿原工作樹，沒有新分支/worktree、rebase或force push；主專案dirty工作及config.toml未動。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/26 ，GitHub讀回state=open、draft=false、merged=false、mergeable=true/clean、exact head一致；停在PR，不合併。
+- 量測：同一原seed SHA256 4C5CA7F552D50B71F40E9B50686C4E742C4930E9C2C89A1F58325AB491C59B0A，唯讀assembly七份metadata6931504bytes，新計畫路徑6931520bytes。組成：native-build-input417612、manifest3877254、native-build11600、contract396544、release2224732、seal-inputs1036、evidence2726/新2742bytes；兩次6964.6864/6914.5139ms。原clean main facts於抽函式前保存，僅用於尺寸重播；未以dirty工具做正式准入。兩輸出目錄皆空，f11六份attempt hash全未變，沒有偽造seal inputs或digest。
+- 容量：ops/ro-stack/plans/G8L-169-hp60-producer-capacity-plan.json，實際plan SHA256 1737961B526E8AFAF11777D596D61E3E3890DECAEED00389872E3D208365F7FB；extraBytes8716288，按6931504加25%並向上取整64KiB，新路徑仍餘1784768bytes；finallyCleanup/maxAttempts/build-cleanup/preserve欄位齊備。真實guard PASS exit0、errors/warnings=[]、projected8716288、remaining323599589376bytes，41.0004ms；guard SHA256 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B不變。raw result保留，plan_sha256由真實plan bytes計算，不能代替seal容量或正式權限。
+- 工具與測試：只抽出共用唯讀assembler/來源重驗，budget拒絕增加required_bytes及budget_bytes；原hash/owner/lease/fence/rollback/exact-digest及寫入前後檢查保留，無新正式CLI action。改前登記工具79/79，最終npm133/133（8files、10033.0807ms）、全部KRM238/238（11files、0skip、5075.934ms）、structure-budget/staged/hook/diff-check PASS；agents399/codeFiles792/registered24/violations0。source debug投影與最終digest PASS 812b6779b6cf6bcb。diff review發現中間抽函式漏傳output，已FIX_MINIMAL補回並重跑；中間版本未作正式producer。
+- 報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/897c5ca51340f68ac76d90e0f2cbf6195da6172d/docs/project-control/G8L-169_HP60_METADATA_CAPACITY.md 。UTF-8 C:/Users/Administrator/AppData/Local/Temp/gb-f12a-r.txt已寫入讀回，含逐檔bytes/plan/hash/guard/PR/head/tests、合併後producer→pin→bind→check→archive capacity→materialize→prepare/publish→precheck/admit/seal→原lease/fence41 apply→health→真實acceptance→finalize及固定Web CLI；未來容量及live/Web證據尚未生成，缺任一即停止，不預填未來digest或PASS。
+- 邊界／下一步：本輪正式producer/authority publication/lease handoff/Native/Web部署/health/Browser/效能全部NOT_RUN；只有前代control/payload/import evidence唯讀，Production寫入NONE。由中控審查PR及決定合併，之後另派部署，重新使用actual main/fingerprint/free-space。沒有新玩法/數值/UI/資料保存事項需人類決策；本任務工作分支1條，另用control-log，全案活躍數未確認，無未推送tracked變更，本機私有證據保留不提交。
+- CONTROL_LOG：本段去重只插最上方，保留既有bytes；commit僅CONTROL_LOG.md、UTF-8 commit -F、普通push後同段全文貼G8L-169，不改卡片狀態。START commit815283d81347a70fac973c4bbad3620e25efe130、Linear留言62238d22-10b3-4354-8afe-5607d57d806d。
+
 ## 2026-10-13 06:56:00 +08:00 | START | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh，中控授權技術決策。卡片已核對 In Progress，本輪維持狀態；G8L-166、G8L-168不新增工作。
