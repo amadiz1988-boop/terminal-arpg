@@ -603,3 +603,13 @@
 - 測試結果：尚未執行；先核對 UTF-8 編碼與精確修改範圍，再跑 structure-budget。
 - 下一步打算做什麼：START 推送後同步 Linear，fetch origin，建立指定 worktree，修改指定句子、驗證、commit、push 並開 PR 到 main。
 - 需要使用者決定的事：無；本任務止於 PR 交付，其他內容與 config.toml 維持原狀，主資料夾內容不修改。
+
+## 2026-10-12 21:09:11 +08:00 | DONE | W2-1
+- Linear 任務：G8L-24
+- 做了什麼：完成服務還原的精確身分重查、逾時服務頁隔離與明確重試，保留原 commandId、receipt/readback。實際首頁 fixture 已先重現失敗再通過；商人、精煉、卡普拉 UI 均未修改。
+- 動到的分支和 commit SHA：fix/G8L-24-service-restore-timing，e5deadf0502bd3fdee76f0becf524e8fb984d0c6；control-log START b7a4c5951d3620bb0abe7ac09ec4d541e24b7d6a。本筆 DONE 接續單獨提交。
+- 推送結果：產品分支推送成功，遠端 SHA 相同，工作樹乾淨；PR #16 https://github.com/amadiz1988-boop/terminal-arpg/pull/16 已開到 main，GitHub mergeable=true；本筆日誌推送接續執行。
+- 有沒有部署：沒有；未連正式機、正式資料庫、未改 config.toml、未合併 main。
+- 測試結果：npm test 104/104、structure-budget PASS 及其 10/10、還原與 receipt/readback 29/29、實際首頁桌機與手機 22 步 PASS、任務 debug fragment --final PASS。既有 service-entry-web 1 項舊 UI pin 與 admission 16 項缺少 httpErrorStatus 的失敗已記錄，未新增失敗。
+- 下一步打算做什麼：交中控審 PR、處理既有測試基線、整合部署後以 TEST_PLAYER 驗收正式桌機與手機首頁。SOURCE/ISOLATED_BROWSER 完成；正式 LIVE_ACCEPTANCE=NOT_RUN。任務分支未推送內容為 0；本機證據與 dependency junction 留在 Git 外。已確認開啟 PR 的分支 3 條，全專案未開 PR 的進行中分支數未確認。
+- 需要使用者決定的事：無；Linear 卡片狀態保持不變。
