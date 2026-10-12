@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CR_SUPPLY_TARGETS, createCrSupplyConfigTestTransport, createCrSupplyConfigTestRoute,
+  createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
+import { defaultCanonicalConfig, clone, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
+const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+process.on('uncaughtException', error => {
+  console.error(JSON.stringify({ result: 'FAIL', layer: 'SOURCE_SYNTHETIC', error: String(error.message).slice(0, 400) }));
+  process.exit(1);
+});
+setTimeout(() => { throw Error('source test timeout'); }, 15000).unref();
+let checks = 0;
+const eq = (a, b) => { assert.deepEqual(a, b); checks++; };
+function fixture(role = 'CR1', overrides = {}) {
+  const target = CR_SUPPLY_TARGETS[role];
+  const state = { config: defaultCanonicalConfig(7), receipt: null, saves: 0,
+    revision: 20, pending: false, wrongPolicy: false, wrongChar: false, fresh: true, writes: [] };
+  state.policy = nativeSupplyPolicy(state.config);
+  const commands = new Map(), locks = new Map();
+  const deps = { locks, readIdentity: async () => ({ ...target, charId: target.characterId }),
+    readConfig: async () => ({ config: clone(state.config), execution: { editable: true } }),
+    readNative: async () => ({ controller: { charId: target.characterId, controller: 'SERVER_AGENT',
+      revision: state.revision, liveStatus: { fresh: state.fresh, resident: true, revision: state.revision } },
+      ownership: { charId: target.characterId, accountId: target.accountId,
+        targetRules: { supplyPolicy: state.wrongPolicy ? {} : state.policy } } }),
+    readCommand: async (_account, id) => clone(commands.get(id)),
+    store: { read: async () => clone(state.receipt), write: async (_t, value) => {
+      state.receipt = clone(value); state.writes.push(clone(value)); } },
+    saveConfig: async (account, body) => {
+      eq(account, { accountId: target.accountId, characterId: target.characterId });
+      eq(state.receipt.phase, state.receipt.restore ? 'RESTORING' : 'PREPARING');
+      assert.ok(state.receipt.originalSupply); checks++;
+      eq(body.expectedRevision, state.config.revision);
+      eq(validateCanonicalConfig(body.config), []);
+      state.saves++;
+      state.config = { ...clone(body.config), revision: state.config.revision + 1 };
+      const command = { commandId: randomUUID(), charId: state.wrongChar ? 1 : target.characterId,
+        action: 'configure_supply_policy', status: state.rejected ? 'REJECTED' : state.pending ? 'ACCEPTED' : 'CONFIRMED',
+        resultingRevision: ++state.revision };
+      commands.set(command.commandId, command);
+      if (!state.pending) state.policy = nativeSupplyPolicy(state.config);
+      return { config: clone(state.config), execution: { command } };
+    }, ...overrides };
+  const service = createCrSupplyConfigTestTransport(deps);
+  const call = (body, extra = {}) => service.request({ method: 'POST', body, adminContext: admin, ...extra });
+  const prepare = (extra = {}) => ({ role, operation: 'PREPARE', requestId: randomUUID(),
+    expectedRevision: state.config.revision, settings: { potionBelow: 50, buy: { 501: 200 } }, ...extra });
+  const restore = () => ({ role, operation: 'RESTORE', requestId: randomUUID(),
+    snapshotId: state.receipt.snapshotId, expectedRevision: state.config.revision });
+  const get = () => service.request({ method: 'GET', body: { role }, adminContext: admin });
+  return { state, deps, commands, locks, call, prepare, restore, get };
+}
+for (const role of ['CR1', 'CR2']) {
+  const f = fixture(role), original = clone(f.state.config), body = f.prepare();
+  eq((await f.call(body)).status, 200);
+  eq(f.state.receipt.phase, 'PREPARED');
+  eq(f.state.receipt.prepare.actorAdminId, admin.actorAdminId);
+  eq(f.state.config.combat, original.combat);
+  eq(f.state.receipt.originalSupply, original.supply);
+  eq(nativeSupplyPolicy(f.state.config).buyRules.find(row => row.itemId === 501),
+    { itemId: 501, minAmount: 50, maxAmount: 200 });
+  eq((await f.call(body)).status, 200); eq(f.state.saves, 1);
+  eq((await f.call({ ...body, settings: { potionBelow: 60, buy: { 501: 200 } } })).status, 409);
+  // Concurrent unrelated settings survive supply-only restoration.
+  f.state.config.combat.attack.useWeapon = false; f.state.config.revision++;
+  const restore = f.restore(); eq((await f.call(restore)).status, 200);
+  eq(f.state.config.supply, original.supply); eq(f.state.config.combat.attack.useWeapon, false);
+  eq(f.state.receipt.phase, 'RESTORED'); eq((await f.call(restore)).status, 200);
+  eq((await f.call(body)).status, 409);
+  eq((await f.call(f.prepare())).status, 200);
+}
+const denied = fixture();
+for (const context of [null, {}, { ...admin, supportSessionId: randomUUID() }, { ...admin, authMethod: 'PLAYER' }])
+  eq((await denied.call(denied.prepare(), { adminContext: context })).status, 403);
+eq((await denied.call(denied.prepare(), { supportSession: true })).status, 403);
+eq((await denied.call(denied.prepare(), { originAllowed: false })).status, 403);
+eq((await denied.call(denied.prepare(), { method: 'DELETE' })).status, 405);
+for (const role of ['TEST_PLAYER', 'CR3', '__proto__', 'constructor'])
+  eq((await denied.call(denied.prepare({ role }))).status, 403);
+eq((await denied.call(denied.prepare({ accountId: 2000102 }))).status, 422);
+eq((await denied.call(denied.prepare({ expectedRevision: 6 }))).status, 409);
+for (const settings of [{ potionBelow: 0, buy: { 501: 200 } }, { potionBelow: 101, buy: { 501: 200 } },
+  { potionBelow: 50, buy: { 501: 49 } }, { potionBelow: 50, buy: { 501: 501 } },
+  { potionBelow: 50, buy: { 512: 100 } }, { potionBelow: 50, buy: {} },
+  { potionBelow: 50, buy: { 501: 200 }, weight: 80 }])
+  eq((await denied.call(denied.prepare({ settings }))).status, 422);
+eq(denied.state.saves, 0); eq(denied.state.receipt, null);
+eq((await fixture('CR1', { readIdentity: async () => ({ accountId: 2000102, charId: 150069, name: 'changed' }) })
+  .call(denied.prepare())).status, 403);
+const busy = fixture(); busy.locks.set(150069, 'other'); eq((await busy.call(busy.prepare())).status, 409);
+const stale = fixture(); stale.state.fresh = false; eq((await stale.call(stale.prepare())).status, 409);
+const pending = fixture(); pending.state.pending = true;
+eq((await pending.call(pending.prepare())).status, 202);
+eq((await pending.call(pending.restore())).status, 409);
+pending.state.pending = false;
+for (const command of pending.commands.values()) command.status = 'CONFIRMED';
+pending.state.policy = nativeSupplyPolicy(pending.state.config);
+eq((await pending.get()).body.receipt.phase, 'PREPARED');
+pending.state.pending = true; const restorePending = pending.restore();
+eq((await pending.call(restorePending)).status, 202);
+eq((await pending.call(pending.restore())).status, 409);
+pending.state.pending = false;
+for (const command of pending.commands.values()) command.status = 'CONFIRMED';
+pending.state.policy = nativeSupplyPolicy(pending.state.config);
+eq((await pending.get()).body.receipt.phase, 'RESTORED');
+eq((await pending.call(pending.prepare())).status, 200);
+for (const property of ['wrongPolicy', 'wrongChar', 'rejected']) {
+  const f = fixture(); f.state[property] = true; eq((await f.call(f.prepare())).status, 409);
+  assert.ok(f.state.receipt.originalSupply); checks++;
+}
+const noCommand = fixture('CR1', { saveConfig: async (_a, body) => ({ config: body.config, execution: { reason: 'NATIVE_UNAVAILABLE' } }) });
+eq((await noCommand.call(noCommand.prepare())).status, 503);
+const drift = fixture(); await drift.call(drift.prepare());
+drift.state.config.supply.weightTriggerPercent = 88;
+eq((await drift.call(drift.restore())).status, 409); eq(drift.state.saves, 1);
+const auditFail = fixture('CR1', { store: { read: async () => null, write: async () => { throw Error('disk unavailable'); } } });
+eq((await auditFail.call(auditFail.prepare())).status, 503); eq(auditFail.state.saves, 0);
+const saveFail = fixture('CR1', { saveConfig: async () => { throw Object.assign(Error('conflict'), { statusCode: 409 }); } });
+eq((await saveFail.call(saveFail.prepare())).status, 409); assert.ok(saveFail.state.receipt.originalSupply); checks++;
+// Durable bounded snapshot survives module/transport recreation.
+const temp = await mkdtemp(join(tmpdir(), 'g106-cr-supply-'));
+try {
+  const f = fixture(); const deps = { ...f.deps, store: undefined, instancesRoot: temp };
+  // The mock also checks the durable snapshot exists before saving config.
+  deps.saveConfig = async (account, body) => {
+    f.state.receipt = JSON.parse(await readFile(join(temp, 'player_2000102/config/character_150069.json.cr-supply-test.json')));
+    return f.deps.saveConfig(account, body);
+  };
+  const durable = createCrSupplyConfigTestTransport(deps);
+  eq((await durable.request({ method: 'POST', body: f.prepare(), adminContext: admin })).status, 200);
+  const restarted = createCrSupplyConfigTestTransport(deps);
+  const snapshot = await restarted.request({ method: 'GET', body: { role: 'CR1' }, adminContext: admin });
+  eq(snapshot.body.receipt.phase, 'PREPARED');
+} finally { await rm(temp, { recursive: true, force: true }); }
+// Exercise the actual route with server-resolved Admin authority, never a player session.
+const ctx = createAdminTestFixtureContext({ adminActorFromRequest: r => r.actor,
+  loopbackRequest: r => r.local, isAdminSurfaceHost: r => r.headers.host === 'admin.g8land.com' });
+const routed = fixture(), output = [], route = createCrSupplyConfigTestRoute({ ...routed.deps,
+  resolveAdminContext: ctx, requestBody: async r => r.body,
+  json: (_response, status, body) => output.push({ status, body }) });
+const url = new URL('https://admin.g8land.com/api/admin/test-fixture/cr-supply-config?role=CR1');
+await route(url, { method: 'GET', headers: { host: 'play.g8land.com' }, actor: 'forged', local: true }, {});
+eq(output.pop().status, 403);
+await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, body: routed.prepare() }, {});
+eq(output.pop().status, 200);
+const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const invocation = source.indexOf('if (await handleCrSupplyConfigTest(url, request, response)) return');
+for (const guard of ["supportRequestContext && url.pathname.startsWith('/api/admin/')", '!mutationOriginAllowed(request)']) {
+  const position = source.indexOf(guard);
+  assert.ok(position >= 0 && invocation > position); checks++;
+}
+console.log(JSON.stringify({ result: 'PASS', layer: 'SOURCE_SYNTHETIC', checks,
+  liveNative: 'NOT_RUN', browser: 'NOT_RUN', actorMutation: false }));

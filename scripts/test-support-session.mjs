@@ -90,8 +90,10 @@ assert.match(dashboard, /supportRequestContext \?\?= supportContextFromAccount\(
 assert.doesNotMatch(dashboard, /supportRequestContext\s*=\s*await supportSessionFromRequest\(request\)/);
 assert.equal((dashboard.match(/await supportSessionFromRequest\(request\)/g) ?? []).length, 1);
 assert.match(dashboard, /effectiveAccountId:\s*context\.accountId,[\s\S]*effectiveCharId:\s*context\.characterId,[\s\S]*eventType:\s*'SUPPORT_SESSION_EXPIRED'/);
-assert.match(dashboard, /if \(account\.supportSessionId\) await recordSupportUsed/);
-assert.match(dashboard, /else noteWebActivity\(account\.accountId\)/);
+const sessionSource = await readFile(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
+assert.match(dashboard, /createWebAuthSession\(\{[\s\S]*?recordSupportUsed,[\s\S]*?noteWebActivity,/);
+assert.match(sessionSource, /if \(account\.supportSessionId\) await deps\.recordSupportUsed/);
+assert.match(sessionSource, /else if \(!cached\) deps\.noteWebActivity\(account\.accountId\)/);
 assert.match(dashboard, /admin_auth_required/);
 assert.match(dashboard, /web_support_session_events/);
 assert.match(dashboard, /web_support_session_action_events/);
