@@ -1,3 +1,11 @@
+## 2026-10-12 23:29 +08:00 | START | G8L-162 KRM Native successor binding
+
+- 任務：依中控授權，從最新 origin/main 建立 fix/G8L-162-krm-native-successor-binding，修正 exact Native SHA 208b9d6a707b12015e4f155e7a628b782a25b94b 的 build contract、import binding、receipt、successor exact-digest admission，以及 collector undefined.path。
+- 驗收：新增正反向回歸測試，npm test、structure-budget 與 KRM 相關測試通過；push 並開 PR 交中控合併。
+- 邊界：沿用既有 KRM 機制，hash、fence、lease owner、rollback 檢查保持強制；本輪只修工具，停止在 PR，不接觸正式機、不部署、不修改 lease/state/journal。
+- 原始碼：https://github.com/amadiz1988-boop/terminal-arpg/tree/f47b1ad34b86bcff4e74cfd86fa3e5080775d077
+
+
 ## 2026-10-12 23:10:59 +08:00 | DONE（DEPLOYMENT BLOCKED）G8L-162／G8L-117 Native successor 前置檢查收尾
 - 本輪結果：正式部署在 Native build 前置檢查停止；未 apply、未重啟、未回滾、未推進 fence、未 acceptance/finalize，整體 READY／DONE=NO。這筆 DONE 記錄本次執行嘗試與停止點，沒有宣稱產品完成。
 - 已核來源：[Native #1](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/1) 已合併，main merge 4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9 含指定 208b9d6a707b12015e4f155e7a628b782a25b94b；[Runner #18](https://github.com/amadiz1988-boop/terminal-arpg/pull/18) 已合併。本輪 Web 指定固定 6b18929200250339f9e32c60787006377b5fc0cb 可讀取，不以後續 main 9e1b422fc339a99a29d502b9964548bb4f6670c5 取代。
