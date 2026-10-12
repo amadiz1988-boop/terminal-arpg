@@ -1,3 +1,13 @@
+## 2026-10-12 17:37:00 +08:00（台灣時間） | 完成
+- Linear 任務：G8L-154
+- 做了什麼：完成第三段第 2 項，將 seal-once.mjs、bind-finite-limits.mjs 原樣移入同層 archive/，現行入口保留 v2。任務分支檔名搜尋僅命中文件，未找到其他程式呼叫 v1；未查證外部排程。
+- 動到的分支和 commit SHA：chore/G8L-154-deploy-tooling-consolidation，874b13fd3068c21105fd2c7d9e673db43ec5d22c。
+- 推送結果：成功，origin 同名分支 SHA 已核對。
+- 有沒有部署：沒有
+- 測試結果：通過，兩檔 node --check；Git 顯示 100% 原樣搬移。
+- 下一步打算做什麼：取消正式 seal 前置 plan-only，維持正式容量檢查；依賴版本待選。
+- 需要使用者決定的事：35 個不同版本依賴是否統一採用 56ba8214，已集中詢問。
+
 ## 2026-10-12 17:35:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依最新六項指示開始第三段。只讀確認已完成基線與待完成交易 evidence_closure 均為 ACCEPTED_BASELINE_V1，等於 ACCEPTED_BASELINE_CLOSURE；接續封存 v1、取消正式前置 plan-only、同程序驗證重用、補計時及離線驗證。
