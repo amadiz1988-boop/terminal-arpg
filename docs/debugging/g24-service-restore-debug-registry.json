@@ -1,0 +1,35 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "registrationScope": "G8L24_W2_1_ISOLATED_SOURCE_AND_BROWSER",
+  "layers": ["BROWSER", "RECONCILE"],
+  "tools": [
+    {
+      "id": "g24-service-restore-context",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/fix-G8L-24-service-restore-timing/scripts/test-service-entry-context.mjs",
+      "layers": ["RECONCILE"],
+      "covers": ["exact-character-readiness", "single-restore", "visible-identity-failure", "navigation-cancellation", "receipt-command-preservation"],
+      "command": "node --test scripts/test-service-entry-context.mjs scripts/test-world-tree-entry.mjs",
+      "test": "node --test scripts/test-service-entry-context.mjs scripts/test-world-tree-entry.mjs",
+      "limits": "Actual service context/session with DOM and HTTP doubles; source regression only. No runtime, SQL or Production proof."
+    },
+    {
+      "id": "g24-service-restore-realapp",
+      "status": "READY",
+      "path": "C:/Users/Administrator/.codex/worktrees/fix-G8L-24-service-restore-timing/scripts/test-world-tree-real-app-browser.mjs",
+      "layers": ["BROWSER"],
+      "covers": ["actual-index-and-app", "held-authoritative-identity", "single-restore", "identity-timeout-no-farm", "original-command-readback"],
+      "command": "node scripts/test-world-tree-real-app-browser.mjs --restore-only --output <non-production evidence>; repeat with --identity-timeout-only",
+      "test": "Desktop 1440x900 and mobile 390x844 actual app; synthetic isolated HTTP authority",
+      "limits": "Existing G107 fixture, real app.js unchanged; private assets served read-only from a non-production artifact root. Browser evidence only; no Native/live/Production proof."
+    }
+  ],
+  "gaps": [{
+    "id": "GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING",
+    "status": "CLOSED",
+    "owner": "G8L-24",
+    "capability": "Real homepage persisted service restoration waits for identity and retains service failure isolation",
+    "requiredTool": "Existing G107 real-app fixture and service context/session regressions",
+    "closedBy": ["g24-service-restore-context", "g24-service-restore-realapp"]
+  }]
+}

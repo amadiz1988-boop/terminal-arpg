@@ -88,7 +88,7 @@ function leave({remember = false} = {}) {
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
   active = null; lockEntries(false); restoreFarm();
 }
-function enter(kind, {restore = false} = {}) {
+function enter(kind, {restore = false, identityFailure = null} = {}) {
   if (session.busy) return; // one shared transition across all service buttons
   if (active?.kind === kind) {
     if(active.panel.dataset.serviceState==='CLOSED')active.run();
@@ -97,7 +97,7 @@ function enter(kind, {restore = false} = {}) {
   leave();
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
-  const charId=Number(window.getServiceEntryIdentity?.());
+  const charId=identityFailure?.charId ?? Number(window.getServiceEntryIdentity?.());
   isolateFarm(); ensureMedia();
   const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
   host.dataset.serviceKind=kind;
@@ -106,11 +106,14 @@ function enter(kind, {restore = false} = {}) {
   transition.append(status,retry); panel.replaceChildren(host,transition);
   active={kind,charId,panel,host,transition,status,retry,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
-  const run=(restoring=false)=>{transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-    {restore:restoring,controllerHint:window.getServiceEntryController?.()});};
+  const run=(restoring=false)=>{
+    if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
+    transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
+      {restore:restoring,controllerHint:window.getServiceEntryController?.()});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
-  retry.addEventListener('click',()=>run()); run(restore);
+  retry.addEventListener('click',()=>run(Boolean(identityFailure)));
+  if(identityFailure)paint('ERROR',identityFailure.error);else run(restore);
 }
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
@@ -118,7 +121,8 @@ export function registerServiceEntry(kind, binding) {
   for(const tab of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){
     tab.addEventListener('pointerdown',unlock);
     tab.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
-    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true});});
+    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,
+      identityFailure:restoreRequest?.error ? restoreRequest : null});});
   }
   window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
 }
@@ -128,6 +132,7 @@ if (typeof document !== 'undefined') {
     query(selector) {return farm?.matches(selector) ? farm : farm?.querySelector(selector);},
     navigate(tab) {
       if(session.busy)return false;
+      if(restoreRequest && !restoreRequest.dispatching){restoredCharacter=restoreRequest.charId;clearRestoreRequest();}
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
     },
@@ -149,8 +154,11 @@ if (typeof document !== 'undefined') {
         if(panel)panel.dataset.serviceRestoreState='WAITING_IDENTITY';
         request.timer=setTimeout(()=>{
           if(restoreRequest!==request)return;
-          restoredCharacter=charId;clearRestoreRequest();
-          if(panel){panel.dataset.serviceRestoreState='ERROR';panel.dataset.serviceError='SERVICE_IDENTITY_WAIT_TIMEOUT';}
+          restoredCharacter=charId;request.error='SERVICE_IDENTITY_WAIT_TIMEOUT';request.dispatching=true;
+          // Select the existing service failure surface without starting entry or transition.
+          try{document.querySelector(`[data-tab="${kind.toLowerCase()}"]`)?.click();
+            if(panel)panel.dataset.serviceRestoreState='ERROR';}
+          finally{clearRestoreRequest();}
         },12000); // Failure deadline only. It never starts a service command.
       }
       const request=restoreRequest;
