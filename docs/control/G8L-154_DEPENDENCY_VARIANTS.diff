@@ -1,0 +1,1495 @@
+--- target/ops/ro-stack/deploy-native-candidate.mjs
++++ 56ba8214/ops/ro-stack/deploy-native-candidate.mjs
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env node
++import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { randomUUID, createHash } from 'node:crypto';
+@@ -21,15 +22,45 @@
+ }
+ export const NATIVE_STAGE_PHASE='FIRST_PROMOTION_NATIVE_STAGE_COMPLETE';
+ export const reconciledPrefix='native-deploy-reconciled-';
++// Includes the 300 s governed gate, 150 s lifecycle gate, stream drain and
++// bounded headroom. Snapshot is read-only and retains its existing limit.
++export const NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS=600000;
++// Held G108 measured one full validation at ~7 min; its readonly gate has
++// 20 min headroom. One gate + unchanged 150 s lifecycle + 150 s drain/snapshot.
++// stop and start are separate adapter invocations, each with this finite bound.
++export const nativeCallerTimeout=(action,lease,owner,leaseId)=>{
++  if(action==='snapshot')return 180000;
++  // Exact f32 NOT_STARTED continuation: 30 min gate + 5 min lifecycle/drain budget.
++  // This is a finite recovery budget, not a measured verifier duration.
++  if(['stop','start','database-bootstrap','attach-procdump'].includes(action)&&owner==='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'&&
++    leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&lease?.owner_task_id===owner&&lease.lease_id===leaseId&&
++    lease.transaction_id==='HUNT_SETTINGS_V3_R2_REPAIR_20261009'&&lease.fencing_generation===32&&lease.status==='ACTIVE'&&
++    lease.bundle_sha256==='2708C3C7BECA8C73A078906F41F4C750579E31BB6D211BE92808D3DB72BEE576')return 2100000;
++  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
++    lease?.transaction_id==='G108_NATIVE_20261005_ed57c4af_0695955e_0014a0b2'&&lease.owner_task_id===owner&&
++    lease.lease_id===leaseId&&lease.fencing_generation===18&&lease.status==='ACTIVE'&&
++    lease.bundle_sha256==='9599C3F0B52C913AC903D225D84CF1DFDA3F725099EA28A593A05FA2E6F026FA')return 1500000;
++  // G108 service index: its readonly gate re-verifies the same sealed bundle the
++  // executor needed ~18 min to admit; 300 s killed the first stop gate.
++  if(['stop','start'].includes(action)&&owner==='G8L-108'&&leaseId==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&
++    lease?.transaction_id==='G108_SERVICE_INDEX_20261006_bfd4c1a'&&lease.owner_task_id===owner&&
++    lease.lease_id===leaseId&&lease.fencing_generation===19&&lease.status==='ACTIVE'&&
++    lease.bundle_sha256==='5950449BE2C79E5DC3E03A04FFA5A375563EFC5BEA294F05F46B08CE7B670CC0')return 2100000;
++  return NATIVE_LIFECYCLE_CALLER_TIMEOUT_MS;
++};
+ // Lifecycle actions start long-lived services that inherit open handles. They
+ // run with file-backed stdio so the caller waits only for the adapter process;
+ // snapshot starts no service and keeps its JSON stdout pipe.
+ // script is an isolated-fixture boundary; the CLI never passes it.
+ export function runtimeAdapter(root, owner, leaseId, {logRoot,script=path.join(here,'native-runtime-adapter.ps1')}={}) {
+-  return async action => {
++  return async (action,extra=[]) => {
++    // Only the post-reboot lifecycle passes an extra, exactly bounded attempt number.
++    check(extra.length===0||(action.startsWith('post-reboot-')&&extra.length===2&&extra[0]==='-Attempt'&&/^[1-3]$/.test(extra[1])),'NATIVE_ADAPTER_EXTRA_ARGUMENT');
+     const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',script,
+-      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId];
+-    const options={windowsHide:true,timeout:180000,env:windowsPowerShellEnv()};
++      '-Action',action,'-ProductionRoot',root,'-Owner',owner,'-LeaseId',leaseId,...extra];
++    const leaseFile=path.join(root,'.local/ro-stack/production-deployment-lease/lease.json');
++    const lease=['stop','start','database-bootstrap','attach-procdump'].includes(action)&&fs.existsSync(leaseFile)?readJson(leaseFile):null;
++    const options={windowsHide:true,timeout:nativeCallerTimeout(action,lease,owner,leaseId),env:windowsPowerShellEnv()};
+     if(action==='snapshot'){
+       const r=spawnSync('powershell.exe',args,{...options,encoding:'utf8',maxBuffer:8*1024*1024});
+       check(r.status===0 && !r.error,'NATIVE_RUNTIME_SNAPSHOT_FAILED');
+@@ -48,6 +79,7 @@
+ // The adapter boundary allows isolated lifecycle fixtures. CLI has no test-mode
+ // or adapter injection and accepts only the canonical Production directory.
+ export async function executeNative({root,file,sha256,owner,leaseId,authority,adapter,inspect=inspectNativeCandidate,webAdmission}) {
++  legacyIsolatedOnly(root);
+   const dir=boundedPath(root,'.local/ro-stack'), stateFile=path.join(dir,'production-deployment-state.json');
+   const leaseFile=path.join(dir,'production-deployment-lease/lease.json');
+   const state=readJson(stateFile),lease=readJson(leaseFile);
+@@ -167,6 +199,7 @@
+ // and renames the journal. Staged candidate bytes are retained for audit.
+ export const failedOperationPrefix='native-deploy-failed-';
+ export function archiveFailedNativeOperation({root,owner,governanceSha,now=new Date()}) {
++  legacyIsolatedOnly(root);
+   check(typeof owner==='string' && owner.length>0,'ARCHIVE_OWNER_REQUIRED');
+   const dir=boundedPath(root,'.local/ro-stack'),lock=path.join(dir,'native-deploy.lock');
+   check(fs.existsSync(lock),'NATIVE_OPERATION_RECORD_ABSENT');
+@@ -220,6 +253,7 @@
+ // stage. The failed operation journal is renamed intact, never rewritten.
+ export function finalizeRunningNativeStage({root,file,sha256,owner,leaseId,authority,failedOutput,oldPids,snapshot,apiHealth,
+   governanceSha,inspect=inspectNativeCandidate,now=new Date(),dryRun=false}) {
++  if(!dryRun)legacyIsolatedOnly(root);
+   const dir=boundedPath(root,'.local/ro-stack'),stateFile=path.join(dir,'production-deployment-state.json');
+   const leaseFile=path.join(dir,'production-deployment-lease/lease.json'),pendingFile=boundedPath(root,pendingPath);
+   const receiptFile=boundedPath(root,nativeReceiptPath),lock=path.join(dir,'native-deploy.lock');
+@@ -327,8 +361,34 @@
+
+ async function main(){
+   const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
++  if(a.action!=='krm-precheck')check(false,'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
+   const root=path.resolve(a['production-root']||'');
+   check(root.toLowerCase()==='c:\\users\\administrator\\ghost-island-production\\ro-stack','CANONICAL_ROOT_REQUIRED');
++  if(['krm-apply','krm-upgrade','krm-resume','krm-finalize','krm-rollover'].includes(a.action)) {
++    check(a.execute==='true' && a.owner,'KRM_EXPLICIT_EXECUTE_REQUIRED');
++    const {executeKrm}=await import('./krm-release-executor.mjs');
++    console.log(JSON.stringify(await executeKrm({action:a.action.slice(4),root,owner:a.owner,transactionId:a.transaction,
++      bundleFile:a.bundle,bundleSha256:a['bundle-sha256'],acceptanceFile:a.acceptance,acceptanceSha256:a['acceptance-sha256']})));
++    return;
++  }
++  if(a.action==='krm-precheck'){
++    check(a.manifest && a['native-root'] && a.owner && a.execute!=='true','KRM_PRECHECK_ARGUMENTS_REQUIRED');
++    const {precheckKrmRelease}=await import('./krm-release-precheck.mjs');
++    const result=await precheckKrmRelease({manifestPath:path.resolve(a.manifest),productionRoot:root,
++      nativeRoot:path.resolve(a['native-root']),buildReceipt:a['build-receipt']?path.resolve(a['build-receipt']):null,owner:a.owner,
++      rollover:a.rollover==='true'});
++    if(a.output){
++      const dest=path.resolve(a.output),relative=path.relative(root,dest);
++      check(relative.startsWith('..'+path.sep)||path.isAbsolute(relative),'KRM_OUTPUT_MUST_BE_EXTERNAL');
++      write(dest,result);
++    }
++    const {rollback_plan,runtime,...summary}=result;
++    console.log(JSON.stringify({...summary,rollback_plan_file:a.output||null,
++      rollback_web_path_count:rollback_plan?.web_preimages.length,
++      runtime_healthy:runtime?.pass===true}));
++    if(!result.eligible)process.exitCode=1;
++    return;
++  }
+   check(git(sourceRoot,'status','--porcelain=v1','--untracked-files=all')==='','GOVERNANCE_SOURCE_DIRTY');
+   const sha=git(sourceRoot,'rev-parse','HEAD'),url=git(sourceRoot,'remote','get-url','origin');
+   check(url==='https://github.com/amadiz1988-boop/terminal-arpg.git','GOVERNANCE_REMOTE_INVALID');
+--- G106/ops/ro-stack/krm-abort.mjs
++++ 56ba8214/ops/ro-stack/krm-abort.mjs
+@@ -3,7 +3,7 @@
+ import {fileURLToPath} from 'node:url';
+ import {KRM,krmNativeConfigPaths} from './krm-release-identity.mjs';
+ import {verifyBundle} from './krm-release-bundle.mjs';
+-import {assertBundleRelease,assertV2TransactionAuthority,loadRelease} from './krm-v2-authority.mjs';
++import {assertBundleRelease,assertV2TransactionAuthority,loadRelease,TOOLING_REF} from './krm-v2-authority.mjs';
+ import {verifyKrmRollbackBackups} from './krm-successor-contract.mjs';
+ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
+ import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verifyReference,verifyHistoryReference,
+@@ -297,10 +297,21 @@
+     native_restore:rowIdentity(c.restoreNative),production_touched:false};
+ }
+
+-function verifyPublishedProof(args,workline) {
++function verifyPublishedProof(args,workline,current=null,authority=null) {
+   const proof=read(args.proofFile);check(sameHash(hash(args.proofFile),args.proofSha256)&&proof.result==='PASS'&&
+     proof.workline===workline&&proof.production_touched===false,'KRM_ABORT_ISOLATED_PROOF_REQUIRED');
+   const head=git(toolingRoot,'rev-parse','HEAD');
++  if(current?.currentV2){
++    check(workline===current.contract.workline&&current.contract.tooling_ref===TOOLING_REF&&
++      authority?.executor_schema==='krm-fixed-executor-v2'&&authority.release_manifest_schema==='krm-release-data-v2'&&
++      authority.executor_sha===head&&!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')&&
++      git(toolingRoot,'remote','get-url','origin')===current.contract.web.repository&&
++      git(toolingRoot,'ls-remote','--refs','origin',TOOLING_REF)===head+'\t'+TOOLING_REF,
++      'KRM_ABORT_CURRENT_V2_PUBLISHED_TOOLING_REQUIRED');
++    check(proof.files?.length>0&&proof.files.every(r=>sameHash(hash(at(toolingRoot,r.path)),r.sha256)),
++      'KRM_ABORT_PROOF_SOURCE_CHANGED');
++    return;
++  }
+   check(!git(toolingRoot,'status','--porcelain=v1','--untracked-files=all')&&
+     git(toolingRoot,'symbolic-ref','HEAD')===KRM.tooling_ref&&
+     git(toolingRoot,'remote','get-url','origin')===KRM.web.repository&&
+@@ -381,13 +392,13 @@
+     sql:live.sql,production_touched:false};
+ }
+ export async function reconcileKrmAbort(args,{lock}) {
+-  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
++  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority(args);
+   const c=inspectAbortState({...args,reconcile:true});
+   check(!exists(at(c.txRoot,'executor.lock.json')),'KRM_ABORT_RECONCILE_ACTOR_EXISTS');
+   const release=lock(c);let began=false;
+   try {
+     assertOwned(c);const prior=priorAttempt(c,args);
+-    if(!c.testMode)verifyPublishedProof(args,'G8L-73');
++    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-73',c,authority);
+     const a=await adapters(c,args.adapterFactory),live=await verifyReconcileLive(c,args,a,prior);
+     priorAttempt(c,args);assertOwned(c);began=true;
+     const expected=rowIdentity(c.product.native),actual=c.product.native.map(r=>({path:r.path,sha256:hash(at(c.root,r.path))}));
+@@ -433,13 +444,13 @@
+ }
+
+ export async function executeKrmAbort(args,{lock,restorePayload}) {
+-  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');assertV2TransactionAuthority(args);
++  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority(args);
+   const c=inspectAbortState(args),release=lock(c);let began=false;
+   try {
+     assertOwned(c);check(!exists(at(c.txRoot,'abort/intent.json')),'KRM_ABORT_ATTEMPT_ALREADY_USED');
+     const a=await adapters(c,args.adapterFactory),before=nativeHealth(c,await a.runtime('snapshot'));
+     verifyAbortSqlState(c,await a.sql(),'KRM_ABORT_SQL_STATE');await a.health();
+-    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-72');
++    if(!c.testMode)verifyPublishedProof(args,c.currentV2?c.contract.workline:'G8L-72',c,authority);
+     assertOwned(c);
+     const journalBefore=at(c.txRoot,'abort/journal-before.json');
+     if(c.currentV2){fs.mkdirSync(path.dirname(journalBefore),{recursive:true});fs.copyFileSync(at(c.txRoot,'journal.json'),journalBefore,fs.constants.COPYFILE_EXCL);
+--- G106/ops/ro-stack/krm-g95-failed-closure.mjs
++++ 56ba8214/ops/ro-stack/krm-g95-failed-closure.mjs
+@@ -16,7 +16,7 @@
+ import {fixedExecutorIdentity} from './krm-release-data.mjs';
+ import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
+ import {HUNT_ABORT_CLOSURE,verifyHuntAbortTerminal,verifyHuntAbortData,huntAbortPacketPaths} from './krm-hunt-abort-closure.mjs';
+-import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs';
++import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs'; import {G145_CLOSURE} from './krm-g145-failed-closure.mjs';
+
+ export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
+ export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
+@@ -315,7 +315,7 @@
+     check(equal(pj.failed_closure,r.proof.predecessor.receipt)&&equal(pj.terminal_receipt,r.proof.predecessor.terminal_receipt),'POST_PREDECESSOR_CHANGED');
+     return {...chain(r,pr,get(huntPrefix+'failed-closure/intent.json').value.originals.state.value),consumed_fence_count:(pr.consumed_fence_count??1)+1};
+   }
+-  for(const recoveryId of [G114_F34_RECOVERY.transaction,G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
++  for(const recoveryId of [G145_CLOSURE.transaction,G114_F34_RECOVERY.transaction,G114_RECOVERY.transaction,G106_RECOVERY.transaction]){
+   const recoveryPins=postapplyPins(recoveryId,options);
+   const recoveryPrefix='.local/ro-stack/krm-transactions/'+recoveryPins.transaction+'/';
+   if(packet.some(r=>(r.original_path??r.path)===recoveryPrefix+'journal.json')){
+--- G106/ops/ro-stack/krm-g95-postapply-closure.mjs
++++ 56ba8214/ops/ro-stack/krm-g95-postapply-closure.mjs
+@@ -14,7 +14,7 @@
+ import {fixedExecutorIdentity} from './krm-release-data.mjs';
+ import {probeG95Health,readWebSqlState} from './krm-web-only-executor.mjs';
+ import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_CLOSURE,G114_F34_RECOVERY,canonicalLiveAuthority} from './krm-v2-authority.mjs';
+-import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
++import {windowsPowerShellEnv} from './legacy-production-baseline.mjs'; import {G145_CLOSURE,isG145Pins,verifyG145FailedAcceptance} from './krm-g145-failed-closure.mjs';
+ export const POST_SCHEMA='krm-g95-postapply-closure-v1';
+ export const POST_REF='refs/heads/codex/g95-postapply-proof-semantic-v1';
+ export const POST_PC='50f6d40e-c5cd-456e-80f1-2ac3fbc01f46';
+@@ -99,11 +99,11 @@
+ const hunt=c=>c.pins.schema_version==='hunt-web-recovery-v1';
+ const g114=c=>c.pins.schema_version==='g114-f30-recovery-v1';
+ const f34=c=>c.pins.schema_version==='g114-f34-recovery-v1';
+-const current=c=>f34(c)||g114(c)||hunt(c)||c.pins.schema_version==='g106-web-recovery-v1';
++const current=c=>isG145Pins(c.pins)||f34(c)||g114(c)||hunt(c)||c.pins.schema_version==='g106-web-recovery-v1';
+ const schema=c=>f34(c)?'krm-g114-f34-postapply-closure-v1':g114(c)?'krm-g114-postapply-closure-v1':hunt(c)?'krm-hunt-postapply-closure-v1':current(c)?'krm-g106-postapply-closure-v1':POST_SCHEMA;
+ export function postapplyPins(id,options={}){
+   if(options.testMode)for(const p of [options.postPins,options.previousPostPins])if(p?.transaction===id)return p;
+-  return id===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:id===G114_RECOVERY.transaction?G114_CLOSURE:id===HUNT_RECOVERY.transaction?HUNT_RECOVERY:id===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS;
++  return id===G145_CLOSURE.transaction?G145_CLOSURE:id===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:id===G114_RECOVERY.transaction?G114_CLOSURE:id===HUNT_RECOVERY.transaction?HUNT_RECOVERY:id===G106_RECOVERY.transaction?G106_RECOVERY:POST_PINS;
+ }
+ function verifyBaseline(c,b){
+   const p=c.pins;
+@@ -138,7 +138,7 @@
+   if(current(c)){
+     if(c.testMode)return {schema_version:schema(c),sha:'isolated',original_tooling_sha:c.pins.tooling};
+     const m=pinned(at(c.txRoot,'manifest.json'),c.pins.manifest),auth=canonicalLiveAuthority(m.release_data,{recoveryAction:c.action});
+-    const recovery=f34(c)?auth.g114_f34_recovery:g114(c)?auth.g114_recovery:hunt(c)?auth.hunt_recovery:auth.g106_recovery;check(recovery,'POST_RECOVERY_ADMISSION_REQUIRED');
++    const recovery=isG145Pins(c.pins)?auth.g145_recovery:f34(c)?auth.g114_f34_recovery:g114(c)?auth.g114_recovery:hunt(c)?auth.hunt_recovery:auth.g106_recovery;check(recovery,'POST_RECOVERY_ADMISSION_REQUIRED');
+     return {schema_version:schema(c),sha:auth.executor_sha,ref:'refs/heads/codex/canonical-deployment-tooling-v2',
+       authority_sha:auth.authority_sha,original_tooling_sha:c.pins.tooling,recovery};
+   }
+@@ -184,7 +184,7 @@
+   check(intent.transaction_id===c.pins.transaction&&equal(intent.manifest,p.manifest)&&intent.receipt_path===intent.run_root+'/deploy-receipt.json'&&
+     /^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}$/.test(intent.run_root),'POST_WEB_INTENT_CHANGED');
+   const d=pinned(at(c.root,intent.receipt_path),c.pins.applyReceipt),r=verifyReference(c.root,j.rollback);
+-  if(f34(c))check(j.rollback.path===c.pins.rollbackPath,'POST_F34_ROLLBACK_PATH');
++  if(f34(c)||isG145Pins(c.pins))check(j.rollback.path===c.pins.rollbackPath,'POST_F34_ROLLBACK_PATH');
+   if(hunt(c)||g114(c))check(sameHash(j.rollback.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
+   check(equal(j.stages,{web:reference(c.root,at(c.root,intent.receipt_path))})&&j.rollback.path===intent.run_root+'/rollback-receipt.json'&&
+     d.result==='CANDIDATE_ACTIVE'&&d.transaction_id===c.pins.transaction&&d.owner_task_id===c.pins.owner&&d.lease_id===c.pins.leaseId&&d.fencing_generation===c.pins.fence&&
+@@ -230,7 +230,7 @@
+   const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);
+   verifyAbortSqlState({product:{sql:b.sql},testMode:c.testMode},sql,'POST_SQL_DRIFT');return sql;
+ }
+-function verifyFailure(p,f){
++function verifyFailure(p,f){if(isG145Pins(p))return verifyG145FailedAcceptance(p,f);
+   check(f?.schema_version===(p.schema_version==='g114-f30-recovery-v1'?'g114-failed-acceptance-v1':p.schema_version==='hunt-web-recovery-v1'?'hunt-failed-acceptance-v1':'g106-failed-acceptance-v1')&&f.result==='BLOCKED'&&f.transaction_id===p.transaction&&
+     f.web_sha===p.ui&&sameHash(f.manifest_sha256,p.manifest)&&Array.isArray(f.evidence)&&f.evidence.length===p.failureHashes.length&&
+     f.evidence.every((r,i)=>typeof r.raw_base64==='string'&&sameHash(r.sha256,p.failureHashes[i])&&
+@@ -251,7 +251,7 @@
+     was_applied:true,rollback_verified:true,product_promoted:false,native_restarted:false,closed_at:time};
+   const receiptRef=ref('receipt',receipt),terminal={schema_version:schema(c),...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time},terminalRef=ref('terminal',terminal);
+   const journal={...originals.journal.value,status:'FAILED_CLOSED',revision:4,failed_closure:receiptRef,terminal_receipt:terminalRef};
+-  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:f34(c)?'G114_F34_FAILED_ROLLED_BACK_VERIFIED':g114(c)?'G114_FAILED_ROLLED_BACK_VERIFIED':hunt(c)?'HUNT_FAILED_ROLLED_BACK_VERIFIED':current(c)?'G106_FAILED_ROLLED_BACK_VERIFIED':'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
++  const state={...originals.state.value,production_drift:'CLOSED',drift_reason:isG145Pins(c.pins)?'G145_FAILED_ROLLED_BACK_VERIFIED':f34(c)?'G114_F34_FAILED_ROLLED_BACK_VERIFIED':g114(c)?'G114_FAILED_ROLLED_BACK_VERIFIED':hunt(c)?'HUNT_FAILED_ROLLED_BACK_VERIFIED':current(c)?'G106_FAILED_ROLLED_BACK_VERIFIED':'G95_FAILED_ROLLED_BACK_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
+     last_failed_transaction_closure:{...b,result:'FAILED_ROLLED_BACK',receipt:receiptRef,terminal_receipt:terminalRef},
+     latest_deployment_transaction_state:{transaction_id:c.pins.transaction,status:'FAILED_CLOSED',fence:c.pins.fence,revision:4,receipt_sha256:terminalRef.sha256}};
+   const releaseIntent={schema_version:schema(c),...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
+@@ -273,7 +273,7 @@
+       proof.product_fence===c.pins.productFence&&c.pins.fence===(hunt(c)?c.pins.control.fence:c.pins.productFence)+1&&
+       sameHash(proof.product_receipt_sha256,c.pins.productReceipt)&&sameHash(proof.product_receipt?.sha256,c.pins.productReceipt)&&
+       proof.tooling.original_tooling_sha===c.pins.tooling,'POST_PRODUCT_CHANGED');
+-    if(f34(c))check(proof.rollback_receipt.path===c.pins.rollbackPath,'POST_F34_ROLLBACK_PATH');
++    if(f34(c)||isG145Pins(c.pins))check(proof.rollback_receipt.path===c.pins.rollbackPath,'POST_F34_ROLLBACK_PATH');
+     if(hunt(c)||g114(c))check(sameHash(proof.rollback_receipt.sha256,c.pins.rollbackReceipt),'POST_ROLLBACK_RECEIPT_CHANGED');
+   }
+   if(Object.hasOwn(p.receipt,'proof_comparison'))validateComparison(p.receipt.proof_comparison,proof);
+@@ -305,7 +305,7 @@
+   }finally{unlock();}
+ }
+ export function verifyPostapplyTerminal(root,txRoot,j,{testMode=false,pins=postapplyPins(j.transaction_id)}={}){
+-  check(testMode||pins===POST_PINS||pins===G106_RECOVERY||pins===HUNT_RECOVERY||pins===G114_CLOSURE||pins===G114_F34_RECOVERY,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
++  check(testMode||pins===G145_CLOSURE||pins===POST_PINS||pins===G106_RECOVERY||pins===HUNT_RECOVERY||pins===G114_CLOSURE||pins===G114_F34_RECOVERY,'POST_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
+   return verifyPostapplyData({root,txRoot,pins},j,p=>read(at(root,p)),p=>hash(at(root,p)));
+ }
+ export function verifyPostapplyData(c,j,load,hashOf){
+--- G106/ops/ro-stack/krm-private-asset-gate.mjs
++++ 56ba8214/ops/ro-stack/krm-private-asset-gate.mjs
+@@ -6,7 +6,7 @@
+ import { boundedPath, readJson } from './legacy-production-baseline.mjs';
+ import { validateManifest, validatePackage, inspectAssets } from '../../scripts/materialize-web-runtime-assets.mjs';
+ import {verifyReference,webOverlayReferences,verifyWebOverlayChain,predecessorEvidence,predecessorLease,effectivePredecessor,sameHash,equal,STATE} from './krm-executor-contract.mjs';
+-import {verifyKrmCompositeAssetExtension,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
++import {verifyKrmCompositeAssetExtension,verifyAppliedForwardPredecessor,readFinalizedWebProduct} from './krm-rollover-admission.mjs';
+ import {validateReleaseData} from './krm-release-data.mjs';
+ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
+
+@@ -88,10 +88,60 @@
+ export function verifyKrmFinalizedRetirementSources(m,productionRoot,krm=KRM,depth=0,releaseData=m?.release_data) {
+   return retirementSources(m,productionRoot,krm,depth,releaseData);
+ }
+-function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null) {
++function retirementAssetManifest(m,krm,binding) {
++  if(!binding?.assetManifest)return readKrmAssetManifest(m.private_asset_checkout_root,krm);
++  check(binding.contract===krm&&sameHash(m.asset_manifest_sha256,krm.assets.manifest_sha256),
++    'KRM_INHERITED_RETIREMENT_MANIFEST');
++  // Carry only the previous component authenticated at the additive boundary;
++  // its original checkout may now contain the successor's working manifest.
++  const candidate=binding.assetManifest;
++  check(isPinnedKrmManifest(candidate,krm)&&validateManifest(candidate,krm)===krm.assets.asset_tree_sha256,'KRM_ASSET_MANIFEST_INVALID');
++  return candidate;
++}
++function finalizedWebRetirements(m,root,krm,releaseData,inheritedBinding) {
++  const d=validateReleaseData(releaseData),spec=krm.rollover.predecessor,p=d.predecessor.product;
++  check(d.kind==='NATIVE_SUCCESSOR'&&d.owner_task_id===krm.owner&&
++    sameHash(d.digest,krm.binding?.release_manifest_digest)&&equal(d.predecessor,krm.binding?.predecessor),
++    'KRM_FINALIZED_WEB_RETIREMENT_BINDING');
++  const {b,fr,m:web,chain}=readFinalizedWebProduct(root,p);
++  check(web.release_data.kind==='WEB_PRIVATE_ADD'&&fr.asset_git_sha===krm.assets.git_sha&&
++    sameHash(web.asset_manifest_sha256,krm.assets.manifest_sha256)&&sameHash(m.asset_manifest_sha256,krm.assets.manifest_sha256)&&
++    b.product.transaction_id===spec.transaction_id&&sameHash(b.product.final_receipt.sha256,spec.final_receipt_sha256)&&
++    equal(b.release,spec.release)&&p.native_sha===spec.release.native_sha&&
++    sameHash(spec.web_overlays[0].final_receipt_sha256,p.receipt_sha256),
++    'KRM_FINALIZED_WEB_RETIREMENT_COMPONENT');
++  const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id,
++    j=verifyReference(root,{path:tx+'/journal.json',sha256:spec.journal_sha256}),
++    receipt=verifyReference(root,j.final_receipt);
++  check(spec.terminal==='FINALIZED'&&j.status==='FINALIZED'&&j.revision===spec.journal_revision&&
++    j.lease?.lease_id===spec.lease_id&&sameHash(j.final_receipt.sha256,spec.final_receipt_sha256)&&
++    receipt.result==='PROMOTED'&&receipt.transaction_id===spec.transaction_id&&
++    sameHash(receipt.bundle_sha256,spec.bundle_sha256)&&equal(receipt.release,spec.release),
++    'KRM_FINALIZED_RETIREMENT_PREDECESSOR');
++  const candidate=retirementAssetManifest(m,krm,inheritedBinding),byPath=new Map(candidate.assets.map(r=>[r.relative_path,r])),
++    rows=web.files.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE');
++  check(rows.length===candidate.assets.length&&rows.every(r=>sameHash(byPath.get(r.path)?.sha256,r.sha256)&&byPath.get(r.path)?.size===r.size)&&
++    b.baseline.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').every(r=>sameHash(byPath.get(r.path)?.sha256,r.sha256)),
++    'KRM_FINALIZED_WEB_RETIREMENT_CONTENT');
++  const bytes=fs.readFileSync(boundedPath(m.private_asset_base_package_root,'manifest.json'));
++  check(sameHash(krmDigest(bytes),krm.assets.components.existing_runtime_release.manifest_sha256),'KRM_ACCEPTED_RETIREMENT_BASE');
++  const retired=acceptedBaselineRetirements({base:JSON.parse(bytes),candidate,bundle:{files:b.baseline},manifest:m,
++    authorized:(historicalKrm.rollover?.predecessor?.web_overlays||[]).flatMap(o=>o.live_amendment?.removed||[]),
++    absent:p=>!fs.existsSync(boundedPath(root,p))});
++  check(retired.every(r=>!chain.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())),
++    'KRM_ACCEPTED_RETIREMENT_REINTRODUCED');
++  return retired;
++}
++function retirementSources(m,productionRoot,krm,depth,releaseData,sealed=null,inheritedBinding=null) {
+   const spec=krm.rollover?.predecessor;
+   if(!['CURRENT_BASELINE_V1','ACCEPTED_BASELINE_V1'].includes(krm.rollover?.evidence_closure))return [];
+   if(spec?.web_overlays?.length&&krm.rollover.evidence_closure!=='ACCEPTED_BASELINE_V1')return [];
++  const authenticatedBinding=depth===0||inheritedBinding?.contract===krm&&inheritedBinding.release===releaseData&&
++    sameHash(m.asset_manifest_sha256,krm.assets.manifest_sha256);
++  if(!sealed&&authenticatedBinding&&spec?.terminal==='FINALIZED'&&krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&
++    spec.web_overlays?.length===1&&releaseData?.predecessor?.product?.deploy_id===spec.web_overlays[0].transaction_id&&
++    krm.assets.git_sha!==spec.release.asset_sha)
++    return finalizedWebRetirements(m,productionRoot,krm,releaseData,inheritedBinding);
+   const tx='.local/ro-stack/krm-transactions/'+spec.transaction_id;
+   const dir=boundedPath(productionRoot,tx+'/bundle');
+   const load=r=>sealed?sealed.load(r):verifyReference(productionRoot,r);
+@@ -145,7 +195,7 @@
+     sameHash(assetHash,binding.contract.assets?.manifest_sha256)&&krm.assets.git_sha===binding.contract.assets?.git_sha;
+   if(krm.rollover.evidence_closure==='ACCEPTED_BASELINE_V1'&&m.private_asset_base_package_root&&/^[a-f0-9]{64}$/i.test(assetHash||'')&&
+     (component?.sha256?.toLowerCase()===assetHash.toLowerCase()||adoptedComponent)&&binding.contract.assets?.manifest_sha256?.toLowerCase()===assetHash.toLowerCase()) {
+-    const oldManifest=readBundle(bundle.manifest),candidate=component?readBundle(component):readKrmAssetManifest(m.private_asset_checkout_root,krm);
++    const oldManifest=readBundle(bundle.manifest),candidate=component?readBundle(component):retirementAssetManifest(m,krm,inheritedBinding);
+     check(bundle.release?.asset_sha===binding.contract.assets?.git_sha&&krm.assets.git_sha===binding.contract.assets?.git_sha&&
+       oldManifest.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase()&&m.asset_manifest_sha256?.toLowerCase()===assetHash.toLowerCase(),
+       'KRM_ACCEPTED_RETIREMENT_COMPONENT');
+@@ -165,12 +215,27 @@
+     // Each predecessor is checked against its own sealed contract.
+     if(depth>=4||bundle.release?.asset_sha!==binding.contract.assets?.git_sha)return [];
+     if(Boolean(bundle.asset_delta)!==Boolean(bundle.asset_component))return [];
+-    const inherited=retirementSources(m,productionRoot,binding.contract,depth+1,binding.release,
++    const changedComponent=!sameHash(assetHash,binding.contract.assets.manifest_sha256);
++    let inheritedAssets=inheritedBinding?.assetManifest;
++    if(changedComponent) {
++      const release=validateReleaseData(releaseData);
++      check(release.owner_task_id===krm.owner&&sameHash(release.digest,krm.binding?.release_manifest_digest)&&
++        equal(release.predecessor,krm.binding?.predecessor)&&release.sources.assets.sha===krm.assets.git_sha,
++        'KRM_FINALIZED_RETIREMENT_BINDING');
++      const ref=krm.rollover.assets?.previous;
++      check(sameHash(m.asset_manifest_sha256,assetHash)&&path.isAbsolute(ref?.path||'')&&sameHash(ref.sha256,binding.contract.assets.manifest_sha256),
++        'KRM_FINALIZED_RETIREMENT_COMPONENT');
++      const bytes=fs.readFileSync(ref.path);
++      check(sameHash(krmDigest(bytes),ref.sha256),'KRM_FINALIZED_RETIREMENT_COMPONENT');
++      inheritedAssets=JSON.parse(bytes);
++    }
++    const predecessorManifest=readBundle(bundle.manifest);
++    const inherited=retirementSources(predecessorManifest,productionRoot,binding.contract,depth+1,binding.release,
+       prior?.terminal==='APPLIED'?{predecessor:bundle.predecessor,read:readBundle,load:r=>{
+         const matches=[bundle.predecessor.journal,...bundle.predecessor.history].filter(x=>x.original_path===r.path&&sameHash(x.sha256,r.sha256));
+         check(matches.length>0&&matches.every(x=>x.path===matches[0].path),'KRM_PREDECESSOR_EVIDENCE_NOT_SEALED');
+         return readBundle(matches[0]);
+-      }}:null);
++      }}:null,inheritedAssets?{...binding,assetManifest:inheritedAssets}:binding);
+     if(bundle.asset_delta) {
+       const component=bundle.asset_component,contract=binding.contract;
+       check(component.candidate.sha256?.toLowerCase()===contract.assets.manifest_sha256?.toLowerCase()&&
+@@ -184,6 +249,17 @@
+       check(inherited.every(r=>!candidate.assets.some(x=>x.relative_path===r.relative_path)&&
+         !bundle.files.some(x=>x.path===r.relative_path)),'KRM_FINALIZED_RETIREMENT_CHANGED');
+     }
++    if(changedComponent) {
++      const previous=inheritedAssets,candidate=retirementAssetManifest(m,krm,inheritedBinding);
++      const removed=inherited.filter(r=>previous.assets.some(x=>x.relative_path===r.relative_path))
++        .map(r=>({path:r.relative_path,before_sha256:r.sha256}));
++      verifyKrmCompositeAssetExtension(previous,candidate,krm,removed);
++      check(inherited.every(r=>!candidate.assets.some(x=>x.relative_path.toLowerCase()===r.relative_path.toLowerCase())),
++        'KRM_FINALIZED_RETIREMENT_CHANGED');
++    }
++    check(inherited.every(r=>!m.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
++      !bundle.files.some(x=>x.path.toLowerCase()===r.relative_path.toLowerCase())&&
++      !fs.existsSync(boundedPath(productionRoot,r.relative_path))), 'KRM_FINALIZED_RETIREMENT_CHANGED');
+     return checkedRetirements(inherited);
+   }
+   check(bundle.release.asset_sha===binding.contract.assets?.git_sha&&
+--- G106/ops/ro-stack/krm-release-identity.mjs
++++ 56ba8214/ops/ro-stack/krm-release-identity.mjs
+@@ -146,14 +146,32 @@
+ // A producer input binding grants no lease/admission/apply authority. The final
+ // release still needs its independent canonical admission after bundle creation.
+ const sealBindings = new WeakMap();
++const sealCalls = new WeakMap();
+ const ensure = (ok,code) => { if(!ok)throw Error('KRM_SEAL_BINDING_'+code); };
+ const freeze = value => { if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value; };
+ export function readKrmSealInput(file,sha256) {
++  return JSON.parse(readKrmSealBytes(file,sha256));
++}
++function readKrmSealBytes(file,sha256) {
+   ensure(typeof file==='string' && path.isAbsolute(file) && !path.resolve(file).toLowerCase().split(path.sep).includes('ghost-island-production'), 'SOURCE_INPUT_REQUIRED');
+   ensure(/^[a-f0-9]{64}$/i.test(sha256||''),'HASH_REQUIRED');
+   ensure(fs.realpathSync.native(file).toLowerCase()===path.resolve(file).toLowerCase() && fs.lstatSync(file).isFile() && !fs.lstatSync(file).isSymbolicLink() && fs.statSync(file).size<=16*2**20,'INPUT_FILE');
+   const bytes=fs.readFileSync(file);ensure(krmDigest(bytes)===sha256.toLowerCase(),'HASH_CHANGED');
+-  return JSON.parse(bytes);
++  return bytes;
++}
++// Only one parent seal call owns this scope. Live/executor authority is never cached.
++export async function withKrmSealCall(options,fn) {
++  if(!options.binding)return fn(undefined);
++  ensure(sealBindings.has(options.binding),'CONTEXT_REQUIRED');
++  const call=Object.freeze({});
++  sealCalls.set(call,{binding:options.binding,productionRoot:path.resolve(options.productionRoot).toLowerCase(),
++    nativeRoot:path.resolve(options.nativeRoot).toLowerCase(),validator:null});
++  try{return await fn(call);}finally{sealCalls.delete(call);}
++}
++function sealValidatorIdentity() {
++  return krmDigest(Buffer.concat([fs.readFileSync(new URL(import.meta.url)),
++    fs.readFileSync(new URL('./krm-release-data.mjs',import.meta.url)),
++    Buffer.from(bindKrmSealInputs.toString()+validateReleaseData.toString())]));
+ }
+ export function loadKrmSealBinding(inputs) {return bindKrmSealInputs(inputs,readKrmSealInput);}
+ function bindKrmSealInputs({contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner},reader) {
+@@ -180,7 +198,8 @@
+     cfg?.mode==='APPLY' && cfg.value===true && canonical(cfg.changed_keys)===canonical(['WebHuntSafetyEnabled']) &&
+     control.transaction_id!==product.deploy_id && control.fence>product.fence;
+   const appliedControl=control.status==='APPLIED' && p?.terminal==='APPLIED' &&
+-    contract.rollover.native_mode==='APPLY' && cfg?.mode==='ADOPT' && overlays.length===0 &&
++    ['APPLY','ADOPT'].includes(contract.rollover.native_mode) && cfg?.mode==='ADOPT' && overlays.length===0 &&
++    (contract.rollover.native_mode!=='ADOPT' || p.release?.native_sha===contract.native.accepted_source_sha) &&
+     contract.rollover.evidence_closure==='CURRENT_BASELINE_V1' &&
+     p.owner_task_id===owner && typeof p.lease_id==='string' && p.lease_id.length>0 &&
+     p.transaction_id===control.transaction_id && p.journal_revision===control.revision &&
+@@ -216,10 +235,23 @@
+   const inputs={contractFile,contractSha256,releaseFile,releaseSha256,manifestPath,manifestSha256,buildReceipt,buildSha256,owner};
+   const context=freeze({contract,release,inputs});sealBindings.set(context,()=>bindKrmSealInputs(inputs,reader));return context;
+ }
+-export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover}) {
++export function assertKrmSealBinding(binding,{owner,manifestPath,buildReceipt,rollover,productionRoot,nativeRoot},call) {
+   ensure(sealBindings.has(binding),'CONTEXT_REQUIRED');
+   ensure(rollover===true && owner===binding.inputs.owner && manifestPath===binding.inputs.manifestPath && buildReceipt===binding.inputs.buildReceipt,'CONTEXT_CHANGED');
++  const scope=call?sealCalls.get(call):null;
++  if(call){ensure(scope,'CALL_CONTEXT_REQUIRED');
++    ensure(scope.binding===binding && path.resolve(productionRoot).toLowerCase()===scope.productionRoot &&
++      path.resolve(nativeRoot).toLowerCase()===scope.nativeRoot,'CALL_IDENTITY_CHANGED');}
++  const validator=scope?sealValidatorIdentity():null;
++  if(scope && scope.validator===validator){
++    // Re-read every byte hash/path gate, retaining only the immutable parsed binding.
++    const i=binding.inputs;
++    for(const [file,sha] of [[i.contractFile,i.contractSha256],[i.releaseFile,i.releaseSha256],
++      [i.manifestPath,i.manifestSha256],[i.buildReceipt,i.buildSha256]])readKrmSealBytes(file,sha);
++    return binding.contract;
++  }
+   const fresh=sealBindings.get(binding)();ensure(canonical(fresh.contract)===canonical(binding.contract),'CONTRACT_CHANGED');
++  if(scope)scope.validator=validator;
+   return binding.contract;
+ }
+ export function assertKrmSealExecutor(binding,toolingRoot) {
+--- G106/ops/ro-stack/krm-release-precheck.mjs
++++ 56ba8214/ops/ro-stack/krm-release-precheck.mjs
+@@ -147,8 +147,8 @@
+     .every(x=>ids.has('tools/pa-command-contract/'+x)),'KRM_NATIVE_DOMAIN_REGRESSION_REQUIRED');return true;
+ }
+
+-async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={}},timings) {
+-  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,buildReceipt,owner,rollover}):historicalKrm;
++async function precheckKrmReleaseMeasured({manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover=false,binding,testMode=false,testAdapters={},callContext},timings) {
++  const KRM=binding?assertKrmSealBinding(binding,{manifestPath,productionRoot,nativeRoot,buildReceipt,owner,rollover},callContext):historicalKrm;
+   check(testMode || Object.keys(testAdapters).length===0,'KRM_TEST_ADAPTER_FORBIDDEN');
+   if(binding && !testMode)assertKrmSealExecutor(binding,toolingRoot);
+   if(testMode)assertRoot(productionRoot,true);
+@@ -200,7 +200,7 @@
+   const build = await attempt('NATIVE_BUILD',()=>run('build',()=>{
+     const result=inspectKrmNativeBuild(buildReceipt,nativeRoot,KRM);
+     verifyKrmBuildTestCoverage(result);
+-    assertScopedBaseline(result,baseline?.bundle);
++    assertScopedBaseline(result,baseline?.bundle,KRM);
+     if(result.derived_source)verifyKrmSource(result.derived_source.root,result.derived_source.authority);
+     check(shutdownContract(nativeRoot),'KRM_NATIVE_BASELINE_REGRESSION_REQUIRED');
+     return result;
+@@ -245,13 +245,14 @@
+     check(old.release.native_sha===KRM.native.accepted_source_sha &&
+       baseline.bundle.native.every(r=>sameHash(digest(path.join(productionRoot,r.path)),r.sha256)) &&
+       config?.mode==='ADOPT','KRM_NATIVE_ADOPTION_IDENTITY_CHANGED');
+-    if(baseline.predecessor.terminal) {
++    if(baseline.predecessor.terminal || baseline.predecessor.evidence_closure==='CURRENT_BASELINE_V1') {
+       const p=baseline.predecessor,original=r=>r?{...r,original_path:r.path}:null;
+       const predecessor={...p,journal:original(p.journal),state:original(p.state),history:p.history.map(original)};
+-      const adopted={release:old.release,config_identity_sha256:old.config_identity_sha256,native_mode:'ADOPT',predecessor,native:old.native.map(r=>({...r,preimage_sha256:r.sha256}))};
++      const adopted={release:old.release,config_mode:'ADOPT',config_identity_sha256:old.config_identity_sha256,native_mode:'ADOPT',predecessor,native:old.native.map(r=>({...r,preimage_sha256:r.sha256}))};
+       const recovery=predecessorNativeRecovery(adopted,productionRoot);
+       assertAdoptedNativeCurrent(runtime,recovery.value,productionRoot,adopted);
+-      return {pass:true,result:p.terminal.final_receipt,generation:p.terminal.final_receipt};
++      return {pass:true,result:recovery.result,generation:recovery.generation,
++        ...(recovery.value.runtime_generation_id?{runtime_generation_id:recovery.value.runtime_generation_id}:{})};
+     }
+     const result=baseline.predecessor.history.find(r=>r.path===`.local/ro-stack/krm-transactions/${tx}/operational-recovery/result.json`);
+     check(result && sameHash(digest(path.join(productionRoot,result.path)),result.sha256),
+--- G106/ops/ro-stack/krm-rollover-admission.mjs
++++ 56ba8214/ops/ro-stack/krm-rollover-admission.mjs
+@@ -13,6 +13,7 @@
+ import {inspectAbortedLineage} from './krm-abort-lineage.mjs';
+ import {dataHash,validateReleaseData,isPrivateAddition,validatePrivateAddition} from './krm-release-data.mjs';
+ import {verifyFailedClosureTerminal} from './krm-g95-failed-closure.mjs';
++import {liveSkill516} from './krm-skill516-config.mjs';
+
+ const historicalKrm=KRM;
+ export const CURRENT_BASELINE_CLOSURE='CURRENT_BASELINE_V1';
+@@ -247,7 +248,7 @@
+         'KRM_PREDECESSOR_PAYLOAD_RECEIPT_INVALID');
+       if(b.predecessor)check(payload.fencing_generation===lease.fencing_generation &&
+         sameHash(payload.config_identity_sha256,b.config_identity_sha256),'KRM_PREDECESSOR_PAYLOAD_FENCE_INVALID');
+-      for(const x of payload.files.filter(x=>x.preimage_sha256!==null))
++      for(const x of payload.files.filter(x=>!bounded && x.preimage_sha256!==null))
+         check(x.backup_path && sameHash(hash(at(root,x.backup_path)),x.preimage_sha256),'KRM_PREDECESSOR_PAYLOAD_BACKUP_CHANGED');
+     }
+   }
+@@ -303,7 +304,9 @@
+     for(const row of [...(bundle.native||[]),...(bundle.sql||[]),...(bundle.files||[]),...(bundle.config||[])])
+       if(row.source)addBytes(logicalBase+'/'+row.source,row.sha256,canonicalBase+'/'+row.source);
+   };
+-  payloads(b,tx+'/bundle');
++  // FINALIZED acceptance binds the current inventory and receipts. Its old
++  // install payloads and rollback preimages are no longer recovery inputs.
++  if(!bounded)payloads(b,tx+'/bundle');
+   for(const [logical,value]of values) {
+     const original=/(?:^|\/predecessor-evidence\/)(\.local\/ro-stack\/krm-transactions\/[A-Za-z0-9_-]+\/bundle\/bundle\.json)$/.exec(logical);
+     if(original && ['krm-admitted-bundle-v1',BUNDLE_V2].includes(value.schema_version)) {
+@@ -311,7 +314,7 @@
+         history.find(r=>r.path===logical)?.sha256},root,value);
+       if(!currentOnly)payloads(value,path.posix.dirname(logical),path.posix.dirname(original[1]));
+     }
+-    if(!currentOnly || currentValues.has(logical))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
++    if(!bounded && (!currentOnly || currentValues.has(logical)))for(const row of [...(value.native_preimages||[]),...(value.web_preimages||[]),
+       ...(value.config_preimages||[]),...(value.files||[])])if(row.backup_path)
+       addBytes(row.backup_path,row.preimage_sha256??row.sha256);
+   }
+@@ -349,7 +352,8 @@
+   KRM.owner=verifiedPredecessorOwner(spec,root,b);
+   const job=g108JobWebAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+   const effectiveFiles=job?.files||b.files,effectiveRelease=job?{...b.release,web_sha:G108_JOB_WEB.web_sha}:b.release;
+-  const terminal=spec.terminal==='FINALIZED';
++  const terminal=spec.terminal==='FINALIZED',evidenceClosure=KRM.rollover?.evidence_closure??null,
++    bounded=evidenceClosure===ACCEPTED_BASELINE_CLOSURE;
+   check(['APPLIED','FINALIZED'].includes(spec.terminal??'APPLIED'),'KRM_ROLLOVER_AUTHORITY_REQUIRED');
+   const overlaySpec=spec.web_overlays||[];
+   check(Array.isArray(overlaySpec) && (!overlaySpec.length || terminal),'KRM_WEB_OVERLAY_REQUIRES_FINALIZED_BASE');
+@@ -413,12 +417,11 @@
+   check(byPath.size===manifest.files.length && productionFiles.every(r=>retired.some(x=>x.path===r.path)||sameHash(byPath.get(r.path)?.production_preimage_sha256,r.sha256)),
+     'KRM_PREDECESSOR_PATH_NOT_PRESERVED');
+   const hub=g108HubAmendment({root,txRoot:at(root,tx),transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:j.lease});
+-  assertFiles(root,[...b.native,...productionFiles,...(hub?.config||b.config||[]),...(chain?.absent||[])]);
+-  const rollback=verifyReference(root,j.rollback);verifyPredecessorRollback(root,rollback,b);
++  const amended=liveSkill516(root,b,contract),effectiveConfig=amended?.config||hub?.config||b.config;
++  assertFiles(root,[...b.native,...productionFiles,...(effectiveConfig||[]),...(chain?.absent||[])]);
++  const rollback=verifyReference(root,j.rollback);if(!bounded)verifyPredecessorRollback(root,rollback,b);
+   const assetDelta=inspectRolloverAssetDelta(productionFiles.filter(r=>!retired.some(x=>x.path===r.path)),manifest.files,contract);
+   const history=[reference(root,journalFile),reference(root,bundleFile)];
+-  const evidenceClosure=KRM.rollover?.evidence_closure??null;
+-  const bounded=evidenceClosure===ACCEPTED_BASELINE_CLOSURE;
+   history.push(...inspectAppliedRolloverHistory(root,b,j,j.lease,spec.bundle_sha256,spec.transaction_id,
+     {objectFormat:true,evidenceClosure,contract}));
+   if(applied && !history.some(r=>r.path===applied.product_receipt.path && sameHash(r.sha256,applied.product_receipt.sha256)))
+@@ -438,7 +441,9 @@
+     }
+   }
+   if(aborted)history.push(...aborted.history);
+-  if(KRM.rollover?.native_mode==='ADOPT' && !terminal)check(history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
++  if(KRM.rollover?.native_mode==='ADOPT' && !terminal)check(applied && evidenceClosure===CURRENT_BASELINE_CLOSURE &&
++    history.some(r=>r.path===j.stages.native?.path && sameHash(r.sha256,j.stages.native.sha256)) ||
++    history.some(r=>r.path===tx+'/operational-recovery/result.json') &&
+     history.some(r=>r.path===tx+'/operational-recovery/attempt.json') &&
+     history.some(r=>r.path===tx+'/operational-recovery/generation.json'),'KRM_NATIVE_RECOVERY_HISTORY_REQUIRED');
+   history.push(j.rollback);
+@@ -453,11 +458,12 @@
+     state:reference(root,at(root,STATE)),history,...(evidenceClosure?{evidence_closure:evidenceClosure}:{}),
+     ...(terminal?{terminal:terminalRefs}:{}),
+     ...(overlays?{web_overlays:overlays}:{}),
++    ...(amended?{source_config_amendment:amended.reference}:{}),
+     ...(aborted?{aborted_lineage:aborted.lineage}: {})};
+   const webStage=verifyReference(root,j.stages.web),webReceiptSupported=!!(job || !bounded && webStage.actual?.reused_from ||
+     !webStage.actual?.recovery_attempt && webStage.actual?.receipt?.path===tx+'/payload/web/deploy-receipt.json');
+   return {state,stateHash:hash(at(root,STATE)),receipt:j,predecessor,bundle:b,assetDelta,productionHashesMatch:true,
+-    effective_web:{files:productionFiles,config:hub?.config||b.config,release:{...effectiveRelease,
++    effective_web:{files:productionFiles,config:effectiveConfig,release:{...effectiveRelease,
+       web_sha:chain?.last.live_canonical_sha||chain?.last.web_sha||effectiveRelease.web_sha},chain,receipt_supported:webReceiptSupported},
+     effective_inventory_sha256:effectivePredecessorInventoryHash(productionFiles),
+     ...(applied?{product_inventory_sha256:applied.product_inventory_sha256}:{}),
+@@ -987,7 +993,9 @@
+       const hub=g108HubAmendment({root,txRoot,transactionId:spec.transaction_id,bundle:b,bundleHash:spec.bundle_sha256,lease:journal.lease});
+       check(hub,'KRM_G108_HUB_INCOMPLETE');
+       b={...b,config:hub.config,config_identity_sha256:hub.identity};
+-    }else check(!baseline?.config_amendment&&!baseline?.effective_config,'KRM_G108_HUB_IDENTITY');
++     }else check(!baseline?.config_amendment&&!baseline?.effective_config,'KRM_G108_HUB_IDENTITY');
++     const amended=liveSkill516(root,b,KRM);
++     if(amended)b={...b,config:amended.config,config_identity_sha256:amended.identity};
+     const rows=b?.config,launcher=manifest.files.find(r=>r.path===c.launcher_path);
+     // A Hub-applied predecessor carries its eight Hub targets. Adoption keeps
+     // those exact applied bytes; the contract must pin each as its own preimage.
+--- G106/ops/ro-stack/krm-rollover.mjs
++++ 56ba8214/ops/ro-stack/krm-rollover.mjs
+@@ -69,7 +69,7 @@
+       sha256:p.bundle_sha256}).value;
+     const predecessorOwner=verifiedPredecessorOwner(p,bundleRoot,priorBundle);
+     const effective=effectivePredecessor(bundle,bundleRoot,priorBundle,baseLease,contract);
+-    const generation=verifiedPredecessorNextFence(bundle,bundleRoot,baseLease,contract,{root,closureOptions:{testMode}})-1;
++    const generation=verifiedPredecessorNextFence(bundle,bundleRoot,baseLease,contract,{root,closureOptions:args.closureOptions||{testMode}})-1;
+     check(Number.isSafeInteger(generation) && generation>=0 && generation<Number.MAX_SAFE_INTEGER,'KRM_FENCE_GENERATION_INVALID');
+     const lease={...baseLease,transaction_id:transactionId,bundle_sha256:bundleHash,owner_task_id:contract.owner,owner_window:contract.owner,
+       fencing_generation:generation+1,predecessor_transaction_id:p.transaction_id,
+--- G106/ops/ro-stack/krm-runtime-recovery.mjs
++++ 56ba8214/ops/ro-stack/krm-runtime-recovery.mjs
+@@ -24,6 +24,51 @@
+ const check=(condition,code)=>{if(!condition)throw Error(code);};
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex').toUpperCase();
+ const same=(a,b)=>/^[A-F0-9]{64}$/i.test(a||'')&&a.toUpperCase()===String(b).toUpperCase();
++
++export function assertRuntime(r) {
++  check(r?.pass===true && ['login','char','map'].every(x=>r.counts?.[x]===1 && r.pids?.[x]>0) &&
++    r.dashboard_pid>0 && r.database_pid>0 && r.openkore_runtime_count===0 &&
++    r.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES','KRM_SINGLE_RUNTIME_REQUIRED');
++  return r;
++}
++// Project verified receipt bytes into the existing adoption interface, retaining the original durable reference.
++export function projectNativeGeneration(bundle,runtime,identity,{completed=false}={}) {
++  assertRuntime(runtime);
++  const services=Object.fromEntries(['login','char','map'].map(n=>{
++    const process=runtime.processes?.[n],row=bundle.native.find(r=>r.path.endsWith('/'+n+'-server.exe'));
++    check(process?.pid===runtime.pids[n] && Number.isFinite(Date.parse(process.started_at)) &&
++      typeof process.executable_path==='string' && row && runtime.native_port_owners?.[n]?.length===1 &&
++      runtime.native_port_owners[n][0]===process.pid,completed?'KRM_COMPLETED_NATIVE_GENERATION_INVALID':'KRM_TERMINAL_NATIVE_RUNTIME_INVALID');
++    return [n,{pid:process.pid,start_time:process.started_at,exe_path:process.executable_path,exe_hash:row.sha256,config_identity:bundle.config_identity_sha256}];
++  }));
++  const generation=runtime.procdump_receipt?.runtimeGenerationId;
++  if(completed)check(typeof generation==='string' && generation.length>0 && new Set(Object.values(services).map(x=>x.pid)).size===3,
++    'KRM_COMPLETED_NATIVE_GENERATION_INVALID');
++  return {schema_version:'krm-runtime-generation-v1',...identity,...(completed?{runtime_generation_id:generation}:{}),runtime,services};
++}
++export function completedNativeStageGeneration(bundle,{predecessor:p,journal:j,lease,state,pending,old,stage:r,owner,stageCount}) {
++  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b),stage=j.stages?.native;
++  check(j.status==='APPLIED' && Number.isSafeInteger(j.revision) && j.revision>0 && j.transaction_id===p.transaction_id &&
++    j.owner_task_id===owner && same(j.bundle_sha256,p.bundle_sha256) && equal(j.lease,lease) && lease.status==='ACTIVE' &&
++    lease.transaction_id===p.transaction_id && lease.owner_task_id===owner && same(lease.bundle_sha256,p.bundle_sha256) &&
++    pending.transaction_id===p.transaction_id && pending.lease_id===lease.lease_id && pending.owner_task_id===owner &&
++    pending.fencing_generation===lease.fencing_generation && same(pending.bundle_sha256,p.bundle_sha256) && equal(pending.release,old.release) &&
++    state.production_drift==='OPEN' && state.deployment_lease==='ACTIVE' && state.pending_krm_transaction===p.transaction_id &&
++    state.fencing_generation===lease.fencing_generation && Object.keys(j.stages).length===stageCount,
++    'KRM_COMPLETED_NATIVE_CONTROL_INVALID');
++  check(stage.path==='.local/ro-stack/krm-transactions/'+p.transaction_id+'/stages/native.json' &&
++    r.stage==='native' && r.result==='COMPLETE' && r.transaction_id===p.transaction_id && r.owner_task_id===owner &&
++    r.lease_id===lease.lease_id && r.fencing_generation===lease.fencing_generation && same(r.bundle_sha256,p.bundle_sha256) &&
++    same(r.config_identity_sha256,old.config_identity_sha256) && !r.actual?.reused_from && r.actual?.result==='COMPLETE' &&
++    r.actual.transaction_id===p.transaction_id && r.actual.lease_id===lease.lease_id &&
++    equal(r.actual.artifacts,old.native.map(({path,sha256,preimage_sha256})=>({path,sha256,preimage_sha256}))) &&
++    bundle.release.native_sha===old.release.native_sha && bundle.config_mode==='ADOPT' &&
++    same(bundle.config_identity_sha256,old.config_identity_sha256) && bundle.native.length===old.native.length &&
++    bundle.native.every(x=>old.native.some(y=>x.path===y.path && same(x.sha256,y.sha256) && same(x.preimage_sha256,y.sha256))),
++    'KRM_COMPLETED_NATIVE_STAGE_INVALID');
++  return projectNativeGeneration(bundle,r.actual.runtime_after,{transaction_id:p.transaction_id,bundle_sha256:p.bundle_sha256,
++    lease_id:lease.lease_id,fencing_generation:lease.fencing_generation,original_native_stage:stage},{completed:true});
++}
+
+ // The release bundle stays byte-for-byte sealed. This single transaction can
+ // admit a separately published, immutable tooling tag whose delta is bounded.
+--- G106/ops/ro-stack/krm-scoped-native-build.mjs
++++ 56ba8214/ops/ro-stack/krm-scoped-native-build.mjs
+@@ -1,6 +1,7 @@
+ // Bounded integration of a current-baseline mob-drop change. This is a build
+ // receipt consumer; source publication, lease and live admission stay external.
+-import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';
++import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';import {G138_PROFILE,g138Profile,g138Coverage,importG138Build} from './krm-g138-build.mjs';
++import {RECOVERY_PROFILE,recoveryProfile,recoveryCoverage,importRecoveryBuild} from './krm-recovery-build.mjs';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import {execFileSync} from 'node:child_process';
+@@ -63,7 +64,7 @@
+ });
+ const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
+ const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
+-export const SCOPED_PROFILES=[AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
++export const SCOPED_PROFILES=[RECOVERY_PROFILE,G138_PROFILE,AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
+ export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
+ const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
+ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+@@ -225,7 +226,8 @@
+   return true;
+ }
+ export function scopedProfile(c){
+-  if(c?.native_build?.profile===AUCTION_PROFILE)return auctionProfile(c);
++  if(c?.native_build?.profile===RECOVERY_PROFILE)return recoveryProfile(c);
++  if(c?.native_build?.profile===AUCTION_PROFILE)return auctionProfile(c);if(c?.native_build?.profile===G138_PROFILE)return g138Profile(c);
+   if(c?.native_build?.profile===FUNDS_RESUME_PROFILE){const p=c.native_build,F=FUNDS_RESUME_PINS;
+     need(p.schema_version===1&&p.source_sha===F.source&&p.baseline_sha===F.parent&&p.parent_sha===F.parent&&p.test_source_sha===F.test_source&&
+       c.native.accepted_source_sha===F.source&&p.release_ref===c.native.release_ref&&/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(p.release_ref)&&
+@@ -258,7 +260,8 @@
+   return p;
+ }
+ export function scopedCoverage(result){
+-  if(result.native_build?.profile===AUCTION_PROFILE)return auctionCoverage(result);
++  if(result.native_build?.profile===RECOVERY_PROFILE)return recoveryCoverage(result);
++  if(result.native_build?.profile===AUCTION_PROFILE)return auctionCoverage(result);if(result.native_build?.profile===G138_PROFILE)return g138Coverage(result);
+   if(result.native_build?.profile===FUNDS_RESUME_PROFILE){
+     need(result.evidence_kind==='ACCEPTED_EXISTING_BUILD_REFERENCES_V1'&&result.tests_result==='PASS'&&
+       eq(result.tests_run.map(r=>[r.test_suite,r.checks,r.result,r.source_sha]),[['FUNDS_STANDBY_TRAVEL',23,'PASS',FUNDS_RESUME_PINS.source]])&&
+@@ -303,8 +306,16 @@
+     result.tests_result==='PASS'&&eq(result.tests_run.map(x=>x.test_suite),['SOURCE','CPP_BOUNDARIES','LOADER_DEFAULT','LOADER_CUSTOM','LOADER_REJECT','CONVERTER'])&&
+     result.tests_run.every(x=>x.result==='PASS'&&x.checks>0)&&result.test_applicability?.[0]?.disposition==='REUSE_ACCEPTED_UNCHANGED_BASELINE','TEST_COVERAGE');return true;
+ }
+-export function assertScopedBaseline(build,baseline){
++export function assertScopedBaseline(build,baseline,contract=null){
+   if(!isScopedProfile(build.native_build?.profile))return true;
++  if(contract?.rollover?.native_mode==='ADOPT'){
++    const p=g138Profile(contract),rows=[...build.artifacts.map(r=>({path:r.path,sha256:r.sha256})),
++      ...build.config_artifacts.map(r=>({path:r.source_path,sha256:r.sha256}))];
++    need(eq(build.native_build,p)&&baseline?.release.native_sha===p.source_sha,'ADOPT_BASELINE_SOURCE');
++    need(rows.length===baseline.native.length&&new Set(rows.map(r=>r.path)).size===rows.length&&rows.every(r=>
++      baseline.native.some(x=>x.path==='.local/ro-stack/rathena/'+r.path&&x.sha256.toLowerCase()===r.sha256.toLowerCase())),
++      'ADOPT_BASELINE_ARTIFACT');return true;
++  }
+   need(baseline?.release.native_sha===build.native_build.baseline_sha,'BASELINE_SOURCE');
+   for(const row of build.accepted_baseline_artifacts){
+     const previous=baseline.native.find(x=>x.path==='.local/ro-stack/rathena/'+row.path);
+@@ -313,7 +324,8 @@
+   return true;
+ }
+ export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+-  if(i?.contract?.native_build?.profile===AUCTION_PROFILE)return importAuctionBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
++  if(i?.contract?.native_build?.profile===RECOVERY_PROFILE)return importRecoveryBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
++  if(i?.contract?.native_build?.profile===AUCTION_PROFILE)return importAuctionBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});if(i?.contract?.native_build?.profile===G138_PROFILE)return importG138Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
+   if(i?.contract?.native_build?.profile===FUNDS_RESUME_PROFILE)return importFundsResumeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
+   if(i?.contract?.native_build?.profile===FARM_RESTORE_PROFILE)return importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
+   if(i?.contract?.native_build?.profile===HUNT_B1_PROFILE)return importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
+--- G106/ops/ro-stack/krm-v2-authority.mjs
++++ 56ba8214/ops/ro-stack/krm-v2-authority.mjs
+@@ -1,5 +1,5 @@
+ // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
+-import fs from 'node:fs';
++import fs from 'node:fs'; import {G145_CLOSURE,g145VerifierRef,validateG145ClosureAuthority} from './krm-g145-failed-closure.mjs';
+ import path from 'node:path';
+ import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION,BUNDLE_V2,verifyPredecessorObjects} from './krm-executor-contract.mjs';
+ import {spawnSync} from 'node:child_process';
+@@ -9,6 +9,7 @@
+ import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor16-recovery.mjs';
+ import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
+ import {HUNT_NATIVE_RECOVERY,HUNT_BOOT_RECOVERY,HUNT_POSTCOPY_RECOVERY,HUNT_RUNNING_RECOVERY} from './krm-executor-contract.mjs';
++import {CF970,CF970_SCHEMA,validateCF970Continuation} from './krm-hunt-cf970-continuation.mjs';
+
+ export const G108_SERVICE_ROLLBACK=Object.freeze({
+   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
+@@ -123,6 +124,7 @@
+   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
+ ]);
+ export function assertG111BClosureAction(identity,action){
++  if(identity?.acceptance_continuation){requireFact(ACCEPTANCE_ACTIONS.includes(action),'ACCEPTANCE_CONTINUATION_ACTION');return;}
+   if(identity?.hunt_repair_continuation){requireFact([...HUNT_REPAIR_ACTIONS,'rollover','mutation-entry'].includes(action),'HUNT_REPAIR_ACTION');return;}
+   if(identity?.hunt_recovery){requireFact(['postapply-precheck','close-failed'].includes(action),'HUNT_RECOVERY_CLOSURE_ONLY');return;}
+   requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure&&!identity?.hunt_technical_closure&&!identity?.refine_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
+@@ -412,6 +414,116 @@
+ export const AUTHORITY_REF='refs/heads/codex/canonical-deployment-authority-v2';
+ export const AUTHORITY_PATH='docs/project-control/canonical-deployment-tooling-v2-authority.json';
+ export const REPOSITORY='https://github.com/amadiz1988-boop/terminal-arpg.git';
++export const ACCEPTANCE_CONTINUATION_SCHEMA='krm-acceptance-executor-continuation-v1';
++export const ACCEPTANCE_ACTIONS=Object.freeze(['health','acceptance','finalize']);
++export const ACCEPTANCE_PATHS=Object.freeze(['ops/ro-stack/krm-executor-contract.mjs','ops/ro-stack/krm-v2-authority.mjs',
++  'ops/ro-stack/krm-release-bundle.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/tests/test-krm-release-executor.mjs']);
++const acceptanceContinuation=(d,a)=>a.release_admissions?.[d.release_id]?.executor_continuation;
++export function validateAcceptanceContinuation(d,authority,facts,action){
++  const x=acceptanceContinuation(d,authority);if(x?.schema_version!==ACCEPTANCE_CONTINUATION_SCHEMA)return null;
++  const p=x.original,c=x.closure;
++  requireFact(d.kind==='NATIVE_SUCCESSOR'&&p?.transaction_id===d.release_id&&p.owner_task_id===d.owner_task_id&&
++    p.executor_sha===d.cutover.executor_exact_sha&&sameHash(p.fingerprint,d.executor.sha256)&&
++    sameHash(p.bundle_sha256,d.cutover.bundle_sha256)&&p.release_digest===d.digest&&
++    hex(p.authority_sha,40)&&hex(p.release_sha256,64)&&hex(p.producer_release_sha256,64),'ACCEPTANCE_CONTINUATION_ORIGINAL');
++  requireFact(hex(x.executor_sha,40)&&x.executor_sha!==p.executor_sha&&authority.tooling_sha===x.executor_sha&&
++    facts.head===x.executor_sha&&facts.remote_tooling_sha===x.executor_sha&&facts.clean===true&&facts.repository===REPOSITORY&&
++    hex(x.fingerprint,64)&&sameHash(facts.fingerprint,x.fingerprint)&&sameHash(authority.executor_fingerprint,x.fingerprint),
++    'ACCEPTANCE_CONTINUATION_EXECUTOR');
++  requireFact(Array.isArray(x.changed_paths)&&x.changed_paths.length>0&&x.changed_paths.every(v=>ACCEPTANCE_PATHS.includes(v))&&
++    same(x.changed_paths,[...new Set(x.changed_paths)].sort())&&same(facts.acceptance_changed_paths,x.changed_paths)&&
++    hex(x.diff_sha256,64)&&sameHash(facts.acceptance_diff_sha256,x.diff_sha256),'ACCEPTANCE_CONTINUATION_SOURCE_SCOPE');
++  const old=JSON.parse(facts.acceptance_original_authority_bytes),before=old.release_admissions?.[d.release_id],now=authority.release_admissions?.[d.release_id];
++  requireFact(old.schema_version===authority.schema_version&&old.status==='ACTIVE'&&old.repository===authority.repository&&
++    old.tooling_sha===p.executor_sha&&sameHash(old.executor_fingerprint,p.fingerprint)&&before?.executor_continuation===undefined&&
++    same(before,Object.fromEntries(Object.entries(now).filter(([k])=>k!=='executor_continuation'))),'ACCEPTANCE_CONTINUATION_ADMISSION');
++  requireFact(c&&path.isAbsolute(c.production_root)&&typeof c.lease_id==='string'&&c.lease_id.length>0&&
++    Number.isSafeInteger(c.fencing_generation)&&c.fencing_generation>0&&Number.isSafeInteger(c.journal_revision)&&c.journal_revision>0&&
++    same(c.allowed_actions,ACCEPTANCE_ACTIONS)&&(action===undefined||ACCEPTANCE_ACTIONS.includes(action)), 'ACCEPTANCE_CONTINUATION_ACTION');
++  return x;
++}
++export function acceptanceReleaseFromSealed(bundle,bundleHash,producerRelease,releaseData){
++  const d=validateCutover(releaseData),core=v=>Object.fromEntries(Object.entries(v).filter(([k])=>!['digest','cutover'].includes(k)));
++  requireFact(same(core(producerRelease),core(d))&&d.owner_task_id===bundle.owner_task_id&&
++    d.cutover.executor_exact_sha===bundle.tooling?.git_sha&&sameHash(d.cutover.bundle_sha256,bundleHash)&&
++    d.cutover.sql_identity===dataHash(bundle.sql)&&d.cutover.config_identity===dataHash(bundle.config||[])&&
++    d.cutover.rollback.preimages_sha256===dataHash(bundle.rollback)&&same(d.cutover.mutation_scope,
++      [...new Set(stagesFor(bundle).filter(s=>!adoptsStage(bundle,s)).map(s=>s.startsWith('sql-')?'SQL':s.toUpperCase()))].sort()),
++    'ACCEPTANCE_CONTINUATION_SEALED_RELEASE');return d;
++}
++export function assertAcceptanceRetainedTooling(bundle,executorFiles,hashFile,changedPaths){
++  requireFact(changedPaths.every(p=>ACCEPTANCE_PATHS.includes(p))&&bundle.executor_tooling?.length===executorFiles.length&&
++    bundle.executor_tooling.every((r,i)=>r.path===executorFiles[i]&&(changedPaths.includes(r.path)||sameHash(hashFile(r.path),r.sha256)))&&
++    bundle.abort_tooling?.length===2&&bundle.abort_tooling.every(r=>sameHash(hashFile(r.path),r.sha256))&&
++    bundle.dashboard_caller_helper&&sameHash(hashFile(bundle.dashboard_caller_helper.path),bundle.dashboard_caller_helper.sha256),
++    'ACCEPTANCE_CONTINUATION_RETAINED_TOOLING');return true;
++}
++export function verifyAcceptanceContinuationTooling({bundle,bundleHash,producerRelease,root,toolingRoot,executorFiles,hashFile}){
++  requireFact(path.resolve(toolingRoot)===path.resolve(TOOL_ROOT),'ACCEPTANCE_CONTINUATION_ROOT');
++  const releaseData=JSON.parse(fs.readFileSync(path.join(transactionPath(root,producerRelease.release_id),'release-data.json'),'utf8'));
++  const d=acceptanceReleaseFromSealed(bundle,bundleHash,producerRelease,releaseData),identity=canonicalLiveAuthority(d),x=identity.acceptance_continuation;
++  requireFact(x&&bundle.tooling?.git_sha===x.original.executor_sha&&bundle.owner_task_id===x.original.owner_task_id&&
++    sameHash(bundle.producer_binding?.release?.sha256,x.original.producer_release_sha256),'ACCEPTANCE_CONTINUATION_BUNDLE');
++  assertAcceptanceRetainedTooling(bundle,executorFiles,hashFile,x.changed_paths);return identity;
++}
++export function assertAcceptanceContinuationState(ctx,tooling){
++  const x=tooling?.acceptance_continuation;if(!x)return;
++  const c=x.closure,tx=ctx.txRoot,j=JSON.parse(fs.readFileSync(path.join(tx,'journal.json'),'utf8'));
++  requireFact(path.resolve(ctx.root)===path.resolve(c.production_root)&&ctx.transactionId===x.original.transaction_id&&
++    ctx.lease.lease_id===c.lease_id&&ctx.lease.fencing_generation===c.fencing_generation&&j.status==='APPLIED'&&
++    j.revision===c.journal_revision&&same(j.lease,ctx.lease)&&same(j.stages,c.stages)&&same(j.rollback,c.rollback)&&
++    Object.keys(j.stages).length===stagesFor(ctx.bundle).length,'ACCEPTANCE_CONTINUATION_APPLIED_STATE');
++  const base='.local/ro-stack/krm-transactions/'+ctx.transactionId+'/';
++  const paths={journal:base+'journal.json',lease:'.local/ro-stack/production-deployment-lease/lease.json',
++    pending:'.local/ro-stack/krm-successor.pending.json',state:'.local/ro-stack/production-deployment-state.json'};
++  for(const [key,p]of Object.entries(paths)){requireFact(c.controls?.[key]?.path===p,'ACCEPTANCE_CONTINUATION_CONTROL_PATH');verifyReference(ctx.root,c.controls[key]);}
++  for(const ref of [...Object.values(c.stages),c.rollback,c.handoff])verifyReference(ctx.root,ref);
++  requireFact(c.handoff?.path===base+'handoff.complete.json'&&
++    sameHash(bytesHash(fs.readFileSync(path.join(tx,'release-data.json'))),x.original.release_sha256)&&
++    ['terminal.intent.json','final-receipt.json','closed.json','lease-released.json'].every(f=>!fs.existsSync(path.join(tx,f))),
++    'ACCEPTANCE_CONTINUATION_TERMINAL_OR_RELEASE');
++}
++export function acceptanceVerifierIdentity(tooling){
++  if(!tooling)return {};
++  return {verifier_provenance:{schema_version:'krm-acceptance-verifier-v1',executor_sha:tooling.executor_sha,
++    fingerprint:tooling.executor_fingerprint,authority_sha:tooling.authority_sha,authority_file_sha256:tooling.authority_file_sha256,
++    continuation:tooling.acceptance_continuation??null,continuation_sha256:tooling.acceptance_continuation?dataHash(tooling.acceptance_continuation):null}};
++}
++export function validateAcceptanceVerifierProvenance(receipt,d,authority,authorityHash,facts){
++  const p=receipt.verifier_provenance;
++  const admission=authority.release_admissions?.[d.release_id];
++  requireFact(authority.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&authority.repository===REPOSITORY&&
++    admission?.status==='ACTIVE'&&admission.owner_task_id===d.owner_task_id&&admission.manifest_digest===d.digest,
++    'ACCEPTANCE_VERIFIER_AUTHORITY');
++  requireFact(p?.schema_version==='krm-acceptance-verifier-v1'&&hex(p.authority_sha,40)&&sameHash(p.authority_file_sha256,authorityHash)&&
++    p.executor_sha===authority.tooling_sha&&sameHash(p.fingerprint,authority.executor_fingerprint), 'ACCEPTANCE_VERIFIER_PROVENANCE');
++  const x=validateAcceptanceContinuation(d,authority,facts,'finalize');
++  if(x)requireFact(same(p.continuation,x)&&sameHash(p.continuation_sha256,dataHash(x))&&
++    receipt.transaction_id===x.original.transaction_id&&receipt.owner_task_id===x.original.owner_task_id&&
++    receipt.lease_id===x.closure.lease_id&&receipt.fencing_generation===x.closure.fencing_generation&&
++    sameHash(receipt.bundle.sha256,x.original.bundle_sha256),'ACCEPTANCE_VERIFIER_CONTINUATION');
++  else {
++    const cf970=validateCF970Continuation(d,authority,facts,'finalize');
++    requireFact(p.continuation===null&&p.continuation_sha256===null&&p.executor_sha===(cf970?.executor_sha??d.cutover.executor_exact_sha)&&
++      sameHash(p.fingerprint,cf970?.fingerprint??d.executor.sha256)&&(!cf970||receipt.transaction_id===d.release_id&&
++      receipt.owner_task_id===d.owner_task_id&&sameHash(receipt.bundle?.sha256,CF970.bundle_sha256)),'ACCEPTANCE_VERIFIER_ORIGINAL');
++  }
++  return true;
++}
++export function verifyAcceptanceVerifierProvenance(receipt,d){
++  const p=receipt.verifier_provenance;requireFact(p&&hex(p.authority_sha,40),'ACCEPTANCE_VERIFIER_PROVENANCE');
++  const bytes=gitBytes('show',p.authority_sha+':'+AUTHORITY_PATH),a=JSON.parse(bytes),x=acceptanceContinuation(d,a);
++  const facts={repository:REPOSITORY,head:p.executor_sha,remote_tooling_sha:p.executor_sha,clean:true,fingerprint:p.fingerprint};
++  if(acceptanceContinuation(d,a)?.schema_version===CF970_SCHEMA)Object.assign(facts,{
++    cf970_changed_paths:git('diff','--name-only',CF970.producer,p.executor_sha).split(/\r?\n/).filter(Boolean).sort(),
++    cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,p.executor_sha)),
++    cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
++  if(x?.schema_version===ACCEPTANCE_CONTINUATION_SCHEMA)Object.assign(facts,{
++    acceptance_changed_paths:git('diff','--name-only',x.original.executor_sha,p.executor_sha).split(/\r?\n/).filter(Boolean).sort(),
++    acceptance_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',x.original.executor_sha,p.executor_sha)),
++    acceptance_original_authority_bytes:gitBytes('show',x.original.authority_sha+':'+AUTHORITY_PATH)});
++  return validateAcceptanceVerifierProvenance(receipt,d,a,bytesHash(bytes),facts);
++}
+ export const TOOL_ROOT=fileURLToPath(new URL('../../',import.meta.url));
+ const requireFact=(ok,code)=>{if(!ok)throw Error('V2_'+code);};
+ const hex=(x,n)=>typeof x==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(x);
+@@ -630,7 +742,8 @@
+   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
+     authority.repository===REPOSITORY&&authority.tooling_ref===TOOLING_REF&&
+     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
+-  const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
++  const acceptance=validateAcceptanceContinuation(d,authority,facts,recoveryAction),cf970=validateCF970Continuation(d,authority,facts,recoveryAction);
++  const g145=d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?validateG145ClosureAuthority(d,authority,facts,recoveryAction):null; const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
+     validateG114F34RecoveryAuthority(d,authority,facts,recoveryAction):null;
+   const g114=d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
+     validateG114RecoveryAuthority(d,authority,facts,recoveryAction):null;
+@@ -654,7 +767,7 @@
+     validateRefineClosureAuthority(d,authority,facts):null;
+   const huntRepair=d.release_id===HUNT_REPAIR_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
+     validateHuntRepairAuthority(d,authority,facts,recoveryAction):null;
+-  if(!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
++  if(!cf970&&!acceptance&&!g145&&!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
+   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
+   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
+@@ -675,7 +788,8 @@
+       same(d.changes.map(r=>r.path).sort(),exact)&&d.changes.every(r=>r.operation!=='DELETE')&&
+       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
+   }
+-  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:authority.tooling_sha,
++  return {executor_schema:EXECUTOR_SCHEMA,executor_sha:g145?facts.head:authority.tooling_sha,...(g145?{g145_recovery:g145}:{}),
++    ...(acceptance?{acceptance_continuation:acceptance}:{}),...(cf970?{cf970_continuation:cf970}:{}),
+     ...(huntRepair?{hunt_repair_continuation:huntRepair}:{}),
+     ...(f34?{g114_f34_recovery:f34}:{}),...(g114?{g114_recovery:g114}:{}),...(recovery?{g106_recovery:recovery}:{}),...(huntRecovery?{hunt_recovery:huntRecovery,hunt_technical_closure:huntRecovery}:{}),
+     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
+@@ -721,7 +835,13 @@
+   const authority=JSON.parse(git('show',authoritySha+':'+AUTHORITY_PATH));
+   const facts={repository,head:git('rev-parse','HEAD'),
+     remote_tooling_sha:remote(TOOLING_REF),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
+-    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
++    fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
++  const acceptance=acceptanceContinuation(d,authority);
++  if(acceptance?.schema_version===CF970_SCHEMA)Object.assign(facts,{cf970_changed_paths:git('diff','--name-only',CF970.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort(),cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,'HEAD')),cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
++  if(acceptance?.schema_version===ACCEPTANCE_CONTINUATION_SCHEMA)Object.assign(facts,{
++    acceptance_changed_paths:git('diff','--name-only',acceptance.original.executor_sha,'HEAD').split(/\r?\n/).filter(Boolean).sort(),
++    acceptance_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',acceptance.original.executor_sha,'HEAD')),
++    acceptance_original_authority_bytes:gitBytes('show',acceptance.original.authority_sha+':'+AUTHORITY_PATH)});
+   if(d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)
+     facts.g114_f34_diff_sha256=bytesHash(gitBytes('diff','--binary','--no-ext-diff',G114_F34_RECOVERY.tooling,'HEAD'));
+   if(d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation)
+@@ -753,7 +873,8 @@
+   if(authority.g95_tooling_adoption!==undefined)
+     facts.historical_authority_bytes=gitBytes('show',G95_BRIDGE_AUTHORITY+':'+AUTHORITY_PATH);
+   const identity=continuationAction?validateContinuationAuthority(d,authority,facts,continuationAction):validateToolingAuthority(d,authority,facts,recoveryAction);
+-  return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF};
++  return {...identity,authority_sha:authoritySha,authority_ref:AUTHORITY_REF,executor_fingerprint:facts.fingerprint,
++    authority_file_sha256:bytesHash(gitBytes('show',authoritySha+':'+AUTHORITY_PATH))};
+ }
+ export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executor_sha:d.cutover.executor_exact_sha,
+   release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,product_version:d.cutover.product_version,
+@@ -834,7 +955,20 @@
+     product.native_sha===old.release.native_sha&&product.asset_sha===(effective.chain?.last?.asset_sha??old.release.asset_sha)&&
+     product.inventory_sha256===effectivePredecessorInventoryHash(effective.files),
+     'BUNDLE_PRODUCT_PREDECESSOR_IDENTITY');
+-  const failed=state.last_failed_transaction_closure;
++  const marker=state.last_failed_transaction_closure,latest=state.latest_deployment_transaction_state;
++  requireFact(!marker||Number.isSafeInteger(marker.fencing_generation)&&marker.fencing_generation>=0&&
++    marker.fencing_generation<=state.fencing_generation,'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
++  const retained=marker&&marker.fencing_generation<product.fence&&state.fencing_generation===product.fence&&
++    transaction.status==='FINALIZED'&&transaction.transaction_id===product.deploy_id&&
++    transaction.receipt_sha256===product.receipt_sha256&&latest?.status==='FINALIZED'&&
++    latest.transaction_id===product.deploy_id&&latest.fence===product.fence&&
++    latest.receipt_sha256===product.receipt_sha256&&latest.revision===transaction.revision&&
++    (last||transaction.revision===journal.revision);
++  const failed=retained?null:marker;
++  requireFact(!failed||failed.fencing_generation===state.fencing_generation&&failed.fencing_generation>product.fence&&
++    latest?.status==='FAILED_CLOSED'&&latest.transaction_id===failed.transaction_id&&
++    latest.fence===state.fencing_generation&&latest.revision===transaction.revision&&
++    latest.receipt_sha256===failed.terminal_receipt?.sha256,'BUNDLE_TRANSACTION_PREDECESSOR_IDENTITY');
+   requireFact(transaction.fence===state.fencing_generation&&
+     transaction.transaction_id===(failed?.transaction_id||product.deploy_id)&&
+     transaction.receipt_sha256===(failed?.terminal_receipt?.sha256||product.receipt_sha256)&&
+--- G106/ops/ro-stack/krm-web-only-executor.mjs
++++ 56ba8214/ops/ro-stack/krm-web-only-executor.mjs
+@@ -1,6 +1,6 @@
+ // G95 actions of the canonical KRM executor. Shared lease, transaction directory,
+ // journal, lock, receipts and Dashboard deployment implementation remain canonical.
+-import fs from 'node:fs';
++import fs from 'node:fs'; import {G145_CLOSURE,G145_SERVICE,G145_ROLLBACK,isG145Incident as g145,g145ClosurePhase,g145RecoveryState,verifyG145ServiceIncident} from './krm-g145-failed-closure.mjs';
+ import path from 'node:path';
+ import {createHash,randomUUID} from 'node:crypto';
+ import {spawnSync} from 'node:child_process';
+@@ -594,7 +594,7 @@
+   check(j.status===(isRollback?'APPLIED':'READY')&&equal(i.manifest,p.manifest)&&
+     attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&attempt.transaction_id===c.transactionId,'G95_EXECUTOR_DISPATCH_REQUIRED');
+   process.kill(lock.pid,0);candidate(m);
+-  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
++  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+   else check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+   const inputs=continuing?interruptedRollbackInputs(c,p,a,m):null;
+   if(continuing)check(equal(attempt.evidence,inputs.refs),'G106_ROLLBACK_CONTINUATION_BINDING');
+@@ -608,22 +608,22 @@
+ export function verifyG106RecoveryPayload(c,p,a,m){
+   check(!c.recoveryPins||c.testMode===true,'G106_RECOVERY_PINS_TEST_ONLY');
+   const pin=recoveryPins(c);
+-  check(['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)&&(c.testMode||(c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)), 'G106_RECOVERY_ACTION');
++  check((['rollback','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action??c.phase)||g145ClosurePhase(c))&&(c.testMode||(c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)), 'G106_RECOVERY_ACTION');
+   check(c.transactionId===pin.transaction&&c.owner===pin.owner&&p.lease.lease_id===pin.leaseId&&p.lease.fencing_generation===pin.fence&&
+     sameHash(hash(at(c.txRoot,'admission.json')),pin.admission)&&sameHash(hash(at(c.txRoot,'manifest.json')),pin.manifest)&&
+-    sameHash(hash(at(c.root,STATE)),pin.state)&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
++    (g145(c)?g145RecoveryState(c,pin,hash(at(c.root,STATE))):sameHash(hash(at(c.root,STATE)),pin.state))&&a.source.source.sha===pin.ui&&a.source.tooling.sha===pin.tooling,
+     'G106_RECOVERY_SEALED_INPUT');
+   const j=read(at(c.txRoot,'journal.json')),applied={schema_version:j.schema_version,transaction_id:j.transaction_id,
+     owner_task_id:j.owner_task_id,status:'APPLIED',revision:2,lease:p.lease,stages:j.stages,manifest:a.manifest};
+-  check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status)&&sameHash(digest(serial(applied)),pin.appliedJournal)&&
++  check((['APPLIED','ROLLBACK_RESTORED'].includes(j.status)||g145ClosurePhase(c)&&j.status==='FAILED_CLOSED')&&sameHash(digest(serial(applied)),pin.appliedJournal)&&
+     sameHash(j.stages.web.sha256,pin.applyReceipt)&&sameHash(hash(at(c.root,j.stages.web.path)),pin.applyReceipt)&&
+     m.release_data.digest===pin.digest&&m.release_data.executor.sha256===pin.fingerprint,'G106_RECOVERY_ORIGINAL');
+   candidate(m);return {producer:pin.tooling,verifier:c.liveTooling?.executor_sha??'ISOLATED',manifest_sha256:pin.manifest};
+ }
+
+-const g114=c=>c.transactionId===G114_RECOVERY.transaction||(c.testMode&&c.servicePins?.profile==='G114_F30_V1');
+-const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:c.transactionId===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:g114(c)?G114_RECOVERY:G106_RECOVERY;
+-const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:g114(c)?G114_SERVICE:G106_SERVICE;
++const g114=c=>c.transactionId===G114_RECOVERY.transaction||(c.testMode&&c.servicePins?.profile==='G114_F30_V1'); const restored=c=>g114(c)||g145(c);
++const recoveryPins=c=>c.testMode&&c.recoveryPins?c.recoveryPins:g145(c)?G145_CLOSURE:c.transactionId===G114_F34_RECOVERY.transaction?G114_F34_RECOVERY:g114(c)?G114_RECOVERY:G106_RECOVERY;
++const servicePins=c=>c.testMode&&c.servicePins?c.servicePins:g145(c)?G145_SERVICE:g114(c)?G114_SERVICE:G106_SERVICE;
+ function servicePredecessor(c,p){
+   const pin=servicePins(c).previous;if(!pin)return [];
+   const dir=at(c.txRoot,pin.directory),file=at(dir,'admission.json'),old=external(file,pin.admissionSha256);
+@@ -643,7 +643,7 @@
+   const refs=[[at(c.root,pin.failure),pin.failureSha256],[at(c.txRoot,'rollback.attempt.json'),pin.attemptSha256],
+     [at(c.txRoot,'rollback.dispatch.json'),pin.dispatchSha256]];
+   for(const [f,h]of refs)check(sameHash(hash(f),h),'G106_SERVICE_INCIDENT_CHANGED');
+-  const failure=read(refs[0][0]),attempt=read(refs[1][0]),dispatch=read(refs[2][0]);
++  const failure=read(refs[0][0]),attempt=read(refs[1][0]),dispatch=read(refs[2][0]); if(g145(c))verifyG145ServiceIncident(c,failure,attempt);
+   check(failure.failure_phase==='ROLLBACK_DASHBOARD_STOP'&&failure.error==='REAUTH_NODE_IDENTITY_UNKNOWN'&&
+     failure.reauth_old_start_gate?.passed===false&&failure.reauth_old_start_gate.start_attempted===false&&
+     failure.dashboard_pid_after===0&&failure.rollback_performed===false&&
+@@ -745,7 +745,7 @@
+   if(!exists(at(dir,'reconciled.json')))writeNew(at(dir,'reconciled.json'),{result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,verified_at:now()});
+   return {result:r.result,receipt:reference(c.root,resultFile),journal_revision:2,lease_released:false,replayed:completed};
+ }
+-const reconciliationPins=c=>c.testMode&&c.reconciliationPins?c.reconciliationPins:g114(c)?servicePins(c):G106_SERVICE_RECONCILIATION;
++const reconciliationPins=c=>c.testMode&&c.reconciliationPins?c.reconciliationPins:restored(c)?servicePins(c):G106_SERVICE_RECONCILIATION;
+ // Reuse successful canonical service receipts for this incident. Reconciliation
+ // observes the same generation after parent/child exit and never launches it.
+ function restoredServiceInputs(c,p,a,m,{afterRollback=false}={}){
+@@ -755,7 +755,7 @@
+   check(gate.schema_version==='g106-dashboard-service-admission-v1'&&gate.transaction_id===c.transactionId&&gate.owner_task_id===c.owner&&
+     gate.lease_id===p.lease.lease_id&&gate.fencing_generation===p.lease.fencing_generation&&gate.min_drain_ms===600000&&gate.max_attempts===1&&
+     equal(gate.native_identity,a.native_identity)&&equal(gate.protected_files,[...m.files,...a.baseline.native,...a.baseline.config].map(({path,sha256})=>({path,sha256})))&&
+-    (c.testMode||gate.verifier?.executor_sha===c.liveTooling.executor_sha&&equal(gate.verifier?.g114_recovery,c.liveTooling.g114_recovery)),
++    (c.testMode||(g145(c)?equal(gate.verifier,c.liveTooling):gate.verifier?.executor_sha===c.liveTooling.executor_sha&&equal(gate.verifier?.g114_recovery,c.liveTooling.g114_recovery))),
+     'G114_SERVICE_ADMISSION');
+   serviceResult(c,p,gate,result,hash(at(dir,'admission.json')));
+   check(child.status===0&&child.error===null&&child.signal===null&&Number.isSafeInteger(child.pid)&&child.pid>0&&
+@@ -801,7 +801,7 @@
+ }
+
+ function reconciliationInputs(c,p,a,m){
+-  if(g114(c))return restoredServiceInputs(c,p,a,m);
++  if(restored(c))return restoredServiceInputs(c,p,a,m);
+   const pin=reconciliationPins(c),dir=at(c.txRoot,pin.directory);serviceEvidence(c,p,a,m);
+   check(pin.directory===servicePins(c).directory&&!['result.json','reconciled.json'].some(f=>exists(at(dir,f))),'G106_RECONCILIATION_OUTCOME_CONFLICT');
+   const refs=Object.entries(pin.files).map(([f,h])=>{external(at(dir,f),h);return reference(c.root,at(dir,f));});
+@@ -830,7 +830,7 @@
+ async function observeReconciliation(c,i){
+   if(c.testMode)return c.adapter.reconcileObservation();
+   const quote=s=>"'"+s.replaceAll("'","''")+"'";
+-  const code=`$ErrorActionPreference='Stop'; . ${quote(at(here,'job-breakaway-launch.ps1'))}; . ${quote(at(here,'krm-dashboard-phase.ps1'))}; Get-G106ReconciliationObservation -Root ${quote(c.root)} -DashboardPid ${i.pin.generation.pid} -OriginalParent ${i.gate.executor_claim.pid} -OriginalChild ${i.child.pid} | ConvertTo-Json -Depth 10 -Compress`;
++  const code=`$ErrorActionPreference='Stop'; . ${quote(at(here,'job-breakaway-launch.ps1'))}; . ${quote(at(here,'krm-dashboard-phase.ps1'))}; Get-G106ReconciliationObservation -Root ${quote(c.root)} -DashboardPid ${i.pin.generation.pid} -OriginalParent ${i.gate.executor_claim.pid} -OriginalChild ${i.child.pid} -Transaction ${quote(c.transactionId)} | ConvertTo-Json -Depth 10 -Compress`;
+   const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(code,'utf16le').toString('base64')],{encoding:'utf8',windowsHide:true,env:windowsPowerShellEnv(),timeout:30000,maxBuffer:1024*1024});
+   check(r.status===0&&!r.error,'G106_RECONCILIATION_OBSERVATION:'+String(r.stderr||r.error||'').slice(0,1000));return JSON.parse(r.stdout.trim());
+ }
+@@ -843,7 +843,7 @@
+   const core={schema_version:'g106-dashboard-service-adoption-v1',result:'DASHBOARD_SERVICE_RESTORED_RELEASE_INCOMPLETE',transaction_id:c.transactionId,
+     owner_task_id:c.owner,lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,journal_revision:2,lease_released:false,max_new_launches:0,
+     original_evidence:i.refs,original_verifier:i.pin.original_verifier,reconciliation_verifier:c.liveTooling??{test_mode:true},
+-    generation:i.pin.generation,original_child_exit:i.child.status,original_result_absent:!g114(c),historical_drain:i.failure.reauth_old_start_gate};
++    generation:i.pin.generation,original_child_exit:i.child.status,original_result_absent:!restored(c),historical_drain:i.failure.reauth_old_start_gate};
+   const saved=replayed?read(file):null;
+   if(saved)check(equal(saved.core,core)&&equal(Object.keys(saved).sort(),['core','executor_claim','first_observation','last_observation','verified_at'])&&Number.isFinite(Date.parse(saved.verified_at))&&
+     saved.executor_claim?.transaction_id===c.transactionId&&Number.isSafeInteger(saved.executor_claim.pid)&&typeof saved.executor_claim.token==='string','G106_RECONCILIATION_RECEIPT_CHANGED');
+@@ -863,10 +863,10 @@
+   cut(c,'g106-reconciliation-adoption');
+   return {result:core.result,receipt:reference(c.root,file),journal_revision:2,lease_released:false,replayed};
+ }
+-const rollbackPins=c=>c.testMode&&c.rollbackPins?c.rollbackPins:g114(c)?{directory:'recovery/g114-interrupted-rollback-1'}:G106_ROLLBACK_CONTINUATION;
++const rollbackPins=c=>c.testMode&&c.rollbackPins?c.rollbackPins:g145(c)?G145_ROLLBACK:g114(c)?{directory:'recovery/g114-interrupted-rollback-1'}:G106_ROLLBACK_CONTINUATION;
+ const rollbackRecord=(c,name)=>at(c.txRoot,rollbackPins(c).directory+'/'+name);
+ export function g106RollbackEvidence(c,requireAttempt=false){
+-  if(g114(c))return restoredRollbackEvidence(c,requireAttempt);
++  if(restored(c))return restoredRollbackEvidence(g145ClosurePhase(c)&&!c.profile?context(c):c,requireAttempt);
+   check(c.testMode===true||(!c.rollbackPins&&!c.servicePins&&!c.reconciliationPins&&!c.recoveryPins),'G106_RECOVERY_PINS_TEST_ONLY');
+   const pin=rollbackPins(c),s=servicePins(c),q=reconciliationPins(c),p=recoveryPins(c);
+   const dirs=[s.previous?.directory,s.directory,pin.directory].filter(Boolean),refs=[];
+@@ -924,7 +924,7 @@
+ }
+ async function rollback(c){
+   const {p,a,m}=persisted(c);owned(c,p,a);await unchanged(c,a);
+-  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
++  if((c.liveTooling?.g114_f34_recovery||c.liveTooling?.g106_recovery||c.liveTooling?.g114_recovery||c.liveTooling?.g145_recovery)||c.testMode&&c.recoveryPins)verifyG106RecoveryPayload(c,p,a,m);
+   const j=read(at(c.txRoot,'journal.json'));check(['APPLIED','ROLLBACK_RESTORED'].includes(j.status),'G95_ROLLBACK_APPLIED_REQUIRED');
+   const intent=read(at(c.txRoot,'web.intent.json')),file=at(c.root,intent.run_root+'/rollback-receipt.json');
+   const continuing=c.action==='resume-rollback',attemptFile=continuing?rollbackRecord(c,'attempt.json'):at(c.txRoot,'rollback.attempt.json');
+--- target/ops/ro-stack/manifest-runtime-closure.mjs
++++ 56ba8214/ops/ro-stack/manifest-runtime-closure.mjs
+@@ -5,8 +5,9 @@
+ import { createRequire } from 'node:module';
+
+ const require = createRequire(import.meta.url);
++export function runtimeClosure(manifest, candidateRoot, productionRoot, complete = false) {
++// Metadata-only imports do not use the parser; every closure operation requires it.
+ const { parse } = require('acorn');
+-export function runtimeClosure(manifest, candidateRoot, productionRoot, complete = false) {
+ const listed = new Set(manifest.files.map((file) => file.path.replaceAll('\\', '/')));
+ const visited = new Set();
+ const references = new Map();
+--- target/ops/ro-stack/native-amendment-chain.mjs
++++ 56ba8214/ops/ro-stack/native-amendment-chain.mjs
+@@ -470,7 +470,9 @@
+   fs.renameSync(temporary, file);
+ }
+
++import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
+ export function applyNextNativeAmendment(root, plan, now = new Date()) {
++  legacyIsolatedOnly(root);
+   const { input, candidateManifestPath, currentHashes } = plan;
+   const dir = boundedPath(root, '.local/ro-stack');
+   const leaseFile = path.join(dir, 'production-deployment-lease/lease.json');
+--- target/ops/ro-stack/native-command-contract-amendment.mjs
++++ 56ba8214/ops/ro-stack/native-command-contract-amendment.mjs
+@@ -188,8 +188,10 @@
+     rollback_executables_ready:true, rollback_previous_contract_ready:true };
+ }
+
++import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
+ export async function deployCommandContractAmendment({ root, nativeRoot, manifestFile, manifestSha256,
+   adapter, governanceSha, timeoutMs = 60000 }) {
++  legacyIsolatedOnly(root);
+   need(/^[a-f0-9]{40}$/i.test(governanceSha || ''), 'GOVERNANCE_SHA_REQUIRED');
+   const preflight = preflightCommandContractAmendment({root,nativeRoot,manifestFile,manifestSha256});
+   const x = anchored(root,manifestFile,nativeRoot), lock = path.join(x.dir,'native-command-contract-amendment.lock');
+--- target/ops/ro-stack/native-runtime-contract-artifact.mjs
++++ 56ba8214/ops/ro-stack/native-runtime-contract-artifact.mjs
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env node
++import {legacyIsolatedOnly} from './krm-entry-boundary.mjs';
+ // One approved Native runtime contract artifact, bound to the existing M1
+ // candidate and owner lease. This is intentionally not an arbitrary-file deployer.
+ import fs from 'node:fs';
+@@ -203,6 +204,7 @@
+ }
+
+ export function restoreContractPreimage({ target, backup, oldHash }) {
++  legacyIsolatedOnly(path.dirname(target));
+   need(equalHash(digest(backup), oldHash), 'NATIVE_CONTRACT_ROLLBACK_PREIMAGE_INVALID');
+   const restore = target + '.restore-' + randomUUID();
+   fs.copyFileSync(backup, restore, fs.constants.COPYFILE_EXCL);
+@@ -212,6 +214,7 @@
+ }
+
+ export function replaceContractImage({ target, staged, displaced, backup, oldHash, newHash, afterReplace }) {
++  legacyIsolatedOnly(path.dirname(target));
+   need(equalHash(digest(target), oldHash) && equalHash(digest(backup), oldHash) &&
+     equalHash(digest(staged), newHash), 'NATIVE_CONTRACT_REPLACE_PRECONDITION_INVALID');
+   fs.renameSync(target, displaced);
+@@ -227,6 +230,7 @@
+ }
+
+ export function deployContractArtifact({ prodRoot, nativeRoot, githubRoot, manifestFile }) {
++  legacyIsolatedOnly(prodRoot);
+   const p = inputs(prodRoot, nativeRoot, githubRoot, manifestFile);
+   preflightContractArtifact({ prodRoot, nativeRoot, githubRoot, manifestFile });
+   const lock = path.join(p.local, 'native-runtime-contract-artifact.lock');
+@@ -301,7 +305,7 @@
+ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+   try {
+     const a = args(process.argv.slice(2));
+-    need(['prepare', 'dry-run', 'deploy'].includes(a.action), 'ACTION_INVALID');
++    need(['prepare', 'dry-run'].includes(a.action), 'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
+     need(a.prod && a.native && a.github && a.build, 'ROOTS_REQUIRED');
+     const input = { prodRoot: path.resolve(a.prod), nativeRoot: path.resolve(a.native),
+       githubRoot: path.resolve(a.github), buildRoot: path.resolve(a.build),
+--- target/ops/ro-stack/private-asset-release-gate.mjs
++++ 56ba8214/ops/ro-stack/private-asset-release-gate.mjs
+@@ -4,8 +4,18 @@
+ import { spawnSync } from 'node:child_process';
+ import { canonicalManifestBytes, validateManifest, validatePackage } from '../../scripts/materialize-web-runtime-assets.mjs';
+ import { readJson } from './legacy-production-baseline.mjs';
++import { KRM } from './krm-release-identity.mjs';
++import { verifyKrmAssetSources } from './krm-private-asset-gate.mjs';
+
+-export function assetReleaseErrors(expected, actual) {
++export function assetReleaseErrors(expected, actual,contract=KRM) {
++  if (expected?.remote_model === KRM.assets.remote_model) {
++    if (JSON.stringify(expected) !== JSON.stringify(contract.assets)) return ['PRIVATE_ASSET_AUTHORITY_UNDEFINED'];
++    if (!actual?.available) return ['PRIVATE_ASSET_PACKAGE_UNAVAILABLE'];
++    return actual.valid === true && actual.private === true && actual.remote_verified === true &&
++      ['remote_model','repository','git_sha','release_ref','release_tag','package_id','package_version',
++        'asset_count','package_sha256','manifest_sha256','asset_tree_sha256'].every(key => actual[key] === expected[key])
++      ? [] : ['PRIVATE_ASSET_HASH_OR_IDENTITY_MISMATCH'];
++  }
+   if (!expected || expected.repository !== 'amadiz1988-boop/ghost-island-assets' ||
+       expected.immutable_required !== true || !expected.release_id ||
+       ![expected.package_sha256, expected.manifest_sha256, expected.archive?.sha256]
+@@ -20,9 +30,12 @@
+     ? [] : ['PRIVATE_ASSET_HASH_OR_IDENTITY_MISMATCH'];
+ }
+
+-export function inspectPrivatePackage(root, packageRoot, expected) {
++export function inspectPrivatePackage(root, packageRoot, expected, options = {}) {
+   if (!expected || !packageRoot || !fs.existsSync(packageRoot)) return { available: false };
+   try {
++    if (expected.remote_model === KRM.assets.remote_model)
++      return verifyKrmAssetSources({privateRoot:options.privateRoot,
++        basePackageRoot:options.basePackageRoot,stageRoot:packageRoot,contract:options.contract});
+     const result = spawnSync('python', ['-B', path.join(root, 'scripts/fetch-web-runtime-private-release.py'),
+       '--checkout', root, '--verify-release-only'], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
+     if (result.status !== 0) return { available: false };
+--- target/ops/ro-stack/web-complete-manifest.mjs
++++ 56ba8214/ops/ro-stack/web-complete-manifest.mjs
+@@ -7,7 +7,12 @@
+ import {runtimeClosure} from './manifest-runtime-closure.mjs';
+ import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
+ import {POST_DEBT} from './post-debt-successor-gate.mjs';
+-import {verifyPostDebtEolProof} from './post-debt-eol-proof.mjs';
++import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
++import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
++import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
++import {G95,assertG95WebOnlyScope,assertG95InheritedMp4,assertV2InheritedMp4,readV2InheritedAssetProof,assertV2InheritedAssetSet,assertV2InheritedAsset} from './krm-web-only-admission.mjs';
++
++import {V2_MODE,validateReleaseData,releaseProfile,assertReleaseScope} from './krm-release-data.mjs';
+
+ const here=path.dirname(fileURLToPath(import.meta.url));
+ export const policy=readJson(path.resolve(here,'../../docs/project-control/web-manifest-safety-policy.json'));
+@@ -22,14 +27,53 @@
+   return JSON.stringify(value);
+ }
+ export function manifestDigest(m){const {manifest_digest,...body}=m;return hash(canonical(body));}
++// Coverage remains the full manifest. This is only the set of admitted writes;
++// real predecessor authority is independently verified by the executor.
++export function mutationRows(m){
++  validateHeader(m);
++  if(m.promotion_mode===V2_MODE){
++    const p=releaseProfile(m.release_data),d=m.release_data,g=m.web_only_governance;
++    const baseline=[...m.files.filter(r=>r.production_preimage!=='ABSENT').map(r=>({...r,sha256:r.production_preimage_sha256})),
++      ...m.removed_files.map(r=>({path:r.path,sha256:r.before_sha256,source_class:'GIT_SOURCE'}))];
++    assertReleaseScope(m,{owner:g.owner_task_id,product:{transaction_id:g.product_predecessor,fence:g.product_fence},
++      current_fence:g.current_fence,native_sha:g.native_sha,asset_sha:g.asset_sha,baseline});
++    return [...m.files.filter(r=>p.paths.includes(r.path)),...m.removed_files];
++  }
++  if(m.promotion_mode!==G95.mode)return m.files;
++  const g=m.web_only_governance;
++  const baseline=m.files.filter(r=>!G95.added.includes(r.path)).map(r=>({...r,sha256:r.production_preimage_sha256}));
++  const result=assertG95WebOnlyScope(m,{owner:g?.owner_task_id,
++    product:{transaction_id:g?.product_predecessor,fence:g?.product_fence},current_fence:g?.current_fence,
++    native_sha:g?.native_sha,asset_sha:g?.asset_sha,baseline});
++  return m.files.filter(r=>result.changed_files.includes(r.path));
++}
+ export function safeRelative(p){
+   fail(typeof p==='string' && p.length>0 && !/[\\:\x00-\x1f<>"|?*]/.test(p) && !path.isAbsolute(p),'INVALID_MANIFEST_PATH');
+   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
+   return p;
+ }
+-export function webPath(p){
++// Later accepted private components are authenticated from their sealed terminal
++// predecessor. The generic extension allowlist remains unchanged.
++const currentInheritedAssets=m=>m?.promotion_mode===V2_MODE&&['WEB_ONLY','WEB_PRIVATE_ADD'].includes(m.release_data?.kind)&&
++  (m.release_data.sources.assets.sha!==KRM.assets.git_sha||m.asset_manifest_sha256!==KRM.assets.manifest_sha256||
++    m.asset_package_sha256!==KRM.assets.package_sha256);
++export function webPath(p,m,contract=KRM,inheritedProof){
+   safeRelative(p);
+-  fail(/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/canonical-test-fixtures\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
++  if (['ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',
++    'ops/ro-stack/dashboard/app-icon/icon-192.png',
++    'ops/ro-stack/dashboard/app-icon/icon-512.png'].includes(p)) return p;
++  if (isKrm(m,contract) && krmAsset(p,contract)) { assertKrmTuple(m,contract); return p; }
++  if(currentInheritedAssets(m)&&m.files?.find(row=>row.path===p)?.source_class==='PRIVATE_ASSET_RELEASE'){
++    assertV2InheritedAsset(m,m.files.find(row=>row.path===p),inheritedProof??readV2InheritedAssetProof(m));return p;
++  }
++  if(m?.promotion_mode===V2_MODE&&krmAsset(p,contract)?.relative_path.endsWith('.mp4')){
++    assertV2InheritedMp4(m,m.files?.find(row=>row.path===p));return p;
++  }
++  if (m?.promotion_mode===G95.mode && krmAsset(p,contract)?.relative_path.endsWith('.mp4')) {
++    assertG95InheritedMp4(m,m.files?.find(row=>row.path===p));
++    return p;
++  }
++  fail(/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/(?:canonical-test-fixtures|world-tree-auction-v1-private-assets)\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
+   return p;
+ }
+ export function validateAuthority(m,authority){
+@@ -44,18 +88,24 @@
+ }
+ export function git(root,...args){const r=spawnSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024});fail(r.status===0,`GIT_FAILED:${args[0]}`);return r.stdout.trim();}
+ export function readManifest(file){fail(fs.statSync(file).size<=policy.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');return readJson(file);}
+-export function validateHeader(m, limits=policy){
++export function validateHeader(m, limits=policy,contract=KRM,inheritedProof){
+   fail(m?.schema_version===schema,'COMPLETE_MANIFEST_REQUIRED');
++  if (isKrm(m,contract)) assertKrmTuple(m,contract);
++  if(m.promotion_mode===V2_MODE)validateReleaseData(m.release_data);
+   fail(Buffer.byteLength(JSON.stringify(m))<=limits.max_manifest_bytes,'MANIFEST_BYTES_EXCEED_POLICY');
+   fail(Array.isArray(m.files) && m.files.length>0 && m.files.length<=limits.max_files,'MANIFEST_FILE_COUNT_EXCEEDS_POLICY');
+   fail(m.file_count===m.files.length && /^[a-f0-9]{40}$/i.test(m.web_git_sha || '') && m.web_git_sha===m.candidate_commit &&
+     /^[A-Za-z0-9_-]+$/.test(m.candidate_id||'') && m.canonical_repository==='https://github.com/amadiz1988-boop/terminal-arpg.git' &&
+-    m.canonical_branch===(m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
++    m.canonical_branch===(m.promotion_mode===V2_MODE ? m.release_data.sources.web.ref.slice(11) : m.promotion_mode===G95.mode ? G95.ref.slice(11) : isKrm(m,contract) ? contract.web.release_ref.slice('refs/heads/'.length) : m.promotion_mode===POST_DEBT.mode ? POST_DEBT.webReleaseRef.slice('refs/heads/'.length) : 'main') && typeof m.generated_at==='string' && m.generated_at.length>0 &&
+     typeof m.asset_release==='string' && m.asset_release.length>0 && /^[a-f0-9]{64}$/i.test(m.asset_package_sha256||'') && /^[a-f0-9]{64}$/i.test(m.asset_manifest_sha256||''),'COMPLETE_MANIFEST_HEADER_INVALID');
+   fail(m.manifest_digest===manifestDigest(m),'MANIFEST_DIGEST_MISMATCH');
++  if(currentInheritedAssets(m))inheritedProof=assertV2InheritedAssetSet(m,inheritedProof??readV2InheritedAssetProof(m));
+   const seen=new Set(),folded=new Set();let total=0;
+   for(const f of m.files){
+-    webPath(f.relative_path);
++    webPath(f.relative_path,m,contract,inheritedProof);
++    const pinnedAsset = isKrm(m,contract) && krmAsset(f.relative_path,contract);
++    if (pinnedAsset) fail(f.source_class==='PRIVATE_ASSET_RELEASE' && f.size===pinnedAsset.size &&
++      typeof f.sha256==='string' && f.sha256.toLowerCase()===pinnedAsset.sha256,'KRM_FROZEN_ASSET_CHANGED');
+     fail(!seen.has(f.relative_path),'DUPLICATE_MANIFEST_PATH');seen.add(f.relative_path);
+     fail(!folded.has(f.relative_path.toLowerCase()),'WINDOWS_CASE_COLLISION');folded.add(f.relative_path.toLowerCase());
+     fail(f.path===f.relative_path && /^[a-f0-9]{64}$/i.test(f.sha256||'') && f.sha256===f.candidate_sha256,'MANIFEST_FILE_HASH_INVALID');
+@@ -70,7 +120,13 @@
+   }
+   fail(m.required_assets===undefined || (Array.isArray(m.required_assets) && m.required_assets.every(p=>seen.has(p))),'UNMANIFESTED_REQUIRED_ASSET');
+   fail(Number.isSafeInteger(m.total_payload_bytes) && m.total_payload_bytes===total,'PAYLOAD_SIZE_MISMATCH');
+-  fail(Array.isArray(m.removed_files) && m.removed_files.length===0,'REMOVALS_REQUIRE_SEPARATE_REVIEW');
++  const nativeRemoval=isKrm(m,contract)&&m.removed_files?.length>0;
++  if(nativeRemoval){const d=validateReleaseData(m.release_data);
++    fail(d.kind==='NATIVE_SUCCESSOR'&&d.owner_task_id===contract.owner&&d.digest===contract.binding?.release_manifest_digest,
++      'KRM_REMOVAL_RELEASE_UNBOUND');
++    for(const r of m.removed_files){safeRelative(r.path);fail(KRM_RETIRABLE_LOGIN_BACKGROUND.test(r.path)&&!folded.has(r.path.toLowerCase()),'KRM_REMOVAL_PATH_INVALID');folded.add(r.path.toLowerCase());}
++  }
++  fail(Array.isArray(m.removed_files) && (m.promotion_mode===V2_MODE||nativeRemoval ? canonical(m.removed_files)===canonical(m.release_data.changes.filter(r=>r.operation==='DELETE')) : m.removed_files.length===0),'REMOVALS_REQUIRE_SEPARATE_REVIEW');
+   return {file_count:m.files.length,total_payload_bytes:total,max_single_file_bytes:m.files.reduce((n,x)=>Math.max(n,x.size),0)};
+ }
+
+@@ -93,8 +149,8 @@
+   return {paths:[...wanted].sort(),tracked,assets,closure};
+ }
+
+-export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPreimages=true}){
+-  const counts=validateHeader(m),actual=new Set(m.files.map(x=>x.path));
++export function validateFiles(m,{candidateRoot,productionRoot,expected,checkPreimages=true,contract=KRM}){
++  const counts=validateHeader(m,policy,contract),actual=new Set(m.files.map(x=>x.path));
+   fail(actual.size===expected.paths.length && expected.paths.every(p=>actual.has(p)),'COMPLETE_PAYLOAD_SET_MISMATCH');
+   for(const f of m.files){
+     const source=boundedPath(candidateRoot,safeRelative(f.path));
+@@ -108,17 +164,52 @@
+       fail(f.production_preimage==='ABSENT' ? !fs.existsSync(target) : fs.existsSync(target) && digest(target)===f.production_preimage_sha256.toUpperCase(),`ROLLBACK_PREIMAGE_MISMATCH:${f.path}`);
+     }
+   }
++  if(checkPreimages)for(const r of m.removed_files){const p=boundedPath(productionRoot,r.path);fail(fs.existsSync(p)&&digest(p)===r.before_sha256.toUpperCase(),'REMOVAL_PREIMAGE_CHANGED');}
+   return {...counts,PRESTAGE_COMPLETE:true,PRESTAGE_FILE_COUNT:m.file_count,PRESTAGE_MISSING:0,PRESTAGE_HASH_MISMATCH:0,PRESTAGE_UNMANIFESTED_REQUIRED:0,ROLLBACK_COVERAGE_FILE_COUNT:m.file_count,ROLLBACK_UNCOVERED_PATH_COUNT:0};
+ }
+
+-export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true}={}){
+-  const m=readManifest(file);validateHeader(m);
+-  const root=path.resolve(m.candidate_root),authority=readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
++// Called only after independent private-package/manifest admission. The release
++// manifest alone cannot authorize untracked files or semantic source changes.
++export function verifyKrmMaterializedSource(root,m,assetManifest){
++  const result=spawnSync('git',['status','--porcelain=v1','-z','--untracked-files=all'],
++    {cwd:root,windowsHide:true,maxBuffer:32*1024*1024});
++  fail(result.status===0 && !result.error,'KRM_MATERIALIZED_STATUS_FAILED');
++  const payload=new Map(m.files.map(r=>[r.path,r])),assets=new Map(assetManifest.assets.map(r=>[r.relative_path,r]));
++  const proof={eol_files:[],private_files:[]};
++  for(const status of result.stdout.toString('utf8').split('\0').filter(Boolean)){
++    const kind=status.slice(0,2),relative=status.slice(3);
++    fail(kind===' M'||kind==='??','KRM_MATERIALIZED_UNEXPECTED_STATUS');
++    const file=boundedPath(root,relative),row=payload.get(relative);
++    fail(row && fs.lstatSync(file).isFile(),'KRM_MATERIALIZED_UNBOUND_FILE');
++    const bytes=fs.readFileSync(file);
++    fail(bytes.length===row.size && hash(bytes)===row.sha256.toUpperCase(),'KRM_MATERIALIZED_PAYLOAD_CHANGED');
++    if(kind==='??'){
++      const asset=assets.get(relative);
++      fail(row.source_class==='PRIVATE_ASSET_RELEASE' && asset && asset.size===bytes.length &&
++        asset.sha256.toUpperCase()===hash(bytes),'KRM_MATERIALIZED_PRIVATE_PROVENANCE');
++      proof.private_files.push({path:relative,sha256:hash(bytes),size:bytes.length});
++    }else{
++      fail(row.source_class==='GIT_SOURCE','KRM_MATERIALIZED_TRACKED_CLASS');
++      fail(/^100(?:644|755) blob /.test(git(root,'ls-tree',m.web_git_sha,'--',relative)),
++        'KRM_MATERIALIZED_SOURCE_NOT_REGULAR');
++      const mode=git(root,'diff','--raw','--no-renames','--',relative).match(/^:(\d+) (\d+) /);
++      fail(!mode || mode[1]===mode[2],'KRM_MATERIALIZED_MODE_CHANGED');
++      const blob=sourceBlob(root,m.web_git_sha,relative),reproduced=reproduceEolLayout(blob.bytes,bytes);
++      fail(reproduced.output.equals(bytes),'KRM_MATERIALIZED_NOT_EOL_ONLY');
++      proof.eol_files.push({path:relative,git_blob_oid:blob.oid,sha256:hash(bytes),layout_sha256:reproduced.layoutDigest});
++    }
++  }
++  return proof;
++}
++
++export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=true,contract=KRM,releaseData}={}){
++  const m=readManifest(file);validateHeader(m,policy,contract);
++  const root=path.resolve(m.candidate_root),authority=isKrm(m,contract)?contract:readJson(path.resolve(here,'../../docs/project-control/production-release-authority.json'));
+   fail(path.resolve(m.production_root).toLowerCase()===path.resolve(productionRoot).toLowerCase(),'MANIFEST_PRODUCTION_ROOT_MISMATCH');
+   fail(git(root,'rev-parse','HEAD')===m.web_git_sha,'CANDIDATE_NOT_EXACT_SHA');
+   const eolProof=m.promotion_mode===POST_DEBT.mode && m.eol_materialization
+     ? verifyPostDebtEolProof({root,production:productionRoot,manifest:m}) : null;
+-  if(!eolProof)fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
++  if(!eolProof && !isKrm(m,contract))fail(!git(root,'status','--porcelain=v1','--untracked-files=all'),'CANDIDATE_NOT_CLEAN_EXACT_SHA');
+   fail(git(root,'remote','get-url','origin')===authority.web.repository,'CANONICAL_REMOTE_MISMATCH');
+   const postDebt=m.promotion_mode===POST_DEBT.mode;
+   if(postDebt){
+@@ -130,18 +221,27 @@
+     const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
+     const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
+     git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);
+-    if(postDebt)fail(tip===m.web_git_sha,'POST_DEBT_WEB_RELEASE_TIP_CHANGED');
++    if(postDebt || isKrm(m,contract))fail(tip===m.web_git_sha,postDebt?'POST_DEBT_WEB_RELEASE_TIP_CHANGED':'KRM_WEB_RELEASE_TIP_CHANGED');
+     else git(root,'merge-base','--is-ancestor',m.web_git_sha,tip);
+   }
+   validateAuthority(m,authority);
+-  const pkg=inspectPrivatePackage(root,m.private_asset_package_root,authority.assets);
+-  fail(assetReleaseErrors(authority.assets,pkg).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
+-  const assetManifest=readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
++  const pkg=isKrm(m,contract)
++    ? verifyKrmAssetSources({privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,stageRoot:m.private_asset_package_root,contract,releaseManifest:m,productionRoot,releaseData})
++    : inspectPrivatePackage(root,m.private_asset_package_root,authority.assets,
++      {privateRoot:m.private_asset_checkout_root,basePackageRoot:m.private_asset_base_package_root,contract});
++  fail(assetReleaseErrors(authority.assets,pkg,contract).length===0,'PRIVATE_ASSET_RELEASE_INVALID');
++  const assetManifest=isKrm(m,contract)?readKrmPayloadAssetManifest(m.private_asset_checkout_root,contract,{releaseManifest:m,productionRoot}):
++    readJson(path.join(root,'docs/project-control/web-runtime-assets-manifest-v1.json'));
++  const materializedSourceProof=isKrm(m,contract)?verifyKrmMaterializedSource(root,m,assetManifest):null;
+   const expected=expectedPayload(root,m.web_git_sha,assetManifest);
+-  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages}),assetPackage:pkg,manifest:m,eolProof};
++  if(isKrm(m,contract)&&m.removed_files.length){const retired=new Set(m.removed_files.map(r=>r.path));
++    expected.paths=expected.paths.filter(p=>!retired.has(p));}
++
++  return {...validateFiles(m,{candidateRoot:root,productionRoot,expected,checkPreimages,contract}),assetPackage:pkg,manifest:m,eolProof,materializedSourceProof};
+ }
+ export function verifyDeployed(m,root){
+   validateHeader(m);
++  for(const r of m.removed_files||[])fail(!fs.existsSync(boundedPath(root,r.path)),'V2_DELETE_NOT_APPLIED');
+   for(const f of m.files){const p=boundedPath(root,f.path);fail(fs.existsSync(p) && fs.statSync(p).size===f.size && digest(p)===f.sha256.toUpperCase(),`DEPLOYED_FILESET_MISMATCH:${f.path}`);}
+   return true;
+ }
+@@ -173,7 +273,7 @@
+ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+   try{
+     const [mode,file,root]=process.argv.slice(2),m=readManifest(file);
+-    if(mode==='schema')console.log(JSON.stringify({pass:true,...validateHeader(m)}));
++    if(mode==='schema')console.log(JSON.stringify({pass:true,...validateHeader(m),mutation_paths:mutationRows(m).map(r=>r.path)}));
+     else if(mode==='postdeploy'){verifyDeployed(m,root);console.log(JSON.stringify({pass:true,PRODUCTION_FILESET_MATCHES_MANIFEST:true,...receiptIdentity(m)}));}
+     else if(mode==='admission'){const r=admission(file,root);console.log(JSON.stringify({pass:true,...r,manifest:undefined,assetPackage:undefined}));}
+     else throw Error('INVALID_FULL_MANIFEST_MODE');
+--- target/scripts/materialize-web-runtime-assets.mjs
++++ 56ba8214/scripts/materialize-web-runtime-assets.mjs
+@@ -5,6 +5,7 @@
+   statSync,
+ } from 'node:fs';
+ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
++import { isPinnedKrmManifest, krmAsset } from '../ops/ro-stack/krm-release-identity.mjs';
+
+ const DEFAULT_MANIFEST = 'docs/project-control/web-runtime-assets-manifest-v1.json';
+ const DEFAULT_LOCK = 'docs/project-control/web-runtime-asset-package-lock-v1.json';
+@@ -28,29 +29,43 @@
+ const normalize = (path) => resolve(path).toLowerCase();
+ const within = (path, root) => path === root || path.startsWith(root + sep);
+
+-export function validateManifest(manifest) {
++const AUCTION_PRIVATE_ROOT='.local/ro-stack/private-assets/auction/67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1/';
++function auctionAsset(path) {
++  if(typeof path!=='string' || !path.startsWith(AUCTION_PRIVATE_ROOT))return null;
++  const record=JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-auction-v1-private-assets.json',import.meta.url),'utf8'));
++  if(record.assetTreeSha256!=='67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1' || record.fileCount!==22 || record.files.length!==22)throw Error('auction_record_identity');
++  return record.files.find(r=>AUCTION_PRIVATE_ROOT+r.path===path)??null;
++}
++export function validateManifest(manifest,contract) {
+   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.assets))
+     throw new Error('invalid_manifest_schema');
+   if (manifest.asset_count !== manifest.assets.length)
+     throw new Error('invalid_manifest_asset_count');
+   const seen = new Set();
++  const krm = isPinnedKrmManifest(manifest,contract);
+   const classes = { AUTHORIZED_CLIENT_SOURCE: 0, PRIVATE_PACKAGE_REQUIRED: 0 };
+   let previous = '';
+   for (const asset of manifest.assets) {
+     const path = asset.relative_path;
++    const auction=auctionAsset(path);
+     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
+       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
+       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
+-      UI_THEME_ASSET_PATH.test(path));
++      UI_THEME_ASSET_PATH.test(path) || !!auction || (krm && !!krmAsset(path,contract)));
+     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
+         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
+         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
++    if (auction && (asset.size!==auction.bytes || asset.sha256!==auction.sha256 || asset.source_class!=='PRIVATE_PACKAGE_REQUIRED' || asset.source_provenance?.kind!=='AUCTION_PRIVATE_RECORD_V1'))throw Error('auction_asset_identity');
+     if (!Number.isSafeInteger(asset.size) || asset.size < 0 ||
+         !/^[0-9a-f]{64}$/.test(asset.sha256) ||
+         asset.required_for_web_runtime !== true ||
+         asset.extension !== extname(path).toLowerCase() ||
+         !Object.hasOwn(classes, asset.source_class) ||
+-        !SOURCE_KINDS.has(asset.source_provenance?.kind))
++        !((auction && asset.source_provenance?.kind==='AUCTION_PRIVATE_RECORD_V1') || (asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
++          /^public\/ro\/client\/bgm\/[A-Za-z0-9_-]+\.mp3$/.test(path) &&
++          asset.source_class==='PRIVATE_PACKAGE_REQUIRED' && asset.size>0) || SOURCE_KINDS.has(asset.source_provenance?.kind) ||
++          (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',
++            'APPROVED_SUCCESSOR10_PRIVATE_GIT'].includes(asset.source_provenance?.kind))))
+       throw new Error('invalid_manifest_asset');
+     classes[asset.source_class] += 1;
+     seen.add(path.toLowerCase());
