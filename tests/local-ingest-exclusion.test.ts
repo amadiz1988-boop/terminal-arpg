@@ -89,7 +89,11 @@ foreach($name in @('Assert-NotLocalIngest','Assert-WithinRoot','Copy-Validated')
  $fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name},$true)
  Invoke-Expression $fn.Extent.Text
 }
+$legacy=[Management.Automation.Language.Parser]::ParseFile((Join-Path $pwd 'ops/ro-stack/deploy-dashboard-checkpoint.ps1'),[ref]$null,[ref]$null)
+$fn=$legacy.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Normalize-AuthorizedPath'},$true)
+Invoke-Expression $fn.Extent.Text
 foreach($action in @(
+ { Normalize-AuthorizedPath 'PRIVATE-ASSETS\LOCAL-INGEST\source.png' },
  { Assert-WithinRoot $pwd 'private-assets/local-ingest/asset.png' },
  { Copy-Validated 'private-assets/local-ingest/asset.png' '.local/never-created/asset.png' 'bad' },
  { Copy-Validated 'missing' 'private-assets/local-ingest/asset.png' 'bad' }

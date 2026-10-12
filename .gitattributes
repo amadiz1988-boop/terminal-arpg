@@ -279,3 +279,4 @@ scripts/local_ingest_policy.py text eol=lf
 scripts/materialize-web-runtime-assets.mjs text eol=lf
 scripts/package-exact-native-replacement.mjs text eol=lf
 tests/local-ingest-exclusion.test.ts text eol=lf
+ops/ro-stack/deploy-dashboard-checkpoint.ps1 text eol=lf

@@ -28,7 +28,7 @@ JavaScript guard：`ops/ro-stack/local-ingest-policy.mjs`。路徑按斜線與�
 | build-gacha-private-asset-record.mjs | source 與 staging roots 拒絕，既有 gods／exchange 精確選取保留 |
 | build-ro-original-minimaps.mjs | client、library、repo、output roots 拒絕，既有 GRF 授權來源保留 |
 | npm build、legacy Web publish | legacy-web-disabled.mjs 原有停用入口；本次沒有新增可執行發布路徑 |
-| deploy-dashboard-checkpoint.ps1、deploy-web-journey-atomic.ps1 | 原有正式環境停用機制保留，正式路徑使用 manifest 與 KRM guards |
+| deploy-dashboard-checkpoint.ps1; deploy-web-journey-atomic.ps1 | deploy-dashboard-checkpoint.ps1 已由 AGENTS 禁止作正式部署，但檔案仍可執行；Normalize-AuthorizedPath 與來源／staging／production root 新增隔離路徑明確拒絕。deploy-web-journey-atomic.ps1 在此 W 不存在，沒有可修改的選取點。 |
 | 其他素材生成／匯入工具 | 固定 client／GRF／既有來源與 public/ro 或 Dashboard 輸出；沒有選取本隔離目錄或將整個 repo 發布的入口 |
 | authority／release ref publish | 只發布 Git ref 或治理 JSON，無素材檔案選取；Git 保存包含隔離區是本任務明確要求，不能混同 runtime publish |
 
