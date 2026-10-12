@@ -1,3 +1,12 @@
+## 2026-10-13 06:56:00 +08:00 | START | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
+
+- 任務：G8L-169，model=gpt-6.1-sol effort=xhigh，中控授權技術決策。卡片已核對 In Progress，本輪維持狀態；G8L-166、G8L-168不新增工作。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。沿用既有工作樹，已fetch、merge origin/main後普通push，HEAD/main/remote=736fe5dbfe84d4366155f0604afd77df76e7bd95，工作樹clean；沒有新分支/worktree、rebase或force push。
+- 背景：保留f11失敗attempt及原2MiB計畫；實際producer metadata總量尚未量測，已知STOP_RECOVER/KRM_HP60_PRODUCER_METADATA_BUDGET。
+- 範圍卡：問題等級=正確；唯讀或隔離計算同一hash-bound seed的精確metadata bytes與組成，按實測值及有記錄依據的餘量建立hash-bound容量計畫，真實storage-budget guard須PASS。最小解重用producer序列化計算，視需要補budget失敗actual bytes資訊，不放寬任何hash/owner/lease/fence/rollback/exact-digest檢查；預估5～7檔約200行。
+- 驗證與停止：npm test、全部KRM、structure-budget全過，容量計畫及最小工具改善提交分支、開PR到main，停在PR、不合併；不跑正式producer/部署、不改正式機、不改config.toml、不碰主專案dirty工作。Player Browser及正式效能本輪NOT_RUN。
+- 交付：UTF-8 %TEMP%/gb-f12a-r.txt列實測bytes/組成、plan路徑/SHA256/guard、PR/head SHA、測試數字、合併後producer至部署的精確指令與前置條件。START及收尾記錄去重、只插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，UTF-8 commit -F；同段全文貼G8L-169。
+
 ## 2026-10-13 06:48:34 +08:00 | DONE | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh。本輪DEPLOYMENT_BLOCKED_BEFORE_INPUT_WRITE；DONE記錄停止回報完成，正式Native/Web尚未完成。G8L-166維持Done，沒有新增工作留言或狀態操作。
