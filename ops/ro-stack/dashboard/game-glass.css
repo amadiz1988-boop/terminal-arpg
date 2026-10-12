@@ -1,0 +1,930 @@
+/* Glass game UI (preview). Same language as the glass login: frosted light
+ * panels over a lo-fi scene, blue gradient for the active control. Original
+ * RO skinned primitives (.ro-ui-primitive) keep their client bitmaps. */
+body:has(#game:not(.hidden)) {
+  background:
+    linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)),
+    var(--game-bg-wide, url('/ro/client/ui/login-background-lofi-05-wide.webp')) center / cover fixed no-repeat !important;
+}
+
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  body:has(#game:not(.hidden)) {
+    background:
+      linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)),
+      var(--game-bg-tall, url('/ro/client/ui/login-background-lofi-05-tall.webp')) center / cover fixed no-repeat !important;
+  }
+}
+
+#game {
+  --glass-fill: rgb(255 255 255 / 58%);
+  --glass-line: rgb(255 255 255 / 62%);
+  --glass-ink: #1c2a3a;
+  --glass-blue: linear-gradient(#6f9ad6, #3f69a8);
+  --glass-font: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+}
+
+#game .brand {
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 20%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 6px 20px rgb(10 20 40 / 22%);
+  text-shadow: 0 1px 3px rgb(10 20 40 / 55%);
+}
+
+#game .brand b,
+#game .window .titlebar {
+  font-family: var(--glass-font);
+}
+
+#game .window:not(.ro-ui-primitive) {
+  border: 1px solid var(--glass-line) !important;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--glass-fill) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 24%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  color: var(--glass-ink);
+}
+
+#game .window:not(.ro-ui-primitive) > .titlebar {
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(rgb(90 130 190 / 62%), rgb(55 90 150 / 62%)) !important;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 45%);
+  letter-spacing: 0.04em;
+}
+
+#game .window:not(.ro-ui-primitive) > :not(.titlebar),
+#game .window:not(.ro-ui-primitive) .basic,
+#game .window:not(.ro-ui-primitive) [class*='body'] {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Main and sub tabs */
+#game .tabs,
+#game .ro-subtabs {
+  gap: 6px;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+#game .tabs > button,
+#game .ro-subtabs > button,
+#game .window:not(.ro-ui-primitive) [role='tab'],
+#game .window:not(.ro-ui-primitive) .tab {
+  border: 1px solid rgb(255 255 255 / 65%) !important;
+  border-radius: 7px !important;
+  background: rgb(255 255 255 / 45%) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--glass-ink) !important;
+  font-family: var(--glass-font);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 16%);
+}
+
+#game .tabs > button.active,
+#game .tabs > button[aria-selected='true'],
+#game .ro-subtabs > button.active,
+#game .ro-subtabs > button[aria-selected='true'],
+#game .window:not(.ro-ui-primitive) [role='tab'][aria-selected='true'],
+#game .window:not(.ro-ui-primitive) .tab.active,
+#game .window:not(.ro-ui-primitive) button.active {
+  border-color: rgb(255 255 255 / 75%) !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 35%);
+}
+
+/* Buttons, fields. Buttons drawn from client bitmaps keep their skin. */
+#game .window:not(.ro-ui-primitive) button:not([role='tab']):not(.tab):not(.active):not(.window-fold-button):not(.official-skin-button):not(.card-art-preview-close):not(.ro-ui-primitive),
+#game .brand button:not(.quick-audio) {
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 6px !important;
+  background: rgb(255 255 255 / 50%) !important;
+  background-image: none !important;
+  color: var(--glass-ink) !important;
+  font-family: var(--glass-font);
+  box-shadow: 0 2px 6px rgb(10 20 40 / 14%);
+}
+
+#game .window:not(.ro-ui-primitive) button.primary,
+#game .window:not(.ro-ui-primitive) .hunt-action.primary {
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+}
+
+#game .window:not(.ro-ui-primitive) button:disabled {
+  opacity: 0.55;
+}
+
+#game .window:not(.ro-ui-primitive) input:not([type='checkbox']):not([type='radio']):not([type='range']),
+#game .window:not(.ro-ui-primitive) select,
+#game .window:not(.ro-ui-primitive) textarea {
+  border: 1px solid rgb(255 255 255 / 75%) !important;
+  border-radius: 6px !important;
+  background: rgb(255 255 255 / 60%) !important;
+  background-image: none !important;
+  color: var(--glass-ink);
+}
+
+/* The combat log stays dark, as smoked glass. */
+#game .combat-window,
+#game .combat-window > :not(.titlebar) {
+  background: rgb(12 18 30 / 62%) !important;
+  color: #e8eef6;
+}
+
+#game .combat-window > :not(.titlebar) * {
+  background-color: transparent;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #game { --glass-fill: rgb(255 255 255 / 86%); }
+}
+
+@media (max-width: 720px) {
+  #game .tabs > button {
+    background: rgb(255 255 255 / 72%) !important;
+  }
+  #game .tabs > button.active,
+  #game .tabs > button[aria-selected='true'] {
+    background: var(--glass-blue) !important;
+  }
+}
+
+
+/* Hunt toolbar (監控 / 設定 + 玩家狩獵 / 角色自主 / 彩虹橋) sits outside any
+ * .window, so it needs its own glass treatment. */
+#game .hunt-toolbar {
+  gap: 6px;
+  padding: 6px !important;
+  border: 1px solid var(--glass-line) !important;
+  border-radius: 12px !important;
+  background: rgb(255 255 255 / 42%) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 6px 18px rgb(10 20 40 / 18%);
+}
+#game .hunt-toolbar .ro-subtabs > button,
+#game .hunt-toolbar .hunt-action {
+  min-height: 34px;
+  padding: 0 14px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 17px !important;
+  background: rgb(255 255 255 / 55%) !important;
+  background-image: none !important;
+  color: var(--glass-ink) !important;
+  font: 600 14px var(--glass-font);
+  box-shadow: 0 2px 6px rgb(10 20 40 / 12%) !important;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+#game .hunt-toolbar .ro-subtabs > button:active,
+#game .hunt-toolbar .hunt-action:active { transform: scale(0.95); }
+#game .hunt-toolbar .ro-subtabs > button.active,
+#game .hunt-toolbar .ro-subtabs > button[aria-selected='true'],
+#game .hunt-toolbar .hunt-action[aria-pressed='true'],
+#game .hunt-toolbar .hunt-action.active {
+  border-color: rgb(255 255 255 / 80%) !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 30%);
+}
+/* The start action keeps its green meaning, in glass form. */
+#game .hunt-toolbar .hunt-action.primary {
+  background: linear-gradient(#5fcf8d, #2f9e62) !important;
+  color: #fff !important;
+  text-shadow: 0 1px 2px rgb(10 40 20 / 30%);
+}
+#game .hunt-toolbar .hunt-action:disabled,
+#game .hunt-toolbar .hunt-action[aria-disabled='true'] {
+  opacity: 0.5;
+  box-shadow: none !important;
+}
+
+
+@media (max-width: 720px) {
+  #game .hunt-toolbar { flex-wrap: nowrap !important; align-items: center; gap: 4px; }
+  #game .hunt-toolbar .ro-subtabs { flex: 0 0 auto; gap: 4px; }
+  #game .hunt-toolbar .hunt-actions { flex: 1 1 auto; justify-content: flex-end; gap: 4px; margin-left: auto; }
+  #game .hunt-toolbar .ro-subtabs > button,
+  #game .hunt-toolbar .hunt-action {
+    min-height: 32px;
+    padding: 0 10px !important;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+
+/* Service pages (精煉 / 商店 / 倉庫): drop the dark stage so the scene shows. */
+#game .service-entry-host,
+#game .town-service-surface,
+#game .town-service-scene,
+#game .service-entry-transition {
+  background: transparent !important;
+  background-image: none !important;
+}
+#game .service-entry-transition {
+  margin: 8px 0;
+  padding: 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 45%) !important;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--glass-ink);
+}
+#game .service-entry-transition .service-entry-status { color: var(--glass-ink); text-shadow: none; }
+#game .service-entry-retry {
+  border: 0 !important;
+  border-radius: 16px !important;
+  padding: 6px 18px !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+}
+#game .town-service-window { color: var(--glass-ink) !important; }
+#game .town-service-window .town-service-foot {
+  border-top: 1px solid rgb(255 255 255 / 55%) !important;
+  color: var(--glass-ink) !important;
+}
+#game .town-service-window .town-service-foot * { color: inherit; }
+#game .town-service-window .town-service-foot b,
+#game .town-service-window .town-service-foot strong { color: #1f5fbf; }
+#game .town-service-window [class*='price'],
+#game .town-service-window [class*='zeny'] { color: #9a5a00 !important; }
+#game .town-service-storage-tabs { background: rgb(255 255 255 / 25%) !important; border-radius: 8px; }
+#game .town-service-storage-row,
+#game .town-service-slot,
+#game .forge-list-row,
+#game .forge-list-toggle { border-radius: 10px !important; }
+#game .town-service-window .town-service-foot button,
+#game .town-service-window button.primary {
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 2px 14px !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+}
+#game .forge-sound {
+  border: 1px solid rgb(255 255 255 / 60%) !important;
+  border-radius: 50% !important;
+  background: rgb(255 255 255 / 55%) !important;
+  color: #263954 !important;
+}
+#game .forge-window .forge-stage { border-radius: 0 0 10px 10px; }
+#game .forge-list {
+  border: 1px solid rgb(255 255 255 / 45%) !important;
+  border-radius: 12px !important;
+  background: rgb(255 255 255 / 22%) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#game .forge-window .refine-button {
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  font: 700 18px var(--glass-font);
+}
+
+/* Status and equipment windows drop the client bitmaps for the glass skin. */
+#game .ro-status-window,
+#game .ro-equipment-window {
+  border: 1px solid var(--glass-line) !important;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--glass-fill) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 24%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  color: var(--glass-ink);
+}
+#game .ro-status-window > .titlebar,
+#game .ro-equipment-window > .titlebar {
+  background: linear-gradient(rgb(90 130 190 / 62%), rgb(55 90 150 / 62%)) !important;
+  color: #fff;
+  font-family: var(--glass-font);
+}
+#game .ro-status-window .status-layout,
+#game .ro-equipment-window .paperdoll-layout,
+#game .ro-status-window .stat-actions {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+#game .ro-equipment-window .paperdoll-layout button {
+  background-image: none !important;
+}
+#game .window-fold-button {
+  width: 22px !important;
+  height: 18px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 6px !important;
+  background: rgb(255 255 255 / 55%) !important;
+  background-image: none !important;
+  position: relative;
+}
+#game .window-fold-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-left: 2px solid #3a5f93;
+  border-top: 2px solid #3a5f93;
+  transform: translateY(2px) rotate(45deg);
+}
+#game .window.folded .window-fold-button::after,
+#game .window-fold-button[aria-expanded='false']::after { transform: translateY(-2px) rotate(225deg); }
+
+
+/* Service windows were tuned for a dark stage; switch their text to the glass ink. */
+#game .town-service-window :is(.town-service-trade-row, .town-service-trade-row *, .town-service-preview-tag, .town-service-total, .town-service-notice, .forge-list-row, .forge-list-toggle, .forge-list .town-service-empty):not(input) {
+  color: var(--glass-ink) !important;
+  text-shadow: none !important;
+}
+#game .town-service-window .town-service-trade-row small { color: #5a6a7c !important; }
+#game .town-service-window .town-service-total b,
+#game .town-service-window .town-service-price { color: #b36b00 !important; }
+#game .town-service-window .town-service-trade-row { border-bottom-color: rgb(255 255 255 / 45%) !important; }
+#game .town-service-slot b { color: #1c2a3a !important; text-shadow: 0 0 2px #fff, 0 0 2px #fff !important; }
+#game .forge-list-row.selected { background: rgb(111 154 214 / 45%) !important; border-color: #6f9ad6 !important; }
+
+/* 能力: rebuild the pixel-placed status sheet as glass rows. */
+#game .ro-status-scale-shell { height: auto !important; overflow: visible !important; }
+#game .ro-status-scale-content { width: auto !important; height: auto !important; transform: none !important; }
+#game .ro-status-window .status-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  width: auto !important;
+  height: auto !important;
+  padding: 12px;
+  overflow: visible !important;
+  background: none !important;
+}
+#game .ro-status-window .base-stats,
+#game .ro-status-window .derived-stats {
+  position: static !important;
+  display: grid !important;
+  gap: 6px;
+  align-content: start;
+}
+#game .ro-status-window .derived-stats { grid-template-columns: 1fr 1fr; }
+#game .ro-status-window .base-stats > [data-stat-row],
+#game .ro-status-window .derived-stats > [data-derived-row] {
+  position: static !important;
+  display: grid !important;
+  align-items: center;
+  width: auto !important;
+  height: auto !important;
+  min-height: 34px;
+  padding: 0 6px 0 12px !important;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 55%) !important;
+}
+#game .ro-status-window .base-stats > [data-stat-row] { grid-template-columns: 44px 1fr auto 30px; gap: 6px; }
+#game .ro-status-window .derived-stats > [data-derived-row] { grid-template-columns: auto 1fr; gap: 6px; padding-right: 12px !important; }
+#game .ro-status-window :is(.ro-status-label, .ro-derived-label) {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  color: #3a5f93;
+  font: 700 13px var(--glass-font);
+  text-transform: uppercase;
+}
+#game .ro-status-window :is(.ro-status-value, .ro-derived-value) {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  color: var(--glass-ink) !important;
+  font: 700 16px/1.2 var(--glass-font) !important;
+  text-align: right;
+}
+#game .ro-status-window .ro-derived-value { font-size: 14px !important; }
+#game .ro-status-window .ro-status-bonus {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  color: #2f9e62 !important;
+  font: 700 12px var(--glass-font) !important;
+}
+#game .ro-status-window .ro-status-increase {
+  position: static !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: var(--glass-blue) !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  display: grid;
+  place-items: center;
+}
+#game .ro-status-window .ro-status-increase::before { content: '+'; color: #fff; font: 700 18px/1 var(--glass-font); }
+#game .ro-status-window .ro-status-increase:disabled { background: rgb(255 255 255 / 55%) !important; }
+#game .ro-status-window .ro-status-increase:disabled::before { color: #9aa7b6; }
+#game .ro-status-window .ro-status-point-value {
+  position: static !important;
+  grid-column: 1 / -1;
+  width: auto !important;
+  height: auto !important;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgb(111 154 214 / 22%);
+  color: var(--glass-ink) !important;
+  font: 700 15px var(--glass-font) !important;
+  text-align: right;
+}
+#game .ro-status-window .ro-status-point-value::before { content: '剩餘能力點數'; float: left; color: #3a5f93; font-size: 13px; }
+#game .ro-status-window .stat-actions {
+  width: auto !important;
+  min-height: 0 !important;
+  grid-template-columns: auto 1fr !important;
+  gap: 12px !important;
+  padding: 0 12px 12px !important;
+  background: none !important;
+}
+#game .ro-status-window #resetStats {
+  width: auto !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 20px !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  font: 700 14px var(--glass-font);
+}
+#game .ro-status-window #resetStats:disabled { opacity: 0.5; }
+#game .ro-status-window .reset-copy,
+#game .ro-status-window .stat-actions .notice { color: #4b5b6e; font: 12px/1.4 var(--glass-font); }
+
+/* 裝備: glass slot cards around the paper doll. */
+#game .ro-equipment-scale-shell { height: auto !important; overflow: visible !important; }
+#game .ro-equipment-window .ro-equipment-scale-content {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) minmax(0, 1fr);
+  gap: 10px;
+  width: auto !important;
+  height: auto !important;
+  padding: 12px;
+  overflow: visible !important;
+  transform: none !important;
+  background: none !important;
+}
+#game .ro-equipment-window .equip-column {
+  position: static !important;
+  display: grid !important;
+  gap: 6px;
+  width: auto !important;
+  height: auto !important;
+}
+#game .ro-equipment-window .equip-column-right { order: 3; }
+#game .ro-equipment-window .equip-slot {
+  position: static !important;
+  display: grid !important;
+  grid-template-columns: 32px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  width: auto !important;
+  height: auto !important;
+  min-height: 46px !important;
+  padding: 5px 10px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 12px !important;
+  background: rgb(255 255 255 / 55%) !important;
+}
+#game .ro-equipment-window .equip-slot[data-side='right'] { grid-template-columns: 1fr 32px; text-align: right; }
+#game .ro-equipment-window .equip-slot span {
+  position: static !important;
+  grid-row: 1;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  color: #3a5f93;
+  font: 700 11px var(--glass-font);
+}
+#game .ro-equipment-window .equip-slot b {
+  position: static !important;
+  grid-row: 2;
+  width: auto !important;
+  height: auto !important;
+  color: var(--glass-ink) !important;
+  font: 600 13px/1.3 var(--glass-font) !important;
+  text-align: inherit !important;
+}
+#game .ro-equipment-window .equip-slot[data-side='left'] :is(span, b) { grid-column: 2; }
+#game .ro-equipment-window .equip-slot[data-side='right'] :is(span, b) { grid-column: 1; }
+#game .ro-equipment-window .equip-slot img {
+  position: static !important;
+  grid-row: 1 / span 2;
+  width: 28px !important;
+  height: 28px !important;
+}
+#game .ro-equipment-window .equip-slot[data-side='left'] img { grid-column: 1; }
+#game .ro-equipment-window .equip-slot[data-side='right'] img { grid-column: 2; }
+#game .ro-equipment-window .equip-slot:not(.equipped) b { color: #8a97a8 !important; font-weight: 400 !important; }
+#game .ro-equipment-window #paperdollStage {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  min-height: 250px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 85%, rgb(20 30 45 / 28%) 0 18%, transparent 19%), rgb(255 255 255 / 30%) !important;
+  order: 2;
+}
+#game .ro-equipment-window .paperdoll-fallback:not([src]),
+#game .ro-equipment-window .paperdoll-fallback[src=''] { display: none; }
+#game .ro-equipment-window .paperdoll-rotation-controls button {
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 50% !important;
+  background: rgb(255 255 255 / 60%) !important;
+}
+
+@media (max-width: 720px) {
+  #game .ro-status-window .status-layout { grid-template-columns: 1fr; }
+  #game .ro-equipment-window .ro-equipment-scale-content {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'stage stage' 'left right';
+  }
+  #game .ro-equipment-window #paperdollStage { grid-area: stage; min-height: 200px; }
+  #game .ro-equipment-window .equip-column-left { grid-area: left; }
+  #game .ro-equipment-window .equip-column-right { grid-area: right; }
+}
+
+
+/* Fixes after mobile review. */
+#game .ro-status-window .base-stats > [data-stat-row] { grid-template-columns: 38px minmax(0, 1fr) auto 28px !important; gap: 4px !important; padding-left: 10px !important; }
+#game .ro-status-window .ro-status-increase {
+  min-width: 28px !important;
+  max-width: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  justify-self: end;
+}
+#game .ro-equipment-window #paperdollStage { background: rgb(255 255 255 / 30%) !important; }
+#game .ro-equipment-window #paperdollStage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  width: 56px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(20 30 45 / 45%), rgb(20 30 45 / 0%));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#game .ro-equipment-window .paperdoll-rotation-controls button {
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center;
+  padding: 0 !important;
+  color: #3a5f93 !important;
+}
+#game .ro-equipment-window .paperdoll-rotation-controls button img { display: none !important; }
+#game .ro-equipment-window #paperdollRotateLeft::before { content: '↺'; font: 700 18px/1 var(--glass-font); }
+#game .ro-equipment-window #paperdollRotateRight::before { content: '↻'; font: 700 18px/1 var(--glass-font); }
+@media (max-width: 720px) {
+  #game .ro-status-window .base-stats { grid-template-columns: 1fr 1fr !important; }
+  #game .ro-status-window :is(.ro-status-value) { font-size: 15px !important; }
+  #game .ro-equipment-window #paperdollStage { min-height: 170px !important; }
+}
+
+
+#game .ro-equipment-window .paperdoll-rotation-controls {
+  position: absolute !important;
+  left: 10px !important;
+  right: 10px !important;
+  top: auto !important;
+  bottom: 10px !important;
+  width: auto !important;
+  display: flex !important;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#game .ro-equipment-window .paperdoll-rotation-controls button { position: static !important; pointer-events: auto; }
+
+
+/* Round 3: remaining client bitmaps and grey panels. */
+#game .task-section,
+#game .quest-list,
+#game .eden-milestones {
+  background: rgb(255 255 255 / 35%) !important;
+  border-radius: 10px;
+}
+#game .task-section { margin: 6px 0; overflow: hidden; border: 1px solid rgb(255 255 255 / 60%) !important; }
+#game :is(.assassin-mission-stage, .quest-detail) {
+  border: 1px solid rgb(255 255 255 / 60%) !important;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 35%) !important;
+  color: var(--glass-ink) !important;
+}
+#game .quest-detail * { color: inherit; }
+#game .task-section-fold,
+#game .window .titlebar img,
+#game .task-section-title img {
+  background-image: none !important;
+}
+#game .task-section-fold {
+  position: relative;
+  width: 22px !important;
+  height: 18px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 6px !important;
+  background: rgb(255 255 255 / 55%) !important;
+}
+#game .task-section-fold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 7px;
+  height: 7px;
+  border-left: 2px solid #3a5f93;
+  border-top: 2px solid #3a5f93;
+  transform: translateY(2px) rotate(45deg);
+}
+#game .window .notice { color: #4b5b6e !important; }
+
+/* HP / SP / EXP bars */
+#game .bar {
+  height: 12px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 6px !important;
+  overflow: hidden;
+  background: rgb(20 30 45 / 14%) !important;
+  box-shadow: inset 0 1px 2px rgb(10 20 40 / 18%);
+}
+#game .bar > i { border-radius: 6px; }
+#game .bar > i.hp { background: linear-gradient(#ff8a8a, #e24c4c) !important; }
+#game .bar > i.sp { background: linear-gradient(#8ccaff, #3b8fe0) !important; }
+#game .bar.exp-bar > i { background: linear-gradient(#ffd98a, #e2a23b) !important; }
+#game .bar :is(span, small, b) { color: var(--glass-ink) !important; text-shadow: 0 0 2px #fff; font-family: var(--glass-font); }
+
+/* Native checkbox / radio in glass blue instead of the client bitmap. */
+#game input[type='checkbox'],
+#game input[type='radio'] {
+  appearance: auto !important;
+  -webkit-appearance: auto !important;
+  width: 16px !important;
+  height: 16px !important;
+  background: none !important;
+  accent-color: #3f69a8;
+}
+#game input[type='range'] { accent-color: #3f69a8; }
+
+/* Skill reset uses a client bitmap button. */
+#game #resetSkills {
+  width: auto !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+  font: 700 14px var(--glass-font) !important;
+  text-indent: 0 !important;
+}
+#game #resetSkills:disabled { opacity: 0.5; }
+
+/* Tables (rankings and similar) */
+#game .window table { border-collapse: separate; border-spacing: 0; }
+#game .window th {
+  background: rgb(111 154 214 / 28%) !important;
+  color: #1c2a3a !important;
+  font-family: var(--glass-font);
+  border: 0 !important;
+}
+#game .window td { border-color: rgb(255 255 255 / 45%) !important; background: transparent !important; }
+#game .window tr:nth-child(even) td { background: rgb(255 255 255 / 20%) !important; }
+
+
+/* Client bitmap buttons (傳送, 確定, 取消 ...) become glass buttons too. */
+#game .official-skin-button {
+  width: auto !important;
+  min-width: 56px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-radius: 15px !important;
+  background: rgb(255 255 255 / 55%) !important;
+  background-image: none !important;
+  color: var(--glass-ink) !important;
+  text-indent: 0 !important;
+  font: 600 13px var(--glass-font) !important;
+  box-shadow: 0 2px 6px rgb(10 20 40 / 12%) !important;
+}
+#game .official-skin-button:is(.official-ok, .official-send, .official-use, .primary) {
+  border-color: rgb(255 255 255 / 80%) !important;
+  background: var(--glass-blue) !important;
+  color: #fff !important;
+}
+#game .official-skin-button:disabled { opacity: 0.5; }
+#game .chat-compose :is(button, input) { height: 34px !important; border-radius: 17px !important; }
+
+
+/* UI themes (ui-theme.js) on top of glass: the heroine colour tints title bars
+ * and every blue accent, and the heroine art shows on the right of the listed
+ * windows behind a frosted fade. The 預設 theme keeps the glass blue. */
+:root[data-ui-theme]:not([data-ui-theme='default']) #game {
+  --glass-blue: linear-gradient(var(--ui-theme-bar-top), var(--ui-theme-bar-bottom));
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .window > .titlebar {
+  background: linear-gradient(
+    color-mix(in srgb, var(--ui-theme-bar-top) 72%, transparent),
+    color-mix(in srgb, var(--ui-theme-bar-bottom) 72%, transparent)) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .window:not(.ro-ui-primitive),
+:root[data-ui-theme]:not([data-ui-theme='default']) #game :is(.ro-status-window, .ro-equipment-window) {
+  border-color: color-mix(in srgb, var(--ui-theme-bar-top) 45%, white) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default'])
+  :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+    #hunt > .window:not(.map-window, .combat-window), #system > .window) {
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 72%) 0%, rgb(255 255 255 / 62%) 45%, rgb(255 255 255 / 12%) 100%),
+    var(--ui-theme-panel) right top / auto max(100%, 340px) no-repeat,
+    rgb(255 255 255 / 40%) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
+  background:
+    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 50%, rgb(12 18 30 / 40%) 100%),
+    var(--ui-theme-panel) right center / auto 100% no-repeat,
+    rgb(12 18 30 / 62%) !important;
+}
+@media (max-width: 720px) {
+  :root[data-ui-theme]:not([data-ui-theme='default'])
+    :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+      #hunt > .window:not(.map-window, .combat-window), #system > .window) {
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 78%) 0%, rgb(255 255 255 / 66%) 35%, rgb(255 255 255 / 10%) 100%),
+      var(--ui-theme-panel) right top / auto max(100%, 320px) no-repeat,
+      rgb(255 255 255 / 40%) !important;
+  }
+}
+/* Theme picker cards in the glass look. */
+#game .ui-theme-card {
+  border: 1px solid rgb(255 255 255 / 70%) !important;
+  border-top: 5px solid var(--ui-theme-card-bottom, #3f69a8) !important;
+  border-radius: 12px !important;
+  background: rgb(255 255 255 / 50%) !important;
+  overflow: hidden;
+}
+#game .ui-theme-card .ui-theme-thumb { border-radius: 8px; }
+#game .ui-theme-card.is-selected {
+  background: rgb(255 255 255 / 85%) !important;
+  box-shadow: 0 0 0 2px var(--ui-theme-card-bottom, #3f69a8), 0 6px 16px rgb(10 20 40 / 20%) !important;
+}
+#game .ui-theme-card[data-theme-id='default'] .ui-theme-thumb {
+  background: linear-gradient(#6f9ad6, #3f69a8) 0 0 / 100% 24% no-repeat, rgb(255 255 255 / 70%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 70%);
+}
+
+
+/* Theme colour also reaches the top cluster, the bottom nav and fold arrows. */
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .brand #logout {
+  background: linear-gradient(var(--ui-theme-bar-top), var(--ui-theme-bar-bottom)) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active,
+:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-mode #game .tabs > button.active .nav-ico {
+  color: var(--ui-theme-bar-bottom) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) body.nav-sheet-open #game .tabs > button.active .nav-ico {
+  background: linear-gradient(160deg, var(--ui-theme-bar-top), var(--ui-theme-bar-bottom));
+  color: #fff !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game :is(.window-fold-button, .task-section-fold)::after {
+  border-color: var(--ui-theme-bar-bottom);
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .ro-status-window :is(.ro-status-label, .ro-derived-label),
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .ro-equipment-window .equip-slot span {
+  color: var(--ui-theme-bar-bottom);
+}
+
+
+/* Theme art v2: one full picture per page instead of a cropped strip in every
+ * window. The art sits fixed at the bottom right behind the glass windows. */
+:root[data-ui-theme]:not([data-ui-theme='default'])
+  :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+    #hunt > .window:not(.map-window, .combat-window), #system > .window) {
+  background: var(--glass-fill) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
+  background: rgb(12 18 30 / 62%) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden))::after {
+  content: '';
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  width: min(48vw, 640px);
+  height: min(100vh, 800px);
+  background: var(--ui-theme-panel) right bottom / contain no-repeat;
+  pointer-events: none;
+}
+/* Let the art read through the windows a little more. */
+:root[data-ui-theme]:not([data-ui-theme='default']) #game { --glass-fill: rgb(255 255 255 / 50%); }
+@media (max-width: 720px) {
+  :root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden))::after {
+    width: 100vw;
+    height: 78vh;
+    background-position: right bottom;
+  }
+}
+
+
+/* The page background paints above a z-index -1 layer, so the art joins the
+ * body background as its top layer instead. */
+:root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden))::after { content: none; }
+:root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden)) {
+  background:
+    var(--ui-theme-panel) right bottom / auto min(100vh, 900px) fixed no-repeat,
+    linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)) fixed,
+    var(--game-bg-wide, url('/ro/client/ui/login-background-lofi-05-wide.webp')) center / cover fixed no-repeat !important;
+}
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  :root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden)) {
+    background:
+      var(--ui-theme-panel) right bottom / min(100vw, 520px) auto fixed no-repeat,
+      linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)) fixed,
+      var(--game-bg-tall, url('/ro/client/ui/login-background-lofi-05-tall.webp')) center / cover fixed no-repeat !important;
+  }
+}
+
+
+/* Theme art v3: back inside the windows, but as ONE picture shared by every
+ * window. The art is pinned to the viewport (background-attachment: fixed), so
+ * each window shows its own slice of the same image and the head appears once. */
+:root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden)) {
+  background:
+    linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)) fixed,
+    var(--game-bg-wide, url('/ro/client/ui/login-background-lofi-05-wide.webp')) center / cover fixed no-repeat !important;
+}
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  :root[data-ui-theme]:not([data-ui-theme='default']) body:has(#game:not(.hidden)) {
+    background:
+      linear-gradient(rgb(12 20 36 / 18%), rgb(12 20 36 / 28%)) fixed,
+      var(--game-bg-tall, url('/ro/client/ui/login-background-lofi-05-tall.webp')) center / cover fixed no-repeat !important;
+  }
+}
+:root[data-ui-theme]:not([data-ui-theme='default'])
+  :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+    #game .hunt-toolbar, #hunt > .window:not(.map-window, .combat-window), #system > .window) {
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 70%) 0%, rgb(255 255 255 / 58%) 42%, rgb(255 255 255 / 8%) 100%),
+    var(--ui-theme-panel) right var(--theme-art-x, 12vw) bottom / auto 100vh fixed no-repeat,
+    rgb(255 255 255 / 40%) !important;
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
+  background:
+    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 45%, rgb(12 18 30 / 38%) 100%),
+    var(--ui-theme-panel) right var(--theme-art-x, 12vw) bottom / auto 100vh fixed no-repeat,
+    rgb(12 18 30 / 62%) !important;
+}
+/* Desktop: keep the figure over the right half of the content column. */
+@media (min-width: 1200px) { :root { --theme-art-x: calc((100vw - 960px) / 2); } }
+@media (max-width: 720px) {
+  :root { --theme-art-x: 0px; }
+  :root[data-ui-theme]:not([data-ui-theme='default'])
+    :is(#game > .window[data-pet-anchor='character-summary'], #game > .social-window,
+      #game .hunt-toolbar, #hunt > .window:not(.map-window, .combat-window), #system > .window) {
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 76%) 0%, rgb(255 255 255 / 60%) 34%, rgb(255 255 255 / 8%) 100%),
+      var(--ui-theme-panel) right 0 bottom / auto 88vh fixed no-repeat,
+      rgb(255 255 255 / 40%) !important;
+  }
+  :root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
+    background:
+      linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 78%) 35%, rgb(12 18 30 / 35%) 100%),
+      var(--ui-theme-panel) right 0 bottom / auto 88vh fixed no-repeat,
+      rgb(12 18 30 / 62%) !important;
+  }
+}
+

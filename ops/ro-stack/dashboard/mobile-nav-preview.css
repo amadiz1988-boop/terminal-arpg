@@ -1,0 +1,157 @@
+/* Mobile bottom navigation, iOS inspired (preview only). Variant from ?nav=:
+ * ios = classic tab bar, float = floating glass capsule, pill = dark capsule
+ * where only the active tab shows its name. 更多 opens an iOS style sheet. */
+@media (max-width: 720px) {
+  body.nav-sheet-mode #game { padding-bottom: 96px !important; }
+  body.nav-sheet-mode #game .tabs {
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr) !important;
+    gap: 2px;
+    z-index: 20 !important;
+    font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  }
+  body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary):not(.nav-more-button) { display: none !important; }
+  body.nav-sheet-mode #game .tabs > .nav-more-button { order: 99; }
+  body.nav-sheet-mode #game .tabs > button {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 50px;
+    padding: 4px 0 !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    color: #6b7280 !important;
+    text-shadow: none !important;
+    font-weight: 600 !important;
+    transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+  }
+  body.nav-sheet-mode #game .tabs > button:active { transform: scale(0.94); }
+  body.nav-sheet-mode #game .tabs .nav-ico { display: grid; place-items: center; }
+  body.nav-sheet-mode #game .tabs .nav-ico svg { width: 25px; height: 25px; }
+  body.nav-sheet-mode #game .tabs .nav-lbl { font-size: 10.5px; line-height: 1.1; letter-spacing: 0.02em; }
+
+  /* 1. iOS tab bar: full width, frosted, tinted active item. */
+  body.nav-ios #game .tabs {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+    border: 0 !important;
+    border-top: 0.5px solid rgb(60 60 67 / 22%) !important;
+    border-radius: 0 !important;
+    background: rgb(249 249 251 / 78%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+  body.nav-ios #game .tabs > button.active { color: #0a84ff !important; }
+  body.nav-ios #game .tabs > button.active .nav-ico svg { stroke-width: 2.3; }
+
+  /* 2. Floating glass capsule with a bright highlight under the active tab. */
+  body.nav-float #game .tabs {
+    left: 14px !important;
+    right: 14px !important;
+    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+    padding: 5px !important;
+    border: 1px solid rgb(255 255 255 / 60%) !important;
+    border-radius: 30px !important;
+    background: rgb(255 255 255 / 30%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    backdrop-filter: blur(24px) saturate(190%);
+    box-shadow: 0 12px 34px rgb(10 20 40 / 28%), inset 0 1px 0 rgb(255 255 255 / 70%);
+  }
+  body.nav-float #game .tabs > button { color: #23324a !important; border-radius: 24px !important; }
+  body.nav-float #game .tabs > button.active {
+    background: rgb(255 255 255 / 82%) !important;
+    color: #0a66d8 !important;
+    box-shadow: 0 3px 10px rgb(10 20 40 / 16%) !important;
+  }
+
+  /* 3. Dark capsule, icons only; the active tab widens and shows its name. */
+  body.nav-pill:not(.nav-sheet-open) #game .tabs {
+    display: flex !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+    padding: 6px !important;
+    border: 1px solid rgb(255 255 255 / 22%) !important;
+    border-radius: 32px !important;
+    background: rgb(18 24 38 / 58%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: 0 12px 34px rgb(5 10 20 / 40%);
+  }
+  body.nav-pill:not(.nav-sheet-open) #game .tabs > button {
+    flex: 1 1 0;
+    flex-direction: row;
+    gap: 6px;
+    min-height: 46px;
+    border-radius: 24px !important;
+    color: rgb(255 255 255 / 82%) !important;
+  }
+  body.nav-pill:not(.nav-sheet-open) #game .tabs > button .nav-lbl { display: none; font-size: 14px; }
+  body.nav-pill:not(.nav-sheet-open) #game .tabs > button.active {
+    flex: 2.2 1 0;
+    background: rgb(255 255 255 / 92%) !important;
+    color: #13233d !important;
+  }
+  body.nav-pill:not(.nav-sheet-open) #game .tabs > button.active .nav-lbl { display: inline; }
+
+  /* 更多 sheet: grabber, app style icon tiles, dimmed page. */
+  .nav-backdrop { display: none; }
+  body.nav-sheet-open .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    background: rgb(8 14 26 / 38%);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  body.nav-sheet-open #game .tabs {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 14px 6px !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    padding: 10px 14px 20px !important;
+    border: 1px solid rgb(255 255 255 / 60%) !important;
+    border-radius: 28px !important;
+    background: rgb(246 247 251 / 84%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    backdrop-filter: blur(26px) saturate(180%);
+    box-shadow: 0 -6px 30px rgb(10 20 40 / 25%);
+  }
+  body.nav-sheet-open #game .tabs::before {
+    content: '';
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 38px;
+    height: 5px;
+    margin-bottom: 4px;
+    border-radius: 3px;
+    background: rgb(60 60 67 / 28%);
+  }
+  body.nav-sheet-open #game .tabs > .nav-more-button { display: none !important; }
+  body.nav-sheet-open #game .tabs > button { gap: 6px; color: #1c2533 !important; min-height: 0; background: transparent !important; box-shadow: none !important; }
+  body.nav-sheet-open #game .tabs .nav-ico {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: rgb(255 255 255 / 92%);
+    color: #3a6fd8;
+    box-shadow: 0 2px 8px rgb(10 20 40 / 10%);
+  }
+  body.nav-sheet-open #game .tabs .nav-ico svg { width: 27px; height: 27px; }
+  body.nav-sheet-open #game .tabs .nav-lbl { display: inline !important; font-size: 12px; }
+  body.nav-sheet-open #game .tabs > button.active .nav-ico {
+    background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
+    color: #fff;
+  }
+}
