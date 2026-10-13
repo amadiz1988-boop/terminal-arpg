@@ -1,3 +1,19 @@
+## G8L-169 f23e START
+TIME=2026-10-13T15:00:02.9794354+08:00; timezone=Asia/Taipei
+model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO
+SESSION_OBSERVED=model=gpt-6.1-sol effort=ultra; source=current session latest turn_context; settings unchanged
+Linear=G8L-169; team=G8land; RUN=f23e; NON_BROWSER=YES
+工作內容=CR1 或 CR2 合法補給 fixture 的 synthetic supply-return 驗收；先核對腳本 help／安全與 Production 前檢，再 plan、apply、start-farm、等待 SUPPLY、supply-return、stop-farm、restore 與 idle 驗證。
+範圍卡=原始需求為 f23e 合法 CR supply-return；驗收為合法 fixture、scenario 鏈與清理讀回；問題等級為正確；最小解為現有入口與 runner；明確不做為 f23 FORBIDDEN 與本輪 hard limits；規模為 1 個受版控日誌檔及小型本機證據。
+分支=chore/G8L-166-hp60-native-web-release; 已知 HEAD=fcfa60c19f57f490b577279a199719bbb5f39d0e; 產品提交與推送=本輪無產品變更。
+CONTROL_LOG=control-log; 本筆提交與推送=尚未執行；Linear 留言=依使用者指示不發文。
+部署=不執行；測試=尚未執行；Production gameplay mutation=尚未執行。
+測試起點=既有 CR1 account2000102/char150069 或 CR2 account2000111/char150075；僅沿用文件化設定入口與合法身分。
+TEST_ACCELERATION=NO；本輪 fixture 只建立補給數量門檻，真補給、返程、combat 由原權威產生；不重跑育成／任務前置。
+下一步=唯讀核對 APPLIED/revision12/fence41、ACTIVE lease90a7785d 與 current_deploy_id；核對可用文件模式後才決定 CR。
+停止条件=script 或 CR credentials 無法透過文件模式使用時記錄 NOT_TESTABLE_SYNTHETIC 並 STOP；若進入 mutation 區段，finally 執行 stop-farm 與 restore；平台拒絕指令時保存原命令與拒絕原文後停止。
+待決策=無；不修改真人設定、DB、道具、Admin commands、runtime 或工具。
+
 ## G8L-169 f23d DONE
 RESULT=BLOCKED_TOOLING_PIN
 TIME=2026-10-13T14:54:55.9184740+08:00; timezone=Asia/Taipei
