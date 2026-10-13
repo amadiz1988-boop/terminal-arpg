@@ -1,3 +1,5 @@
+- 2026-10-13 10:07:24 (Asia/Taipei) START G8L-170 — Codex CLI 0.155.1 model=gpt-6.1-sol effort=ultra service_tier=default; terminal-arpg 硬編碼物品資料 vs 原版 RO 類別/屬性偏差掃描報告 PR（不改遊戲資料）；branch docs/G8L-170-ro-item-deviation-report；worktree .codex/worktrees/g8l170-ro-item-scan；PID 26532；session 01a13303-ba97-7820-8b2c-127c58d13d7b。不碰 HP60/KRM 部署檔與 chore/G8L-166-hp60-native-web-release，不寫正式、不 force push、不刪分支。
+- 2026-10-13 10:07:24 (Asia/Taipei) START G8L-163 — Codex CLI 0.155.1 model=gpt-6.1-sol effort=ultra service_tier=default; ghost-island-rathena 60 commit (2eae230..e783ec59) 事後審查報告 docs PR，修正另開小 PR；branch docs/G8L-163-rathena-60-commit-review；worktree .codex/worktrees/g8l163-rathena-review；PID 33904；session 01a13303-ba92-7031-a207-a4ec8e28a3e8。不碰 HP60/KRM 部署檔與 chore/G8L-166-hp60-native-web-release，不寫正式、不 force push、不刪分支。
 ## 2026-10-13 09:40:08 +08:00 | START | G8L-169 f16 工具／輸入修正 PR（Native release_ref、Web candidate、acceptance generator）
 
 - 任務：G8L-169 f16，model=opus-5.5 effort=medium（Claude Code），中控技術授權；卡片維持 In Progress。
