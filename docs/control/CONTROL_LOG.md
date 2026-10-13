@@ -1,3 +1,16 @@
+## 2026-10-13T23:08:10.2562626+08:00 G8L-171 RESUMED
+
+Linear = G8L-171；分支名額阻擋已建立 G8L-185。
+執行 = model=gpt-6.1-sol effort=ultra Fast=OFF；本輪 session 01a135cb-7fc0-79c1-bc30-35cacb446a9c turn_context 已核對 model/effort，service_tier=null；launch.ps1 命令一致。
+接續 = 前次 START c5edf880 已存在，不重複 START；分支已由中控改名 fix/G8L-171-registry；13c2e37d 保留，不作任何處理。
+分支 = fix/G8L-171-registry；HEAD/origin/main=c4489058fb754c9159b0d80e0b70b06bc7ac769c；產品提交及推送尚未執行。
+進行中分支數 = 5；已 git fetch --prune origin；未合併 origin/main 的 origin G8L 編號任務分支為 codex/g8l-91-refine-tooling、docs/G8L-163-rathena-60-commit-review、fix/G8L-169-executor-continuation、perf/G8L-183-deploy-90pct、test/G8L-184-test-tooling-v1。產品推送將達6，依 PROMPT.md max5 保持 BLOCKED；本機可審修正與 mandatory checker／獨立Sol審查繼續。
+部署 = 尚未執行；main未FREEZE；Production/DB/runtime寫入=0。
+測試 = 本輪尚未執行；只引用前輪結果作歷史證據。
+下一步 = 修正10筆registry引用並保存逐筆tree/history依據；名額釋出前不執行產品推送、PR merge、candidate重建或正式部署；STEP4依LIVE前置保持未執行。
+待決策 = G8L-185由中控依owner/evidence處理既有分支名額；不自行刪除未合併分支或放寬上限。
+CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入時尚未執行，完成後在STATUS與對話回報。
+
 ## 2026-10-13 23:08 +08:00 G8L-184 CORRECTION（更正 23:01:37 START 亂碼紀錄）
 
 Linear = G8L-184
