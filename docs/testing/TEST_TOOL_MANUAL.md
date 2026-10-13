@@ -72,6 +72,43 @@ group 4 額外允許 #item、#zeny、#disguise、#undisguise、#size。其餘非
 
 使用者在 Web 發現的每個 bug，先用自動化測試重現具名斷點，再修正。修正後重播同一情境。診斷不得以假成功、手動修改核心結果或固定舊 Web 版本取得 PASS。
 
-## A 至 D 工具
+## A：無瀏覽器雙向協定
 
-C 的 memory／SQL fixture、native-reference 與租用模組已可獨立使用。A、B、D 的 CLI、部署後獨立趨勢與一頁摘要，隨各段實作在同一手冊補齊。本工具不修改部署工具；部署接線由合併時的 owner 採用獨立指令。
+```powershell
+node scripts/test-tooling.mjs inventory --output <Git外路徑>/inventory.json
+node scripts/test-tooling.mjs generate --output <Git外路徑>/definitions.json
+node scripts/test-tooling.mjs protocol --mode mock --output <Git外路徑>/protocol.json
+node scripts/test-tooling.mjs protocol --mode source --definitions <情境.json> --output <結果.json>
+node scripts/test-tooling.mjs protocol --mode live --definitions <唯讀情境.json> --origin http://127.0.0.1:8788
+```
+
+inventory 從現行 index.html、inline handler、script、import 與 deferred script 自動追蹤，逐一列出 HTTP callsite、按鈕／手勢 callback、收訊 callback 與 subscription。每筆含來源、行號、sourceHash；新增、移除或改寫的動作会報 uncovered／stale。generate 提供每項情境模板，`NEEDS_SCENARIO` 不算已涵蓋。
+
+預設示範涵蓋聊天、log、小地圖、使用道具、穿脫裝備、能力及技能加點、SSE ready；動作 ID 全由現行源碼取得。VM 執行實際 client request builder、JSON parser 與狀態函式；mock 伺服器只供來源診斷，畫面呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘操作要補具名情境，總報告保留 INCOMPLETE_COVERAGE，exit=2。
+
+自訂情境包含 actionId、sourceHash、status=READY、bindings、declarations、expectedRequest、expectedResponse、updateFunction、stateChecks。由 bindings 設定前置資料；declarations 指定本版 client 函式；stateChecks 指定 expression 與 equals。`bindings.noops` 僅供呈現 helper；`fixedReturns` 供 UUID 等 deterministic 前置；selectors 的 memoryChildren 只記錄 append 呼叫。被測狀態更新函式須来自現行 source，不能以 noop 替代。source 與 live 使用同一份檢查定義，`expectedRequest` 必須與真實 builder 結果完全一致。
+
+mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt、readback；CONFIRMED、revision、receipt、exact identity 与 authoritative readback 全部核對後才更新狀態。live 當前只允許 GET 與 canonical origin，mutation fail-closed；新增動態 fixture 的 production admission 尚缺時，不以 fixture mock 冒充 live。
+
+伺服器推送的 incoming 情境包括 expectedEvent、event、stateChecks。依序核對 server_generate、transport、實際 callback 解析及狀態更新。GM 產生道具或郵件事件必須接既有 Native authority；缺少該 transport／event contract 時保留 BLOCKED，工具不發明郵件端點。
+
+## C：工具命令
+
+```powershell
+node scripts/test-tooling.mjs native-reference --native-root C:/Users/Administrator/source/ghost-island-rathena --output <來源.json>
+node scripts/test-tooling.mjs gm-plan --scenario <GM情境.json>
+node scripts/test-tooling.mjs accounts --mode memory --operation fixture --owner G8L-182 --scenario <情境.json>
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --owner CR1
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --execute --owner CR1 --output <租用.json>
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation release --execute --lease <租用.json>
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation reclaim --execute
+node scripts/test-tooling.mjs production-gate
+```
+
+SQL 執行需 G8L_TEST_DB_HOST／PORT／USER／PASSWORD 與 G8L_TEST_PASSWORD 環境變數。POOL 可用 `--pool` 指定 Git 外檔案。單獨 acquire 用於其他工具；其 caller 必須 finally release；建議以 withFixture 包住整段測試。memory fixture 執行結果不能計作 SQL 或 production 證據。
+
+production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。帳號 CLI 的 production 執行保持 BLOCKED，直到 canonical isolation 與逐筆 CONTROL_LOG callback 接入並驗證；ADDENDUM 1 的既有授權維持，不重複向人類索取批准。
+
+## B、D 與部署後接線
+
+延遲、趨勢、一頁摘要與 Browser 最後會隨對應工具交付補齊；部署工具保持原樣，独立指令由中控於合併後接線。

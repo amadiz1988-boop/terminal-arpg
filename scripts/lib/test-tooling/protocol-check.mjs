@@ -1,0 +1,153 @@
+import { performance } from 'node:perf_hooks';
+import { isDeepStrictEqual } from 'node:util';
+import { createHeadlessClient, sourceResponse } from './headless-client.mjs';
+
+export const PROTOCOL_STAGES = Object.freeze([
+  'client_send', 'server_receive', 'server_response', 'transport', 'client_parse', 'command_confirm', 'authoritative_readback', 'state_update',
+]);
+const equal = (a, b) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+const safeError = e => String(e?.message ?? 'UNKNOWN').replace(/(?:password|token|cookie|authorization)\s*[:=]\s*\S+/gi, '[REDACTED]');
+
+export function assertTerminalMutation(command, expected, readback) {
+  if (!command || command.commandId !== expected.commandId || command.status !== 'CONFIRMED')
+    throw new Error('COMMAND_NOT_CONFIRMED');
+  if (!Number.isSafeInteger(command.resultingRevision) || command.resultingRevision <= expected.beforeRevision)
+    throw new Error('COMMAND_REVISION_UNCONFIRMED');
+  if (expected.receiptRequired && (!command.receipt || !equal(command.receipt, expected.receipt)))
+    throw new Error('AUTHORITATIVE_RECEIPT_MISMATCH');
+  if (!readback || !equal(readback, expected.readback)) throw new Error('AUTHORITATIVE_READBACK_MISMATCH');
+}
+
+function evaluateChecks(checks, client) {
+  for (const check of checks ?? []) {
+    const actual = client.evaluate(check.expression);
+    if (!equal(actual, check.equals)) throw new Error(`STATE_CHECK_FAILED:${check.expression}`);
+  }
+}
+
+export async function runProtocolDefinition({ action, definition, sourceText, adapter, mode = 'mock',
+  now = () => performance.now(), timeoutMs = 5000 }) {
+  if (!definition || definition.sourceHash !== action.sourceHash)
+    return { actionId: action.id, result: 'UNCOVERED', firstBrokenTransition: 'definition', reason: 'SOURCE_CHANGED_OR_SCENARIO_MISSING' };
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) throw new Error('INVALID_TIMEOUT');
+  if (mode === 'live' && (action.kind !== 'request' || !action.readOnly))
+    return { actionId: action.id, result: 'BLOCKED', firstBrokenTransition: 'admission', reason: 'LIVE_MUTATION_REQUIRES_ADMITTED_FIXTURE' };
+  const stages = [], marks = {};
+  let stage = 'client_send';
+  const mark = (name, result = 'PASS') => { marks[name] = now(); stages.push({ stage: name, result }); };
+  let timer;
+  const controller = new AbortController();
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => {
+    controller.abort(); reject(new Error('PROTOCOL_TIMEOUT'));
+  }, timeoutMs); });
+  try {
+    if (!adapter || definition.status === 'NEEDS_SCENARIO') throw new Error('SCENARIO_NOT_DEFINED');
+    let received = false;
+    const fetch = async (url, options = {}) => {
+      stage = 'server_receive';
+      const request = { url: String(url), method: options.method ?? 'GET',
+        body: options.body ? JSON.parse(options.body) : null };
+      const expected = definition.expectedRequest;
+      if (!expected || !equal(request, expected)) throw new Error('REQUEST_SIGNAL_MISMATCH');
+      received = true;
+      // Live server receipt needs authoritative trace marks; client entry is not server receipt.
+      if (mode !== 'live') mark('server_receive');
+      stage = 'server_response';
+      const reply = await adapter.request(request, { signal: controller.signal });
+      if (mode !== 'live') mark('server_response');
+      else {
+        marks.server_receive = null; marks.server_response = null;
+        stages.push({ stage: 'server_receive', result: 'NOT_MEASURED' }, { stage: 'server_response', result: 'NOT_MEASURED' });
+      }
+      stage = 'transport'; mark('transport');
+      if (reply == null) throw new Error('RESPONSE_MISSING');
+      stage = 'client_parse';
+      return reply instanceof Response ? reply : sourceResponse(reply.body, reply);
+    };
+    const client = createHeadlessClient(sourceText, { fetch, bindings: definition.bindings,
+      declarations: definition.declarations });
+    const execute = async () => {
+      mark('client_send');
+      let result;
+      if (action.kind === 'request') {
+        if (!['api', 'fetch'].includes(action.callee)) throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
+        result = await client.request(action.argumentSource);
+        if (!received) throw new Error('SERVER_DID_NOT_RECEIVE');
+      } else if (action.kind === 'incoming') {
+        stage = 'server_generate';
+        const generated = await adapter.event(definition.event, { signal: controller.signal });
+        if (!generated || !equal(generated, definition.expectedEvent)) throw new Error('SERVER_EVENT_MISMATCH');
+        mark('server_generate'); stage = 'transport';
+        const delivered = await adapter.deliver(generated, { signal: controller.signal });
+        if (!delivered || !equal(delivered, generated)) throw new Error('EVENT_TRANSPORT_MISMATCH');
+        mark('transport'); stage = 'client_parse';
+        result = await client.event(action.callbackSource, { data: JSON.stringify(delivered), type: definition.event });
+      } else if (action.kind === 'interaction') {
+        if (!action.callbackSource) throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
+        result = await client.event(action.callbackSource, definition.inputEvent ?? {});
+      } else throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
+      stage = 'client_parse';
+      if (definition.expectedResponse != null && !equal(result, definition.expectedResponse)) throw new Error('RESPONSE_CONTENT_MISMATCH');
+      if (definition.expectedResponse == null && action.kind === 'request') throw new Error('RESPONSE_ASSERTION_REQUIRED');
+      mark('client_parse');
+      stage = 'state_update';
+      let readback;
+      if (action.kind === 'request' && !action.readOnly) {
+        if (!definition.terminal || !adapter.readback) throw new Error('TERMINAL_AND_READBACK_REQUIRED');
+        stage = 'command_confirm';
+        const terminal = await adapter.command(definition.terminal.commandId, { signal: controller.signal });
+        mark('command_confirm'); stage = 'authoritative_readback';
+        readback = await adapter.readback({ signal: controller.signal });
+        assertTerminalMutation(terminal, definition.terminal, readback);
+        mark('authoritative_readback');
+      }
+      stage = 'state_update';
+      if (action.kind === 'request') {
+        if (!definition.updateFunction || !definition.declarations?.includes(definition.updateFunction))
+          throw new Error('CLIENT_UPDATE_SCENARIO_REQUIRED');
+        client.context.__response = definition.updateFrom === 'readback' ? readback : result;
+        await client.evaluate(`${definition.updateFunction}(${definition.updateArguments ?? '__response'})`);
+      }
+      if (!definition.stateChecks?.length) throw new Error('STATE_ASSERTION_REQUIRED');
+      evaluateChecks(definition.stateChecks, client);
+      if (client.diagnostics.length) throw new Error(`CLIENT_DIAGNOSTIC_ERROR:${client.diagnostics[0]}`);
+      mark('state_update');
+      return result;
+    };
+    await Promise.race([execute(), timeout]);
+    return { actionId: action.id, name: definition.name, result: mode === 'live' ? 'READONLY_PROTOCOL_PASS' : 'SOURCE_PROTOCOL_PASS',
+      evidence: mode === 'live' ? 'LIVE_READ_ONLY' : 'SOURCE_CLIENT_MOCK_SERVER', stages, marks,
+      firstBrokenTransition: null, elapsedMs: marks.state_update - marks.client_send };
+  } catch (e) {
+    const gap = /SCENARIO|ASSERTION_REQUIRED|WRAPPER|INTERACTION_REQUIRES|is not defined/.test(e.message);
+    return { actionId: action.id, name: definition.name, result: gap ? 'UNCOVERED' : 'FAIL',
+      evidence: mode === 'live' ? 'LIVE_READ_ONLY' : 'SOURCE_CLIENT_MOCK_SERVER', stages, marks,
+      firstBrokenTransition: stage, reason: safeError(e), elapsedMs: now() - (marks.client_send ?? now()) };
+  } finally { clearTimeout(timer); controller.abort(); }
+}
+
+export function mockProtocolAdapter(definition, faults = {}) {
+  return {
+    async request(request) {
+      if (faults.receive) throw new Error('SERVER_RECEIVE_REJECTED');
+      if (faults.response) return { body: faults.response, status: 200 };
+      return { body: definition.expectedResponse, status: definition.httpStatus ?? 200 };
+    },
+    async event() { return faults.generate ? null : definition.expectedEvent; },
+    async deliver(event) { return faults.transport ? { dropped: true } : event; },
+    async command() { return definition.commandResult; },
+    async readback() { return faults.readback ?? definition.terminal?.readback; },
+  };
+}
+
+export function liveReadOnlyAdapter(origin, { cookie, fetchImpl = fetch } = {}) {
+  const base = new URL(origin);
+  return {
+    async request(request, { signal }) {
+      if (request.method !== 'GET' || request.body !== null) throw new Error('LIVE_READONLY_REQUIRED');
+      const url = new URL(request.url, base);
+      if (url.origin !== base.origin || !url.pathname.startsWith('/api/')) throw new Error('CANONICAL_ENDPOINT_REQUIRED');
+      return fetchImpl(url, { method: 'GET', headers: cookie ? { cookie } : {}, signal, redirect: 'error' });
+    },
+  };
+}

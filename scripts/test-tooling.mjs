@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { discoverPlayerActions, coverageReport, generateDefinitions } from './lib/test-tooling/action-discovery.mjs';
+import { runProtocolDefinition, mockProtocolAdapter, liveReadOnlyAdapter } from './lib/test-tooling/protocol-check.mjs';
+import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-reference.mjs';
+import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
+import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const runRoot = path.resolve(root, '../gb-184-run');
+const parse = args => {
+  const options = {};
+  const flags = new Set(['execute', 'production', 'help']);
+  const values = new Set(['mode', 'definitions', 'output', 'native-root', 'pool', 'owner', 'role',
+    'scenario', 'database', 'operation', 'lease', 'origin', 'timeout', 'char', 'samples', 'thresholds', 'previous']);
+  for (let index = 0; index < args.length; index++) {
+    const key = args[index].replace(/^--/, '');
+    if (flags.has(key)) options[key] = true;
+    else if (values.has(key) && args[index + 1] && !args[index + 1].startsWith('--')) options[key] = args[++index];
+    else throw new Error(`INVALID_OPTION:${args[index]}`);
+  }
+  return options;
+};
+const readJson = async file => JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+const emit = async (data, output) => {
+  const text = JSON.stringify(data, null, 2) + '\n';
+  if (output) await writeFile(path.resolve(output), text, { mode: 0o600 });
+  console.log(JSON.stringify(data));
+};
+
+export function defaultProtocolDefinitions(inventory) {
+  const definitions = [];
+  const id = '12345678-1234-4123-8123-123456789012';
+  const stateDeclarations = ['normalizeGameEntryState', 'applyGameEntryLeanState', 'mergeDashboardState',
+    'mergeProjectedDerived', 'mergePartialCharacter', 'stateDomainIsFresh', 'mergeDomainRevisions',
+    'reportInvalidCharacterStatPayload', 'finiteNumber', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
+    'stateDomainForLiveField', 'applyCombatStreamState', 'agentOwnsCharacter', 'characterCommandMeta'];
+  const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
+    controllerState: null, sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
+    lastInvalidCharacterStatSignature: '',
+    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext'], fixedReturns: { 'crypto.randomUUID': id },
+    selectors: { '#status': {}, '#start': {}, '#stop': {}, '#automationNotice': {}, '#game': { dataset: {} } } });
+  const stateAfter = extra => ({ account: { accountId: 1 }, character: { charId: 1, str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0 },
+    derived: { str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0, skills: [{ id: 1, level: 2 }], domainRevisions: { inventory: 11, stat: 11 } },
+    inventory: [{ itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 1 }], ...extra });
+  const mutation = (action, name, body, bindings = {}, extra = {}) => {
+    const readback = stateAfter(extra), receipt = { commandId: id, resultingRevision: 11, outcome: 'CONFIRMED' };
+    return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name,
+      bindings: { ...stateBindings(), ...bindings }, declarations: stateDeclarations,
+      expectedRequest: { url: action.endpoint, method: 'POST', body },
+      expectedResponse: { accepted: true, commandId: id }, httpStatus: 202,
+      terminal: { commandId: id, beforeRevision: 10, receiptRequired: true, receipt, readback },
+      commandResult: { commandId: id, status: 'CONFIRMED', resultingRevision: 11, receipt },
+      updateFrom: 'readback', updateFunction: 'applyGameEntryLeanState', updateArguments: 'normalizeGameEntryState(__response)',
+      stateChecks: [{ expression: 'lastState.inventory[0].inventoryGeneration', equals: 8 },
+        { expression: 'lastState.derived.domainRevisions.inventory', equals: 11 }] };
+  };
+  for (const action of inventory.actions) {
+    if (action.kind === 'request' && action.owner === 'pollLivePosition') {
+      const response = { available: true, map: 'prontera', x: 12, y: 34, updatedAt: 1000 };
+      definitions.push({ actionId: action.id, sourceHash: action.sourceHash, status: 'READY',
+        name: '小地圖位置來源閉環', bindings: { id: 1, minimapLive: null,
+          lastState: { character: { charId: 1 }, derived: {} }, noops: ['renderMinimap'] },
+        declarations: ['positionSampleUnchanged', 'applyLivePosition'], updateFunction: 'applyLivePosition',
+        expectedRequest: { url: '/api/live-position?characterId=1', method: 'GET', body: null },
+        expectedResponse: response, stateChecks: [{ expression: 'lastState.derived.playerX', equals: 12 },
+          { expression: 'lastState.derived.playerY', equals: 34 }, { expression: 'lastState.derived.updatedAt', equals: 1000 }] });
+    }
+    if (action.kind === 'incoming' && action.event === 'ready') definitions.push({
+      actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: 'SSE ready 來源閉環',
+      event: 'ready', expectedEvent: { cursor: 12, combatRevision: 7 }, bindings: {
+        source: 'fixture', combatStream: 'fixture', combatStreamActive: false, combatStreamFailures: 0,
+        eventCursor: 0, combatStreamRevision: 0, eventTimer: null, noops: ['clearTimeout'],
+        selectors: { '#logLatency': { textContent: '' } } },
+      stateChecks: [{ expression: 'eventCursor', equals: 12 }, { expression: 'combatStreamActive', equals: true }] });
+    if (action.kind !== 'request') continue;
+    if (action.owner === 'pollEvents') definitions.push({ actionId: action.id, sourceHash: action.sourceHash,
+      status: 'READY', name: 'log 游標與事件更新', declarations: ['eventApiUrl', 'renderGameplayLogDelta'],
+      bindings: { eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: '', webViewerId: 'fixture',
+        fixedReturns: { currentWebInterest: 'COMBAT_PAGE', currentWebViewMode: 'high', eventNode: { fixtureNode: true } },
+        selectors: { '#log': { memoryChildren: true, childElementCount: 0, scrollHeight: 0 } } },
+      expectedRequest: { url: '/api/events?viewer=fixture&interest=COMBAT_PAGE&view=high', method: 'GET', body: null },
+      expectedResponse: { gameplayLog: { cursor: 'log-1', events: [{ id: 1, at: 1000, line: 'fixture-event' }] } },
+      updateFunction: 'renderGameplayLogDelta', updateArguments: '__response.gameplayLog',
+      stateChecks: [{ expression: 'gameplayLogCursor', equals: 'log-1' }, { expression: "$('#log').childElementCount", equals: 1 }] });
+    if (action.endpoint === '/api/status-point') {
+      const payload = { commandId: id, characterId: 1, stat: 'str', expectedRevision: 10 };
+      const definition = mutation(action, '能力加點訊號及狀態投影', payload, { payload, latencyTrace: null });
+      definition.stateChecks.push({ expression: 'lastState.derived.str', equals: 2 }); definitions.push(definition);
+    }
+    if (action.endpoint === '/api/skill-point') {
+      const definition = mutation(action, '技能加點訊號及狀態投影', { skillId: 1, commandId: id, characterId: 1, expectedRevision: 10 }, { skillId: 1 });
+      definition.stateChecks.push({ expression: 'lastState.derived.skills[0].level', equals: 2 }); definitions.push(definition);
+    }
+    if (action.endpoint === '/api/item-action') for (const operation of ['use', 'equip', 'unequip']) {
+      const definition = mutation(action, `道具 ${operation} exact identity`, { action: operation, binId: 3,
+        itemKey: 'fixture-item', inventoryIndex: 2, inventoryGeneration: 8, commandId: id, characterId: 1, expectedRevision: 10 },
+      { action: operation, trackedIdentity: { binId: 3, itemKey: 'fixture-item', inventoryIndex: 2 },
+        before: { inventoryGeneration: 8 }, identity: {}, experience: null },
+      { inventory: [{ itemId: 501, inventoryIndex: 2, inventoryGeneration: 8,
+        amount: operation === 'use' ? 1 : 2, equipped: operation === 'equip' }] });
+      definition.stateChecks.push({ expression: 'lastState.inventory[0].equipped', equals: operation === 'equip' },
+        { expression: 'lastState.inventory[0].amount', equals: operation === 'use' ? 1 : 2 });
+      definitions.push(definition);
+    }
+    if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'"))
+      definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
+        { channel: 'public', message: 'fixture', commandId: id }));
+  }
+  return definitions;
+}
+
+export async function runTool(command, options = {}) {
+  if (!['inventory', 'generate', 'protocol', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
+    throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|native-reference|gm-plan|accounts|production-gate [--output <file>]');
+  if (command === 'production-gate') {
+    return { result: 'PRODUCTION_GATE_READ_ONLY', ...(await productionWriteGate(
+      'C:/Users/Administrator/ghost-island-production/ro-stack')) };
+  }
+  if (command === 'native-reference' || command === 'gm-plan') {
+    const reference = await readNativeReference(options['native-root'] ?? process.env.RO_NATIVE_SOURCE_ROOT ??
+      'C:/Users/Administrator/source/ghost-island-rathena');
+    if (command === 'native-reference') return reference;
+    return { result: 'DRY_RUN', commands: fixtureCommands(options.scenario ? await readJson(options.scenario) : {}, reference),
+      execution: 'Use existing canonical test_fixture_atcommand transport; unavailable scopes remain BLOCKED' };
+  }
+  if (command === 'accounts') {
+    const mode = options.mode ?? 'memory';
+    const operation = options.operation ?? 'fixture';
+    if (options.production) throw new Error('PRODUCTION_ISOLATION_AND_CONTROL_LOG_ADAPTER_REQUIRED');
+    if (!['memory', 'sql'].includes(mode)) throw new Error('INVALID_ACCOUNT_MODE');
+    const scenario = options.scenario ? await readJson(options.scenario) : {};
+    if (mode === 'sql' && !options.execute) return { result: 'DRY_RUN', writes: 0,
+      database: options.database, operation, scenario, required: '--execute; environment DB credentials; actual g8l_test_* database' };
+    let db;
+    try {
+      if (mode === 'sql') {
+        const mysql = await import('mysql2/promise');
+        if (!process.env.G8L_TEST_DB_USER || !process.env.G8L_TEST_DB_PASSWORD || !process.env.G8L_TEST_PASSWORD)
+          throw new Error('DB_AND_ACCOUNT_CREDENTIAL_ENV_REQUIRED');
+        db = await mysql.createConnection({ host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1',
+          port: Number(process.env.G8L_TEST_DB_PORT ?? 3306), user: process.env.G8L_TEST_DB_USER,
+          password: process.env.G8L_TEST_DB_PASSWORD, database: options.database });
+      }
+      const adapter = db ? sqlFixtureAdapter(db, { execute: true, isolatedDatabase: options.database,
+        host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1', password: process.env.G8L_TEST_PASSWORD }) : memoryFixtureAdapter();
+      const pool = createAccountLeases({ adapter, store: db ? new FilePool(options.pool ?? path.join(root, '.local/g8l184-account-pool.json')) : new MemoryPool() });
+      if (operation === 'release') return pool.release(await readJson(options.lease));
+      if (operation === 'reclaim') return pool.reclaim();
+      const request = { owner: options.owner ?? 'G8L-184', role: options.role ?? 'TEST_PLAYER', scenario };
+      if (operation === 'acquire') return pool.acquire(request);
+      if (operation !== 'fixture') throw new Error('INVALID_ACCOUNT_OPERATION');
+      return await pool.withFixture(request, async lease => ({ result: mode === 'memory' ? 'MEMORY_FIXTURE_PASS' : 'SQL_FIXTURE_PASS',
+        accountId: lease.accountId, charId: lease.charId, role: lease.role, cleanup: 'finally required' }));
+    } finally { await db?.end(); }
+  }
+  const inventory = await discoverPlayerActions(root);
+  if (command === 'inventory') return inventory;
+  if (command === 'generate') return { sourceDigest: inventory.sourceDigest, definitions: generateDefinitions(inventory) };
+  const mode = options.mode ?? 'mock';
+  if (!['mock', 'source', 'live'].includes(mode)) throw new Error('INVALID_PROTOCOL_MODE');
+  if (mode === 'live' && !options.definitions) throw new Error('EXPLICIT_LIVE_READONLY_DEFINITIONS_REQUIRED');
+  const supplied = options.definitions ? await readJson(options.definitions) : null;
+  const definitions = supplied ? (supplied.definitions ?? supplied) : defaultProtocolDefinitions(inventory);
+  const sourceText = await readFile(path.join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+  const results = [];
+  for (const definition of definitions) {
+    const action = inventory.actions.find(a => a.id === definition.actionId);
+    if (!action) { results.push({ actionId: definition.actionId, result: 'UNCOVERED', reason: 'ACTION_REMOVED_OR_CHANGED' }); continue; }
+    const adapter = mode === 'live' ? liveReadOnlyAdapter(options.origin ?? 'http://127.0.0.1:8788',
+      { cookie: process.env.G8L_TEST_SESSION_COOKIE }) : mockProtocolAdapter(definition);
+    results.push(await runProtocolDefinition({ action, definition, sourceText, adapter,
+      mode, timeoutMs: Number(options.timeout ?? 5000) }));
+  }
+  const coverage = coverageReport(inventory, definitions);
+  return { schema: 'player-protocol-result-v1', mode, sourceDigest: inventory.sourceDigest,
+    result: results.some(r => ['FAIL', 'BLOCKED', 'UNCOVERED'].includes(r.result)) ? 'FAIL'
+      : coverage.result === 'COVERED' ? 'PROTOCOL_PASS' : 'INCOMPLETE_COVERAGE', coverage, results,
+    productionWrites: 0, browser: 'NOT_RUN', outputHint: runRoot };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const [command, ...args] = process.argv.slice(2), options = parse(args);
+    const result = await runTool(command, options);
+    await emit(result, options.output);
+    if (['FAIL', 'INCOMPLETE_COVERAGE'].includes(result.result)) process.exitCode = 2;
+  } catch (e) {
+    console.error(JSON.stringify({ result: 'BLOCKED', reason: e.message, productionWrites: 0 }));
+    process.exitCode = 2;
+  }
+}
