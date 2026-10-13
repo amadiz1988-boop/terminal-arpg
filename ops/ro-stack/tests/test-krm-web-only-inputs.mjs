@@ -12,7 +12,7 @@ import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHas
 import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
 import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
 import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
-  webRuntimeReleasePaths} from '../web-runtime-source-policy.mjs';
+  webRuntimeReleasePaths,POC_RELEASE_ALLOWLIST} from '../web-runtime-source-policy.mjs';
 
 const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
@@ -129,23 +129,50 @@ test('release ships every module a shipped runtime module statically imports',t=
 test('a missing, excluded or out-of-boundary import fails closed with the import listed',t=>{
   assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\n"}),
     /WEB_RUNTIME_IMPORT_CLOSURE: MISSING ops\/ro-stack\/dashboard\.mjs -> \.\/gacha-media\.mjs/);
-  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard/app.js':"import './poc/gacha-v1/app.js';\n",'ops/ro-stack/dashboard/poc/gacha-v1/app.js':'x\n'}),
-    /EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/app\.js/);
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard/app.js':"import './poc/gacha-v1/preview-server.mjs';\n",'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs':'x\n'}),
+    /EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/preview-server\.mjs/);
   assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import x from '../../docs/readme.md';\n"}),
     /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\.\/\.\.\/docs\/readme\.md/);
   assert.deepEqual(webRuntimeReleasePaths(['ops/ro-stack/dashboard.mjs'],()=>Buffer.from("// import x from './gone.mjs'\n")),
     ['ops/ro-stack/dashboard.mjs'],'commented imports are not followed');
 });
 
-test('POC paths are excluded from the public release payload',t=>{
-  const poc='ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs';
-  assert.equal(webRuntimeSourceClass(poc),null);assert.equal(webRuntimeReleaseClass(poc),null);
+const GACHA='ops/ro-stack/dashboard/poc/gacha-v1/',POC_TREE={[GACHA+'live.html']:'<link href="styles.css"><script type="module" src="app.js"></script>\n',
+  [GACHA+'app.js']:"const u='https://example.test/api/gacha';\n",[GACHA+'styles.css']:'body{}\n',
+  [GACHA+'preview-server.mjs']:"const root='C:/Users/me/gacha';\n",[GACHA+'index.html']:'<html></html>\n',[GACHA+'check.html']:'<html></html>\n',
+  'ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js':'x\n'};
+test('only the exact live gacha POC files ship; the rest of /poc/ stays out',t=>{
+  assert.deepEqual([...POC_RELEASE_ALLOWLIST],[GACHA+'live.html',GACHA+'app.js',GACHA+'styles.css']);
   assert.equal(webRuntimeSourceClass('ops/ro-stack/dashboard/app.js'),'DASHBOARD_WEB_SOURCE');
-  const {release:d}=derive(t,{[poc]:'export {};\n','ops/ro-stack/dashboard/poc/gacha-v1/live.html':'<html></html>\n'});
-  assert.ok(!d.inventory.some(r=>r.path.includes('/poc/'))&&!d.changes.some(r=>r.path.includes('/poc/')));
-  const forged=structuredClone(d);forged.changes.push({path:poc,operation:'ADD',before_sha256:null,after_sha256:H('3')});
-  forged.inventory.push({path:poc,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
-  assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/);
+  const {release:d}=derive(t,POC_TREE),ops=new Map(d.changes.map(r=>[r.path,r.operation]));
+  for(const p of POC_RELEASE_ALLOWLIST){
+    assert.equal(webRuntimeReleaseClass(p),'DASHBOARD_WEB_SOURCE',p);assert.equal(ops.get(p),'ADD',p);
+  }
+  const shipped=d.inventory.filter(r=>r.path.includes('/poc/')).map(r=>r.path).sort();
+  assert.deepEqual(shipped,[...POC_RELEASE_ALLOWLIST].sort());
+  for(const p of [GACHA+'preview-server.mjs',GACHA+'index.html',GACHA+'check.html','ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js']){
+    assert.equal(webRuntimeSourceClass(p),null,p);assert.equal(webRuntimeReleaseClass(p),null,p);
+    const forged=structuredClone(d);forged.changes.push({path:p,operation:'ADD',before_sha256:null,after_sha256:H('3')});
+    forged.inventory.push({path:p,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
+    assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/,p);
+  }
+});
+
+test('look-alike POC paths are rejected',()=>{
+  for(const p of [GACHA+'live.html.bak',GACHA+'Live.html',GACHA+'sub/live.html','ops/ro-stack/dashboard/poc/gacha-v1x/live.html',
+    'ops/ro-stack/dashboard/poc/gacha-v2/app.js','ops/ro-stack/dashboard/poc/poc/gacha-v1/app.js',
+    'ops/ro-stack/dashboard/x/poc/gacha-v1/styles.css',GACHA+'./app.js',GACHA+'../gacha-v1/app.js','ops/ro-stack/dashboard\\poc\\gacha-v1\\app.js'])
+  {assert.equal(webRuntimeSourceClass(p),null,p);assert.equal(webRuntimeReleaseClass(p),null,p);}
+  assert.throws(()=>webRuntimeReleasePaths(['ops/ro-stack/dashboard/app.js',GACHA+'app.jsx'],
+    ()=>Buffer.from("import './poc/gacha-v1/app.jsx';\n")),/EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/app\.jsx/);
+});
+
+test('a local absolute path in an allowlisted POC file fails closed',t=>{
+  for(const [file,leak] of [['app.js',"const r='C:/Users/me/gacha';\n"],['styles.css','body{background:url(c:\\\\x\\\\a.png)}\n'],
+    ['live.html','<!-- /home/Users/me/live.html -->\n']])
+    assert.throws(()=>derive(t,{...POC_TREE,[GACHA+file]:leak}),new RegExp('WEB_RUNTIME_POC_LOCAL_PATH: '+GACHA+file.replace('.','\\.')),file);
+  const read=p=>Buffer.from(p.endsWith('live.html')?"<a href='https://x.test/'>":'');
+  assert.deepEqual(webRuntimeReleasePaths([...POC_RELEASE_ALLOWLIST],read),[...POC_RELEASE_ALLOWLIST].sort(),'URL schemes are not local paths');
 });
 
 const TOOLING=['ops/ro-stack/krm-web-only-executor.mjs','ops/ro-stack/krm-new-tool.mjs','ops/ro-stack/krm-release-data.mjs',

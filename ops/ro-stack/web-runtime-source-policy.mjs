@@ -40,8 +40,15 @@ const toolingPath = p => TOOLING_PATTERN.test(p) || EXECUTOR_GRAPH_MODULES.has(p
 const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
   !/[\\:\x00-\x1f<>"|?*]/.test(p) && !p.split('/').some(x =>
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
-// POC pages are never part of the public release payload.
-const excluded = p => p.split('/').includes('poc');
+// POC pages never ship, except these exact files the live gacha page loads
+// (dashboard/gacha-shell.mjs navigates to live.html; live.html loads only
+// styles.css and app.js; app.js has no relative imports). preview-server.mjs
+// and every other /poc/ file stay out.
+export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css']
+  .map(f => 'ops/ro-stack/dashboard/poc/gacha-v1/' + f));
+const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.includes(p);
+// Allowlisted POC bytes must not carry absolute local paths (C:/, Users/).
+const LOCAL_PATH_RE = /(?<![A-Za-z])[A-Za-z]:[\\/]|\bUsers[\\/]/i;
 export function webRuntimeSourceClass(p) {
   if (!safePath(p) || excluded(p)) return null;
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
@@ -81,6 +88,8 @@ export function webRuntimeReleasePaths(paths, read) {
     }
   }
   if (errors.length) throw Error('WEB_RUNTIME_IMPORT_CLOSURE: ' + [...new Set(errors)].sort().join('; '));
+  const leaks = POC_RELEASE_ALLOWLIST.filter(p => out.has(p) && LOCAL_PATH_RE.test(read(p).toString('utf8')));
+  if (leaks.length) throw Error('WEB_RUNTIME_POC_LOCAL_PATH: ' + leaks.join('; '));
   return [...out].sort();
 }
 export function cachedReader(read) {
