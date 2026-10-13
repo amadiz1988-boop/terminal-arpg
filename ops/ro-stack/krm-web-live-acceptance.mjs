@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
-import {readPinnedJson,need,WEB_CHECKS,PLAYER_VIEWPORTS,compareObservation,assertScenario} from './krm-player-browser-evidence.mjs';
+import {readPinnedJson,need,WEB_CHECKS,PLAYER_VIEWPORTS,compareObservation,assertScenario,ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
 export function assertPngViewport(bytes,width,height){
@@ -20,12 +20,13 @@ export function deriveWebLiveAcceptance({identity,functional,browser,report,mani
   need(['api_p50_ms','api_p95_ms','long_task_count','fps_min','memory_mb'].every(k=>Number.isFinite(functional.performance?.[k])),'NOT_MEASURED');
   need(report.layer==='TEST_PLAYER_LIVE_BROWSER'&&report.source===identity.release.web_sha&&report.transaction_id===identity.transaction_id&&
     report.cleanup?.browser===true&&report.cleanup.listener===true&&report.cleanup.profile_removed===true&&
-    Array.isArray(report.errors)&&report.errors.length===0&&Array.isArray(report.console)&&report.console.every(e=>e.type!=='error'),'LIVE_RUN_INCOMPLETE');
+    Array.isArray(report.errors)&&report.errors.length===0&&Array.isArray(report.console)&&report.console.every(e=>e.type!=='error')&&
+    ignoredConsoleValid(report.ignored_console_errors),'LIVE_RUN_INCOMPLETE');
   const views={};
   for(const [name,size] of Object.entries(PLAYER_VIEWPORTS)){
     const saved=new Map();
     const v=browser[name],ids=['login-protected','select-protected',...WEB_CHECKS];
-    need(v?.width===size.width&&v.height===size.height&&same(v.checks?.map(c=>c.id),ids)&&v.console_errors===0&&
+    need(v?.width===size.width&&v.height===size.height&&same(v.checks?.map(c=>c.id),ids)&&v.console_errors===0&&ignoredConsoleValid(v.ignored_console_errors)&&
       v.horizontal_overflow===false&&Number.isInteger(v.client_width)&&v.client_width>0&&v.scroll_width<=v.client_width,'VIEWPORT:'+name);
     for(const c of v.checks){
       need(c.pass===true,'CHECK_FAILED:'+c.id);

@@ -12,6 +12,7 @@ import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from '
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {webRuntimeSourceClass,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
+import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_ONLY_INPUTS_'+code);};
 const toolRoot=fileURLToPath(new URL('../../',import.meta.url));
@@ -226,6 +227,7 @@ export function deriveBrowserGates(raw,webSha){
   need(raw.errors.length===0,'BROWSER_ERRORS');
   need(raw.pass!==false&&raw.productionTouched!==true&&raw.cleanup?.browser===true&&raw.cleanup?.listener===true,'BROWSER_RUN_INCOMPLETE');
   const consoleErrors=raw.console.filter(x=>x?.type==='error').length;need(consoleErrors===0,'BROWSER_CONSOLE_ERRORS');
+  need(ignoredConsoleValid(raw.ignored_console_errors),'BROWSER_IGNORED_CONSOLE');
   const shots=raw.screenshots.map(s=>{
     need(typeof s?.path==='string'&&path.isAbsolute(s.path)&&hex64(s.sha256),'BROWSER_SCREENSHOT_REF');
     const r=evidenceRef(s.path,'browser-screenshot');need(sameHash(r.sha256,s.sha256),'BROWSER_SCREENSHOT_HASH_DRIFT');return r;

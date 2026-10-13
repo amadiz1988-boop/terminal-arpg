@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
-import {PLAYER_VIEWPORTS,need,readPinnedJson,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence} from './krm-player-browser-evidence.mjs';
+import {PLAYER_VIEWPORTS,need,readPinnedJson,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence,
+  CLOUDFLARE_IGNORE_REASON,consoleEntryFromCdp,isCloudflareOriginConsoleError} from './krm-player-browser-evidence.mjs';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const BROWSER_PERFORMANCE_PROBE=`(()=>{let frames=0,start=performance.now();const s={longTasks:0,tasks:[],fps:[]};
   window.__krmBrowserMeasure=s;new PerformanceObserver(list=>{for(const t of list.getEntries()){
@@ -96,7 +97,7 @@ async function fill(cdp,selector,value){
     e.focus();e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
 }
 export async function runPlayerBrowser(a){
-  const started=Date.now(),deadline=started+480000,output=outputRoot(a.output),views={},errors=[],shots=[],consoleEvents=[],results=[];
+  const started=Date.now(),deadline=started+480000,output=outputRoot(a.output),views={},errors=[],shots=[],consoleEvents=[],ignoredConsole=[],results=[];
   const identity=readPinnedJson(a.identity,a['identity-sha256']),scenario=assertScenario(readPinnedJson(a.scenario,a['scenario-sha256']));
   need(typeof identity.transaction_id==='string'&&typeof identity.lease_id==='string'&&['web_sha','native_sha','asset_sha'].every(k=>
     /^[a-f0-9]{40}$/.test(identity.release?.[k]||'')),'TRANSACTION_IDENTITY');
@@ -108,13 +109,16 @@ export async function runPlayerBrowser(a){
   need(typeof user==='string'&&user.length>0&&typeof password==='string'&&password.length>0,'TEST_PLAYER_CREDENTIALS');
   const scenarioRef={path:a.scenario,sha256:a['scenario-sha256']},cleanup={browser:false,listener:false},cleanupRows=[];let productionTouched=false;
   for(const [name,viewport] of Object.entries(PLAYER_VIEWPORTS)){
-    let instance;const api=[],requests=new Map(),view={...viewport,checks:[],console_errors:0,screenshot:viewport.width+'-'+name+'.png',
+    let instance;const api=[],requests=new Map(),view={...viewport,checks:[],console_errors:0,ignored_console_errors:[],screenshot:viewport.width+'-'+name+'.png',
       horizontal_overflow:null,scroll_width:null,client_width:null,performance:null};views[name]=view;
     const record=(id,observed,pass)=>{view.checks.push({id,observed,pass});results.push({name:id,width:viewport.width,result:pass?'PASS':'FAIL'});};
     try{
       assertPlayer(eligibility());need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');instance=await launchChrome(a.chrome??'C:/Program Files/Google/Chrome/Application/chrome.exe',m=>{
         if(m.method==='Runtime.exceptionThrown'||m.method==='Log.entryAdded'&&m.params.entry.level==='error'||
-          m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){view.console_errors++;consoleEvents.push({type:'error',viewport:name,event:m.method});}
+          m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){const entry={viewport:name,...consoleEntryFromCdp(m)};
+          if(isCloudflareOriginConsoleError(entry,a.origin)){const x={type:'ignored_error',...entry,page_origin:a.origin,reason:CLOUDFLARE_IGNORE_REASON};
+            view.ignored_console_errors.push(x);ignoredConsole.push(x);}
+          else{view.console_errors++;consoleEvents.push({type:'error',...entry});}}
         if(m.method==='Network.requestWillBeSent'&&requests.size<5000){const p=m.params,u=new URL(p.request.url);
           if(u.origin===a.origin&&u.pathname.startsWith('/api/'))requests.set(p.requestId,{start:p.timestamp,path:u.pathname});}
         if(m.method==='Network.loadingFinished'){const p=m.params,r=requests.get(p.requestId);if(r){api.push((p.timestamp-r.start)*1000);requests.delete(p.requestId);}}
@@ -179,7 +183,7 @@ export async function runPlayerBrowser(a){
     v.console_errors===0&&v.horizontal_overflow===false&&Object.values(v.performance??{}).length>0&&
     ['api_p50_ms','api_p95_ms','long_task_count','fps_min','memory_mb'].every(k=>Number.isFinite(v.performance[k])));
   const result={source:identity.release.web_sha,transaction_id:identity.transaction_id,owner_task_id:identity.owner_task_id,
-    layer:'TEST_PLAYER_LIVE_BROWSER',results,screenshots:shots,console:consoleEvents,errors,cleanup,productionTouched,
+    layer:'TEST_PLAYER_LIVE_BROWSER',results,screenshots:shots,console:consoleEvents,ignored_console_errors:ignoredConsole,errors,cleanup,productionTouched,
     pass:measured&&errors.length===0&&cleanup.browser&&cleanup.listener&&cleanup.profile_removed,
     elapsed_ms:Date.now()-started,functional,browser,identity:{path:a.identity,sha256:a['identity-sha256']},scenario:scenarioRef};
   const report=put(output,'browser-results.json',result);return {...result,report};

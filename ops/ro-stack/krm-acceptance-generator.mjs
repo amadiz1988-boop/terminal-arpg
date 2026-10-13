@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {verifyAcceptanceGates} from './krm-executor-contract.mjs';
 import {KRM_LEASE} from './krm-successor-contract.mjs';
+import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 export const ACCEPTANCE_SCHEMA='krm-acceptance-v1';
 export const FUNCTIONAL_OBSERVATION='krm-functional-observation-v1';
 export const BROWSER_OBSERVATION='krm-browser-observation-v1';
@@ -65,10 +66,10 @@ export function browserProof(raw,t,output){
       'BROWSER_VIEWPORT:'+name);
     const shot=path.join(base,v.screenshot),bytes=fs.readFileSync(shot);
     need(bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),'SCREENSHOT_NOT_PNG:'+name);
-    const pass=checksPass(v.checks)&&v.console_errors===0&&v.horizontal_overflow===false&&
+    const pass=checksPass(v.checks)&&v.console_errors===0&&ignoredConsoleValid(v.ignored_console_errors)&&v.horizontal_overflow===false&&
       Number.isSafeInteger(v.scroll_width)&&Number.isSafeInteger(v.client_width)&&v.scroll_width<=v.client_width;
     const target=name+'.png';fs.writeFileSync(path.join(output,target),bytes,{flag:'wx'});
-    proof[name]={pass,width:v.width,height:v.height,console_errors:v.console_errors,checks:v.checks,
+    proof[name]={pass,width:v.width,height:v.height,console_errors:v.console_errors,ignored_console_errors:v.ignored_console_errors??[],checks:v.checks,
       screenshot:{path:target,sha256:sha(bytes)}};
     proof.pass&&=pass;proof.horizontal_overflow||=v.horizontal_overflow!==false;
   }

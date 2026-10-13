@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {readTransaction,generateAcceptance,FUNCTIONAL_OBSERVATION,BROWSER_OBSERVATION,USER_VISUAL_OBSERVATION} from '../krm-acceptance-generator.mjs';
 import {KRM_LEASE} from '../krm-successor-contract.mjs';
 import {verifyAcceptanceGates} from '../krm-executor-contract.mjs';
+import {CLOUDFLARE_IGNORE_REASON} from '../krm-player-browser-evidence.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const PNG=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('image')]);
@@ -56,6 +57,14 @@ test('generates hash-bound krm-acceptance-v1 accepted by the executor gate verif
   assert.throws(()=>verifyAcceptanceGates(a,f.output,KRM));
 });
 
+const CF_IGNORED={type:'ignored_error',viewport:'desktop',event:'Log.entryAdded',source:'network',stack_urls:[],
+  url:'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x',text:'Failed to load resource',page_origin:'https://play.g8land.com',reason:CLOUDFLARE_IGNORE_REASON};
+test('Cloudflare-origin ignored console errors pass and stay in browser evidence',t=>{
+  const f=fixture(t);f.raw.browser.desktop.ignored_console_errors=[CF_IGNORED];
+  assert.equal(f.run().gates.browser,true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(f.output,'browser.json'),'utf8')).desktop.ignored_console_errors,[CF_IGNORED]);
+});
+
 test('a real user observation is the only way user_visual passes',t=>{
   const f=fixture(t);
   const obs={schema_version:USER_VISUAL_OBSERVATION,transaction_id:TX,lease_id:LEASE,release,observer:'USER',observed:true,pass:true,statement:'HP60 補給往返畫面正常'};
@@ -76,6 +85,8 @@ test('failed, missing, GM or unmeasured evidence never yields an acceptance file
     [f=>f.raw.browser.mobile.width=375,/BROWSER_VIEWPORT:mobile/],
     [f=>f.raw.browser.desktop.console_errors=1,/BROWSER_NOT_PASS/],
     [f=>f.raw.browser.mobile.scroll_width=391,/BROWSER_NOT_PASS/],
+    [f=>f.raw.browser.desktop.ignored_console_errors=[{...CF_IGNORED,url:'https://cdn.example.net/x.js',text:'app error'}],/BROWSER_NOT_PASS/],
+    [f=>{f.raw.browser.desktop.ignored_console_errors=[CF_IGNORED];f.raw.browser.mobile.console_errors=1;},/BROWSER_NOT_PASS/],
     [f=>f.put(path.join(f.evidence,'desktop.png'),Buffer.from('not png')),/SCREENSHOT_NOT_PNG/],
     [f=>f.raw.health.result='HEALTH_FAIL',/HEALTH_NOT_PASS/],
   ];

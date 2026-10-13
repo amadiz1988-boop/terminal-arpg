@@ -204,6 +204,11 @@ test('missing or false raw gates never yield pass:true',t=>{
   assert.throws(attempt({mutate:r=>{r.results=r.results.filter(x=>!/login/.test(x.name)||x.width!==390);return r;}}),/PROTECTED_LOGIN_SELECT/);
   assert.throws(attempt({mutate:r=>{r.screenshots=r.screenshots.filter(s=>!path.basename(s.path).startsWith('390-'));return r;}}),/BROWSER_MOBILE_GATE/);
   assert.throws(attempt({mutate:r=>{r.console.push({width:390,type:'error',text:'x'});return r;}}),/BROWSER_CONSOLE_ERRORS/);
+  const ignored={type:'ignored_error',event:'Log.entryAdded',source:'network',text:'Failed to load resource',
+    url:'https://static.cloudflareinsights.com/beacon.min.js',stack_urls:[],page_origin:'https://play.g8land.com',reason:'CLOUDFLARE_ORIGIN_USER_DECISION_20261013'};
+  assert.doesNotThrow(attempt({mutate:r=>{r.ignored_console_errors=[ignored];return r;}}));
+  assert.throws(attempt({mutate:r=>{r.ignored_console_errors=[{...ignored,url:'https://play.g8land.com/app.js'}];return r;}}),/BROWSER_IGNORED_CONSOLE/);
+  assert.throws(attempt({mutate:r=>{r.ignored_console_errors='x';return r;}}),/BROWSER_IGNORED_CONSOLE/);
   assert.throws(attempt({mutate:r=>{r.errors.push({width:390,message:'x'});return r;}}),/BROWSER_ERRORS/);
   assert.throws(attempt({mutate:r=>{delete r.cleanup;return r;}}),/BROWSER_RUN_INCOMPLETE/);
   assert.throws(attempt({mutate:r=>{r.pass=false;return r;}}),/BROWSER_RUN_INCOMPLETE/);
