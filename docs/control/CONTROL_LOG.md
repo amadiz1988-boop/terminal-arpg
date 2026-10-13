@@ -1,3 +1,33 @@
+## 2026-10-13 18:12:28 +08:00 | DONE | G8L-179 gb-acc179 acceptance rehearsal on main
+
+DONE gb-acc179 time=2026-10-13T18:12:28+08:00 main=f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 RESULT=PASS
+- KRM tests: exit 0, 18.5 s; 
+- structure budget: exit 0, PASS violations=0
+- rehearsal (temp cwd, output and timing under C:\Users\ADMINI~1\AppData\Local\Temp\acc179-da47967d-bd36-40bb-867b-69f0275afd1f): exit 0, PASS 19/19, 9.4 s, failure_count 0
+- continuation real_diff (HP60 pin 81eb82f7..main): 
+- stage table (ms):
+	PASS	516.4
+	PASS	54.2
+	PASS	917.1
+	PASS	2.3
+	PASS	14.4
+	PASS	358.3
+	PASS	323
+	PASS	100.4
+	PASS	97.9
+	PASS	1766.7
+	PASS	878.2
+	PASS	4.7
+	PASS	977.8
+	PASS	2613.9
+	PASS	248
+	PASS	1.8
+	PASS	0.9
+	PASS	21.6
+	PASS	361.2
+- not_covered: SUPPLY_PRECONDITION: no PA/supply scenario; the functional observation is a fixture, REAL_ADAPTERS: runtime snapshot, SQL state and native copy are the isolated test adapter (counts fixed 1/1/1), CANONICAL_REMOTE: origin/ls-remote and the authority ref are a temp repository via the test-mode isolated authority seam, PRODUCER_LINEAGE: producer-binding predecessor lineage (assertBundleRelease APPLIED branch) and deriveHp60Producer assembly; only its MAIN_EXACT_PIN facts check runs, HP60_ROUTING: hp60ToolingAuthority tooling_pin and MAIN_TOOLING_REF routing; the fixture release uses the legacy tooling ref, REAL_BROWSER: no Chrome/CDP session; the console gate classifies fixture CDP messages with the live runner rule
+Production untouched: HP60 APPLIED rev12, lease 90a7785d fence 41. Acceptance worktree g8l179-accept removed after the run.
+
 ## 2026-10-13 18:11:21 +08:00 | MERGE DONE + START | G8L-179
 
 MERGE DONE PR #42 -> main f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 (merge commit; via sanctioned GitHub connector).
