@@ -1,3 +1,15 @@
+## 2026-10-13 12:34:29 +08:00 | MERGE START | G8L-169 PR #37
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/37 (head fedff9aacfc402d2c2502557204dea1e33049552, base main c0e50f2e)
+- Content:
+  - In copy mode (CURRENT_BASELINE_V1), materialize embeds copy_plan in the sealed bundle. The verifier's copy_plan branch checks per-file full SHA-256, file closure, extra files, totals, reserve, and caps against the pinned archive_limits.
+  - PLAN_REQUIRED still applies when a plan is missing, so nothing is loosened. ACCEPTED_BASELINE_V1 bytes are unchanged (8/8 differential).
+  - The full-chain consumer sweep (authority through finalize, plus Web 6b189292) found no other plan reads.
+  - A new e2e test runs the full non-production chain, with tamper tests.
+- Implementation: gb-f7 model=claude-opus-5-5 effort=medium (12:16:27-12:28:46). Independent review: gb-r37 model=claude-opus-5-5 effort=medium (12:29:21-12:33:37), VERDICT=CLEAN. KRM 356 tests, 355 pass, 0 fail, 1 skip; structure budget PASS.
+- Reuse of the f21 sealed bundle: NO (no plan in it, bundle_sha would change, and the tooling/executor pins change). f22 rebuilds from the merged main.
+- gb-r37 N3: the checks after authority-prepare have never run on the real HP60 bundle. f22 is the first real run of them.
+- After the merge, f22 (Codex gpt-6.1-sol ultra Fast) starts. The merge freeze stays on both repos. Merge: Grok Bot (中控 executor).
 ## 2026-10-13 12:34:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r37
 
 gb-r37 START 2026-10-13T12:29:21+08:00
