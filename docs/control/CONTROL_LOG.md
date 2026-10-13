@@ -1,3 +1,12 @@
+## 2026-10-13 18:48:42 +08:00 | FIX + START | G8L-169 githooks restore / gb-hp60c
+
+FIX (user decision 18:47): restored the 4 untracked .githooks files that gb-hp60 had moved out of C:\Users\Administrator\.codex\worktrees\hp60-deploy\.githooks back to their original paths. The source folder was %TEMP%\gb-hp60-ev\moved-untracked-githooks. sha256 matched before and after:
+- post-checkout 8A1E0196E746A3DEC6CC7B06CB53DA6C4E4C3DD887F66974CE123F4D8EAEDDDF
+- post-commit 746BD31C269234EBAC6E99DC16203E4E758B9F92E7393EBE115E8172C4672B83
+- post-merge 111524FC5AE3D64F33414456612D7ED4B9461DBC6EC64A0580FC94C9925B0FB4
+- pre-push EB46353AA220C7998102F036CBC28C4D46FF61F0CF2E06886FEEEC5C369AFB20
+START gb-hp60c card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:48:42+08:00 cwd=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding tool root f8f6b115, launched HIDDEN. Scope (user decision 18:47): new HP60 browser scenario for live Web 74290a56 only (login, character, map entry, HP/HP60, basic play; no gacha), then STAGE4 browser last, then STAGE5 acceptance/finalize/lease release/drift close, then STAGE6 Web 6b189292 with the G8L-171 scenario. If a Web input is missing, stop and report. supply-return NOT_TESTABLE_SYNTHETIC.
+
 ## 2026-10-13 18:44:35 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60b BLOCKED
 
 ## gb-hp60b BLOCKED
