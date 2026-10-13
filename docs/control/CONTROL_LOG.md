@@ -1,3 +1,60 @@
+## 2026-10-14T02:44:53.2876858+08:00 | G8L-171 BLOCKED / STOP / DEPLOY_PREFLIGHT_EXCEPTION | 四檔指定來源缺一個 blob
+
+Linear = G8L-171；維持 In Progress，未標 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13691-0b8a-7190-b8f3-8ddba1913aca，實際 launch/session 核對 PASS。
+開始回報 = CONTROL_LOG 0ad513a9806871d9dc9900d31e2ce17b6aeba242 正常 push 與遠端 SHA 讀回 PASS；Linear cdb3f0dd-a1d4-4302-a84b-d8a73975e651 原文讀回完全一致。
+工作／來源 = gb-gacha12-run/PROMPT.md 完整 UTF-8 已讀，要求只還原四檔，各自以 git log --all -1 -- <path> 指定提交的 blob 原樣還原；四檔來源盤點與可讀 blob 的 SHA-256/size 已保存於 gb-gacha12-run/SOURCE_AUDIT.json。產品檔尚未寫入，四份原有 untracked LFS hooks 保留。
+FIRST_BROKEN_TRANSITION = MAINLINE_INTEGRATION_PLAN.md 的指定最新提交 blob resolution。
+ROOT_CAUSE = git log --all -1 指向 d57bbeaab5b9a104711a8d80a0125bac366d7ec4（G8L-156: 補齊六筆結構基線並搬移主線整合計畫）；git show --name-status 明列 D MAINLINE_INTEGRATION_PLAN.md；git cat-file -e 與 git show <sha>:MAINLINE_INTEGRATION_PLAN.md 均回 exit 128，fatal: path does not exist in that commit。該提交沒有任務要求的 root-path blob。
+MINIMAL_FIX = NOT_APPLIED；任務明定使用該提交 blob，不能在本 run 自行換用較舊提交或搬移後的其他路徑。歷史上一個 root-path 版本提交 e074c3088e3e5fd2b9bdd636712c663f6009c445 只列為待中控修訂來源條件的證據，未選用還原。
+
+| 路徑 | git log --all -1 來源提交 | SHA-256 | bytes |
+| --- | --- | --- | --- |
+| docs/debugging/debug-tooling-policy.md | 0a7d589ba5c02bfebf5a6976a4dc7f82ae24957a | dcb2e8663c02bde875e8b403f62abb59ba9d69b17817ef779c20db14423ecd3f | 6517 |
+| scripts/check-debug-tool-evidence.mjs | 3f5ce73e8005c5829518da77e895ffd3cf3d1eea | 69d1230c54fc403e0479b899385e9c4127c967c876633e7da30224facfe7f82b | 17212 |
+| scripts/test-check-debug-tool-evidence.mjs | 834cfc713070116fccf0cfa8b4af196bc101aa16 | efdad3f05b7bfdc20f2a840941845a8d6f05e48ef362feb4b394c24c6b7af356 | 10321 |
+| MAINLINE_INTEGRATION_PLAN.md | d57bbeaab5b9a104711a8d80a0125bac366d7ec4 | UNKNOWN，指定提交缺 blob | UNKNOWN |
+
+部署預檢排除（本次 PROMPT.md 第 2 項授權）= group 2 的 scripts/diagnose-command-contract-parity.mjs 與 group 3 的 23 個 ops/ro-stack/tests/* 路徑 NOT_REQUIRED_BY_DEPLOY_PREFLIGHT；group 3 為 debug-registry 命令列引用。此為本次預檢明示例外，前次 28 個 missing 清單保留歷史，group 2/3 不作為本 run 四檔還原的阻擋分母。group 2 在 current registry tools 沒有對應 tool ID，來源為 storage/debug policy command；被選用工具的命令有效性仍須後續處理。沒有修改 registry、測試腳本或部署工具。
+後續議題 = [G8L-188: G8L-171 follow-up: stale debug-registry command paths and missing diagnose-command-contract-parity script](https://linear.app/g8land/issue/G8L-188/g8l-171-follow-up-stale-debug-registry-command-paths-and-missing)，已在 G8land 建立唯一一筆 Backlog follow-up，relatedTo G8L-171；24 個路徑與所有 registry tool IDs 已逐項讀回核對 PASS。
+
+| 路徑 | Registry tool IDs |
+| --- | --- |
+| scripts/diagnose-command-contract-parity.mjs | NONE，僅 storage/debug policy command 引用 |
+| ops/ro-stack/tests/test-krm-seal-binding.mjs | hunt-skill516-source-config-v1, g8l104-deployment-accelerator, krm-bound-seal-producer, hunt-config-hub, hunt-native-abort-closure |
+| ops/ro-stack/tests/test-krm-recovery-build.mjs | hunt-skill516-source-config-v1 |
+| ops/ro-stack/tests/test-krm-composite-predecessor.mjs | krm-composite-predecessor-current-v2, g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-accelerator-hardening.mjs | krm-file-metadata-monitor, g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs | g8l96-post-reboot-reconciliation, g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1 | g8l96-post-reboot-reconciliation |
+| ops/ro-stack/tests/test-krm-rollover-admission.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-rollover.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-rollover-binary-history.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-session-runner.ps1 | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-abort.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-g95-executor.mjs | g8l104-deployment-accelerator, g106-dashboard-service-recovery |
+| ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs | g8l104-deployment-accelerator |
+| ops/ro-stack/tests/test-krm-hub-package.mjs | g8l104-deployment-accelerator, krm-hub-package-admission |
+| ops/ro-stack/tests/test-krm-hunt-config-hub.mjs | hunt-config-hub |
+| ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs | hunt-config-hub |
+| ops/ro-stack/tests/test-krm-auction-build.mjs | auction-be00-build-consumer |
+| ops/ro-stack/tests/test-krm-hunt-b1-build.mjs | hunt-b1-build-consumer |
+| ops/ro-stack/tests/test-krm-farm-restore-build.mjs | hunt-farm-restore-build-consumer |
+| ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs | g106-dashboard-service-recovery |
+| ops/ro-stack/tests/test-app-icon-policy.mjs | g145-app-icon-source-policy |
+
+Review finding 處置 = RETURN_TO_USER；證據為指定來源提交明列刪除與 blob lookup exit 128，任務要求的 exact-source restoration 無法成立；由中控修訂第四檔來源選擇條件後另行續作。其他 24 個缺漏處置為 NO_FIX，依 PROMPT 建立 G8L-188 追蹤並從本次 deploy preflight 排除；perf 分支計數問題不修。沒有偷偷變更四檔或擴大產品範圍。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77；tracked/staged 變更 0，產品提交 0、產品 branch push 0、PR 0。日誌分支 control-log，開始條目 SHA=0ad513a9806871d9dc9900d31e2ce17b6aeba242；本筆日誌自身提交與推送尚未執行。
+進行中分支數 = 2；已 fetch origin 後核對未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/；清單為 origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+FILES_CHANGED = 產品 0；CONTROL_LOG 單檔提交；指定 run 的 STATUS、START/STOP 草稿、SOURCE_AUDIT/FOLLOWUP_PATHS 及 phase evidence 留本機。
+TESTS = git source/blobs/hash/size 與 follow-up 路徑/tool ID readback PASS；restored test script=NOT_RUN_REQUIRED_SOURCE_ABSENT；repo structure checks=NOT_RUN，四檔來源條件在產品變更前失敗，依任務進入 STOP；PR/CI=NOT_RUN。
+LIVE_ACCEPTANCE = NOT_RUN；GIT_CHECKPOINT = 產品未建立；PRODUCTION_TOUCHED = NO；部署、restart、lease、candidate、main push、merge 全部未執行；READY / DONE = BLOCKED。
+DEBUG_TOOL_GATE = BLOCKED_REQUIRED_SOURCE_ABSENT；DEBUG_TOOL_IDS = NONE，本輪為指定 Git blob 還原；DEBUG_TOOL_COMMAND/RESULT/EVIDENCE = git log --all -1、git show --name-status、git cat-file -e，exit 128，SOURCE_AUDIT.json；DEBUG_TOOL_CHECK = NOT_RUN_MAIN_CHECKER_NOT_RESTORED。不將外部已存在 checker 當作 main 還原驗收。
+下一步／待決策 = 完成本筆單檔 CONTROL_LOG fetch+rebase 正常 push，再將同文同步 Linear G8L-171 並讀回核對，STATUS 追加 phase end/duration 與 BLOCKED，隨即退出。續作須由中控修訂 MAINLINE_INTEGRATION_PLAN.md 的指定來源条件；此 run 不再施工。
+推送／未推送 = 開始日誌正常 push/同步完成；產品未推送，原因為無產品提交且指定第四檔 blob 不存在；run evidence 與既有 hooks 留本機。本筆日誌最終 SHA/push/Linear 同步在對話與 STATUS 回報，沒有遞迴新增回報。
+BLOCKED: MAINLINE_INTEGRATION_PLAN.md 在指定最新提交 d57bbeaab5b9a104711a8d80a0125bac366d7ec4 已刪除，無可還原 blob；PR 與 CI 未執行。
+
 ## 2026-10-14T02:43:21.239040+08:00 | G8L-171 START | 四檔原始 Git blob 還原 PR
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13691-0b8a-7190-b8f3-8ddba1913aca，launch.ps1、codex.log 與本次 turn_context 核對一致。
