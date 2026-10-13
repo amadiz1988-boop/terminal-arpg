@@ -1,3 +1,22 @@
+## 2026-10-13 22:51:45 +08:00 | CANDIDATE / REHEARSAL PASS; DELIVERY BLOCKED | G8L-171
+
+Linear：G8L-171；model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立gpt-6-astra effort=medium CLEAN。
+分支：fix/G8L-171-candidate-source-only；head=58661e16553d1a3f6d1a33ea181ac3cb672f8fcd普通推送成功；PR #52普通合併main=c4489058fb754c9159b0d80e0b70b06bc7ac769c。產品變更均已推送。
+進行中分支數=5；fetch後未合併origin/main且名稱含G8L編號，大小寫不敏感。已合併任務分支保留；整體BLOCKED時不執行分支/worktree清理。
+同步：MERGE START CONTROL_LOG b1cbe59e3ad1036bb6d3dbadd5e51d8136098886 / Linear6d413e98-517b-4867-80e1-993379d35d19；MERGE DONE CONTROL_LOG3d3d12bb7f4902596f8367187e1914fb4527e70e / Lineara482f369-f143-44de-9baa-52c452c86c0e；皆遠端SHA及同文readback核對成功。
+修正：prepare fallback明確拒絕G95_CANDIDATE_SOURCE_REQUIRED:<path>；Production baseline/preimage仍唯讀驗證，候選bytes只由Git/private payload供應。
+測試：新增4/4PASS，舊碼2負向FAIL已重現；直接34PASS；KRM459PASS/0FAIL/1既存SKIP，50219.8162ms；structure/diff PASS；CI38415373712 success；Astra CLEAN，67754.7292ms。
+候選：web-6b189292-clean已由既有stage工具重建7541檔、448382756 bytes；Git checkout732、Git blob7、base package5138、private checkout1664、Production payload0。逐檔readback7541/7541；receiptSHA=8CB8F5EE10D287CFBD2E353E788768744BB9C18FCBA4679FA91D207A8D734B5E。
+來源：Web6b18929200250339f9e32c60787006377b5fc0cb，published refs/heads/chore/G8L-171-web-6b189292-ref遠端核對；private9db78ab0fe3dc974835494c14167578526c538a1與原pinned base package。原draft ref記錄已另產生corrected draft並標原檔SUPERSEDED，沒有發布authority或admission。完整staged候選不是Production准入。
+容量：PASS，851035940 projected bytes、319198347264 free bytes。stage8369.791ms；完整非正式rehearsal19/19PASS、14567.466ms；continuation=TOOLING_ONLY，無需re-pin。
+證據限制：rehearsal使用temp Git/isolated runtime adapter/synthetic browser，NOT_COVERED原文保留；Production/真人Browser/正式admission=NOT_RUN；玩家體驗量測NOT_MEASURED。
+BLOCKED：本main未含mandatory checker，唯讀重用原canonical checkout現有checker。registry-only及report checker均FAIL，8個既有登記工具指向不存在的gacha-world-tree-entry-v1/g8l108-direct-job-native/g8l108-direct-job-web路徑。報告本身=；整體READY/DONE=NO，缺口不隱藏。
+邊界：debug registry由G8L-184改動，修復將違反PROMPT保護檔案規則，finding=RETURN_TO_USER；本輪保護檔overlap=NONE。未改registry或缺失owner檔案。
+部署：0；Production僅讀取；DB寫入0、重啟0、main freezeNO、新worktree0；沒有正式deploy。
+未推送：gb-gacha2-run的候選receipt/plan/測試/審查/報告為本機執行證據；既有.githooks四檔與scripts/__pycache__保留，不屬產品提交。
+下一步：G8L-184/registry owner修正既有失效引用及canonical checker可用性後，重跑mandatory報告檢查；已綠candidate/rehearsal無需無條件重跑。正式部署另待授權。
+日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後於本STATUS及對話回報。
+
 ## 2026-10-13 22:43:58 +08:00 | MERGE DONE / CANDIDATE START | G8L-171 PR #52
 
 Linear：G8L-171。
