@@ -1,3 +1,15 @@
+## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-171 PR #31
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/31 (head 599d44c1e096c6c57c164de22624b0d33ea306b4, base main 1b0cc25c)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-171-web-only-prereqs
+- Content:
+  - WEB_ONLY 6b189292 uses the main exact tooling pin (krm-web-main-pin; toolingRefForRelease still calls assertHp60Release and adds assertMainWebForward). Historical transactions keep their original authority.
+  - krm-web-authority-publication (real digest, inventory and rollback preimages, isolated commit, ordinary fast-forward publish).
+  - TEST_PLAYER browser runner (desktop 1440x1000 and mobile 390x844), plus the live binding/acceptance converter.
+  - Review: the diff removes no checks. The removed lines are refactor or exports, plus the new publication module added to the executor fingerprint list.
+- Tests: all KRM 343/343 (0 skip), structure-budget PASS. ro-world: on 10:55 I reran tests/game/ro-world.test.ts on head 599d44c1 and on main 1b0cc25c; both 26/26 PASS. Correction: the PR description's line saying the user had approved a timing exception was wrong and has been removed. There is no such exception.
+- Implementation run: gb-f18 model=gpt-6.1-sol effort=ultra.
+- Review and merge: Grok Bot (中控 executor). G8L-171 stays In Progress.
 ## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-170 PR #30
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/30 (head a49dcfe09531613a21847d56f4d1561dba88c528)
