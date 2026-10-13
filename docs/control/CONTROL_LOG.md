@@ -1,3 +1,10 @@
+## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-170 PR #30
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/30 (head a49dcfe09531613a21847d56f4d1561dba88c528)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/docs/G8L-170-ro-item-deviation-report
+- Content: report only. One new file, docs/reviews/G8L-170-ro-item-deviation-report.md (+310/-0). No game data, code or production changes. Any game-data fix needs the user's approval in a separate task.
+- Implementation run: Codex model=gpt-6.1-sol (its push was blocked by the sandbox; Grok Bot committed the report from the run's worktree and opened the PR).
+- Review and merge: Grok Bot (中控 executor).
 ## 2026-10-13 10:50:30 +08:00 (Asia/Taipei) | BLOCKED | G8L-169 f17 HP60 正式部署
 
 - model=opus-5.5 effort=medium（Claude Code）。任務 G8L-169，代號 f17。卡片維持 In Progress。
