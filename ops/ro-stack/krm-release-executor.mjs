@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import {timedAsync} from './krm-timing.mjs';
+import {timedAsync,markPhase} from './krm-timing.mjs';
+import {errorHint} from './krm-error-hints.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1027,7 +1028,7 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
   return {result:'CANCELLED',receipt:reference(root,receiptFile),production_touched:false};
 }
 
-export async function executeKrm(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options));}
+export async function executeKrm(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options).then(v=>(markPhase(null),v),e=>{markPhase(null,'FAILED');throw e;}));}
 async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
@@ -1165,7 +1166,7 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
     ctx.assertOwned();verifyRollback(ctx);
     for(const s of stagesFor(ctx.bundle)) {
-      stage=s;ctx.assertOwned();if(huntBootClaim(ctx))assertHuntBootBudget(ctx);
+      stage=s;markPhase('stage.'+s);ctx.assertOwned();if(huntBootClaim(ctx))assertHuntBootBudget(ctx);
       const j=journal(ctx),receiptFile=stagePath(ctx,s);
       if(exists(receiptFile)) {
         if(j.stages[s])verifyReference(ctx.root,j.stages[s]);
@@ -1698,5 +1699,5 @@ async function main(validationProfile) {
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const profile=profileValidation({phaseEvidence:process.argv.some((v,i,a)=>v==='--phase-evidence'&&a[i+1]==='true')});
-  profile.phase('entry',()=>main(profile)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message}));process.exitCode=1;});
+  profile.phase('entry',()=>main(profile)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message,...errorHint(e)}));process.exitCode=1;});
 }

@@ -18,6 +18,12 @@ export function beginTiming(phase,total=false){
 }
 export function timedSync(phase,fn){const end=beginTiming(phase);let status='FAILED';try{const value=fn();status='COMPLETED';return value;}finally{end(status);}}
 export async function timedAsync(phase,fn){const end=beginTiming(phase);let status='FAILED';try{const value=await fn();status='COMPLETED';return value;}finally{end(status);}}
+// Sequential stage marker: each call closes the previous stage span.
+let openMark=null;
+export function markPhase(phase,status='COMPLETED'){
+  if(openMark)openMark(status);
+  openMark=phase?beginTiming(phase):null;
+}
 export function timingDirectory(env=process.env,cwd=process.cwd()){
   return path.resolve(cwd,env.KRM_TIMING_DIR||'.local/ro-stack/deployment-records/timings');
 }
@@ -29,7 +35,8 @@ export function persistTimingReport(report,directory=timingDirectory()){
   return file;
 }
 // Diagnostics never change receipts, eligibility or the original exit status.
-process.once('exit',()=>{
+process.once('exit',code=>{
+  markPhase(null,code?'FAILED':'COMPLETED');
   if(!rows.length)return;
   const report={schema:'krm-process-timing-v1',pid:process.pid,time_origin_ms:performance.timeOrigin,...summarizeTimings(rows,performance.now())};
   try{
