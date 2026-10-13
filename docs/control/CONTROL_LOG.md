@@ -1,3 +1,17 @@
+## 2026-10-13 21:24:21 +08:00 | CORRECTION + RESTART + CLAUDE DONE | G8L-171 gb-f46c / gb-f50b; G8L-181 gb-f49c
+
+CORRECTION: the gb-f46c and gb-f50b launches logged at 21:16 never ran. Their processes exited at once and no output file was created; the branch heads are unchanged. Relaunched now with the same task files: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:24:21+08:00 hidden.
+
+run=gb-f49c card=G8L-181 model=claude-opus-5-5 (Claude Code)
+branch=perf/G8L-181-bundle-verify-cache head=b6e96e44e2b0b2378ef321de303d91f318ebe93c (parent 4316ef82)
+push=normal push OK; confirmed by git ls-remote origin refs/heads/perf/G8L-181-bundle-verify-cache = b6e96e44
+root_cause=POSIX owner-only check already existed and cache was ON on Linux; cache keys are case-folded only on win32 (folded()), but the test compared against a lowercased key, so the 'apply recorded the object' precondition failed on Linux.
+fix=test: fold keys per platform (fold=win?lower:identity) in tamper and finalize rehearsal tests; tamper test now asserts ownerOnlyDirectory(cache)===true and object recorded before tampering, then asserts health FAIL with HASH_CHANGED|FILE_CHANGED|STAGED_BYTES_CHANGED. module: POSIX check tightened to uid==getuid() && (mode&0777)==0700 && not symlink; Windows icacls/Get-Acl path unchanged. No test.skip added.
+tests=node --test ops/ro-stack/tests/test-krm*.mjs (Windows, all files, no skip patterns): tests 437 pass 436 fail 0 skipped 1 (pre-existing conditional skip: 'retained exact HP60 build imports...'). Linux not run locally (no WSL distro/docker); CI on ubuntu-latest will verify.
+structure_budget=PASS (pre-commit hook)
+start_taipei=2026-10-13 21:20 approx; test_run_taipei=2026-10-13 21:22; done_taipei=2026-10-13 13:23:25
+not_done=no PR opened/posted, nothing merged, no production access, no gacha assets touched. CONTROL_LOG/Linear entry not written (not in task file scope).
+
 ## 2026-10-13 21:20:58 +08:00 | CLAUDE DONE + CI FAIL + START | G8L-181 gb-r49b / gb-f49c
 
 RUN=gb-r49b  針對 terminal-arpg PR #49 再審（perf/G8L-181-bundle-verify-cache head 4316ef82，origin/main 70f4f3dc 已包含在內）
