@@ -1,3 +1,16 @@
+## 2026-10-13 10:26:33 +08:00 | DONE | G8L-169 gb-f16b hash-pinned overlay follow-up
+
+- 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；本輪 follow-up READY，正式部署仍待中控，卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。commit 3f304f4ec42f62e49966bc4629e9883fc92571f0；fetch 後 merge origin/main 92b0fe50（Already up to date）並普通 push，遠端 SHA 相同。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/29 open／mergeable／未合併，描述已更新。沒有 rebase／force push／新分支或 worktree。
+- 修正：中控接受 Web exact pin 74290a56；4 檔僅取 g106 唯讀 bytes，source／前代 sealed payload／manifest hashes 全相等；sealed payload 只計算 hash。工具在寫 candidate 前驗證完整 4 檔，複用 exact Git blob EOL-only 驗證；receipt 與 producer manifest 保存 source path＋sha256＋來源 manifest／前代 journal／bundle／sealed payload 比對依據。未放寬 hash／owner／lease／fence／rollback／exact-digest。
+- 4 檔 SHA-256（三方相同，path 均為 ops/ro-stack/dashboard/）：hunt-settings.css=EEFEB787F214343D56E6A772760D26B2654CDA32337BA83FDE173D8066148275；hunt-settings.js=30A8443E9F259203B492105278CA3A84FE172359A22B00E60939C192DC4A6A44；krm-frozen-shared.mjs=BBA136D711BED9128E4FF493105AFE8CFE71AA672069770A970519DCFB3329AE；service-audio.mjs=AA11A14A3899FCACFA2E06994829DF70A2A44B344743534600C220B0ABF3C5E3。
+- 驗證：npm 133/133 PASS（8684ms，ro-world 通過）；KRM 273/273 PASS、0 fail／0 skip（9634ms，使用 f16 producer 新版 pin 輸入；舊 seed 首跑被 KRM_HP60_PROFILE 拒絕，詳 report）；structure-budget PASS、violations=0（216ms），隔離 10/10 PASS（608ms）。新增 6 項測試。
+- PR head 唯讀 probe：candidate stage 7535/7535（4102ms，4 overlays）；NATIVE_SOURCE PASS（1306ms）；WEB admission PASS（49350ms），prestage／rollback coverage 7535、missing／hash mismatch／uncovered 均 0。這是 PR-head 探測，正式 main/executor admission 未執行。
+- 保全：g106 HEAD／status／index／4 檔 hash 全未變；正式機 state／lease／pending／前代 journal／bundle 5 份 hash 未變。Production 寫入 0；沒有 apply、restart、rollback、手改 state／lease／journal／receipt。主專案 dirty tree 與 config.toml 未動。工具工作樹 clean。
+- 完整結果：%TEMP%\gb-f16b-r.txt，含 4 檔 hash 表、receipt／probe hash、全部步驟耗時与失敗重跑理由；證據 .local/g8l169-f16b。START c7146340 已推送。此 DONE 自身提交／推送尚未執行，完成後於結果檔與對話回報。
+- 後續：中控審查 PR 後接正式鏈；WEB_ONLY 6b189292 的 tooling ref／authority／TEST_PLAYER runner 仍保留原阻擋。沒有遊戲內容待決策。本輪產品分支 1 條；全專案 active 分支數未確認，未合併 refs=249 含歷史 refs，無法當 active 數。未推送產品變更 0，TEMP／.local 證據不進 Git。
+- Linear：本段全文與 START 已保存 %TEMP%\gb-f16b-done.txt／gb-f16b-start.txt，由中控貼至 G8L-169；本輪沒有直接貼 Linear。
+
 ## 2026-10-13 10:14:29 +08:00 (Asia/Taipei) | START | G8L-171 gb-f18
 
 - model=gpt-6.1-sol effort=ultra
