@@ -1,3 +1,28 @@
+## G8L-184 BLOCKED 2026-10-13 22:55:27 +08:00
+
+Linear = G8L-184
+工作 = C／C2 帳號租用重置與權限手冊、A 來源雙向協定、B 分段 latency／trend／摘要、D Browser-last 工具的來源 checkpoint；整體尚未完成。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=priority；依本次 launch.ps1 命令列。
+分支 = test/G8L-184-test-tooling-v1
+已完成工作 SHA = 7c953e1a22dea2112713dff2b302c5ae1862f64e
+段落 SHA = C dad268b5377eef9e7d6c14616490b250a9be452f；A 083fdffe5c46f61a577f82dcc253b54ba5959f3b；B 89d93d18309ddc376a8f86369f227f256b624fd1；D 9d2d0adc89586e17d3434f1b29389e437d9c92d0；最後修正 7c953e1a22dea2112713dff2b302c5ae1862f64e。
+產品推送 = 上述五筆已推至 origin/test/G8L-184-test-tooling-v1，遠端最新 SHA 已核對一致。
+路徑 = 17 個產品路徑，完整清單 run/PATHS.md、PR_BODY.md；G8L-183 最新 17 個禁改路徑交集 0，部署工具／promotion／lease／manifest 及 Native source 未改。
+測試 = npm test 兩次 PASS，12 files／161 tests，新增 28 tests；9.2957／9.3024 秒，施工前 10.0040／9.8001 秒。結構預算 PASS agentsLines=400；新增檔案 lint、active Web entrypoint PASS。全專案 lint 9 個既有錯誤，兩原測試檔無改動。
+Source 協定 = 10 情境各 20 次，200 樣本 PASS；8／484 匹配入口有情境，476 未涵蓋。總結果 INCOMPLETE_COVERAGE／exit 2。完整 source 來回 p95 0.652～1.277 ms，正式環境延遲 NOT_MEASURED。
+Debug check = 唯讀重用 registry 所列歷史 checker，指定本 worktree root；新增條目與報告欄位 PASS，完整 registry 有 10 個既有失效路徑，DEBUG_TOOL_CHECK=FAIL。
+Production = ADDENDUM 1 已授權合乎隔離及稽核條件的寫入；本輪僅唯讀 state／lease／receipt／journal，取樣時 RELEASED／FINALIZED，DB 寫入 0、GM 0、廣播 0。動態身份 isolation、逐筆 CONTROL_LOG callback 與 Native fixture admission 尚未驗證，不執行寫入。
+部署 = 未執行；runtime 重啟 = 0；第二套 runtime = 0；runtime healthy／OPENKORE count 本輪未量測。
+Live acceptance = BLOCKED；實際 DB／GM／郵件／HP60 supply round-trip NOT_RUN，Browser gate BLOCKED／exit 2／NOT_RUN。首頁／API／可見反應／long task／掉幀 NOT_MEASURED。
+READY / DONE = NO；已驗證來源 checkpoint 保存，任務維持 BLOCKED／WIP。
+未推送 = 產品變更 0；四個原有 untracked .githooks 保留且不納入本次工作；Git 外證據與 ignored node_modules 不進 repo。全專案進行中分支數未確認，本 worker 使用指定一條分支。
+下一步 = 中控延續完整入口情境／wrapper；fixture／Native owner 接入已認證動態身份、免疫／技能、真實事件與隔離稽核，再做 TEST_PLAYER 與桌面／手機驗收。部署後 trend 接線為 OPT_IN_NOT_ADOPTED，依本任務要求交合併時處理。
+待決策 = AGENTS.md 與 G8L-183 可能衝突，合併前需先回報；沒有新增遊戲內容決策。Production 既有授權不重問，未確認契約與證據交中控接續。
+完整結果 = run/FINAL.md、PR_BODY.md、BLOCKERS.md、REVIEW.md、PROGRESS.md；產品手冊 docs/testing/TEST_TOOL_MANUAL.md。
+本筆日誌推送 = 尚未提交；推送後 SHA 與結果附在 run/CONTROL_LOG_DONE.md 與當次對話，未預報成功。
+Linear 同文同步 = 由中控貼；worker 未貼，未確認留言成功。
+
+
 ## 2026-10-13 22:53:33 +08:00 | CHECKER EVIDENCE CORRECTION / BLOCKED | G8L-171
 
 Linear：G8L-171；此為新增當下更正，不改寫既有紀錄。
