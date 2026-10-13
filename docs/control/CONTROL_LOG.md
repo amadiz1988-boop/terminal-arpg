@@ -1,3 +1,15 @@
+## 2026-10-13 10:50:30 +08:00 (Asia/Taipei) | BLOCKED | G8L-169 f17 HP60 正式部署
+
+- model=opus-5.5 effort=medium（Claude Code）。任務 G8L-169，代號 f17。卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。fast-forward 到 main 1b0cc25c79ec4fbcb6fbca1ea623a276ccf255f9，普通 push；工具 SHA 1b0cc25c。
+- PASS：web-candidate-stage 7535/7535（4 檔 overlay，12.3s，receipt 73B71762…1B3D）；produce 23.7s（release digest 7BFAA2CF…68F0，metadata 6937935 bytes）；pin 5.3s；bind 12.9s；binding-check 4.0s。
+- BLOCK：archivePlanOnly 291.4s，exit=1，錯誤原文 `KRM_FINITE_ARCHIVE_PLAN_MODE`（krm-executor-contract.mjs:433，constructKrmBundle krm-release-bundle.mjs:293）。precheck 全部 COMPLETED（WEB 100.1s、BASELINE 169.4s），失敗在 CONSTRUCT。
+- 原因：HP60 successor 要求 evidence_closure=CURRENT_BASELINE_V1（krm-hp60-successor.mjs:55），bundle 只在 ACCEPTED_BASELINE_V1 時走 finite archive（krm-release-bundle.mjs:290），archivePlanOnly 在 copy 模式下一律拒絕。這是工具與 HP60 路徑的結構不符，重試不會通過。
+- 未執行：seal capacity、materialize、authority prepare/publish、v2 precheck/admit/seal、apply、health、正式機驗收、acceptance、finalize。部署：無。Production 寫入 0；lease 90a7785d 仍 ACTIVE、fence 40；沒有 restart、rollback，沒有手改 state/lease/journal/receipt。
+- Web 6b189292：BLOCKED_ON_G8L-171（未合併 main），且 Native 未完成。
+- 待決策：(A) 開 PR 讓 archivePlanOnly 或 executor 支援 copy 模式的唯讀 seal plan（建議）；(B) 核可改程序，由 manifest size 加總產生 seal storage plan。本輪沒有改工具，也沒有開 PR。
+- 完整結果：%TEMP%\gb-f17-r.txt；證據 .local/g8l169-f17。START 44b01f02 已推送。本筆 DONE 的 SHA 在對話與結果檔回報。未推送產品變更 0；全專案進行中分支數未確認。
+
 ## 2026-10-13 10:48:14 +08:00 (Asia/Taipei) | DONE | G8L-171 gb-f18
 
 - model=gpt-6.1-sol effort=ultra
