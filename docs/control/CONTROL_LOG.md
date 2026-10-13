@@ -1,3 +1,11 @@
+## 2026-10-13 10:14:05 +08:00 | START | G8L-169 gb-f16b hash-pinned overlay follow-up
+
+- 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；接續 f16，卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。開始 HEAD=5cb8cba70c8697627b4b67fd1fc791ee3998a0fd，PR https://github.com/amadiz1988-boop/terminal-arpg/pull/29；follow-up commit 尚未建立或推送。
+- 範圍：中控接受 Web exact pin 74290a56；從 g106 worktree 唯讀讀取指定 4 檔，逐檔 SHA-256 對照前代 sealed payload hash（只取 hash），全數相等後加入 hash-pinned overlay，manifest/receipt 保存 source path、sha256 與比對依據；任一不等立即停止。重跑 candidate 7535/7535 與唯讀 gate 探測。
+- 驗證：新增測試、npm test、全部 KRM、structure-budget；各步耗時及 hash 表寫入 %TEMP%\gb-f16b-r.txt。尚未執行。
+- 邊界：g106 不 checkout、不寫檔、不改 Git 狀態；Production 寫入 0；不改 config.toml、不碰主專案 dirty tree、不手改 state/lease/journal/receipt；保留 hash/owner/lease/fence/rollback/exact-digest 檢查。merge origin/main 後普通 push，停在 PR，不合併、不 rebase、不 force push。
+- 同文：START 全文保存 %TEMP%\gb-f16b-start.txt，DONE 保存 %TEMP%\gb-f16b-done.txt，由中控貼至 Linear。日誌自身提交與推送尚未執行。
 ## 2026-10-13 10:09:31 +08:00 | DONE | G8L-169 f16 工具／輸入修正 PR #29（停在 PR，未合併）
 
 - 任務：G8L-169 f16，model=opus-5.5 effort=medium（Claude Code）；Web-only inputs 工具由同 session subagent 撰寫並經主 agent 審查。卡片維持 In Progress。
