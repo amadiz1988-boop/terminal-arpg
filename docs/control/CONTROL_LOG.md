@@ -1,3 +1,11 @@
+## 2026-10-14T07:10:22+08:00 | G8L-188 | cursor-cli-lint-baseline START
+
+- 工作：修正 main f1171f76 既存 9 項 lint／型別錯誤，僅改 tests/local-ingest-exclusion.test.ts（112,113,126,133,144 no-explicit-any）與 tests/ops/native-combat-log.test.ts（42,64,112,116 TS2345），不改行為。執行者 Cursor Cli 管家；Cursor CLI model=grok-4.7-medium effort=medium（命令列明確指定 --model，禁 auto／預設／第三方）。
+- 分支與已知 SHA：fix/G8L-188-lint-baseline，自 origin/main=f1171f76cf504e5515007b735c8ffe0f9115826d 建立，worktree=C:/Users/Administrator/.codex/worktrees/g8l188-lint-baseline。產品 commit／push／PR 尚未執行。
+- 部署：NOT_RUN；不碰 ops/ro-stack、Production、遊戲內容；不合併、不 force push。
+- 測試：尚未執行；驗收為 npm run lint、npm test 與 PR exact head GitHub CI 全綠。
+- 推送與同步：本筆自身 commit／push／Linear 尚未執行。全專案進行中分支數未確認。
+- 下一步：推送本筆 control-log、同步 Linear G8L-188，再以 Cursor CLI 修正兩檔、跑 lint／測試、正常 push、開 Refs G8L-188 PR、等 CI。
 ## 2026-10-14T07:06:10+08:00 | G8L-171 | gb-gacha25 INVENTORY
 
 INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0
