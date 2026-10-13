@@ -1,3 +1,100 @@
+## 2026-10-13 17:33:44 +08:00 | CLAUDE DONE sync | G8L-179 gb-179b + gb-179ci
+
+DONE gb-179b G8L-179 2026-10-13T17:31:31+08:00 model=opus-5.5 effort=medium via Claude Code CLI (Cursor quota exhausted)
+START see gb-179b-start.txt (2026-10-13T17:12:47+08:00)
+BRANCH feat/G8L-179-deploy-tool  285876a1 -> 7a782071 (normal push OK, remote == 7a782071; no force, no rebase, no merge). PR #42 body updated via GitHub API.
+
+FIXES
+(1) gb-r179b 1-12
+ 1 release-data + authority seam: new krm-isolated-authority.mjs (testMode only, temp tooling root under tmpdir). Release data is sealed against the copy-mode bundle; apply/health/acceptance/finalize run real validateToolingAuthority + tooling continuation; finalize provenance readback (verifyKrmFinalReceipt -> verifyAcceptanceVerifierProvenance) runs against the fixture repo via closureOptions.toolingRoot (root param added to verify/validateAcceptanceVerifierProvenance and verifyToolingContinuationRecord). Seam checks release identity only (assertBundleReleaseIdentity split out of assertBundleRelease); producer lineage listed in not_covered.
+ 2 capacity stage: sealPlanSource + buildSealCapacityPlan over the sealed copy_plan with the original limits (contract archive_limits, else pinned deployment-wrappers/web742-skill516/archive-limits.json 9138/9186/625570028). Seal also uses these limits (no 8192 override).
+ 3 pin_facts: head_published computed by headPublished(); assertMainPublicationFacts + new exported assertHp60MainPinFacts (deriveHp60Producer now calls it).
+ 4 browser: CDP fixture (Cloudflare beacon error + optional real /app.js error) through new classifyConsoleMessage (live runner krm-test-player-browser now uses it) and acceptance-generator browserProof; acceptance uses generateAcceptance -> NOTIFICATION_ONLY.
+ 5 not_covered list in output (6 items).
+ 6 timing: executor CLI entry timed as executor.cli.<action> (covers v2-precheck/admit/seal, entry_authority, WEB_ONLY); canonicalLiveAuthority timed as authority.live.
+ 7 rehearsal CLI: KRM_TIMING_DIR defaults to tmpdir/krm-rehearsal-timings; refuses a ghost-island-production cwd (also in runRehearsal).
+ 8 GIT_* stripped (cleanGitEnv for rehearsal and seam git; CLI deletes GIT_* from its env).
+ 9 race-free test: result returns base/fixture_base, test asserts !existsSync.
+ 10 hints: PROVENANCE|VERIFIER above ACCEPTANCE; FINITE_ARCHIVE|ARCHIVE_PLAN|COPY_PLAN|ARCHIVE_CAP above SEAL; EXECUTOR_EXACT_SHA_MISMATCH -> v2-preflight --collect-all git.* rows; CONSOLE_ERRORS; PENDING added to lease rule.
+ 11 preflight: capacity.seal_plan (bundle copy_plan/archive_plan vs limits), state.fence/lease/pending (new krm-preflight-state.mjs); git.* need release.data; authority.tooling needs git.clean/published/tooling_diff/authority.admission. v2-preflight moved to krm-v2-preflight-entry.mjs, --collect-all true attaches the report.
+ 12 merge-base status other than 0/1 -> facts null -> CONTINUATION_FACTS_MISSING.
+(2) in-repo test: finalize provenance under a tooling-only merge (fixture repo, authority commit on side ref): round-trip true; tampered fingerprint -> V2_ACCEPTANCE_VERIFIER_TOOLING_CONTINUATION; dropped path -> V2_TOOLING_CONTINUATION_RECORD.
+(3) PR body: added rows for continuation-applies-to-all-actions and abort_tooling/dashboard_caller_helper at changed paths + dashboard_ownership skip; denylist scope text corrected (changes + 6 fixed paths; inventory/payload roots not denylisted, hash-bound instead); test/rehearsal numbers updated.
+(4) TOOLING_PATHS frozen per schema (TOOLING_PATHS_BY_SCHEMA); readback classifies with record.schema_version; unknown schema rejected.
+HP60-shaped fixture: rehearsal scenario = CURRENT_BASELINE_V1 copy-mode release, pin older than main by a --no-ff tooling-only merge, finalize NOTIFICATION_ONLY; passes end-to-end. Fixture change: rolloverFixture({predecessorFence}) stamps one fence on predecessor lease/journal/pending/state (an applied v2 predecessor shape).
+Injected-fault run (test): pin_facts unpublished main, capacity limits 1/1/1, release-content merge, real console error -> all 4 listed at once:
+ pin_facts KRM_HP60_PUBLICATION_MAIN_EXACT_PIN; capacity KRM_SEAL_CAPACITY_ARCHIVE_CAP_objects; continuation V2_EXECUTOR_EXACT_SHA_MISMATCH reason=RELEASE_CONTENT_CHANGED (package.json); browser KRM_ACCEPTANCE_GENERATOR_BROWSER_NOT_PASS (origin /app.js). Only dependents BLOCKED.
+
+RUNS
+- node --test ops/ro-stack/tests/test-krm*.mjs run1: 410 tests, 409 pass, 0 fail, 1 skipped, exit 0 (15.1 s)
+- same run2: 410 tests, 409 pass, 0 fail, 1 skipped, exit 0 (15.2 s) -> no flake
+  (both with KRM_TIMING_DIR set to a temp dir, removed afterwards)
+- node ops/ro-stack/krm-rehearsal.mjs: exit 0, result PASS, 19/19 stages, total 8303 ms, failures 0
+  timing: %TEMP%\krm-rehearsal-timings\KRM_TIMING_SUMMARY-2026-10-13T09-28-04.857Z-7360-*.json
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS violations=0 (krm-release-executor.mjs 1703 -> 1687, krm-executor-contract.mjs 2337 unchanged)
+
+REHEARSAL STAGE TABLE (node ops/ro-stack/krm-rehearsal.mjs)
+stage	status	duration_ms	note
+pin	PASS	405.598	
+pin_facts	PASS	43.224	
+seal	PASS	895.018	
+capacity	PASS	2.31	
+bind	PASS	15.362	
+continuation	PASS	161.401	
+authority	PASS	261.374	
+precheck	PASS	101.222	
+admit	PASS	95.649	
+apply	PASS	1657.731	
+health	PASS	798.081	
+browser	PASS	4.856	
+acceptance	PASS	878.92	
+finalize	PASS	2425.272	
+provenance	PASS	189.634	
+lease_release	PASS	1.647	
+drift_close	PASS	0.605	
+monitor	PASS	20.521	
+web_only	PASS	296.067	
+
+NOT_COVERED
+- SUPPLY_PRECONDITION: no PA/supply scenario; the functional observation is a fixture
+- REAL_ADAPTERS: runtime snapshot, SQL state and native copy are the isolated test adapter (counts fixed 1/1/1)
+- CANONICAL_REMOTE: origin/ls-remote and the authority ref are a temp repository via the test-mode isolated authority seam
+- PRODUCER_LINEAGE: producer-binding predecessor lineage (assertBundleRelease APPLIED branch) and deriveHp60Producer assembly; only its MAIN_EXACT_PIN facts check runs
+- HP60_ROUTING: hp60ToolingAuthority tooling_pin and MAIN_TOOLING_REF routing; the fixture release uses the legacy tooling ref
+- REAL_BROWSER: no Chrome/CDP session; the console gate classifies fixture CDP messages with the live runner rule
+
+FILES
+modified: krm-error-hints, krm-executor-contract (1 line), krm-hp60-producer, krm-player-browser-evidence, krm-preflight-report, krm-rehearsal, krm-release-executor, krm-test-player-browser, krm-tooling-continuation, krm-v2-authority, tests/krm-executor-fixture, tests/test-krm-rehearsal, tests/test-krm-tooling-continuation
+new: krm-isolated-authority.mjs, krm-rehearsal-fixtures.mjs, krm-preflight-state.mjs, krm-v2-preflight-entry.mjs
+
+NOT DONE / NOTES
+- CONTROL_LOG.md (control-log branch) and Linear comment not written: this worktree is the task branch and opening another worktree needs user consent; left to the controller.
+- v2-preflight --collect-all is opt-in so the default stays offline (it adds ls-remote).
+- gh CLI is not installed; PR body was patched through the GitHub REST API with the stored git credential.
+- Untracked .githooks/* and scripts/__pycache__/ existed before this run; not touched.
+PRODUCTION_TOUCHED=NO; live logins NO; config.toml NO; game data NO; processes killed NONE.
+Linear G8L-179; branches touched: feat/G8L-179-deploy-tool (pushed 7a782071); active branch count across project: not inventoried.
+
+---
+
+DONE gb-179ci G8L-179 2026-10-13T17:32:26+08:00 model=opus-5.5 effort=medium via Claude Code CLI
+BRANCH feat/G8L-179-ci (base 285876a1), pushed normally; no PR opened.
+COMMITS b57667b8 (add .github/workflows/ci.yml), aea4044c (add PowerShell tokenizer skip), 27ddbe05 (remove temporary branch push trigger). HEAD=27ddbe05 == origin/feat/G8L-179-ci.
+FILES .github/workflows/ci.yml only. ops/ro-stack, tests, scripts untouched.
+WORKFLOW on pull_request + push main; ubuntu-latest; actions/setup-node@v4 node 22 cache npm; npm ci; permissions contents: read; concurrency cancel-in-progress; timeout 20m.
+STEPS node --test (skip patterns) ops/ro-stack/tests/test-krm*.mjs ; node scripts/check-structure-budget.mjs ; node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
+RUNNER NOTE plain --dry-run exits 2 (BLOCKED by design: needs --scenario, and live scenarios report DRY_RUN_DEFAULT_USE_EXECUTE_FOR_LIVE_SCENARIO). The --matrix form is the offline planner check, result PASS exit 0, no network.
+WINDOWS-ONLY SKIP LIST (by exact test name via --test-skip-pattern, commented in ci.yml; other tests in those files still run):
+  1. test-krm-g8l166-native-contract.mjs "actual Native snapshot, lease branch and gate transport: isolated PowerShell checks" (powershell.exe, asserts win32)
+  2-3. test-krm-g8l166-native-contract.mjs "executable token port preserves krm-dashboard-phase.ps1" and "... native-runtime-adapter.ps1 Get-Snapshot" (powershell.exe tokenizer)
+  4. test-krm-player-live-acceptance.mjs "real isolated Chrome measures frames, heap, console and exact PNG viewports" (C:/Program Files Chrome path)
+EVIDENCE Linux run 38376884306 (commit aea4044c, temporary branch trigger): conclusion success; 398 tests, 397 pass, 0 fail, 1 skipped (existing KRM_HP60_INPUT env-gated test); STRUCTURE_BUDGET PASS; scenario RESULT PASS. First run 38375588442 (b57667b8) failed only on tests 2-3 above (397/400 pass), which led to the second skip entry. Windows local: all 24 test-krm files pass.
+YAML validated with PyYAML safe_load plus the GitHub run itself.
+COST GitHub-hosted runner on a private repo, free-plan minutes; no self-hosted runner, no secrets, no paid features.
+PRODUCTION none read or written. No config.toml. No processes killed.
+NOTE The temporary push trigger let 2 Actions runs happen on this branch; removed in 27ddbe05 (that push triggers no run). Removed scripts/__pycache__ created by my local test run. Pre-existing untracked .githooks/* left untouched.
+CONTROL_LOG/Linear not written by this run (control session owns them).
+
 ## 2026-10-13 17:17:13 +08:00 | START | G8L-179 gb-179ci GitHub Actions CI (parallel to gb-179b)
 
 START gb-179ci card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:17:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-ci branch=feat/G8L-179-ci base=285876a1 scope=.github/workflows/ci.yml on ubuntu-latest (free minutes; KRM node tests, structure budget, player-scenario-runner --dry-run). No paid features, no self-hosted runner. It will be merged into feat/G8L-179-deploy-tool after gb-179b.
