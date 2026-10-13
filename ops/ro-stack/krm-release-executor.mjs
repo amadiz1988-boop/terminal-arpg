@@ -34,9 +34,9 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
   G108_DASHBOARD_PARENT,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE,G108_DASHBOARD_RECONCILE_RETRY} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
-
+import {finalVerifierProvenance,writeVerifiedFinalReceipt} from './krm-final-receipt.mjs';
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction,
-  assertAcceptanceContinuationState,acceptanceVerifierIdentity} from './krm-v2-authority.mjs';
+  assertAcceptanceContinuationState} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
 import {isHuntNativeRecovery,claimHuntNativeRecovery,claimHuntNativeAction,HUNT_BOOT_RECOVERY,huntBootClaim,assertHuntBootRuntime,assertHuntBootBudget,claimHuntBootRecovery,claimHuntBootAction,HUNT_POSTCOPY_RECOVERY,huntPostcopyClaim,claimHuntPostcopyRecovery,HUNT_RUNNING_RECOVERY,huntRunningClaim,assertHuntRunningGeneration,claimHuntRunningRecovery} from './krm-executor-contract.mjs';
 const historicalKrm=KRM;
@@ -1374,9 +1374,8 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       live_acceptance_results:acceptedResults,runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
       history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{}),
-      ...acceptanceVerifierIdentity(ctx.executionAuthority?.acceptance_continuation||acceptedResults.user_visual?.disposition==='NOTIFICATION_ONLY'
-        ?ctx.executionAuthority:null)});
-    writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
+      ...finalVerifierProvenance(ctx,acceptedResults)});
+    writeVerifiedFinalReceipt(ctx,finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
   }
   const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract,closureOptions:ctx.closureOptions});
   // Re-prove health even after a final receipt / state-write interruption.

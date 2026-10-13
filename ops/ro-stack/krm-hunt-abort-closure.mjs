@@ -9,6 +9,7 @@ import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {verifyBundle} from './krm-release-bundle.mjs';
 import {assertBundleRelease,assertV2TransactionAuthority,validateCutover} from './krm-v2-authority.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
+import {verifyToolingContinuationRecord} from './krm-tooling-continuation.mjs';
 export const HUNT_ABORT_CLOSURE='krm-hunt-native-abort-closure-v1';
 const bytes=v=>Buffer.from(JSON.stringify(v,null,2)+'\n');
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -63,6 +64,7 @@ async function inspect(c,originals=null,token=null){
   productState(s,d);
   const receipt=verifyReference(c.root,j.abort_receipt),intent=verifyReference(c.root,receipt.intent);
   bound(c,receipt);bound(c,intent);
+  if(receipt.tooling_continuation)verifyToolingContinuationRecord(receipt.tooling_continuation,d);
   const before=verifyReference(c.root,intent.journal_before);
   check(intent.current_v2===true&&intent.max_attempts===1&&receipt.transaction_state==='ABORTED'&&
     receipt.product_state==='RESTORED_TO_PREDECESSOR'&&receipt.schema_version==='krm-abort-receipt-v1'&&
