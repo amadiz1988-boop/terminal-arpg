@@ -28,8 +28,9 @@ for(const [file,sha] of [
   const text=fs.readFileSync(path.join(here,'..',file),'utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
   assert.equal(createHash('sha256').update(text).digest('hex'),sha);
 });
+// G8L-179 re-pinned krm-dashboard-phase.ps1 (was a2bf1ff5...3f3a) after node gate stderr was kept out of JSON parsing.
 for(const [file,fn,sha] of [
-  ['krm-dashboard-phase.ps1',null,'a2bf1ff5b863ed25d385a34b7c29e5ea34275ac1d1f4b133ca99969023bd3f3a'],
+  ['krm-dashboard-phase.ps1',null,'fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68'],
   ['native-runtime-adapter.ps1','Get-Snapshot','d9391f615e502c706d660edb871813a7314b8fa8a35aaf50bf1039dd34753c9c'],
 ])test('executable token port preserves '+file+(fn?' '+fn:''),()=>{
   const args=['-File',path.join(here,'..',file)];if(fn)args.push('-Function',fn);

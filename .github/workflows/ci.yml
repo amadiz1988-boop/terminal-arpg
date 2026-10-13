@@ -34,11 +34,14 @@ jobs:
         #   and assert process.platform === 'win32'.
         # - test-krm-player-live-acceptance.mjs "real isolated Chrome":
         #   launches C:/Program Files/Google/Chrome/Application/chrome.exe.
+        # - test-krm-node-json-stderr.mjs "PowerShell stderr isolation":
+        #   dot-sources krm-dashboard-phase.ps1 in powershell.exe.
         run: >-
           node --test
           --test-skip-pattern="isolated PowerShell checks"
           --test-skip-pattern="executable token port preserves"
           --test-skip-pattern="real isolated Chrome"
+          --test-skip-pattern="PowerShell stderr isolation"
           ops/ro-stack/tests/test-krm*.mjs
 
       - name: Structure budget
