@@ -1,3 +1,16 @@
+## 2026-10-14T05:44:43.418976+08:00 | G8L-171 | RESUMED gb-gacha21
+
+- 工作：依 PROMPT.md 恢復 private-assets 發布清單修正。model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=default，已核對 gb-gacha21-run/launch.ps1。
+- 分支與已知 SHA：tooling detached f1171f76cf504e5515007b735c8ffe0f9115826d；Web pin/gacha-web-6b189292 @ 6b18929200250339f9e32c60787006377b5fc0cb；產品修正分支尚未建立。產品推送尚未執行。
+- 計畫：先 npm ci 並驗證 acorn 8.18.0 與 tooling 工作樹乾淨；從最新 origin/main 建立 fix/G8L-171-private-assets-policy 與本次專用 worktree；依各 overlay pinned private release、repo/LFS 順序查核紀錄內 2145 個素材 SHA256；最小修正 inventory/delivery，保存修正前失敗與修正後通過測試；正常推送並建立 Refs G8L-171 PR。
+- 驗收：CI 全綠後回報 READY PR 與 exact head，保留給 Opus review，停止。素材缺失或內容不同於紀錄時開 Linear 決策卡並記錄 BLOCKED。
+- 部署：未執行。Production、G8L-184、G8L-188 工作不操作；不合併、不推 main、不 force push、不終止其他程序。
+- 測試：尚未執行。前輪 GACHA_DELIVERY_PREFLIGHT.json 記錄 private-assets record release class=null、inventory media rows=0、acorn missing。
+- 進行中分支盤點：2 條未合併 G8L 任務分支，origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+- 下一步：本紀錄正常推送 control-log 成功後，將完整同文同步 Linear G8L-171 並讀回，再開始 npm ci。
+- 待決策：目前無新增遊戲內容決策；正式素材缺失將依任務停止條件處理。本筆日誌自身 SHA 與最終同步結果於對話回報。
+
+
 ## 2026-10-14T05:25:58.470637+08:00 | G8L-171 BLOCKED | 完整 gacha delivery 缺口
 
 工作 = gb-gacha20 已完成正式前檢與 source-only baseline 解析；依 PROMPT.md「Do not edit tooling」及「Any other blocker: BLOCKED with precise reason」停止，未建立 incoming candidate，未部署。
