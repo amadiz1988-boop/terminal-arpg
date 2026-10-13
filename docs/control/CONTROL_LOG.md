@@ -1,3 +1,10 @@
+## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-163 PR #32 (squash)
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/32 (head debc09ce9c70013c2ab3fa59b385f6c18d7c94b3)
+- Squash title: "G8L-163: rAthena 60-commit review report (docs only) (#32)". This fixes review note N3; no rebase, no force push.
+- Content: one docs file, docs/reviews/G8L-163-rathena-60-commit-review.md. No game data or code.
+- Review: gb-r32 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. Follow-up bug cards: R5 is G8L-173, F5 is G8L-174.
+- Merge: Grok Bot (中控 executor).
 ## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-169 PR #33
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/33 (head 1e2287a318b2eb119a52cd4128c021eebd0d72c9, base main)
