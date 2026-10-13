@@ -1,3 +1,12 @@
+## 2026-10-13 09:14:02 +08:00 | MERGE START | G8L-169 PR #28
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/28 (head b2ec969f6af09a9660792d9d34f58a8618e62add)
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content: G8L-169 producer fix (5 files, +202/-58). krm-hp60-producer.mjs keeps the already-applied skill516 config amendment without asking for it again, but only after checking the exact SKILL516 amendment, FINALIZED predecessor, sealed before path/hash and retained config hash (otherwise KRM_HP60_PRODUCER_RETAINED_CONFIG_AMENDMENT). Runbook helpers renamed (GetFileSha256/ReadReleaseJson/InvokeKrmStep/InvokeCapacityGuard) with a Get-Command -All conflict check; ARCHIVE_PLAN_FAILED and WEB_SHA_CHANGED checks kept. New f14 capacity plan; tests and debug registry updated. Hash, owner, lease 90a7785d, fence 40→41, no-rollback and exact-digest checks are all kept; skill516 validator unchanged. No production writes.
+- Tests: f13 reports isolated 85/85, KRM 243/243, npm 133/133, structure-budget PASS. Review rerun on Linux box at b2ec969f: KRM 238 pass/4 fail/1 skip; the same 4 fail on main 256d8070 (3 need Windows PowerShell, 1 builder env test), so no new failures and +5 passing tests.
+- Implementation run: model=gpt-6.1-sol effort=xhigh (f13)
+- Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress. No deploy started.
+
 ## 2026-10-13 08:02:38 +08:00 | DONE | G8L-169 f14 正式部署 BLOCK，停在 PR #28
 
 - 任務：G8L-169，model=opus-5.5 effort=medium（Claude Code）。DONE 只代表本輪停止交件，正式部署未完成；卡片維持 In Progress。
