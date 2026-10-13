@@ -1,3 +1,15 @@
+## 2026-10-14T01:06:58.3319619+08:00 | G8L-171 START / OVERLAY CHAIN INHERIT
+
+Linear = G8L-171
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13639-ad75-7a91-b0cf-037a4b8f510a，已核對 session 與 launch.ps1。
+工作 = 修復 PR55 Opus HIGH-RISK item1：多層 overlay 繼承檔案依最後包含該列的 layer 取 pinned Git／private release bytes，核對 baseline SHA-256；先失敗回歸，再現行 baseline 唯讀解析，相關與完整 KRM／structure／debug checks，單一 PR 待審。
+分支／已知 SHA = fix/G8L-171-overlay-chain-inherit；HEAD=origin/main=f4149d772a3c41905672fd91d2211ee13a79eaf8。
+推送 = 產品尚未提交／推送；本筆 control-log 尚未提交，提交後正常推送並同文留言 Linear。
+進行中分支數 = 1；fetch 後未合併 origin/main 且名稱符合指定六類的 origin 分支為 test/G8L-184-test-tooling-v1；本任務推送後預計 2，上限 5。
+部署／Production = 禁止 prepare 正式操作、部署、freeze、合併及 DB 寫入；僅現行 baseline／manifest 唯讀 inspection 與本機隔離 source resolution；production_touched:false；不改 gb-184／G8L-184 檔案。
+測試 = 尚未執行；回歸先紅後綠、never-read-Production 保證、全部 inherited rows matching SHA256 與 layer counts、CI GREEN 為交付條件。
+下一步 = 回歸測試 → 最小修正 → 唯讀 baseline 全列驗證 → 完整指定 checks → 正常推送及 PR（Refs G8L-171），等待 Claude Opus review，停在 READY_FOR_OPUS。
+待決策 = 遇遊戲內容變更或來源不可解析則 BLOCKED，立即保存精確原因並停止。
 ## 2026-10-14 00:37 +08:00 G8L-184 R9 中控合併 main 與 AGENTS 分支上限
 
 Linear = G8L-184
