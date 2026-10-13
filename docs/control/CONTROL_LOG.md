@@ -1,3 +1,39 @@
+## 2026-10-13 14:23:38 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r39
+
+START gb-r39 model=claude-opus-5-5 effort=medium time=2026-10-13T14:20:40+08:00 task=independent review PR #39 head 7e22b36d (read-only)
+
+gb-r39 DONE
+model=claude-opus-5-5 effort=medium
+time=2026-10-13T14:22:50+08:00
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/39 head=7e22b36d (reviewed detached, read-only)
+VERDICT=BLOCKING (one strictness defect plus one sanitization defect; each has a small fix. No approval claimed.)
+
+TESTS (run in this worktree)
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 364, pass 363, fail 0, cancelled 0, skipped 1, todo 0 (matches gb-f9 DONE).
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 registered=24 violations=0.
+- Extra harness (temp script outside repo, not committed) called consoleEntryFromCdp/isCloudflareOriginConsoleError/ignoredConsoleValid directly; results below.
+
+LIVE BEACON ENTRY (f22 CONSOLE_ERROR_ORIGINAL == gb-f8-probe result.json desktop+mobile consoleErrors, identical text, 318 chars)
+- Event source: the f8 probe listener stores m.params.entry.text, so the entry came from Log.entryAdded (level error). Probe recorded text only; the live entry's url/source/lineNumber fields are not in evidence = UNKNOWN.
+- Classification does not depend on url: the CSP regex (^(Refused to load|Loading) the script '<url>' (because it )?violates the following Content Security Policy directive) matches the real text, captured URL https://static.cloudflareinsights.com/beacon.min.js/v4bc70e2c01a94c73b74392e4234840661791215815920 -> https, default port, exact host -> IGNORED.
+- Simulated Log.entryAdded{source:'security',level:'error',text:<real>} with url = undefined, https://play.g8land.com/, https://play.g8land.com/?code=abc&token=x, https://play.g8land.com/app.js -> all IGNORED; stored url null or origin+path (query dropped); text stored unchanged (318<500, no redaction hit); ignoredConsoleValid -> true downstream.
+- Expected effect on the observed login page: console_errors 1 -> 0 in both viewports. Later pages were not observed in f8/f22 = UNKNOWN.
+
+FINDINGS
+F1 [BLOCKING, FIX_MINIMAL] krm-player-browser-evidence.mjs isCloudflareOriginConsoleError: the CSP-text branch returns early and ignores event, source, url and stack_urls. Repro: Runtime.consoleAPICalled type error, args=[<exact beacon CSP text>], stack frame https://play.g8land.com/app.js -> classified IGNORED. So an app-originated console.error (text-only, app stack) passes, which contradicts the decision that every non-Cloudflare error fails and the 'mixed stack fails' rule. Minimal fix: take the CSP branch only when event==='Log.entryAdded' && source==='security' (Chrome's CSP form), and add that negative test.
+F2 [BLOCKING, FIX_MINIMAL] cleanText sanitization leaks some secret forms in text it now stores (before this PR console text was not stored): 'Authorization: Basic Zm9v' -> 'Authorization=[REDACTED] Zm9v' (\S+ eats only 'Basic'; same for 'Authorization: Bearer x' only via the bearer rule); JSON form {"token":"abc123"} is kept verbatim (key followed by quote, not :/=). Minimal fix: redact the value after authorization up to end of header value (scheme + credential), and cover quoted-key JSON forms ("key"\s*:\s*"..."); add tests. Query/hash drop and token=/session=/cookie=/Bearer forms verified working.
+F3 [non-blocking, FIX_MINIMAL] krm-web-only-inputs.mjs deriveBrowserGates (:228, used by buildTestsEvidence and buildAcceptanceEvidence, the alternative v2-live-acceptance-v1 builder via CLI :327) counts console[].type==='error' only and does not re-run ignoredConsoleValid on raw.ignored_console_errors. Counting follows the decision; the ignored list there is hashed (evidenceRef on the whole file) but not re-verified, unlike krm-web-live-acceptance and the generator. Fix: add need(ignoredConsoleValid(raw.ignored_console_errors),...).
+F4 [non-blocking, NO_FIX now / RETURN_TO_USER optional] page_origin is runner-recorded; downstream re-classifies with it and does not cross-check it against the identity/a.origin, so a forged entry with page_origin=X and url X/cdn-cgi/... would validate. Requires tampering before hash pinning; implementer disclosed it.
+F5 [non-blocking, NO_FIX] report.ignored_console_errors and per-viewport lists are each validated but not cross-checked for equality. Both are hashed.
+
+CHECKLIST
+- Strict URL classifier: parsed URL, exact hostname Set, https + default port, no userinfo, same-origin /cdn-cgi/ via u.origin===pageOrigin (URL normalizes dot segments). Lookalike .evil.example, trailing-dot host, http, :8443, other-origin /cdn-cgi/ -> not matched. Non-CSP path: url+all stack urls must exist and all match; empty/'' url fails; mixed stack fails. Hole: F1 (CSP text branch).
+- No other gate loosened: console_errors===0 kept at krm-test-player-browser:183, krm-web-live-acceptance:23 (report.console.every type!=='error') and :29, krm-acceptance-generator:69; executor:962 still requires console_errors===0. Only change is classification of Cloudflare-origin entries plus added ignoredConsoleValid conditions (tightening). Report-only CSP form ('[Report Only] ...') is not matched -> still counted.
+- Hashed and re-verified: browser.json (per viewport) and browser-results.json are hash-pinned (readPinnedJson / evidenceRef); generator copies the list into the proof; re-verification present in web-live-acceptance and generator, missing in deriveBrowserGates (F3).
+- Zero-console gates on HP60 / Web 6b189292 path: the five listed above plus deriveBrowserGates are on the KRM path. scripts/lib/g95-acceptance-harness.mjs and scripts/test-*-browser.mjs are isolated Playwright runners (ISOLATED_REAL_APP_BROWSER / MOCK) and unchanged; krm-g95-postapply-closure:215 uses consoleErrors only on the failure branch. Whether the G95 Playwright harness is used against play.g8land.com in the 6b189292 a~g acceptance = UNKNOWN (HP60 docs name no browser runner).
+
+Rules: no edits, commits, push or merge; no production; no live logins. Temp sim script /tmp/r39sim.mjs only.
+
 ## 2026-10-13 14:22:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9
 
 gb-f9 START
