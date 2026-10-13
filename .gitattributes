@@ -5,6 +5,7 @@ public/ro/data/monster-names-tw.json text eol=lf
 public/ro/client/world-map/positions.json text eol=lf
 public/ro/client/world-map/manifest.json text eol=lf
 .githooks/* text eol=lf
+scripts/storage-budget-guard.mjs text eol=lf
 
 # G8L-158: exact paths only; no extension-wide LFS rules.
 private-assets/local-ingest/ops/ro-stack/dashboard/assets/pets/blastoise/ro-v2/angry.webp filter=lfs diff=lfs merge=lfs -text
