@@ -1109,7 +1109,7 @@ async function executeG95Internal(args){
       else if(c.profile.paths.includes(old.path)){
         const r=spawnSync('git',['cat-file','--filters',c.profile.sha+':'+old.path],{cwd:c.sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
         check(!r.error&&r.status===0,'G95_SOURCE_MATERIALIZATION_FAILED');bytes=r.stdout;
-      }else{bytes=fs.readFileSync(at(c.root,old.path));check(sameHash(digest(bytes),old.sha256),'G95_PREIMAGE_CHANGED');}
+      }else{check(false,'G95_CANDIDATE_SOURCE_REQUIRED:'+old.path);}
       const file=at(stage,old.path);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes,{flag:'wx'});
       files.push({path:old.path,relative_path:old.path,source_class:old.source_class,size:bytes.length,sha256:digest(bytes),candidate_sha256:digest(bytes),
         production_preimage:old.sha256?'PRESENT':'ABSENT',production_preimage_sha256:old.sha256??null});

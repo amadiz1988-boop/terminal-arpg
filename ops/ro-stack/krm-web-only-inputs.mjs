@@ -10,7 +10,7 @@ import {validateCutover,AUTHORITY_REF,AUTHORITY_PATH,REPOSITORY} from './krm-v2-
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {webRuntimeSourceClass,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
+import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
 import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 
@@ -161,15 +161,17 @@ export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,
   need(ownerId(owner)&&txId(transaction)&&transaction!==p.product.deploy_id,'RELEASE_IDENTITY');
   need(sha40(executor?.sha)&&hex64(executor?.fingerprint),'EXECUTOR_IDENTITY');
   need(/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(webRef||'')&&sha40(source?.sha),'WEB_SOURCE');
-  const prior=new Map(p.files.map(r=>[r.path,r])),inTree=new Set(source.paths),changes=[],next=new Map(prior);
-  for(const file of [...source.paths].filter(x=>webRuntimeSourceClass(x)).sort()){
-    const bytes=source.read(file),after=bytesHash(bytes),old=prior.get(file);
+  const prior=new Map(p.files.map(r=>[r.path,r])),changes=[],next=new Map(prior);
+  const read=cachedReader(source.read);
+  const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
+  for(const file of shipped){
+    const bytes=read(file),after=bytesHash(bytes),old=prior.get(file);
     if(old&&old.sha256===after){need(old.size===bytes.length,'SIZE_MISMATCH:'+file);continue;}
     need(!old||old.source_class==='GIT_SOURCE','WEB_ONLY_SOURCE_CLASS:'+file);
     changes.push({path:file,operation:old?'REPLACE':'ADD',before_sha256:old?old.sha256:null,after_sha256:after});
     next.set(file,{path:file,sha256:after,size:bytes.length,source_class:'GIT_SOURCE'});
   }
-  for(const r of p.files)if(r.source_class==='GIT_SOURCE'&&webRuntimeSourceClass(r.path)&&!inTree.has(r.path)){
+  for(const r of p.files)if(r.source_class==='GIT_SOURCE'&&webRuntimeDeletionClass(r.path)&&!shipped.has(r.path)){
     changes.push({path:r.path,operation:'DELETE',before_sha256:r.sha256,after_sha256:null});next.delete(r.path);
   }
   need(changes.length>0,'NO_WEB_CHANGES');
@@ -217,9 +219,18 @@ export function parseNodeTestTap(text){
   return s;
 }
 const viewportClass=w=>Number.isSafeInteger(w)&&w>=1024?'desktop':Number.isSafeInteger(w)&&w>0&&w<=480?'mobile':null;
+// Source-mode checks that Web source cannot measure (krm-source-browser-runner not_applicable[]) are owed by the LIVE run.
+// Every entry must say required_live:true and live_required_checks must list exactly those ids; anything else fails closed.
+export function liveRequiredChecks(raw){
+  const na=raw.not_applicable??[],list=raw.live_required_checks??[];
+  need(Array.isArray(na)&&Array.isArray(list)&&na.every(x=>typeof x?.id==='string'&&x.id.length>0&&x.required_live===true)&&
+    JSON.stringify(list)===JSON.stringify([...new Set(na.map(x=>x.id))].sort()),'BROWSER_LIVE_REQUIRED_CHECKS');
+  return list;
+}
 // Step-result Browser shape written by scripts/test-g126-log-browser.mjs (evidence object,
 // results[]/errors[]/console[]/screenshots[]/cleanup) and the same runner family.
-export function deriveBrowserGates(raw,webSha){
+// requiredLive: check ids the live result must have run and passed at both viewport classes.
+export function deriveBrowserGates(raw,webSha,{requiredLive=[]}={}){
   need(raw&&typeof raw==='object'&&!Array.isArray(raw),'BROWSER_RESULT_FORMAT');
   need(raw.source===webSha,'BROWSER_SOURCE_SHA');
   need(Array.isArray(raw.results)&&raw.results.length>0&&Array.isArray(raw.errors)&&Array.isArray(raw.console)&&
@@ -243,8 +254,11 @@ export function deriveBrowserGates(raw,webSha){
   need(raw.results.every(r=>viewportClass(r?.width)),'BROWSER_UNKNOWN_VIEWPORT');
   for(const k of ['desktop','mobile'])need(gate[k].pass===true&&gate[k].browser_observed===true&&gate[k].control_count>0,'BROWSER_'+k.toUpperCase()+'_GATE');
   need(gate.desktop.login_select&&gate.mobile.login_select,'PROTECTED_LOGIN_SELECT');
+  const owed=liveRequiredChecks(raw);need(Array.isArray(requiredLive),'LIVE_REQUIRED_CHECKS');
+  for(const id of requiredLive)need(!owed.includes(id)&&['desktop','mobile'].every(k=>
+    raw.results.some(r=>r.name===id&&viewportClass(r.width)===k&&r.result==='PASS')),'LIVE_REQUIRED_CHECK_MISSING:'+id);
   const view=k=>({pass:true,browser_observed:true,control_count:gate[k].control_count,widths:gate[k].widths});
-  return {desktop:view('desktop'),mobile:view('mobile'),protected_login_select:'PASS',console_errors:0,screenshots:shots};
+  return {desktop:view('desktop'),mobile:view('mobile'),protected_login_select:'PASS',console_errors:0,screenshots:shots,live_required_checks:owed};
 }
 function formatterReader(ref,json=true){
   need(path.isAbsolute(ref?.path||'')&&fs.existsSync(ref.path)&&fs.statSync(ref.path).size<=8*1024*1024&&sameHash(hash(ref.path),ref.sha256),'FORMATTER_EVIDENCE_CHANGED');
@@ -269,23 +283,30 @@ export function buildTestsEvidence({webSha,owner,release,sourceResults,browserRe
   const browserRef=evidenceRef(browserResults,'source-browser-results'),g=deriveBrowserGates(readRawJson(browserResults,'BROWSER_RESULTS'),webSha);
   const report={schema_version:TESTS_SCHEMA,web_sha:webSha,owner_task_id:owner,release_id:d.release_id,manifest_digest:d.digest,
     pass:true,source_test_count:tap.tests,source_test_summary:tap,protected_login_select:g.protected_login_select,
-    desktop:g.desktop,mobile:g.mobile,evidence:[sourceRef,browserRef,...g.screenshots]};
+    desktop:g.desktop,mobile:g.mobile,live_required_checks:g.live_required_checks,evidence:[sourceRef,browserRef,...g.screenshots]};
   report.evidence.push(...formatterEvidence(d,formatterFile,report,'source'));
   for(const e of report.evidence)need(sameHash(hash(e.path),e.sha256),'EVIDENCE_HASH_DRIFT');
   return report;
 }
 
 // ---------- acceptance ----------
-export function buildAcceptanceEvidence({transaction,owner,webSha,manifest,liveResults,formatterEvidence:formatterFile,productionRoot}){
+export function buildAcceptanceEvidence({transaction,owner,webSha,manifest,tests,liveResults,formatterEvidence:formatterFile,productionRoot}){
   need(txId(transaction)&&ownerId(owner)&&sha40(webSha),'ACCEPTANCE_IDENTITY');
   const manifestRef=evidenceRef(manifest,'v2-prepare-manifest'),m=readRawJson(manifest,'MANIFEST'),d=validateReleaseData(m.release_data);
   need(m.promotion_mode==='KRM_DECLARATIVE_WEB_V2'&&m.web_git_sha===webSha&&m.candidate_commit===webSha&&
     m.web_only_governance?.transaction_id===transaction&&m.web_only_governance?.owner_task_id===owner&&
     d.release_id===transaction&&d.owner_task_id===owner&&d.sources.web.sha===webSha,'ACCEPTANCE_MANIFEST_IDENTITY');
-  const liveRef=evidenceRef(liveResults,'live-browser-results'),g=deriveBrowserGates(readRawJson(liveResults,'LIVE_RESULTS'),webSha);
+  // The same release's tests.json names the checks the source run could not measure; the live result must carry each one.
+  const testsRef=evidenceRef(tests,'source-browser-tests'),t=readRawJson(tests,'TESTS');
+  need(t.schema_version===TESTS_SCHEMA&&t.web_sha===webSha&&t.owner_task_id===owner&&t.release_id===d.release_id&&
+    t.manifest_digest===d.digest&&t.pass===true&&Array.isArray(t.live_required_checks)&&
+    t.live_required_checks.every(x=>typeof x==='string'&&x.length>0),'ACCEPTANCE_TESTS_IDENTITY');
+  const liveRef=evidenceRef(liveResults,'live-browser-results'),
+    g=deriveBrowserGates(readRawJson(liveResults,'LIVE_RESULTS'),webSha,{requiredLive:t.live_required_checks});
   const report={schema_version:ACCEPTANCE_SCHEMA,transaction_id:transaction,owner_task_id:owner,web_sha:webSha,
     manifest_sha256:manifestRef.sha256,manifest_digest:m.manifest_digest,pass:true,console_errors:g.console_errors,
-    protected_login_select:g.protected_login_select,desktop:g.desktop,mobile:g.mobile,evidence:[liveRef,...g.screenshots]};
+    protected_login_select:g.protected_login_select,desktop:g.desktop,mobile:g.mobile,live_required_checks:t.live_required_checks,
+    evidence:[liveRef,testsRef,...g.screenshots]};
   const deployed=productionRoot?(p=>hash(at(path.resolve(productionRoot),p))):null;
   report.evidence.push(...formatterEvidence(d,formatterFile,report,'live',deployed));
   for(const e of report.evidence)need(sameHash(hash(e.path),e.sha256),'EVIDENCE_HASH_DRIFT');
@@ -324,9 +345,9 @@ export function runCli(argv,{lsRemote}={}){
     return {command,tests:writeOutputs(out,[['tests.json',r]])['tests.json'],production_touched:false};
   }
   if(command==='acceptance'){
-    req(a,'transaction','owner','web-sha','manifest','live-results','output');
+    req(a,'transaction','owner','web-sha','manifest','tests','live-results','output');
     const prod=a['production-root']?assertRoot(a['production-root'],false):null,out=freshOutputDirectory(a.output,prod);
-    const r=buildAcceptanceEvidence({transaction:a.transaction,owner:a.owner,webSha:a['web-sha'],manifest:a.manifest,
+    const r=buildAcceptanceEvidence({transaction:a.transaction,owner:a.owner,webSha:a['web-sha'],manifest:a.manifest,tests:a.tests,
       liveResults:a['live-results'],formatterEvidence:a['formatter-evidence'],productionRoot:prod});
     return {command,acceptance:writeOutputs(out,[['acceptance.json',r]])['acceptance.json'],production_touched:false};
   }

@@ -11,8 +11,10 @@ export function assertPngViewport(bytes,width,height){
   need(bytes.length>=24&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&
     bytes.subarray(12,16).toString()==='IHDR'&&bytes.readUInt32BE(16)===width&&bytes.readUInt32BE(20)===height,'SCREENSHOT_DIMENSIONS');
 }
-export function deriveWebLiveAcceptance({identity,functional,browser,report,manifestRef,scenario}){
+// liveRequired: tests.json live_required_checks, the checks the source run could not measure (F2); each must pass here.
+export function deriveWebLiveAcceptance({identity,functional,browser,report,manifestRef,scenario,liveRequired}){
   assertScenario(scenario);
+  need(Array.isArray(liveRequired)&&liveRequired.every(id=>WEB_CHECKS.includes(id)),'LIVE_REQUIRED_CHECKS');
   const bound=o=>o.transaction_id===identity.transaction_id&&o.lease_id===identity.lease_id&&same(o.release,identity.release)&&
     o.account?.role==='TEST_PLAYER'&&o.account.gm===false&&typeof o.account.id==='string'&&o.account.id.length>0;
   need(functional.schema_version==='krm-functional-observation-v1'&&browser.schema_version==='krm-browser-observation-v1'&&
@@ -28,6 +30,7 @@ export function deriveWebLiveAcceptance({identity,functional,browser,report,mani
     const v=browser[name],ids=['login-protected','select-protected',...WEB_CHECKS];
     need(v?.width===size.width&&v.height===size.height&&same(v.checks?.map(c=>c.id),ids)&&v.console_errors===0&&ignoredConsoleValid(v.ignored_console_errors)&&
       v.horizontal_overflow===false&&Number.isInteger(v.client_width)&&v.client_width>0&&v.scroll_width<=v.client_width,'VIEWPORT:'+name);
+    for(const id of liveRequired)need(v.checks.some(c=>c.id===id&&c.pass===true),'LIVE_REQUIRED_CHECK_MISSING:'+id);
     for(const c of v.checks){
       need(c.pass===true,'CHECK_FAILED:'+c.id);
       if(c.id.endsWith('-protected'))need(c.observed?.visible===true,'PROTECTED_UI');
@@ -49,7 +52,7 @@ export function deriveWebLiveAcceptance({identity,functional,browser,report,mani
   }
   return {schema_version:'v2-live-acceptance-v1',transaction_id:identity.transaction_id,owner_task_id:identity.owner_task_id,
     web_sha:identity.release.web_sha,manifest_sha256:manifestRef.sha256,pass:true,console_errors:0,
-    protected_login_select:'PASS',...views,performance:functional.performance,session_writes_observed:report.productionTouched===true,evidence:[]};
+    protected_login_select:'PASS',...views,live_required_checks:[...liveRequired],performance:functional.performance,session_writes_observed:report.productionTouched===true,evidence:[]};
 }
 export function generateWebLiveAcceptance(a){
   const identity=readPinnedJson(a.identity,a['identity-sha256']),current=readAppliedPlayerIdentity(a['production-root'],identity.transaction_id,identity.lease_id,identity.fence);
@@ -57,11 +60,15 @@ export function generateWebLiveAcceptance(a){
   const m=readPinnedJson(a.manifest,a['manifest-sha256']),functional=readPinnedJson(a.functional,a['functional-sha256']),
     browser=readPinnedJson(a.browser,a['browser-sha256']),report=readPinnedJson(a.report,a['report-sha256']),scenario=readPinnedJson(a.scenario,a['scenario-sha256']);
   need(same(browser.scenario,{path:a.scenario,sha256:a['scenario-sha256']})&&same(functional.scenario,browser.scenario),'SCENARIO_CHANGED');
+  const tests=readPinnedJson(a.tests,a['tests-sha256']);
+  need(tests.schema_version==='v2-source-browser-tests-v1'&&tests.web_sha===identity.release.web_sha&&tests.owner_task_id===identity.owner_task_id&&
+    tests.release_id===identity.transaction_id&&tests.pass===true&&Array.isArray(tests.live_required_checks),'SOURCE_TESTS_BINDING');
   const ref=(file,digest,kind)=>({path:file,sha256:digest,kind}),r=deriveWebLiveAcceptance({identity,functional,browser,report,
-    manifestRef:ref(a.manifest,a['manifest-sha256'],'v2-prepare-manifest'),scenario});
+    manifestRef:ref(a.manifest,a['manifest-sha256'],'v2-prepare-manifest'),scenario,liveRequired:tests.live_required_checks});
   r.manifest_digest=m.manifest_digest;r.evidence=[ref(a.identity,a['identity-sha256'],'applied-player-identity'),
     ref(a.functional,a['functional-sha256'],'functional-raw'),ref(a.browser,a['browser-sha256'],'browser-raw'),
-    ref(a.report,a['report-sha256'],'live-browser-results'),ref(a.scenario,a['scenario-sha256'],'reviewed-scenario')];
+    ref(a.report,a['report-sha256'],'live-browser-results'),ref(a.scenario,a['scenario-sha256'],'reviewed-scenario'),
+    ref(a.tests,a['tests-sha256'],'source-browser-tests')];
   for(const [name,size] of Object.entries(PLAYER_VIEWPORTS)){
     const file=path.resolve(path.dirname(a.browser),browser[name].screenshot);need(path.dirname(file)===path.dirname(a.browser),'SCREENSHOT_PATH');
     const bytes=fs.readFileSync(file),digest=bytesHash(bytes);assertPngViewport(bytes,size.width,size.height);

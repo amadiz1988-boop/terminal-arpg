@@ -11,7 +11,7 @@ import {readKrmSealInput} from './krm-release-identity.mjs';
 import {same,dataHash,bytesHash} from './krm-release-data.mjs';
 import {assertRoot,hash,verifyReference} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
-import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
+import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader} from './web-runtime-source-policy.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_PUBLICATION_'+code);};
 const reference=file=>({path:file,sha256:hash(file)});
 export function buildWebAuthorityProposal(authority,release,facts){
@@ -30,14 +30,16 @@ export function buildWebAuthorityProposal(authority,release,facts){
 export function assertWebPublicationBytes(d,baseline,source){
   validateCutover(d);assertMainWebForward(d);
   const old=new Map(baseline.map(r=>[r.path,r])),next=new Map(old),changes=[];
-  for(const p of source.paths.filter(webRuntimeSourceClass).sort()){
-    const bytes=source.read(p),h=bytesHash(bytes),before=old.get(p);
+  const read=cachedReader(source.read);
+  const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
+  for(const p of shipped){
+    const bytes=read(p),h=bytesHash(bytes),before=old.get(p);
     if(before&&before.sha256.toUpperCase()===h){need(before.size===bytes.length,'SIZE');continue;}
     need(!before||before.source_class==='GIT_SOURCE','PRIVATE_ASSET_CHANGED');
     changes.push({path:p,operation:before?'REPLACE':'ADD',before_sha256:before?.sha256.toUpperCase()??null,after_sha256:h});
     next.set(p,{path:p,sha256:h,size:bytes.length,source_class:'GIT_SOURCE'});
   }
-  for(const r of baseline)if(r.source_class==='GIT_SOURCE'&&webRuntimeSourceClass(r.path)&&!source.paths.includes(r.path)){
+  for(const r of baseline)if(r.source_class==='GIT_SOURCE'&&webRuntimeDeletionClass(r.path)&&!shipped.has(r.path)){
     changes.push({path:r.path,operation:'DELETE',before_sha256:r.sha256.toUpperCase(),after_sha256:null});next.delete(r.path);
   }
   need(same([...changes].sort((a,b)=>a.path.localeCompare(b.path)),d.changes),'SOURCE_CHANGES');

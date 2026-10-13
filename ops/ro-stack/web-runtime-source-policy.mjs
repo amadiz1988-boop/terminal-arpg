@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {isLocalIngestPath} from './local-ingest-policy.mjs';
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
@@ -22,11 +23,64 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       malformed_result:'', unexpected_shape:''}),
   }),
 });
+// Modules outside the path classes ship only from this fixed list: the
+// import-only closure of the shipped tree (dashboard.mjs and dashboard/**).
+// A test pins it to the recomputed closure. An unlisted import fails closed
+// with OUTSIDE_BOUNDARY until it is reviewed and listed here.
+export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
+const IMPORT_MODULES = {
+  '': 'account-admission account-external-identity admin-agent-control combat-sse cr-supply-config-test ' +
+    'discord-account-auth discord-oauth gacha-media google-account-auth google-oauth grind-hub-routing ' +
+    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane ro-asset-resolver ' +
+    'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
+    'web-latency-trace web-observation',
+  'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +
+    'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
+    'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model farm-map-supply-preflight kafra-content map-route ' +
+    'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
+    'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
+    'south-gate-spawn standard-farm-map-availability supply-town-services web-canary world-map-destination-list ' +
+    'world-map-teleport-catalog world-map-teleport-policy',
+  'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
+    'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
+    'mission-interaction-contract rogue-adapter rogue-service runtime server-agent-bridge service store',
+  'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
+    'production-telemetry telemetry-aggregator',
+};
+export const WEB_RUNTIME_IMPORT_PATHS = Object.freeze(Object.entries(IMPORT_MODULES).flatMap(([dir, names]) =>
+  names.split(' ').map(n => 'ops/ro-stack/' + dir + (n.endsWith('.json') ? n : n + '.mjs'))).sort());
+// Tooling never ships as a Web import, even if listed above: krm-*, native-*,
+// deploy-*, test-*, *-policy.mjs, tests/, server-manager/ and the
+// fixedExecutorIdentity graph (krm-release-data.mjs; a test pins this set).
+const TOOLING_PATTERN = /^ops\/ro-stack\/(?:server-manager\/.*|(?:.+\/)?tests\/.*|(?:.+\/)?(?:(?:krm|native|deploy|test)-[^/]*|[^/]*-policy\.mjs|cr-supply-config-test\.mjs))$/;
+const EXECUTOR_GRAPH_MODULES = new Set(['web-runtime-source-policy.mjs', 'local-ingest-policy.mjs',
+  'deploy-native-candidate.mjs', 'exact-native-replacement.mjs', 'legacy-production-baseline.mjs',
+  'manifest-runtime-closure.mjs', 'native-amendment-chain.mjs', 'native-command-contract-amendment.mjs',
+  'native-promotion-contract.mjs', 'native-runtime-contract-artifact.mjs', 'post-debt-eol-proof.mjs',
+  'post-debt-successor-gate.mjs', 'private-asset-release-gate.mjs', 'web-complete-manifest.mjs']
+  .map(f => 'ops/ro-stack/' + f));
+export const isWebToolingPath = p => TOOLING_PATTERN.test(p) || EXECUTOR_GRAPH_MODULES.has(p);
+// Tooling-named modules dashboard.mjs imports at startup. Without them the
+// dashboard cannot load, so they ship by exact name; no pattern admits more.
+export const RUNTIME_REQUIRED_TOOLING = Object.freeze(['cr-supply-config-test.mjs', 'test-fixture-command.mjs',
+  'persistent-agent/native-supply-policy.mjs', 'persistent-agent/relocation-policy.mjs',
+  'persistent-agent/world-map-teleport-policy.mjs'].map(f => 'ops/ro-stack/' + f));
+const IMPORT_SET = new Set(WEB_RUNTIME_IMPORT_PATHS.filter(p => !isWebToolingPath(p) || RUNTIME_REQUIRED_TOOLING.includes(p)));
+const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
+  !/[\\:\x00-\x1f<>"|?*]/.test(p) && !p.split('/').some(x =>
+    !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
+// POC pages never ship, except these exact files the live gacha page loads
+// (dashboard/gacha-shell.mjs navigates to live.html; live.html loads only
+// styles.css and app.js; app.js has no relative imports). preview-server.mjs
+// and every other /poc/ file stay out.
+export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css']
+  .map(f => 'ops/ro-stack/dashboard/poc/gacha-v1/' + f));
+const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.includes(p);
+// Allowlisted POC bytes must not carry absolute local paths (C:/, Users/).
+const LOCAL_PATH_RE = /(?<![A-Za-z])[A-Za-z]:[\\/]|\bUsers[\\/]/i;
 export function webRuntimeSourceClass(p) {
-  if (isLocalIngestPath(p)) return null;
-  if (typeof p !== 'string' || /[\\:\x00-\x1f<>"|?*]/.test(p) || p.split('/').some(x =>
-    !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)))
-    return null;
+  if (!safePath(p) || excluded(p)) return null;
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
     return 'DASHBOARD_WEB_RUNTIME_SUPPORT';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.includes(p))
@@ -34,6 +88,49 @@ export function webRuntimeSourceClass(p) {
   if (new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p))
     return 'DASHBOARD_WEB_SOURCE';
   return null;
+}
+// Path-only boundary for validators without the Git tree: path classes plus the
+// fixed import list. Builders re-derive the exact closure below from source.
+export function webRuntimeReleaseClass(p) {
+  const c = webRuntimeSourceClass(p);
+  if (c) return c;
+  return safePath(p) && !excluded(p) && IMPORT_SET.has(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
+}
+// Previously shipped POC source may be retired, while ADD/REPLACE keeps the
+// current exact allowlist. Builders require a GIT_SOURCE predecessor row.
+export function webRuntimeDeletionClass(p) {
+  return webRuntimeReleaseClass(p) || (safePath(p) && excluded(p) &&
+    new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p) ? 'DASHBOARD_WEB_SOURCE' : null);
+}
+const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)\1|^[ \t]*import\s*(['"])([^'"\r\n]+)\3|\bimport\(\s*(['"])([^'"\r\n]+)\5\s*\)/gm;
+export function staticImportSpecifiers(text) {
+  return [...String(text).matchAll(IMPORT_RE)].map(m => m[2] ?? m[4] ?? m[6]);
+}
+// Path-classified files plus every module they statically import (transitively).
+// Fails closed listing each import that is absent, excluded or outside the boundary.
+export function webRuntimeReleasePaths(paths, read) {
+  const tree = new Set(paths), out = new Set(paths.filter(p => webRuntimeSourceClass(p)));
+  const queue = [...out].filter(p => /\.(mjs|js)$/.test(p)), errors = [];
+  while (queue.length) {
+    const from = queue.shift();
+    for (const spec of staticImportSpecifiers(read(from).toString('utf8'))) {
+      if (!/^\.\.?\//.test(spec)) continue;
+      const to = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.replace(/[?#].*$/, '')));
+      const why = !tree.has(to) ? 'MISSING' : excluded(to) ? 'EXCLUDED' : !webRuntimeReleaseClass(to) ? 'OUTSIDE_BOUNDARY' : null;
+      if (why) { errors.push(`${why} ${from} -> ${spec}`); continue; }
+      if (out.has(to)) continue;
+      out.add(to);
+      if (/\.(mjs|js)$/.test(to)) queue.push(to);
+    }
+  }
+  if (errors.length) throw Error('WEB_RUNTIME_IMPORT_CLOSURE: ' + [...new Set(errors)].sort().join('; '));
+  const leaks = POC_RELEASE_ALLOWLIST.filter(p => out.has(p) && LOCAL_PATH_RE.test(read(p).toString('utf8')));
+  if (leaks.length) throw Error('WEB_RUNTIME_POC_LOCAL_PATH: ' + leaks.join('; '));
+  return [...out].sort();
+}
+export function cachedReader(read) {
+  const seen = new Map();
+  return p => { if (!seen.has(p)) seen.set(p, read(p)); return seen.get(p); };
 }
 export function runtimeSupportChanges(release) {
   return release.changes.filter(r => webRuntimeSourceClass(r.path) === 'DASHBOARD_WEB_RUNTIME_SUPPORT');
