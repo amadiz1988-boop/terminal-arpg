@@ -1,3 +1,35 @@
+## 2026-10-14T03:14:03.931970+08:00 | G8L-171 BLOCKED / STOP | 第七例通過，完整測試於第十四例失敗
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ab-5465-7a41-8428-4da9128704fc，launch.ps1 與 turn_context 實際設定核對 PASS。
+開始回報 = 沿用 START f51c18f7240adc513c5c80aea63a795bc17d7259；本輪 RESUMED 841fdf20054fed6e066f65487fc096e60fa25791 正常 push、遠端 SHA、單檔提交與 Git blob 同文核對 PASS；Linear 913c42e3-e7af-44b0-be3a-e2e521619562 同文讀回 PASS。
+LAST_GOOD = run 15 暫存樹 3db5f4f53045c0f178c725ac1b68129ecaf91c27 核對 PASS；第三例已改用 registry 存在的 storage-budget-guard-v1。
+CURRENT = 本輪第七例改用 storage-budget-guard-v1 與 node scripts/storage-budget-guard.mjs --plan <exact-plan.json>。完整測試第 1 至 13 例 PASS，第 14 例 FAIL exit=1；第七例修改保留為 unstaged WIP，原四檔暫存保留，未建立產品 commit/push 或 PR。
+FIRST_BROKEN_TRANSITION = scripts/test-check-debug-tool-evidence.mjs:137，第十四例 GAP_BUILT requires the gap CLOSED by one of the used tools 的 validateRegistry(closed, { checkPaths: false }) 斷言。
+ROOT_CAUSE = 該例 synthetic CLOSED gap 的 closedBy=['player-scenario-runner'] 指向未登記工具；實際錯誤包含 closedBy unknown tool player-scenario-runner，預期 errors=[]；完整輸出見 TEST_DEBUG.txt。
+MINIMAL_FIX = 相對來源 834cfc713070116fccf0cfa8b4af196bc101aa16 只有第三例 fixture／預期路徑兩行與第七例工具 ID／命令兩行偏差，皆替換現行 registry 已移除引用。第十四例及其他案例保持原 bytes，遵守 PROMPT 第 3 步其他案例失敗即 BLOCKED、no further edits。
+FILES_CHANGED = AGENTS.md；docs/debugging/debug-tooling-policy.md；scripts/check-debug-tool-evidence.mjs；scripts/test-check-debug-tool-evidence.mjs。本輪只新增第七例兩行修改；policy、checker 與 registry byte-identical 核對 PASS，registry SHA-256=4fb8003c81fc868c7b143bf8b91b146e5911800791c0cfc03e5165b2834f9747。G8L-184 與四份既有 untracked hooks 未碰。
+路徑修復 = 保留 d57bbeaab5b9a104711a8d80a0125bac366d7ec4 將 MAINLINE_INTEGRATION_PLAN.md rename 至 docs/control/MAINLINE_INTEGRATION_PLAN.md 的既有結果；AGENTS.md 暫存差異只有第 5 行。
+TESTS = node scripts/test-check-debug-tool-evidence.mjs FAIL exit=1，13 PASS，第 14 例 line 137 FAIL；不重跑，不修改其他案例。structure full/staged、checker --registry-only、diff check 本輪 NOT_RUN，依測試失敗停止線退出。VERIFY_STAGED 與 STOP_EVIDENCE 的 source／staged／working bytes 核對 PASS。
+PREFLIGHT = pushed PR head 121 refs preflight NOT_RUN，產品 commit/PR 尚未建立；24 個 G8L-188 exceptions 維持原規定，本輪未重新宣稱 PASS。
+Review finding 處置 = 第七例 FIX_MINIMAL，PROMPT 明示兩行替換且 PASS；第十四例 RETURN_TO_USER，PROMPT 明示其他案例失敗停止，保持原 bytes；24 個 G8L-188 exceptions NO_FIX，保持既有追蹤。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77；staged tree=3db5f4f53045c0f178c725ac1b68129ecaf91c27。產品 commit/push、PR、CI 未執行；日誌分支 control-log，本筆自身 commit/push 尚未執行。
+進行中分支數 = 2；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+LIVE_ACCEPTANCE = NOT_RUN；玩家 Web 品質量測 NOT_MEASURED，本輪限靜態文件/checker 測試。
+GIT_CHECKPOINT = 產品 NOT_CREATED_FULL_TEST_FAILED；第七例 unstaged WIP，原四檔 staged WIP 保留。
+PRODUCTION_TOUCHED = NO；deployment、restart、candidate、lease、DB、main push、merge、程序終止均未執行。
+READY / DONE = BLOCKED。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_IDS = N/A
+DEBUG_TOOL_COMMAND = node scripts/test-check-debug-tool-evidence.mjs
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪僅修正靜態 checker 單元測試 fixture 的現行 registry 工具引用，未觸及玩家 runtime 或 control-flow。
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = gb-gacha16-run/VERIFY_STAGED.json、TEST_DEBUG.txt、STOP_EVIDENCE.json。
+下一步／待決策 = CONTROL_LOG 單檔 commit、fetch+rebase、正常 push、遠端 SHA 與 Git blob 同文核對，完整同文同步 G8L-171 並讀回，G8L-188 留言記錄兩個測試偏差；STATUS 追加 stop 階段 end/duration 及 BLOCKED 後退出。第十四例修正須另有明示任務範圍。
+推送／未推送 = RESUMED 日誌已正常推送及 Linear 同文同步；產品四檔與第七例修改未推送，原因為完整測試 FAIL。run STATUS/證據與原有 hooks 留本機。本筆日誌自身最終 SHA 與同步結果另記 STATUS 及對話，不遞迴新增日誌。
+DEBUG_TOOL_CHECK = PASS sha256:bdd8286dea8e87a1
+BLOCKED: 完整測試第十四例 line 137 失敗，case14 synthetic gap.closedBy 的 player-scenario-runner 未登記；第七例已通過，依 PROMPT 第 3 步停止其他案例修改、產品 commit/push、PR、preflight 與 CI。
+
 ## 2026-10-14T03:11:32.983745+08:00 | G8L-171 RESUMED | 第七例最小修正與待審 PR 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ab-5465-7a41-8428-4da9128704fc，launch.ps1 與 turn_context 實際設定核對 PASS。
