@@ -1,3 +1,12 @@
+## 2026-10-13 11:38:27 +08:00 | CORRECTION | 11:2x NOTE entry (gb-rr2)
+
+- Correction: the NOTE entry says gb-rr2 (rathena PR #2 review, claude-opus-5-5 effort=medium) "was stopped before it produced START/DONE". That is wrong: gb-rr2 had already written %TEMP%\gb-rr2-start.txt before it was stopped. There was no DONE.
+- gb-rr2 START text:
+
+START gb-rr2 model=claude-opus-5-5 effort=medium time=2026-10-13T11:22:33+08:00 task=review PR#2 G8L-174 head 2fd634a5
+
+- Replaced by gb-rr2b (review of head de32cb4, VERDICT=CLEAN).
+- Also recorded: rathena PR #2 and PR #3 were merged around 11:3x by a separate routine run. Verified: origin/main=953340a8; de32cb4 (F5 retry) and c6c60f2d (R5) are both ancestors of main; 4e35fb7e is still an ancestor.
 ## 2026-10-13 11:35:59.778 +08:00 (Asia/Taipei) | DONE | G8L-169 f20 BLOCKED
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；runtime model/effort獨立查證UNKNOWN，config.toml未改。Linear G8L-169維持In Progress。
