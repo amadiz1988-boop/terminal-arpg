@@ -1,3 +1,45 @@
+## 2026-10-13 20:34:34 +08:00 | CLAUDE DONE sync + MERGE START | G8L-178 gb-r40b / PR #40
+
+gb-r40b 聚焦複核報告：terminal-arpg PR #40
+時間：2026-10-13 20:34 台灣時間（UTC 12:33:53 +8h）
+執行者：Claude Code，model=claude-opus-5-5 effort=medium
+標的：docs/G8L-178-pc10-handoff head bb2d7d39630161d4b2a6278bfd16b0a333f4bee7（ls-remote 相符）；前版 33d44761；base origin/main 0813dcd8；CONTROL_LOG 取自 origin/control-log e96e8634
+方法：git fetch origin 後唯讀 git diff／git show／git ls-remote。無編輯、push、GitHub 留言、REST 呼叫，未終止任何程序。
+
+VERDICT = CLEAN
+
+== 範圍 ==
+git diff --name-only origin/main...bb2d7d39 → 只有 docs/control/HANDOFF_PC10.md（merge-base e45ee02f，+221）。PASS。
+git diff 33d44761..bb2d7d39 → 同一檔 +13/-11，第 7、109、156-164、203-206 行。
+
+== B1（:7）RESOLVED ==
+19:46:35 FINALIZED rev13、lease released、drift CLOSED 對應 CONTROL_LOG 19:48:20（stage 表 v2-finalize try2 19:16:17.568-19:46:35.316）。G8L-169 Done 19:56 對應 19:56:17。使用者 19:49 決策 (2)(4)(5) 對應 19:50:13。
+
+== B2（:156、:164、:203-205）RESOLVED ==
+G8L-169 列改 Done（19:56），desktop+mobile 9/9、ACCEPTANCE_VERIFIED 與 19:48:20 相符。f23 段落改成已被取代、不擴成部署授權。4.2 第 1-3 步不再要求收尾 HP60，改接 G8L-171／181／182／177。
+
+== B3（:157-161、:206）RESOLVED ==
+G8L-171：只做準備與 rehearsal、NO production deploy、gacha 需使用者核准，對應決策 (2)。ref 改名對應 19:59:40；舊 release/web-6b189292 已刪除對應 20:09:58。ls-remote 實測：chore/G8L-171-web-6b189292-ref=6b189292 存在，release/web-6b189292 不存在。
+G8L-181：卡片 19:52:21 建立；併入 plans/ 缺口對應 20:00:44 決策 (d)。G8L-182 在 20:00:44 建立，supply-return fixture test-only。G8L-177 排在 181 之後，對應決策 (5)。
+A1（:166）與 19:59:40 VIOLATION／RULE 原文相符。A2（:109）與 19:55:31 gb-r45 F1 的 SHA 清單相符。
+
+== 其他檢查 ==
+G8L-172：全文 0 筆。PASS。
+核准宣稱：新增的「使用者 19:49 決策」「gacha 需使用者核准」都有 CONTROL_LOG 19:50:13 原文支持；沒有新增無來源的核准或授權。PASS。
+台灣時間：19:46:35、19:48:20、19:49、19:50:13、19:56、19:59:40、20:00 都和 CONTROL_LOG（+08:00）相符；標頭 20:10 早於 commit 時間 20:11:02 +0800。PASS。
+
+== Advisory（NO_FIX，不擋合併） ==
+N1 :114-130：2.2 表仍有 APPLIED／lease ACTIVE／drift OPEN 及「目前在途交易」等現在式意義欄。第 5 行已聲明正式機欄位是 14:22 快照，第 7 行也已寫 FINALIZED，前次審查已接受此涵蓋範圍，所以不阻擋。
+N2 :7、:205：決策 (4) 原文是 G8L-181「在 (2)(3) 之後」。G8L-171 準備目前是 BLOCKED（20:09:58 gb-w171b），中控已於 20:09:58 START gb-181，文件寫的順序和實際派工一致。
+N3 :152：表頭寫「Linear 查核狀態」，但 169／181／182 的新值來自 CONTROL_LOG，不是重新查 Linear。內文已標出 CONTROL_LOG 來源。
+A3、A4 維持上一輪的 NO_FIX。
+
+== 停止條件 ==
+B1-B3 都已修正，沒有新錯誤，可以交中控依 CI 結果合併。不需要再開完整 review。
+
+CI on #40 head bb2d7d39: test success (12:11:52Z = 20:11:52 +08:00). No production finalize is running.
+MERGE START PR #40 'G8L-178: PC10 handoff report' head bb2d7d39 into main 0813dcd8, normal merge commit, docs-only (tooling_only true).
+
 ## 2026-10-13 20:33:50 +08:00 | DECISION + START x4 | G8L-171
 
 G8L-171 technical decisions (relayed 20:32 +08:00): P7 keep Bullet 13200 as equipment, by building a new Web candidate from 6b189292 with 74290a56 merged in. P1 the release filter includes imported shipped modules. Exclude /poc/ from the public release. P3 non-production source browser runner using fixtures, with no second runtime. P5 storage-budget-guard onto main. P2 (gacha assets) and the gacha go-live WAIT for the user. P6 comes later.
