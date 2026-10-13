@@ -1,3 +1,8 @@
+## 2026-10-13 18:11:21 +08:00 | MERGE DONE + START | G8L-179
+
+MERGE DONE PR #42 -> main f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 (merge commit; via sanctioned GitHub connector).
+START gb-acc179 card=G8L-179 runner=control session (direct node run, no model) time=2026-10-13T18:11:21+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-accept (detached main f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30) action=acceptance rehearsal on main: node --test ops/ro-stack/tests/test-krm*.mjs + node ops/ro-stack/krm-rehearsal.mjs from a temp cwd + check-structure-budget. Non-production only.
+
 ## 2026-10-13 17:59:10 +08:00 | CLAUDE DONE sync + MERGE START | G8L-179 gb-r179f CLEAN / PR #42
 
 DONE gb-r179f 2026-10-13T17:58:13+08:00 model=opus-5.5 effort=medium via Claude Code CLI
