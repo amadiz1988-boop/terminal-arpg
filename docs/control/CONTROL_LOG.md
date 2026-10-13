@@ -1,3 +1,19 @@
+## 2026-10-14T05:15:50.755235+08:00 | G8L-171 RESUMED gb-gacha20 START UTF-8 補正
+
+工作 = 依 gb-gacha20-run/PROMPT.md 連續執行 formal preflight、baseline source resolution、source-only candidate、完整 rehearsal/debug、main freeze、Production Web 部署、專用測試工具、TEST_PLAYER Browser 驗收與 finalize。抽獎與兌換維持 LOCKED；incoming 檔案變更前須 formal preflight 全 PASS。
+model=gpt-6.1-sol effort=ultra；本次 session=01a1371b-cc73-7131-b2f6-a388f65c88db，已由自身 turn_context 確認。launch.ps1 明載 -c service_tier="default"；turn_context 無 service_tier 欄位，actual service_tier=UNKNOWN／【資料不足，無法確認】。原文與欄位保存 gb-gacha20-run/FAST_OFF_EVIDENCE.txt；不修改 config.toml。
+範圍卡 = 原始需求為完整執行 PROMPT；驗收為 preflight 全 PASS、正式部署、玩家驗收與 finalize 收據；問題等級為證明保證；最小解為沿用指定工具與來源；明確不做工具改寫、其他任務变更與額外 runtime；預估新增本輪證據與 CONTROL_LOG，產品修改僅限任務授權的 referenced-file exact-restore。
+LAST_GOOD = gb-gacha19 control-log 5b399719ca9a25026ffe2a625a402d30cff4cf5e。dispatcher 已提供 clean tooling 與 heads deploy pin。
+CURRENT = tooling root C:/Users/Administrator/.codex/worktrees/gb-tooling2-f1171f76，detached HEAD f1171f76cf504e5515007b735c8ffe0f9115826d，當次 status --porcelain=v1 --untracked-files=all 為空。source root C:/Users/Administrator/.codex/worktrees/web-6b189292-clean2，detached HEAD 6b18929200250339f9e32c60787006377b5fc0cb，同指令為空。
+Web published ref = refs/heads/pin/gacha-web-6b189292；當次 ls-remote exact SHA=6b18929200250339f9e32c60787006377b5fc0cb。DEPLOY PIN 為 cleanup-protected，排除 active branch cap；保留 archive tag，未重建 chore/G8L-171-web-6b189292-ref。
+分支／已知 SHA／推送 = 產品根維持指定 detached HEAD；使用 control-log。RESUMED c417f2de4de0ec19d5bbf6a5e422481cd278592f 正常 push／remote SHA／single-file PASS，但本輪新增中文遭 PowerShell 管線轉码；更正失敗後仍誤送 push。原已推送紀錄保持不可變，本筆新增 UTF-8 補正；Linear 尚未同步；尚未進入產品操作。本筆自身 commit／push／Linear 尚未執行，結果於 STATUS 與對話回報。
+進行中任務分支數 = 2；按 origin/main 未合併且符合 G8L 命名者 origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。DEPLOY PIN 不計入；全專案歷史 active owner 未確認。
+測試 = 初步 tooling／source HEAD、exact clean、remote deploy pin PASS；formal verifyPublishedSource／deriveWebRelease／verifyToolingRoot 尚未執行；rehearsal 與 live acceptance NOT_RUN；Web 體驗量測 NOT_MEASURED。沿用合法測試起點，Test Acceleration=NO。
+部署 = NOT_RUN；Production mutation=0；incoming payload writes=0；candidate、lease、main freeze、DB、Native、restart、finalize 尚未執行。
+檔案 = 本輪 evidence/helper、CONTROL_LOG 新增段落；其他 worktree、gb-gacha11、G8L-184、G8L-188 保留。
+下一步 = 推送本筆 UTF-8 補正，將已推送 RESUMED 與本筆各自同文同步 Linear G8L-171 並獨立讀回，接 formal preflight。缺 referenced file 才做 minimal exact-restore PR、CI 與 MERGE START/DONE；其他 blocker 記錄 BLOCKED 並退出。無待人類決策。
+
+
 ## 2026-10-14T05:14:34.981951+08:00 | G8L-171 RESUMED gb-gacha20 START
 
 ?? = ? gb-gacha20-run/PROMPT.md ???????baseline source resolution?source-only candidate??? rehearsal ? debug checks?main freeze?Production Web ?????????? TEST_PLAYER Browser ???finalize???????? LOCKED??? incoming ???????? preflight ?? PASS?
