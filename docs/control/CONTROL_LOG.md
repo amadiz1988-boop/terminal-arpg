@@ -1,3 +1,31 @@
+## 2026-10-13 19:52:21 +08:00 | DONE + PR + START | G8L-169 gb-p169 / PR #45 / gb-r45
+
+gb-p169 / G8L-169  (all times Taipei UTC+8)
+STATUS = PARTIAL: branch committed and pushed; PR NOT OPENED
+PR_NUMBER = NONE. gh CLI is not installed on this machine (bash/PowerShell/where.exe all fail to find it) and no GitHub connector tool is available in this session. Per the rules (no direct REST with stored credentials), the PR was not created.
+PR_TITLE = G8L-169: add HP60 browser scenario plan (live Web 74290a56)
+PR_BODY_FILE = C:\Users\ADMINI~1\AppData\Local\Temp\gb-p169-pr-body.md (ready to use with base=main, head=test/G8L-169-hp60-browser-plan)
+PR_CREATE_URL = https://github.com/amadiz1988-boop/terminal-arpg/pull/new/test/G8L-169-hp60-browser-plan
+BRANCH = test/G8L-169-hp60-browser-plan (from origin/main 3f23382c), pushed to origin (new branch, normal push)
+WORKTREE = C:\Users\Administrator\.codex\worktrees\hp60-plan-pr
+HEAD_SHA = a4cbd407561ac1fdd8272ac9a6b8b2497b1f621f
+COMMIT_TIME = 2026-10-13 19:50:52
+FILES =
+  A ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json (byte-identical; sha256 AC98ACFCDC95C2A801A718B177618363CDF6440DB2FFFEAE72E2E7679A2C9C9A verified on source, working copy, and committed blob)
+  M ops/ro-stack/tests/test-krm-player-browser.mjs (+1 test: committed G8L-169 HP60 browser plan passes assertScenario)
+  plans README: none exists, so no note was added
+TESTS =
+  node --test ops/ro-stack/tests/test-krm-player-browser.mjs -> 20 pass / 0 fail
+  pre-commit hook (core.hooksPath=.githooks) -> STRUCTURE_BUDGET = PASS; pre-push ran during normal push, which succeeded
+MERGE = not merged (control merges)
+PRODUCTION_TOUCHED = NO
+WRITTEN_AT = 2026-10-13 19:51:33
+
+CONTROL: gb-p169 had no gh CLI and no connector, so control opened PR #45 with the sanctioned GitHub connector, using gb-p169's body file. PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/45
+CARD: created G8L-181 (deploy tool: speed up the three full-bundle re-verifications, ~51 min). It stays in Backlog until (2) and (3) are done.
+START gb-r45 (independent review of PR #45) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal hidden.
+NOTE: G8L-169 is set to Done after PR #45 merges, so no work is written on a Done card.
+
 ## 2026-10-13 19:50:13 +08:00 | DECISION + PUSH + START x2 | G8L-169 / G8L-171
 
 USER DECISIONS 19:49 +08:00: (1) Close G8L-169 as Done, since HP60 live passed. The Web 6b189292 stage moves to G8L-171. (2) Prepare Web 6b189292 under G8L-171, including rehearsal, with NO production deploy (gacha needs user approval). (3) HP60 browser plan goes through its own PR. (4) New card for speeding up the three full-bundle re-verifications, after (2) and (3). (5) Then G8L-177.
