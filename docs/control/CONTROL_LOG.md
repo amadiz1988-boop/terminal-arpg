@@ -1,3 +1,20 @@
+## 2026-10-13 23:44:47 +08:00 G8L-184 R8 START
+
+Linear = G8L-184
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default；已核對 run/launch.ps1 命令列。
+工作 = PROMPT2：一般合併 origin/main、租用 owner 統一、常用動作 request／response／state 涵蓋、D gate、桌面／手機驗收與 Production 唯讀延遲。
+分支 = test/G8L-184-test-tooling-v1；既有 draft PR #54。
+已知產品 SHA = 4b1f09ff1d5ad134261847a6f5a07baab7486447
+推送結果／測試／驗收 = 上輪 HEAD 已推送；本輪合併與測試尚未執行。
+範圍 = 既有 test-tooling 工具、測試、手冊；AGENTS 與 debug registry 依指定保留雙方內容。完整路徑見 run/PATHS.md。
+部署 = 未執行；重啟 = 0；第二 runtime = 0；本輪 GM／廣播 = 0。
+Production = 本輪先唯讀；若必要寫入，每筆先推日誌、再查 finalize（含轉蛋）／lease，進行中跳過；僅 CR1／CR2 test-only。
+下一步 = 依序執行 PROMPT2 並每段提交推送。
+待決策 = 遊戲內容／Native group／allowlist／權限擴充留在 DECISIONS.md，不執行。
+Linear = Linear 由 Grok Bot 在推送後同文貼上；worker 未留言，同步尚未確認。
+本筆日誌 = 尚未提交；最終 SHA 與推送結果附於本原文及對話。
+
+
 ﻿## 2026-10-13 23:38:11 +08:00 G8L-184 BLOCKED 接續交付與編碼更正
 Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依實際 launch.ps1。
 本筆於當下新增。先前ASCII版BLOCKED=c1f3e72a3610831c4fa4f8b0cc8fdd8b417d90ae及START=93b4a1e4259ddfb12f8a521c311f5a07b8786a7b保留原bytes；繁中START更正=cc1c277aa30defb50fb0453aaafb3d497895db5e已推送SUCCESS。沒有重複產品操作。
