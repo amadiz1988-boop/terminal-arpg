@@ -1,3 +1,22 @@
+## 2026-10-13 17:03:48 +08:00 | CURSOR DONE sync | G8L-179 gb-179a
+
+DONE gb-179a G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI at 2026-10-13T17:02:41+08:00
+START was 2026-10-13T16:36:33+08:00
+BRANCH feat/G8L-179-deploy-tool base=origin/main fcfa60c1 (main unchanged at finish)
+COMMITS d1576e7e 0e4f071c 0d34e37c 98139709 187e21b0 285876a1 (pushed to origin/feat/G8L-179-deploy-tool, normal push)
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/42 open mergeable=true NOT merged, head 285876a1
+TESTS node --test ops/ro-stack/tests/test-krm*.mjs: 402 tests, 401 pass, 0 fail, 1 skipped; check-structure-budget PASS (executor 1703 = base limit)
+REHEARSAL node ops/ro-stack/krm-rehearsal.mjs: 16/16 stages PASS ~6s; 3 injected faults reported in one pass, dependents BLOCKED
+ACCEPTANCE 1 one-pass: generic tooling-only continuation; 2 collect-all: krm-error-hints + krm-preflight-report + deploy-plan failures + STOP_RECOVER hints; 3 no deadlock, release content fail-closed; 4 stage.<id> timing via markPhase; 5 krm-rehearsal; 6 monitor reads bundle/manifest.json chain + Native terminal closure
+DOWNGRADED/REMOVED (reason): executor exact SHA for generic releases -> tooling-only continuation (tooling merges change no Production bytes); V2_EXECUTOR_CHANGED in continuation -> bound new fingerprint (record + diff hash recomputed on readback); exact path remote===pin -> head published (race only); KRM_HP60_PUBLICATION_MAIN_EXACT_PIN remote===head -> head published (race); HP60 producer head===remote -> head published (race); bundle exact checkpoint/tooling hashes when HEAD differs -> only continuation paths may differ (other sealed rows still enforced); monitor FINALIZED_TERMINAL_INTENT_ABSENT for Native -> Native closure check (intent is Web-only, check was wrong); monitor tx-root manifest.json/complete_manifest for v2 -> bundle hash chain (stale path)
+KEPT lease/owner/fence, data hashes, rollback preimages, no partial writes, single runtime, player login and acceptance gates
+ALREADY ON MAIN copy_plan/archive_plan (PR #33/#36/#37), console-gate Cloudflare (PR #39); PR #41 continuation superseded by this PR, close decision left to Grok Bot
+PRODUCTION untouched: no reads/writes, no live login, no deploy. HP60 stays APPLIED rev12 lease 90a7785d fence 41
+NOT RUN ops/ro-stack/tests/test-ro-server-manager.ps1 (bridge output contract unchanged)
+UNPUSHED none. Untracked .githooks/* and scripts/__pycache__ pre-existed, not mine, left as is
+CONTROL_LOG not written by me (Grok Bot owns control-log sync; START entry 5337e366 by Grok Bot)
+ACTIVE BRANCH COUNT project-wide UNCONFIRMED (not inventoried)
+
 ## 2026-10-13 16:39:49 +08:00 | SCOPE | G8L-179 gb-179a
 
 ## gb-179a SCOPE (G8L-179 deploy tool usability)
