@@ -21,15 +21,37 @@ export function windowsPowerShellEnv(base = process.env) {
   for (const key of Object.keys(env)) if (key.toUpperCase() === 'PSMODULEPATH') delete env[key];
   return env;
 }
+// G8L-183: directories already proven to exist and not be a reparse point are
+// remembered for one synchronous run only (dropped at the next microtask), so
+// thousands of sealed files in one directory share one ancestor walk. Only
+// positive facts are kept; the leaf is always checked; an await re-checks all.
+let guardedDirectories = null;
+export const guardedDirectory = dir => !!guardedDirectories?.has(dir.toLowerCase());
+function rememberGuarded(dir) {
+  if (!guardedDirectories) { guardedDirectories = new Set(); queueMicrotask(() => { guardedDirectories = null; }); }
+  guardedDirectories.add(dir.toLowerCase());
+}
 export function boundedPath(root, relative) {
   assertDeployablePath(root); assertDeployablePath(relative);
   if (typeof relative !== 'string' || /[\\:\x00-\x1f]/.test(relative) || path.isAbsolute(relative) ||
       relative.split('/').some(x => !x || x === '.' || x === '..')) throw Error('INVALID_BASELINE_PATH');
   let cursor = path.resolve(root);
-  if (fs.lstatSync(cursor).isSymbolicLink()) throw Error('BASELINE_REPARSE_ROOT');
-  for (const part of relative.split('/')) {
+  if (!guardedDirectory(cursor)) {
+    const stat = fs.lstatSync(cursor);
+    if (stat.isSymbolicLink()) throw Error('BASELINE_REPARSE_ROOT');
+    if (stat.isDirectory()) rememberGuarded(cursor);
+  }
+  const parts = relative.split('/');
+  for (const [i, part] of parts.entries()) {
     cursor = path.join(cursor, part);
-    if (fs.existsSync(cursor) && fs.lstatSync(cursor).isSymbolicLink()) throw Error('BASELINE_REPARSE_PATH');
+    const last = i === parts.length - 1;
+    if (!last && guardedDirectory(cursor)) continue;
+    const stat = fs.lstatSync(cursor, { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink()) throw Error('BASELINE_REPARSE_PATH');
+    if (last) break;
+    // Nothing exists below a missing component or a file.
+    if (!stat?.isDirectory()) return path.join(cursor, ...parts.slice(i + 1));
+    rememberGuarded(cursor);
   }
   return cursor;
 }

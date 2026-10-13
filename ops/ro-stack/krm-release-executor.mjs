@@ -37,6 +37,7 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 import {finalVerifierProvenance,writeVerifiedFinalReceipt} from './krm-final-receipt.mjs';
+import {setVerifiedSnapshot} from './krm-verified-snapshot.mjs';import {unmanagedFiles} from './krm-unmanaged-files.mjs';import {timedSync} from './krm-timing.mjs';
 import {bindTransactionRelease,executorAuthority,assertExecutorBundleRelease} from './krm-isolated-authority.mjs';
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction,
   assertAcceptanceContinuationState} from './krm-v2-authority.mjs';
@@ -313,7 +314,9 @@ async function observe(ctx,a,s) {
   if(s.startsWith('sql-'))return a.inspectSql(Number(s.slice(4)));
   return {files:actualFiles(ctx.root,phaseRows(ctx.bundle,s)),runtime:await a.snapshot()};
 }
-async function verifyCompleted(ctx,a,s,r) {
+// G8L-183: one timing span per completed-stage check.
+const verifyCompleted=(ctx,a,s,r)=>timedAsync('verifyCompleted.'+s,()=>verifyCompletedMeasured(ctx,a,s,r));
+async function verifyCompletedMeasured(ctx,a,s,r) {
   verifyStageIdentity(ctx,s,r);
   if(s==='web' && r.actual?.recovery_attempt){
     check(equal(r.actual.recovery_attempt,reference(ctx.root,webAttemptFile(ctx))),'KRM_WEB_RECOVERY_REFERENCE_CHANGED');
@@ -1029,7 +1032,7 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256,isolatedAuthority}={}) {
   check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory&&!isolatedAuthority,'KRM_INJECTION_TEST_ONLY');
-  const executionStartedAt=Date.now();
+  const executionStartedAt=Date.now(),postApply=['health','acceptance','finalize'].includes(action);setVerifiedSnapshot(postApply);
   let v2ReleaseData=null,KRM=historicalKrm,executionAuthority=null;
   if(!testMode||releaseFile){
     root=assertRoot(root,testMode);
@@ -1038,8 +1041,10 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
     v2ReleaseData=releaseFile?loadRelease(releaseFile,releaseSha256):validateCutover(read(vf));
     executionAuthority=executorAuthority(v2ReleaseData,testMode,isolatedAuthority);if(!testMode)assertG111BClosureAction(executionAuthority,action);
     check(v2ReleaseData.release_id===transactionId&&v2ReleaseData.owner_task_id===owner,'V2_RELEASE_OWNER');
-    const bf=bundleFile||at(tx,'bundle/bundle.json'),bh=bundleSha256||hash(bf);
-    const opened=verifyBundle(bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
+    const txBundle=at(tx,'bundle/bundle.json'),bf=bundleFile||txBundle,bh=bundleSha256||hash(bf);
+    // G8L-183: after apply the transaction copy is what runs: hash-bind the supplied file and verify the
+    // copy once; context() reuses that result. Apply and the other actions keep verifying the supplied bundle.
+    const opened=verifyBundle(postApply&&exists(txBundle)&&sameHash(hash(bf),bh)?txBundle:bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
     assertExecutorBundleRelease(isolatedAuthority,v2ReleaseData,opened,bh);
     const st=read(at(root,STATE));
     check(['postapply-precheck','close-failed'].includes(action)||st.fencing_generation===v2ReleaseData.predecessor.transaction.fence||
@@ -1116,7 +1121,8 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
     if(action==='health'||action==='acceptance'){
       ctx.assertOwned();const j=journal(ctx);check(j.status==='APPLIED','KRM_APPLY_INCOMPLETE');
       assertRuntime(await a.snapshot());for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,j.stages[s]));
-      return action==='health'?{result:'HEALTH_PASS',product_promoted:false}:{result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(ctx,acceptanceFile,acceptanceSha256),product_promoted:false};
+      return action==='health'?{result:'HEALTH_PASS',product_promoted:false,unmanaged_files:unmanagedFiles(ctx.root,ctx.bundle)}:
+        {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(ctx,acceptanceFile,acceptanceSha256),product_promoted:false,unmanaged_files:unmanagedFiles(ctx.root,ctx.bundle)};
     }
     if(action==='recover-runtime'){stage='operational-recovery';return await recoverOperationalRuntime(ctx,a,afterDurable);}
     if(action==='recover-web' || action==='resume' && exists(webAttemptFile(ctx)) && !exists(stagePath(ctx,'web'))) {
@@ -1375,7 +1381,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       ...finalVerifierProvenance(ctx,acceptedResults)});
     writeVerifiedFinalReceipt(ctx,finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
   }
-  const receipt=read(finalPath);verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract,closureOptions:ctx.closureOptions});
+  const receipt=read(finalPath);timedSync('finalReceipt.verify',()=>verifyKrmFinalReceipt(receipt,ctx.root,{contract:ctx.contract,closureOptions:ctx.closureOptions}));
   // Re-prove health even after a final receipt / state-write interruption.
   assertRuntime(await a.snapshot());for(const s of stagesFor(ctx.bundle))await verifyCompleted(ctx,a,s,verifyReference(ctx.root,receipt.stages[s]));
   const state=read(at(ctx.root,STATE)),ref=reference(ctx.root,finalPath);
@@ -1427,7 +1433,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
   return {result:'FINALIZED',transaction_id:ctx.transactionId,receipt:ref,lease_released:true,
     ...(receipt.live_acceptance_results?.product_pass===false?{technical_only:true,product_pass:false,
       disposition:receipt.live_acceptance_results.disposition}:{}),
-    terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift};
+    terminal_drift:'CLOSED',production_drift:read(at(ctx.root,STATE)).production_drift,unmanaged_files:unmanagedFiles(ctx.root,ctx.bundle)};
 }
 
 // Payload and original Native gates are read-only. The operational recovery

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { boundedPath, digest, readJson, decodeGovernanceJson } from './legacy-production-baseline.mjs';
+import { boundedPath, guardedDirectory, digest, readJson, decodeGovernanceJson } from './legacy-production-baseline.mjs';
 import { KRM,krmDigest,krmAdditiveSqlRetention,restoreKrmSealBinding,KRM_RETIRABLE_LOGIN_BACKGROUND as LOGIN_BACKGROUND } from './krm-release-identity.mjs';
 import { assertRecoveryLive,assertRuntime,projectNativeGeneration,completedNativeStageGeneration } from './krm-runtime-recovery.mjs';
 export {assertRuntime};
@@ -12,7 +12,7 @@ import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {verifyFailedClosureTerminal as verifyS16FailedClosureTerminal,verifyFailedClosurePacket as verifyS16FailedClosurePacket,consumedFailureCount} from './krm-g95-failed-closure.mjs';
 import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData,dataHash,isPrivateAddition,privateAdditionRow} from './krm-release-data.mjs';
-import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
+import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';import {reusePredecessorObjects,reuseSealedHistory} from './krm-verified-snapshot.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION,verifyAcceptanceVerifierProvenance} from './krm-v2-authority.mjs';
 
@@ -441,7 +441,7 @@ export function at(root,relative) {
   // Permit a not-yet-created transaction directory while validating its
   // nearest existing ancestor with the canonical reparse/path guard.
   let parent=path.resolve(root),prefix='';
-  while(!fs.existsSync(parent)) {prefix=path.basename(parent)+'/'+prefix;parent=path.dirname(parent);}
+  while(!guardedDirectory(parent) && !fs.existsSync(parent)) {prefix=path.basename(parent)+'/'+prefix;parent=path.dirname(parent);}
   return boundedPath(parent,prefix+relative);
 }
 export const now = () => new Date().toISOString();
@@ -551,7 +551,8 @@ function predecessorObjectRefs(p) {
     ...Object.values(p.terminal||{}),...webOverlays(p).flatMap(o=>[
       ...WEB_OVERLAY_KEYS.map(k=>o[k]),...(o.consumed_failed_evidence||[]),o.complete_manifest])].filter(Boolean);
 }
-export function verifyPredecessorObjects(bundle,root) {
+export const verifyPredecessorObjects=(bundle,root)=>reusePredecessorObjects(bundle,root,()=>verifyPredecessorObjectsFull(bundle,root),at);
+function verifyPredecessorObjectsFull(bundle,root) {
   check(bundle.schema_version===BUNDLE_V2,'KRM_EVIDENCE_VERSION_INVALID');
   const table=bundle.predecessor_evidence,p=bundle.predecessor;
   if(!p){check(table===undefined,'KRM_EVIDENCE_TABLE_UNEXPECTED');return null;}
@@ -821,13 +822,8 @@ export function verifyAdoption(bundle,base,stage,actual,KRM=historicalKrm) {
   // Every transitive byte must be covered by the outer admitted history.
   // A nested bundle's relative references alone cannot admit loose files.
   if(bundle.schema_version===BUNDLE_V2)base=verifyPredecessorObjects(bundle,base);
-  const sealed=new Map(),visited=new Set();
-  for(const ref of [bundle.predecessor.journal,bundle.predecessor.lease,...Object.values(bundle.predecessor.terminal||{}),
-    ...bundle.predecessor.history].filter(Boolean)) {
-    const file=resolveEvidenceFile(base,ref),key=file.toLowerCase(),previous=sealed.get(key);
-    check(!previous || sameHash(previous,ref.sha256),'KRM_ADOPTION_SEAL_CONFLICT');
-    sealed.set(key,ref.sha256);
-  }
+  const visited=new Set(),sealed=reuseSealedHistory(base,[bundle.predecessor.journal,bundle.predecessor.lease,
+    ...Object.values(bundle.predecessor.terminal||{}),...bundle.predecessor.history].filter(Boolean),ref=>resolveEvidenceFile(base,ref),at);
   const load=(dir,ref)=>{
     check(ref?.path && sameHash(sealed.get(resolveEvidenceFile(dir,ref).toLowerCase()),ref.sha256),
       'KRM_ADOPTION_CHAIN_NOT_SEALED');
