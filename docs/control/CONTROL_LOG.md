@@ -1,3 +1,51 @@
+## 2026-10-13 14:22:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9
+
+gb-f9 START
+model=claude-opus-5-5 effort=medium
+time=2026-10-13T14:13:15+08:00
+card=G8L-169
+scope=shared strict Cloudflare-origin console-error classifier for KRM zero-console gates (runner + web-live-acceptance + acceptance-generator + web-only-inputs); ignored list with reason CLOUDFLARE_ORIGIN_USER_DECISION_20261013; tests; PR to main, no merge.
+not_doing=production, live logins, merge, force push, rebase, config.toml, game data, CSP change.
+
+gb-f9 DONE
+model=claude-opus-5-5 effort=medium
+time=2026-10-13T14:17:47+08:00
+card=G8L-169
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/39 (open, NOT merged)
+branch=fix/G8L-169-cloudflare-console-ignore (new, from origin/main e45ee02f, normal push OK)
+head=7e22b36d2b6a321b9cc7938cfe12af22877ccc3e
+commit title=G8L-169: KRM console gate 依使用者決策忽略 Cloudflare 來源錯誤並留存證據
+
+FILES CHANGED (7, +107 -12)
+- ops/ro-stack/krm-player-browser-evidence.mjs: shared CLOUDFLARE_IGNORE_REASON, isCloudflareOriginUrl, isCloudflareOriginConsoleError, consoleEntryFromCdp (sanitized capture), ignoredConsoleValid.
+- ops/ro-stack/krm-test-player-browser.mjs: classify each Runtime.exceptionThrown / Log.entryAdded(error) / console.error; Cloudflare-origin -> view.ignored_console_errors + report.ignored_console_errors (not counted); all others -> console_errors++ and console[] {type:'error',viewport,event,source,text,url,stack_urls}.
+- ops/ro-stack/krm-web-live-acceptance.mjs: :23 and :28 gates unchanged + ignoredConsoleValid(report/viewport ignored lists).
+- ops/ro-stack/krm-acceptance-generator.mjs: :68 viewport pass unchanged + ignoredConsoleValid; ignored list copied into browser proof.
+- tests: test-krm-player-browser.mjs, test-krm-player-live-acceptance.mjs, test-krm-acceptance-generator.mjs.
+- Not changed: krm-web-only-inputs.mjs deriveBrowserGates (counts console[].type==='error'; ignored entries are in a separate list, so it follows the decision without edits).
+
+CLASSIFIER RULES (parsed URL, no substring)
+1. URL matches iff new URL() parses, no userinfo, and either: protocol https: + default port + hostname exactly static.cloudflareinsights.com or challenges.cloudflare.com; or u.origin === page origin and pathname starts with /cdn-cgi/.
+2. Text matching ^(Loading|Refused to load) the script '<url>' (because it )?violates the following Content Security Policy directive -> decided only by the blocked <url> under rule 1.
+3. Otherwise entry.url plus every stack frame url must be present (>=1) and all satisfy rule 1. Text-only, empty frame url, any app/third-party frame -> not matched -> counted.
+4. Sanitization before storage and classification: URLs reduced to origin+path (query/hash dropped); token/password/passwd/secret/cookie/session/authorization/api_key =value and Bearer xxx redacted; text cut to 500 chars; max 20 frames.
+5. Ignored entry = {type:'ignored_error',viewport,event,source,text,url,stack_urls,page_origin,reason:'CLOUDFLARE_ORIGIN_USER_DECISION_20261013'}; stored in browser.json (per viewport) and browser-results.json (report), both hashed downstream. Downstream re-classifies every ignored entry; a forged or wrong-reason entry fails the gate.
+
+TESTS
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 364, pass 363, fail 0, cancelled 0, skipped 1 (pre-existing skip; baseline was 357/356/0/1, +7 new).
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 registered=24 violations=0 (pre-commit hook staged mode also PASS).
+- Positive: beacon CSP text (Loading... and Refused to load... forms, with ?token query), challenges.cloudflare.com URL, same-origin /cdn-cgi/ URL, exception with Cloudflare-only stack; ignored entries pass live acceptance and generator and remain in browser.json.
+- Negative: app error (Log + console.error with app frame), third-party host, static.cloudflareinsights.com.evil.example (URL and CSP text), http scheme, :8443 port, other-origin /cdn-cgi/, text-only mention, console.error text with Cloudflare URL but no frames, Cloudflare url with an app frame in stack, forged ignored entry (report and viewport), wrong reason, mixed ignored + real error (live acceptance and generator) -> all fail.
+- Sanitization: query token, session=, Bearer value absent from stored text; url reduced to origin+path.
+
+NOT DONE / LIMITS
+- No live run: classifier not yet exercised against a real play.g8land.com CDP capture (no live login per rules). Exact Chrome text for the beacon CSP message was taken from the task statement and the documented Chrome forms; if real text differs, the entry stays counted (fails closed).
+- page_origin in each ignored entry is self-recorded by the runner; downstream verifies it is a string and re-classifies with it, it is not cross-checked against the identity origin.
+- CONTROL_LOG / Linear comment not written by this run (task file scoped START/DONE to %TEMP%).
+PRODUCTION_TOUCHED=NO. No merge, no force push, no rebase, no config.toml, no game data.
+Active branches opened by this run: 1 (fix/G8L-169-cloudflare-console-ignore). Project-wide active branch count: not inventoried.
+Unpushed: none.
+
 ## G8L-169 f23 PHASE 1 DONE
 RESULT=BLOCKED
 TIME=2026-10-13T14:19:43.728849+08:00; timezone=Asia/Taipei
