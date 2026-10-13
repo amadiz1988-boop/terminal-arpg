@@ -1,3 +1,45 @@
+## 2026-10-13 18:44:35 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60b BLOCKED
+
+## gb-hp60b BLOCKED
+RESULT=BLOCKED at STAGE4 (browser). No production write. STAGE5/STAGE6 NOT_RUN.
+TIME=2026-10-13T10:44:03+00:00 (Asia/Taipei)
+CARDS=G8L-169 (HP60), G8L-179 (tool, main f8f6b115)
+model=opus-5.5 effort=medium via Claude Code CLI
+
+### Stage table (Asia/Taipei)
+| stage | start | end | ms | result |
+|---|---|---|---:|---|
+| S1 rehearsal (gb-hp60) | 18:30:36.590 | 18:30:46.985 | 10382 | PASS 19/19, real_diff TOOLING_ONLY |
+| S2 preflight try1 hp60-deploy (gb-hp60) | 18:31:56.036 | 18:33:26.956 | 90906 | FAIL bundle.verify V2_TOOLING_CONTINUATION_RETAINED_TOOLING (EOL bytes) |
+| S2 preflight rerun f22 worktree (gb-hp60) | 18:34:57.225 | 18:36:30.076 | 92822 | PASS 16/16; acceptance/finalize entry gate PASS, continuation 81eb82f7->f8f6b115 44 paths |
+| S3 synthetic (gb-hp60) | 18:37:25.261 | ~18:37:45 | ~20000 | PASS help/matrix/start-farm/stop-farm; supply-return NOT_TESTABLE_SYNTHETIC |
+| R1 resume readback (gb-hp60b) | 18:41:53 | 18:41:53 | <1000 | PASS unchanged |
+| S3 rerun | - | - | - | SKIPPED (age <30 min) |
+| S4 browser try1 | 18:42:52.148 | 18:42:52.323 | 175 | BLOCKED KRM_PLAYER_BROWSER_FRESH_OUTPUT (my 8.3 short TEMP path; harness error, no browser launched) |
+| S4 browser try2 | 18:42:58.479 | 18:43:12.943 | 14463 | FAIL desktop: login PASS, select PASS, a-gacha PAGE_EVALUATION_FAILED (/api/gacha HTTP 404) |
+| S5 acceptance/finalize/lease/drift | - | - | - | NOT_RUN |
+| S6 Web 6b189292 WEB_ONLY | - | - | - | NOT_RUN |
+Total measured stage time ~229 s; wall 18:30:14 -> 2026-10-13T10:44:03+00:00 incl. gb-hp60 kill gap. 39-minute comparison: NOT COMPARABLE (chain incomplete).
+KRM_TIMING files: %TEMP%\gb-hp60-ev\rehearsal-timing, preflight-timing, preflight2-timing. Browser timing: %TEMP%\gb-hp60b-ev\browser-timing.json.
+
+### Failure causes (all known)
+1. FACT: krm-test-player-browser only accepts scenario checks exactly a-gacha..g-health (WEB_CHECKS, krm-player-browser-evidence.mjs:6). The only scenario, ops/ro-stack/plans/G8L-171-web-browser-scenario.json, targets Web 6b189292: poc/gacha-v1/live.html exists in 6b189292 and is absent in 74290a56 (git ls-tree). HP60 transaction serves web 74290a56, so /api/gacha returns 404 and a-gacha fails. There is no HP60 browser scenario.
+2. FACT: the mandatory HP60 supply round-trip cannot be produced by the sanctioned tools: browser schema has no supply check id, waits <=10 s, asserts <=30 s, 480 s total; synthetic supply-return NOT_TESTABLE_SYNTHETIC (no CR1/CR2 player credentials, f23e; TEST_PLAYER 150105 SUPPLY_PRECONDITION_NOT_ACTIVE, f23b).
+3. Consequence: the acceptance generator cannot be given real hp60-supply-round-trip evidence, so v2-acceptance/v2-finalize/lease release/drift close were not attempted. Rollback/abort not needed (tool did not require it; production still APPLIED healthy).
+4. S6 Web inputs ($webReleaseFile/$webSourceRoot/$webTestsFile/$webAcceptanceFile/$webTx per G8L-169 doc) were not located or verified; NOT_RUN.
+Decision needed (control/user): an HP60 browser scenario (or a sanctioned schema extension) and a legal supply round-trip fixture (CR credentials or a TEST_PLAYER supply precondition) before S4 can pass.
+
+### Tool root explanation
+S2/S3/S4 tool root = worktree C:/Users/Administrator/.codex/worktrees/fix-G8L-162-krm-native-successor-binding, branch chore/G8L-166-hp60-native-web-release. Reflog: 18:34:40 plain "merge f8f6b115: Fast-forward" from fcfa60c1; porcelain 0 entries now (clean), remote branch = f8f6b115. hp60-deploy failed bundle.verify because its working-tree bytes of retained tooling (e.g. native-runtime-adapter.ps1, krm-release-identity.mjs, dashboard-caller-job.ps1) differ in EOL from the sealed bundle hashes; the f22 worktree checkout matches them. gb-hp60 also moved 4 untracked .githooks files (post-checkout/post-commit/post-merge/pre-push) out of hp60-deploy into %TEMP%\gb-hp60-ev\moved-untracked-githooks (not restored).
+
+### Final production state (read-only readback 2026-10-13T10:44:03+00:00)
+journal APPLIED rev12; lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE fence 41; state fence 41, drift OPEN KRM_SUCCESSOR_PENDING; current_deploy_id PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012; pending PC10_G8L162_HP60_NATIVE_FORWARD_20261012; effective Native = HP60 transaction native 208b9d6a APPLIED (not finalized), Web 74290a56 per transaction identity. Dashboard 127.0.0.1:8788/api/health 200 {"ok":true}; play.g8land.com / 200.
+
+### Player-facing results
+desktop 1440x1000: login PASS, character select PASS, a-gacha FAIL (404); remaining checks and perf NOT_RUN. mobile 390x844: NOT_RUN (runner stops after first viewport error). CR desktop/mobile: NOT_TESTED. API p50/p95, FPS, long tasks, memory: NOT_MEASURED. Console: 1 site error (/api/gacha 404, counted), 1 ignored Cloudflare beacon CSP. Browser cleanup PASS (browser/listener/profile removed). productionTouched = TEST_PLAYER login only.
+Evidence: %TEMP%\gb-hp60b-ev (browser.stdout.json, browser-out/, readback-final.json).
+Not written: CONTROL_LOG, Linear (per instructions). Branches/pushes this run: none.
+
 ## 2026-10-13 18:41:34 +08:00 | CLAUDE DONE sync | G8L-172 gb-serena
 
 DONE gb-serena  card G8L-172  finished 2026-10-13T18:33:00+08:00
