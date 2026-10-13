@@ -21,7 +21,7 @@ function prepare({rows,paths=[],privatePayload=new Map(),gitPayload=new Map()}){
       ref:'refs/heads/main',mode:'fixture',schema:'fixture'},transactionId:'SOURCE_TEST',owner:'SOURCE_TEST',
     releaseData:{private_assets:{manifest_sha256:'fixture',package_sha256:'fixture'},changes:[]}};
   const check=(ok,code)=>{if(!ok)throw Error(code);};
-  const b={baseline:rows,release:{native_sha:'b'.repeat(40),asset_sha:'c'.repeat(40)},
+  const b={baseline:rows,release:{web_sha:'d'.repeat(40),native_sha:'b'.repeat(40),asset_sha:'c'.repeat(40)},
     product:{transaction_id:'PREDECESSOR',fence:1},current_fence:1,state_sha256:'state'};
   const run=vm.runInNewContext('async c=>{'+source.slice(start,end)+'}',{
     Buffer,path,check,digest,STATE:'state.json',at:path.join,exists:()=>false,outside:(_,p)=>p,
@@ -38,6 +38,15 @@ function prepare({rows,paths=[],privatePayload=new Map(),gitPayload=new Map()}){
   return {run:()=>run(c),root,stage,productionReads,writes,gitReads};
 }
 const row=(p,source_class='GIT_SOURCE')=>({path:p,source_class,sha256:digest(Buffer.from('production bytes'))});
+
+test('normal complete prepare includes unchanged predecessor files alongside changed files',async()=>{
+  const inherited=Buffer.from('production bytes'),changed=Buffer.from('changed Git bytes');
+  const f=prepare({rows:[row('unchanged.js'),row('app.js')],paths:['app.js'],
+    gitPayload:new Map([['unchanged.js',inherited],['app.js',changed]])});
+  assert.equal((await f.run()).result,'PREPARED_NOT_ADMITTED');
+  assert.deepEqual(f.productionReads,[]);
+  assert.deepEqual(f.writes.get(path.join(f.stage,'unchanged.js')),inherited);
+});
 
 for(const sourceClass of ['GIT_SOURCE','PRIVATE_ASSET_RELEASE']){
   test('prepare rejects inherited '+sourceClass+' without reading matching Production bytes',async()=>{
