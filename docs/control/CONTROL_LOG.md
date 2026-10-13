@@ -1,3 +1,14 @@
+## 2026-10-13 08:02:38 +08:00 | DONE | G8L-169 f14 正式部署 BLOCK，停在 PR #28
+
+- 任務：G8L-169，model=opus-5.5 effort=medium（Claude Code）。DONE 只代表本輪停止交件，正式部署未完成；卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。HEAD=origin 分支=b2ec969f6af09a9660792d9d34f58a8618e62add，相對 origin/main 256d8070 ahead1/behind0，不需 merge；工作樹 clean，本輪沒有新的產品 commit/push。START 紀錄 commit 29bb5fd062df313656acf0f2cbfed136480bbba4 已推送 origin/control-log。
+- BLOCK 原因：f13 的 producer 修正（krm-hp60-producer.mjs 保留已套用 skill516 設定、測試、debug registry、runbook、f14 capacity plan）已在 b2ec969f，PR #28 open/未合併。main256 工具在 f13 真實 archivePlanOnly 返回「Error: BASELINE:KRM_SKILL516_CONTRACT」exit1（caller 11965.5053ms，證據 .local/g8l169-f13/archive-plan.stderr.log）。正式鏈只能用 main 工具，PR head 工具禁止用於正式鏈，因此 produce 到 finalize 與 Web 全部 NOT_RUN。
+- PR #28 驗證：node --test producer/binding/build 三檔，配合 KRM_HP60_INPUT hash-bound seed 85/85 PASS、0 fail、0 skip；未帶 seed 時 84 pass/1 skip。本輪沒有修改工具。
+- 正式機唯讀讀回：production-deployment-state drift=OPEN、lease=ACTIVE、drift_reason=KRM_SUCCESSOR_PENDING、pending=PC10_NATIVE_E783_WEB742_RECOVERY_20261012、fence=40、current_deploy_id=PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012；前代 journal APPLIED rev12；successor PC10_G8L162_HP60_NATIVE_FORWARD_20261012 目錄不存在。Production 寫入 0，沒有 restart、rollback 或手改 state/lease/journal/receipt。
+- 驗收／效能：Native 208b9d6a 與 Web 6b189292 均未部署；health、TEST_PLAYER desktop/mobile、補給往返、API p50/p95、FPS、long task、記憶體全部 NOT_RUN/NOT_MEASURED。總耗時與舊 39 分鐘無法比較。
+- 下一步：由中控審查並合併 PR #28 後，另派正式續作（使用 f14 capacity plan，輸出 .local/g8l169-f14/producer，目前尚未建立）。沒有需要人類決定的遊戲內容事項。
+- Linear：本 session 無 Linear 工具，START 與本段全文寫入 %TEMP%\gb-f14-r.txt，由中控貼至 G8L-169。
+
 ## 2026-10-13 08:01:56 +08:00 | START | G8L-169 f14 正式部署
 
 - 任務：G8L-169，model=opus-5.5 effort=medium（Claude Code），中控授權純修 bug 正式部署；卡片維持 In Progress。
