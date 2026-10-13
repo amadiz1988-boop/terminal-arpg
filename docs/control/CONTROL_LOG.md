@@ -1,3 +1,61 @@
+## G8L-169 f23 PHASE 1 DONE
+RESULT=BLOCKED
+TIME=2026-10-13T14:19:43.728849+08:00; timezone=Asia/Taipei
+model=gpt-6.1-sol effort=ultra normal speed; model/effort 已核對本 session 最新 turn_context；速度依使用者指定，未變更設定。
+Linear=G8L-169; team=G8land; NON_BROWSER=YES
+LAST_GOOD=f22 Native apply APPLIED/revision12/fence41，health PASS 為 f22 既有證據，本輪未重跑 health。
+CURRENT=前檢 PASS；runner help PASS；dry-run matrix PASS；supply-return BLOCKED；stop-farm NOT_RUN。
+FIRST_BROKEN_TRANSITION=HTTP -> Controller
+SCENARIO_RESULT=supply-return BLOCKED exit=2; precondition=mode=PERSISTENT_IDLE; reason=PRECONDITION_NOT_AUTO_FARM; action=not dispatched
+TRACE_ID=scenario-supply-return-7032246e-8c55-477f-98fd-a806bcb90f63
+FAIL_LAYER=API; FAIL_ERROR_CODE=INVALID_PRECONDITION
+ROOT_CAUSE=runner 觀察到 PERSISTENT_IDLE，未符合 supply-return 要求的 AUTO_FARM 前置条件。角色為何 idle 與 gameplay 缺陷【資料不足，無法確認】。
+MINIMAL_FIX=無；遵守首個 BLOCKED 停止與禁止 tooling fix。
+SCENARIO_STOP_FARM=NOT_RUN；因 supply-return 首次 exit2 停止。
+STEP2=獨立 login/session/state/map/position/events 診斷 CLI NOT_SUPPORTED；指定兩文件的 companions 只提供 source/tests，未另造 HTTP 工具。
+AUTH_STATE=已使用 f22 credential、--username、--char 150105、--origin http://127.0.0.1:8788，canonical /api/account；runner 已越過 login 分支並讀取 /api/state。
+IDENTITY=指定 TEST_PLAYER account2000163/char150105；本輪獨立 /api/session accountId 證據 NOT_PRODUCED，blockedResult 未輸出 state map/position/liveStatus。
+MAP_POSITION_LIVESTATUS=NOT_EXPORTED_BY_BLOCKED_RUNNER；EVENTS=NOT_REACHED。
+TRACE_PROPAGATION_GAP=PRESENT；原始 trace 的 BROWSER/INVOCATION 是 synthetic 既有標籤，本輪未執行 Browser。
+PRODUCTION_AFTER=journal APPLIED revision=12 fence=41; lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE; drift=OPEN
+CURRENT_DEPLOY_ID=PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012
+PENDING_TRANSACTION=PC10_G8L162_HP60_NATIVE_FORWARD_20261012
+PRODUCTION_METADATA=journal/lease/state/pending 四份 SHA256 與前檢一致；仍為 APPLIED_AWAITING_ACCEPTANCE，未 finalize。
+PRODUCTION_TOUCHED=canonical player login/session 與 state 讀取；gameplay command 未派送；部署、state/lease/journal/receipt、DB/config/game data 未手改。
+BROWSER_FINAL_ACCEPTANCE=NOT_RUN（本輪明文禁止）；PRODUCTION_PASS=NOT_PROVEN；READY / DONE=NO。
+BRANCH=chore/G8L-166-hp60-native-web-release HEAD81eb82f796553b09fc5328ac85eccdc4a7991f50，產品 source clean，本輪未提交/推送產品分支。
+CONTROL_LOG_START=e97eea6a4ad671216e7bbce2afc8433bd7af81bc，正常 push 與遠端 SHA 核對 PASS；首次非 fast-forward 拒絕已用一般 merge 解決，保留雙方紀錄。
+CONTROL_LOG_DONE=本筆提交/推送尚未執行；完成後 SHA 與同步結果於 gb-f23-r.txt 及對話回報。
+LINEAR_SYNC=依使用者指定由中控處理，本輪未留言或改卡。
+ACTIVE_BRANCH_COUNT=未確認；本輪未建立新分支或 worktree。
+UNPUSHED=.local/g8l169-f23 證據與 %TEMP% 輸出，屬本機驗收 artifact 不提交 Git；產品改動=無。
+REVIEW_DISPOSITION=RETURN_TO_USER（回交中控），理由為本輪明文要求首個阻擋停止，後續決定合法測試起點。
+NEXT=中控處理 AUTO_FARM 合法前置條件與後續派工；本輪未自行 start-farm、製造低補給條件或改寫狀態。
+SOURCES=docs/player-scenario-harness.md；docs/player-action-trace-foundation.md；runner 原始輸出；precheck.json；production-after.json。
+
+| 步驟 | 開始 Asia/Taipei | 結束 Asia/Taipei | ms | 結果 |
+| --- | --- | --- | ---: | --- |
+| setup-start | 2026-10-13T14:12:20.3827110+08:00 | 2026-10-13T14:12:20.3933783+08:00 | 36.738 | PASS |
+| control-log-start-stage | 2026-10-13T14:13:01.0542241+08:00 | 2026-10-13T14:13:02.2117253+08:00 | 1152.355 | PASS |
+| 0-precheck | 2026-10-13T14:13:55.5799044+08:00 | 2026-10-13T14:13:55.8215851+08:00 | 236.674 | PASS |
+| control-log-start-integrate | 2026-10-13T14:14:35.3634399+08:00 | 2026-10-13T14:14:37.2985574+08:00 | 1929.653 | PASS |
+| control-log-start-publish | 2026-10-13T14:15:26.8017296+08:00 | 2026-10-13T14:15:31.8870124+08:00 | 5079.307 | PASS |
+| 1-help | 2026-10-13T14:15:39.125917+08:00 | 2026-10-13T14:15:39.191585+08:00 | 66.014 | PASS |
+| 1-matrix | 2026-10-13T14:15:55.860721+08:00 | 2026-10-13T14:15:56.073958+08:00 | 212.903 | PASS |
+| 2-read-only-capability | 2026-10-13T14:15:56.6358308+08:00 | 2026-10-13T14:15:56.6768487+08:00 | 36.024 | N/A |
+| 3-supply-return | 2026-10-13T14:16:05.294634+08:00 | 2026-10-13T14:16:06.196989+08:00 | 903.159 | BLOCKED |
+| production-after | 2026-10-13T14:16:50.4857015+08:00 | 2026-10-13T14:16:50.5977082+08:00 | 108.840 | RECORDED |
+| 3-stop-farm | 未執行 | 未執行 | NOT_MEASURED | NOT_RUN |
+| control-log-done-pull | 2026-10-13T14:17:32.4640283+08:00 | 2026-10-13T14:17:33.8175477+08:00 | 1348.748 | PASS |
+| closure-debug-report-check | 2026-10-13T14:19:43.729857+08:00 | 2026-10-13T14:19:43.767459+08:00 | 37.820 | BLOCKED（checker 缺檔） |
+
+
+FILES_ROOT=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding\.local\g8l169-f23
+FILES_TEMP=C:\Users\ADMINI~1\AppData\Local\Temp\gb-f23-start.txt; C:\Users\ADMINI~1\AppData\Local\Temp\gb-f23-done.txt; C:\Users\ADMINI~1\AppData\Local\Temp\gb-f23-r.txt
+FILES=timing.jsonl；precheck.json；production-after.json；1-help.stdout.log/stderr.log/result.json；1-matrix.stdout.log/stderr.log/result.json；2-read-only-capability.json；3-supply-return.stdout.log/stderr.log/result.json；3-stop-farm.result.json；session-model-evidence.json；control-log-start.json；start.txt；done.txt；run-step.py；write-report.py；debug-report.txt；debug-tool-check.stdout.log/stderr.log；files.json；control-log-done.json。
+
+DEBUG_TOOL_CHECK=BLOCKED；本 checkout 缺少 documented checker，命令 exit=1；原始 stdout/stderr 已保存。
+
 ## G8L-169 f23 PHASE 1 START
 TIME=2026-10-13T14:12:20.3827110+08:00; timezone=Asia/Taipei
 model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO（使用者指定；實際 session 設定獨立核對=UNKNOWN，未變更設定）
