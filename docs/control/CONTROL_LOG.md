@@ -1,3 +1,17 @@
+## 2026-10-13 23:08 +08:00 G8L-184 CORRECTION（更正 23:01:37 START 亂碼紀錄）
+
+Linear = G8L-184
+更正對象 = 23:01:37 G8L-184 START（control-log 93b4a1e4）。該筆以非 UTF-8 寫入，中文全成「?」；依規則不改舊紀錄，本筆以 UTF-8 補寫其內容。原句逐字無法還原，以下依該筆可讀欄位、本次 launch.ps1 命令列與派工指示重寫。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default（Fast 關閉，使用者 22:58 指示）；依 launch.ps1 命令列。第一次啟動 2026-10-13 21:43；本次重啟 2026-10-13 23:01:37 +08:00（22:58 Fast 開啟的一輪已由中控停止）。
+分支 = test/G8L-184-test-tooling-v1；起點 SHA = 7c953e1a22dea2112713dff2b302c5ae1862f64e（已推送，遠端核對 SUCCESS）。
+本輪工作 = 接續 22:55 BLOCKED：把 production 寫入安全檢查（isolation、beforeProductionWrite、finalize／lease、逐筆 CONTROL_LOG callback）接進 CLI；經租用建立測試標記 CR1／CR2 帳號與角色；擴大常用動作涵蓋；量 after 耗時；完成 PR_BODY（Refs G8L-184）、FINAL 與 DONE。
+路徑 = scripts/test-tooling.mjs、scripts/lib/test-tooling/、tests/test-tooling-*、docs/testing/TEST_TOOL_MANUAL.md；debug-tool-registry.json 只保留既有兩筆 G8L-184 條目，不再改動。
+Production = ADDENDUM 1／3 授權範圍內；每筆寫入前查 finalize／lease，先推 CONTROL_LOG 再寫；finalize 進行中跳過稍後重試。紀錄當下 production 寫入 0。
+測試 = 起點 npm test 161 PASS；本輪先 source／mock，production 寫入依上列條件。
+部署 = 不執行；runtime 重啟 0；第二套 runtime 0。
+Linear 同步 = 23:01 原文已由中控逐字貼上（含亂碼）；本更正推送後同文貼 Linear。
+本筆日誌 SHA／推送 = 寫入時尚未提交。
+
 ## 2026-10-13T23:03:37.1137762+08:00 G8L-171 START registry 修正與既定部署鏈
 
 Linear = G8L-171；後續效能整合對應 G8L-183。
