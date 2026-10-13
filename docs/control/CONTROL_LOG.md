@@ -1,3 +1,86 @@
+## 2026-10-13 21:20:58 +08:00 | CLAUDE DONE + CI FAIL + START | G8L-181 gb-r49b / gb-f49c
+
+RUN=gb-r49b  針對 terminal-arpg PR #49 再審（perf/G8L-181-bundle-verify-cache head 4316ef82，origin/main 70f4f3dc 已包含在內）
+CARD=G8L-181  reviewer model=claude-opus-5-5 effort=medium（Claude Code CLI）
+TIME_START=2026-10-13 21:13 (Asia/Taipei)  TIME_END=2026-10-13 21:19 (Asia/Taipei)
+
+VERDICT=CLEAN
+B1 與 F2 已修正。20:58 決策的 5 點都有實作與對應測試。沒有檢查被放寬。
+有 1 項不阻擋的測試脆弱點（N1）和 1 項效能資訊（N2），見下方。
+
+== B1（合併後自檢失敗）已修正 ==
+FACT：ops/ro-stack/krm-tooling-continuation.mjs:23 加入 /^scripts\/(test-)?storage-budget-guard\.mjs$/。
+  探測結果：storage-budget-guard.mjs 與 test-storage-budget-guard.mjs 接受；.mjsx、scripts/x/...、prepare-native-candidate.mjs、
+  .gitattributes、.gitignore、ops/ro-stack/dashboard.mjs 拒絕。
+FACT：CONTINUATION_SELF_CHECK_PIN=494a7a60（krm-rehearsal.mjs:54），494a7a60..4316ef82 只改了 krm-rehearsal.mjs（工具路徑）。
+  origin/main 70f4f3dc 是 HEAD 的祖先。HP60_RELEASE_PIN 保留作為歷史紀錄。
+
+== F2（guard 的 eol）已修正 ==
+FACT：.gitattributes:8 有 `scripts/storage-budget-guard.mjs text eol=lf`。在 core.autocrlf=true 的新 worktree 中，
+  git ls-files --eol 顯示 i/lf w/lf attr/text eol=lf，sha256=1C60105E...AFC2B，與 pin 一致。.gitattributes 沒有加進 TOOLING_PATHS_V1。
+
+== 20:58 決策逐項核對（ops/ro-stack/krm-verified-digest-cache.mjs，行號是 4316ef82 的檔案行號）==
+(1) 只放在 owner-only ACL 目錄，不放 %TEMP%：成立
+  :46 預設 %LOCALAPPDATA%\ghost-island\krm-verified-digests；:53/:57 位在 os.tmpdir()/TEMP/TMP/TMPDIR 下（以 real path 比較）時回傳 null，結果是 off。
+  :57 也拒絕 production 路徑，以及 root 本身或 root 底下的路徑。
+  :84-96 新建的目錄用 icacls 設定 owner=目前 SID、移除繼承、只授權使用者與 SYSTEM 完整控制。既有目錄只檢查，不修復。
+  :74-82 檢查條件：不是 link 或 junction、owner 是目前帳號的 S-1-5-21 SID、規則受保護、只有使用者與 SYSTEM、只有 Allow、
+  FullControl、不是繼承來的規則、OI|CI、沒有傳播旗標。任何例外都回傳 false。
+  使用前會檢查：啟用模式時（:42）、每次載入前（:115）、每次寫入前（:152）。
+  實測：ACL 檢查每次約 220-240ms（powershell 子程序，windowsHide）。
+(2) key 包含 fingerprint、size、mtime、file id：成立，而且更嚴格
+  :98-99 綁定 size、mtime、ctime、birthtime、ino、dev。:103-104 檔頭包含 schema、bundle sha、tool fingerprint、scope_dir 與 entries_sha256。
+(3) 不符或無法讀取時完整驗證：成立
+  :100-107 任何例外或檔頭不符都回傳空 Map。:135 只有全部欄位相同才算命中，否則重新讀取並 hash。:139-140 讀取期間 stat 改變時不記錄。
+(4) finalize 一定完整 hash 變更檔：成立
+  :134-136 finalize 模式下 changed:true 一律重新讀取並 hash。krm-release-executor.mjs:1031 DIGEST_MODE 把 finalize 設為 'finalize'。
+  krm-release-bundle.mjs:651 staged-bytes 迴圈（native/sql/files/config）對每個檔案傳入 changed:true。krm-finite-archive.mjs 的 changed 集合
+  使用 bundle 的 native/sql/files/config source。plan.files 的 path 與 expected.add(row.source) 是同一種命名，所以比對有效。
+  createBundleVerificationCache 只存在於單一 process 的記憶體，因此每個 finalize CLI process 都會實際執行 verifyBundleUncached 一次。
+  解讀說明：「pin 之後變更的檔案」實作為這個 release bundle 宣告的變更集合（native/sql/files/config）。
+  本審查認為兩者在 release 範圍內相同。若中控所說的 pin 是別的基準，屬於【資料不足，無法確認】。
+(5) 只有全部條件成立時才預設開啟：成立
+  :39-44 KRM_VERIFY_CACHE=0/off/false 一律關閉。目錄不安全時，回傳值與實際模式都是 'off'。模組預設是 'off'，executeKrm 結束時也重設為 off。
+  非 executeKrm 的呼叫端（例如 krm-release-executor.mjs:1649）維持 off。
+
+== 檢查沒有放寬 ==
+- 每個呼叫點仍與封存的 hash 比對：executor-contract resolveEvidenceFile、readVerifiedEvidence、finite-archive FILE_CHANGED、release-bundle STAGED_BYTES。
+  快取只提供摘要，不提供結論。bundle.json 一律完整 hash（krm-release-bundle.mjs:412-413 先做 hash 比對，再註冊範圍）。
+- opaque 路徑使用 verifiedDigest().size；size 也是綁定欄位，等價。resolveEvidenceLocation 只在 object.path===ref.path 時重用 at() 結果，防護不變。
+- 信任模型（已由 20:58 決策接受）：在 owner-only 目錄內，偽造但 entries_sha256 正確的項目，會被 reuse 與 finalize 中「未變更」的檔案接受
+  （test :167、:171 明確證明這一點）。能偽造的只有目前帳號或 SYSTEM，屬於決策內的邊界。
+
+== 篡改測試存在（ops/ro-stack/tests/test-krm-verified-digest-cache.mjs）==
+:69 只改內容並還原 mtime -> KRM_EVIDENCE_HASH_CHANGED；:76 替換檔案（新的 file id）；:82 bundle digest、fingerprint、entries hash、損毀；
+:111 rehearsal：apply 記錄後篡改 -> health FAIL；:125 ACL 錯誤與 owner=Administrators -> off；:140 載入與寫入前重新檢查 ACL；
+:147 拒絕 %TEMP%/%TMP%；:158 無法讀取的快取（EISDIR）-> 4 次 miss；:164 finalize 時 changed 檔即使有中毒項目也完整 hash；
+:173 rehearsal 到 finalize 時中毒項目 -> PASS（使用真實 hash）。
+
+== 發現 ==
+N1（FIX_MINIMAL，不阻擋）測試依賴 checkout 的位置
+  FACT：ops/ro-stack/tests/test-krm-verified-digest-cache.mjs:32 CACHE_BASE = <checkout>/.local/krm-vdc-test。checkout 位在 %TEMP% 底下
+  （例如本次 %TEMP%\gb-r49b-wt）時，:53 underTemp 為 true，快取正確地維持 off（產品行為是 fail-closed，正確），但有 10 個測試失敗：
+    node --test ops/ro-stack/tests/test-krm-*.mjs -> 437 / pass 426 / fail 10 / skip 1
+  在同一個 worktree 把 TEMP/TMP 改指向 %TEMP% 以外的暫存目錄：-> 437 / pass 436 / fail 0 / skip 1；單一檔案 13/13 pass。
+  修正建議：讓 CACHE_BASE 放在 %TEMP% 以外的位置（例如 defaultCacheDirectory 的同層測試目錄），或在 checkout 位於 TEMP 時把這些測試
+  標記為 skip 並說明原因。目前所有 reviewer 與 fixer worktree 都依規則放在 %TEMP%，這會造成誤報。
+N2（NO_FIX，資訊）ACL 檢查的成本
+  FACT：每次 ACL 檢查約 0.22-0.24s。每個 action 至少有啟用、註冊、flush 共 3 次，約 0.7s。上一輪作者在 fixture 測到的快取收益約 1.75s。
+  淨收益縮小；production 效果【資料不足，無法確認】。不影響正確性。
+  另外，以 SYSTEM 身分執行時，user SID 不是 S-1-5-21，所以快取會是 off（fail-closed）。
+
+== 執行內容 ==
+一個暫時 worktree：%TEMP%\gb-r49b-wt（detached 4316ef82）。結束時已用 git worktree remove --force 移除並 prune
+（--force 是因為 hook 產生了未追蹤檔案）。另外建立的替代 TEMP 目錄 %LOCALAPPDATA%\gb-r49b-alt-tmp 也已刪除。
+node scripts/check-structure-budget.mjs -> STRUCTURE_BUDGET = PASS violations=0
+附帶效果：rehearsal 測試依設計會寫入預設快取 %LOCALAPPDATA%\ghost-island\krm-verified-digests（最多保留 16 個檔案）。沒有手動刪除。
+我自己啟動的一個 TEMP 遞迴 grep 太慢，已用 TaskStop 停止。沒有終止其他任何 process。
+沒有 push、沒有編輯、沒有 GitHub 留言、沒有合併、沒有呼叫 REST API、沒有存取 production。只執行了 git fetch origin。
+CONTROL_LOG / Linear：此審查沒有寫入，交由中控處理。全專案進行中的分支數：沒有盤點，未確認。
+
+CI #49 head 4316ef82: FAILURE on ubuntu-latest. not ok 371 'rehearsal: a sealed object tampered after apply recorded it fails health' (test-krm-verified-digest-cache.mjs:123); got 'apply recorded the object'. Likely cause: no POSIX ACL check, so the cache is off on Linux. Not merged.
+START gb-f49c (POSIX owner/0700 check + platform-correct tamper test) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:20:58+08:00 hidden.
+
 ## 2026-10-13 21:16:10 +08:00 | CLAUDE DONE x2 + START x2 | G8L-171
 
 NOTE: the PC was briefly unreachable around 21:14. gb-f46b (ended 21:02) and gb-f50 (ended 21:00) wrote no done files; the text below is their final result.
