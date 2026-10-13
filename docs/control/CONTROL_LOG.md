@@ -1,3 +1,14 @@
+## 2026-10-14T07:53:21.544+08:00 | G8L-171 | gb-gacha26 START / MERGE START
+
+- 工作：依 gb-gacha26-run/PROMPT.md 合併 PR #59，重新 pin 新 main 並正式部署轉蛋 Web；draw/redeem 維持 LOCKED。model=gpt-6.1-sol effort=ultra，來源 gb-gacha26-run/launch.ps1。使用者已明示預先授權本次 merge 與 Production deploy。
+- 已核來源：PR #59 OPEN、mergeable=true、head=a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309；main=f1171f76cf504e5515007b735c8ffe0f9115826d。Opus delta comment 6157637502 VERDICT=CLEAN，model=claude-opus-5-5 effort=medium，CONTROL_LOG 90875739；GitHub CI run38485099024 completed/success。
+- 範圍卡：證明保證；沿既有 complete Web/private-add producer、publisher、lease、apply、TEST_PLAYER 與 finalize；驗收為正式收據、專用測試、桌機手機 Browser 與體驗量測。遊戲內容、Native runtime、其他功能與正式玩家資料不納入本次變更；工具缺陷若需改碼，以 PR＋Opus READY 為停點。
+- 分支：fix/G8L-171-private-assets-policy 已推送 exact head；日誌 control-log 已同步 90875739，這筆日誌自身 commit/push/Linear 尚未執行。合併只走核准 GitHub 連接器，expected head 固定，禁止 direct push main。
+- 本輪 Git LFS hooksPath 已改到 C:/Users/Administrator/.codex/git-hooks/terminal-arpg，保留四個原 LFS hooks；本次使用的兩個 worktree 精確殘留已清除。scripts/__pycache__ 既有資料保留。全專案進行中分支數未確認。
+- 部署 NOT_RUN；Production writes=0。測試沿 exact head 綠色 CI 與 Opus 結果；LIVE_ACCEPTANCE NOT_RUN；首頁/API p50/p95/操作/long task/FPS NOT_MEASURED。
+- 下一步：這筆單檔日誌 commit、正常 push 與 Linear 同文核讀成功後，merge #59、核 main SHA、MERGE DONE；再 pin、一次完整唯讀 sweep、集中處理缺口、合法部署、專用工具後 Browser、finalize。五項非阻擋建議 NO_FIX 本批，最後建立一張 later tracking card。
+
+
 ## 2026-10-14 07:41:03 +08:00 G8L-171 PR59 增量審查 START（Claude Cli 管家）
 
 Linear = G8L-171
