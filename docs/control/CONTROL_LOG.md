@@ -1,3 +1,84 @@
+## 2026-10-13 21:16:10 +08:00 | CLAUDE DONE x2 + START x2 | G8L-171
+
+NOTE: the PC was briefly unreachable around 21:14. gb-f46b (ended 21:02) and gb-f50 (ended 21:00) wrote no done files; the text below is their final result.
+
+[saved by control from the run's final result; the run wrote no done file]
+The `/poc/` exclusion is now an exact allowlist of three files, pushed to PR #46's branch as `bc9e7720` (from `4ab691cd`). Two of the 427 KRM tests fail, and both already fail on the base commit.
+
+**What the live gacha page needs** (same at `6b189292` and the bullet-fix branch):
+- `dashboard/gacha-shell.mjs:12` sends the player to `/poc/gacha-v1/live.html`.
+- `live.html:7` loads `styles.css`.
+- `live.html:29` loads `app.js`.
+- `app.js` has no relative imports. Everything else it loads comes from URLs the dashboard serves (`app.js:8,10,17,83,257,284`: `/api/gacha/assets/鈥, `/ro/client/鈥, `/api/gacha`), not from `/poc/` files.
+- `styles.css` has no `url()` or `@import`.
+
+So no other `/poc/` asset is required. I only listed the staged asset copy (read-only): it holds `gods/` and `exchange/`, which are served through `/api/gacha/assets/`.
+
+**Change** (`ops/ro-stack/web-runtime-source-policy.mjs`):
+- `POC_RELEASE_ALLOWLIST` holds those three exact paths, with no globs. Every other `/poc/` file stays excluded, including `preview-server.mjs`, which contains 3 local paths.
+- If an allowlisted file contains a local path like `C:/`, `X:\` or `Users/`, the release build stops with `WEB_RUNTIME_POC_LOCAL_PATH`. All three files scan clean at both refs.
+- The F1 tooling boundary from `4ab691cd` is unchanged.
+- Run against the real file trees of both refs, the release includes exactly these three `/poc/` files.
+
+**Tests**
+- `test-krm-web-only-inputs.mjs`: 18/18 pass, with the four requested cases added. One existing test used `poc/gacha-v1/app.js` as its "excluded" example; since that file is now allowed, I switched it to `preview-server.mjs`.
+- All 26 KRM test files: 427 tests, 424 pass, 2 fail, 1 skipped. The failures are "HP60 pin..HEAD is a tooling-only continuation" in `test-krm-tooling-continuation.mjs` and the HP60 rehearsal in `test-krm-rehearsal.mjs`. Both report head `4ab691cd` and object to files committed before this run (`.gitignore`, the G8L-169 plan JSON, the policy file, `storage-budget-guard`). I left them alone as out of scope.
+- `check-structure-budget`: pass, 0 violations.
+- `tests/local-ingest-exclusion.test.ts` was not run because the worktree has no `node_modules` (no vitest).
+
+**Reporting (per AGENTS.md)**
+- Linear task: G8L-171.
+- Branches: only `fix/G8L-171-web-release-import-closure`, pushed normally with hooks running.
+- Worktree `gb-f46b` and its temporary local branch `gb-f46b-work` are removed; that branch was never pushed.
+- Nothing is left unpushed.
+- I did not count active branches across the project.
+- No PR, GitHub post, merge, production access or asset changes.
+- I did not write the `CONTROL_LOG` entry or the Linear comment that AGENTS.md calls for, because the task said to post nothing.
+
+The done file is at `%TEMP%\gb-f46-done.txt`, finished 2026-10-13 about 21:0x +08:00.
+
+[saved by control from the run's final result; the run wrote no done file]
+F1 is fixed and pushed. With the staged root set, the runner passes every applicable check on the latest candidate, in both viewports.
+
+**Fix (F1):** branch `feat/G8L-171-source-browser-runner` moved from 0505e9b9 to **71ef7e6e** with a normal push. PR #50 is not merged.
+- **81a4ad33** is a normal merge of origin/main (80e7caed) with no conflicts.
+- **71ef7e6e** makes the runner use the candidate SHA's own `gacha-media.mjs` and asset record for `/api/gacha/assets/*` when `GACHA_PRIVATE_ASSET_ROOT` is set. Every response is size- and SHA-256-checked, the root is only read, and each response is recorded in the output as `gacha_media`. The route follows the Dashboard's order: GET/HEAD only, login required, error status or 503. Without the variable it still returns 204.
+- I added one test. It checks a 401 before login, 200 with the exact bytes, HEAD, 405 for POST, 404 for an unknown file, 503 when the file has changed, 204 when the root is unset, and that a Production path is rejected.
+
+**Tests:**
+- Runner tests: 6/6 pass.
+- All KRM tests: 454 total, 451 pass, 1 skipped, 2 fail. The two failures are the same HP60 "tooling-only continuation" tests the review reported at 0505e9b9. I did not re-run them on main myself.
+
+**Candidate run** on origin/web/G8L-171-6b189292-bullet-fix. Its latest head is now **a0ecedb6**, which has moved on from bcc89df5. The run took 20:59:25鈥?0:59:40 Taipei time, exited 0 and reported pass=true.
+
+| Viewport | login | select | a-gacha | b-refresh | d-window | f-hunt | g-health |
+|---|---|---|---|---|---|---|---|
+| 1440 | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+| 390 | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+
+- There were no console errors and no blocked external requests, and the browser, listener and profile were all cleaned up.
+- The 28 gacha media requests all succeeded (20 脳 200, 8 脳 206 for video ranges); none fell back to 204.
+- `deriveBrowserGates` accepts the result for a0ecedb6 on both desktop and mobile.
+- In the gacha screenshot the media loads and draw stays locked: the pull buttons are disabled and the page shows 銆岃綁铔嬮枊鏀炬簴鍌欎腑銆?
+- **Scenario file mismatch:** I ran the runner branch's scenario file (cf84ac07鈥?, which was the pinned hash given. The candidate's own copy of that file has a different hash (34062c63鈥?. I didn't look into the difference, so control should confirm cf84ac07 is the intended pin.
+
+**F2 (not decided, no code change):** c-potions and e-manifest are still listed only as not applicable and left out of the results. A source-mode PASS therefore covers 5 of the 7 plan checks. This stays with control: either the live TEST_PLAYER run covers those two, or the gate must require them.
+
+**Housekeeping:**
+- The gb-f50 worktree was created and then removed.
+- Production was not touched.
+- No PR was opened and nothing was posted to GitHub.
+- CONTROL_LOG and Linear were not written by this run.
+- How many branches are active across the project was not checked.
+- The tool reported the done file as "updated", so a file with that name may already have existed and been overwritten.
+
+Files are in %TEMP%:
+- gb-f46-done.txt
+- gb-f50-ev\run1\browser-results.json
+- gb-f50-ev\krm-tests.txt
+
+START gb-f46c (#46 R1 positive closure bound + merge main), gb-f50b (#50 F2 explicit required_live + merge main). model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:16:10+08:00 hidden.
+
 ## 2026-10-13 21:13:39 +08:00 | CLAUDE DONE + START | G8L-181 gb-f49b / gb-r49b
 
 RUN=gb-f49b  CARD=G8L-181  model=claude-opus-5-5 (Claude Code CLI)
