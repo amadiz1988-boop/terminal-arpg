@@ -72,7 +72,10 @@ export function validateScenario(scenario = {}) {
 // Every write is parameterized, rechecks admission, and is preceded by the caller's durable audit.
 export function sqlFixtureAdapter(db, options = {}) {
   const { execute = false, password, isolatedDatabase, production = false, productionRoot,
-    beforeProductionWrite, verifyProductionIsolation } = options;
+    beforeProductionWrite, verifyProductionIsolation, onWrite } = options;
+  let identity = {};
+  const setIdentity = row => { identity = { accountId: row.accountId, charId: row.charId,
+    username: row.username, characterName: row.characterName }; };
   const query = async (sql, values = []) => (await db.execute(sql, values))[0];
   async function admission() {
     if (!execute) throw new Error('DRY_RUN_WRITE_REJECTED');
@@ -88,12 +91,15 @@ export function sqlFixtureAdapter(db, options = {}) {
     await admission();
     if (production) {
       if (!beforeProductionWrite) throw new Error('CONTROL_LOG_PRODWRITE_REQUIRED');
-      await beforeProductionWrite({ statement: sql, target: 'TEST_ONLY', valuesOmitted: true });
+      await beforeProductionWrite({ statement: sql, target: 'TEST_ONLY', identity, valuesOmitted: true });
       await productionWriteGate(productionRoot); // gate again after logging/network latency
     }
-    return query(sql, values);
+    const result = await query(sql, values);
+    if (production) onWrite?.();
+    return result;
   }
   async function eligible(row) {
+    identity = { accountId: row.accountId, charId: row.charId, username: row.username, characterName: row.characterName };
     if (!testIdentity(row)) throw new Error('NON_TEST_ACCOUNT_REJECTED');
     const [actual] = await query('SELECT l.userid,l.group_id,c.name,c.online,f.is_test FROM login l ' +
       'JOIN `char` c ON c.account_id=l.account_id JOIN web_account_flags f ON f.account_id=l.account_id ' +
@@ -150,6 +156,8 @@ export function sqlFixtureAdapter(db, options = {}) {
       if (!testIdentity(identity) || identity.username.length > 23 || identity.characterName.length > 23)
         throw new Error('TEST_NAME_REQUIRED');
       if (!password || password.length > 32) throw new Error('TEST_PASSWORD_ENV_REQUIRED');
+      // Keep audit metadata separate from password-bearing bound parameters.
+      setIdentity(identity);
       await admission();
       const [lock] = await query("SELECT GET_LOCK('g8l184_fixture_provision',0) AS acquired");
       if (Number(lock.acquired) !== 1) throw new Error('DB_FIXTURE_POOL_BUSY');
@@ -160,10 +168,12 @@ export function sqlFixtureAdapter(db, options = {}) {
         const login = await write('INSERT INTO login (userid,user_pass,sex,email,group_id,character_slots) VALUES (?,?,\'M\',\'\',?,1)',
           [identity.username, password, TEST_ROLES[identity.role]]);
         accountId = Number(login.insertId);
+        setIdentity({ ...identity, accountId });
         await write('INSERT INTO web_account_flags (account_id,is_test,updated_at) VALUES (?,1,?)', [accountId, Date.now()]);
         const character = await write('INSERT INTO `char` (account_id,char_num,name,sex,last_map,save_map,hp,max_hp) VALUES (?,0,?,\'M\',\'new_1-1\',\'new_1-1\',40,40)',
           [accountId, identity.characterName]);
         charId = Number(character.insertId);
+        setIdentity({ ...identity, accountId, charId });
         const row = { ...identity, accountId, charId };
         await eligible(row);
         return row;

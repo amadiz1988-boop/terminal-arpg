@@ -8,6 +8,7 @@ import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
+import { productionSafety, PRODUCTION_ROOT } from './lib/test-tooling/production-safety.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -129,7 +130,7 @@ export function defaultProtocolDefinitions(inventory) {
   return definitions;
 }
 
-export async function runTool(command, options = {}) {
+export async function runTool(command, options = {}, dependencies = {}) {
   if (!['inventory', 'generate', 'protocol', 'latency', 'trend', 'summary', 'browser-last', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
     throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|latency|trend|summary|browser-last|native-reference|gm-plan|accounts|production-gate [--output <file>]');
   if (command === 'browser-last') {
@@ -168,31 +169,44 @@ export async function runTool(command, options = {}) {
   if (command === 'accounts') {
     const mode = options.mode ?? 'memory';
     const operation = options.operation ?? 'fixture';
-    if (options.production) throw new Error('PRODUCTION_ISOLATION_AND_CONTROL_LOG_ADAPTER_REQUIRED');
+    if (options.production && mode !== 'sql') throw new Error('PRODUCTION_SQL_MODE_REQUIRED');
     if (!['memory', 'sql'].includes(mode)) throw new Error('INVALID_ACCOUNT_MODE');
     const scenario = options.scenario ? await readJson(options.scenario) : {};
     if (mode === 'sql' && !options.execute) return { result: 'DRY_RUN', writes: 0,
-      database: options.database, operation, scenario, required: '--execute; environment DB credentials; actual g8l_test_* database' };
+      database: options.database, operation, scenario, production: Boolean(options.production),
+      required: options.production ? '--execute; isolation/hash/finalize/lease; per-write CONTROL_LOG push' :
+        '--execute; environment DB credentials; actual g8l_test_* database' };
     let db;
+    const safety = options.production ? (dependencies.safety ?? productionSafety({ repoRoot: root, runRoot,
+      nativeRoot: options['native-root'], owner: options.owner ?? 'G8L-184' })) : null;
     try {
       if (mode === 'sql') {
-        const mysql = await import('mysql2/promise');
-        if (!process.env.G8L_TEST_DB_USER || !process.env.G8L_TEST_DB_PASSWORD || !process.env.G8L_TEST_PASSWORD)
+        if (!dependencies.db && (!process.env.G8L_TEST_DB_USER || !process.env.G8L_TEST_DB_PASSWORD || !process.env.G8L_TEST_PASSWORD))
           throw new Error('DB_AND_ACCOUNT_CREDENTIAL_ENV_REQUIRED');
-        db = await mysql.createConnection({ host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1',
-          port: Number(process.env.G8L_TEST_DB_PORT ?? 3306), user: process.env.G8L_TEST_DB_USER,
+        const mysql = await import('mysql2/promise');
+        db = dependencies.db ?? await mysql.createConnection({ host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1',
+          port: Number(process.env.G8L_TEST_DB_PORT ?? (options.production ? 3307 : 3306)), user: process.env.G8L_TEST_DB_USER,
           password: process.env.G8L_TEST_DB_PASSWORD, database: options.database });
       }
       const adapter = db ? sqlFixtureAdapter(db, { execute: true, isolatedDatabase: options.database,
-        host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1', password: process.env.G8L_TEST_PASSWORD }) : memoryFixtureAdapter();
-      const pool = createAccountLeases({ adapter, store: db ? new FilePool(options.pool ?? path.join(root, '.local/g8l184-account-pool.json')) : new MemoryPool() });
-      if (operation === 'release') return pool.release(await readJson(options.lease));
-      if (operation === 'reclaim') return pool.reclaim();
+        host: process.env.G8L_TEST_DB_HOST ?? '127.0.0.1', password: process.env.G8L_TEST_PASSWORD,
+        production: Boolean(options.production), productionRoot: dependencies.productionRoot ?? PRODUCTION_ROOT,
+        ...(safety ? { verifyProductionIsolation: safety.verifyProductionIsolation,
+          beforeProductionWrite: safety.beforeProductionWrite, onWrite: safety.onWrite } : {}) }) : memoryFixtureAdapter();
+      const pool = createAccountLeases({ adapter, store: dependencies.store ?? (db ?
+        new FilePool(options.pool ?? (options.production ? path.join(runRoot, 'production-account-pool.json') :
+          path.join(root, '.local/g8l184-account-pool.json'))) : new MemoryPool()) });
+      const complete = result => ({ ...result, ...(safety?.result() ?? { productionWrites: 0 }) });
+      if (operation === 'release') return complete(await pool.release(await readJson(options.lease)));
+      if (operation === 'reclaim') return complete(await pool.reclaim());
       const request = { owner: options.owner ?? 'G8L-184', role: options.role ?? 'TEST_PLAYER', scenario };
-      if (operation === 'acquire') return pool.acquire(request);
+      if (operation === 'acquire') return complete(await pool.acquire(request));
       if (operation !== 'fixture') throw new Error('INVALID_ACCOUNT_OPERATION');
-      return await pool.withFixture(request, async lease => ({ result: mode === 'memory' ? 'MEMORY_FIXTURE_PASS' : 'SQL_FIXTURE_PASS',
-        accountId: lease.accountId, charId: lease.charId, role: lease.role, cleanup: 'finally required' }));
+      return complete(await pool.withFixture(request, async lease => ({ result: mode === 'memory' ? 'MEMORY_FIXTURE_PASS' : 'SQL_FIXTURE_PASS',
+        accountId: lease.accountId, charId: lease.charId, role: lease.role, cleanup: 'PASS' })));
+    } catch (error) {
+      error.writeEvidence = safety?.result() ?? { productionWrites: 0 };
+      throw error;
     } finally { await db?.end(); }
   }
   const inventory = await discoverPlayerActions(root);
@@ -245,7 +259,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (['FAIL', 'BLOCKED', 'UNCOVERED', 'INCOMPLETE_COVERAGE', 'REGRESSION_WARNING', 'LATENCY_WARNING'].includes(result.result) ||
         result.latency?.warnings?.length || result.trend?.warnings?.length) process.exitCode = 2;
   } catch (e) {
-    console.error(JSON.stringify({ result: 'BLOCKED', reason: e.message, productionWrites: 0 }));
+    console.error(JSON.stringify({ result: 'BLOCKED', reason: e.message, ...(e.writeEvidence ?? { productionWrites: 0 }) }));
     process.exitCode = 2;
   }
 }

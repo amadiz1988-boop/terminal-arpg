@@ -107,11 +107,15 @@ node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --op
 node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation release --execute --lease <租用.json>
 node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation reclaim --execute
 node scripts/test-tooling.mjs production-gate
+node scripts/test-tooling.mjs accounts --mode sql --production --database ragnarok --operation acquire --owner CR1 --role TEST_SUPERUSER --execute --output <CR1租用.json>
+node scripts/test-tooling.mjs accounts --mode sql --production --database ragnarok --operation release --execute --lease <CR1租用.json>
 ```
 
 SQL 執行需 G8L_TEST_DB_HOST／PORT／USER／PASSWORD 與 G8L_TEST_PASSWORD 環境變數。POOL 可用 `--pool` 指定 Git 外檔案。單獨 acquire 用於其他工具；其 caller 必須 finally release；建議以 withFixture 包住整段測試。memory fixture 執行結果不能計作 SQL 或 production 證據。
 
-production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。帳號 CLI 的 production 執行保持 BLOCKED，直到 canonical isolation 與逐筆 CONTROL_LOG callback 接入並驗證；ADDENDUM 1 的既有授權維持，不重複向人類索取批准。
+production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。Production CLI 預設 dry-run，`--production --execute` 才進入離線 DB 準備。每筆 SQL 先核對實際 ragnarok／loopback、已部署 map binary hash、exact Native SHA 的經濟／Life 排除及 deployed Dashboard 排行榜排除，再將該筆 CONTROL_LOG 推送成功；推送後重新檢查 finalize／lease。檢查失敗即跳過，待 finalize 結束後重跑原指令，不在忙碌期間重試寫入。環境變數提供帳密，production 預設 DB port 3307。日誌只含測試 ID 與參數化 SQL，省略密碼與參數值；原文保存在 Git 外 CONTROL_LOG_PRODWRITE_*.md，Linear 由中控貼。
+
+此 admission 僅允許離線 fixture 準備，沒有授予 GM、PA attach 或玩家 mutation。CR1、CR2 使用同一 pool 路徑並分別 acquire；閒置優先，兩租約同時持有時才增建帳號。每個 caller 在 finally release，失敗保留 cleanupError，禁止重用。租用 token 屬本機控制資料，保存在 Git 外。動態身份尚未納入固定 Native fixture registry 時，角色建立成功仍不等於能執行 GM 或 supply round-trip。
 
 ## B：分段延遲、趨勢與一頁摘要
 
