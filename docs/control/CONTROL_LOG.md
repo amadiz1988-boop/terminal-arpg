@@ -1,3 +1,17 @@
+## 2026-10-14T02:24:07.4205212+08:00 | G8L-171 BLOCKED | 分支刪除檢查命令失敗，停止發布
+
+Linear = G8L-171；狀態維持 In Progress，未標記 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54。
+已完成 = PR57 只新增指定 storage-growth policy，blob／SHA256／CI GREEN 驗證 PASS；核准 connector 已合併，merge SHA=1137f91eb704f33a24a99de0ab2a4255d4394f77，GitHub merged=true 與 origin/main 讀回 PASS。gb-gacha9 為 detached 該 SHA，tracked clean，既有4份 untracked LFS hooks 保留。
+回報同步 = MERGE START CONTROL_LOG b91604370dfcc1c25bfe52bd866a3706a396c425／Linear90d0c99d-a7fa-42ff-b0bd-bddc218d6035；MERGE DONE／DELETE START CONTROL_LOG63d686ede6047bc4a7c01a09da4ff30a7c588e2d／Lineare39924c8-34a0-46f2-84ce-3658dec928c8；兩筆 push、遠端 SHA 及 Linear 同文讀回均 PASS。
+FIRST_BROKEN_TRANSITION = DELETE START 已同步後的 branch identity precheck。命令對 git ls-remote origin refs/heads/docs/G8L-171-storage-growth-policy 的 null 輸出呼叫 .Split()，PowerShell InvokeMethodOnNull、exit1；尚未執行 git push --delete 或 git branch -d。local head 在同一命令先讀到 e516a86f92f8aaba1b2797287328a3a608d02ac0，local branch 保留；remote null 原因未追查，未宣稱刪除成功。
+補充失敗 = 同一 tool cell 後續唯讀查找錯用了 scripts/prepare-web-candidate.mjs，此 path 不存在，rg exit2；此查找在前一命令失敗後仍被執行，是本輪程序錯誤。只讀既有 readonly-prepare.mjs 與文件路徑，沒有啟動 resolver、prepare 或 candidate。後續產品動作已停止。
+停止依據 = gb-gacha10-run/PROMPT.md 的 HARD RULE：any failure -> write BLOCKED and exit immediately (no further actions)。本輪只完成必要 BLOCKED 紀錄與同文同步，不修命令、不重試、不刪分支、不續接發布。
+進行中分支數 = 最後已核快照為1，時間2026-10-14T02:21:29+08:00；分母為 origin/main 未合併的六類 G8L 遠端分支，僅 test/G8L-184-test-tooling-v1，上限5。結束時全專案未再次盤點，CURRENT_TOTAL=未確認。
+部署／測試 = 新 main 全部 preflight、CURRENT live baseline source resolution、source-only candidate、full rehearsal、mandatory debug registry/report、main FREEZE、Production deploy／restart、TEST_PLAYER desktop/mobile、screenshots、KRM finalize 與清理均 NOT_RUN。G8L-183 full verification／total deploy=NOT_MEASURED，LIVE 未成立。Production mutation=0；最近唯讀 gate FINALIZED、lease RELEASED、pending null、finalize process0。
+範圍保留 = G8L-184 files、角色／DB、遊戲内容、既有 runtime、sealed bytes／lease／journal 維持原樣；新 worktree=0。沒有從 Production 補 candidate files，也沒有清理任何 stream 殘留。
+未推送 = 產品變更已全部推送及合併；本地 retained product branch 沒有新提交。本機 gb-gacha10-run 日誌／證據與既有 hooks 不納入產品 Git。本筆 CONTROL_LOG 提交、push 與 Linear 同步寫入當下尚未執行，最終 SHA 與結果寫 STATUS 並對話回報。
+下一步／待決策 = 本 run 終止為 BLOCKED；不向使用者提問。後續 run 需核對 remote branch 空結果與 local retention，再由已合併 main1137f91e 接續預檢。範圍内新增遊戲內容決策=無。
+
 ## 2026-10-14T02:21:57.8627691+08:00 | G8L-171 MERGE DONE / DELETE START | PR57
 
 Linear = G8L-171；執行 model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF，session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54。
