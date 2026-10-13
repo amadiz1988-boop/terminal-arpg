@@ -11,7 +11,7 @@ import {readKrmSealInput} from './krm-release-identity.mjs';
 import {same,dataHash,bytesHash} from './krm-release-data.mjs';
 import {assertRoot,hash,verifyReference} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
-import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
+import {webRuntimeSourceClass,webRuntimeReleasePaths,cachedReader} from './web-runtime-source-policy.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_PUBLICATION_'+code);};
 const reference=file=>({path:file,sha256:hash(file)});
 export function buildWebAuthorityProposal(authority,release,facts){
@@ -30,8 +30,9 @@ export function buildWebAuthorityProposal(authority,release,facts){
 export function assertWebPublicationBytes(d,baseline,source){
   validateCutover(d);assertMainWebForward(d);
   const old=new Map(baseline.map(r=>[r.path,r])),next=new Map(old),changes=[];
-  for(const p of source.paths.filter(webRuntimeSourceClass).sort()){
-    const bytes=source.read(p),h=bytesHash(bytes),before=old.get(p);
+  const read=cachedReader(source.read);
+  for(const p of webRuntimeReleasePaths(source.paths,read)){
+    const bytes=read(p),h=bytesHash(bytes),before=old.get(p);
     if(before&&before.sha256.toUpperCase()===h){need(before.size===bytes.length,'SIZE');continue;}
     need(!before||before.source_class==='GIT_SOURCE','PRIVATE_ASSET_CHANGED');
     changes.push({path:p,operation:before?'REPLACE':'ADD',before_sha256:before?.sha256.toUpperCase()??null,after_sha256:h});

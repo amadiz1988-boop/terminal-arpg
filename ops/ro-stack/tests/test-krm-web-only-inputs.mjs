@@ -11,7 +11,8 @@ import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTre
 import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
 import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
 import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
-import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from '../web-runtime-source-policy.mjs';
+import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
+  webRuntimeReleasePaths} from '../web-runtime-source-policy.mjs';
 
 const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
@@ -110,6 +111,41 @@ test('release derivation passes the real release, cutover and WEB_ONLY scope val
   const proposal=authorityProposal(d,{path:'C:/x/release.json',sha256:H('0')});
   assert.deepEqual(proposal.release_admissions_entry[TX],{status:'ACTIVE',owner_task_id:OWNER,manifest_digest:d.digest,product_version:TX});
   assert.equal(proposal.published,false);assert.equal(proposal.executor_requirement.tooling_ref,'refs/heads/codex/canonical-deployment-tooling-v2');
+});
+
+test('release ships every module a shipped runtime module statically imports',t=>{
+  const {release:d}=derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\nimport fs from 'node:fs';\n",
+    'ops/ro-stack/gacha-media.mjs':"export {x} from './gacha/rates.mjs';\nexport const serveGachaMedia=()=>import('./gacha/lazy.mjs');\n",
+    'ops/ro-stack/gacha/rates.mjs':'export const x=1;\n','ops/ro-stack/gacha/lazy.mjs':'export {};\n',
+    'ops/ro-stack/unrelated-tool.mjs':'export {};\n'});
+  assert.equal(validateReleaseData(d).digest,d.digest);
+  const ops=new Map(d.changes.map(r=>[r.path,r.operation]));
+  for(const p of ['ops/ro-stack/gacha-media.mjs','ops/ro-stack/gacha/rates.mjs','ops/ro-stack/gacha/lazy.mjs'])
+    assert.equal(ops.get(p),'ADD',p);
+  assert.equal(ops.get('ops/ro-stack/dashboard.mjs'),'REPLACE');
+  assert.ok(!d.inventory.some(r=>r.path==='ops/ro-stack/unrelated-tool.mjs'),'unimported modules stay out');
+});
+
+test('a missing, excluded or out-of-boundary import fails closed with the import listed',t=>{
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\n"}),
+    /WEB_RUNTIME_IMPORT_CLOSURE: MISSING ops\/ro-stack\/dashboard\.mjs -> \.\/gacha-media\.mjs/);
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard/app.js':"import './poc/gacha-v1/app.js';\n",'ops/ro-stack/dashboard/poc/gacha-v1/app.js':'x\n'}),
+    /EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/app\.js/);
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import x from '../../docs/readme.md';\n"}),
+    /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\.\/\.\.\/docs\/readme\.md/);
+  assert.deepEqual(webRuntimeReleasePaths(['ops/ro-stack/dashboard.mjs'],()=>Buffer.from("// import x from './gone.mjs'\n")),
+    ['ops/ro-stack/dashboard.mjs'],'commented imports are not followed');
+});
+
+test('POC paths are excluded from the public release payload',t=>{
+  const poc='ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs';
+  assert.equal(webRuntimeSourceClass(poc),null);assert.equal(webRuntimeReleaseClass(poc),null);
+  assert.equal(webRuntimeSourceClass('ops/ro-stack/dashboard/app.js'),'DASHBOARD_WEB_SOURCE');
+  const {release:d}=derive(t,{[poc]:'export {};\n','ops/ro-stack/dashboard/poc/gacha-v1/live.html':'<html></html>\n'});
+  assert.ok(!d.inventory.some(r=>r.path.includes('/poc/'))&&!d.changes.some(r=>r.path.includes('/poc/')));
+  const forged=structuredClone(d);forged.changes.push({path:poc,operation:'ADD',before_sha256:null,after_sha256:H('3')});
+  forged.inventory.push({path:poc,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
+  assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/);
 });
 
 test('non-FINALIZED, drifted or non-current predecessors are refused',t=>{

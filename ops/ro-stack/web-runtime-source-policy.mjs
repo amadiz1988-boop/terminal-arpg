@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {isLocalIngestPath} from './local-ingest-policy.mjs';
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
@@ -22,11 +23,16 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       malformed_result:'', unexpected_shape:''}),
   }),
 });
+// Modules outside the path classes ship only when a shipped module imports them.
+export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
+const IMPORT_PATTERN = /^ops\/ro-stack\/.+\.(mjs|js|json)$/;
+const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
+  !/[\\:\x00-\x1f<>"|?*]/.test(p) && !p.split('/').some(x =>
+    !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
+// POC pages are never part of the public release payload.
+const excluded = p => p.split('/').includes('poc');
 export function webRuntimeSourceClass(p) {
-  if (isLocalIngestPath(p)) return null;
-  if (typeof p !== 'string' || /[\\:\x00-\x1f<>"|?*]/.test(p) || p.split('/').some(x =>
-    !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)))
-    return null;
+  if (!safePath(p) || excluded(p)) return null;
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
     return 'DASHBOARD_WEB_RUNTIME_SUPPORT';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.includes(p))
@@ -34,6 +40,41 @@ export function webRuntimeSourceClass(p) {
   if (new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p))
     return 'DASHBOARD_WEB_SOURCE';
   return null;
+}
+// Path-only boundary for validators without the Git tree. The exact set is the
+// import closure below, re-derived from source by every release builder.
+export function webRuntimeReleaseClass(p) {
+  const c = webRuntimeSourceClass(p);
+  if (c) return c;
+  return safePath(p) && !excluded(p) && IMPORT_PATTERN.test(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
+}
+const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)\1|^[ \t]*import\s*(['"])([^'"\r\n]+)\3|\bimport\(\s*(['"])([^'"\r\n]+)\5\s*\)/gm;
+export function staticImportSpecifiers(text) {
+  return [...String(text).matchAll(IMPORT_RE)].map(m => m[2] ?? m[4] ?? m[6]);
+}
+// Path-classified files plus every module they statically import (transitively).
+// Fails closed listing each import that is absent, excluded or outside the boundary.
+export function webRuntimeReleasePaths(paths, read) {
+  const tree = new Set(paths), out = new Set(paths.filter(p => webRuntimeSourceClass(p)));
+  const queue = [...out].filter(p => /\.(mjs|js)$/.test(p)), errors = [];
+  while (queue.length) {
+    const from = queue.shift();
+    for (const spec of staticImportSpecifiers(read(from).toString('utf8'))) {
+      if (!/^\.\.?\//.test(spec)) continue;
+      const to = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.replace(/[?#].*$/, '')));
+      const why = !tree.has(to) ? 'MISSING' : excluded(to) ? 'EXCLUDED' : !webRuntimeReleaseClass(to) ? 'OUTSIDE_BOUNDARY' : null;
+      if (why) { errors.push(`${why} ${from} -> ${spec}`); continue; }
+      if (out.has(to)) continue;
+      out.add(to);
+      if (/\.(mjs|js)$/.test(to)) queue.push(to);
+    }
+  }
+  if (errors.length) throw Error('WEB_RUNTIME_IMPORT_CLOSURE: ' + [...new Set(errors)].sort().join('; '));
+  return [...out].sort();
+}
+export function cachedReader(read) {
+  const seen = new Map();
+  return p => { if (!seen.has(p)) seen.set(p, read(p)); return seen.get(p); };
 }
 export function runtimeSupportChanges(release) {
   return release.changes.filter(r => webRuntimeSourceClass(r.path) === 'DASHBOARD_WEB_RUNTIME_SUPPORT');

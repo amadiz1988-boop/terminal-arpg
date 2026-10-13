@@ -10,7 +10,7 @@ import {validateCutover,AUTHORITY_REF,AUTHORITY_PATH,REPOSITORY} from './krm-v2-
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {webRuntimeSourceClass,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
+import {webRuntimeSourceClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
 import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 
@@ -162,8 +162,9 @@ export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,
   need(sha40(executor?.sha)&&hex64(executor?.fingerprint),'EXECUTOR_IDENTITY');
   need(/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(webRef||'')&&sha40(source?.sha),'WEB_SOURCE');
   const prior=new Map(p.files.map(r=>[r.path,r])),inTree=new Set(source.paths),changes=[],next=new Map(prior);
-  for(const file of [...source.paths].filter(x=>webRuntimeSourceClass(x)).sort()){
-    const bytes=source.read(file),after=bytesHash(bytes),old=prior.get(file);
+  const read=cachedReader(source.read);
+  for(const file of webRuntimeReleasePaths(source.paths,read)){
+    const bytes=read(file),after=bytesHash(bytes),old=prior.get(file);
     if(old&&old.sha256===after){need(old.size===bytes.length,'SIZE_MISMATCH:'+file);continue;}
     need(!old||old.source_class==='GIT_SOURCE','WEB_ONLY_SOURCE_CLASS:'+file);
     changes.push({path:file,operation:old?'REPLACE':'ADD',before_sha256:old?old.sha256:null,after_sha256:after});
