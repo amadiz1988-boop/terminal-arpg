@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, feat/G8L-179-ci] # TEMP: feat/G8L-179-ci only to observe the first Linux run
+    branches: [main]
 
 permissions:
   contents: read
