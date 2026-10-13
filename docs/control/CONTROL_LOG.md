@@ -1,3 +1,16 @@
+## 2026-10-14T02:50:52.0436750+08:00 | G8L-171 START | 歷史偵錯工具與主線文件路徑修復
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13698-74c3-7033-b5bb-8c7f2a9caea1，launch/session 實際設定核對 PASS。
+工作 = 完整讀取 gb-gacha13-run/PROMPT.md；從各檔最新仍存在的歷史提交逐位元恢復 docs/debugging/debug-tooling-policy.md、scripts/check-debug-tool-evidence.mjs、scripts/test-check-debug-tool-evidence.mjs；僅修改 AGENTS.md 第 5 行，使 MAINLINE_INTEGRATION_PLAN.md 指向 docs/control/MAINLINE_INTEGRATION_PLAN.md。共四個產品檔案，檔案內容恢復後保持原樣。
+驗收 = 來源 commit/blob 可達、SHA-256/size 一致；還原測試與結構檢查 PASS；全部 121 項唯讀 preflight 排除 G8L-188 的 24 個路徑後缺少 0；正常推送並建立 PR，CI GREEN 後回報 READY PR 即停止。
+分支／已知 SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77，已 fetch 並確認 origin/main 相同；產品 commit/push、PR、CI 尚未執行。日誌分支 control-log，本筆日誌自身 commit/push 尚未執行。
+進行中分支數 = 2；以 fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug> 計數，包含 perf/；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+既有例外 = origin/control-log e742b7ce7f511f506c35c74a4d412ac2a64008cf 已記載 group 2 的 scripts/diagnose-command-contract-parity.mjs 與 group 3 的 23 個 ops/ro-stack/tests/* NOT_REQUIRED_BY_DEPLOY_PREFLIGHT，並指向 Linear G8L-188；本次沿用，不修改 registry 或這 24 個檔案。
+部署 = NOT_RUN；Production、main push、merge、restart、candidate、lease 全部未執行；保留既有四份 untracked LFS hooks，不碰 G8L-184 檔案。
+測試 = 尚未執行；目前僅完成唯讀接手、session、Git/Linear、既有例外核對。
+下一步 = START 正常 push 後將本筆完整原文留言至 G8L-171 並讀回；再查核來源、還原、執行指定驗證、推送 PR 與等待 CI。
+待決策 = 無；歷史檔案缺失、指定測試失敗、preflight 排除外缺漏或還原檔引起 CI 失敗時，記錄 BLOCKED 到 CONTROL_LOG 與 Linear 後停止。STATUS 每階段記錄台灣時間開始、結束與秒數。
+
 ## 2026-10-14T02:44:53.2876858+08:00 | G8L-171 BLOCKED / STOP / DEPLOY_PREFLIGHT_EXCEPTION | 四檔指定來源缺一個 blob
 
 Linear = G8L-171；維持 In Progress，未標 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13691-0b8a-7190-b8f3-8ddba1913aca，實際 launch/session 核對 PASS。
