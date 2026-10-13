@@ -1,3 +1,24 @@
+## 2026-10-14T00:06:04.6610478+08:00 | G8L-171 START / MERGE START | PR55
+
+Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=null；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13，turn_context與launch.ps1已核實。
+工作 = 依 gb-gacha5-run/PROMPT.md 合併PR55，現行baseline唯讀prepare高風險gate，全綠後source-only candidate與KRM部署驗收；LIVE後才續G8L-183待審PR。
+分支 = fix/G8L-171-prepare-inherited；已知工作/遠端SHA=e467fb91627985b20a024a1ef1729f26d2c0ea9b；push已完成。base main=2230f44fa25ee6a0354ab84894a435e0c4f3b55d。
+進行中分支數 = 3；口徑：未合併origin/main且符合<type>/G8L-<id>-<slug>，含指定perf舊分支，上限5；本輪不操作G8L-169、G8L-184及其他歷史分支。
+審查 = Claude Opus review CLEAN，head=e467fb91；來源 C:/Users/Administrator/.codex/worktrees/gb-gacha5-run/pr55-review.txt；依PROMPT本次採納既有審查，不重跑。
+CI = GREEN，run38425678175 completed/success，遠端已核對。
+唯讀finalize-not-running = PASS；observed=2026-10-14T00:06:04.4453947+08:00，node finalize程序0，state FINALIZED/fence41/revision13，lease RELEASED，pending null，lease檔absent；證據 merge55-finalize-precheck.json；合併前刷新。
+HIGH-RISK finding1 = NO_FIX（先執行現行baseline唯讀prepare驗證）；任何MISMATCH/SOURCE_REQUIRED依PROMPT立即BLOCKED，保留exact rows；不自行修補並合併新PR。
+NON-BLOCKING finding2 = NO_FIX；expected缺值時略過hash為既有行為，後續header/admission仍把關，留後續。
+NON-BLOCKING finding3 = NO_FIX；missing predecessor與missing file共用SOURCE_REQUIRED，診斷改善留後續。
+NON-BLOCKING finding4 = NO_FIX；逐檔Git子程序與inventory find效能，留G8L-183或後續工具工作。
+NON-BLOCKING finding5 = NO_FIX；失敗prepare留下部分candidate為既有行為，本輪保存證據不擴修。
+NON-BLOCKING finding6 = NO_FIX；executor呼叫整合coverage缺口留後續，現行baselineprepare實測為本次gate。
+NON-BLOCKING finding7 = NO_FIX；8.3/realpath邊界硬化留後續，不更改此次已審工具。
+NON-BLOCKING finding8 = NO_FIX；本輪實際model/effort已由session核實，遠端PR內文Refs G8L-171已核對；原審查紀錄保留。
+部署 = 尚未執行；main未FREEZE；Production寫入0，DB writes0，restart0；gacha draw/redeem保持LOCKED。
+下一步 = CONTROL_LOG push與Linear同文readback成功後，refresh gate並正常merge PR55，再MERGE DONE雙同步與指定分支刪除前紀錄。
+待決策 = 無；日誌自身提交、推送與Linear同步寫入時尚未執行，結果在STATUS與對話回報。
+
 ## 2026-10-14 00:04:01 +08:00 | BRANCH ARCHIVE+DELETE | G8L-169
 
 依專案管家 00:03：封存 G8L-169 分支（G8L-169 Done）。刪除前記錄：
