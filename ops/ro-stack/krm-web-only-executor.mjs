@@ -16,6 +16,7 @@ import {G95,assertG95WebOnlyScope,readV2InheritedAssetProof} from './krm-web-onl
 import {releaseProfile,assertReleaseScope,V2_MODE,validateReleaseData,fixedExecutorIdentity,dataHash,isPrivateAddition,privateAdditionRow,validatePrivateAddition,validatePrivateAdditionPackage,G121_PRIVATE,G90_PRIVATE,privateAdditionProfile} from './krm-release-data.mjs';
 import {validateHeader,manifestDigest,readManifest,git} from './web-complete-manifest.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
+import {prepareWebCandidateFiles,assertWebCandidateSourceRoot} from './krm-web-candidate-sources.mjs';
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership,assertDashboardCurrentIdentity} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
@@ -1101,19 +1102,9 @@ async function executeG95Internal(args){
     phaseSync(c.validationProfile,'predecessor_history',()=>historical(c,b));
     const inheritedProof=isPrivateAddition(c.releaseData)?readV2InheritedAssetProof({promotion_mode:c.profile.mode,production_root:c.root,
       release_data:c.releaseData,web_only_governance:{assets_changed:true}},c.testMode?{testMode:true}:{}):undefined;
+    if(c.privateRoot)assertWebCandidateSourceRoot(c.privateRoot,c.root);
     const privateAssets=readWebPrivateAddition(c,{release_data:c.releaseData,private_asset_source_root:c.privateRoot});
-    const files=[];
-    for(const old of [...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),...c.profile.added.map(p=>({path:p,source_class:privateAdditionRow(c.releaseData,p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}))]){
-      let bytes;
-      if(privateAssets?.payload.has(old.path))bytes=privateAssets.payload.get(old.path);
-      else if(c.profile.paths.includes(old.path)){
-        const r=spawnSync('git',['cat-file','--filters',c.profile.sha+':'+old.path],{cwd:c.sourceRoot,windowsHide:true,maxBuffer:16*1024*1024});
-        check(!r.error&&r.status===0,'G95_SOURCE_MATERIALIZATION_FAILED');bytes=r.stdout;
-      }else{check(false,'G95_CANDIDATE_SOURCE_REQUIRED:'+old.path);}
-      const file=at(stage,old.path);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes,{flag:'wx'});
-      files.push({path:old.path,relative_path:old.path,source_class:old.source_class,size:bytes.length,sha256:digest(bytes),candidate_sha256:digest(bytes),
-        production_preimage:old.sha256?'PRESENT':'ABSENT',production_preimage_sha256:old.sha256??null});
-    }
+    const files=prepareWebCandidateFiles(c,b,privateAssets);
     const m={schema_version:'web-complete-v1',promotion_mode:c.profile.mode,candidate_id:c.transactionId,candidate_commit:c.profile.sha,web_git_sha:c.profile.sha,
       candidate_native_commit:b.release.native_sha,candidate_root:path.resolve(stage),source_root:path.resolve(c.sourceRoot),production_root:c.root,
       canonical_repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',canonical_branch:c.profile.ref.slice(11),generated_at:now(),...b.asset_identity,

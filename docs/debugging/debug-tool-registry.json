@@ -39,6 +39,17 @@
       "owner": "G8L-184"
     },
     {
+      "id": "g8l171-inherited-candidate-source",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Actual prepare payload function with exact predecessor Git objects and hash-pinned private packages", "Inherited/changed/added/deleted files, missing sources, hash mismatch and real path/reparse boundaries", "Production payload reads are rejected even when their bytes match the predecessor"],
+      "command": "node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
+      "limits": "Real temporary Git repositories and immutable package fixtures only. Baseline/admission authority is supplied by isolated rows; no live prepare, Production, DB, runtime or Browser proof.",
+      "gapIds": ["GAP-G8L171-INHERITED-CANDIDATE-SOURCE"]
+    },
+    {
       "id": "g106-ammo-entry-source",
       "status": "READY",
       "path": "scripts/test-hunt-live-weight-projection.mjs",
@@ -796,6 +807,14 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L171-INHERITED-CANDIDATE-SOURCE",
+      "status": "CLOSED",
+      "owner": "G8L-171 KRM tooling",
+      "capability": "PR52 prepare inherited-source regression and real payload path boundaries",
+      "requiredTool": "Extend the existing candidate-source suite with the actual prepare payload function and temporary Git/private-package sources",
+      "closedBy": ["g8l171-inherited-candidate-source"]
+    },
     {
       "id": "GAP-G106-AMMO-ENTRY-SOURCE",
       "status": "CLOSED",
