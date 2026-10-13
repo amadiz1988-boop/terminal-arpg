@@ -114,6 +114,8 @@ export function sqlFixtureAdapter(db, options = {}) {
   }
   async function restore(row, baseline) {
     await eligible(row);
+    // An unchanged fixture is already clean; readback avoids unnecessary SQL/audit/network work.
+    if (JSON.stringify(await snapshot(row)) === JSON.stringify(baseline)) return;
     for (const table of tables) {
       const keys = Object.keys(baseline[table][0] ?? {}).filter(k => k !== 'char_id');
       if (table === 'char') {

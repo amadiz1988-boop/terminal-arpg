@@ -78,6 +78,19 @@ describe('G8L-184 account fixtures', () => {
     expect(() => validateScenario({ immune: true })).toThrow('NATIVE_GM');
     expect(SUPPLY_RETURN_FIXTURE.immune).toBe(false);
   });
+  it('readbacks an unchanged SQL fixture without generating reset writes', async () => {
+    const row = { accountId: 201, charId: 301, username: 'jobtest_t184_existing', characterName: 'jobtest_t184_existing',
+      role: 'TEST_PLAYER', groupId: 0, isTest: true };
+    const baseline = { char: [{ char_id: 301, hp: 40 }], inventory: [], skill: [] };
+    const db = { execute: async (sql: string) => {
+      if (!sql.startsWith('SELECT')) throw new Error('UNNECESSARY_RESET_WRITE');
+      if (sql.startsWith('SELECT l.userid')) return [[{ userid: row.username, name: row.characterName, online: 0, group_id: 0, is_test: 1 }]];
+      if (sql.includes('COUNT(*)')) return [[{ n: 0 }]];
+      if (sql.includes('`char`')) return [baseline.char];
+      return [[]];
+    } };
+    await expect(sqlFixtureAdapter(db).restore(row, baseline)).resolves.toBeUndefined();
+  });
   it('persists pool leases without secrets and rejects concurrent workers', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'g8l184-pool-'));
     try {
