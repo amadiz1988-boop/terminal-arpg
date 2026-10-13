@@ -1,3 +1,14 @@
+﻿## 2026-10-13 23:37:05 +08:00 G8L-184 START ENCODING CORRECTION
+Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依 launch.ps1 實際命令列。
+本筆為當下編碼更正，原 control-log 條目保持原 bytes，沒有補造過去事件。
+原 START=93b4a1e4259ddfb12f8a521c311f5a07b8786a7b，記載重啟時間 2026-10-13 23:01:37 +08:00；首次任務啟動 2026-10-13 21:43。原文中文因 PowerShell OutputEncoding=us-ascii 變成問號，數字、SHA、分支及model設定仍可核對。
+分支：test/G8L-184-test-tooling-v1；目前產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447，推送 SUCCESS、遠端一致。
+範圍：C的CLI安全callback與CR1/CR2；A常用來源協定；B分段延遲；D Browser最後；路徑仍依PATHS.md。本輪五筆產品提交已推送。
+Production：ADDENDUM 1/3 的授權取代初稿零寫入；所有SQL都先通過隔離、finalize／lease與逐筆CONTROL_LOG先行push。16筆Node發布的PRODWRITE繁中原文未受ASCII問題影響。
+測試：本輪npm兩次170 PASS；27情境540 source/mock樣本PASS，18/484涵蓋、466未涵蓋。部署／GM／廣播／PA attach／重啟／第二runtime均0。
+下一步：以繁中BLOCKED條目記錄當下結果，保留Native與未完成驗收邊界。Linear由中控貼、同步未確認。
+
+
 ## 2026-10-13 23:35:17 +08:00 G8L-184 BLOCKED ????
 Linear?G8L-184?model=gpt-6.1-sol effort=ultra service_tier=default????launch.ps1?
 ???test/G8L-184-test-tooling-v1???SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447???SUCCESS????????????????????
