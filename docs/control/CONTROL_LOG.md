@@ -1,3 +1,43 @@
+## 2026-10-13 21:13:39 +08:00 | CLAUDE DONE + START | G8L-181 gb-f49b / gb-r49b
+
+RUN=gb-f49b  CARD=G8L-181  model=claude-opus-5-5 (Claude Code CLI)
+TIME_START=2026-10-13 21:03 (Asia/Taipei)  TIME_END=2026-10-13 21:13 (Asia/Taipei)
+BRANCH=perf/G8L-181-bundle-verify-cache  OLD_HEAD=d138c823  NEW_HEAD=4316ef8279b191821be73fbcd3d77b591feb8c6a
+PUSH=normal push d138c823..4316ef82 OK (origin ref verified == local HEAD); hooks ran; no force/rebase/--no-verify/hooksPath override
+NOTE: task text also named %TEMP%\gb-f46-done.txt / G8L-171; that file belongs to run gb-f46b and was NOT overwritten. First line of the task said G8L-181 titles, so all commits use G8L-181.
+
+COMMITS:
+  3df85276 G8L-181: verify-cache only in an owner-only ACL directory of the current account; checked before each use; finalize always full-hashes changed files
+  494a7a60 G8L-181: merge origin/main (70f4f3dc) - normal merge, no conflicts
+  4316ef82 G8L-181: CONTINUATION_SELF_CHECK_PIN 26252048 -> 494a7a60 (main brought ops/ro-stack/dashboard.mjs and
+           scripts/test-hunt-live-weight-projection.mjs, both NOT_TOOLING; pin moved to the merge commit, TOOLING_PATHS_V1 unchanged)
+
+R1 DECISION (20:58) -> IMPLEMENTATION (ops/ro-stack/krm-verified-digest-cache.mjs):
+ (1) Default dir %LOCALAPPDATA%\ghost-island\krm-verified-digests (POSIX: ~/.cache/...). Paths under os.tmpdir(), %TEMP%, %TMP%, %TMPDIR%
+     (real-path compared) are rejected -> cache off. A directory this code creates: icacls /setowner *<user SID>, then
+     /inheritance:r /grant:r *<user SID>:(OI)(CI)F *S-1-5-18:(OI)(CI)F. Check (Get-Acl via System32 powershell, windowsHide):
+     owner == current user SID, rules protected, only user+SYSTEM, Allow, FullControl, explicit, OI|CI, not a link/junction.
+     Checked at mode enable, before every load and before every write. An existing directory is only checked, never repaired.
+     Fail -> no load/no write -> full re-verify.
+ (2) Entry binding unchanged: tool fingerprint + bundle digest namespace; size, mtime, ctime, birthtime, ino, dev per file.
+ (3) Mismatch / corrupt / unreadable (e.g. EISDIR) cache -> empty map -> every file read and hashed.
+ (4) New mode 'finalize' (executor finalize action). Files the release changes (bundle native/sql/files/config sources) are passed
+     {changed:true} in the staged-bytes loop and in the finite-archive file loop; in finalize they are always read and hashed.
+ (5) setVerifiedDigestMode returns 'off' unless the directory passes all checks; KRM_VERIFY_CACHE=off still forces off.
+
+TESTS (head 4316ef82, merge result):
+  node --test ops/ro-stack/tests/test-krm-*.mjs -> tests 437 / pass 436 / fail 0 / skipped 1 (existing conditional HP60 build skip)
+    incl. new: bad ACL / wrong owner (Administrators) -> off; ACL re-checked before load and write; %TEMP%/%TMP% rejected;
+    unreadable cache -> full verify (misses 4); finalize full-hashes changed files despite poisoned entries (unit + rehearsal
+    through finalize PASS); self-check pin..HEAD TOOLING_ONLY PASS.
+  node scripts/check-structure-budget.mjs -> STRUCTURE_BUDGET = PASS violations=0
+
+NOT DONE / BOUNDARIES: no PR, no GitHub posts, no merge, no production access, no gacha assets touched, no CONTROL_LOG/Linear entry
+(not requested in this run). Executor tests on this machine now write the default cache under
+%LOCALAPPDATA%\ghost-island\krm-verified-digests (by design; pruned to 16 files). Worktree gb-f49b removed after this file.
+
+START gb-r49b (re-review #49 4316ef82) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:13:39+08:00 hidden.
+
 ## 2026-10-13 21:08:20 +08:00 | NEW CARD + START | G8L-183 gb-183
 
 User goal 21:06 +08:00 (relayed by the parent): cut the production deploy time by at least 90% (about 56 min to 6 min or less), with no loosening of correctness. Anything that affects players goes to the user. Must not block the gacha deploy. Acceptance: a measured number from the next production deploy. Card G8L-183 created 21:07.
