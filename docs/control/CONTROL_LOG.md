@@ -1,3 +1,11 @@
+## 2026-10-13 11:52:30 +08:00 | MERGE START | G8L-169 PR #36
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/36 (head 6b163629757e45924dc36159b7dd432bab7fe4c4, base main 003e7a63)
+- Content: the seal-capacity builder accepts copy_plan (full file list, real bytes, metadata_reserve_bytes) and fails closed. The archive_plan path and the caps are unchanged. The guard wrapper writes the raw output before judging the exit. Native release_ref: no main-exact requirement; 4e35fb7e is an ancestor of rathena main 953340a8, so no code change.
+- Implementation: gb-f6 model=claude-opus-5-5 effort=medium (11:38:31-11:45:15). Independent review: gb-r36 model=claude-opus-5-5 effort=medium (11:45:50-11:51:58), VERDICT=CLEAN. KRM 354 tests, 353 pass, 0 fail, 1 skip; structure budget PASS.
+- gb-r36 F1 (f21 dispatch requirement): use a fresh f21 directory everywhere, re-create the producer-capacity plan, and rerun produce/pin/bind/binding-check/archivePlanOnly on the merged main.
+- gb-r36 F4: test-krm-player-live-acceptance longTasks is flaky (outside this PR's diff; rerun passed).
+- After the merge, f21 (Codex gpt-6.1-sol ultra Fast) starts, and a merge freeze applies to both repos. Merge: Grok Bot (中控 executor).
 ## 2026-10-13 11:52:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r36
 
 START gb-r36
