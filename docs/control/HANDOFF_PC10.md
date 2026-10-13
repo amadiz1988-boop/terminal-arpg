@@ -4,7 +4,7 @@ G8L-178，唯讀交接報告。查核時間：2026-10-13 14:12 至 14:22，台�
 
 **快照後的 main 變更（2026-10-13 20:01 依 Git 核對）：** `origin/main` 已由 `e45ee02f`（PR #38）前進到 `0813dcd8`。期間合併 PR #39（14:36，Cloudflare 來源 console error 依使用者決策忽略並留證）、#42（18:10，G8L-179 部署工具：KRM v2 bundle 監控、非 Production rehearsal、CI、精簡輸出、tooling-only 延續）、#43（18:49，`.gitignore` 加入 `.serena/`）、#44（19:14，G8L-180 AGENTS.md 模型分工與安全／流程規則）、#45（19:55，G8L-169 HP60 Browser 情境計畫）。下文受影響段落已標明更新；正式機欄位仍是 14:22 快照，未重讀。
 
-**當前重點：HP60 Native 交易已 APPLIED，尚未 FINALIZED，drift OPEN、lease ACTIVE。先沿 G8L-169 現有 owner 完成驗收與收尾，再接 Web 6b189292；G8L-177 的 char＋map 同版更新另有明確人類決策。工具 PR 合併、服務有 listener、Linear source 卡 Done，均不能替代正式驗收。**
+**當前重點（2026-10-13 20:10 依 CONTROL_LOG 更新）：HP60 Native 交易已於 19:46:35 FINALIZED rev13，lease released、drift CLOSED（CONTROL_LOG 19:48:20），G8L-169 已於 19:56 設為 Done。依使用者 19:49 決策（CONTROL_LOG 19:50:13），下一步依序為 G8L-181（bundle 重驗加速）、G8L-177；Web 6b189292 移到 G8L-171，只做準備與 rehearsal，不做 Production deploy（gacha 需使用者核准）。工具 PR 合併、服務有 listener、Linear source 卡 Done，均不能替代正式驗收。**
 
 ## 1. 工具、路徑、執行方式與使用規則
 
@@ -106,7 +106,7 @@ PR #44 後 AGENTS 規定：正式部署前一律先用部署工具的非正式�
 - executor `v2-preflight` 加 `--collect-all true`：唯讀 collect-all preflight 報告，每項失敗附 hint，不取 lease、不寫證據。
 - `.github/workflows/ci.yml`：PR 與 main 跑 `ops/ro-stack/tests/test-krm*.mjs`、結構預算與 player scenario dry-run matrix。
 - 部署工具 CLI 預設只印一行摘要，完整 JSON 寫入 `KRM_OUTPUT_DIR` 或 tmpdir；`--verbose`／`--full` 或 `KRM_VERBOSE=1` 恢復完整輸出。輸出目錄指向 Production 時改寫入 tmpdir。
-- `krm-tooling-continuation.mjs`：release 封存的 `executor_exact_sha` 之後若只有 tooling 路徑的 main commit，可延續同一 release；改到 release content 則不行。`MAIN_EXACT_PIN` 改為「已發布 main 祖先」即可。
+- `krm-tooling-continuation.mjs`：release 封存的 `executor_exact_sha` 之後若只有 tooling 路徑的 main commit，可延續同一 release；改到 release content 則不行。`MAIN_EXACT_PIN` 改為「已發布 main 祖先」即可。已知缺口（gb-r45 F1，併入 G8L-181）：`ops/ro-stack/plans/` 不在 `TOOLING_PATHS_V1`，pinned 在 `f5f2ce37`／`9f69180d`／`34153726`／`3f23382c` 的 release 在 #45 之後無法延續。
 
 source、lease、drift、資料保存、capacity、rollback、health 與真 Browser 不省略；不要人工改 journal／receipt／lease、直接拷 Production 或修改 sealed bytes。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1` 禁止正式使用。
 
@@ -153,15 +153,17 @@ PR #3 歷史離線測試 95/95 PASS；本交接未重跑，亦未取得新的完
 | 卡片 | Linear 查核狀態 | 接手要做的事／停止線 |
 | --- | --- | --- |
 | G8L-162 | Done | HP60 source 修正已完成；不代表正式交易 finalized。原因為內部 stop 清空 hp_potion_rules 後走舊 fallback；保留 internal pause 的既有規則，真正 Stop 行為不改 |
-| G8L-169 | In Progress | 核 APPLIED tuple，完成 HP60 正式 functional／Browser／performance、acceptance／finalize、釋放 lease／close drift，再接 Web；目前 f23 非 Browser 已正常 START，不催單步 ACK |
-| G8L-171 | In Progress | Web `6b18929200250339f9e32c60787006377b5fc0cb` authority／admission／live runner 前置；工具 PR 不能冒充正式鏈完成 |
+| G8L-169 | Done（19:56） | HP60 已於 19:46:35 FINALIZED rev13，desktop＋mobile 9/9、ACCEPTANCE_VERIFIED、lease released、drift CLOSED（CONTROL_LOG 19:48:20）；不再收尾 |
+| G8L-171 | In Progress | Web `6b18929200250339f9e32c60787006377b5fc0cb` 只做準備與 rehearsal，**NO production deploy**（使用者 19:49 決策 (2)，gacha 需使用者核准）；ref 已改名為 `chore/G8L-171-web-6b189292-ref`，舊 `release/web-6b189292` 已刪除 |
 | G8L-175 | Done | WEB_ONLY kind 限定修正已交 PR #35，沿用現行 main，不重作 |
-| G8L-177 | Backlog | HP60 完成後，另處理 Native main `953340a8` char＋map 一致版本；不能現在插入正在驗收的 HP60 tuple |
+| G8L-181 | 新卡 | 三次 full-bundle 重驗加速；排在 G8L-177 之前（使用者 19:49 決策 (4)），併入 gb-r45 F1 |
+| G8L-182 | 新卡（20:00） | HP60 supply-return fixture |
+| G8L-177 | Backlog | G8L-181 之後，處理 Native main `953340a8` char＋map 一致版本（使用者 19:49 決策 (5)） |
 | G8L-178 | In Progress | 本份 PC10 唯讀交接；已提交為 PR #40（分支 `docs/G8L-178-pc10-handoff`），待中控審查合併 |
 
-G8L-169 14:12 f23 START 範圍只有 Production 前檢、runner help／matrix、合法 TEST_PLAYER 診斷、supply-return、stop-farm；首個 FAIL／BLOCKED 停止。本輪明示不做 Browser、acceptance／finalize、lease release、drift close、Web6b189292 或 restart／rollback。中控接手看該完整結果，再按當時實際授權續派，不能把單段 START 擴成自動部署授權。
+G8L-169 的 f23 START 與後續 Browser 驗收已由 HP60 FINALIZED 取代（CONTROL_LOG 19:48:20）；不重派、不把該段 START 擴成任何部署授權。
 
-G8L-169 13:59 merge 紀錄明示兩 repo merge freeze 持續，PR #38 是當時唯一已授例外。快照後 Web repo 又合併 #39、#42、#43、#44、#45；freeze 目前範圍與例外以 CONTROL_LOG 最新紀錄為準，本交接未核對。Web 後續仍排除 G8L-158 assets，維持 exact source、完整 payload、已審 source/browser/formatter evidence。
+G8L-169 13:59 merge 紀錄明示兩 repo merge freeze 持續，PR #38 是當時唯一已授例外。快照後 Web repo 又合併 #39、#42、#43、#44、#45；freeze 目前範圍與例外以 CONTROL_LOG 最新紀錄為準，本交接未核對。CONTROL_LOG 19:59:40 已記錄 #44 在 finalize 期間合併屬 VIOLATION，並新增規則：production finalize 進行中不得合併 main。Web 後續仍排除 G8L-158 assets，維持 exact source、完整 payload、已審 source/browser/formatter evidence。
 
 **G8L-177 最新人類決策優先於卡片較早備選：** 2026-10-13 12:00 台灣時間，char-server＋map-server 必須同次換成 `953340a8` 同版本，保持 G138 V2 原設定，禁止把 V2 改成 0。涉及 G174 F5 rollout read fail/quarantine/startup retry，以及 G173 R5 char/map 格式不一致破壞 legacy save；rolling 一邊先換未獲安全證明。需有完整 rollback、資料保存與 restart gate，沿唯一 canonical runtime 執行。
 
@@ -198,10 +200,10 @@ Windows UTF-8：`Get-Content -Encoding utf8`；不要將中文字直接經舊 Po
 
 ### 4.2 接手第一件事
 
-1. 讀 G8L-169 最新 f23 完整結果及 Cloudflare 實際變更紀錄；核目前 owner、lease、journal、pending、bundle hash 與 freeze 是否仍有效。14:22 快照只供定位，不直接執行舊命令。
-2. Cloudflare console 阻擋依 PR #39 的使用者決策處理（保留 Web Analytics，只忽略 Cloudflare 來源錯誤並留證），不另改 CSP 或放寬其他 console gate。Browser 驗收使用 PR #45 的 HP60 情境計畫，先以最新 main 跑非 Production rehearsal 全綠。非依賴 Browser 的已授工作照原 scope 完成。
-3. 由現有 owner 按適用 live gates 完成 HP60 acceptance／finalize，取得 final receipt、釋放 lease、close drift，才評估下一張 Web／Native 卡；每批單獨驗收、保留可恢復證據。
-4. Web 6b189292、G8L-177 char＋map 依各卡最新路由與人類決策處理；不喚醒舊窗、不回舊任務、不新造工作窗或排程。
+1. HP60 已 FINALIZED（CONTROL_LOG 19:48:20），G8L-169 Done；不再核其 owner／lease／journal，也不重跑其驗收。先讀 CONTROL_LOG 最新紀錄與 G8L-171／181／182／177 卡片，確認目前 freeze 與 owner。
+2. Cloudflare console 阻擋依 PR #39 的使用者決策處理（保留 Web Analytics，只忽略 Cloudflare 來源錯誤並留證），不另改 CSP 或放寬其他 console gate。任何正式部署前，先以最新 main 跑非 Production rehearsal 全綠。
+3. 依使用者 19:49 決策（CONTROL_LOG 19:50:13）先做 G8L-181（三次 full-bundle 重驗加速，含 `ops/ro-stack/plans/` 延續缺口），再做 G8L-177 char＋map；G8L-182 supply-return fixture 依中控排程。每批單獨驗收、保留可恢復證據。
+4. Web 6b189292 屬 G8L-171，只做準備與 rehearsal，NO production deploy（gacha 需使用者核准）；ref 為 `chore/G8L-171-web-6b189292-ref`。不喚醒舊窗、不回舊任務、不新造工作窗或排程。
 
 ### 4.3 證據入口
 
