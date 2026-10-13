@@ -1,3 +1,71 @@
+## G8L-169 f23e DONE
+RESULT=BLOCKED
+SYNTHETIC_RESULT=NOT_TESTABLE_SYNTHETIC
+TIME=2026-10-13T15:09:40.6846708+08:00; timezone=Asia/Taipei
+model=gpt-6.1-sol effort=ultra normal speed; session latest turn_context 已核對；Fast=NO；priority tier=NO；設定未變更。
+Linear=G8L-169; team=G8land; RUN=f23e; NON_BROWSER=YES
+LAST_GOOD=f23b start-farm PASS／stop-farm PASS，supply-return SUPPLY_PRECONDITION_NOT_ACTIVE；僅作歷史背景。
+CURRENT=Production 前檢 PASS；CR1 文件化 fixture GET PASS；普通 Player 憑證准入 BLOCKED；fixture plan/apply 與 start/supply-return 未執行。
+FIRST_BROKEN_TRANSITION=HTTP -> Controller；cleanup runner auth preflight=AUTH_USERNAME_REQUIRED；補給 gameplay 尚未開始。
+ROOT_CAUSE=交接與已檢查憑證沒有提供可確認對應 CR1/CR2 的普通 Player username／password；共用憑證只有 password，缺少 CR username／account／char 映射。
+EVIDENCE_SCOPE=PR40 exact head91ce771cda95496973e299aced89b88042875a40、HANDOFF_PC10.md 44-53、既有 HUNT HANDOFF.md 30-32 與 canonical .local/ro-stack 的7份已命名憑證。此結論限於上述輸入；未宣稱全磁碟沒有 CR 憑證。
+CREDENTIALS=未印出密碼／token／cookie。f22 fresh-e2e-credentials.json username=jobtest_v3_260919_01 對應另一測試角色，未拿來登入 CR。其他具名檔為 superuser／merchant／refine／storage；兩份 multiplayer 共用檔僅 password。CR1/CR2 正常登入可用性【資料不足，無法確認】。
+DOCUMENTED_FIXTURE_MODE=HTTP GET／POST PREPARE／RESTORE；cr-supply-config-test.mjs --help exit0、stdout0／stderr0，模組沒有 CLI plan/apply/restore 命令。這項 CLI 觀測不等於 HTTP transport 不可用。
+FIXTURE_AUTH=使用既有 RO_LOCAL_ADMIN_TOKEN 環境值做文件化 loopback GET，HTTP200；無新增身分。第一次無憑證 GET HTTP403 admin_auth_required；此為 API 權限拒絕，平台拒絕=NONE。
+SELECTED_FIXTURE=CR1 account2000102／char150069；CR2 與真人設定未操作。
+FIXTURE_PLAN=NOT_RUN，先在 Player 憑證准入停止；FIXTURE_APPLY=NOT_RUN；本輪沒有 PREPARE snapshot。
+SCENARIO_START_FARM=NOT_RUN；SCENARIO_SUPPLY_RETURN=NOT_RUN；SUPPLY_WAIT=NOT_RUN；未製造低庫存、未改門檻。
+SCENARIO_STOP_FARM=已執行 mandatory cleanup attempt，exit2 BLOCKED AUTH_USERNAME_REQUIRED；action=not dispatched；traceId=scenario-stop-farm-a9656086-cf19-4fba-969f-c70685945926；ms=85.20009997300804。未宣稱停止指令成功。
+RESTORE=NOT_RUN_NO_PREPARE_THIS_RUN；沒有本輪 snapshotId 可依文件 RESTORE。原 receipt 在前後 GET 均 RESTORED；保留既有快照，沒有重用舊 snapshot 送無效 RESTORE。
+CLEANUP_READBACK=PASS；exact CR1，fresh=True resident=True phase=IDLE，Native revision732，map=g8l_hub(18,16)，config revision2 前後完全一致，snapshotId 相同，receipt=RESTORED，Native verified/policyMatches/supplyMatches=True。
+HISTORICAL_RESTORE_COMMAND=eb8a38b7-d1fa-4a10-a3d1-32f39a4ea2fe CONFIRMED revision727，confirmedAt=2026-10-12 13:56:23.523；這是既有 receipt，本輪沒有產生 restore command。
+MINIMAL_FIX=無；遵守無工具／設定／資料修正與憑證不可用即 STOP。
+FILES_CHANGED=受版控僅 control-log 的 docs/control/CONTROL_LOG.md；產品 source 未變更；.local/g8l169-f23e 與 TEMP 為本機證據。
+TESTS=runner help、fixture help、Production 前後 metadata、文件化 CR1 GET、cleanup auth BLOCKED 與 idle/config/receipt 讀回。完整 supply-return 未證明。
+LIVE_ACCEPTANCE=NOT_TESTABLE_SYNTHETIC；BROWSER_FINAL_ACCEPTANCE=NOT_RUN；PRODUCTION_PASS=NOT_PROVEN。
+PRODUCTION_AFTER=journal APPLIED revision12 fence41；lease90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE；current_deploy_id=PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012；pending=PC10_G8L162_HP60_NATIVE_FORWARD_20261012；drift=OPEN。
+PRODUCTION_METADATA=journal／lease／state／pending 四份 SHA256 與前檢完全一致。
+PRODUCTION_TOUCHED=CR1 文件化 fixture GET 與交易 metadata 唯讀；GET 由既有 transport 核對／刷新既有 receipt。Player action 未 dispatch、config 完全一致；沒有手改檔、DB edits、item removal、Admin gameplay commands、restart、rollback、部署、finalize、lease release 或 drift close。
+PRODUCTION_HEALTH=NOT_REMEASURED；OPENKORE_RUNTIME_COUNT=NOT_REMEASURED；HOME_LOAD/API_P50/API_P95/OPERATION_RESPONSE/LONG_TASK/DROPPED_FRAME=NOT_MEASURED，僅有本輪 CLI timings。
+TRACE_PROPAGATION_GAP=PRESENT；runner 的 BROWSER/INVOCATION 為 synthetic 固定標籤，本輪 Browser 操作0。
+AUXILIARY_ERROR=node -e 初次 GET 因 PowerShell 引號傳遞，SyntaxError: Unexpected token ':'，exit1，HTTP 未發出；以 stdin 執行相同唯讀 GET，保留錯誤。gh 未安裝，PR40 改由現有 GitHub connector 唯讀取得；無平台安全拒絕或繞過。
+DISCOVERY_TIMING=START 前的讀檔及部分輔助來源／路徑查核未計時，NOT_MEASURED；已計時步驟如下，未補造。
+GIT_CHECKPOINT=產品分支 chore/G8L-166-hp60-native-web-release HEAD fcfa60c19f57f490b577279a199719bbb5f39d0e；本輪產品提交／推送=無。
+CONTROL_LOG_START=f4190c8e08c44dbbef576cb8fd76f828236e02c4；normal push PASS；remote exact SHA PASS；相對父提交僅 CONTROL_LOG.md。
+CONTROL_LOG_DONE=本筆 commit／push 尚未執行；完成後自身 SHA 與同步結果記入 gb-f23e-r.txt 及對話，不重寫本條。
+LINEAR_SYNC=NOT_POSTED，依使用者指示，本輪沒有留言或改卡。
+ACTIVE_BRANCH_COUNT=全專案未確認；新增 branch/worktree=0。
+UNPUSHED=.local/g8l169-f23e 與 TEMP 為本機 acceptance evidence，不提交 Git；產品變更0。
+REVIEW_DISPOSITION=RETURN_TO_USER（中控）：提供可文件化使用、明確對應 CR1/CR2 的普通 Player 憑證；本輪依硬限制停止，不新增 Admin support session 或改驗證入口。
+NEXT=中控處理 CR 身分輸入後重新派合法 supply-return；本輪 STOP，保留 idle、RESTORED、exact config 與 metadata 證據。
+DEBUG_TOOL_GATE=EXISTING_RUNNER_ONLY；DEBUG_TOOL_IDS=player-scenario-runner；DEBUG_TOOL_COMMAND=node scripts/player-scenario-runner.mjs --scenario stop-farm --char 150069 --credentials <shared fixture> --origin http://127.0.0.1:8788 --execute --json；DEBUG_TOOL_RESULT=BLOCKED AUTH_USERNAME_REQUIRED。
+DEBUG_TOOL_EVIDENCE=.local/g8l169-f23e/3-stop-farm.stdout.log；DEBUG_TOOL_CHECK=NOT_RUN；本輪明示無工具變更；registry/checker 現況未另驗。
+READY / DONE=NOT_TESTABLE_SYNTHETIC；本輪回件程序可完成，產品／supply-return 驗收未完成。
+SOURCES=docs/project-control/cr-supply-config-test-entry.md；PR40 HANDOFF_PC10.md；ops/ro-stack/cr-supply-config-test.mjs；scripts/player-scenario-runner.mjs:187-199；credential-metadata.json；cleanup-readback.json；production-after.json；raw logs。
+FILES_ROOT=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding\.local\g8l169-f23e
+FILES_TEMP=C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23e-start.txt；C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23e-done.txt；C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23e-r.txt
+
+| 步驟 | 開始 Asia/Taipei | 結束 Asia/Taipei | ms | 結果 |
+| --- | --- | --- | ---: | --- |
+| setup-start | 2026-10-13T15:00:02.9794354+08:00 | 2026-10-13T15:00:03.2551560+08:00 | 272.531 | PASS |
+| 0-precheck | 2026-10-13T15:00:37.518648+08:00 | 2026-10-13T15:00:37.521172+08:00 | 2.016 | PASS |
+| control-log-start-pull | 2026-10-13T15:00:37.519653+08:00 | 2026-10-13T15:00:39.758396+08:00 | 2237.348 | PASS |
+| 1-config-help | 2026-10-13T15:01:11.413544+08:00 | 2026-10-13T15:01:11.570739+08:00 | 158.024 | READ_ONLY_COMPLETED |
+| control-log-start-stage | 2026-10-13T15:01:11.380526+08:00 | 2026-10-13T15:01:11.676540+08:00 | 295.484 | PASS |
+| runner-help | 2026-10-13T15:01:11.572063+08:00 | 2026-10-13T15:01:11.697564+08:00 | 125.617 | READ_ONLY_COMPLETED |
+| 1-fixture-availability | 2026-10-13T15:02:15.3118722+08:00 | 2026-10-13T15:02:15.4201022+08:00 | 71.419 | exit=1 |
+| control-log-start-commit | 2026-10-13T15:02:15.385064+08:00 | 2026-10-13T15:02:15.697223+08:00 | 312.038 | PASS |
+| 1-fixture-availability-stdin | 2026-10-13T15:02:52.232011+08:00 | 2026-10-13T15:02:52.416804+08:00 | 184.865 | READ_ONLY_COMPLETED |
+| control-log-start-push | 2026-10-13T15:02:52.266225+08:00 | 2026-10-13T15:02:55.088569+08:00 | 2821.647 | PASS |
+| 1-fixture-get-cr1 | 2026-10-13T15:04:40.925212+08:00 | 2026-10-13T15:04:41.042547+08:00 | 117.029 | exit=0 |
+| credential-metadata-readonly | 2026-10-13T15:05:10.032328+08:00 | 2026-10-13T15:05:10.034994+08:00 | 2.411 | READ_ONLY_COMPLETED |
+| 3-stop-farm-cleanup-attempt | 2026-10-13T15:07:02.402129+08:00 | 2026-10-13T15:07:02.487155+08:00 | 85.200 | BLOCKED |
+| 3-restore-idle-readback | 2026-10-13T15:07:56.640331+08:00 | 2026-10-13T15:07:56.750671+08:00 | 111.408 | PASS |
+| production-after | 2026-10-13T15:07:56.752194+08:00 | 2026-10-13T15:07:56.753706+08:00 | 1.405 | PASS |
+| fixture plan/apply | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN_CREDENTIAL_GATE |
+| start-farm/supply-return | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN_CREDENTIAL_GATE |
+| RESTORE POST | 未開始 | 未開始 | NOT_MEASURED | 無本輪 PREPARE，既有 receipt RESTORED |
+
 ## G8L-169 f23e START
 TIME=2026-10-13T15:00:02.9794354+08:00; timezone=Asia/Taipei
 model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO
