@@ -1,3 +1,47 @@
+## 2026-10-13 16:28:04 +08:00 | CURSOR DONE sync | G8L-169 gb-rd1
+
+## gb-rd1 DONE
+TIME=2026-10-13T16:27:10+08:00; timezone=Asia/Taipei
+MODEL=model=claude-opus-5-5-medium via Cursor CLI; effort=medium; speed=normal
+START=see gb-rd1-start.txt (2026-10-13T16:18:09+08:00)
+SCOPE=READ-ONLY review of terminal-arpg PR #41 (G8L-169 D1), head 1e97d4bb, base fcfa60c1. No edits, commits, pushes, production reads or process kills.
+VERDICT=BLOCKING (2 blocking, 2 non-blocking)
+
+VERIFIED PASS
+- Pinned 81eb82f7 ancestor: merge-base --is-ancestor 81eb82f7 1e97d4bb exit 0; real-repo test confirms ancestor of fcfa60c1. Consumer checks ancestor of remote main (krm-hp60-executor-continuation.mjs:82,100).
+- Allowlist literal, 18 entries, no globs (krm-hp60-executor-continuation.mjs:22-30). git diff --no-renames --name-only 81eb82f7..1e97d4bb = exactly those 18 paths. Consumer requires every path in list and exact equality with live diff (:105-106).
+- Diff sha256 bound (:107), computed with --no-ext-diff --no-renames --binary (:43,69).
+- Record: closed key set + record_sha256 (:31-32,94); authority bytes read from the live authority commit, single parent == authority_parent (:79-81,109); parent/child equal after stripping only release_admissions[HP60].executor_continuation (:111-114).
+- Replace path (1e97d4bb): cannot be abused. strip() removes only the HP60 executor_continuation on both sides and compares the whole document, so no other field can change; the new record must itself pass full validation with new_sha == HEAD == remote main (:101-102), so an older record cannot be replayed. Producer additionally limits the replaced entry to the HP60 schema (publication.mjs:23).
+- Fingerprints from git blobs: ls-tree + cat-file --batch (:46-64); LF/CRLF test passes; working-copy fingerprint is rejected (test :150-156).
+- Action gating: v2 entry passes recoveryAction, so non-allowed actions get null and the original V2_EXECUTOR_EXACT_SHA_MISMATCH (:93; krm-v2-authority.mjs:770). executeKrm/assertV2TransactionAuthority reject everything except acceptance/finalize/abort via assertG111BClosureAction (krm-v2-authority.mjs:127-128,904; krm-release-executor.mjs:1042,1082). executorGate uses abort only when abort/intent.json exists (krm-release-executor.mjs:1441). Without a record recordOf() returns null and nothing changes (test :75-81).
+- :592 fix correct: HP60 now routes to verifyHp60ContinuationTooling (krm-release-bundle.mjs:593-594); the old route required acceptance_continuation and would always fail for HP60. Retained-tooling check allows differences only at record paths (:128-131).
+- Final receipt binds the record (krm-release-executor.mjs:1376) and verifyKrmFinalReceipt reads it back against the authority commit (krm-executor-contract.mjs:1297; it runs outside the NOTIFICATION_ONLY if because there are no braces).
+- Line-limited files: numstat adds == deletes on all 6 modified files; check-structure-budget PASS violations=0.
+- Tests: node --test ops/ro-stack/tests/test-krm-hp60-executor-continuation.mjs = 31 tests, 31 pass, 0 fail, 147 s, exit 0.
+
+BLOCKING FINDINGS
+1. [RESOLVES THE DONE UNKNOWN] HP60 v2-finalize fails every time and leaves the transaction stuck when user_visual is NOTIFICATION_ONLY.
+   - Without a user observation the generator always emits NOTIFICATION_ONLY (krm-acceptance-generator.mjs:79-80), so finalize writes verifier_provenance from ctx.executionAuthority (krm-release-executor.mjs:1377-1378).
+   - In that identity executor_sha is the HP60 pin view tooling_sha 81eb82f7 (krm-v2-authority.mjs:742,793) and fingerprint is the working-copy fingerprint of MERGED_MAIN (krm-v2-authority.mjs:878).
+   - verifyAcceptanceVerifierProvenance reads the RAW authority without hp60ToolingAuthority (krm-v2-authority.mjs:516). It then requires p.executor_sha == raw global tooling_sha and p.fingerprint == raw executor_fingerprint (:499-500). The original branch also requires p.fingerprint == sealed FF2AF820... (:507-508). The executor graph changed (krm-release-executor.mjs and others), so the fingerprint check fails regardless of the global tooling_sha value.
+   - The error is thrown at krm-release-executor.mjs:1381, AFTER writeNew(final-receipt.json) at :1379. Each retry goes back into finalize (:1164) and fails again. Abort is then refused by KRM_ABORT_TERMINAL_OR_RECOVERY_EXISTS (krm-abort.mjs:69-70). Result: lease held, drift OPEN, no exit path in the tool.
+   - v2-acceptance itself is NOT blocked (krm-release-executor.mjs:1119-1122 only runs acceptance()).
+   - No test covers verifyKrmFinalReceipt with an HP60 record plus NOTIFICATION_ONLY.
+   - Disposition: FIX_MINIMAL (technical, Grok Bot). Make provenance verification HP60-record-aware (apply the hp60ToolingAuthority view and bind provenance to the record; note that the record's new_fingerprint is blob/LF while provenance stores the working-copy fingerprint). Preferably verify the receipt object before writeNew. Add a finalize round-trip test. Until this is merged, f23 must not run v2-finalize. If v2-abort is chosen instead, it is not affected.
+2. The abort receipt is bound but never verified on readback, which does not meet the stated scope ("bound into final AND abort receipts and verified on readback").
+   - krm-abort.mjs:539 only adds the field. Abort readers krm-abort-lineage.mjs:24-28 and krm-hunt-abort-closure.mjs:64-68 never call verifyHp60ContinuationReceipt.
+   - The test (test-krm-hp60-executor-continuation.mjs:174-176) calls the verifier directly, not through any abort reader.
+   - Disposition: FIX_MINIMAL. Call verifyHp60ContinuationReceipt where the abort receipt is read back (verifyAbortedLineage), and add a test through that reader.
+
+NON-BLOCKING
+3. verifyHp60ContinuationReceipt returns true when the field is absent (krm-hp60-executor-continuation.mjs:141; test :177). A receipt for a transaction that ran under a record is not forced to carry it. Receipts are hash-referenced from the journal, so the risk is low. NO_FIX acceptable; optionally require the field when receipt EXECUTOR_SHA == pinned and current authority carries the record.
+4. R5 line counts were held by appending imports and calls to existing lines with ';' (krm-abort.mjs:14, krm-executor-contract.mjs:17,1297, krm-release-bundle.mjs:33, krm-v2-authority.mjs:13,128, krm-release-executor.mjs:1556). This meets the letter of the line budget at a readability cost. NO_FIX.
+
+DONE_CLAIMS_CHECK=GATE / BUNDLE / R5 / FINGERPRINT / TESTS claims confirmed. The RECEIPTS claim is only half true: final receipt is verified on readback, abort receipt is not (finding 2). UNKNOWN resolved as BLOCKING (finding 1).
+NEXT=Author fixes 1 and 2 on fix/G8L-169-executor-continuation; re-review; only then merge, publish the record and run f23.
+PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE
+
 ## 2026-10-13 16:26:42 +08:00 | NOTE | G8L-169 gb-d1 process-kill side-effect audit (read-only)
 
 - gb-d1 (Cursor Opus, 15:24-16:07 +08:00) said in its DONE that it killed its own stuck test node process and git processes started in the previous 20 minutes. It could not confirm whether any of those git processes belonged to other work.
