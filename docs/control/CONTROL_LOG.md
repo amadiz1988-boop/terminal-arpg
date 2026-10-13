@@ -1,3 +1,15 @@
+## 2026-10-13 16:26:42 +08:00 | NOTE | G8L-169 gb-d1 process-kill side-effect audit (read-only)
+
+- gb-d1 (Cursor Opus, 15:24-16:07 +08:00) said in its DONE that it killed its own stuck test node process and git processes started in the previous 20 minutes. It could not confirm whether any of those git processes belonged to other work.
+- Read-only audit at 16:24-16:26 +08:00:
+  - Production login/char/map-server (PIDs 36828/13668/28808, started 13:20) and dashboard.mjs (37376, started 13:36) are all alive and listening on 127.0.0.1:6901/6122/5122/8788.
+  - https://play.g8land.com/ returns HTTP 200 and #loginSubmit is present.
+  - PC10 handoff codex exec resume (PID 24224, started 14:09) is alive.
+  - gb-rd1 (PID 39080, started 16:16, after the kill window) is alive.
+  - No git index.lock found under .codex\worktrees or ghost-island-production.
+- Result: no evidence of harm to production or to the long-lived sessions. Any short-lived git command from another session in that window may have failed once and cannot be ruled out.
+- Rule: no run may kill processes it did not start. This will be added to every executor prompt.
+- ACTIVE_BRANCH_COUNT: terminal-arpg remote heads=312; ghost-island-rathena remote heads=56. Cleanup stays in G8L-164 (after HP60).
 ## 2026-10-13 16:13:41 +08:00 | START | G8L-169 gb-rd1 independent review of PR #41
 
 START gb-rd1 card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:13:41+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-review-d1 head=1e97d4bb base=fcfa60c1 mode=read-only review
