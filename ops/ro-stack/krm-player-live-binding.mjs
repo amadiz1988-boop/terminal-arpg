@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {bytesHash,same} from './krm-release-data.mjs';
+import {bytesHash,same,isWebRelease} from './krm-release-data.mjs';
 import {validateCutover} from './krm-v2-authority.mjs';
 import {STATE,assertRoot,hash,at,verifyReference} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
@@ -28,7 +28,7 @@ export function readAppliedPlayerIdentity(root,tx,leaseId,fence,{testMode=false}
       plan.manifest.sha256===admission.manifest.sha256&&journal.manifest?.sha256===plan.manifest.sha256&&
       admission.manifest_digest===m.manifest_digest&&lease.manifest_digest===m.manifest_digest&&m.manifest_digest===manifestDigest(m)&&
       m.web_only_governance?.transaction_id===tx&&m.web_only_governance.owner_task_id===lease.owner_task_id,'WEB_PLAN');
-    const d=validateCutover(m.release_data);need(d.kind==='WEB_ONLY'&&d.release_id===tx&&d.owner_task_id===lease.owner_task_id&&
+    const d=validateCutover(m.release_data);need(isWebRelease(d)&&d.release_id===tx&&d.owner_task_id===lease.owner_task_id&&
       m.web_git_sha===d.sources.web.sha&&m.candidate_native_commit===d.sources.native.sha&&m.asset_git_sha===d.sources.assets.sha,'WEB_RELEASE');
     for(const row of m.files)need(hash(at(root,row.path))===row.sha256.toUpperCase(),'PAYLOAD_CHANGED:'+row.path);
     for(const row of m.removed_files||[])need(!fs.existsSync(at(root,row.path)),'REMOVED_PATH_PRESENT:'+row.path);

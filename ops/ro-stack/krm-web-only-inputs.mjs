@@ -5,12 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {sealReleaseData,validateReleaseData,fixedExecutorIdentity,dataHash,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from './krm-release-data.mjs';
+import {sealReleaseData,validateReleaseData,fixedExecutorIdentity,dataHash,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA,WEB_PRIVATE_ADD,validatePrivateAdditionPackage} from './krm-release-data.mjs';
+import {createGachaPrivateCandidate} from './krm-gacha-private-assets.mjs';
 import {validateCutover,AUTHORITY_REF,AUTHORITY_PATH,REPOSITORY} from './krm-v2-authority.mjs';
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
+import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,assertGachaPrivateAssetInventory,GACHA_PRIVATE_ASSET_ROWS,GACHA_ASSET_RECORD_PATH} from './web-runtime-source-policy.mjs';
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
 import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 
@@ -157,14 +158,21 @@ export function readFinalizedPredecessor(root,transaction){
 
 // ---------- release ----------
 // Pure derivation from a verified predecessor and the exact Git tree. No hard-coded hashes.
-export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,productVersion,executor}){
+export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,productVersion,executor,privateAddition}){
   need(ownerId(owner)&&txId(transaction)&&transaction!==p.product.deploy_id,'RELEASE_IDENTITY');
   need(sha40(executor?.sha)&&hex64(executor?.fingerprint),'EXECUTOR_IDENTITY');
   need(/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(webRef||'')&&sha40(source?.sha),'WEB_SOURCE');
   const prior=new Map(p.files.map(r=>[r.path,r])),changes=[],next=new Map(prior);
   const read=cachedReader(source.read);
   const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
-  assertGachaPrivateAssetInventory([...shipped],read,p.files);
+  if(privateAddition){
+    need(shipped.has(GACHA_ASSET_RECORD_PATH),'GACHA_RUNTIME_REQUIRED');
+    for(const pin of GACHA_PRIVATE_ASSET_ROWS){
+      need(!prior.has(pin.path),'GACHA_ASSET_ALREADY_PRESENT:'+pin.path);
+      next.set(pin.path,{...pin});changes.push({path:pin.path,operation:'ADD',before_sha256:null,after_sha256:pin.sha256});
+    }
+  }
+  assertGachaPrivateAssetInventory([...shipped],read,[...next.values()]);
   for(const file of shipped){
     const bytes=read(file),after=bytesHash(bytes),old=prior.get(file);
     if(old&&old.sha256===after){need(old.size===bytes.length,'SIZE_MISMATCH:'+file);continue;}
@@ -178,20 +186,21 @@ export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,
   need(changes.length>0,'NO_WEB_CHANGES');
   changes.sort((a,b)=>a.path.localeCompare(b.path));
   const inventory=[...next.values()].sort((a,b)=>a.path.localeCompare(b.path)),d=p.releaseData;
-  const release=sealReleaseData({schema_version:RELEASE_SCHEMA,release_id:transaction,owner_task_id:owner,kind:'WEB_ONLY',
+  const release=sealReleaseData({schema_version:RELEASE_SCHEMA,release_id:transaction,owner_task_id:owner,kind:privateAddition?WEB_PRIVATE_ADD:'WEB_ONLY',
     executor:{schema_version:EXECUTOR_SCHEMA,sha256:executor.fingerprint.toUpperCase(),adapter:'canonical-dashboard'},
-    sources:{web:{repository:REPOSITORY,ref:webRef,sha:source.sha},native:structuredClone(d.sources.native),assets:structuredClone(d.sources.assets)},
+    sources:{web:{repository:REPOSITORY,ref:webRef,sha:source.sha},native:structuredClone(d.sources.native),assets:structuredClone(privateAddition?.sources??d.sources.assets)},
     predecessor:{product:structuredClone(p.product),transaction:structuredClone(p.transaction)},inventory,changes,
-    private_assets:{manifest_sha256:p.asset_identity.asset_manifest_sha256,package_sha256:p.asset_identity.asset_package_sha256,
+    private_assets:{manifest_sha256:privateAddition?.manifest_sha256??p.asset_identity.asset_manifest_sha256,package_sha256:privateAddition?.package_sha256??p.asset_identity.asset_package_sha256,
+      ...(privateAddition?{addition:structuredClone(privateAddition.addition)}:{}),
       required_paths:inventory.filter(r=>r.source_class==='PRIVATE_ASSET_RELEASE').map(r=>r.path)},
     database:{policy:'RETAIN',schema_before:d.database.schema_after,schema_after:d.database.schema_after,old_code_compatible:true,automatic_destructive_rollback:false},
     acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']},
     cutover:{schema_version:'krm-canonical-cutover-v2',product_version:productVersion,executor_exact_sha:executor.sha,
-      sql_identity:dataHash(p.sql),config_identity:dataHash(p.config||[]),web_overlay_chain:[],mutation_scope:['WEB'],
+      sql_identity:dataHash(p.sql),config_identity:dataHash(p.config||[]),web_overlay_chain:[],mutation_scope:privateAddition?['WEB','ASSETS']:['WEB'],
       rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,
         preimages_sha256:dataHash(changes.map(({path,before_sha256})=>({path,before_sha256})))},bundle_sha256:null}});
   validateReleaseData(release);validateCutover(release);
-  need(release.sources.native.sha===p.product.native_sha&&release.sources.assets.sha===p.product.asset_sha,'NON_WEB_SOURCE_CHANGED');
+  need(release.sources.native.sha===p.product.native_sha&&(privateAddition||release.sources.assets.sha===p.product.asset_sha),'NON_WEB_SOURCE_CHANGED');
   return release;
 }
 export function authorityProposal(release,releaseRef){
@@ -321,9 +330,20 @@ export function parseArgs(argv){
   return {command,args};
 }
 const req=(a,...k)=>{for(const x of k)need(typeof a[x]==='string'&&a[x].length>0,'MISSING_'+x.toUpperCase().replaceAll('-','_'));};
+function readPinnedPrivateInputs(a){
+  req(a,'private-pin','private-pin-sha256','private-manifest','private-package','private-read-contract');
+  const bytes=readRaw(a['private-pin'],'PRIVATE_PIN');need(bytesHash(bytes)===a['private-pin-sha256'].toUpperCase(),'PRIVATE_PIN_HASH');
+  return JSON.parse(bytes);
+}
 export function runCli(argv,{lsRemote}={}){
   const {command,args:a}=parseArgs(argv);
   if(command==='tx'){req(a,'web-sha','date');return {command,transaction_id:webTransactionId({webSha:a['web-sha'],date:a.date})};}
+  if(command==='gacha-assets'){
+    req(a,'previous-root','previous-sha','previous-manifest-sha256','previous-package-sha256','originals-root','output','capacity-plan');
+    const pin=createGachaPrivateCandidate({previousRoot:a['previous-root'],previousSha:a['previous-sha'],manifestSha256:a['previous-manifest-sha256'],
+      packageSha256:a['previous-package-sha256'],originalsRoot:a['originals-root'],output:a.output,capacityPlan:a['capacity-plan']});
+    return {command,pin,production_touched:false,remote_push:'NOT_RUN'};
+  }
   if(command==='release'){
     req(a,'production-root','predecessor-transaction','source-root','web-ref','web-sha','owner','transaction','product-version','executor-sha','output');
     const root=assertRoot(a['production-root'],false),out=freshOutputDirectory(a.output,root);
@@ -331,7 +351,14 @@ export function runCli(argv,{lsRemote}={}){
     const executor=verifyToolingRoot(path.resolve(a['tooling-root']||toolRoot),a['executor-sha']);
     const predecessor=readFinalizedPredecessor(root,a['predecessor-transaction']);
     const release=deriveWebRelease({predecessor,source:gitSourceTree(path.resolve(a['source-root']),a['web-sha']),webRef:a['web-ref'],
-      owner:a.owner,transaction:a.transaction,productVersion:a['product-version'],executor});
+      owner:a.owner,transaction:a.transaction,productVersion:a['product-version'],executor,
+      ...(a['private-pin']?{privateAddition:readPinnedPrivateInputs(a)}:{})});
+    if(a['private-pin']){
+      const pin=readPinnedPrivateInputs(a);validatePrivateAdditionPackage(release,readRaw(a['private-manifest'],'PRIVATE_MANIFEST'),readRaw(a['private-package'],'PRIVATE_PACKAGE'));
+      need(bytesHash(readRaw(a['private-read-contract'],'PRIVATE_READ_CONTRACT'))===release.private_assets.addition.read_contract_sha256,'PRIVATE_READ_CONTRACT_HASH');
+      const r=spawnSync('git',['ls-remote','--exit-code',pin.sources.repository,pin.sources.ref],{cwd:pin.source_root,windowsHide:true,encoding:'utf8',timeout:30000});
+      need(!r.error&&r.status===0&&r.stdout.trim()===pin.sources.sha+'\t'+pin.sources.ref,'PRIVATE_UNPUBLISHED');
+    }
     const releaseBytes=Buffer.from(json(release)),releaseRef={path:path.join(out,'release.json'),sha256:bytesHash(releaseBytes)};
     const refs=writeOutputs(out,[['release.json',release],['authority-proposal.json',authorityProposal(release,releaseRef)]]);
     need(refs['release.json'].sha256===releaseRef.sha256,'RELEASE_BYTES_CHANGED');

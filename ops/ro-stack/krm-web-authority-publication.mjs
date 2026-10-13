@@ -8,7 +8,8 @@ import {validateCutover,validateToolingAuthority,TOOL_ROOT,REPOSITORY,AUTHORITY_
 import {assertMainPublicationFacts,mainToolingPin,liveInputs,outputDirectory,put,git,remote,
   createAuthorityCommit,assertAuthorityCommit,authorityPushArgs} from './krm-hp60-authority-publication.mjs';
 import {readKrmSealInput} from './krm-release-identity.mjs';
-import {same,dataHash,bytesHash} from './krm-release-data.mjs';
+import {same,dataHash,bytesHash,isGachaPrivateAddition,privateAdditionProfile} from './krm-release-data.mjs';
+import {readWebPrivateAddition} from './krm-web-only-executor.mjs';
 import {assertRoot,hash,verifyReference} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
@@ -27,12 +28,20 @@ export function buildWebAuthorityProposal(authority,release,facts){
   need(same(restored,authority),'LEGACY_AUTHORITY_CHANGED');return proposal;
 }
 // Complete derivation from the authenticated predecessor and Git materialized bytes.
-export function assertWebPublicationBytes(d,baseline,source){
+export function assertWebPublicationBytes(d,baseline,source,privateAssets=null){
   validateCutover(d);assertMainWebForward(d);
   const old=new Map(baseline.map(r=>[r.path,r])),next=new Map(old),changes=[];
   const read=cachedReader(source.read);
   const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
-  assertGachaPrivateAssetInventory([...shipped],read,baseline);
+  if(isGachaPrivateAddition(d)){
+    need(privateAssets?.proof?.remote_verified===true,'PRIVATE_REMOTE_REQUIRED');
+    for(const pin of privateAdditionProfile(d).rows){
+      const bytes=privateAssets.payload.get(pin.path);
+      need(!old.has(pin.path)&&bytes&&bytes.length===pin.size&&bytesHash(bytes)===pin.sha256,'PRIVATE_ASSET_BYTES');
+      changes.push({path:pin.path,operation:'ADD',before_sha256:null,after_sha256:pin.sha256});next.set(pin.path,{...pin});
+    }
+  }
+  assertGachaPrivateAssetInventory([...shipped],read,[...next.values()]);
   for(const p of shipped){
     const bytes=read(p),h=bytesHash(bytes),before=old.get(p);
     if(before&&before.sha256.toUpperCase()===h){need(before.size===bytes.length,'SIZE');continue;}
@@ -63,17 +72,20 @@ function releaseInputs(args){
   const root=assertRoot(args['production-root'],false),proof=precheckCompositePredecessor(root,[],{details:true,releaseData:d});
   need(proof.pass===true&&proof.lease_id==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&proof.next_fence===42,'PREDECESSOR_LEASE_FENCE');
   const oldManifest=verifyReference(path.dirname(path.join(root,proof.authority.base_bundle_ref.path)),proof.authority.base_bundle.manifest);
-  need(d.private_assets.manifest_sha256===oldManifest.asset_manifest_sha256&&
+  let privateAssets=null;
+  if(isGachaPrivateAddition(d))privateAssets=readWebPrivateAddition({privateReadContract:args['private-read-contract']},
+    {release_data:d,private_asset_source_root:args['private-root']});
+  else need(d.private_assets.manifest_sha256===oldManifest.asset_manifest_sha256&&
     d.private_assets.package_sha256===oldManifest.asset_package_sha256,'PRIVATE_IDENTITY_CHANGED');
   const baseline=proof.authority.chain.files.map(r=>({path:r.path,sha256:r.sha256,size:fs.statSync(path.join(root,r.path)).size,source_class:r.source_class}));
-  assertWebPublicationBytes(d,baseline,sourceTree(args['source-root'],d));
+  assertWebPublicationBytes(d,baseline,sourceTree(args['source-root'],d),privateAssets);
   return {release:d,root,releaseRef:reference(args.release),baseline_sha256:dataHash(proof.authority)};
 }
 export function parseWebPublicationArgs(argv){
   const [action,...rest]=argv,args={action};
   need(['pin','prepare','publish'].includes(action),'ACTION');
   const allowed=['owner','transaction','tooling-sha','authority-parent','output','production-root','source-root',
-    'release','release-sha256','publication-plan','publication-plan-sha256','execute'];
+    'release','release-sha256','publication-plan','publication-plan-sha256','private-root','private-read-contract','execute'];
   for(let i=0;i<rest.length;i+=2){const k=rest[i]?.slice(2);
     need(rest[i]?.startsWith('--')&&allowed.includes(k)&&typeof rest[i+1]==='string'&&!(k in args),'ARGUMENT');args[k]=rest[i+1];}
   need(action==='publish'?args.execute==='true':args.execute===undefined,'EXPLICIT_PUBLICATION');return args;
@@ -89,6 +101,7 @@ export function webAuthorityAction(args){
     const plan={schema_version:'krm-web-authority-publication-v1',transaction:args.transaction,owner:args.owner,
       authority_parent:args['authority-parent'],authority_before_sha256:live.authorityHash,authority_child:child,tooling:mainToolingPin(live.facts),
       production_root:opened.root,source_root:args['source-root'],release:opened.releaseRef,baseline_sha256:opened.baseline_sha256,
+      ...(isGachaPrivateAddition(opened.release)?{private_root:args['private-root'],private_read_contract:args['private-read-contract']}:{}),
       proposal:proposed,release_digest:opened.release.digest,publication_argv:authorityPushArgs(child)};
     return {result:'KRM_WEB_AUTHORITY_DRAFT_READY',plan:put(dir,'publication-plan.json',plan),release_digest:plan.release_digest,
       production_touched:false,admission_published:false};
@@ -99,7 +112,7 @@ export function webAuthorityAction(args){
     plan.authority_parent===args['authority-parent']&&plan.authority_before_sha256===live.authorityHash&&
     same(plan.tooling,mainToolingPin(live.facts))&&same(plan.publication_argv,authorityPushArgs(plan.authority_child)),'PLAN_CHANGED');
   const opened=releaseInputs({...args,'production-root':plan.production_root,'source-root':plan.source_root,
-    release:plan.release.path,'release-sha256':plan.release.sha256});
+    release:plan.release.path,'release-sha256':plan.release.sha256,'private-root':plan.private_root,'private-read-contract':plan.private_read_contract});
   const proposal=readKrmSealInput(plan.proposal.path,plan.proposal.sha256);
   need(opened.release.digest===plan.release_digest&&opened.baseline_sha256===plan.baseline_sha256&&
     same(proposal,buildWebAuthorityProposal(live.authority,opened.release,live.facts)),'PLAN_INPUTS_CHANGED');

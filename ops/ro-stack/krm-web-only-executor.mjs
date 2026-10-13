@@ -113,8 +113,8 @@ export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
   const contract=JSON.parse(contractBytes),env=contract.processEnvironment;
   check(equal(Object.keys(env).sort(),['GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_OBJECT_DIRECTORY','GIT_OPTIONAL_LOCKS'])&&
     env.GIT_OPTIONAL_LOCKS==='0'&&path.isAbsolute(env.GIT_OBJECT_DIRECTORY)&&env.GIT_ALTERNATE_OBJECT_DIRECTORIES.split(path.delimiter).every(p=>path.isAbsolute(p))&&
-    path.resolve(a===G90_PRIVATE?contract.candidate.gitDir:contract.commands[0].argv[2])===path.resolve(root),'V2_PRIVATE_READ_CONTRACT_ROOT');
-  const run=(args,binary=false)=>{const result=spawnSync('git',args,{cwd:root,windowsHide:true,timeout:30000,
+    path.resolve(a===G121_PRIVATE?contract.commands[0].argv[2]:contract.candidate?.gitDir??'')===path.resolve(root),'V2_PRIVATE_READ_CONTRACT_ROOT');
+  const run=(args,binary=false,input)=>{const result=spawnSync('git',args,{cwd:root,windowsHide:true,timeout:30000,input,
     env:{...process.env,...env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'Never'},maxBuffer:32*1024*1024,...(binary?{}:{encoding:'utf8'})});
     check(!result.error&&result.status===0,'V2_PRIVATE_GIT_SOURCE');return binary?result.stdout:result.stdout.trim();};
   check(run(['rev-parse',a.sha+'^'])===a.parent,'V2_PRIVATE_PARENT');
@@ -125,7 +125,16 @@ export function readWebPrivateAddition(c,m,{verifyRemote=true}={}){
   for(const row of d.inventory.filter(x=>x.source_class==='PRIVATE_ASSET_RELEASE')){
     const pin=rows.get(row.path);check(pin&&pin.size===row.size&&sameHash(pin.sha256,row.sha256),'V2_PRIVATE_COMPLETE_MANIFEST');}
   const payload=new Map();
-  for(const pin of a.rows){const bytes=blob('krm/v1/assets/'+pin.path);
+  if(d.private_assets.addition?.profile==='world-tree-gacha-v1-private-assets'){
+    const batch=run(['cat-file','--batch'],true,Buffer.from(a.rows.map(r=>a.sha+':krm/v1/assets/'+r.path).join('\n')+'\n'));let offset=0;
+    for(const pin of a.rows){
+      const end=batch.indexOf(10,offset),header=batch.subarray(offset,end).toString('ascii').match(/^[a-f0-9]{40,64} blob (\d+)$/);
+      check(end>=offset&&header&&Number(header[1])===pin.size,'V2_PRIVATE_SOURCE_BYTES');
+      const bytes=batch.subarray(end+1,end+1+pin.size);offset=end+2+pin.size;
+      check(batch[offset-1]===10&&bytes.length===pin.size&&sameHash(digest(bytes),pin.sha256),'V2_PRIVATE_SOURCE_BYTES');payload.set(pin.path,bytes);
+    }
+    check(offset===batch.length,'V2_PRIVATE_SOURCE_BYTES');
+  }else for(const pin of a.rows){const bytes=blob('krm/v1/assets/'+pin.path);
     check(bytes.length===pin.size&&sameHash(digest(bytes),pin.sha256),'V2_PRIVATE_SOURCE_BYTES');payload.set(pin.path,bytes);}
   return {proof:{sha:a.sha,ref:a.ref,repository:a.repository,manifest_sha256:a.manifest,package_sha256:a.package,
     rows:a.rows,read_contract:{path:path.resolve(contractFile),sha256:a.read_contract},remote_verified:verifyRemote},payload};

@@ -143,7 +143,6 @@ export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}
   const wanted=new Set([...tracked].filter(p=>!/(?:^|\/)(?:tests?|poc)(?:[-./]|$)/i.test(p)).filter(p=>/^(ops\/ro-stack\/(dashboard\/)|public\/ro\/|docs\/ro-asset-index\/)/.test(p) ||
     ['ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard-service.ps1','ops/ro-stack/ro-stack.ps1','ops/ro-stack/developer-admin-action.mjs','docs/ro-floor-theme-asset-index.json','docs/project-control/canonical-test-fixtures.json'].includes(p)));
   for(const p of assets.keys()){assertDeployablePath(p);wanted.add(p);}
-  if(tracked.has(GACHA_ASSET_RECORD_PATH))wanted.add(GACHA_ASSET_RECORD_PATH);
   // Closure discovery reads only the canonical candidate, never Production.
   const closure=runtimeClosure({files:[...wanted].map(path=>({path}))},candidateRoot,candidateRoot,true);
   for(const item of closure.dependencies){
@@ -152,7 +151,9 @@ export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}
     if(!audit)fail(tracked.has(item.target_path)||assets.has(item.target_path),`UNAPPROVED_REQUIRED_FILE:${item.target_path}`);
     wanted.add(item.target_path);
   }
-  if(wanted.has(GACHA_ASSET_RECORD_PATH)){
+  if(wanted.has('ops/ro-stack/gacha-media.mjs')){
+    fail(tracked.has(GACHA_ASSET_RECORD_PATH),'GACHA_ASSET_RECORD_REQUIRED');
+    wanted.add(GACHA_ASSET_RECORD_PATH);
     for(const r of GACHA_PRIVATE_ASSET_ROWS)wanted.add(r.path);
     try{assertGachaPrivateAssetInventory([...wanted],p=>fs.readFileSync(boundedPath(candidateRoot,p)),assetManifest.assets);}
     catch(e){if(!audit)throw e;closure.errors.push(e.message);}
