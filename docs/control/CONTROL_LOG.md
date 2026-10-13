@@ -1,3 +1,19 @@
+## 2026-10-14T02:30:11.0369288+08:00 | G8L-171 BLOCKED | 新main必要debug政策文件缺失
+
+Linear = G8L-171；維持In Progress，未標Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13683-3893-7833-b4a5-214594bca01b，session turn_context核對PASS。
+已完成 = 依RESUME NOTE 2跳過已完成第1步，origin/main=1137f91eb704f33a24a99de0ab2a4255d4394f77，gb-gacha9 detached同SHA；PR57遠端docs/G8L-171-storage-growth-policy的空ls-remote結果記為ALREADY_DELETED，本次沒有再次merge或送branch-delete。
+開始同步 = RESUMED CONTROL_LOG bce904ee368b21d0206bc021486eb186685c7936正常push、遠端SHA讀回PASS；Linear34057985-42c6-4530-bc58-945591c2952b原文讀回完全一致。
+FIRST_BROKEN_TRANSITION = 第2步required document read。exact path C:/Users/Administrator/.codex/worktrees/gb-gacha9/docs/debugging/debug-tooling-policy.md；Get-Content -Raw -Encoding UTF8回PathNotFound、ItemNotFoundException。新main的agents-debugging-acceptance.md明定DEBUG_TOOLING_MANDATORY_V1並引用此完整操作契約；任務同時要求mandatory debug registry/report checks全綠。
+程序偏差 = 文件讀取失敗後，同一shell命令仍執行node ops/ro-stack/ghost-island-dev.mjs capabilities deployment --json，結果STATUS=OK、registry READ_ONLY；沒有讀寫live state或啟動resolver/candidate。此為讀檔失敗後未即時中止同命令的偏差；發現後停止所有產品動作。更早control-log工作樹的文件metadata盤點路徑錯誤也已保留tool output；該三檔在新main worktree後續存在性查核成功，未以錯誤路徑宣稱新main缺失。
+停止依據 = gb-gacha10-run/PROMPT.md HARD RULE：every preflight check passed before incoming/candidate/Production mutation；any genuine preflight failure -> BLOCKED and exit immediately。只完成必要BLOCKED日誌及同文同步，不補文件、不修改工具、不重試、不建立candidate或續接部署。
+分支／SHA／推送 = 產品無新提交，main1137f91e原已遠端；日誌control-log已知bce904ee368b21d0206bc021486eb186685c7936。本筆日誌自身提交/push/Linear同步寫入當下尚未執行，最終結果寫STATUS及對話。
+進行中分支數 = 本輪fetch後已核1，分母為未合併origin/main的六類G8L遠端分支，僅test/G8L-184-test-tooling-v1，上限5；結束時未再次全專案盤點，CURRENT_TOTAL=未確認。
+部署／測試 = required docs預檢BLOCKED；capacity/source-resolution NOT_RUN，全部inherited rows SHA256 match NOT_VERIFIED；source-only candidate、full rehearsal、mandatory registry/report、main FREEZE、Production deploy/restart、TEST_PLAYER desktop/mobile/screenshots、KRM finalize、cleanup均NOT_RUN。draw/redeem live LOCKED未驗，G8L-183 full verification/total deploy=NOT_MEASURED；LIVE未成立。
+Production／範圍 = production_touched:false，Production/DB/角色/服務mutation=0；沒有取得lease、手改journal、使用Production補candidate或建立新worktree。G8L-184 source不修改。原有4份untracked LFS hooks及前run候選/證據保留，未刪任何stream殘留。
+DEBUG_TOOL_GATE = BLOCKED_BY_REQUIRED_POLICY_DOCUMENT；DEBUG_TOOL_IDS = NOT_RUN；DEBUG_TOOL_COMMAND = NOT_RUN；DEBUG_TOOL_RESULT = NOT_RUN；DEBUG_TOOL_CHECK = NOT_RUN；READY / DONE = NO。Developer Console capability查詢有結果，未以此替代mandatory checker或source-resolution。
+未推送 = 產品變更0、無本輪未推產品提交；本機run日誌/證據與既有hooks留本機。唯一Git變更為CONTROL_LOG單檔回報，推送/同文同步結果完成後另報。
+下一步／待決策 = 本run終止BLOCKED，不向使用者提問。中控先處理新main所引用的exact debug政策文件缺口，明確授續作後從第2步預檢接續；本輪不擴大修復或新增遊戲內容。
+
 ## 2026-10-14T02:28:00.6934917+08:00 | G8L-171 RESUMED / START | 接續第2步唯讀預檢
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13683-3893-7833-b4a5-214594bca01b，依本次session turn_context核對。
