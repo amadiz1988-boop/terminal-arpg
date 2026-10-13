@@ -1,3 +1,15 @@
+## 2026-10-13T23:26:50.3722647+08:00 | G8L-171 RESUMED | registry PR 發布續接
+
+- Linear：G8L-171；原 START c5edf880，沿用原開始紀錄。
+- 實際設定：model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a135dd-dd5c-78e3-b8b1-c15c5e4ba0c5，已核對 turn_context。
+- 分支：fix/G8L-171-registry；工作 SHA=d21b5a637b8b99835b1049da5ca5e7f03fe2f97a；origin/main=c4489058fb754c9159b0d80e0b70b06bc7ac769c。
+- 推送：產品提交尚未推送；本筆 CONTROL_LOG 提交與推送尚未執行。
+- 進行中分支：git fetch --prune 後，未合併 origin/main 的 origin G8L 編號任務分支=4：docs/G8L-163-rathena-60-commit-review、fix/G8L-169-executor-continuation、perf/G8L-183-deploy-90pct、test/G8L-184-test-tooling-v1。發布 registry 分支後=5，符合上限。G8L-185 阻擋由重新盤點解除。
+- 測試：既有 mandatory registry checker 本次重驗 PASS、0 errors；獨立 gpt-6.1-sol ultra Fast OFF review CLEAN，exact d21b5a63，沿用原證據。
+- 部署：尚未執行；main 未 FREEZE；Production 寫入=0。
+- 下一步：推送 exact registry commit、開 PR、核對 CI、CONTROL_LOG/Linear MERGE START 與唯讀 finalize-not-running 檢查後合併，再重建 source-only candidate 與 full rehearsal。
+- 待決策：無；保留 13c2e37d，依任務不做進一步操作；G8L-184 工作樹與分支維持保護。
+
 ## 2026-10-13T23:22:54.6111451+08:00 G8L-171 REGISTRY LOCAL PASS / DELIVERY BLOCKED
 
 Linear = G8L-171；分支名額阻擋 G8L-185（已建立並blocks G8L-171）；後續G8L-183保持原狀。
