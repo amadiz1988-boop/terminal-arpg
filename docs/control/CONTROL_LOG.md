@@ -1,3 +1,36 @@
+## 2026-10-14T03:27:42.543551+08:00 | G8L-171 READY PR #58 | 偵錯規則與測試還原驗收完成
+
+Linear = G8L-171；維持 In Progress，停在 PR；G8L-188 維持既有後續追蹤。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136b2-7fc0-7cd1-8a32-4204d0203c18。
+承接 = START f51c18f7240adc513c5c80aea63a795bc17d7259；本輪 RESUMED 8edf1648b2490c9a3495bfb9d6c491c06654d2a7 正常 push／遠端 SHA／單檔提交／Git blob 同文 PASS；Linear ec1d0097-d2f0-43e3-a826-91de8552beac 同文讀回 PASS。
+LAST_GOOD = run 15、16 暫存樹 3db5f4f53045c0f178c725ac1b68129ecaf91c27，case 3、7 逐 bytes 核對 PASS；policy 來源 0a7d589ba5c02bfebf5a6976a4dc7f82ae24957a、checker 來源 3f5ce73e8005c5829518da77e895ffd3cf3d1eea、test 來源 834cfc713070116fccf0cfa8b4af196bc101aa16。
+CURRENT = 四檔已 commit／正常 push；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/58 open、merged=false、head=a99aadea352d5ce28fc45f8a2d8e92eea0a816dd。PR body 含 Refs G8L-171、五列 path/source commit/restored SHA-256/final SHA-256/size 表、rename 註記、限定偏差、測試與 preflight／CI 結果。
+FIRST_BROKEN_TRANSITION = run 16 case 14 的 validateRegistry(closed) 拒絕 closedBy 未登記工具 player-scenario-runner；同檔 case 15、16、18 仍有已移除 ID。
+ROOT_CAUSE = 舊測試 fixture 使用 player-scenario-runner、player-action-trace、command-contract-parity，與現行 registry 工具集合不一致。
+MINIMAL_FIX = 相對 834cfc713070116fccf0cfa8b4af196bc101aa16 只有 case 3、7、14、15、16、18 共十行偏差：3 限定工具 fixture／預期 path，7 USED ID／command，14 GAP_BUILT ID／command／closedBy，15 帶註記結果的 ID／command，16、18 各 ID；皆改用已登記 storage-budget-guard-v1。case 3、7 精確保留前輪修改，其他案例及斷言保持來源 bytes，刻意未知工具的負面案例保留。
+FILES_CHANGED = AGENTS.md；docs/debugging/debug-tooling-policy.md；scripts/check-debug-tool-evidence.mjs；scripts/test-check-debug-tool-evidence.mjs。policy／checker 與指定來源 byte-identical；registry 工作檔 SHA-256=4fb8003c81fc868c7b143bf8b91b146e5911800791c0cfc03e5165b2834f9747、Git blob SHA-256=da27746ae156f4addf8cbea7cafbbf6a3004cdbc111be60c3e120f35ddf20717，兩者各自保持原 bytes；既有 CRLF／LF 差異保留。G8L-184 與四份既有 untracked hooks 未操作。
+路徑修復 = d57bbeaab5b9a104711a8d80a0125bac366d7ec4 為 R100 rename，沿用 docs/control/MAINLINE_INTEGRATION_PLAN.md 原 bytes，未重建舊根路徑；AGENTS.md 差異只有第 5 行。
+TESTS = node scripts/test-check-debug-tool-evidence.mjs 23 PASS；structure full PASS agentsLines=400 codeFiles=840 registered=24 violations=0；structure staged PASS agentsLines=400 codeFiles=2；checker --registry-only PASS；git diff --check 與 --cached --check PASS；限定來源／hash／案例／四檔 scope 核對 PASS。證據 gb-gacha17-run/TEST_DEBUG.txt、STRUCTURE_FULL.txt、STRUCTURE_STAGED.txt、REGISTRY_CHECK.txt、VERIFY_FINAL_STAGED.json。
+PREFLIGHT = PASS，對 pushed PR #58 exact head a99aadea352d5ce28fc45f8a2d8e92eea0a816dd 執行完整唯讀檢查，refs=121 required=97 G8L-188 exceptions=24 missing outside exceptions=0；tested tree=8fa1eda39620f4d8b10affb20d39007a3097d499；保存 gb-gacha17-run/PREFLIGHT_PR_HEAD.json，來源／registry／其他案例 bytes 與遠端 head 核對 PASS。
+CI = GREEN；workflow CI 38454504557 completed/success，test job 115493628606 及全部 steps success；https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38454504557。證據 gb-gacha17-run/CI_EVIDENCE.json。
+Linear G8L-188 = 27ebac96-6ad7-4ef1-8d4e-5ba90d78e80f，已留言六例工具引用修正，同文讀回 PASS，24 個例外維持原追蹤。
+Review finding 處置 = 六例失效工具引用 FIX_MINIMAL，CONTINUATION 明示且完整 23 例通過；24 個 G8L-188 exceptions NO_FIX，依已核定分工保持追蹤。本輪新增修改六行，預估十行內；驗收已成立，停止擴大。
+分支／SHA／推送 = docs/G8L-171-debug-tooling-policy；a99aadea352d5ce28fc45f8a2d8e92eea0a816dd 正常 push，遠端 SHA 核對 PASS。本筆日誌使用 control-log，本筆自身 commit/push 尚未執行；完成後在對話回報自身 SHA 與同步結果。
+進行中分支數 = 3；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/：origin/docs/G8L-171-debug-tooling-policy、origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+LIVE_ACCEPTANCE = NOT_RUN；首頁載入、API p50/p95、操作反應、long task／掉幀 NOT_MEASURED，本輪為靜態規則與 checker 回歸測試。
+GIT_CHECKPOINT = a99aadea352d5ce28fc45f8a2d8e92eea0a816dd；產品 staged／unstaged 變更為 0。
+PRODUCTION_TOUCHED = NO；部署、restart、candidate、lease、DB、main push、merge、程序終止均未執行。
+READY / DONE = READY PR；產品部署與玩家驗收未執行，維持待審。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_IDS = N/A
+DEBUG_TOOL_COMMAND = node scripts/test-check-debug-tool-evidence.mjs
+DEBUG_TOOL_RESULT = PASS
+DEBUG_TOOL_EVIDENCE = gb-gacha17-run/TEST_DEBUG.txt、VERIFY_FINAL_STAGED.json、PREFLIGHT_PR_HEAD.json、CI_EVIDENCE.json
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪限還原既有靜態文件與 checker，修改 checker 測試 fixture 工具引用；未修改遊戲 runtime、Controller、Native control-flow，完整回歸與來源 bytes 核對已完成。
+未推送 = 產品變更無；run 證據／STATUS 為本機工作紀錄，既有四份 untracked hooks 保留且不屬本次提交。
+下一步／待決策 = 推送本筆 CONTROL_LOG 並同文同步 Linear G8L-171，核對遠端 SHA／內容及 Linear 讀回後停止；PR 留給中控審查，待決策無。
+DEBUG_TOOL_CHECK = PASS sha256:f897d102b9f3d46e
+
 ## 2026-10-14T03:19:53.713641+08:00 | G8L-171 RESUMED | 失效工具 ID 最小修正與 PR 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136b2-7fc0-7cd1-8a32-4204d0203c18，launch.ps1 與 turn_context 核對 PASS。
