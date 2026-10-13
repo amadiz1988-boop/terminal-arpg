@@ -1,3 +1,13 @@
+## 2026-10-14T07:03:46+08:00 | G8L-171 | gb-gacha25 START
+
+- 工作：依 gb-gacha25-run/PROMPT.md 執行 PR #59 Production 私有素材唯讀盤點，再依結果選擇 merge 到 LIVE 或原 PR 的 private-add delta。model=gpt-6.1-sol effort=ultra，來源為本 session turn_context 與 gb-gacha25-run/launch.ps1。
+- Routing：任務明定 worktree=C:/Users/Administrator/.codex/worktrees/gb-gacha21-private-assets-policy，branch=fix/G8L-171-private-assets-policy，HEAD=745de5878bb1f1796f7f17d38d7346f893edfea7；符合本次明示派工。PR #59 連接器獨立讀回 OPEN、merged=false、head=745de5878bb1f1796f7f17d38d7346f893edfea7；git ls-remote 同 SHA PASS。origin/main=f1171f76cf504e5515007b735c8ffe0f9115826d。
+- 範圍卡：核對全部 2145 path/sha256；全匹配才記 MERGE START、merge、pin 與既有發布鏈，draw/redeem 維持 LOCKED；缺漏則在原 PR 補 gacha WEB_PRIVATE_ADD 與 admit、sha mismatch、非 gacha WEB_ONLY 測試，CI 綠後 READY 並 STOP 等 Opus。預估產品 3 至 6 檔、150 至 300 行；不改遊戲內容、G8L-184、debug registry 或既有 untracked .githooks。
+- Finding 6156497295：FIX_MINIMAL，原任務明定 inventory 盤點與有缺漏時的 private-add 路徑；處理結果依本次 evidence 記錄。
+- 推送：本輪產品變更、commit、push 尚未執行；本筆 control-log 自身 commit、push、Linear 尚未執行，完成後在 STATUS 記錄 SHA 與同文讀回。
+- 部署：NOT_RUN；Production 盤點將採唯讀，不重啟 runtime。測試 NOT_RUN、LIVE_ACCEPTANCE NOT_RUN、Web 體驗量測 NOT_MEASURED。
+- 下一步：先正常推送本筆 control-log、同文同步 G8L-171，再讀取 Production inventory 並核對全部記錄。全專案進行中分支數未確認。
+
 ## 2026-10-14T06:16:28+08:00 | G8L-171 | gb-gacha24 READY
 
 READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
