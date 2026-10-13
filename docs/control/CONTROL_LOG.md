@@ -1,3 +1,172 @@
+## 2026-10-13 21:31:18 +08:00 | CLAUDE DONE + TECH RULING + START | G8L-171 gb-f46c / gb-r46c
+
+RUN = gb-f46c
+CARD = G8L-171
+MODEL = Claude Code Opus 5.5 (claude-opus-5-5), effort medium (as dispatched)
+BRANCH = fix/G8L-171-web-release-import-closure (PR #46)
+BASE_HEAD = bc9e7720bcef4e1d84da26833415aa7be71ad8b9 (fetched 2026-10-13 21:24 Taipei, unchanged at push)
+MERGE = origin/main 70f4f3dc merged normally -> c1484c1c (default merge message, same as earlier cce17886; no conflicts)
+HEAD_SHA = 57817b88b8e794721ea89b81bee2fcc7de5b4880
+PUSH = normal push bc9e7720..57817b88, hooks ran (pre-commit structure budget PASS), no force/rebase/--no-verify/hooksPath override; ls-remote confirms 57817b88
+COMMIT = G8L-171: Web import 類別改為固定允許清單，只收重算閉包內的 78 個模組，工具類一律擋下
+STARTED_AT = 2026-10-13 21:24 +08:00
+FINISHED_AT = 2026-10-13 21:31 +08:00
+NOTE: origin/main moved to 68059ad9 after the merge (fetched at push time). Not merged; task named 70f4f3dc.
+
+DESIGN (reviewer option a', tightest):
+- ops/ro-stack/web-runtime-source-policy.mjs: IMPORT_PATTERN + denylist replaced by WEB_RUNTIME_IMPORT_PATHS,
+  a fixed exact list of the 78 import-only modules of the recomputed closure (24 top-level, 29 persistent-agent/,
+  19 quest-runtime/, 6 web-experience/). webRuntimeReleaseClass admits a non-path-class file only if it is in that list.
+  validateReleaseData (krm-release-data.mjs:93) therefore rejects every WEB_ONLY ADD/REPLACE outside path classes + list.
+  Closure derivation fails closed with OUTSIDE_BOUNDARY for any unlisted import (new modules default to not shippable).
+- Second guard isWebToolingPath: krm-*, native-*, deploy-*, test-* (any depth), *-policy.mjs (any depth), tests/ (any depth),
+  server-manager/, cr-supply-config-test.mjs, and the 14 fixedExecutorIdentity ops/ro-stack modules. A listed path that
+  matches this guard is dropped unless it is one of RUNTIME_REQUIRED_TOOLING (exact names, no pattern).
+- /poc/gacha-v1 3-file allowlist (bc9e7720), path classes and WEB_RUNTIME_POLICY_VERSION unchanged.
+
+CONFLICT (RETURN_TO_USER):
+The task says cr-supply-config-test.mjs, test-fixture-command.mjs, *-policy.mjs and native-* must fail closed.
+dashboard.mjs imports these 5 statically at startup (dashboard.mjs:29,30,164,167,181; relocation-executor.mjs:13;
+world-map-teleport-catalog.mjs:6):
+  ops/ro-stack/cr-supply-config-test.mjs, ops/ro-stack/test-fixture-command.mjs,
+  ops/ro-stack/persistent-agent/native-supply-policy.mjs, persistent-agent/relocation-policy.mjs,
+  persistent-agent/world-map-teleport-policy.mjs
+If they fail closed, every real Web release fails with WEB_RUNTIME_IMPORT_CLOSURE, or the shipped dashboard cannot load
+(ERR_MODULE_NOT_FOUND). The reviewer (gb-r46b R1) also requires the two test-named files to stay shippable.
+Resolution applied: these 5 exact paths ship as RUNTIME_REQUIRED_TOOLING. All other paths matching the same patterns fail
+closed, including look-alikes (e.g. persistent-agent/test-fixture-command.mjs, quest-runtime/cr-supply-config-test.mjs,
+persistent-agent/new-policy.mjs, persistent-agent/native-new.mjs). Removing them from the release needs a dashboard.mjs change
+(lazy import behind fixtureTransportEnabled). That is a product change and was not made. Decision needed.
+
+REAL TREE (merged head):
+- webRuntimeReleasePaths: 210 paths, 78 import-only, identical to WEB_RUNTIME_IMPORT_PATHS.
+- Before: import class admitted 170 tracked files, 92 outside the closure. After: 78 admitted, 0 outside the closure.
+
+TESTS (ops/ro-stack/tests/test-krm-web-only-inputs.mjs, 20/20 PASS):
+- New "only the fixed import list ships ...": forged ADD and REPLACE -> WEB_ONLY_BOUNDARY for each class:
+  krm, native, deploy, test (incl. tests outside tests/), tests/, server-manager, policy, cr-supply look-alike,
+  executor graph, unlisted (production-promotion-gate, production-deployment-state, amend-*, bootstrap-*,
+  deployment-wrappers/.../formal-apply-once, persistent-agent/audit-*, plans/*.json, sql/*.json, world-tree-services json,
+  a new module). Derive with dashboard importing krm-web-only-executor.mjs or production-promotion-gate.mjs -> OUTSIDE_BOUNDARY.
+- New "tooling in the import list is only the exact startup set ...": list ∩ tooling == RUNTIME_REQUIRED_TOOLING;
+  no fixedExecutorIdentity file is listed; every executor-graph ops/ro-stack module is caught by the tooling guard.
+- New "this checkout: the fixed import list equals the recomputed closure ...": closure import-only == list, admitted ⊆ closure.
+- Synthetic closure test retargeted from gacha/rates.mjs, gacha/lazy.mjs to listed modules.
+- Mutation check: restoring the old pattern+denylist rule fails the 2 new list tests (18 pass / 2 fail); restored -> 20/20.
+- node --test ops/ro-stack/tests/test-krm-*.mjs (26 files): 429 tests, 426 pass, 2 fail, 1 skipped.
+  Failures predate this change (gb-r46b F4): test-krm-rehearsal "HP60-shaped rehearsal..." and
+  test-krm-tooling-continuation "this checkout: HP60 pin..HEAD is a tooling-only continuation", both
+  REHEARSAL_REAL_DIFF_NOT_TOOLING on pin 81eb82f7..HEAD (.gitignore, dashboard.mjs from main, plans/..., web-runtime-source-policy.mjs, scripts/storage-budget-guard*).
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS violations=0 (also PASS in pre-commit staged mode).
+
+FINDINGS DISPOSITION:
+- R1 BLOCKING: FIX_MINIMAL applied (option a').
+- Tooling-name conflict above: RETURN_TO_USER.
+- F2: unchanged (user decision; /poc/ allowlist kept). F3, F4: not handled (out of scope). F5, F6: NO_FIX.
+
+OPERATIONS:
+- Worktree C:/Users/Administrator/.codex/worktrees/gb-f46c (branch gb-f46c-work) created and removed with local branch; prune done.
+- No PR, no GitHub post, no merge to main, no GitHub REST API, no production access, no gacha asset reads or writes, no process kills.
+- CONTROL_LOG / Linear comment not written (task: post nothing).
+- Active branch count across the project: not inventoried (UNKNOWN).
+
+PREVIOUSLY ADMITTED 92 FILES (class | guard | result under new rule | path):
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/audit-canonical-route-coverage.mjs
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/audit-canonical-transport-enrichment.mjs
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/audit-normal-world-authority-closure.mjs
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/audit-world-map-inventory.mjs
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/build-standard-farm-map-release-registry.mjs
+AUDIT_BUILD_SCRIPT               UNLISTED       REJECTED ops/ro-stack/persistent-agent/canonical-route-stage3-execution-parity.mjs
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-content/first-job.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-content/novice-onboarding.allowlists.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-content/novice-onboarding.routes.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-content/novice-onboarding.transfers.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-sequences/eden-course-a.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-sequences/novice-onboarding.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/quest-sequences/novice-onboarding.pending.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/standard-farm-map-release-registry.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/persistent-agent/world-map-teleport-source.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/sql/project-schema-sources.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/web-experience/action-registry.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/examples/card_removal_pending.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/examples/exchange_test_a.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/examples/exchange_test_b.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/services/card_synthesis.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/services/job_change.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/services/kafra.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/services/merchant.json
+CONFIG_DATA_JSON                 UNLISTED       REJECTED ops/ro-stack/world-tree-services/services/refine.json
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-candidate-amendment-v2.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-candidate-amendment.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-incident-recovery-gate.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-service-allowlist-config.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-source-authority-preflight.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-start-farm-supply-contract.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-supply-command-contract.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL TOOLING_PATTERN REJECTED ops/ro-stack/native-world-teleport-policy-contract.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/amend-active-web-candidate.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/amend-failed-web-manifest.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/apply-live-status-inventory-migration.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/apply-runtime-phase-width-migration.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/bootstrap-legacy-production.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/finalize-recovered-runtime-config.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/m1-open-acceptance-debt.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/player-log-web-successor.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/post-debt-governed-successor.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/production-deployment-state.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/production-promotion-gate.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/reconcile-active-runtime-config.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/reconcile-ci824-native-baseline-metadata.mjs
+DEPLOY_PRODUCTION_MIGRATION_TOOL UNLISTED       REJECTED ops/ro-stack/runtime-impact-snapshot.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/archive-limits-source.json
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/archive-limits.json
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/archive-plan-only.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/archive/bind-finite-limits.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/archive/seal-once.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/bind-finite-limits-v2.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/concentrate-review.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/formal-admit-once.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/formal-apply-once.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/formal-health-once.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/prepare-apply-capacity.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/prepare-named-admission.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/publish-named-authority-once.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/qualify-preapply.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/read-seal-and-cutover.mjs
+DEPLOY_WRAPPER                   UNLISTED       REJECTED ops/ro-stack/deployment-wrappers/web742-skill516/seal-once-v2.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/dev-console/providers.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/dev-console/registry.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/developer-admin-action.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/ghost-island-dev.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/ops-agent/contracts.mjs
+OTHER_UNIMPORTED_MODULE          UNLISTED       REJECTED ops/ro-stack/quest-runtime/openkore-bridge.mjs
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-hp60-metadata-measurement.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-hp60-producer-capacity-plan.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-hp60-producer-f14-capacity-plan.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-hp60-producer-f17-capacity-plan.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-169-web-74290a56-candidate-f16-capacity-plan.json
+PLAN_JSON                        UNLISTED       REJECTED ops/ro-stack/plans/G8L-171-web-browser-scenario.json
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-canonical-route-model-stage1.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-canonical-route-pa-adapter.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-canonical-route-stage3-execution-parity.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-canonical-transport-audit.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-canonical-transport-enrichment.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-kafra-content.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-map-route-multimodal.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-normal-world-authority-closure.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-pay-dun00-route-identity.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-relocation-command-surface.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-relocation-coordinator.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-relocation-executor.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-relocation-policy.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-standard-farm-map-availability.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/persistent-agent/test-world-map-inventory.mjs
+TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/web-experience/test-player-web-observatory.mjs
+
+TECHNICAL RULING (control, not user approval): the 5 exact startup modules that dashboard.mjs imports at startup ship as RUNTIME_REQUIRED_TOOLING. They are already in the live Web runtime, so this is not a product change. All look-alikes still fail closed.
+START gb-r46c (re-review #46 57817b88) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:31:18+08:00 hidden.
+
 ## 2026-10-13 21:28:32 +08:00 | MERGE DONE #49 | G8L-181
 
 MERGE DONE: PR #49 merged into main as 68059ad9 at 21:28 +08:00. G8L-181 stays In Progress until the next production deploy measures it.
