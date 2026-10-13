@@ -131,24 +131,6 @@
       ]
     },
     {
-      "id": "hunt-recovery-scoped-build-v1",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-krm-recovery-build.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "Exact e783 five-file delta against accepted b5fb",
-        "Existing scoped profile routing and retained config/baseline",
-        "New map artifact and compiler include trace binding",
-        "Retained library/source/SDK hash rejection",
-        "PDB header length and original successful attempt continuation with distinct producer/verifier provenance"
-      ],
-      "command": "node --test --test-name-pattern=\"PDB|Postbuild\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-recovery-build.mjs",
-      "limits": "Current affected tests cover actual-header bytes and synthetic original-attempt rejection without compiling or cleanup. Earlier seven contract/reference tests are retained. Read-only --inspect-postbuild verifies the exact original successful MSBuild attempt, eight pinned references, source/inputs/traces/artifacts and both tool identities; it writes no receipt. Only HUNT uses published --resume-postbuild for exact cleanup and receipt, then import. No new build, runtime, DB, deployment or Browser proof."
-    },
-    {
       "id": "hunt-skill516-source-config-v1",
       "status": "READY",
       "path": "ops/ro-stack/krm-skill516-config.mjs",
@@ -163,25 +145,6 @@
       "command": "node --test --test-name-pattern=\"skill516\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
       "test": "node --test --test-name-pattern=\"retained595 metadata\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
       "limits": "Exact skill516 source amendment for this FINALIZED predecessor and Native e783 APPLY only; offline tests and read-only proof do not grant Production or Browser PASS."
-    },
-    {
-      "id": "g138-existing-build-import-v1",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "G138 existing-build exact scoped profile",
-        "F682 and exact B5FB map with retained 6e829 char/libs split roots",
-        "B5FB immutable F682 plan and actual map63 output argv",
-        "Original 22/89 source identities and dc91 eight-row rollback",
-        "Composite receipt, artifact and reuse-input rejection",
-        "Final test checkout historical exception and current source hash rejection"
-      ],
-      "command": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "test": "node --test --test-name-pattern=\"^Final test checkout\" ops/ro-stack/tests/test-krm-g138-build.mjs",
-      "limits": "Current affected run executes the actual historical checkout clause and current 72-ref hash clause with one 3-byte file, then cleans only its own temp. Repeated synthetic references prove the component guard, not actual Native source coverage. Earlier accepted 131 checks and original 22/89 source proof are retained without rerun. Original G138 and F682 profiles keep their historical test hash checks. No full private-receipt import, binary execution, Native build, DB, Browser, runtime, release admission or Production proof. This candidate registry entry is not adoption into frozen T/W or shared canonical C."
     },
     {
       "id": "g135-authority-read",
@@ -326,24 +289,6 @@
       ]
     },
     {
-      "id": "g8l96-web-runtime-support-path",
-      "status": "READY",
-      "path": "ops/ro-stack/diagnose-web-runtime-support-path.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "WEB_ONLY exact support path admission and existing KRM payload engine",
-        "Hash-bound post-G93 Web overlay replacement history using the shared runtime source policy"
-      ],
-      "command": "node ops/ro-stack/diagnose-web-runtime-support-path.mjs --history",
-      "test": "node --test ops/ro-stack/tests/test-krm-runtime-support-path.mjs ops/ro-stack/tests/test-krm-history-runtime-support.mjs",
-      "limits": "Isolated temp roots only; no Production access",
-      "gapIds": [
-        "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH"
-      ]
-    },
-    {
       "id": "g8l104-deployment-accelerator",
       "status": "READY",
       "path": "ops/ro-stack/krm-release-executor.mjs",
@@ -418,44 +363,6 @@
       ]
     },
     {
-      "id": "g108-current-baseline-closure-v1",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "current-baseline-release-admission",
-        "ancestral-payload-alias-fanout",
-        "current-rollback-offline-readback"
-      ],
-      "command": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
-      "test": "node --test --test-concurrency=1 --test-name-pattern=\"G108 current-baseline\" ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
-      "limits": "Isolated nearest existing fixture only, no real Native/SQL/runtime/lease, exact fixture cleanup. Does not prove Production or Browser acceptance.",
-      "gapIds": [
-        "GAP-G108-CURRENT-BASELINE-CLOSURE"
-      ]
-    },
-    {
-      "id": "g108-inherited-retirement-v1",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "current-predecessor-inherited-asset-retirement",
-        "APPLIED same-owner forward retirement: exact release, journal, stages, lease, fence, retained product and sealed component; KRM_RETIREMENT_PRODUCER enables readonly exact-input replay and negative transport cases",
-        "accepted same-component retirement across authenticated Web overlays; actual f26/f29 readonly replay and hash-case equivalence",
-        "finalized private-add retirement: authenticated product/component, canonical retirement authorization, reintroduction rejection and unchanged legacy routing",
-        "private-component-delta-binding",
-        "native-product-test-only-checkout-binding"
-      ],
-      "command": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "test": "node --test --test-concurrency=1 --test-name-pattern=\"finalized private-add retirement\" ops/ro-stack/tests/test-krm-retirement-admission.mjs",
-      "limits": "Current affected component matrix uses existing sourceModule and transport/schema fixtures with one own tiny temp <=64KiB and verified-parent finally cleanup. Actual finalized-web API and canonical retirement evidence were read separately; component PASS does not certify final receipts, private source schema, Native/APPLIED proof or full reader. No existing suite/build reruns, 80MB bundle expansion, Production mutation or Browser proof."
-    },
-    {
       "id": "hunt-config-hub",
       "status": "READY",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
@@ -493,21 +400,6 @@
       "gapIds": [
         "GAP-G124-NATIVE-ABORT-CLOSURE"
       ]
-    },
-    {
-      "id": "g126-web-source-policy",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-g126-source-policy.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "Exact player-gameplay-log module and three-file WEB_ONLY release",
-        "Adjacent unknown paths, Native mutations and schema expansion remain rejected"
-      ],
-      "command": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
-      "test": "node --test ops/ro-stack/tests/test-g126-source-policy.mjs",
-      "limits": "Policy/actual release-data consumer only; publication and live UI acceptance remain separate."
     },
     {
       "id": "auction-be00-build-consumer",
@@ -587,21 +479,6 @@
       ]
     },
     {
-      "id": "g122-private-add-consumer",
-      "status": "READY",
-      "path": "ops/ro-stack/tests/test-g122-private-add.mjs",
-      "layers": [
-        "DEPLOYMENT"
-      ],
-      "covers": [
-        "Exact G121 one playlist REPLACE and five authenticated private ADD rows; source/package/hash rejection and retained Native/SQL/config boundary",
-        "Actual private Git object binary verification without checkout; isolated apply/finalize/rollback and next-product receipt reading"
-      ],
-      "command": "node --test ops/ro-stack/tests/test-g122-private-add.mjs",
-      "test": "G122_READ_CONTRACT=<authenticated read contract> node --test ops/ro-stack/tests/test-g122-private-add.mjs; G122_ISOLATED=1 node --test ops/ro-stack/tests/test-g122-private-add.mjs",
-      "limits": "Actual-object case requires explicit read contract and otherwise skips. Lifecycle fixtures substitute five tiny payload pins and enable existing OS-temp proof authority through a test-local loader; file changes, leases and receipts use actual consumer code. No live prepare, publication, service, player or Browser proof."
-    },
-    {
       "id": "storage-budget-guard-v1",
       "status": "READY",
       "path": "scripts/storage-budget-guard.mjs",
@@ -671,8 +548,8 @@
     },
     {
       "id": "card-synthesis-contract-source-v1",
-      "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs",
+      "status": "PARTIAL",
+      "path": "scripts/diagnose-card-synthesis-contract.mjs",
       "layers": [
         "API",
         "COMMAND_DISPATCH",
@@ -683,30 +560,11 @@
         "card-synthesis-native-contract-shape",
         "card-synthesis-required-batch-bounds"
       ],
-      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
-      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
-      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Candidate-only entries require semantic append/repointing at shared adoption.",
+      "command": "node scripts/diagnose-card-synthesis-contract.mjs --native-root \"<owned-Native57a505e-root>\"",
+      "test": "node scripts/diagnose-card-synthesis-contract.mjs --native-root \"<owned-Native57a505e-root>\"",
+      "limits": "SOURCE_ONLY component execution with existing snapshot fixtures. Exact pinned Dashboard card branch, real imported validateCardSynthesisIntent and real browser constructor from existing tests. No Dashboard startup/auth/ownership/SQL/enqueue/CAS/native policy execution/RNG/receipt/live/Browser claim. Generic command-contract-parity remains INCONCLUSIVE. Candidate-only entries require semantic append/repointing at shared adoption. Current repo-relative runner exists, but execution still requires its embedded Web/Native pins; current main does not prove those source prerequisites or diagnostic PASS.",
       "gapIds": [
         "GAP-G108-CARD-HELPER-CONTRACT"
-      ]
-    },
-    {
-      "id": "card-synthesis-native-source-guard-v1",
-      "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs",
-      "layers": [
-        "NATIVE_ACCEPT",
-        "RECONCILE"
-      ],
-      "covers": [
-        "card-synthesis-unknown-result-routing",
-        "card-synthesis-no-clean-rejection-after-draw"
-      ],
-      "command": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native/tools/card-economy/card-synthesis-source-guard.mjs\"",
-      "test": "node \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-web/scripts/diagnose-card-synthesis-contract.mjs\" --native-root \"C:/Users/Administrator/.codex/worktrees/g8l108-direct-job-native\"",
-      "limits": "Existing source guard at Native57a505e5df6ea8ad85b2fc92c14cb066fd3533e9, LF SHA2560087eb471ada42ff7180209c20c5a999dd3d192ea68ad472bf151569cafe4337. Wrapper verifies guard/config/PA source pins before invocation. Static source guard only; no Native build/execution or durable exactly-once proof. Shared admission remains pending.",
-      "gapIds": [
-        "GAP-G108-CARD-NATIVE-SOURCE-GUARD"
       ]
     },
     {
@@ -903,15 +761,15 @@
     {
       "id": "g126-log-realapp-browser",
       "status": "PARTIAL",
-      "path": "C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010/scripts/test-g126-log-browser.mjs",
+      "path": "scripts/test-g126-log-browser.mjs",
       "layers": [
         "BROWSER"
       ],
       "covers": [
         "Pinned8d1bf synthetic HTTP login/select/entry/LOG formal runner: source, parser and hashes verified; original594d assertions preserved. Current Browser observations NOT_RUN."
       ],
-      "command": "node scripts/test-g126-log-browser.mjs --source 8d1bf388943d1a74f1850b8575a76c6c8ad6c562 --fallback-asset C:/Users/Administrator/.codex/artifacts/ci824-krm-final-assets-v1.2.0/package/assets/public/ro/client/paperdoll/novice-male.png --output C:/Users/Administrator/.codex/visualizations/2026/10/07/01a11573-8fe3-7531-af21-116fa5af67b0/g126-source-browser/formal8d1bf",
-      "limits": "REAL_APP_ISOLATED_SYNTHETIC_HTTP only. Candidate runner12eb2ead source-ready; current8d1bf Browser NOT_RUN, historical594d evidence retained separately. Pending-character SOURCE_ONLY; Production/live audio/physical phone NOT_RUN. Cwd=C:/Users/Administrator/.codex/worktrees/web-review-fixes-20261010; child PLAYWRIGHT_MODULE=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright; GIT_OPTIONAL_LOCKS=0; GIT_NO_LAZY_FETCH=1. Output path is proposed/uncreated; registry grants no execution or output reservation.",
+      "command": "node scripts/test-g126-log-browser.mjs --source 8d1bf388943d1a74f1850b8575a76c6c8ad6c562 --fallback-asset \"<pinned-fallback-asset>\" --output \"<owned-isolated-output>\"",
+      "limits": "REAL_APP_ISOLATED_SYNTHETIC_HTTP only. Candidate runner12eb2ead source-ready; current8d1bf Browser NOT_RUN, historical594d evidence retained separately. Pending-character SOURCE_ONLY; Production/live audio/physical phone NOT_RUN. Run from the repo root with the declared source pin; child PLAYWRIGHT_MODULE=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright; GIT_OPTIONAL_LOCKS=0; GIT_NO_LAZY_FETCH=1. Output path is proposed/uncreated; registry grants no execution or output reservation.",
       "gapIds": []
     }
   ],
@@ -1048,16 +906,15 @@
     },
     {
       "id": "GAP-G8L96-WEB-RUNTIME-SUPPORT-PATH",
-      "status": "CLOSED",
+      "status": "OPEN",
       "owner": "G8L-96",
       "capability": "Exact Dashboard runtime support source admission",
       "layers": [
         "DEPLOYMENT"
       ],
       "requiredTool": "Extend existing KRM fixture and validators; no new executor",
-      "closedBy": [
-        "g8l96-web-runtime-support-path"
-      ]
+      "closedBy": [],
+      "note": "G8L-171 registry repair: historical closure retained in Git history; tool absent from current main and removed from current registry (g8l96-web-runtime-support-path). Current tool coverage requires owner adoption."
     },
     {
       "id": "GAP-G8L104-ACCELERATOR-CERTIFICATION",
@@ -1097,16 +954,15 @@
     },
     {
       "id": "GAP-G108-CURRENT-BASELINE-CLOSURE",
-      "status": "CLOSED",
+      "status": "OPEN",
       "owner": "G8L-108",
       "capability": "Current accepted deployment baseline without ancestral payload alias fan-out",
       "layers": [
         "DEPLOYMENT"
       ],
       "requiredTool": "Existing bounded rollover binary-history fixture with current payload, provenance hash and offline rollback checks",
-      "closedBy": [
-        "g108-current-baseline-closure-v1"
-      ]
+      "closedBy": [],
+      "note": "G8L-171 registry repair: historical closure retained in Git history; tool absent from current main and removed from current registry (g108-current-baseline-closure-v1). Current tool coverage requires owner adoption."
     },
     {
       "id": "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE",
@@ -1156,14 +1012,13 @@
     },
     {
       "id": "GAP-G108-CARD-NATIVE-SOURCE-GUARD",
-      "status": "CLOSED",
+      "status": "OPEN",
       "owner": "G8L-108",
       "capability": "Candidate registration of inherited Native card source guard",
       "requiredTool": "Register existing pinned source guard; shared registry adoption pending",
-      "closedBy": [
-        "card-synthesis-native-source-guard-v1"
-      ],
-      "resolutionScope": "OWN_CANDIDATE_ONLY"
+      "closedBy": [],
+      "resolutionScope": "OWN_CANDIDATE_ONLY",
+      "note": "G8L-171 registry repair: historical closure retained in Git history; tool absent from current main and removed from current registry (card-synthesis-native-source-guard-v1). Current tool coverage requires owner adoption."
     },
     {
       "id": "GAP-G104-SERVICE-FEEDBACK-COST",
