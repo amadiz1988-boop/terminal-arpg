@@ -1,3 +1,29 @@
+## G8L-169 f23c DONE
+RESULT=BLOCKED_PLATFORM_POLICY
+TIME=2026-10-13T14:44:10.4638892+08:00; timezone=Asia/Taipei
+Linear=G8L-169; team=G8land; RUN=f23c
+model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO; source=使用者指定；actual session model/effort=UNKNOWN；未更改設定。
+LAST_GOOD=f23b start-farm PASS、stop-farm PASS；依本輪中控決定 supply-return=NOT_TESTABLE_SYNTHETIC，待 Browser 補給往返。
+CURRENT=前置報告初始化 shell 遭平台拒絕；本輪產品鏈未開始，受版控變更僅 CONTROL_LOG。
+FIRST_BROKEN_TRANSITION=exec_command CreateProcess admission -> bootstrap execution。
+ROOT_CAUSE=自動核准審查回傳 blocked by policy；更細原因【資料不足，無法確認】。
+MINIMAL_FIX=無；依首錯停止要求未重試、未修工具。
+FILES_CHANGED=control-log 分支 docs/control/CONTROL_LOG.md；本機 .local/g8l169-f23c 與 TEMP 報告。
+TESTS=NOT_RUN；BROWSER_UI_PASS=NOT_RUN；API p50/p95、FPS、long tasks、memory=NOT_MEASURED。
+DEPLOY_ID=PC10_G8L162_HP60_NATIVE_FORWARD_20261012（f23b 已知在途交易）；本輪未重新查核 Production metadata。
+ACCEPTANCE_GENERATOR/V2_ACCEPTANCE/FINALIZE=NOT_RUN；lease RELEASED/drift CLOSED=NOT_PROVEN。
+WEB6B189292=NOT_RUN；Web耗時=NOT_MEASURED；舊39分鐘=2340000ms（使用者提供）；無本輪 Web 實測值可比較，無加速結論。
+PRODUCTION_TOUCHED=NO；未改 hunt/player settings、game data、config.toml 或 state/lease/journal/receipt；無 restart/rollback。
+BRANCH=chore/G8L-166-hp60-native-web-release；HEAD=81eb82f796553b09fc5328ac85eccdc4a7991f50；clean；本輪產品 merge/push=未執行，因前置被拒絕即停止。
+CONTROL_LOG_START=284d88e66a54527f520b12892598b85fe8ee3212；正常 push，remote exact SHA 核對 PASS；提交僅 CONTROL_LOG。
+CONTROL_LOG_DONE=本筆 commit/push 尚未執行；最终 SHA 於 gb-f23c-r.txt 及對話回報，不修改本紀錄。
+LINEAR_SYNC=NOT_POSTED_ORCHESTRATOR；未留言或改卡；G8L-169 完整部署未完成。
+ACTIVE_BRANCH_COUNT=未確認；新增 branch/worktree=0。
+UNPUSHED=無本輪產品變更；本機證據依規則保留，不提交 Git。
+REVIEW_DISPOSITION=RETURN_TO_USER（orchestrator）；平台拒絕阻擋初始化，依使用者首錯停止條件交回；無工具修正。
+NEXT=orchestrator 處理平台拒絕，重新派定合法續接；不得將本輪回件當成 Production DONE。
+READY / DONE=本輪回報完成；G8L-169 部署鏈 BLOCKED。
+
 ## G8L-169 f23c START
 TIME=2026-10-13T14:41:06.2848025+08:00; timezone=Asia/Taipei
 Linear=G8L-169; team=G8land; RUN=f23c
