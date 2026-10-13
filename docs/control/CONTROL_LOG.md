@@ -1,3 +1,16 @@
+## 2026-10-14T02:35:52.846924+08:00 | G8L-171 START / PREFLIGHT BLOCKED OBSERVED | gb-gacha11 完整接手預檢
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13688-a246-7753-9e8a-4681075bec10，launch.ps1 與本次 turn_context 核對一致。
+工作 = 依 gb-gacha11-run/PROMPT.md 完整讀取任務、AGENTS.md、Storage Growth Containment、gb-gacha9-run/POLICY_SUMMARY.md，並以 0a7d589b Git blob 讀取指定 debug 政策。啟動證據為 STARTED_AT.txt 的 2026-10-14 02:31:26 +08:00；本筆為當下開始與預檢觀察紀錄，未補造過去事件。
+範圍卡 = 證明保證等級；既有 gacha Web 發布完整鏈與 LOCKED draw/redeem 驗收；產品檔預估只還原 docs/debugging/debug-tooling-policy.md，沿用現有 KRM 工具，必要日誌與證據另存。遊戲內容、工具擴充、G8L-184 變更均不納入。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=origin/main=1137f91eb704f33a24a99de0ab2a4255d4394f77，tracked/staged 變更 0，既有四份 untracked LFS hooks 保留。指定本機分支未推送且無產品新提交。日誌使用既有 control-log 工作樹，已知 origin/control-log=9feb912b03ed3704e843e1e75e3721898c42f7c9。
+進行中分支數 = 1；已核遠端未合併 origin/main 且符合 feat/fix/refactor/docs/test/chore 的 G8L 分支，僅 test/G8L-184-test-tooling-v1，上限 5；perf/G8L-183 不在任務所指定六類分母，未修改該分支。
+預檢觀察 = 同一次完整唯讀路徑盤點完成，121 個去重引用、28 個缺漏；包括 main 缺 scripts/check-debug-tool-evidence.mjs 與 scripts/test-check-debug-tool-evidence.mjs，mandatory registry/report 全綠無法成立。全部缺漏與來源保存於 gb-gacha11-run/PREFLIGHT_AUDIT.json 和 PREFLIGHT_MISSING.md。CONTROL_LOG 已解析至共用分支；歷史 V6 目錄與外部已存在 checker 分別記錄，沒有當作本輪 main 工具。
+停止依據 = PROMPT.md 的 HARD RULE：所有 preflight 通過前禁止 incoming/candidate/Production 變更；真正失敗須記錄 BLOCKED、同步 Linear 並結束。本輪只接續必要停止回報，不還原檔案、不補工具、不建立 PR、不部署。
+部署／測試 = source resolution、capacity plan/guard、candidate、full rehearsal、registry/report checks、FREEZE、Production deploy/restart、TEST_PLAYER desktop/mobile/screenshots、KRM finalize 全部 NOT_RUN；G8L-183 verification/deploy timing=NOT_MEASURED。production_touched:false；沒有取得 lease 或修改 journal，Production 狀態未量測，未宣稱健康或 LIVE。
+下一步／待決策 = 此筆 CONTROL_LOG 單檔提交、fetch+rebase、正常推送並同步 Linear 同文；完成 BLOCKED 結束紀錄後退出。依任務不向使用者提問，不新增遊戲內容或新工作樹。
+推送／未推送 = 產品沒有新提交；本機 run 證據與既有 hooks 留本機。本筆日誌自身提交、push、Linear 同步在寫入當下尚未執行，完成後於 STATUS 與對話回報。
+
 ## 2026-10-14T02:30:11.0369288+08:00 | G8L-171 BLOCKED | 新main必要debug政策文件缺失
 
 Linear = G8L-171；維持In Progress，未標Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13683-3893-7833-b4a5-214594bca01b，session turn_context核對PASS。
