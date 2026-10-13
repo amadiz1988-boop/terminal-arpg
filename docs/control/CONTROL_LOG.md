@@ -1,3 +1,14 @@
+START gb-f21
+G8L-169 team=G8land run=f21
+model=gpt-6.1-sol effort=ultra Fast=使用者設定；actual runtime model/effort=UNKNOWN，介面未提供獨立查證值。
+開始時間=2026-10-13T11:54:25.2210248+08:00 Asia/Taipei
+分支=https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+範圍=依 f17 規格與 f21 覆示重跑 Native HP60 → TEST_PLAYER 正式驗收 → Web 6b189292 WEB_ONLY。
+origin/main預定=c0e50f2e3df674ff0eb3e5f2deffac97e39259cb；雙 repo merge freeze；以實際 fetch/readback exact SHA 執行。
+Native固定=release pin 4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9，source 208b9d6a707b12015e4f155e7a628b782a25b94b。
+F1=全新 .local/g8l169-f21、全新 producer outputRoot/容量計畫，candidate/producer/seal guard 全走 PR36 wrapper；guard SHA256 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B。
+每步計時；任何前置或驗收失敗即停止，保留原始錯誤，不改工具重試。Linear 維持 In Progress；START/DONE 全文由中控貼 Linear。
+
 ## 2026-10-13 11:52:30 +08:00 | MERGE START | G8L-169 PR #36
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/36 (head 6b163629757e45924dc36159b7dd432bab7fe4c4, base main 003e7a63)
