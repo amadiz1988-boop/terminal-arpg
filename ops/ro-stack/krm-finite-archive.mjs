@@ -136,6 +136,7 @@ function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   fail(!(bundle.archive_plan&&bundle.copy_plan),'PLAN_AMBIGUOUS');
   if(!key){fail(!contract.rollover?.archive_limits,'PLAN_REQUIRED');return;} // Immutable old seals retain their reader.
   const plan=bundle[key];let closure=[];
+  const changed=new Set([...(bundle.native||[]),...(bundle.sql||[]),...(bundle.files||[]),...(bundle.config||[])].map(r=>r.source));
   if(key==='archive_plan'){
     fail(plan.schema_version===FINITE_ARCHIVE,'SCHEMA');archiveLimits(contract.rollover?.archive_limits);
     closure=finiteBaselineRefs(bundle.predecessor,load);fail(same(closure,plan.baseline_references),'PLAN_BASELINE');
@@ -157,7 +158,7 @@ function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   for(const row of plan.files){assertDeployablePath(row.path);fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
     const file=path.resolve(root,row.path);fail(file.startsWith(path.resolve(root)+path.sep)&&fs.lstatSync(file).isFile(),'FILE_PATH');
     // bundle.json is hashed with its plan omitted; every other sealed file by its exact bytes.
-    const r=row.path==='bundle.json'?{sha256:digest(json(stripped)),size:fs.statSync(file).size}:verifiedDigest(file);
+    const r=row.path==='bundle.json'?{sha256:digest(json(stripped)),size:fs.statSync(file).size}:verifiedDigest(file,{changed:changed.has(row.path)});
     fail(r.size===row.bytes&&sha(r.sha256,row.sha256),'FILE_CHANGED');total+=r.size;}
   const physical=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);
     if(entry.isDirectory())visit(file);else {fail(entry.isFile()&&!entry.isSymbolicLink(),'FILE_TYPE');physical.push(path.relative(root,file).replaceAll('\\','/'));}}};visit(root);

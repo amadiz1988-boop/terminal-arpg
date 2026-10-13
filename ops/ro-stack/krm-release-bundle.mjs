@@ -648,7 +648,7 @@ function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
       sameHash(rollback.sha256,expected) && rollback.action==='RESTORE_PREIMAGE'),
       'KRM_CONFIG_ROLLBACK_UNBOUND');
   }
-  for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(verifiedDigest(at(dir,r.source)).sha256,r.sha256),'KRM_STAGED_BYTES_CHANGED');
+  for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(verifiedDigest(at(dir,r.source),{changed:true}).sha256,r.sha256),'KRM_STAGED_BYTES_CHANGED');
   return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{}),...(webRecoveryTooling?{webRecoveryTooling}:{}),
     ...(acceptanceTooling?{acceptanceTooling}:{}),
     ...(s16RecoveryTooling?{s16RecoveryTooling}:{}),...(g108RecoveryTooling?{g108RecoveryTooling}:{})};

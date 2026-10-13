@@ -1,15 +1,19 @@
 // Stat-bound digest reuse for sealed bundle files across KRM processes.
 // A cache file is a namespace: bundle digest + tool fingerprint + bundle
 // directory. Each entry binds one file's size, mtime, ctime, birthtime, file id
-// (ino) and volume (dev) to the SHA256 of its bytes. Any mismatch, or a missing
-// or corrupt cache, means a full read and hash of that file. Only files inside
+// (ino) and volume (dev) to the SHA256 of its bytes. Any mismatch, or a missing,
+// unreadable or corrupt cache, means a full read and hash of that file. Only files inside
 // a bundle directory registered after its bundle.json hash matched are eligible.
 // The cache stores digests, never verdicts: callers compare as before.
-// Persistence lives in tool state, never in the production root or a production
-// cwd, and is replaced atomically. Mode is off unless an executor action sets it.
+// Persistence lives only in an owner-only directory of the current account (never
+// %TEMP%, the production root or a production cwd), checked before every load and
+// write, and is replaced atomically. Mode is off unless an executor action sets it
+// and that directory passes the owner and ACL check. Finalize always rehashes the
+// files a release changes; the cache only serves the rest.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {safeOutputDirectory,productionPath} from './krm-cli-output.mjs';
@@ -27,21 +31,69 @@ export function toolFingerprint(){
     fingerprint=h.digest('hex').toUpperCase();}
   return fingerprint;
 }
-let mode='off';const scopes=new Map(),stats={hits:0,misses:0,uncached:0};
+let mode='off';const scopes=new Map(),stats={hits:0,misses:0,uncached:0,changed_full:0};
 const folded=p=>process.platform==='win32'?p.toLowerCase():p;
 const inside=(child,parent)=>{const r=path.relative(parent,child);return r!==''&&!r.startsWith('..')&&!path.isAbsolute(r);};
 // 'off': plain hashing. 'record': always hash, remember results. 'reuse': also accept matching entries.
+// 'finalize': reuse, except files a release changed are always read and hashed.
 export function setVerifiedDigestMode(next){
-  if(!['off','record','reuse'].includes(next))throw Error('KRM_VERIFIED_DIGEST_MODE');
+  if(!['off','record','reuse','finalize'].includes(next))throw Error('KRM_VERIFIED_DIGEST_MODE');
   if(/^(0|off|false)$/i.test(process.env.KRM_VERIFY_CACHE??''))next='off';
-  mode=next;stats.hits=stats.misses=stats.uncached=0;if(mode==='off')scopes.clear();return mode;
+  if(next!=='off'&&!secureCacheDirectory(cacheDirectory(null),{create:true}))next='off';
+  mode=next;stats.hits=stats.misses=stats.uncached=stats.changed_full=0;if(mode==='off')scopes.clear();return mode;
 }
 export const verifiedDigestStats=()=>({mode,...stats,scopes:scopes.size});
+export const defaultCacheDirectory=(env=process.env)=>path.join(env.LOCALAPPDATA||path.join(os.homedir(),'.cache'),'ghost-island','krm-verified-digests');
+// Real path of the deepest existing ancestor plus the rest, so 8.3 and junction spellings compare equal.
+function realish(p){
+  const abs=path.resolve(p),parent=path.dirname(abs);
+  try{return fs.realpathSync.native(abs);}catch{return parent===abs?abs:path.join(realish(parent),path.basename(abs));}
+}
+const within=(child,parent)=>{const c=folded(realish(child)),p=folded(realish(parent));return c===p||inside(c,p);};
+export const underTemp=(dir,env=process.env)=>[os.tmpdir(),env.TEMP,env.TMP,env.TMPDIR].filter(Boolean).some(t=>within(dir,t));
 export function cacheDirectory(root,env=process.env){
-  const fallback=path.join(os.tmpdir(),'krm-verified-digests');
+  const fallback=defaultCacheDirectory(env);
   const dir=safeOutputDirectory(env.KRM_VERIFY_CACHE_DIR||fallback,{fallback});
-  if(!dir||productionPath(dir)||root&&(folded(path.resolve(dir))===folded(path.resolve(root))||inside(folded(path.resolve(dir)),folded(path.resolve(root)))))return null;
+  if(!dir||productionPath(dir)||underTemp(dir,env)||root&&within(dir,root))return null;
   return dir;
+}
+// Owner-only: owned by the current account and never a link; on Windows inheritance removed
+// and only that account plus SYSTEM with full control, on POSIX mode 0700.
+const SYSTEM_SID='S-1-5-18',FULL_CONTROL=0x1F01FF,OBJECT_AND_CONTAINER=3;
+const system32=f=>path.join(process.env.SystemRoot||'C:\\Windows','System32',f);
+const ACL_SCRIPT="$ErrorActionPreference='Stop';$a=Get-Acl -LiteralPath $env:KRM_ACL_PATH;$s=[Security.Principal.SecurityIdentifier];"+
+  "@{user=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;owner=$a.GetOwner($s).Value;protected=$a.AreAccessRulesProtected;"+
+  "rules=@($a.GetAccessRules($true,$true,$s)|%{@{sid=$_.IdentityReference.Value;type=[string]$_.AccessControlType;rights=[int]$_.FileSystemRights;"+
+  "inherited=$_.IsInherited;inherit=[int]$_.InheritanceFlags;propagate=[int]$_.PropagationFlags}})}|ConvertTo-Json -Compress -Depth 4";
+function readAcl(dir){
+  const r=spawnSync(system32('WindowsPowerShell\\v1.0\\powershell.exe'),['-NoLogo','-NoProfile','-NonInteractive','-Command',ACL_SCRIPT],
+    {encoding:'utf8',windowsHide:true,timeout:30000,env:{...process.env,KRM_ACL_PATH:dir}});
+  if(r.status!==0)throw Error('KRM_VERIFY_CACHE_ACL_UNREADABLE');
+  const x=JSON.parse(r.stdout);x.rules=[x.rules??[]].flat();return x;
+}
+export function ownerOnlyDirectory(dir){
+  try{
+    const st=fs.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())return false;
+    if(process.platform!=='win32')return st.uid===process.getuid()&&(st.mode&0o077)===0;
+    const a=readAcl(dir),allowed=new Set([a.user,SYSTEM_SID]);
+    return /^S-1-5-21-/.test(a.user)&&a.owner===a.user&&a.protected===true&&a.rules.some(r=>r.sid===a.user)&&
+      a.rules.every(r=>allowed.has(r.sid)&&r.type==='Allow'&&r.rights===FULL_CONTROL&&r.inherited===false&&r.inherit===OBJECT_AND_CONTAINER&&r.propagate===0);
+  }catch{return false;}
+}
+// A directory this call creates gets the owner-only ACL; an existing one is only checked, never changed.
+export function secureCacheDirectory(dir,{create=false}={}){
+  if(!dir)return false;
+  try{
+    if(create&&!fs.existsSync(dir)){
+      fs.mkdirSync(path.dirname(dir),{recursive:true});fs.mkdirSync(dir,{mode:0o700});
+      if(process.platform==='win32'){
+        const sid=readAcl(dir).user,icacls=args=>{
+          if(spawnSync(system32('icacls.exe'),[dir,...args,'/q'],{windowsHide:true,timeout:30000}).status!==0)throw Error('KRM_VERIFY_CACHE_ACL_SET');};
+        icacls(['/setowner','*'+sid]);icacls(['/inheritance:r','/grant:r','*'+sid+':(OI)(CI)F','*'+SYSTEM_SID+':(OI)(CI)F']);
+      }else fs.chmodSync(dir,0o700);
+    }
+  }catch{return false;}
+  return ownerOnlyDirectory(dir);
 }
 const id=s=>({size:String(s.size),mtime_ns:String(s.mtimeNs),ctime_ns:String(s.ctimeNs),birthtime_ns:String(s.birthtimeNs),ino:String(s.ino),dev:String(s.dev)});
 const sameId=(a,b)=>a&&b&&a.size===b.size&&a.mtime_ns===b.mtime_ns&&a.ctime_ns===b.ctime_ns&&a.birthtime_ns===b.birthtime_ns&&a.ino===b.ino&&a.dev===b.dev;
@@ -60,7 +112,7 @@ export function registerVerifiedScope(bundleDir,bundleSha256,root){
   const prior=scopes.get(key);if(prior?.header.bundle_sha256===bundle)return prior;
   if(prior)flushScope(prior);
   const header={schema_version:VERIFIED_DIGEST_SCHEMA,bundle_sha256:bundle,tool_fingerprint:toolFingerprint(),scope_dir:dir};
-  const cacheDir=cacheDirectory(root),file=cacheDir&&!inside(folded(path.resolve(cacheDir)),key)&&folded(path.resolve(cacheDir))!==key?
+  const cacheDir=cacheDirectory(root),file=cacheDir&&!within(cacheDir,dir)&&secureCacheDirectory(cacheDir)?
     path.join(cacheDir,PREFIX+sha(JSON.stringify([header.schema_version,bundle,header.tool_fingerprint,key])).slice(0,40)+'.json'):null;
   const scope={dir,header,file,entries:file?load(file,header):new Map(),dirty:false};
   scopes.set(key,scope);return scope;
@@ -72,14 +124,16 @@ function scopeOf(abs){
 }
 function readHash(abs){const bytes=fs.readFileSync(abs);return {sha256:sha(bytes),size:bytes.length};}
 // SHA256 (uppercase) and byte length of a file. A reuse hit needs every bound field equal.
-export function verifiedDigest(file){
+// changed: the file is part of what the release changes; finalize never takes it from the cache.
+export function verifiedDigest(file,{changed=false}={}){
   const abs=path.resolve(file),scope=mode==='off'?null:scopeOf(abs);
   if(!scope){stats.uncached++;return readHash(abs);}
   const before=fs.lstatSync(abs,{bigint:true});
   if(!before.isFile()){stats.uncached++;return readHash(abs);}
   const key=folded(path.relative(scope.dir,abs).split(path.sep).join('/')),bound=id(before),entry=scope.entries.get(key);
-  if(mode==='reuse'&&sameId(entry,bound)){stats.hits++;return {sha256:entry.sha256,size:Number(before.size)};}
-  stats.misses++;
+  const forced=mode==='finalize'&&changed;
+  if((mode==='reuse'||mode==='finalize'&&!forced)&&sameId(entry,bound)){stats.hits++;return {sha256:entry.sha256,size:Number(before.size)};}
+  if(forced)stats.changed_full++;else stats.misses++;
   const r=readHash(abs),after=id(fs.lstatSync(abs,{bigint:true}));
   // A file that changed while it was read is hashed again next time.
   if(sameId(bound,after)&&String(r.size)===bound.size){scope.entries.set(key,{...bound,sha256:r.sha256});scope.dirty=true;}
@@ -95,8 +149,8 @@ function flushScope(scope){
   const entries=Object.fromEntries([...scope.entries].sort(([a],[b])=>a<b?-1:a>b?1:0));
   const text=JSON.stringify({...scope.header,entries,entries_sha256:sha(JSON.stringify(entries))});
   const dir=path.dirname(scope.file),tmp=scope.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
+  if(!secureCacheDirectory(dir))return {error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'};
   try{
-    fs.mkdirSync(dir,{recursive:true});
     const fd=fs.openSync(tmp,'wx');try{fs.writeSync(fd,text);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
     fs.renameSync(tmp,scope.file);scope.dirty=false;prune(dir);return scope.file;
   }catch(error){try{fs.rmSync(tmp,{force:true});}catch{}return {error:error.message};}

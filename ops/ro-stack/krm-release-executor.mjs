@@ -1026,8 +1026,9 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
 }
 
 // Health, acceptance and finalize reuse sealed-file digests whose stat binding still
-// matches; apply and resume always rehash and only record. Everything else hashes plainly.
-const DIGEST_MODE={health:'reuse',acceptance:'reuse',finalize:'reuse',apply:'record',upgrade:'record',rollover:'record',resume:'record'};
+// matches (finalize still rehashes every file the release changes); apply and resume
+// always rehash and only record. Everything else hashes plainly.
+const DIGEST_MODE={health:'reuse',acceptance:'reuse',finalize:'finalize',apply:'record',upgrade:'record',rollover:'record',resume:'record'};
 export async function executeKrm(options){
   setVerifiedDigestMode(DIGEST_MODE[options.action]??'off');
   try{return await executeKrmTimed(options);}finally{flushVerifiedDigests();setVerifiedDigestMode('off');}
