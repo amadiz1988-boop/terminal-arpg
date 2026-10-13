@@ -44,6 +44,30 @@ test('legacy Web complete_manifest receipts keep their old read path',t=>{
   const m=fixture(t,{web:true}).monitor();
   assert.deepEqual(m.errors,[]);assert.equal(m.last_successful_product.verified,true);
 });
+function finalized(t){
+  const f=fixture(t),id='APPLIED_NATIVE',receipt=f.put(dir(id)+'final-receipt.json',{schema_version:'krm-deployment-receipt-v1',
+    result:'PROMOTED',transaction_id:id,product_version:id,bundle:f.cur.bundle});
+  f.put(dir(id)+'journal.json',{...f.journal,status:'FINALIZED',revision:13,final_receipt:receipt});
+  f.put(dir(id)+'lease-released.json',{transaction_id:id,terminal_receipt:receipt});f.put(dir(id)+'closed.json',{transaction_id:id,receipt});
+  f.put(STATE,{current_deploy_id:id,fencing_generation:41,production_drift:'CLOSED',deployment_lease:'RELEASED',
+    last_successful_product_version:{deploy_id:id,receipt_sha256:receipt.sha256}});
+  fs.rmSync(path.join(f.root,LEASE));fs.rmSync(path.join(f.root,PENDING));
+  return {...f,id,receipt};
+}
+test('a finalized Native KRM transaction is verified without a Web terminal intent',t=>{
+  const m=finalized(t).monitor();
+  assert.deepEqual(m.errors,[]);assert.equal(m.transaction.status,'FINALIZED');assert.equal(m.transaction.terminal_prefix,7);
+  assert.equal(m.transaction.recovery_required,false);assert.equal(m.product_success,true);
+  assert.ok(m.phases.every(p=>p.status==='RECEIPT_BOUND_COMPLETE'));
+});
+for(const [name,mutate,error] of [
+  ['lease still present',f=>f.put(LEASE,{transaction_id:f.id}),'NATIVE_TERMINAL_LEASE_OPEN'],
+  ['closed receipt missing',f=>fs.rmSync(path.join(f.root,dir(f.id)+'closed.json')),'NATIVE_TERMINAL_CLOSURE_INCOMPLETE'],
+  ['released receipt rebound',f=>f.put(dir(f.id)+'lease-released.json',{transaction_id:f.id,terminal_receipt:{path:f.receipt.path,sha256:'0'.repeat(64)}}),'NATIVE_TERMINAL_CLOSURE_INCOMPLETE'],
+])test('finalized Native monitor fails closed on '+name,t=>{
+  const f=finalized(t);mutate(f);const m=f.monitor();
+  assert.ok(m.errors.includes(error),JSON.stringify(m.errors));assert.equal(m.product_success,false);assert.equal(m.transaction.recovery_required,true);
+});
 for(const [name,mutate,error] of [
   ['current manifest drift',f=>f.put(f.cur.manifest.path,{files:[]}),'KRM_BUNDLE_MANIFEST_CHANGED'],
   ['current bundle drift',f=>f.put(f.cur.bundle.path,{...f.cur.b,owner_task_id:'other'}),'KRM_BUNDLE_UNVERIFIED'],

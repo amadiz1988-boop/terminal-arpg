@@ -128,6 +128,21 @@ function terminalProjection(intent, readTx, read, root, transactionId) {
   } catch (e) { return { prefix: null, error: e.message }; }
 }
 
+// Native KRM finalize has no terminal intent; its closure is final receipt,
+// released lease receipt, closed.json and an absent lease/pending pair.
+function nativeTerminalProjection(j, readTx, read, root, s) {
+  try {
+    const ref = j.final_receipt, closed = readTx('closed.json'), released = readTx('lease-released.json');
+    const lease = read(root, LEASE), pending = read(root, PENDING);
+    check([closed, released, lease, pending].every(r => !r.error), 'TERMINAL_EVIDENCE_INVALID');
+    const same = r => r?.path === ref?.path && typeof r?.sha256 === 'string' && r.sha256.toUpperCase() === ref.sha256?.toUpperCase();
+    check(closed.present && released.present && same(closed.value.receipt) && same(released.value.terminal_receipt) &&
+      closed.value.transaction_id === j.transaction_id && released.value.transaction_id === j.transaction_id, 'NATIVE_TERMINAL_CLOSURE_INCOMPLETE');
+    check(!lease.present && !pending.present && s?.deployment_lease === 'RELEASED' && s.production_drift === 'CLOSED', 'NATIVE_TERMINAL_LEASE_OPEN');
+    return { prefix: 7, error: null };
+  } catch (e) { return { prefix: null, error: e.message }; }
+}
+
 // KRM v2 transactions keep the manifest under bundle/, bound by the journal bundle hash.
 function bundleChain(readTx, bundleSha256, dir) {
   const bundle = readTx(dir + 'bundle.json');
@@ -185,9 +200,10 @@ export function deploymentMonitor(root, { runnerRoot = RUNNER_ROOT, now = new Da
         Array.isArray(m.value?.files) && m.value.files.length > 0 && (tx !== lastId || m.sha256 === manifest.sha256), 'FINAL_MANIFEST_UNVERIFIED');
     } catch { errors.push('FINAL_MANIFEST_UNVERIFIED'); }
   }
-  const terminal = terminalProjection(intent, readTx, read, root, tx);
+  const nativeFinal = krmBundle?.bundle && journalValid && j.status === 'FINALIZED' && !intent.present;
+  const terminal = nativeFinal ? nativeTerminalProjection(j, readTx, read, root, s) : terminalProjection(intent, readTx, read, root, tx);
   if (terminal.error) errors.push(terminal.error);
-  if (journalValid && j.status === 'FINALIZED' && !intent.present) errors.push('FINALIZED_TERMINAL_INTENT_ABSENT');
+  if (journalValid && j.status === 'FINALIZED' && !intent.present && !nativeFinal) errors.push('FINALIZED_TERMINAL_INTENT_ABSENT');
   if (!verified) errors.push('FINAL_RECEIPT_UNVERIFIED');
   if (receipt?.error) errors.push(receipt.error + ':' + receipt.path);
   const phases = PHASES.map(id => ({ id, status: 'NOT_PROVEN', evidence: [] }));
