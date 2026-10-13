@@ -2,7 +2,7 @@
 
 ### 主線
 - main 是唯一的主線，所有工作最後都要合併回 main。
-- 整合工作依照 MAINLINE_INTEGRATION_PLAN.md 的批次順序進行，一次只處理一批，驗收通過才進行下一批。
+- 整合工作依照 docs/control/MAINLINE_INTEGRATION_PLAN.md 的批次順序進行，一次只處理一批，驗收通過才進行下一批。
 
 ### Linear 對應
 - 每個任務都要有 Linear 任務（編號格式 G8L-數字）。沒有 Linear 任務就不要開分支，要先請使用者建立任務。
