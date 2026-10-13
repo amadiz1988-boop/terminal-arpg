@@ -22,6 +22,7 @@ test('all seven functional checks require measured assertions, no pass input',()
     s=>s.checks[0].steps[0].path='//external.invalid',s=>s.checks[0].steps[0].action='fake']){
     const s=scenario();mutate(s);if(s.checks[0]?.steps[0]?.path){s.checks[0].steps[0].observe='api';s.checks[0].steps[0].field='status';}assert.throws(()=>assertScenario(s));}
 });
+test('committed G8L-169 HP60 browser plan passes assertScenario',()=>{assertScenario(JSON.parse(fs.readFileSync(new URL('../plans/G8L-169-hp60-browser-scenario.json',import.meta.url),'utf8')));});
 test('undefined observations never PASS and comparisons use the actual value',()=>{
   assert.equal(compareObservation(null,'eq',null),false);assert.equal(compareObservation(undefined,'eq',true),false);
   assert.equal(compareObservation('QUEUED','eq','CONFIRMED'),false);assert.equal(compareObservation('CONFIRMED','eq','CONFIRMED'),true);
