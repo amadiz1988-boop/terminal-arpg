@@ -1,3 +1,8 @@
+## 2026-10-13 21:02:51 +08:00 | MERGE DONE #48 + START gb-f49b | G8L-171 / G8L-181
+
+MERGE DONE: PR #48 merged into main as 70f4f3dc at 21:02 +08:00.
+START gb-f49b (#49: R1 ACL-only cache per the 20:58 decision; merge main) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:02:51+08:00 hidden.
+
 ## 2026-10-13 21:02:07 +08:00 | CLAUDE DONE x3 + DECISIONS + MERGE START #48 | G8L-171 / G8L-181
 
 Technical decisions (parent, 20:58 audit): #49 R1: the verify-cache lives only in an ACL-protected directory owned by the user account (not %TEMP%). Each entry is keyed by tool fingerprint, size, mtime and file ID. Any mismatch or unreadable cache means a full re-verify. Production finalize always does at least one full hash check of the files changed since the pin. The cache is on by default only under those conditions. #50 F2 accepted: checks marked not_applicable in source mode must be run by the live runner, explicit in the output. Re-pin CONTINUATION after the merges. Gacha Web production deploy approved by the user at 20:35 (buttons locked); proceed after an all-green rehearsal.
