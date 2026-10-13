@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Versioned, declarative data contract. No lease, process, network or mutation API.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +21,7 @@ export const same=(a,b)=>canonical(a)===canonical(b);
 const keys=(o,allowed)=>fail(o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>allowed.includes(k)),'UNKNOWN_FIELD');
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
 export function safePath(p){
+  assertDeployablePath(p);
   fail(typeof p==='string'&&p.length>0&&!/[\\:\x00-\x1f<>"|?*]/.test(p)&&!path.isAbsolute(p)&&
     p.split('/').every(x=>x&&x!=='.'&&x!=='..'&&!/[. ]$/.test(x)&&! /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x)),'PATH_INVALID');
   return p;
@@ -202,10 +204,10 @@ export function preflightRelease({release,authority,snapshot,candidateRoot,execu
 // Include the static module graph, PowerShell payload helpers and policy inputs.
 // Release data is not part of this graph. No generated time or Git worktree path.
 export function fixedExecutorIdentity(root){
-  const pending=['ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
+  const pending=['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
     'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/deploy-dashboard-manifest.ps1',
     'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
-    'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-service.ps1',
+    'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-caller-job.ps1','ops/ro-stack/dashboard-service.ps1',
     'ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/krm-session-runner.ps1',
     'ops/ro-stack/runtime-procdump-sidecar.lib.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/ro-stack/procdump-process-identity.ps1',
     'docs/project-control/web-manifest-safety-policy.json','package-lock.json'];

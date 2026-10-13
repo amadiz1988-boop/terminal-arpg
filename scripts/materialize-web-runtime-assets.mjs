@@ -1,3 +1,4 @@
+import {assertDeployablePath} from '../ops/ro-stack/local-ingest-policy.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -47,6 +48,7 @@ export function validateManifest(manifest,contract) {
   let previous = '';
   for (const asset of manifest.assets) {
     const path = asset.relative_path;
+    assertDeployablePath(path);
     const auction=auctionAsset(path);
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
@@ -185,6 +187,8 @@ export function validatePackage(root, manifest, tree, lock) {
 
 export function materializePackage(packageRoot, checkout, manifest, tree, lock,
     tracked = new Set()) {
+  assertDeployablePath(packageRoot); assertDeployablePath(checkout);
+  validateManifest(manifest);
   const source = validatePackage(packageRoot, manifest, tree, lock);
   if (!source.ok) return source;
   const target = inspectAssets(checkout, manifest, { tracked });

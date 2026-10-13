@@ -1,0 +1,23 @@
+{
+  "schema": "storage-plan-v1",
+  "operation": "worktree",
+  "owner": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+  "scope": "NON_PRODUCTION",
+  "outputRoot": "C:/Users/Administrator/.codex/worktrees/web-74290a56-clean",
+  "files": [],
+  "extraBytes": 1610612736,
+  "existingReuseChecked": true,
+  "measurementBasis": {
+    "task": "G8L-169 f16",
+    "webGitSha": "74290a56ce7015c9b951f713f326bd6625ef9e22",
+    "assetGitSha": "9db78ab0fe3dc974835494c14167578526c538a1",
+    "webTreeBytes": 58774054,
+    "privateAssetPayloadBytes": 413980087,
+    "gitSourcePayloadBytes": 34218680,
+    "measuredWebCheckoutBytes": 69599774,
+    "measuredPrivateCheckoutBytes": 583103948,
+    "stagedPrivateAssetBytes": 413980087,
+    "headroomNote": "measured checkouts plus staged assets ~1.08GB; 1.5GiB cap"
+  },
+  "notes": "Revised before staging after measuring the two clean checkouts (first 1GiB plan was below the measured total). One clean Web checkout of terminal-arpg 74290a56 (candidate/source/stage root) plus one clean ghost-island-assets checkout 9db78ab0 at C:/Users/Administrator/.codex/worktrees/web-74290a56-clean-private-assets. Reuse checked: the g106 worktree is excluded by decision (HEAD 2060ac96 WIP, owner-held) and the old private-consumer checkout has lost its HEAD objects (git status: bad object HEAD). Private asset bytes are staged only from the pinned base package and the clean private checkout, each verified by size and SHA-256; Production never fills candidate files. No deletion or Production write is granted by this plan."
+}

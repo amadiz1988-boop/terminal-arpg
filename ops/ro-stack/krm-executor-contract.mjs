@@ -1294,7 +1294,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
       receipt.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&receipt.receipt_identity.EXECUTOR_SHA===d.cutover?.executor_exact_sha&&
       receipt.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&receipt.receipt_identity.MANIFEST_DIGEST===d.digest,'V2_TERMINAL_RELEASE_IDENTITY');
     if(receipt.live_acceptance_results?.user_visual?.disposition==='NOTIFICATION_ONLY'||receipt.verifier_provenance)
-      verifyAcceptanceVerifierProvenance(receipt,d);
+      verifyAcceptanceVerifierProvenance(receipt,d,closureOptions?.testMode?closureOptions.toolingRoot:undefined);
   }
   check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(bundle.schema_version) &&
     equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');

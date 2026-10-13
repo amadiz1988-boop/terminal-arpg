@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,38 +64,45 @@ function finiteBaselineRefsMeasured(p,load){
   fail(same(actual,expected),'UNRELATED_HISTORY');return expected;
 }
 
+// Embed one self-describing plan in bundle.json. bundle.json is hashed with the
+// plan key omitted; its bytes include the final embedded plan (fixed point).
+function embedPlan(seal,bundle,key,build){
+  const stripped={...bundle};delete stripped[key];let size=0,plan,bytes;
+  // JSON numeric rendering is bounded by 32 bytes per scalar. Reserve only
+  // those variable timing/count scalars and the three limit fields (256 B).
+  // Immutable payloads and previous metadata receive no size multiplier.
+  const metadataReserve=numericHeadroom(stripped)+numericHeadroom(JSON.parse(seal.rows.get('preflight.json').buffer))+256;
+  for(let n=0;n<12;n++){
+    const rows=[...seal.rows.values()].map(({path,sha256,bytes})=>({path,sha256,bytes}));
+    rows.push({path:'bundle.json',sha256:digest(json(stripped)),bytes:size});rows.sort((a,b)=>a.path.localeCompare(b.path,'en'));
+    plan=build(rows,metadataReserve);
+    bytes=json({...stripped,[key]:plan});if(bytes.length===size)break;size=bytes.length;
+  }
+  fail(bytes.length===plan.files.find(r=>r.path==='bundle.json').bytes,'PLAN_SIZE_UNSTABLE');
+  return {plan,bytes};
+}
+
 // One seal's exact physical write set, including governance JSON. Source files
 // stay as references in memory; no staging copy is made to calculate the plan.
 export class FiniteArchiveSeal {
   constructor(){this.rows=new Map();}
-  add(name,row){fail(typeof name==='string'&&!path.isAbsolute(name)&&!name.split('/').some(s=>!s||s==='.'||s==='..'),'PATH');
+  add(name,row){assertDeployablePath(name);fail(typeof name==='string'&&!path.isAbsolute(name)&&!name.split('/').some(s=>!s||s==='.'||s==='..'),'PATH');
     const previous=this.rows.get(name);fail(!previous||sha(previous.sha256,row.sha256)&&previous.bytes===row.bytes,'FILE_CONFLICT');
     this.rows.set(name,{path:name,...row});return {path:name,sha256:row.sha256};}
-  source(name,file,expected){fail(fs.lstatSync(file).isFile()&&sha(digest(fs.readFileSync(file)),expected),'SOURCE_CHANGED');
+  source(name,file,expected){assertDeployablePath(file);fail(fs.lstatSync(file).isFile()&&sha(digest(fs.readFileSync(file)),expected),'SOURCE_CHANGED');
     return this.add(name,{file,bytes:fs.statSync(file).size,sha256:expected.toUpperCase()});}
   bytes(name,bytes){bytes=Buffer.from(bytes);return this.add(name,{buffer:bytes,bytes:bytes.length,sha256:digest(bytes)});}
   value(name,value){return this.bytes(name,json(value));}
   reference(name){const row=this.rows.get(name);fail(row,'REFERENCE');return {path:name,sha256:row.sha256};}
   finish(bundle,closure,limits,{planOnly=false}={}){
-    const stripped={...bundle};delete stripped.archive_plan;let size=0,plan,bytes;
-    // JSON numeric rendering is bounded by 32 bytes per scalar. Reserve only
-    // those variable timing/count scalars and the three limit fields (256 B).
-    // Immutable payloads and previous metadata receive no size multiplier.
-    const metadataReserve=numericHeadroom(stripped)+numericHeadroom(JSON.parse(this.rows.get('preflight.json').buffer))+256;
-    for(let n=0;n<12;n++){
-      const rows=[...this.rows.values()].map(({path,sha256,bytes})=>({path,sha256,bytes}));
-      rows.push({path:'bundle.json',sha256:digest(json(stripped)),bytes:size});rows.sort((a,b)=>a.path.localeCompare(b.path,'en'));
-      plan={schema_version:FINITE_ARCHIVE,files:rows,baseline_references:closure,
-        physical_bytes:rows.reduce((n,r)=>n+r.bytes,0),objects:rows.length,references:rows.length+closure.length,
-        metadata_reserve_bytes:metadataReserve,
-        bundle_hash_rule:'SHA256 of bundle JSON with archive_plan omitted; bytes include the final embedded plan'};
-      bytes=json({...stripped,archive_plan:plan});if(bytes.length===size)break;size=bytes.length;
-    }
-    fail(bytes.length===plan.files.find(r=>r.path==='bundle.json').bytes,'PLAN_SIZE_UNSTABLE');
+    const {plan,bytes}=embedPlan(this,bundle,'archive_plan',(rows,metadataReserve)=>({schema_version:FINITE_ARCHIVE,files:rows,baseline_references:closure,
+      physical_bytes:rows.reduce((n,r)=>n+r.bytes,0),objects:rows.length,references:rows.length+closure.length,
+      metadata_reserve_bytes:metadataReserve,
+      bundle_hash_rule:'SHA256 of bundle JSON with archive_plan omitted; bytes include the final embedded plan'}));
     if(!planOnly)assertArchiveCaps(plan,limits);
     this.bytes('bundle.json',bytes);return {bundle:JSON.parse(bytes),plan};
   }
-  write(output,copy,write){fail(!fs.existsSync(output),'OUTPUT_EXISTS');
+  write(output,copy,write){assertDeployablePath(output);fail(!fs.existsSync(output),'OUTPUT_EXISTS');
     // Recheck all input bytes before creating the first output directory.
     for(const row of this.rows.values())if(row.file)fail(sha(digest(fs.readFileSync(row.file)),row.sha256)&&fs.statSync(row.file).size===row.bytes,'SOURCE_CHANGED');
     fs.mkdirSync(output,{recursive:false});for(const row of this.rows.values()){
@@ -105,11 +113,37 @@ export class FiniteArchiveSeal {
   }
 }
 
+// CURRENT_BASELINE_V1 copy-mode plan. Rows come from FiniteArchiveSeal, so each
+// source was read and hashed in full. The plan is embedded as bundle.copy_plan
+// (same fixed-point rule as archive_plan) and checked against the pinned caps.
+export const COPY_SEAL_PLAN='krm-copy-seal-plan-v1';
+export const COPY_CLOSURE='CURRENT_BASELINE_V1';
+export function copySealPlan(seal,bundle,evidenceClosure,limits,{planOnly=false}={}){
+  fail(evidenceClosure===COPY_CLOSURE,'COPY_CLOSURE');fail(seal.rows.get('preflight.json')?.buffer,'PREFLIGHT_REQUIRED');
+  const {plan,bytes}=embedPlan(seal,bundle,'copy_plan',(files,metadataReserve)=>({schema_version:COPY_SEAL_PLAN,evidence_closure:evidenceClosure,files,
+    physical_bytes:files.reduce((n,r)=>n+r.bytes,0),objects:files.length,references:files.length,
+    metadata_reserve_bytes:metadataReserve,
+    hash_rule:'SHA256 of every sealed byte; bundle.json is hashed with copy_plan omitted and its bytes include the final embedded plan'}));
+  if(!planOnly)assertArchiveCaps(plan,limits);
+  seal.bytes('bundle.json',bytes);return {bundle:JSON.parse(bytes),plan};
+}
+
 export function verifyFiniteArchive(...args){return timedSync('verifyFiniteArchive',()=>verifyFiniteArchiveMeasured(...args));}
 function verifyFiniteArchiveMeasured(bundle,root,contract,load){
-  const plan=bundle.archive_plan;if(!plan){fail(!contract.rollover?.archive_limits,'PLAN_REQUIRED');return;} // Immutable old seals retain their reader.
-  fail(plan.schema_version===FINITE_ARCHIVE,'SCHEMA');archiveLimits(contract.rollover?.archive_limits);
-  const closure=finiteBaselineRefs(bundle.predecessor,load);fail(same(closure,plan.baseline_references),'PLAN_BASELINE');
+  assertDeployablePath(root);
+  const key=bundle.archive_plan?'archive_plan':bundle.copy_plan?'copy_plan':null;
+  fail(!(bundle.archive_plan&&bundle.copy_plan),'PLAN_AMBIGUOUS');
+  if(!key){fail(!contract.rollover?.archive_limits,'PLAN_REQUIRED');return;} // Immutable old seals retain their reader.
+  const plan=bundle[key];let closure=[];
+  if(key==='archive_plan'){
+    fail(plan.schema_version===FINITE_ARCHIVE,'SCHEMA');archiveLimits(contract.rollover?.archive_limits);
+    closure=finiteBaselineRefs(bundle.predecessor,load);fail(same(closure,plan.baseline_references),'PLAN_BASELINE');
+  }else{
+    // Copy mode seals the full current history; it has no baseline references.
+    fail(plan.schema_version===COPY_SEAL_PLAN&&plan.evidence_closure===COPY_CLOSURE&&plan.baseline_references===undefined&&
+      bundle.predecessor?.evidence_closure===COPY_CLOSURE&&contract.rollover?.evidence_closure===COPY_CLOSURE,'COPY_SCHEMA');
+    archiveLimits(contract.rollover?.archive_limits);
+  }
   const expected=new Set(['bundle.json']);
   for(const ref of [bundle.preflight,bundle.manifest,bundle.native_build,bundle.baseline,
     ...Object.values(bundle.producer_binding||{}),...Object.values(bundle.asset_component||{}),
@@ -117,9 +151,9 @@ function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   for(const row of [...bundle.native,...bundle.sql,...bundle.files,...bundle.config])expected.add(row.source);
   for(const row of bundle.predecessor_evidence.objects)expected.add(row.path);
   fail(same([...expected].sort(),plan.files.map(r=>r.path).sort())&&new Set(plan.files.map(r=>r.path)).size===plan.files.length,'FILE_CLOSURE');
-  const stripped={...bundle};delete stripped.archive_plan;let total=0;
+  const stripped={...bundle};delete stripped[key];let total=0;
   fail(plan.metadata_reserve_bytes===numericHeadroom(stripped)+numericHeadroom(JSON.parse(fs.readFileSync(path.join(root,bundle.preflight.path))))+256,'METADATA_RESERVE');
-  for(const row of plan.files){fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
+  for(const row of plan.files){assertDeployablePath(row.path);fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
     const file=path.resolve(root,row.path);fail(file.startsWith(path.resolve(root)+path.sep)&&fs.lstatSync(file).isFile(),'FILE_PATH');
     const bytes=fs.readFileSync(file);fail(bytes.length===row.bytes&&sha(row.path==='bundle.json'?digest(json(stripped)):digest(bytes),row.sha256),'FILE_CHANGED');total+=bytes.length;}
   const physical=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);

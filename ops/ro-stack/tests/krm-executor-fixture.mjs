@@ -97,9 +97,16 @@ export function fixture({realPayload=false,rolloverPrecursor=false,initialFence}
   return {base,root,bundleRoot,bundle,opts,put,acceptance,calls,runtime,sqlState,set failNative(v){failNative=v;}};
 }
 
+// An applied v2 predecessor holds one fence across lease, journal, pending and state.
+function stampPredecessorFence(f,fence){
+  const tx=at(f.root,'.local/ro-stack/krm-transactions/'+f.opts.transactionId),lease={...read(at(f.root,KRM_LEASE)),fencing_generation:fence};
+  atomic(at(f.root,KRM_LEASE),lease);atomic(at(tx,'journal.json'),{...read(at(tx,'journal.json')),lease});
+  if(fs.existsSync(at(f.root,KRM_PENDING)))atomic(at(f.root,KRM_PENDING),{...read(at(f.root,KRM_PENDING)),fencing_generation:fence});
+  atomic(at(f.root,STATE),{...read(at(f.root,STATE)),fencing_generation:fence});
+}
 // Programmatic fixture only. The production contract is never relaxed: tests
 // substitute the exact precursor spec in memory and restore it with cleanup.
-export async function rolloverFixture({realPayload=false,terminal=false,initialFence}={}) {
+export async function rolloverFixture({realPayload=false,terminal=false,initialFence,predecessorFence}={}) {
   const {executeKrm}=await import('../krm-release-executor.mjs');
   const originalSql=KRM.sql;
   let f;
@@ -108,6 +115,7 @@ export async function rolloverFixture({realPayload=false,terminal=false,initialF
     f=fixture({rolloverPrecursor:true,initialFence});await executeKrm({...f.opts,action:'apply'});
     if(terminal)await executeKrm({...f.opts,action:'finalize',...f.acceptance()});
   } finally {KRM.sql=originalSql;}
+  if(Number.isSafeInteger(predecessorFence)&&!terminal)stampPredecessorFence(f,predecessorFence);
   if(originalSql.length===4){f.calls.sql.push(0);f.sqlState.push('BEFORE');}
   const oldOpts={...f.opts},oldTx=at(f.root,'.local/ro-stack/krm-transactions/'+oldOpts.transactionId),
     oldJournal=read(at(oldTx,'journal.json')),oldBundle=read(at(oldTx,'bundle/bundle.json'));

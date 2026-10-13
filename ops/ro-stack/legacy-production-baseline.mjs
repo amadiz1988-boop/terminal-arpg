@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -21,6 +22,7 @@ export function windowsPowerShellEnv(base = process.env) {
   return env;
 }
 export function boundedPath(root, relative) {
+  assertDeployablePath(root); assertDeployablePath(relative);
   if (typeof relative !== 'string' || /[\\:\x00-\x1f]/.test(relative) || path.isAbsolute(relative) ||
       relative.split('/').some(x => !x || x === '.' || x === '..')) throw Error('INVALID_BASELINE_PATH');
   let cursor = path.resolve(root);

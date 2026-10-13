@@ -1,3 +1,4 @@
+import {assertDeployablePath,isLocalIngestPath} from './local-ingest-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -7,6 +8,7 @@ import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
+import {verifyReleasePin} from './krm-release-pin.mjs';
 import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
@@ -48,6 +50,7 @@ export function mutationRows(m){
   return m.files.filter(r=>result.changed_files.includes(r.path));
 }
 export function safeRelative(p){
+  assertDeployablePath(p);
   fail(typeof p==='string' && p.length>0 && !/[\\:\x00-\x1f<>"|?*]/.test(p) && !path.isAbsolute(p),'INVALID_MANIFEST_PATH');
   fail(p.split('/').every(s=>s && s!=='.' && s!=='..' && !/[. ]$/.test(s) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)),'INVALID_MANIFEST_PATH');
   return p;
@@ -133,14 +136,15 @@ export function validateHeader(m, limits=policy,contract=KRM,inheritedProof){
 // An independently derived allowlist, never the candidate's own claimed count.
 // Static/dynamic-index trees are seeded in full; backend imports are followed.
 export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}){
-  const tracked=new Set(git(candidateRoot,'ls-tree','-r','--name-only',sha,'--','ops/ro-stack','public/ro','docs').split('\n').filter(Boolean));
+  const tracked=new Set(git(candidateRoot,'ls-tree','-r','--name-only',sha,'--','ops/ro-stack','public/ro','docs').split('\n').filter(Boolean).filter(p=>!isLocalIngestPath(p)));
   const assets=new Map(assetManifest.assets.map(x=>[x.relative_path,x]));
   const wanted=new Set([...tracked].filter(p=>!/(?:^|\/)(?:tests?|poc)(?:[-./]|$)/i.test(p)).filter(p=>/^(ops\/ro-stack\/(dashboard\/)|public\/ro\/|docs\/ro-asset-index\/)/.test(p) ||
     ['ops/ro-stack/dashboard.mjs','ops/ro-stack/dashboard-service.ps1','ops/ro-stack/ro-stack.ps1','ops/ro-stack/developer-admin-action.mjs','docs/ro-floor-theme-asset-index.json','docs/project-control/canonical-test-fixtures.json'].includes(p)));
-  for(const p of assets.keys())wanted.add(p);
+  for(const p of assets.keys()){assertDeployablePath(p);wanted.add(p);}
   // Closure discovery reads only the canonical candidate, never Production.
   const closure=runtimeClosure({files:[...wanted].map(path=>({path}))},candidateRoot,candidateRoot,true);
   for(const item of closure.dependencies){
+    assertDeployablePath(item.target_path);
     if(item.kind==='directory')continue;
     if(!audit)fail(tracked.has(item.target_path)||assets.has(item.target_path),`UNAPPROVED_REQUIRED_FILE:${item.target_path}`);
     wanted.add(item.target_path);
@@ -217,7 +221,12 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     const changed=git(root,'diff','--name-only',POST_DEBT.webBefore,m.web_git_sha).split(/\r?\n/).filter(Boolean).sort();
     fail(JSON.stringify(changed)===JSON.stringify([...POST_DEBT.webChangedPaths].sort()),'POST_DEBT_WEB_SOURCE_SCOPE_CHANGED');
   }
-  if(verifyRemote){
+  const webPin=!postDebt && isKrm(m,contract) && authority.web.release_commit!==undefined;
+  if(verifyRemote && webPin){
+    // G8L-169: the exact candidate commit is the pin; its release ref must still contain it.
+    fail(authority.web.release_commit===m.web_git_sha && authority.web.accepted_source_sha===m.web_git_sha,'KRM_WEB_RELEASE_PIN_NOT_CANDIDATE');
+    verifyReleasePin(root,{...authority.web,exact:true});
+  }else if(verifyRemote){
     const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
     const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
     git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);

@@ -42,7 +42,7 @@ for(const scenario of ['seal-error','error-record-error','success'])test(`seal-o
  await source.evaluate();
  `;
  const result=spawnSync(process.execPath,['--experimental-vm-modules','--input-type=module','-e',code],{
-  encoding:'utf8',windowsHide:true,env:{...process.env,KRM_TIMING_DIR:dir}});
+  encoding:'utf8',windowsHide:true,env:{...process.env,KRM_TIMING_DIR:dir,KRM_VERBOSE:'1'}});
  assert.equal(result.status,scenario==='success'?0:1,result.stderr);
  const line=result.stderr.split(/\r?\n/).find(s=>s.startsWith('KRM_TIMING_SUMMARY '));
  assert.ok(line,result.stderr);

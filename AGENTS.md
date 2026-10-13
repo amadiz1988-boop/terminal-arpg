@@ -15,6 +15,7 @@
 - 每條分支都從最新的 origin/main 開出。
 - 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
 - 不要開新的 worktree，除非使用者明確同意。
+- Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
 ### 提交與推送
 - 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
@@ -41,7 +42,15 @@
 
 ## AI 分工與派工規則
 
-Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；Codex CLI 為主要實作，預設 `gpt-6.1-sol xhigh`，僅在需要高推理時使用 `gpt-6-astra`；專案管家定時唯讀檢查 Linear／Git；Cursor 與 Claude 暫不使用，之後依額度與使用者決定再加入。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。只有正式部署，以及與既有遊戲功能衝突的決策需要使用者決定；合併 PR 由 Grok Bot（中控）判斷執行；禁止 force push。
+Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；判斷與審查工作用 Opus 5.5 medium（先用 Cursor CLI 額度，用完改用 Claude Code CLI），粗工實作用 Codex CLI `gpt-6.1-sol`（effort 由中控派工時指定並記錄）；專案管家定時唯讀檢查 Linear／Git。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，禁止 `wip/` 分支；commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。PR、分支與 PR 內文不得掛在使用者手動待辦卡下。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。遊戲內容與功能方向先詢問使用者，純修 bug 的正式部署由 Grok Bot（中控）決定；合併 PR 由 Grok Bot（中控）判斷執行，且必須先推送 CONTROL_LOG MERGE START 並同步 Linear 留言成功後才合併；禁止 force push。正式部署前一律先用部署工具的非正式預演（rehearsal／fixture／CI，不得另起第二套 runtime）跑到全綠；部署期間凍結 main，只允許已記錄的例外。禁止用本機儲存的 git 憑證或 token 直接呼叫 GitHub API，GitHub 寫入只走 `git push` 或核准的 GitHub 連接器；agent 工作不得終止非本次 run 啟動的程序，也不得終止 git。在使用者 PC 上執行的 Codex／Claude／Cursor CLI 與長時間工作一律隱藏視窗在背景執行（如 `Start-Process -WindowStyle Hidden`）。所有紀錄與回報時間一律用台灣時間（UTC+8）。每個 Codex／CLI 任務的 CONTROL_LOG START 條目與 Linear START 留言必須寫明實際使用的 `model=<x> effort=<y>`（依命令列或 session 記錄，不得猜測）；Opus 5.5 推理上限為 medium，超過須先告知使用者。
+
+### 決策權與完成定義
+
+本節取代「AI 分工與派工規則」原部署決策限制，並更新「中控成果導向持續授權」、「9. UI Policy」及「12. Completion Definition」；被取代原文見[條款異動紀錄](docs/project-control/decision-log/2026-10-12-g8l-165-decision-authority-and-done.md)。
+
+1. 遊戲內容與功能方向屬於使用者：凡影響遊戲內容（新玩法、新系統、數值／平衡變更）必須先詢問使用者，不得自行決定。
+2. 技術決策（合併 PR、分支、部署工具）與純修 bug 的正式部署由 Grok Bot（中控）決定，目標是推進專案。
+3. 玩家體驗品質（Web 延遲、反應慢、卡頓、載入時間）由 AI 團隊自測自修，屬於每個功能／修正的 Definition of Done：PR 必須記錄量測值（首頁載入時間、主要 API p50/p95、操作反應時間、long task／掉幀）；出現退化自行修正，不詢問使用者；正式驗收也必須包含這些檢查。使用者只審成果。
 
 ## Complete Web promotion payload
 
@@ -50,20 +59,11 @@ MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN
 PRECOPY_OUTSIDE_LEASE = FORBIDDEN
 LEGACY_256_FILE_LIMIT = SUPERSEDED
 
-Normal and first GitHub promotions require the `web-complete-v1` contract in
-`docs/project-control/web-atomic-full-manifest-delivery-v1.md` and the independent
-limits in `web-manifest-safety-policy.json`. One candidate, one complete manifest,
-one lease and one Web deployment receipt. Prestage, exact provenance/hashes,
-complete rollback and postdeploy fileset checks gate final baseline advancement.
-Production cannot fill missing candidate files. Historical subset manifests are
-retained only for historical rollback and isolated compatibility fixtures.
+Normal and first GitHub promotions require the `web-complete-v1` contract in `docs/project-control/web-atomic-full-manifest-delivery-v1.md` and the independent limits in `web-manifest-safety-policy.json`. One candidate, one complete manifest, one lease and one Web deployment receipt. Prestage, exact provenance/hashes, complete rollback and postdeploy fileset checks gate final baseline advancement. Production cannot fill missing candidate files. Historical subset manifests are retained only for historical rollback and isolated compatibility fixtures.
 
 ## Native first-promotion entry
 
-NATIVE_PROMOTION_PATH = AVAILABLE. Native candidates are built only through
-`scripts/build-native-candidate.py`, admitted with a pinned
-`scripts/prepare-native-candidate.mjs` manifest, and deployed only through
-`ops/ro-stack/deploy-native-candidate.mjs` using an owned first-promotion lease.
+NATIVE_PROMOTION_PATH = AVAILABLE. Native candidates are built only through `scripts/build-native-candidate.py`, admitted with a pinned `scripts/prepare-native-candidate.mjs` manifest, and deployed only through `ops/ro-stack/deploy-native-candidate.mjs` using an owned first-promotion lease.
 The default entry is read-only; actual mutation requires explicit Production
 authority and `--execute true`. Native precedes Web. Exact hashes, 18-capability
 superset, rollback, one runtime, ProcDump and final linked receipts are mandatory.
@@ -106,7 +106,7 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 使用者已明示：成果出現前，既定功能結論內的工程安排與授權限制由中控決定，只有影響或偏離人類參與確認的功能結論才請人類授權。PC負責原owner協調、共享資源、必要修復、測試、發布、exact release採用、部署及验收完整接續；同scope舊逐步人工批准限制由PC依本授權消除，無須人類逐窗重授。Worker工程阻擋回PC處理；PC停止條件不自動等於人類批准條件。
 
-保留資料、人類活動及必要source／lease／drift／容量／回復／health／Browser證據，遵守工具安全拒絕與平台限制；本授權不產生未觀測的PASS。新增或偏離既定玩法、數值、費用、獎池、UI及資料保存結果，集中請人類決策。完整流程見 [中控成果導向持續授權](docs/project-control/deployment-scope-stop-rules.md)。
+保留資料、人類活動及必要source／lease／drift／容量／回復／health／Browser證據，遵守工具安全拒絕與平台限制；本授權不產生未觀測的PASS。新增或偏離既定遊戲內容、玩法、數值、費用、獎池、UI 功能方向及資料保存結果，先詢問使用者；既定功能內的技術安排、純修 bug 正式部署及玩家體驗品質修正依「決策權與完成定義」執行。完整流程見 [中控成果導向持續授權](docs/project-control/deployment-scope-stop-rules.md)。
 
 ## 規則結構與索引
 
@@ -296,7 +296,7 @@ OpenKore runtime count 必須保持 `0`。OpenKore 不得重新成為 runtime de
 不得讓 launcher refactor、retry harness、framework、architecture cleanup、tooling redesign 長期阻塞玩家功能恢復；除非它是當前功能真正的 `FIRST_BROKEN_TRANSITION`。
 
 ### 9. UI Policy
-UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic redesign。功能恢復優先。
+UI styling 預設 frozen。除非使用者明確要求，不得進行 cosmetic redesign。功能恢復優先。玩家體驗品質修正由 AI 團隊依「決策權與完成定義」自測自修。
 
 2026-10-12 使用者決策：UI 採現行重製設計，解除原廠 UI 樣式與還原流程要求。素材來源驗證及集中索引繼續適用；歷史原廠 UI 還原規範不再作為現行 UI 工作的前置條件。
 
@@ -330,7 +330,7 @@ git restore .
 Production 已部署但 Git 無法 fresh-checkout 重建：不能視為真正完成。
 
 ### 12. Completion Definition
-功能真正 `DONE` 必須符合適用項目：
+功能真正 `DONE` 必須符合適用項目，並依「決策權與完成定義」完成玩家體驗品質量測與退化修正：
 
 ```text
 SOURCE FIXED
@@ -343,8 +343,8 @@ GIT CHECKPOINT EXISTS
 
 不能只有 `source changed` 或 `production currently works` 就宣告永久完成。
 
-For user-facing Web features:
-DONE requires BROWSER_UI_PASS when the acceptance criteria depend on visible UI behavior.
+面向玩家的 Web 功能與修正：
+DONE 必須有 BROWSER_UI_PASS，並在 PR 與正式驗收記錄「決策權與完成定義」列出的玩家體驗量測值。
 
 ### 15. Reporting Discipline
 報告分清 `FACT` / `INFERENCE` / `UNKNOWN`。Evidence 不足時寫 `UNKNOWN`，不得猜測。Worker completion report 不寫聊天式回顧，固定使用：

@@ -32,6 +32,13 @@ function boundedNow() {
   return Date.now();
 }
 
+// waitForCommandAndState accumulates a Set, including on its first poll.
+export function eventScenarioReady(scenario, state, names) {
+  return scenario === 'combat-cycle'
+    ? names.has('MONSTER_HIT') && names.has('MONSTER_KILL') && names.has('LOOT_ACQUIRED')
+    : names.has('SUPPLY_RETURN') && state.mode === 'AUTO_FARM' && names.has('MONSTER_HIT');
+}
+
 function numberOrNull(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
@@ -647,12 +654,7 @@ async function executeEventScenario(options, traceId, scenario) {
   const started = boundedNow();
   const observation = await waitForCommandAndState(
     api, charId, null, options,
-    (state, names) => {
-      const expected = scenario === 'combat-cycle'
-        ? names.has('MONSTER_HIT') && names.has('MONSTER_KILL') && names.has('LOOT_ACQUIRED')
-        : names.has('SUPPLY_RETURN') && state.mode === 'AUTO_FARM' && names.has('MONSTER_HIT');
-      return expected;
-    },
+    (state, names) => eventScenarioReady(scenario, state, names),
     required,
   );
   const checkpoints = observation.eventCheckpoints;

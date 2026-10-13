@@ -1,3 +1,4 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Exact existing G138 pair consumer; admission, activation and deployment stay external.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -93,7 +94,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{windowsHide:true,maxBuffer:4*2**20}).toString().trim();
 const keys=(o,w)=>need(o&&eq(Object.keys(o).sort(),[...w].sort()),'FIELD_SET');
-const safe=p=>{need(typeof p==='string'&&path.isAbsolute(p),'ABSOLUTE_PATH');
+const safe=p=>{assertDeployablePath(p);need(typeof p==='string'&&path.isAbsolute(p),'ABSOLUTE_PATH');
   need(!path.resolve(p).toLowerCase().split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION_INPUT');
   need(fs.realpathSync.native(p).toLowerCase()===path.resolve(p).toLowerCase()&&!fs.lstatSync(p).isSymbolicLink(),'INPUT_REPARSE');return p;};
 const ref=r=>{need(r&&/^[a-f0-9]{64}$/i.test(r.sha256||'')&&Number.isSafeInteger(r.bytes)&&r.bytes>=0,'REFERENCE');

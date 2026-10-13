@@ -1,0 +1,315 @@
+// Isolated fixtures only: every tree is created under os.tmpdir() and removed in finally.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTree,readFinalizedPredecessor,deriveWebRelease,
+  authorityProposal,parseNodeTestTap,deriveBrowserGates,buildTestsEvidence,buildAcceptanceEvidence,runCli,
+  TESTS_SCHEMA,ACCEPTANCE_SCHEMA} from '../krm-web-only-inputs.mjs';
+import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
+import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
+import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
+import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from '../web-runtime-source-policy.mjs';
+
+const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
+const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
+const NATIVE='1111111111111111111111111111111111111111',ASSET='2222222222222222222222222222222222222222';
+const H=c=>c.repeat(64),sha=b=>bytesHash(Buffer.from(b));
+const json=v=>JSON.stringify(v,null,2)+'\n';
+function tmp(t){const d=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-web-inputs-')));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));return d;}
+function put(root,rel,body){const f=path.join(root,...rel.split('/'));fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,body);return f;}
+function git(root,...args){const r=spawnSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true});assert.equal(r.status,0,r.stderr);return r.stdout.trim();}
+
+// ---------- synthetic FINALIZED Native predecessor ----------
+const PROD_FILES={'ops/ro-stack/dashboard/app.js':'old app\n','ops/ro-stack/dashboard/old.js':'old\n',
+  'ops/ro-stack/dashboard.mjs':'same\n','docs/readme.md':'doc v1\n','public/ro/client/a.png':'png-bytes'};
+const classOf=p=>p.startsWith('public/')?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE';
+function predecessorRelease(){
+  const inventory=Object.entries(PROD_FILES).map(([p,b])=>({path:p,sha256:sha(b),size:Buffer.byteLength(b),source_class:classOf(p)}))
+    .concat([{path:'.local/ro-stack/rathena/map-server.exe',sha256:H('C'),size:3,source_class:'NATIVE_BINARY'}]);
+  return sealReleaseData({schema_version:RELEASE_SCHEMA,release_id:PRED,owner_task_id:OWNER,kind:'NATIVE_SUCCESSOR',
+    executor:{schema_version:EXECUTOR_SCHEMA,sha256:H('D'),adapter:'canonical-krm-native'},
+    sources:{web:{repository:REPOSITORY,ref:'refs/heads/fixture-web',sha:'3333333333333333333333333333333333333333'},
+      native:{repository:'https://github.com/amadiz1988-boop/ghost-island-rathena.git',ref:'refs/heads/fixture-native',sha:NATIVE},
+      assets:{repository:'https://github.com/amadiz1988-boop/ghost-island-assets.git',ref:'refs/heads/fixture-assets',sha:ASSET}},
+    predecessor:{product:{deploy_id:'PC10_OLDER_20261012',fence:38,receipt_sha256:H('E'),inventory_sha256:H('F'),native_sha:NATIVE,asset_sha:ASSET},
+      transaction:{transaction_id:'PC10_OLDER_20261012',fence:40,revision:13,status:'FINALIZED',receipt_sha256:H('E')}},
+    inventory,changes:[{path:'.local/ro-stack/rathena/map-server.exe',operation:'REPLACE',before_sha256:H('B'),after_sha256:H('C')}],
+    private_assets:{manifest_sha256:H('a'),package_sha256:H('b'),required_paths:['public/ro/client/a.png']},
+    database:{policy:'RETAIN',schema_before:H('9'),schema_after:H('9'),old_code_compatible:true,automatic_destructive_rollback:false},
+    acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']},
+    cutover:{schema_version:'krm-canonical-cutover-v2',product_version:PRED,executor_exact_sha:'4444444444444444444444444444444444444444',
+      sql_identity:H('5'),config_identity:H('6'),web_overlay_chain:[],mutation_scope:['NATIVE'],
+      rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:H('7')},bundle_sha256:H('8')}});
+}
+function production(t,{status='FINALIZED',stateDelta={}}={}){
+  const root=tmp(t),tx='.local/ro-stack/krm-transactions/'+PRED;
+  for(const [p,b] of Object.entries(PROD_FILES))put(root,p,b);
+  const rd=predecessorRelease(),release={web_sha:rd.sources.web.sha,native_sha:NATIVE,asset_sha:ASSET};
+  const manifest=put(root,tx+'/bundle/manifest.json',json({asset_release:'fixture-tag',asset_manifest_sha256:H('a'),asset_package_sha256:H('b')}));
+  const bundle={release,files:Object.entries(PROD_FILES).map(([p,b])=>({path:p,sha256:sha(b),source_class:classOf(p),preimage_sha256:sha(b)})),
+    sql:[{path:'sql/a.sql',sha256:H('1')}],config:[{path:'ops/ro-stack/stack.config.psd1',sha256:H('2')}],
+    native:[],manifest:{path:'manifest.json',sha256:hash(manifest)}};
+  const b=put(root,tx+'/bundle/bundle.json',json(bundle));put(root,tx+'/release-data.json',json(rd));
+  const fr=put(root,tx+'/final-receipt.json',json({schema_version:'krm-deployment-receipt-v1',deploy_id:PRED,transaction_id:PRED,result:'PROMOTED',
+    release,bundle:{path:tx+'/bundle/bundle.json',sha256:hash(b)},fencing_generation:41,release_manifest_digest:rd.digest}));
+  const finalRef={path:tx+'/final-receipt.json',sha256:hash(fr)};
+  put(root,tx+'/journal.json',json({transaction_id:PRED,status,revision:13,bundle_sha256:hash(b),lease:{fencing_generation:41,status:'ACTIVE'},final_receipt:finalRef}));
+  put(root,tx+'/closed.json',json({receipt:finalRef,transaction_id:PRED}));
+  put(root,tx+'/lease-released.json',json({terminal_receipt:finalRef,transaction_id:PRED}));
+  put(root,STATE,json({current_deploy_id:PRED,fencing_generation:41,deployment_lease:'RELEASED',pending_krm_transaction:null,
+    last_failed_transaction_closure:{fencing_generation:36},
+    latest_deployment_transaction_state:{transaction_id:PRED,status:'FINALIZED',fence:41,revision:13,receipt_sha256:finalRef.sha256},...stateDelta}));
+  return root;
+}
+function sourceRepo(t,extra={}){
+  const root=tmp(t);git(root,'init','-q');git(root,'config','core.autocrlf','false');
+  git(root,'config','user.email','fixture@example.invalid');git(root,'config','user.name','fixture');
+  const files={'ops/ro-stack/dashboard/app.js':'new app\n','ops/ro-stack/dashboard/new.js':'new\n',
+    'ops/ro-stack/dashboard.mjs':'same\n','docs/readme.md':'doc v2\n',...extra};
+  for(const [p,b] of Object.entries(files))put(root,p,b);
+  git(root,'add','-A');git(root,'commit','-q','-m','fixture');return {root,sha:git(root,'rev-parse','HEAD')};
+}
+const EXEC={sha:'5555555555555555555555555555555555555555',fingerprint:H('A')};
+function derive(t,extra){
+  const prod=production(t),src=sourceRepo(t,extra),predecessor=readFinalizedPredecessor(prod,PRED);
+  const release=deriveWebRelease({predecessor,source:gitSourceTree(src.root,src.sha),webRef:'refs/heads/codex/g8l169-web',
+    owner:OWNER,transaction:TX,productVersion:TX,executor:EXEC});
+  return {prod,src,predecessor,release};
+}
+
+test('transaction id is deterministic and fails closed',()=>{
+  assert.equal(webTransactionId({webSha:WEB,date:'2026-10-13'}),'PC10_G8L169_WEB6B18_FORWARD_20261013');
+  assert.equal(webTransactionId({webSha:WEB,date:'20261013'}),'PC10_G8L169_WEB6B18_FORWARD_20261013');
+  for(const bad of [{webSha:WEB.toUpperCase(),date:'20261013'},{webSha:WEB,date:'2026-13-01'},{webSha:WEB}])
+    assert.throws(()=>webTransactionId(bad),/KRM_WEB_ONLY_INPUTS_/);
+});
+
+test('release derivation passes the real release, cutover and WEB_ONLY scope validators',t=>{
+  const {release:d,predecessor:p,src}=derive(t);
+  assert.equal(validateReleaseData(d).digest,d.digest);assert.equal(validateCutover(d).kind,'WEB_ONLY');
+  assert.deepEqual(d.changes.map(r=>[r.path,r.operation]),[['ops/ro-stack/dashboard/app.js','REPLACE'],
+    ['ops/ro-stack/dashboard/new.js','ADD'],['ops/ro-stack/dashboard/old.js','DELETE']]);
+  assert.equal(d.changes[0].before_sha256,sha(PROD_FILES['ops/ro-stack/dashboard/app.js']));
+  assert.equal(d.changes[0].after_sha256,sha('new app\n'));
+  assert.ok(d.inventory.some(r=>r.path==='docs/readme.md'&&r.sha256===sha('doc v1\n')),'non-runtime source is never changed');
+  assert.equal(d.predecessor.product.receipt_sha256,p.product.receipt_sha256);
+  assert.deepEqual(d.predecessor.transaction,{transaction_id:PRED,fence:41,revision:13,status:'FINALIZED',receipt_sha256:p.product.receipt_sha256});
+  assert.equal(d.cutover.sql_identity,dataHash(p.sql));assert.equal(d.cutover.config_identity,dataHash(p.config));
+  assert.equal(d.cutover.rollback.preimages_sha256,dataHash(d.changes.map(({path,before_sha256})=>({path,before_sha256}))));
+  assert.equal(d.database.schema_before,H('9'));assert.equal(d.sources.web.sha,src.sha);
+  // The executor's admission scope check (krm-release-data assertReleaseScope), unchanged.
+  const m={release_data:d,candidate_commit:src.sha,web_git_sha:src.sha,canonical_branch:'codex/g8l169-web',
+    files:d.inventory.map(r=>({...r})),removed_files:d.changes.filter(x=>x.operation==='DELETE'),
+    web_only_governance:{owner_task_id:OWNER,transaction_id:TX,product_predecessor:PRED,product_fence:41,current_fence:41,
+      native_changed:false,native_restart:false,sql_changed:false,config_changed:false,assets_changed:false,native_sha:NATIVE,asset_sha:ASSET}};
+  const scope=assertReleaseScope(m,{owner:OWNER,product:{transaction_id:PRED,fence:41},current_fence:41,native_sha:NATIVE,asset_sha:ASSET,baseline:p.files});
+  assert.equal(scope.next_fence,42);
+  const proposal=authorityProposal(d,{path:'C:/x/release.json',sha256:H('0')});
+  assert.deepEqual(proposal.release_admissions_entry[TX],{status:'ACTIVE',owner_task_id:OWNER,manifest_digest:d.digest,product_version:TX});
+  assert.equal(proposal.published,false);assert.equal(proposal.executor_requirement.tooling_ref,'refs/heads/codex/canonical-deployment-tooling-v2');
+});
+
+test('non-FINALIZED, drifted or non-current predecessors are refused',t=>{
+  assert.throws(()=>readFinalizedPredecessor(production(t,{status:'APPLIED'}),PRED),/PREDECESSOR_NOT_FINALIZED/);
+  const drift=production(t);fs.writeFileSync(path.join(drift,'ops/ro-stack/dashboard.mjs'),'changed\n');
+  assert.throws(()=>readFinalizedPredecessor(drift,PRED),/PREDECESSOR_PAYLOAD_DRIFT/);
+  assert.throws(()=>readFinalizedPredecessor(production(t,{stateDelta:{fencing_generation:42}}),PRED),/PREDECESSOR_NOT_CURRENT/);
+  assert.throws(()=>readFinalizedPredecessor(production(t,{stateDelta:{last_failed_transaction_closure:{fencing_generation:42}}}),PRED),/PREDECESSOR_NOT_CURRENT/);
+  const lease=production(t);put(lease,'.local/ro-stack/production-deployment-lease/lease.json','{}');
+  assert.throws(()=>readFinalizedPredecessor(lease,PRED),/ACTIVE_LEASE_OR_PENDING/);
+  const p=readFinalizedPredecessor(production(t),PRED);
+  assert.throws(()=>deriveWebRelease({predecessor:p,source:{sha:WEB,paths:[],read:()=>null},webRef:'refs/heads/x',owner:OWNER,transaction:PRED,productVersion:TX,executor:EXEC}),/RELEASE_IDENTITY/);
+});
+
+test('published source check mirrors the executor and fails closed without network',t=>{
+  const src=sourceRepo(t),ok=()=>({status:0,stdout:src.sha+'\trefs/heads/x\n'});
+  assert.throws(()=>verifyPublishedSource(src.root,'refs/heads/x',src.sha,{lsRemote:ok}),/SOURCE_REMOTE_CHANGED/);
+  git(src.root,'remote','add','origin',REPOSITORY);
+  assert.equal(verifyPublishedSource(src.root,'refs/heads/x',src.sha,{lsRemote:ok}).sha,src.sha);
+  assert.throws(()=>verifyPublishedSource(src.root,'refs/heads/x',src.sha,{lsRemote:()=>({status:0,stdout:WEB+'\trefs/heads/x\n'})}),/SOURCE_UNPUBLISHED/);
+  assert.throws(()=>verifyPublishedSource(src.root,'refs/heads/x',WEB,{lsRemote:ok}),/SOURCE_NOT_CLEAN_EXACT/);
+  put(src.root,'untracked.txt','x');
+  assert.throws(()=>verifyPublishedSource(src.root,'refs/heads/x',src.sha,{lsRemote:ok}),/SOURCE_NOT_CLEAN_EXACT/);
+});
+
+// ---------- raw evidence ----------
+const TAP=(n,fail=0)=>`TAP version 13\n# Subtest: a\nok 1 - a\n1..${n}\n# tests ${n}\n# suites 0\n# pass ${n-fail}\n# fail ${fail}\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 5\n`;
+function browserRaw(dir,webSha,mutate=r=>r){
+  const shots=['1440-login.png','1440-select.png','390-login.png','390-select.png'].map(n=>{const f=put(dir,n,'image:'+n);return {path:f,sha256:bytesHash(fs.readFileSync(f)).toLowerCase()};});
+  const rows=[1440,390].flatMap(width=>['protected login visible','protected normal synthetic login submit and selection visible','selection visible bounds']
+    .map(name=>({width,height:width===390?844:1000,name,result:'PASS'})));
+  return mutate({source:webSha,results:rows,errors:[],console:[{width:1440,type:'warning',text:'decode fallback'}],screenshots:shots,
+    cleanup:{browser:true,listener:true},productionTouched:false,pass:true});
+}
+function rawFiles(t,webSha,{tap=TAP(12),mutate}={}){
+  const dir=tmp(t);
+  return {dir,tap:put(dir,'source.tap',tap),browser:put(dir,'browser/result.json',json(browserRaw(path.join(dir,'browser'),webSha,mutate)))};
+}
+// krm-web-only-executor.mjs testEvidence (lines 158-166) and acceptanceObservation (959-967) are not exported.
+// Their documented predicates are restated verbatim here, plus the exported formatter contract.
+function executorTestsPredicate(r,{sha,owner,release}){
+  assert.ok(r.schema_version==='v2-source-browser-tests-v1'&&r.web_sha===sha&&r.owner_task_id===owner&&
+    r.pass===true&&Number.isSafeInteger(r.source_test_count)&&r.source_test_count>0&&r.protected_login_select==='PASS'&&
+    ['desktop','mobile'].every(k=>r[k]?.pass===true&&r[k].browser_observed===true&&r[k].control_count>0)&&
+    Array.isArray(r.evidence)&&r.evidence.length>0,'G95_SOURCE_BROWSER_TESTS_REQUIRED');
+  for(const e of r.evidence)assert.ok(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_TEST_EVIDENCE_CHANGED');
+  supportEvidence(release,r,'source');
+}
+function executorAcceptancePredicate(r,{tx,owner,sha,manifestSha256,release,root}){
+  assert.ok(r.schema_version==='v2-live-acceptance-v1'&&r.transaction_id===tx&&r.owner_task_id===owner&&
+    r.web_sha===sha&&sameHash(r.manifest_sha256,manifestSha256)&&r.pass===true&&r.console_errors===0&&
+    r.protected_login_select==='PASS'&&['desktop','mobile'].every(k=>r[k]?.browser_observed===true&&r[k].pass===true&&r[k].control_count>0)&&
+    r.evidence?.length>0,'G95_LIVE_ACCEPTANCE_REQUIRED');
+  for(const e of r.evidence)assert.ok(path.isAbsolute(e.path||'')&&sameHash(hash(e.path),e.sha256),'G95_ACCEPTANCE_EVIDENCE_CHANGED');
+  supportEvidence(release,r,'live',root);
+}
+function supportEvidence(release,r,phase,root){
+  assertRuntimeSupportEvidence(release,r,phase,{readEvidence:(ref,isJson=true)=>{
+    assert.ok(path.isAbsolute(ref?.path||'')&&sameHash(hash(ref.path),ref.sha256),'V2_FORMATTER_EVIDENCE_CHANGED');
+    return isJson?read(ref.path):fs.readFileSync(ref.path,'utf8');},deployedHash:p=>hash(path.join(root,...p.split('/')))});
+}
+
+test('tests wrapper derives every gate from raw files and satisfies the executor predicate',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha);
+  const r=buildTestsEvidence({webSha:sha,owner:OWNER,release,sourceResults:raw.tap,browserResults:raw.browser});
+  assert.equal(r.schema_version,TESTS_SCHEMA);assert.equal(r.source_test_count,12);
+  assert.deepEqual([r.desktop.control_count,r.mobile.control_count],[3,3]);
+  assert.equal(r.evidence.length,6);assert.ok(r.evidence.every(e=>path.isAbsolute(e.path)&&/^[A-F0-9]{64}$/.test(e.sha256)));
+  executorTestsPredicate(r,{sha,owner:OWNER,release});
+  // CLI writes exactly one file into a fresh directory and never overwrites.
+  const releaseFile=put(raw.dir,'release.json',json(release)),out=tmp(t);
+  const cli=['tests','--web-sha',sha,'--owner',OWNER,'--release',releaseFile,'--source-results',raw.tap,'--browser-results',raw.browser,'--output',out];
+  const res=runCli(cli);assert.equal(res.tests.sha256,hash(res.tests.path));
+  executorTestsPredicate(read(res.tests.path),{sha,owner:OWNER,release});
+  assert.throws(()=>runCli(cli),/OUTPUT_NOT_EMPTY/);
+  // Evidence drift after generation is rejected by the executor predicate.
+  fs.appendFileSync(raw.tap,'# tampered\n');
+  assert.throws(()=>executorTestsPredicate(r,{sha,owner:OWNER,release}),/G95_TEST_EVIDENCE_CHANGED/);
+});
+
+test('missing or false raw gates never yield pass:true',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha;
+  const attempt=(o={})=>{const raw=rawFiles(t,o.sha??sha,o);return ()=>buildTestsEvidence({webSha:sha,owner:OWNER,release,sourceResults:raw.tap,browserResults:raw.browser});};
+  assert.throws(attempt({tap:TAP(5,1)}),/SOURCE_TEST_FAILED/);
+  assert.throws(attempt({tap:TAP(5).replace('ok 1 - a','not ok 1 - a')}),/SOURCE_TEST_FAILED/);
+  assert.throws(attempt({tap:TAP(0)}),/SOURCE_TEST_FAILED/);
+  assert.throws(attempt({tap:TAP(5).replace('# todo 0\n','')}),/SOURCE_TAP_SUMMARY/);
+  assert.throws(attempt({tap:'{"pass":true}'}),/SOURCE_TAP_FORMAT/);
+  assert.throws(attempt({sha:WEB}),/BROWSER_SOURCE_SHA/);
+  assert.throws(attempt({mutate:r=>{r.results[1].result='FAIL';return r;}}),/BROWSER_DESKTOP_GATE/);
+  assert.throws(attempt({mutate:r=>{r.results=r.results.filter(x=>x.width!==390);return r;}}),/BROWSER_MOBILE_GATE/);
+  assert.throws(attempt({mutate:r=>{r.results=r.results.filter(x=>!/login/.test(x.name)||x.width!==390);return r;}}),/PROTECTED_LOGIN_SELECT/);
+  assert.throws(attempt({mutate:r=>{r.screenshots=r.screenshots.filter(s=>!path.basename(s.path).startsWith('390-'));return r;}}),/BROWSER_MOBILE_GATE/);
+  assert.throws(attempt({mutate:r=>{r.console.push({width:390,type:'error',text:'x'});return r;}}),/BROWSER_CONSOLE_ERRORS/);
+  const ignored={type:'ignored_error',event:'Log.entryAdded',source:'network',text:'Failed to load resource',
+    url:'https://static.cloudflareinsights.com/beacon.min.js',stack_urls:[],page_origin:'https://play.g8land.com',reason:'CLOUDFLARE_ORIGIN_USER_DECISION_20261013'};
+  assert.doesNotThrow(attempt({mutate:r=>{r.ignored_console_errors=[ignored];return r;}}));
+  assert.throws(attempt({mutate:r=>{r.ignored_console_errors=[{...ignored,url:'https://play.g8land.com/app.js'}];return r;}}),/BROWSER_IGNORED_CONSOLE/);
+  assert.throws(attempt({mutate:r=>{r.ignored_console_errors='x';return r;}}),/BROWSER_IGNORED_CONSOLE/);
+  assert.throws(attempt({mutate:r=>{r.errors.push({width:390,message:'x'});return r;}}),/BROWSER_ERRORS/);
+  assert.throws(attempt({mutate:r=>{delete r.cleanup;return r;}}),/BROWSER_RUN_INCOMPLETE/);
+  assert.throws(attempt({mutate:r=>{r.pass=false;return r;}}),/BROWSER_RUN_INCOMPLETE/);
+  assert.throws(attempt({mutate:r=>{r.results.push({width:800,name:'tablet',result:'PASS'});return r;}}),/BROWSER_UNKNOWN_VIEWPORT/);
+  assert.throws(attempt({mutate:r=>{r.screenshots[0].sha256=H('0');return r;}}),/BROWSER_SCREENSHOT_HASH_DRIFT/);
+  const raw=rawFiles(t,sha);fs.unlinkSync(raw.tap);
+  assert.throws(()=>buildTestsEvidence({webSha:sha,owner:OWNER,release,sourceResults:raw.tap,browserResults:raw.browser}),/EVIDENCE_FILE_REQUIRED/);
+});
+
+test('wrong SHA or owner is rejected for tests',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha);
+  assert.throws(()=>buildTestsEvidence({webSha:WEB,owner:OWNER,release,sourceResults:raw.tap,browserResults:raw.browser}),/TESTS_RELEASE_IDENTITY/);
+  assert.throws(()=>buildTestsEvidence({webSha:sha,owner:'OTHER_OWNER',release,sourceResults:raw.tap,browserResults:raw.browser}),/TESTS_RELEASE_IDENTITY/);
+  assert.throws(()=>buildTestsEvidence({webSha:sha,owner:'bad owner!',release,sourceResults:raw.tap,browserResults:raw.browser}),/TESTS_IDENTITY/);
+});
+
+function formatterContract(dir,release,phase){
+  const policy=WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT,change=release.changes.find(r=>r.path==='ops/ro-stack/dashboard-db.mjs');
+  const log=put(dir,phase+'-formatter.log','formatter cases observed\n');
+  const body={schema_version:policy.evidence_schema,phase,release_id:release.release_id,owner_task_id:release.owner_task_id,
+    web_sha:release.sources.web.sha,manifest_digest:release.digest,path:change.path,formatter_sha256:change.after_sha256,
+    cases:Object.fromEntries(policy.cases.map(k=>[k,{pass:true,expected:policy.expected[k],actual:policy.expected[k]}])),
+    source_log:{path:log,sha256:hash(log)}};
+  if(phase==='live'){const api=put(dir,'api-readback.json',json({schema_version:'dashboard-formatter-readback-v1',release_id:release.release_id,
+    owner_task_id:release.owner_task_id,manifest_digest:release.digest,formatter_sha256:change.after_sha256,execution:'READ_ONLY',
+    registration_retried:false,autofarm_identity_created:false,observed_at:'2026-10-13T00:00:00.000Z',
+    accepted:{observed:true,accepted:true,request_id:'r1',readback:'1'},rejected:{observed:true,accepted:false,request_id:'r2',readback:'0'}}));
+    body.api_readback={path:api,sha256:hash(api)};}
+  return put(dir,phase+'-formatter-contract.json',json(body));
+}
+test('dashboard-db formatter evidence is required exactly when the release changes it',t=>{
+  const plain=derive(t).release,raw=rawFiles(t,plain.sources.web.sha);
+  const withDb=derive(t,{'ops/ro-stack/dashboard-db.mjs':'export const db=1;\n'}).release,dbRaw=rawFiles(t,withDb.sources.web.sha);
+  assert.throws(()=>buildTestsEvidence({webSha:plain.sources.web.sha,owner:OWNER,release:plain,sourceResults:raw.tap,browserResults:raw.browser,
+    formatterEvidence:formatterContract(raw.dir,withDb,'source')}),/FORMATTER_EVIDENCE_NOT_ALLOWED/);
+  const args={webSha:withDb.sources.web.sha,owner:OWNER,release:withDb,sourceResults:dbRaw.tap,browserResults:dbRaw.browser};
+  assert.throws(()=>buildTestsEvidence(args),/FORMATTER_EVIDENCE_REQUIRED/);
+  const r=buildTestsEvidence({...args,formatterEvidence:formatterContract(dbRaw.dir,withDb,'source')});
+  assert.equal(r.evidence.filter(e=>e.kind==='dashboard-formatter-contract-v1').length,1);
+  executorTestsPredicate(r,{sha:withDb.sources.web.sha,owner:OWNER,release:withDb});
+  assert.throws(()=>buildTestsEvidence({...args,formatterEvidence:formatterContract(tmp(t),{...withDb,digest:H('0')},'source')}),/V2_FORMATTER_IDENTITY/);
+});
+
+function manifestFile(dir,release,{tx=TX,owner=OWNER}={}){
+  const sha=release.sources.web.sha;
+  return put(dir,'web-manifest.json',json({promotion_mode:'KRM_DECLARATIVE_WEB_V2',candidate_commit:sha,web_git_sha:sha,
+    web_only_governance:{transaction_id:tx,owner_task_id:owner},release_data:release,manifest_digest:H('3')}));
+}
+test('acceptance wrapper binds the manifest hash and satisfies the executor predicate',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha),manifest=manifestFile(raw.dir,release);
+  const r=buildAcceptanceEvidence({transaction:TX,owner:OWNER,webSha:sha,manifest,liveResults:raw.browser});
+  assert.equal(r.schema_version,ACCEPTANCE_SCHEMA);assert.equal(r.manifest_sha256,hash(manifest));assert.equal(r.console_errors,0);
+  executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release});
+  const out=tmp(t),res=runCli(['acceptance','--transaction',TX,'--owner',OWNER,'--web-sha',sha,'--manifest',manifest,'--live-results',raw.browser,'--output',out]);
+  executorAcceptancePredicate(read(res.acceptance.path),{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release});
+  // A different manifest file (same digest-bound release) is never accepted.
+  fs.appendFileSync(manifest,' ');
+  assert.throws(()=>executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release}),/G95_LIVE_ACCEPTANCE_REQUIRED/);
+  fs.appendFileSync(raw.browser,' ');
+  assert.throws(()=>executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha,manifestSha256:r.manifest_sha256,release}),/G95_ACCEPTANCE_EVIDENCE_CHANGED/);
+});
+
+test('acceptance rejects wrong transaction, owner, SHA, false gates and live formatter gaps',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha),manifest=manifestFile(raw.dir,release);
+  const base={transaction:TX,owner:OWNER,webSha:sha,manifest,liveResults:raw.browser};
+  assert.throws(()=>buildAcceptanceEvidence({...base,transaction:'PC10_OTHER_20261013'}),/ACCEPTANCE_MANIFEST_IDENTITY/);
+  assert.throws(()=>buildAcceptanceEvidence({...base,owner:'OTHER_OWNER'}),/ACCEPTANCE_MANIFEST_IDENTITY/);
+  assert.throws(()=>buildAcceptanceEvidence({...base,webSha:WEB}),/ACCEPTANCE_MANIFEST_IDENTITY/);
+  assert.throws(()=>buildAcceptanceEvidence({...base,manifest:manifestFile(tmp(t),release,{tx:'PC10_OTHER_20261013'})}),/ACCEPTANCE_MANIFEST_IDENTITY/);
+  const bad=rawFiles(t,sha,{mutate:r=>{r.results[4].result='BLOCKED';return r;}});
+  assert.throws(()=>buildAcceptanceEvidence({...base,liveResults:bad.browser}),/BROWSER_MOBILE_GATE/);
+  const withDb=derive(t,{'ops/ro-stack/dashboard-db.mjs':'export const db=1;\n'}),db=withDb.release,dbRaw=rawFiles(t,db.sources.web.sha);
+  const dbBase={transaction:TX,owner:OWNER,webSha:db.sources.web.sha,manifest:manifestFile(dbRaw.dir,db),liveResults:dbRaw.browser};
+  assert.throws(()=>buildAcceptanceEvidence(dbBase),/FORMATTER_EVIDENCE_REQUIRED/);
+  const live=formatterContract(dbRaw.dir,db,'live');
+  assert.throws(()=>buildAcceptanceEvidence({...dbBase,formatterEvidence:live}),/DEPLOYED_HASH_UNAVAILABLE/);
+  const deployed=tmp(t);put(deployed,'ops/ro-stack/dashboard-db.mjs','export const db=1;\n');
+  const r=buildAcceptanceEvidence({...dbBase,formatterEvidence:live,productionRoot:deployed});
+  executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha:db.sources.web.sha,manifestSha256:hash(dbBase.manifest),release:db,root:deployed});
+  fs.writeFileSync(path.join(deployed,'ops/ro-stack/dashboard-db.mjs'),'drift\n');
+  assert.throws(()=>buildAcceptanceEvidence({...dbBase,formatterEvidence:live,productionRoot:deployed}),/V2_FORMATTER_DEPLOYED_IDENTITY/);
+});
+
+test('output must be a fresh, empty, absolute, non-production directory',t=>{
+  const base=tmp(t);
+  assert.throws(()=>freshOutputDirectory('relative/out'),/ABSOLUTE_OUTPUT_REQUIRED/);
+  assert.throws(()=>freshOutputDirectory(path.join(base,'missing')),/FRESH_OUTPUT_DIRECTORY_REQUIRED/);
+  const prodLike=path.join(base,'ghost-island-production','out');fs.mkdirSync(prodLike,{recursive:true});
+  assert.throws(()=>freshOutputDirectory(prodLike),/OUTPUT_INSIDE_PRODUCTION/);
+  const root=path.join(base,'root'),inside=path.join(root,'evidence');fs.mkdirSync(inside,{recursive:true});
+  assert.throws(()=>freshOutputDirectory(inside,root),/OUTPUT_INSIDE_PRODUCTION/);
+  const used=path.join(base,'used');fs.mkdirSync(used);fs.writeFileSync(path.join(used,'tests.json'),'{}');
+  assert.throws(()=>freshOutputDirectory(used),/OUTPUT_NOT_EMPTY/);
+  const fresh=path.join(base,'fresh');fs.mkdirSync(fresh);assert.equal(freshOutputDirectory(fresh),path.resolve(fresh));
+  assert.throws(()=>runCli(['release','--production-root',base,'--predecessor-transaction',PRED,'--source-root',base,'--web-ref','refs/heads/x',
+    '--web-sha',WEB,'--owner',OWNER,'--transaction',TX,'--product-version',TX,'--executor-sha',EXEC.sha,'--output',fresh]),/CANONICAL_PRODUCTION_REQUIRED/);
+  assert.throws(()=>runCli(['tests','--web-sha',WEB]),/MISSING_OWNER/);
+});
+
+test('raw parsers accept the real node:test TAP summary and runner step shape',()=>{
+  assert.deepEqual(parseNodeTestTap(TAP(3)),{tests:3,pass:3,fail:0,cancelled:0,skipped:0,todo:0});
+  assert.throws(()=>parseNodeTestTap(TAP(3).replace('# skipped 0','# skipped 1')),/SOURCE_TEST_FAILED/);
+  assert.throws(()=>deriveBrowserGates([],WEB),/BROWSER_RESULT_FORMAT/);
+});

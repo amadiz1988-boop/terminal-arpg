@@ -67,3 +67,5 @@ next-env.d.ts
 
 # World Tree gacha private media (hash record is tracked in docs/project-control)
 ops/ro-stack/gacha-private-assets/
+# Serena MCP per-project state (G8L-172)
+.serena/

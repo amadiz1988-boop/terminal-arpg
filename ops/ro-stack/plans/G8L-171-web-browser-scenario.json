@@ -1,0 +1,70 @@
+{
+  "schema_version": "krm-test-player-scenario-v1",
+  "checks": [
+    {
+      "id": "a-gacha",
+      "description": "世界樹 TEST_PLAYER 開啟 LIVE 轉蛋，正式交易按鈕維持原 fail-closed",
+      "steps": [
+        {"action":"assert","observe":"api","path":"/api/gacha","field":"onHub","operator":"eq","expected":true},
+        {"action":"navigate","path":"/poc/gacha-v1/live.html"},
+        {"action":"assert","observe":"visible","selector":"#win","operator":"eq","expected":true},
+        {"action":"assert","observe":"disabled","selector":".pulls button:first-child","operator":"eq","expected":true},
+        {"action":"assert","observe":"disabled","selector":".pulls button:last-child","operator":"eq","expected":true}
+      ]
+    },
+    {
+      "id": "b-refresh-restore",
+      "description": "以正常音量控制寫入測試值，重整後比對實際保存值",
+      "steps": [
+        {"action":"click","selector":"#audioBtn"},
+        {"action":"fill","selector":"#volume","value":"37"},
+        {"action":"capture","observe":"value","selector":"#volume","key":"saved-volume"},
+        {"action":"reload"},
+        {"action":"assert","observe":"visible","selector":"#win","operator":"eq","expected":true},
+        {"action":"assert","observe":"value","selector":"#volume","operator":"eq_saved","key":"saved-volume"}
+      ]
+    },
+    {
+      "id": "c-potions",
+      "description": "實際解碼三張補給藥水 PNG，記錄缺檔或解碼失敗",
+      "steps": [
+        {"action":"assert","observe":"asset","path":"/ro/client/items/Center_Potion.png","operator":"eq","expected":true},
+        {"action":"assert","observe":"asset","path":"/ro/client/items/Awakening_Potion.png","operator":"eq","expected":true},
+        {"action":"assert","observe":"asset","path":"/ro/client/items/Berserk_Potion.png","operator":"eq","expected":true}
+      ]
+    },
+    {
+      "id": "d-window-bounds",
+      "description": "桌機與手機可見轉蛋視窗完整落在 viewport 內",
+      "steps": [
+        {"action":"assert","observe":"bounds","selector":"#win","operator":"eq","expected":true}
+      ]
+    },
+    {
+      "id": "e-manifest",
+      "description": "讀回 APPLIED manifest 的實際 SHA256，逐檔 rehash 與 lease/fence 綁定由 runner 強制執行",
+      "steps": [
+        {"action":"assert","observe":"manifest","field":"manifest_sha256","operator":"match","expected":"^[A-Fa-f0-9]{64}$"}
+      ]
+    },
+    {
+      "id": "f-hunt",
+      "description": "正常返回玩家入口、選角及開啟 HUNT 設定，讀取現行正式 UI",
+      "steps": [
+        {"action":"navigate","path":"/"},
+        {"action":"assert","observe":"visible","selector":"#characterSelectForm","operator":"eq","expected":true},
+        {"action":"click","selector":"#selectEnter"},
+        {"action":"assert","observe":"visible","selector":"#start","operator":"eq","expected":true},
+        {"action":"click","selector":"[data-subtabs=\"hunt\"] [data-subtab=\"settings\"]"},
+        {"action":"assert","observe":"visible","selector":"#configEditor .hunt-settings .hs-savebar","operator":"eq","expected":true}
+      ]
+    },
+    {
+      "id": "g-health",
+      "description": "經真實 Player session 讀取正式 World Health",
+      "steps": [
+        {"action":"assert","observe":"api","path":"/api/health","field":"ok","operator":"eq","expected":true}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,242 @@
+{
+  "id": "charmander",
+  "displayName": "小火龍",
+  "version": "ro-v3",
+  "status": "ro-style-rigged",
+  "generatedAt": "2026-10-06T18:00:16+00:00",
+  "builder": "scripts/build-ro-rig-pets.py",
+  "sourcePolicy": "User-licensed source art read-only; never modified. No AI image generation was used by this builder.",
+  "sources": [
+    {
+      "file": "grok-e674597e-c091-4264-8ae7-632525fc089f.jpg",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/小火龍/grok-e674597e-c091-4264-8ae7-632525fc089f.jpg",
+      "sha256": "051c2b34caa79908ed29fc9a80a33ad8d769886caf41fe6bd7d180f1245e9416",
+      "views": {
+        "front": {
+          "index": 1,
+          "box": [
+            407,
+            270,
+            708,
+            674
+          ]
+        },
+        "back": {
+          "index": 3,
+          "box": [
+            1129,
+            266,
+            1409,
+            657
+          ]
+        }
+      },
+      "enclosedBackgroundSeeds": [
+        [
+          1334,
+          534
+        ]
+      ],
+      "originalModified": false
+    }
+  ],
+  "authoredViews": {
+    "front": "front 3/4 facing screen-left",
+    "back": "back 3/4 facing screen-left"
+  },
+  "directionRows": {
+    "front": "front",
+    "front-left": "front",
+    "left": "back",
+    "back-left": "back",
+    "back": "back_m",
+    "back-right": "back_m",
+    "right": "front_m",
+    "front-right": "front_m"
+  },
+  "method": [
+    "two authored views like RO monster sprites",
+    "per-frame linear-blend skinning of head, torso, arms, legs and tail with depth-ordered compositing",
+    "source-resolution facial expression painting",
+    "fixed per-view 32 colour palette",
+    "coloured in-line outline",
+    "original RO emotion bubbles",
+    "lossless WebP"
+  ],
+  "frameCountReference": "aligned to RO baphomet pet sheet: 8 / 8 / 8 / 6 / 5 frames per action",
+  "emoteSource": {
+    "act": "data/sprite/이팩트/emotion.act",
+    "spr": "data/sprite/이팩트/emotion.spr",
+    "actSha256": "cd2a4deec39c522cc10a8c8b2d265b7510f8273f42a7c3c881057caec856aa26",
+    "sprSha256": "157f07c6ba2d9fedb8ebd262f179aee8159da014dc4953cca032fb5be1ba3b52",
+    "actions": {
+      "heart": 3,
+      "note": 2,
+      "anger": 7,
+      "sob": 28,
+      "sweat": 5,
+      "yawn": 44
+    }
+  },
+  "logicalCell": {
+    "width": 96,
+    "height": 96
+  },
+  "pivot": {
+    "x": 48,
+    "y": 92
+  },
+  "runtimeRow": 6,
+  "moods": {
+    "喜": "happy",
+    "怒": "angry",
+    "哀": "sad",
+    "樂": "play"
+  },
+  "animations": {
+    "idle": {
+      "file": "idle.webp",
+      "frames": 8,
+      "frameDelayMs": 120,
+      "durationMs": 960,
+      "playback": "loop",
+      "emote": null
+    },
+    "walk": {
+      "file": "walk.webp",
+      "frames": 8,
+      "frameDelayMs": 100,
+      "durationMs": 800,
+      "playback": "loop",
+      "emote": null
+    },
+    "run": {
+      "file": "run.webp",
+      "frames": 8,
+      "frameDelayMs": 62,
+      "durationMs": 496,
+      "playback": "loop",
+      "emote": null
+    },
+    "happy": {
+      "file": "happy.webp",
+      "frames": 8,
+      "frameDelayMs": 100,
+      "durationMs": 800,
+      "playback": "once",
+      "emote": {
+        "name": "heart",
+        "roEmotionAct": 3
+      }
+    },
+    "play": {
+      "file": "play.webp",
+      "frames": 8,
+      "frameDelayMs": 100,
+      "durationMs": 800,
+      "playback": "once",
+      "emote": {
+        "name": "note",
+        "roEmotionAct": 2
+      }
+    },
+    "angry": {
+      "file": "angry.webp",
+      "frames": 8,
+      "frameDelayMs": 90,
+      "durationMs": 720,
+      "playback": "once",
+      "emote": {
+        "name": "anger",
+        "roEmotionAct": 7
+      }
+    },
+    "sad": {
+      "file": "sad.webp",
+      "frames": 6,
+      "frameDelayMs": 150,
+      "durationMs": 900,
+      "playback": "once",
+      "emote": {
+        "name": "sob",
+        "roEmotionAct": 28
+      }
+    },
+    "pant": {
+      "file": "pant.webp",
+      "frames": 6,
+      "frameDelayMs": 100,
+      "durationMs": 600,
+      "playback": "once",
+      "emote": {
+        "name": "sweat",
+        "roEmotionAct": 5
+      }
+    },
+    "sleep": {
+      "file": "sleep.webp",
+      "frames": 5,
+      "frameDelayMs": 160,
+      "durationMs": 800,
+      "playback": "hold",
+      "emote": {
+        "name": "yawn",
+        "roEmotionAct": 44
+      }
+    }
+  },
+  "outputs": {
+    "idle": {
+      "width": 768,
+      "height": 768,
+      "sha256": "0d1aaee17b4a1e323b251b23258875476315b3eff0f51c6bd3768b40199eca8b"
+    },
+    "walk": {
+      "width": 768,
+      "height": 768,
+      "sha256": "158edb62836943d9695e9f2023b7de24583259fc8de86584dd39c8e6d24a3620"
+    },
+    "run": {
+      "width": 768,
+      "height": 768,
+      "sha256": "b6c7b25664165305cd19c176e237708142dfce02c529953569a7fdf5f1f94612"
+    },
+    "happy": {
+      "width": 768,
+      "height": 768,
+      "sha256": "cb304bf79675f140baa11191ff4d7c6d5ae95564aec9251986956faafa913c48"
+    },
+    "play": {
+      "width": 768,
+      "height": 768,
+      "sha256": "7b255e904eef04382baf15264d121b9c1ac76e45d4b8482069dbb359551a0184"
+    },
+    "angry": {
+      "width": 768,
+      "height": 768,
+      "sha256": "9168d8b71803cda760483e748340bc64293925ef263bbcd10fa464586be2ff35"
+    },
+    "sad": {
+      "width": 576,
+      "height": 768,
+      "sha256": "403a4b945a2e2c26719d09210f1c8c2bad082c2733fc8e1a62a9d85454258930"
+    },
+    "pant": {
+      "width": 576,
+      "height": 768,
+      "sha256": "610019580e92d30ed69ff9f795223faa45df3a4180c42112c9f5deb5fa2b0762"
+    },
+    "sleep": {
+      "width": 480,
+      "height": 768,
+      "sha256": "9fb8f8fdd1ab1e4d8f33079e73845f3bd539014e21afe20c6b336aa3d6891b50"
+    }
+  },
+  "sourceReferences": [
+    {
+      "pointer": "/sources/0/path",
+      "path": "assets/source-references/user/Pictures/ROIMG/御三家/小火龍/grok-e674597e-c091-4264-8ae7-632525fc089f.jpg",
+      "status": "external-not-ingested"
+    }
+  ]
+}

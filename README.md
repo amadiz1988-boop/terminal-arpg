@@ -94,3 +94,7 @@ fetcher. Asset verification precedes extraction and materialization. The ignored
 runtime files remain outside Git. For Native, clone the PRIVATE
 `amadiz1988-boop/ghost-island-rathena` main and follow its
 `CANONICAL_RECONSTRUCTION_V6.md`. These are offline source/build procedures.
+
+## G8L-158 素材隔離
+
+211 筆本機素材保存於 [private-assets/local-ingest/](private-assets/local-ingest/README.md)，永不部署；18 筆已引用素材原路徑暫留，交由 G8L-161 替換。詳見 [runtime 清單](docs/assets/G8L-158_RUNTIME_DEPENDENCIES.md) 與 [發布排除及測試](docs/assets/G8L-158_DEPLOY_EXCLUSION.md)。

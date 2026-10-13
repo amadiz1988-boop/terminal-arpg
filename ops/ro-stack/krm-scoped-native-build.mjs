@@ -1,7 +1,9 @@
+import {assertDeployablePath} from './local-ingest-policy.mjs';
 // Bounded integration of a current-baseline mob-drop change. This is a build
 // receipt consumer; source publication, lease and live admission stay external.
 import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';import {G138_PROFILE,g138Profile,g138Coverage,importG138Build} from './krm-g138-build.mjs';
 import {RECOVERY_PROFILE,recoveryProfile,recoveryCoverage,importRecoveryBuild} from './krm-recovery-build.mjs';
+import {HP60_PROFILE,hp60Profile,hp60Coverage,importHp60Build} from './krm-hp60-build.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -64,7 +66,7 @@ export const REFINE_DATA_PINS=Object.freeze({
 });
 const REFINE_EVIDENCE=['baseline','manifest','previous_manifest','audit'];
 const REFINE_COUNTS={1010:18,1011:29,6223:41,6224:41};
-export const SCOPED_PROFILES=[RECOVERY_PROFILE,G138_PROFILE,AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
+export const SCOPED_PROFILES=[HP60_PROFILE,RECOVERY_PROFILE,G138_PROFILE,AUCTION_PROFILE,SCOPED_PROFILE,HUNT_PROFILE,HUNT_B1_PROFILE,REFINE_DATA_PROFILE,FARM_RESTORE_PROFILE,FUNDS_RESUME_PROFILE];
 export const isScopedProfile=name=>SCOPED_PROFILES.includes(name);
 const need=(v,c)=>{if(!v)throw Error('KRM_SCOPED_'+c);};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -72,7 +74,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha=p=>hash(fs.readFileSync(p));
 const json=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''));
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:4*2**20}).trim();
-const safe=p=>{
+const safe=p=>{assertDeployablePath(p);
   need(path.isAbsolute(p),'ABSOLUTE_PATH');
   need(!path.resolve(p).toLowerCase().split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION_INPUT');
   need(fs.realpathSync.native(p).toLowerCase()===path.resolve(p).toLowerCase()&&!fs.lstatSync(p).isSymbolicLink(),'INPUT_REPARSE');return p;
@@ -226,6 +228,7 @@ export function verifyFarmRestoreTestSources(current,tested,parent){
   return true;
 }
 export function scopedProfile(c){
+  if(c?.native_build?.profile===HP60_PROFILE)return hp60Profile(c);
   if(c?.native_build?.profile===RECOVERY_PROFILE)return recoveryProfile(c);
   if(c?.native_build?.profile===AUCTION_PROFILE)return auctionProfile(c);if(c?.native_build?.profile===G138_PROFILE)return g138Profile(c);
   if(c?.native_build?.profile===FUNDS_RESUME_PROFILE){const p=c.native_build,F=FUNDS_RESUME_PINS;
@@ -260,6 +263,7 @@ export function scopedProfile(c){
   return p;
 }
 export function scopedCoverage(result){
+  if(result.native_build?.profile===HP60_PROFILE)return hp60Coverage(result);
   if(result.native_build?.profile===RECOVERY_PROFILE)return recoveryCoverage(result);
   if(result.native_build?.profile===AUCTION_PROFILE)return auctionCoverage(result);if(result.native_build?.profile===G138_PROFILE)return g138Coverage(result);
   if(result.native_build?.profile===FUNDS_RESUME_PROFILE){
@@ -324,6 +328,7 @@ export function assertScopedBaseline(build,baseline,contract=null){
   return true;
 }
 export function importScopedNativeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata=null}){
+  if(i?.contract?.native_build?.profile===HP60_PROFILE)return importHp60Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===RECOVERY_PROFILE)return importRecoveryBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===AUCTION_PROFILE)return importAuctionBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});if(i?.contract?.native_build?.profile===G138_PROFILE)return importG138Build(i,inputFile,inputHash,{owner,sha:requested,metadata});
   if(i?.contract?.native_build?.profile===FUNDS_RESUME_PROFILE)return importFundsResumeBuild(i,inputFile,inputHash,{owner,sha:requested,metadata});

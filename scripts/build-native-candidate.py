@@ -1,5 +1,6 @@
 """Canonical private GitHub build. Outputs stay outside source and Production."""
 import argparse
+from local_ingest_policy import assert_deployable_path
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ def read(p):
 
 
 def digest(p):
+    assert_deployable_path(p)
     return hashlib.file_digest(open(p, 'rb'), 'sha256').hexdigest().upper()
 
 
@@ -62,6 +64,19 @@ def remote_metadata():
 
 
 def execute(args):
+    # The existing KRM importer verifies its hash-bound contract, exact source,
+    # evidence and receipt again at seal time. Never approve an arbitrary SHA.
+    if args.import_existing_build:
+        require(args.promotion_mode == 'CI824_KRM_GOVERNED_SUCCESSOR_V1', 'PROMOTION_MODE_INVALID')
+        require(args.import_existing_build_sha256 and args.owner, 'KRM_IMPORT_BINDING_REQUIRED')
+        require(not args.verify_remote_only, 'KRM_IMPORT_IS_LOCAL_EVIDENCE_VERIFICATION')
+        receipt = json.loads(run(['node', str(ROOT / 'ops/ro-stack/krm-successor-contract.mjs'),
+            '--import-existing-build', args.import_existing_build,
+            '--input-sha256', args.import_existing_build_sha256, '--sha', args.sha,
+            '--owner', args.owner, '--output', args.output or '', '--mode', 'import']))
+        return receipt
+    require(not args.promotion_mode and not args.import_existing_build_sha256 and not args.owner,
+            'KRM_HASH_BOUND_IMPORT_REQUIRED')
     authority = read(ROOT / 'docs/project-control/production-release-authority.json')['native']
     replacement = args.sha == EXACT_SHA
     require((args.sha == authority['accepted_source_sha'] or replacement) and authority['github_repository'] == URL,
@@ -74,6 +89,7 @@ def execute(args):
     require(not replacement, 'EXACT_APPROVED_ARTIFACT_PACKAGE_REQUIRED')
     require(bool(args.output), 'OUTPUT_REQUIRED')
     dest = Path(args.output).resolve()
+    assert_deployable_path(dest)
     production = Path(r'C:\Users\Administrator\ghost-island-production\ro-stack').resolve()
     require(not dest.exists() and not dest.is_relative_to(ROOT) and not dest.is_relative_to(production),
             'FRESH_EXTERNAL_OUTPUT_REQUIRED')
@@ -144,6 +160,10 @@ if __name__ == '__main__':
     p.add_argument('--sha', required=True)
     p.add_argument('--output')
     p.add_argument('--verify-remote-only', action='store_true')
+    p.add_argument('--promotion-mode')
+    p.add_argument('--import-existing-build')
+    p.add_argument('--import-existing-build-sha256')
+    p.add_argument('--owner')
     try:
         print(json.dumps(execute(p.parse_args())))
     except Exception as error:

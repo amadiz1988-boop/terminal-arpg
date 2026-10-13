@@ -42,7 +42,16 @@ function Test-FullyQualifiedPath([string]$Path) {
     $Path -match '^\\\\[^\\]+\\[^\\]+(?:\\|$)')
 }
 
+function Assert-NotLocalIngest([string]$Path) {
+  $normalized = $Path.Replace('\', '/')
+  if ($normalized -match '(?i)(^|/)private-assets/local-ingest(/|$)') {
+    throw "LOCAL_INGEST_NEVER_DEPLOY:$Path"
+  }
+}
+
 function Assert-WithinRoot([string]$Root, [string]$RelativePath) {
+  Assert-NotLocalIngest $Root
+  Assert-NotLocalIngest $RelativePath
   if (-not $script:completePaths -and ($RelativePath -notmatch '^[A-Za-z0-9_./-]+$' -or
       $RelativePath -match '(^|/)\.{1,2}(/|$)' -or $RelativePath.Contains('//'))) {
     throw "INVALID_MANIFEST_PATH:$RelativePath"
@@ -393,6 +402,8 @@ function Resume-WebWatchdog {
 }
 
 function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
+  Assert-NotLocalIngest $Source
+  Assert-NotLocalIngest $Target
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
   [IO.File]::WriteAllBytes($Target, [IO.File]::ReadAllBytes($Source))
   if ((Get-Sha256 $Target) -ne $Expected) { throw "STAGED_HASH_MISMATCH:$Target" }
