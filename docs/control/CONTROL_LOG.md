@@ -1,3 +1,69 @@
+## 2026-10-13 20:03:11 +08:00 | CLAUDE DONE sync + ACTION | #41 gb-g41
+
+gb-g41 DONE  2026-10-13T20:02+08:00 (Asia/Taipei)
+model=claude-opus-5-5 effort=medium via Claude Code; READ-ONLY (git fetch/log/show/diff only). No worktree created, no push, no GitHub post, no production access.
+Refs at check: origin/main 0813dcd8 (contains PR #42 merge f8f6b115; ops/ro-stack/krm-* and the tooling-continuation test are unchanged f8f6b115..0813dcd8, so the line numbers below hold for both)
+  PR #41 branch origin/fix/G8L-169-executor-continuation = 3cdeefa4, 1e97d4bb (base fcfa60c1)
+  8eb5b16e = origin/wip/G8L-169-d1b (child of 1e97d4bb; "WIP gb-d1b ... untested")
+  G8L-179 main commit carrying the continuation: d1576e7e (in PR #42, merged by f8f6b115)
+  Recorded notes: origin/control-log 33bed334, docs/control/CONTROL_LOG.md
+
+VERDICT = PRESERVED
+Every change in #41 and 8eb5b16e is either covered on main by G8L-179 code and tests, or was deliberately
+superseded and the decision is recorded in a note. #41 used a hash-bound executor_continuation record published on the
+authority ref. G8L-179 replaces it with a generic tooling-only continuation that needs no published
+record: the new identity is recomputed from Git (pin is an ancestor, changed paths are tooling only,
+diff hash). HP60 was deployed and FINALIZED rev13 with the G8L-179 tool (CONTROL_LOG 19:48:20 entry).
+
+MAPPING TABLE (all paths are under ops/ro-stack/, origin/main)
+| # | Source change | Main coverage (commit, file:line) | Status |
+|---|---|---|---|
+| A1 | #41 krm-hp60-executor-continuation.mjs: validateHp60Continuation (pin ancestor, clean, published head, changed-path scope, diff hash, fingerprint) | d1576e7e: krm-tooling-continuation.mjs:58-76 validateToolingContinuation, :45-55 toolingContinuationFacts, :25-34 classifyToolingDiff (allowlist :12-16; .github/workflows added by 6f599597); 0d34e37c: :40-43 headPublished | PRESERVED (generalized) |
+| A2 | #41 HP60_CONTINUATION fixed constants, record schema, RECORD_KEYS, authority_parent/AUTHORITY_DELTA check | No equivalent. No record is published, so there is no authority delta to check | SUPERSEDED, recorded: CONTROL_LOG gb-179a SCOPE ("PR #41 / wip/G8L-169-d1b: superseded for the generic case (HP60-specific record not needed)") and gb-179 DONE ("PR #41 continuation superseded by this PR") |
+| A3 | #41 krm-hp60-continuation-publication.mjs + krm-release-executor.mjs hp60-continuation-prepare/publish CLI | Not needed: there is no record to publish | SUPERSEDED, same note as A2 |
+| A4 | #41 krm-v2-authority.mjs: hp60 hook in validateToolingAuthority + facts in canonicalLiveAuthority | d1576e7e: krm-v2-authority.mjs:780-781 (validateToolingContinuation in the generic branch), :801 (tooling_continuation in identity), :849-850 (facts.tooling_continuation) | PRESERVED |
+| A5 | #41 gateAction: continuation limited to acceptance/finalize/abort (assertG111BClosureAction hp60Action, assertV2TransactionAuthority gateAction, executorGate, krm-abort.mjs callers) | Not ported. The tooling continuation applies to every action (krm-v2-authority.mjs:129, :900, :916 unchanged) | SUPERSEDED BY DESIGN, recorded: CONTROL_LOG gb-r179a NON-BLOCKING 2(a) "continuation applies to every action ... unlike PR #41 (acceptance/finalize/abort only) ... acceptable", plus the DOWNGRADED/REMOVED list in the gb-179 DONE entry |
+| A6 | #41 krm-release-bundle.mjs: bundle open uses verifyHp60ContinuationTooling; assertHp60RetainedTooling | d1576e7e: krm-v2-authority.mjs:468-469 (tc branch of verifyAcceptanceContinuationTooling, called from krm-release-bundle.mjs:594); krm-tooling-continuation.mjs:91-98 assertContinuationRetainedTooling; test-krm-tooling-continuation.mjs:129 | PRESERVED (abort_tooling/dashboard_caller_helper relaxation recorded as gb-r179a NON-BLOCKING 2(b)) |
+| A7 | #41 krm-release-data.mjs fixedExecutorIdentity(root,readBytes) for Git-blob fingerprint | Not ported. record.fingerprint is the working-copy fingerprint, and readback checks only that it is a valid hex hash (krm-tooling-continuation.mjs:83) | SUPERSEDED, recorded: CONTROL_LOG gb-r179a NON-BLOCKING 4 "NO_FIX ... Optional: blob fingerprint at head_sha, as PR #41 did" |
+| A8 | #41 finalize receipt carries hp60ContinuationReceipt; verifyKrmFinalReceipt calls verifyHp60ContinuationReceipt | d1576e7e: krm-final-receipt.mjs:6-10 finalVerifierProvenance puts tooling_continuation in verifier_provenance (krm-v2-authority.mjs:496); readback krm-executor-contract.mjs:1297 -> krm-v2-authority.mjs:499-500 verifyToolingContinuationRecord (krm-tooling-continuation.mjs:79-89, recomputes from Git); tests test-krm-tooling-continuation.mjs:149, :167 | PRESERVED |
+| A9 | #41 abort receipt carries hp60ContinuationReceipt (krm-abort.mjs) | d1576e7e: krm-abort.mjs:100 (toolingContinuation from authority), :536 (tooling_continuation in abort receipt) | PRESERVED |
+| A10 | #41 tests/test-krm-hp60-executor-continuation.mjs (record gate, replacement record, consumer acceptance) | tests/test-krm-tooling-continuation.mjs:46-204 (classification, exact pin, continuation, fail-closed cases :77, moved pin :82, Git facts + tamper :97, release content / non-ancestor :109, published head :117, missing pin :181, frozen schema :188, real HP60 pin..HEAD :204) | PRESERVED (record-specific cases superseded together with A2) |
+| B1 | 8eb5b16e BLOCKING: finalize stuck receipt (preverifiedFinalReceipt: verify the durable JSON before writeNew, so a rejected receipt leaves finalize retryable/abortable) | d1576e7e: krm-final-receipt.mjs:11-14 writeVerifiedFinalReceipt; krm-release-executor.mjs:1375-1376; test-krm-tooling-continuation.mjs:141-148 (a rejected receipt leaves no file) | PRESERVED |
+| B2 | 8eb5b16e BLOCKING: abort readback (verifyHp60AbortReceipt in verifyAbortedLineage) | d1576e7e: krm-abort-lineage.mjs:15-19 releaseOf + :28 verifyToolingContinuationRecord against the preserved release-data; also krm-hunt-abort-closure.mjs:67; test-krm-tooling-continuation.mjs:155-166 | PRESERVED (wider than 8eb5b16e: hunt abort closure also covered) |
+| B3 | 8eb5b16e verifier provenance under a record (hp60VerifierFields, validate/verifyHp60VerifierProvenance; readback through hp60ToolingAuthority) | d1576e7e: krm-v2-authority.mjs:496 (tooling_continuation in provenance), :499-500 + fingerprint binding, :524 (readback applies hp60ToolingAuthority); test-krm-tooling-continuation.mjs:167-180 round-trip + 2 tamper rejects | PRESERVED |
+| B4 | 8eb5b16e verifyHp60ContinuationReceipt also pins transaction_id/pinned_sha to HP60 constants | Generic equivalent: verifyToolingContinuationRecord binds release_id, pinned_sha = d.cutover.executor_exact_sha, pinned_fingerprint = d.executor.sha256 (krm-tooling-continuation.mjs:81-84) | PRESERVED (generalized) |
+| B5 | 8eb5b16e HP60_CONTINUATION_PATHS adds krm-abort-lineage.mjs; exports hp60ContinuationRecord | The path is covered by the allowlist regex at krm-tooling-continuation.mjs:13 (krm-*.mjs); the export is not needed | PRESERVED / N/A |
+| B6 | 8eb5b16e test additions (74 lines) | Covered by the tests cited in B1-B3 | PRESERVED |
+
+NOT_PRESERVED items without a recorded note: none.
+Tests were not re-run in this read-only check; the coverage claims are based on reading the code and the test file. The G8L-179 test results are in CONTROL_LOG.
+Control-log START entry 20:00:44 says "#41 is closed and wip/G8L-169-d1b deleted only on PRESERVED". That is control's action. I did not close, delete or merge anything.
+
+DRAFT #41 CLOSE COMMENT (for control to post with the connector):
+---
+Superseded by G8L-179 PR #42 (merge f8f6b115 on main). Closing without merge.
+
+PR #42 replaces the HP60-specific executor continuation record with a generic tooling-only continuation (`ops/ro-stack/krm-tooling-continuation.mjs`). The new executor identity is recomputed from Git: the pin must be an ancestor of HEAD, every changed path must be tooling, and the diff hash must match. No authority record is published. HP60 was deployed with this tool and is FINALIZED (rev13).
+
+Mapping (paths under `ops/ro-stack/`):
+- Continuation gate (ancestor, clean, published head, path scope, diff hash) -> `krm-tooling-continuation.mjs:25-76`, hooked in `krm-v2-authority.mjs:780-781, 849-850`.
+- Bundle open / retained tooling -> `krm-v2-authority.mjs:468-469`, `krm-tooling-continuation.mjs:91-98`.
+- Finalize receipt binding and readback -> `krm-final-receipt.mjs:6-10`, `krm-v2-authority.mjs:496-500`, `krm-executor-contract.mjs:1297`.
+- Abort receipt binding -> `krm-abort.mjs:100, 536`.
+- BLOCKING 1, finalize stuck receipt (from wip 8eb5b16e) -> `krm-final-receipt.mjs:11-14` writeVerifiedFinalReceipt, `krm-release-executor.mjs:1375-1376`, test `tests/test-krm-tooling-continuation.mjs:141`.
+- BLOCKING 2, abort readback (from wip 8eb5b16e) -> `krm-abort-lineage.mjs:15-19, 28` and `krm-hunt-abort-closure.mjs:67`, test `tests/test-krm-tooling-continuation.mjs:155`.
+- Verifier provenance under continuation -> `krm-v2-authority.mjs:496-500, 524`, test `tests/test-krm-tooling-continuation.mjs:167`.
+
+Intentionally not carried over (recorded in CONTROL_LOG, G8L-179 review gb-r179a):
+- The record publication CLI (`hp60-continuation-prepare/publish`) and the record schema: no longer needed.
+- Limiting the continuation to acceptance/finalize/abort: the tooling-only continuation applies to every action. The review accepted this because tooling-only merges change no Production bytes.
+- The Git-blob fingerprint (`fixedExecutorIdentity` readBytes): readback recomputes the paths and diff hash from Git and checks only the fingerprint's hex format. Recorded as NO_FIX.
+
+Branch `wip/G8L-169-d1b` (8eb5b16e) is covered by the same mapping.
+---
+
+CONTROL ACTION (decision g): with the verdict PRESERVED, post the draft comment on PR #41, close #41 without merging, and delete origin/wip/G8L-169-d1b (8eb5b16e). Its content is mapped above.
+
 ## 2026-10-13 20:00:44 +08:00 | CARD + START x3 | G8L-182 / #41 / #40 / rathena #2
 
 CARD: created G8L-182 (HP60 supply-return bug-reproducing fixture, test-only), decision (c). Decision (d) (ops/ro-stack/plans/ goes into TOOLING_PATHS_V1, with a test) is folded into G8L-181.
