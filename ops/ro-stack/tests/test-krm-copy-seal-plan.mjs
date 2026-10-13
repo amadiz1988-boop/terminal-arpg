@@ -21,13 +21,19 @@ test('plan-only sink: CURRENT_BASELINE_V1 copy plan, ACCEPTED and other modes un
   assert.equal(krmCopyPlanSink(null,planOnly,rollover,closure),null);
  for(const [rollover,closure] of [[true,undefined],[false,'CURRENT_BASELINE_V1'],[false,undefined],[true,'OTHER']])
   assert.throws(()=>krmCopyPlanSink(null,true,rollover,closure),/^Error: KRM_FINITE_ARCHIVE_PLAN_MODE$/);
+ // A real CURRENT_BASELINE_V1 seal records its plan once archive_limits are pinned.
+ const limits={objects:10,references:10,physical_bytes:1000};
+ assert.ok(krmCopyPlanSink(null,false,true,'CURRENT_BASELINE_V1',limits) instanceof FiniteArchiveSeal);
+ assert.equal(krmCopyPlanSink(null,false,true,'ACCEPTED_BASELINE_V1',limits),null);
+ assert.equal(krmCopyPlanSink(finite,false,true,'ACCEPTED_BASELINE_V1',limits),null);
+ assert.throws(()=>krmCopyPlanSink(null,false,true,'CURRENT_BASELINE_V1',{objects:10}),/KRM_FINITE_ARCHIVE_LIMITS_REQUIRED/);
 });
 
 test('copy plan hashes every source byte and rejects same-size content changes',()=>{
  const root=temp(),file=path.join(root,'native.exe');fs.writeFileSync(file,'native-AAAA');
  const sha=hash(file),plan=new FiniteArchiveSeal();
  plan.source('native/map-server.exe',file,sha);plan.value('preflight.json',{eligible:true});
- const result=copySealPlan(plan,{schema_version:'x'},'CURRENT_BASELINE_V1');
+ const result=copySealPlan(plan,{schema_version:'x'},'CURRENT_BASELINE_V1',undefined,{planOnly:true}).plan;
  assert.equal(result.schema_version,COPY_SEAL_PLAN);assert.equal(result.evidence_closure,'CURRENT_BASELINE_V1');
  assert.deepEqual(result.files.map(r=>r.path),['bundle.json','native/map-server.exe','preflight.json']);
  const row=result.files.find(r=>r.path==='native/map-server.exe');
@@ -50,7 +56,7 @@ test('copy plan seals predecessor evidence with full hashes and creates no outpu
  assert.equal(fs.existsSync(output),false);assert.deepEqual(tree(root),before);
  assert.equal(sealed.predecessor.evidence_closure,'CURRENT_BASELINE_V1');
  assert.equal(sealed.predecessor_evidence.objects.length,5);
- plan.value('preflight.json',{eligible:true});const rows=copySealPlan(plan,{},'CURRENT_BASELINE_V1').files;
+ plan.value('preflight.json',{eligible:true});const rows=copySealPlan(plan,{},'CURRENT_BASELINE_V1',undefined,{planOnly:true}).plan.files;
  for(const o of sealed.predecessor_evidence.objects)assert.ok(rows.some(r=>r.path===o.path&&r.sha256===o.sha256));
  fs.writeFileSync(path.join(root,prefix+'attempt.json'),'{"a":2}');
  assert.throws(()=>sealPredecessorObjects({productionRoot:root,output,predecessor:p,testMode:true,archive:new FiniteArchiveSeal()}),/KRM_BUNDLE_SOURCE_CHANGED/);

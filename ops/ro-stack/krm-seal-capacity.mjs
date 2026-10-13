@@ -52,7 +52,7 @@ export function sealPlanSource(output,limits){
   need(copy?.schema_version===COPY_SEAL_PLAN&&copy.evidence_closure==='CURRENT_BASELINE_V1','COPY_PLAN_SCHEMA');
   const files=rows(copy.files);
   need(['bundle.json','preflight.json'].every(p=>files.some(r=>r.path===p)),'COPY_PLAN_METADATA_ROWS');
-  need(copy.objects===files.length&&copy.physical_bytes===files.reduce((n,r)=>n+r.bytes,0),'COPY_PLAN_TOTALS');
+  need(copy.objects===files.length&&copy.references===copy.objects&&copy.physical_bytes===files.reduce((n,r)=>n+r.bytes,0),'COPY_PLAN_TOTALS');
   need(safe(copy.metadata_reserve_bytes),'COPY_PLAN_RESERVE_REQUIRED');
   // Copy mode has no baseline references: every sealed object is one reference.
   for(const [key,value] of [['objects',copy.objects],['references',copy.objects],['physical_bytes',copy.physical_bytes]])
@@ -65,7 +65,10 @@ export function buildSealCapacityPlan(a){
   const limits=parse(pinned(a['archive-limits'],a['archive-limits-sha256'],'ARCHIVE_LIMITS'),'ARCHIVE_LIMITS');
   const source=sealPlanSource(parse(planBytes,'ARCHIVE_PLAN'),limits);
   need(typeof a['previous-bundle']==='string'&&path.isAbsolute(a['previous-bundle'])&&fs.existsSync(a['previous-bundle']),'PREVIOUS_BUNDLE_MISSING');
-  const previousBundle=fs.readFileSync(a['previous-bundle']),previousBytes=parse(previousBundle,'PREVIOUS_BUNDLE').archive_plan?.physical_bytes;
+  // A copy-mode predecessor (CURRENT_BASELINE_V1) records its write set as copy_plan.
+  const previousBundle=fs.readFileSync(a['previous-bundle']),previous=parse(previousBundle,'PREVIOUS_BUNDLE');
+  need(!(previous.archive_plan&&previous.copy_plan),'PREVIOUS_PLAN_AMBIGUOUS');
+  const previousBytes=(previous.archive_plan||previous.copy_plan)?.physical_bytes;
   need(Number.isSafeInteger(previousBytes)&&previousBytes>0,'PREVIOUS_BYTES_UNKNOWN');
   need(typeof a.owner==='string'&&a.owner.trim(),'OWNER_REQUIRED');
   need(typeof a['output-root']==='string'&&path.isAbsolute(a['output-root'])&&!fs.existsSync(a['output-root']),'OUTPUT_ROOT_NOT_FRESH');

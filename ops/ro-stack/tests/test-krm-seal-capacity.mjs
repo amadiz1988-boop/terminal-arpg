@@ -15,7 +15,7 @@ const put=(dir,name,value)=>{const f=path.join(dir,name);fs.writeFileSync(f,type
 const limits={objects:8192,references:8192,physical_bytes:1073741824};
 function copyOutput(){
   const seal=new FiniteArchiveSeal();seal.bytes('native/map-server.exe',Buffer.alloc(1000,1));seal.value('preflight.json',{eligible:true,ms:12});
-  return {copy_plan:copySealPlan(seal,{sealed_at:'2026-10-13T00:00:00.000Z',count:3},'CURRENT_BASELINE_V1'),production_touched:false,output_created:false};
+  return {copy_plan:copySealPlan(seal,{sealed_at:'2026-10-13T00:00:00.000Z',count:3},'CURRENT_BASELINE_V1',undefined,{planOnly:true}).plan,production_touched:false,output_created:false};
 }
 
 test('copy plan carries the finite metadata reserve and requires preflight',()=>{
@@ -38,6 +38,7 @@ test('copy_plan source keeps every row and real bytes, fails closed on missing o
   bad({metadata_reserve_bytes:undefined},/COPY_PLAN_RESERVE_REQUIRED/);
   bad({physical_bytes:out.copy_plan.physical_bytes-1},/COPY_PLAN_TOTALS/);
   bad({objects:out.copy_plan.objects+1},/COPY_PLAN_TOTALS/);
+  bad({references:out.copy_plan.objects+1},/COPY_PLAN_TOTALS/);
   bad({files:null},/FILES_REQUIRED/);
   bad({files:out.copy_plan.files.filter(r=>r.path!=='preflight.json')},/COPY_PLAN_METADATA_ROWS/);
   bad({files:[...out.copy_plan.files,out.copy_plan.files[0]],objects:4},/DUPLICATE_PATH/);
@@ -70,6 +71,11 @@ test('builder writes a hash-pinned storage plan and rejects changed inputs',()=>
   assert.throws(()=>buildSealCapacityPlan({...a,'archive-plan':path.join(dir,'missing.json')}),/ARCHIVE_PLAN_MISSING/);
   const empty=put(dir,'previous-empty.json',{});
   assert.throws(()=>buildSealCapacityPlan({...a,'previous-bundle':empty.file}),/PREVIOUS_BYTES_UNKNOWN/);
+  // A CURRENT_BASELINE_V1 predecessor carries copy_plan; both plans at once fail closed.
+  const copyPrevious=put(dir,'previous-copy.json',{copy_plan:{physical_bytes:565046478}});
+  assert.equal(buildSealCapacityPlan({...a,'previous-bundle':copyPrevious.file}).previousBytes,565046478);
+  const both=put(dir,'previous-both.json',{archive_plan:{physical_bytes:1},copy_plan:{physical_bytes:1}});
+  assert.throws(()=>buildSealCapacityPlan({...a,'previous-bundle':both.file}),/PREVIOUS_PLAN_AMBIGUOUS/);
   fs.mkdirSync(a['output-root']);assert.throws(()=>buildSealCapacityPlan(a),/OUTPUT_ROOT_NOT_FRESH/);
 });
 

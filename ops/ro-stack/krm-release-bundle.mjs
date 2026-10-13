@@ -273,12 +273,24 @@ export function verifyKrmHubTargetAdmission(rows,hub,mode) {
         sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)));
 }
 
-// Plan-only sink. ACCEPTED_BASELINE_V1 keeps its finite archive; CURRENT_BASELINE_V1
-// records the copy-mode write set, every source byte hashed, and writes nothing.
-export function krmCopyPlanSink(archive,archivePlanOnly,rollover,evidenceClosure) {
-  const copyPlan=archivePlanOnly&&!archive&&rollover&&evidenceClosure===CURRENT_BASELINE_CLOSURE?new FiniteArchiveSeal():null;
-  check(!archivePlanOnly||archive||copyPlan,'KRM_FINITE_ARCHIVE_PLAN_MODE');
-  return copyPlan;
+// Copy-mode sink. ACCEPTED_BASELINE_V1 keeps its finite archive. CURRENT_BASELINE_V1
+// records the copy-mode write set (every source byte hashed) for plan-only runs and
+// for every seal whose contract pins archive_limits; that seal embeds copy_plan.
+export function krmCopyPlanSink(archive,archivePlanOnly,rollover,evidenceClosure,limits) {
+  const recorded=!archive&&rollover&&evidenceClosure===CURRENT_BASELINE_CLOSURE&&(archivePlanOnly||limits!==undefined);
+  check(!archivePlanOnly||archive||recorded,'KRM_FINITE_ARCHIVE_PLAN_MODE');
+  if(recorded&&!archivePlanOnly)archiveLimits(limits);
+  return recorded?new FiniteArchiveSeal():null;
+}
+
+// CURRENT_BASELINE_V1 materialize tail: embed copy_plan, enforce the pinned caps
+// before the first output byte, write, then recheck the sealed predecessor objects.
+export function writeCopySeal(seal,b,limits,output) {
+  const completed=copySealPlan(seal,b,CURRENT_BASELINE_CLOSURE,limits);
+  seal.write(output,copyVerified,writeNew);
+  // Same post-copy object check as the direct copy path in sealPredecessorObjects.
+  verifyPredecessorObjects({schema_version:BUNDLE_V2,predecessor:b.predecessor,predecessor_evidence:b.predecessor_evidence},output);
+  return completed.plan;
 }
 
 // The production entry always obtains its own fresh admission before construction.
@@ -299,7 +311,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   const finite=rollover && proof.predecessor?.evidence_closure===ACCEPTED_BASELINE_CLOSURE;
   const archive=finite?new FiniteArchiveSeal():null;
   if(archive&&!archivePlanOnly)archiveLimits(KRM.rollover.archive_limits);
-  const copyPlan=krmCopyPlanSink(archive,archivePlanOnly,rollover,proof.predecessor?.evidence_closure);
+  const copyPlan=krmCopyPlanSink(archive,archivePlanOnly,rollover,proof.predecessor?.evidence_closure,KRM.rollover?.archive_limits);
   const sink=archive||copyPlan;
   const closure=archive?finiteBaselineRefs(proof.predecessor,r=>verifyReference(productionRoot,r)):null;
   const copy=(source,target,sha)=>sink?sink.source(path.relative(output,target).replaceAll('\\','/'),source,sha):copyVerified(source,target,sha);
@@ -386,8 +398,10 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   if(archive){const completed=archive.finish(b,closure,KRM.rollover.archive_limits,{planOnly:archivePlanOnly});
     if(archivePlanOnly)return {archive_plan:completed.plan,production_touched:false,output_created:false};
     archive.write(output,copyVerified,writeNew);
-  }else if(copyPlan)return {copy_plan:copySealPlan(copyPlan,b,CURRENT_BASELINE_CLOSURE),production_touched:false,output_created:false};
-  else value(at(output,'bundle.json'),b);
+  }else if(copyPlan){
+    if(archivePlanOnly)return {copy_plan:copySealPlan(copyPlan,b,CURRENT_BASELINE_CLOSURE,undefined,{planOnly:true}).plan,production_touched:false,output_created:false};
+    writeCopySeal(copyPlan,b,KRM.rollover.archive_limits,output);
+  }else value(at(output,'bundle.json'),b);
   return {bundle:at(output,'bundle.json'),sha256:hash(at(output,'bundle.json')),file_count:files.length,production_touched:false};
 }
 
