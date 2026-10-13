@@ -11,7 +11,7 @@
 
 ### 分支數量
 - 每條分支都從最新的 origin/main 開出。
-- 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
+- 同時進行中的分支最多 5 條：只計名稱符合 `<類型>/G8L-<編號>-<簡短描述>` 且尚未合併進 main 的分支（本機或遠端），其他歷史分支不計。超過時，要先完成或封存舊的，才能開新的。
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
