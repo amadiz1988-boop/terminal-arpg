@@ -1,3 +1,8 @@
+## 2026-10-13 14:36:46 +08:00 | MERGE DONE | G8L-169 PR #39
+
+- Merged to terminal-arpg main as fcfa60c19f57f490b577279a199719bbb5f39d0e (merge commit; head 6150278b). The merge freeze stays on both repos.
+- Pin note (audit 14:23): the deploy branch chore/G8L-166-hp60-native-web-release is still at 81eb82f7, which has neither PR #38 nor PR #39. Before the browser phase, it must normally merge origin/main fcfa60c1, and the acceptance tooling pin must be checked against that SHA.
+
 ## 2026-10-13 14:36:09 +08:00 | MERGE START | G8L-169 PR #39 (logged merge-freeze exception, user-approved 14:11/14:12)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/39 (head 6150278b737105e8451c4bd9aaa121f599b0c8d4, base main e45ee02f)
