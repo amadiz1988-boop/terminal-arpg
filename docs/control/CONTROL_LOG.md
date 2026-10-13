@@ -1,3 +1,16 @@
+## 2026-10-14T06:10:53+08:00 | G8L-171 | gb-gacha23 BLOCKED
+
+- 工作：依 gb-gacha23-run/PROMPT.md 執行指定 CI-equivalent KRM tests 與 structure budget 各一次，未重做既有修正或 targeted／素材／byte delivery 驗證。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。
+- BLOCKED：node --test 使用 ci.yml 原文的四個 test-skip-pattern，exit=1；492 tests，489 pass、2 fail、1 skip，duration_ms=47164.4494。test-krm-rehearsal.mjs:17 的 HP60-shaped rehearsal 回 REHEARSAL_REAL_DIFF_NOT_TOOLING；test-krm-tooling-continuation.mjs:204 的 self-check 回 NOT_TOOLING。兩者均拒絕 scripts/check-debug-tool-evidence.mjs 與 scripts/test-check-debug-tool-evidence.mjs，reason=NOT_TOOLING。
+- 證據：gb-gacha23-run/CI_KRM_TESTS.tap 保存完整輸出；rehearsal pin=5068a8d54566c168330b6a8462778e2492eeeb53、head=f1171f76cf504e5515007b735c8ffe0f9115826d；HEAD 與 fetch 後 origin/main 相同，尚無產品 commit。失敗檢查為已提交 pin..HEAD 的 Git 差異，拒絕的兩個 scripts 路徑位於本次 7 檔 diff 外，失敗名稱也不在 Windows-only skip 清單。
+- 測試：STRUCTURE_BUDGET PASS agentsLines=400 codeFiles=841 registered=24 violations=0。既有 TARGETED_TESTS=99/99、ORIGINAL_ASSET_CHECK=2145/2145、REAL_BYTE_DELIVERY=PASS 沿用前輪證據；canonical_private_release_admitted=false。scripts/test-gacha-web.mjs NOT_RUN，未另建 ad-hoc fixture、未刪目錄、未重跑整套測試。
+- 已決策的 lint：依任務提供之 clean origin/main f1171f76 基準，9 項既存錯誤不修正；tests/local-ingest-exclusion.test.ts:112,113,126,133,144 no-explicit-any，tests/ops/native-combat-log.test.ts:42,64,112,116 TS2345。已依本輪要求留言 G8L-188，lint 本輪 NOT_RUN，registry 無修改。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy 保持 f1171f76cf504e5515007b735c8ffe0f9115826d，6 個修改與新測試 WIP 留存；產品 stage／commit／push／PR 均 NOT_RUN。control-log START=92ec854450de8c11454eee8b47e60b62a87f1f6d 正常推送、remote SHA、single-file commit PASS；Linear START=4129dfce-3c4e-4508-a294-61d019c566fb 同文獨立讀回 PASS。
+- Review finding 處置：兩項範圍外 NOT_TOOLING 失敗 RETURN_TO_USER，任務明訂遇 blocker 停止；9 項 lint NO_FIX，使用者已決定屬既存且位於 diff 外。本輪不修改 tooling allowlist 或 debug registry。
+- 未推送：產品 7 檔 WIP 因指定驗收失敗保留；4 個 untracked .githooks 排除 stage、commit、delete；指定測試產生 untracked scripts/__pycache__/，依禁止刪目錄規則保留；run 狀態與證據留本機。全專案進行中分支數與 active owner 未確認。
+- 部署：NOT_RUN；Production、G8L-184 無操作；未合併、未推 main、未 force push。Live acceptance／Web 體驗量測 NOT_RUN／NOT_MEASURED。
+- 下一步：完成本筆 control-log 正常推送及 Linear G8L-171 同文讀回後停止；本筆自身 SHA 與最終同步結果在 STATUS／對話回報，不預報成功。READY=NO、PR=NOT_CREATED、Opus review=NOT_RUN、DONE=NO。
+
 ## 2026-10-14T06:08:28+08:00 | G8L-171 | gb-gacha23 RESUMED START
 
 - 工作：依 gb-gacha23-run/PROMPT.md 完成既有 private-assets policy WIP 的 commit、正常 push 與 PR；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。既有修正與 99/99、2145/2145、REAL_BYTE_DELIVERY PASS 證據沿用，不重做。
