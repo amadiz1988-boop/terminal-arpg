@@ -1,3 +1,36 @@
+## 2026-10-14T04:43:02.712511+08:00 | G8L-171 BLOCKED | 新 roots／archive tag 正式 preflight
+
+工作 = gb-gacha19 已完成 RESUMED START 回報，於 baseline source resolution 的正式 preflight 停止。依 PROMPT.md「If the tooling truly REQUIRES a refs/heads ref: BLOCKED (do not create the branch, do not edit tooling to bypass)」及「log BLOCKED to CONTROL_LOG+Linear, then exit」執行。
+model=gpt-6.1-sol effort=ultra；session=01a136fc-2ed9-7e33-8b45-169b85bb87a0；已由 session turn_context 與 launch 命令核對。實際 service_tier=UNKNOWN／【資料不足，無法確認】；本機 config.toml service_tier=priority，launch 沒有覆寫，未取得 Fast OFF session 證據。未使用 Astra、Claude 或 Cursor。
+LAST_GOOD = gb-gacha18 合併 PR #58，main f1171f76cf504e5515007b735c8ffe0f9115826d。新 source web-6b189292-clean2 的 HEAD=6b18929200250339f9e32c60787006377b5fc0cb，exact clean PASS；遠端 archive tag 指向該 exact SHA，PASS；該 SHA 已包含在 origin/main，PASS。
+CURRENT = 指定工具 gb-tooling-f1171f76 的 HEAD=f1171f76cf504e5515007b735c8ffe0f9115826d；正式 tag／SHA-only／tooling preflight 均 BLOCKED。
+FIRST_BROKEN_TRANSITION = verifyPublishedSource 接受 published Web ref 的正式來源入口，以及 verifyToolingRoot 的 exact clean 判定；尚未進入 predecessor baseline resolver 或 candidate 寫入。
+ROOT_CAUSE = ops/ro-stack/krm-web-only-inputs.mjs:82 的 verifyPublishedSource ref 格式限制為 refs/heads/；:163 的 deriveWebRelease 也要求 refs/heads/。archive tag 的正式來源檢查回 KRM_WEB_ONLY_INPUTS_SOURCE_IDENTITY；SHA-only 輸入同樣回 SOURCE_IDENTITY；archive tag 的候選推導回 KRM_WEB_ONLY_INPUTS_WEB_SOURCE。上層 krm-release-data.mjs:32 雖接受 heads／tags，未解除這兩個正式入口限制。
+ROOT_CAUSE_TOOLING = verifyToolingRoot 回 KRM_WEB_ONLY_INPUTS_TOOLING_NOT_CLEAN_EXACT；4 個 untracked 為 .githooks/post-checkout、post-commit、post-merge、pre-push，均為 Git LFS hook，CreationTime=2026-10-14 04:37:21+08:00，早於本輪 STARTED_AT=04:37:39+08:00。依任務保留他次建立的檔案，未刪除、搬移、commit 或隱藏 status。
+MINIMAL_FIX = 依明訂停止條件回報 BLOCKED，沒有重建 refs/heads/chore/G8L-171-web-6b189292-ref，沒有修改工具、發布規則或既有 draft 來繞過檢查。這是 ref 契約與 dirty tooling 阻擋，未符合缺少 referenced file 的 exact-restore PR 例外。
+FILES_CHANGED = 產品／工具來源 0；只有 control-log 上方追加本輪日誌，以及 gb-gacha19-run 的 STATUS、正式前置證據與本輪輔助腳本。舊 web-6b189292-clean／gb-gacha11、G8L-184、G8L-188 工作未操作。
+TESTS = source head／clean PASS；remote tag exact SHA PASS；source main ancestry PASS；formal tag SOURCE_IDENTITY；formal SHA-only SOURCE_IDENTITY；derive tag WEB_SOURCE；formal tooling TOOLING_NOT_CLEAN_EXACT。registry-only debug checker PASS。完整 rehearsal NOT_RUN，歷史 PASS 未計入本輪。
+LIVE_ACCEPTANCE = NOT_RUN；TEST_PLAYER Browser NOT_RUN；首頁載入、API p50/p95、操作反應、long task／掉幀 NOT_MEASURED。
+GIT_CHECKPOINT = RESUMED control-log 2ccc1aace32196caa87e71026324db1a4206fca1，正常 push／remote SHA／single-file commit PASS；Linear c8e9e234-c46c-47b6-bea9-c3c3aa6ab834，同文獨立讀回 PASS。產品 HEAD f1171f76，source HEAD 6b189292，產品新提交 0。本筆 control-log 自身 commit／push／Linear 尚未執行，最終結果在當次對話回報。
+PRODUCTION_TOUCHED = NO_MUTATION；incoming payload writes=0；source-only candidate、main freeze、Production precheck/admit/apply/health/acceptance/finalize、lease、DB、Native、restart、rollback 全部 NOT_RUN。抽卡與兌換 LOCKED 為任務限定範圍，未執行 live readback，不能宣稱本輪 LIVE。
+READY / DONE = BLOCKED／NO；Linear G8L-171 保持 In Progress。
+分支／推送 = 使用 control-log 回報分支；工具與 source 均維持指定 detached HEAD，沒有新分支、產品 push、main push、force push、merge 或刪分支操作。
+進行中分支數 = 2；依 origin/main 未合併且符合 G8L 任務類型（含既有 perf/）者：origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。全專案歷史 branch／worktree 的 active owner 未確認。
+未推送 = 沒有本輪產品變更；本輪 run 證據與 STATUS 保留本機，不納入產品 Git；既有 4 個 LFS hook 屬他次建立，未納入本次提交。
+phase = baseline_source_resolution start=2026-10-14T04:41:20.078994+08:00 end=2026-10-14T04:41:55.524897+08:00 duration_seconds=35.446；其餘已執行前置與回報階段記於 STATUS.md，本筆 blocked_reporting 與 total 完成後追加實際時間，不預報結果。
+Review finding 處置 = refs/heads-only 契約 RETURN_TO_USER，理由為任務明訂 BLOCKED 並禁止建立 branch 或修改工具繞過；dirty tooling RETURN_TO_USER，理由為正式 exact clean 失敗且任務禁止刪除他次檔案；Fast OFF 未證實 RETURN_TO_USER，保留實際 config 與 session 證據，沒有假寫 OFF。未新增產品需求。
+證據 = gb-gacha19-run/FORMAL_PREFLIGHT.json、formal-preflight.mjs、HOOK_METADATA.json、DEBUG_CHECK.txt、LOG_RESUMED.json、CONTROL_RESUMED.md、STATUS.md；model／effort 來源為本輪 session turn_context，run launch／codex.log 亦相符。
+下一步 = 正常 push 本筆 CONTROL_LOG，完整同文同步 Linear G8L-171 並核對；STATUS 最後一行寫 BLOCKED 後退出。後續需先處理 formal heads-ref 契約與 clean tooling 輸入；本輪不自行擴大修復範圍。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_IDS = N/A
+DEBUG_TOOL_COMMAND = node scripts/check-debug-tool-evidence.mjs --registry-only；existing verifyPublishedSource／deriveWebRelease／verifyToolingRoot read-only preflight
+DEBUG_TOOL_RESULT = BLOCKED_FOR_FORMAL_INPUTS；REGISTRY_PASS
+DEBUG_TOOL_EVIDENCE = gb-gacha19-run/FORMAL_PREFLIGHT.json、DEBUG_CHECK.txt
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪只有 Git source／ref 契約前置核對與日誌，未修改 gameplay runtime 或 control-flow；沒有套用 runtime 偵錯工具。
+DEBUG_TOOL_CHECK = PASS；registry-only checker exit 0，DEBUG_TOOL_REGISTRY=PASS，DEBUG_TOOLING_MANDATORY_V1=PASS。
+
+
 ## 2026-10-14T04:39:50.279214+08:00 | G8L-171 RESUMED START | gb-gacha19 接 gb-gacha18 BLOCKED
 
 工作 = 依本輪 PROMPT.md 恢復 G8L-171；全部 preflight 通過後，接 baseline source resolution、source-only candidate、full rehearsal 與 debug checks、freeze main、正式 gacha Web deploy、TEST_PLAYER Browser acceptance、finalize。抽卡與兌換維持 LOCKED。
