@@ -1,3 +1,63 @@
+## 2026-10-13 17:46:23 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-r179c (BLOCKING 1) / gb-179d
+
+DONE gb-r179c 2026-10-13T17:45:30+08:00 model=opus-5.5 effort=medium via Claude Code CLI
+START see gb-r179c-start.txt (2026-10-13T17:41:14+08:00)
+SCOPE READ-ONLY full review PR #42 G8L-179 head 91bc56b7 base fcfa60c1. No edits/commits/pushes, no production reads, no process kills, no credentials.
+VERDICT BLOCKING (1 blocking, 4 non-blocking)
+
+RUNS
+- node --test ops/ro-stack/tests/test-krm*.mjs (KRM_TIMING_DIR/KRM_OUTPUT_DIR in temp): 416 tests, 415 pass, 0 fail, 1 skipped, 20.0 s, exit 0
+- node ops/ro-stack/krm-rehearsal.mjs (cwd = temp dir): exit 0, PASS 19/19, 10.8 s; summary line + log in %TEMP%\krm-rehearsal-output, timing in %TEMP%\krm-rehearsal-timings; cwd left empty
+- node scripts/check-structure-budget.mjs: PASS violations=0 (executor 1690 <= 1703; v2-authority 1007, registered limit 1500)
+- Probe (classifyToolingDiff at HEAD over real git diff --no-renames, d.changes empty):
+  81eb82f7..fcfa60c1 (main today): 9 paths, tooling_only=true
+  81eb82f7..91bc56b7 (this PR head): 39 paths, tooling_only=false, rejected .github/workflows/ci.yml NOT_TOOLING
+
+FINDINGS
+1. BLOCKING ops/ro-stack/krm-tooling-continuation.mjs:12-16 (TOOLING_PATHS_V1) + .github/workflows/ci.yml:1
+   The PR adds .github/workflows/ci.yml, and .github/ is outside the allowlist. After merge, any release pinned at or before fcfa60c1 (HP60 pin 81eb82f7 per gb-r179a) sees ci.yml in pin..main and validateToolingContinuation rejects with V2_EXECUTOR_EXACT_SHA_MISMATCH reason=RELEASE_CONTENT_CHANGED. The deployment would stay blocked on the error this PR is meant to fix. The rehearsal misses it because its continuation diff is synthetic (krm-rehearsal-fixtures.mjs:30-33, 3 paths).
+   Minimal fix: add /^\.github\/workflows\// to TOOLING_PATHS_V1. No v1 record is durable yet because the PR is unmerged, so the frozen-schema rule still holds. Add a test that classifies .github/workflows/ci.yml as tooling. Optionally add a test that runs classifyToolingDiff on the real pin..HEAD when the pin object exists locally (skip when it is missing). Alternative: move ci.yml to a separate PR that merges after HP60 finalizes.
+2. FIX_MINIMAL ops/ro-stack/krm-error-hints.mjs:33 /LEASE|FENCE|PENDING/ also matches RELEASE: V2_PRODUCER_RELEASE_CHANGED gets the lease/fence hint (probe). Hint text only; verdicts are unchanged. Fix: /(^|_)LEASE|FENCE|PENDING/.
+3. FIX_MINIMAL ops/ro-stack/krm-release-executor.mjs:1165 markPhase('stage.'+s) was added as an extra ';' statement on an existing packed line in a registered large file. The file has 13 lines of headroom, so this is not budget evasion. Fix: put it on its own line. No other new ';' packing in registered files. New modules are below 800 lines.
+4. FIX_MINIMAL (docs) PR #42 body: gb-179c reports the Output section as not added (no gh). Not verified here: the repo is private and no credentials were used (UNKNOWN). Fix: add the proposed Output section from gb-179c-done.txt.
+5. NO_FIX (pre-existing, RETURN_TO_USER as gb-179c said) ops/ro-stack/krm-dashboard-phase.ps1:288 (abort payload gate) uses 2>&1, so stderr timing lines mix into the JSON. At base fcfa60c1, verifyBundle was already timedSync (krm-release-bundle.mjs:409), so this is not a regression from this PR. The ps1 is token-pinned.
+
+(1) PRIOR FINDINGS STATUS
+r179b 1 FIXED: krm-isolated-authority.mjs. Rehearsal apply/health/acceptance/finalize run with releaseFile + isolatedAuthority (krm-rehearsal.mjs:49). The receipt carries verifier_provenance.tooling_continuation. Provenance readback runs against the temp repo (krm-rehearsal.mjs:112-119; executor-contract:1297 passes toolingRoot only when closureOptions.testMode is set).
+r179b 2 FIXED: capacity stage runs sealPlanSource + buildSealCapacityPlan with approved limits (krm-rehearsal.mjs:44-45,62-68). Seal uses the same limits.
+r179b 3 FIXED: headPublished computed (krm-rehearsal.mjs:57). assertHp60MainPinFacts is exported and used by deriveHp60Producer (krm-hp60-producer.mjs:23-26,36).
+r179b 4 FIXED: classifyConsoleMessage + browserProof (krm-rehearsal.mjs:90-97). Live runner uses the same rule.
+r179b 5 FIXED: NOT_COVERED with 6 items (krm-rehearsal.mjs:35-42). Honest: HP60_ROUTING and the real diff are listed or implied; finding 1 shows the synthetic diff is the gap.
+r179b 6 FIXED: executor.cli.<action> (krm-release-executor.mjs:1688). authority.live timedSync (krm-v2-authority.mjs:876).
+r179b 7 FIXED: KRM_TIMING_DIR defaults to tmpdir. Production cwd refused (krm-rehearsal.mjs:131,160-162). timingDirectory is guarded (krm-timing.mjs:31).
+r179b 8 FIXED: CLI deletes GIT_*. Fixture and seam git use cleanGitEnv. Remaining unstripped git calls in krm-tooling-continuation are read-only.
+r179b 9 FIXED: test-krm-rehearsal.mjs:30,51 assert !existsSync(r.base).
+r179b 10 FIXED: PROVENANCE above ACCEPTANCE; archive-plan rule above SEAL; EXECUTOR_EXACT_SHA_MISMATCH rule (probe confirms). New minor misroute is finding 2.
+r179b 11 FIXED: capacity.seal_plan, state.fence/lease/pending (krm-preflight-state.mjs). git.* need release.data; authority.tooling needs the 4 prerequisites. v2-preflight --collect-all is wired (krm-v2-preflight-entry.mjs).
+r179b 12 FIXED: krm-tooling-continuation.mjs:48-49 maps any status other than 0/1 to null, giving CONTINUATION_FACTS_MISSING.
+r179a FIX_MINIMAL 1 FIXED: test-krm-tooling-continuation.mjs:174-175 round-trip plus tamper rejects.
+r179a FIX_MINIMAL 2: per gb-179b the PR body was updated (not verifiable here, UNKNOWN).
+
+(2) SAFETY
+- Continuation: --no-renames lists both sides of a rename. New files and deletions appear in name-only. Release set is lower-cased and the allowlist is case-sensitive. d.changes plus 6 fixed release-content paths are rejected. Authority is read from the authority ref. Inventory bytes stay hash-bound. Bypass: none found. Over-rejection: finding 1.
+- Lease/fence/hash/rollback/no-partial-write: the executor diff does not touch these paths. The V2_DURABLE_FENCE_CHANGED gate is unchanged.
+- Finalize: writeVerifiedFinalReceipt verifies the JSON round-trip before writeNew (krm-final-receipt.mjs:11-14). A rejected receipt writes no file, so abort stays available.
+- Abort readback: krm-abort-lineage.mjs:30 and krm-hunt-abort-closure.mjs:67 re-prove tooling_continuation against the sealed release data.
+- Schema freeze: TOOLING_PATHS_BY_SCHEMA. Readback uses record.schema_version. An unknown schema is rejected.
+(3) SEAM: not reachable in production. executeKrm rejects isolatedAuthority unless testMode (krm-release-executor.mjs:1031). bindTransactionRelease checks !isolated||testMode before use (krm-isolated-authority.mjs:56). executorAuthority returns canonicalLiveAuthority when !testMode (:45). Other context() callers pass no seam. CLI test-mode is rejected (KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY). The tooling root must be a realpath under os.tmpdir and must not contain ghost-island-production (:24-29). The provenance root override applies only with closureOptions.testMode (executor-contract:1297). The lineage skip (assertBundleReleaseIdentity) applies only when the seam is set.
+(4) REHEARSAL: real executor rollover/health/acceptance/finalize, real validateToolingAuthority via Git facts, real capacity, the live console rule, and provenance readback. The not_covered list is honest. Gap: the continuation diff is synthetic and does not reproduce the real pin..main path set (finding 1).
+(5) OUTPUT: productionPath segment check plus the production cwd marker. Default report goes to tmpdir/krm-output and timing to tmpdir when guarded. Rehearsal from a temp cwd wrote nothing to cwd. payload-gate and native-gate always print full JSON (krm-release-executor.mjs:1686, matches the '--action payload-gate|native-gate' form used by krm-dashboard-phase.ps1:286/381 and native-runtime-adapter.ps1:148). Session runner appends --full. deploy-native-candidate parses production-promotion-gate, not the executor.
+(6) CI: triggers are pull_request and push to main only. permissions contents: read. ubuntu-latest, no secrets, no self-hosted runner, no paid features. Skip list is 3 exact-name patterns, each commented with its Windows-only reason. The ci.yml file itself causes finding 1.
+(7) STRUCTURE: PASS. Only minor packing (finding 3).
+
+CLEANUP: removed my temp dirs, the probe file and scripts/__pycache__ (created at 17:41 by my test run; absent at session start). %TEMP% rehearsal output and timing files left in place (tool defaults). Untracked .githooks/* were pre-existing and left untouched.
+PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE; CREDENTIALS_USED=NONE
+Linear G8L-179; branches touched: none; unpushed: none; project-wide active branch count: not inventoried.
+
+---
+
+START gb-179d card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:46:23+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=91bc56b7 scope=r179c findings 1-3 (+ real pin..HEAD diff in rehearsal). The control session updates the PR body (finding 4) via the GitHub connector.
+
 ## 2026-10-13 17:41:03 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179c / gb-r179c
 
 gb-179c DONE 2026-10-13T17:40:14+08:00
