@@ -1,3 +1,10 @@
+## 2026-10-13 11:06:56 +08:00 | MERGE START | G8L-164 PR #34 (squash)
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/34 (head 9a6bc5f9fd573dcee96d375e9858ddd40f875454, base main 42aae641)
+- Squash title: "docs(G8L-164): AGENTS.md parallel Codex dedicated worktree rule (#34)". This adds the G8L id; no force push.
+- Content: one AGENTS.md line, the parallel Codex dedicated worktree rule as the user asked. AGENTS.md 400/400; structure budget PASS.
+- test-developer-console-routing FAIL is already on main and is unrelated to this PR; tracked as bug card G8L-176.
+- Implementation run: gb-f19a model=claude-opus-5-5 effort=medium. Merge: Grok Bot (中控 executor).
 ## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-171 PR #31
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/31 (head 599d44c1e096c6c57c164de22624b0d33ea306b4, base main 1b0cc25c)
