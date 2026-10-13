@@ -1,3 +1,10 @@
+## 2026-10-13 08:01:56 +08:00 | START | G8L-169 f14 正式部署
+
+- 任務：G8L-169，model=opus-5.5 effort=medium（Claude Code），中控授權純修 bug 正式部署；卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。開始時 HEAD=origin 分支=b2ec969f6af09a9660792d9d34f58a8618e62add，相對 origin/main 256d8070a6cf91280276cfd291ce70bfb60757b5 為 ahead1/behind0，工作樹 clean，無未提交修改。
+- 開始檢查：f13 的 producer 修正（skill516 已套用設定保留）已 commit 並 push 為 b2ec969f，PR #28 open、未合併。f13 證據顯示 main256 工具在 archivePlanOnly 返回 BASELINE:KRM_SKILL516_CONTRACT；正式鏈需要此工具修正。
+- 範圍卡：依 PR #27 版合併後指令，KRM_TIMING_SUMMARY=1 執行 HP60 Native 正式鏈與驗收，全過後 Web 6b189292 WEB_ONLY。工具需修改時停在 PR，不自行合併、不以 PR head 工具跑正式鏈。禁止 force push、rebase、手改 state/lease/journal/receipt、手動重啟、回滾、預填 digest/PASS。
+- Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f14-r.txt，由中控貼至 G8L-169。
 ## 2026-10-13 08:00:16 +08:00 | STOP | G8L-169 f13
 
 - Run: f13, model=gpt-6.1-sol effort=xhigh (Codex, forked from 01a13269-7cbf-7d23-b7bd-0161299eaa75), started around 07:34. Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
