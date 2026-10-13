@@ -1,0 +1,144 @@
+# G8L-171 WEB_ONLY 6b189292 前置工具
+
+gb-f18，model=gpt-6.1-sol effort=ultra。來源起點 origin/main `92b0fe50cb8777ebe24e3bdad5d30d86e03d49ed`。停在 PR，正式機寫入、authority publication、部署及正式 TEST_PLAYER 驗收皆為 NOT_RUN。
+
+原始需求為 main exact tooling pin、真實 digest admission，以及能輸出 desktop 1440×1000／mobile 390×844 原始證據的 TEST_PLAYER runner。驗收採原 exact consumer、負向測試、指定回歸與 Git PR。範圍限工具及其測試；保留 hash、owner、lease、fence、rollback、exact digest。
+
+## 重用與合併順序
+
+PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tree、parent/scope/bytes readback、普通 atomic fast-forward publication，沿用 [PR #24](https://github.com/amadiz1988-boop/terminal-arpg/pull/24)。APPLIED binding 沿既有 KRM journal／lease；角色查核沿 `dev-console/providers.mjs` 的唯讀 `economyEligibility`；Browser 沿現有 Chrome CDP，使用已安裝 Chrome 與 Node WebSocket。沒有新增依賴。
+
+先合併 [PR #29](https://github.com/amadiz1988-boop/terminal-arpg/pull/29)，再合併本 PR。核對過的 PR #29 head 為 `3f304f4ec42f62e49966bc4629e9883fc92571f0`。本 PR 沒有修改它新增的 generator／inputs／candidate 工具；共同檔僅 `krm-hp60-successor.mjs` 的 WEB_ONLY 路由接點。本 PR 使用獨立文件，保留 PR #29 的 CURRENT_STATUS 紀錄。
+
+本 PR 改變 executor fingerprint。兩個 PR 都合併後，使用最新已審 main SHA 重新產生／綁定 HP60 inputs 與 admission，再完成 HP60 FINALIZED。WEB_ONLY 只能以前代 HP60 已 FINALIZED、fence41、原 lease 已釋放的真實 receipts 接續；不可用 PR head、未 finalize 的 HP60 或舊 bundle 直接發布。
+
+## 工具與證據邊界
+
+`krm-web-main-pin.mjs` 僅接受固定 Web SHA、`PC10_G8L169_WEB6B18_FORWARD_YYYYMMDD`、原 HUNT owner、HP60 FINALIZED 前代與 WEB mutation scope。named pin 的 ref 必須 main，SHA／fingerprint 與 release 相同；歷史交易維持原 ref 及 admission。
+
+`krm-web-authority-publication.mjs pin|prepare|publish` 沒有 digest 參數。prepare 重讀 hash-bound release，重算完整 inventory／source changes／rollback preimages，驗證私有 manifest／package 及完整前代；再跑原 `validateToolingAuthority`。publish 重驗上述 bytes、live baseline、main 與 authority parent，只發布那一份 exact proposal。競爭更新拒絕，無自動 retry、force 或 rebase。
+
+`krm-player-live-binding.mjs` 從 APPLIED journal、實際 lease／pending／state、bundle 或 Web sealed plan 產生 identity。Web 逐檔重算 Production payload hash，核對刪除檔案。它只讀 Production。
+
+`krm-test-player-browser.mjs` 必須明確 `--execute true`。它先查真實 `isTest=true`、`groupId=0`、accountState=0，再以正常登入／選角核對 session account、character、普通 Player host 及非 support session。identity／scenario bytes 皆需 SHA256；每個 viewport 前後重讀即時身分與 journal／lease。
+
+runner 產生 `functional.json`、`browser.json`、`browser-results.json`、兩種尺寸最終截圖、登入／選角／a–g checkpoint PNG，以及各 viewport performance JSON。API p50／p95 使用同 origin `/api/` 完整 request durations，FPS 是 a–g 完成後採樣窗的每秒 rAF，long task 是該最後文件的 PerformanceObserver 計數，記憶體是 CDP `JSHeapUsedSize`，單位 MiB。原始 API timings、FPS samples、long-task durations 一併保存。缺量測填 null，缺項或錯誤保留失敗；consumer 不接受缺證據。
+
+內附 scenario 查核轉蛋 LIVE 的既有 fail-closed、正常音量控制後重整保存、Center／Awakening／Berserk 三張 PNG、視窗邊界、APPLIED manifest、HUNT 設定和 World Health。TEST_PLAYER 必須先合法位於世界樹。scenario 不操作抽獎、角色養成、補給 fixture 或 config.toml；不能宣稱已證明不存在的 Native gacha 交易。更完整的功能 scenario 由中控以同一 schema 審核後 hash pin。
+
+PR #29 的 Native `krm-acceptance-generator` 可讀本 runner 的 functional/browser schemas。Web 使用 `krm-web-live-acceptance.mjs`，轉成原 `v2-live-acceptance-v1`。PR #29 的通用 browser parser 會拒絕 `productionTouched=true`，本 live 入口保留實際登入／session 寫入紀錄，逐項重算已審 scenario assertions，要求截圖尺寸、零 console errors、無 overflow、完整 cleanup、即時 manifest 與必要 formatter 證據。沒有修改原 consumer 檢查。
+
+## 合併後指令
+
+以下由中控在兩個 PR 合併且 HP60 FINALIZED 後執行。本 PR 未執行這些正式命令。輸入路徑必須為絕對路徑，OutputRoot 必須是新建的非 Production 目錄；容量計畫需包含 candidate 與所有在途輸出，先過既有 storage-budget-guard。WebRoot 是 clean exact 6b189292 checkout，WebRef 是原授權且 tip 仍精確等於該 SHA 的 GitHub ref。SourceTap、SourceBrowserResults 及 formatter 證據由中控提供實際結果，TAP 本身沒有 source SHA，檔案 hash 綁定不能取代來源執行證據。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+# 中控提供：$ToolRoot、$ReviewedMainSha、$WebRoot、$WebRef、$OutputRoot
+# $CapacityPlan、$SourceTap、$SourceBrowserResults、$FormatterSourceEvidence
+# $TestCharId、$FormatterLiveEvidence（僅 release 含 runtime-support changes 時必填）
+$prod = 'C:/Users/Administrator/ghost-island-production/ro-stack'
+$owner = 'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1'
+$webSha = '6b18929200250339f9e32c60787006377b5fc0cb'
+$predecessor = 'PC10_G8L162_HP60_NATIVE_FORWARD_20261012'
+function GetWebPrereqHash([string]$File) { (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash }
+function InvokeWebPrereqStep([string]$Script, [string[]]$Arguments) {
+  $lines = & node $Script @Arguments
+  if ($LASTEXITCODE) { throw 'WEB_PREREQ_STEP_FAILED_STOP' }
+  ($lines -join [Environment]::NewLine) | ConvertFrom-Json
+}
+Set-Location $ToolRoot
+if (@(git status --porcelain=v1 --untracked-files=all).Count) { throw 'DIRTY_TOOLING' }
+git fetch origin main codex/canonical-deployment-authority-v2
+if ($LASTEXITCODE) { throw 'FETCH_FAILED' }
+if ((git rev-parse HEAD) -ne $ReviewedMainSha) { throw 'EXACT_CHECKOUT_REQUIRED' }
+$main = (git ls-remote --exit-code origin refs/heads/main).Split()[0]
+if ($LASTEXITCODE -or $main -ne $ReviewedMainSha) { throw 'REVIEWED_MAIN_CHANGED' }
+$parent = (git ls-remote --exit-code origin refs/heads/codex/canonical-deployment-authority-v2).Split()[0]
+if ($LASTEXITCODE) { throw 'AUTHORITY_REF_FAILED' }
+$capacityHash = GetWebPrereqHash $CapacityPlan
+$capacity = InvokeWebPrereqStep 'scripts/storage-budget-guard.mjs' @('--plan',$CapacityPlan)
+if ($capacity.result -ne 'PASS' -or (GetWebPrereqHash $CapacityPlan) -ne $capacityHash) { throw 'CAPACITY_FAILED' }
+$date = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::UtcNow,'Taipei Standard Time').ToString('yyyyMMdd')
+$tx = (InvokeWebPrereqStep 'ops/ro-stack/krm-web-only-inputs.mjs' @('tx','--web-sha',$webSha,'--date',$date)).transaction_id
+$base = @('--owner',$owner,'--transaction',$tx,'--tooling-sha',$ReviewedMainSha,'--authority-parent',$parent)
+$pinDir = Join-Path $OutputRoot 'pin'
+$releaseDir = Join-Path $OutputRoot 'release'
+$authorityDir = Join-Path $OutputRoot 'authority'
+$testsDir = Join-Path $OutputRoot 'tests'
+New-Item -ItemType Directory -Path $pinDir,$releaseDir,$authorityDir,$testsDir | Out-Null
+$pin = InvokeWebPrereqStep 'ops/ro-stack/krm-web-authority-publication.mjs' (@('pin','--output',$pinDir) + $base)
+$release = InvokeWebPrereqStep 'ops/ro-stack/krm-web-only-inputs.mjs' @('release','--production-root',$prod,
+  '--predecessor-transaction',$predecessor,'--source-root',$WebRoot,'--web-ref',$WebRef,'--web-sha',$webSha,
+  '--owner',$owner,'--transaction',$tx,'--product-version',$tx,'--executor-sha',$ReviewedMainSha,'--output',$releaseDir)
+$draft = InvokeWebPrereqStep 'ops/ro-stack/krm-web-authority-publication.mjs' (@('prepare','--production-root',$prod,
+  '--source-root',$WebRoot,'--release',$release.release.path,'--release-sha256',$release.release.sha256,'--output',$authorityDir) + $base)
+# 審閱實際 proposal、computed digest、main pin 與 authority child；以下才發布 Git authority。
+$published = InvokeWebPrereqStep 'ops/ro-stack/krm-web-authority-publication.mjs' (@('publish',
+  '--publication-plan',$draft.plan.path,'--publication-plan-sha256',$draft.plan.sha256,'--execute','true') + $base)
+git fetch origin codex/canonical-deployment-authority-v2
+if ($LASTEXITCODE) { throw 'AUTHORITY_FETCH_FAILED' }
+$testArgs = @('tests','--web-sha',$webSha,'--owner',$owner,'--release',$release.release.path,
+  '--source-results',$SourceTap,'--browser-results',$SourceBrowserResults,'--output',$testsDir)
+if ($FormatterSourceEvidence) { $testArgs += @('--formatter-evidence',$FormatterSourceEvidence) }
+$tests = InvokeWebPrereqStep 'ops/ro-stack/krm-web-only-inputs.mjs' $testArgs
+$deploy = @('--production-root',$prod,'--owner',$owner,'--transaction',$tx,
+  '--release',$release.release.path,'--release-sha256',$release.release.sha256)
+$manifestFile = Join-Path $OutputRoot 'prepared-manifest.json'
+$candidateRoot = Join-Path $OutputRoot 'candidate'
+$prepared = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-prepare',
+  '--source-root',$WebRoot,'--candidate-root',$candidateRoot,'--output',$manifestFile) + $deploy)
+$manifestArgs = @('--manifest',$prepared.manifest.path,'--manifest-sha256',$prepared.manifest.sha256,
+  '--tests',$tests.tests.path,'--tests-sha256',$tests.tests.sha256)
+$precheck = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-precheck') + $deploy + $manifestArgs)
+if ($precheck.eligible -ne $true) { throw 'NOT_ELIGIBLE' }
+$admit = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-admit',
+  '--output',(Join-Path $OutputRoot 'admission.json')) + $deploy + $manifestArgs)
+# 正式 seal/apply/health 沿既有 KRM，只有中控正式部署窗接續。
+$admissionArgs = @('--admission',$admit.admission.path,'--admission-sha256',$admit.admission.sha256)
+$sealed = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-seal','--execute','true') + $deploy + $admissionArgs)
+if ($sealed.fence -ne 42) { throw 'EXACT_FENCE_REQUIRED' }
+$leased = @('--lease-id',$sealed.lease_id,'--fence','42')
+$applied = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-apply','--execute','true') + $deploy + $leased)
+$health = InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-health') + $deploy + $leased)
+if ($health.result -ne 'HEALTH_PASS') { throw 'HEALTH_FAILED' }
+$identityFile = Join-Path $OutputRoot 'player-identity.json'
+$identity = InvokeWebPrereqStep 'ops/ro-stack/krm-player-live-binding.mjs' @('--production-root',$prod,
+  '--transaction',$tx,'--lease-id',$sealed.lease_id,'--fence','42','--output',$identityFile)
+$browserDir = Join-Path $OutputRoot 'browser'
+New-Item -ItemType Directory -Path $browserDir | Out-Null
+$scenario = Join-Path $ToolRoot 'ops/ro-stack/plans/G8L-171-web-browser-scenario.json'
+# 事先由既有秘密來源設定 RO_TEST_PLAYER_USERNAME／RO_TEST_PLAYER_PASSWORD；不寫入腳本或 log。
+$raw = InvokeWebPrereqStep 'ops/ro-stack/krm-test-player-browser.mjs' @('--origin','https://play.g8land.com',
+  '--production-root',$prod,'--identity',$identity.identity.path,'--identity-sha256',$identity.identity.sha256,
+  '--scenario',$scenario,'--scenario-sha256',(GetWebPrereqHash $scenario),'--char-id',[string]$TestCharId,
+  '--output',$browserDir,'--sample-ms','10000','--execute','true')
+$acceptanceFile = Join-Path $OutputRoot 'live-acceptance.json'
+$liveArgs = @('--production-root',$prod,'--identity',$identity.identity.path,'--identity-sha256',$identity.identity.sha256,
+  '--manifest',$prepared.manifest.path,'--manifest-sha256',$prepared.manifest.sha256,
+  '--functional',$raw.functional.path,'--functional-sha256',$raw.functional.sha256,
+  '--browser',$raw.browser.path,'--browser-sha256',$raw.browser.sha256,'--report',$raw.report.path,'--report-sha256',$raw.report.sha256,
+  '--scenario',$scenario,'--scenario-sha256',(GetWebPrereqHash $scenario),'--output',$acceptanceFile)
+if ($FormatterLiveEvidence) { $liveArgs += @('--formatter-evidence',$FormatterLiveEvidence,'--formatter-evidence-sha256',(GetWebPrereqHash $FormatterLiveEvidence)) }
+$acceptance = InvokeWebPrereqStep 'ops/ro-stack/krm-web-live-acceptance.mjs' $liveArgs
+$acceptArgs = @('--acceptance',$acceptance.acceptance.path,'--acceptance-sha256',$acceptance.acceptance.sha256)
+InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-acceptance') + $deploy + $leased + $acceptArgs)
+InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-finalize','--execute','true') + $deploy + $leased + $acceptArgs)
+```
+
+任何前置失敗停止。發布狀態不明時先讀回 authority ref，保留原 lease、journal、receipt；main 或 parent 改變時重新審查／產生 bytes 與 digest，不能替換計畫 SHA 重送。正式 Browser 缺陷保留 FAIL，不預填、接管或自動回滾。
+
+## 驗證及 review
+
+主線回歸 npm 133/133 通過。KRM 初跑 312 項：311 pass／0 fail／1 既有 skip，8487.8851ms。新增 70 項包括普通 Git 競爭拒絕、TEST_PLAYER 身分、live binding、scenario assertions、量測缺值及真實隔離 Chrome。最終 KRM 313 項：312 pass／0 fail／1 既有 skip，8743.7174ms。
+
+PR #29 generator 原始 blob SHA256 `E2A664724DE5861B9754C56D7DCEBE921E814606976F492095C520856B672B8B`，與本 runner raw schemas 完成隔離 CDP fixture round trip，3816ms，`KRM_ACCEPTANCE_GENERATED`。這項結果只證明格式相容，不計入 Production 或正式 TEST_PLAYER PASS。正式 Browser、authority publication 與部署仍為 NOT_RUN。
+
+| Finding | 處置 | 依據 |
+| --- | --- | --- |
+| PR #29 parser 拒絕 live session writes | FIX_MINIMAL | 另加 live converter，保留真實寫入旗標、原 consumer 及 formatter checks |
+| 缺項／null metrics 或 raw pass 旗標造成假綠 | FIX_MINIMAL | scenario assertions、完整 paired viewport、即時 DB／journal binding 及 screenshot hashes 強制驗證 |
+| 兩 viewport cleanup 後者覆蓋前者 | FIX_MINIMAL | 聚合兩份 cleanup，任何 browser／listener／profile 未清除皆 FAIL |
+| 既有 lint 的 9 個錯誤 | NO_FIX | tests/local-ingest-exclusion.test.ts 5 個 any，tests/ops/native-combat-log.test.ts 4 個 null；本 PR 與 origin/main 的 app/game/tests bytes 相同 |
+
+容量 preflight PASS：新 worktree、既有鎖定依賴與 bounded evidence 合計預估上限 2 GiB，未建立 runtime、封存或完整歷史副本。來源、單元／隔離 Browser、部署及正式玩家證據分層回報。
