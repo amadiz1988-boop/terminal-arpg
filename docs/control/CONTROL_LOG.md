@@ -1,3 +1,10 @@
+## 2026-10-13 19:59:40 +08:00 | VIOLATION + REF + BACKUP | G8L-180 / G8L-171 / G8L-164
+
+VIOLATION: terminal-arpg PR #44 (G8L-180 AGENTS.md, merge 3f23382c) was merged to main while the HP60 production v2-finalize was running (finalize try1 19:15:34-19:15:40, try2 19:16:18-19:46:35 +08:00). No exception was registered. It caused finalize try1 to stop with V2_EXECUTOR_EXACT_SHA_MISMATCH, which was recovered without mutation. RULE: no merges to main while any production finalize is running. Note: PR #43 (f5f2ce37, merged 18:49) was a logged exception and happened before finalize started.
+REF RENAME (decision b): pushed refs/heads/chore/G8L-171-web-6b189292-ref = 6b18929200250339f9e32c60787006377b5fc0cb (normal push, hooks ran). Deleting the old release/web-6b189292 is DEFERRED until gb-w171b finishes, because that run is building the Web release inputs against the published ref right now. After that, the release inputs are rebuilt or verified against the new name.
+BACKUP (decision f): the untracked file C:\Users\Administrator\.codex\worktrees\deploy-6b189292\docs\control\CONTROL_LOG.md (754 bytes) is copied to %TEMP%\g8l164-deploy-6b189292-untracked-backup\CONTROL_LOG.md. Both have sha256 B7C81C52350F2B9CECD8A21FB60550E3333E3260136E4E384CC0F0B63CA10D76. The original is NOT deleted and is handled under G8L-164.
+CORRECTION: gb-w171b's first launch at 19:56:17 exited immediately without output (cmd redirect quoting). It was relaunched at 19:56:45 +08:00 (PID 39300), with the same model, effort, scope and hidden launch.
+
 ## 2026-10-13 19:56:17 +08:00 | MERGE DONE + CARD + START | PR #45 / G8L-169 Done / gb-w171b
 
 MERGE DONE: PR #45 merged into main as 0813dcd8. G8L-169 set to Done (user decision 19:49 (1): HP60 live passed). Web 6b189292 work continues under G8L-171.
