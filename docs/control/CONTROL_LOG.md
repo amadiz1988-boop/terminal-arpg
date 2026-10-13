@@ -1,3 +1,18 @@
+## 2026-10-14T01:27:05.3711900+08:00 | G8L-171 READY_FOR_OPUS / PR56 CI GREEN
+
+Linear = G8L-171
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13639-ad75-7a91-b0cf-037a4b8f510a，PROMPT／launch／session 已核對。
+工作 = PR55 Opus HIGH-RISK item1 最小修復完成：overlay verifier 保留 base／delta／live amendment 的來源 layers，baseline 傳遞已封存來源；繼承列逆序取最後擁有層的 pinned Git／private package，核對 baseline SHA-256；私有增量只按 pinned component manifest/package 使用 immutable base release，無 Production payload fallback。
+分支／已知 SHA = fix/G8L-171-overlay-chain-inherit；紅燈測試 c55a81e99371feaaf1ca608ba88eed78856e2745，修復 222a412b8a90ccb1bbd1540a1047fa70be126802；兩者正常推送成功，遠端 SHA 已核對。START control-log 07c1ef326eff0d7d6a0d404d987d8310cc24bfe5 與 Linear 6497ff0e-91f2-4d69-b512-895696cbda65 同文讀回 PASS。
+PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/56；Refs G8L-171 原文已讀回，open／merged=false，等待 Claude Opus review；未 merge、未推 main、未 force push。
+進行中分支數 = 2；fetch 後未合併 origin/main 且名稱符合指定六類的 origin 分支為 fix/G8L-171-overlay-chain-inherit、test/G8L-184-test-tooling-v1，上限 5；G8L-184 檔案變更 0。
+測試 = main 紅燈 3 expected FAIL；source 29 PASS，相關 58 PASS 加 receipt-to-source 1 PASS，最終完整 KRM 484 PASS／0 FAIL／1 既有 SKIP（45632.3848ms）；structure／syntax／diff／debug registry 與 report digest a6d8d56d474c92e4 PASS。補充 full-manifest 在測試前缺 acorn，NOT_RUN，未新增依賴。
+現實唯讀驗證 = current FINALIZED product PC10_G8L162_HP60_NATIVE_FORWARD_20261012 complete baseline 7535 列；繼承 7492 列（Git690、private6802），本批49列，候選7541列；source_required=0、mismatch=0、state_unchanged=true、production_touched:false、production_payload_used:false，elapsed259428.9873ms；候選7541檔獨立讀回大小與SHA256全數相符，448382756 bytes。現行已封存完整 layer 的 count 為7492；多層subset／live amendment由隔離實際 verifier/Git/source suite 證明。
+CI = GREEN；run 38438370704 https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38438370704 completed／success，所有 steps success；對應 head 222a412b8a90ccb1bbd1540a1047fa70be126802。
+部署／正式驗收 = 未執行 Production prepare/admission、deploy、freeze、DB writes、restart、merge；Player Browser NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS NOT_MEASURED，玩家路徑無改動。
+成品／未推送 = 產品未推送項目0，tracked dirty0。run evidence／候選成品不入版；448382756 bytes 的 readonly-candidate 因自動核准審查以 blocked by policy 拒絕刪除而保留，未重試繞過。既有未追蹤 .githooks 與本機測試 __pycache__ 未納入提交。
+下一步／待決策 = STOP at READY_FOR_OPUS，交中控安排 Claude Opus review；後續正式 prepare/admission、部署及玩家驗收維持未執行，不自動續作。
+本筆日誌／同步 = 尚未提交；提交後正常推送 control-log，再完整同文留言 Linear 並讀回；最終日誌 SHA 與同步結果在當次對話及 STATUS 回報。
 ## 2026-10-14T01:06:58.3319619+08:00 | G8L-171 START / OVERLAY CHAIN INHERIT
 
 Linear = G8L-171
