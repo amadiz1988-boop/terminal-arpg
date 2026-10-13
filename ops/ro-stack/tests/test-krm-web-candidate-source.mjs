@@ -9,6 +9,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {prepareWebCandidateFiles} from '../krm-web-candidate-sources.mjs';
 import {packageDigest} from '../../../scripts/materialize-web-runtime-assets.mjs';
+import {verifyWebOverlayChain} from '../krm-executor-contract.mjs';
 
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const git=(root,...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,
@@ -72,6 +73,44 @@ test('latest owning overlay hash mismatch cannot fall back to an older matching 
     {transaction_id:'bad',web_sha:f.current,files:[row(f.unchanged,Buffer.from('wrong'))]}];
   assert.throws(()=>run(f),{message:'G95_INHERITED_SOURCE_HASH_MISMATCH:'+f.unchanged});
   assert.equal(fs.existsSync(f.c.candidateRoot),false);
+});
+
+test('verified overlay receipts retain source layers through a later subset and live amendment',t=>{
+  const f=fixture(t),middle=Buffer.from('promoted middle\n');
+  put(f.source,f.unchanged,middle);git(f.source,'add','--',f.unchanged);git(f.source,'commit','-q','-m','promoted middle');
+  const middleSha=git(f.source,'rev-parse','HEAD');
+  put(f.source,f.unchanged,'later unpromoted content\n');git(f.source,'add','--',f.unchanged);git(f.source,'commit','-q','-m','later subset');
+  const latest=git(f.source,'rev-parse','HEAD'),amended=Buffer.from('amended app\n');
+  put(f.source,f.appPath,amended);git(f.source,'add','--',f.appPath);git(f.source,'commit','-q','-m','live amendment');
+  const liveSha=git(f.source,'rev-parse','HEAD'),records=new Map(),overlays=[];
+  const seal=(p,v)=>{const bytes=Buffer.from(JSON.stringify(v));records.set(p,bytes);return {path:p,sha256:digest(bytes)};};
+  const baseRelease={...f.b.release,web_sha:f.predecessor,native_sha:'e'.repeat(40)};
+  for(const [i,[sha,r,before]] of [[middleSha,row(f.unchanged,middle),digest(f.inherited)],
+    [latest,row(f.appPath,f.app),digest(Buffer.from('old app\n'))]].entries()){
+    const tx='overlay'+i,dir='.local/ro-stack/krm-transactions/'+tx+'/',dashboard='.local/ro-stack/dashboard/deploy-receipts/manifest-'+String(i).repeat(32)+'/deploy-receipt.json';
+    const final=seal(dir+'final-receipt.json',{schema_version:'web-only-login-final-v1',transaction_id:tx,deploy_id:tx,
+      result:'PROMOTED',predecessor:i?'overlay0':'base',web_changed:true,native_changed:false,native_restart:false,
+      assets_changed:false,sql_changed:false,config_changed:false,web_git_sha:sha,native_git_sha:baseRelease.native_sha,
+      asset_git_sha:baseRelease.asset_sha,fencing_generation:i+1,health:'PASS',openkore_runtime_count:0,
+      live_acceptance_results:{pass:true},lease_id:tx,dashboard_deploy_receipt:dashboard,owner_task_id:'fixture',files:[r]});
+    overlays.push({transaction_id:tx,final_receipt:final,closed:seal(dir+'closed.json',{transaction_id:tx,status:'CLOSED'}),
+      lease_released:seal(dir+'lease-released.json',{transaction_id:tx,lease_id:tx,final_receipt_sha256:final.sha256}),
+      dashboard_receipt:seal(dashboard,{result:'CANDIDATE_ACTIVE',final_state:'CANDIDATE_ACTIVE',mode:'DEPLOY',test_mode:false,
+        candidate_commit:sha,web_git_sha:sha,native_git_sha:baseRelease.native_sha,rollback_performed:false,
+        native_pids_before:[],native_pids_after:[],owner_task_id:'fixture',files_changed:[r.path],
+        files:[{path:r.path,candidate_sha256:r.sha256,production_preimage_sha256:before}]})});
+  }
+  const specs=overlays.map(o=>({transaction_id:o.transaction_id,final_receipt_sha256:o.final_receipt.sha256}));
+  specs[1].live_amendment={schema_version:'krm-web-overlay-live-amendment-v1',overlay_transaction_id:'overlay1',
+    live_canonical_sha:liveSha,files:[{path:f.appPath,receipt_sha256:digest(f.app),sha256:digest(amended),source_lf_sha256:digest(amended)}],removed:[],untracked_removed:[]};
+  const chain=verifyWebOverlayChain({spec:{web_overlays:specs},overlays,
+    load:ref=>{const bytes=records.get(ref.path);assert.equal(digest(bytes),ref.sha256);return JSON.parse(bytes);},
+    base:'base',baseRelease,baseFence:0,baseFiles:f.b.baseline.filter(r=>r.source_class==='GIT_SOURCE')});
+  assert.deepEqual(chain.source_layers.map(l=>l.transaction_id),['base','overlay0','overlay1','overlay1@live']);
+  f.b.baseline=chain.files;f.b.source_layers=chain.source_layers;f.b.product=chain.last;
+  f.c.profile.paths=[];f.c.profile.added=[];run(f);
+  assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.unchanged)),middle);
+  assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.appPath)),amended);
 });
 
 test('normal complete prepare includes unchanged predecessor files, private assets, changed and added files',t=>{
@@ -147,6 +186,38 @@ test('private Git package reads exact pinned objects, not its changed working tr
   f.b.release.asset_sha=git(priv,'rev-parse','HEAD');f.c.privateRoot=priv;
   put(priv,names[2],Buffer.from([0,1,2,254]));git(priv,'add','--',names[2]);git(priv,'commit','-q','-m','later asset');
   run(f);assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.assetPath)),f.asset);
+});
+
+test('private multi-layer inheritance selects the owning layer package and exact asset commit',t=>{
+  const f=fixture(t),priv=path.join(f.temp,'private-chain');fs.mkdirSync(priv);git(priv,'init','-q');git(priv,'config','core.autocrlf','false');
+  const names=['krm/v1/manifest/manifest.json','krm/v1/asset-package.json','krm/v1/assets/'+f.assetPath];
+  put(priv,names[0],f.manifest);put(priv,names[1],f.pkg);put(priv,names[2],f.asset);
+  git(priv,'add','--',...names);git(priv,'commit','-q','-m','base asset');const baseSha=git(priv,'rev-parse','HEAD');
+  const newer=Buffer.from([0,1,2,254]),m=Buffer.from(JSON.stringify({assets:[{relative_path:f.assetPath,size:newer.length,sha256:digest(newer)}]}));
+  const pkg=Buffer.from(JSON.stringify({manifest_sha256:digest(m)}));
+  put(priv,names[0],m);put(priv,names[1],pkg);put(priv,names[2],newer);
+  git(priv,'add','--',...names);git(priv,'commit','-q','-m','unpromoted asset content');
+  f.c.privateRoot=priv;f.c.profile.paths=[];f.c.profile.added=[];f.b.baseline=[f.b.baseline[2]];
+  f.b.source_layers=[{transaction_id:'asset-owner',asset_sha:baseSha,asset_identity:f.b.asset_identity,files:f.b.baseline},
+    {transaction_id:'later-subset',asset_sha:git(priv,'rev-parse','HEAD'),files:[],
+      asset_identity:{asset_manifest_sha256:digest(m),asset_package_sha256:digest(pkg)}}];
+  run(f);assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.assetPath)),f.asset);
+});
+
+for(const failure of ['none','manifest','payload','production-root'])test('incremental Git package resolves pinned immutable base: '+failure,t=>{
+  const f=fixture(t),priv=path.join(f.temp,'incremental');fs.mkdirSync(priv);git(priv,'init','-q');git(priv,'config','core.autocrlf','false');
+  const pkg=Buffer.from(JSON.stringify({manifest_sha256:digest(f.manifest),components:{existing_runtime_release:{
+    manifest_sha256:digest(f.manifest),package_sha256:digest(f.pkg)}}}));
+  put(priv,'krm/v1/manifest/manifest.json',f.manifest);put(priv,'krm/v1/asset-package.json',pkg);
+  git(priv,'add','--','krm/v1/manifest/manifest.json','krm/v1/asset-package.json');git(priv,'commit','-q','-m','incremental metadata');
+  f.b.release.asset_sha=git(priv,'rev-parse','HEAD');f.b.asset_identity.asset_package_sha256=digest(pkg);
+  f.b.private_base_root=f.priv;f.c.privateRoot=priv;f.b.baseline=[f.b.baseline[2]];f.c.profile.paths=[];f.c.profile.added=[];
+  if(failure==='manifest')put(f.priv,'manifest.json','{}');
+  if(failure==='payload')put(f.priv,'assets/'+f.assetPath,Buffer.from([0,1,2,254]));
+  if(failure==='production-root')f.b.private_base_root=f.root;
+  if(failure==='none'){run(f);assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.assetPath)),f.asset);}
+  else assert.throws(()=>run(f),failure==='manifest'?/G95_PRIVATE_MANIFEST_HASH_MISMATCH/:
+    failure==='payload'?/G95_INHERITED_SOURCE_HASH_MISMATCH/:/G95_CANDIDATE_SOURCE_IN_PRODUCTION/);
 });
 
 test('private addition payload keeps inherited hash validation',t=>{

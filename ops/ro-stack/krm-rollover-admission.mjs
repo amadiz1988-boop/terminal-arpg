@@ -547,6 +547,8 @@ export function readFinalizedWebProduct(root,p,closureOptions={}) {
     web_overlays:[{transaction_id:p.deploy_id,final_receipt_sha256:finalRef.sha256}]},overlays:[refs],
     load:r=>verifyReference(root,r),base:b.product.transaction_id,baseRelease:b.release,
     baseFence:b.product.fence,baseFiles:b.baseline,closureOptions});
+  if(b.source_layers)chain.source_layers.splice(0,1,...b.source_layers);
+  else Object.assign(chain.source_layers[0],{asset_identity:b.asset_identity,private_base_root:b.private_base_root});
   // Earlier deletions remain absent unless this exact release re-added them.
   const present=new Set(chain.files.map(r=>r.path)),absent=new Map(chain.absent.map(r=>[r.path,r]));
   for(const r of b.absent||[])if(!present.has(r.path))absent.set(r.path,{path:r.path,sha256:null});
