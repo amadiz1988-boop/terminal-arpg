@@ -11,6 +11,7 @@ import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTre
 import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,fixedExecutorIdentity,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
 import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
 import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
+import {readFinalizedWebProduct} from '../krm-rollover-admission.mjs';
 import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
   webRuntimeReleasePaths,POC_RELEASE_ALLOWLIST,WEB_RUNTIME_IMPORT_PATHS,RUNTIME_REQUIRED_TOOLING,isWebToolingPath,
   cachedReader} from '../web-runtime-source-policy.mjs';
@@ -112,6 +113,56 @@ test('release derivation passes the real release, cutover and WEB_ONLY scope val
   const proposal=authorityProposal(d,{path:'C:/x/release.json',sha256:H('0')});
   assert.deepEqual(proposal.release_admissions_entry[TX],{status:'ACTIVE',owner_task_id:OWNER,manifest_digest:d.digest,product_version:TX});
   assert.equal(proposal.published,false);assert.equal(proposal.executor_requirement.tooling_ref,'refs/heads/codex/canonical-deployment-tooling-v2');
+});
+
+for(const pin of ['live','web','release'])test('legacy sealed Web admission preserves predecessor source pin: '+pin,t=>{
+  const {prod:root,release:d,predecessor:p,src}=derive(t),tx='.local/ro-stack/krm-transactions/'+TX+'/',
+    seal=(rel,v)=>{const file=put(root,rel,json(v));return {path:rel,sha256:hash(file)};},
+    identity={asset_release:'fixture-tag',asset_manifest_sha256:H('a'),asset_package_sha256:H('b')},
+    baseRelease={web_sha:p.releaseData.sources.web.sha,native_sha:NATIVE,asset_sha:ASSET},
+    baseline={product:{transaction_id:PRED,fence:41,final_receipt:{sha256:p.product.receipt_sha256},
+      ...(pin==='release'?{}:{web_sha:WEB}),...(pin==='live'?{live_canonical_sha:src.sha}:{})},current_fence:41,
+      release:baseRelease,baseline:p.files,native:[],config:[],sql:[],asset_identity:identity},
+    governance={owner_task_id:OWNER,transaction_id:TX,product_predecessor:PRED,product_fence:41,current_fence:41,
+      native_changed:false,native_restart:false,sql_changed:false,config_changed:false,assets_changed:false,native_sha:NATIVE,asset_sha:ASSET},
+    files=d.inventory.map(r=>({...r,production_preimage:p.files.some(x=>x.path===r.path)?'PRESENT':'ABSENT',
+      production_preimage_sha256:p.files.find(x=>x.path===r.path)?.sha256??null})),
+    changed=files.filter(r=>d.changes.some(c=>c.path===r.path)),removed=d.changes.filter(r=>r.operation==='DELETE'),
+    manifest=seal(tx+'manifest.json',{release_data:d,candidate_commit:src.sha,web_git_sha:src.sha,
+      canonical_branch:d.sources.web.ref.slice(11),files,removed_files:removed,web_only_governance:governance,
+      manifest_digest:d.digest,...identity}),
+    admission=seal(tx+'admission.json',{schema_version:'krm-v2-admission-v1',eligible:true,test_mode:true,
+      transaction_id:TX,owner_task_id:OWNER,manifest_digest:d.digest,manifest,baseline,
+      source:{source:{sha:src.sha},tooling:{sha:EXEC.sha}}}),
+    dashboardPath='.local/ro-stack/dashboard/deploy-receipts/manifest-'+H('1').slice(0,32)+'/deploy-receipt.json',
+    dashboard=seal(dashboardPath,{result:'CANDIDATE_ACTIVE',final_state:'CANDIDATE_ACTIVE',mode:'DEPLOY',test_mode:true,
+      candidate_commit:src.sha,web_git_sha:src.sha,native_git_sha:NATIVE,rollback_performed:false,
+      native_pids_before:[],native_pids_after:[],owner_task_id:OWNER,files_changed:d.changes.map(r=>r.path),
+      files:d.changes.map(c=>({path:c.path,candidate_sha256:c.after_sha256,
+        production_preimage_sha256:c.before_sha256??'ABSENT'}))}),
+    receiptIdentity={EXECUTOR_SCHEMA:d.executor.schema_version,EXECUTOR_SHA:EXEC.sha,MANIFEST_SCHEMA:d.schema_version,MANIFEST_DIGEST:d.digest},
+    final={schema_version:'web-only-v2-final-v1',transaction_id:TX,deploy_id:TX,owner_task_id:OWNER,result:'PROMOTED',
+      admission,complete_manifest:manifest,predecessor:PRED,product_fence:41,previous_control_fence:41,fencing_generation:42,
+      web_git_sha:src.sha,native_git_sha:NATIVE,asset_git_sha:ASSET,lease_id:'fixture-lease',
+      web_changed:true,native_changed:false,native_restart:false,assets_changed:false,sql_changed:false,config_changed:false,
+      health:'PASS',openkore_runtime_count:0,live_acceptance_results:{pass:true},files:changed,removed_files:removed,
+      consumed_failed_evidence:[],consumed_failed_fence:null,dashboard_deploy_receipt:dashboardPath,dashboard_deploy_receipt_sha256:dashboard.sha256,
+      executor_schema:d.executor.schema_version,executor_sha:EXEC.sha,release_manifest_schema:d.schema_version,
+      release_manifest_digest:d.digest,product_version:TX,receipt_identity:receiptIdentity},
+    finalRef=seal(tx+'final-receipt.json',final),
+    lease={lease_id:final.lease_id,transaction_id:TX,owner_task_id:OWNER,fencing_generation:42,status:'ACTIVE',
+      promotion_mode:'KRM_DECLARATIVE_WEB_V2',web_deploy_git_sha:src.sha,native_deploy_git_sha:NATIVE,
+      admission_manifest_sha256:manifest.sha256,manifest_digest:d.digest,receipt_identity:receiptIdentity,
+      ...Object.fromEntries(['executor_schema','executor_sha','release_manifest_schema','release_manifest_digest','product_version'].map(k=>[k,final[k]]))};
+  seal(tx+'journal.json',{schema_version:'krm-release-data-v2',status:'FINALIZED',revision:3,transaction_id:TX,
+    owner_task_id:OWNER,final_receipt:finalRef,lease,stages:{web:dashboard}});
+  seal(tx+'web-only-plan.json',{schema_version:'krm-v2-plan-v1',transaction_id:TX,owner_task_id:OWNER,lease,
+    admission:{...admission,path:path.join(root,admission.path)},manifest:{...manifest,path:path.join(root,manifest.path)}});
+  seal(tx+'closed.json',{transaction_id:TX,status:'CLOSED',final_receipt_sha256:finalRef.sha256});
+  seal(tx+'lease-released.json',{transaction_id:TX,lease_id:lease.lease_id,final_receipt_sha256:finalRef.sha256,fencing_generation:42,result:'RELEASED'});
+  const result=readFinalizedWebProduct(root,{deploy_id:TX,receipt_sha256:finalRef.sha256,fence:42,native_sha:NATIVE,asset_sha:ASSET},{testMode:true});
+  assert.equal(result.chain.source_layers[0].web_sha,pin==='live'?src.sha:pin==='web'?WEB:baseRelease.web_sha);
+  assert.deepEqual(result.chain.source_layers[0].asset_identity,identity);
 });
 
 test('release ships every module a shipped runtime module statically imports',t=>{

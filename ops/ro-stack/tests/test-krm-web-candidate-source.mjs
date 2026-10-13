@@ -75,7 +75,7 @@ test('latest owning overlay hash mismatch cannot fall back to an older matching 
   assert.equal(fs.existsSync(f.c.candidateRoot),false);
 });
 
-test('verified overlay receipts retain source layers through a later subset and live amendment',t=>{
+for(const legacy of [false,true])test('verified overlay receipts retain source layers through a later subset and live amendment; legacy='+legacy,t=>{
   const f=fixture(t),middle=Buffer.from('promoted middle\n');
   put(f.source,f.unchanged,middle);git(f.source,'add','--',f.unchanged);git(f.source,'commit','-q','-m','promoted middle');
   const middleSha=git(f.source,'rev-parse','HEAD');
@@ -92,7 +92,8 @@ test('verified overlay receipts retain source layers through a later subset and 
       result:'PROMOTED',predecessor:i?'overlay0':'base',web_changed:true,native_changed:false,native_restart:false,
       assets_changed:false,sql_changed:false,config_changed:false,web_git_sha:sha,native_git_sha:baseRelease.native_sha,
       asset_git_sha:baseRelease.asset_sha,fencing_generation:i+1,health:'PASS',openkore_runtime_count:0,
-      live_acceptance_results:{pass:true},lease_id:tx,dashboard_deploy_receipt:dashboard,owner_task_id:'fixture',files:[r]});
+      live_acceptance_results:{pass:true},lease_id:tx,dashboard_deploy_receipt:dashboard,owner_task_id:'fixture',
+      files:[legacy?{path:r.path,sha256:r.sha256}:r]});
     overlays.push({transaction_id:tx,final_receipt:final,closed:seal(dir+'closed.json',{transaction_id:tx,status:'CLOSED'}),
       lease_released:seal(dir+'lease-released.json',{transaction_id:tx,lease_id:tx,final_receipt_sha256:final.sha256}),
       dashboard_receipt:seal(dashboard,{result:'CANDIDATE_ACTIVE',final_state:'CANDIDATE_ACTIVE',mode:'DEPLOY',test_mode:false,

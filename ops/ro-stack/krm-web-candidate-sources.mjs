@@ -97,7 +97,7 @@ export function prepareWebCandidateFiles(c,b,privateAssets=null){
     if(!changed){
       if(!layer)missing(old.path);
       const pin=layer.rows.get(old.path);
-      check(pin.source_class===old.source_class&&sameHash(pin.sha256,old.sha256),'G95_INHERITED_SOURCE_HASH_MISMATCH:'+old.path);
+      check((pin.source_class??old.source_class)===old.source_class&&sameHash(pin.sha256,old.sha256),'G95_INHERITED_SOURCE_HASH_MISMATCH:'+old.path);
     }
     let bytes;
     if(privateAssets?.payload.has(old.path))bytes=privateAssets.payload.get(old.path);

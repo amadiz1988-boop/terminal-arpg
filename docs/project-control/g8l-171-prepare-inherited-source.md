@@ -1,3 +1,40 @@
+# G8L-171 PR56 delta 修正（2026-10-14）
+
+model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session `01a13654-a84c-7e43-8ea1-27f60ffa606f` 已核對。
+Refs G8L-171；分支 `fix/G8L-171-overlay-chain-inherit`；delta 基準 `222a412b8a90ccb1bbd1540a1047fa70be126802`，HEAD／origin／PR56 三者已核對。
+來源：[PR56 審查留言](https://github.com/amadiz1988-boop/terminal-arpg/pull/56#issuecomment-6151402141)，本輪只處理指定兩項修正。
+
+LAST_GOOD = 已驗證 overlay layers 與 sealed admission 的 product source pin。
+CURRENT = 舊 receipt 的 rows 只有 path／sha256；舊 admission 未封存 source_layers，仍須保留有效 product Git SHA。
+FIRST_BROKEN_TRANSITION = 舊 layer 列轉 candidate bytes 誤報 MISMATCH；sealed Web product baseline 重建時選到 bundle 原始 SHA。
+ROOT_CAUSE = source_class 缺值被當作 class 不符；未封存 layers 的分支沒有覆寫 baseRelease.web_sha。
+MINIMAL_FIX = layer row source_class 缺值時沿用 baseline class，保留 hash 比對；legacy sealed admission 的 base layer 使用 live_canonical_sha ?? product.web_sha ?? release.web_sha。
+FILES_CHANGED = krm-web-candidate-sources.mjs、krm-rollover-admission.mjs、test-krm-web-candidate-source.mjs、test-krm-web-only-inputs.mjs、本報告；G8L-184 檔案交集0。
+TESTS = 修正前3個預期 FAIL／2個對照 PASS；相關 suites 63 PASS／0 FAIL；完整 KRM 488 PASS／0 FAIL／1既有 SKIP，46097.9245ms；structure、syntax、diff、offline matrix、debug registry（42 tools／26 gaps）PASS。
+測試命令 = node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs ops/ro-stack/tests/test-krm-web-candidate-stage.mjs ops/ro-stack/tests/test-krm-web-only-inputs.mjs；完整 KRM 用 node --test --test-reporter=tap 執行全部29個 test-krm*.mjs。
+測試層級 = SOURCE／COMPONENT／INTEGRATION；重用 temporary Git／receipt fixture，sealed admission 三個優先序案例走實際 hash、manifest、journal、plan、overlay gates；fixture 清理由 t.after 執行，capacity guard PASS，無 Test Acceleration。
+LIVE_ACCEPTANCE = NOT_RUN；正式 prepare、部署與玩家驗收未執行。
+PLAYER_EXPERIENCE = 首頁、API p50/p95、操作反應、long task/FPS NOT_MEASURED；本輪為 candidate source 工具修正。
+GIT_CHECKPOINT = 本輪待正常提交／推送到同一PR；exact head CI 結果在PR留言與CONTROL_LOG同步。
+PRODUCTION_TOUCHED = NO；Production prepare／deploy／freeze／writes、DB writes、restart、merge、push main 均未執行。
+
+| # | PR56 finding | 處置 | 理由 |
+| --- | --- | --- | --- |
+| 1 | 舊 receipt 缺 source_class | FIX_MINIMAL | 真實 verifier／Git materialization 回歸先紅後綠 |
+| 2 | 舊 admission 選到 bundle 原始 SHA | FIX_MINIMAL | 實際 sealed reader 三個來源優先序，live／web 先紅後綠，release 對照通過 |
+| 3 | 多層 privateRoot 來源 | NO_FIX | 超出指定兩項 delta，保留原審查供中控後續判定 |
+| 4 | 其他測試缺口 | NO_FIX | 本輪只補指定 legacy 兩項回歸；其他情境保留原審查 |
+| 5 | 既有逗號運算式 | NO_FIX | 既有程式風格，超出指定修復 |
+| 6 | 非 governed overlay 未更新 size | NO_FIX | 審查記載目前無影響，超出指定修復 |
+
+DEBUG_TOOL_GATE = USED
+DEBUG_TOOL_IDS = g8l171-inherited-candidate-source
+DEBUG_TOOL_COMMAND = node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs ops/ro-stack/tests/test-krm-web-candidate-stage.mjs ops/ro-stack/tests/test-krm-web-only-inputs.mjs
+DEBUG_TOOL_RESULT = PASS
+DEBUG_TOOL_EVIDENCE = gb-gacha7-run/regression-red.txt、related-pass.txt、full-krm-stdout.txt、registry-check.json、fixture-capacity-result.json。
+DEBUG_TOOL_CHECK = PASS sha256:658d83e6415efd0b
+READY / DONE = SOURCE_READY；等待同一PR的新HEAD CI GREEN與delta review，完成日誌／Linear同步後停止。
+
 # G8L-171 多層 overlay 繼承來源修復（2026-10-14）
 
 model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session `01a13639-ad75-7a91-b0cf-037a4b8f510a`，已核對 UTF-8 session 與 gb-gacha6-run/launch.ps1。派工來源為同 run 的 PROMPT.md。
