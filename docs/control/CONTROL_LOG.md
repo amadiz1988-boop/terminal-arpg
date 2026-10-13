@@ -1,3 +1,8 @@
+## 2026-10-13 20:58:13 +08:00 | DECISION + START | G8L-171 gb-f46b
+
+Technical decision (parent, 20:57 +08:00): option (a). An explicit exact-file allowlist under /poc/gacha-v1/ (live.html, app.js, styles.css, plus strictly required assets); the rest of /poc/ stays excluded, including preview-server.mjs and anything with local paths; with a test, in #46. Then #46/#48/#49/#50 clean and CI green, MERGE START and merge one at a time, rebuild the Web candidate, run the full rehearsal, do the approved production deploy (draw/exchange locked), and verify live (non-browser first, browser last).
+START gb-f46b model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:58:13+08:00 hidden.
+
 ## 2026-10-13 20:57:04 +08:00 | CLAUDE DONE x4 + START x4 | G8L-171 / G8L-181
 
 RUN=gb-r49  獨立審查 terminal-arpg PR #49（perf/G8L-181-bundle-verify-cache head 4e7d1bff，base main 80e7caed）
