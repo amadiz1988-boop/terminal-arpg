@@ -1,3 +1,88 @@
+## 2026-10-13 20:05:22 +08:00 | CLAUDE DONE sync + START | G8L-178 gb-g40 / gb-r40
+
+gb-g40 完成報告（2026-10-13 20:04 台灣時間）
+執行者：Claude Code，Opus 5.5 medium
+
+== PR #40 是什麼 ==
+分支 docs/G8L-178-pc10-handoff，原本只有 1 個 commit：91ce771c「G8L-178: PC10 handoff report」（2026-10-13 14:49 +0800），基底是 e45ee02f（PR #38 的 merge）。
+只新增一個檔案 docs/control/HANDOFF_PC10.md（207 行）。這是 PC10 交給 Grok Bot 的唯讀交接報告，記錄 14:12 至 14:22 查核的工具、部署流程、正式機 HP60 交易快照（APPLIED rev12 fence41，lease ACTIVE，drift OPEN）、未完成卡片與中控慣例。
+PR 內文我看不到，以上是從 commit 和文件內容推得的。
+
+== 過時內容修正（修改前 → 修改後） ==
+1. 第 3 行，提交狀態
+   前：「此為本機草稿，未 commit／push；原訊息多處變成問號，文件提交要求仍待文字澄清。」
+   後：「本文件於 14:49 提交為 91ce771c 並以 PR #40 送審。」另外新增「快照後的 main 變更」段落，列出 #39 14:36、#42 18:10、#43 18:49、#44 19:14、#45 19:55 合併，並說明正式機欄位沒有重讀。
+2. 1.1 表，W 列
+   前：「HEAD e45ee02f…」
+   後：「查核時 HEAD e45ee02f…；分支基底仍為此 SHA，不含快照後的 main 工具修正」
+3. 1.1 表，Web GitHub 列，main SHA 過時
+   前：「origin/main 已核對為 e45ee02fd048…，PR #38 已合併」
+   後：「查核時為 e45ee02f（#38）；20:01 核對為 0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6（#45）。執行工具一律用最新 main」
+4. 1.2 與 1.4，執行位置
+   前：「從 W 執行…」「從 W 查詢的完整指令」
+   後：「從最新 main checkout 執行…」「從最新 main checkout 查詢（W 的舊 checkout 不含 #42 監控修正）」
+5. 1.3，Cloudflare 阻擋（已被 #39 取代）
+   前：「尚未解決的正式驗收阻擋… 使用者已選擇保留 strict CSP，關閉 RUM 自動注入… 其他 worker 的 allowlist 提議尚未取代該人類決策」
+   後：記錄使用者 2026-10-13 改為保留 Cloudflare Web Analytics；PR #39 讓 console gate 只忽略 static.cloudflareinsights.com、challenges.cloudflare.com 和本站 /cdn-cgi/ 的錯誤，並以 CLOUDFLARE_ORIGIN_USER_DECISION_20261013 留證、由下游重驗。新增 #45 的 HP60 Browser 情境計畫路徑（target_web_sha 74290a56）。
+6. 1.4，deployment-monitor 限制（已被 #42 修正）
+   前：「本次實測限制… 它期待 transaction-root manifest… 修正／相容性判斷由中控另排 scope」
+   後：「14:22 實測限制（快照後已由 PR #42 修正 read model）」，說明現在改讀 bundle/bundle.json 綁定的 manifest，並辨識 Native finalize 終結序列；修正後尚未對正式機重跑。
+7. 2.1，部署鏈少了 #44／#42 的步驟
+   前：接續鏈從「GitHub source／exact ref…」開始
+   後：開頭加上「非 Production rehearsal 全綠 →」；新增 #44 規則（正式部署前先跑預演到全綠，部署期間凍結 main）和 #42 的入口：krm-rehearsal.mjs（19 個 stage，exit 0=PASS、2=其他）、v2-preflight --collect-all true、CI workflow、精簡輸出（KRM_OUTPUT_DIR、--verbose/--full、KRM_VERBOSE）、tooling-only 延續、MAIN_EXACT_PIN 只需是已發布祖先。
+8. 2.3，krm-timing 行為
+   前：「輸出 stderr KRM_TIMING_SUMMARY、step 與 UNMEASURED_GAP；… 預設在 process cwd…」
+   後：預設只印一行 KRM_TIMING 摘要和 KRM_TIMING_FILE；完整表只在 --verbose/--full 或寫檔失敗時印出；目標指向 Production 時改寫 tmpdir/krm-timings；新增 apply 的 markPhase 分段計時。
+9. 2.3，檔名錯誤
+   前：docs/control/G8L154_REVIEW_FOLLOWUP.md（這個檔不存在）
+   後：docs/control/G8L-154_REVIEW_FOLLOWUP.md（main 上存在）
+10. 3.1 表，G8L-178 列
+    前：「本份 PC10 唯讀交接草稿；commit／push 要求仍待原訊息澄清」
+    後：「已提交為 PR #40（分支 docs/G8L-178-pc10-handoff），待中控審查合併」
+11. 3.1，merge freeze
+    前：「merge freeze 持續，PR #38 是唯一已授例外；本交接未更動」
+    後：「PR #38 是當時唯一已授例外。快照後又合併 #39、#42、#43、#44、#45；freeze 目前範圍以 CONTROL_LOG 最新紀錄為準，本交接未核對」
+12. 3.3，Cloudflare write denial
+    前：「…不能以取消程式碼審查推定已解決」
+    後：「…console gate 阻擋改由 PR #39 依使用者決策處理，未經由 Cloudflare 寫入」
+13. 4.1，AI 分工（已被 #44 取代）
+    前：「Grok Bot 負責中控技術決策，Codex 實作」
+    後：判斷與審查用 Opus 5.5 medium（先用 Cursor CLI，額度用完改 Claude Code CLI），粗工用 Codex gpt-6.1-sol，Opus 上限 medium；另列 #44 新規則：禁止 wip/ 分支、合併前先完成 MERGE START 同步、不用本機 git 憑證或 token 直接呼叫 GitHub API、不終止非本次 run 啟動的程序或 git、CLI 隱藏視窗、時間用台灣時間。
+14. 4.2 第 2 步（已被 #39 取代）
+    前：「維持 strict CSP 與人類已選 RUM 處置，先協調合法 write 權限…」
+    後：「依 PR #39 使用者決策處理… 使用 PR #45 的 HP60 情境計畫，先以最新 main 跑非 Production rehearsal 全綠」
+15. 4.3 證據入口
+    前：工具整合 PR 只列 #3、#38
+    後：加上 #39、#42、#45
+
+其他 SHA 都已和 Git 核對，正確，沒有改：ecebfe32、a9f45a0d、a05b1476、56ba8214、74290a56、6b189292、b634297d。
+文件沒有提到被禁止的任務編號，新增內容也沒有。
+沒有改的部分：所有正式機與 Linear 狀態欄位（標明是 14:22 快照，我沒有權限也沒有重讀）；3.2 的「PR #2 尚未合併」我無法核對，保留原文。不過已確認 docs/debugging/debug-tooling-policy.md 和 scripts/check-debug-tool-evidence.mjs 在 main 上仍然不存在。
+
+== 分支與 SHA ==
+PR #40 head：33d447615e0cb0d04c273fa2e7cf8a489a820466（2026-10-13 20:03:37 +0800）
+commit 訊息：「G8L-178: 交接報告依 #39、#42、#43、#44、#45 合併更新過時內容」
+推送：91ce771c..33d44761 推到 origin/docs/G8L-178-pc10-handoff，一般 push，ls-remote 已確認遠端為 33d44761。
+沒有 force push、rebase，也沒有跳過 hook。
+和 origin/main 0813dcd8 沒有衝突（git merge-tree 已檢查），所以沒有合併 main。
+注意：g8l178-handoff worktree 裡的本機分支 docs/G8L-178-pc10-handoff 還停在 91ce771c。我沒有動它，因為那不是我建立的；那裡要先 git pull 才能繼續工作。
+
+== 測試 ==
+- node scripts/check-structure-budget.mjs：PASS（agentsLines=400，violations=0）；pre-commit hook 的 staged 模式也 PASS
+- git diff --check：沒有問題
+- 用 main 的 classifyToolingDiff 檢查 ['docs/control/HANDOFF_PC10.md']：{"tooling_only":true,"rejected":[]}
+- node --test ops/ro-stack/tests/test-krm-tooling-continuation.mjs（main 工具，在 hp60-deploy worktree 執行）：24/24 PASS
+- 只改文件，沒有跑完整 KRM 測試或 vitest；沒有任何測試讀取這個文件。
+
+== 其他 ==
+沒有存取正式機、沒有呼叫 GitHub API、沒有在 GitHub 上合併或關閉任何東西。
+沒有寫 CONTROL_LOG 或 Linear 留言（task 沒要求，由 control 負責）。
+建議的 PR 內文：%TEMP%\gb-g40-pr-body.md
+用完的 worktree C:\Users\Administrator\.codex\worktrees\gb-g40 已移除（見下一行）。
+Worktree 已移除：git worktree remove --force（唯一未追蹤的是 checkout 時 Git LFS 自動產生在本 worktree 的 .githooks/post-checkout、post-commit、post-merge、pre-push）。其他 worktree 和檔案都沒有動。
+
+START gb-r40 (independent review of PR #40 at head 33d44761) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:05:22+08:00 hidden. The merge comes after CLEAN and CI, and only after gb-w171b finishes.
+
 ## 2026-10-13 20:03:52 +08:00 | ACTION DONE + CLAUDE DONE sync | #41 closed / gb-rr2c
 
 ACTION DONE (decision g): posted the superseded comment on PR #41 (issuecomment-6145107765) and closed #41 without merging at 20:03:28 +08:00. Deleted origin/wip/G8L-169-d1b (8eb5b16e) at 20:03 +08:00.
