@@ -17,6 +17,27 @@
   ],
   "tools": [
     {
+      "id": "g106-ammo-entry-source",
+      "status": "READY",
+      "path": "scripts/test-hunt-live-weight-projection.mjs",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "covers": [
+        "Actual Bullet catalog and inventory projection",
+        "Normal item-action server-resolved equip_item identity and revision",
+        "Ordinary etc rejection and stale identity/final status boundaries"
+      ],
+      "command": "node scripts/test-hunt-live-weight-projection.mjs --ammo",
+      "test": "node scripts/test-hunt-live-weight-projection.mjs --ammo",
+      "limits": "Source functions with inventory/state/SQL doubles only;5s timeout and bounded JSON. No service, actual SQL, Native execution, Player/Browser or Production acceptance. PC must semantically append this entry without replacing the shared registry.",
+      "gapIds": [
+        "GAP-G106-AMMO-ENTRY-SOURCE"
+      ]
+    },
+    {
       "id": "g106-cr-supply-config-source",
       "status": "READY",
       "path": "scripts/test-cr-supply-config-test.mjs",
@@ -822,6 +843,22 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G106-AMMO-ENTRY-SOURCE",
+      "status": "CLOSED",
+      "owner": "G106_PRESENTATION_INTEGRATION_20261007",
+      "capability": "Bullet13200 classification -> normal item-action -> server-resolved equip_item identity",
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE"
+      ],
+      "requiredTool": "Extend existing actual-function projection runner with bounded ammo entry mode",
+      "resolutionScope": "SOURCE_REGRESSION_ONLY; PC semantic append required; Native and Browser acceptance separate",
+      "closedBy": [
+        "g106-ammo-entry-source"
+      ]
+    },
     {
       "id": "GAP-G106-CR-SUPPLY-CONFIG-SOURCE",
       "status": "CLOSED",
