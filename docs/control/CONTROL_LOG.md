@@ -1,3 +1,7 @@
+## 2026-10-13 11:47:29 +08:00 | CORRECTION | PR #36 run identity (gb-f6) + rathena merge timing
+
+- PR #36 (head 6b163629) was made by gb-f6: model=claude-opus-5-5 effort=medium (normal speed). START 2026-10-13 11:38:31 +08:00, DONE 11:45:15 +08:00 (Asia/Taipei).
+- rathena PR #3 merged at 11:36:30 +08:00 and PR #2 at 11:36:43 +08:00. That is after the f20 DONE (11:35:59), so not during the freeze. main 953340a8 includes de32cb4 (F5 retry) and c6c60f2d (R5); 4e35fb7e is still an ancestor (Native verifyReleasePin, not main-exact).
 ## 2026-10-13 11:45:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f6
 
 START gb-f6 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T11:38:31+08:00 branch=fix/G8L-169-copy-plan-seal-capacity base=003e7a63 worktree=C:\Users\Administrator\.codex\worktrees\g8l169-copy-plan-capacity
