@@ -1,9 +1,7 @@
 ## 分支、提交與 Linear 規則（最優先，與其他規則衝突時以這裡為準）
-
 ### 主線
 - main 是唯一的主線，所有工作最後都要合併回 main。
 - 整合工作依照 MAINLINE_INTEGRATION_PLAN.md 的批次順序進行，一次只處理一批，驗收通過才進行下一批。
-
 ### Linear 對應
 - 每個任務都要有 Linear 任務（編號格式 G8L-數字）。沒有 Linear 任務就不要開分支，要先請使用者建立任務。
 - 一個 Linear 任務只對應一條分支。
@@ -123,6 +121,7 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 | SYNTHETIC_FIRST_DEBUGGING_GATE_V1 | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
 | DEBUG_TOOLING_MANDATORY_V1 | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
 | 14. Default Workflow | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
+| 測試工具手冊 | [TEST_TOOL_MANUAL.md](docs/testing/TEST_TOOL_MANUAL.md) |
 | 16A. Developer Diagnostics / Admin Browser Separation Policy、測試 Fixture 與開發驗證鐵律 | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
 | DEVELOPMENT_FLOW_EFFICIENCY_POLICY_V1 | [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) |
 | 13C. OPENKORE_CAPABILITY_LAYERING_POLICY_V1 | [agents-reference-gates.md](docs/project-control/agents-reference-gates.md) |
@@ -228,6 +227,7 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 不複製核心。每項服務都收 Zeny，費用未定時維持 `PENDING`／`DISABLED`。費用、物品、容量與結果只由 Native 決定，
 Web 不自動重送。`*.generated.*` 與 index.html 的 `world-tree:*` 區塊不得手改。產生流程不含 allowlist、reload、重啟或部署。
 
+Web bug 先以自動化測試重現，再修正並重播；工具與隔離規則見 [測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)。
 ## Project Control 不變原則
 
 本節固定 Project Control 1／2／3 歸納出的開發方法，避免更換 Project Control 對話後：開發方向遺失、已完成能力被重新實作、派工格式退化、工作線 scope 失控、大量 recursive search、infrastructure／refactor 蓋過玩家功能恢復，或功能恢復而沒有 Git checkpoint。
