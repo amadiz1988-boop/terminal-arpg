@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {parseSourceBrowserArgs,bindSource,sourcePathFor,sourceApplicability,createSourceServer,verifyServed,runSourceBrowser,
-  BROWSERS,PLACEHOLDER_PNG,SOURCE_LAYER} from '../krm-source-browser-runner.mjs';
+  loadGachaMedia,BROWSERS,PLACEHOLDER_PNG,SOURCE_LAYER,GACHA_MODULE,GACHA_RECORD} from '../krm-source-browser-runner.mjs';
 import {deriveBrowserGates} from '../krm-web-only-inputs.mjs';
 import {assertScenario,WEB_CHECKS} from '../krm-player-browser-evidence.mjs';
 import {bytesHash} from '../krm-release-data.mjs';
@@ -96,6 +96,35 @@ test('fixture server: hash-bound blobs, synthetic session, runtime assets never 
   assert.equal(verifyServed(f.repo,source,served),true);
   assert.throws(()=>verifyServed(f.repo,source,[{...served[0],git_blob:'0'.repeat(40)}]),/SERVED_BLOB_DRIFT/);
   assert.throws(()=>verifyServed(f.repo,source,[{...served[0],sha256:'0'.repeat(64)}]),/SERVED_HASH_DRIFT/);
+});
+test('gacha media: candidate SHA module and record serve the staged root read-only, 204 without it',async t=>{
+  const f=fixtureRepo(t),pools=Buffer.from('{"machines":[]}');
+  // Candidate commit carries this checkout's gacha-media.mjs and a one-file record; the stage root sits outside the repository.
+  for(const [p,b] of [[GACHA_MODULE,fs.readFileSync(new URL('../gacha-media.mjs',import.meta.url))],
+    [GACHA_RECORD,JSON.stringify({schema:'world-tree-gacha-private-assets/1',files:[{path:'gods/pools.json',bytes:pools.length,sha256:bytesHash(pools).toLowerCase()}]})]]){
+    fs.mkdirSync(path.dirname(path.join(f.repo,p)),{recursive:true});fs.writeFileSync(path.join(f.repo,p),b);}
+  git(f.repo,'add','.');git(f.repo,'commit','-q','-m','gacha');
+  const sha=git(f.repo,'rev-parse','HEAD'),stage=path.join(f.root,'stage');fs.mkdirSync(path.join(stage,'gods'),{recursive:true});
+  fs.writeFileSync(path.join(stage,'gods/pools.json'),pools);
+  const source=bindSource(f.repo,sha);assert.equal(await loadGachaMedia(f.repo,source,''),null);
+  await assert.rejects(loadGachaMedia(f.repo,source,'C:/ghost-island-production/gacha'),/GACHA_ROOT/);
+  const gacha=await loadGachaMedia(f.repo,source,stage);t.after(()=>gacha.cleanup());
+  assert.deepEqual(gacha.source.map(x=>[x.path,x.git_blob]),[GACHA_MODULE,GACHA_RECORD].map(p=>[p,git(f.repo,'rev-parse',sha+':'+p)]));
+  const fx=createSourceServer(source,gacha),plain=createSourceServer(source);
+  for(const s of [fx,plain])await new Promise(r=>s.server.listen(0,'127.0.0.1',r));
+  t.after(()=>{for(const s of [fx,plain]){s.server.closeAllConnections();s.server.close();}});
+  const at=s=>'http://127.0.0.1:'+s.server.address().port,url='/api/gacha/assets/gods/pools.json';
+  assert.equal((await fetch(at(fx)+url)).status,401);
+  await fetch(at(fx)+'/api/account',{method:'POST',body:'{}'});
+  const ok=await fetch(at(fx)+url);assert.equal(ok.status,200);assert.deepEqual(Buffer.from(await ok.arrayBuffer()),pools);
+  assert.equal((await fetch(at(fx)+url,{method:'HEAD'})).status,200);
+  assert.equal((await fetch(at(fx)+url,{method:'POST'})).status,405);
+  assert.equal((await fetch(at(fx)+'/api/gacha/assets/gods/other.json')).status,404);
+  fs.writeFileSync(path.join(stage,'gods/pools.json'),'{"machines":[1]}');
+  assert.equal((await fetch(at(fx)+url)).status,503);fs.writeFileSync(path.join(stage,'gods/pools.json'),pools);
+  assert.deepEqual(fx.gachaMedia.map(r=>r.method+' '+r.status),['GET 401','GET 200','HEAD 200','POST 405','GET 404','GET 503']);
+  assert.deepEqual(fx.external,[]);
+  assert.equal((await fetch(at(plain)+url)).status,204);assert.deepEqual(plain.external,['204 '+url]);assert.deepEqual(plain.gachaMedia,[]);
 });
 const browser=BROWSERS.find(x=>fs.existsSync(x));
 test('fixture mode headless run is accepted by deriveBrowserGates for its SHA only',{skip:!browser&&'no installed Chrome/Edge'},async t=>{

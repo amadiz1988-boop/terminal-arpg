@@ -4,10 +4,11 @@
 // No login/char/map runtime, no DB, no Production path, no credentials. Writes the step-result shape
 // that krm-web-only-inputs.mjs deriveBrowserGates consumes (source, results, screenshots, cleanup).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {createServer} from 'node:http';
 import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {bytesHash,dataHash} from './krm-release-data.mjs';
 import {freshOutputDirectory,gitSourceTree} from './krm-web-only-inputs.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
@@ -92,12 +93,41 @@ export function syntheticApi(state,method,p){
   // Writes are acknowledged without effect; reads get an empty projection.
   return {ok:true,available:false,online:true,events:[],messages:[],items:[],rows:[],maps:[],preferences:{},cursor:null,fixtureOnly:true};
 }
-export function createSourceServer(source){
-  const state={signedIn:false},cache=new Map(),served=new Map(),external=[],missing=[],api=[];
-  const server=createServer((req,res)=>{
+// Private gacha media: with GACHA_PRIVATE_ASSET_ROOT set to a staged non-production copy, /api/gacha/assets/* is answered by
+// the candidate SHA's own serveGachaMedia and asset record, materialized from that commit into a temporary directory, so every
+// response is size/SHA-256 verified exactly as the Dashboard does. The root is only read. Unset: the route stays 204.
+export const GACHA_MODULE='ops/ro-stack/gacha-media.mjs',GACHA_RECORD='docs/project-control/world-tree-gacha-v1-private-assets.json';
+export async function loadGachaMedia(repo,source,root){
+  if(!root)return null;
+  need(path.isAbsolute(root)&&!path.resolve(root).toLowerCase().split(path.sep).includes('ghost-island-production')&&
+    fs.statSync(root,{throwIfNoEntry:false})?.isDirectory(),'GACHA_ROOT');
+  const files=[GACHA_MODULE,GACHA_RECORD].map(p=>{const r=git(repo,['rev-parse','--verify',source.sha+':'+p]);need(!r.error&&r.status===0,'GACHA_SOURCE:'+p);
+    const bytes=source.tree_reader.read(p);return {path:p,git_blob:r.stdout.trim(),sha256:bytesHash(bytes),bytes};});
+  // The module may import only Node built-ins; anything else would load code from outside the pinned commit.
+  need([...files[0].bytes.toString('utf8').matchAll(/from\s*['"]([^'"]+)['"]|import\s*\(/g)].every(m=>m[1]?.startsWith('node:')),'GACHA_MODULE_IMPORTS');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-source-gacha-'));
+  try{
+    for(const f of files){const t=path.join(dir,f.path);fs.mkdirSync(path.dirname(t),{recursive:true});fs.writeFileSync(t,f.bytes);}
+    const mod=await import(pathToFileURL(path.join(dir,GACHA_MODULE)).href);need(typeof mod.serveGachaMedia==='function','GACHA_MODULE_EXPORT');
+    return {root,source:files.map(({bytes,...f})=>f),serve:(req,res,rel)=>mod.serveGachaMedia(req,res,rel,root),
+      cleanup:()=>fs.rmSync(dir,{recursive:true,force:true})};
+  }catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e;}
+}
+export function createSourceServer(source,gacha=null){
+  const state={signedIn:false},cache=new Map(),served=new Map(),external=[],missing=[],api=[],gachaMedia=[];
+  const server=createServer(async(req,res)=>{
     const u=new URL(req.url,'http://127.0.0.1'),p=u.pathname,send=(status,type,body)=>{
       res.writeHead(status,{'content-type':type,'cache-control':'no-store'});res.end(body);};
     try{
+      if(gacha&&p.startsWith('/api/gacha/assets/')){
+        const row={method:req.method,path:p,status:0};if(gachaMedia.length<5000)gachaMedia.push(row);
+        // Same order as the Dashboard route: GET/HEAD only, login required, the module's error status or 503.
+        if(!['GET','HEAD'].includes(req.method))return send(row.status=405,'application/json','{"error":"FIXTURE_METHOD"}');
+        if(!state.signedIn)return send(row.status=401,'application/json','{"error":"login_required"}');
+        try{let rel;try{rel=decodeURIComponent(p.slice('/api/gacha/assets/'.length));}catch{throw Object.assign(Error('gacha_asset_path_invalid'),{status:400});}
+          await gacha.serve(req,res,rel);row.status=res.statusCode;return;}
+        catch(e){if(res.headersSent)throw e;return send(row.status=e.status||503,'application/json',JSON.stringify({error:e.status?e.message:'GACHA_UNAVAILABLE'}));}
+      }
       if(isExternalAsset(p)){const ph=placeholderFor(p);if(external.length<5000)external.push((ph?'PLACEHOLDER_PNG ':'204 ')+p);
         // Same explicit empty skill index the earlier real-page fixtures used; skill artwork is not under test.
         if(p==='/skill-ui-assets.json')return send(200,'application/json','{"skills":{},"fixtureOnly":true}');
@@ -118,7 +148,7 @@ export function createSourceServer(source){
       return send(200,TEXT_TYPES[path.extname(rel).toLowerCase()]??'application/octet-stream',bytes);
     }catch(e){if(!res.headersSent)send(500,'text/plain',String(e.message).slice(0,200));}
   });
-  return {server,state,served,external,missing,api};
+  return {server,state,served,external,missing,api,gachaMedia};
 }
 // Every served path is re-resolved against the SHA's tree after the run: same blob id, same bytes hash.
 export function verifyServed(repo,source,served){
@@ -135,7 +165,7 @@ const screenshot=async(cdp,output,name)=>{const r=await cdp.call('Page.captureSc
 export async function runSourceBrowser(a){
   const started=Date.now(),deadline=started+300000,repo=path.resolve(a.repo),output=freshOutputDirectory(a.output);
   const scenario=assertScenario(readPinnedJson(a.scenario,a['scenario-sha256'])),scenarioRef={path:a.scenario,sha256:a['scenario-sha256'].toUpperCase()};
-  const source=bindSource(repo,a['web-sha']),fx=createSourceServer(source);
+  const source=bindSource(repo,a['web-sha']),gacha=await loadGachaMedia(repo,source,process.env.GACHA_PRIVATE_ASSET_ROOT),fx=createSourceServer(source,gacha);
   const results=[],errors=[],consoleEvents=[],ignoredConsole=[],blocked=[],cleanupRows=[],notApplicable=[];
   for(const c of scenario.checks){const reason=sourceApplicability(c);if(reason)notApplicable.push({id:c.id,reason});}
   await new Promise((resolve,reject)=>{fx.server.once('error',reject);fx.server.listen(0,'127.0.0.1',resolve);});
@@ -178,7 +208,7 @@ export async function runSourceBrowser(a){
       finally{if(instance)cleanupRows.push(await instance.cleanup());}
       if(errors.length)break;
     }
-  }finally{fx.server.closeAllConnections();await new Promise(r=>fx.server.close(r));}
+  }finally{fx.server.closeAllConnections();await new Promise(r=>fx.server.close(r));gacha?.cleanup();}
   const listenerClosed=await fetch(origin+'/',{signal:AbortSignal.timeout(500)}).then(()=>false,()=>true);
   const served=[...fx.served.values()].sort((x,y)=>x.path.localeCompare(y.path));verifyServed(repo,source,served);
   const cleanup={browser:cleanupRows.length>0&&cleanupRows.every(r=>r.browser===true),
@@ -192,6 +222,7 @@ export async function runSourceBrowser(a){
     productionTouched:false,network_external_blocked:blocked,not_applicable:notApplicable,
     pass:errors.length===0&&blocked.length===0&&consoleEvents.length===0&&results.length>0&&results.every(r=>r.result==='PASS')&&cleanup.browser&&cleanup.listener,
     served,served_sha256:dataHash(served),not_in_web_source:{runtime_asset_requests:[...new Set(fx.external)].sort(),missing:[...new Set(fx.missing)].sort()},
+    gacha_media:gacha&&{root:gacha.root,source:gacha.source,read_only:true,responses:fx.gachaMedia},
     api_requests:[...new Set(fx.api)].sort(),browser:{executable:chrome,headless:true},scenario:scenarioRef,
     runner:{path:runner,sha256:bytesHash(fs.readFileSync(runner))},elapsed_ms:Date.now()-started};
   const file=path.join(output,'browser-results.json');fs.writeFileSync(file,JSON.stringify(result,null,2)+'\n',{flag:'wx'});
