@@ -1,3 +1,16 @@
+## 2026-10-13 21:57:04 +08:00 | START | G8L-171 gb-gacha
+
+Linear = G8L-171
+工作 = 依 PROMPT.md 收尾 PR #50 CI 與 scenario hash、PR #46 F3/F4，再依序合併及重新釘選完整 Web rehearsal。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=priority；來源為本 run/launch.ps1 實際命令列。獨立 PR review 指定 model=gpt-6-astra effort=medium，尚未啟動。
+工作樹 = C:/Users/Administrator/.codex/worktrees/gb-gacha；原始 HEAD=68059ad94b01200e6902ac336caf6f240c1df3f9，detached；沿用既有 worktree。
+分支 = feat/G8L-171-source-browser-runner (PR #50，已知已推送 SHA=28c45bdd130ef1ff867e25fecbcbfb6c8e679cb6)；fix/G8L-171-web-release-import-closure (PR #46，已知已推送 SHA=57817b88b8e794721ea89b81bee2fcc7de5b4880)。本輪產品修改及推送尚未執行。
+日誌 = origin/control-log，獨立提交且只更動 docs/control/CONTROL_LOG.md；本筆提交與推送尚未執行。
+部署 = 不執行；Production DB 寫入=0；不凍結 main；G8L-184 檔案與 gb-184 worktree 不操作。
+測試 = PR #50 當前 CI 失敗，run=38405684048；獨立 Astra CLEAN 與全綠 CI 尚未取得；完整 rehearsal 尚未執行。
+下一步 = 最小修正 #50；每次 merge 前完成 CONTROL_LOG/Linear MERGE START 並確認沒有 Production finalize；#50 -> #46；Web candidate/rehearsal 全綠即停止。
+待決策 = 遊戲內容變更或權威阻擋出現時依 PROMPT.md 寫 BLOCKED 並停止。全專案進行中分支數尚未確認。
+
 ## G8L-183 START 2026-10-13T21:55:56.823433+08:00
 
 Linear = G8L-183
