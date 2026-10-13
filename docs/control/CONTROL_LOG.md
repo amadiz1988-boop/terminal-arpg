@@ -1,3 +1,11 @@
+## 2026-10-13 11:13:18 +08:00 (Asia/Taipei) | START | G8L-169 f19 HP60 Native/Web 部署鏈
+
+- model=gpt-6.1-sol effort=ultra，Fast 依使用者指定設定；本輪未修改 config.toml。模型設定依本輪指示記錄，未以 runtime API 獨立查證。
+- 任務：G8L-169，team G8land，run f19；正式機驗收全過前維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- 接 f17 archivePlanOnly 的 KRM_FINITE_ARCHIVE_PLAN_MODE；採已合併 PR #33，merge origin/main 後普通 push，按 actual exact SHA 重產 executor fingerprint 相依資料。
+- 範圍：Native 208b9d6a → HP60 TEST_PLAYER desktop/mobile/補給往返/效能 → finalize、lease RELEASED、drift CLOSED → Web 6b189292 WEB_ONLY。
+- Web 前確認 origin/main 已包含 G8L-175 PR #35，缺少即 BLOCKED_ON_G8L-175。失敗立即停止，保留原文、SHA、耗時；不修工具、不回滾。
 ## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-163 PR #32 (squash)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/32 (head debc09ce9c70013c2ab3fa59b385f6c18d7c94b3)
