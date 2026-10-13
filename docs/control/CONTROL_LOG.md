@@ -1,3 +1,14 @@
+## 2026-10-14T06:08:28+08:00 | G8L-171 | gb-gacha23 RESUMED START
+
+- 工作：依 gb-gacha23-run/PROMPT.md 完成既有 private-assets policy WIP 的 commit、正常 push 與 PR；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。既有修正與 99/99、2145/2145、REAL_BYTE_DELIVERY PASS 證據沿用，不重做。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy，HEAD=origin/main=f1171f76cf504e5515007b735c8ffe0f9115826d；前轮 BLOCKED 日誌 b93b99a536cd6f50628f081dda1e956c58a7fb92 已推送並同步。產品 commit、push、PR 尚未執行。
+- 範圍：執行 ci.yml 的 KRM node --test 四個 test-skip-pattern 與 structure budget 一次；只 stage 指定 6 個 ops/ro-stack 修改與新測試；CI 全綠後同步 READY PR 與 exact head，停下等待 Opus review。
+- 已決策：main 的 9 項既存 lint 錯誤保留，於 PR 說明並留言 G8L-188；不執行依賴 gitignored 私有媒體的 scripts/test-gacha-web.mjs；不另建 fixture、不刪目錄。
+- 推送與同步：本筆自身 commit／push／Linear 尚未執行；完成後核對遠端 SHA 與完整同文讀回。
+- 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不推 main；.githooks 排除 stage、commit、delete。
+- 測試：本輪指定 CI-equivalent 尚未執行；前輪 private package 為隔離合成權威，canonical_private_release_admitted=false。Live acceptance 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
+- 下一步：同步 START，執行指定測試、提交 PR、等待 CI；任何 blocker 記錄 BLOCKED 並停止。全專案進行中分支數未確認。
+
 ## 2026-10-14T06:04:04+08:00 | G8L-171 | gb-gacha22 BLOCKED
 
 - 工作：既有 WIP coherence review 已完成，未新增或重做產品修正。model=gpt-6.1-sol effort=ultra，來源為 gb-gacha22-run/launch.ps1。
