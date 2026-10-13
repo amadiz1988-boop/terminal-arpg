@@ -1,3 +1,12 @@
+## 2026-10-13 09:40:08 +08:00 | START | G8L-169 f16 工具／輸入修正 PR（Native release_ref、Web candidate、acceptance generator）
+
+- 任務：G8L-169 f16，model=opus-5.5 effort=medium（Claude Code），中控技術授權；卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。開始時 HEAD=92b0fe50cb8777ebe24e3bdad5d30d86e03d49ed，將先 merge origin/main 後普通 push。
+- 範圍：(1) Native release_ref 改綁 ghost-island-rathena main 不可變 commit 4e35fb7e（完整 SHA 查核），不重建已刪分支；(2) Web 74290a56 在新專用路徑 C:/Users/Administrator/.codex/worktrees/web-74290a56-clean 乾淨 checkout 重產 candidate／manifest，不碰 g106 worktree，重跑 produce→binding-check（僅驗證，不 apply）；(3) 新增非測試用 krm-acceptance-v1 generator 與 Web inputs，以真實證據產生 hash-bound 檔案，不預填 PASS。
+- 不做：合併 PR、正式 apply、任何正式機寫入、restart、rollback、手改 state/lease/journal/receipt、放寬 hash/owner/lease/fence/rollback/exact-digest 檢查。
+- 部署、測試：開始時尚未執行。
+- Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f16-start.txt 由中控貼至 G8L-169。
+
 ## 2026-10-13 09:25:10 +08:00 | DONE | G8L-169 f15 正式部署 BLOCK：archivePlanOnly 前置失敗
 
 - 任務：G8L-169 f15，model=opus-5.5 effort=medium（Claude Code）。DONE 只代表本輪停止交件，正式部署未完成；卡片維持 In Progress。
