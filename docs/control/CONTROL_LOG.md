@@ -1,3 +1,20 @@
+## 2026-10-14T02:13:40.3667105+08:00 | G8L-171 READY PR / CI GREEN | Storage Growth Containment docs-only
+
+Linear = G8L-171；原卡保留 In Progress，本輪只交付待審文件 PR。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a1366e-2a5e-7191-bf61-67e2b1b69a4f，已核對 turn_context。
+工作／成果 = PR57 https://github.com/amadiz1988-boop/terminal-arpg/pull/57 open、merged=false；Refs G8L-171 內文已完整讀回；只新增 docs/project-control/storage-growth-containment-v1.md，119 行、10676 bytes。
+分支／SHA／推送 = docs/G8L-171-storage-growth-policy；HEAD=origin=PR head=e516a86f92f8aaba1b2797287328a3a608d02ac0；正常 push SUCCESS、ls-remote SHA 讀回 PASS；base=origin/main=245198313d602e3d4cf808193eb8762c452bfe0c。
+進行中分支數 = 2；fetch 後未合併 origin/main 且符合六類 G8L 命名：docs/G8L-171-storage-growth-policy、test/G8L-184-test-tooling-v1；上限 5；共享 control-log 不計入，其他命名分支不在本次指定分母。
+指定來源 = d83d210573a0015aaa14a8f5f7376b85ab1175af；blob=147b757c7d3bae71bfcb55340e062d72dfb5381d；工作檔及 staged blob 完全一致；SHA256=5877176c56707565cc7a30b2ba30999c05bb34a9fff07c652df5b0154bd85271。
+比較／引用 = bd0c1ff6、c97942be 的 git diff 已列 PR 內文；共同修正為 warning/block 分級、真實 PRODUCTION scope、在途及回復峰值；僅 bd0c1ff6 額外含 G121 專用章節。AGENTS.md:176 解析 PASS；五份程式與五份 exact 本機 machine evidence 均存在；本機 evidence 不入 Git、fresh checkout 無這五份證據，PR 已列清單。
+Review finding = NO_FIX；歷史產出名 root 未唯一指定標記 UNKNOWN，既有 18/18、24/24、清理容量與 debug 記錄屬原版歷史；依指定 blob 原文保留並揭露限制，不補文件或擴改工具。
+測試 = 單檔 staged diff／git diff --cached --check PASS；STRUCTURE_BUDGET PASS mode=staged agentsLines=400 violations=0；GitHub CI run38444563149 https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38444563149 completed/success；job115459455583 的 KRM tests、Structure budget、offline Player scenario 及全部 steps success，對應 exact head。
+開工同步 = CONTROL_LOG feb102d7fc5a098e5a3ab7e279ff400fe7730878 正常 push／遠端 SHA 讀回 PASS；Linear 2ffeb7be-57cc-4f6b-af41-367eb8481750 同文讀回 PASS。
+部署／live = 未合併、未 push main、未 force push；candidate rebuild／rehearsal／Production deploy／restart／DB writes／Player Browser 均 NOT_RUN；Production touched=NO，新 worktree=0；文件 PR 的玩家體驗量測 N/A。
+執行證據 = gb-gacha9-run/POLICY_SUMMARY.md（繁中＋English）、STATUS.md（階段 start/end/duration 及 timestamp parser 更正）、PR_BODY.md、REFERENCE_AUDIT.json、DIFF_bd0c1ff6.patch、DIFF_c97942be.patch；執行紀錄保留本機，不入 public Git。
+未推送 = 產品已全部推送；既有四份 untracked Git LFS hooks 保留，本機 run evidence 按任務留存，不屬产品提交；本筆日誌自身提交、push、Linear 同步在寫入當下尚未執行，最終 SHA 與結果於 STATUS.md／對話回報。
+下一步／待決策 = 完成本筆 CONTROL_LOG 正常 commit／push、Linear 同文讀回，寫 READY PR #57 head=e516a86f92f8aaba1b2797287328a3a608d02ac0 CI=GREEN 後停止；等待中控審查，無本輪新增產品決策。
+
 ## 2026-10-14T02:05:33.9332439+08:00 | G8L-171 START | Storage Growth Containment docs-only PR
 
 Linear = G8L-171。
