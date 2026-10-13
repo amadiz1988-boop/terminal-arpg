@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {runRehearsal,REHEARSAL_STAGES} from '../krm-rehearsal.mjs';
+import {runRehearsal,REHEARSAL_STAGES,NOT_COVERED} from '../krm-rehearsal.mjs';
+import {CONSOLE_ORIGIN} from '../krm-rehearsal-fixtures.mjs';
+import {fileURLToPath} from 'node:url';
 import {runChecks,preflightChecks} from '../krm-preflight-report.mjs';
 import {errorHint,failureCollector} from '../krm-error-hints.mjs';
 import {sealReleaseData,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
@@ -12,25 +14,58 @@ import {REPOSITORY,TOOLING_REF} from '../krm-v2-authority.mjs';
 import {KRM} from '../krm-release-identity.mjs';
 
 const H=c=>c.repeat(64),S=c=>c.repeat(40);
-test('rehearsal runs every stage in one pass on a temp root',async()=>{
-  const before=fs.readdirSync(os.tmpdir()).filter(n=>n.startsWith('krm-rehearsal-')).length;
+test('HP60-shaped rehearsal passes end-to-end on a temp root and cleans up',async()=>{
   const r=await runRehearsal();
   assert.equal(r.result,'PASS',JSON.stringify(r.failures));assert.equal(r.mode,'NON_PRODUCTION_REHEARSAL');
+  assert.equal(r.scenario,'HP60_COPY_MODE_TOOLING_MERGE_NOTIFICATION_ONLY');
   assert.deepEqual(r.stages.map(s=>s.stage),[...REHEARSAL_STAGES]);
   assert.ok(r.stages.every(s=>s.status==='PASS'&&s.duration_ms>=0));
+  const by=Object.fromEntries(r.stages.map(s=>[s.stage,s.detail]));
+  assert.equal(by.pin_facts.head_published,true);assert.equal(by.capacity.kind,'copy_plan');
+  assert.ok(by.continuation.changed_paths.includes('ops/ro-stack/krm-release-executor.mjs'));
+  assert.equal(by.authority.executor_sha,by.pin.pinned);assert.equal(by.finalize.verifier_executor_sha,by.pin.pinned);
+  assert.equal(by.browser.ignored_console_errors,2);
+  assert.deepEqual(r.not_covered,[...NOT_COVERED]);assert.ok(r.not_covered.length>0);
   assert.equal(r.production_touched,false);
-  assert.equal(fs.readdirSync(os.tmpdir()).filter(n=>n.startsWith('krm-rehearsal-')).length,before);
+  assert.equal(fs.existsSync(r.base),false);assert.equal(fs.existsSync(r.fixture_base),false);
 });
-test('rehearsal reports every failure at once and blocks only dependent stages',async()=>{
-  const boom=code=>()=>{throw Error(code);};
-  const r=await runRehearsal({faults:{continuation:boom('V2_EXECUTOR_CHANGED'),seal:boom('KRM_FINITE_ARCHIVE_CAP:objects'),web_only:boom('V2_RELEASE_NOT_ADMITTED')}});
+test('an injected-fault run lists every injected HP60 fault at once and blocks only dependents',async()=>{
+  const r=await runRehearsal({faults:{
+    pin_facts:s=>{s.unpublishedMain=true;},
+    capacity:s=>{s.capacityLimits={objects:1,references:1,physical_bytes:1};},
+    continuation:s=>{s.releaseContentMerge=true;},
+    browser:s=>{s.consoleRealError=true;}}});
   assert.equal(r.result,'BLOCK');
-  assert.deepEqual(r.failures.map(f=>[f.stage,f.error_code]),[['continuation','V2_EXECUTOR_CHANGED'],['seal','KRM_FINITE_ARCHIVE_CAP:objects'],['web_only','V2_RELEASE_NOT_ADMITTED']]);
-  assert.ok(r.failures.every(f=>f.cause&&f.fix));
+  assert.deepEqual(r.failures.map(f=>[f.stage,f.error_code,f.details?.reason]),[
+    ['pin_facts','KRM_HP60_PUBLICATION_MAIN_EXACT_PIN',undefined],
+    ['capacity','KRM_SEAL_CAPACITY_ARCHIVE_CAP_objects',undefined],
+    ['continuation','V2_EXECUTOR_EXACT_SHA_MISMATCH','RELEASE_CONTENT_CHANGED'],
+    ['browser','KRM_ACCEPTANCE_GENERATOR_BROWSER_NOT_PASS',undefined]]);
+  assert.ok(r.failures.every(f=>f.cause&&f.fix&&f.cause!=='未分類錯誤'));
+  assert.deepEqual(r.failures.find(f=>f.stage==='continuation').details.rejected,[{path:'package.json',reason:'RELEASE_CONTENT'}]);
+  assert.deepEqual(r.failures.find(f=>f.stage==='browser').details.console_errors,[CONSOLE_ORIGIN+'/app.js']);
   const by=Object.fromEntries(r.stages.map(s=>[s.stage,s]));
-  for(const id of ['pin','bind','authority'])assert.equal(by[id].status,'PASS');
-  assert.deepEqual([by.precheck.status,by.precheck.blocked_by],['BLOCKED','seal']);
-  for(const id of ['admit','apply','health','acceptance','browser','finalize','lease_release','drift_close','monitor'])assert.equal(by[id].status,'BLOCKED');
+  for(const id of ['pin','seal','bind','precheck','admit','web_only'])assert.equal(by[id].status,'PASS',id);
+  assert.deepEqual([by.authority.status,by.authority.blocked_by],['BLOCKED','continuation']);
+  for(const id of ['apply','health','acceptance','finalize','provenance','lease_release','drift_close','monitor'])assert.equal(by[id].status,'BLOCKED',id);
+  assert.equal(fs.existsSync(r.base),false);
+});
+test('rehearsal CLI refuses a production cwd and keeps timing in a temp directory',t=>{
+  const cli=fileURLToPath(new URL('../krm-rehearsal.mjs',import.meta.url));
+  const prod=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-rehearsal-cwd-'))),cwd=path.join(prod,'ghost-island-production');
+  t.after(()=>fs.rmSync(prod,{recursive:true,force:true}));fs.mkdirSync(cwd);
+  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>k!=='KRM_TIMING_DIR'));
+  const r=spawnSync(process.execPath,[cli],{cwd,env,encoding:'utf8',windowsHide:true,timeout:60000});
+  assert.equal(r.status,2,r.stderr);assert.equal(JSON.parse(r.stdout).error_code,'REHEARSAL_PRODUCTION_CWD');
+  assert.deepEqual(fs.readdirSync(cwd),[]);
+});
+test('executor CLI entry is timed per action, including v2 entries',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-timing-cli-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const cli=fileURLToPath(new URL('../krm-release-executor.mjs',import.meta.url));
+  const r=spawnSync(process.execPath,[cli,'--action','v2-precheck','--test-mode','true'],{env:{...process.env,KRM_TIMING_DIR:dir},encoding:'utf8',windowsHide:true,timeout:60000});
+  assert.equal(r.status,1);assert.equal(JSON.parse(r.stdout).error,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
+  const [file]=fs.readdirSync(dir),report=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+  assert.deepEqual(report.steps.map(s=>[s.phase,s.status]),[['executor.cli.v2-precheck','FAILED']]);
 });
 
 function releaseFile(t){
@@ -62,7 +97,9 @@ test('preflight lists every independent problem with a cause and fix in one repo
   const report=runChecks(preflightChecks({releaseFile:r.file,releaseSha256:r.sha,gitFacts:()=>facts,authority:()=>authority(r.d)}));
   assert.equal(report.result,'BLOCK');
   const by=Object.fromEntries(report.failures.map(f=>[f.check,f]));
-  assert.deepEqual(Object.keys(by).sort(),['authority.admission','authority.tooling','git.clean','git.published','git.tooling_diff']);
+  assert.deepEqual(Object.keys(by).sort(),['authority.admission','git.clean','git.published','git.tooling_diff']);
+  // authority.tooling would only repeat the first git.* failure, so it reports BLOCKED instead.
+  assert.deepEqual(report.checks.filter(c=>c.id==='authority.tooling').map(c=>[c.status,c.blocked_by]),[['BLOCKED','git.clean']]);
   assert.equal(by['git.clean'].details.reason,'SOURCE_NOT_CLEAN');
   assert.equal(by['git.published'].details.reason,'HEAD_NOT_PUBLISHED_TOOLING_REF');
   assert.deepEqual(by['git.tooling_diff'].details.rejected.map(x=>x.reason),['RELEASE_CONTENT','NOT_TOOLING']);
@@ -96,4 +133,38 @@ test('stage markers persist sequential per-stage timing',t=>{
   const [file]=fs.readdirSync(dir),report=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
   assert.deepEqual(report.steps.map(s=>[s.phase,s.status]),[['stage.sql-0','COMPLETED'],['stage.native','COMPLETED'],['stage.web','FAILED']]);
   assert.ok(report.steps.every(s=>s.duration_ms>=0));
+});
+test('preflight reports seal capacity and foreign fence, lease and pending together',t=>{
+  const r=releaseFile(t),root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-preflight-root-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const put=(rel,v)=>{const f=path.join(root,...rel.split('/'));fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(v));};
+  put('.local/ro-stack/production-deployment-state.json',{fencing_generation:41});
+  put('.local/ro-stack/production-deployment-lease/lease.json',{transaction_id:'OTHER'});put('.local/ro-stack/krm-successor.pending.json',{transaction_id:'OTHER'});
+  const facts={repository:REPOSITORY,head:S('a'),remote_tooling_sha:S('a'),clean:true,fingerprint:H('7'),head_published:true,tooling_continuation:null};
+  const copy_plan={schema_version:'krm-copy-seal-plan-v1',evidence_closure:'CURRENT_BASELINE_V1',objects:3,references:3,physical_bytes:30,metadata_reserve_bytes:10,
+    files:['bundle.json','preflight.json','x'].map((p,i)=>({path:p,sha256:H(String(i+1)),bytes:10}))};
+  const admitted=authority(r.d);admitted.value.release_admissions={[r.d.release_id]:{status:'ACTIVE',owner_task_id:r.d.owner_task_id,
+    manifest_digest:r.d.digest,product_version:r.d.cutover.product_version}};
+  const report=runChecks(preflightChecks({releaseFile:r.file,releaseSha256:r.sha,root,bundleFile:'b.json',bundleSha256:H('c'),gitFacts:()=>facts,
+    authority:()=>admitted,verifyBundle:()=>({bundle:{copy_plan}}),archiveLimits:{objects:2,references:2,physical_bytes:100}}));
+  const by=Object.fromEntries(report.failures.map(f=>[f.check,f.error_code]));
+  assert.deepEqual(by,{'capacity.seal_plan':'KRM_SEAL_CAPACITY_ARCHIVE_CAP_objects','state.fence':'V2_DURABLE_FENCE_CHANGED',
+    'state.lease':'KRM_FOREIGN_LEASE','state.pending':'KRM_FOREIGN_PENDING'});
+  assert.ok(report.failures.every(f=>f.cause!=='未分類錯誤'));
+  assert.equal(report.checks.find(c=>c.id==='authority.tooling').status,'PASS');
+});
+test('git rows wait for valid release data instead of failing on it',t=>{
+  const r=releaseFile(t),bad={...r.d,cutover:{...r.d.cutover,executor_exact_sha:'not-a-sha'}};
+  const bytes=Buffer.from(JSON.stringify(bad));fs.writeFileSync(r.file,bytes);
+  const report=runChecks(preflightChecks({releaseFile:r.file,releaseSha256:bytesHash(bytes),gitFacts:()=>{throw Error('unreachable');},authority:()=>authority(r.d)}));
+  assert.ok(report.checks.filter(c=>c.id.startsWith('git.')).every(c=>c.status==='BLOCKED'));
+  assert.ok(report.failures.every(f=>!/Cannot read|unreachable/.test(f.error_code)));
+});
+test('error hints route provenance, archive plans and exact-SHA mismatches to their own causes',()=>{
+  const cause=c=>errorHint(c).cause;
+  assert.match(cause('V2_ACCEPTANCE_VERIFIER_PROVENANCE'),/provenance/);
+  assert.match(cause('V2_ACCEPTANCE_VERIFIER_TOOLING_CONTINUATION'),/provenance/);
+  for(const c of ['KRM_FINITE_ARCHIVE_CAP:objects','KRM_FINITE_ARCHIVE_PLAN_REQUIRED','KRM_SEAL_CAPACITY_ARCHIVE_PLAN_MISSING','KRM_SEAL_CAPACITY_ARCHIVE_CAP_objects'])
+    assert.match(cause(c),/archive limits/,c);
+  assert.match(errorHint('V2_EXECUTOR_EXACT_SHA_MISMATCH').fix,/v2-preflight --collect-all/);
+  assert.match(cause('KRM_FOREIGN_PENDING'),/pending/);
 });

@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {sealReleaseData,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
-import {validateToolingAuthority,TOOLING_REF,REPOSITORY} from '../krm-v2-authority.mjs';
+import {sealReleaseData,dataHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
+import {validateToolingAuthority,acceptanceVerifierIdentity,verifyAcceptanceVerifierProvenance,TOOLING_REF,REPOSITORY,AUTHORITY_PATH} from '../krm-v2-authority.mjs';
+import {isolatedLiveAuthority,ISOLATED_AUTHORITY_SCHEMA} from '../krm-isolated-authority.mjs';
+import {errorHint} from '../krm-error-hints.mjs';
 import {classifyToolingDiff,toolingContinuationFacts,validateToolingContinuation,verifyToolingContinuationRecord,
-  assertContinuationRetainedTooling,headPublished,TOOLING_CONTINUATION_SCHEMA} from '../krm-tooling-continuation.mjs';
+  assertContinuationRetainedTooling,headPublished,TOOLING_CONTINUATION_SCHEMA,TOOLING_PATHS_BY_SCHEMA} from '../krm-tooling-continuation.mjs';
 import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs';
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
@@ -159,4 +161,33 @@ test('abort receipt continuation is verified on lineage readback',()=>{
   assert.throws(()=>verifyAbortedLineage(args),/V2_TOOLING_CONTINUATION_RECORD/);
   docs.r.preserved_history=[];assert.throws(()=>verifyAbortedLineage(args),/KRM_ABORT_TOOLING_CONTINUATION_RELEASE/);
   delete docs.r.tooling_continuation;assert.throws(()=>verifyAbortedLineage(args),/KRM_ABORT_TERMINAL_INVALID/);
+});
+test('finalize provenance under a tooling-only merge round-trips and rejects tampering',t=>{
+  const r=repo(t);r.git('checkout','-q','-b','tooling');r.put('ops/ro-stack/krm-release-executor.mjs','b\n');r.put('docs/n.md','n\n');r.commit('tooling');
+  r.git('checkout','-q','-');r.git('-c','user.name=t','-c','user.email=t@t','merge','-q','--no-ff','-m','merge','tooling');
+  const head=r.git('rev-parse','HEAD'),d=release(r.pinned);
+  r.git('checkout','-q','-b','authority',r.pinned);r.put(AUTHORITY_PATH,JSON.stringify(authority(d)));const authoritySha=r.commit('authority');r.git('checkout','-q','-');
+  const id=isolatedLiveAuthority(d,{schema_version:ISOLATED_AUTHORITY_SCHEMA,tooling_root:r.root,authority_sha:authoritySha,remote_tooling_sha:head,fingerprint:h('6')});
+  assert.deepEqual(id.tooling_continuation.changed_paths,['docs/n.md','ops/ro-stack/krm-release-executor.mjs']);
+  const receipt=JSON.parse(JSON.stringify({transaction_id:d.release_id,owner_task_id:d.owner_task_id,
+    live_acceptance_results:{user_visual:{disposition:'NOTIFICATION_ONLY'}},...acceptanceVerifierIdentity(id)}));
+  assert.equal(verifyAcceptanceVerifierProvenance(receipt,d,r.root),true);
+  const tamper=fn=>{const x=structuredClone(receipt);fn(x.verifier_provenance);return code(()=>verifyAcceptanceVerifierProvenance(x,d,r.root))?.[0];};
+  assert.equal(tamper(p=>{p.fingerprint=h('5');}),'V2_ACCEPTANCE_VERIFIER_TOOLING_CONTINUATION');
+  assert.equal(tamper(p=>{p.tooling_continuation.changed_paths.pop();}),'V2_TOOLING_CONTINUATION_RECORD');
+});
+test('a pin object missing locally is CONTINUATION_FACTS_MISSING, never a non-ancestor',t=>{
+  const r=repo(t);r.put('docs/a.md','a\n');const head=r.commit('docs');
+  assert.equal(toolingContinuationFacts(r.root,s('0'),head),null);
+  const d=release(s('0')),facts={head,remote_tooling_sha:head,clean:true,repository:REPOSITORY,fingerprint:h('6'),tooling_continuation:null};
+  const e=(()=>{try{validateToolingContinuation(d,authority(d),facts,REPOSITORY);}catch(x){return x;}})();
+  assert.equal(e.details.reason,'CONTINUATION_FACTS_MISSING');assert.match(errorHint(e).fix,/git fetch/);
+});
+test('readback judges a record with the allowlist frozen under its own schema',()=>{
+  const d=release();
+  assert.ok(Object.isFrozen(TOOLING_PATHS_BY_SCHEMA)&&Object.isFrozen(TOOLING_PATHS_BY_SCHEMA[TOOLING_CONTINUATION_SCHEMA]));
+  assert.throws(()=>classifyToolingDiff(['docs/a.md'],d,'krm-tooling-only-continuation-v0'),/V2_TOOLING_CONTINUATION_RECORD/);
+  assert.throws(()=>classifyToolingDiff(['docs/a.md'],d,'toString'),/V2_TOOLING_CONTINUATION_RECORD/);
+  const x=validateToolingContinuation(d,authority(d),moved(['docs/a.md']),REPOSITORY),{record_sha256:_,...body}=x,v0={...body,schema_version:'krm-tooling-only-continuation-v0'};
+  assert.throws(()=>verifyToolingContinuationRecord({...v0,record_sha256:dataHash(v0)},d),/V2_TOOLING_CONTINUATION_RECORD/);
 });

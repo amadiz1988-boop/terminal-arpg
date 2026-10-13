@@ -9,7 +9,7 @@ import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
 import {bytesHash,same} from './krm-release-data.mjs';
 import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
 import {PLAYER_VIEWPORTS,need,readPinnedJson,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence,
-  CLOUDFLARE_IGNORE_REASON,consoleEntryFromCdp,isCloudflareOriginConsoleError} from './krm-player-browser-evidence.mjs';
+  classifyConsoleMessage} from './krm-player-browser-evidence.mjs';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const BROWSER_PERFORMANCE_PROBE=`(()=>{let frames=0,start=performance.now();const s={longTasks:0,tasks:[],fps:[]};
   window.__krmBrowserMeasure=s;new PerformanceObserver(list=>{for(const t of list.getEntries()){
@@ -114,11 +114,9 @@ export async function runPlayerBrowser(a){
     const record=(id,observed,pass)=>{view.checks.push({id,observed,pass});results.push({name:id,width:viewport.width,result:pass?'PASS':'FAIL'});};
     try{
       assertPlayer(eligibility());need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');instance=await launchChrome(a.chrome??'C:/Program Files/Google/Chrome/Application/chrome.exe',m=>{
-        if(m.method==='Runtime.exceptionThrown'||m.method==='Log.entryAdded'&&m.params.entry.level==='error'||
-          m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){const entry={viewport:name,...consoleEntryFromCdp(m)};
-          if(isCloudflareOriginConsoleError(entry,a.origin)){const x={type:'ignored_error',...entry,page_origin:a.origin,reason:CLOUDFLARE_IGNORE_REASON};
-            view.ignored_console_errors.push(x);ignoredConsole.push(x);}
-          else{view.console_errors++;consoleEvents.push({type:'error',...entry});}}
+        const c=classifyConsoleMessage(m,a.origin,name);
+        if(c?.ignored){view.ignored_console_errors.push(c.ignored);ignoredConsole.push(c.ignored);}
+        else if(c){view.console_errors++;consoleEvents.push(c.error);}
         if(m.method==='Network.requestWillBeSent'&&requests.size<5000){const p=m.params,u=new URL(p.request.url);
           if(u.origin===a.origin&&u.pathname.startsWith('/api/'))requests.set(p.requestId,{start:p.timestamp,path:u.pathname});}
         if(m.method==='Network.loadingFinished'){const p=m.params,r=requests.get(p.requestId);if(r){api.push((p.timestamp-r.start)*1000);requests.delete(p.requestId);}}

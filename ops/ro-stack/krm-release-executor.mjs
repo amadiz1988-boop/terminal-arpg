@@ -36,6 +36,7 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
 import {finalVerifierProvenance,writeVerifiedFinalReceipt} from './krm-final-receipt.mjs';
+import {bindTransactionRelease,executorAuthority,assertExecutorBundleRelease} from './krm-isolated-authority.mjs';
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction,
   assertAcceptanceContinuationState} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
@@ -149,7 +150,7 @@ async function authority(ctx,injected) {
   check(!ctx.testMode,'KRM_ISOLATED_AUTHORITY_ADAPTER_REQUIRED');
   return (await import('./krm-authority-adapter.mjs')).createKrmAuthorityAdapter(ctx);
 }
-function context(root,transactionId,testMode,verification) {
+function context(root,transactionId,testMode,verification,isolatedAuthority) {
   root=assertRoot(root,testMode);
   const txRoot=transactionPath(root,transactionId),j=read(at(txRoot,'journal.json'));
   const file=at(txRoot,'bundle/bundle.json'),opened=verifyBundle(file,j.bundle_sha256,root,testMode,undefined,verification),KRM=opened.contract||historicalKrm;
@@ -168,13 +169,7 @@ function context(root,transactionId,testMode,verification) {
     const fixture=read(at(txRoot,'isolated-authority-facts.json')).g108;
     if(fixture){ctx.g108TestPins=fixture.pins;ctx.g108RecoveryTooling=fixture.tooling;ctx.g108TestAssets=fixture.assets;}
   }
-  if(!testMode||exists(at(txRoot,'release-data.json'))){
-    const d=validateCutover(read(at(txRoot,'release-data.json')));if(!testMode)ctx.executionAuthority=canonicalLiveAuthority(d);
-    assertBundleRelease(d,opened.bundle,j.bundle_sha256,opened.manifest,opened.bundleRoot,opened.binding);
-    check(d.release_id===transactionId&&d.owner_task_id===j.owner_task_id&&
-      j.lease.release_manifest_digest===d.digest&&j.lease.executor_sha===d.cutover.executor_exact_sha,'V2_SEALED_IDENTITY_CHANGED');
-    ctx.v2ReleaseData=d;
-  }
+  bindTransactionRelease(ctx,j,opened,isolatedAuthority);
   ctx.assertOwned=()=>own(ctx);
   ctx.assertReadOwned=()=>{
     const current=journal(ctx),state=read(at(root,STATE));
@@ -1031,8 +1026,8 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
 export async function executeKrm(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options).then(v=>(markPhase(null),v),e=>{markPhase(null,'FAILED');throw e;}));}
 async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
-  failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256}={}) {
-  check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory,'KRM_INJECTION_TEST_ONLY');
+  failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256,isolatedAuthority}={}) {
+  check(testMode||!closurePins&&!closureAdapter&&!afterDurable&&!adapterFactory&&!isolatedAuthority,'KRM_INJECTION_TEST_ONLY');
   const executionStartedAt=Date.now();
   let v2ReleaseData=null,KRM=historicalKrm,executionAuthority=null;
   if(!testMode||releaseFile){
@@ -1040,11 +1035,11 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
     const tx=transactionPath(root,transactionId),vf=at(tx,'release-data.json');
     check(releaseFile||exists(vf),'V2_LEGACY_ENTRY_NOT_DEPLOYABLE');
     v2ReleaseData=releaseFile?loadRelease(releaseFile,releaseSha256):validateCutover(read(vf));
-    if(!testMode){executionAuthority=canonicalLiveAuthority(v2ReleaseData);assertG111BClosureAction(executionAuthority,action);}
+    executionAuthority=executorAuthority(v2ReleaseData,testMode,isolatedAuthority);if(!testMode)assertG111BClosureAction(executionAuthority,action);
     check(v2ReleaseData.release_id===transactionId&&v2ReleaseData.owner_task_id===owner,'V2_RELEASE_OWNER');
     const bf=bundleFile||at(tx,'bundle/bundle.json'),bh=bundleSha256||hash(bf);
     const opened=verifyBundle(bf,bh,root,testMode);KRM=opened.contract||historicalKrm;
-    assertBundleRelease(v2ReleaseData,opened.bundle,bh,opened.manifest,opened.bundleRoot,opened.binding);
+    assertExecutorBundleRelease(isolatedAuthority,v2ReleaseData,opened,bh);
     const st=read(at(root,STATE));
     check(['postapply-precheck','close-failed'].includes(action)||st.fencing_generation===v2ReleaseData.predecessor.transaction.fence||
       st.pending_krm_transaction===transactionId&&st.fencing_generation===v2ReleaseData.predecessor.transaction.fence+1||
@@ -1065,7 +1060,7 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
   const txRoot=transactionPath(assertRoot(root,testMode),transactionId);
   check(!exists(at(txRoot,'cancelled.json')),'KRM_TRANSACTION_CANCELLED');
   // Apply/resume must revalidate referenced bytes even after a same-process precheck.
-  const executionContext=(...args)=>context(...args,{forceFull:['apply','upgrade','rollover','resume'].includes(action)});
+  const executionContext=(...args)=>context(...args,{forceFull:['apply','upgrade','rollover','resume'].includes(action)},isolatedAuthority);
   let ctx;
   if(action==='rollover' || exists(at(txRoot,'handoff.intent.json')) &&
     (!exists(at(txRoot,'journal.json')) || read(at(txRoot,'journal.json')).status==='HANDOFF')) {
@@ -1077,7 +1072,7 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
   else {check(['apply','upgrade'].includes(action)||exists(at(txRoot,'initialization.json')),'KRM_TRANSACTION_NOT_INITIALIZED');
     check((bundleFile && bundleSha256)||exists(at(txRoot,'initialization.json')),'KRM_ADMITTED_BUNDLE_REQUIRED');
     ctx=await begin({root,transactionId,bundleFile,bundleSha256,testMode,afterDurable,v2ReleaseData},adapterFactory);}
-  if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');ctx.closureOptions=testMode?{testMode,pins:closurePins,postPins:closureAdapter?.postPins}:undefined;
+  if(bundleSha256)check(sameHash(bundleSha256,ctx.bundleHash),'KRM_TRANSACTION_BUNDLE_CHANGED');ctx.closureOptions=testMode?{testMode,pins:closurePins,postPins:closureAdapter?.postPins,toolingRoot:isolatedAuthority?.tooling_root}:undefined;
   const release=isHuntNativeRecovery(ctx)?lockExecutor(ctx,{reclaimStale:false}):lock(ctx);let stage='prepare';
   try {
     assertG111BClosureAction(ctx.executionAuthority,action);
@@ -1615,18 +1610,7 @@ async function main(validationProfile) {
     const input={...common,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};
     return args.action==='g95-failed-closure-precheck'?precheckG95FailedClosure(input):closeG95FailedTransaction(input,{lock:lockExecutor});
   }
-  if(['v2-preflight','v2-deploy-plan'].includes(args.action)) {
-    const {preflightRelease,fixedExecutorIdentity}=await import('./krm-release-data.mjs');
-    const input=key=>{check(args[key]&&sameHash(hash(args[key]),args[key+'-sha256']),'V2_INPUT_HASH_CHANGED');return read(args[key]);};
-    if(args.action==='v2-deploy-plan'){
-      const {deployPlan}=await import('./krm-deploy-plan.mjs');
-      return deployPlan({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),planning:input('planning'),
-        candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256});
-    }
-    return {...preflightRelease({release:input('release'),authority:input('authority'),snapshot:input('snapshot'),
-      candidateRoot:args['candidate-root'],executorSha256:fixedExecutorIdentity(path.resolve(here,'../..')).sha256}),
-      evidence_scope:'OFFLINE_HASH_BOUND_SNAPSHOT',production_adoption:false};
-  }
+  if(['v2-preflight','v2-deploy-plan'].includes(args.action))return (await import('./krm-v2-preflight-entry.mjs')).v2PreflightEntry(args,common,path.resolve(here,'../..'));
   if(args.action?.startsWith('v2-')) {
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const releaseData=validationProfile.phaseSync('release_load',()=>loadRelease(args.release,args['release-sha256']));
@@ -1699,5 +1683,5 @@ async function main(validationProfile) {
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const profile=profileValidation({phaseEvidence:process.argv.some((v,i,a)=>v==='--phase-evidence'&&a[i+1]==='true')});
-  profile.phase('entry',()=>main(profile)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message,...errorHint(e)}));process.exitCode=1;});
+  profile.phase('entry',()=>timedAsync('executor.cli.'+((i=>i<0?'':process.argv[i+1])(process.argv.indexOf('--action'))||'entry'),()=>main(profile))).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message,...errorHint(e)}));process.exitCode=1;});
 }
