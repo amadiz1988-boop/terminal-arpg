@@ -1,3 +1,17 @@
+## 2026-10-14T05:19:22.131704+08:00 | G8L-171 formal_preflight PASS／baseline_source_resolution START
+
+工作 = 正式前檢 8/8 PASS，開始沿用正式 baseline resolver 檢查 source-only 候選的完整來源閉包；本階段只讀來源，incoming payload writes=0。
+model=gpt-6.1-sol effort=ultra；FAST OFF launch override 已保存，session service_tier 欄位 ABSENT。
+已知來源 = tooling detached f1171f76cf504e5515007b735c8ffe0f9115826d、fingerprint 8D82E481C102A64D39E1FA2EED1CFC6D341C316A8120661544E8E71957F83337；source detached 6b18929200250339f9e32c60787006377b5fc0cb；remote refs/heads/pin/gacha-web-6b189292 exact／clean／main ancestry PASS。
+已接受基線 = PC10_G8L162_HP60_NATIVE_FORWARD_20261012，fence=41，revision=13，FINALIZED；完整基線 7535 檔已核 hash，state 前後 hash 22E268012F5EC5E899B8AB35FFC7D8A3D723990D314D23FC00167A86EB5146F7 相同。
+正式推導 = PC10_G8L169_WEB6B18_FORWARD_20261013；digest=923FD8983F27E2CE76E2749B7392A1C0DCB81B7B1F905CB26A2AF662F02FF0F2；7541 檔，49 個 changed paths；完整 real predecessor 參數取代舊前檢僅 product 的格式拒絕測試，沿用正式函式且沒有工具修改。
+分支／推送 = 只操作 control-log；前階段 cbb21a1363c1777a4d95bda16accc092633ab487 正常 push、Linear 58a3f1cf-c62b-4f74-904b-11236b899809 同文讀回 PASS。本筆自身 commit／push／Linear 尚未執行。
+進行中任務分支數 = 2；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1；deploy pin 排除上限，全專案 active owner 未確認。
+測試 = FORMAL_PREFLIGHT.json PASS；candidate source resolver 待執行；rehearsal／live tooling／TEST_PLAYER Browser NOT_RUN；Web 體驗量測 NOT_MEASURED。
+部署 = NOT_RUN；Production mutation=0；incoming payload writes=0；freeze／lease／restart／DB／Native 操作 0；抽獎及兌換 LOCKED 為本次部署約束。
+下一步 = 正常推送本筆並同步 Linear、讀回後執行 source-only dry resolution；通過再做容量 guard 與 fresh candidate。missing-file blocker 依 exact-restore 例外；其他 blocker 記錄 BLOCKED 並退出。證據與 STATUS 保留本輪 run，無產品變更待推送。
+
+
 ## 2026-10-14T05:17:15.917891+08:00 | G8L-171 formal_preflight START
 
 工作 = 以 clean tooling2、clean2 Web source 與 heads deploy pin 重跑正式來源、exact clean、remote ref、main ancestry、完整 release derivation 前檢；只讀 Production 基線與來源，輸出本轮證據。所有檢查 PASS 前 incoming payload writes 維持 0。
