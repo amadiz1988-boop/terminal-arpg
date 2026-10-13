@@ -1,3 +1,13 @@
+## 2026-10-13 14:54:58 +08:00 | DONE | G8L-178 PC10 handoff report
+
+- Linear 任務：G8L-178
+- 執行：PC10 session 01a12b4d（codex exec resume）model=gpt-6.1-sol effort=ultra tier=Fast（使用者本次例外，config.toml 未改），14:09:56 至約 14:22 +08:00；START 由 PC10 寫入（a9f45a0d）。
+- 成果：docs/control/HANDOFF_PC10.md（207 行）原樣提交，分支 docs/G8L-178-pc10-handoff，commit 91ce771c，已 push。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/40（未合併；HP60 merge freeze 期間不合併）。
+- 結果：部署後無瀏覽器測試工具 = scripts/player-scenario-runner.mjs（在 main）；伺服器管理 = ops/ro-stack/server-manager/（在 main）。
+- 注意：md 內仍寫「本機草稿、未 commit/push」及「原訊息變成問號」，原因是傳給 PC10 的中文提示編碼錯誤；內容本身有效，未修改。
+- 唯讀：無程式、正式機、Cloudflare 或憑證變更。
+- 提交者：Grok Bot（中控 executor）。
 ## G8L-169 f23d START
 TIME=2026-10-13T14:48:40.8739314+08:00; timezone=Asia/Taipei
 Linear=G8L-169; team=G8land; RUN=f23d
