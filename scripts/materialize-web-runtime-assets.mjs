@@ -7,9 +7,11 @@ import {
 } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isPinnedKrmManifest, krmAsset } from '../ops/ro-stack/krm-release-identity.mjs';
+import {GACHA_PRIVATE_ASSET_ROWS} from '../ops/ro-stack/web-runtime-source-policy.mjs';
 
 const DEFAULT_MANIFEST = 'docs/project-control/web-runtime-assets-manifest-v1.json';
 const DEFAULT_LOCK = 'docs/project-control/web-runtime-asset-package-lock-v1.json';
+const gachaAssets=new Map(GACHA_PRIVATE_ASSET_ROWS.map(r=>[r.path,r]));
 const SOURCE_KINDS = new Set([
   'AUTHORIZED_CLIENT_FILE_HASH_MATCH',
   'EXACT_HISTORICAL_GIT_BLOB',
@@ -50,20 +52,22 @@ export function validateManifest(manifest,contract) {
     const path = asset.relative_path;
     assertDeployablePath(path);
     const auction=auctionAsset(path);
+    const gacha=gachaAssets.get(path);
     const approvedRoot = typeof path === 'string' && (path.startsWith('public/ro/client/') ||
       path.startsWith('ops/ro-stack/dashboard/assets/pets/') ||
       path === 'ops/ro-stack/dashboard/skill-ui-assets.json' ||
-      UI_THEME_ASSET_PATH.test(path) || !!auction || (krm && !!krmAsset(path,contract)));
+      UI_THEME_ASSET_PATH.test(path) || !!auction || !!gacha || (krm && !!krmAsset(path,contract)));
     if (!approvedRoot || path.includes(':') || path.includes('\\') ||
         path.split('/').some(part => !part || part === '.' || part === '..') || isAbsolute(path) ||
         path <= previous || seen.has(path.toLowerCase())) throw new Error('invalid_manifest_path');
     if (auction && (asset.size!==auction.bytes || asset.sha256!==auction.sha256 || asset.source_class!=='PRIVATE_PACKAGE_REQUIRED' || asset.source_provenance?.kind!=='AUCTION_PRIVATE_RECORD_V1'))throw Error('auction_asset_identity');
+    if(gacha&&(asset.size!==gacha.size||asset.sha256.toUpperCase()!==gacha.sha256||asset.source_class!=='PRIVATE_PACKAGE_REQUIRED'||asset.source_provenance?.kind!=='GACHA_PRIVATE_RECORD_V1'))throw Error('gacha_asset_identity');
     if (!Number.isSafeInteger(asset.size) || asset.size < 0 ||
         !/^[0-9a-f]{64}$/.test(asset.sha256) ||
         asset.required_for_web_runtime !== true ||
         asset.extension !== extname(path).toLowerCase() ||
         !Object.hasOwn(classes, asset.source_class) ||
-        !((auction && asset.source_provenance?.kind==='AUCTION_PRIVATE_RECORD_V1') || (asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
+        !((gacha && asset.source_provenance?.kind==='GACHA_PRIVATE_RECORD_V1') || (auction && asset.source_provenance?.kind==='AUCTION_PRIVATE_RECORD_V1') || (asset.source_provenance?.kind==='USER_PROVIDED_AUDIO' &&
           /^public\/ro\/client\/bgm\/[A-Za-z0-9_-]+\.mp3$/.test(path) &&
           asset.source_class==='PRIVATE_PACKAGE_REQUIRED' && asset.size>0) || SOURCE_KINDS.has(asset.source_provenance?.kind) ||
           (krm && ['APPROVED_KRM_EXACT_BYTES', 'REFINE_PRIVATE_GIT_PACKAGE', 'APPROVED_HEIMDALL_PRIVATE_GIT',

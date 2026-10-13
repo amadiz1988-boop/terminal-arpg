@@ -58,12 +58,22 @@ Live 模式行為：錢包顯示「—」；抽 1／抽 10／兌換按鈕 disabl
 
 DEBUG_TOOL_GATE = NON_RUNTIME_CHANGE（新功能，非除錯）
 
-## 5. 部署需要（交 Project Control 指派）
+## 5. G8L-171 私有素材發布路徑（2026-10-14）
 
-1. 以 manifest-driven deploy-dashboard-manifest.ps1 部署本 branch commit；Web only，不重啟 rAthena。
-2. 私有素材：在部署機執行 node scripts/build-gacha-private-asset-record.mjs --execute --stage <deploy staging>，將 gacha-private-assets/ 納入部署清單（或設 GACHA_PRIVATE_ASSET_ROOT 指向已核准位置）。hash 記錄已在 Git，伺服器每次讀檔都會核對。
-3. 部署後 live acceptance（TEST_PLAYER，真實 Browser）：世界樹選單出現「轉蛋」；在 g8l_hub 可開、在其他地圖顯示提示；背景影片與世界樹音樂播放；抽獎／兌換按鈕停用；關閉回世界樹頁。
-4. 與拍賣場線（codex/g8l112-auction-g114-overlay-20261009）都改 index.html 世界樹按鈕區，合併時兩顆按鈕都要保留。
+PR #59 本批補齊 gacha 專用 `WEB_PRIVATE_ADD`。固定 record 的 2145 檔皆為 ADD，每檔 size／SHA-256 必須相符；完整 manifest 保留前代 private inventory。非 gacha runtime closure 的 `WEB_ONLY` 沿用前代套件，source tree 中未使用的 record 不產生抽獎素材依賴。Native 與 SQL 維持原身分，抽獎與兌換維持 LOCKED。
+
+審查通過後由部署 owner 依序執行：
+
+1. 合併後取得 clean exact main tooling，核 fingerprint，完成容量計畫、source tests／Browser、完整 rehearsal 與 debug checks。
+2. 沿既有 producer 執行 `node ops/ro-stack/krm-web-only-inputs.mjs gacha-assets`，輸入 `--previous-root`、`--previous-sha`、`--previous-manifest-sha256`、`--previous-package-sha256`、`--originals-root`、`--output`、`--capacity-plan`。output 為非 Production 的新空目錄；plan 的 exact files 清單包含 `krm/v1/assets/` 前綴與全部 record rows，extraBytes 至少 64 MiB。此步驗原始 bytes、產生 private Git candidate、manifest、package、read contract 與 private-pin，remote push 尚未執行。
+3. 以 read-contract 的 processEnvironment 存取 candidate store，正常 `git push` 到固定私有 repository 的 `pin.sources.sha:pin.sources.ref`，核 `ls-remote` exact SHA。前代物件以 alternates 讀取，保留其原存放目錄；licensed bytes 留在 private repository。
+4. 原 `release` producer 附加 `--private-pin`、`--private-pin-sha256`、`--private-manifest`、`--private-package`、`--private-read-contract`，產生真實 release digest。`krm-web-authority-publication.mjs` 的 prepare／publish 附加 `--private-root` 與 `--private-read-contract`；publisher 再核 remote pin、2145 檔實際 bytes、完整 Web delta、前代與 rollback，沿既有 isolated index 正常 push authority。
+5. 依 canonical admission 凍結 main、取得單一 owner lease／fence，完整 Web manifest 同時交付素材。prepare 使用同一 `--private-root`、`--private-read-contract` 與既有 base package，完成 closure／prestage／preimage 後 apply。
+6. APPLIED 身分綁定使用同一 private-add release；沿 `plans/G8L-171-web-browser-scenario.json` 執行 TEST_PLAYER desktop／mobile，驗世界樹入口、poster、抽獎與兌換 disabled、關閉回頁及既有玩家功能。補齊首頁、API p50/p95、操作反應、long task／FPS，再產生 acceptance、finalize receipt、釋放 lease 並關閉 drift。
+
+引用完整發布契約：[GitHub First Production](github-first-production-promotion-protocol-v1.md)、[完整 Web manifest](web-atomic-full-manifest-delivery-v1.md)。本節取代舊部署步驟，後續正式操作等待 Opus delta review。
+
+本輪證據：gacha admit／SHA mismatch／非 gacha WEB_ONLY 與 publisher 邊界測試；2145 個原始檔共 26,478,018 bytes 的非正式隔離 pipeline 通過 candidate 雜湊讀回、APPLIED private-add 身分與 drift 拒絕，fixture 已清理。隔離權威為 synthetic，canonical private release／正式部署／LIVE Browser 驗收均 NOT_RUN，玩家體驗量測 NOT_MEASURED。七項 prerequisite engineering gaps 已修正；引用檔案核對無缺失，verbatim restoration 不適用。
 
 ## 6. 未完成與後續（需要排程）
 

@@ -9,7 +9,10 @@
         {"action":"navigate","path":"/poc/gacha-v1/live.html"},
         {"action":"assert","observe":"visible","selector":"#win","operator":"eq","expected":true},
         {"action":"assert","observe":"disabled","selector":".pulls button:first-child","operator":"eq","expected":true},
-        {"action":"assert","observe":"disabled","selector":".pulls button:last-child","operator":"eq","expected":true}
+        {"action":"assert","observe":"disabled","selector":".pulls button:last-child","operator":"eq","expected":true},
+        {"action":"click","selector":"[data-page=\"exchange\"]"},
+        {"action":"assert","observe":"disabled","selector":"#page button.pull","operator":"eq","expected":true},
+        {"action":"click","selector":"[data-page=\"gacha\"]"}
       ]
     },
     {
@@ -26,11 +29,12 @@
     },
     {
       "id": "c-potions",
-      "description": "實際解碼三張補給藥水 PNG，記錄缺檔或解碼失敗",
+      "description": "實際解碼三張補給藥水 PNG 與轉蛋私有 poster，記錄缺檔或解碼失敗",
       "steps": [
         {"action":"assert","observe":"asset","path":"/ro/client/items/Center_Potion.png","operator":"eq","expected":true},
         {"action":"assert","observe":"asset","path":"/ro/client/items/Awakening_Potion.png","operator":"eq","expected":true},
-        {"action":"assert","observe":"asset","path":"/ro/client/items/Berserk_Potion.png","operator":"eq","expected":true}
+        {"action":"assert","observe":"asset","path":"/ro/client/items/Berserk_Potion.png","operator":"eq","expected":true},
+        {"action":"assert","observe":"asset","path":"/api/gacha/assets/gods/films/god-1-bishamonten-poster.jpg","operator":"eq","expected":true}
       ]
     },
     {

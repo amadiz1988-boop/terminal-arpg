@@ -1,10 +1,31 @@
 import path from 'node:path';
 import {isLocalIngestPath} from './local-ingest-policy.mjs';
+import gachaRecord from '../../docs/project-control/world-tree-gacha-v1-private-assets.json' with {type:'json'};
+export const GACHA_ASSET_RECORD_PATH='docs/project-control/world-tree-gacha-v1-private-assets.json';
+export const GACHA_PRIVATE_PROFILE='world-tree-gacha-v1-private-assets';
+export const GACHA_PRIVATE_ASSET_ROWS=Object.freeze(gachaRecord.files.map(r=>Object.freeze({
+  path:'ops/ro-stack/gacha-private-assets/'+r.path,size:r.bytes,sha256:r.sha256.toUpperCase(),source_class:'PRIVATE_ASSET_RELEASE'})));
+const gachaPaths=new Set(GACHA_PRIVATE_ASSET_ROWS.map(r=>r.path));
+export const isGachaPrivateAssetPath=p=>gachaPaths.has(p);
+// The exact Git record defines required paths; it does not authorize a new
+// private release. Every row must also exist in the authenticated inventory.
+export function assertGachaPrivateAssetInventory(paths,read,inventory){
+  if(!paths.includes(GACHA_ASSET_RECORD_PATH))return;
+  const record=JSON.parse(read(GACHA_ASSET_RECORD_PATH).toString('utf8'));
+  if(JSON.stringify(record)!==JSON.stringify(gachaRecord))throw Error('GACHA_ASSET_RECORD_CHANGED');
+  const rows=new Map(inventory.map(r=>[r.path??r.relative_path,r]));
+  for(const pin of GACHA_PRIVATE_ASSET_ROWS){
+    const r=rows.get(pin.path);
+    if(!r)throw Error('GACHA_PRIVATE_ASSET_REQUIRED:'+pin.path);
+    if(!['PRIVATE_ASSET_RELEASE','PRIVATE_PACKAGE_REQUIRED'].includes(r.source_class)||
+      r.size!==pin.size||r.sha256?.toUpperCase()!==pin.sha256)throw Error('GACHA_PRIVATE_ASSET_IDENTITY:'+pin.path);
+  }
+}
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
-    paths: Object.freeze(['ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
+    paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
       'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',
@@ -109,7 +130,7 @@ export function staticImportSpecifiers(text) {
 // Path-classified files plus every module they statically import (transitively).
 // Fails closed listing each import that is absent, excluded or outside the boundary.
 export function webRuntimeReleasePaths(paths, read) {
-  const tree = new Set(paths), out = new Set(paths.filter(p => webRuntimeSourceClass(p)));
+  const tree = new Set(paths), out = new Set(paths.filter(p => p!==GACHA_ASSET_RECORD_PATH&&webRuntimeSourceClass(p)));
   const queue = [...out].filter(p => /\.(mjs|js)$/.test(p)), errors = [];
   while (queue.length) {
     const from = queue.shift();
@@ -124,6 +145,10 @@ export function webRuntimeReleasePaths(paths, read) {
     }
   }
   if (errors.length) throw Error('WEB_RUNTIME_IMPORT_CLOSURE: ' + [...new Set(errors)].sort().join('; '));
+  if(out.has('ops/ro-stack/gacha-media.mjs')){
+    if(!tree.has(GACHA_ASSET_RECORD_PATH))throw Error('GACHA_ASSET_RECORD_REQUIRED');
+    out.add(GACHA_ASSET_RECORD_PATH);
+  }
   const leaks = POC_RELEASE_ALLOWLIST.filter(p => out.has(p) && LOCAL_PATH_RE.test(read(p).toString('utf8')));
   if (leaks.length) throw Error('WEB_RUNTIME_POC_LOCAL_PATH: ' + leaks.join('; '));
   return [...out].sort();

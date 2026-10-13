@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
+import {GACHA_ASSET_RECORD_PATH,isGachaPrivateAssetPath,GACHA_PRIVATE_ASSET_ROWS,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
 import {verifyReleasePin} from './krm-release-pin.mjs';
 import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
@@ -76,7 +77,7 @@ export function webPath(p,m,contract=KRM,inheritedProof){
     assertG95InheritedMp4(m,m.files?.find(row=>row.path===p));
     return p;
   }
-  fail(/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/(?:canonical-test-fixtures|world-tree-auction-v1-private-assets)\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
+  fail(p===GACHA_ASSET_RECORD_PATH||isGachaPrivateAssetPath(p)||/^(?:ops\/ro-stack\/(?:[A-Za-z0-9_-]+\.mjs|dashboard-service\.ps1|ro-stack\.ps1|dashboard\/assets\/.+\.(?:png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|(?:dashboard|persistent-agent|web-experience|quest-runtime)\/.+\.(?:mjs|js|json|css|html))|public\/ro\/.+\.(?:json|png|jpg|jpeg|gif|webp|svg|wav|mp3|ogg|bmp|bin|gz|woff2?)|docs\/ro-asset-index\/.+\.json|docs\/ro-floor-theme-asset-index\.json|docs\/project-control\/(?:canonical-test-fixtures|world-tree-auction-v1-private-assets)\.json)$/.test(p),'UNAUTHORIZED_WEB_PATH');
   return p;
 }
 export function validateAuthority(m,authority){
@@ -114,6 +115,7 @@ export function validateHeader(m, limits=policy,contract=KRM,inheritedProof){
     fail(f.path===f.relative_path && /^[a-f0-9]{64}$/i.test(f.sha256||'') && f.sha256===f.candidate_sha256,'MANIFEST_FILE_HASH_INVALID');
     fail(Number.isSafeInteger(f.size) && f.size>=0 && f.size<=limits.max_single_file_bytes,'SINGLE_FILE_BYTES_EXCEED_POLICY');
     fail(['GIT_SOURCE','PRIVATE_ASSET_RELEASE'].includes(f.source_class),'UNAPPROVED_SOURCE_CLASS');
+    if(isGachaPrivateAssetPath(f.path))fail(f.source_class==='PRIVATE_ASSET_RELEASE','GACHA_PRIVATE_SOURCE_CLASS');
     total+=f.size;fail(total<=limits.max_payload_bytes,'PAYLOAD_BYTES_EXCEED_POLICY');
     fail(f.production_preimage==='ABSENT' ? !f.production_preimage_sha256 : /^[a-f0-9]{64}$/i.test(f.production_preimage_sha256||''),'ROLLBACK_COVERAGE_MISSING');
     if(f.production_preimage_class!==undefined)fail(f.path===legacyLauncherPath &&
@@ -148,6 +150,13 @@ export function expectedPayload(candidateRoot,sha,assetManifest,{audit=false}={}
     if(item.kind==='directory')continue;
     if(!audit)fail(tracked.has(item.target_path)||assets.has(item.target_path),`UNAPPROVED_REQUIRED_FILE:${item.target_path}`);
     wanted.add(item.target_path);
+  }
+  if(wanted.has('ops/ro-stack/gacha-media.mjs')){
+    fail(tracked.has(GACHA_ASSET_RECORD_PATH),'GACHA_ASSET_RECORD_REQUIRED');
+    wanted.add(GACHA_ASSET_RECORD_PATH);
+    for(const r of GACHA_PRIVATE_ASSET_ROWS)wanted.add(r.path);
+    try{assertGachaPrivateAssetInventory([...wanted],p=>fs.readFileSync(boundedPath(candidateRoot,p)),assetManifest.assets);}
+    catch(e){if(!audit)throw e;closure.errors.push(e.message);}
   }
   if(!audit)fail(closure.errors.length===0,`CANDIDATE_RUNTIME_CLOSURE_FAILED:${closure.errors[0]||''}`);
   return {paths:[...wanted].sort(),tracked,assets,closure};

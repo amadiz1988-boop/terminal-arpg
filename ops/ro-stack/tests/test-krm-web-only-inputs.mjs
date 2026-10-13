@@ -166,13 +166,13 @@ for(const pin of ['live','web','release'])test('legacy sealed Web admission pres
 });
 
 test('release ships every module a shipped runtime module statically imports',t=>{
-  const {release:d}=derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\nimport fs from 'node:fs';\n",
-    'ops/ro-stack/gacha-media.mjs':"export {x} from './quest-runtime/contracts.mjs';\nexport const serveGachaMedia=()=>import('./persistent-agent/map-route.mjs');\n",
+  const {release:d}=derive(t,{'ops/ro-stack/dashboard.mjs':"import {status} from './http-error-status.mjs';\nimport fs from 'node:fs';\n",
+    'ops/ro-stack/http-error-status.mjs':"export {x} from './quest-runtime/contracts.mjs';\nexport const status=()=>import('./persistent-agent/map-route.mjs');\n",
     'ops/ro-stack/quest-runtime/contracts.mjs':'export const x=1;\n','ops/ro-stack/persistent-agent/map-route.mjs':'export {};\n',
     'ops/ro-stack/unrelated-tool.mjs':'export {};\n'});
   assert.equal(validateReleaseData(d).digest,d.digest);
   const ops=new Map(d.changes.map(r=>[r.path,r.operation]));
-  for(const p of ['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs','ops/ro-stack/persistent-agent/map-route.mjs'])
+  for(const p of ['ops/ro-stack/http-error-status.mjs','ops/ro-stack/quest-runtime/contracts.mjs','ops/ro-stack/persistent-agent/map-route.mjs'])
     assert.equal(ops.get(p),'ADD',p);
   assert.equal(ops.get('ops/ro-stack/dashboard.mjs'),'REPLACE');
   assert.ok(!d.inventory.some(r=>r.path==='ops/ro-stack/unrelated-tool.mjs'),'unimported modules stay out');
@@ -295,7 +295,7 @@ test('tooling in the import list is only the exact startup set; the executor gra
 
 test('this checkout: the fixed import list equals the recomputed closure and nothing else is admitted',()=>{
   const root=path.resolve(import.meta.dirname,'../../..');
-  const paths=git(root,'ls-files','-z','--','ops/ro-stack','docs/ro-asset-index').split('\0').filter(p=>p&&fs.existsSync(path.join(root,p)));
+  const paths=git(root,'ls-files','-z','--','ops/ro-stack','docs/ro-asset-index','docs/project-control/world-tree-gacha-v1-private-assets.json').split('\0').filter(p=>p&&fs.existsSync(path.join(root,p)));
   const closure=webRuntimeReleasePaths(paths,cachedReader(p=>fs.readFileSync(path.join(root,p))));
   assert.deepEqual(closure.filter(p=>!webRuntimeSourceClass(p)),[...WEB_RUNTIME_IMPORT_PATHS]);
   const admitted=paths.filter(p=>webRuntimeReleaseClass(p)==='DASHBOARD_WEB_IMPORT');

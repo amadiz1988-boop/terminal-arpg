@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-14 G8L-171 轉蛋私有素材准入候選
+
+PR #59 補齊 record 固定 2145 檔的 `WEB_PRIVATE_ADD` producer、私有 Git package／read contract、publisher、main tooling pin 與 APPLIED 玩家身分綁定；非 gacha `WEB_ONLY` 不因未使用 record 被拒。七項工程缺口一次修正，rehearsal self-check 與 TEST_PLAYER scenario 同批更新。原始素材隔離 pipeline 的雜湊讀回與拒絕測試 PASS，使用 synthetic authority；正式私有 ref 發布、部署、LIVE Browser 及玩家體驗量測待審查後接續。抽獎與兌換維持 LOCKED，Production 寫入 0。詳見[交付報告](project-control/world-tree-gacha-v1-report.md#5-g8l-171-私有素材發布路徑2026-10-14)。
+
 ## 2026-10-13 G8L-169 gb-f16b Web candidate 行尾來源
 
 中控接受 Web exact pin `74290a56`。candidate 工具新增指定 4 檔的 hash-pinned overlay：
