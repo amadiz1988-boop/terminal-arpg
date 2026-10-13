@@ -1,3 +1,16 @@
+## 2026-10-13T23:34:32+08:00 | START | G8L-171 prepare 繼承來源修復
+
+Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF；session=01a135e4-135a-7f32-a3a0-25a2786d42f5（turn_context 核實）。
+工作 = FIX_FORWARD PR #52 Claude review blocker。先寫失敗回歸，再從 exact predecessor Git 與固定私有素材 package 補齊完整 candidate，核對 sha256，保留拒絕 Production bytes 的測試。
+分支 = fix/G8L-171-prepare-inherited；HEAD=2230f44fa25ee6a0354ab84894a435e0c4f3b55d，等於已 fetch origin/main；產品提交及推送尚未執行。
+進行中分支數 = 3；口徑：未合併 origin/main 的 origin G8L 任務分支。另有本次指定本機分支尚未推送；推送後預期4，上限5。
+重疊 = PR #51 changed filenames 與 G8L-184 remote diff 已核對。本次預計 executor、candidate-source tests 與獨立來源 helper/report，overlap=NONE；gb-184 worktree 未操作。
+測試 = 尚未執行；planned related suites、完整 KRM、structure checks。registry 對應 g106-dashboard-service-recovery；登記的舊 g95 測試與 check-debug-tool-evidence.mjs 在現行 main 缺失，記錄工具缺口，沿用現行 source tests；不修改 G8L-184 registry。
+部署 = 未執行；Production prepare/deploy/freeze、DB writes、merge 禁止。首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED，工具修復不修改玩家路徑。
+下一步 = 紅燈回歸、最小修復、測試、一般推送、ONE PR（Refs G8L-171）、CI GREEN、CONTROL_LOG/Linear 原文同步、READY_FOR_OPUS 後停止。
+待決策 = 無遊戲內容變更；Claude Opus review 由專案管家安排。
+日誌自身提交、推送及 Linear 同步 = 寫入時尚未執行，完成後於對話回報。
+
 ## 2026-10-13 23:32:19 +08:00 | BRANCH ARCHIVE+DELETE | G8L-91 / G8L-163
 
 依專案管家 23:32：刪除前先記錄、貼 Linear，再刪除。
