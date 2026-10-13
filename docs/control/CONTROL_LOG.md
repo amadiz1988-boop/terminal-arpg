@@ -1,3 +1,120 @@
+## 2026-10-13 12:34:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r37
+
+gb-r37 START 2026-10-13T12:29:21+08:00
+model=claude-opus-5-5 effort=medium
+Task: independent review PR #37 (G8L-169) at fedff9aa, read-only, no edits/commits/push/merge/production.
+
+DONE gb-r37 G8L-169 PR #37 independent review  model=claude-opus-5-5 effort=medium  time=2026-10-13T12:33:37+08:00
+START=2026-10-13T12:29:21+08:00 (%TEMP%\gb-r37-start.txt)
+HEAD reviewed=fedff9aa (detached, worktree r37-review); diff base c0e50f2e
+VERDICT=CLEAN (no blocking finding). No edits, commits, push or merge. PRODUCTION_TOUCHED=NO.
+
+CHECKS
+1 No loosening: PASS.
+  - verifyFiniteArchive: no plan + pinned archive_limits still fails PLAN_REQUIRED (krm-finite-archive.mjs:136).
+    Also confirmed on the real f21 seal: KRM_FINITE_ARCHIVE_PLAN_REQUIRED.
+  - archive_plan branch is unchanged (SCHEMA, archiveLimits, PLAN_BASELINE).
+  - Stricter than before:
+    - archive_plan and copy_plan together fail PLAN_AMBIGUOUS;
+    - copy_plan without pinned limits fails LIMITS_REQUIRED;
+    - COPY_SCHEMA requires the plan, bundle.predecessor and contract closures to all be CURRENT_BASELINE_V1;
+    - copy_plan may not carry baseline_references.
+2 Full hashes and caps: PASS.
+  - Every row is read in full and SHA-256 checked. bundle.json is checked by its sha with the plan omitted plus the exact byte length.
+  - EXTRA_PHYSICAL_FILE and TOTALS (references==objects) are enforced.
+  - Caps run in copySealPlan before FiniteArchiveSeal.write's mkdir.
+  - No direct write bypasses the sink when copyPlan is set:
+    - mkdir is skipped;
+    - sql, config payloads (sealRolloverConfigPayloads plan arg) and predecessor objects (archive:sink) all go through the sink.
+  - Caps are checked again at verify (assertArchiveCaps).
+3 embedPlan fixed point: SOUND.
+  - The row sha does not depend on size. The loop stops when the size stabilises, at most 12 rounds, otherwise it fails PLAN_SIZE_UNSTABLE.
+  - The final assert ties the row bytes to the final length.
+  - The writer and verifier compute the reserve from the same expression on the same inputs.
+4 ACCEPTED_BASELINE_V1 archive_plan bytes: UNCHANGED.
+  - Differential test: c0e50f2e finish() vs fedff9aa finish(), 4 inputs x planOnly true/false = 8 cases, identical JSON (plan + bundle).
+  - The plan key order is the same.
+5 Consumer table: COMPLETE. My own git grep found no consumer the table missed:
+  - archive_plan|copy_plan|copySealPlan|krmCopyPlanSink|writeCopySeal|physical_bytes|metadata_reserve_bytes|krm-finite-archive imports;
+  - verifyBundle, finiteBaselineRefs and evidence_closure in krm-rollover, krm-rollover-admission, krm-web-only-executor and krm-hp60-authority-publication.
+  Notes:
+  - Web 6b189292 direct path (krm-rollover-admission.mjs:631-634, verifyAcceptedBaseline krm-executor-contract.mjs:760) reads only the bundle/journal/receipt hashes, no plan.
+  - The only physical_bytes readers outside core are deployment-wrappers/web742-skill516/*, which are historical E783 wrappers and not called by native-run.ps1.
+6 Real-data verification (read-only, in memory, no copy):
+  - The fixed verifyFiniteArchive was run on the f21 sealed/ dir (5730 files, 565046478 B), with a copy_plan built from the real bytes:
+    - PASS {physical_bytes:565046478, objects:5730, references:5730} in 2.1 s;
+    - verifier closure == physical set (missing 0, extra 0);
+    - writeNew bytes == json() format;
+    - an objects cap of 5729 fails CAP:objects.
+  - So FILE_CLOSURE, EXTRA_PHYSICAL_FILE, METADATA_RESERVE and TOTALS will not trip on the HP60 shape.
+7 E2E test (test-krm-copy-mode-chain.mjs) drives these steps for real on a temp root:
+  - writeCopySeal;
+  - forced full verify;
+  - 3x cached verify + baseline gate;
+  - executeKrm rollover -> APPLIED_AWAITING_ACCEPTANCE;
+  - full verify of the tx copy;
+  - health HEALTH_PASS;
+  - acceptance ACCEPTANCE_VERIFIED;
+  - finalize FINALIZED, drift CLOSED, receipt sha.
+  The tampers are meaningful:
+  - caps before the first byte (output absent);
+  - PLAN_REQUIRED / PLAN_AMBIGUOUS / COPY_SCHEMA x2 / FILE_CLOSURE / FILE_CHANGED;
+  - totals / references / reserve;
+  - extra file;
+  - same-size payload;
+  - CAP at verify.
+8 Reuse verdict NO: CORRECT.
+  - The f21 bundle has neither plan (read back: has_archive=false has_copy=false, closure CURRENT_BASELINE_V1, tooling.git_sha=c0e50f2e).
+  - Embedding a plan changes bundle_sha.
+  - tooling_sha and the executor fingerprint change after the merge.
+9 f22 instructions: CORRECT and COMPLETE.
+  - In native-run.ps1, '.local/g8l169-f21' appears exactly at lines 1, 13, 18, 50 and 54. $sealed, archive-plan and seal-capacity derive from $dir.
+  - These inputs still exist with their pinned hashes:
+    - g8l169-f14/producer/manifest.json;
+    - %TEMP%\gb-f16b-overlay.json D8A0447A;
+    - g8l168-f11/archive-limits.json BE8B2140;
+    - hp60-input.json 4C5CA7F5;
+    - f21 candidate-capacity-plan 5E9D0C15.
+  - .local/g8l169-f22 is absent. The deploy worktree is clean at c0e50f2e (it must ff to merged main first).
+  - Previous bundle PC10 (archive_plan) is unchanged for seal-capacity.
+  - f21 archive-plan.json copy_plan has no references, so COPY_PLAN_TOTALS confirms archivePlanOnly must re-run.
+  - After materialize: authority-prepare/publish, v2 precheck/admit/seal, apply, health, acceptance, finalize and Web WEB_ONLY have no plan reads beyond verifyBundle/verifyFiniteArchive.
+
+FINDINGS (none blocking)
+N1 test-coverage, NO_FIX:
+   - The e2e test assembles the seal by hand and calls writeCopySeal directly.
+   - The constructKrmBundle wiring (krm-release-bundle.mjs:314 limits argument, :401-403 branch) is covered only by reading the code.
+   - No KRM test drives sealKrmBundle; that gap existed before this PR, because precheck needs live Git.
+   - The f22 materialize is the first real run. Recommend adding f7's optional fail-fast line after materialize (copy_plan.schema_version check).
+N2 test-precision, NO_FIX:
+   - The same-size payload tamper asserts only /KRM_/ and does not pin which check fires.
+   - Several plan tampers accept (TOTALS|FILE_CHANGED), because the bundle.json length may shift.
+   - The rejection is still real.
+N3 f22 risk, informational, RETURN_TO_USER only if it fires:
+   - f21 stopped 0.5 ms into verifyFiniteArchive. These later checks have never run on the real HP60 bundle:
+     - the rest of verifyBundleUncached (closure binding, release checks);
+     - deriveHp60Cutover/assertBundleRelease;
+     - verifyAppliedForwardPredecessor;
+     - validateToolingAuthority;
+     - createAuthorityCommit.
+   - None of them reads plan fields, so PR #37 neither causes nor fixes them. A PASS of f22 past authority-prepare is not yet proven.
+N4 f22 precondition, informational:
+   - %TEMP%\gb-f16b-overlay.json (line 56, pinned D8A0447A) is outside the worktree. It must survive until f22 runs.
+   - Re-check lease 90a7785d is at fence 40 before apply (as f7 says).
+
+TESTS (this run, HEAD fedff9aa)
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 356, pass 355, fail 0, skipped 1 (KRM_HP60_INPUT env gate), cancelled 0, exit 0
+- node --test test-g8l154-offline-regression.mjs test-seal-once-v2-timing.mjs: tests 12, pass 10, fail 0, skipped 2
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 violations=0
+- Ad-hoc (outside repo, temp scripts deleted): ACCEPTED finish differential 8/8 identical; real f21 seal verifier PASS + 2 fail-closed checks.
+
+CLEANUP
+- Removed only artifacts this run created in r37-review: .local/ro-stack/deployment-records/timings (7 timing files) and scripts/__pycache__.
+- The untracked .githooks/* were already present at start and were not touched.
+- f21 files and the deploy worktree were only read.
+
+LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry from this review). BRANCHES=none touched. UNPUSHED=none. Active branch count=UNKNOWN (not inventoried).
+
 ## 2026-10-13 12:29:18 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f7 (PR #37)
 
 NOTE: the first gb-f7 attempt (session 9d5e15bc, START 12:15 +08:00, %TEMP%\gb-f7-try1-start.txt) was cut off when the PC connection dropped, before it changed anything. It was relaunched at 12:16:17 as session a900ff84; the START/DONE below are from the relaunch.
