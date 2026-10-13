@@ -1,3 +1,28 @@
+## 2026-10-13 18:12:52 +08:00 | CORRECTION | G8L-179 gb-acc179 DONE
+
+The DONE entry above (de9cc85b) printed empty stage names, an empty real_diff and empty test counts because of a field-name mismatch in my summary script. The run itself is unchanged (all exits 0). Corrected values from the same rehearsal log:
+- continuation real_diff: status=TOOLING_ONLY pin=81eb82f7 head=f8f6b115 paths=44 rejected=[]
+- stage	status	ms
+pin	PASS	516.4
+pin_facts	PASS	54.2
+seal	PASS	917.1
+capacity	PASS	2.3
+bind	PASS	14.4
+continuation	PASS	358.3
+authority	PASS	323
+precheck	PASS	100.4
+admit	PASS	97.9
+apply	PASS	1766.7
+health	PASS	878.2
+browser	PASS	4.7
+acceptance	PASS	977.8
+finalize	PASS	2613.9
+provenance	PASS	248
+lease_release	PASS	1.8
+drift_close	PASS	0.9
+monitor	PASS	21.6
+web_only	PASS	361.2
+
 ## 2026-10-13 18:12:28 +08:00 | DONE | G8L-179 gb-acc179 acceptance rehearsal on main
 
 DONE gb-acc179 time=2026-10-13T18:12:28+08:00 main=f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 RESULT=PASS
