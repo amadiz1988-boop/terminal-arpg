@@ -29,13 +29,15 @@ jobs:
       - name: KRM tests
         # Windows-only tests are skipped by exact test name so the rest of each
         # file still runs on Linux:
-        # - test-krm-g8l166-native-contract.mjs "isolated PowerShell checks":
-        #   spawns powershell.exe and asserts process.platform === 'win32'.
+        # - test-krm-g8l166-native-contract.mjs "isolated PowerShell checks" and
+        #   "executable token port preserves" (2 tests): spawn powershell.exe
+        #   and assert process.platform === 'win32'.
         # - test-krm-player-live-acceptance.mjs "real isolated Chrome":
         #   launches C:/Program Files/Google/Chrome/Application/chrome.exe.
         run: >-
           node --test
           --test-skip-pattern="isolated PowerShell checks"
+          --test-skip-pattern="executable token port preserves"
           --test-skip-pattern="real isolated Chrome"
           ops/ro-stack/tests/test-krm*.mjs
 
