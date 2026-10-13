@@ -1,3 +1,7 @@
+## 2026-10-13 16:36:13 +08:00 | START | G8L-179 gb-179a deploy-tool overhaul (scope + build)
+
+START gb-179a card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:36:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool base=origin/main fcfa60c1 basis=user decision 16:33-16:35 (today only G8L-179, no plan approval needed)
+
 ## 2026-10-13 16:36:05 +08:00 | STOPPED | G8L-169 gb-d1b
 
 The user changed priority (16:34/16:35): today only G8L-179. I stopped gb-d1b (Cursor Opus, my own run) at 16:35 +08:00 before it committed. Its untested WIP is saved as 8eb5b16e on branch wip/G8L-169-d1b. PR #41 is unchanged (head 1e97d4bb, review BLOCKING, not merged). Production is untouched: APPLIED rev12, lease 90a7785d ACTIVE fence 41. No HP60 production step today.
