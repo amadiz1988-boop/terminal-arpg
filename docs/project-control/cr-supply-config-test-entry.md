@@ -13,7 +13,7 @@ G106 Web／Test 來源交件。PC 與 HUNT 合併正式發布；本窗不部署�
 W2-2 整合：HTTP 入口沿用現有 `RO_TEST_FIXTURE_COMMANDS_ENABLED` 開關，預設關閉。
 只有值為 `1` 才啟用；未設定、`0` 或其他值回 HTTP 503 `fixture_transport_disabled`，在讀取 request body、角色或設定前停止。
 啟用後仍須通過原 Admin、support、origin、指定身分、revision 與 Native 回執檢查；本輪沒有開啟任何正式環境開關。
-來源 `74290a56` 的 Bullet 分類變更因影響普通玩家裝備入口而跳過；`HANDOFF.md` 保留為歷史交接紀錄。
+來源 `74290a56` 的 Bullet 分類修正已由 G8L-171 合併還原為 equipment；`HANDOFF.md` 保留為歷史交接紀錄。
 
 `GET /api/admin/test-fixture/cr-supply-config?role=CR1` 取得目前 config revision、快照與 Native 讀回。
 CR2 使用同一路由及 `role=CR2`。
