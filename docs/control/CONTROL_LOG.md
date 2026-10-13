@@ -1,3 +1,7 @@
+## 2026-10-13 18:30:02 +08:00 | START | G8L-169 gb-hp60 HP60 production one-pass deploy (G8L-179 tool)
+
+START gb-hp60 card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:02+08:00 cwd=C:\Users\Administrator\.codex\worktrees\hp60-deploy tooling main=f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 basis=USER APPROVED 18:29 Taipei. Order: rehearsal -> read-only collect-all preflight -> player-scenario-runner synthetic -> browser last -> acceptance/finalize/lease release/drift close -> Web 6b189292 WEB_ONLY. supply-return NOT_TESTABLE_SYNTHETIC. Cloudflare-origin console errors ignored.
+
 ## 2026-10-13 18:12:52 +08:00 | CORRECTION | G8L-179 gb-acc179 DONE
 
 The DONE entry above (de9cc85b) printed empty stage names, an empty real_diff and empty test counts because of a field-name mismatch in my summary script. The run itself is unchanged (all exits 0). Corrected values from the same rehearsal log:
