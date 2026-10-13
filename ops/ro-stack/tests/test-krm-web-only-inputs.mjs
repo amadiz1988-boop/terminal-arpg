@@ -127,6 +127,23 @@ test('release ships every module a shipped runtime module statically imports',t=
   assert.ok(!d.inventory.some(r=>r.path==='ops/ro-stack/unrelated-tool.mjs'),'unimported modules stay out');
 });
 
+test('release retires imported modules and historical POC source outside the next shipped closure',t=>{
+  const prod=production(t),src=sourceRepo(t,{'ops/ro-stack/gacha-media.mjs':'export {};\n'}),
+    predecessor=readFinalizedPredecessor(prod,PRED);
+  const retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs',
+    'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs'];
+  for(const p of retired)predecessor.files.push({path:p,sha256:sha('old module'),size:10,source_class:'GIT_SOURCE'});
+  const d=deriveWebRelease({predecessor,source:gitSourceTree(src.root,src.sha),webRef:'refs/heads/exact-web',
+    owner:OWNER,transaction:TX,productVersion:TX,executor:EXEC});
+  assert.equal(validateReleaseData(d).digest,d.digest);
+  for(const p of retired){
+    assert.equal(d.changes.find(r=>r.path===p)?.operation,'DELETE',p);
+    assert.ok(!d.inventory.some(r=>r.path===p),p);
+  }
+  assert.ok(d.inventory.some(r=>r.path==='docs/readme.md'),'unrelated source retained');
+  assert.ok(d.inventory.some(r=>r.path==='public/ro/client/a.png'),'private assets retained');
+});
+
 test('a missing, excluded or out-of-boundary import fails closed with the import listed',t=>{
   assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\n"}),
     /WEB_RUNTIME_IMPORT_CLOSURE: MISSING ops\/ro-stack\/dashboard\.mjs -> \.\/gacha-media\.mjs/);

@@ -96,6 +96,12 @@ export function webRuntimeReleaseClass(p) {
   if (c) return c;
   return safePath(p) && !excluded(p) && IMPORT_SET.has(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
 }
+// Previously shipped POC source may be retired, while ADD/REPLACE keeps the
+// current exact allowlist. Builders require a GIT_SOURCE predecessor row.
+export function webRuntimeDeletionClass(p) {
+  return webRuntimeReleaseClass(p) || (safePath(p) && excluded(p) &&
+    new RegExp(WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.pattern).test(p) ? 'DASHBOARD_WEB_SOURCE' : null);
+}
 const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)\1|^[ \t]*import\s*(['"])([^'"\r\n]+)\3|\bimport\(\s*(['"])([^'"\r\n]+)\5\s*\)/gm;
 export function staticImportSpecifiers(text) {
   return [...String(text).matchAll(IMPORT_RE)].map(m => m[2] ?? m[4] ?? m[6]);
