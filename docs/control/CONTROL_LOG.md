@@ -1,3 +1,14 @@
+## 2026-10-14T06:01:33+08:00 | G8L-171 | gb-gacha22 RESUMED START
+
+- 工作：依 gb-gacha22-run/PROMPT.md 接續 gb-gacha21 未提交的既有 WIP；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 命令，service_tier=default 命令覆寫。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy，HEAD=f1171f76cf504e5515007b735c8ffe0f9115826d；前輪 CONTROL_LOG SOURCE_FIX START=e895efca2f31ee3221e55caea615887e9b378fb8。產品提交／推送／PR 尚未執行。
+- 範圍：審查既有 6 個 ops/ro-stack 修改與新 test-krm-gacha-private-assets.mjs，重跑 targeted 與 gacha tests；逐檔提交、正常推送、建立 Refs G8L-171 PR；CI 全綠後同步 READY 與 exact head，再停止交給 Opus review。
+- 已有證據：gb-gacha21 ORIGINAL_ASSET_CHECK=PASS 2145/2145，MISSING=0、MISMATCH=0；TARGETED_TESTS_PASS=99/99；REAL_BYTE_DELIVERY=PASS，2145 私有素材／26478018 bytes，隔離 synthetic private package authority，canonical_private_release_admitted=false。本輪測試尚未執行。
+- 推送：本筆 CONTROL_LOG 尚未提交／推送／Linear 同步，完成後核對 remote SHA 與同文讀回；未預報成功。
+- 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不推 main；既有 .githooks 保留並排除提交。
+- 進行中分支數：全專案 active owner 未確認，本輪尚未重新盤點。
+- 下一步：同文同步本筆 START 後重跑驗證、提交／PR／CI；遇 blocker 記錄 BLOCKED 並停止。無新增遊戲內容決策。
+
 ## 2026-10-14T05:45:57.132693+08:00 | G8L-171 | gb-gacha21 SOURCE_FIX START
 
 - 工作：npm ci 完成，acorn=8.18.0，tooling f1171f76 工作樹 git status --porcelain 為空，node_modules/acorn/package.json 已確認 ignored。model=gpt-6.1-sol effort=ultra Fast=OFF。
