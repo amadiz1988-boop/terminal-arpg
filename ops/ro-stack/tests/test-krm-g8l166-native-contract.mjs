@@ -60,12 +60,13 @@ for(const [name,edit] of [
   const d=release();edit(d);assert.throws(()=>toolingRefForRelease(d),/KRM_HP60_SUCCESSOR_/);
 });
 test('HP60 contract rejects changed retained configuration or overlays',()=>{
-  const c={tooling_ref:MAIN_TOOLING_REF,rollover:{native_mode:'APPLY',config:{mode:'ADOPT'},evidence_closure:'CURRENT_BASELINE_V1',
+  const c={tooling_ref:MAIN_TOOLING_REF,web:{accepted_source_sha:P.web,release_commit:P.web},rollover:{native_mode:'APPLY',config:{mode:'ADOPT'},evidence_closure:'CURRENT_BASELINE_V1',
     predecessor:{lease_id:P.lease,owner_task_id:P.owner,terminal:'APPLIED',transaction_id:P.predecessor,
       journal_revision:12,journal_sha256:P.journal,release:{native_sha:P.parent},web_overlays:[]}}};
   assert.doesNotThrow(()=>assertHp60Contract(release(),c));
   for(const edit of [c=>c.rollover.config.mode='APPLY',c=>c.rollover.predecessor.web_overlays.push({}),
-    c=>c.rollover.predecessor.lease_id='other',c=>c.tooling_ref=LEGACY_TOOLING_REF]){
+    c=>c.rollover.predecessor.lease_id='other',c=>c.tooling_ref=LEGACY_TOOLING_REF,c=>delete c.web.release_commit,
+    c=>c.web.release_commit=P.native]){
     const next=structuredClone(c);edit(next);assert.throws(()=>assertHp60Contract(release(),next),/KRM_HP60_SUCCESSOR_/);
   }
 });

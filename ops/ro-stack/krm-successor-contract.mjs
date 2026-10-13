@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KRM, G112_NATIVE_SHA, assertKrmTuple,krmAdditiveSqlRetention,krmDigest,krmNativeConfigPaths,krmServiceHistoryIndex } from './krm-release-identity.mjs';
 import { boundedPath, digest, readJson } from './legacy-production-baseline.mjs';
-import { verifyWebReceipt, git } from './web-complete-manifest.mjs';
+import { verifyWebReceipt, git } from './web-complete-manifest.mjs'; import { verifyReleasePin } from './krm-release-pin.mjs';
 import { sourceBlob } from './post-debt-eol-proof.mjs';
 
 const historicalKrm=KRM;
@@ -187,8 +187,8 @@ export function verifyKrmSource(root, authority) {
   check(git(root,'remote','get-url','origin') === authority.repository &&
     git(root,'rev-parse','HEAD') === authority.accepted_source_sha &&
     !git(root,'status','--porcelain=v1','--untracked-files=all'), 'KRM_SOURCE_NOT_CLEAN_EXACT_SHA');
-  check(git(root,'ls-remote','--exit-code','origin',authority.release_ref).split(/\s/)[0] ===
-    authority.accepted_source_sha, 'KRM_RELEASE_REF_CHANGED');
+  check(authority.release_commit!==undefined ? verifyReleasePin(root,authority) : // G8L-169 exact immutable pin
+    git(root,'ls-remote','--exit-code','origin',authority.release_ref).split(/\s/)[0]===authority.accepted_source_sha, 'KRM_RELEASE_REF_CHANGED');
   return true;
 }
 

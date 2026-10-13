@@ -9,6 +9,9 @@ export const HP60_SUCCESSOR=Object.freeze({
   lease:'90a7785d-c967-40e0-963e-249b3ec2a6b9',
   native:'208b9d6a707b12015e4f155e7a628b782a25b94b',
   parent:'e783ec59ec552f70e7fe1f99b7734810302aec56',
+  // Retained Web candidate. Its release branch advanced to a WIP commit, so the exact
+  // accepted commit itself is the immutable pin (G8L-169).
+  web:'74290a56ce7015c9b951f713f326bd6625ef9e22',
   journal:'9DCF7A44B96AF6213DB2A30B092C5B249E9AA450FBBFBE819936DFA0637C2E1C',
   revision:12,fence:40,nextFence:41,
 });
@@ -46,6 +49,7 @@ export function assertHp60Contract(d,c){
   assertHp60Release(d);
   const r=c.rollover,pred=r?.predecessor;
   need(c.tooling_ref===MAIN_TOOLING_REF,'TOOLING_REF');
+  need(c.web?.accepted_source_sha===p.web&&c.web.release_commit===p.web,'WEB_PIN');
   need(pred?.lease_id===p.lease&&pred.owner_task_id===p.owner&&pred.terminal==='APPLIED'&&
     pred.transaction_id===p.predecessor&&pred.journal_revision===p.revision&&
     pred.journal_sha256?.toUpperCase()===p.journal&&pred.release?.native_sha===p.parent,'LEASE_BINDING');
