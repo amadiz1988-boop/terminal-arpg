@@ -1,3 +1,255 @@
+## 2026-10-13 20:57:04 +08:00 | CLAUDE DONE x4 + START x4 | G8L-171 / G8L-181
+
+RUN=gb-r49  獨立審查 terminal-arpg PR #49（perf/G8L-181-bundle-verify-cache head 4e7d1bff，base main 80e7caed）
+CARD=G8L-181  reviewer model=claude-opus-5-5（Claude Code CLI）
+TIME_START=2026-10-13 20:48 (Asia/Taipei)  TIME_END=2026-10-13 20:53 (Asia/Taipei)
+
+VERDICT=BLOCKING
+原因：PR 與目前的 main 合併後，兩個測試會失敗（B1）。PR head 單獨跑是乾淨的。修正只需一行，下方已驗證。
+
+== B1（BLOCKING，處置：FIX_MINIMAL）合併後自檢失敗 ==
+FACT：main 在 0813dcd8 之後新增了 docs/control/HANDOFF_PC10.md（#40）、scripts/storage-budget-guard.mjs 與 scripts/test-storage-budget-guard.mjs（#47）。
+FACT：在暫時 worktree 建立合併結果 c2893993（write-tree + commit-tree，沒有建立任何 ref），以 detached HEAD 執行：
+  node --test ops/ro-stack/tests/test-krm-*.mjs -> tests 430, pass 427, fail 2, skipped 1
+   ✖ test-krm-tooling-continuation.mjs:204 'this checkout: self-check pin..HEAD is a tooling-only continuation'
+     rejected=[scripts/storage-budget-guard.mjs NOT_TOOLING, scripts/test-storage-budget-guard.mjs NOT_TOOLING]
+   ✖ test-krm-rehearsal.mjs 'HP60-shaped rehearsal passes end-to-end...' -> stage continuation REHEARSAL_REAL_DIFF_NOT_TOOLING
+     （krm-rehearsal.mjs:95-96，pin 0813dcd8，相同的兩個 rejected）
+FACT：docs/control/HANDOFF_PC10.md 符合 /^docs\//，沒有被拒絕。docs/ 不需要重新釘選。
+修正（已在暫時 worktree 驗證）：ops/ro-stack/krm-tooling-continuation.mjs:20（PR head）
+  -  /^ops\/ro-stack\/plans\//,/^docs\//,...
+  +  /^ops\/ro-stack\/plans\//,/^scripts\/(test-)?storage-budget-guard\.mjs$/,/^docs\//,...
+  CONTINUATION_SELF_CHECK_PIN（krm-rehearsal.mjs:52）維持 0813dcd8，不需要重新釘選。
+  修正後在合併結果上：test-krm-*.mjs 430 / pass 429 / fail 0 / skipped 1（skip 是作者提到的同一個既有條件式 HP60 build skip）。
+  探測：只接受 scripts/storage-budget-guard.mjs 與 scripts/test-storage-budget-guard.mjs；
+  拒絕 scripts/storage-budget-guard.mjsx、scripts/x/storage-budget-guard.mjs、scripts/test-storage-budget-guard.mjs.bak、
+  scripts/prepare-native-candidate.mjs、.gitattributes、.gitignore。
+  同時在測試 test-krm-tooling-continuation.mjs:209-213 加上這些斷言（兩條 guard 路徑接受；上面的相似路徑拒絕），並在第 13-16 行的註解補上原因
+  （唯讀容量 guard，seal 路徑另由 krm-seal-capacity.mjs 做 hash 釘選）。
+  採用 gb-r47 F1 的理由：只加精確路徑。scripts/ 含 release 產生或准入程式，不可整個開放。
+  替代方案（不建議）：把 pin 改成 80e7caed。可以修好測試，但下一個非工具的 main 合併又會壞掉，也沒有說明 guard 的分類。
+  合併順序：先 rebase 或 merge 目前的 main 到 PR 分支（一般 merge commit，不 force push），加入這一行與測試後再重跑。
+
+== F2 評估（gb-r47 F2：.gitattributes eol=lf 給 guard）==
+FACT 已重現：在合併 worktree 中，core.autocrlf=true，git ls-files --eol 顯示 scripts/storage-budget-guard.mjs 為 i/lf w/crlf。
+  工作副本 sha256=9E36C480...，HEAD blob=1C60105E...（G8L-168/169 文件與 ops/ro-stack/plans/G8L-169-hp60-metadata-measurement.json:75 的釘選值）。
+  新 checkout 傳給 krm-seal-capacity guard --guard-sha256 1C60... 會以 GUARD_HASH 失敗。F2 成立。
+處置：FIX_MINIMAL，另開 commit 或 PR，不阻擋 #49。修正：.gitattributes 在第 7 行 `.githooks/* text eol=lf` 後加一行
+  `scripts/storage-budget-guard.mjs text eol=lf`（之後在既有 checkout 刪除該檔再 checkout，或 git add --renormalize 驗證 hash=1C60...）。
+耦合注意（新發現）：.gitattributes 與 .gitignore 一樣不是工具路徑（已探測：NOT_TOOLING）。而且這樣才正確，因為 .gitattributes 會改變 checkout 的位元組（eol、LFS filter）。
+  所以只要 F2 合併到 main，pin 0813dcd8 的自檢就會再次失敗。F2 的 commit 必須同時把 CONTINUATION_SELF_CHECK_PIN
+  （krm-rehearsal.mjs:52）改到包含該 .gitattributes 變更的 commit 或其後；或者在 F2 合併後由下一個 G8L 卡重新釘選。
+  不要把 .gitattributes 加進 TOOLING_PATHS_V1。
+
+== 摘要快取審查（是否放寬檢查）==
+FACT：
+- stat 綁定：krm-verified-digest-cache.mjs:273-274 綁定 size、mtimeNs、ctimeNs、birthtimeNs、ino、dev（bigint lstat）。命中需要全部相同；讀取後的 stat 不同時不記錄（:310-313）。
+- namespace：bundle digest、tool fingerprint（schema、node 版本、5 個模組的位元組）、scope dir（:289-291、:278-279）。只在 verifyBundleMeasured 中 hash(file) 比對 bundle.json 成功後才註冊（krm-release-bundle.mjs:158-159）。bundle.json 本身一律做完整 hash。
+- 快取只存摘要，不存結論：每個呼叫點仍與封存的預期 hash 比對（executor-contract :36、:48；finite-archive :116；release-bundle :168）。
+- 模式：health/acceptance/finalize=reuse；apply/upgrade/rollover/resume=record；其他=off（krm-release-executor.mjs:190-193），finally 時重設為 off。
+  executeKrm 每個 CLI process 只呼叫一次（krm-release-executor.mjs:1657/1689、deploy-native-candidate.mjs:370），rehearsal 依序呼叫，沒有發現模式全域狀態的併發問題。
+- production 路徑防護：cacheDirectory 拒絕 productionPath（ghost-island-production 片段）與 root 內或等於 root 的目錄（:267-272）。safeOutputDirectory 套用 production cwd 規則。測試 :452-460 涵蓋。
+- kill switch：KRM_VERIFY_CACHE=0/off/false 讓每次設定模式都變成 off（:263），測試 :461-468 涵蓋。
+- resolveEvidenceLocation 去重（executor-contract :19、:28）只在 object.path===ref.path 時重用剛才 at() 的結果，防護本身不變。
+- opaque 路徑：大小比對改用 verifiedDigest().size，在 off/miss 時是讀到的位元組長度，在 hit 時是目前 lstat 大小，且大小已綁定。等價。
+測試證明偵測篡改：:427-433（大小、ino、dev、mtime 都相同，只有內容與 ctime 改變 -> KRM_EVIDENCE_HASH_CHANGED）、:434-439（替換檔案）、:440-451（bundle/fingerprint/entries hash/損毀 -> 完整重算）、:469-482（rehearsal：apply 記錄後篡改 -> health FAIL）。以上在 PR head 與合併結果都通過。
+
+R1（RETURN_TO_USER，不阻擋）信任邊界放寬，相對收益偏小
+  FACT：reuse 命中時，health/acceptance/finalize 的完整性證明依賴（a）stat 綁定，以及（b）%TEMP% 中未簽章的快取檔（entries_sha256 只能偵測損毀，不能偵測偽造）。
+  能寫入該檔案的程式可以用 SetFileInformationByHandle(FileBasicInfo) 還原 mtime/ctime（只需要 FILE_WRITE_ATTRIBUTES）。能寫入使用者 TEMP 的程式可以偽造摘要項目。作者已列為 NO_FIX 2/3。
+  FACT（作者的數據）：scaled fixture 中，off（只有 at() 去重）33.5s，reuse 31.75s。快取本身只省約 1.75s / 43.7s（約 4%），大部分的 -27% 來自 at() 去重。作者也估計 hash 只占物件成本約 10%。
+  請中控決定：接受這個信任邊界（目前預設 TEMP）；或者 KRM_VERIFY_CACHE_DIR 必須指向 ACL 相符的狀態目錄，否則預設 off；或者只合併 at() 去重與 opaque 路徑，快取預設 off。
+  production 效果【資料不足，無法確認】（只有 fixture 數據）。
+
+R2（NO_FIX）TOOL_FILES 指紋讀的是工作副本位元組。CRLF 與 LF 的 checkout 會得到不同指紋，只會造成快取未命中（較嚴格），不影響正確性。
+
+== TOOLING_PATHS_V1 plans 與 .gitignore ==
+- /^ops\/ro-stack\/plans\// 有錨定，測試涵蓋 plans/、plansx、ops/plans、dashboard/plans、無斜線的 'ops/ro-stack/plans'（:209-213）。通過。
+- 註解改成「只新增路徑類別時保留 v1」（krm-tooling-continuation.mjs:10-11）：新增路徑對已准入紀錄是超集合，讀回時不會失效。可以接受。
+- .gitignore 不列為工具的推理正確：.gitignore 決定 clean-source gate（git status --untracked-files=all）看得到什麼，而 fixedExecutorIdentity 從磁碟讀取 import。
+  測試 'finalized HP60 pin cannot be continued past the .gitignore change' 在 PR head 與合併結果都通過。同樣的推理也適用於 .gitattributes（見 F2）。
+
+== 執行的測試（只在一個暫時 worktree %TEMP%\gb-r49-wt，結束時已移除並 prune）==
+1. PR head 4e7d1bff：node --test ops/ro-stack/tests/test-krm-*.mjs -> 430 / pass 429 / fail 0 / skipped 1
+2. 合併結果 c2893993（PR head + origin/main 80e7caed，沒有衝突）：同一套 -> 430 / pass 427 / fail 2 / skipped 1（B1）
+3. 合併結果 + B1 一行修正（只改工作副本）：同一套 -> 430 / pass 429 / fail 0 / skipped 1
+   定向：test-krm-tooling-continuation + verified-digest-cache + rehearsal -> 45/45 pass
+   node --test scripts/test-storage-budget-guard.mjs -> 27/27 pass
+   node scripts/check-structure-budget.mjs -> STRUCTURE_BUDGET = PASS violations=0
+4. F2：git ls-files --eol 與 sha256 比對（見上方）
+
+== 規則遵守 ==
+沒有 push、沒有 GitHub 留言、沒有合併、沒有呼叫 REST API、沒有存取 production、沒有終止任何 process，共用 worktree 也沒有編輯。
+只執行 git fetch origin。合併 commit c2893993 是一個沒有 ref 的物件（之後由 git gc 清除）。
+暫時 worktree 用 --force 移除（裡面有 post-checkout hook 產生的未追蹤 .githooks 與 scripts/__pycache__），已執行 prune。
+CONTROL_LOG / Linear：此審查沒有寫入，交由中控處理。進行中分支數（全專案）：沒有盤點，未確認。
+
+## gb-r50 G8L-171 independent review of PR #50 + candidate gacha lock audit
+TIME=2026-10-13 20:53–20:56 (Asia/Taipei, +08:00)
+CARD=G8L-171  model=claude-opus-5-5 effort=medium (Claude Code CLI)
+PR_HEAD=0505e9b9c4e1dd15fd12df871e247c257b534283 (feat/G8L-171-source-browser-runner, base origin/main d8bc0159; diff = 3 files, +350/-24)
+CANDIDATE=origin/web/G8L-171-6b189292-bullet-fix = bcc89df563f3e0ba9ca632b8559ff2d95709d21d (6b189292 is an ancestor)
+WORKTREE=C:/Users/Administrator/.codex/worktrees/gb-r50, detached at 0505e9b9, created 20:53, removed 20:55 (git worktree remove --force; untracked items were only hook-generated .githooks/post-* and scripts/__pycache__)
+READ-ONLY: no commits, no pushes, no edits, no PR, nothing posted to GitHub, no merge. PRODUCTION_TOUCHED=NO. Only my own node/git/headless Chrome children ran; runner cleanup browser/listener/profile_removed all true. Staged gacha assets were only read (hash check).
+
+VERDICT=BLOCKING   (one blocking functional gap; the safety properties asked about are all clean)
+LOCKED=YES         (draw and exchange are locked in the candidate, client and server, with assets present)
+
+### 1. PR #50 review (file:line at 0505e9b9)
+| check | result | evidence |
+|---|---|---|
+| no second server runtime | PASS | Only an in-process node:http listener (krm-source-browser-runner.mjs:95-122, 141). No login/char/map, DB or dashboard.mjs start. |
+| loopback only | PASS | listen(0,'127.0.0.1') :141; CDP Fetch fails every request whose origin is not the loopback origin and records it (:150-152); my run network_external_blocked=[]. Listener closure re-probed after the run (:182). |
+| productionTouched false | PASS | Constant false in the output (:192); repo path containing ghost-island-production rejected (:40); output dir inside Production rejected via freshOutputDirectory. |
+| SHA binding | PASS | Full 40-hex commit required, abbreviations/refs/tree SHAs rejected (:44-48, test :61-69); only DASHBOARD_WEB_SOURCE blobs of that SHA served via git cat-file --filters (:49-52, :114); post-run blob id + bytes re-verified (:124-131, :183). |
+| output shape vs deriveBrowserGates (krm-web-only-inputs.mjs:222-248) | PASS | source, results[{name,width,height,result}], errors[], console[], screenshots[{abs path,sha256}] with "<width>-" prefix, pass, productionTouched, cleanup.browser/listener all present (:190-196). Test :101-116 proves acceptance for its own SHA and rejection for wrong SHA / productionTouched:true. |
+| tests | PASS (with pre-existing failures) | test-krm-source-browser-runner.mjs 5/5 PASS (20:53:36–20:53:44). All KRM tests: 426 tests, 423 pass, 2 fail, 1 skip (20:55:17–20:55:36), identical to the author's count. Failing: "HP60-shaped rehearsal passes end-to-end..." and "this checkout: HP60 pin..HEAD is a tooling-only continuation" (NOT_TOOLING vs TOOLING_ONLY), the known P4 on main per the author. I did not re-run on main d8bc0159 myself, so "pre-existing" is the author's claim plus matching names/counts. Log: %TEMP%\gb-r50-ev\krm-tests.txt sha256 75476ff3e1316f03efb5ca34c857ae4383324216f5f1fa94a7e2754f2aae5b22 |
+
+Findings (Scope Stop Guard disposition):
+- F1 BLOCKING / FIX_MINIMAL: the runner never serves gacha media. /api/gacha/assets/* always returns 204 (:22, :101-104) and GACHA_PRIVATE_ASSET_ROOT is read nowhere in the runner. So a-gacha in the pinned plan (G8L-171-web-browser-scenario.json sha256 cf84ac07...e514) can never pass in source mode, even now that a hash-matching staged asset copy exists, and no passing SourceBrowserResults can be produced for any candidate with this plan. Minimal fix: when GACHA_PRIVATE_ASSET_ROOT is set, route /api/gacha/assets/* through the candidate SHA's own serveGachaMedia + record (hash-verified, read-only), record those responses, otherwise keep 204.
+- F2 RETURN_TO_USER: not_applicable checks (c-potions, e-manifest) are omitted from results[] (:140, :167) and deriveBrowserGates only checks rows present, so a source-mode PASS covers 5 of 7 plan checks. Acceptable only if control accepts that the live TEST_PLAYER run covers those two (the author raised the same decision).
+- F3 NO_FIX: runner.sha256 is hashed from the working-tree file (:196), not bound to a Git blob; informational only since source/scenario binding is what deriveBrowserGates checks.
+- F4 NO_FIX: the synthetic catch-all acknowledges any write with ok:true (:93); fixture-only, in-memory, no effect.
+
+### 2. Runner re-run on the candidate (read-only, in gb-r50)
+Command: GACHA_PRIVATE_ASSET_ROOT=C:\Users\Administrator\gacha-stage\g8l171-20261013 node ops/ro-stack/krm-source-browser-runner.mjs --repo <gb-r50> --web-sha bcc89df563f3e0ba9ca632b8559ff2d95709d21d --scenario <gb-r50>\ops\ro-stack\plans\G8L-171-web-browser-scenario.json --scenario-sha256 cf84ac074384ff6c2702f7c48293353593c341f48b4ced4fa362d0263f84e514 --output C:\Users\Administrator\AppData\Local\Temp\gb-r50-ev\run2
+(First attempt with the 8.3 short temp path was rejected FRESH_OUTPUT_DIRECTORY_REQUIRED before any listener started; the long path was used.)
+Run 20:53:56–20:54:25, exit 1, pass=false.
+| viewport | check | result |
+|---|---|---|
+| 1440 | login-protected | PASS |
+| 1440 | select-protected | PASS |
+| 1440 | a-gacha | FAIL (page shows 「轉蛋暫時無法開啟，請稍後再試。」 because pools.json/manifest.json got 204; app.js:284-289 catch) |
+| 1440 | runner-complete | FAIL (runner stops at first failed check) |
+| 1440 | b-refresh-restore, d-window-bounds, f-hunt, g-health | NOT RUN |
+| 390 | all | NOT RUN (runner breaks after desktop failure, :179) |
+| — | c-potions | NOT_APPLICABLE RUNTIME_ASSET_RELEASE_NOT_IN_WEB_SOURCE |
+| — | e-manifest | NOT_APPLICABLE LIVE_APPLIED_TRANSACTION_ONLY |
+console errors 0; external blocked 0; served 82 blobs, served_sha256 0F8AFCCFE94D4C423B796DF4918F983310EFD25D05B2CECB3E1E0E59B8C8A9F3 (identical to the author's 6b189292 run: the bullet fix does not change served dashboard blobs); source_tree 495dd6fa991479cc50ab091311a833bbf8799cac; gacha asset requests: 204 for gods/pools.json, gods/manifest.json, exchange/manifest.json; cleanup browser/listener/profile_removed true.
+GACHA_PRIVATE_ASSET_ROOT had no effect on this run (see F1).
+Evidence: %TEMP%\gb-r50-ev\run2\browser-results.json sha256 2c02cb1243557e412eea5d0d313e7c505f6dbadf56d078d2c6ee8c0262eea60d; 1440-login.png 39704365bf6bf920a0351884d7051f5bbda98314eb83606ed06dc09d408b377d; 1440-select.png 39d5d01cd81185df4a29ce45b8c97452160f7eec1266e6dcc7f83596794cdfc3; 1440-a-gacha.png = 1440-failure.png 0bef38260fe675b327cd3f8bd309d8072c44aa95285dd060626d1ae797a65cfe.
+Staged assets (read-only check): all 2145 entries of the candidate's docs/project-control/world-tree-gacha-v1-private-assets.json exist under the stage root with matching bytes and sha256; gods/pools.json has 7 machines. So in the real Dashboard the media routes would load.
+
+### 3. Draw / exchange lock in the candidate (file:line at bcc89df5)
+LOCKED=YES.
+UI (ops/ro-stack/dashboard/poc/gacha-v1/app.js):
+- :5 LIVE = path ends with /live.html (the only page the Dashboard entry opens: gacha-shell.mjs:12).
+- :33 LIVE forces coins=0 and cards={}; :198 wallet shows 「—」.
+- Draw: :235 every pull button is created with disabled = LIVE || ...; :238 hint shows closedReason() (:35, 「轉蛋開放準備中，暫時無法抽取與兌換」 or 「請先前往世界樹」); :244 pull() returns immediately when LIVE, so even a forced click does nothing; the only draw logic (drawOnce :85-92, Math.random, localStorage save :245) is client-side and never calls the server.
+- Exchange: :272 the 兌換 button is disabled = LIVE || ...; :274 onclick returns when LIVE; :279 LIVE renders no card grid at all; the coin/card mutation :275-276 is localStorage-only and unreachable in LIVE.
+- The scenario itself asserts the lock: a-gacha checks .pulls button:first-child and :last-child are disabled.
+Server (ops/ro-stack/dashboard.mjs, ops/ro-stack/gacha-media.mjs):
+- dashboard.mjs:11609-11619: the only gacha routes are GET /api/gacha (entry projection) and GET/HEAD /api/gacha/assets/* (hash-verified media), both login-required. No POST/PUT/DELETE gacha route exists; the comment states no transaction route exists until the Native contract is admitted.
+- gacha-media.mjs:60-68 readGachaEntry always returns available:false (reason GACHA_NATIVE_CONTRACT_PENDING or GACHA_WORLD_TREE_REQUIRED); it only reads live position. gacha-media.mjs:34-56 serveGachaMedia only reads files.
+- git grep "gacha" over ops/ro-stack server .mjs/.js (excluding poc and tests) at bcc89df5 finds only those two files plus the import at dashboard.mjs:28: no route performs a real draw, item grant or currency/Zeny deduction.
+- poc/gacha-v1/preview-server.mjs is a standalone 127.0.0.1 GET/HEAD-only preview server; the Dashboard serves it as static bytes, it is not executed by the Dashboard. The non-LIVE preview page (poc/gacha-v1/index.html) uses localStorage demo coins only and would fail to load pools under the Dashboard (/gods/ is not a Dashboard path); it has no server effect.
+Scope note: this covers the Web candidate. The Native rAthena source was not inspected; the Web side has no path that reaches it for gacha.
+
+### Branches / push
+Branches touched: none (detached worktree only). Pushes: none. Unpushed: none. CONTROL_LOG / Linear: not written (read-only review; control posts these). Active branch count across the project: not inventoried (UNKNOWN).
+
+gb-f46 完成：PR #46 BLOCKING F1 修正（fix/G8L-171-web-release-import-closure）
+Linear：G8L-171　執行：Claude Code Opus 5.5（effort=medium 依派工指定，本 session 未證實實際參數）
+開始 2026-10-13 20:53（台北）　結束 2026-10-13 20:56（台北）
+
+HEAD = 4ab691cd11d7ca1d54202c79d4d4c10e59600db5（已推送 origin，一般 push，a6a143bd..4ab691cd）
+提交：
+  cce17886 Merge remote-tracking branch 'origin/main'（一般 merge，origin/main = 80e7caed，無衝突）
+  4ab691cd G8L-171: WEB_ONLY_BOUNDARY 的 import 類別排除 executor 與工具模組
+
+修正方式：選項 (a)。
+  原因：(b) 的閉包清單由 release data 自行宣告，偽造的 release 也能把 krm-*.mjs 列進清單，對偽造列並不更嚴；
+  (a) 是 executor 內固定的拒絕規則，不受 release data 影響。
+  ops/ro-stack/web-runtime-source-policy.mjs：webRuntimeReleaseClass 的 DASHBOARD_WEB_IMPORT 類別另需 !toolingPath(p)：
+    - TOOLING_PATTERN：ops/ro-stack/krm-*.mjs、任一層 tests/、server-manager/
+    - EXECUTOR_GRAPH_MODULES：web-runtime-source-policy.mjs、local-ingest-policy.mjs，以及 fixedExecutorIdentity 圖中
+      其餘非 krm 的 .mjs（deploy-native-candidate、exact-native-replacement、legacy-production-baseline、
+      manifest-runtime-closure、native-amendment-chain、native-command-contract-amendment、native-promotion-contract、
+      native-runtime-contract-artifact、post-debt-eol-proof、post-debt-successor-gate、private-asset-release-gate、
+      web-complete-manifest）
+  DASHBOARD_WEB_SOURCE 路徑類別未改（dashboard/deployment-status-read-model.mjs 在 executor 圖中，但 PR 前就屬路徑類別，維持原狀）。
+  /poc/ 排除未改。WEB_RUNTIME_POLICY_VERSION 未改（F4 原為 NO_FIX）。
+  真實樹閉包：修正前後都是 207 檔，沒有閉包內模組被新規則擋下。
+
+新增測試（test-krm-web-only-inputs.mjs「executor and tooling modules are outside the Web import boundary」）：
+  - 9 個工具路徑（krm-web-only-executor、krm-new-tool、krm-release-data、tests/test-x、server-manager/index、
+    web-runtime-source-policy、local-ingest-policy、deploy-native-candidate、web-complete-manifest）的
+    webRuntimeReleaseClass 為 null，且偽造 WEB_ONLY ADD 經 sealReleaseData 後 validateReleaseData 回報 WEB_ONLY_BOUNDARY
+  - 以 repo 實際執行 fixedExecutorIdentity(root)，逐檔確認非路徑類別的檔案都不屬 import 類別（圖日後新增模組時，這項測試會失敗）
+  - dashboard.mjs import ./krm-web-only-executor.mjs → WEB_RUNTIME_IMPORT_CLOSURE OUTSIDE_BOUNDARY
+  - 正向對照：gacha-media.mjs 仍為 DASHBOARD_WEB_IMPORT
+
+測試結果（@4ab691cd 內容，於 run worktree 執行）：
+  ops/ro-stack/tests/test-krm-*.mjs 共 26 檔，24 檔全數通過；
+    test-krm-web-only-inputs 16/16、web-main-publication 36/36、web-candidate-stage 8/8、release-tooling 66/66、
+    hp60-authority-publication 38/38、hp60-producer 33/33、hp60-binding 31/31、player-live-acceptance 26/26、
+    hp60-build 22/22、collector-native 20/20、player-browser 20/20、g8l166-native-contract 17/17、
+    deployment-monitor-paths 11/11、archive-maxima 9/9、cli-output 6/6、acceptance-generator 5/5、seal-capacity 5/5、
+    bundle-verification-cache 4/4、copy-seal-plan 4/4、release-pin 4/4、copy-mode-chain 2/2、timing 2/2、
+    timing-persistence 2/2、node-json-stderr 1/1
+  失敗 2 檔（base 已失敗，不屬本次 F1 範圍）：
+    test-krm-rehearsal 11 pass / 1 fail（REHEARSAL_REAL_DIFF_NOT_TOOLING）
+    test-krm-tooling-continuation 23 pass / 1 fail（HP60 pin 81eb82f7..HEAD NOT_TOOLING）
+    拒絕清單：.gitignore、ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json、ops/ro-stack/web-runtime-source-policy.mjs（審查 F4）、
+      scripts/storage-budget-guard.mjs、scripts/test-storage-budget-guard.mjs（後兩項由 origin/main PR #47 帶入）
+    需要新的 tooling pin 或擴充 TOOLING_PATHS_V1，屬待決策事項。
+  node scripts/check-structure-budget.mjs：STRUCTURE_BUDGET = PASS（violations=0；commit 時 staged 模式也 PASS）
+
+未處理（依派工範圍）：F2 /poc/ 轉蛋入口（待使用者決定）、F3 DELETE 不對稱、F4 tooling pin、F5、F6。
+操作：worktree C:\Users\Administrator\AppData\Local\Temp\gb-f46-wt（分支 fix/G8L-171-web-release-import-closure）
+  已 git worktree remove 並 prune；移除時只留下 hooks 產生的未追蹤 .githooks/* 與 scripts/__pycache__。
+  沒有 force push、rebase、--no-verify、hooksPath 覆寫；沒有開 PR、GitHub 留言、合併或呼叫 REST API；
+  沒有存取 Production，沒有讀取或修改轉蛋資產，沒有結束其他行程。
+  未寫入 CONTROL_LOG 與 Linear 留言（本次派工未要求，由中控處理）。
+
+gb-f48 done: PR #48 BLOCKING F1 fix
+Card: G8L-171   Worker: Claude Code, model=claude-opus-5-5, effort=medium (as dispatched)
+Branch: web/G8L-171-6b189292-bullet-fix
+HEAD: a0ecedb6874894213ad662f701c0eebbfc9ad380 (merge commit; parents bcc89df5 = previous PR head, 80e7caed = origin/main)
+Push: normal push bcc89df5..a0ecedb6, PASS; remote SHA verified after fetch = a0ecedb6
+Started 2026-10-13 20:53:19 Asia/Taipei; finished 2026-10-13 20:54:30 Asia/Taipei
+
+MERGE
+- Normal merge of origin/main (80e7caed) into the branch. No rebase, no force push, no --no-verify, no hooksPath override.
+- Only conflict: docs/debugging/debug-tool-registry.json (2 hunks). Resolved as a semantic union:
+  tools: kept g106-ammo-entry-source (PR) plus all main entries, including g8l171-web-main-player-prereqs and g8l166-hp60-producer -> 49 tools
+  gaps: kept GAP-G106-AMMO-ENTRY-SOURCE (PR) and GAP-G8L166-HP60-PRODUCER (main) -> 25 gaps
+  Verification: valid JSON, no duplicate ids, every id from both parents is present, every entry is byte-identical to one parent,
+  every closedBy reference resolves, and the other top-level keys equal main. git diff --check clean.
+- git merge-tree --write-tree origin/main HEAD: clean (no conflicts).
+
+3-DOT DIFF vs origin/main (origin/main...a0ecedb6): 5 files, +180 -2
+  docs/debugging/debug-tool-registry.json                     +37  (g106 ammo tool + gap only)
+  docs/debugging/findings/2026-10-12-ammo-entry-source.md     +33
+  docs/project-control/cr-supply-config-test-entry.md         +1 -1
+  ops/ro-stack/dashboard.mjs                                  +1 -1  (13200 Bullet category 'etc' -> 'equipment'; only game-data change)
+  scripts/test-hunt-live-weight-projection.mjs                +108
+
+TESTS (worktree %TEMP%\gb-f48 at a0ecedb6, GACHA_PRIVATE_ASSET_ROOT=C:\Users\Administrator\gacha-stage\g8l171-20261013 read-only,
+ no node_modules so vitest not run; 2026-10-13 20:53:56-20:54:01 Asia/Taipei)
+ PASS scripts/test-gacha-web.mjs  {"result":"PASS","passed":6}
+ PASS scripts/test-hunt-live-weight-projection.mjs --ammo  nativeExecuted=false sqlExecuted=false productionTouched=false
+ PASS scripts/test-hunt-live-weight-projection.mjs  checks=6
+ PASS scripts/test-cr-supply-config-test.mjs  checks=205
+ PASS scripts/check-structure-budget.mjs  violations=0
+ PASS scripts/test-check-structure-budget.mjs  10/10
+ PASS scripts/test-card-synthesis-web.mjs  checks=31
+ PASS scripts/test-service-entry-context.mjs  14/14
+ PASS scripts/test-kafra-resize.mjs
+ PASS scripts/test-support-session.mjs
+ PASS scripts/test-test-fixture-command.mjs
+ PASS scripts/test-active-web-entrypoint.mjs
+ FAIL scripts/test-item-localization.mjs  ENOENT .local/ro-stack/openkore/tables/twRO/items.txt (untracked local data, absent in clean worktree; same environmental failure as review F3; file not changed by this PR)
+ Pre-commit hook: STRUCTURE_BUDGET PASS (staged), violations=0.
+
+SAFETY: No PR opened, nothing posted to GitHub, nothing merged into main, no GitHub REST API use. No production access.
+No gacha assets created, modified or published (read-only staged root). No processes killed.
+Worktree %TEMP%\gb-f48 and temp local branch work/gb-f48-tmp removed; worktree pruned.
+CONTROL_LOG / Linear comment: not done in this run (not in dispatch scope).
+
+START gb-f49 (#49 B1+F2), gb-f50 (#50 F1 gacha media), gb-r46b (re-review #46 4ab691cd), gb-r48b (re-review #48 a0ecedb6). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:57:04+08:00 hidden.
+HOLD remains: production Web deploy waits for the user's /poc/gacha-v1 decision. gb-r50 found LOCKED=YES (draw and exchange locked, client and server).
+
 ## 2026-10-13 20:53:05 +08:00 | CLAUDE DONE x3 + PR #50 + START x3 | G8L-171
 
 gb-r46 獨立審查：terminal-arpg PR #46（fix/G8L-171-web-release-import-closure）
