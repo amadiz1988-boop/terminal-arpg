@@ -74,7 +74,7 @@ function readAcl(dir){
 export function ownerOnlyDirectory(dir){
   try{
     const st=fs.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())return false;
-    if(process.platform!=='win32')return st.uid===process.getuid()&&(st.mode&0o077)===0;
+    if(process.platform!=='win32')return typeof process.getuid==='function'&&st.uid===process.getuid()&&(st.mode&0o777)===0o700;
     const a=readAcl(dir),allowed=new Set([a.user,SYSTEM_SID]);
     return /^S-1-5-21-/.test(a.user)&&a.owner===a.user&&a.protected===true&&a.rules.some(r=>r.sid===a.user)&&
       a.rules.every(r=>allowed.has(r.sid)&&r.type==='Allow'&&r.rights===FULL_CONTROL&&r.inherited===false&&r.inherit===OBJECT_AND_CONTAINER&&r.propagate===0);

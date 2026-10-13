@@ -32,6 +32,8 @@ function sealed(t,n=4){
 const CACHE_BASE=fileURLToPath(new URL('../../../.local/krm-vdc-test/',import.meta.url));
 function cachePath(t){const d=path.join(CACHE_BASE,randomUUID());t.after(()=>fs.rmSync(d,{recursive:true,force:true}));return d;}
 const win=process.platform==='win32';
+// Cache keys are bundle-relative paths, case-folded only where the file system is (Windows).
+const fold=k=>win?k.toLowerCase():k;
 const icacls=(dir,...args)=>assert.equal(spawnSync(path.join(process.env.SystemRoot||'C:\\Windows','System32','icacls.exe'),[dir,...args,'/q'],{windowsHide:true}).status,0);
 // Breaks the owner-only ACL: an extra reader (Windows: BUILTIN\Users) or group/other bits (POSIX).
 const openUp=dir=>win?icacls(dir,'/grant','*S-1-5-32-545:(OI)(CI)R'):fs.chmodSync(dir,0o755);
@@ -115,8 +117,10 @@ test('rehearsal: a sealed object tampered after apply recorded it fails health',
     health:s=>{
       const objects=path.join(s.f.root,'.local/ro-stack/krm-transactions',s.f.opts.transactionId,'bundle/predecessor-objects');
       object=path.join(objects,fs.readdirSync(objects).sort()[0]);
+      // Precondition: the cache is on (owner-only directory) and apply recorded this object, so health could reuse it.
+      assert.equal(ownerOnlyDirectory(cache),true,'cache directory is owner-only');
       const recorded=fs.readdirSync(cache).flatMap(n=>Object.keys(JSON.parse(fs.readFileSync(path.join(cache,n),'utf8')).entries));
-      assert.ok(recorded.includes('predecessor-objects/'+path.basename(object).toLowerCase()),'apply recorded the object');
+      assert.ok(recorded.includes(fold('predecessor-objects/'+path.basename(object))),'apply recorded the object');
       tamper(object);}}});
   assert.ok(object);
   const h=r.stages.find(s=>s.stage==='health');assert.equal(h.status,'FAIL');
@@ -176,7 +180,7 @@ test('rehearsal: finalize hashes the changed release files in full even with poi
     continuation:s=>{s.realDiff=()=>({status:'SKIPPED_TEST'});},
     finalize:s=>{
       const b=JSON.parse(fs.readFileSync(s.f.opts.bundleFile,'utf8'));
-      const changed=new Set([...b.native,...b.sql,...b.files,...(b.config||[])].map(x=>x.source.toLowerCase()));
+      const changed=new Set([...b.native,...b.sql,...b.files,...(b.config||[])].map(x=>fold(x.source)));
       poison(cache,k=>changed.has(k)&&++poisoned);}}});
   assert.ok(poisoned>0,'apply/health recorded the changed files');
   assert.deepEqual(r.failures,[]);assert.equal(r.stages.find(x=>x.stage==='finalize').status,'PASS');
