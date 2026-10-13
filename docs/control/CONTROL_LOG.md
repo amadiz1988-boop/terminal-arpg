@@ -1,3 +1,21 @@
+## 2026-10-13 21:27:55 +08:00 | START+DONE gb-r49c + MERGE START #49 | G8L-181
+
+START gb-r49c 2026-10-13T21:25:45+08:00 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal hidden (focused re-review of 4316ef82..b6e96e44).
+run=gb-r49c card=G8L-181 model=claude-opus-5-5 effort=medium (Claude Code)
+scope=re-review 4316ef82..b6e96e44 on PR #49 (perf/G8L-181-bundle-verify-cache); fix report gb-f49c-done.txt read
+VERDICT CLEAN
+posix_check=tightening only: old (uid==getuid && (mode&0o077)==0) -> new (getuid exists && uid==getuid && (mode&0o777)==0o700); new accepted set is a strict subset of old; lstat/symlink/non-dir rejection unchanged; missing getuid returns false (old threw into catch -> false, same result). secureCacheDirectory still chmods new POSIX dirs to 0700, so created caches stay ON; pre-existing 0500/0600 dirs now turn the cache OFF (fail-closed). Windows ACL path byte-identical.
+tamper_test=still proves detection: new precondition asserts ownerOnlyDirectory(cache)===true and the object key was recorded (fold=win?lower:identity, matching module folded()); then tamper() flips a byte with size/ino/dev/mtime preserved; asserts health stage FAIL and error_code ~ HASH_CHANGED|FILE_CHANGED|STAGED_BYTES_CHANGED. On POSIX keys are not folded, so the old lowercased compare was the false failure; the stricter precondition prevents a vacuous pass if the cache were off.
+finalize_test=same fold fix only; poisoned>0 assertion and finalize PASS assertions unchanged.
+skip_check=no test.skip/todo/only/conditional skip added in the diff; node --test reported skipped 0.
+loosening=none found.
+tests=Windows: node --test ops/ro-stack/tests/test-krm-verified-digest-cache.mjs at b6e96e44 -> 13 pass, 0 fail, 0 skipped. Note: a first run with the worktree under %TEMP% failed 10/13 because the module rejects %TEMP% cache dirs (by design); moved the same worktree outside %TEMP% and it passed. Linux not run locally; POSIX path verified by reading code only; CI result not queried (no credentialed REST calls).
+worktree=one temporary detached worktree created, moved out of %TEMP%, removed with --force (only untracked .githooks installed by post-checkout); no pushes, posts, merges; no processes killed.
+done_taipei=2026-10-13 21:27:48 (UTC+8)
+
+CI #49 head b6e96e44: test success. No production finalize is running.
+MERGE START PR #49 head b6e96e44 into main 70f4f3dc, normal merge commit.
+
 ## 2026-10-13 21:24:21 +08:00 | CORRECTION + RESTART + CLAUDE DONE | G8L-171 gb-f46c / gb-f50b; G8L-181 gb-f49c
 
 CORRECTION: the gb-f46c and gb-f50b launches logged at 21:16 never ran. Their processes exited at once and no output file was created; the branch heads are unchanged. Relaunched now with the same task files: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:24:21+08:00 hidden.
