@@ -1,3 +1,15 @@
+## 2026-10-13 11:19:41 +08:00 (Asia/Taipei) | DONE | G8L-169 f19 BLOCKED
+
+- model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；獨立 runtime model/effort 查證 UNKNOWN，config.toml 未改。Linear G8L-169 維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release，已正常 merge/push eac23728762bdc47aa6e7eaf8e23728680c2beba，clean。
+- PASS：candidate capacity 690.4ms、Web candidate 7535/7535 48131.4ms（4 檔唯讀 overlay）、producer capacity 1412.9ms。
+- BLOCK：hp60-authority-produce 9132.3ms，exit1；原文 {"result":"STOP_RECOVER","error":"KRM_HP60_PUBLICATION_MAIN_EXACT_PIN"}。pin 以後全部 NOT_RUN。
+- 查核：PR #35 於11:15:30合併為003e7a63a66b4b296616fd9930653d9885d77864；produce 11:15:41.372 開始，tooling仍eac23728。exact main pin 失效，依指示停止，未 merge 後重試。
+- Production 寫入0；lease／前代journal／bundle 3/3 hash unchanged，原lease ACTIVE fence40。部署ID無、HP60新transaction目錄不存在；桌機／手機／HP60補給往返／效能／finalize／Web全部NOT_RUN或NOT_MEASURED。
+- START至BLOCK 152.246 秒；START至本DONE文字 383.499 秒；舊39分鐘=2340秒，本輪未完成，不能作完整部署加速比較。最慢已執行部署步驟candidate stage 48.1秒。
+- 結果：%TEMP%/gb-f19-r.txt；原始timing及錯誤：.local/g8l169-f19/。START commit a4a99775429bbfc38c793d88494dd985bd4b70d4 已推送。
+- 待中控：另輪從含PR #35的最新actual origin/main重產fingerprint相依資料，完整重跑。未修改工具、未回滾、未新增分支/worktree；產品未推送0；進行中分支數UNKNOWN。
+
 ## 2026-10-13 11:15:02 +08:00 | MERGE START | G8L-175 PR #35
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/35 (head 9ec8f106123447507371a114055b70718499baad, base main)
