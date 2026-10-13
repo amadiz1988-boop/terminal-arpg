@@ -1,3 +1,58 @@
+## 2026-10-14T02:38:13.8705451+08:00 | G8L-171 BLOCKED / STOP | 完整預檢缺漏一次列出
+
+Linear = G8L-171；維持 In Progress，未標記 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13688-a246-7753-9e8a-4681075bec10，實際 turn_context 與 launch.ps1 核對 PASS。
+已完成 = PROMPT.md UTF-8 全文、AGENTS.md、容量政策、指定 POLICY_SUMMARY、相關 skills 及指定 debug 政策 Git blob 已讀；一次完整路徑盤點 121 個引用、28 個缺漏。指定政策來源 0a7d589ba5c02bfebf5a6976a4dc7f82ae24957a，6517 bytes，SHA256=dcb2e8663c02bde875e8b403f62abb59ba9d69b17817ef779c20db14423ecd3f；僅讀取 Git blob，產品檔未還原。
+開始回報 = CONTROL_LOG da0d30c209fea3a328e8ae058b617ab4245dae33 已正常 push，遠端 SHA 讀回 PASS；Linear 8c5be3e0-2ef6-43b1-8a31-0076379eab4f 原文完整讀回一致。
+FIRST_BROKEN_TRANSITION = 完整 preflight 的 required main document/tool path resolution。main 缺 scripts/check-debug-tool-evidence.mjs，無法執行本輪必須全綠的 registry/report checks。另有指定還原政策、checker test、整合計畫及以下 registry/command 引用缺漏；一次完整列出，不逐檔觸發新的 run。
+
+缺漏清單（工作根目錄 C:/Users/Administrator/.codex/worktrees/gb-gacha11，相對路徑；絕對解析、引用來源與 tracked 狀態保存在 PREFLIGHT_AUDIT.json）：
+
+- docs/debugging/debug-tooling-policy.md；來源：AGENTS.md
+- scripts/check-debug-tool-evidence.mjs；來源：docs/debugging/debug-tooling-policy.md@0a7d589b
+- scripts/test-check-debug-tool-evidence.mjs；來源：docs/debugging/debug-tooling-policy.md@0a7d589b, storage/debug policy command
+- MAINLINE_INTEGRATION_PLAN.md；來源：AGENTS.md mainline rule
+- scripts/diagnose-command-contract-parity.mjs；來源：storage/debug policy command
+- ops/ro-stack/tests/test-krm-seal-binding.mjs；來源：registry command hunt-skill516-source-config-v1, registry command g8l104-deployment-accelerator, registry command krm-bound-seal-producer, registry command hunt-config-hub, registry command hunt-native-abort-closure
+- ops/ro-stack/tests/test-krm-recovery-build.mjs；來源：registry command hunt-skill516-source-config-v1
+- ops/ro-stack/tests/test-krm-composite-predecessor.mjs；來源：registry command krm-composite-predecessor-current-v2, registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-accelerator-hardening.mjs；來源：registry command krm-file-metadata-monitor, registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs；來源：registry command g8l96-post-reboot-reconciliation, registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1；來源：registry command g8l96-post-reboot-reconciliation
+- ops/ro-stack/tests/test-krm-rollover-admission.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-rollover.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-rollover-binary-history.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-session-runner.ps1；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-abort.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-g95-executor.mjs；來源：registry command g8l104-deployment-accelerator, registry command g106-dashboard-service-recovery
+- ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs；來源：registry command g8l104-deployment-accelerator
+- ops/ro-stack/tests/test-krm-hub-package.mjs；來源：registry command krm-hub-package-admission
+- ops/ro-stack/tests/test-krm-hunt-config-hub.mjs；來源：registry command hunt-config-hub
+- ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs；來源：registry command hunt-config-hub
+- ops/ro-stack/tests/test-krm-auction-build.mjs；來源：registry command auction-be00-build-consumer
+- ops/ro-stack/tests/test-krm-hunt-b1-build.mjs；來源：registry command hunt-b1-build-consumer
+- ops/ro-stack/tests/test-krm-farm-restore-build.mjs；來源：registry command hunt-farm-restore-build-consumer
+- ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs；來源：registry command g106-dashboard-service-recovery
+- ops/ro-stack/tests/test-app-icon-policy.mjs；來源：registry command g145-app-icon-source-policy
+
+解析限制 = docs/control/CONTROL_LOG.md 已在既有 control-log 工作樹解析成功，產品 checkout 不含此共享檔不列阻擋。registry 絕對 policyDoc/checker 在舊 canonical checkout 存在，未替代 main 缺失程式。歷史 V6 worktree 目錄不存在，屬舊位置，現行 GitHub main authority 明確，另列觀察而未虛報新來源缺失。storage 的歷史名稱不重新建立，不以未知 artifact root 當本輪必須新增的檔案。
+停止依據 = gb-gacha11-run/PROMPT.md HARD RULE：完整 preflight 全部通過前禁止 incoming/candidate/Production 變更；有真正失敗須 CONTROL_LOG + Linear 同文、BLOCKED 後退出。處置 = RETURN_TO_USER（交中控完整缺口，依任務不提問）；未擴大修復工具或追加文件。指定文件 PR、三個歷史版本差異描述、CI、merge 均尚未執行。
+分支／SHA／推送 = docs/G8L-171-debug-tooling-policy 保留於 1137f91eb704f33a24a99de0ab2a4255d4394f77，與 origin/main 一致；tracked/staged 變更 0，產品新提交 0、push 0。日誌分支 control-log 已知 da0d30c209fea3a328e8ae058b617ab4245dae33，本筆自身 SHA/push/Linear 同步在寫入當下尚未執行，完成後於 STATUS 與對話回報。
+進行中分支數 = 1；本輪已核遠端六類 feat/fix/refactor/docs/test/chore 的 G8L 分支且未合併 origin/main，僅 test/G8L-184-test-tooling-v1，上限 5。這是任務指定分母，非所有歷史分支；結束時未重新全庫盤點，CURRENT_TOTAL=未確認。
+部署／測試 = required path preflight=BLOCKED；CURRENT live baseline/inherited rows SHA256 source resolution、capacity plan/guard、source-only candidate、full rehearsal、mandatory debug registry/report、FREEZE、Production deploy/restart、TEST_PLAYER desktop/mobile/screenshots、KRM finalize、lease RELEASED/pending null verification 均 NOT_RUN。gacha draw/redeem live LOCKED 未驗；G8L-183 single verification/total deploy=NOT_MEASURED；LIVE 未成立。
+Production／資料 = production_touched:false；沒有取得 lease、修改 journal/receipt、重啟、DB/角色操作、candidate 或 incoming 變更。既有四份 untracked LFS hooks 保留，G8L-184 檔案未修改；新 worktree=0、沒有終止任何程序。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪只做文件與路徑存在性預檢及停止回報；main 缺 mandatory checker，未執行 runtime/control-flow 偵錯或修復，未以外部 checkout 工具替代。
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = C:/Users/Administrator/.codex/worktrees/gb-gacha11-run/PREFLIGHT_AUDIT.json
+DEBUG_TOOL_CHECK = NOT_RUN_REQUIRED_MAIN_CHECKER_ABSENT
+READY / DONE = NO
+程序修正 = 尚未提交的 START 草稿在 PowerShell-to-Python pipe 發生 Unicode 編碼損壞；已改用 .NET UTF8Encoding(false) 寫入後重新檢查，既有日誌 bytes 保留。修正後單檔 staged diff、push 及 Linear 同文讀回 PASS，損壞內容未提交或送 Linear。
+未推送 = 產品沒有新變更或未推提交；本機 docs/G8L-171-debug-tooling-policy 無產品提交故未推遠端。run 證據/STATUS 及原有 hooks 留本機；本筆 CONTROL_LOG 自身提交與同步結果另報。
+下一步／待決策 = 本 run 完成停止回報後退出 BLOCKED。中控依完整清單處理 canonical main 必要缺口，再明確派發續作；本輪未宣稱功能完成，未新增遊戲內容決策，不向使用者提問。
+
 ## 2026-10-14T02:35:52.846924+08:00 | G8L-171 START / PREFLIGHT BLOCKED OBSERVED | gb-gacha11 完整接手預檢
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13688-a246-7753-9e8a-4681075bec10，launch.ps1 與本次 turn_context 核對一致。
