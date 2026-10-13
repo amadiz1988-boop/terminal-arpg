@@ -33,6 +33,8 @@ describe('G8L-184 segmented latency and deploy-independent trend', () => {
     expect(trend.result).toBe('REGRESSION_WARNING');
     expect(trend.warnings).toContainEqual(expect.objectContaining({ name: '使用道具', stage: 'total', slowerByMs: 60 }));
     expect(latencyTrend({ ...current, mode: 'live' }, previous).result).toBe('NOT_COMPARABLE');
+    expect(latencyTrend(current, { ...previous, timingVersion: 1 }).notComparable)
+      .toContainEqual({ name: '使用道具', stage: 'stateUpdate', reason: 'TIMING_BOUNDARY_CHANGED' });
   });
   it('does not turn failed actions or missing measurements into zero latency', () => {
     const report = latencyReport([{ actionId: 'bad', name: '聊天', result: 'FAIL', firstBrokenTransition: 'server_receive', reason: 'not received' }], { thresholds: {} });

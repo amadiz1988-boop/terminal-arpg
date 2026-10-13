@@ -73,7 +73,7 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
   }
   const failures = actions.flatMap(a => a.failures);
   return { schema: 'player-action-latency-v1', result: failures.length ? 'FAIL' : warnings.length ? 'LATENCY_WARNING' : 'MEASURED',
-    mode, sourceDigest, deployedSha, measuredAt, thresholds, actions, warnings,
+    timingVersion: 2, mode, sourceDigest, deployedSha, measuredAt, thresholds, actions, warnings,
     productionLatency: mode === 'live' ? 'READ_ONLY_ACTIONS_ONLY' : 'NOT_MEASURED' };
 }
 
@@ -86,6 +86,9 @@ export function latencyTrend(current, previous, { ratio = 1.2, absoluteMs = 20 }
     const before = previous.actions.find(a => a.name === action.name && a.evidence === action.evidence);
     if (!before) { newlyMeasured.push(action.name); continue; }
     for (const [stage, statistics] of Object.entries(action.segments)) {
+      if (stage === 'stateUpdate' && current.timingVersion !== previous.timingVersion) {
+        notComparable.push({ name: action.name, stage, reason: 'TIMING_BOUNDARY_CHANGED' }); continue;
+      }
       const old = before.segments[stage]?.p95Ms, actual = statistics.p95Ms;
       if (old == null || actual == null) { notComparable.push({ name: action.name, stage }); continue; }
       const difference = actual - old;
