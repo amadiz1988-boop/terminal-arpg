@@ -1,3 +1,20 @@
+## 2026-10-13T23:22:54.6111451+08:00 G8L-171 REGISTRY LOCAL PASS / DELIVERY BLOCKED
+
+Linear = G8L-171；分支名額阻擋 G8L-185（已建立並blocks G8L-171）；後續G8L-183保持原狀。
+執行 = model=gpt-6.1-sol effort=ultra Fast=OFF；本輪session 01a135cb-7fc0-79c1-bc30-35cacb446a9c與獨立review session 01a135d3-283d-7cd3-92d9-5bcd90f1796e turn_context均核對，service_tier=null。review原文未自觀測模型，launcher與session證據補足；未使用Claude/Cursor/Astra。
+分支 = fix/G8L-171-registry；本機產品提交d21b5a637b8b99835b1049da5ca5e7f03fe2f97a；父/origin/main=c4489058fb754c9159b0d80e0b70b06bc7ac769c；產品推送未執行，PR/CI/merge均未執行。
+進行中分支數 = 5；再次git fetch --prune origin後，未合併origin/main的origin G8L編號任務分支為codex/g8l-91-refine-tooling、docs/G8L-163-rathena-60-commit-review、fix/G8L-169-executor-continuation、perf/G8L-183-deploy-90pct、test/G8L-184-test-tooling-v1。新registry工作提交推送將成6，依PROMPT.md max5禁止；未刪除或改名任何未合併分支。
+成果 = 僅docs/debugging/debug-tool-registry.json，18增163刪；2筆repo-relative repoint、8筆移除、3筆gap OPEN；其他39工具/22gap及metadata/順序保持。工具來源與歷史逐筆核對，未宣稱歷史pin runner在current main執行PASS。
+測試 = 原既有mandatory checker exports指定current root、完整path/tracked驗證：before FAIL10、after PASS0；41 tools/25 gaps。最終report/registry皆PASS，sha256:d2223db9969ed41a；structure/diff PASS。獨立Sol exact commit review CLEAN，exit0，434821.9788ms；兩runner node --check exit0。
+review處置 = 8移除、2repoint、3gap重開、其餘資料保留皆NO_FIX（符合授權/無缺陷）；既有test失效引用、main缺checker、reviewer read-only LFS status限制皆NO_FIX（非本修補引入，原10項外）；本輪執行者git status成功，tracked tree乾淨，僅原有4個untracked hooks。
+部署 = 未執行；main未FREEZE；Production/DB/runtime寫入0；第二套runtime0；LIVE_ACCEPTANCE=NOT_RUN；按鈕鎖定與Production健康未重新量測。
+效能 = G8L-183 single full verification target<=30s與total deploy target<=6min皆NOT_MEASURED；未使用PR51變更執行部署。
+後續 = STEP2需STEP1 merge的新main，STEP3需候選/預演全綠，STEP4需LIVE，STEP5依既定順序，因此本輪全部尚未執行；PR51未關閉，新G8L-183 PR未建立；已合併分支只作readonly盤點，worktree/分支保留。
+未推送 = 產品提交d21b5a63因max5；run證據與原有hooks保留本機，依policy不提交。CONTROL_LOG RESUMED03c1a33bc2e9ef2d0c93375e68549e6c37e46ab5 / Linear84ec3393-087d-41ce-82c6-e5b22a260e5a，以及REVIEW STARTfab8649dcb8e273c4589e2e18f92a2471c794cb1 / Linear58b49278-497b-4fdd-964b-70da4f195df9，均已遠端SHA/原文readback核對。
+下一步 = 中控處理G8L-185既有工作線名額後，原exact checkpoint直接接PR、CI、雙同步MERGE START、合併、新main candidate與full rehearsal、已授KRM部署驗收finalize，再接G8L-183及指定清理；G8L-171維持In Progress，READY/DONE=NO，STATUS最後為BLOCKED。
+證據 = C:/Users/Administrator/.codex/worktrees/gb-gacha3-run/RESULTS.md、registry-check-result.json、registry-repair-audit.json、review-verdict.md、review-result.json、debug-tool-check-final.json、cleanup-readonly.json、STATUS.md。
+CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入時尚未執行，完成後於STATUS及對話回報，不改写舊紀錄。
+
 ## 2026-10-13 23:22:33 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447；產品推送狀態另見 PROGRESS。
