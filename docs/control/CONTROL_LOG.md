@@ -1,3 +1,30 @@
+## 2026-10-14T07:13:40+08:00 | G8L-171 | gb-gacha25 PREREQ_SWEEP
+
+PREREQ_SWEEP gaps=7；Production READ_ONLY；2145 筆 inventory 沿用 attempt 1，未重跑。
+
+- 任務：G8L-171，gb-gacha25 attempt 2；model=gpt-6.1-sol effort=ultra，來源 gb-gacha25-run/launch.ps1。START 沿用 control-log 6cc5042011c1ff27e583bc88b664fdd58086df52 與 Linear e8588587-b4cc-47c8-8446-981cec940695；inventory 紀錄 control-log b52ecff076637b87ea156660a4fbacdde18df8f2、Linear f32b9f2d-dae9-4b32-89e8-15fe43da5a16。
+- 已知來源：PR #59 OPEN，head=745de5878bb1f1796f7f17d38d7346f893edfea7；origin/main=f1171f76cf504e5515007b735c8ffe0f9115826d。Web source 6b18929200250339f9e32c60787006377b5fc0cb，refs/heads/pin/gacha-web-6b189292 遠端 exact、source clean；deploy pin 保留。沿原 fix/G8L-171-private-assets-policy，不建立分支／worktree。
+- 已接受 Production metadata：PC10_G8L162_HP60_NATIVE_FORWARD_20261012，fence41，lease RELEASED，pending=null，drift CLOSED；state SHA256=22e268012f5ec5e899b8ab35ffc7d8a3d723990d314d23fc00167a86eb5146f7。本輪只讀 metadata。INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0，使用 07:05:37+08:00 已保存結果。
+
+| # | 缺口與證據 | 本輪 FIX_MINIMAL |
+| --- | --- | --- |
+| 1 | WEB_PRIVATE_ADD profile／read-contract／private manifest 只准入 G121/G90；26478018 bytes 的 gacha 原始素材尚無正式套件准入；materialize validator 排除該路徑 | 精確 record profile、完整既有 private inventory＋2145 ADD、manifest/package/tree/read-contract/SHA 驗證與私有 Git 來源；保留前代 package |
+| 2 | deriveWebRelease 與 release CLI 只產生 WEB_ONLY，沒有 gacha private-add inputs | 原 producer 加入 hash-bound 私有套件及 read contract 輸入，完整 Web delta＋2145 ADD；不手填 release digest |
+| 3 | publisher 的 isMainWebForward 與 private identity 比對只接受原 WEB_ONLY | 沿既有 publisher／main tooling pin／isolated index／normal push，准入 exact gacha private-add，核完整 source、private bytes、前代、rollback |
+| 4 | 只要 source 有 record 即要求2145 rows；非 gacha fixture 同樣 GACHA_PRIVATE_ASSET_REQUIRED | 僅 gacha runtime closure 需要 record 與素材；非 gacha WEB_ONLY 不因鄰近 record 被拒；gacha 啟用仍 fail-closed |
+| 5 | krm-player-live-binding:31 要求 kind WEB_ONLY，APPLIED private-add 無法進 TEST_PLAYER | 沿 isWebRelease，保留 journal／lease／fence／每檔 rehash／identity gate |
+| 6 | rehearsal self-check pin=5068a8d5，pin..HEAD 包含既有 NOT_TOOLING 與新發布政策，非正式完整 rehearsal 無法綠 | 以本批已核起點重新 pin self-check，精確准入兩個 debug checker scripts 的 tooling-only 路徑；維持 release-content 拒絕、實際 continuation 驗證 |
+| 7 | G8L-171 scenario 只驗兩顆抽獎 disabled，未驗卡片兌換 disabled | 既有 a-gacha 增加兌換頁 locked 及私有 poster 可取得断言，沿同一 TEST_PLAYER desktop/mobile runner |
+
+- 必要引用核對：19 個 policy／tool／scenario 入口；authority JSON 按 krm-v2-authority AUTHORITY_REF=refs/heads/codex/canonical-deployment-authority-v2 讀取，該 ref 已 fetch 且 blob 存在，無需還原至 main。其餘18本機檔存在，fixedExecutorIdentity 96-file graph PASS。沒有真正缺失的 referenced source file，verbatim restoration 不適用。
+- tooling dependencies：Node v24.12.0、acorn 8.18.0、Node WebSocket 與既有 Chrome 均可用；沒有新增 dependency。debug registry-only PASS，registry bytes 不改。source import closure PASS，214 paths，gacha live.html 與 record 已納入。
+- 完整 runtimeClosure 對 source checkout 回2262個私有檔欠缺及對應 postdeploy 欠缺；source checkout 本來不帶私有 payload。它們是 gacha 2145＋既有 private runtime117 檔，沒有額外 Git source 缺檔。組裝完整候選前 closure=NOT_MEASURED，不冒稱 PASS。既有 base package、readonly-baseline/resolve PASS 證據沿用，不從 Production 取候選 bytes。
+- 素材：沿用 gb-gacha21-run/ORIGINAL_ASSET_CHECK.json 2145/2145 PASS，本輪確認2145來源檔仍存在；provenance=Original ROIMG reference，canonical_private_release_admitted=false。私有 published asset pin 尚未產生，需本批工具審查後由 owner 產生套件、正常發布 private ref、綁 exact remote SHA；不可用 synthetic authority 作正式准入。
+- 到 LIVE 的後續依賴一次列明：Opus delta review／PR merge → fresh exact clean main tooling＋fingerprint → private manifest/package/read contract/source ref → capacity plan＋source TAP／source Browser／formatter（僅需時）＋完整 rehearsal及debug checks → exact release admission authority publication → freeze main與唯一 owner lease／fence／preimages → Web＋2145素材 apply，draw/redeem LOCKED → 原專用 headless／TEST_PLAYER 與desktop/mobile Browser／首頁、API p50/p95、操作、long-task/FPS量測 → acceptance／finalize／receipt／lease release／drift close。這些後續階段本輪 NOT_RUN，不能預報成功。authority 現無 WEB6B18／gacha admission，需新 release 真實 digest 才能發布。
+- Finding 6156497295 高風險為 FIX_MINIMAL，實際盤點證明需 private-add；其兩項非阻擋測試建議 NO_FIX，沒有核心錯誤，新增測試以本次七項缺口為範圍。既有九項 lint NO_FIX，G8L-188 已列管；本輪不動 G8L-184、registry、.githooks 或 config.toml。
+- 推送：本輪產品修改、commit、push 尚未執行；本筆 control-log 自身同步待完成，完成後核遠端 SHA、single-file commit 與 Linear 完整同文。部署 NOT_RUN、Live acceptance NOT_RUN、Web metrics NOT_MEASURED；全專案進行中分支數未確認。
+- 證據：gb-gacha25-run/PREREQ_SWEEP.json、PREREQ_SWEEP_RECONCILED.json、INVENTORY_CHECK.json；原 source closure／registry／remote refs stdout。下一步集中修七項，在PR #59正常push，exact head CI綠後READY並STOP等專案管家 Opus delta review；不合併。
+
 ## 2026-10-14 07:12:36 +08:00 G8L-188 START（Claude Cli 管家）
 
 Linear = G8L-188
