@@ -1,3 +1,12 @@
+## 2026-10-14T07:56:13.118+08:00 | G8L-105 / G8L-106 | SOURCE PR START
+
+- 工作：依 g105-106-src-run/PROMPT.md 準備卡片掉率與怪物 Zeny 戰鬥紀錄，保留獨立任務 PR，等待 GitHub CI 全綠。model=gpt-6.1-sol effort=ultra，來源 launch.ps1 與 session header。
+- 已核來源：Web origin/main=c7f6e98d353a7582ca2d153c255e1ec1c212241a；Native origin/main=953340a867b90d0f19de301ba146a70225e059b3；原 Native Zeny commit=44ec3ba1c203b8c00eaba103e3599ab7ef37c7b5；九張 conflict cards 決策 d9b81c5 位於 Native。
+- 分支：兩個任務分支尚未建立，產品 commit/push 尚未執行。hooksPath 已在工作樹外。全專案進行中分支數未確認。
+- Production 存取=0；merge/deploy/DDL/live/BROWSER_UI 全部 NOT_RUN；Web 體驗量測 NOT_MEASURED。
+- 下一步：核三池實際種類數、最小掉率修正与測試；重套 Native Zeny 提交及 Web projection。跨倉庫完整交付需三個 PR，已提出澄清；先準備可審查差異。其他指定 run/worktree 保留。
+- 本筆日誌自身 commit/push/Linear 尚未執行，完成後於對話回報。
+
 ## 2026-10-14T07:54:07.615+08:00 | G8L-171 | gb-gacha26 MERGE DONE
 
 - PR #59 已由核准 GitHub 連接器以 merge 合併；expected_head=a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309，main= c7f6e98d353a7582ca2d153c255e1ec1c212241a。git fetch 與 ls-remote refs/heads/main exact SHA PASS。
