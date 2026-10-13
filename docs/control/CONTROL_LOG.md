@@ -1,3 +1,41 @@
+## 2026-10-13 21:32:39 +08:00 | CLAUDE DONE + START | G8L-171 gb-f50b / gb-r50c
+
+RUN = gb-f50b
+CARD = G8L-171 (Claude Code, model=claude-opus-5-5 effort=medium)
+PR = #50 branch feat/G8L-171-source-browser-runner (not merged, no PR comment, nothing posted to GitHub)
+START_TAIPEI = 2026-10-13 21:24 +08
+END_TAIPEI = 2026-10-13 21:32 +08
+BASE_HEAD = 71ef7e6ea6d5874852d6da6af1e34408f3cc5eb3
+HEAD_SHA = 28c45bdd130ef1ff867e25fecbcbfb6c8e679cb6 (pushed, normal fast-forward 71ef7e6e..28c45bdd; ls-remote confirms)
+COMMITS =
+  0686d13a G8L-171: merge origin/main (70f4f3dc) into source-browser-runner
+  83986edc G8L-171: source mode not_applicable checks marked required_live; live acceptance fails closed (F2)
+  28c45bdd G8L-171: merge origin/main (68059ad9) into source-browser-runner
+NOTE_MAIN = origin/main moved from 70f4f3dc to 68059ad9 (G8L-181 PR #49) during the run. 70f4f3dc alone fails 2 KRM self-checks
+  (test-krm-rehearsal "HP60-shaped rehearsal", test-krm-tooling-continuation "this checkout: HP60 pin..HEAD"); verified by running them on
+  detached 70f4f3dc: 34/36. Main 68059ad9 fixes them, so it was merged too (normal merge, no conflicts).
+F2_IMPLEMENTATION =
+  - krm-source-browser-runner: not_applicable[] entries carry required_live:true; top-level live_required_checks (sorted ids) in result + CLI summary.
+  - krm-web-only-inputs: liveRequiredChecks(raw) fails closed (BROWSER_LIVE_REQUIRED_CHECKS) unless every not_applicable entry has required_live:true
+    and live_required_checks equals exactly those ids. deriveBrowserGates(raw,sha,{requiredLive}) requires each id PASS at desktop AND mobile and
+    rejects results that themselves declare the id owed (LIVE_REQUIRED_CHECK_MISSING:<id>). buildTestsEvidence writes live_required_checks into tests.json.
+    buildAcceptanceEvidence + `acceptance` CLI now require --tests (tests.json bound to web_sha/owner/release_id/manifest_digest/pass, else
+    ACCEPTANCE_TESTS_IDENTITY) and add it to evidence.
+  - krm-web-live-acceptance: requires --tests/--tests-sha256 (SOURCE_TESTS_BINDING to web_sha/owner/transaction); deriveWebLiveAcceptance requires
+    liveRequired (LIVE_REQUIRED_CHECKS) and each id passed in every viewport (LIVE_REQUIRED_CHECK_MISSING:<id>); output lists live_required_checks.
+  - docs/project-control/G8L-171_WEB_ONLY_PREREQS.md post-merge command passes --tests to krm-web-live-acceptance.
+  - Executor (krm-web-only-executor) predicates unchanged; new fields are additive.
+TESTS =
+  targeted (web-only-inputs, player-live-acceptance, source-browser-runner incl. real headless Chrome fixture run): 46/46 pass
+  all KRM ops/ro-stack/tests/test-krm-*.mjs after final merge: 445 tests, 444 pass, 0 fail, 1 skip (pre-existing SKIP: retained exact HP60 build), 47289ms
+  node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=836 violations=0
+GACHA = GACHA_PRIVATE_ASSET_ROOT not used in this run; no gacha assets read, created, modified or published.
+PRODUCTION_TOUCHED = NO. No processes killed. No force push/rebase/--no-verify/hooksPath override. No GitHub REST API use.
+WORKTREE = C:/Users/Administrator/.codex/worktrees/gb-f50b created and removed; local temp branch feat/G8L-171-source-browser-runner-gbf50b deleted.
+CONTROL_LOG / Linear comment = NOT DONE in this run (task file scoped to code; left for Grok Bot control).
+
+START gb-r50c (re-review #50 28c45bdd) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:32:39+08:00 hidden.
+
 ## 2026-10-13 21:31:18 +08:00 | CLAUDE DONE + TECH RULING + START | G8L-171 gb-f46c / gb-r46c
 
 RUN = gb-f46c
