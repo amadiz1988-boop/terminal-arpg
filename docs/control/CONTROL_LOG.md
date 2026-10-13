@@ -1,3 +1,9 @@
+## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-169 PR #33
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/33 (head 1e2287a318b2eb119a52cd4128c021eebd0d72c9, base main)
+- Content: archivePlanOnly makes a read-only copy-mode seal plan for CURRENT_BASELINE_V1. It hashes every file in full, with no size-sum shortcut, no output and no production write. ACCEPTED_BASELINE_V1 is unchanged.
+- Implementation: gb-f19a model=claude-opus-5-5 effort=medium. Independent review: gb-r33 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. KRM 347 tests, 346 pass, 0 fail, 1 skip (already there); structure budget PASS.
+- Non-blocking: F1, there is no end-to-end test of constructKrmBundle plan mode; follow-up optional. Merge: Grok Bot (中控 executor).
 ## 2026-10-13 11:06:56 +08:00 | MERGE START | G8L-164 PR #34 (squash)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/34 (head 9a6bc5f9fd573dcee96d375e9858ddd40f875454, base main 42aae641)
