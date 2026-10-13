@@ -50,6 +50,30 @@ function fixture(t){
 }
 const run=f=>prepareWebCandidateFiles(f.c,f.b);
 
+for(const later of ['different','absent'])test('multi-layer inherited Git selects the last overlay containing the row when latest commit is '+later,t=>{
+  const f=fixture(t),middle=Buffer.from('middle overlay\n');
+  put(f.source,f.unchanged,middle);git(f.source,'add','--',f.unchanged);git(f.source,'commit','-q','-m','middle overlay');
+  const middleSha=git(f.source,'rev-parse','HEAD');
+  if(later==='absent')git(f.source,'rm','-q','--',f.unchanged);
+  else {put(f.source,f.unchanged,'unpromoted later content\n');git(f.source,'add','--',f.unchanged);}
+  git(f.source,'commit','-q','-m','latest subset overlay');const latest=git(f.source,'rev-parse','HEAD');
+  f.b.baseline=[row(f.unchanged,middle)];f.b.product.web_sha=latest;
+  f.b.source_layers=[{transaction_id:'base',web_sha:f.predecessor,files:[row(f.unchanged,f.inherited)]},
+    {transaction_id:'middle',web_sha:middleSha,files:[row(f.unchanged,middle)]},
+    {transaction_id:'latest',web_sha:latest,files:[row(f.appPath,f.app)]}];
+  f.c.profile.paths=[];f.c.profile.added=[];
+  run(f);assert.deepEqual(fs.readFileSync(path.join(f.c.candidateRoot,f.unchanged)),middle);
+});
+
+test('latest owning overlay hash mismatch cannot fall back to an older matching layer',t=>{
+  const f=fixture(t);
+  f.b.baseline=[row(f.unchanged,f.inherited)];f.c.profile.paths=[];f.c.profile.added=[];
+  f.b.source_layers=[{transaction_id:'base',web_sha:f.predecessor,files:f.b.baseline},
+    {transaction_id:'bad',web_sha:f.current,files:[row(f.unchanged,Buffer.from('wrong'))]}];
+  assert.throws(()=>run(f),{message:'G95_INHERITED_SOURCE_HASH_MISMATCH:'+f.unchanged});
+  assert.equal(fs.existsSync(f.c.candidateRoot),false);
+});
+
 test('normal complete prepare includes unchanged predecessor files, private assets, changed and added files',t=>{
   const f=fixture(t),files=run(f);
   assert.equal(files.length,4);
