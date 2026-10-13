@@ -20,7 +20,8 @@ export function buildHp60ContinuationRecord({release,parentAuthority,authorityPa
     facts.head!==P.pinned_sha,'MAIN_EXACT');
   need(source.changed_paths.length>0&&source.changed_paths.every(p=>HP60_CONTINUATION_PATHS.includes(p)),'SOURCE_SCOPE');
   const entry=parentAuthority?.release_admissions?.[P.transaction_id];
-  need(entry&&entry.executor_continuation===undefined&&entry.tooling_pin?.tooling_sha===P.pinned_sha&&
+  need(entry&&(entry.executor_continuation===undefined||entry.executor_continuation.schema_version===HP60_CONTINUATION_SCHEMA)&&
+    entry.tooling_pin?.tooling_sha===P.pinned_sha&&
     entry.manifest_digest===release.digest,'PARENT_ADMISSION');
   need(typeof reason==='string'&&reason.trim().length>0&&reason.length<=1000,'REASON');
   const body={schema_version:HP60_CONTINUATION_SCHEMA,transaction_id:P.transaction_id,owner_task_id:P.owner_task_id,

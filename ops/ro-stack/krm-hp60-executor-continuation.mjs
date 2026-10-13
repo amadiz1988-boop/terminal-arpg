@@ -107,11 +107,11 @@ export function validateHp60Continuation(d,authority,facts,action){
   fail(hex(x.diff_sha256,64)&&hashEq(x.diff_sha256,s.diff_sha256),'DIFF_HASH');
   fail(typeof x.reason==='string'&&x.reason.trim().length>0&&x.reason.length<=1000,'REASON');
   fail(hex(x.authority_parent,40)&&same(facts.hp60_authority_parents,[x.authority_parent]),'AUTHORITY_PARENT');
-  const now=JSON.parse(facts.hp60_authority_bytes),parent=JSON.parse(facts.hp60_parent_authority_bytes),stripped=structuredClone(now);
-  delete stripped.release_admissions?.[p.transaction_id]?.executor_continuation;
+  // A later record may replace an earlier one; nothing else may differ from the parent.
+  const now=JSON.parse(facts.hp60_authority_bytes),parent=JSON.parse(facts.hp60_parent_authority_bytes);
+  const strip=a=>{const c=structuredClone(a);delete c?.release_admissions?.[p.transaction_id]?.executor_continuation;return c;};
   fail(same(now.release_admissions,authority.release_admissions)&&same(now.release_admissions?.[p.transaction_id]?.executor_continuation,x)&&
-    parent?.release_admissions?.[p.transaction_id]&&parent.release_admissions[p.transaction_id].executor_continuation===undefined&&
-    same(stripped,parent),'AUTHORITY_DELTA');
+    parent?.release_admissions?.[p.transaction_id]&&same(strip(now),strip(parent)),'AUTHORITY_DELTA');
   return x;
 }
 export function assertHp60ContinuationAction(action){fail(HP60_CONTINUATION_ACTIONS.includes(action),'ACTION');}

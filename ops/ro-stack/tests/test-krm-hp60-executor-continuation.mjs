@@ -136,8 +136,13 @@ for(const [name,change] of [
   const f=fixture(),bytes=JSON.parse(f.consumer.hp60_authority_bytes);change(bytes);f.consumer.hp60_authority_bytes=JSON.stringify(bytes);
   assert.throws(()=>validateToolingAuthority(f.release,f.proposal,f.consumer,'finalize'),/AUTHORITY_DELTA/);
 });
-test('rejects a parent that already carried a continuation, or ambiguous parents',()=>{
-  const f=fixture();f.consumer.hp60_parent_authority_bytes=f.consumer.hp60_authority_bytes;
+test('a replacement record over an earlier record is admitted; other parent differences and ambiguous parents are not',()=>{
+  const f=fixture(),earlier=structuredClone(f.proposal);
+  earlier.release_admissions[S.transaction].executor_continuation=rehash({...f.record,new_sha:sha('older main')});
+  f.consumer.hp60_parent_authority_bytes=JSON.stringify(earlier);
+  assert.deepEqual(validateToolingAuthority(f.release,f.proposal,f.consumer,'finalize').hp60_executor_continuation,f.record);
+  const next=buildHp60ContinuationRecord({...fixture(),parentAuthority:earlier});assert.equal(next.new_sha,NEW);
+  earlier.release_admissions.OLD.status='REVOKED';f.consumer.hp60_parent_authority_bytes=JSON.stringify(earlier);
   assert.throws(()=>validateToolingAuthority(f.release,f.proposal,f.consumer,'finalize'),/AUTHORITY_DELTA/);
   const g=fixture();g.consumer.hp60_authority_parents=[PARENT,sha('second parent')];
   assert.throws(()=>validateToolingAuthority(g.release,g.proposal,g.consumer,'finalize'),/AUTHORITY_PARENT/);
