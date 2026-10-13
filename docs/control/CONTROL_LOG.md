@@ -1,3 +1,16 @@
+## 2026-10-13 22:37:02 +08:00 | START | G8L-171 candidate source-only
+
+Linear：G8L-171；依 gb-gacha2-run/PROMPT.md 續作來源修正、PR 審查合併、Web candidate 與完整非正式預演。
+模型：model=gpt-6.1-sol effort=ultra，依本次 launch.ps1 核實；獨立審查指定 model=gpt-6-astra effort=medium，尚未執行。
+分支：fix/G8L-171-candidate-source-only；已知 HEAD=13c2e37d2dd440d3e59ee8fa3ff9932a6df767b0；本次產品提交與推送尚未執行。
+進行中分支數=5；口徑：fetch 後尚未合併 origin/main 的 origin refs，名稱含 G8L 編號（大小寫不敏感）。
+範圍：prepare 缺失 source 時明確拒絕 Production fallback；最小回歸測試。預計 executor 與新 test 二檔；PR #51/G8L-184 overlap=NONE。
+部署：未執行；Production/DB 寫入 0，main freeze=NO，worktree 新建 0。
+測試：尚未執行；完整 candidate/rehearsal 尚未執行；玩家體驗量測 NOT_MEASURED，本次為發布工具修正。
+下一步：source-only patch、相關 regression、單一 PR、獨立 Astra CLEAN、CI GREEN；merge 前唯讀確認沒有 finalize 並先同步 MERGE START。全綠預演後停止。
+待決策：無；涉及受保護路徑或遊戲內容即 BLOCKED。
+日誌自身 SHA/推送/Linear 同文同步：寫入時尚未執行，完成後在對話及本次 STATUS 回報。
+
 ## 2026-10-13 22:32:23 +08:00 | REPIN DONE / CANDIDATE BLOCKED | G8L-171
 
 Linear = G8L-171；run=gb-gacha；model=gpt-6.1-sol effort=ultra（launch.ps1）；兩個獨立 PR review 為 gpt-6-astra effort=medium。
