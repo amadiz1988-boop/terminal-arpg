@@ -1,3 +1,15 @@
+## 2026-10-13T23:28:59.5215210+08:00 | G8L-171 MERGE START | PR53 registry 修正
+
+- Linear：G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session 01a135dd-dd5c-78e3-b8b1-c15c5e4ba0c5 已核對。
+- 分支：fix/G8L-171-registry；工作/遠端 SHA=d21b5a637b8b99835b1049da5ca5e7f03fe2f97a，產品 push PASS；PR53 head 已核對，base main=c4489058fb754c9159b0d80e0b70b06bc7ac769c。
+- 進行中 origin G8L 任務分支=5；前次4加本分支，符合max5。
+- 測試：registry path/tracked PASS0 errors；獨立 Sol ultra review CLEAN；CI run38422269567 completed/success；PR mergeable=true。
+- 唯讀 finalize-not-running 檢查：2026-10-13T23:28:39.3477108+08:00，finalize node程序=0，state FINALIZED/fence41/rev13，lease RELEASED，lease/pending檔 absent；證據 merge53-finalize-precheck.json。合併前再刷新。
+- 部署：未執行；Production寫入=0；main未FREEZE。
+- 操作：本筆 CONTROL_LOG push與Linear同文核對成功後，正常merge PR53，禁止直接push main。
+- 下一步：MERGE DONE雙同步、新main source-only candidate、full rehearsal與mandatory gate，再依既有KRM部署。
+- 待決策：無；CONTROL_LOG本筆提交與推送尚未執行，SHA完成後在STATUS回報。
+
 ## 2026-10-13T23:26:50.3722647+08:00 | G8L-171 RESUMED | registry PR 發布續接
 
 - Linear：G8L-171；原 START c5edf880，沿用原開始紀錄。
