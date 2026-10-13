@@ -1,3 +1,18 @@
+## 2026-10-13 10:48:14 +08:00 (Asia/Taipei) | DONE | G8L-171 gb-f18
+
+- model=gpt-6.1-sol effort=ultra
+- 卡片：G8L-171，代號 gb-f18。交付 READY_FOR_REVIEW，停在 PR，未合併。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-171-web-only-prereqs
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/31；head 599d44c1e096c6c57c164de22624b0d33ea306b4，base main 1b0cc25c79ec4fbcb6fbca1ea623a276ccf255f9。
+- 摘要：WEB_ONLY main exact pin、真實 digest 准入 prepare/publish、TEST_PLAYER 雙 viewport a–g Browser 原始證據 runner、APPLIED Web live converter；保留 hash/owner/lease/fence/rollback/exact-digest。
+- 測試：新增70項；全部KRM343/343 PASS、0 skip（32851.2481ms）；structure-budget PASS（609ms）；generator隔離CDP相容性PASS（3816ms）。
+- npm：合併前133/133 PASS；合併後132 PASS，ro-world加速診斷純時間逾時5522ms／6403ms，原timeout5000ms，依使用者例外保留exit1。lint9項main既有錯誤未改。
+- 合併順序：PR #29 已先合併；本分支 merge origin/main 自動成功，普通 push。兩PR後以最新已審main重綁HP60，HP60 FINALIZED後接WEB_ONLY。正式機寫入0；正式Browser/functional、authority publication、部署、live acceptance皆NOT_RUN。
+- Git：a1842c5c、f59f2af0、599d44c1均已普通push；沒有rebase或force push。產品變更全部推送；.local原始證據保留本機。
+- 已知進行中工作線3（G8L-169／170／171）；歷史分支active狀態UNKNOWN，未清理。
+- 自動核准審查拒絕刪除本輪Git LFS hooks與Python快取，理由blocked by policy；已保留未追蹤檔案，未加入提交。
+- 結果、測試數字、合併後完整PowerShell指令與各步耗時：%TEMP%\gb-f18-r.txt。START／DONE全文：%TEMP%\gb-f18-start.txt、%TEMP%\gb-f18-done.txt，由中控貼Linear。
+
 ## 2026-10-13 10:40:07 +08:00 (Asia/Taipei) | START | G8L-169 f17 HP60 正式部署
 
 - model=opus-5.5 effort=medium（Claude Code）
