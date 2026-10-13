@@ -1,3 +1,89 @@
+## 2026-10-13 11:45:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f6
+
+START gb-f6 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T11:38:31+08:00 branch=fix/G8L-169-copy-plan-seal-capacity base=003e7a63 worktree=C:\Users\Administrator\.codex\worktrees\g8l169-copy-plan-capacity
+
+DONE gb-f6 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T11:45:15+08:00
+START=2026-10-13T11:38:31+08:00 (%TEMP%\gb-f6-start.txt)
+RESULT=PR_OPEN (not merged, no deploy, PRODUCTION_TOUCHED=NO)
+
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/36
+PR_HEAD=6b163629757e45924dc36159b7dd432bab7fe4c4 (branch fix/G8L-169-copy-plan-seal-capacity, base main 003e7a63)
+PUSH=origin/fix/G8L-169-copy-plan-seal-capacity = 6b163629 (normal push, no force/rebase)
+FILES=ops/ro-stack/krm-finite-archive.mjs, ops/ro-stack/krm-seal-capacity.mjs (new),
+      ops/ro-stack/tests/test-krm-seal-capacity.mjs (new), tests/test-krm-copy-seal-plan.mjs, tests/test-krm-release-pin.mjs
+
+ROOT_CAUSE=f20 native-run.ps1:99 read .archive_plan; PR #33 CURRENT_BASELINE_V1 returns copy_plan
+  (krm-release-bundle.mjs:389) -> files=null, extraBytes=null -> guard EXTRA_BYTES_REQUIRED/BOUNDED_FILE_LIST.
+  The copy_plan also had no metadata_reserve_bytes field, so this PR adds it in krm-finite-archive.mjs copySealPlan
+  (same numericHeadroom(bundle)+numericHeadroom(preflight)+256 rule as FiniteArchiveSeal.finish; missing preflight -> throws).
+  The f20 archive-plan.json has no reserve field, so the builder rejects it (COPY_PLAN_RESERVE_REQUIRED, verified on real f20 file).
+  f21 MUST re-run archivePlanOnly on merged main to get a copy_plan with metadata_reserve_bytes.
+
+BUILDER (ops/ro-stack/krm-seal-capacity.mjs plan):
+  exactly one of copy_plan / archive_plan, else PLAN_REQUIRED / PLAN_AMBIGUOUS; production_touched=false, output_created=false required.
+  copy_plan: schema krm-copy-seal-plan-v1 + CURRENT_BASELINE_V1; every row path/sha256/bytes, unique paths, bundle.json+preflight.json present,
+    objects==rows, physical_bytes==sum(row bytes); files=all rows, extraBytes=metadata_reserve_bytes; caps objects/references(=objects)/physical_bytes.
+  archive_plan: files=archive_plan.files, extraBytes=metadata_reserve_bytes, caps objects/references/physical_bytes (same as native-run.ps1:101).
+  previousBytes = <previous bundle>.archive_plan.physical_bytes (>0, else PREVIOUS_BYTES_UNKNOWN). Inputs SHA-256 pinned. Output create-only.
+  Guard unchanged; caps unchanged (archive-limits BE8B2140...).
+GUARD WRAPPER (ops/ro-stack/krm-seal-capacity.mjs guard):
+  verifies guard sha + plan sha, runs `node <guard> --plan <plan>`, writes --raw JSON {exit,signal,stdout,stderr,stdout_json,stderr_json,guard,plan}
+  BEFORE judging exit; exit!=0 or result!=PASS -> process exit 2, no result file; PASS -> --result = guard JSON + plan_sha256 (uppercase).
+
+RELEASE_REF FINDING = NO MAIN-EXACT REQUIREMENT FOR NATIVE; no code change.
+  Evidence: krm-successor-contract.mjs:186-191 verifyKrmSource -> authority.release_commit!==undefined ? verifyReleasePin(root,authority) : ls-remote exact.
+  krm-hp60-build.mjs:17 HP60_PINS.release_commit=4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9; hp60PinnedRelease (:65-69) and
+  krm-hp60-producer.mjs:35-36 set native.release_commit=HP60_PINS.release_commit, release_ref=refs/heads/main.
+  krm-release-pin.mjs:13-27 verifyReleasePin (exact defaults false): pin must equal accepted SHA or be a merge with it as parent and same tree;
+  if remote tip != pin -> fetch objects only, then `git merge-base --is-ancestor pin tip` (KRM_RELEASE_PIN_NOT_REACHABLE otherwise).
+  Only Web uses exact:true (web-complete-manifest.mjs:228). MAIN_EXACT_PIN (krm-hp60-producer.mjs:31-32, krm-hp60-authority-publication.mjs:39-40)
+  is the terminal-arpg TOOLING head==remote tooling sha check, not Native.
+  Live read-only check: rathena origin main = 953340a867b90d0f19de301ba146a70225e059b3; merge-base --is-ancestor 4e35fb7e 953340a8 -> OK;
+  4e35fb7e parents = 2eae2309 208b9d6a; tree a067ef0e == 208b9d6a tree a067ef0e.
+  Remaining exact Native ls-remote check: krm-release-precheck.mjs:88 only on build.test_source_identity (G108 offline harness ref), not HP60.
+  Test added: test-krm-release-pin.mjs asserts verifyKrmSource passes after main advances past the pinned merge.
+
+TESTS:
+  node --test ops/ro-stack/tests/test-krm*.mjs -> 354 tests, 353 pass, 0 fail, 1 skipped (pre-existing env-gated KRM_HP60_INPUT, test-krm-hp60-build.mjs:54)
+  new test-krm-seal-capacity.mjs 5 tests PASS (reserve, copy_plan fail-closed matrix, archive_plan unchanged, builder hash pins, raw-before-exit)
+  node scripts/check-structure-budget.mjs -> STRUCTURE_BUDGET = PASS violations=0 (also staged mode at commit)
+  Real-data dry check (output in %TEMP%, deleted): f20 archive-plan.json -> exit 2 COPY_PLAN_RESERVE_REQUIRED;
+  f20 copy_plan + simulated reserve 4096 -> plan files=5730, real guard (1C60105E...) PASS projectedBytes=565050579 exit 0.
+
+HOW f21 MUST INVOKE (after PR #36 is merged; run from merged main so tooling_sha pins it).
+Re-run archivePlanOnly as in f20 lines 81-98 (fresh archive-plan.json). Then replace native-run.ps1 lines 39-46 (InvokeCapacityGuard)
+and 99-107 with:
+
+  $guard='C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/terminal-arpg/scripts/storage-budget-guard.mjs'
+  $guardSha='1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B'
+  function InvokeCapacityGuard($plan,$output) {
+    $gs=Get-Date; $savedPreference=$ErrorActionPreference; $ErrorActionPreference='Continue'
+    $o=& node ops/ro-stack/krm-seal-capacity.mjs guard --guard $guard --guard-sha256 $guardSha --plan $plan --plan-sha256 (GetFileSha256 $plan) --result $output --raw "$output.raw.json" 2> "$output.wrapper.stderr.log"
+    $e=$LASTEXITCODE; $ErrorActionPreference=$savedPreference
+    WriteStepTiming ("guard:"+(Split-Path $output -Leaf)) $gs (Get-Date) "exit=$e"
+    [IO.File]::WriteAllText("$output.wrapper.json",($o -join "`n")+"`n",$utf8)
+    if ($e) { throw "CAPACITY_BLOCKED raw=$output.raw.json" }
+  }
+  $prevBundle=Join-Path $prod '.local/ro-stack/krm-transactions/PC10_NATIVE_E783_WEB742_RECOVERY_20261012/bundle/bundle.json'
+  $archivePlan=Join-Path $dir 'archive-plan.json'; $sealPlan=Join-Path $dir 'seal-capacity-plan.json'
+  $savedPreference=$ErrorActionPreference; $ErrorActionPreference='Continue'
+  $po=& node ops/ro-stack/krm-seal-capacity.mjs plan --archive-plan $archivePlan --archive-plan-sha256 (GetFileSha256 $archivePlan) --archive-limits $limits --archive-limits-sha256 (GetFileSha256 $limits) --previous-bundle $prevBundle --owner $owner --output-root $sealed --output $sealPlan 2> (Join-Path $dir 'seal-capacity-plan.stderr.log')
+  $pe=$LASTEXITCODE; $ErrorActionPreference=$savedPreference
+  [IO.File]::WriteAllText((Join-Path $dir 'seal-capacity-plan.builder.json'),($po -join "`n")+"`n",$utf8)
+  if ($pe) { throw 'SEAL_CAPACITY_PLAN_BLOCKED' }
+  $sealCapacity=Join-Path $dir 'seal-capacity-result.json'; InvokeCapacityGuard $sealPlan $sealCapacity
+  # then materialize exactly as f20 line 108 (--output $sealed, --capacity-plan $sealPlan, --capacity-plan-sha256 (GetFileSha256 $sealPlan),
+  #   --capacity-result $sealCapacity, --capacity-result-sha256 (GetFileSha256 $sealCapacity)).
+Notes: all paths absolute; --output-root and materialize --output must be the same $sealed (must not exist yet);
+  plan-sha256 passed to the wrapper comes from Get-FileHash (uppercase) so result.plan_sha256 equals materialize --capacity-plan-sha256.
+  Result/raw files are create-only: use a fresh f21 directory. Drop the old manual cap loop (line 101); the builder enforces the same caps.
+  The guard file is not on terminal-arpg main (it lives in the canonical repo checkout on fix/post-exit-web-auto-v1); keep it hash-pinned.
+
+LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry made by this run; the orchestrator owns them)
+BRANCHES=fix/G8L-169-copy-plan-seal-capacity pushed; active project branch count = UNKNOWN (not inventoried)
+UNPUSHED=none. Untracked .githooks/* were present before this run and were not touched.
+Not touched: config.toml, game data, state/lease/journal/receipt files, Production.
+
 ## 2026-10-13 11:38:27 +08:00 | CORRECTION | 11:2x NOTE entry (gb-rr2)
 
 - Correction: the NOTE entry says gb-rr2 (rathena PR #2 review, claude-opus-5-5 effort=medium) "was stopped before it produced START/DONE". That is wrong: gb-rr2 had already written %TEMP%\gb-rr2-start.txt before it was stopped. There was no DONE.
