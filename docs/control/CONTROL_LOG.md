@@ -7177,3 +7177,9 @@ risks:
 - 測試結果：通過。容量 preflight PASS；AGENTS.md UTF-8 無 BOM、精確單句替換、400 行，無新增問號或替代字元；兩個既有問號均為英文問句。git diff --check 通過；structure-budget 零違規、相關測試 10/10，commit hook staged 檢查通過。
 - 下一步打算做什麼：同步本筆 DONE 到 Linear 後交付，由 Grok Bot（中控）判斷 PR 合併。
 - 需要使用者決定的事：無。本任務進行中分支 1 條；全專案進行中分支數未確認。本輪無待推送的任務修改。
+
+## 2026-10-14T07:11:29+08:00 | G8L-188 | cursor-cli-lint-baseline CANCELLED
+
+- 依專案管家指示（使用者指示 Cursor 先不派工）取消。
+- 停在：已建立本機 worktree C:/Users/Administrator/.codex/worktrees/g8l188-lint-baseline 與分支 fix/G8L-188-lint-baseline（=f1171f76，無任何修改、無 commit、未 push）。未跑 Cursor CLI、未開 PR、未動 Production。
+
