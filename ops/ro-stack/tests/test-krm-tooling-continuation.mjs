@@ -7,7 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {sealReleaseData,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
 import {validateToolingAuthority,TOOLING_REF,REPOSITORY} from '../krm-v2-authority.mjs';
 import {classifyToolingDiff,toolingContinuationFacts,validateToolingContinuation,verifyToolingContinuationRecord,
-  assertContinuationRetainedTooling,TOOLING_CONTINUATION_SCHEMA} from '../krm-tooling-continuation.mjs';
+  assertContinuationRetainedTooling,headPublished,TOOLING_CONTINUATION_SCHEMA} from '../krm-tooling-continuation.mjs';
+import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs';
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM} from '../krm-release-identity.mjs';
@@ -108,6 +109,18 @@ test('git facts reject release content and a non-ancestor pin',t=>{
   assert.deepEqual(code(()=>validateToolingContinuation(d,authority(d),facts,REPOSITORY)),['V2_EXECUTOR_EXACT_SHA_MISMATCH','RELEASE_CONTENT_CHANGED']);
   r.git('checkout','-q','--orphan','other');r.put('docs/x.md','x\n');const orphan=r.commit('orphan');
   assert.equal(toolingContinuationFacts(r.root,r.pinned,orphan).ancestor,false);
+});
+test('a published head behind a moved main is accepted; an unpublished head is not',t=>{
+  const r=repo(t);r.put('docs/a.md','a\n');const main=r.commit('main moved');
+  assert.equal(headPublished(r.root,r.pinned,main),true);assert.equal(headPublished(r.root,main,r.pinned),false);
+  const d=release(r.pinned),exact={head:r.pinned,remote_tooling_sha:main,clean:true,repository:REPOSITORY,fingerprint:h('7')};
+  assert.equal(validateToolingContinuation(d,authority(d),{...exact,head_published:true},REPOSITORY),null);
+  assert.deepEqual(code(()=>validateToolingContinuation(d,authority(d),{...exact,head_published:false},REPOSITORY)),
+    ['V2_EXECUTOR_EXACT_SHA_MISMATCH','HEAD_NOT_PUBLISHED_TOOLING_REF']);
+  const facts={repository:REPOSITORY,clean:true,head:r.pinned,remote_tooling_sha:main,fingerprint:h('7')};
+  assert.throws(()=>assertMainPublicationFacts(facts,r.pinned),/MAIN_EXACT_PIN/);
+  assert.doesNotThrow(()=>assertMainPublicationFacts({...facts,head_published:true},r.pinned));
+  assert.throws(()=>assertMainPublicationFacts({...facts,head_published:true},main),/MAIN_EXACT_PIN/);
 });
 test('retained executor rows may differ only at continuation paths',()=>{
   const rows=[{path:'ops/ro-stack/a.mjs',sha256:'AA'},{path:'ops/ro-stack/b.mjs',sha256:'BB'}];

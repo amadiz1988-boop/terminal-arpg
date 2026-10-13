@@ -31,6 +31,11 @@ function gitRun(root,args,encoding='utf8'){
   const r=spawnSync('git',args,{cwd:root,encoding,windowsHide:true,timeout:30000,maxBuffer:64*1024*1024});
   if(r.error)throw Error('V2_GIT_AUTHORITY_UNAVAILABLE');return r;
 }
+// A head is published when the remote ref equals it or already contains it.
+export function headPublished(root,head,remote){
+  if(!hex(head,40)||!hex(remote,40))return false;
+  return head===remote||gitRun(root,['merge-base','--is-ancestor',head,remote]).status===0;
+}
 // Facts are read from Git only; the working copy contributes the fingerprint.
 export function toolingContinuationFacts(root,pinned,head){
   if(!hex(pinned,40)||!hex(head,40)||pinned===head)return null;
@@ -44,13 +49,13 @@ export function toolingContinuationFacts(root,pinned,head){
 // continuation, and throws V2_EXECUTOR_EXACT_SHA_MISMATCH (with details) otherwise.
 export function validateToolingContinuation(d,authority,facts,repository){
   const pinned=d.cutover.executor_exact_sha,exact=authority.tooling_sha===pinned&&facts.head===pinned&&
-    facts.remote_tooling_sha===pinned&&facts.clean===true&&facts.repository===repository;
+    (facts.remote_tooling_sha===pinned||facts.head_published===true)&&facts.clean===true&&facts.repository===repository;
   if(exact){if(d.executor.sha256!==facts.fingerprint)throw Error('V2_EXECUTOR_CHANGED');return null;}
   const t=facts.tooling_continuation;
   if(authority.tooling_sha!==pinned)reject('AUTHORITY_TOOLING_SHA_NOT_RELEASE_PIN',{authority_tooling_sha:authority.tooling_sha,pinned_sha:pinned});
   if(facts.clean!==true)reject('SOURCE_NOT_CLEAN',{});
   if(facts.repository!==repository)reject('REPOSITORY_CHANGED',{repository:facts.repository});
-  if(facts.head!==facts.remote_tooling_sha)reject('HEAD_NOT_PUBLISHED_TOOLING_REF',{head:facts.head,remote:facts.remote_tooling_sha});
+  if(facts.head!==facts.remote_tooling_sha&&facts.head_published!==true)reject('HEAD_NOT_PUBLISHED_TOOLING_REF',{head:facts.head,remote:facts.remote_tooling_sha});
   if(!t||t.pinned_sha!==pinned||t.head_sha!==facts.head)reject('CONTINUATION_FACTS_MISSING',{head:facts.head,pinned_sha:pinned});
   if(!t.ancestor)reject('PIN_NOT_ANCESTOR_OF_HEAD',{head:facts.head,pinned_sha:pinned});
   const c=classifyToolingDiff(t.changed_paths,d);

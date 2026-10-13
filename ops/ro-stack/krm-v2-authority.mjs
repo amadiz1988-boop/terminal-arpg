@@ -11,7 +11,7 @@ import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from 
 import {HUNT_NATIVE_RECOVERY,HUNT_BOOT_RECOVERY,HUNT_POSTCOPY_RECOVERY,HUNT_RUNNING_RECOVERY} from './krm-executor-contract.mjs';
 import {CF970,CF970_SCHEMA,validateCF970Continuation} from './krm-hunt-cf970-continuation.mjs';
 import {toolingRefForRelease,assertHp60Release,hp60ToolingAuthority} from './krm-hp60-successor.mjs';
-import {validateToolingContinuation,toolingContinuationFacts,verifyToolingContinuationRecord,assertContinuationRetainedTooling} from './krm-tooling-continuation.mjs';
+import {validateToolingContinuation,toolingContinuationFacts,headPublished,verifyToolingContinuationRecord,assertContinuationRetainedTooling} from './krm-tooling-continuation.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -843,6 +843,7 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
     remote_tooling_sha:remote(toolingRefForRelease(d)),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
   facts.tooling_continuation=toolingContinuationFacts(TOOL_ROOT,d.cutover?.executor_exact_sha,facts.head);
+  facts.head_published=headPublished(TOOL_ROOT,facts.head,facts.remote_tooling_sha);
   if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
   const acceptance=acceptanceContinuation(d,authority);
   if(acceptance?.schema_version===CF970_SCHEMA)Object.assign(facts,{cf970_changed_paths:git('diff','--name-only',CF970.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort(),cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,'HEAD')),cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});

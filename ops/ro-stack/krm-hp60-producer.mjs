@@ -28,7 +28,7 @@ export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManif
   need(journal.transaction_id===S.predecessor&&journal.status==='APPLIED'&&journal.revision===S.revision&&
     sameHash(journalHash,S.journal)&&lease.lease_id===S.lease&&lease.owner_task_id===S.owner&&
     lease.fencing_generation===S.fence,'PREDECESSOR_PIN');
-  need(facts.clean===true&&facts.repository===prior.sources.web.repository&&facts.head===facts.remote_tooling_sha&&
+  need(facts.clean===true&&facts.repository===prior.sources.web.repository&&(facts.head===facts.remote_tooling_sha||facts.head_published===true)&&
     /^[a-f0-9]{40}$/i.test(facts.head||'')&&/^[a-f0-9]{64}$/i.test(facts.fingerprint||''),'MAIN_EXACT_PIN');
   const contract=structuredClone(oldContract);
   contract.tooling_ref=MAIN_TOOLING_REF;
