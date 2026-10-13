@@ -1,3 +1,10 @@
+## 2026-10-13 19:50:13 +08:00 | DECISION + PUSH + START x2 | G8L-169 / G8L-171
+
+USER DECISIONS 19:49 +08:00: (1) Close G8L-169 as Done, since HP60 live passed. The Web 6b189292 stage moves to G8L-171. (2) Prepare Web 6b189292 under G8L-171, including rehearsal, with NO production deploy (gacha needs user approval). (3) HP60 browser plan goes through its own PR. (4) New card for speeding up the three full-bundle re-verifications, after (2) and (3). (5) Then G8L-177.
+PUSH: verified that commit 6b189292 exists locally and is an ancestor of origin/main 3f23382c. Pushed refs/heads/release/web-6b189292 = 6b18929200250339f9e32c60787006377b5fc0cb with a normal push; hooks ran.
+START gb-w171 card=G8L-171 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:50:13+08:00 hidden. Scope: prepare Web 6b189292 (clean worktree, tool root at main, real source tests and browser results on a non-production instance, rehearsal, player change summary). NO production deploy.
+START gb-p169 card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:50:13+08:00 hidden. Scope: PR test/G8L-169-hp60-browser-plan; no merge.
+
 ## 2026-10-13 19:48:20 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60c HP60 FINALIZED, STAGE6 BLOCKED
 
 Control note: HP60 live acceptance PASSED (desktop+mobile 9/9, ACCEPTANCE_VERIFIED, FINALIZED rev13, lease released, drift CLOSED). Web 6b189292 (STAGE6) is BLOCKED because inputs are missing (see below). G8L-169 stays In Progress until control decides how to split the Web work (G8L-171). Merge-freeze breach: main moved twice during finalize, PR #43 f5f2ce37 (logged exception) and G8L-180 PR #44 3f23382c by another run. This caused finalize try1 to stop with V2_EXECUTOR_EXACT_SHA_MISMATCH. It was recovered with the tool's own fetch hint, without mutation. Serena config: web_dashboard_open_on_launch set to false at 18:55 (backup %USERPROFILE%\.serena\serena_config.yml.bak-20261013-185509).
