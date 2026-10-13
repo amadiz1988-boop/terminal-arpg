@@ -1,3 +1,27 @@
+## 2026-10-13 22:19:11 +08:00 | MERGE START | G8L-171 PR #46
+
+Linear = G8L-171；run=gb-gacha；執行 model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立審查 model=gpt-6-astra effort=medium（CLI session 01a1359b-795d-75c1-9b16-519333ac2054）。
+工作 = 合併 PR #46，先推送本段日誌及 Linear 原文並核對，之後執行。
+分支 = fix/G8L-171-web-release-import-closure；已推送精確 head=9d429d60d76880aaf1a7d4f53243cc08d67eb34e；目前 main=4b43519a3e931cb48a597f10a8c7f15378d97391（#50 已合併）。
+提交 = d85ece58 正常 merge 68059ad9；cfaed3cf F3 依 shipped closure 對稱 DELETE 與歷史 POC retirement；9d429d60 F4 continuation 自檢釘選。TOOLING_PATHS_V1 沒有擴大。
+測試 = 58/58 直接 producer/publication PASS，9266.5438ms；全 KRM 446 PASS／0 FAIL／1 既有 SKIP，52210.8837ms；structure PASS；CI run 38411345815 success。
+審查 = pr46-review-verdict.md VERDICT CLEAN，精確 HEAD 相符；獨立閉包 210 檔、78 import 模組、5 startup tooling 名稱例外、3 POC 檔；F3/F4 修正成立，F5/F6 原 NO_FIX。
+整合 = git merge-tree 對目前 main 與 PR head 無衝突；合併後完整 rehearsal 尚未執行。
+Production = 僅唯讀 finalize/lease 查核；合併前再次確認無在途 finalize。部署不執行、DB 寫入0、main 不凍結、G8L-184 不操作。
+推送 = 工作 head 已推送並核對；本段日誌自身提交／推送與 Linear 同步尚未執行。
+下一步 = MERGE DONE，重新釘選 continuation、rebuild Web candidate、全綠 rehearsal 後停止。
+待決策 = 無；全專案進行中分支數未確認。
+
+## 2026-10-13 22:19:11 +08:00 | MERGE DONE | G8L-171 PR #50
+
+Linear = G8L-171；run=gb-gacha。
+分支 = feat/G8L-171-source-browser-runner；已推送／已合併 head=ffe08eab320bd523d12a6b252801c0c837e7e24e。
+合併 = GitHub 核准連接器普通 merge 成功；main SHA=4b43519a3e931cb48a597f10a8c7f15378d97391，git fetch/ls-remote 已核對。
+開始紀錄 = origin/control-log 4a2fe270a29da90164a7db4fbc4f81b8a7c38c26 已推送；Linear 原文 comment 82a952ab-935c-4333-a8fa-ee44f3014d75 已核對。
+測試 = Astra CLEAN、CI success 與 source Browser 7/7 PASS；Production live acceptance NOT_RUN。
+Production = 合併前 22:17:39 +08:00 唯讀確認 HP60 FINALIZED、lease/pending absent，未在 finalize；部署未執行，DB 寫入0。
+下一步 = 本輪依序接 #46；分支清理待全部 scope 完成後依規則執行。本筆日誌提交／推送與 Linear 同步尚未執行。
+
 ## 2026-10-13 22:17:07 +08:00 | MERGE START | G8L-171 PR #50
 
 Linear = G8L-171；run=gb-gacha；執行 model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立審查 model=gpt-6-astra effort=medium（CLI session 01a13592-923b-7f40-8aa6-1308df042da3、後續 pr50-review2 CLI）。
