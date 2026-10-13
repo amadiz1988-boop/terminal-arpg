@@ -23,20 +23,50 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       malformed_result:'', unexpected_shape:''}),
   }),
 });
-// Modules outside the path classes ship only when a shipped module imports them.
+// Modules outside the path classes ship only from this fixed list: the
+// import-only closure of the shipped tree (dashboard.mjs and dashboard/**).
+// A test pins it to the recomputed closure. An unlisted import fails closed
+// with OUTSIDE_BOUNDARY until it is reviewed and listed here.
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
-const IMPORT_PATTERN = /^ops\/ro-stack\/.+\.(mjs|js|json)$/;
-// Executor and tooling modules never ship as Web imports: krm-*, tests, the
-// server manager, the policies themselves and the fixedExecutorIdentity graph
-// (krm-release-data.mjs). A test pins this list against the live graph.
-const TOOLING_PATTERN = /^ops\/ro-stack\/(?:krm-[^/]*\.mjs|(?:.+\/)?tests\/.*|server-manager\/.*)$/;
+const IMPORT_MODULES = {
+  '': 'account-admission account-external-identity admin-agent-control combat-sse cr-supply-config-test ' +
+    'discord-account-auth discord-oauth gacha-media google-account-auth google-oauth grind-hub-routing ' +
+    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane ro-asset-resolver ' +
+    'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
+    'web-latency-trace web-observation',
+  'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +
+    'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
+    'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model farm-map-supply-preflight kafra-content map-route ' +
+    'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
+    'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
+    'south-gate-spawn standard-farm-map-availability supply-town-services web-canary world-map-destination-list ' +
+    'world-map-teleport-catalog world-map-teleport-policy',
+  'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
+    'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
+    'mission-interaction-contract rogue-adapter rogue-service runtime server-agent-bridge service store',
+  'web-experience/': 'action-labels experience-health health-thresholds.json player-web-observatory ' +
+    'production-telemetry telemetry-aggregator',
+};
+export const WEB_RUNTIME_IMPORT_PATHS = Object.freeze(Object.entries(IMPORT_MODULES).flatMap(([dir, names]) =>
+  names.split(' ').map(n => 'ops/ro-stack/' + dir + (n.endsWith('.json') ? n : n + '.mjs'))).sort());
+// Tooling never ships as a Web import, even if listed above: krm-*, native-*,
+// deploy-*, test-*, *-policy.mjs, tests/, server-manager/ and the
+// fixedExecutorIdentity graph (krm-release-data.mjs; a test pins this set).
+const TOOLING_PATTERN = /^ops\/ro-stack\/(?:server-manager\/.*|(?:.+\/)?tests\/.*|(?:.+\/)?(?:(?:krm|native|deploy|test)-[^/]*|[^/]*-policy\.mjs|cr-supply-config-test\.mjs))$/;
 const EXECUTOR_GRAPH_MODULES = new Set(['web-runtime-source-policy.mjs', 'local-ingest-policy.mjs',
   'deploy-native-candidate.mjs', 'exact-native-replacement.mjs', 'legacy-production-baseline.mjs',
   'manifest-runtime-closure.mjs', 'native-amendment-chain.mjs', 'native-command-contract-amendment.mjs',
   'native-promotion-contract.mjs', 'native-runtime-contract-artifact.mjs', 'post-debt-eol-proof.mjs',
   'post-debt-successor-gate.mjs', 'private-asset-release-gate.mjs', 'web-complete-manifest.mjs']
   .map(f => 'ops/ro-stack/' + f));
-const toolingPath = p => TOOLING_PATTERN.test(p) || EXECUTOR_GRAPH_MODULES.has(p);
+export const isWebToolingPath = p => TOOLING_PATTERN.test(p) || EXECUTOR_GRAPH_MODULES.has(p);
+// Tooling-named modules dashboard.mjs imports at startup. Without them the
+// dashboard cannot load, so they ship by exact name; no pattern admits more.
+export const RUNTIME_REQUIRED_TOOLING = Object.freeze(['cr-supply-config-test.mjs', 'test-fixture-command.mjs',
+  'persistent-agent/native-supply-policy.mjs', 'persistent-agent/relocation-policy.mjs',
+  'persistent-agent/world-map-teleport-policy.mjs'].map(f => 'ops/ro-stack/' + f));
+const IMPORT_SET = new Set(WEB_RUNTIME_IMPORT_PATHS.filter(p => !isWebToolingPath(p) || RUNTIME_REQUIRED_TOOLING.includes(p)));
 const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
   !/[\\:\x00-\x1f<>"|?*]/.test(p) && !p.split('/').some(x =>
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
@@ -59,12 +89,12 @@ export function webRuntimeSourceClass(p) {
     return 'DASHBOARD_WEB_SOURCE';
   return null;
 }
-// Path-only boundary for validators without the Git tree. The exact set is the
-// import closure below, re-derived from source by every release builder.
+// Path-only boundary for validators without the Git tree: path classes plus the
+// fixed import list. Builders re-derive the exact closure below from source.
 export function webRuntimeReleaseClass(p) {
   const c = webRuntimeSourceClass(p);
   if (c) return c;
-  return safePath(p) && !excluded(p) && IMPORT_PATTERN.test(p) && !toolingPath(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
+  return safePath(p) && !excluded(p) && IMPORT_SET.has(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
 }
 const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)\1|^[ \t]*import\s*(['"])([^'"\r\n]+)\3|\bimport\(\s*(['"])([^'"\r\n]+)\5\s*\)/gm;
 export function staticImportSpecifiers(text) {
