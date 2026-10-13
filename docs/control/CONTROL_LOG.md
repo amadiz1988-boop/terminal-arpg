@@ -1,3 +1,48 @@
+## 2026-10-13 17:59:10 +08:00 | CLAUDE DONE sync + MERGE START | G8L-179 gb-r179f CLEAN / PR #42
+
+DONE gb-r179f 2026-10-13T17:58:13+08:00 model=opus-5.5 effort=medium via Claude Code CLI
+START see gb-r179f-start.txt (2026-10-13T17:55:53+08:00)
+SCOPE READ-ONLY final review PR #42 G8L-179 head 2ff00867 base fcfa60c1; delta 91bc56b7..2ff00867 (6f599597, 2ff00867), 12 files +99/-20.
+VERDICT CLEAN (0 blocking, 0 FIX_MINIMAL; 2 NO_FIX notes)
+
+RUNS
+- node --test ops/ro-stack/tests/test-krm*.mjs (KRM_TIMING_DIR/KRM_OUTPUT_DIR in temp): 420 tests, 419 pass, 0 fail, 1 skipped (pre-existing HP60 build skip), 18.7 s, exit 0. 'this checkout: HP60 pin..HEAD is a tooling-only continuation' ran (not skipped) and passed.
+- node ops/ro-stack/krm-rehearsal.mjs from a temp cwd: PASS 19/19, exit 0, 9.3 s; continuation.detail.real_diff = TOOLING_ONLY pin 81eb82f7 head 2ff00867 paths=44 rejected=[]; cwd left empty.
+- Probe realContinuationDiff({changes:[]}) at HEAD: TOOLING_ONLY, 44 paths (matches git diff --no-renames --name-only 81eb82f7..2ff00867 = 44), rejected []. The only path outside ops/ro-stack/ and docs/ is .github/workflows/ci.yml.
+- node scripts/check-structure-budget.mjs: PASS violations=0.
+
+(a) DELTA 91bc56b7..2ff00867
+- krm-tooling-continuation.mjs:16 adds only /^\.github\/workflows\//. r179c finding 1 FIXED.
+- krm-rehearsal.mjs:46-58 realContinuationDiff + HP60_RELEASE_PIN; :90-93 continuation stage fails REHEARSAL_REAL_DIFF_NOT_TOOLING on NOT_TOOLING. SKIPPED_* states pass (SKIPPED_PIN_ABSENT or SKIPPED_PIN_NOT_ANCESTOR) and are reported in detail.real_diff. Tests: temp-repo unit test (tooling, absent pin, product file) and a rehearsal BLOCK test.
+- krm-error-hints.mjs:29 /(^|_)LEASE|FENCE|PENDING/; tests assert that V2_PRODUCER_RELEASE_CHANGED and KRM_RELEASE_SCOPE get no lease hint and that LEASE codes still do. r179c finding 2 FIXED.
+- krm-release-executor.mjs:1165 markPhase is on its own line. Its order changed from 'stage=s;markPhase' to 'markPhase;stage=s'. markPhase (krm-timing.mjs:25-28) only closes and opens timing marks, so no error path depends on the order. r179c finding 3 FIXED.
+- krm-dashboard-phase.ps1:276-283 Invoke-KrmNodeJson: stdout is parsed, stderr ErrorRecords are kept apart, and a nonzero exit throws <CODE>:exit=n:stderr:stdout. INVALID_JSON throws <CODE>:INVALID_JSON. ErrorActionPreference is restored in finally. Callers are :296 (abort payload gate) and :752 (G106 service gate). r179c finding 5 FIXED. No other code matches on the old 'KRM_ABORT_GATE_FAILED:'/'G106_SERVICE_ADMISSION_FAILED:' message text (grep).
+- ci.yml: one more exact-name skip, 'PowerShell stderr isolation', with a Windows-only comment. Triggers and permissions are unchanged.
+
+(b) TOKEN PIN
+- I re-ran the sanctioned tool ops/ro-stack/tests/g8l166-port-tokens.ps1, which is unchanged since base fcfa60c1 (empty diff). On git show 91bc56b7:krm-dashboard-phase.ps1 it gives a2bf1ff5...bd3f3a, the old pin, reproduced. On git show 2ff00867 it gives fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68, which matches the new pin. The working tree gives the same value. native-runtime-adapter Get-Snapshot still gives d9391f61... (unchanged).
+- Pin check logic is unchanged. The diff to test-krm-g8l166-native-contract.mjs is one hash literal plus one comment line. The tool, the ps() runner and the content-hash pins for the 3 helpers are unchanged.
+- What else could ride on the new pin: the ps1 bytes are identical at fcfa60c1 and 91bc56b7 (sha256 e47090dd...), and 91bc56b7..2ff00867 changes only the two reviewed hunks. The new pin covers exactly Invoke-KrmNodeJson and its 2 call sites. The tool ignores Comment and NewLine tokens, so comment-only edits would not change the pin; that rule existed before this PR. No other repo file references the old token hash or the old byte hash (grep).
+
+(c) ALLOWLIST: narrow. One anchored regex for .github/workflows/ only. Tests keep .github/CODEOWNERS and .github/actions/x/action.yml as NOT_TOOLING. RELEASE_CONTENT_PATHS and the release-set check are unchanged. No v1 record is durable yet because the PR is unmerged, so extending TOOLING_PATHS_V1 under the frozen schema still holds.
+
+(d) r179c PASS ITEMS: still hold. The executor diff is only the markPhase line, so the seam testMode gates, lease/fence/rollback, finalize round-trip, abort readback and schema freeze are not touched. Output/timing guards: timing and output files went only to the env-directed temp dirs, and the temp cwd stayed empty. CI triggers and permissions are unchanged. Structure PASS.
+
+NOTES (NO_FIX)
+1. NO_FIX ops/ro-stack/krm-dashboard-phase.ps1:752. The old G106 block ended with 'finally { $ErrorActionPreference='Stop' }', which forced Stop in the G106 function scope for the rest of recovery. Now the function inherits its caller's preference. The dot-sourcing entry deploy-dashboard-manifest.ps1:17 sets Stop at script scope, so behavior is equivalent. G106 transactions are historical pins.
+2. NO_FIX ops/ro-stack/krm-rehearsal.mjs:92. SKIPPED_PIN_NOT_ANCESTOR or SKIPPED_PIN_ABSENT passes the rehearsal silently (visible only in detail.real_diff). This is intended for shallow CI. Locally the pin is present and the check ran.
+PRIOR: r179c 4 (PR body Output section) not verified, because the repo is private and no credentials or GitHub API were used (UNKNOWN).
+
+CLEANUP: my temp dirs (r179f-*) removed. Untracked .githooks/* were pre-existing and left untouched.
+PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE; CREDENTIALS_USED=NONE; GITHUB_API=NONE
+Linear G8L-179; branches touched: none; unpushed: none; project-wide active branch count: not inventoried.
+CLEANUP+: removed scripts/__pycache__. It was absent at my session start and created by my test run at about 17:56.
+CORRECTION: the scripts/__pycache__ creation time was 17:57:07 +08:00, not about 17:56.
+
+---
+
+MERGE START PR #42 (G8L-179) head=2ff008677bcc078643f1f285a97a7fdc8eed6f79 base=main fcfa60c1 method=merge commit (no squash, no force, no rebase). Basis: G8L-179 tooling; final independent review gb-r179f CLEAN; CI 'test' on ubuntu-latest passed. This is a logged merge-freeze exception and a technical decision by the parent (Grok Bot), NOT user approval. Production is untouched (HP60 APPLIED rev12, lease 90a7785d fence 41). Review worktree g8l179-review removed (only pre-existing .githooks/* untracked).
+
 ## 2026-10-13 17:55:43 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179e / gb-r179f
 
 DONE gb-179e G8L-179 at 2026-10-13T17:54:45+08:00
