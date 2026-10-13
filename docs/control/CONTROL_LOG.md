@@ -1,3 +1,9 @@
+## 2026-10-13 18:49:32 +08:00 | MERGE DONE + NOTE | G8L-172
+
+MERGE DONE: PR #43 merged into terminal-arpg main as merge commit f5f2ce37. Remote branch chore/G8L-172-ignore-serena is auto-deleted by the setting below.
+DONE manual item: the user turned on delete_branch_on_merge ('Automatically delete head branches') for terminal-arpg at 18:47 +08:00. ghost-island-rathena is still PENDING with the user.
+Post-deploy cleanup was already done at 18:45 +08:00: remote branch feat/G8L-179-deploy-tool deleted (it was fully in main), worktree g8l179-deploy-tool removed (34 untracked files backed up to %TEMP%\g8l179-deploy-tool-untracked-backup).
+
 ## 2026-10-13 18:49:02 +08:00 | MERGE START | terminal-arpg PR #43 (G8L-172)
 
 MERGE START PR #43 'G8L-172: ignore Serena MCP .serena/ project folder', head 14143af0, base main f8f6b115. The change is .gitignore +2 lines. CI 'test' passed (10:46:21Z = 18:46:21 +08:00). This is a user decision (18:47). It is a logged merge-freeze exception during the HP60 deploy: gb-hp60c's tool root stays pinned at f8f6b115 and does not pull main. Merge method: normal merge commit.
