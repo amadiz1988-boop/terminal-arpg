@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # package.json engines: >=22.13.0
+          cache: npm
+
+      - run: npm ci
+
+      - name: KRM tests
+        # Windows-only tests are skipped by exact test name so the rest of each
+        # file still runs on Linux:
+        # - test-krm-g8l166-native-contract.mjs "isolated PowerShell checks" and
+        #   "executable token port preserves" (2 tests): spawn powershell.exe
+        #   and assert process.platform === 'win32'.
+        # - test-krm-player-live-acceptance.mjs "real isolated Chrome":
+        #   launches C:/Program Files/Google/Chrome/Application/chrome.exe.
+        run: >-
+          node --test
+          --test-skip-pattern="isolated PowerShell checks"
+          --test-skip-pattern="executable token port preserves"
+          --test-skip-pattern="real isolated Chrome"
+          ops/ro-stack/tests/test-krm*.mjs
+
+      - name: Structure budget
+        run: node scripts/check-structure-budget.mjs
+
+      - name: Player scenario runner (offline dry-run)
+        # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
+        # offline planner check and needs no runtime or network.
+        run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
