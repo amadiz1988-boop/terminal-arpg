@@ -1,3 +1,19 @@
+## 2026-10-14T01:58:51.2760809+08:00 | G8L-171 START / MERGE START | PR56
+
+Linear = G8L-171；後續 G8L-183。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13667-c41a-7552-8009-1e12e4ffec90，已核對 turn_context 與 launch。
+工作 = 依 gb-gacha8-run/PROMPT.md 合併 PR56，從新 main 執行 current baseline source resolution、source-only candidate、完整 rehearsal 與 debug checks；全綠後 freeze、KRM 正式 Web 部署、TEST_PLAYER Browser、finalize／delivery gate；LIVE 後建立 G8L-183 待審 PR。
+分支／已知 SHA = fix/G8L-171-overlay-chain-inherit；HEAD=origin=PR56 head=6ffc1e3a13cf79f2e5cf5ba44a491f7c85c893b7；origin/main=f4149d772a3c41905672fd91d2211ee13a79eaf8；產品推送已完成。
+進行中分支數 = 3；未合併 origin/main 且符合六類 G8L 命名，另包含任務指定 perf/G8L-183-deploy-90pct；fix/G8L-171-overlay-chain-inherit、perf/G8L-183-deploy-90pct、test/G8L-184-test-tooling-v1，上限5。
+CI／審查 = exact head CI run38441027170 completed/success；Claude reviews6151402141、delta6151780748均CLEAN，採用已存在審查，不重跑。
+唯讀 finalize-not-running = PASS；state FINALIZED/fence41/revision13，lease RELEASED、pending null、lease/pending files absent、finalize程序0；production_touched:false；merge56-finalize-precheck.json，合併前刷新。
+Review follow-up1 = NO_FIX；缺明確不同 source_class 拒絕的負向測試，依PROMPT延後，本輪不補。
+Review follow-up2 = NO_FIX；?? 與 || 混用風格，既有fail-closed保留，依PROMPT延後，本輪不改。
+部署 = 尚未執行；main未FREEZE；Production／DB writes0、restart0；draw/redeem保持LOCKED並於部署後驗證；完整verification<=30s與total deploy<=6min尚未量測。
+範圍 = 保留既有untracked hooks與__pycache__；不碰G8L-184、不改遊戲內容、不新增worktree；G8L-169 archived只驗證。
+下一步 = 本筆CONTROL_LOG push及Linear同文readback成功後，刷新唯讀gate並以expected exact head正常merge PR56，再同步MERGE DONE／指定分支刪除開始。
+待決策 = 無；任何實際gate失敗立即BLOCKED並停止；日誌自身SHA／push／同步在寫入當下尚未執行，完成後回報STATUS及對話。
+
 ## 2026-10-14T01:47:23.8390296+08:00 | G8L-171 READY_FOR_DELTA_REVIEW / PR56 CI GREEN
 
 Linear = G8L-171
