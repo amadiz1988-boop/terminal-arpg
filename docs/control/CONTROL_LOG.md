@@ -1,3 +1,19 @@
+## G8L-169 f23c START
+TIME=2026-10-13T14:41:06.2848025+08:00; timezone=Asia/Taipei
+Linear=G8L-169; team=G8land; RUN=f23c
+model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO; source=使用者指定；actual session model/effort=UNKNOWN，未完成 session 核對，未更改設定。
+工作內容=接續 APPLIED/fence41 的正式部署鏈；已讀 gb-f17、gb-f22-r 與 gb-f23b-r 的規格及結果。
+分支=chore/G8L-166-hp60-native-web-release
+GitHub=https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+已知 HEAD=81eb82f796553b09fc5328ac85eccdc4a7991f50；工作樹 clean；本輪 merge/push=尚未執行。
+CONTROL_LOG=control-log；本筆 commit/push=尚未執行；Linear 留言=依使用者指定由 orchestrator 處理，本輪不發文。
+部署、Browser、acceptance、finalize、Web=尚未執行。
+範圍卡=G8L-169 f23c 程序接續；驗收為 exact main、pin/狀態前檢、HP60 Browser 補給往返、finalize、Web 獨立驗收；問題等級=證明保證；最小解=既有 runner/executor；受版控變更限 CONTROL_LOG，本機保留證據。
+明確不做=工具修正、hunt/player 設定變更、restart、rollback、手改 state/lease/journal/receipt、config.toml、game data。
+前置事件=報告初始化 shell 命令遭平台自動核准審查拒絕，原文 blocked by policy；該命令未執行，f23c 目錄在本筆紀錄前不存在。
+下一步=依首錯停止要求，停止產品操作；完成拒絕原文、DONE 與結果回報。
+待決策=orchestrator 處理平台拒絕；本輪不重試被拒絕的初始化命令。
+
 ## 2026-10-13 14:36:46 +08:00 | MERGE DONE | G8L-169 PR #39
 
 - Merged to terminal-arpg main as fcfa60c19f57f490b577279a199719bbb5f39d0e (merge commit; head 6150278b). The merge freeze stays on both repos.
