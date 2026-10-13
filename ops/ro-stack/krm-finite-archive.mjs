@@ -106,6 +106,17 @@ export class FiniteArchiveSeal {
   }
 }
 
+// CURRENT_BASELINE_V1 copy-mode plan. Rows come from FiniteArchiveSeal, so each
+// source was read and hashed in full; bundle.json matches writeNew's bytes.
+export const COPY_SEAL_PLAN='krm-copy-seal-plan-v1';
+export function copySealPlan(seal,bundle,evidenceClosure){
+  seal.value('bundle.json',bundle);
+  const files=[...seal.rows.values()].map(({path,sha256,bytes})=>({path,sha256,bytes})).sort((a,b)=>a.path.localeCompare(b.path,'en'));
+  return {schema_version:COPY_SEAL_PLAN,evidence_closure:evidenceClosure,files,
+    physical_bytes:files.reduce((n,r)=>n+r.bytes,0),objects:files.length,
+    hash_rule:'SHA256 of every sealed byte; bundle.json differs from the real seal only by sealed_at'};
+}
+
 export function verifyFiniteArchive(...args){return timedSync('verifyFiniteArchive',()=>verifyFiniteArchiveMeasured(...args));}
 function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   assertDeployablePath(root);
