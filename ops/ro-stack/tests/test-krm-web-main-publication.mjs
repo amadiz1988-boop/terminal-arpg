@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {buildWebAuthorityProposal,assertWebPublicationBytes,parseWebPublicationArgs} from '../krm-web-authority-publication.mjs';
-import {WEB_FORWARD_SHA,WEB_FORWARD_OWNER,WEB_FORWARD_PREDECESSOR,webMainToolingAuthority} from '../krm-web-main-pin.mjs';
-import {toolingRefForRelease} from '../krm-hp60-successor.mjs';
+import {WEB_FORWARD_SHA,WEB_FORWARD_OWNER,WEB_FORWARD_PREDECESSOR,webMainToolingAuthority,isMainWebForward,assertMainWebForward} from '../krm-web-main-pin.mjs';
+import {toolingRefForRelease,hp60ToolingAuthority,LEGACY_TOOLING_REF} from '../krm-hp60-successor.mjs';
 import {REPOSITORY,AUTHORITY_REF,AUTHORITY_PATH,validateToolingAuthority} from '../krm-v2-authority.mjs';
 import {createAuthorityCommit,assertAuthorityCommit,authorityPushArgs} from '../krm-hp60-authority-publication.mjs';
 import {sealReleaseData,bytesHash,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
@@ -42,6 +42,24 @@ test('WEB_ONLY main pin passes the real consumer and preserves every historical 
   delete proposal.release_admissions[f.release.release_id];assert.deepEqual(proposal,saved);assert.deepEqual(f.authority,saved);
   assert.equal(webMainToolingAuthority({release_id:'OLD'},saved),saved);
   assert.equal(toolingRefForRelease({release_id:'OLD'}),saved.tooling_ref);
+});
+test('NATIVE_SUCCESSOR retaining web 6b18929 stays outside the WEB_ONLY pin (G8L-175)',()=>{
+  const f=fixture(),saved=structuredClone(f.authority);
+  const d={...structuredClone(f.body),release_id:'PC10_NATIVE_SUCCESSOR_KEEPS_WEB6B18_20261013',kind:'NATIVE_SUCCESSOR',
+    executor:{...f.body.executor,adapter:'canonical-krm-native'}};
+  d.cutover.mutation_scope=['NATIVE'];
+  assert.equal(d.sources.web.sha,WEB_FORWARD_SHA);assert.equal(isMainWebForward(d),false);
+  assert.doesNotThrow(()=>assertMainWebForward(d));
+  assert.equal(toolingRefForRelease(d),LEGACY_TOOLING_REF);
+  assert.equal(webMainToolingAuthority(d,f.authority),f.authority);assert.equal(hp60ToolingAuthority(d,f.authority),f.authority);
+  assert.deepEqual(f.authority,saved);
+});
+test('WEB_ONLY 6b189292 path keeps strict checks (G8L-175)',()=>{
+  const f=fixture();assert.equal(isMainWebForward(f.body),true);assert.doesNotThrow(()=>assertMainWebForward(f.body));
+  for(const mutate of [d=>d.owner_task_id='other',d=>d.executor.adapter='other',d=>d.release_id='PC10_OTHER_20261013'])
+  {const d=structuredClone(f.body);mutate(d);assert.equal(isMainWebForward(d),true);assert.throws(()=>assertMainWebForward(d),/KRM_WEB_MAIN_SCOPE/);}
+  const byId=structuredClone(f.body);byId.sources.web.sha=sha('other');
+  assert.equal(isMainWebForward(byId),true);assert.throws(()=>assertMainWebForward(byId),/KRM_WEB_MAIN_SCOPE/);
 });
 for(const [name,mutate] of [
   ['dirty',f=>f.facts.clean=false],['main changed',f=>f.facts.remote_tooling_sha=sha('advanced')],
