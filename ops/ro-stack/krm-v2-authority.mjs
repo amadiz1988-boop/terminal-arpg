@@ -10,7 +10,7 @@ import {G108_PINS,G108_RECOVERY_REF,validateG108Authority} from './krm-successor
 import {effectivePredecessorInventoryHash,verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 import {HUNT_NATIVE_RECOVERY,HUNT_BOOT_RECOVERY,HUNT_POSTCOPY_RECOVERY,HUNT_RUNNING_RECOVERY} from './krm-executor-contract.mjs';
 import {CF970,CF970_SCHEMA,validateCF970Continuation} from './krm-hunt-cf970-continuation.mjs';
-import {toolingRefForRelease,assertHp60Release,hp60ToolingAuthority} from './krm-hp60-successor.mjs';
+import {toolingRefForRelease,assertHp60Release,hp60ToolingAuthority} from './krm-hp60-successor.mjs';import {validateHp60Continuation,hp60ContinuationFacts,assertHp60ContinuationAction} from './krm-hp60-executor-continuation.mjs';
 
 export const G108_SERVICE_ROLLBACK=Object.freeze({
   transaction_id:'G108_SERVICE_INDEX_20261006_bfd4c1a',owner:'G8L-108',
@@ -124,8 +124,8 @@ export const G106_CLOSURE_PATHS=Object.freeze([
   'ops/ro-stack/tests/test-krm-g106-closure.mjs',
   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
 ]);
-export function assertG111BClosureAction(identity,action){
-  if(identity?.acceptance_continuation){requireFact(ACCEPTANCE_ACTIONS.includes(action),'ACCEPTANCE_CONTINUATION_ACTION');return;}
+export function assertG111BClosureAction(identity,action,hp60Action=action){
+  if(identity?.hp60_executor_continuation){assertHp60ContinuationAction(hp60Action);return;}if(identity?.acceptance_continuation){requireFact(ACCEPTANCE_ACTIONS.includes(action),'ACCEPTANCE_CONTINUATION_ACTION');return;}
   if(identity?.hunt_repair_continuation){requireFact([...HUNT_REPAIR_ACTIONS,'rollover','mutation-entry'].includes(action),'HUNT_REPAIR_ACTION');return;}
   if(identity?.hunt_recovery){requireFact(['postapply-precheck','close-failed'].includes(action),'HUNT_RECOVERY_CLOSURE_ONLY');return;}
   requireFact((!identity?.g111b_technical_closure&&!identity?.g112_technical_closure&&!identity?.g106_technical_closure&&!identity?.g105_technical_closure&&!identity?.hunt_technical_closure&&!identity?.refine_technical_closure)||['health','acceptance','finalize'].includes(action),'G111B_CLOSURE_ONLY');
@@ -744,7 +744,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
     authority.repository===REPOSITORY&&authority.tooling_ref===toolingRefForRelease(d)&&
     authority.executor_schema===EXECUTOR_SCHEMA&&authority.release_manifest_schema===RELEASE_SCHEMA,'CANONICAL_AUTHORITY_REQUIRED');
-  const acceptance=validateAcceptanceContinuation(d,authority,facts,recoveryAction),cf970=validateCF970Continuation(d,authority,facts,recoveryAction);
+  const acceptance=validateAcceptanceContinuation(d,authority,facts,recoveryAction),cf970=validateCF970Continuation(d,authority,facts,recoveryAction),hp60=validateHp60Continuation(d,authority,facts,recoveryAction);
   const g145=d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?validateG145ClosureAuthority(d,authority,facts,recoveryAction):null; const f34=d.release_id===G114_F34_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
     validateG114F34RecoveryAuthority(d,authority,facts,recoveryAction):null;
   const g114=d.release_id===G114_RECOVERY.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined?
@@ -769,7 +769,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
     validateRefineClosureAuthority(d,authority,facts):null;
   const huntRepair=d.release_id===HUNT_REPAIR_CONTINUATION.transaction_id&&authority.release_admissions?.[d.release_id]?.executor_continuation!==undefined?
     validateHuntRepairAuthority(d,authority,facts,recoveryAction):null;
-  if(!cf970&&!acceptance&&!g145&&!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
+  if(!hp60&&!cf970&&!acceptance&&!g145&&!f34&&!g114&&!recovery&&!huntRecovery&&!g108&&!service&&!g111&&!g105&&!hunt&&!refine&&!huntRepair){requireFact(authority.tooling_sha===d.cutover.executor_exact_sha&&facts.head===authority.tooling_sha&&
     facts.remote_tooling_sha===authority.tooling_sha&&facts.clean===true&&facts.repository===REPOSITORY,'EXECUTOR_EXACT_SHA_MISMATCH');
   requireFact(d.executor.sha256===facts.fingerprint,'EXECUTOR_CHANGED');}
   requireFact(facts.repository===REPOSITORY,'CANONICAL_REPOSITORY_CHANGED');
@@ -791,7 +791,7 @@ export function validateToolingAuthority(d,authority,facts,recoveryAction){
       same(allowed.mutation_scope,['WEB']),'G104_MONITOR_PRODUCT_SCOPE');
   }
   return {executor_schema:EXECUTOR_SCHEMA,executor_sha:g145?facts.head:authority.tooling_sha,...(g145?{g145_recovery:g145}:{}),
-    ...(acceptance?{acceptance_continuation:acceptance}:{}),...(cf970?{cf970_continuation:cf970}:{}),
+    ...(acceptance?{acceptance_continuation:acceptance}:{}),...(cf970?{cf970_continuation:cf970}:{}),...(hp60?{hp60_executor_continuation:hp60}:{}),
     ...(huntRepair?{hunt_repair_continuation:huntRepair}:{}),
     ...(f34?{g114_f34_recovery:f34}:{}),...(g114?{g114_recovery:g114}:{}),...(recovery?{g106_recovery:recovery}:{}),...(huntRecovery?{hunt_recovery:huntRecovery,hunt_technical_closure:huntRecovery}:{}),
     release_manifest_schema:RELEASE_SCHEMA,release_manifest_digest:d.digest,...(g108?{g108_amendment:g108}: {}),
@@ -838,7 +838,7 @@ export function canonicalLiveAuthority(d,{continuationAction,recoveryAction}={})
   const facts={repository,head:git('rev-parse','HEAD'),
     remote_tooling_sha:remote(toolingRefForRelease(d)),clean:git('status','--porcelain=v1','--untracked-files=all')==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256}; if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
-  const acceptance=acceptanceContinuation(d,authority);
+  const acceptance=acceptanceContinuation(d,authority);Object.assign(facts,hp60ContinuationFacts(d,authority,authoritySha,facts));
   if(acceptance?.schema_version===CF970_SCHEMA)Object.assign(facts,{cf970_changed_paths:git('diff','--name-only',CF970.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort(),cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,'HEAD')),cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
   if(acceptance?.schema_version===ACCEPTANCE_CONTINUATION_SCHEMA)Object.assign(facts,{
     acceptance_changed_paths:git('diff','--name-only',acceptance.original.executor_sha,'HEAD').split(/\r?\n/).filter(Boolean).sort(),
@@ -885,7 +885,7 @@ export const releaseReceiptIdentity=d=>({executor_schema:EXECUTOR_SCHEMA,executo
   EXECUTOR_SCHEMA,EXECUTOR_SHA:d.cutover.executor_exact_sha,MANIFEST_SCHEMA:RELEASE_SCHEMA,MANIFEST_DIGEST:d.digest,
   RELEASE_MANIFEST_SCHEMA:RELEASE_SCHEMA,RELEASE_MANIFEST_DIGEST:d.digest}});
 // Mutation entry guard for retained recovery APIs. Historical readers do not call this.
-export function assertV2TransactionAuthority({root,transactionId,owner,testMode=false}){
+export function assertV2TransactionAuthority({root,transactionId,owner,testMode=false,gateAction='mutation-entry'}){
   root=assertRoot(root,testMode);
   const tx=transactionPath(root,transactionId),file=path.join(tx,'release-data.json');
   if(testMode&&!fs.existsSync(file))return; // Historical isolated fixtures have no V2 admission.
@@ -901,7 +901,7 @@ export function assertV2TransactionAuthority({root,transactionId,owner,testMode=
   requireFact(d.release_id===transactionId&&d.owner_task_id===owner,'RELEASE_OWNER');
   const identity=canonicalLiveAuthority(d);
   // Recovery and payload entry points cannot borrow a closure-only adoption.
-  assertG111BClosureAction(identity,'mutation-entry');
+  assertG111BClosureAction(identity,'mutation-entry',gateAction);
   return identity;
 }
 export function assertBundleRelease(d,b,bundleHash,manifest,bundleRoot,binding){

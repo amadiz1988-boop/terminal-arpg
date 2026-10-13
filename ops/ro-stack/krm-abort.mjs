@@ -11,7 +11,7 @@ import {STATE,at,read,hash,check,equal,sameHash,writeNew,atomic,reference,verify
 import {ABORT_TX,ABORT_BUNDLE,ABORT_LEASE,PRODUCT_TX,PRODUCT_BUNDLE,assertNoCompetingTransaction} from './krm-abort-lineage.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
 import {git} from './web-complete-manifest.mjs';
-import {krmSqlSchemas} from './krm-authority-adapter.mjs';
+import {krmSqlSchemas} from './krm-authority-adapter.mjs';import {hp60ContinuationReceipt} from './krm-hp60-executor-continuation.mjs';
 
 const toolingRoot=fileURLToPath(new URL('../../',import.meta.url));
 const exists=fs.existsSync;
@@ -48,7 +48,7 @@ export function verifyAbortSqlState(c,readback,code) {
 // Classification is complete before lock/intent/lifecycle or any file mutation.
 function inspectCurrentAbort(args) {
   const {root,transactionId,owner,expectedRevision,leaseId,fence,testMode}=args;
-  assertV2TransactionAuthority(args);
+  assertV2TransactionAuthority({...args,gateAction:'abort'});
   const txRoot=transactionPath(root,transactionId),bundleRoot=at(txRoot,'bundle'),journalRef=reference(root,at(txRoot,'journal.json'));
   const j=verifyReference(root,journalRef),opened=verifyBundle(at(bundleRoot,'bundle.json'),j.bundle_sha256,root,testMode);
   const b=opened.bundle,contract=opened.contract;
@@ -444,7 +444,7 @@ export async function reconcileKrmAbort(args,{lock}) {
 }
 
 export async function executeKrmAbort(args,{lock,restorePayload}) {
-  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority(args);
+  const {assertV2TransactionAuthority}=await import('./krm-v2-authority.mjs');const authority=assertV2TransactionAuthority({...args,gateAction:'abort'});
   const c=inspectAbortState(args),release=lock(c);let began=false;
   try {
     assertOwned(c);check(!exists(at(c.txRoot,'abort/intent.json')),'KRM_ABORT_ATTEMPT_ALREADY_USED');
@@ -536,7 +536,7 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
       transaction_state:'ABORTED',product_state:'RESTORED_TO_PREDECESSOR',predecessor:c.predecessor,
       product_bundle_sha256:c.predecessor.bundle_sha256,product_release:c.product.release,
       intent:reference(c.root,intentFile),rollback_receipts:receipts,preserved_history:c.preserved_history,
-      health:after,readiness:{attempts:ready.attempts,max_attempts:ready.max_attempts},completed_at:completed});
+      health:after,readiness:{attempts:ready.attempts,max_attempts:ready.max_attempts},...hp60ContinuationReceipt(authority),completed_at:completed});
     const receipt=reference(c.root,done);assertOwned(c);
     atomic(at(c.txRoot,'journal.json'),{...c.journal,status:'ABORTED',revision:c.journal.revision+1,abort_receipt:receipt,updated_at:completed});
     atomic(at(c.root,STATE),{...c.state,drift_reason:'KRM_ABORTED_SUCCESSOR_RESTORED',abort_receipt:receipt,product_predecessor:c.productIdentity?.deploy_id??c.predecessor.transaction_id});

@@ -30,7 +30,7 @@ import {G108_PINS,verifyG108Amendment} from './krm-successor16-recovery.mjs';
 
 import {verifyAbortedLineage} from './krm-abort-lineage.mjs';
 import {HUNT_REPAIR_CONTINUATION,verifyHuntRepairTooling,verifyAcceptanceContinuationTooling} from './krm-v2-authority.mjs';
-import {CF970,verifyCF970Tooling} from './krm-hunt-cf970-continuation.mjs';
+import {CF970,verifyCF970Tooling} from './krm-hunt-cf970-continuation.mjs';import {verifyHp60ContinuationTooling} from './krm-hp60-executor-continuation.mjs';import {isHp60Successor} from './krm-hp60-successor.mjs';
 import {REFINE_CLOSURE_CONTINUATION,verifyRefineClosureTooling,HUNT_CLOSURE_CONTINUATION,verifyHuntClosureTooling,G105_UNSTARTED_CONTINUATION,verifyG105ContinuationTooling,G108_SERVICE_ROLLBACK,verifyG108ServiceRollbackTooling,G111_ASSETS_CONTINUATION,G111B_CLOSURE_CONTINUATION,G112_CLOSURE_CONTINUATION,G106_CLOSURE_CONTINUATION,verifyG111AssetsContinuationTooling} from './krm-v2-authority.mjs';
 
 const historicalKrm=KRM;
@@ -591,7 +591,7 @@ function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
     else if(s10Amended)verifySuccessor10Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(s16Amended)s16RecoveryTooling=verifySuccessor16Amendment({bundle:b,bundleHash:sha256,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else if(binding&&git(toolingRoot,'rev-parse','HEAD')!==b.tooling?.git_sha)
-      acceptanceTooling=verifyAcceptanceContinuationTooling({bundle:b,bundleHash:sha256,producerRelease:binding.release,root,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
+      acceptanceTooling=(isHp60Successor(binding.release)?verifyHp60ContinuationTooling:verifyAcceptanceContinuationTooling)({bundle:b,bundleHash:sha256,producerRelease:binding.release,root,toolingRoot,executorFiles,hashFile:p=>hash(at(toolingRoot,p))});
     else {
       check(git(toolingRoot,'rev-parse','HEAD')===b.tooling?.git_sha &&
         !git(toolingRoot,'status','--porcelain=v1','--untracked-files=all'),'KRM_EXECUTOR_CHECKPOINT_CHANGED');

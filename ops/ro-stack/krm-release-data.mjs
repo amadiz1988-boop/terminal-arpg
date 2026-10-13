@@ -203,7 +203,7 @@ export function preflightRelease({release,authority,snapshot,candidateRoot,execu
 
 // Include the static module graph, PowerShell payload helpers and policy inputs.
 // Release data is not part of this graph. No generated time or Git worktree path.
-export function fixedExecutorIdentity(root){
+export function fixedExecutorIdentity(root,readBytes=p=>fileBytes(root,p)){
   const pending=['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
     'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/deploy-dashboard-manifest.ps1',
     'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
@@ -214,7 +214,7 @@ export function fixedExecutorIdentity(root){
   const rows=new Map();
   while(pending.length){
     const p=pending.pop();if(rows.has(p))continue;
-    const bytes=fileBytes(root,p);rows.set(p,{path:p,sha256:bytesHash(bytes)});
+    const bytes=readBytes(safePath(p));rows.set(p,{path:p,sha256:bytesHash(bytes)});
     if(p.endsWith('.mjs'))for(const match of bytes.toString('utf8').matchAll(/(?:from\s*|import\s*\(\s*)['"](\.[^'"]+)['"]/g)){
       const next=path.posix.normalize(path.posix.join(path.posix.dirname(p),match[1]));safePath(next);pending.push(next);
     }

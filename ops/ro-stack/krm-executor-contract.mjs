@@ -14,7 +14,7 @@ import {G95,assertG95WebOnlyScope} from './krm-web-only-admission.mjs';
 import {assertReleaseScope,releaseProfile,validateReleaseData,dataHash,isPrivateAddition,privateAdditionRow} from './krm-release-data.mjs';
 import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
 import {verifyStartOwnership} from './krm-launch-ownership.mjs';
-import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION,verifyAcceptanceVerifierProvenance} from './krm-v2-authority.mjs';
+import {G106_RECOVERY,G106_SERVICE,G106_ROLLBACK_CONTINUATION,verifyAcceptanceVerifierProvenance} from './krm-v2-authority.mjs';import {verifyHp60ContinuationReceipt} from './krm-hp60-executor-continuation.mjs';
 
 const historicalKrm=KRM;
 export const STATE = '.local/ro-stack/production-deployment-state.json';
@@ -1294,7 +1294,7 @@ export function verifyKrmFinalReceipt(receipt,root,{currentBytes=true,contract=h
       receipt.receipt_identity?.EXECUTOR_SCHEMA===d.executor.schema_version&&receipt.receipt_identity.EXECUTOR_SHA===d.cutover?.executor_exact_sha&&
       receipt.receipt_identity.MANIFEST_SCHEMA===d.schema_version&&receipt.receipt_identity.MANIFEST_DIGEST===d.digest,'V2_TERMINAL_RELEASE_IDENTITY');
     if(receipt.live_acceptance_results?.user_visual?.disposition==='NOTIFICATION_ONLY'||receipt.verifier_provenance)
-      verifyAcceptanceVerifierProvenance(receipt,d);
+      verifyAcceptanceVerifierProvenance(receipt,d);verifyHp60ContinuationReceipt(receipt,d);
   }
   check(['krm-admitted-bundle-v1',BUNDLE_V2].includes(bundle.schema_version) &&
     equal(bundle.release,receipt.release),'KRM_TERMINAL_BUNDLE_INVALID');

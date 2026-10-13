@@ -34,7 +34,7 @@ import {isG108Recovery,claimG108NativeAttempt,claimG108NativeAction,verifyG108St
   G108_DASHBOARD_PARENT,G108_DASHBOARD_RECOVERY,G108_DASHBOARD_CONTINUATION_PARENT,G108_DASHBOARD_CONTINUATION,G108_DASHBOARD_RECONCILE_PARENT,G108_DASHBOARD_RECONCILE,G108_DASHBOARD_RECONCILE_RETRY} from './krm-successor16-recovery.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {closeS16FailedTransaction,precheckS16FailedClosure} from './krm-successor16-failed-closure.mjs';
-
+import {hp60ContinuationReceipt} from './krm-hp60-executor-continuation.mjs';
 import {loadRelease,validateCutover,canonicalLiveAuthority,assertBundleRelease,releaseReceiptIdentity,assertV2TransactionAuthority,assertG111BClosureAction,
   assertAcceptanceContinuationState,acceptanceVerifierIdentity} from './krm-v2-authority.mjs';
 import {profileValidation} from './krm-accelerator-evidence.mjs';
@@ -1373,7 +1373,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
       ...(ctx.bundle.predecessor?{handoff:reference(ctx.root,at(ctx.txRoot,'handoff.complete.json'))}:{}),
       live_acceptance_results:acceptedResults,runtime:health,openkore_runtime_count:0,
       previous_receipt:ctx.bundle.rollback.previous_receipt,accepted_capabilities:ctx.baseline.accepted_capabilities,
-      history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{}),
+      history_preserved:true,deployed_at:now(),...(ctx.v2ReleaseData?releaseReceiptIdentity(ctx.v2ReleaseData):{}),...hp60ContinuationReceipt(ctx.executionAuthority),
       ...acceptanceVerifierIdentity(ctx.executionAuthority?.acceptance_continuation||acceptedResults.user_visual?.disposition==='NOTIFICATION_ONLY'
         ?ctx.executionAuthority:null)});
     writeNew(finalPath,receipt);if(afterDurable)await afterDurable('final-receipt',ctx);
@@ -1436,7 +1436,7 @@ async function finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable}) {
 // Payload and original Native gates are read-only. The operational recovery
 // gate consumes one durable launch claim under the same executor and lease.
 export function executorGate({root,transactionId,phase,owner,leaseId,nativeAction,webRecovery=false,testMode=false}) {
-  const liveAuthority=assertV2TransactionAuthority({root,transactionId,owner,testMode});
+  const liveAuthority=assertV2TransactionAuthority({root,transactionId,owner,testMode,gateAction:fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json'))?'abort':'mutation-entry'});
   if(fs.existsSync(at(transactionPath(root,transactionId),'abort/intent.json')))
     return abortNativeGate({root,transactionId,owner,leaseId,nativeAction,phase,testMode});
   const ctx=context(root,transactionId,testMode);check(owner===ctx.bundle.owner_task_id,'KRM_OWNER_MISMATCH');ctx.assertOwned();verifyRollback(ctx);
@@ -1553,7 +1553,7 @@ export function executorGate({root,transactionId,phase,owner,leaseId,nativeActio
 async function main(validationProfile) {
   const args=Object.fromEntries(process.argv.slice(2).flatMap((x,i,a)=>x.startsWith('--')?[[x.slice(2),a[i+1]]]:[]));
   const common={root:args['production-root'],transactionId:args.transaction,owner:args.owner,testMode:args['test-mode']==='true',profileRequested:args['validation-profile']==='true'};
-  if(['hp60-authority-produce','hp60-authority-pin','hp60-authority-bind','hp60-authority-prepare','hp60-authority-publish'].includes(args.action))return (await import('./krm-hp60-authority-publication.mjs')).hp60AuthorityAction(args);
+  if(['hp60-authority-produce','hp60-authority-pin','hp60-authority-bind','hp60-authority-prepare','hp60-authority-publish'].includes(args.action))return (await import('./krm-hp60-authority-publication.mjs')).hp60AuthorityAction(args);if(args.action?.startsWith('hp60-continuation-'))return (await import('./krm-hp60-continuation-publication.mjs')).hp60ContinuationAction(args);
   if(args.action==='v2-materialize'){
     check(!common.testMode,'KRM_TEST_EXECUTION_PROGRAMMATIC_ONLY');
     const binding=loadKrmSealBinding({contractFile:args['seal-contract'],contractSha256:args['seal-contract-sha256'],
