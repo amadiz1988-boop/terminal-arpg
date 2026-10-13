@@ -1,3 +1,43 @@
+## 2026-10-13 11:28:38 +08:00 | CLAUDE START/DONE sync | G8L-173 / G8L-174
+
+### gb-r5-done
+
+DONE gb-r5 G8L-173
+time=2026-10-13T11:23:39+08:00
+model=claude-opus-5-5 effort=medium
+start_time=2026-10-13T11:07:15+08:00
+repo=amadiz1988-boop/ghost-island-rathena
+worktree=C:/Users/Administrator/.codex/worktrees/fix-G8L-173-g138-v2-save-mismatch (new, from origin/main 4e35fb7)
+branch=fix/G8L-173-g138-v2-save-mismatch
+head=c6c60f2d0cba4907d5887629da98b4cfc1c6165b (pushed; remote SHA verified)
+pr=https://github.com/amadiz1988-boop/ghost-island-rathena/pull/3 (open, not merged)
+fix=map-server sends 0x2b32 V2 declaration after chrif_connectack when V2=1; char applies G138 legacy filter, registry ownership and offline skip only to declared links. Undeclared map: legacy save stays authoritative, final save sets offline, cooldown registry written. Both-off and both-on behavior unchanged. No game content/balance change.
+tests=test-cr3-direct.py g138_tp_v2 PASS 47; g138_tp_final PASS 96 (7 new R5 checks incl. actual chmapif_parse_reqsavechar extract); g138_disabled PASS 22; g138_schema PASS 11; g138_cash_version PASS; g138 compile FAIL pre-existing (extracts only untouched persistent_agent.cpp); g138_cash_fence/g138_baseline_delta NOT_RUN (need --candidate-root). Stub SQL/transport, no real DB.
+build=MSVC 2022 rAthena.sln Release x64 EXIT=0; char-server.exe sha256 43efe0932f3bb0fe538c4668b1a967f1cbe790b4f6096a6c4566273276a43aa3; map-server.exe sha256 359a9a1c403ffea1376a3c19a834ac8601fdf9b46be3d17421408d42c19ee3a4; .vs intermediates (1.7G) removed
+risks=new map->char packet 0x2b32: V2=1 map against an old char binary disconnects (unknown packet), so deploy both binaries at the same version; with char on and map off, legacy saves from that map overwrite TP-marker fields (the intended fail-closed semantics); no warning log on mismatch; no real DB/runtime verification
+deploy=none production=none merge=none
+unpushed=none
+
+### gb-f5b-start
+
+START gb-f5b G8L-174 model=claude-opus-5-5 effort=medium time=2026-10-13T11:23:33+08:00 branch=fix/G8L-174-request-load-policy-read-failure
+
+### gb-f5b-done
+
+DONE gb-f5b G8L-174 model=claude-opus-5-5 effort=medium time=2026-10-13T11:27:56+08:00
+head=de32cb4 (pushed to origin/fix/G8L-174-request-load-policy-read-failure, ff from 2fd634a, PR #2)
+tests:
+- test-request-load-policy-read.py PASS 23 scenarios (retry success, exhaustion 5s/10s/20s, no duplicate, claim not retried, MISSING/denied quarantine on retry, revision changed/state missing dropped, state READ_ERROR/char-server down reschedule, already loaded duplicate, shutdown/disabled/cancelled no-op)
+- test-request-load-policy-read.py --expect-legacy against 4e35fb7 PASS (defect reproduced); local main ref is stale (9e43bcd) and does not compile with the current .inc
+- test-authority-read.py PASS 9
+- test-authority-reconnect.py PASS
+build: MSBuild map-server.vcxproj ClCompile SelectedFiles=persistent_agent.cpp Release x64 exit=0, no new warnings
+risks:
+- retry covers startup and quarantine idle recovery loads only; claim path still rejects on READ_ERROR (unchanged)
+- after 3 failed retries (~35s) the player stays unloaded until restart or re-claim, same as before but logged LOAD_DEFERRED_EXHAUSTED
+- retry reuses the original record and requires unchanged revision; any concurrent write drops the retry instead of loading
+- harness uses SQL/timer stubs; no live map-server run
+
 ## 2026-10-13 11:23:28 +08:00 | NOTE | Claude-session START/DONE recorded only in Linear
 
 - These Claude Code (claude-opus-5-5 effort=medium) sessions' START/DONE were recorded only in Linear, not in CONTROL_LOG. Past entries are not backfilled here:
