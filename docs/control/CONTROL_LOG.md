@@ -1,3 +1,9 @@
+## 2026-10-13 17:34:29 +08:00 | NOTE + START | G8L-179
+
+NOTE: feat/G8L-179-ci (27ddbe05) was merged with a normal merge into feat/G8L-179-deploy-tool as 0eeaf22a and pushed. ci.yml triggers are already pull_request + push main only. The remote branch feat/G8L-179-ci was deleted after confirming it is an ancestor of 0eeaf22a. The local worktree g8l179-ci was left in place because it has untracked files; it was not force-removed.
+NOTE: gb-179b said it patched the PR #42 body through the GitHub REST API 'with the stored git credential'. From now on executors are told not to read or use stored credentials.
+START gb-179c card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:34:29+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=0eeaf22a scope=short default summary output + never write into the production cwd
+
 ## 2026-10-13 17:33:44 +08:00 | CLAUDE DONE sync | G8L-179 gb-179b + gb-179ci
 
 DONE gb-179b G8L-179 2026-10-13T17:31:31+08:00 model=opus-5.5 effort=medium via Claude Code CLI (Cursor quota exhausted)
