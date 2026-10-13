@@ -132,6 +132,18 @@ export function sqlFixtureAdapter(db, options = {}) {
     return snapshot;
   }
   return {
+    async discoverIdle(role, excluded) {
+      const candidates = await query('SELECT l.account_id AS accountId,c.char_id AS charId,l.userid AS username,' +
+        'c.name AS characterName,l.group_id AS groupId FROM login l JOIN `char` c ON c.account_id=l.account_id ' +
+        'JOIN web_account_flags f ON f.account_id=l.account_id LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id ' +
+        'WHERE l.userid LIKE ? AND c.name LIKE ? AND f.is_test=1 AND l.group_id=? AND c.online=0 ' +
+        'AND COALESCE(s.agent_enabled,0)=0 ORDER BY l.account_id,c.char_id LIMIT 100',
+      [TEST_PREFIX + '%', TEST_PREFIX + '%', TEST_ROLES[role]]);
+      const candidate = candidates.find(r => !excluded.includes(Number(r.accountId)));
+      if (!candidate) return null;
+      return { ...candidate, accountId: Number(candidate.accountId), charId: Number(candidate.charId),
+        groupId: Number(candidate.groupId), role, isTest: true };
+    },
     async create(identity) {
       if (!testIdentity(identity) || identity.username.length > 23 || identity.characterName.length > 23)
         throw new Error('TEST_NAME_REQUIRED');

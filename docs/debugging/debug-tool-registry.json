@@ -28,6 +28,17 @@
       "owner": "G8L-184"
     },
     {
+      "id": "g8l184-browser-last",
+      "status": "READY",
+      "path": "scripts/lib/test-tooling/browser-last.mjs",
+      "layers": ["BROWSER", "API", "RECONCILE"],
+      "covers": ["Browser-last admission after headless coverage, latency and a test-player lease", "Current-source custom actions, desktop and mobile viewport", "Actual visible response, long tasks, frames and owned-browser cleanup"],
+      "command": "node scripts/test-tooling.mjs browser-last --current <headless-report> --lease <test-player-lease> --scenario <scenario>",
+      "test": "node node_modules/vitest/vitest.mjs run tests/test-tooling-browser.test.ts",
+      "limits": "Safe default is dry-run. Actual Browser acceptance is BLOCKED until A/B/C gates pass. Component mocks prove gates/cleanup only, never BROWSER_UI_PASS. Reuses the existing hidden CDP Chrome transport; no runtime or deployment.",
+      "owner": "G8L-184"
+    },
+    {
       "id": "g106-ammo-entry-source",
       "status": "READY",
       "path": "scripts/test-hunt-live-weight-projection.mjs",

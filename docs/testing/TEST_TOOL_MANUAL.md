@@ -16,6 +16,8 @@
 
 同一角色只能有一位租用者。pool 保存在 Git 外的受控本地 JSON，檔案鎖涵蓋讀取、逾時回收、provisioning 及原子替換。先選同 role 的閒置帳號；全滿才建新帳號。lease token 驗證歸還權限，預設 15 分鐘，最大 60 分鐘。
 
+pool 沒有閒置角色時，SQL adapter 先查同 namespace、同 role、is_test=1、offline 且無 resident PA 的既有帳號，再考慮建立新帳號。其他 owner 的歷史固定測試身分不擅自接管。
+
 每次測試使用 `withFixture(request, execute)`；執行失敗也在 finally 恢復 baseline。SQL baseline 包含角色、背包與技能。角色在線或有啟用的 resident PA 時，拒絕 SQL 設定與還原，交既有 canonical lifecycle 處理。逾時 lease 同樣先 reset 再釋放；失敗的帳號保留 cleanupError 及 lease，隔離於可重用集合。
 
 fixture 寫入只能建立前置條件。本輪核心行為須由真正的 Web／PA／Native 執行。G8L-182 可重用 `SUPPLY_RETURN_FIXTURE`：HP60、空補給、免疫關閉；預期補給中止、回城、服務、返程、AUTO_FARM 必須以實際事件證明。此 fixture 不修改任何遊戲門檻。
@@ -46,7 +48,7 @@ group 4 額外允許 #item、#zeny、#disguise、#undisguise、#size。其餘非
 | 用途 | 指令範例 | 依據與限制 |
 |---|---|---|
 | Base／Job 等級 | `@baselevelup 29`、`@joblevelup 9` | 參數為增減量，初始等級先讀回；baselevel 是 alias |
-| 六項能力 | `@str 20`、`@agi 20`、`@vit 20`、`@int 20`、`@dex 20`、`@luk 20` | 增减量，仍由 Native 裁定上限 |
+| 六項能力 | `@str 20`、`@agi 20`、`@vit 20`、`@int 20`、`@dex 20`、`@luk 20` | 增減量，仍由 Native 裁定上限 |
 | 技能 | `@allskill`、`@skillpoint 10` | allskill 取得技能，skillpoint 調整點數；指定技能可用離線 skill 表設定 fixture |
 | 道具 | `@item 501 10` | item ID 與數量；合法 item ID 查 `db/re/item_db.yml` 的 imports |
 | 裝備 | `@item2 1201 1 1 0 0 0 0 0 0` | 產生鑑定裝備，穿脫由正常玩家 API 執行，Native 裁定合法性 |
@@ -82,13 +84,13 @@ node scripts/test-tooling.mjs protocol --mode source --definitions <情境.json>
 node scripts/test-tooling.mjs protocol --mode live --definitions <唯讀情境.json> --origin http://127.0.0.1:8788
 ```
 
-inventory 從現行 index.html、inline handler、script、import 與 deferred script 自動追蹤，逐一列出 HTTP callsite、按鈕／手勢 callback、收訊 callback 與 subscription。每筆含來源、行號、sourceHash；新增、移除或改寫的動作会報 uncovered／stale。generate 提供每項情境模板，`NEEDS_SCENARIO` 不算已涵蓋。
+inventory 從現行 index.html、inline handler、script、import 與 deferred script 自動追蹤，逐一列出 HTTP callsite、按鈕／手勢 callback、收訊 callback 與 subscription。每筆含來源、行號、sourceHash；新增、移除或改寫的動作會報 uncovered／stale。generate 提供每項情境模板，`NEEDS_SCENARIO` 不算已涵蓋。
 
 預設示範涵蓋聊天、log、小地圖、使用道具、穿脫裝備、能力及技能加點、SSE ready；動作 ID 全由現行源碼取得。VM 執行實際 client request builder、JSON parser 與狀態函式；mock 伺服器只供來源診斷，畫面呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘操作要補具名情境，總報告保留 INCOMPLETE_COVERAGE，exit=2。
 
-自訂情境包含 actionId、sourceHash、status=READY、bindings、declarations、expectedRequest、expectedResponse、updateFunction、stateChecks。由 bindings 設定前置資料；declarations 指定本版 client 函式；stateChecks 指定 expression 與 equals。`bindings.noops` 僅供呈現 helper；`fixedReturns` 供 UUID 等 deterministic 前置；selectors 的 memoryChildren 只記錄 append 呼叫。被測狀態更新函式須来自現行 source，不能以 noop 替代。source 與 live 使用同一份檢查定義，`expectedRequest` 必須與真實 builder 結果完全一致。
+自訂情境包含 actionId、sourceHash、status=READY、bindings、declarations、expectedRequest、expectedResponse、updateFunction、stateChecks。由 bindings 設定前置資料；declarations 指定本版 client 函式；stateChecks 指定 expression 與 equals。`bindings.noops` 僅供呈現 helper；`fixedReturns` 供 UUID 等 deterministic 前置；selectors 的 memoryChildren 只記錄 append 呼叫。被測狀態更新函式須來自現行 source，不能以 noop 替代。source 與 live 使用同一份檢查定義，`expectedRequest` 必須與真實 builder 結果完全一致。
 
-mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt、readback；CONFIRMED、revision、receipt、exact identity 与 authoritative readback 全部核對後才更新狀態。live 當前只允許 GET 與 canonical origin，mutation fail-closed；新增動態 fixture 的 production admission 尚缺時，不以 fixture mock 冒充 live。
+mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt、readback；CONFIRMED、revision、receipt、exact identity 與 authoritative readback 全部核對後才更新狀態。live 當前只允許 GET 與 canonical origin，mutation fail-closed；新增動態 fixture 的 production admission 尚缺時，不以 fixture mock 冒充 live。
 
 伺服器推送的 incoming 情境包括 expectedEvent、event、stateChecks。依序核對 server_generate、transport、實際 callback 解析及狀態更新。GM 產生道具或郵件事件必須接既有 Native authority；缺少該 transport／event contract 時保留 BLOCKED，工具不發明郵件端點。
 
@@ -123,14 +125,23 @@ node scripts/test-tooling.mjs summary --current <本次.json> --previous <上次
 
 每個動作重播 20 次，最多 100 次。量測送出至接收、server processing、回傳與解析、command confirmation、authoritative readback、狀態更新及完整來回；incoming 另列 server generation、event delivery／parse。p50／p95 使用 nearest-rank，沒有樣本填 null。失敗樣本保留斷點，不混成 0 ms。
 
-门檻 JSON 範例：`{"total":{"p95Ms":150},"serverProcessing":{"p95Ms":50},"actions":{"使用道具":{"total":{"p95Ms":100}}}}`。所有值以毫秒表示；超門檻會指出動作、區段與超出量。這些是工具預設／範例，玩家體感目標與 production 真實量測分列。
+門檻 JSON 範例：`{"total":{"p95Ms":150},"serverProcessing":{"p95Ms":50},"actions":{"使用道具":{"total":{"p95Ms":100}}}}`。所有值以毫秒表示；超門檻會指出動作、區段與超出量。這些是工具預設／範例，玩家體感目標與 production 真實量測分列。
 
 source/mock clock 的 server marks 可量測；live HTTP 沒有同一時基的 authoritative server trace 時，server receive／processing 明確標 NOT_MEASURED，只回報 client clock 可觀測區段。source 耗時不能當作 production p95。`--deployed-sha` 只接受 live，且以既有 deploymentState 唯讀來源核對。
 
-部署後可独立呼叫 live latency，再用 trend 與上次比較。預設超過 20 ms 且大於 1.2 倍才警告，兩個門檻均可調整；source 與 live 不比較。此功能不修改部署工具或 G8L-183，正式接線由中控於合併時處理，採用狀態為 OPT_IN_NOT_ADOPTED。
+部署後可獨立呼叫 live latency，再用 trend 與上次比較。預設超過 20 ms 且大於 1.2 倍才警告，兩個門檻均可調整；source 與 live 不比較。此功能不修改部署工具或 G8L-183，正式接線由中控於合併時處理，採用狀態為 OPT_IN_NOT_ADOPTED。
 
 一頁摘要用白話列出哪個動作、哪個區段失敗、來回 p95、超標或退化多少；未涵蓋與未量測項目保留，完整細節在 JSON。
 
 ## D：Browser 最後
 
 待 A／B 的具名情境通過並完成 C admission 後，使用租用的 TEST_PLAYER 作最後桌面與手機體驗驗證。Browser 結果獨立於 source/mock 與 GM fixture；正式接線與現場驗收狀態在本次 FINAL.md 回報。
+
+```powershell
+node scripts/test-tooling.mjs browser-last --current <A與B報告.json> --lease <C租用.json> --scenario <Browser情境.json> --origin <玩家入口> --output <Git外路徑>/browser.json
+node scripts/test-tooling.mjs browser-last --current <A與B報告.json> --lease <C租用.json> --scenario <Browser情境.json> --origin <玩家入口> --chrome <chrome.exe完整路徑> --execute --output <Git外路徑>/browser.json
+```
+
+A coverage 必須完整、B 沒有失敗或門檻警告、C lease 尚有效且為 group 0。任一前置不成立即 BLOCKED，不啟 Browser。scenario.actions 使用 source inventory 的 actionId，每項指定 name、selector、visibleCondition，可設 responseThresholdMs／timeoutMs。Browser 情境以當版動作與自訂斷言產生，不固定槽位。
+
+沿用既有 `krm-test-player-browser.mjs` 的 hidden Chrome／CDP 與效能 probe，量測 1440×1000、390×844、首頁載入、API p50/p95、按鈕至可見反應、long task、fps 與估計掉幀；保存 screenshot，finally 清理本次啟動的 Chrome/profile。無量測或錯誤不計 PASS。正式 mutation 另須既有寫入前 audit callback，此 CLI 沒有 production 寫入 callback，不能執行該類情境。

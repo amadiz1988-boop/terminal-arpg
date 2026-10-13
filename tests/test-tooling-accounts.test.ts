@@ -23,6 +23,19 @@ describe('G8L-184 account fixtures', () => {
     expect(d.accountId).toBe(a.accountId);
     await expect(pool.release(c)).rejects.toThrow('LEASE_OWNER_MISMATCH');
   });
+  it('discovers an existing idle marked account before creating another account', async () => {
+    const adapter = memoryFixtureAdapter();
+    const existing = await adapter.create({ username: 'jobtest_t184_existing', characterName: 'jobtest_t184_existing',
+      role: 'TEST_PLAYER', groupId: 0, isTest: true });
+    let creations = 0;
+    const create = adapter.create;
+    adapter.create = async identity => { creations++; return create(identity); };
+    const pool = createAccountLeases({ store: new MemoryPool(), adapter: {
+      ...adapter, discoverIdle: async () => existing,
+    } });
+    expect((await pool.acquire({ owner: 'CR1' })).accountId).toBe(existing.accountId);
+    expect(creations).toBe(0);
+  });
   it('cleans in finally even when the tested behavior fails', async () => {
     const store = new MemoryPool(), adapter = memoryFixtureAdapter();
     const pool = createAccountLeases({ store, adapter });

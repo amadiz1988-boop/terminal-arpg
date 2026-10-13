@@ -8,13 +8,17 @@ export const PROTOCOL_STAGES = Object.freeze([
 const equal = (a, b) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
 const safeError = e => String(e?.message ?? 'UNKNOWN').replace(/(?:password|token|cookie|authorization)\s*[:=]\s*\S+/gi, '[REDACTED]');
 
-export function assertTerminalMutation(command, expected, readback) {
+export function assertTerminalCommand(command, expected) {
   if (!command || command.commandId !== expected.commandId || command.status !== 'CONFIRMED')
     throw new Error('COMMAND_NOT_CONFIRMED');
   if (!Number.isSafeInteger(command.resultingRevision) || command.resultingRevision <= expected.beforeRevision)
     throw new Error('COMMAND_REVISION_UNCONFIRMED');
   if (expected.receiptRequired && (!command.receipt || !equal(command.receipt, expected.receipt)))
     throw new Error('AUTHORITATIVE_RECEIPT_MISMATCH');
+}
+
+export function assertTerminalMutation(command, expected, readback) {
+  assertTerminalCommand(command, expected);
   if (!readback || !equal(readback, expected.readback)) throw new Error('AUTHORITATIVE_READBACK_MISMATCH');
 }
 
@@ -96,6 +100,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
         if (!definition.terminal || !adapter.readback) throw new Error('TERMINAL_AND_READBACK_REQUIRED');
         stage = 'command_confirm';
         const terminal = await adapter.command(definition.terminal.commandId, { signal: controller.signal });
+        assertTerminalCommand(terminal, definition.terminal);
         mark('command_confirm'); stage = 'authoritative_readback';
         readback = await adapter.readback({ signal: controller.signal });
         assertTerminalMutation(terminal, definition.terminal, readback);

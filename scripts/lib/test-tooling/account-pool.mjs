@@ -71,6 +71,14 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
       return store.transact(async rows => {
         await reclaim(rows);
         let row = rows.find(r => testIdentity(r) && r.role === role && !r.lease && !r.cleanupError);
+        if (!row && adapter.discoverIdle) {
+          row = await adapter.discoverIdle(role, rows.map(r => r.accountId));
+          if (row) {
+            if (!testIdentity(row)) throw new Error('DISCOVERED_IDENTITY_INVALID');
+            row.baseline = await adapter.snapshot(row);
+            rows.push(row);
+          }
+        }
         if (!row) {
           const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
           row = await adapter.create({ username: TEST_PREFIX + suffix,

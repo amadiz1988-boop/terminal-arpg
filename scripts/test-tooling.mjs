@@ -8,6 +8,7 @@ import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
+import { runBrowserLast } from './lib/test-tooling/browser-last.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -16,7 +17,7 @@ const parse = args => {
   const flags = new Set(['execute', 'production', 'help']);
   const values = new Set(['mode', 'definitions', 'output', 'native-root', 'pool', 'owner', 'role',
     'scenario', 'database', 'operation', 'lease', 'origin', 'timeout', 'char', 'samples', 'thresholds', 'previous',
-    'current', 'summary-output', 'deployed-sha', 'ratio', 'absolute-ms']);
+    'current', 'summary-output', 'deployed-sha', 'ratio', 'absolute-ms', 'chrome', 'sample-ms']);
   for (let index = 0; index < args.length; index++) {
     const key = args[index].replace(/^--/, '');
     if (flags.has(key)) options[key] = true;
@@ -115,8 +116,16 @@ export function defaultProtocolDefinitions(inventory) {
 }
 
 export async function runTool(command, options = {}) {
-  if (!['inventory', 'generate', 'protocol', 'latency', 'trend', 'summary', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
-    throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|latency|trend|summary|native-reference|gm-plan|accounts|production-gate [--output <file>]');
+  if (!['inventory', 'generate', 'protocol', 'latency', 'trend', 'summary', 'browser-last', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
+    throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|latency|trend|summary|browser-last|native-reference|gm-plan|accounts|production-gate [--output <file>]');
+  if (command === 'browser-last') {
+    const current = await readJson(options.current), lease = options.lease ? await readJson(options.lease) : null;
+    return runBrowserLast({ protocol: current.protocol ?? current, latency: current.latency, lease,
+      scenario: options.scenario ? await readJson(options.scenario) : null,
+      origin: options.origin ?? 'http://127.0.0.1:8788', execute: options.execute ?? false,
+      chrome: options.chrome, output: options.output ? path.dirname(path.resolve(options.output)) : null,
+      cookie: process.env.G8L_TEST_SESSION_COOKIE, sampleMs: Number(options['sample-ms'] ?? 5000) });
+  }
   if (command === 'trend') {
     const current = await readJson(options.current), previous = await readJson(options.previous);
     return latencyTrend(current.latency ?? current, previous.latency ?? previous,
