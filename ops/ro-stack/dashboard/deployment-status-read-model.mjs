@@ -128,6 +128,19 @@ function terminalProjection(intent, readTx, read, root, transactionId) {
   } catch (e) { return { prefix: null, error: e.message }; }
 }
 
+// KRM v2 transactions keep the manifest under bundle/, bound by the journal bundle hash.
+function bundleChain(readTx, bundleSha256, dir) {
+  const bundle = readTx(dir + 'bundle.json');
+  try {
+    check(!bundle.error && bundle.present && hex(bundleSha256) && bundle.sha256 === bundleSha256.toUpperCase(), 'KRM_BUNDLE_UNVERIFIED');
+    const ref = bundle.value.manifest, name = ref?.path;
+    check(typeof name === 'string' && /^[A-Za-z0-9._-]+\.json$/.test(name) && hex(ref.sha256), 'KRM_BUNDLE_MANIFEST_REF');
+    const manifest = readTx(dir + name);
+    check(!manifest.error && manifest.present && manifest.sha256 === ref.sha256.toUpperCase(), 'KRM_BUNDLE_MANIFEST_CHANGED');
+    return { bundle, manifest };
+  } catch (e) { return { bundle: null, manifest: { path: null, present: false, sha256: null, value: null }, error: e.message }; }
+}
+
 export function deploymentMonitor(root, { runnerRoot = RUNNER_ROOT, now = new Date().toISOString() } = {}) {
   const { read, changed } = reader(), errors = [];
   const bound = ref => {
@@ -141,7 +154,10 @@ export function deploymentMonitor(root, { runnerRoot = RUNNER_ROOT, now = new Da
   const tx = pending.value?.transaction_id ?? lease.value?.transaction_id ?? s?.current_deploy_id;
   const readTx = n => id(tx) ? read(root, '.local/ro-stack/krm-transactions/' + tx + '/' + n) :
     { path: null, present: false, sha256: null, value: null, error: 'TRANSACTION_ID_UNVERIFIED' };
-  const journal = readTx('journal.json'), manifest = readTx('manifest.json'), intent = readTx('terminal.intent.json'), lock = readTx('executor.lock.json');
+  const journal = readTx('journal.json'), intent = readTx('terminal.intent.json'), lock = readTx('executor.lock.json');
+  const krmBundle = journal.value?.schema_version === 'krm-executor-journal-v1' ? bundleChain(readTx, journal.value.bundle_sha256, 'bundle/') : null;
+  const manifest = krmBundle?.manifest ?? readTx('manifest.json');
+  if (krmBundle?.error) errors.push(krmBundle.error);
   const anchors = { state: evidence(state), lease: evidence(lease), pending: evidence(pending), journal: evidence(journal),
     manifest: evidence(manifest), terminal_intent: evidence(intent), executor_lock: evidence(lock) };
   for (const r of Object.values(anchors)) if (r.error) errors.push(r.error + ':' + r.path);
@@ -160,8 +176,12 @@ export function deploymentMonitor(root, { runnerRoot = RUNNER_ROOT, now = new Da
     hex(expected) && receipt.sha256 === expected && (tx !== lastId || journalValid && j.status === 'FINALIZED' && j.final_receipt?.sha256 === receipt.sha256);
   if (verified) {
     try {
-      const m = bound(receipt.value.complete_manifest);
-      check(m.path === '.local/ro-stack/krm-transactions/' + lastId + '/manifest.json' &&
+      const dir = '.local/ro-stack/krm-transactions/' + lastId + '/', r = receipt.value;
+      const chain = r.schema_version === 'krm-deployment-receipt-v1' && !r.complete_manifest ?
+        bundleChain(n => read(root, dir + n), r.bundle?.path === dir + 'bundle/bundle.json' ? r.bundle.sha256 : null, 'bundle/') : null;
+      check(!chain?.error, 'FINAL_MANIFEST_UNVERIFIED');
+      const m = chain ? chain.manifest : bound(r.complete_manifest);
+      check(m.path === dir + (chain ? 'bundle/' + chain.bundle.value.manifest.path : 'manifest.json') &&
         Array.isArray(m.value?.files) && m.value.files.length > 0 && (tx !== lastId || m.sha256 === manifest.sha256), 'FINAL_MANIFEST_UNVERIFIED');
     } catch { errors.push('FINAL_MANIFEST_UNVERIFIED'); }
   }
@@ -189,6 +209,17 @@ export function deploymentMonitor(root, { runnerRoot = RUNNER_ROOT, now = new Da
         }
       } catch (e) { errors.push(e.message); }
     } else if (plan.error) errors.push(plan.error + ':' + plan.path);
+    else if (krmBundle?.bundle) {
+      try {
+        check(krmBundle.bundle.value.owner_task_id === j.owner_task_id, 'PHASE_TUPLE_UNVERIFIED');
+        phases[1] = { id: 'seal', status: 'HASH_BOUND_COMPLETE', evidence: [evidence(krmBundle.bundle), evidence(manifest)] };
+        if (['APPLIED', 'FINALIZED'].includes(j.status)) {
+          const stages = Object.values(j.stages ?? {}).map(bound);
+          check(stages.length > 0, 'PHASE_APPLY_UNVERIFIED');
+          phases[2] = { id: 'apply', status: 'HASH_BOUND_COMPLETE', evidence: stages.map(evidence) };
+        }
+      } catch (e) { errors.push(e.message); }
+    }
   }
   const runners = runnerProjection(runnerRoot, read, Date.parse(now));
   errors.push(...changed());
