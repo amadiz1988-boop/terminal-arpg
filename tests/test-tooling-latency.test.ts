@@ -20,6 +20,13 @@ describe('G8L-184 segmented latency and deploy-independent trend', () => {
     expect(report.actions[0].notMeasured).toContain('serverProcessing');
     expect(report.actions[0].segments.total.p95Ms).toBe(15);
   });
+  it('keeps command confirmation and readback out of the client state-update segment', () => {
+    const segments = actionSegments({ ...sample(), marks: { ...sample().marks, command_confirm: 80, authoritative_readback: 90 } });
+    expect(segments.commandConfirmation).toBe(15);
+    expect(segments.authoritativeReadback).toBe(10);
+    expect(segments.stateUpdate).toBe(10);
+    expect(segments.total).toBe(100);
+  });
   it('warns on regression but keeps mock and live evidence incomparable', () => {
     const previous = latencyReport([sample(100)]), current = latencyReport([sample(160)]);
     const trend = latencyTrend(current, previous);
@@ -40,5 +47,13 @@ describe('G8L-184 segmented latency and deploy-independent trend', () => {
     const summary = plainSummary(protocol, current, latencyTrend(current, previous));
     expect(summary).toContain('使用道具'); expect(summary).toContain('1／4'); expect(summary).toContain('慢 60.00 ms');
     expect(summary).toContain('源碼測試耗時不代表玩家真實延遲'); expect(summary.split('\n').length).toBeLessThan(30);
+  });
+  it('shows a failed action beyond the first fifteen instead of hiding it behind passing actions', () => {
+    const records = Array.from({ length: 15 }, (_, index) => ({ ...sample(), actionId: String(index), name: `通過${index}` }));
+    const report = latencyReport([...records, { actionId: 'last', name: '補給返程失敗', result: 'FAIL',
+      firstBrokenTransition: 'state_update', reason: 'route not restored' }]);
+    const summary = plainSummary({}, report);
+    expect(summary).toContain('補給返程失敗'); expect(summary).toContain('state_update: route not restored');
+    expect(summary).toContain('其餘 1 個動作');
   });
 });

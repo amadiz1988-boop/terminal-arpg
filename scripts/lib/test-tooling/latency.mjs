@@ -11,7 +11,8 @@ export function actionSegments(record) {
     sendToReceive: interval(marks, 'client_send', 'server_receive'),
     serverProcessing: interval(marks, 'server_receive', 'server_response'),
     returnAndParse: interval(marks, 'server_response', 'client_parse'),
-    stateUpdate: interval(marks, 'client_parse', 'state_update'),
+    stateUpdate: interval(marks, Number.isFinite(marks.authoritative_readback) ? 'authoritative_readback' :
+      Number.isFinite(marks.command_confirm) ? 'command_confirm' : 'client_parse', 'state_update'),
     serverGenerate: interval(marks, 'client_send', 'server_generate'),
     eventDelivery: interval(marks, 'server_generate', 'transport'),
     eventParse: interval(marks, 'transport', 'client_parse'),
@@ -104,13 +105,17 @@ export function plainSummary(protocol, latency, trend = null) {
     `動作涵蓋：${protocol?.coverage?.covered ?? 0}／${protocol?.coverage?.total ?? 0}；未涵蓋 ${protocol?.coverage?.uncovered?.length ?? 0}。`,
     `協定結果：${protocol?.result ?? '未量測'}。正式環境寫入：${protocol?.productionWrites ?? 0}。`, '',
     '| 動作 | 壞掉的位置 | 完整來回 p95 | 慢在哪段 |', '|---|---|---|---|'];
-  for (const action of (latency?.actions ?? []).slice(0, 15)) {
+  const priority = action => action.failures.length ? 0 : latency.warnings.some(w => w.actionId === action.actionId) ||
+    trend?.warnings?.some(w => w.name === action.name) ? 1 : 2;
+  const actions = [...(latency?.actions ?? [])].sort((a, b) => priority(a) - priority(b));
+  for (const action of actions.slice(0, 15)) {
     const failure = action.failures[0];
     const warnings = latency.warnings.filter(w => w.actionId === action.actionId);
     lines.push(`| ${action.name.replaceAll('|', '/')} | ${failure ? `${failure.transition}: ${failure.reason}` : '已測範圍通過'} | ` +
       `${action.segments.total?.p95Ms == null ? '未量測' : action.segments.total.p95Ms.toFixed(2) + ' ms'} | ` +
       `${warnings.length ? warnings.map(w => `${w.stage} 超出 ${w.excessMs.toFixed(2)} ms`).join('；') : '已量測區段未超門檻'} |`);
   }
+  if (actions.length > 15) lines.push(`其餘 ${actions.length - 15} 個動作見完整 JSON；本頁優先列出失敗與超標。`);
   lines.push('', `退化警告：${trend?.warnings?.length ?? 0}。`);
   for (const warning of (trend?.warnings ?? []).slice(0, 5))
     lines.push(`${warning.name} 的 ${warning.stage} 比上次慢 ${warning.slowerByMs.toFixed(2)} ms。`);
