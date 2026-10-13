@@ -1,3 +1,16 @@
+## 2026-10-14T04:28:54.657932+08:00 | G8L-171 BASELINE SOURCE RESOLUTION START
+
+工作 = 從新 main f1171f76cf504e5515007b735c8ffe0f9115826d 使用既有 readWebPredecessorBaseline／prepareWebCandidateFiles 驗證目前 live baseline 來源；本階段只解析與核對，不寫 candidate payload。
+model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ef-0fec-7a32-8e5b-c747a9f527a9。
+分支／已知 SHA = gb-gacha11 已 detached 到 main f1171f76cf504e5515007b735c8ffe0f9115826d；control-log MERGE DONE 27f911812902fdd1bf52635784462b75e25ac3e0 正常 push；Linear 75712a3a-6055-46b8-8a0f-a9b9b227c64d 同文讀回 PASS。本筆日誌 control-log，自身 commit／push 尚未執行。
+進行中分支數 = 2；含 perf/：origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+PREFLIGHT = PASS；PREFLIGHT_MAIN.json 核對 121 個既有引用、97 個 required、24 個既有 G8L-188 exceptions；缺少 required=0；88 個 static modules 缺少=0；external required missing=0；new main tree 與已驗 PR head 相同；tracked dirty／staged=0。
+解析輸入 = 沿用 gb-gacha8-run readonly-prepare.mjs 的已指定 product draft、sourceRoot web-6b189292-clean、privateRoot web-74290a56-clean-private-assets；新 main 為解析工具來源。實際 baseline、來源 layer、asset identity 由正式既有 resolver 核驗，不從 Production 取 payload。
+部署／測試 = Production 僅唯讀；candidate／freeze／lease／deploy／restart／DB mutation 未執行。TEST_PLAYER Browser NOT_RUN，Web 延遲 NOT_MEASURED。G8L-184、G8L-188 未操作，抽卡與兌換維持 LOCKED。
+下一步 = CONTROL_LOG push 與 Linear 原文核對後，唯讀 baseline 與全檔來源 hash 解析；每列通過後記錄結果，再以完整容量計畫准入 source-only candidate。缺失 referenced file 依 exact-restore PR 例外；其他 blocker 記錄並退出。
+待決策 = 無。
+
+
 ## 2026-10-14T04:26:35.872710+08:00 | G8L-171 MERGE DONE PR #58
 
 工作 = 指定 PR #58 已正常 merge；head=a99aadea352d5ce28fc45f8a2d8e92eea0a816dd；merge commit=f1171f76cf504e5515007b735c8ffe0f9115826d。
