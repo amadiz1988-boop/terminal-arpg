@@ -1,3 +1,41 @@
+## 2026-10-14T02:54:51.8160419+08:00 | G8L-171 BLOCKED / STOP | 原樣還原測試與現行 registry 不相容
+
+Linear = G8L-171；維持 In Progress，未標 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13698-74c3-7033-b5bb-8c7f2a9caea1，實際 launch/turn_context 核對 PASS。
+開始回報 = CONTROL_LOG 762bb68aa254f88847ed1f3d90f8cd84f2c58cf9 正常 push 與遠端 SHA 讀回 PASS；Linear cca49610-7844-4346-8435-4e34a35c4e08 同文讀回 PASS。
+LAST_GOOD = 三檔歷史 Git blobs 均可達；來源如下表。主線整合計畫已在 d57bbeaab5b9a104711a8d80a0125bac366d7ec4 100% rename 至 docs/control/MAINLINE_INTEGRATION_PLAN.md，該路徑在 HEAD 存在。
+CURRENT = 三檔工作檔與 staged blob 均逐位元符合歷史來源；AGENTS.md 僅第 5 行改為 docs/control/MAINLINE_INTEGRATION_PLAN.md。四檔 staged，未建立產品提交或 PR。
+FIRST_BROKEN_TRANSITION = node scripts/test-check-debug-tool-evidence.mjs 的第三個案例，scripts/test-check-debug-tool-evidence.mjs:45 assert.match。
+ROOT_CAUSE = 歷史測試指定空 trackedPaths 後，要求錯誤符合 /path not tracked in Git scripts\/player-scenario-runner\.mjs/；現行 registry 共 42 個 tools，其中 player-scenario-runner ID 與 scripts/player-scenario-runner.mjs tool.path 的登記數均為 0。還原 checker 只對 registry.tools 的實際相對路徑產生該類錯誤，現行列表不包含測試指定項目，因此 assert.match 失敗。實際測試輸出、測試第 45 行、checker validateRegistry 與 registry 完整 tools 列表均已讀回核對。
+MINIMAL_FIX = 依 PROMPT.md 三檔 byte-for-byte 且 no edits 約束，不修改測試、checker、registry 或其他產品檔。保持四檔 WIP，驗收阻擋，記錄後停止。
+
+| 路徑 | 最新仍存在的來源 commit | SHA-256 | bytes |
+| --- | --- | --- | --- |
+| docs/debugging/debug-tooling-policy.md | 0a7d589ba5c02bfebf5a6976a4dc7f82ae24957a | dcb2e8663c02bde875e8b403f62abb59ba9d69b17817ef779c20db14423ecd3f | 6517 |
+| scripts/check-debug-tool-evidence.mjs | 3f5ce73e8005c5829518da77e895ffd3cf3d1eea | 69d1230c54fc403e0479b899385e9c4127c967c876633e7da30224facfe7f82b | 17212 |
+| scripts/test-check-debug-tool-evidence.mjs | 834cfc713070116fccf0cfa8b4af196bc101aa16 | efdad3f05b7bfdc20f2a840941845a8d6f05e48ef362feb4b394c24c6b7af356 | 10321 |
+
+來源核對 = 各檔 git log --all -- <path> 最新仍存在 commit；git cat-file -e commit/blob PASS；reachable refs PASS；SOURCE_AUDIT.json 保存 blob IDs、SHA-256/size；三檔工作檔、staged tree 與 source blob 相同。AGENTS.md before/after 只有第 5 行差異，產品檔清單只有四檔。
+FILES_CHANGED = AGENTS.md；docs/debugging/debug-tooling-policy.md；scripts/check-debug-tool-evidence.mjs；scripts/test-check-debug-tool-evidence.mjs。原有四份 untracked LFS hooks 保留，G8L-184 檔案未碰。
+TESTS = restored checker test FAIL exit 1，前兩例 PASS，第三例 ERR_ASSERTION；完整結構檢查 PASS agentsLines=400 codeFiles=840 violations=0；staged 結構檢查 PASS codeFiles=2 violations=0；--registry-only PASS；git diff --cached --check PASS。無重跑、未修改還原內容。
+PREFLIGHT = 全部 121 項對 exact staged Git tree 9595b11a25658ae22f9b7fc9f09a3487f2d42a39 重查；97 required、24 EXCLUDED_G8L_188、排除外 missing=0，PASS。CONTROL_LOG 由 origin/control-log 解析；外部 registry 路徑逐項查存在；歷史 V6 位置沿前次 audit 分類保留。PREFLIGHT_RECHECK.json 保存全部逐項結果。這是 staged-tree 檢查；PR head 尚不存在，PR_HEAD_PREFLIGHT=NOT_RUN_RESTORED_TEST_FAILED_BEFORE_COMMIT_PR，不宣稱已完成 PR 驗收。
+既有例外 = origin/control-log e742b7ce7f511f506c35c74a4d412ac2a64008cf 的 DEPLOY_PREFLIGHT_EXCEPTION 已指向 [G8L-188](https://linear.app/g8land/issue/G8L-188/g8l-171-follow-up-stale-debug-registry-command-paths-and-missing)；group 2 scripts/diagnose-command-contract-parity.mjs 與 group 3 的 23 個 ops/ro-stack/tests/* NOT_REQUIRED_BY_DEPLOY_PREFLIGHT。本次沿用，未重複建立議題或改动 24 個排除檔案。
+Review finding 處置 = RETURN_TO_USER；原樣恢復驗收有可重現失敗，修正需要偏離 PROMPT.md 的 byte-for-byte/no-edits 邊界，交回中控修訂任務。其他 24 個缺漏 NO_FIX，依既有 G8L-188 明示例外處理；不擴大到 registry 或其他測試。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77，產品提交 0、push 0、PR 0；本筆 CONTROL_LOG 使用 control-log 分支，自身提交與推送尚未執行。
+進行中分支數 = 2；已 fetch origin 後依未合併 origin/main 的 origin/<type>/G8L-<id>-<slug> 計數，包含 perf/；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+LIVE_ACCEPTANCE = NOT_RUN；Web 品質量測 NOT_MEASURED，未改玩家入口或玩家功能。
+GIT_CHECKPOINT = NOT_CREATED_RESTORED_TEST_FAILED；四檔 staged=WIP，未將失敗驗收宣稱 READY。
+PRODUCTION_TOUCHED = NO；Production、deployment、candidate、restart、lease、DB、main push、merge 均未執行，沒有終止任何程序。
+READY / DONE = BLOCKED。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪僅原樣恢復靜態 checker/test/policy 與一行文件路徑，未改動玩家 runtime 或 control-flow。
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = gb-gacha13-run/SOURCE_AUDIT.json、TEST_DEBUG.txt、STRUCTURE_FULL.txt、STRUCTURE_STAGED.txt、REGISTRY_CHECK.txt、PREFLIGHT_RECHECK.json。
+DEBUG_TOOL_CHECK = PASS sha256:b7e525c0a6eb0f39
+下一步／待決策 = 本筆 CONTROL_LOG 單檔 commit、fetch+rebase、正常 push，再將完整同文同步 G8L-171 並讀回；STATUS 追加 phase end/duration 和 BLOCKED 後退出。續作需中控處理歷史測試與 current registry 的範圍衝突；本輪不自行修改還原檔案、不建立未通過指定驗收的 PR。
+推送／未推送 = START 日誌已正常 push/Linear 同文同步；產品四檔尚未提交與推送，原因為 restored test FAIL；run STATUS/證據與原有 hooks 留本機。本筆日誌自身最終 SHA/push/Linear 同步於 STATUS 和對話回報，不遞迴新增日誌。
+BLOCKED: 原樣還原測試在 scripts/test-check-debug-tool-evidence.mjs:45 失敗，現行 registry 已無測試指定的 player-scenario-runner 登記；依 no-edits 約束停止，PR/CI 未執行。
+
 ## 2026-10-14T02:50:52.0436750+08:00 | G8L-171 START | 歷史偵錯工具與主線文件路徑修復
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13698-74c3-7033-b5bb-8c7f2a9caea1，launch/session 實際設定核對 PASS。
