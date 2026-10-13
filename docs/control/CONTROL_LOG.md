@@ -1,3 +1,9 @@
+## 2026-10-13 18:41:30 +08:00 | STOPPED + START | G8L-169 gb-hp60 / gb-hp60b
+
+STOPPED gb-hp60: its process died at 18:39:32 +08:00 because the user closed console windows on the PC, after STAGE3. Progress: STAGE1 rehearsal PASS 19/19 (10.4 s; real_diff TOOLING_ONLY); STAGE2 read-only preflight collect-all PASS 16/16 on the second attempt (90.9 s + 92.8 s; first attempt in hp60-deploy failed bundle.verify V2_TOOLING_CONTINUATION_RETAINED_TOOLING on EOL bytes, rerun with tool root in the f22 worktree fast-forwarded to f8f6b115); STAGE3 synthetic PASS start-farm/stop-farm, supply-return NOT_TESTABLE_SYNTHETIC. It made no production writes. Read-only check at 18:40: login/char/map-server alive (since 13:20), play.g8land.com 200. I stopped two orphaned read-only tail/grep processes left by this run.
+DONE gb-serena (G8L-172) finished 18:33, before the window closures; details in the next entry.
+START gb-hp60b card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:41:30+08:00 cwd=C:\Users\Administrator\.codex\worktrees\hp60-deploy launched HIDDEN (Start-Process -WindowStyle Hidden). Resume: re-verify lease/journal/fence read-only, then STAGE4 browser last, STAGE5 acceptance/finalize/lease release/drift close, STAGE6 Web 6b189292.
+
 ## 2026-10-13 18:30:25 +08:00 | START | G8L-172 gb-serena Serena MCP install (parallel to gb-hp60)
 
 START gb-serena card=G8L-172 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:25+08:00 basis=USER APPROVED 18:29. Scope: Serena MCP (free) for Claude Code + Codex CLI on terminal-arpg. config.toml: back up, append only the [mcp_servers.serena] table, validate, restore on failure (user-approved). delete_branch_on_merge: the GitHub connector has no repo-settings tool, so it goes on G8L-172 as a manual item.
