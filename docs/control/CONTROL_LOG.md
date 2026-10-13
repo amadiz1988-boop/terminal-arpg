@@ -1,3 +1,18 @@
+## 2026-10-14T06:16:28+08:00 | G8L-171 | gb-gacha24 READY
+
+READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
+
+- 工作：已完成既有 private-assets policy 七檔 WIP 的提交、正常推送與到 main 的 PR。model=gpt-6.1-sol effort=ultra，來源為 gb-gacha24-run/launch.ps1；本輪未重做既有修改、未手動重跑本機測試。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy，產品 commit=745de5878bb1f1796f7f17d38d7346f893edfea7；正常 push 成功，ls-remote exact SHA PASS。PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/59，head、七檔範圍及完整 PR 內文獨立讀回 PASS；PR 維持 OPEN、merged=false。
+- GitHub CI gate：run=38476385025，workflow=CI，status=completed、conclusion=success；job=test，id=115567988735，status=completed、conclusion=success。CI 依 exact PR head 查詢，未因本機 NOT_TOOLING 重跑、改 allowlist 或嘗試修正。
+- 證據：沿用 ORIGINAL_ASSET_CHECK 2145/2145、targeted tests 99/99、REAL_BYTE_DELIVERY PASS；private-package 證據為 non-production synthetic authority，canonical_private_release_admitted=false。正常 Git hook 的 staged STRUCTURE_BUDGET PASS。Live acceptance NOT_RUN、Web 體驗量測 NOT_MEASURED。
+- 既存限制與 follow-up：PR 已列 main f1171f76 同樣九項 lint，tests/local-ingest-exclusion.test.ts:112,113,126,133,144 no-explicit-any；tests/ops/native-combat-log.test.ts:42,64,112,116 TS2345。scripts/check-debug-tool-evidence.mjs 與 scripts/test-check-debug-tool-evidence.mjs 的 local-only NOT_TOOLING 已列於 PR 與 G8L-188 comment=66b621e2-516c-4d96-b2ef-bdef1f219abc，同文獨立讀回 PASS。scripts/test-gacha-web.mjs 不在 CI，依賴 gitignored gacha-private-assets，main 亦 ENOENT，本輪 NOT_RUN。
+- Finding 處置：九項既存 lint 與本機 NOT_TOOLING 均 NO_FIX，使用者已指定在 G8L-188 獨立追蹤；本輪範圍限定既有七檔 PR 交付。
+- 推送與同步：START control-log=d288c4828f57d3de5dec34e07f03b1ab3a59c944 正常推送、single-file diff 與遠端 SHA PASS；Linear START=d6fe983d-db4d-4384-96cc-51ca19a62306 同文讀回 PASS。本筆自身 commit、push、Linear 尚未執行，完成後在 STATUS 與對話回報自身 SHA 及最終同步結果。
+- 未推送：產品七檔已全數推送；四個既有 untracked .githooks 與 scripts/__pycache__ 保留並排除 stage、commit、delete；run 紀錄留本機。全專案進行中分支數未確認。
+- 部署：NOT_RUN；Production、G8L-184、registry 無操作；未合併、未推 main、未 force push、未使用 --no-verify。
+- 下一步：正常推送本筆 control-log、同步 Linear G8L-171 完整同文並讀回、寫入 STATUS 後 STOP。Opus review=PENDING，PR_READY=YES；正式部署與玩家驗收未執行，不宣告產品 DONE。
+
 ## 2026-10-14T06:12:51+08:00 | G8L-171 | gb-gacha24 START
 
 - 工作：依 gb-gacha24-run/PROMPT.md 提交已審查的 private-assets policy 七檔 WIP，正常推送並建立到 main 的 PR。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。
