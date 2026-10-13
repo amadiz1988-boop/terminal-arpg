@@ -1,3 +1,7 @@
+## 2026-10-13 18:49:02 +08:00 | MERGE START | terminal-arpg PR #43 (G8L-172)
+
+MERGE START PR #43 'G8L-172: ignore Serena MCP .serena/ project folder', head 14143af0, base main f8f6b115. The change is .gitignore +2 lines. CI 'test' passed (10:46:21Z = 18:46:21 +08:00). This is a user decision (18:47). It is a logged merge-freeze exception during the HP60 deploy: gb-hp60c's tool root stays pinned at f8f6b115 and does not pull main. Merge method: normal merge commit.
+
 ## 2026-10-13 18:48:42 +08:00 | FIX + START | G8L-169 githooks restore / gb-hp60c
 
 FIX (user decision 18:47): restored the 4 untracked .githooks files that gb-hp60 had moved out of C:\Users\Administrator\.codex\worktrees\hp60-deploy\.githooks back to their original paths. The source folder was %TEMP%\gb-hp60-ev\moved-untracked-githooks. sha256 matched before and after:
