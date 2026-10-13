@@ -1,3 +1,15 @@
+## 2026-10-14T07:06:10+08:00 | G8L-171 | gb-gacha25 INVENTORY
+
+INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0
+
+- 工作：Step 1 唯讀盤點完成，採 Step 3，在 PR #59 原分支補抽獎專用 private-add path。model=gpt-6.1-sol effort=ultra。
+- 来源／命令：node C:/Users/Administrator/.codex/worktrees/gb-gacha25-run/inventory-check.mjs；readFinalizedPredecessor 驗證正式 FINALIZED journal、final receipt、bundle 與全部 7535 個基線檔案 hash，再讀取 world-tree-gacha-v1-private-assets.json 的全部 2145 path/sha256，逐項核對 authenticated inventory 與 Production 實體檔案。
+- Production：root=C:/Users/Administrator/ghost-island-production/ro-stack；transaction=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，fence=41，revision=13；receipt_sha256=8FC0EB3F09AAAB642B527853ACAB1FCC4F4E8609769F452290C0AADCE9FDA781；inventory_sha256=EB8EBCA117D62C1554E8B081748FB71527FAC97D703BFD0E42B967CD0881CBB1。inventory_present=0，physical_present=0；production_state_unchanged=true。證據=gb-gacha25-run/INVENTORY_CHECK.json，含全部 2145 逐項結果。
+- record SHA256=1B0F4CE593924B12FD1C37D4C1EFDF9A154E68861CE6CF4B6A60FEAEAA38C46A；PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7 已獨立核對，OPEN、merged=false。
+- 分支／推送：fix/G8L-171-private-assets-policy 保持 745de587；本輪產品變更與推送尚未執行。START control-log=6cc5042011c1ff27e583bc88b664fdd58086df52，normal push、remote SHA、single-file PASS；Linear START=e8588587-b4cc-47c8-8446-981cec940695，同文独立讀回 PASS。本筆自身 commit、push、Linear 尚未執行，完成後於 STATUS 記錄。
+- 部署／測試：Production READ_ONLY；merge、pin 更新、freeze、lease、candidate deploy、runtime restart、draw/redeem、DB 寫入全部 NOT_RUN。Live acceptance NOT_RUN，Web 體驗量測 NOT_MEASURED；本輪只發布工具修正。
+- 下一步：在原 PR 新增 exact gacha record 的 WEB_PRIVATE_ADD 准入，沿用私有 package／hash／完整清單閘門；驗證 admit、sha mismatch 拒絕、一般 WEB_ONLY 無抽獎素材亦能發布。正常 commit/push、等待 exact head GitHub CI；綠後 READY 並 STOP 等 Opus delta review。G8L-184、registry、.githooks 保留；全專案進行中分支數未確認。
+
 ## 2026-10-14T07:03:46+08:00 | G8L-171 | gb-gacha25 START
 
 - 工作：依 gb-gacha25-run/PROMPT.md 執行 PR #59 Production 私有素材唯讀盤點，再依結果選擇 merge 到 LIVE 或原 PR 的 private-add delta。model=gpt-6.1-sol effort=ultra，來源為本 session turn_context 與 gb-gacha25-run/launch.ps1。
