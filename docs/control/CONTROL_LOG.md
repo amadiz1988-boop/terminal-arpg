@@ -1,3 +1,60 @@
+## 2026-10-13 20:33:10 +08:00 | CLAUDE DONE sync (late) + START | G8L-178 gb-g40b / gb-r40b
+
+CORRECTION: gb-g40b finished at 20:11:38 +08:00, but its DONE was not synced until now (20:3x).
+
+gb-g40b 完成報告：terminal-arpg PR #40 修正 B1～B3，含 A1、A2
+時間：2026-10-13 20:12 台灣時間
+執行者：Claude Code，model=claude-opus-5-5 effort=medium
+分支：docs/G8L-178-pc10-handoff
+HEAD：33d447615e0cb0d04c273fa2e7cf8a489a820466 → bb2d7d39630161d4b2a6278bfd16b0a333f4bee7（新 commit，一般 push 成功，ls-remote 核對相符）
+變更：只改 docs/control/HANDOFF_PC10.md（+13／-11）
+
+== B1（第 7 行，當前重點） ==
+修正前：HP60 Native 交易已 APPLIED，尚未 FINALIZED，drift OPEN、lease ACTIVE。先沿 G8L-169 現有 owner 完成驗收與收尾，再接 Web 6b189292；G8L-177 的 char＋map 同版更新另有明確人類決策。
+修正後：（2026-10-13 20:10 依 CONTROL_LOG 更新）HP60 Native 交易已於 19:46:35 FINALIZED rev13，lease released、drift CLOSED（CONTROL_LOG 19:48:20），G8L-169 已於 19:56 設為 Done。依使用者 19:49 決策（CONTROL_LOG 19:50:13），下一步依序為 G8L-181（bundle 重驗加速）、G8L-177；Web 6b189292 移到 G8L-171，只做準備與 rehearsal，不做 Production deploy（gacha 需使用者核准）。
+
+== B2（3.1 表 G8L-169 列、f23 段落、4.2 第 1～3 步） ==
+G8L-169 列 修正前：In Progress｜核 APPLIED tuple，完成 HP60 … acceptance／finalize、釋放 lease／close drift，再接 Web；目前 f23 非 Browser 已正常 START
+G8L-169 列 修正後：Done（19:56）｜HP60 已於 19:46:35 FINALIZED rev13，desktop＋mobile 9/9、ACCEPTANCE_VERIFIED、lease released、drift CLOSED（CONTROL_LOG 19:48:20）；不再收尾
+f23 段落 修正前：G8L-169 14:12 f23 START 範圍只有 Production 前檢 … 不能把單段 START 擴成自動部署授權。
+f23 段落 修正後：G8L-169 的 f23 START 與後續 Browser 驗收已由 HP60 FINALIZED 取代（CONTROL_LOG 19:48:20）；不重派、不把該段 START 擴成任何部署授權。
+4.2-1 修正前：讀 G8L-169 最新 f23 完整結果…核目前 owner、lease、journal、pending、bundle hash 與 freeze
+4.2-1 修正後：HP60 已 FINALIZED（CONTROL_LOG 19:48:20），G8L-169 Done；不再核其 owner／lease／journal，也不重跑其驗收。先讀 CONTROL_LOG 最新紀錄與 G8L-171／181／182／177 卡片，確認目前 freeze 與 owner。
+4.2-2 修正前：…Browser 驗收使用 PR #45 的 HP60 情境計畫，先以最新 main 跑非 Production rehearsal 全綠。非依賴 Browser 的已授工作照原 scope 完成。
+4.2-2 修正後：…任何正式部署前，先以最新 main 跑非 Production rehearsal 全綠。
+4.2-3 修正前：由現有 owner 按適用 live gates 完成 HP60 acceptance／finalize…
+4.2-3 修正後：依使用者 19:49 決策（CONTROL_LOG 19:50:13）先做 G8L-181（三次 full-bundle 重驗加速，含 ops/ro-stack/plans/ 延續缺口），再做 G8L-177 char＋map；G8L-182 supply-return fixture 依中控排程。每批單獨驗收、保留可恢復證據。
+
+== B3（3.1 表 G8L-171／177 列、新增 181／182、4.2 第 4 步） ==
+G8L-171 修正前：Web 6b189292… authority／admission／live runner 前置；工具 PR 不能冒充正式鏈完成
+G8L-171 修正後：只做準備與 rehearsal，**NO production deploy**（使用者 19:49 決策 (2)，gacha 需使用者核准）；ref 已改名為 chore/G8L-171-web-6b189292-ref，舊 release/web-6b189292 已刪除
+新增列：G8L-181｜新卡｜三次 full-bundle 重驗加速；排在 G8L-177 之前（使用者 19:49 決策 (4)），併入 gb-r45 F1
+新增列：G8L-182｜新卡（20:00）｜HP60 supply-return fixture
+G8L-177 修正前：HP60 完成後，另處理 Native main 953340a8 char＋map 一致版本；不能現在插入正在驗收的 HP60 tuple
+G8L-177 修正後：G8L-181 之後，處理 Native main 953340a8 char＋map 一致版本（使用者 19:49 決策 (5)）
+4.2-4 修正前：Web 6b189292、G8L-177 char＋map 依各卡最新路由與人類決策處理；…
+4.2-4 修正後：Web 6b189292 屬 G8L-171，只做準備與 rehearsal，NO production deploy（gacha 需使用者核准）；ref 為 chore/G8L-171-web-6b189292-ref。不喚醒舊窗、不回舊任務、不新造工作窗或排程。
+
+== A1（freeze 段落，已加一句） ==
+新增：CONTROL_LOG 19:59:40 已記錄 #44 在 finalize 期間合併屬 VIOLATION，並新增規則：production finalize 進行中不得合併 main。
+
+== A2（第 109 行 tooling-only 延續，已加一句） ==
+新增：已知缺口（gb-r45 F1，併入 G8L-181）：ops/ro-stack/plans/ 不在 TOOLING_PATHS_V1，pinned 在 f5f2ce37／9f69180d／34153726／3f23382c 的 release 在 #45 之後無法延續。
+
+A3、A4：本次未處理，依審查處置 NO_FIX。
+
+== 測試 ==
+node scripts/check-structure-budget.mjs → STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 registered=24 violations=0
+pre-commit hook（staged）→ STRUCTURE_BUDGET = PASS mode=staged agentsLines=400 codeFiles=0 registered=24 violations=0
+hooks 全程啟用（core.hooksPath=.githooks），沒有 --no-verify、force push 或 rebase。
+文件內沒有 G8L-172。
+
+== 環境 ==
+Worktree：C:\Users\Administrator\.codex\worktrees\gb-g40b，以 detached 方式建在 33d44761（同名本機分支已被 g8l178-handoff worktree 佔用，未動它），用 git push origin HEAD:refs/heads/docs/G8L-178-pc10-handoff 推送。完成後已移除；--force 只用來清掉本次 checkout 在 20:10:15～16 由 git-lfs 產生的 .githooks/post-checkout、post-commit、post-merge、pre-push 四個 untracked 檔。
+沒有存取正式機，沒有 GitHub 留言／合併，沒有用 REST 呼叫，沒有終止任何程序。
+
+START gb-r40b (focused re-check of #40 head bb2d7d39) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:33:10+08:00 hidden.
+
 ## 2026-10-13 20:09:58 +08:00 | CLAUDE DONE sync x2 + REF + START x2 | G8L-171 gb-w171b / G8L-178 gb-r40 / G8L-181
 
 ## gb-w171b G8L-171 WEB_ONLY 6b189292: BLOCKED (not deploy-ready)
