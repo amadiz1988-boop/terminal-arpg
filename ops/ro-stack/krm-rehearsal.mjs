@@ -50,7 +50,7 @@ export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // clone) or not an ancestor. This pin includes the reviewed import/retirement
 // policy. Re-pin after the next accepted release-content or policy change;
 // the production tooling continuation boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='cfaed3cfcdfbd422af28c9a50d6a7bc089dafd31';
+export const CONTINUATION_SELF_CHECK_PIN='5068a8d54566c168330b6a8462778e2492eeeb53';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
