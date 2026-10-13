@@ -1,3 +1,19 @@
+## G8L-184 START 2026-10-13 21:54:22 +08:00
+
+Linear = G8L-184
+工作 = 測試工具 C → A → B → D 及 C2，先量既有測試基準。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=priority；依本次 launch.ps1 命令列。
+第一次啟動 = 2026-10-13 21:43 +08:00；本次重啟 = 2026-10-13 21:54:22 +08:00。
+分支 = test/G8L-184-test-tooling-v1
+已知工作 SHA = 68059ad9；產品提交與推送尚未執行。
+路徑 = scripts/lib/test-tooling、scripts/test-tooling.mjs、tests/test-tooling-*.test.ts、docs/testing/TEST_TOOL_MANUAL.md、AGENTS.md、package.json；完整清單見 run/PATHS.md。
+Production = ADDENDUM 1 已取代零寫入限制。每次寫入前查 finalize/lease 並另記 CONTROL_LOG；未確認 isolation 或 lease 時保持零寫入。當下 production 寫入 0。
+部署 = 不執行；runtime 重啟 = 0；第二套 runtime = 0。
+測試 = 基準各兩次尚未執行；預設 dry-run、mock/source。
+推送 = 本筆日誌自身尚未提交；Linear 原文由中控貼。
+下一步 = 帳號租用與原始設定查核，再完成雙向檢查、延遲與 Browser 最後。
+待決策 = finalize/lease 與 live isolation 必須有證據；AGENTS.md 與 G8L-183 可能衝突，合併前需先回報。
+
 ## 2026-10-13 21:46:01 +08:00 | BLOCKED (Opus quota) + WIP PUSH + CORRECTION | G8L-171 / G8L-181 / G8L-183
 
 BLOCKED: around 21:32 +08:00, gb-r46c, gb-r50c and gb-183 all ended with Claude Code 'You've hit your session limit · resets 10:50pm (Asia/Taipei)'. Cursor CLI Opus (claude-opus-5-5-medium), probed at 21:45, says 'usage limit for Opus … reset 11/13/2026'. No Opus route is available until 22:50 +08:00. Judgment work (reviews and fixes) stops; nothing was merged. Production is untouched and no finalize is running.
