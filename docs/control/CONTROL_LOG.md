@@ -1,3 +1,9 @@
+## 2026-10-13 20:44:53 +08:00 | PRs OPENED + START x3 reviews | G8L-171
+
+PRs opened 20:44 +08:00: #46 fix/G8L-171-web-release-import-closure a6a143bd (P1 + /poc), #47 chore/G8L-171-storage-budget-guard 30fd81db (P5), #48 web/G8L-171-6b189292-bullet-fix bcc89df5 (P7).
+START gb-r46, gb-r47, gb-r48: independent read-only reviews. model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:44:53+08:00 hidden. gb-r48 also runs the web source tests with the staged GACHA_PRIVATE_ASSET_ROOT.
+OPEN ISSUE: excluding /poc/ (#46) removes /poc/gacha-v1/live.html, which the 6b189292 gacha button opens. That conflicts with the approved gacha go-live. gb-r46 will assess it; no deploy until it is resolved.
+
 ## 2026-10-13 20:43:34 +08:00 | GACHA ASSET FIND + OVERLAP + STAGE | G8L-171
 
 User approved at 20:35 (relayed by the parent): the gacha entry goes live with draw/exchange locked. Staging was ordered at 20:41 if there is no G8L-158 overlap.
