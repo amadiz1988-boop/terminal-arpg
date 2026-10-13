@@ -1,3 +1,17 @@
+## 2026-10-14T04:25:15.622393+08:00 | G8L-171 MERGE START PR #58 head=a99aadea352d5ce28fc45f8a2d8e92eea0a816dd
+
+工作 = 依 gb-gacha18-run/PROMPT.md 合併指定 PR，續接 source-only candidate、完整 rehearsal／debug、main freeze、gacha Web LOCKED 部署、TEST_PLAYER Browser 與 finalize。
+model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ef-0fec-7a32-8e5b-c747a9f527a9；已核對本 session turn_context。
+分支／已知 SHA = docs/G8L-171-debug-tooling-policy；a99aadea352d5ce28fc45f8a2d8e92eea0a816dd 已正常 push；origin/main=1137f91eb704f33a24a99de0ab2a4255d4394f77。本筆日誌分支 control-log，自身 commit／push 尚未執行。
+進行中分支數 = 3；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，含 perf/：origin/docs/G8L-171-debug-tooling-policy、origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+MERGE_PREFLIGHT = PASS；PR #58 open、draft=false、mergeable=true、exact head 符合；Opus CLEAN comment 6153538499 指向同一 head；CI 38454504557 completed/success；前輪 exact head preflight refs=121 required=97 exceptions=24 missing=0；tracked dirty／staged=0，既有四份 LFS hooks 保留。證據 PREMERGE.json、gb-gacha17-run/PREFLIGHT_PR_HEAD.json。
+Review finding = NO_FIX；既有非阻擋 EVIDENCE 自由文字未影響斷言，沿用 CLEAN 結論。
+部署／測試 = 部署尚未執行；本階段唯讀核對 GitHub PR、review、CI、session 與來源狀態。Production／DB／Native／服務未操作；LIVE_ACCEPTANCE=NOT_RUN，Web 延遲 NOT_MEASURED。
+範圍 = draw／redeem 維持 LOCKED；G8L-184 與 G8L-188 均排除；任何 incoming files 變更前須先通過所屬 phase 全部 preflight。
+下一步 = 正常 push 本筆 CONTROL_LOG，將相同原文同步 Linear G8L-171 並核對；保存 MERGE_START.txt 日誌 SHA 後，以 expected_head_sha 指定 SHA 正常 merge，核對 main 等於 merge commit，再記錄 MERGE DONE。
+待決策 = 無；本任務授權技術決策與後續部署。遇缺少 referenced file 時只依 exact-restore PR 例外修復；其他 blocker 記錄 BLOCKED 並結束。
+
+
 ## 2026-10-14T03:27:42.543551+08:00 | G8L-171 READY PR #58 | 偵錯規則與測試還原驗收完成
 
 Linear = G8L-171；維持 In Progress，停在 PR；G8L-188 維持既有後續追蹤。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136b2-7fc0-7cd1-8a32-4204d0203c18。
