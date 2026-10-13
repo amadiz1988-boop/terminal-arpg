@@ -1,3 +1,15 @@
+## 2026-10-14T02:21:57.8627691+08:00 | G8L-171 MERGE DONE / DELETE START | PR57
+
+Linear = G8L-171；執行 model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF，session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54。
+成果 = PR57 已由核准 GitHub connector 以 expected head=e516a86f92f8aaba1b2797287328a3a608d02ac0 合併，merge SHA=1137f91eb704f33a24a99de0ab2a4255d4394f77；GitHub merged=true 與 origin/main ancestry 讀回 PASS；main 沒有直接 push。
+開始同步 = CONTROL_LOG b91604370dfcc1c25bfe52bd866a3706a396c425 push／遠端 SHA PASS；Linear comment90d0c99d-a7fa-42ff-b0bd-bddc218d6035 同文讀回 PASS。刷新 finalize-not-running gate PASS，Production touched=false。
+分支／刪除範圍 = docs/G8L-171-storage-growth-policy；local／origin head=e516a86f92f8aaba1b2797287328a3a608d02ac0 已併入 main。刪除本機及遠端此 exact branch 尚未執行，須本筆日誌 push 與 Linear 同文讀回成功後執行。
+進行中分支數 = 1；fetch 後未合併 origin/main 的六類 G8L 遠端分支僅 test/G8L-184-test-tooling-v1；上限5，共享control-log不計入。
+來源／測試 = gb-gacha9 已切換 detached origin/main=1137f91eb704f33a24a99de0ab2a4255d4394f77，tracked clean；四份原有 untracked LFS hooks 保留。PR 單檔 blob／SHA256／CI GREEN 證據沿用本次已核結果。
+部署／驗收 = 新 candidate、rehearsal、main freeze、Production deploy／restart、TEST_PLAYER Browser、KRM finalize 尚未執行；Production mutation=0，G8L-183 deployment measurement=NOT_MEASURED。
+下一步 = 本筆 CONTROL_LOG 單檔 commit、fetch+rebase、push、遠端 SHA 與 Linear 同文核對；核 branch exact SHA／已合併後刪除；接續 new-main required docs、容量與 CURRENT baseline 唯讀來源解析。任何 preflight 失敗立即 BLOCKED，保留來源與既有服務。
+待決策／未推送 = 無新增決策；產品全部已推送並合併；run evidence 與原有 hooks 留本機。本筆日誌自身提交與同步尚未執行，最終結果另報。
+
 ## 2026-10-14T02:20:24.0824377+08:00 | G8L-171 MERGE START | PR57 與 gacha Web 發布接續
 
 Linear = G8L-171；本次依 gb-gacha10-run/PROMPT.md 執行，原卡維持 In Progress 至正式驗收與 KRM 收尾成功。
