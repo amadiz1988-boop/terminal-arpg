@@ -1,3 +1,21 @@
+## 2026-10-13 17:55:43 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179e / gb-r179f
+
+DONE gb-179e G8L-179 at 2026-10-13T17:54:45+08:00
+model=opus-5.5 effort=medium via Claude Code CLI
+branch=feat/G8L-179-deploy-tool commit=2ff008677bcc078643f1f285a97a7fdc8eed6f79 push=OK (6f599597..2ff00867, normal, no force/rebase/merge)
+fix: krm-dashboard-phase.ps1 new Invoke-KrmNodeJson; abort payload gate (was :288) and G106 service gate (was :748) parse stdout only; failure throws <CODE>:exit=<n>:<stderr>:<stdout>, invalid JSON throws <CODE>:INVALID_JSON:...
+native-runtime-adapter.ps1: unchanged, already reads stdout/stderr on separate redirected streams and parses stdout only
+:386 payload gate: unchanged, no 2>&1 (stderr not merged)
+token pin: krm-dashboard-phase.ps1 a2bf1ff5...3f3a -> fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68 recomputed with g8l166-port-tokens.ps1 (old hash reproduced from HEAD first); pin check logic unchanged
+allowlist: krm-tooling-continuation.mjs TOOLING_PATHS_V1 already covers krm-dashboard-phase.ps1, ops/ro-stack/tests/, .github/workflows/
+test: test-krm-node-json-stderr.mjs/.ps1 + fixture (ok/fail/invalid); old 2>&1 pattern confirmed to break on same fixture; CI skip pattern "PowerShell stderr isolation" with comment
+checks: node --test test-krm*.mjs 420 tests pass 419 fail 0 skipped 1 (pre-existing HP60 skip); krm-rehearsal from temp cwd PASS 19; check-structure-budget PASS (file 798 lines, unchanged)
+production: not touched; config.toml: not touched; no processes killed
+
+---
+
+START gb-r179f card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:55:43+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review head=2ff00867 mode=final independent read-only review (single review worktree)
+
 ## 2026-10-13 17:50:50 +08:00 | CLAUDE DONE sync + NOTE + START | G8L-179 gb-179d / gb-179e
 
 DONE gb-179d 2026-10-13T17:50:07+08:00 model=opus-5.5 effort=medium via Claude Code CLI
