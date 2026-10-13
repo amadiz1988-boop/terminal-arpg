@@ -1,3 +1,38 @@
+## 2026-10-13 16:09:40 +08:00 | CURSOR DONE sync | G8L-169 gb-d1
+
+## G8L-169 gb-d1 DONE
+TIME=2026-10-13T16:07:17+08:00; timezone=Asia/Taipei
+MODEL=model=claude-opus-5-5-medium via Cursor CLI; effort=medium; speed=normal
+DECISION=G8L-169 D1 由 Grok Bot（中控）依常設技術決策授權決定；非使用者批准（PR body 已載明）
+RESULT=PR_OPEN_NOT_MERGED
+BRANCH=fix/G8L-169-executor-continuation（自 origin/main fcfa60c19f57f490b577279a199719bbb5f39d0e）
+COMMITS=3cdeefa4be71d64498abfa93f5a768b2049db9b8, 1e97d4bb786e1ac938bee5b1a6762badc52ee5be；一般 push 成功
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/41（open，head 1e97d4bb，未合併）
+
+GATE=四項同時成立才接受目前 main executor：(a) 81eb82f7 為 remote main 祖先；(b) diff --no-renames 路徑 ⊆ HP60_CONTINUATION_PATHS（本 PR 9 個 gate 檔 + PR #38/#39 的 9 檔，程式碼內明列）且 diff sha256 相符；(c) authority ref 上有工具產生的 record（tx、pinned/new SHA、兩個 Git blob fingerprint、sealed fingerprint、diff sha256、changed_paths、reason、record_sha256、authority_parent；authority 的唯一 parent = authority_parent，且只差 executor_continuation，可取代舊 record）；(d) action ∈ acceptance/finalize/abort。apply/seal/admit 與無 record 時原錯誤碼不變。
+BUNDLE=krm-release-bundle.mjs:592 HP60 分支改走 verifyHp60ContinuationTooling
+RECEIPTS=final receipt 與 abort receipt 加 hp60_executor_continuation{record,record_sha256,authority_sha}；verifyKrmFinalReceipt 會以 authority commit 讀回比對
+R5=krm-v2-authority.mjs 991（Get-Content 計數，與基線 989 同檔未增）、krm-release-executor.mjs 1703、krm-executor-contract.mjs 2337，均未增加；新邏輯在 krm-hp60-executor-continuation.mjs（148）與 krm-hp60-continuation-publication.mjs（85）
+FINGERPRINT=81eb82f7 blob fingerprint 實測 4AF5EE5531DC2E9DA69AD1B4EE4644BFCF06807C4E4F17327A2B292FB9024946（每個 commit 用 ls-tree + cat-file --batch 計算，不讀工作副本）
+
+TESTS=node --test ops/ro-stack/tests/test-krm*.mjs：22 檔、397 tests、396 pass、0 fail、1 skip（既有 HP60 build evidence 測試）；新檔 31 項全過；node scripts/check-structure-budget.mjs=PASS violations=0
+PLAYER_EXPERIENCE=N/A（只改部署工具，未動玩家 Web 路徑）
+
+OPERATOR_PROCEDURE（完整指令見 PR #41 body）
+1. 本 PR 合併後取 MERGED_MAIN=git ls-remote origin refs/heads/main。從發布 record 到 f23 完成之間凍結 main 合併；main 一旦前進，record 失效，需重做 prepare/publish（允許以新 record 取代）。
+2. 工作目錄：f23 既有 worktree detach 到 MERGED_MAIN，且 git status --porcelain=v1 --untracked-files=all 必須為空。本 worktree（g8l169-exec-cont）有不屬於本工作的 untracked .githooks/*、scripts/__pycache__，不乾淨，不能用。
+3. node ops/ro-stack/krm-release-executor.mjs --action hp60-continuation-prepare --owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1 --transaction PC10_G8L162_HP60_NATIVE_FORWARD_20261012 --new-sha <MERGED_MAIN> --authority-parent <ls-remote authority ref，目前 7333d37e537cf77e3d50bd1fbb32099371614bb8> --release <Production HP60 release-data.json> --release-sha256 <hash> --reason "<D1 理由>" --output <TEMP 目錄>
+4. 核對 plan 後執行：--action hp60-continuation-publish --execute true（同上參數）--publication-plan <plan> --publication-plan-sha256 <hash>；接著 ls-remote 讀回 authority ref = authority_child。
+5. f23 下一步：同一 worktree、同一 MERGED_MAIN，沿用原 HP60 參數執行 v2-acceptance，再執行 v2-finalize（或 v2-abort）；然後核對 final-receipt.json／abort/receipt.json 的 hp60_executor_continuation.record_sha256。
+發布屬高風險動作，執行前依 AGENTS.md 先完成 CONTROL_LOG START 與 Linear 留言。
+
+UNKNOWN=未讀 Production，因此 HP60 sealed release 與 binding.release 的 core 相等、bundle.tooling.git_sha 是否等於 81eb82f7，live 結果未確認；acceptance disposition 若為 NOTIFICATION_ONLY，既有 verifyAcceptanceVerifierProvenance 會比對全域 tooling_sha 56ba8214 而可能失敗（D1 範圍外，未修改）
+RULES=未寫 Production、未登入 live、未發布 record、未 merge、未 force push、未 rebase、未動 config.toml 與遊戲資料
+SIDE_EFFECT=新測試第一次執行因本機每次 git 約 10 秒而卡住；已停止該次測試的 node 程序，以及 20 分鐘內啟動的 git 程序（無法確認其中是否有其他工作的 git 程序）
+CONTROL_LOG/LINEAR=未執行（依派工由中控處理）
+ACTIVE_BRANCH_COUNT=全專案未確認；本輪新增 1（fix/G8L-169-executor-continuation）
+UNPUSHED=無
+
 ## 2026-10-13 16:01:19 +08:00 | CURSOR START sync | G8L-169 gb-d1 (D1 executor-continuation PR)
 
 START gb-d1 card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI time=2026-10-13T15:24:24+08:00 branch=fix/G8L-169-executor-continuation base=origin/main
