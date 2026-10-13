@@ -1,3 +1,20 @@
+## 2026-10-14 00:32:08 +08:00 G8L-184 R8 BLOCKED
+
+Linear = G8L-184
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default；已核對 run/launch.ps1 命令列。
+工作 = PROMPT2：一般合併 origin/main、租用 owner 統一、常用動作 request／response／state 涵蓋、D gate、桌面／手機驗收與 Production 唯讀延遲。
+分支 = test/G8L-184-test-tooling-v1；既有 draft PR #54。
+已知產品 SHA = 2b76c0a01f92dea297260e671d5679669c2529f5
+推送結果／測試／驗收 = 產品 2b76c0a01f92dea297260e671d5679669c2529f5 已推送 SUCCESS，遠端已核對。PR53 main 已一般合併；lease owner=G8L-184。49 情境／980 source 樣本 PASS，31／484 入口／453 未涵蓋；13 類常用 gate PASS，完整 coverage=INCOMPLETE_COVERAGE。npm test 最後兩次 175 PASS，targeted lint／結構／active entrypoint PASS；registry 及報告 digest PASS。CR1／CR2 原 ID 重用、baseline 讀回與歸還 PASS，SQL0／GM0／廣播0／部署0／重啟0。D 1440×1000／390×844 正式 Browser NOT_RUN，Production 首頁／API p50/p95／動作延遲 NOT_MEASURED；CR1／CR2 有效 Web session=0，account=null，EXISTING_AUTHENTICATED_CR_SESSION_REQUIRED。READY／DONE=NO；DECISIONS.md 記錄認證技術安排與 Native／組隊提案；G8L-183 禁改路徑交集0。產品未推送0；全專案分支數未確認。
+範圍 = 既有 test-tooling 工具、測試、手冊；AGENTS 與 debug registry 依指定保留雙方內容。完整路徑見 run/PATHS.md。
+部署 = 未執行；重啟 = 0；第二 runtime = 0；本輪 GM／廣播 = 0。
+Production = 本輪先唯讀；若必要寫入，每筆先推日誌、再查 finalize（含轉蛋）／lease，進行中跳過；僅 CR1／CR2 test-only。
+下一步 = 中控依 FINAL.md 與 DECISIONS.md 接續未完成驗收。
+待決策 = 遊戲內容／Native group／allowlist／權限擴充留在 DECISIONS.md，不執行。
+Linear = Linear 由 Grok Bot 在推送後同文貼上；worker 未留言，同步尚未確認。
+本筆日誌 = 尚未提交；最終 SHA 與推送結果附於本原文及對話。
+
+
 ## 2026-10-14T00:16:03.0198628+08:00 | G8L-171 BLOCKED / STEP2 HIGH-RISK GATE | G8L-183 AFTER_LIVE PENDING
 
 Linear = G8L-171；依賴G8L-183；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13已核實。
