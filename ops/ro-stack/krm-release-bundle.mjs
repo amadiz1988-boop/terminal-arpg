@@ -1,6 +1,7 @@
 import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
 import {createBundleVerificationCache,freezeVerifiedBundle} from './krm-bundle-verification-cache.mjs';
+import {registerVerifiedScope,verifiedDigest} from './krm-verified-digest-cache.mjs';
 import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits,copySealPlan} from './krm-finite-archive.mjs';
 import {auctionWebSchema} from './krm-auction-web-schema.mjs';
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
@@ -409,6 +410,7 @@ const cachedBundleVerification=createBundleVerificationCache();
 export function verifyBundle(...args) {return timedSync('verifyBundle',()=>verifyBundleMeasured(...args));}
 function verifyBundleMeasured(file,sha256,root,testMode=false,binding,{forceFull=false}={}) {
   check(sameHash(hash(file),sha256),'KRM_BUNDLE_IDENTITY_CHANGED');
+  registerVerifiedScope(path.dirname(file),sha256,root);
   const scope=JSON.stringify([path.resolve(file),path.resolve(root),testMode]);
   const verify=()=>timedSync('verifyBundle.full',()=>verifyBundleUncached(file,sha256,root,testMode,binding));
   if(forceFull)return freezeVerifiedBundle(verify());
@@ -646,7 +648,7 @@ function verifyBundleUncached(file,sha256,root,testMode=false,binding) {
       sameHash(rollback.sha256,expected) && rollback.action==='RESTORE_PREIMAGE'),
       'KRM_CONFIG_ROLLBACK_UNBOUND');
   }
-  for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(hash(at(dir,r.source)),r.sha256),'KRM_STAGED_BYTES_CHANGED');
+  for(const r of [...b.native,...b.sql,...b.files,...(b.config||[])])check(sameHash(verifiedDigest(at(dir,r.source),{changed:true}).sha256,r.sha256),'KRM_STAGED_BYTES_CHANGED');
   return {bundle:b,bundleRoot:dir,manifest:m,baseline:state,...(binding?{binding,contract:KRM}:{}),...(webRecoveryTooling?{webRecoveryTooling}:{}),
     ...(acceptanceTooling?{acceptanceTooling}:{}),
     ...(s16RecoveryTooling?{s16RecoveryTooling}:{}),...(g108RecoveryTooling?{g108RecoveryTooling}:{})};

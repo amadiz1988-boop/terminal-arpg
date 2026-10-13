@@ -14,7 +14,7 @@ import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs'
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM} from '../krm-release-identity.mjs';
-import {realContinuationDiff,HP60_RELEASE_PIN} from '../krm-rehearsal.mjs';
+import {realContinuationDiff,HP60_RELEASE_PIN,CONTINUATION_SELF_CHECK_PIN} from '../krm-rehearsal.mjs';
 
 const h=x=>x.repeat(64),s=x=>x.repeat(40);
 const MAP='.local/ro-stack/rathena/map-server.exe';
@@ -201,8 +201,27 @@ test('the real-repo continuation diff classifies pin..HEAD and skips an absent p
   const x=realContinuationDiff(d,r.root,r.pinned);
   assert.equal(x.status,'NOT_TOOLING');assert.deepEqual(x.rejected,[{path:'app/game-shell.tsx',reason:'NOT_TOOLING'}]);
 });
-test('this checkout: HP60 pin..HEAD is a tooling-only continuation',t=>{
+test('this checkout: self-check pin..HEAD is a tooling-only continuation',t=>{
   const x=realContinuationDiff(release());
-  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+HP60_RELEASE_PIN.slice(0,8)+')');return;}
+  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+CONTINUATION_SELF_CHECK_PIN.slice(0,8)+')');return;}
   assert.equal(x.status,'TOOLING_ONLY',JSON.stringify(x.rejected));assert.ok(x.paths>0);
+});
+test('operator plans are tooling; .gitignore and look-alike paths are not',()=>{
+  const d=release();
+  assert.deepEqual(classifyToolingDiff(['ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json','ops/ro-stack/plans/x/y.json'],d),{tooling_only:true,rejected:[]});
+  for(const p of ['.gitignore','ops/ro-stack/plans','ops/ro-stack/plansx/a.json','ops/plans/a.json','ops/ro-stack/dashboard/plans/a.json'])
+    assert.deepEqual(classifyToolingDiff([p],d).rejected,[{path:p,reason:'NOT_TOOLING'}],p);
+});
+test('only the exact storage budget guard paths under scripts/ are tooling',()=>{
+  const d=release();
+  assert.deepEqual(classifyToolingDiff(['scripts/storage-budget-guard.mjs','scripts/test-storage-budget-guard.mjs'],d),{tooling_only:true,rejected:[]});
+  for(const p of ['scripts/storage-budget-guard.mjsx','scripts/x/storage-budget-guard.mjs','scripts/test-storage-budget-guard.mjs.bak',
+    'scripts/test-test-storage-budget-guard.mjs','scripts/prepare-native-candidate.mjs','scripts/build-native-candidate.py','.gitattributes','.gitignore'])
+    assert.deepEqual(classifyToolingDiff([p],d).rejected,[{path:p,reason:'NOT_TOOLING'}],p);
+});
+test('this checkout: the finalized HP60 pin cannot be continued past the .gitignore change',t=>{
+  const x=realContinuationDiff(release(),undefined,HP60_RELEASE_PIN);
+  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+HP60_RELEASE_PIN.slice(0,8)+')');return;}
+  assert.equal(x.status,'NOT_TOOLING');assert.deepEqual(x.rejected.filter(r=>r.path==='.gitignore'),[{path:'.gitignore',reason:'NOT_TOOLING'}]);
+  assert.equal(x.rejected.some(r=>r.path.startsWith('ops/ro-stack/plans/')),false);
 });
