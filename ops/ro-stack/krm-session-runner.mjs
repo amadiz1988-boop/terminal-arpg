@@ -229,7 +229,7 @@ export async function sessionRunnerWorker({descriptor,descriptorSha256}){
   let child,timer,exitCode=1,interrupted=false;
   try{
     const argv=d.task.action==='certification'?['--action','accelerator-certification','--delay-ms',String(d.task.delay_ms)]:d.task.argv;
-    child=spawn(d.node_path,[d.executor_path,...argv],{cwd:d.source_root,windowsHide:true,stdio:['ignore',out,err]});
+    child=spawn(d.node_path,[d.executor_path,...argv,'--full'],{cwd:d.source_root,windowsHide:true,stdio:['ignore',out,err]});
     const exited=new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>{if(signal)interrupted=true;resolve(code??1);});});
     timer=setTimeout(()=>{interrupted=true;child.kill();},Math.max(1000,(d.timeout_seconds-5)*1000));
     let childIdentity;try{childIdentity=processIdentity(child.pid);}catch{childIdentity={pid:child.pid,started_at:null,observation:'EXITED_BEFORE_IDENTITY_READ'};}

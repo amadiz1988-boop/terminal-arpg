@@ -9,6 +9,7 @@ import {loadRelease,validateToolingAuthority,AUTHORITY_REF,AUTHORITY_PATH,REPOSI
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
 import {toolingContinuationFacts,headPublished,classifyToolingDiff} from './krm-tooling-continuation.mjs';
 import {withHint} from './krm-error-hints.mjs';
+import {consumeVerboseFlag,emitReport} from './krm-cli-output.mjs';
 import {sealPlanSource} from './krm-seal-capacity.mjs';
 import {stateChecks,pinnedLimits} from './krm-preflight-state.mjs';
 
@@ -90,9 +91,10 @@ export async function preflightReport(options){
   return {schema_version:PREFLIGHT_SCHEMA,...r,read_only:true,production_touched:false,lease_acquired:false,network_used:'LS_REMOTE_ONLY'};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+  consumeVerboseFlag();
   const a=Object.fromEntries(process.argv.slice(2).flatMap((x,i,v)=>x.startsWith('--')?[[x.slice(2),v[i+1]]]:[]));
   preflightReport({releaseFile:a.release,releaseSha256:a['release-sha256'],bundleFile:a.bundle,bundleSha256:a['bundle-sha256'],root:a['production-root'],
     archiveLimitsFile:a['archive-limits'],archiveLimitsSha256:a['archive-limits-sha256']})
-    .then(r=>{console.log(JSON.stringify(r,null,2));process.exitCode=r.result==='PASS'?0:2;})
-    .catch(e=>{console.log(JSON.stringify({schema_version:PREFLIGHT_SCHEMA,result:'BLOCK',failures:[withHint({check:'entry',error_code:e.message})]}));process.exitCode=2;});
+    .then(r=>{emitReport('KRM_PREFLIGHT',r,{pretty:true});process.exitCode=r.result==='PASS'?0:2;})
+    .catch(e=>{emitReport('KRM_PREFLIGHT',{schema_version:PREFLIGHT_SCHEMA,result:'BLOCK',failures:[withHint({check:'entry',error_code:e.message})]});process.exitCode=2;});
 }

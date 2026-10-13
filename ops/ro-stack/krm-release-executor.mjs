@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {timedAsync,markPhase} from './krm-timing.mjs';
+import {consumeVerboseFlag,setVerboseOutput,emitReport} from './krm-cli-output.mjs';
 import {errorHint} from './krm-error-hints.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
@@ -1682,6 +1683,8 @@ async function main(validationProfile) {
     failureSha256:args['failure-sha256']});
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  // Gate actions are a machine protocol read by the PowerShell phases: always full JSON.
+  if(consumeVerboseFlag()||/^(payload|native)-gate$/.test(process.argv[process.argv.indexOf('--action')+1]??''))setVerboseOutput();
   const profile=profileValidation({phaseEvidence:process.argv.some((v,i,a)=>v==='--phase-evidence'&&a[i+1]==='true')});
-  profile.phase('entry',()=>timedAsync('executor.cli.'+((i=>i<0?'':process.argv[i+1])(process.argv.indexOf('--action'))||'entry'),()=>main(profile))).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.log(JSON.stringify({result:'STOP_RECOVER',error:e.message,...errorHint(e)}));process.exitCode=1;});
+  profile.phase('entry',()=>timedAsync('executor.cli.'+((i=>i<0?'':process.argv[i+1])(process.argv.indexOf('--action'))||'entry'),()=>main(profile))).then(r=>{emitReport('KRM_EXECUTOR',r);}).catch(e=>{emitReport('KRM_EXECUTOR',{result:'STOP_RECOVER',error:e.message,...errorHint(e)});process.exitCode=1;});
 }

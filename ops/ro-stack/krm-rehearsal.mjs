@@ -21,6 +21,7 @@ import {KRM_LEASE} from './krm-successor-contract.mjs';
 import {sealPlanSource,buildSealCapacityPlan} from './krm-seal-capacity.mjs';
 import {ISOLATED_AUTHORITY_SCHEMA,isolatedLiveAuthority} from './krm-isolated-authority.mjs';
 import {timedAsync} from './krm-timing.mjs';
+import {productionPath,productionRoot,consumeVerboseFlag,verboseOutput,emitReport,safeOutputDirectory} from './krm-cli-output.mjs';
 import {withHint} from './krm-error-hints.mjs';
 import {H,check,put,admitted,toolingRepo,commitAuthority,releaseForBundle,sealCopyMode,consoleMessages,classifyConsole,rawObservations,webOnly,CONSOLE_ORIGIN} from './krm-rehearsal-fixtures.mjs';
 
@@ -126,9 +127,8 @@ function stageTable(s){
     web_only:()=>webOnly(s.base),
   };
 }
-const productionPath=p=>path.resolve(p).toLowerCase().split(path.sep).includes('ghost-island-production');
 export async function runRehearsal({stages=REHEARSAL_STAGES,faults={},keep=false}={}){
-  check(!productionPath(process.cwd()),'REHEARSAL_PRODUCTION_CWD');
+  check(!productionRoot(process.cwd()),'REHEARSAL_PRODUCTION_CWD');
   const base=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'krm-rehearsal-')));
   check(!productionPath(base),'REHEARSAL_PRODUCTION_ROOT');
   const limits=approvedLimits(),s={base,sealLimits:limits,capacityLimits:limits},table=stageTable(s),status=new Map(),results=[],failures=[],started=performance.now();
@@ -155,10 +155,11 @@ export function stageTableText(r){
     (r.failures.find(f=>f.stage===x.stage)?.error_code??'')].join('\t'))].join('\n');
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  // Timing stays in a temp directory; ambient Git redirection is removed for this process.
   for(const k of Object.keys(process.env))if(/^GIT_/i.test(k))delete process.env[k];
-  process.env.KRM_TIMING_DIR||=path.join(os.tmpdir(),'krm-rehearsal-timings');
-  if(productionPath(process.cwd())||productionPath(process.env.KRM_TIMING_DIR)){
+  // Timing and the full report stay in a temp directory; ambient Git redirection is removed for this process.
+  consumeVerboseFlag();process.env.KRM_TIMING_DIR||=path.join(os.tmpdir(),'krm-rehearsal-timings');
+  if(productionRoot(process.cwd())||productionPath(process.env.KRM_TIMING_DIR)){
     console.log(JSON.stringify({result:'BLOCK',error_code:'REHEARSAL_PRODUCTION_CWD'}));process.exitCode=2;
-  }else runRehearsal().then(r=>{console.log(JSON.stringify(r,null,2));console.error(stageTableText(r));process.exitCode=r.result==='PASS'?0:2;});
+  }else runRehearsal().then(r=>{emitReport('KRM_REHEARSAL',r,{pretty:true,directory:safeOutputDirectory(process.env.KRM_OUTPUT_DIR,{fallback:path.join(os.tmpdir(),'krm-rehearsal-output')})});
+    if(verboseOutput())console.error(stageTableText(r));process.exitCode=r.result==='PASS'?0:2;});
 }
