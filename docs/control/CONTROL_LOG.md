@@ -1,3 +1,16 @@
+## 2026-10-14T05:45:57.132693+08:00 | G8L-171 | gb-gacha21 SOURCE_FIX START
+
+- 工作：npm ci 完成，acorn=8.18.0，tooling f1171f76 工作樹 git status --porcelain 為空，node_modules/acorn/package.json 已確認 ignored。model=gpt-6.1-sol effort=ultra Fast=OFF。
+- 分支與 SHA：fix/G8L-171-private-assets-policy 尚未建立，將自已 fetch 的 origin/main 建立本次專用 worktree。前階段 control-log 已正常推送 1b49c617dff5d0632ffade5483b119aad86d2df4，Linear 同文讀回 PASS。
+- 施工範圍：web-runtime-source-policy、直接相關完整發布清單／private-assets 來源解析與 bounded tests。固定紀錄 SHA256=1b0f4ce593924b12fd1c37d4c1efdf9a154e68861ce6cf4b6a60feaeaa38c46a，2145 files／26478018 bytes。先查 overlay 各層 pinned asset release，再 repo/LFS；不同內容不替代。
+- 推送：產品修正尚未執行、產品推送尚未執行；本筆日誌正常推送成功後同文同步 Linear 並讀回，再開始建立與修正。
+- 部署：未執行；Production 無操作；不操作 G8L-184／G8L-188；不合併。
+- 測試：dependency install PASS；正式素材查核與修正前／後回歸尚未執行。
+- 進行中分支盤點：2 條，origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+- 下一步：capacity preflight，建 fix 分支，查核正式素材，最小修正與失敗／通過證據，正常推送 PR。
+- 待決策：缺失或 SHA256 不符依 PROMPT.md 開 Linear 決策卡、記錄 BLOCKED 並停止。
+
+
 ## 2026-10-14T05:44:43.418976+08:00 | G8L-171 | RESUMED gb-gacha21
 
 - 工作：依 PROMPT.md 恢復 private-assets 發布清單修正。model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=default，已核對 gb-gacha21-run/launch.ps1。
