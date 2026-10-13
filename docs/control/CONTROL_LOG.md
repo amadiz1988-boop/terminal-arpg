@@ -1,3 +1,14 @@
+## 2026-10-14 07:12:36 +08:00 G8L-188 START（Claude Cli 管家）
+
+Linear = G8L-188
+執行 = model=claude-opus-5-5 effort=medium，標準速度（Claude Code CLI）。
+工作 = 修正 main 既有 9 項 lint：tests/local-ingest-exclusion.test.ts 112/113/126/133/144（no-explicit-any）、tests/ops/native-combat-log.test.ts 42/64/112/116（TS2345）；只改這兩個測試檔，用正確型別，不用 eslint-disable 或 as any，不改行為。
+分支 = fix/G8L-188-lint-baseline（既有本機分支，已核對等於 f1171f76cf504e5515007b735c8ffe0f9115826d、工作樹乾淨、遠端尚無此分支）；worktree C:/Users/Administrator/.codex/worktrees/g8l188-lint-baseline。
+推送 = 本筆日誌單獨提交推送 control-log；任務分支尚未推送。
+部署 = 無；不碰 ops/ro-stack 與正式機目錄。
+測試 = 尚未執行；預定 lint、typecheck 與兩個測試檔。
+下一步 = Claude CLI 修正、本機驗證、一般推送並開 PR（Refs G8L-188），等待 CI。
+待決策 = 無。日誌自身 SHA 與同步結果於對話回報。
 ## 2026-10-14T07:10:22+08:00 | G8L-188 | cursor-cli-lint-baseline START
 
 - 工作：修正 main f1171f76 既存 9 項 lint／型別錯誤，僅改 tests/local-ingest-exclusion.test.ts（112,113,126,133,144 no-explicit-any）與 tests/ops/native-combat-log.test.ts（42,64,112,116 TS2345），不改行為。執行者 Cursor Cli 管家；Cursor CLI model=grok-4.7-medium effort=medium（命令列明確指定 --model，禁 auto／預設／第三方）。
