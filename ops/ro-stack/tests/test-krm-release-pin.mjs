@@ -37,6 +37,8 @@ test('pin stays valid while main advances and fails closed once main no longer c
   const f=fixture(t);
   f.commit('later.txt','later');git(f.work,'push','-q','origin','HEAD:main');
   assert.equal(verifyReleasePin(f.source,authority(f)).pin,f.merge);
+  // HP60 Native: main moved past the pinned merge; the source gate accepts the ancestor pin.
+  assert.equal(verifyKrmSource(f.source,authority(f)),true);
   git(f.work,'checkout','-q','--orphan','rewritten');f.commit('other.txt','other');
   git(f.work,'push','-q','--force','origin','HEAD:main');
   assert.throws(()=>verifyReleasePin(f.source,authority(f)),/KRM_RELEASE_PIN_NOT_REACHABLE/);
