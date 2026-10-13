@@ -1,3 +1,16 @@
+## 2026-10-13T23:12:40.0484038+08:00 G8L-171 REGISTRY PASS / SOL REVIEW START
+
+Linear = G8L-171；分支名額阻擋 G8L-185。
+執行 = model=gpt-6.1-sol effort=ultra Fast=OFF；本輪session已核對；獨立審查命令 codex exec -m gpt-6.1-sol -c model_reasoning_effort=ultra -s read-only，service_tier不設priority，隱藏視窗。
+分支 = fix/G8L-171-registry；本機提交 d21b5a637b8b99835b1049da5ca5e7f03fe2f97a；父/main c4489058fb754c9159b0d80e0b70b06bc7ac769c；產品推送尚未執行（max5）。
+進行中分支數 = 5；未合併origin/main的origin G8L編號任務分支，沿用本輪fetch盤點；審查不新增分支或worktree。
+修正 = 一檔registry，2筆repoint至repo-relative scripts、8筆移除、3筆gap重新OPEN；其餘條目逐字保留。card diagnostic既有pin前置未驗證，READY改PARTIAL；歷史證據留Git。差異18增163刪。
+測試 = 原mandatory checker validateRegistry指定本次root完整path/tracked檢查，before FAIL10、after PASS0；41 tools/25 gaps；structure PASS；git diff --check PASS。證據 gb-gacha3-run/registry-check-result.json、registry-repair-audit.json。
+部署 = 未執行；main未FREEZE；Production/DB/runtime寫入=0；candidate重建與full rehearsal等待STEP1合併。
+下一步 = 獨立Sol唯讀review此exact提交與原10筆缺失；完成後保存verdict、每條finding處置及report gate。CLEAN亦不越過max5產品推送限制。
+待決策 = G8L-185分支名額；G8L-171維持In Progress；G8L-183後續PR需LIVE。
+CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入时尚未執行，完成後在STATUS與對話回報。
+
 ## 2026-10-13 23:11:32 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
