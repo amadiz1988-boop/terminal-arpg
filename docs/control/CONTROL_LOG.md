@@ -1,3 +1,14 @@
+## 2026-10-14T05:17:15.917891+08:00 | G8L-171 formal_preflight START
+
+工作 = 以 clean tooling2、clean2 Web source 與 heads deploy pin 重跑正式來源、exact clean、remote ref、main ancestry、完整 release derivation 前檢；只讀 Production 基線與來源，輸出本轮證據。所有檢查 PASS 前 incoming payload writes 維持 0。
+model=gpt-6.1-sol effort=ultra；自身 session=01a1371b-cc73-7131-b2f6-a388f65c88db；FAST OFF 命令覆寫及 session 欄位缺口見 FAST_OFF_EVIDENCE.txt。
+分支／SHA／推送 = tooling detached f1171f76cf504e5515007b735c8ffe0f9115826d；Web detached 6b18929200250339f9e32c60787006377b5fc0cb；ref=refs/heads/pin/gacha-web-6b189292。RESUMED c417f2de4de0ec19d5bbf6a5e422481cd278592f、UTF-8 補正 9538e32e4fa2801f51fb30f4f018f84e7c7b2063 正常 push 與 Linear 同文獨立讀回 PASS。本筆日誌自身提交、推送與 Linear 尚未執行。
+進行中任務分支數 = 2；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1；deploy pin 排除上限，全專案 active owner 未確認。
+測試 = 正式前檢待執行；rehearsal／專用 live tooling／TEST_PLAYER Browser NOT_RUN；體驗量測 NOT_MEASURED。
+部署 = NOT_RUN；Production mutation=0；incoming payload writes=0；候選、lease、freeze、DB、Native、restart 尚未執行。
+下一步 = 本筆正常推送、同文 Linear 並讀回後執行前檢；任何非缺檔 blocker 依任務記錄 BLOCKED 並退出。
+
+
 ## 2026-10-14T05:15:50.755235+08:00 | G8L-171 RESUMED gb-gacha20 START UTF-8 補正
 
 工作 = 依 gb-gacha20-run/PROMPT.md 連續執行 formal preflight、baseline source resolution、source-only candidate、完整 rehearsal/debug、main freeze、Production Web 部署、專用測試工具、TEST_PLAYER Browser 驗收與 finalize。抽獎與兌換維持 LOCKED；incoming 檔案變更前須 formal preflight 全 PASS。
