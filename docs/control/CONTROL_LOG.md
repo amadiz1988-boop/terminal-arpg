@@ -1,3 +1,16 @@
+## 2026-10-14T00:07:19.1728125+08:00 | G8L-171 MERGE DONE / BRANCH DELETE START | PR55
+
+Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=null；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13。
+分支 = fix/G8L-171-prepare-inherited；head=e467fb91627985b20a024a1ef1729f26d2c0ea9b，已推送且已完整合併。
+合併 = PR55正常merge成功，main=f4149d772a3c41905672fd91d2211ee13a79eaf8；git fetch已核對，工作樹移至detached exact main，既有untracked保留。
+MERGE START = CONTROL_LOG 98bb68c20b17849d9329e4e016dcd70dca83ff00 push PASS；Linear 645d20f2-255b-4a31-962e-43c319eb9e0f 原文readback PASS；合併前唯讀finalize gate刷新PASS。
+進行中分支數 = 2，未合併origin/main的<type>/G8L-<id>-<slug>，含指定perf舊分支，上限5。
+刪除前紀錄 = 只刪本機與遠端 fix/G8L-171-prepare-inherited，SHA=e467fb91627985b20a024a1ef1729f26d2c0ea9b；merge-base --is-ancestor origin/main PASS。日誌push與Linear同文readback成功後執行；其他分支與worktree保留。
+審查／測試 = 既有Opus CLEAN與CI run38425678175 success沿用；7項非阻擋finding依START記錄NO_FIX後續。
+部署 = 尚未執行；Production writes0、DB writes0、restart0；main未FREEZE，live驗收NOT_RUN；gacha LOCKED為指定要求，尚未現場驗證。
+下一步 = 指定分支刪除後，從exact new main執行現行baseline非Production prepare，production_touched:false；MISMATCH或SOURCE_REQUIRED即BLOCKED並保存exact rows。
+待決策 = 無。日誌自身push/Linear寫入時尚未執行，完成後記錄STATUS。
+
 ## 2026-10-14T00:06:04.6610478+08:00 | G8L-171 START / MERGE START | PR55
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=null；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13，turn_context與launch.ps1已核實。
