@@ -1,3 +1,77 @@
+## 2026-10-13 16:39:49 +08:00 | SCOPE | G8L-179 gb-179a
+
+## gb-179a SCOPE (G8L-179 deploy tool usability)
+TIME=2026-10-13T16:39+08:00 Asia/Taipei
+MODEL=model=claude-opus-5-5-medium via Cursor CLI; effort=medium; speed=normal
+BRANCH=feat/G8L-179-deploy-tool from origin/main fcfa60c1 (single PR to main, not merged)
+PRODUCTION=no reads/writes; all work is source + temp-dir fixtures.
+
+PART A  Tooling-only executor continuation (acceptance 3; folds V2_EXECUTOR_EXACT_SHA_MISMATCH)
+  New module ops/ro-stack/krm-tooling-continuation.mjs: generic gate used when no release-specific
+  continuation exists. Allows HEAD != pinned executor_exact_sha only if: pinned is an ancestor of HEAD,
+  HEAD == remote tooling ref, clean tree, every changed path is under the tooling allowlist, and no changed
+  path is release content (release changes/inventory paths, krm-release-identity.mjs, authority file,
+  payload roots). Anything else keeps EXECUTOR_EXACT_SHA_MISMATCH (fail closed). The new identity
+  (head, fingerprint, changed paths, diff sha256) is bound into the receipts.
+  Files: krm-tooling-continuation.mjs (new), krm-v2-authority.mjs (small hook in validateToolingAuthority +
+  facts in canonicalLiveAuthority), tests/test-krm-tooling-continuation.mjs (new).
+  Risk: high (authority gate). Mitigation: allowlist + denylist, ancestor proof, diff hash, tests for every reject.
+  ETA 17:40.
+  PR #41 / wip/G8L-169-d1b: superseded for the generic case (HP60-specific record not needed); not merged here.
+
+PART B  Finalize stuck-receipt and abort readback (gb-rd1 findings 1 and 2)
+  Finalize verifies the receipt object (incl. verifier provenance under continuation identity) BEFORE
+  writeNew(final-receipt.json), so a failed verify leaves no half-terminal file and abort stays possible.
+  Provenance check accepts the bound tooling continuation identity. Abort receipt continuation field is
+  verified on readback in krm-abort-lineage.mjs.
+  Files: krm-release-executor.mjs (finalize block), krm-v2-authority.mjs (provenance), krm-abort-lineage.mjs,
+  tests/test-krm-finalize-verify-first.mjs (new).
+  Risk: high (terminal CAS). ETA 18:20.
+
+PART C  Collect-all preflight with cause + fix hint (acceptance 1, 2)
+  New ops/ro-stack/krm-error-hints.mjs (code -> cause, fix) and krm-preflight-report.mjs: runs every
+  precheck in collect mode and prints all problems at once (deploy-plan already collects; executor gates
+  fail at first). Wired into v2-deploy-plan output and a new read-only v2-preflight action.
+  Files: krm-error-hints.mjs, krm-preflight-report.mjs (new), krm-deploy-plan.mjs (attach hints),
+  krm-release-executor.mjs (action dispatch, minimal), tests/test-krm-preflight-report.mjs (new).
+  Risk: low (read-only). ETA 18:40.
+
+PART D  Per-stage timing (acceptance 4)
+  Every KRM stage (precheck/admit/seal/apply/health/acceptance/finalize/abort/web-only) wrapped by
+  krm-timing; stage table in the process timing report and in rehearsal output.
+  Files: krm-release-executor.mjs (wrapper at dispatch, not per stage body), krm-timing.mjs (stage summary),
+  tests/test-krm-timing.mjs (extend). Risk: low. ETA 18:50.
+
+PART E  Non-production rehearsal mode (acceptance 5)
+  New ops/ro-stack/krm-rehearsal.mjs + CLI: builds temp fixture roots and runs pin, bind, seal, authority,
+  precheck, admit, apply, health, continuation, acceptance, browser (fixture evidence), finalize, lease
+  release, drift close and Web WEB_ONLY input/admission in ONE pass; never stops at first failure; reports
+  every stage with status, error, hint and duration. Refuses any root that is not under os.tmpdir().
+  Files: krm-rehearsal.mjs (new), tests/test-krm-rehearsal.mjs (new). Risk: medium (fixture breadth).
+  ETA 19:40.
+
+PART F  Server-manager deploy-monitor read paths (acceptance 6)
+  ops/ro-stack/dashboard/deployment-status-read-model.mjs expects tx-root manifest.json and web
+  complete_manifest only, so Native/KRM v2 transactions (bundle/manifest.json, krm-deployment-receipt-v1
+  with bundle ref) show UNKNOWN/needs repair. Read the current package paths (same rules as
+  krm-live-state-collector), keep fail-closed hash binding.
+  Files: dashboard/deployment-status-read-model.mjs, tests/test-krm-deployment-monitor-paths.mjs (new).
+  Risk: low (read-only). ETA 18:05.
+
+PART G  Check inventory: keep / downgrade / remove (acceptance "keep only protective checks")
+  MAIN_EXACT_PIN race in krm-hp60-producer.mjs / krm-hp60-authority-publication.mjs -> accept pinned sha
+  as ancestor of remote main (tooling-only advance) instead of equality; copy_plan vs archive_plan already
+  both accepted on main (verify, no change unless a reader still assumes archive_plan); console-gate
+  Cloudflare already merged in PR #39 (no change). Full list with reasons in PR body and DONE file.
+  Files: krm-hp60-producer.mjs, krm-hp60-authority-publication.mjs, related tests. Risk: medium. ETA 19:00.
+
+PARALLELISM
+  Independent: F, C, D (read-only / additive). A then B (B depends on A identity). G after A. E last
+  (exercises A-D). A+B touch krm-v2-authority.mjs and krm-release-executor.mjs: must be sequential.
+
+FINAL: tests node --test ops/ro-stack/tests/test-krm*.mjs + node scripts/check-structure-budget.mjs,
+  one PR 'G8L-179: ...' ETA 20:00. CONTROL_LOG on control-log via plumbing (no new worktree).
+
 ## 2026-10-13 16:36:13 +08:00 | START | G8L-179 gb-179a deploy-tool overhaul (scope + build)
 
 START gb-179a card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:36:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool base=origin/main fcfa60c1 basis=user decision 16:33-16:35 (today only G8L-179, no plan approval needed)
