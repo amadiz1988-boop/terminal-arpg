@@ -1,3 +1,8 @@
+## 2026-10-13 17:17:13 +08:00 | START | G8L-179 gb-179ci GitHub Actions CI (parallel to gb-179b)
+
+START gb-179ci card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:17:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-ci branch=feat/G8L-179-ci base=285876a1 scope=.github/workflows/ci.yml on ubuntu-latest (free minutes; KRM node tests, structure budget, player-scenario-runner --dry-run). No paid features, no self-hosted runner. It will be merged into feat/G8L-179-deploy-tool after gb-179b.
+Queued after gb-179b: gb-179c, short default summary output for the deploy tool (status, first failure, log path).
+
 ## 2026-10-13 17:12:35 +08:00 | CORRECTION + START | G8L-179 gb-179b relaunch on Claude Code CLI
 
 The Cursor CLI launch at 17:11:41 exited at once: 'You've hit your usage limit for Opus' (Cursor monthly cycle resets 2026-11-13). No work was done. Per the rule (Cursor first, Claude Code only after Cursor quota runs out), relaunching on Claude Code CLI.
