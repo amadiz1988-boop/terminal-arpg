@@ -1,3 +1,17 @@
+## 2026-10-13 22:53:33 +08:00 | CHECKER EVIDENCE CORRECTION / BLOCKED | G8L-171
+
+Linear：G8L-171；此為新增當下更正，不改寫既有紀錄。
+分支：fix/G8L-171-candidate-source-only已推送58661e16553d1a3f6d1a33ea181ac3cb672f8fcd、PR #52合併c4489058fb754c9159b0d80e0b70b06bc7ac769c；origin/control-log前筆29ed63f26fe6104dc00a06ce7a971f9439f41da8已推送，Linear2827a4f3-82eb-46b9-96ad-bab70c8ec8c0同文核對一致。
+進行中分支數=5；未合併origin/main且origin ref名稱含G8L編號，大小寫不敏感。
+更正：前筆CLI JSON為stderr輸出，PowerShell只接stdout造成『報告本身=』空白。原CLI實際report=PASS、registry=FAIL（舊checkout registry缺8路徑）。
+本次證據：唯讀重用現有checker的validateRegistry/checkReport/parseReport/reportDigest exports，指定本次gb-gacha2現行registry與root，完整path/tracked驗證，無刪除或過濾登記項目。
+現行結果：registry=FAIL，10個缺失工具路徑；report=PASS、reportErrors=[]；overall=FAIL。完整名單見gb-gacha2-run/debug-tool-check-current.json。現行結果取代舊registry診斷。
+缺失項目：hunt-recovery-scoped-build-v1、g138-existing-build-import-v1、g8l96-web-runtime-support-path、g108-current-baseline-closure-v1、g108-inherited-retirement-v1、g126-web-source-policy、g122-private-add-consumer、card-synthesis-contract-source-v1、card-synthesis-native-source-guard-v1、g126-log-realapp-browser。
+不變成果：source-only修正已合併；Astra CLEAN/CI GREEN/KRM459PASS；7541候選檔hash讀回PASS；完整非正式rehearsal19/19PASS；Production/DB/部署/重啟0，main不凍結。
+處置：RETURN_TO_USER；修registry會碰G8L-184受保護路徑，停止範圍外修復。READY/DONE=NO，最終STATUS=BLOCKED。任務分支與既有worktree保留；產品無未推送內容，run證據與既有hooks/pycache留本機。
+下一步：registry owner處理失效引用與canonical checker缺失，再執行mandatory報告gate；既有有效candidate/rehearsal證據保留，不重做已綠工作。正式部署未授權。
+日誌自身SHA/推送/Linear同步：本條寫入時尚未執行，完成後於STATUS/對話回報。
+
 ## 2026-10-13 22:51:45 +08:00 | CANDIDATE / REHEARSAL PASS; DELIVERY BLOCKED | G8L-171
 
 Linear：G8L-171；model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立gpt-6-astra effort=medium CLEAN。
