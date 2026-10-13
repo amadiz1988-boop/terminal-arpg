@@ -212,6 +212,13 @@ test('operator plans are tooling; .gitignore and look-alike paths are not',()=>{
   for(const p of ['.gitignore','ops/ro-stack/plans','ops/ro-stack/plansx/a.json','ops/plans/a.json','ops/ro-stack/dashboard/plans/a.json'])
     assert.deepEqual(classifyToolingDiff([p],d).rejected,[{path:p,reason:'NOT_TOOLING'}],p);
 });
+test('only the exact storage budget guard paths under scripts/ are tooling',()=>{
+  const d=release();
+  assert.deepEqual(classifyToolingDiff(['scripts/storage-budget-guard.mjs','scripts/test-storage-budget-guard.mjs'],d),{tooling_only:true,rejected:[]});
+  for(const p of ['scripts/storage-budget-guard.mjsx','scripts/x/storage-budget-guard.mjs','scripts/test-storage-budget-guard.mjs.bak',
+    'scripts/test-test-storage-budget-guard.mjs','scripts/prepare-native-candidate.mjs','scripts/build-native-candidate.py','.gitattributes','.gitignore'])
+    assert.deepEqual(classifyToolingDiff([p],d).rejected,[{path:p,reason:'NOT_TOOLING'}],p);
+});
 test('this checkout: the finalized HP60 pin cannot be continued past the .gitignore change',t=>{
   const x=realContinuationDiff(release(),undefined,HP60_RELEASE_PIN);
   if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+HP60_RELEASE_PIN.slice(0,8)+')');return;}

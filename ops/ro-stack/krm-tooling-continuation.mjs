@@ -11,13 +11,16 @@ export const TOOLING_CONTINUATION_SCHEMA='krm-tooling-only-continuation-v1';
 // record uses the list it was admitted with. Narrowing or reinterpreting a list
 // needs a new schema; an added path class keeps every admitted record valid.
 // ops/ro-stack/plans/ holds operator plans (capacity, browser scenarios) read by
-// tooling, never deployed bytes. .gitignore is not tooling: it decides which
-// untracked files the clean-source check can see.
+// tooling, never deployed bytes. scripts/storage-budget-guard.mjs and its test
+// are the read-only capacity guard (the seal path pins its hash separately in
+// krm-seal-capacity.mjs); the rest of scripts/ builds or admits releases.
+// .gitignore and .gitattributes are not tooling: one decides which untracked
+// files the clean-source check can see, the other changes checkout bytes.
 const TOOLING_PATHS_V1=Object.freeze([
   /^ops\/ro-stack\/krm-[a-z0-9-]+\.mjs$/,/^ops\/ro-stack\/tests\//,/^ops\/ro-stack\/server-manager\//,
   /^ops\/ro-stack\/deployment-wrappers\//,/^ops\/ro-stack\/dashboard\/deployment-status-read-model\.mjs$/,
   /^ops\/ro-stack\/(deploy-dashboard-manifest|krm-dashboard-phase|governance-json|job-breakaway-launch|dashboard-caller-job|krm-session-runner|native-runtime-adapter|procdump-process-identity|runtime-procdump-sidecar\.lib|runtime-incident\.lib)\.ps1$/,
-  /^ops\/ro-stack\/plans\//,/^docs\//,/^\.agents\//,/^\.githooks\//,/^\.github\/workflows\//,/^AGENTS\.md$/]);
+  /^ops\/ro-stack\/plans\//,/^scripts\/(test-)?storage-budget-guard\.mjs$/,/^docs\//,/^\.agents\//,/^\.githooks\//,/^\.github\/workflows\//,/^AGENTS\.md$/]);
 export const TOOLING_PATHS_BY_SCHEMA=Object.freeze({[TOOLING_CONTINUATION_SCHEMA]:TOOLING_PATHS_V1});
 // Release identity, admission policy and dependency pins are release content.
 export const RELEASE_CONTENT_PATHS=Object.freeze(['ops/ro-stack/krm-release-identity.mjs','package-lock.json','package.json',
