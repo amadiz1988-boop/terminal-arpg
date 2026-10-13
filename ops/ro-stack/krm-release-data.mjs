@@ -204,7 +204,7 @@ export function preflightRelease({release,authority,snapshot,candidateRoot,execu
 // Include the static module graph, PowerShell payload helpers and policy inputs.
 // Release data is not part of this graph. No generated time or Git worktree path.
 export function fixedExecutorIdentity(root){
-  const pending=['ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
+  const pending=['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
     'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/deploy-dashboard-manifest.ps1',
     'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
     'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-caller-job.ps1','ops/ro-stack/dashboard-service.ps1',

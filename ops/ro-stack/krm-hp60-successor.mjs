@@ -1,4 +1,5 @@
 // Exact HP60 forward scope. Authority still pins SHA, fingerprint and digest.
+import {assertMainWebForward,isMainWebForward,webMainToolingAuthority} from './krm-web-main-pin.mjs';
 export const LEGACY_TOOLING_REF='refs/heads/codex/canonical-deployment-tooling-v2';
 export const MAIN_TOOLING_REF='refs/heads/main';
 export const HP60_SUCCESSOR=Object.freeze({
@@ -28,12 +29,12 @@ export function assertHp60Release(d){
   need(d.cutover?.mutation_scope?.length===1&&d.cutover.mutation_scope[0]==='NATIVE','MUTATION_SCOPE');
 }
 export function toolingRefForRelease(d){
-  assertHp60Release(d);
-  return isHp60Successor(d)?MAIN_TOOLING_REF:LEGACY_TOOLING_REF;
+  assertHp60Release(d);assertMainWebForward(d);
+  return isHp60Successor(d)||isMainWebForward(d)?MAIN_TOOLING_REF:LEGACY_TOOLING_REF;
 }
 // Named pins retain the legacy authority for all historical transactions.
 export function hp60ToolingAuthority(d,authority){
-  if(!isHp60Successor(d))return authority;
+  if(!isHp60Successor(d))return webMainToolingAuthority(d,authority);
   assertHp60Release(d);
   const pin=authority?.release_admissions?.[p.transaction]?.tooling_pin;
   if(pin===undefined)return authority; // Existing globally pinned main contract.

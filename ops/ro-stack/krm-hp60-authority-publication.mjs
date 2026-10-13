@@ -15,31 +15,31 @@ const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_PUBLICATION_'+code);};
 const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(v);
 const json=v=>JSON.stringify(v,null,2)+'\n';
 const reference=file=>({path:file,sha256:hash(file)});
-function git(root,args,{env={},input}={}){
+export function git(root,args,{env={},input}={}){
   const r=spawnSync('git',['-C',root,...args],{env:{...process.env,...env},input,windowsHide:true,timeout:30000,maxBuffer:16*2**20});
   need(r.status===0,'GIT_FAILED:'+args[0]+':'+(r.stderr||'').toString().slice(0,800));
   return r.stdout;
 }
 const gitText=(root,args,opts)=>git(root,args,opts).toString('utf8').trim();
-function remote(root,ref){
+export function remote(root,ref){
   const rows=gitText(root,['ls-remote','--exit-code','origin',ref]).split(/\r?\n/);
   need(rows.length===1&&rows[0].split(/\s+/)[1]===ref,'REF_AMBIGUOUS');
   const sha=rows[0].split(/\s+/)[0];need(hex(sha,40),'REF_SHA');return sha;
 }
-function outputDirectory(dir){
+export function outputDirectory(dir){
   need(path.isAbsolute(dir||'')&&fs.existsSync(dir)&&fs.statSync(dir).isDirectory()&&
     fs.realpathSync.native(dir).toLowerCase()===path.resolve(dir).toLowerCase()&&
     !path.resolve(dir).toLowerCase().split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION_OUTPUT');
   return path.resolve(dir);
 }
-function put(dir,name,value){
+export function put(dir,name,value){
   const file=path.join(dir,name);fs.writeFileSync(file,json(value),{flag:'wx'});return reference(file);
 }
 export function assertMainPublicationFacts(facts,sha){
   need(hex(sha,40)&&facts.repository===REPOSITORY&&facts.clean===true&&
     facts.head===sha&&facts.remote_tooling_sha===sha&&hex(facts.fingerprint,64),'MAIN_EXACT_PIN');
 }
-function liveInputs(args){
+export function liveInputs(args){
   // Reject ambient Git redirection; our private index is confined to one call.
   for(const key of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES'])
     need(!process.env[key],'GIT_ENV:'+key);
@@ -114,7 +114,7 @@ function sealedInputs(args){
   return {release,bundle:reference(file),root};
 }
 // Same isolated-index commit-tree mechanism as the existing named publisher.
-export function createAuthorityCommit({root,parent,proposal,output}){
+export function createAuthorityCommit({root,parent,proposal,output,messageText='G8L-166: 登記 HP60 successor 的 main exact pin 與真實 digest'}){
   need(hex(parent,40),'PARENT_SHA');const dir=outputDirectory(output),index=path.join(dir,'authority.index');
   need(!fs.existsSync(index),'INDEX_EXISTS');
   const env={GIT_INDEX_FILE:index},body=Buffer.from(json(proposal));
@@ -122,7 +122,7 @@ export function createAuthorityCommit({root,parent,proposal,output}){
   const blob=gitText(root,['hash-object','-w','--stdin'],{input:body});
   git(root,['update-index','--add','--cacheinfo','100644',blob,AUTHORITY_PATH],{env});
   const tree=gitText(root,['write-tree'],{env}),message=path.join(dir,'authority-commit.txt');
-  fs.writeFileSync(message,'G8L-166: 登記 HP60 successor 的 main exact pin 與真實 digest\n',{flag:'wx'});
+  fs.writeFileSync(message,messageText+'\n',{flag:'wx'});
   const child=gitText(root,['-c','i18n.commitEncoding=utf-8','commit-tree',tree,'-p',parent,'-F',message]);
   assertAuthorityCommit({root,parent,child,proposal});return child;
 }

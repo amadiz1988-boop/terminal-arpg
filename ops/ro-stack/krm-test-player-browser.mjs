@@ -1,0 +1,187 @@
+// Explicit live TEST_PLAYER runner. Uses native CDP and the existing read-only DB provider.
+// No dependency installation, Production filesystem writes, receipt edits, or manufactured PASS.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {fixedDbRead,PRODUCTION_ROOT} from './dev-console/providers.mjs';
+import {bytesHash,same} from './krm-release-data.mjs';
+import {readAppliedPlayerIdentity} from './krm-player-live-binding.mjs';
+import {PLAYER_VIEWPORTS,need,readPinnedJson,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence} from './krm-player-browser-evidence.mjs';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+export const BROWSER_PERFORMANCE_PROBE=`(()=>{let frames=0,start=performance.now();const s={longTasks:0,tasks:[],fps:[]};
+  window.__krmBrowserMeasure=s;new PerformanceObserver(list=>{for(const t of list.getEntries()){
+    s.longTasks++;if(s.tasks.length<2000)s.tasks.push({start:t.startTime,duration:t.duration});}}).observe({type:'longtask',buffered:true});
+  function tick(t){frames++;if(t-start>=1000){s.fps.push(frames*1000/(t-start));frames=0;start=t;}requestAnimationFrame(tick);}requestAnimationFrame(tick);})();`;
+export function parsePlayerBrowserArgs(argv){
+  const a={},allowed=['origin','production-root','identity','identity-sha256','scenario','scenario-sha256','char-id','output','chrome','sample-ms','execute'];
+  for(let i=0;i<argv.length;i+=2){const k=argv[i]?.slice(2);need(argv[i]?.startsWith('--')&&allowed.includes(k)&&
+    typeof argv[i+1]==='string'&&!(k in a),'ARGUMENT');a[k]=argv[i+1];}
+  need(a.execute==='true','EXPLICIT_LIVE_EXECUTION');
+  const u=new URL(a.origin);need(!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'&&
+    (u.protocol==='https:'||u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)),'PLAYER_ORIGIN');
+  a.origin=u.origin;a.charId=Number(a['char-id']);need(Number.isSafeInteger(a.charId)&&a.charId>0,'CHAR_ID');
+  a.sampleMs=Number(a['sample-ms']??10000);need(Number.isInteger(a.sampleMs)&&a.sampleMs>=5000&&a.sampleMs<=60000,'SAMPLE_BOUND');return a;
+}
+function outputRoot(dir){
+  need(path.isAbsolute(dir||'')&&!path.resolve(dir).toLowerCase().split(path.sep).includes('ghost-island-production'),'NON_PRODUCTION_OUTPUT');
+  need(fs.existsSync(dir)&&fs.lstatSync(dir).isDirectory()&&fs.realpathSync.native(dir).toLowerCase()===path.resolve(dir).toLowerCase()&&
+    fs.readdirSync(dir).length===0,'FRESH_OUTPUT');return path.resolve(dir);
+}
+function put(root,name,value){const file=path.join(root,name);fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx'});
+  return {path:file,sha256:bytesHash(fs.readFileSync(file))};}
+export async function connectCdp(url,onEvent=()=>{}){
+  const socket=new WebSocket(url),pending=new Map();let id=0;
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('CDP_CONNECT_TIMEOUT')),10000);
+    socket.onopen=()=>{clearTimeout(timer);resolve();};socket.onerror=()=>{clearTimeout(timer);reject(Error('CDP_CONNECT_FAILED'));};});
+  socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);if(p){clearTimeout(p.timer);pending.delete(m.id);
+    m.error?p.reject(Error('CDP_'+m.error.message)):p.resolve(m.result);}}else onEvent(m);};
+  socket.onclose=()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP_CLOSED'));}pending.clear();};
+  const call=(method,params={})=>new Promise((resolve,reject)=>{const key=++id,timer=setTimeout(()=>{pending.delete(key);reject(Error('CDP_TIMEOUT:'+method));},15000);
+    pending.set(key,{resolve,reject,timer});socket.send(JSON.stringify({id:key,method,params}));});
+  const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+    need(!r.exceptionDetails,'PAGE_EVALUATION_FAILED');return r.result.value;};
+  return {call,evaluate,close:()=>socket.close()};
+}
+export async function launchChrome(executable,onEvent){
+  need(fs.existsSync(executable),'CHROME_REQUIRED');const profile=fs.mkdtempSync(path.join(os.tmpdir(),'krm-player-browser-'));
+  const child=spawn(executable,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
+    '--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{windowsHide:true,stdio:'ignore'});
+  let cdp,port=null;const exited=new Promise(resolve=>{child.once('exit',resolve);child.once('error',resolve);});
+  const cleanup=async()=>{
+    cdp?.close();if(child.exitCode===null)child.kill();await Promise.race([exited,sleep(4000)]);
+    const browser=child.exitCode!==null||child.signalCode!==null;let listener=false;
+    try{if(port)await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});else listener=browser;}catch{listener=true;}
+    let profileRemoved=false,cleanupError=null;
+    // Chrome descendants can release Windows file handles after the parent exits.
+    for(let i=0;i<40;i++){try{fs.rmSync(profile,{recursive:true,force:true});profileRemoved=true;break;}
+      catch(e){cleanupError=e.code??e.message;await sleep(100);}}
+    return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
+  };
+  try{
+    for(let i=0;i<100;i++){if(fs.existsSync(path.join(profile,'DevToolsActivePort'))){port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}
+      need(child.exitCode===null,'CHROME_EXITED');await sleep(100);}
+    need(Number.isInteger(port)&&port>0,'CHROME_DEBUG_TIMEOUT');
+    const target=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
+    cdp=await connectCdp(target.webSocketDebuggerUrl,onEvent);return {cdp,cleanup};
+  }catch(e){e.cleanup=await cleanup();throw e;}
+}
+export async function observeStep(cdp,s,identity){
+  if(s.observe==='manifest')return identity?.manifest_sha256??null;
+  if(s.observe==='asset')return cdp.evaluate(`new Promise(resolve=>{const i=new Image(),timer=setTimeout(()=>resolve(false),10000);
+    i.onload=()=>{clearTimeout(timer);resolve(i.naturalWidth>0&&i.naturalHeight>0);};i.onerror=()=>{clearTimeout(timer);resolve(false);};i.src=${JSON.stringify(s.path)};})`);
+  if(s.observe==='api')return cdp.evaluate(`(async()=>{const r=await fetch(${JSON.stringify(s.path)},{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error('API_HTTP_'+r.status);let v=await r.json();for(const k of ${JSON.stringify(s.field.split('.'))})v=v?.[k];return v??null;})()`);
+  return cdp.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(s.selector)});if(!e)return null;
+    const r=e.getBoundingClientRect(),visible=r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';
+    switch(${JSON.stringify(s.observe)}){case 'visible':return visible;case 'disabled':return visible?e.disabled??null:null;case 'text':return e.textContent.trim();case 'value':return e.value??null;
+    case 'bounds':return visible&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;
+    case 'image':return e instanceof HTMLImageElement&&e.complete&&e.naturalWidth>0?new URL(e.currentSrc).pathname:null;}return null;})()`);
+}
+async function waitFor(cdp,expression,deadline){
+  while(Date.now()<deadline){if(await cdp.evaluate(expression))return;await sleep(150);}throw Error('KRM_PLAYER_BROWSER_UI_TIMEOUT');
+}
+async function click(cdp,selector){
+  const p=await cdp.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)return null;
+    e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return r.width&&r.height?{x:r.x+r.width/2,y:r.y+r.height/2}:null;})()`);
+  need(p,'CLICK_UNAVAILABLE');await cdp.call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
+  await cdp.call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
+}
+async function fill(cdp,selector,value){
+  await cdp.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('FIELD_MISSING');
+    e.focus();e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+}
+export async function runPlayerBrowser(a){
+  const started=Date.now(),deadline=started+480000,output=outputRoot(a.output),views={},errors=[],shots=[],consoleEvents=[],results=[];
+  const identity=readPinnedJson(a.identity,a['identity-sha256']),scenario=assertScenario(readPinnedJson(a.scenario,a['scenario-sha256']));
+  need(typeof identity.transaction_id==='string'&&typeof identity.lease_id==='string'&&['web_sha','native_sha','asset_sha'].every(k=>
+    /^[a-f0-9]{40}$/.test(identity.release?.[k]||'')),'TRANSACTION_IDENTITY');
+  const liveIdentity=()=>readAppliedPlayerIdentity(a['production-root']??PRODUCTION_ROOT,identity.transaction_id,identity.lease_id,identity.fence);
+  need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');
+  const eligibility=()=>fixedDbRead('economyEligibility',a.charId,{root:a['production-root']??PRODUCTION_ROOT}).records[0];
+  const before=eligibility(),account=assertPlayer(before);put(output,'test-player-authority.json',{source:'Login and Native eligibility read-only bounded query',before});
+  const user=process.env.RO_TEST_PLAYER_USERNAME,password=process.env.RO_TEST_PLAYER_PASSWORD;
+  need(typeof user==='string'&&user.length>0&&typeof password==='string'&&password.length>0,'TEST_PLAYER_CREDENTIALS');
+  const scenarioRef={path:a.scenario,sha256:a['scenario-sha256']},cleanup={browser:false,listener:false},cleanupRows=[];let productionTouched=false;
+  for(const [name,viewport] of Object.entries(PLAYER_VIEWPORTS)){
+    let instance;const api=[],requests=new Map(),view={...viewport,checks:[],console_errors:0,screenshot:viewport.width+'-'+name+'.png',
+      horizontal_overflow:null,scroll_width:null,client_width:null,performance:null};views[name]=view;
+    const record=(id,observed,pass)=>{view.checks.push({id,observed,pass});results.push({name:id,width:viewport.width,result:pass?'PASS':'FAIL'});};
+    try{
+      assertPlayer(eligibility());need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');instance=await launchChrome(a.chrome??'C:/Program Files/Google/Chrome/Application/chrome.exe',m=>{
+        if(m.method==='Runtime.exceptionThrown'||m.method==='Log.entryAdded'&&m.params.entry.level==='error'||
+          m.method==='Runtime.consoleAPICalled'&&m.params.type==='error'){view.console_errors++;consoleEvents.push({type:'error',viewport:name,event:m.method});}
+        if(m.method==='Network.requestWillBeSent'&&requests.size<5000){const p=m.params,u=new URL(p.request.url);
+          if(u.origin===a.origin&&u.pathname.startsWith('/api/'))requests.set(p.requestId,{start:p.timestamp,path:u.pathname});}
+        if(m.method==='Network.loadingFinished'){const p=m.params,r=requests.get(p.requestId);if(r){api.push((p.timestamp-r.start)*1000);requests.delete(p.requestId);}}
+        if(m.method==='Network.loadingFailed')requests.delete(m.params.requestId);
+      });
+      const {cdp}=instance;for(const domain of ['Page','Runtime','Log','Network','Performance'])await cdp.call(domain+'.enable');
+      await cdp.call('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1,mobile:name==='mobile'});
+      if(name==='mobile')await cdp.call('Emulation.setTouchEmulationEnabled',{enabled:true});
+      await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:BROWSER_PERFORMANCE_PROBE});await cdp.call('Page.navigate',{url:a.origin+'/'});
+      await waitFor(cdp,"!!document.querySelector('#username')",Math.min(deadline,Date.now()+30000));
+      record('login-protected',{visible:await observeStep(cdp,{observe:'visible',selector:'#loginForm'})},await observeStep(cdp,{observe:'visible',selector:'#loginForm'})===true);
+      await cdp.call('Page.captureScreenshot',{format:'png'}).then(r=>fs.writeFileSync(path.join(output,viewport.width+'-login.png'),Buffer.from(r.data,'base64')));
+      await fill(cdp,'#username',user);await fill(cdp,'#password',password);productionTouched=true;await click(cdp,'#loginSubmit');
+      await waitFor(cdp,"!document.querySelector('#characterSelectForm')?.classList.contains('hidden')",Math.min(deadline,Date.now()+30000));
+      record('select-protected',{visible:await observeStep(cdp,{observe:'visible',selector:'#characterSelectForm'})},await observeStep(cdp,{observe:'visible',selector:'#characterSelectForm'})===true);
+      await cdp.call('Page.captureScreenshot',{format:'png'}).then(r=>fs.writeFileSync(path.join(output,viewport.width+'-select.png'),Buffer.from(r.data,'base64')));
+      const session=await cdp.evaluate("fetch('/api/session?view=entry',{credentials:'same-origin'}).then(r=>r.json())");assertPlayer(before,session);
+      await click(cdp,'#selectEnter');await waitFor(cdp,"!!document.querySelector('#start')?.offsetParent",Math.min(deadline,Date.now()+30000));
+      const saved=new Map();
+      for(const check of scenario.checks){
+        const observed=[];let pass=true;
+        for(const step of check.steps){
+          need(Date.now()<deadline,'RUN_TIMEOUT');
+          if(step.action==='navigate')await cdp.call('Page.navigate',{url:a.origin+step.path});
+          if(step.action==='reload')await cdp.call('Page.reload',{ignoreCache:true});
+          if(['navigate','reload'].includes(step.action))await waitFor(cdp,"document.readyState==='complete'",Math.min(deadline,Date.now()+30000));
+          if(step.action==='click')await click(cdp,step.selector);
+          if(step.action==='fill')await fill(cdp,step.selector,step.value);
+          if(step.action==='wait')await sleep(step.ms);
+          if(step.action==='capture'){
+            const value=await observeStep(cdp,step,identity);need(value!==null&&value!==undefined,'CAPTURE_MISSING');saved.set(step.key,value);
+            observed.push({capture:step.key,value});
+          }
+          if(step.action==='assert'){
+            const expected=step.operator==='eq_saved'?saved.get(step.key):step.expected;
+            let value=null,matched=false;const until=Math.min(deadline,Date.now()+(step.timeout_ms??10000));
+            do{value=await observeStep(cdp,step,identity);matched=compareObservation(value,step.operator==='eq_saved'?'eq':step.operator,expected);if(matched)break;await sleep(150);}while(Date.now()<until);
+            observed.push({observe:step.observe,selector:step.selector??null,path:step.path??null,field:step.field??null,
+              operator:step.operator,expected,value,matched});pass&&=matched;
+          }
+        }
+        record(check.id,observed,pass);const shot=viewport.width+'-'+check.id+'.png';
+        const r=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(output,shot),Buffer.from(r.data,'base64'));
+        if(!pass)throw Error('KRM_PLAYER_BROWSER_CHECK_FAILED:'+check.id);
+      }
+      need(await cdp.evaluate('location.origin')===a.origin,'CROSS_ORIGIN');await sleep(a.sampleMs);
+      const page=await cdp.evaluate('window.__krmBrowserMeasure'),metrics=await cdp.call('Performance.getMetrics');
+      view.performance=performanceEvidence(api,page,metrics.metrics.find(m=>m.name==='JSHeapUsedSize')?.value);
+      const bounds=await cdp.evaluate('({scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth})');
+      view.scroll_width=bounds.scroll;view.client_width=bounds.client;view.horizontal_overflow=bounds.scroll>bounds.client;
+      const shot=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(output,view.screenshot),Buffer.from(shot.data,'base64'));
+      put(output,name+'-performance.json',{api_ms:api,...view.performance});assertPlayer(eligibility());need(same(identity,liveIdentity()),'LIVE_TRANSACTION_CHANGED');
+    }catch(e){errors.push({viewport:name,error:e.message});record('runner-complete',{error:e.message},false);if(e.cleanup)cleanupRows.push(e.cleanup);}
+    finally{if(instance)cleanupRows.push(await instance.cleanup());}
+    if(errors.length)break;
+  }
+  for(const k of ['browser','listener','profile_removed'])cleanup[k]=cleanupRows.length>0&&cleanupRows.every(r=>r[k]===true);
+  cleanup.retained_profiles=cleanupRows.filter(r=>r.retained_profile).map(r=>r.retained_profile);
+  for(const file of fs.readdirSync(output).filter(f=>f.endsWith('.png')))shots.push({path:path.join(output,file),sha256:bytesHash(fs.readFileSync(path.join(output,file)))});
+  const raw=rawEvidence(identity,views,account,scenarioRef),functional=put(output,'functional.json',raw.functional),browser=put(output,'browser.json',raw.browser);
+  const measured=Object.values(views).length===2&&Object.values(views).every(v=>v.checks.length===9&&v.checks.every(c=>c.pass)&&
+    v.console_errors===0&&v.horizontal_overflow===false&&Object.values(v.performance??{}).length>0&&
+    ['api_p50_ms','api_p95_ms','long_task_count','fps_min','memory_mb'].every(k=>Number.isFinite(v.performance[k])));
+  const result={source:identity.release.web_sha,transaction_id:identity.transaction_id,owner_task_id:identity.owner_task_id,
+    layer:'TEST_PLAYER_LIVE_BROWSER',results,screenshots:shots,console:consoleEvents,errors,cleanup,productionTouched,
+    pass:measured&&errors.length===0&&cleanup.browser&&cleanup.listener&&cleanup.profile_removed,
+    elapsed_ms:Date.now()-started,functional,browser,identity:{path:a.identity,sha256:a['identity-sha256']},scenario:scenarioRef};
+  const report=put(output,'browser-results.json',result);return {...result,report};
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  try{const r=await runPlayerBrowser(parsePlayerBrowserArgs(process.argv.slice(2)));console.log(JSON.stringify(r));if(!r.pass)process.exitCode=1;}
+  catch(e){console.log(JSON.stringify({result:'BLOCKED',error:e.message}));process.exitCode=1;}
+}
