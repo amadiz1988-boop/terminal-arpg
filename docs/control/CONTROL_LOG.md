@@ -1,3 +1,17 @@
+## G8L-169 f23b PHASE 1 START
+TIME=2026-10-13T14:30:19.0067805+08:00; timezone=Asia/Taipei
+model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO
+SESSION_OBSERVED=model=gpt-6.1-sol effort=ultra; source=current session latest turn_context; settings unchanged
+Linear=G8L-169; team=G8land; RUN=f23b; PHASE=1; NON_BROWSER=YES
+工作內容=唯讀核對 f23 Production 前檢，再依序 start-farm、supply-return、stop-farm；首個 FAIL 後先確保 stop-farm 執行；supply-return 新前置條件 BLOCKED 如實記錄後繼續 stop-farm。
+分支=chore/G8L-166-hp60-native-web-release; 已知 HEAD=81eb82f796553b09fc5328ac85eccdc4a7991f50; 產品提交與推送=尚未執行，本輪不修改產品。
+CONTROL_LOG=control-log; 本筆提交與推送=尚未執行；Linear 留言=依使用者指示由中控處理，本輪不發文。
+部署=本輪不執行；測試=尚未執行。
+測試起點=既有 TEST_PLAYER account2000163/char150105；使用 f22/f23 同一 credential 與 origin http://127.0.0.1:8788。
+TEST_ACCELERATION=NO；測試層級=既有 scenario 非瀏覽器 Production 驗收；前置條件僅由 runner start-farm 建立。
+下一步=核對 APPLIED/revision12/fence41、ACTIVE lease90a7785d、current_deploy_id；一致才執行 scenario。
+待決策=無；遵守 f23 全部 FORBIDDEN，保留原始結果與 FIRST_BROKEN_TRANSITION。
+
 ## 2026-10-13 14:27:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9b
 
 START gb-f9b G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T14:23:35+08:00 branch=fix/G8L-169-cloudflare-console-ignore scope=F1,F2,F3
