@@ -1,3 +1,173 @@
+## 2026-10-13 21:02:07 +08:00 | CLAUDE DONE x3 + DECISIONS + MERGE START #48 | G8L-171 / G8L-181
+
+Technical decisions (parent, 20:58 audit): #49 R1: the verify-cache lives only in an ACL-protected directory owned by the user account (not %TEMP%). Each entry is keyed by tool fingerprint, size, mtime and file ID. Any mismatch or unreadable cache means a full re-verify. Production finalize always does at least one full hash check of the files changed since the pin. The cache is on by default only under those conditions. #50 F2 accepted: checks marked not_applicable in source mode must be run by the live runner, explicit in the output. Re-pin CONTINUATION after the merges. Gacha Web production deploy approved by the user at 20:35 (buttons locked); proceed after an all-green rehearsal.
+
+RUN=gb-f49  CARD=G8L-181  model=claude-opus-5-5 (Claude Code CLI)
+TIME_START=2026-10-13 20:57 (Asia/Taipei)  TIME_END=2026-10-13 20:59 (Asia/Taipei)
+BRANCH=perf/G8L-181-bundle-verify-cache  OLD_HEAD=4e7d1bff  NEW_HEAD=d138c82332b81139d63743196257d9d632fac13a
+PUSH=normal push 4e7d1bff..d138c823 OK (origin ref verified == local HEAD)
+
+COMMITS:
+  44751917 G8L-181: merge origin/main (80e7caed) - normal merge, no conflicts
+  72413d57 G8L-181: TOOLING_PATHS_V1 adds only /^scripts\/(test-)?storage-budget-guard\.mjs$/ + test
+           (accepts the 2 guard paths; rejects .mjsx, scripts/x/..., .bak, test-test-..., prepare-native-candidate.mjs,
+            build-native-candidate.py, .gitattributes, .gitignore)  -> fixes B1
+  26252048 G8L-181: .gitattributes 'scripts/storage-budget-guard.mjs text eol=lf' -> F2
+  d138c823 G8L-181: CONTINUATION_SELF_CHECK_PIN 0813dcd8 -> 26252048 (.gitattributes is NOT_TOOLING, so the
+           self-check is measured from the eol commit; .gitattributes NOT added to TOOLING_PATHS_V1)
+docs/: no re-pin needed (docs/control/HANDOFF_PC10.md matches /^docs\//).
+
+TESTS (merge result, head d138c823):
+  node --test ops/ro-stack/tests/test-krm-*.mjs -> tests 431 / pass 430 / fail 0 / skipped 1 (existing conditional HP60 build skip)
+  node --test scripts/test-storage-budget-guard.mjs -> 27 / pass 27 / fail 0
+  node scripts/check-structure-budget.mjs -> STRUCTURE_BUDGET = PASS violations=0
+  Fresh checkout (clone --no-checkout --shared, core.autocrlf=true, checkout d138c823):
+    git ls-files --eol -> i/lf w/lf attr/text eol=lf ; sha256 = 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B (matches pin)
+
+RULES: no force push, no rebase, no --no-verify, no hooksPath override, no REST API, no PR/comment/merge, no production,
+  no gacha assets touched, no processes killed. Worktree %TEMP%\gb-f49-wt (+ temp clone gb-f49-fresh) removed, prune done
+  (--force used for hook-generated untracked .githooks/* and scripts/__pycache__ inside my own worktree).
+NOTE: task text said write gb-f46-done.txt and commit title 'G8L-171'; first line said card G8L-181 and to ignore the
+  G8L-171 title rule, so titles use G8L-181. gb-f46-done.txt already exists from another run, so it was NOT overwritten;
+  this report is gb-f49-done.txt.
+CONTROL_LOG / Linear: not written (left to PC). Project-wide active branch count: not inventoried, unconfirmed.
+
+gb-r46b 聚焦複審：terminal-arpg PR #46（fix/G8L-171-web-release-import-closure）
+Linear：G8L-171　審查者：Claude Code Opus 5.5（effort=medium 依派工指定；本 session 未證實實際參數）
+Head 4ab691cd11d7ca1d54202c79d4d4c10e59600db5（ls-remote 確認 refs/pull/46/head 與分支一致）　origin/main 80e7caed
+前次審查 gb-r46（head a6a143bd）；修正報告 gb-f46
+開始 2026-10-13 20:57（台北）　結束 2026-10-13 21:01（台北）
+
+VERDICT = BLOCKING
+
+====================================================================
+A. 結論摘要
+====================================================================
+1. F1 修正有效，但只修了一部分。前次 F1 舉的 krm-*、tests/、server-manager/、policy 檔與 fixedExecutorIdentity 圖內模組，
+   現在都已排除，負向測試也存在，而且確實有效（見 C 的 mutation 檢查）。
+2. 仍算放寬：路徑型驗證器 webRuntimeReleaseClass 允許 170 個 import 類別檔案，實際閉包只需要 78 個。
+   多出的 92 個不在閉包內，包含部署工具、Production 狀態模組與測試檔。前次 F1 的影響描述明列「部署工具或測試檔」，
+   這部分還沒有關上（見 R1）。
+3. 合併 origin/main（cce17886）與 F1 修正都沒有引入其他新問題。測試結果與修正報告一致。
+4. F2（/poc/ 轉蛋入口）待使用者決定，不列入本次阻擋。
+
+====================================================================
+B. Findings（file:line 以 4ab691cd 為準）
+====================================================================
+R1 [BLOCKING｜FIX_MINIMAL] F1 殘留：denylist 只擋已知工具，import 類別仍比閉包寬 92 檔
+  - ops/ro-stack/web-runtime-source-policy.mjs:28 IMPORT_PATTERN=/^ops\/ro-stack\/.+\.(mjs|js|json)$/
+  - ops/ro-stack/web-runtime-source-policy.mjs:32-39 TOOLING_PATTERN／EXECUTOR_GRAPH_MODULES（denylist）
+  - ops/ro-stack/web-runtime-source-policy.mjs:60 webRuntimeReleaseClass
+  - ops/ro-stack/krm-release-data.mjs:93 validateReleaseData 只用這個路徑類別判斷 WEB_ONLY_BOUNDARY
+  FACT（在 4ab691cd 真實 git ls-files 上探測）：import 類別允許 170 檔；webRuntimeReleasePaths 閉包 207 檔，其中 import-only 78 檔；
+    被允許但不在閉包內的有 92 檔，例如：
+      部署／Production 工具：ops/ro-stack/production-promotion-gate.mjs、production-deployment-state.mjs、
+        amend-active-web-candidate.mjs、amend-failed-web-manifest.mjs、bootstrap-legacy-production.mjs、
+        reconcile-active-runtime-config.mjs、native-incident-recovery-gate.mjs、
+        deployment-wrappers/web742-skill516/**（formal-apply-once.mjs、seal-once-v2.mjs 等 16 檔）
+      tests/ 以外的測試檔：persistent-agent/test-*.mjs（16 檔）、web-experience/test-player-web-observatory.mjs
+      計畫與設定 JSON：ops/ro-stack/plans/*.json（7 檔）、sql/project-schema-sources.json、world-tree-services/**/*.json
+  影響：與前次 F1 相同的攻擊面，只是範圍變小。手寫或偽造的 WEB_ONLY release 只要 sealed digest 吻合，
+    就能 ADD/REPLACE 上述部署工具或測試檔並通過 WEB_ONLY_BOUNDARY；base（80e7caed）會拒絕這些路徑。
+    denylist 是會移動的目標，ops/ro-stack 下日後新增的工具 .mjs 預設就能發布。
+    test-krm-web-only-inputs.mjs:157-158 只把 fixedExecutorIdentity 圖釘住，沒有涵蓋圖以外的工具。
+  前次修正理由「(b) 的閉包清單由 release data 自行宣告」成立。不過固定在 executor 內的 allowlist 不受 release data 影響，
+  也沒有這個問題。
+  最小修正（擇一）：
+    (a') 把 import 類別改成 policy 內固定的 allowlist：精確列出 78 個 import-only 路徑（或少數目錄前綴，再排除 test-*、audit-*）。
+         測試加一條：真實樹的 webRuntimeReleasePaths 閉包 ⊆ allowlist，另加一條：偽造 production-promotion-gate.mjs／
+         persistent-agent/test-*.mjs 的 ADD 會回報 WEB_ONLY_BOUNDARY。
+         代價：日後 dashboard 新增 import 模組時必須同步改 policy。閉包推導會以 OUTSIDE_BOUNDARY fail closed，所以不會靜默漏檔。
+    (a'') 保留 denylist，但擴大到 deployment-wrappers/、plans/、sql/、production-*、amend-*、bootstrap-*、reconcile-*、
+         native-*（閉包內沒有 native-*），以及 tests/ 以外的 test-*.mjs。注意 test-fixture-command.mjs 與 cr-supply-config-test.mjs
+         在閉包內，必須保留可發布。這個做法仍會讓新工具預設可發布，所以較建議 (a')。
+
+R2 [NO_FIX｜資訊] 正向項目確認
+  - 修正前後閉包都是 207 檔，沒有閉包模組被新規則擋下（本次獨立重算，與修正報告一致）。
+  - fixedExecutorIdentity 圖共 93 檔；路徑類別內只有 ops/ro-stack/dashboard/deployment-status-read-model.mjs（DASHBOARD_WEB_SOURCE），
+    其餘都回傳 null。這是 PR 前就存在的狀態，不是本次造成。
+  - TOOLING_PATTERN 的 tests/ 分支 (?:.+\/)?tests\/.* 涵蓋任一層 tests/，與報告描述一致。
+  - /poc/ 排除、DASHBOARD_WEB_SOURCE 路徑類別、WEB_RUNTIME_POLICY_VERSION 都沒有改。
+  - merge cce17886 只帶入 origin/main 的 PR #47（storage-budget-guard），與本 PR 檔案沒有交集。
+
+前次其餘 findings 狀態：
+  F2 RETURN_TO_USER：待使用者決定，不阻擋。
+  F3（DELETE 迴圈不對稱，krm-web-only-inputs.mjs:173、krm-web-authority-publication.mjs:41）：未處理，維持 FIX_MINIMAL 非阻擋。
+  F4（HP60 tooling continuation 多一條 NOT_TOOLING）：未處理，屬待決策事項。
+  F5、F6：未處理，維持 NO_FIX。
+
+====================================================================
+C. 測試（暫存 detached worktree @4ab691cd，已移除）
+====================================================================
+ops/ro-stack/tests/test-krm-*.mjs 共 26 檔：
+  24 檔全數通過，包含 web-only-inputs 16/16、web-main-publication 36/36、web-candidate-stage 8/8、release-tooling 66/66。
+  test-krm-rehearsal 11 pass / 1 fail、test-krm-tooling-continuation 23 pass / 1 fail：與修正報告一致，base 本來就失敗（F4）。
+負向測試有效性（mutation 檢查）：
+  在暫存 worktree 把 :60 的 "&& !toolingPath(p)" 拿掉後，"executor and tooling modules are outside the Web import boundary"
+  會失敗（15 pass / 1 fail）；還原後 16/16。這證明新增測試能抓到守門條件退化。
+  缺口：負向測試只涵蓋 denylist 內的路徑，沒有涵蓋 R1 列出的非閉包工具或測試檔。
+
+====================================================================
+D. 操作紀錄
+====================================================================
+- git fetch origin、git fetch origin pull/46/head、git ls-remote（唯讀）。
+- 暫存 worktree C:\Users\Administrator\AppData\Local\Temp\gb-r46b-wt（detached 4ab691cd）。mutation 檢查只在暫存 worktree 內，
+  完成後以備份檔還原，git status 確認無追蹤檔變更；結束時 git worktree remove --force 並 prune。
+- 暫存腳本目錄 %TEMP%\gb-r46b-scr 已刪除。共用樹沒有任何修改。
+- 沒有 push、編輯分支、GitHub 留言或合併，沒有呼叫 GitHub REST API，沒有存取 Production，也沒有結束非本次啟動的行程。
+
+gb-r48b focused re-review: terminal-arpg PR #48
+Card: G8L-171   Reviewer: Claude Code, model=claude-opus-5-5, effort=medium (as dispatched)
+Head: a0ecedb6874894213ad662f701c0eebbfc9ad380 (origin/web/G8L-171-6b189292-bullet-fix, verified after git fetch)
+Parents: bcc89df5 (previous PR head), 80e7caed (origin/main)
+origin/main at review time: 80e7caedd65f1e75259c29cadbd27fab0d64352b (identical to the merge parent; the branch is 0 commits behind main)
+Started 2026-10-13 20:57:16 Asia/Taipei; finished 2026-10-13 20:58:00 Asia/Taipei
+
+VERDICT: CLEAN
+Previous F1 (conflict with main) is resolved. No new findings.
+
+CHECKS
+1. Registry semantic union (docs/debugging/debug-tool-registry.json, parsed with node):
+   - The file is valid JSON at a0ecedb6.
+   - tools: 49 entries = main 48 + the PR-only g106-ammo-entry-source. No duplicate ids, no lost ids from either parent, and no ids that are in neither parent.
+   - gaps: 25 entries = main 24 + the PR-only GAP-G106-AMMO-ENTRY-SOURCE. No duplicate ids, nothing lost, nothing extra.
+   - Every tools/gaps entry is byte-identical (JSON) to its entry in one of the parents.
+   - layers, schema, policy, registrationScope, candidateOnly, sharedAdoption, policyDoc and checker all equal main.
+   - The 3-dot registry diff is +37 lines only: the g106 tool entry (repo-relative path, gapIds -> GAP-G106-AMMO-ENTRY-SOURCE) and the gap entry (closedBy -> g106-ammo-entry-source). OK.
+2. Clean merge with main: `git merge-tree --write-tree origin/main a0ecedb6` returns exit 0 with no conflicts,
+   and the result tree f0aaaadc equals the a0ecedb6 tree. `git diff --check origin/main a0ecedb6` is clean. OK.
+3. 3-dot diff origin/main...a0ecedb6: 5 files, +180 -2 (the 2-dot diff is identical, because main = merge parent):
+   docs/debugging/debug-tool-registry.json (+37), docs/debugging/findings/2026-10-12-ammo-entry-source.md (+33),
+   docs/project-control/cr-supply-config-test-entry.md:16 (+1 -1, wording only: the Bullet change is now described as restored to equipment),
+   ops/ro-stack/dashboard.mjs:7482 (+1 -1), scripts/test-hunt-live-weight-projection.mjs (+108). Matches the gb-f48 report. OK.
+4. No game-data change beyond Bullet: the only game-data line is ops/ro-stack/dashboard.mjs:7482,
+   `13200: { aegisName: 'Bullet', name: '子彈', category: 'equipment' }` (was 'etc'). There are no item, manifest, SQL, NPC or catalog changes. OK.
+
+TESTS (one temporary detached worktree %TEMP%\gb-r48b-wt at a0ecedb6, with GACHA_PRIVATE_ASSET_ROOT=C:\Users\Administrator\gacha-stage\g8l171-20261013 read-only.
+ There was no node_modules, so vitest was not run. Run 2026-10-13 20:57:46-20:57:52 Asia/Taipei.)
+ PASS scripts/test-gacha-web.mjs  {"result":"PASS","passed":6}
+ PASS scripts/test-hunt-live-weight-projection.mjs --ammo  nativeExecuted=false sqlExecuted=false productionTouched=false
+ PASS scripts/test-hunt-live-weight-projection.mjs  checks=6
+ PASS scripts/test-cr-supply-config-test.mjs  checks=205
+ PASS scripts/check-structure-budget.mjs  violations=0
+ PASS scripts/test-check-structure-budget.mjs  10/10
+ PASS scripts/test-card-synthesis-web.mjs  checks=31
+ PASS scripts/test-service-entry-context.mjs  14/14
+ PASS scripts/test-kafra-resize.mjs
+ PASS scripts/test-support-session.mjs
+ PASS scripts/test-test-fixture-command.mjs
+ PASS scripts/test-active-web-entrypoint.mjs
+ FAIL scripts/test-item-localization.mjs  ENOENT .local/ro-stack/openkore/tables/twRO/items.txt. This is untracked local data that a clean worktree does not have. The file is not in the PR diff, so this is the same environmental failure as gb-r48 F3 (INFO, NO_FIX).
+ Not run: scripts/check-debug-tool-evidence.mjs. The registry "checker" points to the canonical repo path, and the file does not exist in this tree. Registry integrity was checked with the node script described in check 1 instead.
+
+SAFETY: Read-only git commands only (fetch, show, diff, merge-tree, rev-parse, worktree add/remove).
+No push, edit, GitHub API call, post or merge. No production access. No processes killed.
+The temp worktree had no tracked changes. Its only untracked files were .githooks/{post-checkout,post-commit,post-merge,pre-push}, created by the checkout hook (they are also untracked in the main worktree).
+It was removed with `worktree remove --force` and pruned, and its directory is confirmed gone.
+
+CI #48 head a0ecedb6: test success. No production finalize is running.
+MERGE START PR #48 head a0ecedb6 into main 80e7caed, normal merge commit.
+
 ## 2026-10-13 20:58:13 +08:00 | DECISION + START | G8L-171 gb-f46b
 
 Technical decision (parent, 20:57 +08:00): option (a). An explicit exact-file allowlist under /poc/gacha-v1/ (live.html, app.js, styles.css, plus strictly required assets); the rest of /poc/ stays excluded, including preview-server.mjs and anything with local paths; with a test, in #46. Then #46/#48/#49/#50 clean and CI green, MERGE START and merge one at a time, rebuild the Web candidate, run the full rehearsal, do the approved production deploy (draw/exchange locked), and verify live (non-browser first, browser last).
