@@ -1,3 +1,22 @@
+## 2026-10-14T00:16:03.0198628+08:00 | G8L-171 BLOCKED / STEP2 HIGH-RISK GATE | G8L-183 AFTER_LIVE PENDING
+
+Linear = G8L-171；依賴G8L-183；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13已核實。
+分支／SHA = PR55 head e467fb91627985b20a024a1ef1729f26d2c0ea9b正常合併；main=f4149d772a3c41905672fd91d2211ee13a79eaf8，fetch核對；工作樹detached，產品tracked變更0。
+推送／同步 = MERGE START control-log98bb68c20b17849d9329e4e016dcd70dca83ff00、MERGE DONE/DELETE START46d299c4e7c371631ca2634203c88d17f78f7051均push PASS與Linear原文readback PASS。
+指定分支刪除 = fix/G8L-171-prepare-inherited名稱與SHA在刪除前已雙同步；remote刪除命令發現ref已不存在，ls-remote證實absent，未重試；本機branch -d成功。未操作其他歷史分支或G8L-169/G8L-184 source。
+進行中分支數 = 2；未合併origin/main且符合<type>/G8L-<id>-<slug>（含指定perf）之遠端分支：perf/G8L-183-deploy-90pct fc870117a362e5aeb8c07a2bc0dba95198310d20；test/G8L-184-test-tooling-v1 8cf7975d9ccbbff53493875bbce0ef2c505a43e4。
+HIGH-RISK gate = BLOCKED；新main的readWebPredecessorBaseline與prepareWebCandidateFiles對真實current baseline執行唯讀payload診斷，accepted Web6b189292沿用；7535列baseline，elapsed21304.7054ms，production_touched:false，無Production payload作來源，state hash前後一致。完整entry authority/admission未執行，不宣稱PREPARED正式manifest。
+EXACT FAILED ROW = ops/ro-stack/dashboard/assets/pets/angeling/happy.webp；G95_CANDIDATE_SOURCE_REQUIRED；PRIVATE_ASSET_RELEASE；expectedSHA256=BD5EC80BC19B92B54B2D580E562E1F118E61FCEA4C1B667873FDE1A5A18F4FE5；size27916；first failure後其餘rows NOT_VERIFIED。
+來源查核 = pinned asset commit9db78ab0的manifest有該列且manifest hash b7719915dfbc41979fdfcf96258fa0eb25d71ac56d26632aae476dfaf6beadd5吻合；krm/v1/assets/<path>不存在，source_provenance無private_path。既有base immutable package內該檔存在，size/hash精確相符；現行prepare Git package reader未選取base package來源。
+測試／工具 = 既有Opus CLEAN、CI run38425678175 success；同一helper/test在e467至f414無diff，fixture20/20 PASS重用，不重跑。registry path/tracked PASS0 errors（42 tools/26 gaps），報告checker PASS digest a5a03081957478d5；storage guard PASS projectedBytes515491620。
+部署 = 未執行；main未FREEZE；Production writes0、DB writes0、restart0；rehearsal/full candidate build與live health/Browser/locked buttons驗收NOT_RUN；原canonical runtime未操作。
+G8L-183 = 完整verification<=30s與total deploy<=6min均NOT_MEASURED；21.3047秒為失敗的baseline/payload gate，不能當作成功完整驗證。本輪無LIVE，所以refactor新PR未建立、PR51未關閉、perf分支未刪除、未合併。
+審查處置 = 7項NON-BLOCKING沿已同步START逐條NO_FIX後續；本次可重現SOURCE_REQUIRED依PROMPT停止，不自行補來源或merge新修復。
+證據 = C:/Users/Administrator/.codex/worktrees/gb-gacha5-run/RESULTS.md、readonly-prepare-result.json、readonly-baseline-summary.json、source-required-audit.json、registry-check.json、debug-tool-check-final.json、STATUS.md。
+未推送 = 產品變更0；run診斷/證據及部分私有candidate保留本機不入public Git；原有4個untracked .githooks及scripts/__pycache__屬範圍外。
+下一步 = G8L-171保持In Progress；原owner以新PR修復hash-pinned base/private package來源組合，完成指定Opus review與CI後重接STEP2，通過才可部署/finalize/delivery，LIVE後才續G8L-183。
+待決策 = 無遊戲內容變更。本輪結束狀態BLOCKED；本筆日誌自身push/Linear在寫入時尚未執行，最終SHA及同文同步結果另記STATUS與對話。
+
 ## 2026-10-14T00:07:19.1728125+08:00 | G8L-171 MERGE DONE / BRANCH DELETE START | PR55
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=null；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13。
