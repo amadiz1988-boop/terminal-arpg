@@ -1,3 +1,82 @@
+## 2026-10-13 17:11:37 +08:00 | CURSOR DONE sync | G8L-179 gb-r179a (CLEAN) + gb-r179b (BLOCKING)
+
+## gb-r179a DONE
+TIME=2026-10-13T17:10:21+08:00; timezone=Asia/Taipei
+MODEL=model=claude-opus-5-5-medium via Cursor CLI; effort=medium; speed=normal
+START=see gb-r179a-start.txt
+SCOPE=READ-ONLY review PR #42 (G8L-179) head 285876a1 base fcfa60c1, focus Parts A, B, G. No edits/commits/pushes, no production reads, no process kills.
+VERDICT=CLEAN (0 blocking, 7 non-blocking: 2 FIX_MINIMAL, 5 NO_FIX)
+
+VERIFIED PASS
+- A gate: validateToolingContinuation (krm-tooling-continuation.mjs:50-67) requires authority.tooling_sha==pin, clean tree, same repository, HEAD published (== or ancestor of remote main), pin ancestor of HEAD, non-empty diff, every path allowlisted and none in d.changes or the 6 fixed release-content paths. Every reject throws V2_EXECUTOR_EXACT_SHA_MISMATCH (fail closed).
+- Bypass check: --no-renames (:44) lists both rename sides; new files appear in name-only; release set is lower-cased (:23) and the allowlist regex is case-sensitive, so case variants are rejected; non-krm data under ops/ro-stack (stack.config.psd1, ro-stack.ps1, dashboard/app.js) is rejected; the authority is read from refs/heads/codex/canonical-deployment-authority-v2 (krm-v2-authority.mjs:416,838-841), not from HEAD. Production bytes stay bound by sealed inventory hashes (krm-release-data.mjs:193 PAYLOAD_BYTES_CHANGED, :141 PAYLOAD_IDENTITY), independent of tooling HEAD. No bypass found.
+- Binding: record + record_sha256 go into executionAuthority (krm-v2-authority.mjs:798), final provenance (:494-495, krm-final-receipt.mjs:6-10) and abort receipt (krm-abort.mjs:100,536). Readback recomputes diff names + diff sha256 from Git (krm-tooling-continuation.mjs:71-81).
+- Bundle: with HEAD != sealed git_sha, binding routes to verifyAcceptanceContinuationTooling, and the tc branch (krm-v2-authority.mjs:467-468) allows sealed rows to differ only at changed paths.
+- Real HP60 pin: 81eb82f7 is an ancestor of 285876a1. All 27 changed paths are in the allowlist.
+- B verify-before-write: writeVerifiedFinalReceipt (krm-final-receipt.mjs:11-14) verifies a JSON round-trip before writeNew (krm-release-executor.mjs:1379). Before the receipt only acceptance evidence is written (:1350, idempotent equal-check on retry). It is not in the abort terminal list (krm-abort.mjs:69-70), so a failed verify leaves abort available. Nothing stuck.
+- gb-rd1 finding 1 FIXED: readback applies hp60ToolingAuthority (krm-v2-authority.mjs:521), and the tc branch (:498,505,514) compares the fingerprint with tc.fingerprint and executor_sha with the pin. Independent probe (%TEMP%\gb-r179a-probe.mjs, real Git 81eb82f7..285876a1, 27 paths): ROUNDTRIP true; tampered fingerprint -> V2_ACCEPTANCE_VERIFIER_TOOLING_CONTINUATION; dropped path -> V2_TOOLING_CONTINUATION_RECORD.
+- gb-rd1 finding 2 FIXED: abort receipt is verified on readback in verifyAbortedLineage (krm-abort-lineage.mjs:15-19,28) against the preserved release-data ref (the release ref is the first preserved_history entry, krm-abort.mjs:72), and in hunt abort closure (krm-hunt-abort-closure.mjs:67, d from :52). Tested through the reader (test-krm-tooling-continuation.mjs:151-161).
+- G: lease/owner/fence (krm-abort.mjs:62-68), preimages, single runtime and acceptance gates are unchanged. MAIN_EXACT_PIN and exact-path remote==pin -> head published are race-only relaxations (head must still equal the pin / tooling-sha and be on main).
+- TESTS: node --test ops/ro-stack/tests/test-krm*.mjs = 402 tests, 401 pass, 0 fail, 1 skipped, 14 s, exit 0. Rehearsal 16/16 PASS 11.6 s, exit 0. check-structure-budget PASS violations=0.
+
+NON-BLOCKING FINDINGS
+1. FIX_MINIMAL: no in-repo test for finalize provenance under tooling continuation. validateAcceptanceVerifierProvenance tc branch (krm-v2-authority.mjs:498-499,514) is only covered by my probe. test-krm-tooling-continuation.mjs:137-150 uses a stub verifier, and rehearsal finalize runs on the exact pin (krm-rehearsal.mjs:141). The scope promised tests/test-krm-finalize-verify-first.mjs, which is absent. Fix: add the probe as a test in test-krm-tooling-continuation.mjs (round-trip true, two tamper rejects).
+2. FIX_MINIMAL (docs): two relaxations are missing from the DONE/PR downgrade list. (a) The continuation applies to every action, including seal/admit/apply/health: no recoveryAction gate (krm-v2-authority.mjs:777-778), unlike PR #41 (acceptance/finalize/abort only). (b) Sealed abort_tooling and dashboard_caller_helper may differ at changed paths (krm-tooling-continuation.mjs:83-89), while the acceptance variant keeps abort_tooling exact (krm-v2-authority.mjs:459). The tc branch also skips the dashboard_ownership check (compare krm-release-bundle.mjs:603). Both are acceptable: bytes are hash-bound, HEAD is published main, and (b) is required because this PR changes krm-abort*.mjs. Fix: state them in the PR body.
+3. NO_FIX: the scope says inventory paths and payload roots are denylisted; the code uses only d.changes plus 6 fixed paths (krm-tooling-continuation.mjs:16-18,23). There is no bypass, because inventory bytes are hash-verified. Adding inventory would reject this PR's own dashboard/krm paths. Correct the scope text only.
+4. NO_FIX: record.fingerprint is only hex-checked on readback (krm-tooling-continuation.mjs:75) and cannot be re-derived from Git. Optional: blob fingerprint at head_sha, as PR #41 did.
+5. NO_FIX: readback runs only when the field is present (krm-abort-lineage.mjs:28, krm-hunt-abort-closure.mjs:67, krm-executor-contract.mjs:1296). Same as gb-rd1 #3; receipts are hash-referenced.
+6. NO_FIX now: readback re-runs classifyToolingDiff with the current TOOLING_PATHS (krm-tooling-continuation.mjs:79). Narrowing the allowlist later would invalidate readback of already-final receipts and block successor admission. When the list changes, bump TOOLING_CONTINUATION_SCHEMA and keep the v1 list frozen.
+7. NO_FIX: the HP60 producer/publication now accepts any published older main commit as pin (krm-hp60-producer.mjs:31, krm-hp60-authority-publication.mjs:41). This is a small widening beyond the race; the pin is still exact and published.
+
+DONE_CLAIMS_CHECK: test counts, rehearsal and structure budget confirmed. The KEPT list is confirmed. The DOWNGRADED list is incomplete (finding 2). The scope test file is absent (finding 1).
+SIDE_EFFECT: running rehearsal wrote a timing summary under .local/ro-stack/deployment-records/timings (git-ignored). The probe file is in %TEMP% only.
+PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE
+
+---
+
+DONE gb-r179b model=claude-opus-5-5-medium effort=medium via Cursor CLI at 2026-10-13T17:10:33+08:00
+START gb-r179b model=claude-opus-5-5-medium effort=medium via Cursor CLI time=2026-10-13T17:04:19+08:00 task=PR#42 G8L-179 read-only review Parts C-F
+SCOPE PR #42 G8L-179 head 285876a1 base fcfa60c1, Parts C D E F, READ-ONLY (no edits/commits/pushes, no production reads, no process kills)
+VERDICT BLOCKING
+
+RUNS
+- node ops/ro-stack/krm-rehearsal.mjs: exit 0, 16/16 PASS, total ~6.8s. Side effect: KRM_TIMING_FILE written to <cwd>/.local/ro-stack/deployment-records/timings (gitignored here)
+- node --test test-krm-rehearsal/tooling-continuation/deployment-monitor-paths/timing: 37/38 (rehearsal temp-count assertion failed while a 2nd rehearsal ran concurrently); alone 6/6
+- node --test ops/ro-stack/tests/test-krm*.mjs: run1 FAIL 1 (same assertion, 1!==0, no concurrent run of mine), run3 402/401 pass/0 fail/1 skip
+- check-structure-budget PASS
+
+REHEARSAL REALISM (FACT)
+Real code: executeKrm rollover/health/acceptance/finalize control flow (journal, lease, fence, stage receipts, rollback preimages, verify-before-write final receipt, lease release, drift close), verifyBundle forceFull, copy-mode seal, validateToolingAuthority, toolingContinuationFacts on a fixture git repo, deploymentMonitor, WEB_ONLY derivation.
+Stubbed: testMode:true with the injected adapter in tests/krm-executor-fixture.mjs:54-83 (fake SQL state, fake native copy, runtime counts hardcoded 1/1/1); KRM.rollover replaced in memory (krm-rehearsal.mjs:67, fixture:161); acceptance gates are {pass:true} JSON; no releaseFile is passed, so executor:1038-1043 and 171-172 leave executionAuthority=null and never run canonicalLiveAuthority, tooling continuation or verifier provenance in apply/finalize.
+HP60 failures:
+- copy_plan/archive_plan capacity: NOT CAUGHT (limits overridden to 8192/8192/1GiB at krm-rehearsal.mjs:66; krm-seal-capacity never called)
+- KRM_FINITE_ARCHIVE_PLAN_REQUIRED: PARTIAL (only a verifyBundle/verifyFiniteArchive reader regression; seal-capacity and deployment-wrappers readers not run)
+- MAIN_EXACT_PIN: PARTIAL (assertMainPublicationFacts with literal head_published:true, krm-rehearsal.mjs:125; liveInputs and deriveHp60Producer not run)
+- V2_EXECUTOR_EXACT_SHA_MISMATCH after tooling merge: PARTIAL (generic validator on fixture git; HP60 routing, canonicalLiveAuthority facts and the executor path not run; fixture diff touches only krm-release-executor.mjs)
+- finalize provenance stuck receipt: NOT CAUGHT (finalVerifierProvenance returns {} because executionAuthority is null)
+- console gate: NOT CAUGHT (browser stage only hashes fixture gate JSON; krm-player-browser-evidence and BROWSER_CONSOLE_ERRORS not run)
+- supply precondition: NOT CAUGHT (no PA/supply scenario; functional gate is a fixture)
+Production isolation: executor assertRoot (krm-executor-contract.mjs:456-457) forces tmpdir roots in testMode; rehearsal accepts no root argument. Gaps: findings 7, 8.
+
+FINDINGS
+1. krm-rehearsal.mjs:120 + krm-release-executor.mjs:172,1043: executor stages run without release-data or authority, so continuation/provenance never reach apply/finalize. Fix: write release-data.json bound to the fixture bundle and add a testMode-only authority seam (ctx.executionAuthority=validateToolingAuthority(d,admitted(d),facts)); pass root to verifyToolingContinuationRecord in validateAcceptanceVerifierProvenance (krm-v2-authority.mjs:499 uses TOOL_ROOT) so finalize provenance runs against the fixture repo.
+2. krm-rehearsal.mjs:65-67: capacity stage is synthetic. Fix: capture the original KRM.rollover.archive_limits before override and add a capacity stage that runs sealPlanSource/buildSealCapacityPlan (krm-seal-capacity.mjs) over the produced copy_plan.
+3. krm-rehearsal.mjs:125: head_published:true is a literal. Fix: pass headPublished(s.repo.dir,s.pinned,s.main) and also run the deriveHp60Producer facts check with the same computed facts.
+4. krm-rehearsal.mjs:139-140: browser stage bypasses the console gate. Fix: feed a fixture CDP report (one Cloudflare-origin error, one real error) through krm-player-browser-evidence (isCloudflareOriginConsoleError/ignoredConsoleValid) and assert ignored vs BROWSER_CONSOLE_ERRORS.
+5. krm-rehearsal.mjs:171-172: 16/16 PASS reads as full coverage. Fix: add a static not_covered list to the output (supply precondition, real runtime/SQL/native adapters, HP60 routing) until each is covered.
+6. krm-release-executor.mjs:1630-1658: v2 precheck/admit/seal, entry_authority (canonicalLiveAuthority) and WEB_ONLY executeG95 (1646-1651) return outside krm-timing; only executeKrm actions and apply stage markers are timed. Fix: wrap the v2- branch in timedAsync('executor.v2-'+action) and canonicalLiveAuthority in timedSync('authority.live').
+7. krm-timing.mjs:28 via krm-rehearsal.mjs:174: rehearsal persists timing under process.cwd(); run from the production root it writes into Production. Fix: in the rehearsal CLI entry set process.env.KRM_TIMING_DIR to a tmpdir path when unset and refuse a cwd under C:/Users/Administrator/ghost-island-production.
+8. krm-rehearsal.mjs:30: git spawned with ambient env; GIT_DIR/GIT_WORK_TREE would redirect init/add -A/commit to a real repo. Fix: spawn with env stripped of GIT_* keys (same rule as krm-hp60-authority-publication liveInputs).
+9. tests/test-krm-rehearsal.mjs:16,22: global tmpdir krm-rehearsal-* count races with any concurrent rehearsal (failed 2 of 4 runs here). Fix: return base in the result and assert !fs.existsSync(r.base).
+10. krm-error-hints.mjs:33-34: /ACCEPTANCE/ shadows /PROVENANCE/, so ACCEPTANCE_VERIFIER_PROVENANCE (stuck finalize) gets "regenerate acceptance files"; KRM_FINITE_ARCHIVE_CAP:* and KRM_FINITE_ARCHIVE_PLAN_REQUIRED fall to 未分類錯誤; KRM_SEAL_CAPACITY_ARCHIVE_PLAN_MISSING hits the SEAL/release-data rule; V2_EXECUTOR_EXACT_SHA_MISMATCH without details hits the generic hash rule. Fix: move PROVENANCE above ACCEPTANCE; add /FINITE_ARCHIVE|ARCHIVE_PLAN|COPY_PLAN|ARCHIVE_CAP/ above the SEAL rule; add an /EXECUTOR_EXACT_SHA_MISMATCH/ rule pointing to v2-preflight git.* rows.
+11. krm-preflight-report.mjs:50-76: collect-all covers release, git, authority, bundle and monitor only; capacity, lease/fence/pending and acceptance evidence are absent, and authority.tooling re-reports the first git.* failure. git.tooling_diff (60) needs release.data, otherwise an invalid release yields a TypeError hint. The executor v2-preflight (krm-release-executor.mjs:1618) is still the old preflightRelease. Fix: add capacity (sealPlanSource on bundle copy_plan) and state fence/lease checks; set authority.tooling needs to ['git.clean','git.published','git.tooling_diff','authority.admission']; add 'release.data' to git.* needs.
+12. krm-tooling-continuation.mjs:42: merge-base status 128 (pin object missing locally) becomes ancestor:false and hint PIN_NOT_ANCESTOR_OF_HEAD. Fix: status 128 returns null so the reason is CONTINUATION_FACTS_MISSING (git fetch).
+
+PART F MONITOR: CLEAN. bundle/manifest chain is hash-bound to journal.bundle_sha256 and receipt.bundle.sha256; Native closure requires closed + lease-released bound to final_receipt, lease/pending absent, state RELEASED/CLOSED; any error resets phases to NOT_PROVEN. Verified by test-krm-deployment-monitor-paths and the rehearsal monitor stage.
+PART C collect-all: PARTIAL (findings 10, 11). PART D timing: PARTIAL (finding 6). PART E rehearsal: BLOCKING (findings 1-5, 7-9).
+DONE-file claims checked: tests/test-krm-preflight-report.mjs and tests/test-krm-finalize-verify-first.mjs from the scope do not exist; their tests live in test-krm-rehearsal.mjs and test-krm-tooling-continuation.mjs.
+PRODUCTION untouched. No edits, commits or pushes. Linear task G8L-179; branches touched none; unpushed none.
+
 ## 2026-10-13 17:03:56 +08:00 | START | G8L-179 gb-r179a + gb-r179b parallel independent reviews of PR #42
 
 START gb-r179a card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T17:03:56+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review-ra head=285876a1 focus=Parts A/B/G safety, read-only
