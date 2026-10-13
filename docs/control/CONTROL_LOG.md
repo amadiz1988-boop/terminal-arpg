@@ -1,3 +1,15 @@
+## 2026-10-14T02:28:00.6934917+08:00 | G8L-171 RESUMED / START | 接續第2步唯讀預檢
+
+Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13683-3893-7833-b4a5-214594bca01b，依本次session turn_context核對。
+工作 = 依 gb-gacha10-run/PROMPT.md RESUME NOTE 2，PR57 已合併1137f91eb704f33a24a99de0ab2a4255d4394f77，不重做第1步。遠端 docs/G8L-171-storage-growth-policy 的 ls-remote 空結果，記為已自動刪除；本次未送刪除命令。
+分支／SHA = gb-gacha9 detached1137f91eb704f33a24a99de0ab2a4255d4394f77，origin/main同SHA；tracked/staged diff均0，原有4份untracked LFS hooks保留。日誌分支control-log，開始已知SHA da873f330536b885ac0edaaaf3b2d21c66d66f9b。
+進行中分支數 = 1；分母為未合併origin/main的origin六類 feat/fix/refactor/docs/test/chore G8L分支，僅test/G8L-184-test-tooling-v1，上限5。
+範圍卡 = 正確等級；既有source-only Web candidate、full rehearsal/debug checks、已授Web deploy、TEST_PLAYER desktop/mobile、LOCKED draw/redeem、KRM finalize/lease RELEASED/pending null、本工作線精確留存清理；產品程式預估0變更，run必要證據與日誌另存。遊戲內容變更即BLOCKED；G8L-184檔案保持原樣。
+預檢／部署／測試 = AGENTS、任務全文、正確POLICY_SUMMARY及容量政策已讀；剩餘new-main文件、capacity/source resolution尚在預檢。candidate建立、rehearsal、freeze、deploy、restart、Browser、finalize、清理均NOT_RUN；Production mutation=0，full verification/total deploy=NOT_MEASURED。
+推送／同步 = 產品1137f91e已合併遠端；本筆日誌自身commit/push/Linear同步尚未執行，完成結果写STATUS及對話。
+下一步／待決策 = 本筆CONTROL_LOG先fetch+rebase、單檔commit、正常push、遠端SHA核對，再以原文同步Linear核對。接續第2步required docs、完整容量與CURRENT live baseline唯讀來源解析；真正preflight失敗立即BLOCKED並停止產品動作。無新增產品決策，不向使用者提問。
+未推送 = 本機run證據與原有hooks保持本機；產品變更0，無待推產品提交。
+
 ## 2026-10-14T02:24:07.4205212+08:00 | G8L-171 BLOCKED | 分支刪除檢查命令失敗，停止發布
 
 Linear = G8L-171；狀態維持 In Progress，未標記 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54。
