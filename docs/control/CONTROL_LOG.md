@@ -1,3 +1,8 @@
+## 2026-10-13 17:12:35 +08:00 | CORRECTION + START | G8L-179 gb-179b relaunch on Claude Code CLI
+
+The Cursor CLI launch at 17:11:41 exited at once: 'You've hit your usage limit for Opus' (Cursor monthly cycle resets 2026-11-13). No work was done. Per the rule (Cursor first, Claude Code only after Cursor quota runs out), relaunching on Claude Code CLI.
+START gb-179b card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:12:35+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool head=285876a1 (claude auth status: loggedIn=true, max)
+
 ## 2026-10-13 17:11:41 +08:00 | START | G8L-179 gb-179b fix all review findings on PR #42
 
 START gb-179b card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T17:11:41+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool head=285876a1 scope=gb-r179b 1-12 + gb-r179a FIX_MINIMAL 1-2 + NO_FIX 6 + HP60-shaped rehearsal fixture
