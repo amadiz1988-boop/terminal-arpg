@@ -11,7 +11,7 @@ import {readKrmSealInput} from './krm-release-identity.mjs';
 import {same,dataHash,bytesHash} from './krm-release-data.mjs';
 import {assertRoot,hash,verifyReference} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
-import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader} from './web-runtime-source-policy.mjs';
+import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_PUBLICATION_'+code);};
 const reference=file=>({path:file,sha256:hash(file)});
 export function buildWebAuthorityProposal(authority,release,facts){
@@ -32,6 +32,7 @@ export function assertWebPublicationBytes(d,baseline,source){
   const old=new Map(baseline.map(r=>[r.path,r])),next=new Map(old),changes=[];
   const read=cachedReader(source.read);
   const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
+  assertGachaPrivateAssetInventory([...shipped],read,baseline);
   for(const p of shipped){
     const bytes=read(p),h=bytesHash(bytes),before=old.get(p);
     if(before&&before.sha256.toUpperCase()===h){need(before.size===bytes.length,'SIZE');continue;}

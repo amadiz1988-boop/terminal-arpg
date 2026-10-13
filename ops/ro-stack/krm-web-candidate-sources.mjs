@@ -8,6 +8,7 @@ import {at,check,sameHash} from './krm-executor-contract.mjs';
 import {privateAdditionRow} from './krm-release-data.mjs';
 import {packageDigest} from '../../scripts/materialize-web-runtime-assets.mjs';
 import {eolVariants} from './krm-web-candidate-stage.mjs';
+import {GACHA_ASSET_RECORD_PATH,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
 
 const digest=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
 const missing=p=>{throw Error('G95_CANDIDATE_SOURCE_REQUIRED:'+p);};
@@ -91,6 +92,12 @@ export function prepareWebCandidateFiles(c,b,privateAssets=null){
   const packages=new Map();
   const rows=[...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),
     ...c.profile.added.map(p=>({path:p,source_class:privateAdditionRow(c.releaseData,p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}))];
+  if(rows.some(r=>r.path===GACHA_ASSET_RECORD_PATH)){
+    const changed=c.profile.paths.includes(GACHA_ASSET_RECORD_PATH),layer=layers.find(l=>l.rows.has(GACHA_ASSET_RECORD_PATH));
+    const bytes=blob(source,changed?c.profile.sha:layer?.web_sha,GACHA_ASSET_RECORD_PATH,{filters:changed});
+    check(bytes,'GACHA_ASSET_RECORD_REQUIRED');
+    assertGachaPrivateAssetInventory(rows.map(r=>r.path),()=>bytes,c.releaseData.inventory);
+  }
   for(const old of rows){
     const file=at(stage,old.path),changed=c.profile.paths.includes(old.path);
     const layer=changed?null:layers.find(l=>l.rows.has(old.path));

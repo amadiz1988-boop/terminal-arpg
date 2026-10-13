@@ -10,7 +10,7 @@ import {validateCutover,AUTHORITY_REF,AUTHORITY_PATH,REPOSITORY} from './krm-v2-
 import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from './web-runtime-source-policy.mjs';
+import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
 import {toolingRefForRelease} from './krm-hp60-successor.mjs';
 import {ignoredConsoleValid} from './krm-player-browser-evidence.mjs';
 
@@ -164,6 +164,7 @@ export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,
   const prior=new Map(p.files.map(r=>[r.path,r])),changes=[],next=new Map(prior);
   const read=cachedReader(source.read);
   const shipped=new Set(webRuntimeReleasePaths(source.paths,read));
+  assertGachaPrivateAssetInventory([...shipped],read,p.files);
   for(const file of shipped){
     const bytes=read(file),after=bytesHash(bytes),old=prior.get(file);
     if(old&&old.sha256===after){need(old.size===bytes.length,'SIZE_MISMATCH:'+file);continue;}
