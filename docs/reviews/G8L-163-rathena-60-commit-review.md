@@ -6,7 +6,8 @@
 ## 結論與交付狀態
 
 指定的 60 個提交已逐筆分類，並依 7 組檢查權威邊界、失敗處理與測試覆蓋。
-確認 1 項遊戲邏輯缺陷 F1，以及 3 項既有測試失效 F2～F4。
+確認 1 項遊戲邏輯缺陷 F1（Opus 複核後為 P3），以及 3 項既有測試失效 F2～F4；
+Opus 複核另增 F5 與 R5～R8，並更正 B、C、G 組各一處敘述。
 F1 在隔離的原始函式重現中留下免費卡片；一般玩家能否持有重現所需的滿額堆疊仍為 `UNKNOWN`。
 本次沒有修改 Native 產品原始碼，也沒有建立修正 PR。
 
@@ -17,6 +18,28 @@ F1 在隔離的原始函式重現中留下免費卡片；一般玩家能否持�
 阻擋來自本機 Git 憑證無法持久化、共用 Git index 不可寫，以及環境未提供 `gh`。
 已改用經認證的 GitHub 唯讀 connector 取得固定 SHA 的證據。
 下列 PASS 限於明列的政策、來源契約與離線函式測試，均不代表正式角色、正式 DB 或部署驗收。
+
+## Opus 5.5 獨立複核（2026-10-13）
+
+執行者 `model=claude-opus-5-5 effort=medium`，以本機完整 Native clone
+`C:/Users/Administrator/source/ghost-island-rathena` 唯讀核對（`git show`／`git grep`，未 checkout、未寫入）。
+`git rev-list --count 2eae2309..e783ec59` = 60，`git diff --shortstat` = 175 檔、+34,633／−1,076，與上表一致；
+`origin/main` 仍為 `4e35fb7e`，`e783ec59..4e35fb7e` 只改 5 檔，皆不涉及卡片合成。
+
+| 項目 | 複核結果 |
+| --- | --- |
+| 60 筆序號、SHA、7 組歸屬與各組筆數（22／5／9／10／8／3／3） | 成立 |
+| F1 來源缺陷與引入提交 | 成立；嚴重度由 P1 改為 P3，理由見 F1 可達性複核 |
+| F2 survival runner | 成立；`handle_survival(` 在 e783ec59 與 main 只存在於 `persistent_agent_survival.inc` |
+| F3 explicit-intent fixture | 依賴缺口成立（`hp_rows`／`parse_farm_payload` 由第 60 筆加入，fixture 無定義）；本輪未重跑 MSVC |
+| F4 funds travel fixture | 依賴缺口成立（`chrif_teleport_ready`／`chrif_teleport_prepare`／`pa_tp::`／`teleport_command` 由第 56 筆加入）；本輪未重跑 MSVC |
+| G138 開關、generated registry 0 端點、卡池數值、`READ_ERROR` 改名 | 成立 |
+| B 組「execute 再驗證裝備」 | 更正：只驗 generation／slot／item 身分及消耗，沒有檢查是否已裝備，見 R7 |
+| C 組「Hub 同圖走有限 approach」 | 更正：起點與目前皆在 Hub 且同圖時走 `HUB_DIRECT`，跳過 approach 距離檢查，見 R8 |
+| G 組「讀取錯誤暫停並保留 ownership」 | 部分成立：輪詢路徑成立；啟動載入路徑會隔離，見 F5 |
+| 新增 | F5、R5～R8 |
+
+本複核同樣沒有建立 Native 修正分支，也沒有執行 build、DB 或 Production 操作。
 
 ## 範圍與證據基線
 
@@ -128,7 +151,8 @@ sale 依 slot／item／generation 驗證，不接受客戶端價格或角色身�
 master／dynamic shop 的特殊流程在嚴格模式受限制，未列為新增價格缺陷。
 
 Refine prepare 與 read model 只投影選項、費用、材料與原生機率；
-實際 execute 再驗證世代、裝備及消耗，結果以權威 readback 判斷。
+實際 execute 再驗證世代、slot／item 身分及消耗，結果以權威 readback 判斷；
+未檢查目標是否已裝備（Opus 複核更正，見 R7）。
 既有成功機率比較語意沿用，沒有藉審查更改精煉平衡。
 
 Kafra 依 account、storage／inventory 世代與完整 slot 身分 admission；
@@ -153,7 +177,9 @@ Refine fixture 的 99 checks PASS 只涵蓋 fixture，無法替代交易整體 P
 approach 重用分段 navigation，以實際座標進展更新時計；
 重試不刷新總 deadline，stale command 不取消新 owner 的路徑。
 服務進入在 warp 前持久化 executing 邊界，檢查 origin、combat、map 與合法落點；
-Hub 同圖走有限 approach，跨圖失敗明確結束，不宣稱已到達。
+起點與目前位置都在 Hub 且與 NPC 同圖時走 `HUB_DIRECT`，跳過 approach 距離檢查直接 ready
+（persistent_agent.cpp L13253–13255、L13282–13284，由第 36 筆 `745504b9` 引入；Opus 複核更正）；
+其他同圖情況走有限 approach，跨圖失敗明確結束，不宣稱已到達。
 
 cooldown admission 使用 PA row lock 與 service action 歷史索引；
 `bfd4c1a1` 的 migration 與查詢將無關 command history 排除。
@@ -259,7 +285,7 @@ F4 是舊 funds travel harness 未同步新協定依賴，不能計為傳送 gam
 
 | ID | 分類／嚴重度 | 摘要 | 處置 | 理由／目前狀態 |
 | --- | --- | --- | --- | --- |
-| F1 | 遊戲邏輯／P1（來源；玩家可達性 UNKNOWN） | 批次卡片產物中段加入失敗，前段免費產物保留 | FIX_MINIMAL | 原函式重現；獨立 Native 小 PR，Git／gh 阻擋 |
+| F1 | 遊戲邏輯／P3（原子性缺陷；觸發需約 30 萬重量單位，見 F1 可達性複核） | 批次卡片產物中段加入失敗，前段免費產物保留 | FIX_MINIMAL | 原函式重現；獨立 Native 小 PR，Git／gh 阻擋 |
 | F2 | 測試／P2 | survival 抽取器找不到移至 .inc 的 handle_survival | FIX_MINIMAL | 當前來源必然在 extract 階段失敗；獨立測試 PR |
 | F3 | 測試／P2 | explicit-intent fixture 缺少 HP rows／parser 依賴 | FIX_MINIMAL | 實際抽取 C++ 編譯失敗；獨立測試 PR |
 | F4 | 測試／P2 | funds travel fixture 缺少 G138 類型及 transport 依賴 | FIX_MINIMAL | 實際抽取 C++ 編譯失敗；獨立測試 PR |
@@ -267,6 +293,11 @@ F4 是舊 funds travel harness 未同步新協定依賴，不能計為傳送 gam
 | R2 | 覆蓋缺口 | 真 DB、完整 build、正式角色、Browser 與 latency | NO_FIX | 本輪沒有此證據或正式寫入授權；不得補造 PASS |
 | R3 | 歷史修正 | PR #1 的 G8L-162 HP pause 規則修正 | NO_FIX | 已在 main，不重複開修正或改 HP60 release |
 | R4 | 理論風險 | fingerprint 雜湊碰撞等未重現情境 | NO_FIX | 沒有可重現功能缺陷，不新增治理或第二套模型 |
+| F5 | 持久化／P3（Opus 新增） | 啟動載入時 rollout policy 讀取錯誤直接寫入 QUARANTINED | RETURN_TO_USER | 行為在基底 2eae230 已存在；第 58 筆只補輪詢路徑。是否開修正任務由中控決定 |
+| R5 | 設定耦合（Opus 新增） | char 啟用 G138 V2、map 未啟用時，legacy 存檔被 DB 現值覆蓋且下線不設 offline | RETURN_TO_USER | 預設兩端皆關閉；屬啟用 V2 時的部署前置條件 |
+| R6 | 上游語意偏離（Opus 新增） | 第 5 筆讓全域 `pc_additem` 堆疊比較多 5 個欄位 | NO_FIX | 只會讓更多物品分格，不產生複製；記錄供後續上游合併比對 |
+| R7 | 行為記錄（Opus 新增） | PA 精煉可作用於已裝備物品 | NO_FIX | 與上游 refine UI 相同；屬既有行為，非本批引入的缺陷 |
+| R8 | 文件漂移（Opus 新增） | ServiceEntryNativeContract.md 未記載 `HUB_DIRECT` | RETURN_TO_USER | 程式行為刻意（轉職契約 L74–75 已記載）；文件修正由中控排入 |
 
 ### F1：先發產物，後段失敗時不扣材料與 Zeny
 
@@ -300,6 +331,16 @@ weight=300110 max_weight=1000000
 item weight=10、maxWeight=1,000,000 是 fixture 參數。
 本次沒有證明普通角色的合法職業／裝備可取得該 maxWeight，沒有證明 Production 已被利用。
 已證明的是：來源允許的狀態通過前置後，會在中段失敗留下免費產物。
+
+F1 可達性複核（Opus 5.5，2026-10-13，固定 e783ec59）：
+
+- 三池共 709 張卡在 `db/re/item_db_etc.yml` 的 Weight 全為 10，皆無 Stack 限制；`db/import` 沒有 item_db 覆寫。
+- `pc_additem` 的其他失敗路徑已被前置擋下：空格以 `pc_inventoryblank`（只計 `inventory_slots` 內）要求 ≥ batch，重量以 batch × 最重產物預檢，`amount ≤ max_batch=50 < MAX_AMOUNT`。
+- 唯一剩餘的中段失敗是既有同卡堆疊 > 30000 − 產出數，即至少 29,951 張；角色持有量需 ≥ 299,510 重量單位。
+- `status.cpp` L3717 以 job MaxWeight + STR×300 為基礎；`db/re/job_stats.yml` 的 MaxWeight 最大值為 48,000。
+  技能與狀態加成（L3731–3743）另加；裝備 `bAddMaxWeight` 加總本輪未列舉，可達性仍標 UNKNOWN。
+- 因此 F1 嚴重度由 P1 調為 P3：缺陷屬實，觸發條件遠超一般角色的負重上限；修正方向不變。
+- 批次前（`604d56f4`）只加 1 張且失敗即返回，無前段產物；第 37 筆引入、第 39 筆保留的判定成立。
 
 最小修正候選：每個已抽取且合併的產物先用現有 `pc_additem(... validate_only=true)` 全數檢查，
 全部通過才進行任何 mutation；抽取後失敗維持 UNKNOWN，不重抽。
@@ -343,6 +384,36 @@ item weight=10、maxWeight=1,000,000 是 fixture 參數。
 固定 disabled 模式驗證既有資金待命行為；不改任何 G138 產品程式。
 同樣存在 compiler output 解碼遮蔽，需保留可讀失敗證據。
 獨立測試 PR；`FIX_STATUS=NOT_IMPLEMENTED`。
+
+### F5：啟動載入的 rollout 讀取錯誤造成持久隔離（Opus 新增）
+
+`request_load` 在 persistent_agent.cpp L8026–8031 呼叫 `rollout_permitted` 時沒有傳入 `read_result`；
+`rollout_permitted`（L1331–1340）在 `persistent_agent_state_load_rollout_policy` 回傳 SQL_ERROR 或 NextRow 錯誤時
+回 false，原因 `ROLLOUT_SCHEMA_UNAVAILABLE`，呼叫端接著 `quarantine(stored, …)`；
+`quarantine`（L7551 起）呼叫 `persistent_agent_state_mark_quarantined` 寫入 DB。
+同一讀取錯誤在指令路徑（L8143、L8218）只拒絕指令，不改 ownership。
+基底 `2eae230` 的 L6746–6752 已是同樣寫法，因此不是 60 筆引入；第 58 筆 `a113a33f` 的 READ_ERROR 分流未涵蓋此路徑。
+現行 main `4e35fb7e` 同一呼叫位於 L8045，問題仍存在。
+隔離只在 mark 寫入成功時持久；短暫 DB 錯誤期間此寫入本身也可能失敗，實際發生率 UNKNOWN。
+最小候選：此呼叫傳入 `read_result`，READ_ERROR 時延後載入，不呼叫 quarantine。處置 RETURN_TO_USER。
+
+### R5：G138 V2 的 char／map 設定不一致（Opus 新增）
+
+char.cpp L296–298 與 chrif.cpp L173–174 各自讀取 `PERSISTENT_AGENT_TELEPORT_ATOMIC_V2`。
+char 端為 `1` 且角色已有 TP marker 時，`char_pa_teleport_filter_legacy`（L401–406）以 DB 現值覆蓋 legacy 存檔的
+zeny、last_point 與 HP；char_mapif.cpp L589 在 `char_pa_teleport_registry_owned` 為真時略過 `char_set_char_offline`。
+map 端未設 `1` 時只送 legacy 存檔，記憶體中新增的 Zeny 與位置不寫入 DB。
+預設兩端皆關閉時不觸發。啟用 V2 前須確認兩端同時啟用；處置 RETURN_TO_USER。
+
+### R6～R7：行為記錄（Opus 新增）
+
+- R6：第 5 筆 `c187bcb0` 在 pc.cpp `pc_additem` 的堆疊比對加入 identify、refine、attribute、enchantgrade、option，
+  影響所有呼叫端；結果是更嚴格的分格，不產生複製。後續合併上游 rAthena 時需保留此差異。
+- R7：PA 精煉準備（clif.cpp L22670）與受理（persistent_agent.cpp L8899–8908）未檢查 `equip`；
+  成功後未呼叫 `status_calc_pc`。與上游 `clif_parse_refineui_refine` 相同。
+
+另核對無缺陷：Merchant／Kafra 交易順序、`complete_service` 單一 SQL transaction（L2287–2333）、
+服務進入冷卻（row lock 與 `service_enter` 歷史索引）、轉職雙重技能點檢查、直接 Zeny 掉落 64 位元預檢與 owner 選擇。
 
 ## 本輪測試明細
 
@@ -505,9 +576,9 @@ fatal: Unable to create '.../terminal-arpg/.git/worktrees/terminal-arpg/index.lo
 | 任務 | G8L-163，Linear 讀取狀態 In Progress |
 | 修改的產品／部署分支 | 無 |
 | 文件分支 | docs/G8L-163-rathena-60-commit-review |
-| 文件提交 SHA | 未產生；HEAD 仍為 92b0fe50 |
-| normal push | NOT_RUN，無可提交內容的 Git index |
-| docs PR | 未建立 |
+| 文件提交 SHA | Codex 執行當時未產生；其後由中控提交為 `11df88a6` |
+| normal push | Codex 執行當時 NOT_RUN；`11df88a6` 已在 origin 文件分支 |
+| docs PR | 其後建立為 terminal-arpg PR #32；Opus 複核以新提交接續同一分支 |
 | F1～F4 各自小 PR | 未建立；每項須單獨 Native branch／PR |
 | control-log 提交／推送 | BLOCKED；共用 Git 寫入限制，未切換其他分支 |
 | Linear 同文留言 | NOT_RUN；control-log 尚未成功推送 |
