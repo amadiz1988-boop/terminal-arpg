@@ -1,3 +1,15 @@
+## 2026-10-14T02:59:33.497639+08:00 | G8L-171 START | 原樣還原提交與 PR CI 接續
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136a0-928a-7610-a807-940bf53bb983，launch/turn_context 實際設定核對 PASS。
+工作 = 執行 gb-gacha14-run/PROMPT.md；核對前輪 staged SHA-256 與 tree，原樣提交四檔、正常 push、建立 PR 並同步 G8L-188 測試失敗留言；等待 CI，僅在失敗限於還原測試且 main 上真實工具存在時，以第二筆最小 commit 補回 player-scenario-runner registry entry。
+驗收 = PR CI GREEN；CONTROL_LOG 與 G8L-171 完整同文同步並讀回；READY PR 後停止。
+分支／已知 SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77，四檔 staged tree=9595b11a25658ae22f9b7fc9f09a3487f2d42a39 與前輪完全相同；產品 commit/push、PR、CI 尚未執行。日誌分支 control-log，本筆自身提交與推送尚未執行。
+進行中分支數 = 2；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+測試 = 前輪還原測試在 scripts/test-check-debug-tool-evidence.mjs:45 FAIL，current registry 無 player-scenario-runner 登記；structure full/staged、registry、diff-check 與 exact staged preflight PASS，121 refs、97 required、24 G8L-188 exceptions、0 missing。當前核對三檔 source/staged/work bytes、SHA-256/size 與 prior staged tree PASS；AGENTS.md staged 僅第 5 行路徑修復。
+部署 = NOT_RUN；Production、main push、merge 均未執行。保留既有 untracked hooks，G8L-184 檔案不在本次 scope。
+下一步 = 日誌 fetch+rebase、單檔 commit、正常 push、遠端 SHA 核對；將本筆完整原文同步 G8L-171 後，原樣提交四檔並建立 PR。STATUS 追加各階段 start/end/duration。
+待決策 = 無；其他 CI 失敗或 main 無真實工具時，依任務記錄 BLOCKED 並停止。玩家 Web 品質量測 NOT_MEASURED，本次限靜態政策、checker 與 registry。
+
 ## 2026-10-14T02:54:51.8160419+08:00 | G8L-171 BLOCKED / STOP | 原樣還原測試與現行 registry 不相容
 
 Linear = G8L-171；維持 In Progress，未標 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13698-74c3-7033-b5bb-8c7f2a9caea1，實際 launch/turn_context 核對 PASS。
