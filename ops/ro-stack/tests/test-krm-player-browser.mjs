@@ -101,3 +101,23 @@ test('console evidence is sanitized and ignored entries are re-verified downstre
   assert.equal(ignoredConsoleValid([ok,{...ok,text:'app error',url:ORIGIN+'/app.js'}]),false);
   assert.equal(ignoredConsoleValid([{...ok,reason:'OTHER'}]),false);assert.equal(ignoredConsoleValid('x'),false);
 });
+test('CSP text is ignored only as a security Log entry; app console.error with the same text counts',()=>{
+  const app={stackTrace:{callFrames:[{url:ORIGIN+'/app.js'}]}};
+  for(const e of [
+    consoleEntryFromCdp({method:'Runtime.consoleAPICalled',params:{type:'error',args:[{value:BEACON_CSP}],...app}}),
+    consoleEntryFromCdp({method:'Runtime.exceptionThrown',params:{exceptionDetails:{text:BEACON_CSP,url:ORIGIN+'/app.js',...app}}}),
+    consoleEntryFromCdp({method:'Log.entryAdded',params:{entry:{level:'error',source:'javascript',text:BEACON_CSP,url:ORIGIN+'/app.js'}}}),
+  ])assert.equal(isCloudflareOriginConsoleError(e,ORIGIN),false,JSON.stringify(e));
+  const forged={type:'ignored_error',...consoleEntryFromCdp({method:'Runtime.consoleAPICalled',params:{type:'error',args:[{value:BEACON_CSP}],...app}}),
+    page_origin:ORIGIN,reason:CLOUDFLARE_IGNORE_REASON};
+  assert.equal(ignoredConsoleValid([forged]),false);
+});
+test('console text redacts full Authorization values and quoted-key JSON secrets',()=>{
+  const t=s=>logEntry(s,ORIGIN+'/').text;
+  assert.doesNotMatch(t('Authorization: Basic Zm9v'),/Basic|Zm9v/);
+  assert.doesNotMatch(t('header Authorization: Bearer x.y'),/x\.y/);
+  assert.doesNotMatch(t('authorization=Digest user="a", response="b"'),/user=|response=/);
+  const j=t('{"token":"abc123","password": "p w","Session":"s1","api_key":42,"cookie":"c=\\"d\\"","name":"ok"}');
+  assert.doesNotMatch(j,/abc123|p w|s1|42|c=/);assert.match(j,/"name":"ok"/);assert.match(j,/"token":"\[REDACTED\]"/);
+  assert.doesNotMatch(t("{'secret': 'zz'}"),/zz/);
+});

@@ -87,15 +87,19 @@ export function isCloudflareOriginUrl(raw,pageOrigin){
 }
 export function isCloudflareOriginConsoleError(entry,pageOrigin){
   if(!entry||typeof entry!=='object')return false;
-  const csp=CSP_SCRIPT.exec(typeof entry.text==='string'?entry.text:'');
+  // CSP text form counts only as Chrome's own security log entry; console.error/exception text with it uses the URL rule.
+  const csp=entry.event==='Log.entryAdded'&&entry.source==='security'&&CSP_SCRIPT.exec(typeof entry.text==='string'?entry.text:'');
   if(csp)return isCloudflareOriginUrl(csp[1],pageOrigin);
   const urls=[entry.url,...(Array.isArray(entry.stack_urls)?entry.stack_urls:[])].filter(x=>x!==undefined&&x!==null);
   return urls.length>0&&urls.every(x=>isCloudflareOriginUrl(x,pageOrigin));
 }
 // Evidence keeps origin+path only: query, hash and credential-like values are dropped before storage.
 const cleanUrl=raw=>{try{const u=new URL(raw);return u.origin==='null'?u.protocol:u.origin+u.pathname;}catch{return String(raw).slice(0,200);}};
+// Quoted-key JSON values and the whole Authorization header value (scheme + credential) are redacted too.
 const cleanText=t=>String(t??'').replace(/https?:\/\/[^\s'"<>]+/g,cleanUrl)
-  .replace(/\b(token|password|passwd|secret|cookie|session|authorization|api[_-]?key)\s*[:=]\s*\S+/gi,'$1=[REDACTED]')
+  .replace(/(["'])(token|password|passwd|secret|cookie|session|authorization|api[_-]?key)\1\s*:\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,}\]]+)/gi,'$1$2$1:"[REDACTED]"')
+  .replace(/\bauthorization\s*[:=]\s*[^\r\n]*/gi,'authorization=[REDACTED]')
+  .replace(/\b(token|password|passwd|secret|cookie|session|api[_-]?key)\s*[:=]\s*\S+/gi,'$1=[REDACTED]')
   .replace(/\bbearer\s+\S+/gi,'Bearer [REDACTED]').slice(0,500);
 export function consoleEntryFromCdp(m){
   const p=m?.params??{},frames=s=>(s?.callFrames??[]).slice(0,20).map(f=>cleanUrl(f.url));let text,url,stack,source;
