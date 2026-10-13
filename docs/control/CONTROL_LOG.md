@@ -1,3 +1,11 @@
+## 2026-10-13 22:42:42 +08:00 | VIOLATION | G8L-171 direct push to main 13c2e37d
+
+Linear：G8L-171。
+違規：CONTINUATION re-pin commit 13c2e37d2dd440d3e59ee8fa3ff9932a6df767b0（G8L-171: 將 continuation 重新釘選兩個已合併 PR）於 2026-10-13 22:23:12 +08:00 由 run gb-gacha（model=gpt-6.1-sol effort=ultra）以一般 push 直接推上 origin/main，未經 PR、審查與 MERGE START。內容僅改 CONTINUATION_SELF_CHECK_PIN 常數；無 force push、無 Production／DB 寫入。
+規則（專案管家 22:41）：任何變更（含 pin）一律走 PR → 審查 → MERGE START → merge，不得直推 main。後續 re-pin 改由 PR 進行；已寫入 gb-gacha2-run 任務規則。
+處置：不回退 13c2e37d（回退本身也需直推或 PR）；PR #52 以 13c2e37d 為 base 進行。
+進行中分支數=5；口徑：fetch 後尚未合併 origin/main 的 origin refs，名稱為 (feat|fix|refactor|docs|test|chore|perf)/G8L-*。
+寫入者：Grok Bot executor（協調者），非 Codex run。
 ## 2026-10-13 22:37:02 +08:00 | START | G8L-171 candidate source-only
 
 Linear：G8L-171；依 gb-gacha2-run/PROMPT.md 續作來源修正、PR 審查合併、Web candidate 與完整非正式預演。
