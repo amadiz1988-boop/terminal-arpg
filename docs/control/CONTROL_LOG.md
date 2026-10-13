@@ -1,3 +1,18 @@
+## 2026-10-13 22:42:51 +08:00 | MERGE START | G8L-171 PR #52
+
+Linear：G8L-171；依 PROMPT.md 合併 source-only prepare 修正。
+分支：fix/G8L-171-candidate-source-only；精確已推送 head=58661e16553d1a3f6d1a33ea181ac3cb672f8fcd；main=13c2e37d2dd440d3e59ee8fa3ff9932a6df767b0。
+進行中分支數=6；fetch 後尚未合併 origin/main 的 origin refs 且含 G8L 編號，大小寫不敏感。
+測試：source regression 舊碼 2 FAIL，新碼4 PASS；直接34 PASS；全KRM459 PASS/0 FAIL/1既存SKIP，50219.8162ms；structure/diff PASS。
+審查：model=gpt-6-astra effort=medium；session=01a135b5-1646-76d3-99ac-5cb129e7c74b；精確head VERDICT CLEAN，無待修finding，tooling-only；耗時67754.7292ms。
+CI：run38415373712 success；PR #52 mergeable=true/clean；兩檔變更，PR #51/G8L-184 overlap=NONE。
+Production：2026-10-13T22:42:51.2249949+08:00 唯讀state=FINALIZED fence41/rev13，lease RELEASED，pending與lease檔 absent，finalize node程序0；合併前再核對。
+部署：0；DB寫入0；runtime重啟0；main freeze=NO；新worktree0。
+下一步：本條 CONTROL_LOG 推送與 Linear 同文核對成功後普通 merge PR #52；MERGE DONE 同步，再以既有 clean Web checkout/私有資產來源建置 candidate 並完整 rehearsal。
+待決策：無；若需要修改受保護的 rehearsal re-pin 檔案即 BLOCKED，現有continuation自檢已PASS。
+未推送：產品無；run執行證據留本機；既有未追蹤.githooks四檔保留。
+日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後在本次STATUS及對話回報。
+
 ## 2026-10-13 22:42:42 +08:00 | VIOLATION | G8L-171 direct push to main 13c2e37d
 
 Linear：G8L-171。
