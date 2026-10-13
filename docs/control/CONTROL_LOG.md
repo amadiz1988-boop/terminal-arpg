@@ -1,3 +1,16 @@
+## 2026-10-14T01:36:31.6453482+08:00 | G8L-171 START / PR56 DELTA FIX
+
+Linear = G8L-171
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13654-a84c-7e43-8ea1-27f60ffa606f，實際 session 已核對，未發出 priority 呼叫。
+工作 = 依 PR56 review 6151402141，只修正舊 receipt 缺 source_class 沿用 baseline class，以及舊 sealed admission 的 web_sha 選擇 live_canonical_sha ?? product.web_sha ?? release.web_sha；各補一個失敗先行回歸測試。
+分支／已知 SHA = fix/G8L-171-overlay-chain-inherit；HEAD=origin branch=PR56 head=222a412b8a90ccb1bbd1540a1047fa70be126802，已 fetch 核對。
+推送 = 產品尚未新增提交／推送；本筆 control-log 尚未提交，提交後正常推送，再完整同文留言 Linear。
+進行中分支數 = 2；未合併 origin/main 且符合六類命名的 origin 分支：fix/G8L-171-overlay-chain-inherit、test/G8L-184-test-tooling-v1，上限5。
+範圍／處置 = review 1、2 FIX_MINIMAL；3～6 NO_FIX，超出本次指定兩項 delta，保留原審查紀錄；預估4個程式／測試檔約50行，另寫必要驗證紀錄，不改遊戲內容或G8L-184檔案。
+測試 = 尚未執行；紅燈回歸 → 最小修正 → 相關 suites／完整 KRM／structure／debug registry → 正常推送 → exact head CI GREEN。
+部署 = 未執行；禁止 Production prepare／deploy／freeze／writes、merge、push main；不啟動其他 runtime。
+下一步／待決策 = 完成兩项修正、PR56 delta 留言與 CONTROL_LOG／Linear 同步，寫 READY_FOR_DELTA_REVIEW 後停止；遇實際阻擋則保存原因並立即停止。
+
 ## 2026-10-14T01:27:05.3711900+08:00 | G8L-171 READY_FOR_OPUS / PR56 CI GREEN
 
 Linear = G8L-171
