@@ -1,3 +1,36 @@
+## 2026-10-14T05:25:58.470637+08:00 | G8L-171 BLOCKED | 完整 gacha delivery 缺口
+
+工作 = gb-gacha20 已完成正式前檢與 source-only baseline 解析；依 PROMPT.md「Do not edit tooling」及「Any other blocker: BLOCKED with precise reason」停止，未建立 incoming candidate，未部署。
+model=gpt-6.1-sol effort=ultra；session=01a1371b-cc73-7131-b2f6-a388f65c88db。FAST OFF evidence = launch.ps1 的 -c service_tier="default"；自身 turn_context 無 service_tier 欄位，actual service_tier=UNKNOWN／【資料不足，無法確認】；FAST_OFF_EVIDENCE.txt 保留原文。未改 config.toml。
+LAST_GOOD = 正式前檢 8/8 PASS；tooling f1171f76cf504e5515007b735c8ffe0f9115826d 與 source 6b18929200250339f9e32c60787006377b5fc0cb exact clean；published ref refs/heads/pin/gacha-web-6b189292 exact SHA 與 main ancestry PASS。DEPLOY PIN cleanup-protected、排除分支上限。
+CURRENT = 正式基線 PC10_G8L162_HP60_NATIVE_FORWARD_20261012，fence=41，revision=13，FINALIZED；7535 檔 hash PASS。release draft PC10_G8L169_WEB6B18_FORWARD_20261013，digest 923FD8983F27E2CE76E2749B7392A1C0DCB81B7B1F905CB26A2AF662F02FF0F2，7541 檔、49 changed paths；tooling fingerprint 8D82E481C102A64D39E1FA2EED1CFC6D341C316A8120661544E8E71957F83337。
+FIRST_BROKEN_TRANSITION = 真實轉蛋 module 的檔案依賴轉入 complete promotion inventory：gacha-media.mjs:9 引用 ../../docs/project-control/world-tree-gacha-v1-private-assets.json，但該文件不在 derived inventory；正式 webRuntimeReleaseClass 回 null。
+ROOT_CAUSE = pinned web-runtime-source-policy.mjs:82-99 只准入既有 path classes 與固定 import closure；轉蛋 private-assets record 位於 docs/project-control，沒有符合准入路徑。該檔已存在於 clean exact Web source，SHA256=1B0F4CE593924B12FD1C37D4C1EFDF9A154E68861CE6CF4B6A60FEAEAA38C46A。還原同一 source 檔不會改變發布政策判定，故無法使用任務的 referenced-file exact-restore PR 例外解除。
+ASSET_DELIVERY = 該 record 列出 2145 檔、26478018 bytes；候選 inventory 的 gacha-private-assets rows=0；Production 預設 ops/ro-stack/gacha-private-assets 與該 record 皆不存在。未查證其他自訂環境路徑，不宣稱全機沒有素材。world-tree-gacha-v1-report.md 第5節要求素材納入部署清單或使用已核准位置；本次沒有可接受的完整素材准入證據。
+SECONDARY_GAP = 執行正式 runtimeClosure 時 MODULE_NOT_FOUND: acorn，位置 manifest-runtime-closure.mjs:10；指定 fresh tooling 與5個既有依賴位置未取得 acorn。package-lock.json pin 為8.18.0，未安裝新依賴、未修改 tooling。正式 runtime closure 保持 NOT_RUN，沒有以手工檢查冒稱 closure PASS。
+MINIMAL_FIX = 保存精確阻擋，依任務停止。解除需正式工具 owner 處理 record delivery path 與素材准入契約，並提供可用 pinned parser dependency；本輪不修改工具、manifest 或 authority 來繞過。缺 record 屬發布政策未准入，來源本身沒有待還原的缺檔。
+FILES_CHANGED = 產品與工具 source 0；control-log 上方新增本輪階段紀錄；gb-gacha20-run 新增正式前檢、release draft、readonly baseline/result、delivery preflight、FAST OFF、STATUS 與本輪 helper。其他工作樹、G8L-184、G8L-188 與他次程序未操作。已推送中文編碼損壞紀錄保持原狀，9538e32e UTF-8 補正已同步並讀回。
+TESTS = FORMAL_PREFLIGHT PASS 8/8；readWebPredecessorBaseline＋prepareWebCandidateFiles dry source resolution PASS，7541 virtual writes、7492 inherited rows、49 candidate rows、hash mismatches=0、elapsed_ms=277307.5236；Production payload 未作候選來源，state_unchanged=true，incoming payload writes=0。GACHA_DELIVERY_PREFLIGHT=BLOCKED；正式 policy 分類為 null。registry-only checker PASS。完整 rehearsal NOT_RUN，歷史 fixture PASS 未計入本輪。
+LIVE_ACCEPTANCE = NOT_RUN；專用 live tooling 與 TEST_PLAYER Browser NOT_RUN；首頁載入、API p50/p95、操作反應、long task／掉幀 NOT_MEASURED。抽獎與兌換 LOCKED 是本次部署約束，未取得本轮 live readback。
+GIT_CHECKPOINT = RESUMED c417f2de4de0ec19d5bbf6a5e422481cd278592f、UTF-8 補正 9538e32e4fa2801f51fb30f4f018f84e7c7b2063、PREFLIGHT START cbb21a1363c1777a4d95bda16accc092633ab487、BASELINE START d8809513f8c6d00b3ab96db81ef788f356e96ecc；正常 push／remote SHA／single-file PASS，Linear 同文獨立讀回 PASS。本筆日誌自身 commit／push／Linear 尚未執行，最终結果在 STATUS 與對話回報。
+PRODUCTION_TOUCHED = NO_MUTATION；Production metadata／基線檔 hash 唯讀；incoming payload writes=0；candidate staging、main freeze、authority publication、lease、DB、Native、restart、apply、finalize、rollback 全部 NOT_RUN。
+READY / DONE = BLOCKED／NO；G8L-171 保持 In Progress。
+分支／推送 = 只使用 control-log 回報分支；指定 roots 維持 detached；沒有產品新提交、新分支、產品 push、main push、force push、merge、刪分支或新 worktree。
+進行中任務分支數 = 2；按 origin/main 未合併且符合 G8L 任務命名者 origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1，DEPLOY PIN 排除；全專案 active owner 未確認。
+未推送 = 本輪證據與 STATUS 留於 gb-gacha20-run，不納入產品 Git；產品／工具無變更。CONTROL_LOG 各階段已獨立推送，本筆同步結果待完成。
+Review finding 處置 = 缺 record delivery／gacha asset admission RETURN_TO_USER，理由為來源檔已存在，修復需修改 pinned 政策與素材准入，任務明訂其他 blocker 停止；parser dependency 缺口 RETURN_TO_USER，理由為本輪沒有可用既有依賴且不得修改 tooling；UTF-8 回報損壞 FIX_MINIMAL，append-only 補正已完成，舊條目保持不可變。
+證據 = gb-gacha20-run/FORMAL_PREFLIGHT.json、candidate-release-draft.json、readonly-baseline.json、readonly-result.json、GACHA_DELIVERY_PREFLIGHT.json、FAST_OFF_EVIDENCE.txt、LOG_*.json、STATUS.md。各 phase start/end/duration 依實際時計追加，未執行階段保持 NOT_RUN。
+下一步 = 正常 push 本筆 CONTROL_LOG、完整同文同步 Linear G8L-171、獨立讀回與 remote SHA 核對，STATUS 最後一行寫 BLOCKED 後退出；後續 owner 修正正式 delivery／依賴契約後，再按新的授權從此 checkpoint 續作，沒有本輪人類確認問題。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_IDS = N/A
+DEBUG_TOOL_COMMAND = node scripts/check-debug-tool-evidence.mjs --registry-only；formal inputs／readWebPredecessorBaseline／prepareWebCandidateFiles／webRuntimeReleaseClass read-only checks
+DEBUG_TOOL_RESULT = REGISTRY_PASS；INPUTS_PASS；SOURCE_RESOLUTION_PASS；GACHA_DELIVERY_BLOCKED
+DEBUG_TOOL_EVIDENCE = FORMAL_PREFLIGHT.json、readonly-result.json、GACHA_DELIVERY_PREFLIGHT.json；checker 實際 stdout 及 session log
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪只讀來源／metadata／發布政策、同步日誌；没有產品 runtime 或 gameplay control-flow 修改，完整 rehearsal 與 live debugging 未執行。
+DEBUG_TOOL_CHECK = PASS；registry-only checker exit 0，DEBUG_TOOL_REGISTRY=PASS，DEBUG_TOOLING_MANDATORY_V1=PASS。
+
+
 ## 2026-10-14T05:19:22.131704+08:00 | G8L-171 formal_preflight PASS／baseline_source_resolution START
 
 工作 = 正式前檢 8/8 PASS，開始沿用正式 baseline resolver 檢查 source-only 候選的完整來源閉包；本階段只讀來源，incoming payload writes=0。
