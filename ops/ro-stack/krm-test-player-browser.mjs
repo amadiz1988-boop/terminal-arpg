@@ -83,18 +83,43 @@ export async function observeStep(cdp,s,identity){
     case 'bounds':return visible&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;
     case 'image':return e instanceof HTMLImageElement&&e.complete&&e.naturalWidth>0?new URL(e.currentSrc).pathname:null;}return null;})()`);
 }
-async function waitFor(cdp,expression,deadline){
+export async function waitFor(cdp,expression,deadline){
   while(Date.now()<deadline){if(await cdp.evaluate(expression))return;await sleep(150);}throw Error('KRM_PLAYER_BROWSER_UI_TIMEOUT');
 }
-async function click(cdp,selector){
+export async function click(cdp,selector){
   const p=await cdp.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)return null;
     e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return r.width&&r.height?{x:r.x+r.width/2,y:r.y+r.height/2}:null;})()`);
   need(p,'CLICK_UNAVAILABLE');await cdp.call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
   await cdp.call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
 }
-async function fill(cdp,selector,value){
+export async function fill(cdp,selector,value){
   await cdp.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('FIELD_MISSING');
     e.focus();e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+}
+// One scenario check: actions plus measured assertions. Shared by the live and source runners.
+export async function runCheckSteps(cdp,check,{origin,identity,saved,deadline}){
+  const observed=[];let pass=true;
+  for(const step of check.steps){
+    need(Date.now()<deadline,'RUN_TIMEOUT');
+    if(step.action==='navigate')await cdp.call('Page.navigate',{url:origin+step.path});
+    if(step.action==='reload')await cdp.call('Page.reload',{ignoreCache:true});
+    if(['navigate','reload'].includes(step.action))await waitFor(cdp,"document.readyState==='complete'",Math.min(deadline,Date.now()+30000));
+    if(step.action==='click')await click(cdp,step.selector);
+    if(step.action==='fill')await fill(cdp,step.selector,step.value);
+    if(step.action==='wait')await sleep(step.ms);
+    if(step.action==='capture'){
+      const value=await observeStep(cdp,step,identity);need(value!==null&&value!==undefined,'CAPTURE_MISSING');saved.set(step.key,value);
+      observed.push({capture:step.key,value});
+    }
+    if(step.action==='assert'){
+      const expected=step.operator==='eq_saved'?saved.get(step.key):step.expected;
+      let value=null,matched=false;const until=Math.min(deadline,Date.now()+(step.timeout_ms??10000));
+      do{value=await observeStep(cdp,step,identity);matched=compareObservation(value,step.operator==='eq_saved'?'eq':step.operator,expected);if(matched)break;await sleep(150);}while(Date.now()<until);
+      observed.push({observe:step.observe,selector:step.selector??null,path:step.path??null,field:step.field??null,
+        operator:step.operator,expected,value,matched});pass&&=matched;
+    }
+  }
+  return {observed,pass};
 }
 export async function runPlayerBrowser(a){
   const started=Date.now(),deadline=started+480000,output=outputRoot(a.output),views={},errors=[],shots=[],consoleEvents=[],ignoredConsole=[],results=[];
@@ -137,27 +162,7 @@ export async function runPlayerBrowser(a){
       await click(cdp,'#selectEnter');await waitFor(cdp,"!!document.querySelector('#start')?.offsetParent",Math.min(deadline,Date.now()+30000));
       const saved=new Map();
       for(const check of scenario.checks){
-        const observed=[];let pass=true;
-        for(const step of check.steps){
-          need(Date.now()<deadline,'RUN_TIMEOUT');
-          if(step.action==='navigate')await cdp.call('Page.navigate',{url:a.origin+step.path});
-          if(step.action==='reload')await cdp.call('Page.reload',{ignoreCache:true});
-          if(['navigate','reload'].includes(step.action))await waitFor(cdp,"document.readyState==='complete'",Math.min(deadline,Date.now()+30000));
-          if(step.action==='click')await click(cdp,step.selector);
-          if(step.action==='fill')await fill(cdp,step.selector,step.value);
-          if(step.action==='wait')await sleep(step.ms);
-          if(step.action==='capture'){
-            const value=await observeStep(cdp,step,identity);need(value!==null&&value!==undefined,'CAPTURE_MISSING');saved.set(step.key,value);
-            observed.push({capture:step.key,value});
-          }
-          if(step.action==='assert'){
-            const expected=step.operator==='eq_saved'?saved.get(step.key):step.expected;
-            let value=null,matched=false;const until=Math.min(deadline,Date.now()+(step.timeout_ms??10000));
-            do{value=await observeStep(cdp,step,identity);matched=compareObservation(value,step.operator==='eq_saved'?'eq':step.operator,expected);if(matched)break;await sleep(150);}while(Date.now()<until);
-            observed.push({observe:step.observe,selector:step.selector??null,path:step.path??null,field:step.field??null,
-              operator:step.operator,expected,value,matched});pass&&=matched;
-          }
-        }
+        const {observed,pass}=await runCheckSteps(cdp,check,{origin:a.origin,identity,saved,deadline});
         record(check.id,observed,pass);const shot=viewport.width+'-'+check.id+'.png';
         const r=await cdp.call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(output,shot),Buffer.from(r.data,'base64'));
         if(!pass)throw Error('KRM_PLAYER_BROWSER_CHECK_FAILED:'+check.id);

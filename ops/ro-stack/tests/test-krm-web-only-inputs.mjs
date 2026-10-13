@@ -252,6 +252,14 @@ test('dashboard-db formatter evidence is required exactly when the release chang
   assert.throws(()=>buildTestsEvidence({...args,formatterEvidence:formatterContract(tmp(t),{...withDb,digest:H('0')},'source')}),/V2_FORMATTER_IDENTITY/);
 });
 
+// tests.json as written by the tests command: identity plus the checks the source run left to the live run.
+function testsFile(dir,release,{live=[],mutate=r=>r}={}){
+  return put(dir,'tests/tests.json',json(mutate({schema_version:TESTS_SCHEMA,web_sha:release.sources.web.sha,owner_task_id:OWNER,
+    release_id:release.release_id,manifest_digest:release.digest,pass:true,live_required_checks:live})));
+}
+const OWED=['c-potions','e-manifest'];
+const sourceOwed=r=>({...r,not_applicable:OWED.map(id=>({id,reason:'LIVE_APPLIED_TRANSACTION_ONLY',required_live:true})),live_required_checks:OWED});
+const liveRows=(ids,widths=[1440,390])=>r=>({...r,results:[...r.results,...widths.flatMap(width=>ids.map(name=>({width,height:width===390?844:1000,name,result:'PASS'})))]});
 function manifestFile(dir,release,{tx=TX,owner=OWNER}={}){
   const sha=release.sources.web.sha;
   return put(dir,'web-manifest.json',json({promotion_mode:'KRM_DECLARATIVE_WEB_V2',candidate_commit:sha,web_git_sha:sha,
@@ -259,10 +267,10 @@ function manifestFile(dir,release,{tx=TX,owner=OWNER}={}){
 }
 test('acceptance wrapper binds the manifest hash and satisfies the executor predicate',t=>{
   const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha),manifest=manifestFile(raw.dir,release);
-  const r=buildAcceptanceEvidence({transaction:TX,owner:OWNER,webSha:sha,manifest,liveResults:raw.browser});
+  const tests=testsFile(raw.dir,release),r=buildAcceptanceEvidence({transaction:TX,owner:OWNER,webSha:sha,manifest,tests,liveResults:raw.browser});
   assert.equal(r.schema_version,ACCEPTANCE_SCHEMA);assert.equal(r.manifest_sha256,hash(manifest));assert.equal(r.console_errors,0);
   executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release});
-  const out=tmp(t),res=runCli(['acceptance','--transaction',TX,'--owner',OWNER,'--web-sha',sha,'--manifest',manifest,'--live-results',raw.browser,'--output',out]);
+  const out=tmp(t),res=runCli(['acceptance','--transaction',TX,'--owner',OWNER,'--web-sha',sha,'--manifest',manifest,'--tests',tests,'--live-results',raw.browser,'--output',out]);
   executorAcceptancePredicate(read(res.acceptance.path),{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release});
   // A different manifest file (same digest-bound release) is never accepted.
   fs.appendFileSync(manifest,' ');
@@ -273,7 +281,7 @@ test('acceptance wrapper binds the manifest hash and satisfies the executor pred
 
 test('acceptance rejects wrong transaction, owner, SHA, false gates and live formatter gaps',t=>{
   const {release}=derive(t),sha=release.sources.web.sha,raw=rawFiles(t,sha),manifest=manifestFile(raw.dir,release);
-  const base={transaction:TX,owner:OWNER,webSha:sha,manifest,liveResults:raw.browser};
+  const base={transaction:TX,owner:OWNER,webSha:sha,manifest,tests:testsFile(raw.dir,release),liveResults:raw.browser};
   assert.throws(()=>buildAcceptanceEvidence({...base,transaction:'PC10_OTHER_20261013'}),/ACCEPTANCE_MANIFEST_IDENTITY/);
   assert.throws(()=>buildAcceptanceEvidence({...base,owner:'OTHER_OWNER'}),/ACCEPTANCE_MANIFEST_IDENTITY/);
   assert.throws(()=>buildAcceptanceEvidence({...base,webSha:WEB}),/ACCEPTANCE_MANIFEST_IDENTITY/);
@@ -281,7 +289,7 @@ test('acceptance rejects wrong transaction, owner, SHA, false gates and live for
   const bad=rawFiles(t,sha,{mutate:r=>{r.results[4].result='BLOCKED';return r;}});
   assert.throws(()=>buildAcceptanceEvidence({...base,liveResults:bad.browser}),/BROWSER_MOBILE_GATE/);
   const withDb=derive(t,{'ops/ro-stack/dashboard-db.mjs':'export const db=1;\n'}),db=withDb.release,dbRaw=rawFiles(t,db.sources.web.sha);
-  const dbBase={transaction:TX,owner:OWNER,webSha:db.sources.web.sha,manifest:manifestFile(dbRaw.dir,db),liveResults:dbRaw.browser};
+  const dbBase={transaction:TX,owner:OWNER,webSha:db.sources.web.sha,manifest:manifestFile(dbRaw.dir,db),tests:testsFile(dbRaw.dir,db),liveResults:dbRaw.browser};
   assert.throws(()=>buildAcceptanceEvidence(dbBase),/FORMATTER_EVIDENCE_REQUIRED/);
   const live=formatterContract(dbRaw.dir,db,'live');
   assert.throws(()=>buildAcceptanceEvidence({...dbBase,formatterEvidence:live}),/DEPLOYED_HASH_UNAVAILABLE/);
@@ -290,6 +298,33 @@ test('acceptance rejects wrong transaction, owner, SHA, false gates and live for
   executorAcceptancePredicate(r,{tx:TX,owner:OWNER,sha:db.sources.web.sha,manifestSha256:hash(dbBase.manifest),release:db,root:deployed});
   fs.writeFileSync(path.join(deployed,'ops/ro-stack/dashboard-db.mjs'),'drift\n');
   assert.throws(()=>buildAcceptanceEvidence({...dbBase,formatterEvidence:live,productionRoot:deployed}),/V2_FORMATTER_DEPLOYED_IDENTITY/);
+});
+
+test('source not_applicable checks are required_live and the live acceptance fails closed without them (F2)',t=>{
+  const {release}=derive(t),sha=release.sources.web.sha,src=rawFiles(t,sha,{mutate:sourceOwed});
+  const tr=buildTestsEvidence({webSha:sha,owner:OWNER,release,sourceResults:src.tap,browserResults:src.browser});
+  assert.deepEqual(tr.live_required_checks,OWED);executorTestsPredicate(tr,{sha,owner:OWNER,release});
+  for(const bad of [r=>({...sourceOwed(r),live_required_checks:['c-potions']}),r=>({...sourceOwed(r),live_required_checks:undefined}),
+    r=>{const x=sourceOwed(r);delete x.not_applicable[1].required_live;return x;}]){
+    const b=rawFiles(t,sha,{mutate:bad});
+    assert.throws(()=>buildTestsEvidence({webSha:sha,owner:OWNER,release,sourceResults:b.tap,browserResults:b.browser}),/BROWSER_LIVE_REQUIRED_CHECKS/);
+  }
+  const tests=put(src.dir,'tests/tests.json',json(tr)),manifest=manifestFile(src.dir,release);
+  const accept=mutate=>buildAcceptanceEvidence({transaction:TX,owner:OWNER,webSha:sha,manifest,tests,liveResults:rawFiles(t,sha,{mutate}).browser});
+  assert.throws(()=>accept(r=>r),/LIVE_REQUIRED_CHECK_MISSING:c-potions/);
+  assert.throws(()=>accept(liveRows(['c-potions'])),/LIVE_REQUIRED_CHECK_MISSING:e-manifest/);
+  assert.throws(()=>accept(liveRows(OWED,[1440])),/LIVE_REQUIRED_CHECK_MISSING:c-potions/);
+  assert.throws(()=>accept(r=>{const x=liveRows(OWED)(r);x.results.find(y=>y.name==='e-manifest'&&y.width===390).result='NOT_APPLICABLE';return x;}),/BROWSER_MOBILE_GATE/);
+  // A source result relabelled as live still declares the checks owed, so it never satisfies them.
+  assert.throws(()=>accept(r=>sourceOwed(liveRows(OWED)(r))),/LIVE_REQUIRED_CHECK_MISSING:c-potions/);
+  const ok=accept(liveRows(OWED));assert.deepEqual(ok.live_required_checks,OWED);
+  assert.ok(ok.evidence.some(e=>e.kind==='source-browser-tests'&&e.path===tests));
+  executorAcceptancePredicate(ok,{tx:TX,owner:OWNER,sha,manifestSha256:hash(manifest),release});
+  const live=rawFiles(t,sha,{mutate:liveRows(OWED)}).browser,args={transaction:TX,owner:OWNER,webSha:sha,manifest,liveResults:live};
+  assert.throws(()=>buildAcceptanceEvidence(args),/EVIDENCE_FILE_REQUIRED/);
+  for(const mutate of [r=>({...r,live_required_checks:undefined}),r=>({...r,web_sha:WEB}),r=>({...r,manifest_digest:H('9')}),r=>({...r,pass:false})])
+    assert.throws(()=>buildAcceptanceEvidence({...args,tests:testsFile(tmp(t),release,{live:OWED,mutate})}),/ACCEPTANCE_TESTS_IDENTITY/);
+  assert.throws(()=>runCli(['acceptance','--transaction',TX,'--owner',OWNER,'--web-sha',sha,'--manifest',manifest,'--live-results',live,'--output',tmp(t)]),/MISSING_TESTS/);
 });
 
 test('output must be a fresh, empty, absolute, non-production directory',t=>{
