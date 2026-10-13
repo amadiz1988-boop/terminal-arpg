@@ -1,3 +1,11 @@
+## 2026-10-13 23:32:19 +08:00 | BRANCH ARCHIVE+DELETE | G8L-91 / G8L-163
+
+依專案管家 23:32：刪除前先記錄、貼 Linear，再刪除。
+- codex/g8l-91-refine-tooling = c702b9e147c663dfead056a115ec488db6ce78ca → tag archive/g8l-91-refine-tooling-c702b9e1，然後刪遠端分支。
+- docs/G8L-163-rathena-60-commit-review = debc09ce9c70013c2ab3fa59b385f6c18d7c94b3（領先 main 2 commits，僅 docs/reviews/G8L-163-rathena-60-commit-review.md，docs-only；G8L-163 Done）→ tag archive/G8L-163-rathena-60-commit-review-debc09ce，然後刪遠端分支。
+- fix/G8L-169-executor-continuation（1e97d4bb，9 檔 ops/ro-stack 程式碼）暫不處理：含程式碼，需判斷是否仍有用，回報中控。
+進行中分支數（新口徑：所有未合併 origin/main 的遠端分支）=249；其中 G8L 編號 5。上限 5 依新口徑已大幅超過，回報中控。寫入者：Grok Bot executor（協調者），非 Codex run。
+
 ## 2026-10-13T23:30:01.1488073+08:00 | G8L-171 MERGE DONE / CANDIDATE START | PR53
 
 - Linear：G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；本輪session已核對。
