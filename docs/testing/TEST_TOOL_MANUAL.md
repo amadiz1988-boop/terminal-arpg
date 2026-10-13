@@ -109,6 +109,28 @@ SQL 執行需 G8L_TEST_DB_HOST／PORT／USER／PASSWORD 與 G8L_TEST_PASSWORD �
 
 production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。帳號 CLI 的 production 執行保持 BLOCKED，直到 canonical isolation 與逐筆 CONTROL_LOG callback 接入並驗證；ADDENDUM 1 的既有授權維持，不重複向人類索取批准。
 
-## B、D 與部署後接線
+## B：分段延遲、趨勢與一頁摘要
 
-延遲、趨勢、一頁摘要與 Browser 最後會隨對應工具交付補齊；部署工具保持原樣，独立指令由中控於合併後接線。
+```powershell
+node scripts/test-tooling.mjs latency --mode mock --samples 20 --output <本次.json> --summary-output <一頁摘要.md>
+node scripts/test-tooling.mjs latency --mode source --definitions <情境.json> --thresholds <門檻.json> --previous <上次.json>
+node scripts/test-tooling.mjs latency --mode live --definitions <唯讀情境.json> --samples 20 --deployed-sha <現場完整WebSHA> --output <部署後.json>
+node scripts/test-tooling.mjs trend --current <部署後.json> --previous <上次部署.json> --ratio 1.2 --absolute-ms 20 --output <趨勢.json>
+node scripts/test-tooling.mjs summary --current <本次.json> --previous <上次.json> --summary-output <一頁摘要.md>
+```
+
+`npm run test:player-protocol`、`test:player-latency`、`test:player-latency-trend` 是新主力入口。其原始 JSON 的 evidence 與 coverage 必須保留；exit=2 表示缺口、失敗或延遲警告，不能視為全綠。
+
+每個動作重播 20 次，最多 100 次。量測送出至接收、server processing、回傳與解析、command confirmation、authoritative readback、狀態更新及完整來回；incoming 另列 server generation、event delivery／parse。p50／p95 使用 nearest-rank，沒有樣本填 null。失敗樣本保留斷點，不混成 0 ms。
+
+门檻 JSON 範例：`{"total":{"p95Ms":150},"serverProcessing":{"p95Ms":50},"actions":{"使用道具":{"total":{"p95Ms":100}}}}`。所有值以毫秒表示；超門檻會指出動作、區段與超出量。這些是工具預設／範例，玩家體感目標與 production 真實量測分列。
+
+source/mock clock 的 server marks 可量測；live HTTP 沒有同一時基的 authoritative server trace 時，server receive／processing 明確標 NOT_MEASURED，只回報 client clock 可觀測區段。source 耗時不能當作 production p95。`--deployed-sha` 只接受 live，且以既有 deploymentState 唯讀來源核對。
+
+部署後可独立呼叫 live latency，再用 trend 與上次比較。預設超過 20 ms 且大於 1.2 倍才警告，兩個門檻均可調整；source 與 live 不比較。此功能不修改部署工具或 G8L-183，正式接線由中控於合併時處理，採用狀態為 OPT_IN_NOT_ADOPTED。
+
+一頁摘要用白話列出哪個動作、哪個區段失敗、來回 p95、超標或退化多少；未涵蓋與未量測項目保留，完整細節在 JSON。
+
+## D：Browser 最後
+
+待 A／B 的具名情境通過並完成 C admission 後，使用租用的 TEST_PLAYER 作最後桌面與手機體驗驗證。Browser 結果獨立於 source/mock 與 GM fixture；正式接線與現場驗收狀態在本次 FINAL.md 回報。

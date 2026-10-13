@@ -101,8 +101,10 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const definitions = defaultProtocolDefinitions(inventory);
     for (const definition of definitions) {
       const action = inventory.actions.find(a => a.id === definition.actionId);
-      const result = await runProtocolDefinition({ action, definition, sourceText: clientText, adapter: mockProtocolAdapter(definition) });
-      expect(result.result, `${definition.name}: ${result.reason}`).toBe('SOURCE_PROTOCOL_PASS');
+      for (let repeat = 0; repeat < 2; repeat++) {
+        const result = await runProtocolDefinition({ action, definition, sourceText: clientText, adapter: mockProtocolAdapter(definition) });
+        expect(result.result, `${definition.name}: ${result.reason}`).toBe('SOURCE_PROTOCOL_PASS');
+      }
     }
     expect(definitions.some(d => d.name.includes('聊天'))).toBe(true);
     expect(definitions.some(d => d.name.includes('log'))).toBe(true);

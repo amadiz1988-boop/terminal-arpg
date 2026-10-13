@@ -4,6 +4,14 @@ import { performance } from 'node:perf_hooks';
 
 const declarationCache = new Map();
 
+function copyFixture(value) {
+  if (value == null || typeof value !== 'object') return value;
+  if (value instanceof Set) return new Set([...value].map(copyFixture));
+  if (value instanceof Map) return new Map([...value].map(([k, v]) => [k, copyFixture(v)]));
+  if (Array.isArray(value)) return value.map(copyFixture);
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyFixture(item)]));
+}
+
 export function clientDeclaration(sourceText, name) {
   let entries = declarationCache.get(sourceText);
   if (!entries) {
@@ -29,7 +37,7 @@ export function clientDeclaration(sourceText, name) {
 // Execute the checked-out client's real request builder and JSON parser in a DOM-free VM.
 // Injected bindings are scenario setup, never an alternative implementation of the function under test.
 export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [] } = {}) {
-  const setup = { ...bindings };
+  const setup = copyFixture(bindings);
   for (const [name, value] of Object.entries(setup.fixedReturns ?? {})) {
     const parts = name.split('.'); let target = setup;
     for (const part of parts.slice(0, -1)) target = target[part] ??= {};

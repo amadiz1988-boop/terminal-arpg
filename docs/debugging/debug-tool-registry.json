@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g8l184-player-protocol-tooling",
+      "status": "READY",
+      "path": "scripts/test-tooling.mjs",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "NATIVE_RECEIVE"],
+      "covers": ["Current Web AST action and incoming-event inventory", "Actual client request builder, parser and state functions", "First broken protocol transition and missing scenario report", "Segmented latency, thresholds and independent postdeploy trend", "Test-only lease reuse and finally reset"],
+      "command": "node scripts/test-tooling.mjs protocol --mode source",
+      "test": "node node_modules/vitest/vitest.mjs run tests/test-tooling-accounts.test.ts tests/test-tooling-protocol.test.ts tests/test-tooling-latency.test.ts",
+      "limits": "Source client plus mock authority only. Complete inventory is not complete scenario coverage. Default result remains INCOMPLETE_COVERAGE. Live is read-only; production fixture writes require proven isolation and per-write CONTROL_LOG adapter. Source timing is not Production latency. No deployment or runtime restart.",
+      "owner": "G8L-184"
+    },
+    {
       "id": "g106-ammo-entry-source",
       "status": "READY",
       "path": "scripts/test-hunt-live-weight-projection.mjs",

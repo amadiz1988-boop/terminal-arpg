@@ -7,6 +7,7 @@ import { runProtocolDefinition, mockProtocolAdapter, liveReadOnlyAdapter } from 
 import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-reference.mjs';
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
+import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -14,7 +15,8 @@ const parse = args => {
   const options = {};
   const flags = new Set(['execute', 'production', 'help']);
   const values = new Set(['mode', 'definitions', 'output', 'native-root', 'pool', 'owner', 'role',
-    'scenario', 'database', 'operation', 'lease', 'origin', 'timeout', 'char', 'samples', 'thresholds', 'previous']);
+    'scenario', 'database', 'operation', 'lease', 'origin', 'timeout', 'char', 'samples', 'thresholds', 'previous',
+    'current', 'summary-output', 'deployed-sha', 'ratio', 'absolute-ms']);
   for (let index = 0; index < args.length; index++) {
     const key = args[index].replace(/^--/, '');
     if (flags.has(key)) options[key] = true;
@@ -113,8 +115,21 @@ export function defaultProtocolDefinitions(inventory) {
 }
 
 export async function runTool(command, options = {}) {
-  if (!['inventory', 'generate', 'protocol', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
-    throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|native-reference|gm-plan|accounts|production-gate [--output <file>]');
+  if (!['inventory', 'generate', 'protocol', 'latency', 'trend', 'summary', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
+    throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|latency|trend|summary|native-reference|gm-plan|accounts|production-gate [--output <file>]');
+  if (command === 'trend') {
+    const current = await readJson(options.current), previous = await readJson(options.previous);
+    return latencyTrend(current.latency ?? current, previous.latency ?? previous,
+      { ratio: Number(options.ratio ?? 1.2), absoluteMs: Number(options['absolute-ms'] ?? 20) });
+  }
+  if (command === 'summary') {
+    const current = await readJson(options.current);
+    const previous = options.previous ? await readJson(options.previous) : null;
+    const trend = previous ? latencyTrend(current.latency, previous.latency ?? previous) : null;
+    const text = plainSummary(current.protocol ?? current, current.latency, trend);
+    if (options['summary-output']) await writeFile(options['summary-output'], text, { mode: 0o600 });
+    return { result: 'SUMMARY_WRITTEN', text };
+  }
   if (command === 'production-gate') {
     return { result: 'PRODUCTION_GATE_READ_ONLY', ...(await productionWriteGate(
       'C:/Users/Administrator/ghost-island-production/ro-stack')) };
@@ -166,7 +181,9 @@ export async function runTool(command, options = {}) {
   const definitions = supplied ? (supplied.definitions ?? supplied) : defaultProtocolDefinitions(inventory);
   const sourceText = await readFile(path.join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
   const results = [];
-  for (const definition of definitions) {
+  const samples = command === 'latency' ? Number(options.samples ?? 20) : 1;
+  if (!Number.isSafeInteger(samples) || samples < 1 || samples > 100) throw new Error('INVALID_SAMPLE_COUNT');
+  for (let sample = 0; sample < samples; sample++) for (const definition of definitions) {
     const action = inventory.actions.find(a => a.id === definition.actionId);
     if (!action) { results.push({ actionId: definition.actionId, result: 'UNCOVERED', reason: 'ACTION_REMOVED_OR_CHANGED' }); continue; }
     const adapter = mode === 'live' ? liveReadOnlyAdapter(options.origin ?? 'http://127.0.0.1:8788',
@@ -175,10 +192,25 @@ export async function runTool(command, options = {}) {
       mode, timeoutMs: Number(options.timeout ?? 5000) }));
   }
   const coverage = coverageReport(inventory, definitions);
-  return { schema: 'player-protocol-result-v1', mode, sourceDigest: inventory.sourceDigest,
+  const protocol = { schema: 'player-protocol-result-v1', mode, sourceDigest: inventory.sourceDigest,
     result: results.some(r => ['FAIL', 'BLOCKED', 'UNCOVERED'].includes(r.result)) ? 'FAIL'
       : coverage.result === 'COVERED' ? 'PROTOCOL_PASS' : 'INCOMPLETE_COVERAGE', coverage, results,
     productionWrites: 0, browser: 'NOT_RUN', outputHint: runRoot };
+  if (command !== 'latency') return protocol;
+  const deployedSha = options['deployed-sha'] ?? null;
+  if (deployedSha && !/^[a-f0-9]{40}$/.test(deployedSha)) throw new Error('INVALID_DEPLOYED_SHA');
+  if (deployedSha && mode !== 'live') throw new Error('SOURCE_MEASUREMENT_IS_NOT_DEPLOYED_LATENCY');
+  if (deployedSha) {
+    const { deploymentState } = await import('../ops/ro-stack/dev-console/providers.mjs');
+    if (deploymentState().webGitSha !== deployedSha) throw new Error('DEPLOYED_SHA_READBACK_MISMATCH');
+  }
+  const latency = latencyReport(results, { mode, sourceDigest: inventory.sourceDigest, deployedSha,
+    ...(options.thresholds ? { thresholds: await readJson(options.thresholds) } : {}) });
+  const previous = options.previous ? await readJson(options.previous) : null;
+  const trend = previous ? latencyTrend(latency, previous.latency ?? previous) : null;
+  const summary = plainSummary(protocol, latency, trend);
+  if (options['summary-output']) await writeFile(options['summary-output'], summary, { mode: 0o600 });
+  return { schema: 'player-test-tooling-report-v1', result: protocol.result, protocol, latency, trend, summary };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -186,7 +218,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [command, ...args] = process.argv.slice(2), options = parse(args);
     const result = await runTool(command, options);
     await emit(result, options.output);
-    if (['FAIL', 'INCOMPLETE_COVERAGE'].includes(result.result)) process.exitCode = 2;
+    if (['FAIL', 'INCOMPLETE_COVERAGE', 'REGRESSION_WARNING', 'LATENCY_WARNING'].includes(result.result) ||
+        result.latency?.warnings?.length || result.trend?.warnings?.length) process.exitCode = 2;
   } catch (e) {
     console.error(JSON.stringify({ result: 'BLOCKED', reason: e.message, productionWrites: 0 }));
     process.exitCode = 2;
