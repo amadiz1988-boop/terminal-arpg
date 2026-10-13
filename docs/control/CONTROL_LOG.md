@@ -1,3 +1,26 @@
+## 2026-10-13 13:50:50 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f8
+
+gb-f8 START 2026-10-13T13:45:06+08:00 model=claude-opus-5-5 effort=medium cwd=C:\Users\Administrator\.codex\worktrees\g8l169-login-probe task=G8L-169 live login read-only probe
+
+gb-f8 DONE 2026-10-13T13:50:14+08:00 model=claude-opus-5-5 effort=medium
+LIVE_LOGIN=OK (details %TEMP%\gb-f8-live.txt; raw %TEMP%\gb-f8-probe\result.json, verify.json, desktop.png, mobile.png)
+LAST_GOOD=live login page usable: after init #loginSubmit enabled, 72x28, top element = self, at 1440x1000 and 390x844
+CURRENT=f22 HP60 initial step BLOCKED KRM_PLAYER_BROWSER_CLICK_UNAVAILABLE p=null
+FIRST_BROKEN_TRANSITION=wait('#username' exists) -> click('#loginSubmit') while the button still had disabled=true
+ROOT_CAUSE=timing in tooling. index.html ships <button id="loginSubmit" ... disabled> (identical in 74290a56, 6b189292, origin/main; live / == 74290a56). app.js clears disabled only after the initial entry check (app.js:9182/11575). The f22 ad-hoc probe AND the repo runner ops/ro-stack/krm-test-player-browser.mjs:124 both waited only for #username (present at about 1.2-1.4 s with readyState=interactive, button still disabled; on mobile opacity 0.48 and #authLoading on top) -> the click helper returns null on e.disabled. Not CSP: the beacon block is a separate console error.
+MINIMAL_FIX=exported LOGIN_READY expression (#username exists AND #loginSubmit not disabled AND non-zero rect), used in place of the bare #username wait. No gate loosened.
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/38 branch fix/G8L-169-player-login-click head 91f3afe715198882dc2722cfd1ac65c5c221ce3a (not merged)
+F22_PROBE_PROPOSAL=in player-probe.mjs import LOGIN_READY from krm-test-player-browser.mjs (after PR #38) and replace
+  await wait(cdp,"!!document.querySelector('#username')");
+with
+  await wait(cdp,LOGIN_READY);
+(or inline: "(()=>{const b=document.querySelector('#loginSubmit');return !!document.querySelector('#username')&&!!b&&!b.disabled&&b.getBoundingClientRect().width>0;})()")
+LIVE_VERIFY (read-only, no click dispatched): LOGIN_READY true desktop 5.7 s, mobile 10.5 s, click-point helper returns coords on both.
+CONSOLE_GATE_RISK=every page load logs 1 error: Cloudflare Insights beacon blocked by CSP script-src 'self'. The probe's need(events.length===0) and any zero-console-error gate will still fail on that alone. Not whitelisted. Proposal for control: (a) disable Cloudflare Web Analytics/RUM auto-injection for play.g8land.com, or (b) add static.cloudflareinsights.com to CSP script-src (and the cloudflareinsights.com connect-src). Either is a production config decision.
+TESTS=node --test ops/ro-stack/tests/test-krm*.mjs: 357 tests, 356 pass, 0 fail, 1 skipped; check-structure-budget PASS (also pre-commit staged PASS)
+PRODUCTION_TOUCHED=NO (read-only GET page loads only; no credentials, no submit, no restart/rollback/state edits)
+NOT_DONE=CONTROL_LOG / Linear comment not written by this run (not in the gb-f8 task scope); f22 HP60 acceptance not re-run.
+
 ## 2026-10-13 13:39:21 +08:00 | DONE | G8L-169 f22
 
 model=gpt-6.1-sol effort=ultra；Fast=使用者設定；actual runtime model/effort=UNKNOWN。
