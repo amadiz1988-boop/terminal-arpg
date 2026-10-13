@@ -1,3 +1,26 @@
+## 2026-10-13 14:27:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9b
+
+START gb-f9b G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T14:23:35+08:00 branch=fix/G8L-169-cloudflare-console-ignore scope=F1,F2,F3
+
+gb-f9b DONE
+model=claude-opus-5-5 effort=medium
+time=2026-10-13T14:26:02+08:00
+card=G8L-169 PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/39 (open, not merged)
+branch=fix/G8L-169-cloudflare-console-ignore old_head=7e22b36d new_head=6150278b737105e8451c4bd9aaa121f599b0c8d4
+push=normal push 7e22b36d..6150278b OK (no force, no rebase); remote PR head verified = 6150278b
+
+FIXES
+- F1 krm-player-browser-evidence.mjs isCloudflareOriginConsoleError: CSP-text branch only when event==='Log.entryAdded' && source==='security'; otherwise URL+stack rule. Test: Runtime.consoleAPICalled error / Runtime.exceptionThrown / Log.entryAdded source=javascript, each with exact beacon CSP text and app stack -> counted (not ignored); forged ignored entry of that shape -> ignoredConsoleValid false.
+- F2 cleanText: quoted-key JSON redaction ("key"/'key' : string or bare value) for token|password|passwd|secret|cookie|session|authorization|api_key; full Authorization header value (scheme + credential, to end of line) redacted. Tests: 'Authorization: Basic Zm9v', 'Authorization: Bearer x.y', Digest form, {"token":"abc123","password": "p w","Session":"s1","api_key":42,"cookie":"c=\"d\""} redacted while "name":"ok" kept, {'secret': 'zz'} redacted.
+- F3 krm-web-only-inputs.mjs deriveBrowserGates: need(ignoredConsoleValid(raw.ignored_console_errors),'BROWSER_IGNORED_CONSOLE'). Test: valid Cloudflare ignored entry passes; app-URL ignored entry and non-array value throw BROWSER_IGNORED_CONSOLE.
+- F4, F5: not changed; listed as non-blocking in PR body.
+
+TESTS
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 366, pass 365, fail 0, cancelled 0, skipped 1, todo 0 (was 364/363; +2 new tests, F3 assertions added to an existing test).
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 registered=24 violations=0 (pre-commit staged check also PASS).
+
+Rules: no production, no live logins, no config.toml, no game data, no merge. No approval claimed. CONTROL_LOG/Linear not updated in this run (not requested by task file).
+
 ## 2026-10-13 14:25:42 +08:00 | 完成
 - Linear 任務：G8L-178
 - 做了什麼：完成 PC10 唯讀盤點及 docs/control/HANDOFF_PC10.md 207 行本機草稿，涵蓋兩 repo、無瀏覽器測試、14 支部署 wrapper、Server Manager、HP60／Web／char＋map 現況、憑證邊界、未完卡片與接手順序。程式與正式環境未改。
