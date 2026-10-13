@@ -1,3 +1,119 @@
+## 2026-10-13 20:46:53 +08:00 | CLAUDE DONE sync + MERGE START | G8L-171 gb-r47 / PR #47; G8L-181 gb-181 DONE
+
+gb-r47 審查結果：terminal-arpg PR #47（G8L-171，Opus 5.5 medium）
+開始 2026-10-13 20:45 台北時間；完成 2026-10-13 20:46 台北時間
+HEAD 30fd81db949a9ddacef79f3b66f37f6e0c4b3a3d；origin/main d8bc0159af237bf1e0386dbeb6089406c7d59e9a；merge-base 0813dcd8（落後 main 4 個 G8L-178 docs commit；merge-tree 無衝突）
+
+VERDICT: CLEAN
+
+檢查項目
+1. Blob 與 d83d2105 一致：PASS
+   scripts/storage-budget-guard.mjs       58e233d443b0754d37d77de6c0eb0a309a9f5040（head 與 d83d2105 相同）
+   scripts/test-storage-budget-guard.mjs  b5f543ad0993aebffcafabb4a999761e53cf2b3e（head 與 d83d2105 相同）
+2. SHA256 與釘選值一致：PASS。git blob 位元組 = 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B
+   = ops/ro-stack/plans/G8L-169-hp60-metadata-measurement.json:75 的 guard_sha256；共用工作區副本也是 1C60...。
+3. CLI 與 krm-seal-capacity.mjs 相符：PASS。krm-seal-capacity.mjs:86 以 [guard,'--plan',plan] 啟動，
+   對應 storage-budget-guard.mjs:77（argv 長度必須為 4，argv[2] 必須為 '--plan'）；PASS 時 stdout 為 JSON 且
+   exit 0，BLOCKED 時 exit 2（storage-budget-guard.mjs:86-87），符合 krm-seal-capacity.mjs:92 的處理。
+4. 測試：PASS（見下方）。
+5. 無無關檔案：PASS。diff 只有上述兩個檔案，新增 179 行，沒有修改或刪除。
+
+發現事項
+F1（持續性，處置：FIX_MINIMAL，交由 G8L-181 處理；不阻擋本 PR）
+  ops/ro-stack/krm-tooling-continuation.mjs:12-16（main）：TOOLING_PATHS_V1 未涵蓋 scripts/ 下的任何路徑。
+  executor_exact_sha 釘在本 PR 合併前的已封存 release，若以合併後的 main 作延續，
+  scripts/storage-budget-guard.mjs 與 scripts/test-storage-budget-guard.mjs 會被分類為 NOT_TOOLING，
+  classifyToolingDiff 回傳 tooling_only=false，validateToolingContinuation（第 69-70 行）拋出
+  V2_EXECUTOR_EXACT_SHA_MISMATCH / RELEASE_CONTENT_CHANGED。所以本 PR 確實會讓延續變差：
+  所有 pin 早於合併點的延續都會失敗，直到 allowlist 補上為止。目前沒有任何已推送的 G8L-181 commit 涵蓋此路徑
+  （perf/G8L-181-bundle-verify-cache 4e7d1bff 只新增 /^ops\/ro-stack\/plans\//）。
+  建議：只加精確路徑，不要加整個 scripts/：
+    /^scripts\/(test-)?storage-budget-guard\.mjs$/
+  理由：main 的 scripts/ 有 264 個檔案，含 build-native-candidate.py、prepare-native-candidate.mjs、
+  prepare-web-complete-manifest.mjs、package-exact-native-replacement.mjs、materialize-web-runtime-assets.mjs、
+  release-gate.mjs 等產生或准入 release 的程式。開放 scripts/ 會讓這些 release 輸入不必換 executor pin 就能變更。
+  guard 是唯讀、只看容量的檢查（authority CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT），
+  在 seal 路徑上還會被 krm-seal-capacity.mjs:84 另行做 hash 釘選，因此把精確路徑列為工具可以接受。
+  注意：main 第 10-11 行的註解寫「A changed list needs a new schema」；G8L-181 已把它改成
+  只新增路徑類別時可沿用同一 schema。精確路徑的新增依該規則可留在 v1。
+  建議合併順序：G8L-181 的 allowlist（含此精確路徑）先合併或與本 PR 同時合併，
+  或確認合併時沒有 pin 早於合併點的 release 仍在進行中（【資料不足，無法確認】目前是否有這樣的 release）。
+
+F2（建議，處置：FIX_MINIMAL 後續處理；不阻擋本 PR）
+  .gitattributes（main）沒有 scripts/storage-budget-guard.mjs 的 eol 規則，而系統 gitconfig
+  （C:/Program Files/Git/etc/gitconfig）設 core.autocrlf=true。在此機器新建的 checkout 會以 CRLF 寫出 guard，
+  sha256 = 9E36C48013383D8784F607271777F12C9B119732BF0ED4B0B6AD14650F8167DB，與釘選的 1C60... 不同。
+  任何以 --guard 指向新 checkout 的 krm-seal-capacity guard 呼叫，都會在 krm-seal-capacity.mjs:84（pinned → GUARD_HASH）失敗。
+  G8L-171_WEB_ONLY_PREREQS.md:60 不釘 guard hash，不受影響；共用工作區副本是 LF（1C60），也不受影響。
+  最小修正：在 .gitattributes 加入 `scripts/storage-budget-guard.mjs text eol=lf`。
+
+執行的測試（只在一個暫時的 detached worktree %TEMP%\gb-r47-wt 執行，位置在 30fd81db，結束後已移除並 prune）
+  node --test scripts/test-storage-budget-guard.mjs        27/27 pass，0 fail（150ms）
+  node --test ops/ro-stack/tests/test-krm-seal-capacity.mjs  5/5 pass，0 fail（352ms）
+
+依規則未執行的動作：沒有 push、沒有編輯共用樹、沒有 GitHub 留言或合併、沒有呼叫 REST API、沒有存取 production、
+沒有終止任何 process。只對 origin 執行 git fetch，取得 main、chore/G8L-171-storage-budget-guard、perf/G8L-181-bundle-verify-cache。
+
+CI #47 head 30fd81db: test success (12:45:17Z = 20:45:17 +08:00). No production finalize is running.
+MERGE START PR #47 head 30fd81db into main d8bc0159, normal merge commit.
+
+RUN=gb-181
+CARD=G8L-181  model=claude-opus-5-5 effort=medium (Claude Code CLI)
+TIME=2026-10-13 20:40 +08:00 (Asia/Taipei)
+RESULT=DONE (PR not opened; control opens it)
+BRANCH=perf/G8L-181-bundle-verify-cache  base=origin/main 0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6
+HEAD_SHA=4e7d1bffd7c806faf78b2c92389c2d3d90442770
+PUSH=normal git push, remote ref verified by ls-remote = 4e7d1bffd7c806faf78b2c92389c2d3d90442770 (hooks ran, no force, no --no-verify)
+PR_TITLE=G8L-181: 封包重驗重用 stat 綁定的已驗摘要，plans 列為工具路徑，預演自檢改釘
+PR_BODY=%TEMP%\gb-181-pr-body.md
+PRODUCTION_TOUCHED=NO (no production read or write; fixtures and the HP60 evidence copy in %TEMP%\gb-hp60c-ev only)
+WORKTREE=C:\Users\Administrator\.codex\worktrees\gb-181 (removed at the end of the run)
+
+PROFILE (where the time goes)
+- HP60 timing: health 611.4s / acceptance 616.2s / finalize 1817.7s. Measured spans cover about 190s each (verifyBundle.full x2 about 83-86s each, authority.live about 20s). About 410s (health/acceptance) and about 1600s (finalize) are unmeasured.
+- verifyFiniteArchive hashes the whole sealed bundle in about 2.0s, so SHA256 is not the bottleneck.
+- Fixture profiling: the unmeasured time is verifyAdoption, which runs once per stage in verifyCompleted and in verifyKrmFinalReceipt. Each call re-verifies every predecessor object (verifyPredecessorObjects plus resolveEvidenceFile per history row). In the fixture, health reads the same object up to 29 times and finalize up to 103 times.
+- Per object (3000 x 68KB, this host): path guard at()/boundedPath about 770us, read+sha256 about 115us, lstat about 26us. The guard runs 3 times per object per re-verification, so it is about 70%+ of the cost and hashing about 10%.
+
+DESIGN
+- New ops/ro-stack/krm-verified-digest-cache.mjs. Namespace = bundle digest (registered only after the bundle.json hash matched) + tool fingerprint (schema, node version, bytes of the cache, legacy-production-baseline, executor-contract, release-bundle and finite-archive modules) + bundle directory.
+- Each entry binds size, mtimeNs, ctimeNs, birthtimeNs, ino (file id) and dev. Any mismatch, a missing or corrupt cache, or a different bundle digest or fingerprint means a full read and hash of that file. The cache stores digests only; every comparison still runs.
+- Only files inside a registered bundle directory are eligible.
+- Modes: health/acceptance/finalize=reuse; apply/upgrade/rollover/resume=record (always rehash); everything else=off. KRM_VERIFY_CACHE=off is a kill switch.
+- Storage is tool state (KRM_VERIFY_CACHE_DIR, default %TEMP%\krm-verified-digests), never under the production root, a production path or a production cwd. Writes are atomic (wx temp + fsync + rename); the newest 16 files are kept.
+- readVerifiedEvidence gained an opaque flag for binary evidence. resolveEvidenceFile, verifyFiniteArchive and the staged-bytes check use the cached digest.
+- resolveEvidenceLocation reuses its own just-guarded result when object.path===ref.path; the checks are unchanged.
+- krm-executor-contract.mjs 2337 -> 2336 lines (R5).
+
+TIMINGS (fixture; before = origin/main archive, interleaved 4 pairs, median)
+- scaled fixture 3000 objects x 68KB, 6 stage re-verifications per process: before 43.7s -> after reuse 31.75s (-27%). after off (at() dedupe only) 33.5s. record (apply) 36.4s.
+- HP60-shaped rehearsal, median of 5, ms: apply 1855->1953, health 943->854, acceptance 1059->1012, finalize 2905->2572.
+- Production estimate (INFERENCE, not measured): unmeasured health/acceptance about 410s -> about 300s each, finalize about 1600s -> about 1170s.
+
+(d) TOOLING PATHS AND REHEARSAL
+- TOOLING_PATHS_V1 adds /^ops\/ro-stack\/plans\//. Tests cover plans accepted and look-alikes (plansx, ops/plans, dashboard/plans) rejected.
+- Choice: re-pin; .gitignore is NOT classified as tooling. .gitignore controls what git status --untracked-files=all shows, which is the continuation clean-source gate. fixedExecutorIdentity walks imports from disk, so a continuation that widens .gitignore could hide an untracked, imported module. HP60 (pin 81eb82f7) is FINALIZED, so nothing remains to continue from it.
+- krm-rehearsal.mjs: realContinuationDiff defaults to CONTINUATION_SELF_CHECK_PIN=0813dcd8 (main after HP60 finalized); HP60_RELEASE_PIN is kept as history. Re-pin when the next release seals executor_exact_sha. A new test records that the HP60 pin is rejected by .gitignore only, with plans no longer rejected.
+
+TESTS
+- node --test ops/ro-stack/tests/test-krm-*.mjs: tests 430, pass 429, fail 0, skipped 1 (pre-existing conditional skip "retained exact HP60 build imports...", needs local HP60 build artifacts)
+- test-krm-node-json-stderr.ps1: KRM_NODE_JSON_STDERR_PASS checks=3
+- check-structure-budget.mjs: PASS violations=0; test-check-structure-budget.mjs: PASS 10/10
+- New test-krm-verified-digest-cache.mjs: 7/7 PASS, including "a production file changed after caching is detected even with its mtime restored" (same size, same file id, exact mtime asserted with bigint) and the rehearsal integration test "a sealed object tampered after apply recorded it fails health".
+- HP60-shaped rehearsal passes end-to-end again (previously REHEARSAL_REAL_DIFF_NOT_TOOLING).
+
+RISKS / FINDINGS
+1. RETURN_TO_USER: path guards are the remaining cost. Caching guard results with the same stat binding (directory chain plus leaf file id) would cut most of it, but it changes the "re-check every traversal for reparse points" semantics, so it is left for control under NO-loosening. A semantics-tightening variant (one lstat instead of existsSync+lstat per segment; stricter on dangling symlinks) is also not included.
+2. NO_FIX (inherent to stat binding): a writer with access to the production transaction directory who rewrites in place and restores size, mtime and ctime (ctime is settable on Windows via NtSetInformationFile) can evade reuse actions. Mitigations: apply/resume always rehash; KRM_VERIFY_CACHE=off.
+3. NO_FIX (trust boundary): the cache file lives in user TEMP. entries_sha256 detects corruption, not forgery; this is the same trust boundary as the tool code. Set KRM_VERIFY_CACHE_DIR to an ACL-matched state directory for stricter isolation.
+4. apply about +5% (stat + write).
+5. TOOLING_PATHS_V1 widened in place per the card; already admitted records stay valid (superset); the comment was updated.
+6. Fixture-only measurements; production effect is estimated.
+
+CONTROL_LOG / LINEAR: not written by this run (control logs this card; its 20:09:58 entry covers the START). Exact text for a DONE entry or a Linear comment = this file.
+ACTIVE BRANCHES (project-wide): NOT INVENTORIED, unknown. This run created only perf/G8L-181-bundle-verify-cache.
+UNPUSHED: none.
+
 ## 2026-10-13 20:44:53 +08:00 | PRs OPENED + START x3 reviews | G8L-171
 
 PRs opened 20:44 +08:00: #46 fix/G8L-171-web-release-import-closure a6a143bd (P1 + /poc), #47 chore/G8L-171-storage-budget-guard 30fd81db (P5), #48 web/G8L-171-6b189292-bullet-fix bcc89df5 (P7).
