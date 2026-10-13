@@ -1,3 +1,17 @@
+## 2026-10-14T03:03:50.303386+08:00 | G8L-171 RESUMED | 第三個測試案例最小修正與 PR 接續
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136a4-19cb-71b3-b107-a8ca52cbc883，launch/turn_context 實際設定核對 PASS。
+承接 = 前輪 START f51c18f7240adc513c5c80aea63a795bc17d7259 已正常 push，Linear 308bb252-e511-4a1e-8a60-e1e47f45ef12 已同文同步；前輪在 commit 前由中控停止，本輪僅追加 RESUMED，沿用既有 START。
+工作 = 完整讀取 gb-gacha15-run/PROMPT.md；依 02:59 管家方案，僅修改 scripts/test-check-debug-tool-evidence.mjs 第三個案例的 fixture 與預期路徑，選用現行 registry 已存在工具；其他案例、checker、policy、registry 保持原 bytes。
+驗收 = 測試、structure full/staged、--registry-only 與全部 121 refs 唯讀 preflight PASS；沿用 24 G8L-188 exceptions，排除外 missing=0；驗收全通過才 commit、正常 push、建立 PR，等待 CI GREEN，READY PR 後停止。
+範圍卡 = 正確；最小修正第三例約 2 行，產品四檔；不改 registry、G8L-184、其他案例、main 或 Production，不合併 PR；例外修正失敗則 BLOCKED。
+分支／已知 SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77；四檔 staged tree=9595b11a25658ae22f9b7fc9f09a3487f2d42a39 與前輪一致，三個還原檔 SHA-256/size/source/staged/work bytes 核對 PASS，AGENTS.md 暫存差異只有第 5 行。產品 commit/push、PR、CI 尚未執行。日誌分支 control-log，本筆自身提交與推送尚未執行。
+進行中分支數 = 2；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/；origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+測試 = 本輪尚未執行；前輪第三例 FAIL，現行 registry 無 player-scenario-runner 登記。VERIFY_STAGED.json 保存目前四檔核對與 registry 初始 SHA-256。
+部署 = NOT_RUN；Production、restart、main push、merge、程序終止均未執行。既有四份 untracked hooks 保留。玩家 Web 品質量測 NOT_MEASURED，本輪限靜態政策/checker/test。
+下一步 = control-log fetch+rebase、單檔 commit、正常 push、核對遠端 SHA，完整同文同步 G8L-171 並讀回；完成第三例修正與指定檢查。STATUS 追加每階段 start/end/duration。
+待決策 = 無；只處理明示第三例偏差，其他驗收失敗時記錄 BLOCKED 並停止；不提交失敗測試。
+
 ## 2026-10-14T02:59:33.497639+08:00 | G8L-171 START | 原樣還原提交與 PR CI 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136a0-928a-7610-a807-940bf53bb983，launch/turn_context 實際設定核對 PASS。
