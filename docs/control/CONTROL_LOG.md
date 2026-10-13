@@ -1,3 +1,49 @@
+## 2026-10-13 18:41:34 +08:00 | CLAUDE DONE sync | G8L-172 gb-serena
+
+DONE gb-serena  card G8L-172  finished 2026-10-13T18:33:00+08:00
+model=opus-5.5 effort=medium via Claude Code CLI
+start: 2026-10-13T18:30:37+08:00 (see gb-serena-start.txt)
+
+VERSIONS
+- uv 0.13.0 (installed: python -m pip install --upgrade uv -> C:\Python311\Scripts\uv.exe, uvx.exe)
+- Serena: serena-agent 1.7.0 (uv tool install -p 3.13 serena-agent -> C:\Users\Administrator\.local\bin\serena.exe, serena-agent.exe, serena-hooks.exe)
+- Claude Code 2.1.296; codex-cli 0.155.1; Python 3.11.4 (tomllib validation)
+
+DEVIATION FROM TASK TEXT
+- Serena's current README/docs no longer use "uvx ... --context ide-assistant"; that context does not exist in 1.7.0 (serena context list).
+  Followed the current official docs (docs/02-usage/030_clients.md): uv tool install + context "claude-code" for Claude Code, "codex" for Codex.
+- Used absolute path to serena.exe because C:\Users\Administrator\.local\bin is not on PATH for this shell.
+- Optional Serena hooks (~/.codex/hooks.json, serena-hooks) NOT installed.
+
+CLAUDE CODE (user scope, project auto-activated from cwd -> terminal-arpg when launched in the repo)
+  claude mcp add --scope user serena -- C:/Users/Administrator/.local/bin/serena.exe start-mcp-server --context claude-code --project-from-cwd
+  -> modified C:\Users\Administrator\.claude.json
+
+CODEX
+  backup: C:\Users\Administrator\.codex\config.toml.bak-20261013-183141 (SHA256 D0E834753609D8D74910006FDC85FF3A4CC59C43732E27502C5DA14D7ABF2F83, 9871 bytes)
+  appended ONLY (new size 10044 bytes; first 9871 bytes byte-identical to backup):
+    [mcp_servers.serena]
+    startup_timeout_sec = 15
+    command = 'C:/Users/Administrator/.local/bin/serena.exe'
+    args = ["start-mcp-server", "--project-from-cwd", "--context=codex"]
+  tomllib validation: TOML OK (no restore needed)
+
+VERIFICATION (run with cwd = C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont)
+- claude mcp list: serena: C:/Users/Administrator/.local/bin/serena.exe start-mcp-server --context claude-code --project-from-cwd - Connected
+- codex mcp list: serena  C:/Users/Administrator/.local/bin/serena.exe  start-mcp-server --project-from-cwd --context=codex  enabled
+- Direct MCP stdio call (script in %TEMP%\gb-serena-scripts\verify.py, mcp 1.28.1 from Serena's venv):
+  active project 'g8l169-exec-cont'; 21 tools listed (claude-code context hides list_dir, which Claude Code provides natively)
+  get_symbols_overview lib/utils.ts -> {"Function": ["cn"]}
+  TypeScript LS auto-installed to C:\Users\Administrator\.serena\language_servers, started in 2.5s, stopped cleanly. No leftover serena processes.
+
+REPO SIDE EFFECTS / NOTES
+- Serena created untracked C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont\.serena\ (project.yml, project.local.yml, .gitignore, cache\, memories\) at 18:31:53 during the claude mcp list health check. Shows as "?? .serena/" in git status. Not deleted (any Serena session there recreates it). Add .serena/ to .gitignore or commit project.yml if desired.
+- No git commands that change state were run; no game servers touched; no processes killed; main checkout C:\Users\Administrator\.codex\.chatgpt-projects\g-p-6a9bcb57afdc8191966436643af8acdf\terminal-arpg identified (from worktree .git file) and not modified.
+- No credentials/tokens read; no GitHub API calls; all software free/open source.
+
+Manual item (the GitHub connector has no repo-settings tool): turn on 'Automatically delete head branches' (delete_branch_on_merge) for terminal-arpg in GitHub Settings > General. It is free.
+Review Serena on 2026-10-20 (1 week).
+
 ## 2026-10-13 18:41:30 +08:00 | STOPPED + START | G8L-169 gb-hp60 / gb-hp60b
 
 STOPPED gb-hp60: its process died at 18:39:32 +08:00 because the user closed console windows on the PC, after STAGE3. Progress: STAGE1 rehearsal PASS 19/19 (10.4 s; real_diff TOOLING_ONLY); STAGE2 read-only preflight collect-all PASS 16/16 on the second attempt (90.9 s + 92.8 s; first attempt in hp60-deploy failed bundle.verify V2_TOOLING_CONTINUATION_RETAINED_TOOLING on EOL bytes, rerun with tool root in the f22 worktree fast-forwarded to f8f6b115); STAGE3 synthetic PASS start-farm/stop-farm, supply-return NOT_TESTABLE_SYNTHETIC. It made no production writes. Read-only check at 18:40: login/char/map-server alive (since 13:20), play.g8land.com 200. I stopped two orphaned read-only tail/grep processes left by this run.
