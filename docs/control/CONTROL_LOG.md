@@ -1,3 +1,18 @@
+## 2026-10-13 22:32:23 +08:00 | REPIN DONE / CANDIDATE BLOCKED | G8L-171
+
+Linear = G8L-171；run=gb-gacha；model=gpt-6.1-sol effort=ultra（launch.ps1）；兩個獨立 PR review 為 gpt-6-astra effort=medium。
+成果 = PR #50、#46 Astra CLEAN 與 CI GREEN，已按順序普通 merge；merge SHA 分別為 4b43519a3e931cb48a597f10a8c7f15378d97391、5068a8d54566c168330b6a8462778e2492eeeb53；MERGE START／DONE CONTROL_LOG 與 Linear 原文皆已核對。
+分支 = feat/G8L-171-source-browser-runner head ffe08eab320bd523d12a6b252801c0c837e7e24e；fix/G8L-171-web-release-import-closure head 13c2e37d2dd440d3e59ee8fa3ff9932a6df767b0。
+Git checkpoint = CONTINUATION_SELF_CHECK_PIN 已釘選兩 PR 合併後 5068a8d54566c168330b6a8462778e2492eeeb53；repin commit 13c2e37d2dd440d3e59ee8fa3ff9932a6df767b0 已普通推送任務分支與 origin/main，遠端 SHA 已核對。
+測試 = #50 CI 38410585347 success／source-browser 7 PASS；#46 CI 38411345815 success／58 direct PASS／KRM446 PASS、0 FAIL、1既存 SKIP。容量 guard PASS，projectedBytes=851035940、freeBytes=319519899648；完整 rehearsal=NOT RUN。
+BLOCKED = AGENTS.md:62 與 docs/project-control/web-atomic-full-manifest-delivery-v1.md:93 禁止 Production 供應缺少的 candidate 檔案；現行 ops/ro-stack/krm-web-only-executor.mjs prepare 在 :1112 讀取 Production 未變更基線 bytes，再於 :1113 寫入 fresh candidate。未執行此 materializer，未把 Production 檔案複製成 candidate。
+Production = 唯讀 predecessor／容量盤點；部署0、DB寫入0、runtime重啟0、main未凍結，G8L-184無操作；Live acceptance=NOT RUN。
+耗時 = REPIN_CANDIDATE_REHEARSAL 開始 2026-10-13T22:20:52.2314731+08:00；結束 2026-10-13T22:32:23.6024351+08:00；duration_ms=691370.962。各前階段時間與耗時已追加 gb-gacha-run/STATUS.md。
+下一步 = 依 PROMPT.md 遇 blocker 即停止；candidate producer 須改用 exact Git／private immutable package byte sources，完成完整來源驗證後才重建並執行 full rehearsal。本輪不繼續施工、不部署。
+清理 = 本輪新建 worktree 0，無可清理 worktree；既有 worktree、未追蹤 hook／scripts/__pycache__ 保留。
+推送／同步 = 產品提交已推送；本筆日誌自身 SHA 與 Linear 同步尚未執行，完成後於對話回報；全專案進行中分支數未確認。
+未推送 = run folder 的 PROMPT／STATUS／review／容量與診斷證據屬本機執行證據；未追蹤 hooks 與 pycache 不在交付範圍。
+
 ## 2026-10-13 22:20:52 +08:00 | MERGE DONE / REPIN START | G8L-171 PR #46
 
 Linear = G8L-171；run=gb-gacha；model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立 PR review model=gpt-6-astra effort=medium。
