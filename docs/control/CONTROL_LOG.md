@@ -1,3 +1,14 @@
+## 2026-10-14T02:43:21.239040+08:00 | G8L-171 START | 四檔原始 Git blob 還原 PR
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13691-0b8a-7190-b8f3-8ddba1913aca，launch.ps1、codex.log 與本次 turn_context 核對一致。
+原始需求／範圍卡 = 依 gb-gacha12-run/PROMPT.md，只還原 docs/debugging/debug-tooling-policy.md、scripts/check-debug-tool-evidence.mjs、scripts/test-check-debug-tool-evidence.mjs、MAINLINE_INTEGRATION_PLAN.md，各自使用 git log --all -1 -- <path> 指定提交的 blob，逐位元組與 SHA-256 核對；問題等級為正確；產品變更預估四檔，行數保持原 blob；測試原檔、repo structure checks、追蹤 24 個排除路徑、開一個 PR、等待 CI。驗收為四檔來源/bytes/hash 一致、PR 表格與測試實錄、CI GREEN、CONTROL_LOG/Linear 同文。G8L-184、perf 分支計數工具、其他產品檔、Production、merge、push main 均不處理。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77，與任務提供 origin/main 1137f91e 一致；tracked/staged 變更 0；既有四份 untracked LFS hooks 保留。共用日誌分支 control-log，已知 HEAD=80fac0ac15db1d23a02f1bd1d4e9737742e6e98f。
+進行中分支數 = 2；分母為未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/；清單：origin/perf/G8L-183-deploy-90pct, origin/test/G8L-184-test-tooling-v1。任務既有本機分支尚未推送。
+預檢觀察 = 三份 debug 檔各有最新提交 blob；MAINLINE_INTEGRATION_PLAN.md 的 git log --all -1 指向 d57bbeaab5b9a104711a8d80a0125bac366d7ec4，git ls-tree 未列該檔，待核對刪除證據。尚未還原任何產品檔。
+部署／測試 = Production actions=0；還原測試、structure checks、PR/CI 尚未執行。
+下一步／待決策 = 先單檔提交本紀錄、fetch+rebase、正常 push 至 origin/control-log，再將原文完整同步 Linear G8L-171 並讀回；核對第四檔指定來源，若缺 blob，依 PROMPT 記錄 BLOCKED 並退出。group 2/3 排除與 follow-up 依任務辦理；未新增遊戲內容決策。
+推送／未推送 = 產品提交尚未執行；本筆日誌自身提交、push 與 Linear 同步在寫入當下尚未執行；run evidence/STATUS 與既有 hooks 留本機。
+
 ## 2026-10-14T02:38:13.8705451+08:00 | G8L-171 BLOCKED / STOP | 完整預檢缺漏一次列出
 
 Linear = G8L-171；維持 In Progress，未標記 Done。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13688-a246-7753-9e8a-4681075bec10，實際 turn_context 與 launch.ps1 核對 PASS。
