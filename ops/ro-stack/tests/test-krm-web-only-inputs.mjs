@@ -8,10 +8,12 @@ import {spawnSync} from 'node:child_process';
 import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTree,readFinalizedPredecessor,deriveWebRelease,
   authorityProposal,parseNodeTestTap,deriveBrowserGates,buildTestsEvidence,buildAcceptanceEvidence,runCli,
   TESTS_SCHEMA,ACCEPTANCE_SCHEMA} from '../krm-web-only-inputs.mjs';
-import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
+import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,fixedExecutorIdentity,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
 import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
 import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
-import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from '../web-runtime-source-policy.mjs';
+import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
+  webRuntimeReleasePaths,POC_RELEASE_ALLOWLIST,WEB_RUNTIME_IMPORT_PATHS,RUNTIME_REQUIRED_TOOLING,isWebToolingPath,
+  cachedReader} from '../web-runtime-source-policy.mjs';
 
 const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
@@ -110,6 +112,143 @@ test('release derivation passes the real release, cutover and WEB_ONLY scope val
   const proposal=authorityProposal(d,{path:'C:/x/release.json',sha256:H('0')});
   assert.deepEqual(proposal.release_admissions_entry[TX],{status:'ACTIVE',owner_task_id:OWNER,manifest_digest:d.digest,product_version:TX});
   assert.equal(proposal.published,false);assert.equal(proposal.executor_requirement.tooling_ref,'refs/heads/codex/canonical-deployment-tooling-v2');
+});
+
+test('release ships every module a shipped runtime module statically imports',t=>{
+  const {release:d}=derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\nimport fs from 'node:fs';\n",
+    'ops/ro-stack/gacha-media.mjs':"export {x} from './quest-runtime/contracts.mjs';\nexport const serveGachaMedia=()=>import('./persistent-agent/map-route.mjs');\n",
+    'ops/ro-stack/quest-runtime/contracts.mjs':'export const x=1;\n','ops/ro-stack/persistent-agent/map-route.mjs':'export {};\n',
+    'ops/ro-stack/unrelated-tool.mjs':'export {};\n'});
+  assert.equal(validateReleaseData(d).digest,d.digest);
+  const ops=new Map(d.changes.map(r=>[r.path,r.operation]));
+  for(const p of ['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs','ops/ro-stack/persistent-agent/map-route.mjs'])
+    assert.equal(ops.get(p),'ADD',p);
+  assert.equal(ops.get('ops/ro-stack/dashboard.mjs'),'REPLACE');
+  assert.ok(!d.inventory.some(r=>r.path==='ops/ro-stack/unrelated-tool.mjs'),'unimported modules stay out');
+});
+
+test('release retires imported modules and historical POC source outside the next shipped closure',t=>{
+  const prod=production(t),src=sourceRepo(t,{'ops/ro-stack/gacha-media.mjs':'export {};\n'}),
+    predecessor=readFinalizedPredecessor(prod,PRED);
+  const retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs',
+    'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs'];
+  for(const p of retired)predecessor.files.push({path:p,sha256:sha('old module'),size:10,source_class:'GIT_SOURCE'});
+  const d=deriveWebRelease({predecessor,source:gitSourceTree(src.root,src.sha),webRef:'refs/heads/exact-web',
+    owner:OWNER,transaction:TX,productVersion:TX,executor:EXEC});
+  assert.equal(validateReleaseData(d).digest,d.digest);
+  for(const p of retired){
+    assert.equal(d.changes.find(r=>r.path===p)?.operation,'DELETE',p);
+    assert.ok(!d.inventory.some(r=>r.path===p),p);
+  }
+  assert.ok(d.inventory.some(r=>r.path==='docs/readme.md'),'unrelated source retained');
+  assert.ok(d.inventory.some(r=>r.path==='public/ro/client/a.png'),'private assets retained');
+});
+
+test('a missing, excluded or out-of-boundary import fails closed with the import listed',t=>{
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import {serveGachaMedia} from './gacha-media.mjs';\n"}),
+    /WEB_RUNTIME_IMPORT_CLOSURE: MISSING ops\/ro-stack\/dashboard\.mjs -> \.\/gacha-media\.mjs/);
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard/app.js':"import './poc/gacha-v1/preview-server.mjs';\n",'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs':'x\n'}),
+    /EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/preview-server\.mjs/);
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import x from '../../docs/readme.md';\n"}),
+    /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\.\/\.\.\/docs\/readme\.md/);
+  assert.deepEqual(webRuntimeReleasePaths(['ops/ro-stack/dashboard.mjs'],()=>Buffer.from("// import x from './gone.mjs'\n")),
+    ['ops/ro-stack/dashboard.mjs'],'commented imports are not followed');
+});
+
+const GACHA='ops/ro-stack/dashboard/poc/gacha-v1/',POC_TREE={[GACHA+'live.html']:'<link href="styles.css"><script type="module" src="app.js"></script>\n',
+  [GACHA+'app.js']:"const u='https://example.test/api/gacha';\n",[GACHA+'styles.css']:'body{}\n',
+  [GACHA+'preview-server.mjs']:"const root='C:/Users/me/gacha';\n",[GACHA+'index.html']:'<html></html>\n',[GACHA+'check.html']:'<html></html>\n',
+  'ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js':'x\n'};
+test('only the exact live gacha POC files ship; the rest of /poc/ stays out',t=>{
+  assert.deepEqual([...POC_RELEASE_ALLOWLIST],[GACHA+'live.html',GACHA+'app.js',GACHA+'styles.css']);
+  assert.equal(webRuntimeSourceClass('ops/ro-stack/dashboard/app.js'),'DASHBOARD_WEB_SOURCE');
+  const {release:d}=derive(t,POC_TREE),ops=new Map(d.changes.map(r=>[r.path,r.operation]));
+  for(const p of POC_RELEASE_ALLOWLIST){
+    assert.equal(webRuntimeReleaseClass(p),'DASHBOARD_WEB_SOURCE',p);assert.equal(ops.get(p),'ADD',p);
+  }
+  const shipped=d.inventory.filter(r=>r.path.includes('/poc/')).map(r=>r.path).sort();
+  assert.deepEqual(shipped,[...POC_RELEASE_ALLOWLIST].sort());
+  for(const p of [GACHA+'preview-server.mjs',GACHA+'index.html',GACHA+'check.html','ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js']){
+    assert.equal(webRuntimeSourceClass(p),null,p);assert.equal(webRuntimeReleaseClass(p),null,p);
+    const forged=structuredClone(d);forged.changes.push({path:p,operation:'ADD',before_sha256:null,after_sha256:H('3')});
+    forged.inventory.push({path:p,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
+    assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/,p);
+  }
+});
+
+test('look-alike POC paths are rejected',()=>{
+  for(const p of [GACHA+'live.html.bak',GACHA+'Live.html',GACHA+'sub/live.html','ops/ro-stack/dashboard/poc/gacha-v1x/live.html',
+    'ops/ro-stack/dashboard/poc/gacha-v2/app.js','ops/ro-stack/dashboard/poc/poc/gacha-v1/app.js',
+    'ops/ro-stack/dashboard/x/poc/gacha-v1/styles.css',GACHA+'./app.js',GACHA+'../gacha-v1/app.js','ops/ro-stack/dashboard\\poc\\gacha-v1\\app.js'])
+  {assert.equal(webRuntimeSourceClass(p),null,p);assert.equal(webRuntimeReleaseClass(p),null,p);}
+  assert.throws(()=>webRuntimeReleasePaths(['ops/ro-stack/dashboard/app.js',GACHA+'app.jsx'],
+    ()=>Buffer.from("import './poc/gacha-v1/app.jsx';\n")),/EXCLUDED ops\/ro-stack\/dashboard\/app\.js -> \.\/poc\/gacha-v1\/app\.jsx/);
+});
+
+test('a local absolute path in an allowlisted POC file fails closed',t=>{
+  for(const [file,leak] of [['app.js',"const r='C:/Users/me/gacha';\n"],['styles.css','body{background:url(c:\\\\x\\\\a.png)}\n'],
+    ['live.html','<!-- /home/Users/me/live.html -->\n']])
+    assert.throws(()=>derive(t,{...POC_TREE,[GACHA+file]:leak}),new RegExp('WEB_RUNTIME_POC_LOCAL_PATH: '+GACHA+file.replace('.','\\.')),file);
+  const read=p=>Buffer.from(p.endsWith('live.html')?"<a href='https://x.test/'>":'');
+  assert.deepEqual(webRuntimeReleasePaths([...POC_RELEASE_ALLOWLIST],read),[...POC_RELEASE_ALLOWLIST].sort(),'URL schemes are not local paths');
+});
+
+// One forged path per class the fixed import list keeps out: tooling patterns,
+// the executor graph, and unlisted non-tooling modules (deploy/Production tools,
+// tests outside tests/, plans and config JSON, future modules).
+const OUTSIDE={
+  krm:['ops/ro-stack/krm-web-only-executor.mjs','ops/ro-stack/krm-new-tool.mjs','ops/ro-stack/krm-release-data.mjs'],
+  native:['ops/ro-stack/native-incident-recovery-gate.mjs','ops/ro-stack/persistent-agent/native-new.mjs'],
+  deploy:['ops/ro-stack/deploy-native-candidate.mjs','ops/ro-stack/deploy-web-new.mjs'],
+  test:['ops/ro-stack/persistent-agent/test-relocation-policy.mjs','ops/ro-stack/web-experience/test-player-web-observatory.mjs',
+    'ops/ro-stack/test-new.mjs','ops/ro-stack/persistent-agent/test-fixture-command.mjs'],
+  tests:['ops/ro-stack/tests/test-x.mjs','ops/ro-stack/quest-runtime/tests/runtime.mjs'],
+  serverManager:['ops/ro-stack/server-manager/index.mjs'],
+  policy:['ops/ro-stack/web-runtime-source-policy.mjs','ops/ro-stack/local-ingest-policy.mjs','ops/ro-stack/persistent-agent/new-policy.mjs'],
+  crSupply:['ops/ro-stack/quest-runtime/cr-supply-config-test.mjs'],
+  executorGraph:['ops/ro-stack/web-complete-manifest.mjs','ops/ro-stack/post-debt-eol-proof.mjs','ops/ro-stack/manifest-runtime-closure.mjs'],
+  unlisted:['ops/ro-stack/production-promotion-gate.mjs','ops/ro-stack/production-deployment-state.mjs',
+    'ops/ro-stack/amend-active-web-candidate.mjs','ops/ro-stack/bootstrap-legacy-production.mjs',
+    'ops/ro-stack/deployment-wrappers/web742-skill516/formal-apply-once.mjs','ops/ro-stack/persistent-agent/audit-world-map-inventory.mjs',
+    'ops/ro-stack/plans/G8L-171-web-browser-scenario.json','ops/ro-stack/sql/project-schema-sources.json',
+    'ops/ro-stack/world-tree-services/services/kafra.json','ops/ro-stack/new-module.mjs'],
+};
+test('only the fixed import list ships as Web imports; every outside class is rejected for ADD and REPLACE',t=>{
+  assert.equal(WEB_RUNTIME_IMPORT_PATHS.length,new Set(WEB_RUNTIME_IMPORT_PATHS).size);
+  for(const p of WEB_RUNTIME_IMPORT_PATHS)assert.equal(webRuntimeReleaseClass(p),'DASHBOARD_WEB_IMPORT',p);
+  const {release:d}=derive(t,{});
+  for(const [kind,paths] of Object.entries(OUTSIDE))for(const p of paths){
+    assert.equal(webRuntimeReleaseClass(p),null,kind+' '+p);
+    for(const operation of ['ADD','REPLACE']){
+      const forged=structuredClone(d);forged.changes.push({path:p,operation,before_sha256:operation==='ADD'?null:H('2'),after_sha256:H('3')});
+      forged.inventory.push({path:p,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
+      assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/,kind+' '+operation+' '+p);
+    }
+  }
+  for(const tool of ['krm-web-only-executor.mjs','production-promotion-gate.mjs'])
+    assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':`import {x} from './${tool}';\n`,['ops/ro-stack/'+tool]:'export const x=1;\n'}),
+      new RegExp('OUTSIDE_BOUNDARY ops/ro-stack/dashboard\\.mjs -> \\./'+tool.replace('.','\\.')),tool);
+});
+
+test('tooling in the import list is only the exact startup set; the executor graph is never listed',()=>{
+  assert.deepEqual(WEB_RUNTIME_IMPORT_PATHS.filter(isWebToolingPath),[...RUNTIME_REQUIRED_TOOLING].sort());
+  const root=path.resolve(import.meta.dirname,'../../..');
+  for(const {path:p} of fixedExecutorIdentity(root).files){
+    assert.ok(!WEB_RUNTIME_IMPORT_PATHS.includes(p),p);
+    if(!webRuntimeSourceClass(p)){
+      if(/^ops\/ro-stack\/.+\.(mjs|js|json)$/.test(p))assert.ok(isWebToolingPath(p),'executor graph module lacks the tooling guard: '+p);
+      assert.equal(webRuntimeReleaseClass(p),null,p);
+    }
+  }
+});
+
+test('this checkout: the fixed import list equals the recomputed closure and nothing else is admitted',()=>{
+  const root=path.resolve(import.meta.dirname,'../../..');
+  const paths=git(root,'ls-files','-z','--','ops/ro-stack','docs/ro-asset-index').split('\0').filter(p=>p&&fs.existsSync(path.join(root,p)));
+  const closure=webRuntimeReleasePaths(paths,cachedReader(p=>fs.readFileSync(path.join(root,p))));
+  assert.deepEqual(closure.filter(p=>!webRuntimeSourceClass(p)),[...WEB_RUNTIME_IMPORT_PATHS]);
+  const admitted=paths.filter(p=>webRuntimeReleaseClass(p)==='DASHBOARD_WEB_IMPORT');
+  assert.deepEqual(admitted.filter(p=>!closure.includes(p)),[],'admitted import outside the closure');
 });
 
 test('non-FINALIZED, drifted or non-current predecessors are refused',t=>{

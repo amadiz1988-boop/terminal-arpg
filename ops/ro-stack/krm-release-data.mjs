@@ -3,7 +3,7 @@ import {assertDeployablePath} from './local-ingest-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {webRuntimeSourceClass} from './web-runtime-source-policy.mjs';
+import {webRuntimeReleaseClass,webRuntimeDeletionClass} from './web-runtime-source-policy.mjs';
 export const EXECUTOR_SCHEMA='krm-fixed-executor-v2';
 export const RELEASE_SCHEMA='krm-release-data-v2';
 export const STATE_SCHEMA='krm-product-transaction-state-v2';
@@ -90,7 +90,7 @@ export function validateReleaseData(d){
     fail(r.operation==='DELETE'?r.after_sha256===null:hex(r.after_sha256,64),'POSTIMAGE_REQUIRED');
     const row=d.inventory.find(x=>x.path===r.path);
     fail(r.operation==='DELETE'?!row:row&&row.sha256===r.after_sha256,'INVENTORY_DELTA_MISMATCH');
-    if(isWebRelease(d))fail((webRuntimeSourceClass(r.path)&&(!row||row.source_class==='GIT_SOURCE'))||
+    if(isWebRelease(d))fail(((r.operation==='DELETE'?webRuntimeDeletionClass(r.path):webRuntimeReleaseClass(r.path))&&(!row||row.source_class==='GIT_SOURCE'))||
       (isPrivateAddition(d)&&privateAdditionRow(d,r.path)&&r.operation==='ADD'&&row?.source_class==='PRIVATE_ASSET_RELEASE'),'WEB_ONLY_BOUNDARY');
   }
   keys(d.private_assets,['manifest_sha256','package_sha256','required_paths']);

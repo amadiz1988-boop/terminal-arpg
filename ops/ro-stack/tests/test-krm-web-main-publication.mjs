@@ -79,6 +79,23 @@ for(const [name,mutate] of [
 ])test('consumer refuses forged '+name,()=>{const f=fixture(),p=buildWebAuthorityProposal(f.authority,f.release,f.facts);
   mutate(p.release_admissions[f.body.release_id]);assert.throws(()=>validateToolingAuthority(f.release,p,f.facts));});
 test('actual bytes reproduce inventory, changes, and retained rollback',()=>{const f=fixture();assertWebPublicationBytes(f.release,f.baseline,f.source);});
+test('publication verifies retirement of unused imports and historical POC, rejecting retained stale inventory',()=>{
+  const f=fixture(),retired=['ops/ro-stack/gacha-media.mjs','ops/ro-stack/quest-runtime/contracts.mjs',
+    'ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs'];
+  for(const p of retired){
+    f.baseline.push({path:p,sha256:h('old module'),size:10,source_class:'GIT_SOURCE'});
+    f.body.changes.push({path:p,operation:'DELETE',before_sha256:h('old module'),after_sha256:null});
+  }
+  f.source.paths.push(retired[0]);
+  f.body.predecessor.product.inventory_sha256=dataHash(f.baseline);
+  f.body.changes.sort((a,b)=>a.path.localeCompare(b.path));
+  f.body.cutover.rollback.preimages_sha256=dataHash(f.body.changes.map(({path,before_sha256})=>({path,before_sha256})));
+  assertWebPublicationBytes(sealReleaseData(f.body),f.baseline,f.source);
+  const stale=structuredClone(f.body);stale.changes=stale.changes.filter(r=>r.path!==retired[0]);
+  stale.inventory.push(f.baseline.find(r=>r.path===retired[0]));stale.inventory.sort((a,b)=>a.path.localeCompare(b.path));
+  stale.cutover.rollback.preimages_sha256=dataHash(stale.changes.map(({path,before_sha256})=>({path,before_sha256})));
+  assert.throws(()=>assertWebPublicationBytes(sealReleaseData(stale),f.baseline,f.source),/SOURCE_CHANGES/);
+});
 for(const [name,mutate] of [
   ['changed bytes',f=>f.source.read=()=>Buffer.from('different')],['omitted changes',f=>f.body.changes=[]],
   ['extra inventory',f=>f.body.inventory.push({path:'ops/ro-stack/dashboard/extra.js',sha256:h('extra'),size:5,source_class:'GIT_SOURCE'})],
