@@ -1,7 +1,7 @@
 import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
 import {createBundleVerificationCache,freezeVerifiedBundle} from './krm-bundle-verification-cache.mjs';
-import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits} from './krm-finite-archive.mjs';
+import {FiniteArchiveSeal,finiteBaselineRefs,verifyFiniteArchive,archiveLimits,copySealPlan} from './krm-finite-archive.mjs';
 import {auctionWebSchema} from './krm-auction-web-schema.mjs';
 import { ACCEPTED_BASELINE_CLOSURE,verifyAcceptedBaseline } from './krm-executor-contract.mjs';
 import fs from 'node:fs';
@@ -142,7 +142,7 @@ export function sealPredecessorObjects({productionRoot,output,predecessor:p,test
   return {predecessor,predecessor_evidence};
 }
 
-export function sealRolloverConfigPayloads(output,config) {
+export function sealRolloverConfigPayloads(output,config,plan) {
   const payloads=config.payloads||[{source:config.rows[0].source,bytes:config.bytes}];
   check(payloads.length===config.rows.length-1 && config.rows[1].source.startsWith('payload/'),
     'KRM_CONFIG_PAYLOAD_COVERAGE_INVALID');
@@ -155,6 +155,7 @@ export function sealRolloverConfigPayloads(output,config) {
     const row=config.rows.find(x=>x.source===payload.source);
     check(row && !fs.existsSync(at(output,payload.source)) && sameHash(krmDigest(payload.bytes),row.sha256),
       'KRM_CONFIG_SEAL_COLLISION');
+    if(plan){plan.bytes(payload.source,payload.bytes);continue;}
     const file=at(output,payload.source);fs.mkdirSync(path.dirname(file),{recursive:true});
     fs.writeFileSync(file,payload.bytes,{flag:'wx'});
     check(sameHash(hash(file),row.sha256),'KRM_CONFIG_SEAL_CHANGED');
@@ -272,6 +273,14 @@ export function verifyKrmHubTargetAdmission(rows,hub,mode) {
         sameHash(r.preimage_sha256,hub.targets[i].preimage_sha256)));
 }
 
+// Plan-only sink. ACCEPTED_BASELINE_V1 keeps its finite archive; CURRENT_BASELINE_V1
+// records the copy-mode write set, every source byte hashed, and writes nothing.
+export function krmCopyPlanSink(archive,archivePlanOnly,rollover,evidenceClosure) {
+  const copyPlan=archivePlanOnly&&!archive&&rollover&&evidenceClosure===CURRENT_BASELINE_CLOSURE?new FiniteArchiveSeal():null;
+  check(!archivePlanOnly||archive||copyPlan,'KRM_FINITE_ARCHIVE_PLAN_MODE');
+  return copyPlan;
+}
+
 // The production entry always obtains its own fresh admission before construction.
 function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot,owner,output,rollover=false,proof,binding,testMode=false,callContext,archivePlanOnly=false}) {
   const KRM=binding?assertKrmSealBinding(binding,{manifestPath,nativeRoot,buildReceipt,productionRoot,owner,rollover},callContext):historicalKrm;
@@ -290,12 +299,13 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   const finite=rollover && proof.predecessor?.evidence_closure===ACCEPTED_BASELINE_CLOSURE;
   const archive=finite?new FiniteArchiveSeal():null;
   if(archive&&!archivePlanOnly)archiveLimits(KRM.rollover.archive_limits);
-  check(!archivePlanOnly||archive,'KRM_FINITE_ARCHIVE_PLAN_MODE');
+  const copyPlan=krmCopyPlanSink(archive,archivePlanOnly,rollover,proof.predecessor?.evidence_closure);
+  const sink=archive||copyPlan;
   const closure=archive?finiteBaselineRefs(proof.predecessor,r=>verifyReference(productionRoot,r)):null;
-  const copy=(source,target,sha)=>archive?archive.source(path.relative(output,target).replaceAll('\\','/'),source,sha):copyVerified(source,target,sha);
-  const value=(file,v)=>archive?archive.value(path.relative(output,file).replaceAll('\\','/'),v):writeNew(file,v);
-  const ref=(root,file)=>archive?archive.reference(path.relative(root,file).replaceAll('\\','/')):reference(root,file);
-  if(!archive)fs.mkdirSync(output,{recursive:false});
+  const copy=(source,target,sha)=>sink?sink.source(path.relative(output,target).replaceAll('\\','/'),source,sha):copyVerified(source,target,sha);
+  const value=(file,v)=>sink?sink.value(path.relative(output,file).replaceAll('\\','/'),v):writeNew(file,v);
+  const ref=(root,file)=>sink?sink.reference(path.relative(root,file).replaceAll('\\','/')):reference(root,file);
+  if(!sink)fs.mkdirSync(output,{recursive:false});
   if(binding){
     copy(binding.inputs.contractFile,at(output,'producer-contract.json'),binding.inputs.contractSha256);
     copy(binding.inputs.releaseFile,at(output,'producer-release.json'),binding.inputs.releaseSha256);
@@ -313,7 +323,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   const sql=KRM.sql.map((r,i)=>{
     const result=spawnSync('git',['show',krmSqlSourceSha(r,KRM)+':'+r.path],{cwd:sqlSourceRoot(r,KRM,nativeRoot,manifest.candidate_root),windowsHide:true,timeout:30000});
     check(result.status===0 && krmDigest(result.stdout)===r.git_blob_sha256,'KRM_SQL_SOURCE_CHANGED');
-    const source='sql/'+i+'.sql';if(archive)archive.bytes(source,result.stdout);else {fs.mkdirSync(at(output,'sql'),{recursive:true});
+    const source='sql/'+i+'.sql';if(sink)sink.bytes(source,result.stdout);else {fs.mkdirSync(at(output,'sql'),{recursive:true});
       fs.writeFileSync(at(output,source),result.stdout,{flag:'wx'});}
     return {path:r.path,source,sha256:r.git_blob_sha256};
   });
@@ -328,7 +338,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
     const previous=read(at(productionRoot,'.local/ro-stack/krm-transactions/'+proof.predecessor.transaction_id+'/bundle/bundle.json'));
     const config=prepareRolloverConfig(productionRoot,manifest.candidate_root,manifest,{bundle:previous},KRM);
     if(archive)for(const payload of config.payloads||[{source:config.rows[0].source,bytes:config.bytes}])archive.bytes(payload.source,payload.bytes);
-    else sealRolloverConfigPayloads(output,config);
+    else sealRolloverConfigPayloads(output,config,copyPlan);
     let hubPackage=null;
     if(KRM.rollover?.hub_package) {
       const spec=KRM.rollover.hub_package,sourceManifest=at(spec.package_root,'manifest.json');
@@ -344,7 +354,7 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
         sha256:spec.manifest_sha256},files:packageFiles};
     }
     const p=proof.predecessor;
-    const sealed=sealPredecessorObjects({productionRoot,output,predecessor:p,testMode,archive});
+    const sealed=sealPredecessorObjects({productionRoot,output,predecessor:p,testMode,archive:sink});
     recovery={...sealed,config:config.rows,config_identity_sha256:krmDigest(JSON.stringify(config.rows)),
       ...(config.launcher_update?{config_launcher_update:config.launcher_update}:{}),
       ...(hubPackage?{hub_package:hubPackage}:{}),
@@ -376,7 +386,8 @@ function constructKrmBundle({manifestPath,nativeRoot,buildReceipt,productionRoot
   if(archive){const completed=archive.finish(b,closure,KRM.rollover.archive_limits,{planOnly:archivePlanOnly});
     if(archivePlanOnly)return {archive_plan:completed.plan,production_touched:false,output_created:false};
     archive.write(output,copyVerified,writeNew);
-  }else value(at(output,'bundle.json'),b);
+  }else if(copyPlan)return {copy_plan:copySealPlan(copyPlan,b,CURRENT_BASELINE_CLOSURE),production_touched:false,output_created:false};
+  else value(at(output,'bundle.json'),b);
   return {bundle:at(output,'bundle.json'),sha256:hash(at(output,'bundle.json')),file_count:files.length,production_touched:false};
 }
 
