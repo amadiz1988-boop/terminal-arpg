@@ -1,3 +1,82 @@
+## 2026-10-13 19:48:20 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60c HP60 FINALIZED, STAGE6 BLOCKED
+
+Control note: HP60 live acceptance PASSED (desktop+mobile 9/9, ACCEPTANCE_VERIFIED, FINALIZED rev13, lease released, drift CLOSED). Web 6b189292 (STAGE6) is BLOCKED because inputs are missing (see below). G8L-169 stays In Progress until control decides how to split the Web work (G8L-171). Merge-freeze breach: main moved twice during finalize, PR #43 f5f2ce37 (logged exception) and G8L-180 PR #44 3f23382c by another run. This caused finalize try1 to stop with V2_EXECUTOR_EXACT_SHA_MISMATCH. It was recovered with the tool's own fetch hint, without mutation. Serena config: web_dashboard_open_on_launch set to false at 18:55 (backup %USERPROFILE%\.serena\serena_config.yml.bak-20261013-185509).
+
+## gb-hp60c PARTIAL: HP60 DONE (FINALIZED), STAGE6 BLOCKED (inputs missing)
+RESULT=HP60_FINALIZED; STAGE6_WEB_6B189292=BLOCKED_INPUTS_MISSING (not started, no production write)
+TIME=2026-10-13T19:47+08:00 (Asia/Taipei)
+CARDS=G8L-169 (HP60); tool G8L-179 main f8f6b115
+model=opus-5.5 effort=medium via Claude Code CLI
+Tool root = C:/Users/Administrator/.codex/worktrees/fix-G8L-162-krm-native-successor-binding, branch chore/G8L-166-hp60-native-web-release, HEAD f8f6b115 (unchanged, clean). No pull/merge. One `git fetch origin main` (objects + origin/main tracking ref only), as required by the finalize gate (see failure 2).
+
+### Stage table (Asia/Taipei)
+| stage | start | end | ms | result |
+|---|---|---|---:|---|
+| S4 HP60 scenario authoring + schema check | 18:49 | 18:52 | ~180000 | PASS assertScenario, sha256 AC98ACFC... |
+| S4 readback (journal/lease) | 18:52 | 18:52 | <1000 | PASS APPLIED rev12, journal BEE7F0EA, lease 90a7785d ACTIVE fence41 |
+| S4 browser desktop+mobile | 18:52:37.281 | 18:53:46.212 | 68929 | PASS 9/9 per viewport |
+| S5 v2-health (fresh) | 18:54:58.291 | 19:05:09.751 | 611444 | HEALTH_PASS failure_count 0 |
+| S5 acceptance generator | 19:05:09.823 | 19:05:10.038 | 214 | KRM_ACCEPTANCE_GENERATED BD742F11 |
+| S5 v2-acceptance | 19:05:17.629 | 19:15:33.877 | 616231 | ACCEPTANCE_VERIFIED |
+| S5 v2-finalize try1 | 19:15:33.944 | 19:15:39.581 | 5636 | STOP V2_EXECUTOR_EXACT_SHA_MISMATCH (no mutation) |
+| S5 git fetch origin main | ~19:16 | ~19:16 | ~2000 | origin/main f5f2ce37 -> 3f23382c; HEAD unchanged |
+| S5 v2-finalize try2 | 19:16:17.568 | 19:46:35.316 | 1817702 | FINALIZED; lease released; drift CLOSED |
+| S6 Web 6b189292 input discovery | ~19:06 | ~19:12 | - | BLOCKED, inputs missing |
+Total measured tool time 3,120,156 ms (52.0 min). Wall 18:48:57 -> 19:47:15 (58.3 min). Slowest: finalize 30.3 min, acceptance 10.3 min, health 10.2 min (each re-verifies the full 7535-file bundle).
+Timing: %TEMP%\gb-hp60c-ev\timing.jsonl; KRM_TIMING files are listed in stage5\*.stderr.txt.
+Note: %TEMP%\gb-hp60c-progress.txt lines before the CORRECTION line carry UTC times mislabelled +08:00 (Git Bash ignored TZ); add 8h.
+
+### STAGE4 HP60 browser scenario (user decision 1, option a)
+File: %TEMP%\gb-hp60c-ev\plans\G8L-169-hp60-browser-scenario.json, SHA256 AC98ACFCDC95C2A801A718B177618363CDF6440DB2FFFEAE72E2E7679A2C9C9A.
+No runner change and no PR. The fixed ids a-gacha..g-health are reused as slots. Each check has slot_meaning + description. A top-level slot_mapping_note states that no gacha is tested. Gates are not weakened: 30 s assert bound, 10 s waits and console/overflow/perf gates are unchanged.
+- a-gacha = hp-display-map-entry: #game visible, #name loaded, #location "(x, y)", #hpText "cur / max" with max>=1
+- b-refresh-restore = reload: character select shown without login, /api/session?view=entry account.characterId=150105, #selectCharacterHp populated, re-enter, same #name, #hpText populated
+- c-potions = /ro/client/items/Red_Potion.png, Wing_Of_Butterfly.png, Wing_Of_Fly.png decoded (icons used by the 74290a56 hunt settings)
+- d-window-bounds = #start fully inside the viewport
+- e-manifest = unchanged (APPLIED manifest sha)
+- f-hunt = open HUNT settings, savebar visible, read combat.potionHp value (read-only, nothing saved)
+- g-health = unchanged (/api/health ok)
+Existence in 74290a56 was verified via git show from the clean web-74290a56 clone: index.html (#game #name #location #hpText #selectCharacterHp #selectEnter #start, hunt subtabs), app.js (hpText/selectCharacterHp writers, enter() session restore), hunt-settings.js (hs-savebar, data-k combat.potionHp, ITEM path /ro/client/items/), dashboard.mjs (/api/health, /api/session). The three PNGs are in the sealed HP60 bundle (.local/g8l169-f22/sealed/bundle.json).
+Honest limit: the browser observes HP display and the HP potion setting. The Native HP60 rule after supply is not browser-observable here.
+Not committed: ops/ro-stack/plans/ is not in TOOLING_PATHS_V1 (krm-tooling-continuation.mjs:12-16). Committing it into the tool root would turn any later continuation from this branch into NOT_TOOLING. Control decides where to commit it, e.g. its own G8L-169 branch from origin/main.
+
+### STAGE5 acceptance / finalize
+- Generator gate check: krm-acceptance-generator.mjs has NO hard-coded supply round-trip. Required checks come only from --required-checks (line 115, enforced at line 51). Passed: all 18 desktop:/mobile: ids. supply-return = NOT_TESTABLE_SYNTHETIC, reason: no natural resupply state for TEST_PLAYER 150105 (SUPPLY_PRECONDITION_NOT_ACTIVE, f23b) and no CR credentials (not searched for).
+- acceptance.json BD742F11DD1CE5985F50847494CACDD02119A4A867567D65CFFE4755F1E1100E: functional true, browser true, user_visual NOT_OBSERVED/NOTIFICATION_ONLY (pass false, allowed by verifyAcceptanceGates).
+- Final receipt .local/ro-stack/krm-transactions/PC10_G8L162_HP60_NATIVE_FORWARD_20261012/final-receipt.json SHA256 8FC0EB3F09AAAB642B527853ACAB1FCC4F4E8609769F452290C0AADCE9FDA781. Sealed acceptance 98A75A78... live_acceptance_results pass true, technical_pass true.
+- Continuation fields: verifier_provenance.executor_sha 81eb82f7, authority_sha 7333d37e, tooling_continuation krm-tooling-only-continuation-v1 pinned 81eb82f7 -> head f8f6b115, fingerprint 4C19319C..., changed_paths = the 44 tooling paths.
+
+### Failure causes (all known)
+1. (gb-hp60b cause, resolved) No HP60 browser scenario existed. Fixed with the slot-mapped scenario above.
+2. finalize try1 V2_EXECUTOR_EXACT_SHA_MISMATCH / HEAD_NOT_PUBLISHED_TOOLING_REF: remote main advanced during the run (f5f2ce37 G8L-172 .serena ignore, then 3f23382c G8L-180 AGENTS.md). The 3f23382c object was not local, so headPublished (krm-tooling-continuation.mjs:40-43, merge-base --is-ancestor) could not prove f8f6b115 published. The tool exited before any mutation (journal stayed APPLIED rev12, lease ACTIVE). Fix = the tool's own hint `git fetch origin main`, with no merge. f8f6b115 is an ancestor of 3f23382c, and try2 finalized.
+3. STAGE6 Web 6b189292 WEB_ONLY: BLOCKED. Exactly what is missing:
+   a. WebRef: no origin ref has tip == 6b18929200250339f9e32c60787006377b5fc0cb (317 refs checked, %TEMP%\gb-hp60c-ev\ls-remote-origin.txt). 6b189292 is the old main merge of PR #17 and main has moved on. krm-web-only-inputs.mjs:87 verifyPublishedSource requires an exact tip and fails with SOURCE_UNPUBLISHED. Creating such a ref would be inventing an input. Not done.
+   b. Clean exact WebRoot: worktrees/deploy-6b189292 is at HEAD 6b189292 but has untracked docs/control/CONTROL_LOG.md (not mine, left untouched). krm-web-only-inputs.mjs:83 fails with SOURCE_NOT_CLEAN_EXACT. No other clean 6b189292 checkout was found.
+   c. tests inputs: no SourceTap or SourceBrowserResults for web 6b189292 exist (krm-web-only-inputs.mjs:320 `tests` requires --source-results and --browser-results bound to the web sha). The g8l171 TAPs are tooling-repo tests, not 6b189292 source results.
+   d. So release file, tests file, acceptance file and capacity plan cannot be produced. tx is derivable: `krm-web-only-inputs.mjs tx` gives PC10_G8L169_WEB6B18_FORWARD_20261013.
+   e. Also: G8L-171 runbook requires ToolRoot HEAD == origin/main (ReviewedMainSha). Tool root f8f6b115 != origin/main 3f23382c, and the user forbids merging main into this tool root.
+   The prerequisite that was met: HP60 is now FINALIZED at fence 41 with the lease released, as required by krm-web-main-pin.mjs FINALIZED_PREDECESSOR.
+
+### Final production state (read-only readback 19:46-19:47 Taipei, %TEMP%\gb-hp60c-ev\readback-final.json)
+HP60 journal FINALIZED rev13 (lease 90a7785d, fence 41); closed.json + lease-released.json present; lease file absent; krm-successor.pending.json absent.
+production-deployment-state: current_deploy_id PC10_G8L162_HP60_NATIVE_FORWARD_20261012, deployment_lease RELEASED, production_drift CLOSED, fence 41.
+Effective release: Native 208b9d6a (pin 4e35fb7e unchanged), Web 74290a56, assets 9db78ab0.
+Dashboard 127.0.0.1:8788/api/health 200 {"ok":true}; https://play.g8land.com/ 200. No manual restart; no process killed.
+
+### Player-facing results (TEST_PLAYER 150105, play.g8land.com, Web 74290a56)
+| viewport | login | select | a..g | console site errors | ignored (Cloudflare beacon CSP) | h-overflow | API p50/p95 ms | long tasks | FPS min | JS heap MiB |
+|---|---|---|---|---:|---:|---|---|---:|---:|---:|
+| desktop 1440x1000 | PASS | PASS | 7/7 PASS | 0 | 2 | false (1425/1425) | 324.0 / 476.1 (n=125) | 3 | 39.4 | 10.2 |
+| mobile 390x844 | PASS | PASS | 7/7 PASS | 0 | 2 | false (390/390) | 301.8 / 502.8 (n=98) | 1 | 37.0 | 10.3 |
+Observed: E2EThiefV3_260919 at 伊格德拉希爾(世界樹) (19, 16); HP 278/470 (desktop), 290/470 (mobile, natural regen); combat.potionHp = 50. Browser cleanup PASS (browser/listener/profile removed). productionTouched = TEST_PLAYER login/session only.
+CR desktop/mobile: NOT_TESTED (no CR credentials). Supply round-trip: NOT_TESTABLE_SYNTHETIC (reason above).
+Evidence: %TEMP%\gb-hp60c-ev (browser-out/, stage5/, plans/, diag/, readback-final.json, timing.jsonl).
+
+### Other
+PR opened: none. Branches pushed: none. CONTROL_LOG / Linear: not written (control session).
+Files I removed: .serena/ in the tool root, created by this session's Serena MCP at 18:48:49 (it would have failed the clean-tree gate). origin/main now ignores .serena/ (G8L-172).
+Decision needed (control/user): for STAGE6, a published ref whose tip is exactly 6b189292 (or a new Web SHA), a clean exact checkout, real 6b189292 source test and source browser results, and a tool root equal to reviewed main.
+
 ## 2026-10-13 19:14:15 +08:00 | MERGE DONE | terminal-arpg PR #44 (G8L-180)
 
 MERGE DONE: PR #44 merged into terminal-arpg main as merge commit 3f23382c (parents f5f2ce37 + 34153726). Remote head branch auto-deleted by delete_branch_on_merge; local worktree g8l-agents-rules removed. AGENTS.md line 45 now carries the model split and the new safety/flow rules.
