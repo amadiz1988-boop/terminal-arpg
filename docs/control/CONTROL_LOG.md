@@ -1,3 +1,8 @@
+## 2026-10-13 21:08:20 +08:00 | NEW CARD + START | G8L-183 gb-183
+
+User goal 21:06 +08:00 (relayed by the parent): cut the production deploy time by at least 90% (about 56 min to 6 min or less), with no loosening of correctness. Anything that affects players goes to the user. Must not block the gacha deploy. Acceptance: a measured number from the next production deploy. Card G8L-183 created 21:07.
+START gb-183 (analysis, then implementation on perf/G8L-183-deploy-90pct) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:08:20+08:00 hidden.
+
 ## 2026-10-13 21:02:51 +08:00 | MERGE DONE #48 + START gb-f49b | G8L-171 / G8L-181
 
 MERGE DONE: PR #48 merged into main as 70f4f3dc at 21:02 +08:00.
