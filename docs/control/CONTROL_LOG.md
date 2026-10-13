@@ -1,3 +1,15 @@
+## 2026-10-14 00:37 +08:00 G8L-184 R9 中控合併 main 與 AGENTS 分支上限
+
+Linear = G8L-184
+執行 = Grok Bot（中控）直接操作 git，沒有啟動 Codex；本筆無模型呼叫。
+工作 = (1) 一般合併 origin/main f4149d77（含 PR55）進本分支，解 docs/debugging/debug-tool-registry.json 衝突：保留 main 的 g8l171-inherited-candidate-source 與本任務兩筆條目，JSON 驗證通過。(2) 依專案管家 23:56 指示，AGENTS.md「分支數量」改寫既有一行：上限 5 條只計名稱符合 <類型>/G8L-<編號>-<簡短描述> 且尚未合併進 main 的分支（本機或遠端），其他歷史分支不計。AGENTS.md 仍 400 行內。
+分支 = test/G8L-184-test-tooling-v1；merge = 9d8f85db；AGENTS = 02c970e6fc970e7cbb4e75a9073e7edd94e6372c；一般推送 SUCCESS，遠端已核對；無 rebase、無 force push。
+測試 = npm test 13 files／175 tests PASS（9.06s）；STRUCTURE_BUDGET PASS agentsLines=400。
+Production = 0 寫入；GM 0；廣播 0；部署 0；重啟 0。
+PR = #54 維持 draft，不合併。合併條件（專案管家）：轉蛋上線、G8L-183 合併、Claude 審查之後；合併前先回報專案管家並記 MERGE START。
+待決策 = G8L-186（組隊功能）、G8L-187（測試 GM 範圍／動態身分）已開卡交使用者；CR1／CR2 Web 認證準備屬技術安排，由中控決定。
+Linear = 本筆推送後由 Grok Bot 同文貼上。
+
 ## 2026-10-14 00:32:08 +08:00 G8L-184 R8 BLOCKED
 
 Linear = G8L-184
