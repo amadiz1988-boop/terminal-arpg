@@ -26,6 +26,17 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 // Modules outside the path classes ship only when a shipped module imports them.
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_PATTERN = /^ops\/ro-stack\/.+\.(mjs|js|json)$/;
+// Executor and tooling modules never ship as Web imports: krm-*, tests, the
+// server manager, the policies themselves and the fixedExecutorIdentity graph
+// (krm-release-data.mjs). A test pins this list against the live graph.
+const TOOLING_PATTERN = /^ops\/ro-stack\/(?:krm-[^/]*\.mjs|(?:.+\/)?tests\/.*|server-manager\/.*)$/;
+const EXECUTOR_GRAPH_MODULES = new Set(['web-runtime-source-policy.mjs', 'local-ingest-policy.mjs',
+  'deploy-native-candidate.mjs', 'exact-native-replacement.mjs', 'legacy-production-baseline.mjs',
+  'manifest-runtime-closure.mjs', 'native-amendment-chain.mjs', 'native-command-contract-amendment.mjs',
+  'native-promotion-contract.mjs', 'native-runtime-contract-artifact.mjs', 'post-debt-eol-proof.mjs',
+  'post-debt-successor-gate.mjs', 'private-asset-release-gate.mjs', 'web-complete-manifest.mjs']
+  .map(f => 'ops/ro-stack/' + f));
+const toolingPath = p => TOOLING_PATTERN.test(p) || EXECUTOR_GRAPH_MODULES.has(p);
 const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
   !/[\\:\x00-\x1f<>"|?*]/.test(p) && !p.split('/').some(x =>
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
@@ -46,7 +57,7 @@ export function webRuntimeSourceClass(p) {
 export function webRuntimeReleaseClass(p) {
   const c = webRuntimeSourceClass(p);
   if (c) return c;
-  return safePath(p) && !excluded(p) && IMPORT_PATTERN.test(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
+  return safePath(p) && !excluded(p) && IMPORT_PATTERN.test(p) && !toolingPath(p) ? WEB_RUNTIME_IMPORT_CLASS : null;
 }
 const IMPORT_RE = /^[ \t]*(?:import|export)\b[^'";]*?\bfrom\s*(['"])([^'"\r\n]+)\1|^[ \t]*import\s*(['"])([^'"\r\n]+)\3|\bimport\(\s*(['"])([^'"\r\n]+)\5\s*\)/gm;
 export function staticImportSpecifiers(text) {

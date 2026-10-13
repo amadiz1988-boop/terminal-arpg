@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTree,readFinalizedPredecessor,deriveWebRelease,
   authorityProposal,parseNodeTestTap,deriveBrowserGates,buildTestsEvidence,buildAcceptanceEvidence,runCli,
   TESTS_SCHEMA,ACCEPTANCE_SCHEMA} from '../krm-web-only-inputs.mjs';
-import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
+import {sealReleaseData,validateReleaseData,assertReleaseScope,bytesHash,dataHash,fixedExecutorIdentity,RELEASE_SCHEMA,EXECUTOR_SCHEMA} from '../krm-release-data.mjs';
 import {validateCutover,REPOSITORY} from '../krm-v2-authority.mjs';
 import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
 import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
@@ -146,6 +146,27 @@ test('POC paths are excluded from the public release payload',t=>{
   const forged=structuredClone(d);forged.changes.push({path:poc,operation:'ADD',before_sha256:null,after_sha256:H('3')});
   forged.inventory.push({path:poc,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
   assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/);
+});
+
+const TOOLING=['ops/ro-stack/krm-web-only-executor.mjs','ops/ro-stack/krm-new-tool.mjs','ops/ro-stack/krm-release-data.mjs',
+  'ops/ro-stack/tests/test-x.mjs','ops/ro-stack/server-manager/index.mjs','ops/ro-stack/web-runtime-source-policy.mjs',
+  'ops/ro-stack/local-ingest-policy.mjs','ops/ro-stack/deploy-native-candidate.mjs','ops/ro-stack/web-complete-manifest.mjs'];
+test('executor and tooling modules are outside the Web import boundary',t=>{
+  for(const p of TOOLING)assert.equal(webRuntimeReleaseClass(p),null,p);
+  assert.equal(webRuntimeReleaseClass('ops/ro-stack/gacha-media.mjs'),'DASHBOARD_WEB_IMPORT');
+  // Every fixedExecutorIdentity module outside the dashboard path class stays out.
+  const root=path.resolve(import.meta.dirname,'../../..');
+  for(const {path:p} of fixedExecutorIdentity(root).files)
+    if(!webRuntimeSourceClass(p))assert.equal(webRuntimeReleaseClass(p),null,p);
+  const {release:d}=derive(t,{});
+  for(const p of TOOLING){
+    const forged=structuredClone(d);forged.changes.push({path:p,operation:'ADD',before_sha256:null,after_sha256:H('3')});
+    forged.inventory.push({path:p,sha256:H('3'),size:1,source_class:'GIT_SOURCE'});
+    assert.throws(()=>validateReleaseData(sealReleaseData(forged)),/WEB_ONLY_BOUNDARY/,p);
+  }
+  assert.throws(()=>derive(t,{'ops/ro-stack/dashboard.mjs':"import {x} from './krm-web-only-executor.mjs';\n",
+    'ops/ro-stack/krm-web-only-executor.mjs':'export const x=1;\n'}),
+    /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\/krm-web-only-executor\.mjs/);
 });
 
 test('non-FINALIZED, drifted or non-current predecessors are refused',t=>{
