@@ -1,3 +1,11 @@
+## 2026-10-13 20:00:44 +08:00 | CARD + START x3 | G8L-182 / #41 / #40 / rathena #2
+
+CARD: created G8L-182 (HP60 supply-return bug-reproducing fixture, test-only), decision (c). Decision (d) (ops/ro-stack/plans/ goes into TOOLING_PATHS_V1, with a test) is folded into G8L-181.
+All three runs below use model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:00:44+08:00 hidden, decision (g):
+- START gb-g41: read-only check that #41 and 8eb5b16e are preserved in G8L-179 (#42). #41 is closed and wip/G8L-169-d1b deleted only on PRESERVED.
+- START gb-f40 (run code gb-g40): fix #40's stale text with new commits; then an independent review, then merge. The merge waits for gb-w171b to finish so the tool root is not moved under it.
+- START gb-rr2c: rathena PR #2 independent review only, then report.
+
 ## 2026-10-13 19:59:40 +08:00 | VIOLATION + REF + BACKUP | G8L-180 / G8L-171 / G8L-164
 
 VIOLATION: terminal-arpg PR #44 (G8L-180 AGENTS.md, merge 3f23382c) was merged to main while the HP60 production v2-finalize was running (finalize try1 19:15:34-19:15:40, try2 19:16:18-19:46:35 +08:00). No exception was registered. It caused finalize try1 to stop with V2_EXECUTOR_EXACT_SHA_MISMATCH, which was recovered without mutation. RULE: no merges to main while any production finalize is running. Note: PR #43 (f5f2ce37, merged 18:49) was a logged exception and happened before finalize started.
