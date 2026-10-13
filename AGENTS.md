@@ -15,6 +15,7 @@
 - 每條分支都從最新的 origin/main 開出。
 - 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
 - 不要開新的 worktree，除非使用者明確同意。
+- Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
 ### 提交與推送
 - 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
