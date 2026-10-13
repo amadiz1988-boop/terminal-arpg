@@ -1,3 +1,22 @@
+﻿## G8L-183 SOURCE READY / LIVE ACCEPTANCE BLOCKED 2026-10-13T22:09:36.0169387+08:00
+
+Linear = G8L-183
+工作 = 已解決main合併衝突，完成單次驗證重用、Browser/health並行入口、每輪一次ACL准入；E遠端authority重用略過。
+執行 = model=gpt-6-astra effort=medium；依gb-183-run2/launch.ps1。
+分支 = perf/G8L-183-deploy-90pct；最新SHA = 3012db9c8c503391ff5a98c2c5909b51c1a9eb1f；功能SHA = c106d1693f0b965fa6920c8f13433c2cd4c00f28；合併SHA = c98a2268a2d066c88affda1c80862a0571d29da6。
+推送 = 上述提交均已normal push至origin任務分支；未合併main、未建立PR；GitHub依head查詢無PR。
+部署 = 未執行；Production與DB寫入0；未操作gb-184或gb-gacha。
+測試 = KRM 456項：454 PASS/0 FAIL/2 SKIP，49.978秒；其中HEAD=pin的SKIP已於提交後補驗1/1 PASS，另1項缺保留HP60產物。完整非正式預演19/19 PASS；並行入口4/4 PASS；結構預算及diff檢查PASS。
+量測 = 同一fixture各1輪；precheck 39→43ms、admit 37→4ms、apply 1917→1115ms、health 771→613ms、acceptance 821→606ms、finalize 1233→1034ms。verifyBundle.full次數7→5，含前置與apply，修正後最大45.281ms。
+量測 = 既有3000物件/204000000 bytes predecessor全量+history檢查7906→2274ms；舊來源4個相關模組與70f4f3dc Git blob一致。上述均為fixture；Production完整bundle <=30秒、正式部署<=6分鐘及真實Browser並行耗時NOT_MEASURED。
+安全與限制 = 子檔變更會使bundle快取失效；最終收據強制全量繞過两層快取；ACL或目錄身分改變拒絕後續持久化。共享路徑政策仍NOT_TOOLING，本版不可直接接續舊release pin，需新release正常准入。
+來源報告 = docs/project-control/g8l-183-deploy-performance.md
+證據 = C:/Users/Administrator/.codex/worktrees/gb-183-run2/measurements.json、krm-suite.log、final-rehearsal.log、postcommit-continuation.log。
+未推送 = 本輪來源無；既有未追蹤.githooks四檔及scripts/__pycache__保留，非本輪工作；外部run資料夾為本機證據。全專案進行中分支數未確認。
+下一步 = 中控在下一次已授部署採用來源及並行入口，取得完整Production前後計時；本輪依限制不操作轉蛋部署，Linear保持In Progress。
+BLOCKED = 正式驗收所需完整Production bundle及<=6分鐘部署實測未取得；SOURCE_READY，未宣告產品DONE。
+本筆日誌提交、推送及Linear同步 = 寫入時尚未執行，最終SHA及同步结果於對話回報。
+
 ﻿## G8L-183 START 2026-10-13T21:59:25.1707871+08:00
 
 Linear = G8L-183
