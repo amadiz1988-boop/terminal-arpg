@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {stageWebCandidate,assertWebCandidateReceipt,eolVariants,filesDigest} from '../krm-web-candidate-stage.mjs';
+import {stageWebCandidate,assertWebCandidateReceipt,eolVariants,filesDigest,OVERLAY_PATHS,OVERLAY_SCHEMA} from '../krm-web-candidate-stage.mjs';
+import {HP60_SUCCESSOR as HP60} from '../krm-hp60-successor.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const git=(cwd,...a)=>execFileSync('git',a,{cwd,encoding:'utf8',windowsHide:true,
@@ -41,7 +42,7 @@ function fixture(t){
 test('stages a clean exact checkout from committed blobs, base package and private checkout only',t=>{
   const f=fixture(t);
   const receipt=stageWebCandidate(f.input);
-  assert.deepEqual(receipt.counts,{git_source:1,git_blob_bytes:2,base_package:1,private_checkout:1,already_staged:0});
+  assert.deepEqual(receipt.counts,{git_source:1,git_blob_bytes:2,hash_pinned_overlay:0,base_package:1,private_checkout:1,already_staged:0});
   assert.equal(receipt.production_used,false);assert.equal(receipt.files_digest,filesDigest(f.manifest.files));
   for(const r of f.manifest.files)assert.equal(sha(fs.readFileSync(path.join(f.web.clone,r.path))).toUpperCase(),r.sha256);
   assert.deepEqual(assertWebCandidateReceipt(receipt,{webSha:f.web.sha,assetSha:f.assets.sha,files:f.manifest.files}).candidate_root,f.web.clone);
@@ -49,6 +50,82 @@ test('stages a clean exact checkout from committed blobs, base package and priva
   assert.throws(()=>assertWebCandidateReceipt(receipt,{webSha:f.web.sha,assetSha:f.assets.sha,
     files:f.manifest.files.map((r,i)=>i?r:{...r,sha256:'B'.repeat(64)})}),/KRM_WEB_CANDIDATE_RECEIPT/);
   assert.throws(()=>assertWebCandidateReceipt({...receipt,production_used:true},{webSha:f.web.sha,assetSha:f.assets.sha,files:f.manifest.files}),/RECEIPT/);
+});
+
+function overlayFixture(t){
+  const f=fixture(t),source=path.join(f.root,'g106'),tx=path.join(f.root,'ghost-island-production',HP60.predecessor);
+  const committed=Buffer.from('first\nsecond\nthird\nfourth\n'),mixed=Buffer.from('first\r\nsecond\nthird\r\nfourth\n');
+  for(const relative of OVERLAY_PATHS){
+    const p=path.join(f.web.clone,relative);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,committed);
+  }
+  git(f.web.clone,'add','--',...OVERLAY_PATHS);git(f.web.clone,'commit','-q','-m','four EOL files');
+  f.web.sha=git(f.web.clone,'rev-parse','HEAD');f.manifest.web_git_sha=f.web.sha;
+  f.manifest.files.push(...OVERLAY_PATHS.map(p=>f.row(p,mixed,'GIT_SOURCE')));f.manifest.file_count=f.manifest.files.length;
+  const sourceManifest=path.join(f.root,'manifest.json');fs.writeFileSync(sourceManifest,JSON.stringify(f.manifest));
+  f.input.manifestSha256=sha(fs.readFileSync(sourceManifest)).toUpperCase();
+  fs.mkdirSync(path.join(tx,'bundle'),{recursive:true});fs.writeFileSync(path.join(tx,'journal.json'),'journal');
+  fs.writeFileSync(path.join(tx,'bundle/bundle.json'),'bundle');
+  const proof={schema_version:OVERLAY_SCHEMA,authorization:'G8L-169 gb-f16b',source_root:source,web_git_sha:f.web.sha,
+    files:OVERLAY_PATHS.map(relative=>{
+      const sourcePath=path.join(source,relative),sealedPath=path.join(tx,'bundle/payload',relative);
+      for(const p of [sourcePath,sealedPath]){fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,mixed);}
+      return {path:relative,source_path:sourcePath,size:mixed.length,sha256:sha(mixed).toUpperCase(),comparison:{
+        sealed_payload_path:sealedPath,sealed_payload_sha256:sha(mixed).toUpperCase(),manifest_file_sha256:sha(mixed).toUpperCase(),
+        source_manifest_path:sourceManifest,source_manifest_sha256:f.input.manifestSha256,
+        predecessor_transaction:HP60.predecessor,predecessor_journal_path:path.join(tx,'journal.json'),
+        predecessor_journal_sha256:HP60.journal,predecessor_bundle_sha256:sha(Buffer.from('bundle')).toUpperCase()}};
+    })};
+  f.input.overlayProof=proof;f.input.overlayProofSha256=sha(Buffer.from(JSON.stringify(proof)));
+  return {...f,proof,source,tx,mixed};
+}
+
+test('four pinned mixed-EOL overlays use source bytes, hash sealed files only and bind manifest metadata',t=>{
+  const f=overlayFixture(t),before=OVERLAY_PATHS.map(p=>fs.readFileSync(path.join(f.source,p)));
+  const readFile=fs.readFileSync;
+  t.mock.method(fs,'readFileSync',(p,...args)=>{
+    assert.ok(!String(p).startsWith(path.join(f.tx,'bundle/payload')),'sealed bytes must not be loaded as source');
+    return readFile(p,...args);
+  });
+  const receipt=stageWebCandidate(f.input);
+  assert.equal(receipt.counts.hash_pinned_overlay,4);assert.equal(receipt.production_used,false);
+  assert.deepEqual(receipt.hash_pinned_overlays.proof,f.proof);
+  const roots=assertWebCandidateReceipt(receipt,{webSha:f.web.sha,assetSha:f.assets.sha,files:f.manifest.files});
+  assert.deepEqual(roots.hash_pinned_overlays,receipt.hash_pinned_overlays);
+  for(let i=0;i<OVERLAY_PATHS.length;i++){
+    assert.deepEqual(fs.readFileSync(path.join(f.source,OVERLAY_PATHS[i])),before[i]);
+    assert.deepEqual(fs.readFileSync(path.join(f.web.clone,OVERLAY_PATHS[i])),f.mixed);
+  }
+  assert.equal(stageWebCandidate(f.input).counts.hash_pinned_overlay,4);
+  const changed=structuredClone(receipt);changed.hash_pinned_overlays.proof.files[0].source_path+='-other';
+  assert.throws(()=>assertWebCandidateReceipt(changed,{webSha:f.web.sha,assetSha:f.assets.sha,files:f.manifest.files}),/OVERLAY_RECEIPT_DIGEST/);
+});
+
+for(const source of ['source','sealed'])test('last '+source+' hash mismatch stops the complete overlay set before any candidate write',t=>{
+  const f=overlayFixture(t),last=f.proof.files.at(-1),targets=f.manifest.files.filter(r=>r.source_class==='GIT_SOURCE')
+    .map(r=>[r.path,fs.readFileSync(path.join(f.web.clone,r.path))]);
+  fs.writeFileSync(source==='source'?last.source_path:last.comparison.sealed_payload_path,'changed');
+  assert.throws(()=>stageWebCandidate(f.input),/OVERLAY_HASH_MISMATCH:ops\/ro-stack\/dashboard\/service-audio\.mjs:source=.*:sealed=.*:expected=/);
+  for(const [p,b] of targets)assert.deepEqual(fs.readFileSync(path.join(f.web.clone,p)),b);
+});
+
+test('overlay proof requires all four exact paths, source and predecessor pins',t=>{
+  const f=overlayFixture(t);
+  for(const mutate of [p=>p.files.pop(),p=>p.files[3]=p.files[0],p=>p.files[0].comparison.sealed_payload_sha256='0'.repeat(64),
+    p=>p.files[0].comparison.predecessor_journal_sha256='0'.repeat(64),p=>p.files[0].source_path=p.files[0].comparison.sealed_payload_path,
+    p=>p.source_root=path.join(f.root,'ghost-island-production'),p=>p.web_git_sha='0'.repeat(40)]){
+    const proof=structuredClone(f.proof);mutate(proof);
+    assert.throws(()=>stageWebCandidate({...f.input,overlayProof:proof}),/KRM_WEB_CANDIDATE_OVERLAY_(PROOF|BINDING)/);
+  }
+  assert.throws(()=>stageWebCandidate({...f.input,overlayProofSha256:null}),/OVERLAY_PROOF/);
+});
+
+test('even matching overlay hashes cannot authorize a semantic source edit',t=>{
+  const f=overlayFixture(t),row=f.proof.files[0],bytes=Buffer.from('semantic\nsecond\nthird\nfourth\n');
+  fs.writeFileSync(row.source_path,bytes);fs.writeFileSync(row.comparison.sealed_payload_path,bytes);
+  row.size=bytes.length;row.sha256=sha(bytes).toUpperCase();row.comparison.sealed_payload_sha256=row.sha256;
+  row.comparison.manifest_file_sha256=row.sha256;
+  Object.assign(f.manifest.files.find(r=>r.path===row.path),{size:row.size,sha256:row.sha256});
+  assert.throws(()=>stageWebCandidate(f.input),/SEMANTIC_CONTENT_MISMATCH/);
 });
 
 test('arbitrary per-line EOL layouts and unknown bytes are reported, never guessed or receipted',t=>{
