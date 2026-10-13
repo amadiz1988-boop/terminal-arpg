@@ -1,3 +1,21 @@
+## 2026-10-14T04:39:50.279214+08:00 | G8L-171 RESUMED START | gb-gacha19 接 gb-gacha18 BLOCKED
+
+工作 = 依本輪 PROMPT.md 恢復 G8L-171；全部 preflight 通過後，接 baseline source resolution、source-only candidate、full rehearsal 與 debug checks、freeze main、正式 gacha Web deploy、TEST_PLAYER Browser acceptance、finalize。抽卡與兌換維持 LOCKED。
+model=gpt-6.1-sol effort=ultra；session=01a136fc-2ed9-7e33-8b45-169b85bb87a0。model／effort 已由本輪 session turn_context 與 launch 命令核對；service_tier=UNKNOWN，Fast OFF 未取得 session 證據；本機 config.toml service_tier=priority，launch 沒有 service_tier 覆寫。未使用 Astra、Claude 或 Cursor。
+LAST_GOOD = gb-gacha18 已合併 PR #58；main f1171f76cf504e5515007b735c8ffe0f9115826d；該輪正式來源因 dirty source／dirty tooling／缺少 remote branch ref 停止，無 Production 寫入。
+新正式來源 = C:/Users/Administrator/.codex/worktrees/web-6b189292-clean2；detached 6b18929200250339f9e32c60787006377b5fc0cb；本輪 git status --porcelain=v1 --untracked-files=all 為空。
+新工具來源 = C:/Users/Administrator/.codex/worktrees/gb-tooling-f1171f76；detached f1171f76cf504e5515007b735c8ffe0f9115826d；本輪觀測 4 個既有 untracked LFS hooks，正式 clean 判定尚未通過。
+已發布 Web ref = refs/tags/archive/G8L-171-web-6b189292-ref；git ls-remote 已核對 6b18929200250339f9e32c60787006377b5fc0cb。禁止重建 refs/heads/chore/G8L-171-web-6b189292-ref；若工具要求 heads ref，依任務 BLOCKED 並退出，禁止修改工具繞過。
+gb-gacha2-run 歷史來源 = 依本輪 PROMPT，2026-10-13 22:33 至 22:54 留下 web-6b189292-clean 的 8 項未提交 manifest／data 變更，描述為 7 個 public/ro/client/*manifest*.json 加 public/ro/data/skill-trees.json，另有 untracked public/ro/client/effects/。gb-gacha18 CONTROL_BLOCKED.md 的逐檔記錄為 6 個 client manifest 加 skill-trees.json，共 7 個 tracked 修改，以及 1 個 untracked effects/assets.json。兩份來源的計數差異保留，不補造檔案。舊 dirty source 留作 evidence，本輪不做該批 PR。
+範圍 = 使用指定新 roots 與 tag 重建候選、重新 full rehearsal，再正式部署與 Player 驗收；缺少 referenced file 才可走 exact-restore PR、CI green、MERGE START/DONE 例外。G8L-184、G8L-188 工作與他輪檔案／程序保留。
+分支／SHA = 產品 detached f1171f76；source detached 6b189292；現有 control-log 共用回報分支。產品提交／push 尚未執行；本筆 control-log 自身 commit／push 與 Linear 同步尚未執行，最終結果在對話回報。
+測試 = formal source／tooling／ref preflight 待執行；candidate、full rehearsal、debug checker、Browser、LIVE 尚未執行。歷史 PASS 不計本輪新候選。
+部署 = NOT_RUN；incoming payload writes=0；Production、lease、DB、Native、restart、freeze、rollback 操作=0。
+進行中分支數 = 2；依 origin/main 未合併且符合 G8L 任務類型（含既有 perf/）者：origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+未推送 = 本輪 run 證據與 STATUS 存於 gb-gacha19-run；沒有產品變更。
+下一步 = 先正常 push 本筆 CONTROL_LOG，再完整同文同步 Linear G8L-171 並讀回核對；接 formal baseline preflight。待決策事項 = 無，任務已明定技術決策自主及 heads-ref blocker 停止條件。
+
+
 ## 2026-10-14T04:34:28.893559+08:00 | G8L-171 BLOCKED | 正式來源 preflight 失敗
 
 工作 = 已完成指定 PR #58 merge，於 baseline source resolution 的正式來源前置檢查停止；依 PROMPT.md「Any other blocker: log BLOCKED to CONTROL_LOG+Linear and exit」。本次失敗為 dirty source／未發布 ref，未符合缺少 referenced file 的 exact-restore PR 例外。
