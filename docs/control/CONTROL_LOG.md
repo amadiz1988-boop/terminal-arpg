@@ -1,3 +1,155 @@
+## 2026-10-13 12:29:18 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f7 (PR #37)
+
+NOTE: the first gb-f7 attempt (session 9d5e15bc, START 12:15 +08:00, %TEMP%\gb-f7-try1-start.txt) was cut off when the PC connection dropped, before it changed anything. It was relaunched at 12:16:17 as session a900ff84; the START/DONE below are from the relaunch.
+
+START gb-f7 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T12:16:27+08:00
+branch=fix/G8L-169-copy-mode-full-chain base=origin/main c0e50f2e worktree=C:\Users\Administrator\.codex\worktrees\g8l169-copy-mode-e2e
+scope=copy-mode CURRENT_BASELINE_V1 recorded seal plan + full chain consumer sweep + e2e temp-root test; PR only, no merge, no deploy
+
+DONE gb-f7 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T12:28:46+08:00
+START=2026-10-13T12:16:27+08:00 (%TEMP%\gb-f7-start.txt)
+RESULT=PR_OPEN (not merged: merge freeze; no deploy; PRODUCTION_TOUCHED=NO)
+
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/37
+PR_HEAD=fedff9aacfc402d2c2502557204dea1e33049552 (branch fix/G8L-169-copy-mode-full-chain, base main c0e50f2e)
+PUSH=origin/fix/G8L-169-copy-mode-full-chain = fedff9aa (ls-remote readback; normal push, no force/rebase)
+FILES=ops/ro-stack/krm-finite-archive.mjs, ops/ro-stack/krm-release-bundle.mjs, ops/ro-stack/krm-seal-capacity.mjs,
+      ops/ro-stack/tests/test-krm-copy-mode-chain.mjs (new), ops/ro-stack/tests/test-krm-copy-seal-plan.mjs, ops/ro-stack/tests/test-krm-seal-capacity.mjs
+
+ROOT_CAUSE
+ krm-release-bundle.mjs (c0e50f2e) copy-mode real materialize wrote directly and embedded no plan; verifyFiniteArchive (krm-finite-archive.mjs:126 old)
+ fails PLAN_REQUIRED whenever contract.rollover.archive_limits is pinned. Every verifyBundle caller after materialize runs that gate, so authority,
+ v2 precheck/admit/seal, apply, health, acceptance, finalize and abort would all have blocked one at a time.
+FIX
+ 1 Materialize: CURRENT_BASELINE_V1 + pinned archive_limits -> FiniteArchiveSeal sink (krmCopyPlanSink :279) -> writeCopySeal (:288):
+   copySealPlan embeds copy_plan in bundle.json (embedPlan fixed point, same rule as archive_plan: hash with plan omitted, bytes include the plan),
+   caps checked BEFORE first output byte, write with copyVerified, then verifyPredecessorObjects recheck.
+ 2 Verify: verifyFiniteArchive copy_plan branch (krm-finite-archive.mjs:132-166). It checks:
+   - schema krm-copy-seal-plan-v1, no baseline_references;
+   - plan, bundle.predecessor and contract evidence_closure all equal CURRENT_BASELINE_V1;
+   - pinned limits required;
+   - exact FILE_CLOSURE;
+   - per-file bytes and full SHA-256;
+   - no EXTRA_PHYSICAL_FILE;
+   - TOTALS (physical_bytes, objects, references==objects);
+   - METADATA_RESERVE;
+   - CAP for objects, references and physical_bytes.
+   Both plans present -> PLAN_AMBIGUOUS. No plan with pinned caps still -> PLAN_REQUIRED (unchanged).
+ 3 ACCEPTED_BASELINE_V1: finish() now calls the shared embedPlan; same fields, order and bytes. Bundles without caps keep the direct copy path.
+ 4 Capacity builder: copy_plan must have references==objects. previousBytes is taken from archive_plan or copy_plan; a bundle with both fails PREVIOUS_PLAN_AMBIGUOUS.
+
+CONSUMER TABLE (grep: archive_plan, copy_plan, copySealPlan, verifyFiniteArchive, finiteBaselineRefs, FiniteArchiveSeal, archive_limits,
+ archiveLimits, archivePlanOnly, evidence_closure, CURRENT/ACCEPTED_BASELINE, capacity-plan, verifyBundle callers; line numbers at fedff9aa)
+ | consumer | step | disposition |
+ | krm-finite-archive.mjs:132 verifyFiniteArchiveMeasured | all verify | FIXED copy_plan branch |
+ | krm-finite-archive.mjs:121 copySealPlan | archivePlanOnly + materialize | FIXED embedded plan + caps |
+ | krm-finite-archive.mjs:69 embedPlan / :97 finish | ACCEPTED seal | OK refactor, same bytes |
+ | krm-finite-archive.mjs:26 finiteBaselineRefs | ACCEPTED seal/verify | OK reads refs only, no plan |
+ | krm-release-bundle.mjs:279 krmCopyPlanSink | materialize | FIXED records when limits pinned |
+ | krm-release-bundle.mjs:288 writeCopySeal, :314, :398-404 constructKrmBundle tail | materialize | FIXED |
+ | krm-release-bundle.mjs:216 sealKrmBundleMeasured archiveLimits (FINALIZED only) | materialize | OK HP60 predecessor is APPLIED; copy limits validated at :285 |
+ | krm-release-bundle.mjs:100,131 sealPredecessorObjects closure | materialize | OK |
+ | krm-release-bundle.mjs:429 verifyBundleUncached->verifyFiniteArchive | all | FIXED via verifier |
+ | krm-release-bundle.mjs:445-446 closure binding; :483 ACCEPTED verifyAcceptedBaseline | all | OK / N/A for CURRENT |
+ | krm-hp60-authority-publication.mjs:106 sealedInputs verifyBundle forceFull | authority prepare + publish | FIXED via verifier (f21 block) |
+ | krm-hp60-authority-publication.mjs:95 deriveHp60Cutover executor_exact_sha=b.tooling.git_sha | authority | OK |
+ | krm-release-executor.mjs:1654-1656 verifyBundle + assertBundleRelease | v2 precheck/admit/seal | FIXED via verifier |
+ | krm-release-executor.mjs:1566-1571 materialize capacity gate | materialize | OK unchanged |
+ | krm-rollover.mjs:44 verifyBundle forceFull | v2-apply (rollover) | FIXED via verifier |
+ | krm-rollover.mjs:152-157 tx bundle copy (refs, history objects, sources, bundle.json) | v2-apply | OK copies the exact plan set; test full-verifies tx copy |
+ | krm-rollover.mjs:136 inspectAppliedRolloverHistory CURRENT | v2-apply | OK |
+ | krm-release-executor.mjs:154 context, :1067 forceFull for apply/resume, :1119-1122 health/acceptance, :1164/1352 finalize | health/acceptance/finalize | FIXED via verifier; no plan fields read |
+ | krm-release-executor.mjs:233 begin (non-rollover) | N/A HP60 | FIXED via verifier |
+ | krm-release-executor.mjs:1301 acceptance() | v2-acceptance | OK no plan/closure reads |
+ | krm-acceptance-generator.mjs | acceptance generator | N/A no bundle plan/closure reads (grep empty) |
+ | krm-web-live-acceptance.mjs | acceptance | N/A grep empty |
+ | krm-abort.mjs:53,554; krm-hunt-abort-closure.mjs:52 | abort/recovery | FIXED via verifier |
+ | krm-seal-capacity.mjs:55 sealPlanSource copy_plan | seal capacity | FIXED references==objects |
+ | krm-seal-capacity.mjs:68-72 previousBytes | next successor over HP60 | FIXED copy_plan accepted |
+ | krm-hp60-producer.mjs:46,64,138 closure + archive_limits bind | produce | OK |
+ | krm-hp60-successor.mjs:56; krm-release-identity.mjs:205 | produce/bind | OK |
+ | krm-release-precheck.mjs:250 native ADOPT under CURRENT | seal precheck | N/A HP60 native_mode=APPLY |
+ | krm-rollover-admission.mjs:157-159,355-356,444,458 | admission | OK |
+ | krm-rollover-admission.mjs:631,646-650 direct Web history contract (forces ACCEPTED over FINALIZED base) | Web 6b189292 WEB_ONLY | OK reads final receipt/journal/stages only, no plan |
+ | krm-web-only-executor.mjs:190 | Web 6b189292 WEB_ONLY | OK |
+ | krm-executor-contract.mjs:703,759-776,820,845 | adoption/history | OK CURRENT attempt history; ACCEPTED-only branches |
+ | krm-private-asset-gate.mjs:137-196 | seal admission | OK closure routing, no plan |
+ | krm-g138-build.mjs:130-133; krm-scoped-native-build.mjs:35,428 | other builds | N/A |
+ | deployment-wrappers/web742-skill516/* archive_plan reads | historical E783 wrappers | N/A |
+
+TESTS
+ New ops/ro-stack/tests/test-krm-copy-mode-chain.mjs, temp root only, Production not touched.
+ Test 1, full chain PASS:
+   materialize: krmCopyPlanSink + sealPredecessorObjects + writeCopySeal; the history matches inspectRolloverPredecessor's assembly;
+   authority forced full verify;
+   v2 precheck/admit/seal verify + baseline gate;
+   executeKrm rollover -> APPLIED_AWAITING_ACCEPTANCE;
+   tx-copy forced full verify;
+   health HEALTH_PASS;
+   acceptance ACCEPTANCE_VERIFIED;
+   finalize FINALIZED, drift CLOSED, receipt bundle sha matches.
+ Test 2, fail-closed PASS. Each tamper is rejected:
+   - caps before the first byte (output not created);
+   - plan removed: PLAN_REQUIRED;
+   - both plans: PLAN_AMBIGUOUS;
+   - closure or schema changed: COPY_SCHEMA;
+   - row dropped: FILE_CLOSURE;
+   - row hash: FILE_CHANGED;
+   - physical_bytes, references or reserve changed;
+   - extra file: EXTRA_PHYSICAL_FILE;
+   - same-size payload byte changed;
+   - caps below actual at verify: CAP:physical_bytes.
+ Not driven in the test: sealKrmBundle precheck (needs live Git/native repo), the authority git publication, and the CLI v2 wrappers
+   (testMode is forbidden there). Each of those reaches the plan only through the same verifyBundle tested here.
+ node --test ops/ro-stack/tests/test-krm*.mjs: tests 356, pass 355, fail 0, skipped 1 (pre-existing KRM_HP60_INPUT env gate), cancelled 0
+ node --test test-g8l154-offline-regression.mjs test-seal-once-v2-timing.mjs: pass 10, fail 0, skipped 2 (G8L154 baseline env gate)
+ node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS violations=0 (also staged mode at commit)
+
+REUSE VERDICT = NO. There is no supported re-record step.
+ 1 The f21 sealed/bundle.json (SHA256 40A65FBD...) has no archive_plan and no copy_plan; read-back shows both False.
+   With archive_limits pinned, the fixed verifier still fails it with PLAN_REQUIRED, and that check was intentionally not loosened.
+ 2 Adding copy_plan changes bundle.json bytes, so bundle_sha changes. No tool embeds a plan into an existing seal.
+   Doing it by hand would be editing sealed files (forbidden). The only supported way to record the plan is a new materialize.
+ 3 Tooling pins: bundle.tooling.git_sha = c0e50f2e, and the bound release has executor_exact_sha = c0e50f2e
+   (krm-hp60-authority-publication.mjs:67, cutover from :95). After the merge, main HEAD != c0e50f2e, so these fail:
+   - assertMainPublicationFacts (:39, :76): MAIN_EXACT_PIN;
+   - assertKrmSealExecutor (krm-release-identity.mjs:262-263).
+ 4 The executor fingerprint (fixedExecutorIdentity, krm-release-data.mjs:206) hashes the transitive imports of krm-release-executor.mjs.
+   That set includes krm-release-bundle.mjs and krm-finite-archive.mjs, so 4843AB35... changes after the merge.
+ -> f22 must re-run produce/pin/bind/binding-check, archivePlanOnly, seal capacity and materialize (about 12 min) from merged main.
+
+F22 INSTRUCTIONS (diff vs f21 native-run.ps1, deploy worktree fix-G8L-162-krm-native-successor-binding)
+ 0 Preconditions:
+   - PR #37 is merged to main (the orchestrator decides; merge freeze is in effect).
+   - In the deploy worktree, normal fetch, then fast-forward merge of origin/main and push, as f21 did.
+   - Lines 6-8 must pass: clean tree, HEAD == origin/main.
+ 1 Replace every '.local/g8l169-f21' with '.local/g8l169-f22' (lines 1, 13, 18, 50, 54).
+ 2 New .local/g8l169-f22/producer-capacity-plan.json:
+   - copy f21's file and change only outputRoot to <worktree>\.local\g8l169-f22\producer;
+   - its SHA changes, so the line-67 guard re-runs; line 53 requires that directory to be empty.
+   Copy candidate-capacity-plan.json byte-identical from f21 (SHA256 5E9D0C15...).
+ 3 Lines 70-78 (produce/pin/bind/binding-check): no argument changes. They must re-run, because tooling_sha and the executor fingerprint change.
+ 4 Lines 82-99 archivePlanOnly: no argument changes, but the re-run is MANDATORY.
+   The new copy_plan adds 'references', and its bundle.json row includes the embedded plan bytes.
+   The builder rejects f21's archive-plan.json with COPY_PLAN_TOTALS.
+ 5 Lines 100-109 seal-capacity plan and guard: unchanged.
+   Previous bundle is still PC10_NATIVE_E783_WEB742_RECOVERY_20261012 (archive_plan). Caps file unchanged (BE8B2140...).
+   Expected size: about 5730 objects and about 566 MB, under the 8192 / 8192 / 1 GiB caps.
+ 6 Line 110 materialize: unchanged. Expected output: sealed/bundle.json contains copy_plan (schema krm-copy-seal-plan-v1).
+   Expect one extra full source read pass (FiniteArchiveSeal.write recheck); not measured.
+   Optional fail-fast line to add right after line 110:
+     if ((ReadReleaseJson .bundle).copy_plan.schema_version -ne 'krm-copy-seal-plan-v1') { throw 'COPY_PLAN_MISSING' }
+ 7 Lines 111-116 (authority prepare/publish, v2 precheck/admit/seal, apply --fence 41 --revision 0, health): unchanged.
+   Re-check first that Production still shows lease 90a7785d at fence 40.
+   Later acceptance generator, v2-acceptance, finalize and Web 6b189292 WEB_ONLY: no invocation changes from this PR.
+
+LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry from this run; the orchestrator owns them)
+BRANCHES=fix/G8L-169-copy-mode-full-chain pushed (fedff9aa). Active project branch count = UNKNOWN (not inventoried).
+UNPUSHED=none.
+Untracked .githooks/* were present before this run and were not touched.
+Temporary test artifacts this run created (ops/ro-stack/tests/.local timing files, scripts/__pycache__) were removed.
+Not touched: config.toml, game data, f21 sealed/state/lease/journal/receipt files, Production.
+
 DONE gb-f21
 G8L-169 team=G8land run=f21 model=gpt-6.1-sol effort=ultra Fast=使用者設定；actual runtime=UNKNOWN。
 開始=2026-10-13T11:54:25.2210248+08:00 Asia/Taipei；鏈停止=2026-10-13T12:09:34.8100000+08:00；DONE全文時間=2026-10-13T12:13:38.7986309+08:00。
