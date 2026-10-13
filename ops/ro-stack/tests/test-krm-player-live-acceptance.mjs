@@ -6,13 +6,16 @@ import path from 'node:path';
 import http from 'node:http';
 import {readAppliedPlayerIdentity} from '../krm-player-live-binding.mjs';
 import {deriveWebLiveAcceptance,assertPngViewport} from '../krm-web-live-acceptance.mjs';
-import {PLAYER_VIEWPORTS,WEB_CHECKS,rawEvidence,performanceEvidence} from '../krm-player-browser-evidence.mjs';
+import {PLAYER_VIEWPORTS,WEB_CHECKS,rawEvidence,performanceEvidence,CLOUDFLARE_IGNORE_REASON} from '../krm-player-browser-evidence.mjs';
 import {launchChrome,observeStep,BROWSER_PERFORMANCE_PROBE} from '../krm-test-player-browser.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {STATE} from '../krm-executor-contract.mjs';
 import {bytesHash,sealReleaseData,dataHash} from '../krm-release-data.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 const h=s=>bytesHash(Buffer.from(s)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const CF_IGNORED={type:'ignored_error',viewport:'desktop',event:'Log.entryAdded',source:'security',url:'https://play.g8land.com/',stack_urls:[],
+  text:"Loading the script 'https://static.cloudflareinsights.com/beacon.min.js' violates the following Content Security Policy directive: x",
+  page_origin:'https://play.g8land.com',reason:CLOUDFLARE_IGNORE_REASON};
 function rawFixture(){
   const identity={transaction_id:'tx',owner_task_id:'owner',lease_id:'lease',release:{web_sha:'a'.repeat(40),native_sha:'b'.repeat(40),asset_sha:'c'.repeat(40)}};
   const scenario={schema_version:'krm-test-player-scenario-v1',checks:WEB_CHECKS.map(id=>({id,description:id,
@@ -38,7 +41,14 @@ for(const [name,mutate] of [
   ['browser leak',f=>f.report.cleanup.browser=false],['false observed success',f=>f.browser.desktop.checks[2].observed[0].value=false],
   ['substituted assertion',f=>f.browser.desktop.checks[2].observed[0].selector='#fake'],
   ['wrong expected',f=>f.browser.desktop.checks[2].observed[0].expected='anything'],
+  ['forged ignored console entry',f=>f.report.ignored_console_errors=[{...CF_IGNORED,url:'https://cdn.example.net/x.js',text:'app'}]],
+  ['forged ignored viewport entry',f=>f.browser.mobile.ignored_console_errors=[{...CF_IGNORED,reason:'OTHER'}]],
+  ['mixed ignored and real error',f=>{f.report.ignored_console_errors=[CF_IGNORED];f.report.console.push({type:'error',url:'https://play.g8land.com/app.js'});}],
 ])test('live acceptance refuses '+name,()=>{const f=rawFixture();mutate(f);assert.throws(()=>deriveWebLiveAcceptance(f));});
+test('Cloudflare-origin errors stay logged as ignored and do not block live acceptance',()=>{
+  const f=rawFixture();f.report.ignored_console_errors=[CF_IGNORED];f.browser.desktop.ignored_console_errors=[CF_IGNORED];
+  assert.equal(deriveWebLiveAcceptance(f).pass,true);
+});
 test('PNG dimensions must match real desktop/mobile evidence',()=>{
   const bytes=Buffer.alloc(24);Buffer.from([137,80,78,71,13,10,26,10]).copy(bytes);bytes.write('IHDR',12);bytes.writeUInt32BE(1440,16);bytes.writeUInt32BE(1000,20);
   assertPngViewport(bytes,1440,1000);assert.throws(()=>assertPngViewport(bytes,390,844));assert.throws(()=>assertPngViewport(Buffer.from('not PNG'),1440,1000));

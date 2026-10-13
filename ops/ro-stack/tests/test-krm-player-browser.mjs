@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {WEB_CHECKS,PLAYER_VIEWPORTS,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence,readPinnedJson} from '../krm-player-browser-evidence.mjs';
+import {WEB_CHECKS,PLAYER_VIEWPORTS,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence,readPinnedJson,
+  isCloudflareOriginConsoleError,consoleEntryFromCdp,ignoredConsoleValid,CLOUDFLARE_IGNORE_REASON} from '../krm-player-browser-evidence.mjs';
 import {LOGIN_READY,parsePlayerBrowserArgs,observeStep} from '../krm-test-player-browser.mjs';
 import {bytesHash} from '../krm-release-data.mjs';
 const row={isTest:true,groupId:0,accountState:0,accountId:100,charId:200};
@@ -65,4 +66,38 @@ test('login waits for the enabled, laid-out #loginSubmit, not only #username',()
   assert.equal(ready({'#username':{},'#loginSubmit':button(false,0)}),false);
   assert.equal(ready({'#loginSubmit':button(false,72)}),false);
   assert.equal(ready({'#username':{},'#loginSubmit':button(false,72)}),true);
+});
+const ORIGIN='https://play.g8land.com';
+const BEACON_CSP="Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c?token=abc' violates the following Content Security Policy directive: \"script-src 'self'\". The action has been blocked.";
+const logEntry=(text,url)=>consoleEntryFromCdp({method:'Log.entryAdded',params:{entry:{level:'error',source:'security',text,url}}});
+test('Cloudflare-origin console errors match on parsed host/path only',()=>{
+  const cf=e=>isCloudflareOriginConsoleError(e,ORIGIN);
+  assert.equal(cf(logEntry(BEACON_CSP,ORIGIN+'/')),true);
+  assert.equal(cf(logEntry("Refused to load the script 'https://static.cloudflareinsights.com/beacon.min.js' because it violates the following Content Security Policy directive: \"script-src 'self'\".",ORIGIN+'/')),true);
+  assert.equal(cf(logEntry('Failed to load resource: net::ERR_FAILED','https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1')),true);
+  assert.equal(cf(logEntry('Failed to load resource: the server responded with a status of 404',ORIGIN+'/cdn-cgi/rum?x=1')),true);
+  assert.equal(cf(consoleEntryFromCdp({method:'Runtime.exceptionThrown',params:{exceptionDetails:{text:'Uncaught',exception:{description:'TypeError: x'},
+    url:'https://static.cloudflareinsights.com/beacon.min.js',stackTrace:{callFrames:[{url:'https://static.cloudflareinsights.com/beacon.min.js'}]}}}})),true);
+  for(const e of [
+    logEntry('Uncaught TypeError: app failed',ORIGIN+'/app.js'),
+    consoleEntryFromCdp({method:'Runtime.consoleAPICalled',params:{type:'error',args:[{value:'app error'}],stackTrace:{callFrames:[{url:ORIGIN+'/app.js'}]}}}),
+    logEntry('Failed to load resource','https://cdn.example.net/lib.js'),
+    logEntry('Failed to load resource','https://static.cloudflareinsights.com.evil.example/beacon.min.js'),
+    logEntry("Loading the script 'https://static.cloudflareinsights.com.evil.example/beacon.min.js' violates the following Content Security Policy directive: x",ORIGIN+'/'),
+    logEntry('Failed to load resource','http://static.cloudflareinsights.com/beacon.min.js'),
+    logEntry('Failed to load resource','https://static.cloudflareinsights.com:8443/beacon.min.js'),
+    logEntry('Failed to load resource','https://other.example/cdn-cgi/rum'),
+    logEntry('static.cloudflareinsights.com beacon blocked by cloudflare',undefined),
+    consoleEntryFromCdp({method:'Runtime.consoleAPICalled',params:{type:'error',args:[{value:'https://challenges.cloudflare.com/x failed'}]}}),
+    consoleEntryFromCdp({method:'Runtime.exceptionThrown',params:{exceptionDetails:{text:'Uncaught',url:'https://static.cloudflareinsights.com/beacon.min.js',
+      stackTrace:{callFrames:[{url:'https://static.cloudflareinsights.com/beacon.min.js'},{url:ORIGIN+'/app.js'}]}}}}),
+  ])assert.equal(cf(e),false,JSON.stringify(e));
+});
+test('console evidence is sanitized and ignored entries are re-verified downstream',()=>{
+  const e=logEntry(BEACON_CSP+' session=s3cret Bearer abc.def',ORIGIN+'/?code=1#x');
+  assert.equal(e.url,ORIGIN+'/');assert.doesNotMatch(e.text,/token=abc|s3cret|abc\.def/);assert.match(e.text,/static\.cloudflareinsights\.com\/beacon\.min\.js/);
+  const ok={type:'ignored_error',...e,page_origin:ORIGIN,reason:CLOUDFLARE_IGNORE_REASON};
+  assert.equal(ignoredConsoleValid(undefined),true);assert.equal(ignoredConsoleValid([ok]),true);
+  assert.equal(ignoredConsoleValid([ok,{...ok,text:'app error',url:ORIGIN+'/app.js'}]),false);
+  assert.equal(ignoredConsoleValid([{...ok,reason:'OTHER'}]),false);assert.equal(ignoredConsoleValid('x'),false);
 });

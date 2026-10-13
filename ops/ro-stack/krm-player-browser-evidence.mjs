@@ -74,3 +74,36 @@ export function rawEvidence(identity,views,account,scenarioRef){
   const browser={schema_version:'krm-browser-observation-v1',...binding,scenario:scenarioRef,...views};
   return {functional,browser};
 }
+// User decision 2026-10-13: console errors whose source is Cloudflare protection/analytics are logged, not counted.
+// Matches parsed URL host/path only: static.cloudflareinsights.com, challenges.cloudflare.com, page-origin /cdn-cgi/.
+export const CLOUDFLARE_IGNORE_REASON='CLOUDFLARE_ORIGIN_USER_DECISION_20261013';
+const CLOUDFLARE_HOSTS=new Set(['static.cloudflareinsights.com','challenges.cloudflare.com']);
+const CSP_SCRIPT=/^(?:Refused to load|Loading) the script '([^']+)' (?:because it )?violates the following Content Security Policy directive/;
+export function isCloudflareOriginUrl(raw,pageOrigin){
+  let u;try{u=new URL(raw);}catch{return false;}
+  if(u.username||u.password)return false;
+  if(u.protocol==='https:'&&u.port===''&&CLOUDFLARE_HOSTS.has(u.hostname))return true;
+  return typeof pageOrigin==='string'&&u.origin===pageOrigin&&u.pathname.startsWith('/cdn-cgi/');
+}
+export function isCloudflareOriginConsoleError(entry,pageOrigin){
+  if(!entry||typeof entry!=='object')return false;
+  const csp=CSP_SCRIPT.exec(typeof entry.text==='string'?entry.text:'');
+  if(csp)return isCloudflareOriginUrl(csp[1],pageOrigin);
+  const urls=[entry.url,...(Array.isArray(entry.stack_urls)?entry.stack_urls:[])].filter(x=>x!==undefined&&x!==null);
+  return urls.length>0&&urls.every(x=>isCloudflareOriginUrl(x,pageOrigin));
+}
+// Evidence keeps origin+path only: query, hash and credential-like values are dropped before storage.
+const cleanUrl=raw=>{try{const u=new URL(raw);return u.origin==='null'?u.protocol:u.origin+u.pathname;}catch{return String(raw).slice(0,200);}};
+const cleanText=t=>String(t??'').replace(/https?:\/\/[^\s'"<>]+/g,cleanUrl)
+  .replace(/\b(token|password|passwd|secret|cookie|session|authorization|api[_-]?key)\s*[:=]\s*\S+/gi,'$1=[REDACTED]')
+  .replace(/\bbearer\s+\S+/gi,'Bearer [REDACTED]').slice(0,500);
+export function consoleEntryFromCdp(m){
+  const p=m?.params??{},frames=s=>(s?.callFrames??[]).slice(0,20).map(f=>cleanUrl(f.url));let text,url,stack,source;
+  if(m.method==='Runtime.exceptionThrown'){const d=p.exceptionDetails??{};text=d.exception?.description??d.text;stack=frames(d.stackTrace);url=d.url||stack[0];source='exception';}
+  else if(m.method==='Log.entryAdded'){const e=p.entry??{};text=e.text;stack=frames(e.stackTrace);url=e.url;source=e.source;}
+  else{text=(p.args??[]).map(x=>x.value??x.description??'').join(' ');stack=frames(p.stackTrace);url=stack[0];source='console-api';}
+  return {event:m.method,source:typeof source==='string'?source:null,text:cleanText(text),url:url?cleanUrl(url):null,stack_urls:stack};
+}
+// Downstream gates re-classify stored ignored entries; any entry that is not Cloudflare-origin fails the gate.
+export const ignoredConsoleValid=list=>list===undefined||Array.isArray(list)&&list.every(x=>x?.type==='ignored_error'&&
+  x.reason===CLOUDFLARE_IGNORE_REASON&&typeof x.page_origin==='string'&&isCloudflareOriginConsoleError(x,x.page_origin));
