@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {setVerifiedDigestMode,registerVerifiedScope,verifiedDigest,flushVerifiedDigests,verifiedDigestStats,cacheDirectory,
-  defaultCacheDirectory,secureCacheDirectory,ownerOnlyDirectory,VERIFIED_DIGEST_SCHEMA} from '../krm-verified-digest-cache.mjs';
+  defaultCacheDirectory,secureCacheDirectory,ownerOnlyDirectory,withFullDigests,VERIFIED_DIGEST_SCHEMA} from '../krm-verified-digest-cache.mjs';
 import {verifyPredecessorObjects,resolveEvidenceFile} from '../krm-executor-contract.mjs';
 import {runRehearsal} from '../krm-rehearsal.mjs';
 
@@ -141,12 +141,29 @@ test('the cache directory is created owner-only and checked; a bad ACL or owner 
     icacls(other,'/setowner','*S-1-5-32-544');assert.equal(setVerifiedDigestMode('reuse'),'off','owner is Administrators, not this account');
   }
 });
-test('the ACL is checked again before each load and write',t=>{
+test('one ACL admission per action; changed security still blocks later loads and writes',t=>{
   const cache=withCache(t),f=sealed(t);action(f,'record');
   setVerifiedDigestMode('reuse');openUp(cache);registerVerifiedScope(f.dir,f.bundleSha,f.root);
   verifiedDigest(f.object);assert.equal(verifiedDigestStats().hits,0,'not loaded');setVerifiedDigestMode('off');
   const fresh=withCache(t);setVerifiedDigestMode('record');registerVerifiedScope(f.dir,f.bundleSha,f.root);verifiedDigest(f.object);openUp(fresh);
   assert.deepEqual(flushVerifiedDigests(),[{error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'}]);assert.deepEqual(fs.readdirSync(fresh),[]);
+  assert.equal(verifiedDigestStats().acl_checks,1);
+});
+
+test('multiple registered scopes share one ACL admission and the next action checks again',t=>{
+  withCache(t);const f=sealed(t),g=sealed(t);
+  setVerifiedDigestMode('record');registerVerifiedScope(f.dir,f.bundleSha,f.root);registerVerifiedScope(g.dir,g.bundleSha,g.root);
+  verifiedDigest(f.object);verifiedDigest(g.object);flushVerifiedDigests();assert.equal(verifiedDigestStats().acl_checks,1);
+  setVerifiedDigestMode('reuse');assert.equal(verifiedDigestStats().acl_checks,1);
+});
+
+test('forced full verification ignores a poisoned persistent digest and restores mode afterwards',t=>{
+  const cache=withCache(t),f=sealed(t);action(f,'record');poison(cache,()=>true);
+  setVerifiedDigestMode('reuse');registerVerifiedScope(f.dir,f.bundleSha,f.root);
+  const expected=f.bundle.predecessor_evidence.objects[0].sha256;
+  assert.equal(withFullDigests(()=>verifiedDigest(f.object)).sha256,expected);
+  assert.throws(()=>withFullDigests(()=>{throw Error('test');}),/test/);
+  assert.equal(verifiedDigest(f.object).sha256,'A'.repeat(64));
 });
 test('%TEMP% is rejected as a cache directory',t=>{
   const f=sealed(t),old=process.env.KRM_VERIFY_CACHE_DIR,tmp=path.join(os.tmpdir(),'krm-vdc-'+randomUUID());

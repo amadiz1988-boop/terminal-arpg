@@ -6,8 +6,9 @@
 // a bundle directory registered after its bundle.json hash matched are eligible.
 // The cache stores digests, never verdicts: callers compare as before.
 // Persistence lives only in an owner-only directory of the current account (never
-// %TEMP%, the production root or a production cwd), checked before every load and
-// write, and is replaced atomically. Mode is off unless an executor action sets it
+// %TEMP%, the production root or a production cwd). ACL is checked once per action;
+// directory identity/security changes disable subsequent loads and writes.
+// Persistence is replaced atomically. Mode is off unless an executor action sets it
 // and that directory passes the owner and ACL check. Finalize always rehashes the
 // files a release changes; the cache only serves the rest.
 import fs from 'node:fs';
@@ -31,16 +32,22 @@ export function toolFingerprint(){
     fingerprint=h.digest('hex').toUpperCase();}
   return fingerprint;
 }
-let mode='off';const scopes=new Map(),stats={hits:0,misses:0,uncached:0,changed_full:0};
+let mode='off',admittedDirectory=null,forceFull=0;const scopes=new Map(),stats={hits:0,misses:0,uncached:0,changed_full:0,acl_checks:0};
+export function withFullDigests(run){forceFull++;try{return run();}finally{forceFull--;}}
 const folded=p=>process.platform==='win32'?p.toLowerCase():p;
 const inside=(child,parent)=>{const r=path.relative(parent,child);return r!==''&&!r.startsWith('..')&&!path.isAbsolute(r);};
 // 'off': plain hashing. 'record': always hash, remember results. 'reuse': also accept matching entries.
 // 'finalize': reuse, except files a release changed are always read and hashed.
 export function setVerifiedDigestMode(next){
   if(!['off','record','reuse','finalize'].includes(next))throw Error('KRM_VERIFIED_DIGEST_MODE');
+  admittedDirectory=null;scopes.clear();for(const k of Object.keys(stats))stats[k]=0;
   if(/^(0|off|false)$/i.test(process.env.KRM_VERIFY_CACHE??''))next='off';
-  if(next!=='off'&&!secureCacheDirectory(cacheDirectory(null),{create:true}))next='off';
-  mode=next;stats.hits=stats.misses=stats.uncached=stats.changed_full=0;if(mode==='off')scopes.clear();return mode;
+  if(next!=='off'){
+    const dir=cacheDirectory(null);stats.acl_checks++;
+    if(!secureCacheDirectory(dir,{create:true}))next='off';
+    else admittedDirectory={dir:path.resolve(dir),stamp:directoryStamp(dir)};
+  }
+  mode=next;return mode;
 }
 export const verifiedDigestStats=()=>({mode,...stats,scopes:scopes.size});
 export const defaultCacheDirectory=(env=process.env)=>path.join(env.LOCALAPPDATA||path.join(os.homedir(),'.cache'),'ghost-island','krm-verified-digests');
@@ -95,6 +102,21 @@ export function secureCacheDirectory(dir,{create=false}={}){
   }catch{return false;}
   return ownerOnlyDirectory(dir);
 }
+// Windows ChangeTime includes security changes; creation/deletion of children
+// also invalidates this conservative stamp. POSIX rechecks uid/mode each time.
+// Never refresh a changed stamp within the action: skip persistence until the
+// next action can admit the directory again with a full ACL check.
+function directoryStamp(dir){
+  try{const s=fs.lstatSync(dir,{bigint:true});
+    if(!s.isDirectory()||s.isSymbolicLink())return null;
+    return [fs.realpathSync.native(dir),s.dev,s.ino,s.birthtimeNs,s.uid,s.mode,
+      process.platform==='win32'?s.ctimeNs:''].join(':');
+  }catch{return null;}
+}
+function admittedCacheDirectory(dir){
+  return !!dir&&admittedDirectory?.dir===path.resolve(dir)&&admittedDirectory.stamp!==null&&
+    admittedDirectory.stamp===directoryStamp(dir);
+}
 const id=s=>({size:String(s.size),mtime_ns:String(s.mtimeNs),ctime_ns:String(s.ctimeNs),birthtime_ns:String(s.birthtimeNs),ino:String(s.ino),dev:String(s.dev)});
 const sameId=(a,b)=>a&&b&&a.size===b.size&&a.mtime_ns===b.mtime_ns&&a.ctime_ns===b.ctime_ns&&a.birthtime_ns===b.birthtime_ns&&a.ino===b.ino&&a.dev===b.dev;
 function load(file,header){
@@ -112,7 +134,7 @@ export function registerVerifiedScope(bundleDir,bundleSha256,root){
   const prior=scopes.get(key);if(prior?.header.bundle_sha256===bundle)return prior;
   if(prior)flushScope(prior);
   const header={schema_version:VERIFIED_DIGEST_SCHEMA,bundle_sha256:bundle,tool_fingerprint:toolFingerprint(),scope_dir:dir};
-  const cacheDir=cacheDirectory(root),file=cacheDir&&!within(cacheDir,dir)&&secureCacheDirectory(cacheDir)?
+  const cacheDir=cacheDirectory(root),file=cacheDir&&!within(cacheDir,dir)&&admittedCacheDirectory(cacheDir)?
     path.join(cacheDir,PREFIX+sha(JSON.stringify([header.schema_version,bundle,header.tool_fingerprint,key])).slice(0,40)+'.json'):null;
   const scope={dir,header,file,entries:file?load(file,header):new Map(),dirty:false};
   scopes.set(key,scope);return scope;
@@ -126,7 +148,7 @@ function readHash(abs){const bytes=fs.readFileSync(abs);return {sha256:sha(bytes
 // SHA256 (uppercase) and byte length of a file. A reuse hit needs every bound field equal.
 // changed: the file is part of what the release changes; finalize never takes it from the cache.
 export function verifiedDigest(file,{changed=false}={}){
-  const abs=path.resolve(file),scope=mode==='off'?null:scopeOf(abs);
+  const abs=path.resolve(file),scope=mode==='off'||forceFull?null:scopeOf(abs);
   if(!scope){stats.uncached++;return readHash(abs);}
   const before=fs.lstatSync(abs,{bigint:true});
   if(!before.isFile()){stats.uncached++;return readHash(abs);}
@@ -149,7 +171,7 @@ function flushScope(scope){
   const entries=Object.fromEntries([...scope.entries].sort(([a],[b])=>a<b?-1:a>b?1:0));
   const text=JSON.stringify({...scope.header,entries,entries_sha256:sha(JSON.stringify(entries))});
   const dir=path.dirname(scope.file),tmp=scope.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
-  if(!secureCacheDirectory(dir))return {error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'};
+  if(!admittedCacheDirectory(dir))return {error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'};
   try{
     const fd=fs.openSync(tmp,'wx');try{fs.writeSync(fd,text);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
     fs.renameSync(tmp,scope.file);scope.dirty=false;prune(dir);return scope.file;

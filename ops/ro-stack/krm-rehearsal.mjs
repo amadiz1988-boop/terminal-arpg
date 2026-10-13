@@ -47,11 +47,10 @@ const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
-// clone) or not an ancestor. The merge of main 70f4f3dc (dashboard.mjs and the
-// Bullet fix test are not tooling) on top of the .gitattributes eol=lf change;
-// re-pin when the next release seals its executor_exact_sha or another
-// non-tooling path lands.
-export const CONTINUATION_SELF_CHECK_PIN='494a7a605794cf4900225b26fa43f0afe02ff0c8';
+// clone) or not an ancestor. G8L-183's merge includes changes to shared path
+// policy; those remain NOT_TOOLING for older releases. This self-check starts
+// after that merge and does not authorize continuing any older production pin.
+export const CONTINUATION_SELF_CHECK_PIN='c98a2268a2d066c88affda1c80862a0571d29da6';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}

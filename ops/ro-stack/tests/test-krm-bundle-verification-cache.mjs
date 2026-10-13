@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBundleVerificationCache} from '../krm-bundle-verification-cache.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createBundleVerificationCache,bundleFileSnapshot} from '../krm-bundle-verification-cache.mjs';
 test('same hash and context executes the full verifier once',()=>{
  const cache=createBundleVerificationCache();let calls=0;const run=()=>({calls:++calls});
  assert.deepEqual(cache('AA','root',undefined,run),{calls:1});
@@ -30,4 +33,17 @@ test('cached nested objects and arrays cannot be poisoned by a caller',()=>{
  assert.throws(()=>first.bundle.files.push({}),TypeError);
  const next=cache('aa','r',undefined,run);
  assert.equal(next.bundle.files[0].sha256,'original');assert.equal(n,1);
+});
+
+test('same manifest cannot hide a modified, added, deleted or replaced sealed child',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-bundle-diff-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'child');fs.writeFileSync(file,'original');
+ const cache=createBundleVerificationCache(),options={snapshot:()=>bundleFileSnapshot(root)};let calls=0;
+ const run=()=>({calls:++calls}),check=()=>cache('aa','r',undefined,run,options);
+ check();check();assert.equal(calls,1);
+ const st=fs.statSync(file);fs.writeFileSync(file,'modified');fs.utimesSync(file,st.atime,st.mtime);check();assert.equal(calls,2);
+ fs.writeFileSync(path.join(root,'extra'),'new');check();assert.equal(calls,3);
+ fs.unlinkSync(file);check();assert.equal(calls,4);
+ fs.writeFileSync(file,'original');check();assert.equal(calls,5);
+ cache('aa','r',undefined,run,{...options,forceFull:true});check();assert.equal(calls,6,'forced full refreshes cache for later diff');
 });
