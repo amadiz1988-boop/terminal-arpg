@@ -7479,7 +7479,7 @@ const inventoryCatalog = {
   },
   13100: { aegisName: 'Six_Shooter', name: '六輪發手槍', category: 'equipment' },
   13101: { aegisName: 'Six_Shooter', name: '六輪發手槍 [1]', category: 'equipment' },
-  13200: { aegisName: 'Bullet', name: '子彈', category: 'etc' },
+  13200: { aegisName: 'Bullet', name: '子彈', category: 'equipment' },
   15009: { aegisName: 'Para_Team_Uniform1', name: '伊甸園制服 I', category: 'equipment' },
   22508: { aegisName: 'Para_Team_Mark_', name: '伊甸園徽章', category: 'consumable' },
   23484: { aegisName: 'Firstaid_Box_5', name: '急救箱', category: 'consumable' },
