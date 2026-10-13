@@ -1,3 +1,46 @@
+## G8L-169 f23d DONE
+RESULT=BLOCKED_TOOLING_PIN
+TIME=2026-10-13T14:54:55.9184740+08:00; timezone=Asia/Taipei
+Linear=G8L-169; team=G8land; RUN=f23d
+model/effort=as dispatched: gpt-6.1-sol ultra; independent session check=NOT_DONE
+speed=normal; Fast=NO; priority tier=NO；未讀取 Codex session 檔或 metadata，未修改設定。
+LAST_GOOD=f23b start-farm PASS、stop-farm PASS；f22 apply/health PASS 為歷史證據。
+CURRENT=01 fetch/merge/push PASS；02 tooling pin 唯讀准入 BLOCKED；已於首個 gate failure 停止。
+FIRST_BROKEN_TRANSITION=canonicalLiveAuthority(release,recoveryAction=acceptance) -> validateToolingAuthority exact SHA gate。
+ROOT_CAUSE=release.cutover.executor_exact_sha 與 authority admission.tooling_pin.tooling_sha=81eb82f796553b09fc5328ac85eccdc4a7991f50；HEAD 與 remote refs/heads/main=fcfa60c19f57f490b577279a199719bbb5f39d0e；executor_continuation=null。
+ERROR_ORIGINAL=V2_EXECUTOR_EXACT_SHA_MISMATCH；exit=1；原始 stdout/stderr 與 pin-check.json 已保存。
+EXECUTOR_FINGERPRINT=FF2AF820E3C28D56117A0188B7444B21DB482CB462B71026AF78DF30BDFB4203；新 main 與交易相同，exact SHA gate 仍未通過。
+RUNNER_GENERATOR=fcfa60c1 的 browser runner、browser evidence 與 acceptance generator 均不屬 fixedExecutorIdentity graph；未執行 Browser/generator，跨版本 runtime acceptance=NOT_VERIFIED。
+MINIMAL_FIX=無；依派工禁止工具修正與失敗重試。
+FILES_CHANGED=產品受版控檔案為 merge 已接受的 main；額外 source patch=0；control-log 仅 docs/control/CONTROL_LOG.md；本機 .local/g8l169-f23d 與 TEMP 證據。
+TESTS=唯讀 tooling pin gate；Browser、generator、v2-acceptance、finalize、Web=NOT_RUN；未重跑既有全套測試。
+LIVE_ACCEPTANCE=NOT_RUN；BROWSER_UI_PASS=NOT_RUN；API p50/p95、FPS、long tasks、memory=NOT_MEASURED。
+DEPLOY_ID=PC10_G8L162_HP60_NATIVE_FORWARD_20261012；journal=APPLIED revision12 fence41；lease90a7785d=ACTIVE；metadata hashes journal/lease/state/pending 4/4 與 f23b 一致，drift OPEN；正式步驟03 因首錯未執行。
+PRODUCTION_HEALTH=NOT_REMEASURED；lease RELEASED/drift CLOSED=NOT_ACHIEVED。
+PRODUCTION_TOUCHED=NO（僅讀取交易/lease/state/pending）；無 acceptance 寫入、部署、restart、rollback、hunt/player settings 或 game data 變更。
+PLATFORM_REJECTION_THIS_RUN=NONE；前輪 f23c blocked by policy 為歷史，不計本輪拒絕。
+GIT_CHECKPOINT=fcfa60c19f57f490b577279a199719bbb5f39d0e；產品分支與 origin/main exact、clean；普通 merge/push PASS。
+BRANCH=https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+CONTROL_LOG_START_COMMIT=9a717144cb955c8d0ac725ee89361227f0e5c1a2；normal push 與 remote SHA 核對 PASS；該提交只改 CONTROL_LOG.md。
+CONTROL_LOG_DONE=本笔提交/推送尚未執行；完成後在 gb-f23d-r.txt 與對話回報自身 SHA，不重寫本條。
+LINEAR_SYNC=NOT_POSTED，依使用者指示由中控貼 START/DONE，維持 G8L-169 In Progress。
+ACTIVE_BRANCH_COUNT=全專案未確認；本輪沿用產品分支與 control-log，新增 branch/worktree=0。
+UNPUSHED=產品變更0；.local/TEMP 為本機 evidence 不進 Git。
+WEB_TIME_VS_39MIN=Web NOT_RUN / NOT_MEASURED；舊基準2340000ms（使用者提供）；無 Web 實測值可比較。
+START_TO_DONE_TEXT_MS=375044.543；完整鏈未完成，此數值不作 Web 加速結論。
+REVIEW_DISPOSITION=RETURN_TO_USER（中控）：精確 executor admission 衝突；保留既有交易與證據，工具/authority owner 處理合法 acceptance/finalize 接續條件。
+NEXT=中控處理 pinned executor 與目前 main ref 的合法准入關係；解決後從 APPLIED/fence41 接 Browser/generator/acceptance/finalize，再 Web，保留 mandatory supply round-trip。
+READY / DONE=BLOCKED；回件保存，產品完整部署驗收未完成。
+| 步驟 | 開始 Asia/Taipei | 結束 Asia/Taipei | ms | 結果 |
+| --- | --- | --- | ---: | --- |
+| 01-fetch-merge-push | 2026-10-13T14:49:41.2690464+08:00 | 2026-10-13T14:49:46.0376156+08:00 | 4761.423 | PASS |
+| 02-tooling-pin-check | 2026-10-13T14:52:30.686+08:00 | 2026-10-13T14:52:37.103+08:00 | 6416.545 | BLOCKED |
+| 03-read-only-precheck | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN，02 首錯停止；metadata hash 已於 02 唯讀查核 |
+| 04-HP60-desktop1440x1000-mobile390x844-supply-perf | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
+| 05-acceptance-generator-v2-acceptance-finalize | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
+| 05-lease-RELEASED-drift-CLOSED | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
+| 06-Web6b189292-WEB_ONLY-and-acceptance | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
+
 ## 2026-10-13 14:54:58 +08:00 | DONE | G8L-178 PC10 handoff report
 
 - Linear 任務：G8L-178
