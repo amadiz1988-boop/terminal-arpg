@@ -1,3 +1,17 @@
+## 2026-10-13 22:17:07 +08:00 | MERGE START | G8L-171 PR #50
+
+Linear = G8L-171；run=gb-gacha；執行 model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立審查 model=gpt-6-astra effort=medium（CLI session 01a13592-923b-7f40-8aa6-1308df042da3、後續 pr50-review2 CLI）。
+工作 = 合併 PR #50，先完成 CONTROL_LOG 推送與本段 Linear 原文同步，核對後才執行。
+分支 = feat/G8L-171-source-browser-runner；精確 head=ffe08eab320bd523d12a6b252801c0c837e7e24e；base main=68059ad94b01200e6902ac336caf6f240c1df3f9。
+已推送工作 = 5684a636 跨平台絕對路徑回歸；ffe08eab 修正素材模組 import regex 控制字元並加入三類外部 import 拒絕。
+測試 = 全 KRM 444 PASS／0 FAIL／1 既有 SKIP，51986.8181ms；修正後 source Browser 7/7 PASS（真 headless fixture，9960.1443ms）；structure PASS；GitHub CI run 38410585347 success。
+審查 = pr50-review2-verdict.md，VERDICT CLEAN，HEAD 精確相符；唯一 A1 已 FIX_MINIMAL。Source/fixture 證據均不計為 Production live acceptance。
+Production finalize 查核 = 22:14:31 +08:00 唯讀 state：HP60 FINALIZED fence41，lease RELEASED，pending=null，lease/pending 檔案不存在；合併前會再次唯讀核對。
+部署 = 不執行；Production DB 寫入=0；main 不凍結；G8L-184 不操作。
+推送 = 工作 head 已推送並核對；本筆日誌自身提交／推送及 Linear 同步尚未執行。
+下一步 = 合併 #50 後記 MERGE DONE；再依規則合併已取得 CLEAN+CI green 的 #46，重新釘選及 rebuild/rehearsal。
+待決策 = 無新遊戲內容；全專案進行中分支數未確認。
+
 ## 2026-10-13 22:13:11 +08:00 | START | G8L-183 PR and independent review
 
 任務：G8L-183；branch=perf/G8L-183-deploy-90pct；source=3012db9c8c503391ff5a98c2c5909b51c1a9eb1f，已推送並核對 origin。
