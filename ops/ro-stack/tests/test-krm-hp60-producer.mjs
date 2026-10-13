@@ -11,8 +11,9 @@ import {hp60Contract} from './hp60-contract-fixture.mjs';
 import {loadKrmSealBinding} from '../krm-release-identity.mjs';
 import {sealReleaseData,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
 import {stagesFor} from '../krm-executor-contract.mjs';
+import {SKILL516,liveSkill516,skill516Rows} from '../krm-skill516-config.mjs';
 const h=x=>bytesHash(Buffer.from(x)),sha=x=>h(x).slice(0,40);
-function fixture(t){
+function fixture(t,config=[]){
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'hp60-producer-')));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const put=(p,v)=>{
@@ -45,8 +46,9 @@ function fixture(t){
     acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']},cutover:{product_version:S.predecessor}});
   const tx='.local/ro-stack/krm-transactions/'+S.predecessor;
   const priorRef=put(tx+'/bundle/producer-release.json',prior);
-  const bundle={owner_task_id:S.owner,release:{web_sha:prior.sources.web.sha,native_sha:S.parent,asset_sha:prior.sources.assets.sha},
-    config_identity_sha256:h('config'),files:manifest.files.map(({path,sha256,source_class})=>({path,sha256,source_class})),sql:[],config:[],
+  const bundle={...(config.length?{predecessor:{}}:{}),owner_task_id:S.owner,
+    release:{web_sha:prior.sources.web.sha,native_sha:S.parent,asset_sha:prior.sources.assets.sha},
+    config_identity_sha256:h('config'),files:manifest.files.map(({path,sha256,source_class})=>({path,sha256,source_class})),sql:[],config:structuredClone(config),
     native:[...build.artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.path,sha256:r.path==='map-server.exe'?h('old map'):r.sha256})),
       ...build.config_artifacts.map(r=>({path:'.local/ro-stack/rathena/'+r.source_path,sha256:r.sha256}))],
     producer_binding:{release:{path:'producer-release.json',sha256:priorRef.sha256}}};
@@ -59,7 +61,7 @@ function fixture(t){
   const pending={...lease,release:bundle.release},state={production_drift:'OPEN',deployment_lease:'ACTIVE',drift_reason:'KRM_SUCCESSOR_PENDING',
     pending_krm_transaction:S.predecessor,fencing_generation:40,current_deploy_id:'PRODUCT',last_deploy_receipt_sha256:product.receipt_sha256,
     last_deploy_receipt:'.local/ro-stack/krm-transactions/PRODUCT/final-receipt.json',current_native_git_sha:product.native_sha,current_asset_git_sha:product.asset_sha};
-  const current=new Map([...bundle.files,...bundle.native].map(r=>[r.path,{sha256:r.sha256,size:12}]));
+  const current=new Map([...bundle.files,...bundle.native,...bundle.config].map(r=>[r.path,{sha256:r.sha256,size:12}]));
   contract.rollover.archive_limits={objects:999,references:999,physical_bytes:999999};
   const facts={head:sha('main'),remote_tooling_sha:sha('main'),clean:true,repository:prior.sources.web.repository,fingerprint:h('new executor')};
   return {root,contract,prior,manifest,build,current,facts,limits:{objects:100,references:120,physical_bytes:1048576},
@@ -114,6 +116,42 @@ test('production CLI rejects test-mode and execute before any live input or writ
   for(const extra of [{'test-mode':'true'},{execute:'true'}])await assert.rejects(hp60AuthorityAction({
     action:'hp60-authority-produce',owner:S.owner,transaction:S.transaction,...extra}),/EXACT_SCOPE|PREPARE_READ_ONLY/);
 });
+function appliedSkill516Fixture(t){
+  const row={path:SKILL516.source.path,source:'config/stack.config.psd1',sha256:SKILL516.sha256,
+    preimage_sha256:SKILL516.sha256};
+  const f=fixture(t,[row]);
+  f.contract.rollover.predecessor.transaction_id='PRODUCT';
+  f.contract.rollover.predecessor.terminal='FINALIZED';
+  f.contract.rollover.source_config_amendment=structuredClone(SKILL516);
+  f.contract.rollover.config={...f.contract.rollover.config,path:SKILL516.source.path,mode:'ADOPT'};
+  f.snapshot.bundle.predecessor={source_config_amendment:{...structuredClone(SKILL516),before:{
+    path:'.local/ro-stack/krm-transactions/PRODUCT/bundle/config/stack.config.psd1',
+    sha256:SKILL516.before_sha256}}};
+  return f;
+}
+test('producer retains applied skill516 config without replaying the prior amendment',t=>{
+  const f=appliedSkill516Fixture(t),before=structuredClone({contract:f.contract,bundle:f.snapshot.bundle});
+  const stale=structuredClone(f.contract);stale.rollover.predecessor.terminal='APPLIED';
+  assert.throws(()=>skill516Rows(stale,{test_mode:true},Buffer.alloc(0),Buffer.alloc(0)),/KRM_SKILL516_CONTRACT/);
+  const draft=deriveHp60Producer(f);
+  assert.equal(draft.contract.rollover.source_config_amendment,undefined);
+  assert.equal(liveSkill516(f.root,f.snapshot.bundle,draft.contract),null);
+  assert.equal(draft.contract.rollover.config.mode,'ADOPT');
+  assert.equal(draft.contract.rollover.config.sha256,SKILL516.sha256);
+  assert.equal(draft.contract.rollover.config.preimage_sha256,SKILL516.sha256);
+  assert.deepEqual(draft.release.changes.map(r=>r.path),['.local/ro-stack/rathena/map-server.exe']);
+  assert.deepEqual({contract:f.contract,bundle:f.snapshot.bundle},before);
+});
+for(const [name,change] of [
+  ['unapproved amendment',f=>f.contract.rollover.source_config_amendment.authorization='other'],
+  ['sealed amendment',f=>f.snapshot.bundle.predecessor.source_config_amendment.sha256=h('other')],
+  ['before reference',f=>f.snapshot.bundle.predecessor.source_config_amendment.before.path='other'],
+  ['retained config',f=>f.snapshot.bundle.config[0].sha256=SKILL516.before_sha256],
+])test('producer rejects invalid retained skill516 '+name,t=>{
+  const f=appliedSkill516Fixture(t);change(f);
+  assert.throws(()=>deriveHp60Producer(f),/KRM_HP60_PRODUCER_RETAINED_CONFIG_AMENDMENT/);
+});
+
 test('metadata budget counts UTF-8 bytes and reports required bytes before output',()=>{
   const files=new Map([['one.json',Buffer.from('{"字":"值"}\n')],['two.json',Buffer.from('{}\n')]]);
   const before=[...files].map(([name,bytes])=>[name,Buffer.from(bytes)]),summary=hp60MetadataSummary(files);
