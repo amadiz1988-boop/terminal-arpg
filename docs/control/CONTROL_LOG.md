@@ -1,3 +1,10 @@
+## 2026-10-13 21:46:01 +08:00 | BLOCKED (Opus quota) + WIP PUSH + CORRECTION | G8L-171 / G8L-181 / G8L-183
+
+BLOCKED: around 21:32 +08:00, gb-r46c, gb-r50c and gb-183 all ended with Claude Code 'You've hit your session limit · resets 10:50pm (Asia/Taipei)'. Cursor CLI Opus (claude-opus-5-5-medium), probed at 21:45, says 'usage limit for Opus … reset 11/13/2026'. No Opus route is available until 22:50 +08:00. Judgment work (reviews and fixes) stops; nothing was merged. Production is untouched and no finalize is running.
+WIP: gb-183's uncommitted work (13 changes) was committed with hooks running (STRUCTURE_BUDGET PASS) as 97aa89ea 'G8L-183: WIP ...' and pushed normally to perf/G8L-183-deploy-90pct (21:46). Unreviewed. Hook-generated .githooks/* and scripts/__pycache__ were left out.
+CORRECTION: G8L-181 set to Done (PR #49 merged as 68059ad9). The 21:28 'stays In Progress' note is superseded.
+Open work for 22:50: #50 CI 'not ok 335 Production repository rejected', plus one scenario hash (cf84ac07 or 34062c63); #46 update onto 68059ad9 plus F3/F4, then re-review; #50 re-review; G8L-183 must-haves (one full verify ≤30 s, browser and health in parallel, ACL check once per run; NOT item E). G8L-184 belongs to Codex CLI 管家 and is not touched. Before any production finalize freeze, 專案管家 gets a heads-up here.
+
 ## 2026-10-13 21:32:39 +08:00 | CLAUDE DONE + START | G8L-171 gb-f50b / gb-r50c
 
 RUN = gb-f50b
