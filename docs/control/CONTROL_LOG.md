@@ -1,3 +1,13 @@
+## 2026-10-13 12:36:43 +08:00 | START | G8L-169 f22
+
+model=gpt-6.1-sol effort=ultra；Fast=使用者設定。指定身份已記錄，actual runtime model/effort=UNKNOWN，介面未提供獨立查證值。
+team=G8land；Linear=G8L-169，In Progress。
+分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+開始時間 Asia/Taipei=2026-10-13T12:36:43.9007497+08:00
+執行 f17 規格與 f22 覆寫；合併 origin/main exact SHA，fresh .local/g8l169-f22，重新 produce/pin/bind/archivePlanOnly/capacity/materialize；copy_plan fail-fast，apply 前確認 lease90a7785d fence40。Native immutable pin4e35fb7e/source208b9d6a。
+接續 authority/v2/apply fence41/health/HP60 TEST_PLAYER desktop+mobile+補給往返+formal-stop+perf/acceptance/finalize/lease RELEASED/drift CLOSED，再查 PR35 並執行 Web6b189292 WEB_ONLY。
+停止線：首個失敗立即停止，保留原始輸出；依指定規則執行，不修工具。
+
 ## 2026-10-13 12:34:29 +08:00 | MERGE START | G8L-169 PR #37
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/37 (head fedff9aacfc402d2c2502557204dea1e33049552, base main c0e50f2e)
