@@ -14,6 +14,7 @@ import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs'
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM} from '../krm-release-identity.mjs';
+import {realContinuationDiff,HP60_RELEASE_PIN} from '../krm-rehearsal.mjs';
 
 const h=x=>x.repeat(64),s=x=>x.repeat(40);
 const MAP='.local/ro-stack/rathena/map-server.exe';
@@ -45,10 +46,11 @@ const code=(fn)=>{try{fn();}catch(e){return [e.message,e.details?.reason];}retur
 test('tooling diff classification keeps release content and unknown paths fail-closed',()=>{
   const d=release();
   assert.deepEqual(classifyToolingDiff(['ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/tests/test-x.mjs','docs/a.md',
-    'ops/ro-stack/server-manager/RoServerManager.ps1','ops/ro-stack/native-runtime-adapter.ps1'],d),{tooling_only:true,rejected:[]});
+    'ops/ro-stack/server-manager/RoServerManager.ps1','ops/ro-stack/native-runtime-adapter.ps1','.github/workflows/ci.yml'],d),{tooling_only:true,rejected:[]});
   for(const [p,reason] of [[MAP,'RELEASE_CONTENT'],['ops/ro-stack/krm-release-identity.mjs','RELEASE_CONTENT'],['package-lock.json','RELEASE_CONTENT'],
     ['docs/project-control/web-manifest-safety-policy.json','RELEASE_CONTENT'],['ops/ro-stack/dashboard/app.js','NOT_TOOLING'],
-    ['ops/ro-stack/dashboard-service.ps1','NOT_TOOLING'],['app/game-shell.tsx','NOT_TOOLING'],['ops/ro-stack/ro-stack.ps1','NOT_TOOLING']])
+    ['ops/ro-stack/dashboard-service.ps1','NOT_TOOLING'],['app/game-shell.tsx','NOT_TOOLING'],['ops/ro-stack/ro-stack.ps1','NOT_TOOLING'],
+    ['.github/CODEOWNERS','NOT_TOOLING'],['.github/actions/x/action.yml','NOT_TOOLING']])
     assert.deepEqual(classifyToolingDiff([p],d).rejected,[{path:p,reason}],p);
 });
 test('exact executor keeps the original identity without a continuation record',()=>{
@@ -190,4 +192,17 @@ test('readback judges a record with the allowlist frozen under its own schema',(
   assert.throws(()=>classifyToolingDiff(['docs/a.md'],d,'toString'),/V2_TOOLING_CONTINUATION_RECORD/);
   const x=validateToolingContinuation(d,authority(d),moved(['docs/a.md']),REPOSITORY),{record_sha256:_,...body}=x,v0={...body,schema_version:'krm-tooling-only-continuation-v0'};
   assert.throws(()=>verifyToolingContinuationRecord({...v0,record_sha256:dataHash(v0)},d),/V2_TOOLING_CONTINUATION_RECORD/);
+});
+test('the real-repo continuation diff classifies pin..HEAD and skips an absent pin',t=>{
+  const r=repo(t),d=release();r.put('.github/workflows/ci.yml','on: pull_request\n');r.put('docs/a.md','a\n');r.commit('tooling');
+  assert.deepEqual([realContinuationDiff(d,r.root,r.pinned).status,realContinuationDiff(d,r.root,r.pinned).paths],['TOOLING_ONLY',2]);
+  assert.equal(realContinuationDiff(d,r.root,s('0')).status,'SKIPPED_PIN_ABSENT');
+  r.put('app/game-shell.tsx','x\n');r.commit('product');
+  const x=realContinuationDiff(d,r.root,r.pinned);
+  assert.equal(x.status,'NOT_TOOLING');assert.deepEqual(x.rejected,[{path:'app/game-shell.tsx',reason:'NOT_TOOLING'}]);
+});
+test('this checkout: HP60 pin..HEAD is a tooling-only continuation',t=>{
+  const x=realContinuationDiff(release());
+  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+HP60_RELEASE_PIN.slice(0,8)+')');return;}
+  assert.equal(x.status,'TOOLING_ONLY',JSON.stringify(x.rejected));assert.ok(x.paths>0);
 });

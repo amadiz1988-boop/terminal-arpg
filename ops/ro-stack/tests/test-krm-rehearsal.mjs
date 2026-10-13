@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {runRehearsal,REHEARSAL_STAGES,NOT_COVERED} from '../krm-rehearsal.mjs';
+import {runRehearsal,realContinuationDiff,REHEARSAL_STAGES,NOT_COVERED} from '../krm-rehearsal.mjs';
 import {CONSOLE_ORIGIN} from '../krm-rehearsal-fixtures.mjs';
 import {fileURLToPath} from 'node:url';
 import {runChecks,preflightChecks} from '../krm-preflight-report.mjs';
@@ -23,6 +23,7 @@ test('HP60-shaped rehearsal passes end-to-end on a temp root and cleans up',asyn
   const by=Object.fromEntries(r.stages.map(s=>[s.stage,s.detail]));
   assert.equal(by.pin_facts.head_published,true);assert.equal(by.capacity.kind,'copy_plan');
   assert.ok(by.continuation.changed_paths.includes('ops/ro-stack/krm-release-executor.mjs'));
+  assert.match(by.continuation.real_diff.status,/^(TOOLING_ONLY|SKIPPED_)/);
   assert.equal(by.authority.executor_sha,by.pin.pinned);assert.equal(by.finalize.verifier_executor_sha,by.pin.pinned);
   assert.equal(by.browser.ignored_console_errors,2);
   assert.deepEqual(r.not_covered,[...NOT_COVERED]);assert.ok(r.not_covered.length>0);
@@ -167,4 +168,15 @@ test('error hints route provenance, archive plans and exact-SHA mismatches to th
     assert.match(cause(c),/archive limits/,c);
   assert.match(errorHint('V2_EXECUTOR_EXACT_SHA_MISMATCH').fix,/v2-preflight --collect-all/);
   assert.match(cause('KRM_FOREIGN_PENDING'),/pending/);
+  for(const c of ['KRM_LEASE_NOT_OWNED','V2_LEASE_FENCE_MISMATCH','LEASE_MISSING'])assert.match(cause(c),/lease/,c);
+  for(const c of ['V2_PRODUCER_RELEASE_CHANGED','KRM_RELEASE_SCOPE'])assert.doesNotMatch(cause(c),/lease/,c);
+});
+test('the continuation stage blocks when the real pin..HEAD diff is not tooling-only',async()=>{
+  const r=await runRehearsal({stages:['pin','seal','bind','continuation'],faults:{continuation:s=>{
+    s.realDiff=d=>{const pin=s.repo.git('rev-parse','HEAD');s.repo.commit({'app/game-shell.tsx':'x\n'},'product');
+      return realContinuationDiff(d,s.repo.dir,pin);};}}});
+  assert.equal(r.result,'BLOCK');
+  const f=r.failures.find(x=>x.stage==='continuation');
+  assert.equal(f.error_code,'REHEARSAL_REAL_DIFF_NOT_TOOLING');assert.deepEqual(f.details.rejected,[{path:'app/game-shell.tsx',reason:'NOT_TOOLING'}]);
+  assert.equal(fs.existsSync(r.base),false);
 });

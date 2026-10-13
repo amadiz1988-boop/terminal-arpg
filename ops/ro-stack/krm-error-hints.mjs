@@ -26,7 +26,7 @@ const RULES=Object.freeze([
   [/EXECUTOR_EXACT_SHA_MISMATCH/,'工具 HEAD 與 release 封存的 executor_exact_sha 不同，且未證明為只改工具的延續','執行 v2-preflight --collect-all true，依 git.* 列的 reason 修正（clean、published、tooling_diff）'],
   [/FINITE_ARCHIVE|ARCHIVE_PLAN|COPY_PLAN|ARCHIVE_CAP/,'封存計畫缺少或超過核准的 archive limits','以 archivePlanOnly 重新產生 copy_plan/archive_plan，並用原核准 limits 執行 krm-seal-capacity plan'],
   [/RELEASE_(OWNER|DATA|DIGEST)|SEAL|DIGEST/,'release data 封存或 digest 不一致','用 seal 工具重新產生 release data；不要手改 JSON'],
-  [/LEASE|FENCE|PENDING/,'lease、pending、owner 或 fence 與目前狀態不一致','以 lease.json 的 lease_id/fence 重下參數；確認沒有其他 owner 持有 lease'],
+  [/(^|_)LEASE|FENCE|PENDING/,'lease、pending、owner 或 fence 與目前狀態不一致','以 lease.json 的 lease_id/fence 重下參數；確認沒有其他 owner 持有 lease'],
   [/LOCK/,'executor.lock.json 存在或被其他程序持有','確認沒有執行中的 executor；需要時走 governed stale-lock recovery'],
   [/ROLLBACK|PREIMAGE/,'rollback 備份或 preimage 不完整','重新產生 preimage 備份，確認每個變更都有可還原的前像'],
   [/CAPACITY|STORAGE/,'容量計畫缺少或未通過','執行 storage-budget-guard 並保存 PASS 結果'],

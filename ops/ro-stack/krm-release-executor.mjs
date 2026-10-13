@@ -1162,7 +1162,8 @@ async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSh
       return await finalize(ctx,a,{acceptanceFile,acceptanceSha256,afterDurable});
     ctx.assertOwned();verifyRollback(ctx);
     for(const s of stagesFor(ctx.bundle)) {
-      stage=s;markPhase('stage.'+s);ctx.assertOwned();if(huntBootClaim(ctx))assertHuntBootBudget(ctx);
+      markPhase('stage.'+s);
+      stage=s;ctx.assertOwned();if(huntBootClaim(ctx))assertHuntBootBudget(ctx);
       const j=journal(ctx),receiptFile=stagePath(ctx,s);
       if(exists(receiptFile)) {
         if(j.stages[s])verifyReference(ctx.root,j.stages[s]);

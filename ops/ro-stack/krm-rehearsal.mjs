@@ -12,7 +12,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {performance} from 'node:perf_hooks';
 import {validateReleaseData,bytesHash} from './krm-release-data.mjs';
 import {validateToolingAuthority,validateCutover,assertBundleReleaseIdentity,verifyAcceptanceVerifierProvenance,REPOSITORY} from './krm-v2-authority.mjs';
-import {toolingContinuationFacts,headPublished,verifyToolingContinuationRecord} from './krm-tooling-continuation.mjs';
+import {toolingContinuationFacts,headPublished,verifyToolingContinuationRecord,classifyToolingDiff} from './krm-tooling-continuation.mjs';
 import {assertMainPublicationFacts} from './krm-hp60-authority-publication.mjs';
 import {assertHp60MainPinFacts} from './krm-hp60-producer.mjs';
 import {KRM} from './krm-release-identity.mjs';
@@ -23,7 +23,7 @@ import {ISOLATED_AUTHORITY_SCHEMA,isolatedLiveAuthority} from './krm-isolated-au
 import {timedAsync} from './krm-timing.mjs';
 import {productionPath,productionRoot,consumeVerboseFlag,verboseOutput,emitReport,safeOutputDirectory} from './krm-cli-output.mjs';
 import {withHint} from './krm-error-hints.mjs';
-import {H,check,put,admitted,toolingRepo,commitAuthority,releaseForBundle,sealCopyMode,consoleMessages,classifyConsole,rawObservations,webOnly,CONSOLE_ORIGIN} from './krm-rehearsal-fixtures.mjs';
+import {H,check,put,git,admitted,toolingRepo,commitAuthority,releaseForBundle,sealCopyMode,consoleMessages,classifyConsole,rawObservations,webOnly,CONSOLE_ORIGIN} from './krm-rehearsal-fixtures.mjs';
 
 export const REHEARSAL_SCHEMA='krm-rehearsal-v2';
 export const REHEARSAL_STAGES=Object.freeze(['pin','pin_facts','seal','capacity','bind','continuation','authority','precheck','admit','apply',
@@ -43,6 +43,19 @@ export const NOT_COVERED=Object.freeze([
 // Approved caps: the contract's own limits, else the pinned approved limits file in Git.
 const APPROVED_LIMITS=fileURLToPath(new URL('./deployment-wrappers/web742-skill516/archive-limits.json',import.meta.url));
 const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
+// The HP60 release pin. This checkout's real pin..HEAD diff must stay tooling-only;
+// it is skipped when the pin object is absent (a shallow clone) or not an ancestor.
+export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
+const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
+export function realContinuationDiff(d,root=REPO_ROOT,pin=HP60_RELEASE_PIN){
+  let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
+  if(head===pin)return {status:'SKIPPED_HEAD_IS_PIN',head};
+  const t=toolingContinuationFacts(root,pin,head);
+  if(!t)return {status:'SKIPPED_PIN_ABSENT',head};
+  if(!t.ancestor)return {status:'SKIPPED_PIN_NOT_ANCESTOR',head};
+  const c=classifyToolingDiff(t.changed_paths,d);
+  return {status:c.tooling_only?'TOOLING_ONLY':'NOT_TOOLING',pin,head,paths:t.changed_paths.length,rejected:c.rejected};
+}
 
 function stageTable(s){
   const exec=async(action,extra={})=>{const {executeKrm}=await import('./krm-release-executor.mjs');
@@ -74,7 +87,10 @@ function stageTable(s){
       const head=s.repo.git('rev-parse','HEAD'),t=toolingContinuationFacts(s.repo.dir,s.repo.pinned,head);
       const x=validateToolingAuthority(s.d,admitted(s.d),
         {repository:REPOSITORY,clean:true,head,remote_tooling_sha:head,fingerprint:H('6'),tooling_continuation:t}).tooling_continuation;
-      check(x&&verifyToolingContinuationRecord(x,s.d,s.repo.dir),'REHEARSAL_CONTINUATION');s.head=head;return {changed_paths:x.changed_paths};},
+      check(x&&verifyToolingContinuationRecord(x,s.d,s.repo.dir),'REHEARSAL_CONTINUATION');s.head=head;
+      const real=(s.realDiff??realContinuationDiff)(s.d);
+      check(real.status!=='NOT_TOOLING','REHEARSAL_REAL_DIFF_NOT_TOOLING',{pin:real.pin,head:real.head,rejected:real.rejected});
+      return {changed_paths:x.changed_paths,real_diff:real};},
     authority:()=>{
       s.isolated={schema_version:ISOLATED_AUTHORITY_SCHEMA,tooling_root:s.repo.dir,authority_sha:commitAuthority(s.repo,s.d),remote_tooling_sha:s.head,fingerprint:H('6')};
       const id=isolatedLiveAuthority(s.d,s.isolated);check(id.tooling_continuation&&id.executor_sha===s.repo.pinned,'REHEARSAL_AUTHORITY_NOT_CONTINUATION');
