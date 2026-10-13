@@ -1,3 +1,12 @@
+## 2026-10-13 09:19:07 +08:00 | START | G8L-169 f15 HP60 Native＋Web 正式部署
+
+- 任務：G8L-169 f15，model=opus-5.5 effort=medium（Claude Code），使用者同意此純修 bug 正式部署，中控授權；卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。已 fast-forward 合併 origin/main 92b0fe50cb8777ebe24e3bdad5d30d86e03d49ed（PR #28）並普通 push，HEAD=92b0fe50。
+- 容量計畫：ops/ro-stack/plans/G8L-169-hp60-producer-f14-capacity-plan.json，SHA256 72111AD1B660A827D72D9B6EFD7000562B7534BDDC85B80D09F35161F8159992，與 main 92b0fe50 內容一致；guard 尚未執行。
+- 範圍：KRM_TIMING_SUMMARY=1，Native 208b9d6a produce→pin→bind→binding-check→seal capacity→materialize→authority prepare/publish→v2 precheck/admit/seal→apply（lease 90a7785d fence40→41）→health→TEST_PLAYER desktop/mobile 與效能驗收→acceptance→finalize；全過後 Web 6b189292 WEB_ONLY。
+- 部署、測試：開始時尚未執行。任何前置失敗即停止回報，不回滾、不改工具重試。
+- Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f15-start.txt 由中控貼至 G8L-169。
+
 ## 2026-10-13 09:14:02 +08:00 | MERGE START | G8L-169 PR #28
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/28 (head b2ec969f6af09a9660792d9d34f58a8618e62add)
