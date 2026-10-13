@@ -50,7 +50,7 @@ test('copy plan seals predecessor evidence with full hashes and creates no outpu
  assert.equal(fs.existsSync(output),false);assert.deepEqual(tree(root),before);
  assert.equal(sealed.predecessor.evidence_closure,'CURRENT_BASELINE_V1');
  assert.equal(sealed.predecessor_evidence.objects.length,5);
- const rows=copySealPlan(plan,{},'CURRENT_BASELINE_V1').files;
+ plan.value('preflight.json',{eligible:true});const rows=copySealPlan(plan,{},'CURRENT_BASELINE_V1').files;
  for(const o of sealed.predecessor_evidence.objects)assert.ok(rows.some(r=>r.path===o.path&&r.sha256===o.sha256));
  fs.writeFileSync(path.join(root,prefix+'attempt.json'),'{"a":2}');
  assert.throws(()=>sealPredecessorObjects({productionRoot:root,output,predecessor:p,testMode:true,archive:new FiniteArchiveSeal()}),/KRM_BUNDLE_SOURCE_CHANGED/);

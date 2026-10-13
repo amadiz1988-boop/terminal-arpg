@@ -110,10 +110,13 @@ export class FiniteArchiveSeal {
 // source was read and hashed in full; bundle.json matches writeNew's bytes.
 export const COPY_SEAL_PLAN='krm-copy-seal-plan-v1';
 export function copySealPlan(seal,bundle,evidenceClosure){
+  const preflight=seal.rows.get('preflight.json');fail(preflight?.buffer,'PREFLIGHT_REQUIRED');
   seal.value('bundle.json',bundle);
   const files=[...seal.rows.values()].map(({path,sha256,bytes})=>({path,sha256,bytes})).sort((a,b)=>a.path.localeCompare(b.path,'en'));
+  // The real seal re-runs admission and stamps sealed_at: same numeric headroom rule as finish().
   return {schema_version:COPY_SEAL_PLAN,evidence_closure:evidenceClosure,files,
     physical_bytes:files.reduce((n,r)=>n+r.bytes,0),objects:files.length,
+    metadata_reserve_bytes:numericHeadroom(bundle)+numericHeadroom(JSON.parse(preflight.buffer))+256,
     hash_rule:'SHA256 of every sealed byte; bundle.json differs from the real seal only by sealed_at'};
 }
 
