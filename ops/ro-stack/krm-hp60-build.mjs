@@ -11,7 +11,10 @@ export const HP60_PROFILE='HUNT_HP60_208B_RELEASE_BUILD_V1';
 export const HP60_PINS=Object.freeze({
   source:'208b9d6a707b12015e4f155e7a628b782a25b94b',
   tree:'a067ef0e4dff9e2561ca28445149a065da55a33c',
-  parent:RECOVERY_PINS.source,ref:'refs/heads/fix/G8L-162-hp-rules-after-supply',
+  parent:RECOVERY_PINS.source,ref:'refs/heads/main',
+  // G8L-169: the build branch was merged by ghost-island-rathena PR #1 and deleted.
+  // The release is pinned to the immutable merge commit, whose tree equals the source tree.
+  release_commit:'4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9',build_ref:'refs/heads/fix/G8L-162-hp-rules-after-supply',
   owner:RECOVERY_PINS.owner,repository:G138_PINS.repository,
 });
 export const HP60_PATHS=Object.freeze(['src/map/persistent_agent.cpp','src/map/persistent_agent_recovery_rules.hpp',
@@ -51,11 +54,19 @@ export function hp60Profile(c){
     'config_paths','changed_runtime_paths','changed_test_paths','changed_config_paths','evidence']);
   need(p.schema_version===1&&p.profile===HP60_PROFILE&&p.source_sha===P.source&&p.source_tree===P.tree&&
     p.baseline_sha===P.parent&&p.parent_sha===P.parent&&p.release_ref===P.ref&&c.owner===P.owner&&
-    c.native?.accepted_source_sha===P.source&&c.native.release_ref===P.ref&&c.native.repository===P.repository&&
+    c.native?.accepted_source_sha===P.source&&c.native.release_ref===P.ref&&c.native.release_commit===P.release_commit&&
+    c.native.repository===P.repository&&
     c.rollover?.native_mode==='APPLY'&&c.rollover.predecessor?.release?.native_sha===P.parent&&
     eq(p.config_paths,G138_CONFIG)&&eq(p.changed_runtime_paths,HP60_PATHS.slice(0,2))&&
     eq(p.changed_test_paths,HP60_PATHS.slice(2))&&eq(p.changed_config_paths,[]),'PROFILE');
   need(eq(p.evidence,HP60_EVIDENCE),'EVIDENCE_PINS');return p;
+}
+// The accepted seed predates the merge. Only its exact build ref is rebound to the main pin.
+export function hp60PinnedRelease(c){
+  const n=c?.native,b=c?.native_build;
+  need(n?.release_ref===P.build_ref&&n.release_commit===undefined&&b?.release_ref===P.build_ref||
+    n?.release_ref===P.ref&&n.release_commit===P.release_commit&&b?.release_ref===P.ref,'RELEASE_PIN_SOURCE');
+  return {...c,native:{...n,release_ref:P.ref,release_commit:P.release_commit},native_build:{...b,release_ref:P.ref}};
 }
 export function assertHp60Source(s){
   need(s.head===P.source&&s.tree===P.tree&&s.parent===P.parent&&s.clean===true&&

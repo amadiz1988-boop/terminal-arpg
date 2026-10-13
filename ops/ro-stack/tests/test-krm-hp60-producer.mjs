@@ -12,6 +12,7 @@ import {loadKrmSealBinding} from '../krm-release-identity.mjs';
 import {sealReleaseData,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
 import {stagesFor} from '../krm-executor-contract.mjs';
 import {SKILL516,liveSkill516,skill516Rows} from '../krm-skill516-config.mjs';
+import {WEB_CANDIDATE_SCHEMA,OVERLAY_SCHEMA,OVERLAY_PATHS,filesDigest} from '../krm-web-candidate-stage.mjs';
 const h=x=>bytesHash(Buffer.from(x)),sha=x=>h(x).slice(0,40);
 function fixture(t,config=[]){
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'hp60-producer-')));
@@ -90,6 +91,34 @@ test('producer derives Native-only inputs from APPLIED evidence and the real bin
   const bound=rebindHp60Inputs(plan.inputs,f.facts,boundOut);
   assert.equal(loadKrmSealBinding(JSON.parse(fs.readFileSync(bound.inputs.path))).release.digest,binding.release.digest);
   fs.appendFileSync(plan.inputs.buildReceipt,' ');assert.throws(()=>loadKrmSealBinding(plan.inputs),/HASH/);
+});
+test('producer binds overlay source paths and comparison hashes into the consumed manifest',t=>{
+  const f=fixture(t),source=path.join(f.root,'g106'),journal=path.join(f.root,'sealed',S.predecessor,'journal.json');
+  for(const p of OVERLAY_PATHS){
+    const row={path:p,sha256:h(p),size:12,source_class:'GIT_SOURCE'};
+    f.manifest.files.push(row);f.snapshot.bundle.files.push(row);f.current.set(p,{sha256:row.sha256,size:12});
+  }
+  const manifestHash=h('source manifest'),proof={schema_version:OVERLAY_SCHEMA,authorization:'G8L-169 gb-f16b',
+    source_root:source,web_git_sha:S.web,files:OVERLAY_PATHS.map(p=>({path:p,source_path:path.join(source,p),sha256:h(p),size:12,
+      comparison:{sealed_payload_path:path.join(path.dirname(journal),'bundle/payload',p),sealed_payload_sha256:h(p),
+        manifest_file_sha256:h(p),source_manifest_path:path.join(f.root,'source-manifest.json'),source_manifest_sha256:manifestHash,
+        predecessor_transaction:S.predecessor,predecessor_journal_path:journal,predecessor_journal_sha256:S.journal,
+        predecessor_bundle_sha256:f.snapshot.bundleHash}}))};
+  const overlays={proof_sha256:h('pinned proof file'),proof_digest:h(JSON.stringify(proof)),proof};
+  const receipt={schema_version:WEB_CANDIDATE_SCHEMA,web_git_sha:S.web,asset_git_sha:f.manifest.asset_git_sha,
+    production_used:false,file_count:f.manifest.files.length,files_digest:filesDigest(f.manifest.files),source_manifest_sha256:manifestHash,
+    candidate_root:path.join(f.root,'candidate'),private_asset_checkout_root:path.join(f.root,'private'),
+    private_asset_base_package_root:path.join(f.root,'base'),hash_pinned_overlays:overlays};
+  const draft=deriveHp60Producer({...f,webCandidate:receipt}),output=path.join(f.root,'output');fs.mkdirSync(output);
+  const plan=hp60ProducerFiles(draft,f.build,output);
+  for(const [name,bytes] of plan.files)fs.writeFileSync(path.join(output,name),bytes);
+  const binding=loadKrmSealBinding(plan.inputs);
+  assert.equal(binding.release.release_id,S.transaction);
+  assert.deepEqual(JSON.parse(fs.readFileSync(plan.inputs.manifestPath,'utf8')).hash_pinned_overlays,overlays);
+  assert.equal(draft.manifest.candidate_root,receipt.candidate_root);
+  receipt.hash_pinned_overlays.proof.files[0].comparison.predecessor_journal_sha256=h('other');
+  receipt.hash_pinned_overlays.proof_digest=h(JSON.stringify(receipt.hash_pinned_overlays.proof));
+  assert.throws(()=>deriveHp60Producer({...f,webCandidate:receipt}),/OVERLAY_BINDING/);
 });
 for(const [name,change] of [
   ['wrong predecessor source',f=>f.prior.sources.native.sha=S.native],

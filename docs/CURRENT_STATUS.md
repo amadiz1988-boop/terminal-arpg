@@ -1,5 +1,14 @@
 # 目前狀態
 
+## 2026-10-13 G8L-169 gb-f16b Web candidate 行尾來源
+
+中控接受 Web exact pin `74290a56`。candidate 工具新增指定 4 檔的 hash-pinned overlay：
+從 g106 唯讀取得 bytes，先驗證完整集合的 size／SHA-256 與前代 sealed payload hash，
+再驗證與 exact Git blob 僅有行尾差異。sealed payload 僅用於 hash 比對。
+receipt 與 producer manifest 保留 source path、SHA-256、前代 journal／bundle 與來源 manifest 比對依據。
+任一 hash 不符在 candidate 寫入前停止，維持 owner／lease／fence／rollback／exact-digest gates。
+此為 PR #29 follow-up，正式部署與真實 Player Browser 驗收待中控接續；Production 寫入 0。
+
 ## 2026-10-12 CR1／CR2 Admin 補給測試設定來源
 
 兩個指定角色沿用正常 config／Native authority，新增真正 Admin 的供應設定 snapshot／apply／restore；support 維持拒絕。來源驗證完成，正式採用、Admin Browser 與真 CR cycle 尚未執行。交 PC 與 HUNT 合併發布；G106 未操作角色、Production 或 Native。契約與重用證據見 [本次入口](project-control/cr-supply-config-test-entry.md)。

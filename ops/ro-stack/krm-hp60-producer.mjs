@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {HP60_SUCCESSOR as S,MAIN_TOOLING_REF,assertHp60Contract} from './krm-hp60-successor.mjs';
-import {hp60Profile,importHp60Build} from './krm-hp60-build.mjs';
+import {HP60_PINS,hp60Profile,hp60PinnedRelease,importHp60Build} from './krm-hp60-build.mjs';
 import {sealReleaseData,validateReleaseData,same,bytesHash} from './krm-release-data.mjs';
 import {restoreKrmSealBinding,readKrmSealInput,loadKrmSealBinding} from './krm-release-identity.mjs';
 import {verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
@@ -13,6 +13,7 @@ import {manifestDigest} from './web-complete-manifest.mjs';
 import {SKILL516} from './krm-skill516-config.mjs';
 import {archiveLimits} from './krm-finite-archive.mjs';
 import {timedSync} from './krm-timing.mjs';
+import {assertWebCandidateReceipt} from './krm-web-candidate-stage.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_PRODUCER_'+code);};
 const toolRoot=fileURLToPath(new URL('../../',import.meta.url));
 const json=v=>JSON.stringify(v,null,2)+'\n';
@@ -20,7 +21,7 @@ const ref=p=>({path:p,sha256:hash(p)});
 
 // Inputs here are decoded from the hash-checked current bundle and original import.
 // This pure assembly is also exercised with isolated evidence, never with test-mode CLI.
-export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManifest,build,snapshot,current,facts,limits}){
+export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManifest,build,snapshot,current,facts,limits,webCandidate=null}){
   const {bundle,journal,lease,pending,state,bundleHash,journalHash,load}=snapshot;
   need(prior.release_id===S.predecessor&&prior.owner_task_id===S.owner&&prior.sources.native.sha===S.parent&&
     oldContract.native.accepted_source_sha===S.parent&&bundle.release.native_sha===S.parent,'PARENT_SOURCE');
@@ -32,7 +33,9 @@ export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManif
   const contract=structuredClone(oldContract);
   contract.tooling_ref=MAIN_TOOLING_REF;
   contract.native={...contract.native,accepted_source_sha:S.native,release_ref:build.canonical_branch.startsWith('refs/')?
-    build.canonical_branch:'refs/heads/'+build.canonical_branch};
+    build.canonical_branch:'refs/heads/'+build.canonical_branch,release_commit:HP60_PINS.release_commit};
+  need(contract.web.accepted_source_sha===S.web&&(contract.web.release_commit??S.web)===S.web,'WEB_PIN');
+  contract.web={...contract.web,release_commit:S.web};
   contract.native_build=structuredClone(build.native_build);delete contract.native_build_reuse;
   need(build.native_git_sha===S.native&&build.canonical_repository===contract.native.repository,'BUILD_SOURCE');
   const predecessor={product:structuredClone(prior.predecessor.product),transaction:{transaction_id:S.predecessor,
@@ -68,6 +71,8 @@ export function deriveHp60Producer({contract:oldContract,prior,manifest:oldManif
     const row={...original,path:r.path,relative_path:r.path,sha256:r.sha256,candidate_sha256:r.sha256,
       production_preimage_sha256:r.sha256};delete row.production_preimage;return row;
   });
+  // G8L-169: a staged clean exact checkout replaces the moved retained candidate roots.
+  if(webCandidate)Object.assign(manifest,assertWebCandidateReceipt(webCandidate,{webSha:S.web,assetSha:manifest.asset_git_sha,files:manifest.files}));
   Object.assign(manifest,{candidate_native_commit:S.native,generated_at:'git:'+S.native,removed_files:[],
     file_count:manifest.files.length,total_payload_bytes:manifest.files.reduce((n,r)=>n+r.size,0)});
   manifest.manifest_digest=manifestDigest(manifest);
@@ -131,6 +136,7 @@ function assembleHp60Metadata(args,facts){
   const plan=readKrmSealInput(args['capacity-plan'],args['capacity-plan-sha256']);
   const capacity=readKrmSealInput(args['capacity-result'],args['capacity-result-sha256']);
   const limits=archiveLimits(readKrmSealInput(args['archive-limits'],args['archive-limits-sha256']));
+  const webCandidate=args['web-candidate']?readKrmSealInput(args['web-candidate'],args['web-candidate-sha256']):null;
   need(plan.scope==='NON_PRODUCTION'&&plan.owner===S.owner&&path.resolve(plan.outputRoot)===output&&
     Number.isSafeInteger(plan.extraBytes)&&plan.extraBytes>0&&capacity.result==='PASS'&&capacity.projectedBytes>=plan.extraBytes&&
     capacity.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT'&&capacity.errors?.length===0&&
@@ -157,6 +163,7 @@ function assembleHp60Metadata(args,facts){
   nextInput.contract=structuredClone(binding.contract);
   Object.assign(nextInput.contract,{owner:S.owner,tooling_ref:MAIN_TOOLING_REF,native_build:seed.contract.native_build});
   nextInput.contract.native={...nextInput.contract.native,...seed.contract.native};
+  Object.assign(nextInput.contract,hp60PinnedRelease(nextInput.contract));
   nextInput.contract.rollover={...nextInput.contract.rollover,native_mode:'APPLY',
     predecessor:{...nextInput.contract.rollover.predecessor,release:{...bundle.release}}};
   nextInput.roots.metadata=toolRoot;
@@ -167,13 +174,13 @@ function assembleHp60Metadata(args,facts){
   };
   const inputRef=put('native-build-input.json',nextInput);
   const build=importHp60Build(nextInput,inputRef.path,inputRef.sha256,{owner:S.owner,sha:S.native});
-  const draft=deriveHp60Producer({contract:binding.contract,prior:binding.release,manifest,build,snapshot,current,facts,limits});
+  const draft=deriveHp60Producer({contract:binding.contract,prior:binding.release,manifest,build,snapshot,current,facts,limits,webCandidate});
   const assembled=hp60ProducerFiles(draft,build,output),{inputs,inputsRef}=assembled;
   for(const [name,bytes] of assembled.files)files.set(name,bytes);
   put('producer-evidence.json',{schema_version:'krm-hp60-producer-evidence-v1',transaction:S.transaction,owner:S.owner,
     tooling_sha:facts.head,executor_fingerprint:facts.fingerprint,seed:ref(args.inputs),controls,
     capacity_plan:ref(args['capacity-plan']),capacity_result:ref(args['capacity-result']),
-    archive_limits:ref(args['archive-limits']),
+    archive_limits:ref(args['archive-limits']),web_candidate:webCandidate?ref(args['web-candidate']):null,
     payload_rows:current.size,release_digest:draft.release.digest,production_touched:false,lease_acquired:false});
   const bytes=[...files.values()].reduce((n,b)=>n+b.length,0);
   return {output,files,inputs,inputsRef,draft,controls,bytes,plan};
@@ -188,7 +195,8 @@ export function assertHp60MetadataBudget(summary,budget){
 }
 function verifyProducerSources(args,controls){
   for(const [p,sha] of [[args.inputs,args['inputs-sha256']],[args['archive-limits'],args['archive-limits-sha256']],
-    [args['capacity-plan'],args['capacity-plan-sha256']],[args['capacity-result'],args['capacity-result-sha256']]])
+    [args['capacity-plan'],args['capacity-plan-sha256']],[args['capacity-result'],args['capacity-result-sha256']],
+    ...(args['web-candidate']?[[args['web-candidate'],args['web-candidate-sha256']]]:[])])
     need(sameHash(hash(p),sha),'SOURCE_CHANGED_BEFORE_OUTPUT');
   for(const r of controls)need(sameHash(hash(r.path),r.sha256),'LIVE_CHANGED_BEFORE_OUTPUT');
 }

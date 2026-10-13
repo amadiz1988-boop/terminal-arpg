@@ -18,7 +18,7 @@ test('HP60 exact source/profile is admitted through existing scoped dispatch',()
 });
 for(const [name,mutate] of [
   ['old source',c=>c.native_build.source_sha=P.parent],['tree',c=>c.native_build.source_tree='0'.repeat(40)],
-  ['parent',c=>c.native_build.parent_sha='0'.repeat(40)],['ref',c=>c.native.release_ref='refs/heads/main'],
+  ['parent',c=>c.native_build.parent_sha='0'.repeat(40)],['ref',c=>c.native.release_ref=P.build_ref],['pin',c=>c.native.release_commit=P.source],
   ['owner',c=>c.owner='G8L-162'],['config',c=>c.native_build.config_paths.pop()],
   ['HP60 header',c=>c.native_build.changed_runtime_paths.pop()],['evidence',c=>c.native_build.evidence.build='0'.repeat(64)],
   ['baseline',c=>c.rollover.predecessor.release.native_sha='0'.repeat(40)],['adopt',c=>c.rollover.native_mode='ADOPT'],
