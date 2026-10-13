@@ -1,3 +1,17 @@
+## 2026-10-14T02:20:24.0824377+08:00 | G8L-171 MERGE START | PR57 與 gacha Web 發布接續
+
+Linear = G8L-171；本次依 gb-gacha10-run/PROMPT.md 執行，原卡維持 In Progress 至正式驗收與 KRM 收尾成功。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54，turn_context 與 launch.ps1 已核對。
+工作 = 先合併指定文件 PR57，再從最新 origin/main 完成 required docs、容量與 CURRENT live baseline 的唯讀來源解析；全部通過才建立 source-only Web candidate、full rehearsal、registry/report checks、main FREEZE、KRM Web 部署、TEST_PLAYER 桌機手機驗收及 finalize。
+分支／已知 SHA = docs/G8L-171-storage-growth-policy；PR head=e516a86f92f8aaba1b2797287328a3a608d02ac0，origin/main=245198313d602e3d4cf808193eb8762c452bfe0c；產品分支已正常推送並核對。共享日誌分支 control-log，當前已推送 SHA=f7dd659435c8b134d455934e91801961e9a8cb02。
+進行中分支數 = 2；分母為 fetch 後未合併 origin/main 的六類 G8L 遠端分支：docs/G8L-171-storage-growth-policy、test/G8L-184-test-tooling-v1；上限 5。
+合併前驗證 = PR57 open／mergeable clean／changed_files=1；只新增 docs/project-control/storage-growth-containment-v1.md；Git blob=147b757c7d3bae71bfcb55340e062d72dfb5381d，與 d83d210573a0015aaa14a8f5f7376b85ab1175af bytes 完全一致，SHA256=5877176c56707565cc7a30b2ba30999c05bb34a9fff07c652df5b0154bd85271；git diff --check PASS；exact head CI run38444563149 completed/success。依中控02:04／02:15 指示，本次不要求 Claude review。
+Production 唯讀 gate = merge57-finalize-precheck.json；2026-10-14T02:19:22.9269104+08:00，latest transaction PC10_G8L162_HP60_NATIVE_FORWARD_20261012 status=FINALIZED fence=41 revision=13，deployment_lease=RELEASED、pending=null、finalize processes=0、lease／pending／lock files=0；production_touched=false。
+範圍與停止線 = 保留 G8L-184、遊戲內容、既有 hooks、sealed bytes、角色資料與單一 runtime；新 worktree=0。任何 preflight 失敗立即 BLOCKED 並停止後續產品操作；gacha draw／redeem 保持 LOCKED。只清理本工作串 STATUS 已記錄的自建殘留。
+部署／測試 = PR merge 尚未執行；新 main preflight、candidate、rehearsal、freeze、Production deploy／restart、Browser、finalize 與清理均尚未執行。Production mutation=0。G8L-183 目標為 single full verification <=30s、total deploy <=6min，實測待部署。
+下一步 = 日誌單檔提交、fetch+rebase、正常 push control-log、遠端 SHA 核對與 Linear 同文讀回全部成功後，刷新 finalize-not-running gate，再以 expected head 合併 PR57；MERGE DONE 同步完成後刪除已記錄 name／SHA 的合併分支。
+待決策／未推送 = 無新增決策；日誌自身提交與 push／Linear 結果在寫入當下尚未執行，最終結果於 STATUS 與對話回報；run evidence 留本機。
+
 ## 2026-10-14T02:13:40.3667105+08:00 | G8L-171 READY PR / CI GREEN | Storage Growth Containment docs-only
 
 Linear = G8L-171；原卡保留 In Progress，本輪只交付待審文件 PR。
