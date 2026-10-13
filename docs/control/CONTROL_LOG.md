@@ -1,3 +1,14 @@
+## 2026-10-14T06:12:51+08:00 | G8L-171 | gb-gacha24 START
+
+- 工作：依 gb-gacha24-run/PROMPT.md 提交已審查的 private-assets policy 七檔 WIP，正常推送並建立到 main 的 PR。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy，HEAD=origin/main=f1171f76cf504e5515007b735c8ffe0f9115826d；git fetch origin main control-log 成功、main 分歧 0/0。產品 commit、push、PR 尚未執行。
+- 驗收：GitHub CI 為本 PR gate；依使用者決策沿用 ORIGINAL_ASSET_CHECK 2145/2145、targeted tests 99/99、REAL_BYTE_DELIVERY PASS。本機测试不重跑、既有修改不重做。CI 綠後同步 READY PR 與 exact head，停下等待 Opus review。
+- 既存問題：main f1171f76 同樣有 9 項 lint 錯誤；兩個 debug-tool-evidence scripts 的 NOT_TOOLING 屬本機問題，任務記錄 main GitHub CI 綠。scripts/test-gacha-web.mjs 不在 CI、依賴 gitignored gacha-private-assets，main 亦 ENOENT；寫入 PR 說明與 G8L-188 follow-up。
+- 推送與同步：本筆自身 commit、push、Linear 尚未執行，完成後核對遠端 SHA 與同文讀回。
+- 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不 force push、不使用 --no-verify。.githooks 與 scripts/__pycache__ 保留並排除 stage、commit、delete。
+- 測試：本輪本機測試 NOT_RUN；既有 private-package 證據為 non-production synthetic authority，canonical_private_release_admitted=false；Live acceptance NOT_RUN、Web 體驗量測 NOT_MEASURED。
+- 下一步：同步 START，逐檔 stage 與正常 commit/push，建立 PR，留言 G8L-188，等待 exact PR head CI；任何 blocker 寫入 STATUS 並停止。全專案進行中分支數未確認。
+
 ## 2026-10-14T06:10:53+08:00 | G8L-171 | gb-gacha23 BLOCKED
 
 - 工作：依 gb-gacha23-run/PROMPT.md 執行指定 CI-equivalent KRM tests 與 structure budget 各一次，未重做既有修正或 targeted／素材／byte delivery 驗證。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。
