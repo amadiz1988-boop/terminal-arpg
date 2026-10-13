@@ -30,7 +30,7 @@ import 同時保留目錄防護與 main 的摘要快取。executor 行數超出�
 | acceptance | 821 | 606 |
 | finalize | 1,233 | 1,034 |
 
-這組比較使用既有 `rt.mjs` 的 `SKIPPED_TIMING` continuation fixture，僅供計時。實際 continuation 另由提交後的正式預演核對。
+這組比較使用既有 `rt.mjs` 的 `SKIPPED_TIMING` continuation fixture，僅供計時。提交 `c106d169` 後完整非正式預演 19/19 PASS，實際 continuation 自檢 1/1 PASS。
 全流程內 `verifyBundle.full` 次數由 7 降至 5，包含 fixture 前置與 apply；修正後最慢一次 45.281 ms。
 
 另一組既有 predecessor fixture 為 3,000 個物件，共 204,000,000 bytes。一次完整物件表加 sealed-history 檢查由 7,906 ms 降至 2,274 ms。
@@ -43,7 +43,7 @@ import 同時保留目錄防護與 main 的摘要快取。executor 行數超出�
 ## 驗證與處置
 
 KRM suite：456 tests，454 PASS、0 FAIL、2 SKIP，49.978 秒。
-SKIP 為保留版 HP60 產物未提供，以及當時 HEAD 等於自檢 pin。提交後補跑自檢及完整預演。
+SKIP 為保留版 HP60 產物未提供，以及當時 HEAD 等於自檢 pin。後者已於提交後補跑通過；保留版 HP60 產物仍未提供。
 另補實際雙子程序失敗路徑後，並行入口 4/4 PASS；兩者均以 execute=false 拒絕執行 live action。
 合併時摘要與 snapshot 測試 26/26 PASS；結構預算與 diff 檢查 PASS。
 
