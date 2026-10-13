@@ -1,3 +1,7 @@
+## 2026-10-13 18:30:25 +08:00 | START | G8L-172 gb-serena Serena MCP install (parallel to gb-hp60)
+
+START gb-serena card=G8L-172 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:25+08:00 basis=USER APPROVED 18:29. Scope: Serena MCP (free) for Claude Code + Codex CLI on terminal-arpg. config.toml: back up, append only the [mcp_servers.serena] table, validate, restore on failure (user-approved). delete_branch_on_merge: the GitHub connector has no repo-settings tool, so it goes on G8L-172 as a manual item.
+
 ## 2026-10-13 18:30:02 +08:00 | START | G8L-169 gb-hp60 HP60 production one-pass deploy (G8L-179 tool)
 
 START gb-hp60 card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:02+08:00 cwd=C:\Users\Administrator\.codex\worktrees\hp60-deploy tooling main=f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 basis=USER APPROVED 18:29 Taipei. Order: rehearsal -> read-only collect-all preflight -> player-scenario-runner synthetic -> browser last -> acceptance/finalize/lease release/drift close -> Web 6b189292 WEB_ONLY. supply-return NOT_TESTABLE_SYNTHETIC. Cloudflare-origin console errors ignored.
