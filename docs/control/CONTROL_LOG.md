@@ -1,3 +1,13 @@
+## 2026-10-13 19:03:34 +08:00 | START + CLEANUP DONE | G8L-180 AGENTS.md / G8L-164 branch+worktree cleanup
+
+START G8L-180 (user decision 18:59 via 專案管家): PR #44 'G8L-180: AGENTS.md 更新模型分工與安全／流程規則', branch docs/G8L-180-agents-rules head 9f69180d, base main f5f2ce37. Edit by Grok Bot executor directly; review model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI, launched HIDDEN 19:03 +08:00. Only AGENTS.md line 45 changed; 400 lines, STRUCTURE_BUDGET PASS.
+CLEANUP G8L-164 (user decision 18:59):
+- terminal-arpg remote: 314 refs -> 260. Deleted 54 branches fully merged into main (plain git push --delete). Kept merged: main, chore/G8L-166-hp60-native-web-release (HP60), chore/G8L-171-web-only-prereqs (HP60 follow-up), archive/* x3 (intentional archive names). Kept 254 not ancestors of main (unmerged or squash-merged; not deleted). Open PR heads #2 #40 #41 #44 untouched.
+- ghost-island-rathena remote: deleted 4 merged branches; kept main + 2 unmerged (codex/g109-char-save-ack-minimal-fix-20261004, codex/hunt-recovery-return-20261012).
+- Local worktrees terminal-arpg: removed 18 clean+merged (git worktree remove, no --force; local branches kept). Kept 114 unmerged, 20 with local changes/untracked files, 6 skip-list (hp60-deploy, f22, gb-hp60*, control-log, PR heads), main checkout.
+- Local worktrees rathena: removed 9 clean+merged; kept 18 unmerged, 1 dirty, main checkout.
+No production, lease, or HP60 run state touched. No processes killed.
+
 ## 2026-10-13 18:49:32 +08:00 | MERGE DONE + NOTE | G8L-172
 
 MERGE DONE: PR #43 merged into terminal-arpg main as merge commit f5f2ce37. Remote branch chore/G8L-172-ignore-serena is auto-deleted by the setting below.
