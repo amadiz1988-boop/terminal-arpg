@@ -1,3 +1,9 @@
+## 2026-10-13 13:59:22 +08:00 | MERGE DONE | G8L-169 PR #38
+
+- Merged to terminal-arpg main as e45ee02fd048fe47dea3333633ef5452de803407 (merge commit; head 91f3afe7). This was the only merge-freeze exception; the freeze stays on both repos.
+- Claude START/DONE sync: gb-r38 model=claude-opus-5-5 effort=medium, START 13:50:48, DONE 13:58:24 +08:00, VERDICT=CLEAN (full text on Linear G8L-169 comment 630a7f31).
+- Cloudflare Web Analytics: the user decision (13:56) was to keep the strict CSP and turn off RUM auto-injection for play.g8land.com. The ruleset for zone g8land.com (5200ff83, lite, auto_install=true, one rule host=* inclusive) was read OK. POST of an exclusion rule host=play.g8land.com inclusive=false was refused with "10000: Authentication error", because the connector token has no write access to Web Analytics. NO CHANGE MADE. The beacon is still injected.
+- f23 (resume of acceptance) NOT started: the zero-console-error gates (gb-r38 CONSOLE_GATE) would block on the beacon error.
 ## 2026-10-13 13:58:45 +08:00 | MERGE START | G8L-169 PR #38 (logged merge-freeze exception)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/38 (head 91f3afe715198882dc2722cfd1ac65c5c221ce3a, base main 81eb82f7)
