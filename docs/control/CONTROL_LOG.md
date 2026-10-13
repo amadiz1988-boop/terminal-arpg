@@ -1,3 +1,16 @@
+## 2026-10-14T03:19:53.713641+08:00 | G8L-171 RESUMED | 失效工具 ID 最小修正與 PR 接續
+
+Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136b2-7fc0-7cd1-8a32-4204d0203c18，launch.ps1 與 turn_context 核對 PASS。
+承接 = 沿用 START f51c18f7240adc513c5c80aea63a795bc17d7259；run 16 RESUMED 841fdf20054fed6e066f65487fc096e60fa25791、BLOCKED 9199e32222e1254b42098a76d4ebb4b920e78882 已推送，本輪只追加 RESUMED。
+工作 = 完整讀取 gb-gacha17-run/PROMPT.md；依 CONTINUATION 保留 case 3、7，修正 case 14 與同檔其餘失效工具 ID；替換使用現行 READY storage-budget-guard-v1。負面測試的 placeholder 與刻意未登記工具維持原樣。
+範圍卡 = 正確；原始需求為精確執行 PROMPT；新增修改只限測試檔，預估十行內，原四檔 staged 保留。驗收為完整測試、structure full/staged、registry-only、diff check、pushed PR head 121 refs preflight PASS 與 CI GREEN。policy、checker、registry 保持來源 bytes，G8L-184 與 Production 不操作。
+分支／SHA = docs/G8L-171-debug-tooling-policy；HEAD=1137f91eb704f33a24a99de0ab2a4255d4394f77；原 staged tree=3db5f4f53045c0f178c725ac1b68129ecaf91c27。產品 commit/push、PR、CI 尚未執行；日誌分支 control-log，本筆自身 commit/push 尚未執行。
+進行中分支數 = 2；fetch 後未合併 origin/main 的 origin/<type>/G8L-<id>-<slug>，包含 perf/：origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
+測試 = VERIFY_HANDOFF.json PASS，HEAD／staged tree 與 run 15、16 證據一致，case 3、7 逐 bytes 核對 PASS；policy、checker、registry byte identity PASS。前輪第 14 例 closedBy unknown tool player-scenario-runner；本輪測試尚未執行。
+部署 = NOT_RUN；LIVE_ACCEPTANCE=NOT_RUN；Web 玩家品質量測 NOT_MEASURED，本輪只處理靜態規則與 checker 回歸測試。四份 untracked hooks 保留。
+下一步 = CONTROL_LOG 單檔 commit、fetch+rebase、正常 push、遠端 SHA／Git blob 同文核對，完整原文同步 Linear G8L-171 並讀回；完成最小替換、全部指定檢查、commit/push、PR、G8L-188 留言、pushed PR head preflight、CI；READY PR 後停止。
+待決策 = 無；維持 24 個 G8L-188 preflight exceptions，其他 missing 必須為 0；完整測試或 CI 失敗則 BLOCKED、回報並退出。STATUS 追加 phase start/end/duration。
+
 ## 2026-10-14T03:14:03.931970+08:00 | G8L-171 BLOCKED / STOP | 第七例通過，完整測試於第十四例失敗
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ab-5465-7a41-8428-4da9128704fc，launch.ps1 與 turn_context 實際設定核對 PASS。
