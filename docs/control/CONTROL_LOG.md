@@ -1,3 +1,67 @@
+## 2026-10-13 11:52:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r36
+
+START gb-r36
+TIME=2026-10-13T11:45:50+08:00 (tz=Taipei Standard Time)
+model=claude-opus-5-5 effort=medium
+TASK=independent review PR #36 (G8L-169) at 6b163629, read-only, no edits/commits/push/merge/production
+
+DONE gb-r36 PR #36 (G8L-169) review
+TIME=2026-10-13T11:51:58+08:00 (Taipei Standard Time, from Get-Date)
+START=2026-10-13T11:45:50+08:00 (%TEMP%\gb-r36-start.txt)
+model=claude-opus-5-5 effort=medium
+REVIEWED=6b163629 (base 003e7a63); read-only; no edits/commits/push/merge; PRODUCTION_TOUCHED=NO
+VERDICT=CLEAN (merge not blocked; 1 FIX_MINIMAL instruction addendum for the f21 dispatch, see F1)
+
+CHECKS
+1 fail-closed = PASS. sealPlanSource requires exactly one of copy_plan/archive_plan (PLAN_REQUIRED/PLAN_AMBIGUOUS), production_touched===false and output_created===false,
+  and pinned limits (archiveLimits). copy_plan checks: schema krm-copy-seal-plan-v1 + CURRENT_BASELINE_V1, per-row path/64-hex sha/safe bytes,
+  case-insensitive duplicate paths, bundle.json+preflight.json rows present, objects==rows, physical_bytes==sum(rows), and safe metadata_reserve_bytes.
+  Builder: input SHA-256 pins, absolute paths, previousBytes>0, owner non-empty, fresh output-root, and wx create-only output. CLI errors -> exit 2.
+  Verified on the real f20 archive-plan.json: copy_plan has no metadata_reserve_bytes (keys: schema_version, evidence_closure, files, physical_bytes, objects, hash_rule),
+  so the builder correctly rejects it with COPY_PLAN_RESERVE_REQUIRED.
+2 full file list = PASS. files = every copy_plan row (path/sha256/bytes); the guard re-sums them itself (storage-budget-guard.mjs:26-43). There is no size-sum shortcut.
+  f20 real data: 5730 rows == objects 5730, physical_bytes 565046483. No row path contains predecessor-evidence or krm-transactions (guard fail codes).
+3 reserve rule = PASS. copySealPlan: numericHeadroom(bundle)+numericHeadroom(preflight)+256. finish(): numericHeadroom(stripped)+numericHeadroom(preflight)+256,
+  where stripped = bundle minus archive_plan. In copy mode the bundle b (krm-release-bundle.mjs:373-389) never has archive_plan, so the two are identical.
+  Missing preflight -> PREFLIGHT_REQUIRED (finish would TypeError; this is stricter, and the copy sink always gets preflight.json at krm-release-bundle.mjs:315).
+4 caps / archive_plan = PASS. Caps come from the pinned archive-limits (f20 BE8B2140... = 8192/8192/1073741824), not changed.
+  copy: objects/references(=objects)/physical_bytes compared with <=. archive branch mirrors native-run.ps1:101 (-gt semantics, files and extraBytes = metadata_reserve_bytes as at :104).
+  The guard (1C60105E... hash verified) is untouched.
+5 raw before exit = PASS. runCapacityGuard writes raw (wx) right after spawn (krm-seal-capacity.mjs:88), before it judges exit/result (:89).
+  Non-zero exit, spawn error/timeout (exit null->2) and exit0+result!=PASS (->2) all produce no result file. result.plan_sha256 = the uppercased verified plan sha.
+  This matches the executor's exact string compare (krm-release-executor.mjs:1569) when both come from Get-FileHash. The producer uses case-insensitive sameHash.
+6 release_ref finding = CONFIRMED. verifyKrmSource (krm-successor-contract.mjs:186-191) uses verifyReleasePin when release_commit is set (exact defaults false).
+  HP60 sets release_commit=4e35fb7e, ref refs/heads/main, accepted source 208b9d6a (krm-hp60-build.mjs:12-17, krm-hp60-producer.mjs:35-36).
+  Only Web passes exact:true (web-complete-manifest.mjs:228).
+  Live read-only check in source/ghost-island-rathena: ls-remote origin main = 953340a867b90d0f19de301ba146a70225e059b3; merge-base --is-ancestor 4e35fb7e 953340a8 = OK;
+  4e35fb7e parents 2eae2309 208b9d6a, tree a067ef0e == 208b9d6a^{tree} a067ef0e. Native has no main-exact requirement. The new test asserts verifyKrmSource after main advances.
+7 f21 instructions = CORRECT for the two replaced blocks but INCOMPLETE (F1).
+  Correct:  is defined at f20:67 before use;  is absolute (Join-Path C:\Users\Administrator\.codex\worktrees\r36-review) and outside ghost-island-production, so scope NON_PRODUCTION passes.
+  Builder outputRoot=path.resolve, which matches the materialize path.resolve(args.output) check. Owner  matches binding owner as in f20.
+  EAP=Continue around native calls, guard sha pinned. The candidate (f20:54) and producer (f20:66) guard calls also route through the new wrapper. KRM timing summary goes to stderr only.
+
+FINDINGS
+F1 [FIX_MINIMAL, f21 dispatch text only, not PR code] The DONE says "use a fresh f21 directory" but does not list what that needs. f20 hard-codes .local/g8l169-f20 at lines 1, 13, 18, 49 and 53.
+   producer-capacity-plan.json outputRoot = ...\.local\g8l169-f20\producer, which is already non-empty, so f20:52 would throw OUTPUT_NOT_FRESH.
+   f20:69 New-Item pin/bind/authority would fail on existing dirs. So f21 must: (a) replace every g8l169-f20 path with the new directory;
+   (b) create a new producer-capacity-plan.json whose outputRoot is the fresh f21 producer dir (its sha changes, so the producer guard re-runs), and copy or verify candidate-capacity-plan.json;
+   (c) re-run produce/pin/bind/binding-check, because  (tooling-sha) changes after merge.
+   Fail-closed today: every miss throws (OUTPUT_NOT_FRESH, wx EEXIST, *_NOT_FRESH), so there is no silent wrong result.
+F2 [NO_FIX] Small TOCTOU: the wrapper hashes the plan and then the guard re-reads it from disk. The window is small, the files are local and owner-controlled, and materialize re-pins the plan sha. Acceptable.
+F3 [NO_FIX] The archive branch tolerates a missing objects/references/physical_bytes key (!(undefined>cap)). This intentionally matches native-run.ps1:101 -gt semantics ("unchanged"). finish() always emits those keys.
+F4 [NO_FIX, outside PR] The first full KRM run had 1 failure: test-krm-player-live-acceptance.mjs:109 assert page.longTasks>=1 (timing-dependent browser measure; the file is not in the PR diff).
+   Full re-run and an isolated re-run both passed.
+
+TESTS (this review, worktree at 6b163629)
+node --test ops/ro-stack/tests/test-krm*.mjs: run1 = 1 fail (F4, flaky, outside diff); run2 = tests 354, pass 353, fail 0, skipped 1 (env-gated KRM_HP60_INPUT), cancelled 0
+node --test ops/ro-stack/tests/test-krm-player-live-acceptance.mjs (isolated re-run) = 22/22 pass
+node scripts/check-structure-budget.mjs = STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=812 registered=24 violations=0
+Guard file sha256 = 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B (matches pin)
+
+LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry from this review; orchestrator owns them)
+BRANCHES=none touched; nothing pushed; active branch count UNKNOWN (not inventoried)
+UNPUSHED=none (review only). Untracked .githooks/* were already there and were not touched.
+
 ## 2026-10-13 11:47:29 +08:00 | CORRECTION | PR #36 run identity (gb-f6) + rathena merge timing
 
 - PR #36 (head 6b163629) was made by gb-f6: model=claude-opus-5-5 effort=medium (normal speed). START 2026-10-13 11:38:31 +08:00, DONE 11:45:15 +08:00 (Asia/Taipei).
