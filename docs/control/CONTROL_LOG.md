@@ -1,3 +1,37 @@
+## 2026-10-14T04:34:28.893559+08:00 | G8L-171 BLOCKED | 正式來源 preflight 失敗
+
+工作 = 已完成指定 PR #58 merge，於 baseline source resolution 的正式來源前置檢查停止；依 PROMPT.md「Any other blocker: log BLOCKED to CONTROL_LOG+Linear and exit」。本次失敗為 dirty source／未發布 ref，未符合缺少 referenced file 的 exact-restore PR 例外。
+model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ef-0fec-7a32-8e5b-c747a9f527a9。
+LAST_GOOD = PR #58 head a99aadea352d5ce28fc45f8a2d8e92eea0a816dd；Opus CLEAN comment 6153538499；CI 38454504557 success；前輪 source-only candidate／19-stage rehearsal 的歷史 PASS 僅保留作證據。
+CURRENT = main f1171f76cf504e5515007b735c8ffe0f9115826d；PR #58 merged=true，remote main 等於 merge commit。MERGE START 3b3e98b5ebc5f04c3320293aef28b44dfdf9f26c／Linear c9291ab2-3910-45e8-8c6d-38e3744c4a1b，MERGE DONE 27f911812902fdd1bf52635784462b75e25ac3e0／Linear 75712a3a-6055-46b8-8a0f-a9b9b227c64d，均正常 push／remote SHA／單檔提交／同文讀回 PASS；MERGE_START.txt 已保存。
+FIRST_BROKEN_TRANSITION = 正式 product source／tooling root 精確 clean 判定；既有 verifyPublishedSource 回報 KRM_WEB_ONLY_INPUTS_SOURCE_NOT_CLEAN_EXACT，verifyToolingRoot 回報 KRM_WEB_ONLY_INPUTS_TOOLING_NOT_CLEAN_EXACT。
+ROOT_CAUSE = web-6b189292-clean 保留 7 個 tracked 修改與 1 個 untracked 檔案；gb-gacha11 保留原有 4 個 untracked LFS hooks。既定來源 refs/heads/chore/G8L-171-web-6b189292-ref 的 git ls-remote --exit-code 返回 2、stdout／stderr 空，未找到 matching ref；正式 clean exact published source 前置條件未成立。
+產品來源既有變更 = public/ro/client/damage/manifest.json、public/ro/client/manifest.json、public/ro/client/minimaps/manifest.json、public/ro/client/sfx/official/combat-manifest.json、public/ro/client/showcase/manifest.json、public/ro/client/skills/manifest.json、public/ro/data/skill-trees.json；untracked public/ro/client/effects/bbonline-card-synthesis/assets.json。這些檔案保留，未 restore／刪除／commit。
+工具來源既有檔案 = .githooks/post-checkout、post-commit、post-merge、pre-push；原樣保留。
+MINIMAL_FIX = 本輪依任務停止；沒有修改產品、hook、來源 ref 或檢查器來繞過 preflight。部署准入需由後續任務先提供符合 exact source／published ref／clean tooling 契約的輸入。
+FILES_CHANGED = 本輪產品檔案 0；只在 control-log 追加階段日誌及 gb-gacha18-run 保存證據／STATUS。G8L-184、G8L-188 檔案操作 0。
+TESTS = PR exact head CI success；新 main refs=121 required=97 exceptions=24 missing=0，static module closure=88 missing=0；formal source preflight=BLOCKED；mandatory debug registry-only=PASS。本輪 full rehearsal NOT_RUN，未重用歷史 PASS 宣稱新候選通過。
+baseline 解析 = 正式 resolver 唯讀核對目前 HP60 FINALIZED rev13 fence41，baseline7535、Web74290a56、Native／assets 保留；全檔來源解析在候選寫入停用狀態執行，因正式 preflight blocker 停止，完整解析 NOT_COMPLETED。停止的僅為本輪啟動且已核對 command line 的 node PID16896；git、其他程序及服務未終止。
+BASELINE START 回報 = control-log b411391ee0cdf72f69bfd7e60998a3ef1c2d1419 正常 push／remote SHA／single file PASS，Linear e6624247-7efe-4054-8864-15b10e5f75ed 同文讀回 PASS。
+LIVE_ACCEPTANCE = NOT_RUN；source-only candidate payload 未建立；main freeze／Production precheck-admit-apply-health-acceptance-finalize 未執行；首頁載入、API p50/p95、操作反應、long task／掉幀 NOT_MEASURED。
+GIT_CHECKPOINT = 合併提交 f1171f76cf504e5515007b735c8ffe0f9115826d；既有本輪 control-log 日誌均推送，產品未推送變更 0；docs/G8L-171-debug-tooling-policy 已合併，依驗收完成後清理規則保留分支。本筆 control-log 自身 commit／push 尚未執行，最終 SHA／Linear 同步結果在對話回報。
+PRODUCTION_TOUCHED = NO_MUTATION；incoming candidate payload writes=0；沒有 lease、DB、Native、部署、restart、freeze 或 rollback 操作；抽卡與兌換維持既有 LOCKED 部署範圍，未執行 live readback。
+READY / DONE = BLOCKED／NO；G8L-171 保持 In Progress。
+進行中分支數 = 2；未合併 origin/main、含 perf/：origin/perf/G8L-183-deploy-90pct?origin/test/G8L-184-test-tooling-v1。
+Review finding 處置 = source dirty／tooling dirty／source ref 缺失均 RETURN_TO_USER，任務明訂此類 blocker 停止；指定 CLEAN 的非阻擋自由文字沿用 NO_FIX。沒有新增產品需求。
+未推送 = 產品新增變更無；本機 run 證據／STATUS 保留在 gb-gacha18-run，既有來源變更與 hooks 屬他次產物，未納入本次提交。
+證據 = PREMERGE.json、PREFLIGHT_MAIN.json、FORMAL_SOURCE_PREFLIGHT.json、SOURCE_REF_PREFLIGHT.json、readonly-baseline.json、READONLY_PID.txt、STATUS.md。
+下一步／待決策 = 本筆 CONTROL_LOG 正常 push，完整原文同步 Linear G8L-171 並核對，STATUS 最後一行寫 BLOCKED 後退出。後續處理 clean source、exact published ref 與 clean tooling，接原 baseline phase；本輪停止不自動追加修復。
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_IDS = N/A
+DEBUG_TOOL_COMMAND = node scripts/check-debug-tool-evidence.mjs --registry-only；existing verifyPublishedSource／verifyToolingRoot read-only preflight
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = gb-gacha18-run/FORMAL_SOURCE_PREFLIGHT.json、SOURCE_REF_PREFLIGHT.json、PREFLIGHT_MAIN.json
+DEBUG_TOOL_NOT_USED_REASON = NON_RUNTIME_CHANGE
+DEBUG_TOOL_NOT_USED_DETAIL = 本輪合併靜態規則與 checker 還原 PR，並唯讀核對來源與 Git 前置條件；未觸及 gameplay runtime 或 control-flow，於正式來源 preflight BLOCKED 停止。
+DEBUG_TOOL_CHECK = PASS sha256:be5d47797eff8ead
+
+
 ## 2026-10-14T04:28:54.657932+08:00 | G8L-171 BASELINE SOURCE RESOLUTION START
 
 工作 = 從新 main f1171f76cf504e5515007b735c8ffe0f9115826d 使用既有 readWebPredecessorBaseline／prepareWebCandidateFiles 驗證目前 live baseline 來源；本階段只解析與核對，不寫 candidate payload。
