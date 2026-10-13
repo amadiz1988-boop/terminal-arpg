@@ -1,3 +1,7 @@
+## 2026-10-13 13:23:28 +08:00 | CORRECTION | G8L-169 f21/f22 START SHA
+
+Correction to the 12:56 notes: f21 DONE refers to CONTROL_LOG START commit 565131d2; f22 START commit is 0de9ea97. No other change.
+
 ## 2026-10-13 12:36:43 +08:00 | START | G8L-169 f22
 
 model=gpt-6.1-sol effort=ultra；Fast=使用者設定。指定身份已記錄，actual runtime model/effort=UNKNOWN，介面未提供獨立查證值。
