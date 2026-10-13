@@ -95,7 +95,7 @@ export async function discoverPlayerActions(root, entry = 'ops/ro-stack/dashboar
   const html = await readFile(path.join(base, entry), 'utf8');
   const pending = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m => m[1].split('?')[0])
     .filter(p => !/^(?:https?:|\/ro\/)/.test(p)).map(p => path.resolve(dashboard, p.replace(/^\//, '')));
-  const files = [], actions = [], missing = [], visited = new Set();
+  const files = [{ file: normalize(entry), sha256: hash(html) }], actions = [], missing = [], visited = new Set();
   // Inline client scripts are included. No fixed version, slots or action inventory.
   for (const [index, match] of [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].entries()) {
     actions.push(...scanClientSource(match[1], `${entry}#inline${index}`).actions);

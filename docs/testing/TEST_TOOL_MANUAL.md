@@ -86,9 +86,11 @@ node scripts/test-tooling.mjs protocol --mode live --definitions <唯讀情境.j
 
 inventory 從現行 index.html、inline handler、script、import 與 deferred script 自動追蹤，逐一列出 HTTP callsite、按鈕／手勢 callback、收訊 callback 與 subscription。每筆含來源、行號、sourceHash；新增、移除或改寫的動作會報 uncovered／stale。generate 提供每項情境模板，`NEEDS_SCENARIO` 不算已涵蓋。
 
-預設示範涵蓋聊天、log、小地圖、使用道具、穿脫裝備、能力及技能加點、SSE ready；動作 ID 全由現行源碼取得。VM 執行實際 client request builder、JSON parser 與狀態函式；mock 伺服器只供來源診斷，畫面呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘操作要補具名情境，總報告保留 INCOMPLETE_COVERAGE，exit=2。
+預設示範涵蓋聊天、log、小地圖、使用道具、穿脫裝備、能力及技能加點、SSE ready 與 combat_delta；動作 ID 全由現行源碼取得。VM 執行實際 client request builder、JSON parser 與狀態函式；mock 伺服器只供來源診斷，畫面呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘操作要補具名情境，總報告保留 INCOMPLETE_COVERAGE，exit=2。
 
 自訂情境包含 actionId、sourceHash、status=READY、bindings、declarations、expectedRequest、expectedResponse、updateFunction、stateChecks。由 bindings 設定前置資料；declarations 指定本版 client 函式；stateChecks 指定 expression 與 equals。`bindings.noops` 僅供呈現 helper；`fixedReturns` 供 UUID 等 deterministic 前置；selectors 的 memoryChildren 只記錄 append 呼叫。被測狀態更新函式須來自現行 source，不能以 noop 替代。source 與 live 使用同一份檢查定義，`expectedRequest` 必須與真實 builder 結果完全一致。
+
+目前執行器支援 app.js 的 api 與具名 incoming callback。raw fetch、其他 wrapper、subscription 與其他模組的互動仍有執行契約缺口，會列為未涵蓋；使用 api parser 替代其他 parser 的結果不計通過。inventory 的 sourceDigest 包含 HTML 與所有已讀腳本，HTML inline 改動也會改變來源摘要。
 
 mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt、readback；CONFIRMED、revision、receipt、exact identity 與 authoritative readback 全部核對後才更新狀態。live 當前只允許 GET 與 canonical origin，mutation fail-closed；新增動態 fixture 的 production admission 尚缺時，不以 fixture mock 冒充 live。
 

@@ -28,7 +28,7 @@ describe('G8L-184 account fixtures', () => {
     const existing = await adapter.create({ username: 'jobtest_t184_existing', characterName: 'jobtest_t184_existing',
       role: 'TEST_PLAYER', groupId: 0, isTest: true });
     let creations = 0;
-    const create = adapter.create;
+    const create = adapter.create.bind(adapter);
     adapter.create = async identity => { creations++; return create(identity); };
     const pool = createAccountLeases({ store: new MemoryPool(), adapter: {
       ...adapter, discoverIdle: async () => existing,

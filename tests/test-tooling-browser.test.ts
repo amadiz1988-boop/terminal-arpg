@@ -1,4 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { browserLastGate, runBrowserLast, EXPERIENCE_VIEWPORTS } from '../scripts/lib/test-tooling/browser-last.mjs';
 
 const lease = { username: 'jobtest_t184_fixture', characterName: 'jobtest_t184_fixture', isTest: true,
@@ -9,6 +13,18 @@ const latency = { result: 'MEASURED', warnings: [], actions: [{ actionId: 'inven
 const scenario = { actions: [{ actionId: 'inventory', name: '背包', selector: '#inventory', visibleCondition: 'true' }] };
 
 describe('G8L-184 browser last', () => {
+  it('returns a failing CLI exit code for blocked acceptance so CI cannot count it as green', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'g8l184-browser-gate-'));
+    try {
+      const current = path.join(dir, 'current.json');
+      await writeFile(current, JSON.stringify({ protocol: { result: 'INCOMPLETE_COVERAGE' }, latency }));
+      const result = spawnSync(process.execPath, ['scripts/test-tooling.mjs', 'browser-last', '--current', current],
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(2);
+      expect(JSON.parse(result.stdout)).toMatchObject({ result: 'BLOCKED', browser: 'NOT_RUN' });
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
   it('stops before launching a browser when A/B or C is incomplete', async () => {
     let launched = 0;
     const result = await runBrowserLast({ protocol: { ...protocol, result: 'INCOMPLETE_COVERAGE' }, latency,

@@ -34,7 +34,7 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const result = await runProtocolDefinition({ action: position, definition, sourceText: clientText,
       adapter: mockProtocolAdapter(definition) });
     expect(result.result).toBe('SOURCE_PROTOCOL_PASS');
-    expect(result.stages.map(s => s.stage)).toEqual(['client_send', 'server_receive', 'server_response', 'transport', 'client_parse', 'state_update']);
+    expect(result.stages?.map(s => s.stage)).toEqual(['client_send', 'server_receive', 'server_response', 'transport', 'client_parse', 'state_update']);
   });
   it('reports the first broken signal, response, parser or state transition', async () => {
     const definition = positionDefinition();
@@ -71,6 +71,7 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect(() => assertTerminalMutation(queued, expected, expected.readback)).toThrow('NOT_CONFIRMED');
     const confirmed = { ...queued, status: 'CONFIRMED' };
     expect(() => assertTerminalMutation(confirmed, expected, expected.readback)).not.toThrow();
+    expect(() => assertTerminalMutation(confirmed, { ...expected, beforeRevision: undefined }, expected.readback)).toThrow('EXPECTED_REVISION_REQUIRED');
     expect(() => assertTerminalMutation(confirmed, expected, { ...expected.readback, inventoryGeneration: 7 })).toThrow('READBACK');
     expect(() => assertTerminalMutation({ ...confirmed, receipt: null }, expected, expected.readback)).toThrow('RECEIPT');
   });
@@ -81,7 +82,16 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
       definition: { sourceHash: mutation.sourceHash }, sourceText: clientText, mode: 'live', adapter: {
         request: async () => { requests++; } } });
     expect(result.result).toBe('BLOCKED'); expect(requests).toBe(0);
-    await expect(liveReadOnlyAdapter('http://127.0.0.1:8788').request({ url: 'https://other.invalid/api/state', method: 'GET', body: null }, {})).rejects.toThrow('CANONICAL');
+    await expect(liveReadOnlyAdapter('http://127.0.0.1:8788').request({ url: 'https://other.invalid/api/state', method: 'GET', body: null }, { signal: AbortSignal.timeout(1000) })).rejects.toThrow('CANONICAL');
+  });
+  it('refuses to substitute the api parser for a raw fetch or another client wrapper', async () => {
+    const definition = positionDefinition();
+    let requests = 0;
+    const result = await runProtocolDefinition({ action: { ...position, callee: 'fetch' },
+      definition, sourceText: clientText, adapter: { request: async () => { requests++; } } });
+    expect(result.result).toBe('UNCOVERED');
+    expect(result.reason).toBe('CLIENT_WRAPPER_SCENARIO_REQUIRED');
+    expect(requests).toBe(0);
   });
   it('bounds unresponsive transport and refuses stale or placeholder scenarios', async () => {
     const definition = positionDefinition();

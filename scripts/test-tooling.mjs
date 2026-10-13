@@ -8,7 +8,6 @@ import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-
 import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
-import { runBrowserLast } from './lib/test-tooling/browser-last.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -78,6 +77,21 @@ export function defaultProtocolDefinitions(inventory) {
         eventCursor: 0, combatStreamRevision: 0, eventTimer: null, noops: ['clearTimeout'],
         selectors: { '#logLatency': { textContent: '' } } },
       stateChecks: [{ expression: 'eventCursor', equals: 12 }, { expression: 'combatStreamActive', equals: true }] });
+    if (action.kind === 'incoming' && action.event === 'combat_delta') definitions.push({
+      actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: 'SSE 戰鬥事件及權威 revision 投影',
+      event: 'combat_delta', expectedEvent: { eventId: 'fixture-event-1', characterId: 1, fromCursor: 12,
+        cursor: 13, combatRevision: 8, timestamp: 1000, lines: [], live: { hp: 600, domainRevisions: { combat: 11 } } },
+      declarations: ['rememberCombatEventId', 'mergeCombatLive', 'renderEventDelta', 'mergeProjectedDerived',
+        'stateDomainIsFresh', 'mergeDomainRevisions', 'characterBaseStatKeys', 'liveFieldsByStateDomain', 'stateDomainForLiveField'],
+      bindings: { source: 'fixture', combatStream: 'fixture', combatStreamSeenIds: new Set(),
+        combatStreamSnapshotCursor: 12, combatStreamRevision: 7, combatStreamLastEventId: '', eventCursor: 12,
+        lastState: { character: { charId: 1 }, derived: { hp: 1000, domainRevisions: { combat: 10 } } },
+        noops: ['setCharacterHeader', 'renderJobChange', 'renderTaskActionLog', 'renderMinimap'],
+        selectors: { '#logLatency': { textContent: '' }, '#log': {} } },
+      stateChecks: [{ expression: 'eventCursor', equals: 13 }, { expression: 'combatStreamRevision', equals: 8 },
+        { expression: 'lastState.derived.hp', equals: 600 },
+        { expression: 'lastState.derived.domainRevisions.combat', equals: 11 },
+        { expression: 'combatStreamSeenIds.has("fixture-event-1")', equals: true }] });
     if (action.kind !== 'request') continue;
     if (action.owner === 'pollEvents') definitions.push({ actionId: action.id, sourceHash: action.sourceHash,
       status: 'READY', name: 'log 游標與事件更新', declarations: ['eventApiUrl', 'renderGameplayLogDelta'],
@@ -119,6 +133,7 @@ export async function runTool(command, options = {}) {
   if (!['inventory', 'generate', 'protocol', 'latency', 'trend', 'summary', 'browser-last', 'native-reference', 'gm-plan', 'accounts', 'production-gate'].includes(command))
     throw new Error('Usage: test-tooling.mjs inventory|generate|protocol|latency|trend|summary|browser-last|native-reference|gm-plan|accounts|production-gate [--output <file>]');
   if (command === 'browser-last') {
+    const { runBrowserLast } = await import('./lib/test-tooling/browser-last.mjs');
     const current = await readJson(options.current), lease = options.lease ? await readJson(options.lease) : null;
     return runBrowserLast({ protocol: current.protocol ?? current, latency: current.latency, lease,
       scenario: options.scenario ? await readJson(options.scenario) : null,
@@ -227,7 +242,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [command, ...args] = process.argv.slice(2), options = parse(args);
     const result = await runTool(command, options);
     await emit(result, options.output);
-    if (['FAIL', 'INCOMPLETE_COVERAGE', 'REGRESSION_WARNING', 'LATENCY_WARNING'].includes(result.result) ||
+    if (['FAIL', 'BLOCKED', 'UNCOVERED', 'INCOMPLETE_COVERAGE', 'REGRESSION_WARNING', 'LATENCY_WARNING'].includes(result.result) ||
         result.latency?.warnings?.length || result.trend?.warnings?.length) process.exitCode = 2;
   } catch (e) {
     console.error(JSON.stringify({ result: 'BLOCKED', reason: e.message, productionWrites: 0 }));

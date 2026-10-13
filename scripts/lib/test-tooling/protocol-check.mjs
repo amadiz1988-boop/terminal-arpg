@@ -9,6 +9,8 @@ const equal = (a, b) => isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.pa
 const safeError = e => String(e?.message ?? 'UNKNOWN').replace(/(?:password|token|cookie|authorization)\s*[:=]\s*\S+/gi, '[REDACTED]');
 
 export function assertTerminalCommand(command, expected) {
+  if (!Number.isSafeInteger(expected.beforeRevision) || expected.beforeRevision < 0)
+    throw new Error('EXPECTED_REVISION_REQUIRED');
   if (!command || command.commandId !== expected.commandId || command.status !== 'CONFIRMED')
     throw new Error('COMMAND_NOT_CONFIRMED');
   if (!Number.isSafeInteger(command.resultingRevision) || command.resultingRevision <= expected.beforeRevision)
@@ -29,6 +31,7 @@ function evaluateChecks(checks, client) {
   }
 }
 
+/** @param {{action: any, definition: any, sourceText: string, adapter?: any, mode?: string, now?: () => number, timeoutMs?: number}} options */
 export async function runProtocolDefinition({ action, definition, sourceText, adapter, mode = 'mock',
   now = () => performance.now(), timeoutMs = 5000 }) {
   if (!definition || definition.sourceHash !== action.sourceHash)
@@ -74,7 +77,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
       mark('client_send');
       let result;
       if (action.kind === 'request') {
-        if (!['api', 'fetch'].includes(action.callee)) throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
+        if (action.callee !== 'api') throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
         result = await client.request(action.argumentSource);
         if (!received) throw new Error('SERVER_DID_NOT_RECEIVE');
       } else if (action.kind === 'incoming') {
@@ -133,7 +136,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
 
 export function mockProtocolAdapter(definition, faults = {}) {
   return {
-    async request(request) {
+    async request(_request) {
       if (faults.receive) throw new Error('SERVER_RECEIVE_REJECTED');
       if (faults.response) return { body: faults.response, status: 200 };
       return { body: definition.expectedResponse, status: definition.httpStatus ?? 200 };

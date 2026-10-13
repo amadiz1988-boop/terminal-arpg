@@ -36,6 +36,8 @@ export function clientDeclaration(sourceText, name) {
 
 // Execute the checked-out client's real request builder and JSON parser in a DOM-free VM.
 // Injected bindings are scenario setup, never an alternative implementation of the function under test.
+/** @param {string} sourceText
+ * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[]}} options */
 export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [] } = {}) {
   const setup = copyFixture(bindings);
   for (const [name, value] of Object.entries(setup.fixedReturns ?? {})) {
@@ -60,7 +62,7 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
     parseServerTiming: () => [], ...setup, fetch });
-  for (const name of [...new Set(['api', ...declarations])])
+  for (const name of new Set(['api', ...declarations]))
     vm.runInContext(clientDeclaration(sourceText, name), context, { timeout: 1000 });
   return {
     context,

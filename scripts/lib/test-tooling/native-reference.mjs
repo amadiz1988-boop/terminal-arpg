@@ -25,7 +25,7 @@ export async function readNativeReference(root) {
   files.set('src/map/atcommand.cpp', createHash('sha256').update(source).digest('hex'));
   const registered = [...source.matchAll(/ACMD_DEF(?:2|3)?\(\s*(?:"([^"]+)"\s*,\s*)?([a-z0-9_]+)/gi)]
     .map(m => m[1] ?? m[2]);
-  const commands = [...new Set([...registered, ...commandRows.flatMap(r => [r.Command, ...(r.Aliases ?? [])])])].sort();
+  const commands = [...new Set([...registered, ...commandRows.flatMap(r => [r.Command, ...(r.Aliases ?? [])])])].sort((a, b) => a.localeCompare(b));
   const byId = new Map();
   for (const row of groups) {
     const old = byId.get(row.Id) ?? {};
@@ -37,6 +37,7 @@ export async function readNativeReference(root) {
   function effective(row, seen = new Set()) {
     if (seen.has(row.Name)) throw new Error('NATIVE_GROUP_INHERITANCE_CYCLE');
     const next = new Set(seen).add(row.Name);
+    /** @type {{commands: Record<string, boolean>, charCommands: Record<string, boolean>, permissions: Record<string, boolean>}} */
     const result = { commands: {}, charCommands: {}, permissions: {} };
     for (const [name, enabled] of Object.entries(row.Inherit ?? {})) {
       if (!enabled) continue;

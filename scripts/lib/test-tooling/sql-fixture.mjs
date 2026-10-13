@@ -33,6 +33,8 @@ export async function productionWriteGate(root) {
   return { state, receipt, journal };
 }
 
+/** @param {{database: string, connectHost?: string}} actual
+ * @param {{production?: boolean, isolatedDatabase?: string}} options */
 export function assertDatabaseTarget(actual, { production = false, isolatedDatabase } = {}) {
   if (!actual?.database) throw new Error('DB_TARGET_UNCONFIRMED');
   if (production) {

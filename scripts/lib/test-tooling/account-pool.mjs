@@ -15,6 +15,7 @@ export function testIdentity(row) {
 // A crashed lock is reported; it is never stolen from another running worker.
 export class FilePool {
   constructor(file) { this.file = path.resolve(file); }
+  /** @param {(rows: Array<Record<string, any>>) => any} fn */
   async transact(fn) {
     await mkdir(path.dirname(this.file), { recursive: true });
     const lock = `${this.file}.lock`;
@@ -66,6 +67,7 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
     }
   }
   return {
+    /** @param {{role?: string, owner: string, scenario?: Record<string, any>}} request */
     async acquire({ role = 'TEST_PLAYER', owner, scenario = {} } = {}) {
       if (!Object.hasOwn(TEST_ROLES, role) || !owner) throw new Error('INVALID_LEASE_REQUEST');
       return store.transact(async rows => {

@@ -29,6 +29,8 @@ export function percentiles(values) {
   return { count: sorted.length, p50Ms: nearestRank(0.5), p95Ms: nearestRank(0.95), maxMs: sorted.at(-1) };
 }
 
+/** @param {Array<any>} records
+ * @param {{thresholds?: Record<string, any>, mode?: string, sourceDigest?: string, deployedSha?: string|null, measuredAt?: string}} options */
 export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } }, mode = 'mock',
   sourceDigest, deployedSha = null, measuredAt = new Date().toISOString() } = {}) {
   const groups = new Map();
@@ -52,7 +54,7 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
   for (const group of groups.values()) {
     const segments = Object.fromEntries(Object.entries(group.segments).map(([stage, samples]) => [stage, percentiles(samples)]));
     const missing = Object.entries(segments).filter(([, stats]) => stats.count === 0).map(([stage]) => stage);
-    for (const [stage, limits] of Object.entries({ ...thresholds, ...(thresholds.actions?.[group.name] ?? {}) })) {
+    for (const [stage, limits] of Object.entries({ ...thresholds, ...thresholds.actions?.[group.name] })) {
       if (stage === 'actions') continue;
       if (!segments[stage]) throw new Error(`UNKNOWN_LATENCY_STAGE:${stage}`);
       for (const [metric, limit] of Object.entries(limits)) {
@@ -96,6 +98,7 @@ export function latencyTrend(current, previous, { ratio = 1.2, absoluteMs = 20 }
     warnings, newlyMeasured, notComparable };
 }
 
+/** @param {any} protocol @param {any} latency @param {any} trend */
 export function plainSummary(protocol, latency, trend = null) {
   const lines = ['# 玩家操作測試一頁摘要', '', `測試層：${latency?.mode === 'live' ? '正式環境唯讀' : '源碼 client ＋ mock 伺服器'}`,
     `動作涵蓋：${protocol?.coverage?.covered ?? 0}／${protocol?.coverage?.total ?? 0}；未涵蓋 ${protocol?.coverage?.uncovered?.length ?? 0}。`,

@@ -32,6 +32,9 @@ function validateBrowserScenario(scenario) {
 
 // Experience only: protocol/world correctness was already checked by A/B.
 // Reuses the existing hidden Chrome/CDP transport, never launches rAthena.
+/** @param {{protocol: any, latency: any, lease: any, scenario?: any, origin?: string, execute?: boolean,
+ * chrome?: string, output?: string, cookie?: string|null, now?: () => number, sampleMs?: number,
+ * launch?: (executable?: string, onEvent?: Function) => Promise<any>, beforeOperation?: Function|null}} options */
 export async function runBrowserLast({ protocol, latency, lease, scenario, origin,
   execute = false, chrome, output, cookie = null, now = Date.now, sampleMs = 5000,
   launch = launchChrome, beforeOperation = null } = {}) {
