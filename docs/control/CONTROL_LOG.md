@@ -1,3 +1,42 @@
+## 2026-10-13 17:41:03 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179c / gb-r179c
+
+gb-179c DONE 2026-10-13T17:40:14+08:00
+model=opus-5.5 effort=medium via Claude Code CLI
+card=G8L-179 branch=feat/G8L-179-deploy-tool commit=91bc56b7 (parent 0eeaf22a) push=OK normal (0eeaf22a..91bc56b7), no force/rebase/merge
+
+CHANGES
+- new ops/ro-stack/krm-cli-output.mjs: default one-line JSON summary {result, counts, failure_count, first_failure{where,error_code,cause,hint}, log}; full JSON written to KRM_OUTPUT_DIR or tmpdir; --verbose / --full / KRM_VERBOSE=1 restores full stdout.
+- applied to: krm-release-executor CLI entry, krm-rehearsal.mjs, krm-preflight-report.mjs and v2-preflight collect-all (via executor; summary reads collect_all.failures), krm-timing exit summary (default: KRM_TIMING_FILE + one KRM_TIMING line; verbose: old KRM_TIMING_SUMMARY + table).
+- output guard: any path with a ghost-island-production segment, or inside a cwd that is a production root (by name or by .local/ro-stack/production-deployment-state.json), falls back to tmpdir; timingDirectory uses the same guard. If the write fails, stdout carries the full report (no lost data).
+- exit codes unchanged.
+- machine consumers kept on full JSON: executor payload-gate/native-gate always full (krm-dashboard-phase.ps1 and native-runtime-adapter.ps1 parse it; the ps1 is token-pinned, so it was not edited); krm-session-runner.mjs appends --full so stdout.log evidence is unchanged.
+- tests: new test-krm-cli-output.mjs (summary format, production guard incl. executor CLI run from a production-shaped cwd, gate full-JSON protocol, preflight short vs --verbose, timing line); timing-persistence and seal-once-v2-timing tests set KRM_VERBOSE=1. Linux-safe paths only (os.tmpdir, path.join).
+
+TESTS
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 416, pass 415, fail 0, skipped 1 (Windows-only skip already in the suite)
+- node --test ops/ro-stack/tests/test-seal-once-v2-timing.mjs: pass 3
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=827 violations=0
+- node ops/ro-stack/krm-rehearsal.mjs (exit 0), short output:
+{"result":"PASS","counts":{"pass":19},"failure_count":0,"first_failure":null,"log":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\krm-rehearsal-output\\KRM_REHEARSAL-2026-10-13T09-39-29.369Z-30388-45ffb01f-49f6-47c8-b597-5596611a8867.json"}
+KRM_TIMING_FILE C:\Users\ADMINI~1\AppData\Local\Temp\krm-rehearsal-timings\KRM_TIMING_SUMMARY-2026-10-13T09-39-29.374Z-30388-1291a8fb-d6c4-43aa-aaa5-fc8bf9bf73dd.json
+KRM_TIMING total_ms=8540.6 unmeasured_ms=168.2 steps=74 slowest=rehearsal.finalize:2534.7
+  (--verbose: 284 lines; full log file holds krm-rehearsal-v2, 19 stages, 6 not_covered)
+
+PR #42 BODY: NOT UPDATED. gh CLI is not installed in this environment; no other auth was used. Proposed section text for the PR body:
+  ## Output
+  Default: one-line JSON summary (result, counts, failure_count, first_failure with cause/hint, log path); full JSON in KRM_OUTPUT_DIR or tmpdir. --verbose / --full / KRM_VERBOSE=1 prints the full report. Timing: KRM_TIMING_FILE + one KRM_TIMING line (verbose: full summary + table). Output never goes under a production root or production cwd (falls back to tmpdir). payload-gate/native-gate always print full JSON (PowerShell protocol); session runner passes --full. Exit codes unchanged.
+
+FINDINGS
+- RETURN_TO_USER: krm-dashboard-phase.ps1:288 (abort payload gate) reads node stdout with 2>&1, so the timing stderr lines are mixed into the JSON before ConvertFrom-Json. This behavior predates this change and is unchanged here (gate actions keep verbose timing as before). Fixing it needs an edit to the token-pinned ps1, so it is out of scope.
+
+NO production reads/writes, no config.toml, no game data, no processes killed, no credentials read.
+Not pushed: none. Untracked .githooks/* and scripts/__pycache__/ existed before and are left alone.
+Active branch count across the project: not checked.
+
+---
+
+START gb-r179c card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:41:03+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review-rc head=91bc56b7 mode=fresh independent full read-only review of PR #42
+
 ## 2026-10-13 17:34:29 +08:00 | NOTE + START | G8L-179
 
 NOTE: feat/G8L-179-ci (27ddbe05) was merged with a normal merge into feat/G8L-179-deploy-tool as 0eeaf22a and pushed. ci.yml triggers are already pull_request + push main only. The remote branch feat/G8L-179-ci was deleted after confirming it is an ancestor of 0eeaf22a. The local worktree g8l179-ci was left in place because it has untracked files; it was not force-removed.
