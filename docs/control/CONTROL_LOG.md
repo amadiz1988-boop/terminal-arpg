@@ -1,3 +1,20 @@
+﻿## 2026-10-13 23:38:11 +08:00 G8L-184 BLOCKED 接續交付與編碼更正
+Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依實際 launch.ps1。
+本筆於當下新增。先前ASCII版BLOCKED=c1f3e72a3610831c4fa4f8b0cc8fdd8b417d90ae及START=93b4a1e4259ddfb12f8a521c311f5a07b8786a7b保留原bytes；繁中START更正=cc1c277aa30defb50fb0453aaafb3d497895db5e已推送SUCCESS。沒有重複產品操作。
+分支：test/G8L-184-test-tooling-v1；產品SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447，推送SUCCESS、遠端一致；本輪五筆新增產品提交已推送。
+C：CLI已接隔離／逐筆log／finalize檢查。CR1=2000168/150109(group99)、CR2=2000169/150110(group0)，名稱前綴jobtest_t184_，is_test=1。建立、閒置重用、租約歸還、HP60設定及baseline還原讀回PASS；後續同ID重用及乾淨reset均0寫入。
+Production：本輪16筆SQL，每筆先推送CONTROL_LOG成功，再重新查finalize/lease；Node寫入前繁中日誌未受ASCII問題影響。GM、廣播、PA attach、部署、重啟及第二runtime均0。現場健康，login/char/map各1，OpenKore0。
+A：27個source/mock情境、540樣本PASS；18/484入口涵蓋，466未涵蓋。新增聊天接收、真raw fetch、世界地圖、角色控制、補給submit與去回程投影；未宣告真供應PASS。
+B：source/mock p95 0.5257至1.2206ms，0超標；stateUpdate與command/readback分段，舊邊界不可比較；獨立trend及異常優先摘要。
+D：HEADLESS_PROTOCOL_INCOMPLETE／exit2／NOT_RUN；正式玩家延遲、首頁、反應、long task／掉幀NOT_MEASURED。
+測試：npm兩次170 PASS、13 files、AGENTS400行／結構PASS；targeted lint及active entrypoint PASS。npm before平均9.9021秒，after9.4178秒，-4.89%；另兩個原指令各兩次PASS。
+阻擋：466入口、新Native身份／test auth、GM技能／免疫／mail事件、G8L-182真供應、Browser/live latency；canonical checker缺失及既有10條registry路徑FAIL。新增两條工具PASS且未再改registry；報告欄位與digest檢查PASS，整體仍因registry FAIL。
+文件：PR_BODY.md含Refs G8L-184；FINAL.md、BLOCKERS.md、REVIEW.md、SUMMARY.md及16份PRODWRITE原文均在gb-184-run；PROGRESS於當下另加編碼更正。
+下一步／待決策：PC／Native owner接續動態身份、完整情境與正式驗收。C寫入授權已使用，沒有使用者重授需求。AGENTS.md 與 G8L-183 可能衝突，合併前需先回報；17禁改路徑交集0。
+未推送：產品0；四個原有untracked hooks及Git外run證據保留；全專案進行中分支數未確認。Linear原文由中控貼，worker未貼、同步未確認。
+READY / DONE = NO；保留BLOCKED／WIP，不開PR、不合併main。
+
+
 ﻿## 2026-10-13 23:37:05 +08:00 G8L-184 START ENCODING CORRECTION
 Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依 launch.ps1 實際命令列。
 本筆為當下編碼更正，原 control-log 條目保持原 bytes，沒有補造過去事件。
