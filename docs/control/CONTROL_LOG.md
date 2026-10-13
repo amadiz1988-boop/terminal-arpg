@@ -1,3 +1,40 @@
+## 2026-10-13 20:03:52 +08:00 | ACTION DONE + CLAUDE DONE sync | #41 closed / gb-rr2c
+
+ACTION DONE (decision g): posted the superseded comment on PR #41 (issuecomment-6145107765) and closed #41 without merging at 20:03:28 +08:00. Deleted origin/wip/G8L-169-d1b (8eb5b16e) at 20:03 +08:00.
+
+RUN gb-rr2c  INDEPENDENT REVIEW  ghost-island-rathena PR #2 (F5 request_load deferred-load bounded retry)
+Reviewer: Claude Code, Opus 5.5 medium. Time: 2026-10-13 (Taipei, UTC+8). No edits, no pushes, no GitHub posts, no worktree used, no production access.
+
+VERDICT: CLEAN (no blocking findings; 2 non-blocking follow-ups)
+
+PR STATE (FACT, from git ls-remote / fetch of origin):
+- PR #2: MERGED. head = de32cb4f8680cebd8995adae19993e8b2746b88f (commits 2fd634a, de32cb4), base merge-base 4e35fb7.
+  merge commit = 953340a867b90d0f19de301ba146a70225e059b3 (2026-10-13 11:36:43 +0800), parents 3a54e9f + de32cb4.
+- PR #3: MERGED first. head = c6c60f2d0cba4907d5887629da98b4cfc1c6165b, merge = 3a54e9f462172dae255e9681d100e2012d1a8c13 (11:36:30 +0800).
+- origin/main = 953340a. The routine report is correct.
+- PR #2 net diff vs 3a54e9f: src/map/persistent_agent.cpp (+89/-3), tools/pa-command-contract/test-request-load-policy-read.py (new, 159). No game content touched.
+
+REVIEW (line numbers are in persistent_agent.cpp at 953340a):
+- Correctness: READ_ERROR branch (8079-8090) erases the runtime it just inserted before sd allocation, writes nothing, and only schedules a retry when claim_command_id is empty. MISSING / denied / CHARACTER_NOT_FOUND / account_id==0 still quarantine. Claim path: caller rejects with OWNERSHIP_CONFLICT, unchanged. OK.
+- Retry bounds: defer_load (8042) stores attempt+1, delay 5000<<attempt -> 5s/10s/20s, stops at attempt>=3 with LOAD_DEFERRED_EXHAUSTED (8044). Total = 1 initial + 3 retries, ~35s. State READ_ERROR and char-server outage in the tick also consume an attempt, so every path is bounded. One pending entry per cid (emplace guard 8049). OK.
+- Timer / thread safety: rAthena single-threaded main loop; tick validates map entry and tid (8164), erases before re-entering request_load so re-deferral can insert; enabled/pa_lifecycle_stopped checked; timer registered in add_timer_func_list; prepare_shutdown deletes all pending timers via the INVALID_TIMER-guarded lambda and clears the map. t_tick is 64-bit, no shift overflow. OK.
+- Save consistency with R5 (G138 V2 char/map mismatch, PR #3): the deferred path performs no state write and creates no session, so no save happens while deferred. A successful retry goes through the same chrif_authreq_server_owned path as the first load, which runs after chrif_connectack, where PR #3 sends the V2 hello packet before any save. No conflict with R5. OK.
+- Tests: ran on an extracted copy of 953340a outside the repo: "PASS 23 request_load rollout admission scenarios"; --expect-legacy against 4e35fb7 PASS (reproduces old quarantine). Results in %TEMP%\gb-rr2c-out*.
+
+FINDINGS (non-blocking):
+F1 [FIX_MINIMAL, follow-up] persistent_agent.cpp:8194 (with 8178-8191, 8103, 8112)
+  The tick re-reads the row into `current` but only compares revision, then retries with the stale snapshot `pending.record`.
+  Ownership guards then evaluate stale fields (character_online, clean_shutdown_reclaimable, runtime_state).
+  Scenario: a player logs in during the ~35s window and the PA revision does not change (UNKNOWN whether login bumps revision).
+  The stale character_online=false skips the non-mutating CHALLENGER_REJECTED branch (8103), and map_id2sd hits quarantine(stored,"DUPLICATE_OWNERSHIP") (8112), which writes QUARANTINED.
+  This is not a regression: before the PR the same READ_ERROR quarantined immediately. Minimal fix: call request_load(current, std::string(), pending.attempt) after the revision match.
+F2 [NO_FIX, test gap] test-request-load-policy-read.py:32
+  The harness cuts request_load before "A live incumbent owns this slot", so retry behaviour against the ownership/duplicate-session guards (F1) is not covered. Acceptable for this PR's scope; add coverage with F1 if fixed.
+F3 [NO_FIX, info] persistent_agent.cpp:8044 / 8332-8336
+  On exhaustion the character stays unloaded until the next readmission (restart), signalled only by a ShowError log line. For quarantine idle recovery the command stays ACCEPTED. This matches the stated design ("耗盡後記錄且不隔離不寫入"). Operator visibility is log-only.
+
+PLAYER IMPACT: positive. A transient policy-DB read error at startup no longer quarantines agents. The worst case is a delay of up to ~35s, or an unloaded agent until restart, with no data mutation.
+
 ## 2026-10-13 20:03:11 +08:00 | CLAUDE DONE sync + ACTION | #41 gb-g41
 
 gb-g41 DONE  2026-10-13T20:02+08:00 (Asia/Taipei)
