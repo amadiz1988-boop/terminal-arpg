@@ -1,3 +1,17 @@
+## 2026-10-13T23:03:37.1137762+08:00 G8L-171 START registry 修正與既定部署鏈
+
+Linear = G8L-171；後續效能整合對應 G8L-183。
+執行 = model=gpt-6.1-sol effort=ultra Fast=OFF；依本次 session turn_context 與 launch.ps1 核對。
+工作 = 依 gb-gacha3-run/PROMPT.md 修正 10 個失效 registry 路徑；經獨立 Sol review CLEAN、CI green 與同步 MERGE START 後合併；新 main source-only candidate 與完整 rehearsal；已授 KRM 正式部署；之後整合 PR51 為 G8L-183 新待審 PR；最後僅清理指定已合併分支與本工作線 worktree。
+分支 = fix/G8L-171-debug-registry-paths；目前 HEAD/main SHA=c4489058fb754c9159b0d80e0b70b06bc7ac769c；工作提交尚未執行；產品推送尚未執行。
+進行中分支數 = 5；已 fetch --prune origin 並以未合併 origin G8L 編號任務分支盤點：codex/g8l-91-refine-tooling、docs/G8L-163-rathena-60-commit-review、fix/G8L-169-executor-continuation、perf/G8L-183-deploy-90pct、test/G8L-184-test-tooling-v1。新任務分支推送會達 6，現受 PROMPT.md max5 限制；先完成本機可審修正與檢查，產品推送需可用名額或使用者明文例外。
+範圍卡 = 正確等級；STEP1 僅 docs/debugging/debug-tool-registry.json，約10筆修正；STEP4 以 PR51 既有差異為界。遊戲內容、抽卡與兌換解鎖、gb-184 檔案、第二套 runtime 維持既定邊界。
+部署 = 尚未執行；Production/DB/runtime 寫入=0；main 尚未 FREEZE。
+測試 = registry 本機驗證尚未執行；前次 source-only candidate/rehearsal 僅作歷史證據，本批新 main 需重建與重驗。
+下一步 = 核對十筆工具歷史與 repo-relative 路徑，修正並執行原 mandatory checker；核對分支容量後接既定 PR 流程。
+待決策 = 分支名額上限與新 registry/替代效能 PR 的衝突。部署授權已在任務檔，無須重問。
+CONTROL_LOG 本筆 SHA/推送 = 本筆寫入時尚未執行；提交、推送與 Linear 原文核對結果由本次對話另報。
+
 ## 2026-10-13 23:01:37 +08:00 G8L-184 START ??
 Linear?G8L-184????? 2026-10-13 21:43????? 2026-10-13 23:01:37 +08:00?
 model=gpt-6.1-sol effort=ultra service_tier=default?? launch.ps1 ??????
