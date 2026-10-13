@@ -1,3 +1,269 @@
+## 2026-10-13 20:53:05 +08:00 | CLAUDE DONE x3 + PR #50 + START x3 | G8L-171
+
+gb-r46 獨立審查：terminal-arpg PR #46（fix/G8L-171-web-release-import-closure）
+Linear：G8L-171　審查者：Claude Opus 5.5（effort=medium，依派工指定；實際 effort 參數未由本 session 證實）
+Head a6a143bd98ab479989f48e2bab6563b0699297a6　Base main d8bc0159af237bf1e0386dbeb6089406c7d59e9a　Web candidate 6b18929200250339f9e32c60787006377b5fc0cb
+開始 2026-10-13 20:45（台北）　結束 2026-10-13 20:51（台北）
+
+VERDICT = BLOCKING
+
+====================================================================
+A. 結論摘要
+====================================================================
+1. import 閉包演算法正確：在 6b189292 真實樹上與 V8 vm.SourceTextModule.dependencySpecifiers 逐檔比對，162 個模組、0 個漏抓。缺檔、被排除、超出邊界的 import 都會 fail closed 並列出路徑。
+2. BLOCKING：路徑型驗證器 WEB_ONLY_BOUNDARY 變寬，從 dashboard 路徑擴大到 ops/ro-stack/** 下所有 .mjs/.js/.json（含 krm-* executor 模組、tests/、policy 檔本身）。這是放寬檢查，違反「不放寬任何檢查」的要求。
+3. RETURN_TO_USER（產品互動）：排除 /poc/ 後，已核准的轉蛋入口點下去是 JSON 404。live.html/app.js/styles.css 這三個檔案不會進入 Web 發布內容。
+4. 測試：PR 新增的 3 個測試通過；其他 krm 測試有 2 個在 base 上本來就失敗，本 PR 再新增一條 NOT_TOOLING 拒絕原因（說明見 F4）。
+
+====================================================================
+B. Findings（file:line 以 a6a143bd 為準）
+====================================================================
+F1 [BLOCKING｜FIX_MINIMAL] WEB_ONLY_BOUNDARY 被放寬
+  - ops/ro-stack/web-runtime-source-policy.mjs:28 IMPORT_PATTERN=/^ops\/ro-stack\/.+\.(mjs|js|json)$/
+  - ops/ro-stack/web-runtime-source-policy.mjs:46-50 webRuntimeReleaseClass
+  - ops/ro-stack/krm-release-data.mjs:93 validateReleaseData 改用 webRuntimeReleaseClass
+  實測 webRuntimeReleaseClass 回傳 DASHBOARD_WEB_IMPORT 的路徑：
+    ops/ro-stack/krm-web-only-executor.mjs、ops/ro-stack/web-runtime-source-policy.mjs、
+    ops/ro-stack/local-ingest-policy.mjs、ops/ro-stack/deploy-native-candidate.mjs、ops/ro-stack/tests/test-x.mjs
+  影響：executor 端只執行 validateReleaseData（krm-web-only-executor.mjs:273、:295；krm-executor-contract.mjs:187、:1290）。
+  能以原始碼重新推導出精確閉包的只有 assertWebPublicationBytes（krm-web-authority-publication.mjs:30）的發布 CLI，
+  .github 與 executor 都沒有呼叫它。所以一份手寫或偽造的 WEB_ONLY release，只要 sealed digest 吻合，現在就能 ADD/REPLACE
+  executor 模組、部署工具或測試檔而通過 WEB_ONLY_BOUNDARY；改版前會被拒絕。
+  PR 自己的偽造列測試（test-krm-web-only-inputs.mjs:138-148）只驗了 /poc/ 路徑，沒有驗非閉包的 ops/ro-stack 模組。
+  最小修正（擇一）：
+    (a) IMPORT 類別排除 executor／工具路徑：krm-[a-z0-9-]+\.mjs、tests/、server-manager/、web-runtime-source-policy.mjs、
+        local-ingest-policy.mjs，以及 fixedExecutorIdentity（krm-release-data.mjs:206-219）涵蓋的檔案；
+    (b) 較嚴謹的做法：release data 記錄 import 閉包清單（或其 hash），驗證器逐列比對，路徑規則只作為上限。
+  另補一則測試：偽造 ops/ro-stack/krm-*.mjs 的 ADD 必須回報 WEB_ONLY_BOUNDARY。
+
+F2 [RETURN_TO_USER] 排除 /poc/ 後已核准的轉蛋入口失效
+  6b189292 實際程式路徑：
+    ops/ro-stack/dashboard/index.html:574 轉蛋按鈕；:1466 載入 /gacha-shell.mjs  → 符合 dashboard pattern，會發布
+    ops/ro-stack/dashboard/gacha-shell.mjs:10 GET /api/gacha；:12 onHub=true → location.assign('/poc/gacha-v1/live.html')
+    ops/ro-stack/dashboard.mjs:28 import gacha-media.mjs；:11611 /api/gacha；:11615 /api/gacha/assets/*
+    ops/ro-stack/gacha-media.mjs → 本 PR 前不在發布內容；本 PR 經 import 閉包納入（這是 PR 的修正點）
+    ops/ro-stack/dashboard.mjs:10627-10650 serveFile 從 dashboard/ 提供靜態檔；檔案不存在時 :11214-11215 回 JSON 404 {"error":"not_found"}
+    ops/ro-stack/dashboard/poc/gacha-v1/live.html:7 styles.css、:29 app.js（只有相對路徑）
+    ops/ro-stack/dashboard/poc/gacha-v1/app.js:10 LIVE 模式讀 /api/gacha/assets/gods/、/exchange/；:284 pools.json、gods manifest、
+      exchange manifest、/api/gacha 四個請求全成功才渲染，任何一個失敗就顯示「轉蛋暫時無法開啟，請稍後再試。」
+  live 入口需要的完整檔案：
+    公開 Git（Web 發布）：dashboard.mjs、dashboard/index.html、dashboard/gacha-shell.mjs、gacha-media.mjs、
+      dashboard/poc/gacha-v1/live.html、app.js、styles.css
+    執行期讀檔（不是 import，閉包看不到）：docs/project-control/world-tree-gacha-v1-private-assets.json（gacha-media.mjs:9）
+    私有資產：ops/ro-stack/gacha-private-assets/**（2145 檔，gacha-media.mjs:10-11），不在 Git，也不在
+      production-release-authority.json（grep 無 gacha）
+    公開 runtime：/ro/client/items/*.png、/ro/client/bgm/g121-*.mp3（public 根目錄，不屬於本 Web 發布）
+  判定：
+    FACT：本 PR 讓 live.html/app.js/styles.css 不進入發布內容（webRuntimeSourceClass 對 /poc/ 回 null，閉包種子不含）。
+    FACT：Production 缺這三個檔案時，按鈕導向的頁面是 JSON 404。
+    【資料不足，無法確認】Production 的 HP60 predecessor inventory 是否已經含 poc/gacha-v1 檔案。live.html 有在 HP60 tooling pin
+      81eb82f7 的歷史內，但 Web 實際部署內容我無權讀取。
+    FACT：即使三個 poc 檔案都發布，私有資產與資產紀錄 JSON 沒有部署時，頁面也只會顯示「轉蛋暫時無法開啟」
+      （/api/gacha/assets/* 回 503 GACHA_PRIVATE_ASSETS_NOT_ADMITTED）。所以要讓「鎖住抽卡與兌換、但看得到轉蛋」完整成立，
+      除了 poc 檔，還需要另行准入私有資產（本審查不建立也不發布資產）。
+  最小技術選項（不替使用者決定產品範圍）：
+    選項 1（候選 SHA 不變，diff 最小）：在 web-runtime-source-policy.mjs 的 excluded() 前加上精確三路徑白名單：
+      ops/ro-stack/dashboard/poc/gacha-v1/{live.html,app.js,styles.css}。preview-server.mjs、index.html、check.html 維持排除。
+      6b189292 仍可作為 Web candidate。另加測試：白名單外的 poc 檔仍被排除；三個白名單檔案會發布。
+    選項 2（結構較乾淨，候選 SHA 會變）：把三個檔案移出 /poc/（例如 dashboard/gacha/live.html、app.js、styles.css），
+      修改 gacha-shell.mjs:12 的導向、scripts/test-gacha-web.mjs:27,37 與 world-tree-gacha-v1-report.md:37,40。
+      app.js:5 的 LIVE 判斷 /\/live\.html$/ 不受影響。「POC 一律不發布」的規則維持不變，但需要新的 Web SHA 並重新審查。
+    兩個選項都需要另行處理私有資產准入，資產紀錄 JSON 也要隨 runtime 部署，否則頁面只會顯示無法開啟。
+
+F3 [FIX_MINIMAL｜非阻擋] DELETE 迴圈仍用路徑類別，與閉包不對稱
+  - ops/ro-stack/krm-web-only-inputs.mjs:173、ops/ro-stack/krm-web-authority-publication.mjs:41 只對 webRuntimeSourceClass 的路徑產生 DELETE。
+  後果一：import 類別模組一旦發布，日後就算從 Git 刪除或不再被 import，也不會產生 DELETE，Production 會留下舊版檔案，inventory 也不會收斂。
+  後果二：predecessor 若已有 /poc/ 的 GIT_SOURCE 列，改版後這些列不更新也不刪除，舊位元組會一直留著。
+    【資料不足，無法確認】predecessor 實際是否含 poc 列。
+  建議：DELETE 判斷改用 webRuntimeReleaseClass，搭配「不在本次閉包內」；或在範圍卡中明確寫「本 PR 不處理退役」。
+
+F4 [NO_FIX，資訊] executor 政策檔變更會讓 HP60 tooling continuation 被拒
+  - web-runtime-source-policy.mjs 不在 TOOLING_PATHS_V1（krm-tooling-continuation.mjs:12-16），但在 fixedExecutorIdentity 的
+    import 圖中（krm-release-data.mjs:206+ 經 krm-release-data.mjs:6）。合併後 pin..HEAD 會多一條 NOT_TOOLING 拒絕，
+    executor fingerprint 也會改變，需要新的 executor/tooling pin。
+  - WEB_RUNTIME_POLICY_VERSION（web-runtime-source-policy.mjs:4）的語意已改變，但仍是 v1。目前 repo 內沒有其他地方引用這個常數，
+    實際影響為【資料不足，無法確認】。建議升為 v2，方便日後辨識。
+
+F5 [NO_FIX，資訊] 閉包只追 import，執行期讀檔不在範圍內
+  6b189292 閉包中用 new URL(..., import.meta.url) 讀的檔案：
+    dashboard.mjs → docs/project-control/canonical-test-fixtures.json（UNSHIPPED）
+    gacha-media.mjs → docs/project-control/world-tree-gacha-v1-private-assets.json（UNSHIPPED）
+    gacha-media.mjs → ./gacha-private-assets/、ro-asset-resolver.mjs → docs/ro-asset-index/（不在 Git，屬私有或另由發布處理）
+  這些在本 PR 之前就存在，PR 沒有讓它們變差，但「fail closed」的保證只涵蓋 import。
+
+F6 [NO_FIX，低] excluded() 區分大小寫（web-runtime-source-policy.mjs:33）
+  dashboard/Poc/x.js 會判為 DASHBOARD_WEB_SOURCE。Windows 檔案系統不分大小寫，serveFile 可經 /poc/ 提供這個檔案。
+  目前 Git 樹只有小寫 poc，沒有實際觸發。
+
+閉包規模（FACT，6b189292）：路徑類別 132 檔，閉包 210 檔，新增 78 個 import-only 模組（persistent-agent/* 29、quest-runtime/* 19、
+  web-experience/* 6、auth/oauth、ops-control-plane.mjs、isolated-runtime.mjs、admin-agent-control.mjs、test-fixture-command.mjs、
+  cr-supply-config-test.mjs、gacha-media.mjs 等）。閉包中 poc 為 0（樹中有 24 個 poc 檔）。
+  這些都是 dashboard 行程實際載入的相依模組，舊的 dashboard manifest 部署（tests/test-dashboard-manifest-deploy.ps1:62-68）也採用同樣的
+  import 相依模型。代價是 WEB_ONLY 發布從此會修改 persistent-agent／quest-runtime 的共用 JS。
+  INFERENCE：如果另有獨立行程也載入這些模組，會受 Web 發布影響。本次沒有逐一盤點，標為【資料不足，無法確認】。
+
+====================================================================
+C. 測試（在暫存 detached worktree 執行，已移除）
+====================================================================
+@a6a143bd：
+  test-krm-web-only-inputs.mjs 15/15 pass（含新增 3 則）
+  test-krm-web-main-publication.mjs 36/36 pass
+  test-krm-web-candidate-stage.mjs 8/8 pass
+  其他 test-krm-*.mjs 全數 pass，只有以下兩則失敗：
+    test-krm-rehearsal.mjs 11 pass / 1 fail（REHEARSAL_REAL_DIFF_NOT_TOOLING）
+    test-krm-tooling-continuation.mjs 23 pass / 1 fail（HP60 pin..HEAD NOT_TOOLING）
+    PR 上的拒絕清單：.gitignore、ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json、ops/ro-stack/web-runtime-source-policy.mjs
+@d8bc0159（base 對照）：
+  上述兩則同樣失敗，拒絕清單只有 .gitignore、plans/G8L-169…json。也就是 base 本來就失敗，本 PR 新增 web-runtime-source-policy.mjs 一項（見 F4）。
+額外驗證（暫存腳本，已刪除）：
+  - V8 SourceTextModule 對照：162 模組，漏抓 0。
+  - new URL 執行期讀檔掃描：結果見 F5；非字面值的 dynamic import：0。
+  - webRuntimeReleaseClass 探測：結果見 F1、F6。
+測試品質：新增測試涵蓋 ADD 閉包、MISSING/EXCLUDED/OUTSIDE_BOUNDARY 三種失敗、註解中的 import、poc 排除、偽造 poc 列被拒。
+  缺口：偽造非閉包 ops/ro-stack 模組（F1）、import 類別模組的 DELETE 與退役（F3）、多行或 export * 語法、在真實 6b189292 樹上的閉包回歸。
+
+====================================================================
+D. 操作紀錄
+====================================================================
+- git fetch origin；git fetch origin pull/46/head（唯讀）。
+- 暫存 worktree：C:\Users\Administrator\AppData\Local\Temp\gb-r46-wt（detached a6a143bd，中途切到 d8bc0159 做對照後切回），
+  已 git worktree remove --force 並 prune；暫存腳本目錄已刪除。共用樹沒有任何修改。
+- 沒有 push、GitHub 留言、合併、Production 存取或 GitHub REST API 呼叫；沒有建立或發布轉蛋資產；沒有結束任何行程。
+
+gb-r48 independent review: terminal-arpg PR #48
+Card: G8L-171   Reviewer: Claude Opus 5.5 (model=claude-opus-5-5, effort=medium per dispatch)
+Head: bcc89df563f3e0ba9ca632b8559ff2d95709d21d (origin/web/G8L-171-6b189292-bullet-fix, verified after git fetch)
+Parents: 6b18929200250339f9e32c60787006377b5fc0cb, 74290a56ce7015c9b951f713f326bd6625ef9e22
+Base main: d8bc0159af237bf1e0386dbeb6089406c7d59e9a (6b189292 is its ancestor, 88 commits behind)
+Started 2026-10-13 20:46 Asia/Taipei (fetch/inspection began a few minutes earlier); finished 2026-10-13 20:47 Asia/Taipei
+
+VERDICT: BLOCKING
+The merge content passes every check: the conflict resolutions are correct, Bullet is equipment, all 74290a56 fixes are included, there are no other game-data changes, and the tests pass.
+The block is that the PR cannot be merged into its base: it conflicts with current main d8bc0159.
+
+FINDINGS
+F1 [BLOCKING, RETURN_TO_USER or FIX_MINIMAL] The PR conflicts with base main d8bc0159.
+  Evidence: `git merge-tree --write-tree d8bc0159 bcc89df5` reports CONFLICT (content) in
+  docs/debugging/debug-tool-registry.json, with 2 hunks:
+   - tools[0]: main adds "g8l171-web-main-player-prereqs" (main file :20) and the PR adds "g106-ammo-entry-source" (bcc file :20) in the same position.
+   - gaps: main adds "GAP-G8L166-HP60-PRODUCER" (main file :899) and the PR adds "GAP-G106-AMMO-ENTRY-SOURCE" (bcc file :847) in the same position.
+  All other files merge automatically. The minimal fix is a semantic union that keeps both tool entries and both gap entries.
+  Whether this branch is meant to be merged into main, or is only a 6b189292-pinned deploy candidate, is for the user or PC to decide.
+F2 [INFO, NO_FIX] docs/debugging/debug-tool-registry.json:21 (bcc). The merge changed the path of g106-ammo-entry-source from the absolute
+  74290a56 worktree path (C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/...) to the repo-relative
+  scripts/test-hunt-live-weight-projection.mjs. This is a correct fix and is the only difference from the 74290a56 entry.
+F3 [INFO, NO_FIX] scripts/test-item-localization.mjs fails with ENOENT on .local/ro-stack/openkore/tables/twRO/items.txt.
+  That is a local data file that is not tracked in Git, missing from the clean temp worktree. The file is unchanged in this PR (6b189292..bcc89df5), so the failure is environmental and not a PR regression.
+
+CHECKS
+1. Conflict resolutions in the merge of 6b189292 and 74290a56 (reproduced with merge-tree; 4 conflicts):
+   - ops/ro-stack/cr-supply-config-test.mjs and scripts/test-cr-supply-config-test.mjs: identical to 6b189292, which is a superset of 74290a56.
+     It adds the W2-2 RO_TEST_FIXTURE_COMMANDS_ENABLED 503 gate and its tests. OK.
+   - docs/project-control/cr-supply-config-test-entry.md:16: keeps the 6b W2-2 text and updates the sentence that said the Bullet change was skipped,
+     so it now says the change was restored to equipment. OK.
+   - docs/debugging/debug-tool-registry.json: semantic union. tools=44 and gaps=24 with no duplicate ids. Every 74290a56 entry is present,
+     every 6b entry is kept, and nothing new appears that is in neither parent. Only F2 differs. OK.
+2. Bullet: ops/ro-stack/dashboard.mjs:7482 (bcc) is `13200: { aegisName: 'Bullet', name: '子彈', category: 'equipment' }`. OK.
+3. All 74290a56 fixes are included (0018c997..74290a56: 2e5c2c51, b634297d, e25e1b70, 4272b630, 74290a56; 17 files):
+   - 12 files are byte-identical to the 74290a56 version (blob compare).
+   - dashboard.mjs has all 74290a56-line changes: the import :30, adminTestFixtureTransportContext :10931,
+     handleCrSupplyConfigTest :10932 and :11311, and Bullet :7482. Its extra lines are gacha routes from 6b189292.
+   - The other 4 files: see check 1.
+   OK.
+4. No other game-data changes: the PR diff 6b189292..bcc89df5 touches only 5 files (registry, ammo finding md, cr entry md,
+   dashboard.mjs with a single line (13200), and test-hunt-live-weight-projection.mjs). No items.json, manifest, SQL, NPC or catalog changes.
+   (The two-dot diff against main d8bc0159 is 194 files only because the branch is based on old 6b189292; the three-dot PR diff is these 5 files.)
+
+TESTS (one temporary detached worktree %TEMP%\gb-r48-wt at bcc89df5, removed and pruned afterward; no node_modules, so vitest was not run.
+ Run with GACHA_PRIVATE_ASSET_ROOT=C:\Users\Administrator\gacha-stage\g8l171-20261013, read-only. 2026-10-13 20:46:38-20:46:43 Asia/Taipei)
+ PASS scripts/test-gacha-web.mjs  {"result":"PASS","passed":6} (menu, shell gate, live fail-closed/playlist, entry projection, hash-verified private media, dashboard routes)
+ PASS scripts/test-hunt-live-weight-projection.mjs --ammo  checks=7, nativeExecuted=false, productionTouched=false
+ PASS scripts/test-hunt-live-weight-projection.mjs  checks=6
+ PASS scripts/test-cr-supply-config-test.mjs  checks=205
+ PASS scripts/check-structure-budget.mjs  violations=0
+ PASS scripts/test-check-structure-budget.mjs  10/10
+ PASS scripts/test-card-synthesis-web.mjs  checks=31
+ PASS scripts/test-service-entry-context.mjs  14/14
+ PASS scripts/test-kafra-resize.mjs
+ PASS scripts/test-support-session.mjs
+ PASS scripts/test-test-fixture-command.mjs
+ PASS scripts/test-active-web-entrypoint.mjs (static file assertions only)
+ FAIL scripts/test-item-localization.mjs  missing environment data, see F3
+ Control: test-gacha-web.mjs WITHOUT the env var fails with ENOENT on ops/ro-stack/gacha-private-assets/exchange/manifest.json,
+   which confirms the media check depends on the staged root.
+
+SAFETY: Read-only git commands only (fetch, show, diff, ls-tree, merge-tree, plus a temporary index file that was deleted). No push, edit, GitHub API call, post or merge.
+No production access. No gacha assets created or published. No processes killed. The temp worktree was removed and the temp worktree working tree was clean before removal.
+
+## gb-w3 G8L-171 P3 source browser runner: DELIVERED (runner works; real 6b189292 result = FAIL at a-gacha because of P2)
+TIME=2026-10-13T20:47+08:00 (Asia/Taipei)
+CARD=G8L-171  model=claude-opus-5-5 effort=medium (Claude Code CLI)
+BRANCH=feat/G8L-171-source-browser-runner (from origin/main d8bc0159; the branch was created at 0813dcd8 and fast-forwarded to d8bc0159 before the commit, because main moved by one docs-only merge, G8L-178 HANDOFF_PC10.md)
+HEAD=0505e9b9c4e1dd15fd12df871e247c257b534283  commit "G8L-171: 新增非正式環境 source Browser runner（P3）"
+PUSH=normal push OK; ls-remote refs/heads/feat/G8L-171-source-browser-runner = 0505e9b9 (20:46:44)
+PR=not opened. Title and body are in %TEMP%\gb-w3-pr-body.md.
+WORKTREE=C:/Users/Administrator/.codex/worktrees/gb-w3, created 20:34 and removed 20:47 (git worktree remove --force; the only untracked items were the hook-generated .githooks/post-* files and scripts/__pycache__ that a test run created inside it). The local branch ref is kept.
+PRODUCTION_TOUCHED=NO. No DB, no Production path, no credentials, no runtime start. Only my own node, git and headless-Chrome children ran; none are still running (cleanup browser/listener/profile_removed=true in every run).
+CONTROL_LOG / Linear: not written (control posts these).
+
+### Files
+- ops/ro-stack/krm-source-browser-runner.mjs (NEW, 205 lines)
+- ops/ro-stack/tests/test-krm-source-browser-runner.mjs (NEW, 116 lines)
+- ops/ro-stack/krm-test-player-browser.mjs (the step loop moved verbatim into the exported runCheckSteps; waitFor, click and fill are now exported; live behaviour unchanged)
+
+### Runner contract
+CLI: node ops/ro-stack/krm-source-browser-runner.mjs --repo <abs git root> --web-sha <40hex> --scenario <abs plan> --scenario-sha256 <64hex> --output <fresh empty abs dir> [--chrome <exe>]
+- Source binding:
+  - web-sha must be a full commit present in the repo. Wrong, abbreviated, ref and tree SHAs are rejected before any listener starts.
+  - The output records source, source_tree, served[{path,git_blob,sha256,bytes}] and served_sha256.
+  - After the run, every served path is re-verified against the SHA's tree (blob id and bytes hash).
+- Only DASHBOARD_WEB_SOURCE blobs are served, materialized with `git cat-file --filters` (the executor's bytes).
+- Code or markup missing from the source returns 404, so it fails visibly.
+- Runtime-asset paths (/ro/, /assets/pets/, /skill-ui-assets.json, /api/gacha/assets/):
+  - /ro/ and pet images get a fixture-only 1x1 PNG. It is not an RO asset, and every response is recorded.
+  - skill-ui-assets.json gets the same empty fixture index that earlier fixtures used.
+  - Gacha assets always return 204. No gacha asset or placeholder was invented.
+- The synthetic API covers account POST/DELETE, session, state, health, gacha entry {available:false,onHub:true}, controller/ownership and rankings. Everything else gets an empty projection.
+- Non-loopback requests are failed through CDP Fetch and recorded.
+- Checks that are not applicable in source mode go to not_applicable[] and are left out of results[]:
+  - e-manifest: LIVE_APPLIED_TRANSACTION_ONLY.
+  - c-potions: RUNTIME_ASSET_RELEASE_NOT_IN_WEB_SOURCE.
+- Output fields: schema_version krm-source-browser-results-v1, layer SOURCE_LOOPBACK_SYNTHETIC_FIXTURE, api_authority SYNTHETIC_FIXTURE, productionTouched:false, results[{name,width,height,result}] including login-protected and select-protected per viewport, screenshots[{abs path,sha256}], console[], errors[], cleanup{browser,listener,profile_removed}, runner{path,sha256}, scenario{path,sha256}.
+
+### Tests and results (Asia/Taipei)
+| item | start | end | result |
+|---|---|---|---|
+| test-krm-source-browser-runner.mjs | 20:44 | 20:44 | 5/5 PASS. Covers: fixture mode headless run; shape accepted by deriveBrowserGates for its own SHA; wrong SHA rejected (bindSource and deriveBrowserGates BROWSER_SOURCE_SHA); productionTouched:true rejected; blob/hash drift detected. |
+| all KRM tests at HEAD 0505e9b9 (node --test ops/ro-stack/tests/test-krm*.mjs) | 20:46:15 | 20:46:30 | 426 tests: 423 pass, 2 fail, 1 skip. Log: %TEMP%\gb-w3-ev\krm-tests-head.txt, sha256 247b77663b482873a3079991bbae5d38bf2990645f5493ffc85ba0945484c718 |
+| check-structure-budget | 20:46 | 20:46 | PASS (codeFiles=832, violations=0); the pre-commit staged check also PASSed |
+| real source run, 6b189292 + main plan G8L-171-web-browser-scenario.json (cf84ac07...e514) | 20:45:39 | 20:46:08 | pass=false. desktop: login-protected PASS, select-protected PASS, a-gacha FAIL. 82 blobs served, console errors 0, cleanup all true. deriveBrowserGates -> KRM_WEB_ONLY_INPUTS_BROWSER_ERRORS |
+| diagnostic only (a-gacha replaced with a #win visible check; NOT evidence) | ~20:41 | ~20:42 | 14/14 PASS at 1440 and 390: login, select, a(diag), b-refresh-restore, d-window-bounds, f-hunt, g-health |
+The 2 KRM failures are the existing P4 on main. The rejected paths are only .gitignore and ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json; no file from this branch is listed. Failing tests: "HP60-shaped rehearsal passes end-to-end on a temp root and cleans up" and "this checkout: HP60 pin..HEAD is a tooling-only continuation". The new files match TOOLING_PATHS_V1 (krm-*.mjs, tests/).
+The skipped test is the existing "retained exact HP60 build imports..." (# SKIP in its source).
+
+### Evidence (sha256)
+| file | sha256 |
+|---|---|
+| %TEMP%\gb-w3-ev\final\browser-results.json (real 6b189292 run, FAIL) | cef35b8eab7968c24d12dbda04a0b352d2aabf36b980ea092d413479ec702f56 |
+| served_sha256 inside it | 0F8AFCCFE94D4C423B796DF4918F983310EFD25D05B2CECB3E1E0E59B8C8A9F3 |
+| source_tree 6b189292^{tree} | ec20a64555ba2fe9bbb303c136deaaeb31a53f07 |
+| runner file (LF working copy at run time) | E13B8EEB9D250C3FC45B7D6B094F214652274DDC3370F819D59E671BE2113128 |
+| %TEMP%\gb-w3-dbg\diag-scenario.json (diagnostic plan) | 8e4c01b77cdc0c331bc43267a551e2a5a80f5f069cad0bfa37826986f6b50e80 |
+| %TEMP%\gb-w3-dbg\diag1\browser-results.json (diagnostic, PASS) | 469ff2995de40fa2ea17505c3306c7181a13d6d35e20496eee90a6a2532a466a |
+Screenshots for the final run: %TEMP%\gb-w3-ev\final\1440-{login,select,a-gacha,failure}.png. Earlier development runs (run1 to run4) are in %TEMP%\gb-w3-ev and are superseded.
+
+### Problems / decisions for control
+- P3 is resolved as tooling. A passing SourceBrowserResults for 6b189292 still cannot exist while P2 stands: there are no private gacha assets, so a-gacha cannot render its pull buttons. I did not invent or publish any gacha asset.
+- Decision needed: should source-mode not_applicable (e-manifest, c-potions) be accepted as the tests input? deriveBrowserGates only checks the rows that are present. The live TEST_PLAYER runner still covers both checks.
+- A storage-budget-guard preflight was not run. P5 still applies (the guard is not on main). Output is small: 4 PNGs plus JSON per run.
+- Not touched: P1, P2, P4, P5, P6, P7, P8 and P10.
+- Active branch count across the project: not inventoried (UNKNOWN). This run added 1 branch (feat/G8L-171-source-browser-runner).
+- Unpushed: none.
+
+PR #50 opened (feat/G8L-171-source-browser-runner 0505e9b9).
+START gb-f46 (fix #46 F1 boundary + merge main), gb-f48 (merge main into #48, registry union), gb-r50 (review #50, rerun with staged assets, LOCKED check). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:53:05+08:00 hidden.
+HOLD: production Web deploy waits for the user's decision on /poc/gacha-v1 (gb-r46 F2) and for confirmation that draw/exchange are locked.
+
 ## 2026-10-13 20:47:51 +08:00 | MERGE DONE #47 + PR #49 OPENED + START gb-r49 | G8L-171 / G8L-181
 
 MERGE DONE: PR #47 merged into main as 80e7caed at 20:47 +08:00.
