@@ -1,3 +1,13 @@
+## 2026-10-13 10:14:29 +08:00 (Asia/Taipei) | START | G8L-171 gb-f18
+
+- model=gpt-6.1-sol effort=ultra
+- 卡片：G8L-171，WEB_ONLY 6b189292 前置工具。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-171-web-only-prereqs
+- 起點：origin/main 92b0fe50cb8777ebe24e3bdad5d30d86e03d49ed；獨立 worktree C:/Users/Administrator/.codex/worktrees/g8l171-web-only-prereqs。分支已先普通 push。
+- 範圍：main exact tooling pin/authority、真實 digest 的 release_admissions 流程、TEST_PLAYER desktop 1440x1000 與 mobile 390x844 browser/functional 原始證據 runner。沿用 PR #24 機制，記錄 PR #29 合併依賴。
+- 驗收：加測試；npm test、全部 KRM、structure-budget；不预填 PASS。停在 PR。
+- Production 寫入 0；保留 hash/owner/lease/fence/rollback/exact-digest 檢查。
+
 ## 2026-10-13 10:14:05 +08:00 | START | G8L-169 gb-f16b hash-pinned overlay follow-up
 
 - 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；接續 f16，卡片維持 In Progress。
