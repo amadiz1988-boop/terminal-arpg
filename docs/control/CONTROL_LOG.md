@@ -1,3 +1,19 @@
+## 2026-10-13T23:54:22.5231541+08:00 | RESULT | G8L-171 PR55 READY_FOR_OPUS CI=GREEN
+
+Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF；session=01a135e4-135a-7f32-a3a0-25a2786d42f5（turn_context 已核實）。
+工作 = FIX_FORWARD PR52 Claude review blocker：完整 prepare 的繼承 Git/private 檔案來源已修復。來源缺失拒絕、hash 不符 fail-closed，Production 僅沿用權威 metadata 驗證。
+分支 = fix/G8L-171-prepare-inherited；紅燈回歸 d5ebc3c9；修復 HEAD=e467fb91627985b20a024a1ef1729f26d2c0ea9b。兩段一般推送成功，遠端 SHA 已核對。
+PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/55；open、未合併、未啟用自動合併；內文 Refs G8L-171 已讀回核對。等待專案管家安排 Claude Opus review；獨立 Sol review 為 optional，未執行。
+進行中分支數 = 4；口徑：fetch 後未合併 origin/main 的 origin G8L 任務分支，上限5。
+變更 = executor、共同 candidate sources、實際 Git/package 測試、registry 追加與來源報告共5檔。PR51 overlap=NONE；G8L-184 registry 的19行追加為 AGENTS DEBUG_TOOLING_MANDATORY_V1 必要重疊，既有 entry 保留，gb-184 worktree 未操作。
+測試 = 原 main 紅燈 1 FAIL/4 PASS；修復後 source20/20、相關50/50 PASS；完整 KRM475 PASS/0 FAIL/1 既有 SKIP，48.639秒；structure/syntax/diff/registry/report final checker PASS。容量 guard PASS、fixture 已自行清理。
+額外測試限制 = test-web-full-manifest.mjs 因本機缺少 pwsh 在啟動前失敗；未進入其測試。保留 related-tests.txt；完整 KRM 與三個相關 suite 通過。
+CI = GREEN；run38425678175 completed/success；KRM、Structure budget、offline player scenario 通過。https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38425678175
+部署 = 未執行；Production prepare/deploy/freeze、DB writes、runtime restart、merge 均未執行；live acceptance NOT_RUN。首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED，玩家 Web 執行路徑未修改。
+未推送 = 本輪產品變更無；既有未追蹤 .githooks 四檔保留；完整 suite 產生 scripts/__pycache__/local_ingest_policy.cpython-311.pyc 未提交；gb-gacha4-run 任務與證據依規則留本機。
+證據 = docs/project-control/g8l-171-prepare-inherited-source.md；gb-gacha4-run/STATUS.md、regression-red.txt、related-pass.txt、krm-full-stdout.txt、registered-tool.txt。
+下一步 = 管家安排 Claude Opus review；本輪寫 READY_FOR_OPUS 後停止，保留 main 與 Production 狀態。
+待決策 = 無遊戲內容變更。日誌自身提交、推送與 Linear 同文同步在寫入時尚未執行，完成後於對話回報。
 ## 2026-10-13 23:44:47 +08:00 G8L-184 R8 START
 
 Linear = G8L-184
