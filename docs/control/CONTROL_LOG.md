@@ -1,3 +1,20 @@
+## 2026-10-14T01:47:23.8390296+08:00 | G8L-171 READY_FOR_DELTA_REVIEW / PR56 CI GREEN
+
+Linear = G8L-171
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13654-a84c-7e43-8ea1-27f60ffa606f，實際 model／effort 已核對。
+工作 = 完成 PR56 review 6151402141 指定兩項最小修正：legacy receipt 缺 source_class 沿用 baseline class；legacy sealed admission base layer 使用 live_canonical_sha ?? product.web_sha ?? release.web_sha。source hash／authority／manifest／journal／plan／overlay gates 保留。
+分支／SHA／推送 = fix/G8L-171-overlay-chain-inherit；新提交6ffc1e3a13cf79f2e5cf5ba44a491f7c85c893b7，正常推送SUCCESS，HEAD／origin／PR56 head一致；delta=222a412b8a90ccb1bbd1540a1047fa70be126802..6ffc1e3a13cf79f2e5cf5ba44a491f7c85c893b7。
+進行中分支數 = 2；fetch後未合併origin/main且符合六類命名的origin分支：fix/G8L-171-overlay-chain-inherit、test/G8L-184-test-tooling-v1；上限5，G8L-184檔案交集0。
+測試 = 指定回歸修正前3 expected FAIL／2對照PASS；修正後相關suites63 PASS／0 FAIL；完整29個KRM test files，488 PASS／0 FAIL／1既有SKIP，46097.9245ms；structure（agentsLines400／violations0）、syntax、diff、offline matrix、capacity guard、debug registry（42 tools／26 gaps）與debug report摘要658d83e6415efd0b全部PASS。checker從既有g106-release-consumer-prep唯讀重用，指定本工作樹root驗證registry，未補裝工具或修改共享registry。
+CI = GREEN；run38441027170 https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38441027170 completed／success，所有steps success，對應exact新HEAD。
+PR留言 = https://github.com/amadiz1988-boop/terminal-arpg/pull/56#issuecomment-6151633088；Refs G8L-171、delta、兩項修正與測試結果已完整讀回相符；PR open／merged=false，保留待delta review。
+審查處置 = 1、2 FIX_MINIMAL；3～6 NO_FIX，超出指定兩項delta，原審查供中控後續判定；未自動重開完整review。
+部署／Production = prepare／deploy／freeze／writes、DB writes、restart、merge、push main均未執行；production_touched:false；Player live acceptance NOT_RUN，首頁/API p50/p95/操作反應/long task/FPS NOT_MEASURED。
+未推送 = 產品項目0、tracked dirty0；run證據不入public Git，既有.githooks與scripts/__pycache__未追蹤項目保留且未納入提交；沒有新worktree或遊戲內容變更。
+START同步 = control-log 3c951ca7ad4163e4693a645e29cae8f57db3e72a 正常推送PASS；Linear b8b961d3-7184-4b37-befa-b0218d566da2 原文讀回PASS。
+下一步／待決策 = STOP at READY_FOR_DELTA_REVIEW，交中控安排PR56指定delta review；後續合併、正式prepare與部署不在本輪範圍。
+本筆日誌／同步 = 寫入當下尚未提交，提交後正常推送control-log，再完整同文留言Linear並讀回；最終日誌SHA與同步結果寫入STATUS及當次對話，無遞迴日誌。
+
 ## 2026-10-14T01:36:31.6453482+08:00 | G8L-171 START / PR56 DELTA FIX
 
 Linear = G8L-171
