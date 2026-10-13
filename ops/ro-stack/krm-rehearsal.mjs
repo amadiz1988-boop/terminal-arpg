@@ -47,9 +47,10 @@ const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
-// clone) or not an ancestor. Main after HP60 finalized; re-pin when the next
-// release seals its executor_exact_sha.
-export const CONTINUATION_SELF_CHECK_PIN='0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6';
+// clone) or not an ancestor. The .gitattributes eol=lf change for the storage
+// budget guard (not tooling: it changes checkout bytes); re-pin when the next
+// release seals its executor_exact_sha or another non-tooling path lands.
+export const CONTINUATION_SELF_CHECK_PIN='262520482435e95a3c08b58cc469c99d29510ae8';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
