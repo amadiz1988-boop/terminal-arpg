@@ -1,3 +1,122 @@
+## 2026-10-13 14:36:09 +08:00 | MERGE START | G8L-169 PR #39 (logged merge-freeze exception, user-approved 14:11/14:12)
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/39 (head 6150278b737105e8451c4bd9aaa121f599b0c8d4, base main e45ee02f)
+- Content: the KRM zero-console-error gates ignore only Cloudflare-origin errors: static.cloudflareinsights.com, challenges.cloudflare.com, and same-origin /cdn-cgi/. The beacon CSP text is ignored only when it comes from Log.entryAdded source=security. Each ignored error is recorded in hashed evidence with reason CLOUDFLARE_ORIGIN_USER_DECISION_20261013 and re-verified downstream. All other errors are still counted and still fail. Console text is sanitized.
+- Implementation: gb-f9 (14:13:15-14:17:47) and gb-f9b fixes (14:23:35-14:26:02), both model=claude-opus-5-5 effort=medium (Claude Code; started before the 14:23 Cursor-first rule).
+- Reviews:
+  - gb-r39 model=claude-opus-5-5 effort=medium (14:20:40-14:22:50): BLOCKING (F1, F2).
+  - gb-r39b re-review, model=claude-opus-5-5-medium via Cursor CLI (finished 14:28:07): VERDICT=CLEAN.
+  - KRM: 366 tests, 365 pass, 0 fail, 1 skip. Structure budget PASS.
+- Non-blocking, not fixed: F4 page_origin is not cross-checked; F5 the lists are not checked for equality; N1 multi-cookie header redaction.
+- Merge freeze exception for this fix only; the freeze stays in place for everything else. Merge: Grok Bot (中控 executor).
+## 2026-10-13 14:36:09 +08:00 | CURSOR START/DONE sync | G8L-169 gb-r39b
+
+gb-r39b START
+model=claude-opus-5-5-medium via Cursor CLI effort=medium
+time=2026-10-13T14:26:53+08:00
+task=re-review PR #39 head 6150278b (read-only)
+
+gb-r39b DONE
+model=claude-opus-5-5-medium via Cursor CLI effort=medium
+time=2026-10-13T14:28:07+08:00
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/39 head=6150278b737105e8451c4bd9aaa121f599b0c8d4 (detached, read-only; fix diff 7e22b36d..6150278b = 4 files, +33/-2)
+VERDICT=CLEAN (F1/F2/F3 fixed with tests; no regression found. No approval claimed.)
+
+TESTS (this worktree)
+- node --test ops/ro-stack/tests/test-krm*.mjs: tests 366, pass 365, fail 0, cancelled 0, skipped 1, todo 0.
+- node scripts/check-structure-budget.mjs: STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=813 registered=24 violations=0.
+- Extra: temp sim script in %TEMP% (deleted after run, outside repo) called consoleEntryFromCdp / isCloudflareOriginConsoleError / ignoredConsoleValid.
+
+FIX VERIFICATION
+F1 FIXED: krm-player-browser-evidence.mjs:91 CSP regex is applied only when event==='Log.entryAdded' && source==='security'; otherwise the URL+stack rule applies (all urls must be Cloudflare-origin, non-empty). New test covers consoleAPICalled / exceptionThrown / Log source=javascript with the beacon text plus a forged ignored entry. Sim: beacon text via Log source=other, consoleAPICalled without stack, exceptionThrown without url -> all COUNTED.
+F2 FIXED: cleanText:100-102 quoted-key JSON rule ("key"/'key' : string|bare) and full Authorization value to end of line. Sim: 'Authorization: Basic Zm9v' -> 'authorization=[REDACTED]'; {"Authorization":"Bearer abc"}, {"token" : "abc"}, {'password':'pw'}, {"apiKey":"k"}, x-api-key: kk -> redacted. Tests added.
+F3 FIXED: krm-web-only-inputs.mjs:230 need(ignoredConsoleValid(raw.ignored_console_errors),'BROWSER_IGNORED_CONSOLE'); tests: valid Cloudflare entry passes, app-url entry and non-array throw.
+
+LIVE BEACON ENTRY (f22 CONSOLE_ERROR_ORIGINAL, 318 chars)
+- As Log.entryAdded level=error source=security with url undefined, https://play.g8land.com/, /?code=a&token=x, /app.js -> IGNORED, and the stored ignored record passes ignoredConsoleValid=true. Stored text is byte-equal to the original (318 < 500, no redaction hit).
+- Stored ignored records keep event/source (runner :118-119 spreads consoleEntryFromCdp output), so downstream re-verification with the tightened F1 rule still accepts the real entry.
+- The live entry's actual CDP source field was not recorded in f22 (probe stored text only) = UNKNOWN; Chrome emits CSP violations as Log source 'security', and the f8/f22 listener read m.params.entry.text (Log.entryAdded). If a live run reports a different source, the entry will be COUNTED (fail-closed).
+
+OTHER ERRORS STILL COUNTED (sim)
+- app console.error with app stack, network fail /api/x, mixed Cloudflare+app stack, security CSP for static.cloudflareinsights.com.evil.example, security CSP for an app script, '[Report Only] ' CSP form -> all COUNTED.
+- Expected ignores kept: network fail https://challenges.cloudflare.com/x and same-origin /cdn-cgi/rum -> IGNORED + valid.
+- Gates unchanged: runner counts every non-ignored entry into console_errors (krm-test-player-browser.mjs:117-121); console_errors===0 gates in krm-web-live-acceptance:23/29, krm-acceptance-generator:69, krm-web-only-inputs:229 unchanged; ignoredConsoleValid now applied at all four downstream sites.
+
+FINDINGS
+N1 [non-blocking, FIX_MINIMAL optional] cleanText multi-cookie header: 'Cookie: a=b; c=d' -> 'Cookie=[REDACTED] c=d' (\S+ stops at the first space; later cookie pairs stay). Not a regression: this rule predates PR #39 and was not in the F2 scope. Browser console text rarely carries raw Cookie headers, and the evidence is local and hash-pinned. Fix if needed: treat cookie like authorization (redact to end of line) and add one test.
+N2 [non-blocking, NO_FIX] Authorization rule redacts to end of line, so trailing non-secret text on the same line is lost. This over-redacts, which is safe.
+Prior F4 (runner-recorded page_origin not cross-checked) and F5 (report vs per-viewport list equality) are unchanged and remain non-blocking as already disclosed in the PR body.
+
+Rules: no edits, commits, push or merge; no production; no live logins. Only %TEMP% START/DONE files and a deleted temp sim script were written.
+
+## G8L-169 f23b PHASE 1 DONE
+RESULT=BLOCKED
+TIME=2026-10-13T14:35:38.1317717+08:00; timezone=Asia/Taipei
+model=gpt-6.1-sol effort=ultra normal speed; model/effort 已核對目前 session 最新 turn_context；Fast=NO；priority tier=NO；未變更設定。
+Linear=G8L-169; team=G8land; RUN=f23b; PHASE=1; NON_BROWSER=YES
+LAST_GOOD=f23 前檢 PASS；supply-return 因 PERSISTENT_IDLE / PRECONDITION_NOT_AUTO_FARM BLOCKED。
+CURRENT=f23b 前檢 PASS；start-farm PASS；supply-return BLOCKED；stop-farm PASS，已證明角色停止。
+FIRST_BROKEN_TRANSITION=HTTP -> Controller
+ROOT_CAUSE=SUPPLY_PRECONDITION_NOT_ACTIVE; precondition=runtimePhase=AUTO_FARM。補給流程為何未啟動【資料不足，無法確認】。
+MINIMAL_FIX=無；本輪僅執行既有合法 runner scenario，未修工具或製造低補給條件。
+SCENARIO_START_FARM=PASS exit=0; PERSISTENT_IDLE revision2097 -> AUTO_FARM revision2101; command=f420cac9-0ea8-4f56-9afd-659f4c653784 CONFIRMED; duration=5300.875ms
+SCENARIO_SUPPLY_RETURN=BLOCKED exit=2; SUPPLY_PRECONDITION_NOT_ACTIVE; runtimePhase=AUTO_FARM; action=not dispatched; duration=281.149ms
+SCENARIO_STOP_FARM=PASS exit=0; AUTO_FARM revision2101 -> PERSISTENT_IDLE revision2102; command=b570f297-3a10-4efe-a936-bb50da84c84c CONFIRMED; duration=2356.144ms
+STOP_FARM_RAN=YES；即使 supply-return BLOCKED，仍已執行 stop-farm。
+TEST_PLAYER_LEFT_FARMING=NO；權威 liveStatus fresh=True phase=IDLE revision=2102，來源=rathena.persistent_agent.live_status。
+CHARACTER_AFTER=char150105; mode=PERSISTENT_IDLE; map=moc_pryd02; x=26; y=176; runtimePhase=IDLE
+SCENARIO_TRACE_START=scenario-start-farm-2febbad4-7c92-4908-a8dd-c4981cf8d8f8
+SCENARIO_TRACE_SUPPLY=scenario-supply-return-6a291ac0-7703-470d-b162-353ed5bf3ef2
+SCENARIO_TRACE_STOP=scenario-stop-farm-2dd6fd30-6b2a-4073-a5ee-aaad17f56cf5
+FAIL_LAYER=API; FAIL_ERROR_CODE=INVALID_PRECONDITION
+AUTH_STATE=沿用 f22/f23 credential、username 與 origin http://127.0.0.1:8788，canonical /api/account 與 /api/state；未使用 support/admin bypass。
+IDENTITY=沿用指定 account2000163/char150105；runner state/command 均證明 char150105；獨立 /api/session accountId 驗收 NOT_PRODUCED。
+STATE_OBSERVATION=start 前 g8l_hub(20,19) IDLE，start 後 moc_pryd02(12,190) AUTO_FARM，stop 後 moc_pryd02(26,176) IDLE；角色位置由合法 gameplay 自然變化。
+SUPPLY_OBSERVATION=start/stop 權威 liveStatus 均為 supplyItemId501/supplyItemAmount40；不由此推定低補給數值門檻。
+TRACE_PROPAGATION_GAP=PRESENT；trace BROWSER/INVOCATION 為 runner 原有 synthetic 標籤，本輪未啟動 Browser。
+PRODUCTION_AFTER=journal APPLIED revision=12 fence=41; lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE; drift=OPEN
+CURRENT_DEPLOY_ID=PC10_WEBB634_PRIVATE9DB_NATIVEB5FB_20261012
+PENDING_TRANSACTION=PC10_G8L162_HP60_NATIVE_FORWARD_20261012; APPLIED_AWAITING_ACCEPTANCE；未 finalize。
+PRODUCTION_METADATA=journal/lease/state/pending 四份 SHA256 均與 f23/f23b 前檢一致，後檢 PASS。
+PRODUCTION_TOUCHED=TEST_PLAYER canonical login/session、state/events/command-status 讀取及 start/stop gameplay command；無部署、restart、rollback、DB edits、item removal、admin commands 或手改 state/lease/journal/receipt/config/game data。
+BROWSER_FINAL_ACCEPTANCE=NOT_RUN（本輪禁止）；PRODUCTION_HEALTH=NOT_REMEASURED（不將 metadata 前後一致當成完整 health PASS）。
+PLAYER_WEB_HOME_LOAD/API_P50/API_P95/LONG_TASK/DROPPED_FRAME=NOT_MEASURED；本輪非瀏覽器 scenario，僅記錄下列 scenario timings。
+SCENARIO_TOTAL_MS=7938.168
+FILES_CHANGED=受版控檔案僅 control-log 分支 docs/control/CONTROL_LOG.md；產品 source clean，未修改。
+BRANCH=chore/G8L-166-hp60-native-web-release; HEAD=81eb82f796553b09fc5328ac85eccdc4a7991f50；本輪產品提交/推送=無。
+CONTROL_LOG_START=9f3a66c17e983548a6dd2bbd932399cd1ebb4167; normal push 與遠端 exact SHA 核對 PASS；首次包裝因 PowerShell stderr 處理 exit1，推送成功未重複操作；該次 publish 計時未保存。
+CONTROL_LOG_DONE=本筆提交/推送尚未執行；最終 SHA 與同步結果於 gb-f23b-r.txt 及對話回報。
+LINEAR_SYNC=NOT_POSTED，依使用者指示由中控處理；本輪未留言或改卡。
+ACTIVE_BRANCH_COUNT=未確認；本輪未建立分支或 worktree。
+UNPUSHED=.local/g8l169-f23b 與 %TEMP% 證據屬本機驗收 artifact，保留本機不提交 Git；無未提交的產品改動。
+REVIEW_DISPOSITION=RETURN_TO_USER（中控）：supply-return 缺少合法 SUPPLY phase，依本輪指示記錄原文，完成停止角色後回交。
+NEXT=中控判斷 supply-return 合法 SUPPLY 起點；本輪不再觸發 gameplay，也不製造條件。
+SOURCES=docs/player-scenario-harness.md；docs/player-action-trace-foundation.md；scripts/player-scenario-runner.mjs；本輪 raw output、precheck.json、production-after.json、authority-observations.json。
+DEBUG_TOOL_GATE=GAP_ROUTED（延續 f23 已回報缺口，本輪不修工具）
+DEBUG_TOOL_IDS=NONE；執行既有 player-scenario-runner。
+DEBUG_TOOL_COMMAND=node scripts/player-scenario-runner.mjs --scenario <start-farm|supply-return|stop-farm> --char 150105 --username <TEST_PLAYER> --credentials <f22 credential file> --origin http://127.0.0.1:8788 --execute --json
+DEBUG_TOOL_RESULT=PASS/BLOCKED/PASS
+DEBUG_TOOL_EVIDENCE=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding\.local\g8l169-f23b/2-supply-return.stdout.log; traceId=scenario-supply-return-6a291ac0-7703-470d-b162-353ed5bf3ef2
+DEBUG_TOOL_CHECK=NOT_RUN_CHECKER_ABSENT；本 checkout scripts/check-debug-tool-evidence.mjs 缺檔，未執行未修復。
+DEBUG_TOOL_GAP_ID=GAP-G8L169-SCENARIO-REGISTRY（f23 建議，未登記）；DEBUG_TOOL_GAP_OWNER=PC；DEBUG_TOOL_GAP_REASON=f23 已記錄 registry/checker 缺口；DEBUG_TOOL_GAP_NEXT_STEP=中控處理。
+READY / DONE=本輪程序已完成；supply-return acceptance BLOCKED；完整 Production / Browser PASS 尚未證明。
+
+| 步驟 | 開始 Asia/Taipei | 結束 Asia/Taipei | ms | 結果 |
+| --- | --- | --- | ---: | --- |
+| setup-start | 2026-10-13T14:30:19.0067805+08:00 | 2026-10-13T14:30:19.0922820+08:00 | 82.412 | PASS |
+| 0-precheck | 2026-10-13T14:30:19.137605+08:00 | 2026-10-13T14:30:19.139978+08:00 | 2.115 | PASS |
+| control-log-start-stage | 2026-10-13T14:30:49.8447734+08:00 | 2026-10-13T14:30:51.3128458+08:00 | 1454.753 | PASS |
+| control-log-start-verify | 2026-10-13T14:32:10.8523883+08:00 | 2026-10-13T14:32:12.0967398+08:00 | 1233.350 | PASS |
+| 1-start-farm | 2026-10-13T14:32:39.889441+08:00 | 2026-10-13T14:32:45.190608+08:00 | 5300.875 | PASS |
+| 2-supply-return | 2026-10-13T14:32:45.192994+08:00 | 2026-10-13T14:32:45.474167+08:00 | 281.149 | BLOCKED |
+| 3-stop-farm | 2026-10-13T14:32:45.474167+08:00 | 2026-10-13T14:32:47.830703+08:00 | 2356.144 | PASS |
+| production-after | 2026-10-13T14:33:23.338883+08:00 | 2026-10-13T14:33:23.341914+08:00 | 2.177 | PASS |
+| control-log-start-publish wrapper | NOT_PERSISTED | NOT_PERSISTED | NOT_MEASURED | 包裝 exit1；遠端核對 PASS |
+
+FILES_ROOT=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding\.local\g8l169-f23b
+FILES_TEMP=C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23b-start.txt; C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23b-done.txt; C:\Users\ADMINI~1\AppData\Local\Temp/gb-f23b-r.txt
+FILES=timing.jsonl；precheck.json；production-after.json；scenario-summary.json；1-start-farm/2-supply-return/3-stop-farm stdout.log、stderr.log、result.json；authority-observations.json；execution-notes.json；session-model-evidence.json；control-log-start.json；control-log-done.json（完成推送後建立）；start.txt；done.txt；done-time.txt；run-step.py；write-report.py；control-log-start-pull.log；files.json。
+
 ## G8L-169 f23b PHASE 1 START
 TIME=2026-10-13T14:30:19.0067805+08:00; timezone=Asia/Taipei
 model=gpt-6.1-sol effort=ultra normal speed; Fast=NO; priority tier=NO
