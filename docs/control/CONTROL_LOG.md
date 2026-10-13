@@ -1,3 +1,17 @@
+## 2026-10-14T06:04:04+08:00 | G8L-171 | gb-gacha22 BLOCKED
+
+- 工作：既有 WIP coherence review 已完成，未新增或重做產品修正。model=gpt-6.1-sol effort=ultra，來源為 gb-gacha22-run/launch.ps1。
+- 阻擋：自動核准審查拒絕 gacha Web test fixture 準備／清理命令，回傳 blocked by policy，未提供細分原因。命令未啟動，gacha-media-test-fixture 不存在，scripts/test-gacha-web.mjs 本輪 NOT_RUN；依 PROMPT.md「On any blocker, write BLOCKED: <reason> to STATUS.md and stop」停止產品工作，未重試被拒絕動作。
+- 其他檢查：npm run lint exit=1，共 9 項，tests/local-ingest-exclusion.test.ts 的 no-explicit-any 5 項、tests/ops/native-combat-log.test.ts 的 string|null 型別 4 項。這兩檔 git diff 為空，均位於本次 7 個檔案範圍之外，未修正。
+- 測試：TARGETED_TESTS.tap PASS 99/99（test-krm-gacha-private-assets、test-krm-web-only-inputs、test-krm-web-candidate-source、test-krm-web-main-publication）；duration_ms=11182.4948；STRUCTURE_BUDGET PASS；ACTIVE_WEB_ENTRYPOINT_PASS。Test Acceleration=NO，未啟遊戲 runtime；CI NOT_RUN、PR NOT_CREATED。
+- 前輪證據：ORIGINAL_ASSET_CHECK PASS 2145/2145，REAL_BYTE_DELIVERY PASS；26478018 bytes，non-production synthetic private package authority；canonical_private_release_admitted=false。未以這些證據宣稱 Production 准入或部署。
+- 分支與已知 SHA：fix/G8L-171-private-assets-policy 保持 f1171f76cf504e5515007b735c8ffe0f9115826d，git fetch origin main 後分歧為 0/0。產品 commit／push／PR 均未執行；6 個修改與新測試 WIP 留存；4 個 .githooks 未 stage、未 commit、未刪除。
+- 已完成回報：control-log START=e151831997ad9bbad28f02e2f26311cbc2e6b0f0 正常推送、遠端 SHA 核對與單檔提交 PASS；Linear START=28179b8b-682a-400d-8bb5-b5d3532b761b 完整同文讀回 PASS。本筆自身提交／推送／同步尚未執行，當次對話與 STATUS 回報最終結果。
+- 部署：NOT_RUN；Production、G8L-184、registry 無操作；未合併、未推 main、未 force push。
+- Review finding 處置：被拒絕的測試命令 RETURN_TO_USER，任務明訂 blocker 停止；範圍外 lint 錯誤 RETURN_TO_USER，原始 WIP 未修改這兩檔，擴修超出範圍；現有 7 檔 coherence review 未發現需最小修正的範圍內缺陷。
+- 未推送：產品 7 檔 WIP 因 blocker 保留；run 證據與 STATUS 留本機；.githooks 屬排除項目。全專案進行中分支數與 active owner 未確認。
+- 下一步：完成本筆 CONTROL_LOG 正常推送與 Linear 同文讀回，STATUS 最後一行保留 BLOCKED 後退出。READY=NO、DONE=NO；未取得 Opus review。
+
 ## 2026-10-14T06:01:33+08:00 | G8L-171 | gb-gacha22 RESUMED START
 
 - 工作：依 gb-gacha22-run/PROMPT.md 接續 gb-gacha21 未提交的既有 WIP；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 命令，service_tier=default 命令覆寫。
