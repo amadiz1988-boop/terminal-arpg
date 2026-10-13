@@ -133,6 +133,7 @@ test('fixture mode headless run is accepted by deriveBrowserGates for its SHA on
   assert.equal(r.pass,true,JSON.stringify(r.errors));assert.equal(r.productionTouched,false);assert.equal(r.layer,SOURCE_LAYER);
   assert.equal(r.source,f.sha);assert.equal(r.source_tree,git(f.repo,'rev-parse',f.sha+'^{tree}'));
   assert.deepEqual(r.not_applicable.map(x=>x.id),['c-potions','e-manifest']);assert.deepEqual(r.network_external_blocked,[]);
+  assert.ok(r.not_applicable.every(x=>x.required_live===true));assert.deepEqual(r.live_required_checks,['c-potions','e-manifest']);
   assert.deepEqual(r.results.filter(x=>x.width===390).map(x=>x.name),['login-protected','select-protected','a-gacha','b-refresh-restore','d-window-bounds','f-hunt','g-health']);
   assert.ok(r.served.some(x=>x.path==='ops/ro-stack/dashboard/app.js'));
   assert.ok(r.not_in_web_source.runtime_asset_requests.includes('PLACEHOLDER_PNG /ro/client/items/Red_Potion.png'));
@@ -142,4 +143,8 @@ test('fixture mode headless run is accepted by deriveBrowserGates for its SHA on
   assert.deepEqual(g.desktop.widths,[1440]);assert.deepEqual(g.mobile.widths,[390]);assert.equal(g.console_errors,0);
   assert.throws(()=>deriveBrowserGates(raw,'0'.repeat(40)),/BROWSER_SOURCE_SHA/);
   assert.throws(()=>deriveBrowserGates({...raw,productionTouched:true},f.sha),/BROWSER_RUN_INCOMPLETE/);
+  // F2: the owed checks travel with the result, and a source result can never stand in for the live run.
+  assert.deepEqual(g.live_required_checks,['c-potions','e-manifest']);
+  assert.throws(()=>deriveBrowserGates(raw,f.sha,{requiredLive:['c-potions']}),/LIVE_REQUIRED_CHECK_MISSING:c-potions/);
+  assert.throws(()=>deriveBrowserGates({...raw,live_required_checks:[]},f.sha),/BROWSER_LIVE_REQUIRED_CHECKS/);
 });

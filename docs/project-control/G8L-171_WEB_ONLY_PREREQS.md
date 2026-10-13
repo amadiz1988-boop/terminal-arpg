@@ -118,7 +118,8 @@ $liveArgs = @('--production-root',$prod,'--identity',$identity.identity.path,'--
   '--manifest',$prepared.manifest.path,'--manifest-sha256',$prepared.manifest.sha256,
   '--functional',$raw.functional.path,'--functional-sha256',$raw.functional.sha256,
   '--browser',$raw.browser.path,'--browser-sha256',$raw.browser.sha256,'--report',$raw.report.path,'--report-sha256',$raw.report.sha256,
-  '--scenario',$scenario,'--scenario-sha256',(GetWebPrereqHash $scenario),'--output',$acceptanceFile)
+  '--scenario',$scenario,'--scenario-sha256',(GetWebPrereqHash $scenario),
+  '--tests',$tests.tests.path,'--tests-sha256',$tests.tests.sha256,'--output',$acceptanceFile)
 if ($FormatterLiveEvidence) { $liveArgs += @('--formatter-evidence',$FormatterLiveEvidence,'--formatter-evidence-sha256',(GetWebPrereqHash $FormatterLiveEvidence)) }
 $acceptance = InvokeWebPrereqStep 'ops/ro-stack/krm-web-live-acceptance.mjs' $liveArgs
 $acceptArgs = @('--acceptance',$acceptance.acceptance.path,'--acceptance-sha256',$acceptance.acceptance.sha256)

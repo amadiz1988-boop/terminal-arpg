@@ -167,7 +167,8 @@ export async function runSourceBrowser(a){
   const scenario=assertScenario(readPinnedJson(a.scenario,a['scenario-sha256'])),scenarioRef={path:a.scenario,sha256:a['scenario-sha256'].toUpperCase()};
   const source=bindSource(repo,a['web-sha']),gacha=await loadGachaMedia(repo,source,process.env.GACHA_PRIVATE_ASSET_ROOT),fx=createSourceServer(source,gacha);
   const results=[],errors=[],consoleEvents=[],ignoredConsole=[],blocked=[],cleanupRows=[],notApplicable=[];
-  for(const c of scenario.checks){const reason=sourceApplicability(c);if(reason)notApplicable.push({id:c.id,reason});}
+  // F2: a check that cannot be measured from Web source is owed by the LIVE runner; the live consumers fail closed without it.
+  for(const c of scenario.checks){const reason=sourceApplicability(c);if(reason)notApplicable.push({id:c.id,reason,required_live:true});}
   await new Promise((resolve,reject)=>{fx.server.once('error',reject);fx.server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+fx.server.address().port,chrome=a.chrome??defaultBrowser();
   try{
@@ -219,7 +220,7 @@ export async function runSourceBrowser(a){
   const runner=fileURLToPath(import.meta.url);
   const result={schema_version:SOURCE_BROWSER_SCHEMA,source:source.sha,source_tree:source.tree,layer:SOURCE_LAYER,
     api_authority:'SYNTHETIC_FIXTURE',results,screenshots,console:consoleEvents,ignored_console_errors:ignoredConsole,errors,cleanup,
-    productionTouched:false,network_external_blocked:blocked,not_applicable:notApplicable,
+    productionTouched:false,network_external_blocked:blocked,not_applicable:notApplicable,live_required_checks:notApplicable.map(x=>x.id).sort(),
     pass:errors.length===0&&blocked.length===0&&consoleEvents.length===0&&results.length>0&&results.every(r=>r.result==='PASS')&&cleanup.browser&&cleanup.listener,
     served,served_sha256:dataHash(served),not_in_web_source:{runtime_asset_requests:[...new Set(fx.external)].sort(),missing:[...new Set(fx.missing)].sort()},
     gacha_media:gacha&&{root:gacha.root,source:gacha.source,read_only:true,responses:fx.gachaMedia},
@@ -230,7 +231,7 @@ export async function runSourceBrowser(a){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{const r=await runSourceBrowser(parseSourceBrowserArgs(process.argv.slice(2)));
-    console.log(JSON.stringify({pass:r.pass,source:r.source,results:r.results.length,errors:r.errors,not_applicable:r.not_applicable,report:r.report}));
+    console.log(JSON.stringify({pass:r.pass,source:r.source,results:r.results.length,errors:r.errors,not_applicable:r.not_applicable,live_required_checks:r.live_required_checks,report:r.report}));
     if(!r.pass)process.exitCode=1;}
   catch(e){console.log(JSON.stringify({result:'BLOCKED',error:e.message}));process.exitCode=1;}
 }

@@ -27,11 +27,20 @@ function rawFixture(){
   const raw=rawEvidence(identity,views,{role:'TEST_PLAYER',id:'1',gm:false},{});
   const report={layer:'TEST_PLAYER_LIVE_BROWSER',source:identity.release.web_sha,transaction_id:'tx',errors:[],console:[],productionTouched:true,
     cleanup:{browser:true,listener:true,profile_removed:true}};
-  return {identity,scenario,...raw,report,manifestRef:{sha256:h('manifest')}};
+  return {identity,scenario,...raw,report,manifestRef:{sha256:h('manifest')},liveRequired:['c-potions','e-manifest']};
 }
 test('live session writes remain visible and all a-g checks derive WEB_ONLY acceptance',()=>{
   const r=deriveWebLiveAcceptance(rawFixture());assert.equal(r.schema_version,'v2-live-acceptance-v1');assert.equal(r.session_writes_observed,true);
   assert.equal(r.desktop.control_count,9);assert.equal(r.mobile.browser_observed,true);
+  assert.deepEqual(r.live_required_checks,['c-potions','e-manifest']);
+});
+test('live acceptance fails closed on the source-owed required_live checks (F2)',()=>{
+  const f=rawFixture();delete f.liveRequired;assert.throws(()=>deriveWebLiveAcceptance(f),/LIVE_REQUIRED_CHECKS/);
+  const g=rawFixture();g.liveRequired=['z-unknown'];assert.throws(()=>deriveWebLiveAcceptance(g),/LIVE_REQUIRED_CHECKS/);
+  const x=rawFixture();x.browser.mobile.checks.find(c=>c.id==='e-manifest').pass=false;
+  assert.throws(()=>deriveWebLiveAcceptance(x),/LIVE_REQUIRED_CHECK_MISSING:e-manifest/);
+  const y=rawFixture();y.browser.desktop.checks.find(c=>c.id==='c-potions').id='c-potions-skipped';
+  assert.throws(()=>deriveWebLiveAcceptance(y),/VIEWPORT:desktop/);
 });
 for(const [name,mutate] of [
   ['missing check',f=>f.browser.mobile.checks.pop()],['failed check',f=>f.browser.desktop.checks[2].pass=false],
