@@ -14,6 +14,9 @@ export const BROWSER_PERFORMANCE_PROBE=`(()=>{let frames=0,start=performance.now
   window.__krmBrowserMeasure=s;new PerformanceObserver(list=>{for(const t of list.getEntries()){
     s.longTasks++;if(s.tasks.length<2000)s.tasks.push({start:t.startTime,duration:t.duration});}}).observe({type:'longtask',buffered:true});
   function tick(t){frames++;if(t-start>=1000){s.fps.push(frames*1000/(t-start));frames=0;start=t;}requestAnimationFrame(tick);}requestAnimationFrame(tick);})();`;
+// #loginSubmit ships disabled in index.html and app.js enables it after the initial entry check.
+export const LOGIN_READY=`(()=>{const b=document.querySelector('#loginSubmit');if(!document.querySelector('#username')||!b||b.disabled)return false;
+  const r=b.getBoundingClientRect();return r.width>0&&r.height>0;})()`;
 export function parsePlayerBrowserArgs(argv){
   const a={},allowed=['origin','production-root','identity','identity-sha256','scenario','scenario-sha256','char-id','output','chrome','sample-ms','execute'];
   for(let i=0;i<argv.length;i+=2){const k=argv[i]?.slice(2);need(argv[i]?.startsWith('--')&&allowed.includes(k)&&
@@ -121,7 +124,7 @@ export async function runPlayerBrowser(a){
       await cdp.call('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1,mobile:name==='mobile'});
       if(name==='mobile')await cdp.call('Emulation.setTouchEmulationEnabled',{enabled:true});
       await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:BROWSER_PERFORMANCE_PROBE});await cdp.call('Page.navigate',{url:a.origin+'/'});
-      await waitFor(cdp,"!!document.querySelector('#username')",Math.min(deadline,Date.now()+30000));
+      await waitFor(cdp,LOGIN_READY,Math.min(deadline,Date.now()+30000));
       record('login-protected',{visible:await observeStep(cdp,{observe:'visible',selector:'#loginForm'})},await observeStep(cdp,{observe:'visible',selector:'#loginForm'})===true);
       await cdp.call('Page.captureScreenshot',{format:'png'}).then(r=>fs.writeFileSync(path.join(output,viewport.width+'-login.png'),Buffer.from(r.data,'base64')));
       await fill(cdp,'#username',user);await fill(cdp,'#password',password);productionTouched=true;await click(cdp,'#loginSubmit');

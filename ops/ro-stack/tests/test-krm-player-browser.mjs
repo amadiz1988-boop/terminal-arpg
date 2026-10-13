@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {WEB_CHECKS,PLAYER_VIEWPORTS,assertPlayer,assertScenario,compareObservation,performanceEvidence,rawEvidence,readPinnedJson} from '../krm-player-browser-evidence.mjs';
-import {parsePlayerBrowserArgs,observeStep} from '../krm-test-player-browser.mjs';
+import {LOGIN_READY,parsePlayerBrowserArgs,observeStep} from '../krm-test-player-browser.mjs';
 import {bytesHash} from '../krm-release-data.mjs';
 const row={isTest:true,groupId:0,accountState:0,accountId:100,charId:200};
 const session={account:{accountId:100,characterId:200,adminSurface:false}};
@@ -57,4 +57,12 @@ test('API assertions require an HTTP success and authoritative JSON field',async
   const expressions=[],cdp={evaluate:async e=>{expressions.push(e);return 'QUEUED';}};
   assert.equal(await observeStep(cdp,{observe:'api',path:'/api/commands/exact',field:'command.status'}),'QUEUED');
   assert.match(expressions[0],/if\(!r.ok\)/);assert.match(expressions[0],/AbortSignal.timeout/);
+});
+test('login waits for the enabled, laid-out #loginSubmit, not only #username',()=>{
+  const ready=dom=>new Function('document','return '+LOGIN_READY)({querySelector:s=>dom[s]??null});
+  const button=(disabled,width)=>({disabled,getBoundingClientRect:()=>({width,height:width?28:0})});
+  assert.equal(ready({'#username':{},'#loginSubmit':button(true,43)}),false);
+  assert.equal(ready({'#username':{},'#loginSubmit':button(false,0)}),false);
+  assert.equal(ready({'#loginSubmit':button(false,72)}),false);
+  assert.equal(ready({'#username':{},'#loginSubmit':button(false,72)}),true);
 });
