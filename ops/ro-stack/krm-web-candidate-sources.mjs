@@ -64,6 +64,20 @@ function privatePackage(c,b,privateAssets){
   check(sameHash(packageHash,identity?.asset_package_sha256),'G95_PRIVATE_PACKAGE_HASH_MISMATCH');
   check(Array.isArray(manifest.assets)&&new Set(manifest.assets.map(r=>r.relative_path)).size===manifest.assets.length&&
     (!pkg.manifest_sha256||sameHash(pkg.manifest_sha256,identity.asset_manifest_sha256)),'G95_PRIVATE_PACKAGE_IDENTITY');
+  // The pinned Git package can contain incremental assets only. Its authenticated
+  // component pin identifies the immutable release supplying retained assets.
+  const basePin=pkg.components?.existing_runtime_release,baseRoot=c.privateBaseRoot??b.private_base_root;
+  let base;
+  const readPinned=readAsset;
+  readAsset=row=>{
+    const bytes=readPinned(row);if(bytes||!basePin||!baseRoot)return bytes;
+    base??=privatePackage({...c,privateRoot:baseRoot,privateBaseRoot:null},{release:{},asset_identity:{
+      asset_manifest_sha256:basePin.manifest_sha256,asset_package_sha256:basePin.package_sha256}},null);
+    const pin=base?.rows.get(row.relative_path);
+    if(!pin)return null;
+    check(sameHash(pin.sha256,row.sha256)&&pin.size===row.size,'G95_INHERITED_SOURCE_HASH_MISMATCH:'+row.relative_path);
+    return base.readAsset(pin);
+  };
   return {rows:new Map(manifest.assets.map(r=>[r.relative_path,r])),readAsset};
 }
 
@@ -71,18 +85,30 @@ export function prepareWebCandidateFiles(c,b,privateAssets=null){
   const stage=assertWebCandidateSourceRoot(c.candidateRoot,c.root),source=assertWebCandidateSourceRoot(c.sourceRoot,c.root);
   if(c.privateRoot)assertWebCandidateSourceRoot(c.privateRoot,c.root);
   const files=[],predecessor=b.product.live_canonical_sha??b.product.web_sha??b.release.web_sha;
-  let assets;
+  const layers=(b.source_layers??[{...b.product,web_sha:predecessor,asset_sha:b.release.asset_sha,
+    asset_identity:b.asset_identity,private_base_root:b.private_base_root,files:b.baseline}])
+    .map(layer=>({...layer,rows:new Map(layer.files.map(r=>[r.path,r]))})).reverse();
+  const packages=new Map();
   const rows=[...b.baseline.filter(r=>!c.profile.deleted?.includes(r.path)),
     ...c.profile.added.map(p=>({path:p,source_class:privateAdditionRow(c.releaseData,p)?'PRIVATE_ASSET_RELEASE':'GIT_SOURCE'}))];
   for(const old of rows){
     const file=at(stage,old.path),changed=c.profile.paths.includes(old.path);
+    const layer=changed?null:layers.find(l=>l.rows.has(old.path));
+    if(!changed){
+      if(!layer)missing(old.path);
+      const pin=layer.rows.get(old.path);
+      check((pin.source_class??old.source_class)===old.source_class&&sameHash(pin.sha256,old.sha256),'G95_INHERITED_SOURCE_HASH_MISMATCH:'+old.path);
+    }
     let bytes;
     if(privateAssets?.payload.has(old.path))bytes=privateAssets.payload.get(old.path);
     else if(old.source_class==='GIT_SOURCE'){
-      bytes=blob(source,changed?c.profile.sha:predecessor,old.path,{filters:changed});
+      bytes=blob(source,changed?c.profile.sha:layer.web_sha,old.path,{filters:changed});
       if(bytes&&!changed&&!sameHash(digest(bytes),old.sha256))bytes=eolVariants(bytes).find(v=>sameHash(digest(v),old.sha256))??bytes;
     }else if(old.source_class==='PRIVATE_ASSET_RELEASE'){
-      assets??=privatePackage(c,b,privateAssets);
+      const owner=layer??b;
+      if(!packages.has(owner))packages.set(owner,privatePackage(c,layer?{release:{asset_sha:layer.asset_sha},
+        asset_identity:layer.asset_identity??b.asset_identity,private_base_root:layer.private_base_root}:b,changed?privateAssets:null));
+      const assets=packages.get(owner);
       const pin=assets?.rows.get(old.path);
       if(pin){
         check(sameHash(pin.sha256,old.sha256),'G95_INHERITED_SOURCE_HASH_MISMATCH:'+old.path);
@@ -93,6 +119,8 @@ export function prepareWebCandidateFiles(c,b,privateAssets=null){
     if(!bytes)missing(old.path);
     const expected=changed?c.releaseData?.inventory?.find(r=>r.path===old.path)?.sha256:old.sha256;
     if(expected)check(sameHash(digest(bytes),expected),'G95_INHERITED_SOURCE_HASH_MISMATCH:'+old.path);
+    c.onResolvedSource?.({path:old.path,layer:changed?'candidate':layer.transaction_id,
+      web_sha:changed?c.profile.sha:layer.web_sha,asset_sha:layer?.asset_sha,sha256:digest(bytes)});
     fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes,{flag:'wx'});
     files.push({path:old.path,relative_path:old.path,source_class:old.source_class,size:bytes.length,
       sha256:digest(bytes),candidate_sha256:digest(bytes),production_preimage:old.sha256?'PRESENT':'ABSENT',

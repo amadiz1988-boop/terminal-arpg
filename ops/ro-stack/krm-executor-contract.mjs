@@ -153,7 +153,8 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
   const expected=spec?.web_overlays||[];
   check(Array.isArray(expected) && Array.isArray(overlays) && overlays.length>0 && overlays.length===expected.length,
     'KRM_WEB_OVERLAY_NOT_AUTHORIZED');
-  const files=baseFiles.map(r=>({...r})),byPath=new Map(files.map(r=>[r.path,r])),seen=new Set([base]);
+  const files=baseFiles.map(r=>({...r})),byPath=new Map(files.map(r=>[r.path,r])),seen=new Set([base]),
+    source_layers=[{transaction_id:base,web_sha:baseRelease.web_sha,asset_sha:baseRelease.asset_sha,files:baseFiles}];
   const removed=new Set(),absent=[];
   let previous=base,fence=baseFence,last=null,assetSha=baseRelease.asset_sha;
   for(const [i,o] of overlays.entries()) {
@@ -167,7 +168,7 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
     const r=load(o.final_receipt),closed=load(o.closed),released=load(o.lease_released),d=load(o.dashboard_receipt);
     check(WEB_OVERLAY_SCHEMAS.includes(r.schema_version),'KRM_WEB_OVERLAY_UNRECOGNIZED');
     const g95=r.schema_version==='web-only-g95-final-v1',v2=r.schema_version==='web-only-v2-final-v1',governed=g95||v2;
-    let profile=G95,removedRows=[],releaseData=null;
+    let profile=G95,removedRows=[],releaseData=null,sourceIdentity=null;
     if(governed) {
       const packet=o.consumed_failed_evidence;
       check((v2||r.web_git_sha===G95.sha)&&Array.isArray(packet)&&(v2||packet.length>0)&&equal(packet.map(x=>({path:origin(x),sha256:x.sha256})),r.consumed_failed_evidence),
@@ -181,7 +182,7 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
       }else check(v2&&r.consumed_failed_fence===null&&r.product_fence===fence&&r.previous_control_fence===fence,'V2_FAILED_FENCE_CHAIN_INVALID');
       check(o.complete_manifest&&origin(o.complete_manifest)===r.complete_manifest?.path&&sameHash(o.complete_manifest.sha256,r.complete_manifest.sha256)&&
         sameHash(o.dashboard_receipt.sha256,r.dashboard_deploy_receipt_sha256),'KRM_G95_FINAL_HASH_BINDING_INVALID');
-      const manifest=load(o.complete_manifest);
+      const manifest=load(o.complete_manifest);sourceIdentity=Object.fromEntries(['asset_release','asset_package_sha256','asset_manifest_sha256'].map(k=>[k,manifest[k]]));
       (v2?assertReleaseScope:assertG95WebOnlyScope)(manifest,{owner:r.owner_task_id,product:{transaction_id:previous,fence:r.product_fence},current_fence:fence,
         native_sha:baseRelease.native_sha,asset_sha:assetSha,baseline:v2?webOverlayScopeBaseline(manifest,files.filter(x=>!removed.has(x.path))):files.filter(x=>!removed.has(x.path))});
       if(v2){
@@ -246,11 +247,9 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         sameHash(deployed.production_preimage_sha256,row.before_sha256),'V2_DELETION_CHAIN_INVALID');
       removed.add(row.path);byPath.delete(row.path);absent.push({path:row.path,sha256:null});
     }
-    // Live amendment: the last overlay's own Web files changed again after its
-    // receipt, and named login backgrounds were removed. Only the contract may
-    // declare it, each change must start from the exact chain bytes, and the
-    // live canonical Git SHA identifies the source of the amended bytes.
+    // Contract-pinned live amendments bind exact preimages and canonical Git bytes.
     const amend=expected[i].live_amendment;
+    source_layers.push({transaction_id:tx,web_sha:r.web_git_sha,asset_sha:r.asset_git_sha,files:rows,...(sourceIdentity?{asset_identity:sourceIdentity}:{})});
     if(amend!==undefined) {
       verifyLiveAmendment(amend,rows,i===overlays.length-1||overlays[i+1]?.consumed_failed_evidence?.length>0,tx);
       for(const x of amend.files) {
@@ -264,12 +263,14 @@ export function verifyWebOverlayChain({spec,overlays,load,base,baseRelease,baseF
         byPath.delete(x.path);
       }
       for(const p of [...amend.removed.map(x=>x.path),...amend.untracked_removed])absent.push({path:p,sha256:null});
+      source_layers.push({transaction_id:tx+'@live',web_sha:amend.live_canonical_sha,asset_sha:r.asset_git_sha,
+        files:amend.files.map(x=>({...x,source_class:'GIT_SOURCE'}))});
     }
     previous=tx;fence=r.fencing_generation;assetSha=r.asset_git_sha;
     last={transaction_id:tx,web_sha:r.web_git_sha,asset_sha:assetSha,fence,final_receipt:{path:dir+'final-receipt.json',sha256:o.final_receipt.sha256},
       ...(amend?{live_canonical_sha:amend.live_canonical_sha}:{})};
   }
-  return {files:files.filter(r=>!removed.has(r.path)),last,absent,removed:[...removed]};
+  return {files:files.filter(r=>!removed.has(r.path)),last,absent,removed:[...removed],source_layers};
 }
 export function verifyLiveAmendment(a,rows,isLast,tx) {
   const paths=[...(a?.files||[]),...(a?.removed||[])].map(x=>String(x?.path).toLowerCase()).concat(
