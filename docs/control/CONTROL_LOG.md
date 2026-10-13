@@ -1,3 +1,21 @@
+## 2026-10-13 10:38:59 +08:00 | MERGE START | G8L-169 PR #29
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/29. Reviewed head 3f304f4ec42f62e49966bc4629e9883fc92571f0, which replaces the 5cb8cba7 recorded in the f16 DONE; correction recorded here. Base main 92b0fe50.
+- Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- Content:
+  - Native release_ref is pinned to ghost-island-rathena main 4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9.
+  - Web exact pin is 74290a56.
+  - krm-web-candidate-stage now accepts a 4-file hash-pinned overlay. The bytes are read read-only from g106, and their SHA-256 matches the previous sealed payload hash for all 4 files, so the payload bytes are not used.
+  - Adds the krm-acceptance-generator (krm-acceptance-v1) and krm-web-only-inputs tools.
+  - The hash, owner, lease, fence, rollback and exact-digest checks are not relaxed.
+- Tests (head 3f304f4e):
+  - npm test 133/133, including the ro-world 30-minute accelerated diagnostic.
+  - All KRM tests 273/273 (0 skip).
+  - structure-budget PASS.
+  - candidate 7535/7535.
+  - Read-only gate probe: NATIVE_SOURCE and WEB admission both PASS.
+- Implementation runs: f16 model=opus-5.5 effort=medium (session 00536f75); gb-f16b model=gpt-6.1-sol effort=ultra (session 01a13308-de96-7ff0-8707-093f5fcf3e04).
+- Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress.
 ## 2026-10-13 10:26:33 +08:00 | DONE | G8L-169 gb-f16b hash-pinned overlay follow-up
 
 - 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；本輪 follow-up READY，正式部署仍待中控，卡片維持 In Progress。
