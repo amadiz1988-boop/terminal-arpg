@@ -9,6 +9,7 @@ import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from 
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
 import { productionSafety, PRODUCTION_ROOT } from './lib/test-tooling/production-safety.mjs';
+import { commonActionDefinitions } from './lib/test-tooling/common-actions.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -127,7 +128,7 @@ export function defaultProtocolDefinitions(inventory) {
       definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
         { channel: 'public', message: 'fixture', commandId: id }));
   }
-  return definitions;
+  return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter })];
 }
 
 export async function runTool(command, options = {}, dependencies = {}) {

@@ -77,8 +77,15 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
       mark('client_send');
       let result;
       if (action.kind === 'request') {
-        if (action.callee !== 'api') throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
-        result = await client.request(action.argumentSource);
+        if (definition.callbackSource) {
+          if (!sourceText.includes(definition.callbackSource)) throw new Error('CLIENT_CALLBACK_SOURCE_CHANGED');
+          result = await client.event(definition.callbackSource, definition.inputEvent ?? {});
+        } else if (definition.executeFunction && definition.declarations?.includes(definition.executeFunction)) {
+          result = await client.call(definition.executeFunction);
+        } else {
+          if (action.callee !== 'api') throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
+          result = await client.request(action.argumentSource);
+        }
         if (!received) throw new Error('SERVER_DID_NOT_RECEIVE');
       } else if (action.kind === 'incoming') {
         stage = 'server_generate';
@@ -92,14 +99,22 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
       } else if (action.kind === 'interaction') {
         if (!action.callbackSource) throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
         result = await client.event(action.callbackSource, definition.inputEvent ?? {});
+        if (definition.expectedRequest && !received) throw new Error('SERVER_DID_NOT_RECEIVE');
       } else throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
       stage = 'client_parse';
-      if (definition.expectedResponse != null && !equal(result, definition.expectedResponse)) throw new Error('RESPONSE_CONTENT_MISMATCH');
+      if (definition.expectedResponse != null && !definition.callbackSource &&
+          action.kind !== 'interaction' && !equal(result, definition.expectedResponse)) throw new Error('RESPONSE_CONTENT_MISMATCH');
       if (definition.expectedResponse == null && action.kind === 'request') throw new Error('RESPONSE_ASSERTION_REQUIRED');
       mark('client_parse');
       stage = 'state_update';
       let readback;
-      if (action.kind === 'request' && !action.readOnly) {
+      if (definition.authority === 'READBACK') {
+        stage = 'authoritative_readback';
+        if (!adapter.readback || !definition.authoritativeReadback) throw new Error('AUTHORITATIVE_READBACK_REQUIRED');
+        readback = await adapter.readback({ signal: controller.signal });
+        if (!equal(readback, definition.authoritativeReadback)) throw new Error('AUTHORITATIVE_READBACK_MISMATCH');
+        mark('authoritative_readback');
+      } else if (action.kind === 'request' && !action.readOnly) {
         if (!definition.terminal || !adapter.readback) throw new Error('TERMINAL_AND_READBACK_REQUIRED');
         stage = 'command_confirm';
         const terminal = await adapter.command(definition.terminal.commandId, { signal: controller.signal });
@@ -110,11 +125,16 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
         mark('authoritative_readback');
       }
       stage = 'state_update';
-      if (action.kind === 'request') {
+      if (action.kind === 'request' && !definition.callbackSource && !definition.executeFunction) {
         if (!definition.updateFunction || !definition.declarations?.includes(definition.updateFunction))
           throw new Error('CLIENT_UPDATE_SCENARIO_REQUIRED');
         client.context.__response = definition.updateFrom === 'readback' ? readback : result;
         await client.evaluate(`${definition.updateFunction}(${definition.updateArguments ?? '__response'})`);
+      }
+      if (definition.projectionFunction) {
+        if (!definition.declarations?.includes(definition.projectionFunction)) throw new Error('CLIENT_PROJECTION_SCENARIO_REQUIRED');
+        client.context.__response = readback ?? result;
+        await client.evaluate(`${definition.projectionFunction}(${definition.projectionArguments ?? '__response'})`);
       }
       if (!definition.stateChecks?.length) throw new Error('STATE_ASSERTION_REQUIRED');
       evaluateChecks(definition.stateChecks, client);
@@ -144,7 +164,7 @@ export function mockProtocolAdapter(definition, faults = {}) {
     async event() { return faults.generate ? null : definition.expectedEvent; },
     async deliver(event) { return faults.transport ? { dropped: true } : event; },
     async command() { return definition.commandResult; },
-    async readback() { return faults.readback ?? definition.terminal?.readback; },
+    async readback() { return faults.readback ?? definition.authoritativeReadback ?? definition.terminal?.readback; },
   };
 }
 

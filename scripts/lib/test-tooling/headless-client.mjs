@@ -53,6 +53,8 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     for (const element of Object.values(selectors)) if (element.memoryChildren) {
       delete element.memoryChildren; element.children = [];
       element.append = row => { element.children.push(row); element.childElementCount = element.children.length; };
+      element.querySelector = () => null;
+      element.replaceChildren = () => { element.children = []; element.childElementCount = 0; };
     }
     setup.$ = selector => selectors[selector] ?? null;
   }

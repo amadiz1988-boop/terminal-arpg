@@ -117,6 +117,8 @@ production-gate 只讀目前 state、lease 與當前 transaction 的 final recei
 
 此 admission 僅允許離線 fixture 準備，沒有授予 GM、PA attach 或玩家 mutation。CR1、CR2 使用同一 pool 路徑並分別 acquire；閒置優先，兩租約同時持有時才增建帳號。每個 caller 在 finally release，失敗保留 cleanupError，禁止重用。租用 token 屬本機控制資料，保存在 Git 外。動態身份尚未納入固定 Native fixture registry 時，角色建立成功仍不等於能執行 GM 或 supply round-trip。
 
+重置先對完整 snapshot 讀回；與 baseline 相同時直接歸還，避免重寫乾淨資料與額外日誌網路往返。有差異才執行逐筆受稽核的恢復，並再核對完整 snapshot。
+
 ## B：分段延遲、趨勢與一頁摘要
 
 ```powershell
@@ -134,6 +136,8 @@ node scripts/test-tooling.mjs summary --current <本次.json> --previous <上次
 門檻 JSON 範例：`{"total":{"p95Ms":150},"serverProcessing":{"p95Ms":50},"actions":{"使用道具":{"total":{"p95Ms":100}}}}`。所有值以毫秒表示；超門檻會指出動作、區段與超出量。這些是工具預設／範例，玩家體感目標與 production 真實量測分列。
 
 source/mock clock 的 server marks 可量測；live HTTP 沒有同一時基的 authoritative server trace 時，server receive／processing 明確標 NOT_MEASURED，只回報 client clock 可觀測區段。source 耗時不能當作 production p95。`--deployed-sha` 只接受 live，且以既有 deploymentState 唯讀來源核對。
+
+內建情境由本次 discovery 的 callsite ID／sourceHash 綁定，涵蓋聊天送收、log、位置、世界地圖／掛機目標、角色控制、道具穿脫使用及配點。小地圖開放資料執行真正 `loadFarmMapAvailability` fetch wrapper；補給表單執行原 `onsubmit`，核對獨立設定 readback 與 finally 按鈕恢復。補給去程、購買、返程、回到 AUTO_FARM 是權威狀態的 client 投影重播，Native 仍須真正跑供應循環才能標 PLAYER_FLOW_PASS；新增與尚無情境的入口持續報 UNCOVERED。
 
 部署後可獨立呼叫 live latency，再用 trend 與上次比較。預設超過 20 ms 且大於 1.2 倍才警告，兩個門檻均可調整；source 與 live 不比較。此功能不修改部署工具或 G8L-183，正式接線由中控於合併時處理，採用狀態為 OPT_IN_NOT_ADOPTED。
 

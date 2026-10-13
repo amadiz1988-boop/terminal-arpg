@@ -121,4 +121,22 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect(definitions.some(d => d.name.includes('技能'))).toBe(true);
     expect(coverageReport(inventory, definitions).result).toBe('UNCOVERED');
   });
+  it('runs the real raw-fetch wrapper and catches its parser before state update', async () => {
+    const action = inventory.actions.find(a => a.owner === 'loadFarmMapAvailability' && a.kind === 'request');
+    const definition = defaultProtocolDefinitions(inventory).find(d => d.actionId === action.id);
+    const result = await runProtocolDefinition({ action, definition, sourceText: clientText,
+      adapter: { request: async () => sourceResponse({ maps: [], towns: [] }) } });
+    expect(result.result).toBe('FAIL');
+    expect(result.firstBrokenTransition).toBe('client_parse');
+    expect(result.reason).toContain('格式錯誤');
+  });
+  it('executes the supply submit callback and rejects an authoritative settings readback mismatch', async () => {
+    const definition = defaultProtocolDefinitions(inventory).find(d => d.name === '補給表單真實submit回呼');
+    const action = inventory.actions.find(a => a.id === definition.actionId);
+    const result = await runProtocolDefinition({ action, definition, sourceText: clientText,
+      adapter: mockProtocolAdapter(definition, { readback: { supplyCycle: { enabled: false } } }) });
+    expect(result.firstBrokenTransition).toBe('authoritative_readback');
+    expect(result.reason).toBe('AUTHORITATIVE_READBACK_MISMATCH');
+    expect(defaultProtocolDefinitions(inventory).filter(d => d.name.startsWith('HP60補給往返投影'))).toHaveLength(4);
+  });
 });
