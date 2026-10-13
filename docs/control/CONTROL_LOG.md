@@ -1,3 +1,19 @@
+## 2026-10-14T07:37:54+08:00 | G8L-171 | gb-gacha25 READY
+
+READY PR #59 head=a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309 (delta for Opus); PREREQ_SWEEP gaps=7 fixed=7
+
+- 任務 G8L-171，產品分支 fix/G8L-171-private-assets-policy；正常推送 01fc02c43b8933b179b7ac3c22b4e554011c020a、0e92279671d9b6e6881163e1807a5abb9637b9d7、a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309，remote exact head 與 PR 連接器讀回 PASS。main=f1171f76cf504e5515007b735c8ffe0f9115826d；PR OPEN、merged=false，說明已更新並核對同文。
+- LAST_GOOD=745de587 已有 record 與原素材證據；CURRENT=固定2145檔 gacha WEB_PRIVATE_ADD 全路徑候選；FIRST_BROKEN_TRANSITION=私有 inventory 缺2145檔且原准入只接受G121/G90；ROOT_CAUSE=缺gacha專用profile／producer／publisher，未使用record也觸發素材依賴。
+- MINIMAL_FIX=七項工程缺口均 FIX_MINIMAL：exact private package／read contract／materializer；hash-bound release producer；publisher＋main tooling pin；非gacha WEB_ONLY；APPLIED 玩家身分；rehearsal比較pin＋兩個debug checker tooling路徑；TEST_PLAYER兌換locked＋poster素材解碼。完整前代 private manifest 保留、Native／SQL保留、每檔size／SHA驗證；私有bytes不進公開Git。
+- FILES_CHANGED=16檔，317新增／61刪除行；詳PR #59與git diff 745de587..a9750ea5。必要引用19入口已核對，authority JSON位於指定AUTHORITY_REF，其餘檔案存在，verbatim restoration不適用。沒有素材缺失或遊戲內容變更，未建立內容卡。
+- TESTS=GitHub CI run38485099024全綠，498 tests／494 PASS／0 FAIL／4 SKIP，KRM、structure budget、offline scenario matrix PASS；https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38485099024。gacha regression13/13 PASS。先前run38484842925唯一failure為poster將a-gacha整組變成source not_applicable，已將poster移至原c-potions素材組，保留source UI檢查，最終CI覆核PASS。
+- 非正式rehearsal19/19 PASS，實際比較pin=01fc02c4、最終head=a9750ea5的tooling continuation測試PASS；政策／release-content diff仍拒絕。rehearsal使用隔離adapter與synthetic authority，REAL_BROWSER／CANONICAL_REMOTE不在證據內。
+- 2145個原始檔共26,478,018 bytes的非Production private Git builder／reader／完整候選雜湊讀回／APPLIED private-add身分／SHA不符與drift拒絕PASS，fixture cleanup PASS。新store以alternates保留前代物件存取，無前代複製。mode=NON_PRODUCTION_REAL_BYTES_SYNTHETIC_PRIVATE_AUTHORITY；remote_published=false、canonical_private_release_admitted=false。證據gb-gacha25-run/PRIVATE_ADD_REAL_BYTES.json、REHEARSAL_FINAL.json、gacha-final.tap。
+- DEBUG_TOOL_GATE=PASS（唯讀registry-only檢查，沿PREREQ_SWEEP證據）；DEBUG_TOOL_IDS=NONE，原因為policy／source准入修正，runtime debug trace不適用；DEBUG_TOOL_COMMAND=node scripts/check-debug-tool-evidence.mjs --registry-only --json；DEBUG_TOOL_RESULT=registry-only PASS；DEBUG_TOOL_CHECK=PASS；DEBUG_TOOL_EVIDENCE=PREREQ_SWEEP.json。debug registry與G8L-184未修改。九項既有lint仍由G8L-188列管。
+- INVENTORY_CHECK沿用attempt1 present=0/2145、sha256_match=0/2145、missing=2145、mismatch=0，未重跑。Production state SHA256前後同22e268012f5ec5e899b8ab35ffc7d8a3d723990d314d23fc00167a86eb5146f7。PRODUCTION_TOUCHED=NO；部署／正式private ref發布／LIVE_ACCEPTANCE=NOT_RUN；首頁載入、API p50/p95、操作反應、long task／FPS=NOT_MEASURED。
+- READY=SOURCE_PR_CI_GREEN_FOR_OPUS_DELTA；LIVE_DONE=NO。draw/redeem維持LOCKED。後續Opus delta review、merge、clean exact main tooling、canonical private pin與admission、freeze／owned lease、完整Web apply、TEST_PLAYER desktop/mobile與量測、acceptance／finalize均由owner依交付報告第5節接續；本輪STOP，未合併、未部署。
+- 控制紀錄只變更docs/control/CONTROL_LOG.md，先正常推送control-log後完整同文留言G8L-171並核對；本筆日誌自身SHA與同步結果在當次STATUS與對話回報。全專案進行中分支數未確認。產品tracked無未推送變更；既有untracked .githooks四檔與scripts/__pycache__/保留、不納入提交，run證據保留於gb-gacha25-run。
+
 ## 2026-10-14T07:13:40+08:00 | G8L-171 | gb-gacha25 PREREQ_SWEEP
 
 PREREQ_SWEEP gaps=7；Production READ_ONLY；2145 筆 inventory 沿用 attempt 1，未重跑。
