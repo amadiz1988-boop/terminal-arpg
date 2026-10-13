@@ -1,3 +1,13 @@
+## 2026-10-13 23:29:10 +08:00 | BRANCH CLEANUP (merged only) | G8L-185 / G8L-171 / G8L-166
+
+依專案管家 23:28（G8L-185）：5 條上限不變，只刪已完全合併 origin/main 的遠端分支（git branch -r --merged origin/main 核對）。刪除前記錄：
+- chore/G8L-166-hp60-native-web-release = f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30
+- chore/G8L-171-web-6b189292-ref = 6b18929200250339f9e32c60787006377b5fc0cb
+- chore/G8L-171-web-only-prereqs = 599d44c1e096c6c57c164de22624b0d33ea306b4
+程式碼無引用上述分支名稱（僅 docs 歷史紀錄）。未合併分支一律不刪。G8L-166 狀態 Done。
+進行中分支數=5；口徑：未合併 origin/main 的 origin G8L 編號任務分支。寫入者：Grok Bot executor（協調者），model 不適用（非 Codex run）。
+
+
 ## 2026-10-13T23:28:59.5215210+08:00 | G8L-171 MERGE START | PR53 registry 修正
 
 - Linear：G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session 01a135dd-dd5c-78e3-b8b1-c15c5e4ba0c5 已核對。
