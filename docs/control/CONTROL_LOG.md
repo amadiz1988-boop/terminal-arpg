@@ -1,3 +1,15 @@
+## 2026-10-13 09:25:10 +08:00 | DONE | G8L-169 f15 正式部署 BLOCK：archivePlanOnly 前置失敗
+
+- 任務：G8L-169 f15，model=opus-5.5 effort=medium（Claude Code）。DONE 只代表本輪停止交件，正式部署未完成；卡片維持 In Progress。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。HEAD=origin 分支=origin/main=92b0fe50cb8777ebe24e3bdad5d30d86e03d49ed（fast-forward 後普通 push）。本輪沒有產品 commit。START 紀錄 555587a8173914ac86651403d7b80f719a826cc2 已推送 origin/control-log。
+- 容量計畫：f14 plan SHA256 72111AD1B660A827D72D9B6EFD7000562B7534BDDC85B80D09F35161F8159992 與 main 一致；guard SHA256 1C60105E… 未變，真實 guard exit0（46.7ms）。
+- PASS：produce 12893ms（metadata 6930531 bytes，release digest 81400F80CCB012FBA9419D3AB7699CA54FE1864AFA254CC280EAFB781EDEDACC）、pin 2800.7ms、bind 7085.9ms、binding-check 2472.5ms（KRM_SEAL_INPUTS_VALIDATED）。
+- BLOCK：archivePlanOnly exit1，121535.5ms，錯誤原文「KRM_ADMISSION_FAILED:KRM_ROLLOVER_GATE:webAdmission,KRM_ROLLOVER_GATE:nativeProvenance,KRM_ROLLOVER_GATE:capabilitySuperset,WEB:CANDIDATE_NOT_EXACT_SHA,NATIVE_SOURCE:GIT_FAILED:ls-remote,CAPABILITIES:KRM_CAPABILITY_INPUTS_REQUIRED」。BASELINE 本輪 COMPLETED（PR #28 修正生效），階段 BASELINE 105666.8ms 最慢。
+- 唯讀查證：(1) Native release_ref refs/heads/fix/G8L-162-hp-rules-after-supply 在 ghost-island-rathena origin 已不存在（ls-remote exit2）；208b9d6a 已經 PR #1 合併進 main 4e35fb7e，分支已刪。(2) Web candidate_root C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007 HEAD=2060ac96「wip: handoff before cursor migration」（2026-10-12 14:15），manifest 要求 web_git_sha 74290a56；遠端 refs/heads/codex/g106-cr-supply-test-entry-20261012 也已指向 2060ac96，工作樹另有未追蹤 public/ro/client/effects/。(3) CAPABILITIES 因前兩項缺輸入連帶失敗。
+- 未執行：seal capacity plan/guard、materialize、authority prepare/publish、v2 precheck/admit/seal、apply（lease 90a7785d 仍 fence40）、health、TEST_PLAYER desktop/mobile、補給往返、效能、acceptance/finalize、Web 6b189292 全部 NOT_RUN。另查 repo 內沒有非測試用的 krm-acceptance-v1 產生工具，Web release/tests/acceptance 檔也未提供，後續仍需中控決定。
+- Production：寫入 0。lease/pending/state/前代 journal 四份 SHA 與 f13 相同，successor 目錄不存在；沒有 restart、rollback、手改 state/lease/journal/receipt。
+- 待決策：中控決定 Native release_ref 處置（恢復 fix/G8L-162-hp-rules-after-supply 指向 208b9d6a，或改工具/契約接受 main 4e35fb7e，需 PR）；Web candidate 工作樹 owner 協調回到 74290a56 或重新產生 candidate；acceptance 檔產生流程。沒有遊戲內容事項需要使用者決定。
+- Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f15-done.txt 由中控貼至 G8L-169。
 ## 2026-10-13 09:19:07 +08:00 | START | G8L-169 f15 HP60 Native＋Web 正式部署
 
 - 任務：G8L-169 f15，model=opus-5.5 effort=medium（Claude Code），使用者同意此純修 bug 正式部署，中控授權；卡片維持 In Progress。
