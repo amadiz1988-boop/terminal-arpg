@@ -1,3 +1,7 @@
+## 2026-10-13 16:28:26 +08:00 | CORRECTION | G8L-169 gb-d1b START
+
+The previous gb-d1b START (42d16569) did not actually launch, because the worktree add failed (the branch is already checked out in g8l169-exec-cont). Real launch: time=2026-10-13T16:28:26+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont branch=fix/G8L-169-executor-continuation head=1e97d4bb model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal.
+
 ## 2026-10-13 16:28:09 +08:00 | START | G8L-169 gb-d1b fix rd1 findings 1-2 on PR #41
 
 START gb-d1b card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:28:09+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-d1-fix branch=fix/G8L-169-executor-continuation head=1e97d4bb basis=Grok Bot technical decision (NOT user approval)
