@@ -1,3 +1,37 @@
+## 2026-10-13 17:50:50 +08:00 | CLAUDE DONE sync + NOTE + START | G8L-179 gb-179d / gb-179e
+
+DONE gb-179d 2026-10-13T17:50:07+08:00 model=opus-5.5 effort=medium via Claude Code CLI
+START see gb-179d-start.txt (2026-10-13T17:46:34+08:00)
+CARD G8L-179 BRANCH feat/G8L-179-deploy-tool 91bc56b7 -> 6f599597abe4c948d8c12f3f4d49151bfd72129f (normal push OK; remote == local)
+FIXES
+1 (BLOCKING) FIXED: ops/ro-stack/krm-tooling-continuation.mjs TOOLING_PATHS_V1 adds /^\.github\/workflows\//.
+  Tests: .github/workflows/ci.yml classified tooling; .github/CODEOWNERS and .github/actions/* stay NOT_TOOLING.
+  New realContinuationDiff(d,root,pin) + HP60_RELEASE_PIN=81eb82f796553b09fc5328ac85eccdc4a7991f50 in krm-rehearsal.mjs; returns TOOLING_ONLY/NOT_TOOLING or SKIPPED_NO_GIT/HEAD_IS_PIN/PIN_ABSENT/PIN_NOT_ANCESTOR.
+  Test 'this checkout: HP60 pin..HEAD is a tooling-only continuation' runs on the real repo, t.skip when pin absent (CI shallow clone). Locally ran (not skipped): TOOLING_ONLY, 39 paths, rejected [].
+  Rehearsal continuation stage now also checks the real pin..HEAD diff; NOT_TOOLING fails REHEARSAL_REAL_DIFF_NOT_TOOLING with rejected details; detail.real_diff reported. Tests: temp-repo unit test (tooling/absent pin/product file) and a rehearsal stage-block test.
+2 FIXED: krm-error-hints.mjs rule /(^|_)LEASE|FENCE|PENDING/; test asserts V2_PRODUCER_RELEASE_CHANGED and KRM_RELEASE_SCOPE no longer get the lease hint, LEASE codes still do.
+3 FIXED: krm-release-executor.mjs markPhase('stage.'+s) on its own line.
+4 NOT TOUCHED: PR body (control session).
+RUNS
+- node --test ops/ro-stack/tests/test-krm*.mjs (KRM_TIMING_DIR/KRM_OUTPUT_DIR in temp): 419 tests, 418 pass, 0 fail, 1 skipped (pre-existing HP60 build skip), exit 0
+- node ops/ro-stack/krm-rehearsal.mjs from temp cwd: PASS 19/19, exit 0, cwd only had env-directed o/t dirs, removed
+- node scripts/check-structure-budget.mjs: PASS violations=0 (pre-commit staged check also PASS)
+CI Linux-safe: new tests use temp git repos; real-checkout test skips when pin object absent.
+PRODUCTION_TOUCHED=NO; config.toml/credentials NONE; PROCESSES_KILLED=NONE; force/rebase/merge NONE
+Untracked .githooks/* and scripts/__pycache__ pre-existing, left untouched.
+Linear G8L-179; branches touched: feat/G8L-179-deploy-tool (pushed); unpushed: none; project-wide active branch count: not inventoried.
+
+---
+
+NOTE:
+- I added the Output + CI sections to the PR #42 body via the sanctioned GitHub connector.
+- I removed worktree g8l179-ci and its local branch. Its untracked .githooks/* (5 files, identical to those in g8l169-exec-cont, plus pre-commit) are backed up in %TEMP%\g8l179-ci-untracked-backup with sha256 recorded.
+- I removed review worktrees g8l179-review-ra/rb/rc. Their only untracked content was the same .githooks/* and a generated scripts/__pycache__.
+- Rule now in every sub-run prompt and on the AGENTS.md pending list: SECURITY: never read or use stored git credentials or tokens, and never call the GitHub REST API directly. Use only git push (normal) or the sanctioned connector; leave PR bodies to the control session.
+- #40, #41 and rathena #2 are left alone today.
+
+START gb-179e card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:50:50+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=6f599597 scope=krm-dashboard-phase.ps1:288 stderr separated from JSON (Grok Bot technical decision)
+
 ## 2026-10-13 17:46:23 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-r179c (BLOCKING 1) / gb-179d
 
 DONE gb-r179c 2026-10-13T17:45:30+08:00 model=opus-5.5 effort=medium via Claude Code CLI
