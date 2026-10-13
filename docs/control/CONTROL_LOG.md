@@ -1,3 +1,13 @@
+## 2026-10-13 23:22:11 +08:00 G8L-184 PRODWRITE START
+model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
+分支：test/G8L-184-test-tooling-v1；產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447；產品推送狀態另見 PROGRESS。
+租用 owner=G8L-182-HP60；目標=TEST_ONLY；測試身分={"accountId":2000169,"charId":150110,"username":"jobtest_t184_becc490ff7","characterName":"jobtest_t184_becc490ff7"}。
+SQL（參數值省略）=UPDATE `char` SET `base_level`=?,`job_level`=?,`hp`=?,`max_hp`=? WHERE char_id=? AND account_id=?。
+限制：僅離線測試帳號／角色準備，is_test=1；無 GM、廣播、PA attach、部署或重啟。
+檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
+測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
+待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
 ## 2026-10-13T23:12:40.0484038+08:00 G8L-171 REGISTRY PASS / SOL REVIEW START
 
 Linear = G8L-171；分支名額阻擋 G8L-185。
