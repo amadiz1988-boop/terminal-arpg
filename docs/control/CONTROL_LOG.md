@@ -1,3 +1,12 @@
+## 2026-10-13 10:40:07 +08:00 (Asia/Taipei) | START | G8L-169 f17 HP60 正式部署
+
+- model=opus-5.5 effort=medium（Claude Code）
+- 任務：G8L-169，代號 f17。使用者已同意正式部署（只修 bug），中控授權。卡片維持 In Progress，正式機驗收全過才標 Done。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。merge origin/main 1b0cc25c79ec4fbcb6fbca1ea623a276ccf255f9（fast-forward，PR #29 已合併）後普通 push；工具採 main exact SHA 1b0cc25c。
+- 範圍：(1) Native HP60：web candidate stage（4 檔 hash-pinned overlay，g106 唯讀）→ produce（f17 容量計畫）→ pin → bind → binding-check → archivePlanOnly → seal → v2-materialize → authority prepare/publish → v2-precheck/admit/seal → 沿用 lease 90a7785d，fence 40→41 apply（Native 208b9d6a）→ health。(2) TEST_PLAYER desktop 1440x1000／mobile 390x844 正式機驗收與效能，acceptance → v2-acceptance → v2-finalize。(3) Web 6b189292 WEB_ONLY：G8L-171 PR 未合併時標 BLOCKED_ON_G8L-171。
+- 部署：尚未執行。測試：尚未執行。
+- 限制：不 force push、不 rebase、不改工具重試、不手改 state/lease/journal/receipt、不回滾、不手動重啟；任何前置失敗即停止回報。
+
 ## 2026-10-13 10:38:59 +08:00 | MERGE START | G8L-169 PR #29
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/29. Reviewed head 3f304f4ec42f62e49966bc4629e9883fc92571f0, which replaces the 5cb8cba7 recorded in the f16 DONE; correction recorded here. Base main 92b0fe50.
