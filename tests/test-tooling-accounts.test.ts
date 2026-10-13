@@ -11,15 +11,18 @@ describe('G8L-184 account fixtures', () => {
     let now = 0;
     const store = new MemoryPool(), adapter = memoryFixtureAdapter();
     const pool = createAccountLeases({ store, adapter, now: () => now, ttlMs: 1000 });
-    const a = await pool.acquire({ owner: 'CR1', scenario: { hpPercent: 60 } });
-    const b = await pool.acquire({ owner: 'CR2' });
+    await expect(pool.acquire({ owner: 'HP60' })).rejects.toThrow('INVALID_LEASE_REQUEST');
+    const a = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'HP60/G8L-182', hpPercent: 60 } });
+    const b = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'CR2' } });
+    expect(a.owner).toBe('G8L-184');
+    expect(store.rows[0].lease.scenario).toEqual(a.scenario);
     expect(b.accountId).not.toBe(a.accountId);
     await pool.release(a);
-    const c = await pool.acquire({ owner: 'G8L-182' });
+    const c = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'G8L-182' } });
     expect(c.accountId).toBe(a.accountId);
     expect(adapter.states.get(c.charId).hpPercent).toBe(100);
     now = 1001;
-    const d = await pool.acquire({ owner: 'next' });
+    const d = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'next' } });
     expect(d.accountId).toBe(a.accountId);
     await expect(pool.release(c)).rejects.toThrow('LEASE_OWNER_MISMATCH');
   });
@@ -33,13 +36,13 @@ describe('G8L-184 account fixtures', () => {
     const pool = createAccountLeases({ store: new MemoryPool(), adapter: {
       ...adapter, discoverIdle: async () => existing,
     } });
-    expect((await pool.acquire({ owner: 'CR1' })).accountId).toBe(existing.accountId);
+    expect((await pool.acquire({ owner: 'G8L-184' })).accountId).toBe(existing.accountId);
     expect(creations).toBe(0);
   });
   it('cleans in finally even when the tested behavior fails', async () => {
     const store = new MemoryPool(), adapter = memoryFixtureAdapter();
     const pool = createAccountLeases({ store, adapter });
-    await expect(pool.withFixture({ owner: 'bug', scenario: { hpPercent: 60 } }, async () => {
+    await expect(pool.withFixture({ owner: 'G8L-184', scenario: { name: 'HP60/G8L-182', hpPercent: 60 } }, async () => {
       throw new Error('SUPPLY_RETURN_FAILED');
     })).rejects.toThrow('SUPPLY_RETURN_FAILED');
     expect(store.rows[0].lease).toBeNull();
@@ -49,17 +52,17 @@ describe('G8L-184 account fixtures', () => {
     let now = 0;
     const store = new MemoryPool(), adapter = memoryFixtureAdapter();
     const pool = createAccountLeases({ store, adapter, now: () => now, ttlMs: 1000 });
-    const a = await pool.acquire({ owner: 'one' });
+    const a = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'one' } });
     store.rows[0].online = true; now = 1001;
-    const b = await pool.acquire({ owner: 'two' });
+    const b = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'two' } });
     expect(b.accountId).not.toBe(a.accountId);
     expect(store.rows[0].cleanupError).toBe('CHARACTER_ONLINE');
     await expect(pool.release(a)).rejects.toThrow('CLEANUP_FAILED');
   });
   it('separates player and GM roles and rejects real-player broadcast recipients', async () => {
     const store = new MemoryPool(), pool = createAccountLeases({ store, adapter: memoryFixtureAdapter() });
-    const gm = await pool.acquire({ owner: 'setup', role: 'TEST_SUPERUSER' });
-    const player = await pool.acquire({ owner: 'acceptance' });
+    const gm = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'setup' }, role: 'TEST_SUPERUSER' });
+    const player = await pool.acquire({ owner: 'G8L-184', scenario: { name: 'acceptance' } });
     expect(gm.groupId).toBe(99); expect(player.groupId).toBe(0);
     expect(testIdentity(gm)).toBe(true);
     expect(testBroadcastRecipients([gm, player])).toEqual([gm.charId, player.charId]);

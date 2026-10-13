@@ -14,6 +14,8 @@
 
 ## 租用、重用與自動重置
 
+所有租約 owner 固定為 `G8L-184`；CR1／CR2、HP60／G8L-182 等名稱放在 `scenario.name`，例如 `{"name":"HP60/G8L-182"}`。角色及回傳租約保存同一份 scenario，owner 不相符時拒絕。
+
 同一角色只能有一位租用者。pool 保存在 Git 外的受控本地 JSON，檔案鎖涵蓋讀取、逾時回收、provisioning 及原子替換。先選同 role 的閒置帳號；全滿才建新帳號。lease token 驗證歸還權限，預設 15 分鐘，最大 60 分鐘。
 
 pool 沒有閒置角色時，SQL adapter 先查同 namespace、同 role、is_test=1、offline 且無 resident PA 的既有帳號，再考慮建立新帳號。其他 owner 的歷史固定測試身分不擅自接管。
@@ -101,13 +103,13 @@ mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt�
 ```powershell
 node scripts/test-tooling.mjs native-reference --native-root C:/Users/Administrator/source/ghost-island-rathena --output <來源.json>
 node scripts/test-tooling.mjs gm-plan --scenario <GM情境.json>
-node scripts/test-tooling.mjs accounts --mode memory --operation fixture --owner G8L-182 --scenario <情境.json>
-node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --owner CR1
-node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --execute --owner CR1 --output <租用.json>
+node scripts/test-tooling.mjs accounts --mode memory --operation fixture --owner G8L-184 --scenario <情境.json>
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --owner G8L-184
+node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation acquire --execute --owner G8L-184 --output <租用.json>
 node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation release --execute --lease <租用.json>
 node scripts/test-tooling.mjs accounts --mode sql --database g8l_test_local --operation reclaim --execute
 node scripts/test-tooling.mjs production-gate
-node scripts/test-tooling.mjs accounts --mode sql --production --database ragnarok --operation acquire --owner CR1 --role TEST_SUPERUSER --execute --output <CR1租用.json>
+node scripts/test-tooling.mjs accounts --mode sql --production --database ragnarok --operation acquire --owner G8L-184 --role TEST_SUPERUSER --execute --output <CR1租用.json>
 node scripts/test-tooling.mjs accounts --mode sql --production --database ragnarok --operation release --execute --lease <CR1租用.json>
 ```
 

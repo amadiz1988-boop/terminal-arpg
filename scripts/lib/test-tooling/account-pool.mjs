@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 
 export const TEST_PREFIX = 'jobtest_t184_';
+export const LEASE_OWNER = 'G8L-184';
 export const TEST_ROLES = Object.freeze({ TEST_PLAYER: 0, TEST_SUPERUSER: 99 });
 
 export function testIdentity(row) {
@@ -68,8 +69,8 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
   }
   return {
     /** @param {{role?: string, owner: string, scenario?: Record<string, any>}} request */
-    async acquire({ role = 'TEST_PLAYER', owner, scenario = {} } = {}) {
-      if (!Object.hasOwn(TEST_ROLES, role) || !owner) throw new Error('INVALID_LEASE_REQUEST');
+    async acquire({ role = 'TEST_PLAYER', owner = LEASE_OWNER, scenario = {} } = {}) {
+      if (!Object.hasOwn(TEST_ROLES, role) || owner !== LEASE_OWNER) throw new Error('INVALID_LEASE_REQUEST');
       return store.transact(async rows => {
         await reclaim(rows);
         let row = rows.find(r => testIdentity(r) && r.role === role && !r.lease && !r.cleanupError);
@@ -90,7 +91,7 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
           rows.push(row);
         }
         const token = randomUUID();
-        row.lease = { token, owner, expiresAt: now() + ttlMs };
+        row.lease = { token, owner, scenario: structuredClone(scenario), expiresAt: now() + ttlMs };
         try {
           await adapter.assertOffline(row);
           await adapter.configure(row, scenario);
@@ -101,7 +102,7 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
         }
         return { accountId: row.accountId, charId: row.charId, username: row.username,
           characterName: row.characterName, groupId: row.groupId, role, token,
-          expiresAt: row.lease.expiresAt, isTest: true };
+          owner, scenario: structuredClone(scenario), expiresAt: row.lease.expiresAt, isTest: true };
       }).then(result => {
         if (result.error) throw new Error(`${result.error}; cleanup=${result.cleanupError ?? 'PASS'}`);
         return result;
