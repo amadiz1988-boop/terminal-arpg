@@ -104,7 +104,7 @@ export async function loadGachaMedia(repo,source,root){
   const files=[GACHA_MODULE,GACHA_RECORD].map(p=>{const r=git(repo,['rev-parse','--verify',source.sha+':'+p]);need(!r.error&&r.status===0,'GACHA_SOURCE:'+p);
     const bytes=source.tree_reader.read(p);return {path:p,git_blob:r.stdout.trim(),sha256:bytesHash(bytes),bytes};});
   // The module may import only Node built-ins; anything else would load code from outside the pinned commit.
-  need([...files[0].bytes.toString('utf8').matchAll(/from\s*['"]([^'"]+)['"]|import\s*\(/g)].every(m=>m[1]?.startsWith('node:')),'GACHA_MODULE_IMPORTS');
+  need([...files[0].bytes.toString('utf8').matchAll(/\b(?:from|import)\s*['"]([^'"]+)['"]|\bimport\s*\(/g)].every(m=>m[1]?.startsWith('node:')),'GACHA_MODULE_IMPORTS');
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'krm-source-gacha-'));
   try{
     for(const f of files){const t=path.join(dir,f.path);fs.mkdirSync(path.dirname(t),{recursive:true});fs.writeFileSync(t,f.bytes);}

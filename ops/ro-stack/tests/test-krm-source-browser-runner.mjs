@@ -128,6 +128,15 @@ test('gacha media: candidate SHA module and record serve the staged root read-on
   assert.deepEqual(fx.external,[]);
   assert.equal((await fetch(at(plain)+url)).status,204);assert.deepEqual(plain.external,['204 '+url]);assert.deepEqual(plain.gachaMedia,[]);
 });
+test('gacha media rejects external static, side-effect and dynamic imports before loading',async t=>{
+  const f=fixtureRepo(t),stage=path.join(f.root,'stage');fs.mkdirSync(stage);
+  for(const statement of ["import x from './outside.mjs';","import './outside.mjs';","import('./outside.mjs');"]){
+    for(const [p,b] of [[GACHA_MODULE,statement+'\nexport function serveGachaMedia(){}\n'],[GACHA_RECORD,'{}']]){
+      fs.mkdirSync(path.dirname(path.join(f.repo,p)),{recursive:true});fs.writeFileSync(path.join(f.repo,p),b);}
+    git(f.repo,'add',GACHA_MODULE,GACHA_RECORD);git(f.repo,'commit','-q','-m','external import');
+    await assert.rejects(loadGachaMedia(f.repo,bindSource(f.repo,git(f.repo,'rev-parse','HEAD')),stage),/GACHA_MODULE_IMPORTS/);
+  }
+});
 const browser=BROWSERS.find(x=>fs.existsSync(x));
 test('fixture mode headless run is accepted by deriveBrowserGates for its SHA only',{skip:!browser&&'no installed Chrome/Edge'},async t=>{
   const f=fixtureRepo(t),out=freshDir(f.root,'out');
