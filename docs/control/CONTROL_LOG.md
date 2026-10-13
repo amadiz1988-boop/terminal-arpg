@@ -1,3 +1,7 @@
+## 2026-10-13 16:36:05 +08:00 | STOPPED | G8L-169 gb-d1b
+
+The user changed priority (16:34/16:35): today only G8L-179. I stopped gb-d1b (Cursor Opus, my own run) at 16:35 +08:00 before it committed. Its untested WIP is saved as 8eb5b16e on branch wip/G8L-169-d1b. PR #41 is unchanged (head 1e97d4bb, review BLOCKING, not merged). Production is untouched: APPLIED rev12, lease 90a7785d ACTIVE fence 41. No HP60 production step today.
+
 ## 2026-10-13 16:28:26 +08:00 | CORRECTION | G8L-169 gb-d1b START
 
 The previous gb-d1b START (42d16569) did not actually launch, because the worktree add failed (the branch is already checked out in g8l169-exec-cont). Real launch: time=2026-10-13T16:28:26+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont branch=fix/G8L-169-executor-continuation head=1e97d4bb model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal.
