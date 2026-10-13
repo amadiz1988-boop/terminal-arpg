@@ -1,3 +1,7 @@
+## 2026-10-13 19:14:15 +08:00 | MERGE DONE | terminal-arpg PR #44 (G8L-180)
+
+MERGE DONE: PR #44 merged into terminal-arpg main as merge commit 3f23382c (parents f5f2ce37 + 34153726). Remote head branch auto-deleted by delete_branch_on_merge; local worktree g8l-agents-rules removed. AGENTS.md line 45 now carries the model split and the new safety/flow rules.
+
 ## 2026-10-13 19:13:49 +08:00 | MERGE START | terminal-arpg PR #44 (G8L-180)
 
 MERGE START PR #44 'G8L-180: AGENTS.md 更新模型分工與安全／流程規則', head 34153726, base main f5f2ce37. Change: AGENTS.md line 45 only (400 lines, STRUCTURE_BUDGET PASS). CI 'test' success on 34153726. Review model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI, hidden: first pass 19:07 BLOCKING (rehearsal vs Single Runtime Policy + 4 nits), fixed in 34153726, second pass 19:10 VERDICT=CLEAN. Docs-only logged merge-freeze exception during HP60 deploy (user decision 18:59; gb-hp60c tool root pinned at f8f6b115, does not pull main). Merge method: normal merge commit.
