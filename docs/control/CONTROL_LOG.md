@@ -1,3 +1,23 @@
+DONE gb-f21
+G8L-169 team=G8land run=f21 model=gpt-6.1-sol effort=ultra Fast=使用者設定；actual runtime=UNKNOWN。
+開始=2026-10-13T11:54:25.2210248+08:00 Asia/Taipei；鏈停止=2026-10-13T12:09:34.8100000+08:00；DONE全文時間=2026-10-13T12:13:38.7986309+08:00。
+分支=https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+RESULT=BLOCKED；STOP={"result":"STOP_RECOVER","error":"KRM_FINITE_ARCHIVE_PLAN_REQUIRED"}，hp60-authority-prepare exit1。
+已通過=candidate/produce/pin/bind/binding-check/archivePlanOnly/seal capacity builder/guard/v2-materialize。archivePlanOnly419720.5ms，materialize318460.2ms，authority-prepare21210.2ms。
+新copy_plan=5730檔、565046478 bytes、metadata_reserve_bytes182646；seal guard PASS projected565229124 bytes。F1全數落實，全部用全新f21輸出、容量計畫及wrapper。
+ROOT_CAUSE=sealed copy bundle缺archive_plan，契約archive_limits有值，authority forceFull verifier在krm-finite-archive.mjs:126拒絕。未改工具、未重試；交中控安排工具owner最小PR。
+Tooling/main/head/遠端工作分支=c0e50f2e3df674ff0eb3e5f2deffac97e39259cb；正常merge/push成功，clean。
+Native維持source208b9d6a、release pin4e35fb7e；已驗祖先關係至rathena main953340a8，未bump。
+新executor fingerprint=4843AB35D8C070B444615E5312D0794C6A1B885E042C01569CFC5FCDD4DBF616。
+新release digest=51762C46C0DE223A87812EB425505CB3A8CF5A1BB401DFECCA7DD0926A894F3E。
+sealed bundle SHA256=40A65FBDE048ADF1249B56A12175A4E0EC20F77DDDDC5136032EEF1F50120117；本機封存完成，未發布或部署。
+START到阻擋=909.589 秒（15分9.589秒）；START到DONE全文=1153.578 秒。舊39分鐘為完整鏈基準，本輪未完成，無法得出完整部署加速結論。
+PRODUCTION_TOUCHED=NO；publish/apply/restart/rollback/health/acceptance/finalize及Web全部NOT_RUN。deploy id=無。
+lease/前代journal/bundle三項hash未變；lease90a7785d ACTIVE fence40，未RELEASED；drift=OPEN。HP60 TEST_PLAYER desktop/mobile/補給往返及perf=NOT_RUN/NOT_MEASURED。
+Linear G8L-169維持In Progress；START/DONE由中控貼Linear。全專案進行中分支數UNKNOWN；本輪新分支/worktree0、未推送產品變更0。
+完整逐步timing、原始錯誤、SHA、容量及證據=%TEMP%/gb-f21-r.txt；.local/g8l169-f21。
+CONTROL_LOG START=565131d203eb178346545f3efb532ccabb200cde已push；本DONE只寫docs/control/CONTROL_LOG.md，commit/readback在結果檔末尾補記。
+
 START gb-f21
 G8L-169 team=G8land run=f21
 model=gpt-6.1-sol effort=ultra Fast=使用者設定；actual runtime model/effort=UNKNOWN，介面未提供獨立查證值。
