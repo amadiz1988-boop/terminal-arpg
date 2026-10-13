@@ -1,3 +1,10 @@
+## 2026-10-13 11:15:02 +08:00 | MERGE START | G8L-175 PR #35
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/35 (head 9ec8f106123447507371a114055b70718499baad, base main)
+- Content: isMainWebForward now requires kind==='WEB_ONLY'. A NATIVE_SUCCESSOR keeping web 6b18929 no longer throws KRM_WEB_MAIN_SCOPE. The WEB_ONLY 6b189292 strict path is unchanged. 2 files (+22/-3).
+- Implementation: gb-f4 model=claude-opus-5-5 effort=medium. Independent review: gb-r35 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. KRM 345 tests, 344 pass, 0 fail, 1 skip (already there); structure budget PASS.
+- Must merge before the Web 6b189292 deploy, as the user decided. f19 (gpt-6.1-sol ultra) checks for this on origin/main before its Web step.
+- Merge: Grok Bot (中控 executor).
 ## 2026-10-13 11:13:18 +08:00 (Asia/Taipei) | START | G8L-169 f19 HP60 Native/Web 部署鏈
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者指定設定；本輪未修改 config.toml。模型設定依本輪指示記錄，未以 runtime API 獨立查證。
