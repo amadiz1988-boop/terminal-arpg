@@ -16,6 +16,10 @@ const root = process.cwd();
 const blocked = LOCAL_INGEST_ROOT + '/ops/ro-stack/dashboard/assets/pets/bulbasaur/preview-sheet.png';
 const runtime = 'ops/ro-stack/dashboard/assets/pets/bulbasaur/idle.webp';
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+interface AssetRow {
+  path: string; original_path: string; deployment_status: string; storage: string;
+  sha256: string; size: number; source_sha256?: string; ingest_sha256?: string; followup_task?: string;
+}
 const manifest = JSON.parse(fs.readFileSync('docs/assets/G8L-158_LOCAL_ASSET_MANIFEST.json', 'utf8'));
 const reject = (fn: () => unknown) => expect(fn).toThrow('LOCAL_INGEST_NEVER_DEPLOY');
 describe('local-ingest release exclusion', () => {
@@ -109,8 +113,8 @@ Write-Output 'LOCAL_INGEST_POWERSHELL_PASS'
 });
 describe('G8L-158 asset isolation evidence', () => {
   it('keeps exactly 18 runtime rows and moves exactly 211', () => {
-    const pending = manifest.assets.filter((r: any) => r.deployment_status === 'runtime-pending');
-    const moved = manifest.assets.filter((r: any) => r.deployment_status === 'never-deploy');
+    const pending = manifest.assets.filter((r: AssetRow) => r.deployment_status === 'runtime-pending');
+    const moved = manifest.assets.filter((r: AssetRow) => r.deployment_status === 'never-deploy');
     expect(pending.length).toBe(18); expect(moved.length).toBe(211);
     for (const r of pending) { expect(r.path).toBe(r.original_path); expect(r.followup_task).toBe('G8L-161'); }
     for (const r of moved) { expect(r.path).toBe(LOCAL_INGEST_ROOT + '/' + r.original_path); expect(fs.existsSync(r.original_path)).toBe(false); }
@@ -123,14 +127,14 @@ describe('G8L-158 asset isolation evidence', () => {
       const attr = execFileSync('git', ['check-attr', 'filter', '--', r.path], { cwd: root, encoding: 'utf8', windowsHide: true });
       expect(attr.trim().endsWith(r.storage === 'lfs' ? ': lfs' : ': unspecified'), r.path).toBe(true);
     }
-    expect(manifest.assets.filter((r: any) => r.storage === 'lfs').length).toBe(208);
+    expect(manifest.assets.filter((r: AssetRow) => r.storage === 'lfs').length).toBe(208);
   }, 30000);
   it('resolves all 18 dashboard references with their original content hashes', () => {
     const evidence = fs.readFileSync('docs/assets/G8L-158_RUNTIME_DEPENDENCIES.md', 'utf8');
     const rows = [...evidence.matchAll(/^\| (ops\/[^|]+) \| ([^|]+) \|/gm)];
     expect(rows.length).toBe(18);
     for (const [, asset, references] of rows) {
-      const r = manifest.assets.find((r: any) => r.path === asset);
+      const r = manifest.assets.find((r: AssetRow) => r.path === asset);
       expect(hash(fs.readFileSync(asset))).toBe(r.source_sha256);
       for (const ref of references.split('; ')) {
         const file = ref.replace(/:\d+$/, '');
@@ -141,7 +145,7 @@ describe('G8L-158 asset isolation evidence', () => {
     }
   });
   it('resolves every rewritten pet-manifest link and retains the ingest hashes', () => {
-    const changed = manifest.assets.filter((r: any) => r.ingest_sha256);
+    const changed = manifest.assets.filter((r: AssetRow) => r.ingest_sha256);
     expect(changed.length).toBe(3);
     for (const r of changed) {
       const original = execFileSync('git', ['show', '61a202dd90ab015fee1dd43d644637dcf8374165:' + r.original_path], { cwd: root, windowsHide: true });
