@@ -1,3 +1,67 @@
+## 2026-10-13 11:32:50 +08:00 | CLAUDE START/DONE sync | G8L-174 / G8L-173 reviews
+
+### gb-rr2b-start
+
+START 2026-10-13T11:28:57+08:00 model=claude-opus-5-5 effort=medium run=gb-rr2b PR#2 head=de32cb4
+
+### gb-rr2b-done
+
+DONE 2026-10-13T11:32:27+08:00 model=claude-opus-5-5 effort=medium run=gb-rr2b
+PR #2 (G8L-174) head=de32cb4 base=4e35fb7; files: src/map/persistent_agent.cpp (+92/-3), tools/pa-command-contract/test-request-load-policy-read.py (new)
+VERDICT: CLEAN
+
+Checks:
+1. READ_ERROR -> no quarantine, no state write: PASS. request_load erases the runtime before any SQL write and returns false. The non-claim path calls defer_load; the claim path only has the caller reject the command (command table plus rollout event, same pattern as the existing CHALLENGER_REJECTED path). The persistent_agent_state row is not touched.
+2. MISSING / denied / CHARACTER_NOT_FOUND still quarantine: PASS. policy_read defaults to FOUND, so the character_exists==false and account_id==0 short-circuits still quarantine; MISSING gives read_result=MISSING, so it quarantines as ROLLOUT_SCHEMA_UNAVAILABLE; EMERGENCY_DISABLED, ROLLOUT_DISABLED and NOT_ALLOWLISTED are FOUND and quarantine.
+3. Bounded retry, no duplicate, no timer leak: PASS. Max 3 retries (5s/10s/20s), then LOAD_DEFERRED_EXHAUSTED. A failed state read or a char-server outage also uses up an attempt. emplace keeps one pending retry per cid. The tick checks timer_id==tid, erases before request_load, and the timer is one-shot (returns 0). runtimes.emplace still rejects a duplicate CID.
+4. Shutdown/cancel/revision races: PASS. prepare_shutdown deletes every deferred timer and clears the map. The tick re-checks enabled, pa_lifecycle_stopped() and char_server_available. A revision change or a MISSING row drops the retry without a write. acquire_runtime's SQL CAS (revision + c.online=0) still guards ownership.
+5. Game content/balance: PASS. No db/, npc/, conf/ or balance logic touched.
+6. Tests meaningful: PASS. The harness extracts the real request_load, rollout_permitted, the reader, the retry block and the tick from source. Run against the pre-PR source with --expect-legacy, it reproduces the old quarantine (quarantine=1 reason=ROLLOUT_SCHEMA_UNAVAILABLE), so the test fails on the old code and passes on the new.
+
+Test results:
+- test-request-load-policy-read.py: PASS (23 scenarios), exit 0, sourceSha256 bf3815ce...
+- test-request-load-policy-read.py --source <4e35fb7> --expect-legacy: REPRODUCED legacy quarantine, exit 0
+- test-authority-read.py: PASS (9 scenarios), exit 0
+- test-authority-reconnect.py: PASS, exit 0
+- Single-TU compile, persistent_agent.cpp (cl /std:c++17, Release defines, vcxproj include paths): exit 0. No warnings on changed lines (existing C4018/C4819 only).
+
+Findings (all non-blocking):
+| # | Summary | Evidence | Disposition | Reason |
+| 1 | The retry passes the stale pending.record to request_load and compares only revision. character_online and clean_shutdown_reclaimable are not covered by revision. If a native login happens inside the up-to-35s window, the result is quarantine DUPLICATE_OWNERSHIP where a fresh read would give CHALLENGER_REJECTED with no write. | Code reading only, no repro. The SQL CAS c.online=0 still prevents dual ownership. Keeping pending.record is needed for the readmission fields (recovery_to_idle, forced online=false). | NO_FIX | Speculative, needs a native login on a SERVER_AGENT char inside the window. Optional hardening: also drop when current.character_online. |
+| 2 | Quarantine idle recovery: after READ_ERROR exhaustion the command stays ACCEPTED. begin_quarantine_idle_recovery requires no ACCEPTED command, so the admin cannot re-issue until the next map start (load_quarantine_recovery picks it up). Before the PR the command was rejected. | Code reading. The PR comment at process_quarantine_idle_recovery documents this. Needs rollout_permitted to succeed and then fail within the same tick. | NO_FIX | Very low probability, documented, and it self-heals on restart. |
+| 3 | The claim path on READ_ERROR leaves the row SERVER_AGENT-owned (after complete_claim) with no runtime and no retry until restart, and the command is REJECTED OWNERSHIP_CONFLICT. | Code reading. This is the same shape as the existing CHALLENGER_REJECTED path. | NO_FIX | Intended per the PR comment, consistent with existing paths. |
+| 4 | The harness does not exercise prepare_shutdown's cancel loop (it covers the stopped flag and a cleared entry). | Test reading. Inspecting the loop shows delete_timer is called per entry, then clear(). | NO_FIX | Low value, the code is trivially correct. |
+
+Side effects: none in the repo. I removed the tools/pa-command-contract/__pycache__ that importing the test created. Test output dirs are under %LOCALAPPDATA% (Tempgb-rr2b-*) and %TEMP% (gb-rr2b-*). No edits, commits, push, merge, deploy or production access.
+
+### gb-rr3-start
+
+START 2026-10-13T11:29:01+08:00 model=claude-opus-5-5 effort=medium task=PR3 G8L-173 review head=c6c60f2d
+
+### gb-rr3-done
+
+DONE 2026-10-13T11:31:41+08:00 model=claude-opus-5-5 effort=medium
+PR #3 G8L-173 head=c6c60f2d review (no edits/commit/push/merge/deploy)
+VERDICT: CLEAN (code correct for a same-version char+map deploy; 2 deploy-order items RETURN_TO_USER)
+
+Acceptance checks:
+- Undeclared map (char V2=1, map no 0x2b32): filter_legacy returns true early (char.cpp:407), so the legacy 0x2b01 save stays authoritative. registry_owned returns false (char.cpp:414), so the final save calls char_set_char_offline (char_mapif.cpp:589) and world_teleport_available_at is written. PASS
+- Both on: peer tp_v2=true, same path as before. 0x2b30 passes true (char_mapif.cpp:57), same as before. Both off: v2_enabled()=false short-circuits. Map on + char off: hello is accepted, v2_enabled()=false, legacy. PASS
+- 0x2b32: fixed 2 bytes; the loop guard RFIFOREST>=2 covers it; RFIFOSKIP(2) is correct; no ID collision (grep). tp_v2 is reset in maplogin (char_clif.cpp:810) and chmapif_server_init={}. Hello is sent in chrif_connectack before chrif_sendmap and any save; TCP order holds. PASS
+- No game content/balance change: only src/char, src/common, src/map/chrif.cpp and the test changed. PASS
+- Tests: they extract the real char.cpp/char_mapif.cpp functions (filter_legacy, registry_owned, peer_v2, chmapif_parse_reqsavechar), with negative and positive control (declared -> zeny filtered back to 1000, offline_calls=0). Limits: stub layer, no live DB/two-process; 0x2b32 dispatch is only covered by a source-string assert.
+
+Findings:
+F1 RETURN_TO_USER (deploy order): new map V2=1 + old char -> old chmapif_parse default case -> "Unknown packet" set_eof. Every connectack resends it, so the map loops on reconnect. While the link is down, quit saves fail (data-loss window). Requires char upgraded first, or V2=0 on the map during the swap.
+F2 RETURN_TO_USER (deploy order): new char V2=1 + old map V2=1 (no hello) -> treated as legacy by design, so the 0x2b01 protected fields (zeny/last_point/HP) are no longer filtered and can overwrite atomic TP writes. Requires map upgraded first. Combined with F1: no safe rolling order with V2=1 on both. Restart char+map together, or set V2=0 during the upgrade.
+No FIX_MINIMAL/BLOCKING code defects found.
+
+Tests (python tools/pa-command-contract/test-cr3-direct.py --case X --output <fresh TEMP path>):
+- g138_tp_v2: exit 0, CHECKS=47, includes 2 G8L-173 PASS
+- g138_tp_final: exit 0, CHECKS=96, includes 7 G8L-173/declared PASS
+- g138_disabled: exit 0, CHECKS=22, result PASS
+(The first attempt failed with "fresh non-production output required" because the output path already existed; rerun with fresh paths.)
+
 ## 2026-10-13 11:28:38 +08:00 | CLAUDE START/DONE sync | G8L-173 / G8L-174
 
 ### gb-r5-done
