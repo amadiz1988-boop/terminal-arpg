@@ -1,3 +1,13 @@
+## 2026-10-13 11:22:56.787 +08:00 (Asia/Taipei) | START | G8L-169 f20 HP60 Native/Web 部署鏈
+
+- model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；runtime model/effort 獨立查證 UNKNOWN，config.toml 未改。
+- 任務：G8L-169，team G8land，run f20；Linear 已唯讀確認 In Progress，正式機驗收全過前維持此狀態。
+- 分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+- 接 f17 archivePlanOnly KRM_FINITE_ARCHIVE_PLAN_MODE 與 f19 produce KRM_HP60_PUBLICATION_MAIN_EXACT_PIN；採 PR #33 及合併凍結的 actual origin/main exact SHA，正常 merge、普通 push，重產 executor fingerprint 相依資料。
+- 範圍：Native 208b9d6a → HP60 TEST_PLAYER desktop 1440x1000/mobile 390x844/補給往返/效能 → acceptance/finalize、lease RELEASED、drift CLOSED → Web 6b189292 WEB_ONLY。
+- Web 前 fetch、查核 G8L-175 PR #35 並正常 merge；缺少即 BLOCKED_ON_G8L-175。使用全新 f20 output/capacity plans；KRM_TIMING_SUMMARY=1。
+- 任何部署 gate 或验收失敗即停止，保存實際值、原始錯誤及逐步 timing；工具、玩法、UI 修正均不在本輪範圍。START/DONE 全文由中控貼 Linear。
+
 ## 2026-10-13 11:19:41 +08:00 (Asia/Taipei) | DONE | G8L-169 f19 BLOCKED
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；獨立 runtime model/effort 查證 UNKNOWN，config.toml 未改。Linear G8L-169 維持 In Progress。
