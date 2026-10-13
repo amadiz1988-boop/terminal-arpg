@@ -1,3 +1,12 @@
+## 2026-10-13 13:58:45 +08:00 | MERGE START | G8L-169 PR #38 (logged merge-freeze exception)
+
+- PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/38 (head 91f3afe715198882dc2722cfd1ac65c5c221ce3a, base main 81eb82f7)
+- Content: the TEST_PLAYER browser runner waits for LOGIN_READY (#username present, #loginSubmit present, not disabled, non-zero rect) before clicking #loginSubmit. Previously it waited only for #username (krm-test-player-browser.mjs). Fails closed; no gate loosened.
+- Root cause (gb-f8): #loginSubmit ships disabled and app.js enables it only after the initial entry check. f22 clicked while it was still disabled, which gave p=null. LIVE_LOGIN=OK for real players (1440x1000 and 390x844).
+- Implementation: gb-f8 model=claude-opus-5-5 effort=medium (13:45:06-13:50:14). Independent review: gb-r38 model=claude-opus-5-5 effort=medium (13:50:48-13:58:24), VERDICT=CLEAN. KRM 357 tests, 356 pass, 0 fail, 1 skip; structure budget PASS.
+- Merge freeze exception: user decision 13:56, for this fix only. The freeze stays in place for everything else.
+- Open, outside this PR: the Cloudflare Insights beacon CSP console error will still block the zero-console-error acceptance gates (gb-r38 CONSOLE_GATE).
+- Merge: Grok Bot (中控 executor).
 ## 2026-10-13 13:50:50 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f8
 
 gb-f8 START 2026-10-13T13:45:06+08:00 model=claude-opus-5-5 effort=medium cwd=C:\Users\Administrator\.codex\worktrees\g8l169-login-probe task=G8L-169 live login read-only probe
