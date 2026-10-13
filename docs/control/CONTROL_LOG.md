@@ -1,3 +1,15 @@
+## 2026-10-13 22:43:58 +08:00 | MERGE DONE / CANDIDATE START | G8L-171 PR #52
+
+Linear：G8L-171。
+分支：fix/G8L-171-candidate-source-only；已推送head=58661e16553d1a3f6d1a33ea181ac3cb672f8fcd；普通PR merge=c4489058fb754c9159b0d80e0b70b06bc7ac769c，GitHub連接器merged=true，fetch/ls-remote核對main一致。
+進行中分支數=5；未合併origin/main且名稱含G8L編號，大小寫不敏感。
+開始同步：CONTROL_LOG=b1cbe59e3ad1036bb6d3dbadd5e51d8136098886，推送及遠端SHA核對成功；Linear=6d413e98-517b-4867-80e1-993379d35d19，同文readback一致。
+測試：34直接PASS；KRM459PASS/0FAIL/1既存SKIP，50.22秒；structurePASS；Astra gpt-6-astra/medium CLEAN；CI38415373712 success。
+Production：22:43:22 +08:00合併前唯讀確認FINALIZED/RELEASED、pending/lease absent、finalize程序0；部署0、DB寫入0、重啟0、main不凍結。
+下一步：沿合併後exact main工具，沿用web-6b189292-clean、web-74290a56-clean-private-assets與原ci824 pinned base package建置來源candidate；完整非正式rehearsal。既有continuation自檢PASS，無需re-pin。
+待決策：無；真實來源不足或受保護檔案重疊時BLOCKED；沒有正式部署授權。
+日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後於STATUS與對話回報。
+
 ## 2026-10-13 22:42:51 +08:00 | MERGE START | G8L-171 PR #52
 
 Linear：G8L-171；依 PROMPT.md 合併 source-only prepare 修正。
