@@ -166,19 +166,25 @@ function prune(dir){
   const rows=fs.readdirSync(dir).filter(n=>n.startsWith(PREFIX)&&n.endsWith('.json')).map(n=>({n,t:fs.statSync(path.join(dir,n)).mtimeMs}));
   for(const r of rows.sort((a,b)=>b.t-a.t).slice(KEEP_FILES))fs.rmSync(path.join(dir,r.n),{force:true});
 }
-function flushScope(scope){
+function flushScope(scope,admitted=false){
   if(!scope.file||!scope.dirty)return null;
   const entries=Object.fromEntries([...scope.entries].sort(([a],[b])=>a<b?-1:a>b?1:0));
   const text=JSON.stringify({...scope.header,entries,entries_sha256:sha(JSON.stringify(entries))});
   const dir=path.dirname(scope.file),tmp=scope.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
-  if(!admittedCacheDirectory(dir))return {error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'};
+  if(!admitted&&!admittedCacheDirectory(dir))return {error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'};
   try{
     const fd=fs.openSync(tmp,'wx');try{fs.writeSync(fd,text);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
     fs.renameSync(tmp,scope.file);scope.dirty=false;prune(dir);return scope.file;
   }catch(error){try{fs.rmSync(tmp,{force:true});}catch{}return {error:error.message};}
 }
+// Admit the synchronous write batch before any of its own filesystem changes.
+// Never refresh the admission stamp: later loads/flushes still reject drift.
 // Persistence failures never change a verification outcome.
-export function flushVerifiedDigests(){return [...scopes.values()].map(flushScope).filter(Boolean);}
+export function flushVerifiedDigests(){
+  const pending=[...scopes.values()].filter(s=>s.file&&s.dirty);
+  const admitted=pending.map(s=>admittedCacheDirectory(path.dirname(s.file)));
+  return pending.map((s,i)=>admitted[i]?flushScope(s,true):{error:'KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY'}).filter(Boolean);
+}
 // Health/acceptance reuse; finalize rehashes changed release files. Apply/resume
 // only record full hashes. Keep the action lifecycle with its cache state.
 const DIGEST_MODE={health:'reuse',acceptance:'reuse',finalize:'finalize',apply:'record',upgrade:'record',rollover:'record',resume:'record'};

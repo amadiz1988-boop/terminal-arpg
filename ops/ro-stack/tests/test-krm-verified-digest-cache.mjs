@@ -151,10 +151,14 @@ test('one ACL admission per action; changed security still blocks later loads an
 });
 
 test('multiple registered scopes share one ACL admission and the next action checks again',t=>{
-  withCache(t);const f=sealed(t),g=sealed(t);
+  const cache=withCache(t),f=sealed(t),g=sealed(t);
   setVerifiedDigestMode('record');registerVerifiedScope(f.dir,f.bundleSha,f.root);registerVerifiedScope(g.dir,g.bundleSha,g.root);
-  verifiedDigest(f.object);verifiedDigest(g.object);flushVerifiedDigests();assert.equal(verifiedDigestStats().acl_checks,1);
+  verifiedDigest(f.object);verifiedDigest(g.object);
+  const writes=flushVerifiedDigests();assert.equal(writes.length,2);assert.ok(writes.every(x=>typeof x==='string'),JSON.stringify(writes));
+  assert.equal(fs.readdirSync(cache).length,2);assert.equal(verifiedDigestStats().acl_checks,1);
   setVerifiedDigestMode('reuse');assert.equal(verifiedDigestStats().acl_checks,1);
+  registerVerifiedScope(f.dir,f.bundleSha,f.root);registerVerifiedScope(g.dir,g.bundleSha,g.root);
+  verifiedDigest(f.object);verifiedDigest(g.object);assert.equal(verifiedDigestStats().hits,2);assert.equal(verifiedDigestStats().misses,0);
 });
 
 test('forced full verification ignores a poisoned persistent digest and restores mode afterwards',t=>{

@@ -65,3 +65,12 @@ Browser 的 `--identity`／`--identity-sha256` 須對應 health 的 `--transacti
 Browser 的 `--output` 仍依原 CLI 準備為空目錄，與並行 log 目錄分開。
 確認 `result.json` PASS 後，才沿既有流程產生 acceptance 並進入 finalize。
 入口已提供，下一次正式部署是否採用及實際節省仍待量測。
+
+## PR #51 獨立審查修正（2026-10-13，台灣時間）
+
+Astra 審查 `97aa89ea..3012db9c` 及其中 13 筆提交，提出 Windows 多 scope 寫回缺陷，處置為 `FIX_MINIMAL`。
+補上兩份快取均落盤及下一 action 均命中的斷言後，修正前重現第二份寫回回傳 `KRM_VERIFY_CACHE_DIRECTORY_NOT_OWNER_ONLY`。
+原因為第一份寫入改變目錄 ctime，後續 scope 被自身寫入造成的戳記變動阻擋。
+改為同步寫回批次開始前核對所有 scope 的准入戳記；不刷新准入戳記，後續載入與新批次維持原有拒絕規則。
+`node --test ops/ro-stack/tests/test-krm-verified-digest-cache.mjs`：15/15 PASS，20.697 秒，含 ACL 變更拒絕、竄改偵測與 finalize 強制雜湊。
+結構預算及 `git diff --check` PASS；修正後獨立複核及新 HEAD 的 CI 另由 PR 與 CONTROL_LOG 記錄。Production 計時仍待下次核准部署。
