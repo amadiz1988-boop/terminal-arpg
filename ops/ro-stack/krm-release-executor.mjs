@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {timedAsync,markPhase} from './krm-timing.mjs';
+import {setVerifiedDigestMode,flushVerifiedDigests} from './krm-verified-digest-cache.mjs';
 import {consumeVerboseFlag,setVerboseOutput,emitReport} from './krm-cli-output.mjs';
 import {errorHint} from './krm-error-hints.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
@@ -1024,7 +1025,14 @@ export function cancelAbandonedHandoff({root,transactionId,owner=KRM.owner,testM
   return {result:'CANCELLED',receipt:reference(root,receiptFile),production_touched:false};
 }
 
-export async function executeKrm(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options).then(v=>(markPhase(null),v),e=>{markPhase(null,'FAILED');throw e;}));}
+// Health, acceptance and finalize reuse sealed-file digests whose stat binding still
+// matches; apply and resume always rehash and only record. Everything else hashes plainly.
+const DIGEST_MODE={health:'reuse',acceptance:'reuse',finalize:'reuse',apply:'record',upgrade:'record',rollover:'record',resume:'record'};
+export async function executeKrm(options){
+  setVerifiedDigestMode(DIGEST_MODE[options.action]??'off');
+  try{return await executeKrmTimed(options);}finally{flushVerifiedDigests();setVerifiedDigestMode('off');}
+}
+function executeKrmTimed(options){return timedAsync(options.action==='health'?'health':options.action==='apply'||options.action==='rollover'?'apply':'executor.'+options.action,()=>executeKrmMeasured(options).then(v=>(markPhase(null),v),e=>{markPhase(null,'FAILED');throw e;}));}
 async function executeKrmMeasured({action,root,transactionId,bundleFile,bundleSha256,owner=KRM.owner,
   testMode=false,adapterFactory,afterDurable,acceptanceFile,acceptanceSha256,admissionFile,admissionSha256,expectedRevision,leaseId,fence:expectedFence,proofFile,proofSha256,
   failureSha256,readiness,closurePins,closureAdapter,releaseFile,releaseSha256,isolatedAuthority}={}) {

@@ -1,5 +1,6 @@
 import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {timedSync} from './krm-timing.mjs';
+import {verifiedDigest} from './krm-verified-digest-cache.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -155,7 +156,9 @@ function verifyFiniteArchiveMeasured(bundle,root,contract,load){
   fail(plan.metadata_reserve_bytes===numericHeadroom(stripped)+numericHeadroom(JSON.parse(fs.readFileSync(path.join(root,bundle.preflight.path))))+256,'METADATA_RESERVE');
   for(const row of plan.files){assertDeployablePath(row.path);fail(Number.isSafeInteger(row.bytes)&&row.bytes>=0,'FILE_SIZE');
     const file=path.resolve(root,row.path);fail(file.startsWith(path.resolve(root)+path.sep)&&fs.lstatSync(file).isFile(),'FILE_PATH');
-    const bytes=fs.readFileSync(file);fail(bytes.length===row.bytes&&sha(row.path==='bundle.json'?digest(json(stripped)):digest(bytes),row.sha256),'FILE_CHANGED');total+=bytes.length;}
+    // bundle.json is hashed with its plan omitted; every other sealed file by its exact bytes.
+    const r=row.path==='bundle.json'?{sha256:digest(json(stripped)),size:fs.statSync(file).size}:verifiedDigest(file);
+    fail(r.size===row.bytes&&sha(r.sha256,row.sha256),'FILE_CHANGED');total+=r.size;}
   const physical=[];const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);
     if(entry.isDirectory())visit(file);else {fail(entry.isFile()&&!entry.isSymbolicLink(),'FILE_TYPE');physical.push(path.relative(root,file).replaceAll('\\','/'));}}};visit(root);
   fail(same(physical.sort(),[...expected].sort()),'EXTRA_PHYSICAL_FILE');

@@ -43,11 +43,15 @@ export const NOT_COVERED=Object.freeze([
 // Approved caps: the contract's own limits, else the pinned approved limits file in Git.
 const APPROVED_LIMITS=fileURLToPath(new URL('./deployment-wrappers/web742-skill516/archive-limits.json',import.meta.url));
 const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
-// The HP60 release pin. This checkout's real pin..HEAD diff must stay tooling-only;
-// it is skipped when the pin object is absent (a shallow clone) or not an ancestor.
+// The HP60 release pin, FINALIZED on 2026-10-13; kept for history.
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
+// The pin this checkout's real pin..HEAD diff is measured from; that diff must
+// stay tooling-only. It is skipped when the pin object is absent (a shallow
+// clone) or not an ancestor. Main after HP60 finalized; re-pin when the next
+// release seals its executor_exact_sha.
+export const CONTINUATION_SELF_CHECK_PIN='0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
-export function realContinuationDiff(d,root=REPO_ROOT,pin=HP60_RELEASE_PIN){
+export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
   if(head===pin)return {status:'SKIPPED_HEAD_IS_PIN',head};
   const t=toolingContinuationFacts(root,pin,head);
