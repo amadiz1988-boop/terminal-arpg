@@ -1,3 +1,45 @@
+## 2026-10-13 15:14:27 +08:00 | CURSOR START/DONE sync | G8L-169 gb-f10
+
+START gb-f10 card=G8L-169 model=claude-opus-5-5-medium via Cursor CLI time=2026-10-13T14:57:11+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont head=fcfa60c19f57f490b577279a199719bbb5f39d0e
+
+## G8L-169 gb-f10 DONE
+TIME=2026-10-13T15:02:17+08:00; timezone=Asia/Taipei
+MODEL=model=claude-opus-5-5-medium via Cursor CLI; speed=normal
+CWD=C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont; HEAD=fcfa60c19f57f490b577279a199719bbb5f39d0e (detached, = origin/main)
+RESULT=BLOCKED_DESIGN_CONTRADICTION
+OPTION=NONE（OPTION=2 不成立；OPTION=1 依派工條件 (b) 無法成立，未寫 code、未開分支、未開 PR）
+REVIEW_DISPOSITION=RETURN_TO_USER（回中控 Grok Bot 做技術決策；非使用者批准）
+
+### 第 1 步：既有 sanctioned 路徑調查（唯讀）
+FACT-1 krm-v2-authority.mjs 有通用 schema krm-acceptance-executor-continuation-v1（validateAcceptanceContinuation :423-445；allowed actions health/acceptance/finalize）。HP60 無法使用，原因有三：
+  a) :430 要求 authority.tooling_sha===x.executor_sha 且 x.executor_sha!==原 SHA；HP60 在 :742 經 hp60ToolingAuthority 把 authority.tooling_sha 覆寫為 pin 81eb82f7，兩條件互斥。
+  b) :434 changed_paths 必須 ⊆ ACCEPTANCE_PATHS（5 個 executor 檔）；81eb82f7..fcfa60c1 變更 9 檔（krm-acceptance-generator、krm-player-browser-evidence、krm-test-player-browser、krm-web-live-acceptance、krm-web-only-inputs 及 4 個測試），全不在清單內。
+  c) :438 要求舊 authority 的全域 tooling_sha===原 executor SHA；全域值為 56ba8214，HP60 原 SHA 存在 entry 的 tooling_pin。
+FACT-2 krm-hunt-cf970-continuation.mjs 只綁 CF970 單一交易常數（PC10_WEBB634_...）。
+FACT-3 krm-hp60-authority-publication.mjs 的 hp60-authority-prepare 在 :77 要求交易尚未登記（ALREADY_NAMED），並要求 HEAD===executor_exact_sha（:76），不適用 APPLIED 後的接續。
+FACT-4 另一阻擋點：krm-release-bundle.mjs :592-593，HEAD!==bundle.tooling.git_sha 且有 binding 時一律走 verifyAcceptanceContinuationTooling，所以即使入口 gate 通過，HP60 bundle 驗證仍會失敗。
+結論：沒有 sanctioned 路徑。
+
+### 第 2 步：為何依派工規格無法寫 PR
+FACT-5 fixedExecutorIdentity（krm-release-data.mjs:206）會雜湊 executor 靜態 import 圖。實測 83 檔，包含 krm-v2-authority.mjs、krm-release-bundle.mjs、krm-hp60-successor.mjs、krm-abort.mjs，即任何 continuation gate 必須修改的檔案。
+FACT-6 在本 worktree 對 krm-v2-authority.mjs 追加 1 行，fingerprint 由 D5998DF7... 變為 E6FF0FF9...；已還原，git status 無追蹤檔變更。
+推論：只要 PR 改了 gate，合併後 main HEAD 的 fingerprint 必然不等於 pinned fingerprint，條件 (b) 永遠失敗。gate 程式碼在圖外才能成立，等於繞過 fingerprint 完整性，所以不做。
+FACT-7 以 Git blob（LF）重算：81eb82f7 與 fcfa60c1 的 fingerprint 都是 4AF5EE5531DC2E9DA69AD1B4EE4644BFCF06807C4E4F17327A2B292FB9024946。f23d 的 FF2AF820... 是 fix-G8L-162 worktree 工作副本的值（core.autocrlf=true，krm-v2-authority.mjs 為 w/mixed）。本 worktree（w/crlf）是 D5998DF7...。fingerprint 會隨工作副本換行改變；後續任何比對都要在同一個 worktree 計算。工具：%TEMP%\gb-f10-fp.mjs。
+
+### 待中控決策（擇一）
+D1（推薦）：把 (b) 改成既有 acceptance continuation 的模式。新 fingerprint 允許不同，但 diff 要 hash-bound：changed_paths 限定為一組明列的 gate 檔加 PR #38/#39 的 9 檔，git diff 81eb82f7..HEAD 的 sha256 要寫入 record。其餘不變：(a) 祖先檢查、(c) 由工具產生並發布到 authority ref 的 record（tx、pinned/new SHA、兩個 fingerprint、reason、record_sha256、authority_parent，加上 parent 相對於現值只多出 executor_continuation 的檢查），還有只限 acceptance/finalize/abort、apply/seal/admit 不變、無 record 維持原錯誤碼。需同時改 krm-release-bundle.mjs:592 的 HP60 分支，並把 record 綁進 final receipt 與 abort receipt。krm-v2-authority.mjs（基線 989）與 krm-release-executor.mjs（基線 1703）受 R5 限制不得增加行數，新邏輯放新模組。
+D2：保留 (b) 原文。實際上沒有任何工具 PR 能滿足，HP60 acceptance/finalize 停在 BLOCKED；改走 abort 或另開交易也會碰同一個 gate。
+D3：重新封存 HP60 的 executor pin。會改到 journal.lease.executor_sha 與 bundle.tooling.git_sha，等於改寫已 APPLIED 交易，規則禁止，不建議。
+
+### 檔案與規則
+FILES_CHANGED=0（產品原始碼）；分支=無新建；PR=無；push=無
+EVIDENCE=%TEMP%\gb-f10-start.txt、%TEMP%\gb-f10-done.txt、%TEMP%\gb-f10-fp.mjs
+RULES=未寫 Production、未登入 live、未 merge、未 force push、未 rebase、未動 config.toml 與遊戲資料；只讀取 f23d 的 TEMP 證據；控制日誌與 Linear 留言未執行，依派工由中控處理
+TESTS=未跑 node --test ops/ro-stack/tests/test-krm*.mjs（沒有 code 變更，沒有可驗的 PR）；node scripts/check-structure-budget.mjs=PASS（agentsLines=400 codeFiles=813 registered=24 violations=0，未修改的 HEAD）；唯讀 fingerprint 實測如上
+ACTIVE_BRANCH_COUNT=全專案未確認；本輪新增 0
+UNPUSHED=無
+NEXT=中控選 D1 後，用分支 fix/G8L-169-executor-continuation 依 D1 實作，含正反向測試：非祖先、diff/路徑不符、缺 record、偽造 record、錯誤 action、apply/seal/admit 不變
+
 ## G8L-169 f23e DONE
 RESULT=BLOCKED
 SYNTHETIC_RESULT=NOT_TESTABLE_SYNTHETIC
