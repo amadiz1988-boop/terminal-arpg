@@ -1,3 +1,45 @@
+## 2026-10-13 14:11:58 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-q1
+
+START gb-q1 model=claude-opus-5-5 effort=medium time=2026-10-13T14:00:47+08:00 read-only test-tool inventory
+
+DONE gb-q1 model=claude-opus-5-5 effort=medium time=2026-10-13T14:02:03+08:00 READ-ONLY (no edits/commits/push/installs/live logins)
+Basis: terminal-arpg origin/main e45ee02f (PR #38 merged); rathena C:/Users/Administrator/source/ghost-island-rathena 41a0005; E:/ghost-island-research e7b8044
+
+| Tool | Path | What it does | Last commit | Used by KRM HP60? |
+|---|---|---|---|---|
+| Playwright (not a dependency) | resolved via PLAYWRIGHT_MODULE or codex-runtimes/.../node_modules/playwright | Browser driver for about 20 scripts; package.json devDeps has vitest only | n/a | NO |
+| KRM TEST_PLAYER runner | ops/ro-stack/krm-test-player-browser.mjs (+krm-player-browser-evidence.mjs) | Raw CDP headless Chrome, live TEST_PLAYER login, longtask/fps/API perf, hashed raw evidence | 2026-10-13 | IS the runner |
+| KRM consumers | krm-web-live-acceptance.mjs, krm-acceptance-generator.mjs | Fail-closed derivation from hash-pinned TEST_PLAYER report | 2026-10-13 | consumers |
+| g95 acceptance harness | scripts/lib/g95-acceptance-harness.mjs, g95-functional-acceptance.mjs | Playwright evidence: identity assert (isTest, groupId 0), console/pageerror/api failures gate, secret redaction, command barrier | 2026-10-01 | NO |
+| g95 logout browser | scripts/test-g95-logout-browser.cjs | Playwright, waits #loginSubmit:not([disabled]) then login/logout | 2026-10-01 | NO |
+| KRM release browser | scripts/test-krm-release-browser.mjs | Playwright on synthetic fixtures; waits loginSubmit.disabled===false | 2026-09-28 | NO (SYNTHETIC only) |
+| World-tree real-app browser | scripts/test-world-tree-real-app-browser.mjs | Playwright msedge on isolated fixture, console-error gate | 2026-10-12 | NO |
+| Login UI test | scripts/test-login-ui.mjs (npm test:login-ui) | Own raw CDP; layout check of login form, reads disabled state, no wait-for-enable | 2026-10-03 | NO |
+| Legacy *-ui.mjs CDP scripts | scripts/test-*-ui.mjs, ui-qa.mjs (about 25) | Per-script raw CDP copies, no shared lib | 2026-09 | NO |
+| Player scenario runner | scripts/player-scenario-runner.mjs + scripts/lib/player-scenario/* | HTTP API (no browser) TEST login, automation scenarios, first-broken-transition trace | 2026-10-12 | NO |
+| Web observatory | ops/ro-stack/web-experience/player-web-observatory.mjs (+test) | Perf/anomaly severity thresholds (HTTP, SSE, longtask) synthetic | 2026-09-24 | NO |
+| Economy TEST_PLAYER | scripts/lib/economy-test-player.mjs | TEST_PLAYER fixture helper for economy tests | 2026-09-26 | NO |
+| Test fixture atcommand | rathena docs/test-fixture-atcommand-adapter.md, persistent_agent | Headless Admin-session fixture commands on is_test actor | 2026-10-12 (repo) | NO |
+| rAthena npc/test, doc/sample | rathena repo | Upstream NPC script tests | upstream | NO |
+| OpenKore | ops/ro-stack/openkore-instance.ps1, templates/Headless.pm | Historical headless client; runtime FORBIDDEN for testing | 2026-09-24 | NO |
+| E: research | E:/ghost-island-research/*.mjs | Static source capture/verify; no browser, no runtime | 2026-10-11 | NO |
+| Four-actor PA/SERVER_AGENT sim | not found by name (web-canary.mjs has a 4-intent W1 set only) | [資料不足，無法確認] | - | - |
+
+Findings
+1. Login wait: YES, existing tools already handled disabled #loginSubmit (g95-logout: :not([disabled]); krm-release-browser: waitForFunction disabled===false). The KRM runner re-learned it in PR #38. test-login-ui.mjs does NOT wait.
+2. Identity binding: g95 asserts isTest/groupId 0/onboarding; KRM adds DB-read live identity + transaction pin + role TEST_PLAYER gm=false. KRM is stricter; g95 is not hash-pinned.
+3. Console gate: g95 and KRM both fail on any console error. KRM records only the CDP method name (no text/url), so a failure cannot be classified.
+4. Beacon CSP: dashboard.mjs:444 CSP script-src 'self'; Cloudflare edge injects static.cloudflareinsights.com beacon -> CSP violation -> Log.entryAdded error -> console_errors>0 -> KRM FAIL. No repo tool filters or allowlists it (grep cloudflareinsights/beacon = 0 hits). Same failure would hit g95 on Production.
+5. Perf gates: only KRM has longtask/fps/API p50/p95 in-browser; observatory has thresholds but no browser driver.
+
+Judgment
+- Replace by Playwright: NO. Not a declared dependency (path-pinned to a codex runtime), no hash-pinned/fail-closed evidence, would add an install (forbidden by rules for this run) and lose the CDP-level perf/longtask capture KRM already has.
+- Replace by g95 harness: NO. Playwright-bound, weaker identity pin, no perf.
+- Recommendation: KEEP the KRM runner as the single live TEST_PLAYER browser runner; BACK it with shared pieces, not a second runner:
+  a) reuse g95 sanitize() redaction for console text; b) take observatory health-thresholds.json for perf severity; c) treat raw CDP helpers in krm-test-player-browser.mjs as the shared lib for future *-ui scripts.
+- Smallest next step (one FIX_MINIMAL PR under G8L-169, needs routing by PC): in the KRM console handler, record sanitized entry.url/text/source, and classify a CSP violation whose blocked URL is exactly https://static.cloudflareinsights.com/beacon.min.js as a separate edge_injection_events field (still reported, not counted as app console_errors); all other errors stay fail-closed. Add a unit test in tests/test-krm-player-browser.mjs with a synthetic Log.entryAdded. Alternative owned by PC/user: disable Cloudflare Web Analytics auto-inject for the player host (outside repo, needs decision).
+- Not recommended now: rewriting the 25 legacy CDP scripts (no consumer gap; scope card excludes it).
+
 ## 2026-10-13 13:59:22 +08:00 | MERGE DONE | G8L-169 PR #38
 
 - Merged to terminal-arpg main as e45ee02fd048fe47dea3333633ef5452de803407 (merge commit; head 91f3afe7). This was the only merge-freeze exception; the freeze stays on both repos.
