@@ -1,3 +1,14 @@
+## 2026-10-13T23:30:01.1488073+08:00 | G8L-171 MERGE DONE / CANDIDATE START | PR53
+
+- Linear：G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；本輪session已核對。
+- 分支：fix/G8L-171-registry；工作SHA=d21b5a637b8b99835b1049da5ca5e7f03fe2f97a，產品push PASS；PR53已正常merge，main=2230f44fa25ee6a0354ab84894a435e0c4f3b55d，fetch確認。
+- 進行中origin G8L編號任務分支=4，已合併registry不計入。
+- MERGE START雙同步：CONTROL_LOG=e74fc6d40114b79f56ea0b06fa285ad0be71ccca，push PASS；Linear=75a1848f-f042-45c4-a82d-83ad6897f2a0，原文readback PASS；合併前刷新 finalize-not-running PASS。
+- 測試：registry PASS0 errors、獨立Sol CLEAN、CI run38422269567 success。
+- 部署：尚未執行；main未FREEZE；Production寫入=0。
+- 下一步：沿用既有source/private素材及已接受Native前代，從new main工具重建Web candidate；容量guard先行，full rehearsal與mandatory gate全綠才freeze並部署。使用nearest-valid-test-state，SOURCE/fixture預演，無gameplay acceleration、無第二套runtime。
+- 待決策：無；本筆CONTROL_LOG提交推送尚未執行，完成後於STATUS回報。
+
 ## 2026-10-13 23:29:10 +08:00 | BRANCH CLEANUP (merged only) | G8L-185 / G8L-171 / G8L-166
 
 依專案管家 23:28（G8L-185）：5 條上限不變，只刪已完全合併 origin/main 的遠端分支（git branch -r --merged origin/main 核對）。刪除前記錄：
