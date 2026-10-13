@@ -12,6 +12,13 @@ export function testIdentity(row) {
     row?.groupId === TEST_ROLES[row?.role];
 }
 
+export function activeTestLease(lease, rows, now = Date.now()) {
+  const row = rows?.find(r => r.accountId === lease?.accountId && r.charId === lease?.charId);
+  return Boolean(testIdentity(row) && !row.cleanupError && lease?.owner === LEASE_OWNER &&
+    row.lease?.owner === LEASE_OWNER && row.lease.token === lease.token && row.role === lease.role &&
+    Number.isSafeInteger(row.lease.expiresAt) && row.lease.expiresAt > now && row.lease.expiresAt === lease.expiresAt);
+}
+
 // The same lock covers reclaim, SQL provisioning and atomic pool replacement.
 // A crashed lock is reported; it is never stolen from another running worker.
 export class FilePool {
@@ -68,7 +75,7 @@ export function createAccountLeases({ store, adapter, now = Date.now, ttlMs = 90
     }
   }
   return {
-    /** @param {{role?: string, owner: string, scenario?: Record<string, any>}} request */
+    /** @param {{role?: string, owner?: string, scenario?: Record<string, any>}} request */
     async acquire({ role = 'TEST_PLAYER', owner = LEASE_OWNER, scenario = {} } = {}) {
       if (!Object.hasOwn(TEST_ROLES, role) || owner !== LEASE_OWNER) throw new Error('INVALID_LEASE_REQUEST');
       return store.transact(async rows => {

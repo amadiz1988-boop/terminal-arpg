@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { scanClientSource, discoverPlayerActions, coverageReport, generateDefinitions } from '../scripts/lib/test-tooling/action-discovery.mjs';
 import { runProtocolDefinition, mockProtocolAdapter, assertTerminalMutation, liveReadOnlyAdapter } from '../scripts/lib/test-tooling/protocol-check.mjs';
 import { createHeadlessClient, sourceResponse } from '../scripts/lib/test-tooling/headless-client.mjs';
-import { defaultProtocolDefinitions } from '../scripts/test-tooling.mjs';
+import { defaultProtocolDefinitions, protocolSource } from '../scripts/test-tooling.mjs';
+import { priorityGate } from '../scripts/lib/test-tooling/priority-gate.mjs';
 
 const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const inventory = await discoverPlayerActions(process.cwd());
@@ -34,6 +35,8 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const result = await runProtocolDefinition({ action: position, definition, sourceText: clientText,
       adapter: mockProtocolAdapter(definition) });
     expect(result.result).toBe('SOURCE_PROTOCOL_PASS');
+    expect(result.requestTimings).toHaveLength(1);
+    expect(result.requestTimings?.[0].parsedMs).toBeGreaterThanOrEqual(result.requestTimings?.[0].responseReceivedMs ?? Infinity);
     expect(result.stages?.map(s => s.stage)).toEqual(['client_send', 'server_receive', 'server_response', 'transport', 'client_parse', 'state_update']);
   });
   it('reports the first broken signal, response, parser or state transition', async () => {
@@ -111,8 +114,9 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     const definitions = defaultProtocolDefinitions(inventory);
     for (const definition of definitions) {
       const action = inventory.actions.find(a => a.id === definition.actionId);
+      const sourceText = await protocolSource(inventory, action, definition);
       for (let repeat = 0; repeat < 2; repeat++) {
-        const result = await runProtocolDefinition({ action, definition, sourceText: clientText, adapter: mockProtocolAdapter(definition) });
+        const result = await runProtocolDefinition({ action, definition, sourceText, adapter: mockProtocolAdapter(definition) });
         expect(result.result, `${definition.name}: ${result.reason}`).toBe('SOURCE_PROTOCOL_PASS');
       }
     }
@@ -138,5 +142,40 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect(result.firstBrokenTransition).toBe('authoritative_readback');
     expect(result.reason).toBe('AUTHORITATIVE_READBACK_MISMATCH');
     expect(defaultProtocolDefinitions(inventory).filter(d => d.name.startsWith('HP60補給往返投影'))).toHaveLength(4);
+  });
+  it('detects a wrong response even when a real client callback ignores the returned value', async () => {
+    const definition = defaultProtocolDefinitions(inventory).find(d => d.name === '登入表單真實submit回呼');
+    const action = inventory.actions.find(a => a.id === definition.actionId);
+    const adapter = mockProtocolAdapter(definition), request = adapter.request.bind(adapter);
+    adapter.request = async (signal, context) => context?.index === 0 ? sourceResponse({ account: { accountId: 999 } }) : request(signal, context);
+    const result = await runProtocolDefinition({ action, definition, sourceText: clientText, adapter });
+    expect(result.result).toBe('FAIL');
+    expect(result.reason).toBe('RESPONSE_CONTENT_MISMATCH');
+  });
+  it('rejects queued shop receipts and wrong dual storage projections using the actual controllers', async () => {
+    for (const name of ['商店購買 submit', '倉庫存入 submit']) {
+      const original = defaultProtocolDefinitions(inventory).find(d => d.name === name);
+      const definition = { ...original, exchanges: structuredClone(original.exchanges) };
+      if (name.startsWith('商店')) definition.exchanges[1].response.command.status = 'ACCEPTED';
+      else definition.exchanges[2].response.storage[0].amount = 99;
+      const action = inventory.actions.find(a => a.id === definition.actionId);
+      const result = await runProtocolDefinition({ action, definition, sourceText: await protocolSource(inventory, action, definition),
+        adapter: mockProtocolAdapter(definition) });
+      expect(result.result).not.toBe('SOURCE_PROTOCOL_PASS');
+    }
+  });
+  it('keeps whole-Web gaps while rejecting a missing, stale or assertion-free common workflow', () => {
+    const required = defaultProtocolDefinitions(inventory);
+    const records = required.flatMap(d => Array.from({ length: 20 }, () => ({ actionId: d.actionId, name: d.name,
+      result: 'SOURCE_PROTOCOL_PASS', assertions: { request: 1, response: 1, state: 1 } })));
+    expect(priorityGate(inventory, required, required, records).result).toBe('PRIORITY_COVERED');
+    expect(coverageReport(inventory, required).uncovered.length).toBeGreaterThan(0);
+    const missing = required.filter(d => d.name !== '商店購買 submit');
+    expect(priorityGate(inventory, required, missing, records).result).toBe('BLOCKED');
+    const stale = required.map(d => d.name === '倉庫存入 submit' ? { ...d, sourceHash: 'old' } : d);
+    expect(priorityGate(inventory, required, stale, records).result).toBe('BLOCKED');
+    expect(priorityGate(inventory, required, required, records.map(r => ({ ...r, assertions: { ...r.assertions, response: 0 } }))).result).toBe('BLOCKED');
+    const removed = required.filter(d => !d.name.startsWith('商店'));
+    expect(priorityGate(inventory, removed, removed, records).gaps.some(g => g.reason === 'COMMON_WORKFLOW_MISSING')).toBe(true);
   });
 });

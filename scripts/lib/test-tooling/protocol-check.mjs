@@ -49,18 +49,26 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
   }, timeoutMs); });
   try {
     if (!adapter || definition.status === 'NEEDS_SCENARIO') throw new Error('SCENARIO_NOT_DEFINED');
-    let received = false;
+    let received = false, requestIndex = 0;
+    const exchanges = definition.exchanges ?? [{ request: definition.expectedRequest,
+      response: definition.expectedResponse, status: definition.httpStatus ?? 200 }];
+    const responses = [], requestTimings = [];
     const fetch = async (url, options = {}) => {
       stage = 'server_receive';
       const request = { url: String(url), method: options.method ?? 'GET',
         body: options.body ? JSON.parse(options.body) : null };
-      const expected = definition.expectedRequest;
+      const timing = { index: requestIndex, url: request.url, method: request.method, clientSendMs: now(),
+        serverReceiveMs: mode === 'live' ? null : now(), serverResponseMs: null, responseReceivedMs: null, parsedMs: null };
+      const exchange = exchanges[requestIndex];
+      const expected = exchange?.request;
       if (!expected || !equal(request, expected)) throw new Error('REQUEST_SIGNAL_MISMATCH');
       received = true;
       // Live server receipt needs authoritative trace marks; client entry is not server receipt.
       if (mode !== 'live') mark('server_receive');
       stage = 'server_response';
-      const reply = await adapter.request(request, { signal: controller.signal });
+      const reply = await adapter.request(request, { signal: controller.signal, index: requestIndex++ });
+      timing.responseReceivedMs = now();
+      if (mode !== 'live') timing.serverResponseMs = timing.responseReceivedMs;
       if (mode !== 'live') mark('server_response');
       else {
         marks.server_receive = null; marks.server_response = null;
@@ -69,19 +77,33 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
       stage = 'transport'; mark('transport');
       if (reply == null) throw new Error('RESPONSE_MISSING');
       stage = 'client_parse';
-      return reply instanceof Response ? reply : sourceResponse(reply.body, reply);
+      const response = reply instanceof Response ? reply : sourceResponse(reply.body, reply);
+      // Keep the actual client's parser; assert each raw response independently,
+      // including handlers which swallow errors or return no value.
+      responses.push({ response: response.clone(), expected: exchange.response });
+      requestTimings.push(timing);
+      return new Proxy(response, { get(target, key) {
+        if (key === 'text' || key === 'json') return async () => {
+          const body = await target[key](); timing.parsedMs = now(); return body;
+        };
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      } });
     };
     const client = createHeadlessClient(sourceText, { fetch, bindings: definition.bindings,
       declarations: definition.declarations });
     const execute = async () => {
       mark('client_send');
       let result;
+      if (definition.initialize) client.evaluate(definition.initialize);
       if (action.kind === 'request') {
         if (definition.callbackSource) {
           if (!sourceText.includes(definition.callbackSource)) throw new Error('CLIENT_CALLBACK_SOURCE_CHANGED');
           result = await client.event(definition.callbackSource, definition.inputEvent ?? {});
         } else if (definition.executeFunction && definition.declarations?.includes(definition.executeFunction)) {
-          result = await client.call(definition.executeFunction);
+          result = await client.evaluate(`${definition.executeFunction}(${definition.executeArguments ?? ''})`);
+        } else if (definition.executeExpression) {
+          result = await client.evaluate(definition.executeExpression);
         } else {
           if (action.callee !== 'api') throw new Error('CLIENT_WRAPPER_SCENARIO_REQUIRED');
           result = await client.request(action.argumentSource);
@@ -102,9 +124,15 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
         if (definition.expectedRequest && !received) throw new Error('SERVER_DID_NOT_RECEIVE');
       } else throw new Error('INTERACTION_REQUIRES_CLIENT_LOGIC_SCENARIO');
       stage = 'client_parse';
-      if (definition.expectedResponse != null && !definition.callbackSource &&
+      for (const response of responses) {
+        if (response.expected == null) throw new Error('RESPONSE_ASSERTION_REQUIRED');
+        const actual = await response.response.json();
+        if (!equal(actual, response.expected)) throw new Error('RESPONSE_CONTENT_MISMATCH');
+      }
+      if (received && requestIndex !== exchanges.length) throw new Error('REQUEST_SEQUENCE_INCOMPLETE');
+      if (definition.expectedResponse != null && !definition.callbackSource && !definition.executeExpression &&
           action.kind !== 'interaction' && !equal(result, definition.expectedResponse)) throw new Error('RESPONSE_CONTENT_MISMATCH');
-      if (definition.expectedResponse == null && action.kind === 'request') throw new Error('RESPONSE_ASSERTION_REQUIRED');
+      if (!definition.exchanges && definition.expectedResponse == null && action.kind === 'request') throw new Error('RESPONSE_ASSERTION_REQUIRED');
       mark('client_parse');
       stage = 'state_update';
       let readback;
@@ -125,7 +153,7 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
         mark('authoritative_readback');
       }
       stage = 'state_update';
-      if (action.kind === 'request' && !definition.callbackSource && !definition.executeFunction) {
+      if (action.kind === 'request' && !definition.callbackSource && !definition.executeFunction && !definition.executeExpression) {
         if (!definition.updateFunction || !definition.declarations?.includes(definition.updateFunction))
           throw new Error('CLIENT_UPDATE_SCENARIO_REQUIRED');
         client.context.__response = definition.updateFrom === 'readback' ? readback : result;
@@ -145,6 +173,9 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
     await Promise.race([execute(), timeout]);
     return { actionId: action.id, name: definition.name, result: mode === 'live' ? 'READONLY_PROTOCOL_PASS' : 'SOURCE_PROTOCOL_PASS',
       evidence: mode === 'live' ? 'LIVE_READ_ONLY' : 'SOURCE_CLIENT_MOCK_SERVER', stages, marks,
+      requestTimings,
+      assertions: { request: requestIndex, response: responses.length, state: definition.stateChecks.length,
+        event: action.kind === 'incoming', localOnly: !received && action.kind === 'interaction' },
       firstBrokenTransition: null, elapsedMs: marks.state_update - marks.client_send };
   } catch (e) {
     const gap = /SCENARIO|ASSERTION_REQUIRED|WRAPPER|INTERACTION_REQUIRES|is not defined/.test(e.message);
@@ -156,10 +187,12 @@ export async function runProtocolDefinition({ action, definition, sourceText, ad
 
 export function mockProtocolAdapter(definition, faults = {}) {
   return {
-    async request(_request) {
+    async request(_request, { index = 0 } = {}) {
       if (faults.receive) throw new Error('SERVER_RECEIVE_REJECTED');
       if (faults.response) return { body: faults.response, status: 200 };
-      return { body: definition.expectedResponse, status: definition.httpStatus ?? 200 };
+      const exchange = definition.exchanges?.[index];
+      return { body: exchange ? exchange.response : definition.expectedResponse,
+        status: exchange?.status ?? definition.httpStatus ?? 200 };
     },
     async event() { return faults.generate ? null : definition.expectedEvent; },
     async deliver(event) { return faults.transport ? { dropped: true } : event; },

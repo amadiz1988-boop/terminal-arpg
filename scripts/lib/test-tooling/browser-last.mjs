@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { launchChrome, BROWSER_PERFORMANCE_PROBE } from '../../../ops/ro-stack/krm-test-player-browser.mjs';
-import { testIdentity } from './account-pool.mjs';
+import { testIdentity, LEASE_OWNER } from './account-pool.mjs';
 import { percentiles } from './latency.mjs';
 
 export const EXPERIENCE_VIEWPORTS = Object.freeze([
@@ -10,13 +10,23 @@ export const EXPERIENCE_VIEWPORTS = Object.freeze([
 ]);
 
 export function browserLastGate({ protocol, latency, lease, now = Date.now() }) {
-  if (!protocol || protocol.result !== 'PROTOCOL_PASS' || protocol.coverage?.result !== 'COVERED')
+  const full = protocol?.result === 'PROTOCOL_PASS' && protocol.coverage?.result === 'COVERED';
+  const priority = protocol?.priorityGate;
+  const scoped = priority?.result === 'PRIORITY_COVERED' && priority.minimumSamples >= 20 &&
+    priority.sourceDigest === protocol.sourceDigest && priority.scenarios?.length && !priority.gaps?.length &&
+    priority.scenarios.every(s => s.result === 'PASS' && s.sampleCount >= 20 && protocol.results?.filter(r =>
+      r.actionId === s.actionId && r.name === s.name && ['SOURCE_PROTOCOL_PASS', 'READONLY_PROTOCOL_PASS'].includes(r.result) &&
+      r.assertions?.state > 0).length >= 20);
+  if ((!full && !scoped) || protocol.results?.some(r => !['SOURCE_PROTOCOL_PASS', 'READONLY_PROTOCOL_PASS'].includes(r.result)))
     return 'HEADLESS_PROTOCOL_INCOMPLETE';
   if (!latency || latency.result !== 'MEASURED' || latency.warnings?.length || latency.actions?.some(a => a.failures.length))
     return 'HEADLESS_LATENCY_NOT_PASSED';
   if (!latency.actions?.length || latency.actions.some(a => !a.sampleCount || !Number.isFinite(a.segments?.total?.p95Ms)))
     return 'HEADLESS_LATENCY_NOT_MEASURED';
-  if (!testIdentity(lease) || lease.role !== 'TEST_PLAYER' || !lease.token || !Number.isSafeInteger(lease.expiresAt) || lease.expiresAt <= now)
+  if (scoped && (latency.sourceDigest !== protocol.sourceDigest || priority.scenarios.some(s =>
+    !latency.actions.some(a => a.actionId === s.actionId && a.name === s.name && a.sampleCount >= 20))))
+    return 'HEADLESS_LATENCY_NOT_MEASURED';
+  if (!testIdentity(lease) || lease.owner !== LEASE_OWNER || lease.role !== 'TEST_PLAYER' || !lease.token || !Number.isSafeInteger(lease.expiresAt) || lease.expiresAt <= now)
     return 'C_TEST_PLAYER_LEASE_REQUIRED';
   return null;
 }
@@ -34,10 +44,11 @@ function validateBrowserScenario(scenario) {
 // Reuses the existing hidden Chrome/CDP transport, never launches rAthena.
 /** @param {{protocol: any, latency: any, lease: any, scenario?: any, origin?: string, execute?: boolean,
  * chrome?: string, output?: string, cookie?: string|null, now?: () => number, sampleMs?: number,
- * launch?: (executable?: string, onEvent?: Function) => Promise<any>, beforeOperation?: Function|null}} options */
+ * launch?: (executable?: string, onEvent?: Function) => Promise<any>, beforeOperation?: Function|null,
+ * verifyLease?: Function|null}} options */
 export async function runBrowserLast({ protocol, latency, lease, scenario, origin,
   execute = false, chrome, output, cookie = null, now = Date.now, sampleMs = 5000,
-  launch = launchChrome, beforeOperation = null } = {}) {
+  launch = launchChrome, beforeOperation = null, verifyLease = null } = {}) {
   const blocked = browserLastGate({ protocol, latency, lease, now: now() });
   if (blocked) return { result: 'BLOCKED', reason: blocked, browser: 'NOT_RUN' };
   validateBrowserScenario(scenario);
@@ -49,6 +60,8 @@ export async function runBrowserLast({ protocol, latency, lease, scenario, origi
     return { result: 'BLOCKED', reason: 'BROWSER_ACTION_NOT_HEADLESS_VERIFIED', browser: 'NOT_RUN' };
   if (!execute) return { result: 'DRY_RUN', browser: 'NOT_RUN', viewports: EXPERIENCE_VIEWPORTS,
     actions: scenario.actions.map(({ actionId, name }) => ({ actionId, name })) };
+  if (!verifyLease || !await verifyLease(lease))
+    return { result: 'BLOCKED', reason: 'C_ACTIVE_TEST_PLAYER_LEASE_REQUIRED', browser: 'NOT_RUN' };
   if (!output) throw new Error('BROWSER_OUTPUT_REQUIRED');
   const destination = path.resolve(output);
   if (destination.toLowerCase().split(path.sep).includes('ghost-island-production')) throw new Error('NON_PRODUCTION_OUTPUT_REQUIRED');

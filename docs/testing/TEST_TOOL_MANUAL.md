@@ -88,11 +88,11 @@ node scripts/test-tooling.mjs protocol --mode live --definitions <唯讀情境.j
 
 inventory 從現行 index.html、inline handler、script、import 與 deferred script 自動追蹤，逐一列出 HTTP callsite、按鈕／手勢 callback、收訊 callback 與 subscription。每筆含來源、行號、sourceHash；新增、移除或改寫的動作會報 uncovered／stale。generate 提供每項情境模板，`NEEDS_SCENARIO` 不算已涵蓋。
 
-預設示範涵蓋聊天、log、小地圖、使用道具、穿脫裝備、能力及技能加點、SSE ready 與 combat_delta；動作 ID 全由現行源碼取得。VM 執行實際 client request builder、JSON parser 與狀態函式；mock 伺服器只供來源診斷，畫面呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘操作要補具名情境，總報告保留 INCOMPLETE_COVERAGE，exit=2。
+預設涵蓋登入表單、session／健康與選角、進入遊戲、聊天送收與隊伍頻道、log、小地圖／世界地圖、掛機控制、使用道具、穿脫裝備、能力及技能加點、補給設定及階段投影、背包／裝備／技能／log 頁籤、商店買賣及倉庫存取。動作 ID 與 sourceHash 全由現行源碼取得。VM 執行實際 request builder、JSON parser、controller 及狀態函式；mock 伺服器只供來源診斷，DOM／音效呈現 helper 使用 memory/noop，不能宣稱 Browser PASS。其餘入口列 uncovered，總報告保留 INCOMPLETE_COVERAGE，exit=2。
 
 自訂情境包含 actionId、sourceHash、status=READY、bindings、declarations、expectedRequest、expectedResponse、updateFunction、stateChecks。由 bindings 設定前置資料；declarations 指定本版 client 函式；stateChecks 指定 expression 與 equals。`bindings.noops` 僅供呈現 helper；`fixedReturns` 供 UUID 等 deterministic 前置；selectors 的 memoryChildren 只記錄 append 呼叫。被測狀態更新函式須來自現行 source，不能以 noop 替代。source 與 live 使用同一份檢查定義，`expectedRequest` 必須與真實 builder 結果完全一致。
 
-目前執行器支援 app.js 的 api 與具名 incoming callback。raw fetch、其他 wrapper、subscription 與其他模組的互動仍有執行契約缺口，會列為未涵蓋；使用 api parser 替代其他 parser 的結果不計通過。inventory 的 sourceDigest 包含 HTML 與所有已讀腳本，HTML inline 改動也會改變來源摘要。
+執行器支援 app.js 的 api、具名 incoming callback、已指定的 raw fetch wrapper，以及 Merchant／Kafra 的實際 controller 與其 import 契約。多 request 情境逐筆斷言訊號與回應；client 忽略回傳值也要核對 response。其他 wrapper、subscription 及模組互動仍列未涵蓋。inventory 的 sourceDigest 包含 HTML 與所有已讀腳本，HTML inline 改動也會改變來源摘要。
 
 mutation 另須 terminal.commandId、beforeRevision、receiptRequired、receipt、readback；CONFIRMED、revision、receipt、exact identity 與 authoritative readback 全部核對後才更新狀態。live 當前只允許 GET 與 canonical origin，mutation fail-closed；新增動態 fixture 的 production admission 尚缺時，不以 fixture mock 冒充 live。
 
@@ -115,7 +115,7 @@ node scripts/test-tooling.mjs accounts --mode sql --production --database ragnar
 
 SQL 執行需 G8L_TEST_DB_HOST／PORT／USER／PASSWORD 與 G8L_TEST_PASSWORD 環境變數。POOL 可用 `--pool` 指定 Git 外檔案。單獨 acquire 用於其他工具；其 caller 必須 finally release；建議以 withFixture 包住整段測試。memory fixture 執行結果不能計作 SQL 或 production 證據。
 
-production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。Production CLI 預設 dry-run，`--production --execute` 才進入離線 DB 準備。每筆 SQL 先核對實際 ragnarok／loopback、已部署 map binary hash、exact Native SHA 的經濟／Life 排除及 deployed Dashboard 排行榜排除，再將該筆 CONTROL_LOG 推送成功；推送後重新檢查 finalize／lease。檢查失敗即跳過，待 finalize 結束後重跑原指令，不在忙碌期間重試寫入。環境變數提供帳密，production 預設 DB port 3307。日誌只含測試 ID 與參數化 SQL，省略密碼與參數值；原文保存在 Git 外 CONTROL_LOG_PRODWRITE_*.md，Linear 由中控貼。
+production-gate 只讀目前 state、lease 與當前 transaction 的 final receipt／journal，要求 terminal FINALIZED。Production CLI 預設 dry-run，`--production --execute` 才進入離線 DB 準備。每筆 SQL 先核對實際 ragnarok／loopback、已部署 map binary hash、exact Native SHA 的經濟／Life 排除及 deployed Dashboard 排行榜排除，再將該筆 CONTROL_LOG 推送成功；推送後重新檢查 finalize／lease。檢查失敗即跳過，待 finalize 結束後重跑原指令，不在忙碌期間重試寫入。環境變數提供帳密，production 預設 DB port 3307。日誌只含測試 ID 與參數化 SQL，省略密碼與參數值；原文保存在 Git 外 CONTROL_LOG_PRODWRITE_*.md，Linear 由 Grok Bot 在推送後同文貼上。
 
 此 admission 僅允許離線 fixture 準備，沒有授予 GM、PA attach 或玩家 mutation。CR1、CR2 使用同一 pool 路徑並分別 acquire；閒置優先，兩租約同時持有時才增建帳號。每個 caller 在 finally release，失敗保留 cleanupError，禁止重用。租用 token 屬本機控制資料，保存在 Git 外。動態身份尚未納入固定 Native fixture registry 時，角色建立成功仍不等於能執行 GM 或 supply round-trip。
 
@@ -137,7 +137,7 @@ node scripts/test-tooling.mjs summary --current <本次.json> --previous <上次
 
 門檻 JSON 範例：`{"total":{"p95Ms":150},"serverProcessing":{"p95Ms":50},"actions":{"使用道具":{"total":{"p95Ms":100}}}}`。所有值以毫秒表示；超門檻會指出動作、區段與超出量。這些是工具預設／範例，玩家體感目標與 production 真實量測分列。
 
-source/mock clock 的 server marks 可量測；live HTTP 沒有同一時基的 authoritative server trace 時，server receive／processing 明確標 NOT_MEASURED，只回報 client clock 可觀測區段。source 耗時不能當作 production p95。`--deployed-sha` 只接受 live，且以既有 deploymentState 唯讀來源核對。
+source/mock clock 的 server marks 可量測；live HTTP 沒有同一時基的 authoritative server trace 時，server receive／processing 明確標 NOT_MEASURED，只回報 client clock 可觀測區段。每個 action 的 `requests` 另列每筆 HTTP 的 sendToReceive、serverProcessing、returnAndParse、clientRoundTrip p50／p95；多 HTTP 動作的舊 aggregate marks 代表最後一次 exchange，完整來回 `total` 涵蓋整段情境。source 耗時不能當作 production p95。`--deployed-sha` 只接受 live，且以既有 deploymentState 唯讀來源核對。
 
 內建情境由本次 discovery 的 callsite ID／sourceHash 綁定，涵蓋聊天送收、log、位置、世界地圖／掛機目標、角色控制、道具穿脫使用及配點。小地圖開放資料執行真正 `loadFarmMapAvailability` fetch wrapper；補給表單執行原 `onsubmit`，核對獨立設定 readback 與 finally 按鈕恢復。補給去程、購買、返程、回到 AUTO_FARM 是權威狀態的 client 投影重播，Native 仍須真正跑供應循環才能標 PLAYER_FLOW_PASS；新增與尚無情境的入口持續報 UNCOVERED。
 
@@ -154,6 +154,12 @@ node scripts/test-tooling.mjs browser-last --current <A與B報告.json> --lease 
 node scripts/test-tooling.mjs browser-last --current <A與B報告.json> --lease <C租用.json> --scenario <Browser情境.json> --origin <玩家入口> --chrome <chrome.exe完整路徑> --execute --output <Git外路徑>/browser.json
 ```
 
-A coverage 必須完整、B 沒有失敗或門檻警告、C lease 尚有效且為 group 0。任一前置不成立即 BLOCKED，不啟 Browser。scenario.actions 使用 source inventory 的 actionId，每項指定 name、selector、visibleCondition，可設 responseThresholdMs／timeoutMs。Browser 情境以當版動作與自訂斷言產生，不固定槽位。
+A／B 的常用範圍 gate 為 `player-common-action-gate-v1`。門檻是 13 類現行常用流程完整、每個來源綁定情境至少 20 次成功樣本、每個 request 有訊號／response／state 斷言、零失敗／stale／來源缺失、B 同 sourceDigest 且零超標。13 類最低情境數依序為登入／選角 5、進入遊戲 1、移動／地圖 4、聊天／隊伍頻道 3、道具使用／穿脫 3、能力加點 1、技能加點 1、補給 6、掛機／控制 5、log／推送 3、四種頁籤 4、倉庫 5、商店 7。action ID 仍由當版 AST 取得；本輪為 49 情境、31／484 入口，完整 453 個未涵蓋入口另列，完整 protocol 仍 exit=2。常用 gate 通過只准進行 D，完整協定涵蓋保持未完成。
+
+頁籤的本機切換沒有 server request 時，標 `localOnly` 並核對真實 callback 的頁籤狀態；同類具名情境另驗 state／events 讀回。組隊目前只涵蓋現行隊伍聊天頻道，建立／加入隊伍在可達 Web 來源沒有入口，列為功能提案。HP60 去返程是 client 投影；Native supply、GM／郵件仍需獨立真實權威驗收。
+
+C lease 必須 owner=`G8L-184`、group 0、尚未逾時；`--execute` 再從 `--pool`（預設 Git 外 production-account-pool.json）核對實際 active token、帳號／角色與到期時間。已歸還租約的舊 JSON 不授權 Browser。還需同一 C 身分的既有合法 Web session，以環境變數 `G8L_TEST_SESSION_COOKIE` 提供；缺少 session 時回報 `EXISTING_AUTHENTICATED_CR_SESSION_REQUIRED`，Production 延遲／Browser 保持 NOT_MEASURED／NOT_RUN。普通登入會建立 session、遷移密碼並清理逾期 session，屬寫入；唯讀驗收不以登入或自行建立 session 代替認證準備。
+
+任一前置不成立即 BLOCKED。scenario.actions 使用 source inventory 的 actionId，每項指定 name、selector、visibleCondition，可設 responseThresholdMs／timeoutMs。Browser 情境以當版動作與自訂斷言產生，不固定槽位。
 
 沿用既有 `krm-test-player-browser.mjs` 的 hidden Chrome／CDP 與效能 probe，量測 1440×1000、390×844、首頁載入、API p50/p95、按鈕至可見反應、long task、fps 與估計掉幀；保存 screenshot，finally 清理本次啟動的 Chrome/profile。無量測或錯誤不計 PASS。正式 mutation 另須既有寫入前 audit callback，此 CLI 沒有 production 寫入 callback，不能執行該類情境。

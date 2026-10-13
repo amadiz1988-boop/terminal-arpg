@@ -19,7 +19,9 @@ export function clientDeclaration(sourceText, name) {
     entries = new Map();
     for (const statement of source.statements) {
       if (ts.isFunctionDeclaration(statement) && statement.name)
-        entries.set(statement.name.text, statement.getText(source));
+        entries.set(statement.name.text, statement.getText(source).replace(/^export\s+/, ''));
+      if (ts.isClassDeclaration(statement) && statement.name)
+        entries.set(statement.name.text, statement.getText(source).replace(/^export\s+/, ''));
       if (ts.isVariableStatement(statement)) {
         for (const declaration of statement.declarationList.declarations) {
           if (declaration.initializer) entries.set(declaration.name.getText(source),
@@ -50,7 +52,15 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   delete setup.noops;
   if (setup.selectors) {
     const selectors = setup.selectors; delete setup.selectors;
-    for (const element of Object.values(selectors)) if (element.memoryChildren) {
+    for (const element of Object.values(selectors)) {
+      element.dataset ??= {};
+      if (element.classes) {
+        const classes = new Set(element.classes); delete element.classes;
+        element.classList = { add: (...names) => names.forEach(n => classes.add(n)),
+          remove: (...names) => names.forEach(n => classes.delete(n)), contains: n => classes.has(n),
+          toggle: (n, force = !classes.has(n)) => { if (force) classes.add(n); else classes.delete(n); return force; } };
+      }
+      if (!element.memoryChildren) continue;
       delete element.memoryChildren; element.children = [];
       element.append = row => { element.children.push(row); element.childElementCount = element.children.length; };
       element.querySelector = () => null;
@@ -64,7 +74,8 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
     parseServerTiming: () => [], ...setup, fetch });
-  for (const name of new Set(['api', ...declarations]))
+  const names = sourceText.includes('const api =') ? ['api', ...declarations] : declarations;
+  for (const name of new Set(names))
     vm.runInContext(clientDeclaration(sourceText, name), context, { timeout: 1000 });
   return {
     context,

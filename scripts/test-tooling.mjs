@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { discoverPlayerActions, coverageReport, generateDefinitions } from './lib/test-tooling/action-discovery.mjs';
 import { runProtocolDefinition, mockProtocolAdapter, liveReadOnlyAdapter } from './lib/test-tooling/protocol-check.mjs';
 import { readNativeReference, fixtureCommands } from './lib/test-tooling/native-reference.mjs';
-import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter } from './lib/test-tooling/account-pool.mjs';
+import { createAccountLeases, FilePool, MemoryPool, memoryFixtureAdapter, activeTestLease } from './lib/test-tooling/account-pool.mjs';
 import { productionWriteGate, sqlFixtureAdapter } from './lib/test-tooling/sql-fixture.mjs';
 import { latencyReport, latencyTrend, plainSummary } from './lib/test-tooling/latency.mjs';
 import { productionSafety, PRODUCTION_ROOT } from './lib/test-tooling/production-safety.mjs';
 import { commonActionDefinitions } from './lib/test-tooling/common-actions.mjs';
+import { serviceActionDefinitions } from './lib/test-tooling/service-actions.mjs';
+import { priorityGate } from './lib/test-tooling/priority-gate.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runRoot = path.resolve(root, '../gb-184-run');
@@ -128,7 +130,15 @@ export function defaultProtocolDefinitions(inventory) {
       definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
         { channel: 'public', message: 'fixture', commandId: id }));
   }
-  return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter })];
+  return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }),
+    ...serviceActionDefinitions(inventory)];
+}
+
+export async function protocolSource(inventory, action, definition, sourceRoot = root) {
+  const files = definition.sourceFiles ?? ['ops/ro-stack/dashboard/app.js'];
+  if (definition.sourceFiles && !files.includes(action.file)) throw new Error('CLIENT_ACTION_SOURCE_REQUIRED');
+  if (files.some(file => !inventory.files.some(entry => entry.file === file))) throw new Error('UNDISCOVERED_CLIENT_SOURCE');
+  return (await Promise.all(files.map(file => readFile(path.join(sourceRoot, file), 'utf8')))).join('\n');
 }
 
 export async function runTool(command, options = {}, dependencies = {}) {
@@ -141,6 +151,10 @@ export async function runTool(command, options = {}, dependencies = {}) {
       scenario: options.scenario ? await readJson(options.scenario) : null,
       origin: options.origin ?? 'http://127.0.0.1:8788', execute: options.execute ?? false,
       chrome: options.chrome, output: options.output ? path.dirname(path.resolve(options.output)) : null,
+      verifyLease: async lease => {
+        try { return activeTestLease(lease, await readJson(options.pool ?? path.join(runRoot, 'production-account-pool.json'))); }
+        catch { return false; }
+      },
       cookie: process.env.G8L_TEST_SESSION_COOKIE, sampleMs: Number(options['sample-ms'] ?? 5000) });
   }
   if (command === 'trend') {
@@ -218,13 +232,16 @@ export async function runTool(command, options = {}, dependencies = {}) {
   if (mode === 'live' && !options.definitions) throw new Error('EXPLICIT_LIVE_READONLY_DEFINITIONS_REQUIRED');
   const supplied = options.definitions ? await readJson(options.definitions) : null;
   const definitions = supplied ? (supplied.definitions ?? supplied) : defaultProtocolDefinitions(inventory);
-  const sourceText = await readFile(path.join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+  const sources = new Map();
   const results = [];
   const samples = command === 'latency' ? Number(options.samples ?? 20) : 1;
   if (!Number.isSafeInteger(samples) || samples < 1 || samples > 100) throw new Error('INVALID_SAMPLE_COUNT');
   for (let sample = 0; sample < samples; sample++) for (const definition of definitions) {
     const action = inventory.actions.find(a => a.id === definition.actionId);
     if (!action) { results.push({ actionId: definition.actionId, result: 'UNCOVERED', reason: 'ACTION_REMOVED_OR_CHANGED' }); continue; }
+    const sourceKey = JSON.stringify(definition.sourceFiles ?? ['ops/ro-stack/dashboard/app.js']);
+    if (!sources.has(sourceKey)) sources.set(sourceKey, await protocolSource(inventory, action, definition));
+    const sourceText = sources.get(sourceKey);
     const adapter = mode === 'live' ? liveReadOnlyAdapter(options.origin ?? 'http://127.0.0.1:8788',
       { cookie: process.env.G8L_TEST_SESSION_COOKIE }) : mockProtocolAdapter(definition);
     results.push(await runProtocolDefinition({ action, definition, sourceText, adapter,
@@ -235,6 +252,8 @@ export async function runTool(command, options = {}, dependencies = {}) {
     result: results.some(r => ['FAIL', 'BLOCKED', 'UNCOVERED'].includes(r.result)) ? 'FAIL'
       : coverage.result === 'COVERED' ? 'PROTOCOL_PASS' : 'INCOMPLETE_COVERAGE', coverage, results,
     productionWrites: 0, browser: 'NOT_RUN', outputHint: runRoot };
+  protocol.priorityGate = priorityGate(inventory, defaultProtocolDefinitions(inventory), definitions, results,
+    command === 'latency' ? 20 : 1);
   if (command !== 'latency') return protocol;
   const deployedSha = options['deployed-sha'] ?? null;
   if (deployedSha && !/^[a-f0-9]{40}$/.test(deployedSha)) throw new Error('INVALID_DEPLOYED_SHA');

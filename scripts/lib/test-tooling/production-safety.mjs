@@ -46,7 +46,7 @@ export async function publishProductionWrite(entry, { repoRoot, runRoot, git } =
         await call(['fetch', 'origin', 'control-log']);
         await call(['merge-base', '--is-ancestor', sha, 'origin/control-log']);
       }
-      await writeFile(file, entry + `\n\n日誌 SHA = ${sha}\n推送結果 = SUCCESS；遠端採用已核對\nLinear 同步 = 由中控貼\n`);
+      await writeFile(file, entry + `\n\n日誌 SHA = ${sha}\n推送結果 = SUCCESS；遠端採用已核對\nLinear 由 Grok Bot 在推送後同文貼上\n`);
       return { sha, file, result: 'SUCCESS' };
     }
     throw new Error('CONTROL_LOG_PUSH_REJECTED');
@@ -100,7 +100,7 @@ export function productionSafety({ repoRoot, runRoot, productionRoot = PRODUCTIO
         '限制：僅離線測試帳號／角色準備，is_test=1；無 GM、廣播、PA attach、部署或重啟。\n' +
         '檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。\n' +
         '測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。\n' +
-        '待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。';
+        '待決策：動態 Native fixture identity 仍未准入；Linear 由 Grok Bot 在推送後同文貼上。';
       logs.push(await publish(entry, { repoRoot, runRoot }));
     },
     onWrite() { writes++; },

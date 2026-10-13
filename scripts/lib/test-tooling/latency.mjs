@@ -50,6 +50,19 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
       if (!group.segments[stage]) group.segments[stage] = [];
       if (value != null) group.segments[stage].push(value);
     }
+    group.requests ??= new Map();
+    for (const request of record.requestTimings ?? []) {
+      const key = `${request.index}:${request.method}:${request.url}`;
+      if (!group.requests.has(key)) group.requests.set(key, { index: request.index, method: request.method, url: request.url,
+        sendToReceive: [], serverProcessing: [], returnAndParse: [], clientRoundTrip: [] });
+      const current = group.requests.get(key);
+      for (const [segment, start, end] of [['sendToReceive', 'clientSendMs', 'serverReceiveMs'],
+        ['serverProcessing', 'serverReceiveMs', 'serverResponseMs'], ['returnAndParse', 'responseReceivedMs', 'parsedMs'],
+        ['clientRoundTrip', 'clientSendMs', 'parsedMs']]) {
+        const elapsed = interval(request, start, end);
+        if (elapsed != null) current[segment].push(elapsed);
+      }
+    }
   }
   const actions = [], warnings = [];
   for (const group of groups.values()) {
@@ -67,6 +80,8 @@ export function latencyReport(records, { thresholds = { total: { p95Ms: 150 } },
       }
     }
     actions.push({ actionId: group.actionId, name: group.name, evidence: group.evidence,
+      requests: [...(group.requests?.values() ?? [])].map(r => ({ index: r.index, method: r.method, url: r.url,
+        segments: Object.fromEntries(['sendToReceive', 'serverProcessing', 'returnAndParse', 'clientRoundTrip'].map(s => [s, percentiles(r[s])])) })),
       sampleCount: group.samples.length, failures: group.failures, segments, notMeasured: missing,
       timingScope: mode === 'live' ? 'CLIENT_CLOCK; server receive/processing NOT_MEASURED without authoritative trace'
         : 'IN_PROCESS_SOURCE_CLIENT_MOCK_SERVER; production latency NOT_MEASURED' });
