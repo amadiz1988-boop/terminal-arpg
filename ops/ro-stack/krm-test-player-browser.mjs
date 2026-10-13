@@ -53,8 +53,11 @@ export async function launchChrome(executable,onEvent){
     cdp?.close();if(child.exitCode===null)child.kill();await Promise.race([exited,sleep(4000)]);
     const browser=child.exitCode!==null||child.signalCode!==null;let listener=false;
     try{if(port)await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});else listener=browser;}catch{listener=true;}
-    let profileRemoved=false;try{fs.rmSync(profile,{recursive:true,force:true});profileRemoved=true;}catch{}
-    return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile}:{})};
+    let profileRemoved=false,cleanupError=null;
+    // Chrome descendants can release Windows file handles after the parent exits.
+    for(let i=0;i<40;i++){try{fs.rmSync(profile,{recursive:true,force:true});profileRemoved=true;break;}
+      catch(e){cleanupError=e.code??e.message;await sleep(100);}}
+    return {browser,listener,profile_removed:profileRemoved,...(!profileRemoved?{retained_profile:profile,cleanup_error:cleanupError}:{})};
   };
   try{
     for(let i=0;i<100;i++){if(fs.existsSync(path.join(profile,'DevToolsActivePort'))){port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0]);break;}

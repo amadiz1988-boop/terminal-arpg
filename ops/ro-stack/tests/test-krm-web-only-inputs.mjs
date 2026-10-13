@@ -14,7 +14,7 @@ import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
 import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES} from '../web-runtime-source-policy.mjs';
 
 const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
-const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_G8L169_WEB6B18_FORWARD_20261013';
+const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
 const NATIVE='1111111111111111111111111111111111111111',ASSET='2222222222222222222222222222222222222222';
 const H=c=>c.repeat(64),sha=b=>bytesHash(Buffer.from(b));
 const json=v=>JSON.stringify(v,null,2)+'\n';
@@ -81,8 +81,8 @@ function derive(t,extra){
 }
 
 test('transaction id is deterministic and fails closed',()=>{
-  assert.equal(webTransactionId({webSha:WEB,date:'2026-10-13'}),TX);
-  assert.equal(webTransactionId({webSha:WEB,date:'20261013'}),TX);
+  assert.equal(webTransactionId({webSha:WEB,date:'2026-10-13'}),'PC10_G8L169_WEB6B18_FORWARD_20261013');
+  assert.equal(webTransactionId({webSha:WEB,date:'20261013'}),'PC10_G8L169_WEB6B18_FORWARD_20261013');
   for(const bad of [{webSha:WEB.toUpperCase(),date:'20261013'},{webSha:WEB,date:'2026-13-01'},{webSha:WEB}])
     assert.throws(()=>webTransactionId(bad),/KRM_WEB_ONLY_INPUTS_/);
 });

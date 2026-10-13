@@ -8,7 +8,7 @@ gb-f18，model=gpt-6.1-sol effort=ultra。來源起點 origin/main `92b0fe50cb87
 
 PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tree、parent/scope/bytes readback、普通 atomic fast-forward publication，沿用 [PR #24](https://github.com/amadiz1988-boop/terminal-arpg/pull/24)。APPLIED binding 沿既有 KRM journal／lease；角色查核沿 `dev-console/providers.mjs` 的唯讀 `economyEligibility`；Browser 沿現有 Chrome CDP，使用已安裝 Chrome 與 Node WebSocket。沒有新增依賴。
 
-先合併 [PR #29](https://github.com/amadiz1988-boop/terminal-arpg/pull/29)，再合併本 PR。核對過的 PR #29 head 為 `3f304f4ec42f62e49966bc4629e9883fc92571f0`。本 PR 沒有修改它新增的 generator／inputs／candidate 工具；共同檔僅 `krm-hp60-successor.mjs` 的 WEB_ONLY 路由接點。本 PR 使用獨立文件，保留 PR #29 的 CURRENT_STATUS 紀錄。
+合併順序為 [PR #29](https://github.com/amadiz1988-boop/terminal-arpg/pull/29)，再合併本 PR。PR #29 已於 2026-10-13 10:39:21 Asia/Taipei 合併，main merge SHA `1b0cc25c79ec4fbcb6fbca1ea623a276ccf255f9`，head 為 `3f304f4ec42f62e49966bc4629e9883fc92571f0`。本分支已 merge origin/main 並普通 push，共同路由檔自動合併成功。本 PR 保留 generator／inputs／candidate 工具與 CURRENT_STATUS 紀錄，僅將它的 synthetic test fixture 改用 fixture 交易代號，防止冒用受保護正式交易名稱。
 
 本 PR 改變 executor fingerprint。兩個 PR 都合併後，使用最新已審 main SHA 重新產生／綁定 HP60 inputs 與 admission，再完成 HP60 FINALIZED。WEB_ONLY 只能以前代 HP60 已 FINALIZED、fence41、原 lease 已釋放的真實 receipts 接續；不可用 PR head、未 finalize 的 HP60 或舊 bundle 直接發布。
 
@@ -130,7 +130,9 @@ InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-fi
 
 ## 驗證及 review
 
-主線回歸 npm 133/133 通過。KRM 初跑 312 項：311 pass／0 fail／1 既有 skip，8487.8851ms。新增 70 項包括普通 Git 競爭拒絕、TEST_PLAYER 身分、live binding、scenario assertions、量測缺值及真實隔離 Chrome。最終 KRM 313 項：312 pass／0 fail／1 既有 skip，8743.7174ms。
+新增 70 項包括普通 Git 競爭拒絕、TEST_PLAYER 身分、live binding、scenario assertions、量測缺值及真實隔離 Chrome。合併 PR #29 前 npm 133/133 通過；KRM 313 項：312 pass／0 fail／1 既有 skip，8743.7174ms。
+
+合併後全部 KRM 343/343 通過，0 fail／0 skip，32851.2481ms。使用既有 hash-bound build input 的本機副本，僅將 metadata root 指向本 worktree，實際 Native receipt／source／build evidence 原樣唯讀重驗；沒有放寬 METADATA_ROOT。npm 合併後兩次皆為 132 pass／1 純時間逾時：ro-world 30 分鐘加速診斷實際 5522ms、6403ms，原 timeout 為 5000ms，沿使用者指定例外記錄；測試與 timeout 未改。lint 仍有 9 個主線既有錯誤，詳見下表。
 
 PR #29 generator 原始 blob SHA256 `E2A664724DE5861B9754C56D7DCEBE921E814606976F492095C520856B672B8B`，與本 runner raw schemas 完成隔離 CDP fixture round trip，3816ms，`KRM_ACCEPTANCE_GENERATED`。這項結果只證明格式相容，不計入 Production 或正式 TEST_PLAYER PASS。正式 Browser、authority publication 與部署仍為 NOT_RUN。
 
@@ -139,6 +141,9 @@ PR #29 generator 原始 blob SHA256 `E2A664724DE5861B9754C56D7DCEBE921E814606976
 | PR #29 parser 拒絕 live session writes | FIX_MINIMAL | 另加 live converter，保留真實寫入旗標、原 consumer 及 formatter checks |
 | 缺項／null metrics 或 raw pass 旗標造成假綠 | FIX_MINIMAL | scenario assertions、完整 paired viewport、即時 DB／journal binding 及 screenshot hashes 強制驗證 |
 | 兩 viewport cleanup 後者覆蓋前者 | FIX_MINIMAL | 聚合兩份 cleanup，任何 browser／listener／profile 未清除皆 FAIL |
+| Windows Chrome 退出後 profile 尚未清除 | FIX_MINIMAL | 清理限定同一臨時 profile，最多 40 次、間隔 100ms；保留實際 FAIL 與未清除路徑 |
+| PR #29 fixture 使用正式 Web transaction 但 synthetic SHA | FIX_MINIMAL | fixture 換成 fixture transaction，正式 tx 產生器與錯誤 source 的拒絕檢查保留 |
+| ro-world 診斷純時間逾時 | NO_FIX | 使用者允許此例外；保留實際 5522ms／6403ms 與 exit1，未改遊戲、測試或 timeout |
 | 既有 lint 的 9 個錯誤 | NO_FIX | tests/local-ingest-exclusion.test.ts 5 個 any，tests/ops/native-combat-log.test.ts 4 個 null；本 PR 與 origin/main 的 app/game/tests bytes 相同 |
 
 容量 preflight PASS：新 worktree、既有鎖定依賴與 bounded evidence 合計預估上限 2 GiB，未建立 runtime、封存或完整歷史副本。來源、單元／隔離 Browser、部署及正式玩家證據分層回報。
