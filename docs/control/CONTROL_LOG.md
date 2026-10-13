@@ -1,3 +1,20 @@
+## 2026-10-13 13:39:21 +08:00 | DONE | G8L-169 f22
+
+model=gpt-6.1-sol effort=ultra；Fast=使用者設定；actual runtime model/effort=UNKNOWN。
+team=G8land；Linear=G8L-169，In Progress。
+分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
+START=2026-10-13T12:36:43.9007497+08:00；STOP=2026-10-13T13:35:34.0450000+08:00；DONE=2026-10-13T13:39:21.9911144+08:00
+RESULT=BLOCKED；到首個失敗=3530.144秒，約58分50秒；已超過舊39分鐘1190.144秒，完整鏈未完成。
+Native全鏈至health PASS：tooling/main81eb82f7，Native208b9d6a/pin4e35fb7e，authority7333d37e，cutover digest033858C35D6908E76ADA0B343ED9D8676A657BD5EF47A22488B01EBB455A2643。
+bundle SHA256=C32E7F08D8E5A01A58E9ED22C2623ACF7C8F65BDB80191085301CC57CECA7A4D；新copy_plan5730 objects/references，schema fail-fast PASS。
+DEPLOY_ID=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，APPLIED/revision12/fence41；lease90a7785d ACTIVE，drift OPEN；health=HEALTH_PASS，product_promoted=false。
+首個Browser exception=KRM_PLAYER_BROWSER_CLICK_UNAVAILABLE，#loginSubmit availability p=null；session proof與截圖未產生，ROOT_CAUSE=UNKNOWN；另保存1筆Cloudflare beacon CSP console error，其因果關係UNKNOWN。
+Browser cleanup三項true。未重試、未修工具、未回滾；TEST_PLAYER mobile／HP60補給往返／formal-stop／perf／acceptance／finalize／Web6b189292均NOT_RUN。
+最慢apply1452741.5ms；health730538.7ms；materialize312044.6ms；archivePlanOnly214020.6ms。完整逐步start/end/ms見%TEMP%/gb-f22-r.txt及.local/g8l169-f22/timing.jsonl。
+工作分支已merge/push81eb82f7；authority普通publication已推7333d37e；產品dirty變更0。START control-log=0de9ea97c73501aa25b63c50bfc0d0e3b6c23322。
+本輪工作分支1＋control-log1，全專案active分支數UNKNOWN；TEMP/.local證據依ignore未推。無新增branch/worktree。
+後續交中控／Browser owner審閱首個click與CSP原始證據；沿APPLIED/fence41續驗，完成後再acceptance/finalize與Web。READY/DONE=BLOCKED。
+
 ## 2026-10-13 13:23:28 +08:00 | CORRECTION | G8L-169 f21/f22 START SHA
 
 Correction to the 12:56 notes: f21 DONE refers to CONTROL_LOG START commit 565131d2; f22 START commit is 0de9ea97. No other change.
