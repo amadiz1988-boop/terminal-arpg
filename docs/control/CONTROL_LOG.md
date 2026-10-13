@@ -1,3 +1,16 @@
+## 2026-10-14T02:05:33.9332439+08:00 | G8L-171 START | Storage Growth Containment docs-only PR
+
+Linear = G8L-171。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a1366e-2a5e-7191-bf61-67e2b1b69a4f，已核對 turn_context；啟動命令未使用 priority。
+工作 = 依 gb-gacha9-run/PROMPT.md，將 docs/project-control/storage-growth-containment-v1.md 還原為 d83d2105 指定 Git blob；比較 bd0c1ff6、c97942be，列出版本差異與缺漏路徑，正常推送並開待審 PR，等待 CI GREEN。
+分支／已知 SHA = docs/G8L-171-storage-growth-policy；HEAD=origin/main=245198313d602e3d4cf808193eb8762c452bfe0c；產品修改／提交／推送尚未執行。
+進行中分支數 = 1；fetch 後未合併 origin/main 且符合 <feat|fix|refactor|docs|test|chore>/G8L-<id>-<slug> 的遠端分支為 test/G8L-184-test-tooling-v1；上限 5。指定本機任務分支尚未推送，不計入遠端分母。
+範圍 = 產品 PR 只新增指定政策檔；保留既有四份 untracked Git LFS hooks。沿用現有 control-log 工作樹，新 worktree=0；不修改 G8L-184、不修改工具、不追加政策。
+驗收 = 指定版本 Git blob 完全一致；AGENTS.md:176 引用解析與文件路徑盤點；git diff --check、單檔 staged diff、必要文件檢查及遠端 CI；缺漏只列 PR 內文。
+部署／Production = 本輪禁止合併、push main、force push、部署、重啟及 Production 操作；全部尚未執行，Production touched=NO。
+下一步 = 本筆 CONTROL_LOG 正常 commit／push，將原文完整留言至 Linear 並讀回核對，再還原政策文件與準備 PR；另寫 POLICY_SUMMARY.md 及階段 start/end/duration。
+待決策／未推送 = 無新增決策；產品變更尚未開始。日誌自身 SHA／push／Linear 同步寫入當下尚未執行，最終結果另於 STATUS.md 與對話回報。
+
 ## 2026-10-14T02:02:22.6392094+08:00 | G8L-171 BLOCKED / REQUIRED DOCUMENT READ FAILURE | G8L-183 AFTER_LIVE PENDING
 
 Linear = G8L-171；依賴G8L-183；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13667-c41a-7552-8009-1e12e4ffec90已核對。
