@@ -111,3 +111,11 @@ export function consoleEntryFromCdp(m){
 // Downstream gates re-classify stored ignored entries; any entry that is not Cloudflare-origin fails the gate.
 export const ignoredConsoleValid=list=>list===undefined||Array.isArray(list)&&list.every(x=>x?.type==='ignored_error'&&
   x.reason===CLOUDFLARE_IGNORE_REASON&&typeof x.page_origin==='string'&&isCloudflareOriginConsoleError(x,x.page_origin));
+// One CDP message: null when it is not an error event, else the counted error or the ignored Cloudflare-origin record.
+export function classifyConsoleMessage(m,pageOrigin,viewport){
+  if(!(m?.method==='Runtime.exceptionThrown'||m?.method==='Log.entryAdded'&&m.params?.entry?.level==='error'||
+    m?.method==='Runtime.consoleAPICalled'&&m.params?.type==='error'))return null;
+  const entry={viewport,...consoleEntryFromCdp(m)};
+  return isCloudflareOriginConsoleError(entry,pageOrigin)?{ignored:{type:'ignored_error',...entry,page_origin:pageOrigin,reason:CLOUDFLARE_IGNORE_REASON}}:
+    {error:{type:'error',...entry}};
+}

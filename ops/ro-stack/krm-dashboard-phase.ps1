@@ -273,6 +273,14 @@ function Invoke-G108DashboardRecovery {
     throw
   }
 }
+# Only stdout is parsed as JSON; stderr (timing lines) stays apart and is surfaced with the exit code (Continue: PS 5.1 stops at native stderr).
+function Invoke-KrmNodeJson([string[]]$NodeArgs, [string]$FailureCode) {
+  $prior = $ErrorActionPreference; try { $ErrorActionPreference = 'Continue'; $items = @(& node @NodeArgs 2>&1); $exitCode = $LASTEXITCODE } finally { $ErrorActionPreference = $prior }
+  $stdout = ($items | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | ForEach-Object { [string]$_ }) -join "`n"
+  $stderr = ($items | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString() }) -join "`n"
+  if ($exitCode -ne 0) { throw "${FailureCode}:exit=${exitCode}:$($stderr.Trim()):$($stdout.Trim())" }
+  try { return $stdout | ConvertFrom-Json -ErrorAction Stop } catch { throw "${FailureCode}:INVALID_JSON:$($stderr.Trim()):$($stdout.Trim())" }
+}
 function Invoke-KrmDashboardReverse {
   if ($Deploy -or $Precheck -or $Manifest -or $ReceiptPath -or $ReceiptDirectory -or $KrmWebRecovery -or $KrmPhase -cne 'web' -or $SimulateDashboardDown) { throw 'KRM_INCOMPATIBLE_ARGUMENTS' }
   if (($SimulateFailureAfter -ne 0 -or $SimulateStartFailure) -and -not $TestMode) { throw 'SIMULATED_FAILURE_TEST_MODE_ONLY' }
@@ -285,9 +293,7 @@ function Invoke-KrmDashboardReverse {
   } elseif ($production -ine $canonicalProduction) { throw 'KRM_CANONICAL_ROOT_REQUIRED' }
   $gateArgs = @((Join-Path $PSScriptRoot 'krm-release-executor.mjs'),'--action','payload-gate','--phase','web','--production-root',$production,'--transaction',$KrmTransaction,'--owner',$OwnerTaskId)
   if ($TestMode) { $gateArgs += @('--test-mode','true') }
-  $raw = & node @gateArgs 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "KRM_ABORT_GATE_FAILED:$raw" }
-  $gate = $raw | ConvertFrom-Json
+  $gate = Invoke-KrmNodeJson $gateArgs 'KRM_ABORT_GATE_FAILED'
   if (-not $gate.eligible -or -not $gate.abort -or $gate.transaction_id -cne $KrmTransaction -or $gate.owner_task_id -cne $OwnerTaskId -or $gate.phase -cne 'web') { throw 'KRM_ABORT_GATE_IDENTITY' }
   $runRelative = ".local/ro-stack/krm-transactions/$KrmTransaction/abort/payload"
   $runRoot = Get-KrmBoundedPath $production $runRelative
@@ -743,13 +749,7 @@ function Invoke-G106DashboardRecovery {
   try {
   $gateArgs=@('g106-service-gate',$plan.Production,$OwnerTaskId,$RecoveryAdmissionSha256,$V2Transaction)
   if ($isolated) { $gateArgs+=@('--isolated',$RecoveryTestContextSha256) }
-  try {
-    $ErrorActionPreference='Continue' # Preserve every native stderr line before rejecting its exit status.
-    $output=& node (Join-Path $PSScriptRoot 'krm-web-only-executor.mjs') @gateArgs 2>&1 | Out-String
-    $gateExit=$LASTEXITCODE
-  } finally { $ErrorActionPreference='Stop' }
-  if ($gateExit -ne 0) { throw "G106_SERVICE_ADMISSION_FAILED:$($output.Trim())" }
-  $script:g106Gate=$output | ConvertFrom-Json
+  $script:g106Gate=Invoke-KrmNodeJson (@((Join-Path $PSScriptRoot 'krm-web-only-executor.mjs'))+$gateArgs) 'G106_SERVICE_ADMISSION_FAILED'
   $gate=$script:g106Gate
   $record.executor_claim=$gate.executor_claim;$record.failure_phase='PARENT'
   $self=Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop

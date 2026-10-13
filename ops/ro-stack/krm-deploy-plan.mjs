@@ -8,6 +8,7 @@ import {hash,read,sameHash,verifyLiveAmendment} from './krm-executor-contract.mj
 import {KRM} from './krm-release-identity.mjs';
 import {continuationDashboardOwnership} from './krm-post-reboot-reconciliation.mjs';
 import {FAILURE_CATALOG_VERSION,failureSignature} from './krm-deployment-failures.mjs';
+import {failureCollector} from './krm-error-hints.mjs';
 import {incrementalValidation,validationDependencyClosure,validationFixtureSource} from './krm-accelerator-evidence.mjs';
 import {AUTHORITY_PATH,AUTHORITY_REF,TOOLING_REF,TOOL_ROOT,REPOSITORY,G104_MONITOR_SCOPE} from './krm-v2-authority.mjs';
 
@@ -102,7 +103,7 @@ export function validationReuse({current,receipts=[],tests=[],contract_change=fa
 }
 export function deployPlan({release,authority,snapshot,candidateRoot,executorSha256,planning}){
   if(planning?.mode==='TOOLING_CERTIFICATION')return certificationPlan({release,authority,snapshot,candidateRoot,executorSha256,planning});
-  const errors=[],run=(transition,fn)=>{try{fn();}catch(e){errors.push({transition,error_code:e.message});}};
+  const {errors,run,failures}=failureCollector();
   let protectedPaths=[],conflicts=[],delta=[],stale=null,nextFence=null,reuse={REUSE:[],RERUN:[],FULL_REGRESSION_REQUIRED:true};
   let oauth={applicable:true,result:'BLOCK',proof:null};
   const hardened=planning?.schema_version==='krm-deploy-planning-input-v2';
@@ -232,7 +233,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
   });
   const first=errors[0],rule=first?failureSignature(first.error_code):null;
   return {schema_version:hardened?'krm-deploy-plan-v2':'krm-deploy-plan-v1',result:first?'BLOCK':'PASS',
-    FIRST_BROKEN_TRANSITION:first?.transition??'NONE',REMEDIATION_ID:rule?.remediation_id??'NONE',errors,
+    FIRST_BROKEN_TRANSITION:first?.transition??'NONE',REMEDIATION_ID:rule?.remediation_id??'NONE',errors,failures:failures(),
     TESTS_REQUIRED:[...new Set([...reuse.RERUN,...errors.flatMap(e=>failureSignature(e.error_code).required_tests)])],TESTS_REUSABLE:reuse.REUSE,
     REUSE_TESTS:reuse.REUSE,RERUN_TESTS:reuse.RERUN,INVALIDATED_RECEIPTS:reuse.INVALIDATED_RECEIPTS??[],
     ROLLBACK_COVERAGE:errors.some(e=>e.transition==='ROLLBACK_COVERAGE')?'BLOCK':'PASS',
@@ -250,7 +251,7 @@ export function deployPlan({release,authority,snapshot,candidateRoot,executorSha
 // Certification is an observation of a finalized product, never a release or
 // admission. The historical product executor and candidate tool stay separate.
 function certificationPlan({release,authority,snapshot,candidateRoot,executorSha256,planning:p}){
-  const errors=[],run=(transition,fn)=>{try{fn();}catch(e){errors.push({transition,error_code:e.message});}};
+  const {errors,run,failures}=failureCollector();
   let reuse={REUSE:[],RERUN:[],INVALIDATED_RECEIPTS:[]},nextFence=null,productSourceSha=null;
   run('CURRENT_FINALIZED_PRODUCT',()=>{
     if(p.schema_version!=='krm-deploy-planning-input-v2'||release?.schema_version!=='krm-tooling-certification-scope-v1')throw Error('PLAN_CERTIFICATION_SCOPE');
@@ -301,7 +302,7 @@ function certificationPlan({release,authority,snapshot,candidateRoot,executorSha
     if(!Array.isArray(r.executor_sources)||r.executor_sources.length<3||!r.executor_sources.every(ref=>p.materialization_identity.files.some(f=>f.path===ref.path&&f.materialized_sha256===ref.sha256)))throw Error('PLAN_RESUME_SOURCE_BINDING');
   });
   run('KNOWN_FAILURE_SIGNATURES',()=>{if(!Array.isArray(p.failure_signatures)||p.failure_signatures.length)throw Error('PLAN_FAILURE_OBSERVATION_REQUIRED');});
-  const first=errors[0];return {schema_version:'krm-deploy-plan-v2',mode:'TOOLING_CERTIFICATION',result:first?'BLOCK':'PASS',errors,
+  const first=errors[0];return {schema_version:'krm-deploy-plan-v2',mode:'TOOLING_CERTIFICATION',result:first?'BLOCK':'PASS',errors,failures:failures(),
     FIRST_BROKEN_TRANSITION:first?.transition??'NONE',REMEDIATION_ID:first?failureSignature(first.error_code).remediation_id:'NONE',
     REUSE_TESTS:reuse.REUSE,RERUN_TESTS:reuse.RERUN,INVALIDATED_RECEIPTS:reuse.INVALIDATED_RECEIPTS,
     CURRENT_PRODUCTION_BASE:release.product_id,CANDIDATE_BASE:release.product_id,SEMANTIC_DELTA:[],PROTECTED_PATHS:snapshot.payload?.inventory?.map(r=>r.path)??[],

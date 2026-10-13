@@ -48,7 +48,7 @@ export function verifyAbortSqlState(c,readback,code) {
 // Classification is complete before lock/intent/lifecycle or any file mutation.
 function inspectCurrentAbort(args) {
   const {root,transactionId,owner,expectedRevision,leaseId,fence,testMode}=args;
-  assertV2TransactionAuthority(args);
+  const authority=assertV2TransactionAuthority(args);
   const txRoot=transactionPath(root,transactionId),bundleRoot=at(txRoot,'bundle'),journalRef=reference(root,at(txRoot,'journal.json'));
   const j=verifyReference(root,journalRef),opened=verifyBundle(at(bundleRoot,'bundle.json'),j.bundle_sha256,root,testMode);
   const b=opened.bundle,contract=opened.contract;
@@ -97,7 +97,7 @@ function inspectCurrentAbort(args) {
   const c={root,txRoot,bundleRoot,transactionId,testMode,currentV2:true,contract,bundle:b,bundleHash:j.bundle_sha256,
     lease,pending,state,journal:j,journalRef,productIdentity:d.predecessor.product,
     product:{release:{web_sha:state.current_web_git_sha,native_sha:d.predecessor.product.native_sha,asset_sha:d.predecessor.product.asset_sha},sql:b.sql,native:restoreNative,config:restoreConfig,files:restorePayload},
-    predecessor,restoreNative,restoreConfig,restorePayload,preserved_history:preserved};
+    predecessor,restoreNative,restoreConfig,restorePayload,preserved_history:preserved,toolingContinuation:authority?.tooling_continuation??null};
   for(const [stage,ref]of Object.entries(j.stages)){check(ref.path===path.relative(root,at(txRoot,'stages/'+stage+'.json')).replaceAll('\\','/')&&
     [...b.sql.map((_,i)=>'sql-'+i),'config','native','assets','web'].includes(stage),'KRM_ABORT_STAGE_SET');const row=verifyReference(root,ref);bound(c,row);
     check(row.stage===stage&&row.result==='COMPLETE','KRM_ABORT_STAGE_INVALID');
@@ -533,6 +533,7 @@ export async function executeKrmAbort(args,{lock,restorePayload}) {
     record('native',rowIdentity(c.product.native),rowIdentity(c.product.native),changed?'GOVERNED_PREDECESSOR_RESTORE':'EXACT_IDENTITY_NO_REPLAY');
     const done=at(c.txRoot,'abort/receipt.json'),completed=now();
     writeNew(done,{schema_version:'krm-abort-receipt-v1',...bindings(c),lease:c.lease,
+      ...(c.toolingContinuation?{tooling_continuation:c.toolingContinuation}:{}),
       transaction_state:'ABORTED',product_state:'RESTORED_TO_PREDECESSOR',predecessor:c.predecessor,
       product_bundle_sha256:c.predecessor.bundle_sha256,product_release:c.product.release,
       intent:reference(c.root,intentFile),rollback_receipts:receipts,preserved_history:c.preserved_history,

@@ -11,6 +11,7 @@ import {readKrmSealInput,loadKrmSealBinding} from './krm-release-identity.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {verifyAppliedForwardPredecessor} from './krm-rollover-admission.mjs';
 import {produceHp60Inputs} from './krm-hp60-producer.mjs';
+import {headPublished} from './krm-tooling-continuation.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_HP60_PUBLICATION_'+code);};
 const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(v);
 const json=v=>JSON.stringify(v,null,2)+'\n';
@@ -37,7 +38,7 @@ export function put(dir,name,value){
 }
 export function assertMainPublicationFacts(facts,sha){
   need(hex(sha,40)&&facts.repository===REPOSITORY&&facts.clean===true&&
-    facts.head===sha&&facts.remote_tooling_sha===sha&&hex(facts.fingerprint,64),'MAIN_EXACT_PIN');
+    facts.head===sha&&(facts.remote_tooling_sha===sha||facts.head_published===true)&&hex(facts.fingerprint,64),'MAIN_EXACT_PIN');
 }
 export function liveInputs(args){
   // Reject ambient Git redirection; our private index is confined to one call.
@@ -46,6 +47,7 @@ export function liveInputs(args){
   const facts={repository:gitText(TOOL_ROOT,['remote','get-url','origin']),head:gitText(TOOL_ROOT,['rev-parse','HEAD']),
     remote_tooling_sha:remote(TOOL_ROOT,MAIN_TOOLING_REF),clean:gitText(TOOL_ROOT,['status','--porcelain=v1','--untracked-files=all'])==='',
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
+  facts.head_published=headPublished(TOOL_ROOT,facts.head,facts.remote_tooling_sha);
   assertMainPublicationFacts(facts,args['tooling-sha']);
   need(hex(args['authority-parent'],40)&&remote(TOOL_ROOT,AUTHORITY_REF)===args['authority-parent'],'AUTHORITY_PARENT_CHANGED');
   const bytes=git(TOOL_ROOT,['show',args['authority-parent']+':'+AUTHORITY_PATH]),authority=JSON.parse(bytes);

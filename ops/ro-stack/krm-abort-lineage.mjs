@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {KRM} from './krm-release-identity.mjs';
 import {at,check,equal,sameHash,verifyReference,verifyHistoryReference,reference,transactionPath} from './krm-executor-contract.mjs';
+import {verifyToolingContinuationRecord} from './krm-tooling-continuation.mjs';
 
 export const ABORT_TX='CI824_KRM_SERVICE_SUCCESSOR_20260929_07';
 export const ABORT_BUNDLE='843F15D1379856E216F8B035CB0B5C94B9ABCDA4CE3B7B85102C67EC14D9D31E';
@@ -9,6 +10,12 @@ export const PRODUCT_BUNDLE='5BDE314B1BA3BE7FDB901A263C1F93F251646BA62452D421525
 export const ABORT_LEASE='90a7785d-c967-40e0-963e-249b3ec2a6b9';
 export const ABORT_RECONCILE_FAILURE='KRM_SINGLE_RUNTIME_REQUIRED';
 export const abortRelative=id=>'.local/ro-stack/krm-transactions/'+id+'/abort/';
+// The abort receipt preserves its own release-data reference; the continuation
+// record is re-proved against that sealed release.
+function releaseOf(r,id,resolve){
+  const ref=r.preserved_history?.find(x=>x.path==='.local/ro-stack/krm-transactions/'+id+'/release-data.json');
+  check(ref,'KRM_ABORT_TOOLING_CONTINUATION_RELEASE');return resolve(ref);
+}
 
 // Deliberately one contiguous aborted child. More general lineage is not an
 // implicit fence-mismatch exception. Historical predecessor receipts stay at 5.
@@ -18,6 +25,7 @@ export function verifyAbortedLineage({predecessor,journal,bundle,lease,pending,s
   check(link.transaction_id!==predecessor.transaction_id && link.receipt?.path===prefix+'receipt.json' &&
     link.journal?.path===prefix.replace(/abort\/$/,'')+'journal.json','KRM_ABORT_LINEAGE_PATH');
   const r=resolve(link.receipt),child=resolve(link.journal),intent=resolve(r.intent),before=resolve(intent.journal_before);
+  if(r.tooling_continuation)verifyToolingContinuationRecord(r.tooling_continuation,releaseOf(r,link.transaction_id,resolve));
   check(testMode || link.transaction_id===ABORT_TX && predecessor.transaction_id===PRODUCT_TX &&
     sameHash(predecessor.bundle_sha256,PRODUCT_BUNDLE) && sameHash(r.bundle_sha256,ABORT_BUNDLE) &&
     lease.lease_id===ABORT_LEASE && lease.fencing_generation===6,'KRM_ABORT_LINEAGE_NOT_AUTHORIZED');
