@@ -8,6 +8,7 @@ import {boundedPath,digest,readJson} from './legacy-production-baseline.mjs';
 import {runtimeClosure} from './manifest-runtime-closure.mjs';
 import {inspectPrivatePackage,assetReleaseErrors} from './private-asset-release-gate.mjs';
 import {POST_DEBT} from './post-debt-successor-gate.mjs';
+import {verifyReleasePin} from './krm-release-pin.mjs';
 import {verifyPostDebtEolProof,reproduceEolLayout,sourceBlob} from './post-debt-eol-proof.mjs';
 import {KRM,isKrm,krmAsset,assertKrmTuple,KRM_RETIRABLE_LOGIN_BACKGROUND} from './krm-release-identity.mjs';
 import {readKrmPayloadAssetManifest,verifyKrmAssetSources} from './krm-private-asset-gate.mjs';
@@ -220,7 +221,12 @@ export function admission(file,productionRoot,{verifyRemote=true,checkPreimages=
     const changed=git(root,'diff','--name-only',POST_DEBT.webBefore,m.web_git_sha).split(/\r?\n/).filter(Boolean).sort();
     fail(JSON.stringify(changed)===JSON.stringify([...POST_DEBT.webChangedPaths].sort()),'POST_DEBT_WEB_SOURCE_SCOPE_CHANGED');
   }
-  if(verifyRemote){
+  const webPin=!postDebt && isKrm(m,contract) && authority.web.release_commit!==undefined;
+  if(verifyRemote && webPin){
+    // G8L-169: the exact candidate commit is the pin; its release ref must still contain it.
+    fail(authority.web.release_commit===m.web_git_sha && authority.web.accepted_source_sha===m.web_git_sha,'KRM_WEB_RELEASE_PIN_NOT_CANDIDATE');
+    verifyReleasePin(root,{...authority.web,exact:true});
+  }else if(verifyRemote){
     const ref=postDebt ? POST_DEBT.webReleaseRef : authority.web.release_ref;
     const tip=git(root,'ls-remote','--exit-code','origin',ref).split(/\s/)[0];
     git(root,'fetch','--no-tags','--no-write-fetch-head','origin',ref);
