@@ -1,3 +1,16 @@
+## 2026-10-13 22:20:52 +08:00 | MERGE DONE / REPIN START | G8L-171 PR #46
+
+Linear = G8L-171；run=gb-gacha；model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立 PR review model=gpt-6-astra effort=medium。
+分支 = fix/G8L-171-web-release-import-closure；已推送並合併 head=9d429d60d76880aaf1a7d4f53243cc08d67eb34e。
+合併 = GitHub 核准連接器普通 merge 成功；main SHA=5068a8d54566c168330b6a8462778e2492eeeb53，git fetch/ls-remote 已核對。#50 先、#46 後。
+開始紀錄 = control-log c3882cfcb92ef812c63bd264cbaf56906482dd2c 已推送；Linear comment c0286ff1-9553-496e-bead-98ab77121149 原文已核對。
+測試 = #46 Astra CLEAN、CI run38411345815 success、全 KRM446 PASS／0 FAIL／1 SKIP；合併後完整 rehearsal 尚未執行。
+Production = 合併前22:19:42 +08:00 state/lease/pending 與 node finalize process 唯讀查核通過；DB 寫入0、部署0、main 不凍結。
+下一階段 = 依 PROMPT.md Step4 把 CONTINUATION_SELF_CHECK_PIN 重新釘選到兩 PR 已合併的 5068a8d5；只改該現有常數，再普通推送 Git checkpoint；更新 exact tooling pin、容量檢查、rebuild Web candidate、完整 rehearsal。
+推送 = 既有產品／merge SHA 已在origin；下一階段 repin commit 尚未存在。本筆日誌自身推送及 Linear 同步尚未執行。
+邊界 = 使用既有 gb-gacha；G8L-184 不操作；Production／DB 不寫入；全綠 rehearsal 即停止。既有 worktree 不清理；本輪沒有建立 worktree。
+待決策 = 任一真實阻擋依 PROMPT.md 寫 BLOCKED 並停止；全專案進行中分支數未確認。
+
 ## 2026-10-13 22:20:29 +08:00 | RESULT | G8L-183 PR #51 ASTRA=CLEAN CI=GREEN
 
 Linear：G8L-183，保持 In Progress，正式耗時验收待下次核准 gacha 部署。
