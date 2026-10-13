@@ -1,3 +1,8 @@
+## 2026-10-13 20:33:50 +08:00 | DECISION + START x4 | G8L-171
+
+G8L-171 technical decisions (relayed 20:32 +08:00): P7 keep Bullet 13200 as equipment, by building a new Web candidate from 6b189292 with 74290a56 merged in. P1 the release filter includes imported shipped modules. Exclude /poc/ from the public release. P3 non-production source browser runner using fixtures, with no second runtime. P5 storage-budget-guard onto main. P2 (gacha assets) and the gacha go-live WAIT for the user. P6 comes later.
+START gb-w7 (P7 web/G8L-171-6b189292-bullet-fix), gb-w1 (P1 + /poc, fix/G8L-171-web-release-import-closure), gb-w3 (P3, feat/G8L-171-source-browser-runner), gb-w5 (P5, chore/G8L-171-storage-budget-guard). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:33:50+08:00 hidden. Each stops at a pushed branch plus a PR body; control opens the PR, then review, CI, MERGE START and merge, one at a time. No merges during a production finalize.
+
 ## 2026-10-13 20:33:10 +08:00 | CLAUDE DONE sync (late) + START | G8L-178 gb-g40b / gb-r40b
 
 CORRECTION: gb-g40b finished at 20:11:38 +08:00, but its DONE was not synced until now (20:3x).
