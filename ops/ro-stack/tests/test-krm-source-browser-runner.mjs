@@ -53,10 +53,12 @@ const freshDir=(root,name)=>{const d=path.join(root,name);fs.mkdirSync(d);return
 
 test('arguments: all identity inputs required, Production repository rejected',()=>{
   assert.throws(()=>parseSourceBrowserArgs(['--repo','C:/x']),/MISSING_WEB_SHA/);
-  const a=['--web-sha','a'.repeat(40),'--scenario','C:/s.json','--scenario-sha256','b'.repeat(64),'--output','C:/out'];
-  assert.throws(()=>parseSourceBrowserArgs(['--repo','C:/ghost-island-production/ro-stack',...a]),/NON_PRODUCTION_REPO/);
-  assert.throws(()=>parseSourceBrowserArgs(['--repo','C:/r',...a,'--execute','true']),/ARGUMENT/);
-  assert.equal(parseSourceBrowserArgs(['--repo','C:/r',...a])['web-sha'],'a'.repeat(40));
+  const repo=path.join(os.tmpdir(),'source-browser-fixture'),
+    a=['--web-sha','a'.repeat(40),'--scenario',path.join(os.tmpdir(),'s.json'),'--scenario-sha256','b'.repeat(64),'--output',path.join(os.tmpdir(),'out')];
+  assert.throws(()=>parseSourceBrowserArgs(['--repo',path.join(os.tmpdir(),'ghost-island-production','ro-stack'),...a]),/NON_PRODUCTION_REPO/);
+  assert.throws(()=>parseSourceBrowserArgs(['--repo','relative-repo',...a]),/NON_PRODUCTION_REPO/);
+  assert.throws(()=>parseSourceBrowserArgs(['--repo',repo,...a,'--execute','true']),/ARGUMENT/);
+  assert.equal(parseSourceBrowserArgs(['--repo',repo,...a])['web-sha'],'a'.repeat(40));
 });
 test('wrong Web SHA is rejected before any listener or browser starts',t=>{
   const f=fixtureRepo(t);
