@@ -1,3 +1,17 @@
+## 2026-10-13 11:23:28 +08:00 | NOTE | Claude-session START/DONE recorded only in Linear
+
+- These Claude Code (claude-opus-5-5 effort=medium) sessions' START/DONE were recorded only in Linear, not in CONTROL_LOG. Past entries are not backfilled here:
+  - gb-f19a (G8L-169) START 33190023, DONE 352a444b
+  - G8L-163 Opus re-verification (gb-f19c) START e65b9402, DONE cbbc6326
+  - gb-r33 (G8L-169) START b36187d6, DONE 23f610f3
+  - gb-r32 (G8L-163) START e540d794, DONE 24e53162
+  - gb-f4 (G8L-175) START 6352065f, DONE d197b728
+  - gb-r35 (G8L-175) START 4f2379e5, DONE a9565c37
+  - gb-f5 (G8L-174) START fea80060, DONE 4813537f
+  - gb-r5 (G8L-173) START 7a624403, DONE pending
+- Time correction: gb-r33 START, gb-r32 START/DONE and gb-f4 START/DONE used UTC times labelled +08:00. The correction comments are on G8L-169/163/175: gb-r33 START real 11:06:36, gb-r32 11:06:43-11:08:15, gb-f4 11:06:41-11:09:25.
+- gb-rr2 (rathena PR #2 review) was stopped before it produced START/DONE, because PR #2 is getting an in-process bounded retry first (gb-f5b). It will be reviewed again later.
+- From now on, every Claude session's START/DONE is pushed to the top of control-log as well.
 ## 2026-10-13 11:22:56.787 +08:00 (Asia/Taipei) | START | G8L-169 f20 HP60 Native/Web 部署鏈
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；runtime model/effort 獨立查證 UNKNOWN，config.toml 未改。
