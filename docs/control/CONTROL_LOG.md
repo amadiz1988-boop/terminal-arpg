@@ -1,3 +1,121 @@
+## 2026-10-13 20:43:34 +08:00 | GACHA ASSET FIND + OVERLAP + STAGE | G8L-171
+
+User approved at 20:35 (relayed by the parent): the gacha entry goes live with draw/exchange locked. Staging was ordered at 20:41 if there is no G8L-158 overlap.
+FIND (20:40): the 2,145 files of the asset list at 6b189292 are in C:\Users\Administrator\Pictures\ROIMG\{gacha-lucky-gods, hunt-exchange-zerofuku}. sha256: 2145 match, 0 missing, 0 different. Never in git history (path in .gitignore since 77d438be), and no LFS entries.
+OVERLAP vs G8L-158 manifest (origin/main docs/assets/G8L-158_LOCAL_ASSET_MANIFEST.json, 229 rows, 211 never-deploy): sha256 overlap 0; path or source overlap (gacha-lucky-gods, hunt-exchange-zerofuku, zerofuku, gacha-private) 0. 16 basename-only matches (generic names like manifest.json) have different hashes and paths, so they are not the same files. Result: NO OVERLAP.
+STAGE 20:43:07-20:43:09: origin/main d8bc0159 scripts/build-gacha-private-asset-record.mjs --execute --stage C:\Users\Administrator\gacha-stage\g8l171-20261013 (non-production; the tool refuses ghost-island-production paths). It was run in a disposable worktree, gb-gstage. The rewritten record has no content diff vs main (only an EOL warning) and was discarded, not committed. Verify: 2145/2145 sha256 match, and the stage dir has exactly 2145 files. Not in Git. GACHA_PRIVATE_ASSET_ROOT=C:\Users\Administrator\gacha-stage\g8l171-20261013 is used for the rehearsal and source tests only.
+
+CLAUDE DONE sync:
+## gb-w7 G8L-171 TASK P7: Web candidate 6b189292 + Bullet fix
+RESULT=DONE (branch pushed; no PR opened, per task)
+CARD=G8L-171  model=claude-opus-5-5 effort=medium (Claude Code CLI)
+START=2026-10-13 20:34:08 +08:00 (Asia/Taipei)  END=2026-10-13 20:35:51 +08:00
+
+BRANCH=web/G8L-171-6b189292-bullet-fix (from 6b18929200250339f9e32c60787006377b5fc0cb)
+HEAD=bcc89df563f3e0ba9ca632b8559ff2d95709d21d  (merge commit; parents 6b189292, 74290a56)
+PUSH=OK, normal push 20:35 +08:00; ls-remote refs/heads/web/G8L-171-6b189292-bullet-fix = bcc89df563f3e0ba9ca632b8559ff2d95709d21d
+PR=not opened. Title/body: %TEMP%\gb-w7-pr-body.md (base main)
+
+CONTAINMENT (git):
+  git rev-list bcc89df5..74290a56 -> 0 commits missing
+  is-ancestor of HEAD: 74290a56, 4272b630, e25e1b70, b634297d, 2e5c2c51 (all 5 live-only commits vs 6b189292)
+  dashboard.mjs:7482  13200: { aegisName: 'Bullet', name: '子彈', category: 'equipment' }
+
+CONFLICTS (4) and resolution:
+  ops/ro-stack/cr-supply-config-test.mjs, scripts/test-cr-supply-config-test.mjs,
+  docs/project-control/cr-supply-config-test-entry.md, docs/debugging/debug-tool-registry.json
+  -> kept 6b189292 side (newer ports of e25e1b70/4272b630 with fixture-flag gate b9c3ce7a).
+  -> registry: appended 74290a56's g106-ammo-entry-source tool + GAP-G106-AMMO-ENTRY-SOURCE gap (path made repo-relative). Additions only.
+  -> entry doc line 16: "Bullet change skipped" corrected to "restored by G8L-171 merge".
+  Auto-merged cleanly: ops/ro-stack/dashboard.mjs, scripts/test-hunt-live-weight-projection.mjs, new docs/debugging/findings/2026-10-12-ammo-entry-source.md
+
+FILES CHANGED vs 6b189292 (5 files, +180/-2):
+  ops/ro-stack/dashboard.mjs (1 line)
+  scripts/test-hunt-live-weight-projection.mjs (+108)
+  docs/debugging/findings/2026-10-12-ammo-entry-source.md (new, +33)
+  docs/debugging/debug-tool-registry.json (+37)
+  docs/project-control/cr-supply-config-test-entry.md (1 line)
+No other game-data change.
+
+TESTS (20:35:04-20:35:07 +08:00, node --test, same 7-file set as gb-w171b baseline):
+  20 tests, 19 pass, 1 fail.
+  FAIL scripts/test-gacha-web.mjs: ENOENT ops/ro-stack/gacha-private-assets/exchange/manifest.json -> P2 only (private assets absent). Same as baseline.
+  PASS test-card-synthesis-web, test-check-structure-budget, test-cr-supply-config-test, test-hunt-live-weight-projection, test-kafra-resize, test-service-entry-context (14 subtests).
+  node scripts/test-hunt-live-weight-projection.mjs --ammo: PASS, 7 checks, nativeExecuted=false sqlExecuted=false productionTouched=false
+  registry JSON parse: OK. pre-commit hook STRUCTURE_BUDGET=PASS (hooks not skipped).
+  Evidence: %TEMP%\gb-w7-ev\source.tap, %TEMP%\gb-w7-ev\ammo.txt
+
+NOT DONE / OPEN: P1, P2 (waits for user; no gacha private assets created or published), P3, P4, P5, P6, P8, P10 unchanged. No Browser run, no player-experience measurement.
+PRODUCTION_TOUCHED=NO. No GitHub REST, no PR, no merge/close/delete on GitHub. No force push/rebase/reset.
+WORKTREE: C:\Users\Administrator\.codex\worktrees\gb-w7 created 20:34 and removed 20:35:51 (local branch ref kept; remote branch is authoritative).
+CONTROL_LOG: not written by this run (task scope did not include control-log branch).
+
+## gb-w1 G8L-171 P1 import closure + /poc/ exclusion: DONE (pushed, no PR)
+RESULT=PUSHED_PR_PENDING_CONTROL
+CARD=G8L-171  model=opus-5.5 effort=medium (Claude Code CLI)
+START=2026-10-13T20:34+08:00  END=2026-10-13T20:40+08:00 (Asia/Taipei)
+BRANCH=fix/G8L-171-web-release-import-closure (from origin/main 0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6)
+HEAD=a6a143bd98ab479989f48e2bab6563b0699297a6  (git ls-remote origin confirms same SHA)
+COMMIT=G8L-171: Web 發布工具依靜態 import 閉包納入模組並排除 /poc/  (hooks ran: pre-commit structure budget PASS)
+PUSH=normal push, new remote branch, OK. No force push, no rebase, no --no-verify.
+PR=NOT OPENED. Title and body: %TEMP%\gb-w1-pr-body.md
+
+### Files
+- ops/ro-stack/web-runtime-source-policy.mjs: webRuntimeReleasePaths (import closure, fails closed with MISSING/EXCLUDED/OUTSIDE_BOUNDARY list), webRuntimeReleaseClass, staticImportSpecifiers, cachedReader, /poc/ exclusion.
+- ops/ro-stack/krm-web-only-inputs.mjs: deriveWebRelease uses the closure.
+- ops/ro-stack/krm-web-authority-publication.mjs: assertWebPublicationBytes uses the closure.
+- ops/ro-stack/krm-release-data.mjs: WEB_ONLY_BOUNDARY uses webRuntimeReleaseClass.
+- ops/ro-stack/tests/test-krm-web-only-inputs.mjs: 3 new tests.
+
+### Tests (Asia/Taipei)
+| test | time | result |
+|---|---|---|
+| node --test ops/ro-stack/tests/test-krm-web-only-inputs.mjs | 20:37 | 15/15 PASS (3 new) |
+| node --test ops/ro-stack/tests/test-krm-*.mjs | 20:37:49-20:38:04 | 424 tests: 421 pass, 2 fail, 1 skipped |
+| same 2 failing files on clean main 0813dcd8 (tool-main-g8l171, read-only run) | 20:38 | same 2 fail -> pre-existing P4, not caused by this change |
+| node scripts/check-structure-budget.mjs | 20:38 | PASS violations=0 |
+Failing (pre-existing): "HP60-shaped rehearsal passes end-to-end on a temp root and cleans up", "this checkout: HP60 pin..HEAD is a tooling-only continuation" (NOT_TOOLING vs TOOLING_ONLY).
+
+### Closure probe (read-only git reads)
+- main 0813dcd8: 129 classified -> 207 with closure (+78), no missing import.
+- 6b189292 (web-6b189292-clean, read-only): 132 classified (poc excluded) -> 210 (+78), includes ops/ro-stack/gacha-media.mjs, no missing import.
+
+### For control
+1. The 78 added modules (persistent-agent/*, quest-runtime/*, web-experience/*, auth modules, gacha-media.mjs, etc.) will appear in the next derived release. Their state in the Production predecessor inventory is UNKNOWN (no production access). Regenerate the release and review its changes list; executor preimage checks may refuse ADDs for files present on disk but absent from the inventory.
+2. /poc/ excluded: 6b189292's 轉蛋 button opens /poc/gacha-v1/live.html, which will no longer ship. Moving the page out of /poc/ is a product decision.
+3. Closure modules are never auto-DELETEd (deletion rule unchanged).
+4. Not addressed: P2 (gacha private assets, waits for user), P3, P4, P6, P7.
+
+### Hygiene
+Worktree C:\Users\Administrator\.codex\worktrees\gb-w1 created for this run and removed at the end. An earlier first creation attempt picked a stale FETCH_HEAD (5cfdca2c); I removed that worktree and its unpushed local branch immediately and recreated from origin/main. Untracked files in the worktree (.githooks/*, scripts/__pycache__) were created by repo hooks, not committed. Production: not touched. No GitHub API calls, no PR, no merge. Processes: only my own node/git children, none left running. Temp files: %TEMP%\gb-w1-*.
+Pushed: everything. Unpushed: none.
+
+## gb-w5 G8L-171 P5 storage-budget-guard onto main: DONE (branch pushed, no PR)
+CARD=G8L-171  model=opus-5.5 effort=medium (Claude Code CLI)
+START=2026-10-13T20:33+08:00  END=2026-10-13T20:35:41+08:00 (Asia/Taipei)
+BRANCH=chore/G8L-171-storage-budget-guard (from origin/main 0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6)
+HEAD=30fd81db949a9ddacef79f3b66f37f6e0c4b3a3d  "G8L-171: 將 storage-budget-guard 與其測試帶上 main"
+PUSH=normal git push. The remote ref equals 30fd81db (ls-remote check). Hooks ran normally (pre-commit structure budget PASS mode=staged).
+METHOD=normal commit. d83d2105 is a mixed WIP commit ("wip: handoff before cursor migration", 100+ files), so a cherry-pick would have pulled in unrelated files. I took the two blobs byte-for-byte with git show instead.
+FILES:
+  scripts/storage-budget-guard.mjs       blob 58e233d443b0754d37d77de6c0eb0a309a9f5040 sha256 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B
+  scripts/test-storage-budget-guard.mjs  blob b5f543ad0993aebffcafabb4a999761e53cf2b3e
+CLI CHECK (FACT): the guard accepts only `--plan <file>` (exit 0 = PASS, 2 = BLOCKED). It matches:
+  - ops/ro-stack/krm-seal-capacity.mjs:86 runCapacityGuard spawn [guard,'--plan',plan]. It is hash-pinned through --guard-sha256.
+  - AGENTS.md:177, docs/debugging/debug-tool-registry.json storage-budget-guard-v1 (command and test), and docs/project-control/G8L-171_WEB_ONLY_PREREQS.md:60.
+  - ops/ro-stack/plans/G8L-169-hp60-metadata-measurement.json:75 guard_sha256 = 1C60105E..., which equals this blob.
+TESTS (EV=%TEMP%\gb-w5-ev, run 20:34:36 to 20:34:50 Taipei):
+  node --test scripts/test-storage-budget-guard.mjs : 27/27 pass        guard.tap     8dc7063f...
+  node --test ops/ro-stack/tests/test-krm-*.mjs      : 421 tests, 418 pass, 2 fail  krm.tap 8787c9e5...
+     Both failures are the existing P4 on origin/main: tooling-continuation "this checkout: HP60 pin..HEAD is a tooling-only continuation" and rehearsal "HP60-shaped rehearsal passes end-to-end". The checkout was still at HEAD=origin/main when they failed. After the commit I re-ran test-krm-tooling-continuation: 23 pass, 1 fail, the same test.
+  node scripts/check-structure-budget.mjs           : PASS agentsLines=400 violations=0   structure.txt 6bedd4da...
+FINDINGS / DECISIONS FOR CONTROL:
+  F1 RETURN_TO_USER: scripts/ is not in TOOLING_PATHS_V1 (ops/ro-stack/krm-tooling-continuation.mjs:12). After merge, the HP60 pin 81eb82f7..HEAD NOT_TOOLING list grows from [.gitignore, plans/G8L-169-hp60-browser-scenario.json] to also include scripts/storage-budget-guard.mjs and scripts/test-storage-budget-guard.mjs. No new test fails, but fixing P4 must now cover these paths too. The allowlist is frozen per schema, so I left it unchanged.
+  F2 NO_FIX: origin/codex/pc10-fixture-capacity-guard-20261012 tip dccf433d has a newer guard (GENERATED_TEST_PAYLOAD_V1, sha256 12504B2B...). It is not the pinned hash. I brought the pinned d83d2105 version as instructed.
+PR: not opened. Title and body are in %TEMP%\gb-w5-pr-body.md.
+WORKTREE: created C:\Users\Administrator\.codex\worktrees\gb-w5 and removed it at the end (git worktree remove --force; its only untracked items were hook-generated .githooks/* and scripts/__pycache__). The local branch ref chore/G8L-171-storage-budget-guard remains and tracks origin.
+NOT DONE: no production access, no gacha assets, no PR, no merge, no CONTROL_LOG and no Linear post (control handles these). No processes left running.
+
 ## 2026-10-13 20:35:06 +08:00 | MERGE DONE | G8L-178 PR #40
 
 MERGE DONE: PR #40 merged into main as d8bc0159 at 20:35 +08:00. The branch is auto-deleted by delete_branch_on_merge.
