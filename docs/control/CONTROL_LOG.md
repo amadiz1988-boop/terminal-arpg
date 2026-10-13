@@ -1,3 +1,9 @@
+## 2026-10-13 19:56:17 +08:00 | MERGE DONE + CARD + START | PR #45 / G8L-169 Done / gb-w171b
+
+MERGE DONE: PR #45 merged into main as 0813dcd8. G8L-169 set to Done (user decision 19:49 (1): HP60 live passed). Web 6b189292 work continues under G8L-171.
+Control moved worktree tool-main-g8l171 (its own) to a detached origin/main at 0813dcd8. It is clean.
+START gb-w171b card=G8L-171 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:56:17+08:00 hidden cwd=tool-main-g8l171. Scope: same as gb-w171 (prepare Web 6b189292 plus rehearsal plus player change summary, NO production deploy). It reuses both worktrees and continues from step 3.
+
 ## 2026-10-13 19:55:31 +08:00 | REVIEW DONE + STOPPED + MERGE START | PR #45 / gb-r45 / gb-w171
 
 DONE gb-r45: VERDICT CLEAN, advisories F1-F4 NO_FIX. Full text is in %TEMP%\gb-r45-done.txt. F1 = after PR #45, releases pinned to an executor in {f5f2ce37, 9f69180d, 34153726, 3f23382c} are no longer continuable, because ops/ro-stack/plans/ is not in TOOLING_PATHS_V1.
