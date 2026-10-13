@@ -1,3 +1,187 @@
+## 2026-10-13 20:09:58 +08:00 | CLAUDE DONE sync x2 + REF + START x2 | G8L-171 gb-w171b / G8L-178 gb-r40 / G8L-181
+
+## gb-w171b G8L-171 WEB_ONLY 6b189292: BLOCKED (not deploy-ready)
+RESULT=BLOCKED
+TIME=2026-10-13T20:06+08:00 (Asia/Taipei)
+CARD=G8L-171  model=opus-5.5 effort=medium (Claude Code CLI)
+ToolRoot C:/Users/Administrator/.codex/worktrees/tool-main-g8l171 detached 0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6 == origin/main (re-checked at end: clean, unchanged; main did not move during the run).
+WebRoot  C:/Users/Administrator/.codex/worktrees/web-6b189292-clean detached 6b18929200250339f9e32c60787006377b5fc0cb, clean (re-checked at end).
+WebRef refs/heads/release/web-6b189292 tip 6b189292 (ls-remote). Authority parent codex/canonical-deployment-authority-v2 = 7333d37e.
+TX=PC10_G8L169_WEB6B18_FORWARD_20261013 (tool-derived). Owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1. Predecessor PC10_G8L162_HP60_NATIVE_FORWARD_20261012 (FINALIZED, fence 41).
+No production mutation, no authority publish, no push, no PR, no branch. Production access was read-only (predecessor rehash, state/lease/pending, file hashes).
+EV = C:\Users\Administrator\AppData\Local\Temp\gb-w171b-ev
+
+### Stage table (Asia/Taipei)
+| stage | start | end | ms | result |
+|---|---|---|---:|---|
+| S0 verify worktrees | 19:56:57 | 19:57 | - | PASS both clean and exact |
+| capacity guard (plan) | 19:58:56 | 19:58:56 | <1000 | PASS (guard is not on main, see P5) |
+| tx | 19:58:42 | 19:58:42 | <1000 | PC10_G8L169_WEB6B18_FORWARD_20261013 |
+| pin try1 | 19:59:04.893 | 19:59:05.645 | 752 | FAIL network (ls-remote "Failed sending data to the peer") |
+| release try1 | 19:59:05.694 | 19:59:06.535 | 841 | FAIL SOURCE_UNPUBLISHED (same network blip) |
+| pin try2 | 19:59:17.416 | 19:59:20.176 | 2760 | KRM_WEB_MAIN_PIN_READY |
+| release try2 | 19:59:20.223 | 19:59:37.364 | 17141 | PASS, 57 changes, digest 48BE8AAA0CFB474D12A8F4B17BF2FBB8D3F8CB70458B85EE1743FC2E9ACAC137 |
+| authority prepare (draft only) | 19:59:45.114 | 20:00:13.302 | 28188 | KRM_WEB_AUTHORITY_DRAFT_READY (NOT published) |
+| import closure (read-only) | ~20:00:30 | ~20:00:31 | - | FAIL: dashboard.mjs imports ./gacha-media.mjs, which is missing (P1) |
+| S3a SourceTap (node --test TAP) | 20:01:11.142 | 20:01:13.874 | 2732 | 19/20, FAIL test-gacha-web.mjs (P2) |
+| S3b SourceBrowserResults | - | - | - | BLOCKED: no sanctioned non-production runner (P3) |
+| tests input | 20:01:26.578 | 20:01:28.169 | 1591 | KRM_WEB_ONLY_INPUTS_SOURCE_TEST_FAILED |
+| acceptance input | - | - | - | NOT_APPLICABLE before deploy (live acceptance needs an APPLIED tx) |
+| krm-rehearsal (collect-all) | 20:01:28.299 | 20:01:30.821 | 2314 | BLOCK: continuation REHEARSAL_REAL_DIFF_NOT_TOOLING (P4). 8 PASS, 1 FAIL, 10 BLOCKED |
+| krm-preflight-report (read-only, real release + prod root) | 20:01:58.120 | 20:02:03.986 | 5866 | BLOCK: 12 PASS, authority.admission V2_RELEASE_NOT_ADMITTED, authority.tooling BLOCKED |
+
+Rehearsal stages: pin PASS, pin_facts PASS, seal PASS, capacity PASS, bind PASS, continuation FAIL, authority BLOCKED, precheck PASS, admit PASS. apply, health, acceptance, finalize, provenance, lease_release, drift_close and monitor BLOCKED. browser PASS (fixture), web_only PASS (fixture, changes 1). production_touched false, lease_acquired false, network_used false.
+Note: krm-rehearsal takes no release inputs. It is a fixed, HP60-shaped fixture rehearsal. The tool has no WEB_ONLY rehearsal mode that consumes the real 6b189292 release. The real-input check is krm-preflight-report (above).
+Preflight PASS checks: release.hash_bound, release.data, git.facts, git.repository, git.clean, git.published, git.tooling_diff, authority.read, state.fence, state.lease, state.pending, production.state.
+
+### Inputs and evidence (sha256)
+| file | sha256 |
+|---|---|
+| EV\plans\capacity-plan.json | 1638bde43a7cc8933fe567eb20a46157a22181c84e295f11820d95c953ff41e8 |
+| EV\tools\storage-budget-guard.mjs (git show d83d2105) | 1c60105e96e9edb7ea0f23b2ea891db70f487b1a52aea22cf6a37d25115afc2b |
+| EV\tools\import-closure.mjs | ac5e47d59bfd75faf84decd8ae1bfb824a11c2d4d225560ca10ffc3cc590e189 |
+| EV\out\pin\tooling-pin.json | c6f46aea4ac7b5a6af9b6c6c20749fe63ce2f745f464562a9c123eabc699ebc9 |
+| EV\out\release\release.json | e822038a0501622b393c19ad0619014e231d760cac46aab43e1706af3d9399be |
+| EV\out\release\authority-proposal.json | 3c85662e7f97a92a3d31000fc003a5ba0a187a7887cd41703891586b38333f04 |
+| EV\out\authority\publication-plan.json | f1692fa8aba12391edeb0cdc0a783cf1ad0e62a5bcfa14fd0dad486b004c69f9 |
+| EV\out\authority\authority-proposal.json | 826aa42d6ce53634b5506c9f89565ad5b05aaae36c1c7df7d83b6dcbc88578b6 |
+| EV\out\authority\authority-commit.txt | 1a8a07b6ff5aa6a9faf5a6f131553ede5efca05e381d479cf0a8eed00b9ae60c |
+| EV\out\authority\authority.index | 9faa0a3877aa81ad7c8606def7bfc375e0b5e6c80fbd01aca36bca1687f46c17 |
+| EV\source-tests\source-6b189292.tap (SourceTap, FAILING) | 0daef5c494750c07cf78386ce996062a7c3aa25f9aa164c7d64755a94d8de308 |
+| SourceBrowserResults | NOT PRODUCED |
+| tests.json / acceptance.json | NOT PRODUCED |
+| EV\rehearsal\stdout.json | 4986edf6c224b90bb4e24789e5b97bf8baff9b99a400b946fab8ade4ecbd8db5 |
+| EV\preflight\KRM_PREFLIGHT-2026-10-13T12-02-03.921Z-39972-71ba966a-eb3c-4002-9fcb-7aee476fbff4.json | 6fd2b4386bc3684144b8c211d265bd6314db8981bd7124522eae4545e4851947 |
+| EV\logs\import-closure.json | 16ce55cac37ed8666ed3dbe7fc6e53fef6e1307a20dbc7bb28e586c7cfa08185 |
+| EV\logs\release-change-classes.json | 2b19e31345c95362d076d73c31c6738af0ec824e1dda2713d4a086583bca10b1 |
+| EV\player-change-summary.md | 5fb2ed688161b64472849f70057d75804bfe40aafc29d5872d66892cb083eeb7 |
+| ToolRoot ops\ro-stack\plans\G8L-171-web-browser-scenario.json | cf84ac074384ff6c2702f7c48293353593c341f48b4ced4fa362d0263f84e514 |
+Each step's logs and meta: EV\logs\*.json, *.meta, *.stderr.txt. KRM timing: EV\krm-timing. Diff stat: EV\diff-stat-74290a56-6b189292.txt, EV\name-status.txt.
+
+### Problems found
+P1 (breaks the deploy, FACT). 6b189292 ops/ro-stack/dashboard.mjs:28 statically imports './gacha-media.mjs'. web-runtime-source-policy.mjs webRuntimeSourceClass classifies ops/ro-stack/gacha-media.mjs as null. So the file is NOT in the release inventory (7556 files), and it does NOT exist in Production. This release replaces dashboard.mjs, so at its next start the 8788 Dashboard would fail to load the ESM module (ERR_MODULE_NOT_FOUND). Evidence: logs/import-closure.json (126 imports checked, 1 missing). The fix belongs in either the tool classifier or the Web source (owner decision). I did not change either.
+P2 (FACT). The gacha private assets are absent. docs/project-control/world-tree-gacha-v1-private-assets.json records 2145 files (26478018 bytes) under ops/ro-stack/gacha-private-assets/. That tree does not exist in the web worktree, in any local worktree I checked, or in Production. The record JSON is also not deployable (it is outside the webPath allowlist) and is absent from Production. test-gacha-web.mjs check 5 fails with ENOENT, so SourceTap is 19 pass / 1 fail, and the tool rejects it (KRM_WEB_ONLY_INPUTS_SOURCE_TEST_FAILED). In Production, /api/gacha/assets/* would return 503 and the gacha page media would be missing.
+P3 (missing input; stopped and reported as instructed). No sanctioned non-production way exists to produce SourceBrowserResults for 6b189292:
+  - krm-web-only-inputs.mjs deriveBrowserGates expects the shape written by scripts/test-g126-log-browser.mjs: source==webSha, results[{width,name,result}], screenshots[{absolute path,sha256}], errors[], console[], cleanup{browser,listener}, productionTouched!==true, and login + select rows per viewport.
+  - test-g126-log-browser.mjs hard-asserts that the source is one of {594d134b..., 8d1bf388...}. It also needs a pinned private identity file and asserts there is no ops/ro-stack diff against that source. It cannot run for 6b189292 without a code change.
+  - test-world-tree-real-app-browser.mjs (in 6b189292) writes a different shape (step instead of name, no source field, no login/select rows) and needs Playwright. The clean worktree has no node_modules.
+  - krm-test-player-browser.mjs is the LIVE runner. It needs an APPLIED production transaction identity, the Production DB and TEST_PLAYER credentials, and it sets productionTouched=true, which deriveBrowserGates rejects. It cannot run before deploy and does not run locally.
+  - The Single Runtime Policy forbids a second local login/char/map stack, so no local non-production instance exists for a live runner to target.
+  What is missing: a hash-pinned source browser runner for the G8L-171 scenario that serves the 6b189292 blobs on a loopback synthetic fixture and emits the deriveBrowserGates shape.
+P4 (FACT). krm-rehearsal's continuation stage fails with REHEARSAL_REAL_DIFF_NOT_TOOLING. It diffs its hard-coded HP60_RELEASE_PIN 81eb82f7 against HEAD 0813dcd8, and that diff now contains .gitignore (commit 14143af0) and ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json (PR #45). Neither file is in TOOLING_PATHS_V1. This is the rehearsal's own HP60 self-check. For this WEB_ONLY release the executor pin equals HEAD, and the real preflight's git.tooling_diff PASSes. The rehearsal will stay BLOCK on main until the tool's classifier or pin is updated.
+P5 (FACT). AGENTS.md and the runbook both require scripts/storage-budget-guard.mjs, but it is not on origin/main. I ran the blob from d83d2105 (present only on origin/codex/pc10-fixture-capacity-guard-20261012), copied into the evidence directory.
+P6 (FACT). The authority admission is not published (V2_RELEASE_NOT_ADMITTED). Publishing is a control-level Git write. It is left to control after reviewing publication-plan F1692FA8....
+P7 (regression, FACT). 74290a56 and 6b189292 diverged (merge-base 0018c997). 6b189292 lacks the 74290a56 fix "restore ordinary Bullet equipment entry": Bullet 13200's category goes back from 'equipment' to 'etc' (6b189292 dashboard.mjs:7482). The other 4 live-only commits are contained in 6b189292 (identical blobs).
+P8 (FACT). The release's 57 changes against the deployed Production bytes break down as:
+  - 10 real changes, on files whose Production bytes equal the 74290a56 blob;
+  - 1 real change plus a line-ending change (dashboard.mjs);
+  - 25 line-ending-only rewrites (the text is identical; the Production files differ from the Git --filters output only in CRLF/LF);
+  - 8 new gacha/deployment files;
+  - 13 POC files that are in 74290a56 Git but were never deployed (poc/hunt-settings-v3, minimap-live-combat, original-minimap-acceptance, supply-settings-v2).
+  Those 13 files and poc/gacha-v1 (including preview-server.mjs, which contains the local path C:/Users/Administrator/Pictures/ROIMG) would become publicly served static files under /poc/.
+P9 (transient). The first pin/release run hit one GitHub network failure. The retry passed. There were no other retries.
+P10 (UNKNOWN). I did not verify whether the assets that scenario check c-potions loads (Center/Awakening/Berserk_Potion.png) exist in the deployed asset release.
+
+### Exact production command (NOT run; valid only after P1, P2, P3 and P6 are resolved and the inputs are regenerated)
+In Windows PowerShell on the tool root, set the variables below, then run verbatim the block under "## 合併後指令" in docs/project-control/G8L-171_WEB_ONLY_PREREQS.md at tool SHA 0813dcd8. That block covers the authority publish, v2-prepare/precheck/admit/seal/apply/health, the live TEST_PLAYER browser run and v2-acceptance/finalize.
+$ToolRoot='C:/Users/Administrator/.codex/worktrees/tool-main-g8l171'
+$ReviewedMainSha='0813dcd8ac38bcd68c1dc6fcd5e5a12a45af61e6'   # must still equal origin/main at run time
+$WebRoot='C:/Users/Administrator/.codex/worktrees/web-6b189292-clean'
+$WebRef='refs/heads/release/web-6b189292'
+$OutputRoot='<NEW empty non-production dir>'                  # fresh; the gb-w171b-ev\out dirs are already used
+$CapacityPlan='<plan with outputRoot=$OutputRoot that PASSes storage-budget-guard>'
+$SourceTap='<passing TAP for 6b189292>'                       # the current TAP fails (P2)
+$SourceBrowserResults='<deriveBrowserGates-shape result for 6b189292>'   # cannot be produced today (P3)
+$TestCharId=150105                                           # TEST_PLAYER character used for HP60; confirm
+$FormatterSourceEvidence=$null; $FormatterLiveEvidence=$null # dashboard_formatter_evidence_required=false
+# plus RO_TEST_PLAYER_USERNAME / RO_TEST_PLAYER_PASSWORD from the existing secret source
+Expected fence after seal: 42. A production deploy also needs user approval, because the gacha is a new Web UI feature.
+
+### Player-facing change summary (6b189292 vs live 74290a56; diff facts only; full text in EV\player-change-summary.md)
+UI_ONLY
+- The World Tree gets a new 轉蛋 button (index.html:574). It opens /poc/gacha-v1/live.html only when the server says the character is on g8l_hub.
+- Gacha live page: 轉蛋 and 卡片兌換 tabs plus a currency wallet. In LIVE mode the draw and exchange buttons are disabled (app.js:235, :272) and show "轉蛋開放準備中，暫時無法抽取與兌換". Draw cost, currency amounts, rates and exchange ratios come from a private pools.json, so they are UNKNOWN. There is no pity code.
+- Skill tree: the "+" button can request Basic Skill at level 0. Native still decides.
+- Service entry: the 5 World Tree services show a non-interactive LOCAL_PENDING preview until the server confirms.
+- The Kafra bag window can be resized, and mobile storage shows icon slots. Card synthesis waits for valid data. Job change shows 讀取中.
+- New static POC pages are served under /poc/: 13 files that were never deployed before, plus 6 gacha-v1 files including the preview-server.mjs source.
+SERVER_OR_GAME_DATA
+- New GET /api/gacha: login required, read-only, always returns available:false. New GET/HEAD /api/gacha/assets/*: login required, serves hash-verified private media. There is no draw or exchange route, no DB write, no Native command and no Zeny or item change.
+- Item catalog regression: Bullet 13200's category goes from equipment back to etc, undoing live fix 74290a56.
+- The Admin CR supply test route now returns 503 unless RO_TEST_FIXTURE_COMMANDS_ENABLED=1 (Production value UNKNOWN). Not player-facing.
+- 13 new SQL files are in the diff but are not part of the Web payload. Nothing is applied.
+Accounts, inventory, Zeny: the diff adds no new write path.
+
+### Other
+Branches, PR, push: none. CONTROL_LOG and Linear: not written (control does this). I created files only under %TEMP%\gb-w171b-*. Processes: only my own node/git children, none left running. Worktrees: reads and test runs only; both are still clean.
+Decisions for control/user:
+(1) Fix P1 (classifier or Web source) and P2 (private gacha asset release), and pick a new Web SHA if the source changes.
+(2) Approve or build a source browser runner (P3).
+(3) Decide whether the Bullet regression (P7) is acceptable, or whether 6b189292 must first merge 74290a56.
+(4) The user must approve deploying the gacha feature.
+
+----
+gb-r40 獨立審查報告：terminal-arpg PR #40
+時間：2026-10-13 20:08 台灣時間
+執行者：Claude Code，model=claude-opus-5-5 effort=medium
+審查標的：docs/G8L-178-pc10-handoff head 33d447615e0cb0d04c273fa2e7cf8a489a820466，base origin/main 0813dcd8
+方法：git fetch origin 後，唯讀使用 git show／git diff；CONTROL_LOG 取自 origin/control-log fda77107。沒有編輯、push 或 GitHub 留言，沒有用已存憑證呼叫 REST。
+
+VERDICT = BLOCKING
+
+== 檢查結果 ==
+(4) 只改 docs：PASS。git diff 0813dcd8...33d44761 只有 docs/control/HANDOFF_PC10.md（+219）。分支基底是 e45ee02f，所以 two-dot diff 會列出 48 個檔案；那是 main 前進造成的，不屬於本 PR 的變更。用 main 0813dcd8 的 classifyToolingDiff 檢查結果：{"tooling_only":true,"rejected":[]}。
+(5) 結構預算：PASS。我在 %TEMP% 解出 0813dcd8 加上 PR 檔案，建了一個臨時 git repo 來跑（腳本需要 git ls-files），沒有用任何共用 worktree。結果：STRUCTURE_BUDGET = PASS agentsLines=400 codeFiles=830 registered=24 violations=0。
+(3) G8L-172：PASS。文件裡沒有 G8L-172，#43 只寫了 PR 編號。
+(3) 使用者核准：PASS。#39 寫的使用者決策和 CONTROL_LOG 14:36:09「user-approved 14:11/14:12」一致。文件沒有其他無來源的核准宣稱。
+(3) 台灣時間：PASS。各 merge 的 commit time（Asia/Taipei）如下：#39 fcfa60c1 14:36、#42 f8f6b115 18:10、#43 f5f2ce37 18:49、#44 3f23382c 19:14、#45 0813dcd8 19:55；91ce771c 14:49；33d44761 20:03。a05b1476 是 14:13:09，a9f45a0d 是 14:14:15，日誌標頭 14:14:10 也相符。
+(1) SHA／規則／工具宣稱：大致 PASS。e45ee02f、0813dcd8、ecebfe32（PR #3）、a05b1476、a9f45a0d、74290a56 都和 Git 相符。#39 的 host／cdn-cgi／Log.entryAdded+security／CLOUDFLARE_ORIGIN_USER_DECISION_20261013 和程式碼相符。#42 的 rehearsal 是 19 stage（pin..web_only），exit 0／2，會拒絕 Production cwd；--collect-all true、ci.yml 三步、KRM_OUTPUT_DIR／KRM_VERBOSE／--verbose／--full、tmpdir fallback、TOOLING_PATHS_V1／RELEASE_CONTENT_PATHS、MAIN_EXACT_PIN 接受 head_published、read model 的 bundleChain／nativeTerminalProjection、krm-timing 的 krm-timings 與單行摘要，全部和 0813dcd8 的程式碼相符。#44 的 AGENTS.md diff 和第 103、187 行的敘述相符。#45 的 7 個 slot id 和 target_web_sha 74290a56 相符。引用的檔案路徑都存在於 main。debug-tooling-policy.md 和 check-debug-tool-evidence.mjs 仍然不存在，與第 174 行一致。
+(2) 有沒有過時敘述：FAIL，見 B1 到 B3。
+
+== BLOCKING findings ==
+B1 docs/control/HANDOFF_PC10.md:7
+文件用現在式寫「HP60 Native 交易已 APPLIED，尚未 FINALIZED，drift OPEN、lease ACTIVE。先沿 G8L-169 現有 owner 完成驗收與收尾」。但 CONTROL_LOG 已經記錄 HP60 收尾完成：
+- 2026-10-13 19:48:20「gb-hp60c HP60 FINALIZED」：desktop+mobile 9/9、ACCEPTANCE_VERIFIED、v2-finalize try2 在 19:46:35 完成，FINALIZED rev13，lease released，drift CLOSED。
+- 19:56:17：G8L-169 已設為 Done。
+第 5 行的「正式機欄位仍是 14:22 快照」只能涵蓋 2.2 的表格，涵蓋不到這句「當前重點」。接手的人會照著去收尾一筆已經 FINALIZED 的交易。
+處置：FIX_MINIMAL。改成 HP60 已於 19:46 FINALIZED（來源 CONTROL_LOG 19:48:20），G8L-169 Done。
+
+B2 docs/control/HANDOFF_PC10.md:156, 162, 201-203
+以下指示都已經被 HP60 的實際收尾取代：
+- 3.1 表把 G8L-169 寫成 In Progress，「完成 HP60 … acceptance／finalize、釋放 lease／close drift」，又說「f23 非 Browser 已正常 START」。
+- 第 162 行說 f23 的 START 範圍。
+- 4.2 第 1 步要核 owner／lease／journal 與 freeze。
+- 4.2 第 2 步要用 PR #45 的情境計畫做 HP60 Browser 驗收。
+- 4.2 第 3 步要由 owner 完成 HP60 acceptance／finalize。
+處置：FIX_MINIMAL。改寫為已完成並引用 CONTROL_LOG 19:48:20；第 1 到 3 步改成接續後面的工作。
+
+B3 docs/control/HANDOFF_PC10.md:157, 159, 204
+後續順序已過時。使用者 19:49 的決策（CONTROL_LOG 19:50:13）是：
+(1) G8L-169 Done；
+(2) Web 6b189292 移到 G8L-171，只做準備與 rehearsal，不做 Production deploy，因為 gacha 需要使用者核准；
+(4) 新卡 G8L-181，處理三次 full-bundle 重驗加速；
+(5) 最後才是 G8L-177。
+另外，20:00:44 新建 G8L-182（HP60 supply-return fixture）。19:59:40 的 ref 已改名為 chore/G8L-171-web-6b189292-ref。
+文件只寫「HP60 後接 Web 6b189292」，沒有寫 G8L-171 不得部署的限制，也沒有 G8L-181／182 與新的先後順序。
+處置：FIX_MINIMAL。更新 3.1 表與 4.2 第 4 步。G8L-171 那一列要明寫 NO production deploy，依據是使用者 19:49 的決策 (2)。
+
+== Advisory（NO_FIX，不擋合併） ==
+A1 :164
+freeze 交給 CONTROL_LOG 判斷，這樣可以接受。可以補一句：19:59:40 已記錄 #44 在 finalize 期間合併屬 VIOLATION，並新增規則「production finalize 進行中不得合併 main」。
+A2 :109
+tooling-only 延續的段落可以補上 gb-r45 的 F1：ops/ro-stack/plans/ 不在 TOOLING_PATHS_V1 裡，pinned 在 f5f2ce37／9f69180d／34153726／3f23382c 的 release 在 #45 之後就不能延續。這項已經併入 G8L-181。
+A3 :162, :166
+G8L-169 的「14:12 f23 START」和 G8L-177 的「12:00 人類決策」在 CONTROL_LOG 標頭裡找不到，應該是來自 Linear。本次沒有呼叫 Linear，所以這兩項標為 UNVERIFIED。這不代表內容有誤。
+A4 :91
+「修正後尚未對正式機重跑」無法從 Git 確認。gb-hp60c 的 stage 表沒有 deployment-monitor 的列，因此目前還算成立。
+
+== 停止條件 ==
+B1 到 B3 修完、CI 綠燈之後，只要針對這三處的新差異再核一次，不需要重開完整 review。
+
+----
+REF: deleted origin/release/web-6b189292 at 20:09 +08:00. The compliant name chore/G8L-171-web-6b189292-ref (6b189292) remains. gb-w171b's inputs named the old ref, but they are BLOCKED and must be regenerated anyway.
+START gb-g40b card=G8L-178 (fix #40 B1-B3) and START gb-181 card=G8L-181 (bundle re-verification cache + plans/ in TOOLING_PATHS_V1 + honest rehearsal fix). Both: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:09:58+08:00 hidden.
+
 ## 2026-10-13 20:05:22 +08:00 | CLAUDE DONE sync + START | G8L-178 gb-g40 / gb-r40
 
 gb-g40 完成報告（2026-10-13 20:04 台灣時間）
