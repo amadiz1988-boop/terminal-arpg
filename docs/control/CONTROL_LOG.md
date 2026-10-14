@@ -1,3 +1,13 @@
+## 2026-10-15 02:06:05 +08:00 | 完成
+- Linear 任務：G8L-233
+- 做了什麼：完成正式機指定範圍來源盤點並寫入 docs/control/PROD_BASELINE.md。共 7,718 檔：已證實 7,338、推定 103、查不到 277；public/ro 7,383 檔彙整為 37 個目錄。map 對應 58350bcbca56f737aa8cd8974a6ccbe5ba822a61，char/login 對應 208b9d6a707b12015e4f155e7a628b782a25b94b，dashboard.mjs 對應 c6209b4cba4b09aa2624fc728b8b2d4cbb63a415。stack.config.psd1 與 service-entry.mjs 的來源 commit 查不到。
+- 動到的分支和 commit SHA：沿用 docs/G8L-178-pc10-handoff；文件提交 26aae50ee18980faca1570152e90bc8835189d8d，僅新增 PROD_BASELINE.md。START 日誌 14d3d377b75ea2ada21a86a8eb95c60814b0fbdb 已推送並同步 Linear。
+- 推送結果：報告提交尚未推送；git ls-remote 確認原 origin/docs/G8L-178-pc10-handoff 已不存在，遵守不新增分支與不自行合併 main，未重建遠端分支。共用 control-log 仍正常回報，本筆結果於推送後核對。
+- 有沒有部署：沒有。未換正式檔、未重編、未重啟，未執行設定檔；讀取用無視窗管線或 windowsHide:true，未新增常駐程序。
+- 測試結果：通過盤點驗證；兩輪 7,718 檔的 SHA256、mtime、size 與檔名集合一致，335 筆逐檔資料與 37 組素材覆蓋完整，五項收據鏈 SHA256 相符，git diff --cached --check 通過。功能／Browser／部署測試沒跑。
+- 下一步打算做什麼：本次唯讀盤點完成；之後每次授權部署更新此基準，文件已記更新要求，未修改部署工具。未知來源維持查不到。
+- 需要使用者決定的事：若要將此報告發布到 GitHub，須指定可沿用的現存工作線；目前原遠端分支已刪除。全專案進行中分支數未盤點，未確認。
+
 ## 2026-10-15T02:02:12+08:00 | g125-native-v2 | G8L-125 | START Native 原子抽獎與讀模型推送
 - 任務指定 model=gpt-6.1-sol effort=ultra。目的：完成扣幣發獎原子交易、持久帳號週計數、Web wallet／prices／admission 契約及 main 整合。
 - 待推 Native head：374458f7b116efe79d4a602fef71bdccc91aa8cb；僅推 feat/G8L-125-gacha-native-storage-payout。merge parents：2899b0bbc、main e2557f45。
