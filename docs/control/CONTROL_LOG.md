@@ -1,3 +1,10 @@
+## 2026-10-15T07:34:36+08:00 | G8L-109 | MERGE START PR #106（指定表備份／還原／唯讀檢視腳本）
+
+- 專案管家授權合併。head 93a575cae35e59e4c31784e97abe6dac5f4e3153（b50c2697 審查 CLEAN 後加修兩個 Low：inspect 範例路徑、M-A live 測試強制斷言 RESTORED）。
+- 本機 CI（E:）：mock 153/153 PASS；live LIVE ROUND TRIP PASS checks=59；移除 --init-command 時 live 測試如預期失敗。
+- 以 GitHub connector 一般 merge 固定上述 head；不 force、不用 gh。純腳本／文件，不部署、不碰正式 DB。
+- LINEAR_SYNC：本筆同步貼 Linear G8L-109。
+
 ## 2026-10-15 07:32:51 UTC+8 | G8L-231 | g97-s4u-run START Administrator S4U restart 相容修復
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 命令列核對，服務端模型未另量測。
