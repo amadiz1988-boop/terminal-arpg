@@ -1,3 +1,17 @@
+## 2026-10-15 07:41:51 UTC+8 | G8L-230 | g101-sync-run MERGE RESULT Web PR #101 MERGED
+
+model=gpt-6.1-sol effort=ultra；launcher及獨立CLI參數已核對，服務端實際模型未另量測。
+已完成：PR #101 https://github.com/amadiz1988-boop/terminal-arpg/pull/101 已以gh pr merge 101 --merge --match-head-commit be5cb5f255c4d911afae31bcb0ee5aae145c6a02合併，CLI exit0，遠端merged=true；台灣合併時間2026-10-15 07:39:32，merge SHA=4455462fa4e7a232e4cf75d911a9d819adaad382。
+來源：初始c4666b2ea31b54ae392635baefe169f3cca6aaf9，普通merge固定main6726f3f8d774f3372cb09543c7651f49527e0888後正常push be5cb5f255c4d911afae31bcb0ee5aae145c6a02。三處衝突保留雙方，受審六檔306新增9刪除；無CONTROL_LOG產品差異。
+獨立審查：第一輪SOURCE_CLEAN／INCOMPLETE，R1為工具未讀CI；第二輪全新read-only codex exec直接附原始來源與CI，exit0、258.84秒、EXACT_HEAD相同、VERDICT=CLEAN、FINDINGS=[]。兩輪報告、原始JSONL、命令收據均保留，沒有權限變更或auto-review繞過。
+CI相對固定main：new_failures=[]；完整ci.yml兩端PASS，Player63/63、KRM631PASS/0FAIL/1SKIP、structure/scenario PASS；head單元225/225，main213PASS/1個MAP_READY_TIMEOUT；lint/tsc/入口/service-context38/38/diff PASS。額外service-entry-web兩端同54PASS/2FAIL；相關來源相同，不擴修基線。merchantCatalogIdentity原失敗已消失。Hosted Actions仍failure、日誌404，原因UNKNOWN，未列PASS。
+重要限制：合併後發現實際第一父提交為a516366ee56caa85d3a5d99388564c59361676b5，即07:34:56先合併的G8L-109 PR #106；最後檢查使用PR回傳base.sha而未另查main ref，漏掉審查期間main更新。GitHub match-head仍合併精確受審head，head未變。actual main..merge完整binary diff與固定main..受審head逐位元完全相同，sha256=f86fa47b950ad1ea900df211193da960241e50b24e2e3193457a43167c25786f，六檔blob皆相同；額外11檔全部來自#106。整棵merged tree不同於受測tree，ACTUAL_MERGED_TREE_FULL_CI=NOT_RUN；沒有將#106備份工具或DB行為冒稱本run驗證，也未執行它們。證據merge-proof.json及actual-merge-delta.patch。
+治理前置：START f94a35faf3f3282c16fa27a6f9b65293f46a4eb6／Linear6dd78f10-a31d-4318-8d83-3f09cc9206ba成功；MERGE START97559bb2f149600549f489eb20f1bc30e8ae9bf9／Lineara6aafccd-aa73-4547-bde7-d3763dd44772成功並同文讀回。合併前gate73筆START/75targets，其他OPEN MERGE START=0。指定授權留言已精確送出及讀回：https://github.com/amadiz1988-boop/terminal-arpg/pull/101#issuecomment-6180899475。
+清理：本機main快轉到4455462f，工作樹乾淨；本次產品分支本機已正常刪除，遠端已自動消失且ls-remote再讀為空。沒有未推送產品提交；本機RESULT與證據留run，不入產品。全案活躍分支總數UNKNOWN，本次未開新PR，cap gate不適用。
+證據：C:/Users/Administrator/.codex/worktrees/g101-sync-run/RESULT.md；E:/codex-task-data/g101-sync-run/ci-output下CI比較、兩輪review、merge gate、授權留言、merge command／proof及原始輸出。所有大型來源、dependencies、cache、TEMP/TMP在E:；未clone Native。
+邊界：無deploy、Production、真實DB寫入、flag變更、server conf/secret、force/rebase/main直接push/保護變更/他人程序終止。沒有可見視窗或新增付費工具；CI與兩次review CLI皆已自然結束。
+下一步：本筆僅control-log置頂、單檔commit與普通push後立即同文留言Linear並讀回，將最終收據填RESULT後停止。此筆自身commit/push與Linear尚未執行。遊戲內容待使用者決策：無。基線失敗與#106整體CI限制保留在報告，沒有另啟修復或部署。
+
 ## 2026-10-15 07:38:40 UTC+8 | G8L-230 | g101-sync-run MERGE START Web PR #101
 
 model=gpt-6.1-sol effort=ultra，依本run launcher及兩次獨立CLI實際命令核對；服務端模型未另量測。
