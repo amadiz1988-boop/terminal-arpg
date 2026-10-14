@@ -13878,3 +13878,7 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 原因：ro-stack.ps1 僅在 start/stop/restart 的 Enter/Exit-LifecycleLock 清鎖，無獨立 clear 指令；空檔推定為 18:23 中途強停留下。
 - 動作：僅 Remove-Item 該檔，刪除後 Test-Path=False。未動 state.json、lease、transaction 或其他檔案，未重啟服務。
 - 一次性例外，不構成先例；後續另開 fix/ 卡為 ro-stack.ps1 新增 clear-stale-lock。
+## 2026-10-14T19:42:27+08:00 | G8L-216 | 測試帳號 cid 150111 切換伺服器代理 START (manual by executor)
+
+- 專案管家 19:42 裁示：使用者會自己在管理頁按「啟動角色自主」（cid 150111，帳號 2000170），處理掛機 409 LEGACY_OPENKORE_MIGRATION_REQUIRED。
+- executor 只做唯讀工作：用 mariadb-dump --where 備份 persistent_agent_state、persistent_agent_rollout_allowlist 的 150111 列，用 SELECT 確認 char.online，並寫操作步驟。不改程式、不寫資料庫、不碰真實玩家。
