@@ -1,3 +1,14 @@
+## 2026-10-14T10:03:02.144+08:00 | G8L-171 | gb-gacha28 WEB SEAL START
+
+- 本次正式操作：canonical v2-admit成功後，使用同release/manifest/tests/admission執行v2-seal --execute true，僅由HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1取得PC10_G8L169_WEBCD9E_FORWARD_20261014單一lease/fence42，建立正式admission/manifest/journal與pending治理狀態。v2-admit現在執行中；未成功不執行seal。本筆push及Linear同文核讀成功是seal必要前置。
+- Git：main與pin/gacha-web-cd9e3b88皆cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11，09:58再次遠端核讀PASS；authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe正常已推送。release=E402701590EE6AE603A4119E6FD5D45F798D86F2D8D02821914941496FDEC7DD，digest8D90141B5A935E78DCAAD212DBB558B07DD7BAB1C385301D54A83B25A6C7DDBE；manifest F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B，9684檔/475078052 bytes；tests FDB4F15FDBB3F6EE2C2642197B75808FC90DF8B9C904D0624CEF7CAF79C3E581。
+- 容量：PRODUCTION_CAPACITY_RESULT=PASS，預估peak3696303524 bytes、實測free296629637120、預留後remaining292933333596；SEAL_GROWTH_LIMIT警告已回報，來源為3 GiB暫存及rollback保守預留，非recursive evidence。現行Web-only claim封存只archiveExact admission/manifest並保留baseline refs，32個history reference hash全PASS、previous payload448198767 bytes，REFERENCE_ONLY_V1契約已核實。未自行修改producer或既有sealed bytes。
+- Production：09:58仍current deploy PC10_G8L162_HP60_NATIVE_FORWARD_20261012、Web74290a56ce7015c9b951f713f326bd6625ef9e22、Native208b9d6a707b12015e4f155e7a628b782a25b94b、driftCLOSED/lease null/pending null。seal/apply/restart/finalize尚未執行；draw/redeem維持LOCKED；Native binary與真實玩家維持原狀。只已執行Addendum授權隔離test fixture。
+- 測試帳號account id2000170，secret path C:\Users\Administrator\.ro-secrets\test-player.env，ACL及普通登入preflight PASS；新角色fixture offline world tree PASS，newCharacterSql準備1.800秒，無combat/loot/交易。fixture日誌6d02ba5429f17ba34d7f638dbb1f8282438f2daa／Linear75760b00-b81e-47f1-bce8-6874c35eb51d同文核讀PASS。G8L-189已新增固定secret/preflight項目20c4c56d-b762-4c43-821e-cf2b0c71db66並核讀。
+- 驗收：原source Browser14/14、rehearsal19/19、precheck eligible=true保留；LIVE專用工具、TEST_PLAYER Browser及finalize NOT_RUN。下一步seal回傳exact lease/fence42後，先記錄apply START並同步Linear，再apply/health；專用工具先於Browser，排他finalize。
+- 分支main/pin/authority/control-log皆正常推送；產品工具source未變，未推送產品sourceNONE，全專案進行中分支數未確認；model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
+
 ## 2026-10-14 台灣時間｜G8L-106 N4 獨立 Sol review CLEAN 與 Linear 校正
 
 Sol review 09a760af699757bb8bab9226388f09a942e4fef1: CLEAN。
