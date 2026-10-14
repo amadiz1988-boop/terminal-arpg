@@ -9024,3 +9024,19 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 
 - 使用者 12:26 核准（遊戲數值變更，由專案管家轉達）：g8l_hub 回復 buff 由每秒 1% 改為每秒 2% 最大 HP／SP，約 50 秒回滿，目標 60 秒內；80% 才出門規則不變。
 - 範圍：ghost-island-rathena PR #6，既有分支 feat/G8L-196-hub-regen（head a91b917f），只改 src/map/g8l_hub_regen.hpp 與 tools/pa-command-contract/test-hub-regen.*；本機 msbuild 與 regen 測試；一般 push，不 force、不開新分支、不合併。不讀正式機。
+
+
+## 2026-10-14T12:32:42+08:00 | G8L-196 | 世界樹回復改 2% RESULT (claude-opus-5-5 medium)
+
+結果：DONE（待 sol review，不合併）。ghost-island-rathena PR #6，分支 feat/G8L-196-hub-regen：a91b917f → 8bb0df85（一般 push，無 force、無新分支、無合併、未推 main）。依使用者 12:26 核准，回復由每秒 1% 改為每秒 2% 最大 HP／SP；80% 才出門規則不變。
+
+變更：
+- src/map/g8l_hub_regen.hpp：percent = 2；regen_amount 改為無條件進位 (max * percent + 99) / 100，至少 1 點，仍以 max - current 封頂，max<=0 或已滿回 0。進位保證任何上限從 0 都在 50 秒內回滿（捨去算法在 max=99 時需 99 秒）。g8l_hub_regen.cpp 不需改動。
+- tools/pa-command-contract/test-hub-regen.cpp：所有預期值改為 2%；新增 full_within_60_seconds（上限 1、49、50、99、1000、12345、250000、2147483647，HP／SP 從 0 回滿 ≤50 秒且不超過上限）；新增 regen_amount(0,99)==2、regen_amount(0,49)==1。
+- tools/pa-command-contract/test-hub-regen.py：新增 two_percent_per_second、ceiling_rounding 兩條原始碼 contract。
+
+本機 CI（GitHub CI 因額度封鎖）：
+- test-hub-regen.py：PASS，23 條原始碼 contract＋19 個案例（/W4 /WX），failures=0。
+- MSBuild src/map/map-server.vcxproj Debug x64：exit=0（map-server.exe 輸出在 worktree）。Release 設定因 worktree 既有的 Debug common.lib 而連結失敗（RuntimeLibrary 不符），與本變更無關，PR 原本也是以 Debug x64 驗證。
+
+已同步更新 PR #6 標題與說明、G8L-196 卡片驗收條件與部署後驗收步驟（2%、約 50 秒、60 秒內、使用者 12:26 核准）。未讀正式機，未部署。
