@@ -1,3 +1,12 @@
+## 2026-10-15T03:13:36+08:00 | G8L-231 | START map 換 exe 安全重啟與停機預算
+
+- model=gpt-6.1-sol effort=ultra cli-0.162.1；已核對本 run launch-v162.ps1 的 CLI 路徑、model 與 effort，服務端模型未另量測。
+- 分支 fix/G8L-231-map-restart；最新 origin/main 基底 66e2ad8fb157d98efe4864c0fa10e853dfff7ef8；工作目錄 g231-run/terminal-arpg，產品提交及推送尚未執行。
+- 已讀 Linear 卡、AGENTS.md、single-item-deploy-v2、最新 repo 決策與正式 map-launcher.ps1 唯讀來源；未讀 server conf 或 DB 帳密。
+- 最小範圍：正式 launcher 原方式、IgnoreNew 等 Ready、session 0 臨時排程送 Ctrl+C 並清理、新 PID 與本次 connected 日誌及 5122 監聽、短輪詢與逾時報錯，涵蓋 mock 排程／程序／埠與離線停機量測。
+- 測試：既有 g217-map-restart-mock 16/16 PASS，MOCK_ONLY；新增測試與 lint/unit 尚未執行。正式停機時間尚未量測。
+- 禁止範圍：正式 map 重啟、部署、強殺、終止非本 run 程序、force push、直推 main、保護規則及 PR；Production 寫入 0。
+- 下一步：實作及離線驗證後只推產品分支，於 g231-run/RESULT.md 回報 READY_FOR_PR 或具體阻擋。全專案進行中分支數未確認；無待使用者決策。
 ## 2026-10-15T03:08:18.690+08:00 | G8L-125 | RESULT Web 修正已推送，保留 main 既有失敗
 
 - model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1 命令列。
