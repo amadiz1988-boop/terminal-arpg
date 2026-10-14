@@ -1,3 +1,23 @@
+## 2026-10-14T19:28:52+08:00 | G8L-145 | PR #75 Web 圖示唯讀複審 RESULT
+
+時間：2026-10-14T19:28:52+08:00（台灣時間 UTC+8）。執行紀錄：model=gpt-6.1-sol effort=ultra（本 run launch.ps1）。START CONTROL_LOG=1f26f89d2a9d7aa32c30a3b51590692dc5609909；Linear START=93b6fb09-44cb-4fac-aa74-3b30225a4271。
+範圍：PR #75；base=e4fa1ed35286f02c1dd7a41d59d2588e73702af1；head=e82157e9a366031aedd3f0d36f4eaf4ed46e92d1；產品唯讀，沒有 PR 分支提交／推送、合併、部署、正式機目錄讀取、Native build 或 runtime 操作。
+
+判定：NOT CLEAN；LOCAL_CI_FAIL。HIGH 0／MEDIUM 2／LOW 1。
+- M1 MEDIUM，RETURN_TO_USER：ops/ro-stack/tests/test-krm-payload-recovery.mjs:49／54 的 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout，head 首輪及一次單項複核都收到 KRM_EXECUTOR_BUSY，main 首輪及單項複核均通過；throw 在 ops/ro-stack/krm-durable-record.mjs:28。兩檔 base/head Git 內容相同；差異根因【資料不足，無法確認】，沒有把觀測差異直接歸因於 PR 改動。依本次「head 無 main 以外新失敗才 PASS」規則保留 LOCAL_CI_FAIL，交中控／KRM owner。
+- M2 MEDIUM，RETURN_TO_USER：index.html:11 新 favicon 使用的 icon-192.png，在 docs/assets/G8L-158_LOCAL_ASSET_MANIFEST.json:76 仍 license_status=unverified、sourcePolicy=null、runtime-pending、G8L-161。三 PNG 與 manifest 均相同狀態。方案 B（G8L-158_RUNTIME_DEPENDENCIES.md:3）明文核准原路徑、原 bytes 暫留，現行使用符合此例外；素材授權本身【資料不足，無法確認】，第 4 項未能取得完整查證，交 G8L-161 owner 補證；未判定侵權。
+- L1 LOW，NO_FIX：scripts/test-dashboard-app-icon.mjs:38 只驗 PNG 180×180，未驗 apple-touch-icon 的 sizes。唯讀記憶體 overlay 移除該 HTML 屬性後測試仍 PASS；現行 index.html:12 屬性正確，屬非阻擋補測建議。
+
+圖示檢查：main 已有 180／192／512 三 PNG 與 manifest；完整解碼、目視深紫 G8LAND、base/head bytes 與素材清單 hash 均符。實際 dashboard.mjs loopback fixture 的 favicon、touch、manifest、manifest 192／512 圖示均 HTTP 200；PNG 為 image/png、manifest 為 application/json; charset=utf-8，Cache-Control=no-store，response bytes 與 tracked 檔案相同。Dashboard 沒有 Service Worker／快取清單引用。
+白色 logo：never-deploy PNG／SVG 無 runtime 引用；既有發布來源選取器未納入，隔離路徑及舊路徑分別被 LOCAL_INGEST_NEVER_DEPLOY／UNAUTHORIZED_WEB_PATH 拒絕。沒有建立部署包或讀正式包。
+測試敏感度：head test:app-icon PASS；base 原無該 script／測試，將完全相同的 head 測試原文以唯讀 loader 指向 base root，於第 36 行對舊 favicon type 的真實斷言 FAIL。首次 loader Windows 路徑錯誤已排除，file URL 修正後的有效反測另存。
+KRM pin：e82157e9 為獨立提交，只改 pin 與註解；pin=產品提交 01ce52b92406a45eb23674a682e0df38ea019689，realContinuationDiff=TOOLING_ONLY、paths=1、rejected=[]，allowlist 未變；package.json 產品變更保留 release recertification 要求。
+
+CI（Node24.12.0，head 全部結束後才跑 main，worker=1）：vitest 133/133 對 133/133；KRM 586 tests／583 pass／2 fail／1 skip 對 586／584／1／1；structure PASS 對 PASS；offline 16 支各 5 fail，名稱相同；glass 各 9 tests／7 pass／2 fail，名稱相同；head app-icon PASS、base 有效反測 FAIL。共通 KRM 為 executable token port preserves krm-dashboard-phase.ps1。offline 與 glass 詳名列 REVIEW.md／ci-summary.json，首輪差異僅 M1。
+Cloudflare RUM CSP 依使用者 14:11 裁示排除，未列 finding。正式 Player Browser／手機實機與正式效能 NOT_RUN／NOT_MEASURED。
+證據：C:/Users/Administrator/.codex/worktrees/pr75-review-run/REVIEW.md 及 evidence/（ci-summary.json、ci-results.json、原始 logs、static-audit.json、policy-audit.json、正反測紀錄）。產品 tracked diff=0；repo／main-ci 各留 scripts/__pycache__/，自動核准審查拒絕清理，理由 blocked by policy，已保留。未改 bc9a3a33 或 _tmp_clog.md；全專案進行中分支數未盤點，沒有新增產品分支。
+發布：本筆 RESULT 提交與推送尚未執行；推送成功並核對零衝突標記後才發 PR #75 與 Linear RESULT。最終 SHA 與留言 id 將記於 DONE.md；不延伸修復或部署。
+
 ## 2026-10-14 19:27:03 +08:00 | G8L-216 | 獨立審查第二輪 START
 
 - run=pr76-review2-run；model=gpt-6.1-sol effort=ultra（launch.ps1 及 codex.log 已核對）。
