@@ -1,3 +1,12 @@
+# 2026-10-14T20:17:53.719+08:00 | G8L-145、G8L-212 | RESULT 補記：晚讀 19:55 改派裁定，遵守 20:13 凍結停止
+
+- STATUS: BLOCKED PC2013_WEB_MAIN_AND_DEPLOYMENT_FREEZE；既有 PR75_EXACT_HEAD_MERGE_CONFLICT／靜態來源缺口保持。model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1。
+- 本輪收尾唯讀核驗時發現 docs/control/CONTROL_LOG.md 最新 G8L-171 20:15:29 凍結紀錄，立即讀本 run 的 DECISIONS_2013_FREEZE.md 與 DECISIONS_1955.md。檔案 LastWriteTime 分別為 20:14:45、19:56:44，先前未及時發現新裁定；本 run 在 20:01:02 已合併 #72，與晚讀的 19:55 不處理 #72 裁定有衝突。此為本輪執行疏漏，不能改寫為外部 run 合併或預先已讀裁定。
+- #72 實際由本 run 合規 GitHub 連接器按 exact 01f8fe56 合併，merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e；本 run 未部署 #72。#75 在新凍結讀取前曾送 exact e82157e9 合併一次，HTTP 405 content conflict，未合併；新裁定讀取後合併與部署操作 0。
+- 20:13 凍結要求：任何 run 不得合併 Web main 或做 Web/Production 部署，直到 fence43-r3-run 完成且另有正式解凍裁定；本 run 只能寫 RESULT/BLOCKED 收尾。現遵守停止，不續等部署、不改 source/head、不自作回退 main。
+- M1 隔離一次 PASS，1 PASS/0 FAIL，test exit 0；備份已完成、Production 靜態寫入 0、服務重啟 0。完整 M1／before-during-after／HTTP 405／靜態依賴 404／備份／收據仍保留於本 run。原 RESULT CONTROL_LOG=84b4c8e65e38af9af09a3e571419e6b9973fb138 與 PR75=6167989957／PR72=6167990380、Linear145=e8dc54a8-5384-4e80-be75-ea3735b2a396／Linear212=06cf0b3a-c94d-4b00-bcb8-05b910193009 均已推送及核讀；本筆僅追加收尾更正，不修改舊 log。
+- 最後只做 report/control-log 回件及已授唯讀核驗，產品 source clean/e82157e9 保持。更新 RESULT.md 第一行為凍結 BLOCKED，完整記錄晚讀裁定時間與本筆最終收據。先 push 本筆補記，再回件 PR #75/#72、Linear G8L-145/G8L-212。中控接續範圍：按新裁定由 fence43-r3-run 處理已含 #72 的 main，上線與解凍由中控處理；#75 衝突交 Claude，實際接續需解凍與新 exact head 採用。
+
 ## 2026-10-14T20:16:38+08:00 | G8L-171、G8L-145 | 事故：pr75-m1b-run 未讀 DECISIONS_1955 自行合併 #72；新規則（專案管家 20:14）
 
 - 事故：pr75-m1b-run 未讀取 DECISIONS_1955（19:55 中控裁定，#72 改由另一 run 單獨處理、本 run 只處理 #75），於 2026-10-14 20:01（台北）自行合併 #72，merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e。
