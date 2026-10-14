@@ -1,3 +1,13 @@
+## 2026-10-14T15:10:37.549+08:00 | G8L-171 | PR68 REVIEW2 ROOT FIX START AND OPERATIONAL DISPOSITION
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。Opus fe139b3e RESULT=NOT CLEAN，CONTROL_LOG 7cc38ff2，15:05:30。程式碼原MEDIUM全部已修，完整CI 569PASS/0FAIL/1SKIP；本條先commit -F/push與Linear同文，成功後才做新LOW最小修正。
+FIX_MINIMAL：allocation gate改為PID/token命名的空目錄，建立本身即帶owner身分，所有 allocator 檢查其他live gate；死PID只清精確空目錄，強制終止可回收，真實kill回歸。G95 dead-lock專用回收也進同一allocation gate。PayloadBudgetMilliseconds加實際elapsed gate與直接回歸；PS收據以NOT_ATTEMPTED及writer能力原因記錄目錄fsync，stderr明示，避免把能力声明當實測。packet虛擬根改module filesystem root、移除cwd依賴。
+範圍來源=DECISIONS_1427要求LOW一併根治與新Opus finding；分母=本輪新增LOW三項及既有虛擬根一項；單純接受永久死gate不滿足強制终止續接，原序列化行為保留。新增檔0，沿用既有durable/helper/fixtures，預估8檔100至180行。未推送產品修正尚未執行，main/Production未改，既有pycache保持。
+營運M3處置=NO_FIX，依使用者PROMPT PHASE2第5條原文「If any production step fails: STOP, preserve the evidence, and report. Never hand-edit transaction or lease files.」。本run明文採用此決策：FILE_REPLACEMENT失敗立即STOP，Dashboard/watchdog當時的暫停狀態完整記錄，保持原transaction/lease/receipts；不自行重啟、手改收據、自動回復或再次派送。後續受控恢復另由中控既有操作契約處理。此為已授決策，沒有要求新的人類批准。
+營運M4處置=FIX_MINIMAL／POST_MERGE_PRECONDITION，依DECISIONS_1427原文「After the CLEAN merge: re-register recovery_continuation (M4) with the new head, then do the read-only preflight.」。因此重新登記在CLEAN merge後、Production執行前，由本run以新canonical merge SHA、真實fingerprint/diff與普通atomic Git publication完成；在source review尚未CLEAN前不違反順序提前登記。請Opus以此有來源順序判定source CLEAN；任何正式執行前均需登記及preflight證據，不預報營運PASS。
+fence43身分修正：PROMPT明訂new transaction，不沿用已FAILED_CLOSED舊PC10_G8L169_WEBCD9E_FORWARD_20261014或已RELEASED lease4ae56880。新lease只由v2-seal發給同owner及fence43，dispatch前驗真實tuple。35788或其他guard若BUSY即STOP／BLOCKED.txt，不能從review的「有條件安全」推導PASS。
+下一步=本條先push/Linear核讀，最小修正／回歸／正常push／exact新head完整CI／新Opus通知。正式部署、TEST_PLAYER、正式Browser=NOT_RUN；玩家latency=NOT_MEASURED。本任務分支1，全專案進行中分支數未確認。待人類決策=無。
+
 ## 2026-10-14T15:06:55+08:00 | G8L-191 | Native191 DEPLOY BLOCKED
 
 Refs G8L-191；關聯 G8L-193、G8L-207、G8L-197、G8L-211。
