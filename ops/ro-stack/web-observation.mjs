@@ -759,6 +759,7 @@ const FARM_BLOCKER_LINES = Object.freeze({
   'STORAGE_FULL:STORAGE_FULL': '倉庫已滿，暫停存倉，請整理倉庫',
   'GOAL_BLOCKED:STORAGE_FULL': '倉庫已滿，掛機已停止，請整理倉庫',
   'GOAL_BLOCKED:SUPPLY_RETRY_EXHAUSTED': '補給重試已用盡，掛機已停止，請檢查補給設定',
+  'GOAL_BLOCKED:STORAGE_ITEM_REJECTED': '有物品無法存入倉庫，掛機已停止，請檢查背包物品',
 });
 
 // Latest Native farm blocker for the in-game hint. STORAGE_FULL keeps farming,

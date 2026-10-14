@@ -17,6 +17,11 @@ const NOTICES = Object.freeze({
     title: '補給失敗',
     body: '補給重試已用盡，掛機已停止。請檢查補給設定後再重新開始掛機。',
   }),
+  'GOAL_BLOCKED:STORAGE_ITEM_REJECTED': Object.freeze({
+    tone: 'stop',
+    title: '物品無法存倉',
+    body: '有物品無法存入倉庫，掛機已停止。請檢查背包物品後再重新開始掛機。',
+  }),
 });
 
 export function farmNoticeFor(blocker) {

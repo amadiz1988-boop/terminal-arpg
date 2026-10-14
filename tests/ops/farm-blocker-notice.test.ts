@@ -17,6 +17,7 @@ const cases = [
   ['STORAGE_FULL', 'STORAGE_FULL', '倉庫已滿，暫停存倉，請整理倉庫'],
   ['GOAL_BLOCKED', 'STORAGE_FULL', '倉庫已滿，掛機已停止，請整理倉庫'],
   ['GOAL_BLOCKED', 'SUPPLY_RETRY_EXHAUSTED', '補給重試已用盡，掛機已停止，請檢查補給設定'],
+  ['GOAL_BLOCKED', 'STORAGE_ITEM_REJECTED', '有物品無法存入倉庫，掛機已停止，請檢查背包物品'],
 ] as const;
 
 function fakeRoot() {
@@ -77,6 +78,12 @@ describe('G8L-193 farm notice UI state', () => {
     expect(root.hidden).toBe(false);
     expect(root.dataset.tone).toBe('light');
     expect(root.body.textContent).toBe('倉庫已滿，暫停存倉，角色繼續掛機。');
+  });
+
+  it('maps STORAGE_ITEM_REJECTED to its own text, not the retry-exhausted text', () => {
+    const n = farmNoticeFor({ eventType: 'GOAL_BLOCKED', reason: 'STORAGE_ITEM_REJECTED' });
+    expect(n?.title).toBe('物品無法存倉');
+    expect(n?.body).not.toContain('補給重試已用盡');
   });
 
   it('maps SUPPLY_RETRY_EXHAUSTED to its own text', () => {
