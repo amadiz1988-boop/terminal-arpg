@@ -1,3 +1,12 @@
+## 2026-10-14T17:10:00+08:00 | G8L-184 | Web PR #70 release 路徑審查 START
+
+時間：2026-10-14T17:10:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。
+範圍：Web PR #70 head c7580ee239e02013556b907a055b25ef752f9982，對照 main 4a5a41aa；release 路徑唯讀審查，於新 detached worktree .codex\tmp\r70。
+核對 #71 審查（CONTROL_LOG 371f06d4、PR #71 留言 6164044425）：2 HIGH（4 個 script 指向缺少的 ops/ro-stack/tests/player-tooling/ 之 vitest.config.mjs、test-tooling.mjs）、2 MEDIUM（與 test/G8L-184-test-tooling-v1 的 package.json 衝突、額外 RELEASE_CONTENT 重新認證）、1 LOW（CI 未跑這些測試）是否已解；並以 GitHub connector 讀遠端 Actions run 38537053774 失敗原因，不用本機憑證。
+唯讀工具、Read/Grep 拒讀正式機目錄；不讀正式機目錄、不做全檔案系統 find；不 merge、不 push main、不 force push。
+
+Refs G8L-184
+
 ## 2026-10-14T17:04:00+08:00 | G8L-207 / G8L-211 | Native V2 根本修正 START
 
 model=gpt-6.1-sol effort=ultra
