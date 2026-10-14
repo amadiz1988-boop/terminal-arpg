@@ -14,8 +14,14 @@ export function farmMapSupplyPreflight(snapshot, { accountId, charId, revision,
       !validInteger(snapshot.weight) || !validInteger(snapshot.maxWeight, 1) ||
       typeof snapshot.supplyRequired !== 'boolean')
     return { allowed: false, reason: 'SUPPLY_PREFLIGHT_UNAVAILABLE' };
-  if (snapshot.weight > snapshot.maxWeight)
+  if (snapshot.weight > snapshot.maxWeight) {
+    // G8L-191 Native exports this decision before parsing the supply policy.
+    // Older Native can report low items, but cannot safely prepare overweight
+    // storage. Require its exact authoritative decision as the capability gate.
+    if (snapshot.supplyRequired !== true || snapshot.supplyReason !== 'SUPPLY_REQUIRED')
+      return { allowed: false, reason: 'NATIVE_FARM_SWITCH_CAPABILITY_UNAVAILABLE' };
     return { allowed: false, reason: 'SUPPLY_REQUIRED', supplyReason: 'INVENTORY_WEIGHT' };
+  }
   if (snapshot.supplyRequired)
     return { allowed: false, reason: 'SUPPLY_REQUIRED',
       supplyReason: snapshot.supplyReason || 'SUPPLY_REQUIRED' };
@@ -26,13 +32,25 @@ export function farmSwitchReachedTarget({ currentMap, targetMap, mode }) {
   return currentMap === targetMap && mode === 'AUTO_FARM';
 }
 
+// Retry revisions come only from the player's character config. Native CAS
+// revisions also advance during system commands and must never reset this cap.
+export function farmSwitchRetryState(intent, revision) {
+  if (!intent || !Number.isSafeInteger(revision) || revision < 0) return null;
+  if (intent.attemptRevisionSource !== 'player-config')
+    return { ...intent, attemptRevision: revision, attemptRevisionSource: 'player-config' };
+  if (!Number.isSafeInteger(intent.attemptRevision) || intent.attemptRevision < 0 ||
+      revision < intent.attemptRevision) return null;
+  if (revision > intent.attemptRevision)
+    return { ...intent, attemptRevision: revision, attempts: 0, retryAfter: 0,
+      blockedReason: null };
+  return intent;
+}
+
 export function mayRetryFarmSwitch(intent, revision, now = Date.now()) {
-  if (!Number.isSafeInteger(revision) || revision < 0) return false;
-  if (intent && Number.isSafeInteger(intent.attemptRevision) &&
-      intent.attemptRevision >= 0 && intent.attemptRevision !== revision) return true;
-  if (!intent || !Number.isSafeInteger(intent.attempts) || intent.attempts >= 3)
+  const retry = farmSwitchRetryState(intent, revision);
+  if (!retry || !Number.isSafeInteger(retry.attempts) || retry.attempts < 0 || retry.attempts >= 3)
     return false;
-  if (intent?.retryAfter > now) return false;
+  if (retry.retryAfter > now) return false;
   return true;
 }
 

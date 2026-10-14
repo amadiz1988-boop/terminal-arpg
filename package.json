@@ -11,6 +11,7 @@
     "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/dashboard-service.ps1 start",
     "pretest": "node scripts/check-structure-budget.mjs",
     "test": "vitest run",
+    "test:local-ci": "node scripts/test-local-ci.mjs",
     "test:structure-budget": "node scripts/test-check-structure-budget.mjs",
     "qa:ui": "node scripts/legacy-web-disabled.mjs qa:ui",
     "test:release": "node scripts/legacy-web-disabled.mjs test:release",

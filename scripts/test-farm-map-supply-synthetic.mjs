@@ -42,12 +42,13 @@ assert.equal(farmSwitchReachedTarget({ currentMap: 'pay_fild04',
   targetMap: 'mjolnir_07', mode: 'AUTO_FARM' }), false);
 assert.equal(farmSwitchReachedTarget({ currentMap: 'mjolnir_07',
   targetMap: 'mjolnir_07', mode: 'AUTO_FARM' }), true);
-const blocked = { attemptRevision: 30, attempts: 2, retryAfter: 2000 };
+const blocked = { attemptRevision: 30, attemptRevisionSource: 'player-config', attempts: 2, retryAfter: 2000 };
 assert.equal(mayRetryFarmSwitch(blocked, 30, 1000), false);
 assert.equal(mayRetryFarmSwitch(blocked, 30, 2000), true);
 assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 30, 3000), false);
-assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 1000), false);
-assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 3000), false);
+assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 1000), true);
+assert.equal(mayRetryFarmSwitch({ ...blocked, attempts: 3 }, 31, 3000), true);
+assert.equal(mayRetryFarmSwitch(blocked, 29, 3000), false);
 const paidIntent = { kind: 'world-map-farm', targetMap: 'mjolnir_07',
   paidResumeAttempted: false };
 const paidReceipt = { stage: 'BLOCKED', stageBeforeBlock: 'ARRIVED_PAID',

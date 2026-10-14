@@ -71,7 +71,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 | F1 | src/map/persistent_agent.cpp:10468；src/map/persistent_agent.cpp:10726；ops/ro-stack/persistent-agent/web-canary.mjs:220 | FIX_MINIMAL | 終止意圖鎖住新目標及 Stop。新 command/revision 取代終止父意圖，Rainbow 先取得 Stop 最終狀態與 revision 再重讀。 |
 | F2 | src/map/persistent_agent.cpp:10561 | FIX_MINIMAL | 切圖漏存倉。與一般補給相同計算 needStorage/needSell，驗證 Kafra 腳本、menu、路線，先存再賣買。 |
 | F3 | src/map/persistent_agent.cpp::m1_switch_sell_and_buy | FIX_MINIMAL | 最新附錄已授權部分購藥與零購入返場，G8L-194 接續；免費傳送候選依10:45完整移除。 |
-| F4 | ops/ro-stack/dashboard.mjs:3329；ops/ro-stack/dashboard.mjs:3250 | FIX_MINIMAL | SUPPLY_REQUIRED 重送及 deferred 排隊後重試歸零。本PR保存五分鐘 backoff、最多三次切圖持久化恢復，新revision可重試；deferred六次持久化上限及對應測試由G8L-193獨立分支交付。 |
+| F4 | ops/ro-stack/dashboard.mjs::reconcilePersistedRelocations/reconcileRelocations | FIX_MINIMAL | 同一玩家設定 revision 保存五分鐘 backoff 與三次上限；玩家儲存新設定時歸零次數、清除等待並立即評估一次。Native CAS revision 不重置額度；deferred 六次持久化上限由 G8L-193 交付。 |
 | F5 | src/map/persistent_agent.cpp:10228；src/map/persistent_agent.cpp:11984 | NO_FIX | 內部補給三次耗盡停止自動重試屬現行安全界線。Stop 已可取消，F1 允許新明示選圖；自動加次數、倉庫滿仍重試改列 PROPOSAL。 |
 | F6 | src/map/persistent_agent.cpp:14038 | NO_FIX | 離開掛機圖後記憶體停 farm；AUTO_FARM 仍可 Stop。read model 與自動回圖另案核對，預設自動回圖會代替玩家新移動意圖，本批保留原停止行為。 |
 | F7 | src/map/persistent_agent.cpp:13804 | RETURN_TO_USER | HP=1 與負重阻止自然回復。治療／復活／閒置自動買藥屬玩法，列 PROPOSAL；本輪未授權修改 HP 或自然回復。 |
@@ -97,6 +97,18 @@ Browser 最後嘗試隱藏 IAB 得 Browser is not available: iab，Chrome visibl
 
 ## 12:23 分拆與 FIX2 邊界
 
-Refs G8L-191。保留新Native revision可恢復已耗盡切圖重試、只有BLOCKED stage可自動停止舊切圖、超重SUPPLY_REQUIRED與既有費用及冷卻。G8L-193文件、Native離線runner、deferred持久化及其測試移至本機fix/G8L-193-afk-loop，未推送。歷史測試數僅對原先SHA有效；本輪最終SHA完整CI由CONTROL_LOG及PR評論記錄。真實Browser、Production與延遲量測未執行。
+Refs G8L-191。重試額度依玩家設定 revision 裁定，只有 BLOCKED stage 可自動停止舊切圖；超重 SUPPLY_REQUIRED 保留 Native 能力閘門、既有費用與冷卻。G8L-193 文件、Native 離線 runner、deferred 持久化及其測試移至本機 fix/G8L-193-afk-loop，未推送。歷史測試數僅對原先 SHA 有效；本輪最終 SHA 完整 CI 由 CONTROL_LOG 及 PR 評論記錄。真實 Browser、Production 與延遲量測未執行。
 
 完整本機CI於d59325f8首跑534項，531 PASS、2 FAIL、1 SKIP。FIRST_BROKEN_TRANSITION為兩個KRM測試把目前checkout的pin..HEAD固定斷言為TOOLING_ONLY，實際gameplay變更被正確拒絕。FIX_MINIMAL：HP60正例透過既有seam讀取自身隔離Git fixture，要求真正TOOLING_ONLY並比對pin；原checkout正例改為隔離Git的五個實際gameplay path拒絕測試。發布工具、allowlist與預設rehearsal拒絕條件維持原值。最終head全套結果另記CONTROL_LOG與PR64。
+
+## PR #64 Opus findings 本輪最小修正
+
+HIGH、CI、M2、H2 皆依 PROMPT.md 裁示 FIX_MINIMAL。重試的 `attemptRevision` 使用角色 canonical config revision，並保存 `attemptRevisionSource=player-config`；舊 Native marker 首次讀取只遷移來源，保存既有次數與等待。背景 recovery 以 `persistMigration=false` 讀取設定，沿用玩家保存路徑 `savePlayerConfig`／`saveCanonicalConfig`，不產生設定 revision。Native authority revision 繼續供 CAS、freshness 與 command receipt 使用。
+
+玩家設定 revision 增加時，先持久化 attempts=0、retryAfter=0 與新 revision，再立即評估一次。相同 revision 保留三次上限與五分鐘等待；過期 revision 拒絕。離線測試實際使用 config-storage 的讀寫，證明系統 Native revision 增加及重複 recovery 都不產生玩家 revision，玩家保存設定才重置；另測保存後立即呼叫一次 recovery。
+
+M2 能力閘門：超過 maxWeight 時，必須由新 Native 的同身份、同 Native revision、同地圖且新鮮的 live status 回報 `supply_required=true` 與 `supply_reason=SUPPLY_REQUIRED`。這是 G8L-191 Native 在 policy parse 前輸出的超重判定。舊 Native 的無理由／SUPPLY_ITEM_LOW 讀回回傳 `NATIVE_FARM_SWITCH_CAPABILITY_UNAVAILABLE`，Web 不排入 prepare、stop 或 teleport；資料過期與 schema 缺失維持 unavailable。正常重量的既有補給契約保留。
+
+LOCAL_CI_PASS 固定使用 `npm run test:local-ci -- --baseline <main-offline-summary.json> --output <nonproduction-run-folder>`。每次包含完整 16 程式 canonical offline suite、synthetic、KRM、structure、Vitest、變更檔 lint、preflight、active entrypoint、scenario dry-run、語法及 diff check；必須與 exact origin/main 的完整 suite 比對失敗數及名稱。五項已知 main failure 只作基線相等驗收，完整 offline suite 本身仍為 FAIL／exit 1，不宣稱全綠。其餘檢查須成功；沒有完整 suite 或多出 synthetic failure 不得標示 LOCAL_CI_PASS。
+
+H2：Native G8L-191 只在本機，不推送、不開 PR、不占開啟 PR 名額；Native PR 只在 gacha fence43 finalize 後開啟。Native 先部署，再部署 Web #64。本輪只交來源與離線 CI，發布、合併、Production、Browser、兩輪補給及所有玩家延遲量測均 NOT_RUN／NOT_MEASURED。Native compatibility 檢查與最終 SHA 保存於指定 run 的 NATIVE_PUSH_READY.md、RESULT.md，CONTROL_LOG 保存當下紀錄。

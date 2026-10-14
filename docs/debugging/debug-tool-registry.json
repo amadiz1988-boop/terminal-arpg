@@ -22,7 +22,7 @@
       "path": "tests/stuck-farm-recovery.test.ts",
       "layers": ["API", "COMMAND_DISPATCH", "PA_STATE"],
       "covers": ["BLOCKED idle Stop gate", "Actual Rainbow intent command and revision reconciliation", "Canonical fare, level and cooldown projection", "Bounded supply rejection retry",
-        "Revision-bound retry and BLOCKED-stage reconciliation", "Authoritative overweight preflight", "Offline CI rehearsal uses its real isolated Git fixture and rejects gameplay as tooling continuation"],
+        "Player config revision resets retry cap and wait; Native system revisions cannot reset them", "Old Native overweight capability safely blocked", "BLOCKED-stage reconciliation", "Authoritative overweight preflight", "Offline CI rehearsal uses its real isolated Git fixture and rejects gameplay as tooling continuation"],
       "command": "npm exec -- vitest run tests/stuck-farm-recovery.test.ts && node --test ops/ro-stack/tests/test-krm-rehearsal.mjs ops/ro-stack/tests/test-krm-tooling-continuation.mjs",
       "test": "npm exec -- vitest run tests/stuck-farm-recovery.test.ts && node --test ops/ro-stack/tests/test-krm-rehearsal.mjs ops/ro-stack/tests/test-krm-tooling-continuation.mjs",
       "limits": "Source functions with isolated transport and SQL doubles. No test account, Native runtime, real supply cycles, Production latency or live Browser authority proof. Native companion test-stuck-farm-switch.py compiles actual command functions separately."

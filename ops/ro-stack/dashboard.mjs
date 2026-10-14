@@ -163,7 +163,7 @@ import {
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
 import { worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
-  mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
+  farmSwitchRetryState, mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
 import {
@@ -2877,9 +2877,21 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   { parentFarmMap = null, blockedReason = null, retryAfter = 0,
     attemptRevision = null, attempts = 0,
     paidResumeAttempted = false, activation = null } = {}) {
+  const prior = await readPersistedRelocation(account.accountId);
+  const sameIntent = prior?.targetMap === targetMap &&
+    prior.characterId === Number(account.characterId);
   if (!activation && kind === 'world-map-farm') {
-    const prior = await readPersistedRelocation(account.accountId);
-    if (prior?.targetMap === targetMap) activation = prior.activation ?? null;
+    if (sameIntent) activation = prior.activation ?? null;
+  }
+  if (attemptRevision === null) {
+    if (sameIntent && prior.attemptRevisionSource === 'player-config')
+      attemptRevision = prior.attemptRevision;
+    else {
+      const { config } = await loadCanonicalConfig({ instancesRoot,
+        accountId: Number(account.accountId), characterId: Number(account.characterId),
+        persistMigration: false });
+      attemptRevision = config.revision;
+    }
   }
   farmOperations.assertCurrent();
   await writeJsonAtomic(persistedRelocationPath(account.accountId), {
@@ -2890,6 +2902,7 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     blockedReason,
     retryAfter,
     attemptRevision,
+    attemptRevisionSource: 'player-config',
     attempts,
     paidResumeAttempted,
     activation,
@@ -3003,6 +3016,7 @@ async function readPersistedRelocation(accountId) {
         retryAfter: Number(value.retryAfter) || 0,
         attemptRevision: Number.isSafeInteger(value.attemptRevision)
           ? value.attemptRevision : null,
+        attemptRevisionSource: value.attemptRevisionSource ?? null,
         attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
         paidResumeAttempted: value.paidResumeAttempted === true,
         activation: value.activation ?? null }
@@ -3036,7 +3050,6 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
     parentFarmMap: intent.parentFarmMap,
     blockedReason: 'SUPPLY_PAID_ARRIVAL_RESUME_PENDING',
     retryAfter: Date.now() + 300_000,
-    attemptRevision: Number(ownership.revision),
     attempts: intent.attempts,
     paidResumeAttempted: true,
   });
@@ -3083,7 +3096,7 @@ async function reconcilePersistedRelocations(selectedRow = null) {
         pendingRelocations.has(charId) ||
         persistedRelocationRecoveryRunning.has(charId))
       continue;
-    const intent = await readPersistedRelocation(accountId);
+    let intent = await readPersistedRelocation(accountId);
     if (!intent || intent.cancelled || (intent.characterId && intent.characterId !== charId)) continue;
     persistedRelocationRecoveryRunning.add(charId);
     try {
@@ -3096,6 +3109,14 @@ async function reconcilePersistedRelocations(selectedRow = null) {
       const live = controller.liveStatus ?? null;
       const currentMap = live?.fresh && live.map ? String(live.map) : null;
       if (!currentMap) continue;
+      const { config } = await loadCanonicalConfig({ instancesRoot, accountId,
+        characterId: charId, persistMigration: false });
+      const retry = farmSwitchRetryState(intent, config.revision);
+      if (!retry) continue;
+      if (retry !== intent) {
+        await writePersistedRelocation(account, intent.targetMap, intent.kind, retry);
+        intent = retry;
+      }
       if (nativeSupplyPolicyCommandEnabled && intent.kind === 'world-map-farm') {
         const ownership = await getOwnershipStatus(account, charId).catch(() => null);
         if (!ownership) continue;
@@ -3113,10 +3134,10 @@ async function reconcilePersistedRelocations(selectedRow = null) {
           continue; // Native owns this paid arrival; never repeat transactions.
         }
         if (intent.paidResumeAttempted ||
-            !mayRetryFarmSwitch(intent, Number(controller.revision)))
+            !mayRetryFarmSwitch(intent, config.revision))
           continue;
       }
-      if (intent.blockedReason && !mayRetryFarmSwitch(intent, Number(controller.revision))) continue;
+      if (!mayRetryFarmSwitch(intent, config.revision)) continue;
       if (controller.agentMode === 'AUTO_FARM' &&
           intent.kind !== 'world-map-farm' && intent.kind !== 'world-map-town')
         continue;
@@ -3180,13 +3201,11 @@ async function reconcilePersistedRelocations(selectedRow = null) {
       if (error.message === 'farm_intent_cancelled') continue;
       console.warn(`WEB_RELOCATION_RECOVERY_BLOCKED char=${charId} reason=${error?.message ?? error}`);
       if (intent.kind === 'world-map-farm') {
-        const state = await readAgentStateRow(charId).catch(() => null);
         await writePersistedRelocation({ accountId, characterId: charId }, intent.targetMap,
           'world-map-farm', { parentFarmMap: intent.parentFarmMap,
             blockedReason: String(error?.message ?? 'SUPPLY_SERVICE_UNAVAILABLE'),
             retryAfter: Date.now() + 300_000,
-            attemptRevision: Number(state?.revision ?? -1),
-            attempts: intent.attempts + 1 });
+            attempts: Math.min(3, intent.attempts + 1) });
       }
     } finally {
       persistedRelocationRecoveryRunning.delete(charId);
@@ -3326,12 +3345,12 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
 }
 
 async function reconcileRelocations(selectedCharId = null) {
-  const recordSupplyFailure = async (pending, account, revision) => {
+  const recordSupplyFailure = async (pending, account) => {
     const prior = await readPersistedRelocation(account.accountId);
     await writePersistedRelocation(account, pending.targetMap,
       pending.kind === 'town' ? 'world-map-town' : 'world-map-farm', {
         parentFarmMap: pending.parentFarmMap, blockedReason: 'SUPPLY_REQUIRED',
-        retryAfter: Date.now() + 300_000, attemptRevision: revision,
+        retryAfter: Date.now() + 300_000,
         attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
       });
   };
@@ -3348,17 +3367,13 @@ async function reconcileRelocations(selectedCharId = null) {
         if (pending.stage === 'WAIT_PREPARED_FARM' ||
             pending.stage === 'WAIT_PAID_FARM_RESUME') {
           const account = relocationAccount(pending);
-          const [state, prior] = await Promise.all([
-            readAgentStateRow(charId).catch(() => null),
-            readPersistedRelocation(account.accountId).catch(() => null),
-          ]);
+          const prior = await readPersistedRelocation(account.accountId).catch(() => null);
           await writePersistedRelocation(account, pending.targetMap,
             'world-map-farm', { parentFarmMap: pending.parentFarmMap,
               blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
                 ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
                 : 'SUPPLY_SERVICE_TIMEOUT',
               retryAfter: Date.now() + 300_000,
-              attemptRevision: Number(state?.revision ?? pending.commandRevision),
               attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
               paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
                 prior?.paidResumeAttempted === true })
@@ -3410,8 +3425,7 @@ async function reconcileRelocations(selectedCharId = null) {
             parentFarmMap: pending.parentFarmMap,
             blockedReason: prepared.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE',
             retryAfter: Date.now() + 300_000,
-            attemptRevision: revision,
-            attempts: (previous?.attempts ?? 0) + 1,
+            attempts: Math.min(3, (previous?.attempts ?? 0) + 1),
             paidResumeAttempted: previous?.paidResumeAttempted === true,
           });
           continue;
@@ -3430,7 +3444,7 @@ async function reconcileRelocations(selectedCharId = null) {
               blockedReason: resumed.reasonCode ||
                 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED',
               retryAfter: Date.now() + 300_000,
-              attemptRevision: revision, attempts: 3,
+              attempts: 3,
               paidResumeAttempted: true });
           continue;
         }
@@ -3633,17 +3647,13 @@ async function reconcileRelocations(selectedCharId = null) {
         if (pending.stage === 'WAIT_PREPARED_FARM' ||
             pending.stage === 'WAIT_PAID_FARM_RESUME') {
           const account = relocationAccount(pending);
-          const [state, prior] = await Promise.all([
-            readAgentStateRow(charId).catch(() => null),
-            readPersistedRelocation(account.accountId).catch(() => null),
-          ]);
+          const prior = await readPersistedRelocation(account.accountId).catch(() => null);
           await writePersistedRelocation(account, pending.targetMap,
             'world-map-farm', { parentFarmMap: pending.parentFarmMap,
               blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
                 ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
                 : 'SUPPLY_SERVICE_UNAVAILABLE',
               retryAfter: Date.now() + 300_000,
-              attemptRevision: Number(state?.revision ?? pending.commandRevision),
               attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
               paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
                 prior?.paidResumeAttempted === true })
@@ -3688,7 +3698,10 @@ async function queueArrivedFarmActivation(account, pending, revision) {
   activation.expectedRevision ??= revision;
   // Persist the exact ID/revision/rules before submission. An uncertain SQL
   // response or Dashboard restart retries the same command, never a new start.
-  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', { activation });
+  const prior = await readPersistedRelocation(account.accountId);
+  await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', {
+    ...(prior?.targetMap === pending.targetMap &&
+      prior.characterId === Number(account.characterId) ? prior : {}), activation });
   return queueOwnershipCommand(account, Number(account.characterId), {
     action: 'start_farm', expectedRevision: activation.expectedRevision,
     commandId: activation.commandId,
@@ -9709,6 +9722,10 @@ async function savePlayerConfig(account, body) {
   });
   const execution = await configureSavedNativeSupplyPolicy(account,
     await nativeSupplyConfigExecution(account, result.config));
+  // Saving player settings is the only retry revision change. Re-evaluate the
+  // durable intent immediately; recovery reads config without saving it.
+  await reconcilePersistedRelocations(`${Number(account.characterId)}\t${Number(account.accountId)}`)
+    .catch((error) => console.warn(`WEB_RELOCATION_SETTINGS_RETRY_BLOCKED: ${error?.message ?? error}`));
   return {
     config: result.config,
     migration: result.migration,
