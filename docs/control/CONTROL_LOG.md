@@ -1,3 +1,15 @@
+## 2026-10-15 07:51:09 UTC+8 | G8L-197 | g197-hub-run 回世界樹修正 START
+
+model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1；授權來源為專案管家 07:37 核准及本次使用者指示。
+工作目錄 C:/Users/Administrator/.codex/worktrees/g197-hub-run，產品 repo、governance、ci-output、npm-cache、tmp 均使用 E:/codex-task-data/g197-hub-run 對應目錄。
+分支 fix/G8L-197-hub-destination 從 origin/main 833428cce68c0da6446af8edc9fc68b3d8cb9ee4 建立，產品尚未提交與推送；目前 Web open PR 2 條，未開啟或操作 PR #104。全專案 active branch 數未確認。
+範圍：將 g8l_hub 固定目的地加入 townRows，落點 19,16，補 POST /api/world-map-teleport 接受世界樹的回歸；依 main 執行本機 CI，再作獨立 exact-head review，僅 CLEAN 才依指定流程合併。產品預估 2 至 3 檔、約 100 行。
+正式環境只讀指定檔案，以當前正式版本製作按鈕、script 與目的地的最小增量，必要時補入缺少的模組並逐項驗證 import；輸出 E:/codex-task-data/g197-hub-deploy 的清單、理由、修改前後 SHA256、語法與 mock 證據。
+不部署、不重啟、不停止程序、不寫 DB、不讀 server conf 或取得 DB 憑證、不改交易／lease／Production 控制檔、不 force push／main 直推／變更保護或繞過審查、不啟用付費工具。只有本 run 自啟程序由本 run 管理，視窗隱藏。
+驗收終點：PR 合併與 staging 完成，RESULT.md 記 READY_PENDING_DB_CREDENTIALS；18 表備份使用已合併 #106 工具，但 db-backup.json 尚待使用者建立，本 run 到此停止。Browser、正式 Player、API latency 與 Production 驗收均未執行。
+本筆日誌自身 commit／push 與 Linear 同步尚未執行；成功核讀後才推產品分支。下一步：重現拒絕、最小修正與本機 CI。待產品決策：無。
+
+
 ## 2026-10-15 07:49:19 UTC+8 | G8L-231 | g97-s4u-run MERGE RESULT Web PR #108 MERGED
 
 model=gpt-6.1-sol effort=ultra；fresh-context独立review同model／effort、read-only／ephemeral、CLI exit0，VERDICT=CLEAN，finding0。
