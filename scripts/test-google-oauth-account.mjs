@@ -108,9 +108,9 @@ test('character autonomy needs both Google and Discord linked', () => {
   assert.equal(characterAutonomyEligibility({}).eligible, false);
   assert.equal(characterAutonomyEligibility({}).implemented, false);
 });
-test('dashboard closes password self-registration and wires both providers', () => {
+test('dashboard gates password self-registration and wires both providers', () => {
   const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
-  assert.match(source, /if \(!developerRegistration\)\n\s+throw new Error\('帳號密碼註冊已關閉/);
+  assert.match(source, /passwordAccountRejection\(\{\n\s+enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,/);
   assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;/);
   assert.match(source, /!request\.headers\['cf-ray'\] && !request\.headers\['cf-connecting-ip'\]/);
   assert.match(source, /if \(await googleRouteHandler\(url, request, response\)\) return;/);

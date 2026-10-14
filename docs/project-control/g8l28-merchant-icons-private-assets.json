@@ -1,0 +1,4901 @@
+{
+  "schema": "private-release-asset-manifest-v1",
+  "contract": {
+    "id": "G8L28_MERCHANT_ITEM_ICONS",
+    "version": 1,
+    "runtimeRoot": "ro/client/items",
+    "indexBinding": "docs/ro-asset-index/items.json, equipment.json icon.webPath/webSha256 for 236 item IDs",
+    "converterSha256": "c529ffd5d7cf53f686e06845141a518e3e4ddfac2f9e3e96f1002f73943748e6",
+    "readerSha256": "4068a2ffebf2bc66ef7c9cbc455df3c137f55df27f9696c3379fa5fe5fb4e0fd",
+    "resize": false,
+    "rgbaPixelMismatches": 0
+  },
+  "sourcePackage": {
+    "package_id": "g90-merchant-icons-231-20261008",
+    "status": "PREPARED_ONLY_NOT_ADMITTED",
+    "location": "C:/Users/Administrator/.codex/visualizations/2026/09/30/01a0f1c5-68bd-7773-ac73-f5ac8eb6e936/g90-icon-preparation-20261008/private-delta-package",
+    "manifest_sha256": "8cbe26d100c452bb6ffbc4884a33679bccb5af59ae13d0ddbe51e32859c21df1",
+    "provenance_sha256": "085e067582b49cba9ab9843dc66e50fac219285f0927e97ffc5f6dbeebad6a37",
+    "asset_package_sha256": "676671c765834c9b0fd5d6d4af052c0778f37d864e49f76e2850c21e8687f90e",
+    "metadata_commit": "83e6ec219896a1f7f3ded5880902996539835bb8",
+    "enable_patch_commit": "030a639a6a74d66c8370f56a615a60561d8e8b46",
+    "base": {
+      "assetSha": "1c69bd18783f377eba0f5d215179d08c823cf96c",
+      "manifestPath": "krm/v1/manifest/manifest.json",
+      "manifestSha256": "94f786d9564fe218ee14b3683dbedad2551d799c00b533d089e096caa7c09272",
+      "assetCount": 6791
+    }
+  },
+  "expectedCount": 231,
+  "count": 231,
+  "itemIdCount": 236,
+  "totalBytes": 106958,
+  "alreadyIndexedBeforeG8L28": {
+    "itemIds": [
+      502,
+      503,
+      657
+    ],
+    "record": "docs/project-control/hunt-potion-icon-source-20261012.json"
+  },
+  "assets": [
+    {
+      "path": "ro/client/items/ALTAIR_ARES.png",
+      "bytes": 444,
+      "sha256": "6fcef1834aa0e0806ff2a5a3ccf53c935d70a01ca8389b83940eee8ab3525364",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13122
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\알테어_아레스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7398d8c423335aa77108f5426b01c258adbe7ad5e4a9ab00c9087a4b75834dad",
+        "client_table_key": 13122,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Accelerator.png",
+      "bytes": 622,
+      "sha256": "4962dce0878b54e907b465e471109dd5e78ba811fdad9cabadb26549068c452e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2800
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\가속장치.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "79d2ea456bef30382fc730e3ebf5b093bea7cf6a33fcba49bf36006518aac607",
+        "client_table_key": 2800,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Amber.png",
+      "bytes": 556,
+      "sha256": "335640a8600347be393361953c29723078de4ce0941a351fdb2c6823ab9465a7",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000321
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\amber.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a0e9db9f6c01c09e55a0a62b2cbfda71844b737494466b6b1b111e77559222ea",
+        "client_table_key": 1000321,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Apple_Pudding.png",
+      "bytes": 468,
+      "sha256": "72a03cf79a44fcf0be4d85fe07277b4f5248189b69b09fe089fce7b0a4bc7b08",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6108
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\구약푸딩.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1cc856bc044fd94d5ec78d507f702bee2b499762ce5d66e64b71b3fd0d5b73fc",
+        "client_table_key": 6108,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Arbalest.png",
+      "bytes": 549,
+      "sha256": "f65c3c44985cf1b0b9e6b4ebf577865116dc463f807f0e67276236c465190026",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1713
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\알바레스트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bdba67acfc59f7cd55f657e86e474be7673b50aea2e7b72e29366f760b737bc4",
+        "client_table_key": 1713,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Arc_Wand.png",
+      "bytes": 420,
+      "sha256": "e196a99512367b99458a3a6309ae69cdd27684ddda004d1ca444c59241a60b3a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1610
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\아크완드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "453c811a4163a55847e02c770ffb4cb2d6ab5ec43583c7de56734bc82c796014",
+        "client_table_key": 1610,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Arm_Guard.png",
+      "bytes": 562,
+      "sha256": "78821d4c6aa8da01a38bbcc5d257d6b6485056428b6fbe68525dadcefd8d9bfa",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2117
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\팔목토시.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ada2285e5bd2d677329eb2818979214d8773a498cdae7568f2087009ca0f4328",
+        "client_table_key": 2117,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Asai_Fruit.png",
+      "bytes": 559,
+      "sha256": "4db06da20718836920063202e6bf0b68302bec443078a7ca25a63b75a66677e9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11516
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\아사이열매.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1e63c3cd9ad5a4b3a589f8f6a007d392619c3ea0d37a35846d927cf5b059b5df",
+        "client_table_key": 11516,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Backpack.png",
+      "bytes": 520,
+      "sha256": "9cd4385858ccc59931f7b790e389da3266b5effe44650a60d14bf46936a94352",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        10013
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\책가방.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6e45cfffdbb7bece5d6d2cab395da53ae2c65af8ea79eb04de398ba34ed8abcf",
+        "client_table_key": 10013,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Banana.png",
+      "bytes": 389,
+      "sha256": "58cd327950d22e8756cfbe879e54e6d2b6eee300d651242cc5297c223d99d6bc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        513
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\바나나.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "0a8cc754d3e8e795c595bb16f06a5638295301cc1bbabf7ff7ceea4b60a75666",
+        "client_table_key": 513,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Bandana.png",
+      "bytes": 390,
+      "sha256": "8f6d34a268023b4d1f6b91a9481b82f1787bb1fd5cf54d1e5c48396eeb8f1e68",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2211
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\두건.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9536eef31d9ab7d2ed7f9c6b2b6110cca4e6a2f90eb4ac6943982ac36746c842",
+        "client_table_key": 2211,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Barrier_Builder.png",
+      "bytes": 698,
+      "sha256": "8c4f599da9f70068f6bac848f72be505db8c0af10bf67e60dbbcedb9faed004a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2806
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\배리어생성기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b3f5cdeb6965ef6217aac08236c0a76ab0db10df7fd587660d47d9dde1f5c4a0",
+        "client_table_key": 2806,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Bastard_Sword.png",
+      "bytes": 414,
+      "sha256": "511266dae2882462cc28341932ad8e65ac7d0dccd4e187d844b5833277745552",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1154
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\바스타드소드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "63dc99e4077681ec6c1801f6c4953d8f8e9ec1b32e5020ab79daef49d1d98dbd",
+        "client_table_key": 1154,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Belt.png",
+      "bytes": 419,
+      "sha256": "a235594f929e31a08d8b547540dc191881ca8677993de0b3abc61f2900fd26e9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2627
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\벨트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "49d34aa50b913f53d32ae019dee9307d66ff4e591fbb2719afc451c5fa86ce1d",
+        "client_table_key": 2627,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Berserk_Potion.png",
+      "bytes": 486,
+      "sha256": "ef03e008b5232028f35e86d5f7f5ecee07793f6634ccf751c6ed4b063531ef9e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        657
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\버서크포션.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1c736b664efa9eeffd20adec2c79628f42f1f2b1ae0242f06a8c893bd7d59c5a",
+        "client_table_key": 657,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Big_Cell.png",
+      "bytes": 427,
+      "sha256": "37066fc72067a5ca128a6dd5ad6a2da2268a9a54e7f95dd719c4113e46e3a4a6",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6104
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\쥬빌레.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "184da8a944dae889d44efc2d5791b4e5e33f4f3dc759b7d61b9fe2e654ac656e",
+        "client_table_key": 6104,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Biretta.png",
+      "bytes": 376,
+      "sha256": "c84cdfef3e7a154aa09eda9719c29bace71ff4e76aa2efe64d68489861c44fa1",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2216
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\비레타.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9475b643b0fbd3d353d6b99d658f118f967b5200bbcd5da9ef0408c1e5e42bfc",
+        "client_table_key": 2216,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Black_Rose.png",
+      "bytes": 352,
+      "sha256": "a9953657bf0fdf7510a447881db19708bf247844c33ada2313c15a96afdcb28b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13155
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\더블샷건.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "fde72dda0a0a97b97808b63cc0300decd3268504d6215fb827b11b6cfdc82291",
+        "client_table_key": 13155,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Blue_Coif.png",
+      "bytes": 416,
+      "sha256": "03391c9b956dbae6c942e8158ddf791030e955513904dc09841558bc7bd0b971",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        5092
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수녀모자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "dfa4ce330404cfcefaaf5750bb57e056b036cad5911ed297b2e76822f94b7daa",
+        "client_table_key": 5092,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Blue_Gemstone.png",
+      "bytes": 361,
+      "sha256": "9f68282c012f3a3124e867b750bf5b806589821869ba422190f6ae851fa6ea04",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        717
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\블루젬스톤.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "3d092ecb12cec14d718fd8e96a2de3d8e825dcaafecb0a9658f2a68974aa6e5d",
+        "client_table_key": 717,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Blue_Jewel.png",
+      "bytes": 416,
+      "sha256": "84a060546d0af58f47e5f3bf73e4776774d18110a051226f7825fd898c23a985",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        726
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\파란색보석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "72a9c21f4d411ed51a4b531993a03a4a1206cd685de3deb7a4b6bdc771499057",
+        "client_table_key": 726,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Blue_Porcelain.png",
+      "bytes": 458,
+      "sha256": "8f0c16b470417c63777c5b3f22f5135c301db683683229c925f458dc6a2bdc10",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        735
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\푸른도자기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1176fa8fae6835145d874909eb02197af86897d55ac986a4198c3f26af71cce8",
+        "client_table_key": 735,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Branch.png",
+      "bytes": 407,
+      "sha256": "bfcf227dcfa634a14eab338c5f20ae5755eb3e5794a7e0dca606c6b466fb55f4",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13150
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\라이플.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f3482ac33f55fc5dae24aa1c5f13b9198d2c01d01efb5dac0add248c512e1ecc",
+        "client_table_key": 13150,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Bread.png",
+      "bytes": 373,
+      "sha256": "903c20fb31cc170794a49a446c07431ebf29435513436d2402df0feb5072d5b7",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        580
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빵.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bcddc062aece7d3004c6e33ac66a52c82f1efb57747aea5c260aa523e0b6e0c0",
+        "client_table_key": 580,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Buckler.png",
+      "bytes": 429,
+      "sha256": "252ff12ec335a36a294f4ff9cd2ec556dedf7d0bc41fb561b10cae871238a1c9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2103
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\버클러.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "62ca4d7b48622c8e4d1b9df115e554cf104328df2dc569c232fc4352b59ae10a",
+        "client_table_key": 2103,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Bun_.png",
+      "bytes": 422,
+      "sha256": "2b87cda3494dae96ce4b064928ec4d37d427b12ef72007d1049d223ac5e56e1f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6115
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\만두.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1116900b8739b8efb3a867d7befd83c3cda90dc2285c8af73b2fdf8916c4dc76",
+        "client_table_key": 6115,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Bunch_Of_Flowers.png",
+      "bytes": 466,
+      "sha256": "4d798e4e92eb852d8a426e77ba6207451b7e577fa9d70edf6e506489248448be",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        744
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\꽃다발.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7b487c88411d19b5b6c0bfd12124874e1b5120aa57ae93311966f0afb480f110",
+        "client_table_key": 744,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Buster.png",
+      "bytes": 500,
+      "sha256": "94fc20a3b6faefd5a490989f0ee7f9fe5d249382baa608d2fc8a6c0e56a8e0de",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1357
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\버스터.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2ca325a16ab2f23413c37aa6531fe9f7770abb071300674296cde5d46e7d3d8a",
+        "client_table_key": 1357,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/COLORSCOPE.png",
+      "bytes": 411,
+      "sha256": "61d1328ad8aeb53e041f1fe45a92432426b351744e93e229d020c6a0c153f10a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13189
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\컬러스코프.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "638e5871665d3be063af98b290ba640ab22b9e6507c17d5a6a55f8ab2ecfd0cf",
+        "client_table_key": 13189,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Camouflage_Generator.png",
+      "bytes": 764,
+      "sha256": "b84b75154c6a0648d758f804d7de6449d7556914ba2268adaf6bf89c7c853fb9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2808
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\광학미채발생기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9c356dc5e0c5d4dcd4f9ecaff16c09a27af395f727d2ed05a7a5edf6cbafd9b1",
+        "client_table_key": 2808,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Cap.png",
+      "bytes": 360,
+      "sha256": "b1e86b6b7fe081373a7a825c4339b5b001d8f57b2c878fff2104792a76dc9473",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2226
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\캡.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1db0ce31667ea5672c0ff238f7868e2e295e3e19017cb21ae1a89b5fa2adb815",
+        "client_table_key": 2226,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Charm_Earth.png",
+      "bytes": 555,
+      "sha256": "8cbf15edb517996988e573a780b24499c35268b753dfb14c94ebdd1619c689a6",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6515
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\땅의부적.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "99a9aa4e240cd69b3464fea6627f776636b170fb4b0bfd052d55673ac6aaaeb4",
+        "client_table_key": 6515,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Charm_Fire.png",
+      "bytes": 533,
+      "sha256": "8ac07034c52098313378e5937c5ec14b63b334981d6cfdf08df7d4b7ef34cf6d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6512
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\불의부적.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "195607334462bafa5874f5be4217321198ba7726a5a50e77bfb1cd98945f62c0",
+        "client_table_key": 6512,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Charm_Ice.png",
+      "bytes": 733,
+      "sha256": "e234de4844f32bc9e2c8a52b04896d2f9a5830f56fed07c2ad07b41976681dbe",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6513
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\얼음의부적.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d2d010ff329807aa7a1e3ae296cd32d08695eb3731f8b1b2e4fecbd0407d70ce",
+        "client_table_key": 6513,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Charm_Wind.png",
+      "bytes": 745,
+      "sha256": "95c26fb1bdb4a9e2c85782539b91f499f940de2a1c1cb683aa6c40c722415393",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6514
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\바람의부적.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "89690e8584695eaabda4d5298c2240574f21d88110bb69a7b386039158e169d4",
+        "client_table_key": 6514,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Cheap_Lubricant.png",
+      "bytes": 439,
+      "sha256": "556431f88c38bb4a2388808c8676399baf5c90f7a6af0c1395fcb38f2b0b6667",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        25232
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\값싼윤활유.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "995cf2823fe507f101f9f21be2266cae6415627f3f85ecfd6d8278f81f9c5238",
+        "client_table_key": 25232,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Cinquedea.png",
+      "bytes": 426,
+      "sha256": "a438f2851b64ffeb8c33de5b7fff713f48916aa65240d08c2fc715ceee9b6298",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1245
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\친퀘디아.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5c13bbc036ce90302b21a82a5ae2465ca45f19e30ea6203c6365ce362a0d2c2e",
+        "client_table_key": 1245,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Clam_Shell.png",
+      "bytes": 411,
+      "sha256": "4a3610c94b8117879df27650b8ccc00976bb018beed701eacfe6ae6938b560ae",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        965
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\조개껍질.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c41e164f4f9e62bea93846113191fa64e2c9019558d5e4fc420408da8206d0ca",
+        "client_table_key": 965,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Claw.png",
+      "bytes": 602,
+      "sha256": "e13bad0f72eb8aec68354df82b06588aa7a9d78ec523f02a6d1ac1c127d3b520",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1809
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\크로.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "53fddeec1e2cdbb8944f554a8af8e3f7a6a2d2c585e90e7c9c8c4a0db39d84da",
+        "client_table_key": 1809,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Coat.png",
+      "bytes": 502,
+      "sha256": "3b739a1385cde1e82a9ed52c6b65e859ca829d7ea820212e606961c2d607d21d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2309
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\롱코트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "261c613a738cf54f5d7a27216535851effcbf854d6debd068f6fae7758a7bc44",
+        "client_table_key": 2309,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Coconut.png",
+      "bytes": 541,
+      "sha256": "c220a0e4cb0e96b278ba0f3784a37f9e2eaf3aa877ad5523351fd22f11ba2642",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11515
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\코코넛.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c0f282778442eb96af3f95cd19ef8783d33e947fee18b17bd06421f807d48114",
+        "client_table_key": 11515,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Combination_Kit.png",
+      "bytes": 417,
+      "sha256": "e474c04da07d219d6827b380fb386bab636719ea75c6f3f24f05c9830e314559",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12849
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수리용키트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "95b94fe3bc818a601500dfc98e83b40c15e4891655a2c85a6abf49636cc65031",
+        "client_table_key": 12849,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Comodo_Tropic_Fruit.png",
+      "bytes": 554,
+      "sha256": "a394a7c9bca6058794dd75141793c651bd1d5adc27e459075f1ad875c2792cde",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6258
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\코모도열대과일.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bd95f8a8699877e46da0a13fb6480139f9944d10a3ed240f4b0ae539a737f313",
+        "client_table_key": 6258,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Cookbook01.png",
+      "bytes": 511,
+      "sha256": "d5369a980ff2a7c8e55b9d362dc45b1be814bc227422db9ce19d2231d4b78111",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7472,
+        7473,
+        7474,
+        7475,
+        7476
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\알콜제조책.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "85dc70d4973e7680e7123914490170224539e1624e623f015ec627c6e3a0de43",
+        "client_table_key": 7472,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Cooking_Oil.png",
+      "bytes": 421,
+      "sha256": "7b7a184acfb529090aec9d1458f45f7bcfc54159f23f9ecc3c946afa963f810b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7457
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\식용유.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "3f70b745b081239119686b56310118e0fde98889959955149c17be51d56591fc",
+        "client_table_key": 7457,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Coward.png",
+      "bytes": 415,
+      "sha256": "9260f809d5f059595352e5e9cf52dacb38bd334ac6235f636d1e29a337351669",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13003
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\코워드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a1f86cb73276231ad40130ba9a9d9fcf498302dd8fe4c9d9914c48a54ebfa4d1",
+        "client_table_key": 13003,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Crap_Shell.png",
+      "bytes": 451,
+      "sha256": "32c6b7080f15e306f5b100815e279414b0f4b586046a6e4b881456af49a692d5",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        964
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\게등껍질.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "0401263ba940a7c7e6d9472782fece1a46763bfb87c5dd995b17d1eced3f079b",
+        "client_table_key": 964,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Crimson_Bolt.png",
+      "bytes": 430,
+      "sha256": "ac8648b2aa37eb8756224bf0294344f49edf53bf7678a0bc302b18c98cff8edb",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13102
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\크림즌볼트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7c04a12ed301ba40273edd6113942b81213fb1fa2c717fc85f28c86019deec00",
+        "client_table_key": 13102,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/CrossBow.png",
+      "bytes": 536,
+      "sha256": "cf73e55bd35b903724ee7f03655689046957e04e0f0b884e67ca6b0d70777f12",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1710
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\크로스보우.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "385c1b5734211a0c87093b86197569205fd89456b7523aa5349166850c9c77de",
+        "client_table_key": 1710,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/DEATHFIRE.png",
+      "bytes": 435,
+      "sha256": "21c545da60935f18f53c57e2b1a7b79d1a4f41f67a4b14550607267d0ceac78f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13192
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\데스파이어.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "fd8582b3a9590ef60789d43c7a5c77f33488ab65090010133d4d9fb66dcbcae0",
+        "client_table_key": 13192,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Damascus.png",
+      "bytes": 358,
+      "sha256": "26f48aca63f7a296b8acd62598fc1bec0856c60c41c46ba65dce748096e1305a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1222
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\다마스커스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "027005bbc50fcef8c0130e6216547076e70cb4d475eb916ed7f1c8078033848d",
+        "client_table_key": 1222,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Damp_Darkness.png",
+      "bytes": 444,
+      "sha256": "7cdfdbc3624c319cfa861ded360fc5ec32ec7d610d8a63bea71bf343648d51aa",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6100
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\음습한어둠.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "114b1e2ca5218b418fdf7f9c85113e9021a34982cd92587ee9bfe02a10f9efee",
+        "client_table_key": 6100,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Delicious_Fish.png",
+      "bytes": 396,
+      "sha256": "377a6498af9c1eed82ebd693a27e4238e607b4fecae8077d60315fae5119a549",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        579
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\맛좋은물고기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f738267b1053b9e0baa55a83e0bacc97abee73c37af159dae4bfd7875d14166f",
+        "client_table_key": 579,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Diamond_Ring.png",
+      "bytes": 456,
+      "sha256": "c30c85f0ee4735e045e5fc99cd95eb27b69a54abc040e8269718b1ec652840cf",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2613
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\다이아반지.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1896698ea1e88e1f5377a52ea83293381dda6e1a72e902ed58113480a3936869",
+        "client_table_key": 2613,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Dirk.png",
+      "bytes": 312,
+      "sha256": "0fb667aa5508115ca90dbb016ee0c8ae491a9edc0c4ba363fc7bbffa58efac16",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1210
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\더크.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "cda22600acf36c2b5d2a524c344df5e3548a5f8361594708afb5eabddc3e34dc",
+        "client_table_key": 1210,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Diver's_Goggles.png",
+      "bytes": 420,
+      "sha256": "49362991bf747b1bb5e3be8273fa4b3563034f4c50787488400984e7d54cb173",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2205
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\물안경.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2014c49a8020cda648302e3ca0222ba0fa456a7233ecf0db3e645cdfd44e66d9",
+        "client_table_key": 2205,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/END_OF_HORIZON.png",
+      "bytes": 473,
+      "sha256": "bcc244ef6262125b465fb06124e7d3ae4cb54662f7820d7fbfc93d4e3607cef9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        28200
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\엔드오브호라이즌.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "30dd30ae806cf1dd2b28cf87ffc6e254b90d363d3128818a895b56c896889041",
+        "client_table_key": 28200,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Earth_Stone_4th.png",
+      "bytes": 519,
+      "sha256": "0ea0ad047cfe961b9dc5295a6b0dc8b0a704fb5a9ced627b227cf71e7200f093",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000292
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\earth_stone_4th.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "e1908dd72c148840379d89f0458170254b944e516c5b14761a95b1acc53d5bdd",
+        "client_table_key": 1000292,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Empty_Bottle.png",
+      "bytes": 381,
+      "sha256": "9144aa6c2e067d9ca975242b20ae3c3c961a5b8cfb5f0183254133ca7289a1e0",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        713
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빈병.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d3ecef07cbc4d9c902f84d06a370992730eb541eb7379ea18413d8a52918c16d",
+        "client_table_key": 713,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Empty_Cylinder.png",
+      "bytes": 296,
+      "sha256": "4fe0923e27c5fc49a85aaeeaba0110954b8778361c31176c656a85efd285dfd5",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1092
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빈시험관.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6ea7f2071c96ce75eca79d990a2f37d3c84b0df6c8597eeb91d59fa439090c48",
+        "client_table_key": 1092,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Empty_Potion.png",
+      "bytes": 488,
+      "sha256": "f4c9158e770a4ee5d488d2421e92a60fb61d9ad812c78c04f1b8a9bef8a1a03f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1093
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빈포션병.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d33ab68a24c0e626f00174a39003549283a5c6418b8aa52e80a75a307d2dce4c",
+        "client_table_key": 1093,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Evil_Water.png",
+      "bytes": 678,
+      "sha256": "a29dfa774eb3eb14bfa92a7bfc638ee2b16ddd1977303bcefbcdf9ee11a31923",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000552
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\evil_water.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "0f030dec465282f32f279f88f55e0d8001a7eece061b701808d1537035426f01",
+        "client_table_key": 1000552,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Explosive_Kunai.png",
+      "bytes": 562,
+      "sha256": "fbff7ba88840b93a56e6d9bcd76f6c80fdc76b646e76dcc2100d1c3a683afd1b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13294
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\폭발쿠나이.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b39cc0c7fe025dbb4beb394462fea0eab80464e483c5f610f63428ec5d831393",
+        "client_table_key": 13294,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Eye_Bandage.png",
+      "bytes": 346,
+      "sha256": "7a58b8003aec20af036d40f6a3ee39213624aeec0979c474240269eae2655b82",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2212
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\안대.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b552f2b8c14b0b2a63a808b729ff1c30fb427460a0eb7484a5abd59e6e3603aa",
+        "client_table_key": 2212,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fedora.png",
+      "bytes": 466,
+      "sha256": "38bd57986f4267e378a6e7a44fc1f59abfae626a7d1130e93eb4b0153e2d5b8d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        5114
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\벙거지모자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7b1539999f2403e29d5e90ce2c0e408a7178181b5d44c8bc36412c254963a2cd",
+        "client_table_key": 5114,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Finger.png",
+      "bytes": 406,
+      "sha256": "ab6cf18b350c0eaaa88b87dc0b9ade32e882d5f704cdb5d3518bfb7df4656519",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1811
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\핑거.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4feaae5adfc2670e95c5b4608a431c76c8fd8574604fb6b560d06fe201d88bb1",
+        "client_table_key": 1811,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fire_Arrow.png",
+      "bytes": 473,
+      "sha256": "e5e2d6bf70c3660a3b098296b3681a22a14789ac0640987c15a570c4855684fe",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1752
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\불화살.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "da0ead006b49fd6295caeff635e4e95d38cf097cb6b0a27e11765bd4202e9a41",
+        "client_table_key": 1752,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fisherman's_Dagger.png",
+      "bytes": 461,
+      "sha256": "0ed44b3939eede8e6927fb7c73deaab83bb7b6999ca76e30349e7aa6c27f5279",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1249
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\어부의단검.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ebf856b30dcb25a27e17c3717d728a77552a1825707001fedb414f7b158a9a6d",
+        "client_table_key": 1249,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fist.png",
+      "bytes": 468,
+      "sha256": "cc20a1bdfce264b5bac2609e611967b8e959a3776d5e1ddbe6ab8b34e1c2f00b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1807
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\피스트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c942f7e96a7ec7116173b77fbcb86d471a5b36ff453dceb18a5a8099594a0ddf",
+        "client_table_key": 1807,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flail.png",
+      "bytes": 478,
+      "sha256": "29a302fdb3962c7e4bbbc9938e6574ee00118a6e4b436337f147a9ce5c22867e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1510
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\플레일.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e27192525a19424f06685f272a3fba741021c1880dd1453335c76bb1eee13e7d",
+        "client_table_key": 1510,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flamberge.png",
+      "bytes": 378,
+      "sha256": "2baf937b17bad6733450d95caba948725719ababc6694e1f90fc091aa95f67ed",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1129
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\프람베르그.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4f631385ad0d1331598e93a027cd6b9380ff62f4bb285d996ec2d714a07e0a54",
+        "client_table_key": 1129,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flame_Stone.png",
+      "bytes": 455,
+      "sha256": "85b966f21366bd9f8eb991b5dd34fd160040e1d3dd5cb9dcd3aeac6f38670c82",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7521
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\열화석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e6272cc9f51a17b322d53418404fee60c44cee35e9553d8da578f37a4a40941e",
+        "client_table_key": 7521,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flame_Stone_4th.png",
+      "bytes": 671,
+      "sha256": "7b5b0e7126701ded8761e4b554a090366a4e0f5fcf56f1f4ee0c06df55805915",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000293
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\flame_stone_4th.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "c899199ab5d5673be9229d262eb330c202be41ed52f3e100f39e0765b0e6d2f7",
+        "client_table_key": 1000293,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flame_Thrower.png",
+      "bytes": 621,
+      "sha256": "45313711c7d790fe29ad7d4c8d45a9acf42552383342a437b1bdcb2323169a92",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2139
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\화염방사기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "31821ad017107969ce53b206d54987b5dd98240a2e909154975e86c6dd2670f3",
+        "client_table_key": 2139,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flash_Shuriken.png",
+      "bytes": 372,
+      "sha256": "c37b1308153d0e9ffed08360d6943d866c5992aea97fe77d9e3cb5ff41bb881e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13252
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수리검_비환.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "efcc2666a29b3cf6471a83b11f52fe04dcee05486a4098c401746aa450675d3a",
+        "client_table_key": 13252,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flavored_Alcohol.png",
+      "bytes": 387,
+      "sha256": "6378d930c85874e1ced0d01b3b62afaea1382a04bf0e51dab31c1ca283c72066",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6095
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\향주.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "217237946baa458856f224d4f1ea109f5b8941d0026d58e6d1ab5e7f1beb7936",
+        "client_table_key": 6095,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Flu_Mask.png",
+      "bytes": 398,
+      "sha256": "8e9f6424b012ed64241e0f4a351132f7bb238c7acc1b3e66a706449940a36151",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2218
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\마스크.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c720b7c0c67496a991d3dfc566c74e0d7061047a6e903199fcb481a66ab5a84b",
+        "client_table_key": 2218,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fox_Armguard.png",
+      "bytes": 665,
+      "sha256": "627f41f9e7b13fa12d40c72f9d5bd6de50440318e5d9655691540c89429f5634",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2171
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\여우문양팔목보호대.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ed6dc53bd6a8acf6d47f8718ce991cc7e693989620911d6792f85f7de5beca35",
+        "client_table_key": 2171,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Fresh_Plant.png",
+      "bytes": 541,
+      "sha256": "eb7d8e2a9df40812ee457f78cb5d30f6f2f188681330b87db2d2662275c6718b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6112
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\덱요리05.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "78e520fc6b46941d7aca5d8552e4a1c9b4014c7ff500c61f66b67567c8d66f54",
+        "client_table_key": 6112,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Full_Plate_Armor.png",
+      "bytes": 617,
+      "sha256": "2f3820f2e1cf30c11d96b033fdb5ea4a48d8e5d0c747714404bdbfad0c1468d8",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2341
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\풀플레이트아머.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bbd4415e1ba9c21ede57c781d8a6be82bfdf29c746aa739441262a068d756358",
+        "client_table_key": 2341,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Gemmed_Sallet.png",
+      "bytes": 458,
+      "sha256": "eaf6ed4ae492f6e26e3fa5ecf9397bbc887247a1c86e871a7aa0f4d31d86e29a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2230
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\쥬얼헬름.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bc3893e103614972a1cbf22d26a5fada9f2a92d662c9a8be69a65e335c793160",
+        "client_table_key": 2230,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Glaive.png",
+      "bytes": 434,
+      "sha256": "352dfbc2b7af69ded270a344c48e7e808c69c403f28d482b40a1c9f5c56b032a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1454
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\글레이브.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "875a1180dc362ad949ef8557ca1b41411c0889f59f286cd6acb78921529df751",
+        "client_table_key": 1454,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Glasses.png",
+      "bytes": 350,
+      "sha256": "d218920350f4f1b9964550ceab431fb5ca6e9faaf544d5193e90522d27be5cac",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2203
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\글래스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4115d1227ae24d22d8ea9b75822c55bbd3730aafa787ed03c0e7d7f4b6301d41",
+        "client_table_key": 2203,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Goat's_Horn.png",
+      "bytes": 323,
+      "sha256": "e066bef79a068cc3f8610b62a4ad76dd04edbaf83fba0e629039e90792331ed7",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7106
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\산양의뿔.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "53f249d828b7d37875fcc04dd9d083f7721e4dbbbc4d551dbdb75e6d182833f5",
+        "client_table_key": 7106,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Goggle.png",
+      "bytes": 506,
+      "sha256": "ed1a115d8c1fadc2542e6450233d9a2036c07926469b7dc9ffdd772b7f68db73",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2224
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\고글.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e20127149f314f8f3c8b0788e869928fafa10c14e529f5e269ba24cf9780f03d",
+        "client_table_key": 2224,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Golden_Jewel.png",
+      "bytes": 394,
+      "sha256": "ef2c38cd1e96b12667affbe09949f66fd510154e584aa51af313f60a909debc8",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        728
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\노란색보석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "66463d7023cbe2584423d60e453269002d3d82eb50d4e6ba50503bc7aa375839",
+        "client_table_key": 728,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Grain.png",
+      "bytes": 443,
+      "sha256": "d4f639583d49abc8371c95aca69589cde98904ba839ad7e421da55799af89e33",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        577
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\곡식.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a19295c703d81e5a9ed03201bd98c491dc6e6cc0b3c6acc85e50661eb77982f1",
+        "client_table_key": 577,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Granpa_Beard.png",
+      "bytes": 331,
+      "sha256": "9f645cd33bbaa39c79f843cb0eb0fe2d2af1dc3dc9e49e5ba6811be5a8ded361",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2241
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\흰수염.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "abcfdf4a70d34c7c4b04c07b45b38e0d2c73ddc4be7615fa64141be1714c3cdb",
+        "client_table_key": 2241,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Grave.png",
+      "bytes": 483,
+      "sha256": "1f46bfc32dc0fb3dbcdebfa5acb8bbaf7d36fd59decbbb97b8aaa26e9d013b9c",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2411
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\그리브.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ff2a7a2377c287faeb6a1535e737b48b7f92dec3a5c31876e45a206305a93c3b",
+        "client_table_key": 2411,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Green_Potion.png",
+      "bytes": 481,
+      "sha256": "92770ba09b1fe53068aa2b6a475df8b42b4275f6d736d4cea97d9f91e5d054a9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        506
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\초록포션.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4485a9bc3252175178c3ecfca7740f78f1139b3232a24dac18e0f3b113eb4516",
+        "client_table_key": 506,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Grilled_Rice_Cake.png",
+      "bytes": 452,
+      "sha256": "e99845cf7aa163877a7152be4c3b442958ca4e24f944a492d264b107ce44ac6e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6099
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\모찌.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "aed9a6a610083ebadf307d6f4fc8b1dae26a13a4d00caa3d29871a7bda676ab5",
+        "client_table_key": 6099,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Guh_Moon_Goh.png",
+      "bytes": 434,
+      "sha256": "b03271114bbcca1b27fbbc8f265ad3042a3bac1c0d50cdae35c41b7993c416f9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1911
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\거문고.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a8f5203a36e5ad418c6e76f920228c6d1c51fa83ecc52e8e9602d234cd5210c9",
+        "client_table_key": 1911,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Guitar.png",
+      "bytes": 477,
+      "sha256": "3a93d22287a7a3f932329ad8c09cbf56e0fe8998a2ca7b34969ec413545fc058",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1907
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\기타.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e9a21e8cedadb17abb0eb2d61d5d0f655373176ad0abc617322ea87a4d959ae0",
+        "client_table_key": 1907,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/H_FEATHER_H_FIRE.png",
+      "bytes": 547,
+      "sha256": "9fde96adfe80d1be46a658a37a99077b537e22d26d6e23744554aed420d75065",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13120
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\헤븐즈페더_헬즈파이어.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "50c551bc5289dfac0105aec73580d2410f6f325c967d92d090463946cb77f68e",
+        "client_table_key": 13120,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Haedonggum.png",
+      "bytes": 369,
+      "sha256": "f822b6f96ce12824ccd04c3e41784121a470cbe1a058c9c56284c7acc1851cd0",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1123
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\해동검.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a434665952fb3c220bdbf19fd6d22dbf7c271d3aa9bb9acea3bc23c031d4f846",
+        "client_table_key": 1123,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Halberd.png",
+      "bytes": 420,
+      "sha256": "6d484e505948103ad4734858f856517e42ec2c96a1ec6b109495f2c1dabfbc4a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1463
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\핼버드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "26e259c50c693ab6108cb0a75c5a2daf2c46ed776fe40a0baa3dac9295043b3d",
+        "client_table_key": 1463,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hammer.png",
+      "bytes": 432,
+      "sha256": "9ce03f321dce27b59a0a4bb0ea46fef25023af7f88da8d81a713b67c62ad5245",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1354
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\워해머.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "314bdeec0964f424b856acd4995580385feaa9fba81aff0182b95cedf18533f7",
+        "client_table_key": 1354,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Harp.png",
+      "bytes": 488,
+      "sha256": "3f3f7398999503545370536299304095f452a584166b3da4aeb0ae000d896f1a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1909
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\하프.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "bff7ca09b682ad6b32dd740420e0eacb1ac0f6413f312b2fa75daf1abe29d96b",
+        "client_table_key": 1909,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_BluePotion.png",
+      "bytes": 514,
+      "sha256": "7396d209ae3c6c7c4ebc9f7565191d56587b38ff9127c54be2a74953fed4f579",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11624
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\상급포션_파랑.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2cfb3b1b90d80d925a446ed259397a1042f91eae19a73db770aaf16e81c56d33",
+        "client_table_key": 11624,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_Class_Pet_food.png",
+      "bytes": 720,
+      "sha256": "35d243ca03f2410ef057eafbfff926b1bf8800ad409e61b0eca12152a51477f1",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        25377
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\굉장히멋진요리.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "18af8b82f4b3ddf335d19744a531d54a0954529029135ea1f90379ece090bfad",
+        "client_table_key": 25377,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_RedPotion.png",
+      "bytes": 523,
+      "sha256": "d06d4d8c7efb620f71e7086615eb0466a437ab8c42870abb4f4921ee7e89cad8",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11621
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\상급포션_빨강.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5ed343a8598c47db43d919de29efff6ac98adb44a475a15fe08691af0062b120",
+        "client_table_key": 11621,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_WhitePotion.png",
+      "bytes": 500,
+      "sha256": "e283232d9bc11778bf3e5405d4e83f751e735b14e353cece372eab8ee5074440",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11623
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\상급포션_하양.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9ad25f43dbbca942eeafaac92d4c69e009d857e17e47d194815640c31e51813b",
+        "client_table_key": 11623,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_YelloPotion.png",
+      "bytes": 514,
+      "sha256": "67701e537af15051e8efecebaee68327c03bdf01fd92acb8f9c3247ffdf4b086",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11622
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\상급포션_노랑.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1e9dc38ba36808485bce9ee26a343c920bde7a2d14ed506ca34d16979b03e1c7",
+        "client_table_key": 11622,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/High_end_Cooking_Kits.png",
+      "bytes": 458,
+      "sha256": "fbc443ac72eb20ed8d169192152b6e077f10f758c3f5851692047eedabc558c9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12127
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\고급조리기구.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4c1a43d36bdedee33d577240b45fb270cb6a94757f3c7d6c9540b30e728754ce",
+        "client_table_key": 12127,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hood.png",
+      "bytes": 400,
+      "sha256": "e2ea53cbcc387a332c8f8c2e9f3e8ad5f27282a7773cfbd5d82c28424d02a275",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2501
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\후드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "23654606af6e3b192db9d0fd8b508f31b3932d7d3b0b2da07853f7ff5bcc2810",
+        "client_table_key": 2501,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hora.png",
+      "bytes": 484,
+      "sha256": "3afced411592e15447fcdfa95324a5c34755142c3220c8e651fb34c251f6b6be",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1805
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\호라.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "51affc1c623dafb48a76e162a7d7d8a008c345ff6a964bd1cd86efe2960936bc",
+        "client_table_key": 1805,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hot_Sauce.png",
+      "bytes": 394,
+      "sha256": "ec79d36090051b9de717e65f7e4b7eb8ea34c9971806e9326c82e43289da675f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7455
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\매운맛소스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "22a2bd400f414ae125ba660af732466252accd6aa6d1065022c059557d9c509b",
+        "client_table_key": 7455,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hovering_Booster.png",
+      "bytes": 612,
+      "sha256": "69081898ba26d19edaf87d0e1142d9477cd966e04be07acab3a50de7d6e4a322",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2801
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\호버링부스터.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "99014ea7c09e6aafc7e8088a26586adcf8829c2aae0ca3751761317201b60821",
+        "client_table_key": 2801,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Hunter_Bow.png",
+      "bytes": 463,
+      "sha256": "9204893835d68c0d49b1cab10b0b9e6a7f5874e74e89a804ae0686032ceb88f7",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1718
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\헌터보우.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7e902e210e5ad6c6260ed4f8cee51fafcf1e602ed5d35b87373ab7bcf1b21dd2",
+        "client_table_key": 1718,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Ice_Stone.png",
+      "bytes": 473,
+      "sha256": "36e0c4938e69059083cce706660214116292fc704fa1a5df4d1359cbd1194f50",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7522
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빙섬석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9ca63ab6ada440cd35067b7de38ef01dfe78f7d12377f00481de816927677afc",
+        "client_table_key": 7522,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Ice_Stone_4th.png",
+      "bytes": 510,
+      "sha256": "23001d3e6cfa808af10460baf28955928e49ca717acc075941e999dee47babdc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000295
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\ice_stone_4th.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "1e6101476eca7dcef475944741f28eebe8c1dfa72aa8d6f018ec04779bc00139",
+        "client_table_key": 1000295,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Indigo_Pts.png",
+      "bytes": 345,
+      "sha256": "f1cacb7e3bbfd46eece08674b100e852797919d535bdbab9e797ce7c56e74150",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6361
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\인디고포인트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c17b2d43640e3c2c5f2345a081072d44a695b94337ca881cc85b84896759ae5a",
+        "client_table_key": 6361,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Indoor_Cooking_Kits.png",
+      "bytes": 447,
+      "sha256": "e53a359e18b44cd7fb064eeb19ef452bddaa8044ed358219b5445a48352e1561",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12126
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\가정조리기구.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "74c282c38aae5fc7e6a623f2d88403f19c238fd0cb2660f24231752702e7dc14",
+        "client_table_key": 12126,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Jamadhar.png",
+      "bytes": 397,
+      "sha256": "48ffd9d3803c5bc0687b7474a2b794c227d113aedd4deea066ed9a3c7e51a68e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1254
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\자마다르.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "cc5c10542ad78b222cd820cce92a3979b6523d86999c17161a2b4b3776867c5c",
+        "client_table_key": 1254,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Javelin.png",
+      "bytes": 325,
+      "sha256": "902e3b30114498c709da32ee266d11ce0010f4d50bb9f949547377275460979e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1401
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\쟈벨린.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "802a4070642cf7ce338f54a382afcb95579cf6b6f153b7757297efad0626baec",
+        "client_table_key": 1401,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Jujube_Dagger.png",
+      "bytes": 503,
+      "sha256": "6f2ff7d4a65b77fe6e9544416d7a617fff60aae5bd74c72275ef6f196af28f5c",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13000
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\대추나무단검.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "863b708503c1cf06af9fc8b76442b96c49630f8c0b26bc50a26473e45c3363ee",
+        "client_table_key": 13000,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Jungle_Carbine.png",
+      "bytes": 480,
+      "sha256": "a7eb76cc286537b9a206fdcf22756597963206b89725ac336e9a6585200c88ff",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13165
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\정글카빈.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6587b6f547aff7ba3b3dda56c4fc05cefcccef8876ce24a750a2285aae2ac351",
+        "client_table_key": 13165,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Jur.png",
+      "bytes": 432,
+      "sha256": "44f8fa23bd27004cd6c84d2293132469187dfa435c18bb1d0d424ccfc8560ea4",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1250
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\쥬르.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "993a1cd571754ddbb36986303350a819cadd3b2c40bf490a3ce572b59d4e6e21",
+        "client_table_key": 1250,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Kakkung.png",
+      "bytes": 390,
+      "sha256": "aac3888a67fe65d6149493e8a538bad66a63ab30728f88b6578e00ca55514c67",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1714
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\각궁.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "94ff43e4eb1f688e61376e77960a50c2498946c8f73160ec0c380bf5ff558d63",
+        "client_table_key": 1714,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Katar.png",
+      "bytes": 425,
+      "sha256": "65a6edadb9dab2539002d9beda75102b1fa31dbbc671b59ffdaf7d495c561e54",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1252
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\카타르.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "0547e4626f6816591c5dfad616ff5a85d5c66442b43384925d98c8e8c27fdab9",
+        "client_table_key": 1252,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Kindling_Dagger.png",
+      "bytes": 502,
+      "sha256": "9d41ce1ef30f63fac1ec9c524c78fe4cc42a497321bb7d86a0f4b5da441c7508",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1247
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\불쏘시개단검.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b06a212c7b819a7ff09ab4ab97eea6fd3c06a25a518629115bb6de02b7efab6e",
+        "client_table_key": 1247,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Knuckle_Duster.png",
+      "bytes": 513,
+      "sha256": "5a8e5c54ece1e1f6f852e1bdc52607c164363cba550ac21ca551255ccaa08c29",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1803
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\너클더스터.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2d931b92269b6ff3674d6539497285d16d180ef34d7efba3e0a8b76ade770239",
+        "client_table_key": 1803,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Lance.png",
+      "bytes": 368,
+      "sha256": "aa0018ff8746ace3a1d592d2f597d2e42cc22b7eb568499abfb6f0f7e3f0a385",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1410
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\랜스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ef442c8711e737f58c0f05eff07137073528c0a6f5407fba179ac57608a533c5",
+        "client_table_key": 1410,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Leaf_Of_Yggdrasil.png",
+      "bytes": 382,
+      "sha256": "18d6d8fa49600a25667910ee0ed6c65f5d41de91a886f1944cde386a9f17a3d0",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        610
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\이그드라실잎.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "fc2a0afeea9a7a5458a51432e4324b3887158dca88bb71ac9eb1f88e568ce462",
+        "client_table_key": 610,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Lime_Green_Pts.png",
+      "bytes": 369,
+      "sha256": "955498734cb5b5ccbad533134b057a775bcbcd7dc5f5ba959f1a061c1476f75d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6363
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\라임그린포인트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "15e2cc7d9367f9b93abc749a78ea1ff2e1f733ec0799688e9685a711be5e6d16",
+        "client_table_key": 6363,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Line.png",
+      "bytes": 444,
+      "sha256": "1be7ffb34c90e0253e2ea1187beaebf812dd404aa736218acb0f02e7e838447a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1952
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\라인.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "909de8bc07f982f795997179fd2a2747b7e3d7677f320744ab9e01e6f2b32351",
+        "client_table_key": 1952,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Long_Barrel.png",
+      "bytes": 455,
+      "sha256": "5d6518ed0c1e4bab6c59ca5d3ccd4f341dbecaf37930211f416ebd60cda59841",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13163
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\롱바렐.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b7b0f7477286dedf2e615eade59e70ab89c35c2808425788bfa37ad2cb2663c3",
+        "client_table_key": 13163,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Lute.png",
+      "bytes": 477,
+      "sha256": "8e3af3291bca7ac8cac5c475f1b4fa3b9677e5f3214ee3831aab4363413e0fdb",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1905
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\류트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ac0eddbc6ceac0ba553caa954f4dfa0c29429e13bc7d165fe7994776099d99df",
+        "client_table_key": 1905,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Luxury_Sunglasses.png",
+      "bytes": 392,
+      "sha256": "98c531e5a3385ab8e945a1405cb38f1362b2ce150dd27fbc5f4a101a4079277f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2242
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\고급선글래스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "cd8af6cccde7792c6945b22c4df6ea4f7ccdb88c0dcff18d99ddec823321b8e0",
+        "client_table_key": 2242,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/MINIMAY.png",
+      "bytes": 531,
+      "sha256": "3c993b335105211be3b2bc5501fe78c006dd706367b4b9c6252ada4b9c613988",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13197
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\미니메이.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2a439c0629561ce5f0df7834b05edcb680210eaea88463ce40b85dab3c670d0f",
+        "client_table_key": 13197,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mag_Field_Generator.png",
+      "bytes": 738,
+      "sha256": "19ed5d1622252555352990f0810e76417c351b4ac4d445745f2739adbeba7a43",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2805
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\자기장필드생성기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "95ef56d0aae04d1da5b48de478486b9fbb7cff4bdbd017b58d23e945b4611698",
+        "client_table_key": 2805,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Makibishi.png",
+      "bytes": 601,
+      "sha256": "47251f877281251b755fc29c67f8da0acbcdffe8524a11c230625de9ff9a5fd9",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6493
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\마키비시.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ed288aec829d91e574bd57e6cf6c5e6a419b3ca8ecedd3aad1efecf97be8fa96",
+        "client_table_key": 6493,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mandolin.png",
+      "bytes": 431,
+      "sha256": "92db5f4fef16f5e4070e5a18394968f27abacef4c1cc793dfd462fcf91ddd848",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1903
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\만돌린.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "362a05f42bc520313c37210e147b40d92a9778c35f7c95dd630f6026f2de0916",
+        "client_table_key": 1903,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mantle.png",
+      "bytes": 515,
+      "sha256": "412f875a65cd13c2231dc1dcbdd8dabcbce9267193b2a1c9df3c0ae81e3d81cc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2307
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\맨틀.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5ec2605917d0c628f17877e80ed5d9f693b1c0b0aef9bcccb1079f163cfdab44",
+        "client_table_key": 2307,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mirror_Shield.png",
+      "bytes": 412,
+      "sha256": "e2b45e78bd14057c8b0cd948e8644a2b4cbd909bd112d11b533f80ae6ec6d1e0",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2107
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\미러쉴드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7b7545c1cd5b6139fafa17b39f6820a10c1b0446975a482a5d167542ff9323c9",
+        "client_table_key": 2107,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mixed_Fruits_Juice.png",
+      "bytes": 580,
+      "sha256": "c46d8e7cef3d1367fdd1a6977a9aec67d4482ac99c348232a56ceee6f8d316d2",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000889
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\mixed_fruits_juice.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "4a92ae22f8167efc1c1b010fa53224dcd6adc081a70193b21b2284eb66a0ac1c",
+        "client_table_key": 1000889,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Monkey_Wrench.png",
+      "bytes": 454,
+      "sha256": "73f0b4f0b7aee1534989759c0d1a588e927ba68fcd592ad396ba29c57b9c11c4",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6186
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스패너.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2d0680330a01e35b84fe1fbdbcbcc2ae27d18ecf6711b886368cd4e8bbe0a84c",
+        "client_table_key": 6186,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Morning_Dew.png",
+      "bytes": 295,
+      "sha256": "8a49096d8366fd0486f858c6d9feaf5d9b280a35fa4c485555e79646302d6482",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6105
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\이그드라실이슬.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f1325870d92aa83bb0a42a8636222188fa22719e752174cedbeb2402d4f25c64",
+        "client_table_key": 6105,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Morning_Star.png",
+      "bytes": 400,
+      "sha256": "0d3a95a3329af910732f051082b8c7bf97d3550af503aff7b598a41cf8cd4f4e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1513
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\모닝스타.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "98705ace2169b3969f4fb9eca2ffb031d6c3e07706a2ae63e44e15aa0f1b87ab",
+        "client_table_key": 1513,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Mushroom.png",
+      "bytes": 451,
+      "sha256": "2e8434c5f3d773cbba8ccd78b84e00acea325cf67d15c2aeb3e942c7df983abb",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        581
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\식용버섯.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a7a3910d65a2b10ce5cd950a45fde92b4b92a244b8405313f03566eeb663b4aa",
+        "client_table_key": 581,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Nepeta_Cataria.png",
+      "bytes": 452,
+      "sha256": "6a39777162970161f04b8ed3522fe97172fc4d5cca699cfb72846c892540d5a0",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11602
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\개박하열매.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1e02c5e766d55719250bee90d49515309f42275e33c2ef34d7a93de2d445fa4d",
+        "client_table_key": 11602,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Nimbus_Shuriken.png",
+      "bytes": 429,
+      "sha256": "cdca91ffe058076c0b80d6104da0af5fd6d5b9bd9096f094134da155e7e1177b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13251
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수리검_통운.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "8b9e1aa90c332e21d7406a43e84230c6a6242bcfa9543a324193ece659cb92e2",
+        "client_table_key": 13251,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Novice_Armlet.png",
+      "bytes": 443,
+      "sha256": "68e06f848df6ebb0f27db433008fe9665fb3a86cdf70bf0b84f266f07a61de96",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2628
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\노비스암릿.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c530b257d035d6a25eed1447f4ddbca933b24c0968f0d705aed0e6dd93e1b199",
+        "client_table_key": 2628,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Obsidian_Dagger.png",
+      "bytes": 466,
+      "sha256": "b51f13efb51fbcdf98f5a8ed84953159d5b6e6c0675aff43c575f9181089334d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1248
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\흑요석단검.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "08b3bc13bc98307c17f97766e132c8028884e6c581e1904e72ff755902ac178a",
+        "client_table_key": 1248,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/One_Eyed_Glass.png",
+      "bytes": 342,
+      "sha256": "7c30c2ce1b3e615f5256bebbfa69a86a8866c9611cf7ffb286a80e0be9e26c9e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2239
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\외눈안경.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7168774c34f7d317150b62150b95354f18f52f5cc03034768a6b4701db7962c4",
+        "client_table_key": 2239,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Orange_Potion.png",
+      "bytes": 466,
+      "sha256": "2a40ef6981a4eed1e5e31d309f2ec26f144f2d4087a62e5e72a8ca9af57ed25e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        502
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\주홍포션.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "433d7ca1e845bdd9a3e17d6963f88cd7c456b6444a97add9ee5e9df6cde76633",
+        "client_table_key": 502,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Outdoor_Cooking_Kits.png",
+      "bytes": 444,
+      "sha256": "bcf09394e76553785d600cadaa8f8082462ebf8dc732b389216199a07c7bd34f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12125
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\야외조리기구.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9da48cea01d4b3c59e5a61f307bc835399fa893226606ea8f9759614003bcbb4",
+        "client_table_key": 12125,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/P_BREAKER.png",
+      "bytes": 399,
+      "sha256": "8e87c8edfe795f786a03c4a3fea7ad6c735e2e5ea060c012ee9ee17a0dc629c3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13194
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\피스브레이커.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "3ec2600264f96e668c158f51604f88115b3e1af578a0e32a059b8d3433babac5",
+        "client_table_key": 13194,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Partizan.png",
+      "bytes": 388,
+      "sha256": "f6edb4167f8f63061df6b7bde2e474195e3bf96ec898dc80252d288213b99f1f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1457
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\파티잔.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "177ca1e93851e7d204243ea2be4d350ece778c4341dfa91f5ca9b61ad658903f",
+        "client_table_key": 1457,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Pike.png",
+      "bytes": 374,
+      "sha256": "d8c6aacc71152c8ab20e2fa38b9b2efd7a0bc9f007f5bb4b2dec8477b8b99518",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1407
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\파이크.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b7554210bc91b379b3a0e66b70a80c29a0a5330b0709d047e363b743abfd0925",
+        "client_table_key": 1407,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Plain_Sauce.png",
+      "bytes": 394,
+      "sha256": "cb339c7a1306fcc536f9cde8af48040bf6a202d913985283def0d5de4df4d96e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6109,
+        7454
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\담백한소스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1b680e66733d073d83040b983ece26324417e20f75cbc2ec45c703d7b29fc1fe",
+        "client_table_key": 7454,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poison_Herb_Amoena.png",
+      "bytes": 547,
+      "sha256": "24fb3f72b23823e182d6fb9c108cbfda8948cf5aa5b891b58c2335b88227c4cc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7937
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\독초_아모에나.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5b9a8c945f8aa5c5964e64253625b81bd636790b819ad6b8defcabae6a20a6e5",
+        "client_table_key": 7937,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poison_Herb_Scopolia.png",
+      "bytes": 554,
+      "sha256": "d86eb9b630f7880f1f6012919dac759972fa4b39283767552356977126e39144",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7936
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\독초_스코폴리아.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9088d4488d9604f9393b5df4ea4014f24d013c354aadd6ff42ae8be348b7b1e6",
+        "client_table_key": 7936,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poison_Kit.png",
+      "bytes": 517,
+      "sha256": "648779b714cf46e3da36dfa6c05e1acdaa31bb6840856627f7f079dcf4b2a106",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7931
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\독제조키트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c5231484417cc0a63f622828ea76ad0aa06da5c27e4c749d3bd33a86ccccecb4",
+        "client_table_key": 7931,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poison_Powder.png",
+      "bytes": 488,
+      "sha256": "9fc2e3a08f36bb0dd894ae07c3f0c9a740b41a8fb3921c44fc9f3606119e914e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7154
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\독가루.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ceb36ed146e8c491de58ea53f773cfc0c9ef5f5380c52f97700045a03ceb624a",
+        "client_table_key": 7154,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poison_Stone_4th.png",
+      "bytes": 808,
+      "sha256": "11dd6704082cbd7a5e220b7d9bdaf2561b59c72f19b550dec9b685cae6ad5ed7",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000294
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\poison_stone_4th.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "0109ebf14b1933e0de716e1fcc5a7c67e87a43021cfae6cb7eef5843c870c70c",
+        "client_table_key": 1000294,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Poring_Doll.png",
+      "bytes": 362,
+      "sha256": "d5679d21b37260efd165764abf960e912ed7a379fd993e6921e9ed241da9e521",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        741
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\포링인형.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c487168898f2698692edef5585e7fcfea0335892312b15c621be99f7fd4014e9",
+        "client_table_key": 741,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Pot.png",
+      "bytes": 416,
+      "sha256": "c98d1c175a2ec0303ecdda8e05b4fb05dd6f64a116cd10952e9082f8a901ba1b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7482
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\냄비.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f0ab250048a27708b17f881905930ab0a5449e205ca386218247d3c6bd486abc",
+        "client_table_key": 7482,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Prawn.png",
+      "bytes": 504,
+      "sha256": "3ec5118a522ec7bba05228e7d7971dc21b4e9afbae1ee0e8dfe9a29d3edfa4ff",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        567
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\새우.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "87a557ecd6357cd67ee93688b1c46db68c9876aa6efb7071910a4b4d534c5355",
+        "client_table_key": 567,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Protect_Neck_Candy.png",
+      "bytes": 459,
+      "sha256": "6aceb310cdc0deb558c082528a4f16f9e6cedb30108154e5b7c17961adfef733",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11513
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\목보호캔디.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "13c3ecfbf50b0afb11bba2ff85827e3b368662063f3a54cbbbe84ed3ed2be38a",
+        "client_table_key": 11513,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Pumpkin.png",
+      "bytes": 543,
+      "sha256": "d3ff5efb933744c277d3beb0adb4376b1057794e61f25e3e35f13ecf3e9510b3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        535
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\호박.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e84e9194779d55c053b78c4338c1d0cd5911b686d3c201f1c3c4bc66c5bdeb1f",
+        "client_table_key": 535,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Pumpkin_Head.png",
+      "bytes": 572,
+      "sha256": "48493e876a6e59b4684c03c0c0fabd18b789b3052d8b33f143cbbb4ed01afb70",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1062
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\호박머리.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "42554dae18d5b6130f083d709b6b3bcf326154a22bd5c47d3383c6e9bec2435d",
+        "client_table_key": 1062,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Pumpkin_Pie_.png",
+      "bytes": 621,
+      "sha256": "9bf4b368959fddafb98bb55944de3cd0c1fd6e75e80d2fec18eca45db7c0bc42",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6097
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\호박파이.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "8dca6d06b5a94073e74401bc5241f250a3422d69e3687dd5e028a4d2f6342086",
+        "client_table_key": 6097,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/RAG203.png",
+      "bytes": 450,
+      "sha256": "b906f3ffa319eb3282aaaf85d97625e687021fb4575f91ed31555c13588113ec",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13195
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\rag203.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "86be0ee08646f5b726a43b585af1b9e6307c15255748c10a678fc5db52bfc63d",
+        "client_table_key": 13195,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/R_THUNDER.png",
+      "bytes": 367,
+      "sha256": "e361d1db7948873fa18a413b8e84f8f9d42a2a0463960ad657725e26bf263a2e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13193
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\롤링썬더.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b64c19fa36893bab67b0a7c4faf375b600246281c32f34c85d5f7cf2bcc6a281",
+        "client_table_key": 13193,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Rante.png",
+      "bytes": 465,
+      "sha256": "9b628a51aa5f75127c749215d72f7bb0763f21c983725127e38f3821715c9b2e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1956
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\란테.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9fe3cc30180e01281a4c8ae21fd011446d21628df4cd1376a257a3341333feec",
+        "client_table_key": 1956,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Red_Frame.png",
+      "bytes": 510,
+      "sha256": "c21efa44dd7d68eb5b2493a0d3a5c32c4e6888d80da52f5472374873f2ace242",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        734
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\붉은액자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "75eaf17717ef035fe3f0acfbfb5861db7bc77347ccb92dea4e32a258c1529b20",
+        "client_table_key": 734,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Red_Spice.png",
+      "bytes": 396,
+      "sha256": "2cd85c1c5516a5682ac244fbfcb66443f676d5e1c4a3836d3b367bbd9b9e80db",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7456
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\빨간향신료.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f71cd6b77d1122119b5e8e979654e3892af63c53efbd46d1a7188ed69d8ae446",
+        "client_table_key": 7456,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Repair_Kit.png",
+      "bytes": 600,
+      "sha256": "15fa196570cb260972d8573554f2b659e08027980e04a74ae275d6733ca49b28",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2807
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\리페어키트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6595c42871188809c70705527c197759b11d2b5a1cbd6478981f2a578c3d06a9",
+        "client_table_key": 2807,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Repeting_CrossBow.png",
+      "bytes": 432,
+      "sha256": "d527e59c90b1ac9e308c2beddda3f82688261f81b2e40917dba6d8a44c563c3d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1721
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\리피팅크로스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ac5bec8915dfcc4cf29670829de4501ee3fd935f5700afc49d72554530c7dd85",
+        "client_table_key": 1721,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Ring_Pommel_Saber.png",
+      "bytes": 410,
+      "sha256": "61cefc36b195335e10b3b09848c675ae28f37ee7ca2e3d631748cccf6b5cb077",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1122
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\환두태도.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "72e3a0adab496306abcbe13b8d8fa5d8237abbc046293325f0155f0bc37dc155",
+        "client_table_key": 1122,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Rocker_Glasses.png",
+      "bytes": 343,
+      "sha256": "f290d470a6e8b195873e97ca22340c6b0044e5da3b478c864e5ebb77f3f94a5b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        10014
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\메뚜기안경.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ce0e3e62cd1fc21346f19bc0de482317793acdd5c9dcc15ea2fecf5a59004773",
+        "client_table_key": 10014,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Rolling_Stone.png",
+      "bytes": 441,
+      "sha256": "440aba639ed53a9d6c7fd3d46f49e656db8fb13cba5a8b0608e0a4429a5b5101",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13154
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\싱글샷건.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4e09e9cfe6e7c53ebb8de2bd281abc88324e0fc16db42be26be574315b16aa69",
+        "client_table_key": 13154,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Rope.png",
+      "bytes": 438,
+      "sha256": "e3eed8cf1bfe50080867773cd90682ecc6bafcd7df4843f936bf9079cb57e176",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1950
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\로프.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "62d95377784c2710fd5b3cc2c4a523f7ad8fc4066ed1ca5438d91ccfcf78754b",
+        "client_table_key": 1950,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Runstone_Mystic.png",
+      "bytes": 391,
+      "sha256": "93a2dcdef620be4694f859657de27d15b40c9acbfc1a806f0ed220105a5b9040",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12736
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\룬의원석_신비.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "51ef9795c9be049acd16c72d7966b8e1596af6fff6a2cf4bbf9a6ff2423f0333",
+        "client_table_key": 12736,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Runstone_Ordinary.png",
+      "bytes": 512,
+      "sha256": "8bbe854dd22879dc36982384d35584c4f68afbac2fb0c44a94de139c09a0a88c",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12737
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\룬의원석_일반.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d0418782d84c165983f96edb72287f2cf5e77e7ccadeac31e617af01436530ed",
+        "client_table_key": 12737,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Runstone_Quality.png",
+      "bytes": 398,
+      "sha256": "a3d14c7c154be08e55359ec7df9a2e18ac79dea80129a86823a4632d3aa61b3e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12734
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\룬의원석_고급.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5f749f7b0901acb05fda40dda7467129cdda282e9192e7c73c84a36f8b9f5552",
+        "client_table_key": 12734,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Runstone_Rare.png",
+      "bytes": 522,
+      "sha256": "bc6ee31f5b694dc0e1a238ff05cd6a2f7d5b4ea967bca9ebbbcf29d8ab491c17",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        12738
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\룬의원석_희귀.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1667a38975262c41a8c7401a3913412f67cba8d95cea54a7eafe44df381c1353",
+        "client_table_key": 12738,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Saber.png",
+      "bytes": 434,
+      "sha256": "cc17ef0cd3bcdb1e84d6425a122d7a4d6fde0fa3a9ba2d8b72b67647d4af4263",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1126
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\세이버.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7bdbb40096540f151fea49529cc19fe373e61fff710d0e5adf8fb480d3697f8b",
+        "client_table_key": 1126,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Scarlet_Pts.png",
+      "bytes": 366,
+      "sha256": "3c4712104478eb740039dc6aa709bbb7296383dd4df9f89fffaa8b4b42309a01",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6360
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스칼렛포인트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d2de6737ce7af48e7dfeb44d82f6b3b4096a4dfaf2f3388c4dd98a69bb695f4f",
+        "client_table_key": 6360,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Scimiter.png",
+      "bytes": 353,
+      "sha256": "634997cdec3eee0f0fc3655ec3dce886bfe2eef456ca1286c00f4f703fc5627d",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1113
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\시미터.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "41bfce4fe6393aaa2beb6db02b09ebf9403ab7fbce069351127f21f1f81e528d",
+        "client_table_key": 1113,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Shadow_Orb.png",
+      "bytes": 458,
+      "sha256": "0f7a763e5453cb91ccd5e589953d0aa14706d8bbf94db7fa542bf75099f71ae1",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7524
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\환구.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6e15f04af17af6dfdd24ca5e2471cc536f26a274bbf633e8a909284a78330cc5",
+        "client_table_key": 7524,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Shape_Shifter.png",
+      "bytes": 560,
+      "sha256": "1239ea26dd0596c2f7e63d9b1291d1781e9c1e0ea5b5f9b3c09d8613b9af9552",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2803
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\셰이프쉬프터.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5972dd6a13539d39e6a708cdc682b19a59cf5a85882d4d20862850eadf192483",
+        "client_table_key": 2803,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Sharp_Leaf_Shuriken.png",
+      "bytes": 412,
+      "sha256": "69277c0b0506e106a5e5a667011e6ff975326edc9d2e2ca1baf75611afc56754",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13253
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수리검_선엽.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4c710e83fb905f9d30bbd8949ab8ca38c84d694c49bd6a7a5c80ba3a1ef77aef",
+        "client_table_key": 13253,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Silver_Arrow.png",
+      "bytes": 395,
+      "sha256": "7e1551989644e2c62a580a95ac90d0f1088ab39b52c44d9f540ea1779eda7b39",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1751
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\은화살.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ba5a9acd322ca790a48cd588af8df52a813ab344a1f8f129d26f90922b9c5ae2",
+        "client_table_key": 1751,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Slayer.png",
+      "bytes": 399,
+      "sha256": "6c9642dc46482f17f68500760900b1cab7986333fe9a90b0c3c000c7836cbda1",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1151
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\슬레이어.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "918303cbd0022f651304e53cd4ffb9c3bdf3887d604c54a4bba1708e82fbfe43",
+        "client_table_key": 1151,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Small_Snow_Flower.png",
+      "bytes": 328,
+      "sha256": "544540c8e0039d9dd1c9817810a286ba2167c6beeef303d7a0c64d9147188538",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6098
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\눈의결정.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b5a0fcf4106c56d24b613f8e452061663171389187502a9a96e48414604b8a2d",
+        "client_table_key": 6098,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Smasher.png",
+      "bytes": 355,
+      "sha256": "a852955176be60eac8668d9ab3fc81116f172987a5cb0f35f1cff0c9774f5713",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1507
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스매셔.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "23d84e0bbff33722a8170344d71ca23089297a43c563ee9658db4840c596865c",
+        "client_table_key": 1507,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Southern_Cross_R.png",
+      "bytes": 525,
+      "sha256": "83f1aaac8291837a9aaa151ec499ddf3eadd163d276007f844ce93e9523faa50",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        28201
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\서던크로스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "8362324ced65186ac7759c0e4deda3482033c26f5bf75bf927aac8af6f6f2b8d",
+        "client_table_key": 28201,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Special_Ninja_Suit.png",
+      "bytes": 720,
+      "sha256": "e3357891190765a8958ae7ba3b85ea58c30f5f4a26f9669a73ffa99fab19f20e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        15053
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\특수닌자슈츠.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "0efa84afbc8ee9364a7f1914108c30a69842eb1c85398259a3bea911562a9116",
+        "client_table_key": 15053,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Spinning_Eyes.png",
+      "bytes": 385,
+      "sha256": "fa5f1dc89ba3c87a71b8ee668eb6b07213757612aec3fa00d44a7450b4fdc4c3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2243
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스핀글래스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "279facdea340b6093c51fca11de162ac902cf7a74eed78dcc9ba0f3c7c6b182b",
+        "client_table_key": 2243,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Spirit_Liquor.png",
+      "bytes": 410,
+      "sha256": "dbfa9a6ba2d408f1d9757667d2560479ec0324040ae139c2a1da346c4aaa2cbf",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7824
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\데들리포이즌병.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d9e8f7f0a5a45edf86b2db7c094836047a336489a39a5f725ed1c53b16a59306",
+        "client_table_key": 7824,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Staff.png",
+      "bytes": 419,
+      "sha256": "697b3389227bf9f64428ad2d2bf479c0f7398869c854fdc912dff495de8d7d10",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1607
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스태프.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "5e5067e677925b999a7a6d2639df474f9515052e9508b9cb2fddef89a69cf88e",
+        "client_table_key": 1607,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Stuffed_Doll.png",
+      "bytes": 458,
+      "sha256": "6e7921e720e74baf07ef237eb0d94aaa89fa6dc2e22f8af82f85e24e0ef79e01",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        740
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\봉제인형.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "93f953babb1b514a1534d7aceca7f082ce951dca2b53cd9edb8daed654b95238",
+        "client_table_key": 740,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Stunner.png",
+      "bytes": 431,
+      "sha256": "71f7a3acc687155366999bc240145672d1422ec99b8fbf27a1d573f87368bdbf",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1522
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\스터너.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c4d1fa5b585d0c3799fac25d4e92539674842429c8d84611815bbfb6d707b0f8",
+        "client_table_key": 1522,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Suicidal_Device.png",
+      "bytes": 614,
+      "sha256": "377dd0feceeafd809fa4861607a59143e2ebb01590131d4cdb2ea0b6f056b459",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2802
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\자폭장치.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7c295dbb42adeb14c599f4aef7ee4c45e63a813900c6ef91844505b2b967a2d2",
+        "client_table_key": 2802,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Sunglasses.png",
+      "bytes": 328,
+      "sha256": "441ae8285af3bdde25fe4adaf169eccdc0eaf753a1891f8dd56d652222ec2a74",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2201
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\선글래스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "45f4832287f16442bb54ba5e70059db8e5efa8ad85e983cff674f46898af1214",
+        "client_table_key": 2201,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Sunset_On_The_Rock.png",
+      "bytes": 398,
+      "sha256": "15195fbadc37fd0702c9ce38660cd53306f8ffbfa84ddaf4e2a38bb75cb627d4",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6107
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\덱요리09.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "17c9a0cc64e2e05b99ea2c3907c6b230fb513f4be7921dbb344b1ce059e8626d",
+        "client_table_key": 6107,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Super_Novice_Hat.png",
+      "bytes": 487,
+      "sha256": "8f9858589803b6ad0580b63c8657d56616e480334edd037babf4f86f347a688b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        5112
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\슈노모자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6efbf1f8dbee1ea3f1740614656051008c5a9986094246008f5ed4b5c9e797ce",
+        "client_table_key": 5112,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Survival_Rod.png",
+      "bytes": 445,
+      "sha256": "c1eb3019379e4afe6d308c644305f2fb84b33c1b7bbc5cdc07812d757b9e4eee",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1617
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\생존의지팡이.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "f80c0c0dec8e71d8207443df122c1c83380933a1c82f00ed15e07b8455c0c294",
+        "client_table_key": 1617,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Survival_Rod2.png",
+      "bytes": 519,
+      "sha256": "9728dbc1d5e338ec9a5de3524a0006e3c06870077feec78ec21f67bdbcfe6056",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1619
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\생존의지팡이2.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1f2c83e5d96ce0ea301050a6b9d83e250d3e50ff655e2eff296db429222bcb28",
+        "client_table_key": 1619,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Suspicious_Bottle.png",
+      "bytes": 618,
+      "sha256": "4f2d4aef206d51f60c4c66b7c27ddaa5263ef8afbd93338b344ba252eece9211",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        25231
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수상한병.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6ef69984f62a0ce75d5e70b6f284fa3f951806b5f7189e04e93fe999f0e1c192",
+        "client_table_key": 25231,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Sweet_Sauce.png",
+      "bytes": 392,
+      "sha256": "9ed7bc5bb4e157c2bb0e30b9fab7a30058a9d9b3d2eb55e70fdc1b9e88f6b03b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7453
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\단맛소스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "16632100393b0a5a5ff6507f7f63c5328845fa924ec5f97309bcda8ae1042c7d",
+        "client_table_key": 7453,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/TEMPEST.png",
+      "bytes": 509,
+      "sha256": "f3d070bd20b9ddfeadedae864d521c31e7fde17c295b12763182d759b73774af",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13198
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\템페스트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a6de3f71b5a5f33165c9acd86d05e89c5a8937e88583d474e52a14a576e75095",
+        "client_table_key": 13198,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Tail.png",
+      "bytes": 375,
+      "sha256": "298f91dac88d1041c17d187321e0652c3c15314254938bfff8837a805e1145a2",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1958
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\테일.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "6b29f55d8df0530187a0f679989502af5dcc740f766539902f7abe1ed7987471",
+        "client_table_key": 1958,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/The_Cyclone.png",
+      "bytes": 523,
+      "sha256": "119a0e2230ac6c1adcb51de7ebbfa0bcd5e3ceed57980129f06628cf8699f8d3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13151
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\더사이클론.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "44673418846e05f109125c846dd5d4e48cfa8e1a5e3894c0a60c0e4c0a800576",
+        "client_table_key": 13151,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Thorn_Needle_Shuriken.png",
+      "bytes": 422,
+      "sha256": "72bcd722a3f192c8a7c421b85968cdcc32900151df7363ffca6fa9378e733cf5",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13254
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\수리검_침서.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "26e9cdc79e4e48dca1cca9a9cdbaf4e28819f40301e64d739a9d4d5d12091a25",
+        "client_table_key": 13254,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Thunder_P.png",
+      "bytes": 470,
+      "sha256": "38a0fd34fee8e081e873f7ed5495d1b9c6d763a558c2be44e5fcfead08e5e897",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        13168
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\썬더p.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1ea8aee42b5fa8b5a910b330849ebd4e9ac73989a2d5e15e94fdcaf38d5654f2",
+        "client_table_key": 13168,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Tights.png",
+      "bytes": 435,
+      "sha256": "20d09e2d59f0b207bd56e98d7ec6611121f80577cbae4b1580743c56d6e1e2b3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2330
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\타이즈.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d83cf281755e3dc7472eb6164690e189b454dbff17c82bca527be6980b26b025",
+        "client_table_key": 2330,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Town_Sword.png",
+      "bytes": 461,
+      "sha256": "30fb9d5babe086ab157e8c2320407aefb618284562511969e7f968c41a2b64d3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1146
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\타운소드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "7d9b05ef481b789499afff4c725103732274aa787782a0b244491fa5ccdc2292",
+        "client_table_key": 1146,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Turban.png",
+      "bytes": 376,
+      "sha256": "c115673198e897399a91c65d63f87ed9f4e9b1e95fb71bf8bf56d49553db2d52",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2222
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\둥근모자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9b3984ccfd55076719914aa17ba4fafaa0c181621c9d2fabfa1e144e9d73b7ba",
+        "client_table_key": 2222,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Tuxedo.png",
+      "bytes": 544,
+      "sha256": "1e9fa0b390b7a86d83d0e3ca5c3c77895b652e81651e64f8d24f9e1a13242318",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7170
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\턱시도.bmp",
+        "bmp_size": 748,
+        "bmp_sha256": "f41d0d8ce1b730a9f76e4f4e851fb14bd520a63687970f259d0d579f0592c50c",
+        "client_table_key": 7170,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Two_Hand_Sword.png",
+      "bytes": 341,
+      "sha256": "d67de035d9bced6787e8af7e93a7c9fa18b97c212da8deb15234c1b6bfa35e62",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1157
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\투핸드소드.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "b60dfcafc4436cb86911d03b76e6fd80af341061f3e39fb18f6709ff1ff0d4b1",
+        "client_table_key": 1157,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Venom_Knife.png",
+      "bytes": 433,
+      "sha256": "4ab89d6d88a5ea6b2419382c946117f6d51e1296b76019a82a10d61a9ce7cbbc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1771
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\베넘나이프.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "d49e68a02f47497721acfb8627d3988ed44232de172cd9788f20552314e8220a",
+        "client_table_key": 1771,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Violet_Jewel.png",
+      "bytes": 418,
+      "sha256": "4baf629e4c436a11c5cb699424c3fbcc4089309bc6d1d5af8daa2d1641e1d9fc",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        719
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\보라색보석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "c1f711bf3b66b624e3ffa9c1d8567cf57044c066958fb859721a77bfaac21724",
+        "client_table_key": 719,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Violin.png",
+      "bytes": 470,
+      "sha256": "997a422f50d9903583892711cc804636aab7d23bf86ab8037e641dc52bac2b33",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1901
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\바이올린.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "e1497a98388ffcd3ab9189a01dd9ef90e2a44a5368c2e396a67380cf3fa9d316",
+        "client_table_key": 1901,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Vital_Flower.png",
+      "bytes": 493,
+      "sha256": "81e0127cb4ebb4e3fb6a4fc231810fa9867a9f464900ccade953a461a705d576",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6110
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\자스민.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "a7be6a807f4314a6646ad9933051e11fa808924fd438e6e09327428b6f05041e",
+        "client_table_key": 6110,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wad_Of_Cotton.png",
+      "bytes": 403,
+      "sha256": "7a98a2fa689ee55590647ddfa4b336b2371d2842bb0401db718d27c785491e72",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        25233
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\솜뭉치.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "94ae81c327fa78a851b71dbf34a28fa74ca315dee4fbc2ce3e3fa9df4894d8d5",
+        "client_table_key": 25233,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Waghnakh.png",
+      "bytes": 436,
+      "sha256": "f67e2026f02f6ad612cb722cc8d70d547f1c59491623f7e6ab47d425cf14cc2a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1801
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\바그낙.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ef49cf1a303bec12f38cfc9c8685e1384ccda708322937d0ebd047b09e481208",
+        "client_table_key": 1801,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wedding_Bouquet.png",
+      "bytes": 587,
+      "sha256": "cdbd5fa0c33e37d9cd25e9155eeddb8f2d7e6f45d34ce9694f43d3f59ddc88bf",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        745
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\부케.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "1a9ebc29f8d3cc3304905fb72fcf098139158cb7ca54f98c7bbd68ddac628a64",
+        "client_table_key": 745,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wedding_Dress.png",
+      "bytes": 522,
+      "sha256": "071bea48d9c5087557ae7257ebe4621fbc1fbd091c227a8fe3581a18eda1fac3",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2338
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\웨딩드레스.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "4094f7260c9d729cd921745735ce2f7da29f4a9c2c813515c31495e3b963174e",
+        "client_table_key": 2338,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wedding_Veil.png",
+      "bytes": 410,
+      "sha256": "f4175977bb18bd498f0365163e31e939cdd1137baa0ba9edf72b291232ddb71f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2206
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\면사포.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "2ffc75870e1d3f9d9d44077e6fb3ae38ac7dccccd1cc293a6d27fd81e764954b",
+        "client_table_key": 2206,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Well_Ripened_Berry.png",
+      "bytes": 444,
+      "sha256": "73b4613433f5c74f259c72e83db2d6b9076b461fc50a7c8b1c41a5b908572279",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6106
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\딸기.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "53f6247325f4e8ce598bc37247b4907ed5b567f2e50f758a7330eae4f77dc9ea",
+        "client_table_key": 6106,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wind_Stone.png",
+      "bytes": 491,
+      "sha256": "4b5b3988d729d96965323c1ac427a299fe563705784552cc9e4744bce5e554cf",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7523
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\풍령석.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "56cf7db954d419ab334bbf681b5d8ffd23629549e99cdf1d7abdb21b64368289",
+        "client_table_key": 7523,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wind_Stone_4th.png",
+      "bytes": 484,
+      "sha256": "c82187f5dd597e22d62cd8bc3ec7c21eac419f4d9237b590bb8126ca9fb2a76c",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1000291
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\wind_stone_4th.bmp",
+        "bmp_size": 1782,
+        "bmp_sha256": "2e18e174807e6415ac922711ffde68b331dfda42456cb6691071663bf18f1637",
+        "client_table_key": 1000291,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wire.png",
+      "bytes": 412,
+      "sha256": "7cb53054eece4c2d6d66a1feb684c3f82af0c56edb4164ceca37e8bbd9ecdd7f",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        1954
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\와이어.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "134a1a4a69c94baa8a53ddab7452eb24f4574f093f64cd8c1ca10fe07827d0b7",
+        "client_table_key": 1954,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Wooden_Mail.png",
+      "bytes": 494,
+      "sha256": "3532f0cb2b192aeb0c9ff9ac2d807f93e373b68d32d2fb694d56e327b61c66cb",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        2328
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\우든메일.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "052eb38aef9c2ce1b3635b82ab63dd2508bd877e07cae0c726c0d3dc601278cb",
+        "client_table_key": 2328,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Yellow_Potion.png",
+      "bytes": 477,
+      "sha256": "596533f82825938e112a08c95f4273503271c728b961e89cd8a004346c470963",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        503
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\노란포션.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "16fd3b49e7c4a327278ecf12bc38f75e3ead807e24ba4bbb1b908187755cae21",
+        "client_table_key": 503,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Yellow_Spice.png",
+      "bytes": 392,
+      "sha256": "4a3789a921dcd2df96407115b9608f48f04c59512a9cc11284add6d6decdfd2a",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        7452
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\노란향신료.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "ebe8d64cd52b9604d6bc4523727aed5f4b0f42e6311403460b358678910a0127",
+        "client_table_key": 7452,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Yellow_Wish_Pts.png",
+      "bytes": 345,
+      "sha256": "ef562e86416ea172a21f00b8ecd1bbd0c80cf3b0308388ca5cfc776ffaa2f37b",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        6362
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\옐로우위시포인트.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "9fe03b97ecc50caee0c6f72693ac0cd6fd3ab4651a5a900cac70a688a8a4758d",
+        "client_table_key": 6362,
+        "client_field": "identifiedResourceName"
+      }
+    },
+    {
+      "path": "ro/client/items/Yummy_Meat.png",
+      "bytes": 401,
+      "sha256": "5794f668fb24711a7375b6c40240c32421c2fb57a7cde6630ad1cbf961d33d2e",
+      "width": 24,
+      "height": 24,
+      "itemIds": [
+        11616
+      ],
+      "public_repo_allowed": false,
+      "source_provenance": {
+        "kind": "CLIENT_TABLE_ID_EXACT_GRF_RESOURCE_BMP_CONVERSION",
+        "archive": "data.grf",
+        "archive_sha256": "1c7d68f70714937abbd3741a6b3aea34a7ed9da63428941d5df453efacd1c0ad",
+        "archive_internal_path": "data\\texture\\유저인터페이스\\item\\세비지베베모자.bmp",
+        "bmp_size": 1654,
+        "bmp_sha256": "baeef4a1a90595537c000091565eac685fbb16828c9ac010d34ec75b54efb07a",
+        "client_table_key": 11616,
+        "client_field": "identifiedResourceName"
+      }
+    }
+  ],
+  "admission": "PENDING_RELEASE_OWNER",
+  "production_authority": false
+}

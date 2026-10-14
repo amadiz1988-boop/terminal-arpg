@@ -2,10 +2,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 const sessionIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const commandPattern = /^[a-z][a-z0-9_]{0,30}$/;
-const argumentsPattern = /^[A-Za-z0-9_,.\- ]{0,200}$/;
+const validArguments = value => Buffer.byteLength(value, 'utf8') <= 200 &&
+  Array.from(value).every(char => char.codePointAt(0) >= 32 && char.codePointAt(0) !== 127);
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const m1HealthSnapshotPattern = /^d=([01]);hp=(\d+);max=(\d+);m=([a-z0-9_]{1,31});x=(\d+);y=(\d+)$/;
-const requestFields = new Set(['fixtureRole', 'command', 'arguments', 'requestId']);
+const requestFields = new Set(['fixtureRole', 'accountId', 'characterId', 'command', 'arguments', 'requestId']);
 const fixtureRoles = new Set(['TEST_SUPERUSER', 'TEST_PLAYER']);
 
 export function fixtureTransportEnabled(kind, environment = process.env) {
@@ -15,6 +16,13 @@ export function fixtureTransportEnabled(kind, environment = process.env) {
 }
 
 export function resolveCanonicalTestFixture(registry, role) {
+  const explicit = /^TEST_ACCOUNT_(\d+)_(\d+)$/.exec(String(role));
+  if (explicit) {
+    const accountId = Number(explicit[1]), charId = Number(explicit[2]);
+    if ([accountId, charId].every(id => Number.isSafeInteger(id) && id > 0 && id <= 0xffffffff))
+      return { ok: true, role, accountId, charId };
+    return { ok: false, status: 403, error: 'fixture_identity_rejected' };
+  }
   if (!fixtureRoles.has(role))
     return { ok: false, status: 403, error: 'fixture_identity_rejected' };
   const fixture = registry?.identities?.find((entry) => entry?.logicalRole === role);
@@ -33,12 +41,16 @@ export function normalizeTestFixtureCommand(body, registry, adminContext, reques
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).some((field) => !requestFields.has(field)))
     return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
-  const fixture = resolveCanonicalTestFixture(registry, String(body.fixtureRole ?? ''));
+  if ((body.accountId !== undefined || body.characterId !== undefined) &&
+      (body.fixtureRole !== undefined || ![body.accountId, body.characterId].every(Number.isSafeInteger)))
+    return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
+  const fixture = resolveCanonicalTestFixture(registry, body.accountId !== undefined
+    ? `TEST_ACCOUNT_${body.accountId}_${body.characterId}` : String(body.fixtureRole ?? ''));
   if (!fixture.ok) return fixture;
   const { role, accountId, charId } = fixture;
   const command = String(body.command ?? '');
   const argumentsText = String(body.arguments ?? '');
-  if (!commandPattern.test(command) || !argumentsPattern.test(argumentsText))
+  if (!commandPattern.test(command) || !validArguments(argumentsText))
     return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
   const id = String(body.requestId ?? requestId ?? '').toLowerCase();
   if (!commandIdPattern.test(id))
@@ -105,6 +117,7 @@ function commandRow(output) {
     resultingRevision: row[6] ? Number(row[6]) : null,
     acceptedAt: row[7] || null, confirmedAt: row[8] || null,
     payloadHash: row[9] || '',
+    payload: row[10] || '',
   };
 }
 
@@ -112,7 +125,7 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
   async function readCommand(fixture, requestId) {
     const output = await sql(`SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,
       COALESCE(c.reason_code,''),COALESCE(c.resulting_revision,''),COALESCE(c.accepted_at,''),
-      COALESCE(c.confirmed_at,''),c.payload_hash FROM persistent_agent_command c
+      COALESCE(c.confirmed_at,''),c.payload_hash,c.payload FROM persistent_agent_command c
       JOIN persistent_agent_state s ON s.char_id=c.char_id
       WHERE c.command_id='${escapeSql(requestId)}' AND c.char_id=${fixture.charId}
       AND s.account_id=${fixture.accountId} LIMIT 1;`);
@@ -133,8 +146,12 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     const normalized = normalizeTestFixtureCommand(body, registry, adminContext, fallbackId);
     const requestId = normalized.ok ? normalized.requestId : fallbackId;
     const actor = normalized.ok ? normalized : { accountId: 0, charId: 0 };
-    const auditAttempt = async (code) => audit({ accountId: actor.accountId, charId: actor.charId,
-      eventType: 'TEST_FIXTURE_REQUEST', errorCode: code, commandId: requestId });
+    const auditAttempt = async (code) => {
+      if (normalized.ok) await audit({ accountId: actor.accountId, charId: actor.charId,
+        eventType: 'TEST_FIXTURE_COMMAND_NAME', errorCode: normalized.payload.command, commandId: requestId });
+      await audit({ accountId: actor.accountId, charId: actor.charId,
+        eventType: 'TEST_FIXTURE_REQUEST', errorCode: code, commandId: requestId });
+    };
     if (!normalized.ok) {
       await auditAttempt(normalized.error);
       return { status: normalized.status, body: { requestId, state: 'DENIED', error: normalized.error } };
@@ -142,6 +159,27 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     if (!await fixtureStillEligible(normalized)) {
       await auditAttempt('fixture_identity_rejected');
       return { status: 403, body: { requestId, state: 'FIXTURE_IDENTITY_REJECTED' } };
+    }
+    const matchesRequest = (command) => {
+      if (!command || command.action !== queueAction) return false;
+      try {
+        const original = JSON.parse(command.payload);
+        return original.actorAccountId === normalized.accountId && original.actorCharId === normalized.charId &&
+          original.command === normalized.payload.command &&
+          (original.arguments ?? '') === (normalized.payload.arguments ?? '');
+      } catch { return false; }
+    };
+    const responseFor = (command) => ({ status: 202, body: { requestId, fixtureRole: normalized.role,
+      actorAccountId: normalized.accountId, actorCharId: normalized.charId,
+      command: normalized.payload.command, ...testFixtureCommandResult(command) } });
+    const existing = await readCommand(normalized, requestId);
+    if (existing) {
+      if (matchesRequest(existing)) {
+        await auditAttempt('replayed');
+        return responseFor(existing);
+      }
+      await auditAttempt('idempotency_conflict');
+      return { status: 409, body: { requestId, state: 'FAILED', error: 'idempotency_conflict' } };
     }
     const stateOutput = await sql(`SELECT account_id,revision FROM persistent_agent_state
       WHERE char_id=${normalized.charId} LIMIT 1;`);
@@ -163,15 +201,12 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
       VALUES ('${escapeSql(requestId)}',${normalized.charId},'${queueAction}',
       '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
     const command = await readCommand(normalized, requestId);
-    if (!command || command.action !== queueAction || command.expectedRevision !== revision ||
-        command.payloadHash !== payloadHash) {
+    if (!matchesRequest(command)) {
       await auditAttempt('idempotency_conflict');
       return { status: 409, body: { requestId, state: 'FAILED', error: 'idempotency_conflict' } };
     }
     await auditAttempt('queued').catch(() => {});
-    return { status: 202, body: { requestId, fixtureRole: normalized.role,
-      actorAccountId: normalized.accountId, actorCharId: normalized.charId,
-      command: normalized.payload.command, ...testFixtureCommandResult(command) } };
+    return responseFor(command);
   }
 
   async function result(requestId, role, adminContext) {
@@ -194,6 +229,8 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
       actorAccountId: fixture.accountId, actorCharId: fixture.charId,
       ...testFixtureCommandResult(command),
       resolvedGroup: match?.[1] === 'NA' ? null : (match ? Number(match[1]) : null),
+      commandStatus: command.status, expectedRevision: command.expectedRevision,
+      resultingRevision: command.resultingRevision,
       permission: match?.[2] ?? 'UNKNOWN', execution: match?.[3] ?? 'NOT_REACHED',
       nativeResultAt: nativeResultAt || null,
       acceptedAt: command.acceptedAt, confirmedAt: command.confirmedAt } };

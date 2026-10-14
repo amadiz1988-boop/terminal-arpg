@@ -3,7 +3,6 @@
   "sourceSha": "821fa657d14285e62fc765517cf26752d57a7665",
   "classificationCheckpoint": "78964bbcd5491605e8347b987731be6b91308168",
   "researchSha256": "8f4a694ec9a5234bd23f124148ee1047ccfc401b2660f17843d9b070c22f351e",
-  "labelsSource": "Linear G8L-28; item assignments unchanged from 0fccd808",
   "categories": [
     {
       "id": "popular",
@@ -11,11 +10,11 @@
     },
     {
       "id": "consumables",
-      "label": "消耗／恢復"
+      "label": "消耗道具"
     },
     {
-      "id": "ammunition",
-      "label": "彈藥／投射物"
+      "id": "cooking",
+      "label": "料理材料"
     },
     {
       "id": "weapons",
@@ -23,15 +22,15 @@
     },
     {
       "id": "armor",
-      "label": "防具／裝備"
+      "label": "防具"
+    },
+    {
+      "id": "ammunition",
+      "label": "彈藥箭矢"
     },
     {
       "id": "skills",
-      "label": "技能／職業用品"
-    },
-    {
-      "id": "cooking",
-      "label": "食物／料理／材料"
+      "label": "技能用品"
     },
     {
       "id": "pets",
@@ -39,11 +38,7 @@
     },
     {
       "id": "misc",
-      "label": "雜貨／生活／收藏"
-    },
-    {
-      "id": "all",
-      "label": "全部商品"
+      "label": "生活雜貨"
     }
   ],
   "items": {

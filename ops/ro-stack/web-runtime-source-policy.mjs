@@ -52,7 +52,7 @@ export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control combat-sse cr-supply-config-test ' +
     'discord-account-auth discord-oauth gacha-media google-account-auth google-oauth grind-hub-routing ' +
-    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane ro-asset-resolver ' +
+    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate ro-asset-resolver ' +
     'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +

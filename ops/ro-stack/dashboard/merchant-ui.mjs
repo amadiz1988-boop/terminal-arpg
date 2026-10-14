@@ -121,7 +121,7 @@ export class MerchantController {
           throw Error('MERCHANT_CATALOG_CHANGED');
         }
         const rows = snapshot.shops[0].buy;
-        if (category !== 'all' && rows.some(row => row.category !== category)) throw Error('MERCHANT_CATEGORY_INVALID');
+        if (rows.some(row => row.category !== category)) throw Error('MERCHANT_CATEGORY_INVALID');
         this.cache.set(key, rows);
         // A category request may also carry a fresher Native revision/state.
         if (snapshot.revision >= this.snapshot.revision) this.applyState(snapshot);
@@ -157,8 +157,7 @@ export class MerchantController {
       this.stateLoading = true;
       this.applyState(verifiedSnapshot);
       try {
-        // An empty 熱門補給 opens 全部商品 so the first view is never a blank disabled tab.
-        if (this.scopeKey) await this.selectCategory(this.snapshot.categories?.find(c => c.id === 'popular')?.count === 0 ? 'all' : 'popular');
+        if (this.scopeKey) await this.selectCategory('popular');
       } finally {
         if (life === this.lifecycle) {
           this.stateLoading = false; this.emit('IDLE', this.snapshot);

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { createTestCharacterLifecycleRoute } from './test-character-lifecycle.mjs';
 import { readFile, mkdir, open } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -288,6 +289,8 @@ export function createAdminRescueTransport(deps) {
 
 export function createAdminRescueRoute({ resolveContext, originAllowed, requestBody, json,
   sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, ...deps }) {
+  const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
+    originAllowed, requestBody, json, issueGrant });
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });
   const transport = createAdminRescueTransport({ ...deps, audit, store });
@@ -300,6 +303,7 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
     finally { deps.locks?.delete(charId); }
   }
   return async (url, request, response) => {
+    if (await lifecycle(url, request, response)) return true;
     const match = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(agent\/stop|grind-target|supply-rules|storage-deposit|rescue-state|rescue-commands\/[0-9a-f-]{36}|quarantine-recovery(?:\/[0-9a-f-]{36})?)$/i);
     if (!match) return false;
     const [action, id] = match[2].startsWith('agent/') ? ['stop'] : match[2].split('/');
