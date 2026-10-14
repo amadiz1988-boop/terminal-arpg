@@ -42,8 +42,20 @@ node ops/ro-stack/single-item-deploy.mjs rollback --target <root> [--id <id>] [-
 ```
 
 `deploy` 沒有 `--execute true` 時只輸出 plan。目標路徑含 `production` 時需另加 `--production true`。
-Hooks：`restart`、`reload`、`backup`、`applyData`、`dataCheck`、`restoreData`、`verify`。內建 `restart`（dashboard-service.ps1 stop／start）與 `verify`（health＋probe）；項目需要卻缺少的 hook 會使 plan 回 `HOOK_REQUIRED`。login／AFK 冒煙需由 `verify` hook 接上既有 TEST_PLAYER 流程。
+Hooks：`restart`、`reload`、`backup`、`applyData`、`dataCheck`、`restoreData`、`verify`。項目需要卻缺少的 hook 會使 plan 回 `HOOK_REQUIRED`。
+
+- 內建 `restart`：`dashboard-service.ps1` stop／start。
+- 內建 `verify`：health＋probe＋TEST_PLAYER login／AFK 冒煙，三項都通過才算通過。冒煙需 `--smoke-origin`（例如 `http://127.0.0.1:8788`），未提供即 `SMOKE_ORIGIN_REQUIRED`。
+- `--commands <json>` 提供命令型 hooks：`{"reload":[argv],"backup":[argv],"restore":[argv],"applyData":[argv],"dataCheck":[argv]}`。命令不經 shell、在目標目錄執行，exit 0 為成功。工具附加參數：reload `--scope <scope> --files a,b`；backup `--out <備份檔> --files ...`；restore `--in <備份檔>`；applyData／dataCheck `--files ...`。repo 內沒有安全的 rAthena reload 機制，reload 命令由操作者提供。
+- 設定項目只保留前一版設定檔，回滾時換回並再 reload 一次，不做備份。backup 只在 data 項目執行，rollback 時用 restore 還原該份備份。
+- `--hooks <module.mjs>` 的 default export 可覆寫以上任何 hook。
+
+### TEST_PLAYER login／AFK 冒煙
+
+`smoke` 指令或內建 `verify` 以 Web 客戶端同一組 API 執行：`POST /api/account` 登入、`GET /api/session?view=entry` 確認帳號與角色、`GET /api/state?view=entry` 確認 `automation.running=true`（AFK 迴圈運作中）、最後 `DELETE /api/account` 登出。不啟動也不停止掛機。TEST_PLAYER 需處於掛機狀態，冒煙才會通過。
+
+帳密只在執行時由工具讀取 `C:\Users\Administrator\.ro-secrets\test-player.env`（`--secrets` 可改路徑，測試用假檔）。鍵名依序取 `RO_TEST_PLAYER_USERNAME`／`TEST_PLAYER_USERNAME`／`USERNAME` 與對應 `PASSWORD`。讀到的值登記為秘密，CLI 輸出、錯誤與 receipt 都先經 `redact()`，原值、URL 編碼與 JSON 跳脫形式都換成 `[REDACTED]`。帳密不得寫入 log、commit 或對話。
 
 ## 正式機使用條件
 
-Opus 審查 CLEAN，且已在非正式目錄完成一次部署＋回滾並留下證據，才可用於正式機。在此之前正式部署沿用舊流程。
+PR #76 合併後才可用於正式機，硬規則見 [agents-pc-dispatch.md](agents-pc-dispatch.md) 的 GitHub First Production 硬規則。合併前正式部署沿用舊流程。非正式目錄的部署＋回滾證據記錄在 G8L-216 run 的 RESULT2。

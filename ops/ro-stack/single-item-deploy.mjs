@@ -290,7 +290,7 @@ function writeAtomic(file, buf) {
   fs.writeFileSync(tmp, buf);
   fs.renameSync(tmp, file);
 }
-const saveReceipt = (dir, r) => writeAtomic(path.join(dir, 'receipt.json'), JSON.stringify(r, null, 2) + '\n');
+const saveReceipt = (dir, r) => writeAtomic(path.join(dir, 'receipt.json'), redact(JSON.stringify(r, null, 2)) + '\n');
 async function runActions(hooks, actions, receipt, { skipData = false } = {}) {
   for (const a of actions) {
     if (a.kind === 'data' && !skipData) {
@@ -395,9 +395,97 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
   return { status: receipt.status, id, restored, data, verification: v };
 }
 
+// Secrets the tool has loaded. Receipts and CLI output pass through redact(), so a value read
+// from the TEST_PLAYER env file never reaches stdout, logs or receipts.
+const SECRETS = new Set();
+export const TEST_PLAYER_ENV = 'C:/Users/Administrator/.ro-secrets/test-player.env';
+const USER_KEYS = ['RO_TEST_PLAYER_USERNAME', 'TEST_PLAYER_USERNAME', 'USERNAME'];
+const PASS_KEYS = ['RO_TEST_PLAYER_PASSWORD', 'TEST_PLAYER_PASSWORD', 'PASSWORD'];
+export function redact(text) {
+  let out = String(text);
+  for (const v of SECRETS) for (const form of new Set([v, encodeURIComponent(v), JSON.stringify(v).slice(1, -1)])) out = out.split(form).join('[REDACTED]');
+  return out;
+}
+export function readTestPlayer(file = TEST_PLAYER_ENV) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { throw fail('TEST_PLAYER_ENV_UNREADABLE'); }
+  const env = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/);
+    if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+  const user = USER_KEYS.map((k) => env[k]).find(Boolean), password = PASS_KEYS.map((k) => env[k]).find(Boolean);
+  if (!user || !password) throw fail('TEST_PLAYER_CREDENTIALS_MISSING');
+  SECRETS.add(user); SECRETS.add(password);
+  return { user, password };
+}
+
+// Login + AFK smoke as TEST_PLAYER over the player API the Web client uses: login
+// (POST /api/account), session readback, AFK loop running (GET /api/state?view=entry), logout.
+// Read-only for the character: it never starts or stops automation.
+export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fetchImpl = fetch, timeoutMs = 15000 }) {
+  let u;
+  try { u = new URL(origin); } catch { throw fail('SMOKE_ORIGIN_REJECTED'); }
+  if (u.username || u.password || !(u.protocol === 'https:' || (u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname)))) throw fail('SMOKE_ORIGIN_REJECTED');
+  const { user, password } = readTestPlayer(secretsFile ?? TEST_PLAYER_ENV);
+  const call = async (method, p, { body, cookie } = {}) => {
+    const r = await fetchImpl(u.origin + p, { method, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs),
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let json = null;
+    try { json = await r.json(); } catch { /* non-JSON body */ }
+    return { status: r.status, json, setCookie: r.headers.get('set-cookie') ?? '' };
+  };
+  const result = { login: { status: 'FAIL' }, afk_loop: { status: 'FAIL' } };
+  let cookie = null;
+  try {
+    const t0 = performance.now(), login = await call('POST', '/api/account', { body: { username: user, password } });
+    cookie = login.setCookie.match(/(?:^|[,;]\s*)(ro_session=[^;,\s]+)/)?.[1] ?? null;
+    if (login.status !== 200 || !cookie) { result.login = { status: 'FAIL', http: login.status, error: String(login.json?.error ?? 'NO_SESSION') }; return result; }
+    if (login.json?.registered) { result.login = { status: 'FAIL', error: 'UNEXPECTED_REGISTRATION' }; return result; }
+    const session = await call('GET', '/api/session?view=entry', { cookie });
+    const ok = session.status === 200 && session.json?.account?.characterId != null;
+    result.login = { status: ok ? 'PASS' : 'FAIL', http: session.status, ms: Math.round(performance.now() - t0), has_character: session.json?.account?.characterId != null };
+    if (!ok) return result;
+    const t1 = performance.now(), state = await call('GET', '/api/state?view=entry', { cookie });
+    const running = state.json?.automation?.running === true;
+    result.afk_loop = { status: state.status === 200 && running ? 'PASS' : 'FAIL', http: state.status, running, mode: state.json?.automation?.mode ?? null,
+      online: state.json?.character?.online ?? null, ms: Math.round(performance.now() - t1) };
+    return result;
+  } catch (e) {
+    result.error = e.message;
+    return result;
+  } finally {
+    if (cookie) result.logout = await call('DELETE', '/api/account', { cookie }).then((r) => r.status, () => 'FAILED');
+    result.ok = result.login.status === 'PASS' && result.afk_loop.status === 'PASS';
+    Object.assign(result, JSON.parse(redact(JSON.stringify(result))));
+  }
+}
+
+// Command hooks from a JSON file: {"reload":[argv],"backup":[argv],"restore":[argv],"applyData":[argv],"dataCheck":[argv]}.
+// No safe in-repo rAthena reload mechanism exists, so the operator supplies the command; the tool
+// appends its arguments and runs it without a shell in the target directory; exit 0 = success.
+export function commandHooks(config, target) {
+  for (const [name, argv] of Object.entries(config))
+    if (!Array.isArray(argv) || !argv.length || !argv.every((x) => typeof x === 'string')) throw fail('COMMAND_CONFIG_INVALID', { name });
+  const run = (name, extra) => {
+    const argv = config[name];
+    const r = spawnSync(argv[0], [...argv.slice(1), ...extra], { cwd: target, encoding: 'utf8', windowsHide: true, timeout: 600000 });
+    if (r.error || r.status !== 0) throw fail(name.toUpperCase() + '_COMMAND_FAILED', { exit: r.status, out: redact(String(r.stderr || r.stdout || '').trim().slice(-300)) });
+    return redact(String(r.stdout ?? '').trim().slice(-300));
+  };
+  const hooks = {};
+  if (config.reload) hooks.reload = async ({ scope, files }) => ({ out: run('reload', ['--scope', scope, '--files', files.join(',')]) });
+  // deploy() calls backup only for data items; rollback() restores that backup.
+  if (config.backup) hooks.backup = async ({ files, dir }) => { const out = path.join(dir, 'player-data-backup.sql'); run('backup', ['--out', out, '--files', files.join(',')]); return { path: out }; };
+  if (config.restore) hooks.restoreData = async ({ backup }) => ({ out: run('restore', ['--in', backup.path]) });
+  if (config.applyData) hooks.applyData = async ({ files }) => ({ out: run('applyData', ['--files', files.join(',')]) });
+  if (config.dataCheck) hooks.dataCheck = async ({ files }) => { try { return { ok: true, out: run('dataCheck', ['--files', files.join(',')]) }; } catch (e) { return { ok: false, error: e.message, details: e.details }; } };
+  return hooks;
+}
+
 // Default hooks for the canonical Windows host. Hooks the item needs but that are absent block
-// the plan (HOOK_REQUIRED); --hooks <module.mjs> supplies or overrides them.
-export function defaultHooks(target) {
+// the plan (HOOK_REQUIRED); --commands <json> and --hooks <module.mjs> supply or override them.
+export function defaultHooks(target, { smokeOrigin, secretsFile } = {}) {
   const ps = (action) => {
     const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(target, 'ops', 'ro-stack', 'dashboard-service.ps1'), action], { encoding: 'utf8', windowsHide: true, timeout: 180000 });
     return { ok: r.status === 0, out: String(r.stdout ?? '').trim().slice(-200) };
@@ -407,7 +495,11 @@ export function defaultHooks(target) {
       if (service !== 'dashboard') throw fail('UNKNOWN_SERVICE', { service });
       for (const a of ['stop', 'start']) if (!ps(a).ok) throw fail('RESTART_FAILED', { step: a });
     },
-    async verify() { const checks = { health: ps('health'), probe: ps('probe') }; return { ok: checks.health.ok && checks.probe.ok, checks }; },
+    async verify() {
+      const checks = { health: ps('health'), probe: ps('probe') };
+      checks.smoke = smokeOrigin ? await smokeLoginAfk({ origin: smokeOrigin, secretsFile }) : { ok: false, error: 'SMOKE_ORIGIN_REQUIRED' };
+      return { ok: checks.health.ok && checks.probe.ok && checks.smoke.ok, checks };
+    },
   };
 }
 
@@ -415,15 +507,18 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const [cmd, ...rest] = process.argv.slice(2);
   const a = Object.fromEntries(rest.flatMap((x, i, v) => (x.startsWith('--') ? [[x.slice(2), v[i + 1]]] : [])));
   const run = async () => {
+    if (cmd === 'smoke') return smokeLoginAfk({ origin: a['smoke-origin'], secretsFile: a.secrets });
     if (!a.target) throw fail('TARGET_REQUIRED');
-    const hooks = { ...defaultHooks(a.target), ...(a.hooks ? (await import(pathToFileURL(path.resolve(a.hooks)).href)).default : {}) };
+    const commands = a.commands ? commandHooks(JSON.parse(fs.readFileSync(a.commands, 'utf8')), a.target) : {};
+    const hooks = { ...defaultHooks(a.target, { smokeOrigin: a['smoke-origin'], secretsFile: a.secrets }), ...commands,
+      ...(a.hooks ? (await import(pathToFileURL(path.resolve(a.hooks)).href)).default : {}) };
     const opts = { repo: a.repo ?? process.cwd(), target: a.target, files: a.files?.split(',').filter(Boolean), range: a.range, ref: a.ref, hooks, production: a.production === 'true' };
     if (cmd === 'plan' || (cmd === 'deploy' && a.execute !== 'true')) { const p = planDeploy(opts); delete p._src; return p; }
     if (cmd === 'deploy') return deploy(opts);
     if (cmd === 'rollback' && a.execute === 'true') return rollback({ target: a.target, id: a.id, hooks });
     if (cmd === 'rollback') return { status: 'DRY_RUN', note: 'add --execute true' };
-    throw fail('USAGE', { usage: 'plan|deploy|rollback --repo <src> --target <root> (--files a,b | --range A...B) [--ref sha] [--hooks m.mjs] [--execute true]' });
+    throw fail('USAGE', { usage: 'plan|deploy|rollback --repo <src> --target <root> (--files a,b | --range A...B) [--ref sha] [--commands c.json] [--smoke-origin url] [--secrets env] [--hooks m.mjs] [--execute true] | smoke --smoke-origin url [--secrets env]' });
   };
-  run().then((r) => { process.stdout.write(JSON.stringify(r, null, 2) + '\n'); process.exitCode = ['PASS', 'DEPLOYED', 'ROLLED_BACK', 'DRY_RUN'].includes(r.status) ? 0 : 2; })
-    .catch((e) => { process.stdout.write(JSON.stringify({ status: 'ERROR', error: e.message, details: e.details ?? null }) + '\n'); process.exitCode = 1; });
+  run().then((r) => { process.stdout.write(redact(JSON.stringify(r, null, 2)) + '\n'); process.exitCode = ['PASS', 'DEPLOYED', 'ROLLED_BACK', 'DRY_RUN'].includes(r.status) || r.ok === true ? 0 : 2; })
+    .catch((e) => { process.stdout.write(redact(JSON.stringify({ status: 'ERROR', error: e.message, details: e.details ?? null })) + '\n'); process.exitCode = 1; });
 }

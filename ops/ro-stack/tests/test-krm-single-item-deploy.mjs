@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { planDeploy, deploy, rollback, classify, STATE_DIR } from '../single-item-deploy.mjs';
+import http from 'node:http';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { planDeploy, deploy, rollback, classify, commandHooks, smokeLoginAfk, redact, STATE_DIR } from '../single-item-deploy.mjs';
+
+const TOOL = fileURLToPath(new URL('../single-item-deploy.mjs', import.meta.url));
 
 const BASE = {
   'ops/ro-stack/dashboard.mjs': "import {a} from './lib.mjs';\nconst r = ['/api/shop', '/api/old'];\nconst e = {event: 'tick'};\nsql('CREATE TABLE IF NOT EXISTS shop_log (id INT)');\nsql('SELECT * FROM shop_log');\n",
@@ -203,4 +207,134 @@ test('failed verification rolls the item back automatically', async (t) => {
   assert.equal(out.rollback.status, 'ROLLED_BACK');
   assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
   assert.deepEqual(r.names(), ['restart', 'verify', 'restart', 'verify']);
+});
+
+// A node script used as a command hook: logs its argv, writes --out when asked, exits with HOOK_EXIT.
+function commandFixture(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-cmd-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const script = path.join(dir, 'hook.mjs'), log = path.join(dir, 'calls.jsonl');
+  fs.writeFileSync(script, `import fs from 'node:fs';
+const [name, ...args] = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify([name, args]) + '\\n');
+const out = args.indexOf('--out');
+if (out >= 0) fs.writeFileSync(args[out + 1], 'dump');
+process.exit(Number(process.env.HOOK_EXIT ?? 0));
+`);
+  const cmd = (name) => [process.execPath, script, name];
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  return { cmd, calls };
+}
+const okVerify = async () => ({ ok: true });
+
+test('config deploy keeps the previous config, reloads through the command hook, no backup; rollback swaps it back', async (t) => {
+  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
+  const c = commandFixture(t);
+  const hooks = { ...commandHooks({ reload: c.cmd('reload'), backup: c.cmd('backup') }, f.target), verify: okVerify };
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks });
+  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
+  assert.equal(out.receipt.backup, null, 'config-only deploy takes no backup');
+  assert.deepEqual(c.calls(), [['reload', ['--scope', 'battle_conf', '--files', 'conf/battle/exp.conf']]]);
+  assert.equal(read(f.target, `${STATE_DIR}/${out.id}/prev/conf/battle/exp.conf`), BASE['conf/battle/exp.conf']);
+  assert.equal(read(f.target, 'conf/battle/exp.conf'), 'base_exp_rate: 200\n');
+  const rb = await rollback({ target: f.target, hooks });
+  assert.equal(rb.status, 'ROLLED_BACK');
+  assert.equal(rb.data, 'NONE');
+  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
+  assert.deepEqual(c.calls().map((x) => x[0]), ['reload', 'reload'], 'rollback reloads the restored config');
+});
+
+test('player-data command hooks back up before writing and restore that backup on rollback', async (t) => {
+  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const c = commandFixture(t);
+  const hooks = { ...commandHooks({ backup: c.cmd('backup'), restore: c.cmd('restore'), applyData: c.cmd('applyData'), dataCheck: c.cmd('dataCheck') }, f.target), verify: okVerify };
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks });
+  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
+  assert.deepEqual(c.calls().map((x) => x[0]), ['backup', 'applyData', 'dataCheck']);
+  assert.equal(path.basename(out.receipt.backup.path), 'player-data-backup.sql');
+  const rb = await rollback({ target: f.target, hooks });
+  assert.equal(rb.data, 'RESTORED');
+  assert.deepEqual(c.calls().at(-1), ['restore', ['--in', out.receipt.backup.path]]);
+  assert.equal(fs.existsSync(path.join(f.target, 'sql-files/upgrades/b.sql')), false);
+  // A failing reload command fails the deploy and rolls the config back.
+  const f2 = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 300\n' });
+  process.env.HOOK_EXIT = '3';
+  try {
+    const bad = await deploy({ repo: f2.repo, target: f2.target, files: ['conf/battle/exp.conf'], hooks: { ...commandHooks({ reload: c.cmd('reload') }, f2.target), verify: okVerify } });
+    assert.equal(bad.status, 'FAILED_ROLLED_BACK');
+    assert.equal(bad.error, 'RELOAD_COMMAND_FAILED');
+  } finally { delete process.env.HOOK_EXIT; }
+  assert.equal(read(f2.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
+  assert.throws(() => commandHooks({ reload: 'not-an-argv' }, f2.target), /COMMAND_CONFIG_INVALID/);
+});
+
+// Fake player API (POST/DELETE /api/account, GET /api/session, GET /api/state). It echoes the
+// username back in error bodies so redaction is exercised on real responses.
+async function fakeDashboard(t, { running = true, loginStatus = 200 } = {}) {
+  const seen = [];
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    seen.push(`${req.method} ${req.url}`);
+    const send = (status, obj, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/account' && req.method === 'POST') {
+      const { username } = JSON.parse(body);
+      return loginStatus === 200 ? send(200, { account: { username }, registered: false }, { 'set-cookie': 'ro_session=tok123; Path=/; HttpOnly' })
+        : send(loginStatus, { error: `bad login for ${username}` });
+    }
+    if (req.url === '/api/account' && req.method === 'DELETE') return send(200, { ok: true });
+    if (req.headers.cookie !== 'ro_session=tok123') return send(401, { error: 'login' });
+    if (req.url === '/api/session?view=entry') return send(200, { account: { username: 'echo', characterId: 150001 } });
+    if (req.url === '/api/state?view=entry') return send(200, { automation: { running, mode: running ? 'FARM' : 'PERSISTENT_IDLE' }, character: { online: true } });
+    send(404, {});
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  return { origin: `http://127.0.0.1:${server.address().port}`, seen };
+}
+function fakeSecrets(t, user, password) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-secrets-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'test-player.env');
+  fs.writeFileSync(file, `# fake\nRO_TEST_PLAYER_USERNAME=${user}\nRO_TEST_PLAYER_PASSWORD="${password}"\n`);
+  return file;
+}
+function cliSmoke(origin, secretsFile) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [TOOL, 'smoke', '--smoke-origin', origin, '--secrets', secretsFile], { windowsHide: true });
+    let out = '';
+    child.stdout.on('data', (b) => { out += b; });
+    child.stderr.on('data', (b) => { out += b; });
+    child.on('close', (code) => resolve({ code, out }));
+  });
+}
+
+test('login/AFK smoke logs in as TEST_PLAYER, reads AFK state, logs out, and never prints the credentials', async (t) => {
+  const user = 'fake_user_7Q', password = 'fake p@ss/word"9';
+  const secrets = [user, password, encodeURIComponent(password)];
+  const secretsFile = fakeSecrets(t, user, password);
+  const d = await fakeDashboard(t);
+  const ok = await smokeLoginAfk({ origin: d.origin, secretsFile });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.afk_loop.running, true);
+  assert.equal(ok.logout, 200);
+  assert.deepEqual(d.seen, ['POST /api/account', 'GET /api/session?view=entry', 'GET /api/state?view=entry', 'DELETE /api/account']);
+  const idle = await smokeLoginAfk({ origin: (await fakeDashboard(t, { running: false })).origin, secretsFile });
+  assert.equal(idle.ok, false);
+  assert.equal(idle.afk_loop.status, 'FAIL');
+  const denied = await smokeLoginAfk({ origin: (await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile });
+  assert.equal(denied.login.status, 'FAIL');
+  assert.equal(denied.login.error, 'bad login for [REDACTED]', 'server echo of the username is redacted');
+  for (const r of [ok, idle, denied]) for (const v of secrets) assert.equal(JSON.stringify(r).includes(v), false);
+  assert.equal(redact(`u=${user} p=${encodeURIComponent(password)} j=${JSON.stringify(password)}`), 'u=[REDACTED] p=[REDACTED] j="[REDACTED]"');
+  await assert.rejects(smokeLoginAfk({ origin: 'http://example.com', secretsFile }), /SMOKE_ORIGIN_REJECTED/);
+  await assert.rejects(smokeLoginAfk({ origin: d.origin, secretsFile: path.join(path.dirname(secretsFile), 'none.env') }), /TEST_PLAYER_ENV_UNREADABLE/);
+  // CLI stdout carries the smoke result and no credential, even when the server echoes one back.
+  const cli = await cliSmoke(d.origin, secretsFile);
+  assert.equal(cli.code, 0, cli.out);
+  assert.equal(JSON.parse(cli.out).ok, true);
+  const deniedCli = await cliSmoke((await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile);
+  assert.equal(deniedCli.code, 2);
+  assert.match(deniedCli.out, /bad login for \[REDACTED\]/);
+  for (const out of [cli.out, deniedCli.out]) for (const v of secrets) assert.equal(out.includes(v), false);
 });
