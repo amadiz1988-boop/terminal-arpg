@@ -1,3 +1,15 @@
+## 2026-10-14 08:45:52 +08:00 G8L-171 PR61 增量審查 START（Claude Cli 管家）
+
+Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
+執行 = model=claude-opus-5-5 effort=medium，標準速度（Claude Code CLI）；沙箱：Claude 只可讀 detached worktree，正式機目錄 Read-deny，無寫入／shell／網路；prompt 明定禁讀正式機。
+工作 = 審查增量 7c78333d..9839692578017739bdb2e06afbf2148fece7898e（1 commit、5 檔 +40/-10）：① MEDIUM 修正是否只對轉蛋 private-add 生效；② 非轉蛋 WEB_ONLY 於 c7f6e98d 回歸測試（另以本機探針獨立核實）；③ assert.throws 是否比對錯誤碼；④ GitHub CI 因 billing 無法執行，改核 Codex 本機 CI 證據並自行重跑涵蓋本增量的測試。
+分支 = 無新分支；detached worktree C:/Users/Administrator/.codex/pr61-9839。
+推送 = 本筆日誌單獨提交推送 control-log；無產品變更。
+部署 = 無；不讀、不碰正式機目錄。
+測試 = 待執行。
+下一步 = 執行測試、探針與 Claude 審查，於 PR #61 與 G8L-171 張貼 CLEAN／BLOCKING。不合併。
+待決策 = 無。
+
 ## 2026-10-14T08:44:36.191+08:00 | G8L-105 / G8L-106 | FOLLOW-UP START
 
 - 工作：依 g105-106-src-run2/PROMPT.md 執行。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 的實際命令。沿用 Web fix/G8L-105-zeny-battle-log head=3ddf88feff0f3b612585507105c73cceab859d8d；Native G106 PR #4 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9，G105 PR #5 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad，均已推送。
