@@ -1,3 +1,11 @@
+## 2026-10-14T10:53:52.843+08:00 | G8L-169 | PR63 MERGE START
+
+- 工作：依gacha-recover-run/PROMPT.md，使用核准GitHub connector合併PR63，固定expected head c6c41bc48f88c72b8be91d672549e13f8ac366eb，merge method=merge。model=gpt-6.1-sol effort=ultra，來源launch.ps1。
+- 驗收：同head LOCAL_CI_PASS，KRM505 PASS／0 FAIL／1 SKIP、workflow四項PASS；CONTROL_LOG4b729118cbb31ba3372da3a7bf02f9f58ad3d147、Linear1431c69e-eebf-4bf6-aabc-edb3e5e678d5、PRcomment6159819554同文核讀PASS。Opus CLEAN comment6159720640／CONTROL_LOG65867f73已核。
+- 授權：使用者 08:49 授權，以本機 CI 代替。僅套用已授required CI status check替代，protection設定維持；一次只合併一個PR。
+- 分支：PR63來源fix/G8L-171-private-assets-policy，head已正常推送；main目前cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11。產品合併尚未執行，本筆日誌commit／push待執行，完整遠端核讀後才合併。全專案進行中G8L任務分支數4，待後續刷新。
+- Production：本輪尚未讀寫或部署，沒有重跑原交易apply／resume／rollback／finalize／close。下一步：本筆CONTROL_LOG推送與Linear同文核讀 → PR授權留言 → connector exact-head merge → MERGE DONE → 唯讀Production交易及hash核對。
+
 ## 2026-10-14 10:53:35 +08:00 | G8L-195 | 11-buy-white-150040 WRITE START
 
 工作：已授一次性兩角救援，正常商店購白藥水10瓶用於恢復HP，現行live單價1200，花角色自有12000Zeny，沒有grant。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
