@@ -1,3 +1,14 @@
+## 2026-10-14T09:17:52.005+08:00 | G8L-171 | gb-gacha28 START / MERGE START
+
+- 工作：依 gb-gacha28-run/PROMPT.md 執行 PR #61 admin merge，以 LOCAL_CI_PASS 代替被 spending limit 阻擋的 GitHub CI；只略過 required CI status check。model=gpt-6.1-sol effort=ultra，來源 gb-gacha28-run/launch.ps1。
+- 授權：使用者 08:49 授權，09:02 本人確認，任務檔明示可 admin merge 與後續 LOCKED Web Production 部署。本次沿 gb-gacha26 的 GitHub 連接器 merge_pull_request 機制，expected head 固定；連接器 schema 無獨立 admin 參數，實際可否略過以 GitHub 回應為準。
+- 已核：PR #61 OPEN、mergeable=true，head=9839692578017739bdb2e06afbf2148fece7898e；main=c7f6e98d353a7582ca2d153c255e1ec1c212241a。LOCAL_CI_PASS 499 pass/0 fail/1 skip，CONTROL_LOG 4a6fa0af872c1c9909fb2414f55c03f079942726、Linear 2170c047、PR comment6158614836；Opus delta review 7c78333d..98396925 CLEAN，PR comment6158391507、CONTROL_LOG 9b071ba8，均沿任務指定 evidence。
+- 範圍：merge、new-main refs/heads/pin、2145 private assets ref 核對、一次完整唯讀 prerequisites sweep、draw/redeem LOCKED 部署、專用工具後 TEST_PLAYER Browser、排他 finalize。工具修改以 PR 與 READY 停止；阿修羅關東煮調查及角色救援不納入。
+- 分支：fix/G8L-171-private-assets-policy 遠端 exact head 核讀 PASS；control-log 工作樹 clean，外部 hooksPath=C:/Users/Administrator/.codex/git-hooks/terminal-arpg。本筆日誌自身 commit/push/Linear 尚未執行。全專案進行中分支數未確認。
+- 部署 NOT_RUN；Production writes=0；未取得 lease、freeze、apply 或 restart。LIVE_ACCEPTANCE NOT_RUN；玩家體驗量測 NOT_MEASURED。
+- 下一步：本筆單檔 commit、push、遠端 SHA 與 Linear 同文核讀成功後，PR 留言使用者授權文字，刷新 exact head 並 merge。GitHub 拒絕時保持 OPEN，記錄 BLOCKED；不改 branch protection、不 force push、不直接 push main、不使用本機 credential 呼叫 GitHub API。
+
+
 ## 2026-10-14 09:14:52 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 START（Claude Cli 管家）
 
 Linear = 無對應卡（已搜 掛機／彩虹橋／停止中；G8L-111、G8L-115 等皆不直接對應），本筆只記 CONTROL_LOG。
