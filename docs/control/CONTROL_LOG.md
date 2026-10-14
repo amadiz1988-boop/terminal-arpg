@@ -1,3 +1,38 @@
+## 2026-10-14 台灣時間｜G8L-106 N4 獨立 Sol review CLEAN 與 Linear 校正
+
+Sol review 09a760af699757bb8bab9226388f09a942e4fef1: CLEAN。
+
+HIGH 0／MEDIUM 0／LOW 0。完整審查 12 檔差異，未發現範圍內回歸。
+
+- 獨立合併 Renewal base＋import，確認 NORMAL 592 種 Rate 500、BOSS 60 種 Rate 1000、MVP 57 種 Rate 1000；共檢查 1,175 個有效來源，卡池 ID 集合完全一致，九張衝突卡保留 BOSS。
+- 七個漏網怪物 2606、2615、2646、2653、2701、2702、2703 均由 50 修正為 500。
+- 重播確認舊 assertion 對舊資料假綠；[新版 assertion](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/09a760af699757bb8bab9226388f09a942e4fef1/tools/card-economy/test_card_drop_rates.py#L32) 對舊資料列出全部七項錯誤，新資料通過。完整 `verify()` 同樣為舊 7 fails／新 0 fails。
+- 生成區塊可逐位元組重現；移除 mob2776 冗餘 override 後，有效值仍為 500。
+- 11,399 筆非卡片、247 筆未確認卡片、全部 MvpDrops、旗標與怪物 metadata 保持一致。Native modifiers 未改；C++ 型別修正及排除獨立測試 main 未見具體回歸。
+
+本次新執行：
+
+| 指令／檢查 | 結果 |
+|---|---|
+| `python -B tools/card-economy/test_card_drop_rates.py` | exit 0；來源數 1025／77／73 |
+| `python -B tools/card-economy/test_card_economy.py` | exit 0；26 checks 通過 |
+| `git diff --check 953340a867b90d0f19de301ba146a70225e059b3..09a760af699757bb8bab9226388f09a942e4fef1` | exit 0 |
+| `python -B -` 記憶體語意檢查與重播 | 全部預期成立 |
+
+重用證據：exact-head CI summary `C:/Users/Administrator/.codex/worktrees/n4-rate-rootfix-run/evidence/native4/attempt2-utf8/final-summary.json`。已核對 manifest SHA256 `84e7f8f53462b57de8d527f814e5ff3610f57cb80d87d1c287c5894be62e0a92` 及全部 276 個 log 雜湊；PRE／RE 建置各 0 warnings、0 errors。未重跑 MSBuild。
+
+結束時仍為指定 detached HEAD，`git status --porcelain=v1` 空白，無 bytecode 產物；未修改來源、Git、PR 或 Linear。全專案進行中分支數未確認。
+
+限制：34 jobs 為 `NOT_RUNNABLE_LOCAL`；hosted、live、Production 驗收均為 UNKNOWN，本結論限本次有界來源審查。
+
+獨立 reviewer：model=gpt-6.1-sol、effort=high；agent `01a1381c-8ad4-7be1-b608-bd445d85e08e`。
+
+已先發佈 PR review：[5512187723](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/4#pullrequestreview-5512187723)，anchored commit `09a760af699757bb8bab9226388f09a942e4fef1`。本筆 UTF-8 git commit -F 推送原 control-log 後，同文同步 Linear G8L-106。
+
+Linear G8L-188 已依 PR #60 完整 diff 校正為「修正 main 既有的 9 項 lint／型別錯誤，保留測試斷言」。只涉兩個測試檔：AssetRow 替換五個 any，三個 null guard 解決四處 TS2345；27/27 為 PR 作者歷史證據，本輪未重跑 Web tests。main `cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11` 仍缺原 24 路徑，23 個 test 路徑仍被 registry 引用，已建立 G8L-192 Backlog 完整保留原診斷追蹤與逐檔表，兩卡 relatedTo 關聯核讀 PASS。G8L-188 保持 In Progress；診斷修復尚未施工。
+
+本輪源碼提交僅三檔，原 Native PR #4 分支追加提交，無新 Native 分支／合併／Production／runtime／DB／Browser；PR #61、gb-gacha28-run 與 gacha deploy 未操作。Source tracked changes clean；本機 bytecode 清理由工具政策拒絕（blocked by policy），暫存檔保留且未提交。RESULT.md 與完整本機 evidence 位於 `C:/Users/Administrator/.codex/worktrees/n4-rate-rootfix-run`。本次來源任務完成；PRODUCT_DONE=NO。
+
 ## 2026-10-14T09:57:14.326+08:00 | G8L-171 | gb-gacha28 TEST CHARACTER FIXTURE START
 
 - 新測試帳號account id=2000170已建立，group0/accountState0/is_test=1核讀PASS，秘密檔C:\Users\Administrator\.ro-secrets\test-player.env僅目前使用者可讀，登入preflight PASS，建立與核讀0.608秒。RESUME日誌bf81c6ab1488dc5cddcdf72d946ac8364de5d0a1已正常push，Linear c8520a5f-baab-4827-b8d8-6ae547a7a241同文核读PASS；憑證未輸出。
