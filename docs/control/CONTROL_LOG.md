@@ -1,3 +1,15 @@
+## 2026-10-15T05:57:03.0699693+08:00 | G8L-102 | merchant-baseline-run FINAL
+
+model=gpt-6.1-sol effort=ultra；launcher 核對。
+- 完成指定最小 fixture 修復：一檔18 additions／9 deletions；tested/reviewed head cf5493e2c611ef3f6c9b74470bd8c8ff661d8c64；PR #102 MERGED，merge e4074575ff691b793cd5388cab3835be23cded66；merge父含head，指定blob相同，相對當時main只此fixture。
+- 完整local ci.yml全命令exit0；player63/63、KRM630 PASS/2SKIP，補取歷史物件後單項1/1PASS、剩專用HP60输入skip；額外unit207/207、lint、入口、diff PASS。固定main27ef的唯一Merchant失敗已修，CI新增失敗0。Hosted job failure/steps0為帳務或spending limit BLOCKED，raw annotation留存。
+- Fresh-context Opus5.5 medium，fork_context=false，exact head CLEAN；一項既有synthetic runner证據界線NO_FIX，scope內待修0。report已讀回、reviewer關閉。不將fixture或隔離Browser當live／Production證據。
+- START 7de6cad、MERGE START96b87ed5、MERGE DONEe62fe4d1均單檔普通push/readback；指定授權PR留言6179297247逐字核對；match-head merge exit0。無其他active MERGE START時合併。
+- 分支清理完成：遠端合併後不存在，本機已detach審查head并git branch -d移除；E:指定repo/governance與所有CI/review原始證據保留，tracked source clean；scripts/__pycache__為測試生成，未提交。沒有未推送產品提交。
+- RESULT.md已寫本run C:根目錄，包含branch／head／逐步CI與main失敗比較／PR／review／merge／scope與證據；本筆自身SHA與push收據在推送後填RESULT，最後再跑debug --final，無需遞迴加回報。
+- 最後open PR讀回Web6＋Native4，G8L105配對後9組；未開PR的全專案活動分支數未盤點。無部署、重啟、Production、DB、force、直推main、保護／憑證權限變更或終止他人程序。外部留言限已授PR操作，Linear未執行。
+- 停止本項，沒有範圍內缺陷或新增待決策；本筆commit/push尚未執行，收據填RESULT後完成交付。
+
 ## 2026-10-15T05:57:38.2814994+08:00 | G8L-125 | g125-merge-run MERGE START Web PR #96
 
 model=gpt-6.1-sol effort=ultra；使用者 08:49 授權，以本機 CI 代替。
