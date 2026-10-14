@@ -1,3 +1,18 @@
+## 2026-10-14 23:47:25 +08:00 | G8L-207 | RESULT 獨立拆分審查（207／211）
+
+- STATUS: DONE（獨立審查交付完成）；G8L-207=CLEAN，G8L-211=NOT CLEAN。
+- exact head：207 eade537d9bcfc14d2c2f15eb50c4fb0454d6e68a；211 8e458e0f86f2623f52f57e705f5adfec8d3fd922；共同 base def4c7dfeeff6e6447d232df9150274dd55de54e，來源 0fb8cb88e5e71e856d52c3579a3de58b6c2725ed，193 以 PR9 cbf84ae1a737e2647140809ff7ecbf6215af00a3 為準。兩份作者 RESULT 均 DONE。
+- 全部161來源hunk已行級比對與人工覆核：207全選37／部分7；211全選27／部分3；兩支全排除87。未發現本卡漏移、跨卡或舊193混入；207來源等價9檔、排除等於base26檔；211分別8檔／32檔。
+- 211 R211-1 MEDIUM／FIX_MINIMAL：src/map/persistent_agent.cpp:12248，wake-only提前拒絕惰性QUARANTINED角色的有效release_agent；正式dispatcher/process_release抽取probe重現，periodic對照接受。作者最小修正保留原處理器隔離釋放准入，同時保留身分、rollout及CAS檢查。
+- 211 R211-2 MEDIUM／FIX_MINIMAL：src/common/socket.cpp:596-599，epoll登錄失敗無條件exit，忽略可選doorbell的exit_on_error=false。SOURCE呼叫鏈確認；Linux fault injection NOT_RUN。作者最小修正依參數回傳-1，保留既有poll。
+- LOW／RETURN_TO_USER證據敘述：207作者RESULT:52、211作者RESULT:41誤寫H099刪inventory_fields=false，實際為true，與H098同屬PR9。H110混193/G197，H138/H140/H142是計價fixture；兩支實際排除正確。作者修正報告與assignment，本run保留原檔。
+- 同run自行重跑結果：base 10 PASS／3非零；207 13 PASS／2非零；211 11 PASS／3非零。death-maintenance、goal-blocked及base/211 cr3-g138 fixture failure均為基準既有／NO_FIX。command contract各741 source checks／143 C++ cases PASS。
+- Native incremental Build循序/m:1，207 char+map／211 map均PASS，九階段exit0；耗時207 334.281秒、211 285.860秒。55筆gate、3筆外部build等待，各invocation最後gate無MSBuild/cl；沒有kill。三個server產物未執行。
+- 207隔離真DB/正式char saver SQL工具PASS（共同commit、rollback、lost ACK、receipt、migration/fence、MyISAM admission、ACK容量）；127.0.0.1:13347／本run isolated-db，核對datadir/port，未註冊服務，已停止exit0。四個cr3 case包裝同一DB driver，證據不重複計為獨立驗證。211真socket/timer TOOL PASS；R211-1 review probe=REPRODUCED。
+- 23:35 RELAUNCH依HANDOFF續審，保留21:46完成的同run build/test與21:48 probe；續審核讀head、腳本、產物及probe雜湊一致。證據：native-split-2014-review-run/RESULT.md、evidence/checks.json、independent-hunk-audit.json、relaunch-verification.json、review-dispatch/。
+- SOURCE／offline／隔離DB／socket component／Windows Build有證據；完整Native runtime／Browser／live player／Web p50/p95／Linux epoll fault injection／部署／Production=NOT_RUN或NOT_MEASURED。
+- 不修改、commit、push被審分支；不開PR、不產品merge、不部署、不服務重啟、不動玩家/正式資料、不讀GitHub API憑證、不改transaction/lease、不處理scripts/__pycache__。Web main FREEZE維持。CONTROL_LOG使用本run自有clone，只stage docs/control/CONTROL_LOG.md，UTF-8前置、git commit -F、push前pull --rebase、無衝突marker、bc9a3a33祖先保留，共享_tmp_clog.md未讀改搬移。先推日誌核讀後再同文Linear G8L-207（含211）。
+
 ## 2026-10-14T23:43:26+08:00 | G8L-28 | RESULT PR #88 複審 CLEAN 已合併 main 2b06dab2
 
 - 乾淨 origin/main 1b39107a 對照：test-service-entry-web 同樣 48/1（frozen CSS，merchant-frozen-ui.mjs），test-merchant-service-identity 同樣 0/14（AUCTION_ACTIONS is not defined），屬 main 既有失敗，不是 #88 造成，所以不用修。
