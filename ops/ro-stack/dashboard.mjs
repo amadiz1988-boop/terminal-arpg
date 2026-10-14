@@ -5037,15 +5037,15 @@ SELECT c.char_id,'renewal_novice_kafra_tickets',${Date.now()}
 FROM \`char\` c JOIN web_accounts w ON w.account_id=c.account_id
 WHERE c.char_num=0;
 COMMIT;`);
-// One-time (G8L-230): migrate rows holding the old 40/70 default only while the
-// column defaults are still stale; later boots must not touch a deliberate 40/70.
-if (!(await columnIsCurrentByKey(sql, 'musicVolume')) || !(await columnIsCurrentByKey(sql, 'soundVolume'))) {
+// One-time (G8L-230): sound is the UPDATE marker and must be altered first;
+// a failed music ALTER can then resume without overwriting deliberate 40/70.
+if (!(await columnIsCurrentByKey(sql, 'soundVolume'))) {
   await sql(
     `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
   );
-  await ensureGuardedColumn(sql, 'musicVolume');
-  await ensureGuardedColumn(sql, 'soundVolume');
 }
+await ensureGuardedColumn(sql, 'soundVolume');
+await ensureGuardedColumn(sql, 'musicVolume');
 
 function cookie(request, name) {
   return (

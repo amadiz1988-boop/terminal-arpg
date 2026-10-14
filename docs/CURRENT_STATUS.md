@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-15 G8L-230 音量遷移部分失敗重跑修正
+
+一次性音量 UPDATE 以 sound 欄位定義判斷，接著依序 guarded ALTER sound、music。sound 成功、music 失敗後重跑會略過 UPDATE，保留玩家刻意設定的 40/70。離線測試執行實際啟動片段，涵蓋部分失敗重跑、舊預設、全新與已完成狀態的兩次執行；工具登記為 `g230-guarded-volume-migration`。本批限來源修正與離線驗證，正式 DB、服務、部署與玩家驗收未執行。
+
 ## 2026-10-14 G8L-184 測試工具重做來源候選
 
 已推送 `fix/G8L-184-tooling` 並開立 [PR #70](https://github.com/amadiz1988-boop/terminal-arpg/pull/70)，從封存 #54 重用測試程式並修正 READY 假覆蓋、租約先後順序、202 終態檢查、空延遲結果、過期樣本准入及 SQL 連線前目標檢查。工具提供自動 AST 動作盤點、來源 client 雙向情境、離線測試租用／還原、分段延遲／趨勢、一頁摘要與 Browser-last；用法及實際證據界線見[測試工具手冊](testing/TEST_TOOL_MANUAL.md)。依 Opus release 審查及管家 17:13 裁定，package.json 保持與 `906403e3` 相同，CI 直接呼叫 vitest；npm tooling scripts 延至 G8L-215，轉蛋上線後與下一次重新認證一起處理。舊測試分支已由 `archive/G8L-184-test-tooling-v1`（`02c970e6`）封存；production-gate 必須指定 `--root`，未給即退出。PR 待差異複審及中控合併；Production 寫入及部署為 0；完整入口涵蓋、Native GM／郵件、部署趨勢採用與真實 TEST_PLAYER／Browser 驗收維持未完成。

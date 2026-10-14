@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g230-guarded-volume-migration",
+      "status": "READY",
+      "path": "tests/ops/guarded-column-alter.test.ts",
+      "layers": ["API", "DATA_INDEX"],
+      "covers": ["Guarded startup column definitions", "Sound-first volume migration with failed music ALTER and restart", "Fresh, stale and completed volume migration idempotence"],
+      "command": "npx vitest run tests/ops/guarded-column-alter.test.ts --reporter=json",
+      "test": "npx vitest run tests/ops/guarded-column-alter.test.ts",
+      "limits": "Actual Dashboard volume startup block and guarded helpers with in-memory SQL only; bounded Vitest execution. No DB connection, Dashboard startup, secrets, runtime or Production proof.",
+      "gapIds": ["GAP-G230-VOLUME-MIGRATION-RESTART"]
+    },
+    {
       "id": "g8l184-player-test-tooling",
       "status": "PARTIAL",
       "path": "ops/ro-stack/tests/player-tooling/test-tooling.mjs",
@@ -817,6 +828,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G230-VOLUME-MIGRATION-RESTART",
+      "status": "CLOSED",
+      "owner": "G8L-230",
+      "capability": "Startup volume UPDATE ordering and partial ALTER restart idempotence",
+      "layers": ["API", "DATA_INDEX"],
+      "requiredTool": "Existing guarded-column-alter Vitest suite with actual startup block and stateful SQL double",
+      "closedBy": ["g230-guarded-volume-migration"]
+    },
     {
       "id": "GAP-G217-MAP-RESTART-READINESS",
       "status": "CLOSED",
