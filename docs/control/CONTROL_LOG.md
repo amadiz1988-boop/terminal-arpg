@@ -1,3 +1,12 @@
+## 2026-10-14 10:52:55 +08:00 | G8L-195 | 10-deposit-150040 WRITE START
+
+工作：已授一次性兩角救援，存入251個蟲皮，沿已CONFIRMED普通材料倉庫路徑保留物品，為恢復HP與掛機藥品騰出負重。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=service_storage_deposit，command_id=53ef0d6a-e8ee-4821-a225-a039b8d1c037，expected_revision=707，payload={"npcName":"#G8L_HubStorage","targetMap":"g8l_hub","accountId":2000038,"charId":150040,"storId":0,"itemId":918,"quantity":251,"inventoryGeneration":41,"storageGeneration":11,"storageMenuIndex":1,"inventoryIndex":14,"itemIdentity":{"attribute":0,"bound":0,"cards":[0,0,0,0],"enchantGrade":0,"equip":0,"equipSwitch":0,"expireTime":0,"favorite":0,"identify":1,"internalId":6996,"itemId":918,"options":[{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0}],"refine":0,"uniqueId":"0"}}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:52:55 +08:00，09-stop-service-final.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(8,17)，HP=529/2435，weight=15855/24300，Zeny=203532。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14T10:52:18.084+08:00 | G8L-169 | PR63 LOCAL_CI_PASS
 
 LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEAN comment6159720640?CONTROL_LOG65867f73?model=gpt-6.1-sol effort=ultra??? gacha-recover-run/launch.ps1?
