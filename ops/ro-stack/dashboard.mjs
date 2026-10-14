@@ -908,9 +908,9 @@ class HttpError extends Error {
   }
 }
 
-const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
-
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
+
+const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
 
 const secrets = JSON.parse(
   await readFile(join(runtime, 'secrets.json'), 'utf8'),
