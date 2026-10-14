@@ -1,3 +1,11 @@
+## 2026-10-14T21:53:00+08:00 | G8L-222 | 補給負重百分比滑桿 UI RESULT
+
+model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree supply-slider-ui-run）。
+分支更正：feat/G8L-222-supply-weight-slider-ui（START 35f04174 誤記為無 -ui）。head e7d8d87d，base main 6678ce85；一般 push；PR #78（專案管家 21:43 核准開 PR）。
+API 契約：supply-weight-slider-run API_SPEC.md（sol 87a557ec，後端未合併）。
+測試：test-supply-weight-alloc 40/40 PASS；test-hunt-settings-model 49/49 PASS；check-structure-budget PASS；test-web-full-production-superset FAIL（缺 skill-ui-assets.json，既有，與本次無關）。headless Edge mock 實測通過。
+截圖：.codex\supply-slider-shots（desktop、mobile 390px 等 5 張），已複製到 box /workspace/supply-slider/。
+待後端：GET /api/config 缺背包重量／maxWeight 與藥水名稱；Native 尚未支援 potionWeights。未部署、未合併、未接正式環境。
 ## 2026-10-14 21:43 | G8L-220 | DECISIONS_2131 授權後續作 150040
 
 model=gpt-6.1-sol effort=ultra。已重新讀本 run DECISIONS_2131.md：專案管家明確允許僅 150040 使用 G8L-195 command queue INSERT，先備份、stop、限定非藥水戰利品存倉、紅水 min10/max12、start_farm moc_fild01、確認新擊殺；失敗按備份還原並核 map 程序與 ready log。
