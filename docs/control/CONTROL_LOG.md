@@ -1,3 +1,10 @@
+## 2026-10-14T22:27:27+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊後端（本機 commit）
+
+model=claude-sonnet-5-5 effort=medium。分支 feat/G8L-TBD-login-self-register，commit 307543238a66fa389ad4c9aebe6debbe9b7416d7，未 push、未開 PR、未部署。前一筆 START 的時間戳因 shell 時區誤植（寫 14:24+08:00），實際以本筆台灣時間為準，不改舊紀錄。
+測試：test-login-register-backend 21 項、test-login-register 22 項、check-structure-budget、discord/account-admission 通過；test-google-oauth-account 與 vitest 因 worktree 無 node_modules 未能執行（斷言已改並以等價檢查驗證）；test-login-ui 因瀏覽器 401 console 錯誤失敗，與本批無關。
+API：GET /api/login-options -> {passwordLoginEnabled}（env RO_PASSWORD_LOGIN_ENABLED，預設開，false/0/off/no 關閉）；POST /api/account 開關關 403 PASSWORD_LOGIN_DISABLED；新帳號缺 passwordConfirm 409 REGISTER_CONFIRM_REQUIRED；不一致 400 PASSWORD_CONFIRM_MISMATCH；皆不建帳；非開發端另受 assertRegistrationAllowed 限流 429。
+本筆日誌 SHA 與推送結果在對話回報。全專案進行中分支數未確認。
+
 ## 2026-10-14T22:24:53+08:00 | G8L-222 | RESULT 補給負重滑桿依 22:13 裁定修正完成（PR #78）
 
 model=claude-opus-5-5 effort=medium（Claude Code session）。
