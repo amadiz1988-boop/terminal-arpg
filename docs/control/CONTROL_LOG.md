@@ -1,3 +1,10 @@
+## 2026-10-14T15:06:53+08:00 | G8L-197 | Web PR #69 根因修正 START
+
+Refs G8L-197
+
+時間：2026-10-14T15:06:53+08:00（台灣時間）。執行者：Claude Cli 管家，Claude Code CLI model=claude-opus-5-5 effort=medium。分支 fix/G8L-197-merchant-reason-messages，起點 head 20a00b44。
+範圍：修正 sol 審查（control-log a26e3169）H1 未知結果提早解鎖／requestId 重產、H2 共用鎖在第一個 await 前未占用、M1 stop_farm 前未保存 requestId、M2 收費僅限世界樹出發，及 LOW。依使用者 12:05 定案移除「補給中暫時停用回世界樹」，改為補給中按任何世界樹功能立即中斷補給、玩家功能優先。保留 13:21（播動畫、伺服器確認抵達前全鎖、requestId 冪等、成功才原子扣款）及 13:36（回世界樹免費，只有世界樹→怪物地圖收費）。本機 CI 對齊 canonical 5 項（G8L-208 12e8958e 已釐清 5/6 為不同集合）。
+不讀 Production、不 force push、不推 main、不合併（gacha freeze）。完成後請 Codex sol 做差異複審。
 ## 2026-10-14T15:06:31+08:00 | G8L-210 | 紅媽媽 美術改走 Claude 流程，Codex 產圖線關閉
 
 - 使用者 15:04 決定：紅媽媽美術改由 Claude 流程製作。
