@@ -1,4 +1,12 @@
-const fs=require('fs');const p='docs/control/CONTROL_LOG.md';const e=fs.readFileSync(process.argv[1],'utf8');fs.writeFileSync(p,e+fs.readFileSync(p,'utf8'));## 2026-10-14 23:12:33 | G8L-220 | RESULT 150040 重啟救援 BLOCKED：同角色外部指令持續寫入
+## 2026-10-14 23:15:45 +08:00 | G8L-226 | REVIEW 攻擊音效 PR #85 Sonnet 獨立複審 CLEAN
+
+model=claude-sonnet-5-5 effort=medium（獨立隱藏視窗、--strict-mcp-config、無 Serena）。Web feat/G8L-226-attack-sfx head c276425e43673b7b72d5d40f4a4451af869da464（新 commit「G8L-226: 補齊武器音效對照」）。PR #85 已開，未合併、未部署。
+
+武器對照複查：Katar／Spear／Whip／Book／Knuckle／Revolver／Musical／Huuma 在 web／native worktree、terminal-arpg-ro、rathena-953340a8、combat-manifest.json（僅 16 個戰鬥 wav）皆無音效對照表或 wav，未發明，維持回退順序（上次武器→職業1–6→fist），測試已鎖定。
+
+VERDICT: CLEAN（H0／M0／L2，皆 NO_FIX）：L1 職業回退結果也寫入 remembered；L2 未確認類型無映射，符合需求。測試：test-attack-sfx 通過、node --check app.js 通過、structure budget PASS。PR 留言 6171664070。另：f6ec3b86 誤將腳本文字前置於第 1 行，本筆修回原行不變。
+
+## 2026-10-14 23:12:33 | G8L-220 | RESULT 150040 重啟救援 BLOCKED：同角色外部指令持續寫入
 
 launcher 設定 model=gpt-6.1-sol effort=ultra。已讀 DECISIONS_2301／2131，範圍僅150040／2000038、G8L-195 command queue；#79未部署API未呼叫。
 
