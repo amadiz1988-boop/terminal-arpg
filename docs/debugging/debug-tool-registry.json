@@ -31,10 +31,10 @@
       "status": "READY",
       "path": "ops/ro-stack/tests/test-restart-map.ps1",
       "layers": ["DEPLOYMENT"],
-      "covers": ["Concurrent shared log reading and writing", "New map PID, char connection log and PID-owned listener with timeout", "Actual restart entry with mocked process/network and nonzero signal helper exit"],
+      "covers": ["Concurrent shared log reading and writing", "New map PID, generation, fresh char connection log and PID-owned listener with timeout", "G8L-231 actual restart entry and launcher with mocked session-zero task, IgnoreNew, candidate staging, graceful-stop cleanup and no-kill timeouts", "Stopwatch stop-request-to-ready measurements with mocked tasks/processes/port"],
       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
-      "limits": "GUID Temp fixture only; all process/network commands mocked, five-second writer bound, 60ms negative readiness cases. No Production, map-server or live acceptance.",
+      "limits": "GUID Temp fixture only; all task/process/network commands mocked, five-second writer bound, 60ms readiness and one-second restart failure cases. Measurements are mock wall time, not real Windows scheduling, Ctrl+C, rAthena loading, DB connectivity or Production downtime acceptance.",
       "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
     },
     {
