@@ -1,4 +1,5 @@
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
+import { wakeNativeCommands } from './persistent-agent/command-wakeup.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
 import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_GRANT, DIRECT_FARM_DONE_GRANT}
@@ -4681,6 +4682,7 @@ async function queueOwnershipCommand(
   await sql(
     `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
+  await wakeNativeCommands(process.env.PERSISTENT_AGENT_COMMAND_WAKE_PORT);
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
     command.action === action &&

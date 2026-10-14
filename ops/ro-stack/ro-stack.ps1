@@ -553,6 +553,7 @@ function Start-Stack {
       $previousAgentServerCommands = $env:PERSISTENT_AGENT_SERVER_COMMANDS
       $previousAgentCharacterAllowlist = $env:PERSISTENT_AGENT_CID_ALLOWLIST
       $previousAgentPoll = $env:PERSISTENT_AGENT_POLL_MS
+      $previousAgentCommandWakePort = $env:PERSISTENT_AGENT_COMMAND_WAKE_PORT
       $previousAgentFarmMaps = $env:PERSISTENT_AGENT_FARM_MAPS
       $previousAgentFarmMobs = $env:PERSISTENT_AGENT_FARM_MOBS
       $previousAgentLootEnabled = $env:PERSISTENT_AGENT_LOOT_ENABLED
@@ -613,6 +614,7 @@ function Start-Stack {
         $env:PERSISTENT_AGENT_SERVER_COMMANDS = (@($config.PersistentAgentServerCommandAllowlist) -join ',')
         $env:PERSISTENT_AGENT_CID_ALLOWLIST = (@($config.PersistentAgentCharacterAllowlist) -join ',')
         $env:PERSISTENT_AGENT_POLL_MS = [string]$config.PersistentAgentPollMilliseconds
+        $env:PERSISTENT_AGENT_COMMAND_WAKE_PORT = [string]$config.PersistentAgentCommandWakePort
         $env:PERSISTENT_AGENT_FARM_MAPS = (@($config.PersistentAgentFarmMapAllowlist) -join ',')
         $env:PERSISTENT_AGENT_FARM_MOBS = (@($config.PersistentAgentFarmMobAllowlist) -join ',')
         $env:PERSISTENT_AGENT_LOOT_ENABLED = if ($config.PersistentAgentLootEnabled) { '1' } else { '0' }
@@ -678,6 +680,7 @@ function Start-Stack {
           if ($null -eq $previousAgentServerCommands) { Remove-Item Env:PERSISTENT_AGENT_SERVER_COMMANDS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_SERVER_COMMANDS = $previousAgentServerCommands }
           if ($null -eq $previousAgentCharacterAllowlist) { Remove-Item Env:PERSISTENT_AGENT_CID_ALLOWLIST -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_CID_ALLOWLIST = $previousAgentCharacterAllowlist }
           if ($null -eq $previousAgentPoll) { Remove-Item Env:PERSISTENT_AGENT_POLL_MS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_POLL_MS = $previousAgentPoll }
+          if ($null -eq $previousAgentCommandWakePort) { Remove-Item Env:PERSISTENT_AGENT_COMMAND_WAKE_PORT -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_COMMAND_WAKE_PORT = $previousAgentCommandWakePort }
           if ($null -eq $previousAgentFarmMaps) { Remove-Item Env:PERSISTENT_AGENT_FARM_MAPS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_FARM_MAPS = $previousAgentFarmMaps }
           if ($null -eq $previousAgentFarmMobs) { Remove-Item Env:PERSISTENT_AGENT_FARM_MOBS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_FARM_MOBS = $previousAgentFarmMobs }
           if ($null -eq $previousAgentLootEnabled) { Remove-Item Env:PERSISTENT_AGENT_LOOT_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_LOOT_ENABLED = $previousAgentLootEnabled }

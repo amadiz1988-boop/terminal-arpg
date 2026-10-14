@@ -18,6 +18,7 @@
   PersistentAgentCharacterAllowlist = @(150067,150035,150021,150022,150031,150040,150039,150056,150069,150070,150075,150097,150098,150099)
   PersistentAgentEdenCourseAEnabled = $true
   PersistentAgentPollMilliseconds = 500
+  PersistentAgentCommandWakePort = 5130
   PersistentAgentFarmMapAllowlist = @('pay_dun00','prt_fild05','prt_fild07')
   PersistentAgentFarmMobAllowlist = @(1076,1052)
   PersistentAgentLootEnabled = $true

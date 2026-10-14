@@ -6681,6 +6681,7 @@ function farmMapSelectionAvailable(mapId,
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
 const farmTargetRouteBlockerMessages = {
+  WORLD_MAP_TELEPORT_IN_PROGRESS: '傳送正在進行，請等候完成',
   farm_route_unavailable: '目前無法自動前往此掛機地圖',
   farm_target_invalid: '目前無法自動前往此掛機地圖',
   hub_unreachable: '目前無法自動前往此掛機地圖',
