@@ -1,3 +1,17 @@
+## 2026-10-14T18:19:37+08:00 | G8L-145 | Web 網頁圖示接線 RESULT：已推分支，待專案管家確認
+
+時間：2026-10-14T18:19:37+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。START：CONTROL_LOG dbb6fd6c／Linear c9c3042c。
+分支：fix/G8L-145-web-icons，head e82157e9a366031aedd3f0d36f4eaf4ed46e92d1（一般 push，未開 PR、未合併、未部署）。base main e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+- 01ce52b92406a45eb23674a682e0df38ea019689 產品提交：ops/ro-stack/dashboard/index.html 的 rel=icon 由 /ro/client/paperdoll/novice-male.png 改為 /app-icon/icon-192.png（type=image/png sizes=192x192），apple-touch-icon 補 sizes=180x180，manifest link 不變；新增 scripts/test-dashboard-app-icon.mjs 與 package.json 的 test:app-icon。沿用既有深紫 G8LAND 圖檔 bytes，未新增或重畫圖檔；styles.css／ro-ui-kit.css 未動；CSP 未放寬。
+- e82157e9a366031aedd3f0d36f4eaf4ed46e92d1 獨立提交：比照 #72，把 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN 重釘到 01ce52b9，分類 allowlist 不變。
+根因：(1) 分頁 favicon 指向 main 未追蹤的私有 sprite novice-male.png，乾淨 checkout 回 404，正式機則顯示舊小人圖，深紫圖示只接了 apple-touch-icon／manifest；(2) 卡上 2026-10-10 的瀏覽器驗收 FAIL 是 Cloudflare 邊緣注入的 Insights RUM beacon 被頁面 script-src 'self' CSP 擋下產生 1 筆 console error，這是 Cloudflare 設定，不在 repo；本次不放寬 CSP，仍需依既有 G145 RUM 排除規則在邊緣處理。
+headless Edge（本機 dashboard isolated-test，390×844）：/app-icon/icon-192.png 200 image/png 解碼 192×192；/app-icon/apple-touch-icon.png 200 image/png 180×180；/app-icon/manifest.json 200 application/json; charset=utf-8，Page.getAppManifest errors=0；/app-icon/icon-512.png 200 image/png 512×512；圖示相關 console error 0（其餘 404 為乾淨 checkout 缺私有音效／背景素材，main 相同）。新測試 test:app-icon PASS。
+本機 CI（分支 vs main e4fa1ed3）：KRM node --test 582 tests／581 pass／0 fail／1 skip 對 582／581／0／1；structure budget PASS 對 PASS（codeFiles 852 對 851）；scenario dry-run exit 0 對 0；vitest 133/133 對 133/133。無新增失敗。注意：package.json 有變動，KRM 會判 RELEASE_CONTENT，合併後需重新發布認證；oxlint 對新測試第 75 行報 1 個 no-misused-spread（CI 不跑 lint，對陣列 spread 屬誤判）。
+證據：C:\Users\Administrator\.codex\g145-icons-evidence\（edge-icons-390x844.png、edge-login-390x844.png、edge-result.json）。手機實機 NOT_RUN。
+下一步：回報專案管家確認是否開 PR，與 #72 同一次 Web 部署。
+
+Refs G8L-145
+
 ## 2026-10-14T18:17:55.598+08:00 | G8L-171 | RESULT：FAILED_CLOSED fence42 後的 fence43 正向准入已修復，PR74 待 Opus 審查
 
 model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1 與專案管家17:23授權。本 run 在 fence43-admission-run/repo 修復正規 admission 契約，產品分支 fix/G8L-171-fence43-admission。完整 main 比較基準 e4fa1ed35286f02c1dd7a41d59d2588e73702af1，完成後 fetch 仍為同值。
