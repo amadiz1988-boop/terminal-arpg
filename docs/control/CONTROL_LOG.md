@@ -1,3 +1,8 @@
+## 2026-10-14T15:27:36+08:00 | G8L-193 | Native #9 cf9fac3d 審查 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
+- 範圍：Native PR #9（fix/G8L-193-afk-loop）exact head cf9fac3d，base main 81f88be3，新 worktree pr9-cf9f。審查正確性、回歸，以及世界樹規則：回世界樹一律免費；只有從世界樹出發到怪物地圖才收費；成功才扣款且為原子操作；伺服器確認抵達前鎖住所有按鈕；任何世界樹功能都會中斷補給。
+- 本機 CI 已由 Codex 跑過（LOCAL_CI_PASS，CONTROL_LOG 3affd6bd）。不改程式碼、不 merge、不 force push、不用本機憑證呼叫 GitHub API。
 ## 2026-10-14 15:24 台灣時間 | G8L-189 / G8L-184 / G8L-208 | 專案管家 15:24 裁定：allowlist 不放寬；189 與 184-package-json 走 release 路徑
 
 Refs G8L-189, Refs G8L-184, Refs G8L-208
