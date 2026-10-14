@@ -1,3 +1,11 @@
+## 2026-10-14T20:50:33+08:00 | G8L-219 | Native SERVER_AGENT 預設與相容路徑 START
+
+model=gpt-6.1-sol effort=ultra。依使用者 20:41 與專案管家 20:45 裁定，只做步驟① Native；工作分支 fix/G8L-219-remove-openkore，base/head def4c7dfeeff6e6447d232df9150274dd55de54e，worktree C:/Users/Administrator/.codex/worktrees/openkore-native-run/native。
+
+修改預設 owner、fallback、release／rollback 寫入值與 claim_agent 冪等成功；保留 OPENKORE enum／舊資料讀取，檢查 command contract 相容性，新增離線測試。map-server 僅 incremental、循序 /m:1，啟動前確認無其他 MSBuild/cl；有則每60秒等待。只在本機提交產品，禁止產品 push／PR／merge／部署／DB 寫入／服務重啟。Web main FREEZE 已核讀；本 run 尚無 DECISIONS，執行中持續檢查。
+
+驗收：五類離線測試、Native map-server build、本機 commit、RESULT.md 與後續②③④殘留清單。測試／build／產品 commit 尚未執行。CONTROL_LOG 本筆推送成功後才同步 Linear。
+
 ## 2026-10-14T20:49:05.583+08:00 | G8L-106 | PR #12 Sol 差異複審 RESULT
 
 狀態：RESULT。
