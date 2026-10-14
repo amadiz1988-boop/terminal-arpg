@@ -1,3 +1,17 @@
+## 2026-10-14T11:26:52.571+08:00 | G8L-169 | PR_A READY UPDATE / SQL CONTRACT FIX
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，fix/G8L-169-gacha-predispatch-close，新head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a普通push／remote exact PASS。先前5e2af3a9的READY與CI保留為歷史，PR comment6160154962已明示舊head HOLD。
+
+新增finding FIX_MINIMAL：真實admission.baseline.sql為6份migration，歷史KRM預設為4份。close改用既有readWebSqlState，從封存HP60 bundle sql_contract SHA256 C32E7F08D8E5A01A58E9ED22C2623ACF7C8F65BDB80191085301CC57CECA7A4D還原真實契約；新增忽略hash-bound SQL contract會失敗的隔離回歸。沒有改寫原admission、bundle或任何Production證據。
+
+新head完整LOCAL_CI_PASS：2026-10-14T11:24:37+08:00至11:25:53+08:00，Node22.23.3，ci.yml四項命令／1job全部PASS。532tests，531pass／0fail／1skip，duration58.961秒；Git全tree clean且HEAD未變。evidence/web-pr-a-sql/summary.json及raw logs保留。PYTHONDONTWRITEBYTECODE=1避免測試產生source tree cache，不改workflow命令。GitHub hosted Ubuntu未執行。
+
+範圍仍為單一PC10_G8L169_WEBCD9E_FORWARD_20261014／lease4ae56880／fence42；兩項close action、九步CAS、terminal/packet consumed count=1。SOURCE_AND_FIXTURE READY；Production close／deployment／restart=NOT_RUN，PRODUCTION_TOUCHED=NO。新READY marker採此head，舊marker bytes另存PR_A_READY.5e2af3a9.txt；任何舊head CLEAN均不採用。
+
+分支盤點更正：11:18只核讀Web遠端4條，非全專案數。CONTROL_LOG G8L-191 11:12更正已知全專案7條（含Native及未推送施工），本run不刪除他owner的工作；新PR-B等PR-A合併、清理及管家協調名額後開。全專案完整進行中分支數尚未確認。
+
+NEXT：每兩分鐘核對管家Opus同head CLEAN；成功後MERGE START／Linear同文，再admin merge與單交易recovery authority。其後再次唯讀／preclose，CLOSE START同步成功才execute。Refs G8L-169。
+
 ## 2026-10-14T11:20:47.664+08:00 | G8L-169 | PR_A READY / LOCAL_CI_PASS
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，branch fix/G8L-169-gacha-predispatch-close；head 5e2af3a983a9a24fbbe9a99ba89ecb893ca35bfe，普通push及遠端核讀PASS。共7檔321增16減，固定PC10_G8L169_WEBCD9E_FORWARD_20261014、owner／lease4ae56880-ce65-4d9e-acc9-e787bc0eec66／fence42及九份原文件hash。
