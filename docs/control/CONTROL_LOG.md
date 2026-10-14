@@ -1,3 +1,10 @@
+## 2026-10-15T02:51:14+08:00 | G8L-28 / G8L-222 | MERGE DONE PR #90 → main ad4d3b11；DEPLOY BLOCKED（停報，正式機寫入 0）
+- #90：GitHub 連接器 merge（match head 2135d453）→ ad4d3b118d3543bbfe0da0b9bb11b9103c2987bc。
+- 部署 id 20261015T025027-g8l28-g8l222（只建清單與候選，未備份、未換檔、未重啟）：清單 19 個程式／索引檔＋231 張私有圖示＝250 檔，C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json。
+- 依 AGENTS.md 單項部署第 2 步停報：正式機現況不是 c6209b4c（23:44 後端來源）。只讀清單內檔案比對：dashboard.mjs 等 8 檔＝c6209b4c（僅換行差）；但 app.js（正式＝0018c997）、service-entry-session.mjs（740af84b）、merchant-frozen-ui.mjs（20bec6c1）、docs/ro-asset-index/items.json（b9cc788a）、equipment.json（6c6fb444）為較舊版本。用 main 版會一併帶上 G8L-197／G8L-212／G8L-226／世界樹還原／拍賣 42a0235d 等非本項前端改動；只把 #90 增量套到正式版 git apply --check 失敗（merchant-frozen-ui、items.json、equipment.json）。無法確認「正式現況＋只有本項」，依規則不另組替代。
+- 圖示：231 張來源齊全且 SHA256 與私有清單一致；正式機 228 張不存在、3 張相同。
+- 待專案管家／使用者決定：(a) 連同前端欠的那批一起上（範圍變大）；(b) 另做「正式版＋本項」的候選並複審後再上；(c) 先只上後端（dashboard.mjs 等）但 #88 前端未上會不一致，不建議。
+
 ## 2026-10-15T02:49:18+08:00 | G8L-28 / G8L-229 | MERGE DONE PR #92 → main c6a65dbd；MERGE START PR #90（head 2135d453）
 - #92：GitHub 連接器 merge（match head 3f14ec0f）→ c6a65dbda105e8b8217a4d30634619dc8d890465。
 - #90 商人 9 類對齊交接包：先前 Sonnet 複審 CLEAN、測試通過；使用者 02:45 同意合併並與 G8L-222 後端一起上線；專案管家 02:46 選 A。
