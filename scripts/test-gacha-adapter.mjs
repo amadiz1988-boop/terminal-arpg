@@ -6,6 +6,8 @@ import { runInNewContext } from 'node:vm';
 import { projectGachaNative, readGachaNativeModel, GACHA_MACHINES, gachaWeekStart } from '../ops/ro-stack/gacha-read-model.mjs';
 import { handleGachaRequest, parseGachaReceipt, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { createGachaClient, gachaDrawReadback, validGachaDrawReceipt } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { createLiveStatusView, LIVE_STATUS_MAX_AGE_MS } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 
 const account = { accountId: 2000001, characterId: 150001 };
 const id = '12345678-1234-4234-8234-123456789abc', now = 1792022400;
@@ -96,6 +98,34 @@ test('actual GET route uses injected Native adapter, shares no-store and require
     assert.equal(source.match(/readNative: a => readGachaNativeModel\(a, jobChangeReaders\)/g).length,2);
   } finally {if(prev===undefined)delete process.env.GACHA_TRANSACTIONS_ENABLED;else process.env.GACHA_TRANSACTIONS_ENABLED=prev;}
 });
+test('actual Dashboard live reader preserves Native row identity for GET and queue admission', async () => {
+  const d=input(),liveRow={accountId:account.accountId,charId:account.characterId,resident:true,ageMs:0,map:'g8l_hub',revision:7};
+  const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+  const code=source.slice(source.indexOf('const jobChangeReaders ='),source.indexOf('async function readJobChangeSnapshot'));
+  const readers=runInNewContext(`(() => {${code};return jobChangeReaders;})()`,{
+    sql:async () => [7,9,0,now,Buffer.from(JSON.stringify(d.row.snapshot)).toString('hex')].join('\t'),
+    readAgentStateRow:async () => d.state,readPersistentAgentLiveStatusRow:async cid => {assert.equal(cid,account.characterId);return liveRow;},
+    readServerAgentReadModel:async () => d.model,decodeHexText:hex => Buffer.from(hex,'hex').toString(),
+    createLiveStatusView,LIVE_STATUS_MAX_AGE_MS,
+  });
+  const readNative=viewer => readGachaNativeModel(viewer,readers),readEntry=viewer => readGachaEntry(viewer,readers.readLive,{readNative});
+  const intent={action:'service_gacha_draw',expectedRevision:7,payload:request(1)};
+  const prev=process.env.GACHA_TRANSACTIONS_ENABLED;process.env.GACHA_TRANSACTIONS_ENABLED='true';
+  try {
+    let output;
+    const deps={HttpError:class extends Error {},json:(res,status,value) => {output=value;},readLive:readers.readLive,readNative};
+    await handleGachaRequest({method:'GET'},null,account,new URL('http://fixture/api/gacha'),deps);
+    assert.equal(output.available,true);assert.equal(output.native.charId,account.characterId);
+    await admitGachaIntent(account,intent,{readEntry});
+    for (const field of ['charId','accountId']) {
+      liveRow[field]++;
+      assert.equal((await readEntry(account)).available,false);
+      await assert.rejects(admitGachaIntent(account,intent,{readEntry}));
+      liveRow[field]--;
+    }
+  } finally {if(prev===undefined)delete process.env.GACHA_TRANSACTIONS_ENABLED;else process.env.GACHA_TRANSACTIONS_ENABLED=prev;}
+});
+
 test('queue admission requires the requested machine and draw count, while allowing the other count', async () => {
   const d=input();d.row.snapshot.machines.refine.admission.canDrawTen=false;
   d.row.snapshot.machines.refine.admission.tenReasonCode='GACHA_CAPACITY_REJECTED';

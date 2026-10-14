@@ -2926,7 +2926,7 @@ const jobChangeReaders = {
   sql: (...args) => sql(...args), readState: readAgentStateRow,
   readLive: async (charId) => {
     const row = await readPersistentAgentLiveStatusRow(charId);
-    return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId};
+    return {...createLiveStatusView(row, {maxAgeMs: LIVE_STATUS_MAX_AGE_MS}), accountId: row?.accountId, charId: row?.charId};
   }, readModel: readServerAgentReadModel, decodeHex: decodeHexText,
 };
 async function readJobChangeSnapshot(account) {
