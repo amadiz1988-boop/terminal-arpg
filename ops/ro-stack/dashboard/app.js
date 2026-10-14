@@ -5690,6 +5690,7 @@ function setCharacter(c, derived) {
         !payloadValid ||
         availableStatusPoints === null ||
         cost === null ||
+        baseValue >= statCapForJob(derived?.jobId ?? c.jobId) ||
         availableStatusPoints < cost;
       button.textContent = '增加';
       row.title = button.title;
@@ -10877,8 +10878,10 @@ function renderStatQueueProjection() {
     retained = [];
   for (const intent of statCommandQueue) {
     const cost = statCost(projected[intent.stat]);
-    if (projected[intent.stat] >= 130 || projected.remainingStatPoints < cost) {
-      intent.resolve({ accepted: false, reason: 'insufficient_points' });
+    const capped = projected[intent.stat] >=
+      statCapForJob(lastState?.derived?.jobId ?? lastState?.character?.jobId);
+    if (capped || projected.remainingStatPoints < cost) {
+      intent.resolve({ accepted: false, reason: capped ? 'stat_cap_reached' : 'insufficient_points' });
       continue;
     }
     intent.cost = cost;
@@ -10974,6 +10977,8 @@ async function processStatCommandQueue() {
             ? `伺服器已確認，尚有 ${statCommandQueue.length} 筆配點`
             : '伺服器已確認能力配點';
         } else if (result?.accepted) {
+          if (result.command && (await settleStatCommand(result.command, intent)) === 'retry')
+            continue;
           const before = statAuthoritativeState[intent.stat],
             confirmed = await waitForLive(
               (live) => Number(live[intent.stat]) > before,
@@ -10992,6 +10997,12 @@ async function processStatCommandQueue() {
           throw new Error('能力配點結果格式不符');
         }
       } catch (error) {
+        if (
+          error.status === 409 &&
+          (error.payload?.reason === 'stale_revision' || error.message === 'stale_revision') &&
+          (await statStaleBackoff(intent))
+        )
+          continue;
         if (
           error.status === 409 &&
           !error.payload?.reason &&
