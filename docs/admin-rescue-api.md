@@ -130,4 +130,8 @@ Native 拒絕／不確定結果、既有地圖流程 blocker 均原樣回傳，�
 隔離恢復沿用 Native command_id 冪等；舊 UI 只送 x-ro-developer-request-id 或空 body 的既有呼叫仍可用。新 UI 使用 body requestId/expectedRevision。
 隔離恢復結果額外回傳 expectedRevision/resultingRevision；RECOVERED 須 live publication 的 revision 相符，且新鮮度在 Dashboard LIVE_STATUS_MAX_AGE_MS 內。Native 對 AUTO_FARM_START_CONFIRM_FAILED 的既有精確 repair 例外保留；其他 ACCEPTED 指令仍拒絕。
 其他四項動作使用 POST 回傳的 resultUrl，路徑參數為 requestId。GET 回傳 ok、state、requestId、charId、command、afterState、backupId。state 為 CONFIRMED、FAILED、PENDING 或 UNKNOWN。原流程包含多個 Native 指令時，requestId 與 command.commandId 分開保存。
-rescue-state 回應包含 charId、accountId、online、state（PA）、live、config（完整 canonical config）、kafra（帶 exact identity 與 generations）。
+rescue-state 回應包含 charId、accountId、online、state（PA）、live、config（完整 canonical config）、kafra（帶 exact identity 與 generations）。kafra.inventory 每列含布林 storable：601、602、箭矢彈藥、裝備、藥水（Healing）及已裝備物品為 false，其餘為 true；分類取自 docs/ro-asset-index，僅供選取提示，存倉仍以 exact identity 與 generations 驗證。
+
+```json
+{"kafra":{"inventory":[{"inventoryIndex":0,"itemId":909,"amount":20,"name":"傑勒比結晶","storable":true},{"inventoryIndex":1,"itemId":602,"amount":3,"name":"蝴蝶翅膀","storable":false}]}}
+```（範例省略 itemIdentity 等欄位）

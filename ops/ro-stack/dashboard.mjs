@@ -18,7 +18,7 @@ import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
-import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
+import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
@@ -2979,6 +2979,8 @@ async function readKafraSnapshot(account) {
         activeCommandId, updatedAt: Number(updatedAt), snapshot: storageSnapshot } });
     if (snapshot.consistent) for (const row of [...snapshot.inventory, ...snapshot.storage])
       row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+    if (snapshot.consistent) for (const row of snapshot.inventory)
+      row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId));
     return snapshot;
   } catch (error) {
     if (persistentAgentReadModelSchemaUnavailable(error)) return unavailable('KAFRA_SCHEMA_UNAVAILABLE');

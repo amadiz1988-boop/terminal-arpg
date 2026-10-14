@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runInNewContext } from 'node:vm';
 import { createAdminRescueTransport, createAdminRescueRoute, createRescueStorage } from '../../ops/ro-stack/dashboard/admin-rescue.mjs';
+import { kafraItemStorable } from '../../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { createAdminQuarantineRecoveryTransport } from '../../ops/ro-stack/dashboard/admin-quarantine-recovery.mjs';
 import { defaultCanonicalConfig } from '../../ops/ro-stack/dashboard/config-schema.mjs';
 import { createFarmOperationLifecycle } from '../../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
@@ -150,6 +151,23 @@ describe('G8L-220 administrator rescue', () => {
     expect(result.body.command.action).toBe('service_storage_deposit');
     expect((await fixture().request('storage-deposit',{...input,storageGeneration:6})).body.error).toBe('KAFRA_SELECTION_STALE');
     expect((await fixture().request('storage-deposit',{...input,itemIdentity:{...itemIdentity,refine:1}})).body.error).toBe('KAFRA_SELECTION_STALE');
+  });
+  it('marks kafra inventory rows storable by item class', () => {
+    const row=(itemId:number,equip=0)=>({itemId,itemIdentity:{equip}});
+    expect(kafraItemStorable(row(601),{type:'DelayConsume',category:'consumable'})).toBe(false);
+    expect(kafraItemStorable(row(602),{type:'DelayConsume',category:'consumable'})).toBe(false);
+    expect(kafraItemStorable(row(1750),{type:'Ammo',category:'equipment',equipment:true})).toBe(false);
+    expect(kafraItemStorable(row(1201),{type:'Weapon',category:'equipment',equipment:true})).toBe(false);
+    expect(kafraItemStorable(row(2301),{type:'Armor',category:'equipment',equipment:true})).toBe(false);
+    expect(kafraItemStorable(row(501),{type:'Healing',category:'consumable'})).toBe(false);
+    expect(kafraItemStorable(row(909),{type:'Etc',category:'etc'})).toBe(true);
+    expect(kafraItemStorable(row(4001),{type:'Card',category:'card'})).toBe(true);
+    expect(kafraItemStorable(row(909,2),{type:'Etc',category:'etc'})).toBe(false);
+    expect(kafraItemStorable(row(99999),undefined)).toBe(true);
+  });
+  it('wires storable into the readKafraSnapshot inventory rows', async () => {
+    const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
+    expect(source).toContain('row.storable = kafraItemStorable(row, resolveItemAsset(row.itemId))');
   });
   it('requires confirmed revision and authoritative idle readback for a stop result', async () => {
     const f=fixture();const queued=await f.request();const id=queued.body.requestId;
