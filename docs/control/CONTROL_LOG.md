@@ -1,3 +1,15 @@
+## 2026-10-14T09:46:23+08:00 | G8L-87 | ROOTFIX2 ARCHIVE2_START
+
+Linear = G8L-87；工作 = 依專案管家 2026-10-14 09:42 決策，首先封存 Web PR #2，保留完整 branch head 為遠端 tag，關閉 PR 後刪除遠端工作分支。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，依 g105-rootfix2-run/launch.ps1 核實；隱藏子程序，無程序終止。
+分支 = codex/debug-tooling-mandatory-v1；已知 head = bfcd6d4676dfb3fa36a263e0ea19af70463881c9；封存 tag = archive/codex/debug-tooling-mandatory-v1-bfcd6d46。
+分支數 = 開始已核 open PR 工作分支 7，Web 5、Native 2，repository + ref 分別計數；main/control-log/pin 不計；其他歷史 ref 是否 active 未確認。未新增產品分支或 worktree。
+推送 = 產品變更 0；tag/關閉 PR/刪遠端分支尚未執行；本筆日誌提交、推送與 Linear 同文同步尚未執行，完成後在本輪結果回報。
+部署 = NOT_RUN；Production 存取/寫入 0，合併/restart/DDL 0。
+測試 = 封存前 connector head 與 git ls-remote 一致；LOCAL_CI 尚未執行。
+下一步 = 本筆 CONTROL_LOG 推送且 Linear exact readback 成功後，推 tag 並讀回 SHA，留言 tag 名並關閉 #2，再刪遠端分支；完成後處理 #51。
+待決策 = 無；本次封存與分支刪除已由任務檔明示授權；G8L-87 既有功能結果與證據保留在 tag。
+
 ## 2026-10-14T09:43:09.451+08:00 | G8L-171 | gb-gacha28 BLOCKED / TEST_PLAYER CREDENTIAL REQUIRED
 
 - 結果：PR #61 合併、new-main pin、private ref核對、完整candidate與canonical precheck已完成；正式部署、TEST_PLAYER live Browser與finalize尚未執行。阻擋為既有測試帳號Browser登入憑證尚未取得，已詢問秘密檔路徑，尚無回覆。process/User/Machine 的 RO_TEST_PLAYER_USERNAME/PASSWORD皆未設定；account2000163/char150105/group0/isTest=true/accountState0、userid=jobtest_v3_260919_01已唯讀核實，Web salted password已存在，登入秘密不可從hash還原。
