@@ -1,3 +1,10 @@
+## 2026-10-15T01:50:05+08:00 | G8L-229 | START 單項部署段套用 astra FIX_MINIMAL（docs/G8L-229-single-item-deploy）
+- 依 astra-deploy-skill-v2-review-run\RESULT.md，只把標 FIX_MINIMAL 的「建議 v2 修訂版全文」九步、回滾與範圍說明換進 AGENTS.md 單項部署段（取代原七步＋回滾）。
+- 不做 RETURN_TO_USER（三句 ALTER guard／migration、launcher Force／假 MAP_READY／child 退出、啟動 env 日誌）。
+- 不部署、不重啟；只 push 分支，PR 視 10 組名額。
+- model=Grok Bot executor effort=low
+
+Refs G8L-229
 ## 2026-10-15 01:46:28 +08:00 | G8L-227 | START astra-wake 推送前核對與數值更正
 - model=gpt-6.1-sol effort=ultra，依使用者指定紀錄值；run=astra-wake。此次為功能分支新 head 推送前 START。
 - 數值更正：前筆 8115598ba4f2e238bacaff645c96958d698f22a0 的 p50 欄誤植；本筆 p50 直接讀取 latency.json，為 31.6179ms，原紀錄保留。
