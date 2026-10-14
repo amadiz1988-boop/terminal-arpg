@@ -1,3 +1,19 @@
+## 2026-10-14T14:19:04+08:00 | G8L-184 | TOOLING REDO RESULT
+
+Linear = G8L-184；接續前次外部中斷，START 與 KEY DECISIONS 不重寫、不重複刊登。本輪交付本機來源 checkpoint；原卡維持 In Progress，READY / DONE = NO。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，依 g184-redo-run/launch.ps1；未切換模型、未啟動付費審查工具。產品分支 fix/G8L-184-tooling-redo 沿用任務指定名稱。
+產品 = db132100757a2fce22940b5ba8779711c8fc1a8b；23 檔、2650 新增／1 刪除；git tree=e0e3cecb04b9649040d7a798bcae9cb028d33ffd，tracked tree clean。依 PROMPT 只本機提交，不推產品分支、不開 PR、不合 main；ls-remote 確認該產品遠端分支不存在。
+完成 = 封存測試模組重用、自動 AST 盤點、實際 Web request/parser/callback/controller 情境、隔離租用與 baseline 還原、分段 latency／trend／白話摘要、Browser-last、繁中手冊、AGENTS 重現先行與 CI 接線。修正未執行假覆蓋、租約保存順序、空 latency、202 終態／HTTP status、歸還身分、樣本 hash 准入與 SQL 連線前目標檢查。
+回歸 = 本次新增三個斷言先 3 FAIL、修後 3 PASS；最終工具 50/50 PASS（含真正 hidden Chrome 1440x1000／390x844 的隔離 driver 與清理），變更檔 lint PASS、結構 PASS（AGENTS=400）、registry-only PASS；Browser driver 不計為正式玩家驗收。
+完整本機 CI = 已逐項執行，整體 FAIL。完整 KRM 在提交前 556 PASS／0 FAIL／1 SKIP（557 項），Vitest 183/183 PASS，offline player scenario、active entrypoint、結構及 diff PASS；canonical offline 16 入口中 11 PASS／5 FAIL；最終全 lint 9 個原有錯誤、tsc 4 個原有錯誤，原測試檔與基線 blob 一致。本次新增兩個 Browser 型別錯誤已最小修正並重播，最終新增檔無 lint／型別錯誤。
+提交後檢查 = exact HEAD 的 tooling-continuation 27 項中 26 PASS／1 FAIL：package.json 為 RELEASE_CONTENT，17 個新工具／測試路徑 NOT_TOOLING；舊 self-check 的 TOOLING_ONLY 斷言不成立。保持發布內容與 allowlist 邊界，不擴大 continuation、不更動轉蛋／G8L-183 部署工具；不能以提交前 KRM PASS 宣告 HEAD CI 全綠。
+A/B = 49 情境×20 次＝980 SOURCE_CLIENT_MOCK_SERVER 樣本 PASS，31/484 入口已測、453 未涵蓋，INCOMPLETE_COVERAGE／exit2；常用範圍 PRIORITY_COVERED。來源 p95 1.064～6.997 ms、0 門檻警告；正式延遲 NOT_MEASURED。相同 8 檔／133 項的單次前後耗時 11.535→10.154 秒；加入 50 項後完整 183 項為 24.260 秒，分母分列，不宣稱穩定加速。
+邊界 = Production 存取／寫入0、DB 寫入0、GM0、廣播0、部署0、restart0、第二 rAthena runtime0；正式 TEST_PLAYER／Browser、Native GM／郵件及真實補給 NOT_RUN，部署 trend 為 OPT_IN_NOT_ADOPTED。G8L-187 使用者範圍已授權，Native 契約屬其工作線；組隊 G8L-186 本輪排除。
+保留 = 工具安全政策以 blocked by policy 拒絕本輪快取清理，未提供細項理由；scripts/__pycache__/local_ingest_policy.cpython-311.pyc 與 tsconfig.tsbuildinfo 未入 Git，保留原狀。未清理其他工作樹或程序。
+日誌 = START 8fa450fee58589e6fd5a31ea978a9d40521b5cd4／Linear 97b35062-31cc-4ef4-81b3-43ce7b83c555；KEY DECISIONS 32ca92b53b3d8ec3e9ca7b183ffb1486b22d4cb1／Linear 3ab47c4b-4d8d-49bf-aa2f-d180313ed32b，兩筆遠端存在且同文核讀 PASS。此 RESULT 自身 commit/push/Linear 尚未執行，最終收據寫入 RESULT.md。
+下一步 = 推送本筆日誌並核對 Linear 原文，完成 UTF-8 RESULT.md 與 final debug checker。中控後續處理完整入口情境、Native 准入、正式玩家驗收及 CI／release 自我檢查；本輪產品維持本機 checkpoint。G8L-188 已追蹤原有 lint，G8L-192 追蹤歷史診斷命令缺口。
+待決策 = 本輪無新增人類功能決策；發布 self-check 相容性由中控／release owner 判定。全專案進行中分支數未確認，本輪指定產品分支1條；未推送產品提交1筆，原因為任務明文要求。
+
 ## 2026-10-14T14:21:47+08:00 | G8L-197/198/199/201 | 分支整理與世界樹傳送保護 RESULT (claude-opus-5-5 medium)
 
 - 分支整理（全部本機，未推送）：標題改為「G8L-<n>: 中文說明」；197、199、201、198 Web 重定基底到 origin/main 4a5a41a（PR #66 合併後）；201 從 main 重建、不再疊在 199 上（與 199 在 app.js 兩處與 index.html 版本號重疊，合併時取較新版本號）。新 SHA：197 b2cdfbf→20a00b4、198 Web 042ee55、198 Native 8689867、199 56f9428、201 4ae233f。各分支備份 backup/<branch>-r3。
