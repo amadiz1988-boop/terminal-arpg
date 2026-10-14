@@ -1,3 +1,15 @@
+## 2026-10-15 06:46:27 UTC+8 | G8L-231 | START
+
+model=gpt-6.1-sol effort=ultra；來源為本次 launch-v162.ps1 啟動參數；獨立 reviewer 待啟動。
+工作：PR #97 同步最新 origin/main，重跑本機 CI 並與 main 比對，逐檔獨立 review 後依使用者 08:49 授權判定合併。
+分支：fix/G8L-231-map-restart；原 head 42cd1814c52963876df0868ed9a829a57e1dd6d9。
+已知 commit：13281f63e30011e21545fbac36ccc5764a70a769；已 merge main c49c76498460cf5352f72f1c3480f61ceb2e4d5c，含 cf5493e2 fixture 修正與 PR #103，無衝突。
+推送：尚未執行；依本次使用者明示，僅快轉推送 #97 分支，日誌隨此分支，control-log 分支及 Linear 外部同步排除。
+部署：未執行；本次不部署、不讀 server conf DB 憑證、不變更保護設定、不終止他人程序。
+測試：尚未執行；輸出到本 run ci-output；KRM legacy empty allocation baseline 僅記錄，MAP_READY_TIMEOUT 失敗須 main 同條件比對。
+下一步：安裝依賴、執行本機 CI、獨立逐檔 review；符合 CLEAN 與無新增失敗才先寫 MERGE START、PR comment 後以 match-head 合併。
+待決策：無；使用者 08:49 合併授權以本機 CI 代替，正式 runtime 證據維持未驗證。
+
 ## 2026-10-15 02:32:16 UTC+8 | G8L-227 | FIX RUN SOURCE COMPLETE
 
 model=gpt-6.1-sol effort=ultra；Codex CLI 0.162.1；Serena OFF。
