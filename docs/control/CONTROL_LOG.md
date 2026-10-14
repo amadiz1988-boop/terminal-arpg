@@ -1,3 +1,14 @@
+## 2026-10-15T04:22:37.0625519+08:00 | G8L-232 | CONTROL_LOG RESULT BLOCKED deployment cherry-pick
+- model=gpt-6.1-sol effort=ultra；CLI0.162.1；run=g232-f5-run；服務端實際模型未另量測。
+- F5已最小修正兩檔：addfame denylist及famepoint/famepoints測試，Native head188367fab41994943490aa1fc5853716a4cc3bd4普通fast-forward push並ls-remote相符。獨立reviewer01a13c07-e4d7-7e11-aa46-2a3fb8d2b3af對此head與Web f4d92a0a22bda79b69781ef6e44c882caa3493a0雙端CLEAN，NEW_FINDINGS=0；reviewer已關閉。
+- PR91 marker與gh確認MERGED後，依序合併Web93再Native18。Web merge38ccdaf9b08395a54ee0bee965c6b3d5a47a592e（04:18:10+08:00），Native merge658aa2a56de87f8a7cb28609048634fa08d08593（04:19:19+08:00）；均先完成各自MERGE START推送/Linear、指定授權PR留言，使用admin --match-head-commit。沒有force、main直推或修改保護。
+- 新DECISIONS04:10明定現在不換map，等使用者醒著；只從58350bc開部署分支，任何cherry-pick衝突STOP。沿既有g232-native建deploy/G8L-232-map-on-58350bc：1e29d9d→6c56130、77cadb5→b8cc9fd成功；81c6279在tools/pa-command-contract/test-stuck-farm-switch.cpp發生modify/delete，立即停止，未resolve/skip/continue/abort，188367f尚未套用。
+- 部署分支HEAD=b8cc9fd2d33a0e30315a2c6a1e1981ddd7d59e2d，保留unmerged與部分index，未推送（不完整且明文STOP）；未新增worktree。先前三方手動解衝突來源作廢，未編譯替代版。Native exe/SVNVERSION/SHA256候選均NOT_RUN；Web候選5檔、檔案清單/18表備份計畫/record.json本機草稿已保存。
+- Production換檔/備份/DB/停止/重啟/回滾=NOT_RUN。04:20:22唯讀health ok:true；ports3307/6901/6122/5122/8788的PID=9348/36828/13668/10416/37672，mapSHA256=39e332145a1d9ec29addbd4750d02dbf3ea83368584dcaf4dfe33259f4befeb6，維持現行版本。
+- 150112 fixture與四項世界樹live QA均NOT_RUN，原因waiting for the map exe swap while the user is awake。DB備份憑證未提供，隨當前停止線暫不需要；不從server conf讀取。
+- 本輪exact dispatcher direct/aliases拒絕、Webg232/fixturecontract、語法與Ctrl+C非正式預演PASS；main既有lint27/結構預算/TS2345x4等另列CI_BASELINE.md，未擴修或宣稱完整CI全綠。Source CLEAN不代表部署或Browser完成。
+- 自動審查拒絕刪除本run Ctrl+C預演暫存檔及dispatcher.obj，理由blocked by policy、沒有更細原因；保留檔案，未換方法重試。預演程序已結束，沒有本run部署helper；前輪殘留保持原樣。
+- open PR盤點Web4/Native5，共7組；全專案進行中分支總數未確認。產品F5已推送；未推送僅未完成部署分支與本機報告/產物（不入public Git）。READY_SOURCE=YES，DEPLOY_READY=NO，DONE=NO。RESULT.md覆蓋保存；下一步需依DECISIONS處置cherry-pick衝突及醒著時段換檔授權，本run在明定STOP交件。本筆自身提交/推送/Linear同步尚未執行。
 ## 2026-10-15T04:20:53+08:00 | G8L-102 | CONTROL_LOG START Web PR #95 lint baseline 同步／驗證／複審／條件合併
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；已核對本 run launch-v162.ps1，Serena=disabled；服務端實際模型未另量測。
