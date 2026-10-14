@@ -1,3 +1,17 @@
+## 2026-10-14T13:54:45+08:00 | G8L-184 | TOOLING REDO KEY DECISIONS
+
+Linear = G8L-184；產品分支 fix/G8L-184-tooling-redo，已知 HEAD=4a5a41aa；產品修改仍本機未提交，依 PROMPT 不推產品分支、不開 PR。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，核 g184-redo-run/launch.ps1。START 8fa450fee58589e6fd5a31ea978a9d40521b5cd4 已推送，Linear comment 97b35062-31cc-4ef4-81b3-43ce7b83c555 同文 exact readback PASS。
+決策 = 重用封存 archive/test/G8L-184-test-tooling-v1-02c970e6 的測試模組與情境，修正具證據的工具缺陷，不接回舊 Production 寫入安全／日誌機制。SQL 僅明確的非正式 g8l_test_*，Production 參數在開連線前拒絕。
+重現 = legacy-reproduction.json：READY 未執行仍 covered=1、配置發生於租約發布前、空 latency=MEASURED。最小修正為成功執行與 hash 綁定覆蓋、先保存 baseline/lease 再 configure、空樣本 NOT_MEASURED；另核 202 終態、HTTP status、正確角色歸還、計時邊界及同 ID 趨勢比較。
+範圍 = 本版 AST 自動盤點 484 結構入口，49 來源情境、31 已測入口、453 未涵蓋，protocol exit2/INCOMPLETE_COVERAGE 保留；SOURCE_CLIENT_MOCK_SERVER 不計為 Native/玩家 PASS。常用範圍 gate 僅准進入對應 Browser 範圍。
+G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／任意技能／寄信，07:11 更正開發可立即進行、部署排在轉蛋後；Native 契約及部署仍由其工作線處理。組隊 G8L-186 明示排除本輪，無重新詢問。
+測試 = 基準 npm test 133 PASS；工具套件 49 PASS，包含真正 hidden Chrome 1440x1000/390x844 隔離 driver 頁面與 owned cleanup。這是工具驗證，不是正式玩家畫面驗收。完整 local CI 已啟動，尚未取得最終結果。
+文件 = 手冊、AGENTS 規則連結與 bug 自動重現規則已寫入；CI 加入 offline tooling tests；動作延遲 trend 明確呼叫入口，DEPLOYMENT_TREND_ADOPTION=OPT_IN_NOT_ADOPTED，未修改 G8L-183 或其他部署工具。
+部署 = NOT_RUN；Production/DB 寫入0、GM0、廣播0、restart0、第二 rAthena runtime0。未動 PROMPT 指名的其他任務檔案、分支與 worktree。
+日誌 = 本條自身提交/推送/Linear 尚未執行；最終 SHA 與同步結果寫 RESULT.md，不回改舊紀錄。全專案進行中分支數未確認。
+下一步 = 完整本機 CI、最後差異核對與本機 commit；推送 RESULT 日誌並同步 Linear；保存 UTF-8 RESULT.md。完整入口情境及 admitted TEST_PLAYER/Native/正式 Browser/部署趨勢採用仍未完成，不宣告原卡全部 DONE。
+
 ## 2026-10-14T13:50:42.1421303+08:00 | G8L-205 | REMOVE IDENTIFICATION RESULT
 
 - 使用者 2026-10-14 11:26 台灣時間已核准；Linear G8L-205 已移到 In Review。本次本機交付完成，LOCAL_SOURCE_READY。
