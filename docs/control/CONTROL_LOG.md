@@ -1,3 +1,8 @@
+## 2026-10-14T12:54:25+08:00 | G8L-171 | Web #66 PR-B part 1 審查 START (claude-opus-5-5 medium)
+
+- 審查 Web #66 head ae426c4e7f90c932921c7d026c7326510731c425 對 origin/main：close 工具 observed() 拒絕時的診斷證據。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
+- 重點：證據完整（observed／expected／reason）且只新增、不能改交易檔與 lease、拒絕條件合理、鎖內與 precheck 取值一致。
+
 ## 2026-10-14T12:51:46+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW RESULT
 
 置頂審查紀錄：VERDICT=NOT CLEAN；PR_CODE_REVIEW=CLEAN；新增可重現的 PR 缺陷=0；LOCAL_CI=FAIL_BASELINE_REPRODUCED；CLEAN_RELEASE_X64=PASS；DO_NOT_MERGE=YES。整體 NOT CLEAN 的原因是本機回歸尚未全綠，20 項有效失敗均在 PR base 重現。gacha freeze 維持生效。
