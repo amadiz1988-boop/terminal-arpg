@@ -1,3 +1,9 @@
+## 2026-10-14T20:16:16+08:00 | G8L-145 | G8L-145: PR 75 合併 main 6678ce85 解 krm-rehearsal 衝突並 re-pin START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（model claude-opus-5-5，effort medium）；分支 fix/G8L-145-web-icons，現 head e82157e9。授權：專案管家指示；依據 Codex 20:08 RESULT（#75 合併 405，ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN 衝突）。
+- 作法：分支已 push 且禁止 force push，改以 merge main 6678ce85 進分支取代 rebase（同 #72 ce68f118 作法）；解衝突後另起獨立 commit 把 CONTINUATION_SELF_CHECK_PIN 改釘合併提交。依序跑 vitest、test:app-icon、完整 KRM，並與 main 6678ce85 對照。完成後請 Codex sol 小範圍差異複審。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不用本機憑證呼叫 GitHub API、不 force push、不 push main、不 merge PR、不部署。
+
 ## 2026-10-14T20:15:29+08:00 | G8L-171 | Web main 凍結（專案管家 20:13 核准）
 
 - 即日起任何 run 不得合併任何東西到 terminal-arpg main（含 #75、#62），亦不得做 Web 部署，直到 fence43-r3-run 完成並另以 DECISIONS/CONTROL_LOG 解凍。
