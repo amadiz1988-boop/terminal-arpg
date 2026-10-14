@@ -1,3 +1,23 @@
+## 2026-10-14T16:22:13+08:00 | G8L-184 | Web PR #70 兩項 MEDIUM 修正 RESULT
+
+Refs G8L-184
+
+兩項 finding 均 FIX_MINIMAL，已完成根因修正：Native parent 的 commands、charCommands、permissions 逐項 OR，與 Native pc_groups.cpp:260-275 聯集／permission OR 一致；restoreFields 包含 base_exp／job_exp，維持原 scenario 與 identity 限制。產品差異 4 檔、123 insertions／2 deletions，含真正 YAML 讀檔與 SQLite SQL 回歸及手冊。
+
+分支 fix/G8L-184-tooling；新 head=0e4f58ccb369d8674e93b697fc72f01e8b8b7e3b；parent=906403e37b71c4f64d54499ce269987db95e67f1。普通 fast-forward push SUCCESS，git ls-remote 與 GitHub connector 核讀一致；PR #70 open、merged=false。CONTROL_LOG START=06bd4a079c1d106a45176de0c79b90289c1b2333；Linear START=59098fb4-65d4-4923-9531-69cf25508284，同文核讀 PASS。
+
+回歸紅綠：舊 head 5 FAIL／6 PASS，新 head 11 PASS／0 FAIL。全部 true／false parent 組合、正反序、import 撤權、巢狀與停用繼承；EXP 0／0→10／5、120／60→130／65 後完整 snapshot 還原，背包／技能及另一角色保護，lease 歸還與同帳號重用。SQL 由實際 SQLite 引擎執行；未宣稱 MariaDB dialect、Native gameplay 或正式玩家驗收。
+
+完整本機 CI 對固定 main=4a5a41aa4ec87c350b31660c14b4cc28432b47bd：LOCAL_CI_PASS，新失敗=0。工具 61／61；Vitest 133／133；head 及 main KRM 各 555 PASS／0 FAIL／1 SKIP，TOOLING_ONLY（pin 01fc02c4，40 paths，rejected=[]）。lint 9、types 4、canonical offline 16 programs 的 5 項失敗與 main 相同；診斷正規化差異為空。兩邊 test:local-ci 均缺入口，其餘完整分項已執行。正規化限 checkout 路徑與斜線；canonical offline 另移除測試時間。
+
+證據位於 C:/Users/Administrator/.codex/worktrees/pr70-fix-run：ci-comparison.json、ci-web/results.json 與原始 logs、ci-base/results.json 與原始 logs、regression-old.log、regression-new.log、tooling-classification.json。各 CI log SHA256 已保存。原審查 run 與基準證據未修改。
+
+遠端 GITHUB_ACTIONS=FAILURE：新 head run 38534330508，test job 115753436071 completed/failure。connector jobs steps=null、steps 查詢回 []，logs 回 404 BlobNotFound；失敗原因【資料不足，無法確認】。處置 RETURN_TO_USER，交中控補遠端 CI 診斷；本輪無 workflow 重跑或設定變更。
+
+合併／push main／force push／Production／正式 DB／deployment／restart／正式 Browser／live acceptance=NOT_RUN。未手改交易或實際 lease。測試產出的 pycache／tsconfig.tsbuildinfo 留本 run、不入提交；產品 tracked diff clean，產品未推送提交=0。全專案 active 分支數未另盤點，本輪沿用既有卡與 PR、不新增產品分支。
+
+下一步：SOL_REVIEW_NEEDED.txt 指定 PR #70 與 906403e37b71c4f64d54499ce269987db95e67f1..0e4f58ccb369d8674e93b697fc72f01e8b8b7e3b，交 exact head sol 唯讀重審及遠端 CI 處理。本筆 RESULT 的 control-log 單檔 UTF-8 commit -F、pull --rebase、普通 push 與 Linear 同文同步待執行；PR 留言待張貼。最終收據存 RESULT.md；本輪 STATUS=NEEDS_REVIEW，原卡完整功能與部署未宣告完成。
+
 ## 2026-10-14T16:22:00+08:00 | G8L-212 | Web PR #72 唯讀審查 START
 
 時間：2026-10-14T16:22:00+08:00（台灣時間）。授權來源：專案管家 16:18 使用者急件。
