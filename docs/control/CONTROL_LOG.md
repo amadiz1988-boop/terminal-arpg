@@ -8699,3 +8699,21 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 
 - 審查 Web #65（fix/G8L-169-gacha-predispatch-close）head 5e2af3a9 對 origin/main。唯讀，不讀正式機目錄，不執行 apply／resume／rollback／finalize／close。
 - 重點：只綁定 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease／fence／attempt CAS 與冪等（fence 42 保留、下一個 43）、事故證據不可改動。
+
+
+## 2026-10-14T11:30:02+08:00 | G8L-169 | Web #65 gacha PR-A review RESULT (claude-opus-5-5 medium)
+
+判定：CLEAN（0 HIGH、1 MEDIUM、2 LOW）。head 5e2af3a9 只綁定 PC10_G8L169_WEBCD9E_FORWARD_20261014，可以作為 gb-gacha28 的專用 CLOSE 工具；執行 close 前，中控須先處置下方 MEDIUM。
+
+問題：
+1. MEDIUM｜ops/ro-stack/krm-gacha-predispatch-closure.mjs:124、ops/ro-stack/krm-release-executor.mjs:82-88、ops/ro-stack/krm-g95-failed-closure.mjs:72：close 用 lock(ctx,{reclaimStale:false})，executor.lock.json 只要存在就 KRM_EXECUTOR_BUSY。若在 intent 寫入後、lease-released 前程序被 kill／斷電，finally unlock 不會執行，自己留下的死鎖會讓重跑永遠 BUSY（fail-closed，不損壞證據，但工具卡死）。另外 precheck 的 noActors 接受 pid 已死的鎖而 close 拒絕，判斷不一致；若現場仍留有 pid 35788 的 executor.lock.json，precheck PASS、close 立刻失敗。測試 tests/test-krm-gacha-predispatch.mjs:71 的 9 個 CUT 都用例外模擬中斷，沒涵蓋真正 kill。修法二選一：(a) 只在 failed-closure/intent.json 已存在、鎖 pid 已死、started_at 晚於 intent created_at 時回收，原鎖另存 abandoned-lock-<uuid>.json（不 rename），precheck 與 close 用同一套鎖判斷，並補 kill 子程序續跑測試；(b) 接受風險（寫入窗口數秒），執行前唯讀確認現場沒有 executor.lock.json。（已用 git 核對 :124 與 executor :85）
+2. LOW｜ops/ro-stack/krm-g95-failed-closure.mjs:198-201：hash 比對與 atomic rename 之間沒有系統層獨佔；既有行為，靠 executor 鎖與每步重新檢查 noActors／noDispatch／前綴緩解。NO_FIX。
+3. LOW｜ops/ro-stack/krm-g95-failed-closure.mjs:207-208、krm-gacha-predispatch-closure.mjs:89-91：已關閉後重跑仍比對釘住的 dashboard PID 37376，dashboard 重啟後會回 GACHA_CLOSURE_RUNTIME_DRIFT 而非已關閉（fail-closed）。建議改用 verifyFailedClosurePacket。
+
+逐項：
+1. 只綁單一交易：PASS。交易 id、owner、lease 4ae56880-ce65-4d9e-acc9-e787bc0eec66、fence 42、priorPid 35788 寫死（krm-gacha-predispatch-closure.mjs:19-20、:69）；正式模式不接受覆寫 pins；authority 核對 release_id、recovery_continuation、原始 bytes hash、verifier SHA、diff hash（:50-63）；無萬用路徑；close 後 precheck 失敗，不可重用。
+2. CAS：PASS（含 MEDIUM 例外）。intent 以原始 bytes hash 鎖基準，每步重驗 actors／dispatch／前綴，lease／state／pending 比對 hash 後才寫；fence 保持 42、consumed_fence_count:1、下一個 43（:105、:132）；例外中斷續跑有測試；真 kill 見問題 1。
+3. 事故證據：PASS。web.intent.json、web.attempt.json、admission、manifest、plan 只讀並 hash 釘住；receipt 只 writeNew，既存檔只比 hash；reclaimStale:false 不 rename 舊鎖；journal／state／lease／pending 是預定 CAS 轉換，原始 bytes 以 base64 存於 failed-closure/intent.json。
+4. 不盲目重跑既有流程：PASS。只開 predispatch-precheck 與 close-predispatch；apply／resume／rollback／finalize／close-failed 被 GACHA_CLOSURE_ACTION 拒絕（測試 :100）；krm-g95-failed-closure.mjs 變更由 c.schema／c.reason／c.decision 控制，G95 原路徑不變；krm-release-executor.mjs 只攔這兩個新動作；krm-v2-authority.mjs 只在交易 id 相符且有 continuation 時進 gacha 分支。
+
+測試（本機）：tests/test-krm-gacha-predispatch.mjs 25 pass／0 fail；ops/ro-stack/tests/test-krm-*.mjs 共 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未執行任何 apply／resume／rollback／finalize／close。
