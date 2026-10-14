@@ -1,3 +1,43 @@
+## 2026-10-14 10:27:21 +08:00 F3 回世界樹費用與 150039 Zeny 阻擋快速核查 RESULT（Claude Cli 管家）
+
+關聯 = Linear G8L-191（掛機稽核 RESULT d34b4486 的 F3）；由我自行核查，沒有用 Claude。程式只讀 afk-nat-9533（953340a）、afk-web-7429（74290a56）；DB 用 READ ONLY session 只跑 SELECT（10:24:57～10:25:11，tx_read_only=1）。沒有讀正式機目錄，沒有寫入，也沒有修正。
+
+一、文件與程式：回世界樹／回城是否免費 → 是，兩邊一致
+- 文件：canonical-m1-world-travel-supply-ui-v1.md:19 規定 FIELD→TOWN 免費、無冷卻；:21 規定 TOWN→FIELD 在 Base Lv.66 以下免費，Lv.67 以上收目的地 FARM_MAP_MIN_LEVEL×10 Zeny；:50 城鎮面板顯示「傳送費用：免費」。
+- 程式：persistent_agent.cpp:10860 判定 field_to_town，:10867 在 kind=="town" 時 cost=0。整支檔案只有 :10907、:13847、:15408 三處收傳送費，扣的都是前往練功圖的費用。自動補給和切圖回世界樹這一段不收費。
+
+二、F3 收費的是哪一段 → 世界樹→練功圖（pay_dun00），不是回世界樹
+- :6226-6227 的 return_cost＝supply_return_teleport_cost_for_map(sd, m1_switch_target_map)（:5983-5989），也就是到目標練功圖的費用。
+- :13817-13819 是補給完成後回練功圖這一段的收費。
+- :6117-6124 是 Zeny 不足時改成 standby 的分支。
+- 費率：persistent_agent_m1_supply_policy.hpp:173-177 m1_world_farm_fare＝base_level≤66 ? 0 : min_level×10。
+
+三、南門 prt_fild08 與 pay_dun00 的實際費用
+- 150039 的 Base Lv 是 41（DB char.base_level），Lv≤66，所以兩張圖的傳送費都是 0 Zeny（hpp:176、cpp:13817）。
+- Lv67 以上時：prt_fild08 最低一般怪是 Poring Lv1（npc/re/mobs/fields/prontera.txt:94），費用 10 Zeny。pay_dun00 依 :5961-5980 取最低一般怪等級×10（怪物清單見 npc/re/mobs/dungeons/pay_dun.txt:21-26）；確切 min_level 沒有逐一核算，【資料不足，無法確認】。這一項和 150039 無關。
+
+四、150039 卡住的真正原因 → 不是傳送費，是補藥費
+- DB：zeny 474；Red Potion(501) 持有 0 個；_pendingFarmSwitch 停在 stage=BLOCKED，stageBeforeBlock=SELLING_AND_BUYING，attempt 3，target pay_dun00；人已經在 g8l_hub（save_map 也是 g8l_hub）。supplyPolicy.buyRules 設定 501 min 20、max 100。
+- 程式：:6240 要買的數量＝max−current＝100；:6241 依商店單價計算費用。db/re/item_db_usable.yml:103 的 Red Potion 定價是 Buy: 10，所以 purchase_cost＝1,000（Hub 商店是產生的腳本，不在 repo 裡，若另有定價：【資料不足】）。
+- :6244 m1_return_funds_reserved(474, return_cost=0, 1000)（hpp:168-170）判定 474−0 < 1000，回傳 SUPPLY_RETURN_FUNDS_BLOCKED。
+- 結論：474 Zeny 付南門或 pay_dun00 的傳送費都夠（兩者都是 0）。真正擋住的是「一次要補滿 100 瓶紅藥水」需要的 1,000 Zeny。程式不會改成只買付得起的數量（47 瓶）。
+
+五、「Zeny 不足至少要安全停在世界樹，不能卡在 BLOCKED」→ BUG
+- 文件規定 Zeny 不足時要停止掛機，在世界樹待機（PERSISTENT_IDLE，原因 SUPPLY_ZENY_INSUFFICIENT），而且不再重試三次。依據：CI824_HUNT_SETTINGS_V3_REFACTOR_NOTICE_20261007.md:86、138、187、240、255；RESULTS.md:9 的 P1 決策「Zeny 不足待機」；canonical:101 規定為 SAFE／RECOVERABLE／NO_QUARANTINE，並等待玩家處理。
+- 程式不符的地方：
+  - (a) :6117-6124 即使判定 terminal 改成 standby，:6127 仍然一律把 stage 設成 BLOCKED。
+  - (b) standby 要靠 persistent_agent_state_defer_farm 寫入 _farmRestore。150039 是從 IDLE 發指令切圖，DB 裡沒有 _farmRestore，所以 :10701-10719 的 standby 例外不成立。之後 :10755-10760 用 BLOCKED 的原因拒絕傳送，:10539-10546 拒絕換目標（MISMATCH），attempt 3 時也拒絕原目標（SUPPLY_RETRY_LIMIT，hpp:81-83）。
+  - (c) 重啟後 :7814-7828 又把狀態設回 BLOCKED。
+  - (d) Web 在 PERSISTENT_IDLE 時把 Stop 鎖住（web-canary.mjs:42-45、251）。
+- 角色人雖然在世界樹，狀態卻是 RECOVERY_BLOCKED，玩家無法自己解除。依指示「文件說免費但程式收費才算 BUG」：這次文件與程式都免費，所以 F3 的「付不起回程傳送費」並不成立。真正的問題是違反文件規定的「Zeny 不足待機」，因此 F3 由「玩法變更」改判為 BUG（HIGH，OVERLAP G8L-191 的 BLOCKED 可恢復）。
+- 自動補給（AUTO_FARM internal）同樣停在 :6127 的 BLOCKED，但因為有 _farmRestore，可以走 standby 例外，較不嚴重。
+
+六、資金不足時退回較便宜或免費地圖 → 沒有這段程式，文件也沒有要求
+- 在兩個 worktree 的程式與 docs 搜尋都沒有找到。文件要求的是「停在世界樹待機」，不是「改去便宜的圖」，所以這點不算 BUG，只能列為 PROPOSAL。
+- 另一個 PROPOSAL：Zeny 不夠時，依可負擔數量部分補藥，目前程式是要嘛全買、要嘛不買（:6240-6245）。這屬於玩法變更，需要使用者批准。
+
+對 G8L-191 的修正建議（只是建議，未實作）：Zeny 不足的 terminal 原因應清掉 _pendingFarmSwitch，或改成可直接重新下指令的 STANDBY，並把角色轉成 PERSISTENT_IDLE 停在世界樹，原因記為 SUPPLY_ZENY_INSUFFICIENT。
+
 ## 2026-10-14T10:27:10.296+08:00 | G8L-171 | gb-gacha28 READY / TOOLING PR63 / LIVE BLOCKED
 
 - 結果SOURCE READY，LIVE BLOCKED。PR61已合併cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11；pin/gacha-web-cd9e3b88、private world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525及authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe均已正常推送核對。完整9684檔/475078052 bytes candidate、一次唯讀sweep20/20與admission均已完成，私有新增2145檔逐列hash/size PASS。
