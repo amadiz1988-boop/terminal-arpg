@@ -1,3 +1,12 @@
+## 2026-10-14T14:36:00+08:00 | G8L-191 | Native PR #7 push 事後記錄（after-the-fact record）
+
+這是事後補記，不是推送前寫的 START。
+- 推送時間（實際）：2026-10-14 14:17 (UTC+8)，由 pr7-fix-run 以一般 push 推到 fix/G8L-191-stuck-farm-recovery。
+- 新 head：`00e26d14a8ca6ad397f2e1a04558652da499c9c6`（前一個 head `0cdf1e3b`）。
+- 推送前沒有寫 START，推送時也沒有立即寫 RESULT；違反流程，依專案管家 14:25 裁定補記。
+- 推送後的完整 Native 本機 CI（同 head 00e26d14，對 base efd82db5）：LOCAL_CI_PASS，失敗名稱與 exit code 逐項相同（各 22 FAIL，皆為 G8L-202 已知基線），Release x64 兩邊皆 linked。紀錄見 CONTROL_LOG `0f7d90a7`（14:26）。
+- 先前 Opus CLEAN 只涵蓋 0cdf1e3b；00e26d14 的 delta 需 Opus 重新複審。未合併。
+- 往後推送任何新 head 前，先寫 START。
 ## 2026-10-14T14:33:58+08:00 | G8L-202 | Native PR push START
 
 Refs G8L-202
