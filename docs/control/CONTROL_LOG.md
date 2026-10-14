@@ -1,3 +1,14 @@
+## 2026-10-15T04:18:47+08:00 | G8L-230 | START Low #4 音量遷移重跑修正
+
+- model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 命令列已核對，服務端模型未另量測。
+- repo=amadiz1988-boop/terminal-arpg；branch=fix/G8L-230-guarded-alter；起點 HEAD=6620425cd0a0153716507a8e9c7bd36f22de218e，本機與遠端已核對。
+- run=C:/Users/Administrator/.codex/worktrees/g230-low-fix-run；自己的 terminal-arpg detached worktree 已建立，HEAD 為指定起點；既有 g230-alter 僅唯讀。容量預檢 PASS，預估新增 98923451 bytes。
+- 範圍：以 sound 定義決定一次性 UPDATE，依序 guarded ALTER sound、music；模擬 sound 成功後 music 失敗重跑與全新／完成狀態各兩次，保留玩家刻意的 40/70。只處理複審 REPORT.md Low #4，FIX_MINIMAL。
+- 既有 debug registry 無本項能力，依 AGENTS 規則登記同一 bounded test 與 CLOSED gap，並更新現況；總計 4 檔、約 150 行。測試採實際啟動片段與記憶體 SQL double；不啟動 Dashboard 或 DB。
+- 推送結果：本筆尚未提交／推送／同步 Linear；產品尚未修改或推送。測試尚未執行。
+- 下一步：單檔提交本 START、一般推送 origin/control-log 並同步 G8L-230；完成最小修正與指定 vitest、相關 lint/typecheck，通過後僅 fast-forward push 同任務分支；完成後另寫 RESULT。
+- 邊界：不開 PR、不合併、不部署、不重啟、不碰正式資料、不讀 server conf／secret、不印機密、不 force／直推 main／改保護、不改 transaction／lease／production 控制檔、不 kill 他人程序。全專案進行中分支數未盤點；待決策無。
+
 ## 2026-10-15T04:17:07.6135174+08:00 | G8L-232 | CONTROL_LOG MERGE START Web PR93
 - model=gpt-6.1-sol effort=ultra；run=g232-f5-run；分支 feat/G8L-232-test-gm-commands。
 - Web head=f4d92a0a22bda79b69781ef6e44c882caa3493a0；Native head=188367fab41994943490aa1fc5853716a4cc3bd4，F5 ordinary fast-forward push 已讀回。
