@@ -1,3 +1,16 @@
+## 2026-10-15T03:24:43+08:00 | G8L-231 | RESULT READY_FOR_PR 安全重啟來源與離線量測
+
+- 不確定事項：正式停機秒數、實際 session 0 Ctrl+C、Windows 排程與 rAthena 載入延遲未量測；MOCK_ONLY，不宣告正式小於 30 秒驗收。
+- model=gpt-6.1-sol effort=ultra cli-0.162.1；已核對本 run launch-v162.ps1，服務端模型未另量測。
+- Repo terminal-arpg；分支 fix/G8L-231-map-restart；基底 66e2ad8fb157d98efe4864c0fa10e853dfff7ef8；head=0d2d4d39710864cc48eebc4e7cfa82ce96716dd2。一般 push 成功並核對遠端完整 SHA。
+- 完成 8 檔、561 行新增／129 行刪除：launcher 納入 Git、沿用 59 個 PA 環境映射；session 0 一次性排程 Ctrl+C 與 finally 清理；等 PID 退出、5122 釋放、舊排程 Ready 後啟動 IgnoreNew；停機前候選 staging；新 PID／世代／新 connected log／埠 owner 就緒檢查；共用 30 秒預算，100ms 輪詢，超時報錯並保留 receipt，沒有強殺。
+- 測試：既有 16/16；擴充後 40/40 PASS，含 stale PID／generation／log、IgnoreNew 早送丟棄、stop／port／task／start／ready timeout、候選原子替換、task cleanup。PS parser 5 檔、staged structure、debug registry、entrypoint、diff check PASS；直接 Vitest 12 檔 203/203 PASS。
+- 全庫 lint 27 errors、npm test 被 dashboard.mjs 13437>13397 的 pretest 阻擋；相關 lint／unit／結構輸入與 origin/main 相同，列既存基底失敗，NO_FIX，不放寬規則。
+- 五次 mock 停機秒數：0.4843424、0.4366975、0.4437525、0.4476706、0.4601339；方法為真正 restart entry 的 Stopwatch，模擬舊程序 100ms 退出、launcher 再等 200ms、replacement listener 100ms。沒有建立 OS 排程、程序或 socket，無 Native／DB／Browser／Production 驗收。
+- 首輪候選原子替換重現 PowerShell 空備份路徑錯誤，FIX_MINIMAL 改用 NullString，回歸 PASS。範圍內功能缺陷已處置；正式量測留後續已授部署，不擴修既有 lint／dashboard。
+- START control-log=d1230e5e64e430e2e413c2f441e31ae31f57f4f5 已推送，Linear=14c49cf4-3db7-4c4d-afb7-c611e48324cf 同文讀回一致。本筆日誌自身 SHA 與 Linear 同步結果在 RESULT.md／對話補記。
+- Production 只有 launcher 腳本唯讀檢查；寫入、重啟、部署、DB 操作、終止非本 run 程序、main push、force push、保護變更及 PR 全為 0。完整來源已推送；本機證據及 RESULT.md 留 g231-run，產生的 LFS hooks 不入產品提交。
+- 下一步：交付 READY_FOR_PR，等待 PR 名額及後續審查；全專案進行中分支數未確認，無待使用者決策。
 ## 2026-10-15T03:22:27.778+08:00 | G8L-125 | START web PR+review
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；依使用者指定與本 run launch-v162.ps1 核對，服務端模型未另量測，Serena off。
