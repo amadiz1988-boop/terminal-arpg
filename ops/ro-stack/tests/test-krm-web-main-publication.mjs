@@ -123,7 +123,8 @@ test('publication CLI rejects digest flags and missing explicit execute',()=>{
 });
 test('publisher and pin module are part of the real executor fingerprint',()=>{
   const root=path.resolve(import.meta.dirname,'../../..'),identity=fixedExecutorIdentity(root);
-  for(const p of ['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-web-main-pin.mjs'])assert.ok(identity.files.some(f=>f.path===p));
+  for(const p of ['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-web-main-pin.mjs',
+    'ops/ro-stack/krm-dashboard-web-only.ps1','ops/ro-stack/krm-dashboard-web-gate.mjs','ops/ro-stack/krm-durable-record.mjs'])assert.ok(identity.files.some(f=>f.path===p),p);
 });
 test('WEB_ONLY authority commit uses isolated index and competing publication stays rejected',t=>{
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'web-authority-'))),source=path.join(root,'source'),remote=path.join(root,'remote.git');

@@ -232,7 +232,8 @@ export async function readWebSqlState(c,b){
   return sql;
 }
 function nativeIdentity(root,s,down=false){
-  if(down)check(s?.dashboard_pid===0&&s.counts?.dashboard===0&&s.database_pid>0&&s.counts.database===1&&s.services?.database?.pid===s.database_pid&&
+  if(down)check((s?.dashboard_pid===0&&s.counts?.dashboard===0||down==='ALLOW_UNHEALTHY_DASHBOARD'&&
+    s?.counts?.dashboard===1&&s.dashboard_pid>0&&s.services?.dashboard?.pid===s.dashboard_pid)&&s.database_pid>0&&s.counts.database===1&&s.services?.database?.pid===s.database_pid&&
     s.openkore_runtime_count===0&&s.procdump_process_identity?.PROCESS_IDENTITY_MATCH==='YES'&&
     ['login','char','map'].every(n=>s.counts[n]===1&&s.pids[n]>0&&equal(s.native_port_owners?.[n],[s.pids[n]])),'G106_SERVICE_NATIVE_RUNTIME');
   else assertRuntime(s);
@@ -277,7 +278,7 @@ function historicalObservation(c,b){
 function manifest(c){const m=external(c.manifestFile,c.manifestSha256);validateHeader(m);
   check(m.promotion_mode===c.profile.mode&&m.web_only_governance?.transaction_id===c.transactionId&&path.resolve(m.production_root)===c.root,'G95_MANIFEST_TRANSACTION_CHANGED');return m;}
 export async function precheckG95(args){
-  const c=context(args);if(!c.testMode)assertDashboardEntryArguments(at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),dashboardManifestArgs({manifest:c.manifestFile,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE}));
+  const c=context(args);if(!c.testMode)for(const rollbackContinuation of [null,false,true])assertDashboardEntryArguments(at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),dashboardManifestArgs({manifest:c.manifestFile,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE,rollback:rollbackContinuation!==null,rollbackContinuation:rollbackContinuation===true,receiptPath:'receipt.json'}));
   const m=manifest(c),b=await baseline(c);
   const scope=admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,
     native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
@@ -592,14 +593,15 @@ async function ownershipObservation(c,a,r,h){
 function invokeWeb(c,intent,rollback=false){
   if(c.testMode&&c.adapter?.deploy)return c.adapter.deploy(intent,rollback,c.action);
   const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),
-    ...dashboardManifestArgs({manifest:intent.manifest.path,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE,rollback,rollbackContinuation:c.action==='resume-rollback',receiptPath:rollback?at(c.root,intent.receipt_path):undefined})];
+    ...dashboardManifestArgs({manifest:intent.manifest.path,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE,rollback,payloadRecovery:c.action==='recover-web-payload',rollbackContinuation:c.action==='resume-rollback',receiptPath:rollback?at(c.root,intent.receipt_path):undefined})];
   const result=spawnSync('powershell.exe',args,{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),maxBuffer:8*1024*1024,timeout:900000});
   check(result.status===0&&!result.error,'G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT');
 }
 export function g95PayloadGate(args){
-  check(['web','rollback','resume-rollback'].includes(args.phase),'G95_DISPATCH_PHASE_INVALID');
+  check(['web','rollback','resume-rollback','payload-recovery'].includes(args.phase),'G95_DISPATCH_PHASE_INVALID');
   const c=context(args),{p,a,m}=persisted(c);owned(c,p,a);
   check((c.testMode&&args.manifestSha256===undefined)||sameHash(args.manifestSha256,a.manifest.sha256),'G95_DISPATCH_MANIFEST_CHANGED');
+  if(args.phase==='payload-recovery')return payloadRecoveryGate(c,p,a,m);
   const j=read(at(c.txRoot,'journal.json')),i=read(at(c.txRoot,'web.intent.json')),lock=read(at(c.txRoot,'executor.lock.json'));
   const continuing=args.phase==='resume-rollback',isRollback=args.phase!=='web';
   const attemptFile=continuing?rollbackRecord(c,'attempt.json'):at(c.txRoot,isRollback?'rollback.attempt.json':'web.attempt.json');
@@ -615,6 +617,82 @@ export function g95PayloadGate(args){
   check(!continuing||!exists(dispatch),'G106_ROLLBACK_ALREADY_DISPATCHED');
   writeNew(dispatch,{transaction_id:c.transactionId,attempt:reference(c.root,attemptFile),dispatched_at:now()});
   return {...(continuing?{rollback_continuation:{attempt:reference(c.root,attemptFile),evidence:g106RollbackEvidence(c,true),executor_claim:lock,generation:inputs.pin.generation}}:{}),eligible:true,admission_manifest_sha256:a.manifest.sha256,run_root:at(c.root,i.run_root),lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation};
+}
+// Read-only recovery proof. A failed/killed dispatch needs no success receipt,
+// but its original claim, dispatch, full staging and prechange snapshot must bind.
+export function webPayloadRecoveryInputs(c,p,a,m){
+  const j=read(at(c.txRoot,'journal.json')),i=read(at(c.txRoot,'web.intent.json')),
+    attempt=read(at(c.txRoot,'web.attempt.json')),dispatch=read(at(c.txRoot,'web.dispatch.json'));
+  check(j.status==='READY'&&j.revision===1&&equal(j.lease,p.lease)&&equal(i.manifest,p.manifest)&&
+    i.transaction_id===c.transactionId&&/^\.local\/ro-stack\/dashboard\/deploy-receipts\/manifest-[a-f0-9]{32}$/.test(i.run_root||'')&&
+    i.receipt_path===i.run_root+'/deploy-receipt.json'&&!exists(at(c.root,i.receipt_path)), 'G95_PAYLOAD_RECOVERY_FAILED_DISPATCH_REQUIRED');
+  check(attempt.transaction_id===c.transactionId&&Number.isSafeInteger(attempt.executor_pid)&&attempt.executor_pid>0&&
+    typeof attempt.executor_token==='string'&&dispatch.transaction_id===c.transactionId&&
+    equal(dispatch.attempt,reference(c.root,at(c.txRoot,'web.attempt.json'))),'G95_PAYLOAD_RECOVERY_ATTEMPT_CHANGED');
+  try{process.kill(attempt.executor_pid,0);throw Error('G95_PAYLOAD_RECOVERY_ORIGINAL_EXECUTOR_ALIVE');}catch(e){if(e.code!=='ESRCH')throw e;}
+  const run=at(c.root,i.run_root),prechange=reference(c.root,at(run,'prechange.json')),s=verifyReference(c.root,prechange);
+  check(s.schema_version==='g95-web-prechange-v1'&&s.transaction_id===c.transactionId&&s.owner_task_id===c.owner&&
+    s.lease_id===p.lease.lease_id&&s.fencing_generation===p.lease.fencing_generation&&sameHash(s.manifest_sha256,a.manifest.sha256)&&
+    sameHash(hash(at(run,'manifest.json')),a.manifest.sha256)&&typeof s.watchdog?.enabled==='boolean'&&
+    equal([...(s.before?.NativePids||[])].sort((x,y)=>x-y),Object.values(a.native_identity).map(x=>x.pid).sort((x,y)=>x-y)), 'G95_PAYLOAD_RECOVERY_SNAPSHOT_CHANGED');
+  for(const row of m.files){
+    check(sameHash(hash(at(run,'staged/'+row.path)),row.sha256),'G95_PAYLOAD_RECOVERY_STAGING_CHANGED');
+    const absent=row.production_preimage==='ABSENT',target=at(c.root,row.path);
+    if(!absent)check(sameHash(hash(at(run,'backup/'+row.path)),row.production_preimage_sha256),'G95_PAYLOAD_RECOVERY_BACKUP_CHANGED');
+    if(exists(target))check(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink()&&
+      (sameHash(hash(target),row.sha256)||!absent&&sameHash(hash(target),row.production_preimage_sha256)),'G95_PAYLOAD_RECOVERY_CURRENT_DRIFT');
+    else check(absent,'G95_PAYLOAD_RECOVERY_CURRENT_MISSING');
+  }
+  check(Array.isArray(s.created_directories)&&new Set(s.created_directories).size===s.created_directories.length&&
+    s.created_directories.every(dir=>m.files.some(row=>row.production_preimage==='ABSENT'&&row.path.startsWith(dir+'/'))&&at(c.root,dir)),'G95_PAYLOAD_RECOVERY_DIRECTORY_CHANGED');
+  return {prechange,evidence:['web.intent.json','web.attempt.json','web.dispatch.json'].map(n=>reference(c.root,at(c.txRoot,n))).concat(prechange),intent:i};
+}
+const recoveryFile=(c,n,kind)=>at(c.txRoot,'payload-recovery/attempt-'+n+'.'+kind+'.json');
+function recoveryAttempts(c){
+  const dir=at(c.txRoot,'payload-recovery'),names=exists(dir)?fs.readdirSync(dir).filter(n=>/^attempt-\d+\.attempt\.json$/.test(n)):[];
+  check(names.length<=3&&names.every((_,i)=>exists(recoveryFile(c,i+1,'attempt'))),'G95_PAYLOAD_RECOVERY_ATTEMPTS_INVALID');return names.length;
+}
+function payloadRecoveryGate(c,p,a,m){
+  const facts=webPayloadRecoveryInputs(c,p,a,m),n=recoveryAttempts(c),attempt=read(recoveryFile(c,n,'attempt')),
+    lock=read(at(c.txRoot,'executor.lock.json'));
+  candidate(m);check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+  check(n>0&&attempt.transaction_id===c.transactionId&&attempt.owner_task_id===c.owner&&attempt.lease_id===p.lease.lease_id&&
+    attempt.fencing_generation===p.lease.fencing_generation&&equal(attempt.evidence,facts.evidence)&&
+    attempt.executor_pid===lock.pid&&attempt.executor_token===lock.token&&!exists(recoveryFile(c,n,'dispatch')),'G95_PAYLOAD_RECOVERY_DISPATCH_CHANGED');
+  process.kill(lock.pid,0);writeNew(recoveryFile(c,n,'dispatch'),{transaction_id:c.transactionId,attempt:reference(c.root,recoveryFile(c,n,'attempt')),dispatched_at:now()});
+  return {eligible:true,admission_manifest_sha256:a.manifest.sha256,run_root:at(c.root,facts.intent.run_root),lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,
+    payload_recovery:{attempt:reference(c.root,recoveryFile(c,n,'attempt')),prechange:facts.prechange,evidence:facts.evidence,
+      receipt_path:facts.intent.run_root+'/payload-recovery-'+n+'.receipt.json'}};
+}
+async function verifiedPayloadRecoveryResult(c,p,a,m,facts,n){
+  const file=at(c.root,facts.intent.run_root+'/payload-recovery-'+n+'.receipt.json'),r=read(file);
+  check(r.result==='PREIMAGE_RESTORED'&&r.transaction_id===c.transactionId&&r.owner_task_id===c.owner&&r.lease_id===p.lease.lease_id&&
+    r.fencing_generation===p.lease.fencing_generation&&sameHash(r.manifest_sha256,a.manifest.sha256)&&r.recovery?.preimages?.pass===true&&
+    r.recovery.watchdog?.enabled===verifyReference(c.root,facts.prechange).watchdog.enabled&&
+    equal(r.payload_recovery?.prechange,facts.prechange)&&equal(r.payload_recovery.evidence,facts.evidence)&&
+    equal(r.payload_recovery?.attempt,reference(c.root,recoveryFile(c,n,'attempt')))&&
+    equal(read(recoveryFile(c,n,'dispatch')).attempt,r.payload_recovery.attempt),'G95_PAYLOAD_RECOVERY_RECEIPT_CHANGED');
+  observedFiles(c,m.files.map(row=>({path:row.path,sha256:row.production_preimage==='ABSENT'?null:row.production_preimage_sha256})));
+  const h=await unchanged(c,a);
+  if(!c.testMode){const proof=r.recovery.dashboard_caller_job_proof,ctx={root:c.root,bundle:{dashboard_ownership:'krm-dashboard-caller-ownership-v2',
+    dashboard_caller_helper:{path:'ops/ro-stack/dashboard-caller-job.ps1',sha256:hash(at(toolingRoot,'ops/ro-stack/dashboard-caller-job.ps1'))},files:a.baseline.baseline}};
+    verifyDashboardCallerProof(ctx,{caller_job_proof:proof,services:{dashboard:proof?.node},launcher:proof?.launcher},{DashboardPid:h.runtime.dashboard_pid});
+    const ownershipFile=recoveryFile(c,n,'ownership'),record={caller_job_proof:proof,services:{dashboard:proof.node},launcher:proof.launcher};
+    if(exists(ownershipFile))check(equal(read(ownershipFile),record),'G95_PAYLOAD_RECOVERY_OWNERSHIP_CHANGED');else writeNew(ownershipFile,record);
+    verifyLiveDashboardOwnership(ctx,reference(c.root,ownershipFile),h.runtime);}
+  owned(c,p,a);webPayloadRecoveryInputs(c,p,a,m);
+  return {result:'PREIMAGE_RESTORED',receipt:reference(c.root,file),lease:'ACTIVE',candidate_reapplied:false,product_promoted:false};
+}
+async function recoverWebPayload(c){
+  const {p,a,m}=persisted(c);owned(c,p,a);candidate(m);check(equal(sources(c,m),a.source),'G95_TOOLING_OR_SOURCE_CHANGED');
+  const facts=webPayloadRecoveryInputs(c,p,a,m),native=nativeIdentity(c.root,await runtimeSnapshot(c),'ALLOW_UNHEALTHY_DASHBOARD');
+  check(equal(native,a.native_identity),'G95_NATIVE_RESTART_FORBIDDEN');await readWebSqlState(c,a.baseline);observedFiles(c,[...a.baseline.native,...a.baseline.config]);
+  const completed=recoveryAttempts(c);
+  if(completed&&exists(at(c.root,facts.intent.run_root+'/payload-recovery-'+completed+'.receipt.json')))return verifiedPayloadRecoveryResult(c,p,a,m,facts,completed);
+  const n=completed+1;check(n<=3,'G95_PAYLOAD_RECOVERY_ATTEMPTS_EXHAUSTED');const lock=read(at(c.txRoot,'executor.lock.json'));
+  writeNew(recoveryFile(c,n,'attempt'),{transaction_id:c.transactionId,owner_task_id:c.owner,lease_id:p.lease.lease_id,fencing_generation:p.lease.fencing_generation,
+    executor_pid:lock.pid,executor_token:lock.token,evidence:facts.evidence,started_at:now()});
+  await invokeWeb(c,facts.intent,true);return verifiedPayloadRecoveryResult(c,p,a,m,facts,n);
 }
 // The sealed admission authenticates original source publication and payload hashes.
 // Recovery never redefines that producer as the currently published verifier.
@@ -1138,14 +1216,14 @@ async function executeG95Internal(args){
   if(c.action==='post-reboot-preflight'){check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');return reconcileReboot(c);}
   if(c.action==='health'){const {p,a}=persisted(c);owned(c,p,a);const h=await unchanged(c,a);return {result:'HEALTH_PASS',native_identity:h.native,production_touched:false};}
   if(c.action==='acceptance'){const {p,a,m}=persisted(c);owned(c,p,a);if(c.postRebootContinuation)await unchanged(c,a);return {result:'ACCEPTANCE_VERIFIED',acceptance:acceptance(c,a,m),product_promoted:false};}
-  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle','recover-dashboard','reconcile-dashboard','resume-rollback'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
+  check(c.execute===true&&['seal','apply','resume','rollback','finalize','post-reboot-reconcile','post-reboot-lifecycle','recover-dashboard','reconcile-dashboard','resume-rollback','recover-web-payload'].includes(c.action),'G95_EXPLICIT_CANONICAL_EXECUTION_REQUIRED');
   if(c.action.startsWith('post-reboot-'))check(c.postRebootContinuation,'REBOOT_EXPLICIT_CONTINUATION_REQUIRED');
   const release=lockExecutor(c,{reclaimStale:!c.liveTooling?.adoption});
   if(c.liveTooling?.adoption||['reconcile-dashboard','resume-rollback'].includes(c.action))c.executorClaim=release.claim;
   c.executing=true;
   try{if(c.action==='seal'){const {p}=await claim(c);return {result:'SEALED',transaction_id:c.transactionId,lease_id:p.lease.lease_id,fence:p.lease.fencing_generation};}
     return c.action==='reconcile-dashboard'?await reconcileDashboard(c):c.action==='recover-dashboard'?await recoverDashboard(c):c.action==='post-reboot-lifecycle'?await lifecycleReboot(c):c.action==='post-reboot-reconcile'?await reconcileReboot(c):
-      c.action==='finalize'?await finalize(c):['rollback','resume-rollback'].includes(c.action)?await rollback(c):await apply(c);}finally{release();}
+      c.action==='recover-web-payload'?await recoverWebPayload(c):c.action==='finalize'?await finalize(c):['rollback','resume-rollback'].includes(c.action)?await rollback(c):await apply(c);}finally{release();}
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
