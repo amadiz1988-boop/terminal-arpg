@@ -1,0 +1,8 @@
+{
+  "id": "native-72-map-server",
+  "category": "native",
+  "binary": {
+    "target": ".local/ro-stack/rathena/map-server.exe"
+  },
+  "source": "Native PR #72 build output; pass the built map-server.exe with --binary"
+}

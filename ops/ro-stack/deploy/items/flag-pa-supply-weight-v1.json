@@ -1,0 +1,10 @@
+{
+  "id": "flag-PA_SUPPLY_WEIGHT_V1_ENABLED",
+  "category": "flag",
+  "flag": {
+    "key": "PA_SUPPLY_WEIGHT_V1_ENABLED",
+    "file": null,
+    "service": "dashboard"
+  },
+  "source": "key not on main; pass the env/config file with --flag-file, the value with --value, the reading service with --service"
+}

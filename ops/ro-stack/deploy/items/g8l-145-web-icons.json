@@ -1,0 +1,12 @@
+{
+  "id": "G8L-145-web-icons",
+  "category": "static",
+  "ref": "origin/main",
+  "source": "app-icon files on main referenced by ops/ro-stack/dashboard/index.html",
+  "files": [
+    "ops/ro-stack/dashboard/app-icon/apple-touch-icon.png",
+    "ops/ro-stack/dashboard/app-icon/icon-192.png",
+    "ops/ro-stack/dashboard/app-icon/icon-512.png",
+    "ops/ro-stack/dashboard/app-icon/manifest.json"
+  ]
+}
