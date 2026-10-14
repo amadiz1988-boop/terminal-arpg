@@ -1,3 +1,12 @@
+## 2026-10-15T05:54:27.2997243+08:00 | G8L-230 | g230-pr2-run START 修正發布來源閉包
+
+model=gpt-6.1-sol / effort=ultra；依 CLI launch 參數核對，服務端實際模型未另量測。
+- PR #101 head=f3802a3d28ef2b2133c6ff511bc7fcee3affebb3：npm218/218、lint、tsc、structure、入口、語法與diff PASS；fresh codex exec review exact-head VERDICT=CLEAN，11項離線檢查，仍不等於完整CI green。
+- 補齊 ci.yml 後：Player tooling62PASS/1FAIL，商店 source harness 缺 merchantCatalogIdentity；其 app.js 及 tooling inputs 與 main相同，列 RETURN_TO_USER，不擴改 G230 以外工具。KRM630PASS/1FAIL/1SKIP；本批新增 guarded-column-alter.mjs 触發 OUTSIDE_BOUNDARY，為 FIX_MINIMAL。
+- 最小修正：web-runtime-source-policy.mjs 固定 import list 加 guarded-column-alter，一檔一行，不放寬 path 邊界或預算。原 closure test 現1/1PASS。source head 將變更，重新本機CI及fresh exact-head review；完整CI仍 RED 時不合併。
+- 後續仍處理使用者指定 desktop365f932f 流程；不得用局部PASS代表ci.yml全綠。本筆START置頂且普通control-log推送後才產品push。
+- 不 g230-alter、不 force/rebase、不推 main、不改保護、不部署、不操作正式服務或DB、不終止非本run程序。
+
 ## 2026-10-15T05:54:18.7169922+08:00 | G8L-102 | merchant-baseline-run MERGE DONE Web PR #102；本機分支清理 START
 
 model=gpt-6.1-sol effort=ultra；本 run launcher 核對。
