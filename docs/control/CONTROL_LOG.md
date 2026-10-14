@@ -1,3 +1,21 @@
+## 2026-10-14T12:32:18.381+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION BLOCKED / NO RETRY
+
+model=gpt-6.1-sol effort=ultra，命令來源 close-drift-run/launch.ps1。START 日誌431f2251949a09dd3faf52de0d61935014ef80fe 已普通推送 origin/control-log、remote exact PASS；Linear6981feee-0b35-49f9-980d-2a0093ad5c90同文核讀PASS。
+
+判定：VERDICT=UNKNOWN，【資料不足，無法確認】temporary 或 permanent。原12:09:40.845至12:10:18.942 close PID13800 在 observed() 拒絕；krm-gacha-predispatch-closure.mjs:88-90 比較 actors0／OpenKore0／Dashboard1／MariaDB1，加 Dashboard37376／CreationDate /Date(1791783414845)/、MariaDB9348／CreationDate /Date(1791518548656)/。priorPid35788 位於 :19，但真正檢查在 krm-g95-failed-closure.mjs:57-58、73、80，要求已退出；35788缺席符合要求。此錯誤發生在後續 runtime-drift 檢查，沒有證據支持固定PID缺陷。
+
+新增历史證據：Windows PowerShell Event400／403 record10432618／10432619，PID14756於12:10:18.5919939至12:10:18.9045770執行最後probe，script明確排除自己、executor13800與最多20層祖先。Native snapshot23960由record10432601／10432610證明12:10:14.2774972至12:10:16.5076021，早於最後probe。engine事件時間不充作CreationDate。Security該時段没有4688／4689，Sysmon log不存在。probe輸出未持久化，stdout與CLI :1700只保留error message／hint，不能列出失敗當下各計數或額外PID；不以後測PASS代替。
+
+現況唯讀PASS：12:27:55.910至12:28:06.099，九份原hash相同、交易仍原六檔、READY rev1／stages空、lease4ae56880 ACTIVE fence42、drift OPEN；7535份baseline及2152個ABSENT路徑未變，executor.lock不存在且35788已退出。runtime-guard PASS；login36828／char13668／map28808／Dashboard37376／MariaDB9348各一，原建立時間匹配，OpenKore0，兩health GET200／ok true。
+
+已使用登記工具的canonical唯讀v2-predispatch-precheck一次，exact clean source acaddfcfd338ac4c14699730034692026b7f3e23／同一release及hash，12:29:46.868至12:30:46.495，59.626秒，exit0／PASS。當次actors0、OpenKore0、Dashboard1、MariaDB1、固定PID與CreationDate全匹配；product_mutated=false／runtime_restarted=false。完成後再次讀回九份hash相同。此為現況檢查，沒有重跑close。
+
+動作：4a未執行，temporary尚未證實；4b未執行，沒有已證实的工具邏輯／固定PID功能缺陷可供修正。close重跑0、Production寫入0、restart0、draw／redeem0、transaction／lease手改0、終止其他run程序0。PR-B產品接線及fence43未執行。審查處置NO_FIX：缺少失敗瞬間輸出，保留停止線與現場；未以推測選擇patch或重跑。
+
+證據：close-drift-run/PROCESS_EVIDENCE.json、PRODUCTION_CURRENT_READ_ONLY.json、HASH_COMPARISON.json、COMPARISONS.json、RUNTIME_GUARD_CURRENT.txt、current-predispatch-precheck.stdout.json／stderr.txt／timing.json；原gacha-recover-run證據與codex.log保持原狀。RESULT.md將記錄同一結論與本筆日誌提交SHA。NEXT為中控取得失敗probe原輸出或具體可重現的違反條件；当前證據不滿足任務4a／4b的前提，復原DONE=NO。
+
+分支：產品工作樹仍fix/G8L-169-gacha-predispatch-close，HEAD/main acaddfcf；沒有新產品分支、worktree、commit或PR-B，未推送本輪產品變更0。既有本機分支ahead1指已發布至origin/main的merge commit，舊遠端來源分支已由PR合併流程刪除，不重建。全專案進行中分支數未確認。本筆僅CONTROL_LOG單檔commit -F並普通推送，再以Linear同文核讀；日誌自身最終SHA與同步結果於本次RESULT／對話回報，不追加遞迴日誌。
+
 ## 2026-10-14T12:22:30.993+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION START
 
 任務來源：close-drift-run/PROMPT.md 已以 UTF-8 全文讀取。model=gpt-6.1-sol effort=ultra，實際命令來源 close-drift-run/launch.ps1。範圍為 12:09:40.845 至 12:10:18.942 台灣時間 close 失敗的 actor／PID／CreationDate 比較，判定後只依任務 4a 或 4b 續作。
