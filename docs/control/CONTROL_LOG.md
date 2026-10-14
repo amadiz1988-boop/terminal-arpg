@@ -1,3 +1,16 @@
+## 2026-10-14T09:43:09.451+08:00 | G8L-171 | gb-gacha28 BLOCKED / TEST_PLAYER CREDENTIAL REQUIRED
+
+- 結果：PR #61 合併、new-main pin、private ref核對、完整candidate與canonical precheck已完成；正式部署、TEST_PLAYER live Browser與finalize尚未執行。阻擋為既有測試帳號Browser登入憑證尚未取得，已詢問秘密檔路徑，尚無回覆。process/User/Machine 的 RO_TEST_PLAYER_USERNAME/PASSWORD皆未設定；account2000163/char150105/group0/isTest=true/accountState0、userid=jobtest_v3_260919_01已唯讀核實，Web salted password已存在，登入秘密不可從hash還原。
+- Git：merge SHA=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11；refs/heads/pin/gacha-web-cd9e3b88 exact PASS；private refs/tags/world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525 exact PASS。authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe 已正常atomic push並遠端核讀，release digest=8D90141B5A935E78DCAAD212DBB558B07DD7BAB1C385301D54A83B25A6C7DDBE。main目前仍為上述merge SHA。
+- 準備：web-complete-v1 manifest F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B，9684檔/475078052 bytes，private新增2145檔精確hash與size PASS。prepare 336.447秒；v2-precheck eligible=true/failure_count0、142.993秒。candidate全部由Git與private package建立，Production未供應missing payload。v2-admit尚未執行，lease未取得。
+- 測試：唯一完整唯讀sweep20/20、37.333秒；SOURCE_LOOPBACK_SYNTHETIC_FIXTURE Browser desktop/mobile14/14 PASS、cleanup PASS；完整非正式rehearsal19/19 PASS、12.374秒。沿用已核source TAP121/121與final單項回歸PASS、LOCAL_CI499pass/0fail/1skip；PR head與merge tree皆1028840619e17a1a21720d8ab2e703891aaf64c2。首次source Browser缺私有素材root及TAP UTF16輸入已集中修正設定/編碼，原失敗證據保留；產品與工具source變更0，沒有新增待審工具PR。
+- Production：09:42:01台灣時間唯讀state SHA256=22E268012F5EC5E899B8AB35FFC7D8A3D723990D314D23FC00167A86EB5146F7，與sweep相同。current deploy=PC10_G8L162_HP60_NATIVE_FORWARD_20261012，current Web=74290a56ce7015c9b951f713f326bd6625ef9e22；fence41、lease RELEASED、pending null、drift CLOSED。本輪production_writes=0、freeze/seal/apply/restart/登入/economy/廣播/finalize均NOT_RUN；Native與真實玩家資料維持原狀。draw/redeem未執行解鎖。
+- 驗收：LIVE_ACCEPTANCE/BROWSER_UI_PASS NOT_RUN，首頁載入/API p50,p95/操作反應/long task/FPS NOT_MEASURED。SOURCE與fixture結果不計入正式玩家PASS；尚未LIVE或DONE。
+- 控制紀錄：START345abfee/Linear1e9ca388、MERGE DONE3085f531/Linearc5704803已正常push與同文核讀。PREPARATION START首次push遭並行更新拒絕；保留双方原文，以正常merge commit5e6c9edf2c5c6bcf2f9585e4cf9ddc72933ab66e推送成功，Linearc02d5da1同文核讀PASS。首次Linear送出早於該push成功，順序缺口已核實，後續authority publication在兩者成功後才執行；沒有重做merge或任何Production操作。
+- 分支：main、pin/gacha-web-cd9e3b88、codex/canonical-deployment-authority-v2及control-log已有對應正常推送。fix/G8L-171-private-assets-policy保留已合併head98396925，任務尚未驗收完成，未刪分支。全專案進行中分支數未確認。未推送產品source=NONE；指定run證據與private candidate保留本機、不納入公開Git；既有scripts/__pycache__保留。本筆日誌自身commit/push/Linear尚未執行。
+- 下一步：取得既有TEST_PLAYER秘密檔路徑或本run登入環境後，保持同source/pin/private bytes，刷新authority、lease、drift與容量，從最近合法candidate接v2-admit；每項正式seal/apply/Browser/finalize寫入前先CONTROL_LOG與Linear同文成功。專用工具先於TEST_PLAYER Browser，維持draw/redeem LOCKED，finalize期間排他。沒有新增遊戲、Native、調查或角色救援scope。model=gpt-6.1-sol effort=ultra，來源本次launch.ps1。
+
+
 ## 2026-10-14T09:39:20.390+08:00 | G8L-191 | START / PREFLIGHT BLOCKED
 
 工作：接收 stuck-root-fix-run/PROMPT.md 完整任務及三份附錄，完整讀取 ra-afk-asura-run/RESULT.md。model=gpt-6.1-sol effort=ultra service_tier=default，依 stuck-root-fix-run/launch.ps1 實際命令。任務限程式碼及 PR，禁止 Production 寫入、部署、合併與轉蛋變更。
