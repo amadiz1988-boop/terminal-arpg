@@ -23,7 +23,10 @@ export function sqlSourceRoot(row,contract,nativeRoot,webRoot){
 }
 export function sqlStateAllowed(contract,index,state,adopted){
  if(index<adopted)return state==='AFTER';
- if(enumAppend(contract)&&index===contract.sql.length-1)return state==='BEFORE'||state==='AFTER';
+ if(enumAppend(contract)){
+  if(index===contract.sql.length-1)return state==='BEFORE';
+  return sqlStateAllowed(withoutEnumAppend(contract),index,state,adopted);
+ }
  return state==='BEFORE'||state==='AFTER'&&(index===5&&!!webColumn(contract)||index===6&&[7,8].includes(contract.sql?.length)&&
   contract.sql[6].path==='sql-files/upgrades/upgrade_20261008_g8l_auction.sql'&&
   contract.sql[6].git_blob_sha256?.toLowerCase()==='468a2bc7c121d0423124b274c888b6beaa1ffa39d236fa319041b1ee4179ed5a'&&

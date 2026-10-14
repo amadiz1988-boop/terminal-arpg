@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {KRM} from '../krm-release-identity.mjs';
+import {KRM,krmServiceHistorySpec,krmAuctionSchemaSpec,AUCTION_SQL_PATH,AUCTION_SQL_HASH} from '../krm-release-identity.mjs';
+import {AUCTION_PINS,AUCTION_PROFILE,AUCTION_RUNTIME,auctionProfile} from '../krm-auction-build.mjs';
+import {auctionWebSchemaSpec,AUCTION_WEB_SQL_PATH,AUCTION_WEB_SQL_HASH} from '../krm-auction-web-schema.mjs';
 import {classify,krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {krmSqlSourceSha,krmAdditiveSqlRetention} from '../krm-release-identity.mjs';
 import {MONSTER_ZENY_SQL,enumAppend,enumValues,sqlTypeMatches} from '../krm-enum-append.mjs';
 import {verifyKrmSqlSuperset} from '../krm-release-bundle.mjs';
-import {sqlStateAllowed} from '../krm-web-column.mjs';
+import {sqlStateAllowed,webColumnSpec,WEB_COLUMN_PATH,WEB_COLUMN_HASH} from '../krm-web-column.mjs';
 import fs from 'node:fs';
 
 const extended=()=>({...structuredClone(KRM),sql:[...structuredClone(KRM.sql),structuredClone(MONSTER_ZENY_SQL)]});
@@ -84,8 +86,32 @@ test('enum rollback retains schema, data and migration receipt',()=>{
   assert.equal(retention.automatic_enum_shrink,false);assert.equal(retention.automatic_fact_deletion,false);
   assert.equal(retention.automatic_receipt_deletion,false);assert.equal(retention.receipt_stage,'sql-4');
   assert.equal(krmAdditiveSqlRetention(c).migrations.length,2);
-  assert.equal(sqlStateAllowed(c,4,'BEFORE',4),true);assert.equal(sqlStateAllowed(c,4,'AFTER',4),true);
+  assert.equal(sqlStateAllowed(c,4,'BEFORE',4),true);assert.equal(sqlStateAllowed(c,4,'AFTER',4),false);
+  assert.equal(sqlStateAllowed(c,4,'AFTER',5),true);
   assert.equal(sqlStateAllowed(c,4,'AMBIGUOUS',4),false);assert.equal(sqlStateAllowed(c,4,'BEFORE',5),false);
+});
+
+test('enum append preserves auction admission and requires a receipt to adopt AFTER',()=>{
+  const c=structuredClone(KRM),p=AUCTION_PINS;
+  c.native.accepted_source_sha=p.source;c.rollover.native_mode='APPLY';c.rollover.predecessor.release.native_sha=p.parent;
+  c.native_build={schema_version:1,profile:AUCTION_PROFILE,source_sha:p.source,baseline_sha:p.parent,parent_sha:p.parent,release_ref:c.native.release_ref,
+    config_paths:['conf/persistent_agent_commands.json','conf/card_synthesis_pools.json','conf/world_tree_job_change.json','npc/kafras/functions_kafras.txt','db/re/mob_db.yml'],
+    changed_runtime_paths:[...AUCTION_RUNTIME],changed_config_paths:['conf/persistent_agent_commands.json'],evidence:{pins:p.pins,baseline:p.baseline,source_package:p.source_package}};
+  c.sql.push({path:'sql-files/upgrades/2026-10-06-service-entry-history-index.sql',git_blob_sha256:'ac6a748125246f70cd88ae985021a66c93d59b3da4e4fe0c9ae9364431fece31',schema_contract:krmServiceHistorySpec()},
+    {path:WEB_COLUMN_PATH,git_blob_sha256:WEB_COLUMN_HASH,source_authority:'WEB',source_sha:c.web.accepted_source_sha,schema_contract:webColumnSpec()},
+    {path:AUCTION_SQL_PATH,git_blob_sha256:AUCTION_SQL_HASH,schema_contract:krmAuctionSchemaSpec()},
+    {path:AUCTION_WEB_SQL_PATH,git_blob_sha256:AUCTION_WEB_SQL_HASH,source_authority:'WEB',source_sha:c.web.accepted_source_sha,schema_contract:auctionWebSchemaSpec()});
+  auctionProfile(c);assert.equal(krmSqlSchemas(c).length,8);
+  const appended={...structuredClone(c),sql:[...structuredClone(c.sql),structuredClone(MONSTER_ZENY_SQL)]};
+  assert.equal(krmSqlSchemas(appended).length,9);
+  for(const index of [5,6,7]){
+    assert.equal(sqlStateAllowed(c,index,'AFTER',index),true);
+    assert.equal(sqlStateAllowed(appended,index,'AFTER',index),true);
+  }
+  assert.equal(sqlStateAllowed(appended,8,'BEFORE',8),true);
+  assert.equal(sqlStateAllowed(appended,8,'AFTER',8),false);
+  assert.equal(sqlStateAllowed(appended,8,'AFTER',9),true);
+  assert.equal(sqlStateAllowed(appended,8,'AMBIGUOUS',9),false);
 });
 test('fresh reconstruction declares the upgrade after CREATE and preserves historical active stages',()=>{
   const sources=JSON.parse(fs.readFileSync(new URL('../sql/project-schema-sources.json',import.meta.url),'utf8'));
