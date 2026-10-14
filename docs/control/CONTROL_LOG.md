@@ -1,3 +1,11 @@
+## 2026-10-14T17:53:02+08:00 | G8L-193 | Native #9 LOW-2 修正＋Web 分支 continuation 重新釘選與開 PR START
+
+- 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium（含編輯工具，拒讀正式機目錄、拒改 styles.css／ro-ui-kit.css）。授權：專案管家 17:44 裁定（17:52 重述）。
+- (B) Native：ghost-island-rathena fix/G8L-193-afk-loop，起點 c3e8194096099235f6337ff2da13e81cfd4d2f1e，worktree C:\Users\Administrator\.codex\tmp\n193。獨立 commit 修 LOW-2：STORAGE_ITEM_REJECTED 的最終提示需與原因一致，不再顯示「補給重試已用盡」；還原 test-afk-loop.cpp:180 跳過的 block 步驟，與實際流程一致。跑定向離線測試後一般 push。
+- (A) Web：terminal-arpg fix/G8L-193-storage-full-web，起點 529f6882b254532b228b8c3501a8625d75e1ba6d。如 (B) 產生新 reason，先以產品 commit 更新提示文字；再以獨立 commit 照 #72 作法把 CONTINUATION_SELF_CHECK_PIN 改釘到產品 commit，讓 2 項 KRM 自檢通過，不跳過任何測試。重跑本機 CI 對 main e4fa1ed3 比較，一般 push 後開 PR（併入 193 組，不佔新名額），並請 Codex sol 審查。
+- 不讀正式機目錄、不做全檔案系統搜尋、不推 main、不 force push、不 merge、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
 ## 2026-10-14T17:51:26+08:00 | G8L-212 | Web PR #72 唯讀差異複審 2 START
 
 執行設定：model=gpt-6.1-sol effort=ultra，來源 pr72-delta2-run/launch.ps1。差異範圍：5c844f78..04cb46ec；產品 detached HEAD=04cb46ecf9219ae0ef43db758632fd07a7426241；main 比對基準=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
