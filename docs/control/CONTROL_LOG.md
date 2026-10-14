@@ -1,3 +1,11 @@
+## 2026-10-14T22:04:55+08:00 | G8L-216 | G8L-216: PR 76 F1 修正 START（restoreData 拋錯改回報 FAILED_ROLLBACK_PENDING，claude-opus-5-5）
+
+- 執行者：Claude Code CLI，model claude-opus-5-5。分支 fix/G8L-216-deploy-simplify，起點 head cf496711。依據：deploy-216-task.md、pr76-delta-run REVIEW_RESULT F1（P1）。
+- 範圍：ops/ro-stack/single-item-deploy.mjs 的自動回滾在 restoreData 拋錯時，receipt 存成 ROLLBACK_PENDING（含 error、attempts、重試指令），deploy 與 CLI 回 FAILED_ROLLBACK_PENDING 並寫 deploy_result；新增回歸測試（還原拋錯後重試成功）。需要時另開 KRM re-pin commit。
+- 驗證：工具測試、vitest、repro-restore-failure.mjs（須印出 FAILED_ROLLBACK_PENDING）。
+- 不做：自動審查另外 4 項、既有 lint、正式機目錄、部署、merge、push main、force push。
+
+Refs G8L-216
 ## 2026-10-14T21:58:00+08:00 | G8L-220 | 管理頁角色管理救援前端 RESULT（第二輪：對齊後端回應欄位）
 
 model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree admin-rescue-run，--continue）。START 7fdcd70a。
