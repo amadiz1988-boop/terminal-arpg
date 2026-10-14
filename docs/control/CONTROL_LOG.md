@@ -1,3 +1,9 @@
+## 2026-10-14T15:01:07+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
+- 範圍：Web #68 差異 37907b83 → fe139b3e（a5dc79e7、fe139b3e），新 worktree pr68-fe13。上次 RESULT d3cbff0a 的 4 個 MEDIUM（L3 收據原子寫入、ps1 參數／KRM 模式衝突、部分回復後續跑 CURRENT_HASH_MISMATCH、recovery_continuation 重新登錄）逐項核對是否根本修好，LOW 一併複查，並重新判定 fence 43。
+- 本機 CI 已由 Codex 跑過（evidence/prb-hardening-v4，CONTROL_LOG dbba4505）。不改程式碼、不 merge、不 force push。
+
 ## 2026-10-14 15:01 台灣時間 | G8L-205 / G8L-189 / G8L-184 | 專案管家 14:59 裁定：205 LOCAL_CI_PASS；189、184 重做 START
 
 Refs G8L-205, Refs G8L-189, Refs G8L-184
