@@ -13934,3 +13934,11 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 
 - 專案管家 19:42 裁示：使用者會自己在管理頁按「啟動角色自主」（cid 150111，帳號 2000170），處理掛機 409 LEGACY_OPENKORE_MIGRATION_REQUIRED。
 - executor 只做唯讀工作：用 mariadb-dump --where 備份 persistent_agent_state、persistent_agent_rollout_allowlist 的 150111 列，用 SELECT 確認 char.online，並寫操作步驟。不改程式、不寫資料庫、不碰真實玩家。
+
+## 2026-10-14T19:46:10+08:00 | G8L-125 | 轉蛋 Native 交易契約基礎 START
+
+- model=gpt-6.1-sol；effort=ultra；service_tier=default；run=g125-native-run。
+- Native 本地 feat/G8L-125-gacha-native-contract，base def4c7dfeeff6e6447d232df9150274dd55de54e；只做本地 commit，不 push、不開 PR。
+- 依 QUESTIONS 與 19:43 裁定，沿既有 Web→Native 通道新增 disabled draw/redeem、冪等收據與讀回；未決 #2、#5-10、#12、#14-15、#17、#19 以 TODO 與 fail-closed 保留。
+- 貨幣 ID 查重、聖誕帽差異唯讀核對、NoAuction 唯讀查證、契約同步 NATIVE_CONTRACT_DRAFT.md、本地測試及增量建置；建置等待其他 MSBuild/cl 完成。
+- PRODUCTION_TOUCHED=NO；無部署、merge、GM 發放或服務重啟；測試貨幣待 GM 發給測試帳號並另記 CONTROL_LOG，本 run 不發放。
