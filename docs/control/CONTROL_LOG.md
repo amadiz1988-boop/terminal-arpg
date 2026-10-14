@@ -1,3 +1,9 @@
+## 2026-10-14T20:47:41+08:00 | G8L-216 | 隔離測試角色 150103/150104 quarantine-recovery RESULT：REJECTED
+
+- START 0eb17904。備份：C:\Users\Administrator\.codex\deploy-candidates\g8l216-agent-backup-20261014-2046.sql（char、persistent_agent_state，char_id 150035/150040/150103/150104）。
+- 150103：command a7cb4bc2 → REJECTED invalid_transition。150104：command c7fb4de7 → REJECTED invalid_transition。兩隻都離線，revision 106/102，狀態不變（QUARANTINED／AUTH_SESSION_LOST），沒有重試。
+- 推測原因：離線角色無法由 native 端轉移狀態（resident=false）。警告仍在。沒有 DB 寫入、沒有重啟、沒有改 lease 檔。
+- 150035 未動（管理 API 沒有 stop_farm／設定打怪地點路由）。150040 依指示未動。
 ## 2026-10-14T20:46:37+08:00 | G8L-216 | 隔離測試角色 150103/150104 quarantine-recovery START
 
 - 執行者：Codex Cli 管家 executor；模型 Grok Bot executor，無 Codex run。使用者 20:42 核准本機管理員 token；專案管家／使用者 20:45 指示。
