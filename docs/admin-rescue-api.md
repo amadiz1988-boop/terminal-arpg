@@ -134,4 +134,6 @@ rescue-state 回應包含 charId、accountId、online、state（PA）、live、c
 
 ```json
 {"kafra":{"inventory":[{"inventoryIndex":0,"itemId":909,"amount":20,"name":"傑勒比結晶","storable":true},{"inventoryIndex":1,"itemId":602,"amount":3,"name":"蝴蝶翅膀","storable":false}]}}
-```（範例省略 itemIdentity 等欄位）
+```
+
+範例省略 itemIdentity 等欄位。

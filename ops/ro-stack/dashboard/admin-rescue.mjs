@@ -11,6 +11,8 @@ import { authorizeAdminRecovery, parseRecoveryCharId, parseRecoveryRequestId,
   createAdminQuarantineRecoveryTransport } from './admin-quarantine-recovery.mjs';
 
 const fail = (status, code) => { throw Object.assign(new Error(code), { status, code }); };
+// Only these statuses mean Native or the command layer explicitly refused; 401/403/429 and 5xx stay UNKNOWN.
+const REJECTION_STATUSES = new Set([400, 404, 409, 410, 412, 422]);
 const int = value => Number.isSafeInteger(value) && value >= 0;
 const actions = { stop: 'stop_farm', 'grind-target': 'grind_target',
   'supply-rules': 'configure_supply_policy', 'storage-deposit': 'service_storage_deposit' };
@@ -76,8 +78,12 @@ export function createRescueStorage({ sql, instancesRoot, outputRoot }) {
       try { file = await open(backupPath, 'wx'); }
       catch (error) {
         // A retry of the same requestId keeps the original pre-mutation backup.
-        if (error.code === 'EEXIST') return requestId;
-        throw error;
+        if (error.code !== 'EEXIST') throw error;
+        let existing;
+        try { existing = JSON.parse(await readFile(backupPath, 'utf8')); } catch { existing = null; }
+        if (existing?.schema !== 'admin-rescue-backup-v1' || existing.requestId !== requestId)
+          throw Object.assign(new Error('backup_incomplete'), { code: 'BACKUP_INCOMPLETE' });
+        return requestId;
       }
       try {
         await file.writeFile(JSON.stringify({ schema: 'admin-rescue-backup-v1', charId, accountId,
@@ -226,7 +232,7 @@ export function createAdminRescueTransport(deps) {
       // An explicit rejection is FAILED; any other error after admission has an unknown outcome
       // and a retry cannot re-execute it.
       if (receipt?.phase === 'ADMITTED') {
-        receipt.phase = explicit !== undefined && explicit < 500 ? 'FAILED' : 'UNKNOWN'; receipt.response = response;
+        receipt.phase = REJECTION_STATUSES.has(explicit) ? 'FAILED' : 'UNKNOWN'; receipt.response = response;
         await store.write(receipt).catch(() => {});
       }
       try { await audit(event(response.body.error)); }
@@ -266,12 +272,13 @@ export function createAdminRescueTransport(deps) {
       [command, follow].some(entry => ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(entry?.status));
     const phase = readback ? 'CONFIRMED' : failed ? 'FAILED' : receipt.phase === 'UNKNOWN' ? 'UNKNOWN' : 'PENDING';
     // Polling a pending result must not grow the audit table; record only state changes.
-    if (phase !== 'PENDING' && receipt.lastReadback !== phase) {
+    if (phase !== 'PENDING' && (receipt.lastReadback !== phase || (phase === 'FAILED' && receipt.phase !== 'FAILED'))) {
       await audit({ adminIdentity: input.adminContext.actorAdminId,
         source: input.adminContext.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
         requestId, charId, commandId: command?.commandId ?? null, action: actions[receipt.action],
         beforeState: null, afterState: { state, live, backupId: receipt.backupId }, result: phase, timestamp: Date.now() });
-      await store.write({ ...receipt, lastReadback: phase }).catch(() => {});
+      // FAILED is sticky: persist it so it survives removal of the farm.pending entry.
+      await store.write({ ...receipt, lastReadback: phase, ...(phase === 'FAILED' ? { phase } : {}) }).catch(() => {});
     }
     return { status: 200, body: { ok: Boolean(readback), state: phase, requestId, charId,
       command, afterState: { state, live }, backupId: receipt.backupId } };

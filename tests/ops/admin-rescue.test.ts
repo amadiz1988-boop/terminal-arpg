@@ -196,8 +196,6 @@ describe('G8L-220 administrator rescue', () => {
     const g=fixture(); const queued=await g.request('grind-target',{mapId:'prt_fild08'});
     const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
     expect((await g.transport.result(input)).body.state).toBe('PENDING');
-    g.pending.set(150035,{commandId:'follow-1'}); g.commands.set('follow-1',{charId:150035,commandId:'follow-1',action:'world_map_teleport',expectedRevision:106,status:'REJECTED'});
-    expect((await g.transport.result(input)).body.state).toBe('FAILED');
     g.pending.clear(); g.updateState({revision:106,agentMode:'AUTO_FARM',targetMap:'prt_fild08'}); g.updateLive({map:'prt_fild08'});
     const ok=await g.transport.result(input); expect(ok.body.state).toBe('CONFIRMED');
     const s=fixture(); const dep=await s.request('storage-deposit',{itemId:501,inventoryIndex:0,inventoryGeneration:21,storageGeneration:7,quantity:50,itemIdentity});
@@ -330,6 +328,57 @@ describe('rescue files and missing player instance', () => {
       const before=await readFile(path,'utf8');expect(JSON.parse(before).tables.inventory.rowsTsv).toBe('1\toriginal');
       expect(await store.backup({charId:150035,requestId:id,beforeState:{accountId:2000170}})).toBe(id);
       expect(await readFile(path,'utf8')).toBe(before);
+    }finally{expect(root.startsWith(join(tmpdir(),'g8l220-storage-'))).toBe(true);await rm(root,{recursive:true,force:true});}
+  });
+  it('persists FAILED so it survives removal of the pending farm entry', async () => {
+    const g=fixture(); const queued=await g.request('grind-target',{mapId:'prt_fild08'});
+    const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
+    g.pending.set(150035,{commandId:'follow-1'}); g.commands.set('follow-1',{charId:150035,commandId:'follow-1',action:'world_map_teleport',expectedRevision:106,status:'REJECTED'});
+    expect((await g.transport.result(input)).body.state).toBe('FAILED');
+    g.pending.clear();
+    expect((await g.transport.result(input)).body.state).toBe('FAILED');
+    expect(g.receipts.get(`150035:${queued.body.requestId}`)?.phase).toBe('FAILED');
+  });
+  it('keeps UNKNOWN for non-rejection 4xx such as 403 and 429 after admission', async () => {
+    for (const statusCode of [403, 429]) {
+      const f=fixture({queueCommand:async()=>{throw Object.assign(new Error('blocked'),{statusCode});}}); const r=await f.request();
+      expect(r.status).toBe(statusCode);
+      const input={charId:'150035',requestId:r.body.requestId,adminContext,originAllowed:true};
+      expect((await f.transport.result(input)).body.state).toBe('UNKNOWN');
+    }
+  });
+  it('confirms storage-deposit through the Kafra readback', async () => {
+    const s=fixture(); const dep=await s.request('storage-deposit',{itemId:501,inventoryIndex:0,inventoryGeneration:21,storageGeneration:7,quantity:50,itemIdentity});
+    const id=dep.body.requestId as string; const sin={charId:'150035',requestId:id,adminContext,originAllowed:true};
+    const cmd=s.commands.get(id); if(!cmd) throw new Error('missing');
+    const slot=(amount:number)=>({amount,itemIdentity});
+    cmd.status='CONFIRMED'; cmd.resultingRevision=107;
+    (cmd as Record<string,unknown>).receipt={commandId:id,operation:'DEPOSIT',accountId:identity.accountId,charId:identity.charId,storId:0,
+      outcome:'CONFIRMED',reason:'ok',sourceIndex:0,destinationIndex:0,itemId:501,amount:50,itemIdentity,
+      inventoryGenerationBefore:21,inventoryGenerationAfter:22,storageGenerationBefore:7,storageGenerationAfter:8,
+      resultingRevision:107,capacityBefore:1,capacityAfter:1,sourceAmountBefore:100,sourceAmountAfter:50,
+      destinationAmountBefore:0,destinationAmountAfter:50,zenyBefore:0,zenyAfter:0,storageTicketsBefore:0,storageTicketsAfter:0,
+      inventoryBefore:[slot(100)],inventoryAfter:[slot(50)],storageBefore:[null],storageAfter:[slot(50)]};
+    s.updateState({revision:107}); s.updateLive({revision:107});
+    expect((await s.transport.result(sin)).body.state).toBe('PENDING');
+    Object.assign(s.kafra,{revision:107,inventoryGeneration:22,storageGeneration:8,
+      inventory:[{inventoryIndex:0,inventoryGeneration:22,itemId:501,amount:50,itemIdentity}],
+      storage:[{storageIndex:0,itemId:501,amount:50,itemIdentity}]});
+    const done=await s.transport.result(sin); expect(done.body.state).toBe('CONFIRMED'); expect(done.body.ok).toBe(true);
+  });
+  it('refuses to reuse an incomplete or mismatched backup file',async()=>{
+    const root=await mkdtemp(join(tmpdir(),'g8l220-storage-'));const id=randomUUID();
+    const sql=async(query:string)=>query.includes('COLUMN_NAME')?'id\nvalue':'1\toriginal';
+    try {
+      const store=createRescueStorage({sql,instancesRoot:join(root,'instances'),outputRoot:join(root,'rescue')});
+      const dir=join(root,'rescue','backups','150035');await mkdir(dir,{recursive:true});
+      const path=join(dir,`${id}.json`);
+      await writeFile(path,'{"schema":"admin-rescue-backup-v1","requestId"','utf8');
+      await expect(store.backup({charId:150035,requestId:id,beforeState:{accountId:2000170}})).rejects.toThrow();
+      await writeFile(path,JSON.stringify({schema:'admin-rescue-backup-v1',requestId:randomUUID()}),'utf8');
+      await expect(store.backup({charId:150035,requestId:id,beforeState:{accountId:2000170}})).rejects.toThrow();
+      const f=fixture({store:{backup:async()=>{throw new Error('x');}}});
+      expect((await f.request()).body.error).toBe('BACKUP_FAILED');
     }finally{expect(root.startsWith(join(tmpdir(),'g8l220-storage-'))).toBe(true);await rm(root,{recursive:true,force:true});}
   });
 });
