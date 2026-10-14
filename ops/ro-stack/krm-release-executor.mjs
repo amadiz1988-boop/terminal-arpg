@@ -5,6 +5,7 @@ import {consumeVerboseFlag,setVerboseOutput,emitReport} from './krm-cli-output.m
 import {errorHint} from './krm-error-hints.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
+import {allocateExecutorClaim} from './krm-durable-record.mjs';
 import path from 'node:path';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import { randomUUID } from 'node:crypto';
@@ -79,30 +80,13 @@ export function hasHeldSealExecutor(root,data){
     held.digest===data.digest&&held.claim.transaction_id===data.release_id&&held.claim.pid===process.pid&&
     exists(file)&&equal(read(file),held.claim);
 }
-export function lockExecutor(ctx,{reclaimStale=true,beforeClaim}={}) {
-  const gate=at(ctx.txRoot,'.executor-lock-allocation');let failure;
-  fs.mkdirSync(ctx.txRoot,{recursive:true});
-  try{fs.mkdirSync(gate);}catch(error){if(error.code==='EEXIST')throw Error('KRM_EXECUTOR_BUSY');throw error;}
-  try{return allocateExecutor(ctx,{reclaimStale,beforeClaim});}
-  catch(error){failure=error;throw error;}
-  finally{try{fs.rmdirSync(gate);}catch(error){if(!failure)throw error;if(failure instanceof Error)failure.cleanup_error=error.message;}}
-}
-function allocateExecutor(ctx,{reclaimStale,beforeClaim}) {
-  beforeClaim?.();
+export function lockExecutor(ctx,options={}) {
+  const unlock=allocateExecutorClaim(ctx,options),claim=unlock.claim;
   const file=at(ctx.txRoot,'executor.lock.json');
-  if(exists(file)) {
-    check(reclaimStale,'KRM_EXECUTOR_BUSY');
-    const old=read(file);check(old.transaction_id===ctx.transactionId,'KRM_EXECUTOR_LOCK_INVALID');
-    let alive=true;try{process.kill(old.pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
-    check(!alive,'KRM_EXECUTOR_BUSY');
-    fs.renameSync(file,at(ctx.txRoot,'abandoned-lock-'+randomUUID()+'.json'));
-  }
-  const token=randomUUID(),claim=Object.freeze({pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
-  writeNew(file,claim);
   const held=ctx.action==='seal'&&ctx.releaseData&&ctx.root?Object.freeze({claim,root:path.resolve(ctx.root),
     owner:ctx.owner,releaseId:ctx.releaseData.release_id,digest:ctx.releaseData.digest}):null;
   if(held&&path.resolve(ctx.txRoot)===transactionPath(held.root,ctx.transactionId))heldSealClaims.set(file,held);
-  const release=()=>{try{if(exists(file) && read(file).token===token)fs.unlinkSync(file);}
+  const release=()=>{try{unlock();}
     finally{if(heldSealClaims.get(file)===held)heldSealClaims.delete(file);}};
   Object.defineProperty(release,'claim',{value:claim});
   return release;
