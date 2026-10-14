@@ -9,6 +9,11 @@ Native：存倉後購買到 floor(滑桿% × maxWeight ÷ 單瓶重量)，不補
 
 Refs G8L-222
 
+## 2026-10-14T22:47:00+08:00 | G8L-220 | START 複審 N1–N4 修正（fix-220b）
+- model=claude-sonnet-5-5 effort=medium（--strict-mcp-config，hidden）；Claude PID 47440（cmd 21720）
+- worktree rescue-api-run，branch fix/G8L-220-admin-rescue-api（起點 49545231，PR #79）
+- 範圍：N1 FAILED 寫回收據、N2 EEXIST 驗證備份、N3 docs 圍欄、N4 僅明確拒絕記 FAILED、補 storage-deposit GET CONFIRMED 測試；完成後另開唯讀 Sonnet 複審
+- 禁：production 目錄、全碟 find、憑證、force push、push main、merge；不改 Native
 ## 2026-10-14T22:31:42+08:00 | G8L-222 | START 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
 
 model=claude-sonnet-5-5 effort=medium（Claude Code session，任務檔 runs/backend-222/TASK.md）。
