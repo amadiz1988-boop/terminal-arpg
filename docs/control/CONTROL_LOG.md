@@ -1,3 +1,12 @@
+## 2026-10-14T22:58:00+08:00 | G8L-165 | RESULT CODEMAP.md 程式地圖（Web＋Native）
+
+model=claude-sonnet-5-5 effort=medium。僅文件變更，未動程式、測試、設定，未合併、未部署、未動 production。
+Web（terminal-arpg）分支 docs/G8L-165-codemap @ 2ee40303671893bd52d375bb09af33bab02cb277，已推送：新增 CODEMAP.md（107 行），AGENTS.md 加「先讀 CODEMAP.md」與結構變更須同 PR 更新規則（400→399 行，合併 4 行 Web promotion 旗標為 1 行，語意不變）。check-structure-budget PASS、test-check-structure-budget 10/10 PASS。
+Native（ghost-island-rathena）分支 docs/G8L-165-codemap @ db7644ff8c31fa5a4dd3f1be1e788eee540ac075，已推送：新增 CODEMAP.md（80 行）與簡短 AGENTS.md（5 行）。
+START 紀錄 control-log commit 40f079c90604a8cc034e69937e03ae40a5181a2d。PR 由中控開啟；請勿合併前略過審查。
+
+Refs G8L-165
+
 ﻿## 2026-10-14T22:37:25+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊已 push 並開 PR #80
 
 model=Grok Bot executor effort=medium（login-register-run）；START d87818c3
