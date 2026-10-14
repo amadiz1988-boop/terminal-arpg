@@ -1,3 +1,9 @@
+## 2026-10-14T23:41:45+08:00 | G8L-28 | START PR #88 修正 H1／M1 與複審後合併
+
+- 先在乾淨 origin/main 對照 test-service-entry-web（frozen CSS）與 test-merchant-service-identity；屬 #88 造成者由隱藏 Sonnet（claude-sonnet-5-5 medium）修正，一般 push，再由另一隱藏 Sonnet 複審；CLEAN 才經 cursor-github 合併（專案管家核准）。不部署。
+- 更正：上一筆 PR #88 留言（GitHub 6172180420）與 Linear G8L-28 留言（063874eb）標題寫 23:55+08:00，實際發出時間為 2026-10-14T23:40+08:00；原留言不改。
+
+Refs G8L-28
 ## 2026-10-14T23:39:52+08:00 | G8L-220 | RESULT PR #84 P3 修正＋複審 CLEAN＋已合併 main 1b39107a（未部署）
 - P2：repo 內無 web-publication-review-v6.json 產生腳本 → 檔案未改；PR #84 說明已註記「發布時必須重新產生此檔」
 - P3 修正 commit 3a94c919（Sonnet 5.5 medium 隱藏窗 PID 41336，EXIT=0，REPORT-2319.md）：inventoryIndex/itemId/amount Number.isSafeInteger 驗證＋esc（不合法即不可存倉）；esc 補單引號；syncKafraQuantity 於開窗／重繪／rescue-state 更新／radio 變更都同步上限；新增 <script>／引號跳脫與不合法數值測試
