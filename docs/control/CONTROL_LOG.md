@@ -1,3 +1,16 @@
+## 2026-10-14 19:39:37 +08:00 | G8L-216 | 獨立審查第二輪 RESULT
+
+- run=pr76-review2-run；model=gpt-6.1-sol effort=ultra；獨立審查固定 head ce170a0d92094ce8c1b2aca49f61e8a1eec0dff1，main 比較固定 1fa61ab18c596363ce73f011b3ea04330d0c34a9；遠端 PR 已進到 28e71641，本結論不覆蓋新 head。
+- 結果：NOT CLEAN；7 HIGH、1 MEDIUM 已直接重現；config/static 暫存部署＋回滾 DRILL PASS，source/部署位元組與回滾前版 SHA-256 均相同。
+- 成立的草稿：同一 ID 檢查與 mkdir 非原子操作、資料備份還原前未檢查 SHA-256、junction 與 ../ rollback id 寫到目標資料夾或狀態資料夾以外。
+- 原敘述不成立：回滾已呼叫 verify；無 restoreData 時標記 DATA_PENDING；tier 會讀 source import closure。限定問題另確認：驗證失敗仍 ROLLED_BACK、DATA_PENDING 重試被跳過、target 仍引用的模組誤判 tooling。
+- 其他問題：source grep 漏掉 target 仍存引用者，必要 export 移除仍 PASS（HIGH）；/ro/ 素材路徑漏掉 ro 層使合法項目 BLOCK（MEDIUM）。最小建議與各行號、JSON 證據即時寫入 REVIEW.md；FIX_MINIMAL 交作者，本輪不修 PR。
+- 本機 Windows CI 序列重播：head KRM 通過588／失敗0／略過1；main KRM 通過609／失敗0／略過1；head/main vitest 各通過133／失敗0／略過0；head 新增失敗無。KRM 按 CI 四個 skip-pattern；structure budget PASS。GitHub Linux CI 本輪未重新查證。
+- 舊流程：10 檔主要 executor、deploy、state.json/lifecycle.lock、service、guard、finalize 在目前 main..head diff --stat 空；PR 的 krm-rehearsal.mjs 自查 pin 與註解改5行／刪4行，不能宣稱所有舊流程檔案未改。restart-map.ps1 不在 tracked tree，外部版本資料不足。
+- 分支／SHA：產品 fix/G8L-216-deploy-simplify 僅讀，工作目錄 detached ce170a0d；日誌 control-log。START 6b2ea5f365701f42c9d3fb085c7358a8dd9c41ec 已推送並核對 Linear d0f93e97-bf84-493a-ac00-33fd0a21b030 原文；本筆 RESULT 尚未提交／推送。
+- 推送／同步：產品無提交或推送；本筆 RESULT 推送並核對遠端 SHA 後，先同步 Linear 原文，再發佈完整審查至 PR #76／Linear。gh v2.102.0 無 GitHub 登入，使用核准 GitHub 連接器發佈；不轉用本機 token。
+- 部署：正式環境未讀寫、未部署、未重啟；Native 未建置；離線 hooks 演練，login/AFK runtime 未測。main-ci 暫存 worktree 與本輪 fixture 已清理，共用 node_modules 目標保留。
+- 下一步／待決：由作者依最小建議修正，交中控處理新 head；本輪不合併。全專案進行中分支數未確認；未推送項目為本輪 REVIEW.md／原始證據（預計透過 PR/Linear 發佈報告，避免夾入產品分支）；既有未追蹤檔案保留。
 ## 2026-10-14T19:38:40+08:00 | G8L-217 | restart-map 共用 log 與就緒判定 START
 
 - model=gpt-6.1-sol effort=ultra；依本次 launch.ps1 命令列核對。
