@@ -1,3 +1,7 @@
+## 2026-10-14T14:46:20+08:00 | G8L-210 | 紅媽媽待機樣本 v2 重出 START
+
+Refs G8L-210
+範圍：依使用者 14:4x 回饋重出 01_idle（待機）一張：胸部明顯加大、背景改 RO 風格野外（草原／森林野外地圖感）並營造與玩家隊伍野外組隊戰鬥氛圍、維持待機站姿。輸入圖：out\01_idle_v1.png（attempt2 產出，已改名保留）與參考圖 C:\Users\Administrator\.codex\eris-run\ref\eris\（使用者持有版權）。model=anthropic/claude-opus-5-5（Claude Max 訂閱）effort=medium service_tier=default，啟動方式同 attempt2；不使用 anthropic-apikey。attempt2 的 codex.log／EXITED.txt／PROMPT.md／RESULT.md 已加 attempt2- 前綴。產出 out\01_idle.png 只放本機，不推 Git、不開分支、不安裝，只出這一張。待人類決策：使用者核准 v2 品質。
 ## 2026-10-14T14:39:43+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 RESULT
 
 Refs G8L-210
