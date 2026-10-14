@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## 2026-10-14T15:54:46+08:00 | G8L-205 | Native #11 遠端 Actions 核讀 RESULT
 
 Refs G8L-205
@@ -18,6 +19,60 @@ Refs G8L-205
 - 決策：使用者於 2026-10-14 15:51（台灣時間）暫停 G8L-210 全部紅媽媽美術，包括動畫，因出現競品、全力衝專案進度。
 - 定稿圖保留：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；已記錄於 CONTROL_LOG 5d9c1dd1。圖像未提交進 Git，不寫入 `art/G8L-210-eris`。
 - 卡狀態：改回 Backlog。本輪不產圖、不做動畫、不推送 art 分支。
+=======
+## 2026-10-14T15:52:56+08:00 | G8L-197 | Web PR #69 sol 唯讀差異複審 RESULT
+
+Refs G8L-197
+
+結論：NOT CLEAN。HIGH=1／MEDIUM=1／LOW=0。
+固定審查範圍 `20a00b447fcd7887c9f6c647d08fafe9a090afba..e5b8c2d2465bbb3237a2a628e0e3f24161679ebd`，17 個差異檔案；Web main 基準 `4a5a41aa4ec87c350b31660c14b4cc28432b47bd`。model=gpt-6.1-sol、effort=ultra、service_tier=default，依本 run launch.ps1。對照 Claude CONTROL_LOG `03b1fc71d6e1f9eba5dcfb293ecf7e5f9b76d249` 與 pr69-review-run/REVIEW.md。
+
+HIGH H1：未知結果仍被 JSON 502 誤判為終止拒絕。
+- `ops/ro-stack/dashboard/world-tree-return.mjs:41-42` 的 definitiveRefusal 只排除 500 與字面訊息「HTTP n」。真實 serviceRequest 收到 `502 + {"error":"Bad Gateway"}` 時產生 status=502、message=Bad Gateway，於 :72 轉成 refused，:118 刪 pending id，:123 解鎖。
+- 本次以真實 serviceRequest／createHubReturn／createTeleportLock、隔離 fetch adapter 重現：尚無命令終態或抵達讀回，lock=false、pending=null；再按 POST=2、requestId 不同。HTTP 502 的 transport fixture 不證明實際 gateway 或 Native 執行。
+- 原本 AbortError、非 JSON 代理頁、500、75 秒等待與重載沿用 id 已有修正；JSON gateway failure 仍屬同一 H1 缺口。最小修法：依具名伺服器終止 reasonCode／命令收據判定拒絕，502／504 等 transport failure 保留 id、鎖與核對。
+
+MEDIUM M1：重啟去重未重播第一個 stop 的終止拒絕。
+- `ops/ro-stack/dashboard.mjs:3726-3729` 的 findDurable 仍只查 command_id=requestId 的最終 teleport，未查衍生 stop 的終態；:3740-3743 即使 replay=true 仍進入 farmOperations.cancel，只有 marker 寫入被略過。
+- 真實 queueManualRainbowIntent／Once 與 farm-operation-lifecycle，僅替換 DB、controller、persistence transport：第一個 stop=REJECTED／SUPPLY_IN_PROGRESS，第一次呼叫回 409；模擬 Dashboard 重啟並讀回角色已 IDLE，同一 requestId 第二次回 teleport QUEUED，teleports=1、cancelCalls=2。原拒絕未被重播。
+- QUEUED stop 的原案例已部分修好：requestId 與 STOPPING 在第一個副作用前保存，markerWrites=1、stopRows=1；實際 cancelCalls=2、stopAttempts=2。PR 新測試的 cancellations=1 是模型內 markerWrites 計數，不能當作真實 Dashboard cancel 次數。
+- 最小修法：重啟先讀回同一 requestId 各已存在階段的 command／終態，對終止拒絕重播原 failure，再決定是否恢復後續階段；以實際 Dashboard 函式覆蓋 REJECTED 與 QUEUED 的重啟案例。這是 fixture 重現，無 live DB 重啟。
+
+| 原 finding | 本次判定 | 處置 | 理由／證據 |
+| --- | --- | --- | --- |
+| H1 | 部分修復；仍為 HIGH | RETURN_TO_USER | JSON 502 重現仍清 id、解鎖；本次授權唯讀 |
+| H2 | 已修復 | NO_FIX | 第一個 GET await 前 claim；同步競爭測試 competingClaim=null；session 各副作用 POST 前核對 owns |
+| M1 | 部分修復；仍為 MEDIUM | RETURN_TO_USER | 穩定 stop id 避免第二列，但終止拒絕在重啟後被替換為新的傳送排程；本次授權唯讀 |
+| M2 | Web 已修復；Native 待另線 | RETURN_TO_USER | Web :56／:77 與 Dashboard :617 符合定案；Native 改動不在本 run 範圍 |
+
+M2 Web policy 實測：Lv80、最低怪物 Lv55，g8l_hub → mjolnir_07 cost=550；prt_fild08 → mjolnir_07 cost=0；免費回世界樹與 Lv66 以下規則保留。固定 Native efd82db 的 process_world_map_teleport 仍依 kind／等級計價，沒有出發地 g8l_hub 條件；僅為 source 證據，無真實扣款。
+
+本機 CI：
+- canonical `node scripts/test-canonical-web-offline.mjs`：16 支，11 PASS／5 FAIL，exit=1。Native source 固定 `efd82db5834a6e0460764f32c7e3fbd76431230b`，沿用前 run 唯讀 native-reference 與已核 map-cache fixture；RO_RATHENA_ROOT 明確傳入。
+- 5 FAIL：test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery。與 main 基準的 16 個名稱／exit 均一致；只正規化 checkout 路徑與時間後，stderr 唯一差異是 cutover 的同一 supply-home regex 由 :52 移到 :54，因本 PR 前面新增 2 行。原始訊息、hash 與行號全部保留，沒有宣稱全文相同。
+- lint 不在 canonical 16 支內，本次未重跑。main 的 TS2345／no-explicit-any 證據沿用 pr69-review-run；兩個相關 test 檔的 main/head diff=0，歸 G8L-208，未算成 PR 新失敗。
+- teleport-lock 19/19、entry-points 13 checks、messages 54 codes、context 14/14 PASS。entry/messages 首次僅傳 RO_RATHENA_ROOT，缺少測試要求的 --native-root；補正參數後通過，原 setup failure 保留。
+- 結構預算 PASS。原 `npm test` 為 132 PASS／1 TIMEOUT：G8L-158 的 229 素材 hash 測試超過預設 30000ms。僅將該測試的 timeout 明示調為 60000ms 補驗，1 PASS／18 SKIP，7.26 秒；原全套 TIMEOUT 保留，不宣稱本次預設 npm test 133/133。
+- 額外 merchant-chain 在固定 sparse Native 缺 tools/shared-service-hub/hub.json，停於 setup，未算 gameplay defect、未補原 run 的檔案。該測試及 Native package 不在本次差異，未為此擴修。
+
+Native 接續備註：依本次管家指示，Native 收到 stop_farm 仍回 SUPPLY_IN_PROGRESS；延到 fence43 之後的 Native 線，補給中收到 stop_farm 要立刻中斷補給，與 G8L-197 M2「只有從世界樹出發才收費」一起處理。本次未讀 Production、未實測 live stop／扣款；Web 預覽或模型 PASS 不代表 Native 已完成。
+
+證據：`C:/Users/Administrator/.codex/worktrees/pr69-delta-run` 的 review-repro.mjs、evidence/review-repro.txt、checks.json、extra-checks.json、canonical-comparison.json、canonical.stdout.txt／stderr.txt、asset-timeout-bounded.actual.txt。產品 worktree 維持 detached e5b8c2d2、tracked clean；產品 commit／push／merge／deployment=0，Browser／Native execution／live acceptance=NOT RUN。未碰指定其他 run；原 control-log worktree 的 bc9a3a33 與 _tmp_clog.md 保留。
+
+DEBUG_TOOL_GATE = GAP_ROUTED
+DEBUG_TOOL_GAP_ID = GAP-G8L197-WORLD-TREE-TELEPORT-REVIEW
+DEBUG_TOOL_GAP_OWNER = G8L-197 Web 作者
+DEBUG_TOOL_NOT_USED_DETAIL = registry 尚未登記此能力；唯讀審查只能在本 run 補重現，登記與產品測試由作者處理。
+DEBUG_TOOL_COMMAND = node review-repro.mjs; node scripts/check-debug-tool-evidence.mjs --report -
+DEBUG_TOOL_RESULT = FAIL
+DEBUG_TOOL_EVIDENCE = evidence/review-repro.txt; evidence/debug-check.txt
+DEBUG_TOOL_CHECK = FAIL
+建議 GAP：capability=未知結果與共用傳送鎖／第一個 stop 終態重啟去重；layers=BROWSER/API/COMMAND_DISPATCH/RECONCILE；owner=G8L-197 Web 作者；requiredTool=擴充既有 teleport-lock 測試，加入真實 serviceRequest 的 JSON 502／504 與實際 Dashboard 階段終態重啟。
+READY / DONE = NO
+REVIEW_COMPLETED = YES
+下一步：Web 作者最小修正 H1 與 M1 並重播；Native 中斷補給與 M2 依 fence43 後續線處理。本次唯讀複審完成即交件。
+
+>>>>>>> 7235cfd7 (G8L-197: Web PR #69 sol 差異複審 NOT CLEAN)
 ## 2026-10-14T15:51:11+08:00 | G8L-184 | Web PR #70 sol 唯讀審查 RESULT
 
 Refs G8L-184
