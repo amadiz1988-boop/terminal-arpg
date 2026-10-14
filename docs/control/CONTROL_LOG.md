@@ -1,3 +1,44 @@
+## 2026-10-14T19:02:00+08:00 | G8L-171 | Web PR #74 fence43 正向准入 Opus 審查 RESULT
+
+時間：2026-10-14T19:02:00+08:00（台灣時間）｜審查者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜START：CONTROL_LOG 1e543881
+範圍：PR #74 head 6e886b53，基準 main e4fa1ed3；唯讀，獨立 detached worktree。
+
+結論：**CLEAN**。沒有 HIGH，沒有新增 CI 失敗。另有 2 個 MEDIUM 測試敏感度缺口和 2 個 LOW，建議補測，但不擋合併。
+
+(a) 已 FAILED_CLOSED 的 fence42 能正確當作 fence43 的前一輪，而且不會接受更弱的條件。檢查鏈：
+- reader：state fence 必須是 41+1，latest 必須是 FAILED_CLOSED，marker 與 latest 必須是同一筆交易；
+- assertCompositeState 與 verifyDirectControl 會沿 admission_sha256 回溯到 FINALIZED fence41 產品；
+- main pin 固定 fence42、revision 2；
+- publisher 要求 next=current+1。
+
+(b) 三種情況都會被擋下：
+- 前一輪未關閉：有效；
+- 前一輪仍是 ACTIVE：有效，而且有多層守衛；
+- 跳號：publisher 這一層有效（變異測試確認）。
+但 reader 這一層新增的「+1」和 KRM_DIRECT_CONTROL_FENCE_GAP 守衛，拿掉後測試仍然通過，所以沒有被證明有效。
+
+MEDIUM
+1. reader 新守衛沒有任何測試能證明有效（krm-web-only-inputs.mjs:129-135；krm-rollover-admission.mjs:517-524）。
+   - 拿掉這些守衛或 verifyDirectControl 後，4 個相關測試檔全數仍通過。
+   - 沒測到的情境是 consumed_fence_count=2 的自洽 closure（41 直接以 43 關閉）。建議補這個 fixture。
+2. test-krm-gacha-predispatch.mjs:127 的錯誤斷言 `/^(KRM_|G95_|GACHA_)/||ENOENT` 太寬，建議改成精確的錯誤碼。
+
+LOW
+3. krm-web-authority-publication.mjs:75 的 lease 檢查在 precheck 通過後必然成立（恆真），而且原本 '90a7785d-…' 的硬 pin 被拿掉，少了一層縱深防禦。可考慮保留 pin。
+4. krm-web-main-pin.mjs:24-29 的 closed-control 路徑沒有限定 mainGacha，legacy 6b18929 WEB_ONLY 也能走。測試看起來是刻意這樣設計，請確認範圍。
+
+(c) 本機 CI，PR 對 main（Windows，全量執行）：
+- KRM：614/612 通過/1 失敗/1 略過，main 為 586/584/1/1。PR 多 28 個新測試，全數通過；失敗的是同一項 g8l166 executable token port。
+- structure、scenario：都是 rc=0。
+- vitest：133/133 對 133/133。
+- canonical offline：16 支裡有 5 支失敗，對 main 的 16 支 5 支失敗，是同樣 5 支，錯誤訊息相同。
+- glass contract：2 失敗對 2 失敗，相同。
+結論：失敗清單與 main 既有基線完全相同。ALL_LOCAL_CHECKS_PASS=NO 來自 main 本來就有的失敗。
+
+限制：
+- 依規定沒有讀正式環境目錄，所以實際 fence42 檔案是否符合條件仍是 UNKNOWN，只驗證到程式碼和 fixture 層級。
+- 沒做 browser 或 live 驗收。
+
 ## 19:06 | G8L-212 | START #72 sol L1 測試修正（Claude Opus 5.5 medium）
 
 - 執行者：Claude Code CLI，model claude-opus-5-5，effort medium；分支 claude/g8l-212-mobile-viewport，起點 head fb4b61df。
