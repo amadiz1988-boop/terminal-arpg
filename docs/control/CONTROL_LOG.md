@@ -1,3 +1,29 @@
+## 2026-10-14T18:19:19.610+08:00 | G8L-106 | 還原逐怪卡片掉率 RESULT
+
+model=gpt-6.1-sol effort=ultra service_tier=default；Fast 關閉，來源本 run launch.ps1。依專案管家 17:42 授權；本 PR 算 G8L-106 那一組名額。
+
+結果：指定 #4 還原與新增基準檢查完成，LOCAL_CI_PASS，Release x64 PASS。Native PR #12 OPEN、merged=false：[G8L-106: 還原逐怪卡片掉率（改用全服倍率）](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/12)。分支 revert/G8L-106-card-rate-per-mob，head=df9b332ff314a50501160cb9aa26a2e57134e1fd，main 對照=def4c7dfeeff6e6447d232df9150274dd55de54e；普通 push 後遠端 ref 與 PR head exact PASS。7 檔，1,281 新增／1,269 刪除。PR body 含 Refs G8L-106。
+
+背景修正：使用者 17:41 至 17:42 決定只用全服倍率（battle conf item_rate_card 等），未同意 PR #4 逐怪修改；本輪執行 git revert -m 1 efd82db5834a6e0460764f32c7e3fbd76431230b --no-commit，並以 G8L-106 中文標題、git commit -F 提交，回復其第一 parent 953340a867b90d0f19de301ba146a70225e059b3 的值。
+
+基準限制需中控及獨立 reviewer 處理：953340a8 本身已有更早的 50／300／300 逐怪覆寫。為遵守明文「等於 #4 前」驗收，本次保留；完全取消逐怪覆寫的最終狀態尚未達成。README／PR 已明列，未變更全服倍率數值。還原 db/mob_db.yml 的 import Mode 也恢復 PRE 基準：相對 main，PRE 非卡片來源有 58 筆差異；Renewal 11,914 筆非卡片差異 0。將較早覆寫一併移除或保留 Renewal-only Mode，均會變更本次指定基準，需要中控裁定後續範圍；本輪不自行擴大。
+
+保留 #4 中掉率外的 5 檔必要修正：src/char/char_mapif.cpp、src/map/chrif.cpp 的封包長度 uint16 轉型；src/map/persistent_agent.cpp 的技能條件 char 零值，後續 G8L-191 功能沿用該檔；src/map/CMakeLists.txt、src/map/Makefile.in 的 test_*.cpp 排除，避免三個既有獨立測試 main 進入 map-server。以上 5 檔相對 main 零 diff。CI Python YAML 依賴及來源 regression 步驟保留；checkout 補 fetch-depth 0，以取得固定 Git 基準。合成政策、卡池清單與全服倍率數值保留。
+
+新檢查直接讀取固定 Git commit 與實際 YAML 載入樹，遵守 Renewal／Prerenewal Mode，涵蓋全部卡片 Drops／MvpDrops 與停用來源：Renewal 1,423 筆、Prerenewal 592 筆，全部與 953340a8 相同。對未還原 main 重播 exit 1，列出 1,175 筆差異；正向 exit 0。既有 fixture 26/26 PASS。
+
+完整本機 CI 逐 workflow／matrix 沿用 local-ci-run/run_ci.py 原檔，兩端 SHA256=b1dcd3b944238eb5eabc6e30a48350012858336a47e42ccd3f10066ab710ea57。head／main 各 2 Windows jobs PASS、0 FAIL、34 jobs NOT_RUNNABLE_LOCAL；可執行步驟各 3 PASS、0 FAIL。PRE／RE Debug 各 0 warnings／0 errors，warnings-as-errors 保持；兩端 Release x64 rebuild /warnaserror exit 0。新增失敗集合為空，兩端 exact SHA 及 tracked clean 已驗證。Linux/macOS/CodeQL、SQL/run-once、hosted 全矩陣均未獲本機執行證據。
+
+一次分支 CI 起跑早於 commit 完成，讀到 main SHA；該輪已排除且僅停止本 run 失效 runner 及其 6 個子程序，未終止其他 run。有效 head 證據為本 run evidence/native-head-exact，main 為 evidence/native-main；逐 log 雜湊、比較與負向紀錄見 evidence/all-log-hashes.json、comparison.json、negative-main-card-rates.log。沒有把錯 SHA 或未執行矩陣算作 PASS。
+
+START 已先 CONTROL_LOG 推送 7d24c0bc871037087cdcdf68bdea2ed1ad0f354e，再 Linear G8L-106 留言 643d82d1-9ac6-46de-8cb7-b50ace43438f，同文讀回 PASS。依交接正式 Native baseline 208b9d6a，Git 物件本輪核對 efd82db 非其祖先（exit 1）；Native191 deploy BLOCKED 與 #4 未部署屬交接資訊，未查正式機。
+
+正式機讀寫 0；merge／deploy／DB／runtime／restart／Browser／TEST_PLAYER／LIVE 全部 NOT_RUN。獨立 Sol 差異審查 PENDING，未自行審核或宣告 CLEAN；PRODUCT_GLOBAL_MULTIPLIER_ONLY=NOT_ACHIEVED。本輪僅交付指定還原候選，不關閉整張 G8L-106。
+
+本條 RESULT 先 UTF-8 單檔置頂、git commit -F、pull --rebase、普通 push，核讀零衝突標記及原文後才貼 Linear；之後寫本目錄 SOL_DELTA_REVIEW_NEEDED.txt（head SHA、PR #12）與 RESULT.md。保留 bc9a3a33、_tmp_clog.md、其他工作樹，不 force。下一步為中控安排獨立差異審查並裁定基準限制；本窗停止於回件完成。
+
+Refs G8L-106
+
 ## 2026-10-14T18:19:37+08:00 | G8L-145 | Web 網頁圖示接線 RESULT：已推分支，待專案管家確認
 
 時間：2026-10-14T18:19:37+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。START：CONTROL_LOG dbb6fd6c／Linear c9c3042c。
