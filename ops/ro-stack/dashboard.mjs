@@ -4,6 +4,7 @@ import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-
 import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_GRANT, DIRECT_FARM_DONE_GRANT}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
+import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {
   createHmac,
@@ -907,22 +908,7 @@ class HttpError extends Error {
   }
 }
 
-// Password sign-in and self-registration share one switch. RO_PASSWORD_LOGIN_ENABLED=false
-// (or 0/off/no) closes both; unset keeps them open.
-const passwordLoginEnabled = !['false', '0', 'off', 'no'].includes(
-  String(process.env.RO_PASSWORD_LOGIN_ENABLED ?? '').trim().toLowerCase(),
-);
-// Pure gate for POST /api/account. Returns null to continue or the rejection to send.
-function passwordAccountRejection({ enabled, accountExists, password, passwordConfirm }) {
-  if (!enabled)
-    return { status: 403, code: 'PASSWORD_LOGIN_DISABLED', message: '帳號密碼登入已關閉，請使用 Google 或 Discord 登入' };
-  if (accountExists) return null;
-  if (typeof passwordConfirm !== 'string' || passwordConfirm === '')
-    return { status: 409, code: 'REGISTER_CONFIRM_REQUIRED', message: '此帳號尚未註冊，請在「密碼確認」再輸入一次密碼以建立帳號' };
-  if (passwordConfirm !== password)
-    return { status: 400, code: 'PASSWORD_CONFIRM_MISMATCH', message: '兩次輸入的密碼不一致，帳號未建立' };
-  return null;
-}
+const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
 
@@ -13337,12 +13323,7 @@ async function handleDashboardRequest(request, response) {
     return json(
       response,
       status,
-      {
-        error: error instanceof HttpError && error.publicCode && status < 500
-          ? error.message
-          : publicErrorMessage(error),
-        ...(error instanceof HttpError && error.publicCode ? { code: error.publicCode } : {}),
-      },
+      codedErrorBody(error, status, HttpError, publicErrorMessage),
       headers,
     );
   }

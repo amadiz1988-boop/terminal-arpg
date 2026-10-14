@@ -1,6 +1,7 @@
 // Backend contract for password self-registration (G8L-103): gate logic, switch, wiring.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { codedErrorBody, passwordAccountRejection, passwordLoginEnabledFrom } from '../ops/ro-stack/password-account-gate.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const slice = (start, end) => {
@@ -10,11 +11,8 @@ const slice = (start, end) => {
   assert.ok(b > a, `missing ${end}`);
   return source.slice(a, b);
 };
-const gateSource = slice('function passwordAccountRejection', '\n}\n') + '\n}';
-const gate = new Function(`${gateSource}; return passwordAccountRejection;`)();
-const envSource = slice('const passwordLoginEnabled', ');\n') + ');';
-const enabledFor = (value) =>
-  new Function('process', `${envSource}; return passwordLoginEnabled;`)({ env: value === undefined ? {} : { RO_PASSWORD_LOGIN_ENABLED: value } });
+const gate = passwordAccountRejection;
+const enabledFor = (value) => passwordLoginEnabledFrom(value === undefined ? {} : { RO_PASSWORD_LOGIN_ENABLED: value });
 
 let checks = 0;
 const ok = (fn) => { fn(); checks++; };
@@ -47,7 +45,8 @@ const reg = slice('async function loginOrRegister', 'const row = output.split');
 ok(() => assert.ok(reg.indexOf('passwordAccountRejection({') < reg.indexOf('INSERT INTO login ')));
 ok(() => assert.ok(reg.indexOf('assertRegistrationAllowed(registrationClient)') < reg.indexOf('INSERT INTO login ')));
 ok(() => assert.doesNotMatch(reg, /console\.|password\}|\$\{password/));
-ok(() => assert.match(source, /\.\.\.\(error instanceof HttpError && error\.publicCode \? \{ code: error\.publicCode \} : \{\}\)/));
+ok(() => assert.match(source, /codedErrorBody\(error, status, HttpError, publicErrorMessage\)/));
+ok(() => { class H extends Error { constructor(m, c) { super(m); this.publicCode = c; } } const pub = () => 'PUBLIC'; assert.deepEqual(codedErrorBody(new H('m', 'C'), 409, H, pub), { error: 'm', code: 'C' }); assert.deepEqual(codedErrorBody(new H('m', 'C'), 500, H, pub), { error: 'PUBLIC', code: 'C' }); assert.deepEqual(codedErrorBody(new Error('x'), 400, H, pub), { error: 'PUBLIC' }); });
 ok(() => assert.equal(source.includes('帳號密碼註冊已關閉，請使用'), false));
 
 console.log(`login-register backend: ${checks} checks passed`);
