@@ -1,3 +1,11 @@
+## 2026-10-15T02:51:37+08:00 | G8L-229 / G8L-232 | RESULT BLOCKED
+- model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
+- STATUS: BLOCKED。本 run 文件短複審 CLEAN，CI_GATE=FAIL；PR unit 202/203、player-tooling 57/63，main 分別 203/203、62/63。timeout／HEADLESS_LATENCY_NOT_PASSED 原因未確認；依使用者「任一步失敗即停止」，無重跑、產品修改或後續任務 B。
+- main 基準已實跑：lint 同 27 errors、Dashboard 同 13420>13397、KRM 同 630 PASS／1 FAIL／1 SKIP（auction import closure），既有失敗皆列 RESULT.md。
+- 外部狀態：GitHub 核對 #92 已於 2026-10-15 02:49:12 +08:00 合併，head=3f14ec0f52c74be9432caa658c2588961dc61f1b，merge commit=c6a65dbda105e8b8217a4d30634619dc8d890465，merged_by=amadiz1988-boop。CONTROL_LOG 02:48:48 外部 Claude 條目記錄管家授權後合併；本 run merge 呼叫=0，未貼 CI 通過授權留言。
+- 本 run RESULT.md 已寫，詳細原始 logs、ci-results.json、review-evidence.json 留 pr92-rereview-run。tracked source clean；scripts/__pycache__/ 與 node_modules junction 保留，不清理其他 run。
+- G8L-232 PR／review／merge／deploy／record.json／150112 is_test查核與fixture／四項世界樹QA皆 NOT_RUN。Production／DB／服務重啟=0；產品 push=0，只用 fast-forward control-log push；無 force／main push／保護變更。
+
 ## 2026-10-15T02:51:14+08:00 | G8L-28 / G8L-222 | MERGE DONE PR #90 → main ad4d3b11；DEPLOY BLOCKED（停報，正式機寫入 0）
 - #90：GitHub 連接器 merge（match head 2135d453）→ ad4d3b118d3543bbfe0da0b9bb11b9103c2987bc。
 - 部署 id 20261015T025027-g8l28-g8l222（只建清單與候選，未備份、未換檔、未重啟）：清單 19 個程式／索引檔＋231 張私有圖示＝250 檔，C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json。
