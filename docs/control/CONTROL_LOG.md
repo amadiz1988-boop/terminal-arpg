@@ -1,3 +1,9 @@
+## 2026-10-14T23:30:00+08:00 | G8L-216 | MERGE DONE PR #86 → main c6209b4c；攻擊音效部署 dry run 暫停
+- model=grok-bot-executor；Sonnet 複審 claude-sonnet-5-5 medium：僅 7 個 LOW、無 H/M，依專案管家授權合併
+- 攻擊音效 #85 dry run（plan，ref e5a943db，只 app.js／attack-sfx.js／index.html）status=PASS 但警告：main 的 index.html 需要 map-zoom.js、world-tree-return.mjs、gacha-shell.mjs、auction-shell.mjs，正式機皆無；整檔替換會連帶上 #69／#83／轉蛋前端並引用缺檔 → 未部署，待中控決定
+- 未部署任何項目、未跑 migration
+
+Refs G8L-216
 ## 2026-10-14T23:20:52+08:00 | G8L-220 | START PR #84 複審 P3 修正（Sonnet 隱藏窗）＋複審後合併
 - model=claude-sonnet-5-5 effort=medium（WMI ShowWindow=0，--strict-mcp-config）；起點 head f87f2cac
 - 依 專案管家 23:19 裁定：P2 repo 內無 web-publication-review-v6.json 產生腳本 → 不改檔，已在 PR #84 說明註記「發布時必須重新產生」
