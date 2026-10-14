@@ -1,3 +1,26 @@
+## 2026-10-14T15:02:28+08:00 | G8L-189／G8L-184／G8L-205 | RUN B 本機 CI RESULT
+
+Refs G8L-189, Refs G8L-184, Refs G8L-205
+
+時間：2026-10-14T15:02:28+08:00（台灣時間）。對應 START=ee9994853badae89c1eaa63b3f879119c4bb7679；來源 run `ci-189-205-184-run` RESULT.md（2026-10-14T14:54:38+08:00），model=gpt-6.1-sol effort=ultra service_tier=default。產品分支未推送、PR 未開啟；main／branch protection／Production 未修改。LIVE_ACCEPTANCE=NOT_RUN。
+
+| 卡片 | 分支 | 最終 head | 本 run 原始 Verdict |
+| --- | --- | --- | --- |
+| G8L-189 | chore/G8L-189-ro-db-account | 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3 | LOCAL_CI_FAIL |
+| G8L-205 | feat/no-identification | 6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f | LOCAL_CI_FAIL；Release x64 PASS |
+| G8L-184 | fix/G8L-184-tooling-redo | aee68af6ca7934e96330088fb2f51e883a0b8471 | LOCAL_CI_FAIL |
+
+補充：專案管家 14:59 已依「無新增失敗」裁定 G8L-205 為 LOCAL_CI_PASS（見 control-log a7355bb1）；本條保留本 run 原始證據與三卡明細，不改寫該裁定。
+
+**G8L-189（Web）：** 唯讀帳號 9/9、Vitest 133/133 通過。完整 KRM 初輪 552 PASS／3 FAIL／1 SKIP（main 為 554／1／1）。共同 Browser fixture 單獨重播均通過；另外兩項為 KRM 拒絕新帳號工具的 scripts/ 路徑（NOT_TOOLING）。處置：兩項准入失敗 RETURN_TO_USER，本輪固定 exact head 驗證並保留失敗證據。後續依 a7355bb1 另開 g189-184-tools-run，將帳號工具搬到 tools/ 後重跑。
+
+**G8L-184（Web）：** 原 head `db132100` 已拆成工具 commit `906403e3` 與僅 package.json 的 `aee68af6`。工具／測試移至既有 allowlist 允許路徑；工具 commit 實際 TOOLING_ONLY（50/50 與 continuation 自檢通過）；package commit 明確為 RELEASE_CONTENT。allowlist 原 bytes 保持（SHA256 `4b4f4e80c47132b8c17e18b48d4570093a8020711ac6c56dceedc51b09e7243d`）。最終完整重跑：工具 50/50、Vitest 133/133、KRM 553／2／1；兩項失敗皆為 package.json 的 frozen RELEASE_CONTENT 判定。處置：scripts/tests 不符已 FIX_MINIMAL（搬路徑並拆 commit）；package.json RELEASE_CONTENT 判定 NO_FIX（保持 frozen allowlist 與獨立 commit）。後續依 a7355bb1 拆兩條本機分支分別處理。
+
+**G8L-205（Native）：** base=`efd82db5834a6e0460764f32c7e3fbd76431230b`。head 20 programs 為 15 PASS／5 FAIL，base 17 programs 為 12／5，無新增失敗。五項共同失敗：quarantine build-and-test、PaRestartRestore、auto-farm-target-acquisition、supply-recovery、M1 policy。鑑定 C++ 57/57、轉換 8/8、card economy 26 checks 與 card drop source 檢查通過。DRY RUN planned_updates=6、updated_rows=0。Release x64 Rebuild 編譯 exit 0（head／base 各 143 warning）。
+
+**Web 共同欠債（相對 main `4a5a41aa`）：** lint 9 項及 types 4 項正規化輸出相同；canonical offline 同 5 programs 失敗（full-production-superset、world-map-supply-cutover、ro-skill-tree-layouts、ro-skill-icons、admin-quarantine-recovery）。結構預算、scenario planner、diff check 通過。Web／Native 基準欠債 NO_FIX（跨卡失敗，未擴大修復範圍）。
+
+證據目錄：本 run 內 `ci-repo/`、`ci-web-main/`、`ci-tooling/`、`ci-tooling-only/`、`ci-native-full/`、`ci-native-base-full/`、`ci-native-build/`、`ci-native-base-build/`；比較見 `ci-comparison.json`，拆分語意稽核見 `tooling-split.json`。憑證未讀取、未寫入；`__pycache__` 原樣保留。下一步：189／184 依重做 START 繼續；205 候選保留本機，PR 名額留給 193。待人類決策：無（已由專案管家裁定）。
 ## 2026-10-14T15:01:07+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
