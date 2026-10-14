@@ -1,3 +1,14 @@
+## 2026-10-15 00:25:05 +08:00 | G8L-102 | START health 探針失敗紀錄
+
+- 工作內容：依派工新增 /api/health 四項 TCP 探針失敗原因摘要與時間，保留 ok 判斷、連接埠、timeout、快取與 SQL fallback。範圍為 health 小模組、Dashboard 接線與回歸測試。
+- model=gpt-6.1-sol effort=high，已核對本 run launch-v162.ps1 的 CLI 參數。
+- 分支：fix/G8L-102-health-probe-log；已知 HEAD 5d5cbe7dbef66a35a455213cedb9046b6eef7796，從最新 origin/main 開出。
+- 推送結果：產品提交及推送尚未執行；本筆日誌的最終 SHA 與推送結果提交後回報。
+- 部署：未執行；不開 PR、不合併、不操作正式機、不處理部署收據與 WRITTEN 未收尾問題。
+- 測試：尚未執行；預定四項探針、timeout/error 安全摘要、成功安靜、快取與 SQL fallback，再跑 structure budget、vitest、lint。
+- 下一步：最小修正、CI、fast-forward push 本卡分支、Linear 同文回報與 RESULT.md。
+- 待決策事項：無；全專案進行中分支數尚未確認。Linear 原 Done 狀態保留，僅留言本批結果。
+
 ## 2026-10-15T00:20:36+08:00 | G8L-125 / G8L-211 / G8L-207 / G8L-103 | START Codex 接手 4 窗（Claude 額度用完，專案管家 00:19 指派）
 - model=gpt-6.1-sol effort=ultra（gacha 兩窗、G8L-211）；effort=high（health 小改）；codex-cli 0.162.1，隱藏視窗，上限 5 窗含 pr80-deploy-run
 - g125-native-run：feat/G8L-125-gacha-native-storage-payout @4d0d77b6 接續 Claude g125pol（00:07 啟動，00:10 session limit 中斷），照 gacha-final-spec 定案補完政策＋本機 CI；PR 數允許才開 PR
