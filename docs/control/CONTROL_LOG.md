@@ -1,3 +1,13 @@
+## 2026-10-15T05:43:22.7783044+08:00 | G8L-230 | g230-pr2-run START main 同步與本機 CI 修復
+
+model=gpt-6.1-sol / effort=ultra；CLI launch 參數已核對，服務端實際模型未另量測。
+- Web PR #101 已建立；create gate Web5＋Native4=9，remote/local/head 均為 edbfd20aa0ef8fa438b0bdb07efd5ee3b60ff74b。首次 cap 等候 04:58:31 至 05:41:27 釋出，未使用 invalid 初次 helper 結果。
+- 原 head CI：npm test pretest FAIL，Dashboard13425 >13397；lint FAIL 既有測試型別錯誤；tsc FAIL4項；structure test、入口、語法、diff-check PASS。精確 logs 留本 run。
+- 已 fetch main=1318242c3a594f12158dbfea564ecf1c9452c430。普通 merge 預覽僅 CURRENT_STATUS.md 與 debug-tool-registry.json 衝突；保留 main 與 G230 新增內容，產品碼自動 merge。以既有 main 修復舊基底 CI，不 rebase，不 force，不改 budget 或 lint 規則。G230 引入行數以最小同段註解／空白收斂。
+- 正常推送同一 fix/G8L-230-guarded-alter 分支；head 異動後完整 CI 重跑，再執行全新 context exact-head 獨立審查。未 CLEAN＋green 不合併。
+- 更正前筆標記：desktop 365f932f 的 ancestry 及既有承載分支屬 G8L-90 工作線；G8L-28 為錯誤標記，未依該標記建立分支或外部任務。第二筆仍依使用者指定 commit 處理。
+- 不接觸 g230-alter、不推 main、不改保護、不部署、不碰正式 DB、不中止其他程序；外部留言限指定 PR。
+
 ## 2026-10-15T05:40:44+08:00 | G8L-211 | g98-f1-fix2-run MERGE START Web PR #98
 
 - model=gpt-6.1-sol effort=ultra，依本 run launcher 核對；服務端實際模型未另量測。使用者 08:49 授權，以本機 CI 代替。
