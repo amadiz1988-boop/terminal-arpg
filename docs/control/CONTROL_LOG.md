@@ -1,3 +1,12 @@
+## 2026-10-14 15:35 台灣時間 | G8L-184 | Web fix/G8L-184-tooling 推送 START
+
+Refs G8L-184
+- 依專案管家 15:25 裁定。推送前重算：open PR 9/10 組（Web #69 #68 #67 #64 #62；Native #10 #9 #8 #6 #5；G8L-105 算一組）。推 184-tooling 開 PR 後為 10/10，未超過上限。
+- branch=fix/G8L-184-tooling，head=906403e37b71c4f64d54499ce269987db95e67f1，base=main，repo=terminal-arpg。一般 push，不 force、不推 main。fix/G8L-184-tooling-redo 不動。
+- LOCAL_CI_PASS：TOOLING_ONLY；工具測試 50/50、Vitest 133/133、KRM 555 PASS／0 FAIL／1 SKIP；lint／types／canonical offline 失敗與基準相同。證據：g189-184-tools-run\ci-comparison.json、ci-repo\krm.log。
+- 上一筆 205 已開 Native PR #10（https://github.com/amadiz1988-boop/ghost-island-rathena/pull/10）。
+- 184-package-json 與 189 無名額，不推。
+
 ## 2026-10-14 15:33 台灣時間 | G8L-205 | Native feat/no-identification 推送 START
 
 Refs G8L-205
