@@ -1,3 +1,12 @@
+## 2026-10-15T02:43:13+08:00 | G8L-227 | START PR #91 獨立 CLEAN 複審
+- model=gpt-6.1-sol effort=ultra（使用者指定；服務端實際模型未量測）
+- run=pr91-rereview-run；專用 clone 位於本 run/control-repo，後續使用本 run 內隔離 PR 與 main checkout。
+- exact head 要求：1b192938c35cbf09f0f39082d85895c627b76335；本筆 START 推送完成後才以指定 gh.cmd 核對 live head。
+- 獨立讀 code 與執行 F1 補給立即中斷、F2 每角色與服務共用重試上限、F3 返回來源畫面、F4 AGENTS <=400 行及新增缺陷檢查；不採信前輪 RESULT。
+- 本機 CI：npm ci、npm test、lint、typecheck、structure；對照 origin/main，既有失敗另列，新失敗即 NOT CLEAN。
+- CLEAN 才重新讀 DECISIONS 與 CONTROL_LOG、確認無其他合併進行、再核 exact head、登記 MERGE START 並依本次授權以本機 CI admin merge；任何管制衝突即 BLOCKED。
+- 不修改產品 code、不 force、不推 main、不刪或改寫分支、不改保護、不部署、不重啟、不讀 DB 憑證、不碰正式資料或指定禁止 worktree。
+- 下一步：推送本 START，核 head，獨立複審與 CI；詳細結果交付本 run/RESULT.md。
 ## 2026-10-15T02:42:23+08:00 | G8L-228 | BLOCKED 錯誤畫面限制在遊戲框內：main 無覆蓋整個視窗的錯誤畫面
 - model=claude-opus-5-5 effort=medium（依 run1.cmd 命令列 --effort medium）。
 - 盤點（ops/ro-stack/dashboard 全部 CSS／JS／HTML，含 dashboard.mjs）：唯一帶重試的錯誤畫面為服務入口失敗面 .service-entry-transition（ERROR／CLOSED），position:absolute inset:0 於 #merchant 等面板內，已在 #game.desktop（min(980px,100%)）框內；harness 量測 1280x800 與 390x844 insideFrame=true。
