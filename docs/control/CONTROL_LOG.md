@@ -1,32 +1,3 @@
-## 2026-10-14T15:56:30+08:00 | G8L-171 | Web #68 b9c4db46 差異複審開始
-
-- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；唯讀工具（Read/Grep/Glob、git diff/log/show），正式環境目錄 Read-deny，不讀取正式環境目錄。
-- 範圍：Web #68 由 fe139b3e 到 b9c4db46（commit b9c4db46），新 worktree pr68-b9c4。上次 RESULT 7cc38ff2 留下 2 個 MEDIUM、3 個舊 LOW、3 個新 LOW。
-- 重點：FILE_REPLACEMENT 中途失敗的自動回復與重跑冪等、無 deploy-receipt 時的回復入口；.executor-lock-allocation 回收需 pid 已不在且逾時；directory_fsync 欄位；人工續接程序；其餘 LOW 與新問題；重新判定 fence 43。
-- 同一 head 本機 CI v5 已由 Codex 跑過（CONTROL_LOG e0880f4b），本次不重跑。不改程式碼、不 merge、不 force push。
-
-<<<<<<< HEAD
-## 2026-10-14T15:54:46+08:00 | G8L-205 | Native #11 遠端 Actions 核讀 RESULT
-
-Refs G8L-205
-
-固定 head=7bd5cab90f70d30176278398c5a4f39a47893422；GitHub connector 讀得 9 個 pull_request workflows 均 completed/failure。MSVS run=38530785216，RE job=115741896765 failure、PRE job=115741896562 cancelled；CMake run=38530785180，job=115741896545 failure。兩個 run 的 steps=null、logs_url=null；MSVS RE log 請求回 404 BlobNotFound。失敗原因【資料不足，無法確認】，未歸因產品或 Actions 額度。
-
-遠端 CI 未通過；不重跑付費 workflow、不更改設定。依本次指派的本機驗收，LOCAL_CI_PASS 仍成立：五項失敗與 main 同名、同 exit code、正規化 log 相同，head／main 乾淨 Release x64 Rebuild 均 PASS。Native 同 head sol CLEAN；#11 open、mergeable=true、merged=false，原 #10 closed、merged=false。合併前遠端 CI 狀態由中控處理。
-
-原 CI 與審查 RESULT CONTROL_LOG=322272022280b39f65beca17a37ce300cbca0438；Native PR 留言6163599655／Linear f1a3b294-b2de-4e4d-a9bc-adbb752c6886，以及 Web #70 留言6163600037／Linear 91caa89b-3cb6-42e1-bbf4-0305f187fd1d 均已同文核讀。Web #70 NOT CLEAN，2 MEDIUM，明文唯讀而未修改產品。
-
-建置成品、PDB、收據、source identity 與完整原始 log 保留；本 run 自有 Git ignored Release 中間檔已依精確清單清理並驗證成品 hash 不變。其他 run、Production、lease、pycache 未操作。最後盤點 11 個 open PR／10 卡組，替代 #11 沿用 G8L-205。
-
-下一步：完成本筆 CONTROL_LOG 普通 push／Linear 同文與 Native PR 補充留言，保存 UTF-8 RESULT.md 後交付。沒有 merge、push main、force push、部署或正式 DB 寫入。
-
-## 2026-10-14T15:51:00+08:00 | G8L-210 | 紅媽媽美術暫停（使用者指示）
-
-- 執行者：Claude Cli 管家；專案管家預先核准本條記錄。
-- 決策：使用者於 2026-10-14 15:51（台灣時間）暫停 G8L-210 全部紅媽媽美術，包括動畫，因出現競品、全力衝專案進度。
-- 定稿圖保留：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；已記錄於 CONTROL_LOG 5d9c1dd1。圖像未提交進 Git，不寫入 `art/G8L-210-eris`。
-- 卡狀態：改回 Backlog。本輪不產圖、不做動畫、不推送 art 分支。
-=======
 ## 2026-10-14T15:52:56+08:00 | G8L-197 | Web PR #69 sol 唯讀差異複審 RESULT
 
 Refs G8L-197
@@ -79,7 +50,33 @@ READY / DONE = NO
 REVIEW_COMPLETED = YES
 下一步：Web 作者最小修正 H1 與 M1 並重播；Native 中斷補給與 M2 依 fence43 後續線處理。本次唯讀複審完成即交件。
 
->>>>>>> 7235cfd7 (G8L-197: Web PR #69 sol 差異複審 NOT CLEAN)
+## 2026-10-14T15:56:30+08:00 | G8L-171 | Web #68 b9c4db46 差異複審開始
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；唯讀工具（Read/Grep/Glob、git diff/log/show），正式環境目錄 Read-deny，不讀取正式環境目錄。
+- 範圍：Web #68 由 fe139b3e 到 b9c4db46（commit b9c4db46），新 worktree pr68-b9c4。上次 RESULT 7cc38ff2 留下 2 個 MEDIUM、3 個舊 LOW、3 個新 LOW。
+- 重點：FILE_REPLACEMENT 中途失敗的自動回復與重跑冪等、無 deploy-receipt 時的回復入口；.executor-lock-allocation 回收需 pid 已不在且逾時；directory_fsync 欄位；人工續接程序；其餘 LOW 與新問題；重新判定 fence 43。
+- 同一 head 本機 CI v5 已由 Codex 跑過（CONTROL_LOG e0880f4b），本次不重跑。不改程式碼、不 merge、不 force push。
+
+## 2026-10-14T15:54:46+08:00 | G8L-205 | Native #11 遠端 Actions 核讀 RESULT
+
+Refs G8L-205
+
+固定 head=7bd5cab90f70d30176278398c5a4f39a47893422；GitHub connector 讀得 9 個 pull_request workflows 均 completed/failure。MSVS run=38530785216，RE job=115741896765 failure、PRE job=115741896562 cancelled；CMake run=38530785180，job=115741896545 failure。兩個 run 的 steps=null、logs_url=null；MSVS RE log 請求回 404 BlobNotFound。失敗原因【資料不足，無法確認】，未歸因產品或 Actions 額度。
+
+遠端 CI 未通過；不重跑付費 workflow、不更改設定。依本次指派的本機驗收，LOCAL_CI_PASS 仍成立：五項失敗與 main 同名、同 exit code、正規化 log 相同，head／main 乾淨 Release x64 Rebuild 均 PASS。Native 同 head sol CLEAN；#11 open、mergeable=true、merged=false，原 #10 closed、merged=false。合併前遠端 CI 狀態由中控處理。
+
+原 CI 與審查 RESULT CONTROL_LOG=322272022280b39f65beca17a37ce300cbca0438；Native PR 留言6163599655／Linear f1a3b294-b2de-4e4d-a9bc-adbb752c6886，以及 Web #70 留言6163600037／Linear 91caa89b-3cb6-42e1-bbf4-0305f187fd1d 均已同文核讀。Web #70 NOT CLEAN，2 MEDIUM，明文唯讀而未修改產品。
+
+建置成品、PDB、收據、source identity 與完整原始 log 保留；本 run 自有 Git ignored Release 中間檔已依精確清單清理並驗證成品 hash 不變。其他 run、Production、lease、pycache 未操作。最後盤點 11 個 open PR／10 卡組，替代 #11 沿用 G8L-205。
+
+下一步：完成本筆 CONTROL_LOG 普通 push／Linear 同文與 Native PR 補充留言，保存 UTF-8 RESULT.md 後交付。沒有 merge、push main、force push、部署或正式 DB 寫入。
+
+## 2026-10-14T15:51:00+08:00 | G8L-210 | 紅媽媽美術暫停（使用者指示）
+
+- 執行者：Claude Cli 管家；專案管家預先核准本條記錄。
+- 決策：使用者於 2026-10-14 15:51（台灣時間）暫停 G8L-210 全部紅媽媽美術，包括動畫，因出現競品、全力衝專案進度。
+- 定稿圖保留：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；已記錄於 CONTROL_LOG 5d9c1dd1。圖像未提交進 Git，不寫入 `art/G8L-210-eris`。
+- 卡狀態：改回 Backlog。本輪不產圖、不做動畫、不推送 art 分支。
 ## 2026-10-14T15:51:11+08:00 | G8L-184 | Web PR #70 sol 唯讀審查 RESULT
 
 Refs G8L-184
