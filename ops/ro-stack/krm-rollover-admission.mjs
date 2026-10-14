@@ -495,7 +495,9 @@ function verifyDirectControl(root,releaseData,j,fence,closureOptions) {
           sameHash(current.receipt_sha256,journal.terminal_receipt?.sha256),'KRM_DIRECT_CONTROL_CHANGED');
         productTransaction=receipt.schema_version==='krm-hunt-native-abort-closure-v1'?
           verifyReference(root,receipt.proof.release).predecessor.transaction:
-          verifyReference(root,receipt.proof.admission).baseline.transaction;
+          verifyReference(root,receipt.schema_version==='g8l169-gacha-predispatch-closure-v1'?
+            {path:'.local/ro-stack/krm-transactions/'+current.transaction_id+'/admission.json',sha256:receipt.proof.admission_sha256}:
+            receipt.proof.admission).baseline.transaction;
         check(productTransaction && !visited.has(productTransaction.transaction_id) &&
           Number.isSafeInteger(productTransaction.fence) && productTransaction.fence<previousFence &&
           productTransaction.fence>=p.fence,'KRM_DIRECT_CONTROL_CHAIN_INVALID');
@@ -504,6 +506,23 @@ function verifyDirectControl(root,releaseData,j,fence,closureOptions) {
     check(productTransaction.status==='FINALIZED' && productTransaction.transaction_id===p.deploy_id &&
       productTransaction.fence===p.fence && productTransaction.revision===j.revision &&
       sameHash(productTransaction.receipt_sha256,p.receipt_sha256),'KRM_DIRECT_PREDECESSOR_IDENTITY');
+}
+
+// Authenticate a closed control successor without advancing the finalized product.
+// Both producer and publisher use the same composite state and closure proof.
+export function readClosedControlPredecessor(root,{product,journal,release,state,closureOptions={}}) {
+  const final_receipt={path:'.local/ro-stack/krm-transactions/'+product.deploy_id+'/final-receipt.json',sha256:product.receipt_sha256},
+    chain={last:{transaction_id:product.deploy_id,fence:product.fence,web_sha:release.web_sha,final_receipt}},
+    fence=assertCompositeState(root,state,{chain,baseRelease:release,closureOptions});
+  check(fence.failed_closure && fence.current_fence===product.fence+1,'KRM_DIRECT_CONTROL_FENCE_GAP');
+  const failed=fence.failed_closure,control=read(at(root,'.local/ro-stack/krm-transactions/'+failed.transaction_id+'/journal.json')),
+    transaction={transaction_id:failed.transaction_id,fence:fence.current_fence,revision:control.revision,
+      status:control.status,receipt_sha256:failed.terminal_receipt.sha256},latest=state.latest_deployment_transaction_state;
+  check(latest?.transaction_id===transaction.transaction_id && latest.status===transaction.status &&
+    latest.fence===transaction.fence && latest.revision===transaction.revision &&
+    sameHash(latest.receipt_sha256,transaction.receipt_sha256),'KRM_DIRECT_CONTROL_STATE_CHANGED');
+  verifyDirectControl(root,{predecessor:{product,transaction}},journal,fence,closureOptions);
+  return transaction;
 }
 
 // A finalized WEB_ONLY product owns a manifest and admission, not a Native
