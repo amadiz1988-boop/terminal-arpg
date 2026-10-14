@@ -1,3 +1,10 @@
+## 2026-10-15T00:44:31+08:00 | G8L-228 | START 玩家視角實測手冊（docs/G8L-228-player-test-manual）
+- 新增 docs/testing/player-test-manual.md，AGENTS.md 加連結；不含帳密
+- 新建 QA 帳號 2000171／角色 QATester74（150112），經 /api/account 與 /api/characters（正式 API，未改 DB）；帳密只存 .ro-secrets\test-player.env（RO_QA_*）
+- 只 push 分支；PR 依 10 個上限判斷
+
+Refs G8L-228
+
 ## 2026-10-15 00:39:15 +08:00 | 開始
 - Linear 任務：G8L-178（交接補充，維持原 Done 狀態）
 - 做了什麼：整理既有測試工具能力、腳本位置、說明書、使用條件、副作用與證據限制，新增 GROK_TEST_TOOL_INDEX.md 並在 GROK_MEMORY_INDEX.md 加入口。model=gpt-6.1-sol effort=xhigh，依 2026-10-14T16:36:35.533Z session turn_context 核對。
