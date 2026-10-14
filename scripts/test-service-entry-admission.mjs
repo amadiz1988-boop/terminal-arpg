@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
+import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
 import { serviceEntryPayload, parseServiceEntryReceipt } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
@@ -101,7 +102,7 @@ function database() {
 function dashboard(db = database(), limits = {}) {
   const errors = [];
   const ctx = {
-    Error, Number, Buffer, URL, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
+    Error, Number, Buffer, URL, httpErrorStatus, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
     AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
