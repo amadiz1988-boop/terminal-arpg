@@ -1,3 +1,23 @@
+## 2026-10-14T20:31:56+08:00 | G8L-193 | Native PR #9 658674e6 差異複審 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_FAIL。HIGH 0／MEDIUM 0／LOW 1。model=gpt-6.1-sol effort=ultra service_tier=default，設定來源本 run launch.ps1。
+範圍：c3e81940..658674e6，LOW-2 1c288727／LOW-1 658674e6；6 檔，43 行新增／9 行刪除。head=658674e6a6463874bff0efb1e3fb7cb91d7e08d9；main=def4c7dfeeff6e6447d232df9150274dd55de54e。START=b810d8c2ee2572fdf7f8cc2d06c3c9b245c76205，已推送核讀。
+發布前核讀：PR 已前進到 cbf84ae1a737e2647140809ff7ecbf6215af00a3，最新 head=NOT_REVIEWED。本結果僅適用使用者指定的 658674e6，沒有自行擴大審查。
+
+LOW-1 殘留：倉庫容量及每個堆疊相同，重啟 SQL 讀回的格位順序改變會使舊鎖錯誤失效。persistent_agent_afk_storage.inc:5／:10 依格位串接 facts，:18 完整字串比較，新增 :25 的停止判斷依賴它；afk_restore.inc:17、persistent_agent.cpp:6562 因而漏擋。storage.cpp:294 補第一個空格；char.cpp:880 按物品匹配舊列，:918 保留舊 id 更新，:942 新增列，:1061 按 id 讀回，:1095 按該順序填入陣列，構成合法重啟路徑；repo 預設 client_sort_storage=no，沒有讀正式機設定。
+獨立編譯真實 facts／lock／restore／finish 與 inventory_count：滿倉仍 3/3、各堆疊仍 1，facts 從 910/1;909/1;911/1; 變成 909/1;911/1;910/1;；SC_WEIGHT90=true、needStorage=false、SELLING_AND_BUYING。實際 pendingReturn=1、mode=AUTO_FARM、zeny=1000，鎖保持及 IDLE 兩個斷言失敗；邊界 40 PASS／2 FAIL。證明排入返場，真實扣款 LIVE=NOT_RUN。此順序表示問題在 c3e81940 已存在，LOW-1 修正仍未涵蓋指定重啟邊界；並非宣稱兩次提交新增排序。RETURN_TO_USER：交 Native #9 owner 最小修正 facts 的順序依賴，保留重複堆疊並處理已保存的 facts，補超重／格滿重啟無返場回歸；本輪唯讀不修產品。
+
+完整本機 CI：head 95 項，72 PASS／23 FAIL；main 92 項，69 PASS／23 FAIL。失敗程式名稱及 exit 相同，但 Test-PaRestartRestore.ps1:78 invalid_intent_quarantines_with_reason、:90 cancelled_supply_stop_survives_restart 在 head 失敗、main 通過；該程式 head 36 PASS／5 FAIL，main 38 PASS／3 FAIL，共 41 項，依「head 沒有比 main 多出失敗」規則判 LOCAL_CI_FAIL。c3e81940 的直接來源快照也重現同樣 36／5，確認兩次提交未新增它們。source-contract 失敗不單獨證明玩家行為違反契約；交 Native owner 核對既有契約與實作，本輪 NO_FIX，保留 CI 紅燈。沒有用程式 exit 數量遮掉多出的失敗斷言。
+Claude 留言 6166176478：AFK 80/80、倉庫 25/25、PA contract 143 cases／772 PASS／0 FAIL 全部獨立重現。正常 facts 的超重／背包滿、四種重啟 stage、1,000 次物品／重量／Zeny 變動留場、錯誤碼／容量優先序與 CAS 失敗案例通過。LOW-2 STORAGE_ITEM_REJECTED 的 IDLE／BLOCKED／原因／中文提示及重啟成立，NO_FIX。固定候選 80 項斷言反測：1c288727 77 PASS／3 FAIL；c3e81940 74 PASS／6 FAIL。
+Native 建置：head／main PRE、RE Debug x64（BUILDBOT／PRERE、warnaserror）及 Release x64 RE 全部 exit 0；正式復核 CL=/utf-8。初次 PRE 19:05:22..19:11:37 期間另一工作 MSBuild 於 19:08:20 建立，時間重疊，初次 exit 1、C4819 141 筆保留 ci/initial-attempt，排除於符合限制的 CI 計數。等待空檔後 PRE 增量檢查 1.5 秒沿用該產物，因此另做完整 PRE Rebuild，222.765 秒、exit 0，補齊來源編譯證據。各本輪 invocation 依序，開始前無其他 MSBuild／cl／編譯器；其他工作編譯期間本輪等待。只停止本輪無子程序的等待控制器，未終止其他程序。
+既有排除維持：Test-NativeLoader 需專屬 materialized candidate/provenance、generated registry test 需 Web sandbox registry；未自行補工具。Linux／macOS、SQL／NPC 啟動與雲端 Actions 未執行，本判定為 Windows 本機離線 CI。
+
+證據：pr9-delta-run/REVIEW.md、CI_COMPARISON.json、CI_DIAGNOSTICS.json、ci/head／main 原始 log 與 manifest／results／summary、ci/build-queue.jsonl、boundary 42 項原始 C++／hash／結果、scope-start 來源 hash／41 項結果、GITHUB_SNAPSHOT.json。Release head 產物在額外 PRE 前留存，4 個 hash 均與原 summary 相同。
+兩端 tracked 檔零修改、HEAD 保持指定 SHA；未 commit／push PR 分支，未 merge／deploy，未推 main／force push／改 branch protection，未碰 eris-run，未讀正式機或秘密目錄，未用付費工具，未終止非自己程序。gh CLI 未找到，GitHub 使用已連接工具，未用本機憑證打 API。bc9a3a33 與 _tmp_clog.md 未修改。Source／離線替身／建置分列；Browser／TEST_PLAYER／玩家掛機／重啟／真實扣款／部署／正式環境=NOT_RUN，【資料不足，無法確認】實際玩家 LIVE。
+本 RESULT 推送核讀成功後，才發布 PR #9 與 Linear G8L-193 留言，再寫 DONE.md 記錄 START／RESULT SHA、兩個留言 id 與判定。複審已完成，產品修正與最新 head 復審交 owner／中控。
+
+Refs G8L-193
+
 ## 2026-10-14T20:39:14+08:00 | G8L-216 | RESULT 150111 啟動角色自主完成，掛機 smoke 被擋（無掛機目標）
 
 - 執行者：Grok Bot executor（Codex Cli 管家派工），使用者 20:34 直接授權。START＝CONTROL_LOG 30cc0725，備份 deploy-candidates/g8l216-150111-backup/persistent_agent_150111-20261014-194241.sql（persistent_agent_state 與 rollout_allowlist 原本皆無 150111 列）。
@@ -840,7 +860,7 @@ Refs G8L-216
 
 執行者：Codex；model=gpt-6.1-sol effort=ultra service_tier=default，啟動設定來源為本 run 的 launch.ps1。
 範圍：amadiz1988-boop/ghost-island-rathena PR #9，分支 fix/G8L-193-afk-loop，差異 c3e81940..658674e6。審查 head=658674e6a6463874bff0efb1e3fb7cb91d7e08d9；main 對照=def4c7dfeeff6e6447d232df9150274dd55de54e。
-驗收：獨立核對 LOW-2 1c288727 倉庫拒收停機、LOW-1 658674e6 倉庫鎖定與超重／背包滿的野外、付費返場前與重啟讀回行為，檢查錯誤碼及循環；完整本機 Native CI 與 main 對照，逐项列出成功／失敗數，核對作者 AFK 80/80、倉庫 25/25、PA contract 143 cases 宣稱。
+驗收：獨立核對 LOW-2 1c288727 倉庫拒收停機、LOW-1 658674e6 倉庫鎖定與超重／背包滿的野外、付費返場前與重啟讀回行為，檢查錯誤碼及循環；完整本機 Native CI 與 main 對照，逐項列出成功／失敗數，核對作者 AFK 80/80、倉庫 25/25、PA contract 143 cases 宣稱。
 本機 Native 建置依序執行，每次開始前確認沒有其他 Native 建置；目前已觀察到 MSBuild 節點程序，尚未開始本 run 建置。唯讀審查：產品原始碼不修改、不提交或推送 PR 分支、不合併、不部署、不存取正式機、不碰 eris-run、不讀秘密目錄、不終止其他 run、不使用付費工具。GitHub 使用 gh CLI 現有登入。
 產出：本 run REVIEW.md、CI 證據與 DONE.md。CONTROL_LOG RESULT 推送並核讀後，才發布 PR 與 Linear 留言。所有發現逐項給處置，產品修正交回 owner。
 
