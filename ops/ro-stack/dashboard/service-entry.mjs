@@ -1,5 +1,7 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
+import {serviceEntryMessage} from './service-entry-messages.mjs';
+import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
@@ -34,11 +36,16 @@ function isolateFarm() {
 }
 function restoreFarm() {if(farm){marker.replaceWith(farm); farm=null; marker=null;}}
 const session = typeof document === 'undefined' ? null : new ServiceEntrySession({update:paint});
+teleportLock?.addEntries(...Object.keys(titles).map(kind => `[data-tab="${kind.toLowerCase()}"]`));
+let serviceLock=null;
 function lockEntries(locked) {
   for (const kind of Object.keys(titles)) {
     // A service may be reachable from its G95 nav tab and from the World Tree portal.
     for(const button of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){button.disabled=locked;button.setAttribute('aria-busy',String(locked));}
   }
+  // The service transition/film is a teleport animation: lock every World Tree entry (G8L-197 6b).
+  // run() claims the token before session.enter's first await; release() keeps other holders' lock.
+  if(locked)serviceLock??=teleportLock.claim('service-entry');else{teleportLock.release(serviceLock);serviceLock=null;}
 }
 function paint(state, detail) {
   const view = active; if (!view) return;
@@ -61,8 +68,7 @@ function paint(state, detail) {
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
-    if(detail==='SERVICE_ANIMATION_INCOMPLETE')view.status.textContent='傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。';
-    if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
+    view.status.textContent = serviceEntryMessage(detail);
   }
   if (state === 'CLOSED') {
     view.previewMount=null;
@@ -108,8 +114,9 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=(restoring=false)=>{
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
+    if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,controllerHint:window.getServiceEntryController?.()});};
+      {restore:restoring,controllerHint:window.getServiceEntryController?.(),owns:()=>teleportLock.owns(serviceLock)});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(Boolean(identityFailure)));

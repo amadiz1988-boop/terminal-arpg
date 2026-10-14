@@ -290,17 +290,17 @@ describe('offline quarantine Native boundary', () => {
 describe('rescue files and missing player instance', () => {
   it('rejects an admin map revision race before clearing or writing pending travel',async()=>{
     const source=await readFile(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');
-    const start=source.indexOf('async function queueManualRainbowIntent(');
+    const start=source.indexOf('async function queueManualRainbowIntentOnce(');
     const end=source.indexOf('\nasync function queuePlayerWorldMapTeleport',start);
     let writes=0, cancellations=0;
-    const select=runInNewContext(source.slice(start,end)+'\nqueueManualRainbowIntent',{
+    const select=runInNewContext(source.slice(start,end)+'\nqueueManualRainbowIntentOnce',{
       playerWorldMapProjection:{farmRows:new Map([['prt_fild08',{kind:'farm',farmSelectionAvailable:true}]] )},
       farmOperations:{cancel:async(_id:number,work:()=>Promise<unknown>)=>{cancellations++;return work();}},randomUUID,
       readAgentStateRow:async()=>({revision:107}),
       HttpError:class extends Error {constructor(public statusCode:number,message:string){super(message);}},
       pendingRelocations:{delete:()=>{writes++;}},writeJsonAtomic:async()=>{writes++;},
     });
-    await expect(select({accountId:2000170,characterId:150035},'prt_fild08','farm',{expectedRevision:106})).rejects.toThrow('stale_revision');
+    await expect(select({accountId:2000170,characterId:150035},'prt_fild08','farm',null,106)).rejects.toThrow('stale_revision');
     expect(writes).toBe(0);
     expect(cancellations).toBe(0);
   });

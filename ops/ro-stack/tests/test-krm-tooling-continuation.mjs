@@ -14,7 +14,7 @@ import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs'
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM} from '../krm-release-identity.mjs';
-import {realContinuationDiff,HP60_RELEASE_PIN,CONTINUATION_SELF_CHECK_PIN} from '../krm-rehearsal.mjs';
+import {realContinuationDiff,HP60_RELEASE_PIN} from '../krm-rehearsal.mjs';
 
 const h=x=>x.repeat(64),s=x=>x.repeat(40);
 const MAP='.local/ro-stack/rathena/map-server.exe';
@@ -208,10 +208,21 @@ test('the real-repo continuation diff classifies pin..HEAD and skips an absent p
   const x=realContinuationDiff(d,r.root,r.pinned);
   assert.equal(x.status,'NOT_TOOLING');assert.deepEqual(x.rejected,[{path:'app/game-shell.tsx',reason:'NOT_TOOLING'}]);
 });
-test('this checkout: self-check pin..HEAD is a tooling-only continuation',t=>{
-  const x=realContinuationDiff(release());
-  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+CONTINUATION_SELF_CHECK_PIN.slice(0,8)+')');return;}
-  assert.equal(x.status,'TOOLING_ONLY',JSON.stringify(x.rejected));assert.ok(x.paths>0);
+test('real Git self-check accepts tooling and rejects Dashboard product imports',t=>{
+  const r=repo(t),d=release(r.pinned);
+  r.put('ops/ro-stack/krm-release-executor.mjs','tooling change\n');r.commit('tooling');
+  const x=realContinuationDiff(d,r.root,r.pinned);
+  assert.equal(x.status,'TOOLING_ONLY');assert.equal(x.paths,1);assert.deepEqual(x.rejected,[]);
+  const product=['ops/ro-stack/dashboard.mjs','ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs'];
+  r.put(product[0],"import './persistent-agent/teleport-request-dedupe.mjs';\n");
+  r.put(product[1],'export const requestId=1;\n');const head=r.commit('product');
+  const rejected=realContinuationDiff(d,r.root,r.pinned);
+  assert.equal(rejected.status,'NOT_TOOLING');assert.equal(rejected.paths,3);
+  assert.deepEqual(rejected.rejected,product.map(p=>({path:p,reason:'NOT_TOOLING'})));
+  const facts={head,remote_tooling_sha:head,clean:true,repository:REPOSITORY,fingerprint:h('6'),
+    tooling_continuation:toolingContinuationFacts(r.root,r.pinned,head)};
+  assert.deepEqual(code(()=>validateToolingContinuation(d,authority(d),facts,REPOSITORY)),
+    ['V2_EXECUTOR_EXACT_SHA_MISMATCH','RELEASE_CONTENT_CHANGED']);
 });
 test('operator plans are tooling; .gitignore and look-alike paths are not',()=>{
   const d=release();
