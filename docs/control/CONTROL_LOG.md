@@ -1,3 +1,13 @@
+## 2026-10-15T02:36:01+08:00 | G8L-228 | RESULT 玩家能力值修正 push cc6a92eb（不開 PR）
+- 分支 fix/G8L-228-player-stats，commit cc6a92eb13bdab27ddb4bd63655787f6ce77b557，一般 push；未開 PR、未部署
+- stale_revision：新模組 ops/ro-stack/dashboard/stat-allocation.js 追蹤指令，stale 時換 commandId 重送（最多 8 次），其他拒絕顯示中文訊息
+- 上限：rAthena player.conf:114/115 為 99（一般／轉生），三轉 130、寶寶 80；前端依職業套用，最終由 Native 裁定
+- ATK~ASPD：live_character/live_status 與 Native 匯出（persistent_agent_state.cpp:304-330）皆無戰鬥欄位，維持缺值顯示「—」；需 Native 匯出＋migration 另開任務
+- 測試：test-g228-stat-panel 及 3 個相關舊測試 PASS；node --check、diff --check PASS；structure budget FAIL（僅 dashboard.mjs，main 既有，本次未改該檔）
+- #80 F1 改由另一 worker 處理，本輪未動
+
+Refs G8L-228
+
 ## 2026-10-15T02:35:42+08:00 | G8L-102 | COMPLETE LINT BASELINE READY_FOR_PR
 - model=gpt-6.1-sol effort=ultra，來源為本次 session turn_context。
 - 工作：三個測試檔的檔頭 lint 停用註解全數移除；以 DOM／事件、瀏覽器 API 與 manifest 型別修正 23 項錯誤，保留 b65ad229 已修正的 4 項 nullable 字串錯誤。地圖二進位解析拆成 41 行模組，NUL 結尾地圖名稱改用字串切分。
