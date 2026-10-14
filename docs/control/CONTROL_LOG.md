@@ -1,3 +1,12 @@
+## 2026-10-14T19:11:46+08:00 | G8L-145 | PR #75 唯讀複審 START
+
+時間：2026-10-14T19:11:46+08:00（台灣時間 UTC+8）。執行紀錄：model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。
+範圍：amadiz1988-boop/terminal-arpg PR #75；base=e4fa1ed3，head=e82157e9a366031aedd3f0d36f4eaf4ed46e92d1。WORKSPACE_ROOT=C:/Users/Administrator/.codex/worktrees/pr75-review-run/repo；BRANCH=detached HEAD；ROUTING_MATCH=YES（依本次直接派工）。
+驗收：核對 main 已有 180／192／512 PNG 與 manifest、loopback fixture HTTP 200／MIME／內容、Service Worker／快取相關引用、never-deploy 白色 logo 排除、G8L-161 素材核准、test:app-icon base 反測；head 與 main 依序執行 vitest、KRM、structure、offline、glass、app-icon，限制 worker 並比對失敗名稱。
+界線：唯讀產品；不改產品、不提交或推送 PR 分支、不合併、不部署、不建置或執行 Native、不讀正式機目錄；僅本 run 啟動的 fixture 程序可清理。Cloudflare RUM CSP 依使用者 14:11 裁示排除驗收，不列發現。
+預定產出：REVIEW.md（CLEAN／NOT CLEAN、HIGH／MEDIUM／LOW、檔案行號與處置）及 DONE.md（START／RESULT SHA、PR／Linear 留言 id、LOCAL_CI）。
+狀態：開始前產品工作樹乾淨；測試尚未執行；本筆日誌提交與推送尚未執行。下一步：START 推送成功後同步 Linear，再進行唯讀檢查。RESULT 推送後才發 PR 與 Linear RESULT；無待決策事項。
+
 ## 2026-10-14 19:07:46 +08:00 | G8L-105 / G8L-116 | 獨立 sol 差異複審 START
 
 STATUS=START；model=gpt-6.1-sol effort=ultra。設定來源：zeny-review-run/launch.ps1 的 codex exec 啟動參數；未獨立核驗執行中模型識別。工作目錄 C:/Users/Administrator/.codex/worktrees/zeny-review-run，Web/Native 使用本 run 獨立 clone 與 detached worktree；日誌分支 control-log，只提交 docs/control/CONTROL_LOG.md。
