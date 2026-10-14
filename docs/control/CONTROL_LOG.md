@@ -14647,3 +14647,7 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - 排序：G8L-222 之後、G8L-193 之前，Urgent，blocks G8L-193。
 ## 2026-10-14 21:19 | G8L-223 | 範圍調整
 補給路線 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED 已拆到 G8L-225，本 run 只查 150039 MAP_EXIT_PORTAL 迴圈（g223-portal-loop-run\DECISIONS_2118.md）。
+## 2026-10-14 21:25 | G8L-216 | PR #76 sol 差異複審 START
+專案管家 21:19 主線。model=gpt-6.1-sol effort=ultra，service_tier=default。worktree pr76-delta-run。
+- 審查 head cf496711（含 e1ee7054 與合併 main 89b80553，另有 Opus 35393946、cf496711）；差異基準 fa7235f0。
+- 只審查與跑測試，結論發 PR、CONTROL_LOG、Linear G8L-216；不合併。作者 Claude Opus，sol 獨立審查。
