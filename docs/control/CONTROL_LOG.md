@@ -14732,3 +14732,6 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - native-split-2014-207-run（launcher 34600 / codex 30976）：補寫 DECISIONS_2131_STOP.md。
 - g225-supply-route-run（43152）：確認已有 DECISIONS_2122_STOP.md、DECISIONS_2128_STOP.md。
 - 未動：rescue-api 43112、pr76-delta 44864、G8L-222 run（25968）。
+## 21:32 | G8L-125 | START 77 件不可交易道具清單（只讀）
+- 依專案管家 21:30 指派。codex PID 18712（launcher 36392），model=gpt-6.1-sol effort=ultra，hidden、BelowNormal。
+- worktree items77-run（detached origin/main 6678ce85），產出 G8L-125_untradeable_77.md；只讀，不 commit/push/PR。
