@@ -1,3 +1,11 @@
+## 2026-10-14T17:00:45.247+08:00 | G8L-171 | PR68 MERGE DONE AND FENCE43 PREREQUISITES START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。PR68 exact CLEAN head=082363339c61738ae0a202646eb1a7d010429e3c已由核准GitHub連接器expected_head_sha合併，merge SHA=e4fa1ed35286f02c1dd7a41d59d2588e73702af1；PR merged狀態及SHA核讀PASS。MERGE START=68f4f8006d0efbdf28306587d1ef7ad6fb80199b／Linear=ccb76d4a-9151-4854-8eb2-6954bc7408c2先同文核讀PASS，授權留言6164732317「使用者 08:49 授權，以本機 CI 代替」。LOCAL_CI_PASS及Opus CLEAN同head，review6164688906／CONTROL_LOG65466a96。
+main由PR合併完成，沒有direct push main、force push、保護變更或本機token GitHub API。產品工作仍屬G8L-171，fix/G8L-171-prb-hardening暫留供fence43同scope前置缺口修正，task尚未完成；完成後依規則刪分支。產品source未推送0，__pycache__依任務保留；本任務分支1，全專案進行中數未確認。
+下一步PHASE2：容量guard後取得canonical exact merged SHA的immutable candidate source clone作部署輸入，保留原worktree及pycache，不建立新git worktree或新視窗，不執行任何刪除。先用新canonical SHA重新登記舊FAILED_CLOSED交易的closure-only recovery_continuation M4；再唯一唯讀sweep全部refs／tooling dependencies／admission／assets／full inventory／runtime與殘留executor/PowerShell／lease owner／TEST_PLAYER隔離，一次收集與處理缺口。
+scope card續接原PROMPT PHASE2：驗收=新transaction及fence43 LOCKED apply、tool/TEST_PLAYER desktop/mobile acceptance、finalize及分段timings；最小解=重用現有producer/publisher/runner/receipts與已審入口，問題等級正確；不新增玩法／Native交易／UI設計／第二runtime；已知前置source候選缺口與本輪LOW精確修正併入唯一sweep，必要修正仍走canonical PR+驗證。old transaction/fence42/lease保持歷史，禁止手改。
+本條CONTROL_LOG單檔UTF8 commit-F／pull--rebase／普通push／postpush markers及Linear同文待同步。兩者成功後才發布M4 Git authority；任何Production步驟失敗立即STOP並保存證據，未執行者不預報PASS。Production／Browser／TEST_PLAYER／fence43均NOT_RUN，玩家latency NOT_MEASURED。
+
 ## 2026-10-14T16:58:38.353+08:00 | G8L-171 | PR68 EXACT CLEAN MERGE START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。PR68 head=082363339c61738ae0a202646eb1a7d010429e3c，branch=fix/G8L-171-prb-hardening。Opus claude-opus-5-5 medium於16:56:44判定VERDICT_WEB68=CLEAN，PR6164688906／CONTROL_LOG65466a96；完整原文保存run/review-v6.md。舊MEDIUM及LOW修正通過，無新HIGH／MEDIUM。LOCAL_CI_PASS同head，581PASS／0FAIL／1SKIP，CONTROL_LOG3c5e8c9ae7580df023e5b87c94cf491e4742bc2d／Linearf10f469e-4396-49bc-b720-d4beaa500a4c同文核讀PASS。
