@@ -1,3 +1,13 @@
+## 2026-10-14T20:33:50.012+08:00 | G8L-145 | PR #75 Sol 差異複審 START
+
+- model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1 命令核實；獨立審查者，作者為 Claude Cli 管家。
+- 範圍：e82157e9a366031aedd3f0d36f4eaf4ed46e92d1..39ec2985f10ebab8783ae0f9f9a6657097b8e2b4；逐檔核 4cc28da3 與兩個 parent、main 6678ce85 的 favicon 差異及 binary/LFS/hash、CONTINUATION_SELF_CHECK_PIN 語意與自檢。HIGH 或 MEDIUM 任一存在即 NOT_CLEAN。
+- 分支：產品 fix/G8L-145-web-icons，審查 worktree detached HEAD 39ec2985；唯讀核 GitHub PR #75 OPEN、merged=false、exact head 39ec2985、base 6678ce85。已知產品提交由作者推送，本 run 程式碼 push 尚未執行且不在範圍；僅允許 control-log 回報分支 push。
+- 測試：vitest 與完整 KRM 待本輪執行；KRM 前輪詢外來 run 歸零，concurrency=1，絕不平行，不 kill 非本 run 程序。測試起點為指定 exact checkout，沿用既有隔離 fixture，無 Test Acceleration、無正式角色或資料操作。
+- DECISIONS：已讀最新跨 worktree 裁定與 20:13 Web main 凍結。20:20 STOP 指名舊 pr75-m1b-run，該 run 已結束；本次為新 delta 唯讀審查派工。保持不合併、不部署，fence43 之後順序 #62、#77、#75。
+- 最小交付：START/RESULT 各一筆 CONTROL_LOG，先 push 再同文 Linear G8L-145；審查 RESULT 同步後發布 PR 留言，本目錄 RESULT.md 與證據只留本機。正式環境寫入 0、部署 0、重啟 0。
+- 尚未執行：本 START 日誌 commit/push/Linear 同步；完成後於對話與 RESULT.md 保存最終 SHA/id，不預報成功。全專案進行中分支數未確認；無新分支、worktree、程式碼修正。bc9a3a33 及 _tmp_clog.md 保留。
+- 下一步：完成 START 同步後進行差異審查與指定測試，回報 findings 處置與可重現證據；待決策事項：尚無。
 ## 2026-10-14T20:33:18.279+08:00 | G8L-125 | RESULT 本地 Web 交易路由基礎
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；launch.ps1 已核對。分支 feat/G8L-125-gacha-web-transaction；產品 HEAD=171899ce464c745f4c2c042ea37218187eac6c0d；起點 1fa61ab18c596363ce73f011b3ea04330d0c34a9。
