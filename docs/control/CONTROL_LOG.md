@@ -1,3 +1,64 @@
+## 2026-10-14T16:36:04+08:00 | G8L-193 | Native #9 9e22671d 差異複審 RESULT：NOT CLEAN
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀，worktree C:\Users\Administrator\.codex\tmp\r9d（detached 9e22671d），未讀取正式環境目錄。START 39b0d44b。
+- 時間：2026-10-14 16:34:03 開始、16:36:04 完成（台灣時間）。差異 cf9fac3d → 9e22671d，對照 CONTROL_LOG 5079985d。
+- 結果：前次 HIGH 未修好（循環仍在）、MEDIUM 部分修好；6 個 LOW 已修。新增 1 MEDIUM、1 LOW。不改程式碼、不 merge、未 push 程式碼、未用本機憑證呼叫 GitHub API。
+
+VERDICT: NOT CLEAN
+
+**前次發現處置（cf9fac3d → 9e22671d）**
+
+| # | 等級 | 狀態 | 證據 |
+|---|---|---|---|
+| 1 | HIGH | **NOT FIXED（循環仍在）** | 見下方說明 |
+| 2 | MEDIUM | **PARTIAL** | 有上限也會前進。用盡後的去向產生新問題，見 NEW-M1 |
+| 3 | LOW | FIXED | `persistent_agent.cpp:6551-6558` 的 finish、`:6298-6303` 的部分購藥都包進 try，缺 pending 時回 `SUPPLY_PARENT_INTENT_INVALID` |
+| 4 | LOW | FIXED | `persistent_agent_afk_retry.inc:11-12` 的 facts 已移除 zeny、weight、max_weight。用盡後「事實變了就把 attempt 重設為 1」的路徑已刪除（`persistent_agent.cpp:10251-10252`） |
+| 5 | LOW | FIXED | `activate_farm_runtime` 不再用 budget 延長 grace。`:10294-10296` 只有 supply_due 受 budget 壓住，maintenance_due 照常評估 |
+| 6 | LOW | FIXED（控制端部分依作者陳述） | `:12213-12220` 的 root 與巢狀欄位都會拒收，契約測試涵蓋。Web 端是否回送內部欄位，本次沒有讀取外部 repo，只能依 docs 的陳述 |
+| 7 | LOW | FIXED | `test-afk-loop.py:386-397` 改為抽取真實的 `m1_switch_block`、`m1_save_retry_disposition`、readback 與 finish。兩次 CAS 各自失敗都有斷言 |
+| 8 | LOW | FIXED（流程面） | 新增唯讀的 `precheck-import-item-db.py`，不一致時 exit 2。實際比對要等部署前由有權限的人執行 |
+
+**#1 HIGH 為何仍成立**
+
+- **倉庫滿仍然不會 BLOCKED。** `m1_switch_store_items`（`:6209-6218`、`:6238`）遇到倉庫滿只寫入 `_storageMaintenanceBlocked` 鎖，最後照樣回傳 nullptr。接著 finish（`:6586`）透過 `m1_farm_maintenance_reason` 讀到鎖，跳過 `INVENTORY_MAINTENANCE_UNRESOLVED`，進入 RETURN_PENDING，然後付費出發。
+- **測試把付費出發寫成了預期結果。** `test-afk-loop.cpp:240` 斷言倉庫滿時 `supply_return_pending` 成立，並沒有斷言 BLOCKED。
+- **解鎖條件在農場上一定會很快成立。** 鎖的 facts 包含 `sd->weight` 與 `inventory_count`（`persistent_agent_afk_storage.inc:9-11`）。在農場撿一次戰利品或喝一瓶藥，重量就會變，鎖隨即失效。這時重量仍高於觸發門檻，所以 `handle_m1_farm_supply` 的 maintenance_due（`:10296`）會再次成立。
+- **完整循環。** 免費回世界樹 → 倉庫仍滿 → 用新的 facts 重新上鎖 → 付費回農場 → 重量改變 → 再觸發。每一圈都扣一次回程費，間隔只剩 3 秒 grace 加上一次重量變化。
+- **測試反而證明了觸發條件。** `test-storage-route.py:91` 斷言「重量一變就重新啟用維護」，這正是循環的觸發點。`:87` 只測了 facts 完全不變的情況。
+- **額外路徑。** 就算 finish 擋下（例如存倉後又買了藥，facts 不一致），重試 3 次用盡後也會走 `m1_switch_finish_retry_exhausted`（`persistent_agent_afk_restore.inc:244`）。這個函式會用當下的 facts 重新上鎖，再呼叫 finish，結果一樣是付費出發。
+- **最小修法。** 倉庫滿時 store 回傳 `STORAGE_FULL` 失敗，或讓 finish 在鎖存在且 `inventory_maintenance_reason` 仍成立時直接 BLOCKED 或 park 成 IDLE。鎖的 facts 只放倉庫容量與堆疊，拿掉 weight 和 inventory_count。
+
+**NEW 發現**
+
+**HIGH**
+（沒有額外項目。#1 仍是 HIGH。）
+
+**MEDIUM**
+
+- **NEW-M1** `persistent_agent_afk_restore.inc:240-255`、`persistent_agent.cpp:10251-10252`、`:6607-6608`
+  - **問題：** 重試用盡後強制設 `budgetLimited=true`，然後呼叫 finish。結果角色在缺藥狀態下付費回農場，即使錢其實買得起（`test-afk-loop.cpp:257` 用 zeny=100 斷言了這個結果）。
+  - **後果：** 300 秒冷卻過後，supply_due 再次成立，形成「免費回城 → 重試 3 次失敗 → 付費出發」的週期。每約 5 分鐘扣一次費，而且角色帶著不足的藥水戰鬥。
+  - **一行修法：** 用盡後改成 `persistent_agent_state_defer_farm` park 成可下指令的 IDLE，保留農場目標，不呼叫 finish。
+
+**LOW**
+
+- **NEW-L1** `persistent_agent_afk_restore.inc:242-243`
+  - **問題：** 死亡流程或玩家手動切換（`!m1_switch_internal`）在 readback 用盡時直接 `return true`，沒有寫 BLOCKED，也沒有設 `recovery_blocked_safe_idle`。
+  - **後果：** 重啟後 stage 停在 STORING 或 SELLING_AND_BUYING，runtime 既沒有 active 也沒有 blocked，就這樣卡住，不會有任何提示。
+  - **一行修法：** 這個分支改為呼叫 `m1_switch_block(runtime, "SUPPLY_RESTART_RETRY_REQUIRED")`。
+
+**檢查範圍**
+
+- **HIGH 路徑：** `git diff cf9fac3d 9e22671d` 全部內容。追蹤了 `storage_validate_deposit` 的回傳碼語意（`storage.cpp:246-317`）、store 經 finish 到 RETURN_PENDING 的流程、`_storageMaintenanceBlocked` 的 facts 組成，以及在 pending 被清除後如何保留。
+- **重試上限：** `handle_m1_farm_supply` 的重試前綴、readback 遞增 attempt 的方式、`m1_supply_retry_allowed` 上限 3、用盡分支、`m1_save_retry_disposition` 的 5 秒／300 秒延遲，以及 scheduler 的重試條件（`:14014-14019`）。
+- **重複購買：** readback 重新規劃商店段後，依權威讀回只補缺少的數量（測試 `amounts[501]` 從 3 補到 10，只買一次）。沒有發現重複購買。
+- **世界樹規則：**
+  - 回世界樹免費：沒有改動。
+  - 只有世界樹往怪物地圖收費、成功才扣、原子操作：計費點與扣款實作沒有改動。
+  - 衝突在流程層：#1 與 NEW-M1 會讓「只對成功出發收費」變成反覆付費的循環。
+- **例外處理：** 新增的 parse 都在 try 內，或由呼叫端捕捉。沒有發現未捕捉的例外。
+
 ## 2026-10-14T16:35:32+08:00 | G8L-212 | Web PR #72 唯讀審查 DONE
 
 時間：2026-10-14T16:35:32+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra；Fast 關閉，service_tier=default，已核對 launch.ps1。
