@@ -1,3 +1,9 @@
+## 2026-10-15T03:01:09+08:00 | G8L-103 | MERGE DONE PR #80 → main 66e2ad8f
+- head 4cccc687，GitHub connector merge；merge commit 66e2ad8fb157d98efe4864c0fa10e853dfff7ef8。
+- 下一步：等 20261015T025027-g8l28-g8l222 DONE 後單項部署 #80。
+
+Refs G8L-103
+
 ## 2026-10-15T03:00:44+08:00 | G8L-28 / G8L-222 | RESULT 單項部署 20261015T025027-g8l28-g8l222：已換檔後因服務起不來回滾，正式機回到原狀
 - 不確定事項：dashboard 啟動 SQL 仍在，依 v2 應加備份 18 張表，但清單未列出這 18 張表，也沒有不需讀取密碼的 dump 方式，本次未做 SQL 備份（本項無 SQL 變更）。
 - id：20261015T025027-g8l28-g8l222；清單：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json（19 個程式／索引檔＋231 圖示，3 張已在正式機且相同→略過，實換 228）
