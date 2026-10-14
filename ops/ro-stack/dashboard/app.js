@@ -9678,10 +9678,11 @@ async function act(action) {
       success: false,
       reject: true,
     });
-    return;
+    return false;
   }
   $('#start').disabled = $('#stop').disabled = true;
   $('#status').textContent = '處理中';
+  let accepted = false;
   const postAutomation = () =>
     api('/api/automation', {
       method: 'POST',
@@ -9702,6 +9703,7 @@ async function act(action) {
       await syncControllerStatus(lastState?.character?.charId);
       await postAutomation();
     }
+    accepted = true;
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
     $('#status').textContent = {
@@ -9714,6 +9716,7 @@ async function act(action) {
     });
   }
   setTimeout(refresh, 500);
+  return accepted;
 }
 async function resumeOnboarding(questId) {
   $('#questNotice').textContent = '正在核對任務進度與正確返回地點';
@@ -11516,7 +11519,10 @@ if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
     save.disabled = false;
   }
 };
-$('#start').onclick = () => (window.GhostFarmNotice?.dismiss($('#farmNotice'), lastState?.farmBlocker), act('start'));
+$('#start').onclick = () =>
+  window.GhostFarmNotice?.start
+    ? window.GhostFarmNotice.start($('#farmNotice'), lastState?.farmBlocker, () => act('start'))
+    : act('start');
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
 $('#openWorldMap').onclick = () =>

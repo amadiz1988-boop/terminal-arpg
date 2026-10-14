@@ -5,7 +5,17 @@ const NOTICES = Object.freeze({
   'GOAL_BLOCKED:STORAGE_FULL': Object.freeze({
     tone: 'stop',
     title: '倉庫已滿',
+    body: '倉庫已滿，掛機已停止。請整理倉庫或背包後再重新開始掛機。',
+  }),
+  'GOAL_BLOCKED:STORAGE_FULL:OVERWEIGHT': Object.freeze({
+    tone: 'stop',
+    title: '倉庫已滿',
     body: '倉庫已滿且角色超重，掛機已停止。請整理倉庫或背包後再重新開始掛機。',
+  }),
+  'GOAL_BLOCKED:STORAGE_FULL:BAG_FULL': Object.freeze({
+    tone: 'stop',
+    title: '倉庫已滿',
+    body: '倉庫已滿且背包已滿，掛機已停止。請整理倉庫或背包後再重新開始掛機。',
   }),
   'STORAGE_FULL:STORAGE_FULL': Object.freeze({
     tone: 'light',
@@ -24,18 +34,29 @@ const NOTICES = Object.freeze({
   }),
 });
 
+// Native facts.cause (OVERWEIGHT / BAG_FULL) picks the exact text; without it
+// the neutral text is used.
 export function farmNoticeFor(blocker) {
   if (!blocker) return null;
-  return NOTICES[`${blocker.eventType}:${blocker.reason}`] ?? null;
+  const key = `${blocker.eventType}:${blocker.reason}`;
+  return (blocker.cause && NOTICES[`${key}:${blocker.cause}`]) || NOTICES[key] || null;
 }
 
 let dismissedEventId = 0;
 
-// Hide the current hint right away when the player restarts AFK; the next
-// state poll clears it for good once Native starts a new farm session.
+// Hide the current hint once a restart is accepted; the next state poll
+// clears it for good once Native starts a new farm session.
 export function dismissFarmNotice(root, blocker) {
   dismissedEventId = Number(blocker?.eventId) || dismissedEventId;
   if (root) root.hidden = true;
+}
+
+// Start AFK, hiding the hint only when start() resolves true. A rejected start
+// (e.g. 409 ownership_conflict) leaves the character stopped, so it stays.
+export async function startWithFarmNotice(root, blocker, start) {
+  const ok = await start();
+  if (ok === true) dismissFarmNotice(root, blocker);
+  return ok;
 }
 
 export function renderFarmNotice(root, blocker) {
@@ -52,4 +73,8 @@ export function renderFarmNotice(root, blocker) {
 }
 
 if (typeof window !== 'undefined')
-  window.GhostFarmNotice = Object.freeze({ render: renderFarmNotice, dismiss: dismissFarmNotice });
+  window.GhostFarmNotice = Object.freeze({
+    render: renderFarmNotice,
+    dismiss: dismissFarmNotice,
+    start: startWithFarmNotice,
+  });

@@ -771,12 +771,51 @@ export function projectFarmBlocker(blocker, active = false) {
   const reason = String(facts.reason ?? '');
   if (!FARM_BLOCKER_LINES[`${eventType}:${reason}`]) return null;
   if (eventType === 'STORAGE_FULL' && !active) return null;
+  const cause = ['OVERWEIGHT', 'BAG_FULL'].includes(facts.cause) ? facts.cause : null;
   return {
     eventId: Number(blocker.eventId) || 0,
     eventType,
     reason,
+    ...(cause ? { cause } : {}),
     line: nativeLifeEventLine({ eventType, facts }),
   };
+}
+
+// GOAL_BLOCKED reasons that stop the farm (Native parks the character in IDLE).
+export const FARM_STOP_BLOCK_REASONS = Object.freeze([
+  'STORAGE_FULL',
+  'STORAGE_ITEM_REJECTED',
+  'SUPPLY_RETRY_EXHAUSTED',
+]);
+
+// Farm session end from the first stop facts after FARM_SESSION_STARTED, in
+// event order. Older Native writes only GOAL_BLOCKED for these stops; newer
+// Native follows it with FARM_SESSION_STOPPED carrying the same reason, which
+// is the same stop (it adds the end EXP), never a second ending.
+export function resolveFarmSessionStop(rows = []) {
+  const stops = rows.filter(
+    (row) =>
+      row?.eventType === 'FARM_SESSION_STOPPED' ||
+      (row?.eventType === 'GOAL_BLOCKED' &&
+        FARM_STOP_BLOCK_REASONS.includes(parseLifeEventFacts(row.facts).reason)),
+  );
+  const [first, next] = stops;
+  if (!first) return null;
+  const stop = (row, reason) => {
+    const facts = parseLifeEventFacts(row.facts);
+    return {
+      eventId: Number(row.eventId) || 0,
+      endedAt: finiteTimestamp(row.occurredAt),
+      reason: reason ?? (String(facts.reason ?? '') || 'STOP_COMMAND'),
+      baseExp: row.eventType === 'FARM_SESSION_STOPPED' ? facts.baseExp : undefined,
+      jobExp: row.eventType === 'FARM_SESSION_STOPPED' ? facts.jobExp : undefined,
+    };
+  };
+  if (first.eventType === 'FARM_SESSION_STOPPED') return stop(first);
+  const reason = String(parseLifeEventFacts(first.facts).reason);
+  if (next?.eventType === 'FARM_SESSION_STOPPED' && parseLifeEventFacts(next.facts).reason === reason)
+    return stop(next, reason);
+  return stop(first, reason);
 }
 
 // Translate one native ledger fact into the combat-terminal line grammar the

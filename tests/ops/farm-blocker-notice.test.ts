@@ -6,11 +6,13 @@ import {
   nativeLifeEventLine,
   projectFarmBlocker,
   projectNativeFarmStats,
+  resolveFarmSessionStop,
 } from '../../ops/ro-stack/web-observation.mjs';
 import {
   dismissFarmNotice,
   farmNoticeFor,
   renderFarmNotice,
+  startWithFarmNotice,
 } from '../../ops/ro-stack/dashboard/farm-notice.mjs';
 
 const cases = [
@@ -65,11 +67,30 @@ describe('G8L-193 Native farm blocker projection', () => {
 describe('G8L-193 farm notice UI state', () => {
   it('shows the explicit storage-full stop hint on GOAL_BLOCKED STORAGE_FULL', () => {
     const root = fakeRoot();
-    renderFarmNotice(root, { eventId: 11, eventType: 'GOAL_BLOCKED', reason: 'STORAGE_FULL', line: 'native text' });
+    renderFarmNotice(root, { eventId: 11, eventType: 'GOAL_BLOCKED', reason: 'STORAGE_FULL', cause: 'OVERWEIGHT', line: 'native text' });
     expect(root.hidden).toBe(false);
     expect(root.dataset.tone).toBe('stop');
     expect(root.title.textContent).toBe('倉庫已滿');
     expect(root.body.textContent).toBe('倉庫已滿且角色超重，掛機已停止。請整理倉庫或背包後再重新開始掛機。');
+  });
+
+  it('L1: says bag full, not overweight, when Native reports BAG_FULL', () => {
+    const blocker = projectFarmBlocker(
+      { eventId: 21, eventType: 'GOAL_BLOCKED', facts: { reason: 'STORAGE_FULL', cause: 'BAG_FULL' } },
+      false,
+    );
+    expect(blocker?.cause).toBe('BAG_FULL');
+    const notice = farmNoticeFor(blocker);
+    expect(notice?.body).toBe('倉庫已滿且背包已滿，掛機已停止。請整理倉庫或背包後再重新開始掛機。');
+    expect(notice?.body).not.toContain('超重');
+  });
+
+  it('L1: falls back to neutral text without a known cause (older Native)', () => {
+    for (const facts of [{ reason: 'STORAGE_FULL' }, { reason: 'STORAGE_FULL', cause: 'OTHER' }]) {
+      const blocker = projectFarmBlocker({ eventId: 22, eventType: 'GOAL_BLOCKED', facts }, false);
+      expect(blocker && 'cause' in blocker).toBe(false);
+      expect(farmNoticeFor(blocker)?.body).toBe('倉庫已滿，掛機已停止。請整理倉庫或背包後再重新開始掛機。');
+    }
   });
 
   it('shows a light notice on STORAGE_FULL while still farming', () => {
@@ -105,6 +126,32 @@ describe('G8L-193 farm notice UI state', () => {
     expect(root.hidden).toBe(false);
   });
 
+  it('M2: a rejected start keeps the stop hint; only an accepted start hides it', async () => {
+    const root = fakeRoot();
+    const blocker = { eventId: 31, eventType: 'GOAL_BLOCKED', reason: 'STORAGE_FULL' };
+    renderFarmNotice(root, blocker);
+    let hiddenDuringRequest: boolean | null = null;
+    // e.g. 409 ownership_conflict: act() resolves false.
+    expect(await startWithFarmNotice(root, blocker, async () => ((hiddenDuringRequest = root.hidden), false))).toBe(false);
+    expect(hiddenDuringRequest).toBe(false);
+    expect(root.hidden).toBe(false);
+    renderFarmNotice(root, blocker);
+    expect(root.hidden).toBe(false);
+    expect(await startWithFarmNotice(root, blocker, async () => true)).toBe(true);
+    expect(root.hidden).toBe(true);
+    renderFarmNotice(root, blocker);
+    expect(root.hidden).toBe(true);
+  });
+
+  it('M2: the Start button routes through the success-gated helper', () => {
+    const app = readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+    expect(app).toMatch(/GhostFarmNotice\.start\(\$\('#farmNotice'\), lastState\?\.farmBlocker, \(\) => act\('start'\)\)/);
+    expect(app).not.toMatch(/GhostFarmNotice\?\.dismiss\(/);
+    const act = app.slice(app.indexOf('async function act(action) {'), app.indexOf('async function resumeOnboarding('));
+    expect(act).toContain('return accepted;');
+    expect(act.indexOf('accepted = true;')).toBeGreaterThan(act.indexOf('await postAutomation();'));
+  });
+
   it('is wired into the game UI and leaves frozen stylesheets untouched', () => {
     const html = readFileSync('ops/ro-stack/dashboard/index.html', 'utf8');
     expect(html).toContain('id="farmNotice"');
@@ -114,5 +161,52 @@ describe('G8L-193 farm notice UI state', () => {
     expect(changed.trim()).toBe('');
     const diffVsHead = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', '*styles.css', '*ro-ui-kit.css'], { encoding: 'utf8' });
     expect(diffVsHead.trim()).toBe('');
+  });
+});
+
+describe('G8L-193 M1 farm session ends on a stopping GOAL_BLOCKED', () => {
+  const blocked = (eventId: number, reason: string, occurredAt = 5000) => ({
+    eventId: String(eventId), occurredAt: String(occurredAt), eventType: 'GOAL_BLOCKED',
+    facts: JSON.stringify({ reason }),
+  });
+  const stopped = (eventId: number, reason: string, occurredAt = 5001) => ({
+    eventId: String(eventId), occurredAt: String(occurredAt), eventType: 'FARM_SESSION_STOPPED',
+    facts: JSON.stringify({ baseExp: 700, jobExp: 80, reason }),
+  });
+
+  it.each(['STORAGE_FULL', 'STORAGE_ITEM_REJECTED', 'SUPPLY_RETRY_EXHAUSTED'])(
+    'older Native: GOAL_BLOCKED %s alone ends the session with end time and reason',
+    (reason) => {
+      expect(resolveFarmSessionStop([blocked(40, reason)])).toEqual({
+        eventId: 40, endedAt: 5000, reason, baseExp: undefined, jobExp: undefined,
+      });
+    },
+  );
+
+  it('newer Native: GOAL_BLOCKED then FARM_SESSION_STOPPED with the same reason is one stop', () => {
+    expect(resolveFarmSessionStop([blocked(40, 'STORAGE_FULL'), stopped(41, 'STORAGE_FULL')])).toEqual({
+      eventId: 41, endedAt: 5001, reason: 'STORAGE_FULL', baseExp: 700, jobExp: 80,
+    });
+  });
+
+  it('a later manual stop does not move the end of a blocked session', () => {
+    const stop = resolveFarmSessionStop([blocked(40, 'STORAGE_FULL'), stopped(55, 'STOP_COMMAND', 9000)]);
+    expect(stop).toMatchObject({ eventId: 40, endedAt: 5000, reason: 'STORAGE_FULL' });
+  });
+
+  it('keeps the existing STOP_FARM boundary and ignores non-stopping blocks', () => {
+    expect(resolveFarmSessionStop([stopped(50, 'STOP_COMMAND')])).toMatchObject({ eventId: 50, reason: 'STOP_COMMAND' });
+    expect(resolveFarmSessionStop([blocked(40, 'SUPPLY_SERVICE_UNAVAILABLE')])).toBeNull();
+    expect(resolveFarmSessionStop([])).toBeNull();
+  });
+
+  it('readNativeFarmStats reads stopping GOAL_BLOCKED rows as the session end', () => {
+    const dashboard = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8');
+    const body = dashboard.slice(dashboard.indexOf('async function readNativeFarmStats('), dashboard.indexOf('// --- SERVER_AGENT authoritative read model'));
+    expect(body).toContain("(event_type='GOAL_BLOCKED' AND JSON_UNQUOTE(JSON_EXTRACT(facts,'$.reason')) IN ");
+    expect(body).toContain('FARM_STOP_BLOCK_REASONS.map(');
+    expect(body).toContain('const stop = resolveFarmSessionStop(');
+    expect(body).toContain("const active = sessionStatus === 'ACTIVE' && !stopId;");
+    expect(body).toContain('stopReason: stop?.reason ?? null,');
   });
 });

@@ -210,6 +210,7 @@ import {
   nativeFarmEndedAt,
   nativeFarmRunning,
   nativeFarmStartedAt,
+  FARM_STOP_BLOCK_REASONS,
   nativeLifeEventLine,
   parseLifeEventFacts,
   projectLivePosition,
@@ -217,6 +218,7 @@ import {
   projectLiveSnapshot,
   projectNativeFarmStats,
   publicObservationPolicy,
+  resolveFarmSessionStop,
   revisionKeyForInterest,
   withLiveFreshness,
 } from './web-observation.mjs';
@@ -2159,21 +2161,22 @@ async function readNativeFarmStats(characterId) {
     const sessionStatus = startColumns[3] || '';
     const sessionEndedAt =
       startColumns[4] && startColumns[4] !== 'NULL' ? Number(startColumns[4]) : null;
+    // A stopping GOAL_BLOCKED also ends the session (see resolveFarmSessionStop).
     stopRow = await sql(
-      `SELECT event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),facts FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='FARM_SESSION_STOPPED' AND event_id > ${startId} ` +
-        `ORDER BY event_id ASC LIMIT 1;`,
+      `SELECT event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),event_type,facts FROM persistent_life_event ` +
+        `WHERE char_id=${charId} AND event_id > ${startId} AND (event_type='FARM_SESSION_STOPPED' OR ` +
+        `(event_type='GOAL_BLOCKED' AND JSON_UNQUOTE(JSON_EXTRACT(facts,'$.reason')) IN ` +
+        `(${FARM_STOP_BLOCK_REASONS.map((reason) => `'${reason}'`).join(',')}))) ` +
+        `ORDER BY event_id ASC LIMIT 2;`,
     );
-    const stop = (stopRow ? stopRow.split(/\r?\n/) : []).filter(Boolean)[0];
-    let stopId = 0;
-    let stopMs = null;
-    let stopFacts = {};
-    if (stop) {
-      const stopColumns = stop.split('\t');
-      stopId = Number(stopColumns[0]) || 0;
-      stopMs = stopColumns[1] && stopColumns[1] !== 'NULL' ? Number(stopColumns[1]) : null;
-      stopFacts = parseLifeEventFacts(stopColumns[2]);
-    }
+    const stop = resolveFarmSessionStop(
+      (stopRow ? stopRow.split(/\r?\n/) : []).filter(Boolean).map((line) => {
+        const [eventId, occurredAt, eventType, facts] = line.split('\t');
+        return { eventId, occurredAt: occurredAt === 'NULL' ? null : occurredAt, eventType, facts };
+      }),
+    );
+    const stopId = stop?.eventId ?? 0;
+    const stopMs = stop?.endedAt ?? null;
     const upperBound = stopId ? ` AND event_id <= ${stopId}` : '';
     killsRaw = await sql(
       `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
@@ -2215,8 +2218,9 @@ async function readNativeFarmStats(characterId) {
       endedAt: Number.isFinite(endedAt) ? endedAt : null,
       baseExp: Number(startFacts.baseExp ?? 0),
       jobExp: Number(startFacts.jobExp ?? 0),
-      endBaseExp: Number.isFinite(Number(stopFacts.baseExp)) ? Number(stopFacts.baseExp) : null,
-      endJobExp: Number.isFinite(Number(stopFacts.jobExp)) ? Number(stopFacts.jobExp) : null,
+      endBaseExp: Number.isFinite(Number(stop?.baseExp)) ? Number(stop.baseExp) : null,
+      endJobExp: Number.isFinite(Number(stop?.jobExp)) ? Number(stop.jobExp) : null,
+      stopReason: stop?.reason ?? null,
       kills: Math.max(0, Number(String(killsRaw).trim()) || 0),
       deaths: Math.max(0, Number(String(deathsRaw).trim()) || 0),
       items,
