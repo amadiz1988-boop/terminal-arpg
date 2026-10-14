@@ -1,7 +1,8 @@
 // G8L-222 supply weight allocation contract (API_SPEC "總和與 UI 縮減").
 import assert from 'node:assert/strict';
 import { allocate, budgetBp, carriedBpFrom, estimateBp, fitToBudget, fromBp, maxTotalBp, potionWeightsBlock, purchasePlan, sumBp, toBp, weightsFromConfig } from '../ops/ro-stack/dashboard/supply-weight-alloc.mjs';
-import { ConfigApiError, MISSING_BACKEND_FIELDS, createFetchAdapter, createMockAdapter } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
+import { ConfigApiError, supplyFacts } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
+import { createMockAdapter } from '../ops/ro-stack/dashboard/poc/supply-weight-v1/mock-adapter.mjs';
 import { ZENY_SHORT_TIP, budgetText, estimateText, zenyText } from '../ops/ro-stack/dashboard/supply-weight-ui.mjs';
 
 let checks = 0;
@@ -70,6 +71,7 @@ ok(() => assert.equal(carriedBpFrom({ carriedWeight: 240, maxWeight: 2400 }), 10
 ok(() => assert.equal(carriedBpFrom({ carriedWeight: 1, maxWeight: 3 }), 3334));
 ok(() => assert.equal(carriedBpFrom(null), null));
 ok(() => assert.equal(carriedBpFrom({ carriedWeight: 5, maxWeight: 0 }), null));
+ok(() => assert.equal(carriedBpFrom({ carriedWeight: null, maxWeight: 2400 }), null)); // null is unknown, not 0
 
 // 6. Error mapping: details.code and top-level codes produce Chinese messages.
 ok(() => {
@@ -91,9 +93,12 @@ await assert.rejects(mock.putConfig({ expectedRevision: config.revision, config 
 // A total equal to the threshold is rejected (22:13 strict-below).
 config.supply.potionWeights = potionWeightsBlock({ 501: 3000, 502: 5000 });
 await assert.rejects(mock.putConfig({ expectedRevision: config.revision, config }), (error) => error.code === 'SUPPLY_WEIGHT_SUM_EXCEEDED'); checks++;
+// Mock carries 240/2400 = 10%, so the budget is 79% - 10% = 69% (server rule).
 config.supply.potionWeights = potionWeightsBlock(allocate({ 501: 5000, 502: 0 }, 502, 5000, budgetBp(80)));
+await assert.rejects(mock.putConfig({ expectedRevision: config.revision, config }), (error) => error.code === 'SUPPLY_WEIGHT_SUM_EXCEEDED'); checks++;
+config.supply.potionWeights = potionWeightsBlock(allocate({ 501: 5000, 502: 0 }, 502, 5000, budgetBp(80, 1000)));
 const saved = await mock.putConfig({ expectedRevision: config.revision, config });
-ok(() => assert.deepEqual(weightsFromConfig(saved.config), { 501: 2900, 502: 5000 }));
+ok(() => assert.deepEqual(weightsFromConfig(saved.config), { 501: 1900, 502: 5000 }));
 ok(() => assert.notEqual(saved.execution.applied, true));
 await assert.rejects(mock.putConfig({ expectedRevision: config.revision, config }), (error) => error.conflict); checks++;
 
@@ -193,7 +198,8 @@ ok(() => {
   assert.deepEqual(after, { 501: 1900, 502: 5000 });
   assert.equal(estimateText({ weights: after, carriedBp: 1000 }), '預估買完後負重 79%'); // max 79%, not 80%
 });
-ok(() => assert.equal(estimateText({ weights: { 501: 1234 }, carriedBp: null }), '預估買完後負重 12.34%'));
+// P2: unknown carried or max weight hides the estimate instead of guessing.
+ok(() => assert.equal(estimateText({ weights: { 501: 1234 }, carriedBp: null }), ''));
 ok(() => assert.match(budgetText({ weights: { 501: 5000 }, carriedBp: 1000, cap: 80, budget: budgetBp(80, 1000) }), /最多 79%（回城 80%）/));
 // Rule 5: Zeny tip from zeny and prices.
 ok(() => {
@@ -208,18 +214,29 @@ ok(() => {
   assert.equal(zenyText({ plan: null }), ''); // unknown zeny or prices: no tip
   assert.equal(purchasePlan({ 501: 5000 }, { maxWeight: 2400, shop: SHOP, zeny: null }).zenyShort, false);
 });
-// API layer: the live adapter reads carried/zeny/shop from the host context; missing fields are listed.
+// API layer: display fields come only from the GET /api/config payload; unknown stays null.
 ok(() => {
-  const empty = createFetchAdapter(() => ({}));
-  assert.equal(empty.carried(), null); assert.equal(empty.zeny(), null); assert.equal(empty.maxWeight(), null); assert.equal(empty.shop(), null);
-  const full = createFetchAdapter(() => ({ carriedWeight: 240, maxWeight: 2400, zeny: 99, supplyShop: SHOP }));
-  assert.deepEqual(full.carried(), { carriedWeight: 240, maxWeight: 2400 }); assert.equal(full.zeny(), 99); assert.equal(full.shop(), SHOP);
-  assert.equal(MISSING_BACKEND_FIELDS.length, 5);
+  const empty = supplyFacts({ config: {} });
+  assert.deepEqual(empty, { carriedWeight: null, maxWeight: null, zeny: null, supplyShop: {} });
+  assert.equal(carriedBpFrom(empty), null);
+  assert.equal(purchasePlan({ 501: 1000 }, { maxWeight: empty.maxWeight, shop: empty.supplyShop, zeny: empty.zeny }), null);
 });
 ok(() => {
-  const mockApi = createMockAdapter({ zeny: 1000 });
-  assert.equal(carriedBpFrom(mockApi.carried()), 1000); assert.equal(mockApi.zeny(), 1000);
-  assert.equal(purchasePlan({ 501: 5000 }, { maxWeight: mockApi.maxWeight(), shop: mockApi.shop(), zeny: mockApi.zeny() }).zenyShort, true);
+  const facts = supplyFacts({ carriedWeight: 240, maxWeight: 2400, zeny: 99, supplyShop: { 501: { name: '紅色藥水', weight: 7, price: 50 }, 502: { name: 'x', weight: 0, price: 1 } } });
+  assert.deepEqual(facts, { carriedWeight: 240, maxWeight: 2400, zeny: 99, supplyShop: { 501: { name: '紅色藥水', weight: 7, price: 50 } } });
+  assert.equal(carriedBpFrom(facts), 1000);
+});
+ok(() => {
+  // maxWeight null makes carriedWeight unusable; null fields never become 0.
+  assert.equal(supplyFacts({ carriedWeight: 240, maxWeight: null }).carriedWeight, null);
+  assert.equal(supplyFacts({ carriedWeight: null, maxWeight: 2400 }).carriedWeight, null);
+  assert.equal(supplyFacts({ zeny: -1 }).zeny, null);
+});
+const mockFacts = supplyFacts(await createMockAdapter({ zeny: 1000 }).getConfig());
+ok(() => {
+  assert.equal(carriedBpFrom(mockFacts), 1000); assert.equal(mockFacts.zeny, 1000);
+  assert.equal(purchasePlan({ 501: 5000 }, { maxWeight: mockFacts.maxWeight, shop: mockFacts.supplyShop, zeny: mockFacts.zeny }).zenyShort, true);
+  assert.equal(carriedBpFrom(supplyFacts({ ...mockFacts, carriedWeight: null })), null);
 });
 
 console.log('supply weight alloc: '+ checks + ' checks passed');

@@ -1,8 +1,5 @@
-// G8L-222 supply weight API layer. GET/PUT /api/config per API_SPEC; carried
-// weight, zeny, shop prices and item names are not in that contract, so they sit behind
-// this adapter. The mock adapter is for isolated previews only and never
-// touches the network.
-import { clone, defaultCanonicalConfig } from './config-schema.mjs';
+// G8L-222 supply weight API layer: GET/PUT /api/config per API_SPEC.
+// Previews swap in their own transport through mount({ adapter }).
 
 const CODE_MESSAGES = Object.freeze({
   CONFIG_REVISION_CONFLICT: '設定已在其他地方更新，已載入最新版本並保留你的修改，請再按一次儲存',
@@ -35,65 +32,24 @@ async function request(method, body) {
   return payload;
 }
 
-// Live adapter. GET /api/config and the page context do not carry these yet
-// (MISSING_BACKEND_FIELDS); until they do, carried weight counts as 0 and the
-// purchase plan and Zeny tip stay hidden.
-export const MISSING_BACKEND_FIELDS = Object.freeze([
-  'carriedWeight: 身上不入倉物品重量（601、602、箭矢／彈藥、裝備）',
-  'maxWeight: 角色最大負重',
-  'zeny: 角色持有 Zeny',
-  'shop[itemId].weight: 世界樹商店藥水單瓶重量',
-  'shop[itemId].price: 世界樹商店藥水單價',
-]);
-
-export function createFetchAdapter(getContext = () => ({})) {
-  const ctx = () => getContext?.() ?? {};
-  const num = (value) => (value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null);
-  return {
-    mock: false,
-    getConfig: () => request('GET'),
-    putConfig: ({ expectedRevision, config }) => request('PUT', { expectedRevision, config }),
-    carried() {
-      const { carriedWeight, maxWeight } = ctx();
-      return num(maxWeight) > 0 && num(carriedWeight) !== null ? { carriedWeight: num(carriedWeight), maxWeight: num(maxWeight) } : null;
-    },
-    maxWeight: () => (num(ctx().maxWeight) > 0 ? num(ctx().maxWeight) : null),
-    zeny: () => num(ctx().zeny),
-    shop: () => ctx().supplyShop ?? null,
-    itemName: () => null,
-  };
+// GET /api/config display fields (API_SPEC): carriedWeight, maxWeight, zeny and
+// supplyShop[itemId]{name,weight,price}. Unknown or invalid values stay null/absent;
+// the UI never substitutes a guess.
+export function supplyFacts(payload) {
+  const int = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+  const maxWeight = int(payload?.maxWeight) > 0 ? payload.maxWeight : null;
+  const supplyShop = {};
+  const shop = payload?.supplyShop;
+  for (const [id, row] of Object.entries(shop && typeof shop === 'object' ? shop : {})) {
+    if (int(row?.weight) > 0 && int(row?.price) !== null)
+      supplyShop[id] = { name: typeof row.name === 'string' && row.name ? row.name : null, weight: row.weight, price: row.price };
+  }
+  return { carriedWeight: maxWeight === null ? null : int(payload?.carriedWeight), maxWeight, zeny: int(payload?.zeny), supplyShop };
 }
 
-const MOCK_NAMES = Object.freeze({ 501: '紅色藥水', 502: '橙色藥水', 503: '黃色藥水', 504: '白色藥水', 645: '集中藥水', 656: '覺醒藥水', 657: '狂暴藥水' });
-
-// RO renewal NPC prices; weights in the same unit as maxWeight (mock only).
-const MOCK_SHOP = Object.freeze({ 501: { weight: 7, price: 50 }, 502: { weight: 10, price: 200 }, 503: { weight: 13, price: 550 },
-  504: { weight: 15, price: 1200 }, 645: { weight: 10, price: 800 }, 656: { weight: 15, price: 1500 }, 657: { weight: 20, price: 3000 } });
-
-// In-memory adapter for ?mockSupply=1 previews. `fail` forces one error code on the next PUT.
-export function createMockAdapter({ carried = { carriedWeight: 240, maxWeight: 2400 }, zeny = 500000, weights = { 501: 50 }, fail = null } = {}) {
-  let stored = defaultCanonicalConfig(3);
-  stored.supply.potionWeights = { version: 1, rules: Object.entries(weights).map(([id, pct]) => ({ itemId: Number(id), weightPercent: pct })) };
-  const execution = { editable: true, applied: false, capabilities: { 'supply.enabled': 'SUPPORTED', 'combat.huntSafety': 'SUPPORTED' } };
-  let pendingFail = fail;
+export function createFetchAdapter() {
   return {
-    mock: true,
-    async getConfig() { return { config: clone(stored), execution: clone(execution) }; },
-    async putConfig({ expectedRevision, config }) {
-      if (pendingFail) { const code = pendingFail; pendingFail = null;
-        throw new ConfigApiError(code === 'CONFIG_REVISION_CONFLICT' ? 409 : 422, { error: code, config: clone(stored) }); }
-      if (expectedRevision !== stored.revision) throw new ConfigApiError(409, { error: 'CONFIG_REVISION_CONFLICT', config: clone(stored) });
-      const sum = (config.supply.potionWeights?.rules ?? []).reduce((total, rule) => total + Math.round(rule.weightPercent * 100), 0);
-      // Strictly below the threshold (22:13): equal to the threshold is rejected.
-      if (sum >= config.supply.weightTriggerPercent * 100)
-        throw new ConfigApiError(422, { error: '設定驗證失敗', details: [{ path: 'supply.potionWeights', code: 'SUPPLY_WEIGHT_SUM_EXCEEDED' }] });
-      stored = { ...clone(config), revision: stored.revision + 1 };
-      return { config: clone(stored), execution: clone(execution) };
-    },
-    carried: () => carried,
-    maxWeight: () => carried?.maxWeight ?? null,
-    zeny: () => zeny,
-    shop: () => MOCK_SHOP,
-    itemName: (id) => MOCK_NAMES[id] ?? null,
+    getConfig: () => request('GET'),
+    putConfig: ({ expectedRevision, config }) => request('PUT', { expectedRevision, config }),
   };
 }

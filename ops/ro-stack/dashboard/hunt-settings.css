@@ -131,7 +131,7 @@
 .hunt-settings .sw-legend.is-over { color: #a12d39; }
 .hunt-settings .sw-estimate { margin: 0; font-size: 15px; font-weight: 900; color: #2c5491; font-variant-numeric: tabular-nums; }
 .hunt-settings .sw-zeny { margin: 0; padding: 6px 10px; border-radius: 8px; background: rgb(255 236 200 / 85%); color: #8a4b00; font-size: 13px; font-weight: 800; }
-.hunt-settings .sw-zeny[hidden] { display: none; }
+.hunt-settings .sw-estimate[hidden], .hunt-settings .sw-zeny[hidden] { display: none; }
 .hunt-settings .sw-slider { min-width: 0; }
 .hunt-settings .sw-slider input[type='range'] { height: 44px; touch-action: pan-y; }
 .hunt-settings .sw-slider input[type='range']::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; }

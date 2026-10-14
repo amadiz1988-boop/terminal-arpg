@@ -4,7 +4,7 @@ import { clone } from './config-schema.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
-import { createFetchAdapter } from './supply-weight-api.mjs';
+import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 
 const ITEM = (name) => '/ro/client/items/' + name + '.png';
@@ -30,9 +30,9 @@ const ico = (src, sym) => src
 
 const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
 
-function create(root, getContext, api = createFetchAdapter(getContext)) {
+function create(root, getContext, api = createFetchAdapter()) {
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
-  let config = null; let execution = null; let view = null; let saved = null;
+  let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
   // backdrop-filter on the glass window becomes the containing block for
   // position:fixed, so the bottom sheet lives on <body> to cover the viewport.
@@ -72,10 +72,10 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
   const weightPotions = () => Object.keys(view.supplyWeights).map(Number)
     .filter((id) => safety() || !BUFF_POTIONS.some((p) => p.id === id) || view.supplyWeights[id] > 0)
     .map((id) => ({ id, icon: itemIconPath(id), tone: POTION_TONES[id] ?? 5,
-      name: api.itemName(id) ?? KNOWN_POTIONS.find((p) => p.id === id)?.name ?? inventoryName(id) }));
+      name: facts.supplyShop[id]?.name ?? KNOWN_POTIONS.find((p) => p.id === id)?.name ?? inventoryName(id) }));
   const weightState = () => {
-    const carriedBp = carriedBpFrom(api.carried());
-    const plan = purchasePlan(view.supplyWeights, { maxWeight: api.maxWeight(), shop: api.shop(), zeny: api.zeny() });
+    const carriedBp = carriedBpFrom(facts);
+    const plan = purchasePlan(view.supplyWeights, { maxWeight: facts.maxWeight, shop: facts.supplyShop, zeny: facts.zeny });
     return { weights: view.supplyWeights, cap: view.supply.weight, carriedBp, budget: budgetBp(view.supply.weight, carriedBp ?? 0), plan };
   };
 
@@ -270,7 +270,7 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
     try {
       const [payload, skillTree] = await Promise.all([api.getConfig(), loadSkillTree()]);
       tree = skillTree;
-      config = payload.config; execution = payload.execution;
+      config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
       // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.

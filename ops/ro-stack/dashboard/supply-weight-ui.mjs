@@ -24,7 +24,7 @@ export function weightSection(state, potions, { ico, esc }) {
       '" step="0.01" value="' + fmt(bp) + '" aria-label="' + esc(p.name) + ' 負重百分比"></div></div></div>';
   }).join('');
   return '<div class="sw-budget" data-sw-budget data-cap="' + capBp + '"><div class="sw-bar">' + segs + '</div>' +
-    '<p class="sw-legend" data-sw-legend></p><p class="sw-estimate" data-sw-estimate></p>' +
+    '<p class="sw-legend" data-sw-legend></p><p class="sw-estimate" data-sw-estimate hidden></p>' +
     '<p class="sw-zeny" data-sw-zeny role="status" hidden></p></div>' + rows;
 }
 
@@ -34,7 +34,9 @@ export function budgetText(state) {
     (left >= 0 ? '剩餘 ' + fmt1(left) + '%' : '超出 ' + fmt1(-left) + '%') + '／最多 ' + (state.cap - 1) + '%（回城 ' + state.cap + '%）';
 }
 
-export const estimateText = (state) => '預估買完後負重 ' + fmt(estimateBp(state.weights, state.carriedBp ?? 0)) + '%';
+// Unknown carried or max weight (carriedBp null): no estimate rather than a guess.
+export const estimateText = (state) => (state.carriedBp === null || state.carriedBp === undefined ? ''
+  : '預估買完後負重 ' + fmt(estimateBp(state.weights, state.carriedBp)) + '%');
 
 export const zenyText = (state) => (state.plan?.zenyShort
   ? ZENY_SHORT_TIP + '（需要 ' + state.plan.cost.toLocaleString('en-US') + '，持有 ' + state.plan.zeny.toLocaleString('en-US') + ' Zeny）' : '');
@@ -50,7 +52,7 @@ export function syncWeightDom(root, state) {
   const legend = root.querySelector('[data-sw-legend]');
   if (legend) { legend.textContent = budgetText(state); legend.classList.toggle('is-over', sumBp(state.weights) > state.budget); }
   const estimate = root.querySelector('[data-sw-estimate]');
-  if (estimate) estimate.textContent = estimateText(state);
+  if (estimate) { estimate.textContent = estimateText(state); estimate.hidden = !estimate.textContent; }
   const zeny = root.querySelector('[data-sw-zeny]');
   if (zeny) { zeny.textContent = zenyText(state); zeny.hidden = !state.plan?.zenyShort; }
   for (const [id, bp] of Object.entries(state.weights)) {

@@ -72,7 +72,8 @@ export function potionWeightsBlock(weights) {
 
 // Carried non-deposited weight (601, 602, ammo, equipment) as bp of max weight; null when unknown.
 export function carriedBpFrom(carried) {
-  const current = Number(carried?.carriedWeight); const max = Number(carried?.maxWeight);
+  const value = (field) => (typeof field === 'number' ? field : NaN); // Number(null) would read as 0.
+  const current = value(carried?.carriedWeight); const max = value(carried?.maxWeight);
   if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0 || current < 0) return null;
   return Math.ceil(current * 10000 / max);
 }
