@@ -1,3 +1,14 @@
+## 2026-10-14T10:51:28.236090+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOOP CONTINUE UTF-8 CORRECTION
+
+更正：前筆0c4661b407b74612b1a4901ecb6c68a4a316cbf6的新增內容在PowerShell傳入Python時中文遭替換。保留既有條目，本筆重新以UTF-8檔案寫入及commit -F，提交前檢查中文字元。
+來源：PROMPT.md全文與最後10:45附錄、CONTROL_LOG d34b4486及97ba1b53。接續既有80bc8ed START與G8L-193/194，未重建任務。
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，依本run launch.ps1命令。Web5a40de0597caf502f8820eedb734195827802cce、Nativecec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6，沿用fix/G8L-191-stuck-farm-recovery，兩工作樹clean。
+範圍：F4-F6、F8-F12修前及修後回歸、部分購藥及零購入返場、完整移除免費傳送候選與相關測試。HP回復、坐下回血、單純回城按鈕均待使用者決策，本輪不實作。現行旅費、冷卻、等級、authority保留。
+已完成：正式DB唯讀交易SELECT，read_only=1/in_transaction=1；26角色、命令與事件保存於db-idle-current.json、db-history.json、db-last-intent.json。多角色在重啟前已有recover_quarantined_to_idle/stop_farm。RESTART_RECOVERY未記錄舊mode；全部21角色均由重啟bug或玩家本人停止的說法，資料不足，無法確認。逐角色列證據。
+提交/推送：產品尚未新提交，產品push與PR禁止。control-log本筆獨立commit -F並push，成功後同文Linear。全專案進行中分支數未確認；新分支/worktree=0。
+部署/測試：Production寫入、部署、重啟、轉蛋變更=0；第二runtime=0。source/offline測試待執行；真實兩輪、實際重啟、Browser live驗收BLOCKED，留待部署後。G8L-191/193/194保持未Done。Opus review必須，部署排在轉蛋LIVE後。
+下一步：Native根因修正與Web回歸、逐段本機commit、完整本機測試、UTF-8 RESULT與精確push/PR步驟。逐項保留證據與待驗收狀態。
+
 ## 2026-10-14 10:49:21 +08:00 | G8L-195 | 08-start-150039 WRITE START
 
 工作：已授一次性兩角救援，免費南門傳送已完成，沿角色原有farmRules只將目標改prt_fild08開始掛機，補給政策不修改。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
