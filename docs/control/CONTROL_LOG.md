@@ -1,3 +1,16 @@
+## 2026-10-15 06:41:06 UTC+8 | G8L-231 | g97-krm-run RESULT
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端實際模型未另量測。
+工作完成：Web PR #97 legacy empty allocation gate 固定 main/head 各三次、根因分類、兩邊完整 ci.yml 與 repo checks 對照；合併條件未成立，PR 保持 OPEN。
+分支與 SHA：fix/G8L-231-map-restart／42cd1814c52963876df0868ed9a829a57e1dd6d9 維持不變；固定 main=f9e3826ba274865affe9c45dae15e6e6ae62cab8，merge-base=1318242c3a594f12158dbfea564ecf1c9452c430；未新增產品 commit 或 push。
+指定 replay：main PASS/PASS/PASS，各 9/9；#97 FAIL/FAIL/PASS，前兩次 8/9，錯誤為 legacy empty allocation gate 的 KRM_EXECUTOR_BUSY。分類 FLAKY，非 #97 所致；兩個目標檔案 Git blob 相同。main 後置取樣三次 PASS/PASS/FAIL，失敗時 started=1792016790442、birthtimeMs=1792016790443.0198，post-mkdir 時間值反轉 -1ms；兩邊各 3x64 機制樣本失敗均同條件，fixture 皆已清理，未修改安全判斷或測試。
+CI：固定 main 十步全 PASS；#97 八步 PASS，ci.yml 的 Player tooling 62/63 FAIL、額外 repo-test 208/209 FAIL；KRM 全套兩邊皆 631 PASS／0 FAIL／1 SKIP。只計 NEW=2：Merchant protocol fixture 缺 merchantCatalogIdentity，main 已含 cf5493e2 修正而 head 未含；map mock 全套 MAP_READY_TIMEOUT，單次隔離 main16/16、head55/55 PASS 分列，未以一次 PASS 清除完整 CI 失敗。
+Review／merge：NEW=2，依使用者第 6 步未啟 fresh independent codex exec，未寫 MERGE START、未送指定 PR 留言、未執行 gh pr merge；merge SHA=NONE。本輪 KRM flake NO_FIX，另外兩項 RETURN_TO_USER，維持本次非 #97 KRM 所致不改產品碼的邊界。
+證據：C:/Users/Administrator/.codex/worktrees/g97-krm-run/RESULT.md 與 ROOT-CAUSE.md；E:/codex-task-data/g97-krm-run/ci-output 的 replay-summary、time-trace-full-summary、clock-probe-summary、ci-comparison、兩邊原始 CI logs、map-replay-summary。DEBUG_TOOL_CHECK 及 --final 均 PASS，最終本筆治理 push 收據回填報告後重新驗證摘要。
+儲存與邊界：source/worktree/dependencies/npm-cache/TEMP/TMP/所有大型輸出全在指定 E:，容量 guard PASS；Windows Node22.23.3/npm11.6.2，Ubuntu hosted 未量測。所有子程序 hidden；只等待本 run 的測試，未終止其他程序或 git。未部署、未觸及 Production、DB、正式服務／排程、未 force/main push／改保護設定／繞過 review。
+推送：START 28a0d860、UTF-8 補記 9abfef70／2e9de247 已快轉推送並保留既有紀錄；本筆自身 commit/push 尚未執行，僅 docs/control/CONTROL_LOG.md 將單檔普通快轉推送 control-log。LINEAR_SYNC=DEFERRED，本次外部訊息限定明示 PR 授權句，因未合併未送出。
+下一步：保留精確 head、隔離 worktree 與證據供後續處理兩項 NEW failures；本次查核／報告完成後停止。未新開 PR，cap gate 不適用，全專案進行中分支數未盤點。
+
 ## 2026-10-15T06:30:53.8471681+08:00 | G8L-222 | g222-ci-fix-run RESULT Web PR #103 MERGED
 
 - model=gpt-6.1-sol effort=ultra，依本run launcher及fresh CLI命令列核對；服務端模型未另量測。
