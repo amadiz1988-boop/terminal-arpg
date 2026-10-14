@@ -1,3 +1,13 @@
+## 2026-10-15T04:31:46+08:00 | G8L-125 | CONTROL_LOG START Web PR #96 merge latest main
+
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對 CLI 設定，服務端模型未另量測。
+- Repo=amadiz1988-boop/terminal-arpg；PR #96；branch=feat/G8L-125-gacha-web-transaction；base head=c0679625（完整 c06796252c33403c0391477dfd45213553842580）。指定 gh.cmd 核對符合。
+- run=C:/Users/Administrator/.codex/worktrees/g96-mainmerge-run；checkout=terminal-arpg。latest main snapshot=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e；一般 merge commit=5007c87d229235cf04869bfb8805641b6ac7d57b，雙 parent 已核對。
+- 衝突僅 docs/CURRENT_STATUS.md 與 docs/debugging/debug-tool-registry.json；保留 G8L-125 與 G8L-227 雙方新增紀錄，registry 分成獨立 tools／gaps 物件，JSON 與 ID 唯一性通過。
+- 本筆寫入時產品 push=NOT_RUN；gacha regression／unit／lint／typecheck=NOT_RUN；独立衝突 review=NOT_RUN。下一步普通 push 原 PR 分支並保存逐項 exit code、review 與 RESULT.md。
+- 日誌單獨提交至 control-log；本筆自身提交／推送尚未執行。Linear 留言未執行，本次指令未要求外部留言；全專案進行中分支數未盤點。
+- 本 run clone 建立前尚未讀得容量規則，沒有回溯宣稱 preflight；依賴與測試前另執行容量檢查。
+- PR #96 等待 Native #16 CLEAN，保持 OPEN；不合併 PR、不部署、不重啟、不操作正式資料、不 force push、不直推 main、不改保護、不終止非本 run 程序。無新增產品決策。
 ## 2026-10-15T04:27:02+08:00 | G8L-230 | RESULT Low #4 音量遷移重跑修正完成
 
 - 不確定：真實 MariaDB 鎖競爭與 DDL 中斷、正式 Player／Browser 未驗證；服務端實際模型未另量測。model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 命令列核對。
