@@ -1,7 +1,7 @@
 /* Approved mobile floating glass navigation. */
 #game .nav-ico, #game .nav-more-button, .nav-backdrop { display: none; }
 @media (max-width: 720px) {
-  body.nav-sheet-mode #game { padding-bottom: 96px !important; }
+  body.nav-sheet-mode #game { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   body.nav-sheet-mode #game .tabs {
     display: grid !important;
     grid-template-columns: repeat(5, 1fr) !important;
@@ -44,8 +44,8 @@
   /* Floating glass capsule with a bright highlight under the active tab. */
   body.nav-float #game .tabs {
     position: fixed;
-    left: 14px !important;
-    right: 14px !important;
+    left: max(14px, env(safe-area-inset-left)) !important;
+    right: max(14px, env(safe-area-inset-right)) !important;
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;
     padding: 5px !important;
     border: 1px solid rgb(255 255 255 / 60%) !important;
@@ -118,4 +118,54 @@
     background: linear-gradient(160deg, #5aa2ff, #1f6ae0);
     color: #fff;
   }
+}
+
+/* G8L-212 iPhone Safari: inputs under 16px trigger a focus zoom that persists across the
+   single-page login, select and game views; keep page edges inside the safe area. */
+html, body { overscroll-behavior: none; }
+html { touch-action: manipulation; }
+body { min-height: 100dvh; }
+@media (max-width: 720px), (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  select,
+  textarea { font-size: 16px !important; }
+}
+@media (max-width: 650px) {
+  .auth-card { max-height: calc(100dvh - 18px); }
+  .auth {
+    padding: max(9px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-right))
+      max(9px, env(safe-area-inset-bottom)) max(9px, env(safe-area-inset-left));
+  }
+}
+@media (max-width: 720px) {
+  .auth-audio {
+    top: calc(12px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+  }
+  .auth-server-status {
+    top: calc(18px + env(safe-area-inset-top));
+    right: calc(58px + env(safe-area-inset-right));
+  }
+  #game.desktop {
+    padding-top: max(5px, env(safe-area-inset-top));
+    padding-left: max(4px, env(safe-area-inset-left));
+    padding-right: max(4px, env(safe-area-inset-right));
+  }
+}
+
+/* G8L-212 the page stays locked; only the minimap and the 彩虹橋 grid map zoom and pan
+   inside their own window (map-zoom.js). */
+.map-zoom-viewport { position: relative; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+.map-zoom-content { transform-origin: 0 0; will-change: transform; }
+.map-zoom-controls { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; gap: 4px; }
+.map-zoom-controls button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 8px;
+  background: rgb(10 20 30 / 62%);
+  color: #fff;
+  font: 600 18px/1 -apple-system, 'Microsoft JhengHei', sans-serif;
+  cursor: pointer;
 }

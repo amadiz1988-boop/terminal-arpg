@@ -14,6 +14,10 @@ import {KRM} from '../krm-release-identity.mjs';
 import {krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount,processes,closureProcessIdentity,observeG95Closure} from '../krm-g95-failed-closure.mjs';
+import {readFinalizedPredecessor,deriveWebRelease} from '../krm-web-only-inputs.mjs';
+import {sealReleaseData,bytesHash,dataHash} from '../krm-release-data.mjs';
+import {buildWebAuthorityProposal} from '../krm-web-authority-publication.mjs';
+import {validateToolingAuthority,REPOSITORY} from '../krm-v2-authority.mjs';
 const json=v=>JSON.stringify(v,null,2)+'\n';
 test('existing contract, release data and CLI import orders retain JSON output',()=>{
   for(const file of ['krm-executor-contract.mjs','krm-release-data.mjs']){
@@ -22,7 +26,7 @@ test('existing contract, release data and CLI import orders retain JSON output',
     assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).result,'PASS');
   }
 });
-function fixture(t,{sql_contract}={}){
+function fixture(t,{sql_contract,finalizedProduct=false}={}){
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'gacha-predispatch-')));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const put=(p,v)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='string'?v:json(v));return f;};
@@ -33,14 +37,40 @@ function fixture(t,{sql_contract}={}){
     snapshot.processes[n]={pid:snapshot.pids[n],started_at:'2026-10-13T05:20:14.328Z',executable_path:f};native[n]={...snapshot.processes[n],sha256:hash(f)};}
   const productFile=put('.local/ro-stack/krm-transactions/'+P.product+'/final-receipt.json',{result:'PROMOTED'}),productRef=reference(root,productFile);
   put('.local/ro-stack/krm-transactions/'+P.product+'/journal.json',{status:'FINALIZED'});
+  if(finalizedProduct){
+    const prefix='.local/ro-stack/krm-transactions/'+P.product,app='ops/ro-stack/dashboard/app.js',bytes=Buffer.from('original payload\n'),
+      H=s=>bytesHash(Buffer.from(s)),asset='2'.repeat(40),release={web_sha:P.currentWeb,native_sha:P.native,asset_sha:asset},
+      files=[{path:app,sha256:bytesHash(bytes),source_class:'GIT_SOURCE'}],
+      rd=sealReleaseData({schema_version:'krm-release-data-v2',release_id:P.product,owner_task_id:P.owner,kind:'NATIVE_SUCCESSOR',
+        executor:{schema_version:'krm-fixed-executor-v2',sha256:H('executor'),adapter:'canonical-krm-native'},
+        sources:Object.fromEntries(Object.entries({web:P.currentWeb,native:P.native,assets:asset}).map(([k,sha])=>[k,{repository:REPOSITORY,ref:'refs/heads/fixture',sha}])),
+        predecessor:{product:{deploy_id:'OLDER',fence:40,receipt_sha256:H('older'),inventory_sha256:H('inventory'),native_sha:P.native,asset_sha:asset},
+          transaction:{transaction_id:'OLDER',fence:40,revision:3,status:'FINALIZED',receipt_sha256:H('older')}},
+        inventory:[{...files[0],size:bytes.length}],changes:[{path:app,operation:'REPLACE',before_sha256:H('before'),after_sha256:files[0].sha256}],
+        private_assets:{manifest_sha256:H('manifest'),package_sha256:H('package'),required_paths:[]},
+        database:{policy:'RETAIN',schema_before:H('sql'),schema_after:H('sql'),old_code_compatible:true,automatic_destructive_rollback:false},
+        acceptance:{profile:'player-web-controls-v1',required_gates:['health','desktop','mobile']},
+        cutover:{schema_version:'krm-canonical-cutover-v2',product_version:P.product,executor_exact_sha:'5'.repeat(40),sql_identity:dataHash([]),config_identity:dataHash([]),
+          web_overlay_chain:[],mutation_scope:['NATIVE'],bundle_sha256:H('bundle'),rollback:{strategy:'EXACT_OWNED_PREIMAGES_RETAIN_SQL',automatic_destructive_sql:false,preimages_sha256:H('preimages')}}}),
+      manifest=put(prefix+'/bundle/manifest.json',{asset_release:'fixture',asset_manifest_sha256:H('manifest'),asset_package_sha256:H('package')}),
+      bundle=put(prefix+'/bundle/bundle.json',{release,files,sql:[],config:[],native:[],manifest:{path:'manifest.json',sha256:hash(manifest)}});
+    put(prefix+'/release-data.json',rd);
+    put(prefix+'/final-receipt.json',{result:'PROMOTED',transaction_id:P.product,deploy_id:P.product,release,fencing_generation:41,
+      bundle:reference(root,bundle),release_manifest_digest:rd.digest});productRef.sha256=hash(productFile);
+    put(prefix+'/journal.json',{transaction_id:P.product,status:'FINALIZED',revision:13,bundle_sha256:hash(bundle),lease:{fencing_generation:41,status:'ACTIVE'},final_receipt:productRef});
+    put(prefix+'/closed.json',{receipt:productRef});put(prefix+'/lease-released.json',{terminal_receipt:productRef});
+  }
   const old=put('ops/ro-stack/dashboard/app.js','original payload\n'),m={file_count:2,files:[{path:'ops/ro-stack/dashboard/app.js',production_preimage_sha256:hash(old)},
     {path:'public/ro/new.png',production_preimage:'ABSENT'}]};m.manifest_digest=manifestDigest(m);
   const mf=put(tx+'/manifest.json',m),sql=KRM.sql.map(r=>({path:r.path,sha256:r.git_blob_sha256}));
   const state={production_drift:'OPEN',drift_reason:'KRM_WEB_ONLY_PENDING',deployment_lease:'ACTIVE',pending_krm_transaction:P.transaction,fencing_generation:42,
-    current_web_git_sha:P.currentWeb,current_native_git_sha:P.native,current_deploy_id:P.product};
+    current_web_git_sha:P.currentWeb,current_native_git_sha:P.native,current_deploy_id:P.product,
+    ...(finalizedProduct?{deployment_disposition:'PROMOTED',current_asset_git_sha:'2'.repeat(40),last_deploy_receipt:productRef.path,last_deploy_receipt_sha256:productRef.sha256}:{})};
   const lease={lease_id:P.leaseId,owner_task_id:P.owner,transaction_id:P.transaction,status:'ACTIVE',fencing_generation:42};
   const a={eligible:true,transaction_id:P.transaction,owner_task_id:P.owner,manifest:{sha256:hash(mf)},manifest_digest:m.manifest_digest,
-    source:{tooling:{sha:P.tooling},source:{sha:P.ui}},native_identity:native,baseline:{current_fence:41,product:{transaction_id:P.product,final_receipt:productRef},native:[],config:[],absent:[],sql,...(sql_contract?{sql_contract}:{})}};
+    source:{tooling:{sha:P.tooling},source:{sha:P.ui}},native_identity:native,baseline:{current_fence:41,
+      ...(finalizedProduct?{transaction:{transaction_id:P.product,fence:41,revision:13,status:'FINALIZED',receipt_sha256:productRef.sha256}}:{}),
+      product:{transaction_id:P.product,final_receipt:productRef},native:[],config:[],absent:[],sql,...(sql_contract?{sql_contract}:{})}};
   const af=put(tx+'/admission.json',a),plan=put(tx+'/web-only-plan.json',{lease,admission:{sha256:hash(af)},manifest:{sha256:hash(mf)}});
   put(tx+'/journal.json',{schema_version:'krm-release-data-v2',transaction_id:P.transaction,owner_task_id:P.owner,status:'READY',revision:1,stages:{},lease});
   put(STATE,state);put(KRM_LEASE,lease);put(KRM_PENDING,{...lease,status:'READY'});
@@ -56,6 +86,47 @@ function fixture(t,{sql_contract}={}){
   return {root,txRoot,put,args,m,old,procs,snapshot,pins};
 }
 async function proof(f){const p=await precheckGachaPredispatch({...f.args,action:'predispatch-precheck'}),file=f.put('proof.json',p);return {...f.args,proofFile:file,proofSha256:hash(file)};}
+test('FINALIZED fence41 plus authentic FAILED_CLOSED fence42 derives forward admission for fence43',async t=>{
+  const f=fixture(t,{finalizedProduct:true});await closeGachaPredispatch(await proof(f),{lock:lockExecutor});
+  const before=txManifest(f.root),p=readFinalizedPredecessor(f.root,P.product,{closureOptions:{testMode:true,gachaPins:f.pins}}),
+    control=read(path.join(f.txRoot,'journal.json'));
+  assert.equal(p.product.fence,41);assert.deepEqual(p.transaction,{transaction_id:P.transaction,fence:42,revision:2,status:'FAILED_CLOSED',receipt_sha256:control.terminal_receipt.sha256});
+  const source={sha:'6b18929200250339f9e32c60787006377b5fc0cb',paths:['ops/ro-stack/dashboard/app.js'],read:()=>Buffer.from('forward payload\n')},
+    executor={sha:'6'.repeat(40),fingerprint:'7'.repeat(64)},transaction='PC10_G8L169_WEB6B18_FORWARD_20261014',
+    d=deriveWebRelease({predecessor:p,source,webRef:'refs/heads/fixture',owner:P.owner,transaction,productVersion:transaction,executor}),
+    authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:REPOSITORY,
+      tooling_ref:'refs/heads/codex/canonical-deployment-tooling-v2',tooling_sha:'8'.repeat(40),executor_schema:'krm-fixed-executor-v2',release_manifest_schema:'krm-release-data-v2',
+      release_admissions:{[P.transaction]:{status:'ACTIVE',historical:true}}},
+    facts={repository:REPOSITORY,head:executor.sha,remote_tooling_sha:executor.sha,clean:true,fingerprint:executor.fingerprint},
+    proposal=buildWebAuthorityProposal(authority,d,facts);
+  assert.equal(validateToolingAuthority(d,proposal,facts).executor_sha,executor.sha);
+  assert.deepEqual(proposal.release_admissions[P.transaction],authority.release_admissions[P.transaction]);
+  assert.equal(d.predecessor.transaction.fence+1,43);assert.deepEqual(txManifest(f.root),before,'reader/derivation do not write fixture state');
+  assert.throws(()=>deriveWebRelease({predecessor:p,source,webRef:'refs/heads/fixture',owner:P.owner,
+    transaction:P.transaction,productVersion:P.transaction,executor}),/RELEASE_IDENTITY/,'closed transaction cannot be reused');
+});
+test('fence43 reader refuses a predecessor before closure',t=>{
+  const f=fixture(t,{finalizedProduct:true}),before=txManifest(f.root);
+  assert.throws(()=>readFinalizedPredecessor(f.root,P.product,{closureOptions:{testMode:true,gachaPins:f.pins}}),/ACTIVE_LEASE_OR_PENDING/);
+  assert.deepEqual(txManifest(f.root),before);
+});
+for(const [name,mutate] of [
+  ['ACTIVE shared lease',f=>f.put(KRM_LEASE,{status:'ACTIVE'})],
+  ['pending transaction',f=>f.put(KRM_PENDING,{transaction_id:P.transaction})],
+  ['ACTIVE control journal',f=>f.put(path.relative(f.root,f.txRoot)+'/journal.json',{...read(path.join(f.txRoot,'journal.json')),status:'ACTIVE'})],
+  ['missing closure release',f=>fs.unlinkSync(path.join(f.txRoot,'failed-closure/lease-released.json'))],
+  ['fence gap',f=>f.put(STATE,{...read(path.join(f.root,STATE)),fencing_generation:44})],
+  ['fence reuse',f=>f.put(STATE,{...read(path.join(f.root,STATE)),fencing_generation:41})],
+  ['terminal hash drift',f=>fs.appendFileSync(path.join(f.txRoot,'failed-closure/terminal.json'),' ')],
+  ['latest control mismatch',f=>{const s=read(path.join(f.root,STATE));s.latest_deployment_transaction_state.revision++;f.put(STATE,s);}],
+  ['foreign ACTIVE transaction',f=>f.put('.local/ro-stack/krm-transactions/FOREIGN/journal.json',{status:'ACTIVE'})],
+])test('fence43 reader fails closed on '+name,async t=>{
+  const f=fixture(t,{finalizedProduct:true});await closeGachaPredispatch(await proof(f),{lock:lockExecutor});mutate(f);
+  const before=txManifest(f.root);
+  assert.throws(()=>readFinalizedPredecessor(f.root,P.product,{closureOptions:{testMode:true,gachaPins:f.pins}}),
+    e=>/^(KRM_|G95_|GACHA_)/.test(e.message)||e.code==='ENOENT');
+  assert.deepEqual(txManifest(f.root),before,'rejection is read-only');
+});
 function originalEvidence(f){return ['manifest.json','admission.json','web-only-plan.json','web.intent.json','web.attempt.json'].map(n=>hash(path.join(f.txRoot,n)));}
 function txManifest(root){
   const out={};const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
