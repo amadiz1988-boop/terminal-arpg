@@ -1,3 +1,12 @@
+## 2026-10-15T02:56:11+08:00 | G8L-103 | RESULT Claude Cli 管家：#80 F1 push fa676fa1，Sonnet 複審 CLEAN
+- 分支 feat/G8L-103-login-self-register：44a9f7e6..fa676fa1 一般 fast-forward push（無 force）；推前確認 Codex 最後 commit 23:27、無 worktree 佔用
+- web-runtime-source-policy.mjs:55 IMPORT_MODULES 加 password-account-gate；dashboard.mjs:911-913 passwordLoginEnabled 移到 serviceEntryAdmission 之後（ReferenceError 原仍存在，已修）；test-service-entry-admission ctx 補 codedErrorBody
+- 測試：login-register 22、login-register-backend 22、google-oauth-account 10 PASS；node --check、diff --check PASS；service-entry-admission 19/21、krm-web-only-inputs 1/25 失敗為 merge-base 既有
+- 獨立 Sonnet 複審（claude-sonnet-5-5 medium，隱藏視窗）VERDICT: CLEAN，2 Low（409 可探測帳號、限流 catch 全回 429）；已留言 PR #80、Linear G8L-103
+- 未合併、未部署；origin/main 已到 e16640d3，合併前需重跑
+
+Refs G8L-103
+
 ## 2026-10-15T02:53:07+08:00 | G8L-228 | START 錯誤畫面限遊戲框＋重試鈕進第一屏（run 2）
 - 依專案管家裁定：基底改為 PR #91 head 1b192938（G8L-227 錯誤頁，已熱修上線，不在 main）；分支 fix/G8L-228-error-screen-frame，不推 #91 分支。
 - 量 1280x800、390x844；全視窗則改成只在遊戲框內；.service-entry-transition 與 G8L-227 錯誤頁的重試鈕移到第一屏。傳送影片、傳送中提示、對話框維持全視窗不動。
