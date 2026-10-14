@@ -1,3 +1,26 @@
+## 2026-10-14 18:59:06 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
+
+STATUS = START
+MODEL = gpt-6.1-sol
+EFFORT = ultra
+MODEL_SOURCE = 本 run launch.ps1 啟動設定
+AUTHORIZATION = 使用者 2026-10-14 18:27 正式部署授權；專案管家 18:49 技術決定繼續；本次直接派工覆蓋前 run 以測試帳號 409 為阻擋的處置。
+WORKSPACE_ROOT = C:/Users/Administrator/.codex/worktrees/cardrate5c-deploy-run
+BRANCH = control-log，位於本 run 獨立 control-log-local clone
+ROUTING_MATCH = YES，來源為本次使用者直接指定 cwd 與工作目錄
+
+範圍卡：只在正式 conf/import/battle_conf.txt 加入 item_drop_card_min: 500 與 item_drop_card_max: 500，三項卡片倍率維持 100，其他設定保持。問題等級為證明保證；最小解為保留精確上一版、冒煙通過後修改兩行、優先合法熱載，入口不可用時執行指定 map-only 優雅重啟。驗收為登入 HTTP 200、既有角色 AUTO_FARM 打怪紀錄、ready 與 Char login、執行中 min/max/倍率讀回、一般／BOSS／MVP 抽樣計算及回滾命令。TEST_PLAYER 掛機 HTTP 409 LEGACY_OPENKORE_MIGRATION_REQUIRED 記後續待辦，依直接指示不阻擋。
+
+已核正式 PID 5864 與執行路徑；battle_conf.txt 目前只有既有 ammunition policy。只參考使用者指定 cardrate5b-deploy-run 的既有工具、精確版本公式與前次證據，以及 cardrate-deploy-run 的 restart-map.ps1／publish_control.py；兩個目錄保持唯讀，重啟工具以 EvidenceName 將輸出導向本 run。WHY_CROSS_WORKTREE_SEARCH_REQUIRED = 直接派工指定沿用既有 runtime 讀回、source、samples 與優雅重啟，避免新增控制路徑。
+
+正式路徑：C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena。密碼與金鑰只讀 C:/Users/Administrator/.ro-secrets/，不輸出或保存到證據。原始資料中的倍率計算與 clamp 後原生加成保留；VIP +50% 的條件計算為 7.5%，等級差及裝備／狀態影響另列，不宣稱所有玩家情境恆為 5%。
+
+失敗保護：任何範圍內套用或驗證失敗即還原上一版，確認 map-server 正在執行；若未執行，使用指定 restart-map.ps1 啟動並核對 ready＋Char login。重啟途中不中斷。上線或失敗先寫 LIVE.md；CONTROL_LOG RESULT push 並核對後才貼 Linear，再寫含 commit、留言 id、回滾路徑及待辦的 RESULT.md。
+
+本次排除程式碼部署、main push、Native #5、DB／玩家資料修復、完整 KRM、其他 worktree 修改、非指定程序終止、手改 transaction／lease、force；bc9a3a33 與 _tmp_clog.md 保留。紀錄流程為 UTF-8、置頂、單檔 git commit -F、push 前 pull --rebase、普通 push、遠端零衝突標記與歷史保留核讀。預估正式兩行與本 run 沿用工具、備份、證據；本 START 尚無正式套用或重啟。
+
+Refs G8L-106
+
 ## 2026-10-14T18:57:47+08:00 | G8L-216 | G8L-216: 部署工具簡化實作 RESULT（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 74c3931、Linear f02a88f0。
