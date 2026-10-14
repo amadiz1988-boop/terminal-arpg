@@ -15,6 +15,21 @@ function Invoke-WebOnlyGate([string]$Phase) {
   Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-dashboard-web-gate.mjs'),$plan.Production,$OwnerTaskId,
     $script:webOnlyTransaction,$Phase,$plan.ManifestPath,$plan.ManifestHash) 'G95_WEB_GATE_BLOCKED'
 }
+function Restore-WebOnlyPreimages {
+  Assert-WebOnlyOwnership
+  foreach($entry in $plan.Entries){
+    if(Test-Path -LiteralPath $entry.Target){
+      if(-not (Test-Path -LiteralPath $entry.Target -PathType Leaf)){throw 'G95_WEB_RECOVERY_TARGET_NOT_FILE'}
+      $current=Get-Sha256 $entry.Target
+      if($current -ine $entry.CandidateHash -and ($entry.PreimageAbsent -or $current -ine $entry.PreimageHash)){throw 'G95_WEB_RECOVERY_CURRENT_DRIFT'}
+    }elseif(-not $entry.PreimageAbsent){throw 'G95_WEB_RECOVERY_CURRENT_MISSING'}
+    if(-not $entry.PreimageAbsent -and (Get-Sha256 (Join-Path $runRoot ('backup/'+$entry.Path))) -ine $entry.PreimageHash){throw 'G95_WEB_BACKUP_CHANGED'}
+  }
+  Restore-All $plan.Entries $runRoot
+  $restored=Test-Preimages $plan.Entries
+  if(-not $restored.pass){throw 'G95_WEB_ROLLBACK_PREIMAGE_FAILED'}
+  return $restored
+}
 function Invoke-WebOnlyDashboard {
   if (($G95Transaction -and $V2Transaction) -or $KrmPhase -or $KrmTransaction -or $KrmWebRecovery -or
       $G108DashboardRecovery -or $G108DashboardReconcile -or $V2DashboardRecovery -or $Precheck -or
@@ -69,8 +84,7 @@ function Invoke-WebOnlyDashboard {
     Assert-Topology (Get-Topology) $before.NativePids -AllowDashboardDown
     $failurePhase='FILE_REPLACEMENT'
     if($Rollback){
-      Assert-WebOnlyOwnership;Restore-All $plan.Entries $runRoot
-      if(-not (Test-Preimages $plan.Entries).pass){throw 'G95_WEB_ROLLBACK_PREIMAGE_FAILED'}
+      $null=Restore-WebOnlyPreimages
       $script:changedPaths=@($plan.Entries | ForEach-Object {$_.Path})
     }else{
       $index=0
@@ -97,17 +111,31 @@ function Invoke-WebOnlyDashboard {
       web_git_sha=$gate.web_git_sha;native_git_sha=$gate.native_git_sha;test_mode=[bool]$TestMode;
       dashboard_pid_before=$before.DashboardPid;dashboard_pid_after=$after.DashboardPid;dashboard_caller_job_proof=$script:krmCallerJobProof;
       native_pids_before=$before.NativePids;native_pids_after=$after.NativePids;listener_counts_before=$before.Counts;listener_counts_after=$after.Counts;
-      directory_fsync='UNAVAILABLE_WIN32';
+      directory_fsync=$null;
       health_before=$before.Health;health_after=$after.Health;rollback_performed=[bool]$Rollback;files_changed=$script:changedPaths;
       files=@($plan.Entries | ForEach-Object {[ordered]@{path=$_.Path;candidate_sha256=$_.CandidateHash;production_preimage_sha256=$_.PreimageHash}})}
     if($gate.rollback_continuation){$record['rollback_continuation']=$gate.rollback_continuation}
     Write-KrmDurableRecord $receiptFile $record
     return $record
   }catch{
-    $original=$_
-    # Retain the owned attempt for explicit recovery; never dispatch a second attempt.
-    try{if(Test-Path -LiteralPath $runRoot){Write-KrmDurableRecord (Join-Path $runRoot ('failure-'+[guid]::NewGuid().ToString('N')+'.json'))
-      @{result='STOP_RECOVER';transaction_id=$script:webOnlyTransaction;phase=$failurePhase;error=$original.Exception.Message;dashboard_stopped=$stopped;directory_fsync='UNAVAILABLE_WIN32'}}}
+    $original=$_;$recovery=@{result='NOT_STARTED';phase=$failurePhase}
+    if($Deploy -and $failurePhase -ceq 'FILE_REPLACEMENT'){
+      try{
+        $recovery.preimages=Restore-WebOnlyPreimages
+        Assert-WebOnlyOwnership;Assert-Topology (Get-Topology) $before.NativePids -AllowDashboardDown
+        if((Get-Topology).DashboardPid -gt 0){throw 'G95_WEB_RECOVERY_DASHBOARD_ALREADY_RUNNING'}
+        Invoke-DashboardStart
+        $recovered=Get-Topology;Assert-Topology $recovered $before.NativePids
+        if(-not $TestMode -and ($script:krmCallerJobProof.caller_job_member -ne $false -or $script:krmCallerJobProof.caller_end_survival -cne 'PASS' -or $script:krmCallerJobProof.node.pid -ne $recovered.DashboardPid)){throw 'G95_WEB_CALLER_SURVIVAL_UNPROVEN'}
+        Assert-WebOnlyOwnership;Resume-WebWatchdog;$stopped=$false
+        $recovery.result='PREIMAGE_RESTORED';$recovery.topology=$recovered;$recovery.restored_paths=@($script:restoredPaths)
+      }catch{$recovery.result='FAILED';$recovery.error=$_.Exception.Message;$original.Exception.Data['rollback_error']=$_.Exception.Message}
+    }
+    # The original dispatch failed even when its owned rollback restored health.
+    # Keep its immutable evidence; never replay the product payload.
+    try{if(Test-Path -LiteralPath $runRoot){Write-KrmDurableRecord -Path (Join-Path $runRoot ('failure-'+[guid]::NewGuid().ToString('N')+'.json')) -Value @{result='STOP_RECOVER';transaction_id=$script:webOnlyTransaction;owner_task_id=$OwnerTaskId;lease_id=$gate.lease_id;fencing_generation=$gate.fencing_generation;
+        manifest_sha256=$plan.ManifestHash;phase=$failurePhase;error=$original.Exception.Message;dashboard_stopped=$stopped;directory_fsync=$null;
+        native_pids_before=$before.NativePids;dashboard_pid_before=$before.DashboardPid;rollback=$recovery;dashboard_caller_job_proof=$script:krmCallerJobProof}}}
     catch{$original.Exception.Data['evidence_write_error']=$_.Exception.Message}
     throw $original
   }

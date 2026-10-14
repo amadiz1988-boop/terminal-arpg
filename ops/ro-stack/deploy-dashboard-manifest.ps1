@@ -324,6 +324,9 @@ function Assert-Topology($State, [int[]]$ExpectedNativePids = @(), [switch]$Allo
 }
 
 function Write-Receipt([string]$Path, $Value) {
+  $directory=Split-Path -Parent $Path
+  $sync=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'
+  if($Value -is [Collections.IDictionary] -and $Value.Contains('directory_fsync')){$Value['directory_fsync']=@{phase='BEFORE_PUBLICATION';result=$sync.result;platform=$sync.platform;code=$sync.code}}
   $bytes=ConvertTo-GovernanceJsonBytes $Value 30
   $temporary=$Path+'.'+[guid]::NewGuid().ToString('N')+'.partial'
   $stream=$null;$failure=$null
@@ -331,6 +334,8 @@ function Write-Receipt([string]$Path, $Value) {
     $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null
     [IO.File]::Move($temporary,$Path)
+    $published=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'
+    [Console]::Error.WriteLine('KRM_DIRECTORY_FSYNC_AFTER_PUBLICATION:'+($published | ConvertTo-Json -Compress -Depth 4))
   } catch { $failure=$_;throw }
   finally {
     try{if($stream){$stream.Dispose()}}catch{if($failure){$failure.Exception.Data['cleanup_error']=$_.Exception.Message}else{$failure=$_}}

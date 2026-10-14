@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync,spawn} from 'node:child_process';
 import {GACHA_CLOSURE_PINS as P,GACHA_CLOSURE_SCHEMA,precheckGachaPredispatch,closeGachaPredispatch,gachaClosureContinuation,validateGachaClosureAuthority,writeGachaObservationFailure} from '../krm-gacha-predispatch-closure.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
+import {EXECUTOR_ALLOCATION_TIMEOUT_MS} from '../krm-durable-record.mjs';
 import {STATE,hash,read,reference,equal,writeNew} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {KRM} from '../krm-release-identity.mjs';
@@ -154,7 +155,30 @@ test('shared allocation gate closes the stale-lock double-close window',async t=
     contenders++;assert.throws(()=>lockExecutor({txRoot:f.txRoot,transactionId:P.transaction}),/KRM_EXECUTOR_BUSY/);
   }return unlink(p);});
   assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');
-  assert.equal(contenders,1);assert.equal(fs.existsSync(path.join(f.txRoot,'.executor-lock-allocation')),false);
+  assert.equal(contenders,1);assert.equal(fs.readdirSync(f.txRoot).some(n=>n.startsWith('.executor-lock-allocation')),false);
+});
+test('a really killed allocation holder is retained until timeout then safely reclaimed',async t=>{
+  const f=fixture(t),args=await proof(f),signal=path.join(f.root,'allocation-ready');
+  const worker=f.put('allocation-worker.json',{args,snapshot:f.snapshot,processes:f.procs,sql:await f.args.adapter.sql(),signal,cut:'allocation'});
+  const child=spawn(process.execPath,[fileURLToPath(new URL('./fixtures/gacha-closure-kill-worker.mjs',import.meta.url)),worker],{windowsHide:true,stdio:'ignore'});
+  const exited=new Promise(resolve=>child.once('exit',resolve));
+  try{
+    const deadline=Date.now()+20000;while(!fs.existsSync(signal)&&Date.now()<deadline&&child.exitCode===null)await new Promise(r=>setTimeout(r,20));
+    assert.ok(fs.existsSync(signal));const names=fs.readdirSync(f.txRoot).filter(n=>n.startsWith('.executor-lock-allocation-'));
+    assert.equal(names.length,1);const gate=path.join(f.txRoot,names[0]);
+    child.kill('SIGKILL');await exited;
+    await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);assert.equal(fs.existsSync(gate),true);
+    // Only the fixture's clock state is accelerated; the killed PID is real.
+    const old=new Date(Date.now()-EXECUTOR_ALLOCATION_TIMEOUT_MS-1000);fs.utimesSync(gate,old,old);
+    assert.equal((await precheckGachaPredispatch(f.args)).result,'PASS');assert.equal(fs.existsSync(gate),true);
+    assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');assert.equal(fs.existsSync(gate),false);
+  }finally{if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited;}}
+});
+test('a live allocation holder remains BUSY even after timeout',async t=>{
+  const f=fixture(t),args=await proof(f),gate=path.join(f.txRoot,'.executor-lock-allocation-'+process.pid+'-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+  fs.mkdirSync(gate);const old=new Date(Date.now()-EXECUTOR_ALLOCATION_TIMEOUT_MS-1000);fs.utimesSync(gate,old,old);
+  await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),/KRM_EXECUTOR_BUSY/);assert.equal(fs.existsSync(gate),true);
 });
 test('non-Error observation failures preserve a diagnostic record',async t=>{
   const f=fixture(t);f.args.adapter.sql=()=>{throw null;};

@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {STATE,check,equal,sameHash,hash,read,at,reference,verifyReference,assertRoot,assertFiles,assertRuntime,transactionPath,writeNew} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {closeG95FailedTransaction,noActors,noDispatch,processes,closureProcessIdentity,freshHttp,terminalData,failedClosurePrefix} from './krm-g95-failed-closure.mjs';
 import {runtimeAdapter} from './deploy-native-candidate.mjs';
-import {writeNewBytes} from './krm-durable-record.mjs';
+import {writeNewBytes,assertExecutorAllocationGates} from './krm-durable-record.mjs';
 import {readWebSqlState} from './krm-web-only-executor.mjs';
 import {manifestDigest} from './web-complete-manifest.mjs';
 import {canonicalLiveAuthority} from './krm-v2-authority.mjs';
@@ -156,7 +157,8 @@ function alreadyClosed(c){
   verifyGachaClosurePacket(packet,r=>read(at(c.root,r.path)),c.testMode?{testMode:true,gachaPins:c.pins}:{});
   return {result:'ALREADY_FAILED_CLOSED',message:'already closed',transaction_id:c.pins.transaction,lease:'RELEASED',pending:null,packet};
 }
-export function checkGachaClosureLock(c){
+export function checkGachaClosureLock(c,{allocationGate=null}={}){
+  assertExecutorAllocationGates(c.txRoot,allocationGate);
   const file=at(c.txRoot,'executor.lock.json');if(!fs.existsSync(file))return null;
   const raw=fs.readFileSync(file),claim=JSON.parse(raw.toString('utf8'));
   check(claim.transaction_id===c.pins.transaction&&Number.isSafeInteger(claim.pid)&&claim.pid>0&&
@@ -174,12 +176,12 @@ export async function closeGachaPredispatch(args,{lock}={}){
   check(path.isAbsolute(args.proofFile||'')&&sameHash(hash(args.proofFile),args.proofSha256),'GACHA_CLOSURE_PRECHECK_PROOF_REQUIRED');
   const proof=read(args.proofFile);check(proof.result==='PASS'&&proof.schema_version===c.schema&&equal(proof.anchors,anchors(c.pins))&&
     proof.transaction_id===c.pins.transaction&&proof.owner_task_id===c.pins.owner&&proof.product_mutated===false&&proof.runtime_restarted===false,'GACHA_CLOSURE_PRECHECK_PROOF_CHANGED');
-  return closeG95FailedTransaction(args,{lock:ctx=>lock(ctx,{reclaimStale:false,beforeClaim:()=>{
-    const stale=checkGachaClosureLock(c);
+  return closeG95FailedTransaction(args,{lock:ctx=>lock(ctx,{reclaimStale:false,beforeClaim:({allocationGate})=>{
+    const stale=checkGachaClosureLock(c,{allocationGate});
     if(stale){
       writeNewBytes(at(c.txRoot,'abandoned-lock-'+randomUUID()+'.json'),stale.raw);
       check(fs.readFileSync(stale.file).equals(stale.raw),'GACHA_CLOSURE_LOCK_CHANGED');
-      checkGachaClosureLock(c);fs.unlinkSync(stale.file);
+      checkGachaClosureLock(c,{allocationGate});fs.unlinkSync(stale.file);
     }
   }}),closureContext:context,inspectClosure:inspect,publicationClosure:publication,verifyTerminal:verifyGachaClosureTerminal});
 }
@@ -205,6 +207,6 @@ export function verifyGachaClosurePacket(packet,load,options={}){
   const pins=options.testMode?{...GACHA_CLOSURE_PINS,...options.gachaPins}:GACHA_CLOSURE_PINS,prefix='.local/ro-stack/krm-transactions/'+pins.transaction+'/';
   const map=new Map(packet.map(r=>[r.original_path??r.path,r]));
   check(map.size===packet.length&&equal([...map.keys()].sort(),packetNames.map(n=>prefix+n).sort()),'GACHA_CLOSURE_PACKET_SCOPE');
-  const get=p=>{const r=map.get(p);check(r,'GACHA_CLOSURE_PACKET_MISSING');return r;},root=path.resolve('.');
+  const get=p=>{const r=map.get(p);check(r,'GACHA_CLOSURE_PACKET_MISSING');return r;},root=path.parse(fileURLToPath(import.meta.url)).root;
   return verifyGachaClosureData(root,transactionPath(root,pins.transaction),load(get(prefix+'journal.json')),p=>load(get(p)),p=>get(p).sha256,{testMode:options.testMode===true,pins});
 }

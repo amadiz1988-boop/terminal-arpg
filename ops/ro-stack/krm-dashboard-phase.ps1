@@ -52,6 +52,7 @@ function Get-KrmRealPath([string]$Path) {
   return $value.TrimEnd([char[]]"`r`n").TrimEnd('\')
 }
 function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
+  if($PayloadBudgetMilliseconds -gt 0 -and $script:krmPayloadClock -and $script:krmPayloadClock.ElapsedMilliseconds -ge $PayloadBudgetMilliseconds){throw 'KRM_PAYLOAD_BUDGET_EXCEEDED'}
   if ($Gate.control_files) {
     foreach ($r in $Gate.control_files) { if ((Get-Sha256 (Get-KrmBoundedPath $Root $r.path)) -ine [string]$r.sha256) { throw 'KRM_ABORT_CONTROL_CHANGED' } }
   }
@@ -351,6 +352,7 @@ function Invoke-KrmDashboardReverse {
   } finally { if ($script:watchdogChanged) { Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog } }
 }
 function Invoke-KrmDashboardPhase {
+  $script:krmPayloadClock=[Diagnostics.Stopwatch]::StartNew()
   if ($Rollback) { return Invoke-KrmDashboardReverse }
   $plan = $null
   $runRoot = $null
