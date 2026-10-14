@@ -1,3 +1,8 @@
+## 2026-10-14T19:05:09+08:00 | G8L-216 | G8L-216: PR 76 硬規則改新路徑與 reload／備份還原 hook START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head ce170a0d）。授權：專案管家 18:59 裁示（使用者 17:51 已核准移除 SHA pin／lease／fence 比對）。
+- 範圍：(1) AGENTS.md 與 agents-pc-dispatch.md 的 GitHub First Production 硬規則改為新路徑：只留備份、一鍵回滾、玩家資料保護；單項部署、不翻歷史、部署前先做影響／相依檢查；註明 #76 合併前正式機沿用舊流程。(2) 新增 rAthena 設定 reload hook 與玩家資料備份／還原 hook；只有寫玩家資料才備份，純設定部署保留前一版以便換回。(3) 正式 login／AFK smoke 接 TEST_PLAYER 流程，帳密只從 .ro-secrets\test-player.env 讀，不寫入 log 或輸出。(4) 非正式暫存環境實跑一次部署與一次回滾。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不輸出帳密、不用本機憑證呼叫 GitHub API、不 force push、不 push main、不 merge、不部署正式機。KRM NOT_TOOLING 以獨立 re-pin commit 處理。
 ## 2026-10-14T19:01:31.538+08:00 | G8L-212 | Web PR #72 唯讀差異複審 3 RESULT
 
 判定：NOT CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 0／LOW 1。model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1。START=60b657a744b7db643b3ff2870d02882f3faed461，已普通推送並確認遠端原文與零衝突標記。
