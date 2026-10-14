@@ -460,19 +460,8 @@ export function assertRoot(root,testMode) {
   else check(resolved.toLowerCase()===canonical.toLowerCase(),'CANONICAL_PRODUCTION_REQUIRED');
   return resolved;
 }
-// Each durable record is flushed before its atomic publication. Temp files from
-// an interrupted write are retained; they never count as authoritative records.
-export function writeNew(file,value) {
-  fs.mkdirSync(path.dirname(file),{recursive:true});
-  const partial=file+'.'+randomUUID()+'.partial',fd=fs.openSync(partial,'wx');
-  try {fs.writeFileSync(fd,JSON.stringify(value,null,2)+'\n');fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
-  // An exclusive hard-link publishes the fully flushed inode atomically and
-  // fails if another writer already published this exact authoritative name.
-  fs.linkSync(partial,file);fs.unlinkSync(partial);
-}
-export function atomic(file,value) {
-  const temp=file+'.'+randomUUID()+'.tmp';writeNew(temp,value);fs.renameSync(temp,file);
-}
+import {writeNew,atomic} from './krm-durable-record.mjs';
+export {writeNew,atomic};
 export function reference(root,file) {
   const relative=path.relative(root,file).replaceAll('\\','/');
   check(at(root,relative)===path.resolve(file),'KRM_REFERENCE_ESCAPE');

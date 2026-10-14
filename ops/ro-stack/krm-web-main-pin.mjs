@@ -1,4 +1,4 @@
-import {isGachaPrivateAddition} from './krm-release-data.mjs';
+import {isGachaPrivateAddition,GACHA_CLOSED_CONTROL_TRANSACTION} from './krm-release-data.mjs';
 // One forward Web release; historical releases keep their original authority.
 export const WEB_FORWARD_SHA='6b18929200250339f9e32c60787006377b5fc0cb';
 export const WEB_FORWARD_PREDECESSOR='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';
@@ -21,8 +21,11 @@ export function assertMainWebForward(d){
     new RegExp('^PC10_G8L169_WEB'+web.sha.slice(0,4).toUpperCase()+'_FORWARD_20\\d{6}$').test(d.release_id||'');
   need((d.kind==='WEB_ONLY'||privateAdd)&&(legacy||mainGacha)&&d.owner_task_id===WEB_FORWARD_OWNER&&
     d.executor?.adapter==='canonical-dashboard','SCOPE');
-  need(p?.deploy_id===WEB_FORWARD_PREDECESSOR&&t?.transaction_id===p.deploy_id&&
-    t.status==='FINALIZED'&&p.fence===41&&t.fence===41&&t.receipt_sha256===p.receipt_sha256&&
+  const finalized=t?.transaction_id===p?.deploy_id&&t?.status==='FINALIZED'&&t.fence===41&&t.receipt_sha256===p.receipt_sha256,
+    closed=t?.transaction_id===GACHA_CLOSED_CONTROL_TRANSACTION&&t.status==='FAILED_CLOSED'&&t.fence===42&&t.revision===2&&
+      /^[a-f0-9]{64}$/i.test(t.receipt_sha256||'')&&t.receipt_sha256!==p?.receipt_sha256;
+  need(d.release_id!==t?.transaction_id,'SCOPE');
+  need(p?.deploy_id===WEB_FORWARD_PREDECESSOR&&p.fence===41&&(finalized||closed)&&
     d.sources.native.sha===p.native_sha&&(privateAdd?d.sources.assets.sha!==p.asset_sha:d.sources.assets.sha===p.asset_sha),'FINALIZED_PREDECESSOR');
   need(JSON.stringify(d.cutover?.mutation_scope)===JSON.stringify(privateAdd?['WEB','ASSETS']:['WEB'])&&
     d.cutover.web_overlay_chain?.length===0&&d.cutover.bundle_sha256===null,'WEB_ONLY_SCOPE');

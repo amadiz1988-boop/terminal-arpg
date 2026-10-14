@@ -42,6 +42,11 @@ const authority=d=>({schema_version:'canonical-deployment-authority-v2',status:'
 const moved=(changed,{ancestor=true}={})=>({head:s('b'),remote_tooling_sha:s('b'),clean:true,repository:REPOSITORY,fingerprint:h('6'),
   tooling_continuation:{pinned_sha:s('a'),head_sha:s('b'),ancestor,changed_paths:changed,diff_sha256:h('5')}});
 const code=(fn)=>{try{fn();}catch(e){return [e.message,e.details?.reason];}return null;};
+test('V2 admits the new adapter while durable V1 retains its original path scope',()=>{
+  const p='ops/ro-stack/krm-dashboard-web-only.ps1';
+  assert.equal(classifyToolingDiff([p],release()).tooling_only,true);
+  assert.equal(classifyToolingDiff([p],release(),'krm-tooling-only-continuation-v1').tooling_only,false);
+});
 
 test('tooling diff classification keeps release content and unknown paths fail-closed',()=>{
   const d=release();
@@ -101,6 +106,8 @@ test('git facts and readback re-prove a tooling-only continuation and reject tam
   assert.deepEqual(facts.tooling_continuation.changed_paths,['ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/tests/test-y.mjs']);
   const x=validateToolingContinuation(d,authority(d),facts,REPOSITORY);
   assert.equal(verifyToolingContinuationRecord(x,d,r.root),true);
+  const legacy={...x,schema_version:'krm-tooling-only-continuation-v1'};delete legacy.record_sha256;
+  assert.equal(verifyToolingContinuationRecord({...legacy,record_sha256:dataHash(legacy)},d,r.root),true);
   for(const bad of [{...x,changed_paths:[x.changed_paths[0]]},{...x,diff_sha256:h('0')},{...x,head_sha:r.pinned},{...x,fingerprint:h('1')}])
     assert.throws(()=>verifyToolingContinuationRecord(bad,d,r.root),/V2_TOOLING_CONTINUATION_RECORD/);
   assert.throws(()=>verifyToolingContinuationRecord(x,release(s('a')),r.root),/V2_TOOLING_CONTINUATION_RECORD/);
