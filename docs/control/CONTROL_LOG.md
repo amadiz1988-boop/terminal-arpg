@@ -1,3 +1,16 @@
+## 2026-10-14T10:37:21.084+08:00 | G8L-106 | n4-merge START / MERGE START
+
+- 工作：依 n4-merge-run/PROMPT.md 將 Native ghost-island-rathena PR #4 admin-merge 到 main；model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1。合併不含部署。
+- 授權：任務檔記錄使用者 08:49 授權、09:02 本人確認，以本機 CI 代替 required CI status check；專案管家 10:33 核准本次合併。使用者本輪明示完整執行該任務檔。
+- 已核：PR #4 OPEN、merged=false、mergeable=true、draft=false；head=09a760af699757bb8bab9226388f09a942e4fef1，main=953340a867b90d0f19de301ba146a70225e059b3。GitHub 連接器 repo permissions.admin=true。
+- 驗收證據：同一 head 的 LOCAL_CI_PASS CONTROL_LOG 630753860e0335379f488a6e5c98c9f9bb538671、Linear 985e246d-e36a-4198-9724-ba1473011b71、PR comment6159106496；sol CLEAN review5512187723、Linear 68f01dec-7f0c-4be1-b24e-b1c333fd9cc2 均已核读。保留 34 hosted jobs NOT_RUNNABLE_LOCAL，不重跑既有 CI 或 review。
+- 合併互斥核對：terminal-arpg 167 個與 Native 25 個現有 worktree 均無 MERGE_HEAD；沒有 git merge 程序。今日 CONTROL_LOG 的其他 MERGE START 均已有 MERGE DONE，未發現其他進行中合併。control-log 已正常 fast-forward 至 bfa4a883，既有紀錄保留。
+- 分支：產品 fix/G8L-106-card-drop-rates 已推送 exact head；日誌使用共用 control-log。本輪開啟 PR 的工作分支 6 條（Web 4、Native 2）；Native 遠端 heads 54。未開 PR 的全專案活動分支數未確認。本筆日誌自身 commit/push/Linear 尚未執行。
+- 最小解：沿 #61 的核准 GitHub connector merge_pull_request，merge_method=merge 並固定 expected_head_sha；schema 無獨立 admin 參數，實際合併結果依 GitHub 回應記錄。只使用已授 required CI status check 替代，不變更 protection、不 force push、不 direct push main、不以本機 credential 呼叫 GitHub API。
+- 部署 NOT_RUN；Production 存取／寫入 0；gacha、gb-gacha28、lease、PR #63 無變更。LIVE_ACCEPTANCE NOT_RUN；玩家體驗量測 NOT_MEASURED。
+- 下一步：本筆單檔 UTF-8 git commit -F、正常 push、遠端 SHA／原文與 Linear 同文讀回全部成功後，PR 留言指定授權原文，刷新 exact head 再執行一次 merge。完成後 MERGE DONE 同步、核對 main 與分支數，依正常合併後清理規則只處理本 PR 來源分支，寫 RESULT.md。head 變動即停止回報。
+
+
 ## 2026-10-14T10:30:30.028510+08:00 | G8L-191 | LOCAL SOURCE CHECKPOINT / LIVE ACCEPTANCE BLOCKED
 
 工作：完成本機切圖根因修正、同類終止狀態稽核與 PROPOSAL。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。Web Stop 對齊 Native pending object，Rainbow 等 CONFIRMED/revision 重讀，新意圖替換終止目標；Native 切圖恢復一般 storage/sell 計算；SUPPLY_REQUIRED 重送與超容量入口修正。免費傳送獨立 default OFF 候選，部署啟用前須使用者批准；剩餘玩法只有文件。
