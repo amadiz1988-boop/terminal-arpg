@@ -121,13 +121,18 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
     canvas.append(nodes);
     stage.append(canvas);
     layout.append(stage, detail);
-    const zoom = MapZoom.attach({ viewport: stage, content: canvas, label: '彩虹橋地圖' });
+    // Same wiring as app.js worldMapZoom.
+    const zoom = MapZoom.attach({
+      viewport: stage, content: canvas, label: '彩虹橋地圖',
+      onGesture: () => RainbowWorldMap.cancelPendingTap(),
+    });
     const show = () => { detail.classList.remove('hidden'); stage.inert = true; };
     const close = () => { detail.classList.add('hidden'); stage.inert = false; };
-    RainbowWorldMap.mount({
+    const mount = () => RainbowWorldMap.mount({
       view: { ...data.worldMap, maps: data.maps }, config, nodes, detail,
       image: { complete: true, naturalWidth: 1280 }, select: () => undefined, show, close,
     });
+    mount();
     const cell = nodes.children[0];
     expect(cell.classes.has('rainbow-cell')).toBe(true);
     // A real tap: pointerdown/pointerup then click (detail 1) on whatever hit testing reaches.
@@ -139,7 +144,7 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
       target.dispatch('click', { ...at, detail: 1 });
     };
     const panelOpen = () => !detail.classes.has('hidden');
-    return { stage, cell, detail, zoom, tap, panelOpen };
+    return { stage, canvas, cell, detail, zoom, tap, panelOpen, mount };
   };
 
   it('double tap on a cell zooms in, double tap again returns to fit, panel never opens', () => {
@@ -179,6 +184,47 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
     vi.advanceTimersByTime(1000);
     expect(panelOpen()).toBe(false);
     expect(stage.dataset.mapZoom).toBe('1.00');
+  });
+
+  it('a pending single tap is cancelled by closing, reopening, redrawing or dragging the map', () => {
+    const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
+    const body = (name: string) => {
+      const start = app.indexOf(`function ${name}(`);
+      return app.slice(start, app.indexOf('\n}\n', start));
+    };
+    expect(body('closeWorldMap')).toContain('RainbowWorldMap.cancelPendingTap()');
+    expect(body('openWorldMap')).toContain('RainbowWorldMap.cancelPendingTap()');
+    expect(app).toMatch(/content: \$\('#worldMapCanvas'\),[\s\S]{0,80}onGesture: \(\) => RainbowWorldMap\.cancelPendingTap\(\)/);
+    const { stage, cell, tap, panelOpen, mount } = setup();
+    const cases: [string, () => void][] = [
+      ['close or reopen', () => RainbowWorldMap.cancelPendingTap()],
+      ['redraw', () => mount()],
+      ['drag', () => {
+        stage.dispatch('pointerdown', { pointerId: 2, clientX: 300, clientY: 200, timeStamp: Date.now() });
+        stage.dispatch('pointermove', { pointerId: 2, clientX: 340, clientY: 200 });
+        stage.dispatch('pointerup', { pointerId: 2, clientX: 340, clientY: 200, timeStamp: Date.now() });
+        stage.dispatch('click', { clientX: 340, clientY: 200, timeStamp: Date.now(), detail: 1 });
+      }],
+    ];
+    for (const [, interrupt] of cases) {
+      tap(cell);
+      vi.advanceTimersByTime(150);
+      interrupt();
+      vi.advanceTimersByTime(1000);
+      expect(panelOpen()).toBe(false);
+      expect(stage.inert).toBe(false);
+    }
+  });
+
+  it('double tap from a cell edge onto the background zooms and never opens the panel', () => {
+    const { stage, canvas, cell, tap, panelOpen } = setup();
+    tap(cell, 100, 100);
+    vi.advanceTimersByTime(220);
+    tap(canvas, 106, 100);
+    expect(stage.dataset.mapZoom).toBe('2.00');
+    vi.advanceTimersByTime(1000);
+    expect(panelOpen()).toBe(false);
+    expect(stage.inert).toBe(false);
   });
 
   it('keyboard activation opens the panel at once', () => {

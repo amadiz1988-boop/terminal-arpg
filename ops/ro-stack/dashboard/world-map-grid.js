@@ -48,7 +48,12 @@
         (a.range?.max ?? Infinity) - (b.range?.max ?? Infinity) ||
         a.name.localeCompare(b.name, 'zh-Hant') || a.map.localeCompare(b.map));
   }
+  // G8L-212: one deferred single-tap panel open at a time; close, reopen, redraw, drag and a
+  // MapZoom double tap cancel it so it never opens the panel or makes the stage inert later.
+  let pendingTap=null;
+  const cancelPendingTap = () => { clearTimeout(pendingTap?.timer); pendingTap=null; };
   function mount({view, config, nodes, image, detail, select, show, close}) {
+    cancelPendingTap();
     const model = grid(view, config);
     const el = (tag, text, cls) => {const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e;};
     // extensionIds lists the extension maps reached through this choice.
@@ -96,7 +101,6 @@
         g.extensions.length?g.extensions.flatMap(idsOf):null));
     };
     nodes.replaceChildren();
-    let pendingTap=null;
     for(const c of model.cells){
       const b=el('button',null,'rainbow-cell world-map-region');b.type='button';b.dataset.mapIds=c.mapIds.join(' ');
       b.style.cssText=`left:${c.col*10}%;top:${c.row*12.5}%;width:10%;height:12.5%`;
@@ -106,12 +110,12 @@
       b.append(el('span',c.label,'rainbow-name'),el('span',rangeText(r),'rainbow-level'));
       if(c.groups.some(g=>g.extensions.length))b.append(el('span','含延伸區域','rainbow-extension'));
       // G8L-212: a single tap opens the panel after MapZoom's double-tap window; a double tap
-      // (same rule as MapZoom) cancels it, since the open panel makes the stage inert.
+      // (MapZoom onGesture, or the same rule here) cancels it, since the open panel makes the stage inert.
       b.onclick=event=>{
         if(!(image.complete&&image.naturalWidth))return;
-        const zoom=root.MapZoom;clearTimeout(pendingTap?.timer);
-        if(!zoom||!event?.detail){pendingTap=null;cellPanel(c);return;}
-        if(zoom.isDoubleTap(pendingTap,event)){pendingTap=null;return;}
+        const zoom=root.MapZoom,last=pendingTap;cancelPendingTap();
+        if(!zoom||!event?.detail){cellPanel(c);return;}
+        if(zoom.isDoubleTap(last,event))return;
         pendingTap={t:event.timeStamp,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{pendingTap=null;cellPanel(c);},zoom.TAP_MS)};
       };nodes.append(b);
     }
@@ -119,7 +123,7 @@
     image.onload=ready;image.onerror=ready;ready();
     return model;
   }
-  const api={hidden,range,rangeText,mapLabel,mapsText,grid,listRows,mount};
+  const api={hidden,range,rangeText,mapLabel,mapsText,grid,listRows,mount,cancelPendingTap};
   root.RainbowWorldMap=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

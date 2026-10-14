@@ -7343,6 +7343,7 @@ async function openWorldMap() {
   const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');
   selectedWorldMapCategory = 'towns';
+  RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
   $('#worldMapOverlay').classList.remove('hidden');
   worldMapZoom?.reset();
@@ -7371,6 +7372,7 @@ function closeWorldMap() {
   showWorldMapTravelFilm(false);
   worldMapOpenGeneration += 1;
   worldMapTravelPresentation?.cancel();
+  RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
   $('#worldMapConfirm').classList.add('hidden');
   $('#worldMapOverlay').classList.add('hidden');
@@ -11515,6 +11517,7 @@ const worldMapZoom = globalThis.MapZoom?.attach({
   viewport: $('#worldMapOverlay .world-map-stage'),
   content: $('#worldMapCanvas'),
   label: '彩虹橋地圖',
+  onGesture: () => RainbowWorldMap.cancelPendingTap(),
 });
 $('#openWorldMap').onclick = () =>
   void openWorldMap().catch((error) => {

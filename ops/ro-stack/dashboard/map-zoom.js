@@ -37,7 +37,9 @@
     };
     return model;
   }
-  function attach({viewport, content, label = '地圖'}) {
+  // onGesture: called when a drag, pinch or double tap is recognized, so deferred tap actions
+  // under the map (the 彩虹橋 cell panel) can be cancelled.
+  function attach({viewport, content, label = '地圖', onGesture = () => {}}) {
     const model = createModel(), doc = viewport.ownerDocument;
     const apply = () => {
       const {scale, x, y} = model.state;
@@ -86,13 +88,14 @@
         const [mx, my, dist] = ptsMid();
         if (pinch > 0 && dist > 0) model.zoomAt(dist / pinch, ...local(mx, my));
         model.panBy(mx - mx0, my - my0);
+        if (!moved) onGesture();
         pinch = dist; moved = true; apply();
         return;
       }
       const dx = event.clientX - p.x, dy = event.clientY - p.y;
       p.x = event.clientX; p.y = event.clientY;
       if (!moved && Math.hypot(p.x - p.x0, p.y - p.y0) < DRAG_PX) return;
-      if (!moved) viewport.setPointerCapture?.(event.pointerId);
+      if (!moved) { viewport.setPointerCapture?.(event.pointerId); onGesture(); }
       moved = true;
       model.panBy(dx, dy); apply();
     });
@@ -101,14 +104,14 @@
       if (pointers.size < 2) pinch = 0;
     };
     for (const type of ['pointerup', 'pointercancel']) viewport.addEventListener(type, end);
-    // Taps are read from clicks (capture, before any region button) so a cell that defers its
-    // single-tap action by TAP_MS sees the same two clicks. A drag never activates the button under it.
+    // Taps are read from clicks (capture, before any region button). A drag never activates the
+    // button under it; a double tap is consumed here and onGesture cancels a deferred single tap.
     viewport.addEventListener('click', event => {
       if (event.target.closest('.map-zoom-controls')) return;
       if (moved) { event.preventDefault(); event.stopPropagation(); moved = false; lastTap = null; return; }
       if (!event.detail) return; // keyboard activation is not a tap
       if (isDoubleTap(lastTap, event)) {
-        lastTap = null; sync(); model.toggleAt(...local(event.clientX, event.clientY)); apply();
+        event.stopPropagation(); lastTap = null; onGesture(); sync(); model.toggleAt(...local(event.clientX, event.clientY)); apply();
       } else lastTap = {t: event.timeStamp, x: event.clientX, y: event.clientY};
     }, true);
     viewport.addEventListener('wheel', event => {
