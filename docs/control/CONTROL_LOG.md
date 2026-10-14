@@ -1,3 +1,10 @@
+## 2026-10-14T22:19:21+08:00 | G8L-222 | START 補給負重滑桿依使用者 22:13 裁定修正
+
+model=claude-opus-5-5 effort=medium（Claude Code session，依任務檔 slider-222-task-2213.md）。
+分支 feat/G8L-222-supply-weight-slider-ui（PR #78），起點 head 642a55ea。
+工作：上限改為回城負重門檻嚴格小於（最大 = 門檻 - 1%，預算 = 門檻 - 1% - 身上不入倉負重）；各藥水依滑桿精確購買不補滿；保留往左不動其他、往右超限才回縮；畫面顯示「預估買完後負重 X%」；Zeny 不足時顯示提示。補各規則測試；重拍 poc preview 桌面與 390px 截圖。
+未部署、未合併、未碰正式機。Linear 留言：本 session 無 Linear 工具，尚未執行。
+
 ## 2026-10-14T22:13:13+08:00 | G8L-222 | RESULT 補給負重滑桿依 22:08 裁定修正完成（PR #78）
 
 model=claude-opus-5-5 effort=medium（Claude Code session）。
