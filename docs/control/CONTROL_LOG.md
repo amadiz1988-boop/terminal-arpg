@@ -1,3 +1,11 @@
+## 2026-10-15T00:20:36+08:00 | G8L-125 / G8L-211 / G8L-207 / G8L-103 | START Codex 接手 4 窗（Claude 額度用完，專案管家 00:19 指派）
+- model=gpt-6.1-sol effort=ultra（gacha 兩窗、G8L-211）；effort=high（health 小改）；codex-cli 0.162.1，隱藏視窗，上限 5 窗含 pr80-deploy-run
+- g125-native-run：feat/G8L-125-gacha-native-storage-payout @4d0d77b6 接續 Claude g125pol（00:07 啟動，00:10 session limit 中斷），照 gacha-final-spec 定案補完政策＋本機 CI；PR 數允許才開 PR
+- g125-web-run：feat/G8L-125-gacha-web-transaction @700d4e1c（Claude 新 commit，接續不重做）接 Native（代幣 60000、每抽計價、週一 00:00 重置）；只 push，Native PR 開後才開 PR
+- g211-run：fix/G8L-211-native-line 修 persistent_agent.cpp:12248 release_agent 准入、socket.cpp:596 epoll exit_on_error；G8L-207 只 push 分支、不開 PR（專案管家 00:19）
+- health-log-run：/api/health ok:false 時記錄失敗探針（database/login/character/map）；不碰部署收據／部署工具（歸 Opus）；只 push，隨前端批次上線
+- open PR 群組 7/10：Web #90 #81 #80 #62(+Native #5) ；Native #14 #9 #8
+- 禁止：merge、production deploy、force push、直推 main、改保護；merge 須先過 Sonnet 或 Codex 複審 CLEAN
 ## 2026-10-15 00:19:10 +08:00 | 開始
 - Linear 任務：G8L-178（既有 PC10 交接補充，保留原 Done 狀態）
 - 做了什麼：依使用者指示新增 docs/control/GROK_MEMORY_INDEX.md，彙整原工作窗、分支與 SHA、UI 設計決策、素材路徑及待確認事項。model=gpt-6.1-sol effort=xhigh，依本 session 2026-10-14T16:17:21.344Z turn_context 核對。
