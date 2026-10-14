@@ -1,4 +1,18 @@
 ## 時間 | 卡號 | 標題
+2026-10-14T16:34:09+08:00 | G8L-193 | item_db.yml 三方合併分析 DONE
+
+Refs G8L-193。依 itemdb-merge-run/PROMPT.md 的 16:12 授權完成唯讀分析。launch.ps1 設定 model=gpt-6.1-sol effort=ultra service_tier=default，Fast 關閉。
+結果為 MERGE_ANALYSIS_DONE。產物皆在 C:/Users/Administrator/.codex/worktrees/itemdb-merge-run，產品及合併產物未 commit，未部署。RESULT.md 有 118 列逐欄位差異及來源，另有原始 diff、來源 bytes 快照與 ANALYSIS.json。
+固定 base=81f88be352bd47e46d55d5fc0ae27b89f9dff33a，未追蹤 db/import/item_db.yml，base SHA256 不適用。候選 detached head=9e22671dc4283611ffbcf482a4a45fe7691a1da1，3224 bytes，SHA256=6683ec5ad8502e9bef1345c754c71b4922ffcc8225340b1f29ab7953b7fa2fed。
+正式檔 17317 bytes，SHA256=f68917e1e4ca03617910ad97807fa41bddb91b3508da0306f9c8cbd80eeaec77。完成後再次核對 bytes、SHA256、mtime、Windows attributes 相同。正式機完全唯讀；native 原 head 與 clean 狀態保留，pr9-fix-run／eris-run 未讀寫。
+合併檔 merged_item_db.yml：20446 bytes，SHA256=33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2。保留正式檔全部原 bytes 為前綴，601／602 的 16 個 Trade 限制全部保留，新增 49 個 Arrow／Bullet 覆寫條目。總數 51 Id，包含 2 翼、27 Arrow、22 Bullet；所有授權條目 Weight=0、Flags.NoConsume=true。候選超範圍 Id／欄位為 0，修正舊紀錄 52 ID 的計數差異。
+來源：正式有效設定與 Web 歷史 ebee4c9aa9223992bfd43256f95447a27bd0c1ae 的 ops/ro-stack/templates/terminal_item_db.yml 完整解析相同，並有歷史初始化複製路徑。檔案 mtime=2026-09-13T06:00:39.409034Z。原始寫入人與首次 receipt【資料不足，無法確認】；指定 backups／部署 receipts／KRM journals 與 manifests 沒有補足來源。本輪未宣稱歷史模板 bytes 與正式檔相同。
+驗證：嚴格 YAML 解析 PASS，重複 map key／Id／有效 AegisName 均 0。主庫名稱解析為 51 個唯一名稱。三份 Renewal 主庫 base／候選 SHA256 相同。正式有效條目逐項不變；輸出 hash 核對 PASS。Id 1200000／IDTest_arrow 在既有主庫屬 Arrow，依所有 Arrow 授權保留，未新增取得方式或商店。
+界線：無押金金流契約【資料不足，無法確認】。既有授權與 Native source 可確認的是 AFK 存倉排除；沒有新增押金、價格或付款規則。既有主庫 Id 400276 的重複 Trade key 位於授權範圍外，RETURN_TO_USER，未修改。本批 Native loader／Browser／玩家 LIVE 均 NOT_RUN。
+DEPLOYMENT=NOT_RUN，現有 import precheck 的 bytes 一致性契約未修改。部署仍待 fence43 收尾並排在 G8L-191 之後，由部署 owner 另行核對。DB／交易／lease／重啟操作為 0，非本 run 程序維持原狀。測試帳密與本機 GitHub API 憑證均未讀取。
+START CONTROL_LOG=2a37933c0eff5fb61b0fa2409795773858708675，Linear START=41e220c7-8f3f-41cb-b63d-6b7412f1b438。START 並行 rebase 衝突已保留完整遠端內容並線性接續；普通推送核讀成功。DONE 同樣 UTF-8 置頂、git commit -F、push 前 git pull --rebase、行首衝突標記檢查及普通 push，成功後同步 Linear 同文。bc9a3a33 歷史與 _tmp_clog.md hash 保留。最終 DONE 提交、遠端核讀與 Linear 留言 id 寫入 CONTROL_RECEIPTS.json。
+
+## 時間 | 卡號 | 標題
 ## 2026-10-14T16:34:00+08:00 | G8L-184 | Web PR #70 整併 package.json 與工具 START
 
 Refs G8L-184
