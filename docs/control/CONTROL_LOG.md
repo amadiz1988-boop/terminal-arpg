@@ -1,4 +1,13 @@
 ## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
+## 2026-10-14T23:02:50+08:00 | G8L-112 | MERGE START Native PR #15 head 6983cf33
+- model=grok-bot-executor effort=low
+- 依 專案管家 22:54 CLEAN＋使用者核准 DECISIONS_2239 20 條；使用者 08:49 授權以本機 CI 代替
+- 本機 CI @6983cf33：core 121、SQL 147、Reconcile 571、StateCompile PASS
+- Web #83 已併 e8b86367；不部署
+
+Refs G8L-112
+## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
 - model=claude-opus-5-5 effort=medium（隱藏窗，WMI ShowWindow=0）；複審另開 Sonnet 5.5 medium 唯讀窗
 - 依 專案管家：#79 已合併 main 14c85862 後接前端
 - 分支 feat/G8L-220-admin-character-rescue（未曾 push）已 rebase 到 origin/main 14c85862，新 head 72a74f09（原 a982ddff）
