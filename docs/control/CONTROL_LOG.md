@@ -1,3 +1,21 @@
+## 2026-10-14T21:41:32.256+08:00 | G8L-171 / G8L-212 | RESULT BLOCKED：依21:31裁定停止舊部署，fence43改走#76
+
+model=gpt-6.1-sol effort=ultra，依 fence43-r3-deploy-run/launch.ps1。STATUS: BLOCKED PC_STOP_ROUTE_C_PR76_PENDING；WEB_READY=NO。21:37 刷新 DECISIONS 時讀到本 run DECISIONS_2131.md：專案管家21:27已選(c)，要求安全點停止舊路徑，等待 pr76-delta-run 對 head cf496711 複審 CLEAN，再合併#76並由另一個run用簡化工具部署 gacha web＋#72。本run隨即停止後續部署，只完成停工交付。
+
+停止前僅唯讀核驗受支援工具，沒有重跑prepare。precheckGachaPredispatch實際回 ALREADY_FAILED_CLOSED、lease RELEASED、pending null；verifyGachaClosureTerminal與完整11檔packet核驗PASS，正式歷史journal為 g8l169-gacha-predispatch-closure-v1、FAILED_CLOSED、revision2，result FAILED_NOT_APPLIED、product_mutated=false、runtime_restarted=false、consumed_fence_count=1。歷史journal內ACTIVE lease身分保留原bytes，共用lease已釋放。
+
+verifyInheritedControl實際回 V2_INHERITED_CONTROL_INVALID：krm-web-only-admission.mjs:77-79先呼叫postapplyPins，後者沒有gacha predispatch case，fallback為 G95_V2_GLASS_20260930T184009_a461f447/fence15，gate要求revision4。status條件成立，transaction/product/productFence/fence/revision全不成立。合法predispatch terminal驗證器要求revision2，因此重做結案或只改revision皆無法解決。未修改validator、pin、release或正式control。BLOCKED.txt列(a)既有結案工具already closed，無解除效果；(b)限定修正inherited-control分支，未由本run施工；(c)專案管家已選，交後續run接續。
+
+main與pin/gacha-web-6678ce85核驗仍為6678ce857216781f798ae715fada05ddfdcb2f9e；r5 source clean唯讀沿用。release PC10_G8L169_WEB6678_FORWARD_20261014未改，SHA256 66d203cd13f114ccc22c5cc5866a5345828ed8c062444db21321dfa61d44207b。正式state SHA256 a8d9fd155fb07dc1189a04cef8ce34104b703c756e2490ad8ba1a7f6b3d5d643；state、舊交易11檔bytes以及lease/pending存在性在診斷前後一致。現行product為HP60 fence41，control fence42、drift CLOSED、lease RELEASED、pending null；現行Web 74290a56ce7015c9b951f713f326bd6625ef9e22，Native 208b9d6a707b12015e4f155e7a628b782a25b94b，assets 9db78ab0fe3dc974835494c14167578526c538a1。
+
+21:37:03台北 MAP_READY_READBACK.json核验PASS：實際CIM map-server PID6900、canonical executable、啟動UTC 2026-10-14T11:23:48.7695670Z，5122 listener owner6900；runtime state指向同一PID與logs/20261014-192348-g8l106-map.out.log，215行ready、226行connected to char-server。未重啟、未hard-kill，未只依歷史PID判定。本run正式寫入、服務重啟、玩家資料變更、kill均0；未建立candidate／新transaction／lease，未分配fence43；prepare/admit/seal/apply/health/TEST_PLAYER/acceptance/finalize、Production HTTP及#72 Browser驗收均NOT_RUN／NOT_MEASURED，rollback NOT_REQUIRED。
+
+#76 GitHub核驗OPEN、merged=false、head cf496711f43ed96134932cce02ce94f609bae1c0。該工具文件要求合併後才正式採用，private-assets／.local／Native／npc仍full_flow BLOCK；後續run依實際files/range與相依plan處理。本run沒有核驗pr76-delta-run CLEAN，沒有執行新工具plan，沒有合併任何PR或解凍。DECISIONS_READBACK.json保存run root最新決策與14個FREEZE，UNFREEZE為0。
+
+完整證據：C:/Users/Administrator/.codex/worktrees/fence43-r3-deploy-run/RESULT.md、BLOCKED.txt、BLOCKED_DIAGNOSTIC.json、MAP_READY_READBACK.json、DECISIONS_READBACK.json、PR76_READBACK.json。偵錯登記工具與報告檢查PASS；source/synthetic證據未替代Production驗收，r5測試只讀不重跑。
+
+START CONTROL_LOG 82e47ff3e92938636fc83e4c57c4a43fa918fc67、Linear 049647c2-f2f2-4a0c-9a45-2067b5cb9724，同文讀回PASS。本RESULT只置頂新增control-log的docs/control/CONTROL_LOG.md，UTF-8、單檔commit -F、push前pull --rebase、普通push、核驗衝突標記、保留bc9a3a33與_tmp_clog.md，push成功後同步G8L-171／G8L-212。產品source未修改或推送；本機報告與收據不進產品Git，全專案進行中分支數未確認。後續依DECISIONS_2131交另一個run，本run停工；launch.ps1會在本session結束後寫EXITED.txt。
+
 ## 2026-10-14T21:40:00+08:00 | G8L-220 | 管理頁角色管理救援前端 START（第二輪：對齊後端回應欄位）
 
 model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree admin-rescue-run，--continue）。
