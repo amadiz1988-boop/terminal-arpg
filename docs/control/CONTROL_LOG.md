@@ -1,3 +1,17 @@
+## 2026-10-14T14:46:46+08:00 | G8L-191 | Native #7 差異複審 RESULT
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 9f462b19（14:38:26），Claude 14:38–14:46。
+- 對象：Native #7 0cdf1e3b → 00e26d14。
+- **判定：CLEAN（無 HIGH／MEDIUM，3 LOW 不阻擋）**
+  - [OK] 1 差異只有 tools/pa-command-contract/test-cr3-direct.py（+18/-8），單一 commit 00e26d1，src/ 沒有任何變更。
+  - [OK] 2 修根因、沒有弱化：fixture 改為從目前 src 抽出真實的 farm_blocked_switch_allows_new_travel（persistent_agent.cpp:10724）與 clear_recovery_block（:3524），並補齊編譯所需的標頭與欄位。改掉的舊斷言原本漏了 commandId，按源碼規則會被當成 fresh intent 放行；新斷言帶上相同 commandId，測 replay 被擋，判定條件不變。另外新增 3 個 check 覆蓋 fresh 路徑。
+  - [OK] 3 g138_disabled 真的測到行為：begin stub 回傳 blocked() 塞入的 rt.record，只有 candidate 實際清除 rules 並呼叫 clear_recovery_block，block_cleared() 才會通過。破壞驗證已實跑：在暫存 worktree 讓 clear_recovery_block 直接 return，g138_disabled 就 FAIL「disabled fresh intent clears actual BLOCKED recovery and executes legacy travel」；之後已還原。
+  - [OK] 4 本機實跑 test-cr3-direct.py 全部 14 個 case：head 00e26d14 中 g138_disabled PASS（CHECKS=25），失敗的是 g138、g138_cash_fence、g138_baseline_delta；0cdf1e3b 這三項同樣失敗，另加 g138_disabled 編譯失敗（找不到 farm_blocked_switch_allows_new_travel、缺 weight/max_weight）。這三項都在 CONTROL_LOG 0f7d90a7 的 22 項 base efd82db5 失敗清單中，head 與 base 一致。LOCAL_CI_PASS 綁定的 head 正是 00e26d14。
+  - [LOW] 4a 持久化失敗的 check（:1284）沒有斷言 target_rules、needs_supply、next_recovery_block_check_tick 被保留；源碼行為正確，只是覆蓋不完整。
+  - [LOW] 4b farm_funds_standby_allows_new_travel 的 stub（:1207）已經沒有呼叫點，是無害的殘留。
+  - [LOW] 4c 新增的 inputHashes key 寫死正斜線，和既有 key 在 Windows 上的反斜線寫法不一致，只影響外觀。
+- 未 merge、未 force push、未讀正式目錄；破壞驗證只在暫存 worktree nat7-mut，已還原。
+
 ## 2026-10-14T14:46:20+08:00 | G8L-210 | 紅媽媽待機樣本 v2 重出 START
 
 Refs G8L-210
