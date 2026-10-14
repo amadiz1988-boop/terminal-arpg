@@ -1,3 +1,15 @@
+## 2026-10-15T04:35:41+08:00 | G8L-102 | MERGE START Web PR #95 exact-head CLEAN
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；run=pr95-lint-run；launcher 已核對，Serena=disabled；服務端實際模型未另量測。
+- 使用者 08:49 授權，以本機 CI 代替。Repo amadiz1988-boop/terminal-arpg；PR #95；分支 fix/G8L-102-lint-baseline；指定起點91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5，最新 head=9df8d3ca5c8ccb82dcb7f1cd7225c3c93dd21aa2；main=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e。gh OPEN／mergeable=true／head及base相同已讀回，source tracked clean。
+- 一般 merge 與產品普通 push 已完成，兩個 parent保留；唯一衝突CURRENT_STATUS雙方紀錄保留。獨立 reviewer01a13c15-6b95-7600-ae84-24cc41c8ef92指定gpt-6.1-sol／ultra，fresh context對完整8檔複審 VERDICT=CLEAN；11組獨立檢查PASS；reviewer已關閉。REVIEW SHA256=ca5ad8241ed413f5e973c01353c5dfc4efafa4650ea642eb493d82028d6b3ec1。
+- 本機 CI：npm run lint、tsc --noEmit --incremental false、npm test 13檔207項、structure測試11/11及預算agents395／違規0，全PASS；active-web-entrypoint PASS。Dashboard=13397／baseline13397，lint／compiler／budget未放寬。两個NO_FIX觀察及證據限制在REVIEW.md，無範圍內待修功能缺陷。
+- GitHub CI38631437093 FAILURE；annotation已確認job因帳號付款／額度未啟動，本次明示授權由本機CI代替。Live／Browser／Native runtime／Production與延遲未驗證。
+- 合併互斥：最新control-log最上方無進行中MERGE START；其他run22份文字START已核對terminal證據。PR57／58／91／92／93及Native18已由GitHub確認MERGED；pr92 run已BLOCKED釋放占用。merge-gate.json=PASS，activeOtherMergeStarts=0；本run一次只合#95。
+- CONTROL_LOG START=f35abd44e98e4bd3e064cc269c1c713416ae1dea；Linear START=3339dc06-5241-4806-ae71-d4bb7f47bc70，均已先於產品push完成並同文核對。本筆提交／推送／Linear同步尚未執行，合併尚未執行。
+- 本筆推送及Linear原文讀回成功後，於PR留言指定授權句，使用指定gh.cmd pr merge --merge --admin --match-head-commit 9df8d3ca5c8ccb82dcb7f1cd7225c3c93dd21aa2。完成寫MERGE_DONE.txt及最上方RESULT；依repo規則移除本run已合併worktree與產品分支，保留本run證據及source.git。
+- 邊界：不force、不rebase、不直推main、不改保護、不部署、不重啟、不碰正式機資料、不讀conf／秘密、不改transaction／lease／production控制檔、不kill非本run程序、不用付費工具。全專案進行中分支數未確認；無待產品決策。
+
 ## 2026-10-15T04:31:46+08:00 | G8L-125 | CONTROL_LOG START Web PR #96 merge latest main
 
 - model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對 CLI 設定，服務端模型未另量測。
