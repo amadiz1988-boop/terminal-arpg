@@ -1,3 +1,12 @@
+## 2026-10-15T02:18:49+08:00 | G8L-232 | START NATIVE SOURCE CHECKPOINT
+- model=gpt-6.1-sol effort=ultra
+- 工作：推送已完成 source 驗證的 Native checkpoint，保留 G8L-232 程式與建置證據，等待完整 Web CI 閘門修復後接續 PR。
+- Native 分支 feat/G8L-232-test-gm-commands，head=77cadb5fb95ac7cc410eb2780ebd785c46ebd82f，正式基線 58350bcbca56f737aa8cd8974a6ccbe5ba822a61。
+- Native /m:1 incremental Build PASS、source clean and unchanged=true；map-server.exe sha256=cb28c153dd626680094f292e730e15aaf91b2cdd3114e1d87c57fc71a78a1b4f。
+- exact Native dispatcher harness PASS（含 group 0 完整 GM 與還原、非 is_test 拒絕、失效 session、自踢名稱／別名／空白 ID、卸載與重載）；PA command contract PASS cases=143。
+- Web head=3b4f7f047f4037e56dc2a6620b9574916bd2094e 已推送；完整 Web CI 仍 BLOCKED 於未改的結構預算及 27 項 lint 基線錯誤。
+- Native push 尚未執行；本筆 START 推送並同步 Linear 後執行普通 push。PR、合併、部署、DB 修改與 QA 皆尚未執行。
+
 ## 2026-10-15T02:14:46+08:00 | G8L-232 | START SOURCE CHECKPOINT
 - model=gpt-6.1-sol effort=ultra
 - 工作：保存 G8L-232 已通過範圍內測試的 Web source checkpoint，供後續完整 CI 閘門修復後接續。
