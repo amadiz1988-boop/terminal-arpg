@@ -1,3 +1,15 @@
+## 2026-10-15T04:37:48+08:00 | G8L-125 | CONTROL_LOG RESULT Web PR #96 main 同步完成，檢查有缺口
+
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對。PR #96，branch=feat/G8L-125-gacha-web-transaction，base=c06796252c33403c0391477dfd45213553842580，main snapshot=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e。
+- 一般 merge commit／新 head=5007c87d229235cf04869bfb8805641b6ac7d57b；普通 git push exit=0，git ls-remote 與 gh headRefOid 相符；PR OPEN，mergedAt=null。
+- 衝突僅 CURRENT_STATUS.md 與 debug-tool-registry.json；雙方 G8L-125／G8L-227 新增段落、tools／gaps 全保留。獨立 reviewer 01a13c1d-fb83-7e70-9578-e9a970ea1f1b 對 merge 與雙 parent 比對，verdict=CLEAN，findings=0，已關閉。
+- gacha transaction＋preview=18/18 PASS exit=0；gacha-web 前四項 PASS，缺私有 exchange/manifest.json 於第五項 ENOENT exit=1；gacha aggregate exit=1，沒有補造私有資料。
+- npm test exit=1，pretest 結構預算 dashboard.mjs 13459 > 13397；該 source 與 PR base 相同。直接 Vitest 首輪205 PASS／2 timeout exit=1；其他檢查結束後以 --maxWorkers=1 重跑，207/207 PASS exit=0；未改 timeout 或 source。
+- lint exit=1，共27項；typecheck exit=2，共4項 TS2345；診斷來源檔與雙 parent 相同，原始證據已保存，不擴修。diff-check exit=0；npm ci exit=0；容量預檢 PASS。
+- START 已先推送 control-log 01487e1bff3e5df672a5ff136198fe097f1ca086，再推產品分支。Linear 留言未執行，本次指令未要求外部留言；全專案進行中分支數未盘點。
+- RESULT.md、REVIEW.md、parent diffs、各 *-exit.txt／logs 留本 run。產品工作已推送；本筆日誌自身提交／推送尚未執行，最終收據写入本機 RESULT.md。
+- MERGE_SYNC_DONE=YES；ALL_CHECKS_PASS=NO；PRODUCTION_TOUCHED=NO；LIVE_ACCEPTANCE=NOT_RUN。PR #96 等待 Native #16 CLEAN，未合併 PR、未部署、未直推 main、未 force push、未改保護、未終止他人程序。下一步由原 owner 補私有測試輸入與處理既有檢查缺口。
+
 ## 2026-10-15T04:35:41+08:00 | G8L-102 | MERGE START Web PR #95 exact-head CLEAN
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；run=pr95-lint-run；launcher 已核對，Serena=disabled；服務端實際模型未另量測。
