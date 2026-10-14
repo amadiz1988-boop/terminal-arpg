@@ -299,8 +299,9 @@ async function runActions(hooks, actions, receipt, { skipData = false } = {}) {
       const c = await hooks.dataCheck({ files: a.files });
       if (!c?.ok) throw fail('DATA_CHECK_FAILED', c);
     }
-    if (a.kind === 'reload') await hooks.reload({ scope: a.scope, files: a.files });
-    if (a.kind === 'restart') await hooks.restart({ service: a.service });
+    // Hook results (e.g. map-server restart exit code and readiness) are kept in the receipt.
+    if (a.kind === 'reload') receipt.action_results.push({ kind: 'reload', scope: a.scope, result: (await hooks.reload({ scope: a.scope, files: a.files })) ?? null });
+    if (a.kind === 'restart') receipt.action_results.push({ kind: 'restart', service: a.service, result: (await hooks.restart({ service: a.service })) ?? null });
   }
 }
 async function verify(hooks, request) {
@@ -321,7 +322,7 @@ export async function deploy(options) {
   const dir = path.join(target, ...STATE_DIR.split('/'), id);
   fs.mkdirSync(path.join(dir, 'prev'), { recursive: true });
   const receipt = { schema: RECEIPT_SCHEMA, id, status: 'PREPARED', started_at: twTime(now()), source_commit: src.sha, tiers: plan.tiers,
-    actions: plan.actions, verify: plan.verify, backup: null, files: [] };
+    actions: plan.actions, action_results: [], verify: plan.verify, backup: null, files: [] };
   // Player-data protection: the backup exists and is non-empty before anything is written.
   if (plan.backup_required) {
     let b;
@@ -384,9 +385,10 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
   const steps = [];
   for (const a of receipt.actions) {
     try {
-      if (a.kind === 'reload' && hooks.reload) await hooks.reload({ scope: a.scope, files: a.files });
-      if (a.kind === 'restart' && hooks.restart) await hooks.restart({ service: a.service });
-      steps.push({ ...a, files: undefined, status: 'OK' });
+      let result = null;
+      if (a.kind === 'reload' && hooks.reload) result = await hooks.reload({ scope: a.scope, files: a.files });
+      if (a.kind === 'restart' && hooks.restart) result = await hooks.restart({ service: a.service });
+      steps.push({ ...a, files: undefined, status: 'OK', result: result ?? null });
     } catch (e) { steps.push({ ...a, files: undefined, status: 'FAILED', error: e.message }); }
   }
   const v = await verify(hooks, { blocks: receipt.files.map((f) => f.path), smoke: [...SMOKE], widen: false, files: restored, target, rollback: true });

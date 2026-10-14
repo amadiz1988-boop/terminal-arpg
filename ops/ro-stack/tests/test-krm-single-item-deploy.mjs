@@ -467,6 +467,12 @@ test('config reload restarts map-server via preflight + restart and judges succe
   assert.equal(ok.evidence_name, 'single-item-20261014T193000-battle_conf');
   const head = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'X:/stub/restart-map.ps1'];
   assert.deepEqual(runs, [[...head, '-Action', 'preflight'], [...head, '-Action', 'restart', '-EvidenceName', ok.evidence_name]]);
+  // In a deploy the restart exit code and readiness land in the receipt.
+  const fr = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 260\n' });
+  const dr = await deploy({ repo: fr.repo, target: fr.target, files: ['conf/battle/exp.conf'], hooks: { verify: okVerify,
+    reload: mapRestartHook({ ...opts, runCmd: runner({ restart: 1 }), mapReady: ready([{ ready: true, online: 2 }]) }) } });
+  assert.equal(dr.status, 'DEPLOYED');
+  assert.deepEqual(dr.receipt.action_results.map((x) => [x.kind, x.result.restart_exit, x.result.exit_code_trusted]), [['reload', 1, false]]);
   // Failed preflight: nothing restarts.
   runs.length = 0;
   await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({ preflight: 2 }), mapReady: ready([{ ready: true, online: 1 }]) })({ scope: 'battle_conf', files: [] }), /MAP_RESTART_PREFLIGHT_FAILED/);
