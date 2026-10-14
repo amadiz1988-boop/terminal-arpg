@@ -70,6 +70,7 @@ CREATE TABLE ragnarok.``char`` (id INT PRIMARY KEY, name VARCHAR(40), blobcol BL
 CREATE TABLE ragnarok.inventory (id INT PRIMARY KEY, char_id INT, amount INT) ENGINE=MyISAM;
 CREATE TABLE ragnarok.zeny_log (id INT PRIMARY KEY, zeny BIGINT) ENGINE=InnoDB;
 CREATE TABLE ragnarok.unlisted (id INT PRIMARY KEY, note VARCHAR(20)) ENGINE=MyISAM;
+CREATE TABLE ragnarok.victim (id INT) ENGINE=MyISAM;
 INSERT INTO ragnarok.``char`` VALUES (1,'Alice',0x00FF10),(2,'角色 ''quote''',NULL),(3,'x$bs$bs' ,0x41);
 INSERT INTO ragnarok.inventory VALUES (1,1,10),(2,1,20),(3,2,30);
 INSERT INTO ragnarok.zeny_log VALUES (1,1000),(2,2000);
@@ -121,6 +122,31 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
   $rt = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$tampered' -ExpectedSha256 '$tamperedSha' -ConfirmWritersStopped $common"
   Assert-That ($rt.code -ne 0 -and $rt.json.error -eq 'DUMP_MISMATCH') 'restore refuses a tampered dump even with a matching hash'
   Assert-That ((Invoke-Sql "SELECT COUNT(*) FROM mysql.user WHERE User='g109_evil'") -eq '0') 'tampered statement did not run'
+  # Round-3 review payloads: a statement hidden in a table body / closing line must never reach the server.
+  $victimCount = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ragnarok' AND table_name='victim'"
+  $bodyPayload = "  ``a'`` int) ENGINE=MyISAM; DROP TABLE ragnarok.victim; -- '``"
+  foreach ($name in 'identifier-quote', 'closing-select') {
+    $lines = $text -split "`n"
+    $bad = [IO.Path]::Combine($out, "payload-$name.sql")
+    if ($name -eq 'identifier-quote') {
+      $index = [array]::IndexOf($lines, 'CREATE TABLE `char` (')
+      $mutated = @($lines[0..$index]) + @($bodyPayload, ') ENGINE=MyISAM;') + @($lines[($index + 1)..($lines.Count - 1)])
+    } else {
+      $index = [array]::IndexOf($lines, 'CREATE TABLE `char` (')
+      $close = $index + 1; while (-not $lines[$close].StartsWith(')')) { $close++ }
+      $lines[$close] = ') SELECT sleep(5);'
+      $mutated = $lines
+    }
+    [IO.File]::WriteAllText($bad, ($mutated -join "`n"), $utf8)
+    $badSha = (Get-FileHash $bad -Algorithm SHA256).Hash.ToLowerInvariant()
+    $rp = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$bad' -ExpectedSha256 '$badSha' -ConfirmWritersStopped $common"
+    Assert-That ($rp.code -ne 0 -and $rp.json.error -eq 'DUMP_MISMATCH') "restore refuses $name payload with a matching hash"
+    Assert-That ((Invoke-Sql $victimCount) -eq '1') "unlisted table survives the $name payload"
+    Assert-That ([IO.File]::Exists([IO.Path]::Combine($out, 'RESTORE_FAILED.json'))) 'failed restore leaves RESTORE_FAILED.json'
+    Assert-That (-not ([IO.File]::ReadAllText([IO.Path]::Combine($out, 'RESTORE_FAILED.json')).Contains($userPw))) 'failure marker holds no password'
+    Remove-Item -LiteralPath ([IO.Path]::Combine($out, 'RESTORE_FAILED.json'))
+  }
+  Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after refused payloads'
   $r2 = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ExpectedSha256 '$('0' * 64)' -ConfirmWritersStopped $common"
   Assert-That ($r2.code -ne 0 -and $r2.json.error -eq 'DUMP_MISMATCH') 'restore refuses a hash mismatch'
   $r = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ExpectedSha256 '$($b.json.dump.sha256)' -MysqlPath '$($exes['mariadb'])' -ConfirmWritersStopped $common"
@@ -136,6 +162,8 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
       if (-not $server.WaitForExit(30000)) { $server.Kill(); [void]$server.WaitForExit(10000) }
     }
   } catch {}
+  # Throwaway credentials never outlive the run, whatever the exit path.
+  foreach ($f in @($secretFile, $rootCnf)) { try { if ([IO.File]::Exists($f)) { [IO.File]::Delete($f) } } catch {} }
   $listening = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue).Count
   if ($server) { Write-Output ("TEST SERVER pid={0} exited={1} port{2}_listeners={3}" -f $server.Id, $server.HasExited, $Port, $listening) }
   if ($rootCreated -and (-not $server -or $server.HasExited) -and $listening -eq 0 -and [IO.Directory]::Exists($Root)) {

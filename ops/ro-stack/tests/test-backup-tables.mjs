@@ -224,12 +224,19 @@ function runRestore(sql,{sha,tables=['char']}={}) {
     fs.writeFileSync(dump,sql);
     const digest=sha===undefined?createHash('sha256').update(fs.readFileSync(dump)).digest('hex'):sha;
     const shaArg=sha===null?'':`-ExpectedSha256 ${quote(digest)} `;
-    const command=`& ${quote(restore)} -Tables @(${tables.map(quote).join(',')}) -DumpPath ${quote(dump)} ${shaArg}-MysqlPath ${quote(path.join(fixture,'absent-mysql.exe'))} -ConfirmWritersStopped`;
+    const command=`& ${quote(restore)} -Tables @(${tables.map(quote).join(',')}) -DumpPath ${quote(dump)} ${shaArg}-MysqlPath ${quote(path.join(fixture,'absent-mysql.exe'))} -ConfirmWritersStopped -AllowTargetOverride -SecretFilePath ${quote(path.join(fixture,'secret.json'))}`;
     const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{encoding:'utf8',windowsHide:true,timeout:60000,
       env:{...process.env,RO_DB_PASSWORD:'synthetic-restore-secret'}});
     assert.equal(p.error,undefined);
     assert.ok(!p.stdout.includes('synthetic-restore-secret') && !p.stderr.includes('synthetic-restore-secret'));
-    return JSON.parse(p.stdout.trim());
+    assert.ok(!files(fixture).some((name)=>name.endsWith('.cnf')||name.endsWith('tables.sql')&&name!==dump),'private copy and credentials removed');
+    const out=JSON.parse(p.stdout.trim());
+    if (out.status==='FAILED' && out.error!=='INVALID_INPUT') {
+      const marker=JSON.parse(fs.readFileSync(path.join(fixture,'RESTORE_FAILED.json'),'utf8'));
+      assert.equal(marker.error,out.error);
+      assert.ok(!JSON.stringify(marker).includes('synthetic-restore-secret'));
+    }
+    return out;
   } finally { cleanup(fixture); }
 }
 test('restore: a genuine mysqldump shape passes scope (stops later at the absent client)',()=>{
@@ -291,4 +298,45 @@ test('restore: MariaDB 12 multi-line INSERT, bare SET and COMMIT pass; statement
   assert.equal(runRestore(multi.replace('(1,\'a\',0x41),','(1,\'a\',0x41),\n\\! calc')).error,'DUMP_MISMATCH');
   assert.equal(runRestore(multi.replace('(2,NULL,NULL);','(2,NULL,NULL),')).error,'DUMP_MISMATCH');
   assert.equal(runRestore(multi.replace('COMMIT;','SET PASSWORD = \'x\';')).error,'DUMP_MISMATCH');
+});
+
+// Round 4: single-pass tokenizer allow-list (payloads from the round-3 review).
+const inBody = (line) => goodDump.replace('  PRIMARY KEY (`id`)', line);
+const closing = (line) => goodDump.replace(') ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;', line);
+for (const [name,sql] of [
+  ['quote inside backtick identifier (review payload)', inBody("  `a'` int) ENGINE=MyISAM; DROP TABLE ragnarok.victim; -- '`\n) ENGINE=MyISAM;\nCREATE TABLE `x` (")],
+  ['quote payload inside body', inBody("  `a' int) ENGINE=MyISAM; DROP TABLE ragnarok.victim; -- '`")],
+  ['double quote in identifier', inBody('  `a"b` int')],
+  ['backslash in identifier', inBody('  `a\b` int')],
+  ['semicolon in identifier', inBody('  `a;b` int')],
+  ['doubled backtick in identifier', inBody('  `a``b` int')],
+  ['inline comment in body', inBody('  `a` int -- x')],
+  ['block comment in body', inBody('  `a` int /* x */')],
+  ['unterminated string in body', inBody("  `a` varchar(3) DEFAULT 'x")],
+  ['closing SELECT sleep', closing(') SELECT sleep(5);')],
+  ['closing ENGINE then SELECT', closing(") ENGINE=MyISAM SELECT load_file('x');")],
+  ['closing second statement', closing(') ENGINE=MyISAM; DROP TABLE `inventory`;')],
+  ['closing without semicolon', closing(') ENGINE=MyISAM')],
+  ['closing unknown option', closing(') ENGINE=MyISAM FOO=1;')],
+  ['body SELECT', inBody('  `a` int SELECT 1')],
+  ['unbalanced paren in body', inBody('  `a` int) , (`b` int')],
+  ['INSERT function call', goodDump.replace('NULL);','sleep(5));')],
+  ['INSERT subselect', goodDump.replace('NULL);','(select 1));')],
+  ['INSERT column list', goodDump.replace('INSERT INTO `char` VALUES','INSERT INTO `char` (`id`) VALUES')],
+  ['INSERT then comment', goodDump.replace('NULL);','NULL); -- x')],
+  ['INSERT expression', goodDump.replace('(1,','(1+1,')],
+  ['qualified table name', goodDump.replace('DROP TABLE IF EXISTS `char`;','DROP TABLE IF EXISTS ragnarok.`char`;')],
+  ['table name with quote', goodDump.replace('LOCK TABLES `char` WRITE;',"LOCK TABLES `char'` WRITE;")],
+  ['BOM at start', '﻿'+goodDump],
+]) {
+  test(`restore rejects ${name}`,()=>{
+    assert.equal(runRestore(sql).error,'DUMP_MISMATCH');
+  });
+}
+test('restore accepts mysqldump closing options and _binary literals',()=>{
+  const sql=closing(") ENGINE=MyISAM AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci ROW_FORMAT=DYNAMIC PAGE_CHECKSUM=1 COMMENT='a;b';").replace('0x00FF10',"_binary 'ab'").replace('NULL);','-1.5e-05);');
+  assert.equal(runRestore(sql).error,'CLIENT_UNAVAILABLE');
+});
+test('restore failure writes RESTORE_FAILED.json without secrets',()=>{
+  assert.equal(runRestore(goodDump,{sha:'0'.repeat(64)}).error,'DUMP_MISMATCH');
 });
