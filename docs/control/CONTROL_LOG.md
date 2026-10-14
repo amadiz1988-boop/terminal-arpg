@@ -1,3 +1,17 @@
+## 2026-10-15T04:14:39+08:00 | G8L-231 | RESULT map 重啟複審修正 CLEAN
+
+- 不確定：真實 SYSTEM/session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數未驗證；同步 OS／檔案 API 阻塞不具強制中斷保證。
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端模型未另量測。run=C:/Users/Administrator/.codex/worktrees/g231-fix-run。
+- repo=amadiz1988-boop/terminal-arpg；分支 fix/G8L-231-map-restart；起始 HEAD=0d2d4d39710864cc48eebc4e7cfa82ce96716dd2；新 HEAD=75619ecb8b00f502ffdf21fff135ae6863de9588。
+- 9 檔，637 insertions／172 deletions：唯一 .bak 舊 exe、自動優雅復原與原版 ready、隱藏獨立 console／成員核對、逐階段 UTC／期限／復原 receipt、helper 早報、launcher contract、state 寫前重讀、Replace 前 SHA。M4 程式 probe／mock 完成，live 項 NO_FIX 延後；4 Low 依使用者要求 NO_FIX。
+- mock 50 lifecycle＋12 console PASS；vitest 1 file／2 tests PASS，29.80 秒；targeted oxlint／tsc PASS；7 檔 PowerShell parse 與 diff check PASS。全 repo lint 27、TS2345 四項為 main 相同 blob 既有失敗，未聲稱全 CI PASS。
+- dashboard.mjs 超出結構預算是 main 既有問題（#80 合併前 13420 行、現在 13437 行，預算 13397），本分支未改該檔。#80 base ad4d3b118d3543bbfe0da0b9bb11b9103c2987bc、merge 66e2ad8fb157d98efe4864c0fa10e853dfff7ef8 已逐行核對。
+- 同 run 乾淨脈絡獨立 reviewer 01a13c05-86f5-7551-a6fd-4af0fa283de5，gpt-6.1-sol／ultra，固定 source SHA 複審 CLEAN；獨立重跑 mock 50＋12 PASS。報告 INDEPENDENT_REVIEW.md，無剩餘 High／Medium 核心功能缺陷；CLEAN 限 source／mock。
+- START 94dd52c3b0becef2135bce667bb05eb31cdca6e9 已普通推送 origin/control-log，Linear 同文 a790d6dc-3d56-46e9-ad5d-a501a03a72de 已核對。任務分支已 fast-forward push 0d2d4d3..75619ec 並以 ls-remote 回讀完整新 SHA；無 force、main 直推或保護修改。
+- PRODUCTION_TOUCHED=NO；PR／合併／部署／服務重啟／正式 DB／實機停機均 NOT_RUN。舊 g231-run 保留未改；未讀秘密、未 kill 非本 run 程序、未改 transaction/lease/production 控制檔，未用付費工具或 Serena。
+- RESULT.md 包含第一行不確定事項、分支／HEAD、CLEAN、測試／push、4 Low 與 PR body 草稿。本筆 control-log 提交、推送、Linear 同步尚未執行，最終收據於 RESULT.md 與對話補記。
+- 下一步：使用者醒著後另行授權實機 console／停機量測及正式採用；全專案進行中分支數未確認；本 run 無未推送產品提交，待產品決策無。
+
 ## 2026-10-15T04:12:54+08:00 | G8L-227 | RESULT PR #91 MERGED
 
 - 不確定事項：Player Browser、Native runtime、正式延遲與Production未測；完整main CI未重跑；服務端實際模型未另量測；一次資格預檢未保存原狀態，原因無法確認，後續兩次OPEN/MERGEABLE且head相同。
