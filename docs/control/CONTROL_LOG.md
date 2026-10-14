@@ -1,3 +1,35 @@
+## 2026-10-14T11:07:34+08:00 | G8L-184 | ARCHIVE54 DONE RESULT VERIFICATION
+
+依 archive54-run/EXITED.txt 與完整 UTF-8 RESULT.md 核對 ARCHIVE54 DONE：Web #54 已 closed、merged=false；封存 tag=archive/test/G8L-184-test-tooling-v1-02c970e6，SHA=02c970e6fc970e7cbb4e75a9073e7edd94e6372c；遠端 test/G8L-184-test-tooling-v1 已刪除。G8L-184 測試工具工作另行重做，舊成果保留於 tag。
+原 run START=4f3d648a35fd9723d046e6d6bff0a01a662a8258、DONE=08bb6abccb24cc311b6ffff83298020160a0ee12，均已推送；Linear DONE=eaa54242-1e81-4996-9277-f0bc40146c2a 同文核讀 PASS；PR 留言6159793839。既有10:56:54 DONE條目保留，本筆是11時段當下 RESULT 核對補記，沒有重做封存、刪分支或補造事件。
+分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，来源 ctrl-fixups-1055-run/launch.ps1。產品/Production修改0、部署0；測試為結果與原收據核讀。此條自身commit/push/Linear待執行。下一步：同文同步G8L-184；名額優先給轉蛋PR-A/PR-B。
+
+## 2026-10-14T11:07:34+08:00 | G8L-171 | PR63 BRANCH CORRECTION AND MAIN FREEZE EXCEPTION
+
+更正10:55:33 PR63 MERGE DONE（原提交b50518ea4bef9c762a74b65fcaa17dde7db23dff、原Linear cba06b9b-e2ad-4bba-a749-bcc300f65186）中的「來源分支尚未刪除」：本輪 git ls-remote origin refs/heads/fix/G8L-171-private-assets-policy 回傳空白，exit0，來源遠端分支已不存在。舊條目逐字保留，本筆追加更正；本輪沒有執行刪分支。
+專案管家10:55 main freeze例外決策：轉蛋交易PC10_G8L169_WEBCD9E_FORWARD_20261014 綁定 pin/gacha-web-cd9e3b88，處於STOP_RECOVER，因此Web PR63與Native #4合併main不影響該pinned交易。本輪git ls-remote核對pin=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11，GitHub核對PR63 merged=true／main合併961c698a9852e9a114989d8ed1578a7466b916d4、Native #4 merged=true／合併efd82db5834a6e0460764f32c7e3fbd76431230b。交易狀態與不影響結論採任務檔所載決策，不另操作轉蛋。
+凍結區間：從PR-A close起，直到fence43 finalize完成，Web main只允許合併PR-A與PR-B。G8L-191／G8L-194部署排在轉蛋後同批；本輪只發布待審PR，不合併main。
+追蹤：G8L-169維持Done，本輪只加單一移交留言37e1dd57-153b-4ec7-b146-c24f4386c6f0，日誌5c5b8d37a3de7c0c62676077424b839fc2eab8f2已推送且同文核讀PASS；轉蛋PR-A／PR-B／fence43均已追加至G8L-171 description，G8L-171維持In Progress。
+分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1。產品與Production修改0，部署/合併/重啟0；測試=GitHub metadata／ls-remote／Linear核讀。本筆commit/push待執行，成功後同文只同步G8L-171。未推送產品工作由原owner保留，下一步原轉蛋owner沿G8L-171接續。
+
+## 2026-10-14T11:07:34+08:00 | G8L-194 | USER 10:48 DECISION AND 150039 READ ONLY
+
+更正10:51:28 AFK LOOP CONTINUE UTF-8 CORRECTION所載「HP回復、坐下回血、單純回城按鈕均待使用者決策」：使用者10:48已定案，世界樹回復buff每秒回復1%最大HP與1%最大SP；離開前HP須達80%；新增單純「回世界樹」按鈕。這三項由Opus負責實作，現有實作卡G8L-196已收錄三項驗收、指定Claude Code CLI claude-opus-5-5 medium；本輪核讀時G8L-196=Backlog，未取得完成證據。本筆記錄已定案與實作分工，保留舊條目，不宣稱已部署或已驗收。
+150039唯讀快照：2026-10-14 11:04:42 +08:00，account2000040、revision542、agent_mode=AUTO_FARM、runtime_phase=AUTO_FARM、target_map=prt_fild08；map=prt_fild08(251,93)，HP223/244、SP52/52、Zeny581、weight4510/20300，live updated_at=11:04:42.097。
+最近Native life事件：event975968 MONSTER_HIT，11:04:39.142，mob1007／entity110028762／damage36；event975971 MONSTER_KILL，11:04:40.182，mob1007；event975972 MONSTER_TARGET，11:04:40.184，mob1008／entity110028771。最近start_farm命令3df4f977-0793-4deb-a906-ddba1606493f為CONFIRMED，revision541→542，confirmed_at10:51:54.529。
+唯讀證據=ctrl-fixups-1055-run/150039-state.json；MariaDB session read_only=1、in_transaction=1，僅SELECT，無角色指令、UPDATE或救援。此快照有最新命中與擊殺，不作永久修正結論。
+後續規則：150039再卡住時停止一次性救援，等待G8L-194正式部署；G8L-194與G8L-191同批，排在轉蛋完成後。三項10:48玩法實作由Opus負責，本run只同步決策與角色唯讀證據。
+分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1；G8L-194保持In Progress。已推送START f2a3e3d80632b5ee4133bfd72cf937209fd92a1a，Linear812ae780-0c46-4671-9b32-a2fab3cd5b66核讀PASS；本筆commit/push/Linear尚未執行。Production寫入/部署/重啟0；遊戲与Browser測試未執行。下一步：日誌推送，同文同步G8L-194，原owner後續發布與验收。
+
+## 2026-10-14T11:07:34+08:00 | G8L-191 | EXISTING WEB PUSH AND DRAFT PR START
+
+G8L-191已設In Progress。依專案管家10:55明示指令發布既有已提交分支，不修改或checkout兩產品工作樹、不納入並行WIP。11:05:30核讀Web head=256d8c2080148ed8d1a1afccb6c40447effa1afe，為5a40de0597caf502f8820eedb734195827802cce後續；Native head=7c5baef3f9b4728e1262f40faf16287933a41d34，為cec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6後續。兩個新增提交已移除免費傳送候選；新補給修正仍由原run接續，未提交內容不發布。
+名額盤點：GitHub連接器查詢所有開啟PR，Web #60／#62與Native #5共3條；原轉蛋PR-A未推送分支占1條。Web G8L-191加入後3+1+1=5，Native再加入為6，故依任務降為Web only。轉蛋PR-A與PR-B优先並依序執行，前者完成後才用同一預留名額接後者；Native companion保留本機，等待名額。歷史全專案活躍分支數未確認，本次發布名額口徑為開啟PR加本次已知未發布owner分支。
+PR60仍open／merged=false；舊PUSH_AND_PR_STEPS.md的等待條件，本輪由10:55「Push G8L-191 now、as it is now」指令覆寫。只普通git push既有Web commit到refs/heads/fix/G8L-191-stuck-farm-recovery，再核對remote SHA，透過核准GitHub連接器開draft PR，base=main，body用Refs G8L-191。此PR不合併、不部署，保留Opus review required與新head驗證缺口。
+已讀PUSH_AND_PR_STEPS.md、PR_BODY.md、NATIVE_PR_BODY.md全文。原稿的免費傳送段落與舊head已由11:02提交退休，發布本文只更新已觀測的head、移除候選與名額界線；5a40/cec2離線結果保留為歷史證據，256d新head本輪不重跑測試，BROWSER_UI_PASS及實際延遲NOT_MEASURED／未驗收。
+分支：產品fix/G8L-191-stuck-farm-recovery已存在，Web/Native工作樹由afk-loop-fix-run使用；本輪新增產品分支0。日誌control-log單檔commit；已推送START與HANDOFF，原文Linear核讀PASS；本筆push/PR尚未執行，日誌自身commit/push待執行。
+部署/Production寫入/重啟/main合併/force push/新worktree0。下一步：本筆CONTROL_LOG正常推送與G8L-191同文核讀，再執行Web普通push、GitHub draft PR與G8L191_PR.txt；Native延後原因完整保存。
+
 ## 2026-10-14 11:04 (Asia/Taipei) — G8L-196 功能 1 START（claude-opus-5-5 medium，隱藏視窗）
 
 - 依專案管家 11:05 裁定，只做功能 1：角色在 g8l_hub 上每秒回復 1% 最大 HP 與 1% 最大 SP，離開地圖就移除。
