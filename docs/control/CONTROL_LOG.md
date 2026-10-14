@@ -1,3 +1,36 @@
+## 時間 | 卡號 | 標題
+## 2026-10-14T16:46:05+08:00 | G8L-184 | Web PR #70 整併完成 RESULT，待 Opus release 審查
+
+Refs G8L-184
+
+model=gpt-6.1-sol effort=ultra；service_tier=default，來源本 run launch.ps1。依 DECISIONS_1611 與 16:25 追加授權，重用 pr70-fix-run/web，未新增產品分支或 worktree。
+
+fix/G8L-184-tooling 已普通 fast-forward push SUCCESS；head=c7580ee239e02013556b907a055b25ef752f9982，parent=0e4f58ccb369d8674e93b697fc72f01e8b8b7e3b。git ls-remote 與 GitHub connector 讀回一致。產品提交僅 package.json 與 .github/workflows/ci.yml，5 insertions／1 deletion；tracked diff clean，產品未推送 commit=0。#70 標題及內文已改為整併工具與 npm 入口的 release 審查範圍；PR open、merged=false。
+
+四個 scripts 的 package.json 內容與 archive/G8L-184-pr71 的 9b7380b0 完整一致；每個 JSON key 只出現一次，目標 mjs 檔皆在 head 上。test-tooling.mjs 只有 ops/ro-stack/tests/player-tooling/ 一份；未再次轉入 test-tooling-v1。既有 Native parent OR／EXP baseline 還原的工具、回歸及手冊內容與 0e4f58cc 完整一致。CI 執行 npm run test:tooling。
+
+| Finding | 處置 | 證據與結果 |
+| --- | --- | --- |
+| HIGH：tooling config 不存在 | FIX_MINIMAL | 與工具本體併至 #70，實際 npm suite 61 PASS |
+| HIGH：三個 CLI 目標不存在 | FIX_MINIMAL | head 上單一工具，三個 npm 入口均實際執行 |
+| MEDIUM：同名 key／舊路徑衝突 | FIX_MINIMAL | 保留 #71 四個正確入口，JSON 無重複 key，未匯入舊 package.json |
+| MEDIUM：package.json 觸發 release 認證 | FIX_MINIMAL | 工具與入口同一 PR，保留 RELEASE_CONTENT，明列 Opus release identity 重審 |
+| LOW：CI 缺工具 suite | FIX_MINIMAL | workflow 使用 npm run test:tooling，本機相同指令 61 PASS |
+
+完整本機 CI 對固定 main=4a5a41aa4ec87c350b31660c14b4cc28432b47bd，LOCAL_CI_PASS（新增非預期失敗=0）。npm ci PASS；工具 61 PASS（含既有 MEDIUM 11 項回歸）、Vitest 133 PASS；structure、active entrypoint、scenario planner、diff check PASS。lint 9、types 4、canonical offline 16 programs 中 5 項失敗與 main 相同，正規化診斷差異為空。兩邊 test:local-ci 皆缺入口，已逐項執行完整檢查；基準欠債為 NO_FIX，超出本輪整併範圍。
+
+KRM：head 553 PASS／2 項預期失敗／1 SKIP；main 555 PASS／0 FAIL／1 SKIP。pin=01fc02c43b8933b179b7ac3c22b4e554011c020a，41 paths，唯一 rejected={path:package.json,reason:RELEASE_CONTENT}。兩項為 HP60-shaped rehearsal 及 checkout tooling-only self-check，診斷均精確指向 package.json；依裁定不計入非預期失敗。原始非零退出碼、完整失敗清單與授權後比對均保留，未改 KRM gate 或 release identity。
+
+三個 npm CLI smoke：protocol 與 latency 各回 INCOMPLETE_COVERAGE／exit 2，既有完整動作缺口維持；trend 以同一離線 source latency 報告自比回 PARTIAL_COMPARISON／exit 0，仅驗證入口，無正式部署趨勢證據。上述缺口 NO_FIX，保留原卡後續功能範圍。
+
+遠端 GITHUB_ACTIONS=FAILURE：run 38537053774，test job 115762373428。jobs steps=null、steps 查詢=[]，logs 404 BlobNotFound。遠端失敗原因及 tooling step 實際執行狀態【資料不足，無法確認】。處置 RETURN_TO_USER，交中控取得可讀遠端診斷；未重跑 workflow、未改保護設定，未用本機 GitHub 憑證打 API。
+
+證據位於 C:/Users/Administrator/.codex/worktrees/pr70-fold-run：ci-comparison.json、ci-comparison-raw.json、ci-web/results.json、ci-base/results.json 與原始 logs／SHA256；integration-receipt.json、entrypoint-receipt.json、tooling-classification.json、npm-ci-receipt.json、product-push-receipt.json、external-receipts.json。容量 preflight PASS，沿用依賴及 baseline，無新完整副本。Test Acceleration=NONE；正式 DB／Production／部署／restart／正式 TEST_PLAYER／Browser live acceptance=NOT_RUN。
+
+CONTROL_LOG START=faac2ff2b3095304421a97e240842f4ee03169b0；Linear START=8be5c615-c2c0-4771-abfb-cbd9a546d4d4，同文讀回一致。產品推送前已對 control-log pull --rebase，推送後衝突標記 NONE；本筆 RESULT 的 control-log 單檔提交、pull --rebase、普通 push 及 Linear 同文同步待執行，最終收據留 RESULT.md。
+
+下一步：本筆日誌推送與 Linear 留言成功後，在 pr70-fold-run 寫 OPUS_RELEASE_REVIEW_NEEDED.txt，附上述 exact head、main baseline 與既有 MEDIUM／本輪整併審查範圍，走 Opus release 路徑。不合併、不部署；#71／test-tooling-v1 的關閉與封存由中控處理，本 run 未操作。bc9a3a33、_tmp_clog.md、eris-run 與非本 run 程序未動。全專案進行中分支數未確認；產品 worktree 的兩項既有 untracked（scripts/__pycache__/、tsconfig.tsbuildinfo）保留、不入提交。本輪 STATUS=NEEDS_OPUS_RELEASE_REVIEW，原卡完整玩家功能未宣告 DONE。
+
 ## 2026-10-14T16:45:32+08:00 | G8L-212 | Web PR #72 修正 START
 
 時間：2026-10-14T16:45:32+08:00（台灣時間）。執行：Claude Code CLI，model=claude-opus-5-5 effort=medium。
