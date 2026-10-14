@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g8l125-gacha-web-regression",
+      "status": "READY",
+      "path": "scripts/test-gacha-transaction.mjs",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "covers": ["Actual page retry/query handlers with original UUID, revision and nested payload", "Reload authoritative not-found unlock and persisted UNCERTAIN no-resend", "Actual read-only preview HTTP module graph and MIME closure"],
+      "command": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
+      "test": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
+      "limits": "Source/component tests use real page/client/queue functions with injected DOM/SQL/HTTP edges. Preview is a private-art-independent loopback static child on an ephemeral port, stopped in finally. No actual Browser, Native, DB, Production or Player acceptance.",
+      "gapIds": ["GAP-G8L125-GACHA-WEB-RETRY-PREVIEW"]
+    },
+    {
       "id": "pa-command-wake-harness",
       "status": "READY",
       "path": "scripts/measure-pa-command-wakeup.mjs",
@@ -837,6 +848,16 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L125-GACHA-WEB-RETRY-PREVIEW",
+      "status": "CLOSED",
+      "owner": "G8L-125-Web",
+      "capability": "Source regression for pending page entry recovery and preview imports",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "requiredTool": "Extend existing transaction tests and add bounded static preview module-graph test",
+      "closedBy": ["g8l125-gacha-web-regression"],
+      "resolutionScope": "SOURCE_COMPONENT_AND_STATIC_HTTP_ONLY"
+    },
     {
       "id": "GAP-G8L227-SERVICE-ENTRY-REGRESSION",
       "capability": "Bounded reproduction of immediate supply service entry, persistent retry budget, source-screen return and lossless AGENTS split",

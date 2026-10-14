@@ -57,12 +57,22 @@ export async function serveGachaMedia(request, response, relative, root = defaul
 
 // Entry projection from the existing live-status reader. It only tells the page whether the character is on the
 // World Tree map; it grants nothing. Draw/exchange stay closed until the Native gacha contract is admitted.
-export async function readGachaEntry(account, readLive) {
+export async function readGachaEntry(account, readLive, {
+  enabled = process.env.GACHA_TRANSACTIONS_ENABLED === 'true', readNative = async () => null,
+} = {}) {
   const charId = Number(account?.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return { available: false, onHub: false, reason: 'GACHA_CHARACTER_UNAVAILABLE' };
   let live = null;
   try { live = await readLive(charId); } catch { live = null; }
   const onHub = Boolean(live?.fresh && live.map === 'g8l_hub');
-  return { charId, available: false, onHub, map: live?.map ?? null, fresh: Boolean(live?.fresh),
-    reason: onHub ? 'GACHA_NATIVE_CONTRACT_PENDING' : 'GACHA_WORLD_TREE_REQUIRED' };
+  let native = null;
+  if (enabled === true && onHub) {
+    try { native = await readNative(account, live); } catch { native = null; }
+  }
+  const available = Boolean(enabled === true && onHub && native?.available === true &&
+    native.charId === charId && native.accountId === Number(account.accountId) &&
+    (native.admission?.service_gacha_draw === true || native.admission?.service_gacha_redeem === true));
+  return { charId, accountId: Number(account.accountId), available, onHub, map: live?.map ?? null, fresh: Boolean(live?.fresh), native,
+    reason: !onHub ? 'GACHA_WORLD_TREE_REQUIRED' : enabled !== true ? 'GACHA_DISABLED' :
+      available ? null : 'GACHA_NATIVE_CONTRACT_PENDING' };
 }

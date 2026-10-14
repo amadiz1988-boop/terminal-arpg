@@ -23,9 +23,9 @@ const shell = read('ops/ro-stack/dashboard/gacha-shell.mjs');
 assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\)/.test(shell));
 ok('shell navigation gate');
 
-// 3. Live page: transaction controls are fail-closed and music matches the World Tree playlist.
+// 3. Live page: controls require LIVE + Native admission; preview balances never decide LIVE.
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
-for (const guard of ["b.disabled = LIVE ||", "if (LIVE || busy || state.coins < c) return;", "ok.disabled = LIVE ||", "if (LIVE || !count || busy) return;"])
+for (const guard of ["LIVE && liveEntry?.available === true", "!canTransact('draw')", "canTransact('redeem')", "if (LIVE) return liveTransaction('draw'", "LIVE ? quote?.prices", "if (LIVE) {"])
   assert.ok(app.includes(guard), guard);
 const dash = read('ops/ro-stack/dashboard/app.js');
 const um = Object.fromEntries([...dash.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
@@ -40,7 +40,7 @@ ok('live page fail-closed and shared World Tree playlist');
 // 4. Entry projection: only a fresh g8l_hub live row counts; it never opens transactions.
 const acc = { characterId: 150001 };
 let e = await readGachaEntry(acc, async () => ({ fresh: true, map: 'g8l_hub' }));
-assert.equal(e.onHub, true); assert.equal(e.available, false); assert.equal(e.reason, 'GACHA_NATIVE_CONTRACT_PENDING');
+assert.equal(e.onHub, true); assert.equal(e.available, false); assert.equal(e.reason, 'GACHA_DISABLED');
 e = await readGachaEntry(acc, async () => ({ fresh: false, map: 'g8l_hub' })); assert.equal(e.onHub, false);
 e = await readGachaEntry(acc, async () => ({ fresh: true, map: 'prt_fild08' })); assert.equal(e.reason, 'GACHA_WORLD_TREE_REQUIRED');
 e = await readGachaEntry(acc, async () => { throw Error('down'); }); assert.equal(e.onHub, false);
@@ -68,9 +68,18 @@ try {
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 ok('hash-verified private media');
 
-// 6. Route wiring stays behind login and adds no transaction route.
+// 6. Authenticated transaction routes reuse Native queue, admission and idempotent readback.
 const server = read('ops/ro-stack/dashboard.mjs');
-assert.equal((server.match(/\/api\/gacha/g) || []).length, 3);
-assert.ok(!/gacha_(draw|exchange|pull)/.test(server));
+assert.ok(server.includes('await handleGachaRequest(request, response, account, url,'));
+const contract = read('ops/ro-stack/gacha-transaction.mjs');
+assert.ok(contract.includes("['/api/gacha/draw', '/api/gacha/redeem']"));
+const route = contract.slice(contract.indexOf("if (['/api/gacha/draw'"), contract.indexOf("if (url.pathname === '/api/gacha'"));
+assert.ok(route.includes("if (!account) throw new HttpError(401, 'login_required')"));
+assert.ok(route.includes('submitGachaRoute')); assert.ok(route.includes('queueOwnershipCommand'));
+assert.ok(server.includes('await admitGachaIntent'));
+assert.ok(server.includes('existingHash !== payloadHash')); assert.ok(server.includes('return getOwnershipCommand(account, charId, commandId)'));
+assert.ok(contract.includes("process.env.GACHA_TRANSACTIONS_ENABLED === 'true'"));
+assert.ok(contract.includes("fail(503, 'GACHA_DISABLED')"));
+assert.ok(contract.includes("if (!account) fail(401, 'login_required')"));
 ok('dashboard routes');
 console.log(JSON.stringify({ result: 'PASS', passed }));
