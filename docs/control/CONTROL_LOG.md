@@ -1,3 +1,14 @@
+## 2026-10-14T16:07:00+08:00 | G8L-205／G8L-184 | Native #11 DONE；r2 歸檔 START；184-package-json 推送 START
+
+執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（流程操作）。專案管家 15:55／15:57 授權。
+
+1) G8L-205 Native #11 DONE：admin merge 完成，merge commit=def4c7dfeeff6e6447d232df9150274dd55de54e（head 7bd5cab9，base 81f88be3）。PR 留言 6163817365「使用者 08:49 授權，以本機 CI 代替」。MERGE START=c1e5090e。舊分支 feat/no-identification 已打 archive/G8L-205-pr10（6fb42b4f）並刪除遠端分支；#10 原已 closed、merged=false。
+   後續：正式部署與正式資料轉換（未鑑定→已鑑定）等 191 部署之後才做，且必須先備份並登錄 ledger。本次 Production、DB、restart、deploy 均未執行。
+
+2) r2 歸檔 START：feat/no-identification-r2（7bd5cab9，已合併）不改名，照刪分支順序 CONTROL_LOG → Linear → archive tag archive/G8L-205-r2 → 刪除遠端分支。
+
+3) G8L-184 package-json 推送 START：open PR 重算（只算 open PR，同卡 Web+Native 一組）#11 合併後 9/10，推送後 10/10，未超過上限。分支 fix/G8L-184-package-json head=9b7380b0d721b798d5331e5b4f35e3f066a1da06，base 4a5a41aa；一般 push（非 force）到 GitHub。LOCAL_CI_PASS：lint／types／canonical offline 五項失敗與基準相同，非預期新增 0 項；KRM 兩項 NOT_TOOLING／RELEASE_CONTENT 屬預期（專案管家 15:23 裁定），證據 g189-184-tools-run\ci-comparison.json、ci-package-json\krm.log。走 release 路徑，需 Opus 審查；不合併。
+
 ## 2026-10-14T16:06:31.305+08:00 | G8L-171 | DECISIONS_1603 DASHBOARD FAILURE RECOVERY ROOT FIX START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。完整讀取DECISIONS_1603及r68c/review.txt，ACK已寫。PR68 head=b9c4db4686b0099d3efe43d42d7448a2233110ee，Opus NOT_CLEAN，review CONTROL_LOG=633e23a2／PR comment6163768259；不合併、不啟動fence43。上一版本571 PASS／0 FAIL／1 SKIP保留，沒有重新標成新版本PASS。
@@ -6,6 +17,8 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 FIX_MINIMAL：啟動／health／caller proof失敗先停owned candidate，完整還原及單一舊Dashboardhealth與watchdog；失敗收據使用實際Dashboard／watchdog狀態。新增正式failure recovery分派，只接受原交易owned lease/fence、hash-bound staging/backups與失敗證據，重入不重放candidate。budget只限制forward，不限制回復／finally；目錄只清理本次新建且空目錄；fsync失敗保留實測結果、避免已發布成功收據再生成failure。legacy gate只有owner PID能從相符claim時間證明且ESRCH及timeout才回收，未知owner仍BUSY，禁止推測。
 測試補齊ADD已放入的失敗、DASHBOARD_START健康失敗、回復失敗、真實正式入口重入與watchdog可觀察fixture。LOW短暫競爭者closure=NO_FIX，偏安全拒絕且有證據；35788=NO_FIX，既有不可越過的安全邊界；M4=NO_FIX於本輪source，依裁定合併後先canonical SHA重新登記再preflight，營運前提未執行。
 本条CONTROL_LOG單檔UTF8 commit -F／普通push與Linear同文先同步，再推新產品head。完成後同head完整CI、OPUS_REVIEW_NEEDED及Opus delta審查；pending期間不推產品。Production/Browser/TEST_PLAYER各stage=NOT_RUN。產品source未推送0，保留scripts/__pycache__/，本任務分支1，全專案活動分支未確認，待人類決策無。
+
+
 
 ## 2026-10-14T16:04:26+08:00 | G8L-205 | Native #11 MERGE START；舊分支 feat/no-identification 歸檔刪除 START；a4b81fe4 補正
 
@@ -18,6 +31,8 @@ Refs G8L-205。執行者：Codex Cli 管家（Grok Bot executor）；model=grok-
 3) 補正 a4b81fe4（2026-10-14T15:41:18+08:00 G8L-193 Native PR #9 Opus finding 修正 START）：缺少的模型欄位補為 model=gpt-6.1-sol effort=ultra service_tier=default（pr9-fix-run launch.ps1）。
 
 4) 格式修正：移除 d062830 誤推入的衝突標記（<<<<<<< HEAD／=======／>>>>>>> 7235cfd7），兩側內容全部保留；補上 53bfcef6 條目後缺少的空行。
+
+
 
 ## 2026-10-14T16:01:49+08:00 | G8L-171 | Web #68 b9c4db46 差異複審結果：NOT CLEAN
 
