@@ -1,3 +1,27 @@
+## 2026-10-14T15:05:30+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 RESULT
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 39e203b1（15:01:07），Claude 15:01–15:04。範圍 37907b83 → fe139b3e（a5dc79e7、fe139b3e）。
+- **判定：NOT CLEAN（無 HIGH；2 個 MEDIUM 皆為營運前提／已記錄決策，程式碼缺陷已修）**
+  - [OK] M1 L3 收據原子寫入：根本修好。Write-Receipt 先寫 .partial、Flush($true)，再 [IO.File]::Move 排他發布；碰撞保留原 bytes，finally 清暫存不蓋原錯誤（deploy-dashboard-manifest.ps1:326-340）；Write-KrmDurableRecord 改走此路徑（krm-dashboard-phase.ps1:36），已無 Write-GovernanceJson -CreateNew 呼叫者；有測試（test-krm-web-dashboard.ps1:37-41）。殘留：強制終止只留孤立 .partial、不擋正式檔名；JSON 深度 12→30。
+  - [OK] M2 ps1 參數／KRM 模式衝突：根本修好。-PayloadBudgetMilliseconds 已宣告（deploy-dashboard-manifest.ps1:23）；Resolve-KrmEntryMode 在 G108 recovery/reconcile 把 KrmTransaction 當身分（:485-494）；有測試（test-krm-dashboard-entry.mjs:36-38、test-krm-web-dashboard.ps1:21-25）。
+  - [LOW] 新：PayloadBudgetMilliseconds 只綁定不使用，實際上限仍是 spawnSync 1800000 ms，「保留一分鐘」未強制（deploy-dashboard-manifest.ps1:23、krm-release-executor.mjs:395,405）；與 fence 43 無關。
+  - [OK] M3 部分回復續跑 CURRENT_HASH_MISMATCH：根本修好。Read-Plan 續接模式逐檔接受 candidate／preimage／已刪除新增檔，一般 rollback 遇混合狀態仍拒絕（deploy-dashboard-manifest.ps1:210,224-228）；Restore-All 可重入（:454-470）；有實跑測試（test-krm-web-dashboard.ps1:55-64）。
+  - [MEDIUM] M3 後半：deploy 在 FILE_REPLACEMENT 中途失敗仍不自動回復，無 deploy-receipt 時 Web-only rollback 無入口（krm-dashboard-web-only.ps1:43,58-61），Dashboard／watchdog 停在暫停。文件標 NO_FIX（失敗即 STOP），需中控明文接受。
+  - [OK] M4 schema：新紀錄改 v2，v1 允許清單還原為 main 4a5a41aa 內容，web-only.ps1 只加在 v2（krm-tooling-continuation.mjs:9,19-25），讀回依紀錄 schema 選清單（:90-95），有測試（test-krm-tooling-continuation.mjs:45-49,109-110）。
+  - [MEDIUM] M4 重新登錄：程式碼已備妥，但尚無以新 head 重新登錄 recovery_continuation 的紀錄（營運前提）。
+  - [OK] L2 finally 蓋掉原錯誤：修好，主錯誤保留、清理錯誤附加（krm-durable-record.mjs:52-70、krm-g95-failed-closure.mjs:212-213、krm-dashboard-web-only.ps1:107-112），有測試（test-krm-gacha-predispatch.mjs:142-146）。
+  - [LOW] Win32 目錄 fsync：已記錄但 directory_fsync 寫死 'UNAVAILABLE_WIN32'，未反映實際偵測（krm-dashboard-web-only.ps1:100,110）；下游驗證器是否嚴格 key 集合未確認。
+  - [OK] 非 Error throw：修好，null 轉 Error 並寫診斷（krm-gacha-predispatch-closure.mjs:225-232、krm-dashboard-web-gate.mjs:23），有測試（test:159-163）。
+  - [OK] stale lock recheck→unlink 競態：改用排他目錄 .executor-lock-allocation，回收與建立 claim 同一臨界區（krm-durable-record.mjs:6-26、closure:177-185），競爭者回 BUSY，有測試（test:147-158）。
+  - [LOW] 新（a5dc79e7 引入、fe139b3e 搬移）：在建立 allocation gate 目錄後、移除前被強制終止，目錄永久殘留，之後 lockExecutor 全回 KRM_EXECUTOR_BUSY 且無回收；krm-g95-stale-lock-recovery.mjs 不認得此目錄，:43 操作鎖檔也未經 gate（krm-durable-record.mjs:8-11）。
+  - [LOW] pid 35788 鎖早於 intent 會一直 BUSY：文件明訂 NO_FIX（closure:165-167）。
+  - [OK] already closed 回傳值已帶完整 terminal packet（closure:157），有測試。
+  - [LOW] verifyGachaClosurePacket 仍用 path.resolve('.') 當 root，未修（closure:208）；與 fence 43 無關。
+  - [OK] fe139b3e 鎖配置搬移：行為與 a5dc79e7 相同，僅鎖檔解析改用 JSON.parse，鎖檔損毀時錯誤訊息不同、仍拒絕（krm-durable-record.mjs:11-26 對照 krm-release-executor.mjs:83-92）。
+- 本機 CI：沿用 Codex exact head 結果（KRM 569 PASS／0 FAIL／1 SKIP，CONTROL_LOG dbba4505），本次未重跑。
+- **fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）：有條件安全**。Web-only -V2Transaction/-G95Transaction 路徑用到的 M1、M3、L2、allocation gate 修正皆到位並有測試。條件：① 依 CLEAN 流程合併後以新 head 重新登錄 recovery_continuation，並跑唯讀 preflight 全綠，不沿用 fence 42；② 執行前確認交易目錄無殘留 .executor-lock-allocation 與舊 executor.lock.json（pid 35788 若仍 BUSY 就停，等使用者決定）；③ 中控明文接受 FILE_REPLACEMENT 中途失敗即 STOP、Dashboard／watchdog 停在暫停、由人工續接或回復，並備妥操作程序；④ 派送前重新核對 lease 4ae56880 與 fence 43 仍歸本次 owner。
+- 未改程式碼、未 merge、未 force push、未讀正式目錄。
+
 ## 2026-10-14T15:02:28+08:00 | G8L-189／G8L-184／G8L-205 | RUN B 本機 CI RESULT
 
 Refs G8L-189, Refs G8L-184, Refs G8L-205
