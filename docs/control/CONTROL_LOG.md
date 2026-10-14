@@ -1,3 +1,15 @@
+## 2026-10-15T00:06:36+08:00 | G8L-103 | START pr80-deploy-run：PR #80 複審與本機 CI（不合併、不部署）
+- model=gpt-6.1-sol effort=ultra，codex-cli 0.162.1，launcher worktrees\pr80-deploy-run\launch-v162.ps1（隱藏視窗）
+- worktree pr80-deploy-run\repo，detached 於 PR #80 head 44a9f7e6
+- 範圍：複審 merge main 與 password-account-gate.mjs 抽出、structure budget/vitest/lint/KRM 對照 main ef33130c 基準、列出後端單項部署檔清單與指令草稿；合併與部署待使用者直接確認後另行執行
+
+Refs G8L-103
+## 2026-10-15T00:06:36+08:00 | DASHBOARD | START health-check-run：/api/health 200 但 ok=false 唯讀調查
+- model=gpt-6.1-sol effort=ultra，codex-cli 0.162.1，launcher worktrees\health-check-run\launch-v162.ps1（隱藏視窗）
+- worktree health-check-run\repo，detached 於 main ef33130c
+- 範圍：唯讀取得 /api/health 與 8788 admin status、讀 dashboard log，判斷與 23:44 後端部署（c6209b4c）或 23:50 migration 015 的關係；不回滾、不重啟、不寫入
+
+Refs G8L-216
 ## 2026-10-15T00:01:38+08:00 | G8L-28 | START 商人分類／UI 對齊交接包（9 類 348 項＋231 圖示）
 - 依專案管家指示停掉 nowrap CSS 小修正：沒有殘留的行程或 PID 檔；shop-tabs-nowrap worktree 只留一個未 commit 的 krm-frozen.css 修改，分支未 push，PR 不開
 - 差異清單：C:\Users\Administrator\.codex\merchant-align\DIFF.md（348 項的分類完全相同；差在 5 個名稱、順序、多出「全部商品」、桌機 5×2 斷行 vs 3×3 不斷行，還有 236 個圖示綁定都沒進 main）
