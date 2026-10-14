@@ -1,3 +1,8 @@
+## 2026-10-15 01:20 START G8L-227 map-launcher env (Codex Cli 管家, model: Grok Bot executor, effort: low)
+- 根因：00:49 起 map 由 GhostIslandRO-CanonicalMap 經 map-launcher.ps1 啟動，缺 PERSISTENT_AGENT_REFINE_NPCS / SERVER_COMMANDS / M1_SUPPLY_ENABLED → 精煉 SERVICE_ENTRY_NPC_UNAVAILABLE、彩虹橋 CAPABILITY_NOT_NATIVE。
+- 部署：20261015T010700-g227-revert-map（舊 exe，推定 208b9d6）、20261015T011300-g227-map-launcher-env（map pid 41988）。hub 五功能 SAME_MAP 243–843ms。
+- 未解：彩虹橋→prt_fild08 仍 M1_FARM_SWITCH_BLOCKED HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED（Native，待修法）。分支 fix/G8L-227-world-tree-combat-entry 新增 ops/ro-stack/map-launcher.ps1（原未入庫）。
+
 ## 2026-10-15T01:03:00+08:00 | G8L-125 | BLOCKED Web 定案對接與 CI 結果
 - model=gpt-6.1-sol effort=ultra，已核對本 session turn_context；run=g125-web-run，工作樹 g125-web-native-sync。
 - 工作內容：接續 700d4e1c，完成 60000、709 張 CONFIRMED 卡、1／10／50、每次 1～50 張、無每日與週上限、鑲卡／綁定／租借排除；以既有 Kafra Native 格位選卡與權威讀回，十抽預覽逐抽計價及週一 00:00 台灣時間重置。LIVE 價格與 admission 仍由 Native 提供。
