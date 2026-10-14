@@ -1,3 +1,15 @@
+## 2026-10-14T20:42:28.176+08:00 | G8L-171 | fence43-r4 START 單支測試與條件發布
+
+G8L-171，含 G8L-212。model=gpt-6.1-sol effort=ultra；依本 run launch.ps1 命令列核對。工作目錄 C:/Users/Administrator/.codex/worktrees/fence43-r4-run。
+
+專案管家 20:39 裁定：沿用 fence43-r3-run 的 pin refs/heads/pin/gacha-web-6678ce85、release PC10_G8L169_WEB6678_FORWARD_20261014、authority 8332e06593d6c62b27329b1a96c163a942a45a91。先每30秒輪詢至其他 KRM executor/test-krm-* 全部退出，最長60分鐘；在6678ce857216781f798ae715fada05ddfdcb2f9e單獨跑 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout 兩次，任一次失敗即 BLOCKED。兩次 PASS 後記已知不穩定測試放行及建立低優先 backlog fix 卡。
+
+核對 main 與全部產物未變後接續 v2 prepare/admit/seal/apply/finalize，Web only、轉蛋鎖定，結果只能 WEB_READY。token-hash 與 HP60 SKIP 沿用已驗證基準放行。production 與 origin HTTP、實際 JS、桌面與390x844地圖縮放/雙擊及截圖驗收成功，再同步 WEB_READY。
+
+依20:15合併順序只處理 #62 再 #77，每次重新讀最新裁定；#77 必須最新 CLEAN 與 exact reviewed head 一致。兩者成功才寫指定解凍通知，#75 仍待 Claude rebase 與 delta CLEAN。Native build、玩家資料修改、手改 transaction/lease/lock、force push、直接push main、繞過自動審查、重啟途中硬殺及 scripts/__pycache__ 處理均禁止。
+
+日誌分支 control-log；本筆自身提交與推送尚未執行，推送後同步 Linear。部署、交易、合併與解凍尚未執行。下一步：程序靜止輪詢與兩次單支測試。
+
 ## 2026-10-14T20:31:56+08:00 | G8L-193 | Native PR #9 658674e6 差異複審 RESULT
 
 判定：NOT CLEAN；LOCAL_CI_FAIL。HIGH 0／MEDIUM 0／LOW 1。model=gpt-6.1-sol effort=ultra service_tier=default，設定來源本 run launch.ps1。
