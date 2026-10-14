@@ -1498,6 +1498,18 @@
         },
         "diff_sha256": "870EDE93D3B3C214599886EAED0DC7A5FFF6078F3922B93D814335FB51E7E8BE"
       }
+    },
+    "PC10_G8L169_WEB1FA6_FORWARD_20261014": {
+      "status": "ACTIVE",
+      "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+      "manifest_digest": "AB3E442BB708A895FBB02FDA92AC3F383BEC934DA869E7FAF846A202338C71E1",
+      "product_version": "PC10_G8L169_WEB1FA6_FORWARD_20261014",
+      "tooling_pin": {
+        "schema_version": "krm-exact-tooling-pin-v1",
+        "tooling_ref": "refs/heads/main",
+        "tooling_sha": "1fa61ab18c596363ce73f011b3ea04330d0c34a9",
+        "executor_fingerprint": "6ADB99BF5622F54DC4ADDCBB456DA4F4AB16DFCA06B14F64C3FAD3D809CB8AB3"
+      }
     }
   },
   "workline": "G8L-96",
