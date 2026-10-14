@@ -1,3 +1,12 @@
+## 2026-10-14 10:46:04 +08:00 | G8L-195 | 04-buy-150039 WRITE START
+
+工作：已授一次性兩角救援，Native正常商店支援指定數量，live catalog紅藥水單價10，購47瓶花470，保留4Zeny，沒有grants。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150039，action=service_shop_buy，command_id=216972ea-a8fa-4c55-b00f-e0cd9cb9a1dd，expected_revision=537，payload={"npcName":"G8L_HubMerchant","targetMap":"g8l_hub","itemId":501,"quantity":47}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:45:40 +08:00，02-stops-confirmed.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(16,30)，HP=244/244，weight=1020/20300，Zeny=474。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14 10:45:32 +08:00 | G8L-195 | 03-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入毒魔菇孢子547個，保留物品、下降負重，無出售。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
