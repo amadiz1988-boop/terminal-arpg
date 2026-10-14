@@ -1,3 +1,12 @@
+## 2026-10-14 10:55:10 +08:00 | G8L-195 | 13-heal-150040 WRITE START
+
+工作：已授一次性兩角救援，使用正常购买白藥水恢復HP，精確inventoryIndex與inventoryGeneration，逐次讀回滿血即停。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=use_item，command_id=1f611045-695b-48d5-b443-995fe5c1ac2e，expected_revision=716，payload={"itemId":504,"inventoryIndex":14,"inventoryGeneration":44}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:54:47 +08:00，12-red-final.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(17,20)，HP=733/2435，weight=15545/24300，Zeny=191392。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14T10:55:33.522+08:00 | G8L-169 | PR63 MERGE DONE
 
 - 結果：核准GitHub connector固定expected head c6c41bc48f88c72b8be91d672549e13f8ac366eb、merge method=merge，PR63已合併為main 961c698a9852e9a114989d8ed1578a7466b916d4，GitHub merged=true與遠端main核讀PASS。model=gpt-6.1-sol effort=ultra，來源launch.ps1。
