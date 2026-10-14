@@ -9050,3 +9050,21 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - MSBuild src/map/map-server.vcxproj Debug x64：exit=0（map-server.exe 輸出在 worktree）。Release 設定因 worktree 既有的 Debug common.lib 而連結失敗（RuntimeLibrary 不符），與本變更無關，PR 原本也是以 Debug x64 驗證。
 
 已同步更新 PR #6 標題與說明、G8L-196 卡片驗收條件與部署後驗收步驟（2%、約 50 秒、60 秒內、使用者 12:26 核准）。未讀正式機，未部署。
+
+## 2026-10-14T12:38:04+08:00 | G8L-197 | 世界樹入口擴大範圍（非衝突部分）與設計 RESULT (claude-opus-5-5 medium)
+
+- 本機分支 fix/G8L-197-merchant-reason-messages：f041fc5、4e5b207、2db1c98（未推送）。
+- 已做（Web）：「回世界樹」按鈕（沿用既有 world-map 傳送到 g8l_hub，到達且 IDLE 才顯示「已回到世界樹」；已在世界樹不送指令、不顯示遮罩；75 秒逾時）；轉蛋不在世界樹時先傳送再開；既有五種 Native 服務已會在世界樹跳過傳送動畫，補測試鎖定；決鬥／PK 訊息（Native 目前與戰鬥共用一個代碼）。
+- 測試：test-world-tree-entry-points 12/12（efd82db 與 528c2ee 兩版 Native）、test-service-entry-messages 54 碼、context、kafra、商人鏈 5/5、vitest 133/133、結構預算、oxlint 新增 0；既有失敗與 main 基準相同；未做瀏覽器實測。
+- 已知缺口：補給中且不在世界樹時按「回世界樹」，傳送可能被拒，瀏覽器只會看到逾時訊息。
+- 衝突比對：g191-193-fix2 在 PC 上不存在，改比對 fix/G8L-193-afk-loop@528c2ee（待確認）。補給中斷收尾、保留練功設定、出發前補給重檢、重啟還原都在 G8L-191/193 改寫的程式碼內，等其合併後實作。設計文件 .codex\ui3\G8L-197-design.md。
+- 待決：付費傳送後中斷是否重收費、是否新增獨立決鬥／PK 代碼、UI 關閉閒置逾時時間（提案 10 分鐘）、存倉／買賣中是做完再停或先停、補給中按「回世界樹」等補給完或中斷。
+
+## 2026-10-14T12:38:04+08:00 | G8L-201 | 手機道具說明彈窗 RESULT (claude-opus-5-5 medium)
+
+- 根因：index.html:1376 的 #cardArtPreviewAction 沒有文字；舊 app.js:2131-2139 只設 aria-label／title；動詞原本畫在點陣圖（styles.css:3456 .official-use），game-glass.css:734-751 移除點陣圖後只剩空膠囊。
+- 修正：RoItemDetail.renderAction 寫入文字（使用／裝備／卸下／插入卡片，無動作時隱藏）；彈窗改用 game-glass 既有 token；消耗品使用改樂觀更新（601／602 例外）。
+- 本機分支 fix/G8L-201-item-detail-glass：66a2282，疊在 fix/G8L-199-equip-latency 3ec6cbc 上（未推送）。
+- 延遲（離線 Native 模擬）：點擊到畫面變化 p50 0 ms／p95 ≤1 ms；到伺服器確認 使用 693／1030、裝備 759／966、卸下 830／1112 ms；被拒還原 214-285／424-492 ms。
+- 測試：test-item-detail-popup 3/3、test-item-use-latency、test-equip-latency、vitest 133/133、結構預算通過；oxlint 無新增；glass-contract、card-art 失敗與 main 相同；test-ro-item-detail 因未追蹤的 docs/ro-ui-asset-index.json 失敗，與本次無關。未做瀏覽器實測。
+- 注意：app.js 快取版本號未更新，舊快取的玩家按鈕仍會空白。
