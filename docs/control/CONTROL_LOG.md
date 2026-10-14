@@ -1,3 +1,13 @@
+## 2026-10-15T06:14:33.5496889+08:00 | G8L-222 | g222-ci-fix-run START
+
+- model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
+- Web PR #103；branch=fix/G8L-222-carried-weight；遠端初始 head=4bd20c40a451106f72f490c6ca8bf34ba2fed98f 已核對。固定 main=f9e3826ba274865affe9c45dae15e6e6ae62cab8；main 預演無衝突，為保留主線既有 CI fixture 修復與 Dashboard 行數縮減，普通 merge commit=fbe8d6a96b4367d2e1120f74e6a2e4b2a9fc9d40 已建立且尚未 push。
+- 最小修正僅三個測試第三參數型別斷言與 Dashboard 呼叫合為一行，正式 supplyWeightDisplay 簽章及執行行為保留。完整本機 ci.yml 加 repo checks、tsc 將在同一 physical E: checkout 依序跑 candidate 與固定 main，逐項比對只計 NEW。
+- 容量 preflight PASS，新增尖峰預估4GiB；repo/cache/TEMP/TMP/CI 在 E:/codex-task-data/g222-ci-fix-run。首次 clone 早於本筆 preflight，此處明示。Node22.23.3 複用既有已下載 binary 後保存在本run E:，不安裝付費工具。
+- START 單檔普通快轉 push/readback 後才產品 push；exact pushed head 由全新 codex exec 獨立審查寫 REVIEW-103.md。NEW=0、review CLEAN 後重新核對所有他run MERGE START，尤其 g97-merge-run；完成置頂 MERGE START、指定PRbody-file留言、match-head精確合併，單次一個merge。
+- 本使用者明示外部留言限 PR 指定授權句；LINEAR_SYNC=DEFERRED。無部署、Production、runtime、DB、force、rebase、main push、保護變更或终止其他run程序；子程序 hidden。
+- CI、產品push、獨立review、MERGE START、PRcomment及merge尚未執行；本筆自身commit/push尚未執行。完成後寫 RESULT.md 及結果日誌並停止。
+
 ## 2026-10-15T06:13:17.3249435+08:00 | G8L-90 desktop3x3 | g230-pr2-run START 收斂來源整合
 
 model=gpt-6.1-sol / effort=ultra。
