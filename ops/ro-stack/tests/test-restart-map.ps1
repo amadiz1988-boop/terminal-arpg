@@ -120,7 +120,7 @@ try{
     $mock.oldTicks=[datetime]::UtcNow.AddMinutes(-5).Ticks
     $mock.oldProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::new($mock.oldTicks,[DateTimeKind]::Utc)}
     $mock.mode='entry';$mock.policy='IgnoreNew';$mock.startCount=0;$mock.unregisterCount=0
-    $mock.principal=@{UserId='SYSTEM';LogonType='ServiceAccount'}
+    $mock.principal=@{UserId='Administrator';LogonType='S4U';RunLevel='Highest'}
     $mock.tasks=@{};$mock.startAttempts=0
     $mock.oldExitMs=100;$mock.launcherExitMs=200;$mock.newReadyMs=100
     $mock.signalWatch=[Diagnostics.Stopwatch]::new();$mock.startWatch=[Diagnostics.Stopwatch]::new()
@@ -178,19 +178,19 @@ try{
     return [pscustomobject]@{LastRunTime=[datetime]::UtcNow;LastTaskResult=$(if($mock.helperExit -and -not $mock.tasks[$TaskName].probe){$mock.helperExit}elseif($mock.tasks[$TaskName].running){0x41301}else{0})}
   }
   function New-ScheduledTaskAction {param($Execute,$Argument);return @{Execute=$Execute;Arguments=$Argument}}
-  function New-ScheduledTaskPrincipal {
-    param($UserId,$LogonType,$RunLevel)
-    Require ($UserId -eq 'SYSTEM' -and $LogonType -eq 'ServiceAccount' -and $RunLevel -eq 'Highest') 'HELPER_NOT_SESSION_ZERO'
-    return @{UserId=$UserId}
-  }
+  function New-ScheduledTaskPrincipal {throw 'FORBIDDEN_PRINCIPAL_REPLACEMENT'}
+  function Set-ScheduledTask {throw 'FORBIDDEN_CANONICAL_TASK_MODIFICATION'}
   function New-ScheduledTaskSettingsSet {
     param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden)
     Require ($MultipleInstances -eq 'IgnoreNew' -and $DisallowHardTerminate -and $ExecutionTimeLimit -eq [TimeSpan]::Zero -and $Hidden) 'UNSAFE_HELPER_SETTINGS'
     return @{MultipleInstances=$MultipleInstances}
   }
   function Register-ScheduledTask {
-    param($TaskName,$Action,$Principal,$Settings,$ErrorAction)
+    param($TaskName,$Action,$Principal,$Settings,$ErrorAction,$User,$Password,[switch]$Force)
     Require ($TaskName -like 'GhostIslandRO-MapSignal-*') 'CANONICAL_TASK_MODIFIED'
+    Require ([object]::ReferenceEquals($Principal,$mock.principal)) 'HELPER_PRINCIPAL_CHANGED'
+    Require (-not $PSBoundParameters.ContainsKey('User') -and -not $PSBoundParameters.ContainsKey('Password') -and -not $Force) 'HELPER_CREDENTIAL_OR_OVERWRITE_REQUESTED'
+    Require ($Action.Arguments -match '-NonInteractive' -and $Action.Arguments -match '-WindowStyle Hidden') 'HELPER_WINDOW_NOT_HIDDEN'
     Require ($Action.Arguments -match '-ResultPath "([^"]+)"') 'SIGNAL_RESULT_PATH_MISSING'
     $mock.signalResult=$Matches[1];$mock.registered=$TaskName
     Require ($Action.Arguments -match '-ExpectedCreationTicks (\d+)') 'SIGNAL_GENERATION_MISSING'
@@ -269,11 +269,14 @@ try{
   Assert-Case 'entry-preflight-read-only' {Reset-Entry;$receipt=Invoke-Entry -Action preflight|ConvertFrom-Json;Require (-not $mock.registered -and -not $mock.startCount -and -not $receipt.ready) 'PREFLIGHT_MUTATED'}
   Assert-Case 'entry-stale-state-pid-rejected' {Reset-Entry;$mock.stalePid=$true;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'STALE_PID_SIGNALED'}
   Assert-Case 'entry-requires-ignore-new' {Reset-Entry;$mock.policy='Parallel';Expect-Error 'MAP_TASK_REQUIRES_IGNORE_NEW' {Invoke-Entry};Require (-not $mock.registered) 'WRONG_POLICY_SIGNALED'}
-  Assert-Case 'task-system-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
-  Assert-Case 'entry-interactive-principal-rejected-before-stop' {Reset-Entry;$mock.principal=@{UserId='UNTRUSTED_INTERACTIVE_USER';LogonType='InteractiveToken'};Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
-  Assert-Case 'entry-other-service-account-rejected-before-stop' {Reset-Entry;$mock.principal.UserId='LOCAL SERVICE';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
-  Assert-Case 'entry-system-interactive-logon-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='InteractiveToken';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
-  Assert-Case 'entry-missing-principal-rejected-before-stop' {Reset-Entry;$mock.principal=$null;Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'task-s4u-account-name-or-sid-accepted' {foreach($user in @('Administrator','HOST\Administrator','S-1-5-21-1-2-3-500')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
+  Assert-Case 'task-existing-service-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18','LOCAL SERVICE')){Reset-Entry;$mock.principal.UserId=$user;$mock.principal.LogonType='ServiceAccount';Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
+  Assert-Case 'entry-administrator-s4u-restarts-with-unchanged-principal' {Reset-Entry;$principal=$mock.principal;$receipt=Invoke-Entry|ConvertFrom-Json;Require ($receipt.ready -and [object]::ReferenceEquals($principal,$mock.principal) -and $principal.UserId -eq 'Administrator' -and $principal.LogonType -eq 'S4U' -and $principal.RunLevel -eq 'Highest') 'S4U_PRINCIPAL_CHANGED';Check-Cleanup}
+  Assert-Case 'entry-helper-preserves-existing-runlevel' {Reset-Entry;$mock.principal.RunLevel='Limited';$receipt=Invoke-Entry|ConvertFrom-Json;Require ($receipt.ready -and $mock.principal.RunLevel -eq 'Limited') 'HELPER_RUNLEVEL_CHANGED';Check-Cleanup}
+  Assert-Case 'entry-interactive-principal-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='InteractiveToken';Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-password-logon-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='Password';Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-missing-principal-rejected-before-stop' {Reset-Entry;$mock.principal=$null;Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-empty-user-rejected-before-stop' {Reset-Entry;$mock.principal.UserId='';Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
   Assert-Case 'ignore-new-mock-drops-early-start' {Reset-Entry;Start-ScheduledTask 'GhostIslandRO-CanonicalMap';Require ($mock.ignoredStarts -eq 1 -and -not $mock.started) 'IGNORE_NEW_NOT_MODELED'}
   Assert-Case 'task-unquoted-exact-launcher-path-accepted' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File '+$launcherPath;Assert-MapTask -Task $task -LauncherPath $launcherPath}
   Assert-Case 'task-wrong-launcher-path-rejected' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File "wrong.ps1"';Expect-Error 'MAP_TASK_ACTION_MISMATCH' {Assert-MapTask -Task $task -LauncherPath $launcherPath}}

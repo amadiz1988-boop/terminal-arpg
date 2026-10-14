@@ -86,8 +86,8 @@ function Assert-MapTask {
   param($Task,[string]$LauncherPath)
   if($Task.Settings.MultipleInstances.ToString() -ne 'IgnoreNew'){throw 'MAP_TASK_REQUIRES_IGNORE_NEW'}
   if($Task.State -notin @('Running','Ready')){throw 'MAP_TASK_NOT_AVAILABLE'}
-  if(-not $Task.Principal -or $Task.Principal.UserId -notin @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18') -or
-      $Task.Principal.LogonType -ne 'ServiceAccount'){throw 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT'}
+  if(-not $Task.Principal -or [string]::IsNullOrWhiteSpace([string]$Task.Principal.UserId) -or
+      $Task.Principal.LogonType -notin @('S4U','ServiceAccount')){throw 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD'}
   $actions=@($Task.Actions)
   if($actions.Count -ne 1 -or (Split-Path $actions[0].Execute -Leaf) -ine 'powershell.exe' -or
       $actions[0].Arguments -notmatch ('(?i)-File\s+(?:"'+[regex]::Escape($LauncherPath)+'"|'+[regex]::Escape($LauncherPath)+')(?:\s|$)')){throw 'MAP_TASK_ACTION_MISMATCH'}
@@ -97,16 +97,16 @@ function Assert-MapTask {
 
 function New-MapSignalTask {
   param([string]$HelperPath,[int]$TargetPid,[string]$ExpectedPath,[long]$CreationTicks,[string]$LogsRoot,
-    [switch]$ProbeOnly,[long]$DeadlineUtcTicks)
+    [Parameter(Mandatory=$true)]$Principal,[switch]$ProbeOnly,[long]$DeadlineUtcTicks)
   $name='GhostIslandRO-MapSignal-'+[guid]::NewGuid().ToString('N')
   $result=Join-Path $LogsRoot ($name+'.json')
   $arguments='-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -TargetPid {1} -ExpectedPath "{2}" -ExpectedCreationTicks {3} -ResultPath "{4}"' -f $HelperPath,$TargetPid,$ExpectedPath,$CreationTicks,$result
   if($ProbeOnly){$arguments+=' -ProbeOnly'}
   if($DeadlineUtcTicks){$arguments+=' -DeadlineUtcTicks '+$DeadlineUtcTicks}
   $action=New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument $arguments
-  $principal=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
   $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -DisallowHardTerminate -ExecutionTimeLimit ([TimeSpan]::Zero) -Hidden
-  Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -ErrorAction Stop|Out-Null
+  # Register only this new GUID helper; reuse the canonical principal unchanged.
+  Register-ScheduledTask -TaskName $name -Action $action -Principal $Principal -Settings $settings -ErrorAction Stop|Out-Null
   return [pscustomobject]@{name=$name;result=$result}
 }
 
