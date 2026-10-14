@@ -1,26 +1,7 @@
-## 2026-10-14T17:29:05+08:00 | G8L-212 | Web PR #72 M1 修正 START
+## 2026-10-14T17:29:39.571+08:00 | G8L-171 | START 日誌同步更正
 
-時間：2026-10-14T17:29:05+08:00（台灣時間）。執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）。
-任務：修 PR #72（分支 claude/g8l-212-mobile-viewport，head 5c844f78）sol 差異複審 NOT CLEAN（START b51426bd）。
-- M1：彩虹橋方格大地圖雙擊格子不會放大（第一下點擊開詳情面板並把 stage 設 inert，第二下到不了 MapZoom）。協調單擊與雙擊：單擊仍開面板，雙擊放大／還原；小地圖行為不變；補真實格子點擊加 inert 的整合測試。
-- 本機 CI 與 main 4a5a41aa 比對。
-邊界：不讀正式機目錄、不 push main、不 force push、不 merge、不用本機憑證呼叫 GitHub API。
+本 run 在共享 control-log pull --rebase 發生衝突後，因檢查誤將歷史等號分隔線當作衝突而中止，後續命令仍執行，將三行實際衝突標記提交並推送於 faebda1f32a56d56b72c7e9623e7d00a9dcdb7c6。此為本 run 的執行錯誤。現以一般追加提交修復：保留 G8L-212 條目及全部既有原文，將本 run START 正確置頂排列，移除此次三行標記；沒有 force 或改寫歷史。修復後核對遠端 exact SHA 及真正衝突標記為零，才同步 Linear 與繼續產品修正。另記錄同步順序偏差：修復提交 pull --rebase 再次衝突時，外層編排仍送出 Linear dfb58039-35b9-4f8f-868d-c87ad52f7a54，當時修復尚未推送。該留言不構成成功證據。本 run 現改為每步核對 exit code，修復推送及零標記核讀完成後，另依正確順序同步本更正及 START 原文。本筆自身 SHA 與推送核讀結果於完成後回報。
 
-<<<<<<< HEAD
-## 2026-10-14T17:27:38+08:00 | G8L-212 | Web PR #72 唯讀差異複審 RESULT
-
-判定：NOT CLEAN；LOCAL_CI_PASS（head 無 main 以外的新失敗）。HIGH 0／MEDIUM 1／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，已核對 launch.ps1。
-審查：5a006f72..5c844f78；head=5c844f786ea554976f0f4cc17a8cfe077d0e5f8b，分支 claude/g8l-212-mobile-viewport；開工 fetch 後 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
-MEDIUM M1：彩虹橋格子雙擊／連續兩次輕點無法縮放。map-zoom.js:101、:107 只記錄第一次 pointerup，world-map-grid.js:107 立即開區域面板，app.js:6982 將 stage 設 inert；第二次到不了縮放處理器。390×844、430×932、1440×1000 Browser 及兩個手機 CDP 雙次觸控重現，scale 仍 1.00。RETURN_TO_USER：交 Web owner 最小修正單擊／雙擊協調，補含格子 click 與面板 inert 的整合測試；本 run 不修碼。7 項新增 Vitest 沒有此事件整合，也未測雙指事件；Browser 已另驗證雙指生效。
-先前 KRM HIGH 已結案 NO_FIX：pin=52b3a4cf，pin..head 僅 krm-rehearsal.mjs 的 pin／註解；符合 main 4316ef82、9d429d60、13c2e37d、0e922796 前例。KRM 測試、斷言、allowlist、workflow 在本差異未改；原兩項失敗實際執行並 PASS。head／main 各一項相同 KRM_HP60_INPUT 未提供的既有 skip，無新增 skip。產品驗證由本次差異審查與產品測試承擔，發布 continuation 邊界未改。
-viewport 先前 finding 結案 NO_FIX：依使用者裁定保留 maximum-scale=1／user-scalable=no；僅小地圖、彩虹橋 attach，世界樹未接縮放。兩圖 fit..3x、拖曳限制、+／縮小／重設、滾輪、雙指縮放、重開 fit 均有隔離 Browser 證據；彩虹橋雙擊為唯一規格缺陷。
-完整本機 CI：head KRM 552 PASS／0 FAIL／1 SKIP；main 580 PASS／1 FAIL／1 SKIP。main 失敗為 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout（test-krm-payload-recovery.mjs:49，KRM_EXECUTOR_BUSY），head 尚未包含此 main 後續測試。因此與最新 main 失敗清單完全一致不成立，head 無新增失敗。兩邊 structure／offline scenario matrix exit 0；canonical offline 16 支均 5 失敗、glass 均 7 PASS／2 FAIL且名稱相同；Vitest head 140/140、main 133/133；mobile-viewport-check head 8/8、main 無此腳本。Windows Node v24.12.0／npm 11.6.2，workflow 原四個 skip-pattern 原樣保留；未宣稱 GitHub Ubuntu／Node22 結果。
-證據：pr72-delta-run/review.txt、RESULT.md、CI_COMPARISON.json、PIN_EVIDENCE.json、MOBILE_VIEWPORT_RESULT.json、ci/{head,main}/、map-browser/measurements.json、map-probe.stdout.log。DEBUG_TOOL_CHECK=PASS sha256:c28b5061c434002d，最終檢查 PASS。
-唯讀邊界：產品 tracked 檔零修改、repo 回復指定 head；保留 scripts/__pycache__/ 與 ignored node_modules。未 commit／push PR 分支、未 merge／deploy、未讀 Production 或秘密目錄、未操作 eris-run、未終止其他 run、未 force／推 main／改保護。bc9a3a33 與 _tmp_clog.md 未操作；全專案進行中分支數未確認。Browser 只用真實頁面加既有合成讀取 fixture 與替身素材；iPhone Safari、非零 safe-area、鍵盤、TEST_PLAYER／LIVE／Production=NOT RUN／資料不足。
-START=b51426bd39c511792cc1340bfe04578ba7802182 已推送，Linear START=90801796-e026-44b2-b770-812cccb3cfc8 已同文核讀。本 RESULT 自身 commit／push 尚未執行，推送核讀後才貼 PR #72 與 Linear G8L-212 同文留言，再寫 DONE.md 回執。審查完成；PR 合併與部署驗收不通過。
-
-Refs G8L-212
-=======
 ## 2026-10-14T17:27:49.320+08:00 | G8L-171 | START：修復 FAILED_CLOSED fence42 後的 fence43 正向准入
 
 model=gpt-6.1-sol effort=ultra，已核讀本 run launch.ps1。授權來源為專案管家 17:23 及本次直接指示；本 run fence43-admission-run，產品分支 fix/G8L-171-fence43-admission，基線 origin/main e4fa1ed35286f02c1dd7a41d59d2588e73702af1，現有 HEAD 同值。
@@ -34,7 +15,28 @@ model=gpt-6.1-sol effort=ultra，已核讀本 run launch.ps1。授權來源為�
 下一步：定位正規 successor/predecessor 契約，完成正反例與完整本機CI，與同版main比較失敗項目，普通push產品分支並開PR，內文Refs G8L-171，計入G8L-171名額組。RESULT依序CONTROL_LOG、Linear，最後本資料夾OPUS_REVIEW_NEEDED.txt含head SHA與PR編號。全專案進行中分支數未確認。
 
 部署、重啟、正式機写入、state/transaction/lease手改、合併及fence43執行均不在本run範圍。bc9a3a33、_tmp_clog.md、eris-run及其他run保持原狀。沒有新增遊戲、Native或UI功能；玩家延遲與Browser驗收本run NOT_MEASURED／NOT_RUN，正式上線另接續。
->>>>>>> 340aa88 (G8L-171: 開始修復 fence43 正向准入)
+
+## 2026-10-14T17:29:05+08:00 | G8L-212 | Web PR #72 M1 修正 START
+
+時間：2026-10-14T17:29:05+08:00（台灣時間）。執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）。
+任務：修 PR #72（分支 claude/g8l-212-mobile-viewport，head 5c844f78）sol 差異複審 NOT CLEAN（START b51426bd）。
+- M1：彩虹橋方格大地圖雙擊格子不會放大（第一下點擊開詳情面板並把 stage 設 inert，第二下到不了 MapZoom）。協調單擊與雙擊：單擊仍開面板，雙擊放大／還原；小地圖行為不變；補真實格子點擊加 inert 的整合測試。
+- 本機 CI 與 main 4a5a41aa 比對。
+邊界：不讀正式機目錄、不 push main、不 force push、不 merge、不用本機憑證呼叫 GitHub API。
+
+## 2026-10-14T17:27:38+08:00 | G8L-212 | Web PR #72 唯讀差異複審 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_PASS（head 無 main 以外的新失敗）。HIGH 0／MEDIUM 1／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，已核對 launch.ps1。
+審查：5a006f72..5c844f78；head=5c844f786ea554976f0f4cc17a8cfe077d0e5f8b，分支 claude/g8l-212-mobile-viewport；開工 fetch 後 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+MEDIUM M1：彩虹橋格子雙擊／連續兩次輕點無法縮放。map-zoom.js:101、:107 只記錄第一次 pointerup，world-map-grid.js:107 立即開區域面板，app.js:6982 將 stage 設 inert；第二次到不了縮放處理器。390×844、430×932、1440×1000 Browser 及兩個手機 CDP 雙次觸控重現，scale 仍 1.00。RETURN_TO_USER：交 Web owner 最小修正單擊／雙擊協調，補含格子 click 與面板 inert 的整合測試；本 run 不修碼。7 項新增 Vitest 沒有此事件整合，也未測雙指事件；Browser 已另驗證雙指生效。
+先前 KRM HIGH 已結案 NO_FIX：pin=52b3a4cf，pin..head 僅 krm-rehearsal.mjs 的 pin／註解；符合 main 4316ef82、9d429d60、13c2e37d、0e922796 前例。KRM 測試、斷言、allowlist、workflow 在本差異未改；原兩項失敗實際執行並 PASS。head／main 各一項相同 KRM_HP60_INPUT 未提供的既有 skip，無新增 skip。產品驗證由本次差異審查與產品測試承擔，發布 continuation 邊界未改。
+viewport 先前 finding 結案 NO_FIX：依使用者裁定保留 maximum-scale=1／user-scalable=no；僅小地圖、彩虹橋 attach，世界樹未接縮放。兩圖 fit..3x、拖曳限制、+／縮小／重設、滾輪、雙指縮放、重開 fit 均有隔離 Browser 證據；彩虹橋雙擊為唯一規格缺陷。
+完整本機 CI：head KRM 552 PASS／0 FAIL／1 SKIP；main 580 PASS／1 FAIL／1 SKIP。main 失敗為 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout（test-krm-payload-recovery.mjs:49，KRM_EXECUTOR_BUSY），head 尚未包含此 main 後續測試。因此與最新 main 失敗清單完全一致不成立，head 無新增失敗。兩邊 structure／offline scenario matrix exit 0；canonical offline 16 支均 5 失敗、glass 均 7 PASS／2 FAIL且名稱相同；Vitest head 140/140、main 133/133；mobile-viewport-check head 8/8、main 無此腳本。Windows Node v24.12.0／npm 11.6.2，workflow 原四個 skip-pattern 原樣保留；未宣稱 GitHub Ubuntu／Node22 結果。
+證據：pr72-delta-run/review.txt、RESULT.md、CI_COMPARISON.json、PIN_EVIDENCE.json、MOBILE_VIEWPORT_RESULT.json、ci/{head,main}/、map-browser/measurements.json、map-probe.stdout.log。DEBUG_TOOL_CHECK=PASS sha256:c28b5061c434002d，最終檢查 PASS。
+唯讀邊界：產品 tracked 檔零修改、repo 回復指定 head；保留 scripts/__pycache__/ 與 ignored node_modules。未 commit／push PR 分支、未 merge／deploy、未讀 Production 或秘密目錄、未操作 eris-run、未終止其他 run、未 force／推 main／改保護。bc9a3a33 與 _tmp_clog.md 未操作；全專案進行中分支數未確認。Browser 只用真實頁面加既有合成讀取 fixture 與替身素材；iPhone Safari、非零 safe-area、鍵盤、TEST_PLAYER／LIVE／Production=NOT RUN／資料不足。
+START=b51426bd39c511792cc1340bfe04578ba7802182 已推送，Linear START=90801796-e026-44b2-b770-812cccb3cfc8 已同文核讀。本 RESULT 自身 commit／push 尚未執行，推送核讀後才貼 PR #72 與 Linear G8L-212 同文留言，再寫 DONE.md 回執。審查完成；PR 合併與部署驗收不通過。
+
+Refs G8L-212
 
 ## 2026-10-14T17:24:03+08:00 | G8L-197 | PR #69 CI-H1 與三項 KRM 差異修正 RESULT
 
