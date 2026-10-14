@@ -1,0 +1,71 @@
+# G8L-231 map 換 exe 重啟工具
+
+不確定事項：真實 SYSTEM/session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數均為 NOT_RUN／NOT_MEASURED。本批只交付來源及 mock 證據。
+
+本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、graceful-console-signal.ps1。正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
+
+## 操作契約
+
+- canonical task 保持 IgnoreNew，唯一 PowerShell action 指向 map-launcher.ps1。preflight 核對 SYSTEM／ServiceAccount principal 及內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2，互動身分、缺失 principal 與舊 supervisor launcher 在停止前被拒絕。
+- launcher 一次擁有一個 map，子程序退出後 launcher 退出，restart 等 task Ready 才啟動。map 以 CREATE_NEW_CONSOLE 建立獨立隱藏 console，繼承 PA 環境，stdout／stderr 保留在本次唯一新 log。寫 state 前重讀最新 state，保留啟動期間更新的 login／char 及其他欄位。
+- restart 持有 lifecycle.lock，核對唯一 canonical 路徑、舊 PID、session 0、CreationDate 與 5122 擁有者。候選 SHA256 在原檔、停機前 staged copy，以及 Replace 前各核對一次。
+- 停止前，先由 SYSTEM／ServiceAccount 一次性排程執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList，驗證該主機當下權限及 console 隔離。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
+- helper 每次附加後只接受 console 成員為目標 map 與 helper 自身；含 launcher、login、char 或任何額外成員時回報 GRACEFUL_SIGNAL_CONSOLE_SHARED，並保持零投遞。再次核對 PID 世代與絕對 deadline 後才送 Ctrl+C。
+- helper 成功及失敗皆發布原子 receipt；主程式也輪詢 LastTaskResult，非 scheduler 正常狀態碼即早期失敗。絕對 deadline 阻止超時後才完成編譯的 helper 遲送信號。復原先等待本次 helper 任務終止，保持零強殺。
+- 舊 PID 退出、5122 釋放、canonical task Ready 與零 map 再核對成立後，File.Replace 使用唯一 .bak 備份路徑保存舊 exe。備份路徑及舊 SHA256 保存在 receipt，成功後保留備份。
+- 新 PID／世代、唯一新 log、char 登入成功、ready 字樣及 5122 owner 全部成立才回報 ready:true。每個階段獨立計時及期限；超時或例外進入自動復原。整體目標超過 30 秒但各階段成功時，回報 ready:true、budget_exceeded:true。
+- 復原在停止前失敗且舊 PID 仍存活時，先等其已發起的優雅退出；若仍存活，保留舊版並記 OLD_PROCESS_RETAINED。舊 PID 已退出時，重新等待 vacancy／Ready，再使用原 exe 啟動。
+- 新版啟動或 ready 失敗時，只對本次啟動時間之後、canonical 路徑、session 0、核對世代的單一 map 發送同樣受隔離檢查的優雅停止。退出後驗證 .bak SHA，還原舊版，保留 .bak 與 .failed 候選，再經 canonical task 啟動並驗證舊版 ready。成功記 OLD_VERSION_READY；原始操作仍拋出原始錯誤，另以 recovery_ready 表示復原健康。
+- 遇身分不符、共享 console、程序不優雅退出、未知 listener 或 task 未 Ready，復原停止於明確 recovery_error，保存可回復的 bytes。每個復原階段也有期限。工具不使用 Stop-Process、Stop-ScheduledTask 或強制終止。
+- 同步 Windows／檔案 API 的返回時間尚無實機證據；阶段期限在輪詢及呼叫返回時檢查，並非任意 OS 阻塞的強制中斷保證。來源與 mock 不建立正式停機小於 30 秒的保證。
+
+## 命令及 receipt
+
+唯讀檢查不建排程，也不發送 probe：
+
+~~~powershell
+powershell -NoProfile -File ops/ro-stack/restart-map.ps1 -Action preflight
+~~~
+
+另獲正式採用及重啟授權，五個相依來源檔已採用後：
+
+~~~powershell
+powershell -NoProfile -File ops/ro-stack/restart-map.ps1 -Action restart -CandidatePath '<本項候選map-server.exe>' -CandidateSha256 '<SHA256>'
+~~~
+
+ReadyTimeoutSeconds 預設 30，上限 30，套用於各主流程與復原階段。調低供負向 mock 使用。ProductionRoot 供 fixture 路徑使用。不帶候選時只重啟目前 exe。
+
+receipt 置於 .local/ro-stack/logs/<EvidenceName>-<GUID>.json，成功與失敗皆包含 phases 各階段 UTC 起訖、期限、狀態及 elapsed_seconds；milestones 包含 signal_sent、old_exit、port_released、task_ready、replaced、new_started、listener_up、char_connected。失敗點以後未發生的里程碑保持缺值。elapsed_seconds 是停止請求至收尾，offline_seconds 以觀測到的 old_exit 至新版／復原版 ready 計算；尚未 ready 時 offline_interval_complete=false，數值為觀測下界。
+
+old_exit 是 polling 觀測時間，精度受 100ms 輪詢及 OS 呼叫時間影響，不能當成精準 listener 下線時刻。正式停機仍為 NOT_MEASURED。清理失敗會將 ready 改為 false 並另寫 cleanup_error，與 Low 4 既有行為一致。
+
+## mock 驗證
+
+~~~powershell
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-map-console-mock.ps1
+npx vitest run tests/mapRestart.test.ts
+~~~
+
+fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network、console API 全部 mock。真實 launcher C# interop只編譯，不呼叫 Start。測試不建 OS 任務、不開 socket、不啟遊戲或碰 DB，finally 清理本次 fixture。
+
+測試涵蓋原有 readiness／PID／log／IgnoreNew 回歸、候選備份、啟動失敗及 ready 超時的自動復原、Replace 鎖定、換檔前 SHA tamper、helper 非零早報、console probe 拒絕、逐階段逾時、總目標超時但健康、launcher 啟動期間並發 state 更新，以及 shared console／過期 helper 零投遞。
+
+## REPORT.md 逐項處置
+
+| 項目 | 處置 | 證據與界線 |
+| --- | --- | --- |
+| H1 失敗回換 | FIX_MINIMAL | 唯一 .bak、自動復原與原版 ready mock；復原失敗如實記錄 |
+| H2 console 廣播 | FIX_MINIMAL | 獨立 console、嚴格成員核對及零投遞 mock |
+| H3 計時／逾時 | FIX_MINIMAL | 逐階段 deadline、UTC 里程碑、成功與失敗時間、復原；正式秒數 NOT_MEASURED |
+| M1 helper 早報 | FIX_MINIMAL | 失敗 receipt 與 LastTaskResult；非零 exit mock |
+| M2 launcher 版本 | FIX_MINIMAL | 內嵌 contract 核對，舊版停止前拒絕 |
+| M3 state 並發 | FIX_MINIMAL | publication 前重讀，並发更新 mock |
+| M4 SYSTEM 投遞驗證 | FIX_MINIMAL | 停止前 runtime AttachConsole probe；本 run 僅 mock，實機驗證 NOT_RUN |
+| M5 最後 SHA | FIX_MINIMAL | Replace 前 staged SHA 再驗與 tamper mock |
+| L1 Attach TOCTOU | NO_FIX | 使用者指定保留；兩次核對間仍有微小窗口 |
+| L2 config 缺值移除 env | NO_FIX | 使用者指定保留 |
+| L3 launcher Ctrl+C telemetry 缺漏 | NO_FIX | 使用者指定保留；新版獨立 console 降低此觸發 |
+| L4 cleanup 改 ready=false | NO_FIX | 使用者指定保留，已記操作界線 |
+
+Windows 語義來源：[GenerateConsoleCtrlEvent](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent)、[GetConsoleProcessList](https://learn.microsoft.com/en-us/windows/console/getconsoleprocesslist)、[Process Creation Flags](https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags)。文件只能支持 API 語義，實機投遞與停機須以後續授權證據確認。

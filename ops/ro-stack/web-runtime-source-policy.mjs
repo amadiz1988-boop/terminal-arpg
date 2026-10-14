@@ -52,7 +52,7 @@ export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
     'combat-sse cr-supply-config-test ' +
-    'discord-account-auth discord-oauth gacha-media google-account-auth google-oauth grind-hub-routing ' +
+    'discord-account-auth discord-oauth gacha-media gacha-transaction google-account-auth google-oauth grind-hub-routing ' +
     'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate ro-asset-resolver ' +
     'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
@@ -94,9 +94,9 @@ const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
 // POC pages never ship, except these exact files the live gacha page loads
 // (dashboard/gacha-shell.mjs navigates to live.html; live.html loads only
-// styles.css and app.js; app.js has no relative imports). preview-server.mjs
+// styles.css and app.js; app.js imports the exact gacha-client.mjs). preview-server.mjs
 // and every other /poc/ file stay out.
-export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css']
+export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css', 'gacha-client.mjs']
   .map(f => 'ops/ro-stack/dashboard/poc/gacha-v1/' + f));
 const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.includes(p);
 // Allowlisted POC bytes must not carry absolute local paths (C:/, Users/).
