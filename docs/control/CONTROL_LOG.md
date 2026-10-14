@@ -1,3 +1,10 @@
+## 2026-10-14T23:51:00+08:00 | G8L-216 | DEPLOY RESULT 後端（救援／拍賣／商人／轉蛋）＋ migration 015
+- 後端：23:44 以 main 工具（c6209b4c，--files 明列 13 檔，ref c6209b4c）plan PASS → deploy；dashboard 23:44:18 重啟，/api/health 200；map-server 19:23 起在線。CLI 輸出被中斷，deploy id 待工具 list 指令取得
+- migration 015：23:50:33 以 #87 分支工具（c61d7f90）plan READY → deploy DEPLOYED，id 20261014T235033-migration-015-auction-mail；11 表全為 CREATE IF NOT EXISTS 且原不存在，無 dump；工具 SHOW TABLES 複查 11/11 存在；/api/health 200、map-server 在線
+- 前端暫停（待使用者確認商店 UI）；#87 兩個 MEDIUM 由 Opus 修正中
+- smoke 未跑（另行、只回報）
+
+Refs G8L-216
 ## 2026-10-14 23:47:25 +08:00 | G8L-207 | RESULT 獨立拆分審查（207／211）
 
 - STATUS: DONE（獨立審查交付完成）；G8L-207=CLEAN，G8L-211=NOT CLEAN。
