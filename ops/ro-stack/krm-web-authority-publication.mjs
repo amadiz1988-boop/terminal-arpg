@@ -10,7 +10,7 @@ import {assertMainPublicationFacts,mainToolingPin,liveInputs,outputDirectory,put
 import {readKrmSealInput} from './krm-release-identity.mjs';
 import {same,dataHash,bytesHash,isGachaPrivateAddition,privateAdditionProfile} from './krm-release-data.mjs';
 import {readWebPrivateAddition} from './krm-web-only-executor.mjs';
-import {assertRoot,hash,verifyReference} from './krm-executor-contract.mjs';
+import {assertRoot,hash,verifyReference,sameHash} from './krm-executor-contract.mjs';
 import {precheckCompositePredecessor} from './krm-rollover-admission.mjs';
 import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,assertGachaPrivateAssetInventory} from './web-runtime-source-policy.mjs';
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_PUBLICATION_'+code);};
@@ -65,12 +65,25 @@ function sourceTree(root,d){
   const paths=text(['ls-tree','-r','--name-only',s.sha]).split(/\r?\n/);
   return {paths,read:p=>git(root,['cat-file','--filters',s.sha+':'+p])};
 }
+// The composite verifier authenticates Product and Control separately. Never
+// infer admission from a FINALIZED product fence or a caller's claimed next fence.
+export function assertWebPublicationPredecessor(d,proof){
+  assertMainWebForward(d);
+  const p=d.predecessor.product,t=d.predecessor.transaction;
+  need(proof.pass===true&&proof.krm_base===p.deploy_id&&proof.product_fence===p.fence&&
+    proof.current_fence===t.fence&&proof.next_fence===t.fence+1&&
+    typeof proof.lease_id==='string'&&proof.lease_id===proof.authority?.base_spec?.lease_id,'PREDECESSOR_LEASE_FENCE');
+  need(t.status==='FAILED_CLOSED'?
+    proof.failed_closure?.transaction_id===t.transaction_id&&sameHash(proof.failed_closure.terminal_receipt?.sha256,t.receipt_sha256):
+    !proof.failed_closure,'PREDECESSOR_CONTROL');
+  return proof.next_fence;
+}
 function releaseInputs(args){
   const d=readKrmSealInput(args.release,args['release-sha256']);
   need(isMainWebForward(d)&&args.owner===d.owner_task_id&&args.transaction===d.release_id,'EXACT_SCOPE');
   validateCutover(d);assertMainWebForward(d);
   const root=assertRoot(args['production-root'],false),proof=precheckCompositePredecessor(root,[],{details:true,releaseData:d});
-  need(proof.pass===true&&proof.lease_id==='90a7785d-c967-40e0-963e-249b3ec2a6b9'&&proof.next_fence===42,'PREDECESSOR_LEASE_FENCE');
+  assertWebPublicationPredecessor(d,proof);
   const oldManifest=verifyReference(path.dirname(path.join(root,proof.authority.base_bundle_ref.path)),proof.authority.base_bundle.manifest);
   let privateAssets=null;
   if(isGachaPrivateAddition(d))privateAssets=readWebPrivateAddition({privateReadContract:args['private-read-contract']},
