@@ -1,3 +1,15 @@
+## 2026-10-14T11:41:30.461390+08:00 | G8L-191 / G8L-193 | FIX2 START
+
+來源：g191-193-fix2-run/PROMPT.md 全文、afk-loop-fix-run/RESULT.md、Web PR #64 comment 6160120717。沿用指定 Web／Native 工作樹；不新增 worktree。
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，依本輪 launch.ps1；Web fix/G8L-191-stuck-farm-recovery HEAD=3df58f3b8ba4fd31e36fd27ea033ce4b76800871；Native 同名分支 HEAD=e55725b6068e089c03bae2500c543e6534444127，開始時均 clean。
+範圍：拆分 Native G8L-191／G8L-193 本機提交，修正 H1 重啟恢復、防重付／防重送、部分及零購藥、超重 SUPPLY_REQUIRED、Native 有界重試、Web revision／stage／持久 deferred cap、拒存單項跳過與翼／箭／子彈規則。逐項修前／修後驗證，完整 Web npm test 與 Native 本機套件，既有失敗分列 baseline。規模預估15至22檔約1000行。
+G8L-193 玩法授權：使用者於2026-10-14 11:11（台灣時間），Codex Cli 管家聊天批准：Fly Wing 601、Butterfly Wing 602、全部箭與子彈不消耗、0重量、AFK存倉排除。精確ID由本次鎖定db枚舉並列入PR內文。
+邊界：保留既有HP 80%出發規則及G8L-196 owner；免費傳送維持移除；base>66無正常返程費維持現況並列DECISION_NEEDED。Production寫入／部署／restart／merge=禁止。
+推送：Web既有遠端256d8c2080148ed8d1a1afccb6c40447effa1afe允許普通fast-forward；Native兩分支只本機commit，不push／開PR，另寫NATIVE_PUSH_READY.md。未新增遠端分支。開始盤點Web遠端G8L任務分支3條，Native4條含已合併173／174；全專案進行中總數待按main合併關係核對，尚未確認。
+測試起點：既有actual-function offline authority doubles，自交易／BLOCKED／pending restart合法狀態開始，不啟第二runtime、無Test Acceleration。SYNTHETIC_FIRST_TRIGGERED=YES；沿用debug registry g8l191-stuck-farm-source／g8l193-afk-loop-native及既有OpenKore supply dossier/reuse gate，正式Browser/live證據另列NOT_RUN。
+本筆CONTROL_LOG自身提交／push與Linear同步尚未執行，最終SHA及核讀receipt於對話及RESULT回報。產品修改／測試尚未執行。
+下一步：完成本筆CONTROL_LOG push並同文核讀兩卡，固定baseline，逐項重現、最小修正、全套驗證、提交及允許的Web push，交回完整證據與待推Native SHAs。
+
 ## 2026-10-14T11:37:15+08:00 | G8L-188 | ARCHIVE60 DONE
 
 依 archive60-run/PROMPT.md 指定順序完成 Web PR #60 封存：CONTROL_LOG START aa223abb98f841932b95702b062c5b995e90aae6 正常推送並同步 Linear 227686f9-170e-44e4-9a9c-40a9729be9a1 原文核讀 PASS，其後推送 tag、留言 tag 名並關閉 PR、最後刪除遠端分支。
