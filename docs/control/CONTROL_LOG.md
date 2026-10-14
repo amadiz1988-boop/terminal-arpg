@@ -1,3 +1,15 @@
+## 2026-10-14T12:03:43.146+08:00 | G8L-171 | PR_A MERGE START
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65 branch fix/G8L-169-gacha-predispatch-close，head c65d9338402b8843ceec06de9abadf46b25bfe1d、base/main961c698a9852e9a114989d8ed1578a7466b916d4；普通push及remote exact PASS，tracked source clean。此筆開始紀錄push與Linear同文核讀前不執行merge。
+
+同head完整LOCAL_CI_PASS 533pass／0fail／1skip，ci.yml四項命令／1job全PASS，evidence/web-pr-a-lock；Opus5.5 medium同head CLEAN，可合併，PR comment6160585924、CONTROL_LOG e8dc6cd5。MEDIUM採review方案(b)且precheck/close皆拒絕已有鎖；新LOW目錄清單assertion處置NO_FIX，讀碼及bytes/no-closure/journal測試證明本次無寫入，遵守review具名處置。
+
+合併依PROMPT已授權，固定expected_head_sha=c65d9338402b8843ceec06de9abadf46b25bfe1d，merge方法merge，單次admin merge；先在PR留言「使用者 08:49 授權，以本機 CI 代替」。本次merge尚未執行，當前main及merge結果不預報。
+
+Production寫入／close／authority publication／restart=0。原tx、sealed文件與原Web維持至最近snapshot；merge後fresh source授予單一交易close authority，再次唯讀及pre-close，確認完全無executor鎖及原pid35788死亡；任何存在即STOP，不刪鎖、不接管、不自動重試。
+
+分支：沒有新分支/worktree，PR65為管家具名收斂例外；全專案活躍分支完整數未確認，最新已知5條開啟PR。未推送產品項目無。下一步本筆push→Linear核讀→授權PR留言→merge→單交易authority→唯讀/preclose。Refs G8L-169。
+
 ## 2026-10-14T11:49:58.959+08:00 | G8L-171 | PR_A READY / OPTION B LOCK CONSISTENCY
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65／fix/G8L-169-gacha-predispatch-close，目前head c65d9338402b8843ceec06de9abadf46b25bfe1d，普通push及遠端exact核讀PASS；全部7檔339增16減。修正START a555527a7cd8f4d147c46560d937e7afc1648ace已先push／Linear6d45eb8d同文核讀PASS，PR6160427510。
