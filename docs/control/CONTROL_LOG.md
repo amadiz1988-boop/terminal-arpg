@@ -7,6 +7,18 @@ model=claude-sonnet-5-5 effort=medium。
 - 本 run 不 push、不 merge、不部署、不碰 production、不執行 DB 指令。尚未執行的項目均為尚未執行。
 
 Refs G8L-112
+## 2026-10-14T22:44:00+08:00 | G8L-220 | RESULT Opus 審查修正＋Sonnet 複審（PR #79）
+- model=claude-sonnet-5-5 effort=medium（修正 PID 33032 exit 0；複審 PID 45876 exit 0，worktree fix220-review-run 唯讀）
+- 修正 commit 49545231（一般 push 741e59c8..49545231，merge origin/main 已是最新）：targetRules 解析、明確拒絕→FAILED、409 CONFIG_REVISION_CONFLICT、備份 EEXIST 可重試、grind-target 追 farm.pending 指令（world_map_teleport）、GET 稽核只在狀態變化寫、null/壞 JSON→422
+- stop_farm 查證：Native persistent_agent_state.cpp:1565 將 DB target_map 設 NULL（process_stop_farm persistent_agent.cpp:11641）；Web 讀 DB 欄位，grind-target 不需另設；未改 Native
+- 測試：admin-rescue 25/25、隔離恢復 12/12；未跑全套
+- 複審 VERDICT: CHANGES_REQUESTED。原 P1/P2/P3 皆修；storable 規則正確。新 N1(P2) admin-rescue.mjs:247 FAILED 不黏，pending 移除後退回 PENDING（修法：觀察到 FAILED 寫回收據 phase）；N2(P3) EEXIST 沿用殘缺備份；N3(P3) docs 範例圍欄；N4(P3) 4xx 一律 FAILED
+- PR #79 body 已更新（可存倉已併入）。未 merge、未部署
+## 2026-10-14T22:33:00+08:00 | G8L-220 | START Opus 審查修正（fix-220）
+- model=claude-sonnet-5-5 effort=medium（使用者 22:15 裁定：sol 無法開新窗期間改 Sonnet）
+- worktree rescue-api-run，branch fix/G8L-220-admin-rescue-api（接續可存倉 run 741e59c8，exit=0）；Claude PID 33032（cmd 40328，hidden）
+- 範圍：P1 targetRules 未 parse；P2 reject→FAILED、409 CONFIG_REVISION_CONFLICT、備份重試、world_map_teleport 追蹤＋stop_farm/target_map 查證、補測試；P3 GET 稽核去重、422 invalid_payload
+- 禁：production 目錄、全碟 find、憑證、force push、push main、merge；不改 Native
 ## 2026-10-14T14:41:47+08:00 | G8L-222 | RESULT 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
 
 model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST，未做 live 交易與正式驗證。
@@ -15102,12 +15114,6 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - Native repo worktree g223-portal-loop-run（branch fix/G8L-223-map-exit-portal-loop，基於 f2e0234），codex PID 29764（launcher powershell 9380）
 - 範圍：修 MSB4057、循序 Native 建置+測試、本機 CI 過開 PR；不合併不部署；補給路線屬 G8L-222
 - 舊 RESULT/BLOCKED/EXITED 移至 prev_2129\
-
-## 2026-10-14 22:33 | G8L-220 | START Opus 審查修正（fix-220）
-- model=claude-sonnet-5-5 effort=medium（使用者 22:15 裁定：sol 無法開新窗期間改 Sonnet）
-- worktree rescue-api-run，branch fix/G8L-220-admin-rescue-api（接續可存倉 run 741e59c8，exit=0）；Claude PID 33032（cmd 40328，hidden）
-- 範圍：P1 targetRules 未 parse；P2 reject→FAILED、409 CONFIG_REVISION_CONFLICT、備份重試、world_map_teleport 追蹤＋stop_farm/target_map 查證、補測試；P3 GET 稽核去重、422 invalid_payload
-- 禁：production 目錄、全碟 find、憑證、force push、push main、merge；不改 Native
 
 ## 2026-10-14 22:32（rebase 後補記）| G8L-112 | START 拍賣場 Web/Native rebase onto origin/main（僅本機）
 - model=claude-opus-5-5 effort=medium
