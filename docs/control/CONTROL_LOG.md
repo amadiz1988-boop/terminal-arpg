@@ -1,3 +1,14 @@
+## 2026-10-15T02:38:48.384+08:00 | G8L-125 | START Web CI 失敗分類與最小修正
+
+- model=gpt-6.1-sol effort=ultra；已核對 g125-web-fix-run/launch-v162.ps1 命令列。
+- 工作：獨立 clone 基於 b1d049caf8149fca5230704ad8213e772899a638，對照最新 origin/main 的同一檢查，逐項分類 lint 9 項與 KRM 2 項；只修本卡新增失敗。
+- 分支：feat/G8L-125-gacha-web-transaction；目前來源 head=b1d049caf8149fca5230704ad8213e772899a638；遠端產品 head=700d4e1cccdfd362c3eada234f4340def87f25e3；origin/main=e16640d3a0182607e046c4d664331b50d3e7f150。
+- 已讀最新 origin/control-log、g125-web-run/DECISIONS_0022.md 與 DECISIONS_2013_FREEZE.md；遵守 main 凍結及本次禁止推 main／PR／部署。
+- 驗收：structure、Vitest、lint、完整 KRM 本機證據；新增失敗清除後核遠端無分歧，僅一般 fast-forward push 任務分支。main 既有失敗列 RESULT.md，不修；保留 lint 規則、KRM guard／pin／timeout／期待值。
+- 工作目錄：g125-web-fix-run/repo；原 g125-web-native-sync 與 pr91-fix-run、g125-fix-run、lint-baseline-run 工作樹及程序均不修改。
+- 推送：產品與本筆日誌尚未推送；日誌獨立提交及推送後同步 Linear 原文。測試尚未執行；部署、重啟、DB、正式玩家操作均不執行。
+- 下一步：同檢查對照、最小修正、完整驗證、無分歧推送；全專案進行中分支數未確認；無待使用者決策。
+
 ## 2026-10-14T18:38:34+08:00 | G8L-228 | START 錯誤／致命畫面限制在遊戲框內
 - model=claude-opus-5-5 effort=未指定（Claude Code session，無命令列 effort 參數）。
 - 工作：Web client 所有錯誤／致命／斷線／維護遮罩改為限制在遊戲框（手機鎖定寬度框、桌面同框），不再覆蓋整個視窗；保留既有按鈕、重試與文字。
