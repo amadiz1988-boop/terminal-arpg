@@ -1,3 +1,15 @@
+## 2026-10-14T19:46:07+08:00 | G8L-217 | restart-map 修正 RESULT 與唯讀 review START
+
+- model=gpt-6.1-sol effort=ultra；父 run 與待啟動 review 均使用相同 launch flags、UTF-8 stdin，Hidden／BelowNormal。
+- 修正已完成：fix/G8L-217-restart-map-log-share，head 73a479eb84204941fc2a110809f7ad0e012f5af7，普通 push 與遠端 SHA 核對成功。PR #77：https://github.com/amadiz1988-boop/terminal-arpg/pull/77，保持 OPEN，未合併。
+- 5 檔、337 行：既有本機腳本入版、FileShare ReadWrite,Delete 讀取、GUID 當次 log、新 PID／image／char-server 訊息／PID-owned MapPort Listen 就緒與逾時；signal helper exit code 僅診斷。
+- 測試：Windows PowerShell 5.1 模擬 16/16 PASS，包含 writer 開啟期間與背景追加讀取、錯誤 PID／image／port owner／缺訊息、逾時、實際入口非零 helper exit 成功及零 exit 缺 listener 拒絕，lock 釋放通過。三支腳本 parser PASS；diff check PASS；structure-budget PASS；DEBUG_TOOL_CHECK = PASS sha256:0facce397f4c9f25。
+- 首輪14項後因 mock script scope 失效而失敗，修正後第二輪15/15、第三輪補強後16/16；三輪 fixture 均清除。證據：本 run/test-attempt1.log、test-attempt2.log、test-attempt3.log、VALIDATION.md。
+- 修正版確切命令列記錄於 docs/debugging/g8l217-restart-map.md 與本 run/RESULT.md；本次只對實際入口執行全 mock 測試，未執行正式命令。Production、真正 map-server、部署、live restart、Browser 均 NOT_RUN。
+- 自我檢查處置：共用衝突、缺 PID-owned listener 及 mock scope 三項均 FIX_MINIMAL 並有通過證據。範圍外新增：無；待決策事項：無；全專案進行中分支數未確認。
+- review START：C:/Users/Administrator/.codex/worktrees/restart-fix-review-run/launch.ps1 與 PROMPT.md 已備妥，僅審 PR #77 exact head 73a479eb，禁止修產品、合併、部署及正式環境操作。本筆 push 並同步 Linear 後立即啟動；PID 將寫本 run/RESULT.md，review 結論尚未產生。
+- 本地 run 日誌、測試證據、RESULT 與 review 啟動檔依要求留在 run 目錄，未加入產品 Git。下一步：啟動獨立 review run，等待其唯讀回件。
+
 ## 2026-10-14T19:43:40.146+08:00 | G8L-145 | M1 RESULT 與合併部署 BLOCKED
 
 - 判定：STATUS: BLOCKED M1 未放行。依專案管家 19:32 裁定，停止 #72/#75 合併與靜態部署。
