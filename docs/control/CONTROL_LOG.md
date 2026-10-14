@@ -1,3 +1,12 @@
+## 2026-10-14 10:51:54 +08:00 | G8L-195 | 09-stop-service-150040 WRITE START
+
+工作：已授一次性兩角救援，蒼蠅翅膀倉庫指令被Native STORAGE_ADMISSION_REJECTED，財產與Zeny未變，停止SERVICE_FAILED再沿用普通材料降重，不重送受拒物品。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=stop_farm，command_id=63c96d23-9334-4cf6-8f9d-2ac5dd72e85e，expected_revision=706，payload={}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:51:21 +08:00，07-storage-confirmed.json）：mode=SERVICE_FAILED，phase=IDLE，map=g8l_hub(14,23)，HP=337/2435，weight=15855/24300，Zeny=203532。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14T10:51:28.236090+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOOP CONTINUE UTF-8 CORRECTION
 
 更正：前筆0c4661b407b74612b1a4901ecb6c68a4a316cbf6的新增內容在PowerShell傳入Python時中文遭替換。保留既有條目，本筆重新以UTF-8檔案寫入及commit -F，提交前檢查中文字元。
