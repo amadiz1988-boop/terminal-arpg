@@ -1,3 +1,16 @@
+## 2026-10-14T20:51:39+08:00 | G8L-220 | 管理員救援 API START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。
+工作目錄：C:/Users/Administrator/.codex/worktrees/rescue-api-run/repo。
+分支：fix/G8L-220-admin-rescue-api，基底 6678ce857216781f798ae715fada05ddfdcb2f9e，產品提交尚未產生。
+範圍：先交付 API_SPEC.md，再實作停止掛機、打怪地點、補給規則、存倉及安全隔離恢復的管理路由，沿用管理認證與 Native 指令，備份 hook、稽核、Vitest 與受影響 KRM 驗證。80% 補給規則依現有 planner 所在層處理；需要 Native 時只列契約缺口。
+限制：不改 server-ops.html/js、Native、G8L-219 OPENKORE；不 push 產品分支、不 PR、不合併、不部署、不重啟、不操作正式玩家、不手改 transaction/lease。不處理 scripts/__pycache__。
+已知：現有恢復指令 recover_quarantined_to_idle；離線 invalid_transition 的實際限制待 source 核對。Web main 凍結裁定已讀，本 run 無合併動作。
+測試尚未執行；全專案進行中分支數未確認。control-log 採本 run 的 sparse detached worktree，容量 preflight PASS，保留 bc9a3a33 合流歷史，沒有新增 _tmp_clog.md。
+下一步：本筆 log 推送核對後同步 Linear；完成可供 UI 接線的規格及 source/fixture 測試。日誌自身提交及推送尚未執行。
+
+Refs G8L-220
+
 ## 2026-10-14T20:51:24.170+08:00 | G8L-106 | PR #12 exact-head admin merge START
 
 狀態：MERGE START。model=gpt-6.1-sol effort=ultra service_tier=default；owner=n12-review-run。
