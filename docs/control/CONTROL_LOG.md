@@ -1,3 +1,11 @@
+## 2026-10-15T02:38:00+08:00 | G8L-230 | START 啟動 SQL 改為 information_schema 守衛式 ALTER
+- model=claude-sonnet-5-5 effort=未指定（Claude Code session，無命令列 effort 參數）。
+- 工作：dashboard.mjs 啟動時 3 個無條件 MODIFY 改為比對 information_schema.COLUMNS 後才 ALTER WAIT 5；web_preferences 音量欄位預設值依程式碼規格修正為 20/35。
+- 分支：fix/G8L-230-guarded-alter（自 origin/main e16640d3a0182607e046c4d664331b50d3e7f150）。尚未 commit、尚未推送。
+- 部署：未執行；不開 PR、不重啟、不碰 Production。
+- 下一步：實作 helper 與測試後 commit／推送，再追加 RESULT。
+
+
 ## 2026-10-15T02:36:01+08:00 | G8L-228 | RESULT 玩家能力值修正 push cc6a92eb（不開 PR）
 - 分支 fix/G8L-228-player-stats，commit cc6a92eb13bdab27ddb4bd63655787f6ce77b557，一般 push；未開 PR、未部署
 - stale_revision：新模組 ops/ro-stack/dashboard/stat-allocation.js 追蹤指令，stale 時換 commandId 重送（最多 8 次），其他拒絕顯示中文訊息
