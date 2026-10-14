@@ -1,3 +1,15 @@
+## 2026-10-14T19:59:51.759+08:00 | G8L-212 | PR #72 MERGE START
+
+model=gpt-6.1-sol effort=ultra，依本 run launch.ps1。
+
+- 專案管家 19:55 中控裁定 1，只處理 PR #72；目前 open、非 draft、mergeable=true，head 精確符合 01f8fe562989881b2afa7f8ff8b81b0a8c01dd50。
+- CLEAN／LOCAL_CI_PASS 來源 pr72-delta4-run/DONE.md：Vitest 146/146、KRM 581 PASS／0 FAIL／1 SKIP。沿用有效證據，不重跑完整 CI。
+- 使用者 08:49 授權，以本機 CI 代替。合併將使用 GitHub 核准連接器、expected_head_sha 與 merge 方法；禁止 force、直接推 main、修改 branch protection 或讀取本機 GitHub API 憑證。
+- 本筆先單檔 commit -F、pull --rebase、普通 push、遠端核讀，全文同步 Linear 成功後才合併。合併尚未執行；merge SHA 尚未產生。
+- 後續：MERGE DONE，再等待 fence43-retry-run/EXITED.txt，每 60 秒輪詢，最長 90 分鐘；確認唯一 Web 部署後，沿既有靜態模式備份、替換、驗證，失敗回滾。Native、服務重啟、map-server、玩家資料、transaction／lease 手改及 scripts/__pycache__ 均排除。
+- 工作目錄 C:/Users/Administrator/.codex/worktrees/pr72-merge-deploy-run，獨立 clone／detached repo；產品來源零修改。bc9a3a33 與 _tmp_clog.md 保持；全專案進行中分支數未確認。
+
+
 ## 2026-10-14T19:53:49+08:00 | G8L-217 | restart-map PR #77 review RESULT
 
 - 結論：CLEAN，finding 0；僅審查 PR #77 exact diff。PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/77；仍 OPEN，未合併。
