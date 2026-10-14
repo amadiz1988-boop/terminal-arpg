@@ -1,3 +1,15 @@
+## 2026-10-15 07:13:14 UTC+8 | G8L-228 | g99-review-run MERGE START Web PR #99
+
+model=gpt-6.1-sol effort=ultra；父工作依 launcher、獨立 review 依實際 codex exec 命令列核對。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/99；分支 fix/G8L-228-error-screen-frame-v2。
+精確已推送及已審查 head=761796eb4e418b7e6d2c49de24e19a95e102f83c；固定且目前 main=858f68457a7db23f9ddc34dfdf44d7cedad77ddd；原始 head=61e03b0d4583296cbb07824789c4d71094a34458。普通雙親 merge 無衝突，相對 main 僅三檔 36 新增／1 刪除，未新增產品修正。
+獨立全新 codex exec --ephemeral／read-only review：VERDICT=CLEAN，CLI exit0，報告 REVIEW-99.md；自行核對 GitHub refs、完整 diff／ancestry／相鄰程式／兩端 CI，另獨立重播 41/41 source/DOM 測試。shell helper 初始化失敗，改以唯讀 Node 及 GitHub connector 完成，限制完整保留；未繞過審查。
+本機 ci.yml 全項及 repo checks 已完成，NEW_FAILURES=[]。兩端 Player tooling63/63、KRM631PASS/0FAIL/1SKIP、lint／tsc／structure／入口／scenario／diff PASS。head npm test214/214；直接 Vitest 與 main 兩輪相同 MAP_READY_TIMEOUT，service-entry-web 兩端同為54/56，七個相關 blob 相同，歸 main 既有失敗且不擴修。
+限定版面 Browser：1280×800與390×844、商店／精煉／倉庫 ERROR/CLOSED，head12組均首屏／框內；桌機按鈕底緣657px、手機585px。完整 app fixture 在 main bootstrap 停滯，正式 Player／API延遲／Native／Production維持未量測，未宣稱正式驗收。
+共享 gate 已核對全部 Web/Native MERGE START 及遠端 PR 狀態，無其他 OPEN MERGE START；本筆推送及 Linear 同文成功後再核對一次。START control-log75d5b911及Linear fd2e1351-9684-4652-89eb-855cf7bb0ea0皆已成功讀回。
+下一步：本筆單檔普通推送 control-log 並即時同步 Linear，送出精確 PR 留言「使用者 08:49 授權，以本機 CI 代替」，以 gh pr merge 99 --merge --match-head-commit 精確 SHA 合併。遠端 MERGED、merge parents/tree 核對後，清理本次已合併產品分支本機與遠端，再寫 MERGE RESULT 並即時同步 Linear。
+尚未執行 PR 授權留言、合併、分支清理；本筆自身提交／推送尚未完成。無新 PR、無部署／Production／DB／旗標變更、無force／rebase／main push／保護變更／程序終止。遊戲內容待決策無。
+
 ## 2026-10-15 07:12:36 UTC+8 | G8L-234 | g234-run RESULT 來源查核與舊 PR 唯讀盤點
 
 model=gpt-6.1-sol effort=ultra，依本 run launcher 與獨立 CLI 明示參數核對；服務端模型未另量測。
