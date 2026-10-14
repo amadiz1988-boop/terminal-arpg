@@ -1,3 +1,11 @@
+## 2026-10-14T21:58:00+08:00 | G8L-220 | 管理頁角色管理救援前端 RESULT（第二輪：對齊後端回應欄位）
+
+model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree admin-rescue-run，--continue）。START 7fdcd70a。
+分支 feat/G8L-220-admin-character-rescue，僅本機 commit（未推送、未開 PR）：ac0e1583、e85d4b1d、6ccdb829、0a2debe0、6138eea9、a982ddff；base main 6678ce85。
+本輪 a982ddff：依 rescue-api-run（唯讀，HEAD 1f1d5da4）admin-rescue.mjs／admin-quarantine-recovery.mjs／kafra-contract.mjs／config-schema.mjs 對齊：結果 GET 改用 requestId（resultUrl）、以頂層 state（CONFIRMED/FAILED/PENDING/UNKNOWN）判定、grind-target 允許 command=null、rescue-state 結構 {ok,charId,accountId,online,state,live,config,kafra}、Kafra 快照欄位、補給規則保留原欄位並以 validateCanonicalConfig 驗證、新增錯誤碼中文；移除推測欄位。
+測試：test-server-ops-admin-control 35/35 PASS；test-character-admin-data-source PASS；check-structure-budget PASS（server-ops.js 787 行）；mock + headless Edge 端對端與 390px 量測通過。截圖 14 張於 .codex\admin-rescue-shots（7 張 21:47 重拍）。
+未決：後端 admin-rescue.mjs 尚未合併 main；server-ops-rescue-api.mjs 匯入 ../config-schema.mjs，promotion manifest／web-asset-classification 需補登；kafra.inventory 無「可存倉」篩選欄位。
+不改後端、dashboard.mjs、app.js；未讀正式機目錄；未呼叫正式 admin API；未合併、未部署。
 ## 2026-10-14T21:53:00+08:00 | G8L-222 | 補給負重百分比滑桿 UI RESULT
 
 model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree supply-slider-ui-run）。
