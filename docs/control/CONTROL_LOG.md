@@ -1,3 +1,13 @@
+## 2026-10-14T16:33:58+08:00 | G8L-197 | Web PR #69 唯讀差異複審 2 START
+
+時間：2026-10-14T16:33:58+08:00（台灣時間）。執行設定：model=gpt-6.1-sol effort=ultra，service_tier=default，已核對本 run launch.ps1。
+審查範圍：e5b8c2d2465bbb3237a2a628e0e3f24161679ebd..b6d768675443e97d2284a11c5912083830896188；指定 detached ro-wt，對照前次 H1 JSON 502 與 M1 stop REJECTED 重啟重播、Claude PR 留言 6164239897，檢查回歸及實際測試覆蓋。
+驗收：指定 head 與 main 本機 CI 失敗清單完全相同才記 LOCAL_CI_PASS；本 run 產出 review.txt、RESULT.md、隔離重現與原始 CI 證據。
+唯讀範圍：產品程式碼維持唯讀，PR 分支 commit／push、合併、force push、push main、保護設定變更、正式機目錄讀取、部署與終止他人程序均為 0。使用本 run 獨立 control-log checkout，保留原 control-log 的 bc9a3a33 與 _tmp_clog.md；g197-web、eris-run 及其他 worktree／run 維持原狀。
+回件順序：START 日誌普通 push 後 Linear 同文留言；結果依 PR #69、Linear G8L-197、CONTROL_LOG DONE 順序。GitHub API 使用核准 connector，帳密不進任何報告。
+日誌：已先 pull --rebase；UTF-8、條目置頂、git commit -F、單檔提交、單一 parent、普通 push，提交前後檢查衝突標記。日誌自身 SHA 與同步結果於執行後回報。
+測試：尚未執行。部署：未執行。下一步：完成 START 同步後進行兩項修正與本機 CI 複審。待決策：無。
+
 ## 時間 | 卡號 | 標題
 2026-10-14T16:34:09+08:00 | G8L-193 | item_db.yml 三方合併分析 DONE
 
