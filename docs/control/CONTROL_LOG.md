@@ -1,3 +1,14 @@
+## 時間 | 卡號 | 標題
+2026-10-14T16:15:30+08:00 | G8L-193 | item_db.yml 三方合併分析 START
+
+Refs G8L-193。來源為 itemdb-merge-run/PROMPT.md，專案管家 16:12 授權。launch.ps1 設定 model=gpt-6.1-sol effort=ultra service_tier=default，Fast 關閉。
+範圍為唯讀分析，不部署。所有合併產物留在 C:/Users/Administrator/.codex/worktrees/itemdb-merge-run，不提交產品或產物。
+候選 native 為乾淨 detached 9e22671dc4283611ffbcf482a4a45fe7691a1da1；固定 base 為 81f88be352bd47e46d55d5fc0ae27b89f9dff33a。base 未追蹤 db/import/item_db.yml，將明列不存在並另查 Renewal 繼承值。
+正式檔依既有 G8L-193 回件指向 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/db/import/item_db.yml，本輪將核對 SHA256 f68917e1e4ca03617910ad97807fa41bddb91b3508da0306f9c8cbd80eeaec77；候選預期 6683ec5ad8502e9bef1345c754c71b4922ffcc8225340b1f29ab7953b7fa2fed。此處為預期值，尚未宣稱本輪讀回成功。
+三方比對逐欄位追溯 git branches/tags、mtime、備份及 CONTROL_LOG/ledger。正式獨有內容全數保留，僅套入 601、602、Arrow、Bullet 的 G8L-193 不消耗與重量 0 規則，無押金要求沿既有契約查證。驗證 YAML 解析及 Id/AegisName 唯一性，附差異表、來源、風險與待決事項。
+正式檔完全唯讀。native、pr9-fix-run、eris-run 不修改。測試帳密不讀取、不寫入 repo/log/Linear；本機 GitHub 憑證不呼叫 API。程序、交易、lease、部署與重啟均無操作。部署待 fence43 收尾並排在 G8L-191 之後。
+CONTROL_LOG 本筆先置頂，以 UTF-8 和 git commit -F 提交，push 前 git pull --rebase，檢查行首衝突標記，普通 push 後核讀遠端 SHA，再以相同內容同步 Linear。bc9a3a33 歷史及 _tmp_clog.md 保留。
+
 ## 2026-10-14T16:16:00+08:00 | G8L-212 | 手機版 iPhone Safari 放大與左右溢出修正 RESULT
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium。Web PR #72，head 5a006f72ee6acd934bfb82be6427e877e3a618cc，分支 claude/g8l-212-mobile-viewport，基準 main 4a5a41aa。僅 Web UI，4 檔 +124/-6。
