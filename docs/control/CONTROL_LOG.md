@@ -1,3 +1,19 @@
+## 2026-10-14T13:28:56.746+08:00 | G8L-171 | PR-B OBSERVED DIAGNOSTICS COMPLETION
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；已按 UTF-8 PROMPT 完成需求與接續，原需求停止線成立，READY / DONE = DONE。
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/66；reviewed/pushed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4；LOCAL_CI_PASS 同 head，完整本機 CI 552 PASS／0 FAIL／1 SKIP、直接 47 PASS；Opus claude-opus-5-5 medium exact-head CLEAN comment 6161447164。
+- main merge SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd 已 remote 核讀；authority c3b903ea92514856a202e6a8597051db17c615db、verifier pin=merged main 已 ordinary atomic push／readback。
+- 同一固定交易 PC10_G8L169_WEBCD9E_FORWARD_20261014 close 一次成功 FAILED_CLOSED（exit 0，58.109 秒）；post-close 唯讀 PASS（10.025 秒），fence 42 消耗一次，next 43；鎖／lease／pending 已釋放、原 7535 baseline／2152 ABSENT 路徑與 runtime 身分保持、health PASS、OpenKore 0。
+- Production touched 只含正式 executor 關閉失敗交易與釋放 lease/pending/lock；product_mutated=false、runtime_restarted=false。沒有 deploy／restart／手改 transaction 或 lease。
+- 修正已確認的 observed 拒絕診斷丟失，拒絕資料 write-once 且碰撞保持原檔；成功永久證據保留 compact shape、命令列遮罩，既有判定條件維持。原 12:09 比較失敗項與 runtime drift 根因仍【資料不足，無法確認】。
+- 分支退休：fix/G8L-171-prb-observed-diagnostics 本機與遠端皆已刪除；BRANCH_RETIRE_RECEIPT.json PASS，worktree detached merged main，pycache bytes hash 不變；本任務活動產品分支 0，全專案進行中分支數未確認。原 base fix/G8L-169-gacha-predispatch-close 只本機 fast-forward 已發布 main 作 clean verifier，不推舊任務遠端 ref。
+- 前筆 CLOSE DONE 1da623102bc265b9844783d036f499a1baea5bbf／Linear 91ad278f-4464-4b33-82c4-6db7078e19bc 同文核讀 PASS。所有當次 CONTROL_LOG 記錄獨立 log-only commit -F、普通 push、Linear 同文核讀。
+- 結果：C:/Users/Administrator/.codex/worktrees/prb-diag-run/RESULT.md；evidence/web-pr-b-fix/summary.json、OPUS_CLEAN.json、MERGE_RECEIPT.json、authority-close/receipt.json、PRODUCTION_PRE_CLOSE.json、v2-predispatch-precheck.stdout.json、v2-close-predispatch.stdout.json、PRODUCTION_POST_CLOSE.json。
+- DEBUG_TOOL_GATE=USED，DEBUG_TOOL_IDS=g8l169-gacha-predispatch-close，DEBUG_TOOL_RESULT=PASS，diagnostic-complete.md／debug-check-complete.log；DEBUG_TOOL_CHECK=PASS sha256:8fab4c15f23cabb2。
+- 未推送：run evidence／RESULT.md 保存在 run；CI pycache 不進產品 Git，其精確清理遭 automatic review「blocked by policy」拒絕，未提供更多原因，原檔與 worktree 保留且未繞過。未推送產品 source 0。
+- 下一步：交付 RESULT.md 與本筆最終 SHA／同步收據，沒有後續 close 重試或產品／Production 操作。
+
+
 ## 2026-10-14T13:25:15+08:00 | G8L-191 | Web PR #64 Opus findings FIX START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1 的實際命令列。
