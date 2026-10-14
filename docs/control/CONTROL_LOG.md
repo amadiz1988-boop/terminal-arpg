@@ -1,3 +1,13 @@
+## 2026-10-15 01:46:28 +08:00 | G8L-227 | START astra-wake 推送前核對與數值更正
+- model=gpt-6.1-sol effort=ultra，依使用者指定紀錄值；run=astra-wake。此次為功能分支新 head 推送前 START。
+- 數值更正：前筆 8115598ba4f2e238bacaff645c96958d698f22a0 的 p50 欄誤植；本筆 p50 直接讀取 latency.json，為 31.6179ms，原紀錄保留。
+- 工作內容：PA 指令 INSERT 成功後送 loopback UDP 通知，Native 沿用 socket dispatcher 與 timer 提前取指令，保留輪詢；能力值連按沿用角色鎖與終態讀回。
+- 分支與已知 SHA：Native feat/G8L-227-pa-wakeup-native，來源 origin/fix/G8L-227-native-on-208b9d6 58350bcbca56f737aa8cd8974a6ccbe5ba822a61；Web feat/G8L-227-pa-command-wakeup，來源 origin/main 581af4c2aa6d3f229f996717f7b661a3b5f4d850。新 head 尚未提交或推送。
+- 本機驗證：Native Release x64 solution /m:1、MultiProcessorCompilation=false 編譯通過；Vitest 12 檔 203 tests PASS；新增 7 tests PASS；300 次 UDP + 實際 rAthena socket/timer harness，p50=31.61790000000019ms、p95=32.17ms、max=33.3214ms；DB/Native CAS/stat 執行為模擬，非 live 證明。100 次同時 stat 全 CONFIRMED，stale_revision=0。輪詢備援封包丟失 max=506.4ms、埠關閉 max=507.5318ms，包含 500ms 排程、既有 20ms dispatcher 粒度與回傳封包。
+- 驗收阻擋：完整 lint 有 27 個既有錯誤，位於此次未修改的四個測試檔；service-entry 腳本 21 項失敗，基底對照同樣重現 handleAdminRescueRequest mock 缺失等錯誤。保留原範圍，未修其他功能。
+- 推送與同步：本筆日誌尚未推送；功能分支尚未推送。下一步完成最小 review、提交與非 force push 兩個功能分支，寫 RESULT.md。日誌自身 SHA 與 Linear 同步結果在最終回報列出。
+- 部署：無；未操作 map-server pid 41988、dashboard 8788、正式 DB 或服務重啟，未編輯 g227-n208，未開 PR、合併或 push main，未 kill 任何程序。
+- 待決策：完整 lint 與既有離線腳本阻擋留給原功能 owner；全專案進行中分支數未盤點。
 ## 2026-10-15 01:45:33 +08:00 | G8L-227 | START astra-wake 開發與本機驗證
 - model=gpt-6.1-sol effort=ultra，依使用者指定紀錄值；run=astra-wake。此次為功能分支新 head 推送前 START。
 - 工作內容：PA 指令 INSERT 成功後送 loopback UDP 通知，Native 沿用 socket dispatcher 與 timer 提前取指令，保留輪詢；能力值連按沿用角色鎖與終態讀回。
