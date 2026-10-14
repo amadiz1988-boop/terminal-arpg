@@ -1,3 +1,7 @@
+## 2026-10-14T16:26:13+08:00 | G8L-212 | 例外：#72 分支 claude/g8l-212-mobile-viewport 不符命名規則，急件不改名；合併後照規定 archive tag 並刪分支；model=grok-bot-executor effort=n/a
+
+Refs G8L-212
+
 ## 2026-10-14T16:23:59+08:00 | G8L-184 | CLOSE #71 → 併入 #70；archive/G8L-184-pr71 @9b7380b0；archive/G8L-184-test-tooling-v1 @02c970e6；model=grok-bot-executor effort=n/a
 
 Refs G8L-184
