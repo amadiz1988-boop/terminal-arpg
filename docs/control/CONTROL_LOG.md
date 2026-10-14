@@ -1,3 +1,15 @@
+## 2026-10-15T05:40:44+08:00 | G8L-211 | g98-f1-fix2-run MERGE START Web PR #98
+
+- model=gpt-6.1-sol effort=ultra，依本 run launcher 核對；服務端實際模型未另量測。使用者 08:49 授權，以本機 CI 代替。
+- 目標 Web PR #98；branch=feat/G8L-211-astra-wake-fallback-polling；exact reviewed/pushed head=3e629e9d8ca680445e32676b12f3d48a4e9f487c；固定 main baseline=9c77a8af581dafe4ed40e7ec36493630ec4781d9。新 commit 一檔兩行，普通 fast-forward push 與遠端 SHA 核對成功。
+- CONTROL_LOG START=66f26e4b31237a504cc00c4017470e0f91424279，先於產品 push，單檔普通推送及讀回成功。產品 worktree、dependencies、cache、TEMP 與 CI 證據均在 E:；C: 只放 run 小檔。
+- 完整 ci.yml 本機步驟及 repo checks 已跑，12 步中 10 步 exit0；player-tooling 61 PASS/2 FAIL、KRM629 PASS/1 FAIL/2 SKIP。main 精確 9c77 以同依賴重跑兩個失敗組，3 個 failure identities 及 assertions 完全相同，NEW_FAILURES=0；auction closure 的兩個既存錯誤相同，兩個 PA imports 都已分類。首次缺少歷史 authority object 的 skip 補取精確物件後，候選/main 各單獨重跑1/1 PASS，剩餘既定 retained HP60 fixture skip；沒有放寬斷言或 timeout。
+- npm test207/207、lint、typecheck、structure budget、active entrypoint、structure tests11/11、PA wake7/7及diff-check PASS。本機 Windows Node24.12.0，workflow四個skip以等價OR執行；未宣稱Ubuntu Node22或遠端CI PASS。GitHub job因付款/spending limit未啟動，annotation已保存。
+- Candidate CI 在兩行 patch 之後、commit 之前啟動，原metadata headAtStart=ef9ccd8b；提交僅記錄相同內容，tracked diff為空，ci-comparison如實記錄此界線，原始log保留。精確新 head 由 fresh-context reviewer 01a13c55-9f34-76a2-b85a-80d5c23cafa4完整8檔審查，最終CLEAN限本輪PR變更，範圍內新增缺陷0，reviewer已關閉。
+- Review既存auction缺口處置RETURN_TO_USER，首次FIX_MINIMAL/整體release NOT_CLEAN經scope-stop-guard核對更正；REVIEW-98.md仍保留整體release closure缺口。當前遠端main已由其他run PR100前進27ef2571，本輪未擴修或改動產品head。
+- 控制快照=7de6cad3394ef719e7fb455a9df96d4b562745e9；64筆歷史MERGE START逐筆對應已MERGED PR，activeOtherMergeStarts=0；merge-gate.json保存原始讀回與對照。本MERGE START須普通fast-forward push成功後才指定PR留言及 --match-head-commit 3e629e9d8ca680445e32676b12f3d48a4e9f487c 合併；留言與merge尚未執行，本筆自身commit/push尚未執行。
+- 無#97操作、部署、Production、force、直推main、保護變更或終止其他run程序；Windows hidden。外部留言限指定PR操作，Linear未執行；全專案進行中分支數未盤點。下一步為精確head合併、merge parents/readback、RESULT.md及完成日誌。
+
 ## 2026-10-15T05:39:06.6820676+08:00 | G8L-102 | merchant-baseline-run START
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對啟動參數，服務端模型未另量測。
