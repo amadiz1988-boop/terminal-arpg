@@ -1,3 +1,16 @@
+## 2026-10-15T03:21:43+08:00 | G8L-232 | RESULT BLOCKED 兩個 PR NOT_CLEAN
+- model=gpt-6.1-sol effort=ultra；CLI 0.162.1；run=C:/Users/Administrator/.codex/worktrees/g232-full-run。
+- 分支均 feat/G8L-232-test-gm-commands。Web 已 MERGE main，head=e2379378cc1b45f7e293f63baa5eb23ce2e4378a，PR #93；Native 已 MERGE main，head=c1e82b1b39c16364343777ab0ed251aefdbd0e0e，PR #18。普通推送及 ls-remote 核對成功；沒有 rebase、force、直推 main 或保護變更。
+- 獨立 gpt-6.1-sol/ultra session 01a13bd2-c8b3-7322-8204-09816779ea25，以固定 SHA 證據包唯讀審查，WEB_VERDICT=NOT_CLEAN、NATIVE_VERDICT=NOT_CLEAN。F1 同 requestId 重送 hash 衝突、F2 CAS 拒絕前先中止戰鬥、F3 AUTO_FARM 傳空 intent（下游 UNKNOWN）、F4 lifecycle commit 後讀取失敗誤判為 CAS conflict；皆 FIX_MINIMAL 待續作，依使用者「非 CLEAN 即停止」沒有再改碼。
+- Web unit 203 PASS、fixture/API double PASS；Native dispatcher PASS、contract 161 PASS、service-entry 97 checks PASS。完整 Native Release x64 Build PASS，dirty0、versionEmbedded=true、sourceCleanAndUnchanged=true；map-server.exe sha256=9ef1d6d50c3b6c0bff49a8033c2ab02bccb55be117a0d755f524a97b69d6e1e6，僅本機 CI candidate，未部署。
+- lint27、Dashboard 預算、TS2345x4、player-tooling、KRM、admission、Merchant pin 已分列 main 證據；14 個相關 blob 與開工 main 相同。unit/tooling timeout 本輪未重現。既有基線沒有用來阻擋本案，也未宣稱完整 CI PASS。
+- main merge、MERGE START、授權例外留言、部署 id/record.json、備份/dump/換檔/重啟/回滾、150112 設定、四項世界樹 live QA 均 NOT_RUN。Production 僅唯讀 health ok:true；3307/6901/6122/5122/8788 PID=9348/36828/13668/10416/24468，無本輪新 PID。
+- START be891016e0883e81ce99508541e8047e13c39097 已先推並同步 Linear 377dc0eb-6a0c-486b-882e-76f332b488b3。Cursor 要求 credits，未購買；首次獨立 Codex shell 受 sandbox helper 錯誤阻擋，後續保留沙箱改為自包含證據審查，未繞過 auto-review。
+- 自動核准審查拒絕清理 tsconfig.tsbuildinfo 與 scripts/__pycache__/local_ingest_policy.cpython-311.pyc，僅回覆 blocked by policy；整批命令未執行，未換工具重試。Native 前輪遭拒的中間產物亦保留。
+- RESULT.md 第一行列不確定性，REVIEW.md、PACKAGED_REVIEW.md、CI_BASELINE.md 及原始 logs 留本 run。產品無未推送修改；本機報告／logs／binary 不加入 public Git。盤點 open PR Web5/Native6，共9組；全專案進行中分支數未確認。
+- 下一步：處理四項 finding 並補必要證據，再對實際 head 取得獨立 CLEAN，才續讀 DECISIONS、MERGE START 同步、逐件 merge、單項部署 v2 與 QA。READY=NO、DONE=NO。本筆日誌自身提交與 Linear 同步尚未執行，完成後於對話回報。
+
+
 ## 2026-10-15T03:16:19+08:00 | G8L-102 / G8L-211 | START old-pr-triage-run 舊 PR 盤點與名額接續
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run launch-v162.ps1 的 codex exec 參數核對，Serena disabled；服務端模型識別未另量測。
