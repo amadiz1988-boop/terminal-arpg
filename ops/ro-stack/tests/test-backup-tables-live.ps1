@@ -67,12 +67,13 @@ CREATE DATABASE ragnarok CHARACTER SET utf8mb4;
 CREATE USER 'g109_test'@'127.0.0.1' IDENTIFIED BY '$userPw';
 GRANT ALL ON ragnarok.* TO 'g109_test'@'127.0.0.1';
 CREATE TABLE ragnarok.``char`` (id INT PRIMARY KEY, name VARCHAR(40), blobcol BLOB) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
-CREATE TABLE ragnarok.inventory (id INT PRIMARY KEY, char_id INT, amount INT) ENGINE=MyISAM;
+CREATE TABLE ragnarok.inventory (id INT PRIMARY KEY, char_id INT, amount INT, label VARCHAR(20) CHARACTER SET latin1, note VARCHAR(20) CHARACTER SET utf8mb3) ENGINE=MyISAM;
 CREATE TABLE ragnarok.zeny_log (id INT PRIMARY KEY, zeny BIGINT) ENGINE=InnoDB;
 CREATE TABLE ragnarok.unlisted (id INT PRIMARY KEY, note VARCHAR(20)) ENGINE=MyISAM;
 CREATE TABLE ragnarok.victim (id INT) ENGINE=MyISAM;
 INSERT INTO ragnarok.``char`` VALUES (1,'Alice',0x00FF10),(2,'角色 ''quote''',NULL),(3,'x$bs$bs' ,0x41);
-INSERT INTO ragnarok.inventory VALUES (1,1,10),(2,1,20),(3,2,30);
+-- Non-ASCII values as hex so PowerShell 5.1's ANSI file decoding cannot alter them.
+INSERT INTO ragnarok.inventory VALUES (1,1,10,CONVERT(0x636166c3a920c3bcc39f USING utf8mb4),CONVERT(0xe8a792e889b2 USING utf8mb4)),(2,1,20,NULL,'x'),(3,2,30,CONVERT(0xc3a0 USING utf8mb4),CONVERT(0xe789a9e5938120277127 USING utf8mb4));
 INSERT INTO ragnarok.zeny_log VALUES (1,1000),(2,2000);
 INSERT INTO ragnarok.unlisted VALUES (1,'original');
 "@)
@@ -122,6 +123,16 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
   $rt = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$tampered' -ExpectedSha256 '$tamperedSha' -ConfirmWritersStopped $common"
   Assert-That ($rt.code -ne 0 -and $rt.json.error -eq 'DUMP_MISMATCH') 'restore refuses a tampered dump even with a matching hash'
   Assert-That ((Invoke-Sql "SELECT COUNT(*) FROM mysql.user WHERE User='g109_evil'") -eq '0') 'tampered statement did not run'
+  # Round-5 H-1 payload: a SET sql_mode (NO_BACKSLASH_ESCAPES) would let the quoted tail below run as a statement.
+  $h1 = [IO.Path]::Combine($out, 'payload-h1-sql-mode.sql')
+  $h1Text = $text.Replace("UNLOCK TABLES;`n", "UNLOCK TABLES;`nSET sql_mode = 1048576;`nINSERT INTO ``char`` VALUES (1,'x$bs'); CREATE TABLE proof_marker(z int); -- ');`n")
+  Assert-That ($h1Text -ne $text) 'H-1 payload was injected'
+  [IO.File]::WriteAllText($h1, $h1Text, $utf8)
+  $h1Sha = (Get-FileHash $h1 -Algorithm SHA256).Hash.ToLowerInvariant()
+  $rh = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$h1' -ExpectedSha256 '$h1Sha' -ConfirmWritersStopped $common"
+  Assert-That ($rh.code -ne 0 -and $rh.json.error -eq 'DUMP_MISMATCH') 'restore refuses the sql_mode H-1 payload with a matching hash'
+  Assert-That ((Invoke-Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ragnarok' AND table_name='proof_marker'") -eq '0') 'proof_marker table does not exist after the H-1 payload'
+  if ([IO.File]::Exists([IO.Path]::Combine($out, 'RESTORE_FAILED.json'))) { Remove-Item -LiteralPath ([IO.Path]::Combine($out, 'RESTORE_FAILED.json')) }
   # Round-3 review payloads: a statement hidden in a table body / closing line must never reach the server.
   $victimCount = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ragnarok' AND table_name='victim'"
   $bodyPayload = "  ``a'`` int) ENGINE=MyISAM; DROP TABLE ragnarok.victim; -- '``"

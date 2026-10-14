@@ -202,7 +202,8 @@ const goodDump = [
   '/*M!999999\\- enable the sandbox mode */ ',
   '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
   "/*!40103 SET TIME_ZONE='+00:00' */;",
-  "/*!40101 SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;",
+  "/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;",
+  '/*!40101 SET NAMES utf8mb4 */;',
   'DROP TABLE IF EXISTS `char`;',
   'CREATE TABLE `char` (',
   '  `id` int(11) NOT NULL,',
@@ -267,6 +268,16 @@ for (const [name,line] of [
   ['version comment GRANT',"/*M!100100 GRANT ALL ON *.* TO 'x'@'%' */;"],
   ['version comment SET PASSWORD',"/*!40101 SET PASSWORD = 'x' */;"],
   ['version comment backslash command','/*!40101 \\! calc */;'],
+  ['numeric sql_mode SET','SET sql_mode = 1048576;'],
+  ['numeric sql_mode in version comment','/*!40101 SET sql_mode = 1048576 */;'],
+  ['text sql_mode SET',"SET sql_mode = 'NO_BACKSLASH_ESCAPES';"],
+  ['text SQL_MODE SET without save',"/*!40101 SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;"],
+  ['SET character_set_client other',"/*!40101 SET character_set_client = gbk */;"],
+  ['bare SET character_set_client','SET character_set_client = utf8mb4;'],
+  ['SET collation_connection',"/*!40101 SET collation_connection = latin1_swedish_ci */;"],
+  ['SET NAMES other',"/*!40101 SET NAMES gbk */;"],
+  ['bare SET NAMES','SET NAMES utf8mb4;'],
+  ['SET FOREIGN_KEY_CHECKS other value',"/*!40014 SET FOREIGN_KEY_CHECKS=1 */;"],
   ['SET NO_BACKSLASH_ESCAPES',"/*!40101 SET SQL_MODE='NO_BACKSLASH_ESCAPES' */;"],
   ['INSERT with trailing statement','INSERT INTO `char` VALUES (1); DROP TABLE `inventory`;'],
   ['INSERT with subselect','INSERT INTO `char` VALUES ((SELECT 1));'],
@@ -335,6 +346,58 @@ for (const [name,sql] of [
 }
 test('restore accepts mysqldump closing options and _binary literals',()=>{
   const sql=closing(") ENGINE=MyISAM AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci ROW_FORMAT=DYNAMIC PAGE_CHECKSUM=1 COMMENT='a;b';").replace('0x00FF10',"_binary 'ab'").replace('NULL);','-1.5e-05);');
+  assert.equal(runRestore(sql).error,'CLIENT_UNAVAILABLE');
+});
+// Round 5: column grammar, engines, FK targets.
+const body = (line) => goodDump.replace("  `name` varchar(40) DEFAULT 'a;b\\'c' COMMENT 'x;y',", line);
+for (const engine of ['MEMORY','CSV','FEDERATED','BLACKHOLE','MRG_MyISAM','SEQUENCE','ARCHIVE','InnoDB; DROP']) {
+  test(`restore rejects forbidden engine ${engine}`,()=>{
+    assert.equal(runRestore(closing(`) ENGINE=${engine} DEFAULT CHARSET=utf8mb4;`)).error,'DUMP_MISMATCH');
+  });
+}
+for (const engine of ['InnoDB','MyISAM','Aria','innodb','ARIA']) {
+  test(`restore accepts engine ${engine}`,()=>{
+    assert.equal(runRestore(closing(`) ENGINE=${engine} DEFAULT CHARSET=utf8mb4;`)).error,'CLIENT_UNAVAILABLE');
+  });
+}
+for (const [name,sql] of [
+  ['CHECK constraint', inBody('  CONSTRAINT `c1` CHECK (`id` > 0),\n  PRIMARY KEY (`id`)')],
+  ['inline CHECK', body('  `name` int CHECK (`name` > 0),')],
+  ['GENERATED column', body('  `name` int GENERATED ALWAYS AS (`id` + 1) VIRTUAL,')],
+  ['AS column', body('  `name` int AS (`id` + 1),')],
+  ['PERSISTENT column', body('  `name` int AS (`id` + 1) PERSISTENT,')],
+  ['STORED column', body('  `name` int AS (`id` + 1) STORED,')],
+  ['functional index', inBody('  KEY `k` ((`id` + 1))')],
+  ['function in index', inBody('  KEY `k` (lower(`name`))')],
+  ['DEFAULT function', body('  `name` varchar(40) DEFAULT uuid(),')],
+  ['DEFAULT expression', body('  `name` int DEFAULT (1+1),')],
+  ['DEFAULT sleep', body('  `name` int DEFAULT sleep(5),')],
+  ['unknown column type', body('  `name` geometry,')],
+  ['unknown trailing attribute', body('  `name` int INVISIBLE,')],
+  ['FK to unlisted table', inBody('  CONSTRAINT `f` FOREIGN KEY (`id`) REFERENCES `inventory` (`id`)')],
+  ['FK to db-qualified table', inBody('  CONSTRAINT `f` FOREIGN KEY (`id`) REFERENCES `ragnarok`.`char` (`id`)')],
+  ['FULLTEXT key', inBody('  FULLTEXT KEY `k` (`name`)')],
+  ['table body line without indentation', inBody('PRIMARY KEY (`id`)')],
+]) {
+  test(`restore rejects ${name}`,()=>{
+    assert.equal(runRestore(sql).error,'DUMP_MISMATCH');
+  });
+}
+test('restore accepts real mariadb-dump column, key and foreign-key forms',()=>{
+  const sql = goodDump.replace("  `name` varchar(40) DEFAULT 'a;b\\'c' COMMENT 'x;y',", [
+    "  `n` varchar(10) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT NULL,",
+    "  `k` int(10) unsigned NOT NULL DEFAULT 0,",
+    "  `m` decimal(10,2) DEFAULT 1.50,",
+    "  `e` enum('a','b') DEFAULT 'a',",
+    "  `t` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),",
+    "  `u` datetime(3) DEFAULT current_timestamp(3),",
+    "  `a` int(11) NOT NULL AUTO_INCREMENT COMMENT 'x',",
+  ].join('\n')).replace('  PRIMARY KEY (`id`)', [
+    '  PRIMARY KEY (`id`),',
+    '  UNIQUE KEY `uk` (`n`(3),`k`) USING BTREE,',
+    '  KEY `kk` (`k`),',
+    '  CONSTRAINT `fk1` FOREIGN KEY (`k`) REFERENCES `char` (`id`) ON DELETE CASCADE ON UPDATE SET NULL',
+  ].join('\n'));
   assert.equal(runRestore(sql).error,'CLIENT_UNAVAILABLE');
 });
 test('restore failure writes RESTORE_FAILED.json without secrets',()=>{

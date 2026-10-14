@@ -1,7 +1,8 @@
 // Compiled by restore-tables.ps1 (Add-Type, C# 5). Strict scope check for a mysqldump file.
 // Every line is tokenized once, left to right, the way the mysql client reads it (backtick identifiers,
 // quoted strings with escapes, comments, numbers, words, punctuation). The token stream must then match
-// a statement shape that mysqldump itself writes. Anything else is refused before the client starts.
+// a statement shape that mysqldump itself writes; SET lines must equal an explicit list byte for byte.
+// Anything else is refused before the client starts.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,26 +15,54 @@ public sealed class RestoreDumpScope
 
   private const RegexOptions Opt = RegexOptions.CultureInvariant;
   private const string Name = "[A-Za-z0-9_]+";
-  private const string SetWord = "@{0,2}[A-Za-z_][A-Za-z0-9_.]*";
-  private const string SetAssign = SetWord + " = (?:" + SetWord + "|<S>|(?:- )?<N>)";
+  // Every SET line mariadb-dump 12.3 writes, byte for byte (header, per-table, data and footer). Any other
+  // SET, in any spelling, value or comment wrapper, is refused.
+  private static readonly HashSet<string> SetLines = new HashSet<string>(StringComparer.Ordinal)
+  {
+    "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;",
+    "/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;",
+    "/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;",
+    "/*!40101 SET NAMES utf8mb4 */;",
+    "/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;",
+    "/*!40103 SET TIME_ZONE='+00:00' */;",
+    "/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;",
+    "/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;",
+    "/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;",
+    "/*M!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;",
+    "/*!40101 SET @saved_cs_client     = @@character_set_client */;",
+    "/*!40101 SET character_set_client = utf8mb4 */;",
+    "/*!40101 SET character_set_client = @saved_cs_client */;",
+    "SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;",
+    "SET AUTOCOMMIT=@OLD_AUTOCOMMIT;",
+    "/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;",
+    "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;",
+    "/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;",
+    "/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;",
+    "/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;",
+    "/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;",
+    "/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;",
+    "/*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;",
+  };
+  private static readonly HashSet<string> ColumnTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+  {
+    "tinyint", "smallint", "mediumint", "int", "integer", "bigint", "decimal", "numeric", "float", "double", "real", "bit",
+    "char", "varchar", "binary", "varbinary", "tinytext", "text", "mediumtext", "longtext",
+    "tinyblob", "blob", "mediumblob", "longblob", "date", "time", "datetime", "timestamp", "year", "enum", "set",
+  };
   private static readonly Regex SandboxRx = new Regex(@"\A/\*M?!999999\\- enable the sandbox mode \*/ ?\z", Opt);
   private static readonly Regex VersionRx = new Regex(@"\A/\*M?![0-9]{5,6} +(.*?) *\*/;?\z", Opt);
-  private static readonly Regex SetRx = new Regex(@"\ASET (?:NAMES [A-Za-z0-9]+|" + SetAssign + "(?: , " + SetAssign + ")*) ;\\z", Opt);
-  private static readonly Regex SetForbiddenRx = new Regex("password|global|backslash|ansi|user", Opt | RegexOptions.IgnoreCase);
-  private static readonly Regex SetStringRx = new Regex(@"\A[A-Za-z0-9_+:,\- ]*\z", Opt);
   private static readonly Regex AlterRx = new Regex(@"\AALTER TABLE <I> (?:DISABLE|ENABLE) KEYS\z", Opt);
   private static readonly Regex DropRx = new Regex(@"\ADROP TABLE IF EXISTS <I> ;\z", Opt);
   private static readonly Regex LockRx = new Regex(@"\ALOCK TABLES <I> WRITE ;\z", Opt);
   private static readonly Regex CreateRx = new Regex(@"\ACREATE TABLE <I> \(\z", Opt);
   private static readonly Regex InsertHeadRx = new Regex(@"\AINSERT INTO <I> VALUES(?: \(.*)?\z", Opt);
   private static readonly Regex CloseRx = new Regex(
-    @"\A\) ENGINE = " + Name + @"(?: (?:(?:AUTO_INCREMENT|PAGE_CHECKSUM|TRANSACTIONAL|CHECKSUM|DELAY_KEY_WRITE|KEY_BLOCK_SIZE|STATS_PERSISTENT|STATS_AUTO_RECALC) = <N>" +
-    "|(?:DEFAULT )?CHARSET = " + Name + "|COLLATE = " + Name + "|ROW_FORMAT = " + Name + @"|COMMENT = <S>))* ;\z", Opt);
+    @"\A\) ENGINE = (?:InnoDB|MyISAM|Aria)(?: (?:(?:AUTO_INCREMENT|PAGE_CHECKSUM|TRANSACTIONAL|CHECKSUM|DELAY_KEY_WRITE|KEY_BLOCK_SIZE|STATS_PERSISTENT|STATS_AUTO_RECALC) = <N>" +
+    "|(?:DEFAULT )?CHARSET = " + Name + "|COLLATE = " + Name + "|ROW_FORMAT = " + Name + @"|COMMENT = <S>))* ;\z", Opt | RegexOptions.IgnoreCase);
 
   private readonly HashSet<string> allowed = new HashSet<string>(StringComparer.Ordinal);
   private readonly HashSet<string> created = new HashSet<string>(StringComparer.Ordinal);
   private int state;   // 0 statements, 1 inside CREATE TABLE, 2 inside INSERT rows
-  private int depth;
 
   public static bool Validate(string path, string[] tables)
   {
@@ -79,7 +108,7 @@ public sealed class RestoreDumpScope
     }
     if (line.Length == 0) return true;
     if (line.StartsWith("--", StringComparison.Ordinal)) return (line.Length == 2 || line[2] == ' ') && line.IndexOf('\\') < 0;
-    if (line == "COMMIT;" || SandboxRx.IsMatch(line)) return true;
+    if (line == "COMMIT;" || SetLines.Contains(line) || SandboxRx.IsMatch(line)) return true;
     if (line.StartsWith("/*", StringComparison.Ordinal))
     {
       Match m = VersionRx.Match(line);
@@ -87,13 +116,10 @@ public sealed class RestoreDumpScope
       string body = m.Groups[1].Value;
       if (body.Contains("*/") || body.Contains("/*")) return false;
       if (!Tokenize(body, out tokens)) return false;
-      string inner = Shape(tokens);
-      if (inner.StartsWith("SET ", StringComparison.Ordinal)) return SetStatement(line, tokens, inner + " ;");
-      return AlterRx.IsMatch(inner) && Listed(tokens);
+      return AlterRx.IsMatch(Shape(tokens)) && Listed(tokens);
     }
     if (!Tokenize(line, out tokens)) return false;
     string shape = Shape(tokens);
-    if (shape.StartsWith("SET ", StringComparison.Ordinal)) return SetStatement(line, tokens, shape);
     if (shape == "UNLOCK TABLES ;") return true;
     if (DropRx.IsMatch(shape) || LockRx.IsMatch(shape)) return Listed(tokens);
     if (CreateRx.IsMatch(shape))
@@ -101,7 +127,6 @@ public sealed class RestoreDumpScope
       if (!Listed(tokens)) return false;
       created.Add(FirstIdentifier(tokens));
       state = 1;
-      depth = 1;
       return true;
     }
     if (InsertHeadRx.IsMatch(shape))
@@ -120,29 +145,174 @@ public sealed class RestoreDumpScope
     if (line.StartsWith(")", StringComparison.Ordinal))
     {
       // Only mysqldump's own closing form; nothing else may follow the column list.
-      if (depth != 1 || !CloseRx.IsMatch(Shape(tokens))) return false;
+      if (!CloseRx.IsMatch(Shape(tokens))) return false;
       state = 0;
       return true;
     }
     if (!line.StartsWith("  ", StringComparison.Ordinal)) return false;
-    foreach (Tok t in tokens)
+    return BodyLine(tokens);
+  }
+
+  private static bool Word(List<Tok> t, int i, int n, string w)
+  {
+    return i < n && t[i].Kind == 'W' && string.Equals(t[i].Text, w, StringComparison.OrdinalIgnoreCase);
+  }
+  private static bool Punct(List<Tok> t, int i, int n, string p) { return i < n && Is(t[i], 'P', p); }
+  private static bool Kind(List<Tok> t, int i, int n, char kind) { return i < n && t[i].Kind == kind; }
+  private static bool Int(List<Tok> t, int i, int n)
+  {
+    return Kind(t, i, n, 'N') && Regex.IsMatch(t[i].Text, @"\A[0-9]{1,5}\z", Opt);
+  }
+  private static bool IsName(List<Tok> t, int i, int n)
+  {
+    return Kind(t, i, n, 'W') && Regex.IsMatch(t[i].Text, @"\A" + Name + @"\z", Opt);
+  }
+
+  // One definition per line, from a fixed grammar. CHECK, GENERATED, expressions, functional indexes
+  // and foreign keys to unlisted tables do not match and are refused.
+  private bool BodyLine(List<Tok> t)
+  {
+    int n = t.Count;
+    if (n > 0 && Punct(t, n - 1, n, ",")) n--;
+    if (n == 0) return false;
+    if (t[0].Kind == 'I') return Column(t, n);
+    int i;
+    if (Word(t, 0, n, "PRIMARY") && Word(t, 1, n, "KEY")) i = 2;
+    else if (Word(t, 0, n, "UNIQUE") && Word(t, 1, n, "KEY") && Kind(t, 2, n, 'I')) i = 3;
+    else if (Word(t, 0, n, "KEY") && Kind(t, 1, n, 'I')) i = 2;
+    else if (Word(t, 0, n, "CONSTRAINT") && Kind(t, 1, n, 'I')) return Foreign(t, n);
+    else return false;
+    if (!ColList(t, ref i, n, true)) return false;
+    if (Word(t, i, n, "USING"))
     {
-      if (t.Kind == 'P')
+      i++;
+      if (!Word(t, i, n, "BTREE") && !Word(t, i, n, "HASH")) return false;
+      i++;
+    }
+    return i == n;
+  }
+
+  private static bool ColList(List<Tok> t, ref int i, int n, bool prefix)
+  {
+    if (!Punct(t, i, n, "(")) return false;
+    i++;
+    for (;;)
+    {
+      if (!Kind(t, i, n, 'I')) return false;
+      i++;
+      if (prefix && Punct(t, i, n, "("))
       {
-        if (t.Text == "(") depth++;
-        else if (t.Text == ")") { depth--; if (depth < 1) return false; }
-        else if (t.Text == ";") return false;
+        if (!Int(t, i + 1, n) || !Punct(t, i + 2, n, ")")) return false;
+        i += 3;
       }
-      else if (t.Kind == 'W' && string.Equals(t.Text, "SELECT", StringComparison.OrdinalIgnoreCase)) return false;
+      if (Punct(t, i, n, ",")) { i++; continue; }
+      if (!Punct(t, i, n, ")")) return false;
+      i++;
+      return true;
+    }
+  }
+
+  private bool Foreign(List<Tok> t, int n)
+  {
+    int i = 2;
+    if (!Word(t, i++, n, "FOREIGN") || !Word(t, i++, n, "KEY")) return false;
+    if (!ColList(t, ref i, n, false)) return false;
+    if (!Word(t, i++, n, "REFERENCES") || !Kind(t, i, n, 'I')) return false;
+    if (!allowed.Contains(t[i].Text)) return false;
+    i++;
+    if (!ColList(t, ref i, n, false)) return false;
+    bool onDelete = false, onUpdate = false;
+    while (i < n)
+    {
+      if (!Word(t, i, n, "ON")) return false;
+      if (Word(t, i + 1, n, "DELETE") && !onDelete) onDelete = true;
+      else if (Word(t, i + 1, n, "UPDATE") && !onUpdate) onUpdate = true;
+      else return false;
+      i += 2;
+      if (Word(t, i, n, "CASCADE") || Word(t, i, n, "RESTRICT")) i++;
+      else if (Word(t, i, n, "NO") && Word(t, i + 1, n, "ACTION")) i += 2;
+      else if (Word(t, i, n, "SET") && (Word(t, i + 1, n, "NULL") || Word(t, i + 1, n, "DEFAULT"))) i += 2;
+      else return false;
     }
     return true;
   }
 
-  private bool SetStatement(string line, List<Tok> tokens, string shape)
+  private static bool Column(List<Tok> t, int n)
   {
-    if (!SetRx.IsMatch(shape) || SetForbiddenRx.IsMatch(line)) return false;
-    foreach (Tok t in tokens) if (t.Kind == 'S' && !SetStringRx.IsMatch(t.Text)) return false;
-    return true;
+    int i = 1;
+    if (!Kind(t, i, n, 'W') || !ColumnTypes.Contains(t[i].Text)) return false;
+    bool list = Word(t, i, n, "enum") || Word(t, i, n, "set");
+    i++;
+    if (Punct(t, i, n, "("))
+    {
+      i++;
+      if (list)
+      {
+        for (;;)
+        {
+          if (!Kind(t, i, n, 'S')) return false;
+          i++;
+          if (Punct(t, i, n, ",")) { i++; continue; }
+          break;
+        }
+      }
+      else
+      {
+        if (!Int(t, i, n)) return false;
+        i++;
+        if (Punct(t, i, n, ",")) { i++; if (!Int(t, i, n)) return false; i++; }
+      }
+      if (!Punct(t, i, n, ")")) return false;
+      i++;
+    }
+    else if (list) return false;
+    if (Word(t, i, n, "UNSIGNED")) i++;
+    if (Word(t, i, n, "ZEROFILL")) i++;
+    if (Word(t, i, n, "CHARACTER") && Word(t, i + 1, n, "SET"))
+    {
+      if (!IsName(t, i + 2, n)) return false;
+      i += 3;
+    }
+    if (Word(t, i, n, "COLLATE"))
+    {
+      if (!IsName(t, i + 1, n)) return false;
+      i += 2;
+    }
+    if (Word(t, i, n, "NOT") && Word(t, i + 1, n, "NULL")) i += 2;
+    else if (Word(t, i, n, "NULL")) i++;
+    if (Word(t, i, n, "DEFAULT"))
+    {
+      i++;
+      if (Word(t, i, n, "NULL")) i++;
+      else if (Kind(t, i, n, 'S')) i++;
+      else if (Punct(t, i, n, "-") && Kind(t, i + 1, n, 'N')) i += 2;
+      else if (Kind(t, i, n, 'N')) i++;
+      else if (Word(t, i, n, "b") && Kind(t, i + 1, n, 'S') && Regex.IsMatch(t[i + 1].Text, @"\A[01]*\z", Opt)) i += 2;
+      else if (Word(t, i, n, "CURRENT_TIMESTAMP")) i = Fsp(t, i + 1, n);
+      else return false;
+      if (i < 0) return false;
+    }
+    if (Word(t, i, n, "ON") && Word(t, i + 1, n, "UPDATE") && Word(t, i + 2, n, "CURRENT_TIMESTAMP"))
+    {
+      i = Fsp(t, i + 3, n);
+      if (i < 0) return false;
+    }
+    if (Word(t, i, n, "AUTO_INCREMENT")) i++;
+    if (Word(t, i, n, "COMMENT"))
+    {
+      if (!Kind(t, i + 1, n, 'S')) return false;
+      i += 2;
+    }
+    return i == n;
+  }
+
+  // Optional "(" [n] ")" after CURRENT_TIMESTAMP; returns the next index or -1.
+  private static int Fsp(List<Tok> t, int i, int n)
+  {
+    if (!Punct(t, i, n, "(")) return i;
+    i++;
+    if (Int(t, i, n)) i++;
+    return Punct(t, i, n, ")") ? i + 1 : -1;
   }
 
   // Row tuples hold literals only: strings, numbers, NULL, 0x hex, optional _binary prefix.
