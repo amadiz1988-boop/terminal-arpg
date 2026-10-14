@@ -1,3 +1,13 @@
+## 2026-10-15 07:02:34 UTC+8 | G8L-234 | g234-run START
+
+model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端模型未另量測。
+工作：逐項核對卡片與最新 main，僅實作無須遊戲內容決策的缺口；每項從最新 main 開獨立分支、小 PR、本機 CI 相對 main 與 fresh-context exact-head 獨立 codex exec 審查。
+基準 main=858f68457a7db23f9ddc34dfdf44d7cedad77ddd；產品變更與推送尚未執行。Web6＋Native5，G8L-105 與 G8L-235 各配對折一，共9組；開 PR 前再查 <10。
+排除：拍賣、服飾機、GM、手機雙指縮放；不部署、不觸及 Production、DB、flag、server conf，不修改指定六個舊 PR。
+儲存：repo、治理、CI、npm cache、TEMP/TMP 均在 E:/codex-task-data/g234-run；C: 僅小型結果文件。
+合併前必須 START 與 MERGE START 各自正常推送 control-log 並立即同步本卡；零新增 CI 失敗、精確 pushed head CLEAN、無其他未結 MERGE START，才按08:49授權留言及 match-head merge。
+下一步：確認既有項目已在 main 的證據，處理最小缺口，再唯讀盤點 Web62/81 與 Native5/8/9/14，結果寫 RESULT.md。
+
 ## 2026-10-15T06:49:59.5281389+08:00 | G8L-90 PR104 | g230-pr2-run START 修正獨立review實質假綠
 
 model=gpt-6.1-sol / effort=ultra。
