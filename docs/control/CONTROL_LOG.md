@@ -1,3 +1,16 @@
+## 2026-10-15T07:06:46.5740208+08:00 | G8L-230 / G8L-90 | g230-pr2-run RESULT BLOCKED，兩PR未合併
+
+model=gpt-6.1-sol / effort=ultra；CLI launch參數已核對，服務端實際模型未另量測。
+- Web PR101 OPEN，head=c4666b2ea31b54ae392635baefe169f3cca6aaf9，fresh exact-head review CLEAN。指定edbfd20a以新worktree精確起始，原g230-alter未改。正常main merge及一行固定發布import修正後，source6檔，npm218/218、lint、tsc、structure、入口、語法、diff、KRM631PASS/1SKIP、場景PASS。完整CI仍Player tooling62PASS/1FAIL，未合併。
+- Web PR104 OPEN，head=14ea19b8b5f2230485dc48de5f948fdac005006c，fresh exact-head review FINDINGS。保留指定365 ancestry與main既有桌面3x3／手機單列、背包與G106修正，PR僅2測試檔255行。Browser fixture相容巢狀module；SELL假綠已最小修正，正常desktop/mobile PASS，拒絕回放exit1、negative guard PASS。
+- 104最終review仍2項待決：snapshot金額／背包未核對DOM；350ms時序未用gate證明真正亂序。Reviewer建議FIX_MINIMAL；本輪將交易DOM／可控競態認證判為額外範圍，依scope guard RETURN_TO_USER，保留FINDINGS不稱CLEAN，停止自動修復review迴圈。BASE的AUCTION_ACTIONS14項另依review NO_FIX，未改。
+- 104完整CI最後於4887f813執行；兩項既存timeout後同head重跑207/207，其他core與KRM／場景／Browser PASS；Player既存FAIL仍使完整CI RED。14ea只驗受影響Browser正反例／syntax／budget／diff並hash綁定bytes，未將前head完整CI冒充新head全綠。
+- 兩次PR建立前均實查Web5＋Native4=9，小於10；每3分鐘等候記錄保留，均在90分鐘內取得配額。兩筆指定提交都屬Web，Native僅查配額。
+- 未執行本次MERGE START、授權合併留言或gh merge；未force/rebase、推main、改保護、部署、重啟、正式DB操作、終止他人程序。實際Native／Player／線上／Production驗收NOT_RUN，UbuntuNode22 NOT_MEASURED；本機WindowsNode24.12.0。
+- 追蹤檔最終diff空；自動審核以blocked by policy拒絕兩個本次Python cache清理，已保留，未改用其他刪除途徑。唯讀SHA及Browser source hash核對一致。
+- RESULT.md、各review與原始log、cap gates、PR body／readback、控制收據均留本run。所有產品commit正常push，活躍分支總數UNKNOWN。待處理：G8L-184工具情境及PR104兩項範圍決策；後續head變更須fresh review，green＋CLEAN後才依既定MERGE START／指定留言／match-head序列。
+- 本筆自身普通push／讀回收據寫final-control-receipt.json及本機RESULT，避免日誌遞迴自引用。
+
 ## 2026-10-15T07:06:00+08:00 | G8L-232 | map-server.exe 單項部署 RESULT 已上線
 
 - 部署 id：G8L-232-map-20261015T070359。換檔成功，正式 exe SHA256=fe96c072…，SVN Revision 7fa090c9。
