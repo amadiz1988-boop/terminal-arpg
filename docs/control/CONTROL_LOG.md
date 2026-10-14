@@ -1,3 +1,9 @@
+## 2026-10-14T15:06:31+08:00 | G8L-210 | 紅媽媽 美術改走 Claude 流程，Codex 產圖線關閉
+
+- 使用者 15:04 決定：紅媽媽美術改由 Claude 流程製作。
+- Codex 端 g210-keyframes-run（CONTROL_LOG bfb3c3ee）剩下的 5 張關鍵影格不會重新啟動，這條 Codex 產圖線就此關閉。
+- 已接受的 idle v2（941×1672，SHA256 ACFBB86B…5AC952）保留作為參考圖。
+- 不影響其他工作；未動 eris-run。
 ## 2026-10-14T15:05:30+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 RESULT
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 39e203b1（15:01:07），Claude 15:01–15:04。範圍 37907b83 → fe139b3e（a5dc79e7、fe139b3e）。
