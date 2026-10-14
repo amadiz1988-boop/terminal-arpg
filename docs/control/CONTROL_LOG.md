@@ -1,3 +1,19 @@
+## 2026-10-14T10:30:30.028510+08:00 | G8L-191 | LOCAL SOURCE CHECKPOINT / LIVE ACCEPTANCE BLOCKED
+
+工作：完成本機切圖根因修正、同類終止狀態稽核與 PROPOSAL。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。Web Stop 對齊 Native pending object，Rainbow 等 CONFIRMED/revision 重讀，新意圖替換終止目標；Native 切圖恢復一般 storage/sell 計算；SUPPLY_REQUIRED 重送與超容量入口修正。免費傳送獨立 default OFF 候選，部署啟用前須使用者批准；剩餘玩法只有文件。
+
+分支與已完成提交：Web fix/G8L-191-stuck-farm-recovery，head=5a40de0597caf502f8820eedb734195827802cce，source=506a93ab7ea1f33fb5ffe3c3e6a38383c48a6f94；Native 同名本機分支 head=cec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6。三個產品提交皆 LOCAL ONLY，push/PR=NOT_RUN，原因 PROMPT 附錄4要求等PR60合併；最新Web開啟PR4條（54/60/62/63）、Native2條（4/5），含未開PR的全專案進行中數未確認，pin不計。PR60仍open/merged=false；本輪沒有修改其他任務分支。
+
+測試：Web完整148/148 PASS（本任務15）、structure/targeted lint/syntax PASS；Native actual-function21/21、contract741、alignment20及policy PASS。修正前初始Web4FAIL/2PASS、Native最終source11FAIL/10PASS，皆offline doubles；完整lint9/tsc4為既有main測試錯誤，Native Stop fixture既有identity assertion FAIL，map-server完整build NOT_RUN。Source SHA對測試receipt核對，產品worktree clean。
+
+驗收與部署：Production寫入、部署、重啟、merge、第二runtime、真實玩家操作均0。真實測試角色兩輪完成0，cycle1/2在setup前BLOCKED：本輪禁止正式寫入，禁止第二runtime，專用PA_AUTOFARM identity/transport未綁定。Browser最後嘗試隱藏IAB不可用、Chrome visibility能力不可用，BROWSER_UI_PASS=NO；首頁/API p50/p95/操作反應/long task/掉幀全NOT_MEASURED。SOURCE_READY=YES，READY/DONE=NO，未製造循環事件。
+
+交付：stuck-root-fix-run/RESULT.md、AUDIT.md、CYCLE_ACCEPTANCE.json、PR_BODY.md、NATIVE_PR_BODY.md、PUSH_AND_PR_STEPS.md與兩份connector PR參數；Git文件 docs/debugging/g8l-191-stuck-farm-recovery.md、g8l-191-postdeploy-acceptance.md、docs/proposals/G8L-191-supply-policy-PROPOSAL.md。F10 AUTH_SESSION_LOST claim結算OPEN交Native owner，其餘finding均有FIX_MINIMAL/NO_FIX/RETURN_TO_USER處置與理由。
+
+下一步：PR60合併後重新盤點、整合最新main並重驗，普通push與核准GitHub connector建draft companion PR（Refs G8L-191），Opus review REQUIRED；部署排在轉蛋LIVE後。免費費用玩法先取得使用者批准；專用工具owner完成合法TEST_PLAYER setup、canonical runtime後補兩輪與Browser驗收。本輪不發布產品。
+
+回報：此END條目自身commit/push/Linear尚未執行；執行後在RESULT與對話回報自身SHA，不遞迴產生日誌。START日誌81c8b32已推送與Linear同文核讀成功。Git外證據不入產品Git。首次END fetch因共享origin/control-log ref同時更新而失敗，未提交或推送；重試改用本輪既有隔離Git metadata取得遠端日誌，不切換共享分支、不重跑產品操作。
+
 ## 2026-10-14 10:31:39 +08:00 G8L-171 Web PR #63 審查 START（Claude Cli 管家）
 
 PR = terminal-arpg #63「在 Web 封存前核對 PowerShell 部署入口參數」；指派 head 771f6505，PR 目前 head 已前進到 c6c41bc48f88c72b8be91d672549e13f8ac366eb（771f650 之後只多一個 commit，只改 krm-web-only-executor.mjs 行數預算），本次審查 c6c41bc4，並另行核對 771f6505..c6c41bc4 的差異；base cd9e3b88。
