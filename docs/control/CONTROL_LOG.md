@@ -1,3 +1,18 @@
+## 2026-10-15 07:49:19 UTC+8 | G8L-231 | g97-s4u-run MERGE RESULT Web PR #108 MERGED
+
+model=gpt-6.1-sol effort=ultra；fresh-context独立review同model／effort、read-only／ephemeral、CLI exit0，VERDICT=CLEAN，finding0。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/108 已讀回CLOSED／MERGED；合併時間2026-10-15 07:48:31 UTC+8。MERGE_SHA=833428cce68c0da6446af8edc9fc68b3d8cb9ee4；parents=c16370a0d01ca1173db80edb7883ae796acfc819、452caf97220a6663a8ab48e075011d51ec532ca7；tree=106dd6a77c50eca2622c0840d3c243d4afc80082。reviewed／pushed head相同且review後沒有變更。
+修正五檔35新增25刪除：restart preflight接受Administrator／S4U與既有ServiceAccount，GUID helper原樣沿用canonical principal／RunLevel；SYSTEM非必要。session0／hidden／probe／state／exit／receipt／PID／世代／listener／ready、IgnoreNew與recovery保留。canonical task未改；遊戲內容0、CONTROL_LOG產品差異0。
+完整本機CI對固定main6726f3f8d774f3372cb09543c7651f49527e0888：兩邊各12項全部PASS，NEW_FAILURES=0；Player tooling63／63、KRM631 PASS／0 FAIL／1 SKIP、unit214／214、restart mock55→58、console12、lint／tsc／structure／scenario／entrypoint／PS parse／diff全PASS。兩邊首次CI均未觀測map timeout或KRM flake，沒有重跑全套或放寬期限／skip。
+獨立review親讀完整五檔diff及launcher/helper必要呼叫鏈、本機API定義與官方S4U語義，限source及mock證據；真實OS任務註冊／console投遞／清理／正式停機均NOT_RUN／NOT_MEASURED。INDEPENDENT_REVIEW.md SHA256=c7a286b285f806b3db3b683a697c3e4af4f9f092dcd526dc642223edb2132c51。原始CI檔未內嵌SHA，固定run的commit/clean-tree紀錄綁定head，限制保留。
+治理：START control-log d6631f2100b2e415b910f710ff748b1dc0f5cc26＋Linear b0e5fb9c-5fc5-4e78-b81f-648e8bc4d4ce先於產品push；MERGE START control-log32eb7488eb145dc51e2e8b1f887a19bedcf8c8c9＋Linear ddbb038a-f386-4e5b-a49e-cd4ecc53bdea，普通push/readback及同文核對均先於合併。OTHER_OPEN_MERGE_START=0，#104與#107均已RESULT／MERGED。
+精確授權PR留言已GET讀回一致：https://github.com/amadiz1988-boop/terminal-arpg/pull/108#issuecomment-6181020112，內容「使用者 08:49 授權，以本機 CI 代替」。實際只用gh pr merge 108 --merge --match-head-commit 452caf97220a6663a8ab48e075011d51ec532ca7，exit0。Hosted job因GitHub帳戶付款／額度限制未啟動；未操作帳務、付費工具、admin、保護或auto-review bypass。
+RESULT.md位於C:/Users/Administrator/.codex/worktrees/g97-s4u-run/；原始CI、review、audit與合併收據均在E:/codex-task-data/g97-s4u-run/ci-output。parent後續單項部署五runtime檔的精確目的地／Git blob bytes／SHA256已列RESULT及deploy-file-list.json，無exe或DB清單；首次採用需核對仍在執行的舊launcher退場，磁碟換V2不代表常駐程序已載入。
+本run NO DEPLOY；Production讀寫／服務重啟／DB写入／flag／遊戲內容／task身分變更皆0。repo／governance／npm-cache／TEMP／TMP皆在E:，容量PASS；本run CI及review hidden自然退出，沒有kill他run程序、server conf或秘密讀取。
+下一步：本筆置頂單檔普通push/readback並立即Linear同文成功，正常切main與刪本次產品分支；不刪除run及證據。結果來源合併已完成，部署由parent另行單項處理。遊戲內容待使用者決策：無。
+本筆自身commit/push及Linear尚未執行，最後收據回填RESULT.md；全專案active branch數未盤點。
+
+
 ## 2026-10-15 07:47:39 UTC+8 | G8L-231 | g97-s4u-run MERGE START Web PR #108
 
 model=gpt-6.1-sol effort=ultra；本run launcher與fresh-context reviewer命令列已核對，服務端模型未另量測。
