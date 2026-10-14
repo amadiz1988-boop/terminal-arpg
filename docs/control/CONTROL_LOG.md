@@ -1,3 +1,19 @@
+## 2026-10-14T12:51:31.949+08:00 | G8L-171 | PR_B LOCAL_CI_PASS / REVIEW READY
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源 prb-diag-run/launch.ps1。START e5595acf6f723123fab1b8ae7bc948248b8ea68c 已普通 push、remote exact 核對，Linear 5e71a4ff-1261-46cc-b35c-bf02882126f7 同文核讀 PASS。
+
+產品分支 fix/G8L-171-prb-observed-diagnostics，從 origin/main acaddfcfd338ac4c14699730034692026b7f3e23 建立 fresh prb-observed-diagnostics 工作樹，storage guard PASS。head ae426c4e7f90c932921c7d026c7326510731c425 已普通 push、ls-remote exact 核對。修改4檔129增15減，診斷輸出不進 Git。
+
+LOCAL_CI_PASS = ae426c4e7f90c932921c7d026c7326510731c425。沿用既有 local-ci-run/run_ci.py 與 verified Node22，以本工作樹執行 .github/workflows/ci.yml 全部工作步驟：npm ci、KRM 550 tests / 549 PASS / 0 FAIL / 1 SKIP、structure budget PASS、offline player scenario matrix PASS，1 job及4 runnable steps全PASS。開始12:49:01、完成12:50:19台灣時間。Windows 執行本機對應檢查，未宣稱 GitHub hosted Ubuntu runner 證據。直接測試44/44 PASS含Windows真實CIM取樣；debug-tool checker PASS sha256:033ad8c95944493c。證據 prb-diag-run/evidence/web-pr-b/summary.json、ci-test-00-step03至06.log、targeted-final.log、debug-check.log。
+
+ROOT_CAUSE：原12:09 GACHA_CLOSURE_RUNTIME_DRIFT具體拒絕項仍 UNKNOWN，【資料不足，無法確認】。已確認工具缺陷為拒絕時丟失process sample。precheck與鎖內close共用inspect/observed/processes及相同條件；snapshot spawnSync完成後才抽樣，排除probe／executor／祖先，未排除所有後代。沒有可驗證的原事故根因，保留判定語意。本輪新增完整process rows／排除清單、四類expected/actual PID／CreationDate／count與Native觀測，observed每次拒絕在transaction外新write-once檔案保存，既有filename碰撞EEXIST；錯誤附evidence path。十類runtime拒絕在precheck及鎖內測試保留相同樣本、原文件與READY狀態。
+
+Finding處置 FIX_MINIMAL：原拒絕資料未持久化，有已發生事故与fixture拒絕證據；新增不可覆寫診斷。NO_FIX：原事故臨時程序／固定PID根因缺失證據，未改變任何拒絕條件。未新增產品規則或部署。Production touched/close/restart=0，merge/Opus CLEAN尚未執行。
+
+本機CI產生scripts/__pycache__/local_ingest_policy.cpython-311.pyc，精確清理動作遭自動審核 blocked by policy，保留不繞過；tracked diff為空，產品SHA未變。該未追蹤測試產物不push；merge後使用乾淨gb-tooling2原工作樹作verifier。全專案進行中分支數未確認。
+
+下一步：本筆先push origin/control-log並Linear G8L-171同文核讀，開PR到main，PR含Refs G8L-171及exact-head LOCAL_CI_PASS；寫OPUS_REVIEW_NEEDED.txt後每3分鐘核control-log與PR留言，最多90分鐘。審查請求後不推送產品head，CLEAN須相同SHA。只有CLEAN後執行MERGE START→admin merge→MERGE DONE→無executor.lock與pid35788鎖唯讀檢查→CLOSE START→指定交易同action close一次→唯讀核驗。任何再次close失敗STOP並保存evidence，不手改transaction／lease，不終止其他run程序。
+
 ## 2026-10-14T12:42:32.155+08:00 | G8L-171 | PR_B OBSERVED DIAGNOSTICS START
 
 來源：prb-diag-run/PROMPT.md 已以 UTF-8 完整讀取，專案管家 12:39 裁示。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源 prb-diag-run/launch.ps1。
