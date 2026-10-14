@@ -26,11 +26,18 @@ function scale(weights, budget) {
   return Object.fromEntries(rows.map((row) => [row.id, row.bp]));
 }
 
-// Budget left for potions after the cap and the current bag weight.
-export function budgetBp(capPercent, bagBp = 0) {
-  const cap = Math.min(CAP_LIMITS[1], Math.max(CAP_LIMITS[0], Math.round(Number(capPercent)))) * BP_PER_PERCENT;
-  return Math.max(0, cap - Math.max(0, Math.ceil(Number(bagBp) || 0)));
+// User ruling 22:13: carried + potions must stay strictly below the
+// return-to-town threshold, so the highest allowed total is threshold - 1%.
+export const maxTotalBp = (capPercent) =>
+  Math.min(CAP_LIMITS[1], Math.max(CAP_LIMITS[0], Math.round(Number(capPercent)))) * BP_PER_PERCENT - BP_PER_PERCENT;
+
+// Budget left for potions after the strict cap and the carried non-deposited weight.
+export function budgetBp(capPercent, carriedBp = 0) {
+  return Math.max(0, maxTotalBp(capPercent) - Math.max(0, Math.ceil(Number(carriedBp) || 0)));
 }
+
+// Estimated weight after buying: carried items plus every slider.
+export const estimateBp = (weights, carriedBp = 0) => Math.max(0, Math.ceil(Number(carriedBp) || 0)) + sumBp(weights);
 
 // Player sets one potion: keep the edited value (clamped to the budget) and
 // shrink the others in proportion to their current share of what is left.
@@ -63,9 +70,27 @@ export function potionWeightsBlock(weights) {
   return { version: 1, rules };
 }
 
-// Bag weight as bp of max weight; null when the adapter has no character weight.
-export function bagBpFrom(bag) {
-  const current = Number(bag?.currentWeight); const max = Number(bag?.maxWeight);
+// Carried non-deposited weight (601, 602, ammo, equipment) as bp of max weight; null when unknown.
+export function carriedBpFrom(carried) {
+  const current = Number(carried?.carriedWeight); const max = Number(carried?.maxWeight);
   if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0 || current < 0) return null;
   return Math.ceil(current * 10000 / max);
+}
+
+// Each potion is bought at exactly its slider share, never topped up to fill the cap:
+// count = floor(share of max weight / unit weight). zenyShort when the plan costs more
+// than the zeny on hand. null when max weight, unit weight or price is unknown.
+export function purchasePlan(weights, { maxWeight, shop, zeny } = {}) {
+  const max = Number(maxWeight);
+  if (!Number.isFinite(max) || max <= 0 || !shop) return null;
+  const counts = {}; let cost = 0;
+  for (const [id, bp] of Object.entries(weights)) {
+    if (bp <= 0) { counts[id] = 0; continue; }
+    const unit = Number(shop[id]?.weight); const price = Number(shop[id]?.price);
+    if (!(unit > 0) || !(price >= 0)) return null;
+    counts[id] = Math.floor(bp * max / (10000 * unit));
+    cost += counts[id] * price;
+  }
+  const cash = zeny === null || zeny === undefined ? NaN : Number(zeny);
+  return { counts, cost, zeny: Number.isFinite(cash) ? cash : null, zenyShort: Number.isFinite(cash) && cost > cash };
 }

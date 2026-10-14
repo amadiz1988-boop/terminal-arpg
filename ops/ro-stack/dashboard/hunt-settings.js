@@ -3,7 +3,7 @@
 import { clone } from './config-schema.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
-import { allocate, bagBpFrom, budgetBp, fitToBudget, potionWeightsBlock, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
+import { allocate, budgetBp, carriedBpFrom, fitToBudget, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 
@@ -62,7 +62,7 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
     }
     return { id, handle: '', name: '技能 #' + id, maxLevel: 10 };
   };
-  // G8L-222 supply weights: % of max weight per potion; sliders + bag share stay within the cap.
+  // G8L-222 supply weights: % of max weight per potion; sliders + carried weight stay strictly below the return threshold.
   const KNOWN_POTIONS = [...HEAL_POTIONS, ...BUFF_POTIONS];
   const withWeights = (next, weights) => {
     const ids = new Set([...KNOWN_POTIONS.map((p) => p.id), ...Object.keys(weights ?? {}).map(Number)]);
@@ -74,8 +74,9 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
     .map((id) => ({ id, icon: itemIconPath(id), tone: POTION_TONES[id] ?? 5,
       name: api.itemName(id) ?? KNOWN_POTIONS.find((p) => p.id === id)?.name ?? inventoryName(id) }));
   const weightState = () => {
-    const bagBp = bagBpFrom(api.bag());
-    return { weights: view.supplyWeights, cap: view.supply.weight, bagBp, budget: budgetBp(view.supply.weight, bagBp ?? 0) };
+    const carriedBp = carriedBpFrom(api.carried());
+    const plan = purchasePlan(view.supplyWeights, { maxWeight: api.maxWeight(), shop: api.shop(), zeny: api.zeny() });
+    return { weights: view.supplyWeights, cap: view.supply.weight, carriedBp, budget: budgetBp(view.supply.weight, carriedBp ?? 0), plan };
   };
 
   // Controls --------------------------------------------------------------
@@ -186,7 +187,7 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
       row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
       group('補給清單 · 佔最大負重 %'),
       buyRows,
-      '<p class="hs-note">每種藥水最多帶到最大負重的幾 %。拉高一項時其他項按比例縮減，總和加背包重量不超過負重上限。價格與 Zeny 以商店結算為準。</p>',
+      '<p class="hs-note">每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
@@ -272,10 +273,10 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
       config = payload.config; execution = payload.execution;
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
-      // Bag heavier than at the last save: shrink proportionally so sliders + bag stay within the cap.
+      // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
       const fitted = fitToBudget(view.supplyWeights, weightState().budget);
       if (JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
-        view.supplyWeights = fitted; status = '背包目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
+        view.supplyWeights = fitted; status = '身上物品目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
       }
     } catch (error) {
       status = '設定讀取失敗：' + error.message; tone = 'is-error';

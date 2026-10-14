@@ -1,5 +1,6 @@
 ﻿// G8L-222 isolated preview of the real Hunt Settings component with the mock
-// supply adapter. ?mockSupply=1 is required; &demo=shrink drags 橙色藥水 to 50%.
+// supply adapter. ?mockSupply=1 is required; &demo=shrink drags 橙色藥水 to 50%;
+// &zeny=<n> sets the mock zeny on hand (default 500000).
 import { createMockAdapter } from '/supply-weight-api.mjs';
 import '/hunt-settings.js';
 
@@ -8,7 +9,8 @@ const root = document.getElementById('configEditor');
 if (params.get('mockSupply') !== '1') {
   root.innerHTML = '<p class="note">此預覽只使用模擬資料，請加上 ?mockSupply=1。</p>';
 } else {
-  const adapter = createMockAdapter({ fail: params.get('fail') || null });
+  const zeny = params.has('zeny') ? Number(params.get('zeny')) : undefined;
+  const adapter = createMockAdapter({ fail: params.get('fail') || null, zeny });
   await window.GhostIslandHuntSettings.mount(root, { getContext: () => ({ classId: 0, skills: [], inventory: [] }), adapter });
   root.querySelector('[data-tab="supply"]').click();
   if (params.get('demo') === 'shrink') {
