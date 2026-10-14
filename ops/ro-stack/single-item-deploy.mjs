@@ -79,6 +79,21 @@ export function sourceAt(repo, ref = 'HEAD') {
   };
 }
 
+// Deploy IDs are one path segment, so an ID or LAST never reaches outside STATE_DIR.
+const SAFE_ID = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+const stateRoot = (target) => path.join(target, ...STATE_DIR.split('/'));
+const readOrNull = (file) => { try { return fs.readFileSync(file); } catch { return null; } };
+// Real-path confinement: the nearest existing part of target/p, with junctions and symlinks
+// resolved, must stay inside the real target directory.
+export function insideTarget(target, p) {
+  let root, real, cur = path.join(target, ...p.split('/'));
+  try { root = fs.realpathSync(target); } catch { return false; }
+  while (!fs.lstatSync(cur, { throwIfNoEntry: false })) cur = path.dirname(cur);
+  try { real = fs.realpathSync(cur); } catch { return false; }
+  const rel = path.relative(root, real);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 export function targetView(root) {
   const abs = (p) => path.join(root, ...p.split('/'));
   const buf = (p) => { try { return fs.readFileSync(abs(p)); } catch { return null; } };
@@ -118,7 +133,8 @@ export function references(file, text) {
     for (const m of text.matchAll(HTML_REF)) {
       const ref = m[1];
       if (/^[a-z]+:|^\/\//i.test(ref) || ref.startsWith('data:')) continue;
-      const p = ref.startsWith('/ro/') ? 'public/' + ref.slice(4) : ref.startsWith('/') ? 'ops/ro-stack/dashboard' + ref : P.join(dir, ref);
+      // Same mapping as the Dashboard static handler: /ro/* -> publicRoot + pathname.slice(1).
+      const p = ref.startsWith('/ro/') ? 'public' + ref : ref.startsWith('/')? 'ops/ro-stack/dashboard' + ref : P.join(dir, ref);
       out.push({ path: P.normalize(p), names: null });
     }
   }
@@ -196,8 +212,9 @@ export function dependencyCheck(src, tgt, items, backendSrc, backendTgt) {
     for (const c of configRefs(it.path, next)) if (!afterHas(c) && src.has(c)) block('CO_DEPLOY_REQUIRED', it.path, { needs: c, reason: 'CONFIG_MISSING_IN_TARGET' });
     // Inbound: live files that import this one must still find what they import.
     if (CODE.test(it.path) || HTML.test(it.path)) {
-      const nextExports = exportNames(next), users = [];
-      for (const c of src.grep(P.basename(it.path))) {
+      const nextExports = exportNames(next), users = [], base = P.basename(it.path);
+      // Candidates: source referencers plus live target-closure files that may still import it.
+      for (const c of new Set([...src.grep(base), ...[...backendTgt].filter((x) => tgt.text(x)?.includes(base))])) {
         if (c === it.path || set.has(c) || matches(NOT_SHIPPED, c) || !tgt.has(c)) continue;
         const refs = references(c, tgt.text(c)).filter((r) => r.path === it.path);
         if (!refs.length) continue;
@@ -253,7 +270,9 @@ export function planDeploy({ repo, target, files, range, ref, tables = [], hooks
   const t0 = performance.now();
   const src = sourceAt(repo, ref ?? (range ? range.split(/\.\.\.?/)[1] : 'HEAD')), tgt = targetView(target);
   const backendSrc = closure(src), backendTgt = closure(tgt);
-  const items = itemFiles(repo, { files, range }).map((i) => ({ ...i, ...classify(i.path, backendSrc) }));
+  // A module the running target still imports needs the restart even if the source dropped that import.
+  const backend = new Set([...backendSrc, ...backendTgt]);
+  const items = itemFiles(repo, { files, range }).map((i) => ({ ...i, ...classify(i.path, backend) }));
   const blocks = [];
   if (/production/i.test(path.resolve(target)) && !production) blocks.push({ code: 'PRODUCTION_FLAG_REQUIRED', file: null });
   for (const t of tables) if (!/^[A-Za-z_]\w*$/.test(t)) blocks.push({ code: 'TABLE_NAME_INVALID', file: null, table: t });
@@ -261,7 +280,9 @@ export function planDeploy({ repo, target, files, range, ref, tables = [], hooks
     if (i.tier === 'blocked') blocks.push({ code: i.reason, file: i.path });
     if (i.tier === 'full_flow') blocks.push({ code: 'USE_FULL_FLOW', file: i.path, reason: i.reason });
     if (i.op === 'write' && i.tier !== 'skip' && !src.has(i.path)) blocks.push({ code: 'NOT_IN_SOURCE_COMMIT', file: i.path });
+    if (!['skip', 'blocked', 'full_flow'].includes(i.tier) && !insideTarget(target, i.path)) blocks.push({ code: 'PATH_OUTSIDE_TARGET', file: i.path });
   }
+  if (!insideTarget(target, STATE_DIR)) blocks.push({ code: 'PATH_OUTSIDE_TARGET', file: STATE_DIR });
   const shipped = items.filter((i) => !['skip', 'blocked', 'full_flow'].includes(i.tier));
   if (!shipped.length && !blocks.length) blocks.push({ code: 'NOTHING_TO_DEPLOY', file: null });
   const tiers = [...new Set(shipped.map((i) => i.tier))];
@@ -316,11 +337,16 @@ export async function deploy(options) {
   if (plan.status !== 'PASS') return { status: 'BLOCKED', plan };
   const tgt = targetView(target);
   const stem = twTime(now()).replace(/[-:]/g, '').slice(0, 15) + '-' + sha256(plan.shipped.join('\n') + src.sha).slice(0, 8);
+  const state = stateRoot(target);
+  fs.mkdirSync(state, { recursive: true });
   let id = stem;
-  // A repeat of the same item in the same second must not overwrite the earlier previous-version copy.
-  for (let n = 2; fs.existsSync(path.join(target, ...STATE_DIR.split('/'), id)); n++) id = `${stem}-${n}`;
-  const dir = path.join(target, ...STATE_DIR.split('/'), id);
-  fs.mkdirSync(path.join(dir, 'prev'), { recursive: true });
+  // A repeat or concurrent deploy of the same item in the same second must not overwrite the earlier
+  // previous-version copy: a non-recursive mkdir claims the ID atomically, EEXIST takes the next one.
+  for (let n = 2; ; n++) {
+    try { fs.mkdirSync(path.join(state, id)); break; } catch (e) { if (e.code !== 'EEXIST') throw e; id = `${stem}-${n}`; }
+  }
+  const dir = path.join(state, id);
+  fs.mkdirSync(path.join(dir, 'prev'));
   const receipt = { schema: RECEIPT_SCHEMA, id, status: 'PREPARED', started_at: twTime(now()), source_commit: src.sha, tiers: plan.tiers,
     actions: plan.actions, action_results: [], verify: plan.verify, backup: null, files: [] };
   // Player-data protection: the backup exists and is non-empty before anything is written.
@@ -334,10 +360,10 @@ export async function deploy(options) {
   for (const i of plan.files.filter((f) => plan.shipped.includes(f.path))) {
     const old = tgt.buf(i.path);
     if (old) writeAtomic(path.join(dir, 'prev', ...i.path.split('/')), old);
-    receipt.files.push({ path: i.path, op: i.op, tier: i.tier, prev_sha256: old ? sha256(old) : null, next_sha256: i.op === 'delete' ? null : sha256(src.buf(i.path)) });
+    receipt.files.push({ path: i.path, op: i.op, tier: i.tier, prev_sha256: old ? sha256(old) : null, prev_bytes: old ? old.length : null, next_sha256: i.op === 'delete' ? null : sha256(src.buf(i.path)) });
   }
   saveReceipt(dir, receipt);
-  writeAtomic(path.join(target, ...STATE_DIR.split('/'), 'LAST'), id + '\n');
+  writeAtomic(path.join(state, 'LAST'), id + '\n');
   try {
     for (const f of receipt.files) {
       if (f.op === 'delete') fs.rmSync(tgt.abs(f.path), { force: true });
@@ -361,26 +387,43 @@ export async function deploy(options) {
 
 // One-click rollback: restore the previous version of every file of one deploy (default: last),
 // re-run that deploy's reload/restart, and restore the player-data backup when one was taken.
+// Only a fully completed rollback (ROLLED_BACK) is final; ROLLBACK_PENDING (a reload/restart or
+// verification failed) and ROLLED_BACK_DATA_PENDING (no restoreData hook) are retried in full,
+// except that a data backup already restored is not restored again.
 export async function rollback({ target, id, hooks = {}, now = Date.now }) {
-  const state = path.join(target, ...STATE_DIR.split('/'));
+  const state = stateRoot(target);
   id ??= fs.readFileSync(path.join(state, 'LAST'), 'utf8').trim();
+  if (!SAFE_ID.test(id)) throw fail('ROLLBACK_ID_INVALID', { id });
+  if (!insideTarget(target, STATE_DIR)) throw fail('PATH_OUTSIDE_TARGET', { path: STATE_DIR });
   const dir = path.join(state, id), receipt = JSON.parse(fs.readFileSync(path.join(dir, 'receipt.json'), 'utf8'));
-  if (receipt.status.startsWith('ROLLED_BACK')) return { status: 'ALREADY_ROLLED_BACK', id };
+  if (receipt.status === 'ROLLED_BACK') return { status: 'ALREADY_ROLLED_BACK', id };
   if (receipt.status === 'FAILED_BEFORE_WRITE') return { status: 'NOTHING_WRITTEN', id };
-  const tgt = targetView(target), restored = [];
+  const tgt = targetView(target), restored = [], prev = new Map();
+  const dataDone = receipt.rollback?.data === 'RESTORED', restoreData = receipt.backup && !dataDone && typeof hooks.restoreData === 'function';
+  // Every stored previous version and the backup to restore must match the receipt before any write.
   for (const f of receipt.files) {
-    if (f.prev_sha256) {
-      const old = fs.readFileSync(path.join(dir, 'prev', ...f.path.split('/')));
-      if (sha256(old) !== f.prev_sha256) throw fail('ROLLBACK_COPY_CORRUPT', { path: f.path });
-      writeAtomic(tgt.abs(f.path), old);
-    } else fs.rmSync(tgt.abs(f.path), { force: true });
+    if (f.path.includes('..') || P.isAbsolute(f.path) || !insideTarget(target, f.path)) throw fail('PATH_OUTSIDE_TARGET', { path: f.path });
+    if (!f.prev_sha256) continue;
+    const old = readOrNull(path.join(dir, 'prev', ...f.path.split('/')));
+    if (!old) throw fail('ROLLBACK_COPY_MISSING', { path: f.path });
+    if ((f.prev_bytes != null && old.length !== f.prev_bytes) || sha256(old) !== f.prev_sha256) throw fail('ROLLBACK_COPY_CORRUPT', { path: f.path });
+    prev.set(f.path, old);
+  }
+  if (restoreData) {
+    const b = readOrNull(receipt.backup.path);
+    if (!b || b.length !== receipt.backup.bytes || sha256(b) !== receipt.backup.sha256) throw fail('BACKUP_CORRUPT', { path: receipt.backup.path });
+  }
+  for (const f of receipt.files) {
+    if (f.prev_sha256) writeAtomic(tgt.abs(f.path), prev.get(f.path));
+    else fs.rmSync(tgt.abs(f.path), { force: true });
     const nowBuf = tgt.buf(f.path);
     if ((nowBuf ? sha256(nowBuf) : null) !== f.prev_sha256) throw fail('ROLLBACK_HASH_MISMATCH', { path: f.path });
     restored.push(f.path);
   }
   let data = 'NONE';
   if (receipt.backup) {
-    if (typeof hooks.restoreData === 'function') { await hooks.restoreData({ backup: receipt.backup }); data = 'RESTORED'; } else data = 'BACKUP_KEPT_RESTORE_PENDING';
+    if (dataDone) data = 'RESTORED';
+    else if (restoreData) { await hooks.restoreData({ backup: receipt.backup }); data = 'RESTORED'; } else data = 'BACKUP_KEPT_RESTORE_PENDING';
   }
   const steps = [];
   for (const a of receipt.actions) {
@@ -392,8 +435,9 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
     } catch (e) { steps.push({ ...a, files: undefined, status: 'FAILED', error: e.message }); }
   }
   const v = await verify(hooks, { blocks: receipt.files.map((f) => f.path), smoke: [...SMOKE], widen: false, files: restored, target, rollback: true });
-  receipt.rollback = { at: twTime(now()), restored, data, steps, verification: v };
-  receipt.status = data === 'BACKUP_KEPT_RESTORE_PENDING' ? 'ROLLED_BACK_DATA_PENDING' : 'ROLLED_BACK';
+  receipt.rollback = { at: twTime(now()), restored, data, steps, verification: v, attempts: (receipt.rollback?.attempts ?? 0) + 1 };
+  receipt.status = steps.some((s) => s.status === 'FAILED') || !v.ok ? 'ROLLBACK_PENDING'
+    : data === 'BACKUP_KEPT_RESTORE_PENDING' ? 'ROLLED_BACK_DATA_PENDING' : 'ROLLED_BACK';
   saveReceipt(dir, receipt);
   return { status: receipt.status, id, restored, data, verification: v };
 }

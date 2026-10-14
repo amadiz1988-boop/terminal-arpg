@@ -525,3 +525,132 @@ if (tool === 'dump') process.stdout.write('-- dump of ' + args.slice(-2).join(',
   const badName = planDeploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], tables: ['inventory; DROP'], hooks });
   assert.ok(codes(badName).includes('TABLE_NAME_INVALID'));
 });
+
+test('two workers with the same deploy ID each claim their own state dir and keep their own previous version', async (t) => {
+  const f = fixture(t, { 'ops/ro-stack/lib.mjs': 'export const a = 4;\n' });
+  const r = recorder(), now = () => 0, opts = { repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now };
+  const first = await deploy(opts);
+  assert.equal(first.status, 'DEPLOYED');
+  // Worker 2 checked for the ID before worker 1 created it: an existence check alone sees it as free.
+  const claimed = path.resolve(f.target, ...STATE_DIR.split('/'), first.id), exists = fs.existsSync;
+  fs.existsSync = (p) => (path.resolve(String(p)) === claimed ? false : exists(p));
+  let second;
+  try { second = await deploy(opts); } finally { fs.existsSync = exists; }
+  assert.equal(second.status, 'DEPLOYED');
+  assert.notEqual(second.id, first.id, 'the ID is claimed atomically');
+  assert.equal(read(f.target, `${STATE_DIR}/${first.id}/prev/ops/ro-stack/lib.mjs`), BASE['ops/ro-stack/lib.mjs'], 'worker 1 previous version is not overwritten');
+  await rollback({ target: f.target, id: first.id, hooks: r.hooks });
+  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
+});
+
+test('rollback refuses before any write when a stored previous version or the data backup does not match the receipt', async (t) => {
+  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n', 'ops/ro-stack/dashboard/index.html': '<link href="/shop.css">\n' });
+  const r = recorder();
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css', 'ops/ro-stack/dashboard/index.html'], hooks: r.hooks });
+  assert.equal(out.status, 'DEPLOYED');
+  const prev = path.join(f.target, ...STATE_DIR.split('/'), out.id, 'prev', 'ops', 'ro-stack', 'dashboard', 'index.html');
+  fs.rmSync(prev);
+  await assert.rejects(rollback({ target: f.target, id: out.id, hooks: r.hooks }), /ROLLBACK_COPY_MISSING/);
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n', 'no file restored before the check');
+  fs.writeFileSync(prev, BASE['ops/ro-stack/dashboard/index.html'] + ' ');
+  await assert.rejects(rollback({ target: f.target, id: out.id, hooks: r.hooks }), /ROLLBACK_COPY_CORRUPT/);
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
+
+  const f2 = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const r2 = recorder();
+  const data = await deploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], hooks: r2.hooks });
+  assert.equal(data.status, 'DEPLOYED');
+  fs.writeFileSync(data.receipt.backup.path, 'DUMP');
+  await assert.rejects(rollback({ target: f2.target, id: data.id, hooks: r2.hooks }), /BACKUP_CORRUPT/);
+  assert.equal(r2.names().includes('restoreData'), false, 'a backup that differs from the receipt is never restored');
+  assert.equal(fs.existsSync(path.join(f2.target, 'sql-files/upgrades/b.sql')), true, 'nothing written');
+  fs.rmSync(data.receipt.backup.path);
+  await assert.rejects(rollback({ target: f2.target, id: data.id, hooks: r2.hooks }), /BACKUP_CORRUPT/);
+});
+
+test('deploy and rollback stay inside the target: junction escapes block, multi-segment or ../ IDs are refused', async (t) => {
+  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-outside-'));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  const dash = path.join(f.target, 'ops', 'ro-stack', 'dashboard');
+  fs.cpSync(dash, outside, { recursive: true });
+  fs.rmSync(dash, { recursive: true });
+  fs.symlinkSync(outside, dash, 'junction');
+  const r = recorder();
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: r.hooks });
+  assert.equal(out.status, 'BLOCKED');
+  assert.deepEqual(out.plan.blocks.filter((b) => b.code === 'PATH_OUTSIDE_TARGET'), [{ code: 'PATH_OUTSIDE_TARGET', file: 'ops/ro-stack/dashboard/shop.css' }]);
+  assert.equal(fs.readFileSync(path.join(outside, 'shop.css'), 'utf8'), BASE['ops/ro-stack/dashboard/shop.css'], 'nothing written outside the target');
+
+  const f2 = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
+  const ok = await deploy({ repo: f2.repo, target: f2.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: r.hooks });
+  assert.equal(ok.status, 'DEPLOYED');
+  // A receipt planted outside STATE_DIR must not be reachable through the ID.
+  const evil = path.join(f2.target, '.local', 'evil');
+  fs.mkdirSync(evil, { recursive: true });
+  fs.cpSync(path.join(f2.target, ...STATE_DIR.split('/'), ok.id), evil, { recursive: true });
+  for (const id of ['../evil', `${ok.id}/../../evil`, '..', 'a\\b'])
+    await assert.rejects(rollback({ target: f2.target, id, hooks: r.hooks }), /ROLLBACK_ID_INVALID/, id);
+  fs.writeFileSync(path.join(f2.target, ...STATE_DIR.split('/'), 'LAST'), '../evil\n');
+  await assert.rejects(rollback({ target: f2.target, hooks: r.hooks }), /ROLLBACK_ID_INVALID/);
+  assert.equal(read(f2.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
+});
+
+test('a rollback whose reload/restart fails or whose verification fails stays pending and can be retried', async (t) => {
+  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
+  const r = recorder();
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: r.hooks });
+  assert.equal(out.status, 'DEPLOYED');
+  const receipt = () => JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
+  const a = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, reload: async () => { throw Error('MAP_NOT_READY'); } } });
+  assert.equal(a.status, 'ROLLBACK_PENDING');
+  assert.equal(receipt().status, 'ROLLBACK_PENDING');
+  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf'], 'files are restored');
+  const b = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, verify: async () => ({ ok: false }) } });
+  assert.equal(b.status, 'ROLLBACK_PENDING', 'verify.ok=false is not a completed rollback');
+  const c = await rollback({ target: f.target, id: out.id, hooks: r.hooks });
+  assert.equal(c.status, 'ROLLED_BACK');
+  assert.equal(receipt().status, 'ROLLED_BACK');
+  assert.equal((await rollback({ target: f.target, id: out.id, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
+});
+
+test('a ROLLED_BACK_DATA_PENDING rollback is retried and restores the player-data backup', async (t) => {
+  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const r = recorder();
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks: r.hooks });
+  assert.equal(out.status, 'DEPLOYED');
+  const { restoreData, ...noRestore } = r.hooks;
+  assert.equal((await rollback({ target: f.target, id: out.id, hooks: noRestore })).status, 'ROLLED_BACK_DATA_PENDING');
+  assert.equal(r.names().includes('restoreData'), false);
+  const retry = await rollback({ target: f.target, id: out.id, hooks: r.hooks });
+  assert.equal(retry.status, 'ROLLED_BACK');
+  assert.equal(retry.data, 'RESTORED');
+  assert.equal(r.names().filter((n) => n === 'restoreData').length, 1);
+  assert.equal((await rollback({ target: f.target, id: out.id, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
+});
+
+test('a module the live target still imports is backend (restart), even when the source commit dropped that import', (t) => {
+  const f = fixture(t, { 'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("import {a} from './lib.mjs';\n", ''),
+    'ops/ro-stack/lib.mjs': 'export const a = 5;\n' });
+  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: recorder().hooks });
+  assert.equal(p.status, 'PASS', JSON.stringify(p.blocks));
+  assert.deepEqual(p.tiers, ['backend']);
+  assert.deepEqual(p.actions, [{ kind: 'restart', service: 'dashboard' }]);
+});
+
+test('removing an export the live target still imports blocks, even when the source commit dropped that importer', (t) => {
+  const f = fixture(t, { 'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("import {a} from './lib.mjs';\n", ''),
+    'ops/ro-stack/lib.mjs': 'export const renamed = 1;\n' });
+  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: recorder().hooks });
+  assert.deepEqual(p.blocks, [{ code: 'IMPORTER_BREAKS', file: 'ops/ro-stack/lib.mjs', importer: 'ops/ro-stack/dashboard.mjs', names: ['a'] }]);
+});
+
+test('/ro/ asset references resolve like the Dashboard static handler (publicRoot + pathname.slice(1))', (t) => {
+  const f = fixture(t, { 'public/ro/img/a.png': 'png', 'ops/ro-stack/dashboard/index.html': BASE['ops/ro-stack/dashboard/index.html'] + '<img src="/ro/img/a.png">\n' });
+  writeTree(f.target, { 'public/ro/img/a.png': 'png' });
+  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/index.html'], hooks: recorder().hooks });
+  assert.equal(p.status, 'PASS', JSON.stringify(p.blocks));
+  fs.rmSync(path.join(f.target, 'public', 'ro', 'img', 'a.png'));
+  const missing = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/index.html'], hooks: recorder().hooks });
+  assert.deepEqual(missing.blocks, [{ code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/index.html', needs: 'public/ro/img/a.png', reason: 'MISSING_IN_TARGET' }]);
+});
