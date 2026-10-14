@@ -1,3 +1,10 @@
+## 2026-10-14T23:10:00+08:00 | G8L-216 | START Step 1 部署工具分段改寫：移除誤判與 smoke 阻擋
+- model=claude-opus-5-5 effort=medium（隱藏視窗，--strict-mcp-config）
+- 依專案管家 23:06 新規格分 5 步各開 PR；本步 base origin/main 93d699b4（b94410d5 之後 main 已前進）
+- 分支 fix/G8L-216-step1-smoke-nonblocking：刪 API_BACKEND/EVENT_BACKEND_NOT_DEPLOYED、TABLE_MIGRATION_NOT_DEPLOYED；smoke 不參與驗證、rollback 後不跑 smoke；只在 health/readiness 失敗時回滾
+- 不部署、不跑 migration；Sonnet 複審 CLEAN 後才經連接器合併
+
+Refs G8L-216
 ## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T23:05:39+08:00 | G8L-145/G8L-197/G8L-184/G8L-105/G8L-193 | PR 收斂 RESULT（cap ≤10）
