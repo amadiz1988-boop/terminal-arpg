@@ -1,3 +1,14 @@
+## 2026-10-14T15:55:06+08:00 | G8L-197 / G8L-207 / G8L-211 | Native 本機開發 START
+
+Refs G8L-197, G8L-207, G8L-211
+
+依使用者 15:51 新授權，在 native-line-run 自有 worktree 從 main 81f88be352bd47e46d55d5fc0ae27b89f9dff33a 開發，各卡本地分支及 G8L-xxx 提交。最新指示允許本機施工；191 部署及 193 合併依賴保留為後續整合／發布邊界。
+範圍：G8L-197 僅世界樹出發到怪物地圖收費、成功抵達後扣款及補給中的 stop_farm 立即安全中斷；G8L-207 legacy lost-ACK durability；G8L-211 動作後立即匯出、本機 socket 喚醒、原子扣款與傳送中互斥。沿用 13:36 收費裁定。
+驗證：真正程式與本機依賴測試、完整本機 CI 對比 main、Release x64。mock／離線替身結果只列為既有 CI，不能充當新增功能成功證據。
+邊界：不 push、不開 PR、不部署、不讀寫 Production、不使用測試帳密、不修改其他 run、交易／lease 或 pycache。193 storage-route 若與本線同檔／同函式相交，記入 RESULT.md；保留原 owner。
+CONTROL_LOG 位於本 run 獨立 clone 的 control-log 分支，本 START 僅本地提交，未推送；bc9a3a33 與 _tmp_clog.md 保留。Linear 三卡同步本條 START。
+範圍卡：問題等級「正確」，最小既有路徑修復；預估 6 至 10 檔、300 至 600 行；停止於本機授權驗收或需要新增遊戲決策的項目。交付 RESULT.md 含分支 SHA、CI 逐項差異及未驗證邊界。
+
 ## 2026-10-14T17:00:45.247+08:00 | G8L-171 | PR68 MERGE DONE AND FENCE43 PREREQUISITES START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。PR68 exact CLEAN head=082363339c61738ae0a202646eb1a7d010429e3c已由核准GitHub連接器expected_head_sha合併，merge SHA=e4fa1ed35286f02c1dd7a41d59d2588e73702af1；PR merged狀態及SHA核讀PASS。MERGE START=68f4f8006d0efbdf28306587d1ef7ad6fb80199b／Linear=ccb76d4a-9151-4854-8eb2-6954bc7408c2先同文核讀PASS，授權留言6164732317「使用者 08:49 授權，以本機 CI 代替」。LOCAL_CI_PASS及Opus CLEAN同head，review6164688906／CONTROL_LOG65466a96。
