@@ -1,3 +1,20 @@
+## 19:24 | G8L-193 | RESULT Web #73 sol M1/M2/L1 修正（Claude Opus 5.5 medium）
+
+- 執行者：Claude Code CLI，model claude-opus-5-5，effort medium。START=3d3789d8（已存在，未重寫）。findings 來源 CONTROL_LOG 09632557。
+- Web：分支 fix/G8L-193-storage-full-web，71561be6..3b6f8793 普通推送，遠端 head=3b6f8793b15e8561bc042afa6eb4266698910011。
+  - 81b01fac「G8L-193: GOAL_BLOCKED 停機結束掛機 session、開始成功才隱藏提示、區分超重/背包滿」：dashboard.mjs、web-observation.mjs、dashboard/app.js、dashboard/farm-notice.mjs、dashboard/index.html（farm-notice.mjs 快取 v2）、tests/ops/farm-blocker-notice.test.ts。
+  - 3b6f8793「G8L-193: continuation 自檢起點改釘停機事件修正產品提交」：只改 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN=81b01fac 與註解。
+- Native：本機 g193-low2 推到 origin fix/G8L-193-afk-loop，658674e6..cbf84ae1 普通推送，遠端 head=cbf84ae1a737e2647140809ff7ecbf6215af00a3。
+  - cbf84ae1「G8L-193: GOAL_BLOCKED 停機時送出 FARM_SESSION_STOPPED」：persistent_agent.cpp、test-afk-loop.cpp/.py、pa-goal-blocked 測試與 README、docs/G8L-193-pr9-findings.md。
+- M1（FIX_MINIMAL，兩端）：Native 新增 close_blocked_farm_session，m1_switch_block 終止型（STORAGE_FULL、STORAGE_ITEM_REJECTED、SUPPLY_RETRY_EXHAUSTED）及 m1_storage_farm_guard 在 GOAL_BLOCKED 後送一次 FARM_SESSION_STOPPED（baseExp、jobExp、reason=停機原因）；非終止 block 不送，重啟維持 BLOCKED 不重送。Web readNativeFarmStats 讀開始後前兩筆「FARM_SESSION_STOPPED 或終止型 GOAL_BLOCKED」，由 resolveFarmSessionStop 決定結束點：舊 Native 只有 GOAL_BLOCKED 時以它結束（結束時間、stopReason）；新 Native 緊接同原因 FARM_SESSION_STOPPED 視為同一次停機並取結束 EXP；之後的手動 STOP_COMMAND 不改結束點，無重複結束。active 改 false，擊殺／掉落以結束點為上界。Web 不寫 DB。
+- M2（FIX_MINIMAL）：act() 回傳 accepted；開始鍵改走 GhostFarmNotice.start，act('start') 回 true 才隱藏提示，409 等拒絕保留提示。farm-notice 模組未載入時直接 act('start')。
+- L1（FIX_MINIMAL，兩端）：Native GOAL_BLOCKED STORAGE_FULL 加 facts.cause=OVERWEIGHT（SC_WEIGHT90）或 BAG_FULL（背包格滿），兩者皆否則不帶。Web 依 cause 顯示「倉庫已滿且角色超重」或「倉庫已滿且背包已滿」，缺值或未知值顯示中性「倉庫已滿，掛機已停止」。
+- 回歸測試：Web farm-blocker-notice 新增 11 項，71561be6 舊程式碼 11 FAIL／12 PASS，新程式碼 23/23 PASS。Native test-afk-loop 新增 7 項並把既有 events.back() 斷言改為取最後一筆 GOAL_BLOCKED；HEAD 658674e6 原始碼 8 FAIL，cbf84ae1 為 87/87 PASS。
+- Web 測試（依序）：Vitest 9 檔 156/156 PASS。KRM（test-krm-rehearsal、test-krm-tooling-continuation、test-krm-verified-digest-cache）分支 3b6f8793：53/53 PASS；main e4fa1ed3 暫時 detached worktree：53/53 PASS。失敗名稱比較：兩端皆 0 失敗，無額外失敗需單獨重跑。暫時 worktree 已移除。
+- Native 測試：test-afk-loop 87/87 PASS；test-storage-route 25/25 PASS；build-and-test-pa-contract 143 cases PASS；Test-PaCommandContract 741 checks PASS。Test-GoalBlockedSource.ps1 修改前已在 SAFE_IDLE_WITHOUT_REASON at line 7892 失敗（658674e6 該行為 death_block_reason=standby_reason 的 safe-idle 復原處，後 3 行無 note_goal_blocked），屬既有問題，本次未處理，其 FARM_SESSION_STOPPED 計數已同步改為 3。
+- 未做：Native map-server 完整建置未執行（只做抽取函式編譯測試）；Browser／live／兩輪真實掛機未執行；不讀正式機目錄、不部署、不合併、不 push main、不 force push、遊戲內容未改。KRM 只跑上述三支 test-krm-*.mjs，與 G8L-212 的 582 項完整 KRM 範圍不同。全專案進行中分支數未盤點。
+- 下一步：請 Codex sol 差異複審 #73 新 head（71561be6..3b6f8793）及 #9 新 head（658674e6..cbf84ae1）。
+
 ## 2026-10-14T19:25:04+08:00 | G8L-207 / G8L-211 | Native V2 RESULT：SOURCE_READY_RUNTIME_BLOCKED
 
 model=gpt-6.1-sol effort=ultra。依專案管家17:04授權，Refs G8L-207、G8L-211、G8L-193、G8L-191。
