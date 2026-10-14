@@ -1,3 +1,15 @@
+## 2026-10-14T13:45:30.5204022+08:00 | G8L-205 | REMOVE IDENTIFICATION KEY DECISIONS
+
+- 使用者 2026-10-14 11:26 已核准全物品已鑑定；本次 source 位於任務指定 Native/Web feat/no-identification。Native remote main 唯讀核讀為 efd82db5834a6e0460764f32c7e3fbd76431230b，與起始 HEAD 一致。
+- 固定根因：itemdb_isidentified 仍對裝備回傳 0，脚本／GM 可傳 identify=0。最小修正為全類型預設 1、Native 取得副本及地面／容器／郵件載入正規化；保留封包、GUID、identity、amount 與容量權威。
+- Web app.js 沒有玩家鑑定操作，Dashboard 持續讀取 Native identified；本輪 Web 0 修改，保留 G8L-197/198/199/201/203 工作檔。
+- 轉換採獨立 SQL 計畫產生器，完全不連 DB；涵蓋 inventory/cart_inventory/storage/guild_storage/mail_attachments，額外倉庫表需明列。保留 guild_storage_log 歷史。MyISAM 使用已驗證備份作 rollback，不假設 transaction 可還原。
+- 離線驗證：C++ 真實 item/s_storage 與實際取得函式 57 PASS；conversion 8 PASS；舊掉落 source 接線已通過新政策。fixture 6 筆預演、updated_rows=0、SHA-256 9ef91ddbfa74d63552363fd69123d37b4a5312e54115e859c3c15166045b3067 前後相同。
+- 自我 review FIX_MINIMAL：inventory/cart save ACK 不清 dirty，故載入只正規化，不鎖住下次 reload；個人／額外／公會倉庫保留必要 dirty tracking。此最終修正待直接重跑。
+- 來源 guard 因硬編 canonical root 回 NON_CANONICAL_NATIVE_ROOT；不改 guard，依任務明確指定 worktree 繼續；remote 與 main ancestry 已另行核讀。容量 preflight PASS。
+- Product commit/push 尚未執行，沒有 PR、Production count/write、backup、restart、deployment、Browser/live acceptance。全專案活動分支數未確認。
+- 下一步：最終直接測試與範圍 review、只暫存本次檔案、本機 commit 含 Refs G8L-205、RESULT.md、CONTROL_LOG RESULT 與 Linear 同文核讀。
+
 ## 2026-10-14T13:40:48+08:00 | G8L-191 | Web PR #64 Opus findings FIX DONE / REVIEW NEEDED
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；本輪完整核讀 PROMPT.md、Linear RESULT d51408db 與 PR #64 comment 6161525717，四项 finding 均 FIX_MINIMAL。
