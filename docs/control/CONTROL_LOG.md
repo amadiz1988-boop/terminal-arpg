@@ -1,3 +1,17 @@
+## 2026-10-14T16:50:45+08:00 | G8L-197 | Web PR #69 唯讀差異複審 2 DONE
+
+時間：2026-10-14T16:50:45+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，service_tier=default，依本 run launch.ps1。
+審查完成：e5b8c2d2465bbb3237a2a628e0e3f24161679ebd..b6d768675443e97d2284a11c5912083830896188，7 檔；H1、M1 已修復，本次差異新增功能缺陷=0。結論 NOT CLEAN／LOCAL_CI_FAIL，HIGH 1／MEDIUM 0／LOW 0；HIGH 為 PR 前版已有的發布閉包缺漏，處置 RETURN_TO_USER。
+發布斷點：dashboard.mjs 匯入 persistent-agent/teleport-request-dedupe.mjs，但固定 import 清單未列入。真實 webRuntimeReleasePaths：main 4a5a41aa PASS 211 paths；e5b8c2d2 與 b6d76867 均 OUTSIDE_BOUNDARY。交 Web 作者／發布 policy owner 最小補入固定條目並重驗；本 run 唯讀，未修改產品。
+測試：teleport-lock head 23/23 PASS，同套件接回舊產品 18 PASS／5 FAIL；stop REJECTED／FAILED／CANCELLED 重啟重播原 409，cancelCalls=1、stopRows=1、teleports=0；QUEUED／已確認 stop 重啟只排一次傳送。entry-points 13、messages 54、context 14/14、G112 50 scenarios PASS。gacha 私有素材與 merchant fixture 缺漏維持 SETUP_BLOCKED。
+完整本機 CI：canonical 16 支 head/main 同 11 PASS／5 FAIL，名稱與 exit 相同；KRM head 549 PASS／3 FAIL／1 SKIP，main 552 PASS／0 FAIL／1 SKIP，三項在 e5 已有。另兩項 tooling-only self-check 對產品差異拒為 NOT_TOOLING，NO_FIX，交 CI owner 判定適用性，保留失敗。Vitest 兩邊 133/133、結構／offline planner PASS；lint 同 9、types 同 4 TS2345，診斷正規化後相同。完整清單不同，LOCAL_CI_PASS=NO。Node v24.12.0／Windows、前 run Native efd82db source fixture，沒有遠端 Actions／Native／Browser／正式機驗收。
+回件已依序完成：PR #69 留言 https://github.com/amadiz1988-boop/terminal-arpg/pull/69#issuecomment-6164568859；Linear G8L-197 結果 id=dcdb8d26-d137-4be9-bb68-f0047160ea1b。START CONTROL_LOG=9d5285935502fb8405905afba433fd4fa73f70e5；Linear START=c25144cf-9a4f-48eb-a2e7-b61adca22bbb。本筆 DONE 自身 SHA、push 與 Linear 同文核讀在執行後保存 RESULT.md。
+產物：C:/Users/Administrator/.codex/worktrees/pr69-delta2-run/review.txt、RESULT.md、evidence/ci-comparison.json、closure-matrix.json、old-krm.txt、review-repro.txt、replay-matrix.json、negative.stdout.txt。debug checker registry PASS／report FAIL，現有能力 GAP 未登記，建議 Web 作者登記 teleport-lock／實際 Dashboard 重啟能力；READY / DONE=NO，REVIEW_COMPLETED=YES。
+分支／推送：產品 ro-wt detached b6d76867、git status clean、產品未推送提交=0。本 run 自己的 control-log checkout 僅 docs/control/CONTROL_LOG.md 單檔 UTF-8 置頂，先 pull --rebase、git commit -F、單一 parent、普通 push 並核讀衝突標記。全專案活動分支數未盤點。
+正式機目錄讀取、deployment、正式 DB、Native execution、Browser、PR 分支 commit/push、merge、push main、force push、終止他人程序均為 0。原 control-log 的 bc9a3a33、_tmp_clog.md、g197-web、eris-run 及其他 run／worktree 未修改。GitHub API 使用核准 connector，帳密未寫入 repo／log／Linear。
+下一步：Web 作者與發布 policy owner 處理 CI-H1，CI owner 處理兩個 self-check 適用性，再做完整 CI。Native 補給中斷與 M2 計價維持 fence43 後續線。唯讀審查已交件，部署未執行，待決策無。
+STATUS: NOT_CLEAN
+
 ## 2026-10-14T16:47:07+08:00 | G8L-171 | Web #68 08236333 差異複審開始
 
 - 執行者：Claude Cli 管家，模型 claude-opus-5-5，effort medium；唯讀工具（Read/Grep/Glob、git diff/log/show），正式機目錄 Read/Grep deny，不讀取正式機目錄。
