@@ -1,3 +1,12 @@
+# 2026-10-14T20:02:45.569+08:00 | G8L-212、G8L-145 | MERGE DONE：PR #72 已合併
+
+- 使用者 08:49 授權，以本機 CI 代替；PR #72 expected_head_sha=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50，沿用 delta4 CLEAN/LOCAL_CI_PASS。
+- 合规 GitHub 連接器回傳 merged=true、Pull Request successfully merged，merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e；本輪 fetch origin/main 核符。沒有 push main、force 或 protection 變更。
+- 操作前 MERGE START CONTROL_LOG=0f0383fe11154e74166b9873f1744e7546c04782；Linear G8L-212=87ed735d-6f5d-4cb6-b1bb-9f328fc268a6、G8L-145=efd4a6ca-a70e-40d9-b672-15d2459aaf24；PR #72 START 留言=6167850899。先 push、再同步、再 PR 留言、最後 merge。
+- M1 只跑一次，1 PASS/0 FAIL，隔離前、中、後外來 KRM 程序均 0，SourceUnchanged=true。
+- #75 接續閘門：本機 merge-tree 對 current main 6678ce85 與 exact e82157e9 發現 ops/ro-stack/krm-rehearsal.mjs content conflict；GitHub mergeable=false。沒有修改 #75 head，沒有 source commit。
+- 部署尚未執行；production app.js/index.html 與 canonical main 有範圍外內容差異，且缺 gacha-shell.mjs。備份／回滾尚未執行，production 變更 0。下一步單獨記錄 #75 exact head 合併嘗試與實際拒絕，不冒 MERGE DONE。
+
 # 2026-10-14T20:00:29.694+08:00 | G8L-212、G8L-145 | MERGE START：PR #72 exact head 合併
 
 - model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。使用者 08:49 授權，以本機 CI 代替。
