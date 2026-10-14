@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createMerchantFixture } from './merchant-browser-fixture.mjs';
+import { createMerchantFixture } from './merchant-category-browser-fixture.mjs';
 
 const modulePath = process.env.PLAYWRIGHT_MODULE;
 const { chromium } = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : 'playwright');
@@ -13,14 +13,15 @@ const fixture = createMerchantFixture();
 await new Promise((r,j) => { fixture.server.once('error', j); fixture.server.listen(0, '127.0.0.1', r); });
 const origin = `http://127.0.0.1:${fixture.server.address().port}`;
 let browser;
-const report = { result: 'FAIL', evidenceScope: 'ISOLATED_BROWSER_FIXTURE', nativeGameplay: 'NOT_RUN', firstBrokenLayer: 'BROWSER', cases: [] };
+const report = { result: 'FAIL', evidenceScope: 'ISOLATED_BROWSER_FIXTURE', nativeGameplay: 'NOT_RUN', firstBrokenLayer: 'BROWSER', cases: [], pageErrors: [], failedRequests: [] };
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   for (const device of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
     const context = await browser.newContext({ viewport: { width: device.width, height: device.height }, isMobile: device.name === 'mobile', hasTouch: device.name === 'mobile' });
     context.setDefaultTimeout(10000);
     const page = await context.newPage(), errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    page.on('pageerror', e => { errors.push(e.message); report.pageErrors.push({ device: device.name, error: e.message }); });
+    page.on('requestfailed', r => report.failedRequests.push({ device: device.name, url: r.url(), error: r.failure()?.errorText }));
     const start = fixture.metrics.catalogRequests.length;
     const metrics = () => fixture.metrics.catalogRequests.slice(start);
     const count = category => metrics().filter(r => r.category === category).length;
