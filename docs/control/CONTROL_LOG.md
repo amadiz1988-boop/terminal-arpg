@@ -1,3 +1,15 @@
+## 2026-10-14T12:19:44.110913+08:00 | G8L-191 / G8L-193 | FIX2 END_SOURCE
+
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，依本輪launch.ps1；沿用原Web／Native工作樹，未新增worktree。
+來源交付：H1中斷交易改Native readback／原付款receipt恢復；未確認者保持commandable BLOCKED，只讀回不重送NPC／不二次付款。Native超重SUPPLY_REQUIRED、同facts三次重試上限；Web revision／BLOCKED stage／六次deferred持久化；拒存單項跳過，繼續其餘物品並遵守安全讀回。
+G8L-193玩法授權：使用者2026-10-14 11:11台灣時間，Codex Cli 管家聊天批准601／602／所有Arrow及Bullet不消耗、0重量、AFK不存倉；db/import精確52 ID已寫在Web PR64及Native待發布PR內文。HP80%留G8L-196；免費傳送維持移除。
+分支：Web fix/G8L-191-stuck-farm-recovery SHA=eef2b9e7f411726462328ca1c62f9cc2b56839f8，已正常fast-forward push，ls-remote回讀相同，PR64 draft內文精確回讀PASS。Native fix/G8L-191-stuck-farm-recovery SHA=0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200及fix/G8L-193-afk-loop SHA=528c2ee420638dcb6994b2012de376c4dedae737本機提交，前者只G191，後者堆疊其上，依PROMPT不push／不開Native PR；沒有重寫已推送歷史。NATIVE_PUSH_READY.md保存exact SHA與後續命令。
+測試：Web完整npm test150 PASS、pretest結構PASS；Native AFK38 PASS、指令24 PASS、storage17 PASS、52ID/import/source PASS、兩單元MSVC /Zs PASS。Native完整本機49入口初38 PASS／11 FAIL；本輪storage-route fixture已修復重跑，其餘十個在e55725b6來源重現，最終39 PASS／10 baseline FAIL。baseline入口idle-death、kafra-save、quarantine-idle-recovery、shutdown-handoff、g112-supply-hub、explicit-intent、funds-standby-travel、survival-routing、supply-recovery、auto-farm-target；Web lint九個舊錯誤檔案未改。所有失敗原因與逐項修前／修後log在RESULT.md，未宣稱全綠。
+證據層：SOURCE／EXTRACTED_NATIVE_OFFLINE_DOUBLES；NPC／SQL為double。Production寫入／部署／restart／merge／第二runtime／OpenKore啟動=0；真實補給0/2，Browser與runtime restart NOT_RUN；首頁載入、API p50/p95、操作反應、long task／掉幀NOT_MEASURED；PRODUCT_DONE=NO。來源工作樹clean。
+遠端盤點：G8L實際Web2、Native4共6，未合併共4；Native173／174已合併但遠端仍存在，沒有當空位。全部heads Web257／Native54含歷史分支；全專案進行中數未確認。本輪未新增遠端分支。
+回報：START control-log SHA=9492db2580ff020290085b6d8288c1e326944160 push／Linear191及193原文回讀PASS。此END自身SHA與push／Linear結果提交後在當次對話及receipt回報，寫入當下尚未執行。PR文字第一次輸出編碼錯誤已以UTF8原文修正並完整核對回讀，未改產品SHA。
+待決策：base>66不足正常返程費仍SUPPLY_RETURN_FUNDS_BLOCKED，DECISION_NEEDED；未增加SUPPLY_ZENY_INSUFFICIENT／免費路徑。未推送項目為Native兩分支（PROMPT限制）及run證據（非產品Git）。下一步中控按PR-B／merchant／191／193／identification優先序處理slot／審查，Native先於Web發布，之後唯一runtime玩家兩輪、restart、Browser及latency驗收。
+
 ## 2026-10-14T12:15:04.669+08:00 | G8L-171 | CLOSE STOP_RECOVER / NO RETRY
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已merge main acaddfcfd338ac4c14699730034692026b7f3e23，同head CI533/0/1與Opus CLEAN；canonical單交易recovery authority915fab346f29435077715c2791326a078cdf0635與verifier pin acaddfcf已普通push／remote exact PASS。MERGE、AUTHORITY、CLOSE START皆先push CONTROL_LOG再Linear同文核讀，CLOSE START596a4942e6475afe851e412883e9e3f5ef51264e／Linear144aa853-8f6f-49a1-a19e-53b3a9d804c5。
