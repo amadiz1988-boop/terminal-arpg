@@ -1,3 +1,9 @@
+## 2026-10-15T04:07:35+08:00 | G8L-229 | MERGE DONE PR #94
+
+- 一般 merge 完成：head 65c8cad7 → merge commit c426696a1a6804f67bfb91b99e178e1de8c2553a；PR 已留審查結論。純文件，無部署。
+- 同輪：G8L-109 feat/G8L-109-db-backup-script @7f40d932 Sonnet 審查 NOT CLEAN（Medium 4／Low 6），已留 Linear G8L-109。
+- 補記：deploy 20261015T0336 的 8798 試啟經 .local 連結讀正式設定並連上正式 DB，啟動 SQL 已在正式 DB 執行（見回報）；依新暫行規則，之後試啟不得連正式 DB。
+
 ## 2026-10-15T04:07:20.9678964+08:00 | G8L-232 | CONTROL_LOG START F5 run
 - model=gpt-6.1-sol effort=ultra；CLI 0.162.1；依使用者指定及本 run launch-v162.ps1 核對，服務端模型未另量測。
 - run=C:/Users/Administrator/.codex/worktrees/g232-f5-run；沿用 g232-web / g232-native，分支 feat/G8L-232-test-gm-commands。
