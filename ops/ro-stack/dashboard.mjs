@@ -2877,8 +2877,8 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   { parentFarmMap = null, blockedReason = null, retryAfter = 0,
     attemptRevision = null, attempts = 0,
     paidResumeAttempted = false, activation = null } = {}) {
+  const prior = await readPersistedRelocation(account.accountId);
   if (!activation && kind === 'world-map-farm') {
-    const prior = await readPersistedRelocation(account.accountId);
     if (prior?.targetMap === targetMap) activation = prior.activation ?? null;
   }
   farmOperations.assertCurrent();
@@ -2893,6 +2893,8 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     attempts,
     paidResumeAttempted,
     activation,
+    ...(prior?.targetMap === targetMap && prior.characterId === Number(account.characterId) &&
+      prior.deferredResume ? { deferredResume: prior.deferredResume } : {}),
     createdAt: Date.now(),
   });
 }
@@ -3005,6 +3007,7 @@ async function readPersistedRelocation(accountId) {
           ? value.attemptRevision : null,
         attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
         paidResumeAttempted: value.paidResumeAttempted === true,
+        deferredResume: value.deferredResume ?? null,
         activation: value.activation ?? null }
       : null;
   } catch {
@@ -3105,6 +3108,10 @@ async function reconcilePersistedRelocations(selectedRow = null) {
           await clearPersistedRelocation(account);
           continue;
         }
+        if (receipt?.targetMap === intent.targetMap && receipt.stage === 'BLOCKED' &&
+            receipt.reason === 'SUPPLY_RESTART_RETRY_REQUIRED' &&
+            ['STORING', 'SELLING_AND_BUYING'].includes(receipt.stageBeforeBlock))
+          continue; // Native reconciles authority readback; automatic Web cannot replay an NPC transaction.
         if (receipt?.targetMap === intent.targetMap &&
             (receipt.stage === 'ARRIVED_PAID' ||
               receipt.stageBeforeBlock === 'ARRIVED_PAID')) {
@@ -3246,7 +3253,7 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
     const snapshot = deferredFarmResume.get(charId);
     if (snapshot && (snapshot.revision !== revision || snapshot.targetMap !== targetMap))
       deferredFarmResume.delete(charId);
-    const state = deferredFarmResume.get(charId);
+    let state = deferredFarmResume.get(charId);
     if (state && (state.attempts >= 6 || Date.now() < state.retryAt)) continue;
     // One relocation in flight per character (canonical coordinator + this loop).
     if (pendingRelocations.has(charId) || deferredFarmResumeRunning.has(charId)) continue;
@@ -3267,6 +3274,14 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
       const account = { accountId, characterId: charId };
       const cancellation = await readPersistedRelocation(accountId);
       if (cancellation?.cancelled && cancellation.characterId === charId) continue;
+      const durable = cancellation?.characterId === charId ? cancellation.deferredResume : null;
+      if (durable?.revision === revision && durable.targetMap === targetMap &&
+          Number.isSafeInteger(durable.attempts) && durable.attempts >= 0 &&
+          Number.isFinite(durable.retryAt)) {
+        state = durable;
+        deferredFarmResume.set(charId, state);
+        if (state.attempts >= 6 || Date.now() < state.retryAt) continue;
+      }
       const controller = await readCharacterControllerStatus(account, charId, {
         includeFarmTarget: false,
       });
@@ -3281,6 +3296,16 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
       farmOperations.assertCurrent();
       const currentMap = live?.fresh && live.map ? String(live.map) : null;
       if (!currentMap) continue;
+      // Reserve a durable attempt before dispatch; a process exit cannot reset the cap.
+      state = { revision, targetMap, retryAt: Date.now() + 15000,
+        attempts: Number(state?.attempts ?? 0) + 1 };
+      farmOperations.assertCurrent();
+      await writeJsonAtomic(persistedRelocationPath(accountId), {
+        ...(cancellation?.targetMap === targetMap ? cancellation : {}),
+        characterId: charId, targetMap, kind: cancellation?.kind ?? 'world-map-farm',
+        deferredResume: state,
+      });
+      deferredFarmResume.set(charId, state);
       if (currentMap === targetMap) {
         // Already home: resume the ORIGINAL intent, no relocation.
         await queueOwnershipCommand(
@@ -3297,22 +3322,15 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
       } else {
         await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
       }
-      deferredFarmResume.set(charId, {
-        revision,
-        targetMap,
-        retryAt: Date.now() + 15000,
-        attempts: Number(state?.attempts ?? 0) + 1,
-      });
     } catch (error) {
       if (error.message === 'farm_intent_cancelled') continue;
-      const attempts = Number(deferredFarmResume.get(charId)?.attempts ?? 0) + 1;
+      const attempts = Number(state?.attempts ?? 0);
       const backoff = Math.min(120000, 5000 * 2 ** Math.min(attempts, 5));
-      deferredFarmResume.set(charId, {
-        revision,
-        targetMap,
-        retryAt: Date.now() + backoff,
-        attempts,
-      });
+      const retry = { revision, targetMap, retryAt: Date.now() + backoff, attempts };
+      deferredFarmResume.set(charId, retry);
+      const prior = await readPersistedRelocation(accountId);
+      if (prior?.characterId === charId && prior.targetMap === targetMap && !prior.cancelled)
+        await writeJsonAtomic(persistedRelocationPath(accountId), { ...prior, deferredResume: retry });
       console.warn(
         `WEB_DEFERRED_RESUME_BLOCKED char=${charId} target=${targetMap} attempt=${attempts}: ${error?.message ?? error}`,
       );
@@ -3782,7 +3800,8 @@ async function queueManualRainbowIntent(account, mapId, kind) {
             state.agentEnabled && state.controlOwner === SERVER_AGENT_OWNER &&
             state.ownershipState === SERVER_AGENT_OWNER && state.runtimeState === 'ACTIVE' &&
             state.agentMode === 'PERSISTENT_IDLE' && state.revision === current.revision &&
-            pending !== null && typeof pending === 'object' && !Array.isArray(pending);
+            pending !== null && typeof pending === 'object' && !Array.isArray(pending) &&
+            pending.stage === 'BLOCKED';
           if (blockedSwitch && !stopped) {
             const command = await queueOwnershipCommand(account, charId,
               { action: 'stop_farm', expectedRevision: current.revision });

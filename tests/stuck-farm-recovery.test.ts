@@ -81,6 +81,11 @@ describe('G8L-191 blocked farm wake path', () => {
         waitForResetCommand: async () => ({ status: 'CONFIRMED', resultingRevision: 43 }),
         sleep: async () => {}, queuePlayerWorldMapTeleport: async (_a: unknown, controller: unknown) => controller,
       });
+      if (pending.stage !== 'BLOCKED') {
+        await expect(vm.runInContext(`${code}\nqueueManualRainbowIntent({accountId:900001, characterId:900002}, 'gef_fild02', 'farm')`, ctx)).rejects.toThrow('WORLD_MAP_BUSY');
+        expect(commands).toEqual([]);
+        return;
+      }
       const result = await vm.runInContext(`${code}\nqueueManualRainbowIntent({accountId:900001, characterId:900002}, 'gef_fild02', 'farm')`, ctx);
       expect(result.revision).toBe(43);
       expect(commands).toEqual([{ command: { action: 'stop_farm', expectedRevision: 42 }, payload: undefined }]);
@@ -133,11 +138,15 @@ describe('G8L-191 blocked farm wake path', () => {
   });
   it('latches deferred dispatch exhaustion and accepts a new revision', async () => {
     let clock = 1000, queued = 0;
+    let persisted: Record<string, unknown> | null = null;
+    const memory = new Map();
     class FixtureDate extends Date { static override now() { return clock; } }
     const ctx = vm.createContext({ console: { warn() {} }, Date: FixtureDate, isolatedTestMode: false,
       farmOperations: { owns: () => true, assertCurrent() {} },
-      pendingRelocations: new Map(), deferredFarmResume: new Map(), deferredFarmResumeRunning: new Set(),
-      SERVER_AGENT_OWNER: 'SERVER_AGENT', readPersistedRelocation: async () => null,
+      pendingRelocations: new Map(), deferredFarmResume: memory, deferredFarmResumeRunning: new Set(),
+      SERVER_AGENT_OWNER: 'SERVER_AGENT', readPersistedRelocation: async () => persisted,
+      persistedRelocationPath: () => 'fixture',
+      writeJsonAtomic: async (_path: string, value: Record<string, unknown>) => { persisted = value; },
       readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
         agentMode: 'PERSISTENT_IDLE', revision: currentRevision }),
       readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: 'g8l_hub' }),
@@ -149,8 +158,35 @@ describe('G8L-191 blocked farm wake path', () => {
       _farmRestore: { version: 1, state: 'DEFERRED', reason: 'OFF_TARGET_MAP', targetMap: 'gef_fild02' } })}`);
     for (let n = 0; n < 10; n++) { await run(); clock += 20000; }
     expect(queued).toBe(6);
+    memory.clear(); // Dashboard process restart; the file remains durable.
+    await run();
+    expect(queued).toBe(6);
     currentRevision++;
     await run();
     expect(queued).toBe(7);
+  });
+  it('accepts a new Native revision after persisted retry exhaustion', () => {
+    const intent = { attempts: 3, attemptRevision: 42, retryAfter: Date.now() + 300000 };
+    expect(mayRetryFarmSwitch(intent, 42)).toBe(false);
+    expect(mayRetryFarmSwitch(intent, 43)).toBe(true);
+    expect(mayRetryFarmSwitch(intent, NaN)).toBe(false);
+  });
+  it('leaves interrupted NPC transactions to Native readback reconciliation', async () => {
+    let queued = 0;
+    const ctx = vm.createContext({ console: { warn() {} }, isolatedTestMode: false,
+      farmOperations: { owns: () => true }, pendingRelocations: new Map(), persistedRelocationRecoveryRunning: new Set(),
+      nativeSupplyPolicyCommandEnabled: true, SERVER_AGENT_OWNER: 'SERVER_AGENT', mayRetryFarmSwitch,
+      readPersistedRelocation: async () => ({ targetMap: 'gef_fild02', kind: 'world-map-farm',
+        characterId: 900002, attempts: 0, retryAfter: 0 }),
+      getOwnershipStatus: async () => ({ targetRules: { _pendingFarmSwitch: {
+        targetMap: 'gef_fild02', stage: 'BLOCKED', stageBeforeBlock: 'STORING', reason: 'SUPPLY_RESTART_RETRY_REQUIRED',
+      } } }),
+      readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+        revision: 42, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'g8l_hub' } }),
+      queuePlayerWorldMapTeleport: async () => { queued++; },
+      readFarmMapSupplyPreflight: async () => ({ reason: 'SUPPLY_REQUIRED' }),
+    });
+    await vm.runInContext(`${dashboardFunction('async function reconcilePersistedRelocations(', '// The coordinator deadline')}\nreconcilePersistedRelocations('900002\\t900001')`, ctx);
+    expect(queued).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 # G8L-191 根因與來源比較
 
-範圍：Web／Native 本機候選與隔離回歸。依 PROMPT 附錄 4 保留本機提交；PR 等 #60 合併後由中控開立，要求 Opus review，部署排在轉蛋 LIVE 後。
+範圍：Web／Native 候選與隔離回歸。FIX2 依新 PROMPT 更新既有 Web PR #64，Native G8L-191 與 G8L-193 分拆後只保留本機提交；Production 寫入、部署與合併未執行。
 
 ## 施工前來源閘門
 
@@ -58,7 +58,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 
 ## 現行費用與補藥決策
 
-2026-10-14 10:45 附錄要求完整移除免費傳送候選，包含旗標、執行路徑與測試。保留既有等級、傳送費與冷卻。部分購藥及零購入返場由 G8L-194 接續；HP 回復與坐下回血均待使用者決策。後續證據見 [掛機循環修正](g8l-193-afk-loop-recovery.md)。
+2026-10-14 10:45 附錄要求完整移除免費傳送候選，包含旗標、執行路徑與測試。保留既有等級、傳送費與冷卻。部分購藥及零購入返場由 G8L-194 接續；HP 80% 門檻由 G8L-196 owner 處理，本輪維持其分工。後續證據見 [掛機循環修正](g8l-193-afk-loop-recovery.md)。
 
 ## 驗收界線
 
@@ -94,3 +94,7 @@ Native actual-function offline 21/21 PASS；原 baseline 953340a 的同組命令
 Browser 最後嘗試隱藏 IAB 得 Browser is not available: iab，Chrome visible=false 得 Capability is not available: visibility；依隱藏視窗要求保留 BROWSER=BLOCKED，fixture Node 已停止。Production、Native runtime 與真實測試角色寫入 0；真實兩輪完成數 0，所有正式 latency 值 NOT_MEASURED。兩輪在啟動前受禁止正式寫入及禁止第二套 runtime 阻擋；未產生虛構事件時間。
 
 部署後程序見 [postdeploy acceptance](g8l-191-postdeploy-acceptance.md)，剩餘玩法見 [PROPOSAL](../proposals/G8L-191-supply-policy-PROPOSAL.md)。SOURCE_READY=YES；PRODUCT_DONE=NO，需 Opus review、合法 runtime fixture、兩輪及 Browser live acceptance。
+
+## FIX2 驗證
+
+Native 超重 preflight 改回 SUPPLY_REQUIRED；Web revision、BLOCKED stage 與六次 deferred counter 均修正，counter 在送出前持久化。同一測試修前 Web 16 項中 3 FAIL、Native G8L-191 19 項中 1 FAIL；完整 Web 150 PASS、Native 現行指令 24 PASS。H1／存倉／重試及道具規則詳見 [G8L-193 修正](g8l-193-afk-loop-recovery.md)。真實 Browser／Production／延遲量測均未執行。

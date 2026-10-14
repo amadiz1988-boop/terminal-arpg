@@ -21,7 +21,10 @@
       "status": "READY",
       "path": "scripts/run-afk-loop-native-test.mjs",
       "layers": ["NATIVE_ACCEPT", "PA_STATE", "RATHENA_AUTHORITY"],
-      "covers": ["Actual partial and zero shop purchase", "Service failure terminal receipt and idle CAS", "Bounded persisted retry and restart disposition"],
+      "covers": ["Actual partial and zero shop purchase", "Service failure terminal receipt and idle CAS", "Bounded persisted retry and restart disposition",
+        "Interrupted service readback without NPC transaction replay",
+        "Rejected storage item skip and remaining item deposit",
+        "Approved travel wing, arrow and bullet AFK storage exclusion"],
       "command": "node scripts/run-afk-loop-native-test.mjs --native-root <Native-checkout> --output <fresh-nonproduction-directory>",
       "test": "node scripts/run-afk-loop-native-test.mjs --native-root <Native-checkout> --output <fresh-nonproduction-directory>",
       "limits": "Native companion repository actual-function extraction with offline shop and SQL doubles. No live transaction, restart, combat cycle or Browser authority proof. Existing G8L-191 runner covers F4/F8/F11 command seams."
@@ -31,7 +34,8 @@
       "status": "READY",
       "path": "tests/stuck-farm-recovery.test.ts",
       "layers": ["API", "COMMAND_DISPATCH", "PA_STATE"],
-      "covers": ["BLOCKED idle Stop gate", "Actual Rainbow intent command and revision reconciliation", "Canonical fare, level and cooldown projection", "Bounded supply rejection retry and deferred dispatch", "Authoritative overweight preflight"],
+      "covers": ["BLOCKED idle Stop gate", "Actual Rainbow intent command and revision reconciliation", "Canonical fare, level and cooldown projection", "Bounded supply rejection retry and durable deferred dispatch",
+        "Revision-bound retry and BLOCKED-stage reconciliation", "Authoritative overweight preflight"],
       "command": "npm exec -- vitest run tests/stuck-farm-recovery.test.ts",
       "test": "npm exec -- vitest run tests/stuck-farm-recovery.test.ts",
       "limits": "Source functions with isolated transport and SQL doubles. No test account, Native runtime, real supply cycles, Production latency or live Browser authority proof. Native companion test-stuck-farm-switch.py compiles actual command functions separately."
