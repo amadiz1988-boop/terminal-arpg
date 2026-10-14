@@ -1,3 +1,11 @@
+## 2026-10-15T03:57:58+08:00 | G8L-222 | RESULT 補給滑桿身上物品重量修正已上線
+
+- 分支 fix/G8L-222-carried-weight @ 4bd20c40a451106f72f490c6ca8bf34ba2fed98f（off main，本機 commit；push 被自動審查擋下，未推送）。Opus 5.5 medium 實作，Sonnet 5.5 medium 獨立審查 CLEAN（Low 2，無 High/Medium）。
+- 來源：weightFacts 未確認時改用角色面板同源 persistent_agent_live_status（readPersistentAgentLiveStatusView，available&&fresh），失敗回 null；儲存端未改。
+- 部署 id 20261015T0336-g8l222-carried-weight；清單：ops/ro-stack/dashboard.mjs（readPlayerConfig 傳入 live 狀態）、ops/ro-stack/dashboard/supply-weight-policy.mjs（supplyWeightDisplay fallback），兩檔一組；無新增相依路徑。
+- 8798 試啟：health ok、/api/config 500/20600，試啟程序已關。備份 prev/ 兩檔；03:55:22 停舊 PID 40120、換檔、排程重啟新 PID 37672；3307=9348、6901=36828、6122=13668、5122=10416、8788=37672；/api/health ok:true。DB 未動（未做 18 表備份，與前兩次部署相同，無憑證可 dump）。
+- Smoke QATester74 PASS：預算條「身上 2.4%・藥水 0.0%・剩餘 76.6%／最多 79%（回城 80%）」。可購買瓶數待 #93。截圖 deploy-g28/g8l222-carried-weight-bar.png。Linear G8L-222 已留言。
+
 ## 2026-10-15T03:56:22+08:00 | G8L-232 | RESULT BLOCKED Native F5 NOT_CLEAN
 - model=gpt-6.1-sol effort=ultra；CLI 0.162.1；run=C:/Users/Administrator/.codex/worktrees/g232-fix-run。
 - 初始 head 已核對符合指定：Web e2379378、Native c1e82b1b。產品分支均 feat/G8L-232-test-gm-commands；普通快進推送成功，Web=f4d92a0a22bda79b69781ef6e44c882caa3493a0，Native=81c627955f7846d5dc19fe16d605cacf054f12f1；ls-remote 與 gh PR readback 相符，兩 PR 均 OPEN。
