@@ -18,6 +18,7 @@ import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
+import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
@@ -11666,7 +11667,15 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/merchant' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readMerchantSnapshot(account));
+      try {
+        return json(response, 200, projectMerchantCategory(await readMerchantSnapshot(account), {
+          accountId: Number(account.accountId), sessionScope: merchantSessionScope(cookie(request, 'ro_session')),
+          params: url.searchParams, resolveMetadata: resolveItemAsset,
+        }));
+      } catch (error) {
+        if (error.status) throw new HttpError(error.status, error.message);
+        throw error;
+      }
     }
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
