@@ -1,3 +1,15 @@
+## 2026-10-14T18:22:30+08:00 | G8L-193 | Native #9 LOW-1 修正（倉庫已滿且超重時不再付費回野外）RESULT
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG c02d141e、Linear 942d1476。授權：專案管家裁定。
+- ghost-island-rathena fix/G8L-193-afk-loop：1c288727 → 658674e6a6463874bff0efb1e3fb7cb91d7e08d9（獨立 commit，一次 fast-forward push）。
+- 根因：`m1_switch_finish_services` 只在本趟原本就要存倉時才檢查倉庫已滿；補給行程中倉庫早已上鎖，檢查被跳過，角色已超重／背包滿仍進 RETURN_PENDING 付費返場，到野外才由 `m1_storage_farm_guard` 停機，多扣一次費用。`m1_switch_restart_readback` 有同樣缺口。
+- 修正：新增 `m1_storage_lock_stops_farm`（persistent_agent_afk_storage.inc:22-28，倉庫上鎖且 SC_WEIGHT90 或背包格滿 → 停機）；`m1_switch_finish_services` 付費返場前先判斷，成立即 IDLE + GOAL_BLOCKED reason STORAGE_FULL「倉庫已滿」（persistent_agent.cpp:6562-6563）；`m1_storage_farm_guard` 改用同函式（:10241，行為不變）；重啟讀回同條件（afk_restore.inc:17-18）。倉庫滿但仍可戰鬥 → 照常留場續打、不存倉、不付費（不變）。STORAGE_ITEM_REJECTED（LOW-2）未動，未新增任何重試流程。
+- 測試：test-afk-loop.cpp 新增 4 項（鎖倉＋超重、鎖倉＋背包滿、鎖倉未超重續打、重啟讀回鎖倉＋超重；斷言無付費返場、Zeny 不變、PERSISTENT_IDLE、STORAGE_FULL）。修正前對照 80 項中 3 項 FAIL（重現缺陷）；修正後 test-afk-loop.py 80/80 PASS、test-storage-route.py 25/25 PASS、build-and-test-pa-contract.ps1 BUILD_OK、PA_COMMAND_CONTRACT_PASS 143 cases（772 PASS／0 FAIL）。離線替身測試，LIVE=NOT_RUN；Native CI 未跑。
+- 請 Codex sol 將 #9 複審範圍延伸到新 head 658674e6。
+- 不讀正式機目錄、未推 main、未 force push、未 merge，未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
+
 ## 2026-10-14T18:19:35+08:00 | G8L-212 | Web PR #72 唯讀差異複審 2 RESULT
 
 判定：NOT CLEAN；LOCAL_CI_FAIL。HIGH 0／MEDIUM 2／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。START=051809d965099678bc0b61e79b1a7a8e81db0b27，已普通推送並核讀。
