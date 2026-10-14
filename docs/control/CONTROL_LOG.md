@@ -1,3 +1,21 @@
+## 2026-10-14 15:24 台灣時間 | G8L-189 / G8L-184 / G8L-208 | 專案管家 15:24 裁定：allowlist 不放寬；189 與 184-package-json 走 release 路徑
+
+Refs G8L-189, Refs G8L-184, Refs G8L-208
+
+來源：專案管家 15:24 裁定（先寫 CONTROL_LOG，再同步 Linear）。本筆記錄裁定本身；產品分支一律未推送、未開 PR。
+
+**allowlist 不放寬。** KRM 固定清單規則現在不動；要不要改規則記到 G8L-208，之後再討論。
+
+**G8L-189**（chore/G8L-189-ro-db-account，head 48ce3667fe04f5b09b2725f1d3855c3c4e277510）：新工具不在固定 allowlist 裡，當成 release 內容處理，跟 184 的 package.json 走同一條 release 路徑，審查也送 Opus。CI 裡出現 NOT_TOOLING／RELEASE_CONTENT 是預期結果，這個判定不算代碼失敗；只要其他項目跟基準一致，就算 CI 通過。因此改判 **LOCAL_CI_PASS**。證據：g189-184-tools-run（ci-repo\\krm.log 第 605、622 行）。
+
+**G8L-184 package.json**（fix/G8L-184-package-json，head 9b7380b0d721b798d5331e5b4f35e3f066a1da06）：本來就是 release 內容，走 release 路徑審，另開 PR，送 Opus 審。不放寬 KRM。
+
+**G8L-184 tooling**（fix/G8L-184-tooling，head 906403e37b71c4f64d54499ce269987db95e67f1）：工具 commit 單獨送出（先前已 LOCAL_CI_PASS）。
+
+**推送順序（open PR 名額）：** 先推 193；有 PR 名額空出來再推 205、184-tooling，最後是 184-package-json 和 189。此刻不推任何產品分支。
+
+**G8L-208：** 是否調整 KRM allowlist／工具路徑規則，只記卡待後續討論；現在先不動。
+
 ## 2026-10-14 15:22 台灣時間 | G8L-189 / G8L-184 | g189-184-tools-run RESULT
 
 Refs G8L-189, Refs G8L-184
