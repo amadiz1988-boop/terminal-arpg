@@ -1,3 +1,17 @@
+## 2026-10-15T06:01:41.9743068+08:00 | G8L-222 | g222-pr-run RESULT PR #103 OPEN，CI RED，NOT_MERGED
+
+- model=gpt-6.1-sol effort=ultra；依 launch-v162.ps1 與獨立 CLI header 核對，服務端實際模型未另量測。
+- Repo=amadiz1988-boop/terminal-arpg；branch=fix/G8L-222-carried-weight；指定、本機、GitHub 與 PR head=4bd20c40a451106f72f490c6ca8bf34ba2fed98f。Native 同名遠端 ref 404。
+- PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/103；OPEN、merged=false；實際 base=f9e3826ba274865affe9c45dae15e6e6ae62cab8；完整差異 3 檔、28 新增／6 刪除。
+- 配額：05:42 讀取 9 後即時重查 10，沒有開啟；05:59:04 再讀取 9，開啟前獨立即時核對 Web 5＋Native 4＝9、同分支無 PR、head 相同，才開 #103；開啟後 Web 6＋Native 4＝10，未超額。
+- START=7ad60911cd4cf03bf430781713a168ee58c09e62，先於任何本 run push；產品 head 完全未修改或推送。本筆僅必要共用日誌，普通快轉推送與讀回收據補於本 run RESULT.md。
+- 本機 CI=RED：Player tooling 61 PASS／2 FAIL；KRM 630 PASS／1 FAIL／1 SKIP；Dashboard 13438 > 13397，npm test 於 pretest 阻擋；lint FAIL；tsc 7 個 TS2345，包含新增重量測試 61、63、66 行的 3 個錯誤。指定重量 Vitest 29／29、scenario matrix、active entrypoint、diff-check PASS。
+- 29 項通過未取代整體 CI RED。CI-1／2／3 均 RETURN_TO_USER：本次指定固定 head 與條件式合併，不擴修或放寬 baseline。來源比較與原始 exit/log 均留本 run。
+- 獨立全新 codex exec session=01a13c37-ef35-7553-a1dc-3e6663a3a27a，exit=0；VERDICT=CLEAN 限提供的 exact-head 靜態 source。Git 自行核驗 UNKNOWN，唯讀命令遭平台拒絕；未傳父對話、記憶、CI 或既有 finding。完整 diff、13 項 source／節錄及 SHA256 manifest 已提供。R-1 無效 live 重量正規化觀察 NO_FIX，未證明合法 exporter 路徑有此輸入。
+- NOT_MERGED，merge SHA=無；CI 未綠，不寫 MERGE START、不貼合併授權句、不執行 merge。Live、Browser、Production、延遲與 Native facts 產生端未驗證，沒有宣稱 PASS。
+- 邊界：不部署、不重啟、不 force、不直推 main、不改保護、不讀 server conf／DB 憑證、不終止他人程序。quota helper 已自然退出，僅重啟本 run 已核對 PID 的 helper，未新增 worktree 或可見 helper 視窗。
+- CI 產生的單一 scripts/__pycache__/local_ingest_policy.cpython-311.pyc 清理遭工具政策拒絕，保留；tracked source 乾淨。全專案進行中分支數未盤點。RESULT.md、REVIEW.md、CI logs、配額與來源 receipts 留 g222-pr-run，無待推產品 commit。本筆日誌提交與推送收據另寫 RESULT，不遞迴新增事件。
+
 ## 2026-10-15T06:00:52.898992+08:00 | G8L-125 | g125-merge-run MERGE DONE Web PR #96；部署準備 BLOCKED
 
 model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 已核對，服務端實際模型未另量測。
