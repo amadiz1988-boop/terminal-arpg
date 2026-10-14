@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { plan, deploy, rollback, parseSql, editFlag, smoke, STATE_DIR } from '../single-item-deploy.mjs';
+import { plan, deploy, rollback, list, status, parseSql, editFlag, smoke, STATE_DIR } from '../single-item-deploy.mjs';
 import { mariadbHooks, serviceHooks, settings, DEFAULTS } from '../deploy/hooks.mjs';
 
 const TOOL = fileURLToPath(new URL('../single-item-deploy.mjs', import.meta.url));
@@ -178,11 +178,16 @@ test('rollback only when a service is dead: char not connected after the map res
   assert.ok(!h.names().includes('smoke'), 'no smoke after rollback');
 });
 
-test('a failing restart with healthy services does not roll back; manual rollback --id swaps only that item', async (t) => {
-  const f = fixture(t), h = fake({ async restart() { throw new Error('exit code noise'); } });
+test('a failing restart with healthy services is DEPLOYED_RESTART_FAILED, not rolled back; manual rollback --id swaps only that item', async (t) => {
+  const f = fixture(t), h = fake({ async restart() { throw new Error('stop failed, old process alive'); } });
   const r = await deploy({ repo: f.repo, target: f.target, item: { id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }, hooks: h.hooks });
-  assert.equal(r.status, 'DEPLOYED');
+  assert.equal(r.status, 'DEPLOYED_RESTART_FAILED');
+  assert.equal(r.receipt.status, 'DEPLOYED_RESTART_FAILED');
   assert.equal(r.receipt.restart_results[0].ok, false);
+  assert.equal(r.restart_error, 'dashboard: stop failed, old process alive');
+  assert.equal(r.receipt.restart_error, r.restart_error);
+  assert.match(r.rollback_hint, /rollback .*--id/);
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard.mjs'), SRC['ops/ro-stack/dashboard.mjs'], 'no auto rollback while services are online');
   const rb = await rollback({ target: f.target, id: r.id, hooks: fake().hooks });
   assert.equal(rb.status, 'ROLLED_BACK');
   assert.equal(read(f.target, 'ops/ro-stack/dashboard.mjs'), TARGET['ops/ro-stack/dashboard.mjs']);
@@ -382,4 +387,69 @@ test('frontend: CLI plan prints each auto-included dependency with its reason', 
   assert.equal(printed.frontend_dependencies.missing_on_target.length, 7, out.stdout);
   assert.ok(printed.frontend_dependencies.missing_on_target.some((d) => /^auto-included: loaded by .*index\.html via <link href>/.test(d.reason)), out.stdout);
   assert.ok(printed.scope.filter((s) => s.auto_included).every((s) => /^auto-included: loaded by /.test(s.reason)));
+});
+
+test('CLI: a restart failure with healthy services exits non-zero with the restart error in the receipt', (t) => {
+  const f = fixture(t), item = path.join(f.dir, 'item.json'), hooks = path.join(f.dir, 'hooks.mjs');
+  fs.writeFileSync(item, JSON.stringify({ id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }));
+  fs.writeFileSync(hooks, "export default { async services() { return { dashboard: true }; }, async restart() { throw new Error('stop failed'); } };\n");
+  const r = spawnSync(process.execPath, [TOOL, 'deploy', '--repo', f.repo, '--target', f.target, '--item', item, '--hooks', hooks, '--execute', 'true'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 2, r.stdout);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.status, 'DEPLOYED_RESTART_FAILED');
+  assert.equal(out.receipt.restart_error, 'dashboard: stop failed');
+});
+
+test('migration failing partway: rollback restores the dump although no SQL reported applied', async (t) => {
+  const f = fixture(t), h = fake({ async applySql() { h.calls.push(['applySql']); throw new Error('ERROR 1054 at line 5'); } });
+  const item = { id: 'mig', category: 'migration', files: ['ops/ro-stack/sql/015-test.sql'] };
+  const r = await deploy({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.equal(r.status, 'FAILED_MIGRATION', JSON.stringify(r));
+  assert.deepEqual(r.receipt.sql.map((q) => [q.attempted, q.applied]), [[true, false]]);
+  assert.ok(r.receipt.dump, 'dump was taken');
+  const rb = await rollback({ target: f.target, id: r.id, hooks: h.hooks });
+  assert.equal(rb.data, 'RESTORED');
+  assert.deepEqual(h.calls.find((c) => c[0] === 'restoreDump'), ['restoreDump', 'tables.sql']);
+  assert.equal(rb.status, 'ROLLED_BACK');
+});
+
+test('list / status: read-only history with backup locations, also for v1 receipts of the previous tool', async (t) => {
+  const f = fixture(t), h = fake();
+  const mig = await deploy({ repo: f.repo, target: f.target, item: { id: 'mig', category: 'migration', files: ['ops/ro-stack/sql/015-test.sql'] }, hooks: h.hooks });
+  const web = await deploy({ repo: f.repo, target: f.target, item: { id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }, hooks: h.hooks });
+  // A v1 receipt as the previous main tool wrote it, its backups/ dir (no receipt) and an unreadable receipt.
+  const state = path.join(f.target, ...STATE_DIR.split('/')), oldId = '20261013T2200-old', v1 = path.join(state, oldId);
+  fs.mkdirSync(path.join(v1, 'prev'), { recursive: true });
+  fs.mkdirSync(path.join(state, 'backups'));
+  fs.writeFileSync(path.join(v1, 'receipt.json'), JSON.stringify({ schema: 'single-item-deploy-receipt-v1', id: oldId, status: 'DEPLOYED', started_at: '2026-10-13 22:00:00', finished_at: '2026-10-13 22:01:00',
+    tiers: ['web'], actions: [], action_results: [], backup: { path: path.join(state, 'backups', 'old.sql'), sha256: 'x', bytes: 1, tables: ['char'] }, files: [{ path: 'a.js', op: 'write', tier: 'web', prev_sha256: 'y', prev_bytes: 1 }] }));
+  fs.mkdirSync(path.join(state, 'broken'));
+  fs.writeFileSync(path.join(state, 'broken', 'receipt.json'), '{not json');
+  const before = snapshot(f.target);
+  const l = list({ target: f.target });
+  assert.equal(l.last, web.id);
+  const byId = Object.fromEntries(l.deploys.map((d) => [d.id, d]));
+  assert.deepEqual(Object.keys(byId).sort(), [oldId, 'broken', mig.id, web.id].sort());
+  assert.equal(byId[web.id].item, 'w'); assert.equal(byId[web.id].status, 'DEPLOYED'); assert.equal(byId[web.id].last, true);
+  assert.deepEqual(byId[web.id].backups.prev_files, ['ops/ro-stack/dashboard.mjs']);
+  assert.equal(byId[web.id].backups.prev_dir, path.join(state, web.id, 'prev'));
+  assert.equal(byId[mig.id].backups.dump, path.join(state, mig.id, 'tables.sql'));
+  assert.deepEqual(byId[mig.id].backups.dump_tables, ['char', 'inventory']);
+  const old = byId[oldId];
+  assert.equal(old.schema, 'single-item-deploy-receipt-v1'); assert.equal(old.status, 'DEPLOYED'); assert.deepEqual(old.tiers, ['web']);
+  assert.equal(old.backups.dump, path.join(state, 'backups', 'old.sql')); assert.deepEqual(old.backups.prev_files, ['a.js']);
+  assert.equal(byId.broken.status, 'RECEIPT_UNREADABLE');
+  const s = status({ target: f.target, id: oldId });
+  assert.equal(s.deploy_status, 'DEPLOYED'); assert.deepEqual(s.files, [{ path: 'a.js', op: 'write', prev_saved: true }]);
+  assert.equal(status({ target: f.target }).id, web.id, 'status without --id reads LAST');
+  assert.throws(() => status({ target: f.target, id: '../x' }), /STATUS_ID_INVALID/);
+  assert.throws(() => status({ target: f.target, id: 'nope' }), /DEPLOY_ID_NOT_FOUND/);
+  for (const args of [['list'], ['status', '--id', mig.id]]) {
+    const r = spawnSync(process.execPath, [TOOL, ...args, '--target', f.target], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stdout);
+    assert.ok(['LIST', 'STATUS'].includes(JSON.parse(r.stdout).status));
+  }
+  assert.deepEqual(snapshot(f.target), before, 'list and status write nothing');
+  const empty = list({ target: path.join(f.dir, 'no-target') });
+  assert.deepEqual([empty.last, empty.deploys], [null, []]);
 });

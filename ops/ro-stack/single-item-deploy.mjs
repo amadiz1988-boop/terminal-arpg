@@ -184,13 +184,14 @@ export async function deploy(opts) {
   for (const s of p.scope.filter((x) => x.kind === 'sql')) {
     const file = path.join(dir, path.posix.basename(s.path));
     fs.writeFileSync(file, src.buf(s.path));
-    const r = { path: s.path };
+    // Recorded before the call: a SQL that fails partway may already have changed the dumped tables.
+    const r = { path: s.path, attempted: true };
+    receipt.sql.push(r); saveReceipt(dir, receipt);
     try { await hooks.applySql({ file }); r.applied = true; } catch (e) { r.applied = false; r.error = e.message; }
     const want = p.scope.filter((x) => x.kind === 'table' && x.sql === s.path && x.action !== 'drop').map((x) => x.name);
     const live = r.applied ? new Set((await hooks.showTables().catch(() => [])).map((t) => t.toLowerCase())) : new Set();
     r.confirmed = want.filter((t) => live.has(t.toLowerCase()));
     r.not_found = want.filter((t) => !live.has(t.toLowerCase()));
-    receipt.sql.push(r);
   }
   if (receipt.sql.some((r) => !r.applied || r.not_found.length)) {
     // SQL problems are reported with the dump kept; they do not kill a service, so no auto rollback.
@@ -205,8 +206,11 @@ export async function deploy(opts) {
   }
   receipt.health = await healthy(hooks, p.needs);
   if (receipt.health.ok) {
-    receipt.status = 'DEPLOYED'; receipt.finished_at = twTime(now()); saveReceipt(dir, receipt);
-    return { status: 'DEPLOYED', id, receipt, plan: strip(p) };
+    // Online but a restart failed: the old process may still run the old code, so this is not done.
+    const failed = receipt.restart_results.filter((r) => !r.ok);
+    if (failed.length) receipt.restart_error = failed.map((r) => `${r.service}: ${r.error}`).join('; ');
+    receipt.status = failed.length ? 'DEPLOYED_RESTART_FAILED' : 'DEPLOYED'; receipt.finished_at = twTime(now()); saveReceipt(dir, receipt);
+    return { status: receipt.status, id, receipt, plan: strip(p), ...(failed.length ? { restart_error: receipt.restart_error, rollback_hint: rollbackCmd(target, id) } : {}) };
   }
   // Only a dead service / failed health swaps this item back.
   receipt.status = 'HEALTH_FAILED'; saveReceipt(dir, receipt);
@@ -244,7 +248,8 @@ export async function rollback({ target, id, hooks = {}, now = Date.now, restart
     restored.push(f.path);
   }
   let data = 'NONE';
-  if (receipt.dump && receipt.sql?.some((s) => s.applied)) {
+  // Any attempted SQL may have changed the dumped tables, also when it failed partway.
+  if (receipt.dump && receipt.sql?.some((s) => s.attempted || s.applied)) {
     try { await hooks.restoreDump({ file: receipt.dump.path }); data = 'RESTORED'; } catch (e) { data = 'RESTORE_FAILED: ' + e.message; }
   }
   const steps = [];
@@ -260,9 +265,40 @@ export async function rollback({ target, id, hooks = {}, now = Date.now, restart
   return { status: receipt.status, id, restored, data, health, tables_left: tablesLeft, retry: receipt.rollback.retry ?? null };
 }
 
+// Read-only history: deploy ids, item, status, time and backup locations from the state dir.
+// Reads v2 receipts and v1 receipts of the previous tool (backup instead of dump, no item field).
+function summary(state, id) {
+  const dir = path.join(state, id);
+  let r;
+  try { r = JSON.parse(fs.readFileSync(path.join(dir, 'receipt.json'), 'utf8')); } catch (e) { return { id, status: 'RECEIPT_UNREADABLE', error: e.code ?? e.message }; }
+  const dump = r.dump ?? r.backup ?? null, prev = path.join(dir, 'prev');
+  return { id, schema: r.schema ?? null, item: r.item ?? null, category: r.category ?? null, ...(r.tiers ? { tiers: r.tiers } : {}), status: r.status ?? null,
+    started_at: r.started_at ?? null, finished_at: r.finished_at ?? null, rolled_back_at: r.rollback?.at ?? null,
+    backups: { prev_dir: fs.existsSync(prev) ? prev : null, prev_files: (r.files ?? []).filter((f) => f.prev_sha256).map((f) => f.path), dump: dump?.path ?? null, dump_tables: dump?.tables ?? null },
+    _r: r };
+}
+const readLast = (state) => { try { return fs.readFileSync(path.join(state, 'LAST'), 'utf8').trim(); } catch { return null; } };
+export function list({ target }) {
+  const state = stateRoot(target), last = readLast(state);
+  const ids = fs.existsSync(state) ? fs.readdirSync(state, { withFileTypes: true }).filter((e) => e.isDirectory() && SAFE_ID.test(e.name) && fs.existsSync(path.join(state, e.name, 'receipt.json'))).map((e) => e.name).sort() : [];
+  return { status: 'LIST', report_only: true, state_dir: state, last, deploys: ids.map((id) => { const { _r, ...s } = summary(state, id); return { ...s, last: id === last }; }) };
+}
+export function status({ target, id }) {
+  const state = stateRoot(target);
+  id ??= readLast(state);
+  if (!id || !SAFE_ID.test(id)) throw fail('STATUS_ID_INVALID', { id: id ?? null });
+  if (!fs.existsSync(path.join(state, id, 'receipt.json'))) throw fail('DEPLOY_ID_NOT_FOUND', { id });
+  const { _r: r, ...s } = summary(state, id);
+  return { ...s, deploy_status: s.status, status: 'STATUS', report_only: true, last: id === readLast(state),
+    files: (r?.files ?? []).map((f) => ({ path: f.path, op: f.op ?? null, prev_saved: !!f.prev_sha256 })),
+    sql: (r?.sql ?? []).map((q) => ({ path: q.path, applied: q.applied ?? null, error: q.error ?? null })),
+    restart_results: (r?.restart_results ?? []).map((x) => ({ service: x.service, ok: x.ok, error: x.error ?? null })),
+    restart_error: r?.restart_error ?? null, health_ok: r?.health?.ok ?? null, rollback: r?.rollback ? { status: r.status, data: r.rollback.data, attempts: r.rollback.attempts, retry: r.rollback.retry ?? null } : null };
+}
+
 const USAGE = 'plan|deploy --item <items/x.json> --target <root> [--repo <src>] [--ref R] [--range A...B] [--files a,b] [--category c] '
   + '[--binary exe] [--flag-file f] [--value v] [--service s] [--production true] [--hooks m.mjs] [--execute true] | '
-  + 'rollback --target <root> [--id id] [--production true] [--hooks m.mjs] --execute true | smoke --smoke-origin url [--secrets env]';
+  + 'rollback --target <root> [--id id] [--production true] [--hooks m.mjs] --execute true | list --target <root> | status --target <root> [--id id] | smoke --smoke-origin url [--secrets env]';
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -270,6 +306,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const run = async () => {
     if (cmd === 'smoke') return smoke({ origin: a['smoke-origin'] ?? process.env.DEPLOY_WEB_ORIGIN ?? 'http://127.0.0.1:8788', secretsFile: a.secrets });
     if (!a.target) throw fail('USAGE', { usage: USAGE });
+    if (cmd === 'list') return list({ target: a.target });
+    if (cmd === 'status') return status({ target: a.target, id: a.id });
     const production = a.production === 'true';
     const hooks = { ...(production ? productionHooks(a.target) : {}), ...(a.hooks ? (await import(pathToFileURL(path.resolve(a.hooks)).href)).default : {}) };
     if (cmd === 'rollback') return a.execute === 'true' ? rollback({ target: a.target, id: a.id, hooks }) : { status: 'DRY_RUN', note: 'add --execute true' };

@@ -11,7 +11,7 @@
 3. **目標狀態實查。** 經 hook 查實際資料表（`SHOW TABLES`）與服務在線（login／char／map、map 與 char 連線、Dashboard HTTP）。缺的前置條件逐條列在 `missing`；只自動補安全項目（缺的目錄，列在 `auto_fill`），其他只回報。
 4. **只備份會被覆蓋的部分。** 該項被覆蓋的檔案、前一版 binary、被改的設定檔放入 `<target>/.local/single-item-deploy/<id>/prev/`；DB 寫入前只 dump 受影響且已存在的資料表。寫入為原子替換並核對 SHA-256；Windows 上執行中的 binary 先改名再換入。路徑必須在 repo／目標內（實體路徑確認）。
 5. **完成＝所需服務在線。** web／static／backend／flag(dashboard)：Dashboard 回應；native／npc／config(conf)：map-server 在線且 char 已連線（不比對在線人數）；migration：`SHOW TABLES` 確認建立的表存在。
-6. **只在服務掛掉或健康檢查失敗時回滾該項。** 重啟指令的 exit code 只記錄；服務健康即算完成。寫入中途失敗時立即換回該項檔案（尚未重啟）。SQL 失敗記 `FAILED_MIGRATION` 並保留 dump，不自動回滾，可手動 `rollback --id`。
+6. **只在服務掛掉或健康檢查失敗時回滾該項。** 重啟失敗不觸發回滾；服務仍健康時回報 `DEPLOYED_RESTART_FAILED`（exit 2，receipt 記 `restart_error`），可手動 `rollback --id`。寫入中途失敗時立即換回該項檔案（尚未重啟）。SQL 失敗記 `FAILED_MIGRATION` 並保留 dump，不自動回滾，可手動 `rollback --id`。
 7. **冒煙獨立、只回報。** `smoke` 不在 deploy／rollback 內執行，不阻擋部署，不觸發回滾。
 8. **前端依賴自動補齊（使用者 23:27 裁定）。** 項目含前端檔（`ops/ro-stack/dashboard/**` 或 `public/**` 下的 html／js／mjs／css）時，plan 追蹤它載入的檔：`<script src>`、`<link href>`、靜態與動態 import、CSS `@import`／`url()`、完整的 `/ro/` 資產路徑（`/x` 對應 `ops/ro-stack/dashboard/x`，`/ro/x` 對應 `public/ro/x`，與 `dashboard.mjs` 的 `serveFile` 相同）。目標缺、來源提交有的檔自動加入範圍，理由寫成「loaded by X via <script src>」並列在 `frontend_dependencies`；自動加入的前端檔再往下追。目標缺、來源提交也沒有的檔以 `MISSING_FRONTEND_DEPENDENCY` 阻擋，不降為警告。目標已有的檔不開啟，追蹤只走本項目的依賴圖。外部網址、`/api/`、模板字串與字串前綴不追。
 
@@ -41,10 +41,13 @@ node ops/ro-stack/single-item-deploy.mjs plan     --item <items/x.json> --target
                                                    [--category c] [--binary exe] [--flag-file f] [--value v] [--service s] [--production true] [--hooks m.mjs]
 node ops/ro-stack/single-item-deploy.mjs deploy   （同上） --execute true
 node ops/ro-stack/single-item-deploy.mjs rollback --target <root> --id <id> [--production true] [--hooks m.mjs] --execute true
+node ops/ro-stack/single-item-deploy.mjs list     --target <root>
+node ops/ro-stack/single-item-deploy.mjs status   --target <root> [--id <id>]
 node ops/ro-stack/single-item-deploy.mjs smoke    [--smoke-origin url] [--secrets env]
 ```
 
 - `plan`：乾跑，輸出 `scope`（每條 `reason`）、`skipped`、`needs`、`target_state`、`missing`、`auto_fill`、`backups`、`warnings`，不寫任何檔。`status` 為 `READY` 或 `MISSING_PREREQUISITES`。
+- `list`／`status`：唯讀，列出部署 ID、項目、狀態、時間與備份位置（prev/ 目錄、dump 路徑）；可讀舊版 v1 receipt。`status` 省略 `--id` 時讀 LAST。
 - `deploy` 沒有 `--execute true` 時只輸出 plan；`MISSING_PREREQUISITES` 時回 `BLOCKED`，不寫任何檔。
 - `--production true` 接正式 hook；目標路徑含 `production` 而沒加此旗標時列 `PRODUCTION_FLAG_REQUIRED`。非正式目標以 `--hooks <module.mjs>`（default export）提供 hook。
 - Hook 介面：`services()`、`restart({service})`、`showTables()`、`dumpTables({tables,out})`、`applySql({file})`、`restoreDump({file})`。項目需要卻缺少時列 `HOOK_REQUIRED`。
@@ -68,7 +71,7 @@ DB 帳密只走既有機制：`RO_DB_ROOT_PASSWORD`（root），否則目標 `.l
 
 ## 回滾
 
-`rollback --id`：先核對 prev 副本與 dump 的位元組數及 SHA-256，再換回該項檔案／binary／設定檔、刪除新加的檔；有 dump 且 SQL 已執行時還原 dump；重跑同一組重啟並做同一健康檢查，不跑冒煙。完成為 `ROLLED_BACK`，否則 `ROLLBACK_PENDING`（附 `retry` 指令）。新建立的資料表不刪，列在 `tables_left`。
+`rollback --id`：先核對 prev 副本與 dump 的位元組數及 SHA-256，再換回該項檔案／binary／設定檔、刪除新加的檔；有 dump 且 SQL 已嘗試執行（含中途失敗）時還原 dump；重跑同一組重啟並做同一健康檢查，不跑冒煙。完成為 `ROLLED_BACK`，否則 `ROLLBACK_PENDING`（附 `retry` 指令）。新建立的資料表不刪，列在 `tables_left`。
 
 ## 待補
 
