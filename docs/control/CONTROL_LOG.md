@@ -1,3 +1,12 @@
+## 2026-10-15T07:25:00+08:00 | G8L-232 / G8L-231 | 世界樹玩家流程測試 RESULT ＋ #97 部署 BLOCKED
+
+- 未通過／未跑：(a) 回世界樹 FAIL；(c)(d)(e) NOT RUN，原因是測試角色沒有補給條件，需要 GM。#97 未部署。
+- 測試角色：TEST_PLAYER 帳號 2000170／cid 150111（Lv1 初心者，0 zeny）。只用玩家 API，沒有用 GM 端點，也沒有改正式機。
+- (b) 世界樹內 5 項服務（商人、精煉、倉庫、卡片合成、轉職）PASS，都是 SAME_MAP。從世界樹外（prontera）5 項 PASS，都是 CROSS_MAP，有傳送也有開畫面，沒有出現戰鬥中不能進入的阻擋。精煉第一次是 REFINE_SNAPSHOT_STALE，重試通過。
+- (a) 正式版 Web 沒有回世界樹按鈕；用世界地圖傳送 g8l_hub 回 409「伺服器操作失敗」。
+- (c)(d) 用彩虹橋設 prt_fild08 掛機被 Native 拒絕，原因是 SUPPLY_POLICY_UNAVAILABLE（WORLD_MAP_SUPPLY_REQUIRED）。城鎮傳送 prontera 正常，冷卻 60 秒符合設計。
+- (e) 需要先掛機，所以 NOT RUN。
+- #97 BLOCKED：新的 restart-map.ps1 要求 GhostIslandRO-CanonicalMap 以 SYSTEM／ServiceAccount 執行，但正式機目前是 Administrator／S4U。改排程不在清單內，所以沒有換檔，也沒有重啟。正式檔案備份在 E:\codex-task-data\g231-deploy\G8L-231-web-20261015T070815\prev\。
 ## 2026-10-15 07:18:55 UTC+8 | G8L-90 | g104-review-run RESULT REVIEW_ONLY NOT_CLEAN
 
 model=gpt-6.1-sol effort=ultra；本run launcher及fresh codex exec argv核對。獨立審查read-only／ephemeral、exact head14ea19b8b5f2230485dc48de5f948fdac005006c、固定main858f68457a7db23f9ddc34dfdf44d7cedad77ddd，CLI exit0，VERDICT=NOT_CLEAN。
