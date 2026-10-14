@@ -102,6 +102,9 @@ function Get-GitBlob {
 function Normalize-AuthorizedPath {
   param([Parameter(Mandatory = $true)][string]$Path)
   $normalized = $Path.Trim().Replace('\', '/')
+  if ($normalized -match '(?i)(^|/)private-assets/local-ingest(/|$)') {
+    throw "LOCAL_INGEST_NEVER_DEPLOY:$Path"
+  }
   if ($normalized.StartsWith('/') -or $normalized.Contains('../') -or $normalized.Contains('/./')) {
     throw "UNAUTHORIZED_PATH:$Path"
   }
@@ -110,6 +113,11 @@ function Normalize-AuthorizedPath {
 }
 
 function Resolve-DeploymentInputs {
+  foreach ($root in @($sourceRoot, $StagingRoot, $ProductionRoot)) {
+    if ($root -and $root.Replace('\', '/') -match '(?i)(^|/)private-assets/local-ingest(/|$)') {
+      throw "LOCAL_INGEST_NEVER_DEPLOY:$root"
+    }
+  }
   if ($Precheck -eq $Deploy) { throw 'SELECT_EXACTLY_ONE_OF_PRECHECK_OR_DEPLOY' }
   $commit = Invoke-GitText @('rev-parse', '--verify', "$SourceCommit^{commit}")
   $parent = Invoke-GitText @('rev-parse', '--verify', "$commit^")

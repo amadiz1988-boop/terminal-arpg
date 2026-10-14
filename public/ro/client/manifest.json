@@ -3933,7 +3933,10 @@
       "source": "data.grf:data\\texture\\유저인터페이스\\item\\응급처치상자.bmp",
       "output": "public/ro/client/items/Firstaid_Box_25.bmp",
       "sha256": "6c8f129a167cb93030988f46d2cc92a069fdb64c2ae7739360613c6724366734"
-    }
+    },
+    {"kind":"item","key":"Orange_Potion","itemId":502,"assetKind":"item-icon","source":"data.grf:data\\texture\\유저인터페이스\\item\\주홍포션.bmp","output":"public/ro/client/items/Orange_Potion.bmp","sha256":"433d7ca1e845bdd9a3e17d6963f88cd7c456b6444a97add9ee5e9df6cde76633"},
+    {"kind":"item","key":"Yellow_Potion","itemId":503,"assetKind":"item-icon","source":"data.grf:data\\texture\\유저인터페이스\\item\\노란포션.bmp","output":"public/ro/client/items/Yellow_Potion.bmp","sha256":"16fd3b49e7c4a327278ecf12bc38f75e3ead807e24ba4bbb1b908187755cae21"},
+    {"kind":"item","key":"Berserk_Potion","itemId":657,"assetKind":"item-icon","source":"data.grf:data\\texture\\유저인터페이스\\item\\버서크포션.bmp","output":"public/ro/client/items/Berserk_Potion.bmp","sha256":"1c736b664efa9eeffd20adec2c79628f42f1f2b1ae0242f06a8c893bd7d59c5a"}
   ],
   "derived": [
     {
@@ -7141,7 +7144,10 @@
       "source": "public/ro/client/items/Firstaid_Box_25.bmp",
       "output": "public/ro/client/items/Firstaid_Box_25.png",
       "sha256": "f7742e3eb294ca72db3a2a5ce7dd945fb4d2544b61a06968ff70ae1a3af6aca1"
-    }
+    },
+    {"kind":"item-icon-png","key":"Orange_Potion","source":"public/ro/client/items/Orange_Potion.bmp","output":"public/ro/client/items/Orange_Potion.png","sha256":"2a40ef6981a4eed1e5e31d309f2ec26f144f2d4087a62e5e72a8ca9af57ed25e"},
+    {"kind":"item-icon-png","key":"Yellow_Potion","source":"public/ro/client/items/Yellow_Potion.bmp","output":"public/ro/client/items/Yellow_Potion.png","sha256":"596533f82825938e112a08c95f4273503271c728b961e89cd8a004346c470963"},
+    {"kind":"item-icon-png","key":"Berserk_Potion","source":"public/ro/client/items/Berserk_Potion.bmp","output":"public/ro/client/items/Berserk_Potion.png","sha256":"ef03e008b5232028f35e86d5f7f5ecee07793f6634ccf751c6ed4b063531ef9e"}
   ],
   "itemIconCoverage": {
     "generatedAt": "2026-09-14T16:27:39.727Z",

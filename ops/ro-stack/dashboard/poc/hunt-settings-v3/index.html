@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>掛機設定 V3 · 隔離預覽</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<main class="hs-shell">
+  <header class="hs-head glass">
+    <div class="hs-title">
+      <b>掛機設定</b>
+      <span class="hs-sub">預設即可開始掛機，進階設定可略過</span>
+    </div>
+    <button id="resetAll" class="pill ghost" type="button">恢復預設</button>
+  </header>
+
+  <section class="glass hs-preview" aria-label="原型預覽控制">
+    <span class="kicker">原型預覽 · 職業</span>
+    <div id="jobPicker" class="seg small" role="radiogroup"></div>
+  </section>
+
+  <section class="glass hs-loop" aria-label="掛機循環">
+    <div class="loop-steps" id="loopSteps"></div>
+    <p class="loop-rule" id="loopSummary"></p>
+  </section>
+
+  <nav class="seg main" role="tablist" id="mainTabs">
+    <button role="tab" data-tab="combat" aria-selected="true">戰鬥</button>
+    <button role="tab" data-tab="supply" aria-selected="false">補給</button>
+  </nav>
+
+  <div id="panel"></div>
+  <p class="legend">
+    <span class="tag ok">已接通</span> Native 已有欄位
+    <span class="tag wire">待接通</span> 需補 Web/Native 對應
+    <span class="tag plan">規劃中</span> 尚未開放
+  </p>
+</main>
+
+<footer class="savebar glass">
+  <span id="dirtyNote">目前為預設設定</span>
+  <button id="saveBtn" class="pill primary" type="button">儲存設定</button>
+</footer>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card glass">
+    <header><b id="sheetTitle"></b><button class="pill ghost" id="sheetClose" type="button">完成</button></header>
+    <div id="sheetBody" class="sheet-body"></div>
+  </div>
+</div>
+<script src="./app.js"></script>
+</body>
+</html>

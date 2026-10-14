@@ -63,6 +63,8 @@ export function scenario() {
     },
     getOwnershipCommand: async () => ({ status: 'CONFIRMED' }),
     readAgentStateRow: async () => ({ controlOwner: 'SERVER_AGENT', agentMode: observation.mode, revision: observation.revision }),
+    getOwnershipStatus: async () => ({ revision: observation.revision,
+      targetRules: { supplyPolicy: nativeSupplyPolicy(defaultCanonicalConfig()) } }),
     readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: observation.map }),
     readCharacterSavePoint: async () => ({ map: 'prontera' }),
     readServerAgentDialog: async () => ({ active: false }),

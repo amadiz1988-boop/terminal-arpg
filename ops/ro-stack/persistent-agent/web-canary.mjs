@@ -65,6 +65,15 @@ const livePhases = new Set([
   'RELEASING',
   'IDLE',
 ]);
+// Native live_runtime_phase values of the supply cycle. `phase` collapses the
+// maintenance ones to IDLE, so they are projected separately as `supplyPhase`.
+export const supplyCyclePhases = new Set([
+  'SUPPLY',
+  'SUPPLY_HOME_REQUIRED',
+  'INVENTORY_MAINTENANCE',
+  'DEATH_TOWN_MAINTENANCE',
+  'RETURN_TO_FARM',
+]);
 
 function parseTimestampMs(value) {
   if (value == null) return null;
@@ -108,12 +117,17 @@ export function createLiveStatusView(row, { now = Date.now(), maxAgeMs = LIVE_ST
     sp: toInteger(row.sp),
     maxSp: toInteger(row.maxSp),
     zeny: toInteger(row.zeny),
+    weight: toInteger(row.weight),
+    maxWeight: toInteger(row.maxWeight),
     map: row.map ? String(row.map) : null,
     x: toInteger(row.x),
     y: toInteger(row.y),
     phase: livePhases.has(String(row.runtimePhase))
       ? String(row.runtimePhase)
       : 'IDLE',
+    supplyPhase: supplyCyclePhases.has(String(row.runtimePhase))
+      ? String(row.runtimePhase)
+      : null,
     supplyItemId: toInteger(row.supplyItemId),
     supplyItemAmount: toInteger(row.supplyItemAmount),
     revision: toInteger(row.revision),

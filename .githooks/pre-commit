@@ -1,0 +1,9 @@
+#!/bin/sh
+# R3/R5 commit gate: docs/project-control/structure-efficiency-direction-v1.md
+# Enabled with: git config core.hooksPath .githooks
+# Checks only the content staged for this commit. --no-verify is not permitted by policy.
+root="$(git rev-parse --show-toplevel)" || exit 1
+if [ ! -f "$root/scripts/check-structure-budget.mjs" ]; then
+  exit 0
+fi
+exec node "$root/scripts/check-structure-budget.mjs" --staged --root "$root"

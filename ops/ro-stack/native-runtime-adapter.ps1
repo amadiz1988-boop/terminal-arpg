@@ -14,6 +14,7 @@ $native = Join-Path $runtime 'rathena'
 $launcher = Join-Path $ProductionRoot 'ops\ro-stack\ro-stack.ps1'
 . (Join-Path $PSScriptRoot 'procdump-process-identity.ps1')
 . (Join-Path $PSScriptRoot 'governance-json.ps1')
+. (Join-Path $PSScriptRoot 'job-breakaway-launch.ps1')
 # Windows PowerShell 5.1 started below pwsh 7 can inherit a PowerShell 7
 # PSModulePath and load the wrong Utility module. Callers pass a normalized
 # environment; a mismatch fails here instead of silently voiding hash gates.
@@ -30,13 +31,19 @@ function Invoke-BoundedLauncher([string]$Launcher, [string]$LauncherAction, [str
   $out = Join-Path $LogRoot ('native-adapter-{0}-{1}.out.log' -f $LauncherAction, $stamp)
   $err = Join-Path $LogRoot ('native-adapter-{0}-{1}.err.log' -f $LauncherAction, $stamp)
   $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-  $null = $process.Handle
-  if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { throw 'LAUNCHER_TIMEOUT' }
+  # Content-port of 56ba: only the verified CIM worker starts long-lived services.
+  $independent = $LauncherAction -cin @('start','restart')
+  if ($independent) {
+    $process = Start-CimDetachedLauncher -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',$Launcher,'-Action',$LauncherAction) -WorkingDirectory (Get-Location).Path -StandardOutput $out -StandardError $err
+  } else {
+    $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $Launcher + '"'),'-Action',$LauncherAction) -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+    $null = $process.Handle
+  }
+  if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { try { $process.Kill() } finally { $process.Close() }; throw 'LAUNCHER_TIMEOUT' }
   foreach ($log in @($out, $err)) {
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
   }
-  return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err }
+  try { return [pscustomobject]@{ exit_code = $process.ExitCode; stdout = $out; stderr = $err; job_independence=$(if($independent){$process.Evidence}else{$null}) } } finally { $process.Close() }
 }
 
 function Get-Snapshot {
@@ -45,16 +52,19 @@ function Get-Snapshot {
   $counts = [ordered]@{}
   $pids = [ordered]@{}
   $processes = [ordered]@{}
+  $nativePortOwners = [ordered]@{}
   $pass = $true
   foreach ($entry in @(@('login',6901),@('char',6122),@('map',5122))) {
     $name = [string]$entry[0]; $port = [int]$entry[1]
     $matches = @($all | Where-Object Name -eq ($name + '-server.exe'))
     $counts[$name] = $matches.Count
     $holders = @($listeners | Where-Object LocalPort -eq $port | Select-Object -ExpandProperty OwningProcess -Unique)
+    $nativePortOwners[$name] = @($holders | ForEach-Object { [int]$_ })
     if ($matches.Count -ne 1 -or $holders.Count -ne 1) { $pass = $false; continue }
     $pids[$name] = [int]$matches[0].ProcessId
     $processes[$name] = [ordered]@{ pid = [int]$matches[0].ProcessId; executable_path = [string]$matches[0].ExecutablePath;
-      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null }) }
+      started_at = $(if ($matches[0].CreationDate) { ([DateTime]$matches[0].CreationDate).ToUniversalTime().ToString('o') } else { $null });
+      in_any_job = $(try { Test-ProcessInAnyJob ([int]$matches[0].ProcessId) } catch { $null }) }
     if ([string]$matches[0].ExecutablePath -ine (Join-Path $native ($name + '-server.exe')) -or
         $holders[0] -ne $matches[0].ProcessId) { $pass = $false }
   }
@@ -63,6 +73,32 @@ function Get-Snapshot {
       (-not $_.CommandLine -or $_.CommandLine -match 'openkore|\bkore\.pl')) }).Count
   $dashboard = @($listeners | Where-Object LocalPort -eq 8788 | Select-Object -ExpandProperty OwningProcess -Unique)
   $db = @($listeners | Where-Object LocalPort -eq 3307 | Select-Object -ExpandProperty OwningProcess -Unique)
+  # Read-only host/service facts support a separately authorized reboot bridge.
+  $counts.dashboard = @($all | Where-Object { $_.Name -ieq 'node.exe' -and $_.CommandLine -match 'dashboard\.mjs' }).Count
+  $counts.database = @($all | Where-Object Name -match '^(mariadbd|mysqld)\.exe$').Count
+  $services = [ordered]@{}
+  foreach ($entry in @(@('dashboard',$dashboard),@('database',$db))) {
+    $ids = @($entry[1]); $name = [string]$entry[0]
+    if ($ids.Count -eq 1) {
+      try {
+        $identity = Get-LaunchProcessIdentity ([int]$ids[0])
+        $identity.sha256 = $identity.executable_sha256
+        $services[$name] = $identity
+      } catch { $services[$name] = $null }
+    }
+  }
+  $hostBoot = $null
+  try {
+    $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+    $machine = Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop
+    if ($machine.UUID -and $os.LastBootUpTime) {
+      $hostBoot = [ordered]@{ source='Win32_OperatingSystem.LastBootUpTime'; host_id=[string]$machine.UUID;
+        boot_utc=([DateTime]$os.LastBootUpTime).ToUniversalTime().ToString('o') }
+    }
+  } catch { $hostBoot = $null }
+  $launchers = @($all | Where-Object { $_.Name -match '^(powershell|pwsh)\.exe$' -and
+    $_.CommandLine -match 'ro-stack\.ps1' -and $_.CommandLine -match '(?i)(-Action\s+|"-Action"\s+")(start|restart|stop)' } |
+    Select-Object -ExpandProperty ProcessId)
   if ($dashboard.Count -ne 1 -or $db.Count -ne 1 -or $openkore -ne 0) { $pass = $false }
   $capture = $null
   $identity = $null
@@ -98,15 +134,62 @@ function Get-Snapshot {
     }
     if ($identity.PROCESS_IDENTITY_MATCH -ne 'YES') { $capture = $null }
   }
-  return [pscustomobject]@{pass=$pass; counts=$counts; pids=$pids; processes=$processes; openkore_runtime_count=$openkore;
+  return [pscustomobject]@{pass=$pass; counts=$counts; pids=$pids; processes=$processes; native_port_owners=$nativePortOwners;
+    launcher_pids=@($launchers | ForEach-Object { [int]$_ }); lifecycle_lock_present=[bool](Test-Path -LiteralPath (Join-Path $runtime 'lifecycle.lock'));
+    openkore_runtime_count=$openkore;
     dashboard_pid= $(if($dashboard.Count -eq 1){$dashboard[0]}else{0}); database_pid=$(if($db.Count -eq 1){$db[0]}else{0});
-    procdump_receipt=$capture; procdump_process_identity=$identity; procdump_account=$dumpAccount; measured_at=[DateTime]::UtcNow.ToString('o')}
+    procdump_receipt=$capture; procdump_process_identity=$identity; procdump_account=$dumpAccount;
+    host_boot=$hostBoot;services=$services;measured_at=[DateTime]::UtcNow.ToString('o')}
+}
+
+
+function Invoke-KrmNativeGate($lease, [string]$Owner, [string]$LeaseId, [string]$Action) {
+    $gateScript = Join-Path $PSScriptRoot 'krm-release-executor.mjs'
+    $gateArgs = @($gateScript,'--action','native-gate','--production-root',$ProductionRoot.TrimEnd('\'),
+      '--transaction',[string]$lease.transaction_id,'--owner',$Owner,'--lease-id',$LeaseId,'--native-action',$Action)
+    if (@($gateArgs | Where-Object { $_ -match '["\r\n]' -or $_.EndsWith('\') }).Count) { throw 'KRM_NATIVE_GATE_ARGUMENT_INVALID' }
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $startInfo.Arguments = ($gateArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+    try {
+      if (-not $process.Start()) { throw 'KRM_NATIVE_GATE_FAILED' }
+      $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+      $stderrTask = $process.StandardError.ReadToEndAsync()
+      # The gate re-verifies every sealed payload byte; 6,000+ files need more than 30 s on a cold cache.
+      $gateTimeoutMs = 300000
+      if (-not $process.WaitForExit($gateTimeoutMs)) { $process.Kill(); throw 'KRM_NATIVE_GATE_TIMEOUT' }
+      if ($process.ExitCode -ne 0) { throw 'KRM_NATIVE_GATE_FAILED' }
+      if (-not $stdoutTask.Wait(1000) -or -not $stderrTask.Wait(1000)) { throw 'KRM_NATIVE_GATE_OUTPUT_TIMEOUT' }
+      try { $gate = $stdoutTask.Result | ConvertFrom-Json -ErrorAction Stop } catch { throw 'KRM_NATIVE_GATE_INVALID' }
+    } finally { $process.Dispose() }
+    if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    return $gate
 }
 
 # Lease identity is exact: explicit UTF-8 JSON and ordinal comparison. Unicode
 # owner names are compared as written, with no case folding or normalization.
 function Assert-NativeLeaseOwned([string]$RuntimeRoot, [string]$Owner, [string]$LeaseId) {
   $lease = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-lease\lease.json')
+  if ([string]$lease.promotion_mode -ceq 'CI824_KRM_GOVERNED_SUCCESSOR_V1') {
+    $ordinal = [StringComparison]::Ordinal
+    if ($Action -cnotin @('stop','start') -or [string]::IsNullOrEmpty($Owner) -or
+        [string]::IsNullOrEmpty($LeaseId) -or [string]$lease.transaction_id -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$' -or
+        -not [string]::Equals([string]$lease.owner_task_id, $Owner, $ordinal) -or
+        -not [string]::Equals([string]$lease.lease_id, $LeaseId, $ordinal) -or
+        -not [string]::Equals([string]$lease.status, 'ACTIVE', $ordinal)) { throw 'KRM_NATIVE_LEASE_NOT_OWNED' }
+    $gate = Invoke-KrmNativeGate $lease $Owner $LeaseId $Action
+    if ($gate.eligible -isnot [bool] -or $gate.eligible -ne $true) { throw 'KRM_NATIVE_GATE_INELIGIBLE' }
+    $script:krmAbort = $gate.abort -eq $true
+    $script:krmGovernedSuccessor = $true
+    return
+  }
   $state = Read-GovernanceJson (Join-Path $RuntimeRoot 'production-deployment-state.json')
   $postDebt = [string]$lease.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
   $pendingPath = if ($postDebt) { 'post-debt-successor.pending.json' } else { 'first-github-first-promotion.pending.json' }
@@ -195,6 +278,26 @@ if ($Action -eq 'stop-remaining') {
 # environment, guard and exactly one replacement. No replacement runtime engine.
 $launch = Invoke-BoundedLauncher $launcher $Action (Join-Path $runtime 'logs')
 if ($launch.exit_code -ne 0) { throw 'EXISTING_LIFECYCLE_FAILED' }
+if ($Action -ceq 'start' -and $script:krmGovernedSuccessor) {
+  $after = Get-Snapshot
+  foreach ($name in @('login','char','map')) {
+    if ($after.counts[$name] -ne 1 -or $after.processes[$name].in_any_job -ne $false -or
+        @($after.native_port_owners[$name]).Count -ne 1 -or $after.native_port_owners[$name][0] -ne $after.pids[$name]) {
+      throw ('KRM_ORDINARY_START_IDENTITY_UNPROVEN_'+$name)
+    }
+  }
+  $lease=Read-GovernanceJson (Join-Path $runtime 'production-deployment-lease/lease.json')
+  $proofSuffix = if ($script:krmAbort) { '/abort/authority' } else { '/authority' }
+  $proofRoot=Join-Path $runtime ('krm-transactions/'+$lease.transaction_id+$proofSuffix)
+  New-Item -ItemType Directory -Force -Path $proofRoot | Out-Null
+  $startProof = @{
+    schema_version='krm-start-ownership-v1';role='native';transaction_id=$lease.transaction_id;
+    lease_id=$lease.lease_id;fencing_generation=$lease.fencing_generation;bundle_sha256=$lease.bundle_sha256;
+    config_identity_sha256=$lease.config_identity_sha256;launcher=$launch.job_independence;
+    services=$after.processes;launcher_script=@{path=$launcher;sha256=(Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash};
+    observed_at=[DateTime]::UtcNow.ToString('o')}
+  Write-LaunchEvidence (Join-Path $proofRoot 'native-start-ownership.json') $startProof
+}
 if ($Action -eq 'stop') {
   $left = @(Get-CimInstance Win32_Process | Where-Object Name -in @('login-server.exe','char-server.exe','map-server.exe'))
   $ports = @(Get-NetTCPConnection -State Listen | Where-Object LocalPort -in @(6901,6122,5122))

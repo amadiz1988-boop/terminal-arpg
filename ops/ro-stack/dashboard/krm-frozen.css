@@ -149,8 +149,12 @@
   left: calc(var(--shop-list-w) + 16px);
   width: min(430px, calc(100% - var(--shop-list-w) - 24px));
   min-width: 0;
-  height: 124px;
+  height: min(340px, calc(100% - 16px));
 }
+.shop-scene .town-service-bag-window > .titlebar,
+.shop-scene .town-service-bag-window > .town-service-tabs,
+.shop-scene .town-service-bag-window > .town-service-foot { flex-shrink: 0; }
+.shop-scene .town-service-bag-grid > .town-service-empty { grid-column: 1 / -1; }
 /* Glass theme: the merchant film shows through every panel. */
 .shop-scene .town-service-window {
   border: 1px solid rgb(255 214 150 / 45%);
@@ -663,7 +667,7 @@
 
 /* Shop on phones: the film fills the scene; merchant on top, list, then bag. */
 @media (max-width: 520px) {
-  .minimap-wrap.town-service-open:has(.shop-scene) { height: 640px; }
+  .minimap-wrap.town-service-open:has(.shop-scene) { height: 768px; }
   .shop-scene {
     background: linear-gradient(rgb(27 15 7 / 45%), rgb(27 15 7 / 65%)),
       url('/assets/ui-themes/merchant-trump/merchant-poster.jpg') 74% top / cover;
@@ -685,7 +689,7 @@
   }
   .shop-scene > .town-service-window:not(.town-service-bag-window) {
     top: 214px;
-    bottom: 150px;
+    bottom: 278px;
     left: 8px;
     width: calc(100% - 16px);
     height: auto;
@@ -696,7 +700,7 @@
     bottom: 8px;
     left: 8px;
     width: calc(100% - 16px);
-    height: 134px;
+    height: 262px;
   }
 }
 

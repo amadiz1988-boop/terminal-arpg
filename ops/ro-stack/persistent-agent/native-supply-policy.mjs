@@ -1,6 +1,11 @@
 // Convert one character's saved configuration into the bounded native policy.
 // Names are deliberately excluded: item identity must be a numeric rAthena ID.
-export function nativeSupplyPolicy(config) {
+// HUNT_SETTINGS_V3: with the matching Native, healing rows (501-504) share one
+// combined threshold, the largest configured healing minimum.
+const HEAL_TOTAL_ITEMS = new Set([501, 502, 503, 504]);
+import { supplyWeightCommandEnabled, validatePotionWeights } from '../dashboard/supply-weight-policy.mjs';
+export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'undefined' &&
+  process.env?.PA_HUNT_SAFETY_V1_ENABLED === '1', weightSupported = supplyWeightCommandEnabled() } = {}) {
   const supply = config?.supply;
   const enabled = supply?.enabled;
   const storageEnabled = supply?.services?.storage?.enabled;
@@ -46,6 +51,27 @@ export function nativeSupplyPolicy(config) {
   if (buyRules.length > 32) throw new Error('SUPPLY_POLICY_UNAVAILABLE');
   if (new Set(buyRules.map((row) => row.itemId)).size !== buyRules.length)
     throw new Error('SUPPLY_POLICY_UNAVAILABLE');
+  const healMinimums = buyRules.filter((row) => HEAL_TOTAL_ITEMS.has(row.itemId)).map((row) => row.minAmount);
+  let weightPolicy = {};
+  if (supply.potionWeights !== undefined) {
+    if (!weightSupported) throw new Error('SUPPLY_WEIGHT_NATIVE_UNAVAILABLE');
+    const errors = validatePotionWeights(supply.potionWeights, weightTriggerPercent);
+    if (errors.length) throw new Error(errors[0].code);
+    const withdrawRules = (supply.services.withdraw.rules ?? []).filter(row => row.disabled !== true).map(row => {
+      const itemId = Number(row.item), minAmount = row.minAmount, maxAmount = row.maxAmount;
+      if (!Number.isSafeInteger(itemId) || itemId < 1 || itemId > 1_000_000 ||
+          !Number.isSafeInteger(minAmount) || minAmount < 0 || !Number.isSafeInteger(maxAmount) ||
+          maxAmount < Math.max(1, minAmount) || maxAmount > 30_000) throw new Error('SUPPLY_WEIGHT_INVALID');
+      return { itemId, minAmount, maxAmount };
+    });
+    if (withdrawRules.length > 32 || new Set(withdrawRules.map(row => row.itemId)).size !== withdrawRules.length ||
+        typeof supply.services.withdraw.enabled !== 'boolean') throw new Error('SUPPLY_WEIGHT_INVALID');
+    weightPolicy = { potionWeights: { version: 1, rules: [...supply.potionWeights.rules].sort((a, b) => a.itemId - b.itemId) },
+      withdrawEnabled: supply.services.withdraw.enabled, withdrawRules };
+    buyRules.sort((a, b) => a.itemId - b.itemId);
+  }
   return { enabled, storageEnabled, sellEnabled, buyEnabled,
-    weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules };
+    weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules,
+    ...weightPolicy,
+    ...(healTotal && healMinimums.length ? { healTotalBelow: Math.max(...healMinimums) } : {}) };
 }

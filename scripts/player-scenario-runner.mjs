@@ -22,7 +22,6 @@ import {
 } from './lib/player-scenario/scenario-core.mjs';
 import { traceScenarioResult } from './lib/player-scenario/trace-adapter.mjs';
 import { nativeCombatContext, observeNativeCombat } from './lib/player-scenario/native-combat-observer.mjs';
-import { executeServiceScenario, isServiceScenario } from './lib/player-scenario/service-scenarios.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DEFAULT_RATHENA_ROOT = 'C:\\Users\\Administrator\\source\\ghost-island-rathena';
@@ -31,6 +30,13 @@ const DEFAULT_ITEM_IDS = Object.freeze({ fly: 601, butterfly: 602 });
 
 function boundedNow() {
   return Date.now();
+}
+
+// waitForCommandAndState accumulates a Set, including on its first poll.
+export function eventScenarioReady(scenario, state, names) {
+  return scenario === 'combat-cycle'
+    ? names.has('MONSTER_HIT') && names.has('MONSTER_KILL') && names.has('LOOT_ACQUIRED')
+    : names.has('SUPPLY_RETURN') && state.mode === 'AUTO_FARM' && names.has('MONSTER_HIT');
 }
 
 function numberOrNull(value) {
@@ -648,12 +654,7 @@ async function executeEventScenario(options, traceId, scenario) {
   const started = boundedNow();
   const observation = await waitForCommandAndState(
     api, charId, null, options,
-    (state, names) => {
-      const expected = scenario === 'combat-cycle'
-        ? names.has('MONSTER_HIT') && names.has('MONSTER_KILL') && names.has('LOOT_ACQUIRED')
-        : names.has('SUPPLY_RETURN') && state.mode === 'AUTO_FARM' && names.has('MONSTER_HIT');
-      return expected;
-    },
+    (state, names) => eventScenarioReady(scenario, state, names),
     required,
   );
   const checkpoints = observation.eventCheckpoints;
@@ -689,8 +690,6 @@ async function run(options) {
   let result;
   if (options.matrix || (scenario === 'change-farm-map' && options.dryRun)) {
     result = await runMapMatrix(options, traceId);
-  } else if (isServiceScenario(scenario)) {
-    result = await executeServiceScenario({ api: new ScenarioApi(options, traceId), options, traceId, scenario });
   } else if (options.dryRun) {
     result = blockedResult(scenario, traceId, 'DRY_RUN_DEFAULT_USE_EXECUTE_FOR_LIVE_SCENARIO', 'NOT_EXECUTED', '--dry-run');
   } else if (scenario === 'start-farm' || scenario === 'stop-farm') {

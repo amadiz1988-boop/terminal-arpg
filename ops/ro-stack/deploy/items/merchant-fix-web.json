@@ -1,0 +1,5 @@
+{
+  "id": "merchant-fix-web",
+  "category": "web",
+  "source": "file list = the diff of the commit range given with --range A...B; content read at B"
+}

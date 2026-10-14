@@ -26,11 +26,11 @@ function hubSnapshot(kind,s){
   if(s.service)s.service={map:'g8l_hub',npc:hubNames.kafra[0],storageMenuIndex:1};
   return s;
 }
-const snapshot=async kind=>{const r=await fetch(`http://127.0.0.1:${ports[kind]}/api/${kind}${kind==='merchant'?'?view=state':''}`);return hubSnapshot(kind,await r.json());};
+const snapshot=async kind=>{const r=await fetch(`http://127.0.0.1:${ports[kind]}/api/${kind}`);return hubSnapshot(kind,await r.json());};
 const identity=(kind,s)=>kind==='merchant'?s.shops[0]:kind==='refine'?s.services[0]:{npcName:s.service.npc,targetMap:s.service.map};
 async function startFixture(kind){
   const child=spawn(process.execPath,[`scripts/${kind}-browser-fixture.mjs`],{cwd:root,windowsHide:true,
-    env:{...process.env,[`${kind.toUpperCase()}_FIXTURE_PORT`]:String(ports[kind]),...(kind==='merchant'?{MERCHANT_FIXTURE_CHAR_ID:'7',MERCHANT_FIXTURE_WORLD_TREE:worldTree?'1':'0'}:{})},stdio:['ignore','pipe','pipe']});children.push(child);
+    env:{...process.env,[`${kind.toUpperCase()}_FIXTURE_PORT`]:String(ports[kind])},stdio:['ignore','pipe','pipe']});children.push(child);
   let log='';child.stdout.on('data',d=>log+=d);child.stderr.on('data',d=>log+=d);
   for(let i=0;i<60;i++){if(child.exitCode!==null)throw Error(log);if(log.includes('http://'))return;await wait(100);}throw Error(`${kind} fixture start timeout`);
 }

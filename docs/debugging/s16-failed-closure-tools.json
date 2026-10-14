@@ -1,0 +1,25 @@
+{
+  "schema": "ghost-island.debug-tool-registry.v1",
+  "policy": "DEBUG_TOOLING_MANDATORY_V1",
+  "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+  "tools": [{
+    "id": "krm-s16-failed-closure",
+    "status": "READY",
+    "path": "C:/Users/Administrator/.codex/worktrees/g8l92-tooling-v2/ops/ro-stack/krm-release-executor.mjs",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "covers": ["s16-consumed-not-started-failed-closure", "lease-release", "pending-cas", "retained-product-identity"],
+    "gapIds": ["GAP-S16-FAILED-CLOSURE"],
+    "command": "node ops/ro-stack/krm-release-executor.mjs --action failed-closure-precheck --production-root C:/Users/Administrator/ghost-island-production/ro-stack --transaction CI824_KRM_SERVICE_SUCCESSOR_20260930_16 --owner CI824_M1_KRM_CONTROLLED_PRODUCTION_RELEASE_V1 --proof C:/Users/Administrator/.codex/artifacts/ci824-s16-failed-closure-20260930-01/publication-proof.json --proof-sha256 recorded-publication-proof-sha256",
+    "test": "node --test ops/ro-stack/tests/test-krm-successor16-failed-closure.mjs",
+    "limits": "PC 664b4d2e authorizes one exact S16 failed closure only. Precheck is read-only. close-failed uses the canonical executor lock and ordered durable metadata CAS; no payload, SQL, process, rollback or deployment adapter. Builder-bound four inputs remain byte-identical. All prior receipts and failures are immutable. No Storage retry."
+  }],
+  "gaps": [{
+    "id": "GAP-S16-FAILED-CLOSURE",
+    "status": "CLOSED",
+    "owner": "F",
+    "capability": "Close the consumed S16 NOT_STARTED failure without rollback or reapplying, preserve product and runtime, release the exact lease and clear only matching pending metadata.",
+    "layers": ["OWNERSHIP", "RECONCILE", "RUNTIME_HEALTH"],
+    "requiredTool": "Canonical KRM executor exact S16 failed closure and read-only proof",
+    "closedBy": ["krm-s16-failed-closure"]
+  }]
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "itemId": 906,
+    "aegisName": "Pointed_Scale",
+    "resourceName": "비늘줄기",
+    "aliases": ["비늘로된_줄기"],
+    "reason": "Authorized twRO iteminfo_new.lub resource name differs from the legacy kRO/OpenKore alias."
+  }
+]

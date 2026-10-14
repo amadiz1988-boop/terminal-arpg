@@ -8,7 +8,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 const source = await read('ops/ro-stack/dashboard/ui-theme.js');
 const css = await read('ops/ro-stack/dashboard/ui-theme.css');
-const floorCss = await read('ops/ro-stack/dashboard/ro-floor-theme.css');
+const glassCss = await read('ops/ro-stack/dashboard/game-glass.css');
 const html = await read('ops/ro-stack/dashboard/index.html');
 const manifest = JSON.parse(await read('docs/project-control/ui-themes-manifest-v1.json'));
 const KEY = 'ghost-island.ui-theme.v1';
@@ -141,19 +141,23 @@ test('theme only styles the listed windows and leaves the page floor alone', () 
     '#hunt > .window:not(.map-window, .combat-window)', '#system > .window', '.combat-window .console'])
     assert.ok(rules.includes(surface), surface);
   assert.match(rules, /#game \.titlebar \{\s*background: linear-gradient\(var\(--ui-theme-bar-top\), var\(--ui-theme-bar-bottom\)\)/);
-  assert.match(floorCss, /body,\s*\.auth \{/);
+  assert.doesNotMatch(html, /(?:src|href)="\/ro-floor-theme\./);
+  assert.match(glassCss, /body:has\(#game:not\(\.hidden\)\)/);
 });
 
-test('text stays on a strong veil: left side at least 90% opaque', () => {
-  const veils = [...css.matchAll(/linear-gradient\(90deg, rgb\(([\d ]+) \/ (\d+)%\) 0%, rgb\([\d ]+ \/ (\d+)%\)/g)];
+test('approved glass theme keeps readable veils and one window-clipped character image', () => {
+  const veils = [...glassCss.matchAll(/linear-gradient\(90deg, rgb\(([\d ]+) \/ (\d+)%\) 0%, rgb\([\d ]+ \/ (\d+)%\)/g)];
   assert.ok(veils.length >= 4);
   for (const [, , start, middle] of veils) {
-    assert.ok(Number(start) >= 94);
-    assert.ok(Number(middle) >= 90);
+    assert.ok(Number(start) >= 70);
+    assert.ok(Number(middle) >= 58);
   }
+  assert.match(glassCss, /var\(--ui-theme-panel\).*100vh fixed no-repeat/);
+  assert.match(glassCss, /var\(--ui-theme-panel\).*88vh fixed no-repeat/);
+  assert.doesNotMatch(glassCss, /body[^{}]*\{[^}]*var\(--ui-theme-panel\)/);
 });
 
-test('UI theme has its own settings window, separate from the floor setting', () => {
+test('UI theme has its own settings window, separate from Lo-fi backgrounds', () => {
   assert.match(html, /<script src="\/ui-theme\.js/);
   assert.match(html, /<link rel="stylesheet" href="\/ui-theme\.css/);
   const themeWindow = html.indexOf('<span>UI 主題</span>');
@@ -162,6 +166,7 @@ test('UI theme has its own settings window, separate from the floor setting', ()
   const between = html.slice(themeWindow, floorWindow);
   assert.match(between, /id="uiTheme"[^>]*role="radiogroup"/);
   assert.doesNotMatch(between, /roFloorTheme/);
+  assert.match(html, /class="game-background-settings"/);
 });
 
 test('private assets stay out of Git', () => {

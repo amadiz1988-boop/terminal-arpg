@@ -49,6 +49,15 @@ export function farmTeleportCost(baseLevel, minLevel) {
   return baseLevel <= WORLD_MAP_FREE_FARM_LEVEL_MAX ? 0 : minLevel * 10;
 }
 
+// User decision 2026-10-14 13:36: returning to the World Tree is always free; only a departure
+// from the World Tree to a monster map is charged. Other map-to-map trips cost nothing here; the
+// Native price (persistent_agent.cpp) is owned outside this repo and must match this rule.
+export const WORLD_TREE_MAP = 'g8l_hub';
+export function worldMapTeleportCost({ kind, currentMap, baseLevel, minLevel }) {
+  if (kind !== 'farm' || currentMap !== WORLD_TREE_MAP) return 0;
+  return baseLevel <= WORLD_MAP_FREE_FARM_LEVEL_MAX ? 0 : minLevel * 10;
+}
+
 export function worldMapTeleportDecision({
   kind, currentMap, targetMap, baseLevel, minLevel, zeny,
   currentIsTown = false, availableAt = 0, nowSeconds,
@@ -65,7 +74,7 @@ export function worldMapTeleportDecision({
   const remaining = fieldToTown ? 0 : Math.max(0, availableAt - nowSeconds);
   if (remaining > 0)
     return { allowed: false, reason: 'WORLD_MAP_TELEPORT_COOLDOWN', cooldownRemaining: remaining };
-  const cost = kind === 'town' ? 0 : farmTeleportCost(baseLevel, minLevel);
+  const cost = worldMapTeleportCost({ kind, currentMap, baseLevel, minLevel });
   if (zeny < cost)
     return { allowed: false, reason: 'INSUFFICIENT_ZENY', cost, currentZeny: zeny };
   return { allowed: true, reason: 'AVAILABLE', cost, cooldownRemaining: 0,

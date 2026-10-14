@@ -158,3 +158,31 @@ test('obsolete failed refresh after identity reset cannot overwrite or reject th
   assert.equal(h.controller.snapshot.catalogScope.sessionScope, 'new-session');
   assert.equal(h.controller.categoryError, null); assert.equal(h.controller.state, 'IDLE');
 });
+
+test('G106 verified activation fetches popular only and unchanged reopen reuses it', async () => {
+  const h=harness(), fresh=h.project(new URLSearchParams('view=state'));
+  h.controller.snapshot=fresh;await h.controller.resume(fresh);
+  assert.equal(h.count('popular'),1);assert.equal(h.calls.some(p=>p.includes('view=state')),false);
+  assert.equal(h.controller.snapshot.shops[0].buy.length,8);
+  await h.controller.selectCategory('weapons');h.controller.detach();
+  h.controller.snapshot=fresh;await h.controller.resume(fresh);
+  assert.equal(h.controller.category,'popular');assert.equal(h.count('popular'),1);
+  assert.equal(h.count('weapons'),1);assert.equal(h.controller.stateLoading,false);
+});
+test('G106 activation invalidates changed scope and does not publish a detached late response', async () => {
+  const h=harness();await h.controller.resume();h.sessionScope='replacement';
+  const fresh=h.project(new URLSearchParams('view=state')),gate=defer();h.gates.set('popular',gate);
+  h.controller.snapshot=fresh;const activation=h.controller.resume(fresh);
+  assert.equal(h.controller.cache.size,0);assert.equal(h.controller.stateLoading,true);
+  h.controller.reset();gate.resolve();await activation;
+  assert.equal(h.controller.snapshot,null);assert.equal(h.controller.cache.size,0);
+});
+test('a selected row from the previous category cannot submit after switching or cache reuse', async () => {
+  const h=harness();await h.controller.resume();
+  const oldShop=h.controller.snapshot.shops[0],oldRow=oldShop.buy[0];
+  await h.controller.selectCategory('weapons');
+  await assert.rejects(h.controller.submit(oldShop,oldRow,'BUY'),/MERCHANT_SELECTION_STALE/);
+  await h.controller.selectCategory('popular');
+  await assert.rejects(h.controller.submit(oldShop,oldRow,'BUY'),/MERCHANT_SELECTION_STALE/);
+  assert.equal(h.payload,undefined);assert.equal(h.controller.pending,null);
+});

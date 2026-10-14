@@ -1,5 +1,9 @@
 /* Independent host preserves the approved service container geometry. */
 #merchant, #refine, #kafra { position: relative; }
+/* G8L-227: every service panel contains its overlay, so errors stay inside the game window. */
+[data-service-state] { position: relative; }
+.service-entry-back { justify-self: center; margin-top: 8px; position: relative; z-index: 1; }
+.service-entry-back[hidden], .service-entry-retry[hidden] { display: none; }
 .service-entry-host { position: relative; height: clamp(460px, 60vh, 720px); overflow: hidden; background: #050805; border: 1px solid transparent; }
 .service-entry-transition { position: absolute; inset: 0; z-index: 4; background: #000; color: #fff; display: grid; place-content: center; text-align: center; }
 .service-entry-transition[hidden], .service-entry-film[hidden], .service-entry-cinematic[hidden] { display: none; }
@@ -11,7 +15,7 @@ body.service-entry-film-active { overflow: hidden; overscroll-behavior: none; }
 .service-entry-retry { justify-self: center; }
 @media (max-width: 520px) {
   .service-entry-host { height: 520px; }
-  .service-entry-host[data-service-kind="MERCHANT"] { height: 640px; }
+  .service-entry-host[data-service-kind="MERCHANT"] { height: 768px; }
   .service-entry-host[data-service-kind="KAFRA"] { height: 660px; }
   #merchant, #refine, #kafra { padding-bottom: 84px; }
   .service-entry-transition { bottom: 84px; }

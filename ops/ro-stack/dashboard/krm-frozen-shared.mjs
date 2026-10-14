@@ -1,4 +1,5 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
+import {audioControl, minimizeButton, audioPrefs as readAudioPrefs} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
@@ -46,15 +47,12 @@ const REFINE_SOUND = Object.freeze({
   fail: `${REFINE_UI}/bs_refine_failed.wav`,
 });
 function forgeSoundAllowed() {
-  try {
-    // audioPrefs is the Dashboard's global sound setting (app.js).
-    // eslint-disable-next-line no-undef
-    return audioPrefs.soundEnabled && !audioPrefs.muted && audioPrefs.soundVolume > 0;
-  } catch { return true; }
+  const prefs = readAudioPrefs();
+  return prefs.soundEnabled && !prefs.muted && prefs.soundVolume > 0 && (prefs.masterVolume ?? 100) > 0;
 }
 function forgeVolume() {
-  // eslint-disable-next-line no-undef
-  try { return Math.max(0, Math.min(1, audioPrefs.soundVolume / 100)) * 0.7; } catch { return 0.5; }
+  const prefs = readAudioPrefs();
+  return Math.max(0, Math.min(1, prefs.soundVolume / 100 * (prefs.masterVolume ?? 100) / 100)) * 0.7;
 }
 
 function forgeQuake(target, strong = false) {
@@ -91,23 +89,9 @@ function forgeFilm(shakeTarget) {
   return video;
 }
 
-function forgeSoundToggle(video, label = '鍛造聲') {
-  const sound = create('button', 'forge-sound');
-  sound.type = 'button';
-  const paint = () => {
-    sound.textContent = video.muted ? '🔇' : '🔊';
-    sound.title = video.muted ? `開啟${label}` : `關閉${label}`;
-    sound.setAttribute('aria-label', sound.title);
-  };
-  sound.addEventListener('click', () => {
-    video.muted = !video.muted;
-    video.volume = forgeVolume();
-    const phase = video.closest('.forge-stage')?.dataset.phase ?? '';
-    if (video.paused && !phase.startsWith('result')) void video.play().catch(() => {});
-  });
-  video.addEventListener('volumechange', paint);
-  paint();
-  return sound;
+// Shared World Tree speaker: global volume bar and mute; this film or voice follows them.
+function forgeSoundToggle(video) {
+  return audioControl({media: video, className: 'forge-sound'}).node;
 }
 
 function forgeSparks(count) {
@@ -144,8 +128,9 @@ const phoneLayout = () => window.matchMedia('(max-width: 520px)').matches;
 
 function playMerchantVoice(video) {
   const voice = video.voice;
-  if (!voice || video.muted || voice.ended || !voice.paused) return;
+  if (!voice) return;
   voice.volume = Math.min(1, forgeVolume() / 0.7);
+  if (video.muted || voice.ended || !voice.paused) return;
   void voice.play().catch(() => {});
 }
 
@@ -226,7 +211,7 @@ function roWindowFrame(title, subtitle) {
   close.title = '關閉';
   close.setAttribute('aria-label', '關閉');
   close.addEventListener('click', () => { closeSurface(); window.ServiceEntryContext?.close(); });
-  bar.append(close);
+  bar.append(minimizeButton(frame), close);
   frame.append(bar);
   return frame;
 }
@@ -325,12 +310,18 @@ function quantityDialog(scene, verb, item, onConfirm) {
   input.focus();
 }
 
-function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') {
+function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', { categories = false } = {}) {
   const frame = roWindow('道具欄', '');
   frame.classList.add('town-service-bag-window');
   const grid = create('div', 'town-service-bag-grid');
+  let category = 'all';
+  const foot = create('div', 'town-service-foot');
   const render = () => {
-    grid.replaceChildren(...items.map((item) => {
+    const filtered = category === 'all' ? items : items.filter((item) => {
+      const kind = item.category || window.roAssetResolver?.resolveItemAsset(item)?.category || 'etc';
+      return kind === category;
+    });
+    grid.replaceChildren(...filtered.map((item) => {
       const slot = create('button', 'town-service-slot');
       slot.type = 'button';
       slot.title = `${item.refine ? `+${item.refine} ` : ''}${item.name} ×${item.amount}`;
@@ -339,8 +330,18 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫') 
       if (onActivate) bindDoubleActivate(slot, () => onActivate(item));
       return slot;
     }));
+    if (categories && !filtered.length) grid.append(create('span', 'town-service-empty', '此分類目前沒有道具'));
+    foot.textContent = category === 'all' ? `道具 ${items.length} 種` : `顯示 ${filtered.length} / ${items.length} 種`;
   };
-  const foot = create('div', 'town-service-foot', `道具 ${items.length} 種`);
+  if (categories) {
+    const bar = tabs([['all', '全部'], ['consumable', '消耗品'], ['equipment', '裝備'], ['card', '卡片'], ['etc', '其他']], (id) => {
+      category = id;
+      render();
+      grid.scrollTop = 0;
+    });
+    bar.setAttribute('aria-label', '道具分類');
+    frame.append(bar);
+  }
   frame.append(grid, foot);
   render();
   return { frame, render };

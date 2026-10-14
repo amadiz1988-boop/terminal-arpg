@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "source": "Current rAthena Eden equipment progression and authorized Client iteminfo_new.lub",
+  "purpose": "Keep runtime-awarded equipment in the central item icon index even when it is not present in a handwritten Dashboard catalog.",
+  "entries": [
+    { "itemId": 1192, "aegisName": "P_Slayer1" },
+    { "itemId": 1193, "aegisName": "P_Slayer2" },
+    { "itemId": 1197, "aegisName": "P_Slayer3" },
+    { "itemId": 2457, "aegisName": "Para_Team_Boots2" },
+    { "itemId": 2458, "aegisName": "Para_Team_Boots3" },
+    { "itemId": 13423, "aegisName": "P_Sabre1" },
+    { "itemId": 13424, "aegisName": "P_Sabre2" },
+    { "itemId": 13434, "aegisName": "P_Saber3" },
+    { "itemId": 15010, "aegisName": "Para_Team_Uniform2" },
+    { "itemId": 15011, "aegisName": "Para_Team_Uniform3" }
+  ]
+}

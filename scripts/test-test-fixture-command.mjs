@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import {
   createTestFixtureCommandTransport,
   normalizeTestFixtureCommand,
@@ -70,7 +71,7 @@ function fakeTransport({ testFlag = 1, accountOverride = null } = {}) {
     }
     if (statement.includes('FROM persistent_agent_command c')) {
       if (!queued) return '';
-      return `${queued.requestId}\t${queued.charId}\ttest_fixture_atcommand\t7\tQUEUED\t\t\t\t\t${queued.hash}`;
+      return `${queued.requestId}\t${queued.charId}\ttest_fixture_atcommand\t7\tQUEUED\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}`;
     }
     if (statement.includes('FROM persistent_agent_rollout_event'))
       return 'g=99;p=ALLOW;e=EXECUTED\t2026-09-23 12:00:00.000';
@@ -93,7 +94,8 @@ for (const role of ['TEST_SUPERUSER', 'TEST_PLAYER']) {
   assert.equal(fake.queued.payload.actorCharId, registry.identities.find((entry) => entry.logicalRole === role).characterId);
   assert.equal(fake.queued.payload.command, 'heal');
   assert.equal(fake.queued.payload.adminSessionId, admin.sessionId);
-  assert.equal(fake.events[0].eventType, 'TEST_FIXTURE_REQUEST');
+  assert.equal(fake.events[0].eventType, 'TEST_FIXTURE_COMMAND_NAME');
+  assert.equal(fake.events[0].errorCode, 'heal');
   assert.equal(fake.events[0].commandId, fake.queued.requestId);
   assert.equal(fake.events[0].charId, fake.queued.charId);
   assert.equal(fake.grants[0].adminAuthMethod, 'CLOUDFLARE_ACCESS_EDGE');
@@ -151,7 +153,7 @@ assert.equal(result.body.resolvedGroup, 99);
 assert.equal('adminSessionId' in result.body, false);
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-assert.match(dashboard, /function adminTestFixtureTransportContext\(request\)/);
+assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
 assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
 assert.match(dashboard, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
@@ -162,11 +164,7 @@ assert.ok(dashboard.indexOf("if (url.pathname.startsWith('/api/admin/')") <
 assert.match(dashboard, /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(dashboard, /const createdFrom = \['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1'/);
 assert.match(dashboard, /'\$\{createdFrom\}',\$\{createdAt\}/);
-const contextStart = dashboard.indexOf('function adminTestFixtureTransportContext(request) {');
-const contextEnd = dashboard.indexOf('\n}', contextStart);
-assert.ok(contextStart > 0 && contextEnd > contextStart);
-const contextSource = dashboard.slice(contextStart, contextEnd + 2);
-const adminContextFor = runInNewContext(`(${contextSource})`, {
+const adminContextFor = createAdminTestFixtureContext({
   adminActorFromRequest: (req) => req.localActor ?? null,
   loopbackRequest: (req) => req.socket.remoteAddress === '127.0.0.1',
   isAdminSurfaceHost: (req) => req.headers.host === 'admin.g8land.com',
@@ -215,9 +213,10 @@ if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
 if (process.env.GI_NATIVE_FIXTURE_POLICY) {
   const nativePolicy = await readFile(process.env.GI_NATIVE_FIXTURE_POLICY, 'utf8');
   const selfScoped = nativePolicy.match(/inline bool test_fixture_atcommand_self_scoped[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(selfScoped, /command == "mapmove"/);
-  assert.match(selfScoped, /command == "item"/);
-  assert.doesNotMatch(selfScoped, /command == "kickall"|command == "reloadscript"|command == "nuke"/);
+  assert.match(selfScoped, /denied\.count\(command\) == 0/);
+  for (const command of ['kickall', 'mapexit', 'shutdown', 'broadcast', 'adjgroup', 'useskill'])
+    assert.ok(selfScoped.includes(`"${command}"`), command);
+  assert.ok(selfScoped.includes('"reload"'));
 }
 
 console.log('TEST_FIXTURE_COMMAND_SOURCE_TEST_PASS');

@@ -28,9 +28,7 @@ const local = { context: 'ADMIN_TRANSPORT', actorAdminId: 'developer-admin',
 const cloud = { ...local, authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const request = { profile: 'M1_FLY_SUPPLY_V1' };
 
-function fixture({ targetCharId = 150105, testFlag = 1,
-  accountId = { 150107: 2000165, 150108: 2000166 }[targetCharId] ?? 2000163, event = 'PREREQUISITES_READY',
-  stateAccountId = accountId, targetGroupId = 0,
+function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_READY',
   issuerGroup = 99, issuerTestFlag = 1, issuerAccountId = 2000164, targetGroup = 0,
   healthBefore = 'M1_HEALTH_BEFORE\t2000163\t150105\td=1;hp=0;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:00.000',
   healthAfter = 'M1_HEALTH_AFTER\t2000163\t150105\td=0;hp=71;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:01.000',
@@ -40,7 +38,7 @@ function fixture({ targetCharId = 150105, testFlag = 1,
   const sql = async statement => {
     sqlLog.push(statement);
     if (statement.includes('JOIN persistent_agent_state s'))
-      return `${accountId}\t${testFlag}\t7\t${stateAccountId}\t${targetGroupId}`;
+      return `${accountId}\t${testFlag}\t7`;
     if (statement.includes('JOIN login l'))
       return statement.includes('c.char_id=150106')
         ? `${issuerAccountId}\t${issuerGroup}\t${issuerTestFlag}`
@@ -54,8 +52,7 @@ function fixture({ targetCharId = 150105, testFlag = 1,
       return '';
     }
     if (statement.includes('FROM persistent_agent_command c'))
-      return queued && statement.includes(`c.char_id=${queued.payload.targetCharId}`)
-        ? `${queued.id}\t${queued.payload.targetCharId}\tprepare_m1_acceptance_fixture\t7\t${commandStatus}\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}` : '';
+      return queued ? `${queued.id}\t150105\tprepare_m1_acceptance_fixture\t7\t${commandStatus}\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}` : '';
     if (statement.includes("event_type IN ('M1_HEALTH_BEFORE','M1_HEALTH_AFTER')"))
       return [healthBefore, healthAfter].filter(Boolean).join('\n');
     if (statement.includes('FROM persistent_agent_rollout_event'))
@@ -162,120 +159,9 @@ for (const [profile, event] of [['M1_REFINE_SETUP_V1', 'REFINE_FIXTURE_READY'],
   assert.equal(mismatch.state, 'FAILED');
   assert.equal(mismatch.reason, 'NATIVE_RESULT_MISSING');
 }
-for (const [event, expected] of [['MERCHANT_FIXTURE_CLEANED', 'CONFIRMED'],
-  ['MERCHANT_FIXTURE_ALREADY_CLEAN', 'CONFIRMED'], ['REFINE_FIXTURE_CLEANED', 'FAILED']]) {
-  const profile = 'M1_MERCHANT_CLEANUP_V1';
-  const sample = fixture({ event });
-  const response = await sample.transport.submit({ profile }, local);
-  assert.equal(response.status, 202);
-  assert.deepEqual(sample.queued.payload, { adminSessionId: local.sessionId, targetCharId: 150105, profile });
-  assert.equal(sample.grants[0].createdFrom, profile);
-  sample.commandStatus = 'CONFIRMED';
-  assert.equal((await sample.transport.result(sample.queued.id, local)).body.state, expected, event);
-}
-for (const extra of [{ itemId: 712 }, { quantity: 1 }, { targetQuantity: 0 }, { zeny: 0 },
-  { charId: 150108 }, { targetCharId: 150108 }, { inventoryIndex: 3 }]) {
-  const denied = fixture({ event: 'MERCHANT_FIXTURE_CLEANED' });
-  assert.equal((await denied.transport.submit({ profile: 'M1_MERCHANT_CLEANUP_V1', ...extra }, local)).status,
-    Object.hasOwn(extra, 'targetCharId') ? 403 : 422);
-  assert.equal(denied.queued, null);
-  assert.equal(denied.grants.length, 0);
-}
-for (const context of [cloud, { ...local, context: 'PLAYER_SESSION', authMethod: 'PLAYER_COOKIE' }]) {
-  const denied = fixture({ event: 'MERCHANT_FIXTURE_CLEANED' });
-  assert.equal((await denied.transport.submit({ profile: 'M1_MERCHANT_CLEANUP_V1' }, context)).status, 403);
-  assert.equal(denied.queued, null);
-}
-for (const profile of ['M1_REFINE_SETUP_V2', 'M1_REFINE_V1', 'm1_refine_setup_v1', 'M1_ITEM_501_V1',
-  'M1_MERCHANT_CLEANUP_V2', 'm1_merchant_cleanup_v1'])
+for (const profile of ['M1_REFINE_SETUP_V2', 'M1_REFINE_V1', 'm1_refine_setup_v1', 'M1_ITEM_501_V1'])
   assert.equal((await fixture().transport.submit({ profile }, local)).status, 422);
-for (const profile of ['M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1']) {
-  const dedicated = fixture({ targetCharId: 150107,
-    event: profile.endsWith('SETUP_V1') ? 'REFINE_FIXTURE_READY' : 'REFINE_FIXTURE_CLEANED' });
-  const request = { profile, targetCharId: 150107 };
-  const accepted = await dedicated.transport.submit(request, local);
-  assert.equal(accepted.status, 202);
-  assert.equal(accepted.body.fixtureRole, 'CI824_REFINE_TEST');
-  assert.equal(dedicated.queued.payload.targetCharId, 150107);
-  dedicated.commandStatus = 'CONFIRMED';
-  assert.equal((await dedicated.transport.result(dedicated.queued.id, local)).body.state, 'CONFIRMED');
-  for (const options of [
-    { accountId: 2000163 },
-    { stateAccountId: 2000163 },
-    { targetGroupId: 99 },
-    { testFlag: 0 },
-    { registryValue: { identities: registry.identities.map(row => row.logicalRole === 'CI824_REFINE_TEST'
-      ? { ...row, accountId: 2000163 } : row) } },
-    { registryValue: { identities: registry.identities.map(row => row.logicalRole === 'CI824_REFINE_TEST'
-      ? { ...row, characterId: 150108 } : row) } },
-  ]) {
-    const denied = fixture({ targetCharId: 150107, ...options });
-    assert.equal((await denied.transport.submit(request, local)).status, 403);
-    assert.equal(denied.queued, null);
-  }
-}
-for (const profile of ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1',
-  'M1_TEST_PLAYER_HEALTH_V1']) {
-  const denied = fixture({ targetCharId: 150107 });
-  assert.equal((await denied.transport.submit({ profile, targetCharId: 150107 }, local)).status, 403);
-  assert.equal(denied.queued, null);
-}
-for (const charId of [150105, 150106, 150109, 0]) {
-  const denied = fixture({ targetCharId: 150107 });
-  assert.equal((await denied.transport.submit({ profile: 'M1_REFINE_SETUP_V1', targetCharId: charId }, local)).status, 422);
-  assert.equal(denied.queued, null);
-}
-// G8L-92: the storage identity admits exactly its two profiles; every other pairing is denied.
-for (const profile of ['M1_STORAGE_SETUP_V1', 'M1_STORAGE_CLEANUP_V1']) {
-  const storage = fixture({ targetCharId: 150108,
-    event: profile.endsWith('SETUP_V1') ? 'STORAGE_FIXTURE_READY' : 'STORAGE_FIXTURE_CLEANED' });
-  const request = { profile, targetCharId: 150108 };
-  const accepted = await storage.transport.submit(request, local);
-  assert.equal(accepted.status, 202);
-  assert.equal(accepted.body.fixtureRole, 'CI824_STORAGE_TEST');
-  assert.deepEqual(Object.keys(storage.queued.payload).sort(), ['adminSessionId', 'profile', 'targetCharId']);
-  assert.equal(storage.queued.payload.targetCharId, 150108);
-  storage.commandStatus = 'CONFIRMED';
-  assert.equal((await storage.transport.result(storage.queued.id, local)).body.state, 'CONFIRMED');
-  const wrongEvent = fixture({ targetCharId: 150108, event: 'REFINE_FIXTURE_READY' });
-  await wrongEvent.transport.submit(request, local);
-  wrongEvent.commandStatus = 'CONFIRMED';
-  assert.equal((await wrongEvent.transport.result(wrongEvent.queued.id, local)).body.reason, 'NATIVE_RESULT_MISSING');
-  for (const options of [
-    { accountId: 2000165 }, { stateAccountId: 2000163 }, { targetGroupId: 99 }, { testFlag: 0 },
-    { registryValue: { identities: registry.identities.map(row => row.logicalRole === 'CI824_STORAGE_TEST'
-      ? { ...row, accountId: 2000165 } : row) } },
-    { registryValue: { identities: registry.identities.map(row => row.logicalRole === 'CI824_STORAGE_TEST'
-      ? { ...row, characterId: 150107 } : row) } },
-    { registryValue: { identities: registry.identities.filter(row => row.logicalRole !== 'CI824_STORAGE_TEST') } },
-  ]) {
-    const denied = fixture({ targetCharId: 150108, ...options });
-    assert.equal((await denied.transport.submit(request, local)).status, 403);
-    assert.equal(denied.queued, null);
-  }
-  assert.equal((await fixture({ targetCharId: 150108 }).transport.submit(request, cloud)).status, 403);
-  // Legacy TEST_PLAYER, refine identity and unknown characters never reach the storage profiles.
-  const legacy = fixture();
-  assert.equal((await legacy.transport.submit({ profile }, local)).status, 403);
-  assert.equal(legacy.queued, null);
-  const refine = fixture({ targetCharId: 150107 });
-  assert.equal((await refine.transport.submit({ profile, targetCharId: 150107 }, local)).status, 403);
-  assert.equal(refine.queued, null);
-  for (const charId of [150105, 150109, 0]) {
-    const denied = fixture({ targetCharId: 150108 });
-    assert.equal((await denied.transport.submit({ profile, targetCharId: charId }, local)).status, 422);
-    assert.equal(denied.queued, null);
-  }
-}
-for (const profile of ['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1', 'M1_ECONOMY_CLEANUP_V1', 'M1_TEST_PLAYER_HEALTH_V1',
-  'M1_REFINE_SETUP_V1', 'M1_REFINE_CLEANUP_V1']) {
-  const denied = fixture({ targetCharId: 150108 });
-  assert.equal((await denied.transport.submit({ profile, targetCharId: 150108 }, local)).status, 403);
-  assert.equal(denied.queued, null);
-}
-for (const profile of ['M1_STORAGE_SETUP_V2', 'm1_storage_setup_v1', 'M1_STORAGE_V1'])
-  assert.equal((await fixture({ targetCharId: 150108 }).transport.submit({ profile, targetCharId: 150108 }, local)).status, 422);
-assert.match(dashboardSource, /'M1_REFINE_SETUP_V1',\s*'M1_REFINE_CLEANUP_V1',\s*'M1_MERCHANT_CLEANUP_V1',\s*'M1_STORAGE_SETUP_V1',\s*'M1_STORAGE_CLEANUP_V1'\]\.includes\(normalized\.createdFrom\)/);
+assert.match(dashboardSource, /'M1_REFINE_SETUP_V1',\s*'M1_REFINE_CLEANUP_V1'\]\.includes\(normalized\.createdFrom\)/);
 for (const file of ['app.js', 'refine-ui.mjs', 'refine-session.mjs', 'refine-contract.mjs', 'index.html']) {
   const playerSource = await readFile(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
   assert.equal(/M1_REFINE_|test-fixture/.test(playerSource), false, file);

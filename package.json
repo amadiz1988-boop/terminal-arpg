@@ -9,7 +9,9 @@
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/dashboard-service.ps1 start",
     "build": "node scripts/legacy-web-disabled.mjs build",
     "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/dashboard-service.ps1 start",
+    "pretest": "node scripts/check-structure-budget.mjs",
     "test": "vitest run",
+    "test:structure-budget": "node scripts/test-check-structure-budget.mjs",
     "qa:ui": "node scripts/legacy-web-disabled.mjs qa:ui",
     "test:release": "node scripts/legacy-web-disabled.mjs test:release",
     "test:active-web-entrypoint": "node scripts/test-active-web-entrypoint.mjs",
@@ -56,6 +58,9 @@
     "test:player-security": "node scripts/test-player-security.mjs",
     "test:registration-abuse": "node scripts/test-registration-abuse.mjs",
     "test:login-ui": "node scripts/test-login-ui.mjs",
+    "test:character-create": "node scripts/test-character-create-contract.mjs",
+    "test:start-points-backfill": "node scripts/test-start-points-backfill.mjs",
+    "test:google-oauth": "node scripts/test-google-oauth-account.mjs",
     "test:social": "node scripts/test-social-chat.mjs",
     "test:chat-ui": "node scripts/test-chat-channels-ui.mjs",
     "test:social-ui": "node scripts/test-social-ui.mjs",
@@ -67,7 +72,8 @@
     "test:map-info": "node scripts/test-m1-map-info-canonical.mjs",
     "test:world-map": "node scripts/test-world-map-supply-cutover.mjs && node scripts/test-m1-map-info-canonical.mjs",
     "test:map-bgm": "node scripts/test-map-bgm.mjs",
-    "test:foldable-windows-ui": "node scripts/test-foldable-windows-ui.mjs"
+    "test:foldable-windows-ui": "node scripts/test-foldable-windows-ui.mjs",
+    "test:app-icon": "node scripts/test-dashboard-app-icon.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

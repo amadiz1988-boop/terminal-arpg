@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8" /><title>世界樹轉蛋 · 檢查用切換</title>
+<style>
+:root{font-family:'Microsoft JhengHei','PingFang TC',sans-serif}html,body{margin:0;height:100%;background:#1a2233;color:#fff}
+.bar{position:fixed;inset:0 0 auto 0;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;background:rgb(20 28 46/.92)}
+.bar b{font-size:13px;opacity:.8;margin:0 2px 0 6px}.bar button{min-height:32px;padding:0 12px;border:1px solid rgb(255 255 255/.35);border-radius:16px;background:rgb(255 255 255/.12);color:#fff;font:600 13px inherit;cursor:pointer}
+.bar button[aria-pressed=true]{background:linear-gradient(#6f9ad6,#3f69a8);border-color:transparent}.note{font-size:12px;opacity:.7}
+.stage{position:fixed;inset:var(--bar,52px) 0 0 0;overflow:hidden}.frame{position:absolute;left:50%;top:50%;transform-origin:center;box-shadow:0 12px 40px #0009;border-radius:var(--r,0);overflow:hidden;background:#000}.frame iframe{display:block;border:0;width:100%;height:100%}
+</style></head><body>
+<div class="bar" id="bar"><b>頁面</b><button data-p="gacha">轉蛋</button><button data-p="exchange">卡片兌換</button>
+<b>裝置</b><button data-dev="web">網頁 1280×720</button><button data-dev="phone">手機 390×844</button>
+<button id="shock">看震撼段</button><button id="reset">重設示範資料</button><span class="note" id="note"></span></div>
+<div class="stage"><div class="frame" id="frame"><iframe id="v" title="轉蛋預覽"></iframe></div></div>
+<script>
+const dev={web:[1280,720,0],phone:[390,844,28]},q=new URLSearchParams(location.search);
+let p=q.get('p')==='exchange'?'exchange':'gacha',d=q.get('dev')==='phone'?'phone':'web';const $=s=>document.querySelector(s);
+function fit(){const[w,h,r]=dev[d],bar=$('#bar').offsetHeight;document.documentElement.style.setProperty('--bar',bar+'px');const k=Math.min(1,(innerWidth-24)/w,(innerHeight-bar-24)/h),f=$('#frame');f.style.width=w+'px';f.style.height=h+'px';f.style.transform='translate(-50%,-50%) scale('+k+')';f.style.setProperty('--r',r+'px');$('#note').textContent='顯示比例 '+Math.round(k*100)+'%'}
+function load(extra=''){$('#v').src='./?page='+p+extra;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));document.querySelectorAll('[data-dev]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dev===d)));history.replaceState(null,'','?p='+p+'&dev='+d);fit()}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{p=b.dataset.p;load()});document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>{d=b.dataset.dev;load()});
+$('#shock').onclick=()=>load('&seek=4.6');$('#reset').onclick=()=>load('&reset=1');addEventListener('resize',fit);load();
+</script></body></html>

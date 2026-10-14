@@ -3,6 +3,7 @@ import { defaultCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 
 const config = defaultCanonicalConfig();
+config.combat.itemUse = []; // Isolate from Hunt Settings V3 default HP potion rules.
 const farm = { skillEnabled: false };
 assert.deepEqual(resolveFarmExecutionProfile(config, farm), {
   ok: true,

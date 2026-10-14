@@ -27,12 +27,8 @@ function rowText(row) {
 
 function resultSets(result) {
   if (!Array.isArray(result) || result.length === 0) return [];
-  // One statement yields rows (arrays of scalar fields). A multi-statement call
-  // yields one entry per statement: a ResultSetHeader object for writes/SET or
-  // a rows array (possibly empty) for SELECT. Header entries are dropped later.
-  const singleRows = result.every((row) => Array.isArray(row) && row.length > 0 &&
-    !row.some(Array.isArray));
-  return singleRows ? [result] : result;
+  if (Array.isArray(result[0]) && Array.isArray(result[0][0])) return result;
+  return [result];
 }
 
 export function formatMysqlResult(result) {

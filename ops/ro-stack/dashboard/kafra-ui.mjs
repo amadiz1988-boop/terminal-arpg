@@ -77,7 +77,10 @@ export class KafraController {
       if (command.status === 'REJECTED' && (!command.receipt || receipt?.outcome === 'REJECTED')) {
         await this.readback(); this.clear(); this.emit('REJECTED', command.reasonCode || receipt?.reason); return;
       }
-      await this.readback();
+      // Pending commands without a receipt cannot settle either projection.
+      // Keep terminal and receipt-bearing error reconciliation unchanged.
+      if (!['QUEUED','ACCEPTED'].includes(command.status) || command.receipt)
+        await this.readback();
       if (command.status === 'CONFIRMED' && command.resultingRevision === receipt?.resultingRevision &&
           kafraReadbackReady(this.snapshot, receipt, intent)) {
         this.clear(); this.emit('CONFIRMED', receipt); return;

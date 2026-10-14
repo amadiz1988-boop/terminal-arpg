@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
+import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 
 // Execute the actual controller function only. Never import dashboard.mjs:
 // its top level opens runtime services and performs schema operations.
@@ -44,6 +45,7 @@ function harness(snapshot = fixture()) {
   const context = vm.createContext({
     HttpError, createHash, farmOperations: { assertCurrent() {} },
     ownershipActions: new Set(['service_shop_buy', 'service_shop_sell', 'service_heal']),
+    worldTree: createWorldTreeServer({ HttpError }),
     rolloutGatedActions: new Set(['service_shop_buy', 'service_shop_sell']),
     readPersistentAgentRollout: async () => ({ allowed: true }),
     recordRolloutEvent: async () => {}, runtimeMode: 'offline-test',

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import '../ops/ro-stack/dashboard/world-map-grid.js';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
 import { NATIVE_COMBAT_EVENT_TYPES, nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
 const turn = () => new Promise(resolve => setImmediate(resolve));
@@ -83,4 +85,48 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   assert.match(source, /if \(!worldMapTravelPresentation\?\.isTransitionActive\(\) &&[\s\S]*?audioPrefs\.musicEnabled/);
   assert.match(source, /if \(worldMapTravelPresentation\?\.isTransitionActive\(\)\) return;\s*const bgm/);
   assert.doesNotMatch(source, /playCombatSound\('warp'/);
+});
+
+test('destination list omits unknown town levels and preserves real and wild levels',async()=>{
+ const core=globalThis.RainbowWorldMap;
+ const source=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+ const html=await readFile('ops/ro-stack/dashboard/index.html','utf8');
+ assert.doesNotMatch(html,/id="worldMapSaveCurrentTown"/);
+ assert.doesNotMatch(source,/worldMapSaveCurrentTown|saveCurrentWorldMapTown|worldMapSavePending|api\('\/api\/saved-town'/);
+ assert.match(html,/id="worldMapConfirmSubmit"/);
+ assert.match(source,/startWorldMapCooldown\(notice, town,/);
+ assert.match(source,/api\('\/api\/world-map-teleport'/);
+ const start=source.indexOf('function renderWorldMapDestinationList() {');
+ const end=source.indexOf('\nasync function ensureWorldMapTravelPresentation()',start);
+ assert.ok(start>=0&&end>start);
+ const element=()=>({dataset:{},children:[],value:'',textContent:'',
+  classList:{toggle(){},add(){}},setAttribute(){},
+  append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;}});
+ const nodes=new Map();
+ const towns=[{map:'prontera',name:'同名城鎮'},{map:'izlude',name:'同名城鎮'},
+  {map:'geffen',name:'吉芬'}];
+ const wild=[{map:'prt_fild01',name:'野外'},{map:'gef_fild00',name:'未知野外'}];
+ const maps={prontera:{category:'TOWN'},izlude:{category:'TOWN'},
+  geffen:{category:'TOWN',fullLevelRange:{min:10,max:20}},
+  prt_fild01:{fullLevelRange:{min:3,max:14}},gef_fild00:{}};
+ const selected=[];
+ const context={RainbowWorldMap:core,document:{createElement:element},
+  $:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
+  selectedWorldMapCategory:'towns',
+  farmMapAvailabilityData:{towns,destinationList:{towns,wild},worldMap:{maps},
+   player:{currentMap:'prontera',savedTown:{map:'prontera',name:'普隆德拉'}}},
+  selectTownWorldMap:id=>selected.push(['town',id]),selectWorldMap:id=>selected.push(['wild',id])};
+ const render=runInNewContext(`(${source.slice(start,end)})`,context);
+ render();
+ assert.equal(nodes.get('#worldMapSavedTown').textContent,'儲存據點：普隆德拉');
+ assert.equal(nodes.has('#worldMapSaveCurrentTown'),false);
+ const list=nodes.get('#worldMapRegionIndex');
+ const town=list.children.find(b=>b.dataset.mapId==='prontera');
+ assert.equal(town.children[0].textContent,'同名城鎮 prontera');
+ assert.equal(list.children.find(b=>b.dataset.mapId==='geffen').children[0].textContent,'吉芬（10～20）');
+ assert.equal(list.children.some(b=>b.children[0].textContent.includes('等級資料未提供')),false);
+ town.onclick();assert.deepEqual(selected,[['town','prontera']]);
+ context.selectedWorldMapCategory='wild';render();
+ assert.equal(list.children.find(b=>b.dataset.mapId==='prt_fild01').children[0].textContent,'野外（3～14）');
+ assert.equal(list.children.find(b=>b.dataset.mapId==='gef_fild00').children[0].textContent,'未知野外（等級資料未提供）');
 });

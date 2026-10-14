@@ -26,7 +26,7 @@ export function merchantSurface(controller) {
       const input=[...list.querySelectorAll('input')].find(i=>i.dataset.index===String(row.inventoryIndex));
       if(input){input.value=String(Math.min(amount,row.amount));input.dispatchEvent(new Event('input',{bubbles:true}));}
     });
-  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具');
+  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});
   const paintRows=()=>{
     list.replaceChildren(...rows().map(row=>{
       const item={...displayItem(row),...(row.name?{name:row.name}:{}),...(row.icon?{icon:row.icon}:{})},line=create('label','town-service-trade-row'),qty=create('input');
@@ -41,7 +41,7 @@ export function merchantSurface(controller) {
       const owned=mode==='sell'?create('small','',`持有 ${row.amount}`):null;
       line.append(itemIcon(item),create('span','town-service-trade-name',item.name),...(owned?[owned]:[]),create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;
-    }));updateTotal();bagWindow.render();bagWindow.frame.querySelector('.town-service-foot').textContent=`道具 ${bag.length} 種`;
+    }));updateTotal();bagWindow.render();
   };
   const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
   // Reuse the shop's existing brown tab component. Desktop shows all nine in a 3x3 grid;
@@ -78,11 +78,9 @@ export function merchantSurface(controller) {
     categories.replaceChildren(...(snapshot?.categories??[]).map(category=>{
       const selected=controller.category===category.id;
       const button=create('button',selected?'active':'',category.label);button.type='button';
-      const count=create('small','',` ${category.count}`);count.style.fontSize='10px';button.append(count);
-      Object.assign(button.style,compact?{flex:'0 0 auto',minHeight:'30px',padding:'3px 10px',fontSize:'12px',whiteSpace:'nowrap'}
-        :{minWidth:'0',minHeight:'28px',padding:'3px 2px',fontSize:'11px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});
+      Object.assign(button.style,compact?{flex:'0 0 auto',minWidth:'64px',minHeight:'30px',padding:'3px 8px',fontSize:'12px',whiteSpace:'nowrap',textAlign:'center'}
+        :{minWidth:'0',minHeight:'28px',padding:'3px 2px',fontSize:'12px',whiteSpace:'nowrap',textAlign:'center'});
       button.dataset.category=category.id;button.setAttribute('role','tab');button.setAttribute('aria-selected',String(selected));
-      button.title=`${category.label}（${category.count} 項）`;
       button.disabled=pending()||controller.stateLoading;
       button.addEventListener('click',()=>{quantities.clear();updateTotal();void controller.selectCategory(category.id);});
       return button;
@@ -110,9 +108,11 @@ export function mountMerchant(){
   let scene=null;
   const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   window.addEventListener('merchant-scope-reset',()=>controller.reset());
-  registerServiceEntry('MERCHANT', {close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent})=>{
+  registerServiceEntry('MERCHANT', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
-    controller.applyState(snapshot); scene=merchantSurface(controller);openSurface(scene,host);
-    void controller.resume().catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});
+    controller.snapshot=snapshot; scene=merchantSurface(controller);openSurface(scene,host);
+    const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
+      void controller.resume(fresh).catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});};
+    if(pending)return activate;activate(snapshot);
   }});
 }

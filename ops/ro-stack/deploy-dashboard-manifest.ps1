@@ -8,6 +8,20 @@ param(
   [string]$ReceiptPath,
   [string]$ReceiptDirectory,
   [string]$OwnerTaskId,
+  [string]$V2Transaction,
+  [string]$G95Transaction,
+  [switch]$V2RollbackContinuation,
+  [switch]$V2PayloadRecovery,
+  [switch]$V2DashboardRecovery,
+  [switch]$G108DashboardRecovery,
+  [switch]$G108DashboardReconcile,
+  [string]$RecoveryAdmissionSha256,
+  [string]$RecoveryTestContextSha256,
+  [string]$V2TestRunRoot,
+  [string]$KrmTransaction,
+  [ValidateSet('assets','web')][string]$KrmPhase,
+  [switch]$KrmWebRecovery,
+  [ValidateRange(0,1740000)][int]$PayloadBudgetMilliseconds = 0,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -42,7 +56,16 @@ function Test-FullyQualifiedPath([string]$Path) {
     $Path -match '^\\\\[^\\]+\\[^\\]+(?:\\|$)')
 }
 
+function Assert-NotLocalIngest([string]$Path) {
+  $normalized = $Path.Replace('\', '/')
+  if ($normalized -match '(?i)(^|/)private-assets/local-ingest(/|$)') {
+    throw "LOCAL_INGEST_NEVER_DEPLOY:$Path"
+  }
+}
+
 function Assert-WithinRoot([string]$Root, [string]$RelativePath) {
+  Assert-NotLocalIngest $Root
+  Assert-NotLocalIngest $RelativePath
   if (-not $script:completePaths -and ($RelativePath -notmatch '^[A-Za-z0-9_./-]+$' -or
       $RelativePath -match '(^|/)\.{1,2}(/|$)' -or $RelativePath.Contains('//'))) {
     throw "INVALID_MANIFEST_PATH:$RelativePath"
@@ -185,7 +208,7 @@ function Read-Plan {
     $target = Assert-WithinRoot -Root $production -RelativePath $relative
     if ((-not $Rollback -and -not (Test-Path -LiteralPath $source -PathType Leaf)) -or
         (-not $preimageAbsent -and -not (Test-Path -LiteralPath (Split-Path -Parent $target) -PathType Container)) -or
-        ($Rollback -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
+        ($Rollback -and -not (($V2RollbackContinuation -or $V2PayloadRecovery) -and $preimageAbsent) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
         (-not $Rollback -and -not $preimageAbsent -and -not (Test-Path -LiteralPath $target -PathType Leaf))) {
       throw "MANIFEST_FILE_MISSING:$relative"
     }
@@ -199,6 +222,11 @@ function Read-Plan {
     }
     if ($preimageAbsent -and -not $Rollback) {
       if (Test-Path -LiteralPath $target) { throw "TARGET_EXPECTED_ABSENT:$relative" }
+    } elseif ($Rollback -and ($V2RollbackContinuation -or $V2PayloadRecovery)) {
+      if (Test-Path -LiteralPath $target -PathType Leaf) {
+        $current=Get-Sha256 $target
+        if ($current -ne $candidateHash -and ($preimageAbsent -or $current -ne $preimageHash)) { throw "CURRENT_HASH_MISMATCH:$relative" }
+      }
     } else {
       $expectedCurrent = if ($Rollback) { $candidateHash } else { $preimageHash }
       if ((Get-Sha256 $target) -ne $expectedCurrent) { throw "CURRENT_HASH_MISMATCH:$relative" }
@@ -216,11 +244,13 @@ function Read-Plan {
     })
   }
   if (-not $TestMode -and -not $Rollback) {
-    $head = (& git -C $candidate rev-parse HEAD 2>&1 | Out-String).Trim()
+    $gitRoot=if($V2Transaction -or $G95Transaction){[string]$data.source_root}else{$candidate}
+    if(-not (Test-FullyQualifiedPath $gitRoot)){throw 'CANDIDATE_SOURCE_ROOT_REQUIRED'}
+    $head = (& git -C $gitRoot rev-parse HEAD 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $head -ine [string]$data.candidate_commit) {
       throw 'CANDIDATE_COMMIT_MISMATCH'
     }
-    $dirty = @(& git -C $candidate status --porcelain --untracked-files=all 2>&1)
+    $dirty = @(& git -C $gitRoot status --porcelain --untracked-files=all 2>&1)
     $materializedAdmission = $postDebtFixture -and $data.eol_materialization -and
       (($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -eq (Get-Sha256 $manifestPath))
     if ($LASTEXITCODE -ne 0 -or ($dirty.Count -gt 0 -and -not $materializedAdmission)) {
@@ -295,7 +325,31 @@ function Assert-Topology($State, [int[]]$ExpectedNativePids = @(), [switch]$Allo
 }
 
 function Write-Receipt([string]$Path, $Value) {
-  Write-GovernanceJson -Path $Path -Value $Value -CreateNew
+  $directory=Split-Path -Parent $Path
+  $sync=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'
+  if($Value -is [Collections.IDictionary] -and $Value.Contains('directory_fsync')){$Value['directory_fsync']=@{phase='BEFORE_PUBLICATION';result=$sync.result;platform=$sync.platform;code=$sync.code}}
+  $bytes=ConvertTo-GovernanceJsonBytes $Value 30
+  $hasher=[Security.Cryptography.SHA256]::Create();try{$publishedHash=[BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','')}finally{$hasher.Dispose()}
+  $temporary=$Path+'.'+[guid]::NewGuid().ToString('N')+'.partial'
+  $stream=$null;$failure=$null
+  try {
+    $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null
+    [IO.File]::Move($temporary,$Path)
+    try{$published=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'}catch{
+      $syncFailure=$_
+      try{if((Get-Sha256 $Path) -ceq $publishedHash){[IO.File]::Delete($Path)}}catch{$syncFailure.Exception.Data['receipt_cleanup_error']=$_.Exception.Message}
+      [Console]::Error.WriteLine('KRM_DIRECTORY_FSYNC_AFTER_PUBLICATION:FAILED:'+$syncFailure.Exception.Message)
+      throw $syncFailure
+    }
+    [Console]::Error.WriteLine('KRM_DIRECTORY_FSYNC_AFTER_PUBLICATION:'+($published | ConvertTo-Json -Compress -Depth 4))
+  } catch { $failure=$_;throw }
+  finally {
+    try{if($stream){$stream.Dispose()}}catch{if($failure){$failure.Exception.Data['cleanup_error']=$_.Exception.Message}else{$failure=$_}}
+    try { if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force -ErrorAction Stop} }
+    catch { if($failure){$failure.Exception.Data['cleanup_error']=$_.Exception.Message}else{throw} }
+    if($failure){throw $failure}
+  }
 }
 
 function Replace-FileAtomic([string]$Source, [string]$Target) {
@@ -363,6 +417,15 @@ function Invoke-DashboardStart {
     $script:fixtureDashboardPid = 9001
     return
   }
+  if ($V2Transaction -or $G95Transaction -or $KrmTransaction -or $G108DashboardRecovery) {
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    Assert-DashboardStartDependencies -ProductionRoot $plan.Production | Out-Null
+    $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot -AfterStart {
+      $null=Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/health' -TimeoutSec 5
+      $null=Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/internal/probe' -TimeoutSec 5
+    }
+    return
+  }
   Invoke-DashboardService 'start'
   $deadline = (Get-Date).AddSeconds(15)
   do {
@@ -376,7 +439,7 @@ function Invoke-DashboardStart {
 }
 
 function Suspend-WebWatchdog {
-  if ($TestMode) { return }
+  if ($TestMode) { $script:watchdogWasEnabled=$script:fixtureWatchdogEnabled;$script:fixtureWatchdogEnabled=$false;$script:watchdogChanged=[bool]$script:watchdogWasEnabled;return }
   $task = Get-ScheduledTask -TaskName $watchdogName -ErrorAction Stop
   $script:watchdogWasEnabled = [bool]$task.Settings.Enabled
   if ($script:watchdogWasEnabled) {
@@ -387,12 +450,14 @@ function Suspend-WebWatchdog {
 
 function Resume-WebWatchdog {
   if ($script:watchdogChanged) {
-    Enable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null
+    if($TestMode){$script:fixtureWatchdogEnabled=$true}else{Enable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null}
     $script:watchdogChanged = $false
   }
 }
 
 function Copy-Validated([string]$Source, [string]$Target, [string]$Expected) {
+  Assert-NotLocalIngest $Source
+  Assert-NotLocalIngest $Target
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Target) | Out-Null
   [IO.File]::WriteAllBytes($Target, [IO.File]::ReadAllBytes($Source))
   if ((Get-Sha256 $Target) -ne $Expected) { throw "STAGED_HASH_MISMATCH:$Target" }
@@ -427,6 +492,28 @@ function Test-Preimages($Entries) {
   return [ordered]@{ matched = $matched; total = @($Entries).Count; pass = $matched -eq @($Entries).Count }
 }
 
+. (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
+. (Join-Path $PSScriptRoot 'krm-dashboard-web-only.ps1')
+function Resolve-KrmEntryMode {
+  $generic=[bool]($KrmPhase -or ($KrmTransaction -and -not ($G108DashboardRecovery -or $G108DashboardReconcile)))
+  $selected=@(@($V2DashboardRecovery,$G108DashboardRecovery,$G108DashboardReconcile,$generic,[bool](($V2Transaction -or $G95Transaction) -and -not $V2DashboardRecovery)) | Where-Object {$_})
+  if($selected.Count -ne 1){throw 'KRM_ENTRY_MODE_CONFLICT'}
+  if($V2DashboardRecovery){return 'g106'}
+  if($G108DashboardRecovery){return 'g108'}
+  if($G108DashboardReconcile){return 'g108-reconcile'}
+  if($generic){return 'krm'}
+  return 'web-only'
+}
+if ($V2DashboardRecovery -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmPhase -or $KrmTransaction -or $V2Transaction -or $G95Transaction) {
+  try {
+    $mode=Resolve-KrmEntryMode
+    $result=switch($mode){'g106'{Invoke-G106DashboardRecovery};'g108'{Invoke-G108DashboardRecovery};
+      'g108-reconcile'{Invoke-G108DashboardReconciliation};'krm'{Invoke-KrmDashboardPhase};'web-only'{Invoke-WebOnlyDashboard}}
+    $result | ConvertTo-Json -Depth 30
+    exit 0
+  }catch{[ordered]@{result='STOP_RECOVER';error=$_.Exception.Message} | ConvertTo-Json -Depth 8;exit 1}
+}
+if($V2RollbackContinuation -or $KrmWebRecovery -or $RecoveryAdmissionSha256 -or $RecoveryTestContextSha256 -or $V2TestRunRoot){throw 'KRM_ENTRY_TRANSACTION_REQUIRED'}
 $plan = $null
 $runRoot = $null
 $before = $null
@@ -441,11 +528,13 @@ try {
     if (-not $OwnerTaskId) { throw 'DEPLOYMENT_OWNER_TASK_ID_REQUIRED' }
     $admissionHeader = Read-GovernanceJson $Manifest
     $postDebtFixture = [string]$admissionHeader.promotion_mode -ceq 'POST_DEBT_GOVERNED_SUCCESSOR_V1'
-    $gate = if ($postDebtFixture) { Join-Path $PSScriptRoot 'post-debt-governed-successor.mjs' } else {
+    $playerLogSuccessor = [string]$admissionHeader.promotion_mode -ceq 'M1_PLAYER_LOG_WEB_SUCCESSOR_V1'
+    $gate = if ($postDebtFixture) { Join-Path $PSScriptRoot 'post-debt-governed-successor.mjs' } elseif ($playerLogSuccessor) {
+      Join-Path $PSScriptRoot 'player-log-web-successor.mjs' } else {
       Join-Path $PSScriptRoot 'production-promotion-gate.mjs' }
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) { throw 'PRODUCTION_PROMOTION_GATE_MISSING' }
     $gateMode = if ($Deploy) { 'deploy' } else { 'precheck' }
-    $gateArgs = if ($postDebtFixture) { @('--action','web-gate') } else { @() }
+    $gateArgs = if ($postDebtFixture -or $playerLogSuccessor) { @('--action','web-gate') } else { @() }
     $gateOutput = & node $gate @gateArgs --mode $gateMode --manifest $Manifest --production-root $ProductionRoot --owner $OwnerTaskId 2>&1 | Out-String
     if ($LASTEXITCODE -ne 0) { throw "PRODUCTION_PROMOTION_GATE_BLOCKED:$($gateOutput.Trim())" }
   }

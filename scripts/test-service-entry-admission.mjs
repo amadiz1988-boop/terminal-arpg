@@ -1,3 +1,4 @@
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,8 +6,11 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
+import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
 import { serviceEntryPayload, parseServiceEntryReceipt } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
+import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -64,7 +68,7 @@ function database() {
     if (query.startsWith('SELECT GREATEST(1,CEIL')) {
       assert.match(query, /CURRENT_TIMESTAMP\(3\)/);
       assert.match(query, /GREATEST\(c.requested_at,COALESCE\(c.accepted_at,c.requested_at\)\)/);
-      assert.match(query, /INTERVAL 8000000 MICROSECOND/);
+      assert.match(query, /INTERVAL 750000 MICROSECOND/);
       assert.match(query, /ORDER BY .* DESC LIMIT 1;/);
       const latest = Math.max(-Infinity, ...relevant.map(r => Math.max(r.requestedAt, r.acceptedAt ?? r.requestedAt)));
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
@@ -99,12 +103,14 @@ function database() {
 function dashboard(db = database(), limits = {}) {
   const errors = [];
   const ctx = {
-    Error, Number, Buffer, URL, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
+    Error, Number, Buffer, URL, httpErrorStatus, codedErrorBody, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
-    serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
+    AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
-    farmOperations: { assertCurrent() {}, recordActivation() {} },
+    farmOperations: { assertCurrent() {db.fenceChecks=(db.fenceChecks||0)+1;if(db.fenceError)throw db.fenceError;}, recordActivation() {} },
+    readAuctionEntry: async (sql, actor) => { db.entryActors ??= [];db.entryActors.push(plain(actor));return {charId:actor.characterId, available:false, services:[], consistent:false}; },
     ownershipActions: new Set(['service_enter', 'stop', 'claim_agent', 'release_agent']),
+    worldTree: createWorldTreeServer({ HttpError: Error }),
     rolloutGatedActions: new Set(['service_enter', 'claim_agent']),
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false,
@@ -112,7 +118,7 @@ function dashboard(db = database(), limits = {}) {
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
     recordRequestMetric() {}, metricDomain: () => 'test',
-    discordRouteHandler: async () => false, mutationOriginAllowed: r => r.originAllowed !== false,
+    discordRouteHandler: async () => false, googleRouteHandler: async () => false, mutationOriginAllowed: r => r.originAllowed !== false,
     mutationMethods: new Set(['POST', 'PUT', 'DELETE']),
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
     handleAdminFixtureNavigationRequest: async () => false, handleAdminTestFixtureCommand: async () => false,
@@ -178,10 +184,10 @@ test('restart + reconnect retains cooldown, pending guard, and original confirme
   assert.equal(db.inserts, 1);
 });
 
-test('trusted later accepted_at is conservative: 7999ms blocks and exact 8000ms permits new service', async () => {
+test('trusted later accepted_at is conservative: 749ms blocks and exact 750ms permits new service', async () => {
   const db = database(); await dashboard(db).post(intent());
   db.time += 2000; db.finish();
-  db.time += 7999;
+  db.time += 749;
   const f = dashboard(db);
   const denied = await f.post(intent(2, 'REFINE', 21));
   assert.equal(denied.statusCode, 429);
@@ -206,7 +212,7 @@ test('requested_at protects rejected/unaccepted commands across restart; client 
   const f = dashboard(db);
   assert.equal((await f.post(intent(2, 'KAFRA'))).body.error, 'SERVICE_ENTRY_COOLDOWN');
   assert.equal((await f.post({ ...intent(3), requested_at: 0 })).statusCode, 422);
-  db.time += 8000;
+  db.time += 750;
   assert.equal((await f.post(intent(4, 'REFINE'))).statusCode, 202);
 });
 
@@ -286,7 +292,7 @@ test('state capacity is bounded, expires safely, and never evicts an active oper
   f.db.owners.set(8, { ...f.db.owners.get(7), accountId: 4 });
   await f.post(intent());
   assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).body.error, 'SERVICE_ENTRY_CAPACITY');
-  f.db.time += 8000;
+  f.db.time += 750;
   assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).statusCode, 202);
   const g = dashboard(database(), { maxAccounts: 1 }); g.db.gate = deferred();
   const active = g.queueOwnershipCommand(account, 7, intent());
@@ -308,9 +314,9 @@ test('same-ID waiting callers stay bounded across multiple request windows', asy
   const f = dashboard(database(), { requestsPerWindow: 2 }); f.db.gate = deferred();
   const first = f.queueOwnershipCommand(account, 7, intent());
   const a = f.queueOwnershipCommand(account, 7, intent());
-  f.db.time += 8000;
+  f.db.time += 750;
   const b = f.queueOwnershipCommand(account, 7, intent());
-  f.db.time += 8000;
+  f.db.time += 750;
   await assert.rejects(f.queueOwnershipCommand(account, 7, intent()), { statusCode: 429, message: 'SERVICE_ENTRY_BUSY' });
   f.db.gate.resolve(); await Promise.all([first, a, b]); assert.equal(f.db.inserts, 1);
 });
@@ -323,4 +329,19 @@ test('other ownership actions retain canonical path despite service cooldown or 
   const release = await f.post({ action: 'release_agent', commandId: id(91), expectedRevision: 20 });
   assert.equal(release.statusCode, 409);
   assert.equal(f.db.inserts, 2);
+});
+
+test('AUCTION actual POST retains HUNT fence, dedupe and strict route intent',async()=>{
+  const f=dashboard();const body=intent(71,'AUCTION');
+  assert.equal((await f.post(body)).statusCode,202);assert.ok(f.db.fenceChecks>=2);
+  assert.equal((await f.post(body)).statusCode,202);assert.equal(f.db.inserts,1);
+  const blocked=dashboard();blocked.db.fenceError=new blocked.HttpError(409,'FARM_FENCE_STALE');
+  assert.equal((await blocked.post(body)).statusCode,409);assert.equal(blocked.db.inserts,0);
+  const invalid=dashboard();assert.equal((await invalid.post({...body,targetMap:'g8l_hub'})).statusCode,422);assert.equal(invalid.db.inserts,0);
+});
+test('AUCTION GET projection is authenticated, account-bound and no-store',async()=>{
+  const f=dashboard();
+  async function get(actor){const request=Readable.from([]);Object.assign(request,{url:'/api/auction',method:'GET',headers:{host:'fixture.test'},account:actor});const response=new EventEmitter();await f.handleDashboardRequest(request,response);return response;}
+  assert.equal((await get(null)).statusCode,401);assert.equal(f.db.entryActors,undefined);
+  const reply=await get(account);assert.equal(reply.statusCode,200);assert.deepEqual(f.db.entryActors,[account]);assert.equal(reply.headers['cache-control'],'private, no-store');assert.equal(reply.body.available,false);
 });

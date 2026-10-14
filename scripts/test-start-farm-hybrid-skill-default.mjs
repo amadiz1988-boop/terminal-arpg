@@ -33,6 +33,8 @@ const context = {
   farmOperations: createFarmOperationLifecycle(), isKafraAction,
   instancesRoot: root, loadCanonicalConfig, resolveFarmExecutionProfile,
   nativeSupplyPolicyCommandEnabled: false,
+  nativeSupplyServicePlan: async () => ({ shopServiceRoute: [{ map: 'g8l_hub', x: 14, y: 19 }], shopNpcName: 'G8L_HubMerchant' }),
+  nativeDeathSupplyServicePlan: async () => null,
   readCharacterSavePoint: async () => null, SUPPLY_TOWN_SERVICES: {},
   HttpError, ownershipActions: new Set(['start_farm']), rolloutGatedActions: new Set(['start_farm']),
   readPersistentAgentRollout: async () => ({ allowed: true }), recordRolloutEvent: async () => {},
@@ -117,6 +119,7 @@ try {
     'targetMap', 'lootEnabled', 'skillEnabled', 'skillId', 'survivalEnabled',
     'deathRecoveryEnabled', 'combatProfile', 'attackMode', 'attackUseWeapon',
     'huntRelocationEnabled', 'attackDistance', 'attackMaxDistance', 'attackSkillSlots',
+    'shopNpcName', 'shopServiceRoute', 'supplyNpcName', 'supplyServiceRoute',
   ].sort());
   await rejects(hybrid, { skillEnabled: false }, 409, 'PROFILE_HYBRID_REQUIRES_BOTH');
   assert.equal((await start(hybrid, { skillEnabled: true })).skillEnabled, true);

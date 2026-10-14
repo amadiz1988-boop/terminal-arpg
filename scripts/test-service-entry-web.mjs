@@ -1,3 +1,5 @@
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 // G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
 const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
@@ -34,6 +37,40 @@ function fixture(overrides={}) {
   const session=new ServiceEntrySession({request,storage,newId:()=>commandId,wait:async()=>{},attempts:3,update:(state,detail)=>events.push({state,detail}),...overrides,request});
   return {session,events,requests,storage,posts:()=>requests.filter(r=>r.options?.method==='POST')};
 }
+
+for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AUCTION']){
+  test(`G8L-227 F1: ${kind} enters during persistent supply and combat without stop or supply polling`,async()=>{
+    const npcName=kind==='AUCTION'?'G8L_HubAuction':kind==='JOB_CHANGE'?'G8L_HubJobChange':'FixtureService';
+    const hubController={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub',supplyPhase:'BUY_SUPPLIES',inCombat:true,targetId:123}};
+    const hubReceipt={...receipt,serviceKind:kind,npcName,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
+    const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName,targetMap:'g8l_hub'}],services:[{npcName,targetMap:'g8l_hub'}],service:{npc:npcName,map:'g8l_hub'}};
+    let waits=0,films=0;
+    const f=fixture({wait:async()=>{waits++;},request:async(path,options)=>{
+      if(path==='/api/automation')throw Error('supply must be interrupted by service_enter');
+      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20,agentMode:'AUTO_FARM_SUPPLY'}};
+      if(path.endsWith('/controller'))return hubController;
+      if(options?.method==='POST')return {};
+      if(path.includes('/commands/'))return {command:{...command,receipt:hubReceipt}};
+      return hubSnapshot;
+    }});
+    assert.equal(await f.session.enter(kind,7,async()=>{films++;return 'ended';}),true);
+    assert.equal(f.session.state,'READY');assert.equal(waits,0);assert.equal(films,0);
+    assert.equal(f.posts().length,1);assert.equal(f.posts()[0].path,'/api/ro/agents/7/ownership/commands');
+    assert.equal(JSON.parse(f.posts()[0].options.body).serviceKind,kind);
+    assert.equal(f.requests.some(r=>r.path==='/api/automation'),false);
+  });
+}
+
+test('G8L-227 F1: cross-map supply submits service_enter immediately and still requires receipt and arrival',async()=>{
+  let waits=0,films=0;
+  const f=fixture({wait:async()=>{waits++;},request:async path=>{
+    if(path==='/api/automation')throw Error('unexpected stop');
+    if(path.endsWith('/controller'))return {...controller,liveStatus:{...controller.liveStatus,supplyPhase:'BUY_SUPPLIES',inCombat:true}};
+  }});
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';}),true);
+  assert.equal(waits,0);assert.equal(films,1);assert.equal(f.posts().length,1);
+  assert.equal(f.events.at(-1).state,'READY');
+});
 test('strict intent carries only serviceKind to Native; rejects client routing and invalid identity',()=>{
   assert.deepEqual(serviceEntryPayload(body),{serviceKind:'MERCHANT'});
   for(const extra of [{npcName:'x'},{targetMap:'prontera'},{x:1},{route:[]},{serviceKind:'FARM'},{commandId:''},{expectedRevision:'20'}])
@@ -159,6 +196,47 @@ test('READY clears the stored entry so a reload or another service starts fresh 
   const reloaded=fixture({storage:f.storage});await reloaded.session.enter('REFINE',7,async()=>'ended');
   assert.equal(reloaded.posts().length,1);assert.equal(JSON.parse(reloaded.posts()[0].options.body).serviceKind,'REFINE');
 });
+test('READY refresh revalidates original command and current readback with no POST or film',async()=>{
+  const f=fixture();await f.session.enter('MERCHANT',7,async()=>'ended');
+  assert.equal(JSON.parse(f.storage.getItem('service-entry-ready-7')).commandId,commandId);
+  const restored=fixture({storage:f.storage});let films=0;
+  assert.equal(await restored.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
+  assert.equal(restored.posts().length,0);assert.equal(films,0);
+  assert.equal(restored.requests.filter(r=>r.path==='/api/merchant?view=state').length,2);
+  assert.equal(restored.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
+});
+test('settled restore cannot POST on missing receipt or bypass changed character/owner/revision/map',async()=>{
+  for(const failure of ['missing','character','owner','revision','map']){
+    const storage=store();storage.setItem('service-entry-ready-7',JSON.stringify(intent));
+    const f=fixture({storage,request:path=>{
+      if(path.includes('/commands/')&&failure==='missing')throw Object.assign(Error('missing'),{status:404});
+      if(path.includes('/commands/')&&failure==='character')return {command:{...command,charId:8}};
+      if(path.endsWith('/controller')&&failure==='owner')return {...controller,controller:'CLIENT'};
+      if(path==='/api/merchant?view=state'&&failure==='revision')return {...snapshot,revision:20};
+      if(path==='/api/merchant?view=state'&&failure==='map')return {...snapshot,map:'prontera'};
+    }});
+    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
+    assert.equal(f.session.state,'ERROR',failure);assert.equal(f.posts().length,0,failure);
+    assert.equal(f.events.some(e=>e.state==='READY'),false,failure);
+  }
+});
+test('cross-map pending refresh keeps original commandId, full transition and authoritative arrival gates',async()=>{
+  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify({...intent,presentation:'FULL'}));let films=0;
+  const hubReceipt={...receipt,targetMap:'g8l_hub',originMap:'prontera',entryMode:'CROSS_MAP'};
+  const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName:receipt.npcName,targetMap:'g8l_hub'}]};
+  const f=fixture({storage,request:path=>path.includes('/commands/')?{command:{...command,receipt:hubReceipt}}:
+    path==='/api/merchant?view=state'?hubSnapshot:path.endsWith('/controller')?{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}:undefined});
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
+  assert.equal(f.posts().length,0);assert.equal(films,1);
+  assert.equal(f.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
+});
+test('fresh restoration refuses unavailable or foreign controller before command admission',async()=>{
+  for(const change of [{available:false},{charId:8},{controller:'CLIENT'},{liveStatus:{...controller.liveStatus,fresh:false}}]){
+    const f=fixture({request:path=>path.endsWith('/controller')?{...controller,...change}:undefined});
+    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
+    assert.equal(f.posts().length,0);assert.equal(f.events.at(-1).detail,'SERVICE_CONTROLLER_UNAVAILABLE');
+  }
+});
 test('SERVICE_FAILED is released by the player stop command before a fresh entry (G8L-86)',async()=>{
   let mode='SERVICE_FAILED',revision=30;
   const f=fixture({request:(path,options)=>{
@@ -177,23 +255,6 @@ test('SERVICE_FAILED that does not release stops with a service error and no ent
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
   assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
-});
-test('stored CONFIRMED entry is replaced once the character has left the service map (G8L-86)',async()=>{
-  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));
-  const away={...controller,revision:40,liveStatus:{...controller.liveStatus,revision:40,map:'prontera'}};
-  let moved=true;const f=fixture({storage,request:(path,options)=>{
-    if(path.endsWith('/controller')&&moved)return away;
-    if(options?.method==='POST'){moved=false;return undefined;}
-  }});
-  await f.session.enter('KAFRA',7,async()=>'ended');
-  const entries=f.posts().filter(p=>p.path.includes('/ownership/commands'));
-  assert.equal(entries.length,1);assert.equal(JSON.parse(entries[0].options.body).serviceKind,'KAFRA');
-});
-test('stored CONFIRMED entry at its service map is still reused, never re-sent',async()=>{
-  const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify(intent));const f=fixture({storage});
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,0);
-  storage.setItem('service-entry-pending-7',JSON.stringify(intent));const g=fixture({storage});
-  await g.session.enter('KAFRA',7,async()=>'ended');assert.equal(g.posts().length,0);assert.equal(g.session.state,'ERROR');
 });
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
@@ -269,27 +330,21 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
   assert.match(read('ops/ro-stack/dashboard/service-entry.css'),/service-entry-cinematic \{ position: fixed; z-index: 1250; inset: 0;/);
   for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
 });
-test('accepted Login/Storage base, frozen styles, films, Refine and combat remain preserved',()=>{
-  const accepted='be5756c2637771e426cb5ea56ba815321301c708',historical='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
-  const old=(sha,p)=>execFileSync('git',['show',`${sha}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
-  for(const f of ['styles.css','krm-frozen.css','krm-frozen-shared.mjs','kafra-ui.css','index.html','refine-frozen-ui.mjs']) {
-    const p=`ops/ro-stack/dashboard/${f}`;
-    assert.equal(read(p).replaceAll('\r\n','\n'),old(accepted,p),f);
+test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
+  const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
+  const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
+  // krm-frozen.css (refine glass stage), kafra-ui.css/kafraSurface (Jensen film) and styles.css (login lofi, Heimdall wide film):
+  // user-authorized restyles 2026-09-28/29, integrated in CI824 Successor10. Merchant/Refine surface markup stays frozen.
+  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
+    const p=`ops/ro-stack/dashboard/${f}`,b=old(p);
+    // G8L42 binds the authoritative display name in the existing tag only.
+    // G8L-86 applies the Project Control Refine display name in the existing title slot only.
+    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''")
+      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
+    assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
-  const p='ops/ro-stack/dashboard/app.js';
-  const original=old(accepted,p),current=read(p).replaceAll('\r\n','\n');
-  const withoutHooks=current.replace(/  +if \(lastState\?\.character\?\.charId !== state.character\?\.charId\)\n  +window\.dispatchEvent\(new Event\('merchant-scope-reset'\)\);\n/g,'')
-    .replace("  window.dispatchEvent(new Event('merchant-scope-reset'));\n",'');
-  assert.equal(withoutHooks,original,'only the three Merchant scope reset hooks change app.js');
-  const combat=s=>s.slice(s.indexOf('function renderNativeCombatDelta('),s.indexOf('function renderGameplayLogDelta('));
-  const tail='    if (!shouldRenderPlayerLog(event.line)) continue;';
-  const before=combat(old(historical,p)),after=combat(current);
-  assert.equal(after.slice(after.indexOf(tail)),before.slice(before.indexOf(tail)));
-});
-test('Merchant arrival and post-film validation request state only',async()=>{
-  const f=fixture();await f.session.enter('MERCHANT',7,async()=> 'ended');
-  const paths=f.requests.map(r=>r.path).filter(p=>p.startsWith('/api/merchant'));
-  assert.ok(paths.length>=2);assert.ok(paths.every(p=>p==='/api/merchant?view=state'));
+  // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
+  assertG95AppIdentity(read('ops/ro-stack/dashboard/app.js'));
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');
@@ -298,7 +353,8 @@ test('existing API admission handles service_enter before generic NPC payload pa
   for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
-    sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false});
+    sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
+    AUCTION_ACTIONS,worldTree:createWorldTreeServer({HttpError:Error})});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){

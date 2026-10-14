@@ -1,7 +1,8 @@
-import { CONFIG_FORM_SCHEMA, defaultConfigRow, getConfigPath } from './config-schema.mjs';
+import { CONFIG_FORM_SCHEMA, defaultConfigRow, getConfigPath, validateHuntSafety } from './config-schema.mjs';
 import { resolveAttackSkillProfile } from './attack-skill-profile.mjs';
 import { resolveSelfRecoverySkillProfile } from './self-recovery-skill-profile.mjs';
 import { resolveHpPotionProfile } from './hp-potion-profile.mjs';
+import { supplyWeightCommandEnabled, validatePotionWeights } from './supply-weight-policy.mjs';
 
 // UI metadata only. The server must explicitly attest each accepted executor
 // capability before a stored configuration field can become interactive.
@@ -26,9 +27,17 @@ export const M1_EXECUTOR_PATHS = Object.freeze([
   'combat.skills.selfSkills', 'combat.itemUse',
 ]);
 
-export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady) {
+// HUNT_SETTINGS_V3: per-character farm safety needs the matching Native build
+// (start_farm huntSafety, supplyPolicy healTotalBelow). Off keeps today's payload.
+export const huntSafetyCommandEnabled = () =>
+  typeof process !== 'undefined' && process.env?.PA_HUNT_SAFETY_V1_ENABLED === '1';
+export const HUNT_SAFETY_PATH = 'combat.huntSafety';
+
+export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady, huntSafety = huntSafetyCommandEnabled(), weightReady = false) {
   if (!rolloutEnabled || !controllerReady) return {};
-  return Object.fromEntries(M1_EXECUTOR_PATHS.map((path) => [path, 'SUPPORTED']));
+  return Object.fromEntries([...M1_EXECUTOR_PATHS, ...(huntSafety ? [HUNT_SAFETY_PATH] : []),
+    ...(weightReady && supplyWeightCommandEnabled() ? ['supply.potionWeights', 'supply.services.withdraw.enabled', 'supply.services.withdraw.rules'] : [])]
+    .map((path) => [path, 'SUPPORTED']));
 }
 
 export function configControlVisible(path) {
@@ -116,6 +125,27 @@ export function configWriteAdmission(before, after, execution) {
   const changed = changedPaths(before, after);
   for (const path of changed) {
     if (path === 'revision' || path === 'version') continue;
+    if (path === 'supply.potionWeights' || path.startsWith('supply.potionWeights.')) {
+      if (configCapability(execution, 'supply.potionWeights') !== 'SUPPORTED' ||
+          validatePotionWeights(after?.supply?.potionWeights, after?.supply?.weightTriggerPercent).length ||
+          after?.supply?.potionWeights === undefined) errors.push('supply.potionWeights');
+      continue;
+    }
+    if (path === 'supply.services.withdraw.rules') {
+      const rows = after?.supply?.services?.withdraw?.rules;
+      if (after?.supply?.potionWeights === undefined || configCapability(execution, path) !== 'SUPPORTED' || !Array.isArray(rows) ||
+          rows.length > 32 || rows.some(row => row.minAmount === null ||
+            changedPaths(defaultConfigRow('withdraw'), row).some(key => !supportedRowPaths.buy.has(key)))) errors.push(path);
+      continue;
+    }
+    if (path === 'supply.services.withdraw.enabled' && after?.supply?.potionWeights === undefined) {
+      errors.push(path); continue;
+    }
+    if (path === HUNT_SAFETY_PATH || path.startsWith(HUNT_SAFETY_PATH + '.')) {
+      if (configCapability(execution, HUNT_SAFETY_PATH) !== 'SUPPORTED' ||
+          !validateHuntSafety(after?.combat?.huntSafety)) errors.push(HUNT_SAFETY_PATH);
+      continue;
+    }
     if (configCapability(execution, path) !== 'SUPPORTED' ||
         !(scalarPaths.has(path) || arrays.has(path))) {
       errors.push(path);

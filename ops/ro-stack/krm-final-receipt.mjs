@@ -1,0 +1,14 @@
+// A final receipt is verified in its serialized form before it becomes durable.
+// A rejected receipt leaves no terminal file, so abort remains available.
+import {writeNew,verifyKrmFinalReceipt} from './krm-executor-contract.mjs';
+import {acceptanceVerifierIdentity} from './krm-v2-authority.mjs';
+
+export function finalVerifierProvenance(ctx,acceptedResults){
+  const t=ctx.executionAuthority;
+  return acceptanceVerifierIdentity(t?.acceptance_continuation||t?.tooling_continuation||
+    acceptedResults?.user_visual?.disposition==='NOTIFICATION_ONLY'?t:null);
+}
+export function writeVerifiedFinalReceipt(ctx,finalPath,receipt,verify=verifyKrmFinalReceipt){
+  verify(JSON.parse(JSON.stringify(receipt)),ctx.root,{contract:ctx.contract,closureOptions:ctx.closureOptions});
+  writeNew(finalPath,receipt);
+}

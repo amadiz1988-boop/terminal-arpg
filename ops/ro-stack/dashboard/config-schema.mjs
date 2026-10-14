@@ -1,4 +1,5 @@
 /** Configuration contract only. rAthena remains execution authority. */
+import { validatePotionWeights } from './supply-weight-policy.mjs';
 export const CONFIG_VERSION = 1;
 export const clone = (value) => JSON.parse(JSON.stringify(value));
 export const SUPPLY_RULE_ACTIONS = Object.freeze(['default', 'ignore', 'discard', 'sell', 'store', 'keep']);
@@ -16,6 +17,28 @@ export const PROFILE_DEFINITIONS = Object.freeze(Object.fromEntries([
   ['FOLLOW_SUPPORT','跟隨支援',-1,false], ['PASSIVE_FOLLOW','被動跟隨',-1,false],
 ].map(([key,label,attackMode,useWeapon]) => [key,{label,attackMode,useWeapon}])));
 export const getConfigPath = (value, path) => path.split('.').reduce((node,key) => node?.[key],value);
+// HUNT_SETTINGS_V3 per-character farm safety. Stored outside the field schema so
+// configs saved before it still validate; a missing object means these defaults.
+export const HUNT_SAFETY_BUFF_ITEMS = Object.freeze([645, 656, 657]);
+export const HUNT_SAFETY_DEFAULTS = Object.freeze({ butterflyBelowPercent: 20, mobbedEscapeCount: 3,
+  mvpAvoid: 2, deathGuard: Object.freeze({ count: 3, windowMinutes: 10 }), buffItems: Object.freeze([]) });
+export function validateHuntSafety(value) {
+  const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems'];
+  if (Object.keys(value).some((key) => !keys.includes(key))) return false;
+  if (!(value.butterflyBelowPercent === 0 || isInt(value.butterflyBelowPercent, 5, 50))) return false;
+  if (!(value.mobbedEscapeCount === 0 || isInt(value.mobbedEscapeCount, 2, 8))) return false;
+  if (![0, 2].includes(value.mvpAvoid)) return false;
+  const guard = value.deathGuard;
+  if (guard !== null && !(guard && typeof guard === 'object' && isInt(guard.count, 2, 5) && [5, 10, 30].includes(guard.windowMinutes) &&
+    Object.keys(guard).length === 2)) return false;
+  const items = value.buffItems;
+  return Array.isArray(items) && items.length <= 3 && new Set(items).size === items.length &&
+    items.every((id) => HUNT_SAFETY_BUFF_ITEMS.includes(id));
+}
+export const resolveHuntSafety = (config) => validateHuntSafety(config?.combat?.huntSafety)
+  ? config.combat.huntSafety : HUNT_SAFETY_DEFAULTS;
 export function setConfigPath(value, path, next) {
   const keys = path.split('.'); const last = keys.pop(); let cursor = value;
   for (const key of keys) cursor = cursor[key] ??= {};
@@ -57,15 +80,16 @@ export const CONFIG_ROW_SCHEMAS = Object.freeze({
     num('teleport','傳送策略',0,{min:-100,max:3600}),flag('search','只在搜尋時攻擊'),flag('skillcancel','中斷施法'),
     num('lv','角色等級下限'),num('joblv','職業等級下限'),num('hp','HP 絕對值下限',0,{max:2000000000}),num('sp','SP 絕對值下限',0,{max:2000000000}),num('weight','敵人數權重',1,{step:0.1})],
 });
-const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled`,label,true,{group:'服務',matureKey:key}),
+// Hunt Settings V3: automatic supply stores loot and never sells.
+const serviceFields = (name,label,key) => [flag(`supply.services.${name}.enabled`,label,name!=='sell',{group:'服務',matureKey:key}),
   txt(`supply.services.${name}.npc`,`${label} NPC`, '',{group:'NPC 進階',advanced:true,matureKey:`${key}_npc`}),
   txt(`supply.services.${name}.npc_steps`,`${label} 對話`,name==='sell'?'s':'',{group:'NPC 進階',advanced:true,matureKey:`${key}_npc_steps`}),
   num(`supply.services.${name}.distance`,`${label} 距離`,3,{group:'NPC 進階',advanced:true,matureKey:`${key}_distance`})];
 export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
   title:'補給設定', fields:[
-    flag('supply.enabled','啟用自動補給',false,{group:'基本'}),
-    num('supply.weightTriggerPercent','負重觸發',75,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
-    num('supply.inventorySlotTrigger','背包格數觸發',99,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
+    flag('supply.enabled','啟用自動補給',true,{group:'基本'}),
+    num('supply.weightTriggerPercent','負重觸發',80,{min:40,max:88,group:'基本',matureKey:'itemsMaxWeight_sellOrStore'}),
+    num('supply.inventorySlotTrigger','背包格數觸發',95,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
     ...serviceFields('storage','存倉','storageAuto'),...serviceFields('sell','販售','sellAuto'),
     flag('supply.services.buy.enabled','採購',true,{group:'服務'}),flag('supply.services.withdraw.enabled','提領',false,{group:'服務'}),
     num('supply.services.storage.minZeny','存倉最低 Zeny',50,{max:2000000000,group:'NPC 進階',advanced:true,matureKey:'minStorageZeny'}),
@@ -116,13 +140,18 @@ export function defaultCanonicalConfig(revision=0) {
   const config = {version:CONFIG_VERSION,revision};
   for (const descriptor of allFields) setConfigPath(config,descriptor.path,clone(descriptor.default));
   for (const descriptor of allArrays) setConfigPath(config,descriptor.path,[]);
-  config.supply.services.buy.rules.push({...defaultConfigRow('buy'),minAmount:20,maxAmount:100});
+  // Hunt Settings V3 defaults: a new player can hunt and loop supply untouched.
+  config.supply.services.buy.rules.push({...defaultConfigRow('buy'),minAmount:10,maxAmount:100});
   config.supply.itemRules.push({...defaultConfigRow('itemRule'),item:'all',keepAmount:0,storage:true,sell:false});
-  for(const [item,keepAmount] of [['501',100],['601',1],['602',1]])
+  for(const [item,keepAmount] of [['501',30000],['502',30000],['503',30000],['504',30000],['601',1],['602',1]])
     config.supply.itemRules.push({...defaultConfigRow('itemRule'),item,keepAmount,storage:false,sell:false});
+  for(const item of ['501','502','503','504']) {
+    const row=defaultConfigRow('itemUse'); row.item=item; row.conditions.hp='<50%'; config.combat.itemUse.push(row);
+  }
   config.supply.tools.butterflyWing = clone(FIXED_POLICY.butterflyWing);
   config.combat.travel.flyWing = {...clone(FIXED_POLICY.flyWing),enabled:true};
   config.combat.loot = clone(FIXED_POLICY.loot);
+  config.combat.huntSafety = clone(HUNT_SAFETY_DEFAULTS);
   return config;
 }
 // Translate the existing player supply form into the character-scoped policy.
@@ -188,6 +217,7 @@ export function validateCanonicalConfig(config) {
   for(const [path,fixed] of [['supply.tools.butterflyWing',FIXED_POLICY.butterflyWing],['combat.travel.flyWing',FIXED_POLICY.flyWing],['combat.loot',FIXED_POLICY.loot]]) {
     for(const [key,value] of Object.entries(fixed)) if(getConfigPath(config,`${path}.${key}`)!==value) fail(`${path}.${key}`,'固定政策不可變更');
   }
+  errors.push(...validatePotionWeights(config.supply?.potionWeights, config.supply?.weightTriggerPercent));
   return errors;
 }
 export function assertCanonicalConfig(config) {

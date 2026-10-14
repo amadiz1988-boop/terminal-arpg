@@ -12,6 +12,46 @@ function category(row){
 }
 const readPreference=key=>{try{return localStorage.getItem(key);}catch{return null;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* Art preferences never block storage. */}};
+export function resizeKafraBag(scene, frame) {
+  const grip=create('div','kafra-bag-resize');
+  grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');
+  grip.setAttribute('aria-label','道具欄高度，向上拖曳加高');grip.title='向上拖曳加高道具欄';frame.append(grip);
+  let drag=null,height=220;
+  const limits=()=>{
+    const rect=scene.getBoundingClientRect();
+    const nav=document.querySelector('#game > nav.tabs');
+    const edge=nav&&getComputedStyle(nav).position==='fixed'?nav.getBoundingClientRect().top:window.innerHeight;
+    const bottom=Math.min(rect.bottom-8,edge-8);
+    const top=Math.max(rect.top+8,8);
+    // Keep the bag inside the visible part of its scene, including after focus scroll.
+    const max=Math.max(0,Math.min(scene.clientHeight-16,bottom-top));
+    frame.style.bottom=`${Math.max(8,rect.bottom-bottom)}px`;
+    return {min:Math.min(220,max),max};
+  };
+  const apply=value=>{
+    const {min,max}=limits();height=Math.max(min,Math.min(max,value));
+    scene.style.setProperty('--kafra-bag-height',`${height}px`);
+    for(const [name,value] of Object.entries({min,max,now:Math.round(height)}))grip.setAttribute(`aria-value${name}`,String(value));
+  };
+  grip.addEventListener('pointerdown',event=>{
+    if(event.button!==0||!event.isPrimary)return;
+    drag={id:event.pointerId,y:event.clientY,height:frame.getBoundingClientRect().height};
+    grip.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  grip.addEventListener('pointermove',event=>{if(drag?.id===event.pointerId)apply(drag.height+drag.y-event.clientY);});
+  const stop=event=>{if(drag?.id===event.pointerId)drag=null;};
+  grip.addEventListener('pointerup',stop);grip.addEventListener('pointercancel',stop);grip.addEventListener('lostpointercapture',stop);
+  grip.addEventListener('keydown',event=>{
+    if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
+    event.preventDefault();const {min,max}=limits();
+    apply(event.key==='Home'?min:event.key==='End'?max:height+(event.key==='ArrowUp'?47:-47));
+  });
+  const refresh=()=>{if(scene.isConnected)apply(height);};
+  const observer=new ResizeObserver(refresh);observer.observe(scene);
+  window.addEventListener('scroll',refresh,{passive:true});
+  window.addEventListener('resize',refresh);
+  return ()=>{drag=null;observer.disconnect();window.removeEventListener('scroll',refresh);window.removeEventListener('resize',refresh);};
+}
 // New composition authorized by the user on 2026-09-28. Historical candidate
 // assets are reused; this file does not claim an earlier UI approval.
 export function kafraSurface(controller,manifest){
@@ -47,6 +87,7 @@ export function kafraSurface(controller,manifest){
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const check=create('button','','檢查交易結果');check.type='button';check.hidden=true;check.className='kafra-check';
   body.append(categoryTabs,list);frame.append(body,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
+  const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const transfer=(row,operation)=>{
@@ -98,11 +139,11 @@ export function kafraSurface(controller,manifest){
     if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock();}
     notice.textContent=states[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${reasons[detail]||detail}`;
-    if(snapshot?.reason)notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();
+    if(snapshot?.reason&&!['REJECTED','UNCERTAIN'].includes(state))notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();
     if(['READY','CONFIRMED','REJECTED','UNCERTAIN'].includes(state))requestAnimationFrame(revealAboveNavigation);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
-  scene.dispose=()=>{active=false;};scene.render(controller.state,controller.snapshot,controller.detail);return scene;
+  scene.dispose=()=>{active=false;disposeResize();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 
 export function mountKafra(){
@@ -110,9 +151,11 @@ export function mountKafra(){
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
   const manifest=fetch('/kafra-themes-manifest.json').then(r=>{if(!r.ok)throw Error('卡普拉素材清單讀取失敗');return r.json();});
-  registerServiceEntry('KAFRA', {close:closeSurface, mount:async({host,snapshot,isCurrent})=>{
+  registerServiceEntry('KAFRA', {preview:true,close:closeSurface, mount:async({host,snapshot,isCurrent,pending=false})=>{
     const data=await manifest;
     if(!isCurrent())return;
-    controller.snapshot=snapshot;scene=kafraSurface(controller,data);openSurface(scene,host);void controller.open();
+    controller.snapshot=snapshot;scene=kafraSurface(controller,data);openSurface(scene,host);
+    const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);void controller.open();};
+    if(pending)return activate;activate(snapshot);
   }});
 }

@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-const mapping = JSON.parse(readFileSync(new URL('./merchant-category-map.json', import.meta.url), 'utf8'));
+const mapping = JSON.parse(readFileSync(new URL('./dashboard/merchant-category-map.json', import.meta.url), 'utf8'));
 export const MERCHANT_CATEGORIES = Object.freeze(mapping.categories.map(Object.freeze));
+const merchantService = JSON.parse(readFileSync(new URL('./world-tree-services/services/merchant.json', import.meta.url), 'utf8'));
 const sessionSalt = randomBytes(32);
 export function merchantSessionScope(token) {
   if (!token) throw Object.assign(Error('login_required'), { status: 401 });
@@ -32,26 +33,32 @@ export function projectMerchantCategory(snapshot, { accountId, sessionScope, par
     reject('MERCHANT_SHOP_SCOPE_MISMATCH', 409);
   // Unknown rows fail closed instead of being hidden under an arbitrary category.
   if (shop.buy.some(row => !merchantCategoryForItem(row.itemId))) reject('MERCHANT_CATEGORY_MAPPING_MISSING', 409);
-  const offers = [...shop.buy].sort((a, b) => a.itemId - b.itemId).map(row => ({
-    ...row, category: merchantCategoryForItem(row.itemId),
-  }));
+  // Stable sort keeps Native order among duplicates; the first row per itemId is listed once.
+  const seen = new Set();
+  const offers = [...shop.buy].sort((a, b) => a.itemId - b.itemId)
+    .filter(row => !seen.has(row.itemId) && seen.add(row.itemId)).map(row => ({
+      ...row, category: merchantCategoryForItem(row.itemId),
+    }));
+  const inCategory = id => offers.filter(row => row.category === id);
+  // Presentation name comes from the World Tree service config, never invented here.
+  const displayName = shop.displayName ?? (shop.npcName === merchantService.npcId ? merchantService.displayName : null);
   // Hash visible metadata bytes, never the asset index's mtime-based version.
   const metadata = resolveMetadata ? offers.map(row => {
     const resolved = resolveMetadata(row.itemId);
     return { itemId: row.itemId, name: resolved?.name ?? null,
       icon: resolved?.asset?.webPath ?? null,
-      iconHash: resolved?.asset?.outputSha256 ?? resolved?.outputSha256 ?? null };
+      iconHash: resolved?.asset?.webSha256 ?? resolved?.asset?.outputSha256 ?? resolved?.outputSha256 ?? null };
   }) : [];
   const metadataById = new Map(metadata.map(row => [row.itemId, row]));
   const contentVersion = createHash('sha256').update(JSON.stringify(canonical({
     npcName: shop.npcName, targetMap: shop.targetMap, shopType: shop.shopType,
-    displayName: shop.displayName ?? null, categories: MERCHANT_CATEGORIES, offers, metadata,
+    displayName, categories: MERCHANT_CATEGORIES, offers, metadata,
   }))).digest('hex');
   return { ...snapshot, contentVersion, category: view === 'state' ? null : category,
     catalogScope: { accountId, charId: snapshot.charId, sessionScope,
       npcName: shop.npcName, targetMap: shop.targetMap },
-    categories: MERCHANT_CATEGORIES.map(c => ({ ...c, count: offers.filter(row => row.category === c.id).length })),
-    shops: [{ ...shop, buy: view === 'state' ? [] : offers.filter(row => row.category === category).map(row => {
+    categories: MERCHANT_CATEGORIES.map(c => ({ ...c, count: inCategory(c.id).length })),
+    shops: [{ ...shop, displayName, buy: view === 'state' ? [] : inCategory(category).map(row => {
       const meta = metadataById.get(row.itemId);
       return meta ? { ...row, name: meta.name, icon: meta.icon } : row;
     }) }],

@@ -145,9 +145,26 @@ export class MerchantController {
     }
   }
 
-  async resume() {
+  async resume(verifiedSnapshot = null) {
+    if (verifiedSnapshot !== null &&
+        (verifiedSnapshot.consistent !== true ||
+         !Number.isSafeInteger(verifiedSnapshot.charId) || verifiedSnapshot.charId <= 0 ||
+         verifiedSnapshot.charId !== this.snapshot?.charId))
+      throw new Error('MERCHANT_SNAPSHOT_STALE');
     const life = this.lifecycle;
-    const snapshot = await this.refresh({ category: 'popular' });
+    if (verifiedSnapshot !== null) {
+      // G106 has already validated this state readback. Fetch only popular offers.
+      this.stateLoading = true;
+      this.applyState(verifiedSnapshot);
+      try {
+        if (this.scopeKey) await this.selectCategory('popular');
+      } finally {
+        if (life === this.lifecycle) {
+          this.stateLoading = false; this.emit('IDLE', this.snapshot);
+        }
+      }
+    } else await this.refresh({ category: 'popular' });
+    const snapshot = this.snapshot;
     if (life !== this.lifecycle || !snapshot) return;
     const raw = this.storage.getItem(pendingKey(snapshot.charId));
     if (!raw) return;
