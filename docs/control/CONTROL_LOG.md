@@ -1,3 +1,10 @@
+## 2026-10-14T14:47:13+08:00 | G8L-210 | 紅媽媽（艾莉絲）圖片品質測試 START
+
+- 執行者：Claude Cli 管家；Claude Code CLI claude-opus-5-5、effort medium（隱藏視窗、禁讀正式目錄）負責看參考圖並撰寫提示詞，再呼叫本機 Codex CLI 0.155.1（ChatGPT 登入，無 API key、無額外付費）的 image generation 生成 1 張測試圖。
+- 範圍：使用者 14:46 核准只做 1 張品質測試圖：成人劍士艾莉絲、紅髮與服裝照參考圖、七福神式 2D 動畫立繪、直式、持光之太刀待機、全年齡。
+- 參考圖：C:\Users\Administrator\.codex\eris-run\ref\eris\（3 張，使用者表示已取得授權）。輸出：eris-art\images\eris-test-01.png，預覽 eris-run\previews\eris-test-01.png。
+- 授權美術不推公開 Git、不開 PR；分支 art/G8L-210-eris 僅本機。
+
 ## 2026-10-14T14:46:46+08:00 | G8L-191 | Native #7 差異複審 RESULT
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 9f462b19（14:38:26），Claude 14:38–14:46。
