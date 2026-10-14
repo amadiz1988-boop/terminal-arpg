@@ -138,6 +138,36 @@ test('G8L-227 F2: READY receipts with a failing service mount still stop at thre
   assert.equal(f.posts.length,3);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
 });
 
+for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${phase} failure counts once and remounts on retry`,async()=>{
+  const controller={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,
+    liveStatus:{fresh:true,resident:true,revision:21,map:'g8l_hub',x:126,y:76}};
+  const f=setup({requestOverride:path=>{
+    if(path.endsWith('/controller'))return controller;
+    if(path.includes('/commands/'))return {command:{charId:7,commandId:'123e4567-e89b-42d3-a456-426614174000',action:'service_enter',status:'CONFIRMED',resultingRevision:21,
+      receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:'123e4567-e89b-42d3-a456-426614174000',serviceKind:'MERCHANT',npcName:'Tool Dealer',targetMap:'g8l_hub',x:126,y:76,
+        travelMode:'ALREADY_NEAR',entryMode:'SAME_MAP',originMap:'g8l_hub',ready:true,resultingRevision:21}}};
+    if(path.startsWith('/api/merchant'))return {charId:7,revision:21,map:'g8l_hub',consistent:true,available:true,
+      shops:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],services:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],service:{npc:'Tool Dealer',map:'g8l_hub'}};
+  }});
+  f.window.getServiceEntryController=()=>controller;
+  let mounts=0;
+  f.register('MERCHANT',{preview:true,mount:()=>{
+    mounts++;
+    if(phase==='mount')throw Error('PREVIEW_FAILED');
+    return ()=>{throw Error('PREVIEW_FAILED');};
+  }});
+  f.tabs.merchant.click();
+  for(let attempt=1;attempt<=3;attempt++){
+    await tick();await tick();
+    assert.equal(f.panels.merchant.dataset.serviceState,'ERROR');
+    assert.equal(JSON.parse(f.storage.getItem('service-entry-failures-7-MERCHANT')).count,attempt);
+    assert.equal(mounts,attempt);assert.equal(f.posts.length,attempt);
+    assert.equal(f.document.querySelector('.service-entry-retry').hidden,attempt===3);
+    f.document.querySelector('.service-entry-retry').click();
+  }
+  await tick();assert.equal(mounts,3);assert.equal(f.posts.length,3);
+});
+
 for(const origin of ['quests','hunt'])test(`G8L-227 F3: error back restores ${origin} and the retained Farm DOM`,async()=>{
   const f=setup({requestOverride:path=>path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined});
   f.tabs[origin].click();f.tabs.merchant.click();await tick();
@@ -146,6 +176,39 @@ for(const origin of ['quests','hunt'])test(`G8L-227 F3: error back restores ${or
   assert.equal(f.panels[origin].classList.contains('active'),true);
   assert.equal(f.document.querySelector('#hunt'),f.farm);
   assert.equal(f.storage.getItem('service-entry-view-7'),null);
+});
+
+for(const origin of ['quests','hunt'])test(`G8L-227 R2 F3: reload preserves the error return to ${origin}`,async()=>{
+  const data=new Map(),requestOverride=path=>path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined;
+  const original=setup({data,requestOverride});
+  original.tabs[origin].click();original.tabs.merchant.click();await tick();
+  assert.deepEqual(JSON.parse(original.storage.getItem('service-entry-view-7')),{kind:'MERCHANT',sourceTab:origin});
+  original.window.dispatchEvent(new Event('pagehide'));
+  const restored=setup({data,requestOverride});await tick();
+  assert.equal(restored.panels.merchant.dataset.serviceState,'ERROR');
+  assert.equal(restored.document.querySelector('.service-entry-back').textContent,origin==='quests'?'返回世界樹':'返回上一頁');
+  restored.document.querySelector('.service-entry-back').click();
+  assert.equal(restored.panels[origin].classList.contains('active'),true);
+  assert.equal(restored.storage.getItem('service-entry-view-7'),null);
+});
+
+for(const recovery of ['reload','bfcache','identity-timeout'])test(`G8L-227 R2 F3: ${recovery} preserves the READY service return to World Tree`,async()=>{
+  const data=new Map(),original=setup({data});
+  original.tabs.quests.click();original.tabs.merchant.click();await tick();
+  original.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(original.mounts,1);original.window.dispatchEvent(new Event('pagehide'));
+  let expire;
+  const restored=recovery==='bfcache'?original:setup({data,identity:recovery==='identity-timeout'?null:7,
+    timers:{setTimeout:cb=>{expire=cb;return 1;},clearTimeout:()=>{}}});
+  if(recovery==='bfcache'){const show=new Event('pageshow');show.persisted=true;restored.window.dispatchEvent(show);}
+  if(recovery==='identity-timeout'){restored.window.ServiceEntryContext.restore(7);expire();}
+  await tick();
+  if(recovery==='identity-timeout')assert.equal(restored.panels.merchant.dataset.serviceError,'SERVICE_IDENTITY_WAIT_TIMEOUT');
+  else{assert.equal(restored.panels.merchant.dataset.serviceState,'READY');restored.window.ServiceEntryContext.close();}
+  assert.equal(restored.posts.length,recovery==='bfcache'?1:0);
+  restored.document.querySelector('.service-entry-back').click();
+  assert.equal(restored.panels.quests.classList.contains('active'),true);
+  assert.equal(restored.storage.getItem('service-entry-view-7'),null);
 });
 
 test('G8L-227 F3: switching services retains the immediately previous service screen',async()=>{

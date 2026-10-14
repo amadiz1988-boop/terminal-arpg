@@ -15,7 +15,7 @@ let sourceTab = 'hunt', currentTab = 'hunt';
 const failureKey = (id, kind) => `service-entry-failures-${id}-${kind}`;
 function clearRestoreRequest() {clearTimeout(restoreRequest?.timer);restoreRequest=null;}
 const viewKey = id => `service-entry-view-${id}`;
-const rememberView = (id, kind) => {try {if(kind)sessionStorage.setItem(viewKey(id),kind);else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
+const rememberView = (id, kind, returnTab = sourceTab) => {try {if(kind)sessionStorage.setItem(viewKey(id),JSON.stringify({kind,sourceTab:returnTab}));else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
 const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
 let video, media, cinematic, mediaViewGeneration=0;
 function ensureMedia() {
@@ -75,7 +75,8 @@ function paint(state, detail, {countFailure = true} = {}) {
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     view.status.textContent = serviceEntryMessage(detail);
-    if(countFailure && view.failures<SERVICE_ENTRY_MAX_RETRIES){
+    if(countFailure && !view.failureCounted && view.failures<SERVICE_ENTRY_MAX_RETRIES){
+      view.failureCounted=true;
       view.failures++;
       view.lastError=detail;
       sessionStorage.setItem(failureKey(view.charId,view.kind),JSON.stringify({count:view.failures,error:detail}));
@@ -110,7 +111,7 @@ function leave({remember = false} = {}) {
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
   active = null; lockEntries(false); restoreFarm();
 }
-function enter(kind, {restore = false, identityFailure = null} = {}) {
+function enter(kind, {restore = false, identityFailure = null, returnTab = sourceTab} = {}) {
   if (session.busy) return; // one shared transition across all service buttons
   if (active?.kind === kind) {
     if(active.panel.dataset.serviceState==='CLOSED')active.run();
@@ -124,16 +125,17 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
   host.dataset.serviceKind=kind;
   const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
-  const back=el('button','service-entry-back',sourceTab==='quests'?'返回世界樹':'返回上一頁'); back.type='button'; back.hidden=true;
+  const back=el('button','service-entry-back',returnTab==='quests'?'返回世界樹':'返回上一頁'); back.type='button'; back.hidden=true;
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
   transition.append(status,retry,back); panel.replaceChildren(host,transition);
   const failed=JSON.parse(sessionStorage.getItem(failureKey(charId,kind))||'{"count":0}');
-  active={kind,charId,panel,host,transition,status,retry,back,sourceTab,failures:failed.count,lastError:failed.error,...binding};
+  active={kind,charId,panel,host,transition,status,retry,back,sourceTab:returnTab,failures:failed.count,lastError:failed.error,...binding};
   const view=active;
-  if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
+  if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind,returnTab);
   const run=(restoring=false)=>{
     if(session.busy || active!==view)return;
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){paint('ERROR',view.lastError,{countFailure:false});return;}
+    view.failureCounted=false;view.previewMount=null;
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
     if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
@@ -155,7 +157,7 @@ export function registerServiceEntry(kind, binding) {
   for(const tab of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){
     tab.addEventListener('pointerdown',unlock);
     tab.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
-    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,
+    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,returnTab:restoreRequest?.sourceTab,
       identityFailure:restoreRequest?.error ? restoreRequest : null});});
   }
   window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
@@ -178,13 +180,17 @@ if (typeof document !== 'undefined') {
       if(restoredCharacter===charId)return;
       ensureMedia();media.scheduleLogin(globalThis.navigator?.connection,()=>!document.hidden);
       if(active && active.charId!==charId)leave({remember:true});
-      let kind;try{kind=sessionStorage.getItem(viewKey(charId));}catch{return;}
+      let kind, returnTab;try{
+        const saved=sessionStorage.getItem(viewKey(charId));
+        const view=saved?.startsWith('{')?JSON.parse(saved):{kind:saved};
+        kind=view.kind;returnTab=view.sourceTab ?? 'hunt';
+      }catch{return;}
       if(kind && !bindings.has(kind))return;
       if(!kind){restoredCharacter=charId;clearRestoreRequest();return;}
       // Bootstrap renders the selected character before lastState/controller identity exists.
       // Reuse subsequent character renders as the readiness notification; never guess a delay.
       if(!restoreRequest){
-        const request={charId,kind};restoreRequest=request;
+        const request={charId,kind,sourceTab:returnTab};restoreRequest=request;
         const panel=document.querySelector(`#${kind.toLowerCase()}`);
         if(panel)panel.dataset.serviceRestoreState='WAITING_IDENTITY';
         request.timer=setTimeout(()=>{
