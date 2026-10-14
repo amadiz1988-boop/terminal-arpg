@@ -1,3 +1,14 @@
+## 2026-10-14 15:25 台灣時間 | G8L-205 / G8L-184 / G8L-189 / G8L-197 | 專案管家 15:25 裁定：名額數法統一、推 205 與 184-tooling
+
+Refs G8L-205, Refs G8L-184, Refs G8L-189, Refs G8L-197
+
+來源：專案管家 15:25 裁定（中控 15:22 核對）。
+- **名額數法**：統一照 AGENTS.md，只算開著的 PR，同一張卡的 Web 和 Native 算一組。目前 8/10（Web #69 #68 #67 #64 #62；Native #9 #8 #6 #5；G8L-105 的 Web #62 與 Native #5 算一組）。所有 run 改用此數法。
+- **推送**：現在推 205（Native feat/no-identification 6fb42b4f）與 184-tooling（Web fix/G8L-184-tooling 906403e3），開 PR 後送審。每次推送前先寫 START 並重算名額，超過 10 組即停。
+- **184-package-json 與 189**：走 release 路徑、送 Opus 審；目前沒有名額，暫不推。
+- **197 M2**：Native 收費改成只有「從世界樹出發」才收，其他一律免費（使用者 13:36 定案）。已寫入 g191-merge-deploy-run 的 DECISIONS_1525.md，併入 191 部署後的 Native 線，與 207、211 一起做，並與 Opus 在 Web #69 的判定對齊。
+- #9 cf9fac3d 的 Opus 審查由專案管家派。
+
 ## 2026-10-14T15:27:36+08:00 | G8L-193 | Native #9 cf9fac3d 審查 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
