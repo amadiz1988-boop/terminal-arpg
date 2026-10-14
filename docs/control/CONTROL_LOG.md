@@ -1,3 +1,15 @@
+## 2026-10-14T12:56:42.8921461+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS START / eef2b9e7 PUSH BACKFILL
+
+Refs G8L-191；Refs G8L-193。來源：g191-1223-fixups-run/PROMPT.md 完整 UTF-8 任務檔。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源同目錄 launch.ps1；模型建議不視為切換紀錄。
+
+當下補記：專案管家任務檔記載 Web #64 於12:14推送 eef2b9e7f411726462328ca1c62f9cc2b56839f8。現在 git ls-remote 與 GitHub connector 核讀遠端 head 相同。既有12:19:44 FIX2 END_SOURCE已提及該SHA，保留原文；本筆只補記現已核對的推送與12:23後續裁示，不補造過去START或CI成功。該提交包含G8L-191與G8L-193來源；本輪尚未拆分、同步main或執行最終head CI。
+
+範圍卡：拆出G8L-193 Web至本機 fix/G8L-193-afk-loop，以普通新提交移除#64對應變更；merge最新origin/main至G8L-191，普通push；以最終SHA跑完整本機CI，CONTROL_LOG／Linear／PR64記錄，交Opus審查；Native兩任務保留本機並整理獨立main-base候選。驗收是來源分離、exact-head CI與遠端回報核讀；問題等級正確，最小解為既有工作樹內Git拆分及merge，預估10至15檔及3份交付文件。排除Production、PR62、PR合併、force push、main push及新worktree。
+
+開始狀態：Web fix/G8L-191-stuck-farm-recovery clean，HEAD=eef2b9e7f411726462328ca1c62f9cc2b56839f8，PR64 draft/open；已核對Web main=acaddfcfd338ac4c14699730034692026b7f3e23。Native G8L-191=0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200，G8L-193=528c2ee420638dcb6994b2012de376c4dedae737目前堆疊其上，工作樹clean，尚未push。全專案進行中分支數未確認，依管家裁示G8L-193沒有遠端名額。
+
+本筆日誌以UTF-8檔案寫入Web control-log，git commit -F，僅變更docs/control/CONTROL_LOG.md，普通push後Linear G8L-191同文同步並核讀。日誌自身SHA／推送與Linear結果在提交後保存於run，當下尚未執行。下一步依序拆分、merge、完整CI與Opus請求；Native eventual push仍需PR-B合併及gacha finalize後重新核對最新Native main。Production touched=0，測試帳密寫入=0。
+
 ## 2026-10-14T12:54:25+08:00 | G8L-171 | Web #66 PR-B part 1 審查 START (claude-opus-5-5 medium)
 
 - 審查 Web #66 head ae426c4e7f90c932921c7d026c7326510731c425 對 origin/main：close 工具 observed() 拒絕時的診斷證據。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
