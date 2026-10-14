@@ -72,7 +72,13 @@ export function createRescueStorage({ sql, instancesRoot, outputRoot }) {
       });
       const backupPath = join(outputRoot, 'backups', String(charId), `${requestId}.json`);
       await mkdir(dirname(backupPath), { recursive: true });
-      const file = await open(backupPath, 'wx');
+      let file;
+      try { file = await open(backupPath, 'wx'); }
+      catch (error) {
+        // A retry of the same requestId keeps the original pre-mutation backup.
+        if (error.code === 'EEXIST') return requestId;
+        throw error;
+      }
       try {
         await file.writeFile(JSON.stringify({ schema: 'admin-rescue-backup-v1', charId, accountId,
           requestId, capturedAt: Date.now(), tables, config: { path, bytes: configBytes } }, null, 2), 'utf8');
@@ -213,11 +219,14 @@ export function createAdminRescueTransport(deps) {
       await audit(event('QUEUED'));
       return response;
     } catch (error) {
-      const response = { status: error.status ?? error.statusCode ?? 503,
+      const explicit = error.status ?? error.statusCode ??
+        (error.code === 'CONFIG_REVISION_CONFLICT' ? 409 : undefined);
+      const response = { status: explicit ?? 503,
         body: { ok: false, error: error.code ?? (error.statusCode ? error.message : 'rescue_unavailable'), requestId } };
-      // Preserve an admission with unknown outcome. A retry cannot re-execute it.
+      // An explicit rejection is FAILED; any other error after admission has an unknown outcome
+      // and a retry cannot re-execute it.
       if (receipt?.phase === 'ADMITTED') {
-        receipt.phase = 'UNKNOWN'; receipt.response = response;
+        receipt.phase = explicit !== undefined && explicit < 500 ? 'FAILED' : 'UNKNOWN'; receipt.response = response;
         await store.write(receipt).catch(() => {});
       }
       try { await audit(event(response.body.error)); }
@@ -234,7 +243,13 @@ export function createAdminRescueTransport(deps) {
     const after = await snapshot(charId, { includeConfig: receipt.action === 'supply-rules',
       includeKafra: receipt.action === 'storage-deposit' }), account = accountFor(after);
     const command = receipt.command ? await readCommand(account, charId, receipt.command.commandId) : null;
+    // grind-target continues through coordinator commands (world_map_teleport, farm start) after the first one.
+    const followId = receipt.action === 'grind-target' ? farm.pending.get(charId)?.commandId : null;
+    const follow = followId && followId !== receipt.command?.commandId
+      ? await readCommand(account, charId, followId).catch(() => null) : null;
     const live = after.live, state = after.state;
+    const targetRules = typeof state?.targetRules === 'string'
+      ? (() => { try { return JSON.parse(state.targetRules); } catch { return null; } })() : state?.targetRules;
     const fresh = state?.accountId === receipt.accountId && live?.fresh && live.resident &&
       state.controlOwner === 'SERVER_AGENT' && state.ownershipState === 'SERVER_AGENT' &&
       live.revision === state.revision;
@@ -244,15 +259,20 @@ export function createAdminRescueTransport(deps) {
       ? (confirmed || !receipt.command) && receipt.phase === 'QUEUED' && state.agentMode === 'AUTO_FARM'
         && state.targetMap === receipt.body.mapId && live.map === receipt.body.mapId
       : receipt.action === 'stop' ? confirmed && state.agentMode === 'PERSISTENT_IDLE' && !state.taskType && !state.targetMap
-      : receipt.action === 'supply-rules' ? confirmed && isDeepStrictEqual(state.targetRules?.supplyPolicy, receipt.policy)
+      : receipt.action === 'supply-rules' ? confirmed && isDeepStrictEqual(targetRules?.supplyPolicy, receipt.policy)
         && isDeepStrictEqual(nativeSupplyPolicy(after.config), receipt.policy)
       : confirmed && kafraReadbackReady(after.kafra, command.receipt, receipt.intent));
-    const failed = ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(command?.status);
+    const failed = receipt.phase === 'FAILED' ||
+      [command, follow].some(entry => ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(entry?.status));
     const phase = readback ? 'CONFIRMED' : failed ? 'FAILED' : receipt.phase === 'UNKNOWN' ? 'UNKNOWN' : 'PENDING';
-    await audit({ adminIdentity: input.adminContext.actorAdminId,
-      source: input.adminContext.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
-      requestId, charId, commandId: command?.commandId ?? null, action: actions[receipt.action],
-      beforeState: null, afterState: { state, live, backupId: receipt.backupId }, result: phase, timestamp: Date.now() });
+    // Polling a pending result must not grow the audit table; record only state changes.
+    if (phase !== 'PENDING' && receipt.lastReadback !== phase) {
+      await audit({ adminIdentity: input.adminContext.actorAdminId,
+        source: input.adminContext.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
+        requestId, charId, commandId: command?.commandId ?? null, action: actions[receipt.action],
+        beforeState: null, afterState: { state, live, backupId: receipt.backupId }, result: phase, timestamp: Date.now() });
+      await store.write({ ...receipt, lastReadback: phase }).catch(() => {});
+    }
     return { status: 200, body: { ok: Boolean(readback), state: phase, requestId, charId,
       command, afterState: { state, live }, backupId: receipt.backupId } };
   }
@@ -284,7 +304,12 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
       const context = { charId: match[1], adminContext: resolveContext(request),
         originAllowed: originAllowed(request), supportSession: false };
       authorizeAdminRecovery(context);
-      const body = read ? {} : await requestBody(request, 262144);
+      let body = {};
+      if (!read) {
+        try { body = await requestBody(request, 262144); }
+        catch (error) { if (error.statusCode === 413) throw error; fail(422, 'invalid_payload'); }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) fail(422, 'invalid_payload');
+      }
       const result = action === 'quarantine-recovery'
         ? id ? await recovery.result({ ...context, commandId: id })
           : await submitRecovery({ ...context, requestId: body.requestId ?? request.headers['x-ro-developer-request-id'],

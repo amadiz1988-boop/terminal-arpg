@@ -181,6 +181,63 @@ describe('G8L-220 administrator rescue', () => {
     expect((await f.transport.result(input)).body.state).toBe('CONFIRMED');
     f.updateLive({fresh:false});expect((await f.transport.result(input)).body.ok).toBe(false);
   });
+  it('confirms supply-rules from a JSON string targetRules readback', async () => {
+    const f=fixture(); const supply=structuredClone(configFixture().supply);
+    f.updateState({agentMode:'PERSISTENT_IDLE'}); supply.services.buy.rules[0].maxAmount=80;
+    const queued=await f.request('supply-rules',{configRevision:4,supply}); const id=queued.body.requestId;
+    const input={charId:'150035',requestId:id,adminContext,originAllowed:true};
+    const command=f.commands.get(id); if(!command) throw new Error('missing');
+    command.status='CONFIRMED'; command.resultingRevision=107;
+    f.updateState({revision:107,targetRules:JSON.stringify({supplyPolicy:(command.payload as {supplyPolicy:unknown}).supplyPolicy})} as Partial<State>);
+    f.updateLive({revision:107});
+    const done=await f.transport.result(input); expect(done.body.state).toBe('CONFIRMED'); expect(done.body.ok).toBe(true);
+  });
+  it('confirms grind-target and storage-deposit and fails them on a later rejected coordinator command', async () => {
+    const g=fixture(); const queued=await g.request('grind-target',{mapId:'prt_fild08'});
+    const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
+    expect((await g.transport.result(input)).body.state).toBe('PENDING');
+    g.pending.set(150035,{commandId:'follow-1'}); g.commands.set('follow-1',{charId:150035,commandId:'follow-1',action:'world_map_teleport',expectedRevision:106,status:'REJECTED'});
+    expect((await g.transport.result(input)).body.state).toBe('FAILED');
+    g.pending.clear(); g.updateState({revision:106,agentMode:'AUTO_FARM',targetMap:'prt_fild08'}); g.updateLive({map:'prt_fild08'});
+    const ok=await g.transport.result(input); expect(ok.body.state).toBe('CONFIRMED');
+    const s=fixture(); const dep=await s.request('storage-deposit',{itemId:501,inventoryIndex:0,inventoryGeneration:21,storageGeneration:7,quantity:50,itemIdentity});
+    const sin={charId:'150035',requestId:dep.body.requestId,adminContext,originAllowed:true};
+    expect((await s.transport.result(sin)).body.state).toBe('PENDING');
+    const cmd=s.commands.get(dep.body.requestId); if(!cmd) throw new Error('missing'); cmd.status='REJECTED';
+    expect((await s.transport.result(sin)).body.state).toBe('FAILED');
+  });
+  it('records FAILED for explicit Native rejection after admission and 409 for config conflicts', async () => {
+    const err=Object.assign(new Error('stale_revision'),{statusCode:409});
+    const f=fixture({queueCommand:async()=>{throw err;}}); const r=await f.request();
+    expect(r.status).toBe(409);
+    const input={charId:'150035',requestId:r.body.requestId,adminContext,originAllowed:true};
+    expect((await f.transport.result(input)).body.state).toBe('FAILED');
+    const conflict=Object.assign(new Error('config_revision_conflict'),{code:'CONFIG_REVISION_CONFLICT'});
+    const c=fixture({saveConfig:async()=>{throw conflict;}}); c.updateState({agentMode:'PERSISTENT_IDLE'});
+    const res=await c.request('supply-rules',{configRevision:4,supply:configFixture().supply});
+    expect(res.status).toBe(409); expect(res.body.error).toBe('CONFIG_REVISION_CONFLICT');
+  });
+  it('audits result polling only when the state changes', async () => {
+    const f=fixture(); const queued=await f.request(); const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
+    const before=f.events.length;
+    await f.transport.result(input); await f.transport.result(input);
+    expect(f.events.length).toBe(before);
+  });
+  it('denies at route level and rejects null or malformed bodies with 422', async () => {
+    const f=fixture(); let output={status:0,body:{} as Record<string,unknown>};
+    const make=(resolveContext:()=>unknown,requestBody:()=>Promise<unknown>)=>createAdminRescueRoute({...f.deps,resolveContext,originAllowed:()=>true,
+      requestBody,json:(_r:unknown,status:number,body:Record<string,unknown>)=>{output={status,body};},
+      sql:async()=>'',escapeSql:(v:unknown)=>String(v),issueGrant:async()=>{},instancesRoot:'fixture/instances',outputRoot:'fixture/rescue',maxLiveAgeMs:15000});
+    const req={method:'POST',headers:{}};
+    await make(()=>null,async()=>({}))(new URL('http://fixture/api/admin/characters/150035/agent/stop'),req,{});
+    expect(output.status).toBe(403);
+    for(const path of ['agent/stop','quarantine-recovery']) {
+      await make(()=>adminContext,async()=>null)(new URL(`http://fixture/api/admin/characters/150035/${path}`),req,{});
+      expect(output.status).toBe(422); expect(output.body.error).toBe('invalid_payload');
+      await make(()=>adminContext,async()=>{throw new Error('bad json');})(new URL(`http://fixture/api/admin/characters/150035/${path}`),req,{});
+      expect(output.status).toBe(422);
+    }
+  });
   it('shares per-character exclusion with other admin actions', async () => {
     const f=fixture({locks:new Map([[150035,'farm']])});
     expect((await f.request()).body.error).toBe('operation_in_progress');expect(f.commands.size).toBe(0);
@@ -271,7 +328,7 @@ describe('rescue files and missing player instance', () => {
       expect((await createRescueStorage(deps).read(150035,id)).phase).toBe('ADMITTED');
       const path=join(root,'rescue','backups','150035',`${id}.json`);
       const before=await readFile(path,'utf8');expect(JSON.parse(before).tables.inventory.rowsTsv).toBe('1\toriginal');
-      await expect(store.backup({charId:150035,requestId:id,beforeState:{accountId:2000170}})).rejects.toThrow();
+      expect(await store.backup({charId:150035,requestId:id,beforeState:{accountId:2000170}})).toBe(id);
       expect(await readFile(path,'utf8')).toBe(before);
     }finally{expect(root.startsWith(join(tmpdir(),'g8l220-storage-'))).toBe(true);await rm(root,{recursive:true,force:true});}
   });
