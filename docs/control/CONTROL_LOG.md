@@ -1,3 +1,14 @@
+## 2026-10-15T05:39:06.6820676+08:00 | G8L-102 | merchant-baseline-run START
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對啟動參數，服務端模型未另量測。
+- 工作：從最新 origin/main 27ef2571103b7ab962da3b0295321c80fde89e5f 建立 fix/G8L-102-merchant-fixture；只修 Merchant protocol fixture merchantCatalogIdentity is not defined，預估產品一檔 1 至 5 行。
+- 產品 E:/codex-task-data/merchant-baseline-run/repo；治理同根 governance；CI 同根 ci-output；npm_config_cache/TEMP/TMP 指定同根 npm-cache/tmp。C: 僅小型任務紀錄；容量 guard 4GiB 剩餘尖峰預檢 PASS，原始收據 storage-preflight.json。
+- 初次 open PR：Web 6、Native 5；同卡 G8L-125、G8L-105 配對後 9 組；開 PR 前重新盤點，達 10 組即停止回報，不操作他人 PR。
+- 完整本機 ci.yml 並逐失敗對照 main；指定 exact head fresh-context independent review CLEAN 後，確認無其他未結束 MERGE START，再寫 MERGE START、以 body-file 貼指定授權留言及 match-head 合併。使用者 08:49 授權，以本機 CI 代替。
+- 本筆 START 置頂後單檔 commit、普通 push origin/control-log 並核對遠端，早於產品 push；產品 commit/push、CI、PR/review/merge 尚未執行。本筆自身 commit/push 尚未執行。
+- 無部署、重啟、Production、DB、force push、直推 main、保護變更或終止非本 run 程序；背景視窗 hidden。外部留言限明示 PR 操作，Linear 未執行；全專案進行中分支數未盤點。
+- 下一步：重現 fixture、最小修正、完整本機 CI、條件式 PR/review/merge、RESULT.md。
+
 ## 2026-10-15T05:39:58.9776201+08:00 | G8L-125 | g125-merge-run MERGE DONE Native PR #16
 
 model=gpt-6.1-sol effort=ultra；Native PR #16 MERGED。
