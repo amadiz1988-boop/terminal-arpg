@@ -1,3 +1,15 @@
+## 2026-10-14T14:51:53+08:00 | G8L-191 | Native #7 MERGE START
+
+Refs G8L-191。
+本次使用者明文授權合併 Native #7；沿 n4-merge-run 的 GitHub 連接器 merge_pull_request，merge_method=merge，expected_head_sha=00e26d14a8ca6ad397f2e1a04558652da499c9c6。
+repo=amadiz1988-boop/ghost-island-rathena；branch=fix/G8L-191-stuck-farm-recovery；base=main efd82db5834a6e0460764f32c7e3fbd76431230b。
+GitHub 核讀：OPEN、merged=false、head exact PASS。LOCAL_CI_PASS 0f7d90a7 與 Opus CLEAN 7e72ffec／Linear 999d5860 均對同一 head；3 LOW 記入 G8L-208 follow-up。
+model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1 核對。
+open PR 數：Native 4、Web 5，共 9，上限 10。合併前 START 尚未同步；merge 尚未執行。
+PR 授權留言使用 n4-merge-run 已核讀的繁體中文：使用者 08:49 授權，以本機 CI 代替：LOCAL_CI_PASS 0f7d90a7、Opus delta CLEAN 7e72ffec。
+本步 Production deploy/runtime/restart/DB=NOT_RUN；沒有 force push、main direct push、protection setting change、GitHub API 本機憑證使用。
+所有 clone 與新增證據位於本次 run。START 與 Linear 同文成功後執行合併，再紀錄 merge SHA 與結果。
+
 G8L-206: PR #67 b476be2e 本機 CI 基準通過與唯讀審查 CLEAN
 
 時間：2026-10-14T14:51:03+08:00（台灣時間）。Refs G8L-206。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。
