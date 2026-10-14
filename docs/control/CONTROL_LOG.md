@@ -1,3 +1,17 @@
+## 2026-10-14T14:14:58.757+08:00 | G8L-171 | PR-B HARDENING LOCAL_CI_PASS AND OPUS REVIEW NEEDED
+
+model=gpt-6.1-sol effort=ultra service_tier=default，来源本 run launch.ps1；依 13:57 裁示續作並保留前輪變更。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/68；Refs G8L-171；分支 fix/G8L-171-prb-hardening，head=37907b83423e2235cd62cb89561bbb3933321481，兩筆普通 push 並 ls-remote exact 核讀 PASS；產品 main 未修改。
+LOCAL_CI_PASS=37907b83423e2235cd62cb89561bbb3933321481。完整 .github/workflows/ci.yml Windows 本機對應，Node v22.23.3、npm ci、KRM 全套565 PASS／0 FAIL／1 SKIP、structure-budget PASS、offline Player matrix PASS；2026-10-14 14:11:59至14:14:05，四個可執行步驟全部 PASS。證據 prb-fence43-run/evidence/prb-hardening-v2/summary.json 及逐命令 raw logs。GitHub hosted Ubuntu／cache action 未在本機重現，依使用者08:49授權以本機CI代替；不是正式玩家／Production證據。
+初輪CI=562 PASS／2 FAIL／1 SKIP，兩項都指向新增PowerShell adapter未列入tooling classifier；FIX_MINIMAL 已補精確路徑分類及三個新增檔的executor fingerprint，直接2 PASS並以新head重跑完整CI。初輪失敗證據保留。
+交付=16檔450增／33減：安全dead-lock回收，共用precheck/close鎖條件、原鎖bytes新abandoned-lock檔、真實kill與安全拒絕測試；交易目錄前後完整hash diff；已closed以完整terminal packet回already closed且不採樣／寫入；所有真實ps1參數與既有recovery/KRM/Web-only執行接線；partial cleanup與directory fsync；G95 production observer predicates直接測試。Win32 Node不支援directory handle的限制已明列，未聲稱完整Windows目錄持久性保證。
+Review處置=上述實際缺口FIX_MINIMAL；既有hash與rename系統層競態NO_FIX，依原Opus審查與executor鎖/逐步前綴檢查；初次kill且lock開始時間早於intent保留BUSY，符合指定安全條件。完整處置 docs/debugging/g8l171-prb-hardening.md。
+測試層級=隔離filesystem/process/PowerShell fixtures，僅kill本測試启动的子程序；直接61 PASS，追加lock6 PASS，fingerprint/classifier2 PASS。TEST_PLAYER/Production/正式Browser=NOT_RUN；玩家latency=NOT_MEASURED；部署、restart、DB寫入0，OpenKore未啟動。
+START日誌=46826077db6300820055496548533b337277154e，Linear=0c3247a5-ae58-46a6-a4a0-c076ec5263a8，全文核對一致。本筆單檔CONTROL_LOG commit -F／push與Linear同步待执行，最终SHA寫run，不回改旧紀錄。
+下一步=本筆push＋Linear同文核讀後PR留言LOCAL_CI_PASS，寫OPUS_REVIEW_NEEDED.txt（PR68／exact head），每3分鐘輪詢PR comments及CONTROL_LOG最多120分鐘。review pending不推產品。CLEAN後MERGE START同步成功，留言「使用者 08:49 授權，以本機 CI 代替」再admin merge，MERGE DONE。
+Phase2=merge後單次唯讀prerequisite sweep與一次補齊，再fence43 re-pin/private ref/apply LOCKED/tool acceptance/TEST_PLAYER/finalize並計時；任一Production步驟失敗立即STOP，保留證據，不手改transaction/lease。APPLY_STARTED與FINALIZE_DONE依13:51附錄保存。
+未推送=CI scripts/__pycache__/依任務留存且不清理；run artifacts留本機；產品source未推送0。全專案進行中分支數未盤點，本任務1條。待產品方向決策=無。
+
 ## 2026-10-14T14:11:27.538039+08:00 | G8L-202 | LOCAL CI RESULT
 
 - G8L-202 本機測試／CI 工具修復完成。Native 分支 fix/G8L-202-native-ci-baseline，exact HEAD a372fd69b49cce755ab58a3614c5f233f3c2948a，僅本機提交，未推送分支、未開 PR。
