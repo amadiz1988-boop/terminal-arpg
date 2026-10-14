@@ -15090,3 +15090,7 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - Native：be00fb4adf602ea0c6ba8a8f7e937b89091c6133 → 6983cf3377b835ae65490273d447108852a0e5a4；衝突 persistent_agent.cpp（保留 auction expiry timer，接 main 的 persistent_agent_authority_read.inc）；拍賣數值檔零差異
 - 測試：Native 拍賣 core 121／SQL 147／state compile／reconcile 571／PaCommandContract 826／source harness 187 全 PASS。Web world-tree-entry、service-gen、service-entry-context PASS；service-entry-admission、service-entry-web 與 main baseline 同樣 FAIL（main 35ea29a1 起 harness 缺 httpErrorStatus），另 2 個 AUCTION admission 測試同因被擋
 - 待使用者：admission harness httpErrorStatus 修正（超出本次範圍）；報告 .codexuction-rebase\REPORT.md
+## 2026-10-14 22:45 | G8L-216 | START 部署前快速依賴檢查
+- model=gpt-6.1-sol effort=ultra（v162 啟動器，Serena off）；PID 48676
+- worktree：.codex\worktrees\deploy-precheck-run，branch chore/G8L-216-deploy-precheck（base b94410d5）
+- 範圍：single-item-deploy.mjs 加 precheck（API 探測、SELECT 查表、150111 可用性）＋ plan 預演；AGENTS.md 部署規則；開 PR 不合併；不碰正式環境與 pr76-merge-deploy-run
