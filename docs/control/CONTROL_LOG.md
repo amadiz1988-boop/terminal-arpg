@@ -1,3 +1,11 @@
+## 2026-10-14T17:50:00+08:00 | G8L-184 | Web PR #70 release 路徑差異複審 START
+
+時間：2026-10-14T17:50:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。
+範圍：Web PR #70 差異 c7580ee2..b1a7df20（head b1a7df20b8fb65fdb4d69b87edd1e63b2b48a068，本機 CI 通過）；release 路徑唯讀審查，於新 detached worktree .codex\tmp\r70d。
+核對上次審查（CONTROL_LOG 3bdc35d6、PR #70 留言 6164945571）：M1 package.json 觸發 RELEASE_CONTENT 重新認證、M2 與 test/G8L-184-test-tooling-v1 鍵衝突、L1 production-gate 寫死正式機路徑應強制 --root、L2 CURRENT_STATUS 過時，是否從根本解決，並找新問題。
+唯讀工具、Read/Grep 拒讀正式機目錄；不讀正式機目錄、不做全檔案系統 find；不 merge、不 push main、不 force push。
+
+Refs G8L-184
 ## 2026-10-14T17:47:29+08:00 | G8L-212 | Web PR #72 M1 修正 RESULT
 
 時間：2026-10-14T17:47:29+08:00（台灣時間）。執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）。START：CONTROL_LOG 4824d91d。
