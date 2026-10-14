@@ -1,3 +1,12 @@
+## 2026-10-14T23:22:00+08:00 | G8L-216 | RESULT Step 1 PR #86 已開（head 2e0bd57a）
+- model=grok-bot-executor（Step 1 為中控直接修改；Opus MVP 視窗另跑後續類別）
+- 分支 fix/G8L-216-step1-smoke-nonblocking，base 93d699b4（main 已前進至 e5a943db）
+- 移除阻擋：API_BACKEND／EVENT_BACKEND_NOT_DEPLOYED、TABLE_MIGRATION_NOT_DEPLOYED、IMPORTER_BREAKS（全庫 grep）、*_REMOVED_STILL_USED（全 Web 掃描）；CO_DEPLOY_REQUIRED／BROKEN_* 降為 warning；widen 恆 false
+- smoke 不參與驗證、不擋部署、不觸發回滾；回滾後不跑 smoke；只在 health／probe 失敗時回滾
+- 測試：test-krm-single-item-deploy 24/24 PASS；STRUCTURE_BUDGET PASS
+- Sonnet 唯讀複審進行中；未部署、未跑 migration
+
+Refs G8L-216
 ## 2026-10-14T23:17:32+08:00 | G8L-220 | RESULT 管理員救援前端 PR #84 head f87f2cac；Sonnet 唯讀複審 CHANGES_REQUESTED（1×P2）
 - model=claude-opus-5-5 effort=medium（隱藏窗 PID 46276/claude 47316，EXIT=0，REPORT.md）；複審 claude-sonnet-5-5 medium 唯讀（PID 28244/claude 12652，EXIT=0）
 - 分支 feat/G8L-220-admin-character-rescue rebase 到 main 14c85862 後一般 push，PR #84（未合併、未部署）
