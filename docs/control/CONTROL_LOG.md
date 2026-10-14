@@ -1,3 +1,7 @@
+## 2026-10-14T15:17:16+08:00 | G8L-125 | START Native 倉庫扣卡／發幣成功契約
+
+model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-storage-payout，base 本地 725dcbffd（前輪 feat/G8L-125-gacha-native-contract，未曾推送；派工所稱 Native #72 不存在）。範圍：依 Web feat/G8L-125-gacha-web-transaction@3dcc93d0 收據契約，補 Native 倉庫／背包扣卡與轉蛋貨幣發放的成功收據契約文件、程式與離線 fixture 測試；#5/#6/#7 已插卡/#8/#14 等未裁定項維持 policy 硬鎖，不發明數值。只推送本分支，不開 PR、不 merge、不部署、不動他線程序與 worktree。
+
 ## 2026-10-14T23:15:57+08:00 | G8L-197 | PR #69 合併 main（審查衝突解法後）
 
 審查 rb-diffs\PR69_RESOLUTION.diff：dashboard.mjs 衝突解法同時保留 G8L-197 請求編號去重（requestId）與 G8L-220 admin rescue 的 expectedRevision（admin-rescue.mjs:207 傳 {expectedRevision}，dashboard 13024/13055 傳 body.requestId，兩種呼叫皆相容）；main 端 auction、kafra storable、admin rescue route、writeJsonAtomic mkdir 均保留；admin-rescue.test.ts 僅 3 行配合新簽名。node --check 通過；test-g112-manual-rainbow-intent、test-world-tree-teleport-lock 通過；vitest 175/175 為 Codex 於 52cc20ce 所跑（rb69-run 無 node_modules 未重跑）；test-service-entry-messages 需 native root 未跑。遠端 Actions test 2 秒即失敗（既有遠端問題）。經專案管家核准，merge commit 合併 52cc20ce → main 8c661975。未部署。（更正：本條上一版因編碼錯誤成亂碼，僅重寫本條自身）
