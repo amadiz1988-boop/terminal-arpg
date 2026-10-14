@@ -120,6 +120,7 @@ try{
     $mock.oldTicks=[datetime]::UtcNow.AddMinutes(-5).Ticks
     $mock.oldProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::new($mock.oldTicks,[DateTimeKind]::Utc)}
     $mock.mode='entry';$mock.policy='IgnoreNew';$mock.startCount=0;$mock.unregisterCount=0
+    $mock.principal=@{UserId='SYSTEM';LogonType='ServiceAccount'}
     $mock.tasks=@{};$mock.startAttempts=0
     $mock.oldExitMs=100;$mock.launcherExitMs=200;$mock.newReadyMs=100
     $mock.signalWatch=[Diagnostics.Stopwatch]::new();$mock.startWatch=[Diagnostics.Stopwatch]::new()
@@ -170,7 +171,7 @@ try{
       $mock.tampered=$true
     }
     if($state -eq 'Ready' -and $mock.taskDelay -and -not $mock.taskDelayed){$mock.taskDelayed=$true;Start-Sleep -Milliseconds 1100}
-    return [pscustomobject]@{State=$state;Settings=@{MultipleInstances=$mock.policy};Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}
+    return [pscustomobject]@{State=$state;Principal=$mock.principal;Settings=@{MultipleInstances=$mock.policy};Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}
   }
   function Get-ScheduledTaskInfo {
     param($TaskName,$ErrorAction)
@@ -268,6 +269,11 @@ try{
   Assert-Case 'entry-preflight-read-only' {Reset-Entry;$receipt=Invoke-Entry -Action preflight|ConvertFrom-Json;Require (-not $mock.registered -and -not $mock.startCount -and -not $receipt.ready) 'PREFLIGHT_MUTATED'}
   Assert-Case 'entry-stale-state-pid-rejected' {Reset-Entry;$mock.stalePid=$true;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'STALE_PID_SIGNALED'}
   Assert-Case 'entry-requires-ignore-new' {Reset-Entry;$mock.policy='Parallel';Expect-Error 'MAP_TASK_REQUIRES_IGNORE_NEW' {Invoke-Entry};Require (-not $mock.registered) 'WRONG_POLICY_SIGNALED'}
+  Assert-Case 'task-system-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
+  Assert-Case 'entry-interactive-principal-rejected-before-stop' {Reset-Entry;$mock.principal=@{UserId='UNTRUSTED_INTERACTIVE_USER';LogonType='InteractiveToken'};Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-other-service-account-rejected-before-stop' {Reset-Entry;$mock.principal.UserId='LOCAL SERVICE';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-system-interactive-logon-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='InteractiveToken';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-missing-principal-rejected-before-stop' {Reset-Entry;$mock.principal=$null;Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
   Assert-Case 'ignore-new-mock-drops-early-start' {Reset-Entry;Start-ScheduledTask 'GhostIslandRO-CanonicalMap';Require ($mock.ignoredStarts -eq 1 -and -not $mock.started) 'IGNORE_NEW_NOT_MODELED'}
   Assert-Case 'task-unquoted-exact-launcher-path-accepted' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File '+$launcherPath;Assert-MapTask -Task $task -LauncherPath $launcherPath}
   Assert-Case 'task-wrong-launcher-path-rejected' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File "wrong.ps1"';Expect-Error 'MAP_TASK_ACTION_MISMATCH' {Assert-MapTask -Task $task -LauncherPath $launcherPath}}

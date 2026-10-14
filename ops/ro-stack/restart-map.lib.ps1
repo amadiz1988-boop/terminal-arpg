@@ -86,6 +86,8 @@ function Assert-MapTask {
   param($Task,[string]$LauncherPath)
   if($Task.Settings.MultipleInstances.ToString() -ne 'IgnoreNew'){throw 'MAP_TASK_REQUIRES_IGNORE_NEW'}
   if($Task.State -notin @('Running','Ready')){throw 'MAP_TASK_NOT_AVAILABLE'}
+  if(-not $Task.Principal -or $Task.Principal.UserId -notin @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18') -or
+      $Task.Principal.LogonType -ne 'ServiceAccount'){throw 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT'}
   $actions=@($Task.Actions)
   if($actions.Count -ne 1 -or (Split-Path $actions[0].Execute -Leaf) -ine 'powershell.exe' -or
       $actions[0].Arguments -notmatch ('(?i)-File\s+(?:"'+[regex]::Escape($LauncherPath)+'"|'+[regex]::Escape($LauncherPath)+')(?:\s|$)')){throw 'MAP_TASK_ACTION_MISMATCH'}

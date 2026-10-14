@@ -6,7 +6,7 @@
 
 ## 操作契約
 
-- canonical task 保持 IgnoreNew，唯一 PowerShell action 指向 map-launcher.ps1。preflight 核對內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2，舊 supervisor launcher 在停止前被拒絕。
+- canonical task 保持 IgnoreNew，唯一 PowerShell action 指向 map-launcher.ps1。preflight 核對 SYSTEM／ServiceAccount principal 及內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2，互動身分、缺失 principal 與舊 supervisor launcher 在停止前被拒絕。
 - launcher 一次擁有一個 map，子程序退出後 launcher 退出，restart 等 task Ready 才啟動。map 以 CREATE_NEW_CONSOLE 建立獨立隱藏 console，繼承 PA 環境，stdout／stderr 保留在本次唯一新 log。寫 state 前重讀最新 state，保留啟動期間更新的 login／char 及其他欄位。
 - restart 持有 lifecycle.lock，核對唯一 canonical 路徑、舊 PID、session 0、CreationDate 與 5122 擁有者。候選 SHA256 在原檔、停機前 staged copy，以及 Replace 前各核對一次。
 - 停止前，先由 SYSTEM／ServiceAccount 一次性排程執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList，驗證該主機當下權限及 console 隔離。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
