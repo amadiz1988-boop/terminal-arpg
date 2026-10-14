@@ -1,3 +1,15 @@
+## 2026-10-15 07:18:03 +08:00 | G8L-105 | g62-zeny-run START Web PR #62 與 Native PR #5 同步及審查
+
+model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 實際命令列核對；服務端模型未另量測。
+原始需求：核對兩個指定 head，各自普通 merge 最新 main，普通 push 到原 PR 分支，Web 完整本機 CI 與 Native build 比對 main，兩個 PR 各做獨立審查，逐檔逐行回報遊戲數值變動，停在 READY_FOR_MERGE_DECISION；不合併。
+已核對：Web https://github.com/amadiz1988-boop/terminal-arpg/pull/62 OPEN，head=b18bc6581ac4c61fed6b33f414ea9aa929de0f93；Native https://github.com/amadiz1988-boop/ghost-island-rathena/pull/5 OPEN，head=263b46c046eaf7bad58d87866aeec26f26691946。兩倉庫分支均 fix/G8L-105-zeny-battle-log。Linear G8L-105 卡片附件已確認配對兩個 PR。
+範圍卡：正確性；保留已接受的 main 與 PR 內容，預估人工解衝突與必要修正4至8檔、約300行，治理及CI證據另存。驗收為完成同步、可核驗CI差異與獨立審查、遊戲數值差異明確；不新增玩法或調整數值。
+儲存：fresh clones 在 repo/，暫存 tmp/，npm_config_cache 指定 npm-cache/，CI輸出 ci-output/，治理 governance/；五處均已連結 E:/codex-task-data/g62-zeny-run。DECISIONS.md 目前空白。
+治理：CONTROL_LOG 僅在 control-log 分支置頂、單檔提交；本START推送成功後立即同文留言 Linear 並讀回，兩者完成前不執行產品 push。LINEAR_SYNC 尚未執行；禁止延後同步。產品分支不得新增 CONTROL_LOG 變更。
+尚未執行：產品merge/push、本輪CI、独立review、遊戲數值結論；本筆自身commit/push及Linear留言尚未執行，最後收據記於RESULT.md。
+邊界：不merge PR、不部署、不接觸Production、不讀server conf取帳密、不DB寫入、不force/rebase/main直接push/改保護、不終止他人程序、不用付費工具；自啟CLI及視窗維持隱藏。
+下一步：完成START治理同步，fetch並固定main，普通merge及解衝突、普通push，執行完整本機CI及main失敗比對，精確head獨立審查，列出數值相關檔案與行，寫RESULT.md等待合併決策。
+
 ## 2026-10-15 07:16:26 UTC+8 | G8L-235 | g105-merge-run START Web PR #105
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端模型未另量測。fresh-context review 另啟獨立 codex exec，沿用明確命令列參數。
