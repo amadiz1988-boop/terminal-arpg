@@ -1,3 +1,9 @@
+## 2026-10-15 07:51 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 START
+
+- 授權：使用者 07:50 於對話中直接核准（專案管家 07:47 轉達）。
+- 範圍：正式機 MariaDB 127.0.0.1:3307，新增 `ro_backup`@`localhost`／`127.0.0.1`，僅授予 `ragnarok`.* 的 SELECT、SHOW VIEW、LOCK TABLES；密碼隨機 32 字元。
+- 憑證：寫入 `C:\Users\Administrator\.ro-secrets\db-backup.json`，ACL 僅 Administrator。為此一次性讀取伺服器 conf 取得管理帳密，不印出、不寫 log。
+- 不修改任何既有帳號或資料；不重啟任何服務。驗證：新帳號 SELECT 1、讀表成功，寫入／建表被拒。
 ## 2026-10-15 07:51:09 UTC+8 | G8L-197 | g197-hub-run 回世界樹修正 START
 
 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1；授權來源為專案管家 07:37 核准及本次使用者指示。
