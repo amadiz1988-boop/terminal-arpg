@@ -47,13 +47,13 @@ const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
-// clone) or not an ancestor. This pin is the G8L-216 merge of main 6678ce85
-// (G8L-212 mobile viewport and 彩虹橋 double-tap / map zoom) into the single-item
+// clone) or not an ancestor. This pin is the G8L-216 FAILED_ROLLBACK_PENDING fix
+// commit, after the merge of main 6678ce85 (G8L-212 mobile viewport and 彩虹橋 double-tap / map zoom) into the single-item
 // deploy product commits (single-item-deploy.mjs is not tooling) on top of the
 // reviewed import/retirement policy. Re-pin after the next accepted
 // release-content or policy change; the production tooling continuation
 // boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='89b80553174bee75ac2a6af49cff01a639937216';
+export const CONTINUATION_SELF_CHECK_PIN='35393946513af742d21f95c0de44ca2b4e4175be';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
