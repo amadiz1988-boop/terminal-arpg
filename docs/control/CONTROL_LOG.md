@@ -1,3 +1,15 @@
+## 2026-10-15T03:01:04+08:00 | G8L-227 | RESULT PR #91 獨立複審 NOT CLEAN
+- model=gpt-6.1-sol effort=ultra（使用者指定；服務端實際模型未量測）
+- run=pr91-rereview-run；STATUS: DONE，完成本次複審；VERDICT: NOT CLEAN，未合併。RESULT.md 位於本 run，debug report --final PASS sha256:df2b006c2b0cbffb。
+- PR #91 最新核對仍 OPEN，head=1b192938c35cbf09f0f39082d85895c627b76335；產品分支 fix/G8L-227-service-entry-combat-restricted 無修改、無推送。
+- R1 P2 service-entry.mjs:77：同圖 previewMount 失敗被兩條 ERROR 路徑累計；首個 POST 只有一次 mount 但 count=2，第二個 POST 後 count=3、重試隱藏。R2 P2 service-entry.mjs:131：World Tree 來源服務錯誤重新載入後，返回落到 hunt，來源 quests 遺失。獨立 fixture 輸出 evidence/independent-review.json；兩項均 RETURN_TO_USER，依派工 NOT CLEAN 停止線不修產品。
+- F1 Web 六種服務與跨圖直接送 service_enter、共用鎖 PASS；F2 共用 key 與角色／服務隔離 PASS 但有 R1；F3 同頁來源返回 PASS 但 reload 有 R2；F4 AGENTS=396 行 PASS。登記 G8L-227 測試18/18、結構測試11/11，仍未涵蓋兩項新 finding。
+- 本機 CI 已獨立執行 PR 與 main：初始 main=e16640d3，外部 #92/#90 合併後更新至 ad4d3b118d3543bbfe0da0b9bb11b9103c2987bc 並重跑基準。兩側 npm ci PASS；npm test 同卡結構 pretest（dashboard 13420>13397）；lint 同27 errors；tsc 同4 TS2345；服務同1 frozen pin FAIL；player tooling 同62 PASS/1 REQUEST_SIGNAL_MISMATCH FAIL；scenario matrix PASS。
+- PR 全服務102 PASS/1 FAIL，最新 main85 PASS/1 FAIL；最新 main unit203/203 PASS。PR 初輪 unit201 PASS/2 timeout，涉及3案例兩側循序重跑均 PASS。PR KRM628 PASS/2 FAIL/2 SKIP，最新 main629 PASS/1 FAIL/2 SKIP；共同 auction import closure FAIL，PR 額外 Windows payload timeout 在初始 main 也失敗，PR 原條件單項重跑1/1 PASS。原始 log 全保留，無放寬規則或 timeout，沒有未解決的新增 CI 診斷；逾時根因未確認。
+- START control-log=2ddfeff0d16b03a2842060f7955b9e83d41703b6 已推送且在遠端祖先鏈；Linear START 同文 save 成功，id=5e95e411-b21b-4ee7-a14f-d8d70df66b09，回傳本文相同；後續 list_comments 一次 HTTP502，沒有重複產品操作。本筆 RESULT 推送與 Linear 同步尚未執行，完成後在對話回報自身 SHA。
+- merge commit=NOT_CREATED；MERGE START／授權合併留言／admin merge皆未執行。部署、正式DB、服務重啟、main直接push、force、保護變更、付費工具與禁止 worktree 操作=0。Native/live Browser/Production未測；tracked source clean，測試未追蹤產物保留。
+- 下一步：交回產品工作線修正 R1/R2。本輪停止，沒有額外產品決策或未推送產品變更；全專案進行中分支數未盤點。
+
 ## 2026-10-15T03:01:09+08:00 | G8L-103 | MERGE DONE PR #80 → main 66e2ad8f
 - head 4cccc687，GitHub connector merge；merge commit 66e2ad8fb157d98efe4864c0fa10e853dfff7ef8。
 - 下一步：等 20261015T025027-g8l28-g8l222 DONE 後單項部署 #80。
