@@ -5,6 +5,9 @@ import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
+// G8L-227: a definite Native refusal ends the entry; the player can always go back to AFK.
+const SERVICE_ENTRY_MAX_RETRIES = 3;
+const DEFINITE_REFUSALS = new Set(['SERVICE_ENTRY_COMBAT_RESTRICTED','SERVICE_ENTRY_DUEL_RESTRICTED','SERVICE_ENTRY_PK_RESTRICTED']);
 const bindings = new Map();
 let active = null, farm = null, marker = null, restoredCharacter = null;
 let restoreRequest = null;
@@ -51,7 +54,8 @@ function paint(state, detail) {
   const view = active; if (!view) return;
   lockEntries(!['READY','ERROR','CLOSED'].includes(state));
   view.panel.dataset.serviceState = state;
-  view.retry.hidden = !['ERROR','CLOSED'].includes(state);
+  view.retry.hidden = !['ERROR','CLOSED'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
+  view.back.hidden = !['ERROR','CLOSED'].includes(state);
   view.retry.textContent = state === 'CLOSED' ? '重新開啟' : '重試';
   if(state === 'LOCAL_PENDING' && view.preview){
     view.host.inert=true;view.host.setAttribute('aria-busy','true');
@@ -69,6 +73,9 @@ function paint(state, detail) {
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     view.status.textContent = serviceEntryMessage(detail);
+    view.failures=(view.failures||0)+1;
+    if(DEFINITE_REFUSALS.has(detail)){rememberView(view.charId,null);view.retry.hidden=true;}
+    if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+='（已達重試上限，請返回掛機畫面）';}
   }
   if (state === 'CLOSED') {
     view.previewMount=null;
@@ -108,9 +115,10 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
   host.dataset.serviceKind=kind;
   const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
+  const back=el('button','service-entry-back','返回掛機畫面'); back.type='button'; back.hidden=true;
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
-  transition.append(status,retry); panel.replaceChildren(host,transition);
-  active={kind,charId,panel,host,transition,status,retry,...binding};
+  transition.append(status,retry,back); panel.replaceChildren(host,transition);
+  active={kind,charId,panel,host,transition,status,retry,back,failures:0,...binding};
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=(restoring=false)=>{
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
@@ -120,6 +128,11 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(Boolean(identityFailure)));
+  back.addEventListener('click',()=>{
+    if(session.busy)return;
+    leave(); // clears the remembered view so login never reopens it
+    document.querySelector('[data-tab="hunt"]')?.click();
+  });
   if(identityFailure)paint('ERROR',identityFailure.error);else run(restore);
 }
 export function registerServiceEntry(kind, binding) {
