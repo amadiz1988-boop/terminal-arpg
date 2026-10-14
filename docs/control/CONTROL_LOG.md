@@ -1,3 +1,12 @@
+## 2026-10-15T02:30:23+08:00 | G8L-228 / G8L-103 | START Claude Cli 管家：G8L-228 玩家能力值修正 + #80 F1
+- model=claude-sonnet-5-5 effort=medium；隱藏視窗（WMI ShowWindow=0）
+- A) G8L-228：新分支 fix/G8L-228-player-stats（自 origin/main e16640d3），worktree .codex/worktrees/g228-player-stats；ATK~ASPD 補實值、連點 stale_revision 修正、上限 99（以 rAthena 設定為準）；加測試，只 push 不開 PR（名額滿）
+- 參考 Codex 01:09 未 commit 的 g228-stat 成果（只讀，不動該 worktree/分支）
+- B) #80 F1：password-account-gate.mjs 加入 web-runtime-source-policy；檢查 passwordLoginEnabledFrom ReferenceError；確認 Codex 未在作業後一般 push；之後獨立 Sonnet 複審並留言 #80
+- 不部署、不 force push、不推 main、不開 PR、不碰正式目錄
+
+Refs G8L-228
+
 ## 2026-10-15T02:25:50+08:00 | G8L-102 | START LINT BASELINE
 - model=gpt-6.1-sol effort=ultra，來源為本次 session turn_context。
 - 工作：移除 b65ad229 的三個檔頭 lint 停用註解，實際修正 main 的 27 項 lint 錯誤，拆分 dashboard 結構預算超標區塊。
