@@ -1,3 +1,17 @@
+## 2026-10-14 17:58:39 +08:00 | G8L-105／G8L-116 | zeny-status-run START
+
+工作：model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1 第 8 行。範圍是上午 Opus enum／部署工具 ISSUES 的狀態查核；只有缺陷尚未修正才修改既有 PR。STATUS.md 已先寫入，FIX_NEEDED: no。
+
+已知來源：Web PR #62 fix/G8L-105-zeny-battle-log=7fb91df29f7c8a9d64dafb7c42d30285aec52e56；Native PR #5 同名既有分支=8635bc91ce457a31daa72e966137f68abef85722。09:31:52 ISSUES 的 H1/H2/M1/M2/M3 已由上述 heads 修正；10:58 Opus 複審 CLEAN，CONTROL_LOG=a324260eed4c82016cb96f50b30d732e70bc07bf。兩 PR 維持 OPEN、未合併；正式 review submissions 皆為空。
+
+隔離：使用本機 canonical clones，在本 run 內新建 web／native／control detached worktree，沒有修改其他 session 工作樹。Web main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1，落後21／獨有3；Native main=def4c7dfeeff6e6447d232df9150274dd55de54e，落後14／獨有5。git merge-tree 僅計算整合結果，未 merge：Web docs/CURRENT_STATUS.md、docs/debugging/debug-tool-registry.json 內容衝突；Native 無內容衝突。
+
+CI：唯讀核驗既有 exact-head LOCAL_CI_PASS，兩份 summary 與六份 command logs SHA-256 全部吻合。Web 4 command／1 job PASS，KRM 515 PASS／0 FAIL／1 SKIP；Native Windows PRE／RE 2 command／2 job PASS，另34 jobs NOT_RUNNABLE_LOCAL。本輪未重跑完整 CI。Web workflow 與 current main 相同；Native main 的 npc_db_validation.yml 新增 card economy tests，基線更新後仍須 CI parity 與新差異 review。GitHub CI_GREEN=NO；本輪 connector Web PR-triggered runs空陣列，Native十個run failure。
+
+剩餘：gacha fence43 launch 後才整合及合併 Web #62；先受管 enum ALTER/readback，再 Native #5 與 card-rate multiplier Native deploy 同批準備。Production／runtime／Browser／DDL／merge／部署／產品push=0；正式 Player LOG 與 MariaDB 實跑未確認；玩家品質 NOT_MEASURED。保留 bc9a3a33、_tmp_clog.md，不 force、不 push main、不改保護、不用本機憑證呼叫 GitHub API、不終止他人程序。
+
+本條日誌自身 commit／pull --rebase／push／Linear 同文同步尚未執行，成功後於 RESULT.md 回報。下一步：先發布此 START 至 origin/control-log 並核驗遠端原文與零衝突標記，再同文同步兩卡，保存狀態證據，發布 RESULT。全專案進行中分支數未確認；產品沒有未推送修改。本 run 無新增產品修正，SOL_DELTA_REVIEW_NEEDED.txt 不建立。
+
 ## 2026-10-14T17:56:10+08:00 | G8L-216 | 部署工具簡化實作交接給 Opus HANDOFF
 
 - 使用者 17:55 改派：G8L-216 實作改由 Opus（Claude）負責。Codex deploy-simplify-run（model=gpt-6.1-sol effort=ultra，17:52:18 啟動，PID 47876／codex 28416）已於 17:55:46 依交接停止，只結束本 run 自己啟動的程序；EXITED.txt 已寫。
