@@ -1,3 +1,17 @@
+## 2026-10-15T04:27:02+08:00 | G8L-230 | RESULT Low #4 音量遷移重跑修正完成
+
+- 不確定：真實 MariaDB 鎖競爭與 DDL 中斷、正式 Player／Browser 未驗證；服務端實際模型未另量測。model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 命令列核對。
+- repo=amadiz1988-boop/terminal-arpg；branch=fix/G8L-230-guarded-alter；起點 HEAD=6620425cd0a0153716507a8e9c7bd36f22de218e；最終 HEAD=edbfd20aa0ef8fa438b0bdb07efd5ee3b60ff74b。普通 fast-forward push 成功，ls-remote 完整 SHA 讀回相同，自己的 detached worktree 乾淨。
+- Low #4=FIX_MINIMAL：sound 定義決定一次性 UPDATE，guarded ALTER sound 先於 music；sound 成功／music 失敗後重跑保留玩家刻意設定的 40/70。實際啟動片段加記憶體 SQL runner 證明，修正前 2 FAIL／9 PASS，修正後 11 PASS。
+- 4 檔、124 insertions／6 deletions：dashboard、指定 Vitest、同一測試的 debug registry／CLOSED gap、CURRENT_STATUS。無新增測試框架；容量預檢 PASS。
+- npx vitest run tests/ops/guarded-column-alter.test.ts：PASS 11/11；JSON 報告 success=true。sound 成功後 music 失敗重跑、部分遷移、舊預設兩次、全新兩次、完成兩次與自訂音量皆覆蓋。
+- 相關 lint：測試＋guarded helper 與擷取的實際遷移片段 PASS；相關 tsc --noEmit --allowJs --skipLibCheck --strict --target ES2017 --module esnext --moduleResolution bundler --types node tests/ops/guarded-column-alter.test.ts PASS；Dashboard／helper node --check、registry JSON／checker、diff-check PASS。
+- 額外整檔檢查：Dashboard lint 起點與本次各 41 項診斷，規則／文字／位置逐項相同，新增 0；結構預算兩端皆 13425 > 13397 FAIL，行數未變。兩項為既有問題，NO_FIX，不宣稱全庫 CI 全綠。
+- START 日誌 f7bfabed，首次 push 因並行日誌被拒；一般 control-log merge 保留雙方條目後 76fc5594c77783df04ebdd7ec4458d6e9310b8fa 成功推送。Linear START=28956b35-10c2-4089-b70e-60a1dfbd195d，同文讀回 PASS，先於產品 push。
+- DEBUG_TOOL_GATE=GAP_BUILT；g230-guarded-volume-migration；GAP-G230-VOLUME-MIGRATION-RESTART=CLOSED；VERIFICATION.md checker PASS sha256:2f001788f3881a00。原始測試與基線對照證據保留本 run。
+- PRODUCTION_TOUCHED=NO；未開 PR、未合併產品、未部署、未重啟、未碰正式資料、未讀 conf／秘密、未 force／直推 main／改保護、未手改 transaction／lease／production 控制檔、未 kill 他人程序；未使用付費工具或 Serena。
+- 本筆 RESULT 尚未提交／推送／同步 Linear，自身最終 SHA 與同步收據會寫入 C:/Users/Administrator/.codex/worktrees/g230-low-fix-run/RESULT.md。範圍內無待修功能缺陷，無未推送產品提交；全專案進行中分支數未盤點。PR 名額交管家，部署等待不印密碼 DB 備份腳本與另行授權。
+
 - 2026-10-15T04:25:46+08:00 ｜ RESULT ｜ G8L-227 #91 單項部署 20261015T0430-g8l227-pr91 STOPPED（換檔前停止）：正式機 service-entry.mjs 為舊基準上的 G8L-227 熱修，缺 service-entry-messages.mjs／teleportLock／preview；#91 diff 對正式機 11 個 hunk 有 10 個套不上（css 已等同 #91、session 補給阻擋已移除）。無法做「正式機現版＋只加 #91」，未備份、未換檔、未重啟，正式機未變動。待專案管家決定。
 
 ## 2026-10-15T04:22:37.0625519+08:00 | G8L-232 | CONTROL_LOG RESULT BLOCKED deployment cherry-pick
