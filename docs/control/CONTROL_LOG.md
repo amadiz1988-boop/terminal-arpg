@@ -1,3 +1,13 @@
+## 2026-10-15 00:32:46 +08:00 | 完成
+- Linear 任務：G8L-178（既有 PC10 交接補充，保留原 Done 狀態）
+- 做了什麼：已保存 docs/control/GROK_MEMORY_INDEX.md，233 行，整理原工作窗／分支／SHA、已選 UI／音色／手機行為、素材與 manifest、歷史成果與待確認事項；列出封存 JSONL.ZST 及旧素材根失效時的只讀找回方式。
+- 動到的分支和 commit SHA：既有 docs/G8L-178-pc10-handoff，文件 commit 952fefc396791a77000fdd4cda35182d8e3ddcfc，父 91ce771cda95496973e299aced89b88042875a40；此提交只新增 GROK_MEMORY_INDEX.md。control-log 本筆只更新 CONTROL_LOG.md。
+- 推送結果：文件未推送；原任務遠端分支已刪除，依使用者不新增分支要求未重建。開始日誌 b2173967f7e3135608b19c6152ecae83d1c07f9d 已推送及同步 Linear；本筆日誌最終 SHA／推送與同步結果於提交後回報。
+- 有沒有部署：沒有；程式、正式機、素材及既有 hooks 均未修改，無分支或 worktree 新增。
+- 測試結果：UTF-8／Markdown／無亂碼、70/70 明確 alias 路徑、3/3 Git object 查找範例、staged bytes／單一檔案 diff、git diff --check 及 STRUCTURE_BUDGET staged PASS。未跑 runtime、Player／Browser、素材生成／materializer、build、部署或整庫 hash。
+- 下一步打算做什麼：Grok Bot 從固定本機路徑讀總索引，按現有合法任務核收新差異；歷史狀態不取代當前 Linear／main／正式 receipt。
+- 需要使用者決定的事：本次文件無；符文功能未定案、部分原窗身分、最新正式驗收與缺失私有素材路由已列待確認。全專案進行中分支數未盤點；已核本次未推項只有此文件提交。
+
 ## 2026-10-15T00:31:00+08:00 | G8L-227 | START 正式機故障：世界樹服務進入卡在「服務尚未就緒」
 - 根因：Native 拒絕 service_enter reason=SERVICE_ENTRY_COMBAT_RESTRICTED（cid 150075 掛機戰鬥中）；前端無對應訊息、重試無上限、錯誤畫面無法關閉
 - 只改 Web：service-entry.mjs、service-entry.css；分支 fix/G8L-227-service-entry-combat-restricted（基於正式機版本 c6209b4c）
