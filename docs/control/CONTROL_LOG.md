@@ -1,3 +1,17 @@
+## 2026-10-15T06:12:44.3319308+08:00 | G8L-231 | g97-merge-run RESULT BLOCKED CI；Web PR #97 尚未合併
+
+- model=gpt-6.1-sol effort=ultra，依本run launcher。final reviewed/pushed head=42cd1814c52963876df0868ed9a829a57e1dd6d9，source tree=a5542ed41da6c37fa228278a89e56cae061f7b79；GitHub與ls-remote已讀回相同，PR OPEN，merge SHA=NONE。
+- main1318242c3a594f12158dbfea564ecf1c9452c430普通merge無衝突，merge-main=YES，cf73a441。START22bb5c24與F1 START528c838e單檔普通push/readback，先於各產品push；未force/rebase/mainpush/保護變更。
+- 前次11檔fresh-context full review NOT_CLEAN唯一F1=canonical task principal缺預檢；同scope FIX_MINIMAL三檔10+/2-。pre-fix回歸EXPECTED_ERROR_MISSING，post-fix55/55 MOCK_ONLY PASS；final精確head由另一fresh-context reviewer01a13c70-a67d-7fb0-96fe-1ae15db32f4c獨立delta覆核CLEAN，沒有新增delta功能缺陷，兩reviewer已關閉。原/final報告保留。
+- final全ci.yml與repo checks10步8個exit0；Player62PASS/1FAIL，固定main同identity/assertion，BASELINE_EXISTING/NO_FIX；KRM630PASS/1FAIL/1SKIP，failure=legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout，KRM_EXECUTOR_BUSY。正確main基線full KRM631PASS/0FAIL/1SKIP；未重現候選failure，NEW_FAILURES_NOT_CLEARED=1，合併gate未通過，新增source缺陷根因UNKNOWN。
+- KRM failing test與implementation Git blobs和固定main相同；候選3次單檔2PASS/1FAIL，main最初位置及正確位置各3次均PASS。沒有以同碼或偶發PASS宣稱NEW=0；原始logs/comparison/replay全部保留。修正不在本PR map工具範圍，依scope-stop-guard第4節RETURN_TO_USER給專案管家，未擴改KRM fixture或安全檢查。
+- 基線首次錯置TEMP下而造成10個cache-location拒絕，標BASELINE_LAYOUT_INVALID排除；已核絕對路徑在本task root、tracked clean，將同Git基線移至E:/codex-task-data/g97-merge-run/baseline並完整重跑PASS。沒有覆寫錯誤位置rawlogs或改cache規則。
+- final npm14檔209/209、map55/55、structure11/11、lint/入口/scenario/diff PASS。WindowsNode22.23.3/npm11.6.2，具名skip等價OR；未量測Ubuntu/hosted，GitHub final check annotation付款/spending limit未啟job。正式console投遞、停機、Native、live Player/Browser均NOT_RUN/NOT_MEASURED。
+- #96 live MERGED f9e3826ba274865affe9c45dae15e6e6ae62cab8；最後共享gate快照528c838e，69START/71targets、activeOther=0。本輪CI gate未成立，沒有MERGE START、指定PR留言或gh merge，不占共享merge窗口。
+- RESULT.md已寫C:/Users/Administrator/.codex/worktrees/g97-merge-run，包含必填final SHA/merge-main/CI清單/review/merge狀態；ci-output/ci-comparison-final.json與final、baseline-krm-valid及replay raw證據均E:。debug registry/report checker PASS，完整CI仍RED；本筆push/readback收據回填RESULT後最終digest再核。
+- E:產品/治理/基線/依賴/cache/TEMP/CI均保留供原owner接續，C:只有小run檔；容量guard4GiB PASS。無未推送產品commit，scripts/__pycache__/為未追蹤CI產物，未納入Git；全專案進行中分支數UNKNOWN。無部署、Production、正式DB/排程/服務或終止其他run程序；LINEAR_SYNC=DEFERRED，外部留言僅明示PR授權，因merge条件未成立尚未執行。
+- 下一步：專案管家處理候選-only KRM allocation fixture失敗，解除CI gate後依精確head必要驗證及共享MERGE START序列接續；本run保留checkpoint及完整證據，停止。這筆自身commit/push尚未執行。
+
 ## 2026-10-15T06:07:21.7270365+08:00 | G8L-90 desktop3x3 | g230-pr2-run START
 
 model=gpt-6.1-sol / effort=ultra；CLI launch参数已核對，服務端模型未另量測。
