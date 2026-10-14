@@ -1,3 +1,14 @@
+## 2026-10-15 07:16:26 UTC+8 | G8L-230 | g101-sync-run START 同步 Web PR #101
+
+model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 命令列核對；服務端實際模型未另量測。
+原始需求：核對 #101 head、普通 merge 最新 origin/main、正常 push，完整本機 CI 比較 main，只計新增失敗；全新獨立 codex exec 審查精確 pushed head，CLEAN 且零新增失敗時依使用者 08:49 授權合併。
+來源：Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/101；branch=fix/G8L-230-guarded-alter；已核對初始 head=c4666b2ea31b54ae392635baefe169f3cca6aaf9。最新 main 將於 merge 前 fetch 固定並保留收據。
+範圍卡：正確性；最小普通 merge 與必要衝突處理，預估手動修正0至6檔，另本機報告及治理紀錄；不擴修其他卡。驗收為零新增CI失敗、精確head獨立CLEAN、治理同步成功；特別記錄 merchantCatalogIdentity 是否消失。
+儲存：fresh canonical clone 已建立；repo/governance/ci-output/npm-cache/tmp 全部位於 E:/codex-task-data/g101-sync-run，C:僅小型文件。磁碟唯讀量測 C:118.91GiB、E:407.54GiB 可用，預估額外尖峰5GiB；npm_config_cache、TEMP/TMP指定E:。Native僅確有測試依賴時clone至本run/native。
+治理：本START僅在control-log置頂、單檔commit與普通push後立即同文留言Linear，兩者成功前不執行任何merge。產品分支不新增CONTROL_LOG。MERGE START/RESULT均即時雙同步；合併前核對無其他OPEN MERGE START、送指定PR授權句並match-head。
+目前產品merge/push、CI、獨立review與合併尚未執行；本筆自身commit/push與Linear留言尚未執行，最終收據寫RESULT.md。既有review CLEAN僅屬原head，不冒充同步後結論。
+邊界：不deploy、不接觸Production、不DB寫入、不改旗標、不讀server conf或印secret、不force/rebase/main直接push/改保護/繞過auto-review、不終止其他程序。CLI維持隱藏；不使用付費工具。不開新PR，cap gate不適用。遊戲內容待決策：無。
+下一步：完成本筆push與Linear讀回，再固定main、普通merge與push、完整CI與獨立審查，符合條件後完成授權合併與RESULT。
 ## 2026-10-15 07:14:47 UTC+8 | G8L-228 | g99-review-run MERGE RESULT Web PR #99 MERGED
 
 model=gpt-6.1-sol effort=ultra；依 launcher 與獨立 reviewer 實際命令核對。
