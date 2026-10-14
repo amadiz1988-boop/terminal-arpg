@@ -1,3 +1,11 @@
+## 2026-10-14T21:17:44+08:00 | G8L-222 | 補給負重百分比滑桿 UI START
+
+model=claude-opus-5-5（Opus 5.5）effort=medium；執行者 Claude Cli 管家（Claude Code 於 WIN-ROC1OKI84D9，隱藏 cmd /c）。使用者 21:00 核准，專案管家經 Codex 派工。
+範圍：玩家設定頁每種藥水改為滑桿（單位＝最大負重 %）；總和受 weightTriggerPercent（預設 80）限制，拉高一項時按原占比縮減其他項；設定持久化。API 層可抽換＋mock，契約依 Codex sol API_SPEC（87a557ec）。手機寬度鎖定、大觸控目標、不左右跑版。
+分支：feat/G8L-222-supply-weight-slider，基線 Web main 6678ce85；僅本機 commit，不 push 功能分支、不開 PR（Web PR 上限）。不改 server-ops.html/js（管理頁任務）、dashboard.mjs 與 app.js OPENKORE 區（Codex G8L-219）。排在管理頁任務之後，不搶同檔案。
+禁止：讀取 production 目錄、全檔案系統 find、force push／push main／merge、部署、正式環境呼叫、遊戲內容變更。
+
+Refs G8L-222
 ## 2026-10-14T21:15:04+08:00 | G8L-125 | KRM 兩項 FAIL 判定與本機最小修正 RESULT
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 及 Codex CLI 命令列。
