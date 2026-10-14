@@ -1,4 +1,13 @@
 ## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
+## 2026-10-14T23:05:05+08:00 | G8L-217 | MERGE START PR #77 head 73a479eb
+- model=grok-bot-executor effort=low
+- restart-fix-review-run CLEAN @73a479eb；專案管家 23:01 收斂；使用者 08:49 授權以本機 CI 代替
+- 本機 CI（試合併 main e8b86367，0 衝突）：STRUCTURE_BUDGET PASS、vitest 175/175
+- 已讀全部最新 DECISIONS；不部署
+
+Refs G8L-217
+## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
 
 model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1；START CONTROL_LOG 5ad02ed5e4b1779ee3c85f81c4e8afda80272b86 已由管家推送並同步 Linear。
 PR #80 分支 feat/G8L-103-login-self-register，已發布且本機 exact head 307543238a66fa389ad4c9aebe6debbe9b7416d7；本 run 未新增產品提交／推送。gh 在本 session 不可用，以核准 GitHub get_pr_info 連接器確認 head、open 狀態與 main base。使用者 08:49 授權以本機 CI 代替 GitHub CI；本次 CI 未全綠，admin merge 尚未執行。
