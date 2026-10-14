@@ -1,3 +1,53 @@
+## 2026-10-14T15:51:11+08:00 | G8L-184 | Web PR #70 sol 唯讀審查 RESULT
+
+Refs G8L-184
+
+VERDICT: NOT CLEAN；HIGH=0／MEDIUM=2／LOW=0。固定 head=906403e37b71c4f64d54499ce269987db95e67f1；model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。產品檔案／commit／push=0，tracked tree clean。[PR #70](https://github.com/amadiz1988-boop/terminal-arpg/pull/70) 保留未合併。
+
+1. MEDIUM：多重 Native 群組繼承遺失已授予權限。
+   - [native-reference.mjs:45-53](https://github.com/amadiz1988-boop/terminal-arpg/blob/906403e37b71c4f64d54499ce269987db95e67f1/ops/ro-stack/tests/player-tooling/lib/native-reference.mjs#L45-L53) 用 Object.assign 合併每個 parent。後一 parent 的 false 覆蓋前一 parent 的 true，commands、charCommands、permissions 均受影響。
+   - 隔離重現：Allow 群組 heal=true／can_trade=true；Deny 群組對應 false；Combined 繼承兩者。工具輸出 commands=[]、charCommands=[]、can_trade=false。Native [pc_groups.cpp:260-275](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/81f88be352bd47e46d55d5fc0ae27b89f9dff33a/src/map/pc_groups.cpp#L260-L275) 使用 command 聯集與 permission bitwise OR，應保留 heal／can_trade=true。
+   - 最小修法：parent 合併也依 Native 聯集／OR 規則；補兩個 parent 的正反序重播，避免權限表與實際 Native 不符。
+
+2. MEDIUM：獲得 EXP 後的角色無法還原 baseline。
+   - [sql-fixture.mjs:7-10](https://github.com/amadiz1988-boop/terminal-arpg/blob/906403e37b71c4f64d54499ce269987db95e67f1/ops/ro-stack/tests/player-tooling/lib/sql-fixture.mjs#L7-L10) 的 fields 不含 base_exp／job_exp；[restore:103-121](https://github.com/amadiz1988-boop/terminal-arpg/blob/906403e37b71c4f64d54499ce269987db95e67f1/ops/ro-stack/tests/player-tooling/lib/sql-fixture.mjs#L103-L121) 用同一 fields 篩選還原欄位，最後卻比較完整 SELECT * snapshot。
+   - 隔離 in-memory SQL adapter 重現：baseline EXP=0／0，測後 EXP=10／5，角色 offline、resident=0。restore 只 UPDATE hp，EXP 保持 10／5，拋 RESET_READBACK_MISMATCH。createAccountLeases.release 會保留 cleanupError，帳號無法乾淨歸還／重用。
+   - 最小修法：分開情境可寫欄位與可還原角色欄位，安全保留 identity 欄位並恢復真實玩法會改動的 baseline；補 EXP 前後還原讀回重播。
+
+| # | 證據 | 處置 | 理由 |
+| --- | --- | --- | --- |
+| 1 | web-review-reproductions.json：MULTIPLE_INHERITANCE_LOSES_NATIVE_UNION=true | RETURN_TO_USER | 本輪明文唯讀審查，修正交回 G8L-184 owner |
+| 2 | web-review-reproductions.json：RESET_CANNOT_RESTORE_EARNED_EXP=true | RETURN_TO_USER | 本輪明文不改碼／不推，需後續最小修正 |
+
+審查全部 23 個變更檔；核對 discovery／coverage、實際 client VM、HTTP 202 終態／receipt／readback、分段 latency／trend、priority gate、SQL 隔離、pool ownership／cleanup、Browser-last、手冊及 CI 接線。兩項重現只執行目前 source component、tmp YAML 與記憶體 SQL adapter，正式 DB／Production 寫入=0；沒有手改實際 lease。
+
+沿用已驗證 exact head 的 g189-184-tools-run/ci-comparison.json 及 ci-tooling/ 證據：LOCAL_CI_PASS、TOOLING_ONLY、工具 50/50、Vitest 133/133、KRM 555 PASS／0 FAIL／1 SKIP；lint 9、types 4、canonical offline 5 項為相同 main 基準欠債。本輪未重跑完整 Web CI。package.json 拆分屬 15:24 已核決策，未擴修；完整動作覆蓋、Native GM／郵件、正式 TEST_PLAYER／Browser、真實補給與部署 trend 缺口依原卡續追。
+
+START CONTROL_LOG=4ac364223970713f331941b03632bc671d7f4b78；Linear START=6982beb4-ae61-4236-b2e8-0de01a253bb4，同文核讀 PASS。Production、DB 寫入、deployment、restart、Browser/live acceptance 均 NOT_RUN。下一步：G8L-184 owner 修正兩項 MEDIUM 並重播；本次唯讀審查交付完成。本筆 RESULT 日誌 push 與同文 Linear 待執行，最終收據另存 RESULT.md。
+
+## 2026-10-14T15:51:11+08:00 | G8L-205 | Native #11 取代 #10、CI 與 sol 唯讀審查 RESULT
+
+Refs G8L-205
+
+VERDICT: CLEAN；HIGH=0／MEDIUM=0／LOW=0。審查模型依本 run launch.ps1：model=gpt-6.1-sol effort=ultra service_tier=default。
+
+新 head=7bd5cab90f70d30176278398c5a4f39a47893422，指定 main=81f88be352bd47e46d55d5fc0ae27b89f9dff33a；推送後本機及遠端 SHA 相符。原 patch 的 git range-diff 顯示完全相同，無 rebase 衝突、無產品內容修改。feat/no-identification-r2 已普通推送，替代 PR [#11](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/11) 已開立，原 [#10](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/10) 已註明替代並關閉、merged=false。force push=0。
+
+LOCAL_CI_PASS：head 20 programs 15 PASS／5 FAIL，main 17 programs 12 PASS／5 FAIL。quarantine build-and-test、PaRestartRestore、auto-farm-target-acquisition、supply-recovery、M1 policy 五項的 exit code 與正規化輸出逐項相同。正規化僅移除本機 checkout 絕對路徑、PowerShell 路徑折行、換行／行尾空白及 toolchain banner；完整原始 log 與 SHA256 保留。
+
+head／main Release x64 完整 Rebuild 均 exit 0、receipt PASS、sourceUnchanged=true；各保存 login／char／map EXE 與 PDB、來源 SHA、command 及 build log hash。鑑定 C++ 57/57、conversion 8/8、card economy 26 checks、掉落接線均 PASS；DRY RUN planned_updates=6、updated_rows=0，fixture bytes 保持原樣。本機離線與 Windows 編譯結果不涵蓋跨平台 GitHub Actions。
+
+唯讀審查涵蓋全部 13 個 PR 變更檔，核對 identified_copy／normalize、pc_additem GUID 與 validate-only、cart／storage／guild capacity 與 identity、floor drop、inventory／cart／storage／premium／guild／mail 載入及 dirty/save 接線、轉換 SQL 計畫及其前置條件。未發現此 diff 引入且可重現的功能缺陷。推送後 head 再次核對，審查與 CI 都綁定同一 SHA。
+
+| 項目 | 證據 | 處置 | 理由 |
+| --- | --- | --- | --- |
+| main 五項既有 CI 失敗 | ci-comparison.json 的五項 log 比對一致 | NO_FIX | 既有跨模組欠債，超出鑑定 rebase／唯讀審查範圍 |
+| 正式資料遷移與玩家驗收 | 本輪未執行 | NO_FIX | 依原指派保留正式維護／部署邊界 |
+
+證據：本 run ci-comparison.json、ci-native-full/、ci-native-base-full/、ci-native-build/receipt.json、ci-native-base-build/receipt.json。START CONTROL_LOG=4ac364223970713f331941b03632bc671d7f4b78；Linear START=20c760a6-fd35-4a62-9de6-f8e74ac03081，同文核讀 PASS。開替代前 11 個 open PR／10 卡組；替代沿用 G8L-205 組，原 PR 已關閉。
+
+Production、DB 寫入、migration、restart、deployment、Browser/live acceptance 均 NOT_RUN。沒有 merge、推 main、修改保護設定、手改 lease、動其他 run 程序或 pycache。待中控安排 #11 合併及正式遷移；本卡完整玩家功能尚未宣告 DONE。本筆 RESULT 日誌 push 與同文 Linear 待執行，最終收據另存 RESULT.md。
+
 ## 2026-10-14T15:41:51+08:00 | G8L-210 | 紅媽媽卡片立繪定稿（使用者核准）
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium）。專案管家預先核准本條記錄。
