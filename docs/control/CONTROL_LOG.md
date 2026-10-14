@@ -1,3 +1,17 @@
+## 2026-10-14T11:20:47.664+08:00 | G8L-169 | PR_A READY / LOCAL_CI_PASS
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，branch fix/G8L-169-gacha-predispatch-close；head 5e2af3a983a9a24fbbe9a99ba89ecb893ca35bfe，普通push及遠端核讀PASS。共7檔321增16減，固定PC10_G8L169_WEBCD9E_FORWARD_20261014、owner／lease4ae56880-ce65-4d9e-acc9-e787bc0eec66／fence42及九份原文件hash。
+
+LAST_GOOD：Production Web74290a56、HP60 FINALIZED/fence41；原失敗交易未派送。FIRST_BROKEN_TRANSITION：PowerShell入口NamedParameterNotFound，原Web apply body未進入，seal/intent/attempt保留。MINIMAL_FIX：PR-A只新增單交易predispatch precheck／close，重用九步CAS；terminal/packet驗證消耗一個fence。canonical recovery admission只接受兩個close action，禁止原交易apply/resume/rollback/finalize。參數owned gate／receipt／Dashboard lifecycle歸PR-B。
+
+測試：直接關閉／入口31/31 PASS。首輪48228243完整CI因新增模組初始化順序失敗16項；FIX_MINIMAL改為lazy getter並加入真實fresh-process入口測試。原失敗summary及logs保留於evidence/web-pr-a。
+
+同head完整本機CI於2026-10-14T11:17:56+08:00至11:19:10+08:00，Node22.23.3；依ci.yml執行npm ci、全部KRM tests、structure budget及離線player scenario matrix，4commands／1job全PASS。531tests，530pass／0fail／1skip，KRM duration57.209秒；tracked source clean、HEAD相同；測試產生scripts/__pycache__，本次移至run目錄保留後重新確認全tree clean。evidence/web-pr-a-fix1/summary.json及各log保留，GitHub Ubuntu runner尚未執行，不宣稱host等價。
+
+DEPLOYMENT／CLOSE=NOT_RUN；PRODUCTION_TOUCHED=NO；原ACTIVE lease fence42及drift OPEN維持。PR_A_READY.txt將寫入PR65及此head，等待管家Opus同head CLEAN，每兩分鐘核對PR review/comment與CONTROL_LOG。現行远端G8L任務分支4條，未推送產品項目無。READY=SOURCE_AND_FIXTURE；DONE=NO。
+
+NEXT：Opus CLEAN → MERGE START同文push／Linear → 使用者08:49授權本機CI替代的PR留言及admin merge → 單交易canonical recovery authorization → 再次唯讀／preclose → CONTROL_LOG／Linear CLOSE START → close → 唯讀核對。Refs G8L-169。
+
 ## 2026-10-14 11:19 (Asia/Taipei) — G8L-196 功能 1 READY（claude-opus-5-5 medium，隱藏視窗）
 
 - PR：ghost-island-rathena #6 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/6，head a91b917f，base main efd82db，PR body 寫 Refs G8L-196。等 sol review，不 merge。
