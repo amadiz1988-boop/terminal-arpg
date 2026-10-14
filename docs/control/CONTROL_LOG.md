@@ -1,3 +1,13 @@
+## 2026-10-15T06:26:41.0885463+08:00 | G8L-90 desktop3x3 | g230-pr2-run START 相容現行fixture
+
+model=gpt-6.1-sol / effort=ultra。
+- 已推head fe561161的產品碼與main1318242c相同，僅含指定365中Browser回歸腳本；core7項GREEN。完整ci.yml預檢仍Player62PASS/1FAIL，其餘workflow PASS；不將core GREEN當full GREEN。
+- Browser首先因main舊merchant-browser-fixture無createMerchantFixture而SyntaxError；修正限測試：從指定365重用factory至新merchant-category-browser-fixture.mjs，原main fixture保持原樣，調整test import。
+- 新main service-audio依賴world-tree/registry.generated.mjs；原factory僅容許平面檔名，啟動逾時。已保留來源root邊界而支援巢狀模組／generated檔名，report補pageErrors/failedRequests以留首個失敗訊號。工作樹實測desktop＋mobile PASS，截图及report位於desktop-browser-path-fixed；只證明ISOLATED_BROWSER_FIXTURE，不是Native／Production。
+- 將僅提交2個測試檔後正常push，再在新head完整CI及fresh review；保留所有失敗log，不放寬timeout／layout assertions，不變更產品。
+- 配額仍10，第二輪每3分鐘重查至07:33:57台灣時間；CI與review改在等待期間預檢，發布PR gate完全維持<10。
+- G230既存CI工具的一行候選只在記憶體試驗，102cases仍18fail，證明不足；原產品未改，檔案標為PLAYER-CI-INSUFFICIENT.patch，不自擴G8L-184工具修復。
+
 ## 2026-10-15T06:26:04.9048022+08:00 | G8L-222 | g222-ci-fix-run MERGE START Web PR #103
 
 - model=gpt-6.1-sol effort=ultra，依本run launcher及獨立codex exec命令列核對。
