@@ -1,3 +1,9 @@
+## 2026-10-15T07:04:10+08:00 | G8L-232 | map-server.exe 單項部署 START
+
+- 部署 id：G8L-232-map-20261015T070359。使用者 07:02 核准（經專案管家轉達）。
+- 清單：只換 rathena\map-server.exe（修改）。舊 SHA256 39e33214…（已核對），新 SHA256 fe96c072…（deploy/G8L-232-map-on-58350bc @7fa090c9）。
+- 備份：E:\codex-archive-0618\g232-cherry-run\backups\G8L-232-map-20261015T070359\prev\map-server.exe，SHA256 已核對等於舊檔（run 資料夾已封存到 E:）。
+- 方式：停 GhostIslandRO-CanonicalMap、確認 PID 退出與 5122 釋放後換檔，再用 Start-ScheduledTask 啟動。服務起不來才換回；smoke 不換回。
 ## 2026-10-15 07:04:00 UTC+8 | G8L-90 | g104-review-run START 獨立審查 Web PR #104
 
 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 第 9 行核對；服務端模型未另量測。獨立 review 將使用全新 codex exec，明確指定相同 model/effort。
