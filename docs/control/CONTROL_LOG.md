@@ -1,3 +1,18 @@
+## 2026-10-15 07:56:23 +08:00 | G8L-105 | g62-zeny-run RESULT READY_FOR_MERGE_DECISION，兩個 PR 保持 OPEN
+
+model=gpt-6.1-sol effort=ultra，依launcher核對；兩個全新獨立Codex reviewer effort=high，bounded delta reviewer effort=medium，皆read-only/ephemeral、exit0。服務端實際模型未另量測。
+初始head核對成功：Web #62 b18bc6581ac4c61fed6b33f414ea9aa929de0f93；Native #5 263b46c046eaf7bad58d87866aeec26f26691946。兩倉庫原分支fix/G8L-105-zeny-battle-log沿用，沒有新PR或分支。
+最終普通push及API讀回：Web #62 head=a75ea4b96fc12a04c14d2a7fff2a628820b0aa31，main=4455462fa4e7a232e4cf75d911a9d819adaad382；Native #5 head=9af094c06a2880e64b7b8f276602727ec9907d2c，main=9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a。兩PR OPEN/mergeable=true，mergeable_state=unstable；未合併。原head及main均為最終head祖先。
+同步：Web先普通merge6726f3f8並保留四個預期衝突兩方內容，再普通merge新main4455462f並保留CURRENT_STATUS/registry兩方條目；Native普通merge9037fbd無衝突。產品PR相對main CONTROL_LOG差異空。
+獨立review確認三項確證缺陷並FIX_MINIMAL：Web enum追加後舊auction AFTER判斷、未採用enum AFTER與adapter/receipt矛盾；Native LIKE底線誤認enum成員。Web沿既有契約/receipt failclosed，Native精確enum等號驗證；正負回放Web19 PASS、SQL68 PASS。兩PR最終bounded delta均CLEAN，未重開完整review。
+完整本機CI比較main：新增未解失敗0。Web兩端Player63/63；head KRM655項653PASS/1FAIL/1SKIP，main635項622PASS/12FAIL/1SKIP；head唯一token hash失敗main同樣重現。head Vitest225項224PASS/1素材timeout，編譯結束後原斷言精確單案回放1/1 PASS；main Vitest225/225。lint/types/structure/入口/scenario/combat PASS。canonical-offline两端同四個program失敗，均pre-existing。沒有宣稱全部測試綠。
+Native本機Windows Debug Win32 PRE/RE、/warnaserror，head及main四項build全PASS；head C++擷取103、SQL doubles68、掉落來源37 PASS。首輪936字碼頁C4819與C/E junction CLI失敗原始log保留；最終CI用E實體路徑，Native取得全機鎖後/m:2 /p:CL_MPCount=2 /MP2 /utf-8串行，鎖已由本run釋放。其他OS/compiler/matrix及GitHub hosted重跑未執行。
+遊戲數值：相對main Zeny金額、掉落率、怪物資料及db/conf/npc內容變動0；需使用者核准的數值項目0。各檔行清單GAME_VALUES.md，完整hunks/source hash見source-audit-final.json。沒有DDL、DB、Production或部署操作，Live/Browser/玩家體驗量測未執行。
+治理START=3a5d341ec7077bd611cd3f947ed6e3ca7434a47f；Linear同文8d7017ef-6c64-47f5-bc46-9883d9401ece成功讀回，所有產品push均在其後。debug checker及--final均PASS sha256:c271d0972ac6552a。所有產物/cache/TEMP/TMP在本run E盤連結目錄；全專案活動分支數未盤點。
+未推送項目：測試產生的scripts/__pycache__保留且不納入產品提交；自動核准審查以blocked by policy拒絕其刪除，未改用其他方式刪除。兩產品tracked tree乾淨，所有本輪產品提交已正常push。
+證據：C:/Users/Administrator/.codex/worktrees/g62-zeny-run/RESULT.md；E:/codex-task-data/g62-zeny-run/ci-output/ci-comparison-final.json、REVIEW-WEB.md、REVIEW-NATIVE.md、REVIEW-DELTA.md、GAME_VALUES.md及原始log。本筆日誌自身commit/push與Linear同步尚未執行，完成後收據填入RESULT.md，不補造成功。
+下一步：立即完成本筆control-log單檔普通push及同文Linear讀回，寫RESULT.md後停止READY_FOR_MERGE_DECISION；不執行合併或部署。
+
 ## 2026-10-15 07:55 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 RESULT
 
 - 結果：成功。新增 `ro_backup`@`localhost` 與 `ro_backup`@`127.0.0.1`，僅 `ragnarok`.* 的 SELECT、LOCK TABLES、SHOW VIEW；未改任何既有帳號或資料，未重啟服務。
