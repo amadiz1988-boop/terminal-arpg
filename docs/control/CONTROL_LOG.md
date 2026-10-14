@@ -1,3 +1,14 @@
+## 2026-10-14T21:02:24+08:00 | G8L-216 | RESULT BLOCKED 150111 smoke：資料夾已建、ENOENT 已解，卡在 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED
+
+model=gpt-6.1-sol effort=ultra service_tier=default（executor 直接操作）。授權：專案管家 20:52。
+1. 建立空資料夾 instances/player_2000170（只此一個，測試帳號）。之後由系統寫入 relocation-pending.json，ENOENT 不再發生。
+2. 以測試帳號登入（cookie jar 暫存檔，已刪除）。POST /api/grind-target {"mapId":"prt_fild08"}：第一次 503 SUPPLY_PREFLIGHT_UNAVAILABLE（live status 尚未跟上 revision），約 5 秒後重試 202 WORLD_MAP_SUPPLY_QUEUED（prepare_farm_switch，supplyReason=SUPPLY_ITEM_LOW）。
+3. map-server：GOAL_BLOCKED / M1_FARM_SWITCH_BLOCKED reason=HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED（revision 10）。角色 zeny=0、Lv1，補給階段失敗，未離開 g8l_hub。
+4. POST /api/automation start：202，同樣排入補給、同樣 BLOCKED（revision 14），未進入 AUTO_FARM。
+5. POST /api/automation stop：202 PENDING_FARM_CANCELLED；確認 PERSISTENT_IDLE @ g8l_hub。
+結論：start→farming 未通過（補給路線失敗，疑似 0 zeny 買不了藥），stop→idle 通過。未改 DB、未重啟、未碰真實玩家。今日 150100（test03）也出現同一 BLOCKED 3 次。
+
+Refs G8L-216
 ## 2026-10-14T20:56:58.661+08:00 | G8L-106 | PR #12 exact-head admin merge DONE
 
 狀態：MERGE DONE。model=gpt-6.1-sol effort=ultra service_tier=default；owner=n12-review-run。
