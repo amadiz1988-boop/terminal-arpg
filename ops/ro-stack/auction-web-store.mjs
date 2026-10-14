@@ -15,7 +15,7 @@ export function validateTextMail(body) {
 
 // Only Web-owned bookkeeping plus player plain-text mail/meta. Never accesses
 // inventory, char Zeny, attachments, escrow or Native ledger for writes.
-export function createAuctionWebStore(pool, { textCleanupQueue = false, newId = randomUUID } = {}) {
+export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTextMail = true, newId = randomUUID } = {}) {
   async function transaction(account, work) {
     if (!int(account?.accountId) || !int(account?.characterId)) fail('login_required', 401);
     const db = await pool.getConnection();
@@ -68,6 +68,7 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, newId = 
       });
     },
     async sendText(account, input) {
+      if (!playerTextMail) fail('MAIL_TEXT_DISABLED', 403); // DECISIONS_2239 #16: V1 system mail only
       const body = validateTextMail(input);
       if (!textCleanupQueue) fail('MAIL_NATIVE_PRUNE_TRANSPORT_MISSING', 503);
       const fingerprint = createHash('sha256').update(JSON.stringify([body.to ?? null, body.guild === true, body.title, body.body])).digest('hex');

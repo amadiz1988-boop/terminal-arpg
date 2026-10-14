@@ -19,7 +19,7 @@ export function auctionCatalog(entries) {
 export function createAuctionService({ sql, pool, character, catalog = () => {
   const { indexes } = getRoAssetPublicSnapshot(); return auctionCatalog([...indexes.equipment, ...indexes.items]);
 } }) {
-  const store = createAuctionWebStore(pool, { textCleanupQueue: true });
+  const store = createAuctionWebStore(pool, { textCleanupQueue: true, playerTextMail: false });
   const rows = async (query) => decodeAuctionRows(await sql(query));
   const validate = (account) => {
     if (!Number.isSafeInteger(account?.accountId) || !Number.isSafeInteger(account?.characterId) || account.accountId < 1 || account.characterId < 1) error('login_required', 401);
@@ -75,7 +75,7 @@ export function createAuctionService({ sql, pool, character, catalog = () => {
         (kind === 'market' ? watchListings : watchOrders).push(...watched);
       }
       return { ...snapshot, ...data, items, watches, watchListings, watchOrders, offset, fetchedAt: Date.now(),
-        capabilities: { textMail: true, hubEntry: true } };
+        capabilities: { textMail: false, hubEntry: true } };
     },
     async closeReadback(account, receipt) {
       validate(account);

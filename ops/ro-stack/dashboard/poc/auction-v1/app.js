@@ -627,7 +627,7 @@ function readMail(m) {
   render();
 }
 function composeSheet(guild) {
-  if (LIVE && !LIVE.client.raw.capabilities.textMail) return toast('文字信待 Native 信箱清理傳輸接妥後開放');
+  if (LIVE && !LIVE.client.raw.capabilities.textMail) return toast('V1 僅開放系統信，玩家文字信暫不開放');
   const pending = LIVE?.client.pendingText;
   if (pending) guild = pending.guild;
   openSheet(guild ? '公會群發' : '寫信', (guild ? '<p class="hint">寄給全體公會成員，每天 3 次。</p>' : '<label class="field"><span>收件角色</span><input id="to" placeholder="角色名稱"></label>') +
