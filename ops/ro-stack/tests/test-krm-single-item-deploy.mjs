@@ -1,30 +1,43 @@
-// G8L-216 single-item tiered deploy. Named test-krm-* so the CI KRM glob runs it.
+// G8L-216 generic single-item deploy. Named test-krm-* so the CI KRM glob runs it.
+// Fixtures only: temp git repos, temp targets and fake hooks. No real service, DB or production path.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import http from 'node:http';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planDeploy, deploy, rollback, classify, commandHooks, smokeLoginAfk, redact, readTestPlayer, mapRestartHook, mariadbBackupHooks,
-  SMOKE_BLOCKED_CAUSE, STATE_DIR, BACKUP_DIR } from '../single-item-deploy.mjs';
+import { plan, deploy, rollback, list, status, parseSql, editFlag, smoke, STATE_DIR } from '../single-item-deploy.mjs';
+import { mariadbHooks, serviceHooks, settings, DEFAULTS } from '../deploy/hooks.mjs';
 
 const TOOL = fileURLToPath(new URL('../single-item-deploy.mjs', import.meta.url));
+const DEPLOY_DIR = fileURLToPath(new URL('../deploy/', import.meta.url));
 
-const BASE = {
-  'ops/ro-stack/dashboard.mjs': "import {a} from './lib.mjs';\nconst r = ['/api/shop', '/api/old'];\nconst e = {event: 'tick'};\nsql('CREATE TABLE IF NOT EXISTS shop_log (id INT)');\nsql('SELECT * FROM shop_log');\n",
-  'ops/ro-stack/lib.mjs': 'export const a = 1;\n',
-  'ops/ro-stack/dashboard/shared.mjs': 'export const s = 1;\n',
-  'ops/ro-stack/dashboard/shop-ui.mjs': "import {s} from './shared.mjs';\nfetch('/api/shop');\nsource.addEventListener('tick', () => {});\n",
-  'ops/ro-stack/dashboard/shop.css': '.shop{color:red}\n',
-  'ops/ro-stack/dashboard/old-ui.mjs': "fetch('/api/old');\n",
-  'ops/ro-stack/dashboard/index.html': '<script type="module" src="/shop-ui.mjs"></script><link href="/shop.css">\n',
-  'conf/battle/exp.conf': 'base_exp_rate: 100\n',
-  'sql-files/upgrades/a.sql': 'CREATE TABLE IF NOT EXISTS base_table (id INT);\n',
-  'docs/note.md': 'base\n',
-  'src/map.cpp': 'int main(){}\n',
+const SRC = {
+  'ops/ro-stack/dashboard.mjs': "import { media } from './gacha-media.mjs';\nexport const x = media;\n",
+  'ops/ro-stack/gacha-media.mjs': 'export const media = 2;\n',
+  'ops/ro-stack/dashboard/app.js': "fetch('/api/not-yet-on-backend');\n",
+  'ops/ro-stack/dashboard/gacha/new-panel.mjs': "import { s } from '../shared.mjs';\nexport const p = s;\n",
+  'ops/ro-stack/dashboard/shared.mjs': 'export const s = 2;\n',
+  'ops/ro-stack/dashboard/app-icon/icon-192.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 2]),
+  'ops/ro-stack/stack.config.psd1': '@{\n  WebNativeSupplyPolicyEnabled = $false\n}\n',
+  'ops/ro-stack/sql/015-test.sql': '-- created_at in a comment\nCREATE TABLE IF NOT EXISTS `g8l_new` (\n  `created_at` BIGINT\n);\nALTER TABLE `char` ADD COLUMN x INT;\nINSERT INTO inventory (id) VALUES (1);\n',
+  'ops/ro-stack/sql/016-bad.sql': 'ALTER TABLE ghost_table ADD COLUMN y INT;\n',
+  'conf/battle/exp.conf': 'base_exp_rate: 200\n',
+  'npc/custom/g8l.txt': 'prontera,150,150,4\tscript\tX\t1,{ end; }\n',
+  'docs/project-control/world-tree-gacha-v1-private-assets.json': '{}\n',
 };
+const TARGET = {
+  'ops/ro-stack/dashboard.mjs': "import { media } from './gacha-media.mjs';\nexport const x = 0;\n",
+  'ops/ro-stack/gacha-media.mjs': 'export const media = 1;\n',
+  'ops/ro-stack/dashboard/app.js': 'old app\n',
+  'ops/ro-stack/dashboard/shared.mjs': 'export const s = 1;\n',
+  'ops/ro-stack/stack.config.psd1': '@{\n  WebNativeSupplyPolicyEnabled = $false\n}\n',
+  'ops/ro-stack/.env': 'A=1\nRO_PASSWORD_LOGIN_ENABLED=0\nB=2\n',
+  'conf/battle/exp.conf': 'base_exp_rate: 100\n',
+  '.local/ro-stack/rathena/map-server.exe': 'OLD-BINARY',
+};
+
 function sh(cwd, ...args) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
@@ -33,645 +46,410 @@ function sh(cwd, ...args) {
 function writeTree(root, files) {
   for (const [p, c] of Object.entries(files)) {
     const f = path.join(root, ...p.split('/'));
-    if (c === null) { fs.rmSync(f, { force: true }); continue; }
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, c);
   }
 }
-// Fresh source repo (base commit + one change commit) and a target holding the base files.
-function fixture(t, change = {}) {
+function fixture(t, src = SRC, tgt = TARGET) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-deploy-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'src'), target = path.join(dir, 'target');
   fs.mkdirSync(repo);
-  sh(repo, 'init', '-q');
-  sh(repo, 'config', 'user.email', 'fixture@example.invalid');
-  sh(repo, 'config', 'user.name', 'fixture');
-  sh(repo, 'config', 'core.autocrlf', 'false');
-  writeTree(repo, BASE);
-  sh(repo, 'add', '-A'); sh(repo, 'commit', '-q', '-m', 'base');
-  const base = sh(repo, 'rev-parse', 'HEAD');
-  writeTree(repo, change);
-  sh(repo, 'add', '-A'); sh(repo, 'commit', '-q', '--allow-empty', '-m', 'change');
-  writeTree(target, BASE);
-  return { repo, target, base, head: sh(repo, 'rev-parse', 'HEAD') };
+  sh(repo, 'init', '-q'); sh(repo, 'config', 'user.email', 'fixture@example.invalid'); sh(repo, 'config', 'user.name', 'fixture'); sh(repo, 'config', 'core.autocrlf', 'false');
+  writeTree(repo, src);
+  sh(repo, 'add', '-A'); sh(repo, 'commit', '-q', '-m', 'src');
+  writeTree(target, tgt);
+  const binary = path.join(dir, 'map-server-new.exe');
+  fs.writeFileSync(binary, 'NEW-BINARY');
+  return { dir, repo, target, binary };
 }
-function recorder(over = {}) {
-  const calls = [];
-  const rec = (name, ret) => async (arg) => { calls.push([name, arg]); return typeof ret === 'function' ? ret(arg) : ret; };
-  return {
-    calls,
-    names: () => calls.map((c) => c[0]),
-    hooks: { restart: rec('restart'), reload: rec('reload'), applyData: rec('applyData'), dataCheck: rec('dataCheck', { ok: true }),
-      restoreData: rec('restoreData'), verify: rec('verify', { ok: true }), backup: rec('backup', ({ dir }) => {
-        const f = path.join(dir, 'db.sql'); fs.writeFileSync(f, 'dump'); return { path: f };
-      }), ...over },
+// Fake live target: services, tables and every hook call recorded.
+function fake(over = {}) {
+  const calls = [], live = { services: { login: true, char: true, map: true, char_connected: true, dashboard: true }, tables: new Set(['char', 'inventory']), afterRestart: null };
+  const hooks = {
+    async services() { calls.push(['services']); return { ...live.services }; },
+    async restart({ service }) { calls.push(['restart', service]); if (live.afterRestart) Object.assign(live.services, live.afterRestart); },
+    async showTables() { calls.push(['showTables']); return [...live.tables]; },
+    async dumpTables({ tables, out }) { calls.push(['dumpTables', tables]); fs.writeFileSync(out, `-- dump ${tables.join(',')}\n`); },
+    async applySql({ file }) { calls.push(['applySql']); for (const t of parseSql(fs.readFileSync(file, 'utf8')).tables) if (t.action.startsWith('create')) live.tables.add(t.name); },
+    async restoreDump({ file }) { calls.push(['restoreDump', path.basename(file)]); },
+    async smoke() { calls.push(['smoke']); throw new Error('smoke must never run inside deploy'); },
+    ...over,
   };
+  return { calls, live, hooks, names: () => calls.map((c) => c[0]) };
+}
+function snapshot(root) {
+  const out = {};
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out[path.relative(root, f)] = fs.readFileSync(f, 'utf8'); } };
+  walk(root);
+  return out;
 }
 const read = (root, p) => fs.readFileSync(path.join(root, ...p.split('/')), 'utf8');
-const codes = (plan) => plan.blocks.map((b) => b.code);
+const codes = (p) => p.missing.map((m) => m.code);
+const kinds = (p, k) => p.scope.filter((s) => s.kind === k);
 
-test('tier detection picks the smallest action per changed file', (t) => {
-  const backend = new Set(['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/lib.mjs', 'ops/ro-stack/dashboard/shared.mjs']);
-  assert.equal(classify('ops/ro-stack/dashboard/shop.css', backend).tier, 'web');
-  assert.deepEqual(classify('ops/ro-stack/dashboard/shared.mjs', backend), { tier: 'backend', service: 'dashboard', shared: true });
-  assert.deepEqual(classify('conf/battle/exp.conf', backend), { tier: 'config', scope: 'battle_conf' });
-  assert.equal(classify('sql-files/upgrades/b.sql', backend).tier, 'data');
-  assert.equal(classify('docs/note.md', backend).tier, 'skip');
-  assert.equal(classify('src/map.cpp', backend).reason, 'NATIVE_BUILD');
-  assert.equal(classify('ops/ro-stack/some-tool.mjs', backend).tier, 'tooling');
-  assert.equal(classify('random.bin', backend).reason, 'UNCLASSIFIED_PATH');
-  assert.equal(classify('../escape.js', backend).reason, 'PATH_OUTSIDE_ROOT');
-
-  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n', 'conf/battle/exp.conf': 'base_exp_rate: 100\n#\n',
-    'ops/ro-stack/lib.mjs': 'export const a = 2;\n', 'src/map.cpp': 'int main(){return 0;}\n' });
-  const hooks = recorder().hooks;
-  const web = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks });
-  assert.equal(web.status, 'PASS');
-  assert.deepEqual(web.tiers, ['web']);
-  assert.deepEqual(web.actions, [], 'frontend only: static files, no backend restart');
-  assert.equal(web.backup_required, false);
-  const conf = planDeploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks });
-  assert.deepEqual(conf.actions, [{ kind: 'reload', scope: 'battle_conf', files: ['conf/battle/exp.conf'] }]);
-  const be = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks });
-  assert.deepEqual(be.actions, [{ kind: 'restart', service: 'dashboard' }]);
-  const range = planDeploy({ repo: f.repo, target: f.target, range: `${f.base}..${f.head}`, hooks });
-  assert.ok(codes(range).includes('USE_FULL_FLOW'), 'native source routes to the full flow');
-  const noHook = planDeploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: {} });
-  assert.deepEqual(noHook.blocks, [{ code: 'HOOK_REQUIRED', file: null, hook: 'reload', tier: 'config' }]);
-  const prod = planDeploy({ repo: f.repo, target: path.join(f.target, 'production-x'), files: ['ops/ro-stack/dashboard/shop.css'], hooks });
-  assert.ok(codes(prod).includes('PRODUCTION_FLAG_REQUIRED'));
+test('plan is a dry run: scope with reasons, live state, backups, and nothing written', async (t) => {
+  const f = fixture(t), h = fake(), before = snapshot(f.target);
+  const p = await plan({ repo: f.repo, target: f.target, item: { id: 'web', category: 'web', files: ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard/gacha/new-panel.mjs', 'docs/project-control/world-tree-gacha-v1-private-assets.json'] }, hooks: h.hooks });
+  assert.equal(p.status, 'READY', JSON.stringify(p.missing));
+  assert.deepEqual(snapshot(f.target), before);
+  assert.equal(fs.existsSync(path.join(f.target, ...STATE_DIR.split('/'))), false);
+  for (const s of p.scope) assert.ok(s.reason, `reason for ${s.kind}`);
+  assert.deepEqual(kinds(p, 'service'), [], 'browser files need no restart');
+  assert.deepEqual(p.needs.map((n) => n.service), ['dashboard']);
+  assert.deepEqual(p.backups.map((b) => b.path), ['ops/ro-stack/dashboard/app.js'], 'only the overwritten file');
+  assert.deepEqual(p.auto_fill.map((a) => a.path), ['ops/ro-stack/dashboard/gacha']);
+  assert.deepEqual(p.skipped.map((s) => s.path), ['docs/project-control/world-tree-gacha-v1-private-assets.json']);
+  assert.deepEqual(h.names(), ['services'], 'state checked through the hook, nothing else called');
+  // An API route the backend does not serve yet is not a blocker any more.
+  assert.equal(p.warnings.length, 0);
 });
 
-test('G8L-216: dependency check only warns; removed false positives never block', (t) => {
-  const f = fixture(t, {
-    'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("'/api/old'", "'/api/new'") + "sql('SELECT * FROM fresh_table');\n",
-    'ops/ro-stack/dashboard/shop-ui.mjs': "import {s, extra} from './shared.mjs';\nfetch('/api/new');\n",
-    'ops/ro-stack/dashboard/shared.mjs': 'export const s = 1;\nexport const extra = 2;\n',
-    'ops/ro-stack/lib.mjs': 'export const renamed = 1;\n',
-    'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS fresh_table (id INT);\n',
-  });
-  const hooks = recorder().hooks, plan = (files) => planDeploy({ repo: f.repo, target: f.target, files, hooks });
-  const REMOVED = ['API_BACKEND_NOT_DEPLOYED', 'EVENT_BACKEND_NOT_DEPLOYED', 'TABLE_MIGRATION_NOT_DEPLOYED', 'IMPORTER_BREAKS', 'API_ROUTE_REMOVED_STILL_USED', 'EVENT_REMOVED_STILL_USED'];
-  const ui = plan(['ops/ro-stack/dashboard/shop-ui.mjs']);
-  assert.equal(ui.status, 'PASS', JSON.stringify(ui.blocks));
-  assert.deepEqual(ui.warnings.find((b) => b.code === 'CO_DEPLOY_REQUIRED'), { code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/shop-ui.mjs', needs: 'ops/ro-stack/dashboard/shared.mjs', names: ['extra'] });
-  for (const files of [['ops/ro-stack/lib.mjs'], ['ops/ro-stack/dashboard.mjs'], ['ops/ro-stack/dashboard/shop-ui.mjs']]) {
-    const p = plan(files);
-    for (const x of [...p.blocks, ...p.warnings]) assert.ok(!REMOVED.includes(x.code), x.code);
-    assert.equal(p.impact.wide, false, 'no reference-count scope expansion');
-    assert.deepEqual(p.verify.blocks, p.shipped, 'verify scope is exactly the shipped files');
-  }
+test('backend: a file in the Dashboard import chain restarts the Dashboard with the chain as reason', async (t) => {
+  const f = fixture(t), h = fake();
+  const p = await plan({ repo: f.repo, target: f.target, item: { category: 'backend', files: ['ops/ro-stack/gacha-media.mjs'] }, hooks: h.hooks });
+  assert.equal(p.status, 'READY');
+  const [svc] = kinds(p, 'service');
+  assert.equal(svc.service, 'dashboard');
+  assert.match(svc.reason, /dashboard\.mjs -> gacha-media\.mjs/);
 });
 
-test('frontend-only deploy ships only its files, no backup or restart, and rolls back in one call', async (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n', 'ops/ro-stack/dashboard/new.css': '.n{}\n', 'docs/note.md': 'changed\n', 'ops/ro-stack/lib.mjs': 'export const a = 9;\n' });
-  const r = recorder();
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css', 'ops/ro-stack/dashboard/new.css'], hooks: r.hooks });
-  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
-  assert.deepEqual(r.names(), ['verify'], 'no backup, no restart for a frontend-only item');
-  assert.equal(r.calls[0][1].smoke, undefined, 'smoke is not part of deploy verification');
-  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
-  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs'], 'other changes on the branch are not bundled');
-  assert.equal(read(f.target, 'docs/note.md'), 'base\n');
-  const rb = await rollback({ target: f.target, hooks: r.hooks });
-  assert.equal(rb.status, 'ROLLED_BACK');
-  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), BASE['ops/ro-stack/dashboard/shop.css']);
-  assert.equal(fs.existsSync(path.join(f.target, 'ops/ro-stack/dashboard/new.css')), false, 'added file is removed on rollback');
-  assert.equal((await rollback({ target: f.target, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
-  const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
-  assert.equal(receipt.status, 'ROLLED_BACK');
-  assert.equal(receipt.backup, null);
+test('web deploy backs up only overwritten files, writes atomically, and is done when the Dashboard is online', async (t) => {
+  const f = fixture(t), h = fake();
+  const r = await deploy({ repo: f.repo, target: f.target, item: { id: 'G8L-125', category: 'web', files: ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard/gacha/new-panel.mjs', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/gacha-media.mjs'] }, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED', JSON.stringify(r));
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard/app.js'), SRC['ops/ro-stack/dashboard/app.js']);
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard/gacha/new-panel.mjs'), SRC['ops/ro-stack/dashboard/gacha/new-panel.mjs']);
+  const prev = snapshot(path.join(f.target, ...STATE_DIR.split('/'), r.id, 'prev'));
+  assert.deepEqual(Object.keys(prev).map((k) => k.replace(/\\/g, '/')).sort(), ['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/app.js', 'ops/ro-stack/gacha-media.mjs']);
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'restart'), [['restart', 'dashboard']]);
+  assert.ok(!h.names().includes('smoke'));
+  assert.equal(r.receipt.dump, null, 'no DB backup for a code item');
 });
 
-test('config and backend items reload or restart only what changed', async (t) => {
-  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n', 'ops/ro-stack/lib.mjs': 'export const a = 2;\n' });
-  const r = recorder();
-  assert.equal((await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: r.hooks })).status, 'DEPLOYED');
-  assert.deepEqual(r.names(), ['reload', 'verify']);
-  assert.equal(r.calls[0][1].scope, 'battle_conf');
-  r.calls.length = 0;
-  const now = () => 0;
-  const first = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now });
-  assert.equal(first.status, 'DEPLOYED');
-  assert.deepEqual(r.names(), ['restart', 'verify']);
-  assert.deepEqual(r.calls[0][1], { service: 'dashboard' });
-  const again = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now });
-  assert.notEqual(again.id, first.id, 'same item in the same second keeps its own previous-version copy');
-  await rollback({ target: f.target, id: first.id, hooks: r.hooks });
-  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
+test('static: icon files ship without any restart', async (t) => {
+  const f = fixture(t), h = fake();
+  const r = await deploy({ repo: f.repo, target: f.target, item: { id: 'icons', category: 'static', files: ['ops/ro-stack/dashboard/app-icon/icon-192.png'] }, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED');
+  assert.deepEqual(fs.readFileSync(path.join(f.target, 'ops/ro-stack/dashboard/app-icon/icon-192.png')), SRC['ops/ro-stack/dashboard/app-icon/icon-192.png']);
+  assert.ok(!h.names().includes('restart'));
 });
 
-test('player-data item backs up before any write; a failed backup writes nothing', async (t) => {
-  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const sqlPath = path.join(f.target, 'sql-files/upgrades/b.sql');
-  const r = recorder({ backup: async ({ dir }) => {
-    assert.equal(fs.existsSync(sqlPath), false, 'backup runs before files are written');
-    const p = path.join(dir, 'db.sql'); fs.writeFileSync(p, 'dump'); return { path: p };
-  } });
-  const ok = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks: { ...r.hooks, backup: r.hooks.backup } });
-  assert.equal(ok.status, 'DEPLOYED');
-  assert.deepEqual(r.names(), ['applyData', 'dataCheck', 'verify']);
-  assert.equal(ok.receipt.backup.bytes, 4);
-  const rb = await rollback({ target: f.target, hooks: r.hooks });
-  assert.equal(rb.data, 'RESTORED');
-  assert.ok(r.names().includes('restoreData'));
-
-  const f2 = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const r2 = recorder({ backup: async () => ({ path: path.join(f2.target, 'missing.sql') }) });
-  const bad = await deploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], hooks: r2.hooks });
-  assert.equal(bad.status, 'FAILED_BEFORE_WRITE');
-  assert.equal(fs.existsSync(path.join(f2.target, 'sql-files/upgrades/b.sql')), false);
-  assert.deepEqual(r2.names(), [], 'no data apply without a backup');
-  assert.equal((await rollback({ target: f2.target, id: bad.id, hooks: r2.hooks })).status, 'NOTHING_WRITTEN');
+test('flag: one KEY=VALUE line changes, that file is backed up, the service restarts and must be ready', async (t) => {
+  const f = fixture(t), h = fake();
+  const item = { id: 'flag', category: 'flag', flag: { key: 'RO_PASSWORD_LOGIN_ENABLED', file: 'ops/ro-stack/.env', service: 'dashboard' } };
+  const p = await plan({ repo: f.repo, target: f.target, item, over: { value: '1' }, hooks: h.hooks });
+  assert.equal(p.status, 'READY');
+  assert.equal(kinds(p, 'flag')[0].current, '0');
+  const r = await deploy({ repo: f.repo, target: f.target, item, over: { value: '1' }, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED');
+  assert.equal(read(f.target, 'ops/ro-stack/.env'), 'A=1\nRO_PASSWORD_LOGIN_ENABLED=1\nB=2\n');
+  assert.equal(read(f.target, `${STATE_DIR}/${r.id}/prev/ops/ro-stack/.env`), TARGET['ops/ro-stack/.env']);
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'restart'), [['restart', 'dashboard']]);
+  // psd1 style, and a missing key is reported, never added.
+  assert.equal(editFlag(TARGET['ops/ro-stack/stack.config.psd1'], 'WebNativeSupplyPolicyEnabled', '$true').text, '@{\n  WebNativeSupplyPolicyEnabled = $true\n}\n');
+  const miss = await plan({ repo: f.repo, target: f.target, item: { ...item, flag: { ...item.flag, key: 'PA_SUPPLY_WEIGHT_V1_ENABLED' } }, over: { value: '1' }, hooks: h.hooks });
+  assert.deepEqual(codes(miss), ['FLAG_KEY_NOT_FOUND']);
+  const noValue = await plan({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.ok(codes(noValue).includes('FLAG_VALUE_REQUIRED'));
 });
 
-test('failed verification rolls the item back automatically', async (t) => {
-  const f = fixture(t, { 'ops/ro-stack/lib.mjs': 'export const a = 3;\n' });
+test('native: previous binary backed up, swapped, map restarted; done = map online and char connected', async (t) => {
+  const f = fixture(t), h = fake();
+  const item = { id: 'native-72', category: 'native' };
+  const r = await deploy({ repo: f.repo, target: f.target, item, over: { binaryPath: f.binary }, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED', JSON.stringify(r));
+  assert.equal(read(f.target, '.local/ro-stack/rathena/map-server.exe'), 'NEW-BINARY');
+  assert.equal(read(f.target, `${STATE_DIR}/${r.id}/prev/.local/ro-stack/rathena/map-server.exe`), 'OLD-BINARY');
+  assert.deepEqual(h.calls.filter((c) => c[0] === 'restart'), [['restart', 'map']]);
+  const missing = await plan({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.ok(codes(missing).includes('BINARY_PATH_REQUIRED'));
+});
+
+test('rollback only when a service is dead: char not connected after the map restart swaps the binary back', async (t) => {
+  const f = fixture(t), h = fake();
+  h.live.afterRestart = { char_connected: false };
   let n = 0;
-  const r = recorder(), record = r.hooks.verify;
-  r.hooks.verify = async (arg) => { await record(arg); return { ok: ++n > 1 }; };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks });
-  assert.equal(out.status, 'FAILED_ROLLED_BACK');
-  assert.equal(out.error, 'VERIFY_FAILED');
-  assert.equal(out.rollback.status, 'ROLLED_BACK');
-  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
-  assert.deepEqual(r.names(), ['restart', 'verify', 'restart', 'verify']);
+  h.hooks.restart = async ({ service }) => { h.calls.push(['restart', service]); n += 1; h.live.services.char_connected = n > 1; };
+  const r = await deploy({ repo: f.repo, target: f.target, item: { id: 'native-72', category: 'native' }, over: { binaryPath: f.binary }, hooks: h.hooks });
+  assert.equal(r.status, 'FAILED_ROLLED_BACK', JSON.stringify(r));
+  assert.deepEqual(r.health.down, ['map']);
+  assert.equal(read(f.target, '.local/ro-stack/rathena/map-server.exe'), 'OLD-BINARY');
+  assert.ok(!h.names().includes('smoke'), 'no smoke after rollback');
 });
 
-// A node script used as a command hook: logs its argv, writes --out when asked, exits with HOOK_EXIT.
-function commandFixture(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-cmd-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const script = path.join(dir, 'hook.mjs'), log = path.join(dir, 'calls.jsonl');
-  fs.writeFileSync(script, `import fs from 'node:fs';
-const [name, ...args] = process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify([name, args]) + '\\n');
-const out = args.indexOf('--out');
-if (out >= 0) fs.writeFileSync(args[out + 1], 'dump');
-process.exit(Number(process.env.HOOK_EXIT ?? 0));
-`);
-  const cmd = (name) => [process.execPath, script, name];
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
-  return { cmd, calls };
-}
-const okVerify = async () => ({ ok: true });
-
-test('config deploy keeps the previous config, reloads through the command hook, no backup; rollback swaps it back', async (t) => {
-  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
-  const c = commandFixture(t);
-  const hooks = { ...commandHooks({ reload: c.cmd('reload'), backup: c.cmd('backup') }, f.target), verify: okVerify };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks });
-  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
-  assert.equal(out.receipt.backup, null, 'config-only deploy takes no backup');
-  assert.deepEqual(c.calls(), [['reload', ['--scope', 'battle_conf', '--files', 'conf/battle/exp.conf']]]);
-  assert.equal(read(f.target, `${STATE_DIR}/${out.id}/prev/conf/battle/exp.conf`), BASE['conf/battle/exp.conf']);
-  assert.equal(read(f.target, 'conf/battle/exp.conf'), 'base_exp_rate: 200\n');
-  const rb = await rollback({ target: f.target, hooks });
+test('a failing restart with healthy services is DEPLOYED_RESTART_FAILED, not rolled back; manual rollback --id swaps only that item', async (t) => {
+  const f = fixture(t), h = fake({ async restart() { throw new Error('stop failed, old process alive'); } });
+  const r = await deploy({ repo: f.repo, target: f.target, item: { id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED_RESTART_FAILED');
+  assert.equal(r.receipt.status, 'DEPLOYED_RESTART_FAILED');
+  assert.equal(r.receipt.restart_results[0].ok, false);
+  assert.equal(r.restart_error, 'dashboard: stop failed, old process alive');
+  assert.equal(r.receipt.restart_error, r.restart_error);
+  assert.match(r.rollback_hint, /rollback .*--id/);
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard.mjs'), SRC['ops/ro-stack/dashboard.mjs'], 'no auto rollback while services are online');
+  const rb = await rollback({ target: f.target, id: r.id, hooks: fake().hooks });
   assert.equal(rb.status, 'ROLLED_BACK');
-  assert.equal(rb.data, 'NONE');
-  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
-  assert.deepEqual(c.calls().map((x) => x[0]), ['reload', 'reload'], 'rollback reloads the restored config');
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard.mjs'), TARGET['ops/ro-stack/dashboard.mjs']);
+  assert.equal((await rollback({ target: f.target, id: r.id, hooks: fake().hooks })).status, 'ALREADY_ROLLED_BACK');
+  await assert.rejects(rollback({ target: f.target, id: '../x', hooks: {} }), /ROLLBACK_ID_INVALID/);
 });
 
-test('player-data command hooks back up before writing and restore that backup on rollback', async (t) => {
-  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const c = commandFixture(t);
-  const hooks = { ...commandHooks({ backup: c.cmd('backup'), restore: c.cmd('restore'), applyData: c.cmd('applyData'), dataCheck: c.cmd('dataCheck') }, f.target), verify: okVerify };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks });
-  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
-  assert.deepEqual(c.calls().map((x) => x[0]), ['backup', 'applyData', 'dataCheck']);
-  assert.equal(path.basename(out.receipt.backup.path), 'player-data-backup.sql');
-  const rb = await rollback({ target: f.target, hooks });
+test('migration: tables parsed from statement heads, only existing changed tables dumped, created tables confirmed by SHOW TABLES', async (t) => {
+  const f = fixture(t), h = fake();
+  const item = { id: 'mig', category: 'migration', files: ['ops/ro-stack/sql/015-test.sql'] };
+  const p = await plan({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.equal(p.status, 'READY', JSON.stringify(p.missing));
+  assert.deepEqual(kinds(p, 'table').map((x) => [x.name, x.action]), [['g8l_new', 'create_if_not_exists'], ['char', 'alter'], ['inventory', 'write_rows']]);
+  assert.deepEqual(p.backups, [{ kind: 'table_dump', tables: ['char', 'inventory'], reason: 'existing tables this SQL changes' }]);
+  const r = await deploy({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED', JSON.stringify(r));
+  assert.deepEqual(h.calls.find((c) => c[0] === 'dumpTables'), ['dumpTables', ['char', 'inventory']]);
+  assert.ok(h.names().indexOf('dumpTables') < h.names().indexOf('applySql'), 'dump before the DB write');
+  assert.deepEqual(r.receipt.sql[0].confirmed, ['g8l_new', 'char', 'inventory']);
+  const rb = await rollback({ target: f.target, id: r.id, hooks: h.hooks });
   assert.equal(rb.data, 'RESTORED');
-  assert.deepEqual(c.calls().at(-1), ['restore', ['--in', out.receipt.backup.path]]);
-  assert.equal(fs.existsSync(path.join(f.target, 'sql-files/upgrades/b.sql')), false);
-  // A failing reload command fails the deploy and rolls the config back.
-  const f2 = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 300\n' });
-  process.env.HOOK_EXIT = '3';
-  try {
-    const bad = await deploy({ repo: f2.repo, target: f2.target, files: ['conf/battle/exp.conf'], hooks: { ...commandHooks({ reload: c.cmd('reload') }, f2.target), verify: okVerify } });
-    assert.equal(bad.status, 'FAILED_ROLLBACK_PENDING', 'the rollback reload fails again');
-    assert.equal(bad.error, 'RELOAD_COMMAND_FAILED');
-  } finally { delete process.env.HOOK_EXIT; }
-  assert.equal(read(f2.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
-  assert.throws(() => commandHooks({ reload: 'not-an-argv' }, f2.target), /COMMAND_CONFIG_INVALID/);
+  assert.deepEqual(rb.tables_left, ['g8l_new']);
+  // The real 015 migration: 11 CREATE TABLE IF NOT EXISTS, nothing to dump.
+  const real = fs.readFileSync(fileURLToPath(new URL('../sql/015-g8l-auction-mail.sql', import.meta.url)), 'utf8');
+  const parsed = parseSql(real);
+  assert.equal(parsed.tables.length, 11);
+  assert.ok(parsed.tables.every((x) => x.action === 'create_if_not_exists'));
+  assert.deepEqual(parsed.unparsed, []);
 });
 
-// Fake player API (POST/DELETE /api/account, GET /api/session, GET /api/state, POST /api/automation).
-// It echoes the username back in error bodies so redaction is exercised on real responses. A start
-// turns the AFK loop on after `startPolls` state reads; `startWorks: false` leaves it off.
-async function fakeDashboard(t, { running = false, loginStatus = 200, startStatus = 202, startError = 'farm_map_not_farmable', startWorks = true, startPolls = 1, staleOnce = false } = {}) {
-  const seen = [], afk = { running, pending: null };
-  const server = http.createServer(async (req, res) => {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    const send = (status, obj, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
-    if (req.url === '/api/automation') {
-      const { action } = JSON.parse(body);
-      seen.push(`POST /api/automation ${action}`);
-      if (staleOnce) { staleOnce = false; return send(409, { error: 'stale_revision' }); }
-      if (action === 'start') {
-        if (startStatus !== 202) return send(startStatus, { error: startError });
-        if (startWorks) afk.pending = startPolls;
-        return send(202, { executor: 'SERVER_AGENT' });
-      }
-      if (!afk.running && afk.pending == null) return send(409, { error: 'nothing_to_stop' });
-      afk.running = false; afk.pending = null;
-      return send(202, { executor: 'SERVER_AGENT' });
-    }
-    seen.push(`${req.method} ${req.url}`);
-    if (req.url === '/api/account' && req.method === 'POST') {
-      const { username } = JSON.parse(body);
-      return loginStatus === 200 ? send(200, { account: { username }, registered: false }, { 'set-cookie': 'ro_session=tok123; Path=/; HttpOnly' })
-        : send(loginStatus, { error: `bad login for ${username}` });
-    }
-    if (req.url === '/api/account' && req.method === 'DELETE') return send(200, { ok: true });
-    if (req.headers.cookie !== 'ro_session=tok123') return send(401, { error: 'login' });
-    if (req.url === '/api/session?view=entry') return send(200, { account: { username: 'echo', characterId: 150001 } });
-    if (req.url === '/api/state?view=entry') {
-      if (afk.pending != null && afk.pending-- <= 0) { afk.running = true; afk.pending = null; }
-      return send(200, { automation: { running: afk.running, mode: afk.running ? 'FARM' : 'PERSISTENT_IDLE' }, character: { online: true } });
-    }
-    send(404, {});
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(() => server.close());
-  return { origin: `http://127.0.0.1:${server.address().port}`, seen, afk };
-}
-const FAST = { afkWaitMs: 300, pollMs: 5 };
-function fakeSecrets(t, user, password) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-secrets-'));
+test('migration prerequisites come from the live tables: ALTER on a missing table is listed', async (t) => {
+  const f = fixture(t), h = fake();
+  const p = await plan({ repo: f.repo, target: f.target, item: { category: 'migration', files: ['ops/ro-stack/sql/016-bad.sql'] }, hooks: h.hooks });
+  assert.deepEqual(p.missing, [{ code: 'TABLE_MISSING', table: 'ghost_table', needed_by: 'ops/ro-stack/sql/016-bad.sql' }]);
+  const r = await deploy({ repo: f.repo, target: f.target, item: { category: 'migration', files: ['ops/ro-stack/sql/016-bad.sql'] }, hooks: h.hooks });
+  assert.equal(r.status, 'BLOCKED');
+  assert.ok(!h.names().includes('applySql'));
+});
+
+test('config and npc restart the map-server; offline services are listed as missing prerequisites', async (t) => {
+  const f = fixture(t), h = fake();
+  const conf = await plan({ repo: f.repo, target: f.target, item: { category: 'config', files: ['conf/battle/exp.conf'] }, hooks: h.hooks });
+  assert.deepEqual(kinds(conf, 'service').map((s) => s.service), ['map']);
+  const npc = await deploy({ repo: f.repo, target: f.target, item: { category: 'npc', files: ['npc/custom/g8l.txt'] }, hooks: h.hooks });
+  assert.equal(npc.status, 'DEPLOYED');
+  h.live.services.map = false;
+  const off = await plan({ repo: f.repo, target: f.target, item: { category: 'config', files: ['conf/battle/exp.conf'] }, hooks: h.hooks });
+  assert.deepEqual(codes(off), ['SERVICE_OFFLINE']);
+});
+
+test('path and source rules: outside paths, files missing in the commit, production target without the flag', async (t) => {
+  const f = fixture(t), h = fake();
+  const p = await plan({ repo: f.repo, target: f.target, item: { category: 'web', files: ['../escape.js', 'ops/ro-stack/dashboard/missing.js'] }, hooks: h.hooks });
+  assert.deepEqual(codes(p), ['PATH_OUTSIDE_REPO', 'NOT_IN_SOURCE_COMMIT']);
+  const prodTarget = path.join(f.dir, 'ghost-island-production-fixture');
+  writeTree(prodTarget, TARGET);
+  const q = await plan({ repo: f.repo, target: prodTarget, item: { category: 'static', files: ['ops/ro-stack/dashboard/app-icon/icon-192.png'] }, hooks: h.hooks });
+  assert.ok(codes(q).includes('PRODUCTION_FLAG_REQUIRED'));
+  const noHooks = await plan({ repo: f.repo, target: f.target, item: { category: 'web', files: ['ops/ro-stack/dashboard.mjs'] } });
+  assert.deepEqual(codes(noHooks).sort(), ['HOOK_REQUIRED', 'HOOK_REQUIRED']);
+});
+
+test('removed false positives and hardcoded outside paths are gone from the tool', () => {
+  const sources = [TOOL, ...fs.readdirSync(DEPLOY_DIR).filter((n) => /\.(mjs|ps1)$/.test(n)).map((n) => path.join(DEPLOY_DIR, n))].map((p) => fs.readFileSync(p, 'utf8')).join('\n');
+  for (const code of ['TABLE_MIGRATION_NOT_DEPLOYED', 'CO_DEPLOY_REQUIRED', 'API_BACKEND_NOT_DEPLOYED', 'EVENT_BACKEND_NOT_DEPLOYED', 'SMOKE_BLOCKED_TEST_ACCOUNT', 'IMPORTER_BREAKS', 'REMOVED_STILL_USED'])
+    assert.ok(!sources.includes(code), code);
+  assert.ok(!/\.codex[\\/]+worktrees/.test(sources));
+  assert.ok(!/ghost-island-production/.test(sources));
+  assert.equal(DEFAULTS.mapRestartScript, fileURLToPath(new URL('../restart-map.ps1', import.meta.url)));
+  assert.equal(settings({ DEPLOY_MAP_RESTART_SCRIPT: 'x.ps1' }).mapRestartScript, 'x.ps1');
+});
+
+test('smoke is report-only: fixed GM character, masked account, ownership conflict is a finding', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-smoke-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const file = path.join(dir, 'test-player.env');
-  fs.writeFileSync(file, `# fake\nRO_TEST_PLAYER_USERNAME=${user}\nRO_TEST_PLAYER_PASSWORD="${password}"\n`);
-  return file;
-}
-function cliSmoke(origin, secretsFile) {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [TOOL, 'smoke', '--smoke-origin', origin, '--secrets', secretsFile], { windowsHide: true });
-    let out = '';
-    child.stdout.on('data', (b) => { out += b; });
-    child.stderr.on('data', (b) => { out += b; });
-    child.on('close', (code) => resolve({ code, out }));
-  });
-}
-
-test('login/AFK smoke on an idling TEST_PLAYER reads the loop, leaves it idling, logs out, and never prints the credentials', async (t) => {
-  const user = 'fake_user_7Q', password = 'fake p@ss/word"9';
-  const secrets = [user, password, encodeURIComponent(password)];
-  const secretsFile = fakeSecrets(t, user, password);
-  const d = await fakeDashboard(t, { running: true });
-  const ok = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
-  assert.equal(ok.ok, true, JSON.stringify(ok));
-  assert.equal(ok.afk_loop.running, true);
-  assert.equal(ok.afk_loop.started_by_smoke, false);
-  assert.deepEqual(ok.afk_restore, { action: 'none', status: 'PASS', running: true, note: 'LEFT_IDLING' });
-  assert.equal(ok.logout, 200);
-  assert.deepEqual(d.seen, ['POST /api/account', 'GET /api/session?view=entry', 'GET /api/state?view=entry', 'DELETE /api/account']);
-  assert.equal(d.afk.running, true, 'still idling afterwards');
-  const denied = await smokeLoginAfk({ origin: (await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile, ...FAST });
-  assert.equal(denied.login.status, 'FAIL');
-  assert.equal(denied.login.error, 'bad login for [REDACTED]', 'server echo of the username is redacted');
-  assert.equal(denied.afk_restore, undefined, 'nothing started, nothing to restore');
-  for (const r of [ok, denied]) for (const v of secrets) assert.equal(JSON.stringify(r).includes(v), false);
-  assert.equal(redact(`u=${user} p=${encodeURIComponent(password)} j=${JSON.stringify(password)}`), 'u=[REDACTED] p=[REDACTED] j="[REDACTED]"');
-  await assert.rejects(smokeLoginAfk({ origin: 'http://example.com', secretsFile }), /SMOKE_ORIGIN_REJECTED/);
-  await assert.rejects(smokeLoginAfk({ origin: d.origin, secretsFile: path.join(path.dirname(secretsFile), 'none.env') }), /TEST_PLAYER_ENV_UNREADABLE/);
-  // CLI stdout carries the smoke result and no credential, even when the server echoes one back.
-  const cli = await cliSmoke((await fakeDashboard(t, { running: true })).origin, secretsFile);
-  assert.equal(cli.code, 0, cli.out);
-  assert.equal(JSON.parse(cli.out).ok, true);
-  const deniedCli = await cliSmoke((await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile);
-  assert.equal(deniedCli.code, 2);
-  assert.match(deniedCli.out, /bad login for \[REDACTED\]/);
-  for (const out of [cli.out, deniedCli.out]) for (const v of secrets) assert.equal(out.includes(v), false);
-});
-
-test('login/AFK smoke on a non-idling TEST_PLAYER starts AFK, sees the loop run, then stops it again', async (t) => {
-  const secretsFile = fakeSecrets(t, 'fake_user_8R', 'fake-pass-8R');
-  const d = await fakeDashboard(t, { running: false, startPolls: 2 });
-  const r = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
-  assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(r.afk_before, { running: false, mode: 'PERSISTENT_IDLE' });
-  assert.equal(r.afk_loop.status, 'PASS');
-  assert.equal(r.afk_loop.started_by_smoke, true);
-  assert.equal(r.afk_restore.status, 'PASS');
-  assert.equal(r.afk_restore.running, false);
-  const posts = d.seen.filter((x) => x.startsWith('POST /api/automation'));
-  assert.deepEqual(posts, ['POST /api/automation start', 'POST /api/automation stop']);
-  assert.ok(d.seen.indexOf('POST /api/automation stop') < d.seen.indexOf('DELETE /api/account'), 'restored before logout');
-  assert.equal(d.afk.running, false, 'back to not idling');
-  // A stale ownership revision is retried once, as the Web client does.
-  const stale = await fakeDashboard(t, { running: false, staleOnce: true });
-  const rs = await smokeLoginAfk({ origin: stale.origin, secretsFile, ...FAST });
-  assert.equal(rs.ok, true, JSON.stringify(rs));
-  assert.equal(stale.afk.running, false);
-});
-
-test('login/AFK smoke restores the non-idling state even when the AFK check fails', async (t) => {
-  const secretsFile = fakeSecrets(t, 'fake_user_9S', 'fake-pass-9S');
-  // Start accepted but the loop never comes up: FAIL, and the stop is still sent.
-  const stuck = await fakeDashboard(t, { running: false, startWorks: false });
-  const r1 = await smokeLoginAfk({ origin: stuck.origin, secretsFile, ...FAST });
-  assert.equal(r1.ok, false);
-  assert.equal(r1.afk_loop.status, 'FAIL');
-  assert.ok(stuck.seen.includes('POST /api/automation stop'));
-  assert.equal(r1.afk_restore.status, 'PASS', 'loop confirmed off');
-  assert.equal(stuck.afk.running, false);
-  // Start rejected by the server: FAIL with the reason; nothing started, so no stop is sent and
-  // restore only confirms the loop is still off.
-  const rejected = await fakeDashboard(t, { running: false, startStatus: 400 });
-  const r2 = await smokeLoginAfk({ origin: rejected.origin, secretsFile, ...FAST });
-  assert.equal(r2.ok, false);
-  assert.equal(r2.error, 'AFK_START_REJECTED');
-  assert.deepEqual(r2.error_details, { http: 400, error: 'farm_map_not_farmable' });
-  assert.equal(r2.afk_restore.status, 'PASS');
-  assert.equal(r2.afk_restore.note, 'START_NOT_APPLIED');
-  assert.equal(rejected.seen.includes('POST /api/automation stop'), false);
-  assert.equal(rejected.afk.running, false);
-  // The start response is lost after the server applied it: finally still stops the loop.
-  const lost = await fakeDashboard(t, { running: false, startPolls: 0 });
-  const dropStart = async (url, init) => {
-    const res = await fetch(url, init);
-    if (init.method === 'POST' && init.body?.includes('"start"')) throw Error('socket hang up');
-    return res;
+  const env = path.join(dir, 'tp.env');
+  fs.writeFileSync(env, 'RO_TEST_PLAYER_USERNAME=fixture_user_x\nRO_TEST_PLAYER_PASSWORD=fixture-pass-y\n');
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url), body = init.body ? JSON.parse(init.body) : null;
+    const json = (status, j, cookie) => ({ status, json: async () => j, headers: { get: (k) => (k === 'set-cookie' ? cookie ?? null : null) } });
+    if (u.pathname === '/api/account' && init.method === 'POST') return json(200, { ok: true, echo: body.username }, 'ro_session=abc; Path=/');
+    if (u.pathname === '/api/session') return json(200, { account: { characterId: 150111, name: 'fixture_user_x' } });
+    if (u.pathname === '/api/state') return json(200, { automation: { running: false } });
+    if (u.pathname === '/api/automation') return json(409, { error: 'ownership_conflict' });
+    return json(200, {});
   };
-  const r3 = await smokeLoginAfk({ origin: lost.origin, secretsFile, fetchImpl: dropStart, ...FAST });
-  assert.equal(r3.ok, false);
-  assert.equal(r3.error, 'socket hang up');
-  assert.equal(r3.afk_restore.status, 'PASS');
-  assert.equal(lost.afk.running, false, 'loop the smoke turned on is off again');
-  assert.equal(r3.logout, 200);
+  const r = await smoke({ origin: 'http://127.0.0.1:8788', secretsFile: env, charId: 150111, fetchImpl });
+  assert.equal(r.report_only, true);
+  assert.equal(r.blocks_deploy, false);
+  assert.equal(r.login.status, 'PASS');
+  assert.equal(r.afk_loop.status, 'FINDING');
+  assert.equal(r.afk_loop.finding, 'OWNERSHIP_CONFLICT');
+  const text = JSON.stringify(r);
+  assert.ok(!text.includes('fixture_user_x') && !text.includes('fixture-pass-y'));
+  const other = await smoke({ origin: 'http://127.0.0.1:8788', secretsFile: env, charId: 150112, fetchImpl });
+  assert.equal(other.login.char_matches, false);
 });
 
-test('AFK start refused with 409 / ownership_conflict fails as SMOKE_BLOCKED_TEST_ACCOUNT naming the cause and rolls the deploy back', async (t) => {
-  const secretsFile = fakeSecrets(t, 'fake_user_0B', 'fake-pass-0B');
-  for (const [status, error] of [[409, 'ownership_conflict'], [409, 'active_openkore'], [403, 'ownership_conflict']]) {
-    const d = await fakeDashboard(t, { running: false, startStatus: status, startError: error });
-    const r = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
-    assert.equal(r.ok, false);
-    assert.equal(r.error, 'SMOKE_BLOCKED_TEST_ACCOUNT');
-    assert.deepEqual(r.error_details, { http: status, error, cause: SMOKE_BLOCKED_CAUSE });
-    assert.match(r.error_message, /ownership conflict/);
-    assert.match(r.error_message, /admin claim/);
-    assert.deepEqual(d.seen.filter((x) => x.startsWith('POST /api/automation')), ['POST /api/automation start'], 'no stop sent');
-    assert.equal(d.seen.some((x) => x.includes('/api/admin/')), false, 'never calls the admin claim');
-    assert.equal(r.afk_restore.status, 'PASS');
-    assert.equal(r.logout, 200);
+test('production hooks: DB password only in MYSQL_PWD, map restart judged by readiness JSON', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-hooks-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const seen = [];
+  const run = (file, args, opts) => { seen.push({ file, args, pwd: opts.env?.MYSQL_PWD }); return { status: 0, stdout: 'char\ninventory\n', stderr: '' }; };
+  const db = mariadbHooks({ target: dir, env: { RO_DB_ROOT_PASSWORD: 'fixture-db-secret' }, cfg: { ...settings({}), mariadbBin: dir }, run });
+  assert.deepEqual(await db.showTables(), ['char', 'inventory']);
+  assert.ok(!JSON.stringify(seen[0].args).includes('fixture-db-secret'));
+  assert.equal(seen[0].pwd, 'fixture-db-secret');
+  const outputs = { preflight: { status: 0, stdout: '{}' }, restart: { status: 0, stdout: 'GRACEFUL_SIGNAL_HELPER_EXIT code=1\n{"ready":true,"char_connected":true,"new_map_pid":9}' } };
+  const psRun = (file, args) => ({ ...outputs[args[args.indexOf('-Action') + 1]], stderr: '' });
+  const svc = serviceHooks({ target: dir, cfg: settings({}), run: psRun, fetchImpl: async () => ({ status: 200 }) });
+  assert.equal((await svc.restart({ service: 'map' })).new_map_pid, 9);
+  outputs.preflight = { status: 1, stdout: '' };
+  await assert.rejects(svc.restart({ service: 'map' }), /MAP_RESTART_PREFLIGHT_FAILED/);
+});
+
+test('CLI plan prints scope and writes nothing; deploy without --execute stays a plan', (t) => {
+  const f = fixture(t), before = snapshot(f.target);
+  const items = path.join(f.dir, 'item.json');
+  fs.writeFileSync(items, JSON.stringify({ id: 'icons', category: 'static', files: ['ops/ro-stack/dashboard/app-icon/icon-192.png'] }));
+  for (const cmd of ['plan', 'deploy']) {
+    const r = spawnSync(process.execPath, [TOOL, cmd, '--repo', f.repo, '--target', f.target, '--item', items], { encoding: 'utf8', windowsHide: true });
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.schema, 'single-item-deploy-plan-v2');
+    assert.equal(out.scope[0].path, 'ops/ro-stack/dashboard/app-icon/icon-192.png');
+    assert.deepEqual(out.missing, [{ code: 'HOOK_REQUIRED', hook: 'services' }]);
   }
-  // As the deploy's verify step it is an ordinary failure: the item is rolled back.
-  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
-  const d = await fakeDashboard(t, { running: false, startStatus: 409, startError: 'ownership_conflict' });
-  const verify = async () => { const smoke = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST }); return { ok: smoke.ok, smoke }; };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: { verify } });
-  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING', 'the rollback smoke is blocked again');
-  assert.equal(out.error, 'VERIFY_FAILED');
-  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), BASE['ops/ro-stack/dashboard/shop.css']);
-  const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
-  assert.equal(receipt.error_details.smoke.error, 'SMOKE_BLOCKED_TEST_ACCOUNT');
+  assert.deepEqual(snapshot(f.target), before);
 });
 
-test('test-player.env accepts only RO_TEST_PLAYER_USERNAME and RO_TEST_PLAYER_PASSWORD', (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-keys-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  let n = 0;
-  const env = (text) => { const f = path.join(dir, `${n++}.env`); fs.writeFileSync(f, text); return f; };
-  assert.deepEqual(readTestPlayer(env('RO_TEST_PLAYER_USERNAME=u1\nRO_TEST_PLAYER_PASSWORD=p1\n')), { user: 'u1', password: 'p1' });
-  for (const text of ['TEST_PLAYER_USERNAME=u\nTEST_PLAYER_PASSWORD=p\n', 'USERNAME=u\nPASSWORD=p\n', 'RO_TEST_PLAYER_USERNAME=u\nPASSWORD=p\n'])
-    assert.throws(() => readTestPlayer(env(text)), /TEST_PLAYER_CREDENTIALS_MISSING/);
+// Frontend dependencies (user ruling 23:27): what the item's frontend files load is followed,
+// auto-included from the source commit when missing on the target, and blocks when absent there.
+const D = 'ops/ro-stack/dashboard/';
+const FE_SRC = {
+  [D + 'index.html']: '<link rel="stylesheet" href="./styles.css" />\n<link rel="icon" href="/ro/client/icon.png" />\n<script type="module" src="/app.js"></script>\n<script src="https://cdn.example.invalid/x.js"></script>\n',
+  [D + 'app.js']: "import { a } from './panel.mjs';\nconst lazy = () => import('./lazy.mjs');\nfetch('/api/x');\nconst bg = '/ro/client/bg.png';\nconst one = `/ro/client/${name}.png`;\nconst prefix = '/ro/client/damage' + n;\n",
+  [D + 'panel.mjs']: "import { b } from './deep/util.mjs';\nexport const a = b;\n",
+  [D + 'deep/util.mjs']: 'export const b = 1;\n',
+  [D + 'lazy.mjs']: 'export default 1;\n',
+  [D + 'styles.css']: '@import url("./theme.css");\nbody { background: url(/ro/client/paper.png); }\n',
+  [D + 'theme.css']: '.x { color: red; }\n',
+  'public/ro/client/icon.png': Buffer.from([1]),
+  'public/ro/client/bg.png': Buffer.from([2]),
+  'public/ro/client/paper.png': Buffer.from([3]),
+};
+const FE_TARGET = { [D + 'index.html']: 'old index\n', [D + 'app.js']: 'old app\n', 'public/ro/client/icon.png': 'live icon' };
+const FE_ITEM = { id: 'fe', category: 'web', files: [D + 'index.html', D + 'app.js'] };
+const autoPaths = (p) => p.scope.filter((s) => s.auto_included).map((s) => s.path).sort();
+
+test('frontend: missing dependencies are auto-included from the source commit, recursively, each with a reason', async (t) => {
+  const f = fixture(t, FE_SRC, FE_TARGET), h = fake(), before = snapshot(f.target);
+  const p = await plan({ repo: f.repo, target: f.target, item: FE_ITEM, hooks: h.hooks });
+  assert.equal(p.status, 'READY', JSON.stringify(p.missing));
+  assert.deepEqual(snapshot(f.target), before, 'plan writes nothing');
+  assert.deepEqual(autoPaths(p), [D + 'deep/util.mjs', D + 'lazy.mjs', D + 'panel.mjs', D + 'styles.css', D + 'theme.css', 'public/ro/client/bg.png', 'public/ro/client/paper.png'].sort());
+  const why = Object.fromEntries(p.scope.filter((s) => s.auto_included).map((s) => [s.path, s.reason]));
+  assert.match(why[D + 'styles.css'], /^auto-included: loaded by ops\/ro-stack\/dashboard\/index\.html via <link href> \(\.\/styles\.css\); missing on target, present in source [0-9a-f]{8}$/);
+  assert.match(why[D + 'panel.mjs'], /loaded by .*app\.js via static import/);
+  assert.match(why[D + 'lazy.mjs'], /via dynamic import/);
+  assert.match(why['public/ro/client/bg.png'], /via \/ro\/ asset path/);
+  // Recursion: found only through auto-included files.
+  assert.match(why[D + 'deep/util.mjs'], /loaded by .*panel\.mjs via static import/);
+  assert.match(why[D + 'theme.css'], /loaded by .*styles\.css via CSS @import/);
+  assert.match(why['public/ro/client/paper.png'], /loaded by .*styles\.css via CSS url\(\)/);
+  assert.ok(!p.scope.some((s) => s.path === 'public/ro/client/icon.png'), 'present on target: not shipped');
+  assert.equal(p.frontend_dependencies.missing_on_target.length, 7);
+  assert.ok(p.frontend_dependencies.missing_on_target.every((d) => d.action === 'auto_include' && d.reason));
+  const r = await deploy({ repo: f.repo, target: f.target, item: FE_ITEM, hooks: h.hooks });
+  assert.equal(r.status, 'DEPLOYED', JSON.stringify(r));
+  assert.equal(read(f.target, D + 'deep/util.mjs'), FE_SRC[D + 'deep/util.mjs']);
+  assert.equal(read(f.target, D + 'theme.css'), FE_SRC[D + 'theme.css']);
+  assert.equal(r.receipt.files.length, 9);
 });
 
-test('config reload restarts map-server via preflight + restart and judges success by readiness, not exit code', async (t) => {
-  const runs = [];
-  const runner = (exits) => (argv) => { runs.push(argv); return { exit: exits[argv[argv.indexOf('-Action') + 1]] ?? 0, out: '' }; };
-  const ready = (seq) => { let i = 0; return async () => seq[Math.min(i++, seq.length - 1)]; };
-  const opts = { script: 'X:/stub/restart-map.ps1', waitMs: 200, pollMs: 1, sleep: async () => {}, now: () => Date.UTC(2026, 9, 14, 11, 30) };
-  // Restart exits non-zero (known log-sharing error) but map-server comes back with its online count: success.
-  const ok = await mapRestartHook({ ...opts, runCmd: runner({ restart: 1 }),
-    mapReady: ready([{ ready: true, online: 3 }, { ready: false, online: 0 }, { ready: true, online: 2 }, { ready: true, online: 3 }]) })({ scope: 'battle_conf', files: ['conf/battle/exp.conf'] });
-  assert.equal(ok.restart_exit, 1);
-  assert.equal(ok.exit_code_trusted, false);
-  assert.deepEqual([ok.online_before, ok.online_after], [3, 3]);
-  assert.equal(ok.evidence_name, 'single-item-20261014T193000-battle_conf');
-  const head = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'X:/stub/restart-map.ps1'];
-  assert.deepEqual(runs, [[...head, '-Action', 'preflight'], [...head, '-Action', 'restart', '-EvidenceName', ok.evidence_name]]);
-  // In a deploy the restart exit code and readiness land in the receipt.
-  const fr = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 260\n' });
-  const dr = await deploy({ repo: fr.repo, target: fr.target, files: ['conf/battle/exp.conf'], hooks: { verify: okVerify,
-    reload: mapRestartHook({ ...opts, runCmd: runner({ restart: 1 }), mapReady: ready([{ ready: true, online: 2 }]) }) } });
-  assert.equal(dr.status, 'DEPLOYED');
-  assert.deepEqual(dr.receipt.action_results.map((x) => [x.kind, x.result.restart_exit, x.result.exit_code_trusted]), [['reload', 1, false]]);
-  // Failed preflight: nothing restarts.
-  runs.length = 0;
-  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({ preflight: 2 }), mapReady: ready([{ ready: true, online: 1 }]) })({ scope: 'battle_conf', files: [] }), /MAP_RESTART_PREFLIGHT_FAILED/);
-  assert.equal(runs.length, 1);
-  // Exit 0 but the online count never recovers, or no readiness check at all: failure.
-  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({}), mapReady: ready([{ ready: true, online: 5 }, { ready: true, online: 4 }]) })({ scope: 'battle_conf', files: [] }), /MAP_NOT_READY/);
-  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({}) })({ scope: 'battle_conf', files: [] }), /MAP_READY_HOOK_REQUIRED/);
-  // In a deploy, a map-server that never comes back rolls the config back.
-  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 250\n' });
-  const reload = mapRestartHook({ ...opts, runCmd: runner({}), mapReady: ready([{ ready: true, online: 1 }, { ready: false, online: 0 }]) });
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: { reload, verify: okVerify } });
-  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING', 'map-server stays down during the rollback');
-  assert.equal(out.error, 'MAP_NOT_READY');
-  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
+test('frontend: a dependency missing on the target and absent from the source commit blocks, also when found by recursion', async (t) => {
+  const src = { ...FE_SRC, [D + 'panel.mjs']: "import { b } from './deep/util.mjs';\nimport { c } from './deep/gone.mjs';\nexport const a = b + c;\n" };
+  delete src['public/ro/client/bg.png'];
+  const f = fixture(t, src, FE_TARGET), h = fake(), before = snapshot(f.target);
+  const p = await plan({ repo: f.repo, target: f.target, item: FE_ITEM, hooks: h.hooks });
+  assert.equal(p.status, 'MISSING_PREREQUISITES');
+  const blocked = p.missing.filter((m) => m.code === 'MISSING_FRONTEND_DEPENDENCY');
+  assert.deepEqual(blocked.map((b) => b.path).sort(), [D + 'deep/gone.mjs', 'public/ro/client/bg.png']);
+  assert.match(blocked.find((b) => b.path.endsWith('bg.png')).reason, /loaded by .*app\.js via \/ro\/ asset path \(\/ro\/client\/bg\.png\); missing on target and not in source/);
+  assert.match(blocked.find((b) => b.path.endsWith('gone.mjs')).reason, /loaded by .*panel\.mjs via static import/);
+  assert.ok(!p.warnings.some((w) => w.code === 'MISSING_FRONTEND_DEPENDENCY'), 'a block, never just a warning');
+  const r = await deploy({ repo: f.repo, target: f.target, item: FE_ITEM, hooks: h.hooks });
+  assert.equal(r.status, 'BLOCKED');
+  assert.deepEqual(snapshot(f.target), before);
+  // Present on the target: nothing to block.
+  writeTree(f.target, { 'public/ro/client/bg.png': 'live', [D + 'deep/gone.mjs']: 'export const c = 1;\n' });
+  assert.equal((await plan({ repo: f.repo, target: f.target, item: FE_ITEM, hooks: h.hooks })).status, 'READY');
 });
 
-test('MariaDB backup template dumps only the item tables to the backups dir and restores from it, password only via MYSQL_PWD', async (t) => {
-  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-db-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const stub = path.join(dir, 'db.mjs'), log = path.join(dir, 'db.jsonl');
-  fs.writeFileSync(stub, `import fs from 'node:fs';
-const [tool, ...args] = process.argv.slice(2);
-const input = tool === 'client' ? fs.readFileSync(0, 'utf8') : '';
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool, args, pwd: process.env.MYSQL_PWD === 'fake-db-pw', input }) + '\\n');
-if (tool === 'dump') process.stdout.write('-- dump of ' + args.slice(-2).join(',') + '\\n');
-`);
-  const now = () => Date.UTC(2026, 9, 14, 11, 31, 5);
-  const db = (target) => mariadbBackupHooks({ target, dumpCmd: [process.execPath, stub, 'dump'], clientCmd: [process.execPath, stub, 'client'], password: 'fake-db-pw', now });
-  const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  const r = recorder();
-  const hooks = { ...r.hooks, ...db(f.target) };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], tables: ['char_reg_num', 'inventory'], item: 'G8L-216-demo', hooks });
-  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
-  assert.equal(out.receipt.backup.path, path.join(f.target, ...BACKUP_DIR.split('/'), 'G8L-216-demo-20261014193105.sql'));
-  assert.deepEqual(out.receipt.backup.tables, ['char_reg_num', 'inventory']);
-  const conn = ['--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', '3307', '-u', 'root'];
-  assert.deepEqual(calls()[0], { tool: 'dump', args: [...conn, '--single-transaction', 'ragnarok', 'char_reg_num', 'inventory'], pwd: true, input: '' });
-  const rb = await rollback({ target: f.target, hooks });
+test('frontend: CLI plan prints each auto-included dependency with its reason', (t) => {
+  const f = fixture(t, FE_SRC, FE_TARGET);
+  const out = spawnSync(process.execPath, [TOOL, 'plan', '--files', `${D}index.html,${D}app.js`, '--category', 'web', '--target', f.target], { cwd: f.repo, encoding: 'utf8', windowsHide: true });
+  const printed = JSON.parse(out.stdout);
+  assert.equal(printed.frontend_dependencies.missing_on_target.length, 7, out.stdout);
+  assert.ok(printed.frontend_dependencies.missing_on_target.some((d) => /^auto-included: loaded by .*index\.html via <link href>/.test(d.reason)), out.stdout);
+  assert.ok(printed.scope.filter((s) => s.auto_included).every((s) => /^auto-included: loaded by /.test(s.reason)));
+});
+
+test('CLI: a restart failure with healthy services exits non-zero with the restart error in the receipt', (t) => {
+  const f = fixture(t), item = path.join(f.dir, 'item.json'), hooks = path.join(f.dir, 'hooks.mjs');
+  fs.writeFileSync(item, JSON.stringify({ id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }));
+  fs.writeFileSync(hooks, "export default { async services() { return { dashboard: true }; }, async restart() { throw new Error('stop failed'); } };\n");
+  const r = spawnSync(process.execPath, [TOOL, 'deploy', '--repo', f.repo, '--target', f.target, '--item', item, '--hooks', hooks, '--execute', 'true'], { encoding: 'utf8', windowsHide: true });
+  assert.equal(r.status, 2, r.stdout);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.status, 'DEPLOYED_RESTART_FAILED');
+  assert.equal(out.receipt.restart_error, 'dashboard: stop failed');
+});
+
+test('migration failing partway: rollback restores the dump although no SQL reported applied', async (t) => {
+  const f = fixture(t), h = fake({ async applySql() { h.calls.push(['applySql']); throw new Error('ERROR 1054 at line 5'); } });
+  const item = { id: 'mig', category: 'migration', files: ['ops/ro-stack/sql/015-test.sql'] };
+  const r = await deploy({ repo: f.repo, target: f.target, item, hooks: h.hooks });
+  assert.equal(r.status, 'FAILED_MIGRATION', JSON.stringify(r));
+  assert.deepEqual(r.receipt.sql.map((q) => [q.attempted, q.applied]), [[true, false]]);
+  assert.ok(r.receipt.dump, 'dump was taken');
+  const rb = await rollback({ target: f.target, id: r.id, hooks: h.hooks });
   assert.equal(rb.data, 'RESTORED');
-  assert.deepEqual(calls().at(-1), { tool: 'client', args: [...conn, 'ragnarok'], pwd: true, input: '-- dump of char_reg_num,inventory\n' });
-  assert.equal(fs.readFileSync(log, 'utf8').includes('fake-db-pw'), false, 'password never on argv');
-  assert.equal(JSON.stringify(out).includes('fake-db-pw'), false);
-  // No declared tables: the backup fails and nothing is written. An invalid table name blocks the plan.
-  const f2 = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const none = await deploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], hooks: { ...r.hooks, ...db(f2.target) } });
-  assert.equal(none.status, 'FAILED_BEFORE_WRITE');
-  assert.equal(none.receipt.backup_error, 'DATA_TABLES_REQUIRED');
-  assert.equal(fs.existsSync(path.join(f2.target, 'sql-files/upgrades/b.sql')), false);
-  const badName = planDeploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], tables: ['inventory; DROP'], hooks });
-  assert.ok(codes(badName).includes('TABLE_NAME_INVALID'));
+  assert.deepEqual(h.calls.find((c) => c[0] === 'restoreDump'), ['restoreDump', 'tables.sql']);
+  assert.equal(rb.status, 'ROLLED_BACK');
 });
 
-test('two workers with the same deploy ID each claim their own state dir and keep their own previous version', async (t) => {
-  const f = fixture(t, { 'ops/ro-stack/lib.mjs': 'export const a = 4;\n' });
-  const r = recorder(), now = () => 0, opts = { repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now };
-  const first = await deploy(opts);
-  assert.equal(first.status, 'DEPLOYED');
-  // Worker 2 checked for the ID before worker 1 created it: an existence check alone sees it as free.
-  const claimed = path.resolve(f.target, ...STATE_DIR.split('/'), first.id), exists = fs.existsSync;
-  fs.existsSync = (p) => (path.resolve(String(p)) === claimed ? false : exists(p));
-  let second;
-  try { second = await deploy(opts); } finally { fs.existsSync = exists; }
-  assert.equal(second.status, 'DEPLOYED');
-  assert.notEqual(second.id, first.id, 'the ID is claimed atomically');
-  assert.equal(read(f.target, `${STATE_DIR}/${first.id}/prev/ops/ro-stack/lib.mjs`), BASE['ops/ro-stack/lib.mjs'], 'worker 1 previous version is not overwritten');
-  await rollback({ target: f.target, id: first.id, hooks: r.hooks });
-  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
-});
-
-test('rollback refuses before any write when a stored previous version or the data backup does not match the receipt', async (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n', 'ops/ro-stack/dashboard/index.html': '<link href="/shop.css">\n' });
-  const r = recorder();
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css', 'ops/ro-stack/dashboard/index.html'], hooks: r.hooks });
-  assert.equal(out.status, 'DEPLOYED');
-  const prev = path.join(f.target, ...STATE_DIR.split('/'), out.id, 'prev', 'ops', 'ro-stack', 'dashboard', 'index.html');
-  fs.rmSync(prev);
-  await assert.rejects(rollback({ target: f.target, id: out.id, hooks: r.hooks }), /ROLLBACK_COPY_MISSING/);
-  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n', 'no file restored before the check');
-  fs.writeFileSync(prev, BASE['ops/ro-stack/dashboard/index.html'] + ' ');
-  await assert.rejects(rollback({ target: f.target, id: out.id, hooks: r.hooks }), /ROLLBACK_COPY_CORRUPT/);
-  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
-
-  const f2 = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const r2 = recorder();
-  const data = await deploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], hooks: r2.hooks });
-  assert.equal(data.status, 'DEPLOYED');
-  fs.writeFileSync(data.receipt.backup.path, 'DUMP');
-  await assert.rejects(rollback({ target: f2.target, id: data.id, hooks: r2.hooks }), /BACKUP_CORRUPT/);
-  assert.equal(r2.names().includes('restoreData'), false, 'a backup that differs from the receipt is never restored');
-  assert.equal(fs.existsSync(path.join(f2.target, 'sql-files/upgrades/b.sql')), true, 'nothing written');
-  fs.rmSync(data.receipt.backup.path);
-  await assert.rejects(rollback({ target: f2.target, id: data.id, hooks: r2.hooks }), /BACKUP_CORRUPT/);
-});
-
-test('deploy and rollback stay inside the target: junction escapes block, multi-segment or ../ IDs are refused', async (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-outside-'));
-  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
-  const dash = path.join(f.target, 'ops', 'ro-stack', 'dashboard');
-  fs.cpSync(dash, outside, { recursive: true });
-  fs.rmSync(dash, { recursive: true });
-  fs.symlinkSync(outside, dash, 'junction');
-  const r = recorder();
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: r.hooks });
-  assert.equal(out.status, 'BLOCKED');
-  assert.deepEqual(out.plan.blocks.filter((b) => b.code === 'PATH_OUTSIDE_TARGET'), [{ code: 'PATH_OUTSIDE_TARGET', file: 'ops/ro-stack/dashboard/shop.css' }]);
-  assert.equal(fs.readFileSync(path.join(outside, 'shop.css'), 'utf8'), BASE['ops/ro-stack/dashboard/shop.css'], 'nothing written outside the target');
-
-  const f2 = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
-  const ok = await deploy({ repo: f2.repo, target: f2.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: r.hooks });
-  assert.equal(ok.status, 'DEPLOYED');
-  // A receipt planted outside STATE_DIR must not be reachable through the ID.
-  const evil = path.join(f2.target, '.local', 'evil');
-  fs.mkdirSync(evil, { recursive: true });
-  fs.cpSync(path.join(f2.target, ...STATE_DIR.split('/'), ok.id), evil, { recursive: true });
-  for (const id of ['../evil', `${ok.id}/../../evil`, '..', 'a\\b'])
-    await assert.rejects(rollback({ target: f2.target, id, hooks: r.hooks }), /ROLLBACK_ID_INVALID/, id);
-  fs.writeFileSync(path.join(f2.target, ...STATE_DIR.split('/'), 'LAST'), '../evil\n');
-  await assert.rejects(rollback({ target: f2.target, hooks: r.hooks }), /ROLLBACK_ID_INVALID/);
-  assert.equal(read(f2.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
-});
-
-test('a rollback whose reload/restart fails or whose verification fails stays pending and can be retried', async (t) => {
-  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
-  const r = recorder();
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: r.hooks });
-  assert.equal(out.status, 'DEPLOYED');
-  const receipt = () => JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
-  const a = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, reload: async () => { throw Error('MAP_NOT_READY'); } } });
-  assert.equal(a.status, 'ROLLBACK_PENDING');
-  assert.equal(receipt().status, 'ROLLBACK_PENDING');
-  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf'], 'files are restored');
-  const b = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, verify: async () => ({ ok: false }) } });
-  assert.equal(b.status, 'ROLLBACK_PENDING', 'verify.ok=false is not a completed rollback');
-  const c = await rollback({ target: f.target, id: out.id, hooks: r.hooks });
-  assert.equal(c.status, 'ROLLED_BACK');
-  assert.equal(receipt().status, 'ROLLED_BACK');
-  assert.equal((await rollback({ target: f.target, id: out.id, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
-});
-
-test('a failed deploy whose automatic rollback stays pending reports FAILED_ROLLBACK_PENDING', async (t) => {
-  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
-  const r = recorder();
-  let n = 0;
-  r.hooks.verify = async () => ({ ok: false });
-  r.hooks.reload = async () => { if (++n > 1) throw Error('MAP_NOT_READY'); };
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: r.hooks });
-  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING');
-  assert.equal(out.rollback.status, 'ROLLBACK_PENDING');
-  const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
-  assert.equal(receipt.status, 'ROLLBACK_PENDING', 'the receipt stays retryable');
-  assert.equal(receipt.deploy_result, 'FAILED_ROLLBACK_PENDING');
-});
-
-test('a player-data restore that throws during the automatic rollback reports FAILED_ROLLBACK_PENDING and a retry restores it', async (t) => {
-  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const r = recorder({ verify: async () => ({ ok: false }), restoreData: async () => { throw Error('RESTORE_COMMAND_FAILED'); } });
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks: r.hooks });
-  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING');
-  assert.equal(out.rollback.status, 'ROLLBACK_PENDING');
-  const receipt = () => JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
-  const saved = receipt();
-  assert.equal(saved.status, 'ROLLBACK_PENDING');
-  assert.equal(saved.deploy_result, 'FAILED_ROLLBACK_PENDING');
-  assert.equal(saved.error, 'VERIFY_FAILED');
-  assert.equal(saved.rollback.data, 'RESTORE_FAILED');
-  assert.equal(saved.rollback.data_error.error, 'RESTORE_COMMAND_FAILED');
-  assert.equal(saved.rollback.attempts, 1);
-  assert.match(saved.rollback.retry, new RegExp(`rollback --target .* --id ${out.id} --execute true$`));
-  let restores = 0;
-  const retry = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, verify: async () => ({ ok: true }), restoreData: async () => { restores++; } } });
-  assert.equal(retry.status, 'ROLLED_BACK');
-  assert.equal(retry.data, 'RESTORED');
-  assert.equal(restores, 1);
-  assert.equal(receipt().rollback.attempts, 2);
-  assert.equal(receipt().status, 'ROLLED_BACK');
-});
-
-test('a ROLLED_BACK_DATA_PENDING rollback is retried and restores the player-data backup', async (t) => {
-  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
-  const r = recorder();
-  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks: r.hooks });
-  assert.equal(out.status, 'DEPLOYED');
-  const { restoreData, ...noRestore } = r.hooks;
-  assert.equal((await rollback({ target: f.target, id: out.id, hooks: noRestore })).status, 'ROLLED_BACK_DATA_PENDING');
-  assert.equal(r.names().includes('restoreData'), false);
-  const retry = await rollback({ target: f.target, id: out.id, hooks: r.hooks });
-  assert.equal(retry.status, 'ROLLED_BACK');
-  assert.equal(retry.data, 'RESTORED');
-  assert.equal(r.names().filter((n) => n === 'restoreData').length, 1);
-  assert.equal((await rollback({ target: f.target, id: out.id, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
-});
-
-test('a module the live target still imports is backend (restart), even when the source commit dropped that import', (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("import {a} from './lib.mjs';\n", ''),
-    'ops/ro-stack/lib.mjs': 'export const a = 5;\n' });
-  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: recorder().hooks });
-  assert.equal(p.status, 'PASS', JSON.stringify(p.blocks));
-  assert.deepEqual(p.tiers, ['backend']);
-  assert.deepEqual(p.actions, [{ kind: 'restart', service: 'dashboard' }]);
-});
-
-test('/ro/ asset references resolve like the Dashboard static handler (publicRoot + pathname.slice(1))', (t) => {
-  const f = fixture(t, { 'public/ro/img/a.png': 'png', 'ops/ro-stack/dashboard/index.html': BASE['ops/ro-stack/dashboard/index.html'] + '<img src="/ro/img/a.png">\n' });
-  writeTree(f.target, { 'public/ro/img/a.png': 'png' });
-  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/index.html'], hooks: recorder().hooks });
-  assert.equal(p.status, 'PASS', JSON.stringify(p.blocks));
-  fs.rmSync(path.join(f.target, 'public', 'ro', 'img', 'a.png'));
-  const missing = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/index.html'], hooks: recorder().hooks });
-  assert.deepEqual(missing.blocks, []);
-  assert.deepEqual(missing.warnings, [{ code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/index.html', needs: 'public/ro/img/a.png', reason: 'MISSING_IN_TARGET' }]);
+test('list / status: read-only history with backup locations, also for v1 receipts of the previous tool', async (t) => {
+  const f = fixture(t), h = fake();
+  const mig = await deploy({ repo: f.repo, target: f.target, item: { id: 'mig', category: 'migration', files: ['ops/ro-stack/sql/015-test.sql'] }, hooks: h.hooks });
+  const web = await deploy({ repo: f.repo, target: f.target, item: { id: 'w', category: 'web', files: ['ops/ro-stack/dashboard.mjs'] }, hooks: h.hooks });
+  // A v1 receipt as the previous main tool wrote it, its backups/ dir (no receipt) and an unreadable receipt.
+  const state = path.join(f.target, ...STATE_DIR.split('/')), oldId = '20261013T2200-old', v1 = path.join(state, oldId);
+  fs.mkdirSync(path.join(v1, 'prev'), { recursive: true });
+  fs.mkdirSync(path.join(state, 'backups'));
+  fs.writeFileSync(path.join(v1, 'receipt.json'), JSON.stringify({ schema: 'single-item-deploy-receipt-v1', id: oldId, status: 'DEPLOYED', started_at: '2026-10-13 22:00:00', finished_at: '2026-10-13 22:01:00',
+    tiers: ['web'], actions: [], action_results: [], backup: { path: path.join(state, 'backups', 'old.sql'), sha256: 'x', bytes: 1, tables: ['char'] }, files: [{ path: 'a.js', op: 'write', tier: 'web', prev_sha256: 'y', prev_bytes: 1 }] }));
+  fs.mkdirSync(path.join(state, 'broken'));
+  fs.writeFileSync(path.join(state, 'broken', 'receipt.json'), '{not json');
+  const before = snapshot(f.target);
+  const l = list({ target: f.target });
+  assert.equal(l.last, web.id);
+  const byId = Object.fromEntries(l.deploys.map((d) => [d.id, d]));
+  assert.deepEqual(Object.keys(byId).sort(), [oldId, 'broken', mig.id, web.id].sort());
+  assert.equal(byId[web.id].item, 'w'); assert.equal(byId[web.id].status, 'DEPLOYED'); assert.equal(byId[web.id].last, true);
+  assert.deepEqual(byId[web.id].backups.prev_files, ['ops/ro-stack/dashboard.mjs']);
+  assert.equal(byId[web.id].backups.prev_dir, path.join(state, web.id, 'prev'));
+  assert.equal(byId[mig.id].backups.dump, path.join(state, mig.id, 'tables.sql'));
+  assert.deepEqual(byId[mig.id].backups.dump_tables, ['char', 'inventory']);
+  const old = byId[oldId];
+  assert.equal(old.schema, 'single-item-deploy-receipt-v1'); assert.equal(old.status, 'DEPLOYED'); assert.deepEqual(old.tiers, ['web']);
+  assert.equal(old.backups.dump, path.join(state, 'backups', 'old.sql')); assert.deepEqual(old.backups.prev_files, ['a.js']);
+  assert.equal(byId.broken.status, 'RECEIPT_UNREADABLE');
+  const s = status({ target: f.target, id: oldId });
+  assert.equal(s.deploy_status, 'DEPLOYED'); assert.deepEqual(s.files, [{ path: 'a.js', op: 'write', prev_saved: true }]);
+  assert.equal(status({ target: f.target }).id, web.id, 'status without --id reads LAST');
+  assert.throws(() => status({ target: f.target, id: '../x' }), /STATUS_ID_INVALID/);
+  assert.throws(() => status({ target: f.target, id: 'nope' }), /DEPLOY_ID_NOT_FOUND/);
+  for (const args of [['list'], ['status', '--id', mig.id]]) {
+    const r = spawnSync(process.execPath, [TOOL, ...args, '--target', f.target], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stdout);
+    assert.ok(['LIST', 'STATUS'].includes(JSON.parse(r.stdout).status));
+  }
+  assert.deepEqual(snapshot(f.target), before, 'list and status write nothing');
+  const empty = list({ target: path.join(f.dir, 'no-target') });
+  assert.deepEqual([empty.last, empty.deploys], [null, []]);
 });

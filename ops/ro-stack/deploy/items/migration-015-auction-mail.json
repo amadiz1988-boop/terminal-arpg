@@ -1,0 +1,8 @@
+{
+  "id": "migration-015-auction-mail",
+  "category": "migration",
+  "ref": "origin/main",
+  "files": [
+    "ops/ro-stack/sql/015-g8l-auction-mail.sql"
+  ]
+}
