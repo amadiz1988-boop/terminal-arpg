@@ -1,3 +1,24 @@
+## 2026-10-14T18:05:40+08:00 | G8L-193 | Native #9 LOW-2 修正＋Web PR #73 開立 RESULT
+
+- 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium。START：CONTROL_LOG 40f049f9／Linear ab6188de。授權：專案管家 17:44（17:52 重述）。
+
+**(B) Native #9 LOW-2：已修，已推送**
+- ghost-island-rathena fix/G8L-193-afk-loop：c3e81940 → 1c2887277a41a347e09819cef9d75277072d4afa（獨立 commit，一般 fast-forward push）。
+- 做法：存倉拒收改為終止原因 STORAGE_ITEM_REJECTED，轉可接指令的 IDLE／BLOCKED，不重試、不收尾、不付費返場；重啟維持停機（persistent_agent.cpp:749-750、:6105-6107；afk_restore.inc:113-115）。同趟同時遇到倉庫滿仍以 STORAGE_FULL 為準。沒選「跳過拒收物品繼續行程」，因為拒收清單會在返場時清掉，可能重新觸發付費出發。
+- 玩家提示：GOAL_BLOCKED reason=STORAGE_ITEM_REJECTED，facts.message「有物品無法存入倉庫，掛機已停止，請檢查背包物品」，不再顯示「補給重試已用盡」。使用者 16:42 規則不變。
+- test-afk-loop.cpp:179-181 還原 m1_switch_block 真實停機步驟，斷言 IDLE／BLOCKED／原因／訊息、無收尾、無返場、無購買；:228-230 新增重啟仍停機。docs/G8L-193-pr9-findings.md 加 LOW-2 列。
+- 測試：test-afk-loop.py 76/76 PASS；test-storage-route.py 25/25 PASS；build-and-test-pa-contract.ps1 PA_COMMAND_CONTRACT_PASS 143 cases。Test-GoalBlockedSource.ps1 失敗 SAFE_IDLE_WITHOUT_REASON（death standby_reason 那一處），c3e81940 上同一處同樣失敗（行號 7887→7891 僅因新增 4 行），非本次新增。完整 Native CI／Release Rebuild 本輪未跑。
+
+**(A) Web：PR #73 已開**
+- https://github.com/amadiz1988-boop/terminal-arpg/pull/73 ，分支 fix/G8L-193-storage-full-web，head 71561be63bf2be853edd9ab7d2acc36524126750（529f6882 → 5b7ba95f → 71561be6）。
+- 5b7ba95f：產品 commit，加入 GOAL_BLOCKED/STORAGE_ITEM_REJECTED 提示「物品無法存倉」＋紀錄行，補測試（20/20 PASS）。
+- 71561be6：獨立 commit，照 #72 作法把 CONTINUATION_SELF_CHECK_PIN 改釘 5b7ba95f，未跳過任何測試。
+- 本機 CI（同一 runner，main e4fa1ed3 vs head 71561be6）：vitest／structure／scenario 兩端 PASS；offline 同 5 項、glass 同 2 項、viewport 同 EXIT_1；原本多出的 2 項 KRM（HP60 rehearsal、tooling-only continuation）已通過。完整跑時另有 4 項 KRM 失敗（test-krm-dashboard-entry 3 項 PowerShell 檢查、test-krm-source-browser-runner 1 項 Chrome debug 逾時），單獨重跑這 4 個 KRM 檔 57/57 PASS，判為環境不穩定；main 那次也有 1 項不穩定的 KRM 失敗。
+- 合併後仍需依 KRM 重新認證 release identity。已在 PR 內文請 Codex 用 sol 做唯讀審查，併入 193 組。
+
+不讀正式機目錄、不推 main、不 force push、不 merge、未用本機憑證呼叫 GitHub API。Browser／LIVE／部署 NOT_RUN。
+
+Refs G8L-193
 ## 2026-10-14 17:58:39 +08:00 | G8L-105／G8L-116 | zeny-status-run START
 
 工作：model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1 第 8 行。範圍是上午 Opus enum／部署工具 ISSUES 的狀態查核；只有缺陷尚未修正才修改既有 PR。STATUS.md 已先寫入，FIX_NEEDED: no。
