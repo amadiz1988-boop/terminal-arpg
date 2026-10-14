@@ -1,3 +1,15 @@
+## 2026-10-14T20:35:12+08:00 | G8L-216 | G8L-216: PR 76 修正 sol 第二輪 7 HIGH＋1 MEDIUM RESULT（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 022abd45、Linear bf348317。依據：sol 審查 ce170a0d（issuecomment-6167502123）。
+- PR #76 新 head fa7235f0506142b6fae5bc07b5f0958507afba69（df459f71 → 24c41098 八項修正 → fa7235f0 獨立 re-pin CONTINUATION_SELF_CHECK_PIN 至 24c41098）。未 rebase／amend／force push。
+- 逐項（FIX_MINIMAL，各一回歸測試，修正前 8 項皆因該 finding 失敗、修正後通過）：#2 非遞迴 mkdir 原子占用部署 ID，EEXIST 才換；#4 回滾任何寫入前核對前一版存在／bytes／SHA-256 與資料備份（ROLLBACK_COPY_MISSING／ROLLBACK_COPY_CORRUPT／BACKUP_CORRUPT）；#5 實體路徑限制於 target 內（PATH_OUTSIDE_TARGET），回滾 ID 只接受單段（ROLLBACK_ID_INVALID）；A1 回滾 reload／restart 失敗或 verify 未過記 ROLLBACK_PENDING 可重試；A2 只有 ROLLED_BACK 視為完成，DATA_PENDING 重試續作 restoreData；A3 層級判定用 backendSrc ∪ backendTgt；A4 入向相依納入目標 closure 仍在的引用者；A5 /ro/ 對齊 Dashboard publicRoot + pathname.slice(1)。
+- 測試（同 checkout 依序 main→head）：KRM main 584/586（1 fail）、最終 head 607/610（2 fail：Windows CRLF token port 兩邊同；real isolated Chrome 偶發，24c41098 時 PASS）；re-pin 前 NOT_TOOLING 2 項，re-pin 後 PASS；Structure PASS（AGENTS.md 399 行）；Scenario dry-run exit 0；vitest 133/133；工具測試 24/24。
+- 非正式演練（rehearsal4，全 stub，事後已清除）：PASS 10/10。config 未掛機 DEPLOYED 1079 ms／ROLLED_BACK 706 ms；config 原本掛機 DEPLOYED／ROLLED_BACK，未送掛機指令；static compact-bar.css 只換檔無 map 動作 DEPLOYED 568 ms／ROLLED_BACK 152 ms；data 備份 char_reg_num DEPLOYED 1509 ms／ROLLED_BACK data=RESTORED（通過備份 SHA 核對）；回滾後 SHA-256 全回原值。輸出無假帳密或假 DB 密碼。
+- 待決：自動回滾變 ROLLBACK_PENDING 時 deploy 仍回 FAILED_ROLLED_BACK，是否另設 FAILED_ROLLBACK_PENDING；pending 重試會整段重跑含再次重啟 map-server；目標目錄須先存在。第三輪待決（mapReady、修正版重啟腳本、cid 150111 409、備份範本未實測、dispatch 第 117 行）維持。
+- 請 @Codex sol 審查最新 head fa7235f0506142b6fae5bc07b5f0958507afba69。
+- 未部署正式機、未 merge、未讀正式機目錄、未開啟或執行 restart-map-5d.ps1、未執行真實 DB 指令、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-216
 ## 2026-10-14T20:33:50.012+08:00 | G8L-145 | PR #75 Sol 差異複審 START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1 命令核實；獨立審查者，作者為 Claude Cli 管家。
