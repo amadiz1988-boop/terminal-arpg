@@ -37,13 +37,24 @@ export function normalizeGachaIntent(action, body) {
     if (body.poolVersion !== 'g8l125-pools-v1') fail(422, 'GACHA_POOL_VERSION_INVALID');
     payload = { machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration };
   } else {
-    // Native draft only admits this placeholder; no card deduction intent yet.
-    // TODO(G8L-125 待使用者裁定 #5)
-    // TODO(G8L-125 待使用者裁定 #6)
-    // Inventory/storage eligibility is decided; exact source identity and
-    // successful storage deduction still require the Native mutation contract.
-    // TODO(G8L-125 待使用者裁定 #8)
+    // One source slot per command (contract g8l125-gacha-native-storage-payout §1).
+    // Card list, batch, rates and capacity stay Native policy-pending (#5 #6 #8 #14).
     payload = { inventoryGeneration: body.inventoryGeneration };
+    if (body.source !== undefined) {
+      if (!GACHA_REDEEM_SOURCES.includes(body.source)) fail(422, 'GACHA_PAYLOAD_INVALID');
+      if (!int(body.itemId, 1) || !int(body.amount, 1) || body.amount > 2147483647 ||
+          !body.itemIdentity || typeof body.itemIdentity !== 'object' || Array.isArray(body.itemIdentity) ||
+          !Object.keys(body.itemIdentity).length) fail(422, 'GACHA_PAYLOAD_INVALID');
+      if (body.source === 'storage') {
+        if (!int(body.storageIndex) || !int(body.storageGeneration, 1)) fail(422, 'GACHA_PAYLOAD_INVALID');
+        payload = { ...payload, source: 'storage', itemId: body.itemId, amount: body.amount,
+          storageIndex: body.storageIndex, storageGeneration: body.storageGeneration, itemIdentity: body.itemIdentity };
+      } else {
+        if (!int(body.inventoryIndex)) fail(422, 'GACHA_PAYLOAD_INVALID');
+        payload = { ...payload, source: 'inventory', itemId: body.itemId, amount: body.amount,
+          inventoryIndex: body.inventoryIndex, itemIdentity: body.itemIdentity };
+      }
+    }
   }
   const envelope = ['action', 'commandId', 'expectedRevision', ...Object.keys(payload)];
   if (Object.keys(body).some((key) => !envelope.includes(key))) fail(422, 'GACHA_PAYLOAD_INVALID');
@@ -61,17 +72,40 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING');
 }
 
+const plainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const intOrNull = (v, min = 0) => v === null || int(v, min);
+function redeemBlock(x, intent) {
+  if (!plainObject(x) || !GACHA_REDEEM_SOURCES.includes(x.source) || !int(x.itemId, 1) || !int(x.amount, 1) ||
+      !int(x.sourceIndex) || !plainObject(x.itemIdentity) || !int(x.inventoryGenerationBefore)) return false;
+  const storage = x.source === 'storage';
+  if (storage ? !int(x.storageGenerationBefore, 1) : (x.storageGenerationBefore !== null || x.storageGenerationAfter !== null)) return false;
+  if (intent) return intOrNull(x.storageGenerationAfter, 1) && intOrNull(x.sourceAmountBefore) && intOrNull(x.sourceAmountAfter);
+  return (storage ? x.storageGenerationAfter === x.storageGenerationBefore + 1 : true) &&
+    int(x.sourceAmountBefore) && int(x.sourceAmountAfter) && x.sourceAmountBefore - x.sourceAmountAfter === x.amount;
+}
+// Receipt states: REJECTED (no value moved), CONFIRMED (invariants below hold),
+// ACCEPTED/UNCERTAIN (intent only: pending reconciliation, never success or failure).
 export function parseGachaReceipt(value, context = null) {
   const r = value;
-  // Exact rejection-only schema from Native persistent_agent_gacha.hpp.
-  // A future mutation contract must add authoritative before/after readback.
   if (!r || r.schema !== 'g8l125-gacha-receipt/1' || !uuid.test(r.commandId ?? '') ||
       !['GACHA_DRAW', 'GACHA_REDEEM'].includes(r.operation) || !int(r.charId, 1) ||
       !(r.accountId === null || int(r.accountId, 1)) || !int(r.resultingRevision) ||
-      r.status !== 'REJECTED' || r.outcome !== 'REJECTED' || typeof r.reason !== 'string' ||
-      r.mutated !== false || r.currencyItemId !== 60000 || r.currencyDelta !== 0 ||
+      typeof r.reason !== 'string' || r.currencyItemId !== 60000 ||
       !Array.isArray(r.prices) || r.prices.length || !Array.isArray(r.rewards) || r.rewards.length)
     return null;
+  if (r.status === 'REJECTED') {
+    if (r.outcome !== 'REJECTED' || r.mutated !== false || r.currencyDelta !== 0) return null;
+  } else if (r.operation === 'GACHA_REDEEM' && r.status === 'ACCEPTED') {
+    if (r.outcome !== 'UNCERTAIN' || r.mutated !== null || !int(r.currencyDelta, 1) || r.currencyAfter !== null ||
+        r.inventoryGenerationAfter !== null || r.picklog !== null || !redeemBlock(r.redeem, true)) return null;
+  } else if (r.operation === 'GACHA_REDEEM' && r.status === 'CONFIRMED') {
+    const p = r.picklog, x = r.redeem;
+    if (r.outcome !== 'CONFIRMED' || r.mutated !== true || !int(r.accountId, 1) || !int(r.currencyDelta, 1) ||
+        !int(r.currencyBefore) || r.currencyAfter - r.currencyBefore !== r.currencyDelta ||
+        !int(r.inventoryGenerationAfter) || !redeemBlock(x, false) || r.inventoryGenerationAfter === x.inventoryGenerationBefore ||
+        !Array.isArray(p) || p.length !== 2 || p[0]?.itemId !== x.itemId || p[0].amount !== -x.amount || p[0].type !== 'N' ||
+        p[1]?.itemId !== 60000 || p[1].amount !== r.currencyDelta || p[1].type !== 'N') return null;
+  } else return null;
   if (context && (r.commandId !== context.command.commandId || r.charId !== context.command.charId ||
       r.accountId !== Number(context.account.accountId) || r.resultingRevision !== context.command.resultingRevision ||
       r.status !== context.command.status || r.operation !== (context.command.action === 'service_gacha_draw' ? 'GACHA_DRAW' : 'GACHA_REDEEM')))

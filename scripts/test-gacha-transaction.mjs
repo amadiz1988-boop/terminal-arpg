@@ -173,3 +173,89 @@ test('client retains UUID/payload through timeout and reload; validates rejectio
   assert.equal(gacha.parseGachaReceipt({ ...row.receipt, mutated: true }), null);
   assert.deepEqual(gacha.parseGachaReceipt(row.receipt), row.receipt);
 });
+
+const ident = { itemId: 4001, refine: 0, card: [0, 0, 0, 0], bound: 0 };
+const storageBody = (o = {}) => ({ commandId: randomUUID(), expectedRevision: 7, inventoryGeneration: 9, source: 'storage',
+  itemId: 4001, amount: 2, storageIndex: 12, storageGeneration: 34, itemIdentity: ident, ...o });
+const inventoryBody = (o = {}) => ({ commandId: randomUUID(), expectedRevision: 7, inventoryGeneration: 9, source: 'inventory',
+  itemId: 4001, amount: 2, inventoryIndex: 7, itemIdentity: ident, ...o });
+
+test('redeem emits exact 7-field storage and 6-field inventory payloads; everything else is rejected', () => {
+  const s = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
+  assert.deepEqual(Object.keys(s).sort(), ['amount', 'inventoryGeneration', 'itemId', 'itemIdentity', 'source', 'storageGeneration', 'storageIndex']);
+  const i = gacha.normalizeGachaIntent('service_gacha_redeem', inventoryBody()).payload;
+  assert.deepEqual(Object.keys(i).sort(), ['amount', 'inventoryGeneration', 'inventoryIndex', 'itemId', 'itemIdentity', 'source']);
+  const bad = [
+    [storageBody, { source: 'guild' }], [storageBody, { amount: 0 }], [storageBody, { amount: 2147483648 }],
+    [storageBody, { storageGeneration: 0 }], [storageBody, { storageIndex: -1 }], [storageBody, { itemIdentity: null }],
+    [storageBody, { itemIdentity: {} }], [storageBody, { inventoryIndex: 1 }], [storageBody, { price: 5 }], [storageBody, { currencyDelta: 6 }],
+    [inventoryBody, { storageGeneration: 3 }], [inventoryBody, { inventoryIndex: undefined }], [inventoryBody, { storageIndex: 1 }],
+  ];
+  for (const [make, change] of bad) assert.throws(() => gacha.normalizeGachaIntent('service_gacha_redeem', make(change)), /GACHA_PAYLOAD_INVALID/);
+  const b = storageBody(); delete b.storageGeneration;
+  assert.throws(() => gacha.normalizeGachaIntent('service_gacha_redeem', b), /GACHA_PAYLOAD_INVALID/);
+});
+
+const redeemReceipt = (status, source = 'storage', o = {}) => {
+  const storage = source === 'storage', confirmed = status === 'CONFIRMED';
+  return { schema: 'g8l125-gacha-receipt/1', commandId: randomUUID(), operation: 'GACHA_REDEEM', accountId: 2000001, charId: 150001,
+    resultingRevision: 77, status, outcome: confirmed ? 'CONFIRMED' : 'UNCERTAIN', reason: confirmed ? 'OK' : 'GACHA_RESULT_UNKNOWN',
+    mutated: confirmed ? true : null, currencyItemId: 60000, currencyDelta: 6, currencyBefore: 10, currencyAfter: confirmed ? 16 : null,
+    inventoryGenerationAfter: confirmed ? 6 : null, weeklyCountBefore: null, weeklyCountAfter: null, prices: [], rewards: [], request: {},
+    redeem: { source, itemId: 4001, amount: 4, sourceIndex: 12, itemIdentity: ident, inventoryGenerationBefore: 5,
+      storageGenerationBefore: storage ? 9 : null, storageGenerationAfter: storage && confirmed ? 10 : null,
+      sourceAmountBefore: 6, sourceAmountAfter: confirmed ? 2 : null },
+    picklog: confirmed ? [{ itemId: 4001, amount: -4, type: 'N' }, { itemId: 60000, amount: 6, type: 'N' }] : null, ...o };
+};
+
+test('CONFIRMED receipts must satisfy every Native invariant', () => {
+  for (const source of ['storage', 'inventory']) {
+    const ok = redeemReceipt('CONFIRMED', source);
+    assert.deepEqual(gacha.parseGachaReceipt(ok), ok);
+  }
+  const base = redeemReceipt('CONFIRMED');
+  const mutate = (fn) => { const r = structuredClone(base); fn(r); return gacha.parseGachaReceipt(r); };
+  for (const fn of [
+    r => { r.currencyAfter = 17; }, r => { r.currencyDelta = 0; r.currencyAfter = 10; },
+    r => { r.redeem.sourceAmountAfter = 3; }, r => { r.inventoryGenerationAfter = 5; },
+    r => { r.redeem.storageGenerationAfter = 11; }, r => { r.redeem.storageGenerationAfter = null; },
+    r => { r.picklog.pop(); }, r => { r.picklog[0].amount = 4; }, r => { r.picklog[1].amount = 5; },
+    r => { r.picklog[0].type = 'S'; }, r => { r.picklog = null; }, r => { r.mutated = null; },
+    r => { r.accountId = null; }, r => { r.prices = [{ itemId: 1 }]; }, r => { r.rewards = [{ itemId: 1 }]; },
+    r => { r.redeem.source = 'guild'; }, r => { r.operation = 'GACHA_DRAW'; },
+  ]) assert.equal(mutate(fn), null);
+  const inv = structuredClone(redeemReceipt('CONFIRMED', 'inventory')); inv.redeem.storageGenerationBefore = 9;
+  assert.equal(gacha.parseGachaReceipt(inv), null);
+});
+
+test('ACCEPTED/UNCERTAIN intent receipt parses as pending, never success; context must match the command row', () => {
+  const r = redeemReceipt('ACCEPTED');
+  assert.deepEqual(gacha.parseGachaReceipt(r), r);
+  for (const fn of [x => { x.mutated = false; }, x => { x.currencyAfter = 16; }, x => { x.picklog = []; }, x => { x.outcome = 'CONFIRMED'; },
+    x => { x.inventoryGenerationAfter = 6; }, x => { x.operation = 'GACHA_DRAW'; }]) {
+    const x = structuredClone(r); fn(x); assert.equal(gacha.parseGachaReceipt(x), null);
+  }
+  const command = { commandId: r.commandId, charId: r.charId, resultingRevision: 77, status: 'ACCEPTED', action: 'service_gacha_redeem' };
+  assert.deepEqual(gacha.parseGachaReceipt(r, { command, account }), r);
+  assert.equal(gacha.parseGachaReceipt(r, { command: { ...command, status: 'CONFIRMED' }, account }), null);
+});
+
+test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without retry', async () => {
+  const saved = new Map(), sent = [];
+  const storage = { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
+  const c = createGachaClient({ storage, newId: randomUUID, request: async (u, o) => { sent.push(o.body); throw Error('timeout'); } });
+  const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_redeem: true } } };
+  const payload = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
+  await assert.rejects(c.submit('redeem', entry, payload), /timeout/);
+  const body = JSON.parse(sent[0]);
+  const mk = (status, reasonCode, receipt) => ({ commandId: body.commandId, charId: entry.charId, expectedRevision: 7, status,
+    reasonCode, resultingRevision: 77, confirmedAt: status === 'CONFIRMED' ? '2026-10-14T20:00:00+08:00' : '',
+    receipt: { ...receipt, commandId: body.commandId, request: payload } });
+  const accepted = mk('ACCEPTED', 'GACHA_RESULT_UNKNOWN', redeemReceipt('ACCEPTED'));
+  assert.equal(c.isUncertain(accepted), true);
+  assert.equal(c.settle(accepted, account.accountId), false); assert.notEqual(c.pending, null);
+  assert.equal(sent.length, 1);
+  assert.equal(c.settle(mk('CONFIRMED', 'OK', { ...redeemReceipt('CONFIRMED'), mutated: null }), account.accountId), false);
+  assert.equal(c.settle(mk('CONFIRMED', 'OK', redeemReceipt('CONFIRMED')), account.accountId), true);
+  assert.equal(c.pending, null);
+});
