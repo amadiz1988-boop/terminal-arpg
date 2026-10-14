@@ -157,16 +157,16 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ## 部署與容量
 
-所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
-
-GitHub First Production 硬規則（2026-10-14 G8L-216 改版，23:06 MVP 裁定）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。範圍由工具依項目自動推導並逐條列理由，不做全 repo 掃描、引用者搜尋或引用數擴張；目標狀態以 hook 實查（SHOW TABLES、服務在線），缺的前置條件明列。只備份會被覆蓋的部分（該項檔案、前一版 binary、被改的設定檔、DB 寫入前只 dump 受影響資料表）；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。完成＝所需服務在線（map＝map-server 在線且 char 已連線）；只有服務掛掉或健康檢查失敗才回滾該項。冒煙另以 `smoke` 指令執行，只回報，不阻擋部署也不觸發回滾。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
-過渡：Native map-server binary 與 `npc/**` 可走單一項目工具的 native／npc 類別；Native 原始碼建置與 `private-assets/**` 仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、工具以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
-（以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 條件以該處為準。）
-
-### 單一項目分級部署（2026-10-14，G8L-216）
-
-使用者決定：每次部署只上一個項目，類別為 web、static、backend、config、flag（改一行 KEY=VALUE）、native（map-server binary）、npc、migration（解析 SQL 受影響資料表）。plan 為乾跑，不寫任何檔；deploy 需 `--execute true`，`--production true` 才接正式 hook；rollback 以 `--id` 只換回該項。
-已移除的誤判：TABLE_MIGRATION_NOT_DEPLOYED、docs／private-assets 的 CO_DEPLOY_REQUIRED、API／EVENT_BACKEND_NOT_DEPLOYED、冒煙 150111 阻擋、回滾後冒煙；CO_DEPLOY／BROKEN 最多列警告。前端檔載入的依賴在目標缺時，自動從來源提交補入並逐檔列理由，來源也沒有則以 MISSING_FRONTEND_DEPENDENCY 阻擋（23:27 裁定）。重啟腳本、mapReady 與 MariaDB 路徑用 repo 預設並可由環境變數覆寫。工具 `ops/ro-stack/single-item-deploy.mjs`，契約見[單一項目分級部署 V1](docs/project-control/single-item-deploy-v1.md)；舊流程完整保留為備援。
+### 單項部署流程（2026-10-15 使用者定案，取代單一項目部署工具；舊工具與舊腳本程式保留但停用、不再修，視窗一律隱藏）
+正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
+1. **列清單**：列出一起換上、也一起換回的最小檔案／資料表組合，每項寫來源（repo 路徑＋提交）、PROD 絕對路徑、新增／修改／刪除、原本是否存在、所屬服務與為何屬於這次改動；清單外一律不碰。
+2. **核對前置**：只查清單檔案直接用到的 import／export、路徑與 SQL 前置（表、欄位）在 PROD 是否存在；清單外的東西缺了就停下回報，不自己補。
+3. **備份**：只把清單上的檔備份到 `<唯一 id>/prev/`（新增檔記 ABSENT），確認備份可讀後才動 PROD；動 DB 只 dump 被動到的表。重啟 dashboard 時另 dump `dashboard.mjs` 啟動 SQL（約 4813–5040 行）動到的 17 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、web_preferences、web_character_releases、web_character_grants、web_voice_messages（小表，合計 < 1 MB），以及 `inventory` 中 `nameid=7060` 的列；`char` 只有 ADD INDEX IF NOT EXISTS，不 dump。
+4. **切換**：先把所有新檔放到暫存位置再一次切換；換 Native exe 前先正常關閉該服務。切換做到一半或 SQL 失敗，就用 prev/ 與 dump 還原已改部分後停下（第 4 步本身的失敗處理，一律執行，不算回滾）。
+5. **重啟**：只重啟需要的服務並記下副作用（dashboard 會跑啟動 SQL；map 會跑 NPC OnInit、玩家斷線）；只有瀏覽器載入的靜態檔不需重啟。
+6. **確認在線**：在固定等待時間內確認 process 在、實際埠 3307／6901／6122／5122 與 dashboard 8788 有監聽，並解析 health JSON 確認 `ok:true`（不能只看 HTTP 200）；「檢查失敗」與「服務掛掉」分開記錄。
+7. **紀錄**：開始時就建立紀錄（id、清單、備份路徑、時間），每完成一步就追加，最後寫入最終狀態與在線結果。
+**回滾**：服務活著但功能不對算缺陷，往前修，不自動回滾；只有服務真的掛掉才把整個項目的 prev/ 換回並重啟，只回滾這一項。smoke 另外跑，只回報，不擋部署也不觸發回滾；不做 SHA 固定、smoke 關卡、整包驗證。
 
 ### Storage Growth Containment V1
 
