@@ -1,3 +1,10 @@
+## 2026-10-14 10:46:13 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 複審 START（Claude Cli 管家）
+
+對象 = Web PR #62 新 head 7fb91df29f7c8a9d64dafb7c42d30285aec52e56（上次審查 6b578f35，本次差異 1 個 commit、12 個檔案）；Native PR #5 新 head 8635bc91ce457a31daa72e966137f68abef85722（上次審查 45de1b3a，本次差異 1 個 commit、6 個檔案）。開發方稱已修正 H1、H2、M1-M3，並記錄 LOCAL_CI_PASS（CONTROL_LOG 5ec8a76e）。前次審查 RESULT 見 control-log 58fadc88。
+重點 = 逐項驗證 H1（KRM 接受 enum superset）、H2（新 SQL 登錄進 release 工具）、M1（Native schema 就緒檢查涵蓋 enum 成員）、M2（重建來源、reference schema、Native 契約與 SQL 測試）、M3（ALTER 加 WAIT 與 INSTANT），並檢查有無回歸，重跑相關測試。
+執行 = 新的 Claude Code 隱藏執行，model=claude-opus-5-5 effort=medium，標準速度；權限只有 Read/Grep/Glob，production 目錄 Read-deny；使用新的 detached worktree .codex\pr62-7fb9 與 .codex\npr5-8635。
+限制 = 不讀 production、不合併、不部署。結論為 CLEAN，或列出問題。
+
 ## 2026-10-14 10:46:04 +08:00 | G8L-195 | 04-buy-150039 WRITE START
 
 工作：已授一次性兩角救援，Native正常商店支援指定數量，live catalog紅藥水單價10，購47瓶花470，保留4Zeny，沒有grants。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
