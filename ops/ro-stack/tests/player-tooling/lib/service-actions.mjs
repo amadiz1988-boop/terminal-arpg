@@ -16,22 +16,30 @@ function definition(action, name, group, declarations, files, before, expression
 
 function merchantDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/merchant-contract.mjs', 'ops/ro-stack/dashboard/merchant-ui.mjs'];
-  const declarations = ['integer', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
-  const row = { itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 2, unitPrice: 10, maxQuantityPerCommand: 100 };
+  const declarations = ['integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
+  const row = { itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 2, unitPrice: 10, maxQuantityPerCommand: 100, category: 'popular' };
   const shop = { npcName: '#G8L_HubShop', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY', buy: [row], sell: [row] };
   const before = { charId: 1, revision: 10, inventoryGeneration: 8, zeny: 100, consistent: true, available: true,
-    inventory: [row], shops: [shop] };
+    map: shop.targetMap, catalogScope: { accountId: 1, charId: 1, sessionScope: 'protocol-fixture', npcName: shop.npcName, targetMap: shop.targetMap },
+    contentVersion: 'a'.repeat(64), categories: [{ id: 'popular' }], category: 'popular', inventory: [row], shops: [shop] };
+  const state = snapshot => ({ ...snapshot, shops: [{ ...snapshot.shops[0], buy: [] }] });
+  const categoryPath = '/api/merchant?category=popular&npcName=%23G8L_HubShop&targetMap=g8l_hub';
   const result = [];
   for (const action of actions.filter(a => a.kind === 'request' && a.file === files[1] && a.callee === 'this.request')) {
-    if (action.owner === 'refresh') {
-      result.push(definition(action, '商店開啟與商品讀回', 'merchant', declarations, files, before,
-        'subject.refresh()', [{ request: request('/api/merchant'), response: before }],
-        [['subject.state', 'IDLE'], ['subject.snapshot.shops[0].buy[0].itemId', 501], ['subject.snapshot.zeny', 100]]));
+    if (action.owner === 'refresh' || action.owner === 'selectCategory') {
+      const d = definition(action, action.owner === 'refresh' ? '商店開啟與商品讀回' : '商店分類商品讀回', 'merchant', declarations, files, before,
+        action.owner === 'refresh' ? 'subject.refresh()' : "subject.selectCategory('popular')",
+        [...(action.owner === 'refresh' ? [{ request: request('/api/merchant?view=state'), response: state(before) }] : []),
+          { request: request(categoryPath), response: before }],
+        [['subject.state', 'IDLE'], ['subject.snapshot.shops[0].buy[0].itemId', 501], ['subject.snapshot.zeny', 100]]);
+      if (action.owner === 'selectCategory') d.initialize += 'subject.applyState(before);';
+      result.push(d);
       continue;
     }
     for (const operation of ['BUY', 'SELL']) {
       const after = { ...before, revision: 11, inventoryGeneration: 9, zeny: operation === 'BUY' ? 90 : 110,
-        inventory: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }] };
+        inventory: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }],
+        shops: [{ ...shop, sell: [{ ...row, inventoryGeneration: 9, amount: operation === 'BUY' ? 3 : 1 }] }] };
       const receipt = { commandId, status: 'CONFIRMED', operation, npcName: shop.npcName, targetMap: shop.targetMap,
         itemId: 501, quantity: 1, inventoryIndex: operation === 'BUY' ? -1 : 2, unitPrice: 10, totalAmount: 10,
         zenyBefore: 100, zenyAfter: after.zeny, inventoryGenerationBefore: 8, inventoryGenerationAfter: 9, resultingRevision: 11 };
@@ -40,7 +48,7 @@ function merchantDefinitions(actions) {
         ...(operation === 'SELL' ? { inventoryIndex: 2, inventoryGeneration: 8 } : {}) };
       const command = { commandId, status: 'CONFIRMED', resultingRevision: 11, receipt };
       const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } },
-        { request: request('/api/merchant'), response: after }];
+        { request: request('/api/merchant?view=state'), response: state(after) }];
       if (action.owner === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
         response: { commandId, status: 'QUEUED' }, status: 202 });
       const d = definition(action, `商店${operation === 'BUY' ? '購買' : '販售'} ${action.owner}`, 'merchant', declarations, files, before,
@@ -49,6 +57,7 @@ function merchantDefinitions(actions) {
         [['subject.state', 'CONFIRMED'], ['subject.pending', null], ['subject.busy', false], ['subject.snapshot.zeny', after.zeny],
           ['subject.snapshot.inventory[0].amount', after.inventory[0].amount], ['subject.snapshot.inventoryGeneration', 9]],
         { terminal: { commandId, beforeRevision: 10, receiptRequired: true, receipt, readback: after }, commandResult: command });
+      d.initialize += "subject.applyState(before); subject.cache.set(subject.scopeKey + ':popular', before.shops[0].buy); subject.applyState(before);";
       if (action.owner !== 'submit') d.initialize += `subject.pending=${JSON.stringify({ charId: 1, commandId, operation })};`;
       result.push(d);
     }
