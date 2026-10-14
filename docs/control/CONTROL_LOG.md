@@ -1,3 +1,11 @@
+## 2026-10-14T23:35:00+08:00 | G8L-207/G8L-211 | START native-split-2014-review-run v162 重開（接續審查）
+- model=gpt-6.1-sol effort=ultra（codex-cli 0.162.1，serena 停用，隱藏視窗）；專案管家 23:32 核准
+- 原 PID 17584 自約 23:20 卡 Reconnecting、無 RESULT，已 taskkill /T；舊 log 存 codex-prev-2333.log，HANDOFF.md 記錄進度
+- 新 launcher PID 47004 → codex node 44764；PROMPT 前加「先讀 HANDOFF.md 與最新 DECISIONS」；DECISIONS_2335_RELAUNCH 取代本 run 的 21:28 STOP
+- 範圍不變：只審 G8L-207 eade537d／G8L-211 8e458e0f，不改被審分支、不 push／PR／merge／deploy
+- 同時結束卡住且已有 RESULT 的 supply-weight-slider-run（43852）、items77-run（23468）、g223-portal-loop-run（47452）
+
+Refs G8L-207
 ## 2026-10-14T23:30:41+08:00 | G8L-184 | PR #70 測試工具與離線 CI 合併 main
 
 隱藏 Sonnet（claude-sonnet-5-5 medium）審查 PR70_RESOLUTION.diff：MERGE_OK，無 H/M。衝突僅 CURRENT_STATUS.md 與 debug-tool-registry.json，兩邊內容皆保留、JSON 可解析；PR 對 main 僅新增（24 檔），未動產品程式。vitest 175/175、player-tooling 63/63；lint 27 錯與 main 基準相同；KRM 34 項中 5 項失敗（g8l166-native-contract、player-live-acceptance、rehearsal、tooling-continuation、web-only-inputs），原因皆在 main 內容，PR 未觸及（逐項基準對照為近似）。核對 head a64accd9 後經專案管家核准合併 → main d40bf315。未部署。報告：C:\Users\Administrator\.codex\sonnet-rv70\REPORT.md。
