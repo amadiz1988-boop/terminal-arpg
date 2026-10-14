@@ -1,3 +1,8 @@
+## 2026-10-14T13:30:46+08:00 | G8L-209 | 赫斯提亞美術 START（補記）
+
+- model=claude-opus-5-5 effort=medium（Claude Code CLI 2.1.296，隱藏視窗）。13:30:46 啟動 PID 19196；13:56 背景建置 exit 255 中斷，13:57:13 以同一 session 007ba09b-53f2-45c3-8e13-31dd0ad12ef4 續跑 PID 41496。
+- worktree C:\Users\Administrator\.codex\hestia-art，本機分支 art/G8L-209-hestia（基底 origin/main 4a5a41a）。只新增美術資產與說明，不改遊戲程式或共用檔；不推送、不開 PR（授權美術留在本機，待 private release）。
+- 參考圖 C:\Users\Administrator\g8l-art-ref\hestia\（sheet／fullbody／closeup）。規格：服事 Lv1-40 八方向 idle／walk／詠唱 sprite，加七福神風格卡圖。Prompt 已禁止讀取 production 目錄。
 ## 2026-10-14T14:14:58.757+08:00 | G8L-171 | PR-B HARDENING LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，来源本 run launch.ps1；依 13:57 裁示續作並保留前輪變更。
