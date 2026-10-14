@@ -1,3 +1,11 @@
+## 2026-10-14T22:40:00+08:00 | G8L-165 | START CODEMAP.md 程式地圖（取代 Serena）
+
+model=claude-sonnet-5-5 effort=medium（Claude Code，無 Serena）。使用者 22:32 裁定：以文件地圖取代 Serena。
+範圍：Web（terminal-arpg）與 Native（ghost-island-rathena）各新增 CODEMAP.md，AGENTS.md 加「先讀 CODEMAP.md」與結構變更須同 PR 更新規則。僅文件，不動程式、測試、設定。
+分支 docs/G8L-165-codemap（兩 repo 各一），不合併、不部署、不動 production。
+
+Refs G8L-165
+
 ## 2026-10-14T22:33:45+08:00 | G8L-216 | MERGE START PR #76（單一項目分級部署工具）
 
 model=Grok Bot executor effort=medium（pr76-merge-deploy-run）。依專案管家 21:27 裁定 fence43 (c)（DECISIONS_2131）與使用者 08:49 授權：admin merge，以本機 CI 代替 GitHub CI。
