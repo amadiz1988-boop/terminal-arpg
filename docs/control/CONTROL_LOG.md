@@ -1,3 +1,17 @@
+## 2026-10-14 18:41 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
+
+STATUS = START
+MODEL = gpt-6.1-sol
+EFFORT = ultra
+AUTHORIZATION = 使用者 2026-10-14 18:27 授權正式部署，取代前次 500 倍；本 run 依最新完整指示執行。
+CORRECTION_OF_900b1187 = 500 倍 run 中止時有關閉 map-server。依使用者更正，18:23:21 已送出優雅關閉信號，18:23:36 正常結束後未重新啟動，停機區間為 18:23:36 至 18:34:57。18:34:57 以 restart-map.ps1 恢復，新 map-server PID 5864，ready 且已登入 Char Server。舊文「從未重啟、執行中倍率一直為 100」不能當作該停機期間的 runtime 證據。
+PREVIOUS_RUN = 500 倍設定未套用，battle_conf.txt 已還原；cardrate5-deploy-run 在找不到 map-server 的 preflight 失敗後被中止，沒有修改正式設定。歷史原文保留，本更正覆蓋相衝突敘述。
+CURRENT_OBSERVATION = 本 run 已核對 PID 5864 的正式 map-server 路徑與啟動時間 18:34:57；runtime 掉落值與目前健康將再讀回。
+SCOPE = 查正式部署版本 mob_getdroprate 與後續修正，僅修改 conf/import/battle_conf.txt 的 item_drop_card_min: 500、item_drop_card_max: 500，三項卡片倍率維持 100。優先熱重載，必要時只用指定 restart-map.ps1 優雅重啟；確認 ready 與 Successfully logged on to Char Server。
+ACCEPTANCE = runtime min/max/倍率讀回；一般、BOSS、MVP 卡片有效率抽樣；TEST_PLAYER 登入及掛機打怪；失敗立刻還原上一版並確保 map-server 持續服務。
+EXCLUSIONS = 不部署程式碼、不帶 main、不跑 KRM 全套、不含 Native #5、不修改 branch protection、transaction 或 lease，不 force，不改其他 worktree，前兩個 run 僅讀取與執行使用者指定的重啟腳本。
+EVIDENCE_ROOT = C:/Users/Administrator/.codex/worktrees/cardrate5b-deploy-run
+
 ## 18:36 | G8L-212 | RESULT #72 M1/M2 修正（Claude Opus 5.5 medium）
 
 時間：2026-10-14 18:36（台灣時間）｜執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜START 日誌 2e939d7f
