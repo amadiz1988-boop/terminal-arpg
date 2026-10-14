@@ -1,3 +1,33 @@
+## 2026-10-14T23:55:17+08:00 | CONTROL_LOG | 規則備註：0d056846 改寫既有標題
+
+model=grok-bot-executor。來源：專案管家 23:53 日誌補記派工；本輪 controllog-fixups-2327-run。
+
+commit 0d0568462fdac326896c28e1105bd1c57dc50f9b（G8L-125: 更正 Native 契約 CONTROL_LOG 台灣時間）直接修改既有 START／RESULT 標題時間戳（15:xx→23:xx）並改寫既有 RESULT 正文一行，違反「只新增、不改不搬既有行／標題」規則。本筆只新增備註；該 commit 不還原。自此刻起 CONTROL_LOG 僅允許置頂新增。
+
+Refs CONTROL_LOG
+## 2026-10-14T23:55:17+08:00 | G8L-216 | RESULT PR #87：migration 015 已部署；PR 仍審查中
+
+- model=grok-bot-executor；來源：專案管家 23:53 補記；事實取自 CONTROL_LOG 頂部 DEPLOY RESULT（23:51）與 GitHub PR #87（OPEN）
+- PR #87「G8L-216: 部署工具改寫為最小範圍單項部署」分支 fix/G8L-216-generic-deploy-mvp，head c61d7f90；狀態 OPEN、未合併，仍在審查
+- migration 015：以 #87 分支工具（c61d7f90）於 23:50:33 plan READY → deploy DEPLOYED；deploy id 20261014T235033-migration-015-auction-mail；11/11 表（CREATE IF NOT EXISTS，原不存在、無 dump）；SHOW TABLES 複查 11/11；/api/health 200、map-server 在線
+- 前端部署暫停；#87 兩個 MEDIUM 由 Opus 修正中（見既有 DEPLOY RESULT）；smoke 未跑
+
+Refs G8L-216
+## 2026-10-14T23:55:17+08:00 | G8L-220 | RESULT 150040 阿修羅關東煮救援結案（補記自 Linear）
+
+- model=grok-bot-executor；來源：專案管家 23:53 補記。CONTROL_LOG 原僅有 23:12:33 BLOCKED；本筆只新增，不改既有行
+- 事實取自 Linear G8L-220 留言 00d79e6e（2026-10-14 23:36）：結案為救援完成，不再對角色寫入；負重 71.3%（<80%），已恢復正常打怪，最後擊殺 23:19（台灣時間）；23:20–23:26 外部指令判斷為玩家本人操作，不再寫入、不覆蓋玩家設定；原目標 moc_fild01／紅水 max12 不強制執行
+- 前序既有紀錄：START 21:34:23（rescue-150040-run）；DECISIONS_2131 授權；23:12:33 RESULT BLOCKED EXTERNAL_COMMANDS_AFTER_CHECKPOINT（外部 stop／configure_supply_policy）；證據目錄 rescue-150040-run（RESULT.md 等）
+- 本筆未對角色寫入、未部署、未改產品碼
+
+Refs G8L-220
+## 2026-10-14T23:55:17+08:00 | G8L-28 | START 商人商品分類分頁（補記：實際約 23:10+08:00 開工）
+
+- model=grok-bot-executor；來源：專案管家 23:53 補記。既有日誌最早為 23:39:45「PR #88 開立」與 23:41:45「START 修正 H1／M1」；開工 START 缺漏，故置頂補記
+- 實際開始約 2026-10-14T23:10+08:00（台灣時間）；隱藏 Opus（claude-opus-5-5 medium）於 shop-tabs-28／feat/G8L-28-shop-tabs 接續，重用 codex/g90-merchant-category-f35-20261010 @0fccd808
+- 後續事實見既有條目：23:39:45 PR #88 開立（head 3d71b9fc）、23:41:45 修正 START、23:43:26 RESULT 合併 main 2b06dab2
+
+Refs G8L-28
 ## 2026-10-14T23:51:00+08:00 | G8L-216 | DEPLOY RESULT 後端（救援／拍賣／商人／轉蛋）＋ migration 015
 - 後端：23:44 以 main 工具（c6209b4c，--files 明列 13 檔，ref c6209b4c）plan PASS → deploy；dashboard 23:44:18 重啟，/api/health 200；map-server 19:23 起在線。CLI 輸出被中斷，deploy id 待工具 list 指令取得
 - migration 015：23:50:33 以 #87 分支工具（c61d7f90）plan READY → deploy DEPLOYED，id 20261014T235033-migration-015-auction-mail；11 表全為 CREATE IF NOT EXISTS 且原不存在，無 dump；工具 SHOW TABLES 複查 11/11 存在；/api/health 200、map-server 在線
