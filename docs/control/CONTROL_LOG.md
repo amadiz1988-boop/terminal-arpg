@@ -1,3 +1,9 @@
+## 2026-10-14T15:51:00+08:00 | G8L-210 | 紅媽媽美術暫停（使用者指示）
+
+- 執行者：Claude Cli 管家；專案管家預先核准本條記錄。
+- 決策：使用者於 2026-10-14 15:51（台灣時間）暫停 G8L-210 全部紅媽媽美術，包括動畫，因出現競品、全力衝專案進度。
+- 定稿圖保留：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；已記錄於 CONTROL_LOG 5d9c1dd1。圖像未提交進 Git，不寫入 `art/G8L-210-eris`。
+- 卡狀態：改回 Backlog。本輪不產圖、不做動畫、不推送 art 分支。
 ## 2026-10-14T15:51:11+08:00 | G8L-184 | Web PR #70 sol 唯讀審查 RESULT
 
 Refs G8L-184
