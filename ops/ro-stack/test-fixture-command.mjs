@@ -2,10 +2,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 const sessionIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const commandPattern = /^[a-z][a-z0-9_]{0,30}$/;
-const argumentsPattern = /^[A-Za-z0-9_,.\- ]{0,200}$/;
+const validArguments = value => Buffer.byteLength(value, 'utf8') <= 200 &&
+  Array.from(value).every(char => char.codePointAt(0) >= 32 && char.codePointAt(0) !== 127);
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const m1HealthSnapshotPattern = /^d=([01]);hp=(\d+);max=(\d+);m=([a-z0-9_]{1,31});x=(\d+);y=(\d+)$/;
-const requestFields = new Set(['fixtureRole', 'command', 'arguments', 'requestId']);
+const requestFields = new Set(['fixtureRole', 'accountId', 'characterId', 'command', 'arguments', 'requestId']);
 const fixtureRoles = new Set(['TEST_SUPERUSER', 'TEST_PLAYER']);
 
 export function fixtureTransportEnabled(kind, environment = process.env) {
@@ -15,6 +16,13 @@ export function fixtureTransportEnabled(kind, environment = process.env) {
 }
 
 export function resolveCanonicalTestFixture(registry, role) {
+  const explicit = /^TEST_ACCOUNT_(\d+)_(\d+)$/.exec(String(role));
+  if (explicit) {
+    const accountId = Number(explicit[1]), charId = Number(explicit[2]);
+    if ([accountId, charId].every(id => Number.isSafeInteger(id) && id > 0 && id <= 0xffffffff))
+      return { ok: true, role, accountId, charId };
+    return { ok: false, status: 403, error: 'fixture_identity_rejected' };
+  }
   if (!fixtureRoles.has(role))
     return { ok: false, status: 403, error: 'fixture_identity_rejected' };
   const fixture = registry?.identities?.find((entry) => entry?.logicalRole === role);
@@ -33,12 +41,16 @@ export function normalizeTestFixtureCommand(body, registry, adminContext, reques
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       Object.keys(body).some((field) => !requestFields.has(field)))
     return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
-  const fixture = resolveCanonicalTestFixture(registry, String(body.fixtureRole ?? ''));
+  if ((body.accountId !== undefined || body.characterId !== undefined) &&
+      (body.fixtureRole !== undefined || ![body.accountId, body.characterId].every(Number.isSafeInteger)))
+    return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
+  const fixture = resolveCanonicalTestFixture(registry, body.accountId !== undefined
+    ? `TEST_ACCOUNT_${body.accountId}_${body.characterId}` : String(body.fixtureRole ?? ''));
   if (!fixture.ok) return fixture;
   const { role, accountId, charId } = fixture;
   const command = String(body.command ?? '');
   const argumentsText = String(body.arguments ?? '');
-  if (!commandPattern.test(command) || !argumentsPattern.test(argumentsText))
+  if (!commandPattern.test(command) || !validArguments(argumentsText))
     return { ok: false, status: 422, error: 'invalid_fixture_command_request' };
   const id = String(body.requestId ?? requestId ?? '').toLowerCase();
   if (!commandIdPattern.test(id))
