@@ -1,3 +1,10 @@
+## 2026-10-14T13:35:33+08:00 | G8L-191 | NATIVE PR OPEN START
+
+- 依據：專案管家 13:34 中控裁定（依使用者 13:33 放寬 PR 上限）：Native G8L-191 現在推送並開 PR，只開不合，審查與 Web #64 一起做。
+- 分支 fix/G8L-191-stuck-farm-recovery，head 0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200，merge-base = origin/main efd82db5834a6e0460764f32c7e3fbd76431230b；只含 2e68e7c、a805a9b、0cdf1e3 三個 G8L-191 提交，3 檔（persistent_agent.cpp、test-stuck-farm-switch.cpp/.py）。
+- 普通 push 到 amadiz1988-boop/ghost-island-rathena，開 PR（Refs G8L-191）。部署順序固定 Native 先、Web #64 後；不合併。G8L-193 不推送。
+- 新基底完整 Native CI 尚未在此 head 重跑，不宣稱 PASS；Production 寫入 0、部署 0、force push 0。
+
 ## 2026-10-14T13:35:33+08:00 | G8L-206 | AGENTS PR CAP 10 START
 
 - 依據：使用者 2026-10-14 13:33 台灣時間指示 PR 上限放寬到 10 條；專案管家 13:34 中控裁定授權。執行者 Codex Cli 管家（直接操作，未啟動 Codex run）。
