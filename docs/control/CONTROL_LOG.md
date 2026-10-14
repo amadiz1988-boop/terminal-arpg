@@ -1,3 +1,30 @@
+## 2026-10-14T18:56:21+08:00 | G8L-193 | Web PR #73 唯讀完整審查 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 2／LOW 1。model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。START=653d3cc6383e4a5d83678aebb1a4930b6fb82f8d，已一般推送並核對遠端。
+範圍：amadiz1988-boop/terminal-arpg PR #73，head=71561be63bf2be853edd9ab7d2acc36524126750，分支 fix/G8L-193-storage-full-web；固定 main 與 merge-base=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。完整差異 9 檔、253 新增／5 刪除；Native PR #9 契約固定 658674e6a6463874bff0efb1e3fb7cb91d7e08d9。
+
+MEDIUM M1：terminal blocker 未納入 running，IDLE 仍顯示「掛機中」。dashboard.mjs:2193 至 2199、web-observation.mjs:861；下游 dashboard.mjs:12334、12573、web-observation.mjs:891、app.js:8922。Native stop_farm_runtime／defer_farm 轉 PERSISTENT_IDLE 並寫 GOAL_BLOCKED，沒有 FARM_SESSION_STOPPED，也沒有結束角色 life session；Web 仍只憑 ACTIVE 及 stopId 判定 active。以原文查詢函式、真實投影及狀態 DOM 指派重現 STORAGE_FULL、STORAGE_ITEM_REJECTED、SUPPLY_RETRY_EXHAUSTED 三種原因：running=true、endedAt=null、「掛機中」與「掛機已停止」同時存在。這是原有活動判斷在本次 terminal 停機流程的契約接線缺口。RETURN_TO_USER：交 Web 負責人最小修正停止狀態投影並補回歸。
+MEDIUM M2：重新開始遭拒後，仍有效的停止提示被持續隱藏。app.js:11519、farm-notice.mjs:36 至 44。onclick 在 act 前永久記下 dismissedEventId，act 遭拒沒有復原；完整原文 act 配 HTTP 409 ownership_conflict 替身後，執行其安排的權威輪詢，回同一 eventId=201，hidden 仍為 true。RETURN_TO_USER：交 Web 負責人以權威新 session 清除，或在失敗時撤回暫時 dismiss，補拒絕後輪詢回歸。
+LOW L1：farm-notice.mjs:8 固定聲稱「角色超重」，Native persistent_agent_afk_storage.inc:24 至 27 的相同 STORAGE_FULL 停機也涵蓋未超重但背包格數用盡。RETURN_TO_USER：交 Web 負責人改成兩種條件皆正確的停止文字。
+
+本地 CI 依序完成 head 全套後才跑 main，Windows／Node v24.12.0／Vitest 5.0.0，兩端相同 lockfile；KRM 保留 workflow 四個 skip-pattern 並指定 concurrency=1，Vitest maxWorkers=1。原始完整 CI 各一次，沒有隔離重跑替換結果；新增失敗集合為空：
+- Vitest：head 145 通過／0 失敗；main 133 通過／0 失敗。
+- KRM：兩端各 581 通過／0 失敗／1 略過，共 582；HP60-shaped rehearsal 與 this checkout self-check 皆實際通過。略過項為 retained exact HP60 build imports and re-verifies; changed receipt and owner fail closed。head 613.889 秒、main 366.327 秒。
+- Structure、scenario matrix dry-run、diff-check：兩端 exit 0。scenario 只證明離線規劃，API／Native／玩家流程維持 UNKNOWN。
+- lint：head 5 項錯誤、main 9 項錯誤。共同為 tests/local-ingest-exclusion.test.ts 的 5 個 no-explicit-any；main 另有 native-combat-log.test.ts 的 4 個 TS2345。head 失敗集合為 main 子集。
+- canonical offline：兩端各 11 個程式通過／5 失敗；共同失敗為 test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery。
+- glass：兩端各 7 通過／2 失敗；共同為 reviewed G95 app identity preserves the complete approved product、floor loader and obsolete top markup are replaced structurally。
+
+pin 5b7ba95f 是 head 的直接父提交；pin..head 僅 krm-rehearsal.mjs，classifier／allowlist／KRM 測試／workflow 未改。四組提示映射與 Native 原因相符，STORAGE_ITEM_REJECTED 獨立顯示；新 UI 僅 presentation，沒有新增存倉、付費或權威決策。三項發現全部具名處置，本輪不修改產品。
+
+證據：pr73-review-run/REVIEW.md、CI_COMPARISON.json、ci/head/、ci/main/、SOURCE_PROBE.json、source-probe.mjs、NATIVE_CONTRACT.txt、NATIVE_IDLE_STATE.txt、NATIVE_STORAGE_CONTRACT.txt。SOURCE／SQL 替身／DOM 替身分列；真實 Browser／TEST_PLAYER／Live／部署均 NOT_RUN，效能 NOT_MEASURED。GitHub hosted Ubuntu／Node 22 未由本機結果替代。
+偵錯證據檢查已執行：registry=PASS、report=FAIL；GAP-G8L193-FARM-BLOCKER-PROJECTION 尚未登記，建議內容及 Web A／B 負責人列於 DEBUG_REPORT.md，產品 READY／DONE=NO。唯讀授權維持登記表不變；審查發現與證據已完成。
+兩個產品 worktree 維持 exact SHA、tracked 零修改。測試各產生一個 scripts/__pycache__/local_ingest_policy.cpython-311.pyc；自動核准審查以 blocked by policy 拒絕清理，兩檔保留，未重試刪除。沒有操作 eris-run、正式環境、正式 DB、秘密目錄、他人程序或付費工具；未推 PR 分支、未 merge／deploy、未 force／直推 main／改 branch protection。bc9a3a33 與 _tmp_clog.md 未動，全專案進行中分支數未盤點。
+
+本 RESULT 自身提交與推送尚未執行。依指定順序，先單檔 git commit -F、每次 push 前 pull --rebase、一般推送並核對遠端與零衝突標記，再將原文發布 PR #73 與 Linear G8L-193，最後寫 DONE.md。下一步交 Web 負責人處理 findings，本輪審查於指定發布完成後停止；無需新增玩法決策。
+
+Refs G8L-193
+
 ## 2026-10-14T18:56:32.699+08:00 | G8L-106 | G8L-106: 清除逐怪卡片覆寫
 
 狀態：START。model=gpt-6.1-sol effort=ultra service_tier=default，設定來源本 run launch.ps1。
