@@ -1,3 +1,18 @@
+## 2026-10-14T11:33:32.416477+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOCAL CHECKPOINT / LIVE BLOCKED
+
+來源：afk-loop-fix-run/PROMPT.md全文、10:40/10:45覆寫、CONTROL_LOG d34b4486與前輪RESULT。接續既有G8L-193 bug卡/G8L-194決策卡，關聯G8L-191；沒有新增分支/worktree。
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，依launch.ps1。Web與Native沿用fix/G8L-191-stuck-farm-recovery。
+已完成本機工作SHA：Web 3df58f3b8ba4fd31e36fd27ea033ce4b76800871；Native e55725b6068e089c03bae2500c543e6534444127，兩工作樹clean。免費候選另以Web256d8c20、Native7c5baef移除；source/tests候選identifier查核0。
+推送：產品兩repo均NOT_PUSHED，PR/merge NOT_RUN，依PROMPT保留到PR#60合併與branch slot後。全專案進行中分支數未盤點、未確認。本筆control-log提交/push與Linear同步尚未執行，最終receipt另在當次回報，不預報成功。
+調查：10:46至10:49台灣時間正式DB READ ONLY transaction，read_only=1/in_transaction=1，26角色snapshot為24 PERSISTENT_IDLE、1 SERVICE_FAILED、1 AUTO_FARM。10人有管理recover_quarantined_to_idle、2人最後為stop_farm，其他停止/服務/導航收據逐人列出。150039/150040重啟GOAL_BLOCKED含PERSISTENT_IDLE與SUPPLY_RESTART_RETRY_REQUIRED；150035舊SERVICE_FAILED；150103/150104舊claim_agent ACCEPTED且無resident。缺少舊mode與actor，不認定全部21人均由重啟bug或玩家本人停止。G8L-195救援是其他owner，本輪未恢復真實角色。
+修正：F4/F8沿用G8L-191已測入口。F5保留owner與3次一批/5分鐘backoff、facts/cooldown落盤；F6 off-map先CAS DEFERRED再停volatile；F9 terminal失敗receipt與IDLE同交易；F10只結算owned accepted claim並清nonresident inventory projection，保留AUTH_SESSION_LOST安全隔離；F11拆精確reason；F12復原合法pending stage/target/route/timer，invalid intent保存bytes後CAS IDLE，權威/身份/CAS/交易未知仍隔離。部分/零購藥由Native實際單價與readback，保留既有返程費與私有5分鐘backoff，沒有免費路徑。
+測試：Web完整9檔148PASS；Native AFK26PASS、指令23PASS、restore32PASS、command contract143矩陣案例/772PASS行、M1 alignment20source checks與policy assertions PASS；兩修改單元MSVC /Zs PASS。修前Web8FAIL/7PASS，Native23項5FAIL/18PASS，AFK24項16FAIL/8PASS，層級與doubles限制列明。Debug registry/report final PASS sha256:b88cf492d7298682。
+既有阻擋：lint9錯誤、tsc4nullable錯誤在未改檔案。候選與7c5baef supply-recovery同36PASS/2FAIL、death-source同Substring負長度，NO_FIX/保留baseline證據；完整Native驗證未全綠。
+部署與驗收：Production mutation/deploy/restart=0、轉蛋變更0、第二套runtime0。Browser hidden IAB不可用、Chrome visible=false不支援，BROWSER_UI_BLOCKED；各玩家延遲指標NOT_MEASURED；真實循環0/2、正式重啟NOT_RUN。只停止本run啟動且核對command line/port的Node fixture PID32688，未終止其他程序或git。容量32MiB計畫guard PASS，清理自己的exe/obj/cmd與tsc中間檔，證據保留。
+決策與並行：本輪依PROMPT不施工HP/坐下回血/回城按鈕。唯讀Linear確認10:48後續HP/SP決策已由G8L-196其他owner處理，本輪不覆寫該決策；部分購藥差異請PC與G8L-196整合，避免重複施工。base>66且Zeny不足正常返程費仍SUPPLY_RETURN_FUNDS_BLOCKED；death return HP不足仍DEATH_RECOVERY_HP_UNSAFE。沒有以新免費圖/回血規則填補這兩個界線。
+下一步：PC確認PR#60與branch slot後核對exact SHA、push兩repo、核准GitHub connector開draft PR(main base/G8L-191標題/關聯193194)、Opus5.5 medium review。轉蛋LIVE後依canonical Native先Web後、rehearsal全綠、owned lease/complete manifest/rollback/health，正式test角色完成兩輪/重啟/Browser与量測，再判定Done。三卡本輪均不標Done。
+證據：afk-loop-fix-run/RESULT.md、CHARACTER_EVIDENCE.md、db-idle-current.json/db-history.json/db-last-intent.json、afk-final-26/switch-final-23/restore-final-candidate receipts、完整tests與baseline logs。19產品檔，低於900行預估，大檔淨減。LOCAL_SOURCE_CHECKPOINT=YES；PRODUCT_DONE=NO。
+
 ## 2026-10-14T11:32:55+08:00 | G8L-171 | PR65 TRACKING CARD
 
 追蹤卡是 G8L-171
