@@ -1,3 +1,18 @@
+## 2026-10-14T22:58:46+08:00 | G8L-125 | v162 接續倉庫扣卡與轉蛋收尾 RESULT
+
+model=gpt-6.1-sol effort=ultra；已核對本 run v162 codex.log 啟動紀錄。接續被停止的 PID 37008；原 START=490a17c01339cee56546ba9866b5014badbc720a，內文 START=ff3ecadeac8ae7a54ef34b50cbec5a073bf1019c，Linear START=157b6d6b-44db-41f8-906d-872a9c600778。
+STATUS=BLOCKED_NATIVE_CONTRACT + PR_GROUP_LIMIT + CLEANUP_POLICY；PRODUCT_DONE=NO。
+裁定：使用者 2026-10-14 21:23 確認「轉蛋兌換時，卡片可直接從倉庫扣用，不必先領到背包」。前輪已記錄 docs/research/QUESTIONS.md、GACHA_REDEEM_SOURCES=inventory/storage 與上述 Linear START；本輪核讀後保留，已插卡／清單／批次／比例仍 OPEN。
+SOURCE：前輪 a406647c 記錄來源裁定與回歸，3dcc93d01b4cabaaae26102ecc26e061d2297b61 重釘 KRM pin 至 a406647c；本輪沒有新增產品修改。分支 feat/G8L-125-gacha-web-transaction；本 run 保持 detached。指定普通 push 回應 Everything up-to-date，遠端同 SHA；未 push main、force push、reset 或新增 worktree。
+FIRST_BROKEN_TRANSITION：Web normalizeGachaIntent 的 redeem 只有 inventoryGeneration，拒絕 source/itemId/storageIndex/storageGeneration；parseGachaReceipt 只接受 REJECTED、mutated=false、currencyDelta=0。原子倉庫扣卡／發幣、倉庫 identity/index/generation、帳號 scope、成功冪等收據與 before/after 權威讀回尚缺。保留 GACHA_NATIVE_CONTRACT_PENDING 與預設停用。Canonical Native 未找到文件引用的 gacha header，當前 Native 原始碼／runtime 狀態 UNKNOWN；未以文件替代 live 證據。
+TESTS：沿用前輪原始收據，沒有重跑。Vitest 在 8e76c540 為 133 PASS／8 files；與目前 HEAD 的 app/game/lib/hooks/components/tests、設定／依賴及 structure checker Git diff 為空。轉蛋交易 6/6、帶私有素材 Web 6/6、structure／scenario PASS。3dcc93d0 指定 KRM 自檢 2 PASS／0 FAIL／0 SKIP；完整 KRM 614 total／612 PASS／1 FAIL／1 SKIP，FAIL 為 executable token port preserves krm-dashboard-phase.ps1，前序固定 main 6678ce85 亦有此 FAIL。Lint 9 筆、types 4 筆、offline 16 程式中 5 FAIL 與前序比較一致。ALL_LOCAL_CHECKS_PASS=NO；未對目前 main 14c85862 重跑 CI。
+PR：本輪連接器讀回 Web 11 PR／10 個主卡組，Native 6 PR；同主卡跨 repo 去重共 11 組，超過 10 組上限。沒有 feat/G8L-125-gacha-web-transaction 的既有 PR；開 PR=BLOCKED_PR_GROUP_LIMIT。未修改、合併或關閉他卡 PR。全專案進行中分支數未確認，PR 卡組數與分支數分列。
+CLEANUP：前輪自動核准審查拒絕刪除兩個指定 base/main 的 scripts/__pycache__，理由 blocked by policy，deletionExecuted=false。本輪保留目錄與 cleanup-blocked.json，不重試、不改用其他刪法、不移除 worktree、不碰其他快取。
+DECISIONS：已讀最新相關決策；22:35 解除 20:13 FREEZE；#76 已 merged，merge SHA=b94410d5ec59fdf04fedc67f9388ac0088715c58，GitHub metadata 已核對；初次 origin/main 讀回 b94410d5，最新 fetch 為 14c85862c585df74643053575792b1e17cd0e382，係他線合併，本輪沒有移動 main。本 run 原始禁止 merge／deploy 的約束仍適用。部署／重啟／玩家資料／GM／Production／live Browser 均 NOT_RUN；首頁載入、API p50/p95、操作反應、long task／FPS=NOT_MEASURED。
+EVIDENCE：RESULT.md、BLOCKED.txt、.g125-evidence/relaunch-readback.json 及前輪原始 logs／JSON；保留 .g125-evidence/stuck-37008-2250 與 .g125-private-assets，不 stage、不 commit。Review 處置：Native 缺口 RETURN_TO_USER；PR 上限與清理拒絕 NO_FIX；既有 KRM/lint/types/offline 失敗 NO_FIX，均有具體阻擋／前序證據，未擴大 scope。
+NEXT：Native owner 補齊成功倉庫交易契約與未決產品政策；中控先釋放 PR 卡組名額；指定清理由核准審查允許後處理。此 run 停在可追溯 BLOCKED，不執行發布或成功交易。
+SYNC：本筆 CONTROL_LOG 自身 SHA／push／Linear 同步當下尚未執行；單獨 commit、pull --rebase、零衝突標記、保留 bc9a3a33 與 _tmp_clog.md，再普通推送 origin/control-log 並核讀後，將本筆原文同步 Linear。最終同步結果記錄 RESULT.md 與本次對話，未遞迴產生日誌。未推送項目只有本機 RESULT／BLOCKED／測試證據及私有素材，依任務保持 untracked。
+
 ## 2026-10-14T22:53:47+08:00 | G8L-112 | RESULT 拍賣場 DECISIONS_2239、Web #83＋Native #15、Sonnet 複審 CLEAN
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T22:57:53+08:00 | G8L-220 | MERGE DONE PR #79 → main 14c85862
