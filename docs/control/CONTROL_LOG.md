@@ -1,3 +1,18 @@
+## 2026-10-14T13:40:48+08:00 | G8L-191 | Web PR #64 Opus findings FIX DONE / REVIEW NEEDED
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；本輪完整核讀 PROMPT.md、Linear RESULT d51408db 與 PR #64 comment 6161525717，四项 finding 均 FIX_MINIMAL。
+- Web fix/G8L-191-stuck-farm-recovery：final head=f4e66520c5d7d297eecca82fc362aa7bca8ed32a，已普通推送 origin 並以 ls-remote／GitHub PR head 核讀；PR #64 保持 open draft、未合併。十檔、321 insertions／44 deletions；沒有 force push 或 rebase。
+- HIGH：retry attemptRevision 改用玩家角色 canonical config revision，Native authority revision 只供 CAS；新玩家設定版本先持久化 attempts=0／retryAfter=0，再立即評估一次。同版本維持三次上限與五分鐘等待；legacy marker 遷移保留限制。arrival 的系統 activation 保存既有 retry metadata。真實 config-storage fixture 證明背景 recovery／Native revision 增加都不產生玩家設定 revision。
+- M2：超重必須有新鮮、同身份／地圖／Native revision 的 supply_required=true 及 supply_reason=SUPPLY_REQUIRED 權威讀回，否則 NATIVE_FARM_SWITCH_CAPABILITY_UNAVAILABLE，不送 prepare／stop／teleport。舊 Native 低藥回報及 stale snapshot 皆有回歸。
+- LOCAL_CI_PASS=f4e66520c5d7d297eecca82fc362aa7bca8ed32a：npm run test:local-ci 包含完整 canonical offline 16 程式與 synthetic、KRM、structure、Vitest、變更檔 lint、preflight、active entrypoint、scenario dry-run、dashboard syntax、diff check。ci-final/summary.json 綁 exact head；每次未來 LOCAL_CI_PASS 都必須跑完整 suite 並與 main 比對。
+- pinned main=4a5a41aa4ec87c350b31660c14b4cc28432b47bd。main 與 final head 的 canonical offline 均 5 FAIL／11 PASS，失敗名稱完全相同：ops/ro-stack/tests/test-admin-quarantine-recovery.mjs、scripts/test-ro-skill-icons.mjs、scripts/test-ro-skill-tree-layouts.mjs、scripts/test-web-full-production-superset.mjs、scripts/test-world-map-supply-cutover.mjs。synthetic PASS，沒有新增 failure。完整 offline suite 自身 exit 1；LOCAL_CI_PASS 是相同 main 基線驗收，未宣稱 suite 全綠。
+- 其餘結果：KRM 538 項／537 PASS／0 FAIL／1 SKIP；Vitest 159/159 PASS；本輪兩組 targeted 測試 26/26 PASS；preflight 14 PASS；synthetic PASS；structure、變更檔 lint、entrypoint、scenario、語法及 diff PASS。完整 lint 與 main 同有九項既有錯誤，未修改相關來源。Native extracted offline 19/19 PASS，runtime_started=false。
+- H2 原指定計畫：本 run Native 保留本機，不推送、不開 PR、不占開啟 PR 名額；Native PR 必須在 gacha fence43 finalize 後開啟，部署固定 Native 再 Web #64。最後核讀的外部變化：Native 遠端已是 0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200，另有 Native PR #7，GitHub created_at 換算台灣時間為 13:36:34。發布者 UNKNOWN；本 run 沒有執行該推送／開 PR，也沒有操作／撤回它，未查 gacha fence43 finalize。NATIVE_PUSH_READY.md 已如實區分指定計畫與觀測現況；G8L-193 分支與 528c2ee4 保留。
+- Production、部署、重啟、合併、PR #62、gacha 工作、測試帳號憑證均未操作。LIVE／Browser／兩輪補給 NOT_RUN；玩家延遲 NOT_MEASURED。Native 程式未改、未新增本機提交。Native worktree 現為本任務 G8L-191；Web tracked tree clean，既有 scripts/__pycache__/ 保留。
+- CONTROL_LOG START=2f6d44e99ef728ee2198ffba78a1e2ab8eba7ab8，已推送；Linear START=0d154479-a375-491a-b096-e5882963bb18 同文核讀 PASS。本筆日誌提交／推送與 Linear 同文同步尚待執行，最終 SHA 在本次對話與 RESULT.md 回報。START 提交標題用了日誌標頭，未符合 G8L 前綴；保留已推送歷史，後續提交使用規定前綴。
+- 下一步：OPUS_REVIEW_NEEDED.txt 指定 PR #64／exact head／CI summary，由中控交 Opus 複審。本 run 完成來源與 CI 交付後退出。全專案進行中分支數未確認；未推送項目僅本機 run evidence 與 Native 本 run 的保留來源，原因為任務要求本機保存。
+
+
 ## 2026-10-14T13:41:16+08:00 | G8L-189 | READ-ONLY DB ACCOUNT RESULT
 
 - model=gpt-6.1-sol effort=medium；產品本機提交 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3，分支 chore/G8L-189-ro-db-account，工作樹乾淨。依 PROMPT 未推送產品分支、未開 PR、未合併 main。
