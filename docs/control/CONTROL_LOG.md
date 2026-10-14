@@ -1,3 +1,30 @@
+## 2026-10-14T11:00:43.060+08:00 | G8L-169 | READ_ONLY PASS / PR_A START
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR63已合併main961c698a9852e9a114989d8ed1578a7466b916d4；MERGE DONE b50518ea4bef9c762a74b65fcaa17dde7db23dff已推送，Linear cba06b9b-e2ad-4bba-a749-bcc300f65186同文同步成功。
+
+2026-10-14T10:56:48.7189157+08:00至10:57:02.6578406+08:00，Production唯讀核對：交易目錄只有admission、journal、manifest、web-only-plan、web.attempt、web.intent六檔；journal READY rev1、stages空；原lease4ae56880-ce65-4d9e-acc9-e787bc0eec66 ACTIVE fence42；pending等於lease並status READY；state drift OPEN／KRM_WEB_ONLY_PENDING、fence42。7535前代檔及2152原不存在路徑完全未變。run_root不存在、對應receipt不存在、attempt pid35788已結束、無executor lock／競爭actor／三項deploy lock。login36828／char13668／map28808／Dashboard37376／MariaDB9348原身分維持，OpenKore0，兩項health GET200／ok=true。
+
+pin SHA256：
+- admission.json = 87A560576CD6722C6F8C95E423BC38FBF92BFCB82C0B3EEF11B637AC0548DF2D
+- journal.json = EF4247068DE9AE5AA81FF235D1DB7AB7F0BD5126CF3B6CECB0C2A9F8282EFA20
+- manifest.json = F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B
+- web-only-plan.json = A8ECEEAB4CC50FD11C7F936DBB6E2CCCEEFEEAB64F2E47B1D5C9427E71A5CDC0
+- web.attempt.json = 8E41CBA7F7EED6D2C7B12A72AC4D5DC513B33211A2A67EF95B8C608584471D72
+- web.intent.json = 184AC0B21044FAB55D3850C9E0825EBB6F35B0A8C609C2F31860E5EA43599D6E
+- production-deployment-state.json = 283605A7AA9562799A04A674231378B2FA2919AFD1BEAB528F858709A99755CA
+- production-deployment-lease/lease.json = 1D85ACC9AC7A2607BC0E2B167078CC49D2E5765EF427D5F644FD5F5790D09FE8
+- krm-successor.pending.json = F38FCC285A684F694F9965A2B6CB3C0C4B4754A064B1A5C5228D938EF48AA9D3
+
+Web維持74290a56ce7015c9b951f713f326bd6625ef9e22，deploy PC10_G8L162_HP60_NATIVE_FORWARD_20261012；Native208b9d6a707b12015e4f155e7a628b782a25b94b，三binary hash與state相符。
+
+唯讀原始證據PRODUCTION_READ_ONLY.json SHA256 b0adaa0544988872b650febf4a4727f4e2886da67b92f3520edb589d860671a6保留。初版檢查器誤把stages空物件當陣列、production_drift字串當物件，產生兩項本機判定錯誤；READ_ONLY_ASSESSMENT.json依同份未改寫觀測與真實schema評估16項PASS，沒有Production差異或寫入。
+
+PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既有intent／CAS前綴；固定上述pins、owner／lease／fence、dead pid、absence／receipt／preimage／runtime與canonical recovery admission；加入terminal／packet／consumed_failed_evidence識別與每個CAS中斷點隔離測試。預估8檔、約500行，保留gameplay与原交易證據。
+
+分支：將從fresh origin/main開fix/G8L-169-gacha-predispatch-close於本次既有gb-tooling2工作目錄，不新增worktree；尚未開分支或提交source。現有PR63分支已合併，待共用checkout終止確認後依正式紀錄刪除。本筆日誌commit／push待執行，PR-A source尚未推送。
+
+部署／close尚未執行；NEXT：實作 → 隔離測試與本機CI → PR_A_READY.txt → 每兩分鐘核對同head的管家Opus CLEAN → MERGE START同文 → 合併與單交易recovery authority → 重查／preclose → START同文 → close → 唯讀驗證。Refs G8L-169。
+
 ## 2026-10-14 10:58 (Asia/Taipei) — G8L-105 RE-REVIEW RESULT: CLEAN
 
 - 範圍：Web PR #62 head 7fb91df2（delta 6b578f35..7fb91df），Native PR #5 head 8635bc91（delta 45de1b3a..8635bc91）。審查方式：Opus 5.5 medium 隱藏視窗，在新的 detached worktree 唯讀執行。沒有讀 production，沒有 merge。
