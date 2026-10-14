@@ -1,3 +1,17 @@
+## 2026-10-14T13:24:33.690+08:00 | G8L-171 | FIXED TRANSACTION CLOSE DONE / LOCAL BRANCH RETIRE START
+
+- PR #66：head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4；Opus CLEAN comment 6161447164；merged main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，remote main 已核讀。
+- LOCAL_CI_PASS=09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4：完整本機 CI 552 PASS／0 FAIL／1 SKIP，直接回歸 47 PASS；evidence/web-pr-b-fix/summary.json、targeted-review-fix-final.log。
+- CLOSE START 63650473b65309c86a181ccb97120f7661d9f1f7／Linear 55ebaf09-e399-4098-a272-52d86329d127 同文核讀 PASS 後，只執行一次 v2-close-predispatch。
+- transaction PC10_G8L169_WEBCD9E_FORWARD_20261014 → FAILED_CLOSED；13:22:16 至 13:23:14 台灣時間，58.109 秒，exit 0。product_mutated=false、runtime_restarted=false；只完成既有失敗交易關閉，沒有 promotion／apply／部署／重啟。
+- PRODUCTION_POST_CLOSE.json 唯讀 PASS（10.025 秒）：fence 42 消耗一次，下一 fence 43；state drift CLOSED／deployment lease RELEASED，lease／pending／executor.lock 已釋放，沒有 web.dispatch 或 run root；原 admission／manifest／plan／intent／attempt hashes 保持；7535 baseline／2152 ABSENT 路徑保持；原 runtime 身分與健康維持、OpenKore 0。
+- 權威已發布：c3b903ea92514856a202e6a8597051db17c615db；verifier pin=merged main；authority-close/receipt.json、v2-predispatch-precheck.stdout.json、v2-close-predispatch.stdout.json、PRODUCTION_PRE_CLOSE.json、PRODUCTION_POST_CLOSE.json 皆保存。
+- Root cause：原 12:09 具體 runtime drift 比較失敗項仍 UNKNOWN，沒有原始取樣；已確認且修正的是 observed 拒絕丟失診斷。鎖前／鎖內保留相同 collector／predicates，本次兩次觀測通過。
+- 分支：fix/G8L-171-prb-observed-diagnostics 遠端已 GitHub 自動刪除；本機待以 exact merged ancestry 驗證後 detach 及 git branch -d 退休，只處理本次產品分支，不刪 worktree 或 pycache，不處理他人分支。此開始紀錄 push／Linear 同文核讀成功後執行。
+- 未推送：CI pycache 刪除遭自動審核拒絕，保留原檔且不繞過；run 證據不進產品 Git。全專案進行中分支數未確認。
+- 下一步：完成本機分支退休、PR 結果留言與 RESULT.md，新增當下 completion 紀錄；沒有進一步產品／Production 操作。
+
+
 ## 2026-10-14T13:22:39+08:00 | G8L-173/G8L-174 | ARCHIVE DONE
 
 ARCHIVE DONE（中控 13:16 授權）：Native 已合併分支清理完成。CONTROL_LOG START=302b1f8127827008234ea2b9f1dd7e4d36a944e0。tag archive/fix/G8L-173-g138-v2-save-mismatch-c6c60f2d=c6c60f2d0cba4907d5887629da98b4cfc1c6165b（PASS）；tag archive/fix/G8L-174-request-load-policy-read-failure-de32cb4f=de32cb4f8680cebd8995adae19993e8b2746b88f（PASS）。PR #3/#2 均 merged=true。遠端分支 fix/G8L-173-g138-v2-save-mismatch 刪除=True；fix/G8L-174-request-load-policy-read-failure 刪除=True。Linear G8L-173=b679dab8-0028-437d-be36-1f0d566b37b4；G8L-174=b3bf3888-1900-450f-8f28-12550bbb5984。無 force push。
