@@ -98,3 +98,5 @@ Browser 最後嘗試隱藏 IAB 得 Browser is not available: iab，Chrome visibl
 ## 12:23 分拆與 FIX2 邊界
 
 Refs G8L-191。保留新Native revision可恢復已耗盡切圖重試、只有BLOCKED stage可自動停止舊切圖、超重SUPPLY_REQUIRED與既有費用及冷卻。G8L-193文件、Native離線runner、deferred持久化及其測試移至本機fix/G8L-193-afk-loop，未推送。歷史測試數僅對原先SHA有效；本輪最終SHA完整CI由CONTROL_LOG及PR評論記錄。真實Browser、Production與延遲量測未執行。
+
+完整本機CI於d59325f8首跑534項，531 PASS、2 FAIL、1 SKIP。FIRST_BROKEN_TRANSITION為兩個KRM測試把目前checkout的pin..HEAD固定斷言為TOOLING_ONLY，實際gameplay變更被正確拒絕。FIX_MINIMAL：HP60正例透過既有seam讀取自身隔離Git fixture，要求真正TOOLING_ONLY並比對pin；原checkout正例改為隔離Git的五個實際gameplay path拒絕測試。發布工具、allowlist與預設rehearsal拒絕條件維持原值。最終head全套結果另記CONTROL_LOG與PR64。
