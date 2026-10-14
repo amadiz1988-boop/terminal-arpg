@@ -1,3 +1,10 @@
+## 2026-10-15T07:06:00+08:00 | G8L-232 | map-server.exe 單項部署 RESULT 已上線
+
+- 部署 id：G8L-232-map-20261015T070359。換檔成功，正式 exe SHA256=fe96c072…，SVN Revision 7fa090c9。
+- 停機：07:04:40 停 GhostIslandRO-CanonicalMap，舊 PID 10416 在排程停止後未退出，07:04:56 依 launcher 同樣的路徑核對方式停止；07:04:59 換檔並 Start-ScheduledTask；07:05:07 5122 重新 listen。停機約 27 秒。
+- 新 PID 37976（路徑正確、只有一個實例），排程 Running；map 已連上 char-server。
+- 3307/6901/6122/5122/8788 都在 listen，/api/health 回 {"ok":true}。
+- 備份保留於 E:\codex-archive-0618\g232-cherry-run\backups\G8L-232-map-20261015T070359\prev\，未回滾。世界樹測試另記。
 ## 2026-10-15T07:04:10+08:00 | G8L-232 | map-server.exe 單項部署 START
 
 - 部署 id：G8L-232-map-20261015T070359。使用者 07:02 核准（經專案管家轉達）。
