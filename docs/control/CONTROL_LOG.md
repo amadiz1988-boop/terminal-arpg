@@ -1,5 +1,13 @@
 ## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
+## 2026-10-14T23:03:19+08:00 | G8L-112 | MERGE DONE Native PR #15 → main e2557f45
+- model=grok-bot-executor effort=low
+- merge SHA e2557f45e3530089a1e6d8204a8594cf8ebedf94（Native）；Web #83 e8b86367
+- 不部署：11 表 migration 待部署工具修正、排在轉蛋之後
+
+Refs G8L-112
+## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T23:02:50+08:00 | G8L-112 | MERGE START Native PR #15 head 6983cf33
 - model=grok-bot-executor effort=low
 - 依 專案管家 22:54 CLEAN＋使用者核准 DECISIONS_2239 20 條；使用者 08:49 授權以本機 CI 代替
