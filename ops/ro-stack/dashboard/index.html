@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="/service-entry.css?v=service-entry-v2" />
     <link rel="stylesheet" href="/game-glass.css?v=glass-g111-mobile-v2" />
     <link rel="stylesheet" href="/hunt-settings.css?v=hunt-settings-v3" />
+    <link rel="stylesheet" href="/farm-notice.css?v=g8l-193-v1" />
     <link rel="stylesheet" href="/mobile-nav.css?v=g108-v2" />
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
@@ -506,6 +507,10 @@
             ><span id="status">讀取中</span>
           </div>
           <p id="automationNotice" class="notice"></p>
+          <section id="farmNotice" class="farm-notice" role="status" aria-live="polite" hidden>
+            <strong class="farm-notice-title"></strong>
+            <p class="farm-notice-body"></p>
+          </section>
           <div id="canaryPanel" class="canary-panel" hidden>
             <p id="controllerBadge" class="controller-badge" hidden></p>
             <div class="controls canary-controls">
@@ -1446,6 +1451,7 @@
     <script src="/original-minimap.js?v=ro-original-minimap-v1" defer></script>
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script type="module" src="/hunt-settings.js?v=hunt-settings-v3"></script>
+    <script type="module" src="/farm-notice.mjs?v=g8l-193-v1"></script>
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
     <script src="/world-map-grid-config.js?v=g111-v1" defer></script>
     <script src="/world-map-grid.js?v=g111-v1" defer></script>

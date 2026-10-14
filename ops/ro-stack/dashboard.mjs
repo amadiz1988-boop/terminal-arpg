@@ -2189,6 +2189,12 @@ async function readNativeFarmStats(characterId) {
         `WHERE char_id=${charId} AND event_type='LOOT_ACQUIRED' ` +
         `AND event_id >= ${startId}${upperBound} GROUP BY 1;`,
     );
+    // Latest Native goal blocker since this start; a newer FARM_SESSION_STARTED clears it.
+    const blockerRow = (String(await sql(
+      `SELECT event_id,event_type,facts FROM persistent_life_event WHERE char_id=${charId} ` +
+        `AND event_type IN ('STORAGE_FULL','GOAL_BLOCKED') AND event_id >= ${startId} ` +
+        `ORDER BY event_id DESC LIMIT 1;`,
+    ) ?? '').split(/\r?\n/).filter(Boolean)[0] ?? '').split('\t');
     const active = sessionStatus === 'ACTIVE' && !stopId;
     const endedAt = stopMs ?? (sessionStatus === 'ACTIVE' ? null : sessionEndedAt);
     const items = (lootRaw ? lootRaw.split(/\r?\n/) : [])
@@ -2214,6 +2220,9 @@ async function readNativeFarmStats(characterId) {
       kills: Math.max(0, Number(String(killsRaw).trim()) || 0),
       deaths: Math.max(0, Number(String(deathsRaw).trim()) || 0),
       items,
+      blocker: blockerRow[1]
+        ? { eventId: Number(blockerRow[0]), eventType: blockerRow[1], facts: parseLifeEventFacts(blockerRow[2]) }
+        : null,
     };
   } catch (error) {
     if (persistentLifeEventSchemaUnavailable(error)) return { available: false };

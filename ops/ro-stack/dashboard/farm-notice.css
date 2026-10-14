@@ -1,0 +1,23 @@
+/* G8L-193 farm blocker hint; reuses the game-glass tokens. */
+#game .farm-notice,
+.farm-notice {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-line, rgb(255 255 255 / 62%));
+  border-left: 4px solid #c0392b;
+  border-radius: 10px;
+  background: var(--glass-fill, rgb(255 255 255 / 58%));
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 24%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  color: var(--glass-ink, #1c2a3a);
+  font-family: var(--glass-font, 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif);
+  overflow-wrap: anywhere;
+}
+.farm-notice[hidden] { display: none; }
+.farm-notice[data-tone='light'] { border-left-color: #d9a420; }
+.farm-notice .farm-notice-title { display: block; margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #a3241a; }
+.farm-notice[data-tone='light'] .farm-notice-title { color: #8a6100; }
+.farm-notice .farm-notice-body { margin: 0; font-size: 13px; line-height: 1.5; }

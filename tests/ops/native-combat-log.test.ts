@@ -10,6 +10,7 @@ describe('native SERVER_AGENT combat log projection', () => {
     expect([...NATIVE_COMBAT_EVENT_TYPES].sort()).toEqual(
       [
         'FLY_WING_RELOCATED',
+        'GOAL_BLOCKED',
         'LOOT_ACQUIRED',
         'MAP_CHANGED',
         'MONSTER_ATTACK',
@@ -19,6 +20,7 @@ describe('native SERVER_AGENT combat log projection', () => {
         'NPC_INTERACTION',
         'SESSION_ENDED',
         'SESSION_STARTED',
+        'STORAGE_FULL',
       ].sort(),
     );
   });

@@ -724,6 +724,8 @@ export const NATIVE_COMBAT_EVENT_TYPES = Object.freeze([
   'LOOT_ACQUIRED',
   'MAP_CHANGED',
   'FLY_WING_RELOCATED',
+  'STORAGE_FULL',
+  'GOAL_BLOCKED',
   'NPC_INTERACTION',
   'SESSION_STARTED',
   'SESSION_ENDED',
@@ -750,6 +752,30 @@ function monsterLineFields(event) {
   const suffix =
     Number.isSafeInteger(entityId) && entityId > 0 ? ` (${entityId})` : '';
   return { facts, name, suffix };
+}
+
+// Fallback log lines when Native omits facts.message; keys are eventType:reason.
+const FARM_BLOCKER_LINES = Object.freeze({
+  'STORAGE_FULL:STORAGE_FULL': '倉庫已滿，暫停存倉，請整理倉庫',
+  'GOAL_BLOCKED:STORAGE_FULL': '倉庫已滿，掛機已停止，請整理倉庫',
+  'GOAL_BLOCKED:SUPPLY_RETRY_EXHAUSTED': '補給重試已用盡，掛機已停止，請檢查補給設定',
+});
+
+// Latest Native farm blocker for the in-game hint. STORAGE_FULL keeps farming,
+// so it only applies while the farm session is active.
+export function projectFarmBlocker(blocker, active = false) {
+  if (!blocker) return null;
+  const eventType = String(blocker.eventType ?? '');
+  const facts = parseLifeEventFacts(blocker.facts);
+  const reason = String(facts.reason ?? '');
+  if (!FARM_BLOCKER_LINES[`${eventType}:${reason}`]) return null;
+  if (eventType === 'STORAGE_FULL' && !active) return null;
+  return {
+    eventId: Number(blocker.eventId) || 0,
+    eventType,
+    reason,
+    line: nativeLifeEventLine({ eventType, facts }),
+  };
 }
 
 // Translate one native ledger fact into the combat-terminal line grammar the
@@ -792,6 +818,9 @@ export function nativeLifeEventLine(event = {}) {
       return `Map Change: ${String(event.map ?? facts.map ?? '').trim() || 'unknown'}`;
     case 'FLY_WING_RELOCATED':
       return 'Fly Wing relocated';
+    case 'STORAGE_FULL':
+    case 'GOAL_BLOCKED':
+      return String(facts.message ?? '').trim() || FARM_BLOCKER_LINES[`${type}:${facts.reason}`] || null;
     case 'NPC_INTERACTION':
       return `NPC Interaction: ${String(facts.npc ?? 'npc')}${facts.cancelled ? ' (cancelled)' : ''}`;
     case 'SESSION_STARTED':
@@ -827,6 +856,8 @@ export function projectNativeFarmStats(parsed, nativeFarm, snapshot) {
     items: Array.isArray(nativeFarm.items) ? nativeFarm.items : [],
     baseExpGained: Math.max(0, currentBase - Number(nativeFarm.baseExp ?? 0)),
     jobExpGained: Math.max(0, currentJob - Number(nativeFarm.jobExp ?? 0)),
+    // Always present (null when clear) so a merged client state drops stale hints.
+    farmBlocker: projectFarmBlocker(nativeFarm.blocker, active),
   };
 }
 

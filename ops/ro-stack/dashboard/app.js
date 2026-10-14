@@ -8933,6 +8933,7 @@ async function refreshOnce(full, latencyTrace = null) {
     $('#automationNotice').textContent = activeTask
       ? '目前正在執行任務，完成後會自動恢復掛機。'
       : '';
+    window.GhostFarmNotice?.render($('#farmNotice'), state.farmBlocker);
     $('#kills').textContent = state.kills;
     $('#deaths').textContent = state.deaths;
     $('#baseExpGained').textContent = state.baseExpGained.toLocaleString();
@@ -11515,7 +11516,7 @@ if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
     save.disabled = false;
   }
 };
-$('#start').onclick = () => act('start');
+$('#start').onclick = () => (window.GhostFarmNotice?.dismiss($('#farmNotice'), lastState?.farmBlocker), act('start'));
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
 $('#openWorldMap').onclick = () =>
