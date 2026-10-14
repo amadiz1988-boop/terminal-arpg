@@ -1,4 +1,4 @@
-## 2026-10-14 23:12:33 | G8L-220 | RESULT 150040 重啟救援 BLOCKED：同角色外部指令持續寫入
+const fs=require('fs');const p='docs/control/CONTROL_LOG.md';const e=fs.readFileSync(process.argv[1],'utf8');fs.writeFileSync(p,e+fs.readFileSync(p,'utf8'));## 2026-10-14 23:12:33 | G8L-220 | RESULT 150040 重啟救援 BLOCKED：同角色外部指令持續寫入
 
 launcher 設定 model=gpt-6.1-sol effort=ultra。已讀 DECISIONS_2301／2131，範圍僅150040／2000038、G8L-195 command queue；#79未部署API未呼叫。
 
