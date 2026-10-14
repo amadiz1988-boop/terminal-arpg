@@ -1,3 +1,14 @@
+## 2026-10-15T04:08:25+08:00 | G8L-227 | CONTROL_LOG START PR #91 合併 run
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；已讀本 run launch-v162.ps1 核對命令列；服務端模型未另量測。
+- run=C:/Users/Administrator/.codex/worktrees/pr91-merge-run；產品分支 fix/G8L-227-service-entry-combat-restricted；PR #91 OPEN，head=341d7e22735d2d57381d4ceaba6e94491bd01f1e 已由指定 gh.cmd 核對。
+- 範圍：獨立複審 0552581f..341d7e22，檢查 Claude Medium、F1–F4、R1/R2；CLEAN 後依使用者 08:49 授權，以本機 CI 代替，僅合併 #91，match-head 保護。
+- 已讀 repo AGENTS、前輪 PR91 DECISIONS、g232-fix-run 最新 DECISIONS；後者為 PR93 決策。本 run 目錄未含 repo，沿用已結束前輪的乾淨 exact-head checkout 與 control-log checkout，不新增工作副本。
+- 本筆當下已完成唯讀 delta 檢查及登記回歸：G8L-227 32/32、context/teleport-lock 61/61、F4結構工具11/11 PASS；尚未合併。剩餘最後差異核對、MERGE START 同步與指定授權留言。
+- main 既有 lint27、TS2345四項、dashboard行數預算、Merchant pin 另列，不阻擋本次來源複審。Native 離線證據沿用前輪；真實 Player Browser、正式延遲與 Production 未測。
+- 本筆尚未提交、推送或同步 Linear。產品來源修改與產品 push=0；不部署、不直推main、不force、不改保護、不讀server conf、不印機密、不kill非本run程序、不另開Codex視窗、不繞過auto-review。
+- 下一步：本筆單獨推送 origin/control-log 並同文同步 G8L-227；CLEAN 後合併並寫 RESULT.md、MERGE_DONE.txt。全專案進行中分支數未盤點；待使用者決策無。
+
 ## 2026-10-15T04:07:35+08:00 | G8L-229 | MERGE DONE PR #94
 
 - 一般 merge 完成：head 65c8cad7 → merge commit c426696a1a6804f67bfb91b99e178e1de8c2553a；PR 已留審查結論。純文件，無部署。
