@@ -679,6 +679,11 @@ async function confirmRescue(charId, { manual = false } = {}) {
   box.querySelectorAll('input[name="rescueAction"]').forEach((r) => r.addEventListener('change', () => {
     box.querySelectorAll('[data-fields-for]').forEach((f) => { f.hidden = f.dataset.fieldsFor !== selected(); });
   }));
+  // Kafra item pick: quantity follows the selected (storable) item's amount.
+  box.querySelectorAll('input[name="kafraItem"]').forEach((r) => r.addEventListener('change', () => {
+    const q = box.querySelector('[data-fields-for="storageDeposit"] [data-rescue-field="quantity"]');
+    if (q) { q.max = r.dataset.max; q.value = r.dataset.max; }
+  }));
   box.querySelector('[data-cancel]').addEventListener('click', () => el('modal').classList.remove('on'));
   box.querySelector('[data-confirm]').addEventListener('click', async () => {
     const actionId = selected();

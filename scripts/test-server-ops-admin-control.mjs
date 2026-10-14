@@ -32,6 +32,7 @@ import {
   createRescueApi,
   newRequestId,
   normalizeRescueState,
+  rescueActionForm,
   rescueStateBlocker,
   resolveRescuePath,
 } from '../ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs';
@@ -383,6 +384,7 @@ await test('rescue API config matches the backend routes: 5 POSTs + 3 GETs', () 
 // Fixture mirrors the backend rescue-state body (admin-rescue.mjs:98-103):
 // { ok, charId, accountId, online, state, live, config, kafra }.
 const identity501 = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0, favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0], options: [] };
+const identity909 = { ...identity501, itemId: 909 };
 const fullConfig = defaultCanonicalConfig(4);
 fullConfig.supply.services.buy.rules = [{ ...defaultConfigRow('buy'), item: '501', minAmount: 10, maxAmount: 100, batchSize: 50, npc: 'prontera 73 134' }];
 const RS_BODY = {
@@ -393,7 +395,9 @@ const RS_BODY = {
   live: { available: true, fresh: true, stale: false, reason: null, resident: true, revision: 106, map: 'prontera' },
   config: fullConfig,
   kafra: { accountId: 2150002, charId: 150002, storId: 0, revision: 106, inventoryGeneration: 21, storageGeneration: 7,
-    inventory: [{ inventoryIndex: 0, itemId: 501, amount: 120, inventoryGeneration: 21, itemIdentity: identity501, name: '紅色藥水' }],
+    // storable comes from the backend (docs/admin-rescue-api.md): potions are false, Etc items true.
+    inventory: [{ inventoryIndex: 0, itemId: 501, amount: 120, inventoryGeneration: 21, itemIdentity: identity501, name: '紅色藥水', storable: false },
+      { inventoryIndex: 3, itemId: 909, amount: 120, inventoryGeneration: 21, itemIdentity: identity909, name: '杰勒比結晶', storable: true }],
     storage: [], capacity: 600, usedSlots: 0, map: 'prontera', consistent: true, available: true, reason: null },
 };
 const RS = normalizeRescueState(RS_BODY);
@@ -453,16 +457,39 @@ await test('request bodies only carry keys the backend accepts', () => {
   const bad = buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply: { ...supply, weightTriggerPercent: 95 } } });
   assert.equal(bad.error, 'invalid_supply');
   assert.match(bad.detail, /weightTriggerPercent/);
-  const dep = buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '50' } }).body;
-  assert.deepEqual([dep.itemId, dep.inventoryIndex, dep.inventoryGeneration, dep.storageGeneration, dep.quantity], [501, 0, 21, 7, 50]);
-  assert.deepEqual(dep.itemIdentity, identity501);
-  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '121' } }).error, 'invalid_quantity');
-  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: withState({ kafra: { ...RS_BODY.kafra, revision: 105 } }), values: { inventoryIndex: '0', quantity: '1' } }).error, 'KAFRA_SELECTION_STALE');
-  for (const [id, values] of [['stopAfk', {}], ['setGrindTarget', { mapId: 'prt_fild08' }], ['setSupplyRules', { supply }], ['storageDeposit', { inventoryIndex: '0', quantity: '1' }]])
+  const dep = buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '3', quantity: '50' } }).body;
+  assert.deepEqual([dep.itemId, dep.inventoryIndex, dep.inventoryGeneration, dep.storageGeneration, dep.quantity], [909, 3, 21, 7, 50]);
+  assert.deepEqual(dep.itemIdentity, identity909);
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '3', quantity: '121' } }).error, 'invalid_quantity');
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: withState({ kafra: { ...RS_BODY.kafra, revision: 105 } }), values: { inventoryIndex: '3', quantity: '1' } }).error, 'KAFRA_SELECTION_STALE');
+  for (const [id, values] of [['stopAfk', {}], ['setGrindTarget', { mapId: 'prt_fild08' }], ['setSupplyRules', { supply }], ['storageDeposit', { inventoryIndex: '3', quantity: '1' }]])
     assert.deepEqual(keys(id, values), [...BACKEND_KEYS[id]].sort(), id);
   assert.equal(buildRescueBody('stopAfk', { requestId: 'r1', state: null }).error, 'rescue_state_unavailable');
   assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: null }).body, { requestId: 'r1' });
   assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: RS }).body, { requestId: 'r1', expectedRevision: 106 });
+});
+
+await test('kafra storable comes only from the backend boolean; non-storable items are never sent', async () => {
+  const inv = (rows) => withState({ kafra: { ...RS_BODY.kafra, inventory: rows } });
+  const row = (inventoryIndex, itemId, storable) => ({ inventoryIndex, itemId, amount: 5, itemIdentity: { ...identity501, itemId }, name: `#${itemId}`, ...(storable === undefined ? {} : { storable }) });
+  const mixed = inv([row(0, 601, false), row(1, 602, false), row(2, 1750, false), row(4, 1201, false), row(5, 501, false),
+    row(6, 909, true), row(7, 4001, 'true'), row(8, 7001)]);
+  assert.deepEqual(mixed.kafra.items.map((it) => [it.itemId, it.storable, it.storableKnown]),
+    [[601, false, true], [602, false, true], [1750, false, true], [1201, false, true], [501, false, true], [909, true, true], [4001, false, false], [7001, false, false]]);
+  for (const idx of [0, 1, 2, 4, 5, 7, 8])
+    assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: mixed, values: { inventoryIndex: String(idx), quantity: '1' } }).error, 'KAFRA_ITEM_NOT_STORABLE', `index ${idx}`);
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: mixed, values: { inventoryIndex: '6', quantity: '1' } }).body.itemId, 909);
+  assert.equal(rescueStateBlocker('storageDeposit', mixed), null);
+  assert.equal(rescueStateBlocker('storageDeposit', inv([row(0, 601, false), row(1, 909)])), 'KAFRA_NO_STORABLE_ITEM');
+  assert.match(rescueErrorText('KAFRA_ITEM_NOT_STORABLE'), /不可存倉/);
+  const html = rescueActionForm('storageDeposit', {}, mixed, (v) => String(v));
+  const radios = [...html.matchAll(/<input type="radio"[^>]*value="(\d+)"[^>]*\/>/g)].map((m) => [Number(m[1]), / disabled/.test(m[0]), / checked/.test(m[0])]);
+  assert.deepEqual(radios, [[0, true, false], [1, true, false], [2, true, false], [4, true, false], [5, true, false], [6, false, true], [7, true, false], [8, true, false]]);
+  assert.equal((html.match(/不可存倉/g) ?? []).length, 7 + 1, 'seven rows labelled plus the rule note');
+  assert.equal((html.match(/後端未提供 storable/g) ?? []).length, 2);
+  assert.match(rescueActionForm('storageDeposit', {}, inv([row(0, 601, false)]), String), /沒有可存倉物品/);
+  // No front-end guess list of item IDs: the API layer has no hard-coded non-storable IDs.
+  assert.doesNotMatch((await readFile(join(here, '..', 'ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs'), 'utf8')).replace(/\/\/.*$/gm, '').replace(/<div class="status-desc">[^<]*<\/div>/g, ''), /60[12]|1750/);
 });
 
 await test('result classification follows the backend state field', () => {

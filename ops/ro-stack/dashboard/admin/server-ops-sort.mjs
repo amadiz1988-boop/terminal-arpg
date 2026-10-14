@@ -238,6 +238,8 @@ export const RESCUE_ERROR_TEXT = Object.freeze({
   agent_position_unavailable: '無法取得角色權威位置',
   KAFRA_SELECTION_STALE: '倉庫或背包內容已變更，請重新開啟救援視窗',
   KAFRA_SERVICE_UNAVAILABLE: 'Kafra 倉庫服務不可用',
+  KAFRA_NO_STORABLE_ITEM: '背包沒有可存倉物品（後端 storable 全為 false 或未提供）',
+  KAFRA_ITEM_NOT_STORABLE: '此物品不可存倉（後端 storable=false 或未提供）',
   CAPABILITY_NOT_NATIVE: 'Native 尚未啟用此能力',
   BACKUP_FAILED: '操作前備份失敗，未送出指令',
   AUDIT_FAILED: '稽核寫入失敗，未送出指令',

@@ -230,7 +230,7 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.match(rescue, /recovery\.result\(/);
   assert.match(rescue, /x-ro-developer-request-id/);
   assert.match(fleet, /data-recover-char/);
-  assert.match(fleet, /async function runQuarantineRecovery\(charId\)/);
+  assert.match(fleet, /async function runQuarantineRecovery\(charId\b/);
   assert.match(fleet, /state === 'RECOVERED'/);
   assert.doesNotMatch(dashboard.slice(route, route + 1300), /web_sessions|UPDATE persistent_agent_state/i);
 });

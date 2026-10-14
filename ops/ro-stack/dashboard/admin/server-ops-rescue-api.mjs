@@ -82,7 +82,9 @@ const int = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
 //   live   – live-status view (fresh, resident, revision, map, …)
 //   config – full canonical config (revision, supply, …)
 //   kafra  – Kafra snapshot (consistent, available, reason, revision, inventoryGeneration,
-//            storageGeneration, inventory[{ inventoryIndex, itemId, amount, itemIdentity, name }])
+//            storageGeneration, inventory[{ inventoryIndex, itemId, amount, itemIdentity, name, storable }])
+//            storable is decided by the backend (docs/admin-rescue-api.md); anything other than
+//            boolean true is treated as not depositable and never sent.
 export function normalizeRescueState(body) {
   const b = body ?? {};
   const pa = b.state ?? null;
@@ -103,7 +105,7 @@ export function normalizeRescueState(body) {
       revision: int(k?.revision),
       inventoryGeneration: int(k?.inventoryGeneration),
       storageGeneration: int(k?.storageGeneration),
-      items: Array.isArray(k?.inventory) ? k.inventory : [],
+      items: Array.isArray(k?.inventory) ? k.inventory.map((it) => ({ ...it, storable: it?.storable === true, storableKnown: typeof it?.storable === 'boolean' })) : [],
     },
   };
 }
@@ -121,6 +123,7 @@ export function rescueStateBlocker(actionId, rs) {
   if (actionId === 'storageDeposit') {
     if (!rs.kafra.consistent) return rs.kafra.reason ?? 'KAFRA_READBACK_STALE';
     if (!rs.kafra.available) return rs.kafra.reason ?? 'KAFRA_SERVICE_UNAVAILABLE';
+    if (!rs.kafra.items.some((it) => it.storable)) return 'KAFRA_NO_STORABLE_ITEM';
   }
   return null;
 }
@@ -152,6 +155,7 @@ export function buildRescueBody(actionId, { requestId, state, values = {} } = {}
     if (k.revision !== revision) return { error: 'KAFRA_SELECTION_STALE' };
     const item = k.items.find((it) => it.inventoryIndex === Number(values.inventoryIndex));
     if (!item) return { error: 'invalid_item' };
+    if (!item.storable) return { error: 'KAFRA_ITEM_NOT_STORABLE' };
     const quantity = Number(values.quantity);
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > Math.min(item.amount, KAFRA_MAX_QUANTITY)) return { error: 'invalid_quantity' };
     Object.assign(body, {
@@ -294,10 +298,16 @@ export function rescueActionForm(actionId, character, rs, esc) {
   }
   if (actionId === 'storageDeposit') {
     const items = rs?.kafra?.items ?? [];
-    if (!items.length) return '<div class="status-desc">Kafra snapshot 沒有可存倉物品。</div>';
-    return `<label class="rescue-field">物品<select data-rescue-field="inventoryIndex">${items.map((it) => `<option value="${it.inventoryIndex}">${esc(it.name || `物品 #${it.itemId}`)} #${it.itemId} × ${it.amount}</option>`).join('')}</select></label>
-      <label class="rescue-field">數量<input type="number" min="1" max="${Math.min(items[0].amount, KAFRA_MAX_QUANTITY)}" data-rescue-field="quantity" value="${Math.min(items[0].amount, KAFRA_MAX_QUANTITY)}" /></label>
-      <div class="status-desc">每次一個精確物品；NPC 與倉庫選項由伺服器的新鮮 snapshot 決定。</div>`;
+    const first = items.find((it) => it.storable);
+    if (!first) return '<div class="status-desc">Kafra snapshot 沒有可存倉物品。</div>';
+    const max = (it) => Math.min(it.amount, KAFRA_MAX_QUANTITY);
+    return `<div class="kafra-items" role="radiogroup" aria-label="背包物品">${items.map((it) => `<label class="kafra-item${it.storable ? '' : ' disabled'}">
+        <input type="radio" name="kafraItem" data-rescue-field="inventoryIndex" value="${it.inventoryIndex}" data-max="${max(it)}"${it === first ? ' checked' : ''}${it.storable ? '' : ' disabled'} />
+        <span>${esc(it.name || `物品 #${it.itemId}`)} #${it.itemId} × ${it.amount}</span>
+        ${it.storable ? '<span class="badge tone-ok">可存倉</span>' : `<span class="badge tone-offline">不可存倉${it.storableKnown ? '' : '（後端未提供 storable）'}</span>`}
+      </label>`).join('')}</div>
+      <label class="rescue-field">數量<input type="number" min="1" max="${max(first)}" data-rescue-field="quantity" value="${max(first)}" /></label>
+      <div class="status-desc">可否存倉由後端 storable 判定；601、602、箭矢彈藥、裝備與藥水不可存倉。每次一個精確物品；NPC 與倉庫選項由伺服器的新鮮 snapshot 決定。</div>`;
   }
   return '';
 }
@@ -320,7 +330,8 @@ export function applySupplyEdits(supply, { fields = {}, rules = [] } = {}) {
 }
 export function collectRescueValues(box, actionId, rs) {
   const scope = box.querySelector(`[data-fields-for="${actionId}"]`);
-  const values = Object.fromEntries([...(scope?.querySelectorAll('[data-rescue-field]') ?? [])].map((i) => [i.dataset.rescueField, i.value]));
+  const values = Object.fromEntries([...(scope?.querySelectorAll('[data-rescue-field]') ?? [])]
+    .filter((i) => i.type !== 'radio' || i.checked).map((i) => [i.dataset.rescueField, i.value]));
   if (actionId === 'setSupplyRules' && rs?.supply) {
     const fields = Object.fromEntries([...scope.querySelectorAll('[data-supply]')].map((i) => [i.dataset.supply, i.value]));
     const rules = [...scope.querySelectorAll('[data-buy-rule]')].map((row) => {
