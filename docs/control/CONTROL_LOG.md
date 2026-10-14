@@ -1,3 +1,15 @@
+## 2026-10-14 18:23:08 +08:00 | G8L-105／G8L-116 | zeny-sync-run START
+
+model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。工作資料夾 C:/Users/Administrator/.codex/worktrees/zeny-sync-run；web、native、control 為本 run 全新 worktree，Git objects 亦位於本 run .repos，未編輯其他 run。
+
+範圍：Web #62 的 fix/G8L-105-zeny-battle-log 由 7fb91df29f7c8a9d64dafb7c42d30285aec52e56 一般 merge origin/main e4fa1ed35286f02c1dd7a41d59d2588e73702af1，處理 CURRENT_STATUS 與 debug registry 衝突；Native #5 同名分支由 8635bc91ce457a31daa72e966137f68abef85722 一般 merge origin/main def4c7dfeeff6e6447d232df9150274dd55de54e。重新核對 tooling pin、SQL hash、contracts，必要修正另作 commit；執行 vitest、KRM、Native PRE/RE builds 與 npc_db_validation 的 main 對照，逐項記錄通過、失敗與執行限制，完成一般 push。
+
+當下：STATUS.md 已寫；Web merge 尚未執行；Native 已完成無衝突 merge commit 263b46c046eaf7bad58d87866aeec26f26691946，尚未 push。Native merged/main 的 Windows PRE/RE CI 已啟動，結果待完成。主線對照 checkout 及全部證據保存在本 run ci/ 與 evidence/。
+
+排除：PR 合併、main push、正式機讀寫、部署、DDL、runtime restart、branch protection、付費工具、本機憑證 GitHub API、終止他人程序、自我複審；保留 bc9a3a33 與 _tmp_clog.md，未接觸 eris-run。完成後產生 SOL_DELTA_REVIEW_NEEDED.txt 與繁中 RESULT.md，交獨立差異複審。全專案進行中分支數未確認。
+
+本 START 日誌自身 commit、pull --rebase、一般 push 與 Linear 同文同步尚未執行；先推 CONTROL_LOG 並核對遠端原文及零衝突標記，再貼 G8L-105／G8L-116。下一步為完成 merge、一致性與 CI，依已授範圍持續執行。
+
 ## 2026-10-14T18:25:00+08:00 | G8L-171 | Web PR #74 fence43 正向准入 Opus 審查 START
 
 時間：2026-10-14T18:25:00+08:00（台灣時間）｜執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）
