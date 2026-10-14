@@ -1,3 +1,18 @@
+## 2026-10-14 19:07:46 +08:00 | G8L-105 / G8L-116 | 獨立 sol 差異複審 START
+
+STATUS=START；model=gpt-6.1-sol effort=ultra。設定來源：zeny-review-run/launch.ps1 的 codex exec 啟動參數；未獨立核驗執行中模型識別。工作目錄 C:/Users/Administrator/.codex/worktrees/zeny-review-run，Web/Native 使用本 run 獨立 clone 與 detached worktree；日誌分支 control-log，只提交 docs/control/CONTROL_LOG.md。
+
+唯讀範圍：Web #62 7fb91df29f7c8a9d64dafb7c42d30285aec52e56..f8846397f0e8e516c5f4214f09502991871647c9，main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1、merge=90ac9ceaffa06fe5576bfc5bf4542bc2f96d7b16；Native #5 8635bc91ce457a31daa72e966137f68abef85722..263b46c046eaf7bad58d87866aeec26f26691946，main=def4c7dfeeff6e6447d232df9150274dd55de54e。GitHub 連接器核讀兩 PR 為 open，head 與交接 CI_COMPARISON/PUSH_RECEIPTS SHA 相符。
+
+範圍卡：驗證 CURRENT_STATUS/registry 衝突保留兩端、JSON 無重複或遺失；f8846397 只有測試 allowlist 補 MONSTER_ZENY；enum SQL SHA256=80b9c3abe98f0c470aa30b876ab43ffd6737b71504732834aa649ce53ed628ff、tooling pin/contracts 一致；merge 差異可歸因於 main/PR 原 head。問題等級為正確性，最小解為 Git/JSON/hash 靜態對照與交接 evidence 核驗。預估本 run STATUS/RESULT/審查證據約300行、CONTROL_LOG兩筆。
+
+既有 exact SHA CI 證據直接採用，不重跑 CI 或 Native build。Linux npc_db_validation PRE/RE 未執行，列 gap；FULL_CI_GREEN=NO。產品修正/push、PR合併、直推main、force、Production、DDL、部署、restart、live/Browser、付費工具均排除；不使用本機憑證呼叫GitHub API、不操作eris-run、不修改其他run。
+
+執行例外：初始定位 repo 時讀了 zeny-sync-run 的三個 .git 指標，超出 evidence 限制；沒有修改，後續只讀指定交接檔及 evidence。本 run 初次 Web checkout 進入 LFS 下載後，以本 run session 中斷；重建本 run 的初始 index/checkout 並核對 clean。未終止非本 run 程序。
+
+測試/判定尚未完成。下一步完成六項必查、逐條處置 findings、先推 RESULT 再同步 Linear/PR。全專案進行中分支數未盤點。本 START 自身 commit/push/留言尚未執行，回報使用最終 receipt，保留 bc9a3a33 與 _tmp_clog.md。
+
+
 ## 2026-10-14T19:02:00+08:00 | G8L-171 | Web PR #74 fence43 正向准入 Opus 審查 RESULT
 
 時間：2026-10-14T19:02:00+08:00（台灣時間）｜審查者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜START：CONTROL_LOG 1e543881
