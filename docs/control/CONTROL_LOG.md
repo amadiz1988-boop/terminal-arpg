@@ -1,3 +1,25 @@
+## 2026-10-14 09:50 台灣時間｜G8L-106 N4 根因修正 LOCAL_CI_PASS
+
+LOCAL_CI_PASS，head `09a760af699757bb8bab9226388f09a942e4fef1`。2026-10-14 09:50 台灣時間。
+
+G8L-106 / Native PR #4。只在原 `fix/G8L-106-card-drop-rates` 分支追加一個正常提交，修正 2606、2615、2646、2653、2701、2702、2703 七筆普通卡來源的 Rate 50 → 500。既有產生器重規劃為 1,174 筆 override，移除 2776 的冗餘 override；其有效 Rate 500 維持相同。README 同步當前 Rate。
+
+斷言改為先合併 Renewal base 與 import，再逐張卡檢查所有非零 Drops。NORMAL=592 張／1,025 來源 @500；BOSS=60／77 @1000；MVP=57／73 @1000。九張衝突卡維持 BOSS，合成池 ID 集合與 generated-block checksum 均通過。
+
+同一新斷言在舊 head `0a694054f9948b26790c84cdaa1c47d9f8ca4ef9` 的未修改資料上 exit 1，完整列出上述七筆；SHA-256 `758860071ee05a2df81cd7f24f840cbff195fe8f3ea7a1ee1f20f0c487bf963e`。既有全資料 verify 也以 7 fails / exit 1 獨立重現。新資料斷言 exit 0，SHA-256 `c22da4db044b98176d6a967e068390e063390057f5d367d3530d5164195e1f36`；full verify 0 fails，fixture 26/26 PASS。
+
+完整來源盤點：5,593 張 Card 的分類維持相同，709 CONFIRMED、201 NO_NATURAL_SPAWN、4,683 NO_DROP_SOURCE。範圍內額外漏網=0；201 類型的 247 筆未確認掉落列與 11,399 筆非卡片維持原值，MvpDrops / map_drops / item_group 保留；停用來源政策由 fixture 驗證。獨立 YAML 合併語意比對，只有七筆有效 Rate 改動。
+
+沿用 `local-ci-run/run_ci.py`，全新 detached exact-head worktree、外部 hooks、Node 22.23.3、`_CL_=/utf-8`，保持原 workflow 命令與順序。Jobs PASS=2、FAIL=0、NOT_RUNNABLE_LOCAL=34；runnable commands PASS=3、FAIL=0、SKIP=235。Windows MSBuild PRE/RE 各 0 warnings / 0 errors，Python source regression 26/26 PASS 加全量卡片斷言 PASS。
+
+Windows PRE：`msbuild rAthena.sln -t:rebuild -property:Configuration=Debug /p:DefineConstants="BUILDBOT%3BPRERE" /warnaserror`。RE：同命令，DefineConstants=`BUILDBOT`。RE Python 步驟只將 python3 執行檔名稱映射為本機 Python，參數維持相同。沒有停用 warnings。
+
+證據根目錄：`C:/Users/Administrator/.codex/worktrees/n4-rate-rootfix-run/evidence`。CI `native4/attempt2-utf8/final-summary.json`、276 個逐命令日誌與 `all-log-hashes.json` SHA-256 `84e7f8f53462b57de8d527f814e5ff3610f57cb80d87d1c287c5894be62e0a92`；資料盤點 `effective-audit.json`；舊／新斷言與 verify 原始日誌均保留。
+
+LOCAL_CI_PASS 限本機可執行範圍；34 個 Linux/macOS/CodeQL 完整 jobs 未執行，SQL/run-once 與 hosted 全矩陣未證明。合併、Production 存取／寫入、部署、restart、DB、runtime、live、Browser 均未執行。PR #61 與 gb-gacha28-run 未操作。獨立 Sol review 將接續執行；PRODUCT_DONE=NO。
+
+本筆以 UTF-8 git commit -F 推送 control-log，接續同文同步 Linear 與 PR。
+
 ## 2026-10-14T09:50:22+08:00 | G8L-105 | ROOTFIX2 ARCHIVE51_DONE_FIX_START
 
 Linear = G8L-183 / G8L-105；工作 = Web #51 封存完成；開始在既有 Web #62 與 Native #5 分支修正 H1/H2/M1/M2/M3，所有 finding 為 FIX_MINIMAL，來源為任務檔與 CONTROL_LOG 58fadc88。
