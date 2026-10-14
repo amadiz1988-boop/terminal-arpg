@@ -1,3 +1,10 @@
+## 2026-10-14T14:21:47+08:00 | G8L-197/198/199/201 | 分支整理與世界樹傳送保護 RESULT (claude-opus-5-5 medium)
+
+- 分支整理（全部本機，未推送）：標題改為「G8L-<n>: 中文說明」；197、199、201、198 Web 重定基底到 origin/main 4a5a41a（PR #66 合併後）；201 從 main 重建、不再疊在 199 上（與 199 在 app.js 兩處與 index.html 版本號重疊，合併時取較新版本號）。新 SHA：197 b2cdfbf→20a00b4、198 Web 042ee55、198 Native 8689867、199 56f9428、201 4ae233f。各分支備份 backup/<branch>-r3。
+- 傳送鎖（13:11／13:21）：Web 新增 world-tree-teleport-lock，「回世界樹」、服務傳送、世界地圖旅行期間鎖住所有世界樹按鈕；「回世界樹」與世界地圖傳送帶 requestId，同 id 重送不生效（command_id=requestId，無 schema 變更）。
+- 收費（13:36）：回世界樹一律免費，Web 與 Native 現有路徑都沒有對回程收費；Native 現況已是傳送成功後才扣款、失敗退款，但扣款與指令確認不是同一交易，且傳送中換新 id 會取消前一筆。原子扣款（ATOMIC_V2 唯一路徑）、teleport_in_flight 鎖屬 G8L-191 合併後；補給回程改走同一收據流程、重啟對帳屬 G8L-193 合併後。服務指令共用忙碌檢查屬 Native 197 範圍。
+- 測試：test-world-tree-teleport-lock 11/11（含免費回程、付費出發成功扣一次、失敗與重送不扣）、入口點、商人鏈、訊息、context 14/14 通過；vitest 偶發 5 秒逾時（無關測試，PC 負載）；結構預算通過；oxlint 無新增。未做瀏覽器實測。
+
 ## 2026-10-14T14:18:12+08:00 | G8L-171 | Web #68 PR-B hardening 高風險複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
