@@ -1,3 +1,16 @@
+## 2026-10-15T06:30:53.8471681+08:00 | G8L-222 | g222-ci-fix-run RESULT Web PR #103 MERGED
+
+- model=gpt-6.1-sol effort=ultra，依本run launcher及fresh CLI命令列核對；服務端模型未另量測。
+- final reviewed/pushed head=1f0d787e678b62dd3d1e9115cff6807a3cbe0aa6，branch=fix/G8L-222-carried-weight；原指定4bd20c40完整保留。普通main merge=fbe8d6a96b4367d2e1120f74e6a2e4b2a9fc9d40；最小修正2檔4新增/5刪除，完整PR3檔27新增/6刪除，正式policy簽章保留。
+- 本機完整ci.yml及repo checks共11項，candidate與固定main f9e3826ba274865affe9c45dae15e6e6ae62cab8全部PASS，NEW_FAILURES=[]；Player63/63，KRM631PASS/1SKIP，npm candidate212/212對main211/211，lint/tsc/structure/entry/diff PASS。Node22.23.3 Windows；Ubuntu NOT_MEASURED，遠端CI FAILURE且steps=[]，沒有偽稱遠端綠。
+- Fresh-context獨立codex exec --ephemeral exact-head CLEAN，REVIEW-103.md；29重量測試/68UI純函式、targeted TS及source核驗通過。PowerShell正常stderr標頭被記NativeCommandError，wrapperexit1／CLIexitUNKNOWN；完整CLEAN最終報告已由CLI寫出，限制保留，不宣稱exit0。
+- Dashboard=13374 <=13397，与固定main相同；正式source執行行為未因排版或型別斷言改變。正式Player／Browser／Native facts／延遲及Production NOT_MEASURED，沒有部署。
+- START6a7e31b85d83a7f163cbfe818239017e76c45844已先普通push/readback。CLEAN後全體MERGE gate無他run active，含g97；MERGE START d09a0d0b4793fe5bfb81b26765a4e4a340494a5b CAS單檔普通push/readback，執行前再查70筆START／72targets仍activeOther=0。
+- 指定PR留言 https://github.com/amadiz1988-boop/terminal-arpg/pull/103#issuecomment-6179888789，body-file精確內容讀回PASS：使用者 08:49 授權，以本機 CI 代替。gh merge --match-head-commit 精確reviewed SHA成功，MERGED讀回，mergeSHA=c49c76498460cf5352f72f1c3480f61ceb2e4d5c，台灣時間2026-10-15 06:26:41。
+- mergeparents=f9e3826ba274865affe9c45dae15e6e6ae62cab8及1f0d787e678b62dd3d1e9115cff6807a3cbe0aa6；merge/test tree均d70545a1bc3454a12ecf51ecb00ea7fca4036319，origin/main包含合併，final-proof PASS。
+- RESULT.md、REVIEW-103.md及逐項CI比較／原始logs／收據在本run C:小型文件與E:資料目錄。無未推送產品commit，tracked source乾淨。唯一CI產生pyc清理遭自動核准以blocked by policy拒絕，保留不進Git；來源分支及clone保留，未做額外分支/worktree清理。
+- LINEAR_SYNC=DEFERRED，未授權其他平台留言；全專案進行中分支數未盤點。沒有force/rebase、mainpush、保護變更、付費工具安裝、DB/serverconf、部署或終止他run程序；自啟review程序自然退出。原驗收已成立，停止工作。本筆自身commit/push尚未執行，收據另寫RESULT，不遞迴新增回報。
+
 ## 2026-10-15T06:26:41.0885463+08:00 | G8L-90 desktop3x3 | g230-pr2-run START 相容現行fixture
 
 model=gpt-6.1-sol / effort=ultra。
