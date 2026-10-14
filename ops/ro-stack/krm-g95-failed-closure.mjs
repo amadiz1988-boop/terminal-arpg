@@ -59,9 +59,16 @@ function dead(pid){check(Number.isSafeInteger(pid)&&pid>0,'G95_CLOSURE_PID_UNKNO
 function powershell(script){const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
   {encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:4*1024*1024});
   check(r.status===0,'G95_CLOSURE_PROCESS_AUDIT_UNKNOWN');return JSON.parse(r.stdout.replace(/^\uFEFF/,''));}
-function processes(){return powershell("$all=@(Get-CimInstance Win32_Process); $exclude=@($PID,"+process.pid+"); $parent=$PID; for($i=0;$i -lt 20;$i++){ $row=$all | Where-Object ProcessId -eq $parent | Select-Object -First 1; if(!$row -or !$row.ParentProcessId){break}; $parent=[int]$row.ParentProcessId; $exclude+=$parent }; "+
+export function closureProcessIdentity(p){
+  const roles={actors:['ProcessId'],openkore:['ProcessId'],dashboard:['ProcessId','ExecutablePath','CreationDate'],mariadb:['ProcessId','ExecutablePath','CreationDate']};
+  return Object.fromEntries(Object.entries(roles).map(([role,fields])=>[role,p[role].map(row=>Object.fromEntries(fields.map(k=>[k,row[k]])))]));
+}
+function processes({diagnostics=false}={}){const result=powershell("$all=@(Get-CimInstance Win32_Process); $exclude=@($PID,"+process.pid+"); $parent=$PID; for($i=0;$i -lt 20;$i++){ $row=$all | Where-Object ProcessId -eq $parent | Select-Object -First 1; if(!$row -or !$row.ParentProcessId){break}; $parent=[int]$row.ParentProcessId; $exclude+=$parent }; "+
   "$actors=@($all | Where-Object { $_.ProcessId -notin $exclude -and $_.Name -match '^(node|powershell|pwsh|cmd)\\.exe$' -and $_.CommandLine -match '(krm-release-executor\\.mjs|native-runtime-adapter\\.ps1|ro-stack-launcher\\.ps1|deploy-native-candidate\\.mjs|deploy-dashboard-manifest\\.ps1|dashboard-service\\.ps1)' }); "+
-  "$d=@($all | Where-Object {$_.Name -eq 'node.exe' -and $_.CommandLine -match 'dashboard\\.mjs'}); $m=@($all | Where-Object {$_.Name -match '^(mariadbd|mysqld)\\.exe$'}); $k=@($all | Where-Object {$_.Name -match '^(openkore|wxstart|start)\\.exe$' -or ($_.Name -match 'perl' -and $_.CommandLine -match 'openkore')}); @{actors=@($actors | Select-Object ProcessId);dashboard=@($d | Select-Object ProcessId,ExecutablePath,CreationDate);mariadb=@($m | Select-Object ProcessId,ExecutablePath,CreationDate);openkore=@($k | Select-Object ProcessId)} | ConvertTo-Json -Depth 5 -Compress");}
+  "$fields=@('ProcessId','ParentProcessId','Name','ExecutablePath','CreationDate','CommandLine'); "+
+  "$d=@($all | Where-Object {$_.Name -eq 'node.exe' -and $_.CommandLine -match 'dashboard\\.mjs'}); $m=@($all | Where-Object {$_.Name -match '^(mariadbd|mysqld)\\.exe$'}); $k=@($all | Where-Object {$_.Name -match '^(openkore|wxstart|start)\\.exe$' -or ($_.Name -match 'perl' -and $_.CommandLine -match 'openkore')}); @{all=@($all | Select-Object $fields);sampling=@{collector_pid=$PID;executor_pid="+process.pid+";excluded_pids=@($exclude)};actors=@($actors | Select-Object $fields);dashboard=@($d | Select-Object $fields);mariadb=@($m | Select-Object $fields);openkore=@($k | Select-Object $fields)} | ConvertTo-Json -Depth 5 -Compress");
+  return diagnostics?result:closureProcessIdentity(result);
+}
 function noActors(c,token=null){
   assertNoLiveTransaction(c.root,c.pins.transaction,c.testMode?{testMode:true,pins:c.adapter.closurePins}:{});
   for(const rel of ['native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock',

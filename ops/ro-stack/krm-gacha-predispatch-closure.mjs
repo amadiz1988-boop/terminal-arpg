@@ -1,10 +1,10 @@
 // G8L-169: one reviewed, failed-before-dispatch transaction. No payload adapter.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
-import {STATE,check,equal,sameHash,hash,read,at,reference,verifyReference,assertRoot,assertFiles,assertRuntime,transactionPath} from './krm-executor-contract.mjs';
+import {createHash,randomUUID} from 'node:crypto';
+import {STATE,check,equal,sameHash,hash,read,at,reference,verifyReference,assertRoot,assertFiles,assertRuntime,transactionPath,writeNew} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
-import {closeG95FailedTransaction,noActors,noDispatch,processes,freshHttp,terminalData} from './krm-g95-failed-closure.mjs';
+import {closeG95FailedTransaction,noActors,noDispatch,processes,closureProcessIdentity,freshHttp,terminalData} from './krm-g95-failed-closure.mjs';
 import {runtimeAdapter} from './deploy-native-candidate.mjs';
 import {readWebSqlState} from './krm-web-only-executor.mjs';
 import {manifestDigest} from './web-complete-manifest.mjs';
@@ -79,17 +79,45 @@ function documents(c,originals){return Object.fromEntries(Object.keys(meta).map(
   if(originals)return [k,originals[k].value];
   check(sameHash(hash(f),c.pins[k]),'GACHA_CLOSURE_HASH_CHANGED:'+k);return [k,read(f)];
 }));}
+export function writeGachaObservationFailure(file,c,a,observation,error){
+  const identity=rows=>({count:rows?.length??null,pids:rows?.map(p=>p.ProcessId)??null,creation_dates:rows?.map(p=>p.CreationDate??null)??null});
+  const expected={actors:[],openkore:[],dashboard:[{ProcessId:c.pins.dashboardPid,CreationDate:c.pins.dashboardCreated}],
+    mariadb:[{ProcessId:c.pins.databasePid,CreationDate:c.pins.databaseCreated}]};
+  const comparisons=Object.fromEntries(Object.entries(expected).map(([role,rows])=>[role,{
+    expected:identity(rows),actual:identity(observation.processes?.[role])
+  }]));
+  const redacted=observation.processes&&{...observation.processes};
+  if(redacted)for(const role of ['all',...Object.keys(expected)])if(Array.isArray(redacted[role]))redacted[role]=redacted[role].map(row=>({
+    ...row,CommandLine:row.CommandLine==null?null:'[REDACTED]',
+    command_scripts:String(row.CommandLine??'').match(/(?:krm-release-executor\.mjs|native-runtime-adapter\.ps1|ro-stack-launcher\.ps1|deploy-native-candidate\.mjs|deploy-dashboard-manifest\.ps1|dashboard-service\.ps1|dashboard\.mjs)/gi)??[]
+  }));
+  writeNew(file,{schema_version:'g8l171-gacha-observed-failure-v1',...tuple(c.pins),action:c.action,
+    measured_at:new Date().toISOString(),executor_pid:process.pid,error:{message:error.message,stack:error.stack},
+    executor_lock_present:fs.existsSync(at(c.txRoot,'executor.lock.json')),comparisons,
+    expected_native_identity:a.native_identity,observation:{...observation,...(redacted?{processes:redacted}:{})}});
+  return file;
+}
 async function observed(c,a){
-  const s=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_GACHA_CLOSURE')('snapshot');assertRuntime(s);
-  const native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
-  check(equal(native,a.native_identity)&&s.lifecycle_lock_present===false&&s.launcher_pids.length===0,'GACHA_CLOSURE_NATIVE_DRIFT');
-  const sql=await readWebSqlState(c,a.baseline);
-  const p=c.testMode?c.adapter.processes():processes();
-  check(p.actors.length===0&&p.openkore.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&
-    p.dashboard[0].ProcessId===c.pins.dashboardPid&&p.mariadb[0].ProcessId===c.pins.databasePid&&
-    p.dashboard[0].CreationDate===c.pins.dashboardCreated&&p.mariadb[0].CreationDate===c.pins.databaseCreated,'GACHA_CLOSURE_RUNTIME_DRIFT');
-  const web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
-  check(web.every(x=>x.ok===true),'GACHA_CLOSURE_HEALTH_FAILED');return {runtime:s,native,sql,processes:p,web};
+  const observation={},sample=()=>c.testMode?c.adapter.processes():processes({diagnostics:true});
+  try{
+    const s=observation.runtime=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_GACHA_CLOSURE')('snapshot');assertRuntime(s);
+    const native=observation.native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
+    check(equal(native,a.native_identity)&&s.lifecycle_lock_present===false&&s.launcher_pids.length===0,'GACHA_CLOSURE_NATIVE_DRIFT');
+    observation.sql=await readWebSqlState(c,a.baseline);
+    const p=observation.processes=sample();
+    check(p.actors.length===0&&p.openkore.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&
+      p.dashboard[0].ProcessId===c.pins.dashboardPid&&p.mariadb[0].ProcessId===c.pins.databasePid&&
+      p.dashboard[0].CreationDate===c.pins.dashboardCreated&&p.mariadb[0].CreationDate===c.pins.databaseCreated,'GACHA_CLOSURE_RUNTIME_DRIFT');
+    const web=observation.web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
+    check(web.every(x=>x.ok===true),'GACHA_CLOSURE_HEALTH_FAILED');return {...observation,processes:closureProcessIdentity(p)};
+  }catch(error){
+    // Preserve the rejected sample; only failures before sampling need a fresh audit.
+    if(!observation.processes)try{observation.processes=sample();}catch(auditError){observation.process_audit_error=auditError.message;}
+    const file=at(c.root,'.local/ro-stack/krm-closure-diagnostics/'+c.pins.transaction+'/'+Date.now()+'-'+process.pid+'-'+randomUUID()+'.json');
+    try{writeGachaObservationFailure(file,c,a,observation,error);error.message+='; evidence='+file;}
+    catch(writeError){error.message+='; evidence_write_failed='+file+':'+(writeError.code??writeError.message);}
+    throw error;
+  }
 }
 async function inspect(c,token=null,originals=null){
   noActors(c,token);noDispatch(c);
