@@ -1,15 +1,15 @@
 # G8L-231 map 換 exe 重啟工具
 
-不確定事項：真實 SYSTEM/session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數均為 NOT_RUN／NOT_MEASURED。本批只交付來源及 mock 證據。
+不確定事項：真實 Administrator／S4U session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數均為 NOT_RUN／NOT_MEASURED。本批只交付來源及 mock 證據。
 
 本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、graceful-console-signal.ps1。正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
 
 ## 操作契約
 
-- canonical task 保持 IgnoreNew，唯一 PowerShell action 指向 map-launcher.ps1。preflight 核對 SYSTEM／ServiceAccount principal 及內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2，互動身分、缺失 principal 與舊 supervisor launcher 在停止前被拒絕。
+- canonical task 保持既有 principal、IgnoreNew 及唯一指向 map-launcher.ps1 的 PowerShell action。preflight 接受 Administrator／S4U 及既有 ServiceAccount，核對非空 UserId、無密碼非互動 LogonType 與內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2；互動／Password、缺失 principal 與舊 supervisor launcher 在停止前被拒絕。帳號名稱或 SID 保留原值，SYSTEM 非必要。
 - launcher 一次擁有一個 map，子程序退出後 launcher 退出，restart 等 task Ready 才啟動。map 以 CREATE_NEW_CONSOLE 建立獨立隱藏 console，繼承 PA 環境，stdout／stderr 保留在本次唯一新 log。寫 state 前重讀最新 state，保留啟動期間更新的 login／char 及其他欄位。
 - restart 持有 lifecycle.lock，核對唯一 canonical 路徑、舊 PID、session 0、CreationDate 與 5122 擁有者。候選 SHA256 在原檔、停機前 staged copy，以及 Replace 前各核對一次。
-- 停止前，先由 SYSTEM／ServiceAccount 一次性排程執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList，驗證該主機當下權限及 console 隔離。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
+- 停止前，一次性 GUID helper 排程沿用 canonical task 當下完整 principal（UserId、LogonType、RunLevel），以 NonInteractive／Hidden 執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList 驗證該主機當下權限及 console 隔離。只註冊新 helper，canonical task 不重新註冊或修改；不建新 principal、不提供 User／Password。S4U 無儲存密碼與網路認證，所有 helper 路徑與檔案均使用本機磁碟。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
 - helper 每次附加後只接受 console 成員為目標 map 與 helper 自身；含 launcher、login、char 或任何額外成員時回報 GRACEFUL_SIGNAL_CONSOLE_SHARED，並保持零投遞。再次核對 PID 世代與絕對 deadline 後才送 Ctrl+C。
 - helper 成功及失敗皆發布原子 receipt；主程式也輪詢 LastTaskResult，非 scheduler 正常狀態碼即早期失敗。絕對 deadline 阻止超時後才完成編譯的 helper 遲送信號。復原先等待本次 helper 任務終止，保持零強殺。
 - 舊 PID 退出、5122 釋放、canonical task Ready 與零 map 再核對成立後，File.Replace 使用唯一 .bak 備份路徑保存舊 exe。備份路徑及舊 SHA256 保存在 receipt，成功後保留備份。
@@ -49,7 +49,7 @@ npx vitest run tests/mapRestart.test.ts
 
 fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network、console API 全部 mock。真實 launcher C# interop只編譯，不呼叫 Start。測試不建 OS 任務、不開 socket、不啟遊戲或碰 DB，finally 清理本次 fixture。
 
-測試涵蓋原有 readiness／PID／log／IgnoreNew 回歸、候選備份、啟動失敗及 ready 超時的自動復原、Replace 鎖定、換檔前 SHA tamper、helper 非零早報、console probe 拒絕、逐階段逾時、總目標超時但健康、launcher 啟動期間並發 state 更新，以及 shared console／過期 helper 零投遞。
+測試涵蓋 Administrator／S4U 實際入口與復原、helper 原 principal／RunLevel 與隱藏視窗、零密碼及 canonical task 零修改、既有 ServiceAccount 相容，以及原有 readiness／PID／log／IgnoreNew 回歸、候選備份、啟動失敗及 ready 超時的自動復原、Replace 鎖定、換檔前 SHA tamper、helper 非零早報、console probe 拒絕、逐階段逾時、總目標超時但健康、launcher 啟動期間並發 state 更新，以及 shared console／過期 helper 零投遞。
 
 ## REPORT.md 逐項處置
 
@@ -61,7 +61,7 @@ fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network
 | M1 helper 早報 | FIX_MINIMAL | 失敗 receipt 與 LastTaskResult；非零 exit mock |
 | M2 launcher 版本 | FIX_MINIMAL | 內嵌 contract 核對，舊版停止前拒絕 |
 | M3 state 並發 | FIX_MINIMAL | publication 前重讀，並发更新 mock |
-| M4 SYSTEM 投遞驗證 | FIX_MINIMAL | 停止前 runtime AttachConsole probe；本 run 僅 mock，實機驗證 NOT_RUN |
+| M4 既有排程身分投遞驗證 | FIX_MINIMAL | 停止前 runtime AttachConsole probe；Administrator／S4U mock，實機驗證 NOT_RUN |
 | M5 最後 SHA | FIX_MINIMAL | Replace 前 staged SHA 再驗與 tamper mock |
 | L1 Attach TOCTOU | NO_FIX | 使用者指定保留；兩次核對間仍有微小窗口 |
 | L2 config 缺值移除 env | NO_FIX | 使用者指定保留 |
@@ -69,3 +69,4 @@ fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network
 | L4 cleanup 改 ready=false | NO_FIX | 使用者指定保留，已記操作界線 |
 
 Windows 語義來源：[GenerateConsoleCtrlEvent](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent)、[GetConsoleProcessList](https://learn.microsoft.com/en-us/windows/console/getconsoleprocesslist)、[Process Creation Flags](https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags)。文件只能支持 API 語義，實機投遞與停機須以後續授權證據確認。
+S4U 與排程 principal 來源：[TASK_LOGON_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)、[Register-ScheduledTask](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask)。
