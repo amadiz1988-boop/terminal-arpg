@@ -68,7 +68,7 @@ for (const signature of ['async function queueServiceEntryCommand(', 'async func
 for (const required of ['SERVICE_ENTRY_INTENT_INVALID', 'SERVICE_ENTRY_REJECTED', 'SERVICE_ENTRY_WAIT_TIMEOUT', 'idempotency_conflict', 'stale_revision'])
   assert.ok(webCodes.has(required), `WEB_EXTRACTION_INCOMPLETE ${required}`);
 
-const codes = [...new Set([...nativeCodes, ...webCodes])].sort();
+const codes = [...new Set([...nativeCodes, ...webCodes])].sort((a, b) => a.localeCompare(b));
 const missing = codes.filter((code) => !Object.hasOwn(SERVICE_ENTRY_MESSAGES, code));
 assert.deepEqual(missing, [], `SERVICE_ENTRY_MESSAGE_MISSING ${missing.join(',')}`);
 
