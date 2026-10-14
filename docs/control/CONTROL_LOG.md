@@ -1,3 +1,47 @@
+## 2026-10-14T15:19:16+08:00 | G8L-193 | Native LOCAL_CI_PASS / PUSH AND PR START
+
+Refs G8L-193。
+model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1。
+branch=fix/G8L-193-afk-loop；head=cf9fac3d3f72c5559da2e80ffc73c382972ec5e9；base/new Native main=81f88be352bd47e46d55d5fc0ae27b89f9dff33a。
+原本機 head528c2ee420638dcb6994b2012de376c4dedae737 的2筆專屬193提交，已在本 run fresh clone rebase onto Native #7 merge81f88be3；未改其他 run 工作樹。新追加最小 fixture 修正只改test-cr3-direct.py，補quarantine claim欄位與依賴，新增持久化成功／失敗路徑斷言，原斷言保留；Native產品來源未因此修改。
+首輪完整CI：head89項64PASS/25FAIL、base87項63PASS/24FAIL；兩側Release x64 linked=true。新增f8 compile錯誤已FIX_MINIMAL。兩側另缺相同歷史輸入38bbcb tree／126e6c7 char source，保持首輪失敗；從pr7-fix-run/head唯讀取入精確9個Git objects，每份793184 bytes，只作既有offline fixture輸入，不作candidate來源權威。原始和最終證據均保留。
+最終exact head完整CI重跑：head89項/67PASS/22FAIL；base87項/65PASS/22FAIL；失敗名稱與退出碼完全相同=True；新增測試=['tools/pa-command-contract/test-afk-item-rules.py', 'tools/pa-command-contract/test-afk-loop.py']，移除=[]。
+完整重跑後發現g138_tp_final還需要同一126e6c7的src/map/chrif.cpp；已補精確歷史來源，輸入共11個objects/869515 bytes。僅兩側此case沿同runner.execute定向重跑，實際結果合併results.json；原始結果、錯誤log、summary完整保留於*-before-history-completion.json與supersedes_result。產品source、toolchain、flags與已成功build均未變；其他有效全套結果沿用。
+兩側clean Release x64 /t:Rebuild：head exit=0 linked=True；base exit=0 linked=True。四個server exe大小與SHA256逐項保存build.json。
+兩側canonical offline聚合 exit=1/1；子測試逐項完整執行。沿pr7-fix-run/run_ci.py，runner SHA256=cfe5f253c6c30c63b81ade73ddd0d48a86a1b9d81f26b531c11f155b68959dfc，原始命令、初始clean狀態、manifest、所有exit/log完整保留。
+LOCAL_CI_PASS表示與指定main基線相同；既有22項FAIL仍為FAIL，由G8L-202追蹤。Test-NativeLoader與run_generated_registry_test沿原runner因獨立素材／生成registry輸入排除；g138_cash_fence／g138_baseline_delta缺candidate-root，保留NOT_RUN_AS_VALID_SCENARIO與原始exit。
+
+| 測試名稱 | Head exit | Base exit |
+| --- | ---: | ---: |
+| `tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1AttackObserveSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1DeathMaintenanceSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1StopContinuation.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-RefineNative.ps1` | 1 | 1 |
+| `tools/pa-command-contract/test-combat-observation-sql.py` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_baseline_delta` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_cash_fence` | 1 | 1 |
+| `tools/pa-command-contract/test-g112-supply-hub.py` | 1 | 1 |
+| `tools/pa-goal-blocked/Test-GoalBlockedSource.ps1` | 1 | 1 |
+| `tools/pa-hunt-safety/test-explicit-intent.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-funds-standby-travel.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-survival-routing.py` | 1 | 1 |
+| `tools/pa-idle-death/build-and-test-idle-death.ps1` | 1 | 1 |
+| `tools/pa-kafra-save/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-quarantine-idle-recovery/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-reconnect-live-status/test-reconnect-live-status.ps1` | 1 | 1 |
+| `tools/pa-restart-restore/Test-PaRestartRestore.ps1` | 1 | 1 |
+| `tools/pa-rollout-gate/Test-PaRolloutGate.ps1` | 1 | 1 |
+| `tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1` | 1 | 1 |
+| `tools/pa-supply-recovery/test-supply-recovery.mjs` | 1 | 1 |
+
+推送與PR尚未執行。本START CONTROL_LOG與Linear同文核讀成功後，於10-open-PR上限內正常push並開PR，body=Refs G8L-193；不merge，等待Opus review。
+正式部署未開始，Native191因gacha reserved fence43 BLOCKED。Production writes/restart/DB/test角色mutation=0；真實AFK cycles=0/2 NOT_RUN；Browser與玩家延遲NOT_MEASURED。
+Evidence: C:\Users\Administrator\.codex\worktrees\g191-merge-deploy-run\ci193-final；failure-comparison193.json；historical-inputs-receipt.json；targeted-f8/result.json。最終發布收據與PR號寫PR193.txt和RESULT.md。
+
+發布前open PR核讀：2026-10-14 15:18:41 台灣時間，Native3/Web5，共8，上限10；本次新增1個PR。控制日誌與Linear成功後才普通push。
+
 ## 2026-10-14T15:16:04.502+08:00 | G8L-171 | DECISIONS_1505 AUTO ROLLBACK ROOT FIX START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。完整讀取DECISIONS_1505.md與C:/Users/Administrator/.codex/tmp/r68b/review.txt，ACK=prb-fence43-run/DECISIONS_1505_ACK.txt。本裁示取代15:10條目的M3 NO_FIX及先前NEXT，禁止fe139b3e MERGE START／合併。
