@@ -1,3 +1,12 @@
+# 2026-10-14T20:00:29.694+08:00 | G8L-212、G8L-145 | MERGE START：PR #72 exact head 合併
+
+- model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。使用者 08:49 授權，以本機 CI 代替。
+- PR #72 head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50，分支 claude/g8l-212-mobile-viewport；pr72-delta4-run/EXITED.txt 已出現，DONE.md 判定 CLEAN、LOCAL_CI_PASS，Vitest 146/146、KRM 581 PASS/0 FAIL/1 SKIP，沿用有效證據，不操作該 session。
+- M1 放行：本輪 exact #75 head e82157e9 指定單項只跑一次，test exit 0，1 PASS/0 FAIL/0 SKIP；before/after 與 during 外來 KRM 均 0，19:55:27 至 19:59:31 等待完成隔離，未 kill。完整證據 m1b-proc-before.txt、m1b-proc-after.txt、m1b-proc-during.json、m1b-test.log、M1B.json。監看器收尾空 WMI job id 報錯另記，不重跑測試。
+- 當前 main 已含另輪 PR #74，SHA=1fa61ab18c596363ce73f011b3ea04330d0c34a9，僅 KRM tooling 差異；本輪不回退或修改其他工作。
+- 本輪 START CONTROL_LOG=052b4d071e6b4e155b7ec80f279edec13fb82d8c 已推送並同步兩張 Linear。合併尚未執行；本筆 push 後先同步 Linear，再以 GitHub 合規連接器、expected exact head 執行 admin 身分合併；禁止 force/main 直接 push/改 protection。
+- 下一步：#72 MERGE DONE 取得 merge SHA 後，再為 #75 單獨推送 MERGE START。部署尚未執行，已發現 production app.js/index.html 與 main 的技能與转蛋內容差異，且 production 缺 gacha-shell.mjs；正式靜態部署前以具體檔案與依賴核對防止混入範圍外變更。
+
 ## 2026-10-14T19:59:51.759+08:00 | G8L-212 | PR #72 MERGE START
 
 model=gpt-6.1-sol effort=ultra，依本 run launch.ps1。
