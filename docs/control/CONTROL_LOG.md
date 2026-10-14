@@ -1,3 +1,8 @@
+## 2026-10-14T20:07:44+08:00 | G8L-216 | G8L-216: PR 76 修正 sol 第二輪 7 HIGH＋1 MEDIUM START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head df459f71）。授權：專案管家 19:55 指示。依據：sol 固定版本審查 ce170a0d（PR #76 issuecomment-6167502123，NOT CLEAN）。
+- 範圍（FIX_MINIMAL，每項附回歸測試）：#2 同 deploy ID 原子占用；#4 還原前核對存在／bytes／SHA-256；#5 junction 與 ../ 路徑逃出 target／STATE_DIR；A1 reload/restart 或 verify 失敗不得記 ROLLED_BACK、允許重試；A2 DATA_PENDING 重試不被跳過；A3 target 仍引用的模組不得誤判 tooling；A4 相依檢查納入 target closure 引用者；A5（MEDIUM）/ro/ 資產路徑對齊 Dashboard publicRoot。依序跑 main 與 head 測試，KRM NOT_TOOLING 以獨立 re-pin commit 處理，完成後請 sol 審最新 head。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不讀或輸出帳密、不用本機憑證呼叫 GitHub API、不 force push、不 push main、不 merge、不部署正式機、不執行重啟腳本或真實 DB 指令。
 ## 2026-10-14T20:06:58.306+08:00 | G8L-106 | G8L-106: 清除逐怪卡片覆寫
 
 狀態：RESULT。model=gpt-6.1-sol effort=ultra service_tier=default；SOURCE_READY，獨立 Sol 差異審查 PENDING。
