@@ -1,3 +1,17 @@
+## 2026-10-14T13:33:16+08:00 | G8L-184 | TOOLING REDO START
+
+Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C→A→B→D，先核完整卡片、15 筆留言及狀態歷史與相關 CONTROL_LOG，再查現有工具及封存實作。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default；來源 g184-redo-run/launch.ps1 實際命令列。所有子程序背景執行，未終止既有程序。
+產品分支 = fix/G8L-184-tooling-redo；起點及已知 HEAD = 4a5a41aa；產品提交尚未執行。依本次任務只本機提交，不推產品分支、不開 PR、不合 main。
+範圍 = 自動 Web 動作盤點、request/response/state 雙向測試、測試身分租用與自動還原、分段延遲與趨勢摘要、Browser 最後、繁中手冊與必要規則連結；預估 12～18 檔約 1500 行。先重用已存在能力，修復可重現根因。
+重做依據 = 舊 #54 已封存於 archive/test/G8L-184-test-tooling-v1-02c970e6；R8 最後紀錄 31/484 涵蓋、INCOMPLETE_COVERAGE，正式 Browser NOT_RUN、Production 延遲 NOT_MEASURED，無完整完成證據。
+測試 = 基準與完整 local CI 尚未執行；將依 .github/workflows/ci.yml 執行全部步驟，另執行 npm test、lint、active entrypoint 與本次工具回歸。source/fixture/live 證據分開。
+部署 = NOT_RUN；Production 寫入 0、DB 寫入 0、GM 0、廣播 0、restart 0、第二 runtime 0；不觸碰 PROMPT.md 指名的其他任務與檔案。
+日誌 = control-log 已先 git pull --ff-only；本條自身 commit/push/Linear 同文同步尚未執行。開始時沒有預報同步成功。
+分支數 = 全專案進行中數量未確認；本輪沿用指定 worktree 與指定分支，不建立新 worktree。
+下一步 = 推送本條日誌並同文核讀 Linear；實作、測試及本機提交後，把 key decisions 與 RESULT 依相同流程紀錄；Git 外 UTF-8 RESULT.md 記錄 exact SHA 與實際測試。
+待決策 = 既有 G8L-186/187 的遊戲/Native 權限方向先核卡，未確認不擴充；其餘技術安排自行處理。
+
 ## 2026-10-14T13:32:48+08:00 | G8L-189 | READ-ONLY DB ACCOUNT START
 
 - model=gpt-6.1-sol effort=medium service_tier=default；依 ro-db-account-run/launch.ps1 實際命令列。
