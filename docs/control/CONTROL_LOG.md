@@ -1,3 +1,40 @@
+## 2026-10-14T20:06:58.306+08:00 | G8L-106 | G8L-106: 清除逐怪卡片覆寫
+
+狀態：RESULT。model=gpt-6.1-sol effort=ultra service_tier=default；SOURCE_READY，獨立 Sol 差異審查 PENDING。
+授權：專案管家 2026-10-14 18:52 中控決定。
+START log=efcd2b8ff930c84efa6b68afac78f3d9fe6d59a6；Linear START=0cb73b71-b6cf-429f-98f6-8b33a1c4994a。
+Native 一般 push 成功，PR #12 exact head=22d26da5968693e4baa1e348947dc540d8216669，OPEN／merged=false；差異 df9b332ff314a50501160cb9aa26a2e57134e1fd..22d26da5968693e4baa1e348947dc540d8216669，4 檔／+58／−7031。
+PR 留言 id=6167937523，同文讀回 PASS：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/12#issuecomment-6167937523。
+本條 log push 成功後同步 Linear，再寫本 run SOL_DELTA_REVIEW_NEEDED.txt／RESULT.md；run 檔未提交。
+
+已在同一 PR 補上 `22d26da5968693e4baa1e348947dc540d8216669`，移除早於 #4 的 1,168 筆逐怪卡片覆寫，達成來源資料的 `PRODUCT_GLOBAL_MULTIPLIER_ONLY`。
+
+正確基準為 rAthena `e985006171d2eb320ee512a653f4c83aea3d81b6`，本專案快照 `be09a2bba2f053632bc076e6a9d46b99218f226a`。從官方 Git repository 取得固定 upstream commit 後，確認兩者整個 db tree 同為 `19559747a7e641900edccc6bd36518af90daeeff`。`953340a8` 含舊覆寫，已退役為驗收基準。
+
+變更僅四檔：移除 `db/import/mob_db.yml` 的卡片產生區塊，更新掉率檢查、README 及 CI checkout 註解。import 剩餘內容等於 upstream `db/import-tmpl/mob_db.yml` blob `5ee221fe2f9655a055a2ea48514bbd4cd0877ed4`；RE/PRE 基底與 upstream 全等。非卡片專案原始碼、conf、npc、sql 均零 diff。
+
+| 本機驗證 | 新 head | 固定 main `def4c7df` |
+| --- | --- | --- |
+| 來源卡片／RE／PRE 比對 | 1,928／1,423／505 筆，差異皆 0 | 新檢查負向重播 exit 1，來源／RE 1,174 差異，PRE 0 |
+| 卡片工具 fixture | 26/26 PASS | 本輪 26/26 PASS |
+| db 與 workflow YAML | 根目錄 192 檔、final CI cache 241 檔 PASS | 本輪 241 檔 PASS，含 build cache 已生成 import 範本 |
+| PRE／RE Debug，warnings-as-errors | 本輪依序增量 PASS | 沿用 exact SHA 已通過紀錄及 log hash |
+| Release x64，warnings-as-errors | 本輪增量 PASS | 沿用 exact SHA 已通過紀錄及 log hash |
+
+候選使用已完成 run 的本機 CI cache，detached checkout 已前進至本次 head。新 head、df9b332f 與固定 main 的 src／3rdparty／solution 輸入全等。編譯前逐次等待其他 MSBuild/cl 結束，使用 Build、`/m:2`、`CL_MPCount=1`、`/nr:false`，全程依序；新增失敗集合為空。沒有 rebuild。
+
+前兩輪增量遇到舊 cache 架構及 PDB 混用：Win32 Debug 讀到 x64 的 httplib/yaml-cpp library，dumpbin headers 已確認；正確架構重新連結後，LNK4099 顯示第三方 Debug PDB 缺失。已停止自有失敗輪並保留 invalid-cache/PDB-cache logs。每個組態僅移除六個共用輸出 .lib，並在 Debug/Release 入口重新編譯 yaml-cpp、httplib、libconfig 的快取物件以產生正確 PDB；保留 Native 物件與 tlog，以 Build 通過。修正限本機 cache，產品原始碼零變更。
+
+PRE 行為：舊卡片區塊曾覆寫原版非卡片槽位，移除後對 df9b332f 有 58 項有效非卡片差異；恢復後 4,514 筆非卡片 Drops/MvpDrops 與 upstream、main 零差異。RE 11,914 筆非卡片差異 0。此為移除卡片覆寫的直接結果，區塊外資料保留。
+
+負向重播 df9b332f：來源與 RE 各 1,168 差異、PRE 470 差異，exit 1。新版檢查同時核對來源與有效載入結果，涵蓋 Drops/MvpDrops 及被覆蓋的殘留資料。
+
+`LOCAL_CI_PASS` 限上述本機範圍；34 個 Linux/macOS/CodeQL jobs 為 NOT_RUNNABLE_LOCAL。NPC/SQL/yaml2sql/map-server run-once 與 hosted 全矩陣未取得本機執行證據。正式機及正式機目錄讀寫 0；merge、部署、自審 0。全服倍率數值未修改；runtime/TEST_PLAYER/LIVE NOT_RUN。請由獨立 Sol 審查 `df9b332f..22d26da5968693e4baa1e348947dc540d8216669`。
+
+重現：`python tools/card-economy/test_card_drop_rates.py`；`python tools/card-economy/test_card_economy.py`。本機完整紀錄：n12-clean-run/evidence/comparison.json、native-builds.json、source-checks.json 與各 log。
+
+Refs G8L-106
+
 ## 2026-10-14T20:06:52+08:00 | G8L-216 | G8L-216: PR 76 移除 decision-log 與 AFK smoke 自啟還原 RESULT（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG baf5f28e、Linear 1c296e32。授權：專案管家 19:33 裁示＋Codex 19:39 補充。
