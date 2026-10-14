@@ -227,6 +227,13 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 不複製核心。每項服務都收 Zeny，費用未定時維持 `PENDING`／`DISABLED`。費用、物品、容量與結果只由 Native 決定，
 Web 不自動重送。`*.generated.*` 與 index.html 的 `world-tree:*` 區塊不得手改。產生流程不含 allowlist、reload、重啟或部署。
 
+
+### 世界樹服務一律可進入（使用者定案，2026-10-15，G8L-227）
+
+- 角色在補給中或掛機戰鬥中按世界樹任一功能（含卡片合成師），一律立即脫戰（清目標、停攻擊）、傳送到 g8l_hub 並開啟該功能畫面。
+- 只有決鬥與 PK 狀態可以拒絕。不得新增「戰鬥中無法進入服務」或任何以掛機戰鬥為由的拒絕（Native `process_service_enter`／`tick_service_entry` 與 Web 訊息皆同）。
+- 「回世界樹」按鈕同樣不受戰鬥狀態阻擋。錯誤畫面保留返回按鈕與 3 次重試上限。
+
 ## Project Control 不變原則
 
 本節固定 Project Control 1／2／3 歸納出的開發方法，避免更換 Project Control 對話後：開發方向遺失、已完成能力被重新實作、派工格式退化、工作線 scope 失控、大量 recursive search、infrastructure／refactor 蓋過玩家功能恢復，或功能恢復而沒有 Git checkpoint。
