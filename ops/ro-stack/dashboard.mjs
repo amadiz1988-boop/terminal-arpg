@@ -19,6 +19,9 @@ import {
 import { execFile } from 'node:child_process';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createCommandWakeNotifier } from './persistent-agent/command-wakeup.mjs';
+import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+const notifyPersistentAgentCommand = createCommandWakeNotifier();
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
@@ -4768,6 +4771,7 @@ async function queueOwnershipCommand(
   await sql(
     `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
+  notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
     command.action === action &&
@@ -9815,29 +9819,10 @@ async function savePlayerConfig(account, body) {
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
-async function queueServerAgentStatPoint(account, statName, input = {}) {
-  const charId = Number(account.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    throw new HttpError(409, 'character_required');
-  const stat = String(statName ?? '').toLowerCase();
-  if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const command = await queueOwnershipCommand(account, charId, {
-    action: 'allocate_stat_point',
-    stat,
-    expectedRevision: Number(stateRow.revision),
-    commandId: input.commandId,
-  });
-  return {
-    commandId: command.commandId,
-    stat,
-    accepted: true,
-    rejected: false,
-    reason: null,
-    command,
-  };
-}
+const queueServerAgentStatPoint = createServerAgentStatQueue({
+  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
+  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
+});
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum
@@ -9980,16 +9965,8 @@ async function readCharacterResetCooldowns(charId) {
   };
 }
 
-async function waitForResetCommand(account, charId, commandId) {
-  const deadline = Date.now() + 12000;
-  let command;
-  do {
-    command = await getOwnershipCommand(account, charId, commandId);
-    if (command.status === 'CONFIRMED' || command.status === 'REJECTED' ||
-        command.status === 'CANCELLED') return command;
-    await sleep(200);
-  } while (Date.now() < deadline);
-  return command;
+async function waitForResetCommand(account, charId, commandId, pollInterval = 200) {
+  return waitForCommandResult({ getOwnershipCommand, sleep }, account, charId, commandId, pollInterval);
 }
 
 async function queueCharacterReset(account, type, commandId) {

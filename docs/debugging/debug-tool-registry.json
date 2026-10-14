@@ -20,50 +20,96 @@
       "id": "g8l125-gacha-web-regression",
       "status": "READY",
       "path": "scripts/test-gacha-transaction.mjs",
-      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
-      "covers": ["Actual page retry/query handlers with original UUID, revision and nested payload", "Reload authoritative not-found unlock and persisted UNCERTAIN no-resend", "Actual read-only preview HTTP module graph and MIME closure"],
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "covers": [
+        "Actual page retry/query handlers with original UUID, revision and nested payload",
+        "Reload authoritative not-found unlock and persisted UNCERTAIN no-resend",
+        "Actual read-only preview HTTP module graph and MIME closure"
+      ],
       "command": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
       "test": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
       "limits": "Source/component tests use real page/client/queue functions with injected DOM/SQL/HTTP edges. Preview is a private-art-independent loopback static child on an ephemeral port, stopped in finally. No actual Browser, Native, DB, Production or Player acceptance.",
-      "gapIds": ["GAP-G8L125-GACHA-WEB-RETRY-PREVIEW"]
+      "gapIds": [
+        "GAP-G8L125-GACHA-WEB-RETRY-PREVIEW"
+      ]
     },
     {
       "id": "g8l227-service-entry-regression",
       "status": "READY",
       "path": "scripts/test-service-entry-context.mjs",
-      "layers": ["COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
-      "covers": ["Immediate service_enter during supply/combat", "Character/service retry budget across screens and reload", "Error return to the source screen", "World Tree policy preservation and AGENTS line budget"],
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "covers": [
+        "Immediate service_enter during supply/combat",
+        "Character/service retry budget across screens and reload",
+        "Error return to the source screen",
+        "World Tree policy preservation and AGENTS line budget"
+      ],
       "command": "node --test --test-name-pattern=G8L-227 scripts/test-service-entry-web.mjs scripts/test-service-entry-context.mjs scripts/test-world-tree-teleport-lock.mjs && node scripts/test-check-structure-budget.mjs",
       "limits": "Unit/DOM fixtures and synthetic receipts only; no Browser, Native gameplay, fee, deployment or Production acceptance.",
-      "gapIds": ["GAP-G8L227-SERVICE-ENTRY-REGRESSION"]
+      "gapIds": [
+        "GAP-G8L227-SERVICE-ENTRY-REGRESSION"
+      ]
     },
     {
       "id": "g8l184-player-test-tooling",
       "status": "PARTIAL",
       "path": "ops/ro-stack/tests/player-tooling/test-tooling.mjs",
-      "layers": ["API", "AUTH", "RECONCILE", "BROWSER"],
-      "covers": ["Current Web AST inventory and hash-bound request/response/state scenarios", "Test-only leases with baseline publication before configuration and deterministic reset", "Segmented latency, trend and desktop/mobile Browser-last gate"],
+      "layers": [
+        "API",
+        "AUTH",
+        "RECONCILE",
+        "BROWSER"
+      ],
+      "covers": [
+        "Current Web AST inventory and hash-bound request/response/state scenarios",
+        "Test-only leases with baseline publication before configuration and deterministic reset",
+        "Segmented latency, trend and desktop/mobile Browser-last gate"
+      ],
       "command": "node ops/ro-stack/tests/player-tooling/test-tooling.mjs inventory",
       "test": "node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs",
       "limits": "Offline source/client/mock evidence and isolated Browser driver fixture only. Uncovered actions remain exit 2. SQL requires explicit non-Production g8l_test_* target; Production writes are rejected. Native GM/mail, TEST_PLAYER, deployment trends and live Browser acceptance require their own admitted evidence."
-      },
-      {
+    },
+    {
       "id": "g217-map-restart-mock",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-restart-map.ps1",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["Concurrent shared log reading and writing", "New map PID, char connection log and PID-owned listener with timeout", "Actual restart entry with mocked process/network and nonzero signal helper exit"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Concurrent shared log reading and writing",
+        "New map PID, char connection log and PID-owned listener with timeout",
+        "Actual restart entry with mocked process/network and nonzero signal helper exit"
+      ],
       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "limits": "GUID Temp fixture only; all process/network commands mocked, five-second writer bound, 60ms negative readiness cases. No Production, map-server or live acceptance.",
-      "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
+      "gapIds": [
+        "GAP-G217-MAP-RESTART-READINESS"
+      ]
     },
     {
       "id": "g8l169-gacha-predispatch-close",
       "status": "READY",
       "path": "ops/ro-stack/krm-gacha-predispatch-closure.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
-      "covers": ["Exact failed-before-dispatch gacha transaction and immutable admission/file hashes", "Nine durable CAS interruption prefixes and one consumed fence", "Real shared terminal/packet verifier and closure-only canonical authority"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
+      "covers": [
+        "Exact failed-before-dispatch gacha transaction and immutable admission/file hashes",
+        "Nine durable CAS interruption prefixes and one consumed fence",
+        "Real shared terminal/packet verifier and closure-only canonical authority"
+      ],
       "command": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
       "limits": "Isolated filesystem/runtime/SQL fixtures. Live pre-close, Production closure and subsequent release acceptance require separately recorded exact-head review and canonical authority. No payload application or runtime lifecycle action."
@@ -72,12 +118,20 @@
       "id": "g8l171-inherited-candidate-source",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
-      "layers": ["DEPLOYMENT"],
-      "covers": ["Actual prepare payload function with exact predecessor Git objects and hash-pinned private packages", "Inherited/changed/added/deleted files, missing sources, hash mismatch and real path/reparse boundaries", "Production payload reads are rejected even when their bytes match the predecessor"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
+      "covers": [
+        "Actual prepare payload function with exact predecessor Git objects and hash-pinned private packages",
+        "Inherited/changed/added/deleted files, missing sources, hash mismatch and real path/reparse boundaries",
+        "Production payload reads are rejected even when their bytes match the predecessor"
+      ],
       "command": "node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
       "test": "node --test ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
       "limits": "Real temporary Git repositories and immutable package fixtures only. Baseline/admission authority is supplied by isolated rows; no live prepare, Production, DB, runtime or Browser proof.",
-      "gapIds": ["GAP-G8L171-INHERITED-CANDIDATE-SOURCE"]
+      "gapIds": [
+        "GAP-G8L171-INHERITED-CANDIDATE-SOURCE"
+      ]
     },
     {
       "id": "g106-ammo-entry-source",
@@ -104,7 +158,13 @@
       "id": "g8l171-web-main-player-prereqs",
       "status": "READY",
       "path": "ops/ro-stack/krm-web-authority-publication.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP", "AUTH", "BROWSER", "API"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP",
+        "AUTH",
+        "BROWSER",
+        "API"
+      ],
       "covers": [
         "Exact 6b189292 WEB_ONLY main named pin and derived digest publication using PR24 authority mechanism",
         "FINALIZED HP60 product plus authenticated FAILED_CLOSED fence42 control predecessor, fence43 derivation, immutable historical admissions, complete source bytes and rollback binding",
@@ -120,7 +180,10 @@
       "id": "g8l166-hp60-producer",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-hp60-producer.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
       "covers": [
         "APPLIED rev12 HP60 producer through actual seal binding, rebind and predecessor consumers",
         "Native-only delta, immutable original inputs, current preimages and computed digest",
@@ -136,7 +199,10 @@
       "id": "g8l166-krm-main-exact-admission",
       "status": "READY",
       "path": "ops/ro-stack/krm-hp60-authority-publication.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
       "covers": [
         "Fixed HP60 named main pin, real computed digest and immutable historical authority",
         "Original build/inventory/lease binding reinspection after reviewed main SHA changes",
@@ -150,7 +216,10 @@
       "id": "g8l166-krm-native-contract-port",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-g8l166-native-contract.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
       "covers": [
         "Native snapshot and owned successor gate through actual isolated PowerShell function ASTs",
         "56ba content provenance and complete executor fingerprint dependencies",
@@ -164,7 +233,10 @@
       "id": "g8l162-hp60-krm-binding",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-hp60-build.mjs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
       "covers": [
         "Exact 208b9d6a scoped build import, immutable original evidence and receipt reinspection",
         "APPLIED Native successor seal and exact-digest admission rejection matrix",
@@ -835,6 +907,22 @@
       "command": "node scripts/test-g126-log-browser.mjs --source 8d1bf388943d1a74f1850b8575a76c6c8ad6c562 --fallback-asset \"<pinned-fallback-asset>\" --output \"<owned-isolated-output>\"",
       "limits": "REAL_APP_ISOLATED_SYNTHETIC_HTTP only. Candidate runner12eb2ead source-ready; current8d1bf Browser NOT_RUN, historical594d evidence retained separately. Pending-character SOURCE_ONLY; Production/live audio/physical phone NOT_RUN. Run from the repo root with the declared source pin; child PLAYWRIGHT_MODULE=C:/Users/Administrator/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright; GIT_OPTIONAL_LOCKS=0; GIT_NO_LAZY_FETCH=1. Output path is proposed/uncreated; registry grants no execution or output reservation.",
       "gapIds": []
+    },
+    {
+      "id": "pa-command-wake-harness",
+      "status": "READY",
+      "path": "scripts/measure-pa-command-wakeup.mjs",
+      "layers": [
+        "COMMAND_DISPATCH",
+        "NATIVE_RECEIVE"
+      ],
+      "covers": [
+        "Loopback wake, lost packet, closed or disabled port wall-clock p50/p95/max",
+        "PA fallback interval and idle dispatcher/CPU observations"
+      ],
+      "command": "node scripts/measure-pa-command-wakeup.mjs <harness.exe> <result.json> 500",
+      "test": "node scripts/test-pa-command-wakeup.mjs; Native tools/pa-command-wake/build.ps1 self-test",
+      "limits": "Actual UDP and rAthena socket/timer with shared PA polling policy. DB, command pickup, revision CAS and stat execution are simulated. No live DB, Player or Production evidence. Native harness exits within 90 seconds and is stopped through its own STOP message."
     }
   ],
   "gaps": [
@@ -843,28 +931,45 @@
       "status": "CLOSED",
       "owner": "G8L-125-Web",
       "capability": "Source regression for pending page entry recovery and preview imports",
-      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "layers": [
+        "API",
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
       "requiredTool": "Extend existing transaction tests and add bounded static preview module-graph test",
-      "closedBy": ["g8l125-gacha-web-regression"],
+      "closedBy": [
+        "g8l125-gacha-web-regression"
+      ],
       "resolutionScope": "SOURCE_COMPONENT_AND_STATIC_HTTP_ONLY"
     },
     {
       "id": "GAP-G8L227-SERVICE-ENTRY-REGRESSION",
       "capability": "Bounded reproduction of immediate supply service entry, persistent retry budget, source-screen return and lossless AGENTS split",
-      "layers": ["COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "layers": [
+        "COMMAND_DISPATCH",
+        "RECONCILE",
+        "BROWSER"
+      ],
       "owner": "G8L-227",
       "status": "CLOSED",
       "requiredTool": "Extend the existing service-entry and structure-budget tests",
-      "closedBy": ["g8l227-service-entry-regression"]
+      "closedBy": [
+        "g8l227-service-entry-regression"
+      ]
     },
     {
       "id": "GAP-G217-MAP-RESTART-READINESS",
       "status": "CLOSED",
       "owner": "G8L-217",
       "capability": "Shared log reads during writes and replacement map PID/log/listener readiness",
-      "layers": ["DEPLOYMENT"],
+      "layers": [
+        "DEPLOYMENT"
+      ],
       "requiredTool": "Bounded PowerShell mock restart and fake log concurrent writer tests",
-      "closedBy": ["g217-map-restart-mock"]
+      "closedBy": [
+        "g217-map-restart-mock"
+      ]
     },
     {
       "id": "GAP-G8L171-INHERITED-CANDIDATE-SOURCE",
@@ -872,7 +977,9 @@
       "owner": "G8L-171 KRM tooling",
       "capability": "PR52 prepare inherited-source regression and real payload path boundaries",
       "requiredTool": "Extend the existing candidate-source suite with the actual prepare payload function and temporary Git/private-package sources",
-      "closedBy": ["g8l171-inherited-candidate-source"]
+      "closedBy": [
+        "g8l171-inherited-candidate-source"
+      ]
     },
     {
       "id": "GAP-G106-AMMO-ENTRY-SOURCE",
@@ -895,9 +1002,14 @@
       "status": "CLOSED",
       "owner": "G8L-166",
       "capability": "Original e783 FINALIZED-only producer cannot create the fixed HP60 APPLIED rev12 successor inputs",
-      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "layers": [
+        "DEPLOYMENT",
+        "OWNERSHIP"
+      ],
       "requiredTool": "Hash-bound HP60 producer using the original importer, seal binding and APPLIED predecessor verifier",
-      "closedBy": ["g8l166-hp60-producer"],
+      "closedBy": [
+        "g8l166-hp60-producer"
+      ],
       "resolutionScope": "SOURCE_AND_ISOLATED_FIXTURE_ONLY; production producer and deployment remain NOT_RUN"
     },
     {
