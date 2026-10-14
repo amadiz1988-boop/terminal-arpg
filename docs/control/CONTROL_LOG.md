@@ -1,3 +1,17 @@
+## 2026-10-14T18:56:32.699+08:00 | G8L-106 | G8L-106: 清除逐怪卡片覆寫
+
+狀態：START。model=gpt-6.1-sol effort=ultra service_tier=default，設定來源本 run launch.ps1。
+授權：專案管家 2026-10-14 18:52 中控決定；Native PR #12，同一 PR 補 commit。
+範圍：df9b332ff314a50501160cb9aa26a2e57134e1fd 起，移除 953340a8 及祖先加入的逐怪卡片掉率覆寫；逐一比對 Renewal、Prerenewal、import 與其他被修改的卡片來源。保留非卡片專案修改。
+驗收：PRODUCT_GLOBAL_MULTIPLIER_ONLY；全部卡片 Rate 與經核實 upstream rAthena 快照一致，差異數 0；本機可執行 CI 與 main 比對無新增失敗。
+最小解：只恢复卡片 Rate，更新既有掉率比對腳本及直接相關說明。預估 2 至 6 個資料或程式檔。
+分支：revert/G8L-106-card-rate-per-mob；本 worktree detached HEAD，完成後一般 push origin HEAD:revert/G8L-106-card-rate-per-mob。
+負載：Native builds 前先確認其他 MSBuild.exe / cl.exe 結束，依序增量編譯，/m:2 以內。
+邊界：正式機及正式機目錄讀寫 0；merge、部署、自審 0。run 檔留本機，RESULT 後交獨立 Sol 差異審查。
+紀錄流程：UTF-8、新紀錄置頂、git commit -F、pull --rebase、一般 push、遠端衝突標記 0；保留 bc9a3a33 與 _tmp_clog.md。log push 成功後同步 Linear。
+
+Refs G8L-106
+
 ## 2026-10-14 18:52 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | RESULT
 
 STATUS = PREFLIGHT_SMOKE_FAILED / NOT_APPLIED
