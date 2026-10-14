@@ -1,3 +1,13 @@
+## 2026-10-14 11:04 (Asia/Taipei) — G8L-196 功能 1 START（claude-opus-5-5 medium，隱藏視窗）
+
+- 依專案管家 11:05 裁定，只做功能 1：角色在 g8l_hub 上每秒回復 1% 最大 HP 與 1% 最大 SP，離開地圖就移除。
+- Repo：ghost-island-rathena。分支 feat/G8L-196-hub-regen，從最新 origin/main efd82db 開出，新 worktree 在 .codex\g196-nat。
+- 限制：
+  - 只用新增的獨立檔案或 npc/custom，不碰 G8L-191 正在改的檔案，也不碰補給流程。
+  - 要能涵蓋 SERVER_AGENT 控制、沒有 client session 的掛機角色。
+  - Claude 只能寫這個 worktree，不讀 production。只跑本地 unit、contract、build 測試，不另起測試 server。
+  - 不 force push，不推 main，不 merge。
+
 ## 2026-10-14T11:04:43+08:00 | G8L-169 | GACHA HANDOFF TO G8L-171
 
 依專案管家 10:55 指令，G8L-169 維持 Done；轉蛋復原 PR-A、PR-B 及 fence43 發布／finalize 全部移交 [G8L-171](https://linear.app/g8land/issue/G8L-171)，G8L-171 維持 In Progress。後續工作與證據同步到 G8L-171。本筆為 G8L-169 單一移交留言。
