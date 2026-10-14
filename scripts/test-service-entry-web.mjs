@@ -37,6 +37,40 @@ function fixture(overrides={}) {
   const session=new ServiceEntrySession({request,storage,newId:()=>commandId,wait:async()=>{},attempts:3,update:(state,detail)=>events.push({state,detail}),...overrides,request});
   return {session,events,requests,storage,posts:()=>requests.filter(r=>r.options?.method==='POST')};
 }
+
+for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AUCTION']){
+  test(`G8L-227 F1: ${kind} enters during persistent supply and combat without stop or supply polling`,async()=>{
+    const npcName=kind==='AUCTION'?'G8L_HubAuction':kind==='JOB_CHANGE'?'G8L_HubJobChange':'FixtureService';
+    const hubController={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub',supplyPhase:'BUY_SUPPLIES',inCombat:true,targetId:123}};
+    const hubReceipt={...receipt,serviceKind:kind,npcName,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
+    const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName,targetMap:'g8l_hub'}],services:[{npcName,targetMap:'g8l_hub'}],service:{npc:npcName,map:'g8l_hub'}};
+    let waits=0,films=0;
+    const f=fixture({wait:async()=>{waits++;},request:async(path,options)=>{
+      if(path==='/api/automation')throw Error('supply must be interrupted by service_enter');
+      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20,agentMode:'AUTO_FARM_SUPPLY'}};
+      if(path.endsWith('/controller'))return hubController;
+      if(options?.method==='POST')return {};
+      if(path.includes('/commands/'))return {command:{...command,receipt:hubReceipt}};
+      return hubSnapshot;
+    }});
+    assert.equal(await f.session.enter(kind,7,async()=>{films++;return 'ended';}),true);
+    assert.equal(f.session.state,'READY');assert.equal(waits,0);assert.equal(films,0);
+    assert.equal(f.posts().length,1);assert.equal(f.posts()[0].path,'/api/ro/agents/7/ownership/commands');
+    assert.equal(JSON.parse(f.posts()[0].options.body).serviceKind,kind);
+    assert.equal(f.requests.some(r=>r.path==='/api/automation'),false);
+  });
+}
+
+test('G8L-227 F1: cross-map supply submits service_enter immediately and still requires receipt and arrival',async()=>{
+  let waits=0,films=0;
+  const f=fixture({wait:async()=>{waits++;},request:async path=>{
+    if(path==='/api/automation')throw Error('unexpected stop');
+    if(path.endsWith('/controller'))return {...controller,liveStatus:{...controller.liveStatus,supplyPhase:'BUY_SUPPLIES',inCombat:true}};
+  }});
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';}),true);
+  assert.equal(waits,0);assert.equal(films,1);assert.equal(f.posts().length,1);
+  assert.equal(f.events.at(-1).state,'READY');
+});
 test('strict intent carries only serviceKind to Native; rejects client routing and invalid identity',()=>{
   assert.deepEqual(serviceEntryPayload(body),{serviceKind:'MERCHANT'});
   for(const extra of [{npcName:'x'},{targetMap:'prontera'},{x:1},{route:[]},{serviceKind:'FARM'},{commandId:''},{expectedRevision:'20'}])

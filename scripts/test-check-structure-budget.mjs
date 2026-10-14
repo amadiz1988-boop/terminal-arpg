@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { countLines, evaluate, buildBaseline, measure, main } from './check-structure-budget.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'structure-budget-'));
@@ -18,6 +19,15 @@ let passed = 0;
 const check = (name, fn) => { fn(); passed += 1; console.log('ok - ' + name); };
 
 try {
+  check('G8L-227 F4: AGENTS stays within 400 lines and preserves the exact World Tree policy in docs', () => {
+    const agents = fs.readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
+    const moved = fs.readFileSync(new URL('../docs/project-control/agents-world-tree-services.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+      .replace(/<!-- source: AGENTS.md @ 5fee3ca8ed1c4dcc17cb56d6fd307db5c4b09468 -->\n$/, '');
+    assert.ok(countLines(agents) <= 400);
+    assert.ok(agents.includes('(docs/project-control/agents-world-tree-services.md)'));
+    // SHA256 of the full section at the reviewed head 5fee3ca8, normalized to LF.
+    assert.equal(createHash('sha256').update(moved).digest('hex'), '55283c5cf0ec3be742dd3014780c36dea786f9c94f46b51aecc05a03c4001f85');
+  });
   execFileSync('git', ['init', '-q', dir]);
   check('countLines edge cases', () => {
     assert.equal(countLines(''), 0);
