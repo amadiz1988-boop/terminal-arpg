@@ -1,3 +1,16 @@
+## 2026-10-14T13:20:26.523+08:00 | G8L-171 | MERGED VERIFIER AUTHORITY START
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；Web #66 已合併 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，MERGE DONE 958383b2513250a19494e0e63f65a009a2e4c29b／Linear 80466eae-c9dc-4de7-803a-d3b93630856a 同文核讀 PASS。
+- 唯讀 PRODUCTION_PRE_CLOSE.json PASS，13:19:28 至 13:19:42 台灣時間：executor.lock.json 不存在，原 attempt pid 35788 不存活，競爭 actor／deploy lock 0；7535 baseline 與 2152 ABSENT 檔不變；journal READY revision 1，lease ACTIVE fence 42，既有 runtime PID 與健康維持。
+- 原工作樹已 clean fast-forward 至 merged main，未推送其舊產品分支。
+- Opus CLEAN 使用前條件的最小 technical rebind：只更新固定交易 PC10_G8L169_WEBCD9E_FORWARD_20261014 recovery_continuation；沿用既有 authority publication 工具，不手改 transaction 或 lease，不增加 action。
+- 待發布 authority parent 915fab346f29435077715c2791326a078cdf0635，child c3b903ea92514856a202e6a8597051db17c615db；verifier ref pin/gacha-predispatch-close 待指向 merged SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
+- executor fingerprint 48B426E607A02F94E57B8DC15F9FE549C4CC7F373D92CE34BC944C88BAFD860A；tooling..HEAD diff SHA256 2483887068BA36C8A6301D03B3C98E357086DEA84DE2F6323D911503C8C35E90。
+- draft authority-close/plan.json SHA256 D8656D8291C22E6D5A8E157C4CC12B3FDB1BAF090E62F2C3B8C823EDA2389AAC；已驗證 authority 與 verifier 兩 ref 普通 atomic fast-forward push 計畫，原 authority 及其他 admission 不變。
+- 推送 authority／fresh precheck／close 尚未執行。此筆先 CONTROL_LOG commit -F 推送及 Linear 同文核讀，再發布上述兩 ref 並核讀，執行 fresh precheck；CLOSE START 同步成功後 close 一次。部署／runtime restart 0。
+- 全專案進行中分支數未確認；保留 pycache 與 run 證據，不進產品 Git。
+
+
 ## 2026-10-14T13:19:09.634+08:00 | G8L-171 | PR-B Web #66 MERGE DONE
 
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/66 已經核准 GitHub connector 合併；exact reviewed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，merge SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
