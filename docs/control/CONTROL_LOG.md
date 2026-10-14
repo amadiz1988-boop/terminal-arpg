@@ -1,3 +1,16 @@
+## 2026-10-14T22:31:00+08:00 | G8L-220 | PR 名額整理與 G8L-220 PR 開啟
+
+專案管家 22:21 核准（使用者 13:19 規則：PR／分支整理由專案管家授權即可）。
+關閉 stale PR（先留言說明，分支保留未刪，可 reopen）：
+- Web #64（G8L-191, draft）：https://github.com/amadiz1988-boop/terminal-arpg/pull/64#issuecomment-6170756699
+- Web #67（G8L-206）：https://github.com/amadiz1988-boop/terminal-arpg/pull/67#issuecomment-6170756089
+- Native #6（G8L-196）：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/6#issuecomment-6170758208
+開啟 PR #79「G8L-220: 管理員救援 API」：https://github.com/amadiz1988-boop/terminal-arpg/pull/79
+head fix/G8L-220-admin-rescue-api @ 741e59c8（1f1d5da4 + Claude 可存倉欄位 commit），base main 6678ce85。
+複審由 Claude（Sonnet/Opus）進行；請勿合併。未合併、未部署、未動 production。
+
+Refs G8L-220
+
 ## 2026-10-14T22:31:37+08:00 | G8L-222 | RESULT Sonnet 審查 PR #78 head 7713d344（22:13 裁定）
 
 model=claude-sonnet-5-5 effort=medium（Claude Code 唯讀，PID 18368，worktree pr78-review-run/repo-7713d344）。
