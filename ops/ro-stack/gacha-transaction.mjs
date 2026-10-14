@@ -1,24 +1,11 @@
 // G8L-125 transport only. Native owns admission, prices, inventory and outcome.
+import { GACHA_POLICY } from './dashboard/poc/gacha-v1/gacha-client.mjs';
+export { GACHA_POLICY };
 export const GACHA_ACTIONS = ['service_gacha_draw', 'service_gacha_redeem'];
 export const isGachaAction = (action) => GACHA_ACTIONS.includes(action);
 export const gachaEnabled = () => process.env.GACHA_TRANSACTIONS_ENABLED === 'true';
-// User decision, 2026-10-14 21:23 Taipei. This records eligible locations;
-// the rejection-only Native draft still cannot execute a card deduction.
-export const GACHA_REDEEM_SOURCES = Object.freeze(['inventory', 'storage']);
-export const GACHA_PENDING_DECISIONS = Object.freeze({
-  icon: null, // TODO(G8L-125 待使用者裁定 #2)
-  redeemCards: null, // TODO(G8L-125 待使用者裁定 #5)
-  redeemBatch: null, // TODO(G8L-125 待使用者裁定 #6)
-  redeemInsertedCards: null, // TODO(G8L-125 待使用者裁定 #7)：已插卡裝備
-  redeemRates: null, // TODO(G8L-125 待使用者裁定 #8)
-  weeklyReset: null, // TODO(G8L-125 待使用者裁定 #9)
-  weeklyLimit: null, // TODO(G8L-125 待使用者裁定 #10)
-  accountCounter: null, // TODO(G8L-125 待使用者裁定 #12)
-  capacityPolicy: null, // TODO(G8L-125 待使用者裁定 #14)
-  costumePools: null, // TODO(G8L-125 待使用者裁定 #15)
-  costumeTradePolicy: null, // TODO(G8L-125 待使用者裁定 #17)
-  costumeCounter: null, // TODO(G8L-125 待使用者裁定 #19)
-});
+export const GACHA_REDEEM_SOURCES = GACHA_POLICY.sources;
+export const GACHA_PENDING_DECISIONS = Object.freeze({});
 const fail = (status, message) => { throw Object.assign(new Error(message), { status, statusCode: status }); };
 const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -38,11 +25,11 @@ export function normalizeGachaIntent(action, body) {
     payload = { machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration };
   } else {
     // One source slot per command (contract g8l125-gacha-native-storage-payout §1).
-    // Card list, batch, rates and capacity stay Native policy-pending (#5 #6 #8 #14).
+    // Legacy placeholder remains readable; the UI sends the exact Native slot identity.
     payload = { inventoryGeneration: body.inventoryGeneration };
     if (body.source !== undefined) {
       if (!GACHA_REDEEM_SOURCES.includes(body.source)) fail(422, 'GACHA_PAYLOAD_INVALID');
-      if (!int(body.itemId, 1) || !int(body.amount, 1) || body.amount > 2147483647 ||
+      if (!int(body.itemId, 1) || body.itemId > 4294967295 || !int(body.amount, 1) || body.amount > GACHA_POLICY.maxCards ||
           !body.itemIdentity || typeof body.itemIdentity !== 'object' || Array.isArray(body.itemIdentity) ||
           !Object.keys(body.itemIdentity).length) fail(422, 'GACHA_PAYLOAD_INVALID');
       if (body.source === 'storage') {

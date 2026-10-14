@@ -25,7 +25,7 @@ ok('shell navigation gate');
 
 // 3. Live page: controls require LIVE + Native admission; preview balances never decide LIVE.
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
-for (const guard of ["LIVE && liveEntry?.available === true", "!canTransact('draw')", "!canTransact('redeem')", "if (LIVE) return liveTransaction('draw'", "LIVE ? quote?.prices", "if (LIVE) {"])
+for (const guard of ["LIVE && liveEntry?.available === true", "!canTransact('draw')", "canTransact('redeem')", "if (LIVE) return liveTransaction('draw'", "LIVE ? quote?.prices", "if (LIVE) {"])
   assert.ok(app.includes(guard), guard);
 const dash = read('ops/ro-stack/dashboard/app.js');
 const um = Object.fromEntries([...dash.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]));

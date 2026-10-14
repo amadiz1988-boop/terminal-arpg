@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
-import { createGachaClient } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -90,11 +90,12 @@ test('entry defaults closed even with flag on; fresh hub plus exact Native ident
     readNative: async () => ({ available: true, accountId: 1, charId: account.characterId }) })).available, false);
 });
 
-test('inventory and storage are decided; inserted cards and Native mutation remain pending', async () => {
+test('decided card policy preserves Native-only admission', async () => {
   assert.deepEqual(gacha.GACHA_REDEEM_SOURCES, ['inventory', 'storage']);
   assert.equal(Object.isFrozen(gacha.GACHA_REDEEM_SOURCES), true);
   assert.equal(Object.hasOwn(gacha.GACHA_PENDING_DECISIONS, 'redeemSource'), false);
-  assert.equal(gacha.GACHA_PENDING_DECISIONS.redeemInsertedCards, null);
+  assert.deepEqual(gacha.GACHA_PENDING_DECISIONS, {});
+  assert.equal(GACHA_POLICY.insertedCardsAllowed, false);
   const redeem = { commandId: randomUUID(), expectedRevision: 7, inventoryGeneration: 9 };
   for (const source of gacha.GACHA_REDEEM_SOURCES) {
     assert.throws(() => gacha.normalizeGachaIntent('service_gacha_redeem', {
@@ -254,8 +255,64 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
   const accepted = mk('ACCEPTED', 'GACHA_RESULT_UNKNOWN', redeemReceipt('ACCEPTED'));
   assert.equal(c.isUncertain(accepted), true);
   assert.equal(c.settle(accepted, account.accountId), false); assert.notEqual(c.pending, null);
+  await assert.rejects(c.submit('redeem', entry, payload), /GACHA_RESULT_UNKNOWN/);
+  const downgraded = { ...mk('REJECTED', 'GACHA_POLICY_PENDING', {
+    ...redeemReceipt('ACCEPTED'), status: 'REJECTED', outcome: 'REJECTED', reason: 'GACHA_POLICY_PENDING', mutated: false, currencyDelta: 0,
+  }), confirmedAt: '2026-10-15T00:00:00+08:00' };
+  assert.equal(c.settle(downgraded, account.accountId), false);
   assert.equal(sent.length, 1);
   assert.equal(c.settle(mk('CONFIRMED', 'OK', { ...redeemReceipt('CONFIRMED'), mutated: null }), account.accountId), false);
-  assert.equal(c.settle(mk('CONFIRMED', 'OK', redeemReceipt('CONFIRMED')), account.accountId), true);
+  const receipt = { ...redeemReceipt('CONFIRMED'), currencyDelta: 2, currencyAfter: 12, inventoryGenerationAfter: 10,
+    picklog: [{ itemId: 4001, amount: -2, type: 'N' }, { itemId: 60000, amount: 2, type: 'N' }],
+    redeem: { ...redeemReceipt('CONFIRMED').redeem, amount: 2, sourceAmountAfter: 4,
+      inventoryGenerationBefore: 9, storageGenerationBefore: 34, storageGenerationAfter: 35 } };
+  const command = mk('CONFIRMED', 'OK', receipt);
+  const snapshot = { consistent: true, accountId: account.accountId, charId: account.characterId, revision: 77,
+    inventoryGeneration: 10, storageGeneration: 35, inventory: [{ itemId: 60000, amount: 12 }],
+    storage: [{ itemId: 4001, amount: 4, storageIndex: 12, itemIdentity: ident }] };
+  assert.equal(c.settle(command, account.accountId), false);
+  for (const bad of [{ ...snapshot, accountId: 1 }, { ...snapshot, storageGeneration: 34 },
+    { ...snapshot, inventoryGeneration: 9 }, { ...snapshot, storage: [{ ...snapshot.storage[0], amount: 6 }] },
+    { ...snapshot, inventory: [{ itemId: 60000, amount: 13 }] }]) assert.equal(c.settle(command, account.accountId, bad), false);
+  assert.equal(c.settle(command, account.accountId, snapshot), true);
   assert.equal(c.pending, null);
+});
+
+test('ten-draw preview sums both tier boundaries and Taipei Monday resets', () => {
+  for (const [before, total] of [[0, 50], [65, 75], [69, 95], [135, 150], [139, 190], [200, 200]])
+    assert.equal(previewGachaCost('refine', 10, before), total);
+  assert.equal(previewGachaCost('head_top_a', 10, 200), 50);
+  assert.equal(previewGachaWeek(Date.parse('2026-10-18T23:59:59+08:00')), '2026-10-12');
+  assert.equal(previewGachaWeek(Date.parse('2026-10-19T00:00:00+08:00')), '2026-10-19');
+  assert.throws(() => gacha.normalizeGachaIntent('service_gacha_redeem', storageBody({ amount: 51 })), /GACHA_PAYLOAD_INVALID/);
+  assert.equal(gacha.normalizeGachaIntent('service_gacha_redeem', storageBody({ amount: 50 })).payload.amount, 50);
+});
+
+test('live choices reuse all 709 confirmed cards and exact Native Kafra slot identity', () => {
+  const catalog = JSON.parse(fs.readFileSync(new URL('../ops/ro-stack/dashboard/card-synthesis-pools.json', import.meta.url), 'utf8'));
+  const identity = { internalId: 1, itemId: 4001, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
+    favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
+    options: Array.from({ length: 5 }, () => ({ id: 0, value: 0, param: 0 })) };
+  const row = { itemId: 4001, amount: 60, inventoryIndex: 7, itemIdentity: identity };
+  const snapshot = { consistent: true, inventoryGeneration: 9, storageGeneration: 34, inventory: [row], storage: [] };
+  assert.equal(Object.values(catalog.pools).reduce((n, p) => n + p.cards.length, 0), 709);
+  assert.equal(gachaRedeemChoices(snapshot, catalog).length, 1);
+  const choice = gachaRedeemChoices(snapshot, catalog)[0];
+  assert.deepEqual(gachaRedeemPayload(snapshot, choice, 50), gacha.normalizeGachaIntent('service_gacha_redeem', inventoryBody({ amount: 50, itemIdentity: identity })).payload);
+  for (const change of [{ bound: 1 }, { expireTime: 1 }, { equip: 1 }, { cards: [4001, 0, 0, 0] }]) {
+    assert.equal(gachaRedeemChoices({ ...snapshot, inventory: [{ ...row, itemIdentity: { ...identity, ...change } }] }, catalog).length, 0);
+  }
+  assert.equal(gachaRedeemChoices(snapshot, { ...catalog, pools: {} }).length, 0);
+  const storageRow = { ...row, inventoryIndex: undefined, storageIndex: 12 };
+  const stored = { ...snapshot, inventory: [], storage: [storageRow] };
+  assert.equal(Object.keys(gachaRedeemPayload(stored, gachaRedeemChoices(stored, catalog)[0], 1)).length, 7);
+});
+
+test('pending UUID compares nested item identity instead of dropping its fields', async () => {
+  const saved = new Map(); const storage = { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) };
+  const c = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
+  const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_redeem: true } } };
+  const payload = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
+  await assert.rejects(c.submit('redeem', entry, payload), /timeout/);
+  await assert.rejects(c.submit('redeem', entry, { ...payload, itemIdentity: { ...ident, refine: 1 } }), /GACHA_COMMAND_PENDING/);
 });

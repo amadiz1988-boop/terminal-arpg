@@ -7,7 +7,7 @@ const base = { commandId: id, expectedRevision: 7, inventoryGeneration: 9, itemI
 const storage = { ...base, source: 'storage', storageIndex: 12, storageGeneration: 34 };
 const inventory = { ...base, source: 'inventory', inventoryIndex: 7 };
 
-function receipt(status: 'CONFIRMED' | 'ACCEPTED', source = 'storage'): any {
+function receipt(status: 'CONFIRMED' | 'ACCEPTED', source = 'storage') {
   const done = status === 'CONFIRMED', st = source === 'storage';
   return { schema: 'g8l125-gacha-receipt/1', commandId: id, operation: 'GACHA_REDEEM', accountId: 2000001, charId: 150001,
     resultingRevision: 77, status, outcome: done ? 'CONFIRMED' : 'UNCERTAIN', reason: done ? 'OK' : 'GACHA_RESULT_UNKNOWN',
@@ -34,7 +34,7 @@ describe('G8L-125 Web redeem sync with Native storage payout contract', () => {
     for (const source of ['storage', 'inventory']) expect(parseGachaReceipt(receipt('CONFIRMED', source))).not.toBeNull();
     const broken = receipt('CONFIRMED'); broken.currencyAfter = 17;
     expect(parseGachaReceipt(broken)).toBeNull();
-    const noLog = receipt('CONFIRMED'); noLog.picklog.pop();
+    const noLog = receipt('CONFIRMED'); noLog.picklog?.pop();
     expect(parseGachaReceipt(noLog)).toBeNull();
   });
   it('parses ACCEPTED/UNCERTAIN as pending and rejects a success claim', () => {
