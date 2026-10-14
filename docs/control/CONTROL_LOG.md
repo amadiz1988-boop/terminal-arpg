@@ -1,3 +1,21 @@
+## 2026-10-14T20:04:46.943+08:00 | G8L-171 | RESULT BLOCKED：main 前進，fence43 prepare authority 拒絕
+
+model=gpt-6.1-sol effort=ultra。執行目錄 fence43-retry-run，新 clone repo 為 clean detached 1fa61ab18c596363ce73f011b3ea04330d0c34a9。START CONTROL_LOG 1416d828f95778cab7ef0aab7d674d90bc84b602／Linear f3603165-e677-44ae-bdd3-c509979634a9，先 push 再留言且原文一致。
+
+FIRST_BROKEN_TRANSITION：20:00:58.535 至 20:01:08.149+08:00 的 OLD v2-prepare 正式 authority 核驗回 V2_EXECUTOR_EXACT_SHA_MISMATCH，reason HEAD_NOT_PUBLISHED_TOOLING_REF，HEAD 1fa61ab18c596363ce73f011b3ea04330d0c34a9、remote main 6678ce857216781f798ae715fada05ddfdcb2f9e。20:02:34 遠端再次核讀同一 new main。依使用者「main 已前進即 BLOCKED，不自行換 pin」停止；未跟隨工具建議切換 main，未重新發布 pin／release／authority。
+
+已正當完成：既有 pin refs/heads/pin/gacha-web-1fa61ab1、release PC10_G8L169_WEB1FA6_FORWARD_20261014（digest AB3E442BB708A895FBB02FDA92AC3F383BEC934DA869E7FAF846A202338C71E1、release SHA256 1F6C8379EAF403C01FB3E8530E662F7312BA94E1CD1A032B64E0A0B273214BB3）、authority aa7f5b7577b82759211f5e7415306b55456caa24 核驗 PASS；apply 與 recover-web-payload validator 先前 PASS。runtime 19:46:39 的 lifecycle_lock_present=false、counts 各一、ProcDump 身分一致。preconditions 無鎖／gate／executor claim／部署程序，pid35788 已死；舊 owner／FAILED_CLOSED fence42 與新 owner 核驗。prereq sweep 24 PASS、7535 前代檔案、40.046秒、正式 state bytes 不變。
+
+SOURCE：固定 main 完整 suite 未套用 workflow 的四個排除 pattern，614 tests／612 PASS／1 FAIL／1 SKIP；FAIL 是 main 的 executable token port preserves krm-dashboard-phase.ps1 Native hash 斷言，NO_FIX 保留；全量 CI 不宣稱 PASS。既有 HP60 build SKIP 與前次同測試、測試檔 bytes 相同，明記「SKIP 與 main 基準相同，專案管家 19:35 放行」。另以 22 個完整 Web／共用部署工具測試檔實跑 421 PASS／0 FAIL／0 SKIP，原始 TAP 未過濾，原 producer 正當接受 tests.json。source Browser desktop 1440×1000／mobile 390×844 共14 PASS、errors0、browser/listener/profile cleanup PASS。gacha bounded 6 PASS，素材 sample size/hash 核驗後指定正當私有 root；wrapper 檔名與素材設定失敗均完整保留、FIX_MINIMAL 重播 PASS，產品測試／斷言未改。隔離 temp Node executeG95 recover-web-payload 成功 PREIMAGE_RESTORED、重入不再派送、正式 writes0；這是共享 Node G95 成功分支演練，正式 V2 PowerShell recovery 未執行。
+
+fence43 planned transaction id PC10_G8L169_WEB1FA6_FORWARD_20261014，正式 transaction NOT_CREATED、lease id NOT_CREATED、fence43 NOT_ALLOCATED。candidate／manifest 未建立；v2-precheck/admit/seal、apply、工具 live 驗收、TEST_PLAYER live、finalize 全部 NOT_RUN。WEB READY=NO；轉蛋上線=NO，available=false 維持。Production deploy0、restart0、玩家／價值移動0、正式 lock/state/lease/transaction 手改0，秘密未讀取或輸出。
+
+20:02:33 停止後的正式讀回：product PC10_G8L162_HP60_NATIVE_FORWARD_20261012，Web74290a56ce7015c9b951f713f326bd6625ef9e22、Native208b9d6a707b12015e4f155e7a628b782a25b94b、assets9db78ab0fe3dc974835494c14167578526c538a1，state SHA256 A8D9FD155FB07DC1189A04CEF8CE34104B703C756E2490AD8BA1A7F6B3D5D643，fence42、lease RELEASED、pending null、drift CLOSED。當下 port＋程序實測 login6901／pid36828、char6122／pid13668、map5122／pid6900，各一 canonical process 且 listen owner 一致；lifecycle_lock_present=false。source／隔離 Browser 與正式 read-only 證據分列，不冒稱部署或 live 驗收。
+
+Web PR #62 未合併：fence43 finalize 未成功，條件授權未觸發；merge SHA NOT_CREATED。無 MERGE START／admin merge／PR 留言，未部署 #62、未碰 Native #5。後续由專案管家協調新的固定 main／release／authority 接續授權，本 run 不自行改 pin。本機 RESULT.md、STATUS.md、FINAL_EVIDENCE.json、FINAL_READBACK.json、CANONICAL_CHANGED.json 與所有 raw/timing 留完整證據；產品分支未新建／修改／推送，僅 CONTROL_LOG 單檔普通 commit/push，bc9a3a33 與 _tmp_clog.md 未修改，無 force／直推 main／保護變更。全專案進行中分支數未確認。本 run 測試程序已結束，source Browser 與 temp cleanup PASS；保留本 session 啟動鏈，未 kill 其他程序。
+
+延後事項沿前次保留：consumed_fence_count=2 fixture、test-krm-gacha-predispatch.mjs 精確錯誤碼斷言，均 NO_FIX，本次不擴修。
+
 ## 2026-10-14T20:04:20.157+08:00 | G8L-212 | PR #72 RESULT BLOCKED 並行部署 owner 衝突
 
 STATUS: BLOCKED PR #72 已由 pr75-m1b-run 並行合併，Web 部署 owner 尚未完成協調。
