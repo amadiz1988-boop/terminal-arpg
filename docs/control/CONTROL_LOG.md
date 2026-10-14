@@ -1,3 +1,25 @@
+## 2026-10-14T20:01:51+08:00 | G8L-216 | CONTROL_LOG 更正 e1fc9401/30cc0725 位置
+
+執行：Codex Cli 管家；model=gpt-6.1-sol effort=ultra。來源：專案管家 19:55 中控裁定 4；本輪 controllog-fix-1955-run。
+
+e1fc9401 與 30cc0725 的 commit diff 均確認將新紀錄附加在檔尾，違反新紀錄置頂規則。本筆只新增位置與歸屬更正，既有紀錄全文及順序保留。
+
+位置基準：2026-10-14T20:01:21+08:00 核讀 origin/control-log=e6d777e0981c11c962414bd9b4acdd25eed1e133，檔案 docs/control/CONTROL_LOG.md 共 13979 行。下列行號為更正插入前的固定快照位置，後續頂端新增紀錄會使行號順延。
+
+| 原始 commit | 實際行號 | 原始標題 |
+| --- | --- | --- |
+| e1fc94019c10ee43ffa54a254ba0940016d343a0 | 13960 至 13967 | 2026-10-14 19:40 \| G8L-171 \| 一次性例外：刪除殘留 lifecycle.lock（專案管家 19:39 核准） |
+| 30cc0725d04d0eef24aeac7ccfdbdb1da890736a | 13968 至 13971 | 2026-10-14T19:42:27+08:00 \| G8L-216 \| 測試帳號 cid 150111 切換伺服器代理 START (manual by executor) |
+
+e1fc9401 實際屬 G8L-171，內容記錄專案管家 19:39 核准後，executor 於 19:40 一次性刪除殘留 lifecycle.lock 的複核、動作及後續 clear-stale-lock 待辦；本輪僅核對歷史文字。
+
+30cc0725 實際屬使用者指定的測試帳號 409 事項：cid 150111、account 2000170 的 claim_agent／LEGACY_OPENKORE_MIGRATION_REQUIRED。原文記載「掛機 409」錯誤、由使用者在管理頁按「啟動角色自主」，executor 僅備份指定列、SELECT char.online 與撰寫步驟；其內容不屬 G8L-216 發布規則盤點與簡化。原始卡號標籤保留，歸屬由本筆更正。Linear 已查 409、150111、LEGACY_OPENKORE_MIGRATION_REQUIRED 及 claim_agent／150111，未找到專屬卡，依派工補貼 G8L-216 並標註測試帳號歸屬。
+
+fbcd5dd485616a2cd7a9944212abc9cd584fea76 是 G8L-212 Web PR #72 唯讀差異複審 4 START，與 pr72-delta4-run/DONE.md 相符。G8L-212 既有 RESULT 留言 80b6e39b-78b0-4b0a-887f-bf672d966eec 僅引用 START SHA，未含該 START 全文，因此補貼 START。
+
+本筆 UTF-8 置頂、單檔 git commit -F、push 前 pull --rebase、核對零衝突標記及普通 push；push 與遠端核讀成功後才發 Linear。bc9a3a33 保持祖先，_tmp_clog.md 及其他工作副本保留；本輪沒有 runtime、玩家資料或產品變更。最終 SHA、推送驗證及三項 Linear 留言 id 寫本輪 RESULT.md。
+
+
 ## 2026-10-14T20:04:46.943+08:00 | G8L-171 | RESULT BLOCKED：main 前進，fence43 prepare authority 拒絕
 
 model=gpt-6.1-sol effort=ultra。執行目錄 fence43-retry-run，新 clone repo 為 clean detached 1fa61ab18c596363ce73f011b3ea04330d0c34a9。START CONTROL_LOG 1416d828f95778cab7ef0aab7d674d90bc84b602／Linear f3603165-e677-44ae-bdd3-c509979634a9，先 push 再留言且原文一致。
