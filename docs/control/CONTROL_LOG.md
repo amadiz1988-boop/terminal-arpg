@@ -1,3 +1,12 @@
+## 2026-10-15T02:41:26+08:00 | G8L-229 / G8L-232 | MERGE START
+- model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
+- PR #92 短複審 CLEAN；審查範圍 9a4677cb..3f14ec0f52c74be9432caa658c2588961dc61f1b；F2、F5、重複標題皆修好，無本次增量新增 finding。
+- AGENTS.md 為 398 行；三份文件相對連結及 diff --check PASS；詳細證據 review-evidence.json。
+- #91 仍 OPEN，head=1b192938c35cbf09f0f39082d85895c627b76335；pr91-review-run 既有結果 NOT CLEAN，最新 CONTROL_LOG 中未找到 #91 進行中的 MERGE START。本筆占用單次合併順序，CI 或合併失敗即結束並回報。
+- 再讀最新 DECISIONS；本次明文只授權 #92 與後續 G8L-232。main 舊 FREEZE 的例外限本次指定 PR，不延伸其他任務。
+- 接著執行本機 CI，main 原有失敗逐項以 baseline 證據排除；新失敗即停。CI 符合條件後才貼「使用者 08:49 授權，以本機 CI 代替」並採 exact-head 合併。
+- 目前產品分支 push=0、merge=0、Production=未操作；正式部署與 QA 尚未開始。
+
 ## 2026-10-15T02:40:45+08:00 | G8L-228 | RESULT 裝備紙娃娃放大 push 73a2ac29（不開 PR）
 - fix/G8L-228-player-stats：394733ea（比例一致，誤解需求的第一版，保留無害部分）→ 73a2ac29 放大填滿中間區域
 - 桌機舞台 280→380px、角色縮放 1.28→2；手機(≤720px) 220→300px、縮放 1→1.6；只改 game-glass.css
