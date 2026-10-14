@@ -1,3 +1,13 @@
+## 2026-10-15 02:08:52 +08:00 | 開始
+- Linear 任務：G8L-233
+- 做了什麼：依使用者明文授權，從最新 origin/main 開 docs/G8L-233-prod-baseline，只挑入 26aae50e 的 PROD_BASELINE.md；model=gpt-6-astra effort=medium（本 session 記錄）。
+- 動到的分支和 commit SHA：來源 docs/G8L-178-pc10-handoff / 26aae50ee18980faca1570152e90bc8835189d8d；基底 origin/main e16640d3a0182607e046c4d664331b50d3e7f150；目標分支尚未建立。
+- 推送結果：文件分支尚未推送；本筆日誌推送後核對。
+- 有沒有部署：沒有。
+- 測試結果：沒跑；將核對逐檔差異、原始 blob 與遠端 SHA。
+- 下一步打算做什麼：START 同步成功後開指定分支、cherry-pick、推送；不開 PR、不合併，待有名額時再併入 #92。
+- 需要使用者決定的事：無
+
 ## 2026-10-15T02:08:00+08:00 | G8L-229 | START PR #92 補 deploy skill v2（使用者 02:06 核准）＋複審 F1–F6
 - 單項部署段補：18 表含 inventory（char/inventory MyISAM）、exe 優雅停止＋PID 退出＋5122 釋放、Ready 後即 Start-ScheduledTask、/api/health＋新 PID＋埠 OwningProcess、SVNVERSION 嵌入＋record.json SHA256、不追查舊 exe 來源。
 - 修 F1–F6：停報條件、session 0 臨時排程停止並刪除、等 CanonicalMap Ready、record.json 三欄、agents-pc-dispatch.md 改指單項流程、AGENTS.md ≤400 行（細節移 docs/project-control/single-item-deploy-v2.md）。
