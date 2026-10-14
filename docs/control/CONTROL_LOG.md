@@ -1,3 +1,14 @@
+## 2026-10-14 11:03:39 +08:00 | G8L-195 | RESCUE DONE
+
+工作：依 rescue-150040-150039-run/PROMPT.md 完成已授兩角一次性正式救援；model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。原始 Opus調查 RESULT/b81a93be已完整閱讀，沒有修改產品程式或玩法。
+150040前態10:40:25：PERSISTENT_IDLE/RECOVERY_BLOCKED，g8l_hub(16,22)，revision695，HP1/2435，weight23695/24300=97.5103%，Zeny203612，BLOCKED/負重/gef_fild03/attempt2。stop_farm→CONFIRMED/IDLE；存7033×547、919×237、918×251，三筆receipt及守恆PASS；正常倉庫費120，買白藥水10×1200及紅藥水10×10，使用4瓶白藥水＋自然回復。10:58:07 HP2435/2435、負重14945/24300=61.5021%；正常免費南門傳送與start_farm CONFIRMED。11:00:13後態AUTO_FARM/AUTO_FARM、prt_fild08(95,259)、revision722、HP2435/2435、Zeny191404、pending無、supply_required0。
+150039前態10:40:25：PERSISTENT_IDLE/RECOVERY_BLOCKED，g8l_hub(16,29)，revision535，HP244/244，weight1020/20300，Zeny474，BLOCKED/補藥資金/pay_dun00/attempt3。stop_farm→CONFIRMED/IDLE；live正常商店單價10、Native支援指定數量，買47紅藥水花470剩4；Lv41沿現行免費規則南門傳送及start_farm CONFIRMED。11:00:13後態AUTO_FARM/AUTO_FARM、prt_fild08(314,80)、revision542、HP230/244、weight4310/20300、Zeny285、pending無、supply_required0。Zeny增加為正常掛機擊殺結果，grant0。
+驗收：Native life events只取本輪start_farm CONFIRMED後且新created_at。150039 MONSTER_HIT92筆（10:51:58.172至11:00:08.252，972963→974680）、MONSTER_KILL93筆（10:51:59.247至11:00:09.313，972968→974689）；150040 MONSTER_KILL6筆（10:59:56.670至11:00:11.360，974613→974695）。combat ledger另有新COMBAT_HIT/KILL、is_test0；原UTC欄位轉台灣時間核對。QUERY+時間+facts見verification.json及verification-queries.json。
+指令：18筆僅INSERT兩角command queue，17CONFIRMED、1REJECTED。601×1000存倉由Native STORAGE_ADMISSION_REJECTED，物品與Zeny未變；未重送該物品，另stop_farm解除SERVICE_FAILED已CONFIRMED，再普通材料存倉成功。每筆command ID、expected/resulting revision、終態時間、payload、CTRL SHA及Linear comment ID完整列RESULT.md；18筆日誌與Linear exact原文及遠端ancestry/單檔diff核對PASS，write-audit.json與linear-verification.json保存。
+Git：只control-log。首筆21405ed303d0a6258c4643598a145cb417849891，最後寫入前1492e8fdf881f063de4ad64bc61b92b0e0023861，全已推送並同步。08日誌併發push拒絕後正常merge保留各工作日誌，最終56f12f1e4c444607ab8c97870ce46d309d96cfa1才同步後送一次指令。無force push、rebase、direct push main。此END自身commit/push/Linear尚未執行，完成後記於RESULT及對話，不遞迴產生日誌。
+部署/重啟/DDL/gacha/lease4ae56880/Web/其他角色/leaderboard/直接stateUPDATE/grant/kill=0；新產品分支及新worktree0。全專案進行中分支數未確認。產品working tree clean，沒有未推產品提交。run folder之RESULT、SQL及receipt屬本機Git外操作證據，CONTROL_LOG與Linear保留可追溯路徑。
+下一步：本END正常推送及Linear同文核讀，標記G8L-195完成，補最終SHA到RESULT後交付；原始一次性驗收成立，停止角色寫入。長期根因修正仍由G8L-191/G8L-193處理，本救援未宣稱永久修正。待決策=無。Browser/Web效能量測不適用本次既有佇列救援，未改UI。
+
 ## 2026-10-14T11:03:29+08:00 | G8L-171 | CTRL_FIXUPS_1055 START
 
 工作：依 ctrl-fixups-1055-run/PROMPT.md 全文執行六項控制修正，轉蛋 PR-A、PR-B、fence43 復原接續改由 G8L-171 追蹤；G8L-169 維持 Done，僅加一筆移交留言；G8L-191 將改 In Progress。
