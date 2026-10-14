@@ -1,3 +1,18 @@
+## 2026-10-14T14:35:23+08:00 | G8L-189 | RUN B START
+
+Refs G8L-189
+範圍：chore/G8L-189-ro-db-account @ 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3 的完整 Web 本機 CI 與 origin/main 4a5a41aa 基準比較；實際完整 SHA 由本機證據紀錄。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。使用本 run 獨立 clone；指定產品 head 已從 canonical 本機 Git 讀入，未推送。package.json 無 test:local-ci，先記錄原命令，再執行既有 CI workflow 及 canonical offline、Vitest、lint、typecheck。依 lockfile 本機 npm ci，憑證保持 .ro-secrets；Production、runtime、部署、PR、產品分支推送均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：測試、逐 head LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
+
+## 2026-10-14T14:35:23+08:00 | G8L-205 | RUN B START
+
+Refs G8L-205
+範圍：ghost-island-rathena feat/no-identification @ 6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f；完整 Native offline CI 與 Release x64 build，對照父提交 efd82db5834a6e0460764f32c7e3fbd76431230b。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。使用本 run 獨立 clone 與 base worktree；只執行既有工具與本機 fixture，補跑本卡 identification tests 及 card economy CI。指定 head 已讀入且未推送；Production、runtime、部署、DB 寫入、PR、產品分支推送均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：測試、build、基準比較、LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
+
+## 2026-10-14T14:35:23+08:00 | G8L-184 | RUN B START
+
+Refs G8L-184
+範圍：terminal-arpg fix/G8L-184-tooling-redo @ db132100757a2fce22940b5ba8779711c8fc1a8b，在本 run 獨立 worktree 拆分既有 23 檔 commit；22 檔工具變更維持 TOOLING_ONLY，package.json 4 行 scripts 獨立 commit。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。KRM continuation allowlist 保持原 bytes；不藉擴大 allowlist 通過檢查。預估 source 內容淨變更 0 行，新增 2 個替代 commits。重跑新 head 完整本機檢查並對照 main。產品分支不推送、不開 PR，Production、runtime、部署均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：拆分、精確 tree 核對、CI、LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
+
 ## 2026-10-14T14:33:41+08:00 | G8L-197／G8L-208 | RUN A 唯讀審查與 Web 基準 CI START
 
 Refs G8L-197, G8L-208
