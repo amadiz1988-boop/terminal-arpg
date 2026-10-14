@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {spawnSync,spawn} from 'node:child_process';
 import {GACHA_CLOSURE_PINS as P,GACHA_CLOSURE_SCHEMA,precheckGachaPredispatch,closeGachaPredispatch,gachaClosureContinuation,validateGachaClosureAuthority,writeGachaObservationFailure} from '../krm-gacha-predispatch-closure.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
-import {STATE,hash,read,reference,equal} from '../krm-executor-contract.mjs';
+import {EXECUTOR_ALLOCATION_TIMEOUT_MS} from '../krm-durable-record.mjs';
+import {STATE,hash,read,reference,equal,writeNew} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {KRM} from '../krm-release-identity.mjs';
 import {krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount,processes,closureProcessIdentity} from '../krm-g95-failed-closure.mjs';
+import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount,processes,closureProcessIdentity,observeG95Closure} from '../krm-g95-failed-closure.mjs';
 const json=v=>JSON.stringify(v,null,2)+'\n';
 test('existing contract, release data and CLI import orders retain JSON output',()=>{
   for(const file of ['krm-executor-contract.mjs','krm-release-data.mjs']){
@@ -55,6 +57,11 @@ function fixture(t,{sql_contract}={}){
 }
 async function proof(f){const p=await precheckGachaPredispatch({...f.args,action:'predispatch-precheck'}),file=f.put('proof.json',p);return {...f.args,proofFile:file,proofSha256:hash(file)};}
 function originalEvidence(f){return ['manifest.json','admission.json','web-only-plan.json','web.intent.json','web.attempt.json'].map(n=>hash(path.join(f.txRoot,n)));}
+function txManifest(root){
+  const out={};const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else out[path.relative(root,file).replaceAll('\\','/')]=hash(file);
+  }};walk(root);return out;
+}
 test('precheck is read-only; close preserves payload, attempts and consumes fence42; shared packet verifies',async t=>{
   const f=fixture(t),before=originalEvidence(f),args=await proof(f),r=await closeGachaPredispatch(args,{lock:lockExecutor});
   assert.equal(r.result,'FAILED_CLOSED');assert.deepEqual(originalEvidence(f),before);assert.equal(fs.readFileSync(f.old,'utf8'),'original payload\n');
@@ -63,7 +70,7 @@ test('precheck is read-only; close preserves payload, attempts and consumes fenc
   const options={testMode:true,gachaPins:f.pins};assert.equal(verifyFailedClosureTerminal(f.root,f.txRoot,j,options).consumed_fence_count,1);
   const packet=failedClosurePacket(f.root,P.transaction,options);assert.equal(packet.length,11);assert.equal(consumedFailureCount(packet),1);
   assert.equal(verifyFailedClosurePacket(packet,r=>read(path.join(f.root,r.path)),options).fencing_generation,42);
-  await assert.rejects(precheckGachaPredispatch(f.args));
+  const closed=await precheckGachaPredispatch(f.args);assert.equal(closed.message,'already closed');assert.deepEqual(closed.packet,packet);
   assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'ALREADY_FAILED_CLOSED');
 });
 for(const cut of ['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'])test('same CAS prefix resumes after '+cut,async t=>{
@@ -71,6 +78,122 @@ for(const cut of ['intent','receipt','terminal','journal','state','pending','rel
   await assert.rejects(closeGachaPredispatch({...args,afterDurable:async x=>{if(x===cut)throw Error('CUT');}},{lock:lockExecutor}),/CUT/);
   const result=await closeGachaPredispatch(args,{lock:lockExecutor});assert.ok(['FAILED_CLOSED','ALREADY_FAILED_CLOSED'].includes(result.result));
   assert.deepEqual(originalEvidence(f),before);assert.equal(read(path.join(f.root,STATE)).fencing_generation,42);
+});
+test('before/after transaction manifest allows only the defined closure files and journal CAS',async t=>{
+  const f=fixture(t),args=await proof(f),before=txManifest(f.txRoot);
+  await closeGachaPredispatch(args,{lock:lockExecutor});const after=txManifest(f.txRoot);
+  assert.deepEqual(Object.keys(after).filter(n=>!Object.hasOwn(before,n)).sort(),['intent','lease-released','receipt','release-intent','terminal'].map(n=>'failed-closure/'+n+'.json').sort());
+  assert.deepEqual(Object.keys(before).filter(n=>before[n]!==after[n]),['journal.json']);
+});
+test('terminal packet returns already closed after runtime changes without sampling or writes',async t=>{
+  const f=fixture(t),args=await proof(f);await closeGachaPredispatch(args,{lock:lockExecutor});
+  f.procs.dashboard[0].ProcessId++;f.args.adapter.snapshot=()=>{throw Error('MUST_NOT_SAMPLE');};
+  const before=txManifest(f.txRoot);
+  assert.equal((await precheckGachaPredispatch(f.args)).message,'already closed');
+  assert.equal((await closeGachaPredispatch({...args,proofFile:undefined,proofSha256:undefined},{lock:lockExecutor})).message,'already closed');
+  assert.deepEqual(txManifest(f.txRoot),before);
+  fs.appendFileSync(path.join(f.txRoot,'failed-closure/receipt.json'),' ');
+  await assert.rejects(precheckGachaPredispatch(f.args),/G95_CLOSURE_EVIDENCE_CHANGED/);
+});
+for(const resume of [false,true])test('real killed closure process '+(resume?'reclaims a later owned lock':'retains an initial ambiguous lock'),async t=>{
+  const f=fixture(t),args=await proof(f);
+  if(resume)await assert.rejects(closeGachaPredispatch({...args,afterDurable:phase=>{if(phase==='intent')throw Error('PREFIX');}},{lock:lockExecutor}),/PREFIX/);
+  const signal=path.join(f.root,'kill-ready'),worker=f.put('kill-worker.json',{args,snapshot:f.snapshot,processes:f.procs,sql:await f.args.adapter.sql(),signal,cut:resume?'receipt':'intent'});
+  const child=spawn(process.execPath,[fileURLToPath(new URL('./fixtures/gacha-closure-kill-worker.mjs',import.meta.url)),worker],{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  let stderr='';child.stderr.on('data',b=>{stderr+=b;});
+  const exited=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));let killed=false;
+  try{
+    const deadline=Date.now()+20000;while(!fs.existsSync(signal)&&Date.now()<deadline&&child.exitCode===null)await new Promise(r=>setTimeout(r,20));
+    assert.ok(fs.existsSync(signal),'child did not reach durable cut: '+stderr);
+    const file=path.join(f.txRoot,'executor.lock.json');
+    child.kill('SIGKILL');killed=true;await exited;
+    if(resume)fs.writeFileSync(file,JSON.stringify(read(file))+'\r\n');
+    const raw=fs.readFileSync(file),before=txManifest(f.txRoot);
+    if(!resume){
+      await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);
+      await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),/KRM_EXECUTOR_BUSY/);
+      assert.deepEqual(txManifest(f.txRoot),before);return;
+    }
+    assert.equal((await precheckGachaPredispatch(f.args)).result,'PASS');assert.deepEqual(txManifest(f.txRoot),before);
+    assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');
+    const abandoned=fs.readdirSync(f.txRoot).filter(n=>n.startsWith('abandoned-lock-'));
+    assert.equal(abandoned.length,1);assert.deepEqual(fs.readFileSync(path.join(f.txRoot,abandoned[0])),raw);
+    assert.equal(fs.existsSync(file),false);assert.deepEqual(originalEvidence(f),['manifest.json','admission.json','web-only-plan.json','web.intent.json','web.attempt.json'].map(n=>before[n]));
+  }finally{if(!killed&&child.exitCode===null){child.kill('SIGKILL');await exited;}}
+});
+for(const [name,change] of Object.entries({live:c=>{c.pid=process.pid;},foreign:c=>{c.transaction_id='foreign';},
+  earlier:(c,intent)=>{c.started_at=intent.created_at;},invalid:c=>{c.started_at='unknown';}}))
+test('stale reclaim refuses '+name+' claim and leaves the transaction manifest unchanged',async t=>{
+  const f=fixture(t),args=await proof(f);
+  await assert.rejects(closeGachaPredispatch({...args,afterDurable:phase=>{if(phase==='intent')throw Error('PREFIX');}},{lock:lockExecutor}),/PREFIX/);
+  const intent=read(path.join(f.txRoot,'failed-closure/intent.json'));
+  const claim={transaction_id:P.transaction,pid:2147483646,token:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',started_at:new Date(Date.parse(intent.created_at)+1000).toISOString()};
+  change(claim,intent);f.put(path.relative(f.root,f.txRoot)+'/executor.lock.json',claim);
+  const before=txManifest(f.txRoot);
+  await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),/KRM_EXECUTOR_BUSY/);
+  assert.deepEqual(txManifest(f.txRoot),before);
+});
+test('exclusive write collision and serialization failure clean their own partials',t=>{
+  const f=fixture(t),file=f.put('durable.json',{original:true}),raw=fs.readFileSync(file);
+  assert.throws(()=>writeNew(file,{replacement:true}),{code:'EEXIST'});assert.deepEqual(fs.readFileSync(file),raw);
+  const value={};value.circular=value;assert.throws(()=>writeNew(path.join(f.root,'circular.json'),value),/circular/i);
+  assert.equal(fs.readdirSync(f.root).some(n=>n.endsWith('.partial')),false);
+});
+test('cleanup failure preserves the original exclusive-write error',t=>{
+  const f=fixture(t),file=f.put('durable.json',{original:true});const unlink=fs.unlinkSync;
+  t.mock.method(fs,'unlinkSync',p=>{if(p.endsWith('.partial'))throw Error('CLEANUP_FAILED');return unlink(p);});
+  assert.throws(()=>writeNew(file,{}),e=>e.code==='EEXIST'&&e.cleanup_error==='CLEANUP_FAILED');
+});
+test('shared allocation gate closes the stale-lock double-close window',async t=>{
+  const f=fixture(t),args=await proof(f);
+  await assert.rejects(closeGachaPredispatch({...args,afterDurable:phase=>{if(phase==='intent')throw Error('PREFIX');}},{lock:lockExecutor}),/PREFIX/);
+  const intent=read(path.join(f.txRoot,'failed-closure/intent.json')),file=f.put(path.relative(f.root,f.txRoot)+'/executor.lock.json',{
+    transaction_id:P.transaction,pid:2147483646,token:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',started_at:new Date(Date.parse(intent.created_at)+1000).toISOString()});
+  const unlink=fs.unlinkSync;let contenders=0;
+  t.mock.method(fs,'unlinkSync',p=>{if(p===file&&read(file).pid!==process.pid){
+    contenders++;assert.throws(()=>lockExecutor({txRoot:f.txRoot,transactionId:P.transaction}),/KRM_EXECUTOR_BUSY/);
+  }return unlink(p);});
+  assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');
+  assert.equal(contenders,1);assert.equal(fs.readdirSync(f.txRoot).some(n=>n.startsWith('.executor-lock-allocation')),false);
+});
+test('a really killed allocation holder is retained until timeout then safely reclaimed',async t=>{
+  const f=fixture(t),args=await proof(f),signal=path.join(f.root,'allocation-ready');
+  const worker=f.put('allocation-worker.json',{args,snapshot:f.snapshot,processes:f.procs,sql:await f.args.adapter.sql(),signal,cut:'allocation'});
+  const child=spawn(process.execPath,[fileURLToPath(new URL('./fixtures/gacha-closure-kill-worker.mjs',import.meta.url)),worker],{windowsHide:true,stdio:'ignore'});
+  const exited=new Promise(resolve=>child.once('exit',resolve));
+  try{
+    const deadline=Date.now()+20000;while(!fs.existsSync(signal)&&Date.now()<deadline&&child.exitCode===null)await new Promise(r=>setTimeout(r,20));
+    assert.ok(fs.existsSync(signal));const names=fs.readdirSync(f.txRoot).filter(n=>n.startsWith('.executor-lock-allocation-'));
+    assert.equal(names.length,1);const gate=path.join(f.txRoot,names[0]);
+    child.kill('SIGKILL');await exited;
+    await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);assert.equal(fs.existsSync(gate),true);
+    // Only the fixture's clock state is accelerated; the killed PID is real.
+    const old=new Date(Date.now()-EXECUTOR_ALLOCATION_TIMEOUT_MS-1000);fs.utimesSync(gate,old,old);
+    assert.equal((await precheckGachaPredispatch(f.args)).result,'PASS');assert.equal(fs.existsSync(gate),true);
+    assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');assert.equal(fs.existsSync(gate),false);
+  }finally{if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited;}}
+});
+test('a live allocation holder remains BUSY even after timeout',async t=>{
+  const f=fixture(t),args=await proof(f),gate=path.join(f.txRoot,'.executor-lock-allocation-'+process.pid+'-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+  fs.mkdirSync(gate);const old=new Date(Date.now()-EXECUTOR_ALLOCATION_TIMEOUT_MS-1000);fs.utimesSync(gate,old,old);
+  await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EXECUTOR_BUSY/);
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),/KRM_EXECUTOR_BUSY/);assert.equal(fs.existsSync(gate),true);
+});
+test('non-Error observation failures preserve a diagnostic record',async t=>{
+  const f=fixture(t);f.args.adapter.sql=()=>{throw null;};
+  await assert.rejects(precheckGachaPredispatch(f.args),/null; evidence=/);
+  assert.equal(read(diagnostics(f)[0]).error.message,'null');
+});
+test('G95 production observer accepts legacy pinned identities and rejects real comparison drift',async t=>{
+  const f=fixture(t),admission=read(path.join(f.txRoot,'admission.json'));
+  for(const role of ['dashboard','mariadb'])Object.assign(f.procs[role][0],{ExecutablePath:'C:/fixture/'+role,ParentProcessId:7,Name:role,CommandLine:'secret'});
+  const health=f.put('g95-health.json',{processes:closureProcessIdentity(f.procs)});
+  const c={root:f.root,pins:{...f.pins,health:{path:health,sha256:hash(health)}},testMode:false};
+  const transport={...f.args.adapter,sql:async()=>f.args.adapter.sql()};
+  // The observer executes the production predicates, including the pinned health file.
+  const result=await observeG95Closure(c,admission,transport);assert.deepEqual(result.processes,closureProcessIdentity(f.procs));
+  f.procs.dashboard[0].CreationDate='changed';await assert.rejects(observeG95Closure(c,admission,transport),/G95_CLOSURE_RUNTIME_IDENTITY_DRIFT/);
 });
 const negatives={dispatch:f=>f.put(path.relative(f.root,f.txRoot)+'/web.dispatch.json',{}),runRoot:f=>fs.mkdirSync(path.join(f.root,read(path.join(f.txRoot,'web.intent.json')).run_root),{recursive:true}),
   livePid:f=>{const p='web.attempt.json';f.put(path.relative(f.root,f.txRoot)+'/'+p,{transaction_id:P.transaction,executor_pid:process.pid});f.pins.attempt=hash(path.join(f.txRoot,p));},
@@ -99,7 +222,7 @@ for(const pid of [2147483646,process.pid])test('precheck and close reject an exi
   const f=fixture(t),args=await proof(f),file=f.put(path.relative(f.root,f.txRoot)+'/executor.lock.json',{
     transaction_id:P.transaction,pid,token:'original-lock',started_at:'2026-10-14T02:00:00Z'}),before=fs.readFileSync(file);
   await assert.rejects(precheckGachaPredispatch(f.args),/^Error: KRM_EXECUTOR_BUSY$/);
-  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),pid===process.pid?/^Error: G95_CLOSURE_EXECUTOR_LOCK_PRESENT$/:/^Error: KRM_EXECUTOR_BUSY$/);
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),/^Error: KRM_EXECUTOR_BUSY$/);
   assert.deepEqual(fs.readFileSync(file),before);
   assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
   assert.equal(read(path.join(f.txRoot,'journal.json')).status,'READY');
