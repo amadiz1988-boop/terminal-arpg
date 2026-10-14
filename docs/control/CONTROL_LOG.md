@@ -1,3 +1,12 @@
+## 2026-10-15T04:07:20.9678964+08:00 | G8L-232 | CONTROL_LOG START F5 run
+- model=gpt-6.1-sol effort=ultra；CLI 0.162.1；依使用者指定及本 run launch-v162.ps1 核對，服務端模型未另量測。
+- run=C:/Users/Administrator/.codex/worktrees/g232-f5-run；沿用 g232-web / g232-native，分支 feat/G8L-232-test-gm-commands。
+- 已由核准 gh.cmd 核對 Web #93=f4d92a0a22bda79b69781ef6e44c882caa3493a0、Native #18=81c627955f7846d5dc19fe16d605cacf054f12f1，均 OPEN 且符合使用者指定 head。
+- 範圍：F5 denylist 加 addfame，覆蓋 famepoint/famepoints 拒絕測試；僅普通 fast-forward push。既有 main 失敗另列。
+- 確切 final head 獨立複審雙端 CLEAN 後，等 pr91-merge-run/MERGE_DONE.txt（最多90分鐘），依序 #93/#18 各讀最新 DECISIONS、MERGE START 同步、PR授權留言後 admin match-head merge。
+- 後續已授：正式58350bc加僅本項來源選擇、單項建置部署、明確開 GM transport、設定150112/QATester74、四項世界樹驗收。部署及角色修改尚未執行。
+- 已在本筆寫入前檢查工作樹；保留前輪 untracked。禁止 force/main直推、分支保護修改、另開Codex視窗、硬殺或繞過 auto-review。
+- 本筆尚未提交、推送及同步 Linear；下一步完成 START 同步後執行測試及產品 push。全專案進行中分支數未確認。
 ## 2026-10-15T04:07:08+08:00 | G8L-229 | MERGE START PR #94（AGENTS.md 18 張啟動表）
 
 - 專案管家授權：CLEAN 即合併。Sonnet 5.5 medium 獨立審查 CLEAN（0 finding），head 65c8cad776c0a54caf63ff036a9c64e39610c25a。
