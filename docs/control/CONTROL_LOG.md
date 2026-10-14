@@ -1,3 +1,13 @@
+## 2026-10-14T12:35:58.9403960+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW START
+
+任務來源：pr6-review-run/PROMPT.md，已以 UTF-8 全文讀取。指定審查 amadiz1988-boop/ghost-island-rathena PR #6，head 8bb0df85817ebd235514c472b4b3262eb0d54e1a。launch.ps1 啟動參數為 gpt-6.1-sol、model_reasoning_effort=ultra、service_tier=default。
+
+範圍卡：只審查世界樹 g8l_hub 每秒回復最大 HP/SP 的 2%，無條件進位。驗收為全套本機 CI、隔離乾淨 Release build、逐秒掃描效能、存活與地圖限制、HP/SP 小值與 overflow、G8L-191/G8L-193 supply files 未改，以及 @warp g8l_hub 19 16／@heal 驗收步驟唯讀核對。問題等級：證明保證。最小解：run/src 新 checkout 與 run/control 獨立日誌工作樹；產出原始命令、exit code、輸出與 RESULT.md。預估兩筆 CONTROL_LOG、RESULT.md 及必要測試證據。
+
+開始狀態：Native checkout／CI／Release／code review／地圖核對尚未執行。先將本筆以 UTF-8 檔案保存並用 git commit -F 提交 CONTROL_LOG，再同步 Linear G8L-196 同文。紀錄自身 SHA 與同步 receipt 提交後保存於 run。
+
+邊界：gacha freeze 生效，DO NOT MERGE。Production 操作、部署、restart、DB mutation、功能修改、main push、force push=0。只執行本 run 啟動的本機測試與 compiler；不終止其他程序。GitHub API 僅使用已連線 connector；不使用本機儲存憑證、不記錄 secrets。
+
 ## 2026-10-14T12:32:18.381+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION BLOCKED / NO RETRY
 
 model=gpt-6.1-sol effort=ultra，命令來源 close-drift-run/launch.ps1。START 日誌431f2251949a09dd3faf52de0d61935014ef80fe 已普通推送 origin/control-log、remote exact PASS；Linear6981feee-0b35-49f9-980d-2a0093ad5c90同文核讀PASS。
