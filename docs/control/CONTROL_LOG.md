@@ -1,3 +1,15 @@
+## 2026-10-15 04:50:32 +08:00 | G8L-125 | g96-resync-run START
+
+model=gpt-6.1-sol effort=ultra；參數依本 run launch-v162.ps1 核對，服務端模型未另量測。
+工作：Web PR #96 合併最新 origin/main，僅最小修正本分支造成的 structure budget、lint 與 TypeScript 問題，執行指定六項檢查與 fresh context 獨立複審。
+分支：feat/G8L-125-gacha-web-transaction；已知 PR head：5007c87d229235cf04869bfb8805641b6ac7d57b；main：9c77a8af581dafe4ed40e7ec36493630ec4781d9，gh 已確認包含已合併 PR #95。
+推送：本輪尚未執行；本 START 單獨提交並普通推送 origin/control-log 後才推產品分支。
+部署：未執行；不合併 PR，等待 Native #16 CLEAN；不部署、不動 Production、不改保護、不 force push、不終止非本 run 程序。
+測試：尚未執行；缺私有 exchange/manifest.json 屬預期，保留失敗證據並不補造。
+下一步：合併 main、診斷歸因、最小修正、檢查 exit、REVIEW.md 與本 run RESULT.md。
+待決策：無；main 既存問題以來源證據記錄並不修。
+Linear 同步：本次使用者未授權外部留言，未執行。
+
 ## 2026-10-15T04:42:41+08:00 | G8L-102 | RESULT Web PR #95 lint baseline MERGED
 
 - 不確定事項：服務端實際模型未另量測；Live／Browser／Native runtime／正式延遲及Production未驗證；真實map-cache padding分布未查核，獨立reader差分邊界列REVIEW。
