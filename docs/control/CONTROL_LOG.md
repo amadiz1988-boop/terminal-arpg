@@ -1,3 +1,17 @@
+## 2026-10-15T04:08:56+08:00 | G8L-125 | RESULT Native PR #16 政策與 N1/N2 本機完成，完整驗證閘門 BLOCKED
+
+- 不確定事項：真實 MariaDB 鎖競爭、char-server 通訊、Player runtime／Browser 未驗證；服務端模型未另量測。model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對，CLI 0.162.1，Serena disabled。
+- repo=amadiz1988-boop/ghost-island-rathena；分支 feat/G8L-125-gacha-native-storage-payout；起點 795d99d9f18af2799aad816feafdfa8f879b32ec；本機修正 HEAD=5c7239a053f1e271123bcf135143816c530c2b3b。開工與交付前 ls-remote exact 起點一致，指定 gh.cmd PR #16 讀回 OPEN／main／同分支／同 SHA。
+- 政策／N1／N2=FIX_MINIMAL：costume.enabled=false，六台單抽／十連 actual executor／REJECTED 零扣幣零獎勵及 read-model 鎖定；逾時用既有 ACCEPTED+完整 intent CAS 取消原 command，提交競爭保留 CONFIRMED、晚到封包不能再扣發、未知則保留 fence 並間隔重試原取消 CAS；已確認 hash 不符時採 committed 背包、先清 pending 再拆角色，離線通知與 recover 可通過。
+- 產品提交 11 檔、256 行新增／48 行刪除；原池與 Native 旗標資料保留。N3 redeem 分階段持久化=NO_FIX，複審列後續項；前次 F1/F2/F3 的 SQL／rollback／receipt／inventory/storage ACK 回歸保持 PASS。
+- Gacha offline 10 tests PASS；Native／draw／serializer／reconciliation fixtures=5605／403／37／140 checks PASS；完整 C++ PA command/read-model contract、diff-check、精確 stage 與起點 ancestor PASS。紅測試已重現舊時裝開放與無逾時取消。
+- 完整 rAthena.sln /t:Rebuild Release x64 PASS，exit=0，sourceSha=5c7239a0，sourceUnchanged=true，firstCycleProducerLinked=true，214.069 秒；login／char／map 三個 binary 產生。map-server.exe SHA256=e65e97bea162b1457142acbaf197740a3c0093b89ab10fa89fef8a67c1d1d5e5。僅 source build，DEPLOYABLE=false，未啟動服務。
+- 全套 93 個可提供 current-source 輸入的離線入口=66 PASS／27 FAIL；27 個失敗皆以修正後 wrapper／參數在 detached 指定起點與 current 重現，CURRENT_ONLY_FAILURE=0。舊 source 斷言、fixture 缺宣告及歷史 blob 缺失保持 NO_FIX，不以放寬測試取得綠燈。NativeLoader 的 G105 candidate/provenance 與 Web sandbox registry 輸入缺口另列 NOT_RUN。
+- ALL_FIXTURES_PASS=NO，PRODUCT_PUSH=NOT_ATTEMPTED，STATUS=BLOCKED_BY_BASELINE_VALIDATION_FAILURES。依使用者全部 PASS 才 push 條件，產品遠端仍為 795d99d9；本機 checkpoint 保留。未 force、main 直推、改保護、PR 留言、合併、部署、重啟、正式 DB／資料操作、DB conf／secret 讀取、控制檔手改或終止程序。
+- START control-log=564ea203ec9b9c79ece4627bfd58e67d60cb99a5，普通 fast-forward push／remote readback PASS。此 RESULT 僅提交本筆日誌並普通 push 至 control-log，自身 SHA 與 exact readback 在本 run RESULT.md 補記。
+- 交付=C:/Users/Administrator/.codex/worktrees/pr16-policy-fix-run/RESULT.md，第一行列不確定，附最終本機 head、逐項測試命令／exit／logs、27 項起點對照與處置、build receipt／hashes。自己新建 native／baseline-native worktree；自身 untracked 測試產物核路徑且無 tracked files 後移至 test-artifacts，其他 run 未改動。
+- 下一步由 Native 測試 owner 處理既存驗證失敗及缺少 fixture 輸入；全套 PASS 後再 fresh 核遠端起點，僅 fast-forward 同產品分支。本次已授修正與驗證結束，保持 N3／Production／Browser 邊界。
+
 ## 2026-10-15T04:08:25+08:00 | G8L-227 | CONTROL_LOG START PR #91 合併 run
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；已讀本 run launch-v162.ps1 核對命令列；服務端模型未另量測。
