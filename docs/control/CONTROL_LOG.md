@@ -1,3 +1,12 @@
+## 2026-10-14T20:39:14+08:00 | G8L-216 | RESULT 150111 啟動角色自主完成，掛機 smoke 被擋（無掛機目標）
+
+- 執行者：Grok Bot executor（Codex Cli 管家派工），使用者 20:34 直接授權。START＝CONTROL_LOG 30cc0725，備份 deploy-candidates/g8l216-150111-backup/persistent_agent_150111-20261014-194241.sql（persistent_agent_state 與 rollout_allowlist 原本皆無 150111 列）。
+- 對象更正：cid 150111＝GachaFixture2000170，account_id 2000170（RO_TEST_PLAYER_USERNAME 對應帳號），不是 409。
+- 前置唯讀（admin 角色清單）：online=false、controlOwner/ownershipState 空白、resident=false、freshness OFFLINE（API 未顯示 OPENKORE）。
+- 20:36:37–20:36:41 本機 Dashboard 127.0.0.1:8788 POST /api/admin/characters/150111/agent/autonomy 一次（LOCAL_ADMIN_TOKEN）：HTTP 200，ok=true，phase=confirmed，activated=true，claim_agent commandId 187c0c77-f06a-4b34-bf43-6316d74a522e。
+- 事後唯讀：controlOwner=SERVER_AGENT、ownershipState=SERVER_AGENT、agentEnabled=true、agentMode=PERSISTENT_IDLE、runtimeState=ACTIVE、resident=true、online=true。
+- Smoke（測試玩家登入 /api/account 後 POST /api/automation）：start 回 409、stop 回 400，狀態前後皆 PERSISTENT_IDLE，未改變。原因判斷：farmTarget 空白（Lv1 初心者在 g8l_hub，無掛機目標），start_farm 被拒；未掛機所以 stop 也無可停。未另外設定掛機目標（屬額外正式機寫入，未授權）。
+- 其他正式機寫入 0；未讀印任何秘密值。
 ## 2026-10-14T20:36:45.439+08:00 | G8L-171、G8L-212、G8L-105 | RESULT BLOCKED fence43-r3 新 Web source 測試失敗
 
 model=gpt-6.1-sol effort=ultra。canonical main與新pin均為6678ce857216781f798ae715fada05ddfdcb2f9e；pin refs/heads/pin/gacha-web-6678ce85、新release PC10_G8L169_WEB6678_FORWARD_20261014、release SHA256 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B、digest EBBD1A99D41F83A7EB85C3AFFB65CDEB246D0B16B2DC68EEF472911BF01BB77C、新authority 8332e06593d6c62b27329b1a96c163a942a45a91 已正常發布並讀回核驗，apply及recover-web-payload authority通過。前置唯讀sweep24 PASS，容量PASS，runtime各一且ProcDump身分一致，沒有held lock、gate或executor claim。
