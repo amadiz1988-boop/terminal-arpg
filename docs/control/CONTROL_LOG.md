@@ -1,3 +1,13 @@
+## 2026-10-14T19:46:20.832+08:00 | G8L-125 | START Web 交易路由基礎（本地分支）
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 命令列。
+- 工作目錄 g125-web-run；分支 feat/G8L-125-gacha-web-transaction；Web main 起點及目前 HEAD=1fa61ab18c596363ce73f011b3ea04330d0c34a9。
+- 範圍：登入後 draw/redeem 路由、既有 Web→Native 指令與收據、command id 冪等／安全重送、fresh live status 與 g8l_hub admission、預設關閉旗標、Native 顯示資料接線、29 件能力時裝清單與 pools 版本／SHA-256。
+- 來源：QUESTIONS.md、規格 §6、19:43 裁定及本次派工。待使用者裁定 #2、#5～10、#12、#14、#15、#17、#19 使用 TODO 與關閉旗標，禁止猜測。Native 契約由另一 run 寫 NATIVE_CONTRACT_DRAFT.md 後對齊。
+- 驗證：本地路由／Vitest／test-gacha-web／完整 KRM／既有 offline CI；尚未執行。正式機／GM 發放／部署／重啟／merge 均不執行。#28 測試貨幣由 GM 發給測試帳號並另記 log，本 run 不發放。
+- 產品 commit 只留本地，不 push、不開 PR；僅 control-log 允許普通 push，先 pull --rebase、零衝突標記；保留 bc9a3a33 與 _tmp_clog.md。工作提交與日誌推送尚未執行；log 成功後再全文同步 Linear。
+- 下一步：讀既有通道，實作既定基礎並本地驗證；結束寫 RESULT.md。全專案進行中分支數未確認。
+
 ## 2026-10-14T19:46:07+08:00 | G8L-217 | restart-map 修正 RESULT 與唯讀 review START
 
 - model=gpt-6.1-sol effort=ultra；父 run 與待啟動 review 均使用相同 launch flags、UTF-8 stdin，Hidden／BelowNormal。
