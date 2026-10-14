@@ -1,3 +1,14 @@
+## 2026-10-15T05:31:37+08:00 | G8L-211 | g98-f1-fix2-run START
+
+- model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
+- Web PR #98；branch=feat/G8L-211-astra-wake-fallback-polling；已知 head=ef9ccd8b2a31a683d063200cc62f5d337b796b39；main baseline=9c77a8af581dafe4ed40e7ec36493630ec4781d9。
+- 使用者重啟追加指定 E: 資料位置。fresh canonical bare clone 與產品 worktree 已建立 E:/codex-task-data/g98-f1-fix2-run/repo；治理同根 governance；CI 同根 ci-output；npm cache/TEMP 同根 npm-cache/tmp。本 run repo 為 junction；沒有刪除 C: 檔案。
+- 容量 preflight PASS：計畫完整新增與暫存 4GiB，freeBytes=473699258368，remainingBytes=469404291072；證據 run/storage-preflight.json。前輪 C: FREE_RESERVE 停點已讀回，產品尚未修改。
+- 修正範圍僅 F1 固定 runtime release imports 名單加入 command-wakeup.mjs、stat-command-queue.mjs，預估產品一檔兩行；#97 不操作、無部署、無 Production、force push 或直推 main。
+- 本 START 置頂單檔提交並普通推送 origin/control-log，完成後才產品 fast-forward push。產品 commit/push、CI、新 context exact-new-head review 尚未執行；本筆自身 commit/push 尚未執行。
+- 依 ci.yml 全部本機步驟與 repo checks 逐失敗比對 main，只計 NEW；新增 CI failures=0 且 fresh-context review CLEAN 後確認無其他 open MERGE START，寫 MERGE START，PR 以 body-file 留言「使用者 08:49 授權，以本機 CI 代替」，match-head 合併。
+- 外部留言限使用者指定 PR 操作，Linear 未執行；hidden 子程序自然結束，不終止其他 run 程序；全專案進行中分支數未盤點。下一步：兩行修正、完整本機 CI、精確 failure comparison、獨立複審及條件式合併。
+
 ## 2026-10-15T05:29:49.1270520+08:00 | G8L-102 | main-ci-baseline-run MERGE DONE Web PR #100
 
 model=gpt-6.1-sol effort=ultra；本 run launcher 已核對，服務端實際模型未另量測。
