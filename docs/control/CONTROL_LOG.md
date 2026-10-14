@@ -1,3 +1,10 @@
+## 2026-10-15T00:01:38+08:00 | G8L-28 | START 商人分類／UI 對齊交接包（9 類 348 項＋231 圖示）
+- 依專案管家指示停掉 nowrap CSS 小修正：沒有殘留的行程或 PID 檔；shop-tabs-nowrap worktree 只留一個未 commit 的 krm-frozen.css 修改，分支未 push，PR 不開
+- 差異清單：C:\Users\Administrator\.codex\merchant-align\DIFF.md（348 項的分類完全相同；差在 5 個名稱、順序、多出「全部商品」、桌機 5×2 斷行 vs 3×3 不斷行，還有 236 個圖示綁定都沒進 main）
+- 隱藏 Opus（claude-opus-5-5 medium）launcher PID 45748，最多重試 3 次，結束時寫 EXIT 行跟 REPORT.md
+- worktree merchant-handoff-align，分支 fix/G8L-28-merchant-handoff-align 從 origin/main ef33130c 開出來；不 merge、不部署
+
+Refs G8L-28
 ## 2026-10-14T23:57:00+08:00 | G8L-216 | MERGE DONE PR #87 → main ef33130c；後端部署 id 確認
 - 修正 commit d6f0f903（Opus claude-opus-5-5 medium）：重啟失敗回 DEPLOYED_RESTART_FAILED、SQL 中途失敗還原 dump、新增唯讀 list／status
 - Sonnet 複審（claude-sonnet-5-5 medium）VERDICT: CLEAN（僅 LOW）；測試 22/22 PASS、STRUCTURE_BUDGET PASS
