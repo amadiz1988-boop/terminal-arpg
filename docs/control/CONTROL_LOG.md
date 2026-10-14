@@ -1,3 +1,21 @@
+## 2026-10-14T17:24:03+08:00 | G8L-197 | PR #69 CI-H1 與三項 KRM 差異修正 RESULT
+
+時間：2026-10-14T17:24:03+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，設定來源 launch.ps1；依專案管家 17:07 授權執行。
+修正完成並普通 fast-forward 推送：fix/G8L-197-merchant-reason-messages，PR #69 新 head 6ce8cd4452e420181b8fb3f05f74227d11e44b11，父提交 b6d768675443e97d2284a11c5912083830896188；遠端核讀一致，工作樹乾淨。差異範圍 b6d76867..6ce8cd4452e420181b8fb3f05f74227d11e44b11，4 檔、57 新增／11 刪除。
+CI-H1 處置 FIX_MINIMAL：teleport-request-dedupe.mjs 加入固定 IMPORT_MODULES。真實 git ls-files 發布閉包 PASS、215 paths；名單 79 paths。補驗 dashboard.mjs 每個相對 import 均在閉包，外部模組在固定名單；移除該固定條目、移除實際檔案、加入未列名相鄰模組均拒絕。
+另外兩項 KRM 處置 FIX_MINIMAL：正向 rehearsal 與 tooling-only self-check 使用自己建立的真實 Git tooling 差異；新增 dashboard.mjs 與 teleport-request-dedupe.mjs 產品差異的 NOT_TOOLING／RELEASE_CONTENT_CHANGED 拒絕。正向 rehearsal 要求精確 TOOLING_ONLY，未接受 SKIPPED。正式分類器、rehearsal gate、self-check pin、CI workflow 及排除條件未修改；檢查沒有放寬。
+原 H1／M1 依前輪差異審查已修復，處置 NO_FIX，本輪未更動其 runtime／UI。未執行自己的差異複審；交另一個 sol run。
+完整本機 CI：PR KRM 552 pass／0 fail／1 skip；前輪 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd 本輪重跑 552／0／1；當下遠端 main e4fa1ed35286f02c1dd7a41d59d2588e73702af1 本輪重跑 581／0／1，增加 29 個 KRM 測試，PR 零額外失敗。三者 canonical 16 支均 11 pass／5 fail，名稱及 exit 完全相同；Vitest 均 133／133，structure budget／offline planner PASS；lint 同 9 errors、types 同 4 TS2345，checkout 正規化後診斷精確相同。WORKFLOW_LOCAL_PASS=YES、LOCAL_CI_BASELINE_PARITY=YES、ALL_LOCAL_CHECKS_PASS=NO；保留 main 既有失敗。
+canonical 五項原失敗：test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery。
+基準 targeted 61 pass／3 fail，重現原三項；修後 targeted 64／0。當下 main 第一輪 KRM 580／1／1，fixture Git merge 失敗；單項重跑及完整 KRM 重跑通過，原失敗 stdout／stderr／checks 保留。完整 PR CI 在提交前執行；四檔測試時 bytes/hash 與新提交逐檔核對相同，見 tested-source-identity.json。
+環境：Windows、Node v24.12.0，兩個 main 與 PR 使用相同既有 dependencies 及 Native efd82db5834a6e0460764f32c7e3fbd76431230b source fixture。無 Native execution、Browser、正式 DB、Production 或部署驗收；REMOTE_ACTIONS_PASS=NOT_MEASURED。
+證據：C:/Users/Administrator/.codex/worktrees/pr69-fix-run/evidence/ci-comparison.json、ci-comparison-reference.json、head/checks.json、main/checks.json、reference/checks.json、baseline/targeted-checks.json、head/targeted-checks.json、closure-check.json、tested-source-identity.json；debug-report.txt 的 registry/report 與 --final checker PASS，NON_RUNTIME_CHANGE，DEBUG_TOOL_CHECK = PASS sha256:0afdba3c1f2cb0d2。
+START CONTROL_LOG 2cd2c8ea6ff41422acca9739d4f61eff5511de9b，Linear START dea0bc6a-df44-4f52-938f-b84156c501f7，同文核讀成功。本 RESULT 以 control-log 單檔 UTF-8 置頂、git commit -F、push 前 pull --rebase、普通 push；推送成功並核對遠端零 conflict marker 後才貼 Linear；本條自身 SHA 與同步收據在執行後保存本 run RESULT.md。
+限制核對：UI、merge、push main、force、部署、分支保護、正式機讀寫、GitHub 本機憑證 API、終止他人程序、測試帳密落檔均為 0；原共用 control-log／bc9a3a33／_tmp_clog.md 與其他 run 未修改。全專案活動分支數未盤點；產品未推送提交 0。延後項目無；獨立差異複審仍待另一個 sol run。
+下一步：本條 log 推送及 Linear 同步後，在 pr69-fix-run 寫 SOL_DELTA_REVIEW_NEEDED.txt（新 head、指定 diff、CI 比較）與 RESULT.md。SOURCE_CI_SCOPE_COMPLETE=YES；INDEPENDENT_DELTA_REVIEW=PENDING；部署未授權。
+
+Refs G8L-197
+
 ## 2026-10-14T17:24:00+08:00 | G8L-193 | Native #9 c3e81940 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀工具（Read/Grep/Glob、git log/diff/show/ls-tree/rev-parse），Read/Grep 拒讀正式機目錄。
