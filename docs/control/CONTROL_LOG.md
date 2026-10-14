@@ -1,3 +1,13 @@
+## 2026-10-14T10:43:20.3408891+08:00 | G8L-193 / G8L-194 | AFK LOOP START
+
+來源：afk-loop-fix-run/PROMPT.md 全文及 10:40 最新附錄、CONTROL_LOG d34b4486、G8L-191 RESULT。前次已建立 G8L-193 與 G8L-194，本輪保留並接續，尚無 START 留言。
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。沿用 Web/Native fix/G8L-191-stuck-farm-recovery；已核讀 Web 5a40de0597caf502f8820eedb734195827802cce、Native cec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6，工作樹 clean。
+範圍：唯讀調查 26 角色的 IDLE 歷史；修正 F4-F6、F8-F12 與部分購藥／零購買返場，每項 before/after regression、完整本機 tests。10:40 附錄取消坐下回血，回世界樹滿血仍待使用者決策；F7 本輪不實作。原文 10:37 決策保留在 G8L-194 並補記覆寫。免費傳送候選與既有收費契約分別核對。
+提交：產品尚未提交，明定不 push、不開 PR，待 PR60 合併及名額確認。全專案進行中分支數未確認；未新增分支或 worktree。CONTROL_LOG 先 git commit -F、git push，之後 Linear 同文讀回；日誌本身結果另行回報。
+Production：READ_ONLY；寫入、部署、重啟、真實玩家復原、轉蛋變更 0；使用 hidden 工具，保留非本 run 程序。第二 rAthena runtime 0。Opus review REQUIRED，部署排在轉蛋 LIVE 後。
+驗收：先 registered source/native test tooling，Browser 最後；本輪禁止 Production 寫入，因此真實測試角色兩輪與實際重啟驗收受此限制，據實記錄 BLOCKED，fixture 與 live 證據分別記錄。HP 待決策若阻斷循環，記錄確切斷點。
+下一步：唯讀 SELECT snapshot/event/command，比對 durable mode/restore；沿用既有 runner 修正並順序 commit，寫 UTF-8 RESULT 與精確 push/PR 步驟。
+
 ## 2026-10-14 10:41:14 +08:00 | G8L-195 | RESCUE START / 150040 stop_farm WRITE START
 
 工作：依 rescue-150040-150039-run/PROMPT.md 及 Opus RESULT/b81a93be 執行已授一次性救援，僅角色 150040、150039。model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1；技術建議 Medium 不代表模型切換。
