@@ -1,3 +1,54 @@
+## 2026-10-14 09:29:42 +08:00 | G8L-106／G8L-188 | sol READ_ONLY_REVIEW COMPLETE
+
+工作：完成兩個指定 head 的 source review；model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1／session 01a137fb-67d6-7100-b9b1-258c7f4088de。
+結論：Native PR #4 有問題，1 項 MEDIUM，七筆自然生成普通卡仍 Rate 50；Web PR #60 程式 CLEAN，另有 1 項 LOW 的 Linear 任務描述不一致。兩項均 RETURN_TO_USER，唯讀 run 未修產品檔。
+PR 評語：Native review_id=5512006663，https://github.com/amadiz1988-boop/ghost-island-rathena/pull/4#pullrequestreview-5512006663；Web review_id=5512006753，https://github.com/amadiz1988-boop/terminal-arpg/pull/60#pullrequestreview-5512006753。核准 GitHub connector 各發布一次 COMMENT，評語原文逐字讀回 PASS。
+分支與 SHA：Native fix/G8L-106-card-drop-rates=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；Web fix/G8L-188-lint-baseline=b98ddeeec8fe99ee897a2d3bb90999c0745e2a94。遠端 head 核對一致，產品分支沒有更新、提交或推送。本輪只正常推送 control-log；START=435acf48e2fc47d6b969051d461de3351937a528 已推送且 remote 核對 PASS。
+START Linear 同文核對 PASS：G8L-106 comment=4ada0247-3e1d-434f-9ae3-ec623d731b13；G8L-188 comment=f540d2a9-97bd-4454-8f4c-db922e8dc499。
+查核：三池種類 592／60／57、pool ID 與九張 BOSS 衝突卡 PASS；1,168 個 YAML Rate 改動、其他語意差異 0；Renewal 有效來源合併確認七筆漏改。Web 型別還原與 guard 差異核對 PASS；目前 main=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11 的 merge-tree exit 0、文字衝突 0。證據 review-check.json SHA-256=bd0f14d78db947d8fbeac307b6cc1a379132f1a3e04af124fa6ad627824a3994。
+測試：Native exact-head 本機三個成功命令的原始 log SHA-256 全相符，fixture 26/26、source assertions、Windows PRE／RE compiler PASS；34 個其他 jobs NOT_RUNNABLE_LOCAL，hosted 10 workflows failure。Web 27/27、lint、tsc 為 PR 作者證據，本輪未重跑。兩 PR diff --check PASS。上述測試通過沒有排除此七筆 Rate 缺陷。
+部署：Production 存取=0；合併、部署、restart、DDL、live、BROWSER_UI=NOT_RUN；玩家體驗量測=NOT_MEASURED。PR #61、gb-gacha28-run 及其 worktree 沒有操作；唯讀 source worktrees 保持 CLEAN。
+下一步：原 G8L-106 owner 依新 POOL_RATE 重新規劃完整 override 並補有效資料測試；中控確認 G8L-188 任務對應，PR #60 分支更新沿任務指定時序處理。本 run source review 完成，產品驗收與採用未完成。
+待決策：上述缺陷與追蹤對應交原 owner／中控。全專案進行中分支數未確認；没有未推送產品變更，本 run RESULT.md、評語與 evidence 為指定本地交付。本筆日誌 commit／push／Linear 同步尚未執行，最終 SHA／IDs 於提交後寫入 RESULT.md 及對話，保留既有日誌。
+
+### Native PR #4 評語原文
+
+sol 審查 0a694054f9948b26790c84cdaa1c47d9f8ca4ef9：有問題
+
+G8L-106，唯讀審查 11 個修改檔。**1 項 MEDIUM；HIGH=0、LOW=0。建議修正下列缺陷後再採用此 head。**
+
+| 等級 | 發現與證據 | 處置 |
+| --- | --- | --- |
+| MEDIUM | 七個自然生成怪物的普通卡仍為 Rate 50，要求為 500。此 PR 只調整既有 1,168 筆匯入 override，漏掉先前基底已為 50 而未產生 override 的來源。怪物 ID：2606、2615、2646、2653、2701、2702、2703；卡片為 Zombie_Card、Wilow_Card、Spore_Card、Snake_Card、Poporing_Card。 | RETURN_TO_USER：本 run 為唯讀，交原 owner 做最小修正。 |
+
+具體反例：[C4_ZOMBIE 的 Zombie_Card](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/0a694054f9948b26790c84cdaa1c47d9f8ca4ef9/db/re/mob_db.yml#L63801) 保留 Rate 50；db/import/mob_db.yml 沒有 Id 2606 的覆寫。[championmobs.txt](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/0a694054f9948b26790c84cdaa1c47d9f8ca4ef9/npc/re/mobs/championmobs.txt#L231) 在 pay_dun00 自然生成此怪物，另外六個 ID 也有自然生成列；[scripts_monsters.conf](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/0a694054f9948b26790c84cdaa1c47d9f8ca4ef9/npc/re/scripts_monsters.conf#L6) 載入該檔。
+
+離線依 MobDatabase 的 Index 語意合併 db/re/mob_db.yml 與 db/import/mob_db.yml，有效已確認卡片來源為 NORMAL 1,025 筆、BOSS 77 筆、MVP 73 筆；上述 7 筆 NORMAL 未達 Rate 500。種類數 592／60／57、合成池 ID 集合及九張衝突卡保留 BOSS 均通過。
+
+測試漏網原因：[test_card_drop_rates.py 第 32 至 43 行](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/0a694054f9948b26790c84cdaa1c47d9f8ca4ef9/tools/card-economy/test_card_drop_rates.py#L32) 僅遍歷匯入檔，基底缺少覆寫的列不進入檢查。最小修正：依新 POOL_RATE 重新規劃完整 override，補齊七筆；測試改驗 Renewal 基底加匯入後的有效 Drops。既有 [verify()](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/0a694054f9948b26790c84cdaa1c47d9f8ca4ef9/tools/card-economy/card_economy.py#L442) 已有逐有效來源檢查，可直接重用。
+
+其餘核對：完整 YAML 語意比較僅 1,168 個 Rate 改動，其他欄位、區塊外內容、StealProtected、非卡片及 MvpDrops 保留；區塊 hash 正確。Make／CMake 僅排除三個 test main；空字元初始化及 TP 封包轉型保留既有範圍檢查。未發現本批新增的安全缺陷。
+
+沿用並核對 exact-head 本機 CI 日誌 SHA-256：fixture 26/26、raw-import source assertions、Windows MSBuild PRE／RE 通過；34 個 Linux／macOS／CodeQL job 為 NOT_RUNNABLE_LOCAL。Hosted 10 個 workflows 仍 failure；DB validation PRE／RE jobs 沒有執行 steps。上述本機通過未覆蓋此七筆缺陷。本輪未重跑 compiler／既有測試，Production、合併、部署與 live 驗收均 NOT_RUN。
+
+### Web PR #60 評語原文
+
+sol 審查 b98ddeeec8fe99ee897a2d3bb90999c0745e2a94：CLEAN
+
+G8L-188，唯讀審查兩個測試檔。**程式缺陷 HIGH=0、MEDIUM=0、LOW=0。另有 1 項 LOW 追蹤備註。**
+
+正確性與回歸：tests/local-ingest-exclusion.test.ts 僅新增 AssetRow 介面並替換五個 callback 的 any 註記；移除這些型別變更後與父版逐字相同。tests/ops/native-combat-log.test.ts 僅增加三個 null guard，各位於既有非 null 字串的同步 expect(line).toBe(...) 之後；其餘斷言逐字相同。測試資料、權限、素材隔離與產品程式維持原行為，未發現本批新增的安全缺陷。
+
+測試證據：PR 內文記錄該 head 的 lint 0 錯誤、tsc exit 0、兩檔 27/27 PASS；本輪核對完整差異及型別變更還原結果，未重跑既有測試。前述 27/27 為作者提供的證據，並非本輪執行結果。git diff --check 通過。
+
+main／衝突：原基底 f1171f76cf504e5515007b735c8ffe0f9115826d，核讀目前 main=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11。main 自該基底至此的兩個目標檔均未改動；git merge-tree --write-tree <main> <head> exit 0，沒有文字衝突，演算結果保留本 PR 兩檔的完整內容。此為當下 source 快照；更新後完整 CI 尚未執行。分支更新依任務指定時序留待中控，本輪沒有更新、合併或操作 PR #61。
+
+| 等級 | 追蹤備註 | 處置 |
+| --- | --- | --- |
+| LOW | Linear G8L-188 現有標題與描述是 G8L-171 的失效診斷腳本／registry 追蹤，PR #60 是 lint 修正，驗收內容不一致。 | RETURN_TO_USER：交中控確認任務對應與驗收描述；本輪依指定同步 G8L-188，保留既有卡片內容。 |
+
+Production、部署、runtime 與 Browser 驗收均 NOT_RUN；玩家體驗量測 NOT_MEASURED，本結論限此 head 的 source review。
+
 ## 2026-10-14 09:28:50 +08:00 150040 倉庫段被略過 唯讀源碼核查 START（Claude Cli 管家）
 
 Linear = 無對應卡（阿修羅調查同樣無對應卡），本筆只記 CONTROL_LOG。
