@@ -1,3 +1,7 @@
+## 2026-10-14T23:29:33+08:00 | G8L-145 | PR #75 網頁圖示合併 main
+
+隱藏 Sonnet（claude-sonnet-5-5 medium）審查 PR75_RESOLUTION.diff：MERGE_OK，無 H/M。衝突解法僅 krm-rehearsal.mjs 釘選值，與 main 一致；PR 實質僅 index.html 圖示連結、package.json test:app-icon、scripts/test-dashboard-app-icon.mjs。vitest 175/175；lint 27 錯與 main 基準相同，無新增；KRM 34 項全過（main 基準 8 項失敗）；test-krm-rehearsal 通過、不需重新釘選；test-dashboard-app-icon 通過。核對 head 599c8269 後經專案管家核准合併 → main a4fd5dc4。未部署。報告：C:\Users\Administrator\.codex\sonnet-rv75\REPORT.md。
+
 ## 2026-10-14T23:29:11+08:00 | G8L-125 | RESULT Native 倉庫扣卡／發幣成功契約（政策硬鎖）
 
 model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-storage-payout 已普通推送，head 4d0d77b6ae66ed31521fc1c108752f531dea6ea3（含前輪未推送 ca6e92b7..725dcbff 四筆）。未開 PR、未 merge、未部署、未碰他線 worktree／程序（含 G8L-216 PID 44000）。
