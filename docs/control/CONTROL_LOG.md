@@ -1,3 +1,23 @@
+## 2026-10-14T12:58:54+08:00 | G8L-171 | Web #66 PR-B part 1 審查 RESULT (claude-opus-5-5 medium)
+
+判定：NOT CLEAN。審查 head ae426c4e（ae426c4e7f90c932921c7d026c7326510731c425），1 HIGH、1 MEDIUM、3 LOW。不合併。
+
+問題：
+1. HIGH｜ops/ro-stack/krm-g95-failed-closure.mjs:64-65；ops/ro-stack/krm-gacha-predispatch-closure.mjs:102、107、133：processes() 現在回傳 all＝全機每個程序的 ProcessId／ParentProcessId／Name／ExecutablePath／CreationDate／CommandLine，未遮罩。成功路徑 observed() 回傳整份 observation，:133 變成 proof.health，再由 closeG95FailedTransaction 的 build()（krm-g95-failed-closure.mjs:162、216）寫進永久交易檔 failed-closure/intent.json 與 receipt.json，precheck proof 檔也會帶上。任何程序命令列上的權杖或密碼（例如 --token、-p）都會進入永久交易證據。修法：all 與 CommandLine 只寫入拒絕證據且先遮罩；成功路徑的 proof／health 維持原本欄位。（已用 git 獨立核對）
+2. MEDIUM｜ops/ro-stack/krm-g95-failed-closure.mjs:106-108：G95 正式路徑以 equal(p.dashboard,h.processes.dashboard)、equal(p.mariadb,h.processes.mariadb) 比對釘住的 health 檔，舊檔只有 ProcessId／ExecutablePath／CreationDate；共用收集器多了 ParentProcessId／Name／CommandLine，正式比對必定失敗（G95_CLOSURE_RUNTIME_IDENTITY_DRIFT），包含 ALREADY_FAILED_CLOSED 重驗（:208-209）。測試模式走 adapter 抓不到。修法：比對前投影回原三欄，或 gacha 專用收集器與 G95 分開。（已用 git 獨立核對）
+3. LOW｜ops/ro-stack/krm-gacha-predispatch-closure.mjs:111-112：writeGachaObservationFailure 若拋錯，原始拒絕錯誤會被蓋掉。修法：把寫入錯誤附在原錯誤上，仍丟出原錯誤。
+4. LOW｜ops/ro-stack/krm-executor-contract.mjs:467-471：writeNew 遇 EEXIST 時 .partial 檔留在原地，發布後未 fsync 目錄（既有行為）。
+5. LOW｜ops/ro-stack/tests/test-krm-gacha-predispatch.mjs：缺成功路徑 proof／receipt 內容測試（抓不到問題 1）、證據寫入失敗保留原錯誤測試、G95 正式比對接受新欄位的測試。
+
+檢查項目：
+1. 證據完整、只新增：FAIL（因問題 1）。observed／expected／錯誤與 stack 齊全；檔名為時間＋PID＋UUID，wx 開檔、fsync、hard link 獨佔發布，碰撞保留原檔；但完整命令列未遮罩，且洩漏到成功路徑的收據。
+2. 不改交易檔與 lease：PASS（附問題 1 保留）。拒絕證據寫在 .local/ro-stack/krm-closure-diagnostics/<tx>/，在 txRoot 之外；noDispatch 只掃 txRoot（krm-g95-failed-closure.mjs:84），不汙染允許清單；拒絕路徑不寫交易檔、不碰 lease。
+3. 拒絕條件：PASS。krm-gacha-predispatch-closure.mjs:100、103-105、107 與 main 相同，未放寬或收緊。
+4. 鎖內與 precheck 取值一致：PASS。兩者都經 inspect() 呼叫 observed()，同一收集器 processes() 與同一 adapter，只差 noActors 是否帶 token。
+回歸：交易 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease 4ae56880、fence 42（下一個 43）pins 未變；CAS 與只允許兩個動作（拒絕 apply／resume／rollback／finalize）未變。G95 共用收集器副作用見問題 2。另：本 PR 改動 verifier fingerprint／diff hash，正式使用前需重新登錄 canonical authority 的 recovery_continuation。
+
+測試（本機，ae426c4e）：test-krm-gacha-predispatch.mjs 44 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
+
 ## 2026-10-14T12:56:42.8921461+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS START / eef2b9e7 PUSH BACKFILL
 
 Refs G8L-191；Refs G8L-193。來源：g191-1223-fixups-run/PROMPT.md 完整 UTF-8 任務檔。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源同目錄 launch.ps1；模型建議不視為切換紀錄。
