@@ -1,3 +1,14 @@
+## 2026-10-14T13:37:46.116257+08:00 | G8L-202 | BASELINE RESULT / FIX DECISION
+
+- 乾淨 origin/main efd82db5834a6e0460764f32c7e3fbd76431230b 已完整執行全部獨立 Native source/offline CI：84 入口、64 PASS、20 FAIL。失敗名稱與 G8L-202 Part 1 完全一致；Part 2 是重複類別，不另外加進分母。
+- 4 個外部情境 NOT RUN：NativeLoader、generated registry、CR3 g138_cash_fence、g138_baseline_delta，缺少任務指定的歷史／跨 repo 輸入。未製造替代輸入，未將缺證據計為 PASS。
+- 證據 run/before/manifest.json、results.json、summary.json 及逐命令 raw log；baseline checkout 初始 status 空白、tracked_source_unchanged=true。基線分母比 PR #6 head 的 85 少一個該 PR 新增 regen 測試。
+- 已確認測試根因：PA survival/poll 移入 owning .inc；函式擷取依後續 symbol 或遇 forward declaration 取錯邊界；fixture 授權增加第三個 account 參數；fixed World Tree savepoint 與 shared Hub route 已取代舊 nearest-savepoint 斷言；過期 doubles 缺現有型別與 members；compiler log text 解碼失敗遮住 C++ 錯誤。
+- 決策：只修測試與 CI 工具，依目前 authoritative source 與已接受歷史差異更新契約，保留原交易／觀測守護的實質斷言；不將新發現的真實行為缺陷改成 PASS，行為缺陷將另開 Linear 卡。
+- 本 run 已明文指定 Native 工作根與本地分支，依任務路由；舊 Web preflight 會讀取本機 GitHub API 憑證，與本 task 禁令衝突，未執行該憑證路徑。Git fetch 核對 exact origin/main lineage；沒有修改共享 governance guard。
+- 下一步：逐項最小修復與 targeted replay，再 exact local HEAD 的完整 CI、全 canonical wrapper 與隔離乾淨 Release；Native 不推分支、不開 PR、Production 0。
+
+
 ## 2026-10-14T13:35:33+08:00 | G8L-191 | NATIVE PR OPEN START
 
 - 依據：專案管家 13:34 中控裁定（依使用者 13:33 放寬 PR 上限）：Native G8L-191 現在推送並開 PR，只開不合，審查與 Web #64 一起做。
