@@ -1,3 +1,15 @@
+## 2026-10-14T12:22:30.993+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION START
+
+任務來源：close-drift-run/PROMPT.md 已以 UTF-8 全文讀取。model=gpt-6.1-sol effort=ultra，實際命令來源 close-drift-run/launch.ps1。範圍為 12:09:40.845 至 12:10:18.942 台灣時間 close 失敗的 actor／PID／CreationDate 比較，判定後只依任務 4a 或 4b 續作。
+
+分支與已知提交：gb-tooling2-f1171f76 目前 fix/G8L-169-gacha-predispatch-close，HEAD acaddfcfd338ac4c14699730034692026b7f3e23；遠端 main 已核對同 SHA。原 PR-A #65 已合併。此開始紀錄單獨提交 origin/control-log，日誌自身 SHA 與推送結果提交後回報；Linear 同文同步尚未執行。
+
+唯讀已確認：krm-gacha-predispatch-closure.mjs:88-90 比較 actors=0、OpenKore=0、Dashboard=1、MariaDB=1，Dashboard PID37376／CreationDate /Date(1791783414845)/，MariaDB PID9348／CreationDate /Date(1791518548656)/。固定 priorPid35788 在 krm-g95-failed-closure.mjs:73 檢查已退出，web.attempt.json 的 executor_pid 在 :80 同樣檢查已退出；35788 缺席符合條件。失敗 action PID13800，stdout 只存 GACHA_CLOSURE_RUNTIME_DRIFT，沒有失敗當下的比較值。precheck 與 12:12 唯讀後測均保存服務身分匹配、actors0／OpenKore0；這些不能替代失敗瞬間證據。
+
+部署／Production：本 run 寫入0、close 重跑0、restart0、draw／redeem0。保留原 READY rev1、lease ACTIVE fence42、drift OPEN。未終止或干擾原 run 程序，未手改交易、lease 或 pin。Security 此時段沒有 4688／4689，Sysmon log 不存在；PowerShell Operational 有事件，下一步以允許欄位追查 actor 身分與探測脚本，不保存憑證。
+
+测试與下一步：唯讀 source／既有 evidence 核對，runtime-guard 與 fresh process audit 待執行。失敗項及 temporary／permanent 判定尚未確認。只在 temporary 已證實且 fresh lock／35788 安全條件成立後重跑同一 close 一次；工具邏輯／固定 PID 缺陷只提交 PR-B（Refs G8L-171）待 Opus review。其餘產品接線與 fence43 發布不在本輪範圍。全專案進行中分支數未確認；尚無本輪產品變更。
+
 ## 2026-10-14T12:19:44.110913+08:00 | G8L-191 / G8L-193 | FIX2 END_SOURCE
 
 執行：model=gpt-6.1-sol effort=ultra service_tier=default，依本輪launch.ps1；沿用原Web／Native工作樹，未新增worktree。
