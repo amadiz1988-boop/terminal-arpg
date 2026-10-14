@@ -186,7 +186,9 @@ export function createGachaClient({ request = fetch, storage = sessionStorage, n
         : command.status === 'CONFIRMED' && r.status === 'CONFIRMED' && (pending.operation === 'draw'
           ? gachaDrawReadback(r, pending.inventoryBefore, snapshot)
           : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
-      if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || command.reasonCode !== r.reason || !command.confirmedAt) return false;
+      const reasonMatches = command.status === 'CONFIRMED' && r.reason === 'OK'
+        ? command.reasonCode === null || command.reasonCode === 'OK' : command.reasonCode === r.reason;
+      if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || !reasonMatches || !command.confirmedAt) return false;
       storage.removeItem(key); pending = null; return true;
     },
   };

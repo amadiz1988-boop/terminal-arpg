@@ -65,6 +65,11 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
   if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
   if (!entry.available || entry.native?.admission?.[intent.action] !== true)
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING');
+  if (intent.action === 'service_gacha_draw') {
+    const quote = entry.native.machines?.[intent.payload.machineId], count = intent.payload.drawCount;
+    if (quote?.admission?.[String(count)] !== true)
+      fail(409, (count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING');
+  }
 }
 
 const plainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

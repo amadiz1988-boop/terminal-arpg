@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { projectGachaNative, readGachaNativeModel, GACHA_MACHINES, gachaWeekStart } from '../ops/ro-stack/gacha-read-model.mjs';
-import { handleGachaRequest, parseGachaReceipt } from '../ops/ro-stack/gacha-transaction.mjs';
+import { handleGachaRequest, parseGachaReceipt, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { createGachaClient, gachaDrawReadback, validGachaDrawReceipt } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const account = { accountId: 2000001, characterId: 150001 };
@@ -48,7 +48,7 @@ function finalSnapshot(r) {
     inventory:[item(60000,r.currencyAfter,0,10),item(6635,2+r.rewards.reduce((n,v) => n+v.amount,0),1,10)]};
 }
 const command = r => ({commandId:r.commandId,charId:r.charId,action:'service_gacha_draw',expectedRevision:7,resultingRevision:7,
-  status:r.status,reasonCode:r.reason,confirmedAt:'2026-10-15T00:00:00Z',receipt:r});
+  status:r.status,reasonCode:r.status === 'CONFIRMED' ? null : r.reason,confirmedAt:'2026-10-15T00:00:00Z',receipt:r});
 const storage = () => { const values = new Map(); return {getItem:k => values.get(k),setItem:(k,v) => values.set(k,v),removeItem:k => values.delete(k)}; };
 const entry = () => ({available:true,accountId:account.accountId,charId:account.characterId,native:projectGachaNative(input())});
 
@@ -96,6 +96,15 @@ test('actual GET route uses injected Native adapter, shares no-store and require
     assert.equal(source.match(/readNative: a => readGachaNativeModel\(a, jobChangeReaders\)/g).length,2);
   } finally {if(prev===undefined)delete process.env.GACHA_TRANSACTIONS_ENABLED;else process.env.GACHA_TRANSACTIONS_ENABLED=prev;}
 });
+test('queue admission requires the requested machine and draw count, while allowing the other count', async () => {
+  const d=input();d.row.snapshot.machines.refine.admission.canDrawTen=false;
+  d.row.snapshot.machines.refine.admission.tenReasonCode='GACHA_CAPACITY_REJECTED';
+  const e={...entry(),native:projectGachaNative(d)};
+  const deps={readEntry:async () => ({...e,onHub:true})};
+  await admitGachaIntent(account,{action:'service_gacha_draw',payload:request(1)},deps);
+  await assert.rejects(admitGachaIntent(account,{action:'service_gacha_draw',payload:request(10)},deps),/GACHA_CAPACITY_REJECTED/);
+  await assert.rejects(admitGachaIntent(account,{action:'service_gacha_draw',payload:{...request(1),machineId:'head_top_a'}},deps),/GACHA_COSTUME_LOCKED/);
+});
 test('single and ten receipts validate all arithmetic and exact inventory readback, including merged rewards', () => {
   for (const n of [1,10]) {
     const r=receipt(n);assert.ok(validGachaDrawReceipt(r));assert.ok(parseGachaReceipt(r,{account,command:command(r)}));
@@ -121,6 +130,7 @@ test('ACCEPTED draw intent stays pending across reload, forbids resend, and late
   const reload=createGachaClient({storage:store});assert.ok(reload.pending.uncertain);
   await assert.rejects(reload.submit('draw',e,r.request),/GACHA_RESULT_UNKNOWN/);
   assert.equal(reload.settle({...command(r),receipt:{...r,accountId:2}},account.accountId,finalSnapshot(r)),false);
+  assert.equal(reload.settle({...command(r),reasonCode:'wrong'},account.accountId,finalSnapshot(r)),false);
   assert.equal(reload.settle(command(r),account.accountId,finalSnapshot(r)),true);assert.equal(reload.pending,null);
 });
 test('real page settles a draw only after refresh, updates wallet, reveals Native rewards and clears duplicate query', async () => {

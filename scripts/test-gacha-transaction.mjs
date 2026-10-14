@@ -58,7 +58,8 @@ function fixture() {
     jobChangeReaders: { readLive: async () => live },
     readGachaEntry: async (viewer, readLive) => { admissions++; return readGachaEntry(viewer, readLive, {
       enabled: true, readNative: async () => ({ available: nativeAvailable, charId: Number(viewer.characterId),
-        accountId: Number(viewer.accountId), admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])) }),
+        accountId: Number(viewer.accountId), admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])),
+        machines: { refine: { admission: { '1': true, '10': true } } } }),
     }); },
   };
   const functions = runInNewContext(`(function() { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
