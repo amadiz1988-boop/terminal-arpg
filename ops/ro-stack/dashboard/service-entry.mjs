@@ -5,7 +5,7 @@ import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
-// G8L-227: entry failures retain a character/service budget and the source screen.
+// G8L-227: retain character/service budgets within this page; reload starts fresh.
 const SERVICE_ENTRY_MAX_RETRIES = 3;
 const DEFINITE_REFUSALS = new Set(['SERVICE_ENTRY_COMBAT_RESTRICTED','SERVICE_ENTRY_DUEL_RESTRICTED','SERVICE_ENTRY_PK_RESTRICTED']);
 const bindings = new Map();
@@ -13,6 +13,7 @@ let active = null, farm = null, marker = null, restoredCharacter = null;
 let restoreRequest = null;
 let sourceTab = 'hunt', currentTab = 'hunt';
 const failureKey = (id, kind) => `service-entry-failures-${id}-${kind}`;
+const failureBudgets = new Map();
 function clearRestoreRequest() {clearTimeout(restoreRequest?.timer);restoreRequest=null;}
 const viewKey = id => `service-entry-view-${id}`;
 const rememberView = (id, kind, returnTab = sourceTab) => {try {if(kind)sessionStorage.setItem(viewKey(id),JSON.stringify({kind,sourceTab:returnTab}));else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
@@ -75,14 +76,14 @@ function paint(state, detail, {countFailure = true} = {}) {
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
     view.status.textContent = serviceEntryMessage(detail);
-    if(countFailure && !view.failureCounted && view.failures<SERVICE_ENTRY_MAX_RETRIES){
+    if(countFailure && !DEFINITE_REFUSALS.has(detail) && !view.failureCounted && view.failures<SERVICE_ENTRY_MAX_RETRIES){
       view.failureCounted=true;
       view.failures++;
       view.lastError=detail;
-      sessionStorage.setItem(failureKey(view.charId,view.kind),JSON.stringify({count:view.failures,error:detail}));
+      failureBudgets.set(failureKey(view.charId,view.kind),{count:view.failures,error:detail});
     }
     if(DEFINITE_REFUSALS.has(detail)){rememberView(view.charId,null);view.retry.hidden=true;}
-    if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+=`（已達重試上限，請${view.back.textContent}）`;}
+    if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+=`（已達重試上限，請重新整理或${view.back.textContent}）`;}
   }
   if (state === 'CLOSED') {
     view.previewMount=null;
@@ -98,7 +99,7 @@ function paint(state, detail, {countFailure = true} = {}) {
     else await view.mount({host:view.host,snapshot:detail.snapshot,isCurrent:()=>active===view&&view.panel.classList.contains('active')});
   }).then(() => {
     if (active === view) {
-      view.failures=0;sessionStorage.removeItem(failureKey(view.charId,view.kind));
+      view.failures=0;failureBudgets.delete(failureKey(view.charId,view.kind));
       view.transition.hidden=true;view.host.inert=false;view.host.setAttribute('aria-busy','false');
     }
   }).catch(error => {if(active === view)paint('ERROR',error.message);});
@@ -128,7 +129,9 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
   const back=el('button','service-entry-back',returnTab==='quests'?'返回世界樹':'返回上一頁'); back.type='button'; back.hidden=true;
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
   transition.append(status,retry,back); panel.replaceChildren(host,transition);
-  const failed=JSON.parse(sessionStorage.getItem(failureKey(charId,kind))||'{"count":0}');
+  // Discard budgets persisted by older versions; command/receipt persistence is separate.
+  sessionStorage.removeItem(failureKey(charId,kind));
+  const failed=failureBudgets.get(failureKey(charId,kind))??{count:0};
   active={kind,charId,panel,host,transition,status,retry,back,sourceTab:returnTab,failures:failed.count,lastError:failed.error,...binding};
   const view=active;
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind,returnTab);

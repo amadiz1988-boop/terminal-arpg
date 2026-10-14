@@ -62,7 +62,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   return {document,window,farm,log,panels,tabs,storage,posts,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
 }
 
-test('G8L-227 F2: three failed receipt checks survive back and reopen across source screens and reload',async()=>{
+test('G8L-227 F2 Medium: three failed receipt checks survive navigation but reload resets the budget',async()=>{
   const data=new Map();let checks=0;
   const requestOverride=path=>{if(path.includes('/commands/')){checks++;throw Error('NETWORK_DOWN');}};
   const f=setup({data,requestOverride});
@@ -80,9 +80,69 @@ test('G8L-227 F2: three failed receipt checks survive back and reopen across sou
   assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
   f.document.querySelector('.service-entry-retry').click();await tick();assert.equal(checks,3);
   const reloaded=setup({data,requestOverride});reloaded.tabs.merchant.click();await tick();
-  assert.equal(checks,3);assert.equal(reloaded.posts.length,0);
-  assert.equal(reloaded.document.querySelector('.service-entry-retry').hidden,true);
+  reloaded.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(checks,4);assert.equal(reloaded.posts.length,0);
+  assert.equal(reloaded.document.querySelector('.service-entry-retry').hidden,false);
   assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,'123e4567-e89b-42d3-a456-426614174000');
+});
+
+for(const reason of ['SERVICE_ENTRY_COMBAT_RESTRICTED','SERVICE_ENTRY_DUEL_RESTRICTED','SERVICE_ENTRY_PK_RESTRICTED'])
+test(`G8L-227 Medium: repeated ${reason} refusals leave the failure budget available`,async()=>{
+  let rejected=true;
+  const f=setup({requestOverride:path=>rejected&&path.includes('/commands/')?{command:{charId:7,
+    commandId:'123e4567-e89b-42d3-a456-426614174000',action:'service_enter',status:'REJECTED',reasonCode:reason}}:undefined});
+  for(let attempt=0;attempt<4;attempt++){
+    f.tabs.quests.click();f.tabs.merchant.click();await tick();
+    f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+    assert.equal(f.posts.length,attempt+1);assert.equal(f.panels.merchant.dataset.serviceError,reason);
+    assert.equal(f.storage.getItem('service-entry-failures-7-MERCHANT'),null);
+    assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
+    f.document.querySelector('.service-entry-back').click();
+    assert.equal(f.panels.quests.classList.contains('active'),true);
+  }
+  rejected=false;f.tabs.merchant.click();await tick();
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.posts.length,5);assert.equal(f.mounts,1);
+});
+
+for(const error of ['NETWORK_DOWN','SERVICE_ENTRY_COMBAT_RESTRICTED'])
+test(`G8L-227 Medium: reload discards legacy sessionStorage lock ${error} and restores World Tree return`,async()=>{
+  const data=new Map([
+    ['service-entry-failures-7-MERCHANT',JSON.stringify({count:3,error})],
+    ['service-entry-view-7',JSON.stringify({kind:'MERCHANT',sourceTab:'quests'})],
+  ]);
+  const f=setup({data});await tick();
+  assert.equal(f.posts.length,1);
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.mounts,1);assert.equal(f.storage.getItem('service-entry-failures-7-MERCHANT'),null);
+  f.window.ServiceEntryContext.close();f.document.querySelector('.service-entry-back').click();
+  assert.equal(f.panels.quests.classList.contains('active'),true);
+});
+
+test('G8L-227 Medium: success resets the budget before another three failures',async()=>{
+  let reject=true,calls=0;
+  const f=setup({requestOverride:path=>{if(path.endsWith('/ownership')){calls++;if(reject)return {ownership:{charId:7,owner:'CLIENT'}};}}});
+  f.tabs.merchant.click();await tick();f.document.querySelector('.service-entry-retry').click();await tick();
+  assert.equal(calls,2);reject=false;f.document.querySelector('.service-entry-retry').click();await tick();
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
+  f.document.querySelector('.service-entry-back').click();reject=true;
+  f.tabs.merchant.click();await tick();
+  for(let attempt=1;attempt<=3;attempt++){
+    assert.equal(calls,3+attempt);assert.equal(f.document.querySelector('.service-entry-retry').hidden,attempt===3);
+    f.document.querySelector('.service-entry-retry').click();await tick();
+  }
+  assert.equal(calls,6);
+});
+
+test('G8L-227 Medium Low4: rapid retry clicks while busy retain one attempt',async()=>{
+  let fail=true,release,calls=0;
+  const waiting=new Promise(resolve=>{release=resolve;});
+  const f=setup({requestOverride:async path=>{if(path.endsWith('/ownership')){calls++;if(fail)return {ownership:{charId:7,owner:'CLIENT'}};await waiting;}}});
+  f.tabs.merchant.click();await tick();fail=false;
+  const retry=f.document.querySelector('.service-entry-retry');retry.click();
+  for(let i=0;i<30;i++)retry.click();await tick();assert.equal(calls,2);
+  release();await tick();f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.posts.length,1);assert.equal(f.mounts,1);assert.equal(f.tabs.merchant.disabled,false);
 });
 
 test('G8L-227 F2: failure budgets are independent per character and service',async()=>{
@@ -117,7 +177,7 @@ test('G8L-227 F2: a successful authoritative entry clears only its failure budge
   let reject=true;
   const f=setup({requestOverride:path=>reject&&path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined});
   f.tabs.merchant.click();await tick();
-  assert.equal(JSON.parse(f.storage.getItem('service-entry-failures-7-MERCHANT')).count,1);
+  assert.equal(f.document.querySelector('.service-entry-retry').hidden,false);
   reject=false;f.document.querySelector('.service-entry-retry').click();await tick();
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.panels.merchant.dataset.serviceState,'READY');
@@ -130,7 +190,7 @@ test('G8L-227 F2: READY receipts with a failing service mount still stop at thre
   for(let i=0;i<3;i++){
     await tick();f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
     assert.equal(f.panels.merchant.dataset.serviceError,'MOUNT_FAILED');
-    assert.equal(JSON.parse(f.storage.getItem('service-entry-failures-7-MERCHANT')).count,i+1);
+    assert.equal(f.document.querySelector('.service-entry-retry').hidden,i===2);
     if(i<2)f.document.querySelector('.service-entry-retry').click();
   }
   assert.equal(f.posts.length,3);assert.equal(f.document.querySelector('.service-entry-retry').hidden,true);
@@ -160,7 +220,6 @@ for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${pha
   for(let attempt=1;attempt<=3;attempt++){
     await tick();await tick();
     assert.equal(f.panels.merchant.dataset.serviceState,'ERROR');
-    assert.equal(JSON.parse(f.storage.getItem('service-entry-failures-7-MERCHANT')).count,attempt);
     assert.equal(mounts,attempt);assert.equal(f.posts.length,attempt);
     assert.equal(f.document.querySelector('.service-entry-retry').hidden,attempt===3);
     f.document.querySelector('.service-entry-retry').click();
