@@ -399,6 +399,8 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
 // from the TEST_PLAYER env file never reaches stdout, logs or receipts.
 const SECRETS = new Set();
 export const TEST_PLAYER_ENV = 'C:/Users/Administrator/.ro-secrets/test-player.env';
+// TODO(G8L-216, 待 Codex 提供): test-player.env key names are unconfirmed; replace these lookup
+// lists once the real names are given (docs/project-control/single-item-deploy-v1.md, 待 Codex 提供).
 const USER_KEYS = ['RO_TEST_PLAYER_USERNAME', 'TEST_PLAYER_USERNAME', 'USERNAME'];
 const PASS_KEYS = ['RO_TEST_PLAYER_PASSWORD', 'TEST_PLAYER_PASSWORD', 'PASSWORD'];
 export function redact(text) {
@@ -421,9 +423,13 @@ export function readTestPlayer(file = TEST_PLAYER_ENV) {
 }
 
 // Login + AFK smoke as TEST_PLAYER over the player API the Web client uses: login
-// (POST /api/account), session readback, AFK loop running (GET /api/state?view=entry), logout.
-// Read-only for the character: it never starts or stops automation.
-export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fetchImpl = fetch, timeoutMs = 15000 }) {
+// (POST /api/account), session readback, AFK loop, logout. When TEST_PLAYER is not idling, the
+// smoke starts AFK automation itself (POST /api/automation {action:'start'}, the Web client's
+// start button) and waits until GET /api/state?view=entry reports automation.running. The original
+// state is restored in finally, also on failure: started here -> stopped again; already idling ->
+// left idling.
+export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fetchImpl = fetch, timeoutMs = 15000,
+  afkWaitMs = 60000, pollMs = 1000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let u;
   try { u = new URL(origin); } catch { throw fail('SMOKE_ORIGIN_REJECTED'); }
   if (u.username || u.password || !(u.protocol === 'https:' || (u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname)))) throw fail('SMOKE_ORIGIN_REJECTED');
@@ -436,7 +442,24 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
     return { status: r.status, json, setCookie: r.headers.get('set-cookie') ?? '' };
   };
   const result = { login: { status: 'FAIL' }, afk_loop: { status: 'FAIL' } };
-  let cookie = null;
+  let cookie = null, wasRunning = null, started = false;
+  const state = () => call('GET', '/api/state?view=entry', { cookie });
+  const running = (s) => s.status === 200 && s.json?.automation?.running === true;
+  // Same request as the Web client, including its single retry after a stale ownership revision.
+  const automation = async (action) => {
+    let r = await call('POST', '/api/automation', { body: { action }, cookie });
+    if (r.json?.error === 'stale_revision') { await state(); r = await call('POST', '/api/automation', { body: { action }, cookie }); }
+    if (r.status !== 200 && r.status !== 202) throw fail(`AFK_${action.toUpperCase()}_REJECTED`, { http: r.status, error: String(r.json?.error ?? '') });
+    return r.status;
+  };
+  const waitFor = async (want) => {
+    for (const end = performance.now() + afkWaitMs; ;) {
+      const s = await state();
+      if (s.status === 200 && running(s) === want) return s;
+      if (performance.now() >= end) return s;
+      await sleep(pollMs);
+    }
+  };
   try {
     const t0 = performance.now(), login = await call('POST', '/api/account', { body: { username: user, password } });
     cookie = login.setCookie.match(/(?:^|[,;]\s*)(ro_session=[^;,\s]+)/)?.[1] ?? null;
@@ -446,17 +469,34 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
     const ok = session.status === 200 && session.json?.account?.characterId != null;
     result.login = { status: ok ? 'PASS' : 'FAIL', http: session.status, ms: Math.round(performance.now() - t0), has_character: session.json?.account?.characterId != null };
     if (!ok) return result;
-    const t1 = performance.now(), state = await call('GET', '/api/state?view=entry', { cookie });
-    const running = state.json?.automation?.running === true;
-    result.afk_loop = { status: state.status === 200 && running ? 'PASS' : 'FAIL', http: state.status, running, mode: state.json?.automation?.mode ?? null,
-      online: state.json?.character?.online ?? null, ms: Math.round(performance.now() - t1) };
+    const t1 = performance.now(), before = await state();
+    if (before.status !== 200) { result.afk_loop = { status: 'FAIL', http: before.status, error: 'STATE_UNREADABLE' }; return result; }
+    wasRunning = running(before);
+    result.afk_before = { running: wasRunning, mode: before.json?.automation?.mode ?? null };
+    let s = before;
+    if (!wasRunning) {
+      // Marked before the request: a start that times out may still have taken effect.
+      started = true;
+      result.afk_start = { http: await automation('start') };
+      s = await waitFor(true);
+    }
+    result.afk_loop = { status: running(s) ? 'PASS' : 'FAIL', http: s.status, running: running(s), started_by_smoke: started,
+      mode: s.json?.automation?.mode ?? null, online: s.json?.character?.online ?? null, ms: Math.round(performance.now() - t1) };
     return result;
   } catch (e) {
     result.error = e.message;
+    if (e.details) result.error_details = e.details;
     return result;
   } finally {
+    if (started) {
+      // Restore "not idling": stop what the smoke started, then confirm the loop is off.
+      const restore = { action: 'stop', status: 'FAIL' };
+      try { restore.http = await automation('stop'); } catch (e) { restore.error = e.message; restore.error_details = e.details; }
+      try { const s = await waitFor(false); restore.running = running(s); restore.status = s.status === 200 && !restore.running ? 'PASS' : 'FAIL'; } catch (e) { restore.error ??= e.message; }
+      result.afk_restore = restore;
+    } else if (wasRunning) result.afk_restore = { action: 'none', status: 'PASS', running: true, note: 'LEFT_IDLING' };
     if (cookie) result.logout = await call('DELETE', '/api/account', { cookie }).then((r) => r.status, () => 'FAILED');
-    result.ok = result.login.status === 'PASS' && result.afk_loop.status === 'PASS';
+    result.ok = result.login.status === 'PASS' && result.afk_loop.status === 'PASS' && result.afk_restore?.status === 'PASS';
     Object.assign(result, JSON.parse(redact(JSON.stringify(result))));
   }
 }
@@ -464,6 +504,8 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
 // Command hooks from a JSON file: {"reload":[argv],"backup":[argv],"restore":[argv],"applyData":[argv],"dataCheck":[argv]}.
 // No safe in-repo rAthena reload mechanism exists, so the operator supplies the command; the tool
 // appends its arguments and runs it without a shell in the target directory; exit 0 = success.
+// TODO(G8L-216, 待 Codex 提供): the production reload / backup / restore commands. Until given,
+// production config and data items have no reload/backup hook and the plan stops at HOOK_REQUIRED.
 export function commandHooks(config, target) {
   for (const [name, argv] of Object.entries(config))
     if (!Array.isArray(argv) || !argv.length || !argv.every((x) => typeof x === 'string')) throw fail('COMMAND_CONFIG_INVALID', { name });

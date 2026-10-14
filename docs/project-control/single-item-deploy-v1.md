@@ -52,10 +52,21 @@ Hooks：`restart`、`reload`、`backup`、`applyData`、`dataCheck`、`restoreDa
 
 ### TEST_PLAYER login／AFK 冒煙
 
-`smoke` 指令或內建 `verify` 以 Web 客戶端同一組 API 執行：`POST /api/account` 登入、`GET /api/session?view=entry` 確認帳號與角色、`GET /api/state?view=entry` 確認 `automation.running=true`（AFK 迴圈運作中）、最後 `DELETE /api/account` 登出。不啟動也不停止掛機。TEST_PLAYER 需處於掛機狀態，冒煙才會通過。
+`smoke` 指令或內建 `verify` 以 Web 客戶端同一組 API 執行：`POST /api/account` 登入、`GET /api/session?view=entry` 確認帳號與角色、`GET /api/state?view=entry` 讀取掛機狀態、最後 `DELETE /api/account` 登出。
+
+- TEST_PLAYER 未掛機：冒煙用 Web 客戶端的開始鍵同一請求 `POST /api/automation {"action":"start"}` 啟動掛機（遇 `stale_revision` 重試一次），輪詢到 `automation.running=true` 判 afk_loop PASS，結束時送 `{"action":"stop"}` 並確認迴圈已停，恢復為未掛機。
+- TEST_PLAYER 已掛機：只讀狀態，不送任何掛機指令，結束後維持掛機。
+- 恢復寫在 `finally`，啟動失敗、迴圈沒起來、回應遺失時一樣執行；恢復在登出前完成。`ok` 需要 login、afk_loop、afk_restore 三項都 PASS。
 
 帳密只在執行時由工具讀取 `C:\Users\Administrator\.ro-secrets\test-player.env`（`--secrets` 可改路徑，測試用假檔）。鍵名依序取 `RO_TEST_PLAYER_USERNAME`／`TEST_PLAYER_USERNAME`／`USERNAME` 與對應 `PASSWORD`。讀到的值登記為秘密，CLI 輸出、錯誤與 receipt 都先經 `redact()`，原值、URL 編碼與 JSON 跳脫形式都換成 `[REDACTED]`。帳密不得寫入 log、commit 或對話。
 
 ## 正式機使用條件
 
-PR #76 合併後才可用於正式機，硬規則見 [agents-pc-dispatch.md](agents-pc-dispatch.md) 的 GitHub First Production 硬規則。合併前正式部署沿用舊流程。非正式目錄的部署＋回滾證據記錄在 G8L-216 run 的 RESULT2。
+PR #76 合併後才可用於正式機，硬規則見 [agents-pc-dispatch.md](agents-pc-dispatch.md) 的 GitHub First Production 硬規則。合併前正式部署沿用舊流程。非正式目錄的部署＋回滾證據記錄在 G8L-216 run 的 RESULT2、RESULT3。
+
+## 待 Codex 提供：test-player.env 鍵名、正式 reload／backup／restore 指令
+
+以下兩項未定，程式以 `TODO(G8L-216, 待 Codex 提供)` 標出位置，鍵名與指令格式維持現狀：
+
+1. `test-player.env` 鍵名：`single-item-deploy.mjs` 的 `USER_KEYS`／`PASS_KEYS`。目前依序找 `RO_TEST_PLAYER_*`、`TEST_PLAYER_*`、`USERNAME`／`PASSWORD`；不符時冒煙回 `TEST_PLAYER_CREDENTIALS_MISSING`，不帶出任何值。
+2. 正式 reload／backup／restore 指令：以 `--commands <json>` 的 `reload`、`backup`、`restore` 提供，接點為 `commandHooks()`，工具附加的參數如上。提供前，正式機的 config 與 data 項目會停在 `HOOK_REQUIRED`。

@@ -268,15 +268,29 @@ test('player-data command hooks back up before writing and restore that backup o
   assert.throws(() => commandHooks({ reload: 'not-an-argv' }, f2.target), /COMMAND_CONFIG_INVALID/);
 });
 
-// Fake player API (POST/DELETE /api/account, GET /api/session, GET /api/state). It echoes the
-// username back in error bodies so redaction is exercised on real responses.
-async function fakeDashboard(t, { running = true, loginStatus = 200 } = {}) {
-  const seen = [];
+// Fake player API (POST/DELETE /api/account, GET /api/session, GET /api/state, POST /api/automation).
+// It echoes the username back in error bodies so redaction is exercised on real responses. A start
+// turns the AFK loop on after `startPolls` state reads; `startWorks: false` leaves it off.
+async function fakeDashboard(t, { running = false, loginStatus = 200, startStatus = 202, startWorks = true, startPolls = 1, staleOnce = false } = {}) {
+  const seen = [], afk = { running, pending: null };
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    seen.push(`${req.method} ${req.url}`);
     const send = (status, obj, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...headers }); res.end(JSON.stringify(obj)); };
+    if (req.url === '/api/automation') {
+      const { action } = JSON.parse(body);
+      seen.push(`POST /api/automation ${action}`);
+      if (staleOnce) { staleOnce = false; return send(409, { error: 'stale_revision' }); }
+      if (action === 'start') {
+        if (startStatus !== 202) return send(startStatus, { error: 'farm_map_not_farmable' });
+        if (startWorks) afk.pending = startPolls;
+        return send(202, { executor: 'SERVER_AGENT' });
+      }
+      if (!afk.running && afk.pending == null) return send(409, { error: 'nothing_to_stop' });
+      afk.running = false; afk.pending = null;
+      return send(202, { executor: 'SERVER_AGENT' });
+    }
+    seen.push(`${req.method} ${req.url}`);
     if (req.url === '/api/account' && req.method === 'POST') {
       const { username } = JSON.parse(body);
       return loginStatus === 200 ? send(200, { account: { username }, registered: false }, { 'set-cookie': 'ro_session=tok123; Path=/; HttpOnly' })
@@ -285,13 +299,17 @@ async function fakeDashboard(t, { running = true, loginStatus = 200 } = {}) {
     if (req.url === '/api/account' && req.method === 'DELETE') return send(200, { ok: true });
     if (req.headers.cookie !== 'ro_session=tok123') return send(401, { error: 'login' });
     if (req.url === '/api/session?view=entry') return send(200, { account: { username: 'echo', characterId: 150001 } });
-    if (req.url === '/api/state?view=entry') return send(200, { automation: { running, mode: running ? 'FARM' : 'PERSISTENT_IDLE' }, character: { online: true } });
+    if (req.url === '/api/state?view=entry') {
+      if (afk.pending != null && afk.pending-- <= 0) { afk.running = true; afk.pending = null; }
+      return send(200, { automation: { running: afk.running, mode: afk.running ? 'FARM' : 'PERSISTENT_IDLE' }, character: { online: true } });
+    }
     send(404, {});
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
-  return { origin: `http://127.0.0.1:${server.address().port}`, seen };
+  return { origin: `http://127.0.0.1:${server.address().port}`, seen, afk };
 }
+const FAST = { afkWaitMs: 300, pollMs: 5 };
 function fakeSecrets(t, user, password) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-secrets-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -309,32 +327,87 @@ function cliSmoke(origin, secretsFile) {
   });
 }
 
-test('login/AFK smoke logs in as TEST_PLAYER, reads AFK state, logs out, and never prints the credentials', async (t) => {
+test('login/AFK smoke on an idling TEST_PLAYER reads the loop, leaves it idling, logs out, and never prints the credentials', async (t) => {
   const user = 'fake_user_7Q', password = 'fake p@ss/word"9';
   const secrets = [user, password, encodeURIComponent(password)];
   const secretsFile = fakeSecrets(t, user, password);
-  const d = await fakeDashboard(t);
-  const ok = await smokeLoginAfk({ origin: d.origin, secretsFile });
+  const d = await fakeDashboard(t, { running: true });
+  const ok = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.equal(ok.afk_loop.running, true);
+  assert.equal(ok.afk_loop.started_by_smoke, false);
+  assert.deepEqual(ok.afk_restore, { action: 'none', status: 'PASS', running: true, note: 'LEFT_IDLING' });
   assert.equal(ok.logout, 200);
   assert.deepEqual(d.seen, ['POST /api/account', 'GET /api/session?view=entry', 'GET /api/state?view=entry', 'DELETE /api/account']);
-  const idle = await smokeLoginAfk({ origin: (await fakeDashboard(t, { running: false })).origin, secretsFile });
-  assert.equal(idle.ok, false);
-  assert.equal(idle.afk_loop.status, 'FAIL');
-  const denied = await smokeLoginAfk({ origin: (await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile });
+  assert.equal(d.afk.running, true, 'still idling afterwards');
+  const denied = await smokeLoginAfk({ origin: (await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile, ...FAST });
   assert.equal(denied.login.status, 'FAIL');
   assert.equal(denied.login.error, 'bad login for [REDACTED]', 'server echo of the username is redacted');
-  for (const r of [ok, idle, denied]) for (const v of secrets) assert.equal(JSON.stringify(r).includes(v), false);
+  assert.equal(denied.afk_restore, undefined, 'nothing started, nothing to restore');
+  for (const r of [ok, denied]) for (const v of secrets) assert.equal(JSON.stringify(r).includes(v), false);
   assert.equal(redact(`u=${user} p=${encodeURIComponent(password)} j=${JSON.stringify(password)}`), 'u=[REDACTED] p=[REDACTED] j="[REDACTED]"');
   await assert.rejects(smokeLoginAfk({ origin: 'http://example.com', secretsFile }), /SMOKE_ORIGIN_REJECTED/);
   await assert.rejects(smokeLoginAfk({ origin: d.origin, secretsFile: path.join(path.dirname(secretsFile), 'none.env') }), /TEST_PLAYER_ENV_UNREADABLE/);
   // CLI stdout carries the smoke result and no credential, even when the server echoes one back.
-  const cli = await cliSmoke(d.origin, secretsFile);
+  const cli = await cliSmoke((await fakeDashboard(t, { running: true })).origin, secretsFile);
   assert.equal(cli.code, 0, cli.out);
   assert.equal(JSON.parse(cli.out).ok, true);
   const deniedCli = await cliSmoke((await fakeDashboard(t, { loginStatus: 403 })).origin, secretsFile);
   assert.equal(deniedCli.code, 2);
   assert.match(deniedCli.out, /bad login for \[REDACTED\]/);
   for (const out of [cli.out, deniedCli.out]) for (const v of secrets) assert.equal(out.includes(v), false);
+});
+
+test('login/AFK smoke on a non-idling TEST_PLAYER starts AFK, sees the loop run, then stops it again', async (t) => {
+  const secretsFile = fakeSecrets(t, 'fake_user_8R', 'fake-pass-8R');
+  const d = await fakeDashboard(t, { running: false, startPolls: 2 });
+  const r = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.afk_before, { running: false, mode: 'PERSISTENT_IDLE' });
+  assert.equal(r.afk_loop.status, 'PASS');
+  assert.equal(r.afk_loop.started_by_smoke, true);
+  assert.equal(r.afk_restore.status, 'PASS');
+  assert.equal(r.afk_restore.running, false);
+  const posts = d.seen.filter((x) => x.startsWith('POST /api/automation'));
+  assert.deepEqual(posts, ['POST /api/automation start', 'POST /api/automation stop']);
+  assert.ok(d.seen.indexOf('POST /api/automation stop') < d.seen.indexOf('DELETE /api/account'), 'restored before logout');
+  assert.equal(d.afk.running, false, 'back to not idling');
+  // A stale ownership revision is retried once, as the Web client does.
+  const stale = await fakeDashboard(t, { running: false, staleOnce: true });
+  const rs = await smokeLoginAfk({ origin: stale.origin, secretsFile, ...FAST });
+  assert.equal(rs.ok, true, JSON.stringify(rs));
+  assert.equal(stale.afk.running, false);
+});
+
+test('login/AFK smoke restores the non-idling state even when the AFK check fails', async (t) => {
+  const secretsFile = fakeSecrets(t, 'fake_user_9S', 'fake-pass-9S');
+  // Start accepted but the loop never comes up: FAIL, and the stop is still sent.
+  const stuck = await fakeDashboard(t, { running: false, startWorks: false });
+  const r1 = await smokeLoginAfk({ origin: stuck.origin, secretsFile, ...FAST });
+  assert.equal(r1.ok, false);
+  assert.equal(r1.afk_loop.status, 'FAIL');
+  assert.ok(stuck.seen.includes('POST /api/automation stop'));
+  assert.equal(r1.afk_restore.status, 'PASS', 'loop confirmed off');
+  assert.equal(stuck.afk.running, false);
+  // Start rejected by the server: FAIL with the reason, restore still confirms the loop is off.
+  const rejected = await fakeDashboard(t, { running: false, startStatus: 409 });
+  const r2 = await smokeLoginAfk({ origin: rejected.origin, secretsFile, ...FAST });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.error, 'AFK_START_REJECTED');
+  assert.deepEqual(r2.error_details, { http: 409, error: 'farm_map_not_farmable' });
+  assert.equal(r2.afk_restore.status, 'PASS');
+  assert.equal(rejected.afk.running, false);
+  // The start response is lost after the server applied it: finally still stops the loop.
+  const lost = await fakeDashboard(t, { running: false, startPolls: 0 });
+  const dropStart = async (url, init) => {
+    const res = await fetch(url, init);
+    if (init.method === 'POST' && init.body?.includes('"start"')) throw Error('socket hang up');
+    return res;
+  };
+  const r3 = await smokeLoginAfk({ origin: lost.origin, secretsFile, fetchImpl: dropStart, ...FAST });
+  assert.equal(r3.ok, false);
+  assert.equal(r3.error, 'socket hang up');
+  assert.equal(r3.afk_restore.status, 'PASS');
+  assert.equal(lost.afk.running, false, 'loop the smoke turned on is off again');
+  assert.equal(r3.logout, 200);
 });
