@@ -1,3 +1,12 @@
+## 2026-10-15T06:49:59.5281389+08:00 | G8L-90 PR104 | g230-pr2-run START 修正獨立review實質假綠
+
+model=gpt-6.1-sol / effort=ultra。
+- PR104開立前重查Web5＋Native4=9；已推head4887f813，指定365 ancestry保留。完整local CI：單元205PASS/2timeout後，同head兩檔focused及完整207/207重跑PASS，timeout未改；lint／tsc／structure／entrypoint／syntax／diff及KRM、場景、提交後desktop/mobile Browser均PASS。Player tooling既存失敗仍在，full CI RED，未合併。
+- fresh exact-head review=FINDINGS：P2 SELL拒絕也通過pending/busy與空every判定。FIX_MINIMAL限同一測試，補CONFIRMED、非空state回讀、正確inventoryIndex/generation、背包減1與Zeny增加unitPrice。正常desktop/mobile PASS；本機副本注入既有/test/next-reject後，exit1且REJECTED對CONFIRMED斷言失敗，negative guard PASS。原始失敗及重播證據都保留。
+- review另14個AUCTION_ACTIONS失敗為BASE已存在，依review NO_FIX，不外擴修；既存G8L-184工具缺口RETURN_TO_USER。
+- 新head只改test assertion；依Scope Stop Guard只重驗受影響Browser、syntax、budget、diff，保留前headfull CI失敗／重跑紀錄，不把舊head結果冒充新headfull CI。正常與拒絕回放的source bytes以hash綁新commit；head異動後強制fresh independent review。
+- 本START置頂且正常control-log push後才產品push。不更動產品碼，不改budget／timeout／branch protection，不部署，不碰g230-alter或main，不終止他人程序。
+
 ## 2026-10-15 06:41:06 UTC+8 | G8L-231 | g97-krm-run RESULT
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端實際模型未另量測。
