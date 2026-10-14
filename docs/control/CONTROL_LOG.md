@@ -1,3 +1,12 @@
+## 2026-10-15T06:13:17.3249435+08:00 | G8L-90 desktop3x3 | g230-pr2-run START 收斂來源整合
+
+model=gpt-6.1-sol / effort=ultra。
+- 指定起點365f932f已建立／正常推送專用分支。main1318242c的merchant-frozen-ui已含桌面3x3、手機單列與選取捲入，另有背包分類和G106已驗證進場snapshot；判為SOURCE_EQUIVALENT_PRESENT，未把既有能力宣稱新增。
+- 普通merge main遇9個衝突；為保留後續已接受功能，31個候選祖先差異路徑明列desktop-preserve-main-paths.txt並採main目前版本，保留指定提交新增的scripts/test-merchant-category-browser.mjs。預定PR相對main僅1檔128行，所有產品／API／Native合約與main逐byte相同；merge ancestry仍含365。
+- 檔案選擇／差異已可審閱，無blind整repo restore，未修改他人worktree。將新增一般merge commit後正常push，不rebase或force。已保留原commit於ancestry及遠端歷史。
+- PR cap仍10，第二輪deadline07:33:57台灣時間；尚未開PR、CI與independent review尚未執行。條件不變：cap<10開PR，再CI、exact-head review，完整green＋CLEAN才merge。
+- 原始merge相對舊HEAD既有main whitespace差異不外擴清理；以對main的實際PR delta檢查。新test使用既有隔離HTTPfixture與真正Chromium DOM，Native／Production仍NOT_RUN。
+
 ## 2026-10-15T06:12:44.3319308+08:00 | G8L-231 | g97-merge-run RESULT BLOCKED CI；Web PR #97 尚未合併
 
 - model=gpt-6.1-sol effort=ultra，依本run launcher。final reviewed/pushed head=42cd1814c52963876df0868ed9a829a57e1dd6d9，source tree=a5542ed41da6c37fa228278a89e56cae061f7b79；GitHub與ls-remote已讀回相同，PR OPEN，merge SHA=NONE。
