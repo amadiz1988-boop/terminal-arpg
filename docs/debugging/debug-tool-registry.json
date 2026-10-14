@@ -17,6 +17,16 @@
   ],
   "tools": [
     {
+      "id": "g8l169-gacha-predispatch-close",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-gacha-predispatch-closure.mjs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "covers": ["Exact failed-before-dispatch gacha transaction and immutable admission/file hashes", "Nine durable CAS interruption prefixes and one consumed fence", "Real shared terminal/packet verifier and closure-only canonical authority"],
+      "command": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
+      "limits": "Isolated filesystem/runtime/SQL fixtures. Live pre-close, Production closure and subsequent release acceptance require separately recorded exact-head review and canonical authority. No payload application or runtime lifecycle action."
+    },
+    {
       "id": "g8l171-inherited-candidate-source",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-web-candidate-source.mjs",

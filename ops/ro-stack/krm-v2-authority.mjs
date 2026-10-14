@@ -1,5 +1,6 @@
 // Authority and dispatch admission only. Mutation remains in the existing KRM engines.
 import fs from 'node:fs'; import {G145_CLOSURE,g145VerifierRef,validateG145ClosureAuthority} from './krm-g145-failed-closure.mjs';
+import {GACHA_CLOSURE_PINS,GACHA_CLOSURE_ACTIONS,GACHA_CLOSURE_REF,validateGachaClosureAuthority} from './krm-gacha-predispatch-closure.mjs';
 import path from 'node:path';
 import {sameHash,stagesFor,adoptsStage,transactionPath,assertRoot,verifyReference,predecessorEvidence,predecessorLease,effectivePredecessor,G108_HUB_CORRECTION,BUNDLE_V2,verifyPredecessorObjects} from './krm-executor-contract.mjs';
 import {spawnSync} from 'node:child_process';
@@ -127,6 +128,7 @@ export const G106_CLOSURE_PATHS=Object.freeze([
   'docs/CURRENT_STATUS.md','docs/debugging/g106-release-consumer-registry.json'
 ]);
 export function assertG111BClosureAction(identity,action){
+  if(identity?.gacha_recovery){requireFact(GACHA_CLOSURE_ACTIONS.includes(action),'GACHA_CLOSURE_ACTION');return;}
   if(identity?.acceptance_continuation){requireFact(ACCEPTANCE_ACTIONS.includes(action),'ACCEPTANCE_CONTINUATION_ACTION');return;}
   if(identity?.hunt_repair_continuation){requireFact([...HUNT_REPAIR_ACTIONS,'rollover','mutation-entry'].includes(action),'HUNT_REPAIR_ACTION');return;}
   if(identity?.hunt_recovery){requireFact(['postapply-precheck','close-failed'].includes(action),'HUNT_RECOVERY_CLOSURE_ONLY');return;}
@@ -747,6 +749,7 @@ export function validateG114F34RecoveryAuthority(d,authority,facts,action){
     x.failure_evidence.every((r,i)=>path.isAbsolute(r.path||'')&&r.sha256===p.failureHashes[i]),'G114_F34_FAILURE');return x;
 }
 export function validateToolingAuthority(d,authority,facts,recoveryAction){
+  if(d.release_id===GACHA_CLOSURE_PINS.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined){assertHp60Release(d);validateCutover(d);return validateGachaClosureAuthority(d,authority,facts,recoveryAction);}
   assertHp60Release(d);authority=hp60ToolingAuthority(d,authority);
   validateCutover(d);
   requireFact(authority?.schema_version==='canonical-deployment-authority-v2'&&authority.status==='ACTIVE'&&
@@ -849,6 +852,7 @@ function canonicalLiveAuthorityMeasured(d,{continuationAction,recoveryAction}={}
     fingerprint:fixedExecutorIdentity(TOOL_ROOT).sha256};
   facts.tooling_continuation=toolingContinuationFacts(TOOL_ROOT,d.cutover?.executor_exact_sha,facts.head);
   facts.head_published=headPublished(TOOL_ROOT,facts.head,facts.remote_tooling_sha);
+  if(d.release_id===GACHA_CLOSURE_PINS.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{gacha_verifier_remote_sha:remote(GACHA_CLOSURE_REF),gacha_original_authority_bytes:gitBytes('show',GACHA_CLOSURE_PINS.authority+':'+AUTHORITY_PATH),gacha_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',GACHA_CLOSURE_PINS.tooling,'HEAD'))});
   if(d.release_id===G145_CLOSURE.transaction&&authority.release_admissions?.[d.release_id]?.recovery_continuation!==undefined)Object.assign(facts,{g145_verifier_remote_sha:remote(g145VerifierRef(authority.release_admissions[d.release_id].recovery_continuation)),g145_original_authority_bytes:gitBytes('show',G145_CLOSURE.authority+':'+AUTHORITY_PATH),g145_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',G145_CLOSURE.tooling,'HEAD'))});
   const acceptance=acceptanceContinuation(d,authority);
   if(acceptance?.schema_version===CF970_SCHEMA)Object.assign(facts,{cf970_changed_paths:git('diff','--name-only',CF970.producer,'HEAD').split(/\r?\n/).filter(Boolean).sort(),cf970_diff_sha256:bytesHash(gitBytes('diff','--binary','--no-ext-diff',CF970.producer,'HEAD')),cf970_original_authority_bytes:gitBytes('show',CF970.authority_sha+':'+AUTHORITY_PATH)});
