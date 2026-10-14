@@ -17,6 +17,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { createCommandWakeNotifier } from './persistent-agent/command-wakeup.mjs';
@@ -4926,7 +4927,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_oauth_state (
   KEY ix_oauth_state_expiry (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 // REAUTH (2026-10-02): an OAuth-only account confirms 刪除角色 by signing in again.
-await sql("ALTER TABLE web_oauth_state MODIFY intent ENUM('LOGIN','LINK','REAUTH') NOT NULL;");
+await ensureGuardedColumn(sql, 'oauthIntent');
 await sql(`CREATE TABLE IF NOT EXISTS web_account_reauth (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   provider VARCHAR(32) NOT NULL,
@@ -4994,8 +4995,7 @@ await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS damage_float_position_x TINYINT UNSIGNED NOT NULL DEFAULT 72 AFTER damage_float_font,
   ADD COLUMN IF NOT EXISTS damage_float_position_y TINYINT UNSIGNED NOT NULL DEFAULT 72 AFTER damage_float_position_x,
   ADD COLUMN IF NOT EXISTS damage_float_arc SMALLINT UNSIGNED NOT NULL DEFAULT 100 AFTER damage_float_position_y;`);
-await sql(`ALTER TABLE web_preferences
-  MODIFY COLUMN damage_float_scale SMALLINT UNSIGNED NOT NULL DEFAULT 500;`);
+await ensureGuardedColumn(sql, 'damageFloatScale');
 await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS pet_companion_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER damage_float_arc,
   ADD COLUMN IF NOT EXISTS pet_companion_species VARCHAR(32) NOT NULL DEFAULT 'bulbasaur' AFTER pet_companion_enabled,
@@ -5005,8 +5005,7 @@ await sql(`ALTER TABLE web_preferences
   ADD COLUMN IF NOT EXISTS pet_reduce_activity_in_log TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 AFTER pet_idle_sleep_enabled,
   ADD COLUMN IF NOT EXISTS show_pet_in_profile TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER pet_reduce_activity_in_log,
   ADD COLUMN IF NOT EXISTS show_pet_in_ranking TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER show_pet_in_profile;`);
-await sql(`ALTER TABLE web_preferences
-  MODIFY COLUMN pet_companion_size SMALLINT UNSIGNED NOT NULL DEFAULT 72;`);
+await ensureGuardedColumn(sql, 'petCompanionSize');
 // VOLUNTARY_RELEASE ledger (docs/roadmap/character-autonomy-player-agency.md).
 // One permanent row per released character; the character row itself is kept
 // and moved out of the account's playable slots, never deleted. Each account may
@@ -5056,9 +5055,15 @@ SELECT c.char_id,'renewal_novice_kafra_tickets',${Date.now()}
 FROM \`char\` c JOIN web_accounts w ON w.account_id=c.account_id
 WHERE c.char_num=0;
 COMMIT;`);
-await sql(
-  `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
-);
+// One-time (G8L-230): sound is the UPDATE marker and must be altered first;
+// a failed music ALTER can then resume without overwriting deliberate 40/70.
+if (!(await columnIsCurrentByKey(sql, 'soundVolume'))) {
+  await sql(
+    `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
+  );
+}
+await ensureGuardedColumn(sql, 'soundVolume');
+await ensureGuardedColumn(sql, 'musicVolume');
 
 function cookie(request, name) {
   return (

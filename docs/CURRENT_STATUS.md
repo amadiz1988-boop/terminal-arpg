@@ -22,6 +22,10 @@ Production、合併、部署、DDL、restart、live/Browser 均未執行；兩 P
 ## 2026-10-14 G8L-105 本機 CI 的 gameplay 分支回歸
 
 Web PR #62 的本機完整 KRM CI 首輪 495 pass／2 fail／1 skip。兩個測試將目前 checkout 固定視為 tooling-only，對 Zeny 的三個 gameplay 檔案產生誤判。成功 rehearsal 改用既有 temp Git fixture 的真實 pin..HEAD；目前 checkout 測試依真實 diff 驗證正確結果，含 gameplay 時仍斷言 Native/tooling continuation 消費端拒絕。原 production 邊界、self-check pin、allowlist 及 runtime 程式保持相同。驗證與逐命令雜湊見 local-ci-run/evidence；不合併、不部署，live／Browser 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
+## 2026-10-15 G8L-230 音量遷移部分失敗重跑修正
+
+一次性音量 UPDATE 以 sound 欄位定義判斷，接著依序 guarded ALTER sound、music。sound 成功、music 失敗後重跑會略過 UPDATE，保留玩家刻意設定的 40/70。離線測試執行實際啟動片段，涵蓋部分失敗重跑、舊預設、全新與已完成狀態的兩次執行；工具登記為 `g230-guarded-volume-migration`。本批限來源修正與離線驗證，正式 DB、服務、部署與玩家驗收未執行。
+
 ## 2026-10-15 G8L-125 Web PR #96 複審修正
 
 R1 補上待確認原指令的查詢與冪等重試入口，沿用同一 UUID、revision 與完整 payload；UNCERTAIN 保留查詢並禁止重送。reload 的精確 `404 command_not_found` 清除尚未確認的 pending；UNCERTAIN 保持鎖定。R2 由隔離 preview server 精確提供 resolver 與 Kafra contract，預覽 module graph 四檔回歸通過。四個新增 lint 診斷已修，main 既有診斷獨立列管；main 已透過 merge 納入。Native #16 依賴、正式 Browser／Player 與部署驗收仍未完成，PR 保持待審且不合併。實際命令、獨立複審及推送收據見 `g125-web-fix2-run/RESULT.md`。
