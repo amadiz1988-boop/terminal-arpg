@@ -6,8 +6,7 @@ import {STATE,check,equal,sameHash,hash,read,at,reference,verifyReference,assert
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {closeG95FailedTransaction,noActors,noDispatch,processes,freshHttp,terminalData} from './krm-g95-failed-closure.mjs';
 import {runtimeAdapter} from './deploy-native-candidate.mjs';
-import {inspectKrmAppliedSql} from './krm-authority-adapter.mjs';
-import {verifyAbortSqlState} from './krm-abort.mjs';
+import {readWebSqlState} from './krm-web-only-executor.mjs';
 import {manifestDigest} from './web-complete-manifest.mjs';
 import {canonicalLiveAuthority} from './krm-v2-authority.mjs';
 
@@ -84,7 +83,7 @@ async function observed(c,a){
   const s=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_GACHA_CLOSURE')('snapshot');assertRuntime(s);
   const native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
   check(equal(native,a.native_identity)&&s.lifecycle_lock_present===false&&s.launcher_pids.length===0,'GACHA_CLOSURE_NATIVE_DRIFT');
-  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'GACHA_CLOSURE_SQL_DRIFT');
+  const sql=await readWebSqlState(c,a.baseline);
   const p=c.testMode?c.adapter.processes():processes();
   check(p.actors.length===0&&p.openkore.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&
     p.dashboard[0].ProcessId===c.pins.dashboardPid&&p.mariadb[0].ProcessId===c.pins.databasePid&&

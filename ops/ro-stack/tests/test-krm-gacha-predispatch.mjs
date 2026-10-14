@@ -20,7 +20,7 @@ test('existing contract, release data and CLI import orders retain JSON output',
     assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).result,'PASS');
   }
 });
-function fixture(t){
+function fixture(t,{sql_contract}={}){
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'gacha-predispatch-')));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const put=(p,v)=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='string'?v:json(v));return f;};
@@ -38,7 +38,7 @@ function fixture(t){
     current_web_git_sha:P.currentWeb,current_native_git_sha:P.native,current_deploy_id:P.product};
   const lease={lease_id:P.leaseId,owner_task_id:P.owner,transaction_id:P.transaction,status:'ACTIVE',fencing_generation:42};
   const a={eligible:true,transaction_id:P.transaction,owner_task_id:P.owner,manifest:{sha256:hash(mf)},manifest_digest:m.manifest_digest,
-    source:{tooling:{sha:P.tooling},source:{sha:P.ui}},native_identity:native,baseline:{current_fence:41,product:{transaction_id:P.product,final_receipt:productRef},native:[],config:[],absent:[],sql}};
+    source:{tooling:{sha:P.tooling},source:{sha:P.ui}},native_identity:native,baseline:{current_fence:41,product:{transaction_id:P.product,final_receipt:productRef},native:[],config:[],absent:[],sql,...(sql_contract?{sql_contract}:{})}};
   const af=put(tx+'/admission.json',a),plan=put(tx+'/web-only-plan.json',{lease,admission:{sha256:hash(af)},manifest:{sha256:hash(mf)}});
   put(tx+'/journal.json',{schema_version:'krm-release-data-v2',transaction_id:P.transaction,owner_task_id:P.owner,status:'READY',revision:1,stages:{},lease});
   put(STATE,state);put(KRM_LEASE,lease);put(KRM_PENDING,{...lease,status:'READY'});
@@ -88,6 +88,12 @@ test('execute, exact tuple and hash-bound proof are required',async t=>{
   await assert.rejects(precheckGachaPredispatch({...f.args,transactionId:'ANOTHER_TX'}),/EXACT_TRANSACTION/);
   await assert.rejects(closeGachaPredispatch({...args,proofSha256:'a'.repeat(64)},{lock:lockExecutor}),/PROOF_REQUIRED/);
   assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
+});
+test('precheck honors the hash-bound SQL contract instead of silently using historical defaults',async t=>{
+  const f=fixture(t,{sql_contract:{path:'missing-sealed-bundle.json',sha256:'a'.repeat(64)}});
+  await assert.rejects(precheckGachaPredispatch(f.args));
+  assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
+  assert.equal(read(path.join(f.txRoot,'journal.json')).status,'READY');
 });
 test('authority admits only the two close actions on the exact reviewed verifier and original admission',t=>{
   const original=spawnSync('git',['show',P.authority+':docs/project-control/canonical-deployment-tooling-v2-authority.json'],{encoding:'utf8',windowsHide:true});
