@@ -1,3 +1,11 @@
+## 2026-10-14T14:09:32+08:00 | G8L-191 | Opus 複審與專案管家裁定
+
+14:05 Opus 複審與專案管家裁定：
+- Web #64（f4e66520）CLEAN，LOCAL_CI_PASS 是同一個 head。
+- Native #7（0cdf1e3b）CLEAN。
+(1) Native #7：pr7-ci 本機 CI 通過，而且失敗名稱和 base 一致，就寫 MERGE START 後 admin merge；接著以新 main 為基底開 G8L-193；Native 部署照順序。
+(2) Web #64 轉蛋凍結期間不合併；fence43 finalize 後先合 #67，再合 #64（前提是 Native 191 已部署）。
+(3) Opus MEDIUM：local-ci 要比對 test-world-map-supply-cutover 的失敗內容，併入 G8L-208 一起改。
 ## 2026-10-14T14:07:09+08:00 | G8L-191 | Native PR #7 LOCAL_CI_FAIL
 
 Verdict: LOCAL_CI_FAIL。g138_disabled 新增失敗，head exit=1、base exit=0。
