@@ -1,3 +1,33 @@
+## 2026-10-14T20:50:50.092+08:00 | G8L-145 | PR #75 Sol 差異複審 RESULT
+
+- STATUS: DONE（獨立差異審查完成）。VERDICT=CLEAN；HIGH=0、MEDIUM=0、LOW=2。model=gpt-6.1-sol effort=ultra service_tier=default，launch.ps1 已核實。審查 e82157e9a366031aedd3f0d36f4eaf4ed46e92d1..39ec2985f10ebab8783ae0f9f9a6657097b8e2b4，作者 Claude Cli 管家。
+- START CONTROL_LOG=8c1995f4adb23961683ba44bf8bbac7ec533fb10，已 push 核遠端；Linear START=2b6fd28c-9bb9-404a-99e0-61701ce49d7f，同文讀回 PASS。
+- MERGE_CHECK：4cc28da3e55ce88e3eac3f443ed731a9188d9250 的 parent 精確為 e82157e9 與 6678ce857216781f798ae715fada05ddfdcb2f9e。merge-base=e4fa1ed35286f02c1dd7a41d59d2588e73702af1，獨立重建 Git merge-tree；唯一衝突 krm-rehearsal.mjs。比較全部 2137 路徑與 23 個變動路徑，衝突檔整個 blob 等於 main parent，其餘全部等於自動合併結果，未發現 main/PR 改動遺失。index.html 保留雙方改動；package.json 與 app-icon test 保留 PR；其餘 main 變動完整保留。
+- DIFF_CHECK：6678ce85..4cc28da3 只有 favicon 三個相關文字檔；指定 6678ce85..39ec2985 的 exact stat 實際為 4 files、+142/-11，額外一檔 krm-rehearsal.mjs（+7/-8）。39ec2985 相對 4cc28da3 只有該檔，剝除註解後可執行程式差異只有 pin 值。
+- PIN_CHECK：CONTINUATION_SELF_CHECK_PIN=4cc28da3e55ce88e3eac3f443ed731a9188d9250；realContinuationDiff 實跑 TOOLING_ONLY，paths=1、rejected=[]，未走 SKIPPED。main 舊 pin 4510056b 實跑 NOT_TOOLING，拒絕 index.html、package.json、app-icon test，證明 anchor 必須涵蓋合併進來的產品檔。classifier/allowlist、HP60 release pin、Production continuation contract 均未改。完整 KRM 中 HP60-shaped rehearsal 與 this checkout self-check pin 測試 PASS。
+- VITEST：最終單一 worker 全套 10/10 files、146/146 tests PASS，exit=0，14.08s（node node_modules/vitest/vitest.mjs run --maxWorkers=1），原測試与 5000ms 限制保持。預設 worker 首次 146/146，exit 未被首版 runner 捕捉；後兩次均 145 PASS/1 timeout、exit=1，只有 tests/game/ro-world.test.ts:517 的 30-minute diagnostic。tests、game、vitest.config.ts、package-lock.json 相對 main 完全相同；timeout 根因未確認，保留全部原始結果，沒有把失敗刪除或視為新功能回歸已證。
+- KRM：完整 610 項，609 PASS/0 FAIL/1 SKIP，cancelled=0、todo=0、exit=0，duration_ms=219968.4777；CI 四個原始 skip-pattern、test-concurrency=1。2026-10-14T20:43:50.325+08:00 外來 KRM=0 才啟動，PID=37960；during/after 共 16 次取樣、最大外來 KRM=0、未知 Node command line=0；2026-10-14T20:47:44.841+08:00 結束。main 609/0/1 為作者 PR 留言 6168366828 的基線紀錄，本輪未重跑 main。
+- SUPPLEMENTAL：test-dashboard-app-icon.mjs PASS、exit=0，隔離 inert DB/random port HTTP 檢查 5 筆，沒有正式 DB/rAthena 操作；STRUCTURE_BUDGET PASS（400 lines、859 codeFiles、24 registered、0 violations）；git diff --check PASS、tracked source unchanged。引用既有 pr76-review-run node_modules，兩份 package-lock SHA256 同為 b7fc99f36307cca01e506a0c0cf783ed42269d8fac2eb1f20a192366881bd4d8，Vitest 5.0.0 integrity 相同，無依賴複製。容量 guard PASS，5 GiB 峰值預算、remainingBytes=176312459264，非實測產量。
+
+| 編號 | 評級 | Finding / 證據 | 處置 | 理由 |
+| --- | --- | --- | --- | --- |
+| L1 | LOW | 指定最終 exact diff 的三檔假設不成立，實際四檔。作者三檔說明適用於 4cc28da3，39ec2985 必要 re-pin 另加一檔。 | NO_FIX | pin 與註解變更正確，已如實列出四檔；未發現功能缺陷。 |
+| L2 | LOW | 預設 worker 的 ro-world.test.ts:517 兩次 5000ms timeout；首次與單一 worker 全套均 146 PASS。 | NO_FIX | 核 source 與 main 相同，單一 worker 未改測試限制且 exit 0；timeout 根因未確認，維持差異審查範圍。 |
+
+Git blob hash（LF）如下，完整 evidence 另列 Windows checkout（CRLF）SHA256；四個差異檔皆 mode=100644、文字、無 binary delta、無 LFS pointer/filter。
+
+- ops/ro-stack/dashboard/index.html | Git blob SHA256=580387538c4a1dfa3f25c686057059b9a10d8bc743f14b5a20b61e3ff96e4fba | blob=4365019b0302f34ead68f9458802e807ec682d38 | 75918 bytes | text/non-LFS
+- ops/ro-stack/krm-rehearsal.mjs | Git blob SHA256=b99a6281451e7f6145d88581a3ec1d77b6f510b5c7b96f17791d8e388a85f123 | blob=1409cc54cdc41fecbb37397a340ae207ad5ca405 | 16475 bytes | text/non-LFS
+- package.json | Git blob SHA256=356ee3e827f157aaad01a27631fa03c8b048ab57cc1f503e1e7e5cf184ef6460 | blob=977d32870f0cd53d4fe1beb699a69597598ac6e4 | 6217 bytes | text/non-LFS
+- scripts/test-dashboard-app-icon.mjs | Git blob SHA256=ed973cd0c4fcdff210f5175eba0cb19c64aabba71a7c7a06f521501350935bf6 | blob=a723e8901727dec82248076b3d61745a8f2da3c5 | 5915 bytes | text/non-LFS
+
+- PNG/manifest：apple-touch-icon.png（180x180，1ece0cd8e543c4e1cf270971029e458598a7c48931a9f86077696987e8ca45e4）、icon-192.png（192x192，15517d32468fab3387d676cc71a2f60e44ddd247516c48806e42d914f4971f98）、icon-512.png（512x512，b53683282c9c57c5a0ec9052c0e7117b080b1126b2b4371f56a7f47d9e7b5aa4）、manifest.json（3f2714b2fd9927daa7e0b4054ee45eb0c262bb3fc09d1095901ad9ae83798ef7），bytes/hash 與 main 相同，PNG 是 Git 原始 binary，無 LFS pointer。
+- RUNNER_NOTE：等待器初版以 krm 字串誤計 Codex CLI 路徑，只停止本 run 的待機 Python PID48364（尚未啟動任何測試），排除已確認 codex.js launcher 後重核真正 KRM=0。未 kill 外來程序或 git；KRM 只完整執行一次。首版 vitest exit 捕捉缺口及後兩次 timeout 均保留；最終 Python runner 捕捉 exit 0。
+- DECISIONS：收尾重讀本目錄及跨 worktree 最新裁定。最新 20:46 AFK recovery 指定其他 run，未擴至本次；20:15 fence43 順序 #62、#77，#75 本次不合併，20:13 凍結保持。最後核 GitHub PR #75 OPEN/merged=false、head 39ec2985、base 6678ce85。
+- 分支/推送：本 run detached 39ec2985、產品 fix/G8L-145-web-icons 只讀，source push=0、main push=0、force=0、merge=0、deploy=0、Production writes=0、服務 restart=0、玩家資料操作=0；只提交/push control-log 日誌。bc9a3a33 祖先保留、_tmp_clog.md hash 7452e8798474c30b49178ab5a872d5329c13bdec7b960e785955da1d9f82a29f 未變。
+- 本 RESULT 日誌 commit/push/Linear/PR 回件尚未執行，完成後於 RESULT.md 保存最終 SHA/id 及讀回結果。本 run PROMPT.md、launch.ps1、codex.log、STARTED_AT/EXITED、RESULT.md 与審查證據均未提交。全專案進行中分支數未確認；未推送項：僅本機審查產物，依使用者要求保留本機。Browser/iPhone/live/performance 不在本輪差異 CI 範圍，NOT_RUN/NOT_MEASURED，不作 Production 驗收宣告。
+- 下一步：只做 RESULT push → Linear 同文核讀 → PR #75 審查留言 → 本機 RESULT.md；本 run 不合併。待決策：無本輪施工決策，合併/部署由中控依凍結與後续裁定接續。
+
 ## 2026-10-14T20:50:30+08:00 | G8L-216 | 150111 設定打怪地圖 RESULT（BLOCKED：instance 目錄不存在）
 
 結果：BLOCKED，未完成設定，smoke 未執行。接續 START 8bbbaad3。
