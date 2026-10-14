@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
 
       - name: Player protocol tooling (offline)
-        run: npm run test:tooling
+        run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
       - name: KRM tests
         # Windows-only tests are skipped by exact test name so the rest of each

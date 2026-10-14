@@ -19,7 +19,7 @@ const parse = args => {
   const flags = new Set(['execute', 'production', 'help']);
   const values = new Set(['mode', 'definitions', 'output', 'native-root', 'pool', 'owner', 'role',
     'scenario', 'database', 'operation', 'lease', 'origin', 'timeout', 'char', 'samples', 'thresholds', 'previous',
-    'current', 'summary-output', 'deployed-sha', 'ratio', 'absolute-ms', 'chrome', 'sample-ms']);
+    'current', 'summary-output', 'deployed-sha', 'ratio', 'absolute-ms', 'chrome', 'sample-ms', 'root']);
   for (let index = 0; index < args.length; index++) {
     const key = args[index].replace(/^--/, '');
     if (flags.has(key)) options[key] = true;
@@ -174,8 +174,10 @@ export async function runTool(command, options = {}, dependencies = {}) {
     return { result: 'SUMMARY_WRITTEN', text };
   }
   if (command === 'production-gate') {
+    if (typeof options.root !== 'string' || !options.root.trim())
+      throw new Error('PRODUCTION_ROOT_REQUIRED: production-gate --root <path>');
     return { result: 'PRODUCTION_GATE_READ_ONLY', ...(await productionWriteGate(
-      'C:/Users/Administrator/ghost-island-production/ro-stack')) };
+      path.resolve(options.root))) };
   }
   if (command === 'native-reference' || command === 'gm-plan') {
     const reference = await readNativeReference(options['native-root'] ?? process.env.RO_NATIVE_SOURCE_ROOT ??

@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAccountLeases, MemoryPool, FilePool, memoryFixtureAdapter, testIdentity } from './lib/account-pool.mjs';
 import { assertDatabaseTarget, sqlFixtureAdapter, testBroadcastRecipients, validateScenario, productionWriteGate, SUPPLY_RETURN_FIXTURE } from './lib/sql-fixture.mjs';
 import { readNativeReference, fixtureCommands } from './lib/native-reference.mjs';
+import { runTool } from './test-tooling.mjs';
 
 describe('G8L-184 account fixtures', () => {
   it('reuses idle accounts, creates only when busy, reclaims expired after reset', async () => {
@@ -110,6 +112,22 @@ describe('G8L-184 account fixtures', () => {
       await store.transact(rows => { expect(rows).toHaveLength(1); });
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
+  it('requires an explicit nonempty production-gate root before reading state', async () => {
+    for (const root of [undefined, null, '', '   ', true])
+      await expect(runTool('production-gate', { root })).rejects.toThrow('PRODUCTION_ROOT_REQUIRED');
+  });
+  it('exits with a clear CLI error when production-gate has no root value', () => {
+    for (const args of [[], ['--root']]) {
+      const result = spawnSync(process.execPath,
+        ['ops/ro-stack/tests/player-tooling/test-tooling.mjs', 'production-gate', ...args],
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(2);
+      expect(JSON.parse(result.stderr)).toMatchObject({ result: 'BLOCKED', productionWrites: 0 });
+      expect(result.stderr).toContain(args.length ? 'INVALID_OPTION:--root' : 'PRODUCTION_ROOT_REQUIRED');
+      expect(result.stdout).toBe('');
+    }
+  });
   it('rechecks production finalize and lease authority without performing any write', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'g8l184-production-gate-'));
     const dir = path.join(root, '.local/ro-stack'), transaction = path.join(dir, 'tx');
@@ -122,9 +140,21 @@ describe('G8L-184 account fixtures', () => {
       await expect(productionWriteGate(root)).rejects.toThrow('FINALIZE_AUTHORITY_UNCONFIRMED');
       await writeFile(path.join(transaction, 'journal.json'), JSON.stringify({ status: 'FINALIZED', transaction_id: 'tx' }));
       expect((await productionWriteGate(root)).journal.status).toBe('FINALIZED');
+      const cli = () => spawnSync(process.execPath,
+        ['ops/ro-stack/tests/player-tooling/test-tooling.mjs', 'production-gate', '--root', root],
+        { cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 5000 });
+      const passed = cli();
+      expect(passed.error).toBeUndefined();
+      expect(passed.status).toBe(0);
+      expect(JSON.parse(passed.stdout)).toMatchObject({ result: 'PRODUCTION_GATE_READ_ONLY',
+        journal: { status: 'FINALIZED', transaction_id: 'tx' } });
       await mkdir(path.join(dir, 'production-deployment-lease'));
       await writeFile(path.join(dir, 'production-deployment-lease/lease.json'), JSON.stringify({ status: 'ACTIVE' }));
       await expect(productionWriteGate(root)).rejects.toThrow('LEASE_ACTIVE');
+      const blocked = cli();
+      expect(blocked.error).toBeUndefined();
+      expect(blocked.status).toBe(2);
+      expect(JSON.parse(blocked.stderr)).toMatchObject({ reason: 'PRODUCTION_LEASE_ACTIVE', productionWrites: 0 });
     } finally { await rm(root, { recursive: true, force: true }); }
   });
   it('reconstructs permissions from imports and native OR inheritance, including command aliases', async () => {

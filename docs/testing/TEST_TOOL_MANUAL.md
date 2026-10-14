@@ -1,6 +1,6 @@
 # 測試工具手冊
 
-G8L-184 的執行順序為 C 測試身分與乾淨前置、A 無瀏覽器協定、B 延遲及趨勢、D 桌面與手機。工具主入口為 `ops/ro-stack/tests/player-tooling/test-tooling.mjs`。本輪來源候選從封存 tag `archive/test/G8L-184-test-tooling-v1-02c970e6` 重用；正式玩家驗收獨立記錄。
+G8L-184 的執行順序為 C 測試身分與乾淨前置、A 無瀏覽器協定、B 延遲及趨勢、D 桌面與手機。工具主入口為 `ops/ro-stack/tests/player-tooling/test-tooling.mjs`。本輪來源候選從封存 tag `archive/G8L-184-test-tooling-v1`（`02c970e6`）重用；正式玩家驗收獨立記錄。
 
 ## 先選擇測試層
 
@@ -74,7 +74,7 @@ node ops/ro-stack/tests/player-tooling/test-tooling.mjs gm-plan --scenario ../sc
 ```powershell
 node ops/ro-stack/tests/player-tooling/test-tooling.mjs inventory --output ../inventory.json
 node ops/ro-stack/tests/player-tooling/test-tooling.mjs generate --output ../definitions.json
-npm run test:player-protocol -- --output ../protocol.json
+node ops/ro-stack/tests/player-tooling/test-tooling.mjs protocol --mode source --output ../protocol.json
 node ops/ro-stack/tests/player-tooling/test-tooling.mjs protocol --mode source --definitions ../cases.json --output ../protocol.json
 ```
 
@@ -91,7 +91,7 @@ Web 發現的每個 bug，先寫成可重現的自動測試再修正，修後重
 ## B：延遲、部署趨勢與一頁摘要
 
 ```powershell
-npm run test:player-latency -- --samples 20 --output ../latency.json --summary-output ../SUMMARY.md
+node ops/ro-stack/tests/player-tooling/test-tooling.mjs latency --mode source --samples 20 --output ../latency.json --summary-output ../SUMMARY.md
 node ops/ro-stack/tests/player-tooling/test-tooling.mjs trend --current ../latency.json --previous ../previous.json --output ../trend.json
 node ops/ro-stack/tests/player-tooling/test-tooling.mjs summary --current ../latency.json --previous ../previous.json --summary-output ../SUMMARY.md
 ```
@@ -121,6 +121,6 @@ scenario.actions 指定已驗證 actionId、name、selector、visibleCondition�
 
 ## 驗證與本輪未完成項目
 
-`npm run test:tooling` 測工具及負例，已接入 CI；完整本機驗證再跑 .github/workflows/ci.yml 的 KRM、結構預算、offline player scenario，另跑 npm test、lint、active entrypoint。
+`node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs` 測工具及負例，已接入 CI；完整本機驗證再跑 .github/workflows/ci.yml 的 KRM、結構預算、offline player scenario，另跑 npm test、lint、active entrypoint。package.json 的 tooling scripts 延至 G8L-215，轉蛋上線後與下一次 release identity 重新認證一起處理。唯讀 production-gate 使用 `node ops/ro-stack/tests/player-tooling/test-tooling.mjs production-gate --root <核准根目錄>`；缺少 `--root` 時回報 `PRODUCTION_ROOT_REQUIRED` 並以 exit 2 結束。
 
 本輪完整動作覆蓋仍為 INCOMPLETE_COVERAGE；Native GM／寄信、真實補給、SQL fixture 實際準備、正式 TEST_PLAYER／Browser 及部署趨勢採用未完成。這些缺口保留於 G8L-184／G8L-187；G8L-186 組隊排除於本輪。工具測試通過不改寫這些狀態。
