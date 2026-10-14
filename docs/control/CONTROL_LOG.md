@@ -1,3 +1,13 @@
+## 2026-10-15T04:57:26+08:00 | G8L-211 / G8L-231 | g98-sync-merge-run START
+
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對 CLI；服務端實際模型未另量測。
+- Repo=amadiz1988-boop/terminal-arpg；依序處理 Web #98、#97。#98 branch=feat/G8L-211-astra-wake-fallback-polling head=f3de89394e278db1941df4d1d4a4c934ce01a9be；latest main=9c77a8af581dafe4ed40e7ec36493630ec4781d9。
+- #98 以一般 merge commit 整合 main，最小解衝突；完整本機 CI、新 context exact-head 獨立 review CLEAN 後，另寫 MERGE START、指定 PR 授權留言、match-head 合併。
+- #97 branch=fix/G8L-231-map-restart head=75619ecb8b00f502ffdf21fff135ae6863de9588；指定 RESULT.md 與 INDEPENDENT_REVIEW.md 已核對 exact-head CLEAN。#98 合併後再核對；衝突即停止，head 異動須重新獨立 review，CI green 且 CLEAN 才合併。
+- 本輪產品 push、merge、CI、review 尚未執行。此 START 置頂、單檔 commit、普通 push origin/control-log 完成後才產品 push。使用者 08:49 授權，以本機 CI 代替。
+- 範圍卡已存 run/SCOPE.md；新副本容量預檢 PASS，預估 2GiB，remainingBytes=109559799808。沿用 Git objects 建隔離工作副本，不修改其他產品工作樹。
+- 不 rebase、不 force、不直推 main、不改保護、不部署、不操作 Production、不終止非本 run 程序；Windows 背景程序 hidden。全專案進行中分支數未確認；外部留言限使用者指定 PR 操作，Linear 未執行。
+- 下一步：隔離 checkout、merge、full local CI、獨立審查；非 CLEAN 即停止。紀錄及 RESULT.md 保存本 run。本筆自身 commit/push 尚未執行。
 ## 2026-10-15 04:54:00 +08:00 | G8L-222 | g222-pr-run START
 
 - model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
