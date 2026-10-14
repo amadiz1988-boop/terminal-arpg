@@ -42,9 +42,11 @@ else {
     const sql = mode === 'leak' ? body(tables, `-- ${password}\n`) + trailer :
       mode === 'leak-boundary' ? body(tables, `-- ${'x'.repeat(65530)}${password}\n`) + trailer :
       mode === 'empty' ? '' :
-      mode === 'truncated' ? body(tables) :
+      (mode === 'truncated' || mode === 'lock') ? body(tables) :
       mode === 'missing-table' ? body(tables.slice(0, -1)) + trailer :
       body(tables) + trailer;
     fs.writeFileSync(resultFile, sql);
+    // A read-only result file makes the wrapper's cleanup delete fail, like a locked file would.
+    if (mode === 'lock') fs.chmodSync(resultFile, 0o444);
   }
 }

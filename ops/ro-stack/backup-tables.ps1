@@ -19,8 +19,9 @@ $stage = 'INVALID_INPUT'
 $exitCode = 1
 $credentialDirectory = $null
 $partialPath = $null
+$runDirectory = $null
 $password = $null
-$result = [ordered]@{ schema = 'table-backup-v2'; status = 'FAILED'; mode = 'LIVE'; target = $null; tables = @(); dump = $null; error = $null }
+$result = [ordered]@{ schema = 'table-backup-v2'; status = 'FAILED'; mode = 'LIVE'; target = $null; tables = @(); dump = $null; error = $null; cleanup = $null }
 
 . ([IO.Path]::Combine($PSScriptRoot, 'backup-tables-common.ps1'))
 
@@ -158,14 +159,23 @@ try {
   # Exception details can include credentials, arguments or client diagnostics.
   $result.error = $stage
 } finally {
+  # Credentials go first and in their own try, so a locked .partial can never leave client.cnf behind.
+  $failedCleanup = @()
+  try {
+    if ($credentialDirectory -and [IO.Directory]::Exists($credentialDirectory)) { [IO.Directory]::Delete($credentialDirectory, $true) }
+  } catch { $failedCleanup += $credentialDirectory }
   try {
     if ($partialPath -and [IO.File]::Exists($partialPath)) { [IO.File]::Delete($partialPath) }
-    if ($credentialDirectory -and [IO.Directory]::Exists($credentialDirectory)) {
-      [IO.File]::Delete([IO.Path]::Combine($credentialDirectory, 'client.cnf'))
-      [IO.Directory]::Delete($credentialDirectory)
-    }
-  } catch {
-    $result.status = 'FAILED'; $result.error = 'CLEANUP_FAILED'; $exitCode = 1
+  } catch { $failedCleanup += $partialPath }
+  if ($failedCleanup.Count -gt 0) {
+    $result.status = 'FAILED'; $result.error = 'CLEANUP_FAILED'; $result.cleanup = @($failedCleanup); $exitCode = 1
+  }
+  # On-disk marker (no secrets) so a failed run directory is not mistaken for a backup.
+  if ($exitCode -ne 0 -and $runDirectory) {
+    try {
+      $marker = [ordered]@{ schema = 'table-backup-failed-v1'; error = $result.error; tables = @($Tables); cleanup = $result.cleanup }
+      [IO.File]::WriteAllText([IO.Path]::Combine($runDirectory, 'FAILED.json'), ($marker | ConvertTo-Json -Compress), $utf8)
+    } catch {}
   }
 }
 
@@ -175,4 +185,5 @@ if ($result.dump) {
   [Console]::Error.WriteLine(('{0} tables={1} path={2} bytes={3} sha256={4}' -f $result.status, ($result.tables -join ','), $result.dump.path, $result.dump.bytes, $result.dump.sha256))
 }
 if ($exitCode -ne 0) { [Console]::Error.WriteLine(('FAILED {0}' -f $result.error)) }
+if ($result.cleanup) { [Console]::Error.WriteLine(('CLEANUP_FAILED path={0}' -f ($result.cleanup -join ';'))) }
 exit $exitCode

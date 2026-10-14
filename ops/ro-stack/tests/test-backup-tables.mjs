@@ -149,3 +149,146 @@ test('secret-bearing output metadata is rejected without echo or files',()=>{
   const {process:p,result,allFiles}=run({password:'char'});
   assert.notEqual(p.status,0);assert.equal(result.error,'SECRET_IN_METADATA');assert.equal(allFiles.length,0);
 });
+
+test('locked .partial: credential directory is still deleted first, CLEANUP_FAILED names the partial, FAILED.json written',()=>{
+  const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'g109-backup-'));
+  try {
+    const output=path.join(fixture,'out');
+    const log=path.join(fixture,'client.log');
+    const command=`& ${quote(script)} -Tables @('char','inventory') -OutputDirectory ${quote(output)} -DryRun -MockMysqldumpPath ${quote(mock)}`;
+    const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{encoding:'utf8',windowsHide:true,timeout:60000,
+      env:{...process.env,RO_BACKUP_MOCK_PASSWORD:secret,RO_BACKUP_MOCK_LOG:log,RO_BACKUP_MOCK_MODE:'lock',RO_DB_PASSWORD:secret,MYSQL_PWD:secret}});
+    assert.equal(p.error,undefined);
+    assert.notEqual(p.status,0);
+    const result=JSON.parse(p.stdout.trim());
+    assert.equal(result.error,'CLEANUP_FAILED');
+    assert.equal(result.cleanup.length,1,'only the locked partial failed');
+    assert.ok(result.cleanup[0].endsWith('tables.sql.partial'));
+    assert.match(p.stderr,/CLEANUP_FAILED path=.*tables\.sql\.partial/);
+    assert.ok(!p.stdout.includes(secret) && !p.stderr.includes(secret));
+    const names=files(fixture);
+    assert.ok(!names.some((name)=>name.endsWith('.cnf')),'client.cnf removed despite locked partial');
+    const runDir=path.join(output,fs.readdirSync(output)[0]);
+    assert.ok(!fs.readdirSync(runDir).some((name)=>name.startsWith('db-backup-')),'credential directory removed');
+    const marker=JSON.parse(fs.readFileSync(path.join(runDir,'FAILED.json'),'utf8'));
+    assert.equal(marker.error,'CLEANUP_FAILED');
+    assert.ok(!JSON.stringify(marker).includes(secret));
+  } finally {
+    // The undeletable partial is read-only; clear that before removing the fixture.
+    for (const name of files(fixture)) fs.chmodSync(name,0o666);
+    cleanup(fixture);
+  }
+});
+test('plain failure writes FAILED.json without secrets',()=>{
+  const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'g109-backup-'));
+  try {
+    const output=path.join(fixture,'out');
+    const command=`& ${quote(script)} -Tables @('char') -OutputDirectory ${quote(output)} -DryRun -MockMysqldumpPath ${quote(mock)}`;
+    const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{encoding:'utf8',windowsHide:true,timeout:30000,
+      env:{...process.env,RO_BACKUP_MOCK_PASSWORD:secret,RO_BACKUP_MOCK_LOG:path.join(fixture,'c.log'),RO_BACKUP_MOCK_MODE:'truncated'}});
+    assert.notEqual(p.status,0);
+    const runDir=path.join(output,fs.readdirSync(output)[0]);
+    const marker=JSON.parse(fs.readFileSync(path.join(runDir,'FAILED.json'),'utf8'));
+    assert.equal(marker.error,'DUMP_INCOMPLETE');
+    assert.deepEqual(marker.tables,['char']);
+    assert.ok(!fs.existsSync(path.join(runDir,'tables.sql')));
+  } finally { cleanup(fixture); }
+});
+
+// ---- restore-tables.ps1 scope allow-list (rejections happen before credentials or any client) ----
+const restore = path.resolve(root, '../restore-tables.ps1');
+const goodDump = [
+  '-- MariaDB dump 12.3  Distrib 12.3.1-MariaDB, for Win64 (AMD64)',
+  '/*M!999999\\- enable the sandbox mode */ ',
+  '/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;',
+  "/*!40103 SET TIME_ZONE='+00:00' */;",
+  "/*!40101 SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;",
+  'DROP TABLE IF EXISTS `char`;',
+  'CREATE TABLE `char` (',
+  '  `id` int(11) NOT NULL,',
+  "  `name` varchar(40) DEFAULT 'a;b\\'c' COMMENT 'x;y',",
+  '  PRIMARY KEY (`id`)',
+  ') ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;',
+  'LOCK TABLES `char` WRITE;',
+  '/*!40000 ALTER TABLE `char` DISABLE KEYS */;',
+  "INSERT INTO `char` VALUES (1,'Alice; \\\\! x',0x00FF10),(2,'it''s',NULL);",
+  '/*!40000 ALTER TABLE `char` ENABLE KEYS */;',
+  'UNLOCK TABLES;',
+  '-- Dump completed on 2026-01-01  0:00:00',
+  '',
+].join('\n');
+function runRestore(sql,{sha,tables=['char']}={}) {
+  const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'g109-backup-'));
+  try {
+    const dump=path.join(fixture,'tables.sql');
+    fs.writeFileSync(dump,sql);
+    const digest=sha===undefined?createHash('sha256').update(fs.readFileSync(dump)).digest('hex'):sha;
+    const shaArg=sha===null?'':`-ExpectedSha256 ${quote(digest)} `;
+    const command=`& ${quote(restore)} -Tables @(${tables.map(quote).join(',')}) -DumpPath ${quote(dump)} ${shaArg}-MysqlPath ${quote(path.join(fixture,'absent-mysql.exe'))} -ConfirmWritersStopped`;
+    const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{encoding:'utf8',windowsHide:true,timeout:60000,
+      env:{...process.env,RO_DB_PASSWORD:'synthetic-restore-secret'}});
+    assert.equal(p.error,undefined);
+    assert.ok(!p.stdout.includes('synthetic-restore-secret') && !p.stderr.includes('synthetic-restore-secret'));
+    return JSON.parse(p.stdout.trim());
+  } finally { cleanup(fixture); }
+}
+test('restore: a genuine mysqldump shape passes scope (stops later at the absent client)',()=>{
+  assert.equal(runRestore(goodDump).error,'CLIENT_UNAVAILABLE');
+});
+test('restore: ExpectedSha256 is mandatory',()=>{
+  assert.equal(runRestore(goodDump,{sha:null}).error,'INVALID_INPUT');
+});
+const withLine = (line) => goodDump.replace('UNLOCK TABLES;', `${line}\nUNLOCK TABLES;`);
+for (const [name,line] of [
+  ['client shell escape \\!','\\! calc'],
+  ['client source command','source other.sql'],
+  ['client delimiter command','delimiter ;;'],
+  ['GRANT',"GRANT ALL ON *.* TO 'x'@'%';"],
+  ['REVOKE',"REVOKE ALL ON *.* FROM 'x'@'%';"],
+  ['SET PASSWORD',"SET PASSWORD FOR 'root'@'%' = 'x';"],
+  ['CREATE USER',"CREATE USER 'x'@'%';"],
+  ['unlisted DROP TABLE','DROP TABLE IF EXISTS `inventory`;'],
+  ['unlisted INSERT','INSERT INTO `inventory` VALUES (1);'],
+  ['unlisted ALTER','ALTER TABLE `inventory` ADD x int;'],
+  ['TRUNCATE','TRUNCATE TABLE `inventory`;'],
+  ['unlisted DELETE','DELETE FROM `inventory`;'],
+  ['listed-table DELETE','DELETE FROM `char`;'],
+  ['UPDATE','UPDATE `char` SET name=1;'],
+  ['REPLACE','REPLACE INTO `inventory` VALUES (1);'],
+  ['LOCK unlisted','LOCK TABLES `inventory` WRITE;'],
+  ['version comment DROP','/*!50000 DROP TABLE `inventory` */;'],
+  ['version comment GRANT',"/*M!100100 GRANT ALL ON *.* TO 'x'@'%' */;"],
+  ['version comment SET PASSWORD',"/*!40101 SET PASSWORD = 'x' */;"],
+  ['version comment backslash command','/*!40101 \\! calc */;'],
+  ['SET NO_BACKSLASH_ESCAPES',"/*!40101 SET SQL_MODE='NO_BACKSLASH_ESCAPES' */;"],
+  ['INSERT with trailing statement','INSERT INTO `char` VALUES (1); DROP TABLE `inventory`;'],
+  ['INSERT with subselect','INSERT INTO `char` VALUES ((SELECT 1));'],
+  ['comment line carrying a backslash command','-- x \\! calc'],
+  ['CREATE DATABASE','CREATE DATABASE other;'],
+  ['USE','USE mysql;'],
+]) {
+  test(`restore rejects ${name} before any client or credential use`,()=>{
+    assert.equal(runRestore(withLine(line)).error,'DUMP_MISMATCH');
+  });
+}
+test('restore rejects a backslash command at line start and statements hidden in a table body',()=>{
+  assert.equal(runRestore('\\! calc\n'+goodDump).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(goodDump.replace('  PRIMARY KEY (`id`)','  `x` int); DROP TABLE `inventory`; (')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(goodDump.replace('  PRIMARY KEY (`id`)','\\! calc')).error,'DUMP_MISMATCH');
+});
+test('restore rejects control characters and a bare CR',()=>{
+  assert.equal(runRestore(goodDump.replace('UNLOCK TABLES;','UNLOCK TABLES;\r-- x')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(goodDump.replace('UNLOCK TABLES;','UNLOCK\u0000 TABLES;')).error,'DUMP_MISMATCH');
+});
+test('restore rejects a hash mismatch and a missing listed table',()=>{
+  assert.equal(runRestore(goodDump,{sha:'0'.repeat(64)}).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(goodDump,{tables:['char','inventory']}).error,'DUMP_MISMATCH');
+});
+test('restore: MariaDB 12 multi-line INSERT, bare SET and COMMIT pass; statements hidden in the row list are rejected',()=>{
+  const multi = goodDump.replace(/INSERT INTO `char` VALUES .*\n/, "SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;\nINSERT INTO `char` VALUES\n(1,'a',0x41),\n(2,NULL,NULL);\nCOMMIT;\nSET AUTOCOMMIT=@OLD_AUTOCOMMIT;\n");
+  assert.equal(runRestore(multi).error,'CLIENT_UNAVAILABLE');
+  assert.equal(runRestore(multi.replace('(2,NULL,NULL);','(2,NULL,NULL),\nDROP TABLE `inventory`;')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(multi.replace('(1,\'a\',0x41),','(1,\'a\',0x41),\n\\! calc')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(multi.replace('(2,NULL,NULL);','(2,NULL,NULL),')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(multi.replace('COMMIT;','SET PASSWORD = \'x\';')).error,'DUMP_MISMATCH');
+});

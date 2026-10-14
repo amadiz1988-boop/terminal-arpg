@@ -22,7 +22,11 @@ char、inventory 為 MyISAM，`--single-transaction` 不保護 MyISAM，故停�
 
 發布前檢查：檔案最後一個非空行為 `-- Dump completed`，且每張列明表都有 `CREATE TABLE`；否則 `DUMP_INCOMPLETE`，刪除 `.partial` 不發布。`-TimeoutSeconds`（預設 600）逾時會終止 client 並回 `DUMP_TIMEOUT`。其他錯誤碼：`INVALID_INPUT`、`CREDENTIALS_UNAVAILABLE`、`SECRET_IN_METADATA`、`CLIENT_UNAVAILABLE`、`OUTPUT_UNAVAILABLE`、`CREDENTIAL_FILE_FAILED`、`DUMP_FAILED`、`DUMP_EMPTY`、`SECRET_IN_DUMP`、`CLEANUP_FAILED`。
 
-stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`、`tables`（名稱陣列）、`dump`（絕對 `path`、整數 `bytes`、小寫 `sha256`）、`error`。stderr 一行 TARGET、一行摘要。成功退出 0，失敗非 0。
+`SECRET_IN_DUMP`：只要 dump 內任何資料值剛好含有 DB 密碼字串（包含轉義形式），備份即失敗並刪除 `.partial`，不發布；此時須改密碼或人工處理，腳本不會放行。
+
+清理順序：先刪憑證目錄（含 `client.cnf`），再刪 `.partial`，兩者各自獨立 try；任一刪除失敗回 `CLEANUP_FAILED`，JSON `cleanup` 陣列與 stderr `CLEANUP_FAILED path=` 列出未能刪除的路徑（不含密碼）。備份失敗時，run 目錄會寫入 `FAILED.json`（`table-backup-failed-v1`：`error`、`tables`、`cleanup`，無憑證），避免空的 run 目錄被誤認為備份。
+
+stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`、`tables`（名稱陣列）、`dump`（絕對 `path`、整數 `bytes`、小寫 `sha256`）、`error`、`cleanup`。stderr 一行 TARGET、一行摘要。成功退出 0，失敗非 0。
 
 ## 還原
 
@@ -30,7 +34,7 @@ stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`�
 & .\ops\ro-stack\restore-tables.ps1 -Tables @('char','inventory') -DumpPath '<run>\tables.sql' -ExpectedSha256 '<備份 JSON 的 sha256>' -MysqlPath '<MariaDB bin>\mysql.exe' -ConfirmWritersStopped
 ```
 
-前置條件：map／char／login 與任何寫入者已停止，操作者以 `-ConfirmWritersStopped` 明確確認，否則 `WRITERS_NOT_CONFIRMED`。還原前先對目前狀態再做一次備份。還原只套用 dump 內容：`-Tables` 必須與 dump 內所有 `DROP/CREATE TABLE`、`INSERT`、`LOCK TABLES` 提到的表完全一致，出現未列明表、`CREATE/DROP DATABASE`、`USE` 或 hash 不符一律 `DUMP_MISMATCH`，不執行任何 SQL。憑證處理與備份相同（option file、ACL 目錄、`finally` 刪除、無密碼於命令列或日誌）；`-AllowTargetOverride`、`-SecretFilePath`、`-TimeoutSeconds`（預設 1800，逾時 `RESTORE_TIMEOUT`）規則同上。還原不是交易，MyISAM 無法回滾；失敗後重跑同一檔案即可（dump 含 DROP TABLE IF EXISTS）。stdout 為 `table-restore-v1` JSON，成功 `RESTORED`。
+前置條件：map／char／login 與任何寫入者已停止，操作者以 `-ConfirmWritersStopped` 明確確認，否則 `WRITERS_NOT_CONFIRMED`。還原前先對目前狀態再做一次備份。`-ExpectedSha256`（備份 JSON 的 `dump.sha256`）為必填，缺少回 `INVALID_INPUT`。還原只套用 dump 內容，且採 mysqldump 語句形狀白名單：只接受註解、`/*!NNNNN SET ... */` 與 `SET`／`COMMIT`（不得含 password／global／backslash／ansi／user）、列明表的 `DROP TABLE IF EXISTS`、`CREATE TABLE`（本體逐行檢查）、`LOCK TABLES ... WRITE`、`UNLOCK TABLES`、`ALTER TABLE ... DISABLE/ENABLE KEYS`、以及列明表的 `INSERT INTO ... VALUES`（值只允許字串、數字、NULL、0x 十六進位）。任何以 `\` 開頭或夾帶 `\!` 的行、GRANT／REVOKE／SET PASSWORD／CREATE USER、DELETE／UPDATE／TRUNCATE／REPLACE、未列明表的任何語句（含 `/*!NNNNN ... */` 版本註解內）、控制字元、`CREATE/DROP DATABASE`、`USE`、hash 不符或缺少任一列明表的 `CREATE TABLE`，一律 `DUMP_MISMATCH`，不執行任何 SQL。mysql client 另加 `--binary-mode --skip-named-commands --no-auto-rehash --local-infile=0`。同一 `cleanup` 欄位與 `CLEANUP_FAILED path=` 規則適用。憑證處理與備份相同（option file、ACL 目錄、`finally` 刪除、無密碼於命令列或日誌）；`-AllowTargetOverride`、`-SecretFilePath`、`-TimeoutSeconds`（預設 1800，逾時 `RESTORE_TIMEOUT`）規則同上。還原不是交易，MyISAM 無法回滾；失敗後重跑同一檔案即可（dump 含 DROP TABLE IF EXISTS）。stdout 為 `table-restore-v1` JSON，成功 `RESTORED`。
 
 ## 驗證
 

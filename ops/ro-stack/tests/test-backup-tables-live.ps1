@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
   [string]$MariaDbBin = 'C:\Program Files\MariaDB 12.3\bin',
-  [string]$Root = 'C:\Users\Administrator\.codex\worktrees\g109-fix-run\testdb',
+  [string]$Root = ([IO.Path]::Combine([IO.Path]::GetTempPath(), 'g8l109-live-' + [guid]::NewGuid().ToString('N'))),
   [int]$Port = 33991
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,7 @@ $rootPw = [guid]::NewGuid().ToString('N'); $userPw = [guid]::NewGuid().ToString(
 $bs = [string][char]92
 $server = $null
 $checks = 0
+$rootCreated = $false
 
 function Assert-That([bool]$Condition, [string]$Message) {
   if (-not $Condition) { throw "FAIL: $Message" }
@@ -46,6 +47,7 @@ function Invoke-Script([string]$Script, [string]$Tail) {
 try {
   if ([IO.Directory]::Exists($Root)) { throw "test root exists, remove it first: $Root" }
   New-Item -ItemType Directory -Path $Root, $out | Out-Null
+  $rootCreated = $true
   [IO.File]::WriteAllText($rootCnf, "[client]`nuser=root`npassword=$rootPw`nhost=127.0.0.1`nport=$Port`nprotocol=tcp`n", $utf8)
   & $exes['mysql_install_db'] "--datadir=$data" "--password=$rootPw" | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'mysql_install_db failed' }
@@ -105,10 +107,20 @@ DELETE FROM ragnarok.`char` WHERE id=2; UPDATE ragnarok.`char` SET name='mutated
 DROP TABLE ragnarok.inventory; UPDATE ragnarok.zeny_log SET zeny=0;
 UPDATE ragnarok.unlisted SET note='changed after backup';
 '@)
-  $r0 = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' $common"
+  $sha = $b.json.dump.sha256
+  $rm = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ConfirmWritersStopped $common"
+  Assert-That ($rm.code -ne 0 -and $rm.json.error -eq 'INVALID_INPUT') 'restore requires ExpectedSha256'
+  $r0 = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ExpectedSha256 '$sha' $common"
   Assert-That ($r0.code -ne 0 -and $r0.json.error -eq 'WRITERS_NOT_CONFIRMED') 'restore refuses without writers-stopped confirmation'
-  $r1 = Invoke-Script $restore "-Tables @('char','inventory') -DumpPath '$dump' -ConfirmWritersStopped $common"
+  $r1 = Invoke-Script $restore "-Tables @('char','inventory') -DumpPath '$dump' -ExpectedSha256 '$sha' -ConfirmWritersStopped $common"
   Assert-That ($r1.code -ne 0 -and $r1.json.error -eq 'DUMP_MISMATCH') 'restore refuses a dump that holds unlisted tables'
+  # A tampered dump with a matching hash is still refused by the statement allow-list, and nothing runs.
+  $tampered = [IO.Path]::Combine($out, 'tampered.sql')
+  [IO.File]::WriteAllText($tampered, $text + "GRANT ALL ON *.* TO 'g109_evil'@'%';`n", $utf8)
+  $tamperedSha = (Get-FileHash $tampered -Algorithm SHA256).Hash.ToLowerInvariant()
+  $rt = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$tampered' -ExpectedSha256 '$tamperedSha' -ConfirmWritersStopped $common"
+  Assert-That ($rt.code -ne 0 -and $rt.json.error -eq 'DUMP_MISMATCH') 'restore refuses a tampered dump even with a matching hash'
+  Assert-That ((Invoke-Sql "SELECT COUNT(*) FROM mysql.user WHERE User='g109_evil'") -eq '0') 'tampered statement did not run'
   $r2 = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ExpectedSha256 '$('0' * 64)' -ConfirmWritersStopped $common"
   Assert-That ($r2.code -ne 0 -and $r2.json.error -eq 'DUMP_MISMATCH') 'restore refuses a hash mismatch'
   $r = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$dump' -ExpectedSha256 '$($b.json.dump.sha256)' -MysqlPath '$($exes['mariadb'])' -ConfirmWritersStopped $common"
@@ -126,7 +138,7 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
   } catch {}
   $listening = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue).Count
   if ($server) { Write-Output ("TEST SERVER pid={0} exited={1} port{2}_listeners={3}" -f $server.Id, $server.HasExited, $Port, $listening) }
-  if ($server -and $server.HasExited -and $listening -eq 0 -and [IO.Directory]::Exists($Root) -and $Root.EndsWith('testdb')) {
+  if ($rootCreated -and (-not $server -or $server.HasExited) -and $listening -eq 0 -and [IO.Directory]::Exists($Root)) {
     Remove-Item -LiteralPath $Root -Recurse -Force
   }
 }
