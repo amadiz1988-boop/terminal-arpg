@@ -1,5 +1,6 @@
 // G8L-125 transport only. Native owns admission, prices, inventory and outcome.
 import { GACHA_POLICY } from './dashboard/poc/gacha-v1/gacha-client.mjs';
+import { readGachaEntry, serveGachaMedia } from './gacha-media.mjs';
 export { GACHA_POLICY };
 export const GACHA_ACTIONS = ['service_gacha_draw', 'service_gacha_redeem'];
 export const isGachaAction = (action) => GACHA_ACTIONS.includes(action);
@@ -52,6 +53,12 @@ export function assertGachaEnabled(enabled = gachaEnabled()) {
   if (enabled !== true) fail(503, 'GACHA_DISABLED');
 }
 
+// Shared by the dedicated route and the generic ownership endpoint.
+export function prepareGachaIntent(action, body) {
+  assertGachaEnabled();
+  return normalizeGachaIntent(action, body);
+}
+
 export async function admitGachaIntent(account, intent, { readEntry }) {
   const entry = await readEntry(account);
   if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
@@ -102,8 +109,7 @@ export function parseGachaReceipt(value, context = null) {
 
 export async function submitGachaRoute(account, action, body, queueCommand) {
   if (!account) fail(401, 'login_required');
-  assertGachaEnabled();
-  const intent = normalizeGachaIntent(action, body);
+  const intent = prepareGachaIntent(action, body);
   return { command: await queueCommand(account, Number(account.characterId), {
     action: intent.action, commandId: intent.commandId, expectedRevision: intent.expectedRevision, ...intent.payload,
   }) };
@@ -115,4 +121,34 @@ export async function readGachaCommand(account, commandId, readCommand) {
   const command = await readCommand(account, Number(account.characterId), commandId.toLowerCase());
   if (!isGachaAction(command?.action)) fail(404, 'command_not_found');
   return { command };
+}
+
+// G8L-125: authenticated transport; default flag and missing Native admission fail closed.
+export async function handleGachaRequest(request, response, account, url, {
+  HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive,
+}) {
+  if (['/api/gacha/draw', '/api/gacha/redeem'].includes(url.pathname) && request.method === 'POST') {
+    if (!account) throw new HttpError(401, 'login_required');
+    const action = url.pathname.endsWith('/draw') ? 'service_gacha_draw' : 'service_gacha_redeem';
+    json(response, 202, await submitGachaRoute(account, action, await requestBody(request), queueOwnershipCommand), { 'cache-control': 'private, no-store' });
+    return true;
+  }
+  const gachaCommandMatch = url.pathname.match(/^\/api\/gacha\/commands\/([0-9a-f-]+)$/i);
+  if (gachaCommandMatch && request.method === 'GET') {
+    if (!account) throw new HttpError(401, 'login_required');
+    json(response, 200, await readGachaCommand(account, gachaCommandMatch[1], getOwnershipCommand), { 'cache-control': 'private, no-store' });
+    return true;
+  }
+  if (url.pathname === '/api/gacha' && request.method === 'GET') {
+    if (!account) throw new HttpError(401, 'login_required');
+    json(response, 200, await readGachaEntry(account, readLive), { 'cache-control': 'private, no-store' });
+    return true;
+  }
+  if (url.pathname.startsWith('/api/gacha/assets/') && ['GET', 'HEAD'].includes(request.method)) {
+    if (!account) throw new HttpError(401, 'login_required');
+    try { await serveGachaMedia(request, response, decodeURIComponent(url.pathname.slice('/api/gacha/assets/'.length))); }
+    catch (error) { throw new HttpError(error.status || 503, error.status ? error.message : 'GACHA_UNAVAILABLE'); }
+    return true;
+  }
+  return false;
 }

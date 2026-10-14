@@ -70,13 +70,14 @@ ok('hash-verified private media');
 
 // 6. Authenticated transaction routes reuse Native queue, admission and idempotent readback.
 const server = read('ops/ro-stack/dashboard.mjs');
-assert.ok(server.includes("['/api/gacha/draw', '/api/gacha/redeem']"));
-const route = server.slice(server.indexOf("if (['/api/gacha/draw'"), server.indexOf("if (url.pathname === '/api/gacha'"));
+assert.ok(server.includes('await handleGachaRequest(request, response, account, url,'));
+const contract = read('ops/ro-stack/gacha-transaction.mjs');
+assert.ok(contract.includes("['/api/gacha/draw', '/api/gacha/redeem']"));
+const route = contract.slice(contract.indexOf("if (['/api/gacha/draw'"), contract.indexOf("if (url.pathname === '/api/gacha'"));
 assert.ok(route.includes("if (!account) throw new HttpError(401, 'login_required')"));
 assert.ok(route.includes('submitGachaRoute')); assert.ok(route.includes('queueOwnershipCommand'));
 assert.ok(server.includes('await admitGachaIntent'));
 assert.ok(server.includes('existingHash !== payloadHash')); assert.ok(server.includes('return getOwnershipCommand(account, charId, commandId)'));
-const contract = read('ops/ro-stack/gacha-transaction.mjs');
 assert.ok(contract.includes("process.env.GACHA_TRANSACTIONS_ENABLED === 'true'"));
 assert.ok(contract.includes("fail(503, 'GACHA_DISABLED')"));
 assert.ok(contract.includes("if (!account) fail(401, 'login_required')"));

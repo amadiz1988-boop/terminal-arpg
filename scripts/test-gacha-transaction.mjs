@@ -133,9 +133,10 @@ test('real queue checks admission once; duplicate ids read original receipt even
 
 test('actual Dashboard HTTP route rejects unauthenticated/disabled, queues once and reads Native rejection', async () => {
   const f = fixture(), deps = { ...gacha, ...f, HttpError, requestBody: async (req) => { let body = ''; for await (const c of req) body += c; return JSON.parse(body || '{}'); },
-    json: (res, code, value) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); } };
+    jobChangeReaders: { readLive: async () => ({ fresh: true, map: 'g8l_hub' }) },
+    json: (res, code, value, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(value)); } };
   const route = runInNewContext(`(async function(request, response, account, url) {
-    ${section("    if (['/api/gacha/draw'", "    if (url.pathname === '/api/gacha' && request.method === 'GET')")}
+    ${section('    if (await handleGachaRequest(', '    const worldTreeService =')}
     return json(response,404,{error:'not_found'}); })`, { ...deps, Object, JSON });
   const server = http.createServer((req, res) => route(req, res, req.headers['x-fixture-auth'] ? account : null, new URL(req.url, 'http://fixture')).catch(e => deps.json(res, httpErrorStatus(e), { error: e.message })));
   const prev = process.env.GACHA_TRANSACTIONS_ENABLED;
@@ -148,9 +149,21 @@ test('actual Dashboard HTTP route rejects unauthenticated/disabled, queues once 
       assert.equal((await post(path, draw(), false)).status, 401);
       const r = await post(path, draw()); assert.equal(r.status, 503); assert.equal((await r.json()).error, 'GACHA_DISABLED');
     }
+    for (const path of ['/api/gacha', '/api/gacha/commands/' + draw().commandId, '/api/gacha/assets/exchange/manifest.json']) {
+      assert.equal((await fetch(base + path)).status, 401);
+    }
+    const entry = await fetch(base + '/api/gacha', { headers: { 'x-fixture-auth': 'fixture' } });
+    assert.equal(entry.status, 200); assert.equal(entry.headers.get('cache-control'), 'private, no-store');
+    assert.equal((await entry.json()).available, false);
+    for (const method of ['GET', 'HEAD']) {
+      const media = await fetch(base + '/api/gacha/assets/gods/not-recorded.png', { method, headers: { 'x-fixture-auth': 'fixture' } });
+      assert.equal(media.status, 404);
+    }
+    assert.equal((await post('/api/gacha', draw())).status, 404);
+    assert.equal((await fetch(base + '/api/merchant')).status, 404);
     assert.equal(f.inserts, 0);
     process.env.GACHA_TRANSACTIONS_ENABLED = 'true'; const body = draw();
-    const queued = await post('/api/gacha/draw', body); assert.equal(queued.status, 202); assert.equal((await queued.json()).command.status, 'QUEUED');
+    const queued = await post('/api/gacha/draw', body); assert.equal(queued.status, 202); assert.equal(queued.headers.get('cache-control'), 'private, no-store'); assert.equal((await queued.json()).command.status, 'QUEUED');
     const row = f.rows.get(body.commandId); row.receipt = rejected(row); row.status = 'REJECTED'; row.resultingRevision = 7;
     delete process.env.GACHA_TRANSACTIONS_ENABLED;
     const receipt = await fetch(base + '/api/gacha/commands/' + body.commandId, { headers: { 'x-fixture-auth': 'fixture' } });

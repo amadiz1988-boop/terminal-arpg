@@ -6,6 +6,7 @@ import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
   createHash,
@@ -27,8 +28,8 @@ import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-r
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
-import {serveGachaMedia, readGachaEntry} from './gacha-media.mjs';
-import { GACHA_ACTIONS, isGachaAction, assertGachaEnabled, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, submitGachaRoute, readGachaCommand } from './gacha-transaction.mjs';
+import {readGachaEntry} from './gacha-media.mjs';
+import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
@@ -4447,11 +4448,8 @@ async function queueOwnershipCommand(
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
   let payloadObject = {};
-  if (isGachaAction(action)) {
-    // Also protects the generic ownership endpoint, not just /api/gacha.
-    assertGachaEnabled();
-    payloadObject = normalizeGachaIntent(action, body).payload;
-  } else if (serverResolvedPayload) {
+  if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
+  else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
     // reaches this branch; the browser still never supplies route waypoints.
     payloadObject = serverResolvedPayload;
@@ -10610,47 +10608,6 @@ function safeTarget(base, pathname) {
   return !rel.startsWith('..') && !isAbsolute(rel) ? target : null;
 }
 
-function validFld2(bytes) {
-  if (bytes.length < 4) return false;
-  const width = bytes.readUInt16LE(0);
-  const height = bytes.readUInt16LE(2);
-  return width > 0 && height > 0 && bytes.length === width * height + 4;
-}
-
-function parseRathenaMapCache(bytes) {
-  const maps = new Map();
-  if (bytes.length < 8) return maps;
-  const mapCount = bytes.readUInt16LE(4);
-  let offset = 8;
-  for (let index = 0; index < mapCount; index += 1) {
-    if (offset + 20 > bytes.length) break;
-    const name = bytes
-      .subarray(offset, offset + 12)
-      .toString('ascii')
-      .replace(/\0.*$/, '');
-    const width = bytes.readInt16LE(offset + 12);
-    const height = bytes.readInt16LE(offset + 14);
-    const compressedLength = bytes.readInt32LE(offset + 16);
-    const compressedStart = offset + 20;
-    const compressedEnd = compressedStart + compressedLength;
-    if (
-      !name ||
-      width <= 0 ||
-      height <= 0 ||
-      compressedLength <= 0 ||
-      compressedEnd > bytes.length
-    )
-      break;
-    maps.set(name, {
-      width,
-      height,
-      compressed: bytes.subarray(compressedStart, compressedEnd),
-    });
-    offset = compressedEnd;
-  }
-  return maps;
-}
-
 async function loadRathenaMapCache() {
   if (!rathenaMapCachePromise) {
     rathenaMapCachePromise = (async () => {
@@ -11686,26 +11643,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
-    // G8L-125: authenticated transport; default flag and missing Native admission fail closed.
-    if (['/api/gacha/draw', '/api/gacha/redeem'].includes(url.pathname) && request.method === 'POST') {
-      if (!account) throw new HttpError(401, 'login_required');
-      const action = url.pathname.endsWith('/draw') ? 'service_gacha_draw' : 'service_gacha_redeem';
-      return json(response, 202, await submitGachaRoute(account, action, await requestBody(request), queueOwnershipCommand), { 'cache-control': 'private, no-store' });
-    }
-    const gachaCommandMatch = url.pathname.match(/^\/api\/gacha\/commands\/([0-9a-f-]+)$/i);
-    if (gachaCommandMatch && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readGachaCommand(account, gachaCommandMatch[1], getOwnershipCommand), { 'cache-control': 'private, no-store' });
-    }
-    if (url.pathname === '/api/gacha' && request.method === 'GET') {
-      if (!account) throw new HttpError(401, 'login_required');
-      return json(response, 200, await readGachaEntry(account, jobChangeReaders.readLive), { 'cache-control': 'private, no-store' });
-    }
-    if (url.pathname.startsWith('/api/gacha/assets/') && ['GET', 'HEAD'].includes(request.method)) {
-      if (!account) throw new HttpError(401, 'login_required');
-      try { return await serveGachaMedia(request, response, decodeURIComponent(url.pathname.slice('/api/gacha/assets/'.length))); }
-      catch (error) { throw new HttpError(error.status || 503, error.status ? error.message : 'GACHA_UNAVAILABLE'); }
-    }
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive: jobChangeReaders.readLive })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');
