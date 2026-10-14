@@ -1,3 +1,6 @@
+## 2026-10-15T01:59:58+08:00 | g125-native-v2 | G8L-125 | START Native 鍘熷瓙鎶界崕鑸囪畝妯″瀷鎺ㄩ€?- 浠诲嫏鎸囧畾 model=gpt-6.1-sol effort=ultra銆傜洰鐨勶細瀹屾垚鎵ｅ梗鐧肩崕鍘熷瓙浜ゆ槗銆佸赋铏熼€辫▓鏁搞€乄eb wallet锛弍rices锛廰dmission 濂戠磩鍙?PR #16 灏?main 鐨勬暣鍚堛€?- Native 鍒嗘敮 feat/G8L-125-gacha-native-storage-payout锛涘緟鎺?head 374458f7b116efe79d4a602fef71bdccc91aa8cb锛沵erge parents 鐐?2899b0bbc 鑸?main e2557f45锛屼繚鐣欐媿璩ｈ垏鎺夌巼閭勫師鍏╃窔鍏у銆?- 鏈椹楄瓑锛歊elease x64 Build exit 0锛?m:2銆丆L_MPCount=2銆丅elowNormal锛汸A C++ 175 cases銆丳owerShell 851 checks锛沢acha offline 10 tests銆佹棦鏈夊厡鎻?fixture 5542 checks銆佹柊 draw fixture 272 checks锛沵ain 鎺夌巼鑸囧崱鐗囩稉婵熷洖姝哥殕 PASS銆?- 鍚堜降鐭╅櫍鍘熷叐鍋?148锛?61 cases 鍏ㄤ繚鐣欙紝鑱泦 166锛屽姞 9 鍊嬭畝妯″瀷 cases銆傚儏宸插妾旀 stage锛屽師鏈?out锛廲ache 淇濈暀銆?- 涓嬩竴姝ワ細鏈?START 姝ｅ父鎺ㄨ嚦 control-log 涓︽牳閬犵寰岋紝鍍呮甯告帹閫佹棦鏈?Native 鍔熻兘鍒嗘敮锛屽啀鏍?SHA锛涗笉闁?PR銆佷笉 merge PR銆佷笉鐩存帹 main銆佷笉閮ㄧ讲銆?- 姝ｅ紡 map锛廳ashboard锛廌B锛忛儴缃茬洰閷勮垏閮ㄧ讲宸ュ叿鍧囨湭鎿嶄綔锛涙矑鏈夊煼琛岀敘鍑?server binaries銆俶igration 鍍呮彁浜ゅ師濮嬬⒓锛岀湡瀵?DB锛廲har-server ACK锛廝layer锛廈rowser锛廝roduction 鐨?NOT_RUN銆?
+Refs G8L-125
+
 ## 2026-10-15 01:58:03 +08:00 | 開始
 - Linear 任務：G8L-233
 - 做了什麼：開始正式機來源基準唯讀盤點，核對指定 Native、Web、前端、public/ro 與設定檔的 SHA256、Git 來源及部署紀錄。public/ro 按目錄彙整；model=gpt-6-astra effort=medium（本 session turn_context）。
