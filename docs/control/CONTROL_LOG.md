@@ -1,3 +1,9 @@
+## 2026-10-15T03:03:45+08:00 | G8L-228 | RESULT DONE 錯誤畫面重試鈕進第一屏
+- 分支 fix/G8L-228-error-screen-frame = ba3b44b6786ca6f95a545e98db84c14c436839e7（基底 #91 head 1b192938），一般推送，無 force，未推 #91 分支，無 PR，無部署，Production touch=0。
+- 量測：G8L-227 錯誤頁（6 種服務）在 1280x800／390x844 原本就是 position:absolute、在遊戲框內，不蓋滿視窗，未改定位。改動：service-entry.css 的 ERROR/CLOSED 狀態改 align-content:start＋padding-top:24px，index.html css 版本 v2→v3；重試鈕 1280 由 y=777（超出）→624，390 由 y=862→556，兩尺寸 retryVisible=true。傳送影片、傳送中提示、對話框未動。
+- 測試：新增 scripts/test-service-entry-error-frame.mjs 3/3；service-entry-context 24/24、world-tree-teleport-lock 23/23、active-web-entrypoint 1/1；service-entry-web 55/56 與 structure-budget dashboard.mjs 為既有失敗。
+- 截圖 C:\Users\Administrator\.codex\error-frame\（before/after-g227-error-*、before/after-service-error-*）。#91 合併後須 rebase 到 main。
+
 ## 2026-10-15T03:01:04+08:00 | G8L-227 | RESULT PR #91 獨立複審 NOT CLEAN
 - model=gpt-6.1-sol effort=ultra（使用者指定；服務端實際模型未量測）
 - run=pr91-rereview-run；STATUS: DONE，完成本次複審；VERDICT: NOT CLEAN，未合併。RESULT.md 位於本 run，debug report --final PASS sha256:df2b006c2b0cbffb。
