@@ -1,3 +1,10 @@
+## 2026-10-14 10:31:39 +08:00 G8L-171 Web PR #63 審查 START（Claude Cli 管家）
+
+PR = terminal-arpg #63「在 Web 封存前核對 PowerShell 部署入口參數」；指派 head 771f6505，PR 目前 head 已前進到 c6c41bc48f88c72b8be91d672549e13f8ac366eb（771f650 之後只多一個 commit，只改 krm-web-only-executor.mjs 行數預算），本次審查 c6c41bc4，並另行核對 771f6505..c6c41bc4 的差異；base cd9e3b88。
+重點 = (a) 現況 SEALED＋lease ACTIVE（fence42）下，resume 與重新 apply 是否安全：冪等、重複套用、租約是釋放還是重用；只依 repo 內的程式、CONTROL_LOG 與收據推論，不讀 production。(b) 入口防護是否從根本擋住整類缺參數錯誤，涵蓋其他呼叫者與其他參數。
+執行 = 新 Claude Code 隱藏執行 model=claude-opus-5-5 effort=medium 標準速度；只 Read/Grep/Glob，production 目錄 Read-deny；新 detached worktree .codex\pr63-771f。
+限制 = 不合併、不部署、不用本機憑證呼叫 GitHub API、不讀 production。結論只分 CLEAN 或 BLOCKING。
+
 ## 2026-10-14 10:27:21 +08:00 F3 回世界樹費用與 150039 Zeny 阻擋快速核查 RESULT（Claude Cli 管家）
 
 關聯 = Linear G8L-191（掛機稽核 RESULT d34b4486 的 F3）；由我自行核查，沒有用 Claude。程式只讀 afk-nat-9533（953340a）、afk-web-7429（74290a56）；DB 用 READ ONLY session 只跑 SELECT（10:24:57～10:25:11，tx_read_only=1）。沒有讀正式機目錄，沒有寫入，也沒有修正。
