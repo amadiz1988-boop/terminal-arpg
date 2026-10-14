@@ -1,3 +1,14 @@
+## 2026-10-14T14:31:38+08:00 | G8L-206 | 專案管家 14:25 中控核對裁定
+
+Refs G8L-206、G8L-184、G8L-207、G8L-191、G8L-197、G8L-171
+
+1. Native #7 新 head `00e26d14`：事後補記（實際時間 14:17，非事前 START）；同 head 跑完整 Native 本機 CI，通過後再請 Opus delta 審（先前 CLEAN 只對 `0cdf1e3b`）。以後推新 head 一律先寫 START。
+2. Web #68 四項 MEDIUM：由 prb-fence43 run 從根本修，不可合併至 CLEAN。
+3. G8L-184：拆提交；工具類維持 TOOLING_ONLY，package.json 另 commit；不擴大 allowlist。已丟 DECISIONS_1428.md。
+4. G8L-207：併入 Native 191 合併後那條線，與 G8L-197 的 Native 原子扣款、teleport_in_flight 一起做；規則為傳送未成功不扣錢。維持 Backlog。
+5. G8L-206 上限算法維持 14:00 裁定（只算 open PR）；#67 AGENTS.md 寫明此定義，回報「open PR n/10、本機 m」。
+6. control-log 合併提交 `bc9a3a33` 不動；之後 control-log 保持線性（rebase，不用 merge commit）。
+7. 八方向 sprite 研究照現有範圍跑完（專案管家決定）。
 ## 2026-10-14T14:29:18.745+08:00 | G8L-171 | PR68 NOT CLEAN MINIMAL FIX START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本run launch.ps1。Opus claude-opus-5-5 medium於14:25回NOT CLEAN，PR68 comment6162314594，exact head37907b83423e2235cd62cb89561bbb3933321481。review已結束，原head本機CI565 PASS/0 FAIL/1 SKIP。
