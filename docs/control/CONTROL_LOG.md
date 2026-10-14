@@ -1,3 +1,26 @@
+## 2026-10-14 09:31:52 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 RESULT：ISSUES（Claude Cli 管家）
+
+Linear = G8L-105；Native PR #5（ghost-island-rathena，head 45de1b3ad8afd70a95e2fe16d5ac905c068415ad）；Web PR #62（terminal-arpg，head 6b578f358a523879d9bdf5bc1ca43faa9cca4c07）
+執行 = model=claude-opus-5-5 effort=medium，標準速度；沙箱只讀 worktree npr5-45de／pr62-6b57，正式機目錄 Read-deny；未讀正式機、未寫入、未合併。HIGH-RISK 皆由本人以 git／原始碼獨立核實。
+結論 = ISSUES（三層字串對齊正確；擋路的是部署工具與部署順序）。
+HIGH-RISK
+- H1 ALTER 後 KRM 會把 sql-3 判為 AMBIGUOUS，之後所有 governed release 被擋：ci824-krm-release-contract.json:1385 把 persistent_agent_combat_event.event_type 固定為 3 值 enum；krm-authority-adapter.mjs:107-111 columnMatches 要求型別字串相同；:153 full=false、表存在 → :178 CREATE_POSTCONDITIONS_INCOMPLETE → :180 AMBIGUOUS。下游 KRM_NATIVE_SQL_NOT_READY、KRM_COMPLETED_SQL_DRIFT、KRM_ROLLOVER_SQL_STATE_CHANGED 等關卡要求 sql-3 為 AFTER。（已核實）
+- H2 新 upgrade_20261007_monster_zeny_observation.sql 未登錄任何 release 工具，現行結構也登錄不進去：Web repo 全文 0 筆引用；契約 sql 陣列長度 4；krm-authority-adapter.mjs:80 只接受 3/4/5 筆，否則 KRM_SQL_SUPERSET_INVALID（krm-release-bundle.mjs:43,51 同）；無 enum 追加用 schema_contract 種類（只有 ADDITIVE_CREATE_TABLE 等）。SQL 檔頭寫「Apply through the governed release」但該路徑不存在。（已核實）
+MEDIUM
+- M1 Native schema 就緒檢查不看 enum 成員（persistent_agent_state.cpp:2585-2602 只查欄名與索引）：新 binary 若早於 ALTER 上線，strict 模式每隻掉 Zeny 怪都寫入失敗並印 COMBAT_OUTLET_WRITE_FAILED（無節流）；非 strict 模式會靜默存成 ''。建議 schema_ready 讀 COLUMN_TYPE 含 'MONSTER_ZENY' 才啟用 Zeny producer。
+- M2 重建來源與契約未更新：ops/ro-stack/sql/project-schema-sources.json:22-29、sql/reference/production-project-schema-20260929.sql:67、tools/pa-command-contract/CombatObservationNativeContract.json 仍為 3 值；test-combat-observation-sql.py:40 只轉換 3 值 enum、不載入新 SQL，SQL 層未測過寫入 MONSTER_ZENY。
+- M3 ALTER 鎖等待無上限：尾端追加 enum 值在 InnoDB 為 metadata-only、不重建、既有列與 ordinal 不變，但仍需 MDL 排他鎖，遇長查詢會排隊並卡住後續讀寫。建議加 WAIT 5 並改 ALGORITHM=INSTANT（不支援時直接失敗）。
+LOW
+- L1 同一隻怪 Zeny 事件 cursor 早於擊殺事件，日誌先顯示「獲得 Zeny」再顯示擊殺（僅顯示順序）。
+- L2 mob.cpp Zeny 彙總正確：只計實際入帳差額、MAX_ZENY 由 check_credit 先擋、int64 累加安全；NO_FIX。
+- L3 db/mob_db.yml footer 加 Mode: Renewal 及 char_mapif／chrif／CMake／Makefile 建置修正不屬 G8L-105 範圍；Renewal 建置行為不變。建議 PR 描述註明。
+相容性 = 舊 Web 讀到 MONSTER_ZENY 列：投影為 null 略過，安全；舊 Native＋新 enum：安全；新 Web＋舊 enum：安全；新 Native＋舊 enum：不安全（M1）。三層字串（MONSTER_ZENY、rathena.mob.drop、attribution、evidenceKind）兩端完全一致。
+建議部署順序 = ① Web KRM tooling PR：新增 enum 追加 schema_contract、登錄新 SQL、sql-3 接受「3 值為前綴且後續 SQL 已 AFTER」，同步 project-schema-sources 與 reference schema；② Web PR #62（無資料列時無影響，可先上）；③ governed release 套用 ALTER（WAIT＋INSTANT），讀回 COLUMN_TYPE；④ Native PR #5 binary（最好先補 M1）。
+Rollback = 建議只回退 Native binary 停 Zeny producer、保留 enum（符合 RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA）。縮回 3 值只在無 MONSTER_ZENY 列時安全（保留 7200 秒，需等過期或刪除），且需 COPY 重建；strict 下有列會以 1265 失敗，非 strict 會靜默改成 ''。
+測試 = Web：test-player-combat-authority 19/19 PASS、test-world-map-teleport-presentation 10/10 PASS、test-player-gameplay-log／test-hunt-live-weight-projection exit 0、test-krm-rehearsal＋test-krm-tooling-continuation 39/39 PASS；test-krm-release-preservation 3 pass／3 fail，與 base c7f6e98d 相同（既有失敗，非本 PR 造成）。Native：test-combat-observation.py（編譯 C++ 離線）97 checks／0 failed PASS；mob-drop-zeny-source-harness 37/0 PASS；test-combat-observation-sql.py 失敗「all mob mechanics byte-invariant after observer removal」，base 953340a8 同樣失敗（既有）。既有 LOCAL_CI_PASS 見 CONTROL_LOG 4a6fa0af。
+部署 = 無。推送 = 本筆單獨提交推送 control-log；無產品變更。
+待決策 = H1／H2 KRM 工具如何承認 enum superset（RETURN_TO_USER）；M1–M3 是否在部署前修。
+
 ## 2026-10-14 09:30:46 +08:00 150040 倉庫段被略過 唯讀源碼核查 RESULT（Claude Cli 管家）
 
 Linear = 無對應卡，本筆只記 CONTROL_LOG。執行 = 本人 git grep／blame／log 唯讀核查（未另開 Claude run）；Native 953340a、Web 74290a56；未讀正式機目錄。
