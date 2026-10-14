@@ -1,3 +1,38 @@
+## 2026-10-14 19:06:14 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | RESULT
+
+STATUS = FAILED_ROLLED_BACK_SERVICE_READY
+MODEL = gpt-6.1-sol
+EFFORT = ultra
+MODEL_SOURCE = 本 run launch.ps1
+START_COMMIT = b1934a8c31c51048536c52e99ec93f60ffc2b39b
+START_LINEAR_COMMENT = fa117313-0b7a-4d17-ac55-dd1701b7bc06
+EVIDENCE_ROOT = C:/Users/Administrator/.codex/worktrees/cardrate5c-deploy-run
+
+5% 未上線，失敗保護與服務恢復完成。19:01:44 正式 battle_conf.txt 僅追加 item_drop_card_min: 500、item_drop_card_max: 500，保留原始203 bytes，其餘設定與binary保持。指定 restart-map.ps1 回報 GRACEFUL_SIGNAL_FAILED；signal stdout 已寫 GRACEFUL_SIGNAL_SENT pid=5864，關閉信號確實送出。立即先寫 LIVE.md 並還原上一版；再次使用指定 helper，在19:01:46啟動恢復用 map-server PID32500。重啟途中沒有中斷或強制終止 map-server。
+
+恢復後獨立驗證：map log 同時有 Server is 'ready' and listening 與 Successfully logged on to Char Server；TEST_PLAYER登入HTTP200；cid150040在新log已有AUTO_FARM_ATTACK與AUTO_FARM_KILL，掛機恢復。database/login/character/map皆true，login PID36828、char PID13668保持。唯讀ReadProcessMemory讀回46個battle設定全部與部署前一致，卡片min=1/max=10000，三項卡片倍率100。21份battle設定hash全部恢復／保持，正式binary不變。恢復helper沒有完成本run的結構化收據，改以state/process/log/runtime/登入/擊殺獨立證據確認；收集程序在helper已退出後仍等待輸出，僅結束本run的python PID12388，map-server PID32500保持服務。
+
+部署前冒煙：TEST_PLAYER2000170登入HTTP200，既有角色150111；409 LEGACY_OPENKORE_MIGRATION_REQUIRED依使用者指示只記待辦。19:01:39至19:01:44的新追加log已核cid150040攻擊與kills259；採本run的新追加log證明目前打怪。本次失敗源為指定重啟工具回報，與測試帳號409無關。GRACEFUL_SIGNAL_FAILED實際返回碼成因【資料不足，無法確認】，不自行修改正式helper或前run腳本。
+
+精確版本公式：production-deployment-state Native SHA208b9d6a707b12015e4f155e7a628b782a25b94b；binary SHA256317bbed3f668fd3ff42668ca53782c25d7d8220009a7ca4678eaea912483c649；11份source重新與該SHA的Git物件hash比對通過。mob.cpp:4865倍率先算再clamp，:6999卡片共用min/max；:2856以後保留加成與Renewal等級差。正式console off，PA測試傳輸無reloadbattleconf，故採已授權優雅重啟；未擴權、未注入指令。
+
+抽樣來源與公式計算：一般Poring1002/Poring_Card原rate20、BOSS Mastering1090/Mastering_Card原rate1、MVP Doppelganger1046/Doppelganger_Card原rate1；三項倍率100時，假設min=max500均為500/10000=5%。同等級、非VIP、無裝備／狀態加成、PA100下計算有效5%。本次已回滾，LIVE_5_PERCENT_ACCEPTANCE=NOT_RUN_ROLLED_BACK；恢復後計算基礎率為0.2%／0.01%／0.01%。這些為正式磁碟來源＋執行中battle設定＋精確source計算；執行中mob列及RNG統計NOT_MEASURED。VIP+50%若編譯啟用且無其他修正則7.5%，實際VIP編譯啟用NOT_MEASURED；Renewal修正50%時5%基礎率會降至2.5%。
+
+ROLLBACK = COMPLETED
+ROLLBACK_COPY = C:/Users/Administrator/.codex/worktrees/cardrate5c-deploy-run/battle-conf-before.bin
+ROLLBACK_SHA256 = 7920d690e994884db2a03cf65a4c8d483d83832a053c3dff78ee20f787716203
+APPLIED_THEN_RESTORED_SHA256 = 2d5e88dd02aa741fe686ae04e42bec8925784a02695a01332313fd0411ae4205
+回滾指令為驗證副本hash後Copy-Item到正式conf/import/battle_conf.txt，再依runtime是否已恢復判斷是否執行指定restart-map.ps1 -Action restart -EvidenceName ..\cardrate5c-deploy-run\map-manual-rollback；核對ready＋Char login及原runtime。完整可複製命令列於RESULT.md；目前已還原，無需再次重啟。
+
+REVIEW_DISPOSITIONS = RETURN_TO_USER：指定優雅重啟工具錯誤回報與收據缺失，下一次部署前由工具owner修正並驗證，超出本次兩行部署；NO_FIX：測試帳號409已由直接授權列為非阻擋待辦；NO_FIX：VIP／Renewal／裝備狀態保留原生行為，未要求修改公式；FIX_MINIMAL：失敗立即還原設定並完成服務恢復與獨立證據，不以缺失收據假判成功。
+NEXT = 指定重啟工具可靠性及輸出／返回碼由owner處理後再執行5%單項部署；另修測試帳號既有LEGACY_OPENKORE_MIGRATION_REQUIRED狀態。未關閉整張G8L-106。
+
+正式程式碼、binary、其他設定、DB、Native#5、transaction／lease保持；未push main、force、修改branch protection或其他worktree。指定兩個前run保持唯讀，restart輸出只在本run；bc9a3a33與_tmp_clog.md未碰。證據量超過初估，新增失敗／恢復讀回與helper錯誤資料供本次驗收，正式變更仍只有兩行且已還原。證據：LIVE.md、service-before.json、config-change.json、map-restart-helper.err.log、map-restart-signal.out.log、runtime-recovered.json、smoke-recovered.json、service-recovered.json、source-provenance.json、samples.json。
+
+本RESULT依UTF-8、單檔置頂、git commit -F、push前pull --rebase、普通push發布並核遠端零衝突標記及歷史保留，再同步Linear，最後寫含精確commit與留言id的RESULT.md。本單項失敗處置完成，正式5%目標未達。
+
+Refs G8L-106
+
 ## 2026-10-14T19:05:09+08:00 | G8L-216 | G8L-216: PR 76 硬規則改新路徑與 reload／備份還原 hook START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head ce170a0d）。授權：專案管家 18:59 裁示（使用者 17:51 已核准移除 SHA pin／lease／fence 比對）。
