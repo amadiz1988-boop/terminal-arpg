@@ -8611,3 +8611,8 @@ risks:
 - 依專案管家指示（使用者指示 Cursor 先不派工）取消。
 - 停在：已建立本機 worktree C:/Users/Administrator/.codex/worktrees/g8l188-lint-baseline 與分支 fix/G8L-188-lint-baseline（=f1171f76，無任何修改、無 commit、未 push）。未跑 Cursor CLI、未開 PR、未動 Production。
 
+
+## 2026-10-14T11:14:31+08:00 | G8L-191 | Web #64 review START (claude-opus-5-5 medium)
+
+- 審查 Web draft #64 head 256d8c20 對 origin/main；同時讀 Native 本機 worktree stuck-root-fix-native（HEAD 7c5baef，未 push）。唯讀，不讀正式機目錄，不合併（轉蛋 freeze）。
+- 重點：是否根本修正 F1–F4（不再復發／既有卡死自動恢復／重啟不再卡／玩家可自救），以及 Native 配套是否存在。
