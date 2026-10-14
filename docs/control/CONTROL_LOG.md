@@ -1,3 +1,11 @@
+## 2026-10-14 21:43 | G8L-220 | DECISIONS_2131 授權後續作 150040
+
+model=gpt-6.1-sol effort=ultra。已重新讀本 run DECISIONS_2131.md：專案管家明確允許僅 150040 使用 G8L-195 command queue INSERT，先備份、stop、限定非藥水戰利品存倉、紅水 min10/max12、start_farm moc_fild01、確認新擊殺；失敗按備份還原並核 map 程序與 ready log。
+此前 admin/support transport 缺少能力的 checkpoint 已被新裁定取代。最新已讀 revision806、PERSISTENT_IDLE、g8l_hub、紅水103、21655/24300=89.12%；本 run 尚未角色寫入，其他操作來源 UNKNOWN。
+沿用 G8L-195 的參數化 INSERT 與 payload hash 格式，限制 char_id150040，逐筆以 fresh revision／item identity／generation、Native 終態／receipt／權威 readback 執行。先備份完整 char/state/inventory/storage、configuration 與 queue。僅本輪救援允許的 Native actions；直接 UPDATE state/inventory、其他角色、grant、重啟、部署、產品合併均不執行。
+本次核准鏈會依序續作至驗收或明定失敗處置，所有 command ID/payload/revision/receipt 與 before/after 存本 run，RESULT 回報最終負重及新擊殺數。此紀錄先普通 push control-log、核對零衝突標記及遠端，再發 Linear。
+
+
 ## 2026-10-14T21:41:33+08:00 | G8L-216 | PR #76 差異複審 FINDINGS RESULT
 
 結論：FINDINGS，1 項 P1。model=gpt-6.1-sol effort=ultra。Codex sol 獨立審查 Claude Opus 實作；程式碼零修改。
