@@ -13765,3 +13765,11 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - G8L-197：衝突表改為分別比對 G8L-191 與 G8L-193（fix/G8L-193-afk-loop）Native 分支；設計納入裁示（不實作付費傳送中斷後重收費、待使用者決定；新增決鬥與 PK 獨立 Native 代碼列為合併後範圍；閒置逾時 10 分鐘；交易做完再停；補給中「回世界樹」等中斷機制）；訊息表先加入兩個新代碼；補給中停用「回世界樹」，避免缺口出貨。
 - G8L-199/201：app.js 快取版本號一致更新；量測 700-1000 ms 伺服器確認時間的各段（Web POST、寫入佇列、DB 寫入、Native 500 ms 指令輪詢、Native 執行、結果回寫、Web 50 ms 短輪詢），提出根本縮短方案。
 - 全部本機，不推送、不開 PR，不讀正式機目錄。
+
+## 2026-10-14T19:26:51+08:00 | G8L-212 | Web PR #72 唯讀差異複審 4 START
+
+- model=gpt-6.1-sol；effort=ultra；時間均為台灣時間（UTC+8）。
+- 範圍：amadiz1988-boop/terminal-arpg PR #72，fb4b61df..01f8fe56；repo detached HEAD=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50。
+- 驗證前次 LOW 的 CRLF 斷言修正、差異僅含測試與 KRM pin、暫存副本 LF／CRLF 正向 2 種及負向 6 種、本機 vitest 與 KRM 數字。
+- 唯讀產品與 PR 分支；循序測試；不做 Native 建置、合併或部署；不讀取正式秘密目錄。
+- 產出 REVIEW.md、DONE.md；完成後先 push CONTROL_LOG RESULT，再發 PR 與 Linear 留言。
