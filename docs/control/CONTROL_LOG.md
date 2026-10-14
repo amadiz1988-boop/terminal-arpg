@@ -1,3 +1,26 @@
+## 2026-10-14 19:17:48 +08:00 | G8L-105 / G8L-116 | 獨立 sol 差異複審 RESULT
+
+判定：CLEAN。產品差異 findings：HIGH 0／MED 0／LOW 0；model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1。只涵蓋指定差異，FULL_CI_GREEN=NO，產品驗收與正式發布仍未完成。
+
+範圍：Web #62 7fb91df29f7c8a9d64dafb7c42d30285aec52e56..f8846397f0e8e516c5f4214f09502991871647c9，merge=90ac9ceaffa06fe5576bfc5bf4542bc2f96d7b16，main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1；Native #5 8635bc91ce457a31daa72e966137f68abef85722..263b46c046eaf7bad58d87866aeec26f26691946，main=def4c7dfeeff6e6447d232df9150274dd55de54e。結束前再次以 GitHub 連接器核讀兩端 head/base 未變、PR均open。
+
+合併核驗：兩個 merge parents 恰為原 PR head 與指定 main。Native merge tree 完全等於 git merge-tree 自動合併結果，tree=6fc4316c4de06d1fc6b396569d5705aa44cf29a8。Web 自動合併 tree=84d3420079ffb05600d80143f18c38dc6733fe48，與實際 merge 只差已知兩份衝突文件；其餘所有 Git blobs 相同。CURRENT_STATUS 兩端非空行依序完整保留、144個二級標題無重複。registry JSON合法、物件keys及IDs無重複，44tools／27gaps與merge-base三方預期內容聯集完全相同，兩端新增與main更新均保留。
+
+f8846397 parent=90ac9cea，只在 tests/ops/native-combat-log.test.ts:19 新增一行 MONSTER_ZENY 預期，1 insertion／0 deletion，與現有allowlist相符；runtime零變更。五份SQL的old/new/pin Git bytes全相同；enum SQL349bytes，SHA256=80b9c3abe98f0c470aa30b876ab43ffd6737b71504732834aa649ce53ed628ff。原四個SQL stage、sql_extensions、legacy tooling_ref、schema manifest與self-check pin01fc02c43b8933b179b7ac3c22b4e554011c020a未變；source pin8635bc91保留ancestry，Native writer/contract與reference enum順序、MONSTER_ZENY來源rathena.mob.drop一致。
+
+採用既有exact SHA本機CI，沒有重跑CI或Native build。交接69份artifacts存在、bytes/SHA256全部相符，Vitest JSON、原始KRM TAP、build-results的source SHA/command/exit code與比較報告一致。Web Node22.23.3 Vitest兩端133PASS／0FAIL；KRM main580、merged598PASS，兩端0FAIL／2SKIP；structure/scenario兩端PASS。Native Windows Debug PRE/RE main與merged各2PASS／0FAIL，CL=/utf-8、/m:2、CL_MPCount=2、warnings-as-errors。保留早期Node24單次PowerShell timeout與codepage936 C4819診斷，不計入最終PASS。本輪40項靜態核驗全部PASS。
+
+已知gap：Linux npc_db_validation PRE/RE無Linux GCC11與隔離MySQL，SQL import／yaml2sql／map-server --run-once NOT_RUN。與main失敗是否一致為UNKNOWN，【資料不足，無法確認】。處置RETURN_TO_USER：保留缺口，待具備隔離環境補證；唯讀本輪不建環境或啟動runtime。產品差異無finding，處置NO_FIX，停止擴大複審。Windows本機證據不當作GitHub Actions、跨平台全CI、live或Production通過。
+
+證據位於 C:/Users/Administrator/.codex/worktrees/zeny-review-run/evidence：REVIEW.md、AUDIT.json、audit.py、兩端old/main對照清單、INITIAL_0/1.json；交接CI來源僅指定zeny-sync-run/evidence。DEBUG_TOOL_GATE=NOT_USED，理由NON_RUNTIME_CHANGE，靜態唯讀複審依使用者採用exact-SHA既有產物；DEBUG_EVIDENCE.md已通過現有checker及--final，DEBUG_TOOL_CHECK=PASS sha256:18c07f6ece586d49。
+
+START control-log=fe3787113056602a330d8c77b7ea93bf6be059ae，普通push、遠端SHA、單一變更檔、零衝突標記已核對。START Linear G8L-105=437c9e37-c588-477d-a57b-8e10d610704c、G8L-116=7a9dee4f-e264-4dda-91c4-56c81a9cce5a；PR Web#62=6167013536、Native#5=6167013977。首次空內文已更新同一留言為完整原文，Linear核讀一致，沒有新增重複留言。
+
+執行例外：初始定位讀了zeny-sync-run三個.git指標，超出evidence限制；未修改，後續只讀指定交接檔及evidence。本run初次Web checkout自身session因LFS下載中斷，僅重建本run初始index/checkout；未終止非本run程序。產品Web/Native均clean，CONTROL_LOG只新增START/RESULT，保留既有條目、bc9a3a33與_tmp_clog.md；未碰eris-run。產品修改/push、合併、Production、DDL、部署、restart、live/Browser、付費工具均NOT_RUN，沒有使用本機憑證呼叫GitHub API。全專案進行中分支數未盤點，無新增產品分支。
+
+本RESULT自身commit/pull --rebase/push與同步尚未執行。依序推送CONTROL_LOG後，完整原文同步G8L-105/G8L-116及Web#62/Native#5，最後RESULT.md記錄最終commit與留言IDs。本地審查reports/evidence保留本run，不加入產品Git。
+
+
 ## 2026-10-14T19:14:37+08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 START
 
 model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1；時間為台灣 UTC+8。依使用者18:27部署授權與專案管家19:03技術決定，在 cardrate5d-deploy-run 執行單項正式設定部署。
