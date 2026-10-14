@@ -1,3 +1,16 @@
+## 2026-10-14T21:36:23+08:00 | G8L-125 | 倉庫扣卡裁定與轉蛋收尾 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1、Codex CLI 命令列及本 session turn_context。
+工作：接續 krmfix-run，記錄使用者 2026-10-14 21:23 裁定「轉蛋兌換時，卡片可直接從倉庫扣用，不必先領到背包」，核對交易契約、補直接相關回歸、本機 Vitest／工具測試／KRM 自檢、指定 temp worktree __pycache__ 清理及 PR 收尾。
+授權：專案管家 21:30 轉達使用者，涵蓋 CONTROL_LOG 與 Linear 寫入；不合併、不部署、不操作正式機或玩家資料。
+產品分支 feat/G8L-125-gacha-web-transaction 已由 g125-krmfix-run 佔用，本 run detached；只以 git push origin HEAD:feat/G8L-125-gacha-web-transaction 普通推送。
+已知 source SHA=8e76c540df996d0a1d6092b1a6bd300b212a815e；前序 KRM pin=171899ce464c745f4c2c042ea37218187eac6c0d；前序 START=de76d8eb、RESULT=013b1dc7。
+產品 push／PR／本輪測試／清理尚未執行；部署與 merge 禁止。已知 Native 僅拒絕型契約，redeem 只有 inventoryGeneration，倉庫扣卡成功路徑未實作；核對後如實標明 Native 缺口。
+範圍卡：驗收為裁定可追溯、既有拒絕契約與新增回歸測試、指定快取清理及 PR／日誌同步；問題等級正確性；沿用既有 transport；估計 4 至 8 檔約 250 行；不擴充玩法、依賴、UI 或發布流程。
+下一步：先同步此 START 至 Linear，再完成上述授權工作；QUESTIONS #7 已插卡政策及其餘未決事項保持 OPEN。
+本筆日誌 commit SHA 與 push／Linear 同步結果在產生後於本次對話及 RESULT.md 回報；當下尚未執行。全專案進行中分支數未確認。
+日誌修復 FIX_MINIMAL：origin/control-log ac522ce2 已提交三行 Git 衝突標記，僅移除標記，G8L-171 與 G8L-220 原有紀錄逐字保留；bc9a3a33 歷史與 _tmp_clog.md 保持。
+
 ## 2026-10-14T21:34:23+08:00 | G8L-220 | START 角色 150040 掛機救援
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。
