@@ -1,9 +1,0 @@
-G8L-222 SUPPLY_WEIGHT_NATIVE_ROUTING_REQUIRED
-時間：2026-10-14 21:09（台灣時間）
-API_SPEC 已於 e54ac413acb794993c416f218e9d01a634d672f8 本機提交。
-指定 Web worktree 未包含 Native src/map/persistent_agent.cpp。
-本機 Native origin/main 快取 def4c7dfeeff6e6447d232df9150274dd55de54e 的 M1SupplyBuyRule／parse_m1_supply_policy 只支援 minAmount/maxAmount；購買 quantity = maxAmount - current，重量檢查使用 max_weight。
-百分比總和、item DB 重量、先存倉後重新計算及每筆交易上限需接入 Native。
-所需路由：本任務可修改的 Native checkout、基線 SHA、所屬分支與 owner。
-依 PROMPT.md「遇到不確定就寫 BLOCKED.txt 停下，不要猜」停止來源施工；保留 API 契約供 UI 檢閱。
-未修改 gameplay source、Production、app.js、dashboard.mjs、CONTROL_LOG 或 Linear；未 push、PR、合併、建置或重啟。
