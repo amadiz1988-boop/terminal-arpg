@@ -14766,3 +14766,9 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - worktree: .codex\worktrees\g125-wrapup-run（detached 8e76c540，接續 krmfix-run：pin 171899ce / START de76d8eb / RESULT 013b1dc7）
 - PID: launcher powershell 19208 → node 46644 → codex 37008（BelowNormal，hidden）
 - 目標：記錄使用者 21:23 裁定（轉蛋可直接扣倉庫卡片）至 QUESTIONS.md 與 Linear；必要時實作＋測試＋本機 CI；清 krmfix 暫存 __pycache__；PR 限 10 組內；不合併、不部署
+
+## 2026-10-14 21:35 | G8L-223 | START 續跑（撤銷 2122 STOP）
+- model=gpt-6.1-sol effort=ultra
+- Native repo worktree g223-portal-loop-run（branch fix/G8L-223-map-exit-portal-loop，基於 f2e0234），codex PID 29764（launcher powershell 9380）
+- 範圍：修 MSB4057、循序 Native 建置+測試、本機 CI 過開 PR；不合併不部署；補給路線屬 G8L-222
+- 舊 RESULT/BLOCKED/EXITED 移至 prev_2129\
