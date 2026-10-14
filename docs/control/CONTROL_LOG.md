@@ -1,3 +1,11 @@
+## 2026-10-15T03:00:35+08:00 | G8L-103 | MERGE START PR #80 → main（head 4cccc687）
+- 專案管家 02:57 核准合併與部署；model=Grok Bot executor。
+- 4cccc687＝fa676fa1 一般 merge origin/main ad4d3b11（無衝突），fast-forward push，無 force。
+- 重跑：login-register 22、login-register-backend、google-oauth-account PASS；node --check PASS；vitest 203/203 PASS。test-service-entry-admission、test-krm-web-only-inputs 失敗為 merge-base 既有。
+- 合併後依單項部署 v2 部署 #80，須等 20261015T025027-g8l28-g8l222 DONE。
+
+Refs G8L-103
+
 ## 2026-10-15T02:59:07+08:00 | G8L-232 | START full run v162
 - model=gpt-6.1-sol effort=ultra；依 launch-v162.ps1 命令列，服務端模型未另量測。
 - 工作目錄：C:/Users/Administrator/.codex/worktrees/g232-full-run；沿用 g232-web / g232-native，不另開產品工作樹。
