@@ -1,3 +1,11 @@
+## 2026-10-14T20:29:23+08:00 | G8L-145 | G8L-145: PR 75 合併 main 6678ce85 解衝突並 re-pin RESULT（claude-opus-5-5）
+
+- 狀態：SOURCE_READY，請 Codex sol 小範圍差異複審 e82157e9..39ec2985。model=claude-opus-5-5 effort=medium。START log=3c2533e0；Linear START=fecf5876-5d2d-4f03-b21f-f9a285689204。
+- 為何 merge 不 rebase：分支已 push、禁止 force push，rebase 必須改寫歷史，故比照 #72 ce68f118 把 main 合併進分支。
+- 4cc28da3「G8L-145: 合併 main 6678ce85」：唯一衝突 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN（main 4510056b vs 分支 01ce52b9），合併時取 main 值；合併後相對 main 只差 favicon 三檔（dashboard/index.html、package.json、scripts/test-dashboard-app-icon.mjs）。
+- 39ec2985「G8L-145: continuation 自檢起點改釘合併 main 6678ce85 提交」：獨立 commit 只改 krm-rehearsal.mjs，pin 改到 4cc28da3（合併提交帶入產品檔，比照 #72 01f8fe56）；allowlist 不變。一般 push e82157e9..39ec2985 成功。
+- 測試（依序、單一執行）：head vitest 首跑 145/1，失敗為 ro-world.test.ts「30-minute accelerated diagnostic」5000ms 逾時（與 G8L-212 L1 輪所見同一 flaky），整套重跑 146/146 PASS；main 6678ce85 vitest 146/146。test:app-icon PASS。完整 KRM（ci.yml 同 skip-pattern、concurrency=1）head 610 項 609 PASS/0 FAIL/1 SKIP，main 6678ce85 同為 609/0/1，無新增失敗。
+- 未做：瀏覽器／iPhone 實機未跑、未部署、未 merge PR；不讀正式機目錄、不全檔案系統搜尋、不 force push、不 push main。Web main 凍結中，#75 仍依 Codex 排在 #62 之後合併。
 ## 2026-10-14T20:21:56+08:00 | G8L-145 | STOP pr75-m1b-run 已安全結束（專案管家 20:19 核准）
 
 - 動作：20:20 寫入 DECISIONS_2020_STOP.md（UTF-8）要求於安全點停止、禁止合併/推送/部署。run 於 2026-10-14 20:21:25（台灣）自行結束，EXITED.txt exit=0；codex PID 15940 與 launcher PID 33776 皆已不存在。未強制停止任何程序。
