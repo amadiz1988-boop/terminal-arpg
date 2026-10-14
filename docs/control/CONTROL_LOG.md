@@ -1,3 +1,10 @@
+## 2026-10-15T07:45:00+08:00 MERGE START G8L-90 PR #104
+- repo: amadiz1988-boop/terminal-arpg, branch fix/G8L-90-desktop-classification-3x3
+- head: 62aafd10e28b184bf18e0c6b33f6b9500d4a0ef5 (merged origin/main a516366e as de3a2f81, plus P2 fixes)
+- review: Sonnet 5.5 medium VERDICT CLEAN (2 Lows, no action needed)
+- local CI (E:): vitest 214/214, lint/tsc OK, Player tooling 63, KRM 631 (+1 skipped), merchant browser desktop+mobile PASS, 3 negative controls FAIL as expected
+- method: normal merge, pinned to the head SHA
+
 ## 2026-10-15 07:43:52 UTC+8 | G8L-102 | g102-svcentry-run MERGE START Web PR #107
 
 model=gpt-6.1-sol effort=ultra；本run launcher及fresh-context codex exec命令列已核對。
