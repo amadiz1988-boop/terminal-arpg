@@ -1,4 +1,4 @@
-# G8L-TBD 補給負重設定 API
+# G8L-222 補給負重設定 API
 
 本任務基線：Web main `6678ce85`。本文件固定 Claude UI 的欄位契約；Native 接入與驗證狀態見 `RESULT.md`。
 
@@ -26,9 +26,9 @@
 }
 ```
 
-- `itemId` 為數字，支援現有紅水 501、橙水 502、黃水 503、白水 504；每個 ID 最多一筆，固定依 ID 升冪執行。其他藥水新增前需確認既有 Native 採購及商店支援。
+- `itemId` 為正整數，上限沿用現有 Native ID 邊界 1,000,000。紅水 501、橙水 502、黃水 503、白水 504 為例；每個 ID 最多一筆，固定依 ID 升冪執行。實際藥水資格及商店支援由 Native item DB／採購白名單驗證，UI 不自建權威清單。
 - `weightPercent` 為有限數字、非負、最多兩位小數，表示該藥水總持有重量佔角色最大負重的百分比。缺少的 ID 視為 0；0 表示該藥水不採購。
-- `version` 固定 1，rules 最多四筆，物件及列接受上列鍵名。
+- `version` 固定 1，rules 最多 32 筆，沿用 Native buyRules 數量上限；物件及列接受上列鍵名。
 - 所有列百分比總和含停用藥水均不得超過 `weightTriggerPercent`。上限調低時須一併送出符合新上限的配置。
 - 瓶數 `minAmount` 保留為既有觸發門檻；百分比模式的目標由 weightPercent 決定，`maxAmount` 保留供舊設定追溯，不能拿它覆蓋百分比目標。
 - 未選百分比模式的舊設定保留原狀。新百分比物件的缺省規則為空陣列，總和 0；首次啟用先完成下述遷移或由玩家明確設定。
@@ -58,7 +58,7 @@
 
 `weightPercent = ceil(maxAmount × itemWeight × 10000 / maxWeight) / 100`
 
-僅遷移已啟用的 501 至 504 採購規則；停用列為 0。保留原 minAmount/maxAmount。總和超上限時按比例缩減，使用前述基點取整與餘數規則。遷移結果與是否縮減須供 UI 顯示並由玩家儲存。角色 maxWeight、itemWeight 缺失或無效時回報 `SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE`，保留舊設定；UI 不推算重量、不給任意百分比預設。
+僅遷移 Native 驗證為藥水的已啟用採購規則；停用列為 0，非藥水原設定保留。保留原 minAmount/maxAmount。總和超上限時按比例縮減，使用前述基點取整與餘數規則。遷移結果與是否縮減須供 UI 顯示並由玩家儲存。角色 maxWeight、itemWeight 缺失或無效時回報 `SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE`，保留舊設定；UI 不推算重量、不給任意百分比預設。
 
 ## 補給執行契約
 
@@ -73,4 +73,4 @@
 - `ops/ro-stack/dashboard.mjs`：readPlayerConfig、savePlayerConfig、configureSavedNativeSupplyPolicy。
 - `ops/ro-stack/dashboard/config-schema.mjs`、`config-storage.mjs`：設定驗證、角色持久化。
 - `ops/ro-stack/persistent-agent/native-supply-policy.mjs`：送往 Native 的採購契約。
-- Native `src/map/persistent_agent.cpp`：M1SupplyBuyRule、parse_m1_supply_policy、m1_switch_storage、m1_switch_shop、m1_switch_complete_leg。現有 maxAmount 瓶數契約須由所屬 Native 任務接入百分比。
+- Native `src/map/persistent_agent.cpp`：M1SupplyBuyRule、parse_m1_supply_policy、m1_switch_store_items、m1_switch_sell_and_buy、m1_switch_arrival。現有 maxAmount 瓶數契約須由所屬 Native 任務接入百分比。符號核對來源為本機快取 `origin/main` 的 `def4c7dfeeff6e6447d232df9150274dd55de54e`，尚未指定為本任務施工基線。
