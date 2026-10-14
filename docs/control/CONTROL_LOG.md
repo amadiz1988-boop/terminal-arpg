@@ -1,3 +1,12 @@
+## 2026-10-14 10:47:26 +08:00 | G8L-195 | 05-deposit-150040 WRITE START
+
+工作：已授一次性兩角救援，存入獸皮237個，保持財產於同帳號倉庫，降至低於70百分比。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=service_storage_deposit，command_id=f8e9e151-b5f9-4d60-9585-3b0b625b3325，expected_revision=700，payload={"npcName":"#G8L_HubStorage","targetMap":"g8l_hub","accountId":2000038,"charId":150040,"storId":0,"itemId":919,"quantity":237,"inventoryGeneration":40,"storageGeneration":10,"storageMenuIndex":1,"inventoryIndex":20,"itemIdentity":{"attribute":0,"bound":0,"cards":[0,0,0,0],"enchantGrade":0,"equip":0,"equipSwitch":0,"expireTime":0,"favorite":0,"identify":1,"internalId":7003,"itemId":919,"options":[{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0},{"id":0,"param":0,"value":0}],"refine":0,"uniqueId":"0"}}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:46:42 +08:00，04-progress.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(14,26)，HP=1/2435，weight=18225/24300，Zeny=203572。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14 10:46:13 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 複審 START（Claude Cli 管家）
 
 對象 = Web PR #62 新 head 7fb91df29f7c8a9d64dafb7c42d30285aec52e56（上次審查 6b578f35，本次差異 1 個 commit、12 個檔案）；Native PR #5 新 head 8635bc91ce457a31daa72e966137f68abef85722（上次審查 45de1b3a，本次差異 1 個 commit、6 個檔案）。開發方稱已修正 H1、H2、M1-M3，並記錄 LOCAL_CI_PASS（CONTROL_LOG 5ec8a76e）。前次審查 RESULT 見 control-log 58fadc88。
