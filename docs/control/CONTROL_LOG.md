@@ -1,3 +1,13 @@
+## 2026-10-14T14:00:29.526365+08:00 | G8L-202 | RESUME VERIFIED STATE
+
+- 依 PROMPT.md attempt 2 接續前次中止點；已核對 Native status/log、CONTROL_LOG 與 Linear G8L-202、G8L-207。沿用已完成的 START 6d26ed854931030c75a258cfb6a7281ffd58b4d8 與基線決策 2726875c55744548d87029fed0ba1148235586d5，兩筆均已同步 Linear，沒有重複寫入。
+- 基線 efd82db5834a6e0460764f32c7e3fbd76431230b：84 入口、64 PASS、20 FAIL。Part 2 為重複類別；4 個依賴外部歷史輸入的情境維持 NOT RUN。
+- 前次測試修復已在本地 bc5e2516be2d2bf4c97166ab4831fa66f81e8b61 提交，24 個 tools 檔案、259 insertions / 101 deletions；src、conf、db、npc、sql-files、3rdparty、建置專案與基線沒有差異。
+- 修後全套 after/ 僅 manifest 與空白第一份 log，沒有 results/summary；沒有殘留 CI 或建置程序。Release 亦未執行。保留中止證據，從新輸出目錄完成完整離線 CI、canonical 13-program wrapper 與乾淨 Release。
+- 按 attempt 2 將未推送的本地 commit title 更新為 G8L-202: 格式，保留 Refs G8L-202；只變更 commit metadata，tree 保持。Native 分支不推送、不開 PR；Production 寫入與遊戲服務啟動均為 0。
+- 遊戲行為邊界已獨立記錄 G8L-207，沿用該卡，不重複開卡。完成後寫 UTF-8 RESULT.md，記錄 exact HEAD、完整 before/after 與 CONTROL_LOG SHA。
+
+
 ## 2026-10-14T13:59:28+08:00 | G8L-206 | IN-PROGRESS BRANCH INVENTORY (cap 10)
 
 中控裁定 13:51（使用者 13:53 同意維持上限 10）：實際清點 open PR + 本機未推進行中分支。算法：pin/、archive、舊歷史與 control-log 不計；一卡一分支理想，但 Web/Native 分庫各自計數。上限 10，每條都算。
