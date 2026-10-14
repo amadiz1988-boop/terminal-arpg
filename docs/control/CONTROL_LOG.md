@@ -8632,3 +8632,24 @@ risks:
 
 - 審查 Web draft #64 head 256d8c20 對 origin/main；同時讀 Native 本機 worktree stuck-root-fix-native（HEAD 7c5baef，未 push）。唯讀，不讀正式機目錄，不合併（轉蛋 freeze）。
 - 重點：是否根本修正 F1–F4（不再復發／既有卡死自動恢復／重啟不再卡／玩家可自救），以及 Native 配套是否存在。
+## 2026-10-14T11:19:25+08:00 | G8L-191 | Web #64 review RESULT (claude-opus-5-5 medium)
+
+判定：NOT CLEAN（2 HIGH、2 MEDIUM、3 LOW）。Web #64 head 256d8c20 本身方向正確（F1 Stop 出口、F4 有界重試），但 F2／F3 與重啟行為依賴的 Native 沒有推送、沒有 PR，因此目前不是可上線的根本修正。不合併（轉蛋 freeze）。
+
+問題清單：
+1. HIGH｜Native src/map/persistent_agent_afk_restore.inc:28-36（stuck-root-fix-native 未提交、混入 G8L-193 的 WIP）：重啟時停在 STORING／SELLING_AND_BUYING 直接 quarantine("SUPPLY_TRANSACTION_RESULT_UNKNOWN")，ARRIVED_PAID 恢復失敗也 quarantine。main 與 7c5baef（persistent_agent.cpp:7806-7822）是轉 BLOCKED＋SUPPLY_RESTART_RETRY_REQUIRED、玩家可 Stop。Web farm-map-supply-preflight.mjs:43,47 只接受 SUPPLY_RESTART_RETRY_REQUIRED → 契約不一致，重啟後玩家無法自救（退步）。修法：交易結果不明改寫 BLOCKED（不重播交易），保留 Stop／新指令出口，只在 CAS 失敗才 quarantine。（git 已獨立驗證）
+2. HIGH｜Native 整體：fix/G8L-191-stuck-farm-recovery 只在本機（7c5baef，ahead 2／behind 7），origin 無此分支、無 PR；未提交變更混入 G8L-193（persistent_agent_afk_*.inc 三檔 untracked、test-afk-loop.*）。F2、F3 與 F1 重啟行為都依賴它。修法：G8L-191 與 G8L-193 拆分支，提交並推送、開 Native PR 審查；Native 先於 Web 部署，Native 驗收前 Web #64 不上線。（git ls-remote 已獨立驗證）
+3. MEDIUM｜Native persistent_agent.cpp:6249-6263、:6513、persistent_agent_hunt_safety.hpp:170：程式中沒有 SUPPLY_ZENY_INSUFFICIENT；可買數量 0 時 continue，budgetLimited 容許 SUPPLY_ITEM_LOW，角色會不帶藥回獵場、300 秒後再補給，直到付不起回程才 SUPPLY_RETURN_FUNDS_BLOCKED。F3 未依文件「錢不夠在世界樹待機」。部分購買屬 G8L-194／G8L-196 已定案範圍，應與其一致。
+4. MEDIUM｜Web ops/ro-stack/persistent-agent/farm-map-supply-preflight.mjs:17：超重改判 SUPPLY_REQUIRED，但 Native main supply_preflight_reason（:3924-3937）只回 SUPPLY_ITEM_LOW 且切圖 storage 仍 false → 只有 Web 時超重角色被拒（有上限，非退步，但 F2 未修）。修法：Native 先上，或加 capability gate。
+5. LOW｜Native persistent_agent.cpp:10192-10195：內部重試耗盡後 attempt 重設 1 並立即重跑，實際約每 5 分鐘 3 次無限循環。修法：耗盡後 return，等事實改變或新玩家指令。
+6. LOW｜Web dashboard.mjs:3119、farm-map-supply-preflight.mjs:29：mayRetryFarmSwitch 未使用 revision，耗盡的 intent 換 revision 也不放行；:3119 在到達清除（:3123）之前。
+7. LOW｜Web dashboard.mjs:3781：blockedSwitch 未檢查 stage，idle-parent 旅程中按彩虹會自動 stop_farm。修法：Native 合入後改 pending.stage === 'BLOCKED'。
+
+F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自救）：
+- F1：有出口但需 Native 新指令取代（7c5baef 10475-10500、10717-10728）／否，需玩家操作／只有 Web 時 Stop 可用；Native WIP 交易中重啟會 quarantine（#1）／是，只靠 Web 即成立（web-canary Stop、dashboard.mjs:3781）。
+- F2：僅靠 Native（7c5baef 10561-10566、10613-10616、10652-10661）／否，需重新選圖／STORING 中重啟 quarantine（#1）／Native 上線後可。
+- F3：部分（#3）／否／依賴 Native／Stop 與新指令可。
+- F4：是，Web 3 次＋300 秒（dashboard.mjs:3329-3340）／是／是，attempts 持久化；deferred 6 次上限只在記憶體（:3250）／是。
+
+測試（本機，GitHub CI 因額度封鎖）：vitest tests/stuck-farm-recovery.test.ts 15/15 PASS；全套 vitest 148/148 PASS；scripts/test-farm-map-supply-preflight.mjs cases=12 PASS；node --check dashboard.mjs PASS。Native 未編譯測試（未推送、含 WIP）。
+審查唯讀，未讀正式機目錄，未改任何分支。
