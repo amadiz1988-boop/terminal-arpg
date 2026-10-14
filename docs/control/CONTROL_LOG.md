@@ -1,3 +1,13 @@
+## 2026-10-14 21:27:26 +08:00 | G8L-207 | START 獨立拆分審查（207／211）
+
+- model=gpt-6.1-sol effort=ultra。
+- 獨立審查 G8L-207 與 G8L-211；本 run：native-split-2014-review-run。
+- 兩份作者 RESULT.md 均為 STATUS: DONE。207 exact head eade537d9bcfc14d2c2f15eb50c4fb0454d6e68a；211 exact head 8e458e0f86f2623f52f57e705f5adfec8d3fd922。
+- 兩條分支 merge-base 已核對為 def4c7dfeeff6e6447d232df9150274dd55de54e。來源 0fb8cb88e5e71e856d52c3579a3de58b6c2725ed；193 依 DECISIONS_2014 使用 PR9 cbf84ae1a737e2647140809ff7ecbf6215af00a3。
+- 已讀 DECISIONS_2014 與 Web FREEZE；僅 detached worktree 唯讀審查、本機測試與 incremental Build。Native origin/main 已前進，本次固定使用指定 base。
+- 逐 hunk 檢查卡別、來源完整性、正確性、回歸及安全性；自行重跑測試，Native build 循序 /m:1，開始前等待其他 MSBuild/cl，不 kill。
+- 不修改、commit、push 被審分支，不開 PR、不合併、不部署、不重啟服務、不操作玩家或正式資料。CONTROL_LOG 使用自有 clone，保留 bc9a3a33 祖先與既有 bytes，共享 _tmp_clog.md 不讀改搬移。
+
 ## 2026-10-14T21:17:44+08:00 | G8L-222 | 補給負重百分比滑桿 UI START
 
 model=claude-opus-5-5（Opus 5.5）effort=medium；執行者 Claude Cli 管家（Claude Code 於 WIN-ROC1OKI84D9，隱藏 cmd /c）。使用者 21:00 核准，專案管家經 Codex 派工。
