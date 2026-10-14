@@ -1,3 +1,12 @@
+## 2026-10-14T16:19:48+08:00 | G8L-197 | Web PR #69 sol 差異複審修正 START
+
+Refs G8L-197
+
+時間：2026-10-14T16:19:48+08:00（台灣時間）。執行者：Claude Cli 管家（Claude Code CLI model=claude-opus-5-5 effort=medium）。分支 fix/G8L-197-merchant-reason-messages，起點 head e5b8c2d2。
+依 sol 差異複審（CONTROL_LOG 2db4346e）修正：
+- H1：JSON 502 等 gateway／5xx 仍被判為終止拒絕而清 pending id、解鎖。改為只有伺服器明確業務拒絕（具名 reasonCode／命令終態）才解鎖；所有 5xx 與 gateway 錯誤（不論是否 JSON）維持鎖定並以同一 requestId 重送／核對。
+- M1：Dashboard 重啟後先讀回同一 requestId 各階段（含衍生 stop）的終態，對原 stop 的 REJECTED 重播原失敗，不再重排傳送、不重複 cancel。
+以真實 serviceRequest／Dashboard 函式加測試；跑本機 canonical CI 並與 main 比對。不讀 Production、不 force push、不 push main、不合併（gacha freeze）。完成後請 Codex sol 差異複審。
 ## 時間 | 卡號 | 標題
 ## 2026-10-14T16:10:48+08:00 | G8L-184 | Web #71 release 路徑審查 RESULT：NOT CLEAN
 
