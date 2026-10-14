@@ -1,3 +1,14 @@
+## 2026-10-15T03:54:31+08:00 | G8L-125 | START Web PR #96 複審修正與獨立複審
+
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端模型未另量測。
+- repo=amadiz1988-boop/terminal-arpg；branch=feat/G8L-125-gacha-web-transaction；起始 HEAD=e5b1835a7f746ab843b34b5b174fc2309c8de4bf，開工 git ls-remote 完整相符。
+- run=C:/Users/Administrator/.codex/worktrees/g125-web-fix2-run；fresh clone=./repo。舊 g125-web-pr-run、g125-web-fix-run 唯讀；已複製核讀前次 RESULT、REVIEW 與 PR comment 6176784214。
+- 範圍：R1 原 UUID/revision/payload 重試、查詢、UNCERTAIN 禁重送與 reload not-found 清鎖；R2 preview imports；L1-L4 四個新增 lint；merge main 解四檔衝突。預估產品 8 至 10 檔、250 至 450 行，另存本 run 證據。
+- 驗收：相關 unit/gacha/lint/typecheck 與新回歸，既有 main 失敗獨立列 NO_FIX/NON_BLOCKING；普通 fast-forward push 同一任務分支後，另起乾淨脈絡獨立 review exact head。
+- 容量預檢 PASS：freeBytes=127701221376、plannedBytes=2147483648、reserveBytes=107374182400。沿用既有 client/server/tests；BUG_FIX 不新增子系統或依賴。測試為 source/component/隔離 HTTP，Production/Native/Player 驗收不宣稱通過，無 Test Acceleration。
+- 禁止：合併 PR（Native #16 未就緒）、部署、服務重啟、正式機資料、force/main push、分支保護修改、kill 他人程序、秘密記錄、Serena、付費工具。僅使用指定 gh.cmd。
+- 本條 START 尚未提交與推送；完成收據存本 run，RESULT 同樣置頂 control-log。
+
 ## 2026-10-15T03:50:37+08:00 | G8L-227 | RESULT PR #91 Medium 修正與同 run 獨立複審 CLEAN
 
 - 不確定性：驗證限來源／DOM fixture 與 Native 離線 harness；真實 Player Browser、Native runtime、正式延遲與 Production 未測；服務端與子代理實際 model／effort 未另量測。
