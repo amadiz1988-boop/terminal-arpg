@@ -1,3 +1,13 @@
+## 2026-10-15T06:02:14.7113355+08:00 | G8L-231 | g97-merge-run START review F1 最小修正
+
+- model=gpt-6.1-sol effort=ultra，依本 run launcher 核對。
+- Web PR #97，branch=fix/G8L-231-map-restart；main 同步 head cf73a441e51aad136125ac65ba4e58045855eabe 已普通推送。完整本機 ci.yml及repo checks10步完成，Player62PASS/1FAIL與固定main1318242c同Merchant斷言；NEW_FAILURES=[]；KRM631PASS/0FAIL/1SKIP，npm209/209、lint、structure、入口、diff PASS。
+- fresh-context reviewer01a13c69-cded-7cc3-af74-917062265421，11檔完整review NOT_CLEAN；唯一F1=FIX_MINIMAL：canonical task未核對SYSTEM/ServiceAccount，互動principal被停機前Assert-MapTask接受，後續非session0新map及復原被拒。只讀mock可重現，正式排程狀態UNKNOWN；原REVIEW-97.md保留，reviewer已關閉。
+- 同owner/scope完成3檔10 additions/2 deletions最小修正：Assert-MapTask兩行核對SYSTEM身分與ServiceAccount；mock加入三種SYSTEM表示與四種拒絕情境；契約同步一行。新回歸在修正前得到EXPECTED_ERROR_MISSING，修正後55/55 MOCK_ONLY PASS，無真程序/排程/port/Production。
+- 本筆START單檔普通push/readback成功後才產品fast-forward push。新產品commit已本機建立，產品push、本機CI複核、新head fresh-context獨立F1覆核、MERGE START、指定PRcomment與merge尚未執行。本筆自身commit/push尚未執行。
+- 後續保持原合併條件：精確新head、NEW_FAILURES=0、CLEAN、無他run open MERGE START；#96已live MERGED f9e3826ba274865affe9c45dae15e6e6ae62cab8，合併前仍重新核對共享gate。
+- 無部署、Production、正式停機測量、force、rebase、main push、保護變更或終止其他程序。E:資料/依賴/cache/TEMP及logs；外部留言限明示PR，LINEAR_SYNC=DEFERRED。下一步普通push、精確新head驗證、gate及合併，RESULT.md與完成日誌。
+
 ## 2026-10-15T06:01:41.9743068+08:00 | G8L-222 | g222-pr-run RESULT PR #103 OPEN，CI RED，NOT_MERGED
 
 - model=gpt-6.1-sol effort=ultra；依 launch-v162.ps1 與獨立 CLI header 核對，服務端實際模型未另量測。
