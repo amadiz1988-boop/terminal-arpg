@@ -159,7 +159,7 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
 一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
-- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表（含 inventory）。char 與 inventory 為 MyISAM，交易不能回滾。
+- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、`char`、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory（dashboard.mjs 頂層啟動 SQL 寫入／建立／ALTER 的表；login 只讀不列）。char 與 inventory 為 MyISAM，交易不能回滾。
 - 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
 - 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
 - 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
