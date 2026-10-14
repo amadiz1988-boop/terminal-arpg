@@ -20,6 +20,7 @@ import {prepareWebCandidateFiles,assertWebCandidateSourceRoot} from './krm-web-c
 import {verifyAbortSqlState} from './krm-abort.mjs';
 import {verifyDashboardCallerProof,verifyLiveDashboardOwnership,assertDashboardCurrentIdentity} from './krm-launch-ownership.mjs';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
+import {dashboardManifestArgs,assertDashboardEntryArguments} from './krm-dashboard-entry.mjs';
 import {assertRuntimeSupportEvidence} from './web-runtime-source-policy.mjs';
 import {REBOOT_ACTIONS,rebootEvidence,rebootProductEvidence,assertRebootReceipt,lifecycleView,lifecyclePlan,procdumpAttached,
   LIFECYCLE_SCHEMA,LIFECYCLE_MAX_ATTEMPTS,continuationDashboardOwnership,REBOOT_POLICY_SCHEMA,resolveRebootPolicy} from './krm-post-reboot-reconciliation.mjs';
@@ -276,7 +277,8 @@ function historicalObservation(c,b){
 function manifest(c){const m=external(c.manifestFile,c.manifestSha256);validateHeader(m);
   check(m.promotion_mode===c.profile.mode&&m.web_only_governance?.transaction_id===c.transactionId&&path.resolve(m.production_root)===c.root,'G95_MANIFEST_TRANSACTION_CHANGED');return m;}
 export async function precheckG95(args){
-  const c=context(args),m=manifest(c),b=await baseline(c);
+  const c=context(args);if(!c.testMode)assertDashboardEntryArguments(at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),dashboardManifestArgs({manifest:c.manifestFile,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE}));
+  const m=manifest(c),b=await baseline(c);
   const scope=admitScope(c,m,{owner:c.owner,product:b.product,current_fence:b.current_fence,
     native_sha:b.release.native_sha,asset_sha:b.release.asset_sha,baseline:b.baseline});
   check(b.asset_identity&&(isPrivateAddition(m.release_data)?
@@ -590,9 +592,7 @@ async function ownershipObservation(c,a,r,h){
 function invokeWeb(c,intent,rollback=false){
   if(c.testMode&&c.adapter?.deploy)return c.adapter.deploy(intent,rollback,c.action);
   const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',at(toolingRoot,'ops/ro-stack/deploy-dashboard-manifest.ps1'),
-    rollback?'-Rollback':'-Deploy','-Manifest',intent.manifest.path,'-ProductionRoot',c.root,'-OwnerTaskId',c.owner,c.profile.mode===V2_MODE?'-V2Transaction':'-G95Transaction',c.transactionId];
-  if(c.action==='resume-rollback')args.push('-V2RollbackContinuation');
-  if(rollback)args.push('-ReceiptPath',at(c.root,intent.receipt_path));
+    ...dashboardManifestArgs({manifest:intent.manifest.path,root:c.root,owner:c.owner,transactionId:c.transactionId,v2:c.profile.mode===V2_MODE,rollback,rollbackContinuation:c.action==='resume-rollback',receiptPath:rollback?at(c.root,intent.receipt_path):undefined})];
   const result=spawnSync('powershell.exe',args,{windowsHide:true,encoding:'utf8',env:windowsPowerShellEnv(),maxBuffer:8*1024*1024,timeout:900000});
   check(result.status===0&&!result.error,'G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT');
 }
