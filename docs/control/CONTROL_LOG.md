@@ -1,3 +1,12 @@
+## 2026-10-14 10:44:37 +08:00 | G8L-195 | 02-stop-150039 WRITE START
+
+工作：已授一次性兩角救援，清除原卡住切圖，等待CONFIRMED及IDLE。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150039，action=stop_farm，command_id=20fb3daf-5f05-4dce-b998-5be2f57bc2d3，expected_revision=535，payload={}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:43:34 +08:00，01-stop-confirmed.json）：mode=PERSISTENT_IDLE，phase=RECOVERY_BLOCKED，map=g8l_hub(16,29)，HP=244/244，weight=1020/20300，Zeny=474。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14 10:44:11 +08:00 G8L-171 Web PR #63 審查＋gb-gacha28 復原計畫 RESULT：CLEAN（PR）／TOOLING_FIRST（復原）（Claude Cli 管家）
 
 PR = terminal-arpg #63，審查 head c6c41bc48f88c72b8be91d672549e13f8ac366eb，base cd9e3b88。771f6505..c6c41bc4 只改了 krm-web-only-executor.mjs 的行數預算，等同同一段邏輯，已納入審查。START = control-log 8078a80f。
