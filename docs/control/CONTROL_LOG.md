@@ -1,3 +1,103 @@
+## 2026-10-14T16:56:44+08:00 | G8L-171 | Web #68 08236333 差異複審結果：CLEAN
+
+- 執行者：Claude Cli 管家，模型 claude-opus-5-5，effort medium，唯讀；b9c4db46..082363339c61738ae0a202646eb1a7d010429e3c，worktree tmp/r68d2；START a907d9ea，Linear 3ed14113；請求 CONTROL_LOG 3c5e8c9a／PR 留言 6164454099。
+
+全程只用 Read、Grep 和 git diff/show/log。沒有修改檔案，沒有執行程式，也沒有讀取正式機目錄或機密檔。
+
+**結論：上次的 2 個 MEDIUM 都已修好，舊 LOW 也都修好並有測試；本次沒有發現新的 HIGH 或 MEDIUM，只有新的 LOW。** fence 43 可以有條件執行，最關鍵的前提是 authority 要先重新登記，否則連派送都會被擋。
+
+## 1. 啟動、健康檢查、caller 證明、收據發布失敗時的自動回復
+
+- **[OK] 觸發範圍已擴大**：FILE_REPLACEMENT、DASHBOARD_START、RECEIPT_PUBLICATION 三個階段失敗都會回復，前提是成功收據不存在（`krm-dashboard-web-only.ps1:179`）。candidate 健康檢查失敗、caller 證明失敗、PID 沒變，都發生在 DASHBOARD_START 階段，所以一併涵蓋（:157-161）。
+- **[OK] 回復順序**：`Restore-WebOnlyRuntime`（:58-73）的步驟如下：
+  - 先核對 ownership 與 Native PID。
+  - 停掉正在跑的 candidate，並驗證行程身分（`deploy-dashboard-manifest.ps1:318-323`）。
+  - 還原完整 preimage，再啟動舊版 Dashboard。
+  - 健康檢查、caller survival、ownership 都通過，才恢復 watchdog。
+  - 最後確認 watchdog 和開始前的原值一致（:71）。
+- **[OK] 啟動中途失敗不會留下 candidate**：caller-job 失敗時會依行程身分停掉自己帶起來的 node（`dashboard-caller-job.ps1:86-97, 179-183`）。
+- **[OK] 原錯誤保留，收據反映實際狀態**：原錯誤一律往上拋（:193）。失敗收據的 `dashboard_stopped`、`runtime_observed`、`watchdog` 都是寫入當下實際查到的狀態（:184-191），上次的 LOW 已修。
+- **[LOW] DASHBOARD_STOP 階段失敗不會自動回復**（:138-141）。
+  - 這時檔案仍是原版，但 Dashboard 可能已經停了，watchdog 也已暫停。
+  - 正式回復入口可以處理這種狀態，而且 DECISIONS_1603 本來就沒列這個階段。
+  - 處置：NO_FIX，在營運文件記一筆即可。
+- **[LOW] 新建目錄清理失敗會讓舊 Dashboard 起不來**（:49-55 先於 :66 執行）。
+  - 如果 candidate 執行期間在本次新建的目錄裡寫了其他檔案，清理會丟出 `G95_WEB_RECOVERY_DIRECTORY_DRIFT`，舊 Dashboard 就不會重啟。
+  - 正式入口每次重跑都會遇到同樣情況，Dashboard 會一直停著。
+  - 處置：FIX_MINIMAL，把目錄清理移到 Dashboard 重啟之後，或改成只記錄、不中斷。
+- **[LOW] 停機時用的 `dashboard-service.ps1` 可能是 candidate 版本**：停機腳本取自正式機根目錄（`deploy-dashboard-manifest.ps1:380, 400`）。如果 manifest 有替換這個檔，回復時就是用 candidate 的版本來停機。
+  - 處置：NO_FIX，記錄在案。
+
+## 2. 不需要 deploy-receipt 的正式回復入口（v2-recover-web-payload）
+
+- **[OK] 入口確實存在，從 CLI 到 PowerShell 都接得上**：
+  - CLI 的 `v2-recover-web-payload` 對應到 `recover-web-payload`（`krm-release-executor.mjs:1618-1640`、`krm-web-only-executor.mjs:1219-1226`）。
+  - 派送時傳的是 `-Rollback -V2PayloadRecovery`，不帶 `-ReceiptPath`（`krm-dashboard-entry.mjs:165-166`），PowerShell 也會拒絕不相容的參數組合（`krm-dashboard-web-only.ps1:79`）。
+- **[OK] 權限與 lease／fence**：
+  - 入口會跑 `canonicalLiveAuthority` 和 `owned()`。
+  - 會要求 journal 為 READY、revision=1、lease 相同，而且 deploy-receipt 不存在（`krm-web-only-executor.mjs:624-628`）。
+- **[OK] executor 獨佔與原 PID**：
+  - `lockExecutor` 會把已死亡的舊 lock 改名為 abandoned 後才建立新的 claim。
+  - 原 attempt 的 executor PID 必須回 ESRCH（:632）。
+  - gate 會核對 attempt 的 pid/token 等於目前的 lock，dispatch 只能寫一次（:660-662）。
+  - PowerShell 端會確認父行程就是 claim pid（`krm-dashboard-web-only.ps1:2-13`）。
+- **[OK] hash 綁定**：staging、backup、prechange、manifest 都綁定 hash。現況檔案只接受 candidate、preimage，或 ADD 檔已刪除三種狀態（:633-646）。prechange 和 evidence 也列進 control_files，每次做 ownership 檢查時都會重驗（`krm-dashboard-web-gate.mjs:12`）。
+- **[OK] 可重入、不重放 candidate**：
+  - 最多 3 次 attempt（:651-654）。
+  - 成功後再跑只做重新驗證，不會重新執行（:691）。
+  - PowerShell 的回復路徑只有 restore，沒有任何部署步驟（`krm-dashboard-web-only.ps1:106-114`）。
+- **[OK] 人工程序文件與入口一致**：`g8l171-web-payload-recovery.md` 第 4、5 步的命令與參數，和程式完全對得上。
+- **[LOW] 原 executor 死了，但它的 PowerShell 子行程可能還在跑**：入口只檢查原 Node PID（:632），沒有檢查有沒有殘留的 `deploy-dashboard-manifest.ps1`。
+  - 殘留行程下次做 ownership 檢查時會因 executor.lock 改變而停下，所以風險只在一個步驟的空窗內。
+  - 處置：列為營運前提，派送前先確認沒有殘留行程。
+- **[LOW] 回復後沒有收尾路徑，lease 會一直停在 ACTIVE**：
+  - failed-closure 只要看到 run_root 存在就拒絕，而且允許清單裡沒有 `web.dispatch.json` 和 `payload-recovery/`（`krm-g95-failed-closure.mjs:85-93`）。
+  - 文件第 6 步已寫明「沒有可用契約就 STOP」，所以沒有誤導，但目前確實沒有可執行的收尾工具。
+  - postapply-closure 能不能處理這個狀態：【資料不足，無法確認】。
+- **[LOW] Node 端成功路徑沒有測試**：`recoverWebPayload`、`payloadRecoveryGate` 的成功分支、`verifiedPayloadRecoveryResult` 都沒有 fixture。
+  - `test-krm-payload-recovery.mjs` 只測輸入驗證和拒絕情況。
+  - PowerShell 端的 gate 是用 stub 取代的（`test-krm-web-dashboard.ps1:59, 768`）。
+  - CONTROL_LOG 也自己註明「完整 Node coordinator Production path 未實跑」。
+
+## 3. recovery_continuation 是否在新 head 重新登記
+
+- **現況**：新 head 沒有重新登記。這仍列為「CLEAN 合併後先重新登記，再跑唯讀 preflight」的營運前提（`g8l171-prb-hardening.md:22`、CONTROL_LOG 16:42 那筆）。
+- **對 fence 43 的影響（從程式碼推導）**：
+  - fence 43 的交易 ID `PC10_G8L169_WEBCD9E_FORWARD_20261014`，就是 `GACHA_CLOSURE_PINS.transaction`（`krm-gacha-predispatch-closure.mjs:20`）。
+  - 只要 authority 裡這筆 release 還帶著 recovery_continuation，所有 `v2-*` 動作都會先進 `validateGachaClosureAuthority`（`krm-v2-authority.mjs:752`）。
+  - 那個驗證只放行 `predispatch-precheck` 和 `close-predispatch`（`krm-gacha-predispatch-closure.mjs:17, 53`）。
+- **結果**：authority 若維持現在的 gacha closure 契約，`v2-apply` 和 `v2-recover-web-payload` 都會被 `GACHA_CLOSURE_ACTION` 拒絕。重新登記後的 authority 必須同時放行 forward 和 recover-web-payload；預計登記成什麼內容，【資料不足，無法確認】。
+
+## 4. 上次的 LOW
+
+| 項目 | 狀態 | 證據 |
+|---|---|---|
+| 回復失敗時 dashboard_stopped 與實際不符 | [OK] | 改由實測決定 `web-only.ps1:184-191`；測試 `RECOVERY_ACTUAL_STATE` |
+| PayloadBudget 套到回復與 finally | [OK] | `krm-dashboard-phase.ps1:53`，catch 與 finally 時設定豁免旗標；測試 `RECOVERY_BUDGET_EXEMPT_AUTH_RETAINED` |
+| 新建目錄殘留 | [OK]（衍生出上面第 1 項的 LOW） | `web-only.ps1:22-34, 49-55`；巢狀 ADD 測試 `OWNED_EMPTY_DIRECTORIES_REMOVED` |
+| 舊格式無後綴的 allocation gate | [OK] | `krm-durable-record.mjs:12-21`：要同交易、mkdir 之後寫的 claim，且 ESRCH 和 30 秒逾時都成立；活著的、沒 claim 的、claim 較舊的都保持 BUSY，三種情況都有測試 |
+| directory_fsync 發布後失敗 | [OK] | `deploy-dashboard-manifest.ps1:339-344` 只刪除 hash 完全相同的收據；fault injection 測試 `FSYNC_NO_SUCCESS_RECEIPT` |
+| watchdog 在 TestMode 下沒有實質檢查 | [OK] | fixture 的狀態現在真的會切換（:442、:453）；收據也加了 watchdog 欄位 |
+| 測試缺口（ADD 已放上、啟動失敗、健康失敗、回復失敗、正式入口重入） | [OK]，但 Node 端仍有缺口（見第 2 項） | `test-krm-web-dashboard.ps1:716-788` |
+
+## 5. 這次差異裡新的 HIGH／MEDIUM
+
+沒有。我額外核對了幾個可能出問題的地方，都沒有問題：
+- **收據欄位比對**：`equal` 用 JSON.stringify 比對，會受欄位順序影響。PowerShell 端走 ConvertFrom-Json 轉 ConvertTo-Json，會保留順序，所以比對成立。
+- **hash 大小寫**：兩邊都是大寫。
+- **prechange 被竄改**：prechange 列在 control_files 裡，每次 ownership 檢查都會擋下。
+
+新的 LOW 都列在上面第 1、2 項。
+
+## fence 43 判定
+
+推論依據：
+- 程式面的自動回復和正式入口都已到位，回復失敗時收據也如實記錄。
+- 剩下的風險集中在三件事：authority 登記內容會直接決定入口能不能用；失敗之後 lease 會停在 ACTIVE；正式回復入口的 Node 端 Production 路徑沒有實跑過。
+
+VERDICT_WEB68=CLEAN（上次 2 MEDIUM 已修並有測試，舊 LOW 全修；無新 HIGH/MEDIUM；新 LOW：DASHBOARD_STOP 不自動回復、目錄清理失敗擋住舊 Dashboard 重啟、殘留 PowerShell 子行程的空窗、回復後沒有收尾路徑、Node 端成功路徑沒有測試）
+FENCE43_SAFE=CONDITIONAL（1. exact CLEAN 合併後，以新 canonical SHA 重新登記 authority，並確認此 release 已不再只放行 gacha closure，v2-apply 與 v2-recover-web-payload 都能通過，再跑唯一一次唯讀 preflight 全綠，不沿用 fence 42；2. 派送前確認沒有無後綴舊 gate、沒有活著的 gate、沒有殘留的 executor.lock.json，pid 35788 已死；3. 核對 lease 4ae56880 歷史 owner 與 fence 43 新 owner；4. 中控明文接受：失敗後即使自動回復成功，lease 仍會停在 ACTIVE，要另立收尾契約；正式回復入口的 Node 端 Production 路徑沒有實跑過；跑入口前先確認沒有殘留的 deploy-dashboard-manifest.ps1 行程）
+
 ## 2026-10-14T16:50:45+08:00 | G8L-197 | Web PR #69 唯讀差異複審 2 DONE
 
 時間：2026-10-14T16:50:45+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，service_tier=default，依本 run launch.ps1。
