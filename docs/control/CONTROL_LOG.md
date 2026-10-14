@@ -1,3 +1,12 @@
+## 2026-10-14 10:56:37 +08:00 | G8L-195 | 14-heal-150040 WRITE START
+
+工作：已授一次性兩角救援，續用已購白藥水恢復HP，逐次CONFIRMED與新generation讀回，滿血即停。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=use_item，command_id=432997be-b100-4971-87da-c929798bc97a，expected_revision=717，payload={"itemId":504,"inventoryIndex":14,"inventoryGeneration":45}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:56:37 +08:00，13-heal-final.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(17,20)，HP=1325/2435，weight=15395/24300，Zeny=191392。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14 10:55:10 +08:00 | G8L-195 | 13-heal-150040 WRITE START
 
 工作：已授一次性兩角救援，使用正常购买白藥水恢復HP，精確inventoryIndex與inventoryGeneration，逐次讀回滿血即停。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
