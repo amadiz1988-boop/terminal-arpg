@@ -1,3 +1,11 @@
+## 2026-10-14T17:37:00+08:00 | G8L-193 | Web「倉庫已滿」提示分支 fix/G8L-193-storage-full-web START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium（Claude Code CLI，含編輯工具，Read/Grep 拒讀正式機目錄、Edit/Write 拒改 styles.css／ro-ui-kit.css）。授權：專案管家（代使用者）。
+- 基準：terminal-arpg main e4fa1ed35286f02c1dd7a41d59d2588e73702af1；worktree C:\Users\Administrator\.codex\tmp\w193，分支 fix/G8L-193-storage-full-web。
+- 範圍：套用 Codex 的 web-hint/web-hint.patch（ops/ro-stack/web-observation.mjs，STORAGE_FULL／GOAL_BLOCKED 投影），再由 Claude 核對並補上明確的「倉庫已滿」液態玻璃提示，對應 Native #9（c3e81940）的 STORAGE_FULL／GOAL_BLOCKED→IDLE 結果；加測試、本機 CI 對 main e4fa1ed3 比較、390×844 手機截圖。
+- 推送：一般 push 到 fix/G8L-193-storage-full-web；本輪不開 PR（PR 名額待專案管家確認）。不讀正式機目錄、不推 main、不 force push、不 merge、不部署、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
 ## 2026-10-14T17:33:00+08:00 | G8L-193 | Native #9 c3e81940 差異複審 RESULT：CLEAN（0 HIGH／0 MEDIUM／2 LOW）
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀，worktree C:\Users\Administrator\.codex\tmp\r9e（detached c3e8194096099235f6337ff2da13e81cfd4d2f1e），未讀正式機目錄、未執行測試。START：CONTROL_LOG dde0fd62／Linear d4d0d632。
