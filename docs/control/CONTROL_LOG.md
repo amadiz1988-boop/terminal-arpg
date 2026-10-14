@@ -1,3 +1,15 @@
+## 2026-10-15 07:46:02 UTC+8 | G8L-102 | g102-svcentry-run MERGE RESULT Web PR #107 MERGED
+
+model=gpt-6.1-sol effort=ultra；獨立review同model/effort、read-only/ephemeral、exit0，VERDICT=CLEAN。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/107；GitHub已讀回CLOSED/MERGED，合併時間2026-10-15 07:45:15 UTC+8。MERGE_SHA=b5afe810eec5ccf33ce82d2bee2e61b9480832c2；parents=4455462fa4e7a232e4cf75d911a9d819adaad382、91ac7fd35a566b673d006bb1fc8a8ec90b89130e；tree=02bb1105c8213e776c15874962ebfd443c5b442d。reviewed/pushed head均91ac7fd35a566b673d006bb1fc8a8ec90b89130e，review後head未變。
+merge相對當時main只改scripts/test-service-entry-web.mjs、scripts/lib/g95-app-pin.mjs，10新增7刪除；CONTROL_LOG產品diff0、正式程式及遊戲內容0。修正過期Merchant/app測試pin、移除舊displayName改寫、VM注入正式isGachaAction。service-entry54/56→56/56；G22732/32、structure11/11，game-glass6/9→7/9，原有floor/navigation兩項NO_FIX保留。
+精確head完整本機CI11步全PASS，main固定6726f3f8為比較基準：單元214/214、Player-tooling63/63、KRM631PASS/0FAIL/1SKIP；NEW=0。main首次Player-tooling4timeout/KRM4FAIL/service2FAIL原文均保留；未放寬timeout或skip。後進main a516備份工具、4455462f guarded ALTER不改本題四個source/blob，未冒稱在它們上重跑全CI。
+獨立review經GitHub唯讀核對exact head/diff、donor祖先/blob，獨立app LF hash與helper接受2/2拒絕3/3通過；完整suite與CI未由reviewer重跑。無新finding。Hosted CI付款／額度job未啟動的failure保留；依08:49本機CI授權，無admin／保護／auto-review bypass。
+治理先後：START control-log fb785be8c8e5f97da1c135d7c7b0e15262f68fdb＋Linear aaef1efe-b86f-40a3-8974-d3fe0cf5b9b0先於產品push；MERGE START control-log b77d4744063b81e0a73e3e3ff1aed8e8f34cd5bf＋Linear 91791b3a-63ed-479b-acc3-243bb6303dc0，推送及同文讀回均先於合併。兩次OTHER_OPEN_MERGE_START=0；授權留言完整相符：https://github.com/amadiz1988-boop/terminal-arpg/pull/107#issuecomment-6180973589。實際只用gh pr merge 107 --merge --match-head-commit 91ac7fd35a566b673d006bb1fc8a8ec90b89130e，exit0。
+證據：C:/Users/Administrator/.codex/worktrees/g102-svcentry-run/RESULT.md；完整CI、before/after、中間失敗、獨立review、互斥與merge收據均在E:/codex-task-data/g102-svcentry-run/ci-output。Run之repo/governance/npm-cache/TEMP/TMP皆在E:。
+下一步：本筆置頂單檔普通push/readback，立即Linear同文；完成後正常切main並刪本次產品分支，最終收據填RESULT.md。全專案active branch數未盤點。自啟review視窗已自然退出，CI完成；不終止他人程序。無部署／Production／DB寫入／flag／force／main直接push／保護變更／付費工具操作。Browser、live Player與UI/API延遲NOT_RUN/NOT_MEASURED。遊戲內容待使用者決策：無。
+本筆自身commit/push及Linear尚未執行，不預報自身收據。
+
 ## 2026-10-15T07:45:39+08:00 RESULT G8L-90 PR #104 MERGED
 - merge commit: c16370a0d01ca1173db80edb7883ae796acfc819 (normal merge, pinned to head 62aafd10)
 - MERGE START: control-log 22ae89a2 + Linear comment ed47761c
