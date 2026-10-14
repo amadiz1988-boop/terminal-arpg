@@ -161,8 +161,9 @@ import {
   planCanonicalStandardFarmMapChange,
 } from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
-import { worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
-import { createTeleportRequestDedupe, teleportRequestId } from './persistent-agent/teleport-request-dedupe.mjs';
+import { worldMapTeleportCost, worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
+import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
+  teleportStepCommandId } from './persistent-agent/teleport-request-dedupe.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
   mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
@@ -613,7 +614,7 @@ async function playerWorldMapAvailability(account) {
       decision.reason === 'ALREADY_ON_TARGET_MAP' &&
       live?.agentMode === 'PERSISTENT_IDLE';
     return { ...playerRow, buttonState: sameMapIdleFarmStart ? 'AVAILABLE' : decision.reason,
-      cost: decision.cost ?? (row.kind === 'town' ? 0 : baseLevel <= 66 ? 0 : row.minLevel * 10),
+      cost: decision.cost ?? worldMapTeleportCost({ kind: row.kind, currentMap, baseLevel, minLevel: row.minLevel }),
       cooldownRemaining: decision.cooldownRemaining ?? 0,
       cooldownSeconds: decision.cooldownSeconds ?? 0,
       currentZeny: zeny };
@@ -2876,7 +2877,7 @@ function persistedRelocationPath(accountId) {
 async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
   { parentFarmMap = null, blockedReason = null, retryAfter = 0,
     attemptRevision = null, attempts = 0,
-    paidResumeAttempted = false, activation = null } = {}) {
+    paidResumeAttempted = false, activation = null, requestId = null } = {}) {
   if (!activation && kind === 'world-map-farm') {
     const prior = await readPersistedRelocation(account.accountId);
     if (prior?.targetMap === targetMap) activation = prior.activation ?? null;
@@ -2893,6 +2894,7 @@ async function writePersistedRelocation(account, targetMap, kind = 'route-farm',
     attempts,
     paidResumeAttempted,
     activation,
+    requestId,
     createdAt: Date.now(),
   });
 }
@@ -3005,7 +3007,7 @@ async function readPersistedRelocation(accountId) {
           ? value.attemptRevision : null,
         attempts: Number.isSafeInteger(value.attempts) ? value.attempts : 0,
         paidResumeAttempted: value.paidResumeAttempted === true,
-        activation: value.activation ?? null }
+        activation: value.activation ?? null, requestId: value.requestId ?? null }
       : null;
   } catch {
     return null;
@@ -3170,7 +3172,7 @@ async function reconcilePersistedRelocations(selectedRow = null) {
               'SUPPLY_PREFLIGHT_UNAVAILABLE')
           continue;
         await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
-          intent.kind === 'world-map-town' ? 'town' : 'farm', { recovering: true });
+          intent.kind === 'world-map-town' ? 'town' : 'farm', { recovering: true, requestId: intent.requestId });
       } else {
         await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
           'farm', { recovering: true });
@@ -3440,7 +3442,8 @@ async function reconcileRelocations(selectedCharId = null) {
         }
         if (stopped.status !== 'CONFIRMED' || mode !== 'PERSISTENT_IDLE') continue;
         const queued = await queueOwnershipCommand(account, charId,
-          { action: 'world_map_teleport', expectedRevision: revision },
+          { action: 'world_map_teleport', expectedRevision: revision,
+            commandId: teleportStepCommandId(pending.requestId, 'teleport') },
           { targetMap: pending.targetMap, kind: pending.kind,
             anchorX: pending.landing?.x ?? 0, anchorY: pending.landing?.y ?? 0,
             ...(nativeSupplyPolicyCommandEnabled && pending.kind === 'farm'
@@ -3734,14 +3737,14 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
   if (!row || row.kind !== kind || !(kind === 'farm'
     ? row.farmSelectionAvailable : row.townTeleportAvailable))
     throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
-  const intentId = randomUUID();
+  const { intent: manualIntent, replay } = manualTravelIntent(requestId
+    ? await readPersistedRelocation(account.accountId) : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
+  const intentId = manualIntent.intentId;
   const fresh = await farmOperations.cancel(charId, async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
-    await writeJsonAtomic(persistedRelocationPath(account.accountId), {
-      cancelled: true, characterId: charId, createdAt: Date.now(),
-      manualIntent: { intentId, targetMap: mapId, kind },
-    });
+    if (!replay) await writeJsonAtomic(persistedRelocationPath(account.accountId), {
+      cancelled: true, characterId: charId, createdAt: Date.now(), manualIntent });
     const activationId = farmOperations.activation(charId);
     if (activationId) {
       const activation = await waitForResetCommand(account, charId, activationId);
@@ -3803,7 +3806,8 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
               !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
             throw new HttpError(409, 'WORLD_MAP_BUSY');
           const command = await queueOwnershipCommand(account, charId,
-            { action: 'stop_farm', expectedRevision: current.revision });
+            { action: 'stop_farm', expectedRevision: current.revision,
+              commandId: teleportStepCommandId(requestId, 'stop') });
           stopped = true;
           const receipt = await waitForResetCommand(account, charId, command.commandId);
           farmOperations.assertCurrent();
@@ -3834,7 +3838,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     return farmOperations.run(charId,
       () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId }),
       { explicit: !recovering });
-  const commandId = requestId ?? undefined; // queueOwnershipCommand generates one when absent
+  const commandId = teleportStepCommandId(requestId, 'teleport'); // undefined: a random id as before
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
@@ -3958,12 +3962,13 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     const intentKind = `world-map-${kind}`;
     const activation = kind === 'farm'
       ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering) : null;
-    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation });
+    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
     try {
       command = mode === 'AUTO_FARM'
         ? await queueOwnershipCommand(account, charId,
-          { action: 'stop_farm', expectedRevision: Number(controller.revision), commandId },
+          { action: 'stop_farm', expectedRevision: Number(controller.revision),
+            commandId: teleportStepCommandId(requestId, 'switch-stop') },
           nativeSupplyPolicyCommandEnabled && kind === 'farm'
             ? { nextFarmMap: mapId } : null)
         : await queueOwnershipCommand(account, charId,
@@ -3977,7 +3982,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     }
     pendingRelocations.set(charId, {
       accountId: Number(account.accountId), charId, targetMap: mapId,
-      kind, landing: row.landing, grindTarget, activation, commandId: command.commandId,
+      kind, landing: row.landing, grindTarget, activation, commandId: command.commandId, requestId,
       stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
       attempts: 0, busy: false, deadline: Date.now() + 60_000,
     });
