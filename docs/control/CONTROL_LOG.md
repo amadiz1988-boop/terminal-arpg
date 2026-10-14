@@ -1,3 +1,26 @@
+## 2026-10-14T11:34:57+08:00 | G8L-171 | BRANCH CAP AND CONVERGED EXCEPTION
+
+依 archive60-run/PROMPT.md 專案管家 11:25 指令記錄：分支 cap 以真實遠端分支數計算，最多 5 條，依 AGENTS.md；專案管家先前「一卡一支」規則撤回。
+具名例外 = Native #6 與 Web #65 在分支上限已超過後開啟，列為本次收斂例外。這是本次指令的具名裁定，保留原 owner 的工作。
+未來名額 = #65 合併後，釋出的名額給 Native fix/G8L-191。finalize 與 #62／#5 合併後，順序為 PR-B、G8L-191 Native、G8L-193；沿用 11:25 指令的順序與條件，本輪不開新分支或合併。
+Backlog = G8L-184 測試工具重做排入 backlog，交 Codex；本輪只記錄排程，沒有執行重做。
+
+封存後實際開啟 PR 工作分支 = Web #62／#64／#65、Native #5／#6，共 5 條；GitHub 開啟 PR 清單與每條 git ls-remote head 逐一核對 PASS：
+
+- terminal-arpg #62：fix/G8L-105-zeny-battle-log；head=7fb91df29f7c8a9d64dafb7c42d30285aec52e56
+- terminal-arpg #64：fix/G8L-191-stuck-farm-recovery；head=256d8c2080148ed8d1a1afccb6c40447effa1afe
+- terminal-arpg #65：fix/G8L-169-gacha-predispatch-close；head=d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a
+- ghost-island-rathena #5：fix/G8L-105-zeny-battle-log；head=8635bc91ce457a31daa72e966137f68abef85722
+- ghost-island-rathena #6：feat/G8L-196-hub-regen；head=a91b917f8eb465ce5ea5b769d0f7c17d51ff9051
+
+完整遠端數 = 2026-10-14T11:31:40+08:00，Web 257 heads、Native 54 heads，共 311；包含歷史分支，與五條開啟 PR 工作分支分列。所有遠端分支合計為 5 的條件未成立；歷史分支是否仍進行中【資料不足，無法確認】。本輪只刪除明示授權的 PR #60 遠端分支，其他歷史分支清理超出範圍，留中控處理。
+封存 = Web #60 已 closed、merged=false；tag archive/fix/G8L-188-lint-baseline-b98ddeee 遠端 exact head b98ddeeec8fe99ee897a2d3bb90999c0745e2a94；fix/G8L-188-lint-baseline 遠端已刪除。G8L-188 在轉蛋 fence43 finalize 後從 tag 重開 PR。
+追蹤卡是 G8L-171；PR #65 留言 6160277997 與 G8L-171 留言 474a107c-61e5-42fb-bba2-f2d2ba3eec56 原文核讀 PASS，Refs G8L-169 保留；PR 正文在並行工作期間有更新，本輪未修改正文或產品 head。
+日誌 = control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源 archive60-run/launch.ps1；本筆自身 commit／push／Linear 尚未執行，使用 UTF-8 檔案與 git commit -F，正常推送後同文同步 G8L-171。
+部署／Production 存取與寫入／合併 main／重啟／force push／新產品分支／新 worktree = 0；gacha-recover-run、afk-loop-fix-run 工作目錄未修改。
+測試 = tag exact head、PR 關閉、指定分支不存在、五條開啟 PR 遠端 head、日誌單檔 diff／UTF-8 與同步原文；遊戲與 Browser 測試不適用。
+下一步 = 本筆日誌推送與 G8L-171 同文核讀後，完成 G8L-188 封存 DONE 同步及 UTF-8 繁體中文 RESULT.md；歷史分支與未來名額執行交中控。
+
 ## 2026-10-14T11:33:32.416477+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOCAL CHECKPOINT / LIVE BLOCKED
 
 來源：afk-loop-fix-run/PROMPT.md全文、10:40/10:45覆寫、CONTROL_LOG d34b4486與前輪RESULT。接續既有G8L-193 bug卡/G8L-194決策卡，關聯G8L-191；沒有新增分支/worktree。
