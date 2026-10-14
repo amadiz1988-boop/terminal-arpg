@@ -1,3 +1,22 @@
+## 18:36 | G8L-212 | RESULT #72 M1/M2 修正（Claude Opus 5.5 medium）
+
+時間：2026-10-14 18:36（台灣時間）｜執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜START 日誌 2e939d7f
+- 分支 claude/g8l-212-mobile-viewport：04cb46ec → 新 head fb4b61df280193c34a718fa2e9527ca2c324b39b，一般 push 成功（無 force、無 rebase）
+- ce68f118 G8L-212: 合併 main e4fa1ed3（無衝突）
+- e5c177c9 G8L-212: 彩虹橋取消待開面板計時器（關閉/重繪/拖曳/縮放雙擊）
+  - M1：待開計時器改為模組層單一狀態並匯出 RainbowWorldMap.cancelPendingTap()；mount（重繪）、openWorldMap、closeWorldMap 先取消；MapZoom attach 新增 onGesture，拖曳／雙指開始時呼叫
+  - M2：MapZoom 認定雙擊時呼叫 onGesture 取消待開面板並停止該 click 傳遞；index.html 更新 world-map-grid.js（g212-v2）與 map-zoom.js（g212-v3）快取版本
+  - tests/game/rainbow-map-double-tap.test.ts 新增 2 項回歸測試（真實格子資料、真實 MapZoom、fake timers；關閉／重開、重繪、拖曳三情境，以及格子邊緣第一下＋6px 外背景第二下 220ms）；以舊產品碼執行兩項皆失敗，修正後通過
+- fb4b61df G8L-212: continuation 自檢起點改釘計時器修正產品提交（CONTINUATION_SELF_CHECK_PIN → e5c177c9，allowlist 不變）
+- vitest（npm test，含 pretest 結構預算 PASS）：10 檔 146/146 PASS
+- KRM（ops/ro-stack/tests/test-krm*.mjs 全量，未加 skip pattern）：head 583 PASS／2 FAIL／1 SKIP（586）；main e4fa1ed3 獨立 detached worktree 循序執行 579 PASS／6 FAIL／1 SKIP（586）
+  - head 失敗 2 項（#76 executable token port preserves krm-dashboard-phase.ps1、#346 real isolated Chrome）兩邊皆失敗，屬 CI 以 skip pattern 排除的環境依賴測試；SKIP 1 項為測試內建 skip，兩邊相同
+  - head 相對 main 無額外失敗；digest-cache hits>=8、WEB_SHA_NOT_IN_REPOSITORY、V2_GIT_AUTHORITY_UNAVAILABLE 在 head 皆未出現，無需隔離重跑
+  - main 額外失敗 4 項（#52 Web-only PowerShell payload、#156／#161 gacha census、#440 fixture headless deriveBrowserGates）只出現在 main 對照 worktree，未進一步判定原因
+- 邊界：未讀正式環境目錄；未合併 PR、未推 main、未部署；Browser UI 實機量測本輪未執行
+- 下一步：請 Codex sol 差異複審新 head
+- 本 RESULT 日誌自身 SHA 於推送後在對話回報；Linear 同文留言本輪未執行（本 run 無 Linear 連接器）
+
 ## 2026-10-14 18:31:38 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
 
 STATUS = START
