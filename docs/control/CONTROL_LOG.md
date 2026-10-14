@@ -1,3 +1,15 @@
+## 2026-10-14T13:06:21.332+08:00 | G8L-171 | PR66 FIXED HEAD LOCAL_CI_PASS / OPUS REVIEW READY
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本輪launch.ps1。PR66／fix/G8L-171-prb-observed-diagnostics 最新head09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4 已普通fast-forward push、ls-remote與connector head exact核讀。相對main共4檔186增18減。修正START c1b1590afee6b30c5d754082da1565878972049b 已先push／Linear bc49077b-1719-46ea-9980-7e4f45eab3fb 同文核讀PASS。
+
+LOCAL_CI_PASS = 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4。沿用既有本機CI runner及Node22，再跑完整ci.yml：npm ci PASS、KRM553項／552 PASS／0 FAIL／1 SKIP、structure budget PASS、offline scenario matrix PASS；1job／4runnable steps全PASS。開始13:04:08、完成13:05:24台灣時間，headAfter相同。證據 evidence/web-pr-b-fix/summary.json／ci-test-00-step03至06.log。Windows本機對應執行，未宣稱hosted Ubuntu證據。直接47/47 PASS，targeted-review-fix-final.log；debug-check-final.log PASS sha256:8bb847ec2438d739。
+
+Opus舊head NOT CLEAN處置：R1 FIX_MINIMAL，完整process rows限拒絕檔，CommandLine全面遮罩，只保留固定script names作分類線索，成功proof／intent／receipt只有原compact role fields，帶secret fixture驗證三份永久輸出無CommandLine／秘密／全機清單。R2 FIX_MINIMAL，processes預設原compact shape，gacha診斷明示diagnostics:true；legacy G95三欄與原equal函式精確相等，Windows實際collector shape驗證通過。R3 FIX_MINIMAL，writeNew EEXIST時仍拋原GACHA_CLOSURE_RUNTIME_DRIFT並附evidence_write_failed，保留原evidence bytes、READY／無failed-closure／finally移除本run鎖。R4 NO_FIX，共用writer既有partial殘留與dir fsync建議不擴大本批。R5 FIX_MINIMAL，以上直接回歸已補。
+
+原12:09事故失敗項／根因仍UNKNOWN；診斷遺失已修，取樣及拒絕條件、pins／tuple／fence42、只允許兩個action與CAS保持。Production touched／close／merge／restart=0。既有pycache保留，不再嘗試被automatic policy拒絕的清理，tracked diff空；其餘run證據不push，全專案活躍分支數未確認。
+
+下一步：先push本筆CONTROL_LOG並Linear G8L-171同文核讀，再更新PR body與OPUS_REVIEW_NEEDED.txt為09ff1332；只接受此head的Opus CLEAN。按3分鐘輪詢90分鐘，審查期間無產品push。CLEAN後接MERGE START／admin merge／MERGE DONE、merged verifier canonical authority必要綁定、無executor.lock及35788鎖的唯讀檢查、CLOSE START、同交易close一次、唯讀驗證。舊head CI及review不替代新head證據，任何close再次失敗STOP。
+
 ## 2026-10-14T13:02:45+08:00 | G8L-196 | Native PR #6 CLEAN RULING（基線一致）
 
 置頂審查紀錄：中控裁定 13:00：Native PR #6（G8L-196，head 8bb0df85）改判 CLEAN（基線一致）：本機 CI 20 項失敗與 base efd82db5 逐項一致，視為已知基線。合併時機維持轉蛋 finalize 之後。前版 REVIEW RESULT 5c9e1467。
