@@ -1,3 +1,12 @@
+# 2026-10-14T20:03:42.892+08:00 | G8L-145、G8L-212 | MERGE START：PR #75 固定 head 合併嘗試
+
+- model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。使用者 08:49 授權，以本機 CI 代替。
+- M1 隔離指定單項 PASS，僅一次，exact e82157e9a366031aedd3f0d36f4eaf4ed46e92d1 未改動；#72 已先合併，merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e。
+- PR #75 分支 fix/G8L-145-web-icons，expected_head_sha 固定 e82157e9a366031aedd3f0d36f4eaf4ed46e92d1。GitHub 已回報 mergeable=false，本機 git merge-tree 同樣確認 ops/ro-stack/krm-rehearsal.mjs content conflict；admin 身分不消除 Git 內容衝突。
+- 本筆 push 後先同步兩張 Linear，再用既有合规 GitHub 連接器按指定 exact head 送出合併一次，保存實際回應；合併尚未執行，不預報成功。若拒絕，完整錯誤與衝突證據寫 BLOCKED.txt，PR #75 回件給 Claude 修，保留 #72 合併成果。
+- 不變更 #75 head、不改產品、不 force、不 push main、不改 protection、不讀 API 憑證。production 仍唯讀；靜態部署前已確認 app.js/index.html 有技能加點／轉蛋入口差異且缺 gacha-shell.mjs，未以無來源的手改 overlay 取代 canonical 檔案。備份／部署／回滾尚未執行。
+- 下一步：記錄實際 merge 結果後推 CONTROL_LOG RESULT，再發布 PR #75、Linear G8L-145/G8L-212 回件與 RESULT.md。
+
 ## 2026-10-14T20:02:54.061+08:00 | G8L-212 | PR #72 MERGE DONE 核讀與部署 BLOCKED
 
 - GitHub 核讀：PR #72 已於台北時間 20:01:02 合併，head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50；merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e。Git fetch 核對第二父提交等於指定 head。
