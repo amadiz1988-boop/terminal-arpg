@@ -1,3 +1,13 @@
+## 2026-10-14T14:29:18.745+08:00 | G8L-171 | PR68 NOT CLEAN MINIMAL FIX START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本run launch.ps1。Opus claude-opus-5-5 medium於14:25回NOT CLEAN，PR68 comment6162314594，exact head37907b83423e2235cd62cb89561bbb3933321481。review已結束，原head本機CI565 PASS/0 FAIL/1 SKIP。
+分支fix/G8L-171-prb-hardening已普通推送；新修正尚未執行/提交/推送；main/Production未修改。本條單檔CONTROL_LOG提交推送與Linear同文待執行，成功後施工。
+FIX_MINIMAL：PowerShell durable receipt先flush同目錄temp再排他發布；PayloadBudgetMilliseconds真實參數與G108帶KrmTransaction模式分派；部分rollback continuation的Read-Plan相容；工具allowlist使用新schema保留v1；原錯誤在cleanup失敗時保留、非Error正常化與平台限制明示。加直接回歸，完成後新exact head完整CI並重寫Opus通知。
+NO_FIX：closer系統層recheck/unlink窗口維持原NO_FIX；已closed回傳不用附全部packet，已有完整驗證；cwd為packet純驗證的虛擬reference根；deploy失敗依PROMPT立即STOP保留證據，沒有自動rollback授權或人工改receipt。
+發布邊界：fence42舊交易已於13:23 FAILED_CLOSED且lease RELEASED。Phase2依任務建立新transaction/fence43，merged-main重新pin/authority/admission，不重用舊transaction或lease、不在CLEAN前變更舊recovery_continuation。具體新授權收據只能在mergeSHA產生後建立。
+範圍仍為PR-B工具補強，新增檔0，沿用既有helper與fixtures；預估受影響約8檔150至250行，沒有新增遊戲或UI方向。TEST_PLAYER/Browser/Production部署/DB寫入/restart=NOT_RUN；__pycache__保持。
+下一步：本條CONTROL_LOG先push，再Linear同文核讀；最小修正/直接測試/普通commit-push/完整CI/Opus複審。全專案活動分支未確認，本任務1條。待人類決策=無。
+
 ## 2026-10-14T14:29:11+08:00 | G8L-197／G8L-211 | 專案管家 14:26 裁示執行 RESULT (claude-opus-5-5 medium)
 
 Refs G8L-197, G8L-211
