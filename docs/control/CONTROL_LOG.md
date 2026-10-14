@@ -14661,3 +14661,9 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - openkore-native-run（G8L-219）：PID 43224 已不在，EXITED.txt 存在；不需 STOP。
 - G8L-125 krmfix-run：21:19 已結束；暫存 worktree 與 __pycache__ 留待辦。
 - 未動：rescue-api-run（G8L-220，PID 43112）、fence43 部署 run、Claude 31188。
+
+## 2026-10-14 21:28 | G8L-222 | START 補給負重防呆（伺服器端 80%）續作＋併入 G8L-225
+- 依專案管家 21:22 裁定恢復主線。原 run（PID 18096）已於 21:11 BLOCKED 結束（缺 Native checkout）。
+- 新開 run：codex PID 25968（launcher 27576），model=gpt-6.1-sol effort=ultra，hidden、BelowNormal。
+- Web worktree supply-weight-slider-run（feat/G8L-222-supply-weight-slider，續 e54ac413/87a557ec）；Native worktree supply-weight-native-run（feat/G8L-222-supply-weight-native，基底 35c55b9）。
+- 併入 G8L-225 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED（唯讀參考 g225-supply-route-run diff）。本機 CI 綠後可開 PR（排 G8L-193 前空位），不合併不部署。
