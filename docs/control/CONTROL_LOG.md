@@ -1,3 +1,13 @@
+## 19:23 | G8L-212 | RESULT #72 L1 測試修正（Claude Opus 5.5 medium）
+
+- 執行者：Claude Code CLI，model claude-opus-5-5，effort medium；分支 claude/g8l-212-mobile-viewport，fb4b61df..01f8fe56 已普通推送，遠端 head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50。START=d19d8206。
+- 提交：4510056b「G8L-212: 彩虹橋雙擊回歸測試限定函式本體（CRLF/LF 皆有效）」僅改 tests/game/rainbow-map-double-tap.test.ts；01f8fe56「G8L-212: continuation 自檢起點改釘 L1 測試提交」僅改 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN=4510056b 與註解，allowlist 不變。產品檔零修改。
+- 修正：讀入 app.js 後先把 CRLF 正規化為 LF，再以括號配對擷取 closeWorldMap、openWorldMap 函式本體與 worldMapZoom 的 MapZoom.attach 參數物件，三處各自斷言 RainbowWorldMap.cancelPendingTap()；標記找不到或括號不平衡即失敗。
+- 負向驗證（暫改 app.js 後還原，產品 git diff 為空）：新測試在 LF 與 CRLF 下，基準皆 6/6 PASS；分別移除 closeWorldMap、openWorldMap、attach onGesture 的取消，六種變體皆 1 FAIL／5 PASS。對照舊測試（fb4b61df 版）移除 closeWorldMap 取消：LF 1 FAIL，CRLF 6/6 PASS，重現 L1。CRLF 變體以 \r 計數 11806 確認，LF 為 0。
+- 測試：Vitest（maxWorkers=1、no-file-parallelism）10 檔 146/146 PASS。KRM（workflow 四個 skip-pattern，test-concurrency=1）582 項：4510056b 上 579/2 FAIL/1 SKIP，兩項為 pin 判 NOT_TOOLING，故加 01f8fe56 重釘；重釘後第一次 580/1/1，失敗為 test-krm-payload-recovery.mjs「legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout」KRM_EXECUTOR_BUSY，該檔單獨重跑 3 次 9/9 PASS，第二次完整 KRM 581 PASS／0 FAIL／1 SKIP，未見新失敗，未另跑 main 對照。另首次 Vitest 平行模式 ro-world.test.ts 30 分鐘診斷 5000ms 逾時一次，序列模式通過。
+- 未做：不讀正式機目錄、不部署、不合併、不 push main、不 force push、遊戲內容未改；iPhone 實機與 Browser 驗證不在本次範圍。
+- 下一步：請 Codex sol 差異複審新 head（fb4b61df..01f8fe56）。
+
 ## 2026-10-14 19:17:48 +08:00 | G8L-105 / G8L-116 | 獨立 sol 差異複審 RESULT
 
 判定：CLEAN。產品差異 findings：HIGH 0／MED 0／LOW 0；model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1。只涵蓋指定差異，FULL_CI_GREEN=NO，產品驗收與正式發布仍未完成。
