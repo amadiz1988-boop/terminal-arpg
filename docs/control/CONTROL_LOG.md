@@ -1,3 +1,33 @@
+G8L-206: PR #67 b476be2e CI 與 CLEAN 結果更正證據行號
+
+時間：2026-10-14T14:51:52+08:00（台灣時間）。Refs G8L-206。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。
+更正：前筆結果 CONTROL_LOG 7d2c6c1c8096e16d354108d007dc9100f52a912b 的 world-map assertion 行號誤植為 43，原始 stack 實際為 45:8。本條修正該引用，測試結果與判定一致；舊紀錄保留。
+HEAD = b476be2eeab046abc244783c621b686f1e9f4fa0，分支 chore/G8L-206-agents-pr-cap-10。
+BASE = origin/main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd；另建本 run 內 detached baseline worktree，兩邊原始碼與 lockfile 保持乾淨。
+LOCAL_CI_PASS = 依本任務定義，相對 main 無新增未解決失敗；全部原始測試結果與序列重播均保留，未將既有 FAIL 改稱全綠。
+
+指定命令 npm run test:local-ci：head／main 均 exit 1，錯誤同為 Missing script: "test:local-ci"。package.json 沒有此入口；在本 run 以外置 dispatcher 執行既有 .github/workflows/ci.yml 的 Windows 對應步驟，再加 canonical offline、Vitest、lint、typecheck，完整 9 stages。環境 Windows、Node v24.12.0、npm 11.6.2；符合 engines >=22.13.0，GitHub workflow 使用 Ubuntu／Node22，本紀錄為本機證據。
+兩邊 npm ci 成功，各安裝 590 packages；structure budget、offline Player scenario matrix 均 PASS。
+canonical offline 各 16 programs，11 PASS／5 FAIL；名稱、exit code、完整正規化失敗內容及 SHA256 逐項一致：
+1. test-admin-quarantine-recovery：Dashboard recovery route and Fleet action preserve the Access host boundary；ReferenceError: adminTestFixtureTransportContext is not defined。
+2. test-ro-skill-icons：ENOENT public/ro/client/skills/NV_BASIC.png。
+3. test-ro-skill-tree-layouts：ENOENT ops/ro-stack/dashboard/skill-ui-assets.json。
+4. test-web-full-production-superset：同為缺少 skill-ui-assets.json。
+5. test-world-map-supply-cutover：scripts/test-world-map-supply-cutover.mjs:45 的 Native confirm-command／pc_getzeny regex assertion 不符；完整 assertion、actual source、stack 內容一致，已比對內容而非僅比名稱。以上五項與 G8L-208 清單一致。
+lint 各 exit 1，9 筆診斷內容一致：tests/local-ingest-exclusion.test.ts 五筆 no-explicit-any，tests/ops/native-combat-log.test.ts 四筆 TS2345；typecheck 各 exit 2，後者 42、64、112、116 行同為 string | null 傳入 string 的四筆錯誤。
+KRM 完整首跑各 557 tests／1 SKIP：head 554 PASS／2 FAIL，main 555 PASS／1 FAIL。共同失敗 real isolated Chrome measures frames, heap, console and exact PNG viewports，清理時 cleaned.browser=false（test-krm-player-live-acceptance.mjs:131:60），錯誤內容 SHA256 相同。額外 head 失敗 fixture mode headless run is accepted by deriveBrowserGates for its SHA only，序列重播兩邊均 PASS；head 重播兩項 2/2 PASS，main 1/2 PASS，僅共同 Chrome 清理失敗仍存在。原失敗保留；Chrome 清理碼以四秒上限等待 child exit，本次未改測試或 production 程式。
+Vitest 首跑兩邊同一 ro-world 30 分鐘 diagnostic 測試超過既有 5000ms；依序以 npm test -- --maxWorkers=1 --no-color 重跑，各 8 files／133 tests 全數 PASS，未變更 timeout 或測試內容。
+比對僅正規化 checkout 路徑、程序 PID、測試耗時／lint start_time 與 npm debug 日誌檔名；錯誤名稱、assertion、actual／expected、路徑尾段、行號與診斷均保留。
+
+READ_ONLY_REVIEW = CLEAN。git diff origin/main...b476be2e 唯一檔案 AGENTS.md，2 additions／2 deletions；diff --check PASS。
+AGENTS.md:16 明訂只計 open PR，上限 10；本機未推送工作分支不計入、不封存、不刪除；同卡 Web／Native 對計一組；:16、:29 回報 open PR n/10、本機 m。五項驗收均 PASS，review findings 無；本 run 為 Codex 唯讀審查，未冒稱 Opus。
+14:41 台灣時間 GitHub 核准連接器清點：Web 5 PR、Native 4 PR，合併同卡後 open PR 7/10、本機 UNKNOWN；本機總數未盤點，其他 run 目錄與程序均未操作。
+
+交付：C:/Users/Administrator/.codex/worktrees/pr67-ci-review-run/RESULT.md、REVIEW.md、CI_COMPARISON.json 與 evidence/{head,main}/；START CONTROL_LOG commit 3dab6b7244cf95847ec7b0ea80103c05dca64b02 已普通 push，Linear START d38775b1-3742-4b66-94a3-a50aa4e02677 已同文核讀。
+本條僅追加 docs/control/CONTROL_LOG.md，UTF-8 file 供 git commit -F，提交後 git pull --rebase 及普通 push origin/control-log，再由核准的 Linear／GitHub 連接器貼同文並核讀。該筆日誌自身 SHA／push／留言結果於 RESULT.md 與本次對話記錄，避免遞迴追加日誌。
+PR 內容修改 0、PR／main push 0、PR merge 0、新產品分支／PR 0、force push 0、protection 變更 0、Production／部署 0。npm ci、測試與本 run 內日誌操作已完成；生成的 scripts/__pycache__/ 保留且不提交。既有基線失敗保留由 G8L-208 追蹤，無越界修正。
+下一步：保持 PR #67 open，由中控在 fence43 finalize 後依既有合併順序處理；本 run 不執行合併。待人類決策：無。
+
 ## 2026-10-14T14:51:53+08:00 | G8L-191 | Native #7 MERGE START
 
 Refs G8L-191。
