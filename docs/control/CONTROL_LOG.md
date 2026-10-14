@@ -1,3 +1,20 @@
+## 2026-10-14 08:24:00 +08:00 G8L-171 PR61 審查 RESULT：CLEAN（Claude Cli 管家）
+
+Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61（head 7c78333d7f73002f1ce3b7ff52a2cf305dc964c7，base main c7f6e98d353a7582ca2d153c255e1ec1c212241a）
+執行 = model=claude-opus-5-5 effort=medium，標準速度；沙箱只讀 worktree C:/Users/Administrator/.codex/pr61-7c78，正式機目錄 Read-deny；未讀正式機目錄、未寫入、未合併。
+結論 = CLEAN。
+1. 准入範圍精準：新增 mainGacha 只在 isGachaPrivateAddition（kind=WEB_PRIVATE_ADD＋gacha profile）時成立，且同時要求 Web SHA 為 40 碼小寫 hex、等於 cutover.executor_exact_sha、ref 精確為 refs/heads/pin/gacha-web-<sha8>、release_id 前綴由同一 SHA 推導；owner、canonical-dashboard、HP60 FINALIZED/fence41、Native SHA、mutation scope 條件不變。發布端 assertMainPublicationFacts／webMainToolingAuthority 再把 head、remote main、tooling_sha 綁同一 SHA。6B18 歷史路徑保留。
+2. 未放寬非轉蛋部署：所有呼叫端（krm-hp60-successor.mjs:32-33、krm-web-authority-publication.mjs:19/32/70-71）先 assertMainWebForward；非轉蛋時 mainGacha 必為 false，legacy 仍要求精確 6b189292，故新 regex 擴大的部分只會拒絕，不會准入。
+3. 兌換／抽獎維持 LOCKED：diff 只動 krm-web-main-pin.mjs、一個測試檔與 CURRENT_STATUS.md，無鎖定旗標或兌換／抽獎程式碼變更。
+發現（已用 git 與本機探針獨立核實）：
+- MEDIUM（建議 FIX_MINIMAL，非本批阻擋）：非轉蛋 WEB_ONLY 被連帶封鎖。krm-web-only-inputs.mjs:36 對任何 Web SHA 產生 PC10_G8L169_WEB<sha4>_FORWARD_<date>；新 regex 讓其 isMainWebForward 由 false 變 true，再於 assert 丟 KRM_WEB_MAIN_SCOPE。探針（WEB_ONLY、sha c7f6e98d、WEBC7F6）：main 版 isMain=false／assert 通過；PR 版 isMain=true／KRM_WEB_MAIN_SCOPE，toolingRefForRelease 亦丟 KRM_WEB_MAIN_SCOPE。屬收緊（fail-closed），但與「非轉蛋 WEB_ONLY 不被拒」承諾衝突，下次非轉蛋 Web-only 部署前需修。最小修正：寬鬆 regex 只在 isGachaPrivateAddition(d) 時生效，並補非 6B18 WEB_ONLY 走 LEGACY_TOOLING_REF 的回歸測試。
+- LOW：新測試 assert.throws 未比對錯誤碼（test-krm-gacha-private-assets.mjs:180），無法證明各 SCOPE 條件各自生效；缺 assets 等於前代、mutation_scope、adapter、大寫 SHA 變異案例。
+- LOW：docs/project-control/G8L-171_WEB_ONLY_PREREQS.md:17 仍寫只接受 WEB6B18，已過時。
+測試 = 通過：npm ci（lockfile）後 node --test test-krm-gacha-private-assets、test-krm-web-main-publication、test-krm-hp60-binding、test-krm-hp60-authority-publication 共 120/120 PASS，0 fail，30.9s。GitHub CI 依 PR 為綠。
+部署 = 無。推送 = 本筆日誌單獨提交推送 control-log；無產品變更。
+下一步 = 由 owner 決定合併；建議另開 FIX_MINIMAL 處理 MEDIUM。本人不合併。
+待決策 = MEDIUM 是否於合併前修正，由專案管家決定。
+
 ## 2026-10-14 08:16:00 +08:00 G8L-171 PR61 審查 START（Claude Cli 管家）
 
 Linear = G8L-171
