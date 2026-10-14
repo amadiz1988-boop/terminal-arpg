@@ -404,6 +404,16 @@ await test('rescue errors are translated and the UI wires confirm → API layer 
   assert.ok(serverOpsJs.includes('data-status-chip') && serverOpsJs.includes('id="charSearch"'));
 });
 
+await test('admin control creates no player web session and no OpenKore worker', () => {
+  const start = dashboardMjs.indexOf('// --- ADMIN character agent controls');
+  const end = dashboardMjs.indexOf('// C3-OPS-CONTROL-PLANE: the ONLY lifecycle control path.');
+  assert.ok(start > 0 && end > start, 'admin agent helper region not found');
+  const region = dashboardMjs.slice(start, end);
+  assert.ok(!/sessionCache\.set|createSession|sessionAccount\(/.test(region));
+  assert.ok(!/openkore-instance|startWorker\(|spawnOpenKore/i.test(region));
+  assert.ok(region.includes('allowFarmTargetFallback: false'));
+});
+
 const failed = tests.filter((entry) => entry.status === 'FAIL');
 console.log(
   JSON.stringify(
