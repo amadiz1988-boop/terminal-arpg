@@ -1,3 +1,34 @@
+## 2026-10-14 09:09 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI_PASS
+
+工作：維持 GitHub Actions 支出上限；四個 exact-head 目標的全部本機可執行 CI 命令通過，逐 workflow／matrix／命令及 SHA-256 已保存。model=gpt-6.1-sol effort=ultra，來源 local-ci-run/launch.ps1。
+
+| 任務／PR | exact SHA | 本機 job PASS/FAIL/NOT_RUNNABLE | 命令 PASS/FAIL/SKIP | 測試輸出 |
+| --- | --- | --- | --- | --- |
+| G8L-171 Web #61 | 9839692578017739bdb2e06afbf2148fece7898e | 1/0/0 | 4/0/0 | 499 pass／0 fail／1 skip |
+| G8L-106 Native #4 | 0a694054f9948b26790c84cdaa1c47d9f8ca4ef9 | 2/0/34 | 3/0/235 | 26 pass／0 fail／0 skip；卡池 source assertions PASS（沒有總數輸出） |
+| G8L-105 Native #5 | 45de1b3ad8afd70a95e2fe16d5ac905c068415ad | 2/0/34 | 2/0/234 | 編譯沒有 test-case 計數；PRE/RE 皆 0 warnings／0 errors |
+| G8L-105 Web #62 | 6b578f358a523879d9bdf5bc1ca43faa9cca4c07 | 1/0/0 | 4/0/0 | 497 pass／0 fail／1 skip |
+
+分支與推送：Web #61 fix/G8L-171-private-assets-policy、Native #4 fix/G8L-106-card-drop-rates、Native #5 fix/G8L-105-zeny-battle-log 的原 head 保持相同。本輪只將 Web #62 的 fix/G8L-105-zeny-battle-log 從 3ddf88feff0f3b612585507105c73cceab859d8d 追加正常提交至 6b578f358a523879d9bdf5bc1ca43faa9cca4c07；UTF-8 git commit -F，remote exact／PR connector head 核對 PASS。該提交只改兩個測試檔及 CURRENT_STATUS，39/39 bounded PASS，debug checker PASS sha256:ffe2911c42fd6626。
+
+限制：LOCAL_CI_PASS 只代表可本機執行範圍。Web 使用官方 Node 22.23.3／Windows Git Bash 執行原指令，Ubuntu runner 未重現。每個 Native 36 matrix jobs 中，2 個 Windows MSBuild PRE/RE 完整通過，另外 34 個 Linux/macOS/CodeQL 完整 job 為 NOT_RUNNABLE_LOCAL；Native #4 RE source checks 另外用 Windows Python 等價執行。SQL、run-once 與 Production 均未執行，沒有宣稱 hosted 全矩陣成功。
+
+失敗處置：Native 字碼頁 936 C4819 在 exact main 953340a8 的相同 rapidyaml 專案重現，來源兩個檔案 SHA-256 與兩個 PR 相同；保留原失敗後，以 _CL_=/utf-8 重跑原 MSBuild 命令，沒有停用 warnings。Web #62 首輪 495 pass／2 fail／1 skip 的 checkout 假設已在本 PR 範圍修正，fixture 成功閉環及 gameplay continuation 拒絕皆保留，完整重跑通過。
+
+證據：C:/Users/Administrator/.codex/worktrees/local-ci-run/evidence/<target>/final-summary.json、SUMMARY.md、all-log-hashes.json；每個 command 的日誌 SHA-256 在 summary 與清單中。RESULT.md 保存逐 PR 摘要及日誌／Linear／PR comment IDs。
+Web #61 log inventory：6 logs，all-log-hashes.json SHA-256=f44c7dbbafc3f9d675b22feea1c7e49dd245b12ea5bd34c52fcf48358000f328。
+Native #4 log inventory：552 logs，all-log-hashes.json SHA-256=78fa286367114e755e60654409ec10f8f67397693b3ed607cc734b90b0357e47。
+Native #5 log inventory：548 logs，all-log-hashes.json SHA-256=8c8447384921b57e5018bd0a45c7fb738a47612349cfb02e54b7fd1a15bbebd2。
+Web #62 log inventory：17 logs，all-log-hashes.json SHA-256=3912f90d47c6d09c118cd160af545d171c9ac38a59a38c2a823fd90fd6b3962e。
+
+容量與清理：preflight PASS；746 個本次 ignored compiler intermediates 已刪，共 1,245,658,037 bytes；122 個 binary/symbol/library 檔案保留，共 1,049,721,054 bytes。精確清單與 hash 見 evidence/cleanup-result.json。其他 run worktree 沒有操作。
+
+新卡：G8L-189＝PR #59 五項非阻擋 Opus 建議；G8L-190＝CI 免費額度用完：本機 CI 代替流程＋減少 Actions 用量。G8L-190 已寫入五項評估、分鐘情境公式與來源，未修改 workflow。
+
+部署與驗收：合併、部署、restart、DDL、Production 存取=0；live／BROWSER_UI=NOT_RUN；首頁、API p50/p95、操作反應、long task／FPS=NOT_MEASURED。此為 SOURCE/LOCAL_CI 交付，PRODUCT_DONE=NO。
+
+本筆日誌：commit／push 尚未執行，完成後回報自身 SHA 及同步結果。下一步：將本筆原文推送 origin/control-log，同文同步四張 Linear，再以核准 GitHub connector 回覆四個 PR，保存核讀 IDs，交回中控待審。待決策：無。全專案進行中分支數未確認；沒有未推送產品修改，本地指定 evidence／RESULT.md 不納入公開 Git。
+
 ## 2026-10-14T08:52:40.439+08:00 | G8L-105 / G8L-106 | CONTROL_LOG PUSH RETRY
 
 - 失敗紀錄：前次本地日誌 commit=b32510d67c222c32441dd642b51676a6e1369c72 推送 origin/control-log 被拒絕 fetch first；共享遠端在本輪準備期間由其他工作追加。該次未推送成功，Linear final同步未執行，產品操作未重複。
