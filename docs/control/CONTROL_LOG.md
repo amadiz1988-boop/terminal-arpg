@@ -14636,3 +14636,14 @@ worktree g223-portal-loop-run，分支 fix/G8L-223-map-exit-portal-loop（Native
 - Web 拉桿 UI 由 Claude（Opus）負責，完成後先給使用者看桌機與手機截圖。
 - 使用者 21:01：排在 G8L-193 之前，最優先；Linear Urgent。
 - 先前 21:06 以 G8L-222 記過同名 START；卡號已更正為 G8L-224，分支改名為 feat/G8L-224-supply-weight-slider。
+
+## 2026-10-14 21:19 | G8L-224 | 重複卡作廢
+G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
+- supply-weight-slider-run 分支已改名 feat/G8L-224-supply-weight-slider → feat/G8L-222-supply-weight-slider（rename 前確認無進行中的 git 操作）；DECISIONS_2111.md 已改寫為 G8L-222。
+## 2026-10-14 21:19 | G8L-225 | HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED 補給路線失敗 START
+專案管家 21:08 裁定，從 G8L-223 拆出。model=gpt-6.1-sol，effort=ultra，service_tier=default。
+- worktree g225-supply-route-run，分支 fix/G8L-225-supply-route-failed，基底 Native main 35c55b9。
+- 範圍：150111（Lv1、0 zeny）與 150100 test03 的 M1_FARM_SWITCH_BLOCKED reason=HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED 根因；以 _ro_select.ps1 唯讀 SELECT 查真實玩家是否也中。若是買不起藥只回報，不改買藥規則。只做本地 commit，不開 PR，不寫 production。Native build 僅在無其他 build 時以 /m:1 或 /m:2。
+- 排序：G8L-222 之後、G8L-193 之前，Urgent，blocks G8L-193。
+## 2026-10-14 21:19 | G8L-223 | 範圍調整
+補給路線 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED 已拆到 G8L-225，本 run 只查 150039 MAP_EXIT_PORTAL 迴圈（g223-portal-loop-run\DECISIONS_2118.md）。
