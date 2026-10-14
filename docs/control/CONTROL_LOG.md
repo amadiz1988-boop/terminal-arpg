@@ -1,3 +1,60 @@
+## 2026-10-14T14:26:28+08:00 | G8L-191 | Native PR #7 LOCAL_CI_PASS
+
+Verdict: LOCAL_CI_PASS。新 head 與 base 失敗名稱及退出碼逐項相同：YES。
+Head SHA: `00e26d14a8ca6ad397f2e1a04558652da499c9c6`
+Base SHA: `efd82db5834a6e0460764f32c7e3fbd76431230b`
+修正前 head: `0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200`。
+
+根因：CR3 g138_disabled 抽取目前的 process_world_map_teleport 原生函式，fixture 未補齊 G8L-191 新增的重量、切圖及 recovery 欄位，也缺少 BLOCKED 判斷、farm rules 持久化、command 取消與 recovery 清除依賴；此回歸位於測試 fixture。
+最小修正：只修改 `tools/pa-command-contract/test-cr3-direct.py`，補齊欄位與 SQL 替身，使用原生 m1_farm_continuation.hpp，直接抽取 farm_blocked_switch_allows_new_travel 與 clear_recovery_block；begin 替身保留當前 record，舊 funds guard fixture 明確使用相同 commandId。新增 disabled legacy 替換、enabled PREPARE 替換、持久化失敗零傳送副作用三個檢查，並記錄新 header 的 input hash。
+Native src、conf、db、npc、sql-files、3rdparty 與建置專案維持修正前內容，G8L-191 原生行為保留。
+
+g138_disabled：本次修前 exit=1（compile.log），修後與完整 head CI exit=0，25 項斷言；base exit=0。
+test-stuck-farm-switch.py：完整 head CI exit=0，19 項檢查；base 無此新增測試。
+Head 完整套件：87 項，65 PASS，22 FAIL。
+Base 完整套件：86 項，64 PASS，22 FAIL。
+有效獨立 CI：head 85 項 / 65 PASS / 20 FAIL；base 84 項 / 64 PASS / 20 FAIL。
+新增失敗：無。已知基線失敗由 G8L-202 追蹤，保留實際 FAIL。
+Release x64 乾淨 Rebuild：head exit=0 / linked=True；base exit=0 / linked=True。
+連結依據：build exit=0，且 login-server.exe、char-server.exe、map-server.exe、web-server.exe 存在，大小與 SHA-256 保存於 build.json。
+canonical offline 聚合入口：head exit=1；base exit=1。其子測試另逐項完整執行。
+新增測試：`tools/pa-command-contract/test-stuck-farm-switch.py` exit=0。移除測試：無。
+
+| 測試名稱 | Head exit code | Base exit code |
+| --- | ---: | ---: |
+| `tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1AttackObserveSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1DeathMaintenanceSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1StopContinuation.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-RefineNative.ps1` | 1 | 1 |
+| `tools/pa-command-contract/test-combat-observation-sql.py` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_baseline_delta` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_cash_fence` | 1 | 1 |
+| `tools/pa-command-contract/test-g112-supply-hub.py` | 1 | 1 |
+| `tools/pa-goal-blocked/Test-GoalBlockedSource.ps1` | 1 | 1 |
+| `tools/pa-hunt-safety/test-explicit-intent.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-funds-standby-travel.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-survival-routing.py` | 1 | 1 |
+| `tools/pa-idle-death/build-and-test-idle-death.ps1` | 1 | 1 |
+| `tools/pa-kafra-save/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-quarantine-idle-recovery/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-reconnect-live-status/test-reconnect-live-status.ps1` | 1 | 1 |
+| `tools/pa-restart-restore/Test-PaRestartRestore.ps1` | 1 | 1 |
+| `tools/pa-rollout-gate/Test-PaRolloutGate.ps1` | 1 | 1 |
+| `tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1` | 1 | 1 |
+| `tools/pa-supply-recovery/test-supply-recovery.mjs` | 1 | 1 |
+
+沿用 pr7-ci-run 的 run_ci.py，內容 SHA-256 相同。兩份 fresh detached checkout 位於本次 run 的 head／base，initial.json 記錄空白 git status 與零建置產物；兩側 full Release x64 /t:Rebuild。
+兩側各排除 Test-NativeLoader.ps1 與 run_generated_registry_test.py，沿用前次分類，因其需要獨立 materialized candidate/provenance 或 Web 生成 registry；詳細命令及理由記於 manifest.json。
+g138_cash_fence 與 g138_baseline_delta 兩側原始 exit=1，缺少歷史 --candidate-root 輸入，保持 NOT_RUN_AS_VALID_SCENARIO，原始退出碼仍納入上表比對。
+CI 層級：SOURCE / OFFLINE HARNESSES / CLEAN RELEASE BUILD。LOCAL_CI_PASS 僅表示本任務的基線比較成立。
+Evidence: `C:\Users\Administrator\.codex\worktrees\pr7-fix-run\head-evidence`、`C:\Users\Administrator\.codex\worktrees\pr7-fix-run\base-evidence`；results.json、build.json、manifest.json、initial.json 與逐項 log。
+Finding：g138_disabled fixture 漂移 → FIX_MINIMAL，修正 fixture 並重跑完整兩側 CI；基線失敗 → NO_FIX，依指定 G8L-202 範圍保留。
+Native push：正常推送到 fix/G8L-191-stuck-farm-recovery；發布收據記於 RESULT.md。
+PR #7 維持未合併，等待 Opus 複審本次 delta。Production touched=NO；runtime_started=NO；transaction/lease files modified=NO；Browser/live acceptance=NOT_RUN。
+原始任務：`C:\Users\Administrator\.codex\worktrees\pr7-fix-run\PROMPT.md`；交付：`C:\Users\Administrator\.codex\worktrees\pr7-fix-run\RESULT.md`。
+
 ## 2026-10-14T14:26:53+08:00 | G8L-197 | Web 20a00b4 推送前完整本機 CI 與開 PR START (claude-opus-5-5 medium)
 
 - 依專案管家 14:26 裁示，使用保留名額推送 fix/G8L-197-merchant-reason-messages（head 20a00b447fcd7887c9f6c647d08fafe9a090afba）。推送前在此 head 跑完整本機 CI（npm run lint、vitest、結構預算、本卡測試與既有相關測試），記錄結果後一般推送，開 PR 到 main（中文標題），不合併（轉蛋凍結）。
