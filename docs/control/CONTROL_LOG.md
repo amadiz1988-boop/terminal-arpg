@@ -1,3 +1,14 @@
+## 2026-10-14T21:41:27+08:00 | G8L-220 | 管理員救援 API RESULT 文件更正
+
+model=gpt-6.1-sol effort=ultra service_tier=default。STATUS: DONE，SOURCE + LOCAL FIXTURE。
+最終本地 HEAD：1f1d5da42f071868ba8a4711114c9e400586a900，分支 fix/G8L-220-admin-rescue-api；程式實作仍為35e768a3173e029516e9e958da4f5a6fcba1dd72。後續提交只修 docs/admin-rescue-api.md。
+交付收據核讀發現 PowerShell 中文管線更新未完整落入文件，已用明確 UTF-8 補齊五個端點的回應 JSON、結果查詢／部分完成語意及 RESULT 收據。API_SPEC.md 與 repo 規格逐 byte 相符，12個 JSON區塊可解析，無轉碼亂碼。最終差異7檔、812行新增／108行刪除；原程式與測試保持原值。
+有效驗證沿用最終程式的 Vitest164/164、救援18/18、恢復12/12、受影響KRM73/73與新增測試Lint PASS；文件另做JSON解析、byte副本一致性及diff --check。
+80% 整輪負重限制及 ACCEPTED 指令 reconciliation 仍為 RESULT.md 所列 Native 待辦，未宣稱已生效。全專案Lint的27個未修改檔案錯誤保留。產品分支未push、未PR、合併、部署、重啟或正式玩家操作。
+前筆 RESULT log 1a7eebf1ee28ecbf525141125a2adab6ef8ab296、Linear 6f28817a-eb93-4b62-a5e4-4c4fae28d68c 已同步，舊紀錄原樣保留；本筆補充最終文件HEAD。本筆log提交及push尚未執行，push核對後將原文發到Linear G8L-220。
+
+Refs G8L-220
+
 ## 2026-10-14T21:41:32.256+08:00 | G8L-171 / G8L-212 | RESULT BLOCKED：依21:31裁定停止舊部署，fence43改走#76
 
 model=gpt-6.1-sol effort=ultra，依 fence43-r3-deploy-run/launch.ps1。STATUS: BLOCKED PC_STOP_ROUTE_C_PR76_PENDING；WEB_READY=NO。21:37 刷新 DECISIONS 時讀到本 run DECISIONS_2131.md：專案管家21:27已選(c)，要求安全點停止舊路徑，等待 pr76-delta-run 對 head cf496711 複審 CLEAN，再合併#76並由另一個run用簡化工具部署 gacha web＋#72。本run隨即停止後續部署，只完成停工交付。
