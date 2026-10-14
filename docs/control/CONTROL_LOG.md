@@ -1,3 +1,24 @@
+## 2026-10-14T21:28:51+08:00 | G8L-220 | 管理員救援 API RESULT
+
+STATUS: DONE，交付範圍 SOURCE + LOCAL FIXTURE。model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。
+工作目錄：C:/Users/Administrator/.codex/worktrees/rescue-api-run。
+分支 fix/G8L-220-admin-rescue-api，本地 commit 35e768a3173e029516e9e958da4f5a6fcba1dd72，基底 6678ce857216781f798ae715fada05ddfdcb2f9e。程式分支未 push，未 PR、合併、部署、重啟、正式玩家資料操作或手改 lease/transaction。
+
+已先交 API_SPEC.md，repo 保存 docs/admin-rescue-api.md：停止掛機、打怪地點、補給規則、精確物品存倉及離線安全隔離恢復，附 request/response JSON、錯誤碼、稽核格式、snapshot 與結果查詢。沿用現有 Admin 認證及 Native 指令；首次寫入前完整備份並 fsync，備份／稽核失敗阻擋。Native CONFIRMED、resultingRevision 與權威 readback 相符才判成功，202 只為排隊。隔離恢復沿用 requestId 作 Native command ID，重送讀回原指令；其他 ACCEPTED 指令未結案時保留隔離並回 RECOVERY_NATIVE_COMMAND_PENDING。
+DECISIONS_2052 已讀並完成：共用 writer 先建立玩家 instance 目錄，修正 queueManualRainbowIntent 與 /api/automation 的 ENOENT；stale 管理員地圖 revision 在取消舊流程前拒絕。server-ops.html/js 零 diff，未改 G8L-219 OPENKORE、Native。
+改動 7 檔，799 行新增／108 行刪除，dashboard.mjs 減少 49 行。完整清單及 review 處置在本目錄 RESULT.md。
+
+驗證：最終 npm test，Vitest 11 檔 164/164 PASS、exit 0；救援 18/18 PASS；Node 隔離恢復 12/12 PASS；登記補給 source 工具 205 checks PASS。受影響 KRM 73/73 PASS，啟動前兩次確認其他 KRM=0，循序執行；首輪的新模組未 tracked 閉包失敗已精確 stage 後單獨重跑該檔 25/25 PASS，沒有修改 KRM gate。新增測試檔 Lint PASS、structure budget、API JSON／副本一致性、入口 source、node --check及diff --check PASS。
+全專案 Lint仍 FAIL，27 個錯誤均在未修改的四個檔案，已確認相對基底零 diff；未擴大範圍修正。debug-tool checker PASS。證據：vitest-final.log、vitest-rescue-final.log、quarantine-tests.log、cr-supply-source.log、krm-affected.log、krm-web-only-final.log、lint-final.log、lint-rescue.log、entrypoint.log。
+
+80% 規則確定在 Native planner，Web 本 run 未宣稱已生效。Native source HEAD 41a000578ea3edab3ce5cd02c1ef1eae45d9ea7a 的 persistent_agent.cpp::m1_switch_sell_and_buy 5940/5998 目前以 maxAmount-current 買入，只檢查最大負重。RESULT 列出 Native 必要工作：整輪共用 floor(max_weight*80/100) 預算、超重先 m1_switch_store_items／readback／重算補給、最低量不可達明確拒絕及 bounded retry、farm-switch 同步驗證、四種藥水30000／多品項／存倉失敗測試。
+離線 dormant recovery 原契約已存在；persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery 排除 ACCEPTED 指令，AUTH_SESSION_LOST 未結案指令需 Native reconciliation。150103/150104 的正式現況本 run 未查，維持 UNKNOWN；四隻指定角色正式救援及 Browser／live Native 均 NOT_RUN。
+
+下一步：Claude UI 接線；中控依 RESULT 的 Native 清單接續。後續產品 push/PR/merge/部署不在本 run 授權內；合併前仍須緊接著讀最新 DECISIONS／FREEZE 與 exact head。全專案進行中分支數未確認。
+START log 42a5d48c6f1e94b6d150bd8aaae68197080376c6，Linear START 7103c403-daef-4a65-98cf-8039276ccdd4。本筆日誌自身提交及推送尚未執行，推送核對後將原文同步 Linear G8L-220。
+
+Refs G8L-220
+
 ## 2026-10-14T21:28:16+08:00 | G8L-216 | PR #76 差異複審 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。獨立審查者 Codex sol，審查 Claude Opus 實作，程式碼唯讀。
