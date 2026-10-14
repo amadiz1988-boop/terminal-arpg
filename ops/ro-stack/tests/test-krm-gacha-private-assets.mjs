@@ -8,7 +8,7 @@ import {webRuntimeReleaseClass,webRuntimeReleasePaths,GACHA_PRIVATE_ASSET_ROWS,a
 import {webPath,expectedPayload} from '../web-complete-manifest.mjs';
 import {deriveWebRelease} from '../krm-web-only-inputs.mjs';
 import {prepareWebCandidateFiles} from '../krm-web-candidate-sources.mjs';
-import {bytesHash,dataHash,validateReleaseData,validatePrivateAdditionPackage,sealReleaseData,privateAdditionProfile} from '../krm-release-data.mjs';
+import {bytesHash,dataHash,validateReleaseData,validatePrivateAdditionPackage,sealReleaseData,privateAdditionProfile,GACHA_CLOSED_CONTROL_TRANSACTION} from '../krm-release-data.mjs';
 import {gachaPackageMetadata} from '../krm-gacha-private-assets.mjs';
 import {assertWebPublicationBytes,buildWebAuthorityProposal} from '../krm-web-authority-publication.mjs';
 import {validateManifest} from '../../../scripts/materialize-web-runtime-assets.mjs';
@@ -192,6 +192,21 @@ test('new-main gacha pin binds Web SHA, tooling SHA, ref and transaction prefix 
     const changed=structuredClone(d);mutate(changed);
     assert.throws(()=>buildWebAuthorityProposal(authority,sealReleaseData(changed),facts),{message:code},name);
   }
+});
+test('new-main private gacha admission preserves fence41 and consumes closed fence42 for fence43',()=>{
+  const f=additionFixture(),p=structuredClone(f.p),sha='e4fa1ed35286f02c1dd7a41d59d2588e73702af1';
+  p.product.deploy_id='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';p.product.fence=41;
+  p.transaction={transaction_id:GACHA_CLOSED_CONTROL_TRANSACTION,fence:42,revision:2,status:'FAILED_CLOSED',receipt_sha256:'c'.repeat(64)};
+  const d=deriveWebRelease({...f.args,predecessor:p,source:{...source,sha},webRef:'refs/heads/pin/gacha-web-'+sha.slice(0,8),
+    executor:{...f.args.executor,sha},owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',transaction:'PC10_G8L169_WEBE4FA_FORWARD_20261014'}),
+    facts={repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',head:sha,remote_tooling_sha:sha,clean:true,fingerprint:d.executor.sha256},
+    authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:facts.repository,tooling_ref:'refs/heads/codex/canonical-deployment-tooling-v2',
+      tooling_sha:'d'.repeat(40),executor_schema:'krm-fixed-executor-v2',release_manifest_schema:'krm-release-data-v2',release_admissions:{OLD:{retained:true}}},
+    proposal=buildWebAuthorityProposal(authority,d,facts);
+  assert.equal(d.kind,'WEB_PRIVATE_ADD');assert.equal(d.predecessor.product.fence,41);assert.equal(d.predecessor.transaction.fence+1,43);
+  assert.equal(proposal.release_admissions[d.release_id].tooling_pin.tooling_ref,'refs/heads/main');
+  assert.deepEqual(proposal.release_admissions.OLD,authority.release_admissions.OLD);
+  assert.throws(()=>deriveWebRelease({...f.args,predecessor:p,transaction:GACHA_CLOSED_CONTROL_TRANSACTION}),/RELEASE_IDENTITY/);
 });
 test('candidate prepare rejects missing required assets before writing any candidate files',t=>{
   const {temp,sha}=sourceFixture(t),row={path:recordPath,source_class:'GIT_SOURCE',sha256:bytesHash(recordBytes),size:recordBytes.length};
