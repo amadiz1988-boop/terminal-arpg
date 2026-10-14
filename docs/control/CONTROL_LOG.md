@@ -1,3 +1,12 @@
+## 2026-10-14T16:16:00+08:00 | G8L-212 | 手機版 iPhone Safari 放大與左右溢出修正 RESULT
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium。Web PR #72，head 5a006f72ee6acd934bfb82be6427e877e3a618cc，分支 claude/g8l-212-mobile-viewport，基準 main 4a5a41aa。僅 Web UI，4 檔 +124/-6。
+- 根因：390／430 寬度下三頁沒有元素超出 100vw（修正前 scrollWidth 即等於 innerWidth），裁切來自 iOS 聚焦放大：登入 #username／#password 13px（ops/ro-stack/dashboard/index.html:56、:67）、遊戲 #chatSendChannel 12px（index.html:385）、#chatInput 13px（index.html:447，styles.css:525-531 font: inherit 繼承 styles.css:4537-4539 的 13px）。SPA 同一 document，登入時放大延續到選角與主頁。viewport 缺 maximum-scale／user-scalable（index.html:6-7）。body min-height:100vh（styles.css:12）與 .auth-card max-height calc(100vh - 18px)（styles.css:5198）隨網址列伸縮；無 overscroll-behavior。
+- 變更：index.html viewport 改為 width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover；mobile-nav.css 新增 G8L-212 區塊（輸入框 16px、100dvh、safe-area inset、overscroll-behavior: none、touch-action: manipulation、底部導航 safe-area）；styles.css／ro-ui-kit.css 受凍結契約保護未改；test-game-glass-contract.mjs:64 版本字串同步；新增 scripts/mobile-viewport-check.mjs。液態玻璃樣式不變。
+- 驗證：Playwright（headless msedge Chromium）iPhone 模擬 390×844、430×932，isMobile／hasTouch／DPR 3，fixture 合成資料：login／select／game 六組 scrollWidth==innerWidth 全 PASS、無 <16px 輸入框（修正前 4/6 FAIL）。vitest 133/133 與 main 相同；canonical offline 16 支 5 失敗與 main 相同（既有失敗）；glass contract 7/2 與 main 相同。無新增失敗。
+- 限制：Chromium 模擬不重現 iOS 聚焦放大，需實機 iPhone Safari 驗收。稽核揭露：Claude 調查時曾執行一次 find / -maxdepth 6 -name playwright-core，隨即中止；可能列舉過正式環境目錄名稱，未讀檔、無命中。
+- 請 Codex sol 優先唯讀複審 PR #72（head 5a006f72）。未 merge、未 push main、未 force push、未部署。
+
 ## 2026-10-14T16:12:43+08:00 | G8L-193 | Native PR #9 修正 RESULT：LOCAL_CI_PASS／IMPORT BLOCKED
 
 Refs G8L-193。
