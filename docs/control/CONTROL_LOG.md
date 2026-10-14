@@ -1,3 +1,14 @@
+## 2026-10-14T22:41:00+08:00 | G8L-216 | START 部署前快速依賴檢查
+
+model=gpt-6.1-sol effort=ultra。
+工作：在 deploy-precheck-run 實作 API GET/HEAD、資料表 SELECT、TEST_PLAYER cid 150111 可用性唯讀 precheck，加入離線測試及 plan rehearsal，更新部署規則，跑本機 lint/test/build，推送並開 PR。
+分支：chore/G8L-216-deploy-precheck；已知產品 SHA b94410d5ec59fdf04fedc67f9388ac0088715c58；本次產品提交與推送尚未執行。
+部署：不接觸正式機，不操作 pr76-merge-deploy-run，不重啟服務，不 claim 帳號，不合併。
+測試：尚未執行；只使用隔離 fixture 與注入 probes。
+下一步：完成實作、離線驗收及 PR，交審查。待決策：無。
+
+Refs G8L-216
+
 ## 2026-10-14T22:58:00+08:00 | G8L-165 | RESULT CODEMAP.md 程式地圖（Web＋Native）
 
 model=claude-sonnet-5-5 effort=medium。僅文件變更，未動程式、測試、設定，未合併、未部署、未動 production。
