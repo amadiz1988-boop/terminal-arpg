@@ -1,3 +1,18 @@
+## 2026-10-14T09:50:22+08:00 | G8L-105 | ROOTFIX2 ARCHIVE51_DONE_FIX_START
+
+Linear = G8L-183 / G8L-105；工作 = Web #51 封存完成；開始在既有 Web #62 與 Native #5 分支修正 H1/H2/M1/M2/M3，所有 finding 為 FIX_MINIMAL，來源為任務檔與 CONTROL_LOG 58fadc88。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，來源 g105-rootfix2-run/launch.ps1；隱藏子程序，無程序終止。
+封存結果 = #2 closed/merged=false，tag archive/codex/debug-tooling-mandatory-v1-bfcd6d46 指向 bfcd6d4676dfb3fa36a263e0ea19af70463881c9；#51 closed/merged=false，tag archive/perf/G8L-183-deploy-90pct-fc870117 指向 fc870117a362e5aeb8c07a2bc0dba95198310d20。兩 tag 遠端 SHA PASS，兩遠端工作分支均已刪除且核對不存在；G8L-183 未來工作將重做。
+前置同步 = #2 CONTROL_LOG bbc45103/Linear ac58b89e exact PASS；#51 CONTROL_LOG 9c970ee1/Linear79fed0eb exact PASS；#2 完成另同步 G8L-87 comment37c539d8。
+分支 = 既有 Web/Native fix/G8L-105-zeny-battle-log，原 head 分別 6b578f358a523879d9bdf5bc1ca43faa9cca4c07 / 45de1b3ad8afd70a95e2fe16d5ac905c068415ad；使用既有 detached 工作樹，不新增分支或 worktree。
+分支數 = 開始 7，封存 #2 後 6，封存 #51 後 5（Web3/Native2）；其他無 PR 的歷史 ref active 狀態未確認。Native #4 的並行 head 變動僅作唯讀盤點，本輪不修改 #4。
+範圍卡 = 根因修正；最小解為 append enum schema kind、sql-3 前綴與後續 AFTER 准入、登錄新 SQL、enum readiness、三份重建契約/schema 與 SQL 回歸、WAIT 5/INSTANT；預估8至12個source/test檔；L1/L2/L3 NO_FIX，L2已由Opus核實正確；既有遊戲數值與UI方向不在scope。
+推送 = 封存兩 tag/刪遠端分支 SUCCESS；產品修正提交/push 與 LOCAL_CI 尚未執行；本筆日誌 commit/push 與 Linear 同文同步尚未執行。
+部署 = NOT_RUN；只記錄順序：#62 tooling → governed ALTER 與 COLUMN_TYPE readback → Native #5；enum rollback 保留 additive schema，回退 Native producer。Production 存取/寫入0，合併/restart/DDL0；不碰 gb-gacha28-run、#61、gacha、#60、Native#4。
+測試起點 = exact PR head source，KRM既有隔離metadata fixture、Native離線SQL/compiled harness；沿用 local-ci-run 官方Node22與Windows MSBuild PRE/RE流程，缺Linux/macOS等matrix明示NOT_RUNNABLE_LOCAL；無Test Acceleration，無遊戲runtime。
+下一步 = 最小修正与直接回歸；正常推送兩新head，完整本機CI；每個head的LOCAL_CI_PASS依CONTROL_LOG→Linear→PR comment順序同步。Opus review由管家後續執行，本輪不自行review。
+待決策 = 無。
+
 ## 2026-10-14T09:48:35+08:00 | G8L-183 | ROOTFIX2 ARCHIVE2_DONE_ARCHIVE51_START
 
 Linear = G8L-87 / G8L-183；工作 = Web PR #2 封存完成；依 09:42 決策開始封存 Web PR #51。G8L-183 工作將另行重做，本輪僅保留舊分支成果與證據。
