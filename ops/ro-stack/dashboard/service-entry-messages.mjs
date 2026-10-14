@@ -4,7 +4,7 @@ const RETRY = '請稍後再重試。';
 export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   // Native admission (process_service_enter / persistent_agent_state_start_service)
   // Native uses this one code for monster combat, duel (duel_group) and PK (state.killer).
-  SERVICE_ENTRY_COMBAT_RESTRICTED: '角色正在戰鬥中，或處於決鬥、PK 狀態，無法前往服務。請先停止或暫停自動狩獵，待戰鬥結束並離開決鬥或 PK 狀態後再重試。',
+  SERVICE_ENTRY_COMBAT_RESTRICTED: '決鬥或 PK 狀態中無法進入服務。',
   // Pending Native (G8L-197 design Q3, merge-after G8L-191/193): distinct duel and PK rejections.
   // Native does not emit them yet; listed in SERVICE_ENTRY_PENDING_NATIVE_CODES below.
   SERVICE_ENTRY_DUEL_RESTRICTED: '角色正在決鬥中，無法前往服務。請先結束或離開決鬥後再重試。',

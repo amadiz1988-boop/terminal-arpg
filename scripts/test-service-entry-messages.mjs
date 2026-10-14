@@ -81,7 +81,9 @@ for (const [code, text] of Object.entries(SERVICE_ENTRY_MESSAGES)) {
   assert.equal(serviceEntryMessage(code), text);
 }
 const combat = serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED');
-for (const word of ['戰鬥', '自動狩獵', '停止', '暫停', '決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
+// G8L-227 user rule: AUTO_FARM combat never refuses; this code now means duel/PK only.
+for (const word of ['決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
+for (const word of ['停止', '自動狩獵', '掛機']) assert.ok(!combat.includes(word), `COMBAT_MESSAGE_FORBIDDEN ${word}`);
 // Duel/PK: today Native shares SERVICE_ENTRY_COMBAT_RESTRICTED; the distinct codes are pending Native
 // (G8L-197 Q3). Either way the duel/killer branch must reject with a code that has player text.
 for (const signature of ['void process_service_enter(const PersistentAgentCommand& command)', 'void tick_service_entry(PersistentAgentRuntime& runtime)']) {

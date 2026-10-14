@@ -4,7 +4,9 @@ import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-
 import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_GRANT, DIRECT_FARM_DONE_GRANT}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
+import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
   createHash,
@@ -18,6 +20,9 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { createCommandWakeNotifier } from './persistent-agent/command-wakeup.mjs';
+import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+const notifyPersistentAgentCommand = createCommandWakeNotifier();
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
@@ -902,14 +907,17 @@ async function readPersistentLifeDiary(account, charId) {
 }
 
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0) {
+  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
     super(message);
     this.statusCode = statusCode;
     this.retryAfter = retryAfter;
+    this.publicCode = publicCode;
   }
 }
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
+
+const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
 
 const secrets = JSON.parse(
   await readFile(join(runtime, 'secrets.json'), 'utf8'),
@@ -4755,6 +4763,7 @@ async function queueOwnershipCommand(
   await sql(
     `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
+  notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
     command.action === action &&
@@ -5692,7 +5701,9 @@ async function sessionAccount(request) {
 // `web_account_roles` (migration 010) is UNUSED / NON-AUTHORITATIVE at runtime;
 // schema cleanup, if any, is a separate migration.
 
-async function loginOrRegister(username, password, sex, registrationClient, developerRegistration = false) {
+async function loginOrRegister(username, password, sex, registrationClient, developerRegistration = false, passwordConfirm = undefined) {
+  const disabled = passwordAccountRejection({ enabled: passwordLoginEnabled, accountExists: true });
+  if (disabled) throw new HttpError(disabled.status, disabled.message, 0, disabled.code);
   if (!accountPattern.test(username))
     throw new Error('帳號需為 4 至 23 個英文字母、數字或底線');
   if (!passwordPattern.test(password))
@@ -5704,13 +5715,20 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
   );
   let registered = false;
   if (!output) {
-    // Self-registration with a username and password closed on 2026-10-02.
-    // Players create accounts by signing in with Google or Discord; existing
-    // password accounts keep logging in. The development side keeps absolute
-    // registration rights and is not rate limited.
-    if (!developerRegistration)
-      throw new Error('帳號密碼註冊已關閉，請使用 Google 或 Discord 登入建立帳號');
-    void registrationClient;
+    // Password self-registration (G8L-103) needs a matching passwordConfirm and
+    // the passwordLoginEnabled switch; nothing is created before both pass. The
+    // development side is not rate limited.
+    const rejected = passwordAccountRejection({
+      enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,
+    });
+    if (rejected) throw new HttpError(rejected.status, rejected.message, 0, rejected.code);
+    if (!developerRegistration) {
+      try {
+        await assertRegistrationAllowed(registrationClient);
+      } catch {
+        throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
+      }
+    }
     const gamePassword = internalGamePassword();
     await sql(
       `INSERT INTO login (userid,user_pass,sex,email,character_slots) VALUES ('${safeUser}','${gamePassword}','${safeSex}','${safeUser}@local.invalid',1);`,
@@ -5762,9 +5780,10 @@ async function serializedLoginOrRegister(
   sex,
   registrationClient,
   developerRegistration = false,
+  passwordConfirm = undefined,
 ) {
   const outcome = await accountGate.run(registrationClient, () =>
-    loginOrRegister(username, password, sex, registrationClient, developerRegistration),
+    loginOrRegister(username, password, sex, registrationClient, developerRegistration, passwordConfirm),
   );
   if (outcome.busy)
     throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
@@ -9795,29 +9814,10 @@ async function savePlayerConfig(account, body) {
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
-async function queueServerAgentStatPoint(account, statName, input = {}) {
-  const charId = Number(account.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0)
-    throw new HttpError(409, 'character_required');
-  const stat = String(statName ?? '').toLowerCase();
-  if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const command = await queueOwnershipCommand(account, charId, {
-    action: 'allocate_stat_point',
-    stat,
-    expectedRevision: Number(stateRow.revision),
-    commandId: input.commandId,
-  });
-  return {
-    commandId: command.commandId,
-    stat,
-    accepted: true,
-    rejected: false,
-    reason: null,
-    command,
-  };
-}
+const queueServerAgentStatPoint = createServerAgentStatQueue({
+  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
+  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
+});
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum
@@ -9960,16 +9960,8 @@ async function readCharacterResetCooldowns(charId) {
   };
 }
 
-async function waitForResetCommand(account, charId, commandId) {
-  const deadline = Date.now() + 12000;
-  let command;
-  do {
-    command = await getOwnershipCommand(account, charId, commandId);
-    if (command.status === 'CONFIRMED' || command.status === 'REJECTED' ||
-        command.status === 'CANCELLED') return command;
-    await sleep(200);
-  } while (Date.now() < deadline);
-  return command;
+async function waitForResetCommand(account, charId, commandId, pollInterval = 200) {
+  return waitForCommandResult({ getOwnershipCommand, sleep }, account, charId, commandId, pollInterval);
 }
 
 async function queueCharacterReset(account, type, commandId) {
@@ -10586,47 +10578,6 @@ function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));
   const rel = relative(base, target);
   return !rel.startsWith('..') && !isAbsolute(rel) ? target : null;
-}
-
-function validFld2(bytes) {
-  if (bytes.length < 4) return false;
-  const width = bytes.readUInt16LE(0);
-  const height = bytes.readUInt16LE(2);
-  return width > 0 && height > 0 && bytes.length === width * height + 4;
-}
-
-function parseRathenaMapCache(bytes) {
-  const maps = new Map();
-  if (bytes.length < 8) return maps;
-  const mapCount = bytes.readUInt16LE(4);
-  let offset = 8;
-  for (let index = 0; index < mapCount; index += 1) {
-    if (offset + 20 > bytes.length) break;
-    const name = bytes
-      .subarray(offset, offset + 12)
-      .toString('ascii')
-      .replace(/\0.*$/, '');
-    const width = bytes.readInt16LE(offset + 12);
-    const height = bytes.readInt16LE(offset + 14);
-    const compressedLength = bytes.readInt32LE(offset + 16);
-    const compressedStart = offset + 20;
-    const compressedEnd = compressedStart + compressedLength;
-    if (
-      !name ||
-      width <= 0 ||
-      height <= 0 ||
-      compressedLength <= 0 ||
-      compressedEnd > bytes.length
-    )
-      break;
-    maps.set(name, {
-      width,
-      height,
-      compressed: bytes.subarray(compressedStart, compressedEnd),
-    });
-    offset = compressedEnd;
-  }
-  return maps;
 }
 
 async function loadRathenaMapCache() {
@@ -11363,6 +11314,8 @@ async function handleDashboardRequest(request, response) {
         'set-cookie': 'ro_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
       });
     }
+    if (url.pathname === '/api/login-options' && request.method === 'GET')
+      return json(response, 200, { passwordLoginEnabled });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim(),
@@ -11372,6 +11325,7 @@ async function handleDashboardRequest(request, response) {
           body.sex,
           clientAddress(request),
           developerRegistrationAllowed(request),
+          typeof body.passwordConfirm === 'string' ? body.passwordConfirm : undefined,
         ));
       if (outcome.limited)
         return json(
@@ -13351,7 +13305,7 @@ async function handleDashboardRequest(request, response) {
     return json(
       response,
       status,
-      { error: publicErrorMessage(error) },
+      codedErrorBody(error, status, HttpError, publicErrorMessage),
       headers,
     );
   }
