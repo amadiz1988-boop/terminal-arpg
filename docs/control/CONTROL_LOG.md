@@ -1,3 +1,17 @@
+## 2026-10-14T19:43:29.043+08:00 | G8L-171 | START fence43 LOCKED Web 固定版本重跑
+
+model=gpt-6.1-sol effort=ultra。來源本次使用者完整授權。執行目錄 fence43-retry-run，自建 repo clone；canonical main 必須為 1fa61ab18c596363ce73f011b3ea04330d0c34a9，前進即 BLOCKED。
+
+完整沿用前次 OLD v2-prepare/precheck/admit/seal、apply LOCKED、工具 live 驗收、TEST_PLAYER、finalize。重新核驗既有 pin、release PC10_G8L169_WEB1FA6_FORWARD_20261014 digest AB3E442BB708A895FBB02FDA92AC3F383BEC934DA869E7FAF846A202338C71E1、authority aa7f5b7577b82759211f5e7415306b55456caa24；不重新發布。
+
+lifecycle.lock 一次性清理由專案管家 19:39 核准，19:40:19 完成，來源 CONTROL_LOG e1fc9401／Linear c20d8886；本 run 不刪改任何鎖、state、lease 或 transaction 檔。重跑 runtime 穩定性、preconditions、prereq sweep 與 source-tests。既有 KRM SKIP 若與固定 main 基準同測試相同，依專案管家 19:35 放行並保留原始 TAP；producer 無法正當產出則 BLOCKED。
+
+範圍卡：驗收固定版本正式 Web finalize 與 product/state 讀回，僅 WEB READY；available=false 保留，抽獎及價值移動零操作。只做 Web，不動 Native、battle conf、map-server，不中途硬殺任何重啟。停止後以當下 port 與程序實測 login/char/map。
+
+fence43 finalize 成功才確認 Web PR #62 open 且 head=f8846397，記錄 G8L-105 MERGE START 後按 expected head admin merge；Linux npc_db_validation 已核准替代（Windows PRE/RE + 本機驗證），sol CLEAN 6e4a094e。不部署 #62、不碰 Native #5。fence43 失敗不合併 #62。
+
+CONTROL_LOG 單檔 UTF-8、git commit -F、pull --rebase、普通 push、零衝突標記，先 push 再 Linear；bc9a3a33 與 _tmp_clog.md 保持不動。不 force、不直推 main、不改保護；秘密僅讀指定 .ro-secrets 且不輸出。循序執行，結束關閉本 run 自行啟動的程序。
+
 ## 2026-10-14T19:40:27.259+08:00 | G8L-212 | Web PR #72 唯讀差異複審 4 RESULT
 
 判定：CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 0／LOW 0。model=gpt-6.1-sol effort=ultra。範圍 fb4b61df..01f8fe56，head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50；START=fbcd5dd485616a2cd7a9944212abc9cd584fea76 已推送。
