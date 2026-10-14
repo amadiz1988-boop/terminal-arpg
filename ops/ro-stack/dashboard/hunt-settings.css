@@ -118,11 +118,35 @@
   border: 2px solid rgb(63 105 168 / 45%); color: #fff; font-size: 14px; font-weight: 900; }
 .hunt-settings .hs-check.is-on { border-color: transparent; background: var(--hs-blue); }
 
+/* G8L-222 supply weight sliders: 44px touch targets, big thumbs, budget bar. */
+.hunt-settings .sw-budget { display: grid; gap: 6px; padding: 8px 12px 10px; }
+.hunt-settings .sw-bar { display: flex; height: 14px; overflow: hidden; border-radius: 7px; background: rgb(255 255 255 / 70%);
+  box-shadow: inset 0 0 0 1px rgb(60 90 130 / 25%); }
+.hunt-settings .sw-seg { display: block; width: 0; height: 100%; }
+.hunt-settings .sw-seg.is-bag { background: repeating-linear-gradient(45deg, #8a97a8 0 4px, #a9b4c2 4px 8px); }
+.hunt-settings .sw-c1 { background: #d9474f; } .hunt-settings .sw-c2 { background: #ee8a2a; }
+.hunt-settings .sw-c3 { background: #e5c22b; } .hunt-settings .sw-c4 { background: #c9d3df; }
+.hunt-settings .sw-c5 { background: #8a6bd1; }
+.hunt-settings .sw-legend { margin: 0; font-size: 13px; font-weight: 700; color: var(--hs-sub); font-variant-numeric: tabular-nums; }
+.hunt-settings .sw-legend.is-over { color: #a12d39; }
+.hunt-settings .sw-slider { min-width: 0; }
+.hunt-settings .sw-slider input[type='range'] { height: 44px; touch-action: pan-y; }
+.hunt-settings .sw-slider input[type='range']::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; }
+.hunt-settings .sw-slider input[type='range']::-webkit-slider-thumb { width: 34px; height: 34px; margin-top: -12px; }
+.hunt-settings .sw-slider input[type='range']::-moz-range-track, .hunt-settings .sw-slider input[type='range']::-moz-range-progress { height: 10px; border-radius: 5px; }
+.hunt-settings .sw-slider input[type='range']::-moz-range-thumb { width: 34px; height: 34px; }
+.hunt-settings .sw-num { gap: 4px; font-weight: 800; color: #2c5491; }
+.hunt-settings .sw-num input { width: 84px; height: 44px; padding: 0 8px; border: 1px solid rgb(255 255 255 / 80%); border-radius: 10px;
+  background: rgb(255 255 255 / 75%); color: #2c5491; font: inherit; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.hunt-settings .hs-savebar .hs-pill { min-height: 44px; }
+
 @media (max-width: 420px) {
   .hunt-settings { padding: 6px; gap: 8px; }
   .hunt-settings .hs-row { gap: 8px; padding: 9px 10px; }
   .hunt-settings .hs-below { padding-left: 0; }
   .hunt-settings .hs-val { min-width: 46px; }
+  .hunt-settings .hs-slider { min-width: 0; }
+  .hunt-settings .sw-num input { width: 76px; }
 }
 
 /* Keep mobile settings text and controls clear; other pages retain the pet. */
