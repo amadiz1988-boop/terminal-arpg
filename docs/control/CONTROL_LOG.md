@@ -1,3 +1,26 @@
+## 2026-10-14T13:21:36+08:00 | G8L-191 | Web #64 複審 RESULT (claude-opus-5-5 medium)
+
+判定：NOT CLEAN。審查 head e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4（含 merge main acaddfcf），Native 本機分支 fix/G8L-191-stuck-farm-recovery 0cdf1e3。上次 7 項中 5 項已修、1 項部分、Native 仍未推送；新增 1 HIGH。不合併。
+
+上次發現：
+- H1 Native 重啟 STORING／SELLING 隔離：FIXED。STORING、SELLING_AND_BUYING 與 ARRIVED_PAID 續行失敗都轉 BLOCKED＋SUPPLY_RESTART_RETRY_REQUIRED（Native src/map/persistent_agent.cpp:7813-7830、7854-7871），寫入 stageBeforeBlock（:6021）並在續付款檢查（:10692），與 Web farm-map-supply-preflight.mjs:43-53 一致；G8L-191 分支已無 afk_restore.inc。
+- H2 Native 未推送且混入 G8L-193：內容已分離，但仍未推送。0cdf1e3 對 Native main 只改 persistent_agent.cpp 與 tools/pa-command-contract/test-stuck-farm-switch.{cpp,py}，G8L-193 已拆到本機 fix/G8L-193-afk-loop。git ls-remote 確認 origin 沒有 fix/G8L-191 分支、也沒有 Native PR；Web #64 依賴的 F1／F2／超重修正仍無法審查合併或部署。
+- M1 錢不夠回獵場沒帶藥：FIXED（G8L-191 範圍）。切圖補給錢不夠時回 SUPPLY_RETURN_FUNDS_BLOCKED 並封鎖（persistent_agent.cpp:6230、6246）；部分購藥交給 G8L-194。
+- M2 Web 超重 SUPPLY_REQUIRED 與 Native main 不一致：PARTIAL。Native 0cdf1e3 已補上，但未推送；Web farm-map-supply-preflight.mjs:17-18 沒有能力閘門，部署必須 Native 先上。
+- L1 Native 內部重試無限循環：FIXED（persistent_agent.cpp:10223-10229，上限 persistent_agent_m1_supply_policy.hpp:81-83）。
+- L2 mayRetryFarmSwitch 忽略 revision：FIXED，但引出新 HIGH（見下）。抵達清除已移到重送之前（dashboard.mjs:3103-3114）。
+- L3 blockedSwitch 未檢查 stage：FIXED（dashboard.mjs:3786）。
+
+新問題：
+1. HIGH｜Web ops/ro-stack/persistent-agent/farm-map-supply-preflight.mjs:31-32 對上 scripts/test-farm-map-supply-synthetic.mjs:49-50：新 revision 直接回 true，繞過 attempts>=3 與 retryAfter。main 的 synthetic 測試要求 ({attempts:3}, 31, 1000／3000) 回 false，現在回 true，測試 assert 失敗。此測試列在 scripts/test-canonical-web-offline.mjs:18，也是 Native farm promotion 必跑測試（ops/ro-stack/native-promotion-contract.mjs:534，失敗即 WEB_CONTRACT_CURRENT_TEST_FAILED）；與 tests/stuck-farm-recovery.test.ts:142 的期待相反，文件寫的「保存五分鐘 backoff」也會被新 revision 跳過。已獨立驗證：本 head 執行 node scripts/test-farm-map-supply-synthetic.mjs exit=1；test-canonical-web-offline.mjs 在本 head 6 個失敗、在 main acaddfcf 5 個失敗，多出的就是這支。PR 留言 6161412723 的本機 CI（KRM 534 項、npm test 148）沒有涵蓋它。修法：先決定新 revision 是只解除次數上限、仍要遵守 retryAfter，還是兩者都解除；照決定改 mayRetryFarmSwitch 與 synthetic:49-50，讓兩份測試一致，並跑 node scripts/test-canonical-web-offline.mjs。
+
+其他檢查：
+- G8L-193 內容：Web #64 沒有 G8L-193 來源，只在 docs/debugging/g8l-191-stuck-farm-recovery.md:3、61、74、100 說明拆分。
+- merge main：web.diff 沒有 krm 來源檔，衝突處保留 main 版本；merge 本身唯一問題就是上面的 HIGH。test-krm-rehearsal.mjs 改為在隔離 fixture 內比對且更嚴格，test-krm-tooling-continuation.mjs 移除的是對目前 checkout 的自我檢查並有替代測試，沒有放寬契約。
+- F1～F4：F1、F2 在 Native 0cdf1e3 已修但只在本機；F3 交給 G8L-194；F4 的 backoff 與三次上限被上面的 HIGH 破壞。
+
+本機 CI 對照與重跑（e1c9ab4b）：PR 留言 6161412723 記錄 KRM 534／533 PASS／1 SKIP、npm test 148/148。本次重跑：vitest 148/148 PASS；scripts/test-farm-map-supply-preflight.mjs cases=12 PASS；node --check dashboard.mjs PASS；test-krm-rehearsal.mjs、test-krm-tooling-continuation.mjs exit 0；scripts/test-farm-map-supply-synthetic.mjs FAIL（新回歸）；test-canonical-web-offline.mjs 6 失敗（main 基線 5）。Native 0cdf1e3 test-stuck-farm-switch.py 19/19 PASS（離線，LIVE 未跑）。審查唯讀，未讀正式機目錄，未合併。
+
 ## 2026-10-14T13:20:26.523+08:00 | G8L-171 | MERGED VERIFIER AUTHORITY START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；Web #66 已合併 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，MERGE DONE 958383b2513250a19494e0e63f65a009a2e4c29b／Linear 80466eae-c9dc-4de7-803a-d3b93630856a 同文核讀 PASS。
