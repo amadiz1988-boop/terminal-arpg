@@ -1,3 +1,13 @@
+## 2026-10-15T02:42:23+08:00 | G8L-228 | BLOCKED 錯誤畫面限制在遊戲框內：main 無覆蓋整個視窗的錯誤畫面
+- model=claude-opus-5-5 effort=medium（依 run1.cmd 命令列 --effort medium）。
+- 盤點（ops/ro-stack/dashboard 全部 CSS／JS／HTML，含 dashboard.mjs）：唯一帶重試的錯誤畫面為服務入口失敗面 .service-entry-transition（ERROR／CLOSED），position:absolute inset:0 於 #merchant 等面板內，已在 #game.desktop（min(980px,100%)）框內；harness 量測 1280x800 與 390x844 insideFrame=true。
+- 其餘 position:fixed inset:0 全視窗層皆非錯誤畫面：.service-entry-cinematic、.world-map-travel-cinematic、.world-tree-travel-overlay（傳送狀態，失敗走 toast）、.csr-stage、對話框類；登入連線失敗只寫入 #authError（登入畫面本身）。repo 無 fatal／crash／斷線／維護遮罩。
+- 處置：RETURN_TO_USER，未改程式、未 commit 產品分支、未推送 fix/G8L-228-error-screen-frame；請使用者指明實際看到的畫面（截圖或操作步驟），或決定是否把上列傳送／影片全視窗層改為框內（屬 UI 方向變更）。
+- 截圖：before-service-error-1280.png、before-service-error-390.png（本機 harness，測試資料）；after 未產生。harness 伺服器與 headless Chrome 已關閉。
+- 更正：上方 START 條目時間誤寫為 2026-10-14T18:38:34+08:00（實為 UTC），實際台灣時間約 2026-10-15T02:38+08:00；依規不改舊紀錄。
+- 部署：未執行；PR=未建立；Production touch=0。
+- 下一步：等使用者回覆範圍後再施工。
+
 ## 2026-10-15T02:41:26+08:00 | G8L-229 / G8L-232 | MERGE START
 - model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
 - PR #92 短複審 CLEAN；審查範圍 9a4677cb..3f14ec0f52c74be9432caa658c2588961dc61f1b；F2、F5、重複標題皆修好，無本次增量新增 finding。
