@@ -1,3 +1,15 @@
+## 2026-10-14T11:03:29+08:00 | G8L-171 | CTRL_FIXUPS_1055 START
+
+工作：依 ctrl-fixups-1055-run/PROMPT.md 全文執行六項控制修正，轉蛋 PR-A、PR-B、fence43 復原接續改由 G8L-171 追蹤；G8L-169 維持 Done，僅加一筆移交留言；G8L-191 將改 In Progress。
+執行：model=gpt-6.1-sol effort=ultra service_tier=default，來源 ctrl-fixups-1055-run/launch.ps1 實際命令。
+範圍：CONTROL_LOG 追加 ARCHIVE54 核對、PR63 遠端分支更正、main freeze 例外、G8L-194 10:48 決策與 10:51 更正；150039 現況唯讀；G8L-191 只推送既有已提交分支並建立待審 PR。
+分支：日誌僅用共用 control-log，既有日誌內容保留；Web G8L-191 已提交 head=5a40de0597caf502f8820eedb734195827802cce，Native=cec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6。兩產品工作樹存在其他 run 的 staged/WIP，僅核讀，不改檔、不 checkout、不提交其 WIP。
+名額：GitHub 開啟 PR 查詢目前為 Web #60、#62、Native #5 共3條。轉蛋 PR-A 另有未推送工作分支，PR-A／PR-B優先且依序執行；G8L-191 Web 單獨發布後，3+1轉蛋+1 Web=5，Native companion 暫緩以避免第6條。歷史分支全專案活躍數未確認；正式 push 前再核讀。
+證據：ARCHIVE54 已 EXITED，RESULT.md 完整讀取，既有 DONE 已推送；PR63 merged=true、merge=961c698a9852e9a114989d8ed1578a7466b916d4；Native #4 merged=true、merge=efd82db5834a6e0460764f32c7e3fbd76431230b。git ls-remote 指定 PR63 來源 refs/heads/fix/G8L-171-private-assets-policy 回傳空白，來源遠端分支已不存在。
+提交與同步：本筆日誌 commit／push 尚未執行，成功後全文同步 G8L-171；產品 push／PR 尚未執行。每筆文字先寫 UTF-8 檔案，再 git commit -F，檔案直接讀取同步 Linear。
+部署與測試：本輪 Production 寫入、部署、重啟、main 合併、force push、新 worktree、產品程式修改均0；Git/Linear/PR 核讀為本輪驗證，遊戲與 Browser 驗收不適用，150039 SELECT 待執行。
+下一步：日誌推送與同文 Linear 核讀，再完成狀態移交、各項更正、唯讀角色紀錄及既有 Web 分支推送／PR；G8L-191 與 G8L-194 正式部署排在轉蛋後同批。
+
 ## 2026-10-14 11:02 (Asia/Taipei) — G8L-196 PRECHECK：BLOCKED（尚未寫程式，尚未啟動 claude-opus-5-5 medium）
 
 - 卡片：已開 G8L-196，標籤「使用者 10:48 定案」，related G8L-194，description 寫入 3 條驗收條件。
