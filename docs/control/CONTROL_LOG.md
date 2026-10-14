@@ -1,3 +1,11 @@
+## 2026-10-14T23:57:00+08:00 | G8L-216 | MERGE DONE PR #87 → main ef33130c；後端部署 id 確認
+- 修正 commit d6f0f903（Opus claude-opus-5-5 medium）：重啟失敗回 DEPLOYED_RESTART_FAILED、SQL 中途失敗還原 dump、新增唯讀 list／status
+- Sonnet 複審（claude-sonnet-5-5 medium）VERDICT: CLEAN（僅 LOW）；測試 22/22 PASS、STRUCTURE_BUDGET PASS
+- 23:44 後端部署 id 20261014T234417-850ad6b1（receipt v1，status=WRITTEN：CLI 於重啟／驗證期間被中斷，dashboard 已重啟且 /api/health 200）；prev/ 備份 4 檔：dashboard.mjs、world-map-teleport-policy.mjs、web-canary.mjs、kafra-contract.mjs
+- 注意：LAST 已是 migration 015，回滾後端須明列 --id
+- 前端仍暫停
+
+Refs G8L-216
 ## 2026-10-14T23:55:17+08:00 | CONTROL_LOG | 規則備註：0d056846 改寫既有標題
 
 model=grok-bot-executor。來源：專案管家 23:53 日誌補記派工；本輪 controllog-fixups-2327-run。
