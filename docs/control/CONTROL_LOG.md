@@ -1,3 +1,9 @@
+## 2026-10-14T20:16:38+08:00 | G8L-171、G8L-145 | 事故：pr75-m1b-run 未讀 DECISIONS_1955 自行合併 #72；新規則（專案管家 20:14）
+
+- 事故：pr75-m1b-run 未讀取 DECISIONS_1955（19:55 中控裁定，#72 改由另一 run 單獨處理、本 run 只處理 #75），於 2026-10-14 20:01（台北）自行合併 #72，merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e。
+- 影響：Web main 在 fence43-retry 進行中移動，fence43-retry 以 CANONICAL_MAIN_MOVED 失敗；production 無變更、未部署、lock 已不存在。後續改以 main 6678ce85 重做 pin/release/authority，由 fence43-r3-run 上線（含 #72），並自 20:13 凍結 Web main。
+- 新規則（專案管家 20:14 裁定，即日生效）：每個 run 在任何合併之前，必須「緊接在合併前」重新讀取所屬 run 目錄及 C:\Users\Administrator\.codex\worktrees 下所有最新的 DECISIONS_*.md（含 FREEZE/UNFREEZE），確認合併仍被允許且 exact head 未變；未讀或有衝突即寫 BLOCKED.txt 停止，不得合併。此規則已加入後續 PROMPT 範本。
+- 寫入者：Grok Bot executor（手動）。
 ## 2026-10-14T20:16:16+08:00 | G8L-145 | G8L-145: PR 75 合併 main 6678ce85 解 krm-rehearsal 衝突並 re-pin START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（model claude-opus-5-5，effort medium）；分支 fix/G8L-145-web-icons，現 head e82157e9。授權：專案管家指示；依據 Codex 20:08 RESULT（#75 合併 405，ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN 衝突）。
