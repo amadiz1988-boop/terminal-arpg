@@ -26,6 +26,7 @@ import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import {serveGachaMedia, readGachaEntry} from './gacha-media.mjs';
+import { GACHA_ACTIONS, isGachaAction, assertGachaEnabled, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, submitGachaRoute, readGachaCommand } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
@@ -1496,6 +1497,7 @@ const worldTree = createWorldTreeServer({
   HttpError,
 });
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
+for (const action of GACHA_ACTIONS) ownershipActions.add(action);
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
@@ -4315,9 +4317,9 @@ async function getOwnershipCommand(account, charId, commandId) {
     try { command.receipt = parseServiceEntryReceipt(JSON.parse(decodeHexText(hex))); }
     catch { command.receipt = null; }
   }
-  if (isKafraAction(command.action)) {
+  if (isKafraAction(command.action) || isGachaAction(command.action)) {
     const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
+    try { const value = JSON.parse(decodeHexText(hex)); command.receipt = isGachaAction(command.action) ? parseGachaReceipt(value, { command, account }) : parseKafraReceipt(value); }
     catch { command.receipt = null; }
   }
   return command;
@@ -4371,7 +4373,11 @@ async function queueOwnershipCommand(
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
   let payloadObject = {};
-  if (serverResolvedPayload) {
+  if (isGachaAction(action)) {
+    // Also protects the generic ownership endpoint, not just /api/gacha.
+    assertGachaEnabled();
+    payloadObject = normalizeGachaIntent(action, body).payload;
+  } else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
     // reaches this branch; the browser still never supplies route waypoints.
     payloadObject = serverResolvedPayload;
@@ -4667,19 +4673,25 @@ async function queueOwnershipCommand(
   const payloadHash = createHash('sha256')
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
-  if (isKafraAction(action)) {
+  if (isKafraAction(action) || isGachaAction(action)) {
     const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     if (existingHash) {
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
       return getOwnershipCommand(account, charId, commandId);
     }
-    try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
-    catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE'); }
+    if (isGachaAction(action)) {
+      await admitGachaIntent(account, normalizeGachaIntent(action, body), {
+        readEntry: (viewer) => readGachaEntry(viewer, jobChangeReaders.readLive),
+      });
+    } else {
+      try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
+      catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE'); }
+    }
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5388,6 +5400,7 @@ function publicErrorMessage(error) {
     // G8L-71 public chat codes; the Browser maps them to player text.
     'CHAT_',
     'CAPABILITY_NOT_NATIVE',
+    'GACHA_',
     'LEGACY_OPENKORE_MIGRATION_REQUIRED',
     // G111b: farm activation contract codes; the Browser maps them to player text.
     'ATTACK_SKILL_',
@@ -11606,8 +11619,17 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
-    // World Tree gacha: entry projection and hash-verified private media only. No gacha transaction route
-    // exists until the Native contract is admitted (docs/project-control/world-tree-gacha-v1-report.md).
+    // G8L-125: authenticated transport; default flag and missing Native admission fail closed.
+    if (['/api/gacha/draw', '/api/gacha/redeem'].includes(url.pathname) && request.method === 'POST') {
+      if (!account) throw new HttpError(401, 'login_required');
+      const action = url.pathname.endsWith('/draw') ? 'service_gacha_draw' : 'service_gacha_redeem';
+      return json(response, 202, await submitGachaRoute(account, action, await requestBody(request), queueOwnershipCommand), { 'cache-control': 'private, no-store' });
+    }
+    const gachaCommandMatch = url.pathname.match(/^\/api\/gacha\/commands\/([0-9a-f-]+)$/i);
+    if (gachaCommandMatch && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, await readGachaCommand(account, gachaCommandMatch[1], getOwnershipCommand), { 'cache-control': 'private, no-store' });
+    }
     if (url.pathname === '/api/gacha' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readGachaEntry(account, jobChangeReaders.readLive), { 'cache-control': 'private, no-store' });

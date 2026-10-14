@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-14 G8L-125 本地 Web 交易基礎
+
+本地分支 `feat/G8L-125-gacha-web-transaction` 新增登入後 draw／redeem 路由，沿既有 PA 指令佇列與 result_json 收據，具 UUID 冪等、逾時重送及 scoped readback。新指令需 fresh g8l_hub 與 Native admission；旗標預設關閉。已對齊本批 Native 拒絕契約：政策硬鎖、redeem 只有 inventoryGeneration、成功交易／可用 Native snapshot 未實作，available 持續 false。LIVE 僅顯示 Native wallet／prices，待裁定數值留空。29 件能力時裝與原檔 SHA-256、頭上 A／B 現成 manifest 映射記錄於 [交易基礎](research/gacha-web-transaction-v1.md)。本地路由／client 5 項與 gacha-web 6 項通過；完整本地 CI 待執行。無產品 push、PR、merge、GM、部署或正式機操作；PRODUCT_DONE=NO。
+
 ## 2026-10-14 G8L-171 新 main 轉蛋發布准入候選
 
 PR #59 已合併至 main `c7f6e98d`，2145 個私有素材已發布且遠端 SHA 核對通過。PR #61 以同一 Web/tooling SHA、精確 `refs/heads/pin/gacha-web-<sha8>` 及交易前綴綁定新轉蛋 private-add，保留原 owner、HP60 FINALIZED/fence41、Native/SQL 與 exact admission。gb-gacha27 修正審查三項 finding：新的 WEB<sha4> 判定只限 gacha private-add，保留歷史 6B18；非 gacha `c7f6e98d` WEB_ONLY 維持 legacy tooling 並通過 source checks。新回歸修正前 FAIL，修正後直接相關測試 121/121 PASS；負例比對特定錯誤碼，補 assets、mutation scope、adapter 與大小寫 SHA 變異，先決條件文件同步更新。PR #61 等 Opus delta review，Production 寫入 0，部署與 LIVE Browser 尚未執行，抽獎／兌換 LOCKED。

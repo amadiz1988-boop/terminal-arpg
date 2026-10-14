@@ -1,8 +1,10 @@
 // World Tree Gacha V1.
 // Presentation only. LIVE (Dashboard) mode never decides balances, draws or exchanges: until the Native
-// gacha contract exists every transaction control stays disabled (fail-closed). PREVIEW mode uses local
+// gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
+import { createGachaClient } from './gacha-client.mjs';
+const client = LIVE ? createGachaClient() : null;
 // World Tree playlist. Keep identical to mapMusicPlaylists.g8l_hub in dashboard/app.js (checked by
 // scripts/test-gacha-web.mjs).
 export const WORLD_TREE_BGM = ['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3', '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3'];
@@ -32,7 +34,9 @@ function loadState() {
 const state = loadState();
 if (LIVE) { state.coins = 0; state.cards = {}; }
 // LIVE: server says why transactions are closed (Native contract pending, not on World Tree map, ...).
-const closedReason = () => !LIVE ? '' : liveEntry?.onHub === false ? '請先前往世界樹' : '轉蛋開放準備中，暫時無法抽取與兌換';
+let transactionMessage = '';
+const closedReason = () => !LIVE ? '' : transactionMessage || (liveEntry?.onHub === false ? '請先前往世界樹' : '轉蛋開放準備中，暫時無法抽取與兌換');
+const canTransact = (operation) => LIVE && liveEntry?.available === true && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 const sel = {};
@@ -195,7 +199,39 @@ class GachaReveal {
 const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
-function wallet() { $('#wallet').replaceChildren(Object.assign(el('img'), {src: COIN, alt: ''}), el('span', '', LIVE ? '—' : state.coins.toLocaleString())); }
+function wallet() {
+  const balance = LIVE ? liveEntry?.native?.wallet?.balance : state.coins;
+  const nodes = [el('span', '', Number.isSafeInteger(balance) ? balance.toLocaleString() : '待同步')];
+  // TODO(G8L-125 待使用者裁定 #2) LIVE uses only a Native-provided currency icon.
+  const image = LIVE ? liveEntry?.native?.wallet?.icon : COIN;
+  if (typeof image === 'string') nodes.unshift(Object.assign(el('img'), {src: image, alt: ''}));
+  $('#wallet').replaceChildren(...nodes);
+}
+async function refreshEntry() {
+  const response = await fetch('/api/gacha', {credentials: 'same-origin', cache: 'no-store'});
+  if (!response.ok) throw Error('GACHA_UNAVAILABLE');
+  liveEntry = await response.json();
+}
+async function liveTransaction(operation, payload) {
+  if (!canTransact(operation) || busy) return;
+  busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
+  try {
+    let result = await client.submit(operation, liveEntry, payload);
+    for (let attempt = 0; attempt < 10 && result.command?.status === 'QUEUED'; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      result = await client.readback(liveEntry.charId);
+    }
+    transactionMessage = client.settle(result.command, liveEntry.accountId)
+      ? '伺服器拒絕交易：' + (result.command.reasonCode || result.command.receipt.reason)
+      : '指令已送出，正在等候伺服器收據';
+  } catch (error) {
+    transactionMessage = client.pending ? '回覆尚未確認，重試會沿用同一指令' : '交易暫時無法送出';
+  } finally {
+    busy = false;
+    await refreshEntry().catch(() => { liveEntry = null; });
+    renderPages();
+  }
+}
 function renderPages() {
   document.querySelectorAll('#pages button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === page)));
   wallet(); page === 'exchange' ? renderExchange() : renderGacha();
@@ -224,24 +260,31 @@ function renderGacha() {
     n.append(odds); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
   }
   box.append(el('p', 'sub', key === 'refine' ? '精鍊素材與鐵匠的祝福。' : m.label + '時裝。'));
-  const cost = el('div', 'cost'), coin = Object.assign(el('img', 'coin'), {src: COIN, alt: ''});
-  const unit = key === 'refine' ? refineCost(state.refineWeek) : m.cost;
-  cost.append('每次', coin, el('b', '', String(unit)));
+  const cost = el('div', 'cost');
+  const quote = liveEntry?.native?.machines?.[key];
+  const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
+  cost.append('每次');
+  if (!LIVE) cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
+  cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
   box.append(cost);
-  if (key === 'refine') box.append(el('div', 'week', '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個'));
+  if (key === 'refine') box.append(el('div', 'week', LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個'));
   box.append(el('div', 'spacer'));
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
-    const c = costFor(key, n), b = el('button', 'pull'); b.type = 'button'; b.disabled = LIVE || busy || state.coins < c;
-    const small = el('small'); small.append(Object.assign(el('img'), {src: COIN, alt: ''}), String(c));
+    const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull'); b.type = 'button';
+    b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.available !== true : state.coins < c);
+    const small = el('small');
+    if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
+    small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
     b.append('抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
-    if (LIVE) hint.textContent = closedReason();
+    if (LIVE) hint.textContent = transactionMessage || (canTransact('draw') && quote?.available === true ? '' : closedReason());
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
   }
   box.append(pulls, hint); root.append(tabs, box);
 }
 function pull(key, n) {
-  const c = costFor(key, n); if (LIVE || busy || state.coins < c) return;
+  if (LIVE) return liveTransaction('draw', {machineId: key, drawCount: n, poolVersion: liveEntry?.native?.poolVersion, inventoryGeneration: liveEntry?.native?.inventoryGeneration});
+  const c = costFor(key, n); if (busy || state.coins < c) return;
   busy = true; state.coins -= c; if (key === 'refine') state.refineWeek += n; save(); renderGacha(); wallet();
   const results = Array.from({length: n}, () => drawOnce(key));
   new GachaReveal({title: pools.machines[key].label + (n > 1 ? '　×' + n : ''), machine: key, results, onClose: () => { busy = false; renderGacha(); }});
@@ -249,7 +292,17 @@ function pull(key, n) {
 function renderExchange() {
   playFilm(exchange.scene, SRC.exchange, exchange.scene.name);
   const root = $('#page'); root.replaceChildren();
-  const rates = el('div', 'ex-rates'); for (const [p, v] of Object.entries(pools.exchange.rates)) rates.append(el('span', '', p + ' 卡 1 張 = ' + v + ' 個'));
+  const rates = el('div', 'ex-rates');
+  // TODO(G8L-125 待使用者裁定 #8) LIVE never uses the preview exchange ratios.
+  for (const [p, v] of Object.entries(LIVE ? liveEntry?.native?.redeem?.rates || {} : pools.exchange.rates)) rates.append(el('span', '', p + ' 卡 1 張 = ' + v + ' 個'));
+  if (LIVE) {
+    // TODO(G8L-125 待使用者裁定 #5)
+    // TODO(G8L-125 待使用者裁定 #6)
+    // TODO(G8L-125 待使用者裁定 #7) Native draft has no card-selection payload.
+    const ok = el('button', 'pull', '兌換'); ok.type = 'button'; ok.disabled = busy || !canTransact('redeem');
+    ok.onclick = () => liveTransaction('redeem', {inventoryGeneration: liveEntry?.native?.inventoryGeneration});
+    root.append(rates, el('p', 'hint', closedReason()), el('div', 'spacer'), ok); return;
+  }
   const grid = el('div', 'cards');
   for (const c of CARDS) {
     const own = state.cards[c.key] || 0; if (!own) continue;
@@ -269,14 +322,13 @@ function renderExchange() {
   const total = CARDS.reduce((s, c) => s + (sel[c.key] || 0) * pools.exchange.rates[c.pool], 0), count = Object.values(sel).reduce((a, b) => a + b, 0);
   const sum = el('div', 'ex-sum'), got = el('b'); got.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}), '+' + total);
   sum.append(el('span', '', '已選 ' + count + ' 張'), got);
-  const ok = el('button', 'pull'); ok.type = 'button'; ok.disabled = LIVE || busy || !count; ok.append('兌換', Object.assign(el('small'), {textContent: '換出後無法換回卡片'}));
+  const ok = el('button', 'pull'); ok.type = 'button'; ok.disabled = busy || !count; ok.append('兌換', Object.assign(el('small'), {textContent: '換出後無法換回卡片'}));
   ok.onclick = () => {
-    if (LIVE || !count || busy) return; busy = true;
+    if (!count || busy) return; busy = true;
     for (const c of CARDS) { state.cards[c.key] -= sel[c.key] || 0; sel[c.key] = 0; }
     state.coins += total; save(); wallet();
     new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
   };
-  if (LIVE) { root.append(rates, el('p', 'hint', closedReason()), el('div', 'spacer'), sum, ok); return; }
   root.append(rates, grid, el('div', 'spacer'), sum, ok);
 }
 document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => { if (busy) return; page = b.dataset.page; renderPages(); }));
@@ -286,6 +338,10 @@ Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange +
   pools = p; gods = g; exchange = x; timeline = g.timeline;
   machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
   renderPages(); tick();
+  if (LIVE && client.pending) client.readback(liveEntry.charId).then(({command}) => {
+    transactionMessage = client.settle(command, liveEntry.accountId) ? '伺服器拒絕交易：' + (command.reasonCode || command.receipt.reason) : '原指令仍待確認';
+    renderPages();
+  }).catch(() => { transactionMessage = '原指令收據尚未確認'; renderPages(); });
 }).catch(() => { $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。')); });
 
 // ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------

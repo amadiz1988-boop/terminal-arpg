@@ -207,11 +207,12 @@ test('a missing, excluded or out-of-boundary import fails closed with the import
 });
 
 const GACHA='ops/ro-stack/dashboard/poc/gacha-v1/',POC_TREE={[GACHA+'live.html']:'<link href="styles.css"><script type="module" src="app.js"></script>\n',
-  [GACHA+'app.js']:"const u='https://example.test/api/gacha';\n",[GACHA+'styles.css']:'body{}\n',
+  [GACHA+'app.js']:"import { createGachaClient } from './gacha-client.mjs';\nconst u='https://example.test/api/gacha';\n",[GACHA+'styles.css']:'body{}\n',
+  [GACHA+'gacha-client.mjs']:'export function createGachaClient() {}\n',
   [GACHA+'preview-server.mjs']:"const root='C:/Users/me/gacha';\n",[GACHA+'index.html']:'<html></html>\n',[GACHA+'check.html']:'<html></html>\n',
   'ops/ro-stack/dashboard/poc/hunt-settings-v3/app.js':'x\n'};
 test('only the exact live gacha POC files ship; the rest of /poc/ stays out',t=>{
-  assert.deepEqual([...POC_RELEASE_ALLOWLIST],[GACHA+'live.html',GACHA+'app.js',GACHA+'styles.css']);
+  assert.deepEqual([...POC_RELEASE_ALLOWLIST],[GACHA+'live.html',GACHA+'app.js',GACHA+'styles.css',GACHA+'gacha-client.mjs']);
   assert.equal(webRuntimeSourceClass('ops/ro-stack/dashboard/app.js'),'DASHBOARD_WEB_SOURCE');
   const {release:d}=derive(t,POC_TREE),ops=new Map(d.changes.map(r=>[r.path,r.operation]));
   for(const p of POC_RELEASE_ALLOWLIST){
