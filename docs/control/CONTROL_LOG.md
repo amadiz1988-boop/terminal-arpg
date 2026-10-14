@@ -1,3 +1,14 @@
+## 2026-10-14T13:32:27.7147790+08:00 | G8L-202 | Native CI baseline START
+
+- 任務來源：本 run UTF-8 PROMPT.md 與 Linear G8L-202；完整讀取後執行。範圍限定測試、環境、CI 工具；遊戲行為保持，確實屬行為缺陷者記錄並另建 Linear 卡。
+- 工作目錄 C:/Users/Administrator/.codex/worktrees/g202-ci-baseline-run/repo；分支 fix/G8L-202-native-ci-baseline；起始 HEAD efd82db5834a6e0460764f32c7e3fbd76431230b。既有未追蹤 .serena/ 保留。
+- 先核對並釘選乾淨 origin/main，跑完整本機 CI，保存 before 計數與清單；逐項根因修復後重跑完整 CI，含隔離乾淨 Release 編譯，保存 after 計數與清單。
+- Linear 所列 Part 1 為 20 個失敗入口；Part 2 的 10 類含重複項，實際分母以完整 CI 實測結果為準。基線與 Release 尚未執行，不宣稱 PASS。
+- 本輪 Native 只本機提交，不推分支、不開 PR；CONTROL_LOG 使用獨立 UTF-8 commit -F 與普通 push，再同步同文至 G8L-202。
+- 不接觸 Production、gacha、PR #64/#62、Native PR #5/#6 或 G8L-197/198/199/201/203 的工作檔與分支；不使用 gh、rg、付費工具或本機 GitHub API 憑證。
+- 範圍卡：驗收為完整基線、逐項根因處置、修後完整 CI 及乾淨 Release；問題等級正確；預估 10 至 30 個測試或工具檔、200 至 800 行。結果寫入 run/RESULT.md，附本地 HEAD、測試結果、CONTROL_LOG SHA 與待決事項。
+- 下一步：START 推送及 Linear 同文核讀完成後，執行 origin/main 基線。
+
 ## 2026-10-14T13:28:56.746+08:00 | G8L-171 | PR-B OBSERVED DIAGNOSTICS COMPLETION
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；已按 UTF-8 PROMPT 完成需求與接續，原需求停止線成立，READY / DONE = DONE。
