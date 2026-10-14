@@ -1,3 +1,8 @@
+## 2026-10-15T02:53:07+08:00 | G8L-228 | START 錯誤畫面限遊戲框＋重試鈕進第一屏（run 2）
+- 依專案管家裁定：基底改為 PR #91 head 1b192938（G8L-227 錯誤頁，已熱修上線，不在 main）；分支 fix/G8L-228-error-screen-frame，不推 #91 分支。
+- 量 1280x800、390x844；全視窗則改成只在遊戲框內；.service-entry-transition 與 G8L-227 錯誤頁的重試鈕移到第一屏。傳送影片、傳送中提示、對話框維持全視窗不動。
+- model=claude-opus-5-5 effort=medium，WMI ShowWindow=0 隱藏執行，最多 3 次。只推分支；不開 PR、不部署、不 force push、不碰正式機目錄。合併 #91 後須 rebase 到 main。
+
 ## 2026-10-15T02:51:37+08:00 | G8L-229 / G8L-232 | RESULT BLOCKED
 - model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
 - STATUS: BLOCKED。本 run 文件短複審 CLEAN，CI_GATE=FAIL；PR unit 202/203、player-tooling 57/63，main 分別 203/203、62/63。timeout／HEADLESS_LATENCY_NOT_PASSED 原因未確認；依使用者「任一步失敗即停止」，無重跑、產品修改或後續任務 B。
