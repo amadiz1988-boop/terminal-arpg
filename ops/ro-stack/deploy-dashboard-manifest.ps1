@@ -8,6 +8,18 @@ param(
   [string]$ReceiptPath,
   [string]$ReceiptDirectory,
   [string]$OwnerTaskId,
+  [string]$V2Transaction,
+  [string]$G95Transaction,
+  [switch]$V2RollbackContinuation,
+  [switch]$V2DashboardRecovery,
+  [switch]$G108DashboardRecovery,
+  [switch]$G108DashboardReconcile,
+  [string]$RecoveryAdmissionSha256,
+  [string]$RecoveryTestContextSha256,
+  [string]$V2TestRunRoot,
+  [string]$KrmTransaction,
+  [ValidateSet('assets','web')][string]$KrmPhase,
+  [switch]$KrmWebRecovery,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -225,11 +237,13 @@ function Read-Plan {
     })
   }
   if (-not $TestMode -and -not $Rollback) {
-    $head = (& git -C $candidate rev-parse HEAD 2>&1 | Out-String).Trim()
+    $gitRoot=if($V2Transaction -or $G95Transaction){[string]$data.source_root}else{$candidate}
+    if(-not (Test-FullyQualifiedPath $gitRoot)){throw 'CANDIDATE_SOURCE_ROOT_REQUIRED'}
+    $head = (& git -C $gitRoot rev-parse HEAD 2>&1 | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $head -ine [string]$data.candidate_commit) {
       throw 'CANDIDATE_COMMIT_MISMATCH'
     }
-    $dirty = @(& git -C $candidate status --porcelain --untracked-files=all 2>&1)
+    $dirty = @(& git -C $gitRoot status --porcelain --untracked-files=all 2>&1)
     $materializedAdmission = $postDebtFixture -and $data.eol_materialization -and
       (($gateOutput | ConvertFrom-Json).admission_manifest_sha256 -eq (Get-Sha256 $manifestPath))
     if ($LASTEXITCODE -ne 0 -or ($dirty.Count -gt 0 -and -not $materializedAdmission)) {
@@ -372,6 +386,15 @@ function Invoke-DashboardStart {
     $script:fixtureDashboardPid = 9001
     return
   }
+  if ($V2Transaction -or $G95Transaction -or $KrmTransaction -or $G108DashboardRecovery) {
+    . (Join-Path $PSScriptRoot 'dashboard-caller-job.ps1')
+    Assert-DashboardStartDependencies -ProductionRoot $plan.Production | Out-Null
+    $script:krmCallerJobProof=Start-DashboardWithCallerJob -ProductionRoot $plan.Production -OutputRoot $runRoot -AfterStart {
+      $null=Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/health' -TimeoutSec 5
+      $null=Invoke-RestMethod -Uri 'http://127.0.0.1:8788/api/internal/probe' -TimeoutSec 5
+    }
+    return
+  }
   Invoke-DashboardService 'start'
   $deadline = (Get-Date).AddSeconds(15)
   do {
@@ -438,6 +461,19 @@ function Test-Preimages($Entries) {
   return [ordered]@{ matched = $matched; total = @($Entries).Count; pass = $matched -eq @($Entries).Count }
 }
 
+. (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
+. (Join-Path $PSScriptRoot 'krm-dashboard-web-only.ps1')
+if ($V2DashboardRecovery -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmPhase -or $KrmTransaction -or $V2Transaction -or $G95Transaction) {
+  try {
+    $selected=@($V2DashboardRecovery,$G108DashboardRecovery,$G108DashboardReconcile,[bool]($KrmPhase -or $KrmTransaction),[bool](($V2Transaction -or $G95Transaction) -and -not $V2DashboardRecovery)) | Where-Object {$_}
+    if(@($selected).Count -ne 1){throw 'KRM_ENTRY_MODE_CONFLICT'}
+    $result=if($V2DashboardRecovery){Invoke-G106DashboardRecovery}elseif($G108DashboardRecovery){Invoke-G108DashboardRecovery}
+      elseif($G108DashboardReconcile){Invoke-G108DashboardReconciliation}elseif($KrmPhase -or $KrmTransaction){Invoke-KrmDashboardPhase}else{Invoke-WebOnlyDashboard}
+    $result | ConvertTo-Json -Depth 30
+    exit 0
+  }catch{[ordered]@{result='STOP_RECOVER';error=$_.Exception.Message} | ConvertTo-Json -Depth 8;exit 1}
+}
+if($V2RollbackContinuation -or $KrmWebRecovery -or $RecoveryAdmissionSha256 -or $RecoveryTestContextSha256 -or $V2TestRunRoot){throw 'KRM_ENTRY_TRANSACTION_REQUIRED'}
 $plan = $null
 $runRoot = $null
 $before = $null

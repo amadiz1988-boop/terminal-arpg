@@ -102,17 +102,22 @@ function freshHttp(route){return new Promise((resolve,reject)=>{const q=http.get
   r.on('end',()=>{try{check(r.statusCode===200&&JSON.parse(s).ok===true,'G95_CLOSURE_WEB_UNHEALTHY');resolve({route,status:r.statusCode,ok:true});}catch(e){reject(e);}});
   });q.on('timeout',()=>q.destroy(Error('G95_CLOSURE_HEALTH_TIMEOUT')));q.on('error',reject);});}
 async function observed(c,a){
-  const s=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot');assertRuntime(s);
+  return observeG95Closure(c,a,c.testMode?c.adapter:{snapshot:()=>runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot'),
+    sql:()=>inspectKrmAppliedSql(c.root),processes,web:()=>Promise.all(['/api/health','/api/internal/probe'].map(freshHttp))});
+}
+// Read-only production observer; transports supply observations, never authority.
+export async function observeG95Closure(c,a,transport){
+  const s=await transport.snapshot();assertRuntime(s);
   check(s.lifecycle_lock_present===false&&s.launcher_pids?.length===0,'G95_CLOSURE_LIFECYCLE_ACTIVE');
   const native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,
     executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
   check(equal(native,a.native_identity),'G95_CLOSURE_NATIVE_IDENTITY_DRIFT');
-  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);
+  const sql=await transport.sql();
   verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'G95_CLOSURE_SQL_DRIFT');
-  const p=c.testMode?c.adapter.processes():processes(),h=pinned(c.pins.health.path,c.pins.health.sha256);
+  const p=closureProcessIdentity(transport.processes()),h=pinned(c.pins.health.path,c.pins.health.sha256);
   check(p.actors.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&p.openkore.length===0&&
     equal(p.dashboard,h.processes.dashboard)&&equal(p.mariadb,h.processes.mariadb),'G95_CLOSURE_RUNTIME_IDENTITY_DRIFT');
-  const web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
+  const result=await transport.web(),web=Array.isArray(result)?result:[result];
   check(web.every(r=>r.ok===true),'G95_CLOSURE_WEB_UNHEALTHY');return {runtime:s,native,sql,processes:p,web};
 }
 function publication(c){
@@ -200,6 +205,9 @@ function progress(c,p){
   const matches=()=>Object.keys(paths).every(k=>actual[k]===null?expected[k]===null:sameHash(actual[k],expected[k]));
   if(matches())return 0;for(let i=0;i<cuts.length;i++){const k=cuts[i];expected[k]=values[k]===null?null:digest(serial(values[k]));if(matches())return i+1;}
   throw Error('G95_CLOSURE_NONCANONICAL_PREFIX');
+}
+export function failedClosurePrefix(c){
+  const p=read(stored(c,'intent'));validate(c,p);return {intent:p,progress:progress(c,p)};
 }
 function put(c,n,v){const f=stored(c,n);if(fs.existsSync(f))check(sameHash(hash(f),digest(serial(v))),'G95_CLOSURE_RECEIPT_CHANGED');else writeNew(f,v);}
 function cas(c,k,original,target){const f=file(c,k),actual=fs.existsSync(f)?hash(f):null;

@@ -15,6 +15,23 @@ const fixture=(name,parameters)=>{
 };
 const common='[switch]$Deploy,[switch]$Rollback,[string]$Manifest,[string]$ProductionRoot,[string]$OwnerTaskId';
 try {
+  await test('real Web-only PowerShell payload uses the owned run root, tuple receipts and rollback preimages',{skip:process.platform!=='win32'},()=>{
+    const script=new URL('./test-krm-web-dashboard.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
+    const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,encoding:'utf8',timeout:30000});
+    assert.equal(r.status,0,r.stderr||r.stdout);assert.equal(JSON.parse(r.stdout.trim()).pass,true);
+  });
+  await test('the real entry supports every deploy, rollback, continuation, recovery and KRM caller',()=>{
+    const actual=new URL('../deploy-dashboard-manifest.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
+    const all=[dashboardManifestArgs(options),dashboardManifestArgs({...options,v2:false}),
+      dashboardManifestArgs({...options,rollback:true,receiptPath:'receipt.json'}),
+      dashboardManifestArgs({...options,rollback:true,rollbackContinuation:true,receiptPath:'receipt.json'}),
+      ['-V2DashboardRecovery','-V2Transaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-Deploy','-KrmTransaction','tx','-KrmPhase','web','-KrmWebRecovery','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-G108DashboardRecovery','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-G108DashboardReconcile','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-TestMode','-V2TestRunRoot','root','-RecoveryTestContextSha256','hash']];
+    for(const args of all)assert.doesNotThrow(()=>assertDashboardEntryArguments(actual,args));
+  });
   await test('actual PowerShell binding rejects the unsupported V2 argument before entering its body',()=>{
     const file=fixture('missing-v2',common);
     const result=spawnSync('powershell.exe',['-NoProfile','-File',file,...dashboardManifestArgs(options)],{
