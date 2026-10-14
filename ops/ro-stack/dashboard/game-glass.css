@@ -476,7 +476,7 @@ body:has(#game:not(.hidden)) {
 #game .ro-equipment-scale-shell { height: auto !important; overflow: visible !important; }
 #game .ro-equipment-window .ro-equipment-scale-content {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px) minmax(0, 1fr);
   gap: 10px;
   width: auto !important;
   height: auto !important;
@@ -549,8 +549,8 @@ body:has(#game:not(.hidden)) {
   left: auto !important;
   top: auto !important;
   width: auto !important;
-  height: 280px;
-  min-height: 280px;
+  height: 380px;
+  min-height: 380px;
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / 60%);
   border-radius: 16px;
@@ -594,15 +594,15 @@ body:has(#game:not(.hidden)) {
 }
 #game .ro-equipment-window .paperdoll-sprite {
   left: calc(50% - 48px);
-  top: 24px;
-  transform: scale(1.28);
+  top: 8px;
+  transform: scale(2);
   transform-origin: 50% 0;
 }
 #game .ro-equipment-window #paperdollStage::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 18%;
+  bottom: 12%;
   width: 56px;
   height: 14px;
   border-radius: 50%;
@@ -624,8 +624,8 @@ body:has(#game:not(.hidden)) {
 @media (max-width: 720px) {
   #game .ro-status-window .base-stats { grid-template-columns: 1fr 1fr !important; }
   #game .ro-status-window :is(.ro-status-value) { font-size: 15px !important; }
-  #game .ro-equipment-window #paperdollStage { height: 220px !important; min-height: 220px !important; }
-  #game .ro-equipment-window .paperdoll-sprite { top: 20px; transform: scale(1); }
+  #game .ro-equipment-window #paperdollStage { height: 300px !important; min-height: 300px !important; }
+  #game .ro-equipment-window .paperdoll-sprite { top: 6px; transform: scale(1.6); }
 }
 
 
