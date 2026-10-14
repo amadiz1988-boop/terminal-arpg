@@ -221,10 +221,7 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 
 ## World Tree Service NPC
 
-新增或修改世界樹（g8l_hub）功能 NPC 前，先讀 `.agents/skills/world-tree-service-npc/SKILL.md`。
-服務以 `ops/ro-stack/world-tree-services/` 設定與 `scripts/world-tree-service-gen.mjs` 產生；同類 NPC 只加設定，
-不複製核心。每項服務都收 Zeny，費用未定時維持 `PENDING`／`DISABLED`。費用、物品、容量與結果只由 Native 決定，
-Web 不自動重送。`*.generated.*` 與 index.html 的 `world-tree:*` 區塊不得手改。產生流程不含 allowlist、reload、重啟或部署。
+世界樹服務規則逐字保存於 [agents-world-tree-services.md](docs/project-control/agents-world-tree-services.md)，屬本文件 policy 的一部分。
 
 ## Project Control 不變原則
 
