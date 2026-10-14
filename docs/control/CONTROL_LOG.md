@@ -1,3 +1,18 @@
+## 2026-10-14T15:39:08+08:00 | G8L-197 | Web PR #69 根因修正 RESULT
+
+Refs G8L-197
+
+時間：2026-10-14T15:39:08+08:00（台灣時間）。Claude Code CLI model=claude-opus-5-5 effort=medium。新 head e5b8c2d2465bbb3237a2a628e0e3f24161679ebd（一般 push；commits 1a875707、e5b8c2d2）。START a9b21499。
+- H1：requestId 於 POST 前存 sessionStorage（world-tree-return.mjs:108）；settle 迴圈（:59）只在確認抵達或伺服器明確拒絕（definitiveRefusal :41）才解鎖；傳輸中斷／代理頁／500 視為未知，持續鎖定並以同 id 重送；逾 75 秒僅提示持續核對（:86）；重按/重載沿用 id（:160-166）。
+- H2：鎖新增互斥 claim/owns（world-tree-teleport-lock.mjs:34、:40）；回世界樹第一個 await 前同步 claim（world-tree-return.mjs:93），POST 前核對 owns（:65、:105）；服務入口 run() 同步 claim（service-entry.mjs:117），session 每個副作用 POST 前核對（service-entry-session.mjs:72、:93、:118）。
+- M1：teleportStepCommandId（teleport-request-dedupe.mjs:46）由 requestId 衍生穩定 UUID；manualTravelIntent（:55）於第一個副作用前保存 requestId 與 stage=STOPPING（dashboard.mjs:3740）；stop_farm（:3810）、AUTO_FARM（:3971）、teleport（:3446）、relocation（:3965）、recovery（:3175）皆用穩定 id，重送落在 INSERT IGNORE 同列。
+- M2：worldMapTeleportCost（world-map-teleport-policy.mjs:56）只有 currentMap=g8l_hub 且 kind=farm 才收費；回世界樹與非世界樹出發一律 0（決策 :77，Dashboard fallback dashboard.mjs:617）。Native 計價由 Codex 於 191 部署後另行對齊。
+- LOW：SUPPLY_IN_PROGRESS 文案改為「伺服器尚未能中斷補給，請稍後再重試。」；快取版本 g197-v2／gacha-v3；補 test-auto-farm-same-map-start VM context 與 service-entry-context 鎖替身。
+- 補給（12:05 定案）：移除「補給中暫時停用回世界樹」（hubReturnButtonState/SUPPLYING）；回世界樹與傳送於補給中照常送出並先 stop_farm 中斷；服務入口偵測 supplyPhase 時先送玩家 stop，最多等 20×500ms 再進入（service-entry-session.mjs:69）。真正立即中斷需 Native 對 stop_farm 不再回 SUPPLY_IN_PROGRESS。
+- CI 5 vs 6：canonical = scripts/test-canonical-web-offline.mjs:4-21（16 支，不含 lint）；local 第 6 項為審查 harness pr69-review-run\run-suite.mjs:11 的 npm run lint（既有 tests/ops/native-combat-log.test.ts TS2345 等），本分支未觸及，記錄不修。兩組為不同集合。
+- 測試（Native 固定 efd82db）：npm test 133/133 PASS（main 133/133）、結構預算 PASS；teleport-lock 19/19（原 11，新增 H1×2、H2×2、補給、M1、M2）；entry-points 13 checks PASS；messages 54 codes、context 14/14、kafra、world-map-teleport、auto-farm-same-map-start PASS；canonical offline 5 FAIL／11 PASS 與 main 同（過程中自身造成的第 6 項已修）；local 6 項 FAIL 與 main 同為既有。
+- 邊界：M1 為模型與 source 驗證，無 live DB 重啟；Browser／live 驗收未執行。Production 未讀取，未合併（gacha freeze）。
+請 Codex sol 對 20a00b44..e5b8c2d2 做差異複審。
 ## 2026-10-14T15:36:13+08:00 | G8L-193 | Native #9 cf9fac3d 審查 RESULT：NOT CLEAN
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，worktree pr9-cf9f，未讀取正式目錄。START 2b71ebce。
