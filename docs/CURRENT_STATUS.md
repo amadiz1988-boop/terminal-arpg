@@ -6,6 +6,19 @@ Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金�
 
 # 目前狀態
 
+## 2026-10-14 G8L-105 enum 與 Zeny observation 根因修正
+
+KRM 新增登錄的 APPEND_ENUM_VALUE 契約，釘 Native `8635bc91` 的 SQL bytes。
+原四個 SQL stage 保持原值；只有新 sealed contract 選用登錄項目時才追加 stage。
+原 sql-3 在完整後續 enum AFTER 時保留 AFTER，enum 順序、欄位、索引、constraint 漂移維持 AMBIGUOUS。
+Native readiness 同時驗四種 enum 成員；新 ALTER 使用 WAIT 5／ALGORITHM=INSTANT。
+重建 manifest、reference schema 與 Native observation contract 已加入 MONSTER_ZENY。
+KRM 18 項、Native extracted C++ 103 項、SQLite SQL 62 項 PASS；Native Windows PRE/RE LOCAL_CI_PASS。
+Web exact head 完整本機 CI 待提交後執行；Linux/macOS 等 Native 34 jobs 為 NOT_RUNNABLE_LOCAL。
+依任務只記錄部署順序：Web #62 tooling → governed ALTER/readback → Native #5。
+Production、合併、部署、DDL、restart、live/Browser 均未執行；兩 PR 留待管家 Opus review。
+
+
 ## 2026-10-14 G8L-105 本機 CI 的 gameplay 分支回歸
 
 Web PR #62 的本機完整 KRM CI 首輪 495 pass／2 fail／1 skip。兩個測試將目前 checkout 固定視為 tooling-only，對 Zeny 的三個 gameplay 檔案產生誤判。成功 rehearsal 改用既有 temp Git fixture 的真實 pin..HEAD；目前 checkout 測試依真實 diff 驗證正確結果，含 gameplay 時仍斷言 Native/tooling continuation 消費端拒絕。原 production 邊界、self-check pin、allowlist 及 runtime 程式保持相同。驗證與逐命令雜湊見 local-ci-run/evidence；不合併、不部署，live／Browser 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
