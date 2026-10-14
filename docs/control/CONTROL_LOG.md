@@ -1,3 +1,15 @@
+## 2026-10-14T18:28:22+08:00 | G8L-193 | Web PR #73 唯讀完整審查 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1。範圍為 amadiz1988-boop/terminal-arpg PR #73，固定 head=71561be63bf2be853edd9ab7d2acc36524126750；main 對照=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。審查 merge-base(main, head)..head 完整差異，核對倉庫滿且無法繼續掛機時 IDLE／「倉庫已滿」，仍可負重時續打、不存倉、不付費傳送，以及 Native PR #9 head 658674e6 的 STORAGE_ITEM_REJECTED／IDLE STORAGE_FULL 契約。
+
+範圍卡：唯讀正確性審查、依序執行 head／main 對等本地 CI、產出 REVIEW.md 與 DONE.md。產品程式碼變更為零；僅新增本 run 審查證據及兩筆 CONTROL_LOG。每條發現記錄嚴重度、檔案行號、證據與處置，依唯讀授權交回負責人。
+
+邊界：不修改產品、不推 PR 分支、不 merge、不 deploy、不存取正式機或正式資料庫、不接觸 eris-run 與秘密目錄、不使用付費工具、不終止他人程序、不 force push、不直推 main、不改 branch protection；保留 bc9a3a33 與 _tmp_clog.md。測試依序執行。全專案進行中分支數未盤點。
+
+當下：repo 與 main-ci 的 HEAD 及 tracked clean 已核對；審查與 CI 尚未執行。本 START 自身提交與推送尚未執行。依使用者指定順序，完成後先推 CONTROL_LOG RESULT 並核對零衝突標記，才發布 PR 與 Linear 留言。下一步為完整差異審查及本地 CI；無待決策事項。
+
+Refs G8L-193
+
 ## 18:27 | G8L-212 | START #72 sol M1/M2 修正（Claude Opus 5.5 medium）
 
 時間：2026-10-14 18:27（台灣時間）｜執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜分支 claude/g8l-212-mobile-viewport，起點 head 04cb46ec
