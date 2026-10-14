@@ -1,3 +1,16 @@
+## 2026-10-14T16:35:32+08:00 | G8L-212 | Web PR #72 唯讀審查 DONE
+
+時間：2026-10-14T16:35:32+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra；Fast 關閉，service_tier=default，已核對 launch.ps1。
+任務：amadiz1988-boop/terminal-arpg PR #72；分支 claude/g8l-212-mobile-viewport，唯讀 detached head 5a006f72ee6acd934bfb82be6427e877e3a618cc；main baseline 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
+結論：NOT CLEAN；LOCAL_CI_FAIL。HIGH H1：workflow KRM main 552 pass／0 fail／1 skipped，PR 550 pass／2 fail／1 skipped。新增失敗為「HP60-shaped rehearsal passes end-to-end on a temp root and cleans up」（test-krm-rehearsal.mjs:17）及「this checkout: self-check pin..HEAD is a tooling-only continuation」（test-krm-tooling-continuation.mjs:204）；四個 PR 檔被判 NOT_TOOLING，rehearsal 為 REHEARSAL_REAL_DIFF_NOT_TOOLING。RETURN_TO_USER：交回 PR／KRM owner 處理 CI 適用契約，本 run 不改程式、不擴充發布 allowlist。
+MEDIUM M1：index.html:7 的 maximum-scale=1／user-scalable=no 命中 W3C viewport 無障礙檢查失敗條件；Linear 原始需求明列設定。RETURN_TO_USER：需求 owner 裁決。來源：https://www.w3.org/WAI/standards-guidelines/act/rules/b4f0c3/ 。ACT 單項失敗未作完整 WCAG／法規判定。
+其他 CI：canonical offline 16 支的 5 個失敗清單與 main 相同；glass 均 7 pass／2 fail、失敗名稱相同；Vitest 均 133／133 pass；structure budget 與 offline scenario matrix 均成功。本機 Windows／Node v24.12.0／npm 11.6.2，未宣稱 GitHub Ubuntu／Node 22 結果。
+UI：390×844、430×932 三頁共六組 Chromium fixture 無橫向溢出、可見文字輸入控制項均至少 16px；100dvh 已有先載入的 100vh fallback；所有 styles.css diff 為空。1440×1000 fine pointer 量測無差異；coarse pointer 兩個選單字級增加至 16px、控制項邊界未變，NO_FIX。非零 safe-area 的 CDP 指令不受本機 Edge 支援，UNKNOWN【資料不足，無法確認】；iPhone Safari 實機、鍵盤、動態網址列及真實手勢 NOT RUN。測試為合成資料／1×1 圖片 fixture，未作正式玩家證據。
+回件：C:/Users/Administrator/.codex/worktrees/pr72-review-run/review.txt、RESULT.md、CI_COMPARISON.json、LAYOUT_COMPARISON.json、ci/{head,main}/ 原始 logs、browser-head/ 截圖。PR 結果留言已送出：https://github.com/amadiz1988-boop/terminal-arpg/pull/72#issuecomment-6164298044 。
+Git／邊界：tracked 產品檔未改，已回復指定 head；未 commit／push PR 分支、未 merge、未 force push、未推 main、未改保護、未碰正式機、未終止其他 run 程序。僅 control-log 日誌提交；測試產生的 scripts/__pycache__/ 與 ignored node_modules 保留。本 run 審查產物依唯讀範圍保留本機；全專案進行中分支數未確認。
+START 日誌 4a20e1cbcc9a256bf987a0994e42bc69acba2659 已推送且 Linear 同文核對；START 條目標題 16:22:00 與 Linear 實際建立時間 16:21:15 有時間差，保留原文並揭露。既有 16 條長等號分隔線保留；Git 衝突標記為 0；bc9a3a33 與未追蹤 _tmp_clog.md 保留。
+審查 DONE；產品合併／部署驗收未通過。下一步：owner 處理 H1 與 M1。本筆日誌自身提交、push 及 Linear 同文同步結果於完成後回報，不預報成功。
+
 ## 2026-10-14T16:33:58+08:00 | G8L-197 | Web PR #69 唯讀差異複審 2 START
 
 時間：2026-10-14T16:33:58+08:00（台灣時間）。執行設定：model=gpt-6.1-sol effort=ultra，service_tier=default，已核對本 run launch.ps1。
