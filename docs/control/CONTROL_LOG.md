@@ -1,3 +1,13 @@
+## 2026-10-14T13:40:14+08:00 | G8L-189 | READ-ONLY DB ACCOUNT KEY DECISIONS
+
+- model=gpt-6.1-sol effort=medium；START f54b023ae7a44ced1abbd448c181567cc3c20483 推送與 Linear 6c6c1c78-11c4-4d6b-8453-8a4c73e92771 同文核讀成功。
+- routing 已釐清：G8L-189 留言 8cc24614-ea7b-46bb-aa1a-bd6ae2522ebd 明文追加專用 DB 唯讀帳號；G8L-204 編號衝突卡已 Canceled，無待決策 routing。
+- 採 mysql2、loopback 限定、新隨機身份、schema SELECT-only、SHOW GRANTS 記憶體核對及零列 UPDATE 的 1142 拒絕。憑證與暫存固定在 .ro-secrets，嚴格 current-SID ACL／可繼承 FullControl／reparse gate，後續記錄原子替換。
+- 密碼驗證值也視為秘密；logging／audit／PUBLIC preflight 不符即拒絕，不修改全域設定。CREATE 不覆蓋既有帳號；rollback 比對 exact identity／verifier 並核讀不存在。失敗保留秘密，CLI 只固定遮罩結果。
+- 修改範圍 3 檔 537 行，產品分支 chore/G8L-189-ro-db-account 仍基線 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，已 staged／尚未 commit；產品不推送、不開 PR。
+- 本機 contract 9 PASS／0 FAIL；兩份 Node syntax、嵌入 PowerShell AST parse、staged diff check、STRUCTURE_BUDGET PASS。預設 plan 無 DB／秘密存取。Windows 真 ACL、mysql2／MariaDB live=NOT RUN；Production touched=NO。
+- Review finding：秘密檔更新截斷風險 FIX_MINIMAL，改同目錄暫存 rename；新檔 ACL 繼承缺口 FIX_MINIMAL，先核對 root 可繼承 current-user FullControl。已處置，無範圍內待修缺陷。
+- 下一步：本機提交、RESULT 同步及 run/RESULT.md；全專案活動分支數未確認。本筆日誌提交／推送／Linear 同步尚未執行。
 ## 2026-10-14T13:39:25.926+08:00 | G8L-171 | PR-B HARDENING AND FENCE43 START
 
 任務來源：prb-fence43-run/PROMPT.md，UTF-8 全文已讀；前輪 prb-diag-run/RESULT.md、DECISIONS_1131.md、DECISIONS_1201.md 已完整核對。
