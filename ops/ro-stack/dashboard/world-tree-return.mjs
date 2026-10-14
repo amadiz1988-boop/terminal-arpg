@@ -7,6 +7,7 @@
 // (SUPPLY_IN_PROGRESS) until supply interruption exists in Native (G8L-197 design 4.3, Q6).
 import {serviceRequest} from './service-entry-session.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
+import {teleportLock} from './world-tree-teleport-lock.mjs';
 export const HUB_MAP = 'g8l_hub';
 export const HUB_RETURN_TIMEOUT_MS = 75000; // Dashboard relocation deadline is 60 s.
 export const HUB_RETURN_MESSAGES = Object.freeze({
@@ -39,7 +40,7 @@ export function hubReturnButtonState(c) {
 }
 export function createHubReturn({request = serviceRequest, wait = ms => new Promise(r => setTimeout(r, ms)),
   now = Date.now, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
-  pollMs = 750, commandPollMs = 3000} = {}) {
+  pollMs = 750, commandPollMs = 3000, lock = {acquire() {}, release() {}}} = {}) {
   let busy = false;
   async function run(charId) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
@@ -52,7 +53,8 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
       const controller = await request(controllerPath);
       if (atHub(controller)) { notify(HUB_RETURN_MESSAGES.ALREADY_ON_HUB); return {status:'ALREADY_ON_HUB'}; }
       if (supplying(controller)) { notify(HUB_RETURN_MESSAGES.SUPPLYING); return {status:'SUPPLYING'}; }
-      overlay.show(HUB_RETURN_MESSAGES.TRAVELING); shown = true;
+      // The teleport animation locks every World Tree entry until it ends (G8L-197 6b).
+      lock.acquire('hub-return'); overlay.show(HUB_RETURN_MESSAGES.TRAVELING); shown = true;
       const result = await request('/api/world-map-teleport', {method:'POST',
         headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP})});
       if (result?.reason === 'ALREADY_ON_TARGET_MAP') { notify(HUB_RETURN_MESSAGES.ALREADY_ON_HUB); return {status:'ALREADY_ON_HUB'}; }
@@ -75,7 +77,7 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
       notify(hubReturnMessage(reason), 'error');
       return {status:'FAILED', reason};
     } finally {
-      if (shown) overlay.hide();
+      if (shown) { overlay.hide(); lock.release('hub-return'); }
       busy = false;
     }
   }
@@ -103,7 +105,7 @@ function toast(text) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.add('hidden'), 3000);
 }
 export const worldTreeReturn = typeof document === 'undefined' ? null
-  : createHubReturn({overlay:domOverlay(), notify:toast});
+  : createHubReturn({overlay:domOverlay(), notify:toast, lock:teleportLock});
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());
 if (worldTreeReturn) {
   const button = document.querySelector('#returnWorldTree');
@@ -111,7 +113,7 @@ if (worldTreeReturn) {
   const sync = () => {
     if (!button || worldTreeReturn.busy) return;
     const {disabled, label} = hubReturnButtonState(globalThis.window?.getServiceEntryController?.());
-    button.disabled = disabled;
+    button.disabled = disabled || teleportLock.held;
     if (button.textContent !== label) button.textContent = label;
     button.title = disabled ? label : '';
   };

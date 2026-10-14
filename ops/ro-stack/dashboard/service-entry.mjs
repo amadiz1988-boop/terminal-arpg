@@ -1,6 +1,7 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
+import {teleportLock} from './world-tree-teleport-lock.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
@@ -35,11 +36,15 @@ function isolateFarm() {
 }
 function restoreFarm() {if(farm){marker.replaceWith(farm); farm=null; marker=null;}}
 const session = typeof document === 'undefined' ? null : new ServiceEntrySession({update:paint});
+teleportLock?.addEntries(...Object.keys(titles).map(kind => `[data-tab="${kind.toLowerCase()}"]`));
 function lockEntries(locked) {
   for (const kind of Object.keys(titles)) {
     // A service may be reachable from its G95 nav tab and from the World Tree portal.
     for(const button of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){button.disabled=locked;button.setAttribute('aria-busy',String(locked));}
   }
+  // The service transition/film is a teleport animation: lock every World Tree entry (G8L-197 6b).
+  // release() re-applies the lock when another teleport still holds it.
+  if(locked)teleportLock.acquire('service-entry');else teleportLock.release('service-entry');
 }
 function paint(state, detail) {
   const view = active; if (!view) return;

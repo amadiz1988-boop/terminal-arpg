@@ -229,7 +229,7 @@ function hub({ maps, reject = null, postError = null }) {
   // The DOM button follows the in-memory controller copy through the same state function.
   const returnSource = read(dash, 'world-tree-return.mjs');
   assert.match(returnSource, /hubReturnButtonState\(globalThis\.window\?\.getServiceEntryController\?\.\(\)\)/);
-  assert.match(returnSource, /button\.disabled = disabled;/);
+  assert.match(returnSource, /button\.disabled = disabled \|\| teleportLock\.held;/);
   ok('return disabled with 補給中，請稍候 during supply, enabled otherwise');
 }
 console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}`);
