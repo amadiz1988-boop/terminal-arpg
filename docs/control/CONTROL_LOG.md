@@ -1,3 +1,12 @@
+## 2026-10-14T13:32:48+08:00 | G8L-189 | READ-ONLY DB ACCOUNT START
+
+- model=gpt-6.1-sol effort=medium service_tier=default；依 ro-db-account-run/launch.ps1 實際命令列。
+- 任務來源：UTF-8 PROMPT.md；交付 MariaDB SELECT-only 帳號腳本、秘密保存、SHOW GRANTS／寫入拒絕驗證、rollback 及隔離測試。
+- 分支 chore/G8L-189-ro-db-account，起始 SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd；產品修改／提交／推送尚未執行。依本次指示產品只本機提交，不推送、不開 PR。
+- 追蹤衝突：Linear G8L-189 現為 PR #59 工具建議，與 PROMPT 不符；保留原卡內容，建立獨立待決策卡供中控更正 routing，本 run 繼續指定本機分支。
+- 範圍卡：正確等級，3 個交付檔約 400 行；預設 plan，明確執行參數才連線；秘密僅 C:/Users/Administrator/.ro-secrets，輸出固定錯誤代碼。Production 不執行、不部署、不重啟；保留指定其他工作線。
+- 測試尚未執行；預計使用記憶體 DB adapter 驗證 SQL contract 與失敗流程，無帳號憑證落地、無 runtime／DB 操作。全專案進行中分支數未確認。
+- 下一步：START 普通推送並 Linear 同文核讀，再完成脚本／文件／測試；本筆日誌 SHA／同步尚未執行。
 ## 2026-10-14T13:32:27.7147790+08:00 | G8L-202 | Native CI baseline START
 
 - 任務來源：本 run UTF-8 PROMPT.md 與 Linear G8L-202；完整讀取後執行。範圍限定測試、環境、CI 工具；遊戲行為保持，確實屬行為缺陷者記錄並另建 Linear 卡。
