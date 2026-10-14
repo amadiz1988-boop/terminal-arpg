@@ -159,15 +159,14 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
 
-GitHub First Production 硬規則：`GITHUB_CANONICAL_SOURCE_OF_TRUTH=YES`、
-`DEPLOY_FROM_CANONICAL_GIT_SHA_ONLY=YES`、`SINGLE_PRODUCTION_DEPLOYMENT_OWNER=YES`、
-`PRODUCTION_DRIFT_BLOCKS_DEPLOY=YES`。正式部署需 exact SHA、authorized GitHub ref
-可追溯性、clean/tracked source、Production receipt/hash、capability superset、
-同一 owner lease、完成後的 live acceptance 與 Git SHA receipt。release ref 或基線
-未定即 `DEPLOYMENT=BLOCKED`。使用者自開視窗及緊急 hotfix 同樣適用。
-`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、直接複製
-Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
-（以上逐字摘自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 暫停條件以該處為準。）
+GitHub First Production 硬規則（2026-10-14 G8L-216 改版）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對；部署前先跑本項目影響範圍的相依檢查，需要連動即 BLOCK。保護只保留三項：只在寫入玩家資料時備份、保留被改檔案前一版供一鍵回滾、玩家資料寫入前必先有備份；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。部署後只驗變更區塊與 TEST_PLAYER login／AFK 冒煙。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
+過渡：PR #76 合併前，正式部署沿用舊流程與舊規則；Native 原始碼、`npc/**`、`private-assets/**` 合併後仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+（以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 條件以該處為準。）
+
+### 單一項目分級部署（2026-10-14，G8L-216）
+
+使用者決定：每次部署只上一個項目（一份檔案清單或一個 PR 的差異），不夾帶 main 其他變更，不與歷史或前一輪紀錄比對。依變更範圍分級：Web 前端只換靜態檔不重啟後端；設定只換該檔並 reload；後端程式只重啟該服務；動到玩家資料才備份＋資料檢查。不跑完整流程，不鎖整個版本。
+新路徑只有三道檢查：只在寫玩家資料時備份、保留被改檔案前一版供一鍵回滾、資料寫入前必先備份。部署前以 repo 內 git 快速檢查本項目影響範圍內的模組、API、事件、資料表與設定，需要連動調整即 BLOCK 並列出；部署後只驗變更區塊與 TEST_PLAYER login／AFK 冒煙，影響不確定時擴大。工具 `ops/ro-stack/single-item-deploy.mjs`，契約見[單一項目分級部署 V1](docs/project-control/single-item-deploy-v1.md)；PR #76 合併前，正式部署沿用舊流程，舊流程完整保留為備援。
 
 ### Storage Growth Containment V1
 
@@ -213,7 +212,7 @@ CANONICAL_PLAYER_CONTROL = WEB → SERVER_AGENT / PA → rAthena
 CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE ADAPTER → rAthena authority
 ```
 
-Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。
+Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。工具用法見[測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)；Web 發現的 bug 先寫成自動重現測試，再修正並重播。
 
 ## Admin Access Boundary
 

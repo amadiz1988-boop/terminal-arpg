@@ -1,5 +1,6 @@
 // One PC-authorized pre-dispatch closure. No payload or lifecycle adapter.
 import fs from 'node:fs';
+import {assertExecutorAllocationGates} from './krm-durable-record.mjs';
 import path from 'node:path';
 import http from 'node:http';
 import {createHash} from 'node:crypto';
@@ -87,7 +88,8 @@ function noDispatch(c){
     check(intent.transaction_id===c.pins.transaction&&attempt.transaction_id===c.pins.transaction&&dead(attempt.executor_pid)&&
       !fs.existsSync(at(c.root,intent.run_root))&&!fs.existsSync(at(c.root,intent.receipt_path)),'GACHA_CLOSURE_DISPATCH_PRESENT');
     const dir=at(c.txRoot,'failed-closure');check(!fs.existsSync(dir)||fs.readdirSync(dir).every(n=>['intent.json','receipt.json','terminal.json','release-intent.json','lease-released.json'].includes(n)&&fs.lstatSync(at(dir,n)).isFile()),'GACHA_CLOSURE_UNEXPECTED_TX_EVIDENCE');}
-  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
+  const deadGates=new Set(assertExecutorAllocationGates(c.txRoot));
+  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||deadGates.has(at(c.txRoot,n))||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
     read(at(c.txRoot,n)).transaction_id===c.pins.transaction&&dead(read(at(c.txRoot,n)).pid))),'G95_CLOSURE_UNEXPECTED_TX_EVIDENCE');
   const dir=at(c.root,'.local/ro-stack/dashboard/deploy-receipts');
   for(const n of fs.existsSync(dir)?fs.readdirSync(dir):[]){
@@ -102,17 +104,22 @@ function freshHttp(route){return new Promise((resolve,reject)=>{const q=http.get
   r.on('end',()=>{try{check(r.statusCode===200&&JSON.parse(s).ok===true,'G95_CLOSURE_WEB_UNHEALTHY');resolve({route,status:r.statusCode,ok:true});}catch(e){reject(e);}});
   });q.on('timeout',()=>q.destroy(Error('G95_CLOSURE_HEALTH_TIMEOUT')));q.on('error',reject);});}
 async function observed(c,a){
-  const s=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot');assertRuntime(s);
+  return observeG95Closure(c,a,c.testMode?c.adapter:{snapshot:()=>runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot'),
+    sql:()=>inspectKrmAppliedSql(c.root),processes,web:()=>Promise.all(['/api/health','/api/internal/probe'].map(freshHttp))});
+}
+// Read-only production observer; transports supply observations, never authority.
+export async function observeG95Closure(c,a,transport){
+  const s=await transport.snapshot();assertRuntime(s);
   check(s.lifecycle_lock_present===false&&s.launcher_pids?.length===0,'G95_CLOSURE_LIFECYCLE_ACTIVE');
   const native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,
     executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
   check(equal(native,a.native_identity),'G95_CLOSURE_NATIVE_IDENTITY_DRIFT');
-  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);
+  const sql=await transport.sql();
   verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'G95_CLOSURE_SQL_DRIFT');
-  const p=c.testMode?c.adapter.processes():processes(),h=pinned(c.pins.health.path,c.pins.health.sha256);
+  const p=closureProcessIdentity(transport.processes()),h=pinned(c.pins.health.path,c.pins.health.sha256);
   check(p.actors.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&p.openkore.length===0&&
     equal(p.dashboard,h.processes.dashboard)&&equal(p.mariadb,h.processes.mariadb),'G95_CLOSURE_RUNTIME_IDENTITY_DRIFT');
-  const web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
+  const result=await transport.web(),web=Array.isArray(result)?result:[result];
   check(web.every(r=>r.ok===true),'G95_CLOSURE_WEB_UNHEALTHY');return {runtime:s,native,sql,processes:p,web};
 }
 function publication(c){
@@ -201,6 +208,9 @@ function progress(c,p){
   if(matches())return 0;for(let i=0;i<cuts.length;i++){const k=cuts[i];expected[k]=values[k]===null?null:digest(serial(values[k]));if(matches())return i+1;}
   throw Error('G95_CLOSURE_NONCANONICAL_PREFIX');
 }
+export function failedClosurePrefix(c){
+  const p=read(stored(c,'intent'));validate(c,p);return {intent:p,progress:progress(c,p)};
+}
 function put(c,n,v){const f=stored(c,n);if(fs.existsSync(f))check(sameHash(hash(f),digest(serial(v))),'G95_CLOSURE_RECEIPT_CHANGED');else writeNew(f,v);}
 function cas(c,k,original,target){const f=file(c,k),actual=fs.existsSync(f)?hash(f):null;
   if(target===null){if(actual===null)return;check(sameHash(actual,original.sha256),'G95_CLOSURE_CAS_CHANGED');fs.unlinkSync(f);return;}
@@ -214,7 +224,7 @@ export async function closeG95FailedTransaction(args,{lock,closureContext=contex
   if(fs.existsSync(stored(c,'lease-released'))){const p=read(stored(c,'intent'));validate(c,p);check(progress(c,p)===cuts.length,'G95_CLOSURE_INCOMPLETE');
     await inspectClosure(c,null,p.originals);verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'ALREADY_FAILED_CLOSED',lease:'RELEASED',pending:null};}
-  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});
+  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});let failure;
   try{
     const token=read(at(c.txRoot,'executor.lock.json')).token;let p;
     if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);await inspectClosure(c,token,p.originals);}
@@ -227,7 +237,8 @@ export async function closeG95FailedTransaction(args,{lock,closureContext=contex
     verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'FAILED_CLOSED',disposition:'FAILED_NOT_APPLIED',transaction_id:c.pins.transaction,fence:c.pins.fence,lease:'RELEASED',pending:null,drift:'CLOSED',
       receipt:reference(c.root,stored(c,'receipt')),product_mutated:false,runtime_restarted:false};
-  }finally{unlock();}
+  }catch(error){failure=error;throw error;}
+  finally{try{unlock();}catch(error){if(!failure)throw error;if(failure instanceof Error)failure.cleanup_error=error.message;}}
 }
 export function verifyG95FailedClosureTerminal(root,txRoot,j,{testMode=false,pins=livePins}={}){
   check(testMode||pins===livePins,'G95_CLOSURE_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);

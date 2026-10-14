@@ -8,6 +8,7 @@ export const EXECUTOR_SCHEMA='krm-fixed-executor-v2';
 export const RELEASE_SCHEMA='krm-release-data-v2';
 export const STATE_SCHEMA='krm-product-transaction-state-v2';
 export const V2_MODE='KRM_DECLARATIVE_WEB_V2';
+export const GACHA_CLOSED_CONTROL_TRANSACTION='PC10_G8L169_WEBCD9E_FORWARD_20261014';
 export const PHASES=Object.freeze(['admission','seal','apply','health','acceptance','finalize']);
 const fail=(ok,code)=>{if(!ok)throw Error('V2_'+code);};
 const hex=(s,n)=>typeof s==='string'&&new RegExp('^[a-f0-9]{'+n+'}$','i').test(s);
@@ -232,7 +233,7 @@ export function preflightRelease({release,authority,snapshot,candidateRoot,execu
 export function fixedExecutorIdentity(root){
   const pending=['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
     'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/deploy-dashboard-manifest.ps1',
-    'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
+    'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/krm-dashboard-web-only.ps1','ops/ro-stack/krm-dashboard-web-gate.mjs','ops/ro-stack/governance-json.ps1',
     'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-caller-job.ps1','ops/ro-stack/dashboard-service.ps1',
     'ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/krm-session-runner.ps1',
     'ops/ro-stack/runtime-procdump-sidecar.lib.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/ro-stack/procdump-process-identity.ps1',

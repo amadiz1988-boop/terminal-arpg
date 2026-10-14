@@ -137,6 +137,30 @@ InvokeWebPrereqStep 'ops/ro-stack/krm-release-executor.mjs' (@('--action','v2-fi
 
 任何前置失敗停止。發布狀態不明時先讀回 authority ref，保留原 lease、journal、receipt；main 或 parent 改變時重新審查／產生 bytes 與 digest，不能替換計畫 SHA 重送。正式 Browser 缺陷保留 FAIL，不預填、接管或自動回滾。
 
+## FAILED_CLOSED fence42 後的正向准入
+
+產品與控制前任分別核验：`readFinalizedPredecessor` 保留 FINALIZED fence41
+的產品收據、完整檔案雜湊、Native／asset 身分，透過既有
+`assertCompositeState` 與 direct-control 驗證取得 FAILED_CLOSED fence42。
+closure intent、terminal、lease-released、原 admission 與最新 state 必須一致。
+gacha 原 admission 從固定交易路徑及 receipt 的 `admission_sha256` 核驗。
+
+新 release 的 `predecessor.product` 為 fence41；`predecessor.transaction`
+為 `PC10_G8L169_WEBCD9E_FORWARD_20261014`、FAILED_CLOSED、fence42、revision2
+及真實 terminal SHA256。新 main gacha 仍須符合 Web／tooling exact SHA、
+pin ref、transaction prefix、owner、private asset 與完整 inventory 契約。
+publisher 使用 composite proof 的 current fence42 推導 next fence43，
+並重新核對 product、control terminal 與已驗證 base lease；歷史 fence41
+直接 FINALIZED 路徑仍推導 fence42。
+
+未完成 closure、ACTIVE lease／journal、pending、terminal／state 不一致、
+fence gap 或重用皆拒絕。舊 closure transaction 保持歷史，正向 release
+使用新 transaction。上方 fence42 指令為歷史範例；下一次正式操作使用
+新 admission／seal 返回的 lease 與 fence，保留全部既有 authority admission。
+
+此修正驗收為 SOURCE 與隔離 fixture。正式 authority publication、fence43、
+部署、TEST_PLAYER／Browser 與 finalize 須於 PR 審查合併後另行接續。
+
 ## 驗證及 review
 
 新增 70 項包括普通 Git 競爭拒絕、TEST_PLAYER 身分、live binding、scenario assertions、量測缺值及真實隔離 Chrome。合併 PR #29 前 npm 133/133 通過；KRM 313 項：312 pass／0 fail／1 既有 skip，8743.7174ms。

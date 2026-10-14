@@ -4156,28 +4156,13 @@ function damageEvent(line) {
     miss: false,
   };
 }
+const resolveWeaponSfx = globalThis.GhostIslandAttackSfx.createWeaponSfxResolver(
+  (item) => window.roAssetResolver?.resolveEquipmentAsset(item),
+);
 function currentWeaponSoundProfile() {
-  const weapon = (lastState?.equipment ?? []).find(
-      (item) => item.slot === 'rightHand',
-    ),
-    identity = `${weapon?.aegisName ?? ''} ${weapon?.name ?? ''}`;
-  if (/bow|弓/i.test(identity)) return weaponSoundProfiles.bow;
-  if (/axe|斧/i.test(identity)) return weaponSoundProfiles.axe;
-  if (/dagger|knife|短劍|匕首/i.test(identity))
-    return weaponSoundProfiles.dagger;
-  if (/mace|club|錘|棍/i.test(identity)) return weaponSoundProfiles.mace;
-  if (/rod|staff|杖/i.test(identity)) return weaponSoundProfiles.rod;
-  if (/sword|falchion|劍/i.test(identity)) return weaponSoundProfiles.sword;
-  return (
-    {
-      1: weaponSoundProfiles.sword,
-      2: weaponSoundProfiles.rod,
-      3: weaponSoundProfiles.bow,
-      4: weaponSoundProfiles.mace,
-      5: weaponSoundProfiles.axe,
-      6: weaponSoundProfiles.dagger,
-    }[Number(lastState?.character?.classId)] ?? weaponSoundProfiles.fist
-  );
+  return weaponSoundProfiles[
+    resolveWeaponSfx(lastState?.equipment, lastState?.character?.classId)
+  ];
 }
 function playerCombatVoice(event) {
   if (lastState?.character?.sex !== 'F')
@@ -4579,18 +4564,7 @@ function ensureOriginalMinimapManager() {
           minimapFrame = requestAnimationFrame(paintMinimap);
       },
     });
-    const canvas = $('#minimap');
-    canvas?.addEventListener(
-      'wheel',
-      (event) => {
-        event.preventDefault();
-        const direction = event.deltaY < 0 ? 2 : 0.5;
-        minimapOriginalManager.setZoom(
-          minimapOriginalManager.getZoom() * direction,
-        );
-      },
-      { passive: false },
-    );
+    // G8L-212: wheel and pinch zoom belong to the in-window MapZoom (fit..3x).
     globalThis.RO_MINIMAP_DEBUG = Object.freeze({
       setMode(mode) {
         return minimapOriginalManager.setMode(mode);
@@ -4864,7 +4838,7 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const available = Math.floor(canvas.parentElement.clientWidth - 12);
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -7354,8 +7328,10 @@ async function openWorldMap() {
   const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');
   selectedWorldMapCategory = 'towns';
+  RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
   $('#worldMapOverlay').classList.remove('hidden');
+  worldMapZoom?.reset();
   document.body.classList.add('world-map-open');
   activateDeferredGameImages();
   prepareWorldMapTravelFilm();
@@ -7381,9 +7357,11 @@ function closeWorldMap() {
   showWorldMapTravelFilm(false);
   worldMapOpenGeneration += 1;
   worldMapTravelPresentation?.cancel();
+  RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
   $('#worldMapConfirm').classList.add('hidden');
   $('#worldMapOverlay').classList.add('hidden');
+  worldMapZoom?.reset();
   document.body.classList.remove('world-map-open');
   void reportWebPresence();
   if (combatStreamAvailable()) void recoverCombatStream('overlay_resume');
@@ -11523,6 +11501,14 @@ if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
 $('#start').onclick = () => act('start');
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
+// G8L-212: only these two maps zoom, each inside its own window; the page stays locked.
+globalThis.MapZoom?.attach({ viewport: $('#minimapZoom'), content: $('#minimap'), label: '小地圖' });
+const worldMapZoom = globalThis.MapZoom?.attach({
+  viewport: $('#worldMapOverlay .world-map-stage'),
+  content: $('#worldMapCanvas'),
+  label: '彩虹橋地圖',
+  onGesture: () => RainbowWorldMap.cancelPendingTap(),
+});
 $('#openWorldMap').onclick = () =>
   void openWorldMap().catch((error) => {
     $('#grindTargetSummary').textContent = error.message;

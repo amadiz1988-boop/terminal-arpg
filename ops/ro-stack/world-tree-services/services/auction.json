@@ -1,0 +1,14 @@
+{
+  "schema": "ghost-island-world-tree-service/1",
+  "serviceId": "auction",
+  "wiring": "LEGACY_MANUAL",
+  "environment": "PRODUCTION",
+  "npcId": "G8L_HubAuction",
+  "displayName": "Auction Keeper",
+  "title": "拍賣場",
+  "order": 60,
+  "sprite": "4_F_01",
+  "position": {"x": 24, "y": 12, "approachX": 24, "approachY": 13},
+  "open": "ENABLED",
+  "fee": {"status": "EXTERNAL", "ref": "g8l-auction Native: listing 5000 Zeny, settlement tax 3%, three days"}
+}
