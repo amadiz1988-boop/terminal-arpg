@@ -14677,3 +14677,16 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - 新開 run：codex PID 25968（launcher 27576），model=gpt-6.1-sol effort=ultra，hidden、BelowNormal。
 - Web worktree supply-weight-slider-run（feat/G8L-222-supply-weight-slider，續 e54ac413/87a557ec）；Native worktree supply-weight-native-run（feat/G8L-222-supply-weight-native，基底 35c55b9）。
 - 併入 G8L-225 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED（唯讀參考 g225-supply-route-run diff）。本機 CI 綠後可開 PR（排 G8L-193 前空位），不合併不部署。
+## 2026-10-14 21:29 | G8L-220 | START rescue-150040-run
+- model=gpt-6.1-sol effort=ultra；worktree rescue-150040-run；codex PID 22124（launcher 31740）
+- 步驟：停 → 非藥水存倉 → 紅水 min10/max12 → start moc_fild01 → 確認擊殺；僅受支援 admin API，禁 raw DB/command-queue
+
+## 2026-10-14 21:29 | fence43 | START fence43-r3-deploy-run
+- model=gpt-6.1-sol effort=ultra；worktree fence43-r3-deploy-run；codex PID 40480（launcher 6824）
+- 阻擋 V2_INHERITED_CONTROL_INVALID；僅受支援部署工具，否則 BLOCKED.txt 列選項
+
+## 2026-10-14 21:29 | G8L-222 | STOP g225-supply-route-run（安全點）
+- PID 43152；寫入 DECISIONS_2128_STOP.md；範圍併入 G8L-222；狀態：codex.log 最後更新 21:25，仍在跑，等安全點停止
+
+## 2026-10-14 21:29 | 211 | STOP native-split-2014-review-run（安全點）
+- PID 30976；寫入 DECISIONS_2128_STOP.md；狀態：21:28 已寫 START_RECEIPT 與 BLOCKED.txt（CONTROL_LOG_LF_CRLF_READBACK 已解決），等安全點停止
