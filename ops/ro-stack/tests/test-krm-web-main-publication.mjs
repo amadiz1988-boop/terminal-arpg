@@ -10,6 +10,7 @@ import {toolingRefForRelease,hp60ToolingAuthority,LEGACY_TOOLING_REF} from '../k
 import {REPOSITORY,AUTHORITY_REF,AUTHORITY_PATH,validateToolingAuthority} from '../krm-v2-authority.mjs';
 import {createAuthorityCommit,assertAuthorityCommit,authorityPushArgs} from '../krm-hp60-authority-publication.mjs';
 import {sealReleaseData,bytesHash,dataHash,fixedExecutorIdentity} from '../krm-release-data.mjs';
+import {webTransactionId} from '../krm-web-only-inputs.mjs';
 const h=s=>bytesHash(Buffer.from(s)),sha=s=>h(s).slice(0,40);
 function fixture(){
   const p='ops/ro-stack/dashboard/app.js',before=Buffer.from('old app'),after=Buffer.from('new app'),n=sha('native'),a=sha('assets');
@@ -52,6 +53,20 @@ test('NATIVE_SUCCESSOR retaining web 6b18929 stays outside the WEB_ONLY pin (G8L
   assert.doesNotThrow(()=>assertMainWebForward(d));
   assert.equal(toolingRefForRelease(d),LEGACY_TOOLING_REF);
   assert.equal(webMainToolingAuthority(d,f.authority),f.authority);assert.equal(hp60ToolingAuthority(d,f.authority),f.authority);
+  assert.deepEqual(f.authority,saved);
+});
+test('non-gacha WEB_ONLY on c7f6e98d keeps the legacy tooling route and passes source checks',()=>{
+  const f=fixture(),d=structuredClone(f.body),saved=structuredClone(f.authority);
+  d.sources.web.sha='c7f6e98d353a7582ca2d153c255e1ec1c212241a';
+  d.release_id=webTransactionId({webSha:d.sources.web.sha,date:'2026-10-14'});
+  d.cutover.product_version=d.release_id;
+  assert.equal(d.release_id,'PC10_G8L169_WEBC7F6_FORWARD_20261014');
+  assert.equal(isMainWebForward(d),false);
+  assert.doesNotThrow(()=>assertMainWebForward(d));
+  assert.equal(toolingRefForRelease(d),LEGACY_TOOLING_REF);
+  assert.equal(webMainToolingAuthority(d,f.authority),f.authority);
+  assert.equal(hp60ToolingAuthority(d,f.authority),f.authority);
+  assert.doesNotThrow(()=>assertWebPublicationBytes(sealReleaseData(d),f.baseline,f.source));
   assert.deepEqual(f.authority,saved);
 });
 test('WEB_ONLY 6b189292 path keeps strict checks (G8L-175)',()=>{
