@@ -14725,3 +14725,10 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 
 ## 2026-10-14 21:29 | 211 | STOP native-split-2014-review-run（安全點）
 - PID 30976；寫入 DECISIONS_2128_STOP.md；狀態：21:28 已寫 START_RECEIPT 與 BLOCKED.txt（CONTROL_LOG_LF_CRLF_READBACK 已解決），等安全點停止
+## 2026-10-14 21:32 | G8L-220 | 專案管家 21:27 裁定落地：150040 救援、fence43 (c)、DECISIONS 校正
+- rescue-150040-run 已在跑（launcher 31740 / codex 22124，gpt-6.1-sol ultra，START 見 f1c9d548）；寫入 DECISIONS_2131.md：專案管家 21:27 裁定原文，准用 G8L-195 command-queue 方法，只限 150040；步驟 備份→stop→存非藥水戰利品（不動 601/602/裝備/箭矢）→紅水 10～12→moc_fild01 start_farm→確認新擊殺；失敗即還原並確認 map-server。須回報最終負重 % 與新擊殺數。
+- fence43-r3-deploy-run 在跑（launcher 6824 / codex 40480）；寫入 DECISIONS_2131.md：安全點停止，不走舊路徑部署，重啟中不可中斷。fence43 改 (c)：等 #76 複審（PID 44864，cf496711）CLEAN→合併→新工具部署 gacha web＋#72。目前不開新部署。
+- g223-portal-loop-run：DECISIONS_2131_CONTINUE.md（撤銷 2122 STOP，G8L-223 照 21:22 指示跑完；補給路線不在範圍）。註：該 run 已於 21:29 EXITED exit=0。
+- native-split-2014-207-run（launcher 34600 / codex 30976）：補寫 DECISIONS_2131_STOP.md。
+- g225-supply-route-run（43152）：確認已有 DECISIONS_2122_STOP.md、DECISIONS_2128_STOP.md。
+- 未動：rescue-api 43112、pr76-delta 44864、G8L-222 run（25968）。
