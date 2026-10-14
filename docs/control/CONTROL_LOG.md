@@ -1,3 +1,8 @@
+## 2026-10-14T14:33:58+08:00 | G8L-202 | Native PR push START
+
+Refs G8L-202
+Action: normal push (no force) of fix/G8L-202-native-ci-baseline head a372fd69b49cce755ab58a3614c5f233f3c2948a to amadiz1988-boop/ghost-island-rathena, then open PR to main (open only, no merge). Authorized by project manager 14:32 (open PR 8/10 before this PR).
+
 ## 2026-10-14T14:31:38+08:00 | G8L-206 | 專案管家 14:25 中控核對裁定
 
 Refs G8L-206、G8L-184、G8L-207、G8L-191、G8L-197、G8L-171
