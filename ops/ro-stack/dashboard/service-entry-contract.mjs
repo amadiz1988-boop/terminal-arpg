@@ -1,7 +1,7 @@
 // SERVICE_ENTER_V1: Native chooses the destination and owns travel/readiness.
 import {WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 // Generated World Tree kinds are only the OPEN services with a READY handler.
-export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', ...WORLD_TREE_ENTRY_KINDS]);
+export const SERVICE_KINDS = Object.freeze(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS', 'JOB_CHANGE', 'AUCTION', ...WORLD_TREE_ENTRY_KINDS]);
 export const SERVICE_HUB_MAP = 'g8l_hub';
 // Presentation hint only. The submitted intent never contains a destination.
 export function serviceEntryPresentation(controller, charId) {
@@ -29,6 +29,7 @@ export function parseServiceEntryReceipt(r) {
       !int(r.resultingRevision, 1)) return null;
   if (r.travelMode === 'HUB_DIRECT' && (r.entryMode !== 'SAME_MAP' ||
       r.originMap !== SERVICE_HUB_MAP || r.targetMap !== SERVICE_HUB_MAP)) return null;
+  if (r.serviceKind === 'AUCTION' && (r.npcName !== 'G8L_HubAuction' || r.targetMap !== SERVICE_HUB_MAP)) return null;
   if (r.serviceKind === 'JOB_CHANGE' && r.npcName !== 'G8L_HubJobChange') return null;
   if (r.entryMode !== undefined &&
       (!['SAME_MAP','CROSS_MAP'].includes(r.entryMode) || r.targetMap !== SERVICE_HUB_MAP ||
@@ -54,7 +55,7 @@ export function serviceEntryReady(command, snapshot, intent, controller) {
       live.fresh !== true || live.resident !== true || live.map !== r.targetMap) return false;
   const services = r.serviceKind === 'MERCHANT' ? snapshot.shops :
     r.serviceKind === 'REFINE' || r.serviceKind === 'CARD_SYNTHESIS' || r.serviceKind === 'JOB_CHANGE' ||
-    WORLD_TREE_ENTRY_KINDS.includes(r.serviceKind) ? snapshot.services : [snapshot.service];
+    r.serviceKind === 'AUCTION' || WORLD_TREE_ENTRY_KINDS.includes(r.serviceKind) ? snapshot.services : [snapshot.service];
   return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'
     ? s?.npc === r.npcName && s.map === r.targetMap
     : s?.npcName === r.npcName && s.targetMap === r.targetMap);

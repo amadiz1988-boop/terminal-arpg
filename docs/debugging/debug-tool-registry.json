@@ -35,6 +35,17 @@
       "gapIds": [
         "GAP-G105-ENUM-APPEND-SQL"
       ]
+      },
+      {
+      "id": "g217-map-restart-mock",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-restart-map.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Concurrent shared log reading and writing", "New map PID, char connection log and PID-owned listener with timeout", "Actual restart entry with mocked process/network and nonzero signal helper exit"],
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
+      "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
+      "limits": "GUID Temp fixture only; all process/network commands mocked, five-second writer bound, 60ms negative readiness cases. No Production, map-server or live acceptance.",
+      "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
     },
     {
       "id": "g8l169-gacha-predispatch-close",
@@ -85,13 +96,13 @@
       "layers": ["DEPLOYMENT", "OWNERSHIP", "AUTH", "BROWSER", "API"],
       "covers": [
         "Exact 6b189292 WEB_ONLY main named pin and derived digest publication using PR24 authority mechanism",
-        "FINALIZED HP60 predecessor, immutable historical admissions, complete source bytes and rollback binding",
+        "FINALIZED HP60 product plus authenticated FAILED_CLOSED fence42 control predecessor, fence43 derivation, immutable historical admissions, complete source bytes and rollback binding",
         "TEST_PLAYER group0 database and session identity, APPLIED journal/lease/fence readback",
         "Read-only PowerShell AST named-parameter compatibility before live Web admission and seal; actual unsupported V2 binding reproduction",
         "1440x1000 and 390x844 CDP screenshots, console errors, API timings, frames, long tasks, heap and a-g observations"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-web-only-inputs.mjs ops/ro-stack/tests/test-krm-gacha-predispatch.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-web-only-inputs.mjs ops/ro-stack/tests/test-krm-gacha-predispatch.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
       "limits": "SOURCE_AND_ISOLATED_BROWSER_FIXTURE only in this PR. Actual authority publication, Production writes and TEST_PLAYER live acceptance are NOT_RUN. Source release/tests and Native acceptance generator depend on PR29. Runner requires explicit execute, reviewed scenario and current authenticated ordinary test account; unavailable evidence stays failed or null."
     },
     {
@@ -830,6 +841,15 @@
       "closedBy": [
         "g105-enum-append-regression"
       ]
+      },
+      {
+      "id": "GAP-G217-MAP-RESTART-READINESS",
+      "status": "CLOSED",
+      "owner": "G8L-217",
+      "capability": "Shared log reads during writes and replacement map PID/log/listener readiness",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "Bounded PowerShell mock restart and fake log concurrent writer tests",
+      "closedBy": ["g217-map-restart-mock"]
     },
     {
       "id": "GAP-G8L171-INHERITED-CANDIDATE-SOURCE",
