@@ -47,12 +47,12 @@ const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
-// clone) or not an ancestor. This pin is the G8L-212 mobile viewport commit
-// (dashboard index.html/mobile-nav.css and their checks are not tooling) on top
-// of the reviewed import/retirement policy. Re-pin after the next accepted
-// release-content or policy change; the production tooling continuation
-// boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='5a006f72ee6acd934bfb82be6427e877e3a618cc';
+// clone) or not an ancestor. This pin is the G8L-212 in-window map zoom commit
+// (dashboard app.js/index.html/mobile-nav.css/map-zoom.js and their checks are
+// not tooling) on top of the mobile viewport commit and the reviewed
+// import/retirement policy. Re-pin after the next accepted release-content or
+// policy change; the production tooling continuation boundary remains unchanged.
+export const CONTINUATION_SELF_CHECK_PIN='52b3a4cf5a97b8ccdaed671ee4869b4a21154abb';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
