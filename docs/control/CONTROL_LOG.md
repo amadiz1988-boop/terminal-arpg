@@ -1,3 +1,13 @@
+## 2026-10-15 00:39:15 +08:00 | 開始
+- Linear 任務：G8L-178（交接補充，維持原 Done 狀態）
+- 做了什麼：整理既有測試工具能力、腳本位置、說明書、使用條件、副作用與證據限制，新增 GROK_TEST_TOOL_INDEX.md 並在 GROK_MEMORY_INDEX.md 加入口。model=gpt-6.1-sol effort=xhigh，依 2026-10-14T16:36:35.533Z session turn_context 核對。
+- 動到的分支和 commit SHA：既有 docs/G8L-178-pc10-handoff，父 952fefc396791a77000fdd4cda35182d8e3ddcfc。唯讀比對 origin/main 5d5cbe7dbef66a35a455213cedb9046b6eef7796，已核 GitHub main tip 相符。
+- 推送結果：文件尚未提交；原遠端任務分支已刪除，依不新增分支要求不重建。日誌自身提交及同步結果隨後回報。
+- 有沒有部署：沒有；不執行 runtime、Player、Browser、fixture、build 或部署工具操作。
+- 測試結果：未跑；預定只有文件、Git object、路徑與 staged 結構檢查。
+- 下一步打算做什麼：讀已指向的 registry／README／CLI 實作，區分 current main、歷史保留工具與能力缺口。
+- 需要使用者決定的事：無；工具缺依賴、live 權限與採用不明僅記錄，不擴成修復或發布任務。
+
 ## 2026-10-15T00:36:51+08:00 | G8L-227 | START 熱修移植到 main（fix/G8L-227-service-entry-combat-restricted）
 - 基於 origin/main 5d5cbe7d；只改 service-entry.mjs、service-entry.css；戰鬥訊息沿用 main 的 service-entry-messages.mjs（已含戰鬥／自動狩獵／決鬥／PK 文字）
 - 本機測試：test-service-entry-messages、test-service-entry-context 通過；test-service-entry-web 48 過 1 敗（merchant-frozen-ui，main 原本就失敗，與本修正無關）
