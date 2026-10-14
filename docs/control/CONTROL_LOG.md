@@ -1,3 +1,17 @@
+## 2026-10-14T10:53:05.328+08:00 | G8L-169 | PR63 LOCAL_CI_PASS UTF8 CORRECTION
+
+LOCAL_CI_PASS，PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb。Opus CLEAN comment6159720640／CONTROL_LOG65867f73。model=gpt-6.1-sol effort=ultra，來源 gacha-recover-run/launch.ps1。
+
+沿用 local-ci-run/run_ci.py 與官方 Node22.23.3，在既有 exact-head checkout 執行 ci.yml 的 npm ci、完整 KRM tests、structure budget、offline player scenario matrix。4 command PASS、0 FAIL，1 job PASS。KRM 506 tests，505 PASS、0 FAIL、1 SKIP，54.598秒。開始2026-10-14T10:50:38+08:00，結束2026-10-14T10:51:49+08:00。
+
+證據：gacha-recover-run/evidence/web63/summary.json SHA256 49d946b3fae305a63e7ab2c7d0c85f6985234035ce28ca5db34fff42795f4538；各原始 command／log／hash／workflow copy 都在同資料夾。workflow SHA256 fed78973fbba00743003a87134eeabbd79ce6c4ad6abe838f0492809953e6c09。HEAD前後相同，原untracked scripts/__pycache__/保留，無tracked source修改。
+
+前筆control-log dbd882c2863b9e0cc5d67e2304588cf96153ba0d已推送，但PowerShell至Python的stdin編碼使中文變成問號；該筆原文保留，本筆更正文字，同一CI證據未改寫或重跑。前筆Linear同步未執行，原因為編碼失敗。本筆UTF-8文字經檔案直接讀取後同步。
+
+限制：本機Windows／Git Bash執行workflow原指令，hosted Ubuntu環境與Actions cache未重現，不宣稱hosted CI PASS。Production讀寫／部署／restart／Browser均未執行。本筆單檔commit／push待執行，產品commit無新增，Refs G8L-169。
+
+下一步：CONTROL_LOG推送，Linear同文核讀，再PR留言；MERGE START同文成功後，以connector固定head與merge method合併。使用者08:49授權，以本機CI代替。全專案G8L遠端任務分支4條，來源git ls-remote，後續刷新。
+
 ## 2026-10-14 10:52:55 +08:00 | G8L-195 | 10-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入251個蟲皮，沿已CONFIRMED普通材料倉庫路徑保留物品，為恢復HP與掛機藥品騰出負重。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
