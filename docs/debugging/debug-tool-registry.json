@@ -17,6 +17,16 @@
   ],
   "tools": [
     {
+      "id": "pa-command-wake-harness",
+      "status": "READY",
+      "path": "scripts/measure-pa-command-wakeup.mjs",
+      "layers": ["COMMAND_DISPATCH", "NATIVE_RECEIVE"],
+      "covers": ["Loopback wake, lost packet, closed or disabled port wall-clock p50/p95/max", "PA fallback interval and idle dispatcher/CPU observations"],
+      "command": "node scripts/measure-pa-command-wakeup.mjs <harness.exe> <result.json> 500",
+      "test": "node scripts/test-pa-command-wakeup.mjs; Native tools/pa-command-wake/build.ps1 self-test",
+      "limits": "Actual UDP and rAthena socket/timer with shared PA polling policy. DB, command pickup, revision CAS and stat execution are simulated. No live DB, Player or Production evidence. Native harness exits within 90 seconds and is stopped through its own STOP message."
+    },
+    {
       "id": "g8l227-service-entry-regression",
       "status": "READY",
       "path": "scripts/test-service-entry-context.mjs",
