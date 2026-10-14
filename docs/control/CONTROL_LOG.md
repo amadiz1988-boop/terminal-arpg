@@ -1,3 +1,9 @@
+## 2026-10-14T20:43:49+08:00 | G8L-216 | 150111 設定新手打怪地圖與掛機 smoke START
+
+G8L-216，執行者 Codex Cli 管家 executor（Grok Bot，非 Codex run，無 model/effort 參數；直接以 API 呼叫）。專案管家 20:40 核准，使用者已核准使用本機管理員 token（只用 key 名稱，不輸出值）。
+
+目標：測試角色 cid 150111（GachaFixture2000170，帳號 2000170）。步驟：以 test-player 登入（核對 accountId/characterId 後才寫入），透過玩家 API POST /api/grind-target 設定一個新手打怪地圖（只寫一次），再 POST /api/automation start → 確認 AUTO_FARM，stop → 確認 PERSISTENT_IDLE。其他 production 寫入一律不做；不碰 transaction/lease/lock，不 force push。
+
 ## 2026-10-14T20:43:33+08:00 | G8L-125 | KRM 兩項 FAIL 判定 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 命令列及 node PID 30840。
