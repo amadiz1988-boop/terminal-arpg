@@ -492,6 +492,29 @@ await test('kafra storable comes only from the backend boolean; non-storable ite
   assert.doesNotMatch((await readFile(join(here, '..', 'ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs'), 'utf8')).replace(/\/\/.*$/gm, '').replace(/<div class="status-desc">[^<]*<\/div>/g, ''), /60[12]|1750/);
 });
 
+await test('kafra item names are HTML-escaped and invalid numeric fields are never depositable', () => {
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const inv = (rows) => withState({ kafra: { ...RS_BODY.kafra, inventory: rows } });
+  const base = { inventoryIndex: 2, itemId: 909, amount: 5, itemIdentity: identity909, storable: true };
+  const nasty = inv([{ ...base, name: `<script>alert(1)</script>"dq" 'sq'` }]);
+  const html = rescueActionForm('storageDeposit', {}, nasty, esc);
+  assert.ok(!html.includes('<script>'), 'no raw script tag');
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;&quot;dq&quot; &#39;sq&#39;'));
+  const bad = inv([{ ...base, name: 'ok' }, { ...base, inventoryIndex: 1.5, name: 'a' }, { ...base, inventoryIndex: -1, name: 'b' }, { ...base, itemId: 0, name: 'c' },
+    { ...base, itemId: '909', name: 'd' }, { ...base, amount: 0, name: 'e' }, { ...base, amount: 2 ** 60, name: 'f' }, { ...base, amount: NaN, name: 'g' },
+    { ...base, inventoryIndex: '"><img src=x onerror=1>', name: 'h' }]);
+  assert.deepEqual(bad.kafra.items.map((it) => it.storable), [true, false, false, false, false, false, false, false, false]);
+  const badHtml = rescueActionForm('storageDeposit', {}, bad, esc);
+  assert.ok(!badHtml.includes('<img'), 'numeric fields are escaped');
+  for (const idx of [1.5, -1, '"><img src=x onerror=1>'])
+    assert.ok(buildRescueBody('storageDeposit', { requestId: 'r1', state: bad, values: { inventoryIndex: String(idx), quantity: '1' } }).error);
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: bad, values: { inventoryIndex: '2', quantity: '1' } }).body.inventoryIndex, 2);
+});
+
+await test('kafra quantity input stays in sync with the selected item in the dialog code', () => {
+  assert.ok(serverOpsJs.includes('syncKafraQuantity(true)') && serverOpsJs.includes("name=\"kafraItem\"]:checked") && /rescueAction"\]'\)\.forEach[\s\S]{0,300}syncKafraQuantity\(\)/.test(serverOpsJs));
+});
+
 await test('result classification follows the backend state field', () => {
   const ok = (body) => ({ ok: true, status: 200, body });
   const cmd = (status, extra = {}) => ({ commandId: 'c-1', charId: 1, action: 'stop_farm', expectedRevision: 106, status, reasonCode: null, resultingRevision: null, ...extra });

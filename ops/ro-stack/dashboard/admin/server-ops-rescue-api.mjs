@@ -85,6 +85,14 @@ const int = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
 //            storageGeneration, inventory[{ inventoryIndex, itemId, amount, itemIdentity, name, storable }])
 //            storable is decided by the backend (docs/admin-rescue-api.md); anything other than
 //            boolean true is treated as not depositable and never sent.
+// inventoryIndex ≥ 0, itemId > 0, amount > 0 must all be safe integers; otherwise the item is
+// kept for display (stringified) but is never depositable and never sent.
+function normalizeKafraItem(it) {
+  const valid = Number.isSafeInteger(it?.inventoryIndex) && it.inventoryIndex >= 0
+    && Number.isSafeInteger(it?.itemId) && it.itemId > 0
+    && Number.isSafeInteger(it?.amount) && it.amount > 0;
+  return { ...it, storable: valid && it.storable === true, storableKnown: typeof it?.storable === 'boolean', valid };
+}
 export function normalizeRescueState(body) {
   const b = body ?? {};
   const pa = b.state ?? null;
@@ -105,7 +113,7 @@ export function normalizeRescueState(body) {
       revision: int(k?.revision),
       inventoryGeneration: int(k?.inventoryGeneration),
       storageGeneration: int(k?.storageGeneration),
-      items: Array.isArray(k?.inventory) ? k.inventory.map((it) => ({ ...it, storable: it?.storable === true, storableKnown: typeof it?.storable === 'boolean' })) : [],
+      items: Array.isArray(k?.inventory) ? k.inventory.map(normalizeKafraItem) : [],
     },
   };
 }
@@ -300,13 +308,13 @@ export function rescueActionForm(actionId, character, rs, esc) {
     const items = rs?.kafra?.items ?? [];
     const first = items.find((it) => it.storable);
     if (!first) return '<div class="status-desc">Kafra snapshot 沒有可存倉物品。</div>';
-    const max = (it) => Math.min(it.amount, KAFRA_MAX_QUANTITY);
+    const max = (it) => (it.valid ? Math.min(it.amount, KAFRA_MAX_QUANTITY) : 0);
     return `<div class="kafra-items" role="radiogroup" aria-label="背包物品">${items.map((it) => `<label class="kafra-item${it.storable ? '' : ' disabled'}">
-        <input type="radio" name="kafraItem" data-rescue-field="inventoryIndex" value="${it.inventoryIndex}" data-max="${max(it)}"${it === first ? ' checked' : ''}${it.storable ? '' : ' disabled'} />
-        <span>${esc(it.name || `物品 #${it.itemId}`)} #${it.itemId} × ${it.amount}</span>
+        <input type="radio" name="kafraItem" data-rescue-field="inventoryIndex" value="${esc(it.inventoryIndex)}" data-max="${esc(max(it))}"${it === first ? ' checked' : ''}${it.storable ? '' : ' disabled'} />
+        <span>${esc(it.name || `物品 #${it.itemId}`)} #${esc(it.itemId)} × ${esc(it.amount)}</span>
         ${it.storable ? '<span class="badge tone-ok">可存倉</span>' : `<span class="badge tone-offline">不可存倉${it.storableKnown ? '' : '（後端未提供 storable）'}</span>`}
       </label>`).join('')}</div>
-      <label class="rescue-field">數量<input type="number" min="1" max="${max(first)}" data-rescue-field="quantity" value="${max(first)}" /></label>
+      <label class="rescue-field">數量<input type="number" min="1" max="${esc(max(first))}" data-rescue-field="quantity" value="${esc(max(first))}" /></label>
       <div class="status-desc">可否存倉由後端 storable 判定；601、602、箭矢彈藥、裝備與藥水不可存倉。每次一個精確物品；NPC 與倉庫選項由伺服器的新鮮 snapshot 決定。</div>`;
   }
   return '';

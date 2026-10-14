@@ -56,7 +56,7 @@ const state = {
   },
 };
 const el = (id) => document.getElementById(id);
-const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dot = (s) => `<span class="dot ${esc(s)}" title="${esc(s)}"></span>`;
 const badge = (s) => `<span class="badge ${esc(s)}" title="${esc(s)}">${esc(labelStatus(s))}</span>`;
 function fmtBytes(n) {
@@ -676,14 +676,22 @@ async function confirmRescue(charId, { manual = false } = {}) {
     <div class="rescue-error" hidden></div>
     <div class="actions"><button class="action" data-cancel>取消</button><button class="action danger" data-confirm${firstEnabled ? '' : ' disabled'}>確定執行</button></div>`;
   const selected = () => box.querySelector('input[name="rescueAction"]:checked')?.value;
+  // Kafra quantity: max follows the checked item; value is reset on item switch and clamped otherwise.
+  const syncKafraQuantity = (reset = false) => {
+    const q = box.querySelector('[data-fields-for="storageDeposit"] [data-rescue-field="quantity"]');
+    const item = box.querySelector('input[name="kafraItem"]:checked');
+    if (!q || !item) return;
+    const max = Number(item.dataset.max);
+    q.max = String(max);
+    const cur = Number(q.value);
+    if (reset || !Number.isSafeInteger(cur) || cur < 1 || cur > max) q.value = String(max);
+  };
   box.querySelectorAll('input[name="rescueAction"]').forEach((r) => r.addEventListener('change', () => {
     box.querySelectorAll('[data-fields-for]').forEach((f) => { f.hidden = f.dataset.fieldsFor !== selected(); });
+    syncKafraQuantity();
   }));
-  // Kafra item pick: quantity follows the selected (storable) item's amount.
-  box.querySelectorAll('input[name="kafraItem"]').forEach((r) => r.addEventListener('change', () => {
-    const q = box.querySelector('[data-fields-for="storageDeposit"] [data-rescue-field="quantity"]');
-    if (q) { q.max = r.dataset.max; q.value = r.dataset.max; }
-  }));
+  box.querySelectorAll('input[name="kafraItem"]').forEach((r) => r.addEventListener('change', () => syncKafraQuantity(true)));
+  syncKafraQuantity(true);
   box.querySelector('[data-cancel]').addEventListener('click', () => el('modal').classList.remove('on'));
   box.querySelector('[data-confirm]').addEventListener('click', async () => {
     const actionId = selected();
