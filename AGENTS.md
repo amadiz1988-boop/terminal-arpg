@@ -13,7 +13,7 @@
 
 ### 分支數量
 - 每條分支都從最新的 origin/main 開出。
-- 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
+- 同時進行中的分支最多 10 條（使用者 2026-10-14 13:33 指示，暫時由 5 條放寬，使用者再改前有效；算法不變：pin/、archive 與舊歷史分支不計，一卡一分支）。超過時，要先完成或封存舊的，才能開新的。
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
