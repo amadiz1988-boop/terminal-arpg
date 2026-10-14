@@ -1,3 +1,31 @@
+## 2026-10-14T19:25:04+08:00 | G8L-207 / G8L-211 | Native V2 RESULT：SOURCE_READY_RUNTIME_BLOCKED
+
+model=gpt-6.1-sol effort=ultra。依專案管家17:04授權，Refs G8L-207、G8L-211、G8L-193、G8L-191。
+
+Native：amadiz1988-boop/ghost-island-rathena 的 fix/G8L-207-native-line 與 fix/G8L-211-native-line，兩條均已一般 fast-forward 推至 0fb8cb88e5e71e856d52c3579a3de58b6c2725ed，遠端核讀相同。Web：amadiz1988-boop/terminal-arpg 的 fix/G8L-211-native-line 已推 41270b3307c786de274c4adbc1e5bde700070f43。沒有force、PR、main推送或部署。全專案活躍分支數未盤點；本次3條產品分支。
+
+207共同契約：char_mmo_char_tosql 所寫的角色表、角色數值／字串registry及save ledger使用同sql_handle transaction；角色快取於COMMIT後發布，完整envelope由ledger核讀才ACK。startup／auth先保留舊資料backup_json、寫永久version2 fence，冪等升級，轉換後拒絕unversioned角色／registry寫入。char BOOTSTRAP／ACK明示saveContract=g207-character-registry-v2，map拒舊TP-only V2回覆。合法近32KiB快照的ACK不回顯大快照，容量與真正DB讀回已驗證。inventory／cart／storage、account／login registry及其他原有獨立存檔介面保留原authority；本次共同契約範圍在doc/pa-atomic-save-v2.md明列。
+
+211補給返回：ARRIVED_PAID、PA revision、Zeny／位置／cooldown、角色／registry同交易，等待原世代持久ACK後再恢復farm。等待時重送固定快照，未知結果不退款、不重扣；Stop tombstone清掉服務／導航與待確認重送。World teleport的費用、收據、CONFIRMED亦在共同transaction。Source成立，完整gameplay接受未成立。
+
+211 Web：指令INSERT返回後送1 byte loopback喚醒；stack.config共同埠5130由Native／Dashboard啟動讀入（5123在sentinel退役清單，已避開）。WORLD_MAP_TELEPORT_IN_PROGRESS繁中顯示已接入。Node syntax、PowerShell AST、真正TCP helper及Native socket／timer TOOL PASS；Web完整CI NOT_RUN。
+
+193：pr9-fix2-run/EXITED.txt=2026-10-14T17:16:44+08:00出現後才改重疊部分；最後merge c3e8194096099235f6337ff2da13e81cfd4d2f1e，保留其倉庫滿、重試、重啟與指定item_db。item_db SHA256=33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2。舊native-line-run/wt讀回仍fea6df4f，沒有修改該worktree。
+
+同一最後Native head驗證：95項72PASS／23FAIL；main固定基準def4c7dfeeff6e6447d232df9150274dd55de54e為89項66PASS／23FAIL。原89項名稱／exit一致，沒有移除名稱，新增6項全部PASS；4個歷史g138共同存檔案例改接真正C++／MariaDB，覆蓋結構有改，不宣稱原模型斷言全部保留。23個既有失敗保留，canonical aggregate兩端exit1，兩個外部fixture排除相同；不宣稱全綠。兩端Release x64 Rebuild exit0，四server linked，成品大小／SHA256與同head保存。CI_COMPARISON.json、baseline-evidence及head-delivery-evidence。
+
+真正DB證據：正式C++存檔／SQL library在獨立MariaDB執行；只有TOOL／cache啟動adapter，SQL doubles=0。共提交、SQL故障rollback、lost ACK原世代讀回、TP PREPARE／扣款／收據／CONFIRMED、legacy拒寫、MyISAM admission、升級冪等、32KiB ACK均PASS。中途終止自己TOOL後未提交角色／registry一起rollback；再強制終止自己的MariaDB並重啟，Zeny700、位置geffen、HP99、cooldown3000、PA revision2、ARRIVED_PAID、CONFIRMED、ledger generation3、109筆字串registry校驗、backup與完整envelope雜湊逐項相同。DB_RESTART_BEFORE／AFTER同最後head PASS，所有本run server／MariaDB已結束，資料与失敗證據保留。
+
+最後head門鈴量測：100次Web helper→真正Native socket／timer callback，p50=31.481ms、p95=32.333ms、max=32.545ms；P95採排序第95筆。WAKE_P95_DELIVERY.json保留逐筆、時間與source hashes。此量測包含callback stdout觀測，未包含SQL、equip／use及Browser。早期32.2254與58.4509ms原始樣本保留，採最後head結果。
+
+BLOCKED 1：C:/Users/Administrator/.ro-secrets/只有玩家env keys，沒有可用DB憑證。正式DB連線／SELECT／寫入均0；ENGINE與正式table aliases UNKNOWN【資料不足，無法確認】。PRODUCTION_DB_ENGINE_CHECK.json列11個來源預設相關表與SELECT-only查詢。已實作啟動InnoDB fail-closed；缺表／非InnoDB／不合约會拒交易並告警，沒有legacy降級。191窗口先以既有唯讀方式核ENGINE及alias，準備ledger DDL；查得MyISAM才依文件的備份、ALTER ENGINE、列數／鍵／資料及復原驗證方案排入維護，現在沒有實際MyISAM裁定、排程ALTER或執行正式寫入。
+
+BLOCKED 2：正式runtime-sentinel.ps1以NON_CANONICAL_RUNTIME_PATH終止本run隔離login／char／map。稽核最後PID39132／48364／1060及時間／埠存RUNTIME_SENTINEL_BLOCK.json；實際group0測試角色曾到IDLE_READY，equip／use與補給途中stop_farm尚未執行接受，p95 NOT_MEASURED、stop_farm gameplay BLOCKED。正式sentinel-audit.log仅唯讀，防護與其他程序未修改。流程偏差：啟動前漏查單一runtime防護，已停止自己的instances並保留證據；後續不重啟第二套rAthena。需PC安排允許的測試環境或191授權窗口，現有指令沒有修改正式防護權限。
+
+Review處置：共同角色／registry不同交易、rollback先更新cache、補給返場拆存與逆向補償、舊接收端冒充新共同契約、大快照ACK容量、直接相依fixture均FIX_MINIMAL，已定向及完整CI驗證；原23個main失敗NO_FIX（既有、名稱／exit無新增）；正式唯讀憑證及單runtime gameplay環境RETURN_TO_USER（正式權限邊界）。未啟動完整第二輪review；本次等Opus複審。
+
+範圍：193已授整合帶入33檔，已在commentary重讀scope-stop-guard並將總預估修訂50至60檔、約3500行；只處理原需求及直接相依。SCOPE_SOURCE_READY，完整任務STATUS=PARTIAL／SOURCE_READY_RUNTIME_BLOCKED，沒有把卡標DONE。依序本CONTROL_LOG RESULT先推、核讀衝突標記0，再Linear207／211，才寫OPUS_REVIEW_NEEDED.txt與最後RESULT.md。bc9a3a33／_tmp_clog.md保留。下一步由PC完成上述兩項權限／環境前置及Opus複審；不開PR，不部署。
+
 ## 19:23 | G8L-212 | RESULT #72 L1 測試修正（Claude Opus 5.5 medium）
 
 - 執行者：Claude Code CLI，model claude-opus-5-5，effort medium；分支 claude/g8l-212-mobile-viewport，fb4b61df..01f8fe56 已普通推送，遠端 head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50。START=d19d8206。
