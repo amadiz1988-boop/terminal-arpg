@@ -1,3 +1,12 @@
+## 2026-10-14T22:43:00+08:00 | G8L-112 | START 拍賣場 DECISIONS_2239 對齊、Web 測試 harness 補 httpErrorStatus、兩分支 rebase、11 表 migration 檔
+
+model=claude-sonnet-5-5 effort=medium。
+- 清除本檔內 5 處 UTF-8 BOM（僅移除 EF BB BF，內容不變，89a3db60 檔尾註記僅去 BOM）。
+- 使用者 22:39 核准 20 項預設；寫 DECISIONS_2239，對齊 Web（auction-112-web-rebase）與 Native（auction-112-native-rebase）常數。
+- 兩分支 rebase 到最新 origin/main（皆未推送），跑 Native 拍賣測試（build /m:2）與 Web 拍賣 admission 測試；準備 11 表 migration 檔但不執行。
+- 本 run 不 push、不 merge、不部署、不碰 production、不執行 DB 指令。尚未執行的項目均為尚未執行。
+
+Refs G8L-112
 ## 2026-10-14T14:41:47+08:00 | G8L-222 | RESULT 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
 
 model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST，未做 live 交易與正式驗證。
@@ -29,7 +38,7 @@ START 紀錄 control-log commit 40f079c90604a8cc034e69937e03ae40a5181a2d。PR �
 
 Refs G8L-165
 
-﻿## 2026-10-14T22:37:25+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊已 push 並開 PR #80
+## 2026-10-14T22:37:25+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊已 push 並開 PR #80
 
 model=Grok Bot executor effort=medium（login-register-run）；START d87818c3
 - 分支 feat/G8L-103-login-self-register，push head 307543238a66fa389ad4c9aebe6debbe9b7416d7（一般 push，無 force、未碰 main）。
@@ -40,7 +49,7 @@ model=Grok Bot executor effort=medium（login-register-run）；START d87818c3
 
 Refs G8L-103
 
-﻿## 2026-10-14T22:36:50+08:00 | G8L-103 | START 登入頁帳密自助註冊：改名分支、push、開 PR、截圖
+## 2026-10-14T22:36:50+08:00 | G8L-103 | START 登入頁帳密自助註冊：改名分支、push、開 PR、截圖
 
 model=Grok Bot executor effort=medium（login-register-run）
 - 分支 feat/G8L-TBD-login-self-register 改名為 feat/G8L-103-login-self-register（82430174 前端、30754323 後端），一般 push（不 force、不推 main、不 merge），經 GitHub connector 開 PR（base main）。
@@ -8006,7 +8015,7 @@ Linear = Linear 由 Grok Bot 在推送後同文貼上；worker 未留言，同�
 本筆日誌 = 尚未提交；最終 SHA 與推送結果附於本原文及對話。
 
 
-﻿## 2026-10-13 23:38:11 +08:00 G8L-184 BLOCKED 接續交付與編碼更正
+## 2026-10-13 23:38:11 +08:00 G8L-184 BLOCKED 接續交付與編碼更正
 Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依實際 launch.ps1。
 本筆於當下新增。先前ASCII版BLOCKED=c1f3e72a3610831c4fa4f8b0cc8fdd8b417d90ae及START=93b4a1e4259ddfb12f8a521c311f5a07b8786a7b保留原bytes；繁中START更正=cc1c277aa30defb50fb0453aaafb3d497895db5e已推送SUCCESS。沒有重複產品操作。
 分支：test/G8L-184-test-tooling-v1；產品SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447，推送SUCCESS、遠端一致；本輪五筆新增產品提交已推送。
@@ -8023,7 +8032,7 @@ D：HEADLESS_PROTOCOL_INCOMPLETE／exit2／NOT_RUN；正式玩家延遲、首頁
 READY / DONE = NO；保留BLOCKED／WIP，不開PR、不合併main。
 
 
-﻿## 2026-10-13 23:37:05 +08:00 G8L-184 START ENCODING CORRECTION
+## 2026-10-13 23:37:05 +08:00 G8L-184 START ENCODING CORRECTION
 Linear：G8L-184；model=gpt-6.1-sol effort=ultra service_tier=default，依 launch.ps1 實際命令列。
 本筆為當下編碼更正，原 control-log 條目保持原 bytes，沒有補造過去事件。
 原 START=93b4a1e4259ddfb12f8a521c311f5a07b8786a7b，記載重啟時間 2026-10-13 23:01:37 +08:00；首次任務啟動 2026-10-13 21:43。原文中文因 PowerShell OutputEncoding=us-ascii 變成問號，數字、SHA、分支及model設定仍可核對。
@@ -8655,7 +8664,7 @@ Linear = G8L-183
 BLOCKED = 正式驗收所需完整Production bundle及<=6分鐘部署實測未取得；SOURCE_READY，未宣告產品DONE。
 本筆日誌提交、推送及Linear同步 = 寫入時尚未執行，最終SHA及同步结果於對話回報。
 
-﻿## G8L-183 START 2026-10-13T21:59:25.1707871+08:00
+## G8L-183 START 2026-10-13T21:59:25.1707871+08:00
 
 Linear = G8L-183
 工作 = 接續部署加速；完整驗證 <=30秒、Browser與health並行、ACL每輪一次；略過E。
