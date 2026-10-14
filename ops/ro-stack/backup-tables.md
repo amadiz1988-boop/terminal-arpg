@@ -39,8 +39,7 @@ stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`�
 ## 唯讀檢視
 
 ```powershell
-& .\ops
-o-stack\inspect-tables.ps1 -Tables @('char','inventory') -MysqlPath '<MariaDB bin>\mysql.exe'
+& .\ops\ro-stack\inspect-tables.ps1 -Tables @('char','inventory') -MysqlPath '<MariaDB bin>\mysql.exe'
 ```
 
 獨立入口 `inspect-tables.ps1`（引入 `backup-tables-common.ps1`），只讀取，不寫入任何資料。`-Tables` 規則同備份（`[A-Za-z0-9_]+`、不可重複、非空）；目標與憑證解析同備份與還原（預設固定目標，`-AllowTargetOverride`／`-SecretFilePath` 僅測試用），密碼只在 ACL 私有 `client.cnf`，`finally` 刪除；命令列只有 option file；client 的 stdout／stderr 先檢查是否含密碼（含轉義形式），含則 `SECRET_IN_OUTPUT`，且不轉出。mysql 旗標：`--batch --skip-column-names --binary-mode --skip-named-commands --no-auto-rehash --local-infile=0`，SQL 由 stdin 餵入（私有目錄內的暫存檔，隨目錄刪除）。

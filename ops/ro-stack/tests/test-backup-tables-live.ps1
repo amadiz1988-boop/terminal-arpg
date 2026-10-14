@@ -246,13 +246,10 @@ CREATE TABLE ragnarok.``char`` (id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=MyI
   $rn = Invoke-Script $restore "-Tables @('char') -DumpPath '$nbePath' -ExpectedSha256 '$nbeSha' -MysqlPath '$($exes['mariadb'])' -ConfirmWritersStopped $common2"
   $markerCount = Invoke-Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ragnarok' AND table_name='proof_marker'" $root2Cnf
   Assert-That ($markerCount -eq '0') 'proof_marker table does not exist after the NO_BACKSLASH_ESCAPES payload'
-  if ($rn.code -eq 0) {
-    # Pinned session mode kept backslash escapes: the whole tail is one string value in the row.
-    Assert-That ($rn.json.status -eq 'RESTORED') 'payload restore reports RESTORED'
-    Assert-That ((Invoke-Sql 'SELECT name FROM ragnarok.`char` WHERE id=1' $root2Cnf) -eq "x'); CREATE TABLE proof_marker(z int); -- ") 'payload stayed data inside one string value'
-  } else {
-    Assert-That ($rn.json.error -eq 'DUMP_MISMATCH' -or $rn.json.error -eq 'RESTORE_FAILED') 'payload refused or failed without effect'
-  }
+  # The pinned session mode (--init-command) keeps backslash escapes, so the restore must SUCCEED and store the whole
+  # tail as one string value. Without --init-command this restore fails, which turns this test red.
+  Assert-That ($rn.code -eq 0 -and $rn.json.status -eq 'RESTORED') 'payload restore reports RESTORED (requires --init-command)'
+  Assert-That ((Invoke-Sql 'SELECT name FROM ragnarok.`char` WHERE id=1' $root2Cnf) -eq "x'); CREATE TABLE proof_marker(z int); -- ") 'payload stayed data inside one string value'
   Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after the second-server restore'
   Write-Output "LIVE ROUND TRIP PASS checks=$checks"
 } finally {
