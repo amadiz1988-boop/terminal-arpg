@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-10-15 G8L-102 Web lint 基準修正
+
+移除 b65ad229 在三個測試檔加入的檔頭 lint 停用註解，改用測試 DOM／事件與資產 manifest 型別、祖先節點遍歷及可還原的 global stub；保留四項 nullable combat-log 修正。地圖欄位與 rAthena map-cache 的純二進位解析搬至 `dashboard/map-field-format.mjs`，Dashboard 從 13,420 行降為 13,379 行，基線 13,397 行保持原值。
+完整 `npm test` 通過 13 檔、207 項，包含新模組的合法／截斷／錯誤尺寸回歸；`npm run lint` 與 TypeScript no-emit 檢查通過。來源分支 `fix/G8L-102-lint-baseline` 已合併當次最新 main；本批只修來源與本機測試，PR、部署、正式機操作、重啟及 Live／Browser 驗收均未執行。
+
 ## 2026-10-15 G8L-227 PR #91 服務入口失敗額度修正
 
 決鬥／PK 明確拒絕不消耗重試額度；角色／服務額度保留於目前頁面，重新整理及成功掛載服務後清零。舊 sessionStorage 失敗額度於進入時清除，保留指令、receipt 與返回來源的恢復契約。三次上限與返回按鈕維持，來源與 DOM fixture 驗證由 `scripts/test-service-entry-context.mjs` 覆蓋；本批未部署，真實 Player Browser 與 Production 驗收未執行。
