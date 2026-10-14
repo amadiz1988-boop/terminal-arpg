@@ -54,10 +54,7 @@ Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追�
 
 ## Complete Web promotion payload
 
-WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD
-MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN
-PRECOPY_OUTSIDE_LEASE = FORBIDDEN
-LEGACY_256_FILE_LIMIT = SUPERSEDED
+WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD；MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN；PRECOPY_OUTSIDE_LEASE = FORBIDDEN；LEGACY_256_FILE_LIMIT = SUPERSEDED
 
 Normal and first GitHub promotions require the `web-complete-v1` contract in `docs/project-control/web-atomic-full-manifest-delivery-v1.md` and the independent limits in `web-manifest-safety-policy.json`. One candidate, one complete manifest, one lease and one Web deployment receipt. Prestage, exact provenance/hashes, complete rollback and postdeploy fileset checks gate final baseline advancement. Production cannot fill missing candidate files. Historical subset manifests are retained only for historical rollback and isolated compatibility fixtures.
 
@@ -107,6 +104,8 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 使用者已明示：成果出現前，既定功能結論內的工程安排與授權限制由中控決定，只有影響或偏離人類參與確認的功能結論才請人類授權。PC負責原owner協調、共享資源、必要修復、測試、發布、exact release採用、部署及验收完整接續；同scope舊逐步人工批准限制由PC依本授權消除，無須人類逐窗重授。Worker工程阻擋回PC處理；PC停止條件不自動等於人類批准條件。
 
 保留資料、人類活動及必要source／lease／drift／容量／回復／health／Browser證據，遵守工具安全拒絕與平台限制；本授權不產生未觀測的PASS。新增或偏離既定遊戲內容、玩法、數值、費用、獎池、UI 功能方向及資料保存結果，先詢問使用者；既定功能內的技術安排、純修 bug 正式部署及玩家體驗品質修正依「決策權與完成定義」執行。完整流程見 [中控成果導向持續授權](docs/project-control/deployment-scope-stop-rules.md)。
+
+先讀 CODEMAP.md（G8L-165 程式地圖）。任何 PR 若變更結構（新增、搬移、改名檔案、函式或 API 路由），必須在同一個 PR 更新 CODEMAP.md 並更新其 Last verified commit。Native 倉庫（ghost-island-rathena）有自己的 CODEMAP.md，規則相同。
 
 ## 規則結構與索引
 
