@@ -1,3 +1,15 @@
+## 2026-10-14T20:43:33+08:00 | G8L-125 | KRM 兩項 FAIL 判定 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 命令列及 node PID 30840。
+範圍：依專案管家 20:39 第 3 點，比較 base 1fa61ab18c596363ce73f011b3ea04330d0c34a9、固定 main 6678ce857216781f798ae715fada05ddfdcb2f9e、HEAD 171899ce464c745f4c2c042ea37218187eac6c0d 的 continuation self-check、HP60-shaped rehearsal、完整 KRM 與 Vitest；逐項判定 CAUSED_BY_G8L125／PRE_EXISTING／EXPECTED_VERDICT。
+分支：feat/G8L-125-gacha-web-transaction。產品修正只在本機 commit；產品 push、PR、merge、部署、服務重啟、玩家資料操作均禁止。CONTROL_LOG 單獨推送 origin/control-log 後同步本筆原文到 Linear G8L-125。全專案進行中分支數未確認。
+目前：其他完整 KRM node PID 22952 正在執行，本 run 按 60 秒間隔等待，沒有終止程序。node PID 30840 為本 run Codex CLI wrapper，命令列因 worktree 名稱包含 krm，列入匹配清單但不屬 KRM executor。測試尚未執行；fix commit 尚不存在；本筆日誌提交與推送尚未執行。
+驗收：三版本的具體 assertion、pin 與分類證據；若本批造成則最小修正後完整 KRM 與 Vitest fail=0 或與固定 main 相同。轉蛋 GACHA_NATIVE_CONTRACT_PENDING 鎖、GACHA_TRANSACTIONS_ENABLED 預設停用及全部遊戲內容保持原值。
+下一步：日誌推送核讀與 Linear 同步成功，等待 KRM 空檔，容量 preflight 後建立指定版本的臨時 detached worktree，循序測試並清除本輪 worktree。
+待決策：若最小修正需要遊戲內容變更或證據不足，寫 BLOCKED，不猜測。
+
+Refs G8L-125
+
 ## 2026-10-14T20:42:28.176+08:00 | G8L-171 | fence43-r4 START 單支測試與條件發布
 
 G8L-171，含 G8L-212。model=gpt-6.1-sol effort=ultra；依本 run launch.ps1 命令列核對。工作目錄 C:/Users/Administrator/.codex/worktrees/fence43-r4-run。
