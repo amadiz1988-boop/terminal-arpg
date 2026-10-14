@@ -1,3 +1,19 @@
+## 2026-10-15 05:00:32 +08:00 | G8L-125 | g96-resync-run RESULT
+
+不確定事項：Native #16 CLEAN 未核對；Live／Browser／Production 與 GitHub CI 未驗證；私有 exchange/manifest.json 缺少屬預期，Web 素材測試未通過。
+model=gpt-6.1-sol effort=ultra；啟動參數依本 run launch-v162.ps1 核對，服務端模型未另量測。
+工作：PR #96 以 git merge --no-ff origin/main 納入已含 PR #95 的 main 9c77a8af581dafe4ed40e7ec36493630ec4781d9，CURRENT_STATUS 保留雙方原段落。
+分支：feat/G8L-125-gacha-web-transaction；產品 commit：469b23237b9d68887ba52408cc2da57b273cfdcb；兩個 parent 為 5007c87d229235cf04869bfb8805641b6ac7d57b、9c77a8af581dafe4ed40e7ec36493630ec4781d9。
+推送：普通 git push exit=0；GitHub PR head 與 ls-remote exact SHA 一致。START 79d2241d6408804ed2ce93fe69035e8d0df556b1 已單独推送 origin/control-log，先於產品 push；本筆 RESULT 尚未提交或推送。
+修正：只把本分支 gacha 路由搬入既有 gacha-transaction.mjs 並共用 flag／normalize 入口，Dashboard auto-merge 13419 收斂至13397，baseline13397保持原值；對應測試沿實際 HTTP 入口。
+來源：lint／tsc 在納入 main #95 後已通過；診斷檔、compiler／lint／budget 設定與 main blob相同，未另修 main 問題。證據 diagnostic-source-evidence.json。
+測試：交易／預覽18/18 exit0；gacha-web exit1，前四項PASS、第五項缺私有manifest；npm test14檔211/211 exit0；lint0；tsc --noEmit0；structure0；structure tests11/11 exit0；active-web-entrypoint0；diff-check0。原始logs與每項exit檔留本run。
+複審：fresh context 01a13c34-ec75-7820-9dc0-522ceb568490；PASS（限本輪diff）、finding0，REVIEW.md已寫且reviewer已關閉。
+部署：未執行；PR OPEN、mergedAt=null；不合併PR、不直推main、不force push、不改保護、不動Production、不終止其他run程序。
+下一步：交付本run RESULT.md，保留PR等待Native #16 CLEAN；本輪同步完成，ALL_CHECKS_PASS=NO（预期私有輸入缺席）。
+待決策：無；私有manifest未補造，正式驗收維持未測。
+Linear 同步：本次使用者未授權外部留言，未執行。開始時GitHub open PR快照5筆；全專案進行中分支總數未盤點。
+
 ## 2026-10-15T04:57:26+08:00 | G8L-211 / G8L-231 | g98-sync-merge-run START
 
 - model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對 CLI；服務端實際模型未另量測。
