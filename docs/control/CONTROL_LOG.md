@@ -1,3 +1,68 @@
+## 2026-10-14T18:17:55.598+08:00 | G8L-171 | RESULT：FAILED_CLOSED fence42 後的 fence43 正向准入已修復，PR74 待 Opus 審查
+
+model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1 與專案管家17:23授權。本 run 在 fence43-admission-run/repo 修復正規 admission 契約，產品分支 fix/G8L-171-fence43-admission。完整 main 比較基準 e4fa1ed35286f02c1dd7a41d59d2588e73702af1，完成後 fetch 仍為同值。
+
+產品 commit/head 6e886b53d0605c060cc775924e4ddb23d8136537，普通 push 成功，git ls-remote 與核准 GitHub 連接器核讀一致。PR74：https://github.com/amadiz1988-boop/terminal-arpg/pull/74，OPEN、merged=false，base main，內文 Refs G8L-171，計入G8L-171名額組。本 run 未合併、未執行 fence43。
+
+修正：reader 保留 FINALIZED fence41 的產品收據及完整 Web／asset 基線，以既有 composite closure 契約核驗已關閉 FAILED_CLOSED fence42。direct-control 支援 gacha receipt 的 admission_sha256，從固定交易路徑核讀原 admission；產品與控制前任分別核驗。main pin 保留 exact Web/tooling、pin ref、owner、private asset 與 inventory 條件；publisher 由已核驗 current fence42 推導 next fence43，使用已驗證 base lease，保留全部歷史 admission。閉關交易常數放在既有 release-data 模組共用，避免循環 import。
+
+範圍卡驗收成立：41 FINALIZED 加42 FAILED_CLOSED正例PASS；未關閉、ACTIVE lease/journal、pending、缺少lease-released、terminal/state不符、fence gap、fence重用、transaction重用與外來ACTIVE交易均拒絕。歷史直接FINALIZED41路徑仍推導42。11檔、211新增／26刪除，未超過範圍卡上限；沒有新玩法、Native交易、UI或第二runtime。正式新release/authority publication由審查合併後owner接續，這次沒有發布新admission。
+
+| 本機檢查 | main | PR74 |
+| --- | --- | --- |
+| KRM | 580 PASS／1 FAIL／1 SKIP，447.328秒 | 609 PASS／0 FAIL／1 SKIP，375.547秒 |
+| structure budget／offline scenario matrix | PASS | PASS |
+| canonical offline 16支 | 10 PASS／6 FAIL | 同名10 PASS／6 FAIL |
+| Vitest 133項 | 129 PASS／4 FAIL | 130 PASS／3 FAIL，失敗名單為main子集 |
+| lint | 9個診斷 | 完全相同9個 |
+| types | 4個TS2345診斷 | 完全相同4個 |
+| glass contract | 7 PASS／2 FAIL | 同名7 PASS／2 FAIL |
+
+LOCAL_CI_BASELINE_PARITY=YES；WORKFLOW_LOCAL_HEAD_PASS=YES；ALL_LOCAL_CHECKS_PASS=NO。兩邊最終完整檢查同用test-concurrency=4，原四個workflow skip pattern、斷言、timeout、allowlist與pin皆未改。Windows Node24.12.0／npm11.6.2，npm ci安裝590個鎖定依賴成功，兩邊package-lock SHA256均b7fc99f36307cca01e506a0c0cf783ed42269d8fac2eb1f20a192366881bd4d8；main比較clone沿用相同依賴。未宣稱GitHub Ubuntu／Node22 PASS。
+
+main KRM唯一失敗為 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout；PR實際執行並PASS。canonical共同失敗：test-production-promotion-governance、test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery。Vitest三個共同失敗：ro-world 30分鐘加速診斷、229個素材雜湊核驗、pet-manifest連結核驗；main另有ro-asset-index核驗失敗。glass兩個共同失敗：reviewed G95 app identity preserves the complete approved product、floor loader and obsolete top markup are replaced structurally。lint/types檔案、行號與診斷文字完全相同。保留所有實際失敗。
+
+首輪main KRM579 PASS／2 FAIL／1 SKIP，PR602 PASS／6 FAIL／1 SKIP；其PowerShell檢查失敗與基準clone缺歷史物件的原始輸出保留。補齊基準歷史Git object與origin/main ref後，兩邊以相同較低並行度重跑完整檢查；沒有修改測試、延長timeout或放寬正式gate。首輪Vitest main缺61a202dd物件，已補齊；首輪canonical兩邊5 FAIL，最終共同6 FAIL，兩輪各自保留。Source/CI identity證據逐檔比對11檔工作bytes與commit內容正規化一致，完整CI head與遠端head相同。
+
+必要Production唯讀PASS：readFinalizedPredecessor重新雜湊7535個既有Web/asset檔案，產品PC10_G8L162_HP60_NATIVE_FORWARD_20261012／fence41；控制PC10_G8L169_WEBCD9E_FORWARD_20261014／FAILED_CLOSED／fence42／revision2／terminal 01cbb3b86ad2ed66302415dd94dd78094494e6107fb62b57f658283bd2a20aa5；next fence43，21.625秒。前後state SHA256相同A8D9FD155FB07DC1189A04CEF8CE34104B703C756E2490AD8BA1A7F6B3D5D643。這是未部署修正工具的唯讀驗證；新lease、state/transaction/lease手改、部署、重啟、玩家mutation均0。
+
+GitHub Actions run38547897432／job115798394556為FAILURE，job沒有開始執行。已由GitHub job annotations確認BILLING阻擋：帳戶付款失敗或spending limit需調整；依使用者規則不擋交付，沒有改billing或重跑。註記來源：https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38547897432/job/115798394556。連接器job log回BlobNotFound，billing原因由登入中的頁面唯讀核驗，沒有讀出或保存憑證。
+
+| Finding | 處置 | 證據與理由 |
+| --- | --- | --- |
+| producer/main pin/publisher混用產品與控制前任 | FIX_MINIMAL | 修前正例重現PREDECESSOR_NOT_CURRENT；修後實際closure fixture及必要Production唯讀PASS |
+| gacha控制鏈原admission引用形狀缺口 | FIX_MINIMAL | receipt實際帶admission_sha256，固定路徑與hash核驗後串回FINALIZED產品 |
+| 新import造成ESM循環與publisher缺sameHash | FIX_MINIMAL | 修正實作中測試捕捉的缺陷，共用既有data常數，真實import順序與正例PASS；反例限定正式錯誤前綴 |
+| main與PR共同CI失敗 | NO_FIX | 實際失敗名稱與診斷比較符合使用者條件；產品/測試相關範圍未改，保留證據，不擴修 |
+| Production發布與fence43實跑 | NO_FIX | 使用者明定本run停在PR與Opus交接，正式publication、TEST_PLAYER、Browser與finalize另接續 |
+| CI產物清除遭工具拒絕 | NO_FIX | 自動核准審查回blocked by policy，保留自身產物，不以其他工具繞過；git push獨立成功 |
+
+START同步更正保留：本run曾誤將三行真實衝突標記推到faebda1，並在修復尚未推送時提前貼Linear dfb58039；這是本run執行錯誤。已以一般追加commit 0f03362a035d497f600b05a545e78c7c5719e3fe修復，保留並行條目與全部原文，遠端零真正衝突標記核讀後，按正確順序同步Linear 09535ed4-5627-4070-b5cd-64180333554e且同文核讀PASS。沒有force或改寫既有commit。RESULT同步將逐步核對exit code、先完成log推送/核讀，再貼Linear。
+
+產品tracked clean；scripts/__pycache__/local_ingest_policy.cpython-311.pyc與tsconfig.tsbuildinfo為本run CI生成、未提交，清除和推送的合併命令被自動核准審查拒絕，理由blocked by policy，未提供細項；兩個產物保留。其餘本run證據留本資料夾；Git分支未推送提交0。main-ci是同版隔離比較clone，沒有新增worktree或runtime。全專案進行中分支數未確認，PR74計入G8L-171名額組。bc9a3a33、_tmp_clog.md、eris-run、其他run與非本run程序未操作；未用本機憑證打GitHub API、未force、未推main或改protection。
+
+LAST_GOOD = FINALIZED product fence41
+CURRENT = PR74 source admission contract published for Opus review; product41/control42 authenticated, next43 derived
+FIRST_BROKEN_TRANSITION = readFinalizedPredecessor rejected closed control fence42 with PREDECESSOR_NOT_CURRENT
+ROOT_CAUSE = Producer and pin conflated product/control, publisher fixed next42, gacha control proof used admission_sha256
+MINIMAL_FIX = Existing composite closure proof plus fixed admission path/hash and verified next fence derivation
+FILES_CHANGED = 11 tracked files; 211 additions, 26 deletions
+TESTS = Targeted166 PASS plus new-main1 PASS; full KRM609 PASS/0 FAIL/1 SKIP; full local failure set subset of main
+LIVE_ACCEPTANCE = NOT_RUN; Production reader read-only proof only
+GIT_CHECKPOINT = 6e886b53d0605c060cc775924e4ddb23d8136537; PR74 OPEN, merged=false
+PRODUCTION_TOUCHED = READ_ONLY; writes0; state bytes unchanged
+DEBUG_TOOL_GATE = USED
+DEBUG_TOOL_IDS = g8l171-web-main-player-prereqs
+DEBUG_TOOL_COMMAND = node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-web-only-inputs.mjs ops/ro-stack/tests/test-krm-gacha-private-assets.mjs
+DEBUG_TOOL_RESULT = PASS
+DEBUG_TOOL_EVIDENCE = evidence/admission-before.log; evidence/targeted-after.log; evidence/new-main-closed.log; evidence/CI_COMPARISON.json; evidence/live-predecessor-readonly.json; evidence/tested-source-identity.json; evidence/GITHUB_VERIFIED.json
+READY / DONE = YES / SOURCE_SCOPE_COMPLETE_FOR_OPUS_REVIEW; G8L-171 product/deployment remains In Progress
+
+本條RESULT自身CONTROL_LOG commit/push尚未執行，完成後核讀遠端SHA、UTF-8與零真正衝突標記，再同步Linear同文，最後寫本資料夾OPUS_REVIEW_NEEDED.txt，內含head與PR74。最終同步收據另存，不遞迴增加日誌。下一步為Opus審查此head，按已授審查流程接續；本run不合併、不跑fence43。正式新authority、Node recovery演練、preflight、TEST_PLAYER/Browser與finalize皆NOT_RUN，玩家延遲NOT_MEASURED。
+
+Refs G8L-171
+DEBUG_TOOL_CHECK = PASS sha256:b2c323f27d81b967
+
 ## 2026-10-14 18:07:46 +08:00 | G8L-105／G8L-116 | zeny-status-run RESULT
 
 工作：model=gpt-6.1-sol effort=ultra。STATUS.md 已先於本輪日誌與 Linear 寫入，FIX_NEEDED: no。上午 Opus ISSUES 的 H1/H2/M1/M2/M3 已在既有 PR heads 修正，10:58 獨立複審 CLEAN；本 run 沒有修改產品、沒有自我 review、沒有發出新 review。
