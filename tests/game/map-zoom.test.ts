@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-explicit-any, typescript/no-this-alias -- test doubles for browser globals */
 import { describe, expect, it } from 'vitest';
 import '../../ops/ro-stack/dashboard/map-zoom.js';
 
