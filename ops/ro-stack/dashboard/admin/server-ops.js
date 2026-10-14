@@ -6,7 +6,7 @@ import {
   CHARACTER_STATUS, controlMode, characterStatus, isAbnormal, compareCharactersAbnormalFirst,
   matchesStatusChip, matchesCharacterQuery, statusChipCounts, rescueDecision, rescueErrorText,
 } from './server-ops-sort.mjs';
-import { createRescueApi, buildRescueBody, rescueActionForm, collectRescueValues, RESCUE_PROGRESS_TEXT } from './server-ops-rescue-api.mjs';
+import { createRescueApi, buildRescueBody, rescueStateBlocker, rescueActionForm, collectRescueValues, RESCUE_PROGRESS_TEXT } from './server-ops-rescue-api.mjs';
 // All rescue endpoints come from the rescue API layer (endpoint config + polling).
 const rescueApi = createRescueApi({ fetchImpl: (...args) => fetch(...args) });
 const TABS = [
@@ -650,10 +650,15 @@ async function confirmRescue(charId, { manual = false } = {}) {
   const ca = state.charActions[charId] ?? {};
   const view = { ...character, ...(rs?.agentMode ? { agentMode: rs.agentMode } : {}) };
   const decision = rescueDecision(view, { busy: RESCUE_BUSY.has(ca.status), isAvailable, manual });
+  // Admission checks the backend would apply (SERVER_AGENT, fresh live revision, supply mode, Kafra snapshot).
+  for (const a of decision.actions) {
+    const blocker = !rsResponse.deployed ? null : rsResponse.ok ? rescueStateBlocker(a.id, rs) : RESCUE_SPEC_ACTIONS.has(a.id) ? 'rescue_state_unavailable' : null;
+    if (blocker && a.enabled) Object.assign(a, { enabled: false, reason: rescueErrorText(blocker) });
+  }
   const st = characterStatus(character);
   const stateNote = !rsResponse.deployed ? '後端救援 API 尚未部署：只開放既有的解除隔離／接管路由。'
     : !rsResponse.ok ? `無法讀取救援前狀態：${rescueErrorText(rsResponse.body?.error ?? `HTTP ${rsResponse.status}`)}`
-      : `PA revision ${rs.revision ?? '—'} · 模式 ${rs.agentMode || '—'}`;
+      : `PA revision ${rs.revision ?? '—'} · 模式 ${rs.agentMode || '—'} · Live ${rs.live.fresh ? `新鮮（revision ${rs.live.revision ?? '—'}）` : '過期'}`;
   const firstEnabled = decision.actions.find((a) => a.enabled)?.id;
   const options = decision.actions.map((a) => `<label class="rescue-option${a.enabled ? '' : ' disabled'}">
       <input type="radio" name="rescueAction" value="${esc(a.id)}"${a.id === firstEnabled ? ' checked' : ''}${a.enabled ? '' : ' disabled'} />
@@ -680,7 +685,7 @@ async function confirmRescue(charId, { manual = false } = {}) {
     if (!actionId) return;
     const values = collectRescueValues(box, actionId, rs);
     const dry = buildRescueBody(actionId, { requestId: 'dry-run', state: rs, values });
-    if (dry.error) { const e = box.querySelector('.rescue-error'); e.textContent = rescueErrorText(dry.error); e.hidden = false; return; }
+    if (dry.error) { const e = box.querySelector('.rescue-error'); e.textContent = `${rescueErrorText(dry.error)}${dry.detail ? `：${dry.detail}` : ''}`; e.hidden = false; return; }
     el('modal').classList.remove('on');
     if (actionId === 'liftQuarantine') await runQuarantineRecovery(charId, rs);
     else await runRescue(charId, actionId, rs, values);
@@ -702,11 +707,11 @@ async function runRescue(charId, actionId, rescueState, values = {}, confirmed =
   const savedNote = saved !== null ? `（設定已保存 configRevision ${saved}）` : '';
   if (confirmed(final))
     setCharAction(charId, { status: 'confirmed', message: `救援成功：${label}（Native 已確認）`, command: final.commandId ?? null });
-  else if (final.phase === 'timeout')
-    setCharAction(charId, { status: 'timeout', message: `救援逾時：${label}${savedNote}，${rescueErrorText('confirmation_timeout')}`, command: final.commandId ?? null });
+  else if (final.phase === 'timeout' || final.phase === 'unknown')
+    setCharAction(charId, { status: 'timeout', message: `${final.phase === 'unknown' ? '救援結果未知' : '救援逾時'}：${label}${savedNote}，${rescueErrorText(final.code)}`, command: final.commandId ?? null });
   else
-    setCharAction(charId, { status: 'failed', message: `救援失敗：${label}${savedNote}：${rescueErrorText(final.code ?? 'readback_mismatch')}`, command: final.commandId ?? null });
-  pushEvent(final.phase === 'confirmed' ? 'INFO' : final.phase === 'timeout' ? 'WARN' : 'ERROR', `rescue:${actionId}`, `#${charId} ${final.phase} ${final.code ?? final.status ?? ''} req=${final.requestId ?? '—'} cmd=${final.commandId ?? '—'}`);
+    setCharAction(charId, { status: 'failed', message: `救援失敗：${label}${savedNote}：${rescueErrorText(final.code ?? 'readback_mismatch')}${final.detail ? `：${final.detail}` : ''}`, command: final.commandId ?? null });
+  pushEvent(final.phase === 'confirmed' ? 'INFO' : final.phase === 'failed' ? 'ERROR' : 'WARN', `rescue:${actionId}`, `#${charId} ${final.phase} ${final.code ?? final.status ?? ''} req=${final.requestId ?? '—'} cmd=${final.commandId ?? '—'}`);
   await refreshCharacters();
 }
 // Quarantine recovery: success only when the result GET says RECOVERED with ok.

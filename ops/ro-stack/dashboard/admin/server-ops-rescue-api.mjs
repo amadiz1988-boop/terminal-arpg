@@ -1,22 +1,25 @@
 // Rescue API layer for the Server Ops characters tab (G8L-220).
 //
-// Single place that knows the rescue endpoints (spec: G8L-220 管理員救援 API).
-// Each action is config: method, path template, result kind and timeout.
+// Single place that knows the rescue endpoints. Field names follow the backend
+// route ops/ro-stack/dashboard/admin-rescue.mjs (G8L-220 rescue API) exactly.
 // Contract: a POST answers 202 = QUEUED only. Success is shown ONLY after the
-// result GET confirms it (command.status=CONFIRMED with readback ok, or
-// quarantine state=RECOVERED with ok=true). The page renders pending / failed /
-// timeout states and never retries automatically with a new requestId.
+// result GET says state=CONFIRMED with ok=true (quarantine: state=RECOVERED with
+// ok=true). FAILED / UNKNOWN / timeout are shown as such; the page never retries
+// automatically with a new requestId.
 //
 // Pure helpers (classify / poll / body building) take injected fetch, sleep and
 // clock so the node tests drive the state machine without a network.
+import { defaultConfigRow, validateCanonicalConfig } from '../config-schema.mjs';
 
+// Results of the four PA actions are keyed by the POST requestId (the 202 also
+// returns the same path as resultUrl); quarantine results by commandId.
 export const RESCUE_PATHS = Object.freeze({
   rescueState: '/api/admin/characters/:charId/rescue-state',
-  commandResult: '/api/admin/characters/:charId/rescue-commands/:commandId',
+  commandResult: '/api/admin/characters/:charId/rescue-commands/:requestId',
 });
 
-// result: 'command'    → poll RESCUE_PATHS.commandResult
-//         'quarantine' → poll the action's own resultPath
+// result: 'command'    → poll RESCUE_PATHS.commandResult (by requestId)
+//         'quarantine' → poll the action's own resultPath (by commandId)
 //         'sync'       → existing synchronous route, the POST response is final
 export const RESCUE_ACTIONS = Object.freeze({
   liftQuarantine: Object.freeze({
@@ -52,9 +55,9 @@ export const RESCUE_ACTIONS = Object.freeze({
   }),
 });
 
-const PENDING_COMMAND = new Set(['QUEUED', 'ACCEPTED', 'PENDING', 'EXECUTING', 'RUNNING', 'DISPATCHED']);
-const FAILED_COMMAND = new Set(['REJECTED', 'FAILED', 'CANCELLED', 'CANCELED', 'EXPIRED', 'TIMEOUT', 'UNCERTAIN']);
 export const MAP_ID_PATTERN = /^[a-z0-9_]{1,31}$/;
+const KAFRA_MAX_QUANTITY = 30_000; // kafra-contract normalizeKafraPayload
+const SUPPLY_MODES = new Set(['PERSISTENT_IDLE', 'AUTO_FARM']); // admin-rescue.mjs supply-rules gate
 
 export function resolveRescuePath(template, params = {}) {
   return String(template).replace(/:([A-Za-z]+)/g, (_, key) => {
@@ -72,36 +75,59 @@ export function newRequestId(cryptoImpl = globalThis.crypto) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-const int = (v) => (Number.isSafeInteger(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : null);
+const int = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
 
-// rescue-state → the fields the dialog needs. Field names follow the spec text
-// (PA revision, canonical config, Kafra snapshot); a few aliases are accepted
-// because the GET body is not spelled out field-by-field in the spec.
+// GET rescue-state body = { ok, charId, accountId, online, state, live, config, kafra }
+//   state  – persistent_agent_state row (revision, agentMode, agentEnabled, controlOwner, ownershipState, …)
+//   live   – live-status view (fresh, resident, revision, map, …)
+//   config – full canonical config (revision, supply, …)
+//   kafra  – Kafra snapshot (consistent, available, reason, revision, inventoryGeneration,
+//            storageGeneration, inventory[{ inventoryIndex, itemId, amount, itemIdentity, name }])
 export function normalizeRescueState(body) {
   const b = body ?? {};
-  const kafra = b.kafra ?? b.kafraSnapshot ?? {};
-  const rawItems = kafra.depositable ?? kafra.items ?? kafra.inventory ?? [];
+  const pa = b.state ?? null;
+  const k = b.kafra ?? null;
   return {
-    revision: int(b.revision ?? b.expectedRevision ?? b.agent?.revision ?? b.pa?.revision ?? b.state?.revision),
-    agentMode: String(b.agentMode ?? b.agent?.agentMode ?? b.pa?.agentMode ?? b.state?.agentMode ?? ''),
-    configRevision: int(b.config?.revision ?? b.configRevision),
-    supply: b.config?.supply ?? b.config?.config?.supply ?? null,
+    online: b.online === true,
+    revision: int(pa?.revision),
+    agentMode: String(pa?.agentMode ?? ''),
+    serverAgent: Boolean(pa?.agentEnabled && pa.controlOwner === 'SERVER_AGENT' && pa.ownershipState === 'SERVER_AGENT'),
+    live: { fresh: b.live?.fresh === true, resident: b.live?.resident === true, revision: int(b.live?.revision), map: b.live?.map ?? null },
+    config: b.config ?? null,
+    configRevision: int(b.config?.revision),
+    supply: b.config?.supply ?? null,
     kafra: {
-      available: Boolean(b.kafra ?? b.kafraSnapshot),
-      inventoryGeneration: int(kafra.inventoryGeneration),
-      storageGeneration: int(kafra.storageGeneration),
-      items: (Array.isArray(rawItems) ? rawItems : []).map((it) => ({
-        itemId: int(it.itemId ?? it.nameid ?? it.itemIdentity?.itemId),
-        name: String(it.name ?? it.itemName ?? ''),
-        amount: int(it.amount ?? it.quantity) ?? 0,
-        inventoryIndex: int(it.inventoryIndex ?? it.index),
-        itemIdentity: it.itemIdentity ?? it.identity ?? null,
-      })).filter((it) => it.itemId !== null && it.inventoryIndex !== null && it.itemIdentity),
+      consistent: k?.consistent === true,
+      available: k?.available === true,
+      reason: k?.reason ?? null,
+      revision: int(k?.revision),
+      inventoryGeneration: int(k?.inventoryGeneration),
+      storageGeneration: int(k?.storageGeneration),
+      items: Array.isArray(k?.inventory) ? k.inventory : [],
     },
   };
 }
 
-// Validate operator input and build the exact POST body. → { body } | { error }
+// Backend admission checks the dialog can see in advance (admin-rescue.mjs submit).
+// → error code that the action would get, or null.
+export function rescueStateBlocker(actionId, rs) {
+  if (!rs || RESCUE_ACTIONS[actionId]?.result !== 'command') return null;
+  if (!rs.serverAgent) return 'SERVER_AGENT_REQUIRED';
+  if (!rs.live.fresh || !rs.live.resident || rs.live.revision !== rs.revision) return 'agent_position_unavailable';
+  if (actionId === 'setSupplyRules') {
+    if (!SUPPLY_MODES.has(rs.agentMode)) return 'SUPPLY_REQUIRES_SAFE_STOP';
+    if (rs.configRevision === null || !rs.supply) return 'rescue_state_unavailable';
+  }
+  if (actionId === 'storageDeposit') {
+    if (!rs.kafra.consistent) return rs.kafra.reason ?? 'KAFRA_READBACK_STALE';
+    if (!rs.kafra.available) return rs.kafra.reason ?? 'KAFRA_SERVICE_UNAVAILABLE';
+  }
+  return null;
+}
+
+// Validate operator input and build the exact POST body. → { body } | { error, detail? }
+// The backend rejects unknown body keys (422 invalid_payload), so only the
+// documented keys are ever sent.
 export function buildRescueBody(actionId, { requestId, state, values = {} } = {}) {
   const action = RESCUE_ACTIONS[actionId];
   if (!action) return { error: 'unknown_action' };
@@ -115,19 +141,19 @@ export function buildRescueBody(actionId, { requestId, state, values = {} } = {}
     if (!MAP_ID_PATTERN.test(mapId)) return { error: 'invalid_map_id' };
     body.mapId = mapId;
   } else if (actionId === 'setSupplyRules') {
-    if (state?.configRevision === null || state?.configRevision === undefined || !state?.supply) return { error: 'rescue_state_unavailable' };
-    const supply = values.supply;
-    const bad = validateSupply(supply);
-    if (bad) return { error: bad };
+    if (state.configRevision === null || !state.config || !state.supply) return { error: 'rescue_state_unavailable' };
+    const errors = validateCanonicalConfig({ ...state.config, supply: values.supply });
+    if (errors.length) return { error: 'invalid_supply', detail: `${errors[0].path}：${errors[0].message}` };
     body.configRevision = state.configRevision;
-    body.supply = supply;
+    body.supply = values.supply;
   } else if (actionId === 'storageDeposit') {
-    const k = state?.kafra;
-    const item = k?.items?.find((it) => it.inventoryIndex === int(values.inventoryIndex));
-    if (!k || k.inventoryGeneration === null || k.storageGeneration === null) return { error: 'rescue_state_unavailable' };
+    const k = state.kafra;
+    if (!k?.consistent || k.inventoryGeneration === null || k.storageGeneration === null) return { error: 'rescue_state_unavailable' };
+    if (k.revision !== revision) return { error: 'KAFRA_SELECTION_STALE' };
+    const item = k.items.find((it) => it.inventoryIndex === Number(values.inventoryIndex));
     if (!item) return { error: 'invalid_item' };
-    const quantity = int(values.quantity);
-    if (quantity === null || quantity < 1 || quantity > item.amount) return { error: 'invalid_quantity' };
+    const quantity = Number(values.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > Math.min(item.amount, KAFRA_MAX_QUANTITY)) return { error: 'invalid_quantity' };
     Object.assign(body, {
       itemId: item.itemId, inventoryIndex: item.inventoryIndex,
       inventoryGeneration: k.inventoryGeneration, storageGeneration: k.storageGeneration,
@@ -137,43 +163,32 @@ export function buildRescueBody(actionId, { requestId, state, values = {} } = {}
   return { body };
 }
 
-function validateSupply(supply) {
-  if (!supply || typeof supply !== 'object') return 'invalid_supply';
-  const pct = Number(supply.weightTriggerPercent);
-  if (supply.weightTriggerPercent !== undefined && !(Number.isInteger(pct) && pct >= 1 && pct <= 100)) return 'invalid_supply';
-  for (const rule of supply.services?.buy?.rules ?? []) {
-    const min = Number(rule.minAmount), max = Number(rule.maxAmount);
-    if (!/^[0-9]{1,6}$/.test(String(rule.item ?? '')) || !Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min) return 'invalid_supply';
-  }
-  return null;
-}
-
-// One result GET → { phase: 'pending'|'confirmed'|'failed', code, status }
+// One result GET → { phase: 'pending'|'confirmed'|'failed'|'unknown', code, status }
+//   command    : body { ok, state: CONFIRMED|FAILED|PENDING|UNKNOWN, requestId, charId, command, afterState, backupId }
+//   quarantine : body { ok, state: RECOVERED|FAILED|PENDING, commandStatus, reasonCode, expectedRevision, resultingRevision, afterState }
 export function classifyRescueResult(kind, response) {
   const r = response ?? {};
   const body = r.body ?? {};
   if (!r.ok) {
     // 5xx / network: transient, keep polling until timeout. 4xx: final.
     if (!r.status || r.status >= 500) return { phase: 'pending', status: `HTTP ${r.status || 'network'}`, code: body.error ?? null };
-    return { phase: 'failed', code: body.error ?? body.reasonCode ?? `HTTP ${r.status}` };
+    return { phase: 'failed', code: body.error ?? `HTTP ${r.status}` };
   }
+  const st = String(body.state ?? '');
   if (kind === 'quarantine') {
-    const st = String(body.state ?? '').toUpperCase();
-    if (st === 'RECOVERED') return body.ok === true ? { phase: 'confirmed', status: st, state: st } : { phase: 'failed', code: body.reasonCode || 'readback_mismatch' };
-    if (st === 'FAILED') return { phase: 'failed', code: body.reasonCode || body.error || 'FAILED' };
-    return { phase: 'pending', status: st || 'PENDING' };
+    if (st === 'RECOVERED' && body.ok === true) return { phase: 'confirmed', status: st, state: st, resultingRevision: body.resultingRevision ?? null };
+    if (st === 'FAILED') return { phase: 'failed', code: body.reasonCode || body.commandStatus || 'FAILED' };
+    return { phase: 'pending', status: body.commandStatus || st || 'PENDING' };
   }
-  const cmd = body.command ?? {};
-  const st = String(cmd.status ?? body.status ?? body.state ?? '').toUpperCase();
-  if (st === 'CONFIRMED') {
-    if (body.ok === false) return { phase: 'failed', code: body.error || body.reasonCode || 'readback_mismatch' };
-    return { phase: 'confirmed', status: st, resultingRevision: cmd.resultingRevision ?? body.resultingRevision ?? null };
-  }
-  if (FAILED_COMMAND.has(st)) return { phase: 'failed', code: cmd.reasonCode || cmd.rejectReason || body.reasonCode || body.error || st };
-  return { phase: 'pending', status: PENDING_COMMAND.has(st) ? st : (st || 'PENDING') };
+  const cmd = body.command ?? null;
+  if (st === 'CONFIRMED' && body.ok === true) return { phase: 'confirmed', status: st, resultingRevision: cmd?.resultingRevision ?? null };
+  if (st === 'CONFIRMED') return { phase: 'failed', code: 'readback_mismatch' };
+  if (st === 'FAILED') return { phase: 'failed', code: cmd?.reasonCode || cmd?.status || 'FAILED' };
+  if (st === 'UNKNOWN') return { phase: 'unknown', code: 'RESCUE_RESULT_UNKNOWN' };
+  return { phase: 'pending', status: cmd?.status || st || 'PENDING' };
 }
 
-// Poll until confirmed / failed or the deadline passes. → { phase, code?, status?, polls }
+// Poll until a final phase or the deadline passes. → { phase, code?, status?, polls }
 export async function pollRescueResult({ fetchResult, kind, intervalMs = 1500, timeoutMs = 60_000, sleep, now = () => Date.now(), onProgress = () => {} }) {
   const start = now();
   let polls = 0;
@@ -205,11 +220,14 @@ export function createRescueApi({ fetchImpl = globalThis.fetch, actions = RESCUE
       return { ok: false, status: 0, body: { error: 'network_error' }, networkError: String(error?.message ?? error) };
     }
   }
-  // GET rescue-state; `deployed=false` when the route does not exist yet.
+  // GET rescue-state; `deployed=false` when the route does not exist (Dashboard's generic 404 not_found).
   async function readState(charId) {
     const r = await request('GET', resolveRescuePath(RESCUE_PATHS.rescueState, { charId }));
     return { ...r, deployed: !(r.status === 404 && (r.body?.error === 'not_found' || !r.body)) && r.status !== 405, state: r.ok ? normalizeRescueState(r.body) : null };
   }
+  // Only follow a resultUrl that points at this character's result route.
+  const resultUrlFor = (charId, url, fallback) =>
+    (typeof url === 'string' && url.startsWith(`/api/admin/characters/${charId}/`) ? url : fallback);
   // Full run: build body → POST → (202) poll → final phase.
   // onProgress({ phase:'submitting'|'queued'|'saved'|'pending', status, commandId, configRevision })
   async function run(id, charId, { state = null, values = {}, onProgress = () => {} } = {}) {
@@ -217,7 +235,7 @@ export function createRescueApi({ fetchImpl = globalThis.fetch, actions = RESCUE
     if (!a || !a.available) return { phase: 'failed', code: 'rescue_api_not_deployed' };
     const rid = requestId();
     const built = buildRescueBody(id, { requestId: rid, state, values });
-    if (built.error) return { phase: 'failed', code: built.error, requestId: rid };
+    if (built.error) return { phase: 'failed', code: built.error, detail: built.detail, requestId: rid };
     onProgress({ phase: 'submitting' });
     const submitted = await request(a.method, resolveRescuePath(a.path, { charId }), built.body);
     const body = submitted.body ?? {};
@@ -226,18 +244,27 @@ export function createRescueApi({ fetchImpl = globalThis.fetch, actions = RESCUE
         ? { phase: 'confirmed', requestId: rid, commandId: body.command?.commandId ?? null }
         : { phase: 'failed', code: body.blocker ?? body.error ?? `HTTP ${submitted.status}`, requestId: rid };
     }
-    if (!submitted.ok || body.ok === false) return { phase: 'failed', code: body.error ?? body.blocker ?? `HTTP ${submitted.status}`, requestId: rid };
-    const commandId = body.command?.commandId ?? body.commandId ?? null;
-    if (!commandId) return { phase: 'failed', code: 'missing_command_id', requestId: rid };
-    const configRevision = id === 'setSupplyRules' ? int(body.configRevision) : null;
-    onProgress({ phase: configRevision !== null ? 'saved' : 'queued', status: body.state ?? 'QUEUED', commandId, configRevision });
-    const resultPath = a.result === 'quarantine' ? a.resultPath : RESCUE_PATHS.commandResult;
+    let resultUrl, commandId, configRevision = null;
+    if (a.result === 'quarantine') {
+      // Fresh submit: 202 { ok:true, commandId, state:'QUEUED' }; idempotent replay: { ok:false, state:'PENDING', commandId, resultUrl }.
+      commandId = body.commandId ?? null;
+      if (!submitted.ok || !(body.ok === true || body.state === 'PENDING') || !commandId)
+        return { phase: 'failed', code: body.error ?? (commandId ? `HTTP ${submitted.status}` : 'missing_command_id'), requestId: rid };
+      resultUrl = resultUrlFor(charId, body.resultUrl, resolveRescuePath(a.resultPath, { charId, commandId }));
+    } else {
+      // 202 { ok:true, state:'QUEUED', requestId, command|null, operation, backupId, configRevision, resultUrl }
+      if (!submitted.ok || body.ok !== true) return { phase: 'failed', code: body.error ?? `HTTP ${submitted.status}`, requestId: rid };
+      commandId = body.command?.commandId ?? null; // grind-target may legitimately have no command
+      configRevision = id === 'setSupplyRules' ? int(body.configRevision) : null;
+      resultUrl = resultUrlFor(charId, body.resultUrl, resolveRescuePath(RESCUE_PATHS.commandResult, { charId, requestId: body.requestId ?? rid }));
+    }
+    onProgress({ phase: configRevision !== null ? 'saved' : 'queued', status: body.command?.status ?? body.state ?? 'QUEUED', commandId, configRevision });
     const final = await pollRescueResult({
       kind: a.result, intervalMs, timeoutMs: a.timeoutMs, sleep, now,
-      fetchResult: () => request('GET', resolveRescuePath(resultPath, { charId, commandId })),
+      fetchResult: () => request('GET', resultUrl),
       onProgress: (p) => onProgress({ phase: 'pending', status: p.status, commandId, configRevision }),
     });
-    return { ...final, requestId: rid, commandId, configRevision };
+    return { ...final, requestId: rid, commandId, configRevision, resultUrl };
   }
   return { actions, action, isAvailable, readState, run };
 }
@@ -253,14 +280,14 @@ export function rescueActionForm(actionId, character, rs, esc) {
     const supply = rs?.supply ?? {};
     const rules = [...(supply.services?.buy?.rules ?? []), { item: '', minAmount: '', maxAmount: '', disabled: false }];
     return `<div class="rescue-grid">
-        <label class="rescue-field">負重觸發 %<input type="number" min="1" max="100" data-supply="weightTriggerPercent" value="${esc(supply.weightTriggerPercent ?? '')}" /></label>
-        <label class="rescue-field">背包格數觸發<input type="number" min="0" data-supply="inventorySlotTrigger" value="${esc(supply.inventorySlotTrigger ?? '')}" /></label>
+        <label class="rescue-field">負重觸發 %<input type="number" min="40" max="88" data-supply="weightTriggerPercent" value="${esc(supply.weightTriggerPercent ?? '')}" /></label>
+        <label class="rescue-field">背包格數觸發<input type="number" min="0" max="1000" data-supply="inventorySlotTrigger" value="${esc(supply.inventorySlotTrigger ?? '')}" /></label>
       </div>
-      <div class="status-desc">購買規則（物品 ID／最少／最多，空白列＝新增；物品 ID 留空＝不加入）</div>
+      <div class="status-desc">購買規則（物品 ID／低於數量／補到數量，空白列＝新增；物品 ID 留空＝不加入）。其他欄位保留原值。</div>
       ${rules.map((r, i) => `<div class="rescue-grid buy-rule" data-buy-rule="${i}">
         <input type="text" aria-label="物品 ID" placeholder="物品 ID" data-rule="item" value="${esc(r.item ?? '')}" />
-        <input type="number" aria-label="最少" placeholder="最少" min="0" data-rule="minAmount" value="${esc(r.minAmount ?? '')}" />
-        <input type="number" aria-label="最多" placeholder="最多" min="0" data-rule="maxAmount" value="${esc(r.maxAmount ?? '')}" />
+        <input type="number" aria-label="低於數量" placeholder="低於" min="0" data-rule="minAmount" value="${esc(r.minAmount ?? '')}" />
+        <input type="number" aria-label="補到數量" placeholder="補到" min="0" data-rule="maxAmount" value="${esc(r.maxAmount ?? '')}" />
         <label class="inline"><input type="checkbox" data-rule="disabled"${r.disabled ? ' checked' : ''} /> 停用</label>
       </div>`).join('')}
       <div class="status-desc">configRevision ${esc(rs?.configRevision ?? '—')}。Web 只保存設定；整輪補給後負重 ≤80% 由 Native planner 負責，此處無法證明已生效。</div>`;
@@ -269,25 +296,38 @@ export function rescueActionForm(actionId, character, rs, esc) {
     const items = rs?.kafra?.items ?? [];
     if (!items.length) return '<div class="status-desc">Kafra snapshot 沒有可存倉物品。</div>';
     return `<label class="rescue-field">物品<select data-rescue-field="inventoryIndex">${items.map((it) => `<option value="${it.inventoryIndex}">${esc(it.name || `物品 #${it.itemId}`)} #${it.itemId} × ${it.amount}</option>`).join('')}</select></label>
-      <label class="rescue-field">數量<input type="number" min="1" data-rescue-field="quantity" value="${items[0].amount}" /></label>
+      <label class="rescue-field">數量<input type="number" min="1" max="${Math.min(items[0].amount, KAFRA_MAX_QUANTITY)}" data-rescue-field="quantity" value="${Math.min(items[0].amount, KAFRA_MAX_QUANTITY)}" /></label>
       <div class="status-desc">每次一個精確物品；NPC 與倉庫選項由伺服器的新鮮 snapshot 決定。</div>`;
   }
   return '';
+}
+// Supply edits are applied onto the complete canonical supply from rescue-state:
+// existing buy rules keep every untouched field (npc, batchSize, conditions, …)
+// and a new row starts from the schema default buy row.
+export function applySupplyEdits(supply, { fields = {}, rules = [] } = {}) {
+  const next = structuredClone(supply);
+  for (const [key, value] of Object.entries(fields)) if (value !== '') next[key] = Number(value);
+  const existing = next.services?.buy?.rules ?? [];
+  const edited = rules.map((r, i) => (r.item === '' ? null : {
+    ...(i < existing.length ? existing[i] : defaultConfigRow('buy')),
+    item: r.item,
+    minAmount: r.minAmount === '' ? null : Number(r.minAmount),
+    maxAmount: Number(r.maxAmount),
+    disabled: Boolean(r.disabled),
+  })).filter(Boolean);
+  next.services = { ...(next.services ?? {}), buy: { ...(next.services?.buy ?? {}), rules: edited } };
+  return next;
 }
 export function collectRescueValues(box, actionId, rs) {
   const scope = box.querySelector(`[data-fields-for="${actionId}"]`);
   const values = Object.fromEntries([...(scope?.querySelectorAll('[data-rescue-field]') ?? [])].map((i) => [i.dataset.rescueField, i.value]));
   if (actionId === 'setSupplyRules' && rs?.supply) {
-    const supply = structuredClone(rs.supply);
-    for (const input of scope.querySelectorAll('[data-supply]')) {
-      if (input.value !== '') supply[input.dataset.supply] = Number(input.value);
-    }
+    const fields = Object.fromEntries([...scope.querySelectorAll('[data-supply]')].map((i) => [i.dataset.supply, i.value]));
     const rules = [...scope.querySelectorAll('[data-buy-rule]')].map((row) => {
       const get = (k) => row.querySelector(`[data-rule="${k}"]`);
-      return { item: get('item').value.trim(), minAmount: Number(get('minAmount').value), maxAmount: Number(get('maxAmount').value), disabled: get('disabled').checked };
-    }).filter((r) => r.item !== '');
-    supply.services = { ...(supply.services ?? {}), buy: { ...(supply.services?.buy ?? {}), rules } };
-    values.supply = supply;
+      return { item: get('item').value.trim(), minAmount: get('minAmount').value, maxAmount: get('maxAmount').value, disabled: get('disabled').checked };
+    });
+    values.supply = applySupplyEdits(rs.supply, { fields, rules });
   }
   return values;
 }

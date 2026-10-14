@@ -199,14 +199,17 @@ export function rescueDecision(c, { busy = false, isAvailable = () => false, man
   } else if (status.key === 'NOT_ACTIVATED' && c?.online) {
     block = '角色目前在遊戲中（char.online=1），後端只接受離線角色交由 SERVER_AGENT 接管。';
   }
-  const idle = up(c?.agentMode) === 'PERSISTENT_IDLE';
+  const mode = up(c?.agentMode);
+  const idle = mode === 'PERSISTENT_IDLE';
+  // Backend gates: storage needs PERSISTENT_IDLE (Kafra snapshot), supply-rules needs PERSISTENT_IDLE or AUTO_FARM.
+  const supplyMode = idle || mode === 'AUTO_FARM';
   result.actions = plan.map((id, index) => {
     const label = RESCUE_ACTIONS[id]?.label ?? id;
     const available = isAvailable(id);
-    const needsIdle = id === 'storageDeposit' && !idle;
+    const needsIdle = (id === 'storageDeposit' && !idle) || (id === 'setSupplyRules' && !supplyMode);
     const reason = block ?? (busy ? '救援執行中，請等待結果。'
       : !available ? RESCUE_API_PENDING_REASON
-        : needsIdle ? '存倉前需先「停止掛機」回到待機（PERSISTENT_IDLE）。'
+        : needsIdle ? (id === 'storageDeposit' ? '存倉前需先「停止掛機」回到待機（PERSISTENT_IDLE）。' : '修改補給需先「停止掛機」回到待機或掛機中（SUPPLY_REQUIRES_SAFE_STOP）。')
           : RESCUE_ACTIONS[id]?.desc ?? '');
     return { id, label, enabled: !block && !busy && available && !needsIdle, reason, recommended: index === 0 && status.abnormal };
   });
@@ -239,6 +242,14 @@ export const RESCUE_ERROR_TEXT = Object.freeze({
   BACKUP_FAILED: '操作前備份失敗，未送出指令',
   AUDIT_FAILED: '稽核寫入失敗，未送出指令',
   rescue_unavailable: '救援服務暫時無法使用',
+  RESCUE_RESULT_UNKNOWN: '操作已受理但結果未知，已阻擋自動重執行，請查核權威狀態',
+  SUPPLY_REQUIRES_SAFE_STOP: '修改補給前需先停止掛機（只接受 PERSISTENT_IDLE 或 AUTO_FARM）',
+  SUPPLY_POLICY_UNAVAILABLE: '補給設定無法轉成 Native 補給政策',
+  CONFIG_EXECUTOR_UNAVAILABLE: '此補給設定沒有可用的執行器',
+  farm_activation_settling: '掛機啟動指令尚未結束，請稍後再停止',
+  KAFRA_READBACK_STALE: 'Kafra 倉庫快照過期，請重新開啟救援視窗',
+  KAFRA_SCHEMA_UNAVAILABLE: 'Kafra 倉庫資料表不可用',
+  KAFRA_OWNER_UNAVAILABLE: '角色不是由 SERVER_AGENT 管理，無法讀取倉庫',
   invalid_request_id: 'requestId 格式不正確',
   invalid_char_id: '角色 ID 不正確',
   invalid_payload: '送出的內容不符規格',

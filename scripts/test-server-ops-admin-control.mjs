@@ -26,13 +26,16 @@ import {
 import {
   RESCUE_ACTIONS,
   RESCUE_PATHS,
+  applySupplyEdits,
   buildRescueBody,
   classifyRescueResult,
   createRescueApi,
   newRequestId,
   normalizeRescueState,
+  rescueStateBlocker,
   resolveRescuePath,
 } from '../ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs';
+import { defaultCanonicalConfig, defaultConfigRow } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import {
   AGENT_PHASE,
   FARM_DECISION,
@@ -361,69 +364,129 @@ await test('rescue decision: plan per status, guards and 救援工具 mode', () 
   for (const ids of [...Object.values(RESCUE_PLAN), RESCUE_TOOLS_PLAN]) for (const id of ids) assert.ok(RESCUE_ACTIONS[id], id);
 });
 
-await test('rescue API config matches the spec: 5 POSTs + 3 GETs', () => {
+await test('rescue API config matches the backend routes: 5 POSTs + 3 GETs', () => {
   const posts = Object.fromEntries(Object.entries(RESCUE_ACTIONS).map(([id, a]) => [id, `${a.method} ${a.path}`]));
   assert.equal(posts.stopAfk, 'POST /api/admin/characters/:charId/agent/stop');
   assert.equal(posts.setGrindTarget, 'POST /api/admin/characters/:charId/grind-target');
   assert.equal(posts.setSupplyRules, 'POST /api/admin/characters/:charId/supply-rules');
   assert.equal(posts.storageDeposit, 'POST /api/admin/characters/:charId/storage-deposit');
   assert.equal(posts.liftQuarantine, 'POST /api/admin/characters/:charId/quarantine-recovery');
-  assert.equal(RESCUE_PATHS.commandResult, '/api/admin/characters/:charId/rescue-commands/:commandId');
+  // admin-rescue.mjs:210 resultUrl and :293 transport.result({ requestId: id }) — keyed by requestId.
+  assert.equal(RESCUE_PATHS.commandResult, '/api/admin/characters/:charId/rescue-commands/:requestId');
   assert.equal(RESCUE_ACTIONS.liftQuarantine.resultPath, '/api/admin/characters/:charId/quarantine-recovery/:commandId');
   assert.equal(RESCUE_PATHS.rescueState, '/api/admin/characters/:charId/rescue-state');
-  assert.equal(resolveRescuePath(RESCUE_PATHS.commandResult, { charId: 7, commandId: 'abc' }), '/api/admin/characters/7/rescue-commands/abc');
+  assert.equal(resolveRescuePath(RESCUE_PATHS.commandResult, { charId: 7, requestId: 'abc' }), '/api/admin/characters/7/rescue-commands/abc');
   assert.throws(() => resolveRescuePath('/x/:charId', {}));
   assert.match(newRequestId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
-const RS = normalizeRescueState({
-  revision: 106, agentMode: 'PERSISTENT_IDLE',
-  config: { revision: 4, supply: { enabled: true, weightTriggerPercent: 75, services: { buy: { enabled: true, rules: [{ item: '501', minAmount: 10, maxAmount: 100, disabled: false }] } } } },
-  kafra: { inventoryGeneration: 21, storageGeneration: 7, items: [{ itemId: 501, name: '紅色藥水', amount: 120, inventoryIndex: 0, itemIdentity: { itemId: 501, uniqueId: '0' } }] },
+// Fixture mirrors the backend rescue-state body (admin-rescue.mjs:98-103):
+// { ok, charId, accountId, online, state, live, config, kafra }.
+const identity501 = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0, favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0], options: [] };
+const fullConfig = defaultCanonicalConfig(4);
+fullConfig.supply.services.buy.rules = [{ ...defaultConfigRow('buy'), item: '501', minAmount: 10, maxAmount: 100, batchSize: 50, npc: 'prontera 73 134' }];
+const RS_BODY = {
+  ok: true, charId: 150002, accountId: 2150002, online: false,
+  state: { charId: 150002, accountId: 2150002, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
+    agentMode: 'PERSISTENT_IDLE', revision: 106, runtimeState: 'ACTIVE', taskType: null, taskPhase: null, targetMap: null,
+    targetRules: null, lastCommandId: null, lastErrorCode: null },
+  live: { available: true, fresh: true, stale: false, reason: null, resident: true, revision: 106, map: 'prontera' },
+  config: fullConfig,
+  kafra: { accountId: 2150002, charId: 150002, storId: 0, revision: 106, inventoryGeneration: 21, storageGeneration: 7,
+    inventory: [{ inventoryIndex: 0, itemId: 501, amount: 120, inventoryGeneration: 21, itemIdentity: identity501, name: '紅色藥水' }],
+    storage: [], capacity: 600, usedSlots: 0, map: 'prontera', consistent: true, available: true, reason: null },
+};
+const RS = normalizeRescueState(RS_BODY);
+const withState = (patch) => normalizeRescueState({ ...RS_BODY, ...patch });
+// admin-rescue.mjs:122-125: keys outside this list are rejected with 422 invalid_payload.
+const BACKEND_KEYS = {
+  stopAfk: ['requestId', 'expectedRevision'],
+  setGrindTarget: ['requestId', 'expectedRevision', 'mapId'],
+  setSupplyRules: ['requestId', 'expectedRevision', 'supply', 'configRevision'],
+  storageDeposit: ['requestId', 'expectedRevision', 'itemId', 'inventoryIndex', 'inventoryGeneration', 'storageGeneration', 'quantity', 'itemIdentity'],
+};
+
+await test('rescue-state is read from the backend field names; admission blockers mirror submit()', () => {
+  assert.equal(RS.revision, 106);
+  assert.equal(RS.agentMode, 'PERSISTENT_IDLE');
+  assert.equal(RS.serverAgent, true);
+  assert.equal(RS.configRevision, 4);
+  assert.deepEqual(RS.live, { fresh: true, resident: true, revision: 106, map: 'prontera' });
+  assert.equal(RS.kafra.revision, 106);
+  assert.equal(RS.kafra.items[0].name, '紅色藥水');
+  // Guessed aliases from round 1 are gone.
+  assert.equal(normalizeRescueState({ revision: 9, agentMode: 'PERSISTENT_IDLE' }).revision, null);
+  assert.deepEqual(normalizeRescueState({ kafra: { items: [{ itemId: 1 }] } }).kafra.items, []);
+  for (const id of ['stopAfk', 'setGrindTarget', 'setSupplyRules', 'storageDeposit']) assert.equal(rescueStateBlocker(id, RS), null, id);
+  assert.equal(rescueStateBlocker('liftQuarantine', RS), null, 'quarantine has its own transport');
+  assert.equal(rescueStateBlocker('stopAfk', withState({ state: { ...RS_BODY.state, ownershipState: 'QUARANTINED' } })), 'SERVER_AGENT_REQUIRED');
+  assert.equal(rescueStateBlocker('stopAfk', withState({ live: { ...RS_BODY.live, fresh: false } })), 'agent_position_unavailable');
+  assert.equal(rescueStateBlocker('stopAfk', withState({ live: { ...RS_BODY.live, revision: 105 } })), 'agent_position_unavailable');
+  assert.equal(rescueStateBlocker('setSupplyRules', withState({ state: { ...RS_BODY.state, agentMode: 'SERVICE_FAILED' } })), 'SUPPLY_REQUIRES_SAFE_STOP');
+  assert.equal(rescueStateBlocker('setSupplyRules', withState({ state: { ...RS_BODY.state, agentMode: 'AUTO_FARM' } })), null);
+  assert.equal(rescueStateBlocker('storageDeposit', withState({ kafra: { ...RS_BODY.kafra, available: false, reason: 'KAFRA_SERVICE_UNAVAILABLE' } })), 'KAFRA_SERVICE_UNAVAILABLE');
+  assert.equal(rescueStateBlocker('storageDeposit', withState({ kafra: { consistent: false, available: false, reason: 'KAFRA_READBACK_STALE' } })), 'KAFRA_READBACK_STALE');
+  // SERVICE_FAILED: supply needs a safe stop first (admin-rescue.mjs:151).
+  assert.equal(rescueDecision(SVC_FAIL, { isAvailable: ALL }).actions.find((a) => a.id === 'setSupplyRules').enabled, false);
+  assert.equal(rescueDecision(FARMING, { isAvailable: ALL, manual: true }).actions.find((a) => a.id === 'setSupplyRules').enabled, true);
 });
 
-await test('request bodies follow the spec (requestId, expectedRevision, per-action fields)', () => {
-  assert.equal(RS.revision, 106);
-  assert.equal(RS.configRevision, 4);
-  assert.equal(RS.kafra.items.length, 1);
+await test('request bodies only carry keys the backend accepts', () => {
+  const keys = (id, values) => Object.keys(buildRescueBody(id, { requestId: 'r1', state: RS, values }).body).sort();
   assert.deepEqual(buildRescueBody('stopAfk', { requestId: 'r1', state: RS }).body, { requestId: 'r1', expectedRevision: 106 });
   assert.deepEqual(buildRescueBody('setGrindTarget', { requestId: 'r1', state: RS, values: { mapId: 'prt_fild08' } }).body, { requestId: 'r1', expectedRevision: 106, mapId: 'prt_fild08' });
   assert.equal(buildRescueBody('setGrindTarget', { requestId: 'r1', state: RS, values: { mapId: 'Bad Map' } }).error, 'invalid_map_id');
-  const supply = { ...RS.supply, weightTriggerPercent: 70 };
+  const supply = applySupplyEdits(RS.supply, { fields: { weightTriggerPercent: '70' },
+    rules: [{ item: '501', minAmount: '20', maxAmount: '90', disabled: false }, { item: '602', minAmount: '', maxAmount: '5', disabled: false }] });
+  // Untouched rule fields survive the edit; a new row starts from the schema default row.
+  assert.equal(supply.services.buy.rules[0].batchSize, 50);
+  assert.equal(supply.services.buy.rules[0].npc, 'prontera 73 134');
+  assert.equal(supply.services.buy.rules[0].minAmount, 20);
+  assert.deepEqual(Object.keys(supply.services.buy.rules[1]).sort(), Object.keys(defaultConfigRow('buy')).sort());
+  assert.equal(supply.services.buy.rules[1].minAmount, null);
+  assert.equal(supply.weightTriggerPercent, 70);
+  assert.equal(RS.supply.weightTriggerPercent, fullConfig.supply.weightTriggerPercent, 'rescue-state copy is not mutated');
   const sup = buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply } }).body;
   assert.equal(sup.configRevision, 4);
-  assert.equal(sup.expectedRevision, 106);
   assert.equal(sup.supply.weightTriggerPercent, 70);
-  assert.equal(buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply: { ...supply, services: { buy: { rules: [{ item: '501', minAmount: 9, maxAmount: 1 }] } } } } }).error, 'invalid_supply');
+  // Same validator as the backend (validateCanonicalConfig): 95% is outside 40..88.
+  const bad = buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply: { ...supply, weightTriggerPercent: 95 } } });
+  assert.equal(bad.error, 'invalid_supply');
+  assert.match(bad.detail, /weightTriggerPercent/);
   const dep = buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '50' } }).body;
-  assert.deepEqual(
-    { itemId: dep.itemId, inventoryIndex: dep.inventoryIndex, inventoryGeneration: dep.inventoryGeneration, storageGeneration: dep.storageGeneration, quantity: dep.quantity },
-    { itemId: 501, inventoryIndex: 0, inventoryGeneration: 21, storageGeneration: 7, quantity: 50 });
-  assert.deepEqual(dep.itemIdentity, { itemId: 501, uniqueId: '0' });
+  assert.deepEqual([dep.itemId, dep.inventoryIndex, dep.inventoryGeneration, dep.storageGeneration, dep.quantity], [501, 0, 21, 7, 50]);
+  assert.deepEqual(dep.itemIdentity, identity501);
   assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '121' } }).error, 'invalid_quantity');
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: withState({ kafra: { ...RS_BODY.kafra, revision: 105 } }), values: { inventoryIndex: '0', quantity: '1' } }).error, 'KAFRA_SELECTION_STALE');
+  for (const [id, values] of [['stopAfk', {}], ['setGrindTarget', { mapId: 'prt_fild08' }], ['setSupplyRules', { supply }], ['storageDeposit', { inventoryIndex: '0', quantity: '1' }]])
+    assert.deepEqual(keys(id, values), [...BACKEND_KEYS[id]].sort(), id);
   assert.equal(buildRescueBody('stopAfk', { requestId: 'r1', state: null }).error, 'rescue_state_unavailable');
-  // Quarantine recovery stays usable on the existing route without rescue-state.
   assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: null }).body, { requestId: 'r1' });
   assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: RS }).body, { requestId: 'r1', expectedRevision: 106 });
 });
 
-await test('result classification: only CONFIRMED / RECOVERED+ok is success', () => {
+await test('result classification follows the backend state field', () => {
   const ok = (body) => ({ ok: true, status: 200, body });
-  assert.equal(classifyRescueResult('command', ok({ ok: true, command: { status: 'CONFIRMED', resultingRevision: 107 } })).phase, 'confirmed');
-  assert.equal(classifyRescueResult('command', ok({ ok: false, command: { status: 'CONFIRMED' } })).code, 'readback_mismatch');
-  for (const st of ['QUEUED', 'ACCEPTED']) assert.equal(classifyRescueResult('command', ok({ command: { status: st } })).phase, 'pending');
-  const rej = classifyRescueResult('command', ok({ ok: false, command: { status: 'REJECTED', reasonCode: 'invalid_transition' } }));
+  const cmd = (status, extra = {}) => ({ commandId: 'c-1', charId: 1, action: 'stop_farm', expectedRevision: 106, status, reasonCode: null, resultingRevision: null, ...extra });
+  // admin-rescue.mjs:251/256: state CONFIRMED|FAILED|PENDING|UNKNOWN, ok = readback.
+  assert.equal(classifyRescueResult('command', ok({ ok: true, state: 'CONFIRMED', command: cmd('CONFIRMED', { resultingRevision: 107 }) })).phase, 'confirmed');
+  assert.equal(classifyRescueResult('command', ok({ ok: false, state: 'PENDING', command: cmd('CONFIRMED') })).phase, 'pending', 'CONFIRMED command without readback is still pending');
+  assert.equal(classifyRescueResult('command', ok({ ok: false, state: 'PENDING', command: cmd('ACCEPTED') })).status, 'ACCEPTED');
+  assert.equal(classifyRescueResult('command', ok({ ok: false, state: 'PENDING', command: null })).status, 'PENDING');
+  const rej = classifyRescueResult('command', ok({ ok: false, state: 'FAILED', command: cmd('REJECTED', { reasonCode: 'invalid_transition' }) }));
   assert.deepEqual([rej.phase, rej.code], ['failed', 'invalid_transition']);
-  assert.equal(classifyRescueResult('quarantine', ok({ ok: true, state: 'RECOVERED' })).phase, 'confirmed');
-  assert.equal(classifyRescueResult('quarantine', ok({ ok: true, state: 'RECOVERED' })).state, 'RECOVERED');
-  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'RECOVERED' })).phase, 'failed');
-  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'FAILED', reasonCode: 'invalid_transition' })).code, 'invalid_transition');
-  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'PENDING' })).phase, 'pending');
-  assert.equal(classifyRescueResult('command', { ok: false, status: 503, body: { error: 'rescue_unavailable' } }).phase, 'pending', '5xx is transient');
-  assert.equal(classifyRescueResult('command', { ok: false, status: 404, body: { error: 'command_not_found' } }).code, 'command_not_found');
+  assert.deepEqual(classifyRescueResult('command', ok({ ok: false, state: 'UNKNOWN', command: null })), { phase: 'unknown', code: 'RESCUE_RESULT_UNKNOWN' });
+  // admin-quarantine-recovery.mjs:194/200: state RECOVERED|FAILED|PENDING, commandStatus, reasonCode.
+  const q = classifyRescueResult('quarantine', ok({ ok: true, state: 'RECOVERED', commandStatus: 'CONFIRMED', resultingRevision: 107 }));
+  assert.deepEqual([q.phase, q.state], ['confirmed', 'RECOVERED']);
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'FAILED', commandStatus: 'REJECTED', reasonCode: 'invalid_transition' })).code, 'invalid_transition');
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'PENDING', commandStatus: 'ACCEPTED' })).status, 'ACCEPTED');
+  assert.equal(classifyRescueResult('command', { ok: false, status: 503, body: { ok: false, error: 'rescue_unavailable' } }).phase, 'pending', '5xx is transient');
+  assert.equal(classifyRescueResult('command', { ok: false, status: 404, body: { ok: false, error: 'command_not_found' } }).code, 'command_not_found');
 });
 
 // Fake clock + scripted server for the polling state machine.
+const RID = '12345678-1234-4234-8234-123456789abc';
 function harness(script) {
   let t = 0;
   const calls = [];
@@ -432,68 +495,89 @@ function harness(script) {
     const [status, body] = script(path, init.method ?? 'GET', calls.length);
     return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
   };
-  const api = createRescueApi({ fetchImpl, sleep: async (ms) => { t += ms; }, now: () => t, intervalMs: 1000, requestId: () => '12345678-1234-4234-8234-123456789abc' });
+  const api = createRescueApi({ fetchImpl, sleep: async (ms) => { t += ms; }, now: () => t, intervalMs: 1000, requestId: () => RID });
   return { api, calls, elapsed: () => t };
 }
+// admin-rescue.mjs:208-210 (202 body).
+const accepted = (charId, action, command, extra = {}) => [202, { ok: true, charId, action, state: 'QUEUED', requestId: RID,
+  command, operation: null, backupId: RID, configRevision: null, resultUrl: `/api/admin/characters/${charId}/rescue-commands/${RID}`, ...extra }];
 
-await test('polling: 202 QUEUED → ACCEPTED → CONFIRMED is the only success path', async () => {
+await test('polling: 202 QUEUED → PENDING → CONFIRMED, polled by requestId via resultUrl', async () => {
   let polls = 0;
   const h = harness((path, method) => {
-    if (method === 'POST') return [202, { ok: true, state: 'QUEUED', command: { commandId: 'c-1', status: 'QUEUED' } }];
+    if (method === 'POST') return accepted(150002, 'stop', { commandId: RID, action: 'stop_farm', status: 'QUEUED', expectedRevision: 106 });
     polls += 1;
-    return [200, polls < 3 ? { ok: true, command: { status: polls === 1 ? 'QUEUED' : 'ACCEPTED' } } : { ok: true, command: { status: 'CONFIRMED', resultingRevision: 107 } }];
+    return [200, polls < 3
+      ? { ok: false, state: 'PENDING', requestId: RID, charId: 150002, command: { commandId: RID, status: polls === 1 ? 'QUEUED' : 'ACCEPTED' }, backupId: RID }
+      : { ok: true, state: 'CONFIRMED', requestId: RID, charId: 150002, command: { commandId: RID, status: 'CONFIRMED', resultingRevision: 107 }, backupId: RID }];
   });
   const progress = [];
   const final = await h.api.run('stopAfk', 150002, { state: RS, onProgress: (p) => progress.push(p.phase) });
   assert.equal(final.phase, 'confirmed');
-  assert.equal(final.commandId, 'c-1');
   assert.equal(final.polls, 3);
   assert.deepEqual(progress, ['submitting', 'queued', 'pending', 'pending']);
   assert.equal(h.calls[0].path, '/api/admin/characters/150002/agent/stop');
-  assert.deepEqual(h.calls[0].body, { requestId: '12345678-1234-4234-8234-123456789abc', expectedRevision: 106 });
-  assert.equal(h.calls[1].path, '/api/admin/characters/150002/rescue-commands/c-1');
+  assert.deepEqual(h.calls[0].body, { requestId: RID, expectedRevision: 106 });
+  assert.equal(h.calls[1].path, `/api/admin/characters/150002/rescue-commands/${RID}`);
 });
 
-await test('polling: REJECTED result is a failure with the Native reason, no retry', async () => {
+await test('polling: grind-target with command=null still polls; FAILED / UNKNOWN are final, no retry', async () => {
   const h = harness((path, method) => (method === 'POST'
-    ? [202, { ok: true, state: 'QUEUED', operation: 'rainbow', command: { commandId: 'c-2', status: 'QUEUED' } }]
-    : [200, { ok: false, command: { status: 'REJECTED', reasonCode: 'invalid_transition' } }]));
+    ? accepted(150011, 'grind-target', null, { operation: { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: 'prt_fild08' } })
+    : [200, { ok: false, state: 'FAILED', requestId: RID, charId: 150011, command: { commandId: 'c-2', status: 'REJECTED', reasonCode: 'invalid_transition' } }]));
   const final = await h.api.run('setGrindTarget', 150011, { state: RS, values: { mapId: 'prt_fild08' } });
-  assert.deepEqual([final.phase, final.code], ['failed', 'invalid_transition']);
-  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1, 'never re-submits');
+  assert.deepEqual([final.phase, final.code, final.commandId], ['failed', 'invalid_transition', null]);
   assert.equal(h.calls[0].path, '/api/admin/characters/150011/grind-target');
+  assert.equal(h.calls[1].path, `/api/admin/characters/150011/rescue-commands/${RID}`);
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1, 'never re-submits');
+  const u = harness((path, method) => (method === 'POST' ? accepted(150002, 'stop', { commandId: RID, status: 'QUEUED' })
+    : [200, { ok: false, state: 'UNKNOWN', requestId: RID, charId: 150002, command: null }]));
+  const unknown = await u.api.run('stopAfk', 150002, { state: RS });
+  assert.deepEqual([unknown.phase, unknown.code], ['unknown', 'RESCUE_RESULT_UNKNOWN']);
+  assert.equal(u.calls.filter((c) => c.method === 'POST').length, 1);
 });
 
-await test('polling: never-confirmed command times out at the action deadline', async () => {
+await test('polling: never-confirmed supply-rules times out; saved configRevision reported separately', async () => {
   const h = harness((path, method) => (method === 'POST'
-    ? [202, { ok: true, state: 'QUEUED', configRevision: 5, command: { commandId: 'c-3', status: 'QUEUED' } }]
-    : [200, { ok: true, command: { status: 'ACCEPTED' } }]));
+    ? accepted(150013, 'supply-rules', { commandId: RID, action: 'configure_supply_policy', status: 'QUEUED' }, { configRevision: 5 })
+    : [200, { ok: false, state: 'PENDING', requestId: RID, charId: 150013, command: { commandId: RID, status: 'ACCEPTED' } }]));
   const progress = [];
-  const final = await h.api.run('setSupplyRules', 150013, { state: RS, values: { supply: RS.supply }, onProgress: (p) => progress.push(p) });
+  const supply = applySupplyEdits(RS.supply, { fields: {}, rules: [{ item: '501', minAmount: '10', maxAmount: '100', disabled: false }] });
+  const final = await h.api.run('setSupplyRules', 150013, { state: RS, values: { supply }, onProgress: (p) => progress.push(p) });
   assert.equal(final.phase, 'timeout');
   assert.equal(final.code, 'confirmation_timeout');
   assert.equal(final.configRevision, 5);
-  assert.equal(progress[1].phase, 'saved', 'saved config is reported separately from Native apply');
+  assert.equal(progress[1].phase, 'saved');
   assert.ok(h.elapsed() >= RESCUE_ACTIONS.setSupplyRules.timeoutMs);
   assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
 });
 
-await test('polling: quarantine recovery succeeds only on RECOVERED + ok; HTTP errors fail fast', async () => {
+await test('polling: quarantine recovery (fresh 202 and idempotent replay), errors fail fast, foreign resultUrl ignored', async () => {
   let n = 0;
   const h = harness((path, method) => {
-    if (method === 'POST') return [202, { ok: true, commandId: 'q-1', state: 'QUEUED' }];
+    if (method === 'POST') return [202, { ok: true, charId: 150003, commandId: RID, requestId: RID, state: 'QUEUED', backupId: RID }];
     n += 1;
-    return [200, n < 2 ? { ok: false, state: 'PENDING' } : { ok: true, state: 'RECOVERED' }];
+    return [200, n < 2 ? { ok: false, charId: 150003, commandId: RID, requestId: RID, state: 'PENDING', commandStatus: 'ACCEPTED' }
+      : { ok: true, charId: 150003, commandId: RID, requestId: RID, state: 'RECOVERED', commandStatus: 'CONFIRMED', expectedRevision: 106, resultingRevision: 107 }];
   });
   const final = await h.api.run('liftQuarantine', 150003, { state: RS });
   assert.deepEqual([final.phase, final.state], ['confirmed', 'RECOVERED']);
-  assert.equal(h.calls[1].path, '/api/admin/characters/150003/quarantine-recovery/q-1');
-  const stale = harness(() => [409, { ok: false, error: 'stale_revision' }]);
+  assert.deepEqual(h.calls[0].body, { requestId: RID, expectedRevision: 106 });
+  assert.equal(h.calls[1].path, `/api/admin/characters/150003/quarantine-recovery/${RID}`);
+  // admin-quarantine-recovery.mjs:97-99 replay: { ok:false, state:'PENDING', commandId, resultUrl }.
+  const replay = harness((path, method) => (method === 'POST'
+    ? [202, { ok: false, charId: 150003, commandId: RID, requestId: RID, state: 'PENDING', commandStatus: 'ACCEPTED', resultUrl: `/api/admin/characters/150003/quarantine-recovery/${RID}` }]
+    : [200, { ok: true, state: 'RECOVERED', commandStatus: 'CONFIRMED' }]));
+  assert.equal((await replay.api.run('liftQuarantine', 150003, { state: RS })).phase, 'confirmed');
+  const stale = harness(() => [409, { ok: false, error: 'stale_revision', requestId: RID }]);
   const s = await stale.api.run('stopAfk', 150002, { state: RS });
   assert.deepEqual([s.phase, s.code], ['failed', 'stale_revision']);
   assert.equal(stale.calls.length, 1);
-  const missing = harness((path, method) => (method === 'POST' ? [202, { ok: true, state: 'QUEUED' }] : [200, {}]));
-  assert.equal((await missing.api.run('stopAfk', 1, { state: RS })).code, 'missing_command_id');
+  const foreign = harness((path, method) => (method === 'POST'
+    ? accepted(150002, 'stop', { commandId: RID, status: 'QUEUED' }, { resultUrl: 'https://evil.example/x' })
+    : [200, { ok: true, state: 'CONFIRMED', command: { status: 'CONFIRMED' } }]));
+  await foreign.api.run('stopAfk', 150002, { state: RS });
+  assert.equal(foreign.calls[1].path, `/api/admin/characters/150002/rescue-commands/${RID}`);
 });
 
 await test('rescue-state: missing route means backend not deployed', async () => {
@@ -501,21 +585,22 @@ await test('rescue-state: missing route means backend not deployed', async () =>
   assert.equal((await notDeployed.api.readState(1)).deployed, false);
   const noChar = harness(() => [404, { ok: false, error: 'character_not_found' }]);
   assert.equal((await noChar.api.readState(1)).deployed, true);
-  const live = harness(() => [200, { revision: 9, agentMode: 'PERSISTENT_IDLE', config: { revision: 2, supply: {} } }]);
-  const r = await live.api.readState(1);
-  assert.equal(r.state.revision, 9);
-  assert.equal(live.calls[0].path, '/api/admin/characters/1/rescue-state');
+  const live = harness(() => [200, RS_BODY]);
+  const r = await live.api.readState(150002);
+  assert.equal(r.state.revision, 106);
+  assert.equal(live.calls[0].path, '/api/admin/characters/150002/rescue-state');
 });
 
 await test('rescue errors are translated and the UI wires confirm → API layer → polled result', () => {
-  for (const code of ['stale_revision', 'CONFIG_REVISION_CONFLICT', 'KAFRA_SELECTION_STALE', 'RECOVERY_NATIVE_COMMAND_PENDING', 'CAPABILITY_NOT_NATIVE', 'BACKUP_FAILED', 'invalid_transition', 'confirmation_timeout'])
+  for (const code of ['stale_revision', 'CONFIG_REVISION_CONFLICT', 'KAFRA_SELECTION_STALE', 'RECOVERY_NATIVE_COMMAND_PENDING', 'CAPABILITY_NOT_NATIVE', 'BACKUP_FAILED', 'invalid_transition', 'confirmation_timeout', 'RESCUE_RESULT_UNKNOWN', 'SUPPLY_REQUIRES_SAFE_STOP', 'farm_activation_settling', 'KAFRA_READBACK_STALE'])
     assert.ok(RESCUE_ERROR_TEXT[code], code);
   assert.equal(rescueErrorText('weird_code'), 'weird_code');
   assert.ok(serverOpsJs.includes("from './server-ops-rescue-api.mjs'"));
   assert.ok(serverOpsJs.includes('async function confirmRescue(charId'));
   assert.ok(serverOpsJs.includes('rescueApi.readState(charId)'));
   assert.ok(serverOpsJs.includes('確定執行'));
-  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗') && serverOpsJs.includes('救援逾時'));
+  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗') && serverOpsJs.includes('救援逾時') && serverOpsJs.includes('救援結果未知'));
+  assert.ok(serverOpsJs.includes('rescueStateBlocker(a.id, rs)'));
   assert.ok(serverOpsJs.includes("final.state === 'RECOVERED'"));
   assert.ok(!/\/api\/admin\/characters\/\$\{charId\}\/(quarantine-recovery|agent\/stop|grind-target|supply-rules|storage-deposit|rescue-)/.test(serverOpsJs), 'rescue paths come only from the API layer');
   assert.ok(serverOpsJs.includes('data-status-chip') && serverOpsJs.includes('id="charSearch"') && serverOpsJs.includes('data-rescue-tools'));
