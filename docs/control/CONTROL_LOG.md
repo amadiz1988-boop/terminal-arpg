@@ -1,3 +1,17 @@
+## 2026-10-14T17:27:38+08:00 | G8L-212 | Web PR #72 唯讀差異複審 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_PASS（head 無 main 以外的新失敗）。HIGH 0／MEDIUM 1／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，已核對 launch.ps1。
+審查：5a006f72..5c844f78；head=5c844f786ea554976f0f4cc17a8cfe077d0e5f8b，分支 claude/g8l-212-mobile-viewport；開工 fetch 後 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+MEDIUM M1：彩虹橋格子雙擊／連續兩次輕點無法縮放。map-zoom.js:101、:107 只記錄第一次 pointerup，world-map-grid.js:107 立即開區域面板，app.js:6982 將 stage 設 inert；第二次到不了縮放處理器。390×844、430×932、1440×1000 Browser 及兩個手機 CDP 雙次觸控重現，scale 仍 1.00。RETURN_TO_USER：交 Web owner 最小修正單擊／雙擊協調，補含格子 click 與面板 inert 的整合測試；本 run 不修碼。7 項新增 Vitest 沒有此事件整合，也未測雙指事件；Browser 已另驗證雙指生效。
+先前 KRM HIGH 已結案 NO_FIX：pin=52b3a4cf，pin..head 僅 krm-rehearsal.mjs 的 pin／註解；符合 main 4316ef82、9d429d60、13c2e37d、0e922796 前例。KRM 測試、斷言、allowlist、workflow 在本差異未改；原兩項失敗實際執行並 PASS。head／main 各一項相同 KRM_HP60_INPUT 未提供的既有 skip，無新增 skip。產品驗證由本次差異審查與產品測試承擔，發布 continuation 邊界未改。
+viewport 先前 finding 結案 NO_FIX：依使用者裁定保留 maximum-scale=1／user-scalable=no；僅小地圖、彩虹橋 attach，世界樹未接縮放。兩圖 fit..3x、拖曳限制、+／縮小／重設、滾輪、雙指縮放、重開 fit 均有隔離 Browser 證據；彩虹橋雙擊為唯一規格缺陷。
+完整本機 CI：head KRM 552 PASS／0 FAIL／1 SKIP；main 580 PASS／1 FAIL／1 SKIP。main 失敗為 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout（test-krm-payload-recovery.mjs:49，KRM_EXECUTOR_BUSY），head 尚未包含此 main 後續測試。因此與最新 main 失敗清單完全一致不成立，head 無新增失敗。兩邊 structure／offline scenario matrix exit 0；canonical offline 16 支均 5 失敗、glass 均 7 PASS／2 FAIL且名稱相同；Vitest head 140/140、main 133/133；mobile-viewport-check head 8/8、main 無此腳本。Windows Node v24.12.0／npm 11.6.2，workflow 原四個 skip-pattern 原樣保留；未宣稱 GitHub Ubuntu／Node22 結果。
+證據：pr72-delta-run/review.txt、RESULT.md、CI_COMPARISON.json、PIN_EVIDENCE.json、MOBILE_VIEWPORT_RESULT.json、ci/{head,main}/、map-browser/measurements.json、map-probe.stdout.log。DEBUG_TOOL_CHECK=PASS sha256:c28b5061c434002d，最終檢查 PASS。
+唯讀邊界：產品 tracked 檔零修改、repo 回復指定 head；保留 scripts/__pycache__/ 與 ignored node_modules。未 commit／push PR 分支、未 merge／deploy、未讀 Production 或秘密目錄、未操作 eris-run、未終止其他 run、未 force／推 main／改保護。bc9a3a33 與 _tmp_clog.md 未操作；全專案進行中分支數未確認。Browser 只用真實頁面加既有合成讀取 fixture 與替身素材；iPhone Safari、非零 safe-area、鍵盤、TEST_PLAYER／LIVE／Production=NOT RUN／資料不足。
+START=b51426bd39c511792cc1340bfe04578ba7802182 已推送，Linear START=90801796-e026-44b2-b770-812cccb3cfc8 已同文核讀。本 RESULT 自身 commit／push 尚未執行，推送核讀後才貼 PR #72 與 Linear G8L-212 同文留言，再寫 DONE.md 回執。審查完成；PR 合併與部署驗收不通過。
+
+Refs G8L-212
+
 ## 2026-10-14T17:24:03+08:00 | G8L-197 | PR #69 CI-H1 與三項 KRM 差異修正 RESULT
 
 時間：2026-10-14T17:24:03+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，設定來源 launch.ps1；依專案管家 17:07 授權執行。
