@@ -1,3 +1,10 @@
+## 2026-10-14T14:16:10+08:00 | G8L-209 | 赫斯提亞美術第一版 RESULT
+
+- model=claude-opus-5-5 effort=medium，PID 41496 於約 14:13 結束 exit 0。本機 commit 69446c367ca16b81ee09bda35e68126f361fdb99（分支 art/G8L-209-hestia，未推送、未開 PR）。
+- 新增 13 檔，皆在 ops/ro-stack/dashboard/assets/hestia/：README.md；card/ 內 hestia-card-master-2560x1440.png、hestia-card-frame-1672x941.png、hestia-card-inventory-320x180.png、hestia-card-character-cutout.png；sprites/ 內 hestia-acolyte-female-idle.png（4 格）、-walk.png（8 格）、-cast.png（6 格）、manifest.json（96x160 格，腳點 48,108，方向 S,SW,W,NW,N,NE,E,SE）；source/ 內 build_card.py、build_previews.py、build_sprites.py、hestia_model.py。未改任何既有檔。
+- 預覽 C:\Users\Administrator\.codex\hestia-run\previews\：hestia-contact-sheet.png、hestia-idle-8dir.gif、hestia-walk-8dir.gif、hestia-cast-8dir.gif、hestia-card-inventory-320x180.png（已核實 5 檔存在）。
+- 品質落差：以 Python 簡易 3D 模型產生，非繪製；卡圖遠不及七福神手繪，雙馬尾呈管狀、身形簡化；sprite 為單一整層，不能換 RO 髮型／頭飾；320x180 背包尺寸為暫定；尚未接入遊戲、未做瀏覽器驗證。
+- redraw pending Codex 8-direction tool research; paused
 ## 2026-10-14T13:30:46+08:00 | G8L-209 | 赫斯提亞美術 START（補記）
 
 - model=claude-opus-5-5 effort=medium（Claude Code CLI 2.1.296，隱藏視窗）。13:30:46 啟動 PID 19196；13:56 背景建置 exit 255 中斷，13:57:13 以同一 session 007ba09b-53f2-45c3-8e13-31dd0ad12ef4 續跑 PID 41496。
