@@ -1,3 +1,12 @@
+## 2026-10-14T14:29:11+08:00 | G8L-197／G8L-211 | 專案管家 14:26 裁示執行 RESULT (claude-opus-5-5 medium)
+
+Refs G8L-197, G8L-211
+
+- G8L-197 Web：fix/G8L-197-merchant-reason-messages @ 20a00b4 已一般推送，PR #69（https://github.com/amadiz1988-boop/terminal-arpg/pull/69，標題「G8L-197: 世界樹服務入口繁中原因訊息、回世界樹與傳送鎖定」），未合併（轉蛋凍結）。完整本機 CI：vitest 133/133 與本卡測試全過；6 項失敗（lint、card-art、service-entry-web、service-entry-admission、game-glass-contract、gacha-web）在 main 4a5a41a 上逐行相同，屬既有失敗。紀錄見 3142cf75、9ff1272c。
+- 新卡 G8L-211「Native 指令延遲：本機 socket 喚醒與動作後立即匯出」（Backlog）：方案 3＋方案 2，不做方案 1；兩個 Native 扣款缺口（扣款與確認非原子、第二次按壓取消第一次傳送）由 G8L-197 移入本卡，排在 191 合併後。設計全文在卡片描述，檔案 C:\Users\Administrator\.codex\ui3\G8L-latency-design.md。紀錄見 5d73b407。
+- 198、199、201 仍在本機；合併順序 197 → 199 → 201 → 198。
+- 底部紀錄 ec8f55e5 未搬移，已於 3142cf75 置頂說明並指向它。
+
 ## 2026-10-14T14:28:55+08:00 | G8L（新卡）| Native 指令延遲：本機 socket 喚醒與動作後立即匯出 START (claude-opus-5-5 medium)
 
 - 依專案管家 14:26 裁示：不做方案 1（poll／匯出改 250 ms）。新開 G8L 卡處理方案 3（本機 socket 喚醒、喚醒時先處理指令）＋方案 2（動作確認後立即匯出）。
