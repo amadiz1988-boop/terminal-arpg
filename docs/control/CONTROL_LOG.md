@@ -1,3 +1,19 @@
+## 2026-10-14T13:11:06.8583836+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS END / LOCAL_CI_PASS / OPUS REVIEW READY
+
+Refs G8L-191；Refs G8L-193。model=gpt-6.1-sol effort=ultra service_tier=default，來源g191-1223-fixups-run/launch.ps1。START／eef2b9e7補記日誌4d5d91ff06d1afe66fa4c5fb5e74b409baf13404已普通push、remote exact PASS，Linear G8L-191留言5933c4c1-c5e2-4f70-87a0-9855dfa649ec同文核讀PASS。既有12:19 FIX2紀錄保留，沒有補造過去時間。
+
+Web拆分成功，沒有不可拆分例外。G8L-193本機fix/G8L-193-afk-loop由main acaddfcfd338ac4c14699730034692026b7f3e23獨立建立，head=0bff627da9bd83a2c4051dc289bc893d07075fc4，5檔195增17減；持久化deferred六次上限、Native交易只讀回等待、runner／文件及兩項來源測試留在該分支。2/2回歸與targeted lint PASS，未push、無遠端分支，依管家沒有名額裁示保留本機。G8L-191以普通新提交3b7e1bb5移除其變更，歷史沒有重寫；d59325f8 merge main acaddfcf，唯一debug registry衝突保留兩邊登錄。最後e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4普通push、ls-remote與GitHub PR64 head核讀一致，保留draft/open，沒有merge PR，PR62沒有操作。
+
+LOCAL_CI_PASS = e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4。沿用local-ci-run/run_ci.py與已驗證Node v22.23.3，在既有Web工作樹執行.github/workflows/ci.yml全部本機對應步驟：npm ci、KRM 534項533 PASS／0 FAIL／1 SKIP、structure budget PASS、offline player matrix PASS，1 job／4 runnable steps全PASS。開始13:06:46、完成13:07:57台灣時間；原HEAD與headAfter相同。Windows本機證據，不宣稱GitHub hosted Ubuntu結果。final head npm test9檔148/148 PASS。證據evidence/web191/final/summary.json，SHA256=6ab86509bf1dc10a20603116a3e8e3b73290eda5d316bceda09d9a8f414989d3，原始step03至06.log及web191-final-npm-test.log均在run內。capacity preflight PASS，重用原工作樹，沒有新worktree或runtime副本。
+
+CI首跑d59325f8：534項531 PASS／2 FAIL／1 SKIP，完整失敗證據保留。FIRST_BROKEN_TRANSITION：兩個既有測試把目前checkout pin..HEAD固定斷言TOOLING_ONLY，gameplay差異被工具正確判NOT_TOOLING。FIX_MINIMAL：HP60正例用既有seam讀取自身隔離真實Git fixture並核對pin；另一測試確認五個实际gameplay path全部被拒絕。兩檔39/39 PASS；發布工具、allowlist、自檢pin與預設拒絕條件沒有修改。debug registry沿用g8l191-stuck-farm-source擴充測試；DEBUG_TOOL_CHECK=PASS sha256:78517c69d95b4f49，DEBUG_REPORT.md以--final核讀PASS。
+
+Native沒有push／build／變更。G8L-191=0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200已獨立於當下main efd82db5834a6e0460764f32c7e3fbd76431230b。G8L-193=528c2ee420638dcb6994b2012de376c4dedae737仍本機堆疊。條件式準備例外：獨立暫存索引main套用G193-only patch，產品檔可套用，test-stuck-farm-switch.cpp由G191新增而main不存在，需把G193十項F11檢查搬到其獨立fixture。原分支／工作樹未改寫；NATIVE_PUSH_READY.md保存精確SHA、專屬提交、錯誤與檢查方式。PR-B合併及gacha finalize後，兩個Native任務各自從最新main重建、CI／build／review完成才可推送，禁止照推堆疊G193。
+
+邊界：Production access／部署／restart／DB／PR merge／main push／force push／新worktree=0；測試帳密寫入=0。真實補給循環0/2，Browser／runtime restart NOT_RUN，首頁、API p50/p95、操作反應、long task／掉幀NOT_MEASURED，PRODUCT_DONE=NO。工程交付READY_FOR_OPUS_REVIEW；review結果尚未取得。CI產生scripts/__pycache__/local_ingest_policy.cpython-311.pyc；精確刪除被自動審核blocked by policy，保留不繞過。tracked source diff空；該未追蹤產物不push。未推送為Web193、Native191／193（任務限制）與run證據（本機交付），全專案進行中分支數未確認。
+
+下一步：本筆UTF-8檔案commit -F只含CONTROL_LOG，普通push後Linear G8L-191／G8L-193同文核读，再PR64更新scope及LOCAL_CI_PASS評論，寫OPUS_REVIEW_NEEDED.txt與RESULT.md。Opus審查必須綁e1c9ab4b完整SHA、紀錄置頂；請求後不再推產品head。日誌自身SHA、Linear／PR同步與交付檔结果提交後寫run，不預報成功。沒有授權或執行PR62操作及Production操作。
+
 ## 2026-10-14T13:10:53+08:00 | G8L-171 | Web #66 複審 START (claude-opus-5-5 medium)
 
 - 複審 Web #66 增量 ae426c4e..09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4（13:06 修正 push）。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
