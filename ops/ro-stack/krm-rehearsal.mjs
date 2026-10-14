@@ -48,10 +48,11 @@ export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
 // clone) or not an ancestor. This pin is the G8L-216 single-item deploy
-// product commit (single-item-deploy.mjs is not tooling) on top of the reviewed
+// product commit with its hooks and rule change (single-item-deploy.mjs is not
+// tooling) on top of the reviewed
 // import/retirement policy. Re-pin after the next accepted release-content or
 // policy change; the production tooling continuation boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='003b23c86c0b9e7dd0eeb3983d14427cc5ae6a8d';
+export const CONTINUATION_SELF_CHECK_PIN='b4a7a38b8cea00e8a0a472824cf7eee8a2b3c8ce';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
