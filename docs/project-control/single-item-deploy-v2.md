@@ -23,7 +23,7 @@ RETURN_TO_USER 項目（開機 ALTER guard、launcher Force／MAP_READY）不在
 ## v2 補充
 - 停報：無法確認部署內容是「正式現況＋只有本項」就停止並回報，不重建另一套替代。
 - 備份 18 張表含 inventory；char、inventory 為 MyISAM，START TRANSACTION 不保護。
-- session 0 的 map 優雅停止：建臨時排程任務於 session 0 送 Ctrl+C，確認 PID 退出、5122 釋放後刪除該臨時任務。
+- session 0 的 map 優雅停止：建臨時排程任務於 session 0 送 Ctrl+C；無論該步成功或失敗都刪除該臨時任務，再確認 PID 退出、5122 釋放。
 - 換 exe 後等 `GhostIslandRO-CanonicalMap` 狀態 Ready，立即 `Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'`；確認 5122 listening 才報成功。
 - health 用 `/api/health`（`/health` 為 404），核對完整 exe 路徑、新 PID、各埠 OwningProcess、本次 map connected 日誌。
 - 建置：MSBuild 傳 `/p:DefineConstants=SVNVERSION=git_<完整commit>_dirty<0|1>_<UTC>`；本次部署 record.json 記來源 commit、建置 commit、dirty、建置時間、產物 SHA256。

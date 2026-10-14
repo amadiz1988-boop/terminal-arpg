@@ -114,7 +114,7 @@ Linear connector 或 API 不可用時，Git、Baton 與 durable evidence 繼續�
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。
 - Browser Web 驗收採 control-by-control；真實使用者 Browser FAIL 優先於其他 fixture PASS。
 - Git checkpoint 必須精確對應本次 patch；mixed file 無法隔離時標記 `BLOCKED_BY_MIXED_FILE`。
-- Production 部署走 AGENTS.md「單項部署流程」（[single-item-deploy-v2](single-item-deploy-v2.md)）；`ops/ro-stack/single-item-deploy.mjs` 已停用、不再使用。Dashboard 只由 `dashboard-service.ps1` 管理；map-server 只經 repo 的 `restart-map.ps1` 重啟。
+- Production 部署走 AGENTS.md「單項部署流程」（[single-item-deploy-v2](single-item-deploy-v2.md)）；`ops/ro-stack/single-item-deploy.mjs` 已停用、不再使用。Dashboard 只由 `dashboard-service.ps1` 管理；map-server 換檔後等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（與 AGENTS.md 單項部署流程一致；不再只經 restart-map.ps1）。
 
 GitHub First Production 硬規則（2026-10-14 G8L-216 改版，使用者 17:51 核准、23:06 MVP 裁定）：
 正式部署一次只上一個項目（一份檔案清單或一個 PR 的差異），內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。

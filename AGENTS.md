@@ -157,12 +157,12 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ## 部署與容量
 
-### 單項部署流程（2026-10-15 使用者定案，取代單一項目部署工具；舊工具與舊腳本程式保留但停用、不再修，視窗一律隱藏）
 ### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
 一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
 - 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表（含 inventory）。char 與 inventory 為 MyISAM，交易不能回滾。
-- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C，用完刪除該排程），確認 PID 已退出、5122 已釋放。
+- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
 - 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
+- 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
 - 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
 - 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
 - 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
