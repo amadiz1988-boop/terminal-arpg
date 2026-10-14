@@ -1,3 +1,13 @@
+## 2026-10-14T10:07:29.909+08:00 | G8L-171 | gb-gacha28 WEB APPLY START
+
+- 計畫正式操作：v2-seal成功回傳SEALED後，以PC10_G8L169_WEBCD9E_FORWARD_20261014、owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1、lease4ae56880-ce65-4d9e-acc9-e787bc0eec66/fence42執行canonical v2-apply --execute true。lease/fence已唯讀取自正式web-only-plan；seal尚執行中，未成功不apply。本筆push與Linear同文核讀成功後才套用。
+- payload：Web main/pin/gacha-web-cd9e3b88=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11；private world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525；一份web-complete-v1 manifest F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B，9684檔/475078052 bytes，2199差異。僅以完整payload沿正式工具prestaging、exact rollback、managed Dashboard lifecycle與postdeploy fileset核對，不用Production补missing candidate，不手工複製或restart。
+- admission：eligible=true/failure_count0，87A560576CD6722C6F8C95E423BC38FBF92BFCB82C0B3EEF11B637AC0548DF2D，09:58:46.266至10:02:11.987台灣時間，205.721秒。seal START6072bfb39a8aff8a900d0a76a9572eee3b35391e已push，Linear a0dca599-1798-4a39-b517-eb083ab6fbb1同文核讀PASS。容量PRODUCTION PASS、32前代refs精確核讀，成長比預留警告已回報。
+- 邊界：draw/redeem兩者LOCKED；Native SHA208b9d6a707b12015e4f155e7a628b782a25b94b維持原件、不restartNative、不新增第二runtime；所有真人帳號、角色、economy及調查/救援scope不操作。只有新test account2000170及秘密檔C:\Users\Administrator\.ro-secrets\test-player.env可用於驗收。
+- 測試：source Browser14/14、rehearsal19/19與admissionPASS；Production apply/health、LIVE專用工具、TEST_PLAYER desktop/mobile及finalize尚未執行。apply成功後立即v2-health，然後先記錄測試START並同文同步，再run dedicated工具與Browser，最後排他finalize。
+- Git分支main/pin/authority/control-log均已正常推送；source分支已合併保留，未推送產品sourceNONE，run證據本機保存，全專案進行中分支數未確認。model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
+
 ## 2026-10-14 10:05:25 +08:00 掛機循環同類卡死全面唯讀稽核 RESULT：ISSUES（Claude Cli 管家）
 
 關聯 = Linear G8L-191；START = control-log 3c94ddf0（09:47:16）。
