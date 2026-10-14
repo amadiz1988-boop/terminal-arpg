@@ -1,3 +1,11 @@
+## 2026-10-14T16:45:32+08:00 | G8L-212 | Web PR #72 修正 START
+
+時間：2026-10-14T16:45:32+08:00（台灣時間）。執行：Claude Code CLI，model=claude-opus-5-5 effort=medium。
+任務：修正 PR #72（分支 claude/g8l-212-mobile-viewport，head 5a006f72）sol 唯讀審查 NOT CLEAN／LOCAL_CI_FAIL（CONTROL_LOG 3aad0177、PR 留言 6164298044）。
+- H1：找出相對 main 4a5a41aa 多出的 2 個 KRM 失敗（HP60 rehearsal、tooling-only continuation NOT_TOOLING）的根因並修正，使失敗清單與 main 一致；不跳過、不停用任何測試。
+- M1：viewport 維持 maximum-scale=1、user-scalable=no。依據：使用者明確裁定要固定手機寬度、不可縮放（由專案管家轉達）。
+- 其他 viewport／16px／100dvh／safe-area／overscroll 意見依留言 6164298044 處理。
+邊界：不讀正式機目錄、不 push main、不 force push、不 merge、不用本機憑證呼叫 GitHub API。
 ## 2026-10-14T16:43:50+08:00 | G8L-193 | Native PR #9 第二輪修正 START
 
 model=gpt-6.1-sol effort=ultra。授權：專案管家 16:40（代使用者）。起點 9e22671dc4283611ffbcf482a4a45fe7691a1da1，分支 fix/G8L-193-afk-loop。
