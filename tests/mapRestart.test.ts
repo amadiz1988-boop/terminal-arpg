@@ -10,11 +10,15 @@ describe('G8L-231 map lifecycle with mocked Windows APIs', () => {
         path.resolve('ops/ro-stack/tests', script),
       ], { encoding: 'utf8', windowsHide: true, timeout: 90_000 });
       const result = JSON.parse(output) as {
-        result: string; tests: number; runtime: string; production_touched: boolean;
+        result: string; tests: number; cases: string[]; runtime: string; production_touched: boolean;
         real_processes_started: number; os_tasks_created: number; real_ports_opened: number;
       };
       expect(result.result).toBe('PASS');
       expect(result.tests).toBeGreaterThan(10);
+      if (script === 'test-restart-map.ps1') {
+        expect(result.cases).toContain('entry-administrator-s4u-restarts-with-unchanged-principal');
+        expect(result.cases).toContain('entry-helper-preserves-existing-runlevel');
+      }
       expect(result.runtime).toBe('MOCK_ONLY');
       expect(result.production_touched).toBe(false);
       expect(result.real_processes_started).toBe(0);
