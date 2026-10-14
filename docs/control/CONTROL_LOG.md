@@ -1,3 +1,19 @@
+## 2026-10-14T12:15:04.669+08:00 | G8L-171 | CLOSE STOP_RECOVER / NO RETRY
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已merge main acaddfcfd338ac4c14699730034692026b7f3e23，同head CI533/0/1與Opus CLEAN；canonical單交易recovery authority915fab346f29435077715c2791326a078cdf0635與verifier pin acaddfcf已普通push／remote exact PASS。MERGE、AUTHORITY、CLOSE START皆先push CONTROL_LOG再Linear同文核讀，CLOSE START596a4942e6475afe851e412883e9e3f5ef51264e／Linear144aa853-8f6f-49a1-a19e-53b3a9d804c5。
+
+v2-close-predispatch只執行一次，12:09:40.845至12:10:18.942台灣時間，38.097秒，exit1，STOP_RECOVER／GACHA_CLOSURE_RUNTIME_DRIFT。raw stdout hash9847231A5137A30C204DC897EEC05CD9C6CD0EC84C754437F95C55600A79EB20及stderr／timing均保留。FIRST_BROKEN_TRANSITION為close鎖下observed()核對processes的actors/openkore/dashboard/database數量與固定PID/CreationDate時拒絕；錯誤沒有保存該次processes細項，具體失敗項與根因【資料不足，無法確認】，不推測是哪個程序。
+
+失敗後唯讀12:11:51.465至12:12:01.377 PASS，PRODUCTION_CLOSE_STOP_READ_ONLY.json hashE89CBD675EF468175A454A0AF73D8B92CFC6F86C88E00EA82C2409CA22B0E85B。CLOSE_STOP_HASH_COMPARISON.json核對原9份hash完全相同、交易仍原6檔／READY rev1／stages空；failed-closure與executor.lock均不存在，lease4ae56880仍ACTIVE/fence42、pending仍READY、drift仍OPEN。7535 baseline文件與2152 ABSENT路徑未變；Native/Web/product與原PID未變，health兩GET200/ok true，OpenKore0。PROCESS_RUNTIME_DRIFT_READ_ONLY.json當下dashboard1/DB1/actors0/OpenKore0；runtime-guard -Action Guard exit0、single_runtime_confirmed。後測不能回推失敗當下全部檢查PASS。
+
+Production touched=YES，僅本次close工具取得自己的新executor鎖並於finally移除；沒有改寫原9份治理／事故文件、沒有close持久前綴、沒有payload部署、Native或Dashboard重啟、遊戲draw/redeem或真人操作。先前寫入0是啟動close前狀態，保留歷史；本筆如實更新執行結果。
+
+遵守PROMPT明指CONTROL_LOG65867f73的step5停止條件：「任何錯誤都停，不手動補檔；只有在 CAS 冪等的前提下、且中控同意後，才能用同一個 action 重跑。」因此不重跑close、不手動補檔、不重啟、不接管；PR-B與fence43依順序保持NOT_RUN。SOURCE_AND_FIXTURE PASS不等於LIVE PASS；復原DONE=NO。
+
+分支/推送：產品main acaddfcf、authority915fab34、pin acaddfcf與已完成CONTROL_LOG均普通push／核讀；PR65遠端來源分支已自動刪除，本機fix/G8L-169-gacha-predispatch-close保留在main SHA、source clean，未推送產品變更0。新worktree0。12:10核讀Web遠端G8L分支2、Native4共6，含已合併歷史分支；全專案進行中完整數未確認，不刪其他owner分支。
+
+NEXT：本筆CONTROL_LOG先push→Linear G8L-171同文核讀→PR65通知與UTF-8 RESULT。中控核對失敗當下actor證據、裁定精確恢復路徑；在同action重跑條件未成立前保留現場。所有原失敗及後測證據維持，不以後測替代失敗結果。Refs G8L-169。
+
 ## 2026-10-14T12:09:15.890+08:00 | G8L-171 | SINGLE TRANSACTION CLOSE START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已merge main acaddfcfd338ac4c14699730034692026b7f3e23，同head CI533/0/1與Opus CLEAN完整保留。單交易authority915fab346f29435077715c2791326a078cdf0635、verifier pin/main acaddfcf已普通atomic push／remote exact PASS；AUTHORITY START9fe14827先push／Linear cae7683d同文核讀PASS，receipt hash342D6035E719C17E4BF3891F1A296E581E8AA2309CC87EC1A5B55B0C28F054A2。
