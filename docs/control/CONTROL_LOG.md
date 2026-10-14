@@ -1,3 +1,14 @@
+## 2026-10-15 03:05:28 +08:00 | G8L-211 | RESULT astra-wake fallback polling READY_FOR_PR
+- model=gpt-6.1-sol effort=ultra（依使用者指定與本 run launcher；服務端實際模型未量測）。
+- 完成：PA 啟動／正常／斷線重排上限 400ms，保留 100ms 排程裕度；poll env 原解析、250ms 下限與 1000ms 預設保留，有效排程明確取 min(configured,400)，文件已更新。wake 提前、debounce、全域 dispatcher 均保留。
+- 已一般 push 並核對遠端：Native feat/G8L-211-astra-wake-fallback-polling 98e8380d39aac7304a892e6ba552d6453e2db380，基底 83d088ffbb10e4402846e33f965a6dfef68d17db；Web 同名分支 f3de89394e278db1941df4d1d4a4c934ce01a9be，基底 7163a4e77e4215e91f0ded24db5a634bd5a2cc0e。兩基底推送前再次確認未變。
+- 延遲 p50/p95/max ms：wake N300=31.6802/32.1195/32.6290；封包遺失 N40=409.8375/413.1250/413.5871；埠關閉 N40=408.8528/413.4883/416.1940；啟動停用 wake、poll=1000 N40=410.2918/414.0170/415.9873。全部指定門檻 PASS，備援最大值距 500ms 尚有 83.8060ms。
+- 證據邊界：實際 loopback UDP、rAthena socket/timer 與共用 PA 排程 helper；DB／pickup／CAS／stat 模擬。五秒 idle 為 12 polls／14 dispatcher loops，CPU 計數差 0ms，受 Windows 粒度限制，未證明完整 PA／正式負載 CPU。100 並發 stat 全 CONFIRMED、stale_revision=0。
+- 驗證：Native Release x64 solution incremental /m:1、CL_MPCount=1、_CL_=/MP1 與 harness assertions PASS；Web npm test 12檔203 tests PASS、變更 JS oxlint 1檔 diagnostics=[]、entrypoint 與 diff check PASS。完整 lint 27 個基底既有錯誤分列於 RESULT，未擴修。首次測試三項 timeout 與自己的初始 /MP build、相對 exe 路徑失敗紀錄均保留，修正執行方式後通過。
+- START 55f0cf6c5012fb1bf8489bc669bca727e4ee9824 已先於產品分支推送；Linear START b5f77646-e23a-40b3-b674-c77202357df4 同文。此次 RESULT.md、原始量測 JSON、日誌與 binary 留本 run；source 已全部推送，全專案進行中分支數未確認。
+- 限制：source preflight 的固定 root 回覆 NON_CANONICAL_NATIVE_ROOT，按本次明文指定 clone／exact base 執行，未宣稱 guard PASS。真實 DB、Player、Browser、正式負載、部署後驗收未執行。
+- 容量／待處置：容量 preflight PASS，12GiB 計畫有超量警告但保留空間足夠。自動核准審查拒絕刪除本 run 編譯中間檔，理由 blocked by policy；262 檔共 1634627130 bytes 已保留，未繞過。owner=G8L-211，reviewBy=2026-10-16 23:59:59+08:00。
+- 部署與下一步：不開 PR（10/10 cap）、不合併、不部署、不重啟、Production=未操作；未 kill 非自己啟動程序。RESULT.md 已寫，接著完成本筆同步與最終報告 checker；交付給後續 PR／部署工作，不擴大本次範圍。
 ## 2026-10-15T03:03:45+08:00 | G8L-228 | RESULT DONE 錯誤畫面重試鈕進第一屏
 - 分支 fix/G8L-228-error-screen-frame = ba3b44b6786ca6f95a545e98db84c14c436839e7（基底 #91 head 1b192938），一般推送，無 force，未推 #91 分支，無 PR，無部署，Production touch=0。
 - 量測：G8L-227 錯誤頁（6 種服務）在 1280x800／390x844 原本就是 position:absolute、在遊戲框內，不蓋滿視窗，未改定位。改動：service-entry.css 的 ERROR/CLOSED 狀態改 align-content:start＋padding-top:24px，index.html css 版本 v2→v3；重試鈕 1280 由 y=777（超出）→624，390 由 y=862→556，兩尺寸 retryVisible=true。傳送影片、傳送中提示、對話框未動。
