@@ -8887,3 +8887,27 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 
 - 只審 d8afaeae..c65d9338。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
 - 兩個鎖 MEDIUM 依管家接受的風險 (b) 延到 PR-B；本輪檢查單一交易綁定、fence 42→43、CAS、證據只追加、唯讀 SQL、拒絕 apply／resume／rollback／finalize 有無退步。
+
+
+## 2026-10-14T12:00:29+08:00 | G8L-171 | Web #65 delta review RESULT d8afaeae..c65d9338 (claude-opus-5-5 medium)
+
+判定：在管家接受的風險 (b) 下為 CLEAN，可合併。head c65d9338，0 HIGH、0 MEDIUM、1 LOW。
+
+變更內容：
+- ops/ro-stack/krm-gacha-predispatch-closure.mjs:117-121：precheck 在 context() 綁定之後，只要 txRoot/executor.lock.json 存在就拒絕 KRM_EXECUTOR_BUSY。路徑與 lockExecutor（krm-release-executor.mjs:83）、noActors（krm-g95-failed-closure.mjs:70）相同，都來自 context() 的 transactionPath（:69）。precheck 與 close 現在對「鎖存在」一律拒絕，只差錯誤碼：持有者存活時 close 回 G95_CLOSURE_EXECUTOR_LOCK_PRESENT（krm-g95-failed-closure.mjs:72），已死時回 KRM_EXECUTOR_BUSY（krm-release-executor.mjs:85）。上次「precheck 放行死鎖、close 拒絕」的不一致已消除。
+- 上次 LOW 已修：tests/test-krm-gacha-predispatch.mjs:94 改為比對精確錯誤碼 KRM_EVIDENCE_HASH_CHANGED。
+- kill 後死鎖使重跑 BUSY 的行為沒變，依風險 (b) 延到 PR-B。
+
+問題：
+1. LOW｜ops/ro-stack/tests/test-krm-gacha-predispatch.mjs:98-106：新測試驗證鎖檔 bytes 不變、無 failed-closure、journal 仍 READY，但沒有比對 txRoot 目錄清單前後一致。讀碼確認 precheck 只做 existsSync，close 在 rename 前就拋 BUSY，實際不會產生新檔。NO_FIX，可併入 PR-B 補強。
+
+退步檢查：
+- 單一交易綁定（PC10_G8L169_WEBCD9E_FORWARD_20261014、lease 4ae56880、fence 42，下一個 43）：PASS，context() 的 tuple 檢查（:65-68）與 pins 未變。
+- CAS／TOCTOU：PASS，cas／put／progress 與每步 noActors(token) 未變；close 仍在鎖下完整重驗。
+- 證據只追加：PASS，precheck 只讀；測試 :103 驗證鎖 bytes 不變、:104-105 驗證沒有 closure 寫入。
+- 唯讀 SQL：PASS，readWebSqlState 未變。
+- 拒絕 apply／resume／rollback／finalize：PASS，GACHA_CLOSURE_ACTIONS 與 validateGachaClosureAuthority 未變，測試 :115 仍涵蓋。
+
+close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY 確認現場交易目錄沒有 executor.lock.json，且沒有 pid 35788 持有的鎖；任一存在就停止，不得刪除或改名。
+
+測試（本機，c65d9338）：test-krm-gacha-predispatch.mjs 28 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
