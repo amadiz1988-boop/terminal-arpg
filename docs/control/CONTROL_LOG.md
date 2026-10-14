@@ -8809,3 +8809,25 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 
 - 只審 5e2af3a9..d8afaeae。唯讀，不讀正式機目錄，不執行任何 close／apply。
 - 重點：上次 MEDIUM（kill 後死鎖使重跑永遠 BUSY、precheck 與 close 鎖判斷不一致）是否修好，以及單一交易綁定、CAS、證據安全有無退步。
+
+
+## 2026-10-14T11:45:13+08:00 | G8L-169 | Web #65 delta review RESULT 5e2af3a9..d8afaeae (claude-opus-5-5 medium)
+
+判定：NOT CLEAN。d8afaeae 只把關閉檢查的 SQL 讀取改為依封存基線的 sql_contract，上次的 MEDIUM 沒有修，鎖相關程式碼一行都沒動（git diff 5e2af3a9..d8afaeae 只改 krm-gacha-predispatch-closure.mjs 與其測試，已獨立核對）。
+
+問題：
+1. MEDIUM（上次未修）｜ops/ro-stack/krm-gacha-predispatch-closure.mjs:123：close 仍寫死 lock(ctx,{reclaimStale:false})。intent 寫入後、lease-released 前被 kill，留下的死鎖會讓每次重跑都 KRM_EXECUTOR_BUSY；現場 pid 35788 的鎖也一樣。
+2. MEDIUM（上次未修）｜ops/ro-stack/krm-g95-failed-closure.mjs:72：precheck 的 noActors 接受 pid 已死的鎖，close 拿鎖時拒絕同一個鎖，判斷仍不一致。
+3. LOW｜ops/ro-stack/tests/test-krm-gacha-predispatch.mjs:92-97：新增測試的 assert.rejects 沒指定錯誤碼，任何失敗都會通過，證明不了是因 G95_SQL_CONTRACT_CHANGED 或封存檔缺失而拒絕。修法：比對預期錯誤碼。
+
+選項 (a) 驗收：
+- 只在安全條件下回收鎖：FAIL，沒有回收邏輯。
+- 舊鎖複製成 abandoned-lock-<uuid>.json 而非改名：FAIL，未實作；krm-g95-failed-closure.mjs:83-84 只認得既有 abandoned-lock 檔，不會產生。
+- precheck 與 close 共用一套鎖檢查：FAIL，:72 與 :123 仍不同。
+- 真正 kill 子程序的測試：FAIL，測試檔沒有 kill／abandoned／EXECUTOR_BUSY 相關測試。
+
+退步檢查：PASS。observed() 改呼叫 readWebSqlState（krm-web-only-executor.mjs:218-233），仍唯讀；baseline 帶 sql_contract 時先 verifyReference 檔案 hash 再還原封存契約，封存檔缺失時 precheck 拒絕、不產生 failed-closure、journal 維持 READY。交易 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease 4ae56880、fence 42（下一個 43）pins 未變；CAS 逐步重驗與 noDispatch 允許清單未變；沒有開放 apply／resume／rollback／finalize。
+
+測試（本機，d8afaeae）：test-krm-gacha-predispatch.mjs 26 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未執行任何 close／apply。
+
+若中控選擇選項 (b)（接受風險），執行 close 前須先唯讀確認現場沒有 executor.lock.json；否則需補上選項 (a) 再送審。
