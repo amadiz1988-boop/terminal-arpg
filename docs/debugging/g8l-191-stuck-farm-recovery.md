@@ -56,9 +56,9 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 
 現行 Renewal 與 Hub 服務為 active baseline。切圖使用與 handle_m1_farm_supply 相同的 needStorage／needSell 計算，存倉先於商店；存倉與出售仍由玩家政策及 rAthena 物品保護裁定。原 ba33f11b 的切圖硬編碼已由任務附錄 3 明確退休。沿用 storage_storageadd、npc_selllist、npc_buylist、pc_setpos、pc_payzeny；沒有新增交易權威或導航引擎。
 
-## 免費傳送回退候選，部署前須使用者批准
+## 現行費用與補藥決策
 
-`PERSISTENT_AGENT_FREE_FARM_TRAVEL_FALLBACK=1` 才啟用。預設關閉。沿用現有合法目的地、落點、等級、冷卻及交易路徑；當 Zeny 不足負擔正常農場傳送費時，該次費用為零。補給預算只在買藥金額可支付而加上返程費不能支付時免留返程費；藥水照常付費。此玩法改變費用規則，必須在 PR 獨立保留本節，使用者批准後才能部署啟用。
+2026-10-14 10:45 附錄要求完整移除免費傳送候選，包含旗標、執行路徑與測試。保留既有等級、傳送費與冷卻。部分購藥及零購入返場由 G8L-194 接續；HP 回復與坐下回血均待使用者決策。後續證據見 [掛機循環修正](g8l-193-afk-loop-recovery.md)。
 
 ## 驗收界線
 
@@ -70,7 +70,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 | --- | --- | --- | --- |
 | F1 | src/map/persistent_agent.cpp:10468；src/map/persistent_agent.cpp:10726；ops/ro-stack/persistent-agent/web-canary.mjs:220 | FIX_MINIMAL | 終止意圖鎖住新目標及 Stop。新 command/revision 取代終止父意圖，Rainbow 先取得 Stop 最終狀態與 revision 再重讀。 |
 | F2 | src/map/persistent_agent.cpp:10561 | FIX_MINIMAL | 切圖漏存倉。與一般補給相同計算 needStorage/needSell，驗證 Kafra 腳本、menu、路線，先存再賣買。 |
-| F3 | src/map/persistent_agent.cpp:6226；src/map/persistent_agent.cpp:10888 | RETURN_TO_USER | 資金不足回程。免費候選已實作且預設 OFF；使用者批准後才能部署啟用。藥水維持原價。 |
+| F3 | src/map/persistent_agent.cpp::m1_switch_sell_and_buy | FIX_MINIMAL | 最新附錄已授權部分購藥與零購入返場，G8L-194 接續；免費傳送候選依10:45完整移除。 |
 | F4 | ops/ro-stack/dashboard.mjs:3329；ops/ro-stack/dashboard.mjs:3250 | FIX_MINIMAL | SUPPLY_REQUIRED 重送及 deferred 排隊後重試歸零。保存五分鐘 backoff、最多三次持久化恢復；deferred 最多六次，保留耗盡 latch，revision/target 更新可重試。 |
 | F5 | src/map/persistent_agent.cpp:10228；src/map/persistent_agent.cpp:11984 | NO_FIX | 內部補給三次耗盡停止自動重試屬現行安全界線。Stop 已可取消，F1 允許新明示選圖；自動加次數、倉庫滿仍重試改列 PROPOSAL。 |
 | F6 | src/map/persistent_agent.cpp:14038 | NO_FIX | 離開掛機圖後記憶體停 farm；AUTO_FARM 仍可 Stop。read model 與自動回圖另案核對，預設自動回圖會代替玩家新移動意圖，本批保留原停止行為。 |

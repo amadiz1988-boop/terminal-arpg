@@ -29,15 +29,13 @@ const view = (stateRow = row) => controllerStatus({ charId: row.charId, stateRow
 describe('G8L-191 blocked farm wake path', () => {
   const poorTravel = { kind: 'farm', currentMap: 'g8l_hub', targetMap: 'gef_fild02',
     baseLevel: 90, minLevel: 10, zeny: 0, nowSeconds: 1000 };
-  it('keeps the free fare candidate disabled by default', () => {
+  it('keeps the canonical fare for an unfunded character', () => {
     expect(worldMapTeleportDecision(poorTravel).reason).toBe('INSUFFICIENT_ZENY');
   });
-  it('projects the enabled free route while preserving level and cooldown gates', () => {
-    const enabled = { ...poorTravel, freeFarmTravelFallback: true };
-    expect(worldMapTeleportDecision(enabled)).toMatchObject({ allowed: true, cost: 0 });
-    expect(worldMapTeleportDecision({ ...enabled, baseLevel: 1 }).reason).toBe('LEVEL_TOO_LOW');
-    expect(worldMapTeleportDecision({ ...enabled, availableAt: 1001 }).reason).toBe('WORLD_MAP_TELEPORT_COOLDOWN');
-    expect(worldMapTeleportDecision({ ...enabled, zeny: 100 }).cost).toBe(100);
+  it('preserves the canonical level, fare and cooldown gates', () => {
+    expect(worldMapTeleportDecision({ ...poorTravel, baseLevel: 1 }).reason).toBe('LEVEL_TOO_LOW');
+    expect(worldMapTeleportDecision({ ...poorTravel, availableAt: 1001 }).reason).toBe('WORLD_MAP_TELEPORT_COOLDOWN');
+    expect(worldMapTeleportDecision({ ...poorTravel, zeny: 100 }).cost).toBe(100);
   });
   it('exposes Stop for a resident BLOCKED idle parent', () => {
     expect(view().actions.stopFarm).toBe(true);

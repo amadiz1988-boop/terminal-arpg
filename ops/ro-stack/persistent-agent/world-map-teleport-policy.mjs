@@ -52,7 +52,6 @@ export function farmTeleportCost(baseLevel, minLevel) {
 export function worldMapTeleportDecision({
   kind, currentMap, targetMap, baseLevel, minLevel, zeny,
   currentIsTown = false, availableAt = 0, nowSeconds,
-  freeFarmTravelFallback = false,
 }) {
   if (currentMap === targetMap)
     return { allowed: false, reason: 'ALREADY_ON_TARGET_MAP', cost: 0, cooldownRemaining: 0 };
@@ -66,11 +65,7 @@ export function worldMapTeleportDecision({
   const remaining = fieldToTown ? 0 : Math.max(0, availableAt - nowSeconds);
   if (remaining > 0)
     return { allowed: false, reason: 'WORLD_MAP_TELEPORT_COOLDOWN', cooldownRemaining: remaining };
-  const nominalCost = kind === 'town' ? 0 : farmTeleportCost(baseLevel, minLevel);
-  // Presentation only. Native independently rechecks the candidate flag,
-  // funds, map eligibility and the authoritative teleport transaction.
-  const cost = kind === 'farm' && freeFarmTravelFallback && zeny >= 0 && zeny < nominalCost
-    ? 0 : nominalCost;
+  const cost = kind === 'town' ? 0 : farmTeleportCost(baseLevel, minLevel);
   if (zeny < cost)
     return { allowed: false, reason: 'INSUFFICIENT_ZENY', cost, currentZeny: zeny };
   return { allowed: true, reason: 'AVAILABLE', cost, cooldownRemaining: 0,

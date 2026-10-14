@@ -608,7 +608,7 @@ async function playerWorldMapAvailability(account) {
     const decision = worldMapTeleportDecision({ kind: row.kind,
       currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
       zeny, currentIsTown, availableAt, nowSeconds,
-      freeFarmTravelFallback: process.env.PERSISTENT_AGENT_FREE_FARM_TRAVEL_FALLBACK === '1' });
+    });
     const sameMapIdleFarmStart = row.kind === 'farm' &&
       decision.reason === 'ALREADY_ON_TARGET_MAP' &&
       live?.agentMode === 'PERSISTENT_IDLE';
