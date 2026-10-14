@@ -1,3 +1,11 @@
+## 2026-10-15 06:22:19 UTC+8 | G8L-235 | START
+
+model=gpt-6.1-sol effort=ultra；參數來源：本次 launch-v162.ps1。工作：G8L-125 Web/Native adapter、DRAW 成功讀回及結果呈現。
+分支：feat/G8L-235-gacha-adapter；Web main=f9e3826ba274865affe9c45dae15e6e6ae62cab8。Native main 待 clone 核對。
+推送：尚未執行。部署／DB 寫入／旗標變更／合併：本次均禁止。
+測試：待執行指定回歸及兩 repo 本機 CI，對照 main 區分新失敗。
+下一步：最小實作、PR、exact-head fresh-context 獨立 review；停在 CLEAN／NOT_CLEAN。Linear 使用本次提供的等價上下文，未執行外部留言。
+待決策：無遊戲內容變更。
 ## 2026-10-15 02:32:16 UTC+8 | G8L-227 | FIX RUN SOURCE COMPLETE
 
 model=gpt-6.1-sol effort=ultra；Codex CLI 0.162.1；Serena OFF。
