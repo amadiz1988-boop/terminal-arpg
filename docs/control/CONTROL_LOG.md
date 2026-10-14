@@ -1,3 +1,17 @@
+## 2026-10-15T02:02:12+08:00 | g125-native-v2 | G8L-125 | START Native 原子抽獎與讀模型推送
+- 任務指定 model=gpt-6.1-sol effort=ultra。目的：完成扣幣發獎原子交易、持久帳號週計數、Web wallet／prices／admission 契約及 main 整合。
+- 待推 Native head：374458f7b116efe79d4a602fef71bdccc91aa8cb；僅推 feat/G8L-125-gacha-native-storage-payout。merge parents：2899b0bbc、main e2557f45。
+- 本機驗證：Release x64 Build exit 0，/m:2、CL_MPCount=2、BelowNormal；PA C++ 175 cases、PowerShell 851 checks；gacha offline 10 tests、既有兌換 fixture 5542 checks、新 draw fixture 272 checks；main 掉率與卡片經濟回歸 PASS。
+- 合併矩陣原兩側 148／161 cases 全保留，聯集166，加9個讀模型 cases。已審25檔；tracked source 乾淨，原out及cache保留。
+- 前筆本機 6eb1c9bf 的 START 因 PowerShell 編碼損壞且推送遇到遠端更新；本筆以明確 UTF-8 補記。保留舊行與遠端全部並行新增內容。
+- 下一步：核收本 START 的遠端提交後，正常推送指定 Native 分支並核 SHA。不開新 PR、不 merge PR、不直推 main、不部署。
+- 正式 map、dashboard、DB、部署目錄與部署工具均未操作；產出 server binaries 未執行；migration 僅原始碼。真實 DB／char-server ACK／Player／Browser／Production 皆 NOT_RUN。
+
+Refs G8L-125
+
+## 2026-10-15T01:59:58+08:00 | g125-native-v2 | G8L-125 | START Native 鍘熷瓙鎶界崕鑸囪畝妯″瀷鎺ㄩ€?- 浠诲嫏鎸囧畾 model=gpt-6.1-sol effort=ultra銆傜洰鐨勶細瀹屾垚鎵ｅ梗鐧肩崕鍘熷瓙浜ゆ槗銆佸赋铏熼€辫▓鏁搞€乄eb wallet锛弍rices锛廰dmission 濂戠磩鍙?PR #16 灏?main 鐨勬暣鍚堛€?- Native 鍒嗘敮 feat/G8L-125-gacha-native-storage-payout锛涘緟鎺?head 374458f7b116efe79d4a602fef71bdccc91aa8cb锛沵erge parents 鐐?2899b0bbc 鑸?main e2557f45锛屼繚鐣欐媿璩ｈ垏鎺夌巼閭勫師鍏╃窔鍏у銆?- 鏈椹楄瓑锛歊elease x64 Build exit 0锛?m:2銆丆L_MPCount=2銆丅elowNormal锛汸A C++ 175 cases銆丳owerShell 851 checks锛沢acha offline 10 tests銆佹棦鏈夊厡鎻?fixture 5542 checks銆佹柊 draw fixture 272 checks锛沵ain 鎺夌巼鑸囧崱鐗囩稉婵熷洖姝哥殕 PASS銆?- 鍚堜降鐭╅櫍鍘熷叐鍋?148锛?61 cases 鍏ㄤ繚鐣欙紝鑱泦 166锛屽姞 9 鍊嬭畝妯″瀷 cases銆傚儏宸插妾旀 stage锛屽師鏈?out锛廲ache 淇濈暀銆?- 涓嬩竴姝ワ細鏈?START 姝ｅ父鎺ㄨ嚦 control-log 涓︽牳閬犵寰岋紝鍍呮甯告帹閫佹棦鏈?Native 鍔熻兘鍒嗘敮锛屽啀鏍?SHA锛涗笉闁?PR銆佷笉 merge PR銆佷笉鐩存帹 main銆佷笉閮ㄧ讲銆?- 姝ｅ紡 map锛廳ashboard锛廌B锛忛儴缃茬洰閷勮垏閮ㄧ讲宸ュ叿鍧囨湭鎿嶄綔锛涙矑鏈夊煼琛岀敘鍑?server binaries銆俶igration 鍍呮彁浜ゅ師濮嬬⒓锛岀湡瀵?DB锛廲har-server ACK锛廝layer锛廈rowser锛廝roduction 鐨?NOT_RUN銆?
+Refs G8L-125
+
 ## 2026-10-15T01:58:24+08:00 | G8L-232 | START
 - model=gpt-6.1-sol effort=ultra
 - 工作：測試帳號全 GM 指令及測試角色卸載／重載 API；完成本機 CI、PR 複審、合併、單項部署、150112 QA。
