@@ -1,3 +1,73 @@
+## 2026-10-14T12:51:46+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW RESULT
+
+置頂審查紀錄：VERDICT=NOT CLEAN；PR_CODE_REVIEW=CLEAN；新增可重現的 PR 缺陷=0；LOCAL_CI=FAIL_BASELINE_REPRODUCED；CLEAN_RELEASE_X64=PASS；DO_NOT_MERGE=YES。整體 NOT CLEAN 的原因是本機回歸尚未全綠，20 項有效失敗均在 PR base 重現。gacha freeze 維持生效。
+
+固定審查：[Native PR #6](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/6)，head `8bb0df85817ebd235514c472b4b3262eb0d54e1a`，base `efd82db5834a6e0460764f32c7e3fbd76431230b`。結束前 connector 回讀仍為同 head、open、merged=false。啟動參數來源為 pr6-review-run/launch.ps1：gpt-6.1-sol、model_reasoning_effort=ultra、service_tier=default。START CONTROL_LOG commit `db6293de98f96ce1af37940635170ec6a9ecfa4e` 已普通 push 並核對遠端，Linear START comment `d34cfe66-6ab2-4337-97f5-4ada6b87a83d` 同文回讀一致。
+
+乾淨 checkout：使用 `git worktree add --detach C:\Users\Administrator\.codex\worktrees\pr6-review-run\src 8bb0df85817ebd235514c472b4b3262eb0d54e1a`，`git rev-parse HEAD` 與指定 SHA 完全一致，開始時 `git status --porcelain` 空白。Release 起跑前 obj、common.lib、pdb、ilk=0；未從其他 worktree 複用產物。第三方 Git 追蹤的 vendor libraries 由此 checkout 提供；common、ryml、libconfig 與所有 solution 產物均在此次 src 內建立。審查結束 tracked diff=0，測試產出的 out 目錄留存為本機證據。
+
+Release 精確命令（cwd=run/src）：
+
+```text
+"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe" rAthena.sln /t:Rebuild /m:4 /p:Configuration=Release /p:Platform=x64 /nologo /verbosity:minimal
+exit=0
+elapsed_seconds=147.988
+```
+
+相關輸出：`map-server.vcxproj -> C:\Users\Administrator\.codex\worktrees\pr6-review-run\src\map-server.exe`；map-server-generator、login、char、web 同樣產生。map-server.exe 長度 6,928,896 bytes，SHA256 `a125b180f4b0837f1174d012924ab5e8ca904e076c3b4b6a3812ec9e9e82593f`。全 solution log 只有既有第三方 fast_float_all.h 的 C4819 編碼 warnings，沒有 link failure。此次確認乾淨 Release 可連結；未重跑 Claude 的舊工作樹，舊失敗的精確成因未重新驗證。證據：release-start.json、release.log、release-result.json。
+
+本機 CI：先執行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/canonical-source-validation/run-offline.ps1 -OutputDirectory <run>/ci/canonical`，exit=1，第三個程式 quarantine 回歸失敗的 stderr 使 canonical runner 提前中止，results.json 未產生。已逐項續跑全部剩餘 canonical 子程式及 C++ M1 policy，沒有把提前中止當成完成。Canonical 合計 13 項，9 PASS／4 FAIL；另跑全部可獨立執行的 Native source／offline entry 與有效 CR3 cases，合計 85 項，65 PASS／20 FAIL。Release 與額外邊界證明各自記錄，不混入 85 項分母。
+
+每個有效 CI 命令、cwd、exit code、環境覆寫與原始 log 路徑均保存於 CI_COMMANDS.md、effective-ci-results.json；原始嘗試保留 ci/manifest.json、ci/results.json、ci-canonical-tail/results.json。兩個 Python compiler-output 案例先遭 gbk 解碼失敗，以 VSLANG=1033、PYTHONUTF8=1 重新執行後取得真正的 harness compile failures，兩個 pinned trees 相同；未修改 repository 測試。4 個外部情境缺輸入而標 NOT RUN，詳列在 evidence-summary.json：NativeLoader 需要 G8L-105 candidate/provenance；generated-registry 需要 Web sandbox header；CR3 g138_cash_fence 與 g138_baseline_delta 需要歷史 candidate-char.cpp／candidate-protocol.hpp。後兩者初次缺參數的失敗留存，已排除有效測試分母。Linux／macOS／所有 upstream packet-version build matrices NOT RUN，不宣稱跨平台 CI PASS。
+
+Base 核對：run/base 以 PR 的 exact base 建立獨立 checkout，只重跑失敗項。20 個有效失敗及 canonical runner 共 21 筆，head/base exit code 與主要錯誤訊息 21/21 一致。最初包含缺歷史輸入的兩筆，共 23 次原始 replay；兩筆已明確分類為 NOT RUN。詳見 baseline-ci/results.json、utf8-replay/results.json、failure-comparison.json。
+
+程式碼審查：
+
+* 存活／地圖：g8l_hub_regen.cpp:21-37 先檢查 state.active，並要求有效 hub map id、sd->m 等於 hub、sd->prev 非空。status_isdead 依真實 HP=0 判斷，死者 HP/SP decision 都為 0。fd=0 的 SERVER_AGENT 位於 pc_db，fd 僅控制圖示；未存放 sd 指標於 tracker。離圖後下一次 tick 清除 tracker 與借用圖示，logout 只移除 ID，不解參照已釋放 session。
+* 2%／進位：g8l_hub_regen.hpp:21-24 以 `(max * 2 + 99) / 100` 並以 max-current 封頂；max<=0 或已滿回 0。Native status_data 的 HP/SP/current/max 都是 uint32。最大中間值 8,589,934,689 小於 int64 上限；最大 tick 85,899,346 小於 status_heal 的 INT32_MAX。HP 與 SP 使用相同函式，沒有 32-bit 乘法中間值。超出 uint32 的任意 int64 輸入不屬於 Native 呼叫範圍，不宣稱此介面對任意 int64 無溢位。
+* 證明：test-hub-regen.py exit=0，23 source contracts＋19 policy cases、/W4 /WX。獨立 review_boundary.cpp 以 `max/50 + (max%50 != 0)` 當 oracle，262,156 組 HP/SP／封頂／死亡／離圖案例 PASS，涵蓋 max=0..65535、INT32_MAX、INT32_MAX+1、UINT32_MAX；回滿 tick 數 <=50。HP=0 的回滿測試屬純算術，沒有把死亡角色視為自動復活。Native status_heal 保留 Berserk 阻擋 HP 回復的原有語意，PR 已公開記載此限制。
+* 逐秒效能：每 1000ms 一次 map_foreachpc，總成本 O(P+H)，P 為 pc_db 全部角色、H 為 hub 角色；hub ID 每 tick 解析一次，沒有 SQL、磁碟讀寫或其他地圖尋路。Tracker 有 H 個 hash-node insert／clear，client hub 每人每秒一次圖示封包，即使已滿仍會刷新圖示。離線純政策 benchmark 全 hub 1,000／10,000／100,000 角色 p95 為 0.0476／0.9184／15.0837 ms；此數據排除 pc_db、status_heal、封包與其他 timer，Production tick／CPU／延遲 NOT MEASURED。現有證據未重現逐秒掃描缺陷，保留原實作。
+* 差異範圍：9 檔、+308/-0；只有 regen .hpp/.cpp、map.cpp 的 include/init、兩個 vcxproj 與 filters、兩個 regen 測試。`git diff --quiet efd82db HEAD -- src/map/persistent_agent.cpp src/map/persistent_agent_m1_supply_policy.hpp src/map/persistent_agent_m1_supply_*.hpp src/map/persistent_agent_m1_*.cpp db/import` exit=0。G8L-191／G8L-193 supply、item/import 與 Web 檔未動。CMake 和 Makefile 自動收集新的 .cpp，VS 兩個 map target 已登錄並實際建置通過。`git diff --check efd82db...HEAD` exit=0。
+
+唯讀驗收核對：hub.json 指定 40×32、arrival=(19,16)；來源 map_cache() 產生的解壓 cell[16*40+19]=0，為可行走地板，buff zone 為整張 g8l_hub。atcommand.cpp:595 的 @warp 解析 map 與 x/y，檢查 CELL_CHKNOPASS 後走 pc_setpos；該座標不觸發來源地圖的不可行走 fallback。atcommand.cpp:1371 的 @heal 負數參數走 status_damage，依當前 HP/SP 減目標值作扣除量可設定至 30%..50%，HP 保留至少 1；無參數的 @heal 會補滿。實際部署地圖、GM 權限、真人與 fd=0 live acceptance 均 NOT RUN，沒有對 Production 下指令。
+
+Review finding 處置：
+
+| ID | 發現 | 證據 | 處置 | 理由 |
+| --- | --- | --- | --- | --- |
+| R1 | 全套有效本機回歸 20 FAIL，canonical runner 亦 FAIL | exact base 重現相同 20 項與 runner，exit／主要錯誤 21/21 相同 | RETURN_TO_USER | 既有 Native／fixture 問題；修復涉及本 PR 世界樹 regen 以外的功能。保留 NOT CLEAN，沒有把 baseline FAIL 改稱 PASS。 |
+| R2 | 4 個歷史或跨 repo 情境沒有指定 fixture 輸入 | current head/base 中缺 candidate artifacts 或生成 sandbox header | RETURN_TO_USER | 記為 NOT RUN，不製造替代 fixture 或把缺參數錯誤當功能失敗。 |
+| R3 | Tracker 每秒掃描全 pc_db，hub 圖示每秒刷新 | source O(P+H) 與離線政策 benchmark | NO_FIX | 本輪未重現效能缺陷；正式延遲未量測，不擴增 scheduler／圖示治理。 |
+| R4 | generic int64 policy 對超出 Native 型別域的數值缺乏普遍 overflow 保證 | caller 全部為 uint32，UINT32_MAX oracle PASS | NO_FIX | 實際可達值安全，未把未授權的 generic API 擴張當需求。 |
+
+有效失敗清單（每項 head/base 都 exit=1）：
+
+| 測試 | 相同失敗原因 |
+| --- | --- |
+| `tools/pa-command-contract/Test-M1AttackObserveSource.ps1` | M1_ATTACK_OBSERVE_SOURCE_CONTRACT_FAILED: RecoveryCorrelation |
+| `tools/pa-command-contract/Test-M1DeathMaintenanceSource.ps1` | Exception calling "Substring" with "2" argument(s): "Length cannot be less than zero. |
+| `tools/pa-command-contract/Test-M1StopContinuation.ps1` | FAIL fixture identity m1_fixture_account_matches(found->second.sd->status.account_id, found->second.record.account_id) |
+| `tools/pa-command-contract/Test-RefineNative.ps1` | AssertionError [ERR_ASSERTION]: existing transaction execution invariance: const char* execute_service( |
+| `tools/pa-command-contract/test-combat-observation-sql.py` | AssertionError: all mob mechanics byte-invariant after observer removal |
+| `tools/pa-command-contract/test-cr3-direct.py:g138` | harness.cpp:80 C3927/C3613/C4430/C2146，來源抽取無法編譯 |
+| `tools/pa-command-contract/test-g112-supply-hub.py` | harness 缺 M1SupplyBuyRule.triggers 等成員，C2039/C2737 |
+| `tools/pa-goal-blocked/Test-GoalBlockedSource.ps1` | SAFE_IDLE_WITHOUT_REASON at line 7794 |
+| `tools/pa-hunt-safety/test-explicit-intent.py` | harness 缺 uint16／PersistentHpPotionRule 等宣告，C2065 |
+| `tools/pa-hunt-safety/test-funds-standby-travel.py` | harness 缺 chrif_teleport_ready／teleport_command／pa_tp 等，C3861/C2039 |
+| `tools/pa-hunt-safety/test-survival-routing.py` | ValueError: substring not found |
+| `tools/pa-idle-death/build-and-test-idle-death.ps1` | SOURCE_WIRING_MISSING: reflex called from poll for owned resident |
+| `tools/pa-kafra-save/build-and-test.ps1` | KAFRA_NATIVE_CONTRACT_MISSING: player_nearest_kafra_save(current_map, sd->x, sd->y) |
+| `tools/pa-reconnect-live-status/test-reconnect-live-status.ps1` | SOURCE_MARKER_MISSING static TIMER_FUNC(persistent_agent_poll) |
+| `tools/pa-rollout-gate/Test-PaRolloutGate.ps1` | FAIL dynamic_policy_source_used |
+| `tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1` | SYMBOL_MISSING:static TIMER_FUNC(persistent_agent_poll) |
+| `tools/pa-quarantine-idle-recovery/build-and-test.ps1` | QUARANTINED_DORMANT_RUNTIME_MUST_RELEASE_WITHOUT_RESTART |
+| `tools/pa-restart-restore/Test-PaRestartRestore.ps1` | FAIL defer_farm_body_found |
+| `tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs` | FAIL existing supply recovery regression |
+| `tools/pa-supply-recovery/test-supply-recovery.mjs` | FAIL P reconnect feasibility recognizes the Save Point service contract |
+
+交付與停止線：此輪只寫 review／測試證據與 CONTROL_LOG，Native tracked source 無修改。未合併、未部署、未啟動 rAthena/runtime、未讀寫 Production DB、未使用本機 GitHub API 憑證、未終止其他 run 程序。SOURCE／OFFLINE／BUILD 證據與 LIVE／PRODUCTION 保持分開。RESULT.md 記錄此筆 CONTROL_LOG 自身最終 SHA 與 Linear 同步 receipt；提交後不再追加遞迴日誌。整體 CI 維持 NOT CLEAN，PR 新增行為未發現可重現缺陷，審查到此交付。
+
 ## 2026-10-14T12:51:31.949+08:00 | G8L-171 | PR_B LOCAL_CI_PASS / REVIEW READY
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源 prb-diag-run/launch.ps1。START e5595acf6f723123fab1b8ae7bc948248b8ea68c 已普通 push、remote exact 核對，Linear 5e71a4ff-1261-46cc-b35c-bf02882126f7 同文核讀 PASS。
