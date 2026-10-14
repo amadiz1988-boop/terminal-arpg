@@ -1,3 +1,21 @@
+## 2026-10-14T15:22:42+08:00 | G8L-193 | Native PR #9 RESULT / LOCAL_CI_PASS
+
+Refs G8L-193；本批關聯 G8L-191、G8L-208、G8L-207、G8L-197、G8L-211。
+model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1。
+G8L-193 Native PR #9 已建立：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/9。body精確為Refs G8L-193；OPEN、merged=false，等待Opus review，不合併。
+branch=fix/G8L-193-afk-loop；head=cf9fac3d3f72c5559da2e80ffc73c382972ec5e9；base/main=81f88be352bd47e46d55d5fc0ae27b89f9dff33a。正常push成功，ls-remote與GitHub head精確核對PASS，source clean。
+START先於產品push：CONTROL_LOG f6a72d67a5219d7e744476a6ae4bf6d7bf42e3fa；Linear3f45a349-10b7-45e9-ac15-2403e64680e2，原文讀回PASS。PR建立15:20:23台灣時間。
+LOCAL_CI_PASS，exact head完整Native本機套件：head89項67PASS/22FAIL，base87項65PASS/22FAIL；失敗名稱與exit完全相同。兩側乾淨Release x64 Rebuild exit0／linked=true；四server exe大小及SHA256已保存。新增AFK兩個測試、stuck-farm、F8、disabled、TP final均PASS。
+原始完整套件與失敗保留。F8 fixture缺claim依賴以最小9新增／2刪除行修復；歷史38bbcb tree／126e6c7 fixture由其他run唯讀取入精確Git objects，首次9個793184 bytes，後補同fixture的chrif來源後共11個869515 bytes。最終完整重跑後只重播兩側受影響g138_tp_final，沿同runner.execute，保留原結果及supersedes_result；產品SHA、flags、工具鏈與成功build未改。既有22項FAIL仍FAIL，G8L-202另卡追蹤。
+193最終相對main16檔963新增／148刪除，3筆G193提交。CONTROL／Linear完整CI及失敗表在START原文；所有CI層級為SOURCE／EXTRACTED OFFLINE／BUILD，沒有宣稱GitHub hosted或LIVE通過。
+發布前open PR8，發布後Native4／Web5，共9，上限10。其他未開PR活動分支數未確認。
+成功build hash核對後只清理本run Git ignored .obj／.iobj／.ipdb／.ilk，共1020檔6635018806 bytes；source、exe/dll、pdb、receipt、test evidence及pycache保留。其他run沒有寫入，沒有終止非本run程序、paid tool、force push、main direct push或本機GitHub API憑證。
+Native191已於14:52:37合併，merge81f88be3；正式部署BLOCKED。15:21:41台灣時間最後唯讀核對仍fence42、driftCLOSED、leaseRELEASED、pendingnull；prb-fence43-run的APPLY_STARTED／FINALIZE_DONE均absent。保留gacha reserved fence43，不取得lease，不手改transaction／lease，不部署或restart。
+目前正式基線的read-only collector PASS，7552列hash／不存在狀態核對，五服務各1，OpenKore0，payload未變；Native191 exact candidate precheck尚未執行，無部署開始／完成檔。TEST_PLAYER env內容未讀取，角色／玩家／排行榜／經濟mutation0，真實AFK recovery0/2 NOT_RUN，Browser／玩家延遲NOT_MEASURED。
+Opus3 LOW已記G8L-208 follow-up，617a86e3-c5dc-45f7-b0d9-820ef94970f6，同文讀回PASS。207／197 Native／211依原順序等待191部署驗證，未施工、未建立分支或PR；211卡已唯讀取得。
+下一步：Opus審查G193 exact head；gacha owner完成fence43/finalize後，依新current baseline接續191既有KRM正式部署與兩輪真實驗收，再依序做207／197 Native／211。此次沒有新增使用者批准要求。
+Artifacts=C:/Users/Administrator/.codex/worktrees/g191-merge-deploy-run，RESULT.md為UTF-8繁體中文台灣時間，MERGED.txt、PR193.txt、BLOCKED.txt、CYCLE_ACCEPTANCE.json、OPUS_REVIEW_NEEDED.txt與各收據完整保留。產品無未推送READY項目；run artifact為本機交付。本筆日誌自身提交及Linear同步於此後執行，最終ids寫FINAL_RECEIPTS.json與RESULT.md，不遞迴補日誌。
+
 ## 2026-10-14T15:19:16+08:00 | G8L-193 | Native LOCAL_CI_PASS / PUSH AND PR START
 
 Refs G8L-193。
