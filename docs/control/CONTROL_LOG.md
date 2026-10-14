@@ -1,3 +1,16 @@
+## 2026-10-14 15:01 台灣時間 | G8L-205 / G8L-189 / G8L-184 | 專案管家 14:59 裁定：205 LOCAL_CI_PASS；189、184 重做 START
+
+Refs G8L-205, Refs G8L-189, Refs G8L-184
+
+**G8L-205 判定 LOCAL_CI_PASS**（feat/no-identification，head 6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f，base efd82db5834a6e0460764f32c7e3fbd76431230b）
+- 比對證據：head 共 20 個程式，15 PASS、5 FAIL；base 共 17 個程式，12 PASS、5 FAIL。5 項失敗和 base 逐項相同，沒有新增失敗：quarantine build-and-test、PaRestartRestore、auto-farm-target-acquisition、supply-recovery、M1 policy。
+- 新增 C++ 57/57、轉換 8/8、card economy 26 checks 都通過。Release x64 Rebuild exit 0，clean-validation.json=PASS。
+- 證據檔：ci-189-205-184-run\ci-comparison.json、ci-comparison-readable.json、ci-native-full\、ci-native-base-full\、ci-native-build\、ci-native-base-build\。
+- open PR 只剩 1 個名額，保留給 193。205 先不推送、不開 PR，有名額再推。
+
+**G8L-189 START**：帳號工具搬到 tools/，從根本解決工具放錯位置的問題，不走 release 路徑審。新 run g189-184-tools-run（gpt-6.1-sol，ultra，Fast 關閉）。搬完後重跑本機 CI，和 main 基準比對。只在本機做，不推送。
+
+**G8L-184 START**：拆成兩條分支。工具 commit 906403e3 自己一條分支。package.json（aee68af6）另開一條分支，之後走 release 路徑審，也要送 Opus 審。不放寬 KRM 規則。只在本機準備，不推送。
 ## 2026-10-14 14:22 台灣時間｜G8L-209 赫斯提亞美術 PAUSED
 
 使用者於 14:22（台灣時間）暫停 G8L-209 全部赫斯提亞工作（卡片圖重畫與七福神做法查詢）。分支 art/G8L-209-hestia（69446c36）僅保留本機，不推送；目前沒有執行中的程序。
