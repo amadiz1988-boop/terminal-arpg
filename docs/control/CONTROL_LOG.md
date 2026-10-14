@@ -1,3 +1,12 @@
+## 2026-10-14T08:21:38.300+08:00 | G8L-171 | gb-gacha27 PR61 DELTA FIX START
+
+- 任務：依 gb-gacha27-run/PROMPT.md 修正 PR #61 三項 finding，既有分支 fix/G8L-171-private-assets-policy，已知 head=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7，origin/main=c7f6e98d353a7582ca2d153c255e1ec1c212241a。實際 model=gpt-6.1-sol effort=ultra，依本輪 launch.ps1；未切換模型。
+- FIX_MINIMAL：寬鬆 WEB<sha4> 交易格式只限 gacha private-add；補 c7f6e98d 非 gacha WEB_ONLY 路由回歸、特定錯誤碼與 assets/mutation_scope/adapter/uppercase SHA 變異測試；更新 G8L-171_WEB_ONLY_PREREQS.md。範圍預估3至5檔、約100行，保留歷史6B18、owner、前代、Native/SQL、rollback與exact digest。
+- 推送：既有產品head已核遠端；本輪產品變更尚未執行／提交／推送。本筆日誌提交與推送尚未執行，成功後同文留言Linear並讀回；日誌自身SHA與同步結果在RESULT回報。
+- 測試：先重現一般WEB_ONLY被KRM_WEB_MAIN_SCOPE封鎖，再執行直接回歸與GitHub CI；目前尚未執行。本輪被測為來源准入及tooling路由，Unit/Component與既有隔離fixture，不使用Test Acceleration，不重跑遊戲前置。
+- 部署：NOT_RUN，Production writes=0；不合併#61、不部署、不寫Production、不發布authority。首頁/API p50/p95/操作/long task/FPS NOT_MEASURED，本批為工具修正。
+- 下一步：三項修正及CI綠後，先推送control-log READY，再同文留言Linear G8L-171並核讀，STOP等Opus delta review。待決策事項無新增。全專案進行中分支數未確認；既有scripts/__pycache__與本機run證據保留。
+
 ## 2026-10-14T08:18:55.133+08:00 | G8L-105 / G8L-106 | SOURCE CHECKPOINT / CI WAITING
 
 - 工作：model=gpt-6.1-sol effort=ultra。兩個 Native PR 保留待審：G8L-106 #4，head=e697967400d5e4a885ac78944477216284ab05b1；G8L-105 #5，head=98ad9b1fd2391a6d816ac4aba76a39a0acdf2082。來源基線 Native main=953340a867b90d0f19de301ba146a70225e059b3，兩任務分支均正常推送，remote exact PASS。
