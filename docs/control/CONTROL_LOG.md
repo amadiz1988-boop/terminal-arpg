@@ -1,3 +1,13 @@
+## 2026-10-14T08:18:55.133+08:00 | G8L-105 / G8L-106 | SOURCE CHECKPOINT / CI WAITING
+
+- 工作：model=gpt-6.1-sol effort=ultra。兩個 Native PR 保留待審：G8L-106 #4，head=e697967400d5e4a885ac78944477216284ab05b1；G8L-105 #5，head=98ad9b1fd2391a6d816ac4aba76a39a0acdf2082。來源基線 Native main=953340a867b90d0f19de301ba146a70225e059b3，兩任務分支均正常推送，remote exact PASS。
+- Web companion：terminal-arpg fix/G8L-105-zeny-battle-log，head=3ddf88feff0f3b612585507105c73cceab859d8d，正常推送且乾淨；task 檔限定兩個 PR，第三個跨倉庫 PR 待澄清，branch/patch 已可審查。
+- 實測卡片種類 NORMAL592/BOSS60/MVP57，差異均0；1168筆匯入 Rate=500/1000/1000，九張 conflict cards 保留BOSS。卡片 fixture26與種類/掉率/區塊hash PASS；Native extracted97、drop契約37、Web19與projection PASS。卡片測試已接入既有RE資料CI。
+- GitHub CI 尚未全綠。已修正實際 Clang 四處 narrowing 與 Make/CMake 三個測試 main 重複連結；完整 matrix 重新執行。首筆 G106 commit 描述遭管線轉問號，保留已推送歷史；輸出編碼已修正，後續中文 commit-F 訊息正確。
+- log_zeny建議保留來源0，combat outlet不依賴獨立zenylog。Production存取=0；merge/deploy/DDL/live/Browser=NOT_RUN；體驗量測NOT_MEASURED。指定其他run/worktree沒有操作。
+- 下一步：等 exact heads CI全綠，依實際失敗做最小修正，更新PR與RESULT.md，保留待審；三條產品ref均已推送，沒有未推送產品修改。全專案進行中分支數未確認。
+- 本筆日誌自身 commit/push/Linear 尚未執行，完成後於对話回報。
+
 ## 2026-10-14 08:20:30 +08:00 G8L-188 PR60 READY【補登 BACKFILL】（Claude Cli 管家）
 
 補登說明 = PR #60 先前已回報專案管家 READY，但未寫正式 READY 紀錄；依專案管家指示補登，非新事件。
