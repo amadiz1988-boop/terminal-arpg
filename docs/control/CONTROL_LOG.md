@@ -1,3 +1,17 @@
+## 2026-10-14T20:56:58.661+08:00 | G8L-106 | PR #12 exact-head admin merge DONE
+
+狀態：MERGE DONE。model=gpt-6.1-sol effort=ultra service_tier=default；owner=n12-review-run。
+Native PR #12 CLOSED／merged=true，merge SHA=35c55b9d9986295c69456ba1398c65e4e2668bd8；GitHub merged_at=2026-10-14T12:53:25Z。遠端 main 與本機 origin/main 均已核對同 SHA，merged tree 與被審查 head 22d26da5968693e4baa1e348947dc540d8216669 全等，無新增未測來源差異。
+執行 gh pr merge 12 --repo amadiz1988-boop/ghost-island-rathena --merge --admin --match-head-commit 22d26da5968693e4baa1e348947dc540d8216669，exit 0。沿用 merge commit 方式，未 force、未部署、未碰正式機、未修改作者 source。
+合併前一刻重讀本 run 全部 DECISIONS 與最新 rescue-api-run/DECISIONS_2052.md，內容限定另一個 Web 本機修正；無 Native/#12 禁令。執行前再次核對裁定內容 hash 未變。PR OPEN／MERGEABLE，head 與指定 SHA 完全一致。
+VERDICT=CLEAN：HIGH=0／MEDIUM=0／LOW=1；L1 README 5% min/max 文件缺漏採 NO_FIX。來源卡片 RE 1423／PRE 505／import 0 差異 0；非卡片 RE 11914／PRE 4514 對 upstream/main 差異 0；conf drop 設定差異 0。
+本機 CI：YAML 192/192＋cache 241/241 PASS；fixture 26/26 PASS；突變負向 4/4 正確拒絕；main 負向 exit 1、Source/RE 1174 差異；Native PRE Debug／RE Debug／Release x64 3/3 PASS（570.156／647.078／66.61 秒）；card synthesis policy 75/75、source guard PASS。自有 build/python/MSBuild/cl 均已退出。hosted 17 FAILURE／19 CANCELLED，未當 PASS；SQL/run-once、跨平台及 runtime/TEST_PLAYER/LIVE NOT_RUN。
+CONTROL_LOG START=b21936935d54530a7951b1fc3d9cf5b9252ef348；RESULT=d63b6fb5250dbfad33996645dfa30ff2b8229fef；MERGE START=4af5784b4cbb6e6b67ad968f20950fda9aae4d52，前三條 push/readback PASS、conflict markers=0。
+PR review comment=6168742626（完整內容已讀回相符）；PR 授權 comment=6168774443，原文「使用者 08:49 授權，以本機 CI 代替」已讀回完全相符。
+Linear START=7500f488-21f0-4b04-b22e-4f251d98f42c；Linear RESULT=4dbc9575-54ef-4e7f-846d-89c924734cdb。本條 push 成功與 conflict markers=0 後貼 Linear MERGE DONE 並完成本 run RESULT.md。
+GitHub repository 的 delete_branch_on_merge=true，合併後 head branch ref 已不存在；本窗 merge 指令未要求刪除分支。review worktree 保持 detached HEAD=22d26da5，run 文件均未提交。
+證據：n12-review-run/evidence/merge-gate.json、merge-command.json、merge-receipt.json、review-comment-receipt.json、authorization-comment-receipt.json 及本窗 CI logs。G8L-106 整張產品卡狀態維持，Native 合併不代表正式機已採用。
+
 ## 2026-10-14T20:56:30.203+08:00 | G8L-171 | START 已知不穩定測試放行（專案管家 20:54）
 
 model=gpt-6.1-sol effort=ultra；命令來源：fence43-r5-run/launch.ps1。Web main 與 refs/heads/pin/gacha-web-6678ce85 均已核對為 6678ce857216781f798ae715fada05ddfdcb2f9e；release PC10_G8L169_WEB6678_FORWARD_20261014 的 SHA256 為 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B；authority 遠端為 8332e06593d6c62b27329b1a96c163a942a45a91。
