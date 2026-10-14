@@ -1,3 +1,12 @@
+## 2026-10-15T05:33:21.4738027+08:00 | G8L-102 | main-ci-baseline-run FINAL；cleanup BLOCKED_BY_POLICY
+
+model=gpt-6.1-sol effort=ultra；本run launcher已核對。
+- PR #100 已MERGED，head=7d0d7ae751962fa12779629a0475f1bdff48fd91，merge=27ef2571103b7ab962da3b0295321c80fde89e5f。CLEAN限指定修正；整體CI仍有1項已比對main的Merchant失敗，RETURN_TO_USER；無部署。
+- 收尾量測：npm已將原node_modules junction改為C槽實體目錄，41655檔、587651658 bytes；E槽原依賴目標為空。這偏離原E槽放置計畫，dependency-placement.json保存實測，RESULT.md如實列程序偏差，不宣稱符合原依賴容量配置。
+- 自動核准審查拒絕清除本run依賴與暫存目錄，回覆blocked by policy；該刪除未執行，沒有換工具重試。cleanup-receipt.json保存拒絕及5個保留目錄；worktree及本機分支保留，遠端分支已因合併不存在。
+- RESULT.md已修正UTF-8呈現並包含branch／head／PR／逐步CI／先存失敗歸因／review／merge與清理限制。check-debug-tool-evidence --final PASS，測試、審查、合併raw證據與source.patch保留。
+- 指定scope成果及合併完成；Merchant修復與被拒絕清理未擴做。其他worktree、程序、Production未動；全專案進行中分支總數未盤點。外部留言限明示PR操作，Linear未授權而未執行。本筆自身commit/push尚未執行，收據寫入RESULT後停止。
+
 ## 2026-10-15T05:31:37+08:00 | G8L-211 | g98-f1-fix2-run START
 
 - model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
