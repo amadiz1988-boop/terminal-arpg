@@ -1,3 +1,15 @@
+## 2026-10-15 07:18:55 UTC+8 | G8L-90 | g104-review-run RESULT REVIEW_ONLY NOT_CLEAN
+
+model=gpt-6.1-sol effort=ultra；本run launcher及fresh codex exec argv核對。獨立審查read-only／ephemeral、exact head14ea19b8b5f2230485dc48de5f948fdac005006c、固定main858f68457a7db23f9ddc34dfdf44d7cedad77ddd，CLI exit0，VERDICT=NOT_CLEAN。
+兩項P2／FIX_MINIMAL交作者：test-merchant-category-browser.mjs:132只驗3列，桌面4／4／1仍全測PASS；:50-61 BUY未核對效果，停用合成BUY狀態變更後desktop數量2→2／Zeny100000→100000，mobile數量1→1／Zeny100025→100025仍全測PASS。fresh review以獨立元件反例證實，本run另以headless完整Browser重播證實；原產品與全部原始assertions不變，診斷副本僅在指定E:。
+完整本機ci.yml5步＋repo checks6步，两邊各11項；NEW=1，Player tooling main63/63對head62/63，merchantCatalogIdentity未宣告，head未含main cf5493e2修正，RETURN_TO_USER交作者整合。KRM兩邊631PASS/0FAIL/1SKIP；head單元207/207，main213/214有5000ms ro-world timeout，兩邊該檔blob相同，NO_FIX並保留首次失敗，不重跑全套／放寬timeout。其餘lint、TypeScript、structure、entrypoint、syntax、diff均PASS。
+正常exact-head Browser desktop1280×900與mobile390×844各11casePASS，pageErrors0／failedRequests0，整份7.953秒。兩個negative反例卻PASS，故正常PASS不消除finding。證據scope僅ISOLATED_BROWSER_FIXTURE；Native、Player、Production及UI／API p50/p95／long task／掉幀 NOT_RUN／NOT_MEASURED。
+07:16:08 UTC+8遠端讀回PR head與review相同、PR OPEN；作者EXITED.txt已存在，PID45104未查到。main已前進6726f3f8d774f3372cb09543c7651f49527e0888，該新main完整CI未量測，本表只代表固定基準。NOT_CLEAN與NEW=1使合併門檻不成立，REVIEW_ONLY；未MERGE START、未合併授權句、未merge／deploy。其他open MERGE START不盤點，因本輪無合併資格。
+START588d8d837766bbb2bb7deff801b84d80a37b5783已普通push/readback，Linear同文留言f0b61484-3a63-461f-84b2-44b6f26f6d9f成功。NOT_CLEAN findings已發PR並GET同文核對：https://github.com/amadiz1988-boop/terminal-arpg/pull/104#issuecomment-6180617589。本筆結果置頂普通push/readback後立即Linear同文；本筆自身commit/push尚未執行，完成收據與留言連結回填RESULT.md。
+報告：C:/Users/Administrator/.codex/worktrees/g104-review-run/RESULT.md、REVIEW-104.md；raw CI、review events/exit、Browser screenshots及反例原始bytes/hash在E:/codex-task-data/g104-review-run/ci-output。容量preflight PASS，預估4GiB；repo/governance/npm-cache/TEMP/TMP皆在E:，無Native clone。失敗launcher與不正規化fixture的invalid診斷保留並排除產品CI；PR陣列計數錯誤另保留invalid原收據，07:13:33 corrected盤點Web6＋Native5＝同卡9組，未新開PR。
+Tracked source/index乾淨，僅CI生成未追蹤scripts/__pycache__/留在E:，未commit。產品分支與main推送0，只有control-log普通快轉；無force、保護變更、review bypass、flag、DB writes、server conf、Production、服務或他run程序操作。自啟CLI／CI與Chrome headless自然退出並finally關閉，無可見工作視窗。
+原始獨立審查／比較／回件工作已完成，finding逐項有處置；技術修正交#104作者，本reviewer停止。遊戲內容待使用者決策：無。
+
 ## 2026-10-15 07:18:03 +08:00 | G8L-105 | g62-zeny-run START Web PR #62 與 Native PR #5 同步及審查
 
 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 實際命令列核對；服務端模型未另量測。
