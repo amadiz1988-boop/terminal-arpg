@@ -14651,3 +14651,13 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 專案管家 21:19 主線。model=gpt-6.1-sol effort=ultra，service_tier=default。worktree pr76-delta-run。
 - 審查 head cf496711（含 e1ee7054 與合併 main 89b80553，另有 Opus 35393946、cf496711）；差異基準 fa7235f0。
 - 只審查與跑測試，結論發 PR、CONTROL_LOG、Linear G8L-216；不合併。作者 Claude Opus，sol 獨立審查。
+
+## 2026-10-14 21:25 | G8L-222 | 21:2x 收斂
+專案管家 21:18–21:19 收斂：主線只留救 150040、fence43-r3 部署、#76 sol 複審（pr76-delta-run，START 21a7b025，PID 44864）。不開新卡、不開新窗、不硬停。
+- g223-portal-loop-run（G8L-223）：PID 31580 launch／17792 codex 仍在跑；已寫 DECISIONS_2122_STOP.md，等安全點停止。
+- g225-supply-route-run（G8L-225）：launch 19108／codex 43152 仍在跑；已寫 DECISIONS_2122_STOP.md，本卡併入 G8L-222，結果寫入 RESULT.md 供 G8L-222 使用；Linear 標為 G8L-222 的 Duplicate。
+- native-split-2014-211-run（G8L-211）：PID 47376，已寫 DECISIONS_2122_STOP.md。
+- supply-weight-slider-run（G8L-222）：21:11 已結束（EXITED.txt，BLOCKED.txt），2 個本地 commit，分支已是 feat/G8L-222-supply-weight-slider，DECISIONS_2111.md 已是 G8L-222；不需 STOP。恢復時可開 PR（比 193 先佔位子）。
+- openkore-native-run（G8L-219）：PID 43224 已不在，EXITED.txt 存在；不需 STOP。
+- G8L-125 krmfix-run：21:19 已結束；暫存 worktree 與 __pycache__ 留待辦。
+- 未動：rescue-api-run（G8L-220，PID 43112）、fence43 部署 run、Claude 31188。
