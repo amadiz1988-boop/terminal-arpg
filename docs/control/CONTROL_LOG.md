@@ -1,3 +1,14 @@
+## 2026-10-14T21:06:46+08:00 | G8L-216 | G8L-216: PR 76 合併最新 main 解衝突與 FAILED_ROLLBACK_PENDING RESULT（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG b3112339、Linear 21f87f9d。授權：專案管家 20:36 指示＋20:39 裁示。
+- PR #76 新 head cf496711f43ed96134932cce02ce94f609bae1c0（fa7235f0 → 89b80553 merge origin/main 6678ce85 → e1ee7054 re-pin → 35393946 FAILED_ROLLBACK_PENDING → cf496711 獨立 re-pin 至 35393946）。git merge，未 rebase、未 force push。
+- 衝突：只有 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN（本分支 24c41098 vs main 4510056b）；合併時採 main 結構與 pin，main 其他 20 檔自動合併全保留；再以獨立 commit 改釘。
+- 20:39 裁示：deploy 自動回滾未達 ROLLED_BACK（ROLLBACK_PENDING／ROLLED_BACK_DATA_PENDING）時回 FAILED_ROLLBACK_PENDING，CLI 輸出 status 與 receipt deploy_result 可見，receipt status 維持 ROLLBACK_PENDING 可重試。回歸測試「a failed deploy whose automatic rollback stays pending reports FAILED_ROLLBACK_PENDING」修正前失敗、修正後通過；另 3 項原把未完成回滾誤標為 FAILED_ROLLED_BACK 的測試已改預期值。文件 single-item-deploy-v1.md 補兩個失敗狀態定義。
+- 測試（依序，main 6678ce85 → 最終 head cf496711）：工具測試 main 無此檔／head 25/25；vitest 146/146 兩邊同；完整 KRM main 612/614（1 fail）、head 637/639（1 fail，同為 Windows CRLF token port，CI 跳過；HP60 與 continuation 自檢 PASS）；Structure PASS（AGENTS.md 399 行）；Scenario dry-run exit 0。合併 head 89b80553 改 pin 前 NOT_TOOLING 2 項，改 pin 後 PASS。origin/main 推送前後皆為 6678ce85。
+- 請 @Codex sol 審查最新 head cf496711f43ed96134932cce02ce94f609bae1c0（取代 fa7235f0）。
+- 未部署正式機、未 merge PR、未 push main、未讀正式機目錄、未讀或輸出帳密、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-216
 ## 2026-10-14T21:05:28.939+08:00 | G8L-171 / G8L-212 | RESULT BLOCKED：v2 prepare 的 inherited-control 准入拒絕
 
 model=gpt-6.1-sol effort=ultra。fence43-r5-run 結果 STATUS: BLOCKED V2_INHERITED_CONTROL_INVALID；WEB_READY=NO。已依專案管家 20:54 (B) 先推送已知不穩定測試放行 START（e467ba94a7c85988eb0dbfa368cfcdc6874507ea），Linear G8L-171 留言 fddc8529-b920-4e97-9943-b2e81f24424b 已同文讀回。
