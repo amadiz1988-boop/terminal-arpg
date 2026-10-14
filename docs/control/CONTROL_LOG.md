@@ -1,3 +1,15 @@
+## 2026-10-14T18:05:00+08:00 | G8L-106 | G8L-106: 卡片掉率統一 500 倍單項部署 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源為本 run launch.ps1。依使用者 2026-10-14 17:58 正式部署授權執行。WORKSPACE_ROOT=C:/Users/Administrator/.codex/worktrees/cardrate-deploy-run；日誌專用 checkout=control-log-local，branch=control-log。時間均為台灣 UTC+8。
+
+範圍卡：正式 Native 的 item_rate_card、item_rate_card_boss、item_rate_card_mvp 統一設為 50000。驗收為 runtime 倍率讀回、隔離測試帳號登入與掛機打怪、回滾指令及 START／RESULT 雙處同步。問題等級正確；最小解為唯讀查 import 覆寫鏈，保留生效 overlay 前一版，僅改三項設定，再用 reloadbattleconf 或等效套用。預估一個正式設定檔的三項值及本 run 紀錄／證據。reload 無法使用時才採只重啟 map-server；驗證失敗立即回滾。
+
+其他掉落倍率、card min/max、Native #5 Zeny、程式碼、DB schema／玩家資料修改、完整 KRM 部署均排除。不夾帶 main 其他變更，不改 branch protection、不 push main、不 force，不碰 bc9a3a33／_tmp_clog.md，不寫其他 worktree，不殺非本 run 啟動的程序。密碼與金鑰只讀 C:/Users/Administrator/.ro-secrets/，不輸出內容。測試限既有專用帳號，隔離公開排行與真實玩家。
+
+已唯讀核對 cardrate-calc-run/CARDRATE_QUICK.md：正式 overlay 與 runtime 尚未查證，DEPLOY_PLAN.md 尚未發現。既有 g191-merge-deploy-run/RESULT.md 及 prereq-sweep.mjs 提供正式服務根目錄 C:/Users/Administrator/ghost-island-production/ro-stack；本次不沿用其完整版本部署流程。上述 cross-worktree provenance lookup 為使用者指定參考，僅讀取。
+
+本筆先以 UTF-8 置頂、git commit -F、push 前 pull --rebase、普通 push、遠端原文及零衝突標記核對，成功後才同步 Linear G8L-106。此刻正式機讀取／寫入／reload／restart 皆為 0；新舊倍率、card min/max、LIVE 冒煙均待實查，沒有預先宣稱 PASS。完成後依同規則寫 RESULT 並同步 Linear，最後在本 run 交付 RESULT.md。
+
 ## 2026-10-14T18:05:40+08:00 | G8L-193 | Native #9 LOW-2 修正＋Web PR #73 開立 RESULT
 
 - 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium。START：CONTROL_LOG 40f049f9／Linear ab6188de。授權：專案管家 17:44（17:52 重述）。
