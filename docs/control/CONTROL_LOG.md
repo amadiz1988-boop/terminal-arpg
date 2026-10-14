@@ -1,3 +1,10 @@
+## 2026-10-14T21:39:36+08:00 | G8L-112 | START 拍賣場現況盤點（Claude Opus）
+
+model=claude-opus-5-5 effort=medium（Claude Code CLI，使用者電腦 cmd /c 隱藏視窗）。
+工作：拍賣場 G8L-112（寄售／收購＋郵件，防複製兩段式確認）只做盤點，不改程式：讀 Linear 卡與留言、10/10 之後 Web 與 Native 的程式碼、分支、commit、PR，回報已完成、離玩家可用還缺什麼、預計步驟；手續費、上架期限、上架數量上限、價格上下限、郵件保留期等遊戲規則列成問題問使用者，不自行決定。
+worktree：.codex/worktrees/auction-112-run（Web main 6678ce85，detached）；Native ghost-island-rathena 只用 git 唯讀查看。
+授權：使用者 21:29／21:30 經專案管家轉達，另開 Opus 窗平行執行；專案管家核准 CONTROL_LOG 與 Linear 寫入。
+禁止：不讀正式機目錄、不做全檔案系統搜尋、不 push 程式碼、不 force push、不 merge、不部署、不呼叫正式機。
 ## 2026-10-14T21:36:23+08:00 | G8L-125 | 倉庫扣卡裁定與轉蛋收尾 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1、Codex CLI 命令列及本 session turn_context。
