@@ -15145,3 +15145,8 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - model=gpt-6.1-sol effort=ultra（v162 啟動器，Serena off）；PID 48676
 - worktree：.codex\worktrees\deploy-precheck-run，branch chore/G8L-216-deploy-precheck（base b94410d5）
 - 範圍：single-item-deploy.mjs 加 precheck（API 探測、SELECT 查表、150111 可用性）＋ plan 預演；AGENTS.md 部署規則；開 PR 不合併；不碰正式環境與 pr76-merge-deploy-run
+## 2026-10-14 22:52 | G8L-125 | START wrap-up 重開（v162，接續 3dcc93d0）
+- model=gpt-6.1-sol effort=ultra（v162 啟動器，Serena off）；launcher PID 42276；codex PID 41548
+- 前次 PID 37008 / START 490a17c0 自 ~22:10 卡在「Reconnecting... waiting for network」，CPU 60s 無進展；僅停該 process tree；partial 存於 .g125-evidence\stuck-37008-2250\
+- worktree：.codex\worktrees\g125-wrapup-run（detached 3dcc93d0 = origin/feat/G8L-125-gacha-web-transaction）；push 目標 HEAD:feat/G8L-125-gacha-web-transaction；不 reset、不碰其他 run
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
