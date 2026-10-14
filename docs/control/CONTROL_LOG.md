@@ -1,3 +1,13 @@
+## 2026-10-14T08:44:36.191+08:00 | G8L-105 / G8L-106 | FOLLOW-UP START
+
+- 工作：依 g105-106-src-run2/PROMPT.md 執行。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 的實際命令。沿用 Web fix/G8L-105-zeny-battle-log head=3ddf88feff0f3b612585507105c73cceab859d8d；Native G106 PR #4 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9，G105 PR #5 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad，均已推送。
+- 範圍：建立第三個跨倉庫 Web PR，內文 Refs G8L-105；核對 codex/g8l105-design-b-tool 是否被取代；修正實際 CI 失敗，最新三 PR 全綠後停止。合併、部署、Production 存取均禁止。
+- 現況：GitHub 連接器本輪核讀兩個 Native exact heads，各十個 workflow failure；代表 CMake job115614320848 無 steps。前輪 UI 註記為 Actions 付款或支出上限阻擋，本輪將保存最新 CI 證據；帳務設定未變更。
+- 舊分支：head=9a82a96165a4731fe787daf879ddb9a8e3565027。該分支八個轉換工具、規則、測試與文件在目前 main 和新 Web 分支均缺少，初步結論為未取代；逐檔差異核對後保留並說明。
+- 測試：來源沿用前輪證據，本輪尚未修改來源、執行新測試或重跑 CI。部署/DDL/live/BROWSER_UI=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED。Production 存取=0。
+- 分支：本輪沿用三條產品 ref，不開新分支或 worktree；全專案進行中分支數未確認。所有既有產品修改已推送；本輪產品提交尚未執行。
+- 下一步：發出 Web PR、核 exact heads 與 CI，完成旧分支處置及 RESULT.md。日誌自身 commit/push/Linear 尚未執行，完成後於對話回報。
+
 ## 2026-10-14T08:37:01.562+08:00 | G8L-105 / G8L-106 | SOURCE DELIVERED / CI BLOCKED
 
 - 工作：model=gpt-6.1-sol effort=ultra。Native PR #4 G8L-106 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；Native PR #5 G8L-105 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad。兩分支均已正常推送且 remote exact PASS，保留待審。
