@@ -1,3 +1,13 @@
+## 2026-10-14T17:10:00+08:00 | G8L-212 | Web PR #72 唯讀差異複審 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；來源：本 run launch.ps1。head=5c844f786ea554976f0f4cc17a8cfe077d0e5f8b；差異=5a006f72..5c844f78；開工 fetch 後 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+範圍：驗證 CONTINUATION_SELF_CHECK_PIN main 前例與 pin 後工具差異、測試完整性、全頁鎖定及小地圖／彩虹橋各自視窗縮放規格，並跑完整本機 CI 與 pinned main 失敗清單比較。世界樹維持不可縮放。
+唯讀邊界：產品 tracked 檔零修改；不 commit／push PR 分支、不 merge、不 deploy、不讀 Production 或秘密目錄、不操作 eris-run、不終止其他程序、不使用付費工具。僅本資料夾審查產物及 control-log 新條目。
+範圍卡：問題等級正確；最小解為差異與既有測試配對驗證；預估 3 份交付報告、CI／重現證據及 2 筆日誌，約 200 至 400 行報告。每項發現以 RETURN_TO_USER 或 NO_FIX 結案，產品修正交 owner。
+本 START 日誌提交及推送尚未執行；本機 CI 尚未執行；Browser／LIVE／Production 未測。發布順序為 CONTROL_LOG START 推送核讀後 START 同文同步 Linear；RESULT 推送核讀後 PR #72 及 Linear 留言；最後寫 DONE.md。bc9a3a33 與 _tmp_clog.md 保留。
+
+Refs G8L-212
+
 ## 2026-10-14T17:08:34.832+08:00 | G8L-171 | 16:58 裁定接續與 FENCE43 驗證 START
 
 model=gpt-6.1-sol effort=ultra。來源：本 run 使用者任務、17:03 最高優先更新與 launch.ps1；執行目錄 merge68-fence43-run，自有 GitHub clone repo 及 control-log 工作樹。
