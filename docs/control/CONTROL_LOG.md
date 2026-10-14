@@ -1,3 +1,12 @@
+## 2026-10-15 02:44:11 +08:00 | G8L-211 | START astra-wake fallback polling
+- model=gpt-6.1-sol effort=ultra（依使用者指定及本 run launcher 設定；服務端實際模型未量測）。
+- 原始需求：wake 遺失、埠關閉或停用時，PA command pickup wall-clock max <=500ms 並保留裕度；有效 wake 維持 <50ms，限制 PA 自身排程成本。
+- 基底已 fetch 並核對不變：Native feat/G8L-227-pa-wakeup-native 83d088ffbb10e4402846e33f965a6dfef68d17db；Web feat/G8L-227-pa-command-wakeup 7163a4e77e4215e91f0ded24db5a634bd5a2cc0e。
+- 路由：本 run 內 native、web、control-log 為獨立 clone；產品分支 feat/G8L-211-astra-wake-fallback-polling，依指定 G8L-227 head 起步。保留原 poll env 解析語意並文件化有效 command polling 排程。
+- 驗證：Native Release x64 incremental /m:1、MultiProcessorCompilation=false；先每 60 秒檢查其他 MSBuild/cl；harness wake N>=300、packet lost 與 port closed 各 N>=30，列 p50/p95/max；Web npm test、changed-file lint、完整 lint 既有失敗分列。
+- 推送：尚未推送本筆或產品分支；本筆先推 origin/control-log，再推產品 source；不開 PR。
+- 邊界：不部署、不合併、不 push main、不重啟服務、不讀正式 DB 憑證或操作正式資料、不改 transaction/lease/production control；不碰使用者列明的其他 run、不 kill 其他程序。
+- 下一步：完成最小修正與本機測試，推送功能分支，於本 run 寫 RESULT.md；真實 DB、Player 與正式負載驗收不在此次執行範圍。全專案進行中分支數未確認。
 ## 2026-10-15T02:43:13+08:00 | G8L-227 | START PR #91 獨立 CLEAN 複審
 - model=gpt-6.1-sol effort=ultra（使用者指定；服務端實際模型未量測）
 - run=pr91-rereview-run；專用 clone 位於本 run/control-repo，後續使用本 run 內隔離 PR 與 main checkout。
