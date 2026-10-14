@@ -1,3 +1,18 @@
+## 2026-10-15 07:47:39 UTC+8 | G8L-231 | g97-s4u-run MERGE START Web PR #108
+
+model=gpt-6.1-sol effort=ultra；本run launcher與fresh-context reviewer命令列已核對，服務端模型未另量測。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/108；branch=fix/G8L-231-s4u-restart；EXACT_PUSHED_HEAD／REVIEWED_HEAD=452caf97220a6663a8ab48e075011d51ec532ca7；固定CI main=6726f3f8d774f3372cb09543c7651f49527e0888，目前main=c16370a0d01ca1173db80edb7883ae796acfc819。後進main沒有改動本題五runtime檔、mock／wrapper／操作契約；沒有聲稱在新main重跑全CI。
+根因與修正：移除SYSTEM專屬UserId門檻，接受Administrator／S4U，GUID helper沿用canonical完整principal與RunLevel。維持session0、hidden、probe、state／exit／receipt／PID／世代／listener／ready、IgnoreNew與復原。五檔35新增25刪除，CONTROL_LOG產品diff0，遊戲內容0。canonical task未重新註冊或修改，無密碼。
+完整本機CI：main及exact head兩邊各12項全部exit0；Player tooling63／63、KRM631 PASS／0 FAIL／1 SKIP、unit214／214、restart mock55→58 PASS、console12 PASS、structure／scenario／lint／typecheck／entrypoint／PS parse／diff全部PASS。npm ci成功且兩邊lock blob相同。NEW_FAILURES=0；map timeout與KRM flake本輪兩邊皆未觀測，沒有使用未重現的flake豁免。
+獨立fresh-context codex exec --ephemeral／read-only，CLI exit0，VERDICT=CLEAN，受審head完全相同。親讀五檔diff、launcher/helper呼叫鏈、本機ScheduledTasks API參數與官方S4U定義；無finding，原始review hash=c7a286b285f806b3db3b683a697c3e4af4f9f092dcd526dc642223edb2132c51。Production／實機未驗證，source及mock界線保留。
+START control-log d6631f2100b2e415b910f710ff748b1dc0f5cc26已普通push/readback；Linear b0e5fb9c-5fc5-4e78-b81f-648e8bc4d4ce同文成功且先於產品push。開PR前7組小於10；目前Web3＋Native5，配對2組，共6組。
+OTHER_OPEN_MERGE_START=0：最新Web/control-log全部START對照目前open PR；Native main CONTROL_LOG唯讀核對；#104／#107均MERGED且RESULT已置頂，無其他open合併。merge-audit.json保存當下收據。
+Hosted test因GitHub帳戶付款／額度限制job未啟動，annotation已核對；不操作帳務或啟用付費工具，依使用者08:49本機CI授權處理。
+下一步：本筆置頂單檔普通push/readback並立即Linear同文成功後，重核對head與互斥，在PR經body-file發精確留言「使用者 08:49 授權，以本機 CI 代替」，只用gh pr merge 108 --merge --match-head-commit 452caf97220a6663a8ab48e075011d51ec532ca7。讀回MERGED／parents／tree後立即MERGE RESULT雙同步，再正常清理本次產品分支。
+RESULT.md已列後續parent單項部署五runtime檔完整目的地及SHA256，exact Git blob bytes已在E:匯出；本run不部署、不接觸Production、不重啟、不DB寫入、不改flag或task身分、不force/main直推/保護變更/review bypass/kill他run程序。自啟CI與review均hidden自然退出。遊戲內容待使用者決策：無。
+本筆自身commit/push及Linear尚未執行，完成收據回填RESULT.md。
+
+
 ## 2026-10-15 07:46:02 UTC+8 | G8L-102 | g102-svcentry-run MERGE RESULT Web PR #107 MERGED
 
 model=gpt-6.1-sol effort=ultra；獨立review同model/effort、read-only/ephemeral、exit0，VERDICT=CLEAN。
