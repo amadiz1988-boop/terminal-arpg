@@ -1,4 +1,5 @@
 import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {isGachaAction} from '../ops/ro-stack/gacha-transaction.mjs';
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -332,14 +333,15 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
 });
 test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
   const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
-  const old=p=>execFileSync('git',['show',`${base}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
+  const merchantBase='55c76954a82c82b5fdc33bfbdb28ba62c9c58be8';
+  const old=(p,pin=base)=>execFileSync('git',['show',`${pin}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
   // krm-frozen.css (refine glass stage), kafra-ui.css/kafraSurface (Jensen film) and styles.css (login lofi, Heimdall wide film):
-  // user-authorized restyles 2026-09-28/29, integrated in CI824 Successor10. Merchant/Refine surface markup stays frozen.
+  // user-authorized restyles 2026-09-28/29, integrated in CI824 Successor10.
+  // Merchant includes the accepted G8L-28/90 categories; Refine retains the dispatch pin.
   for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
-    const p=`ops/ro-stack/dashboard/${f}`,b=old(p);
-    // G8L42 binds the authoritative display name in the existing tag only.
+    const p=`ops/ro-stack/dashboard/${f}`,b=old(p,f==='merchant-frozen-ui.mjs'?merchantBase:base);
     // G8L-86 applies the Project Control Refine display name in the existing title slot only.
-    const a=read(p).replaceAll('\r\n','\n').replace("shop?.displayName??shop?.npcName??''", "shop?.npcName??''")
+    const a=read(p).replaceAll('\r\n','\n')
       .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
@@ -354,7 +356,7 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
-    AUCTION_ACTIONS,worldTree:createWorldTreeServer({HttpError:Error})});
+    AUCTION_ACTIONS,isGachaAction,worldTree:createWorldTreeServer({HttpError:Error})});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){
