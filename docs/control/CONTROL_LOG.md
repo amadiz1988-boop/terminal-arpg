@@ -1,3 +1,14 @@
+## 2026-10-15 07:02:44 UTC+8 | G8L-228 | g99-review-run START
+
+model=gpt-6.1-sol effort=ultra；參數依本 run launch-v162.ps1 核對，服務端模型未另量測。
+工作：Web PR #99 error-frame v2，以普通 merge commit 同步最新 origin/main；完整本機 CI 比較 main，只修 #99 新增失敗，再由獨立 codex exec 審查精確已推送 head。
+分支：fix/G8L-228-error-screen-frame-v2；初始 head=61e03b0d4583296cbb07824789c4d71094a34458；目前 main=858f68457a7db23f9ddc34dfdf44d7cedad77ddd。產品 merge／push 尚未執行。
+治理：本筆僅寫 control-log 分支且置頂，普通推送及 Linear 同文留言均成功後才執行任何 merge。符合 CLEAN、零新增失敗、無其他開啟 MERGE START，另寫 MERGE START 並即時同步 Linear、送出指定 PR 授權句，再以 match-head 合併；完成即寫 MERGE RESULT 並同步 Linear。
+儲存：repo/governance/cache/tmp/CI 大型輸出均在 E:/codex-task-data/g99-review-run；容量 guard PASS，新增尖峰估計 4GiB。CI 使用 Node22；測試 fixtures 僅本機隔離，保留原始結果。
+驗收範圍：ci.yml 全項、repo 單元／lint／tsc／入口、service-entry 相關回歸及必要隔離 Browser；正式 Player／Production 未量測。
+邊界：不部署、不觸及 Production／DB／旗標，不 force push／rebase／直接 push main／變更保護／繞過 review，不終止其他程序。CLI 隱藏視窗。
+下一步：本筆推送及 Linear 讀回後同步分支、CI、獨立審查；遊戲內容待決策無。未開新 PR，開立 cap gate 不適用。
+
 ## 2026-10-15 07:02:34 UTC+8 | G8L-234 | g234-run START
 
 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端模型未另量測。
