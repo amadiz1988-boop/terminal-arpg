@@ -1,3 +1,11 @@
+## 2026-10-15T00:07:15+08:00 | G8L-125 | START g125pol：Native 轉蛋政策解鎖（依 2026-10-15 00:04 裁定）
+- model=claude-opus-5-5，launcher C:\Users\Administrator\.codex\g125pol\run.cmd
+- worktree g125-native-gacha，分支 feat/G8L-125-gacha-native-storage-payout @4d0d77b6
+- 範圍：兌換比例 1/10/50、限 709 張已確認卡（repo 無清單則留槽位）、每次 1~50 張、無每日上限、插卡裝備／綁定／租借不可兌、精鍊機無週上限；時裝機維持 GACHA_POLICY_PENDING；貨幣 ID 留 TODO_CODEX_TOKEN_ID 槽位，未設定前發幣路徑維持 GACHA_POLICY_PENDING 且無價值移動
+- 只 push 本分支；不開 PR、不合併、不部署
+
+Refs G8L-125
+
 ## 2026-10-15T00:06:36+08:00 | G8L-103 | START pr80-deploy-run：PR #80 複審與本機 CI（不合併、不部署）
 - model=gpt-6.1-sol effort=ultra，codex-cli 0.162.1，launcher worktrees\pr80-deploy-run\launch-v162.ps1（隱藏視窗）
 - worktree pr80-deploy-run\repo，detached 於 PR #80 head 44a9f7e6
