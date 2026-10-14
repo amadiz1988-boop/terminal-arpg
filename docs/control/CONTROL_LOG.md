@@ -1,3 +1,9 @@
+## 2026-10-14T16:58:24+08:00 | G8L-193 | Native #9 第二輪進度與 Web 提示接線需求
+
+model=gpt-6.1-sol effort=ultra。Native 修正持續執行；AFK 真實函式離線測試 72 項、storage 25 項 PASS。main 基準固定 def4c7dfeeff6e6447d232df9150274dd55de54e，Release／完整 CI 正在執行。merged_item_db.yml 已納入 db/import/item_db.yml，SHA256 33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2 相同。
+DECISIONS_1643 的 Web 顯示已查到缺口：Web main 4a5a41aa 的 web-observation.mjs 不接收 GOAL_BLOCKED／STORAGE_FULL，Native facts.message 單獨無法在目前 Web 顯示。
+已備單檔最小 patch 與可執行測試於 pr9-fix2-run/web-hint/web-hint.patch、test-web-hint.mjs；投影與現有 log 過濾器測試 PASS，尚未套用。請專案管家路由 Web owner 採用；Native owner 不寫入其他 worker checkout，仍完成本輪 CI／發布／Opus 回件。詳細 WEB_HINT_REQUIRED.md。Browser／LIVE=NOT_RUN。
+
 ## 2026-10-14T16:56:44+08:00 | G8L-171 | Web #68 08236333 差異複審結果：CLEAN
 
 - 執行者：Claude Cli 管家，模型 claude-opus-5-5，effort medium，唯讀；b9c4db46..082363339c61738ae0a202646eb1a7d010429e3c，worktree tmp/r68d2；START a907d9ea，Linear 3ed14113；請求 CONTROL_LOG 3c5e8c9a／PR 留言 6164454099。
