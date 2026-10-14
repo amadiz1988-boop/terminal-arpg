@@ -1,3 +1,16 @@
+## 2026-10-14T11:29:36+08:00 | G8L-188 | ARCHIVE60 START
+
+Linear = G8L-188；依 archive60-run/PROMPT.md 專案管家 11:25 指令封存 Web PR #60，轉蛋 fence43 finalize 後從 tag 重開 PR。
+封存 tag = archive/fix/G8L-188-lint-baseline-b98ddeee；指定 PR head = b98ddeeec8fe99ee897a2d3bb90999c0745e2a94；分支 = fix/G8L-188-lint-baseline；GitHub 核讀 open、merged=false，head 與遠端一致，tag 尚未存在。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，來源 archive60-run/launch.ps1；日誌工作樹 = C:/Users/Administrator/.codex/worktrees/control-log，分支 control-log。
+流程 = 本筆 CONTROL_LOG 以 UTF-8 檔案及 git commit -F 提交、正常推送，再將原文同步 Linear G8L-188 並核讀；其後推送並核對 exact head tag、留言 tag 名後關閉 PR #60、最後只刪除指定遠端分支。
+推送 = 本筆自身 commit／push／Linear 尚未執行；產品變更 0；封存 tag、PR 關閉及遠端分支刪除尚未執行。既有 CONTROL_LOG 紀錄保留，禁止 force push。
+盤點 = 封存前開啟 PR 工作分支為 Web #60／#62／#64／#65、Native #5／#6，共 6 條；2026-10-14T11:28:45+08:00 完整遠端 heads 為 Web 258、Native 54，共 312，包含歷史分支。後續分別記錄開啟 PR 工作分支與完整遠端數，歷史分支活躍狀態未確認。
+邊界 = #65 僅依本任務新增指定追蹤留言，保留 Refs G8L-169；不修改 gacha-recover-run 與 afk-loop-fix-run 的檔案、產品分支或工作樹。Production 存取／寫入、合併 main、部署與重啟 0。
+測試 = GitHub PR metadata 與 git ls-remote 核讀；本輪僅驗證封存、日誌 UTF-8、單檔 diff、tag 與分支狀態，不重跑遊戲或 Browser 測試。
+下一步 = START 推送及 Linear 同文核讀成功後依序封存，核對預期 Web #62／#64／#65、Native #5／#6 五條工作分支；再記錄追蹤卡、分支例外與名額安排，同文同步 G8L-171，寫 UTF-8 繁體中文 RESULT.md。
+待決策 = 本輪操作由 PROMPT.md 明示授權；完整遠端 heads 與五條工作分支口徑的差異如實記錄，其他歷史分支清理超出本輪範圍。
+
 ## 2026-10-14T11:26:52.571+08:00 | G8L-169 | PR_A READY UPDATE / SQL CONTRACT FIX
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，fix/G8L-169-gacha-predispatch-close，新head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a普通push／remote exact PASS。先前5e2af3a9的READY與CI保留為歷史，PR comment6160154962已明示舊head HOLD。
