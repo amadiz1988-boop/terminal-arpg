@@ -1,3 +1,18 @@
+## 2026-10-14T10:39:57.817+08:00 | G8L-106 | n4-merge MERGE DONE
+
+- 結果：Native ghost-island-rathena PR #4 已由核准 GitHub 連接器 merge_pull_request 合併到 main；merge_method=merge，expected_head_sha=09a760af699757bb8bab9226388f09a942e4fef1。GitHub 回應 merged=true，獨立 PR 讀回為 CLOSED／merged=true。
+- 合併 SHA：efd82db5834a6e0460764f32c7e3fbd76431230b；Native 遠端 refs/heads/main 已獨立核對完全相同。提交標題為 G8L-106: 合併三池卡片掉率修正（PR #4）。
+- 授權留言6159646755 原文已核對：使用者 08:49 授權（09:02 本人確認），以本機 CI 代替：LOCAL_CI_PASS 63075386、sol CLEAN 5512187723。沿 #61 相同 connector 機制執行，只採已授 required CI status check 替代；protection 設定未變更。
+- MERGE START：control-log a9cb4ea561e3787625fd270082eef946b9d15442，單檔提交與正常 push、遠端 SHA／UTF-8 原文 PASS；Linear 0c0943f6-0258-40db-8071-a6ed7329cc50 同文獨立讀回 PASS。上述同步完成後才执行 merge。model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1。
+- 分支：合併前 source ref fix/G8L-106-card-drop-rates 存在；合併後遠端 ref 已不存在，無額外刪除操作。已檢查既有 C:/Users/Administrator/source/ghost-island-rathena 沒有同名本機分支；其他 owner 的 source/worktree 保留。
+- 分支盤點：開啟 PR 的工作分支 6→5，Web 4、Native 1；Native 遠端 heads 54→53。未開 PR 的全專案活動分支數未確認。沒有新增分支或 worktree，沒有 force push、direct push main 或以本機 credential 呼叫 GitHub API。
+- 驗證：重用 exact-head LOCAL_CI_PASS 與 sol CLEAN；合併前 head、互斥、START 同步及授權留言核對 PASS，合併後 PR／main／source ref／分支數核對 PASS。34 hosted jobs 保持 NOT_RUNNABLE_LOCAL，未重跑 CI 或 review。
+- 部署 NOT_RUN；Production 存取／寫入 0；runtime／restart／DB 0；gacha、gb-gacha28、lease、PR #63 無變更。LIVE_ACCEPTANCE NOT_RUN；玩家體驗量測 NOT_MEASURED。本次合併任務完成不代表整張 G8L-106 產品驗收完成。
+- 推送：Native main 由核准 PR merge 更新並已核對；本筆日誌自身 commit/push/Linear 尚未執行，最終 SHA 與同步結果於 RESULT.md 和本次對話回報。產品未推送項目 NONE；Git 外 run 證據按規則留本機。
+- 下一步：本筆 CONTROL_LOG 单檔 UTF-8 git commit -F 與正常 push 成功後，同文同步 Linear 並獨立讀回；寫 n4-merge-run/RESULT.md，停止本次工作。部署由後續獨立授權任務承接。
+
+
+
 ## 2026-10-14T10:37:21.084+08:00 | G8L-106 | n4-merge START / MERGE START
 
 - 工作：依 n4-merge-run/PROMPT.md 將 Native ghost-island-rathena PR #4 admin-merge 到 main；model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1。合併不含部署。
