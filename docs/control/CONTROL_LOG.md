@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## 2026-10-14T17:27:38+08:00 | G8L-212 | Web PR #72 唯讀差異複審 RESULT
 
 判定：NOT CLEAN；LOCAL_CI_PASS（head 無 main 以外的新失敗）。HIGH 0／MEDIUM 1／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，已核對 launch.ps1。
@@ -11,6 +12,21 @@ viewport 先前 finding 結案 NO_FIX：依使用者裁定保留 maximum-scale=1
 START=b51426bd39c511792cc1340bfe04578ba7802182 已推送，Linear START=90801796-e026-44b2-b770-812cccb3cfc8 已同文核讀。本 RESULT 自身 commit／push 尚未執行，推送核讀後才貼 PR #72 與 Linear G8L-212 同文留言，再寫 DONE.md 回執。審查完成；PR 合併與部署驗收不通過。
 
 Refs G8L-212
+=======
+## 2026-10-14T17:27:49.320+08:00 | G8L-171 | START：修復 FAILED_CLOSED fence42 後的 fence43 正向准入
+
+model=gpt-6.1-sol effort=ultra，已核讀本 run launch.ps1。授權來源為專案管家 17:23 及本次直接指示；本 run fence43-admission-run，產品分支 fix/G8L-171-fence43-admission，基線 origin/main e4fa1ed35286f02c1dd7a41d59d2588e73702af1，現有 HEAD 同值。
+
+前次 BLOCKED CONTROL_LOG 37e801a8cdf1c30958b129bddd63201ecea1a619 與 context/RESULT.md 已核讀。正式狀態依前次唯讀證據為產品 FINALIZED fence41、最新控制 FAILED_CLOSED fence42；本次尚未刷新正式機，保持歷史證據標籤。
+
+範圍卡：修復 predecessor reader、main forward pin 與 authority publisher，使既有證據契約明確認得已關閉 fence42，從 fence41 產品基線推導 fence43。驗收：41 FINALIZED 加42 FAILED_CLOSED可放行43；前任未關閉、ACTIVE、fence gap及重用均拒絕。問題等級為正確，最小解沿用現有 composite predecessor 驗證，補直接回歸測試；預估6至8檔、约400行。
+
+紀錄：本 run 自有 control-log clone，僅置頂新增 CONTROL_LOG，UTF-8、git commit -F，push前pull --rebase，普通push後核讀遠端與零衝突標記；推送成功後才同步Linear原文。此條寫入時產品修正、測試與推送皆尚未執行，日誌自身SHA與同步結果於提交後另行回報。
+
+下一步：定位正規 successor/predecessor 契約，完成正反例與完整本機CI，與同版main比較失敗項目，普通push產品分支並開PR，內文Refs G8L-171，計入G8L-171名額組。RESULT依序CONTROL_LOG、Linear，最後本資料夾OPUS_REVIEW_NEEDED.txt含head SHA與PR編號。全專案進行中分支數未確認。
+
+部署、重啟、正式機写入、state/transaction/lease手改、合併及fence43執行均不在本run範圍。bc9a3a33、_tmp_clog.md、eris-run及其他run保持原狀。沒有新增遊戲、Native或UI功能；玩家延遲與Browser驗收本run NOT_MEASURED／NOT_RUN，正式上線另接續。
+>>>>>>> 340aa88 (G8L-171: 開始修復 fence43 正向准入)
 
 ## 2026-10-14T17:24:03+08:00 | G8L-197 | PR #69 CI-H1 與三項 KRM 差異修正 RESULT
 
