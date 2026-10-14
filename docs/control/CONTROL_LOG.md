@@ -1,3 +1,16 @@
+## 2026-10-15T03:14:14+08:00 | G8L-28 / G8L-222 | RESULT 單項部署 20261015T025027-g8l28-g8l222 重上成功（專案管家 03:01 核准，未再複審）
+- 不確定事項：18 張表未備份、也未對 information_schema 線上核對（不讀密碼就沒有 DB 存取方式）；清單由 dashboard.mjs 啟動 SQL 靜態解析而來（PR #94）。世界樹「戰鬥中進入」與「回世界樹」按鈕未實測（QA 角色無補給、0 Zeny，無法掛機或離開 g8l_hub）。
+- 清單：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json（20 程式／索引檔＝原 19＋world-tree-services/services/merchant.json；231 圖示中 3 張相同略過，實換 228）
+- 路徑檢查：候選所有靜態 import／new URL 讀檔的路徑，正式機缺的 9 個都在清單內；本項沒有新增動態路徑讀取。
+- 試啟動：staging 副本（ops 複製，.local／public／node_modules 用 junction）跑 8798 埠；/api/health ok、/api/merchant 回 9 類合計 348；試啟動行程已關閉，staging 已刪除。
+- 備份：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\prev\（13 檔，重用前次備份，換檔前已逐檔核對 SHA）
+- 時間：換檔 03:05:49–03:05:50（248 檔）；停舊 dashboard PID 39156 03:05:53；排程啟動新 PID 24468
+- 在線：/api/health ok:true；3307=9348、6901=36828、6122=13668、5122=10416、8788=24468
+- Smoke（QA 角色 QATester74）：世界樹選單可開；商人 9 類、分頁切換（武器 106、寵物用品、生活雜貨 55）、圖示正常（生活雜貨 50/50 張載入）；手機 390 可橫向滑到生活雜貨。截圖在 C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\smoke\
+- 觀察：桌機 1280 分類列在正式機顯示為單排可捲動，不是 3×3（正式機缺 main 的其他前端改動），不擋部署。
+- 18 張表 PR #94（docs/G8L-229-startup-tables 65c8cad7）。未 force push、未用 gh。model=Grok Bot executor
+
+Refs G8L-28 G8L-222 G8L-229
 ## 2026-10-15T03:13:36+08:00 | G8L-231 | START map 換 exe 安全重啟與停機預算
 
 - model=gpt-6.1-sol effort=ultra cli-0.162.1；已核對本 run launch-v162.ps1 的 CLI 路徑、model 與 effort，服務端模型未另量測。
