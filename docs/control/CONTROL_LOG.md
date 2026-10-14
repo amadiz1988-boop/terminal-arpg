@@ -1,3 +1,13 @@
+## 2026-10-15 01:58:39 +08:00 | G8L-227 | BLOCKED astra-wake 本機交付與分支推送
+- model=gpt-6.1-sol effort=ultra，依使用者指定紀錄值；run=astra-wake。
+- 工作完成：Native loopback UDP + 既有 socket/timer 喚醒，10ms 目標防抖、每次 64 封包上限與 shutdown cleanup；Web INSERT 成功後 fire-and-forget 通知，stat 沿用角色鎖、終態讀回、payload hash 與 pending 阻擋。Native 7 檔，Web 6 檔，dashboard.mjs 淨減 23 行。
+- 分支與 SHA：feat/G8L-227-pa-wakeup-native = 83d088ffbb10e4402846e33f965a6dfef68d17db，來源 58350bcbca56f737aa8cd8974a6ccbe5ba822a61；feat/G8L-227-pa-command-wakeup = 7163a4e77e4215e91f0ded24db5a634bd5a2cc0e，來源 origin/main 581af4c2aa6d3f229f996717f7b661a3b5f4d850。兩分支已非 force push，ls-remote 與本機 head 一致，兩工作樹 clean。
+- 本機結果：Native Release x64 /m:1、MultiProcessorCompilation=false 編譯 PASS；harness assertions PASS；Vitest 12 檔 203 tests PASS；新增 7 tests PASS；4 個新增 JS 檔 oxlint PASS；結構、syntax、diff check、active entrypoint PASS。300 次實際 UDP + rAthena socket/timer，模擬 DB/Native command pickup：p50=31.6179ms、p95=32.1700ms、max=33.3214ms；100 個並發 stat 全 CONFIRMED，stale_revision=0。
+- 驗收阻擋：完整 lint 27 個既有錯誤，lint scope 完全未修改；額外 service-entry 腳本 21 個失敗，原來源 commit 亦重現 mock 缺失。封包丟失/埠關閉仍以 500ms timer 取指令，deterministic deadline PASS；外部 max 分別 506.4/507.5318ms，硬性 wall-clock <=500ms 未達成。沒有修改原 dispatcher 20ms 粒度。
+- 證據邊界：DB、revision CAS 與 stat 執行為模擬；真實 DB、Player、Browser、Production acceptance NOT RUN。Native source preflight 固定根目錄拒絕此次 worktree，依本次使用者明文授權，以 canonical remote、shared git dir、來源與 ancestor 另核，未修改工具或宣稱 preflight PASS。
+- 部署：無；未操作 pid 41988、8788、正式 DB 或服務重啟，未編輯 g227-n208、未 kill 程序、未開 PR、合併或 push main。其他 MSBuild 占用時每 60 秒等待；自己的 harness 以 STOP 正常退出。
+- 交付：C:\Users\Administrator\.codex\worktrees\astra-wake-run\RESULT.md 與 BLOCKED.txt；RESULT 列出全部 source head、量測、review 處置與未來 exe/dashboard/modules/stack config/ro-stack/map-launcher/dashboard-service 所需調整。產出與日誌留本機，全部產品 source 已推送。
+- 下一步及待決策：既有 lint/測試阻擋 RETURN_TO_USER，owner 未確認；正式負載與 DB 實測、部署 port、manifest 及新版 g227 基底整合留待部署工作。沒有新的產品操作待執行，全專案進行中分支數未盤點。本筆日誌自身 SHA 與 Linear 同步結果於 RESULT 與對話另報。
 ## 2026-10-15 01:58:03 +08:00 | 開始
 - Linear 任務：G8L-233
 - 做了什麼：開始正式機來源基準唯讀盤點，核對指定 Native、Web、前端、public/ro 與設定檔的 SHA256、Git 來源及部署紀錄。public/ro 按目錄彙整；model=gpt-6-astra effort=medium（本 session turn_context）。
