@@ -1,3 +1,27 @@
+## 2026-10-14T17:20:28.119+08:00 | G8L-171 | FENCE43 BLOCKED：缺少 FAILED_CLOSED fence42 後的正向准入契約
+
+model=gpt-6.1-sol effort=ultra。執行於 merge68-fence43-run 自有 repo/control-log；本條為使用者指定任一前置條件失敗的終點回件，FENCE43 未派送。
+
+A 已完成：裁定 CONTROL_LOG f8151f4e5abd285b228297e4df455e0bcfc72118、Linear 9179dd09-a7a3-48f5-93f8-ffdc5ec375f0 同文核讀 PASS。B 全部跳過：PR68 merged、head 082363339c61738ae0a202646eb1a7d010429e3c、merge/canonical main e4fa1ed35286f02c1dd7a41d59d2588e73702af1，前一 run EXITED 已核實。MERGE START 68f4f8006d0efbdf28306587d1ef7ad6fb80199b；MERGE DONE CONTROL_LOG 3bb0041ebf4e578f408973ad39c2b7520c4df66e。更正交接引用：Linear ccb76d4a-9151-4854-8eb2-6954bc7408c2 是 MERGE START，實際 MERGE DONE 留言為 20470849-6837-4440-bcd0-3f3b1e8db673；兩筆均已核讀，保留原紀錄。
+
+C(1) BLOCKED。M4 已由一般 atomic Git push 發布 authority 1ae97763d6462298e0c160a86bfec05897db672b，verifier e4fa1ed3，fingerprint E0A9F8523E8694D2C152BFA092AF12DB76FDBAD0E44DA58CC3A59AB099D0B32C。此為舊 FAILED_CLOSED 交易的 closure-only 重新登記，實跑驗證 precheck/close PASS，apply/recover-web-payload 皆回 GACHA_CLOSURE_ACTION；新 PC10_G8L169_WEBE4FA_FORWARD_20261014 尚無 admission。
+
+唯一完整唯讀 sweep 17:14:02.550 至 17:15:42.496、99.946秒，20項檢查，Production state bytes 未變。首個實際阻擋為 KRM_WEB_ONLY_INPUTS_PREDECESSOR_NOT_CURRENT。krm-web-only-inputs.mjs:125-133 明文要求產品 FINALIZED fence41 同時是目前控制 fence；正式 state 為產品 fence41、最新控制交易 FAILED_CLOSED fence42。krm-web-main-pin.mjs:23-26 同樣要求 transaction FINALIZED fence41；krm-web-authority-publication.mjs:73 仍固定 predecessor lease 90a7785d 及 next_fence42。新 fence43 正向 release 無法用現行已審工具產生及發布。private_inherited_git_contract 的 null.product 為前置拒絕後的 wrapper 連帶錯誤，列 NOT_RUN_DEPENDENCY，不宣稱 private asset 損壞或遺失。
+
+C(2) PASS：舊交易與計畫新交易無 allocation gate 或 executor.lock.json；pid35788已結束；再次掃描排除 collector/ancestor 後無 deploy-dashboard-manifest.ps1 行程。初次命中自身 PowerShell 指令文字的原始證據保留，正確判定依 FENCE43_PROCESS_RECHECK.json。
+C(3) 歷史 owner PASS：journal、web-only-plan 及 state closure 均為 HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1，lease 4ae56880-ce65-4d9e-acc9-e787bc0eec66、fence42。新 owner 按 canonical WEB_FORWARD_OWNER 核對為同值；新 lease/transaction binding 尚未准入，維持 NOT_ADMITTED。
+C(4) NOT_RUN_AFTER_C1_BLOCKED：Node recovery 成功演練尚未執行，保持派送門檻未通過。Production recovery 實跑亦 NOT_RUN。兩項接受風險維持原裁定：失敗 lease ACTIVE 與正式 Node recovery 尚無 live 成功證據；本 run 未以演練 PASS 代替實跑。
+
+D apply LOCKED／工具驗收／TEST_PLAYER desktop/mobile／finalize 全部 NOT_RUN，分段耗時不適用；新 lease 建立0、部署/重啟0、玩家 mutation0。TEST_PLAYER 唯讀資格 PASS，char150105/account2000163、group0、isTest=true、activeCommandCount0；憑證內容未輸出或另存。
+
+E 已建立 G8L-213「轉蛋 PR68 六項 LOW 根因修正與回復驗證」及 G8L-214「Web payload 回復成功後 ACTIVE lease 的正式結案合約」，皆 team G8L、G8L-171 子卡、Backlog，根因修正時點為轉蛋 finalize 後。六項逐條追蹤，lease 根因由214負責，213引用其證據。
+
+必要接續：G8L-171 owner 以新 canonical PR 補齊經驗證的 FAILED_CLOSED 控制 predecessor、main forward pin 與 publisher next_fence43 契約，保留產品 fence41及舊closure歷史，產生新正向 release/admission；同head CI/CLEAN後重新登記及全綠 preflight，再完成非正式 Node recovery 成功演練與新 owner/lease 核讀，才能 apply LOCKED、工具/TEST_PLAYER、finalize。按使用者 C 停止線，本 run 不以 run-local patch、手改 JSON 或舊 fence42 發布替代缺失契約。
+
+現行正式基線維持 Web74290a56、Native208b9d6a、產品 PC10_G8L162_HP60_NATIVE_FORWARD_20261012，控制fence42、drift CLOSED、實體lease RELEASED、pending null。source tracked clean；產品source新增commit0，未執行PR72/67合併或191部署；bc9a3a33、_tmp_clog.md、其他run與pycache未修改。全專案進行中分支數未確認；本run證據留本機，CONTROL_LOG/authority refs已依上文發布。
+
+本 BLOCKED 先單檔UTF8 commit-F／pull--rebase／普通push及postpush markers檢查，再Linear同文核讀，最後交付RESULT.md與BLOCKED.txt。READY / DONE = NO / BLOCKED。
+
 ## 2026-10-14T17:18:52+08:00 | G8L-184 | PR #70 Opus NOT CLEAN 修正與 G8L-197 作廢檢查 START
 
 model=gpt-6.1-sol effort=ultra，設定來源：pr70-opusfix-run/launch.ps1。授權：專案管家 2026-10-14 17:13（台灣時間）。
