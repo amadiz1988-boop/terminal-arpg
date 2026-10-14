@@ -1,0 +1,28 @@
+{
+  "id": "G8L-125-gacha-web",
+  "category": "web",
+  "ref": "origin/main",
+  "source": "files of merge 4439a055 (PR #10, G8L-125) under ops/ro-stack, read at origin/main",
+  "files": [
+    "ops/ro-stack/dashboard.mjs",
+    "ops/ro-stack/dashboard/app.js",
+    "ops/ro-stack/dashboard/card-alchemist-film.mjs",
+    "ops/ro-stack/dashboard/card-synthesis-ui.mjs",
+    "ops/ro-stack/dashboard/gacha-shell.mjs",
+    "ops/ro-stack/dashboard/index.html",
+    "ops/ro-stack/dashboard/job-change-ui.mjs",
+    "ops/ro-stack/dashboard/kafra-surface.mjs",
+    "ops/ro-stack/dashboard/kafra-ui.css",
+    "ops/ro-stack/dashboard/merchant-frozen-ui.mjs",
+    "ops/ro-stack/dashboard/poc/gacha-v1/app.js",
+    "ops/ro-stack/dashboard/poc/gacha-v1/check.html",
+    "ops/ro-stack/dashboard/poc/gacha-v1/index.html",
+    "ops/ro-stack/dashboard/poc/gacha-v1/live.html",
+    "ops/ro-stack/dashboard/poc/gacha-v1/preview-server.mjs",
+    "ops/ro-stack/dashboard/poc/gacha-v1/styles.css",
+    "ops/ro-stack/dashboard/refine-frozen-ui.mjs",
+    "ops/ro-stack/dashboard/service-entry-session.mjs",
+    "ops/ro-stack/dashboard/service-entry.mjs",
+    "ops/ro-stack/gacha-media.mjs"
+  ]
+}
