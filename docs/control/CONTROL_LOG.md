@@ -1,3 +1,12 @@
+## 2026-10-14T10:50:21.797+08:00 | G8L-169 | GACHA RECOVERY START
+
+- 工作：依 gacha-recover-run/PROMPT.md 與 CONTROL_LOG 65867f730286448326945a377c9fe8a22eb9e864，執行 PR63 本機 CI、合併、指定交易 CLOSE、PR-A／PR-B 審查與 fence43 上線完整鏈。model=gpt-6.1-sol effort=ultra，來源本次 launch.ps1。
+- 範圍：只關閉 PC10_G8L169_WEBCD9E_FORWARD_20261014，原 owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1、lease4ae56880、fence42；保留 intent／attempt／既有證據。PR-A 與 PR-B 各以 exact head 的 LOCAL_CI_PASS 與專案管家 Opus CLEAN 為合併條件。技術安排依本次明示授權續作。
+- 已核：GitHub connector PR63 OPEN，head c6c41bc48f88c72b8be91d672549e13f8ac366eb，Opus CLEAN comment6159720640；此 head 尚缺完整本機 CI。Linear G8L-169 已存在，狀態 Done，尚未改狀態。
+- 分支：沿用既有 detached 工作目錄與 PR63 checkout；本筆產品 commit 尚未新增，推送尚未執行。日誌單檔 commit／push 待本筆寫入後執行，全專案進行中分支數未確認。
+- 測試：待執行 exact head 完整可本機執行 workflow，沿用 local-ci-run runner 與官方 Node22.23.3；容量預檢通過後開始，不新增 worktree。Ubuntu hosted 環境未重現，不宣稱 hosted PASS。
+- 部署：尚未執行；Production 此輪未讀取或寫入。NEXT：LOCAL_CI_PASS → CONTROL_LOG／Linear／PR同文 → MERGE START → exact-head merge → Production 唯讀核對；任何復原計畫停止條件成立即停止。
+
 ## 2026-10-14T10:49:18+08:00 | G8L-184 | ARCHIVE54 START
 
 Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 核准，封存 Web PR #54；G8L-184 工作將另行重做，本輪保留舊分支成果。
