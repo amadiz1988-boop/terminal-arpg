@@ -1,3 +1,15 @@
+## 2026-10-15 03:12:00 +08:00 | G8L-227 | RESULT PR #91 R1/R2 READY_FOR_PR_REVIEW
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run launcher 確認，服務端模型未另量測。
+- 產品分支 fix/G8L-227-service-entry-combat-restricted 已 fast-forward 推送：1b192938c35cbf09f0f39082d85895c627b76335 → 0552581f55c269359324dc4623bfdca50f3825d1；git ls-remote 與指定 gh.cmd PR #91 head 讀回相同，PR OPEN，tracked source clean。
+- R1 FIX_MINIMAL：每次 run 只計一次失敗並清除舊 previewMount，重試重新 mount。R2 FIX_MINIMAL：sessionStorage view 存 kind/sourceTab，reload／自動恢復／identity timeout 使用保存的返回來源，兼容舊 kind 字串。
+- 先重現原 3 個失敗；修正後指定 G8L-227 25/25、完整 DOM lifecycle 31/31、結構測試 11/11 PASS；F1–F4 維持 PASS，AGENTS=396 行。independent-review 完整原腳本 SHA256 一致，3/3 PASS：quests、count1、retry count2／mount2／按鈕可用。
+- 修改僅 service-entry.mjs 與既有 test-service-entry-context.mjs，新增78／刪除9行，新增7個測試；前測6 FAIL／1 PASS。debug report checker PASS，原始與前後 evidence 留本 run。
+- main 既有失敗另列：前次 ad4d3b 快照 lint27、tsc4、dashboard13420>13397、frozen pin、REQUEST_SIGNAL_MISMATCH、auction import closure；本輪全庫結構仍同一預算 FAIL，完整 main CI 未重跑，不阻擋本次指定修正。
+- START 675dbbb511ef4c914c99e11bac2c81e1c1e08b37 已先推；Linear START 1dbb08f6-ce63-4eaf-b1af-b63b7c1817d5 原文同步及 readback PASS。本筆 RESULT 日誌提交／同步尚未執行，完成後回報自身 SHA。RESULT.md 已寫，交付前再完成 report --final。
+- 不確定性：真實 Player Browser／Native／正式延遲／Production 未測；舊字串 view 未保存原頁，沿用 hunt。合併、部署、正式 DB／服務、server conf、main push、force、保護變更均未操作；未終止程序。
+- 下一步：交回 PR 複審，不擴修。未推送項目僅本 run RESULT.md／測試 logs／evidence；全專案進行中分支數未確認；待產品決策事項無。
+
+
 ## 2026-10-15T03:14:14+08:00 | G8L-28 / G8L-222 | RESULT 單項部署 20261015T025027-g8l28-g8l222 重上成功（專案管家 03:01 核准，未再複審）
 - 不確定事項：18 張表未備份、也未對 information_schema 線上核對（不讀密碼就沒有 DB 存取方式）；清單由 dashboard.mjs 啟動 SQL 靜態解析而來（PR #94）。世界樹「戰鬥中進入」與「回世界樹」按鈕未實測（QA 角色無補給、0 Zeny，無法掛機或離開 g8l_hub）。
 - 清單：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json（20 程式／索引檔＝原 19＋world-tree-services/services/merchant.json；231 圖示中 3 張相同略過，實換 228）
