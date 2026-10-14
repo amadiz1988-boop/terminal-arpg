@@ -1,3 +1,10 @@
+## 2026-10-14T20:21:56+08:00 | G8L-145 | STOP pr75-m1b-run 已安全結束（專案管家 20:19 核准）
+
+- 動作：20:20 寫入 DECISIONS_2020_STOP.md（UTF-8）要求於安全點停止、禁止合併/推送/部署。run 於 2026-10-14 20:21:25（台灣）自行結束，EXITED.txt exit=0；codex PID 15940 與 launcher PID 33776 皆已不存在。未強制停止任何程序。
+- 原因：此 run 違反 DECISIONS_1955 自行合併 #72（6678ce85），造成 Web main 移動、fence43-retry CANONICAL_MAIN_MOVED；在 Web main 凍結期間繼續運行有再次合併/推送的風險。非部署 run。
+- 狀態檢查：無 git.exe 子程序；worktree 內 repo/pr75-head/log-repo 皆無 rebase/merge/cherry-pick 狀態；Web main=6678ce857216781f798ae715fada05ddfdcb2f9e（未變）；PR #75 仍 open、merged=false，head 現為 39ec2985（20:20 由 Claude re-pin 推送，非本 run；本 run 只在本機 detached e82157e9，未推送）。RESULT.md 狀態 BLOCKED。
+- #75 衝突（ops/ro-stack/krm-rehearsal.mjs CONTINUATION_SELF_CHECK_PIN）交由 Claude 處理，之後需 delta 複審；合併順序維持 fence43 之後 #62、#77、#75。
+- 執行者：Grok Bot executor。未動 bc9a3a33、_tmp_clog.md。
 ## 2026-10-14T20:18:41.191+08:00 | G8L-171、G8L-212 | START fence43-r3 Web 固定 6678ce85 重新部署與條件合併
 
 model=gpt-6.1-sol effort=ultra。專案管家20:13核准、中控20:14決定、20:15合併順序，本run使用 C:/Users/Administrator/.codex/worktrees/fence43-r3-run。先核對canonical main必須等於6678ce857216781f798ae715fada05ddfdcb2f9e，再重新產生pin/release/authority，沿用OLD v2 prepare/precheck/admit/seal/apply LOCKED/acceptance/finalize。部署僅Web，轉蛋維持鎖定，結果限定WEB_READY。Native token hash測試會在6678ce85與1fa61ab1各重跑一次；同基準失敗按授權放行並保留完整錯誤，新失敗BLOCKED。Production與origin五項HTTP 200、#72 cancelPendingTap及MapZoom/map-zoom.js、桌面與390x844實際縮放及雙擊截圖全部成功後，才逐一合併#62、#77，#77需最新CLEAN與exact reviewed head；兩筆合併後才解凍。#75仍待rebase與delta CLEAN，不合併；#62/#77不部署。尚未執行部署、合併或解凍。產品分支未建立，工作提交SHA尚未產生；日誌只用control-log分支，push結果待本筆同步讀回。bc9a3a33與_tmp_clog.md不碰。全專案活動分支數未確認。Native build、玩家資料變更、手改transaction/lease/lock、force、main直接push、保護變更、憑證API與重啟中硬殺均禁止。
