@@ -8,12 +8,13 @@ import { runInNewContext } from 'node:vm';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import { createCommandWakeNotifier } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
+import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
@@ -294,6 +295,36 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
     { ...snapshot, inventory: [{ itemId: 60000, amount: 13 }] }]) assert.equal(c.settle(command, account.accountId, bad), false);
   assert.equal(c.settle(command, account.accountId, snapshot), true);
   assert.equal(c.pending, null);
+});
+
+test('redeem readback confirms an emptied source slot while an identical card remains in another slot', () => {
+  const identity = { internalId: 1, itemId: 4001, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
+    favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
+    options: Array.from({ length: 5 }, () => ({ id: 0, value: 0, param: 0 })) };
+  for (const source of ['inventory', 'storage']) {
+    const receipt = redeemReceipt('CONFIRMED', source);
+    receipt.redeem = { ...receipt.redeem, itemIdentity: identity, sourceAmountBefore: 4, sourceAmountAfter: 0 };
+    assert.deepEqual(gacha.parseGachaReceipt(receipt), receipt);
+    const coin = { inventoryIndex: 0, inventoryGeneration: 6, itemId: 60000, amount: 16,
+      itemIdentity: { ...identity, internalId: 2, itemId: 60000 } };
+    const index = source === 'storage' ? 'storageIndex' : 'inventoryIndex';
+    const remaining = { [index]: 13, inventoryGeneration: 6, itemId: 4001, amount: 2, itemIdentity: identity };
+    const inventory = source === 'inventory' ? [coin, remaining] : [coin];
+    const entries = source === 'storage' ? [remaining] : [];
+    const snapshot = kafraSnapshot({ ...account, charId: account.characterId,
+      state: { ...account, charId: account.characterId, agentEnabled: true, controlOwner: 'SERVER_AGENT',
+        ownershipState: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 77 },
+      live: { fresh: true, accountId: account.accountId, revision: 77, map: 'g8l_hub' },
+      model: { character: { revision: 77, inventoryGeneration: 6 }, inventory },
+      storageRow: { revision: 77, generation: 10, updatedAt: 1000, available: true,
+        snapshot: { schemaVersion: 1, accountId: account.accountId, storId: 0, capacity: 600, usedSlots: entries.length, entries } },
+      service: {}, now: 1000 });
+    assert.equal(snapshot.consistent, true);
+    assert.equal(gachaRedeemReadback(receipt, snapshot), true);
+    const key = source === 'storage' ? 'storage' : 'inventory';
+    assert.equal(gachaRedeemReadback(receipt, { ...snapshot,
+      [key]: [...snapshot[key], { ...remaining, [index]: 12 }] }), false);
+  }
 });
 
 test('ten-draw preview sums both tier boundaries and Taipei Monday resets', () => {

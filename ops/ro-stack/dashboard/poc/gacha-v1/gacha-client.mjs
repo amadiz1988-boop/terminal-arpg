@@ -68,7 +68,7 @@ export function gachaRedeemReadback(receipt, snapshot) {
   const rows = x.source === 'storage' ? snapshot.storage : snapshot.inventory;
   const index = x.source === 'storage' ? 'storageIndex' : 'inventoryIndex';
   return x.sourceAmountAfter === 0
-    ? !rows.some(row => row.itemId === x.itemId && sameIdentity(row.itemIdentity, x.itemIdentity))
+    ? !rows.some(row => row[index] === x.sourceIndex && row.itemId === x.itemId && sameIdentity(row.itemIdentity, x.itemIdentity))
     : rows.some(row => row[index] === x.sourceIndex && row.itemId === x.itemId &&
       sameIdentity(row.itemIdentity, x.itemIdentity) && row.amount === x.sourceAmountAfter);
 }
