@@ -1,3 +1,12 @@
+## 2026-10-15T02:14:46+08:00 | G8L-232 | START SOURCE CHECKPOINT
+- model=gpt-6.1-sol effort=ultra
+- 工作：保存 G8L-232 已通過範圍內測試的 Web source checkpoint，供後續完整 CI 閘門修復後接續。
+- Web 分支 feat/G8L-232-test-gm-commands，head=3b4f7f047f4037e56dc2a6620b9574916bd2094e；Native 本機已提交 head=1e29d9d45f94913a7163a0703d3365cde0092aa0，最後自踢解析修正正等編譯空檔。
+- Web unit 203/203、fixture source test、G232 身分與 API 拒絕測試、scoped lint PASS；Native /m:1 incremental Build、PA contract 143 cases 及 exact dispatcher harness PASS（最新自踢別名／空白案例待重跑）。
+- 完整 Web CI=BLOCKED：未改 dashboard 超過結構預算 23 行，四個既有測試檔 lint 27 errors；已核相對基線 e16640d3 無 diff。依 scope-stop-guard 列 RETURN_TO_USER；沒有略過閘門。
+- 產品 push 尚未執行；本筆 START 推送並同步 Linear 後才推 Web checkpoint。尚未建 PR、合併、部署、設定 is_test 或執行 GM。
+- 唯讀正式 health ok:true，3307/6901/6122/5122/8788 均在監聽；本輪正式服務与資料沒有異動。
+
 ## 2026-10-15 02:09:49 +08:00 | 完成
 - Linear 任務：G8L-233
 - 做了什麼：依使用者授權，以 origin/main e16640d3a0182607e046c4d664331b50d3e7f150 為基底建立 docs/G8L-233-prod-baseline，cherry-pick 26aae50e，僅新增 docs/control/PROD_BASELINE.md。
