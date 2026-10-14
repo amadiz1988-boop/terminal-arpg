@@ -1,3 +1,7 @@
+## 2026-10-14T14:36:11+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 START
+
+Refs G8L-210
+範圍：在使用者 PC 以 Codex CLI 生成單張品質樣本 01_idle（待機），目標直式 1440×2560。model=anthropic/claude-opus-5-5（Claude Max 訂閱，經本機 opencodex proxy）effort=medium service_tier=default，不使用 anthropic-apikey 計費模型。工作目錄 C:\Users\Administrator\.codex\worktrees\g210-keyframes-run；前次 codex.log 已改名 attempt1-codex.log。參考圖 C:\Users\Administrator\.codex\eris-run\ref\eris\（使用者持有版權）。產出 out\01_idle.png 只放本機，不推 Git、不開分支、不安裝。只出這一張，等使用者核准品質再做其他五張。待人類決策：樣本品質核准。
 ## 2026-10-14T14:35:23+08:00 | G8L-189 | RUN B START
 
 Refs G8L-189
