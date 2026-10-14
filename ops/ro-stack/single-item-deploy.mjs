@@ -424,10 +424,13 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
     if ((nowBuf ? sha256(nowBuf) : null) !== f.prev_sha256) throw fail('ROLLBACK_HASH_MISMATCH', { path: f.path });
     restored.push(f.path);
   }
-  let data = 'NONE';
+  let data = 'NONE', dataError = null;
   if (receipt.backup) {
     if (dataDone) data = 'RESTORED';
-    else if (restoreData) { await hooks.restoreData({ backup: receipt.backup }); data = 'RESTORED'; } else data = 'BACKUP_KEPT_RESTORE_PENDING';
+    else if (restoreData) {
+      // A failed restore is recorded and keeps the rollback pending (retried in full) instead of aborting it.
+      try { await hooks.restoreData({ backup: receipt.backup }); data = 'RESTORED'; } catch (e) { data = 'RESTORE_FAILED'; dataError = { error: e.message, details: e.details ?? null }; }
+    } else data = 'BACKUP_KEPT_RESTORE_PENDING';
   }
   const steps = [];
   for (const a of receipt.actions) {
@@ -439,11 +442,12 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
     } catch (e) { steps.push({ ...a, files: undefined, status: 'FAILED', error: e.message }); }
   }
   const v = await verify(hooks, { blocks: receipt.files.map((f) => f.path), smoke: [...SMOKE], widen: false, files: restored, target, rollback: true });
-  receipt.rollback = { at: twTime(now()), restored, data, steps, verification: v, attempts: (receipt.rollback?.attempts ?? 0) + 1 };
-  receipt.status = steps.some((s) => s.status === 'FAILED') || !v.ok ? 'ROLLBACK_PENDING'
+  receipt.rollback = { at: twTime(now()), restored, data, data_error: dataError, steps, verification: v, attempts: (receipt.rollback?.attempts ?? 0) + 1 };
+  receipt.status = data === 'RESTORE_FAILED' || steps.some((s) => s.status === 'FAILED') || !v.ok ? 'ROLLBACK_PENDING'
     : data === 'BACKUP_KEPT_RESTORE_PENDING' ? 'ROLLED_BACK_DATA_PENDING' : 'ROLLED_BACK';
+  if (receipt.status !== 'ROLLED_BACK') receipt.rollback.retry = `node ops/ro-stack/single-item-deploy.mjs rollback --target ${JSON.stringify(path.resolve(target))} --id ${id} --execute true`;
   saveReceipt(dir, receipt);
-  return { status: receipt.status, id, restored, data, verification: v };
+  return { status: receipt.status, id, restored, data, data_error: dataError, verification: v, attempts: receipt.rollback.attempts, retry: receipt.rollback.retry ?? null };
 }
 
 // Secrets the tool has loaded. Receipts and CLI output pass through redact(), so a value read

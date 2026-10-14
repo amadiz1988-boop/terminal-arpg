@@ -628,6 +628,30 @@ test('a failed deploy whose automatic rollback stays pending reports FAILED_ROLL
   assert.equal(receipt.deploy_result, 'FAILED_ROLLBACK_PENDING');
 });
 
+test('a player-data restore that throws during the automatic rollback reports FAILED_ROLLBACK_PENDING and a retry restores it', async (t) => {
+  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const r = recorder({ verify: async () => ({ ok: false }), restoreData: async () => { throw Error('RESTORE_COMMAND_FAILED'); } });
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], hooks: r.hooks });
+  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING');
+  assert.equal(out.rollback.status, 'ROLLBACK_PENDING');
+  const receipt = () => JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
+  const saved = receipt();
+  assert.equal(saved.status, 'ROLLBACK_PENDING');
+  assert.equal(saved.deploy_result, 'FAILED_ROLLBACK_PENDING');
+  assert.equal(saved.error, 'VERIFY_FAILED');
+  assert.equal(saved.rollback.data, 'RESTORE_FAILED');
+  assert.equal(saved.rollback.data_error.error, 'RESTORE_COMMAND_FAILED');
+  assert.equal(saved.rollback.attempts, 1);
+  assert.match(saved.rollback.retry, new RegExp(`rollback --target .* --id ${out.id} --execute true$`));
+  let restores = 0;
+  const retry = await rollback({ target: f.target, id: out.id, hooks: { ...r.hooks, verify: async () => ({ ok: true }), restoreData: async () => { restores++; } } });
+  assert.equal(retry.status, 'ROLLED_BACK');
+  assert.equal(retry.data, 'RESTORED');
+  assert.equal(restores, 1);
+  assert.equal(receipt().rollback.attempts, 2);
+  assert.equal(receipt().status, 'ROLLED_BACK');
+});
+
 test('a ROLLED_BACK_DATA_PENDING rollback is retried and restores the player-data backup', async (t) => {
   const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
   const r = recorder();
