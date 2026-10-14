@@ -1,3 +1,15 @@
+## 2026-10-14T12:06:04.505+08:00 | G8L-171 | PR_A MERGE DONE / CLOSE AUTHORITY START
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已單次merge，expected head c65d9338402b8843ceec06de9abadf46b25bfe1d；main merge SHA acaddfcfd338ac4c14699730034692026b7f3e23，remote main核讀PASS，原工作樹ff至此SHA並全tree clean。MERGE START f52a422b已先push，同文Linear ccc3b339-e94e-405f-b091-96a745f8db19核讀PASS，授權PR comment6160625375。API時間台灣12:04:16至12:04:19，raw PR_A_MERGE_RECEIPT.json保留。來源遠端分支已自動刪除，本run沒有刪除操作；本機分支保留接續本任務。
+
+關閉授權草稿已可檢閱：authority parent a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe，child915fab346f29435077715c2791326a078cdf0635，verifier main acaddfcf，fingerprint B7015643AD47041D23A61591F827876B1FDD3E31E83851E3B67B469ABDD4E91A，diff SHA256 04E0B8D004889797E54AE0C19D13E7E929EA6032B2FC7492BBA561044887392D。plan.json hash50F04283275D439FE35EF11343D3EB9056D2CB2A0FC98EF6079B8549032A56A4。僅保留原authority全內容並追加固定交易的recovery_continuation；只開predispatch-precheck與close-predispatch，原apply/resume/rollback/finalize仍拒絕。
+
+本筆START push／Linear核讀後，普通atomic push精確child到refs/heads/codex/canonical-deployment-authority-v2及精確main到refs/heads/pin/gacha-predispatch-close，不push main、不force、不改保護設定。authority目前NOT_PUBLISHED，Production寫入／close／restart=0。
+
+草稿首次本機helper因uppercase bytesHash與lowercase pin嚴格相等而STOP，兩hash核對完全一致；FIX_MINIMAL重用sameHash。AUTHORITY_PREPARE_FIRST_STOP.json保留；原source及authority bytes未改。
+
+NEXT：本筆先push／Linear同文核讀 → 單交易authority發布與remote exact核讀 → PRODUCTION_PRE_CLOSE唯讀fresh snapshot → canonical precheck → CLOSE START同文成功 → close。任何executor鎖存在或runtime/hash漂移即STOP。未推送產品source無；authority draft未push為本筆START前準備，完整活躍分支數未確認。Refs G8L-169。
+
 ## 2026-10-14T12:03:43.146+08:00 | G8L-171 | PR_A MERGE START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65 branch fix/G8L-169-gacha-predispatch-close，head c65d9338402b8843ceec06de9abadf46b25bfe1d、base/main961c698a9852e9a114989d8ed1578a7466b916d4；普通push及remote exact PASS，tracked source clean。此筆開始紀錄push與Linear同文核讀前不執行merge。
