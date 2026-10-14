@@ -8881,3 +8881,9 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 - G8L-200（BACKLOG）：repo stack.config 缺 hub 白名單，test-pa-config-projection.ps1:96-98 鎖死。
 - Stop 按鈕：玩家可見，index.html:487「角色自主」，app.js:9537 在 PERSISTENT_IDLE 時停用；不改文案。
 - 均不動遊戲內容（修正 A 除外，待核准）。未開分支、未推送程式碼。
+
+
+## 2026-10-14T11:56:57+08:00 | G8L-171 | Web #65 delta review START d8afaeae..c65d9338 (claude-opus-5-5 medium)
+
+- 只審 d8afaeae..c65d9338。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
+- 兩個鎖 MEDIUM 依管家接受的風險 (b) 延到 PR-B；本輪檢查單一交易綁定、fence 42→43、CAS、證據只追加、唯讀 SQL、拒絕 apply／resume／rollback／finalize 有無退步。
