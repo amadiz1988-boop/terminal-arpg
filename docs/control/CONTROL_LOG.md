@@ -1,3 +1,34 @@
+## 2026-10-14T19:01:31.538+08:00 | G8L-212 | Web PR #72 唯讀差異複審 3 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 0／LOW 1。model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1。START=60b657a744b7db643b3ff2870d02882f3faed461，已普通推送並確認遠端原文與零衝突標記。
+差異：04cb46ec..fb4b61df；head=fb4b61df280193c34a718fa2e9527ca2c324b39b；固定 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。產品 tracked 零修改，兩端維持指定 SHA。
+
+LOW L1：新增生命週期測試在 Windows CRLF 下接受遺失的 closeWorldMap 取消接線。tests/game/rainbow-map-double-tap.test.ts:189、:192、:194、:195、:196、:201。body() 以 LF 字串尋找函式結尾，CRLF 使 indexOf=-1，擷取範圍包含後方 onGesture 的取消呼叫。隔離 snapshot 只刪 closeWorldMap 的 cancelPendingTap 後，官方 Vitest 此測試仍 PASS；LF 控制樣本 FAIL；同一語意變體在隔離 Browser 的 300ms 內關閉 probe 會開舊面板並 inert=true。RETURN_TO_USER：此輪唯讀，交 Web owner 最小修正換行／函式範圍擷取，讓缺失 close hook 的負向樣本確實失敗。本輪沒有修產品或測試。
+
+現行 head 的 M1／M2 已通過。桌面／390／430 原生滑鼠格子點擊後，在 95.6～181.8ms 內關閉、重開、remount 或拖曳，350ms 後面板不開、inert=false；390／430 原生觸控生命週期補測 8 項通過，中斷完成上界 92.0～214.7ms。M2 原生 hit testing 為格子內 3px 到背景外 3px，實際 click 間隔桌面 233.7ms、390 233.2ms、430 218.0ms，皆可信原生事件且第二下命中背景，立即 scale=2.00，350ms 後面板不開、不 inert。另兩筆觸控補充的相容 click 被瀏覽器重導回格子，列 INVALID_TARGET，沒有當作 M2 PASS 或 FAIL。
+
+無回歸：三尺寸滑鼠同格雙擊 1.00→2.00→1.00；390／430 觸控同格雙擊也放大／還原；Enter／Space 的原生 click.detail=0 立即開面板並聚焦關閉按鈕；一般單擊在 307.5～312.3ms 開面板；fake timer 299／300ms 邊界通過；放大後拖曳改變 transform，捏合與點擊後接捏合正常，pageScale=1。350ms 參考操作屬正確單擊開面板，沒有列成缺陷。主矩陣 44 PASS／2 INVALID_TARGET／6 INFO，觸控生命週期另 8 PASS，產品 FAIL=0。Browser fixture 為真實 Dashboard DOM／模組、合成讀取 API 與中性圖片，僅 loopback；iPhone Safari 實機、正式 TEST_PLAYER、LIVE／Production 未驗證。
+
+提交邊界：ce68f118 的 merge tree 與 Git 重新計算完全相同，確認乾淨合併且無額外夾帶；整段差異含 main 的 KRM 改動。e5c177c9 只改四支 Dashboard 檔案與測試。fb4b61df 是獨立 pin commit，僅 krm-rehearsal.mjs 的 pin 與相關註解；CONTINUATION_SELF_CHECK_PIN=e5c177c9e0f35ba1822f0c19e98da7c5627483f3，等於直接父提交，pin 後無產品改動；HP60_RELEASE_PIN、classifier、allowlist、workflow、package 與 lockfile 未因修正／重釘改變。兩項新增測試對 04cb46ec 的官方 Vitest 負向結果均 FAIL，惟第一項另存在 L1。
+
+完整本機 CI，Windows／Node v24.12.0，依序 head 再 main、相同 lockfile 與安裝選項；沿用 workflow 四個 skip-pattern，KRM test-concurrency=1、Vitest maxWorkers=1／no-file-parallelism：
+
+| 工作 | head fb4b61df | main e4fa1ed3 |
+| --- | --- | --- |
+| KRM | 581 PASS／0 FAIL／1 SKIP，582 項 | 相同 |
+| structure、offline scenario | exit 0 | exit 0 |
+| canonical offline | 16 支，11 通過／5 失敗 | 相同五支失敗 |
+| Vitest | 146/146，10 檔 | 133/133，8 檔 |
+| glass | 7 PASS／2 FAIL | 相同兩項失敗 |
+
+head 沒有 main 以外的新失敗，故依指定規則 LOCAL_CI_PASS。offline 失敗為 test-admin-quarantine-recovery.mjs、test-ro-skill-icons.mjs、test-ro-skill-tree-layouts.mjs、test-web-full-production-superset.mjs、test-world-map-supply-cutover.mjs；glass 失敗為 floor loader and obsolete top markup are replaced structurally、reviewed G95 app identity preserves the complete approved product。作者 KRM 583/2/1 對 579/6/1 為未加 skip pattern 口徑，本輪不宣稱重現同一總數；Vitest 146/146 已重現。沒有以隔離回放覆寫完整結果。
+
+證據：本 run REVIEW.md、SOURCE_AUDIT.json、CI_COMPARISON.json、ci/{head,main}/、BROWSER_ANALYSIS.json、BROWSER_TOUCH_LIFECYCLE_ANALYSIS.json、browser/、browser-touch-lifecycle/、NEGATIVE_VITEST.json、TEST_ASSERTION_AUDIT.json、MISSING_CLOSE_HOOK_VITEST.json、MISSING_CLOSE_HOOK_LF_VITEST.json、browser-missing-close-hook/。DEBUG_TOOL_GATE=NOT_USED，理由 BROWSER_ONLY_PRESENTATION；final checker 結果記於 REVIEW.md 與 DONE.md。
+
+邊界與下一步：不改產品、不推 PR 分支、不 merge、不 deploy、不建置／執行 Native、不讀正式機、不平行執行重型測試、不 force、不推 main、不改 branch protection、不終止他人程序、不接觸 eris-run／秘密目錄、不用付費工具。bc9a3a33 與 _tmp_clog.md 未修改。保留本 run 證據、detached main-ci、node_modules 與測試 cache；全專案進行中分支數未盤點。唯一發現已交回 Web owner，範圍外實機／正式驗收維持未測；停止本輪複審。本 RESULT 自身提交與推送尚未執行；推送核讀後才發布 PR #72 與 Linear G8L-212 留言，最後寫 DONE.md。
+
+Refs G8L-212
+
 ## 2026-10-14 18:58:06 +08:00 | G8L-105／G8L-116 | zeny-sync-run RESULT
 
 model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。Web #62 與 Native #5 既有 fix/G8L-105-zeny-battle-log 分支完成指定 main 的一般 merge，普通 push 與遠端 exact SHA 讀回均 PASS。STATUS.md 已更新，SOL_DELTA_REVIEW_NEEDED.txt 已建立；本 run 未自我複審，待獨立差異複審。
