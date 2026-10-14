@@ -1,3 +1,47 @@
+## 2026-10-14T17:33:00+08:00 | G8L-193 | Native #9 c3e81940 差異複審 RESULT：CLEAN（0 HIGH／0 MEDIUM／2 LOW）
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀，worktree C:\Users\Administrator\.codex\tmp\r9e（detached c3e8194096099235f6337ff2da13e81cfd4d2f1e），未讀正式機目錄、未執行測試。START：CONTROL_LOG dde0fd62／Linear d4d0d632。
+- 時間：2026-10-14 17:27:47 開始、17:31:59 完成（台灣時間）。範圍 9e22671d..c3e81940（修正 d3e7938＋合入 main def4c7df 的 merge）；PR 實際 head 已用 GitHub connector 核對為 c3e81940，Codex 寫的 d3e7938 是修正 commit，不是 head。
+- 對照前次 CONTROL_LOG 79fb47a8／PR 留言 6164376021。
+
+VERDICT: CLEAN
+
+**前次發現處置**
+
+| # | 項目 | 狀態 | 證據 |
+|---|---|---|---|
+| 1 | 舊 HIGH 倉庫滿付費循環 | FIXED（根本修正） | 存倉倉庫滿回 STORAGE_FULL（persistent_agent.cpp:6232-6235），呼叫端直接 block（:6685-6686），STORAGE_FULL 為 terminal、defer_farm 轉 IDLE 保留目標（:6103、:6123-6130）；finish 遇鎖直接 block（:6558-6561）；鎖 facts 只剩倉庫容量與堆疊（afk_storage.inc:3-12），撿物／喝藥／重量／格數不再解鎖；m1_switch_finish_retry_exhausted 只 block、不呼叫 finish（afk_restore.inc:3-6） |
+| 2 | NEW-M1 用盡後偽設缺錢付費出發 | FIXED | 不再強設 budgetLimited、不呼叫 finish（afk_restore.inc:3-6）；_supplyBudgetRetryAt 只在真缺錢時設（:6613）；自動重試需 m1_switch_internal（:14046），terminal 設 false，不再每 300 秒循環 |
+| 3 | NEW-L1 用盡未 BLOCKED | FIXED | farm／death／manual 共用 terminal block（afk_restore.inc:3-6），death_block_reason 有設（:6136-6141），重啟遇 terminal 進 recovery_blocked_safe_idle（afk_restore.inc:113-119） |
+| 4 | 舊 MEDIUM 重試上限與用盡去向 | FIXED | 先判用盡再判等待（:10277-10280），用盡停 IDLE；readback 亦先檢查上限（afk_restore.inc:14-16） |
+
+- 重複購買：readback 只在前面加兩個提早結束判斷（afk_restore.inc:14-21），依權威讀回只補不足的邏輯未變。舊 retryExhausted marker 在 finish（:6554-6557）與 readback（afk_restore.inc:14）都轉 terminal。
+
+**使用者 16:42 規則**
+
+- 倉庫滿、仍可戰鬥：m1_storage_farm_guard 上鎖並記一次 STORAGE_FULL 後留場（:10225-10236、:10310-10313）；有鎖時維護原因為 nullptr、need_store 排除鎖（:10318、:10323-10324），不回城存倉、不付費返場。符合。
+- 倉庫滿且超重（SC_WEIGHT90）或格數用盡：停 farm、recovery_blocked_safe_idle、defer_farm 轉 IDLE 保留目標（:10237-10246），發 GOAL_BLOCKED reason=STORAGE_FULL，訊息「倉庫已滿，掛機已停止，請整理倉庫」（:745-746）。符合。
+- 城內存到一半倉庫滿：直接 IDLE，不付費返場。回世界樹免費、只收 g8l_hub→怪物地圖、成功才扣的實作未改動；未找到循環。
+
+**item_db（db/import/item_db.yml）**
+
+- blob 7859ed30，SHA256 33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2，與 Codex 陳述一致；有效條目 51 個，無重複 ID，YAML 結構正常（ITEM_DB Version 3），新增區段（:113-577）全為註解，無其他物品被改。
+- 箭矢／子彈 49 個加 601、602 全部 Weight: 0 且 Flags NoConsume: true（:93-112、:578-773），無缺項。
+- 601／602：保留完整 Trade 區塊（NoDrop、NoTrade、NoSell、NoCart、NoStorage、NoGuildStorage、NoMail、NoAuction 皆 true），註解寫「正式環境既有的翅膀政策原樣保留」，引用 DECISIONS_1645。依「保留 601/602 的 Trade」解讀為保留此交易限制區塊，符合；若使用者原意是翅膀可交易，則不符，需專案管家確認（未讀正式檔比對）。
+
+**合併 c3e8194（G8L-205 移除鑑定）**：未動 persistent_agent*，src 無衝突標記；storage.cpp:255-256 改用 identified_copy，鎖 facts 只看 ID 與數量，與 AFK 修正無衝突。
+
+**NEW 發現**
+
+- HIGH：無。MEDIUM：無。
+- LOW-1 persistent_agent.cpp:6558：倉庫已上鎖時，若補藥或死亡回城行程回程已超重或格數滿，finish 只查 m1_switch_need_storage，會先付一次費回農場，再由 guard 停 IDLE；每趟最多多扣一次、不循環。修法：finish 在鎖存在且 SC_WEIGHT90 或格數滿時改呼叫 m1_switch_block(runtime, "STORAGE_FULL")。FIX_MINIMAL。
+- LOW-2 persistent_agent.cpp:6222、:6235、test-afk-loop.cpp:180：STORAGE_ITEM_REJECTED 也會讓整趟 block，重試 3 次後以 SUPPLY_RETRY_EXHAUSTED 停下，提示與原因不符（機率低，deposit_quantity 已先過濾）；測試 :180 跳過 block 直呼 finish 並斷言返場，與正式流程不一致。修法：只有 STORAGE_FULL 回失敗，ITEM_REJECTED 照舊跳過；:180 改走實際服務段流程。FIX_MINIMAL。
+
+**測試**：test-afk-loop.cpp 改斷言 BLOCKED／IDLE／不返場與中文提示；留場上鎖 100 次撿物喝藥不觸發行程；超重／格數滿停 IDLE；用盡三情境停 IDLE 且重啟維持；test-storage-route.py:85-91 改斷言重量變動不解鎖。
+
+不改程式、不 merge、不 force push、不推 main、未用本機憑證呼叫 GitHub API。Web 提示由後續分支 fix/G8L-193-storage-full-web 接入。
+
+Refs G8L-193
 ## 2026-10-14T17:32:00+08:00 | G8L-171 | 發布規則盤點與簡化（新卡待建，fence43 上線後）
 
 使用者 17:26 反映發布工具（KRM authority/fence/lease/admission）規定太多太死。新卡排在轉蛋 fence43 上線後，不影響關鍵路徑。
