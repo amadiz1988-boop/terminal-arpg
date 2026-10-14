@@ -1,3 +1,15 @@
+## 2026-10-15T05:51:29.2594996+08:00 | G8L-102 | merchant-baseline-run MERGE START Web PR #102
+
+model=gpt-6.1-sol effort=ultra；依本 run launcher 核對。使用者 08:49 授權，以本機 CI 代替。
+- Repo amadiz1988-boop/terminal-arpg，branch fix/G8L-102-merchant-fixture；exact reviewed/tested/pushed head cf5493e2c611ef3f6c9b74470bd8c8ff661d8c64；branch creation main 27ef2571103b7ab962da3b0295321c80fde89e5f，current PR base 1318242c3a594f12158dbfea564ecf1c9452c430。只改一個 Merchant protocol fixture，18 additions／9 deletions；runtime source 未改。
+- START 7de6cad3394ef719e7fb455a9df96d4b562745e9 已單檔普通推送並讀回，早於產品 push。PR 開立前 Web6＋Native4，G8L-105 配對後 9 組，符合 less than 10；PR #102 已建立，head 相同、OPEN／MERGEABLE。
+- Full local ci.yml：Windows Node22.23.3／npm11.6.2；npm ci、player63/63、KRM630 PASS／2 SKIP、structure、scenario matrix 全 exit0；缺少歷史 authority object 的 skip 已補取精確 a33b9c11 並 supplement1/1 PASS，同一 test blob 與 baseline 相同；專用 KRM_HP60_INPUT 未提供的一项仍 SKIP。額外 npm test207/207、lint、active entry、diff-check PASS。main 固定基準 player62/1FAIL，其他相同 CI steps PASS，NEW_FAILURES=0。
+- Fresh-context independent review Opus5.5 medium，fork_context=false，reviewer01a13c60-8d1a-7a13-a624-161c070e7556；verdict CLEAN，已讀回 INDEPENDENT_REVIEW.md。一項既有 mock terminal adapter 自我比對的證據限制為 NO_FIX，沒有範圍內待修 finding；reviewer 已關閉。
+- GitHub CI 不曾執行，annotation 指帳務／spending limit；本機 PASS 與 hosted BLOCKED 分開記錄，使用已授替代，不改保護或憑證權限。debug checker --final PASS sha256:dc89d49b4507b7b3。
+- 67 筆歷史 MERGE START、69 target rows 已逐 repo/PR live GraphQL 對照；activeOtherMergeStarts=0，gate control parent e86492a439043bbf36690dc18780c1d2445f35e2。本筆單檔 push 成功並讀回後，才以 body-file 貼指定 PR 授權留言，gh pr merge --merge --match-head-commit exact head；合併尚未執行，不預報成功。
+- 無部署、重啟、Production、DB、force、直推 main 或保護變更；全部資料與依賴在 E:，C: 僅小檔。外部留言限明示 PR 操作，Linear 未執行。全專案進行中分支數未盤點。本筆自身提交／push 尚未執行。
+- 下一步：指定留言、match-head merge、讀回 merge SHA、寫 MERGE DONE／RESULT.md；關閉本項，保留原始測試及 review 證據。
+
 ## 2026-10-15 05:44:55+08:00 | G8L-211 | g98-f1-fix2-run RESULT MERGED Web PR #98
 
 - model=gpt-6.1-sol effort=ultra，依本run launcher；服務端實際模型未另量測。
