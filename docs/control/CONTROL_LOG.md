@@ -1,3 +1,13 @@
+## 2026-10-15 00:54:35 +08:00 | 完成
+- Linear 任務：G8L-178（交接補充，維持原 Done 狀態）
+- 做了什麼：新增 docs/control/GROK_TEST_TOOL_INDEX.md，整理測試工具能力、實體位置、說明書、CLI、來源 SHA、前置、副作用與證據限制；在 GROK_MEMORY_INDEX.md 加入口。涵蓋 G8L-184、掛機補給／Action Trace、CR fixture、經濟 runner、診斷 console、Browser、source／Native contract 及 G8L-97 歷史平台。
+- 動到的分支和 commit SHA：既有 docs/G8L-178-pc10-handoff，文件提交 80f1322947851e3d0b254cf8d4e8bb5284a42720，父 952fefc396791a77000fdd4cda35182d8e3ddcfc；僅兩份文件，226 行新增。現行工具來源核對 main 5d5cbe7dbef66a35a455213cedb9046b6eef7796；沒有新分支／worktree。全專案進行中分支數量未盤點。
+- 推送結果：文件提交尚未推送。GitHub 同名任務分支查詢為空，依使用者不新增分支要求未重建；既有 control-log 的本筆日誌提交及 Linear 同文同步結果於本次對話另報。
+- 有沒有部署：沒有；runtime、Player、Browser、SQL fixture、build、health、evidence_closure 與正式操作皆未執行。
+- 測試結果：文件 UTF-8、code fence、連結、24 個 P5 明確路徑、staged bytes／精確檔案範圍、git diff --cached --check、structure-budget 全通過。工具自測／玩家／正式驗收 NOT_RUN。四份既有未追蹤 .githooks 保留，未納入提交。
+- 下一步打算做什麼：Grok 從固定測試索引及 G8L-184 手冊讀起，按 exact source 選合法入口；缺 adopted transport、歷史 source pin 與完整 coverage 僅記為缺口，不擴成修復或部署。
+- 需要使用者決定的事：無新增功能決策。文件遠端收錄留待既有整合安排，本輪不重建已刪除任務分支，也不合併 main。
+
 ## 2026-10-15T00:48:42+08:00 | G8L-197 / G8L-227 | START 世界樹服務戰鬥中拒絕修復（Native + Web）
 - 根因：Native persistent_agent.cpp process_service_enter 與 tick_service_entry 對 AUTO_FARM 目標/攻擊計時器回 SERVICE_ENTRY_COMBAT_RESTRICTED（commit 468bd13, 2026-09-28）。
 - 修法：掛機/補給中按世界樹一律脫戰、傳送 g8l_hub、開服務；只保留決鬥/PK 拒絕。Native 分支 fix/G8L-227-service-entry-disengage（基準 35c55b9，不含未部署的 #15 拍賣 Native）。
