@@ -1,3 +1,15 @@
+## 2026-10-15T03:08:18.690+08:00 | G8L-125 | RESULT Web 修正已推送，保留 main 既有失敗
+
+- model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1 命令列。
+- 分支 feat/G8L-125-gacha-web-transaction；來源 b1d049caf8149fca5230704ad8213e772899a638；新 head=e5b1835a7f746ab843b34b5b174fc2309c8de4bf。遠端 700d4e1cccdfd362c3eada234f4340def87f25e3 → e5b1835a7f746ab843b34b5b174fc2309c8de4bf，已核祖先關係及遠端 SHA，普通 fast-forward push 成功。
+- 逐項分類：lint 9 項均為 main 既有，兩檔 blob 與 main 相同，NO_FIX；分支 KRM 兩項由舊 fixture 把產品 checkout 當 tooling-only 引起，FIX_MINIMAL，只沿用 main 已接受的兩個真實 Git fixture 測試檔，23 行新增／7 行刪除。
+- 保留 lint 規則、KRM guard、原 self-check pin a406647c、歷史 pin、timeout 及拒絕期待值；真實產品 checkout 仍 NOT_TOOLING，正負向 admission 與獨立 HP60 pin guard PASS。沒有 gameplay／Native／部署程式變更。
+- 完整本機 CI：新 head structure PASS、npm test 9 檔／137 項 PASS、KRM 609 PASS／0 FAIL／1 SKIP、offline scenario PASS；lint 保留同 9 項錯誤，ALL_LOCAL_CHECKS_PASS=NO_MAIN_BASELINE_LINT。Vitest 兩次原 5000ms 超時證據保留，main／新 head 同參數完整成對重跑均 PASS；未改 timeout，外部耗時根因未確認。
+- 最新 main 檢查快照=66e2ad8fb157d98efe4864c0fa10e853dfff7ef8，已補跑同一套檢查；既有 lint 27 項、Dashboard 結構預算 13437>13397、KRM auction import closure 與 legacy empty allocation gate 的 KRM_EXECUTOR_BUSY 共 2 項、Vitest 同一 ro-world.test.ts:517 的 5000ms 時限失敗，全數 NO_FIX。main KRM 629 PASS／2 FAIL／1 SKIP，Vitest 202 PASS／1 FAIL；新 head 完整重跑 137 PASS。本機 e16640d3、ad4d3b11 與最新 main 證據全保留。
+- START 日誌 fb747c50ea1095602b09003e73336db970ed09cf 已推送並與 Linear 原文讀回一致。本筆為獨立 CONTROL_LOG 提交，自身 SHA／推送與 Linear 同步結果於 RESULT.md 收尾更新。
+- 工作目錄 g125-web-fix-run/repo 為獨立 clone；原 g125-web-native-sync 及 pr91-fix-run、g125-fix-run、lint-baseline-run 工作樹與程序均未修改。沒有 PR、main push、force push、部署、服務重啟、DB 或 Production 操作。
+- 交付 RESULT.md 與 evidence/，STATUS=SCOPED_DONE_WITH_MAIN_BASELINE_FAILURES；範圍內新增失敗=0。main 既有失敗留本次清單；正式 Browser、玩家效能與 LIVE_ACCEPTANCE 均 NOT_RUN。全專案進行中分支數未確認；本次沒有待使用者批准事項，停止於已授範圍交付。
+
 ## 2026-10-15 03:06:09 +08:00 | G8L-227 | START PR #91 R1/R2 最小修正
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run 的 launch-v162.ps1 命令列確認，服務端模型未另量測。
 - 工作分支 fix/G8L-227-service-entry-combat-restricted；指定 gh.cmd 已核對遠端 head=1b192938c35cbf09f0f39082d85895c627b76335，本 run 自建 pr checkout 的 HEAD 相同。
