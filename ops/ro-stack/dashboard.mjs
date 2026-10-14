@@ -32,7 +32,7 @@ import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import {readGachaEntry} from './gacha-media.mjs';
-import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest } from './gacha-transaction.mjs';
+import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
@@ -4759,7 +4759,7 @@ async function queueOwnershipCommand(
     }
     if (isGachaAction(action)) {
       await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-        readEntry: (viewer) => readGachaEntry(viewer, jobChangeReaders.readLive),
+        readEntry: (viewer) => readGachaEntry(viewer, jobChangeReaders.readLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
       });
     } else {
       try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
@@ -11620,7 +11620,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive: jobChangeReaders.readLive })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive: jobChangeReaders.readLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');

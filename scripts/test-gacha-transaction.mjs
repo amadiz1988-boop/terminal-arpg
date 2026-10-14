@@ -178,7 +178,7 @@ test('client retains UUID/payload through timeout and reload; validates rejectio
   const saved = new Map(), sent = [];
   const storage = { getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k) };
   const deps = { storage, newId: randomUUID, request: async (url, options) => { sent.push(JSON.parse(options.body)); throw Error('timeout'); } };
-  const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_draw: true } } };
+  const entry = { available: true, charId: account.characterId, native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } };
   const body = draw(); delete body.commandId; delete body.expectedRevision;
   const c = createGachaClient(deps); await assert.rejects(c.submit('draw', entry, body), /timeout/);
   const retry = createGachaClient(deps); await assert.rejects(retry.submit('draw', entry, body), /timeout/);
@@ -374,7 +374,7 @@ function appHarness(client, liveEntry) {
     assert.ok(a >= 0 && b > a); return appSource.slice(a, b);
   };
   return runInNewContext(`(() => {
-    let busy = false, transactionMessage = '';
+    let busy = false, revealOpen = false, transactionMessage = '';
     ${part('const canTransact =', 'const save =')}
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
@@ -382,7 +382,7 @@ function appHarness(client, liveEntry) {
     refreshEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
-  native: { revision: 7, admission: { service_gacha_draw: true } } });
+  native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } });
 const pageStorage = () => {
   const saved = new Map();
   return { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };

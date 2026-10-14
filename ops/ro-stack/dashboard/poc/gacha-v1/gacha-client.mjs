@@ -73,6 +73,50 @@ export function gachaRedeemReadback(receipt, snapshot) {
       sameIdentity(row.itemIdentity, x.itemIdentity) && row.amount === x.sourceAmountAfter);
 }
 const stable = (a, b) => sameIdentity(a, b);
+const uint = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
+const validInventory = rows => Array.isArray(rows) && new Set(rows.map(r => r?.inventoryIndex)).size === rows.length &&
+  rows.every(r => uint(r?.inventoryIndex) && uint(r.amount, 1) && validItemIdentity(r.itemIdentity) && r.itemId === r.itemIdentity.itemId);
+const plainCurrency = row => row.itemId === 60000 && row.itemIdentity.bound === 0 && row.itemIdentity.expireTime === 0 &&
+  row.itemIdentity.equip === 0 && row.itemIdentity.equipSwitch === 0;
+const walletBalance = rows => rows.filter(plainCurrency).reduce((n, r) => n + r.amount, 0);
+
+export function validGachaDrawReceipt(r) {
+  const p = r?.request, n = p?.drawCount;
+  return r?.schema === 'g8l125-gacha-receipt/1' && r.operation === 'GACHA_DRAW' &&
+    r.status === 'CONFIRMED' && r.outcome === 'CONFIRMED' && r.reason === 'OK' && r.mutated === true &&
+    r.requestId === r.commandId && uint(r.accountId, 1) && uint(r.charId, 1) && uint(r.resultingRevision) &&
+    ['refine','head_top_a','head_top_b','head_mid','head_low','multi','garment'].includes(p?.machineId) &&
+    [1,10].includes(n) && p.poolVersion === GACHA_POLICY.poolVersion &&
+    uint(p.inventoryGeneration, 1) && r.inventoryGenerationBefore === p.inventoryGeneration &&
+    uint(r.inventoryGenerationAfter, 1) && r.inventoryGenerationAfter === r.inventoryGenerationBefore + 1 &&
+    r.currencyItemId === 60000 && uint(r.currencySpent, 1) && uint(r.currencyBefore) && uint(r.currencyAfter) &&
+    r.currencyBefore - r.currencyAfter === r.currencySpent && r.currencyDelta === -r.currencySpent &&
+    uint(r.weekStartUtc) && uint(r.weeklyCountBefore) && uint(r.weeklyCountAfter) &&
+    r.weeklyCountAfter === r.weeklyCountBefore + (p.machineId === 'refine' ? n : 0) &&
+    Array.isArray(r.prices) && r.prices.length === n && r.prices.every(v => uint(v, 1)) &&
+    r.prices.reduce((a,b) => a+b, 0) === r.currencySpent &&
+    Array.isArray(r.rewards) && r.rewards.length === n && r.rewards.every(v => uint(v?.itemId, 1) &&
+      v.itemId !== 60000 && uint(v.amount, 1) && typeof v.tier === 'string' && v.tier.length > 0);
+}
+// The final receipt must agree with the refreshed Native inventory, including
+// changes to existing stacks and new exact slot identities. No local reward roll.
+export function gachaDrawReadback(r, before, snapshot) {
+  if (!validGachaDrawReceipt(r) || !snapshot?.consistent || snapshot.accountId !== r.accountId ||
+      snapshot.charId !== r.charId || snapshot.revision !== r.resultingRevision ||
+      snapshot.inventoryGeneration !== r.inventoryGenerationAfter || !validInventory(before) ||
+      !validInventory(snapshot.inventory) || walletBalance(before) !== r.currencyBefore ||
+      walletBalance(snapshot.inventory) !== r.currencyAfter) return false;
+  const remaining = snapshot.inventory.filter(row => !plainCurrency(row)).map(row => ({ ...row }));
+  for (const row of before.filter(row => !plainCurrency(row))) {
+    const next = remaining.find(v => v.inventoryIndex === row.inventoryIndex && stable(v.itemIdentity, row.itemIdentity));
+    if (!next || next.amount < row.amount) return false;
+    next.amount -= row.amount;
+  }
+  const added = new Map(), rewards = new Map();
+  for (const row of remaining) if (row.amount) added.set(row.itemId, (added.get(row.itemId) || 0) + row.amount);
+  for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
+  return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
+}
 export function createGachaClient({ request = fetch, storage = sessionStorage, newId = () => crypto.randomUUID() } = {}) {
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
@@ -94,7 +138,8 @@ export function createGachaClient({ request = fetch, storage = sessionStorage, n
       if (!pending) {
         if (!entry?.available || entry.native?.admission?.['service_gacha_' + operation] !== true)
           throw Error('GACHA_DISABLED');
-        keep({ charId: entry.charId, operation, body: {
+        if (operation === 'draw' && !validInventory(entry.native.inventory)) throw Error('GACHA_INVENTORY_STALE');
+        keep({ charId: entry.charId, operation, ...(operation === 'draw' ? { inventoryBefore: entry.native.inventory } : {}), body: {
           commandId: newId(), expectedRevision: entry.native.revision, ...payload,
         } });
       }
@@ -138,8 +183,9 @@ export function createGachaClient({ request = fetch, storage = sessionStorage, n
         (body.source !== 'storage' || x.storageGenerationBefore === body.storageGeneration);
       const ok = command.status === 'REJECTED'
         ? r.status === 'REJECTED' && r.outcome === 'REJECTED' && r.mutated === false && r.currencyDelta === 0
-        : command.status === 'CONFIRMED' && pending.operation === 'redeem' && r.status === 'CONFIRMED' &&
-          r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot);
+        : command.status === 'CONFIRMED' && r.status === 'CONFIRMED' && (pending.operation === 'draw'
+          ? gachaDrawReadback(r, pending.inventoryBefore, snapshot)
+          : r.outcome === 'CONFIRMED' && r.mutated === true && r.currencyDelta > 0 && exactSource && gachaRedeemReadback(r, snapshot));
       if (!ok || r.schema !== 'g8l125-gacha-receipt/1' || command.reasonCode !== r.reason || !command.confirmedAt) return false;
       storage.removeItem(key); pending = null; return true;
     },
