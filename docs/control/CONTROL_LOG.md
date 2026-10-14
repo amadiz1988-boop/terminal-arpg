@@ -1,3 +1,13 @@
+## 2026-10-14 09:47:16 +08:00 掛機循環同類卡死全面唯讀稽核 START（Claude Cli 管家）
+
+來源 = 專案管家 09:45 指派（使用者要求）；關聯 Linear = G8L-191（stuck-root-fix），重疊項標 OVERLAP。
+範圍 = 掛機循環：戰鬥、負重／HP／藥水觸發補給、回城、賣、存、補藥、回練功圖、彩虹橋切圖、一般傳送、死亡重生、伺服器重啟後恢復。
+找三類 = ① 失敗後永不恢復的狀態；② 繞過正常流程的路徑；③ 玩家無法自解與資源不足（Zeny 不足、背包滿）死路。
+執行 = 新 Claude Code 隱藏執行 model=claude-opus-5-5 effort=medium 標準速度；權限只 Read/Grep/Glob，正式機目錄 Read-deny。
+程式來源 = 新 detached worktree：Native 953340a867b90d0f19de301ba146a70225e059b3（.codex\afk-nat-9533）、Web 74290a56ce7015c9b951f713f326bd6625ef9e22（.codex\afk-web-7429）。
+DB = 只用 ra-done-audit-run\read-db.mjs 同款 READ ONLY session／START TRANSACTION READ ONLY，僅 SELECT；全角色異常狀態掃描並與程式發現交叉比對。
+限制 = 不寫入、不重啟、不修正、不碰轉蛋／PR #61／其他執行中工作；不輸出任何密鑰。
+
 ## 2026-10-14T09:46:11.2404517+08:00 | G8L-191 | START LOCAL IMPLEMENTATION
 
 工作：完整讀取 PROMPT.md、attempt4-RESULT.md 與 ra-afk-asura-run/RESULT.md，依附錄4續作本機根因修正。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。修正 BLOCKED 停止入口、舊切圖意圖恢復／替換、切圖倉庫補給；免費回退獨立標示待使用者批准部署，剩餘玩法只寫 PROPOSAL。稽核同類狀態，修正前後測試、兩輪循環及 Browser 最後。
