@@ -1,3 +1,14 @@
+## 2026-10-14 18:41:35 +08:00 | G8L-212 | Web PR #72 唯讀差異複審 3 START
+
+model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1 與使用者派工。範圍為 amadiz1988-boop/terminal-arpg PR #72，04cb46ec..fb4b61df；產品 worktree 固定 head=fb4b61df280193c34a718fa2e9527ca2c324b39b，main 對照=e4fa1ed3。
+
+範圍卡：唯讀正確性複審 ce68f118 乾淨合併、e5c177c9 面板計時器取消及雙擊、fb4b61df 獨立 pin；桌面與 390／430 真實輸入 probe、兩項新增測試舊版反測，以及 head／main 依序執行 Vitest、KRM、structure、offline、glass 並比對失敗名稱。雙擊只採原生間隔小於 300ms 的有效樣本。預計新增 REVIEW.md、DONE.md、probe／CI 證據與兩筆 CONTROL_LOG；產品變更為零，發現逐條附嚴重度、檔案行號及 RETURN_TO_USER 處置。
+
+邊界：不修改產品、不 commit 或 push PR 分支、不 merge、不 deploy、不讀正式機目錄、不建置或執行 Native、不平行執行多套重型測試、不 force、不推 main、不改 branch protection、不使用本機憑證直接呼叫 GitHub API、不終止他人程序、不碰 eris-run、不使用付費工具或秘密目錄；保留 bc9a3a33 與 _tmp_clog.md。全專案進行中分支數未盤點。
+
+當下：repo／control-log tracked clean 與產品 HEAD 已確認；複審與 CI 尚未執行。本 START 自身提交與推送尚未執行。完成後先推 RESULT 並核對遠端及零衝突標記，再發布 PR #72 與 Linear G8L-212 留言。下一步為差異核對與既有 probe 盤點，無待決策事項。
+
+Refs G8L-212
 ## 2026-10-14 18:41 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
 
 STATUS = START
