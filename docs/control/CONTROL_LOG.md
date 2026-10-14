@@ -22,6 +22,22 @@ model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-st
 - head 30754323 → 44a9f7e6，一般推送；未合併、未部署；差異 rb-diffs\PR80_STRUCTURE_FIX.diff
 
 Refs G8L-103
+## 2026-10-14T23:28:50+08:00 | G8L-103 | 更正：RESULT 標題誤重複 4 次
+
+model=grok-bot-executor。來源：專案管家 23:26 日誌修正派工；本輪 controllog-fixups-2327-run。
+
+docs/control/CONTROL_LOG.md 內同一標題「## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署」出現 4 次。前 3 次（插在 G8L-145／G8L-217 條目之間）僅殘留標題與「範圍：接續原 PROMPT…」一行，屬誤插 stub；第 4 次（完整正文自「model=gpt-6.1-sol effort=ultra」起至「Refs G8L-103」止，並載明 exact head 307543238a66fa389ad4c9aebe6debbe9b7416d7、START 5ad02ed5）為權威紀錄。
+
+本筆只新增更正說明，既有 4 筆原文與順序一律不改、不刪、不搬。
+
+Refs G8L-103
+## 2026-10-14T23:28:50+08:00 | G8L-125 | 更正：Native START 時間戳誤為 15:17+08:00
+
+model=grok-bot-executor。來源：專案管家 23:26 日誌修正派工；本輪 controllog-fixups-2327-run。
+
+既有條目「## 2026-10-14T15:17:16+08:00 | G8L-125 | START Native 倉庫扣卡／發幣成功契約」時間戳錯誤。實際啟動約為 2026-10-14T23:20+08:00（台灣時間）；15:17+08:00 為誤寫。既有 START 原文保留不改，以本筆更正為準。
+
+Refs G8L-125
 ## 2026-10-14T23:30:00+08:00 | G8L-216 | MERGE DONE PR #86 → main c6209b4c；攻擊音效部署 dry run 暫停
 - model=grok-bot-executor；Sonnet 複審 claude-sonnet-5-5 medium：僅 7 個 LOW、無 H/M，依專案管家授權合併
 - 攻擊音效 #85 dry run（plan，ref e5a943db，只 app.js／attack-sfx.js／index.html）status=PASS 但警告：main 的 index.html 需要 map-zoom.js、world-tree-return.mjs、gacha-shell.mjs、auction-shell.mjs，正式機皆無；整檔替換會連帶上 #69／#83／轉蛋前端並引用缺檔 → 未部署，待中控決定
