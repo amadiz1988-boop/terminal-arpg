@@ -159,6 +159,27 @@ test('gacha release receives a main tooling admission, and publication rejects u
   assert.throws(()=>assertWebPublicationBytes(d,p.files,source),/PRIVATE_REMOTE_REQUIRED/);
   assert.throws(()=>assertWebPublicationBytes(d,p.files,source,{proof:{remote_verified:true},payload:new Map([[GACHA_PRIVATE_ASSET_ROWS[0].path,Buffer.alloc(1)]])}),/PRIVATE_ASSET_BYTES/);
 });
+test('new-main gacha pin binds Web SHA, tooling SHA, ref and transaction prefix before authority publication',()=>{
+  const f=additionFixture(),p=structuredClone(f.p),sha='8'.repeat(40);
+  p.product.deploy_id='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';p.product.fence=41;
+  p.transaction={...p.transaction,transaction_id:p.product.deploy_id,fence:41};
+  const d=deriveWebRelease({...f.args,predecessor:p,source:{...source,sha},webRef:'refs/heads/pin/gacha-web-'+sha.slice(0,8),
+    owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',transaction:'PC10_G8L169_WEB8888_FORWARD_20261014'});
+  const facts={repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',head:sha,remote_tooling_sha:sha,
+    clean:true,fingerprint:d.executor.sha256};
+  const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:facts.repository,
+    tooling_ref:'refs/heads/codex/canonical-deployment-tooling-v2',tooling_sha:'c'.repeat(40),executor_schema:'krm-fixed-executor-v2',
+    release_manifest_schema:'krm-release-data-v2',release_admissions:{}};
+  const a=buildWebAuthorityProposal(authority,d,facts);
+  assert.equal(a.release_admissions[d.release_id].tooling_pin.tooling_ref,'refs/heads/main');
+  for(const mutate of [x=>x.sources.web.sha='7'.repeat(40),x=>x.sources.web.ref='refs/heads/unreviewed',
+    x=>x.release_id='PC10_G8L169_WEB7777_FORWARD_20261014',x=>x.cutover.executor_exact_sha='7'.repeat(40),
+    x=>x.owner_task_id='other',x=>x.predecessor.product.fence=42,x=>x.predecessor.transaction.status='APPLIED',
+    x=>x.sources.native.sha='7'.repeat(40),x=>x.kind='WEB_ONLY']){
+    const changed=structuredClone(d);mutate(changed);
+    assert.throws(()=>buildWebAuthorityProposal(authority,sealReleaseData(changed),facts));
+  }
+});
 test('candidate prepare rejects missing required assets before writing any candidate files',t=>{
   const {temp,sha}=sourceFixture(t),row={path:recordPath,source_class:'GIT_SOURCE',sha256:bytesHash(recordBytes),size:recordBytes.length};
   const candidateRoot=path.join(temp,'candidate'),c={root:path.join(temp,'production'),candidateRoot,sourceRoot:temp,

@@ -4,14 +4,20 @@ export const WEB_FORWARD_SHA='6b18929200250339f9e32c60787006377b5fc0cb';
 export const WEB_FORWARD_PREDECESSOR='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';
 export const WEB_FORWARD_OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 // This named forward Web release uses main; historical private additions retain their pins.
-export const isMainWebForward=d=>(d?.kind==='WEB_ONLY'||isGachaPrivateAddition(d))&&(d?.sources?.web?.sha===WEB_FORWARD_SHA||/^PC10_G8L169_WEB6B18_FORWARD_\d{8}$/.test(d?.release_id||''));
+const mainWebTransaction=/^PC10_G8L169_WEB[A-F0-9]{4}_FORWARD_20\d{6}$/;
+export const isMainWebForward=d=>(d?.kind==='WEB_ONLY'||isGachaPrivateAddition(d))&&(d?.sources?.web?.sha===WEB_FORWARD_SHA||mainWebTransaction.test(d?.release_id||''));
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_MAIN_'+code);};
 export function assertMainWebForward(d){
   if(!isMainWebForward(d))return;
   const p=d.predecessor?.product,t=d.predecessor?.transaction;
   const privateAdd=isGachaPrivateAddition(d);
-  need((d.kind==='WEB_ONLY'||privateAdd)&&d.sources?.web?.sha===WEB_FORWARD_SHA&&
-    /^PC10_G8L169_WEB6B18_FORWARD_20\d{6}$/.test(d.release_id||'')&&d.owner_task_id===WEB_FORWARD_OWNER&&
+  const web=d.sources?.web,legacy=web?.sha===WEB_FORWARD_SHA&&/^PC10_G8L169_WEB6B18_FORWARD_20\d{6}$/.test(d.release_id||'');
+  // A new gacha batch uses the same reviewed main commit for Web and tooling.
+  // The exact remote main SHA and fingerprint are still checked by publication.
+  const mainGacha=privateAdd&&/^[a-f0-9]{40}$/.test(web?.sha||'')&&web.sha===d.cutover?.executor_exact_sha&&
+    web.ref==='refs/heads/pin/gacha-web-'+web.sha.slice(0,8)&&
+    new RegExp('^PC10_G8L169_WEB'+web.sha.slice(0,4).toUpperCase()+'_FORWARD_20\\d{6}$').test(d.release_id||'');
+  need((d.kind==='WEB_ONLY'||privateAdd)&&(legacy||mainGacha)&&d.owner_task_id===WEB_FORWARD_OWNER&&
     d.executor?.adapter==='canonical-dashboard','SCOPE');
   need(p?.deploy_id===WEB_FORWARD_PREDECESSOR&&t?.transaction_id===p.deploy_id&&
     t.status==='FINALIZED'&&p.fence===41&&t.fence===41&&t.receipt_sha256===p.receipt_sha256&&
