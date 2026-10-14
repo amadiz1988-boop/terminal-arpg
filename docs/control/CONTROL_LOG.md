@@ -1,3 +1,11 @@
+## 2026-10-15 07:55 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 RESULT
+
+- 結果：成功。新增 `ro_backup`@`localhost` 與 `ro_backup`@`127.0.0.1`，僅 `ragnarok`.* 的 SELECT、LOCK TABLES、SHOW VIEW；未改任何既有帳號或資料，未重啟服務。
+- 管理帳號：root@localhost（經 127.0.0.1:3307 TCP）。conf 內的 rathena_local 無 CREATE USER 權限，未使用。
+- 憑證：`C:\Users\Administrator\.ro-secrets\db-backup.json`（databaseUser、databasePassword、databaseHost、databasePort、databaseName），ACL 移除繼承、僅 Administrator:F。密碼未印出、未寫入 log。
+- 驗證：SELECT 1 成功；SELECT COUNT(*) FROM login 成功；CREATE TABLE、INSERT、UPDATE（WHERE 1=0）皆 ERROR 1142 被拒。#106 inspect-tables.ps1（-AllowTargetOverride）SUCCESS，target 127.0.0.1:3307/ragnarok。
+- 注意：#106 預設固定使用者為 rathena_local，databaseUser 只在 -AllowTargetOverride 時採用；正式備份需加該旗標或改腳本預設。另：root@localhost／127.0.0.1／::1 目前無密碼，建議另案處理。
+- START：1a66be4
 ## 2026-10-15 07:51 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 START
 
 - 授權：使用者 07:50 於對話中直接核准（專案管家 07:47 轉達）。
