@@ -1,3 +1,9 @@
+## 19:12 | G8L-193 | START Web #73 sol M1/M2/L1 修正（Claude Opus 5.5 medium）
+- M1：Native GOAL_BLOCKED 停機（STORAGE_FULL / STORAGE_ITEM_REJECTED / SUPPLY_RETRY_EXHAUSTED）時 Web 結束 life session；必要時 Native fix/G8L-193-afk-loop 另開 commit 送停機事件，保持契約一致
+- M2：按開始後僅在請求成功才隱藏停機提示（409 等被拒時保留）
+- L1：提示區分超重 / 背包滿（Native 傳子原因）
+- 補回歸測試；Web 另開 KRM CONTINUATION_SELF_CHECK_PIN 改釘 commit；vitest/KRM 對 main e4fa1ed3 依序跑
+
 ## 2026-10-14T19:11:46+08:00 | G8L-145 | PR #75 唯讀複審 START
 
 時間：2026-10-14T19:11:46+08:00（台灣時間 UTC+8）。執行紀錄：model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。
@@ -7,11 +13,6 @@
 預定產出：REVIEW.md（CLEAN／NOT CLEAN、HIGH／MEDIUM／LOW、檔案行號與處置）及 DONE.md（START／RESULT SHA、PR／Linear 留言 id、LOCAL_CI）。
 狀態：開始前產品工作樹乾淨；測試尚未執行；本筆日誌提交與推送尚未執行。下一步：START 推送成功後同步 Linear，再進行唯讀檢查。RESULT 推送後才發 PR 與 Linear RESULT；無待決策事項。
 
-## 19:12 | G8L-193 | START Web #73 sol M1/M2/L1 修正（Claude Opus 5.5 medium）
-- M1：Native GOAL_BLOCKED 停機（STORAGE_FULL / STORAGE_ITEM_REJECTED / SUPPLY_RETRY_EXHAUSTED）時 Web 結束 life session；必要時 Native fix/G8L-193-afk-loop 另開 commit 送停機事件，保持契約一致
-- M2：按開始後僅在請求成功才隱藏停機提示（409 等被拒時保留）
-- L1：提示區分超重 / 背包滿（Native 傳子原因）
-- 補回歸測試；Web 另開 KRM CONTINUATION_SELF_CHECK_PIN 改釘 commit；vitest/KRM 對 main e4fa1ed3 依序跑
 ## 2026-10-14 19:07:46 +08:00 | G8L-105 / G8L-116 | 獨立 sol 差異複審 START
 
 STATUS=START；model=gpt-6.1-sol effort=ultra。設定來源：zeny-review-run/launch.ps1 的 codex exec 啟動參數；未獨立核驗執行中模型識別。工作目錄 C:/Users/Administrator/.codex/worktrees/zeny-review-run，Web/Native 使用本 run 獨立 clone 與 detached worktree；日誌分支 control-log，只提交 docs/control/CONTROL_LOG.md。
