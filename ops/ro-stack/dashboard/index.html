@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
     <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
+    <link rel="stylesheet" href="/login-register.css?v=login-register-v1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -72,14 +73,25 @@
                 autocomplete="current-password"
               />
             </label>
+            <label id="passwordConfirmField" class="ro-login-field ro-login-password-confirm hidden">
+              <span class="sr-only">密碼確認</span>
+              <input
+                id="passwordConfirm"
+                type="password"
+                minlength="8"
+                maxlength="32"
+                autocomplete="new-password"
+                disabled
+              />
+            </label>
             <button
               id="loginSubmit"
               class="ro-login-connect"
               type="submit"
-              aria-label="舊帳號登入"
+              aria-label="登入或註冊"
               disabled
             >登入</button>
-            <small class="ro-login-registration">舊帳號登入</small>
+            <small class="ro-login-registration">新帳號會要求密碼確認</small>
             <label class="ro-login-save-account">
               <input id="rememberAccount" type="checkbox" />
               <span class="sr-only">儲存帳號</span>
@@ -1458,6 +1470,7 @@
       defer
       fetchpriority="high"
     ></script>
+    <script type="module" src="/login-register.mjs?v=login-register-v1"></script>
     <script src="/login-ambient.js?v=lofi-v1" defer></script>
     <script src="/player-web-observability.js?v=v1" defer></script>
     <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>

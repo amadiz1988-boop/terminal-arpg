@@ -9854,27 +9854,26 @@ $('#discordUnlinkButton')?.addEventListener('click', async () => {
 
 $('#loginForm').onsubmit = async (event) => {
   event.preventDefault();
+  // Self-registration (login-register.mjs): new usernames need 密碼確認 first.
+  const loginRegister = window.GhostIslandLoginRegister;
+  const body = loginRegister ? loginRegister.plan() : { username: $('#username').value, password: $('#password').value };
+  if (!body) return;
   const latencyTrace = beginLatencyInteraction('login');
   const submit = $('#loginSubmit');
   submit.disabled = true;
   setAuthLoading(true, '登入中，請稍候……');
-  $('#authError').textContent = '正在連線，首次登入會建立帳號';
+  $('#authError').textContent = '正在連線';
   try {
-    await api('/api/account', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        username: $('#username').value,
-        password: $('#password').value,
-      }),
-      latencyTrace,
+    const result = await api('/api/account', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), latencyTrace,
     });
     persistRememberedAccount($('#username').value);
     $('#authError').textContent = '';
     await enter(latencyTrace);
+    if (result?.registered) showCharacterCreate();
   } catch (error) {
-    $('#authError').textContent = error.message;
     setAuthLoading(false);
+    if (!loginRegister?.handleError(error)) $('#authError').textContent = error.message;
   } finally {
     submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, {
