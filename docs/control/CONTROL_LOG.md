@@ -1,3 +1,12 @@
+## 2026-10-14T17:02:23+08:00 | G8L-184 | #70 遠端 CI run 38537053774 診斷：Actions 帳單限制，不擋合併；model=grok-bot-executor effort=n/a
+
+- run 38537053774（CI #99，pull_request，head c7580ee2，fix/G8L-184-tooling）conclusion=failure，08:42:43Z 開始、08:42:45Z 結束（約 2 秒）。
+- 唯一 job test（115762373428）：steps 為空、runner_id=0、runner_name 空，從未分派 runner；job log 回 404（log 未產生）；check run 有 2 個 annotation，連接器無法讀取全文。
+- 判定：符合 Actions 帳單／額度限制導致未執行，非程式碼失敗。依規則不擋合併，以同 head 本機 CI 為準，僅記錄。
+- 注意：此 run 的 head 為 c7580ee2；pr70-fold-run 若產生新 head，需以新 head 的本機 CI 為準。
+
+Refs G8L-184
+
 ## 2026-10-14T17:02:23+08:00 | G8L-171 | 更正：a907d9ea 的 CI 參照應為 3c5e8c9a；model=grok-bot-executor effort=n/a
 
 - a907d9ea（Web #68 08236333 差異複審開始）寫「同一 head 本機 CI 已通過（CONTROL_LOG 73d22a95 後續 LOCAL_CI_PASS）」，正確的 LOCAL_CI_PASS 參照為 CONTROL_LOG 3c5e8c9a。依專案管家 16:55 裁定以新條目更正，不改歷史。
