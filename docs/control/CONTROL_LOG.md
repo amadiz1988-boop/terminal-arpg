@@ -9068,3 +9068,9 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 延遲（離線 Native 模擬）：點擊到畫面變化 p50 0 ms／p95 ≤1 ms；到伺服器確認 使用 693／1030、裝備 759／966、卸下 830／1112 ms；被拒還原 214-285／424-492 ms。
 - 測試：test-item-detail-popup 3/3、test-item-use-latency、test-equip-latency、vitest 133/133、結構預算通過；oxlint 無新增；glass-contract、card-art 失敗與 main 相同；test-ro-item-detail 因未追蹤的 docs/ro-ui-asset-index.json 失敗，與本次無關。未做瀏覽器實測。
 - 注意：app.js 快取版本號未更新，舊快取的玩家按鈕仍會空白。
+
+## 2026-10-14T12:40:48+08:00 | G8L-197/199/201 | 專案管家裁示後續與延遲根因量測 START (claude-opus-5-5 medium)
+
+- G8L-197：衝突表改為分別比對 G8L-191 與 G8L-193（fix/G8L-193-afk-loop）Native 分支；設計納入裁示（不實作付費傳送中斷後重收費、待使用者決定；新增決鬥與 PK 獨立 Native 代碼列為合併後範圍；閒置逾時 10 分鐘；交易做完再停；補給中「回世界樹」等中斷機制）；訊息表先加入兩個新代碼；補給中停用「回世界樹」，避免缺口出貨。
+- G8L-199/201：app.js 快取版本號一致更新；量測 700-1000 ms 伺服器確認時間的各段（Web POST、寫入佇列、DB 寫入、Native 500 ms 指令輪詢、Native 執行、結果回寫、Web 50 ms 短輪詢），提出根本縮短方案。
+- 全部本機，不推送、不開 PR，不讀正式機目錄。
