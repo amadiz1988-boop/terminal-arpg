@@ -1,3 +1,57 @@
+## 2026-10-14T15:36:13+08:00 | G8L-193 | Native #9 cf9fac3d 審查 RESULT：NOT CLEAN
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，worktree pr9-cf9f，未讀取正式目錄。START 2b71ebce。
+- 結果：1 HIGH、1 MEDIUM、6 LOW。不改程式碼、不 merge、不 push 程式碼。
+
+VERDICT: NOT CLEAN
+
+**發現**
+
+1. **HIGH**　`src/map/persistent_agent.cpp:6213-6222`、`:6568-6571`
+   - **問題**：只要存倉後背包與倉庫數量都沒變，就判定為「存倉拒絕」，記錄後略過該物品。倉庫滿時 `storage_storageadd` 正好就是這種結果，所以舊版會擋下的 `SUPPLY_STORAGE_CAPACITY_OR_TRANSACTION_FAILED` 現在會被當成略過處理。接著 `skipped_only` 只要通過 `m1_death_post_maintenance_safe`（格數未滿、未達 90% 負重）就略過 `INVENTORY_MAINTENANCE_UNRESOLVED`，角色走付費回程回到農場。
+   - **後果**：`storageRejectedItems` 會隨 `_pendingFarmSwitch` 一起被 erase（6591 行），`m1_storage_candidate` 也不會讀這個欄位。回到農場 3 秒寬限期（`supply_grace_ms=3000`）過後，`inventory_maintenance_reason`（4116 行）仍然成立，會立刻再出發。結果是「回世界樹 → 存倉被拒 → 付費回農場 → 再觸發」的循環，每一圈都扣一次回程費。`m1_supply_retry_wait` 原本對 `STORAGE_FULL` 的事實比對保護也因此失效。
+   - **測試**：`tools/pa-hunt-safety/test-storage-route.py:73` 把原本「容量失敗必須是 failure」的斷言改成預期略過，等於把這個回歸寫進測試。
+   - **建議修法**：分開兩種情況。倉庫滿（`sd->storage.amount >= max` 或容量檢查失敗）照舊回傳失敗。只有物品層級的拒收才記錄略過。另外，略過後若 `inventory_maintenance_reason` 仍成立，就寫入持久化的 maintenance 冷卻（比照 `_supplyBudgetRetryAt`），或在 parent rules 保留 rejected 清單，讓 `m1_storage_candidate` 排除這些物品。測試補上「倉庫滿 → BLOCKED，不得進入 RETURN_PENDING」。
+
+2. **MEDIUM**　`src/map/persistent_agent_afk_restore.inc:29-31`、`src/map/persistent_agent.cpp:10236-10245`
+   - **問題**：重啟時中斷在 `STORING` 或 `SELLING_AND_BUYING`，而且耗材仍不足、錢也買得起，`m1_switch_restart_readback` 會以 `SUPPLY_RESTART_RETRY_REQUIRED` 封鎖。之後每次重試都進入同一條 readback，再封鎖一次，商店那一段永遠不會重新規劃。
+   - **後果**：`attempt` 不會遞增，因為 readback 走 `m1_switch_block`，沒有寫入 attempt+1。所以這條路徑會每 5 秒（attempt<3 時）無限重試，每次兩筆 DB CAS 寫入。掛機循環無法恢復，與本 PR「恢復掛機循環」的驗收目標衝突。
+   - **建議修法**：readback 判定仍需購買時，依目前權威狀態重新啟動商店段（`activate_internal_relocation(shop_route, 5)`）。依權威讀回重算購買量，不會重複購買。若刻意不重送，就讓 attempt 遞增並受 `m1_supply_retry_allowed` 限制，耗盡後 park 成可下指令的 IDLE。補一個 C++ 測試：重試兩次後必須前進或停止。
+
+3. **LOW**　`src/map/persistent_agent.cpp:6540`、`:6288-6289`
+   - **問題**：`parse(...).at("_pendingFarmSwitch")` 在 try 區塊外。依目前呼叫順序，`m1_switch_set_stage` 會先確保 pending 存在，實際上不會觸發。但新增的 `m1_switch_restart_readback` 呼叫路徑擴大了這個前提的依賴範圍，一旦 pending 缺失就會讓 map-server 在 timer 內丟出未捕捉例外。
+   - **建議修法**：包進既有的 try，失敗時呼叫 `m1_switch_block(runtime, "SUPPLY_PARENT_INTENT_INVALID")`。
+
+4. **LOW**　`src/map/persistent_agent.cpp:10230-10235`
+   - **問題**：重試次數耗盡後，只要權威事實改變就把 attempt 重設為 1。事實字串包含 zeny 與 weight，任何遊戲內變動都會開新一輪 3 次，上限實際上可以無限延長。
+   - **影響**：回世界樹免費，所以不會直接造成扣款。
+   - **建議修法**：事實字串只放與封鎖原因相關的欄位，例如 STORAGE_FULL 只看倉庫與背包。
+
+5. **LOW**　`src/map/persistent_agent.cpp:4690-4697`、`:10208`
+   - **問題**：`_supplyBudgetRetryAt` 用的是 `supply_grace_until`，這個寬限也會壓住負重或格數的維護觸發，最長 300 秒。預算受限期間背包滿了也不會去存倉。
+   - **建議修法**：預算冷卻只套用在 `supply_due`，`maintenance_due` 照常評估。
+
+6. **LOW**　`src/map/persistent_agent.cpp:12194-12198`
+   - **問題**：`farm_restore_reserved_input` 現在會拒絕帶有 `_supplyBudgetRetryAt` 或 `budgetLimited` 的 payload。程式碼中找不到控制端是否會把 state 的 target_rules 原樣回送，【資料不足，無法確認】是否會誤拒正常指令。
+   - **建議修法**：確認 Browser 或控制端不會回送這些內部欄位，並補一個對應的契約測試。
+
+7. **LOW（測試覆蓋）**　`tools/pa-command-contract/test-afk-loop.cpp:128,147`
+   - **問題**：`m1_supply_authority_facts` 與 `m1_switch_block` 都是 mock。新增的 `m1_save_retry_disposition`、`m1_switch_block` 寫入失敗轉 quarantine，以及 `retryAfterEpoch` 落地都沒有用真實函式編譯測試。第 1、2 項的循環也沒有測試。
+   - **建議修法**：抽出真實的 `m1_switch_block` 與 `m1_save_retry_disposition` 納入測試，並加上「重試 N 次後狀態必須前進或停止」的斷言。
+
+8. **LOW（資料）**　`db/import/item_db.yml`、`.gitignore:67-68`
+   - **已核對**：51 個 Id 與測試計算出的集合一致；`db/item_db.yml:97` 有接上 import；`battle.cpp:2749`、`skill.cpp:8302` 的守衛已存在於 base。
+   - **風險**：`db/import/` 原本整個被 ignore，伺服器端若已有本地的 `db/import/item_db.yml` 自訂內容，部署時會被覆蓋。
+   - **建議修法**：部署前比對目標環境的本地 import 檔（由有權限的人執行，本次審查沒有讀取）。
+
+**世界樹五條規則判定**
+
+1. **回世界樹一律免費**：本 PR 沒有改動。重啟恢復新增的 `supply_enter_hub` 呼叫（`persistent_agent.cpp:8868`）只用 `pc_setpos`，不扣款，符合規則。
+2. **只有從世界樹出發到有怪物的地圖才收費**：計費點沒有改動。部分購藥會保留 `supply_return_teleport_cost_for_map` 回程費，死亡回程費為 0，符合規則。但第 1 項會導致重複付費出發，屬於間接衝突。
+3. **只有成功才扣款且必須原子操作**：本 PR 沒有改動扣款實作。`ARRIVED_PAID` 重啟只呼叫 `m1_switch_resume_paid_arrival` 驗證，沒有二次扣款，未發現衝突。
+4. **伺服器確認抵達前所有按鈕鎖住**：未涉及，本 PR 沒有 UI 變更。
+5. **任何世界樹功能都會中斷補給**：未涉及。本 PR 新增重啟後自動續行 pending switch，也新增自動重試，但沒有改動玩家指令取消補給的路徑（`m1_farm_cancelled`、`m1_settle_cancelled_farm`），未發現衝突。
+
 ## 2026-10-14T15:34:26.590+08:00 | G8L-171 | DECISIONS_1505 ROOT FIX LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=b9c4db4686b0099d3efe43d42d7448a2233110ee，普通 push 與遠端 exact 核讀 PASS。產品 main／Production 尚未修改。
