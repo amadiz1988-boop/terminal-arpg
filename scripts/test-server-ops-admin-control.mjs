@@ -10,6 +10,8 @@ import {
   CHARACTER_STATUS,
   STATUS_TONE_RANK,
   RESCUE_PLAN,
+  RESCUE_TOOLS_PLAN,
+  RESCUE_ERROR_TEXT,
   RESCUE_API_PENDING_REASON,
   controlMode,
   characterStatus,
@@ -23,10 +25,13 @@ import {
 } from '../ops/ro-stack/dashboard/admin/server-ops-sort.mjs';
 import {
   RESCUE_ACTIONS,
+  RESCUE_PATHS,
+  buildRescueBody,
+  classifyRescueResult,
   createRescueApi,
-  isRescueMockEnabled,
+  newRequestId,
+  normalizeRescueState,
   resolveRescuePath,
-  validateRescueFields,
 } from '../ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs';
 import {
   AGENT_PHASE,
@@ -316,92 +321,204 @@ await test('status chip filter and name / CID / account search', () => {
   assert.equal(counts.QUARANTINED, 1);
 });
 
-const EXISTING_ONLY = (id) => Boolean(RESCUE_ACTIONS[id]?.available);
 const ALL = () => true;
+const NONE = () => false;
 
-await test('rescue decision: plan per status, pending APIs disabled with reason', () => {
-  const q = rescueDecision(QUAR, { isAvailable: EXISTING_ONLY });
+await test('rescue decision: plan per status, guards and 救援工具 mode', () => {
+  const q = rescueDecision(QUAR, { isAvailable: ALL });
   assert.equal(q.show, true);
   assert.equal(q.enabled, true);
   assert.equal(q.recommended, 'liftQuarantine');
-  assert.deepEqual(q.actions.map((a) => [a.id, a.enabled]), [['liftQuarantine', true]]);
+  assert.deepEqual(q.actions.map((a) => a.id), ['liftQuarantine']);
   const qOnline = rescueDecision({ ...QUAR, online: true }, { isAvailable: ALL });
   assert.equal(qOnline.enabled, false);
   assert.match(qOnline.reason, /遊戲中/);
   assert.equal(rescueDecision({ ...QUAR, runtimeState: 'ACTIVE' }, { isAvailable: ALL }).enabled, false);
-  const na = rescueDecision(NOT_ACT, { isAvailable: EXISTING_ONLY });
-  assert.equal(na.enabled, true);
-  assert.equal(na.recommended, 'activateAgent');
+  assert.equal(rescueDecision(NOT_ACT, { isAvailable: ALL }).recommended, 'activateAgent');
   assert.equal(rescueDecision({ ...NOT_ACT, online: true }, { isAvailable: ALL }).enabled, false);
-  // SERVICE_FAILED: stop AFK recommended, overweight deposit and supplies offered.
-  const svc = rescueDecision(SVC_FAIL, { isAvailable: EXISTING_ONLY });
-  assert.deepEqual(svc.actions.map((a) => a.id), ['stopAfk', 'overweightDeposit', 'changeSupplies']);
-  assert.equal(svc.show, true);
-  assert.equal(svc.enabled, false, 'pending backend APIs are never enabled');
-  assert.ok(svc.actions.every((a) => a.reason === RESCUE_API_PENDING_REASON));
-  assert.match(svc.reason, /停止掛機/);
-  assert.equal(rescueDecision(SVC_FAIL, { isAvailable: ALL }).enabled, true);
-  const route = rescueDecision(ch(32, { agentMode: 'ROUTE_FAILED' }), { isAvailable: ALL });
-  assert.deepEqual(route.actions.map((a) => a.id), ['setFarmMap', 'stopAfk']);
+  const svc = rescueDecision(SVC_FAIL, { isAvailable: ALL });
+  assert.deepEqual(svc.actions.map((a) => a.id), ['stopAfk', 'storageDeposit', 'setSupplyRules']);
+  assert.equal(svc.actions.find((a) => a.id === 'storageDeposit').enabled, false, 'deposit needs PERSISTENT_IDLE first');
+  assert.match(svc.actions.find((a) => a.id === 'storageDeposit').reason, /停止掛機/);
+  const notDeployed = rescueDecision(SVC_FAIL, { isAvailable: NONE });
+  assert.equal(notDeployed.enabled, false);
+  assert.ok(notDeployed.actions.every((a) => a.reason === RESCUE_API_PENDING_REASON));
+  assert.deepEqual(rescueDecision(ch(32, { agentMode: 'ROUTE_FAILED' }), { isAvailable: ALL }).actions.map((a) => a.id), ['setGrindTarget', 'stopAfk']);
   for (const c of [STALE_ROW, RECOVERING, ch(33, { agentMode: 'DEAD' })]) {
     const d = rescueDecision(c, { isAvailable: ALL });
     assert.equal(d.show, true);
     assert.equal(d.enabled, false);
-    assert.equal(d.actions.length, 0);
     assert.ok(d.reason.length > 0);
   }
   for (const c of [IDLE, FARMING, OFFLINE_SA]) assert.equal(rescueDecision(c, { isAvailable: ALL }).show, false);
+  // 救援工具 (drawer): every character gets the tool actions; deposit only when idle.
+  const tools = rescueDecision(IDLE, { isAvailable: ALL, manual: true });
+  assert.deepEqual(tools.actions.map((a) => a.id), RESCUE_TOOLS_PLAN);
+  assert.equal(tools.actions.find((a) => a.id === 'storageDeposit').enabled, true);
+  assert.equal(rescueDecision(FARMING, { isAvailable: ALL, manual: true }).actions.find((a) => a.id === 'storageDeposit').enabled, false);
+  assert.deepEqual(rescueDecision(QUAR, { isAvailable: ALL, manual: true }).actions.map((a) => a.id), ['liftQuarantine']);
   assert.equal(rescueDecision(QUAR, { busy: true, isAvailable: ALL }).enabled, false);
-  // Every action in the plan is configured in the API layer.
-  for (const ids of Object.values(RESCUE_PLAN)) for (const id of ids) assert.ok(RESCUE_ACTIONS[id], id);
+  for (const ids of [...Object.values(RESCUE_PLAN), RESCUE_TOOLS_PLAN]) for (const id of ids) assert.ok(RESCUE_ACTIONS[id], id);
 });
 
-await test('rescue API layer: config, existing routes, pending routes never sent, mock is local-only', async () => {
-  // Existing routes match the dashboard; pending ones are flagged, not sent.
-  assert.equal(RESCUE_ACTIONS.liftQuarantine.available, true);
-  assert.equal(RESCUE_ACTIONS.activateAgent.available, true);
-  assert.ok(dashboardMjs.includes('quarantine-recovery(?:'));
-  assert.ok(dashboardMjs.includes('\\/agent\\/(autonomy|farm)$'));
-  for (const id of ['stopAfk', 'setFarmMap', 'changeSupplies', 'overweightDeposit'])
-    assert.equal(RESCUE_ACTIONS[id].available, false, `${id} pending spec`);
-  assert.equal(resolveRescuePath(RESCUE_ACTIONS.liftQuarantine.path, { charId: 150003 }), '/api/admin/characters/150003/quarantine-recovery');
+await test('rescue API config matches the spec: 5 POSTs + 3 GETs', () => {
+  const posts = Object.fromEntries(Object.entries(RESCUE_ACTIONS).map(([id, a]) => [id, `${a.method} ${a.path}`]));
+  assert.equal(posts.stopAfk, 'POST /api/admin/characters/:charId/agent/stop');
+  assert.equal(posts.setGrindTarget, 'POST /api/admin/characters/:charId/grind-target');
+  assert.equal(posts.setSupplyRules, 'POST /api/admin/characters/:charId/supply-rules');
+  assert.equal(posts.storageDeposit, 'POST /api/admin/characters/:charId/storage-deposit');
+  assert.equal(posts.liftQuarantine, 'POST /api/admin/characters/:charId/quarantine-recovery');
+  assert.equal(RESCUE_PATHS.commandResult, '/api/admin/characters/:charId/rescue-commands/:commandId');
+  assert.equal(RESCUE_ACTIONS.liftQuarantine.resultPath, '/api/admin/characters/:charId/quarantine-recovery/:commandId');
+  assert.equal(RESCUE_PATHS.rescueState, '/api/admin/characters/:charId/rescue-state');
+  assert.equal(resolveRescuePath(RESCUE_PATHS.commandResult, { charId: 7, commandId: 'abc' }), '/api/admin/characters/7/rescue-commands/abc');
   assert.throws(() => resolveRescuePath('/x/:charId', {}));
-  const calls = [];
-  const fetchImpl = async (path, init) => { calls.push({ path, init }); return { ok: true, status: 202, text: async () => '{"ok":true,"commandId":"c1"}' }; };
-  const live = createRescueApi({ fetchImpl });
-  const sent = await live.submit('liftQuarantine', 150003);
-  assert.equal(sent.ok, true);
-  assert.equal(calls[0].path, '/api/admin/characters/150003/quarantine-recovery');
-  assert.equal(calls[0].init.method, 'POST');
-  const pending = await live.submit('stopAfk', 150002);
-  assert.equal(pending.ok, false);
-  assert.equal(pending.code, 'api_not_available');
-  assert.equal(calls.length, 1, 'pending action never hits the network');
-  const bad = await live.submit('setFarmMap', 150011, { mapId: 'Bad Map!' });
-  assert.equal(bad.code, 'invalid_input');
-  assert.equal(validateRescueFields(RESCUE_ACTIONS.changeSupplies, { itemId: '501', quantity: '50' }), null);
-  const mock = createRescueApi({ fetchImpl, mock: true });
-  assert.equal(mock.isAvailable('stopAfk'), true);
-  const mocked = await mock.submit('stopAfk', 150002);
-  assert.equal(mocked.ok, true);
-  assert.equal(mocked.mock, true);
-  assert.equal(calls.length, 1, 'mock never hits the network');
-  assert.equal(isRescueMockEnabled({ hostname: '127.0.0.1', search: '?rescue-mock' }), true);
-  assert.equal(isRescueMockEnabled({ hostname: 'admin.g8land.com', search: '?rescue-mock' }), false);
-  assert.equal(isRescueMockEnabled({ hostname: '127.0.0.1', search: '' }), false);
+  assert.match(newRequestId(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
-await test('rescue errors are translated and the UI wires confirm → API layer → result', () => {
-  assert.match(rescueErrorText('RECOVERY_PRECONDITION_BLOCKED'), /前置條件/);
-  assert.match(rescueErrorText('api_not_available'), /尚未提供/);
+const RS = normalizeRescueState({
+  revision: 106, agentMode: 'PERSISTENT_IDLE',
+  config: { revision: 4, supply: { enabled: true, weightTriggerPercent: 75, services: { buy: { enabled: true, rules: [{ item: '501', minAmount: 10, maxAmount: 100, disabled: false }] } } } },
+  kafra: { inventoryGeneration: 21, storageGeneration: 7, items: [{ itemId: 501, name: '紅色藥水', amount: 120, inventoryIndex: 0, itemIdentity: { itemId: 501, uniqueId: '0' } }] },
+});
+
+await test('request bodies follow the spec (requestId, expectedRevision, per-action fields)', () => {
+  assert.equal(RS.revision, 106);
+  assert.equal(RS.configRevision, 4);
+  assert.equal(RS.kafra.items.length, 1);
+  assert.deepEqual(buildRescueBody('stopAfk', { requestId: 'r1', state: RS }).body, { requestId: 'r1', expectedRevision: 106 });
+  assert.deepEqual(buildRescueBody('setGrindTarget', { requestId: 'r1', state: RS, values: { mapId: 'prt_fild08' } }).body, { requestId: 'r1', expectedRevision: 106, mapId: 'prt_fild08' });
+  assert.equal(buildRescueBody('setGrindTarget', { requestId: 'r1', state: RS, values: { mapId: 'Bad Map' } }).error, 'invalid_map_id');
+  const supply = { ...RS.supply, weightTriggerPercent: 70 };
+  const sup = buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply } }).body;
+  assert.equal(sup.configRevision, 4);
+  assert.equal(sup.expectedRevision, 106);
+  assert.equal(sup.supply.weightTriggerPercent, 70);
+  assert.equal(buildRescueBody('setSupplyRules', { requestId: 'r1', state: RS, values: { supply: { ...supply, services: { buy: { rules: [{ item: '501', minAmount: 9, maxAmount: 1 }] } } } } }).error, 'invalid_supply');
+  const dep = buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '50' } }).body;
+  assert.deepEqual(
+    { itemId: dep.itemId, inventoryIndex: dep.inventoryIndex, inventoryGeneration: dep.inventoryGeneration, storageGeneration: dep.storageGeneration, quantity: dep.quantity },
+    { itemId: 501, inventoryIndex: 0, inventoryGeneration: 21, storageGeneration: 7, quantity: 50 });
+  assert.deepEqual(dep.itemIdentity, { itemId: 501, uniqueId: '0' });
+  assert.equal(buildRescueBody('storageDeposit', { requestId: 'r1', state: RS, values: { inventoryIndex: '0', quantity: '121' } }).error, 'invalid_quantity');
+  assert.equal(buildRescueBody('stopAfk', { requestId: 'r1', state: null }).error, 'rescue_state_unavailable');
+  // Quarantine recovery stays usable on the existing route without rescue-state.
+  assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: null }).body, { requestId: 'r1' });
+  assert.deepEqual(buildRescueBody('liftQuarantine', { requestId: 'r1', state: RS }).body, { requestId: 'r1', expectedRevision: 106 });
+});
+
+await test('result classification: only CONFIRMED / RECOVERED+ok is success', () => {
+  const ok = (body) => ({ ok: true, status: 200, body });
+  assert.equal(classifyRescueResult('command', ok({ ok: true, command: { status: 'CONFIRMED', resultingRevision: 107 } })).phase, 'confirmed');
+  assert.equal(classifyRescueResult('command', ok({ ok: false, command: { status: 'CONFIRMED' } })).code, 'readback_mismatch');
+  for (const st of ['QUEUED', 'ACCEPTED']) assert.equal(classifyRescueResult('command', ok({ command: { status: st } })).phase, 'pending');
+  const rej = classifyRescueResult('command', ok({ ok: false, command: { status: 'REJECTED', reasonCode: 'invalid_transition' } }));
+  assert.deepEqual([rej.phase, rej.code], ['failed', 'invalid_transition']);
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: true, state: 'RECOVERED' })).phase, 'confirmed');
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: true, state: 'RECOVERED' })).state, 'RECOVERED');
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'RECOVERED' })).phase, 'failed');
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'FAILED', reasonCode: 'invalid_transition' })).code, 'invalid_transition');
+  assert.equal(classifyRescueResult('quarantine', ok({ ok: false, state: 'PENDING' })).phase, 'pending');
+  assert.equal(classifyRescueResult('command', { ok: false, status: 503, body: { error: 'rescue_unavailable' } }).phase, 'pending', '5xx is transient');
+  assert.equal(classifyRescueResult('command', { ok: false, status: 404, body: { error: 'command_not_found' } }).code, 'command_not_found');
+});
+
+// Fake clock + scripted server for the polling state machine.
+function harness(script) {
+  let t = 0;
+  const calls = [];
+  const fetchImpl = async (path, init = {}) => {
+    calls.push({ path, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
+    const [status, body] = script(path, init.method ?? 'GET', calls.length);
+    return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
+  };
+  const api = createRescueApi({ fetchImpl, sleep: async (ms) => { t += ms; }, now: () => t, intervalMs: 1000, requestId: () => '12345678-1234-4234-8234-123456789abc' });
+  return { api, calls, elapsed: () => t };
+}
+
+await test('polling: 202 QUEUED → ACCEPTED → CONFIRMED is the only success path', async () => {
+  let polls = 0;
+  const h = harness((path, method) => {
+    if (method === 'POST') return [202, { ok: true, state: 'QUEUED', command: { commandId: 'c-1', status: 'QUEUED' } }];
+    polls += 1;
+    return [200, polls < 3 ? { ok: true, command: { status: polls === 1 ? 'QUEUED' : 'ACCEPTED' } } : { ok: true, command: { status: 'CONFIRMED', resultingRevision: 107 } }];
+  });
+  const progress = [];
+  const final = await h.api.run('stopAfk', 150002, { state: RS, onProgress: (p) => progress.push(p.phase) });
+  assert.equal(final.phase, 'confirmed');
+  assert.equal(final.commandId, 'c-1');
+  assert.equal(final.polls, 3);
+  assert.deepEqual(progress, ['submitting', 'queued', 'pending', 'pending']);
+  assert.equal(h.calls[0].path, '/api/admin/characters/150002/agent/stop');
+  assert.deepEqual(h.calls[0].body, { requestId: '12345678-1234-4234-8234-123456789abc', expectedRevision: 106 });
+  assert.equal(h.calls[1].path, '/api/admin/characters/150002/rescue-commands/c-1');
+});
+
+await test('polling: REJECTED result is a failure with the Native reason, no retry', async () => {
+  const h = harness((path, method) => (method === 'POST'
+    ? [202, { ok: true, state: 'QUEUED', operation: 'rainbow', command: { commandId: 'c-2', status: 'QUEUED' } }]
+    : [200, { ok: false, command: { status: 'REJECTED', reasonCode: 'invalid_transition' } }]));
+  const final = await h.api.run('setGrindTarget', 150011, { state: RS, values: { mapId: 'prt_fild08' } });
+  assert.deepEqual([final.phase, final.code], ['failed', 'invalid_transition']);
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1, 'never re-submits');
+  assert.equal(h.calls[0].path, '/api/admin/characters/150011/grind-target');
+});
+
+await test('polling: never-confirmed command times out at the action deadline', async () => {
+  const h = harness((path, method) => (method === 'POST'
+    ? [202, { ok: true, state: 'QUEUED', configRevision: 5, command: { commandId: 'c-3', status: 'QUEUED' } }]
+    : [200, { ok: true, command: { status: 'ACCEPTED' } }]));
+  const progress = [];
+  const final = await h.api.run('setSupplyRules', 150013, { state: RS, values: { supply: RS.supply }, onProgress: (p) => progress.push(p) });
+  assert.equal(final.phase, 'timeout');
+  assert.equal(final.code, 'confirmation_timeout');
+  assert.equal(final.configRevision, 5);
+  assert.equal(progress[1].phase, 'saved', 'saved config is reported separately from Native apply');
+  assert.ok(h.elapsed() >= RESCUE_ACTIONS.setSupplyRules.timeoutMs);
+  assert.equal(h.calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+await test('polling: quarantine recovery succeeds only on RECOVERED + ok; HTTP errors fail fast', async () => {
+  let n = 0;
+  const h = harness((path, method) => {
+    if (method === 'POST') return [202, { ok: true, commandId: 'q-1', state: 'QUEUED' }];
+    n += 1;
+    return [200, n < 2 ? { ok: false, state: 'PENDING' } : { ok: true, state: 'RECOVERED' }];
+  });
+  const final = await h.api.run('liftQuarantine', 150003, { state: RS });
+  assert.deepEqual([final.phase, final.state], ['confirmed', 'RECOVERED']);
+  assert.equal(h.calls[1].path, '/api/admin/characters/150003/quarantine-recovery/q-1');
+  const stale = harness(() => [409, { ok: false, error: 'stale_revision' }]);
+  const s = await stale.api.run('stopAfk', 150002, { state: RS });
+  assert.deepEqual([s.phase, s.code], ['failed', 'stale_revision']);
+  assert.equal(stale.calls.length, 1);
+  const missing = harness((path, method) => (method === 'POST' ? [202, { ok: true, state: 'QUEUED' }] : [200, {}]));
+  assert.equal((await missing.api.run('stopAfk', 1, { state: RS })).code, 'missing_command_id');
+});
+
+await test('rescue-state: missing route means backend not deployed', async () => {
+  const notDeployed = harness(() => [404, { error: 'not_found' }]);
+  assert.equal((await notDeployed.api.readState(1)).deployed, false);
+  const noChar = harness(() => [404, { ok: false, error: 'character_not_found' }]);
+  assert.equal((await noChar.api.readState(1)).deployed, true);
+  const live = harness(() => [200, { revision: 9, agentMode: 'PERSISTENT_IDLE', config: { revision: 2, supply: {} } }]);
+  const r = await live.api.readState(1);
+  assert.equal(r.state.revision, 9);
+  assert.equal(live.calls[0].path, '/api/admin/characters/1/rescue-state');
+});
+
+await test('rescue errors are translated and the UI wires confirm → API layer → polled result', () => {
+  for (const code of ['stale_revision', 'CONFIG_REVISION_CONFLICT', 'KAFRA_SELECTION_STALE', 'RECOVERY_NATIVE_COMMAND_PENDING', 'CAPABILITY_NOT_NATIVE', 'BACKUP_FAILED', 'invalid_transition', 'confirmation_timeout'])
+    assert.ok(RESCUE_ERROR_TEXT[code], code);
   assert.equal(rescueErrorText('weird_code'), 'weird_code');
   assert.ok(serverOpsJs.includes("from './server-ops-rescue-api.mjs'"));
-  assert.ok(serverOpsJs.includes('function confirmRescue(charId)'));
+  assert.ok(serverOpsJs.includes('async function confirmRescue(charId'));
+  assert.ok(serverOpsJs.includes('rescueApi.readState(charId)'));
   assert.ok(serverOpsJs.includes('確定執行'));
-  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗'));
-  assert.ok(serverOpsJs.includes("rescueApi.submit('liftQuarantine', charId)"));
-  assert.ok(!serverOpsJs.includes('/quarantine-recovery`'), 'rescue paths come only from the API layer');
-  assert.ok(serverOpsJs.includes('data-status-chip') && serverOpsJs.includes('id="charSearch"'));
+  assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗') && serverOpsJs.includes('救援逾時'));
+  assert.ok(serverOpsJs.includes("final.state === 'RECOVERED'"));
+  assert.ok(!/\/api\/admin\/characters\/\$\{charId\}\/(quarantine-recovery|agent\/stop|grind-target|supply-rules|storage-deposit|rescue-)/.test(serverOpsJs), 'rescue paths come only from the API layer');
+  assert.ok(serverOpsJs.includes('data-status-chip') && serverOpsJs.includes('id="charSearch"') && serverOpsJs.includes('data-rescue-tools'));
 });
 
 await test('admin control creates no player web session and no OpenKore worker', () => {

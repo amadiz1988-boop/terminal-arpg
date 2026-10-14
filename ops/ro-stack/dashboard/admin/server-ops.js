@@ -6,9 +6,9 @@ import {
   CHARACTER_STATUS, controlMode, characterStatus, isAbnormal, compareCharactersAbnormalFirst,
   matchesStatusChip, matchesCharacterQuery, statusChipCounts, rescueDecision, rescueErrorText,
 } from './server-ops-sort.mjs';
-import { createRescueApi, isRescueMockEnabled, validateRescueFields } from './server-ops-rescue-api.mjs';
-// All rescue endpoints come from the rescue API layer (endpoint config + local mock).
-const rescueApi = createRescueApi({ fetchImpl: (...args) => fetch(...args), mock: isRescueMockEnabled(location) });
+import { createRescueApi, buildRescueBody, rescueActionForm, collectRescueValues, RESCUE_PROGRESS_TEXT } from './server-ops-rescue-api.mjs';
+// All rescue endpoints come from the rescue API layer (endpoint config + polling).
+const rescueApi = createRescueApi({ fetchImpl: (...args) => fetch(...args) });
 const TABS = [
   ['overview', '總覽'], ['servers', '伺服器'], ['characters', '角色'], ['connectivity', '連線'],
   ['web', 'Web 體驗'], ['resources', '系統資源'], ['events', '事件'],
@@ -328,7 +328,7 @@ function rescueCell(c) {
   const ca = state.charActions[c.charId] ?? { status: 'idle' };
   const d = rescueDecision(c, { busy: RESCUE_BUSY.has(ca.status), isAvailable: rescueApi.isAvailable });
   const result = ca.rescue && ca.status !== 'idle'
-    ? `<div class="rescue-result ${ca.status === 'confirmed' ? 'ok' : ca.status === 'failed' ? 'err' : 'run'}">${esc(ca.status === 'confirmed' ? `✔ ${ca.message}` : ca.status === 'failed' ? `✖ ${ca.message}` : `… ${ca.message}`)}</div>`
+    ? `<div class="rescue-result ${ca.status === 'confirmed' ? 'ok' : ca.status === 'failed' ? 'err' : ca.status === 'timeout' ? 'timeout' : 'run'}">${esc(ca.status === 'confirmed' ? `✔ ${ca.message}` : ca.status === 'failed' ? `✖ ${ca.message}` : ca.status === 'timeout' ? `⏱ ${ca.message}` : `… ${ca.message}`)}</div>`
     : '';
   if (!d.show) return result || '<span class="muted">—</span>';
   const btn = `<button class="action rescue${d.enabled ? '' : ' blocked'}" data-recover-char="${c.charId}"${d.enabled ? '' : ' disabled'}>救援</button>`;
@@ -417,8 +417,9 @@ function renderCharacters() {
       <div class="row"><span>角色在線狀態</span><span>${c.online ? '線上（遊戲中）' : '離線'}</span></div>
       <div class="row"><span>SERVER_AGENT 常駐</span><span>${c.resident ? '是' : '否'}</span></div>
       <div class="row"><span>資料新鮮度</span><span>${esc(freshnessLabel(c.freshness))} · ${Number.isFinite(c.liveAgeMs) ? fmtAgo(c.liveAgeMs) : '尚無資料'} · 更新於 ${esc(fmtWhen(c.updatedAt))}</span></div>
-      <div class="row"><span>Admin 掛機 / 偵錯</span>
+      <div class="row"><span>Admin 掛機 / 救援 / 偵錯</span>
         <span class="btn-row"><button class="action" data-agent-farm="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動掛機</button>
+        <button class="action" data-rescue-tools="${c.charId}"${agentBusy ? ' disabled' : ''}>救援工具</button>
         <button class="action" data-support-debug="${c.charId}">以此角色身分偵錯</button>
         ${agentBusy ? `<span class="muted">${esc(ca.status === 'recovering' || ca.status === 'rescuing' ? '救援中…' : ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
       <div class="row"><span>Admin 執行狀態</span><span>${agentStatusBadge(ca)}</span></div>
@@ -563,6 +564,10 @@ function wireViewHandlers() {
     ev.stopPropagation();
     confirmRescue(Number(b.dataset.recoverChar));
   }));
+  document.querySelectorAll('[data-rescue-tools]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    confirmRescue(Number(b.dataset.rescueTools), { manual: true });
+  }));
   document.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { state.filters[s.dataset.filter] = s.value; render(); }));
   document.querySelectorAll('[data-status-chip]').forEach((b) => b.addEventListener('click', () => { state.filters.status = b.dataset.statusChip; render(); }));
   document.querySelectorAll('[data-clear-character-filters]').forEach((b) => b.addEventListener('click', () => {
@@ -626,34 +631,45 @@ async function refreshCharacters() {
   renderTop();
   render();
 }
-// 救援: one dialog lists the rescue actions for this status (recommended first),
-// the operator picks one, fills its fields and confirms; the API layer
-// (server-ops-rescue-api.mjs) sends it. The result text stays next to the button.
-function confirmRescue(charId) {
+// 救援: the dialog first reads GET rescue-state (PA revision, canonical config,
+// Kafra snapshot), lists the actions for this status (recommended first) with
+// their input forms, and only sends after 確定執行. A 202 is "queued" only: the
+// API layer polls the result GET and the cell shows pending → confirmed /
+// failed / timeout. No automatic retry with a new requestId.
+const RESCUE_SPEC_ACTIONS = new Set(['stopAfk', 'setGrindTarget', 'setSupplyRules', 'storageDeposit']);
+async function confirmRescue(charId, { manual = false } = {}) {
   const character = (state.characters ?? []).find((c) => c.charId === charId);
   if (!character) return;
+  const box = el('modal').querySelector('.box');
+  box.innerHTML = `<h4>救援「${esc(character.name)}」</h4><div class="muted">讀取救援前狀態（rescue-state）…</div>`;
+  el('modal').classList.add('on');
+  const rsResponse = await rescueApi.readState(charId);
+  const rs = rsResponse.state;
+  // Before the backend ships, only the existing routes stay usable.
+  const isAvailable = (id) => rescueApi.isAvailable(id) && (rsResponse.deployed || !RESCUE_SPEC_ACTIONS.has(id));
   const ca = state.charActions[charId] ?? {};
-  const decision = rescueDecision(character, { busy: RESCUE_BUSY.has(ca.status), isAvailable: rescueApi.isAvailable });
-  if (!decision.enabled) return;
+  const view = { ...character, ...(rs?.agentMode ? { agentMode: rs.agentMode } : {}) };
+  const decision = rescueDecision(view, { busy: RESCUE_BUSY.has(ca.status), isAvailable, manual });
   const st = characterStatus(character);
+  const stateNote = !rsResponse.deployed ? '後端救援 API 尚未部署：只開放既有的解除隔離／接管路由。'
+    : !rsResponse.ok ? `無法讀取救援前狀態：${rescueErrorText(rsResponse.body?.error ?? `HTTP ${rsResponse.status}`)}`
+      : `PA revision ${rs.revision ?? '—'} · 模式 ${rs.agentMode || '—'}`;
   const firstEnabled = decision.actions.find((a) => a.enabled)?.id;
-  const fieldsFor = (id) => (rescueApi.action(id)?.fields ?? []).map((f) => `<label class="rescue-field">${esc(f.label)}<input type="text" data-rescue-field="${esc(f.name)}" placeholder="${esc(f.placeholder ?? '')}" autocomplete="off" /></label>`).join('');
   const options = decision.actions.map((a) => `<label class="rescue-option${a.enabled ? '' : ' disabled'}">
       <input type="radio" name="rescueAction" value="${esc(a.id)}"${a.id === firstEnabled ? ' checked' : ''}${a.enabled ? '' : ' disabled'} />
-      <span><b>${esc(a.label)}</b>${a.recommended ? ' <span class="badge tone-busy">建議</span>' : ''}${rescueApi.mock && !rescueApi.action(a.id)?.available ? ' <span class="badge tone-warn">MOCK</span>' : ''}<div class="status-desc">${esc(a.reason)}</div></span>
-    </label><div class="rescue-fields" data-fields-for="${esc(a.id)}"${a.id === firstEnabled ? '' : ' hidden'}>${fieldsFor(a.id)}</div>`).join('');
-  const box = el('modal').querySelector('.box');
+      <span><b>${esc(a.label)}</b>${a.recommended ? ' <span class="badge tone-busy">建議</span>' : ''}<div class="status-desc">${esc(a.reason)}</div></span>
+    </label><div class="rescue-fields" data-fields-for="${esc(a.id)}"${a.id === firstEnabled ? '' : ' hidden'}>${a.enabled ? rescueActionForm(a.id, character, rs, esc) : ''}</div>`).join('');
   box.innerHTML = `<h4>救援「${esc(character.name)}」</h4>
     <div class="kv one">
       <div class="row"><span>Char ID</span><span>${charId}</span></div>
       <div class="row"><span>目前狀態</span><span>${statusBadge(st)}</span></div>
       <div class="row"><span>狀態說明</span><span>${esc(st.desc)}</span></div>
       ${character.lastErrorCode ? `<div class="row"><span>最近錯誤</span><span>${esc(character.lastErrorCode)}</span></div>` : ''}
+      <div class="row"><span>救援前狀態</span><span>${esc(stateNote)}</span></div>
     </div>
-    <div class="rescue-options">${options}</div>
+    ${decision.actions.length ? `<div class="rescue-options">${options}</div>` : `<p class="muted">${esc(decision.reason)}</p>`}
     <div class="rescue-error" hidden></div>
-    <div class="actions"><button class="action" data-cancel>取消</button><button class="action danger" data-confirm>確定執行</button></div>`;
-  el('modal').classList.add('on');
+    <div class="actions"><button class="action" data-cancel>取消</button><button class="action danger" data-confirm${firstEnabled ? '' : ' disabled'}>確定執行</button></div>`;
   const selected = () => box.querySelector('input[name="rescueAction"]:checked')?.value;
   box.querySelectorAll('input[name="rescueAction"]').forEach((r) => r.addEventListener('change', () => {
     box.querySelectorAll('[data-fields-for]').forEach((f) => { f.hidden = f.dataset.fieldsFor !== selected(); });
@@ -662,52 +678,40 @@ function confirmRescue(charId) {
   box.querySelector('[data-confirm]').addEventListener('click', async () => {
     const actionId = selected();
     if (!actionId) return;
-    const values = Object.fromEntries([...box.querySelectorAll(`[data-fields-for="${actionId}"] [data-rescue-field]`)].map((i) => [i.dataset.rescueField, i.value]));
-    const invalid = validateRescueFields(rescueApi.action(actionId), values);
-    if (invalid) { const e = box.querySelector('.rescue-error'); e.textContent = invalid; e.hidden = false; return; }
+    const values = collectRescueValues(box, actionId, rs);
+    const dry = buildRescueBody(actionId, { requestId: 'dry-run', state: rs, values });
+    if (dry.error) { const e = box.querySelector('.rescue-error'); e.textContent = rescueErrorText(dry.error); e.hidden = false; return; }
     el('modal').classList.remove('on');
-    if (actionId === 'liftQuarantine') await runQuarantineRecovery(charId);
-    else await runRescueAction(charId, actionId, values);
+    if (actionId === 'liftQuarantine') await runQuarantineRecovery(charId, rs);
+    else await runRescue(charId, actionId, rs, values);
   });
 }
-async function runQuarantineRecovery(charId) {
-  setCharAction(charId, { status: 'recovering', rescue: true, message: '解除隔離中…' });
+async function runRescue(charId, actionId, rescueState, values = {}, confirmed = (final) => final.phase === 'confirmed') {
+  const label = rescueApi.action(actionId)?.label ?? actionId;
+  let saved = null;
+  setCharAction(charId, { status: 'rescuing', rescue: true, message: `${label}：送出中…`, command: null });
   render();
-  try {
-    const submitted = await rescueApi.submit('liftQuarantine', charId);
-    if (!submitted.ok || !submitted.body?.commandId) throw new Error(rescueErrorText(submitted.body?.error ?? submitted.code ?? `HTTP ${submitted.status}`));
-    const commandId = submitted.body.commandId;
-    setCharAction(charId, { status: 'recovering', message: '等待 Native 確認…', command: commandId });
-    render();
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const result = await rescueApi.result('liftQuarantine', charId, commandId);
-      if (!result.ok || result.body?.state === 'FAILED')
-        throw new Error(rescueErrorText(result.body?.reasonCode || result.body?.error || `HTTP ${result.status}`));
-      if (result.body?.state === 'RECOVERED') {
-        setCharAction(charId, { status: 'confirmed', message: '救援成功：已解除隔離並回到待機', command: commandId });
-        pushEvent('INFO', 'rescue:liftQuarantine', `#${charId} RECOVERED ${commandId}`);
-        await refreshCharacters();
-        return;
-      }
-    }
-    throw new Error('40 秒內未確認恢復，請稍後重新整理檢查權威狀態');
-  } catch (error) {
-    setCharAction(charId, { status: 'failed', message: `救援失敗：${error.message}` });
-    pushEvent('ERROR', 'rescue:liftQuarantine', `#${charId} ${error.message}`);
-  }
+  const final = await rescueApi.run(actionId, charId, {
+    state: rescueState, values,
+    onProgress: (p) => {
+      if (p.phase === 'saved') saved = p.configRevision;
+      setCharAction(charId, { status: 'rescuing', message: `${label}：${RESCUE_PROGRESS_TEXT[p.phase]?.(p) ?? '處理中…'}`, ...(p.commandId ? { command: p.commandId } : {}) });
+      render();
+    },
+  });
+  const savedNote = saved !== null ? `（設定已保存 configRevision ${saved}）` : '';
+  if (confirmed(final))
+    setCharAction(charId, { status: 'confirmed', message: `救援成功：${label}（Native 已確認）`, command: final.commandId ?? null });
+  else if (final.phase === 'timeout')
+    setCharAction(charId, { status: 'timeout', message: `救援逾時：${label}${savedNote}，${rescueErrorText('confirmation_timeout')}`, command: final.commandId ?? null });
+  else
+    setCharAction(charId, { status: 'failed', message: `救援失敗：${label}${savedNote}：${rescueErrorText(final.code ?? 'readback_mismatch')}`, command: final.commandId ?? null });
+  pushEvent(final.phase === 'confirmed' ? 'INFO' : final.phase === 'timeout' ? 'WARN' : 'ERROR', `rescue:${actionId}`, `#${charId} ${final.phase} ${final.code ?? final.status ?? ''} req=${final.requestId ?? '—'} cmd=${final.commandId ?? '—'}`);
   await refreshCharacters();
 }
-async function runRescueAction(charId, actionId, values) {
-  const label = rescueApi.action(actionId)?.label ?? actionId;
-  setCharAction(charId, { status: 'rescuing', rescue: true, message: `${label}執行中…` });
-  render();
-  const r = await rescueApi.submit(actionId, charId, values);
-  const body = r.body ?? {};
-  if (r.ok && body.ok !== false) setCharAction(charId, { status: 'confirmed', message: `救援成功：${label}${r.mock ? '（MOCK，未送出）' : ''}`, command: body.command?.commandId ?? body.commandId ?? null });
-  else setCharAction(charId, { status: 'failed', message: `救援失敗：${label}：${r.message ?? rescueErrorText(body.blocker ?? body.error ?? r.code ?? `HTTP ${r.status}`)}` });
-  pushEvent(r.ok ? 'INFO' : 'ERROR', `rescue:${actionId}`, `#${charId} ${r.mock ? 'MOCK' : body.blocker ?? body.phase ?? body.error ?? r.code ?? r.status}`);
-  await refreshCharacters();
+// Quarantine recovery: success only when the result GET says RECOVERED with ok.
+async function runQuarantineRecovery(charId, rescueState = null) {
+  await runRescue(charId, 'liftQuarantine', rescueState, {}, (final) => final.phase === 'confirmed' && final.state === 'RECOVERED');
 }
 async function runAdminFarm(charId) {
   setCharAction(charId, { status: 'activating', rescue: false, message: '啟用 SERVER_AGENT…' });

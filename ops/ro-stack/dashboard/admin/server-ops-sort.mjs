@@ -158,29 +158,35 @@ export function statusChipCounts(list) {
 // table only says WHICH actions make sense for a status (first = recommended).
 export const RESCUE_PLAN = Object.freeze({
   QUARANTINED: ['liftQuarantine'],
-  SERVICE_FAILED: ['stopAfk', 'overweightDeposit', 'changeSupplies'],
+  SERVICE_FAILED: ['stopAfk', 'storageDeposit', 'setSupplyRules'],
   NPC_FAILED: ['stopAfk'],
   QUEST_FAILED: ['stopAfk'],
-  ROUTE_FAILED: ['setFarmMap', 'stopAfk'],
+  ROUTE_FAILED: ['setGrindTarget', 'stopAfk'],
   NOT_ACTIVATED: ['activateAgent'],
 });
+// Opened from a character's detail drawer (救援工具): any SERVER_AGENT character.
+export const RESCUE_TOOLS_PLAN = Object.freeze(['stopAfk', 'setGrindTarget', 'setSupplyRules', 'storageDeposit']);
+const EXCLUSIVE_PLANS = new Set(['QUARANTINED', 'NOT_ACTIVATED']);
 const NO_ACTION_REASON = Object.freeze({
   DEAD: '角色死亡：目前沒有復活／回存檔點的救援動作。',
   STALE: 'Live 資料過期屬於 map-server／Persistent Agent 層問題，沒有單一角色救援動作；請先到「伺服器」頁檢查。',
   RECOVER: '系統自動恢復進行中，請等待完成後再判斷。',
 });
-export const RESCUE_API_PENDING_REASON = '後端 API 尚未提供（等待規格）';
+export const RESCUE_API_PENDING_REASON = '後端救援 API 尚未部署';
 
 // Rescue decision for one character.
 //   busy        – a rescue for this character is already running in this page
 //   isAvailable – (actionId) => boolean, from the rescue API layer
+//   manual      – opened from 救援工具 (any character), not only abnormal ones
 // → { show, enabled, reason, recommended, actions: [{ id, label, enabled, reason, recommended }] }
-export function rescueDecision(c, { busy = false, isAvailable = () => false } = {}) {
+export function rescueDecision(c, { busy = false, isAvailable = () => false, manual = false } = {}) {
   const status = characterStatus(c);
   const result = { show: false, enabled: false, reason: '', recommended: null, actions: [] };
-  if (!status.abnormal) return result;
+  if (!status.abnormal && !manual) return result;
   result.show = true;
-  const plan = RESCUE_PLAN[status.key] ?? [];
+  let plan = [...(RESCUE_PLAN[status.key] ?? [])];
+  if (manual && !EXCLUSIVE_PLANS.has(status.key))
+    plan = [...plan, ...RESCUE_TOOLS_PLAN.filter((id) => !plan.includes(id))];
   if (!plan.length) {
     result.reason = NO_ACTION_REASON[status.key] ?? '此狀態沒有對應的救援動作。';
     return result;
@@ -193,37 +199,71 @@ export function rescueDecision(c, { busy = false, isAvailable = () => false } = 
   } else if (status.key === 'NOT_ACTIVATED' && c?.online) {
     block = '角色目前在遊戲中（char.online=1），後端只接受離線角色交由 SERVER_AGENT 接管。';
   }
+  const idle = up(c?.agentMode) === 'PERSISTENT_IDLE';
   result.actions = plan.map((id, index) => {
     const label = RESCUE_ACTIONS[id]?.label ?? id;
     const available = isAvailable(id);
-    const reason = block ?? (busy ? '救援執行中，請等待結果。' : available ? RESCUE_ACTIONS[id]?.desc ?? '' : RESCUE_API_PENDING_REASON);
-    return { id, label, enabled: !block && !busy && available, reason, recommended: index === 0 };
+    const needsIdle = id === 'storageDeposit' && !idle;
+    const reason = block ?? (busy ? '救援執行中，請等待結果。'
+      : !available ? RESCUE_API_PENDING_REASON
+        : needsIdle ? '存倉前需先「停止掛機」回到待機（PERSISTENT_IDLE）。'
+          : RESCUE_ACTIONS[id]?.desc ?? '');
+    return { id, label, enabled: !block && !busy && available && !needsIdle, reason, recommended: index === 0 && status.abnormal };
   });
-  result.recommended = plan[0];
+  result.recommended = status.abnormal ? plan[0] : null;
   result.enabled = result.actions.some((a) => a.enabled);
   const first = result.actions.find((a) => a.enabled);
   if (block) result.reason = block;
   else if (busy) result.reason = '救援執行中，請等待結果。';
+  else if (!status.abnormal) result.reason = '救援工具：可對此角色送出管理員救援動作。';
   else if (first) result.reason = `${status.label}：建議「${result.actions[0].label}」${first.id !== plan[0] ? `（目前可用：${first.label}）` : ''}`;
-  else result.reason = `${status.label}：建議「${result.actions[0].label}」，${RESCUE_API_PENDING_REASON}`;
+  else result.reason = `${status.label}：建議「${result.actions[0].label}」，${result.actions[0].reason}`;
   return result;
 }
 
-// Backend error codes → operator-readable Chinese.
+// Backend error codes → operator-readable Chinese (spec 錯誤回應 + existing routes).
 export const RESCUE_ERROR_TEXT = Object.freeze({
   NOT_QUARANTINED: '角色已不在隔離狀態',
-  RECOVERY_PRECONDITION_BLOCKED: '恢復前置條件不符（需離線、HP>0、有最後地圖且由 SERVER_AGENT 管理）',
+  RECOVERY_PRECONDITION_BLOCKED: '解除隔離前提不符（需離線、HP>0、有效最後地圖且由 SERVER_AGENT 管理）',
+  RECOVERY_NATIVE_COMMAND_PENDING: '仍有 Native 指令執行中，隔離與既有指令保持不變',
   COMMAND_ADMISSION_FAILED: '指令未被接受（狀態已變更或已有恢復指令排隊）',
-  character_not_found: '找不到角色',
+  stale_revision: '角色狀態已變更（revision 不符），請重新開啟救援視窗讀取最新狀態',
+  CONFIG_REVISION_CONFLICT: '補給設定已被其他人修改，請重新開啟救援視窗',
+  idempotency_conflict: '同一 requestId 的指令內容不符',
+  operation_in_progress: '此角色已有操作執行中',
+  SERVER_AGENT_REQUIRED: '角色不是由 SERVER_AGENT 管理',
+  agent_position_unavailable: '無法取得角色權威位置',
+  KAFRA_SELECTION_STALE: '倉庫或背包內容已變更，請重新開啟救援視窗',
+  KAFRA_SERVICE_UNAVAILABLE: 'Kafra 倉庫服務不可用',
+  CAPABILITY_NOT_NATIVE: 'Native 尚未啟用此能力',
+  BACKUP_FAILED: '操作前備份失敗，未送出指令',
+  AUDIT_FAILED: '稽核寫入失敗，未送出指令',
+  rescue_unavailable: '救援服務暫時無法使用',
+  invalid_request_id: 'requestId 格式不正確',
+  invalid_char_id: '角色 ID 不正確',
+  invalid_payload: '送出的內容不符規格',
+  origin_denied: '來源被拒絕',
+  support_admin_boundary: '支援 session 不可操作管理功能',
   admin_auth_required: '需要管理者身分',
+  character_not_found: '找不到角色',
+  command_not_found: '找不到指令',
+  method_not_allowed: 'HTTP 方法不符',
+  invalid_transition: 'Native 拒絕：目前狀態不允許此轉換',
+  readback_mismatch: 'Native 已回覆但權威 readback 不相符',
+  confirmation_timeout: '時限內未確認，未自動重試，請稍後重新整理檢查權威狀態',
+  missing_command_id: '後端回應缺少 commandId',
+  rescue_state_unavailable: '無法讀取救援前狀態（rescue-state）',
+  rescue_api_not_deployed: '後端救援 API 尚未部署',
+  invalid_map_id: '地圖 ID 格式不正確',
+  invalid_item: '請選擇要存倉的物品',
+  invalid_quantity: '數量不正確',
+  invalid_supply: '補給設定格式不正確',
+  network_error: '網路錯誤',
   recovery_unavailable: '恢復服務暫時無法使用',
   character_online: '角色在遊戲中，需先離線',
   agent_quarantined: '角色已被隔離，請改用解除隔離',
-  api_not_available: '後端 API 尚未提供',
-  invalid_input: '輸入格式不正確',
   resident_not_confirmed: '90 秒內未確認 SERVER_AGENT 常駐',
   agent_state_unsupported: '代理狀態不支援此操作',
-  operation_in_progress: '此角色已有操作執行中',
   task_already_active: '角色已有工作執行中',
   farm_target_unresolved: '尚未設定掛機目標',
   not_resident: 'SERVER_AGENT 尚未常駐',

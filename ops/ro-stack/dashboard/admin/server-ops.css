@@ -165,6 +165,7 @@ button.action.rescue.blocked { border-color: var(--border); color: var(--muted);
 .rescue-result.ok { color: #8ff0a4; }
 .rescue-result.err { color: #ff9a9a; }
 .rescue-result.run { color: #ffd772; }
+.rescue-result.timeout { color: #f0a35e; }
 button.action.small { padding: 3px 10px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
 .modal .kv.one { grid-template-columns: 1fr; }
@@ -178,6 +179,13 @@ button.action.small { padding: 3px 10px; }
 .rescue-fields[hidden] { display: none; }
 .rescue-field { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
 .rescue-error { margin-top: 8px; color: #ff9a9a; }
+.rescue-fields { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.rescue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: end; }
+.rescue-grid.buy-rule { grid-template-columns: 2fr 1fr 1fr auto; align-items: center; }
+.rescue-grid input { width: 100%; min-width: 0; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 7px; font: inherit; }
+.rescue-field input, .rescue-field select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 7px; font: inherit; }
+label.inline { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; }
+.modal .box { max-width: 560px; }
 .modal .box { max-height: calc(100vh - 20px); overflow-y: auto; }
 
 @media (max-width: 900px) { input[type="search"] { min-width: 140px; } }
@@ -239,9 +247,14 @@ button.action.small { padding: 3px 10px; }
   .modal { align-items: flex-end; }
   .modal .box { width: 100vw; max-width: none; border-radius: 12px 12px 0 0; }
   .modal .actions button { flex: 1 1 0; }
-  .modal label:not(.rescue-option) { display: block; margin: 8px 0; }
+  .modal label:not(.rescue-option):not(.inline) { display: block; margin: 8px 0; }
   .rescue-option { min-height: 44px; }
   .rescue-option input[type="radio"] { width: 22px; height: 22px; }
   .rescue-fields { padding-left: 0; }
   .rescue-field { flex: 1 1 100%; }
+  .rescue-grid.buy-rule { grid-template-columns: 1fr 1fr 1fr; }
+  .rescue-grid.buy-rule label.inline { grid-column: 1 / -1; }
+  .rescue-grid input, .rescue-field input, .rescue-field select { min-height: 44px; font-size: 16px; }
+  label.inline { min-height: 44px; }
+  .modal .box { max-width: none; }
 }
