@@ -1,3 +1,47 @@
+## 2026-10-14T13:59:28+08:00 | G8L-206 | IN-PROGRESS BRANCH INVENTORY (cap 10)
+
+中控裁定 13:51（使用者 13:53 同意維持上限 10）：實際清點 open PR + 本機未推進行中分支。算法：pin/、archive、舊歷史與 control-log 不計；一卡一分支理想，但 Web/Native 分庫各自計數。上限 10，每條都算。
+
+### 合計
+- open PR：6
+- 本機未推（進行中）：13
+- **進行中總數：19（超過上限 10）**
+- 處置：不開新支、不推新 PR；先讓已審可合的合併。之後每筆日誌寫實際數字。
+
+### Open PR（6）
+
+| repo | branch | card | pushed/local | PR | head |
+| -- | -- | -- | -- | -- | -- |
+| Web terminal-arpg | fix/G8L-105-zeny-battle-log | G8L-105 | pushed | #62 | 7fb91df2 |
+| Web terminal-arpg | fix/G8L-191-stuck-farm-recovery | G8L-191 | pushed | #64 | f4e66520 |
+| Web terminal-arpg | chore/G8L-206-agents-pr-cap-10 | G8L-206 | pushed | #67 | 2b5bfd73 |
+| Native ghost-island-rathena | fix/G8L-105-zeny-battle-log | G8L-105 | pushed | #5 | 8635bc91 |
+| Native ghost-island-rathena | feat/G8L-196-hub-regen | G8L-196 | pushed | #6 | 8bb0df85 |
+| Native ghost-island-rathena | fix/G8L-191-stuck-farm-recovery | G8L-191 | pushed | #7 | 0cdf1e3b |
+
+### 本機未推進行中（13）
+
+| repo | branch | card | pushed/local | PR | head | worktree / note |
+| -- | -- | -- | -- | -- | -- | -- |
+| Web | fix/G8L-197-merchant-reason-messages | G8L-197 | local | — | b2cdfbf3 | g197-web（Claude/Opus） |
+| Native | fix/G8L-198-exp-next | G8L-198 | local | — | 8689867c | g198-nat（Claude/Opus） |
+| Web | fix/G8L-198-exp-next | G8L-198 | local | — | 042ee553 | g198-web（Claude/Opus） |
+| Web | fix/G8L-199-equip-latency | G8L-199 | local | — | 56f94285 | g199-web（Claude/Opus） |
+| Web | fix/G8L-201-item-detail-glass | G8L-201 | local | — | 4ae233fb | g201-web（Claude/Opus） |
+| Web | chore/G8L-189-ro-db-account | G8L-189 | local（ahead 1） | — | 4c0db74a | ro-db-account-run/repo |
+| Web | fix/G8L-184-tooling-redo | G8L-184 | local（dirty，未 commit） | — | 4a5a41aa | g184-redo-run/repo |
+| Native | feat/no-identification | G8L-205 | local（ahead 1） | — | 6fb42b4f | no-identify-run/repo |
+| Web | feat/no-identification | G8L-205 | local（無獨立 commit，=main tip） | — | 4a5a41aa | no-identify-run/web |
+| Native | fix/G8L-202-native-ci-baseline | G8L-202 | local（ahead） | — | bc5e2516 | g202-ci-baseline-run/repo |
+| Web | fix/G8L-193-afk-loop | G8L-193 | local | — | 0bff627d | stuck-root-fix-web（本機分支，非 current HEAD） |
+| Native | fix/G8L-193-afk-loop | G8L-193 | local | — | 528c2ee4 | stuck-root-fix-native（本機分支，非 current HEAD） |
+| Web | fix/G8L-171-prb-hardening | G8L-171 | local（dirty，未 commit） | — | 4a5a41aa | prb-fence43-run/repo（PR-B hardening） |
+
+### 備註
+- 清點時間：2026-10-14T13:59:28+08:00（Asia/Taipei）。
+- open PR 以 GitHub API 當場核讀；本機以 `C:\Users\Administrator\.codex\worktrees` 內具名工作線為準。
+- 超過上限 10：依裁定暫不開新支、不推新 PR，優先 fence43／已審合併。
+- 本條置頂寫入 CONTROL_LOG，並同步 Linear G8L-206。
 ## 2026-10-14T13:54:45+08:00 | G8L-184 | TOOLING REDO KEY DECISIONS
 
 Linear = G8L-184；產品分支 fix/G8L-184-tooling-redo，已知 HEAD=4a5a41aa；產品修改仍本機未提交，依 PROMPT 不推產品分支、不開 PR。
