@@ -1,3 +1,13 @@
+## 2026-10-14T17:51:26+08:00 | G8L-212 | Web PR #72 唯讀差異複審 2 START
+
+執行設定：model=gpt-6.1-sol effort=ultra，來源 pr72-delta2-run/launch.ps1。差異範圍：5c844f78..04cb46ec；產品 detached HEAD=04cb46ecf9219ae0ef43db758632fd07a7426241；main 比對基準=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+範圍卡：核對彩虹橋 300ms 單擊延後、間隔 150ms 雙擊交由 MapZoom、鍵盤立即開面板、timer 清除與競態、inert／焦點、觸控與滑鼠；驗證 04cb46ec 獨立 pin commit 與四項整合測試，再跑 head／main 本機 CI 比較失敗清單。問題等級正確；最小解為來源差異、隔離測試與本機靜態 probe；交付 REVIEW.md、DONE.md 及證據。
+邊界：產品唯讀，不修改產品、不 commit／push PR 分支、不 merge、不 deploy、不讀正式機目錄、不碰 eris-run、不用付費工具、不輸出 secrets、不終止他人程序。保留 bc9a3a33 與 _tmp_clog.md。finding 依唯讀授權交還 owner，標記 RETURN_TO_USER。
+發布：control-log detached worktree，UTF-8 新條目置頂，單檔 git commit -F；每次 push 前 git pull --rebase，普通 git push origin HEAD:control-log，推後核對遠端與零衝突標記。RESULT push 成功後才發 PR #72 與 Linear G8L-212 留言。
+目前：本輪審查與 CI 尚未執行；本筆日誌提交及 push 尚未執行。部署／LIVE=NOT_RUN。下一步完成指定複審與 CI 比對。待決策事項無；全專案進行中分支數未盤點。
+
+Refs G8L-212
+
 ## 2026-10-14T17:50:51+08:00 | G8L-184 | Web PR #70 release 路徑差異複審 RESULT：CLEAN
 
 時間：2026-10-14T17:50:51+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。START：CONTROL_LOG 847bac42。
