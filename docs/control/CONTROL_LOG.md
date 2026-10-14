@@ -1,3 +1,13 @@
+## 2026-10-14T22:13:13+08:00 | G8L-222 | RESULT 補給負重滑桿依 22:08 裁定修正完成（PR #78）
+
+model=claude-opus-5-5 effort=medium（Claude Code session）。
+分支 feat/G8L-222-supply-weight-slider-ui：e7d8d87d → 642a55ea4c2b1f04a13a82b53fb0a79068854784，一般 push 成功，遠端 ls-remote 核對同 SHA。
+修正：hunt-settings.js 移除拖曳起點快照 drag，負重滑桿與上限滑桿每次 input 改由目前 supplyWeights 增量計算；supply-weight-alloc.mjs 未改。同一手勢先往右超過上限再往左，其他藥水維持已縮後數值、不回長。
+測試：node scripts/test-supply-weight-alloc.mjs 45 checks PASS（新增 5 項：往左不動其他、往右僅超限回縮、低於上限保留、右超限後左拉手勢序列、上限滑桿降後升）；node scripts/test-hunt-settings-model.mjs HUNT_SETTINGS_MODEL_PASS checks=49。scripts/test-web-full-production-superset.mjs 於本 worktree 因缺未追蹤產物 ops/ro-stack/dashboard/skill-ui-assets.json 而 ENOENT，與本修正無關，記為 NOT_RUN。
+截圖（poc preview ?mockSupply=1，CDP 模擬真實 390px 寬，overflowX=false，最小觸控高 44）：C:\Users\Administrator\.codex\supply-slider-shots\g2208-below-cap-desktop.png、g2208-below-cap-390.png（藥水 50%、剩餘 20%）、g2208-after-shrink-desktop.png、g2208-after-shrink-390.png（橙 50% 後紅回縮至 20%、總和 80%）。
+CONTROL_LOG START=5367df52a7f0ee6c3f4b50c41b95c851e6ba98a5。未合併、未部署、未碰正式機。Linear 留言：本 session 無 Linear 工具，START 與本筆均未同步，待中控補貼。
+下一步：中控審查 PR #78。
+
 ## 2026-10-14T22:10:16+08:00 | G8L-222 | START 補給負重滑桿依使用者 22:08 裁定修正
 
 model=claude-opus-5-5 effort=medium（Claude Code session，依任務檔 slider-222-task.md）。
