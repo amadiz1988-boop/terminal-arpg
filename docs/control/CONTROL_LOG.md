@@ -1,3 +1,8 @@
+## 2026-10-14T19:34:30+08:00 | G8L-216 | G8L-216: PR 76 移除 decision-log 與 AFK smoke 自啟還原 START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head 28e71641）。授權：專案管家 19:33 裁示。
+- 範圍：(1) 刪除 decision-log 2026-10-14-g8l-216-github-first-single-item.md；「Native 原始碼、npc/**、private-assets/** 走舊流程」保留但標為暫時，PR #76 說明標「待之後簡化」。(2) AFK smoke 改為自行讓 TEST_PLAYER 開始掛機，結束後還原原狀態（原本沒掛機就停掉，原本有就保持）。(3) 不改 env 鍵名與 reload／backup／restore 指令，保留清楚 hook 點，待 Codex 提供。(4) 修正已提交檔案中錯誤時間註記（約 20:00 → 約 19:30）。(5) 依序跑 main 與 head 測試，重跑非正式部署＋回滾演練。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不讀或輸出帳密、不用本機憑證呼叫 GitHub API、不 force push、不 push main、不 merge、不部署正式機。KRM NOT_TOOLING 以獨立 re-pin commit 處理。
 ## 2026-10-14T19:32:35+08:00 | G8L-216 | G8L-216: PR 76 硬規則改新路徑與 reload／備份還原 hook RESULT（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 2d3a817、Linear f8365171。授權：專案管家 18:59 裁示。
