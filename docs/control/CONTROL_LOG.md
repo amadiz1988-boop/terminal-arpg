@@ -1,3 +1,8 @@
+## 2026-10-15T04:07:08+08:00 | G8L-229 | MERGE START PR #94（AGENTS.md 18 張啟動表）
+
+- 專案管家授權：CLEAN 即合併。Sonnet 5.5 medium 獨立審查 CLEAN（0 finding），head 65c8cad776c0a54caf63ff036a9c64e39610c25a。
+- 以 GitHub connector 一般 merge，固定 head SHA；不 force、不用 gh。純文件，不部署。
+
 ## 2026-10-15T03:57:58+08:00 | G8L-222 | RESULT 補給滑桿身上物品重量修正已上線
 
 - 分支 fix/G8L-222-carried-weight @ 4bd20c40a451106f72f490c6ca8bf34ba2fed98f（off main，本機 commit；push 被自動審查擋下，未推送）。Opus 5.5 medium 實作，Sonnet 5.5 medium 獨立審查 CLEAN（Low 2，無 High/Medium）。
