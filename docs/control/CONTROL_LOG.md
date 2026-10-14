@@ -1,3 +1,14 @@
+## 2026-10-15T03:35:49+08:00 | G8L-109 | START 指定表 DB 安全備份腳本
+
+- model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1；服務端模型未另量測。
+- Repo amadiz1988-boop/terminal-arpg；分支 feat/G8L-109-db-backup-script；起點 HEAD=66e2ad8fb157d98efe4864c0fa10e853dfff7ef8，fresh origin/main。
+- 工作副本 C:/Users/Administrator/.codex/worktrees/db-backup-script-run/terminal-arpg；本 run 獨立 worktree。控制紀錄沿用指定 control-log worktree，只提交 docs/control/CONTROL_LOG.md 並普通推送 origin/control-log。
+- 範圍：ops/ro-stack 指定表備份、白名單、本人 ACL 暫存 option file、MyISAM 鎖表、bytes/SHA256 JSON 與人類輸出、mock 測試、single-item-deploy-v2 一兩行用法；產品預估 3 至 5 檔約 500 行。
+- 憑證只由腳本讀取環境或 .ro-secrets；代理不讀秘密與 server conf。暫存 option file 為使用者明文允許的短期憑證檔，用完刪除；不使用 MYSQL_PWD。
+- 全程 MOCK_ONLY，不連正式 DB、不備份或還原正式資料、不部署、不重啟、不合併、不開 PR、不 force、不推 main、不改保護、不 kill 其他程序、不改 transaction/lease/production 控制檔。
+- 容量：新 worktree 建立前漏跑 preflight；已如實保留順序，後續測試 preflight PASS（16 MiB，freeBytes=128911134720，remainingBytes=128894357504）。
+- 測試與產品提交尚未執行；本 START 自身提交/推送/Linear 同步尚未執行，收據在本 run RESULT.md 補記。下一步實作與 mock 驗證後推任務分支；全專案進行中分支數未確認；待決策事項無。
+
 ## 2026-10-15T03:34:12+08:00 | G8L-125 | START Native PR #16 政策與 N1/N2 修正
 
 - model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 參數已核對，CLI 0.162.1；服務端模型未另量測。
