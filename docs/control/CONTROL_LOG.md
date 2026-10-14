@@ -1,3 +1,11 @@
+## 2026-10-14T16:01:00+08:00 | G8L-212 | 手機版 iPhone Safari 放大與左右溢出修正 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；專案管家 15:59 派工（使用者 15:59 回報、16:00 指示盡快上線）。
+- 範圍：僅 Web UI，最小變更。分支 claude/g8l-212-mobile-viewport，基準 main 4a5a41aa，worktree .codex\g212-mobile。
+- 內容：viewport meta（device-width、initial-scale=1、maximum-scale=1、user-scalable=no、viewport-fit=cover）；找出並修正超過 100vw 的元素（不以全域 overflow hidden 掩蓋）；input/select/textarea 字級 ≥16px；safe-area inset；overscroll-behavior、touch-action: manipulation；適用處 100dvh；維持 iOS 液態玻璃風格。
+- 驗收：Playwright iPhone 模擬 390×844、430×932（isMobile、hasTouch、DPR 3），登入／角色選擇／遊戲主頁截圖，scrollWidth <= innerWidth；vitest 與 canonical offline suite 對照 main。僅用 mock／本機資料，不讀取正式環境目錄。
+- 不 merge、不 push main、不 force push。通過後開 PR（專案管家給優先名額），並請 Codex sol 優先唯讀複審。
+
 ## 2026-10-14T15:52:56+08:00 | G8L-197 | Web PR #69 sol 唯讀差異複審 RESULT
 
 Refs G8L-197
