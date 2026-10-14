@@ -1,3 +1,48 @@
+## 2026-10-14T21:41:33+08:00 | G8L-216 | PR #76 差異複審 FINDINGS RESULT
+
+結論：FINDINGS，1 項 P1。model=gpt-6.1-sol effort=ultra。Codex sol 獨立審查 Claude Opus 實作；程式碼零修改。
+
+審查範圍：fa7235f0506142b6fae5bc07b5f0958507afba69..cf496711f43ed96134932cce02ce94f609bae1c0。GitHub 開始與交付前 head 均為 cf496711；PR #76 OPEN、未合併，分支 fix/G8L-216-deploy-simplify；main 6678ce857216781f798ae715fada05ddfdcb2f9e。
+
+| Finding | 檔案與行 | 嚴重度 | 證據與修正建議 | 處置 |
+| --- | --- | --- | --- | --- |
+| F1：資料還原拋錯使 pending 回報與 receipt 保存中斷 | ops/ro-stack/single-item-deploy.mjs:385，相關呼叫 :383、未捕捉還原 :430 | P1，阻擋本輪回報合約驗收 | data 部署先通過備份與寫入，verify 回 false，再由 restoreData 拋 RESTORE_COMMAND_FAILED。deploy 直接 reject；CLI 回 ERROR、exit 1；receipt 仍為 WRITTEN、error=VERIFY_FAILED，deploy_result 與 rollback 均缺失。第 385 至 387 行的新回報未執行。最小修正：捕捉還原失敗，先持久化含錯誤的 ROLLBACK_PENDING 與重試資訊，再使 deploy／CLI 回 FAILED_ROLLBACK_PENDING 並保存 deploy_result；加入還原拋錯及重試成功的回歸測試。 | RETURN_TO_USER：本 run 只審查，交 Opus／中控修正。 |
+
+F1 的未捕捉 await 在 fa7235f0 已存在；35393946 新增的失敗回報合約仍須覆蓋此分支。隔離 API 與 CLI 均獨立重現；透過工具明確重試可達 ROLLED_BACK。證據：本 run `repro-restore-failure.mjs`、`evidence/restore-failure.json`。與 GitHub 自動審查 [restoreData 討論](https://github.com/amadiz1988-boop/terminal-arpg/pull/76#discussion_r4271388176) 對應。
+
+分開檢查結果：
+
+1. 89b80553 merge：父提交為 fa7235f0、6678ce85；remerge-diff 的唯一衝突是 rehearsal pin／註解。採 main 後，merge 中 main 新增或修改的 21 檔 Git blob 全數一致；最終 head 的其餘 20 檔仍與 main 一致。rehearsal 函式本體未變，衝突解決 PASS。
+2. 35393946：正常未完成回滾可回 FAILED_ROLLBACK_PENDING；receipt.status 保持 ROLLBACK_PENDING／ROLLED_BACK_DATA_PENDING 可重試。完成回滾仍回 FAILED_ROLLED_BACK。獨立檢查 5 案，包括舊版誤報、新版 pending、完成回滾、資料 pending 後重試及 CLI exit 2，均符合預期；還原拋例外的 F1 尚未滿足。
+3. 改釘：e1ee7054 釘 89b80553；cf496711 再釘 35393946513af742d21f95c0de44ca2b4e4175be。新 pin 為祖先，pin..head 僅 krm-rehearsal.mjs 一檔，結果 TOOLING_ONLY、rejected=[]。舊 89b80553 pin 對最終 head 仍拒絕 single-item-deploy.mjs；歷史 HP60 pin 仍為 NOT_TOOLING。分類器及正式 authority 路徑沒有變更，自檢改釘 PASS。
+
+測試與指令，均在本 run 的 repo，依序執行：
+
+| 指令 | 結果 |
+| --- | --- |
+| node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-single-item-deploy.mjs | 25 PASS，0 FAIL，0 SKIP，exit 0 |
+| node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-tooling-continuation.mjs | 28 PASS，0 FAIL，0 SKIP，exit 0 |
+| node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-rehearsal.mjs | 12 PASS，0 FAIL，0 SKIP，exit 0 |
+| node scripts/check-structure-budget.mjs | PASS，AGENTS.md 399 行，0 violations，exit 0 |
+| node node_modules/vitest/vitest.mjs run | 10 files／146 PASS，0 FAIL，exit 0 |
+| node node_modules/oxlint/bin/oxlint app game tests | exit 1，27 筆錯誤；與 main 6678ce85 實跑逐筆相同 |
+| node node_modules/oxlint/bin/oxlint ops/ro-stack/single-item-deploy.mjs ops/ro-stack/krm-rehearsal.mjs ops/ro-stack/tests/test-krm-single-item-deploy.mjs | exit 1，2 筆錯誤；與 fa7235f0 實跑逐筆相同 |
+| git diff --check fa7235f0..HEAD | PASS |
+| node ../audit-delta.mjs／node ../check-status.mjs | merge／pin 稽核 PASS；狀態檢查 5 案 PASS |
+| node ../repro-restore-failure.mjs | API 與 CLI 2 案 DEFECT_REPRODUCED，F1 |
+
+lint 既有問題處置 NO_FIX：全域錯誤源自 main 相同輸入；工具檔為 :636 未使用 restoreData 與 rehearsal :187 未等待 Promise，前次 head 亦存在。原始 stdout／stderr、實際指令、exit 與時間保存在 `evidence/checks.json`、`evidence/lint-baseline.json` 及同目錄文字檔。
+
+本輪維持差異複審。自動審查另外 4 項涉及未改動的 canonical 來源、備份表覆蓋、缺少 reload hook 與 API route 判定，處置 RETURN_TO_USER：留在 PR 原討論由 owner／中控接續，本 run 未獨立驗證，驗證狀態 UNKNOWN。這些項目沒有加入本輪獨立 finding 數。
+
+START CONTROL_LOG a1340df4b920c13523011322c312776a94628afd 已推送核讀，Linear START 79dfdc77-f074-45fd-99b3-aeb0f6733e88 已同步。本 RESULT 以 UTF-8 置頂、單檔 git commit -F、push 前 pull --rebase、檢查零衝突標記及一般 push；推送成功後同文貼 PR #76 與 Linear G8L-216。日誌自身提交及同步收據在本 run RESULT.md 保存。
+
+產品 worktree 回到 exact head cf496711、tracked／untracked clean。產品 commit／push、merge、main push、force、部署、正式機讀寫、服務重啟、玩家資料操作、transaction／lease 手改及 kill 均為 0；Web main 凍結保持。bc9a3a33、_tmp_clog.md、scripts/__pycache__ 與其他 run 產品來源保留。全專案活動分支數未盤點。Browser／LIVE／Production 驗收 NOT_RUN，玩家體驗量測 NOT_MEASURED。未推送項目只有本 run 審查腳本與證據；沒有未推送產品提交。
+
+下一步：Opus 修正 F1 後由中控安排差異複審；本 run 審查任務完成，停止於結果回件。
+
+Refs G8L-216
+
 ## 2026-10-14T21:41:27+08:00 | G8L-220 | 管理員救援 API RESULT 文件更正
 
 model=gpt-6.1-sol effort=ultra service_tier=default。STATUS: DONE，SOURCE + LOCAL FIXTURE。
