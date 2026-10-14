@@ -206,6 +206,8 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
       actorAccountId: fixture.accountId, actorCharId: fixture.charId,
       ...testFixtureCommandResult(command),
       resolvedGroup: match?.[1] === 'NA' ? null : (match ? Number(match[1]) : null),
+      commandStatus: command.status, expectedRevision: command.expectedRevision,
+      resultingRevision: command.resultingRevision,
       permission: match?.[2] ?? 'UNKNOWN', execution: match?.[3] ?? 'NOT_REACHED',
       nativeResultAt: nativeResultAt || null,
       acceptedAt: command.acceptedAt, confirmedAt: command.confirmedAt } };
