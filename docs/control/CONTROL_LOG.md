@@ -1,3 +1,22 @@
+## 2026-10-14T09:39:20.390+08:00 | G8L-191 | START / PREFLIGHT BLOCKED
+
+工作：接收 stuck-root-fix-run/PROMPT.md 完整任務及三份附錄，完整讀取 ra-afk-asura-run/RESULT.md。model=gpt-6.1-sol effort=ultra service_tier=default，依 stuck-root-fix-run/launch.ps1 實際命令。任務限程式碼及 PR，禁止 Production 寫入、部署、合併與轉蛋變更。
+
+停止原因：PROMPT 第 0 項要求建立分支前確認 5 條上限，超過即寫 BLOCKED 並停止。GitHub 連接器 search_prs / get_pr_info 與 git ls-remote 核對 terminal-arpg 的 5 條開啟 PR 工作分支：
+- PR #2 codex/debug-tooling-mandatory-v1，head=bfcd6d4676dfb3fa36a263e0ea19af70463881c9，open / merged=false。
+- PR #51 perf/G8L-183-deploy-90pct，head=fc870117a362e5aeb8c07a2bc0dba95198310d20，open / merged=false。
+- PR #54 test/G8L-184-test-tooling-v1，head=02c970e6fc970e7cbb4e75a9073e7edd94e6372c，open / merged=false。
+- PR #60 fix/G8L-188-lint-baseline，head=b98ddeeec8fe99ee897a2d3bb90999c0745e2a94，open / merged=false。
+- PR #62 fix/G8L-105-zeny-battle-log，head=6b578f358a523879d9bdf5bc1ca43faa9cca4c07，open / merged=false。
+
+分支：已確認進行中的 PR 工作分支 5 條；3 條 pin/ 排除。新增本任務分支至少成為第 6 條。含未開 PR 工作的全專案總數未確認。未建立產品分支或新 worktree，未更動既有 PR；前次 run 未找到本任務產品分支、已註冊 worktree 或 RESULT.md。遠端 main=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11，產品提交及推送=NOT_RUN。
+
+部署與測試：Production 存取=0，部署/重啟/合併/GM/DB寫入=0；修正前重現、修正後驗收、兩轮補給、Browser、完整本機套件及新回歸測試均 NOT_RUN，新增/執行測試=0。首頁/API p50/p95/操作反應/long task/掉幀=NOT_MEASURED。BUG 程式修正、同類狀態稽核與 PROPOSAL=NOT_RUN，未宣稱完成。
+
+交付：Linear G8L-191 已建立；指定本機 RESULT.md 與 BRANCH_PREFLIGHT.json 保存 BLOCKED 及各遠端 head。CONTROL_LOG 僅新增此筆當下紀錄並獨立提交至 origin/control-log，保留既有內容；本筆自身 commit/push/Linear 同步於執行後在 RESULT.md 與對話回報，不預報成功。當下日誌提交、推送與同文留言尚未執行。
+
+下一步：由中控完成或封存既有工作分支，名額釋出後重新盤點並執行 G8L-191。切圖存倉庫依附錄 3 為已確認 bug；免費傳送路線部署前仍需使用者玩法批准；其餘規則只作 PROPOSAL；PR 需 Opus review，部署排在轉蛋 LIVE 後。本輪依第 0 項停止施工，READY / DONE=NO。
+
 ## 2026-10-14 09:37:27 +08:00 | G8L-105 | ROOTFIX BLOCKED
 
 Linear = G8L-105；執行 = model=gpt-6.1-sol effort=ultra，来源本 run launch.ps1。任務檔已完整以 UTF-8 讀取；Opus H1/H2/M1-M3 與前 run2 證據已核讀。
