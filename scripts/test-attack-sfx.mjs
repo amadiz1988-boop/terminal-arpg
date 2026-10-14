@@ -33,4 +33,14 @@ assert.equal(resolve([], ASSASSIN), 'fist');
 // No information at all: novice-line job fallback, otherwise fist.
 assert.equal(createWeaponSfxResolver(null)([], 6), 'dagger');
 assert.equal(createWeaponSfxResolver(null)([], ASSASSIN), 'fist');
+// G8L-226 follow-up: Katar/Spear/Whip/Book/Knuckle/Revolver/Musical/Huuma have no weapon sound table or wav in
+// the repo, rAthena, openkore or terminal-arpg-ro, so they stay on the fallback order (remembered -> job -> fist).
+for (const weaponType of ['Katar', '1hSpear', '2hSpear', 'Whip', 'Book', 'Knuckle', 'Revolver', 'Musical', 'Huuma']) {
+  const item = [{ slot: 'rightHand', weaponType, name: 'x' }];
+  assert.equal(createWeaponSfxResolver(null)(item, ASSASSIN), 'fist', weaponType);
+  assert.equal(createWeaponSfxResolver(null)(item, 6), 'dagger', weaponType);
+  const keep = createWeaponSfxResolver(null);
+  keep(hand(1201, 'Knife_', 'k'), ASSASSIN);
+  assert.equal(keep(item, ASSASSIN), 'dagger', weaponType);
+}
 console.log('attack-sfx tests passed');

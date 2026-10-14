@@ -2,6 +2,7 @@
 // Order: asset-index weaponType -> item name hint -> remembered profile -> job fallback -> bare hand.
 (function (global) {
   'use strict';
+  // Katar/Spear/Whip/Book/Knuckle/Revolver/Musical/Huuma: no confirmed sound table or wav in repo data; they use the fallback order.
   const TYPE_PROFILE = Object.freeze({
     dagger: 'dagger', '1hsword': 'sword', '2hsword': 'sword', mace: 'mace', staff: 'rod',
     bow: 'bow', '1haxe': 'axe', '2haxe': 'axe',
