@@ -1,3 +1,13 @@
+## 2026-10-15 00:19:10 +08:00 | 開始
+- Linear 任務：G8L-178（既有 PC10 交接補充，保留原 Done 狀態）
+- 做了什麼：依使用者指示新增 docs/control/GROK_MEMORY_INDEX.md，彙整原工作窗、分支與 SHA、UI 設計決策、素材路徑及待確認事項。model=gpt-6.1-sol effort=xhigh，依本 session 2026-10-14T16:17:21.344Z turn_context 核對。
+- 動到的分支和 commit SHA：現有 docs/G8L-178-pc10-handoff，HEAD 91ce771cda95496973e299aced89b88042875a40；文件尚未寫入。control-log 僅新增本筆。
+- 推送結果：文件提交尚未執行；原任務遠端分支已刪除，依「不要新增分支」不重建遠端。日誌自身 SHA／推送結果提交後回報。
+- 有沒有部署：沒有；不實作、不操作正式環境、不新增分支或 worktree。
+- 測試結果：尚未執行；預定只核文件 UTF-8、引用路徑、來源 SHA 與 diff。
+- 下一步打算做什麼：有界核對既有文件、原 session 與 Git object，完成一份固定路徑索引。
+- 需要使用者決定的事：無；跨 owner 整合、素材准入、缺證據及產品未定案項目僅記錄供 Grok Bot 接手。
+
 ## 2026-10-15T00:14:43+08:00 | G8L-222 | RESULT PR #89 補給拉桿合併 main 5d5cbe7d（後端部署暫停）
 - 隱藏 Sonnet（claude-sonnet-5-5 medium）commit merge-222 收尾 747f68fb、合併 origin/main e7067754（無衝突）；test-supply-weight-alloc／hunt-settings-model／cr-supply-config-test 通過
 - 開 PR #89（fix/G8L-222-supply-slider）取代 #78、#82；#78、#82 已留言並關閉，分支保留
