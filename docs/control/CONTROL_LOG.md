@@ -1,3 +1,11 @@
+## 2026-10-14T14:31:42+08:00 | G8L-222 | START 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
+
+model=claude-sonnet-5-5 effort=medium（Claude Code session，任務檔 runs/backend-222/TASK.md）。
+Web 分支 feat/G8L-222-supply-weight-slider（起點 87a557ec），Native 分支 feat/G8L-222-supply-weight-native（基線 35c55b9d），G8L-225 修正（34185e4）併入 Native 分支。
+工作：Web 補 carriedWeight、maxWeight、zeny、supplyShop 並加嚴格低於門檻驗證；Native 依 floor(拉桿% × maxWeight ÷ 單瓶重量) 購買、不補滿、Zeny 不足少買並提示。不 force push、不合併、不開 PR、不部署、不碰 production。產品 commit 與測試尚未執行。本筆日誌 SHA 與推送結果在對話回報。全專案進行中分支數未確認。
+
+Refs G8L-222
+
 ## 2026-10-14T22:27:54+08:00 | G8L-220 | kafra.inventory 可存倉欄位 RESULT
 
 model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST。
