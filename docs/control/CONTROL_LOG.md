@@ -1,3 +1,15 @@
+## 2026-10-14T20:06:52+08:00 | G8L-216 | G8L-216: PR 76 移除 decision-log 與 AFK smoke 自啟還原 RESULT（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG baf5f28e、Linear 1c296e32。授權：專案管家 19:33 裁示＋Codex 19:39 補充。
+- PR #76 新 head df459f71690f2c4d26c69b2620502a398be84b6f（28e71641 → 5a8022d6 刪 decision-log、Native 舊流程標「暫時；待之後簡化」 → de88b4be AFK smoke 自啟並還原 → 6cc451fd 409 判 SMOKE_BLOCKED_TEST_ACCOUNT、map-server 重啟與備份範本 → 45f42057 re-pin → 9cd8484d receipt 記錄 hook 結果 → df459f71 獨立 re-pin 至 9cd8484d）。未 rebase／amend／force push。
+- 內容：test-player.env 只接受 RO_TEST_PLAYER_USERNAME／RO_TEST_PLAYER_PASSWORD；AFK smoke 原本未掛機則 start→驗證→finally stop，原本掛機則不動；start 回 409／ownership_conflict 判 SMOKE_BLOCKED_TEST_ACCOUNT（訊息註明需 admin claim，工具不呼叫 /api/admin/）。config 項目改走 restart-map-5d.ps1 -Action preflight → -Action restart（路徑可用 --map-restart-script 改；只接指令字串，未開啟或執行該腳本），成功以 mapReady readiness 判定、不採信 exit code，未提供 mapReady 則 HOOK_REQUIRED。玩家資料備份範本 mariadb-dump／mariadb（127.0.0.1:3307，MYSQL_PWD 比照 Invoke-MariaDb，不輸出），表清單由 item manifest 逐次宣告，備份路徑 <target>/.local/single-item-deploy/backups/<item id>-<YYYYMMDDHHmmss>.sql；範本未實測。程式內以 TODO(G8L-216, 待 Codex 提供) 標出接點。
+- 時間更正：已提交檔案中沒有「約 20:00」字樣（只在 Git 外的 RESULT2.md）；第二輪實際約 19:30 完成。
+- 測試（同 checkout 依序 main→head）：KRM main 583/586、head 599/602（兩邊同為 Windows CRLF token port 與偶發 real isolated Chrome 失敗）；re-pin 前 NOT_TOOLING 2 項，re-pin 後 PASS；Structure PASS（AGENTS.md 399 行）；Scenario dry-run exit 0；vitest 133/133；工具測試 16/16。
+- 非正式演練（rehearsal3，main 展開暫存目錄，全 stub，事後已清除）：PASS 10/10。s1 config 未掛機 DEPLOYED 1191 ms／ROLLED_BACK 728 ms（restart exit 1 只記錄）；s2 config 原本掛機 LEFT_IDLING；s3 409 → SMOKE_BLOCKED_TEST_ACCOUNT 自動 ROLLED_BACK；s4 data 備份 char_reg_num → DEPLOYED 1792 ms／ROLLED_BACK data=RESTORED。輸出無假帳密或假 DB 密碼。
+- 待決：mapReady 正式命令；修正版重啟腳本；agents-pc-dispatch.md 第 117 行「Web 部署不得重啟 rAthena」與 config 項目重啟 map-server 是否需註明例外；cid 150111 目前 409，正式 smoke 會受阻；備份範本需在非正式 DB 實測，applyData／dataCheck 無內建。
+- 未部署正式機、未 merge、未讀正式機目錄、未讀或輸出帳密、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-216
 ## 2026-10-14T20:01:51+08:00 | G8L-216 | CONTROL_LOG 更正 e1fc9401/30cc0725 位置
 
 執行：Codex Cli 管家；model=gpt-6.1-sol effort=ultra。來源：專案管家 19:55 中控裁定 4；本輪 controllog-fix-1955-run。
