@@ -171,6 +171,7 @@ import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
   mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
+import { supplyWeightCommandEnabled, migratePotionWeights, validatePotionWeights, carriedBasisPoints, supplyWeightDisplay } from './dashboard/supply-weight-policy.mjs';
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
 import {
   buildWorldMapTeleportCatalog,
@@ -9670,7 +9671,11 @@ async function nativeSupplyConfigExecution(account, config) {
   return { applied, editable: true, controller: SERVER_AGENT_OWNER,
     reason: applied ? null : ownership.agentMode === 'PERSISTENT_IDLE'
       ? 'SAVED_FOR_NEXT_FARM' : 'POLICY_NOT_YET_CONFIRMED',
-    capabilities: m1ConfigExecutionCapabilities(nativeSupplyPolicyCommandEnabled, true) };
+    capabilities: m1ConfigExecutionCapabilities(nativeSupplyPolicyCommandEnabled, true, undefined,
+      ownership.targetRules?.supplyWeightContractVersion === 1),
+    weightMigration: config.supply.potionWeights === undefined ?
+      migratePotionWeights(config, ownership.targetRules?.supplyWeightFacts) : null,
+    weightFacts: ownership.targetRules?.supplyWeightContractVersion === 1 ? ownership.targetRules?.supplyWeightFacts : null };
 }
 
 async function configureSavedNativeSupplyPolicy(account, execution) {
@@ -9694,6 +9699,13 @@ async function configureSavedNativeSupplyPolicy(account, execution) {
 
 // Character-scoped config is the durable source. The native command applies
 // supply policy to a resident agent only after the deployment gate is enabled.
+async function readCharacterZeny(account) {
+  try {
+    const output = String(await sql(`SELECT zeny FROM \`char\` WHERE char_id=${Number(account.characterId)} AND account_id=${Number(account.accountId)} LIMIT 1;`) ?? '').trim();
+    return /^\d+$/.test(output) ? Number(output) : null;
+  } catch { return null; }
+}
+
 async function readPlayerConfig(account) {
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const result = await loadCanonicalConfig({
@@ -9702,13 +9714,15 @@ async function readPlayerConfig(account) {
     characterId: account.characterId,
     persistMigration: true,
   });
+  const execution = await nativeSupplyConfigExecution(account, result.config);
   return {
     config: result.config,
     migration: result.migration,
     source: result.source,
     schemaVersion: result.config.version,
     adapter: canonicalToOpenKorePreview(result.config),
-    execution: await nativeSupplyConfigExecution(account, result.config),
+    execution,
+    ...supplyWeightDisplay(execution.weightFacts, await readCharacterZeny(account)),
   };
 }
 
@@ -9725,8 +9739,25 @@ async function savePlayerConfig(account, body) {
     instancesRoot, accountId: account.accountId,
     characterId: account.characterId, persistMigration: false,
   });
-  const admission = configWriteAdmission(current.config, config,
-    await nativeSupplyConfigExecution(account, current.config));
+  const currentExecution = await nativeSupplyConfigExecution(account, current.config);
+  if (config.supply.potionWeights !== undefined) {
+    if (!supplyWeightCommandEnabled() || currentExecution.capabilities?.['supply.potionWeights'] !== 'SUPPORTED')
+      throw new HttpError(422, 'SUPPLY_WEIGHT_NATIVE_UNAVAILABLE');
+    const facts = currentExecution.weightFacts;
+    const unsupported = config.supply.potionWeights.rules.some(row =>
+      !facts?.rules?.some(item => item.itemId === row.itemId && item.potion && item.itemWeight > 0));
+    if (unsupported) throw new HttpError(422, 'SUPPLY_WEIGHT_INVALID');
+    // Sum plus non-deposited carried weight must stay strictly below the return threshold.
+    const carried = carriedBasisPoints(facts);
+    if (carried === null) throw new HttpError(422, 'SUPPLY_WEIGHT_NATIVE_UNAVAILABLE');
+    const exceeded = validatePotionWeights(config.supply.potionWeights, config.supply.weightTriggerPercent, carried);
+    if (exceeded.length) {
+      const exception = new HttpError(422, 'SUPPLY_WEIGHT_SUM_EXCEEDED');
+      exception.details = exceeded;
+      throw exception;
+    }
+  }
+  const admission = configWriteAdmission(current.config, config, currentExecution);
   if (!admission.ok) {
     const exception = new HttpError(422, 'CONFIG_EXECUTOR_UNAVAILABLE');
     exception.details = admission.unsupportedPaths.map((path) => ({ path,
@@ -9735,7 +9766,7 @@ async function savePlayerConfig(account, body) {
   }
   if (nativeSupplyPolicyCommandEnabled) {
     try { nativeSupplyPolicy(config); }
-    catch { throw new HttpError(422, 'SUPPLY_POLICY_UNAVAILABLE'); }
+    catch (error) { throw new HttpError(422, error?.message || 'SUPPLY_POLICY_UNAVAILABLE'); }
   }
   const result = await saveCanonicalConfig({
     instancesRoot,
