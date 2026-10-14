@@ -1,3 +1,7 @@
+## 2026-10-14T13:22:39+08:00 | G8L-173/G8L-174 | ARCHIVE DONE
+
+ARCHIVE DONE（中控 13:16 授權）：Native 已合併分支清理完成。CONTROL_LOG START=302b1f8127827008234ea2b9f1dd7e4d36a944e0。tag archive/fix/G8L-173-g138-v2-save-mismatch-c6c60f2d=c6c60f2d0cba4907d5887629da98b4cfc1c6165b（PASS）；tag archive/fix/G8L-174-request-load-policy-read-failure-de32cb4f=de32cb4f8680cebd8995adae19993e8b2746b88f（PASS）。PR #3/#2 均 merged=true。遠端分支 fix/G8L-173-g138-v2-save-mismatch 刪除=True；fix/G8L-174-request-load-policy-read-failure 刪除=True。Linear G8L-173=b679dab8-0028-437d-be36-1f0d566b37b4；G8L-174=b3bf3888-1900-450f-8f28-12550bbb5984。無 force push。
+
 ## 2026-10-14T13:21:59.463+08:00 | G8L-171 | FIXED TRANSACTION CLOSE START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；PR #66 reviewed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4 已合併，main／本次 clean verifier 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
