@@ -1,3 +1,8 @@
+## 2026-10-14T13:10:53+08:00 | G8L-171 | Web #66 複審 START (claude-opus-5-5 medium)
+
+- 複審 Web #66 增量 ae426c4e..09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4（13:06 修正 push）。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
+- 逐項確認上次 H（成功路徑收據含完整命令列）、M（G95 三欄 health 比對）、L1–L3，以及 recovery_continuation 是否重新登錄；並檢查單一交易綁定、fence 42、CAS、證據只新增、拒絕時不寫交易檔與 lease 有無退步。
+
 ## 2026-10-14T13:06:21.332+08:00 | G8L-171 | PR66 FIXED HEAD LOCAL_CI_PASS / OPUS REVIEW READY
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本輪launch.ps1。PR66／fix/G8L-171-prb-observed-diagnostics 最新head09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4 已普通fast-forward push、ls-remote與connector head exact核讀。相對main共4檔186增18減。修正START c1b1590afee6b30c5d754082da1565878972049b 已先push／Linear bc49077b-1719-46ea-9980-7e4f45eab3fb 同文核讀PASS。
