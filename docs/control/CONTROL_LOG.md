@@ -1,3 +1,15 @@
+## 2026-10-15T05:54:18.7169922+08:00 | G8L-102 | merchant-baseline-run MERGE DONE Web PR #102；本機分支清理 START
+
+model=gpt-6.1-sol effort=ultra；本 run launcher 核對。
+- PR #102 已 MERGED，exact reviewed/tested head cf5493e2c611ef3f6c9b74470bd8c8ff661d8c64；merge e4074575ff691b793cd5388cab3835be23cded66，台灣時間 2026-10-15 05:52:54。gh --merge --match-head-commit exit0，main readback 相同；merge parents 含 reviewed head，相對當下 main1318242 僅一檔，merged fixture blob 與 reviewed blob d75448455747f93e1156ebc612d0240370c60a0d 相同。
+- 完整本機 ci.yml 全步驟 exit0，player63/63；KRM630 PASS/2SKIP 加歷史物件1/1補驗PASS，剩 KRM_HP60_INPUT 專用輸入缺席skip；structure、scenario PASS。main固定baseline player62/1FAIL，新增0；額外 unit207/207、lint、active entry、diff-check PASS。Windows Node22.23.3，hosted CI 因帳務／額度未啟動，未宣稱 GitHub或UbuntuPASS。
+- Fresh-context Opus5.5 medium reviewer01a13c60-8d1a-7a13-a624-161c070e7556：CLEAN，0 scope內待修finding；一項既有synthetic mock證據界線NO_FIX，沒有Product／live证明。
+- START=7de6cad3394ef719e7fb455a9df96d4b562745e9，MERGE START=96b87ed5aa167c5b9c20d56ec2d4f7523978a8d5；單檔普通push與remote核對，順序正確。67歷史START／69target rows，activeOtherMergeStarts=0；授權留言6179297247以body-file張貼並逐字讀回。
+- PR內文已經核准GitHub連接器更新為實際CI/review結果。gh pr edit因额外org欄位scope缺席失敗，gh REST PATCH回應unexpected end of JSON input；未改token／權限，未重做產品動作，PR連接器readback成功。
+- 合併後讀回遠端 fix/G8L-102-merchant-fixture 已不存在；local tracked clean。下一步只detach已審head並以git branch -d移除本run已合併本機分支，保留指定E: repo/governance、CI與review證據；不刪其他工作樹，不 force。這是該精確本機分支清理開始紀錄。
+- 無部署、重啟、Production、DB、保護變更、直推main或終止非本run程序。資料、依賴、cache、TEMP實體位置E:；Linear未留言。全專案進行中分支數未盤點。本筆自身commit/push尚未執行。
+- RESULT.md將保存分支、head、逐步CI與main比較、PR、review、merge及治理收據；清理後只完成報告與收尾日誌，不擴範圍。
+
 ## 2026-10-15T05:51:29.2594996+08:00 | G8L-102 | merchant-baseline-run MERGE START Web PR #102
 
 model=gpt-6.1-sol effort=ultra；依本 run launcher 核對。使用者 08:49 授權，以本機 CI 代替。
