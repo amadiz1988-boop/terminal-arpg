@@ -894,11 +894,29 @@ async function readPersistentLifeDiary(account, charId) {
 }
 
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0) {
+  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
     super(message);
     this.statusCode = statusCode;
     this.retryAfter = retryAfter;
+    this.publicCode = publicCode;
   }
+}
+
+// Password sign-in and self-registration share one switch. RO_PASSWORD_LOGIN_ENABLED=false
+// (or 0/off/no) closes both; unset keeps them open.
+const passwordLoginEnabled = !['false', '0', 'off', 'no'].includes(
+  String(process.env.RO_PASSWORD_LOGIN_ENABLED ?? '').trim().toLowerCase(),
+);
+// Pure gate for POST /api/account. Returns null to continue or the rejection to send.
+function passwordAccountRejection({ enabled, accountExists, password, passwordConfirm }) {
+  if (!enabled)
+    return { status: 403, code: 'PASSWORD_LOGIN_DISABLED', message: '帳號密碼登入已關閉，請使用 Google 或 Discord 登入' };
+  if (accountExists) return null;
+  if (typeof passwordConfirm !== 'string' || passwordConfirm === '')
+    return { status: 409, code: 'REGISTER_CONFIRM_REQUIRED', message: '此帳號尚未註冊，請在「密碼確認」再輸入一次密碼以建立帳號' };
+  if (passwordConfirm !== password)
+    return { status: 400, code: 'PASSWORD_CONFIRM_MISMATCH', message: '兩次輸入的密碼不一致，帳號未建立' };
+  return null;
 }
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
@@ -5614,7 +5632,9 @@ async function sessionAccount(request) {
 // `web_account_roles` (migration 010) is UNUSED / NON-AUTHORITATIVE at runtime;
 // schema cleanup, if any, is a separate migration.
 
-async function loginOrRegister(username, password, sex, registrationClient, developerRegistration = false) {
+async function loginOrRegister(username, password, sex, registrationClient, developerRegistration = false, passwordConfirm = undefined) {
+  const disabled = passwordAccountRejection({ enabled: passwordLoginEnabled, accountExists: true });
+  if (disabled) throw new HttpError(disabled.status, disabled.message, 0, disabled.code);
   if (!accountPattern.test(username))
     throw new Error('帳號需為 4 至 23 個英文字母、數字或底線');
   if (!passwordPattern.test(password))
@@ -5626,13 +5646,20 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
   );
   let registered = false;
   if (!output) {
-    // Self-registration with a username and password closed on 2026-10-02.
-    // Players create accounts by signing in with Google or Discord; existing
-    // password accounts keep logging in. The development side keeps absolute
-    // registration rights and is not rate limited.
-    if (!developerRegistration)
-      throw new Error('帳號密碼註冊已關閉，請使用 Google 或 Discord 登入建立帳號');
-    void registrationClient;
+    // Password self-registration (G8L-103) needs a matching passwordConfirm and
+    // the passwordLoginEnabled switch; nothing is created before both pass. The
+    // development side is not rate limited.
+    const rejected = passwordAccountRejection({
+      enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,
+    });
+    if (rejected) throw new HttpError(rejected.status, rejected.message, 0, rejected.code);
+    if (!developerRegistration) {
+      try {
+        await assertRegistrationAllowed(registrationClient);
+      } catch {
+        throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
+      }
+    }
     const gamePassword = internalGamePassword();
     await sql(
       `INSERT INTO login (userid,user_pass,sex,email,character_slots) VALUES ('${safeUser}','${gamePassword}','${safeSex}','${safeUser}@local.invalid',1);`,
@@ -5684,9 +5711,10 @@ async function serializedLoginOrRegister(
   sex,
   registrationClient,
   developerRegistration = false,
+  passwordConfirm = undefined,
 ) {
   const outcome = await accountGate.run(registrationClient, () =>
-    loginOrRegister(username, password, sex, registrationClient, developerRegistration),
+    loginOrRegister(username, password, sex, registrationClient, developerRegistration, passwordConfirm),
   );
   if (outcome.busy)
     throw new HttpError(429, '帳號服務忙碌，請稍後再試', 10);
@@ -11281,6 +11309,8 @@ async function handleDashboardRequest(request, response) {
         'set-cookie': 'ro_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
       });
     }
+    if (url.pathname === '/api/login-options' && request.method === 'GET')
+      return json(response, 200, { passwordLoginEnabled });
     if (url.pathname === '/api/account' && request.method === 'POST') {
       const body = await requestBody(request),
         username = String(body.username ?? '').trim(),
@@ -11290,6 +11320,7 @@ async function handleDashboardRequest(request, response) {
           body.sex,
           clientAddress(request),
           developerRegistrationAllowed(request),
+          typeof body.passwordConfirm === 'string' ? body.passwordConfirm : undefined,
         ));
       if (outcome.limited)
         return json(
@@ -13264,7 +13295,12 @@ async function handleDashboardRequest(request, response) {
     return json(
       response,
       status,
-      { error: publicErrorMessage(error) },
+      {
+        error: error instanceof HttpError && error.publicCode && status < 500
+          ? error.message
+          : publicErrorMessage(error),
+        ...(error instanceof HttpError && error.publicCode ? { code: error.publicCode } : {}),
+      },
       headers,
     );
   }
