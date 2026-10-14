@@ -1,3 +1,14 @@
+## 2026-10-15 04:54:00 +08:00 | G8L-222 | g222-pr-run START
+
+- model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
+- 工作：指定 fix/G8L-222-carried-weight 精確 head 的本機 CI、全新 codex exec 獨立審查、PR 與條件式合併。
+- Repo=amadiz1988-boop/terminal-arpg；local 與 GitHub head=4bd20c40a451106f72f490c6ca8bf34ba2fed98f；Native repo 同名遠端分支 404。
+- 本 run 尚未推送；本 START 置頂後才普通推送共用 control-log；產品分支保持指定 head。
+- PR 配額：初次讀取 Web 5＋Native 6＝11；04:53:21 正確重查總數 10；每 3 分鐘重查，最多 90 分鐘，總數低於 10 才開 PR。
+- CI／獨立審查正在準備，結果尚未成立；只於 CI GREEN 且 review CLEAN 時，核對無其他未結束 MERGE START、寫入 MERGE START、指定留言及 match-head 合併。
+- 範圍：沿用既有乾淨 exact-head checkout；不更動功能，不 force push，不直推 main，不改保護，不部署，不重啟，不讀 server conf，不終止他人程序。
+- 外部留言僅本任務要求的 PR 操作；RESULT.md 與原始 logs 留本 run；本筆推送收據保存於 RESULT.md。
+
 ## 2026-10-15 04:50:32 +08:00 | G8L-125 | g96-resync-run START
 
 model=gpt-6.1-sol effort=ultra；參數依本 run launch-v162.ps1 核對，服務端模型未另量測。
