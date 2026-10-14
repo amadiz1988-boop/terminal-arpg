@@ -1,3 +1,19 @@
+## 2026-10-14 08:50:28 +08:00 G8L-171 PR61 增量審查 RESULT：CLEAN（Claude Cli 管家）
+
+Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61（增量 7c78333d7f73002f1ce3b7ff52a2cf305dc964c7..9839692578017739bdb2e06afbf2148fece7898e）
+執行 = model=claude-opus-5-5 effort=medium，標準速度；沙箱只讀 worktree C:/Users/Administrator/.codex/pr61-9839，正式機目錄 Read-deny、prompt 禁讀正式機；未讀正式機目錄、未寫入、未合併。
+結論 = CLEAN。
+1. MEDIUM 已修：krm-web-main-pin.mjs:8-10 寬鬆 WEB[A-F0-9]{4} 條件改為 isGachaPrivateAddition(d)&&…，只對轉蛋 private-add 生效；非轉蛋判斷與 main c7f6e98d 逐項等價（6b18 SHA 或 WEB6B18 id）。assertMainWebForward 的 mainGacha 仍有 privateAdd 前置。
+2. 回歸測試有效：test-krm-web-main-publication.mjs 新增「non-gacha WEB_ONLY on c7f6e98d」，以 webTransactionId 產生 PC10_G8L169_WEBC7F6_FORWARD_20261014，斷言 isMainWebForward=false、assert 不拋、toolingRefForRelease=LEGACY_TOOLING_REF、authority 不變、assertWebPublicationBytes 通過。本機探針獨立核實：main 版 isMain=false／assert ok；新 head isMain=false／assert ok，toolingRef=refs/heads/codex/canonical-deployment-tooling-v2（LEGACY）；6B18 路徑 main/新 head 皆 true。把新測試檔放到舊 head 7c78333d 執行：37 pass／1 fail（正是此新測試），證明它鎖住先前缺陷。
+3. assert.throws 已比對錯誤碼：13 項變異改為 {message:code} 精確比對並帶名稱（test-krm-gacha-private-assets.mjs:180-194），新增 adapter、大寫 SHA、retained assets、mutation scope 案例；各預期碼（SCOPE／FINALIZED_PREDECESSOR／WEB_ONLY_SCOPE／PUBLICATION_EXACT_SCOPE）依拋錯順序推導皆正確，且測試實跑通過。
+4. 本機 CI 證據：GitHub CI run 38490013324 因帳號 spending limit 未執行（job steps=[]），https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38490013324 。Codex 本機證據（control-log ad32364a）：gacha/main-publication/HP60-binding/HP60-authority-publication 121/121 PASS。本增量動到的測試檔只有 test-krm-gacha-private-assets.mjs 與 test-krm-web-main-publication.mjs，皆在該四檔內；我自行重跑同四檔：121/121 PASS、0 fail、32.5s（npm ci 依 lockfile）。
+其他 = 兌換／抽獎 LOCKED 相關程式無變更；非轉蛋部署未放寬（反而收回前版的連帶封鎖）。G8L-171_WEB_ONLY_PREREQS.md:17 已更新。
+- LOW（既有、NO_FIX）：krm-web-main-pin.mjs:9 用 \d{8}、:16 用 20\d{6}，日期格式不一致；只會導致拒絕，不會放行，早於本 PR。
+- 備註：CURRENT_STATUS.md 已核為有效 UTF-8（無 BOM），Claude 看到的亂碼是 patch 匯出編碼所致，非檔案問題。
+部署 = 無。推送 = 本筆日誌單獨提交推送 control-log；無產品變更。
+下一步 = 由 owner 決定合併（GitHub CI 仍因 billing 為 BLOCKED，是否以本機證據代替由專案管家決定）。本人不合併。
+待決策 = 同上。
+
 ## 2026-10-14 08:45:52 +08:00 G8L-171 PR61 增量審查 START（Claude Cli 管家）
 
 Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
