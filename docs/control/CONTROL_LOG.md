@@ -1,3 +1,13 @@
+## 18:27 | G8L-212 | START #72 sol M1/M2 修正（Claude Opus 5.5 medium）
+
+時間：2026-10-14 18:27（台灣時間）｜執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）｜分支 claude/g8l-212-mobile-viewport，起點 head 04cb46ec
+- M1：關閉／重開地圖、重繪、拖曳時取消彩虹橋格子待開面板計時器
+- M2：MapZoom 認定雙擊時取消待開面板
+- 新增 2 項回歸測試（fake timers）
+- 一般 merge main e4fa1ed3（不 force push、不 rebase）
+- 產品 commit 與獨立 KRM pin commit
+邊界：不讀正式環境目錄；不合併 PR、不推 main、不部署；本 START 自身 SHA 於推送後在對話回報。
+
 ## 2026-10-14 18:23:08 +08:00 | G8L-105／G8L-116 | zeny-sync-run START
 
 model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。工作資料夾 C:/Users/Administrator/.codex/worktrees/zeny-sync-run；web、native、control 為本 run 全新 worktree，Git objects 亦位於本 run .repos，未編輯其他 run。
