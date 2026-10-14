@@ -1,3 +1,13 @@
+## 2026-10-14T23:39:52+08:00 | G8L-220 | RESULT PR #84 P3 修正＋複審 CLEAN＋已合併 main 1b39107a（未部署）
+- P2：repo 內無 web-publication-review-v6.json 產生腳本 → 檔案未改；PR #84 說明已註記「發布時必須重新產生此檔」
+- P3 修正 commit 3a94c919（Sonnet 5.5 medium 隱藏窗 PID 41336，EXIT=0，REPORT-2319.md）：inventoryIndex/itemId/amount Number.isSafeInteger 驗證＋esc（不合法即不可存倉）；esc 補單引號；syncKafraQuantity 於開窗／重繪／rescue-state 更新／radio 變更都同步上限；新增 <script>／引號跳脫與不合法數值測試
+- 測試：test-server-ops-admin-control 38/38、check-structure-budget PASS（399 行，0 violations）、quarantine-recovery 12/12
+- 390px／320px：g2319-rescue-390、g2319-rules-390、g2319-rescue-320、g2319-rules-320，overflowX=false
+- 唯讀複審（Sonnet 5.5 medium，PID 49132，EXIT=0）：VERDICT: CLEAN；上輪 P3 全數修好，另記 3 則新 P3（inventoryIndex 空字串轉 0、數量同步測試只比對原始碼字串、重複 inventoryIndex 取第一筆），均不阻擋
+- 依專案管家核准以 connector 合併 #84：merge SHA 1b39107a97bc70fe4ba68ad949c9b29fcdcb3cde（head 3a94c919）；未部署，前後端一起上線
+
+Refs G8L-220
+
 ## 2026-10-14T23:39:45+08:00 | G8L-28 | 商人商品分類分頁 PR #88 開立（待 Sonnet 複審）
 
 - 隱藏 Opus（claude-opus-5-5 medium）PID 1812（首輪 25764 因需改用既有成果，早期停止重開）；完成 EXIT=0＋REPORT.md
