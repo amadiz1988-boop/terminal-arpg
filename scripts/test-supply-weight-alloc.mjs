@@ -93,4 +93,47 @@ ok(() => assert.deepEqual(weightsFromConfig(saved.config), { 501: 3000, 502: 500
 ok(() => assert.notEqual(saved.execution.applied, true));
 await assert.rejects(mock.putConfig({ expectedRevision: config.revision, config }), (error) => error.conflict); checks++;
 
-console.log('supply weight alloc: ' + checks + ' checks passed');
+// 8. User ruling 22:08. The slider input handler steps from the current weights
+// (no drag-start snapshot), so a gesture is a chain of allocate()/fitToBudget() calls.
+const othersOf = (weights, id) => Object.fromEntries(Object.entries(weights).filter(([key]) => key !== String(id)));
+const neverGrew = (before, after) => Object.entries(before).every(([id, bp]) => after[id] <= bp);
+// Rule 1: dragging left never changes any other slider.
+ok(() => {
+  const start = { 501: 3000, 502: 2000, 503: 1000 };
+  const next = allocate(start, 502, 500, 8000);
+  assert.deepEqual(othersOf(next, 502), othersOf(start, 502));
+});
+// Rule 2: dragging right shrinks the others only once the total would pass the cap.
+ok(() => {
+  const start = { 501: 3000, 502: 2000, 503: 1000 };
+  assert.deepEqual(othersOf(allocate(start, 502, 4000, 8000), 502), othersOf(start, 502)); // total 8000, at cap
+  const over = allocate(start, 502, 6000, 8000);
+  assert.deepEqual(over, { 501: 1500, 502: 6000, 503: 500 });
+});
+// Rule 3: a total below the cap stays below the cap.
+ok(() => {
+  const next = allocate({ 501: 2000, 502: 1000 }, 501, 3000, 8000);
+  assert.deepEqual(next, { 501: 3000, 502: 1000 }); assert.equal(sumBp(next), 4000);
+});
+// Gesture: right over the cap, then back left. Others never increase at any step.
+ok(() => {
+  let weights = { 501: 3000, 502: 2000, 503: 1000 };
+  for (const value of [3000, 5000, 7000, 7600, 6000, 3000, 1000, 0]) {
+    const next = allocate(weights, 502, value, 8000);
+    assert.ok(neverGrew(othersOf(weights, 502), othersOf(next, 502)), 'others never grow at ' + value);
+    assert.ok(sumBp(next) <= 8000);
+    weights = next;
+  }
+  assert.deepEqual(weights, { 501: 300, 502: 0, 503: 100 }); // shrunk others stay shrunk; total 400 below cap
+});
+// Cap slider gesture: lower then raise in one drag never regrows the potions.
+ok(() => {
+  let weights = { 501: 5000, 502: 3000 };
+  for (const budget of [6000, 4000, 6000, 8800]) {
+    const next = fitToBudget(weights, budget);
+    assert.ok(neverGrew(weights, next)); weights = next;
+  }
+  assert.deepEqual(weights, { 501: 2500, 502: 1500 });
+});
+
+console.log('supply weight alloc: '+ checks + ' checks passed');

@@ -33,7 +33,6 @@ const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
 function create(root, getContext, api = createFetchAdapter(getContext)) {
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
   let config = null; let execution = null; let view = null; let saved = null;
-  let drag = null; // G8L-222: weights at drag start, so the proportional shrink never compounds.
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
   // backdrop-filter on the glass window becomes the containing block for
   // position:fixed, so the bottom sheet lives on <body> to cover the viewport.
@@ -315,14 +314,13 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
     const target = event.target;
     if (target.type !== 'range' || !view) return;
     if (target.dataset.sw) {
-      drag ??= clone(view.supplyWeights);
-      view.supplyWeights = allocate(drag, target.dataset.sw, toBp(target.value), weightState().budget);
+      // G8L-222 (22:08): step from the current weights so other sliders only stay or shrink within a gesture.
+      view.supplyWeights = allocate(view.supplyWeights, target.dataset.sw, toBp(target.value), weightState().budget);
       syncWeightDom(root, weightState()); return;
     }
     const value = Number(target.value); set(target.dataset.k, value);
     if (target.dataset.k === 'supply.weight') {
-      drag ??= clone(view.supplyWeights);
-      view.supplyWeights = fitToBudget(drag, weightState().budget);
+      view.supplyWeights = fitToBudget(view.supplyWeights, weightState().budget);
       syncWeightDom(root, weightState());
     }
     paintRange(target);
@@ -330,7 +328,7 @@ function create(root, getContext, api = createFetchAdapter(getContext)) {
   });
   root.addEventListener('change', (event) => {
     const target = event.target;
-    if (target.type === 'range') { drag = null; render(); return; }
+    if (target.type === 'range') { render(); return; }
     if (target.dataset.swn && view) {
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.swn, toBp(target.value), weightState().budget); render(); return;
     }
