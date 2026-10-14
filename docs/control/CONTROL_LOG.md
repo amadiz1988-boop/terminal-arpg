@@ -1,3 +1,12 @@
+## 2026-10-14 22:50 +08:00 | G8L-103 | START PR #80 帳號密碼自助註冊：複審→合併→單項部署
+- model=gpt-6.1-sol effort=ultra（v162 啟動器、Serena off、隱藏視窗），PID 47980
+- worktree：.codex\worktrees\pr80-run（detach 於 PR #80 head 30754323）
+- 授權：使用者 22:46 核准 PR #80 部署（專案管家 22:47 轉達）；10/13 22:53 預先核准正式部署；08:49 admin merge 以本機 CI 代替
+- 範圍：複審 exact head 30754323；CLEAN 才跑本機 CI、重讀 DECISIONS、admin merge；以 ops/ro-stack/single-item-deploy.mjs 只部署此項（唯讀依賴預檢→plan→--execute），RO_PASSWORD_LOGIN_ENABLED 維持開啟；失敗回滾並確認 map-server
+- 已知風險：smoke 的 TEST_PLAYER 150111 AFK 失敗（0 zeny、RECOVERY_BLOCKED）、表檢查誤判；任一擋住即在寫入 production 前停止回報
+- 不做：force push、直接 push main、route C、手動拷進 production
+
+Refs G8L-103
 ## 2026-10-14 22:50 +08:00 | G8L-226 | START 攻擊音效標準化（阿修羅關東煮短劍誤播拳擊音）
 - model=claude-sonnet-5-5 effort=medium（Claude Code session，任務檔 runs/attack-sfx/TASK.md）
 - Web 分支 feat/G8L-226-attack-sfx（worktree attack-sfx-web），Native 分支 feat/G8L-226-attack-sfx（worktree attack-sfx-native），皆從 origin/main 起
