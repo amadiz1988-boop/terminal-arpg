@@ -1,3 +1,41 @@
+## 2026-10-14 10:05:25 +08:00 掛機循環同類卡死全面唯讀稽核 RESULT：ISSUES（Claude Cli 管家）
+
+關聯 = Linear G8L-191；START = control-log 3c94ddf0（09:47:16）。
+執行 = Claude Code 隱藏執行 model=claude-opus-5-5 effort=medium 標準速度；只 Read/Grep/Glob，正式機目錄 Read-deny；程式只讀 Native 953340a867b90d0f19de301ba146a70225e059b3、Web 74290a56ce7015c9b951f713f326bd6625ef9e22 新 detached worktree。
+DB = READ ONLY session＋START TRANSACTION READ ONLY（tx_read_only=1 已讀回），僅 SELECT，DB 時間 2026-10-14 09:48:51～09:48:55；與 ra-done-audit-run\read-db.mjs 同邏輯，輸出到 .codex\asura\afk-scan.json，以免覆蓋 ra-done-audit-run 既有證據檔。未寫入、未重啟、未修正。
+HIGH 三項皆由本人逐行重新核對原始碼（已核實）。
+結論 = ISSUES：HIGH 3（全為 OVERLAP）、MEDIUM 5、LOW 4。
+
+發現（編號｜類別｜嚴重度｜性質｜OVERLAP｜說明｜證據）
+- F1｜1｜HIGH｜BUG｜OVERLAP｜IDLE 的 _pendingFarmSwitch=BLOCKED 無出口：換目標 MISMATCH、attempt≥3 連原目標也 SUPPLY_RETRY_LIMIT、彩虹橋以 BLOCKED 原因拒絕；重啟後仍設 BLOCKED 並取消原指令；Web Stop 在 PERSISTENT_IDLE 被判 nothing_to_stop｜Native persistent_agent.cpp:10539-10546、10751-10761、7814-7828；persistent_agent_m1_supply_policy.hpp:81-83；Web web-canary.mjs:42-45、251、dashboard.mjs:3754-3784
+- F2｜2｜HIGH｜BUG｜OVERLAP｜process_prepare_farm_switch 把 sell／storage 寫死 false，超重角色直接去買藥，在 :6254-6256 撞 SUPPLY_INVENTORY_WEIGHT_BLOCKED，再進入 F1｜:10554-10556、10595-10599，對照 :10254-10260、10330、10356
+- F3｜3｜HIGH｜玩法變更｜OVERLAP｜Zeny 不足付回程傳送費→terminal，城內 standby，無免費路線、不會自動賣物補錢｜:6226-6229、6244-6245、13817-13819、6117-6124；persistent_agent_hunt_safety.hpp:170-173
+- F4｜1｜MEDIUM｜BUG｜否｜Web 收到 world_map_teleport／stop_farm 的 SUPPLY_REQUIRED 拒絕後保留 intent，不累加 attempts、不設 retryAfter，下輪 reconcile 立刻重送；deferred resume 成功排隊即歸零 attempts → 無上限重送（DB 中 150040 有 150,294 筆、150069 有 4,873 筆）｜Web dashboard.mjs:3430-3438、3449-3456、3097-3116、3165-3171、3295-3302、3316；farm-map-supply-preflight.mjs:28-33
+- F5｜1｜MEDIUM｜BUG｜否｜AUTO_FARM 內部補給 3 次用完後 m1_switch_internal=false，不再重試也無 timeout；DB 仍 AUTO_FARM 但 farm_active=false；倉庫滿等不會自癒的原因也照樣重試 3 次｜Native :10224-10227、13929-13935、6125-6126、6185、6514-6516；出口只有 Stop :11942-11944
+- F6｜1｜MEDIUM｜BUG｜否｜打怪時離開練功圖（走進傳點）觸發 AUTO_FARM_MAP_EXIT，只在記憶體停 farm，DB 與 live phase 仍顯示 AUTO_FARM，不自動回圖｜:13988-13993、4482-4548、14425-14426
+- F7｜3｜MEDIUM｜玩法變更｜否｜PERSISTENT_IDLE 沒有 HP 回復：重生 HP=1（restart_hp_rate 0）、負重≥natural_heal_weight_rate 關閉自然回復、負重≥50% 不能坐，疊加後 HP 永久停在 1｜:14007、13793-13801、4458-4479；conf/battle/player.conf:24；status.cpp:4446-4448、15575-15576；pc.cpp:3053；battle.cpp:8533、8536
+- F8｜2/3｜MEDIUM｜BUG｜否｜weight>max_weight 時 Web preflight 永遠回 SUPPLY_PREFLIGHT_UNAVAILABLE：先寫 intent 再丟 503，之後 reconcile 永遠略過不清；Native farm 傳送只查消耗品不查負重，超重角色可繞過 maintenance 進練功圖｜Web farm-map-supply-preflight.mjs:14-17、dashboard.mjs:3892-3904、3166-3169；Native :10773-10790、14016-14031
+- F9｜1｜LOW｜BUG｜否｜SERVICE_FAILED 無 timeout，重啟後 attach 不處理；Web 擋 start_farm 與彩虹橋，只能手動 Stop｜Native :7927-7986、11992；Web web-canary.mjs:44、215-219、241-242，dashboard.mjs:3855-3857、3786-3789
+- F10｜1｜LOW｜BUG｜否｜認證中 session 消失觸發 quarantine，但 claim_command_id 未結算，claim_agent 永遠停在 ACCEPTED；AUTH_SESSION_LOST 不在自動再收容條件；非 resident 不覆寫 inventory 欄位，殘留錯值｜Native :15182-15183、7584-7593、7770-7780；persistent_agent_state.cpp:773-780、285-299
+- F11｜1｜LOW｜BUG｜否｜prepare_farm_switch 缺 farmRules／shopNpcName 或路線解析失敗時，一律回 SUPPLY_POLICY_UNAVAILABLE，掩蓋真因；BLOCKED 無 reason 時也預設成這個值｜Native :10503-10533、10758；Web dashboard.mjs:3395-3404
+- F12｜1｜LOW｜BUG｜否｜重啟時在練功圖但 activate_farm_runtime 失敗，直接 quarantine AUTO_FARM_RESTORE_INVALID，不降級成 IDLE，也不在自動再收容條件｜Native :7877-7878、7896-7900；persistent_agent_state.cpp:773-780
+
+受影響角色（DB 09:48 讀取）
+- 150040 阿修羅關東煮｜F1 F2 F4 F7 F11｜pend=BLOCKED/SUPPLY_INVENTORY_WEIGHT_BLOCKED/gef_fild03/attempt 2；phase RECOVERY_BLOCKED；hp 1/2435；weight 97.5%；supply_required=1 SUPPLY_ITEM_LOW；SUPPLY_REQUIRED 拒絕 150,294 筆（9/30～10/07）；MISMATCH 4 筆，最後一筆 10/14 09:09
+- 150039 123｜F1 F3｜pend=BLOCKED/SUPPLY_RETURN_FUNDS_BLOCKED/pay_dun00/attempt 3；zeny 474；無 _farmRestore
+- 150069 賴清德｜F4 F11｜SUPPLY_REQUIRED 4,873 筆（10/07 11:50～14:50）；之後 SUPPLY_POLICY_UNAVAILABLE 6 筆
+- 150070 法修散打 hp 1/1316、weight 89%｜150067 EdenTest0912A hp 1/1622、94%｜150056 123132131 hp 1/2269、91%｜150099 檸檬汽水 hp 1/1231、89%、zeny 0｜150094 AssassinGateThief hp 2/2122、98%｜以上皆 F7
+- 150022 GateTwoNovice02｜F8 F7｜weight 22930/20300（113%）、zeny 0
+- 150035 JobTestArcher｜F9｜SERVICE_FAILED/failed，target_rules 殘留 _serviceAction 等欄位
+- 150103、150104 E2EThief…｜F10｜QUARANTINED＋AUTH_SESSION_LOST；claim_agent 自 9/19 停在 ACCEPTED；live weight 欄位為 1.1e9～1.6e9 錯值
+
+DB 交叉比對
+- 21/26 角色是 PERSISTENT_IDLE，updated_at 都是 10/13 13:20:25（RESTART_RECOVERY）：沒有任何一筆有 _farmRestore，target_map 大多是 NULL；acquire 只改 runtime 欄位（persistent_agent_state.cpp:815-822），可判定這次重啟沒有把 AUTO_FARM 降成 IDLE。重啟前各角色的 mode【資料不足，無法確認】。
+- 目前只有 150075 蕭美琴在 AUTO_FARM 正常戰鬥。
+- 未確認：HP=1 角色不在 g8l_hub 重生點的原因；150022 max_weight 下降的來源；150103/150104 錯值的寫入來源；150040 那 14 筆 SUPPLY_POLICY_UNAVAILABLE 走的是哪個分支（本次未取 result_json）。以上皆【資料不足，無法確認】。
+
+待決策 = F4–F12 是否併入 G8L-191，或另開卡；F3、F7 屬玩法變更，要使用者批准。本次只稽核，沒有任何修正。
+
 ## 2026-10-14T10:03:02.144+08:00 | G8L-171 | gb-gacha28 WEB SEAL START
 
 - 本次正式操作：canonical v2-admit成功後，使用同release/manifest/tests/admission執行v2-seal --execute true，僅由HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1取得PC10_G8L169_WEBCD9E_FORWARD_20261014單一lease/fence42，建立正式admission/manifest/journal與pending治理狀態。v2-admit現在執行中；未成功不執行seal。本筆push及Linear同文核讀成功是seal必要前置。
