@@ -1,0 +1,106 @@
+// Source/API regression only: SQL, persistence and Native transport are in memory.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+import { randomUUID } from 'node:crypto';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
+  from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+
+const stack = resolve(process.env.G197_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
+const { buildPlayerWorldMapProjection } = await import(pathToFileURL(join(stack, 'persistent-agent/player-world-map-projection.mjs')));
+const { worldMapTeleportDecision, worldMapTeleportCost } = await import(pathToFileURL(join(stack, 'persistent-agent/world-map-teleport-policy.mjs')));
+const source = await readFile(join(stack, 'dashboard.mjs'), 'utf8');
+function between(start, end) {
+  const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
+  assert.ok(a >= 0 && b > a, `source boundary: ${start}`);
+  return source.slice(a, b);
+}
+const projection = buildPlayerWorldMapProjection({ mapInfo: { maps: {},
+  worldMap: { regions: [], width: 1, height: 1 } }, catalog: new Map(),
+  mapCache: new Map(), townFlagMaps: new Set(), sourceIndex: { maps: [] }, savedPointSources: [] });
+const hub = projection.townRows.get('g8l_hub');
+const availability = between('async function playerWorldMapAvailability(', 'const webExperienceRegistry =');
+const queue = between('const teleportRequests = createTeleportRequestDedupe();', 'async function queueServerAgentRelocation(');
+const route = between("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {",
+  "    if (url.pathname === '/api/saved-town'");
+class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+
+async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'prontera', mapId = 'g8l_hub' } = {}) {
+  const commands = [], commandRows = new Map(), account = { accountId: 1, characterId: 2 };
+  let marker = null, revision = 7, waits = 0;
+  const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
+    liveStatus: { fresh: true, map: currentMap } });
+  const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
+    teleportStepCommandId, randomUUID, worldMapTeleportDecision, worldMapTeleportCost,
+    farmOperations: createFarmOperationLifecycle(), playerWorldMapProjection: projection,
+    pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: false,
+    worldMapTownFlagMaps: new Set(['prontera']),
+    sql: async () => `1\t0\t${Math.floor(Date.now() / 1000) + 3600}\tg8l_hub\t19\t16`,
+    readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: currentMap, zeny: 0 }),
+    readCharacterControllerStatus: async () => controller(),
+    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: phase }),
+    readPersistedRelocation: async () => marker,
+    persistedRelocationPath: () => 'in-memory-only', writeJsonAtomic: async (_, value) => { marker = value; },
+    writePersistedRelocation: async (_, targetMap, kind, extra) => { marker = { targetMap, kind, ...extra }; },
+    clearPersistedRelocation: async () => { marker = null; },
+    getOwnershipCommand: async (_, charId, id) => {
+      if (!commandRows.has(id)) throw new HttpError(404, 'command_not_found');
+      return commandRows.get(id);
+    },
+    queueOwnershipCommand: async (_, charId, command, payload) => {
+      const row = { ...command, commandId: command.commandId ?? randomUUID(), payload, status: 'QUEUED' };
+      commands.push(row); commandRows.set(row.commandId, row); return row;
+    },
+    waitForResetCommand: async (_, charId, id) => {
+      mode = 'PERSISTENT_IDLE'; phase = 'IDLE'; revision++;
+      return Object.assign(commandRows.get(id), { status: 'CONFIRMED', resultingRevision: revision });
+    },
+    sleep: async () => { assert.ok(++waits <= 1, 'Only one mocked stop-settlement poll is expected'); },
+    readGrindTarget: async () => null,
+    requestBody: async () => ({ mapId }),
+    json: (_, statusCode, body) => ({ statusCode, body }),
+  };
+  const handler = runInNewContext(`${availability}\n${queue}\n(async (request, response, url, account) => {${route}})`, context,
+    { timeout: 1000 });
+  try {
+    return { ...await handler({ method: 'POST' }, {}, { pathname: '/api/world-map-teleport' }, account), commands };
+  } catch (error) { return { statusCode: error.statusCode, body: { error: error.message }, commands }; }
+}
+
+// Run the actual POST before assertions so the old missing-row regression records its 409.
+const idle = await post();
+console.log(JSON.stringify({ endpoint: '/api/world-map-teleport', mapId: 'g8l_hub',
+  statusCode: idle.statusCode, body: idle.body }));
+assert.equal(idle.statusCode, 202);
+assert.equal(hub.kind, 'town');
+assert.equal(hub.townTeleportAvailable, true);
+assert.equal(hub.kafraSaveService, false);
+assert.deepEqual({ x: hub.landing.x, y: hub.landing.y }, { x: 19, y: 16 });
+for (const options of [{}, { mode: 'AUTO_FARM', phase: 'COMBAT', currentMap: 'moc_fild01' },
+  { mode: 'AUTO_FARM', phase: 'SUPPLY_BUY' }]) {
+  const result = Object.keys(options).length ? await post(options) : idle;
+  assert.equal(result.statusCode, 202, JSON.stringify(result));
+  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+  assert.equal(result.body.cost, 0);
+  assert.equal(result.body.cooldownSeconds, 0);
+  assert.equal(result.commands.at(-1).action, 'world_map_teleport');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.commands.at(-1).payload)),
+    { targetMap: 'g8l_hub', kind: 'town', anchorX: 19, anchorY: 16 });
+  assert.equal(result.commands.length, options.mode === 'AUTO_FARM' ? 2 : 1);
+}
+const sameMap = await post({ currentMap: 'g8l_hub' });
+assert.equal(sameMap.statusCode, 202);
+assert.equal(sameMap.body.reason, 'ALREADY_ON_TARGET_MAP');
+assert.equal(sameMap.commands.length, 0);
+const invalid = await post({ mapId: 'unknown' });
+assert.equal(invalid.statusCode, 409);
+assert.equal(invalid.commands.length, 0);
+assert.equal(worldMapTeleportDecision({ kind: 'town', currentMap: 'prontera', targetMap: 'payon',
+  baseLevel: 1, zeny: 0, currentIsTown: true, availableAt: 3600, nowSeconds: 0 }).reason,
+  'WORLD_MAP_TELEPORT_COOLDOWN');
+console.log(JSON.stringify({ result: 'PASS', layers: ['DATA_INDEX', 'API', 'COMMAND_DISPATCH'],
+  cases: 6, authority: 'SOURCE_WITH_MOCK_TRANSPORT_ONLY', nativeArrival: 'NOT_MEASURED' }));

@@ -25,9 +25,9 @@ const webDestinations = [...projection.savedPoints.values()].flat()
 assert.deepEqual(webDestinations, nativeDestinations);
 assert.equal(projection.savedPoints.size, 26);
 assert.equal(webDestinations.length, 39);
-assert.equal(projection.townRows.size, 27); // 26 Native-authored + Izlude MF_TOWN.
+assert.equal(projection.townRows.size, 28); // 26 Native-authored + Izlude + World Tree.
 assert.equal(projection.farmRows.size, 281);
-assert.equal(projection.destinationList.towns.length, 27);
+assert.equal(projection.destinationList.towns.length, 28);
 assert.equal(projection.destinationList.wild.length, 128);
 assert.equal(projection.destinationList.caves.length, 153);
 for (const map of ['ver_eju', 'ver_tunn', 'verus03', 'niflheim', 'tur_dun05'])
@@ -35,7 +35,7 @@ for (const map of ['ver_eju', 'ver_tunn', 'verus03', 'niflheim', 'tur_dun05'])
 for (const map of ['mag_dun03', 'lhz_dun03', 'ein_dun03', 'thor_v03'])
   assert.ok(!projection.farmRows.has(map), map);
 assert.deepEqual(projection.destinationList.towns.filter((row) =>
-  row.averageLevel === null).map((row) => row.map), ['harboro1', 'moscovia']);
+  row.averageLevel === null).map((row) => row.map).sort(), ['g8l_hub', 'harboro1', 'moscovia']);
 for (const rows of Object.values(projection.destinationList))
   for (let index = 1; index < rows.length; index += 1)
     assert.ok((rows[index - 1].averageLevel ?? Infinity) <=
@@ -120,7 +120,7 @@ assert.equal(projection.unresolvedTowns.some((row) =>
 const noSpawns = buildPlayerWorldMapProjection({ ...complete,
   sourceIndex: { maps: [] }, savedPointSources });
 assert.equal(noSpawns.farmRows.size, 0);
-assert.equal(noSpawns.townRows.size, 27);
+assert.equal(noSpawns.townRows.size, 28);
 const rejectedService = parseKafraSavedPoints([{ path: 'test', text:
   'xmas,1,1,0\tscript\tStorage\t1,{\n\tcallfunc "F_Kafra",0,6;\n\tsavepoint "xmas",10,10,1,1;\n}' }]);
 assert.equal(rejectedService.size, 0);

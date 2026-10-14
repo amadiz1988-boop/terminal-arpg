@@ -117,6 +117,15 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
     townRows.set('izlude', row);
     if (!rows.has('izlude')) rows.set('izlude', row);
   }
+  // The World Tree is an unconditional return destination, independent of
+  // Kafra save scripts, map-cache entries and ordinary map eligibility.
+  const hub = { map: 'g8l_hub', name: '世界樹', kind: 'town',
+    locationClass: 'SERVICE_HUB', kafraSaveService: false,
+    farmable: false, farmSelectionAvailable: false, townTeleportAvailable: true,
+    minLevel: null, landing: { x: 19, y: 16, source: 'world-tree:g8l_hub' },
+    savedPoint: { map: 'g8l_hub', x: 19, y: 16 } };
+  townRows.set(hub.map, hub);
+  rows.set(hub.map, hub);
   for (const map of positioned)
     if (townFlagMaps.has(map) && !townRows.has(map))
       unresolvedTowns.push({ map, reason: 'NO_PERMANENT_KAFRA_SAVE_SERVICE' });

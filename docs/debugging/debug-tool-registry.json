@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g8l197-hub-destination",
+      "status": "READY",
+      "path": "scripts/test-world-tree-hub-destination.mjs",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH"],
+      "covers": ["Fixed World Tree destination without Kafra or map-cache prerequisites", "Actual POST route and queue acceptance during combat, supply and active town cooldown with zero Zeny"],
+      "command": "node scripts/test-world-tree-hub-destination.mjs",
+      "test": "node scripts/test-world-tree-hub-destination.mjs",
+      "limits": "Bounded in-memory SQL, persistence, controller and Native transport; real projection, policy, route and queue. JSON output, no server, DB, secrets, live arrival or Production mutation. VM compile budget 1 second; at most one mocked stop-settlement poll.",
+      "gapIds": ["GAP-G8L197-HUB-DESTINATION"]
+    },
+    {
       "id": "g230-guarded-volume-migration",
       "status": "READY",
       "path": "tests/ops/guarded-column-alter.test.ts",
@@ -868,6 +879,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L197-HUB-DESTINATION",
+      "status": "CLOSED",
+      "owner": "G8L-197 Web",
+      "capability": "Real hub projection and POST route admission with no Kafra, level, funds or cooldown prerequisite",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH"],
+      "requiredTool": "Bounded source-route regression with injected authority transport",
+      "closedBy": ["g8l197-hub-destination"]
+    },
     {
       "id": "GAP-G230-VOLUME-MIGRATION-RESTART",
       "status": "CLOSED",
