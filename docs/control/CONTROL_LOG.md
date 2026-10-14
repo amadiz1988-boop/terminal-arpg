@@ -1,3 +1,15 @@
+## 2026-10-14T22:53:47+08:00 | G8L-112 | RESULT 拍賣場 DECISIONS_2239、Web #83＋Native #15、Sonnet 複審 CLEAN
+
+model=claude-sonnet-5-5 effort=medium（編碼＋唯讀複審，隱藏啟動，無 Serena）
+- DECISIONS：docs/project-control/decision-log/2026-10-14-g8l-112-decisions-2239.md（使用者 22:39 核准 20 條）
+- Web PR #83 feat/G8L-112-auction-web @92938673；Native PR #15 feat/G8L-112-auction-native @6983cf3（一組，未 merge）
+- Migration（未執行）：ops/ro-stack/sql/015-g8l-auction-mail.sql（11 表 IF NOT EXISTS）
+- 測試：Web admission 21/21；Native core 121／SQL 147／Reconcile 571／StateCompile PASS
+- 複審：CLEAN（無 P0/P1/P2；5×P3：media Range 全檔 SHA、V1 禁用文字信殘餘文案、auctionReadQuery 字串替換、dashboard 503 覆寫、Native 未呼叫 prune/text 路徑）
+- CONTROL_LOG BOM 已清除（d9769a2d）；START 22:43:00+08:00 已先寫
+- 未部署、未對正式機執行 SQL
+
+Refs G8L-112
 ## 2026-10-14 23:20 +08:00 | G8L-226 | RESULT 攻擊音效標準化（短劍誤播拳擊音）
 - model=claude-sonnet-5-5 effort=medium。STATUS: DONE（SOURCE + LOCAL TEST），未做 live 與 Browser 驗收，未部署。
 - Web feat/G8L-226-attack-sfx：52d0b5a88cb9fd5eab824279b1724a38dfee92b1，一般 push，遠端 SHA 相符。Native 無變更（無分支推送）。
