@@ -1,3 +1,12 @@
+## 2026-10-14T17:24:00+08:00 | G8L-193 | Native #9 c3e81940 差異複審 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀工具（Read/Grep/Glob、git log/diff/show/ls-tree/rev-parse），Read/Grep 拒讀正式機目錄。
+- 授權：專案管家（代使用者）。worktree C:\Users\Administrator\.codex\tmp\r9e（detached c3e8194096099235f6337ff2da13e81cfd4d2f1e）。已經 GitHub connector 核對 PR #9 實際 head 為 c3e81940（d3e7938 為修正 commit，c3e8194 為合入 main def4c7df 的 merge）。
+- 範圍：9e22671d..c3e81940；對照前次複審 CONTROL_LOG 79fb47a8／PR 留言 6164376021。核對舊 HIGH（倉庫滿付費循環）、NEW-M1（重試用盡強制付費出發）、NEW-L1（用盡未 BLOCKED）、舊 MEDIUM 是否從根本修好，以及使用者 16:42 規則（倉庫滿可戰鬥則留場不存倉、不付費；倉庫滿且超重則 IDLE＋STORAGE_FULL「倉庫已滿」）。
+- 一併審 db/import/item_db.yml（SHA256 33ac425f…，git blob 7859ed30）：601/602 保留 Trade，翅膀、箭矢、子彈 Weight=0＋NoConsume。
+- 不讀正式機目錄、不改程式、不 merge、不 force push、不推 main、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
 ## 2026-10-14T17:20:28.119+08:00 | G8L-171 | FENCE43 BLOCKED：缺少 FAILED_CLOSED fence42 後的正向准入契約
 
 model=gpt-6.1-sol effort=ultra。執行於 merge68-fence43-run 自有 repo/control-log；本條為使用者指定任一前置條件失敗的終點回件，FENCE43 未派送。
