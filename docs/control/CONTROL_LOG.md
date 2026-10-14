@@ -1,3 +1,7 @@
+## 2026-10-14T20:18:41.191+08:00 | G8L-171、G8L-212 | START fence43-r3 Web 固定 6678ce85 重新部署與條件合併
+
+model=gpt-6.1-sol effort=ultra。專案管家20:13核准、中控20:14決定、20:15合併順序，本run使用 C:/Users/Administrator/.codex/worktrees/fence43-r3-run。先核對canonical main必須等於6678ce857216781f798ae715fada05ddfdcb2f9e，再重新產生pin/release/authority，沿用OLD v2 prepare/precheck/admit/seal/apply LOCKED/acceptance/finalize。部署僅Web，轉蛋維持鎖定，結果限定WEB_READY。Native token hash測試會在6678ce85與1fa61ab1各重跑一次；同基準失敗按授權放行並保留完整錯誤，新失敗BLOCKED。Production與origin五項HTTP 200、#72 cancelPendingTap及MapZoom/map-zoom.js、桌面與390x844實際縮放及雙擊截圖全部成功後，才逐一合併#62、#77，#77需最新CLEAN與exact reviewed head；兩筆合併後才解凍。#75仍待rebase與delta CLEAN，不合併；#62/#77不部署。尚未執行部署、合併或解凍。產品分支未建立，工作提交SHA尚未產生；日誌只用control-log分支，push結果待本筆同步讀回。bc9a3a33與_tmp_clog.md不碰。全專案活動分支數未確認。Native build、玩家資料變更、手改transaction/lease/lock、force、main直接push、保護變更、憑證API與重啟中硬殺均禁止。
+
 ## 2026-10-14T20:19:42.125+08:00 | G8L-106 | PR #12 Sol 差異複審 START
 
 狀態：START。model=gpt-6.1-sol effort=ultra service_tier=default。
