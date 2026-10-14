@@ -1,3 +1,12 @@
+## 2026-10-14 10:48:22 +08:00 | G8L-195 | 06-travel-150039 WRITE START
+
+工作：已授一次性兩角救援，已購47紅藥水CONFIRMED，現有Lv41依Native Lv66以下正常免費規則傳送南門，保留現有補給政策。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150039，action=world_map_teleport，command_id=ddda1d6c-8767-4efb-943c-411f7ae2cf50，expected_revision=540，payload={"targetMap":"prt_fild08","kind":"farm","anchorX":0,"anchorY":0,"supplyPolicy":{"buyEnabled":true,"buyRules":[{"itemId":501,"maxAmount":100,"minAmount":20}],"enabled":true,"inventorySlotTrigger":99,"itemRules":[{"itemId":0,"keepAmount":0,"sell":false,"storage":true},{"itemId":602,"keepAmount":1,"sell":false,"storage":false},{"itemId":601,"keepAmount":1,"sell":false,"storage":false},{"itemId":501,"keepAmount":100,"sell":false,"storage":false}],"sellEnabled":true,"storageEnabled":true,"weightTriggerPercent":68}}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:47:34 +08:00，04-buy-confirmed.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(19,23)，HP=244/244，weight=4310/20300，Zeny=4。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14 10:47:26 +08:00 | G8L-195 | 05-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入獸皮237個，保持財產於同帳號倉庫，降至低於70百分比。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
