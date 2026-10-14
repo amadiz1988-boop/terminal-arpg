@@ -1,3 +1,16 @@
+## 2026-10-14T13:00:59.693+08:00 | G8L-171 | PR66 OPUS NOT CLEAN / MINIMAL FIX START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本輪launch.ps1。Opus claude-opus-5-5 medium 12:58:54 RESULT，head ae426c4e7f90c932921c7d026c7326510731c425，NOT CLEAN，GitHub comment6161256393與control-log965fe4b2b15db5b28e6b4d6b16618e9f3fbd931a均已核讀。未合併、close與Production寫入0。
+
+Review finding處置：
+R1 HIGH FIX_MINIMAL。完整process.all與CommandLine透過成功observation進proof及永久close receipt，確實超出拒絕診斷需求。成功回傳投影回原role欄位；完整清單只供拒絕證據，所有命令列遮罩並只記錄固定script識別。
+R2 MEDIUM FIX_MINIMAL。G95正式equal比對三欄身分，expanded role rows破壞相等性。共用processes預設維持原compact shape，gacha失敗診斷明示取完整sample；補舊釘住身分相等及實際Windows collector測試。
+R3 LOW FIX_MINIMAL。diagnostic write error會蓋掉原拒絕原因；保留原Error，附寫入失敗與檔名，補fault injection測試。
+R4 LOW NO_FIX。writeNew partial殘留與directory fsync為原有共用契約，原需求只是新診斷不可覆寫，碰撞已證明原檔保留；不擴大共用atomic writer修正。
+R5 LOW FIX_MINIMAL。補成功proof/receipt無完整命令列、expanded收集結果仍接受legacy identity、拒絕證據寫入失敗保留原錯誤的直接回歸。
+
+範圍仍為原4檔、約200行，保留exact tuple／hash／fence42、既有拒絕條件、transaction closed list與CAS；無遊戲／UI／部署變更。按PROMPT的NOT CLEAN接續條款允許最小修正與新head普通push，全CI及新OPUS_REVIEW_NEEDED後才再次等CLEAN。既有pycache保留，禁止繞過automatic deletion rejection。本筆先CONTROL_LOG commit -F普通push並Linear G8L-171同文核讀，再施工。
+
 ## 2026-10-14T12:58:54+08:00 | G8L-171 | Web #66 PR-B part 1 審查 RESULT (claude-opus-5-5 medium)
 
 判定：NOT CLEAN。審查 head ae426c4e（ae426c4e7f90c932921c7d026c7326510731c425），1 HIGH、1 MEDIUM、3 LOW。不合併。
