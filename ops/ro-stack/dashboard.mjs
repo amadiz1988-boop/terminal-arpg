@@ -28,7 +28,7 @@ import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import {serveGachaMedia, readGachaEntry} from './gacha-media.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
-import { createAdminQuarantineRecoveryTransport, AdminRecoveryError } from './dashboard/admin-quarantine-recovery.mjs';
+import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import {
   createDiscordAccountAuth,
@@ -3712,7 +3712,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
 
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
-async function queueManualRainbowIntent(account, mapId, kind) {
+async function queueManualRainbowIntent(account, mapId, kind, { expectedRevision } = {}) {
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3720,6 +3720,10 @@ async function queueManualRainbowIntent(account, mapId, kind) {
   if (!row || row.kind !== kind || !(kind === 'farm'
     ? row.farmSelectionAvailable : row.townTeleportAvailable))
     throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+  if (expectedRevision !== undefined) {
+    const admitted = await readAgentStateRow(charId);
+    if (admitted?.revision !== expectedRevision) throw new HttpError(409, 'stale_revision');
+  }
   const intentId = randomUUID();
   const fresh = await farmOperations.cancel(charId, async () => {
     pendingRelocations.delete(charId);
@@ -9167,6 +9171,7 @@ function configLineValue(config, name) {
 }
 
 async function writeJsonAtomic(path, value) {
+  await mkdir(dirname(path), { recursive: true });
   const pendingPath = `${path}.pending-${randomUUID()}`;
   await writeFile(pendingPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
   await rename(pendingPath, path);
@@ -11141,50 +11146,23 @@ async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMeth
       '${escapeSql(authMethod)}','QUARANTINE_RECOVERY',${createdAt},${createdAt + 300000},NULL);`);
 }
 
-let adminRecoveryAuditSchemaPromise;
-function ensureAdminRecoveryAuditSchema() {
-  adminRecoveryAuditSchemaPromise ??= (async () => {
-    await sql(`CREATE TABLE IF NOT EXISTS web_admin_quarantine_recovery_events (
-    event_id CHAR(36) NOT NULL PRIMARY KEY,
-    actor_admin_id VARCHAR(128) NULL,
-    source VARCHAR(32) NOT NULL DEFAULT 'ADMIN_BROWSER',
-    request_id CHAR(36) NULL,
-    char_id INT UNSIGNED NOT NULL,
-    command_id CHAR(36) NULL,
-    action VARCHAR(48) NOT NULL,
-    result VARCHAR(64) NOT NULL,
-    before_state_json LONGTEXT NULL,
-    after_state_json LONGTEXT NULL,
-    occurred_at BIGINT UNSIGNED NOT NULL,
-    INDEX recovery_char_time_idx (char_id,occurred_at),
-    INDEX recovery_command_idx (command_id)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-    await sql(`ALTER TABLE web_admin_quarantine_recovery_events
-      ADD COLUMN IF NOT EXISTS source VARCHAR(32) NOT NULL DEFAULT 'ADMIN_BROWSER',
-      ADD COLUMN IF NOT EXISTS request_id CHAR(36) NULL;`);
-  })().catch((error) => {
-    adminRecoveryAuditSchemaPromise = null;
-    throw error;
-  });
-  return adminRecoveryAuditSchemaPromise;
-}
-
-async function auditAdminQuarantineRecovery(event) {
-  await ensureAdminRecoveryAuditSchema();
-  const nullable = (value) => value == null ? 'NULL' : `'${escapeSql(value)}'`;
-  await sql(`INSERT INTO web_admin_quarantine_recovery_events
-    (event_id,actor_admin_id,source,request_id,char_id,command_id,action,result,before_state_json,after_state_json,occurred_at)
-    VALUES ('${randomUUID()}',${nullable(event.adminIdentity)},'${escapeSql(event.source)}',
-      ${nullable(event.requestId)},${Number(event.charId) || 0},
-      ${nullable(event.commandId)},'${escapeSql(event.action)}','${escapeSql(event.result)}',
-      ${nullable(event.beforeState && JSON.stringify(event.beforeState))},
-      ${nullable(event.afterState && JSON.stringify(event.afterState))},${Number(event.timestamp)});`);
-}
-
-const adminQuarantineRecoveryTransport = createAdminQuarantineRecoveryTransport({
-  sql,
-  audit: auditAdminQuarantineRecovery,
-  issueGrant: grantNativeQuarantineRecovery,
+const handleAdminRescueRequest = createAdminRescueRoute({
+  resolveContext: adminRecoveryTransportContext, originAllowed: mutationOriginAllowed,
+  requestBody, json, sql, escapeSql, instancesRoot,
+  outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),
+  issueGrant: grantNativeQuarantineRecovery, locks: adminAgentOperationLocks,
+  maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
+  readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
+  readLive: readPersistentAgentLiveStatusView, readKafra: readKafraSnapshot,
+  readConfig: (account) => loadCanonicalConfig({ instancesRoot,
+    accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
+  saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
+    accountId: account.accountId, characterId: account.characterId, ...body }),
+  queueCommand: queueOwnershipCommand, readCommand: getOwnershipCommand,
+  selectMap: queueManualRainbowIntent, supplyEnabled: () => nativeSupplyPolicyCommandEnabled,
+  farm: { operations: farmOperations, pending: pendingRelocations, deferred: deferredFarmResume,
+    waitCommand: waitForResetCommand,
+    writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 });
 
 async function handleDashboardRequest(request, response) {
@@ -11473,34 +11451,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
       return json(response, 200, { characters: await listAdminCharacters() });
     }
-    const adminRecoveryMatch = url.pathname.match(
-      /^\/api\/admin\/characters\/(\d{1,10})\/quarantine-recovery(?:\/([0-9a-f-]{36}))?$/i,
-    );
-    if (adminRecoveryMatch) {
-      const isResult = Boolean(adminRecoveryMatch[2]);
-      if (request.method !== (isResult ? 'GET' : 'POST'))
-        return json(response, 405, { error: 'method_not_allowed' });
-      try {
-        const context = {
-          charId: adminRecoveryMatch[1],
-          adminContext: adminRecoveryTransportContext(request),
-          originAllowed: mutationOriginAllowed(request),
-          supportSession: false,
-          requestId: request.headers['x-ro-developer-request-id'] ?? null,
-        };
-        const result = isResult
-          ? await adminQuarantineRecoveryTransport.result({
-            ...context, commandId: adminRecoveryMatch[2],
-          })
-          : await adminQuarantineRecoveryTransport.submit(context);
-        return json(response, result.status, result.body);
-      } catch (error) {
-        if (error instanceof AdminRecoveryError)
-          return json(response, error.status, { ok: false, error: error.code });
-        console.error('Admin quarantine recovery unavailable:', error);
-        return json(response, 503, { ok: false, error: 'recovery_unavailable' });
-      }
-    }
+    if (await handleAdminRescueRequest(url, request, response)) return;
     const adminCharacterMetaMatch = url.pathname.match(
       /^\/api\/admin\/characters\/(\d{1,10})\/meta$/,
     );
