@@ -1,3 +1,11 @@
+## 2026-10-14T23:35:00+08:00 | G8L-103 | RESULT PR #80 合併 main 並修結構預算，推送 44a9f7e6（未合併、未部署）
+- model=grok-bot-executor effort=medium（Codex Cli 管家 executor，純 git/npm 隱藏殼，無 Codex 視窗）；專案管家 23:20／23:24 核准 A 案
+- 合併 origin/main e5a943db 進 feat/G8L-103-login-self-register：無衝突（e0010920）
+- 結構預算 R5 dashboard.mjs 13416>13397：passwordLoginEnabled／passwordAccountRejection／錯誤回應組裝移至 ops/ro-stack/password-account-gate.mjs，行為不變；dashboard.mjs=13397；scripts/test-login-register-backend.mjs 改由新模組匯入並加 codedErrorBody 行為檢查
+- 本機 CI：structure PASS、vitest 175/175、lint 27（= main 基線）、KRM 705：693 pass／9 fail／3 skip；8 項與 main 基線相同，另 1 項 test-krm-player-live-acceptance（真 Chrome 量測）負載下偶發，單獨重跑 2/2 PASS（27/27）
+- head 30754323 → 44a9f7e6，一般推送；未合併、未部署；差異 rb-diffs\PR80_STRUCTURE_FIX.diff
+
+Refs G8L-103
 ## 2026-10-14T23:30:00+08:00 | G8L-216 | MERGE DONE PR #86 → main c6209b4c；攻擊音效部署 dry run 暫停
 - model=grok-bot-executor；Sonnet 複審 claude-sonnet-5-5 medium：僅 7 個 LOW、無 H/M，依專案管家授權合併
 - 攻擊音效 #85 dry run（plan，ref e5a943db，只 app.js／attack-sfx.js／index.html）status=PASS 但警告：main 的 index.html 需要 map-zoom.js、world-tree-return.mjs、gacha-shell.mjs、auction-shell.mjs，正式機皆無；整檔替換會連帶上 #69／#83／轉蛋前端並引用缺檔 → 未部署，待中控決定
