@@ -1,3 +1,77 @@
+## 2026-10-14T16:01:49+08:00 | G8L-171 | Web #68 b9c4db46 差異複審結果：NOT CLEAN
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；唯讀，fe139b3e..b9c4db46，worktree pr68-b9c4；START 89891db2。
+
+我依指示全程唯讀，只用了 Read、Grep 和 git diff/show。沒有修改任何檔案，沒有執行程式或測試，也沒有讀取正式環境目錄或機密檔。
+
+**結論：還不能算 CLEAN，但沒有 HIGH。** 上次要求的 FILE_REPLACEMENT 自動回復已經做好，也有測試；新問題是更常見的「candidate 啟動失敗」完全沒有回復。fence 43 可以有條件執行。
+
+## 1. FILE_REPLACEMENT 中途失敗
+
+- **[OK] 回復完整：** 每個要替換的檔都從 backup 換回原檔，新增檔會刪掉，最後全部比對原始 hash 必須通過。開始回復前會先確認每個檔都只是 candidate 或原檔；有外部變動、缺檔或不是檔案就直接拒絕，不會動任何東西（krm-dashboard-web-only.ps1:18-32、deploy-dashboard-manifest.ps1:459-486）。
+- **[OK] 重跑冪等：** 已回復的檔再跑一次只是重新換成同樣的原檔，已刪的新增檔會略過，不會越跑越亂。測試實際做了「回復跑到一半被切斷，再跑兩次」都通過（test-krm-web-dashboard.ps1:80-88）。
+- **[OK] 只會自動回復一次：** 只有 Deploy 且停在 FILE_REPLACEMENT 時才回復，不會重新部署；原始錯誤會保留並往上拋（krm-dashboard-web-only.ps1:121-140）。
+- **[LOW] 回復本身失敗時：** 會記錄 `rollback.result=FAILED` 和錯誤，Dashboard 停著、watchdog 維持暫停。
+  - 如果失敗發生在 Dashboard 已經重新啟動之後，失敗收據裡的 `dashboard_stopped` 仍寫 `true`，和實際狀態不符（:126-137）。
+  - 處置：FIX_MINIMAL。
+- **[LOW] 新增檔的空目錄會殘留：** 部署新增檔時會建立上層目錄，回復只刪檔案、不刪目錄。原檔比對仍會通過。完整檔案集檢查是否會把空目錄當成差異，【資料不足，無法確認】（deploy-dashboard-manifest.ps1:364 對照 :461-466）。
+  - 處置：NO_FIX，需要時記錄在案即可。
+- **[MEDIUM] 沒有 deploy-receipt 時仍沒有可執行的回復入口：** 手動 rollback 仍要求 `CANDIDATE_ACTIVE` 收據（krm-dashboard-web-only.ps1:58、74-76）。自動回復被中斷後，文件只寫「回報 BLOCKED」（g8l171-web-payload-recovery.md:55-56）。
+- **[MEDIUM] 新問題：Dashboard 啟動失敗完全沒有自動回復。**
+  - 自動回復只在 `$failurePhase -ceq 'FILE_REPLACEMENT'` 時觸發（:122）。檔案都換完後，階段已改成 DASHBOARD_START（:101）。
+  - 這時失敗的情況包括：candidate 健康檢查不過、caller 存活證明不成立、PID 沒變。結果是全部檔案停在 candidate、Dashboard 停著、watchdog 暫停，而且沒有 deploy-receipt 可以拿來 rollback。
+  - candidate 啟動不了，正是壞版本最常見的失敗方式。
+  - 處置：RETURN_TO_USER。DECISIONS_1505 只涵蓋 FILE_REPLACEMENT，要擴大範圍需要中控決定。建議做法是：先停掉可能已啟動的 Dashboard，再走同一個回復函式。
+
+## 2. `.executor-lock-allocation` 回收
+
+- **[OK] 存活與逾時兩個條件都要成立：** `process.kill(pid,0)` 成功就回 BUSY；不是 ESRCH 的錯誤（例如 EPERM）會直接拋出，不會回收。之後還要確認 mtime 已超過 30 秒才回收（krm-durable-record.mjs:12-24）。pid 還活著時絕不回收，測試有涵蓋（test-krm-gacha-predispatch.mjs 中的 "a live allocation holder remains BUSY even after timeout"）。
+- **[OK] 競態：**
+  - 每個 gate 名稱都帶 pid 和 uuid，各方先建立自己的 gate，再掃描別人的；看到任何活著的 gate 就回 BUSY。兩方同時進來時最多兩邊都 BUSY，不會兩邊都進去。
+  - 兩方同時回收同一個死 gate：其中一方會先看到對方活著的 gate 而退出；`rmdir` 遇到 ENOENT 會被容忍，目錄不是空的就失敗不回收。
+  - pid 被重用：只會讓它多等一陣子（一直 BUSY 到該程序結束），不會誤回收。
+- **[OK] krm-g95-stale-lock-recovery.mjs：** 進入時先檢查 gate（:44）；真正執行時整段包在 `withExecutorAllocation` 裡（:80-99），裡面沒有再巢狀拿鎖。
+- **[LOW] 舊格式殘留：** 舊 head 留下的、名稱不帶後綴的 `.executor-lock-allocation` 解析不出 pid，會永久回 BUSY，文件規定此時停止（g8l171-web-payload-recovery.md:53）。
+  - 處置：NO_FIX，列為 fence 43 的前提。
+- **[LOW] closure 期間的短暫衝突：** `noDispatch` 只接受 pid 已死的空 gate（krm-g95-failed-closure.mjs:89-91）。如果 closure 進行中剛好有競爭者建立活著的 gate，closure 會以 `G95_CLOSURE_UNEXPECTED_TX_EVIDENCE` 拒絕。這是偏安全的失敗。
+  - 處置：NO_FIX。
+
+## 3. directory_fsync
+
+- **[OK] 欄位反映實際偵測：** 收據欄位改成 Node 實際 probe 的 phase、result、platform、code（deploy-dashboard-manifest.ps1:328-329、krm-durable-record.mjs 中的 `syncRecordDirectory`）。測試也檢查 SKIPPED 時的真實錯誤碼（test-krm-web-dashboard.ps1:55-56）。
+- **[LOW] 量測時機與發布後失敗：**
+  - 這次 probe 發生在收據檔發布之前，所以只能證明「發布前的目錄狀態」；發布後的結果只寫到 stderr。
+  - 如果發布後那次 probe 失敗，收據已經發布但函式仍會丟錯（:336-338）。對 deploy-receipt 來說，結果是同時存在 `CANDIDATE_ACTIVE` 收據和一份 failure 收據，狀態判讀不一致。
+  - 每寫一份收據會多開兩個 node 程序。
+  - 處置：NO_FIX，觀察即可。
+
+## 4. 人工續接文件
+
+- **[OK] 自動回復那段寫得對：** g8l171-web-payload-recovery.md 的第 1 到 5 步和程式行為一致，包括 tuple、`rollback.result`、`rollback.preimages.pass` 和 caller proof 這些欄位。
+- **[LOW] watchdog 要人工查：** 人工第 3 步要求確認 watchdog 已恢復，但失敗收據沒有 watchdog 狀態欄位，要自己去查排程工作。
+- **[MEDIUM]（和第 1 項同一個問題）照做跑不通的部分：** 人工第 4、5 步提到的「已准入的回復入口」在程式裡不存在。照文件做，自動回復被中斷後的唯一結果是 BLOCKED。文件對這點寫得誠實，但流程本身無法跑通。
+
+## 5. 其餘 LOW 與 delta 中的新問題
+
+- **[LOW] PayloadBudgetMilliseconds：** 現在有 Stopwatch 強制執行了（krm-dashboard-phase.ps1:55）。
+  - 但同一個檢查也放在回復路徑和 finally 裡（:352、616、625、628、638）。預算一超過，回復和 watchdog 恢復也會一起丟錯，Dashboard 停在停機狀態。原本想保留的那一分鐘因此用不到。
+  - 只影響 KRM 路徑，和 fence 43 無關。處置：FIX_MINIMAL，回復與 finally 不套用預算檢查。
+- **[OK] verifyGachaClosurePacket：** 不再依賴目前工作目錄（krm-gacha-predispatch-closure.mjs:210）。`terminalData` 是否會用這個 root 去讀磁碟，我沒有追完。
+- **[LOW] pid 35788：** 維持文件明訂的 NO_FIX。
+- **[MEDIUM] M4：** 新 head 仍沒有重新登錄 recovery_continuation，這是營運前提。
+- **[LOW] 測試涵蓋缺口：**
+  - 中途失敗那個測試只替換了第一個檔，新增檔還沒放上去，所以自動回復時「刪除新增檔」沒有被測到。
+  - 回復失敗（FAILED）分支、DASHBOARD_START 失敗都沒有測試。
+  - watchdog 的檢查在 TestMode 下沒有實質意義：TestMode 根本不會暫停 watchdog，所以「已恢復」的斷言永遠成立（test-krm-web-dashboard.ps1:78）。
+  - 「重入」測試是直接呼叫函式，沒有走正式入口。
+
+## fence 43 判定
+
+推論依據：fence 43 走 Web-only 的 `-V2Transaction`/`-G95Transaction` 路徑，會用到上面第 1 到 3 項。FILE_REPLACEMENT 的回復和鎖回收都已到位；剩下的風險集中在 DASHBOARD_START 失敗沒有回復，以及營運前提還沒完成。
+
+VERDICT_WEB68=NOT_CLEAN（無 HIGH；MEDIUM：DASHBOARD_START 失敗沒有自動回復，也沒有不靠 deploy-receipt 的回復入口；M4 新 head 尚未重新登錄；其餘修正已到位並有測試）
+FENCE43_SAFE=CONDITIONAL（1. PR 依 CLEAN 流程合併後，以新 head 重新登記 recovery_continuation，並跑唯讀 preflight 全綠，不沿用 fence 42；2. 執行前確認該交易目錄內沒有不帶後綴的舊 `.executor-lock-allocation`、沒有活著的 gate，也沒有殘留的 executor.lock.json；3. 中控明文接受「DASHBOARD_START 失敗或自動回復失敗時 STOP，Dashboard 停機、watchdog 暫停、只能回報 BLOCKED」，並安排人員在旁核對排程工作與 Dashboard；或者先把自動回復擴大到 DASHBOARD_START 再派送；4. 派送前重新核對 lease 4ae56880 與 fence 43 仍歸本次 owner 所有）
+
 ## 2026-10-14T16:01:00+08:00 | G8L-212 | 手機版 iPhone Safari 放大與左右溢出修正 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；專案管家 15:59 派工（使用者 15:59 回報、16:00 指示盡快上線）。
