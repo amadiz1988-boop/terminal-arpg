@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {webTransactionId,freshOutputDirectory,verifyPublishedSource,gitSourceTree,readFinalizedPredecessor,deriveWebRelease,
   authorityProposal,parseNodeTestTap,deriveBrowserGates,buildTestsEvidence,buildAcceptanceEvidence,runCli,
   TESTS_SCHEMA,ACCEPTANCE_SCHEMA} from '../krm-web-only-inputs.mjs';
@@ -14,7 +15,7 @@ import {hash,sameHash,read,STATE} from '../krm-executor-contract.mjs';
 import {readFinalizedWebProduct} from '../krm-rollover-admission.mjs';
 import {assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,webRuntimeSourceClass,webRuntimeReleaseClass,
   webRuntimeReleasePaths,POC_RELEASE_ALLOWLIST,WEB_RUNTIME_IMPORT_PATHS,RUNTIME_REQUIRED_TOOLING,isWebToolingPath,
-  cachedReader} from '../web-runtime-source-policy.mjs';
+  cachedReader,staticImportSpecifiers} from '../web-runtime-source-policy.mjs';
 
 const WEB='6b18929200250339f9e32c60787006377b5fc0cb',OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 const PRED='PC10_FIXTURE_NATIVE_FORWARD_20261013',TX='PC10_FIXTURE_WEB_FORWARD_20261013';
@@ -294,13 +295,42 @@ test('tooling in the import list is only the exact startup set; the executor gra
   }
 });
 
-test('this checkout: the fixed import list equals the recomputed closure and nothing else is admitted',()=>{
+test('this checkout: the fixed import list equals the recomputed closure and nothing else is admitted',async t=>{
   const root=path.resolve(import.meta.dirname,'../../..');
   const paths=git(root,'ls-files','-z','--','ops/ro-stack','docs/ro-asset-index','docs/project-control/world-tree-gacha-v1-private-assets.json').split('\0').filter(p=>p&&fs.existsSync(path.join(root,p)));
-  const closure=webRuntimeReleasePaths(paths,cachedReader(p=>fs.readFileSync(path.join(root,p))));
+  const read=cachedReader(p=>fs.readFileSync(path.join(root,p)));
+  const closure=webRuntimeReleasePaths(paths,read);
   assert.deepEqual(closure.filter(p=>!webRuntimeSourceClass(p)),[...WEB_RUNTIME_IMPORT_PATHS]);
   const admitted=paths.filter(p=>webRuntimeReleaseClass(p)==='DASHBOARD_WEB_IMPORT');
   assert.deepEqual(admitted.filter(p=>!closure.includes(p)),[],'admitted import outside the closure');
+  const dashboard='ops/ro-stack/dashboard.mjs',dedupe='ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+  const source=read(dashboard).toString('utf8');
+  assert.ok(staticImportSpecifiers(source).includes('./persistent-agent/teleport-request-dedupe.mjs'));
+  assert.ok(WEB_RUNTIME_IMPORT_PATHS.includes(dedupe));assert.ok(closure.includes(dedupe));
+  for(const spec of staticImportSpecifiers(source).filter(s=>/^\.\.?\//.test(s))){
+    const p=path.posix.normalize(path.posix.join(path.posix.dirname(dashboard),spec.replace(/[?#].*$/,'')));
+    assert.ok(closure.includes(p),'Dashboard import missing from release: '+p);
+    if(!webRuntimeSourceClass(p))assert.ok(WEB_RUNTIME_IMPORT_PATHS.includes(p),'Dashboard import missing from fixed list: '+p);
+  }
+  assert.throws(()=>webRuntimeReleasePaths(paths.filter(p=>p!==dedupe),read),
+    /MISSING ops\/ro-stack\/dashboard\.mjs -> \.\/persistent-agent\/teleport-request-dedupe\.mjs/);
+  const unlisted='ops/ro-stack/persistent-agent/teleport-request-dedupe-extra.mjs';
+  assert.equal(webRuntimeReleaseClass(unlisted),null);
+  assert.throws(()=>webRuntimeReleasePaths([...paths,unlisted],p=>p===dashboard?
+    Buffer.from(source+"\nimport './persistent-agent/teleport-request-dedupe-extra.mjs';\n"):p===unlisted?Buffer.from('export {};'):read(p)),
+    /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\/persistent-agent\/teleport-request-dedupe-extra\.mjs/);
+  // Remove only the fixed-list entry and re-run the real Dashboard closure.
+  const policy=read('ops/ro-stack/web-runtime-source-policy.mjs').toString('utf8');
+  assert.equal(policy.split('teleport-request-dedupe ').length,2);
+  const omitted=policy.replace('teleport-request-dedupe ','')
+    .replace('./local-ingest-policy.mjs',pathToFileURL(path.join(root,'ops/ro-stack/local-ingest-policy.mjs')).href)
+    .replace('../../docs/project-control/world-tree-gacha-v1-private-assets.json',
+      pathToFileURL(path.join(root,'docs/project-control/world-tree-gacha-v1-private-assets.json')).href);
+  const file=path.join(tmp(t),'omitted-import-policy.mjs');fs.writeFileSync(file,omitted);
+  const missing=await import(pathToFileURL(file).href);
+  assert.equal(missing.webRuntimeReleaseClass(dedupe),null);
+  assert.throws(()=>missing.webRuntimeReleasePaths(paths,read),
+    /OUTSIDE_BOUNDARY ops\/ro-stack\/dashboard\.mjs -> \.\/persistent-agent\/teleport-request-dedupe\.mjs/);
 });
 
 test('non-FINALIZED, drifted or non-current predecessors are refused',t=>{

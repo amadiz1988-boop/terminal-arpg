@@ -2,6 +2,13 @@
 // Consumes the existing admin APIs; all sort/filter/search is local. Security is
 // owned by the outer Cloudflare Access boundary.
 import { characterHealthRank, compareCharacterHealth } from './server-ops-sort.mjs';
+import {
+  CHARACTER_STATUS, controlMode, characterStatus, isAbnormal, compareCharactersAbnormalFirst,
+  matchesStatusChip, matchesCharacterQuery, statusChipCounts, rescueDecision, rescueErrorText,
+} from './server-ops-sort.mjs';
+import { createRescueApi, buildRescueBody, rescueStateBlocker, rescueActionForm, collectRescueValues, RESCUE_PROGRESS_TEXT } from './server-ops-rescue-api.mjs';
+// All rescue endpoints come from the rescue API layer (endpoint config + polling).
+const rescueApi = createRescueApi({ fetchImpl: (...args) => fetch(...args) });
 const TABS = [
   ['overview', '總覽'], ['servers', '伺服器'], ['characters', '角色'], ['connectivity', '連線'],
   ['web', 'Web 體驗'], ['resources', '系統資源'], ['events', '事件'],
@@ -10,7 +17,8 @@ const ORIGINS = ['PLAYER', 'ADMIN', 'SYSTEM', 'UNKNOWN'];
 const ROLES = ['PRODUCTION', 'CANARY', 'TEST', 'UNKNOWN'];
 const ORIGIN_LABELS = { PLAYER: '玩家建立', ADMIN: '管理建立', SYSTEM: '系統建立', UNKNOWN: '未分類' };
 const ROLE_LABELS = { PRODUCTION: '正式', CANARY: 'Canary', TEST: '測試', UNKNOWN: '未分類' };
-const CONTROL_MODES = ['玩家控制', '待機', '指定掛機', '移動中', '補給中', '返回掛機地', '恢復中', '任務中', '隔離'];
+const CONTROL_MODES = [...new Set(Object.entries(CHARACTER_STATUS).filter(([k]) => k !== 'STALE' && k !== 'OTHER').map(([, s]) => s.label))];
+const TONE_CLASS = { bad: 'tone-bad', warn: 'tone-warn', busy: 'tone-busy', ok: 'tone-ok', idle: 'tone-idle', offline: 'tone-offline' };
 const HEALTH_RANK = { DOWN: 3, ERROR: 3, QUARANTINED: 3, FAILED: 3, DEGRADED: 2, STALE: 2, RECOVERING: 2, OFFLINE: 2, UNKNOWN: 1, HEALTHY: 0, LIVE: 0, ONLINE: 0, FRESH: 0, SUCCESS: 0 };
 const PROCESS_ROLES = ['login', 'char', 'map', 'mysqld', 'dashboard'];
 const STATUS_LABELS = {
@@ -38,17 +46,17 @@ const state = {
   tab: (location.hash || '#overview').slice(1),
   status: null, health: null, characters: null, events: [],
   loading: 'loading', error: null, lastLoadedAt: null,
-  search: '', busy: false, expanded: null,
+  search: '', charSearch: '', busy: false, expanded: null,
   charActions: {},
-  filters: { web: 'ALL', control: 'ALL', origin: 'ALL', role: 'ALL', map: 'ALL', job: 'ALL', freshness: 'ALL', farmSource: 'ALL', activity: 'ALL' },
+  filters: { status: 'ALL', web: 'ALL', control: 'ALL', origin: 'ALL', role: 'ALL', map: 'ALL', job: 'ALL', freshness: 'ALL', farmSource: 'ALL', activity: 'ALL' },
   webOnlyFailures: false,
   sort: {
-    servers: { key: 'health', dir: -1 }, characters: { key: 'health', dir: -1 },
+    servers: { key: 'health', dir: -1 }, characters: { key: 'status', dir: 1 },
     web: { key: 'health', dir: -1 }, resources: { key: 'health', dir: -1 },
   },
 };
 const el = (id) => document.getElementById(id);
-const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dot = (s) => `<span class="dot ${esc(s)}" title="${esc(s)}"></span>`;
 const badge = (s) => `<span class="badge ${esc(s)}" title="${esc(s)}">${esc(labelStatus(s))}</span>`;
 function fmtBytes(n) {
@@ -114,25 +122,11 @@ function webPresence(c) {
   const idle = Date.now() - t;
   return idle <= 60_000 ? { state: 'ONLINE', label: '● Web 在線', idle } : { state: 'OFFLINE', label: `Web 離線 · ${fmtAgo(idle)}`, idle };
 }
-function controlMode(c) {
-  const owner = String(c.controlOwner || '').toUpperCase();
-  const mode = String(c.agentMode || '').toUpperCase();
-  const phase = `${c.runtimePhase || ''} ${c.taskPhase || ''} ${c.runtimeState || ''}`.toUpperCase();
-  const own = String(c.ownershipState || '').toUpperCase();
-  if (own.includes('QUARANTIN') || phase.includes('QUARANTIN')) return { key: 'QUARANTINED', label: '隔離' };
-  if (owner === 'PLAYER' || owner === 'WEB') return { key: 'PLAYER', label: '玩家控制' };
-  if (phase.includes('SUPPLY') || phase.includes('SUPPLIES')) return { key: 'SUPPLY', label: '補給中' };
-  if (phase.includes('RETURN')) return { key: 'RETURN', label: '返回掛機地' };
-  if (phase.includes('RECOVER')) return { key: 'RECOVER', label: '恢復中' };
-  if (phase.includes('QUEST')) return { key: 'QUEST', label: '任務中' };
-  if (phase.includes('MOVE') || phase.includes('NAVIGAT')) return { key: 'MOVE', label: '移動中' };
-  if (mode.includes('IDLE')) return { key: 'IDLE', label: '待機' };
-  if (mode.includes('FARM') || phase.includes('FARM') || phase.includes('GRIND')) return { key: 'FARM', label: '指定掛機' };
-  if (!c.resident && !mode) return { key: 'OFFLINE', label: '離線' };
-  if (mode) return { key: 'OTHER', label: mode };
-  return { key: 'UNKNOWN', label: '未知' };
+// controlMode()/characterStatus() live in server-ops-sort.mjs so the tests and
+// the page share one status table (Chinese label + explanation + tone).
+function statusBadge(s, withDesc = false) {
+  return `<span class="badge ${TONE_CLASS[s.tone] ?? 'tone-warn'}" title="${esc(s.desc)}">${esc(s.label)}</span>${withDesc ? `<div class="status-desc">${esc(s.desc)}</div>` : ''}`;
 }
-function controlClass(key) { return key === 'QUARANTINED' ? 'DOWN' : key === 'PLAYER' ? 'RUNNING' : key === 'IDLE' ? 'UNKNOWN' : 'DEGRADED'; }
 
 async function api(path, options) {
   const response = await fetch(path, { ...options, headers: { 'content-type': 'application/json', ...(options?.headers ?? {}) } });
@@ -194,7 +188,8 @@ function renderTop() {
   strip.className = alerts.length ? 'alerts on' : 'alerts';
   strip.innerHTML = alerts.map((a) => `<span class="alert ${a.sev}">${a.sev === 'ERROR' ? '⛔' : '⚠'} ${esc(a.text)}</span>`).join('');
   el('sampled').textContent = state.status?.sampledAt ? `sampled ${fmtWhen(state.status.sampledAt)} (+${fmtMs(state.status.ageMs)})` : '';
-  el('search').style.display = ['characters', 'servers', 'resources'].includes(state.tab) ? '' : 'none';
+  // The characters tab has its own search box (name / CID / account).
+  el('search').style.display = ['servers', 'resources'].includes(state.tab) ? '' : 'none';
 }
 function renderTabs() {
   el('tabs').innerHTML = TABS.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${label}</button>`).join('');
@@ -307,14 +302,13 @@ function agentStatusBadge(ca) {
   const cls = ca.status === 'confirmed' ? 'HEALTHY' : ca.status === 'failed' ? 'DOWN' : 'DEGRADED';
   return `<span class="badge ${cls}">${esc(ca.message || ca.status)}</span>`;
 }
-function filteredCharacters() {
-  const q = state.search.trim().toLowerCase();
+// Advanced filters (selects) + status chip + character search. Search keys are
+// name / CID / account (name or AID); see matchesCharacterQuery.
+function filteredCharacters({ ignoreStatusChip = false } = {}) {
   return (state.characters ?? []).filter((c) => {
-    if (q) {
-      const hay = [c.name, c.accountName, c.accountId, c.charId, c.map, c.characterOrigin, c.characterRole, c.farmTarget, c.agentMode, c.farmTargetSource, c.freshness, webState(c), controlMode(c).label, jobName(c), c.classId].join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    if (!matchesCharacterQuery(c, state.charSearch)) return false;
     const f = state.filters;
+    if (!ignoreStatusChip && !matchesStatusChip(c, f.status)) return false;
     if (f.web !== 'ALL' && webState(c) !== f.web) return false;
     if (f.control !== 'ALL' && controlMode(c).label !== f.control) return false;
     if (f.origin !== 'ALL' && c.characterOrigin !== f.origin) return false;
@@ -329,23 +323,53 @@ function filteredCharacters() {
     return true;
   });
 }
+const RESCUE_BUSY = new Set(['activating', 'starting', 'recovering', 'rescuing']);
+function rescueCell(c) {
+  const ca = state.charActions[c.charId] ?? { status: 'idle' };
+  const d = rescueDecision(c, { busy: RESCUE_BUSY.has(ca.status), isAvailable: rescueApi.isAvailable });
+  const result = ca.rescue && ca.status !== 'idle'
+    ? `<div class="rescue-result ${ca.status === 'confirmed' ? 'ok' : ca.status === 'failed' ? 'err' : ca.status === 'timeout' ? 'timeout' : 'run'}">${esc(ca.status === 'confirmed' ? `✔ ${ca.message}` : ca.status === 'failed' ? `✖ ${ca.message}` : ca.status === 'timeout' ? `⏱ ${ca.message}` : `… ${ca.message}`)}</div>`
+    : '';
+  if (!d.show) return result || '<span class="muted">—</span>';
+  const btn = `<button class="action rescue${d.enabled ? '' : ' blocked'}" data-recover-char="${c.charId}"${d.enabled ? '' : ' disabled'}>救援</button>`;
+  return `<div class="rescue-box">${btn}<div class="rescue-reason">${esc(d.reason)}</div>${result}</div>`;
+}
 function renderCharacters() {
-  const maps = [...new Set((state.characters ?? []).map((c) => c.map).filter(Boolean))].sort();
-  const jobs = [...new Map((state.characters ?? []).map((c) => [String(c.classId), jobName(c)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'zh-Hant'));
+  const all = state.characters ?? [];
+  const maps = [...new Set(all.map((c) => c.map).filter(Boolean))].sort();
+  const jobs = [...new Map(all.map((c) => [String(c.classId), jobName(c)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'zh-Hant'));
   const opts = (list, cur) => list.map((v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(labelStatus(v))}</option>`).join('');
-  const filterBar = `<div class="toolbar">
-    <label>職業</label><select data-filter="job"><option value="ALL"${state.filters.job === 'ALL' ? ' selected' : ''}>全部職業</option>${jobs.map(([id, label]) => `<option value="${esc(id)}"${id === state.filters.job ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
-    <label>資料新鮮度</label><select data-filter="freshness">${opts(['ALL', 'LIVE', 'STALE', 'OFFLINE', 'UNKNOWN'], state.filters.freshness)}</select>
-    <label>Web</label><select data-filter="web">${opts(['ALL', 'ONLINE', 'OFFLINE'], state.filters.web)}</select>
-    <label>控制模式</label><select data-filter="control">${opts(['ALL', ...CONTROL_MODES], state.filters.control)}</select>
-    <label>掛機來源</label><select data-filter="farmSource">${opts(['ALL', 'PLAYER_OVERRIDE', 'DEFAULT_POLICY', 'UNCLASSIFIED'], state.filters.farmSource)}</select>
-    <label>最近活動</label><select data-filter="activity">${opts(['ALL', 'MOVEMENT', 'COMBAT', 'ERROR_ONLY'], state.filters.activity)}</select>
-    <label>角色來源</label><select data-filter="origin">${opts(['ALL', ...ORIGINS], state.filters.origin)}</select>
-    <label>角色類型</label><select data-filter="role">${opts(['ALL', ...ROLES], state.filters.role)}</select>
-    <label>地圖</label><select data-filter="map">${opts(['ALL', ...maps], state.filters.map)}</select>
-    <button class="action" data-clear-character-filters>清除條件</button><span class="count">${filteredCharacters().length} / ${(state.characters ?? []).length}</span>
-  </div>`;
-  const rows = sortRows('characters', filteredCharacters(), (c, k) => {
+  const counts = statusChipCounts(filteredCharacters({ ignoreStatusChip: true }));
+  const chipKeys = ['ALL', 'ABNORMAL', ...Object.keys(CHARACTER_STATUS).filter((k) => counts[k])];
+  if (!chipKeys.includes(state.filters.status)) chipKeys.push(state.filters.status);
+  const chipLabel = (k) => (k === 'ALL' ? '全部' : k === 'ABNORMAL' ? '需處理' : CHARACTER_STATUS[k]?.label ?? k);
+  const chipTone = (k) => (k === 'ALL' ? '' : k === 'ABNORMAL' ? ' tone-bad' : ` ${TONE_CLASS[CHARACTER_STATUS[k]?.tone] ?? ''}`);
+  const chips = `<div class="chips" role="group" aria-label="狀態篩選">${chipKeys.map((k) => `<button class="chip${chipTone(k)}" data-status-chip="${esc(k)}" aria-pressed="${state.filters.status === k}" title="${esc(CHARACTER_STATUS[k]?.desc ?? '')}">${esc(chipLabel(k))}<b>${counts[k] ?? 0}</b></button>`).join('')}</div>`;
+  const abnormalCount = all.filter(isAbnormal).length;
+  const summary = abnormalCount
+    ? `<div class="attention"><b>${abnormalCount}</b> 個角色需要處理，已排在最上方。可救援者旁邊有「救援」按鈕與原因。</div>`
+    : `<div class="attention ok">目前沒有需要處理的角色。</div>`;
+  const shown = filteredCharacters();
+  const filterBar = `<div class="toolbar char-search">
+    <input id="charSearch" type="search" placeholder="搜尋角色名稱 / CID / 帳號" autocomplete="off" value="${esc(state.charSearch)}" />
+    <button class="action" data-refresh-characters>重新整理</button>
+    <span class="count">${shown.length} / ${all.length}</span>
+  </div>
+  ${chips}
+  <details class="advanced"${Object.entries(state.filters).some(([k, v]) => k !== 'status' && v !== 'ALL') ? ' open' : ''}><summary>進階篩選</summary><div class="toolbar filters">
+    <label>職業<select data-filter="job"><option value="ALL"${state.filters.job === 'ALL' ? ' selected' : ''}>全部職業</option>${jobs.map(([id, label]) => `<option value="${esc(id)}"${id === state.filters.job ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+    <label>資料新鮮度<select data-filter="freshness">${opts(['ALL', 'LIVE', 'STALE', 'OFFLINE', 'UNKNOWN'], state.filters.freshness)}</select></label>
+    <label>Web<select data-filter="web">${opts(['ALL', 'ONLINE', 'OFFLINE'], state.filters.web)}</select></label>
+    <label>控制模式<select data-filter="control">${opts(['ALL', ...CONTROL_MODES], state.filters.control)}</select></label>
+    <label>掛機來源<select data-filter="farmSource">${opts(['ALL', 'PLAYER_OVERRIDE', 'DEFAULT_POLICY', 'UNCLASSIFIED'], state.filters.farmSource)}</select></label>
+    <label>最近活動<select data-filter="activity">${opts(['ALL', 'MOVEMENT', 'COMBAT', 'ERROR_ONLY'], state.filters.activity)}</select></label>
+    <label>角色來源<select data-filter="origin">${opts(['ALL', ...ORIGINS], state.filters.origin)}</select></label>
+    <label>角色類型<select data-filter="role">${opts(['ALL', ...ROLES], state.filters.role)}</select></label>
+    <label>地圖<select data-filter="map">${opts(['ALL', ...maps], state.filters.map)}</select></label>
+    <button class="action" data-clear-character-filters>清除條件</button>
+  </div></details>`;
+  const rows = sortRows('characters', shown, (c, k) => {
+    if (k === 'status') return 0; // handled by the abnormal-first secondary comparator
     if (k === 'health') return characterHealthRank(charHealthKey(c));
     if (k === 'account') return c.accountName || '';
     if (k === 'name') return c.name ?? '';
@@ -360,24 +384,28 @@ function renderCharacters() {
     if (k === 'lastCombat') return Number(c.lastCombat?.at ?? 0);
     if (k === 'updatedAt') return Number(c.updatedAt ?? 0);
     return '';
-  }, (a, b) => compareCharacterHealth(characterHealthRow(a), characterHealthRow(b), 1));
+  }, (a, b) => (state.sort.characters.key === 'status'
+    ? compareCharactersAbnormalFirst(a, b) * state.sort.characters.dir
+    : compareCharacterHealth(characterHealthRow(a), characterHealthRow(b), 1)));
   const body = rows.map((c) => {
     const expanded = state.expanded === c.charId;
-    const wp = webPresence(c), cm = controlMode(c);
+    const wp = webPresence(c), cm = controlMode(c), st = characterStatus(c);
     const ca = state.charActions[c.charId] ?? { status: 'idle' };
-    const agentBusy = ca.status === 'activating' || ca.status === 'starting' || ca.status === 'recovering';
-    const quarantined = c.ownershipState === 'QUARANTINED' && c.runtimeState === 'QUARANTINED';
-    const main = `<tr class="clickable" data-char-row="${c.charId}">
-      <td>${dot(charHealthKey(c))}</td>
-      <td>${esc(c.accountName || '—')}</td><td>${esc(c.name)}</td><td>${esc(jobName(c))}</td><td class="num">${c.baseLevel} / ${c.jobLevel}</td><td>${esc(c.map || '—')}</td><td>${esc(c.updatedAt ? fmtWhen(c.updatedAt) : '尚無資料')}</td>
+    const agentBusy = RESCUE_BUSY.has(ca.status);
+    const main = `<tr class="clickable${isAbnormal(c) ? ' abnormal' : ''}" data-char-row="${c.charId}">
+      <td class="wrap status-cell"><div>${statusBadge(st, true)}${st.key !== cm.key ? `<div class="status-desc">控制模式：${esc(cm.label)}</div>` : ''}</div></td>
+      <td class="wrap char-cell"><div><b>${esc(c.name)}</b><div class="muted">CID ${c.charId} · ${esc(c.accountName || '—')} (AID ${c.accountId})</div></div></td>
+      <td><span>${esc(jobName(c))} <span class="muted">${c.baseLevel} / ${c.jobLevel}</span></span></td><td>${esc(c.map || '—')}</td>
+      <td class="wrap rescue-cell">${rescueCell(c)}</td>
       <td title="${esc(wp.idle ? fmtAgo(wp.idle) : '')}">${esc(wp.label)}</td>
-      <td><span class="badge ${controlClass(cm.key)}">${esc(cm.label)}</span></td>
+      <td>${esc(c.updatedAt ? fmtWhen(c.updatedAt) : '尚無資料')}</td>
       <td title="${esc(activityLabel(c, 'movement'))}">${esc(c.lastMovement?.at ? fmtWhen(c.lastMovement.at) : activityEmpty(c, 'movement'))}</td><td title="${esc(activityLabel(c, 'combat'))}">${esc(c.lastCombat?.at ? fmtWhen(c.lastCombat.at) : activityEmpty(c, 'combat'))}</td>
-      <td>${esc(ORIGIN_LABELS[c.characterOrigin] ?? '未分類')}</td><td>${esc(ROLE_LABELS[c.characterRole] ?? '未分類')}</td>
-      <td>${expanded ? '<button class="link" data-toggle>收起</button>' : '<button class="link" data-toggle>展開</button>'}</td>
+      <td>${esc(ORIGIN_LABELS[c.characterOrigin] ?? '未分類')} · ${esc(ROLE_LABELS[c.characterRole] ?? '未分類')}</td>
+      <td><button class="action small" data-toggle aria-expanded="${expanded}">${expanded ? '收起' : '詳細'}</button></td>
     </tr>`;
     if (!expanded) return main;
-    const detail = `<tr class="drawer"><td colspan="14"><div class="kv">
+    const detail = `<tr class="drawer"><td colspan="11"><div class="kv">
+      <div class="row"><span>狀態說明</span><span>${esc(st.label)}：${esc(st.desc)}</span></div>
       <div class="row"><span>基本資料</span><span>AID ${c.accountId} · CID ${c.charId} · ${esc(jobName(c))} (#${c.classId})</span></div>
       <div class="row"><span>HP / SP</span><span>${c.maxHp ? `${c.hp} / ${c.maxHp}` : '—'} · ${c.maxSp ? `${c.sp} / ${c.maxSp}` : '—'}</span></div>
       <div class="row"><span>位置 / 回存點</span><span>${esc(c.map || '尚無資料')} ${c.x || c.y ? `/ ${c.x} / ${c.y}` : ''} · ${esc(c.saveMap || '尚無資料')} ${c.saveX || c.saveY ? `/ ${c.saveX} / ${c.saveY}` : ''}</span></div>
@@ -389,13 +417,12 @@ function renderCharacters() {
       <div class="row"><span>角色在線狀態</span><span>${c.online ? '線上（遊戲中）' : '離線'}</span></div>
       <div class="row"><span>SERVER_AGENT 常駐</span><span>${c.resident ? '是' : '否'}</span></div>
       <div class="row"><span>資料新鮮度</span><span>${esc(freshnessLabel(c.freshness))} · ${Number.isFinite(c.liveAgeMs) ? fmtAgo(c.liveAgeMs) : '尚無資料'} · 更新於 ${esc(fmtWhen(c.updatedAt))}</span></div>
-      <div class="row"><span>Admin 角色自主 / 掛機</span>
-        <span><button class="action" data-agent-autonomy="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動角色自主</button>
-        <button class="action" data-agent-farm="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動掛機</button>
+      <div class="row"><span>Admin 掛機 / 救援 / 偵錯</span>
+        <span class="btn-row"><button class="action" data-agent-farm="${c.charId}"${agentBusy ? ' disabled' : ''}>啟動掛機</button>
+        <button class="action" data-rescue-tools="${c.charId}"${agentBusy ? ' disabled' : ''}>救援工具</button>
         <button class="action" data-support-debug="${c.charId}">以此角色身分偵錯</button>
-        ${agentBusy ? `<span class="muted">${esc(ca.status === 'recovering' ? '安全恢復中…' : ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
+        ${agentBusy ? `<span class="muted">${esc(ca.status === 'recovering' || ca.status === 'rescuing' ? '救援中…' : ca.status === 'activating' ? '啟用中…' : '啟動掛機中…')}</span>` : ''}</span></div>
       <div class="row"><span>Admin 執行狀態</span><span>${agentStatusBadge(ca)}</span></div>
-      ${quarantined ? `<div class="row"><span>隔離恢復</span><span><button class="action" data-recover-char="${c.charId}"${agentBusy ? ' disabled' : ''}>安全恢復</button></span></div>` : ''}
       <div class="row"><span>目前 automation mode</span><span>${esc(cm.label)}${c.agentMode ? ` · ${esc(c.agentMode)}` : ''}</span></div>
       <div class="row"><span>最後 command 結果</span><span>${ca.command ? `<span class="mono">${esc(ca.command)}</span>` : '<span class="muted">—</span>'}</span></div>
       <div class="row"><span>最近活動</span><span>移動：${esc(activityLabel(c, 'movement'))}<br />戰鬥：${esc(activityLabel(c, 'combat'))}</span></div>
@@ -405,15 +432,15 @@ function renderCharacters() {
       <div class="row"><span>最近錯誤</span><span>${esc(c.lastErrorCode || '—')}</span></div>
       <div class="row"><span>Web 活動</span><span>${esc(wp.label)}${c.lastWebLoginAt ? ` · 登入 ${fmtAgo(Date.now() - c.lastWebLoginAt)}` : ''}</span></div>
       <div class="row"><span>Origin / Role 修改</span>
-        <span><select data-origin-edit>${ORIGINS.map((o) => `<option value="${o}"${o === c.characterOrigin ? ' selected' : ''}>${ORIGIN_LABELS[o]}</option>`).join('')}</select>
+        <span class="btn-row"><select data-origin-edit>${ORIGINS.map((o) => `<option value="${o}"${o === c.characterOrigin ? ' selected' : ''}>${ORIGIN_LABELS[o]}</option>`).join('')}</select>
         <select data-role-edit>${ROLES.map((o) => `<option value="${o}"${o === c.characterRole ? ' selected' : ''}>${ROLE_LABELS[o]}</option>`).join('')}</select>
         <button class="action" data-save-meta="${c.charId}">儲存</button></span></div>
     </div></td></tr>`;
     return main + detail;
   }).join('');
-  return `${filterBar}<div class="table-wrap"><table class="grid"><thead><tr>
-    ${th('characters', 'health', '健康')}${th('characters', 'account', '帳號')}${th('characters', 'name', '角色名稱')}${th('characters', 'job', '職業')}${th('characters', 'level', '基礎 / 職業', 'num')}${th('characters', 'map', '地圖')}${th('characters', 'updatedAt', '最後更新')}${th('characters', 'web', 'Web')}${th('characters', 'control', '控制模式')}${th('characters', 'lastMovement', '最後移動')}${th('characters', 'lastCombat', '最後戰鬥')}${th('characters', 'origin', '角色來源')}${th('characters', 'role', '角色類型')}<th class="no-sort">操作</th>
-  </tr></thead><tbody>${body || '<tr><td colspan="14" class="empty">目前沒有符合條件的角色</td></tr>'}</tbody></table></div>`;
+  return `${summary}${filterBar}<div class="table-wrap cards"><table class="grid chars"><thead><tr>
+    ${th('characters', 'status', '狀態')}${th('characters', 'name', '角色')}${th('characters', 'job', '職業 / 等級')}${th('characters', 'map', '地圖')}<th class="no-sort">救援</th>${th('characters', 'web', 'Web')}${th('characters', 'updatedAt', '最後更新')}${th('characters', 'lastMovement', '最後移動')}${th('characters', 'lastCombat', '最後戰鬥')}${th('characters', 'origin', '角色來源 / 類型')}<th class="no-sort">操作</th>
+  </tr></thead><tbody>${body || '<tr><td colspan="11" class="empty">目前沒有符合條件的角色</td></tr>'}</tbody></table></div>`;
 }
 
 function renderConnectivity() {
@@ -487,8 +514,23 @@ function render() {
   if (state.loading === 'loading' && !state.status) return renderLoading();
   if (state.loading === 'error' && !state.status) return renderError();
   const views = { overview: renderOverview, servers: renderServers, characters: renderCharacters, connectivity: renderConnectivity, web: renderWeb, resources: renderResources, events: renderEvents };
+  // Periodic refresh re-renders the view: keep focus/caret in the search box.
+  const active = document.activeElement?.id ? { id: document.activeElement.id, start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : null;
   el('view').innerHTML = (views[state.tab] ?? renderOverview)();
+  labelTableCells();
   wireSortHandlers(); wireViewHandlers();
+  const again = active && el(active.id);
+  if (again && again.matches('input')) { again.focus(); try { again.setSelectionRange(active.start, active.end); } catch {} }
+}
+// Mobile card layout reads each cell's column name from data-label.
+function labelTableCells() {
+  document.querySelectorAll('#view table.grid').forEach((table) => {
+    const heads = [...table.querySelectorAll('thead th')].map((h) => h.childNodes[0]?.textContent?.trim() ?? '');
+    table.querySelectorAll('tbody tr').forEach((tr) => {
+      if (tr.cells.length === 1) return;
+      [...tr.cells].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; });
+    });
+  });
 }
 function wireViewHandlers() {
   document.querySelectorAll('[data-lifecycle]').forEach((b) => b.addEventListener('click', () => confirmLifecycle(b.dataset.lifecycle)));
@@ -510,10 +552,6 @@ function wireViewHandlers() {
     pushEvent(r.ok ? 'INFO' : 'ERROR', 'character-meta', r.ok ? `#${charId} → ${r.body.characterOrigin}/${r.body.characterRole}` : `#${charId} failed ${r.body?.error ?? r.status}`);
     await loadCharacters(); render();
   }));
-  document.querySelectorAll('[data-agent-autonomy]').forEach((b) => b.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    runAdminAutonomy(Number(b.dataset.agentAutonomy));
-  }));
   document.querySelectorAll('[data-agent-farm]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     runAdminFarm(Number(b.dataset.agentFarm));
@@ -524,9 +562,22 @@ function wireViewHandlers() {
   }));
   document.querySelectorAll('[data-recover-char]').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    confirmQuarantineRecovery(Number(b.dataset.recoverChar));
+    confirmRescue(Number(b.dataset.recoverChar));
+  }));
+  document.querySelectorAll('[data-rescue-tools]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    confirmRescue(Number(b.dataset.rescueTools), { manual: true });
   }));
   document.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { state.filters[s.dataset.filter] = s.value; render(); }));
+  document.querySelectorAll('[data-status-chip]').forEach((b) => b.addEventListener('click', () => { state.filters.status = b.dataset.statusChip; render(); }));
+  document.querySelectorAll('[data-clear-character-filters]').forEach((b) => b.addEventListener('click', () => {
+    for (const k of Object.keys(state.filters)) state.filters[k] = 'ALL';
+    state.charSearch = ''; render();
+  }));
+  document.querySelectorAll('[data-refresh-characters]').forEach((b) => b.addEventListener('click', () => refreshCharacters()));
+  const cs = el('charSearch'); if (cs) cs.addEventListener('input', () => { state.charSearch = cs.value; render(); });
+  const adv = document.querySelector('details.advanced');
+  if (adv) { if (state.advancedOpen) adv.open = true; adv.addEventListener('toggle', () => { state.advancedOpen = adv.open; }); }
   const wf = el('webfail'); if (wf) wf.addEventListener('change', () => { state.webOnlyFailures = wf.checked; render(); });
   const evs = el('evsev'), evc = el('evcomp'), evr = el('evrange');
   if (evs) evs.addEventListener('change', () => { state.eventsFilter = { ...(state.eventsFilter ?? {}), sev: evs.value }; render(); });
@@ -580,62 +631,108 @@ async function refreshCharacters() {
   renderTop();
   render();
 }
-function confirmQuarantineRecovery(charId) {
+// 救援: the dialog first reads GET rescue-state (PA revision, canonical config,
+// Kafra snapshot), lists the actions for this status (recommended first) with
+// their input forms, and only sends after 確定執行. A 202 is "queued" only: the
+// API layer polls the result GET and the cell shows pending → confirmed /
+// failed / timeout. No automatic retry with a new requestId.
+const RESCUE_SPEC_ACTIONS = new Set(['stopAfk', 'setGrindTarget', 'setSupplyRules', 'storageDeposit']);
+async function confirmRescue(charId, { manual = false } = {}) {
   const character = (state.characters ?? []).find((c) => c.charId === charId);
-  if (!character || character.ownershipState !== 'QUARANTINED' ||
-      character.runtimeState !== 'QUARANTINED') return;
+  if (!character) return;
   const box = el('modal').querySelector('.box');
-  box.innerHTML = `<h4>確定將此角色安全恢復至待機狀態？</h4>
-    <div class="row"><span>角色名稱</span><span>${esc(character.name)}</span></div>
-    <div class="row"><span>Char ID</span><span>${charId}</span></div>
-    <div class="row"><span>隔離原因</span><span>${esc(character.lastErrorCode || '未記錄')}</span></div>
-    <div class="actions"><button class="action" data-cancel>取消</button><button class="action" data-confirm>安全恢復</button></div>`;
+  box.innerHTML = `<h4>救援「${esc(character.name)}」</h4><div class="muted">讀取救援前狀態（rescue-state）…</div>`;
   el('modal').classList.add('on');
+  const rsResponse = await rescueApi.readState(charId);
+  const rs = rsResponse.state;
+  // Before the backend ships, only the existing routes stay usable.
+  const isAvailable = (id) => rescueApi.isAvailable(id) && (rsResponse.deployed || !RESCUE_SPEC_ACTIONS.has(id));
+  const ca = state.charActions[charId] ?? {};
+  const view = { ...character, ...(rs?.agentMode ? { agentMode: rs.agentMode } : {}) };
+  const decision = rescueDecision(view, { busy: RESCUE_BUSY.has(ca.status), isAvailable, manual });
+  // Admission checks the backend would apply (SERVER_AGENT, fresh live revision, supply mode, Kafra snapshot).
+  for (const a of decision.actions) {
+    const blocker = !rsResponse.deployed ? null : rsResponse.ok ? rescueStateBlocker(a.id, rs) : RESCUE_SPEC_ACTIONS.has(a.id) ? 'rescue_state_unavailable' : null;
+    if (blocker && a.enabled) Object.assign(a, { enabled: false, reason: rescueErrorText(blocker) });
+  }
+  const st = characterStatus(character);
+  const stateNote = !rsResponse.deployed ? '後端救援 API 尚未部署：只開放既有的解除隔離／接管路由。'
+    : !rsResponse.ok ? `無法讀取救援前狀態：${rescueErrorText(rsResponse.body?.error ?? `HTTP ${rsResponse.status}`)}`
+      : `PA revision ${rs.revision ?? '—'} · 模式 ${rs.agentMode || '—'} · Live ${rs.live.fresh ? `新鮮（revision ${rs.live.revision ?? '—'}）` : '過期'}`;
+  const firstEnabled = decision.actions.find((a) => a.enabled)?.id;
+  const options = decision.actions.map((a) => `<label class="rescue-option${a.enabled ? '' : ' disabled'}">
+      <input type="radio" name="rescueAction" value="${esc(a.id)}"${a.id === firstEnabled ? ' checked' : ''}${a.enabled ? '' : ' disabled'} />
+      <span><b>${esc(a.label)}</b>${a.recommended ? ' <span class="badge tone-busy">建議</span>' : ''}<div class="status-desc">${esc(a.reason)}</div></span>
+    </label><div class="rescue-fields" data-fields-for="${esc(a.id)}"${a.id === firstEnabled ? '' : ' hidden'}>${a.enabled ? rescueActionForm(a.id, character, rs, esc) : ''}</div>`).join('');
+  box.innerHTML = `<h4>救援「${esc(character.name)}」</h4>
+    <div class="kv one">
+      <div class="row"><span>Char ID</span><span>${charId}</span></div>
+      <div class="row"><span>目前狀態</span><span>${statusBadge(st)}</span></div>
+      <div class="row"><span>狀態說明</span><span>${esc(st.desc)}</span></div>
+      ${character.lastErrorCode ? `<div class="row"><span>最近錯誤</span><span>${esc(character.lastErrorCode)}</span></div>` : ''}
+      <div class="row"><span>救援前狀態</span><span>${esc(stateNote)}</span></div>
+    </div>
+    ${decision.actions.length ? `<div class="rescue-options">${options}</div>` : `<p class="muted">${esc(decision.reason)}</p>`}
+    <div class="rescue-error" hidden></div>
+    <div class="actions"><button class="action" data-cancel>取消</button><button class="action danger" data-confirm${firstEnabled ? '' : ' disabled'}>確定執行</button></div>`;
+  const selected = () => box.querySelector('input[name="rescueAction"]:checked')?.value;
+  // Kafra quantity: max follows the checked item; value is reset on item switch and clamped otherwise.
+  const syncKafraQuantity = (reset = false) => {
+    const q = box.querySelector('[data-fields-for="storageDeposit"] [data-rescue-field="quantity"]');
+    const item = box.querySelector('input[name="kafraItem"]:checked');
+    if (!q || !item) return;
+    const max = Number(item.dataset.max);
+    q.max = String(max);
+    const cur = Number(q.value);
+    if (reset || !Number.isSafeInteger(cur) || cur < 1 || cur > max) q.value = String(max);
+  };
+  box.querySelectorAll('input[name="rescueAction"]').forEach((r) => r.addEventListener('change', () => {
+    box.querySelectorAll('[data-fields-for]').forEach((f) => { f.hidden = f.dataset.fieldsFor !== selected(); });
+    syncKafraQuantity();
+  }));
+  box.querySelectorAll('input[name="kafraItem"]').forEach((r) => r.addEventListener('change', () => syncKafraQuantity(true)));
+  syncKafraQuantity(true);
   box.querySelector('[data-cancel]').addEventListener('click', () => el('modal').classList.remove('on'));
   box.querySelector('[data-confirm]').addEventListener('click', async () => {
+    const actionId = selected();
+    if (!actionId) return;
+    const values = collectRescueValues(box, actionId, rs);
+    const dry = buildRescueBody(actionId, { requestId: 'dry-run', state: rs, values });
+    if (dry.error) { const e = box.querySelector('.rescue-error'); e.textContent = `${rescueErrorText(dry.error)}${dry.detail ? `：${dry.detail}` : ''}`; e.hidden = false; return; }
     el('modal').classList.remove('on');
-    await runQuarantineRecovery(charId);
-  }, { once: true });
+    if (actionId === 'liftQuarantine') await runQuarantineRecovery(charId, rs);
+    else await runRescue(charId, actionId, rs, values);
+  });
 }
-async function runQuarantineRecovery(charId) {
-  setCharAction(charId, { status: 'recovering', message: '安全恢復中…' });
+async function runRescue(charId, actionId, rescueState, values = {}, confirmed = (final) => final.phase === 'confirmed') {
+  const label = rescueApi.action(actionId)?.label ?? actionId;
+  let saved = null;
+  setCharAction(charId, { status: 'rescuing', rescue: true, message: `${label}：送出中…`, command: null });
   render();
-  try {
-    const submitted = await api(`/api/admin/characters/${charId}/quarantine-recovery`, { method: 'POST' });
-    if (!submitted.ok || !submitted.body?.commandId) throw new Error(submitted.body?.error ?? `HTTP ${submitted.status}`);
-    const commandId = submitted.body.commandId;
-    setCharAction(charId, { status: 'recovering', message: '等待 Native 確認…', command: commandId });
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const result = await api(`/api/admin/characters/${charId}/quarantine-recovery/${commandId}`);
-      if (!result.ok || result.body?.state === 'FAILED')
-        throw new Error(result.body?.reasonCode || result.body?.error || `HTTP ${result.status}`);
-      if (result.body?.state === 'RECOVERED') {
-        setCharAction(charId, { status: 'confirmed', message: '已安全恢復至待機', command: commandId });
-        pushEvent('INFO', 'quarantine-recovery', `#${charId} RECOVERED ${commandId}`);
-        await refreshCharacters();
-        return;
-      }
-    }
-    throw new Error('恢復尚未確認，請檢查權威狀態');
-  } catch (error) {
-    setCharAction(charId, { status: 'failed', message: error.message });
-    pushEvent('ERROR', 'quarantine-recovery', `#${charId} ${error.message}`);
-  }
+  const final = await rescueApi.run(actionId, charId, {
+    state: rescueState, values,
+    onProgress: (p) => {
+      if (p.phase === 'saved') saved = p.configRevision;
+      setCharAction(charId, { status: 'rescuing', message: `${label}：${RESCUE_PROGRESS_TEXT[p.phase]?.(p) ?? '處理中…'}`, ...(p.commandId ? { command: p.commandId } : {}) });
+      render();
+    },
+  });
+  const savedNote = saved !== null ? `（設定已保存 configRevision ${saved}）` : '';
+  if (confirmed(final))
+    setCharAction(charId, { status: 'confirmed', message: `救援成功：${label}（Native 已確認）`, command: final.commandId ?? null });
+  else if (final.phase === 'timeout' || final.phase === 'unknown')
+    setCharAction(charId, { status: 'timeout', message: `${final.phase === 'unknown' ? '救援結果未知' : '救援逾時'}：${label}${savedNote}，${rescueErrorText(final.code)}`, command: final.commandId ?? null });
+  else
+    setCharAction(charId, { status: 'failed', message: `救援失敗：${label}${savedNote}：${rescueErrorText(final.code ?? 'readback_mismatch')}${final.detail ? `：${final.detail}` : ''}`, command: final.commandId ?? null });
+  pushEvent(final.phase === 'confirmed' ? 'INFO' : final.phase === 'failed' ? 'ERROR' : 'WARN', `rescue:${actionId}`, `#${charId} ${final.phase} ${final.code ?? final.status ?? ''} req=${final.requestId ?? '—'} cmd=${final.commandId ?? '—'}`);
   await refreshCharacters();
 }
-async function runAdminAutonomy(charId) {
-  setCharAction(charId, { status: 'activating', message: '啟用 SERVER_AGENT…' });
-  render();
-  const r = await api(`/api/admin/characters/${charId}/agent/autonomy`, { method: 'POST' });
-  const body = r.body ?? {};
-  if (r.ok && body.ok) setCharAction(charId, { status: 'confirmed', message: '角色自主已啟動', command: body.command?.commandId ?? null });
-  else setCharAction(charId, { status: 'failed', message: body.blocker ?? body.error ?? `HTTP ${r.status}` });
-  pushEvent(r.ok ? 'INFO' : 'ERROR', 'admin-autonomy', `#${charId} ${body.blocker ?? body.phase ?? body.error ?? r.status}`);
-  await refreshCharacters();
+// Quarantine recovery: success only when the result GET says RECOVERED with ok.
+async function runQuarantineRecovery(charId, rescueState = null) {
+  await runRescue(charId, 'liftQuarantine', rescueState, {}, (final) => final.phase === 'confirmed' && final.state === 'RECOVERED');
 }
 async function runAdminFarm(charId) {
-  setCharAction(charId, { status: 'activating', message: '啟用 SERVER_AGENT…' });
+  setCharAction(charId, { status: 'activating', rescue: false, message: '啟用 SERVER_AGENT…' });
   render();
   const activation = await api(`/api/admin/characters/${charId}/agent/autonomy`, { method: 'POST' });
   if (!activation.ok || !activation.body?.ok) {

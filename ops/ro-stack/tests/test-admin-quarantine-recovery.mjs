@@ -9,25 +9,30 @@ import {
   createAdminQuarantineRecoveryTransport,
   parseRecoveryCharId,
 } from '../dashboard/admin-quarantine-recovery.mjs';
+import { createRescueAudit } from '../dashboard/admin-rescue.mjs';
+import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
+import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
 
 const actor = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
-const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0';
-const recovered = '2000021\t10\tSERVER_AGENT\tSERVER_AGENT\tACTIVE\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\t\t1';
+const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0\t0\t7\t0';
+const recovered = '2000021\t10\tSERVER_AGENT\tSERVER_AGENT\tACTIVE\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\t\t1\t0\t10\t0';
 
-function fixture(state = quarantined, commandResult = 'CONFIRMED\t', inserted = '1') {
+function fixture(state = quarantined, commandResult = 'CONFIRMED\t\t7\t10', inserted = '1') {
   const statements = [];
   const events = [];
   const grants = [];
   const sql = async (query) => {
     statements.push(query);
+    if (query.includes('SELECT char_id,action')) return '';
     if (query.includes('SELECT s.account_id,s.revision')) return state;
-    if (query.includes('INSERT INTO persistent_agent_command')) return inserted;
+    if (query.includes('INSERT IGNORE INTO persistent_agent_command')) return inserted;
     if (query.includes('SELECT command_status')) return commandResult;
     throw new Error('UNEXPECTED_QUERY');
   };
   const transport = createAdminQuarantineRecoveryTransport({
     sql,
+    backup: async () => 'fixture-backup',
     audit: async (event) => events.push(event),
     issueGrant: async (grant) => grants.push(grant),
   });
@@ -40,7 +45,7 @@ test('existing Admin Browser authority queues exactly one Native recovery action
   assert.equal(result.status, 202);
   assert.equal(result.body.state, 'QUEUED');
   assert.equal(f.grants.length, 1);
-  assert.equal(f.statements.filter((s) => s.includes('INSERT INTO persistent_agent_command')).length, 1);
+  assert.equal(f.statements.filter((s) => s.includes('INSERT IGNORE INTO persistent_agent_command')).length, 1);
   assert.match(f.statements.at(-1), /recover_quarantined_to_idle/);
   assert.match(f.statements.at(-1), /a\.actor_admin_id<>''/);
   assert.doesNotMatch(f.statements.at(-1), /OPENKORE|UPDATE persistent_agent_state|web_sessions/i);
@@ -73,7 +78,7 @@ test('invalid character and non-quarantined state reject before grant or command
   assert.equal(result.status, 409);
   assert.equal(result.body.error, 'NOT_QUARANTINED');
   assert.equal(active.grants.length, 0);
-  assert.equal(active.statements.length, 1);
+  assert.equal(active.statements.length, 2);
   assert.throws(() => parseRecoveryCharId('4294967296'), AdminRecoveryError);
 });
 
@@ -89,6 +94,18 @@ test('authoritative command and state are both required for RECOVERED', async ()
   assert.equal(pending.body.state, 'PENDING');
 });
 
+test('recovery requires the resulting Native revision and fresh matching live publication', async () => {
+  const input = { charId: '150021', commandId: randomUUID(), adminContext: actor, originAllowed: true };
+  for (const [state, command] of [
+    [recovered, 'CONFIRMED\t'],
+    [recovered.replace(/\t10\t0$/, '\t9\t0'), 'CONFIRMED\t\t7\t10'],
+    [recovered.replace(/\t10\t0$/, '\t10\t999999'), 'CONFIRMED\t\t7\t10'],
+    [recovered, 'CONFIRMED\t\t7\t11'],
+  ]) {
+    assert.equal((await fixture(state, command).transport.result(input)).body.state, 'PENDING');
+  }
+});
+
 test('local developer uses the existing grant, command and audit contract', async () => {
   const f = fixture();
   const requestId = randomUUID();
@@ -98,7 +115,7 @@ test('local developer uses the existing grant, command and audit contract', asyn
   assert.equal(submitted.status, 202);
   assert.equal(submitted.body.requestId, requestId);
   assert.equal(f.grants[0].authMethod, 'LOCAL_ADMIN_TOKEN');
-  assert.equal(f.statements.filter((s) => s.includes('INSERT INTO persistent_agent_command')).length, 1);
+  assert.equal(f.statements.filter((s) => s.includes('INSERT IGNORE INTO persistent_agent_command')).length, 1);
   assert.ok(f.events.every((event) => event.source === 'LOCAL_DEVELOPER_ACTION' &&
     event.requestId === requestId && event.action === 'recover_quarantined_to_idle' &&
     event.charId === 150021 && Number.isFinite(event.timestamp)));
@@ -117,8 +134,8 @@ test('Admin Browser and local developer submit through the same action semantics
   assert.equal(browserResult.status, developerResult.status);
   assert.equal(browserResult.body.state, developerResult.body.state);
   assert.equal(browser.grants.length, developer.grants.length);
-  assert.deepEqual(browser.statements.map((statement) => statement.includes('INSERT INTO persistent_agent_command')),
-    developer.statements.map((statement) => statement.includes('INSERT INTO persistent_agent_command')));
+  assert.deepEqual(browser.statements.map((statement) => statement.includes('INSERT IGNORE INTO persistent_agent_command')),
+    developer.statements.map((statement) => statement.includes('INSERT IGNORE INTO persistent_agent_command')));
   assert.deepEqual(browser.events.map((event) => event.result), developer.events.map((event) => event.result));
   assert.equal(browser.events.at(-1).source, 'ADMIN_BROWSER');
   assert.equal(developer.events.at(-1).source, 'LOCAL_DEVELOPER_ACTION');
@@ -184,12 +201,14 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
     actorEnd > actorStart && fixtureEnd > fixtureStart && contextStart >= 0 && contextEnd > contextStart);
   const contextFor = runInNewContext(
     dashboard.slice(hostStart, hostEnd) + dashboard.slice(loopbackStart, loopbackEnd) +
-      dashboard.slice(actorStart, actorEnd) + dashboard.slice(fixtureStart, fixtureEnd) +
+      dashboard.slice(actorStart, actorEnd) +
+      '\nconst adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });\n' +
       dashboard.slice(contextStart, contextEnd) +
       '\nadminRecoveryTransportContext',
     { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_ACTOR_ID: 'developer-admin', RO_LOCAL_ADMIN_TOKEN: 'fixture-token' } },
-    normalizeSupportActor },
+    normalizeSupportActor, createAdminTestFixtureContext, adminTokenGate: createAdminTokenGate(),
+    clientAddress: (request) => request.socket.remoteAddress },
   );
   const request = (host, token = null, address = '127.0.0.1') => ({
     headers: { host, ...(token ? { 'x-ro-local-admin-token': token } : {}) },
@@ -204,26 +223,23 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.equal(contextFor(request('play.g8land.com', 'fixture-token')), null);
   assert.equal(contextFor(request('admin.evil.example')), null);
   const gate = dashboard.indexOf("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)");
-  const route = dashboard.indexOf('const adminRecoveryMatch = url.pathname.match(');
+  const route = dashboard.indexOf('if (await handleAdminRescueRequest(url, request, response)) return');
+  const rescue = await readFile(new URL('../dashboard/admin-rescue.mjs', import.meta.url), 'utf8');
   assert.ok(gate > 0 && route > gate, 'Admin host gate precedes recovery API');
-  assert.match(dashboard.slice(route, route + 1300), /adminQuarantineRecoveryTransport\.submit\(context\)/);
-  assert.match(dashboard.slice(route, route + 1300), /adminQuarantineRecoveryTransport\.result\(/);
-  assert.match(dashboard.slice(route, route + 1300), /x-ro-developer-request-id/);
+  assert.match(rescue, /recovery\.submit\(/);
+  assert.match(rescue, /recovery\.result\(/);
+  assert.match(rescue, /x-ro-developer-request-id/);
   assert.match(fleet, /data-recover-char/);
-  assert.match(fleet, /async function runQuarantineRecovery\(charId\)/);
+  assert.match(fleet, /async function runQuarantineRecovery\(charId\b/);
   assert.match(fleet, /state === 'RECOVERED'/);
   assert.doesNotMatch(dashboard.slice(route, route + 1300), /web_sessions|UPDATE persistent_agent_state/i);
 });
 
 test('existing recovery audit records source and request ID without Player state writes', async () => {
-  const dashboard = await readFile(new URL('../dashboard.mjs', import.meta.url), 'utf8');
-  const start = dashboard.indexOf('let adminRecoveryAuditSchemaPromise;');
-  const end = dashboard.indexOf('const adminQuarantineRecoveryTransport =', start);
-  assert.ok(start >= 0 && end > start);
   const statements = [];
-  const audit = runInNewContext(dashboard.slice(start, end) + '\nauditAdminQuarantineRecovery', {
+  const audit = createRescueAudit({
     sql: async (query) => { statements.push(query); return ''; },
-    escapeSql: (value) => String(value).replaceAll("'", "''"), randomUUID,
+    escapeSql: (value) => String(value).replaceAll("'", "''"),
   });
   const requestId = randomUUID();
   await audit({ adminIdentity: 'developer-admin', source: 'LOCAL_DEVELOPER_ACTION',

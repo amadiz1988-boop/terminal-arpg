@@ -13,7 +13,7 @@
 
 ### 分支數量
 - 每條分支都從最新的 origin/main 開出。
-- 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
+- 同時開啟的 PR 最多 10 個（G8L-216 23:06 裁定）；超過時，要先完成或封存舊 PR，才能開新的。分支仍依每個 Linear 任務一條管理。
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
@@ -157,17 +157,15 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ## 部署與容量
 
-所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
-
-GitHub First Production 硬規則：`GITHUB_CANONICAL_SOURCE_OF_TRUTH=YES`、
-`DEPLOY_FROM_CANONICAL_GIT_SHA_ONLY=YES`、`SINGLE_PRODUCTION_DEPLOYMENT_OWNER=YES`、
-`PRODUCTION_DRIFT_BLOCKS_DEPLOY=YES`。正式部署需 exact SHA、authorized GitHub ref
-可追溯性、clean/tracked source、Production receipt/hash、capability superset、
-同一 owner lease、完成後的 live acceptance 與 Git SHA receipt。release ref 或基線
-未定即 `DEPLOYMENT=BLOCKED`。使用者自開視窗及緊急 hotfix 同樣適用。
-`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、直接複製
-Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
-（以上逐字摘自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 暫停條件以該處為準。）
+### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表（含 inventory）。char 與 inventory 為 MyISAM，交易不能回滾。
+- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
+- 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
+- 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
+- 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
+- 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
+- 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
 
 ### Storage Growth Containment V1
 
@@ -213,7 +211,7 @@ CANONICAL_PLAYER_CONTROL = WEB → SERVER_AGENT / PA → rAthena
 CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE ADAPTER → rAthena authority
 ```
 
-Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。
+Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。工具用法見[測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)；Web 發現的 bug 先寫成自動重現測試，再修正並重播。
 
 ## Admin Access Boundary
 

@@ -3,6 +3,9 @@
 import { clone } from './config-schema.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
+import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
+import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
+import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 
 const ITEM = (name) => '/ro/client/items/' + name + '.png';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
@@ -25,9 +28,11 @@ const ico = (src, sym) => src
   ? '<span class="hs-ico"><img src="' + esc(src) + '" alt="" onerror="this.parentNode.classList.add(\'is-empty\');this.remove()"></span>'
   : sym ? '<span class="hs-ico is-sym">' + sym + '</span>' : '<span class="hs-ico is-empty"></span>';
 
-function create(root, getContext) {
+const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
+
+function create(root, getContext, api = createFetchAdapter()) {
   const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
-  let config = null; let execution = null; let view = null; let saved = null;
+  let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
   // backdrop-filter on the glass window becomes the containing block for
   // position:fixed, so the bottom sheet lives on <body> to cover the viewport.
@@ -56,6 +61,22 @@ function create(root, getContext) {
       if (skill) return skill;
     }
     return { id, handle: '', name: '技能 #' + id, maxLevel: 10 };
+  };
+  // G8L-222 supply weights: % of max weight per potion; sliders + carried weight stay strictly below the return threshold.
+  const KNOWN_POTIONS = [...HEAL_POTIONS, ...BUFF_POTIONS];
+  const withWeights = (next, weights) => {
+    const ids = new Set([...KNOWN_POTIONS.map((p) => p.id), ...Object.keys(weights ?? {}).map(Number)]);
+    next.supplyWeights = Object.fromEntries([...ids].sort((a, b) => a - b).map((id) => [id, weights?.[id] ?? 0]));
+    return next;
+  };
+  const weightPotions = () => Object.keys(view.supplyWeights).map(Number)
+    .filter((id) => safety() || !BUFF_POTIONS.some((p) => p.id === id) || view.supplyWeights[id] > 0)
+    .map((id) => ({ id, icon: itemIconPath(id), tone: POTION_TONES[id] ?? 5,
+      name: facts.supplyShop[id]?.name ?? KNOWN_POTIONS.find((p) => p.id === id)?.name ?? inventoryName(id) }));
+  const weightState = () => {
+    const carriedBp = carriedBpFrom(facts);
+    const plan = purchasePlan(view.supplyWeights, { maxWeight: facts.maxWeight, shop: facts.supplyShop, zeny: facts.zeny });
+    return { weights: view.supplyWeights, cap: view.supply.weight, carriedBp, budget: budgetBp(view.supply.weight, carriedBp ?? 0), plan };
   };
 
   // Controls --------------------------------------------------------------
@@ -155,9 +176,7 @@ function create(root, getContext) {
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
-    const buyRows = [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({ icon: itemIconPath(potion.id),
-      title: potion.name, sub: HEAL_POTIONS.includes(potion) ? '回復類：補到這個數量' : '輔助類：回世界樹時順便補',
-      ctl: stepper('supply.buy.' + potion.id, LIMITS.buy) })).join('');
+    const buyRows = weightSection(weightState(), weightPotions(), { ico, esc });
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
@@ -166,9 +185,9 @@ function create(root, getContext) {
       row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
-      group('補給清單 · 世界樹商店'),
+      group('補給清單 · 佔最大負重 %'),
       buyRows,
-      '<p class="hs-note">數量是「補到幾瓶」。價格與 Zeny 以商店結算為準。</p>',
+      '<p class="hs-note">每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
@@ -230,29 +249,41 @@ function create(root, getContext) {
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
+    const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
     root.innerHTML = '<div class="hunt-settings' + (locked ? ' is-readonly' : '') + '">' +
       '<p class="hs-summary">' + summary() + '</p>' +
       '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '戰鬥'], ['supply', '補給']].map(([key, label]) =>
         '<button type="button" class="' + B + '" role="radio" data-tab="' + key + '" aria-checked="' + (ui.tab === key) + '">' + label + '</button>').join('') + '</div>' +
       (ui.tab === 'combat' ? combatPanel() : supplyPanel()) +
-      '<div class="hs-savebar"><span class="hs-status ' + (dirty ? 'is-dirty' : tone) + '">' + esc(dirty ? '已變更 ' + dirty + ' 項，尚未儲存' : status) + '</span>' +
+      '<div class="hs-savebar"><span class="hs-status ' + (dirty && !alert ? 'is-dirty' : tone) + '">' +
+        esc(dirty ? (alert ? status + '・' : '') + '已變更 ' + dirty + ' 項，尚未儲存' : status) + '</span>' +
       '<button type="button" class="hs-pill ' + B + '" data-reset' + (locked || busy ? ' disabled' : '') + '>恢復預設</button>' +
       '<button type="button" class="hs-pill is-blue ' + B + '" data-save' + (locked || busy || !dirty ? ' disabled' : '') + '>儲存設定</button></div></div>';
     sheetHost.innerHTML = sheet();
     // The page CSP drops inline style attributes, so the slider fill is set through CSSOM.
-    root.querySelectorAll('input[type="range"]').forEach(paintRange);
+    root.querySelectorAll('input[type="range"]:not([data-sw])').forEach(paintRange);
+    if (ui.tab === 'supply') syncWeightDom(root, weightState());
   }
 
   async function load() {
     busy = true; render();
     try {
-      const [response, skillTree] = await Promise.all([fetch('/api/config', { credentials: 'same-origin' }), loadSkillTree()]);
+      const [payload, skillTree] = await Promise.all([api.getConfig(), loadSkillTree()]);
       tree = skillTree;
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload?.error || 'HTTP ' + response.status);
-      config = payload.config; execution = payload.execution;
-      view = viewFromConfig(config); saved = clone(view);
+      config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
+      view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
+      const seed = migrationSeed(config, execution);
+      if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
+      // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
+      const fitted = fitToBudget(view.supplyWeights, weightState().budget);
+      if (JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
+        view.supplyWeights = fitted; status = '身上物品目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
+      } else if (seed?.weights) {
+        status = seed.reduced ? '已由舊瓶數換算為百分比，總量超過上限已按比例縮減，請確認後儲存' : '已由舊瓶數換算為百分比，請確認後儲存'; tone = 'is-warn';
+      } else if (seed?.unavailable) {
+        status = '舊瓶數暫時無法換算為百分比，請手動設定'; tone = 'is-warn';
+      }
     } catch (error) {
       status = '設定讀取失敗：' + error.message; tone = 'is-error';
     }
@@ -261,22 +292,27 @@ function create(root, getContext) {
 
   async function save() {
     const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
+    // Legacy bottle-count settings stay as stored until the player sets a percentage.
+    const writeWeights = Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights);
+    if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
-      const response = await fetch('/api/config', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ config: next, expectedRevision: config.revision }) });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const paths = (body?.details ?? []).map((entry) => entry.path).filter(Boolean);
-        throw new Error((body?.error || 'HTTP ' + response.status) + (paths.length ? '（' + paths.join('、') + '）' : ''));
-      }
+      const body = await api.putConfig({ config: next, expectedRevision: config.revision });
       config = body.config; execution = body.execution ?? execution;
-      view = viewFromConfig(config); saved = clone(view);
-      status = body.execution?.applied ? '已儲存並套用到目前掛機' : '已儲存，下次開始掛機時生效';
+      view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
+      // Only execution.applied === true is a Native confirmation.
+      status = body.execution?.applied === true ? '已儲存並套用到目前掛機' : writeWeights ? '已儲存，等待伺服器套用' : '已儲存，下次開始掛機時生效';
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
     } catch (error) {
       status = '設定未儲存：' + error.message; tone = 'is-error';
+      // 409 revision conflict: rebase onto the server's current config, keep the player's edits for another save.
+      if (error.conflict) {
+        try {
+          config = Number.isSafeInteger(error.body?.config?.revision) ? error.body.config : (await api.getConfig()).config;
+          saved = withWeights(viewFromConfig(config), weightsFromConfig(config)); tone = 'is-warn';
+        } catch { /* keep the error status */ }
+      }
     }
     busy = false; render();
   }
@@ -284,13 +320,25 @@ function create(root, getContext) {
   root.addEventListener('input', (event) => {
     const target = event.target;
     if (target.type !== 'range' || !view) return;
+    if (target.dataset.sw) {
+      // G8L-222 (22:08): step from the current weights so other sliders only stay or shrink within a gesture.
+      view.supplyWeights = allocate(view.supplyWeights, target.dataset.sw, toBp(target.value), weightState().budget);
+      syncWeightDom(root, weightState()); return;
+    }
     const value = Number(target.value); set(target.dataset.k, value);
+    if (target.dataset.k === 'supply.weight') {
+      view.supplyWeights = fitToBudget(view.supplyWeights, weightState().budget);
+      syncWeightDom(root, weightState());
+    }
     paintRange(target);
     target.nextElementSibling.textContent = value + target.dataset.unit;
   });
   root.addEventListener('change', (event) => {
     const target = event.target;
     if (target.type === 'range') { render(); return; }
+    if (target.dataset.swn && view) {
+      view.supplyWeights = allocate(view.supplyWeights, target.dataset.swn, toBp(target.value), weightState().budget); render(); return;
+    }
     if (target.type === 'checkbox' && target.dataset.k) { set(target.dataset.k, target.checked); render(); }
   });
   root.addEventListener('toggle', (event) => { const node = event.target; if (node.dataset?.adv) ui.open[node.dataset.adv] = node.open; }, true);
@@ -308,7 +356,7 @@ function create(root, getContext) {
     else if (d.pick === 'attack') { view.combat.attackSkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, sp: 30 }); ui.sheet = null; }
     else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
     else if (d.pick === 'keep') { const id = Number(d.id); const list = view.supply.keepExtra; const at = list.indexOf(id); if (at >= 0) list.splice(at, 1); else list.push(id); }
-    else if (d.reset !== undefined) view = defaultHuntView();
+    else if (d.reset !== undefined) view = withWeights(defaultHuntView(), {});
     else if (d.save !== undefined) { void save(); return; }
     else return;
     render();
@@ -320,7 +368,7 @@ function create(root, getContext) {
 
 async function mount(root, options = {}) {
   if (!root) return;
-  const instance = create(root, options.getContext);
+  const instance = create(root, options.getContext, options.adapter);
   root.dataset.huntSettingsMounted = 'true';
   await instance.load();
 }

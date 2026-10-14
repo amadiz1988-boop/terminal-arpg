@@ -52,7 +52,7 @@ export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control combat-sse cr-supply-config-test ' +
     'discord-account-auth discord-oauth gacha-media gacha-transaction google-account-auth google-oauth grind-hub-routing ' +
-    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane ro-asset-resolver ' +
+    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate ro-asset-resolver ' +
     'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +
@@ -61,7 +61,7 @@ const IMPORT_MODULES = {
     'canonical-transport-enrichment card-synthesis-read-model farm-map-supply-preflight kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'south-gate-spawn standard-farm-map-availability supply-town-services web-canary world-map-destination-list ' +
+    'south-gate-spawn standard-farm-map-availability supply-town-services teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
     'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +

@@ -114,16 +114,17 @@ Linear connector 或 API 不可用時，Git、Baton 與 durable evidence 繼續�
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。
 - Browser Web 驗收採 control-by-control；真實使用者 Browser FAIL 優先於其他 fixture PASS。
 - Git checkpoint 必須精確對應本次 patch；mixed file 無法隔離時標記 `BLOCKED_BY_MIXED_FILE`。
-- Production Web 多檔部署只走 manifest-driven `deploy-dashboard-manifest.ps1`；先通過唯讀 precheck，保留完整 rollback 與 receipt，僅由 `dashboard-service.ps1` 管理單一 Dashboard。不得直接複製檔案或重啟 rAthena；完整契約與驗收狀態見 `docs/project-control/web-production-deployment.md`。
+- Production 部署走 AGENTS.md「單項部署流程」（[single-item-deploy-v2](single-item-deploy-v2.md)）；`ops/ro-stack/single-item-deploy.mjs` 已停用、不再使用。Dashboard 只由 `dashboard-service.ps1` 管理；map-server 換檔後等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（與 AGENTS.md 單項部署流程一致；不再只經 restart-map.ps1）。
 
-GitHub First Production 硬規則：`GITHUB_CANONICAL_SOURCE_OF_TRUTH=YES`、
-`DEPLOY_FROM_CANONICAL_GIT_SHA_ONLY=YES`、`SINGLE_PRODUCTION_DEPLOYMENT_OWNER=YES`、
-`PRODUCTION_DRIFT_BLOCKS_DEPLOY=YES`。正式部署需 exact SHA、authorized GitHub ref
-可追溯性、clean/tracked source、Production receipt/hash、capability superset、
-同一 owner lease、完成後的 live acceptance 與 Git SHA receipt。release ref 或基線
-未定即 `DEPLOYMENT=BLOCKED`。使用者自開視窗及緊急 hotfix 同樣適用。
-`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、直接複製
-Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+GitHub First Production 硬規則（2026-10-14 G8L-216 改版，使用者 17:51 核准、23:06 MVP 裁定）：
+正式部署一次只上一個項目（一份檔案清單或一個 PR 的差異），內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。
+範圍由工具依項目定義與來源提交自動推導，每條附理由；不做全 repo 掃描、引用者 grep、引用數擴張或歷史比對。目標狀態以 hook 實查（SHOW TABLES、map／char／Dashboard 在線），缺的前置條件明列；只自動補安全項目（缺的目錄）。
+只備份會被覆蓋的部分：該項檔案的前一版、前一版 binary、被改的設定檔、DB 寫入前只 dump 受影響且已存在的資料表；寫入為原子替換並核對雜湊。
+不再要求 exact SHA pin、owner lease、fence／drift 比對、整包版本檢查與 release identity 重新認證。完成＝所需服務在線；只有服務掛掉或健康檢查失敗才回滾該項；冒煙另跑、只回報。
+Agent 不得以檔案工具或指令讀取正式機目錄（例如 `ghost-island-production`），唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
+現行流程見 [單項部署流程 v2](single-item-deploy-v2.md)；舊工具 `single-item-deploy.mjs` 與 [V1 契約](single-item-deploy-v1.md) 停用，僅作歷史。
+Native exe 換檔依單項部署流程（優雅停止、Ready 後 Start-ScheduledTask、record.json 記 SHA256）。
+`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、單項部署流程以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
 Native promotion 沿用 AGENTS.md 主檔的 Native first-promotion entry 與 GitHub canonical authority V6；每次正式操作仍需符合現行權限、lease 與准入契約。
 完整流程與目前阻擋項見
 `docs/project-control/github-first-production-promotion-protocol-v1.md`。
