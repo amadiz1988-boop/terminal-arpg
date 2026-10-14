@@ -1,3 +1,16 @@
+## 2026-10-15T03:49:42+08:00 | G8L-109 | RESULT 指定表 DB 備份腳本 SOURCE_AND_MOCK_COMPLETE
+
+- 不確定事項：正式 mysqldump 相容性、真實備份一致性與還原未驗證；完整 npm test 被 main 既存 Dashboard 預算失敗阻擋，lint 缺少 oxlint；全專案進行中分支數未確認。
+- model=gpt-6.1-sol effort=ultra；已核對 launch-v162.ps1，服務端模型未另量測。
+- Repo terminal-arpg；分支 feat/G8L-109-db-backup-script；起點 HEAD=66e2ad8fb157d98efe4864c0fa10e853dfff7ef8；最終 HEAD=7f40d932ea075dbc22588553e6a85e7df9db5728。普通 push 成功，ls-remote 與本機完整 SHA 一致，產品 worktree clean；沒有 PR。
+- 完成 5 檔、417 行新增：ops/ro-stack/backup-tables.ps1、用法文件、mock／測試；single-item-deploy-v2 增加兩行呼叫方式。表名白名單、ACL 限執行者的暫存 client.cnf、finally 清理、無密碼命令列／環境傳遞、固定錯誤碼、bytes/SHA256 JSON 與摘要。
+- 使用 --defaults-file 限定只讀本次 option file，避免全域設定導入額外 dump 或原始 log。MyISAM 使用 --lock-tables 並停用 single-transaction；每表獨立快照，跨表一致性依賴列明寫入者停寫。
+- 最後 mock 22/22 PASS，含表名、密碼不出現在 streams/log/產物/argv、實際 ACL readback、中文路徑、bytes/hash、空／缺／失敗檔、含秘密 dump、後表失敗保留已完成表與清理。PS parser、兩個 Node 語法、active-web-entrypoint、diff-check、容量及重用 gate PASS；所有 fixture 已清理。
+- npm test 停於 pretest：dashboard.mjs 13437>13397；blob=3f07aaeb81ae4739d5d8424e3b3b7593803adb71 與 origin/main 相同。lint 缺 oxlint，未安裝依賴；未宣告全庫 CI PASS。首輪 dry-run 19/20 已 FIX_MINIMAL；沒有擴修既存 Dashboard。
+- START=01c92111ea734bb10276c8d4699a3ecde35769ce 已先推送，Linear=db5cecc5-5310-4b31-8852-328fa993d804 同文讀回一致。worktree 建立前漏跑容量 preflight 已如實記錄；後續 16MiB 計畫 PASS，不宣告回溯符合。
+- 邊界：正式 DB／真實備份／還原／server conf與正式憑證讀取／部署／重啟／合併／PR／main push／force／保護變更／控制檔手改／kill 他人程序／付費／Serena 均未執行。只有本 run 產品檔案與指定共用控制日誌變更。
+- db-backup-script-run/RESULT.md 第一行列不確定，記完整 HEAD、測試指令、證據及 push；本 RESULT 自身提交與同步尚未執行，最終收據補在同一 RESULT.md。下一步交付來源分支，正式備份與還原留後續已授流程；無待使用者決策，G8L-109 parent 狀態不變。
+
 ## 2026-10-15T03:46:44+08:00 | G8L-231 | START map 重啟複審修正
 
 - model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1 命令列；服務端模型未另量測。
