@@ -397,3 +397,7 @@ login／char／map 各一。
   cloudflared 只稽核不 kill。
 
 完整決策、restart 清單與操作指令見 [Single Runtime Policy](docs/single-runtime-policy.md)。
+
+## 玩家視角實測（G8L-228）
+
+照玩家方式實測（世界樹五功能、卡片合成師、能力值 +）一律依 [docs/testing/player-test-manual.md](docs/testing/player-test-manual.md)。帳密只在 `.ro-secrets\test-player.env`，不得寫進任何文件或回報。
