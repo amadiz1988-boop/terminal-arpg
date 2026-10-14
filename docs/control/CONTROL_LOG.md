@@ -1,3 +1,19 @@
+## 2026-10-14T16:11:24+08:00 | G8L-184 / G8L-189 / G8L-212 | 專案管家 16:09 裁定：名額以卡為單位；最後名額保留手機修正；CONTROL_LOG 防衝突
+
+Refs G8L-184, Refs G8L-189, Refs G8L-212。執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（本筆為流程裁定記錄，無程式碼產出）。專案管家 16:09 裁定。
+
+1) 名額數法：以卡為單位。同一張卡不管開了幾個 PR、是 Web 還是 Native，都算一組。因此 Web #70 與 #71（皆屬 G8L-184）合起來是一組，目前為 9/10。
+
+2) 最後 1 個名額保留給 Claude 正在做的手機畫面縮放修正（G8L-212），使用者要求盡快上線。G8L-189 等下一個名額空出來再推。
+
+3) 手機修正的 PR 一開，馬上用 sol 做唯讀審查，優先處理。
+
+4) 新規則（防止 CONTROL_LOG 衝突標記再發生）：每個 run 推送 CONTROL_LOG 前先 `git pull --rebase`，推完檢查檔案裡沒有衝突標記（<<<<<<<／=======／>>>>>>>）。本 run 已遵守：編輯前 pull --rebase，推後驗證。
+
+5) 時間補正：Linear 留言 7f2f8704（G8L-205）與 72ea5376（G8L-193）實際張貼時間約為 2026-10-14 16:04 台灣時間（createdAt 08:04Z），不是條目內寫的「16:1x」。補正回覆將貼在各該留言執行緒。
+
+本条 CONTROL_LOG 單檔 UTF-8 commit -F／pull --rebase／普通 push；不 force push；不更動 _tmp_clog.md、不觸碰 bc9a3a33。推送後同步 Linear（G8L-184、G8L-189 同文；G8L-205／G8L-193 時間補正）。
+
 ## 2026-10-14T16:07:00+08:00 | G8L-205／G8L-184 | Native #11 DONE；r2 歸檔 START；184-package-json 推送 START
 
 執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（流程操作）。專案管家 15:55／15:57 授權。
