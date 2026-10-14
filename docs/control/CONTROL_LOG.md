@@ -1,3 +1,14 @@
+## 2026-10-15T05:19:49.4093970+08:00 | G8L-102 | main-ci-baseline-run START
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 第 9 行核對，服務端實際模型未另量測。
+- 工作：從最新 main 9c77a8af581dafe4ed40e7ec36493630ec4781d9 建立 fix/G8L-102-main-ci-baseline，只修 KRM auction-media/auction-service import closure 與 player-protocol minimap REQUEST_SIGNAL_MISMATCH 三個既存失敗。
+- 新 worktree：C:/Users/Administrator/.codex/worktrees/main-ci-baseline-run/repo；C 槽來源 100MiB、E 槽專用依賴與測試 2GiB 容量預檢 PASS；npm ci exit 0。
+- 產品推送尚未執行；本筆單檔 commit 與普通 push 至 control-log 完成後才推產品分支。CI 正在重現，review 與 PR 尚未執行。
+- PR cap 初次查得 Web 6、Native 5，G8L-125 與 G8L-105 配對後 9 組；開 PR 前再查，達 10 組即 WAITING_CAP。
+- 完整本機 ci.yml、精確 PR head 的 fresh-context 獨立 review CLEAN、無其他未結束 MERGE START 後，才寫 MERGE START、PR 指定留言並 match-head 合併。使用者 08:49 授權，以本機 CI 代替。
+- 不部署、不重啟、不動 Production、不 force、不推 main、不改保護、不終止其他 run 程序，hidden windows only。外部留言限本次指定 PR 操作，Linear 未授權而未執行。
+- 下一步：重現、最小修正、完整 CI、一般推送、PR cap、獨立審查與條件式合併；RESULT.md 保存全部結果。此筆自身 commit/push 尚未執行；全專案進行中分支數未確認。
+
 ## 2026-10-15T05:06:00+08:00 | G8L-211 / G8L-231 | g98-sync-merge-run RESULT BLOCKED
 
 - model=gpt-6.1-sol effort=ultra；launcher 核對。Web #98 一般 merge／普通 push 完成，新 head=ef9ccd8b2a31a683d063200cc62f5d337b796b39；雙 parent=f3de89394e278db1941df4d1d4a4c934ce01a9be、9c77a8af581dafe4ed40e7ec36493630ec4781d9。唯一 registry 衝突保留雙方工具，JSON／ID 唯一性 PASS；沒有 rebase。
