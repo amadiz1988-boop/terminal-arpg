@@ -1,3 +1,13 @@
+## 2026-10-15T02:25:50+08:00 | G8L-102 | START LINT BASELINE
+- model=gpt-6.1-sol effort=ultra，來源為本次 session turn_context。
+- 工作：移除 b65ad229 的三個檔頭 lint 停用註解，實際修正 main 的 27 項 lint 錯誤，拆分 dashboard 結構預算超標區塊。
+- 分支：fix/G8L-102-lint-baseline；遠端已推送來源 b65ad229de8389e7c1e7898221dc085292fa3e53；本機 main merge bcfe71c7beff40698cab239e4e1fdc844dc6f41f 尚未推送；origin/main=e16640d3a0182607e046c4d664331b50d3e7f150。
+- 推送：任務修正尚未提交或推送；本筆日誌先獨立提交至 control-log 並同步 Linear。
+- 測試：結構預算重現 dashboard.mjs 13420 行，上限 13397；npm ci PASS；完整 npm test、npm run lint 與 TypeScript 檢查待執行，log 保存於本 worktree 的 _logs/。
+- 部署：NOT_RUN；Production touch=0；服務啟停=0；不建立 PR、不推 main、不 force push、不使用 Serena。
+- 下一步：完成最小修正、完整驗證、正常推送任務分支，寫未提交 RESULT.md 並回報 READY_FOR_PR。
+- 待決策：無工程授權缺口。G8L-102 現有 Linear 卡標題為 Server Control Center 且狀態 Done，依本次派工指定卡號同步，不變更其狀態。全專案進行中分支數未盤點。
+
 ## 2026-10-15T02:24:01+08:00 | G8L-232 | START BLOCKED RESULT 同步
 - model=gpt-6.1-sol effort=ultra
 - STATUS: BLOCKED。G8L-232 程式已實作並推送，完整流程停在原始 Web main 的本機 CI 閘門。
