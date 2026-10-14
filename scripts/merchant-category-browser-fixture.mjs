@@ -33,7 +33,11 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
   if (!worldTree) { native.map='prontera'; native.shops[0].targetMap='prontera'; native.shops[0].npcName='ToolDealer'; }
   let sessionScope='fixture-session-a', accountId=2000163, nextMode='CONFIRMED';
   const commands=new Map(), delays=new Map(), failures=new Set();
-  const metrics={postCount:0,intents:[],catalogRequests:[]};
+  const holds=new Map(), t0=Date.now();
+  const metrics={postCount:0,intents:[],catalogRequests:[],raceLog:[]};
+  // Test-only switches: BUY_EFFECT_OFF drops the BUY state change; DISABLE_STALE_GUARD serves a
+  // copy of merchant-ui.mjs without the ticket check (negative control), product file is untouched.
+  const buyEffectOff=process.env.MERCHANT_FIXTURE_BUY_EFFECT_OFF==='1', staleGuardOff=process.env.MERCHANT_FIXTURE_DISABLE_STALE_GUARD==='1';
   const server=createServer(async(req,res)=>{try {
     const url=new URL(req.url,'http://fixture'),p=url.pathname;
     if(p==='/') { res.writeHead(200,{'content-type':'text/html; charset=utf-8'}); return res.end(page); }
@@ -43,6 +47,8 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
       let text='';for await(const chunk of req)text+=chunk;const data=JSON.parse(text||'{}');
       if(data.fail)failures.add(data.fail);
       if(data.delay)delays.set(data.delay.category,Math.max(0,Math.min(2000,data.delay.ms)));
+      if(data.hold)holds.set(data.hold,{});
+      if(data.release){const h=holds.get(data.release);if(h){holds.delete(data.release);h.release?.();}}
       if(data.version)native.shops[0].buy[0].unitPrice++;
       if(data.session)sessionScope=String(data.session);
       if(data.charId)native.charId=Number(data.charId);
@@ -59,7 +65,10 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
       if(failures.delete(category)){metric.status=503;return json(res,503,{error:'ISOLATED_CATEGORY_FAILURE'});}
       const result=projectMerchantCategory(structuredClone(native),{accountId,sessionScope,params:url.searchParams});
       metric.buyRows=result.shops.reduce((n,s)=>n+s.buy.length,0);metric.bytes=Buffer.byteLength(JSON.stringify(result));
-      await wait(delays.get(category)||0);return json(res,200,result);
+      const start=Date.now()-t0;
+      if(holds.has(category)){const h=holds.get(category);await new Promise(r=>{h.release=r;});}
+      await wait(delays.get(category)||0);
+      json(res,200,result);metrics.raceLog.push({category,start,end:Date.now()-t0});return;
     }
     const match=/^\/api\/ro\/agents\/(\d+)\/ownership\/commands(?:\/([0-9a-f-]+))?$/i.exec(p);
     if(match && Number(match[1])!==native.charId)return json(res,403,{error:'character_ownership_mismatch'});
@@ -81,7 +90,7 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
         inventoryIndex:operation==='BUY'?-1:row.inventoryIndex,quantity:payload.quantity,unitPrice:row.unitPrice,totalAmount:row.unitPrice*payload.quantity,
         zenyBefore:native.zeny,inventoryGenerationBefore:native.inventoryGeneration};
       const mode=nextMode;nextMode='CONFIRMED';metrics.postCount++;metrics.intents.push(payload);
-      if(mode==='CONFIRMED') {
+      if(mode==='CONFIRMED'&&!buyEffectOff||mode==='CONFIRMED'&&operation==='SELL') {
         native.revision++;native.inventoryGeneration++;native.zeny+=(operation==='BUY'?-1:1)*receipt.totalAmount;
         let item=native.inventory.find(r=>r.itemId===row.itemId);
         if(!item){item={inventoryIndex:8,itemId:row.itemId,amount:0};native.inventory.push(item);}
@@ -92,6 +101,10 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
       }
       Object.assign(receipt,{zenyAfter:native.zeny,inventoryGenerationAfter:native.inventoryGeneration,resultingRevision:native.revision});
       commands.set(payload.commandId,{mode,receipt});return json(res,202,{command:{status:'QUEUED',commandId:payload.commandId}});
+    }
+    if(staleGuardOff&&p==='/merchant-ui.mjs'){
+      const body=(await readFile(resolve(dash,'merchant-ui.mjs'),'utf8')).replaceAll('ticket !== this.selection','false').replaceAll('ticket === this.selection','true');
+      res.writeHead(200,{'content-type':'text/javascript'});return res.end(body);
     }
     if(/^\/(?:[a-z0-9_.-]+\/)*[a-z0-9_.-]+\.(mjs|js|css)$/i.test(p)) {
       const file=resolve(dash,`.${p}`);

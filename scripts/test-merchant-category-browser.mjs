@@ -32,6 +32,7 @@ try {
     const select = async id => { await category(id).click(); await settled(); };
     const cases = [];
     await page.goto(origin); await page.waitForFunction(() => window.fixtureReady);
+    if (process.env.MERCHANT_INJECT_COLUMNS) await page.addStyleTag({ content: `[aria-label="商品分類"]{grid-template-columns:repeat(${Number(process.env.MERCHANT_INJECT_COLUMNS)},minmax(0,1fr)) !important}` });
     assert.equal(await rows.count(), 8); assert.equal(count('popular'), 1);
     assert.equal(await page.locator('[data-category]').count(), 9);
     assert.equal(await page.getByText('全部商品', { exact: true }).count(), 0);
@@ -50,13 +51,30 @@ try {
     assert.equal(await rows.count(), 8); assert.equal(count('popular'), 1);
     cases.push('REOPEN_STATE_ONLY_CACHE_REUSE');
     const beforeTransaction = metrics().length, posts = fixture.metrics.postCount;
-    await rows.first().fill('1'); await rows.first().dispatchEvent('input');
+    const wallet = page.locator('.town-service-foot > span').first();
+    const readZeny = async () => Number((await wallet.textContent()).replace(/[^0-9]/g, ''));
+    const buyRow = rows.first().locator('xpath=ancestor::*[contains(@class,"town-service-trade-row")][1]');
+    const buyName = (await buyRow.locator('.town-service-trade-name').textContent()).trim();
+    const buyPrice = Number((await buyRow.locator('.town-service-price').textContent()).replace(/[^0-9]/g, ''));
+    const buyQty = 2, itemId = Number(await rows.first().getAttribute('data-item-id'));
+    const bagCount = async () => page.evaluate(n => [...document.querySelectorAll('.town-service-bag-grid .town-service-slot')]
+      .map(b => b.getAttribute('aria-label').match(/^背包 (.+) (\d+) 個/)).filter(m => m && m[1] === n).reduce((t, m) => t + Number(m[2]), 0), buyName);
+    const zenyBeforeBuy = await readZeny(), bagBeforeBuy = await bagCount();
+    assert.ok(zenyBeforeBuy > 0 && buyPrice > 0, JSON.stringify({ zenyBeforeBuy, buyPrice }));
+    await rows.first().fill(String(buyQty)); await rows.first().dispatchEvent('input');
     await page.locator('.town-service-foot button.primary').click();
     await page.waitForFunction(() => window.fixture.controller.state === 'CONFIRMED');
     assert.equal(fixture.metrics.postCount, posts + 1);
-    assert.ok(metrics().slice(beforeTransaction).every(r => r.category === null && r.buyRows === 0));
+    const buyIntent = fixture.metrics.intents.at(-1);
+    assert.equal(buyIntent.action, 'service_shop_buy'); assert.equal(buyIntent.itemId, itemId); assert.equal(buyIntent.quantity, buyQty);
+    const readbacks = metrics().slice(beforeTransaction);
+    assert.ok(readbacks.length > 0 && readbacks.every(r => r.category === null && r.buyRows === 0 && r.status === 200 && r.bytes > 0), 'BUY requires non-empty state readback');
     assert.equal(count('popular'), 1);
     assert.match(await page.locator('#merchantStatus').textContent(), /資料已更新/);
+    const zenyAfterBuy = await readZeny(), bagAfterBuy = await bagCount();
+    assert.equal(zenyAfterBuy, zenyBeforeBuy - buyPrice * buyQty, `DOM Zeny ${zenyBeforeBuy} -> ${zenyAfterBuy}, expected -${buyPrice * buyQty}`);
+    assert.equal(bagAfterBuy, bagBeforeBuy + buyQty, `DOM backpack ${buyName} ${bagBeforeBuy} -> ${bagAfterBuy}, expected +${buyQty}`);
+    report.buyEffect = { itemId, buyName, buyPrice, buyQty, zenyBeforeBuy, zenyAfterBuy, bagBeforeBuy, bagAfterBuy };
     cases.push('BUY_RECEIPT_STATE_READBACK_NO_CATEGORY_FETCH');
     await page.getByRole('tab', { name: '販賣', exact: true }).click();
     assert.equal(await page.locator('[aria-label="商品分類"]').isVisible(), false);
@@ -95,11 +113,27 @@ try {
     await page.getByRole('button', { name: '重試分類', exact: true }).click(); await settled();
     assert.equal(await rows.count(), 73); assert.equal(count('armor'), 3);
     cases.push('ERROR_RETRY');
-    await config({ delay: { category: 'weapons', ms: 350 } });
-    await category('weapons').click(); await category('consumables').click(); await settled();
-    await page.waitForTimeout(450);
-    assert.equal(await rows.count(), 15); assert.equal(await category('consumables').getAttribute('aria-selected'), 'true');
-    const weaponsCount = count('weapons'); await select('weapons'); assert.equal(count('weapons'), weaponsCount);
+    // Deterministic gate: the earlier weapons response is held until the later consumables one completed.
+    const raceStart = fixture.metrics.raceLog.length, weaponsCount = count('weapons');
+    await config({ hold: 'weapons' });
+    await category('weapons').click(); await category('consumables').click();
+    await page.waitForFunction(() => window.fixture.controller.category === 'consumables' && !window.fixture.controller.categoryLoading);
+    await page.waitForTimeout(100);
+    await config({ release: 'weapons' });
+    await page.waitForFunction(() => !window.fixture.controller.inflight.size);
+    await page.waitForTimeout(200);
+    const raceLog = fixture.metrics.raceLog.slice(raceStart);
+    const w = raceLog.find(r => r.category === 'weapons'), c = raceLog.find(r => r.category === 'consumables');
+    assert.ok(w && c, JSON.stringify(raceLog));
+    const race = { requestOrder: ['weapons', 'consumables'], completionOrder: [...raceLog].sort((x, y) => x.end - y.end).map(r => r.category),
+      overlapMs: Math.min(w.end, c.end) - Math.max(w.start, c.start), weaponsStart: w.start, weaponsEnd: w.end, consumablesStart: c.start, consumablesEnd: c.end };
+    assert.ok(w.start < c.start && c.end < w.end && race.overlapMs > 0 && w.end - c.start < 1500, JSON.stringify(race));
+    report.race = race; console.log('RACE_ORDER ' + JSON.stringify(race));
+    assert.equal(await rows.count(), 15, 'stale weapons response must not replace the latest consumables request');
+    assert.equal(await category('consumables').getAttribute('aria-selected'), 'true');
+    assert.equal(await category('weapons').getAttribute('aria-selected'), 'false');
+    assert.equal(await page.evaluate(() => window.fixture.controller.category), 'consumables');
+    assert.equal(count('weapons'), weaponsCount + 1); await select('weapons'); assert.equal(count('weapons'), weaponsCount + 1);
     cases.push('FAST_SWITCH_OUT_OF_ORDER_CACHE');
     // Use one real character identity with distinct synthetic auth sessions.
     await page.evaluate(() => window.fixture.controller.reset());
@@ -123,13 +157,22 @@ try {
         truncatedLabels: [...strip.querySelectorAll('[data-category]')].filter(b => b.scrollWidth > b.clientWidth + 1).length,
         selectedVisible: (() => { const a = strip.querySelector('[aria-selected="true"]').getBoundingClientRect();
           return a.left >= category.left - 1 && a.right <= category.right + 1; })(),
+        rowCounts: Object.values(Object.groupBy(buttons, b => Math.round(b.top))).map(g => g.length),
+        columnXs: [...new Set(buttons.map(b => Math.round(b.left)))].sort((x, y) => x - y),
+        alignedButtons: (() => { const xs = [...new Set(buttons.slice(0, 3).map(b => Math.round(b.left)))];
+          return buttons.filter(b => xs.some(x => Math.abs(x - b.left) <= 1)).length; })(),
         categoryRows: new Set(buttons.map(b => Math.round(b.top))).size,
         listHeight: document.querySelector('.town-service-trade-list').getBoundingClientRect().height,
         rows: document.querySelectorAll('.town-service-trade-row').length };
     });
     assert.ok(layout.scrollWidth <= device.width + 1, JSON.stringify(layout));
     assert.ok(layout.frameLeft >= 0 && layout.frameRight <= device.width + 1, JSON.stringify(layout));
-    if (device.name === 'desktop') assert.ok(layout.clippedCategories === 0 && layout.categoryRows === 3 && layout.truncatedLabels === 0, JSON.stringify(layout));
+    if (device.name === 'desktop') {
+      assert.ok(layout.clippedCategories === 0 && layout.categoryRows === 3 && layout.truncatedLabels === 0, JSON.stringify(layout));
+      assert.deepEqual(layout.rowCounts, [3, 3, 3], JSON.stringify(layout));
+      assert.equal(layout.columnXs.length, 3, JSON.stringify(layout));
+      assert.ok(layout.alignedButtons === 9, JSON.stringify(layout));
+    }
     else assert.ok(layout.categoryRows === 1 && layout.categoryHeight <= 40, JSON.stringify(layout));
     assert.ok(layout.selectedVisible && layout.listHeight >= 100, JSON.stringify(layout));
     assert.deepEqual(errors, []);
