@@ -1,3 +1,12 @@
+## 2026-10-14 22:50 +08:00 | G8L-226 | START 攻擊音效標準化（阿修羅關東煮短劍誤播拳擊音）
+- model=claude-sonnet-5-5 effort=medium（Claude Code session，任務檔 runs/attack-sfx/TASK.md）
+- Web 分支 feat/G8L-226-attack-sfx（worktree attack-sfx-web），Native 分支 feat/G8L-226-attack-sfx（worktree attack-sfx-native），皆從 origin/main 起
+- 範圍：查攻擊／受擊音效來源、產出 job+武器類型對照表、找短劍誤播拳擊音根因、最小修正與測試
+- 禁：production 目錄、全碟搜尋、憑證、force push、push main、merge、部署、PR、Linear 留言
+- 推送、測試、部署：尚未執行
+
+Refs G8L-226
+
 ## 2026-10-14T22:41:47+08:00 | G8L-222 | RESULT 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
 
 model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST，未做 live 交易與正式驗證。
