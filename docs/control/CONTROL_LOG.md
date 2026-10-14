@@ -1,3 +1,13 @@
+## 2026-10-15T03:46:44+08:00 | G8L-231 | START map 重啟複審修正
+
+- model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1 命令列；服務端模型未另量測。
+- repo=amadiz1988-boop/terminal-arpg；分支 fix/G8L-231-map-restart；起始 HEAD=0d2d4d39710864cc48eebc4e7cfa82ce96716dd2，本地與遠端 ls-remote 再核對一致。
+- run=C:/Users/Administrator/.codex/worktrees/g231-fix-run；fresh bare clone 加 git worktree add ./terminal-arpg；舊 g231-run/terminal-arpg 唯讀保留。
+- 範圍：REPORT.md 3 High 與 5 Medium，舊 exe 備份及自動復原、console 隔離、逐階段期限及 receipt、helper 失敗早報、launcher 版本、state 並發、SYSTEM 邊界、換檔前 SHA。4 Low 依使用者要求 NO_FIX，列 RESULT 與 PR body 草稿。
+- 驗收：mock/模擬回歸、相關 vitest/lint/typecheck、同 run 乾淨脈絡獨立逐項 CLEAN 複審後，僅 fast-forward push 原任務分支。產品預估 6 至 10 檔約 600 至 900 行。
+- 容量 preflight PASS：預估 1073741824 bytes，freeBytes=128579276800，remainingBytes=127505534976。START 本筆提交、推送及 Linear 同文同步尚未執行。
+- PRODUCTION_TOUCHED=NO；服務、正式機資料、實機 console／停機測量、PR、合併、部署皆 NOT_RUN；不 force、不推 main、不改保護、不 kill 非本 run 程序、不改 transaction/lease/production 控制檔、不用付費工具或 Serena。
+- 下一步：最小修正及 mock 驗證；正式 SYSTEM console 與停機秒數待使用者醒著另行授權。全專案進行中分支數未確認；待產品決策無。
 ## 2026-10-15T03:41:04.241+08:00 | G8L-125 | RESULT web PR+review NOT CLEAN
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；依使用者與本 run launcher 核對，服務端模型未另量測，Serena off。
