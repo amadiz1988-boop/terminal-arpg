@@ -11,13 +11,14 @@ import {writeNewBytes,assertExecutorAllocationGates} from './krm-durable-record.
 import {readWebSqlState} from './krm-web-only-executor.mjs';
 import {manifestDigest} from './web-complete-manifest.mjs';
 import {canonicalLiveAuthority} from './krm-v2-authority.mjs';
+import {GACHA_CLOSED_CONTROL_TRANSACTION} from './krm-release-data.mjs';
 
 export const GACHA_CLOSURE_SCHEMA='g8l169-gacha-predispatch-closure-v1';
 export const GACHA_CLOSURE_REF='refs/heads/pin/gacha-predispatch-close';
 export const GACHA_CLOSURE_ACTIONS=Object.freeze(['predispatch-precheck','close-predispatch']);
 export const GACHA_CLOSURE_DECISION='CONTROL_LOG_65867f73_GACHA_RECOVER_PROMPT';
 export const GACHA_CLOSURE_PINS=Object.freeze({
-  transaction:'PC10_G8L169_WEBCD9E_FORWARD_20261014',owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
+  transaction:GACHA_CLOSED_CONTROL_TRANSACTION,owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
   leaseId:'4ae56880-ce65-4d9e-acc9-e787bc0eec66',fence:42,priorPid:35788,
   tooling:'cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11',ui:'cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11',
   fingerprint:'ED4F195E7C6DED989AB53AB50C1D6D8A483173E420C3C98C568C12F857CBAFD6',

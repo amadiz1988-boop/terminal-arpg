@@ -8,7 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {sealReleaseData,validateReleaseData,fixedExecutorIdentity,dataHash,bytesHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA,WEB_PRIVATE_ADD,validatePrivateAdditionPackage} from './krm-release-data.mjs';
 import {createGachaPrivateCandidate} from './krm-gacha-private-assets.mjs';
 import {validateCutover,AUTHORITY_REF,AUTHORITY_PATH,REPOSITORY} from './krm-v2-authority.mjs';
-import {effectivePredecessorInventoryHash} from './krm-rollover-admission.mjs';
+import {effectivePredecessorInventoryHash,readClosedControlPredecessor} from './krm-rollover-admission.mjs';
 import {STATE,hash,read,sameHash,at,reference,verifyReference,assertRoot} from './krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from './krm-successor-contract.mjs';
 import {webRuntimeDeletionClass,webRuntimeReleasePaths,cachedReader,runtimeSupportChanges,assertRuntimeSupportEvidence,WEB_RUNTIME_SOURCE_CLASSES,assertGachaPrivateAssetInventory,GACHA_PRIVATE_ASSET_ROWS,GACHA_ASSET_RECORD_PATH} from './web-runtime-source-policy.mjs';
@@ -105,7 +105,7 @@ export function gitSourceTree(root,sha){
 // ---------- predecessor (read-only) ----------
 // Mirrors the direct FINALIZED Native path of precheckCompositePredecessor and the
 // executor baseline: identities are recomputed from hash-verified terminal records.
-export function readFinalizedPredecessor(root,transaction){
+export function readFinalizedPredecessor(root,transaction,{closureOptions={}}={}){
   need(txId(transaction),'PREDECESSOR_TRANSACTION');
   const tx='.local/ro-stack/krm-transactions/'+transaction,file=n=>at(root,tx+'/'+n);
   need(fs.existsSync(file('journal.json')),'PREDECESSOR_JOURNAL_REQUIRED');
@@ -123,14 +123,16 @@ export function readFinalizedPredecessor(root,transaction){
   }
   need(!fs.existsSync(at(root,KRM_LEASE))&&!fs.existsSync(at(root,KRM_PENDING)),'ACTIVE_LEASE_OR_PENDING');
   const state=read(at(root,STATE));
-  // A later FAILED_CLOSED control fence is a different predecessor contract; stop instead of guessing it.
   // An older retained failure marker is legal (assertBundleRelease "retained" branch).
   const marker=state.last_failed_transaction_closure,latest=state.latest_deployment_transaction_state;
-  need(state.current_deploy_id===transaction&&state.fencing_generation===fr.fencing_generation&&
-    state.deployment_lease==='RELEASED'&&!state.pending_krm_transaction&&
+  need(state.current_deploy_id===transaction&&state.deployment_lease==='RELEASED'&&!state.pending_krm_transaction,'PREDECESSOR_NOT_CURRENT');
+  const direct=state.fencing_generation===fr.fencing_generation;
+  need(direct?
     (!marker||Number.isSafeInteger(marker.fencing_generation)&&marker.fencing_generation<fr.fencing_generation)&&
     latest?.transaction_id===transaction&&latest.status==='FINALIZED'&&latest.fence===fr.fencing_generation&&
-    latest.revision===journal.revision&&sameHash(latest.receipt_sha256,finalRef.sha256),'PREDECESSOR_NOT_CURRENT');
+    latest.revision===journal.revision&&sameHash(latest.receipt_sha256,finalRef.sha256):
+    state.fencing_generation===fr.fencing_generation+1&&latest?.status==='FAILED_CLOSED'&&
+    marker?.transaction_id===latest.transaction_id&&marker.fencing_generation===state.fencing_generation,'PREDECESSOR_NOT_CURRENT');
   const bundle=verifyReference(root,fr.bundle),bundleDir=tx+'/bundle';
   need(JSON.stringify(bundle.release)===JSON.stringify(fr.release)&&Array.isArray(bundle.files)&&bundle.files.length>0&&
     Array.isArray(bundle.sql),'PREDECESSOR_BUNDLE_IDENTITY');
@@ -147,10 +149,12 @@ export function readFinalizedPredecessor(root,transaction){
     return {path:r.path,sha256:r.sha256.toUpperCase(),size:fs.statSync(f).size,source_class:r.source_class};
   });
   need(new Set(files.map(r=>r.path.toLowerCase())).size===files.length,'PREDECESSOR_INVENTORY_COLLISION');
+  const product={deploy_id:transaction,fence:fr.fencing_generation,receipt_sha256:finalRef.sha256,
+    inventory_sha256:effectivePredecessorInventoryHash(files),native_sha:fr.release.native_sha,asset_sha:fr.release.asset_sha},
+    control=direct?{transaction_id:transaction,fence:fr.fencing_generation,revision:journal.revision,status:'FINALIZED',receipt_sha256:finalRef.sha256}:
+      readClosedControlPredecessor(root,{product,journal,release:fr.release,state,closureOptions});
   return {
-    product:{deploy_id:transaction,fence:fr.fencing_generation,receipt_sha256:finalRef.sha256,
-      inventory_sha256:effectivePredecessorInventoryHash(files),native_sha:fr.release.native_sha,asset_sha:fr.release.asset_sha},
-    transaction:{transaction_id:transaction,fence:state.fencing_generation,revision:journal.revision,status:'FINALIZED',receipt_sha256:finalRef.sha256},
+    product,transaction:control,
     files,sql:bundle.sql,config:bundle.config||[],releaseData,
     asset_identity:{asset_release:manifest.asset_release,asset_manifest_sha256:manifest.asset_manifest_sha256,asset_package_sha256:manifest.asset_package_sha256},
   };
@@ -159,7 +163,7 @@ export function readFinalizedPredecessor(root,transaction){
 // ---------- release ----------
 // Pure derivation from a verified predecessor and the exact Git tree. No hard-coded hashes.
 export function deriveWebRelease({predecessor:p,source,webRef,owner,transaction,productVersion,executor,privateAddition}){
-  need(ownerId(owner)&&txId(transaction)&&transaction!==p.product.deploy_id,'RELEASE_IDENTITY');
+  need(ownerId(owner)&&txId(transaction)&&transaction!==p.product.deploy_id&&transaction!==p.transaction.transaction_id,'RELEASE_IDENTITY');
   need(sha40(executor?.sha)&&hex64(executor?.fingerprint),'EXECUTOR_IDENTITY');
   need(/^refs\/heads\/[A-Za-z0-9_./-]+$/.test(webRef||'')&&sha40(source?.sha),'WEB_SOURCE');
   const prior=new Map(p.files.map(r=>[r.path,r])),changes=[],next=new Map(prior);
