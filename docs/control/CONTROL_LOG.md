@@ -1,3 +1,10 @@
+## 2026-10-14T16:47:07+08:00 | G8L-171 | Web #68 08236333 差異複審開始
+
+- 執行者：Claude Cli 管家，模型 claude-opus-5-5，effort medium；唯讀工具（Read/Grep/Glob、git diff/log/show），正式機目錄 Read/Grep deny，不讀取正式機目錄。
+- 範圍：Web #68 b9c4db46..082363339c61738ae0a202646eb1a7d010429e3c（commit 08236333，13 檔 +357/-60），新 detached worktree tmp/r68d2。上次 RESULT 633e23a2 為 NOT CLEAN（無 HIGH，3 個 MEDIUM）。本次請求 CONTROL_LOG 3c5e8c9a、PR 留言 6164454099。
+- 核對 DECISIONS_1603：(1) DASHBOARD_START 失敗自動 rollback；(2) 無 deploy-receipt 也有真正的 rollback 入口；(3) recovery_continuation 在新 head 重新登記；(4) 先前 LOW 全部修好且有測試；另標出任何新 HIGH/MEDIUM，並判斷 fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）。
+- 同一 head 本機 CI 已通過（CONTROL_LOG 73d22a95 後續 LOCAL_CI_PASS），本次不重跑。不改程式碼、不 merge、不 force push。
+
 ## 時間 | 卡號 | 標題
 ## 2026-10-14T16:46:05+08:00 | G8L-184 | Web PR #70 整併完成 RESULT，待 Opus release 審查
 
