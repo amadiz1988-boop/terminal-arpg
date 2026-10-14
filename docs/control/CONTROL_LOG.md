@@ -1,3 +1,13 @@
+## 2026-10-15T03:28:03+08:00 | G8L-232 | START fix run v162
+- model=gpt-6.1-sol effort=ultra；CLI 0.162.1，依本 run launch-v162.ps1 命令列核對；服務端模型未另量測。
+- run=C:/Users/Administrator/.codex/worktrees/g232-fix-run；沿用 g232-web / g232-native，分支均 feat/G8L-232-test-gm-commands。
+- PR head 已透過核准 gh.cmd 核對：Web #93=e2379378cc1b45f7e293f63baa5eb23ce2e4378a；Native #18=c1e82b1b39c16364343777ab0ed251aefdbd0e0e，均 OPEN。
+- 範圍：最小修正 F1 requestId 重送、F2 CAS 拒絕副作用、F3 AUTO_FARM intent、F4 commit/readback 分類；套用 DECISIONS 的 GM denylist、Dashboard transport 預設 OFF、指令名稱稽核、其他 Low PR 留言與測試。
+- 獨立固定 final head 複審 CLEAN 後才讀最新 DECISIONS、MERGE START 同步、逐件 admin match-head merge、單項部署 v2、設定150112/QATester74並執行四項世界樹驗收；非 CLEAN 停報。
+- 產品推送、合併、部署、DB、重啟、角色設定、live QA 尚未執行；禁止 force/main直推、修改保護、終止非本run程序或繞過自動審查。前輪 untracked 產物保留。
+- 驗收區分 source/offline double、CI、Production、Browser。既有 main 失敗另列，保持既有證據並且不擴修。
+- 本筆日誌提交/推送及 Linear 同步尚未執行；下一步為同步 START 後修正。本案沒有新增分支/工作樹；全專案進行中分支總數未確認。
+
 ## 2026-10-15T03:24:58+08:00 | G8L-102 / G8L-211 | RESULT 舊 PR 六件保留，開 Web #95，G8L-211 待名額
 
 - 不確定事項：Web #81/#62、Native #5/#8/#9/#14 仍未同時符合目前head獨立CLEAN與CI通過；新#95 Actions FAILURE原因未確認；G8L-211的兩個G8L-227 wake base尚未main，名額10/10故待開。
