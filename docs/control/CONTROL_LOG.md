@@ -14735,3 +14735,10 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 ## 21:32 | G8L-125 | START 77 件不可交易道具清單（只讀）
 - 依專案管家 21:30 指派。codex PID 18712（launcher 36392），model=gpt-6.1-sol effort=ultra，hidden、BelowNormal。
 - worktree items77-run（detached origin/main 6678ce85），產出 G8L-125_untradeable_77.md；只讀，不 commit/push/PR。
+
+## 2026-10-14 21:32 | G8L-125 | START g125-wrapup-run
+- model=gpt-6.1-sol effort=ultra service_tier=default
+- 授權：專案管家 21:30（轉達使用者，平行開窗）
+- worktree: .codex\worktrees\g125-wrapup-run（detached 8e76c540，接續 krmfix-run：pin 171899ce / START de76d8eb / RESULT 013b1dc7）
+- PID: launcher powershell 19208 → node 46644 → codex 37008（BelowNormal，hidden）
+- 目標：記錄使用者 21:23 裁定（轉蛋可直接扣倉庫卡片）至 QUESTIONS.md 與 Linear；必要時實作＋測試＋本機 CI；清 krmfix 暫存 __pycache__；PR 限 10 組內；不合併、不部署
