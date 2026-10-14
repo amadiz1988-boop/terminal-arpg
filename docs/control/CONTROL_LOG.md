@@ -1,3 +1,7 @@
+## 2026-10-15 01:25 START G8L-227 Native 58350bc 上線（Codex Cli 管家, model: Grok Bot executor, effort: low）
+- 單項：只換 map-server.exe，來源 fix/G8L-227-native-on-208b9d6 58350bc（base 208b9d6 推定 + 81e651e 戰鬥中脫戰進入 + 58350bc 換圖補給用 m1_switch_farm_rules 並記錄失敗點）。
+- 使用者 01:24 選方案 2：不建測試環境，直接上正式並實測；功能錯往前修，map 掛才換回。
+
 ## 2026-10-15 01:22:57 +08:00 | 完成
 - Linear 任務：G8L-178（既有交接補充，維持 Done）
 - 做了什麼：已將 GROK_MEMORY_INDEX.md（237 行）與 GROK_TEST_TOOL_INDEX.md（226 行）收進 GitHub main，補上固定 GitHub 入口並區分 main 的 PR #40 交接修正版與 H 歷史版本；其餘設計、素材、工具能力與歷史來源保留。
