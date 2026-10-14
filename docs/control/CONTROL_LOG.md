@@ -1,3 +1,54 @@
+## 2026-10-14T14:07:09+08:00 | G8L-191 | Native PR #7 LOCAL_CI_FAIL
+
+Verdict: LOCAL_CI_FAIL。g138_disabled 新增失敗，head exit=1、base exit=0。
+Head SHA: `0cdf1e3b11cf7c9c5ae1eb58058645b5586ca200`
+Base SHA: `efd82db5834a6e0460764f32c7e3fbd76431230b`
+
+Head 完整套件：87 項，64 PASS，23 FAIL。
+Base 完整套件：86 項，64 PASS，22 FAIL。
+有效獨立 CI：head 85 項 / 64 PASS / 21 FAIL；base 84 項 / 64 PASS / 20 FAIL。
+失敗名稱及 exit code 逐項相同：NO。已知基線由 G8L-202 追蹤。
+新增失敗：`tools/pa-command-contract/test-cr3-direct.py:g138_disabled`。
+Release x64 乾淨 Rebuild：head exit=0 / linked=True；base exit=0 / linked=True。
+Build linked 依據：建置 exit=0，且 login-server.exe、char-server.exe、map-server.exe、web-server.exe 均存在，artifact SHA-256 已保存。
+新增測試：`tools/pa-command-contract/test-stuck-farm-switch.py` exit=0。移除測試：無。
+
+| 測試名稱 | Head exit code | Base exit code |
+| --- | ---: | ---: |
+| `tools/pa-auto-farm-target/test-auto-farm-target-acquisition.mjs` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1AttackObserveSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1DeathMaintenanceSource.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-M1StopContinuation.ps1` | 1 | 1 |
+| `tools/pa-command-contract/Test-RefineNative.ps1` | 1 | 1 |
+| `tools/pa-command-contract/test-combat-observation-sql.py` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_baseline_delta` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_cash_fence` | 1 | 1 |
+| `tools/pa-command-contract/test-cr3-direct.py:g138_disabled` | 1 | 0 |
+| `tools/pa-command-contract/test-g112-supply-hub.py` | 1 | 1 |
+| `tools/pa-goal-blocked/Test-GoalBlockedSource.ps1` | 1 | 1 |
+| `tools/pa-hunt-safety/test-explicit-intent.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-funds-standby-travel.py` | 1 | 1 |
+| `tools/pa-hunt-safety/test-survival-routing.py` | 1 | 1 |
+| `tools/pa-idle-death/build-and-test-idle-death.ps1` | 1 | 1 |
+| `tools/pa-kafra-save/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-quarantine-idle-recovery/build-and-test.ps1` | 1 | 1 |
+| `tools/pa-reconnect-live-status/test-reconnect-live-status.ps1` | 1 | 1 |
+| `tools/pa-restart-restore/Test-PaRestartRestore.ps1` | 1 | 1 |
+| `tools/pa-rollout-gate/Test-PaRolloutGate.ps1` | 1 | 1 |
+| `tools/pa-shutdown-handoff/build-and-test-shutdown-handoff.ps1` | 1 | 1 |
+| `tools/pa-supply-recovery/test-supply-recovery.mjs` | 1 | 1 |
+
+CI 層級為 SOURCE / OFFLINE HARNESSES / CLEAN RELEASE BUILD；LOCAL_CI_PASS 表示符合任務要求的基線比較，套件實際失敗仍保留。
+canonical 聚合腳本另行執行，全部子測試亦逐個完整執行，後續項目不因聚合腳本提前退出而遺漏。
+兩側各排除兩個非獨立 CI 入口：Test-NativeLoader.ps1 需要獨立 materialized candidate/provenance；run_generated_registry_test.py 需要 Web 生成 registry fixture。排除及完整命令皆記於 manifest.json。
+CR3 g138_cash_fence 與 g138_baseline_delta 兩側原始呼叫均 exit=1，原因為缺少 --candidate-root 對應的歷史 candidate-char.cpp / candidate-protocol.hpp。原始結果列於上表，這兩項外部情境標為 NOT_RUN_AS_VALID_SCENARIO，與前次基線有效計數採相同分類。
+新增失敗證據：g138_disabled head compile.log 回報 C3861 farm_blocked_switch_allows_new_travel、persistent_agent_state_set_farm_switch_rules、persistent_agent_state_cancel_service_command、clear_recovery_block 未宣告，C2039 weight/max_weight 及 m1_switch_internal/m1_switch_command_id 不在 fixture 型別；base 同名案例 exit=0。
+Finding 處置：RETURN_TO_USER，修正抽取 harness 屬於後續 Native 原始碼工作，本任務限定 CI 執行與回報，保留 exact head。
+證據目錄：`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\head-evidence`、`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\base-evidence`；完整結果 results.json、建置 build.json、初始乾淨狀態 initial.json 與逐項 log。
+Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。Native source modification/push/merge=NO。
+原始任務：`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\PROMPT.md`；交付：`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\RESULT.md`。
+
 ## 2026-10-14T14:00:00+08:00 | G8L-206 | 專案管家分支裁定（更正 13:53）
 
 14:00 專案管家分支裁定（更正 13:53）
