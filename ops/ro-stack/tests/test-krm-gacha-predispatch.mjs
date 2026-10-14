@@ -91,7 +91,16 @@ test('execute, exact tuple and hash-bound proof are required',async t=>{
 });
 test('precheck honors the hash-bound SQL contract instead of silently using historical defaults',async t=>{
   const f=fixture(t,{sql_contract:{path:'missing-sealed-bundle.json',sha256:'a'.repeat(64)}});
-  await assert.rejects(precheckGachaPredispatch(f.args));
+  await assert.rejects(precheckGachaPredispatch(f.args),/KRM_EVIDENCE_HASH_CHANGED/);
+  assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
+  assert.equal(read(path.join(f.txRoot,'journal.json')).status,'READY');
+});
+for(const pid of [2147483646,process.pid])test('precheck and close reject an existing executor lock without changing its bytes: '+pid,async t=>{
+  const f=fixture(t),args=await proof(f),file=f.put(path.relative(f.root,f.txRoot)+'/executor.lock.json',{
+    transaction_id:P.transaction,pid,token:'original-lock',started_at:'2026-10-14T02:00:00Z'}),before=fs.readFileSync(file);
+  await assert.rejects(precheckGachaPredispatch(f.args),/^Error: KRM_EXECUTOR_BUSY$/);
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),pid===process.pid?/^Error: G95_CLOSURE_EXECUTOR_LOCK_PRESENT$/:/^Error: KRM_EXECUTOR_BUSY$/);
+  assert.deepEqual(fs.readFileSync(file),before);
   assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
   assert.equal(read(path.join(f.txRoot,'journal.json')).status,'READY');
 });

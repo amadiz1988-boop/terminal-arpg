@@ -114,7 +114,11 @@ async function inspect(c,token=null,originals=null){
     product_predecessor:c.pins.product,product_receipt_sha256:c.pins.productReceipt,plan_sha256:c.pins.plan,manifest_sha256:c.pins.manifest,
     anchors:anchors(c.pins),health,tooling,product_mutated:false,runtime_restarted:false}};
 }
-export async function precheckGachaPredispatch(args){return (await inspect(context(args))).proof;}
+export async function precheckGachaPredispatch(args){
+  const c=context(args);
+  check(!fs.existsSync(at(c.txRoot,'executor.lock.json')),'KRM_EXECUTOR_BUSY');
+  return (await inspect(c)).proof;
+}
 export async function closeGachaPredispatch(args,{lock}={}){
   const c=context(args);publication(c);
   check(path.isAbsolute(args.proofFile||'')&&sameHash(hash(args.proofFile),args.proofSha256),'GACHA_CLOSURE_PRECHECK_PROOF_REQUIRED');
