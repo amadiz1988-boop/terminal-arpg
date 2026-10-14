@@ -1,3 +1,15 @@
+## 2026-10-15T05:57:38.2814994+08:00 | G8L-125 | g125-merge-run MERGE START Web PR #96
+
+model=gpt-6.1-sol effort=ultra；使用者 08:49 授權，以本機 CI 代替。
+- amadiz1988-boop/terminal-arpg；exact reviewed head=dc175bb75048ba03d07f7d18775af8d5747094e5；分支feat/G8L-125-gacha-web-transaction。Native #16 已MERGED at9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a。
+- 合併main #100與#98，source-policy保留Auction/Gacha/PA imports，registry保留48tools/29gaps；兩行既有notifier fixture注入與一行原格位讀回最小修復。F1新回歸舊碼exit1，新碼19/19；F2 bootstrap finding已核對撤銷NO_FIX。
+- 新context reviewer Hubble/01a13c68-cbdf-7a30-8e8a-9038fb9fdeaf，完整17檔exacthead verdict=CLEAN（既定transport source範圍），reviewer已關閉；FINAL_REVIEW.md保存。
+- 同head Node22.23.3/Windows完整ci.yml五命令：npmci0、player-protocol1（62PASS/1既存Merchant錯誤）、KRM631PASS/1SKIP、structure0、scenario0；NEW failures=0，並不宣稱全綠。captured main1318242c同Merchant signature與6blob一致；額外Gacha19/19、entry/diff PASS，私有manifest兩側缺檔。
+- main剛前進至e4074575ff691b793cd5388cab3835be23cded66（#102僅修Merchant測試fixture一檔）。merge-tree HEAD/latestmain exit0，expected merged tree=c33d1846b450f8ecd717f48b5c6703a674011a7a，不再改產品head。合併後只重播該受影響protocol步驟。
+- 67筆MERGE START逐筆live gh intended repo/PR核對，activeOtherMergeStarts=0；web-merge-gate.json，expected control parent=22bb5c248e283c3ddc2e1ec95e205c87df4279ab。此筆單檔普通推送成功後才body-file留言及match-head合併，合併尚未執行。
+- Native/Web部署同項，map置換等待使用者醒來。本run不部署、不重啟、不SQL、不force、不main push、不改保護、不終止他人程序；Linear外部留言未直接授權而未執行。
+- 部署準備已找到現況加本項來源blocker、預設Gacha素材/record缺項與Web既揭露adapter/draw OPEN；僅參考staging，READY_TO_DEPLOY=NO。下一步merge讀回、受影響protocol重播與RESULT。
+
 ## 2026-10-15T05:54:42.6066351+08:00 | G8L-231 | g97-merge-run START
 
 - model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
