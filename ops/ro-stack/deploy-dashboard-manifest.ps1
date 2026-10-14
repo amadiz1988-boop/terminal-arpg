@@ -20,6 +20,7 @@ param(
   [string]$KrmTransaction,
   [ValidateSet('assets','web')][string]$KrmPhase,
   [switch]$KrmWebRecovery,
+  [ValidateRange(0,1740000)][int]$PayloadBudgetMilliseconds = 0,
   [switch]$TestMode,
   [int]$SimulateFailureAfter = 0,
   [switch]$SimulateStartFailure,
@@ -206,7 +207,7 @@ function Read-Plan {
     $target = Assert-WithinRoot -Root $production -RelativePath $relative
     if ((-not $Rollback -and -not (Test-Path -LiteralPath $source -PathType Leaf)) -or
         (-not $preimageAbsent -and -not (Test-Path -LiteralPath (Split-Path -Parent $target) -PathType Container)) -or
-        ($Rollback -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
+        ($Rollback -and -not ($V2RollbackContinuation -and $preimageAbsent) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
         (-not $Rollback -and -not $preimageAbsent -and -not (Test-Path -LiteralPath $target -PathType Leaf))) {
       throw "MANIFEST_FILE_MISSING:$relative"
     }
@@ -220,6 +221,11 @@ function Read-Plan {
     }
     if ($preimageAbsent -and -not $Rollback) {
       if (Test-Path -LiteralPath $target) { throw "TARGET_EXPECTED_ABSENT:$relative" }
+    } elseif ($Rollback -and $V2RollbackContinuation) {
+      if (Test-Path -LiteralPath $target -PathType Leaf) {
+        $current=Get-Sha256 $target
+        if ($current -ne $candidateHash -and ($preimageAbsent -or $current -ne $preimageHash)) { throw "CURRENT_HASH_MISMATCH:$relative" }
+      }
     } else {
       $expectedCurrent = if ($Rollback) { $candidateHash } else { $preimageHash }
       if ((Get-Sha256 $target) -ne $expectedCurrent) { throw "CURRENT_HASH_MISMATCH:$relative" }
@@ -318,7 +324,20 @@ function Assert-Topology($State, [int[]]$ExpectedNativePids = @(), [switch]$Allo
 }
 
 function Write-Receipt([string]$Path, $Value) {
-  Write-GovernanceJson -Path $Path -Value $Value -CreateNew
+  $bytes=ConvertTo-GovernanceJsonBytes $Value 30
+  $temporary=$Path+'.'+[guid]::NewGuid().ToString('N')+'.partial'
+  $stream=$null;$failure=$null
+  try {
+    $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null
+    [IO.File]::Move($temporary,$Path)
+  } catch { $failure=$_;throw }
+  finally {
+    try{if($stream){$stream.Dispose()}}catch{if($failure){$failure.Exception.Data['cleanup_error']=$_.Exception.Message}else{$failure=$_}}
+    try { if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force -ErrorAction Stop} }
+    catch { if($failure){$failure.Exception.Data['cleanup_error']=$_.Exception.Message}else{throw} }
+    if($failure){throw $failure}
+  }
 }
 
 function Replace-FileAtomic([string]$Source, [string]$Target) {
@@ -463,12 +482,21 @@ function Test-Preimages($Entries) {
 
 . (Join-Path $PSScriptRoot 'krm-dashboard-phase.ps1')
 . (Join-Path $PSScriptRoot 'krm-dashboard-web-only.ps1')
+function Resolve-KrmEntryMode {
+  $generic=[bool]($KrmPhase -or ($KrmTransaction -and -not ($G108DashboardRecovery -or $G108DashboardReconcile)))
+  $selected=@(@($V2DashboardRecovery,$G108DashboardRecovery,$G108DashboardReconcile,$generic,[bool](($V2Transaction -or $G95Transaction) -and -not $V2DashboardRecovery)) | Where-Object {$_})
+  if($selected.Count -ne 1){throw 'KRM_ENTRY_MODE_CONFLICT'}
+  if($V2DashboardRecovery){return 'g106'}
+  if($G108DashboardRecovery){return 'g108'}
+  if($G108DashboardReconcile){return 'g108-reconcile'}
+  if($generic){return 'krm'}
+  return 'web-only'
+}
 if ($V2DashboardRecovery -or $G108DashboardRecovery -or $G108DashboardReconcile -or $KrmPhase -or $KrmTransaction -or $V2Transaction -or $G95Transaction) {
   try {
-    $selected=@($V2DashboardRecovery,$G108DashboardRecovery,$G108DashboardReconcile,[bool]($KrmPhase -or $KrmTransaction),[bool](($V2Transaction -or $G95Transaction) -and -not $V2DashboardRecovery)) | Where-Object {$_}
-    if(@($selected).Count -ne 1){throw 'KRM_ENTRY_MODE_CONFLICT'}
-    $result=if($V2DashboardRecovery){Invoke-G106DashboardRecovery}elseif($G108DashboardRecovery){Invoke-G108DashboardRecovery}
-      elseif($G108DashboardReconcile){Invoke-G108DashboardReconciliation}elseif($KrmPhase -or $KrmTransaction){Invoke-KrmDashboardPhase}else{Invoke-WebOnlyDashboard}
+    $mode=Resolve-KrmEntryMode
+    $result=switch($mode){'g106'{Invoke-G106DashboardRecovery};'g108'{Invoke-G108DashboardRecovery};
+      'g108-reconcile'{Invoke-G108DashboardReconciliation};'krm'{Invoke-KrmDashboardPhase};'web-only'{Invoke-WebOnlyDashboard}}
     $result | ConvertTo-Json -Depth 30
     exit 0
   }catch{[ordered]@{result='STOP_RECOVER';error=$_.Exception.Message} | ConvertTo-Json -Depth 8;exit 1}

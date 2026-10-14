@@ -69,7 +69,7 @@ test('precheck is read-only; close preserves payload, attempts and consumes fenc
   const options={testMode:true,gachaPins:f.pins};assert.equal(verifyFailedClosureTerminal(f.root,f.txRoot,j,options).consumed_fence_count,1);
   const packet=failedClosurePacket(f.root,P.transaction,options);assert.equal(packet.length,11);assert.equal(consumedFailureCount(packet),1);
   assert.equal(verifyFailedClosurePacket(packet,r=>read(path.join(f.root,r.path)),options).fencing_generation,42);
-  assert.equal((await precheckGachaPredispatch(f.args)).message,'already closed');
+  const closed=await precheckGachaPredispatch(f.args);assert.equal(closed.message,'already closed');assert.deepEqual(closed.packet,packet);
   assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'ALREADY_FAILED_CLOSED');
 });
 for(const cut of ['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'])test('same CAS prefix resumes after '+cut,async t=>{
@@ -138,6 +138,28 @@ test('exclusive write collision and serialization failure clean their own partia
   assert.throws(()=>writeNew(file,{replacement:true}),{code:'EEXIST'});assert.deepEqual(fs.readFileSync(file),raw);
   const value={};value.circular=value;assert.throws(()=>writeNew(path.join(f.root,'circular.json'),value),/circular/i);
   assert.equal(fs.readdirSync(f.root).some(n=>n.endsWith('.partial')),false);
+});
+test('cleanup failure preserves the original exclusive-write error',t=>{
+  const f=fixture(t),file=f.put('durable.json',{original:true});const unlink=fs.unlinkSync;
+  t.mock.method(fs,'unlinkSync',p=>{if(p.endsWith('.partial'))throw Error('CLEANUP_FAILED');return unlink(p);});
+  assert.throws(()=>writeNew(file,{}),e=>e.code==='EEXIST'&&e.cleanup_error==='CLEANUP_FAILED');
+});
+test('shared allocation gate closes the stale-lock double-close window',async t=>{
+  const f=fixture(t),args=await proof(f);
+  await assert.rejects(closeGachaPredispatch({...args,afterDurable:phase=>{if(phase==='intent')throw Error('PREFIX');}},{lock:lockExecutor}),/PREFIX/);
+  const intent=read(path.join(f.txRoot,'failed-closure/intent.json')),file=f.put(path.relative(f.root,f.txRoot)+'/executor.lock.json',{
+    transaction_id:P.transaction,pid:2147483646,token:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',started_at:new Date(Date.parse(intent.created_at)+1000).toISOString()});
+  const unlink=fs.unlinkSync;let contenders=0;
+  t.mock.method(fs,'unlinkSync',p=>{if(p===file&&read(file).pid!==process.pid){
+    contenders++;assert.throws(()=>lockExecutor({txRoot:f.txRoot,transactionId:P.transaction}),/KRM_EXECUTOR_BUSY/);
+  }return unlink(p);});
+  assert.equal((await closeGachaPredispatch(args,{lock:lockExecutor})).result,'FAILED_CLOSED');
+  assert.equal(contenders,1);assert.equal(fs.existsSync(path.join(f.txRoot,'.executor-lock-allocation')),false);
+});
+test('non-Error observation failures preserve a diagnostic record',async t=>{
+  const f=fixture(t);f.args.adapter.sql=()=>{throw null;};
+  await assert.rejects(precheckGachaPredispatch(f.args),/null; evidence=/);
+  assert.equal(read(diagnostics(f)[0]).error.message,'null');
 });
 test('G95 production observer accepts legacy pinned identities and rejects real comparison drift',async t=>{
   const f=fixture(t),admission=read(path.join(f.txRoot,'admission.json'));

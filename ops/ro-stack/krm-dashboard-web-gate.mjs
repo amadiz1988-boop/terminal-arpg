@@ -20,5 +20,5 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     const [root,owner,transactionId,phase,manifestFile,manifestSha256]=process.argv.slice(2);
     check(fs.existsSync(manifestFile)&&hash(manifestFile).toLowerCase()===manifestSha256.toLowerCase(),'G95_DISPATCH_MANIFEST_CHANGED');
     process.stdout.write(JSON.stringify(dashboardWebGate({root,owner,transactionId,phase,manifestFile,manifestSha256}))+'\n');
-  }catch(error){process.stderr.write(error.message+'\n');process.exitCode=1;}
+  }catch(error){process.stderr.write((error?.message??String(error))+'\n');process.exitCode=1;}
 }

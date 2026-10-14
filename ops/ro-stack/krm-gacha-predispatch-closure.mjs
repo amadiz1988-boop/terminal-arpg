@@ -112,11 +112,12 @@ async function observed(c,a){
     const web=observation.web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
     check(web.every(x=>x.ok===true),'GACHA_CLOSURE_HEALTH_FAILED');return {...observation,processes:closureProcessIdentity(p)};
   }catch(error){
+    if(!(error instanceof Error))error=new Error(String(error));
     // Preserve the rejected sample; only failures before sampling need a fresh audit.
-    if(!observation.processes)try{observation.processes=sample();}catch(auditError){observation.process_audit_error=auditError.message;}
+    if(!observation.processes)try{observation.processes=sample();}catch(auditError){observation.process_audit_error=auditError?.message??String(auditError);}
     const file=at(c.root,'.local/ro-stack/krm-closure-diagnostics/'+c.pins.transaction+'/'+Date.now()+'-'+process.pid+'-'+randomUUID()+'.json');
     try{writeGachaObservationFailure(file,c,a,observation,error);error.message+='; evidence='+file;}
-    catch(writeError){error.message+='; evidence_write_failed='+file+':'+(writeError.code??writeError.message);}
+    catch(writeError){error.message+='; evidence_write_failed='+file+':'+(writeError?.code??writeError?.message??String(writeError));}
     throw error;
   }
 }
@@ -153,7 +154,7 @@ export async function precheckGachaPredispatch(args){
 function alreadyClosed(c){
   const packet=gachaClosurePacket(c.root,c.pins.transaction,c.testMode?{testMode:true,pins:c.pins}:{});
   verifyGachaClosurePacket(packet,r=>read(at(c.root,r.path)),c.testMode?{testMode:true,gachaPins:c.pins}:{});
-  return {result:'ALREADY_FAILED_CLOSED',message:'already closed',transaction_id:c.pins.transaction,lease:'RELEASED',pending:null};
+  return {result:'ALREADY_FAILED_CLOSED',message:'already closed',transaction_id:c.pins.transaction,lease:'RELEASED',pending:null,packet};
 }
 export function checkGachaClosureLock(c){
   const file=at(c.txRoot,'executor.lock.json');if(!fs.existsSync(file))return null;
@@ -173,15 +174,14 @@ export async function closeGachaPredispatch(args,{lock}={}){
   check(path.isAbsolute(args.proofFile||'')&&sameHash(hash(args.proofFile),args.proofSha256),'GACHA_CLOSURE_PRECHECK_PROOF_REQUIRED');
   const proof=read(args.proofFile);check(proof.result==='PASS'&&proof.schema_version===c.schema&&equal(proof.anchors,anchors(c.pins))&&
     proof.transaction_id===c.pins.transaction&&proof.owner_task_id===c.pins.owner&&proof.product_mutated===false&&proof.runtime_restarted===false,'GACHA_CLOSURE_PRECHECK_PROOF_CHANGED');
-  return closeG95FailedTransaction(args,{lock:ctx=>{
+  return closeG95FailedTransaction(args,{lock:ctx=>lock(ctx,{reclaimStale:false,beforeClaim:()=>{
     const stale=checkGachaClosureLock(c);
     if(stale){
       writeNewBytes(at(c.txRoot,'abandoned-lock-'+randomUUID()+'.json'),stale.raw);
       check(fs.readFileSync(stale.file).equals(stale.raw),'GACHA_CLOSURE_LOCK_CHANGED');
       checkGachaClosureLock(c);fs.unlinkSync(stale.file);
     }
-    return lock(ctx,{reclaimStale:false});
-  },closureContext:context,inspectClosure:inspect,publicationClosure:publication,verifyTerminal:verifyGachaClosureTerminal});
+  }}),closureContext:context,inspectClosure:inspect,publicationClosure:publication,verifyTerminal:verifyGachaClosureTerminal});
 }
 export function verifyGachaClosureData(root,txRoot,j,load,hashOf,{testMode=false,pins=GACHA_CLOSURE_PINS}={}){
   check(testMode||pins===GACHA_CLOSURE_PINS,'GACHA_CLOSURE_TEST_ONLY');

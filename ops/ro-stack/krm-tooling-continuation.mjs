@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {bytesHash,dataHash,same} from './krm-release-data.mjs';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 
-export const TOOLING_CONTINUATION_SCHEMA='krm-tooling-only-continuation-v1';
+export const TOOLING_CONTINUATION_SCHEMA='krm-tooling-only-continuation-v2';
 // Each schema version keeps its own frozen allowlist, so readback of a durable
 // record uses the list it was admitted with. Narrowing or reinterpreting a list
 // needs a new schema; an added path class keeps every admitted record valid.
@@ -19,9 +19,10 @@ export const TOOLING_CONTINUATION_SCHEMA='krm-tooling-only-continuation-v1';
 const TOOLING_PATHS_V1=Object.freeze([
   /^ops\/ro-stack\/krm-[a-z0-9-]+\.mjs$/,/^ops\/ro-stack\/tests\//,/^ops\/ro-stack\/server-manager\//,
   /^ops\/ro-stack\/deployment-wrappers\//,/^ops\/ro-stack\/dashboard\/deployment-status-read-model\.mjs$/,
-  /^ops\/ro-stack\/(deploy-dashboard-manifest|krm-dashboard-phase|krm-dashboard-web-only|governance-json|job-breakaway-launch|dashboard-caller-job|krm-session-runner|native-runtime-adapter|procdump-process-identity|runtime-procdump-sidecar\.lib|runtime-incident\.lib)\.ps1$/,
+  /^ops\/ro-stack\/(deploy-dashboard-manifest|krm-dashboard-phase|governance-json|job-breakaway-launch|dashboard-caller-job|krm-session-runner|native-runtime-adapter|procdump-process-identity|runtime-procdump-sidecar\.lib|runtime-incident\.lib)\.ps1$/,
   /^ops\/ro-stack\/plans\//,/^scripts\/(test-)?storage-budget-guard\.mjs$/,/^scripts\/(?:check-debug-tool-evidence|test-check-debug-tool-evidence)\.mjs$/,/^docs\//,/^\.agents\//,/^\.githooks\//,/^\.github\/workflows\//,/^AGENTS\.md$/]);
-export const TOOLING_PATHS_BY_SCHEMA=Object.freeze({[TOOLING_CONTINUATION_SCHEMA]:TOOLING_PATHS_V1});
+const TOOLING_PATHS_V2=Object.freeze([...TOOLING_PATHS_V1,/^ops\/ro-stack\/krm-dashboard-web-only\.ps1$/]);
+export const TOOLING_PATHS_BY_SCHEMA=Object.freeze({'krm-tooling-only-continuation-v1':TOOLING_PATHS_V1,[TOOLING_CONTINUATION_SCHEMA]:TOOLING_PATHS_V2});
 // Release identity, admission policy and dependency pins are release content.
 export const RELEASE_CONTENT_PATHS=Object.freeze(['ops/ro-stack/krm-release-identity.mjs','package-lock.json','package.json',
   'docs/project-control/canonical-deployment-tooling-v2-authority.json','docs/project-control/production-release-authority.json',

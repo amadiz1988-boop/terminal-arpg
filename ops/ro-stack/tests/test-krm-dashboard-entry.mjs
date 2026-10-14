@@ -34,8 +34,9 @@ try {
       dashboardManifestArgs({...options,rollback:true,rollbackContinuation:true,receiptPath:'receipt.json'}),
       ['-V2DashboardRecovery','-V2Transaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
       ['-Deploy','-KrmTransaction','tx','-KrmPhase','web','-KrmWebRecovery','-ProductionRoot','root','-OwnerTaskId','owner'],
-      ['-G108DashboardRecovery','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
-      ['-G108DashboardReconcile','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-G108DashboardRecovery','-KrmTransaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-G108DashboardReconcile','-KrmTransaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
+      ['-Deploy','-KrmTransaction','tx','-KrmPhase','web','-PayloadBudgetMilliseconds','1740000'],
       ['-TestMode','-V2TestRunRoot','root','-RecoveryTestContextSha256','hash']];
     for(const args of all)assert.doesNotThrow(()=>assertDashboardEntryArguments(actual,args));
   });

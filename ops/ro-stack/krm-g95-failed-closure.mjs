@@ -222,7 +222,7 @@ export async function closeG95FailedTransaction(args,{lock,closureContext=contex
   if(fs.existsSync(stored(c,'lease-released'))){const p=read(stored(c,'intent'));validate(c,p);check(progress(c,p)===cuts.length,'G95_CLOSURE_INCOMPLETE');
     await inspectClosure(c,null,p.originals);verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'ALREADY_FAILED_CLOSED',lease:'RELEASED',pending:null};}
-  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});
+  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});let failure;
   try{
     const token=read(at(c.txRoot,'executor.lock.json')).token;let p;
     if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);await inspectClosure(c,token,p.originals);}
@@ -235,7 +235,8 @@ export async function closeG95FailedTransaction(args,{lock,closureContext=contex
     verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'FAILED_CLOSED',disposition:'FAILED_NOT_APPLIED',transaction_id:c.pins.transaction,fence:c.pins.fence,lease:'RELEASED',pending:null,drift:'CLOSED',
       receipt:reference(c.root,stored(c,'receipt')),product_mutated:false,runtime_restarted:false};
-  }finally{unlock();}
+  }catch(error){failure=error;throw error;}
+  finally{try{unlock();}catch(error){if(!failure)throw error;if(failure instanceof Error)failure.cleanup_error=error.message;}}
 }
 export function verifyG95FailedClosureTerminal(root,txRoot,j,{testMode=false,pins=livePins}={}){
   check(testMode||pins===livePins,'G95_CLOSURE_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);

@@ -79,7 +79,16 @@ export function hasHeldSealExecutor(root,data){
     held.digest===data.digest&&held.claim.transaction_id===data.release_id&&held.claim.pid===process.pid&&
     exists(file)&&equal(read(file),held.claim);
 }
-export function lockExecutor(ctx,{reclaimStale=true}={}) {
+export function lockExecutor(ctx,{reclaimStale=true,beforeClaim}={}) {
+  const gate=at(ctx.txRoot,'.executor-lock-allocation');let failure;
+  fs.mkdirSync(ctx.txRoot,{recursive:true});
+  try{fs.mkdirSync(gate);}catch(error){if(error.code==='EEXIST')throw Error('KRM_EXECUTOR_BUSY');throw error;}
+  try{return allocateExecutor(ctx,{reclaimStale,beforeClaim});}
+  catch(error){failure=error;throw error;}
+  finally{try{fs.rmdirSync(gate);}catch(error){if(!failure)throw error;if(failure instanceof Error)failure.cleanup_error=error.message;}}
+}
+function allocateExecutor(ctx,{reclaimStale,beforeClaim}) {
+  beforeClaim?.();
   const file=at(ctx.txRoot,'executor.lock.json');
   if(exists(file)) {
     check(reclaimStale,'KRM_EXECUTOR_BUSY');

@@ -97,15 +97,18 @@ function Invoke-WebOnlyDashboard {
       web_git_sha=$gate.web_git_sha;native_git_sha=$gate.native_git_sha;test_mode=[bool]$TestMode;
       dashboard_pid_before=$before.DashboardPid;dashboard_pid_after=$after.DashboardPid;dashboard_caller_job_proof=$script:krmCallerJobProof;
       native_pids_before=$before.NativePids;native_pids_after=$after.NativePids;listener_counts_before=$before.Counts;listener_counts_after=$after.Counts;
+      directory_fsync='UNAVAILABLE_WIN32';
       health_before=$before.Health;health_after=$after.Health;rollback_performed=[bool]$Rollback;files_changed=$script:changedPaths;
       files=@($plan.Entries | ForEach-Object {[ordered]@{path=$_.Path;candidate_sha256=$_.CandidateHash;production_preimage_sha256=$_.PreimageHash}})}
     if($gate.rollback_continuation){$record['rollback_continuation']=$gate.rollback_continuation}
     Write-KrmDurableRecord $receiptFile $record
     return $record
   }catch{
+    $original=$_
     # Retain the owned attempt for explicit recovery; never dispatch a second attempt.
-    if(Test-Path -LiteralPath $runRoot){Write-KrmDurableRecord (Join-Path $runRoot ('failure-'+[guid]::NewGuid().ToString('N')+'.json'))
-      @{result='STOP_RECOVER';transaction_id=$script:webOnlyTransaction;phase=$failurePhase;error=$_.Exception.Message;dashboard_stopped=$stopped}}
-    throw
+    try{if(Test-Path -LiteralPath $runRoot){Write-KrmDurableRecord (Join-Path $runRoot ('failure-'+[guid]::NewGuid().ToString('N')+'.json'))
+      @{result='STOP_RECOVER';transaction_id=$script:webOnlyTransaction;phase=$failurePhase;error=$original.Exception.Message;dashboard_stopped=$stopped;directory_fsync='UNAVAILABLE_WIN32'}}}
+    catch{$original.Exception.Data['evidence_write_error']=$_.Exception.Message}
+    throw $original
   }
 }
