@@ -1,3 +1,14 @@
+## 2026-10-14T23:17:32+08:00 | G8L-220 | RESULT 管理員救援前端 PR #84 head f87f2cac；Sonnet 唯讀複審 CHANGES_REQUESTED（1×P2）
+- model=claude-opus-5-5 effort=medium（隱藏窗 PID 46276/claude 47316，EXIT=0，REPORT.md）；複審 claude-sonnet-5-5 medium 唯讀（PID 28244/claude 12652，EXIT=0）
+- 分支 feat/G8L-220-admin-character-rescue rebase 到 main 14c85862 後一般 push，PR #84（未合併、未部署）
+- 內容：存倉只認 kafra.inventory[].storable===true，false/缺欄位 disabled 且 buildRescueBody 拒送；server-ops-rescue-api.mjs 登記 web-asset-classification-v6.json（web-complete manifest 為 regex allowlist，已驗證涵蓋）；修正隔離恢復測試舊簽章斷言
+- 測試：test-server-ops-admin-control 36/36、check-structure-budget PASS（399 行，0 violations）、quarantine-recovery 12/12、developer-admin-action 8/8、admin-fixture-navigation 15/15、web-manifest-amendment 8/8、runtime-asset-materialization 5/5；test-web-full-manifest 無 pwsh 無法跑；vitest SKIPPED（無 node_modules）
+- 截圖（mock，127.0.0.1）：g2256-desktop、g2256-mobile-390、g2256-mobile-390-list、g2256-rescue-desktop、g2256-rescue-390，overflowX=false
+- 複審 P2：web-publication-review-v6.json 的 admin 資產 git_blob/sha256 未更新、無 rescue-api 條目（Opus 刻意未手補 hash，避免偽造審查證據；需確認是否由 candidate 準備重產）。P3：inventoryIndex/itemId/amount 未 esc 或整數過濾；data-max 只在 change 更新；缺 XSS 轉義斷言
+- 前後端一起部署（專案管家）；P2 待決前勿合併
+
+Refs G8L-220
+
 ## 2026-10-14T15:17:16+08:00 | G8L-125 | START Native 倉庫扣卡／發幣成功契約
 
 model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-storage-payout，base 本地 725dcbffd（前輪 feat/G8L-125-gacha-native-contract，未曾推送；派工所稱 Native #72 不存在）。範圍：依 Web feat/G8L-125-gacha-web-transaction@3dcc93d0 收據契約，補 Native 倉庫／背包扣卡與轉蛋貨幣發放的成功收據契約文件、程式與離線 fixture 測試；#5/#6/#7 已插卡/#8/#14 等未裁定項維持 policy 硬鎖，不發明數值。只推送本分支，不開 PR、不 merge、不部署、不動他線程序與 worktree。
