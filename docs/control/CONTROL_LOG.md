@@ -1,3 +1,12 @@
+## 2026-10-14T18:09:56+08:00 | G8L-193 | Native #9 LOW-1 修正（倉庫已滿且超重時不再付費回野外）START
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。授權：專案管家裁定（排在 #72 之後、G8L-216 之前）。
+- ghost-island-rathena fix/G8L-193-afk-loop，基點 1c2887277a41a347e09819cef9d75277072d4afa，worktree C:\Users\Administrator\.codex\tmp\n193（沿用 LOW-2）。
+- LOW-1：倉庫鎖定／已滿且回程時已超重，會再付費傳送回野外一次才停。依使用者 16:42 規則：不付費傳送；倉庫已滿且超重 → 立即停在 IDLE，reason STORAGE_FULL「倉庫已滿」。獨立 commit 修正並補測試；跑 AFK loop、storage route、PA contract 測試，一次 fast-forward push。
+- 不讀正式機目錄、不推 main、不 force push、不 merge，未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
+
 ## 2026-10-14T18:07:30+08:00 | G8L-216 | G8L-216: 部署工具簡化實作 START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；接手 Codex 交接 adeaaa0 的 worktree deploy-simplify-run/repo，分支 fix/G8L-216-deploy-simplify（基準 main e4fa1ed3）。授權：專案管家轉達使用者 17:51/17:52/17:55/17:56/18:01 決議。
