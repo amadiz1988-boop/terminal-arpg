@@ -1,3 +1,16 @@
+## 2026-10-15T05:29:49.1270520+08:00 | G8L-102 | main-ci-baseline-run MERGE DONE Web PR #100
+
+model=gpt-6.1-sol effort=ultra；本 run launcher 已核對，服務端實際模型未另量測。
+- 已完成：2 檔、5 行新增／3 行刪除，修復 auction imports closure、minimap requestId 與登入 headless window 相依。branch fix/G8L-102-main-ci-baseline 已普通推送，exact head=7d0d7ae751962fa12779629a0475f1bdff48fd91，PR #100。
+- Fresh-context reviewer 01a13c4e-ace4-7210-81d0-176d335a0ef5，Opus 5.5 medium；CLEAN（限指定 scope），0 範圍內新 finding，已關閉。INDEPENDENT_REVIEW.md 保存。
+- 已合併：merge SHA=27ef2571103b7ab962da3b0295321c80fde89e5f，GitHub MERGED，台灣時間 2026-10-15 05:29:01；--merge --admin --match-head-commit exact head exit 0。Git parents 包含 reviewed head，merge tree 與 tested head 相同，未推 main 或改保護。
+- CONTROL_LOG START=35ac757d5f807119ac229c7652f29bd4141399ec，MERGE START=400e18c7d9beff159e6386ee71f2a94088418eb8，皆單檔普通 push 並核對遠端。63 筆歷史 MERGE START 對照均 MERGED，activeOtherMergeStarts=0；合併前核對 control 仍為本次 MERGE START。
+- 指定 PR 留言「使用者 08:49 授權，以本機 CI 代替」已張貼並逐字讀回：https://github.com/amadiz1988-boop/terminal-arpg/pull/100#issuecomment-6178909903。
+- 本機完整 ci.yml（Node22.23.3／Windows）：npm ci PASS，KRM631 PASS／1 SKIP，structure PASS，scenario PASS；player protocol62 PASS／1 FAIL。原始指定失敗已修，後續揭露 Merchant 既存失敗以6個與main相同來源及9個失敗子情境佐證，RETURN_TO_USER，未擴修或跳過。ALL_LOCAL_CI_GREEN=NO。額外npm test207/207、lint、active entrypoint、diff-check PASS。
+- GitHub CI job 因付款／spending limit 未啟動，annotation 已保存；沒有宣稱遠端 CI 通過。CLEAN與整體CI FAIL分開記錄；依使用者步驟2留既存失敗，步驟6以CLEAN進行已授合併。
+- 無部署、無重啟、無Production變更、無force、無終止他人程序。LIVE_ACCEPTANCE=NOT_RUN；PRODUCTION_TOUCHED=NO。外部留言限明示PR操作，Linear未授權而未執行。
+- 交付：本run RESULT.md、INDEPENDENT_REVIEW.md、baseline/final-ci.json、merchant-baseline-proof.json、merge-gate.json、merged-tree-proof.json與原始logs；下一步僅移除本run已合併worktree／分支並完成報告檢查，不接續Merchant範圍。全專案進行中分支數未確認。本筆自身commit/push尚未執行，最終收據寫RESULT，無需遞迴記錄。
+
 ## 2026-10-15T05:28:27.7718944+08:00 | G8L-102 | main-ci-baseline-run MERGE START Web PR #100
 
 model=gpt-6.1-sol effort=ultra；依本 run launcher 核對。使用者 08:49 授權，以本機 CI 代替。
