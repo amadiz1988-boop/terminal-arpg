@@ -1,3 +1,15 @@
+## 2026-10-14T19:13:18.164+08:00 | G8L-171 | MERGE START：PR74 exact CLEAN 合併與 fence43 Web 部署重跑
+
+model=gpt-6.1-sol effort=ultra。來源專案管家19:08授權及本次使用者指示。自有新clone fence43-rerun-run/repo；日誌分支control-log。
+
+唯讀核實PR #74 OPEN、mergeable、head精確6e886b53d0605c060cc775924e4ddb23d8136537，base main e4fa1ed35286f02c1dd7a41d59d2588e73702af1。Opus同head CLEAN，PR留言6166952231；admission-run tested-source-identity.json核實同head，CI_COMPARISON.json baseline_parity=true，KRM609 PASS／0 FAIL／1 SKIP，其餘失敗為main子集或相同診斷。LOCAL_CI_PASS依使用者指定基線比較條件成立；ALL_LOCAL_CHECKS_PASS=NO，GitHub CI付款阻擋既有。
+
+先完成此CONTROL_LOG推送及Linear同文核读，再經核准GitHub連接器以expected_head_sha執行admin普通merge；PR授權留言精確「使用者 08:49 授權，以本機 CI 代替」。合併、部署、TEST_PLAYER及finalize尚未執行。合併後重新pin新main、authority/private ref及唯讀preflight，逐項確認gate／executor lock／pid35788／lease歷史owner／新owner與非正式Node recovery成功演練後才dispatch fence43；沿既有OLD流程apply LOCKED、工具及TEST_PLAYER驗收、finalize。
+
+範圍為Web與指定private assets；本次不操作map-server、char-server、login-server或battle conf，不採用未合併#76。其他程序持有任何部署鎖則每30秒等待，最多60分鐘，保留鎖與其他程序。apply開始後沿工具完成或recover/rollback。接受前次裁定兩項風險：失敗後lease停ACTIVE；正式Node recovery路徑仍無live成功證據，dispatch前须完成非正式演練。測試限TEST帳號，證據不含憑證。
+
+Opus兩項MEDIUM僅記錄後續：補consumed_fence_count=2 fixture；test-krm-gacha-predispatch.mjs:127改精確錯誤碼。本次NO_FIX，來源為使用者F明文延後。bc9a3a33及_tmp_clog.md保持原狀，無force、無直接push main、無branch protection變更。下一步為已授精確合併及Web部署完整鏈。
+
 ## 19:12 | G8L-193 | START Web #73 sol M1/M2/L1 修正（Claude Opus 5.5 medium）
 - M1：Native GOAL_BLOCKED 停機（STORAGE_FULL / STORAGE_ITEM_REJECTED / SUPPLY_RETRY_EXHAUSTED）時 Web 結束 life session；必要時 Native fix/G8L-193-afk-loop 另開 commit 送停機事件，保持契約一致
 - M2：按開始後僅在請求成功才隱藏停機提示（409 等被拒時保留）
