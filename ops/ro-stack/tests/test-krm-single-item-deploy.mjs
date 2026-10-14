@@ -103,36 +103,25 @@ test('tier detection picks the smallest action per changed file', (t) => {
   assert.ok(codes(prod).includes('PRODUCTION_FLAG_REQUIRED'));
 });
 
-test('dependency check blocks and lists what must ship together', (t) => {
+test('G8L-216: dependency check only warns; removed false positives never block', (t) => {
   const f = fixture(t, {
     'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("'/api/old'", "'/api/new'") + "sql('SELECT * FROM fresh_table');\n",
     'ops/ro-stack/dashboard/shop-ui.mjs': "import {s, extra} from './shared.mjs';\nfetch('/api/new');\n",
     'ops/ro-stack/dashboard/shared.mjs': 'export const s = 1;\nexport const extra = 2;\n',
     'ops/ro-stack/lib.mjs': 'export const renamed = 1;\n',
     'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS fresh_table (id INT);\n',
-    'ops/ro-stack/dashboard/old-ui.mjs': "fetch('/api/new');\n",
   });
   const hooks = recorder().hooks, plan = (files) => planDeploy({ repo: f.repo, target: f.target, files, hooks });
+  const REMOVED = ['API_BACKEND_NOT_DEPLOYED', 'EVENT_BACKEND_NOT_DEPLOYED', 'TABLE_MIGRATION_NOT_DEPLOYED', 'IMPORTER_BREAKS', 'API_ROUTE_REMOVED_STILL_USED', 'EVENT_REMOVED_STILL_USED'];
   const ui = plan(['ops/ro-stack/dashboard/shop-ui.mjs']);
-  assert.equal(ui.status, 'BLOCK');
-  assert.deepEqual(ui.blocks.find((b) => b.code === 'CO_DEPLOY_REQUIRED'), { code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/shop-ui.mjs', needs: 'ops/ro-stack/dashboard/shared.mjs', names: ['extra'] });
-  assert.deepEqual(ui.blocks.find((b) => b.code === 'API_BACKEND_NOT_DEPLOYED'), { code: 'API_BACKEND_NOT_DEPLOYED', file: 'ops/ro-stack/dashboard/shop-ui.mjs', route: '/api/new' });
-  const lib = plan(['ops/ro-stack/lib.mjs']);
-  assert.deepEqual(lib.blocks, [{ code: 'IMPORTER_BREAKS', file: 'ops/ro-stack/lib.mjs', importer: 'ops/ro-stack/dashboard.mjs', names: ['a'] }]);
-  const back = plan(['ops/ro-stack/dashboard.mjs']);
-  assert.ok(back.blocks.some((b) => b.code === 'TABLE_MIGRATION_NOT_DEPLOYED' && b.table === 'fresh_table'));
-  // The backend item alone drops a route the live frontend still calls.
-  const routeGone = plan(['ops/ro-stack/dashboard.mjs', 'sql-files/upgrades/b.sql']);
-  assert.deepEqual(routeGone.blocks, [{ code: 'API_ROUTE_REMOVED_STILL_USED', file: 'ops/ro-stack/dashboard.mjs', route: '/api/old', user: 'ops/ro-stack/dashboard/old-ui.mjs' }]);
-  const all = plan(['ops/ro-stack/dashboard/shop-ui.mjs', 'ops/ro-stack/dashboard/shared.mjs', 'ops/ro-stack/dashboard.mjs', 'sql-files/upgrades/b.sql', 'ops/ro-stack/dashboard/old-ui.mjs']);
-  assert.equal(all.status, 'PASS', JSON.stringify(all.blocks));
-  assert.equal(all.impact.wide, true, 'data and the service entry widen verification');
-});
-
-test('backend item that removes an event the live frontend listens to is blocked', (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("{event: 'tick'}", '{}') });
-  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard.mjs'], hooks: recorder().hooks });
-  assert.deepEqual(p.blocks, [{ code: 'EVENT_REMOVED_STILL_USED', file: 'ops/ro-stack/dashboard.mjs', event: 'tick', user: 'ops/ro-stack/dashboard/shop-ui.mjs' }]);
+  assert.equal(ui.status, 'PASS', JSON.stringify(ui.blocks));
+  assert.deepEqual(ui.warnings.find((b) => b.code === 'CO_DEPLOY_REQUIRED'), { code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/shop-ui.mjs', needs: 'ops/ro-stack/dashboard/shared.mjs', names: ['extra'] });
+  for (const files of [['ops/ro-stack/lib.mjs'], ['ops/ro-stack/dashboard.mjs'], ['ops/ro-stack/dashboard/shop-ui.mjs']]) {
+    const p = plan(files);
+    for (const x of [...p.blocks, ...p.warnings]) assert.ok(!REMOVED.includes(x.code), x.code);
+    assert.equal(p.impact.wide, false, 'no reference-count scope expansion');
+    assert.deepEqual(p.verify.blocks, p.shipped, 'verify scope is exactly the shipped files');
+  }
 });
 
 test('frontend-only deploy ships only its files, no backup or restart, and rolls back in one call', async (t) => {
@@ -141,7 +130,7 @@ test('frontend-only deploy ships only its files, no backup or restart, and rolls
   const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css', 'ops/ro-stack/dashboard/new.css'], hooks: r.hooks });
   assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
   assert.deepEqual(r.names(), ['verify'], 'no backup, no restart for a frontend-only item');
-  assert.deepEqual(r.calls[0][1].smoke, ['login', 'afk_loop']);
+  assert.equal(r.calls[0][1].smoke, undefined, 'smoke is not part of deploy verification');
   assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), '.shop{color:blue}\n');
   assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs'], 'other changes on the branch are not bundled');
   assert.equal(read(f.target, 'docs/note.md'), 'base\n');
@@ -676,13 +665,6 @@ test('a module the live target still imports is backend (restart), even when the
   assert.deepEqual(p.actions, [{ kind: 'restart', service: 'dashboard' }]);
 });
 
-test('removing an export the live target still imports blocks, even when the source commit dropped that importer', (t) => {
-  const f = fixture(t, { 'ops/ro-stack/dashboard.mjs': BASE['ops/ro-stack/dashboard.mjs'].replace("import {a} from './lib.mjs';\n", ''),
-    'ops/ro-stack/lib.mjs': 'export const renamed = 1;\n' });
-  const p = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: recorder().hooks });
-  assert.deepEqual(p.blocks, [{ code: 'IMPORTER_BREAKS', file: 'ops/ro-stack/lib.mjs', importer: 'ops/ro-stack/dashboard.mjs', names: ['a'] }]);
-});
-
 test('/ro/ asset references resolve like the Dashboard static handler (publicRoot + pathname.slice(1))', (t) => {
   const f = fixture(t, { 'public/ro/img/a.png': 'png', 'ops/ro-stack/dashboard/index.html': BASE['ops/ro-stack/dashboard/index.html'] + '<img src="/ro/img/a.png">\n' });
   writeTree(f.target, { 'public/ro/img/a.png': 'png' });
@@ -690,5 +672,6 @@ test('/ro/ asset references resolve like the Dashboard static handler (publicRoo
   assert.equal(p.status, 'PASS', JSON.stringify(p.blocks));
   fs.rmSync(path.join(f.target, 'public', 'ro', 'img', 'a.png'));
   const missing = planDeploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/index.html'], hooks: recorder().hooks });
-  assert.deepEqual(missing.blocks, [{ code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/index.html', needs: 'public/ro/img/a.png', reason: 'MISSING_IN_TARGET' }]);
+  assert.deepEqual(missing.blocks, []);
+  assert.deepEqual(missing.warnings, [{ code: 'CO_DEPLOY_REQUIRED', file: 'ops/ro-stack/dashboard/index.html', needs: 'public/ro/img/a.png', reason: 'MISSING_IN_TARGET' }]);
 });
