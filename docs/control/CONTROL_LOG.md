@@ -1,3 +1,10 @@
+## 2026-10-14T23:01:47+08:00 | G8L-216 | START 部署工具瘦身（只留三道關）— 取代先前 precheck START
+- model=gpt-6.1-sol effort=ultra（v162，隱藏視窗）；worktree deploy-strip-run，分支 chore/G8L-216-deploy-strip，base origin/main 14c85862；PID 46200
+- 依 使用者 22:58／23:00、專案管家 22:58／23:01：先前 deploy-precheck START（48676，chore/G8L-216-deploy-precheck）由本筆取代，舊行不改
+- 範圍：只留備份（僅被替換項目；DB 寫入只備份受影響表）、一鍵回滾（單項換回）、DB 寫入才保護玩家資料；移除 TABLE／CO_DEPLOY／API 檔存在／smoke／SHA pin／fence-lease 等阻擋；先部署後 smoke，smoke 只回報；只在 map-server／服務掛掉時回滾；AGENTS.md 同步並把 PR 上限 5→10（G8L-206）
+- 只開 PR 不合併；本串流之後以本機 CI admin merge
+
+Refs G8L-216
 ## 2026-10-14T22:58:46+08:00 | G8L-125 | v162 接續倉庫扣卡與轉蛋收尾 RESULT
 
 model=gpt-6.1-sol effort=ultra；已核對本 run v162 codex.log 啟動紀錄。接續被停止的 PID 37008；原 START=490a17c01339cee56546ba9866b5014badbc720a，內文 START=ff3ecadeac8ae7a54ef34b50cbec5a073bf1019c，Linear START=157b6d6b-44db-41f8-906d-872a9c600778。
