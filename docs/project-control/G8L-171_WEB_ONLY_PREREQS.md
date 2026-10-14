@@ -4,6 +4,14 @@ gb-f18，model=gpt-6.1-sol effort=ultra。來源起點 origin/main `92b0fe50cb87
 
 原始需求為 main exact tooling pin、真實 digest admission，以及能輸出 desktop 1440×1000／mobile 390×844 原始證據的 TEST_PLAYER runner。驗收採原 exact consumer、負向測試、指定回歸與 Git PR。範圍限工具及其測試；保留 hash、owner、lease、fence、rollback、exact digest。
 
+2026-10-14 gb-gacha28 正式 apply 在 PowerShell 參數綁定失敗：executor 傳入
+`-V2Transaction`，現行 `deploy-dashboard-manifest.ps1` 沒有該參數。
+`krm-dashboard-entry.mjs` 現在於非 fixture precheck/admit/seal 前解析真實腳本 AST，
+使用與部署呼叫相同的參數建構函式檢查 named parameters；檢查不執行部署腳本。
+缺參數會在取得租約前回報 `G95_DASHBOARD_ENTRY_PARAMETERS_MISSING`。
+本修正只攔截入口不相容，正式 V2 PowerShell gate、receipt 與 lifecycle 整合仍未補齊。
+參數相容檢查通過不代表整體部署可執行。依任務檔，工具 PR 提交後 READY 停止待審。
+
 ## 重用與合併順序
 
 PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tree、parent/scope/bytes readback、普通 atomic fast-forward publication，沿用 [PR #24](https://github.com/amadiz1988-boop/terminal-arpg/pull/24)。APPLIED binding 沿既有 KRM journal／lease；角色查核沿 `dev-console/providers.mjs` 的唯讀 `economyEligibility`；Browser 沿現有 Chrome CDP，使用已安裝 Chrome 與 Node WebSocket。沒有新增依賴。
