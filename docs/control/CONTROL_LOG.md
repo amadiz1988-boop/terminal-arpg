@@ -1,3 +1,23 @@
+## 2026-10-14T17:42:14+08:00 | G8L-193 | Web「倉庫已滿」提示分支 RESULT：BRANCH_PUSHED（未開 PR）
+
+- 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium（含編輯工具，拒讀正式機目錄、拒改 styles.css／ro-ui-kit.css）。START：CONTROL_LOG 157bf009／Linear 422ce988（START 標題寫 17:37，實際寫入時間為 17:33 台灣時間，特此更正）。
+- 分支 fix/G8L-193-storage-full-web，一般 push（新分支），head 529f6882b254532b228b8c3501a8625d75e1ba6d，基準 main e4fa1ed35286f02c1dd7a41d59d2588e73702af1。依指示本輪不開 PR，PR 名額待專案管家確認。
+
+**修正重點**
+- Codex 的 web-hint.patch 單獨套用無效：Native 把 STORAGE_FULL／GOAL_BLOCKED 寫在 persistent_life_event，而玩家戰鬥紀錄只讀 persistent_agent_combat_event 的 COMBAT_HIT／MONSTER_KILL／LOOT_ACQUIRED（player-gameplay-log.mjs:83），NATIVE_COMBAT_EVENT_TYPES 不在正式讀取路徑上。
+- 接線：dashboard.mjs readNativeFarmStats 取本次掛機開始後最新一筆 STORAGE_FULL／GOAL_BLOCKED → web-observation.mjs projectFarmBlocker → /api/state（完整與精簡）帶 farmBlocker → app.js 輪詢時由 farm-notice.mjs 渲染 #farmNotice。
+- 文字（依 reason 固定，facts.message 只用於紀錄行）：GOAL_BLOCKED/STORAGE_FULL（IDLE）＝標題「倉庫已滿」、內文「倉庫已滿且角色超重，掛機已停止。請整理倉庫或背包後再重新開始掛機。」；STORAGE_FULL（繼續掛機）＝輕提示「倉庫已滿，暫停存倉，角色繼續掛機。」（僅掛機中顯示）；GOAL_BLOCKED/SUPPLY_RETRY_EXHAUSTED＝「補給失敗」。按開始掛機立即隱藏，新掛機階段後伺服器回 farmBlocker:null。
+- 樣式：新檔 farm-notice.css 沿用 game-glass.css 液態玻璃變數；styles.css、ro-ui-kit.css、package.json 未改。
+- 檔案：ops/ro-stack/dashboard.mjs、dashboard/app.js、dashboard/index.html、web-observation.mjs、新增 dashboard/farm-notice.css、dashboard/farm-notice.mjs、tests/ops/farm-blocker-notice.test.ts，更新 tests/ops/native-combat-log.test.ts。
+
+**測試與本機 CI（同一 runner，main e4fa1ed3 vs head 529f6882）**
+- 新增／相關測試 18 項 PASS；vitest 兩端 0 失敗（head 含新測試）；structure budget 兩端 PASS；scenario 兩端 PASS。
+- offline 兩端相同 5 項失敗；glass 兩端相同 2 項失敗（app.js 鎖定雜湊在 main 已不符，本分支未更新鎖定雜湊）；viewport 兩端 EXIT_1（main 無 mobile-viewport-check.mjs）。
+- KRM：main 1 項失敗（legacy empty allocation gate…，head 通過，判為不穩定）；head 多 2 項：「HP60-shaped rehearsal」與「this checkout: self-check pin..HEAD is a tooling-only continuation」，原因是本分支改動 dashboard 執行期檔案，被 KRM 判為 NOT_TOOLING／RELEASE_CONTENT。這是「此 checkout 相對 pin 只含工具變更」的自我檢查，任何改 Web 執行期的分支都會觸發，非程式錯誤；合併後需重新認證 release identity，處置 RETURN_TO_USER（專案管家裁定）。
+- 手機截圖 390×844：三種提示狀態均無水平溢出（scrollWidth=390）。截圖為元件級 harness（真實 CSS＋提示 markup），未在完整遊戲頁或真機上驗證。
+- Browser／LIVE／部署＝NOT_RUN。不讀正式機目錄、不推 main、不 force push、不 merge、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-193
 ## 2026-10-14T17:35:45+08:00 | G8L-197 | PR #69 獨立 sol 差異複審 START
 
 - 執行設定：model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1；授權：專案管家。工作目錄：C:/Users/Administrator/.codex/worktrees/pr69-delta3-run。
