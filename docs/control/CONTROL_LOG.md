@@ -1,3 +1,11 @@
+## 2026-10-14 15:33 台灣時間 | G8L-205 | Native feat/no-identification 推送 START
+
+Refs G8L-205
+- 依專案管家 15:25 裁定。推送前重算：open PR 8/10 組（Web #69 #68 #67 #64 #62；Native #9 #8 #6 #5）。推 205 開 PR 後為 9/10。
+- branch=feat/no-identification，head=6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f，base=main，repo=ghost-island-rathena。一般 push，不 force、不推 main。
+- LOCAL_CI_PASS（專案管家裁定）：head 20 programs 15 PASS／5 FAIL，base 17 programs 12 PASS／5 FAIL，5 項失敗名稱與基準完全相同（quarantine build-and-test、PaRestartRestore、auto-farm-target-acquisition、supply-recovery、M1 policy）；Release x64 Rebuild exit 0。證據：ci-189-205-184-run\ci-comparison.json。
+- PR 開立後等待審查，不合併。
+
 ## 2026-10-14 15:25 台灣時間 | G8L-205 / G8L-184 / G8L-189 / G8L-197 | 專案管家 15:25 裁定：名額數法統一、推 205 與 184-tooling
 
 Refs G8L-205, Refs G8L-184, Refs G8L-189, Refs G8L-197
