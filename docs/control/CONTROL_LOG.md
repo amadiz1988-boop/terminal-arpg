@@ -1,3 +1,15 @@
+## 2026-10-14 09:14:52 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 START（Claude Cli 管家）
+
+Linear = 無對應卡（已搜 掛機／彩虹橋／停止中；G8L-111、G8L-115 等皆不直接對應），本筆只記 CONTROL_LOG。
+執行 = model=claude-opus-5-5 effort=medium，標準速度（Claude Code CLI），新 run，隱藏視窗；依 C:/Users/Administrator/.codex/worktrees/ra-afk-asura-run/PROMPT.md。
+授權 = 專案管家 09:13 明確授權本調查唯讀讀取正式機（同卡片掉落調查例外）。DB 只用 READ ONLY session（SET SESSION TRANSACTION READ ONLY＋START TRANSACTION READ ONLY），只 SELECT；沿用 ra-done-audit-run/read-db.mjs 方式。
+工作 = 對照 阿修羅關東煮 與控制組 蕭美琴：狀態欄位、session、最後事件、彩虹橋請求回應；找出「停止中」成因與玩家是否有喚醒路徑；掃描其他玩家角色列出同症狀者（測試帳號另計）。
+範圍外 = 不寫入、不重啟、不改服務、不部署；不碰轉蛋部署、PR #61、local-ci-run；不輸出任何密鑰。修正須核准後才做，救援只提案不執行。
+分支 = 無。推送 = 本筆日誌單獨提交推送 control-log。
+測試 = 不適用（唯讀調查）。
+下一步 = 唯讀 SQL＋日誌＋程式碼路徑分析，產出 RESULT.md 並記 RESULT。
+待決策 = 無。
+
 ## 2026-10-14 09:09 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI_PASS
 
 工作：維持 GitHub Actions 支出上限；四個 exact-head 目標的全部本機可執行 CI 命令通過，逐 workflow／matrix／命令及 SHA-256 已保存。model=gpt-6.1-sol effort=ultra，來源 local-ci-run/launch.ps1。
