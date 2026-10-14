@@ -14584,3 +14584,11 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 專案管家 21:04 裁定。model=gpt-6.1-sol，effort=ultra，service_tier=default。
 worktree g223-portal-loop-run，分支 fix/G8L-223-map-exit-portal-loop（Native main 35c55b9）。
 範圍：找根因、唯讀調查 production log/SELECT、提出修正與測試、只做本地 commit；不 push、不開 PR、不寫 production。併查 150111/150100 的 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED。Native build 依序 /m:1 或 /m:2。
+## 2026-10-14 21:10 | G8L-220 | 22 隻無 agent row 離線角色唯讀判定 RESULT
+專案管家 21:04 裁定第 3 點。只做 SELECT（login、char、web_account_flags、character_meta、account_external_identity），session READ ONLY，無任何寫入。
+- DB 沒有帳號建立時間/來源欄位；改用 userid 命名、logincount、lastlogin、last_ip、外部登入綁定判斷。
+- 150000 SmokeNovice（smoke_ro）：logincount 14，最後登入 2026-09-10 18:16，127.0.0.1，Lv17 → 測試
+- 150001–150010 AlphaNovice*（alpha_one…alpha_10）：logincount 2–5，最後登入 2026-09-10 18:53–19:05，127.0.0.1，Lv3–7 → 測試
+- 150011–150020 GateNovice*（gate_01…gate_10）：logincount 0，從未登入，Lv1 → 測試
+- 150085 QGate1e564ff1（qgate_1e564ff1）：logincount 30，最後登入 2026-09-14 13:37，127.0.0.1，Lv42，is_test=0 → 測試（腳本產生帳號）
+- 22 隻全部 zeny 0、無 OAuth 綁定、無 character_meta、全為本機 IP；判定 22/22 為測試帳號，0 隻真實玩家。未改動，是否標記 is_test 由專案管家決定。
