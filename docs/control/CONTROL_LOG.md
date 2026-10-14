@@ -1,3 +1,12 @@
+## 2026-10-14T15:41:18+08:00 | G8L-193 | Native PR #9 Opus finding 修正 START
+
+Refs G8L-193。15:38 管家授權於 pr9-fix-run 自建 checkout 修完 1 HIGH、1 MEDIUM、6 LOW。
+已核對 GitHub PR #9 OPEN、merged=false、head cf9fac3d3f72c5559da2e80ffc73c382972ec5e9、base/main 81f88be352bd47e46d55d5fc0ae27b89f9dff33a；審查 CONTROL_LOG 5079985d。
+修正倉庫滿持久化與防重複付費循環，保留掛機；重啟商店重規劃、有界重試與安全續掛；全部 LOW 逐項修正，編譯真實函式。唯讀正式 db/import/item_db.yml precheck，一致性不成立就停並回報，絕不覆蓋。
+範圍約 8 至 12 檔、500 至 800 行；完整本機 CI 比對指定 main 基線，Release x64 通過後落 OPUS_REVIEW_NEEDED.txt。CI 層級 SOURCE / EXTRACTED OFFLINE / BUILD，LIVE 尚未執行。
+只一般 push fix/G8L-193-afk-loop 與 control-log；CONTROL_LOG 新條目置頂、UTF-8、git commit -F、未推送日誌 rebase 線性接續。保留 bc9a3a33 與 _tmp_clog.md。
+禁止合併、force push、main push、Production 寫入、其他 run 修改、手改交易/lease、pycache 清理、終止非本 run 程序、付費工具；本機憑證不呼叫 GitHub API，GitHub 使用既有 connector。測試帳密不讀取或寫入回件。
+
 ## 2026-10-14T15:39:44+08:00 | G8L-184 | Web PR #70 同 head sol 唯讀審查 START
 
 Refs G8L-184
