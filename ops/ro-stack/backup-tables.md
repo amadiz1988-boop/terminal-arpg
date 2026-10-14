@@ -36,6 +36,21 @@ stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`�
 
 前置條件：map／char／login 與任何寫入者已停止，操作者以 `-ConfirmWritersStopped` 明確確認，否則 `WRITERS_NOT_CONFIRMED`。還原前先對目前狀態再做一次備份。`-ExpectedSha256`（備份 JSON 的 `dump.sha256`）為必填，缺少回 `INVALID_INPUT`。還原先把 dump 複製到私有 ACL 目錄，對該份副本算 SHA256、驗證並餵給 mysql（檢查與執行同一份，結束即刪）。驗證由 `restore-dump-scope.cs` 單趟由左到右切詞（反引號識別字、單雙引號字串、註解、數字、字詞、標點），再比對 mysqldump 語句形狀，識別字含 `' " \ ;` 一律拒絕，`CREATE TABLE` 結尾只接受 `) ENGINE=… [AUTO_INCREMENT=n] [DEFAULT CHARSET=…] [COLLATE=…] [ROW_FORMAT=…] [PAGE_CHECKSUM=n] [COMMENT='…'];`。還原失敗在 dump 同目錄寫 `RESTORE_FAILED.json`（不含密碼）。語句白名單：只接受註解、`/*!NNNNN SET ... */` 與 `SET`／`COMMIT`（不得含 password／global／backslash／ansi／user）、列明表的 `DROP TABLE IF EXISTS`、`CREATE TABLE`（本體逐行檢查）、`LOCK TABLES ... WRITE`、`UNLOCK TABLES`、`ALTER TABLE ... DISABLE/ENABLE KEYS`、以及列明表的 `INSERT INTO ... VALUES`（值只允許字串、數字、NULL、0x 十六進位）。任何以 `\` 開頭或夾帶 `\!` 的行、GRANT／REVOKE／SET PASSWORD／CREATE USER、DELETE／UPDATE／TRUNCATE／REPLACE、未列明表的任何語句（含 `/*!NNNNN ... */` 版本註解內）、控制字元、`CREATE/DROP DATABASE`、`USE`、hash 不符或缺少任一列明表的 `CREATE TABLE`，一律 `DUMP_MISMATCH`，不執行任何 SQL。mysql client 另加 `--binary-mode --skip-named-commands --no-auto-rehash --local-infile=0`。同一 `cleanup` 欄位與 `CLEANUP_FAILED path=` 規則適用。憑證處理與備份相同（option file、ACL 目錄、`finally` 刪除、無密碼於命令列或日誌）；`-AllowTargetOverride`、`-SecretFilePath`、`-TimeoutSeconds`（預設 1800，逾時 `RESTORE_TIMEOUT`）規則同上。還原不是交易，MyISAM 無法回滾；失敗後重跑同一檔案即可（dump 含 DROP TABLE IF EXISTS）。stdout 為 `table-restore-v1` JSON，成功 `RESTORED`。
 
+## 唯讀檢視
+
+```powershell
+& .\opso-stack\inspect-tables.ps1 -Tables @('char','inventory') -MysqlPath '<MariaDB bin>\mysql.exe'
+```
+
+獨立入口 `inspect-tables.ps1`（引入 `backup-tables-common.ps1`），只讀取，不寫入任何資料。`-Tables` 規則同備份（`[A-Za-z0-9_]+`、不可重複、非空）；目標與憑證解析同備份與還原（預設固定目標，`-AllowTargetOverride`／`-SecretFilePath` 僅測試用），密碼只在 ACL 私有 `client.cnf`，`finally` 刪除；命令列只有 option file；client 的 stdout／stderr 先檢查是否含密碼（含轉義形式），含則 `SECRET_IN_OUTPUT`，且不轉出。mysql 旗標：`--batch --skip-column-names --binary-mode --skip-named-commands --no-auto-rehash --local-infile=0`，SQL 由 stdin 餵入（私有目錄內的暫存檔，隨目錄刪除）。
+
+只送兩批，每批都是 `SET SESSION TRANSACTION READ ONLY; START TRANSACTION READ ONLY; ... COMMIT;`：
+
+1. `information_schema.TABLES`（`engine`、`table_type`）與 `information_schema.COLUMNS`（名稱、型別、可否為 NULL、預設值、key），僅限本庫與列明表。
+2. 僅對存在的 BASE TABLE，逐表 `SELECT 'N', '<t>', COUNT(*) FROM `<db>`.`<t>`;`。全不存在時不送此批。
+
+stdout 為 `table-inspect-v1` JSON：`status`（`SUCCESS`／`FAILED`）、`target`、`tables[]`（`name`、`exists`、`engine`、`columns[]`（`name`、`type`、`nullable`、`default`、`key`）、`rowCount`；不存在者 `engine`／`rowCount` 為 null）、`error`、`cleanup`。`-TimeoutSeconds`（預設 300）逾時 `INSPECT_TIMEOUT`。其他錯誤碼：`INVALID_INPUT`、`CREDENTIALS_UNAVAILABLE`、`SECRET_IN_METADATA`、`CLIENT_UNAVAILABLE`、`CREDENTIAL_FILE_FAILED`、`INSPECT_FAILED`、`SECRET_IN_OUTPUT`、`CLEANUP_FAILED`。`-MockClientPath <x.mjs>` 為離線測試用 mock client（不連資料庫，不可與 override 並用）。
+
 ## 驗證
 
 ```powershell

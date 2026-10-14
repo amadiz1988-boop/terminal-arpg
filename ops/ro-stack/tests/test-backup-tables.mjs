@@ -403,3 +403,95 @@ test('restore accepts real mariadb-dump column, key and foreign-key forms',()=>{
 test('restore failure writes RESTORE_FAILED.json without secrets',()=>{
   assert.equal(runRestore(goodDump,{sha:'0'.repeat(64)}).error,'DUMP_MISMATCH');
 });
+
+// ---- inspect-tables.ps1 (read-only inspection; mock client answers from the SQL text) ----
+const inspect = path.resolve(root, '../inspect-tables.ps1');
+const inspectMock = path.join(root, 'mock-mysql-inspect.mjs');
+const allowedInspectSql = [
+  /^SET SESSION TRANSACTION READ ONLY;$/, /^START TRANSACTION READ ONLY;$/, /^COMMIT;$/,
+  /^SELECT 'T', table_name, IFNULL\(engine,''\), table_type FROM information_schema\.TABLES WHERE table_schema='mock_db' AND table_name IN \(('[A-Za-z0-9_]+',?)+\) ORDER BY table_name;$/,
+  /^SELECT 'C', table_name, ordinal_position, column_name, column_type, is_nullable, column_default, column_key FROM information_schema\.COLUMNS WHERE table_schema='mock_db' AND table_name IN \(('[A-Za-z0-9_]+',?)+\) ORDER BY table_name, ordinal_position;$/,
+  /^SELECT 'N', '[A-Za-z0-9_]+', COUNT\(\*\) FROM `mock_db`\.`[A-Za-z0-9_]+`;$/,
+];
+function runInspect({tables=['char','inventory'],mode='success',extra='',mockPath=inspectMock}={}) {
+  const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'g109-backup-'));
+  const log=path.join(fixture,'client.log');
+  try {
+    const command=`& ${quote(inspect)} -Tables @(${tables.map(quote).join(',')}) -MockClientPath ${quote(mockPath)} ${extra}`;
+    const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],{
+      encoding:'utf8',windowsHide:true,timeout:30000,
+      env:{...globalThis.process.env,RO_BACKUP_MOCK_PASSWORD:secret,RO_BACKUP_MOCK_LOG:log,RO_BACKUP_MOCK_MODE:mode,RO_DB_PASSWORD:secret,MYSQL_PWD:secret}});
+    assert.equal(p.error,undefined);
+    assert.ok(!p.stdout.includes(secret) && !p.stderr.includes(secret),'streams conceal password');
+    const result=JSON.parse(p.stdout.trim());
+    assert.equal(result.schema,'table-inspect-v1');
+    const calls=fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n').map(JSON.parse):[];
+    for (const call of calls) {
+      assert.ok(call.args[0].startsWith('--defaults-file='),'option file first');
+      assert.deepEqual(call.args.filter((a)=>a.startsWith('--defaults-file=')).length,1);
+      assert.ok(!call.args.some((a)=>a.includes(secret)),'command line conceals password');
+      assert.equal(call.credentialsAbsent,true);
+      assert.equal(call.optionFileExists,true);
+      for (const flag of ['--batch','--binary-mode','--skip-named-commands','--no-auto-rehash','--local-infile=0']) assert.ok(call.args.includes(flag),flag);
+      assert.ok(!call.args.some((a)=>/^(-e|--execute)/.test(a)),'statements come from stdin only');
+      assert.equal(call.args.at(-1),'mock_db');
+      const lines=call.sql.split('\n').filter((l)=>l!=='');
+      assert.equal(lines[0],'SET SESSION TRANSACTION READ ONLY;');
+      assert.equal(lines[1],'START TRANSACTION READ ONLY;');
+      assert.equal(lines.at(-1),'COMMIT;');
+      for (const line of lines) assert.ok(allowedInspectSql.some((re)=>re.test(line)),`statement allowed: ${line}`);
+    }
+    for (const name of files(fixture)) assert.ok(!fs.readFileSync(name,'utf8').includes(secret));
+    const leftovers=fs.readdirSync(os.tmpdir()).filter((n)=>n.startsWith('db-inspect-'));
+    assert.deepEqual(leftovers,[],'credential directory removed');
+    return {p,result,calls};
+  } finally { cleanup(fixture); }
+}
+test('inspect: existing and missing tables, read-only statements only, no secrets',()=>{
+  const {p,result,calls}=runInspect({tables:['char','missing_one','inventory']});
+  assert.equal(p.status,0,p.stderr);
+  assert.equal(result.status,'MOCK_SUCCESS');assert.equal(result.target,'127.0.0.1:1/mock_db');
+  assert.deepEqual(result.tables.map((t)=>[t.name,t.exists]),[['char',true],['missing_one',false],['inventory',true]]);
+  const char=result.tables[0];
+  assert.equal(char.engine,'MyISAM');assert.equal(char.rowCount,28);
+  assert.deepEqual(char.columns[0],{name:'id',type:'int(11)',nullable:false,default:'NULL',key:'PRI'});
+  assert.equal(char.columns[1].nullable,true);
+  assert.deepEqual(result.tables[1],{name:'missing_one',exists:false,engine:null,columns:[],rowCount:null});
+  assert.equal(calls.length,2,'one metadata batch and one count batch');
+  assert.equal(calls[1].sql.match(/COUNT\(\*\)/g).length,2,'COUNT only for existing tables');
+  assert.ok(!calls[1].sql.includes('missing_one'));
+});
+test('inspect: all tables missing skips the count batch',()=>{
+  const {p,result,calls}=runInspect({tables:['missing_a']});
+  assert.equal(p.status,0);assert.equal(result.tables[0].exists,false);assert.equal(calls.length,1);
+});
+for (const value of ['','char;DROP TABLE inventory','../char','char inventory','--all-databases','char-name','角色','char\n',"a'b",'a`b']) {
+  test(`inspect rejects invalid table ${JSON.stringify(value)} before any client`,()=>{
+    const {p,result,calls}=runInspect({tables:[value]});
+    assert.notEqual(p.status,0);assert.equal(result.error,'INVALID_INPUT');assert.deepEqual(calls,[]);
+  });
+}
+test('inspect rejects empty list, duplicates and secret-file without override',()=>{
+  for (const [tables,extra] of [[[],''],[['char','char'],''],[['char'],'-SecretFilePath x.json'],[['char'],'-AllowTargetOverride']]) {
+    const {p,result,calls}=runInspect({tables,extra});
+    assert.notEqual(p.status,0);assert.equal(result.error,'INVALID_INPUT');assert.deepEqual(calls,[]);
+  }
+});
+for (const [mode,error] of [['fail','INSPECT_FAILED'],['leak','SECRET_IN_OUTPUT'],['garbage','INSPECT_FAILED']]) {
+  test(`inspect ${mode} reports ${error} without echoing client text`,()=>{
+    const {p,result}=runInspect({mode});
+    assert.notEqual(p.status,0);assert.equal(result.status,'FAILED');assert.equal(result.error,error);assert.deepEqual(result.tables,[]);
+  });
+}
+test('inspect: hung client is killed and reported as INSPECT_TIMEOUT',()=>{
+  const {p,result}=runInspect({mode:'hang',extra:'-TimeoutSeconds 3'});
+  assert.notEqual(p.status,0);assert.equal(result.error,'INSPECT_TIMEOUT');
+});
+test('inspect: unavailable mock client fails before credential files',()=>{
+  const {p,result,calls}=runInspect({mockPath:path.join(root,'absent.mjs')});
+  assert.notEqual(p.status,0);assert.equal(result.error,'CLIENT_UNAVAILABLE');assert.deepEqual(calls,[]);
+});
+test('inspect: password echoed on client stderr is refused as SECRET_IN_OUTPUT',()=>{
+  const {p,result}=runInspect({mode:'leak-stderr'});
+  assert.notEqual(p.status,0);assert.equal(result.error,'SECRET_IN_OUTPUT');
+});

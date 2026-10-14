@@ -51,8 +51,9 @@ function Write-OptionFile([string]$Path, $Settings, $Encoding) {
   [IO.File]::WriteAllText($Path, $options, $Encoding)
 }
 
-# Returns the exit code, or $null after killing the child on timeout. Output is drained and discarded.
-function Invoke-Client([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds, [string]$InputPath = '') {
+# Returns the exit code, or $null after killing the child on timeout. Output is drained and discarded
+# unless the caller passes [ref] variables, which then receive stdout and stderr text.
+function Invoke-Client([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds, [string]$InputPath = '', $StdoutText = $null, $StderrText = $null) {
   $info = New-Object Diagnostics.ProcessStartInfo
   $info.FileName = $Executable
   $info.Arguments = ($Arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
@@ -88,8 +89,10 @@ function Invoke-Client([string]$Executable, [string[]]$Arguments, [int]$TimeoutS
       return $null
     }
     [void]$process.WaitForExit()
-    [void]$stdout.GetAwaiter().GetResult()
-    [void]$stderr.GetAwaiter().GetResult()
+    $outText = $stdout.GetAwaiter().GetResult()
+    $errText = $stderr.GetAwaiter().GetResult()
+    if ($null -ne $StdoutText) { $StdoutText.Value = $outText }
+    if ($null -ne $StderrText) { $StderrText.Value = $errText }
     return $process.ExitCode
   } finally {
     if ($inputStream) { $inputStream.Dispose() }

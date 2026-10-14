@@ -19,6 +19,7 @@ foreach ($exe in $exes.Values) {
 if ($Port -eq 3307) { throw 'refusing production port' }
 $backup = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'backup-tables.ps1'))
 $restore = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'restore-tables.ps1'))
+$inspect = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'inspect-tables.ps1'))
 $data = [IO.Path]::Combine($Root, 'data'); $out = [IO.Path]::Combine($Root, 'out')
 $rootCnf = [IO.Path]::Combine($Root, 'root.cnf'); $secretFile = [IO.Path]::Combine($Root, 'secret.json')
 $rootPw = [guid]::NewGuid().ToString('N'); $userPw = [guid]::NewGuid().ToString('N')
@@ -36,6 +37,7 @@ function Invoke-Sql([string]$Sql) {
   if ($LASTEXITCODE -ne 0) { throw "SQL failed" }
   return ($text -join "`n")
 }
+function Get-WriteCounters { return Invoke-Sql "SHOW GLOBAL STATUS WHERE Variable_name IN ('Com_insert','Com_update','Com_delete','Com_replace','Com_truncate','Com_create_table','Com_drop_table','Com_alter_table','Com_grant','Com_load')" }
 function Get-Checksums { return Invoke-Sql 'CHECKSUM TABLE ragnarok.`char`, ragnarok.inventory, ragnarok.zeny_log' }
 function Invoke-Script([string]$Script, [string]$Tail) {
   $ErrorActionPreference = 'Continue'
@@ -165,6 +167,24 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
   Assert-That ((Get-Checksums) -eq $before) 'row checksums equal after restore'
   Assert-That ((Invoke-Sql 'SELECT note FROM ragnarok.unlisted') -eq 'changed after backup') 'unlisted table untouched by restore'
   Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after restore'
+
+  # Read-only inspect: listed tables plus one missing table; nothing may be written.
+  $sumBefore = Get-Checksums; $countersBefore = Get-WriteCounters
+  $i = Invoke-Script $inspect "-Tables @('char','inventory','zeny_log','no_such_table') -MysqlPath '$($exes['mariadb'])' $common"
+  Assert-That ($i.code -eq 0 -and $i.json.status -eq 'SUCCESS') 'live inspect succeeds'
+  Assert-That ($i.json.target -eq "127.0.0.1:$Port/ragnarok") 'inspect names resolved target'
+  $byName = @{}; foreach ($t in $i.json.tables) { $byName[$t.name] = $t }
+  Assert-That (($i.json.tables | ForEach-Object { $_.name }) -join ',' -eq 'char,inventory,zeny_log,no_such_table') 'inspect keeps requested order'
+  Assert-That ($byName['char'].exists -and $byName['char'].engine -eq 'MyISAM' -and $byName['char'].rowCount -eq 3) 'inspect char engine and count'
+  Assert-That ($byName['inventory'].rowCount -eq 3 -and $byName['inventory'].columns.Count -eq 5) 'inspect inventory count and columns'
+  Assert-That ($byName['zeny_log'].engine -eq 'InnoDB' -and $byName['zeny_log'].rowCount -eq 2) 'inspect InnoDB table'
+  Assert-That ($byName['char'].columns[0].name -eq 'id' -and $byName['char'].columns[0].key -eq 'PRI' -and -not $byName['char'].columns[0].nullable) 'inspect column details'
+  Assert-That (-not $byName['no_such_table'].exists -and $null -eq $byName['no_such_table'].rowCount -and $byName['no_such_table'].columns.Count -eq 0) 'inspect reports missing table'
+  Assert-That ((Get-Checksums) -eq $sumBefore) 'inspect left row checksums unchanged'
+  Assert-That ((Get-WriteCounters) -eq $countersBefore) 'inspect issued no write statements'
+  $ib = Invoke-Script $inspect "-Tables @('char;DROP') -MysqlPath '$($exes['mariadb'])' $common"
+  Assert-That ($ib.code -ne 0 -and $ib.json.error -eq 'INVALID_INPUT') 'inspect rejects invalid identifier'
+  Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after inspect'
   Write-Output "LIVE ROUND TRIP PASS checks=$checks"
 } finally {
   try {
