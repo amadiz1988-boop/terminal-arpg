@@ -1,3 +1,10 @@
+## 2026-10-14T22:27:42+08:00 | G8L-220 | kafra.inventory 可存倉欄位 START
+
+model=claude-sonnet-5-5 effort=medium，卡號 G8L-220，PID 見 C:/Users/Administrator/.codex/pids/storable-220.pid。分支 fix/G8L-220-admin-rescue-api，起點 1f1d5da4。
+工作：rescue-state 的 kafra.inventory 每列新增布林 storable（601、602、箭矢、裝備、藥水為 false，其餘 true），更新 docs/admin-rescue-api.md 範例並加測試。本筆於實作完成後補寫。未 force push、未合併、未 PR、未部署、未碰 production。
+
+Refs G8L-220
+
 ## 2026-10-14T22:27:27+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊後端（本機 commit）
 
 model=claude-sonnet-5-5 effort=medium。分支 feat/G8L-TBD-login-self-register，commit 307543238a66fa389ad4c9aebe6debbe9b7416d7，未 push、未開 PR、未部署。前一筆 START 的時間戳因 shell 時區誤植（寫 14:24+08:00），實際以本筆台灣時間為準，不改舊紀錄。
