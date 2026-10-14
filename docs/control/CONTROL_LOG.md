@@ -1,3 +1,11 @@
+## 2026-10-14T22:52:00+08:00 | G8L-222 | START 合併 Web PR #78（UI）+ #82（後端）為單一 PR #78，UI 接真實 GET /api/config
+
+- model=claude-opus-5-5 effort=medium（隱藏窗，Claude Code），worktree supply-slider-ui-run，分支 feat/G8L-222-supply-weight-slider-ui
+- 依專案管家 22:50/22:51：一般 merge origin/feat/G8L-222-supply-weight-slider（無衝突，無 force push）；UI 去 mock、接 carriedWeight/maxWeight/zeny/supplyShop；負重未知時隱藏預估負重（複審 P2）；Web 顯示 Zeny 不足提示；桌機＋390px 截圖
+- 完成後 #82 關閉並指向 #78（保留分支），配對 Native ghost-island-rathena #14；不合併、不部署
+
+Refs G8L-222
+
 ## 2026-10-14 22:50 +08:00 | G8L-103 | START PR #80 帳號密碼自助註冊：複審→合併→單項部署
 - model=gpt-6.1-sol effort=ultra（v162 啟動器、Serena off、隱藏視窗），PID 47980
 - worktree：.codex\worktrees\pr80-run（detach 於 PR #80 head 30754323）
