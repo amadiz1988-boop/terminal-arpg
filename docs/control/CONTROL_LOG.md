@@ -13857,3 +13857,12 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 驗證前次 LOW 的 CRLF 斷言修正、差異僅含測試與 KRM pin、暫存副本 LF／CRLF 正向 2 種及負向 6 種、本機 vitest 與 KRM 數字。
 - 唯讀產品與 PR 分支；循序測試；不做 Native 建置、合併或部署；不讀取正式秘密目錄。
 - 產出 REVIEW.md、DONE.md；完成後先 push CONTROL_LOG RESULT，再發 PR 與 Linear 留言。
+
+## 2026-10-14 19:40 | G8L-171 | 一次性例外：刪除殘留 lifecycle.lock（專案管家 19:39 核准）
+
+- 執行者：Codex Cli 管家（Grok Bot executor）。非 codex run，無 model/effort。
+- 檔案：C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\lifecycle.lock。
+- 刪除前即時複核（19:40:19）：0 bytes、mtime 2026-10-14T18:23:21+08:00、FileShare.None 獨占開啟成功、無 ro-stack.ps1／restart-map／krm-web-only／deploy-dashboard 程序。
+- 原因：ro-stack.ps1 僅在 start/stop/restart 的 Enter/Exit-LifecycleLock 清鎖，無獨立 clear 指令；空檔推定為 18:23 中途強停留下。
+- 動作：僅 Remove-Item 該檔，刪除後 Test-Path=False。未動 state.json、lease、transaction 或其他檔案，未重啟服務。
+- 一次性例外，不構成先例；後續另開 fix/ 卡為 ro-stack.ps1 新增 clear-stale-lock。
