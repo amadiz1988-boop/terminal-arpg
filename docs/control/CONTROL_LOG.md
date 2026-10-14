@@ -1,3 +1,5 @@
+- 2026-10-15T04:25:46+08:00 ｜ RESULT ｜ G8L-227 #91 單項部署 20261015T0430-g8l227-pr91 STOPPED（換檔前停止）：正式機 service-entry.mjs 為舊基準上的 G8L-227 熱修，缺 service-entry-messages.mjs／teleportLock／preview；#91 diff 對正式機 11 個 hunk 有 10 個套不上（css 已等同 #91、session 補給阻擋已移除）。無法做「正式機現版＋只加 #91」，未備份、未換檔、未重啟，正式機未變動。待專案管家決定。
+
 ## 2026-10-15T04:22:37.0625519+08:00 | G8L-232 | CONTROL_LOG RESULT BLOCKED deployment cherry-pick
 - model=gpt-6.1-sol effort=ultra；CLI0.162.1；run=g232-f5-run；服務端實際模型未另量測。
 - F5已最小修正兩檔：addfame denylist及famepoint/famepoints測試，Native head188367fab41994943490aa1fc5853716a4cc3bd4普通fast-forward push並ls-remote相符。獨立reviewer01a13c07-e4d7-7e11-aa46-2a3fb8d2b3af對此head與Web f4d92a0a22bda79b69781ef6e44c882caa3493a0雙端CLEAN，NEW_FINDINGS=0；reviewer已關閉。
