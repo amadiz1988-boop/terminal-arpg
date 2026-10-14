@@ -1,3 +1,10 @@
+## 2026-10-15T03:37:17+08:00 | G8L-222 | START 補給滑桿身上物品重量修正（fix/G8L-222-carried-weight）
+
+- 依專案管家授權：分支、Sonnet 獨立審查、單項手動部署、Linear 留言、CONTROL_LOG。
+- 症狀：補給分頁預算條顯示「身上物品重量未知」；prod GET /api/config 回 carriedWeight=null、maxWeight=null（weightFacts 僅來自 Native 合約）。
+- 作法：改由角色面板同一來源讀取負重並自預算扣除；分支 off main，prod 候選以 prod 現行檔為底（保留 G8L-227、G8L-28/222、#80）。
+- 部署 id 20261015T0336-g8l222-carried-weight；逐檔列清單、相依路徑核對、獨立埠試啟、只備份/替換清單檔。冒煙 QATester74；可購買瓶數待 #93。
+
 ## 2026-10-15T03:35:49+08:00 | G8L-109 | START 指定表 DB 安全備份腳本
 
 - model=gpt-6.1-sol effort=ultra；已核對本 run launch-v162.ps1；服務端模型未另量測。
