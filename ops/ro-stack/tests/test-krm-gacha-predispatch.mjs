@@ -6,12 +6,12 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {GACHA_CLOSURE_PINS as P,GACHA_CLOSURE_SCHEMA,precheckGachaPredispatch,closeGachaPredispatch,gachaClosureContinuation,validateGachaClosureAuthority,writeGachaObservationFailure} from '../krm-gacha-predispatch-closure.mjs';
 import {lockExecutor} from '../krm-release-executor.mjs';
-import {STATE,hash,read,reference} from '../krm-executor-contract.mjs';
+import {STATE,hash,read,reference,equal} from '../krm-executor-contract.mjs';
 import {KRM_LEASE,KRM_PENDING} from '../krm-successor-contract.mjs';
 import {KRM} from '../krm-release-identity.mjs';
 import {krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
-import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount,processes} from '../krm-g95-failed-closure.mjs';
+import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount,processes,closureProcessIdentity} from '../krm-g95-failed-closure.mjs';
 const json=v=>JSON.stringify(v,null,2)+'\n';
 test('existing contract, release data and CLI import orders retain JSON output',()=>{
   for(const file of ['krm-executor-contract.mjs','krm-release-data.mjs']){
@@ -127,7 +127,7 @@ const runtimeDrifts={actors:p=>p.actors.push({ProcessId:99,CreationDate:'child-c
 function diagnostics(f){const dir=path.join(f.root,'.local/ro-stack/krm-closure-diagnostics',P.transaction);return fs.readdirSync(dir).map(n=>path.join(dir,n));}
 for(const [name,change] of Object.entries(runtimeDrifts))test('precheck and in-lock rejection preserve exact sample and comparisons: '+name,async t=>{
   const f=fixture(t),args=await proof(f),before=originalEvidence(f);
-  f.procs.all=[{ProcessId:77,ParentProcessId:process.pid,Name:'node.exe',CreationDate:'all-created',CommandLine:'unrelated child'}];
+  f.procs.all=[{ProcessId:77,ParentProcessId:process.pid,Name:'node.exe',CreationDate:'all-created',CommandLine:'unrelated child --token secret-all'}];
   f.procs.sampling={collector_pid:76,executor_pid:process.pid,excluded_pids:[76,process.pid]};change(f.procs);
   const sampled=structuredClone(f.procs);let calls=0;f.args.adapter.processes=()=>{calls++;return f.procs;};
   await assert.rejects(precheckGachaPredispatch(f.args),/GACHA_CLOSURE_RUNTIME_DRIFT; evidence=/);
@@ -136,7 +136,10 @@ for(const [name,change] of Object.entries(runtimeDrifts))test('precheck and in-l
   assert.equal(calls,2,'one identical sample per observed rejection');assert.equal(diagnostics(f).length,2);
   assert.deepEqual(fs.readFileSync(first),firstBytes);
   const records=diagnostics(f).map(read);assert.deepEqual(records.map(r=>r.executor_lock_present).sort(),[false,true]);
-  for(const r of records){assert.deepEqual(r.observation.processes,sampled);assert.equal(r.transaction_id,P.transaction);
+  for(const r of records){assert.equal(r.transaction_id,P.transaction);
+    assert.deepEqual(r.observation.processes.sampling,sampled.sampling);
+    assert.deepEqual(r.observation.processes.all,[{...sampled.all[0],CommandLine:'[REDACTED]',command_scripts:[]}]);
+    assert.ok(!JSON.stringify(r).includes('secret-all'));
     for(const role of ['actors','openkore','dashboard','mariadb']){
       assert.equal(r.comparisons[role].actual.count,sampled[role].length);
       assert.deepEqual(r.comparisons[role].actual.pids,sampled[role].map(p=>p.ProcessId));
@@ -163,15 +166,48 @@ for(const phase of ['native','sql','health','audit'])test('observed rejection re
   await assert.rejects(precheckGachaPredispatch(f.args),/; evidence=/);
   const r=read(diagnostics(f)[0]);
   if(phase==='audit'){assert.equal(r.observation.process_audit_error,'PROCESS_AUDIT_FAILED');assert.equal(r.comparisons.dashboard.actual.count,null);}
-  else assert.deepEqual(r.observation.processes,f.procs);
+  else for(const role of ['actors','openkore','dashboard','mariadb'])assert.deepEqual(r.observation.processes[role].map(x=>x.ProcessId),f.procs[role].map(x=>x.ProcessId));
   assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
 });
 test('Windows collector retains full rows and excludes its probe, executor and ancestors from actors',{skip:process.platform!=='win32'},()=>{
-  const p=processes();assert.ok(p.all.some(row=>row.ProcessId===process.pid));
+  const p=processes({diagnostics:true});assert.ok(p.all.some(row=>row.ProcessId===process.pid));
   assert.equal(p.sampling.executor_pid,process.pid);
   assert.ok(p.sampling.excluded_pids.includes(p.sampling.collector_pid));
   assert.ok(p.sampling.excluded_pids.includes(process.pid));
   for(const row of p.all)for(const field of ['ProcessId','ParentProcessId','Name','ExecutablePath','CreationDate','CommandLine'])assert.ok(Object.hasOwn(row,field));
   for(const role of ['actors','dashboard','mariadb','openkore'])for(const row of p[role])assert.deepEqual(row,p.all.find(x=>x.ProcessId===row.ProcessId));
   for(const row of p.actors)assert.ok(!p.sampling.excluded_pids.includes(row.ProcessId));
+  const legacy=processes();assert.deepEqual(Object.keys(legacy).sort(),['actors','dashboard','mariadb','openkore']);
+  for(const role of ['dashboard','mariadb'])for(const row of legacy[role])assert.deepEqual(Object.keys(row).sort(),['CreationDate','ExecutablePath','ProcessId']);
+});
+test('legacy G95 pinned process identities retain exact equality with expanded diagnostic rows',()=>{
+  const pinned={actors:[],openkore:[],dashboard:[{ProcessId:P.dashboardPid,ExecutablePath:'node.exe',CreationDate:P.dashboardCreated}],
+    mariadb:[{ProcessId:P.databasePid,ExecutablePath:'mariadbd.exe',CreationDate:P.databaseCreated}]};
+  const expanded={...pinned,all:[{ProcessId:123}],sampling:{executor_pid:123},
+    dashboard:pinned.dashboard.map(row=>({...row,ParentProcessId:123,Name:'node.exe',CommandLine:'dashboard.mjs --token secret'})),
+    mariadb:pinned.mariadb.map(row=>({...row,ParentProcessId:123,Name:'mariadbd.exe',CommandLine:'-psecret'}))};
+  assert.deepEqual(closureProcessIdentity(expanded),pinned);
+  for(const role of ['dashboard','mariadb'])assert.equal(equal(closureProcessIdentity(expanded)[role],pinned[role]),true);
+});
+test('successful precheck proof and durable closure omit all process command lines and full machine list',async t=>{
+  const f=fixture(t);f.procs.all=[{ProcessId:99,CommandLine:'--token secret-all'}];f.procs.sampling={excluded_pids:[99]};
+  for(const role of ['dashboard','mariadb'])Object.assign(f.procs[role][0],{CommandLine:'--password secret-service',ParentProcessId:99,Name:role});
+  const args=await proof(f),p=read(args.proofFile);
+  assert.deepEqual(Object.keys(p.health.processes).sort(),['actors','dashboard','mariadb','openkore']);
+  await closeGachaPredispatch(args,{lock:lockExecutor});
+  for(const file of [args.proofFile,path.join(f.txRoot,'failed-closure/intent.json'),path.join(f.txRoot,'failed-closure/receipt.json')]){
+    const content=fs.readFileSync(file,'utf8');assert.ok(!/CommandLine|secret-all|secret-service|excluded_pids/.test(content));
+  }
+});
+test('diagnostic publication failure preserves original rejection and existing evidence bytes',async t=>{
+  const f=fixture(t),args=await proof(f);f.procs.dashboard[0].ProcessId++;
+  const link=fs.linkSync;let evidence;
+  t.mock.method(fs,'linkSync',(partial,file)=>{
+    if(file.includes('krm-closure-diagnostics')){evidence=file;fs.writeFileSync(file,'retained original\n',{flag:'wx'});}
+    return link(partial,file);
+  });
+  await assert.rejects(closeGachaPredispatch(args,{lock:lockExecutor}),e=>e.message.startsWith('GACHA_CLOSURE_RUNTIME_DRIFT; evidence_write_failed=')&&e.message.endsWith(':EEXIST'));
+  assert.equal(fs.readFileSync(evidence,'utf8'),'retained original\n');
+  assert.equal(read(path.join(f.txRoot,'journal.json')).status,'READY');assert.equal(fs.existsSync(path.join(f.txRoot,'failed-closure')),false);
+  assert.equal(fs.existsSync(path.join(f.txRoot,'executor.lock.json')),false);
 });
