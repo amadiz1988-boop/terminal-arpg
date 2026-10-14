@@ -51,7 +51,7 @@ export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // gacha transaction source and the reviewed import/retirement policy.
 // Re-pin after the next accepted release-content or policy change;
 // the production tooling continuation boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='171899ce464c745f4c2c042ea37218187eac6c0d';
+export const CONTINUATION_SELF_CHECK_PIN='a406647c8ae56e9d7d039e597128baa988770f31';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
