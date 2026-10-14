@@ -1,3 +1,19 @@
+## 2026-10-14T17:50:51+08:00 | G8L-184 | Web PR #70 release 路徑差異複審 RESULT：CLEAN
+
+時間：2026-10-14T17:50:51+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。START：CONTROL_LOG 847bac42。
+範圍：c7580ee2..b1a7df20（head b1a7df20b8fb65fdb4d69b87edd1e63b2b48a068），唯讀；未讀正式機目錄。
+結論：CLEAN（0 HIGH、0 MEDIUM、1 LOW 建議不修）。
+
+前次 finding（CONTROL_LOG 3bdc35d6、PR 留言 6164945571）：
+- M1 RESOLVED：git diff 4a5a41aa..HEAD -- package.json 為空，不再觸發 RELEASE_CONTENT 重新認證；已移除的 test:tooling / test:player-protocol / test:player-latency 在 HEAD 0 引用；延後理由寫在 docs/CURRENT_STATUS.md:5、docs/testing/TEST_TOOL_MANUAL.md:124（延至 G8L-215）。
+- M2 RESOLVED：PR 不再改 package.json，與舊分支無衝突。GitHub connector 確認 tag archive/G8L-184-test-tooling-v1 = 02c970e6、舊分支 test/G8L-184-test-tooling-v1 已刪除（404），與文件一致。
+- L1 RESOLVED：ops/ro-stack/tests/player-tooling/test-tooling.mjs:177-178 沒有 --root 或空值時丟 PRODUCTION_ROOT_REQUIRED，:180 改 path.resolve(options.root)，:22 接受 root；無預設正式機路徑（只剩 lib/browser-last.mjs:69 的拒絕檢查）；測試 test-tooling-accounts.test.ts:115-130,143-157。
+- L2 RESOLVED：docs/CURRENT_STATUS.md:5 已更新現況。
+
+其他：.github/workflows/ci.yml:30 在根目錄直接跑 vitest（--config ops/ro-stack/tests/player-tooling/vitest.config.mjs），失敗會傳遞；TEST_TOOL_MANUAL.md:77,94,124 指令與 test-tooling.mjs 參數相符；debug-tool-registry.json:26 與 CI 一致。
+LOW（NO_FIX）：test-tooling-accounts.test.ts:121,143 spawnSync 用 process.cwd() 加相對路徑，只在 repo 根目錄成立；目前 CI 與手冊都在根目錄執行，日後可改用 import.meta.url 取絕對路徑。
+
+Refs G8L-184
 ## 2026-10-14T17:50:00+08:00 | G8L-184 | Web PR #70 release 路徑差異複審 START
 
 時間：2026-10-14T17:50:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。
