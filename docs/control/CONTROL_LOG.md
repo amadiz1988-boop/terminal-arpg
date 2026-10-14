@@ -1,3 +1,14 @@
+## 2026-10-15 07:43:52 UTC+8 | G8L-102 | g102-svcentry-run MERGE START Web PR #107
+
+model=gpt-6.1-sol effort=ultra；本run launcher及fresh-context codex exec命令列已核對。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/107；branch=fix/G8L-102-service-entry-baseline；EXACT_PUSHED_HEAD=91ac7fd35a566b673d006bb1fc8a8ec90b89130e；fixed main=6726f3f8d774f3372cb09543c7651f49527e0888。產品diff僅兩個測試檔10新增7刪除，CONTROL_LOG差異0，正式程式／遊戲內容0變更。遠端main已進a516366ee56caa85d3a5d99388564c59361676b5，僅備份工具新增，四個本題source/blob均未變。
+service-entry54/56→56/56。Merchant pin55c76954及app main LF hash82890c6e修正過期基準，刪舊displayName改寫；VM注入正式isGachaAction。已登記G227回歸32/32、structure自測11/11 PASS；game-glass main6/9→head7/9，原有floor/navigation兩FAIL均NO_FIX，新增0。
+完整本機CI兩邊各11步；head全PASS：單元214/214、Player-tooling63/63、KRM631PASS/0FAIL/1SKIP、service56/56，npmci、budget、scenario matrix、lint、entry、tsc、diff PASS。main首次Player-tooling4個timeout、KRM4個PowerShell檢查FAIL及service2FAIL原文保留；NEW=0，timeout／skip未放寬。Windows Node24.12.0。Hosted因付款／額度job未啟動，failure保留，按使用者08:49本機CI授權處理。
+獨立fresh-context codex exec read-only/ephemeral、exit0、VERDICT=CLEAN，精確reviewed SHA與pushed head一致。Reviewer獨立GitHub核對head/diff/祖先/blob、LF雜湊及helper接受2/2拒絕3/3；完整suite/CI未獨立重跑。REVIEW.md與原文事件在E:/codex-task-data/g102-svcentry-run/ci-output；Shell setup失敗及64KB工具限制保留，短只讀查核完成，無bypass。
+START control-log=fb785be8c8e5f97da1c135d7c7b0e15262f68fdb，Linear=aaef1efe-b86f-40a3-8974-d3fe0cf5b9b0，皆先於產品push成功並同文讀回。07:43最新Web/Native open PR與Web72筆/Native1筆MERGE START盤點，OTHER_OPEN_MERGE_START=0。Native沒有control-log ref，已讀main歷史log核對，未寫Native。
+下一步：本筆置頂單檔普通push/readback並立即Linear同文成功，再核對最新互斥與head，PR經body-file發精確留言「使用者 08:49 授權，以本機 CI 代替」，只用gh pr merge 107 --merge --match-head-commit 91ac7fd35a566b673d006bb1fc8a8ec90b89130e。核對MERGED/parents/tree後記MERGE RESULT雙同步，正常刪除本次產品分支。
+本筆自身提交／推送／Linear及合併尚未執行；本機RESULT.md將列最後收據。無部署／Production／DB寫入／flag／force／main直接push／保護變更／admin或auto-review bypass；不終止他人程序。遊戲內容待使用者決策：無。
+
 ## 2026-10-15 07:41:51 UTC+8 | G8L-230 | g101-sync-run MERGE RESULT Web PR #101 MERGED
 
 model=gpt-6.1-sol effort=ultra；launcher及獨立CLI參數已核對，服務端實際模型未另量測。
