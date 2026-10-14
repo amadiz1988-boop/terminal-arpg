@@ -1,3 +1,9 @@
+## 2026-10-14T14:38:16+08:00 | G8L-191 | Native #7 差異複審 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
+- 範圍：Native #7 0cdf1e3b → 00e26d14（只改 tools/pa-command-contract/test-cr3-direct.py +18/-8）；核對 LOCAL_CI_PASS（CONTROL_LOG 0f7d90a7，22 失敗對齊 base efd82db5）。
+- 本機實跑 test-cr3-direct.py（head 與 0cdf1e3b）並做破壞驗證；禁止讀取正式目錄、merge、force push。
+
 ## 2026-10-14T14:36:11+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 START
 
 Refs G8L-210
