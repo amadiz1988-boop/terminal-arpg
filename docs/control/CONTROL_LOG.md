@@ -8791,3 +8791,9 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 4. 不盲目重跑既有流程：PASS。只開 predispatch-precheck 與 close-predispatch；apply／resume／rollback／finalize／close-failed 被 GACHA_CLOSURE_ACTION 拒絕（測試 :100）；krm-g95-failed-closure.mjs 變更由 c.schema／c.reason／c.decision 控制，G95 原路徑不變；krm-release-executor.mjs 只攔這兩個新動作；krm-v2-authority.mjs 只在交易 id 相符且有 continuation 時進 gacha 分支。
 
 測試（本機）：tests/test-krm-gacha-predispatch.mjs 25 pass／0 fail；ops/ro-stack/tests/test-krm-*.mjs 共 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未執行任何 apply／resume／rollback／finalize／close。
+
+
+## 2026-10-14T11:41:11+08:00 | G8L-169 | Web #65 delta review START 5e2af3a9..d8afaeae (claude-opus-5-5 medium)
+
+- 只審 5e2af3a9..d8afaeae。唯讀，不讀正式機目錄，不執行任何 close／apply。
+- 重點：上次 MEDIUM（kill 後死鎖使重跑永遠 BUSY、precheck 與 close 鎖判斷不一致）是否修好，以及單一交易綁定、CAS、證據安全有無退步。
