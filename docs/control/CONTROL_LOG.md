@@ -1,3 +1,12 @@
+## 2026-10-14T23:39:45+08:00 | G8L-28 | 商人商品分類分頁 PR #88 開立（待 Sonnet 複審）
+
+- 隱藏 Opus（claude-opus-5-5 medium）PID 1812（首輪 25764 因需改用既有成果，早期停止重開）；完成 EXIT=0＋REPORT.md
+- 重用 codex/g90-merchant-category-f35-20261010 @0fccd808（分類表 348 項原樣、projection、merchant-ui／frozen-ui／contract、3 支測試）；分類改為規格 10 項，NPC 名稱 Donald J. Trump，未新增商品、價格或數值
+- 分支 feat/G8L-28-shop-tabs head 3d71b9fc（合併 origin/main d40bf315，解 dashboard.mjs import 衝突）；一般 push，未 force、未 merge、未部署
+- 測試：vitest 175/175；merchant-category projection／cache／integration、merchant-web、world-tree-entry 全過；test-service-entry-web 48/1（frozen CSS 項，base 同樣失敗）
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/88；Sonnet 複審 PID 24556 進行中
+
+Refs G8L-28
 ## 2026-10-14T23:35:00+08:00 | G8L-207/G8L-211 | START native-split-2014-review-run v162 重開（接續審查）
 - model=gpt-6.1-sol effort=ultra（codex-cli 0.162.1，serena 停用，隱藏視窗）；專案管家 23:32 核准
 - 原 PID 17584 自約 23:20 卡 Reconnecting、無 RESULT，已 taskkill /T；舊 log 存 codex-prev-2333.log，HANDOFF.md 記錄進度
