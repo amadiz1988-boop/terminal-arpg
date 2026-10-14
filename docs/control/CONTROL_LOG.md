@@ -1,3 +1,11 @@
+## 2026-10-14T17:29:05+08:00 | G8L-212 | Web PR #72 M1 修正 START
+
+時間：2026-10-14T17:29:05+08:00（台灣時間）。執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）。
+任務：修 PR #72（分支 claude/g8l-212-mobile-viewport，head 5c844f78）sol 差異複審 NOT CLEAN（START b51426bd）。
+- M1：彩虹橋方格大地圖雙擊格子不會放大（第一下點擊開詳情面板並把 stage 設 inert，第二下到不了 MapZoom）。協調單擊與雙擊：單擊仍開面板，雙擊放大／還原；小地圖行為不變；補真實格子點擊加 inert 的整合測試。
+- 本機 CI 與 main 4a5a41aa 比對。
+邊界：不讀正式機目錄、不 push main、不 force push、不 merge、不用本機憑證呼叫 GitHub API。
+
 <<<<<<< HEAD
 ## 2026-10-14T17:27:38+08:00 | G8L-212 | Web PR #72 唯讀差異複審 RESULT
 
