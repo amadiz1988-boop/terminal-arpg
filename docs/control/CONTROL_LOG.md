@@ -1,3 +1,19 @@
+# 2026-10-14T20:08:08.255+08:00 | G8L-145、G8L-212 | RESULT：M1 PASS、#72 MERGED、#75 與靜態部署 BLOCKED
+
+- STATUS: BLOCKED PR75_EXACT_HEAD_MERGE_CONFLICT；STATIC_CANONICAL_CONTENT_DRIFT_AND_MISSING_DEPENDENCY。model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。
+- M1 隔離重跑 PASS：全機每 30 秒輪詢，19:55:27 起等待，19:59:31 第 9 筆觀測外來 KRM=0 後，於 exact head e82157e9a366031aedd3f0d36f4eaf4ed46e92d1 僅跑指定 test-krm-payload-recovery.mjs:49 一次。test exit 0、1 PASS/0 FAIL/0 SKIP，總 255.2212ms，無 KRM_EXECUTOR_BUSY；不是前輪沿用結果。
+- before 536 程序、after 541 程序，均含 PID/命令列/開始時間；兩份各 13 個系統程序無命令列，Node 命令列缺失 0。外來 KRM before/during/after 均觀測 0；during 有 1 次 CIM 取樣，WMI start event 0，保留實際觀測範圍。未 kill 任何程序。完整 m1b-proc-before.txt、m1b-proc-after.txt、m1b-proc-during.json、m1b-isolation-wait.jsonl、m1b-test.log、M1B.json，產品 SourceUnchanged=true。
+- 監看器在測試與證據保存後因 Remove-Job 空 Id 收尾報 ParameterArgumentValidationError，外層 exit 1；與 test exit 0 分列於 m1b-runner-note.json。對自有監看器做空 Id 最小修正，沒有重跑指定測試。
+- #72 EXITED/DONE 已核 CLEAN、LOCAL_CI_PASS，exact head 01f8fe562989881b2afa7f8ff8b81b0a8c01dd50；使用者 08:49 授權，以本機 CI 代替。依序先合併 #72，GitHub merged=true；merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e，Git 第二父提交與 exact head 核符。MERGE START=0f0383fe11154e74166b9873f1744e7546c04782，MERGE DONE=60ad6191df6783b8d76096087c378e25f39126f7，均 push 後同步 Linear。
+- #75 MERGE START=9c13f7ca51b2e51ba3501e180c2337db4b20e983，push 與兩張 Linear 同步成功後，按指定 expected head e82157e9 送合併一次。GitHub HTTP 405，message=Pull Request has merge conflicts，error_code=UNKNOWN；沒有 API stack 回傳。mergeable=false，PR 保持 open/merged=false、head 未改；#75 merge SHA 無，不冒 MERGE DONE。
+- 本機 git merge-tree 對 main 6678ce85 與 e82157e9 的完整輸出確認 ops/ro-stack/krm-rehearsal.mjs content conflict，CONTINUATION_SELF_CHECK_PIN 的 main 值 4510056ba7578b29420f1d11ac0c4bf5e1a90599 與 #75 值 01ce52b92406a45eb23674a682e0df38ea019689 衝突。完整錯誤、log、衝突片段及程序證據寫 BLOCKED.txt；處置 RETURN_TO_USER，請 Claude 修合併衝突並交新 head 由中控採用，本 run 保留指定 head。
+- #72 單獨部署预檢：五個靜態 candidate 檔語法 PASS。production app.js/index.html 的技能加點與轉蛋內容和 PR base/main 有實際差異；canonical index 新引用 /gacha-shell.mjs，production 檔案不存在，origin 8788 與 https://play.g8land.com 均 HTTP 404。直接整檔覆蓋會夾入範圍外內容與缺失依賴，處置 RETURN_TO_USER，由中控確認保留 production 差異的 canonical 靜態來源／部署範圍。沒有手改 Production overlay 或擴大部署。
+- 備份已完成：C:/Users/Administrator/.codex/worktrees/pr75-m1b-run/production-static-backup，8 個 present preimage 共 689266 bytes，map-zoom.js 記 ABSENT，hash 全部核符；static-backup-receipt.json、static-storage-result.json、static-preflight-result.json 保存證據。備份在本 run，Production 只讀。
+- Production 基線 HTTP：現行 favicon /ro/client/paperdoll/novice-male.png、apple-touch-icon /app-icon/apple-touch-icon.png、manifest /app-icon/manifest.json，origin/公開域名各回 200；實際 app.js 與 world-map-grid.js 各回 200，但 cancelPendingTap 均未命中。這是部署前基線，未宣稱新圖示或 #72 已部署。正式部署 NOT_RUN、production 寫入 0、重啟 0、回滾 NOT_RUN_NO_APPLY；Player Browser／iPhone 實機 NOT_RUN，玩家體驗效能 NOT_MEASURED。
+- 收件時 Linear G8L-212 另輪回報 owner 交疊並已停止，留言 1d1a5cc9-0ac4-40ad-a442-c7388ac720c5；本輪不操作該 session、不競爭部署。
+- 本輪 START=052b4d071e6b4e155b7ec80f279edec13fb82d8c；四筆已完成 control-log commit 僅變更 docs/control/CONTROL_LOG.md，UTF-8、commit -F、push 前 pull --rebase、零衝突標記、bc9a3a33 祖先保留、_tmp_clog.md 未動。無 source 分支 push、Native build、map-server／玩家資料變更、transaction／lease 手改、API 憑證讀取、force 或 main 直接 push。全專案進行中分支數未確認；產品修改無未推送項。
+- 本 RESULT push 與最終回件尚未執行；推送核讀後再向 PR #75、PR #72 與 Linear G8L-145/G8L-212 回件，所有 commit/comment id 保存 RESULT.md。停止於固定 head 合併與具體部署來源邊界，保留已完成的 #72 合併及自有證據。
+
 ## 2026-10-14T20:07:44+08:00 | G8L-216 | G8L-216: PR 76 修正 sol 第二輪 7 HIGH＋1 MEDIUM START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head df459f71）。授權：專案管家 19:55 指示。依據：sol 固定版本審查 ce170a0d（PR #76 issuecomment-6167502123，NOT CLEAN）。
