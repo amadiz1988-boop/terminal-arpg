@@ -1,3 +1,10 @@
+## 2026-10-14T23:43:26+08:00 | G8L-28 | RESULT PR #88 複審 CLEAN 已合併 main 2b06dab2
+
+- 乾淨 origin/main 1b39107a 對照：test-service-entry-web 同樣 48/1（frozen CSS，merchant-frozen-ui.mjs），test-merchant-service-identity 同樣 0/14（AUCTION_ACTIONS is not defined），屬 main 既有失敗，不是 #88 造成，所以不用修。
+- 隱藏 Sonnet 複審 PID 47284（cmd 37240）：VERDICT CLEAN，只剩 L1–L3。依專案管家核准經 cursor-github 合併 → main 2b06dab2。未部署。
+- 部署注意：Web manifest 須包含 merchant-category-map.json、merchant-category-projection.mjs、merchant.json。
+
+Refs G8L-28
 ## 2026-10-14T23:41:45+08:00 | G8L-28 | START PR #88 修正 H1／M1 與複審後合併
 
 - 先在乾淨 origin/main 對照 test-service-entry-web（frozen CSS）與 test-merchant-service-identity；屬 #88 造成者由隱藏 Sonnet（claude-sonnet-5-5 medium）修正，一般 push，再由另一隱藏 Sonnet 複審；CLEAN 才經 cursor-github 合併（專案管家核准）。不部署。
