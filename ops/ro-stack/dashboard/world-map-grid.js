@@ -96,6 +96,7 @@
         g.extensions.length?g.extensions.flatMap(idsOf):null));
     };
     nodes.replaceChildren();
+    let pendingTap=null;
     for(const c of model.cells){
       const b=el('button',null,'rainbow-cell world-map-region');b.type='button';b.dataset.mapIds=c.mapIds.join(' ');
       b.style.cssText=`left:${c.col*10}%;top:${c.row*12.5}%;width:10%;height:12.5%`;
@@ -104,7 +105,15 @@
       b.title=`${c.label}：${mapsText(view.maps,c.mapIds)}`;
       b.append(el('span',c.label,'rainbow-name'),el('span',rangeText(r),'rainbow-level'));
       if(c.groups.some(g=>g.extensions.length))b.append(el('span','含延伸區域','rainbow-extension'));
-      b.onclick=()=>{if(image.complete&&image.naturalWidth)cellPanel(c);};nodes.append(b);
+      // G8L-212: a single tap opens the panel after MapZoom's double-tap window; a double tap
+      // (same rule as MapZoom) cancels it, since the open panel makes the stage inert.
+      b.onclick=event=>{
+        if(!(image.complete&&image.naturalWidth))return;
+        const zoom=root.MapZoom;clearTimeout(pendingTap?.timer);
+        if(!zoom||!event?.detail){pendingTap=null;cellPanel(c);return;}
+        if(zoom.isDoubleTap(pendingTap,event)){pendingTap=null;return;}
+        pendingTap={t:event.timeStamp,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{pendingTap=null;cellPanel(c);},zoom.TAP_MS)};
+      };nodes.append(b);
     }
     const ready=()=>{nodes.inert=!(image.complete&&image.naturalWidth);nodes.dataset.ready=String(!nodes.inert);};
     image.onload=ready;image.onerror=ready;ready();

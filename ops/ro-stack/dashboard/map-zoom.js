@@ -5,6 +5,9 @@
   'use strict';
   const MAX_SCALE = 3, STEP = 1.5, TAP_MS = 300, TAP_PX = 24, DRAG_PX = 6;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  // Shared with the 彩虹橋 cells, which wait this window before acting on a single tap.
+  const isDoubleTap = (last, event) => !!last && event.timeStamp - last.t < TAP_MS &&
+    Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_PX;
   // Pure state: scale s with translate (x, y) applied as translate(x,y) scale(s), origin 0 0,
   // to content of layout size w x h. Bounds keep the scaled content covering its fit box.
   function createModel({max = MAX_SCALE} = {}) {
@@ -96,16 +99,17 @@
     const end = event => {
       if (!pointers.delete(event.pointerId)) return;
       if (pointers.size < 2) pinch = 0;
-      if (event.type !== 'pointerup' || moved || pointers.size) return;
-      const now = event.timeStamp;
-      if (lastTap && now - lastTap.t < TAP_MS && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < TAP_PX) {
-        lastTap = null; model.toggleAt(...local(event.clientX, event.clientY)); apply();
-      } else lastTap = {t: now, x: event.clientX, y: event.clientY};
     };
     for (const type of ['pointerup', 'pointercancel']) viewport.addEventListener(type, end);
-    // A drag never activates the region button under it.
+    // Taps are read from clicks (capture, before any region button) so a cell that defers its
+    // single-tap action by TAP_MS sees the same two clicks. A drag never activates the button under it.
     viewport.addEventListener('click', event => {
-      if (moved && !event.target.closest('.map-zoom-controls')) { event.preventDefault(); event.stopPropagation(); moved = false; }
+      if (event.target.closest('.map-zoom-controls')) return;
+      if (moved) { event.preventDefault(); event.stopPropagation(); moved = false; lastTap = null; return; }
+      if (!event.detail) return; // keyboard activation is not a tap
+      if (isDoubleTap(lastTap, event)) {
+        lastTap = null; sync(); model.toggleAt(...local(event.clientX, event.clientY)); apply();
+      } else lastTap = {t: event.timeStamp, x: event.clientX, y: event.clientY};
     }, true);
     viewport.addEventListener('wheel', event => {
       event.preventDefault(); sync();
@@ -115,7 +119,7 @@
     sync(); apply();
     return api;
   }
-  const api = {MAX_SCALE, STEP, createModel, attach};
+  const api = {MAX_SCALE, STEP, TAP_MS, isDoubleTap, createModel, attach};
   root.MapZoom = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
