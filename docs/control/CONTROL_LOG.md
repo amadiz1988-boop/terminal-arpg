@@ -1,10 +1,10 @@
-## 2026-10-14T15:29:11+08:00 | G8L-125 | RESULT Native 倉庫扣卡／發幣成功契約（政策硬鎖）
+## 2026-10-14T23:29:11+08:00 | G8L-125 | RESULT Native 倉庫扣卡／發幣成功契約（政策硬鎖）
 
 model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-storage-payout 已普通推送，head 4d0d77b6ae66ed31521fc1c108752f531dea6ea3（含前輪未推送 ca6e92b7..725dcbff 四筆）。未開 PR、未 merge、未部署、未碰他線 worktree／程序（含 G8L-216 PID 44000）。
 內容：redeem payload 新增單一格位 inventory／storage 來源（依 21:23 裁定）；plan_redeem、ACCEPTED intent／CONFIRMED 收據與一致性檢查；SQL QUEUED→ACCEPTED（FOR UPDATE CAS）與 ACCEPTED→CONFIRMED 單句終態；map-server 執行器倉庫扣卡補 log_pick_pc（storage_delitem 本身不記 picklog）、發幣 LOG_TYPE_SCRIPT、倉庫存檔 ack 後 storage commit。契約文件 docs/contracts/g8l125-gacha-native-storage-payout.md。
 硬鎖：#5 清單／#6 批次／#7 已插卡／#8 比例／#14 容量未裁定，active_redeem_policy 全空，正式路徑仍回 GACHA_POLICY_PENDING，無價值移動；Web 端未改，需另卡接受新 shape 與 CONFIRMED 收據。
 測試：gacha C++ fixture 140 PASS（基線 74）；gacha offline 7/7（基線 6）；PA C++ 矩陣 148（基線 147）；PA PowerShell 761（基線 759）；Kafra 46+19 PASS；cl /Zs persistent_agent.cpp／persistent_agent_state.cpp exit 0，無新增警告；git diff --check PASS。真實 MariaDB、char-server 存檔 ack、picklog 實寫、runtime、Browser、Production NOT_RUN；完整 MSBuild 連結 NOT_RUN。
-報告：C:/Users/Administrator/.codex/g125-native-run/REPORT.md。
+報告：C:/Users/Administrator/.codex/g125-native-run/REPORT.md。（更正：本 run START／RESULT 標題時間原誤以 UTC 數值標 +08:00，已改為台灣時間；僅改本 run 兩筆自身標題。）
 
 ## 2026-10-14T23:35:00+08:00 | G8L-103 | RESULT PR #80 合併 main 並修結構預算，推送 44a9f7e6（未合併、未部署）
 - model=grok-bot-executor effort=medium（Codex Cli 管家 executor，純 git/npm 隱藏殼，無 Codex 視窗）；專案管家 23:20／23:24 核准 A 案
@@ -48,7 +48,7 @@ Refs G8L-216
 
 Refs G8L-220
 
-## 2026-10-14T15:17:16+08:00 | G8L-125 | START Native 倉庫扣卡／發幣成功契約
+## 2026-10-14T23:17:16+08:00 | G8L-125 | START Native 倉庫扣卡／發幣成功契約
 
 model=claude-opus-5-5 effort=medium。Native 分支 feat/G8L-125-gacha-native-storage-payout，base 本地 725dcbffd（前輪 feat/G8L-125-gacha-native-contract，未曾推送；派工所稱 Native #72 不存在）。範圍：依 Web feat/G8L-125-gacha-web-transaction@3dcc93d0 收據契約，補 Native 倉庫／背包扣卡與轉蛋貨幣發放的成功收據契約文件、程式與離線 fixture 測試；#5/#6/#7 已插卡/#8/#14 等未裁定項維持 policy 硬鎖，不發明數值。只推送本分支，不開 PR、不 merge、不部署、不動他線程序與 worktree。
 
