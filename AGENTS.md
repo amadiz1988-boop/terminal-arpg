@@ -157,16 +157,15 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ## 部署與容量
 
-所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
-
-GitHub First Production 硬規則（2026-10-14 G8L-216 改版，23:06 MVP 裁定）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。範圍由工具依項目自動推導並逐條列理由，不做全 repo 掃描、引用者搜尋或引用數擴張；目標狀態以 hook 實查（SHOW TABLES、服務在線），缺的前置條件明列。只備份會被覆蓋的部分（該項檔案、前一版 binary、被改的設定檔、DB 寫入前只 dump 受影響資料表）；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。完成＝所需服務在線（map＝map-server 在線且 char 已連線）；只有服務掛掉或健康檢查失敗才回滾該項。冒煙另以 `smoke` 指令執行，只回報，不阻擋部署也不觸發回滾。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
-過渡：Native map-server binary 與 `npc/**` 可走單一項目工具的 native／npc 類別；Native 原始碼建置與 `private-assets/**` 仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、工具以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
-（以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 條件以該處為準。）
-
-### 單一項目分級部署（2026-10-14，G8L-216）
-
-使用者決定：每次部署只上一個項目，類別為 web、static、backend、config、flag（改一行 KEY=VALUE）、native（map-server binary）、npc、migration（解析 SQL 受影響資料表）。plan 為乾跑，不寫任何檔；deploy 需 `--execute true`，`--production true` 才接正式 hook；rollback 以 `--id` 只換回該項。
-已移除的誤判：TABLE_MIGRATION_NOT_DEPLOYED、docs／private-assets 的 CO_DEPLOY_REQUIRED、API／EVENT_BACKEND_NOT_DEPLOYED、冒煙 150111 阻擋、回滾後冒煙；CO_DEPLOY／BROKEN 最多列警告。前端檔載入的依賴在目標缺時，自動從來源提交補入並逐檔列理由，來源也沒有則以 MISSING_FRONTEND_DEPENDENCY 阻擋（23:27 裁定）。重啟腳本、mapReady 與 MariaDB 路徑用 repo 預設並可由環境變數覆寫。工具 `ops/ro-stack/single-item-deploy.mjs`，契約見[單一項目分級部署 V1](docs/project-control/single-item-deploy-v1.md)；舊流程完整保留為備援。
+### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表（含 inventory）。char 與 inventory 為 MyISAM，交易不能回滾。
+- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
+- 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
+- 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
+- 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
+- 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
+- 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
 
 ### Storage Growth Containment V1
 

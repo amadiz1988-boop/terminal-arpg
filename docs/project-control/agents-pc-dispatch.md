@@ -114,7 +114,7 @@ Linear connector 或 API 不可用時，Git、Baton 與 durable evidence 繼續�
 - 平行施工以不發生 file、runtime、fixture、Browser session、deploy collision 為前提。
 - Browser Web 驗收採 control-by-control；真實使用者 Browser FAIL 優先於其他 fixture PASS。
 - Git checkpoint 必須精確對應本次 patch；mixed file 無法隔離時標記 `BLOCKED_BY_MIXED_FILE`。
-- Production 部署走單一項目路徑 `ops/ro-stack/single-item-deploy.mjs`（web／static／backend／config／flag／native binary／npc／migration）；Native 原始碼建置與 private assets（暫時；待之後簡化）沿用舊流程。Dashboard 只由 `dashboard-service.ps1` 管理；map-server 只經 repo 的 `restart-map.ps1` 重啟。
+- Production 部署走 AGENTS.md「單項部署流程」（[single-item-deploy-v2](single-item-deploy-v2.md)）；`ops/ro-stack/single-item-deploy.mjs` 已停用、不再使用。Dashboard 只由 `dashboard-service.ps1` 管理；map-server 換檔後等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（與 AGENTS.md 單項部署流程一致；不再只經 restart-map.ps1）。
 
 GitHub First Production 硬規則（2026-10-14 G8L-216 改版，使用者 17:51 核准、23:06 MVP 裁定）：
 正式部署一次只上一個項目（一份檔案清單或一個 PR 的差異），內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。
@@ -122,9 +122,9 @@ GitHub First Production 硬規則（2026-10-14 G8L-216 改版，使用者 17:51 
 只備份會被覆蓋的部分：該項檔案的前一版、前一版 binary、被改的設定檔、DB 寫入前只 dump 受影響且已存在的資料表；寫入為原子替換並核對雜湊。
 不再要求 exact SHA pin、owner lease、fence／drift 比對、整包版本檢查與 release identity 重新認證。完成＝所需服務在線；只有服務掛掉或健康檢查失敗才回滾該項；冒煙另跑、只回報。
 Agent 不得以檔案工具或指令讀取正式機目錄（例如 `ghost-island-production`），唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
-工具 `ops/ro-stack/single-item-deploy.mjs`，契約見 [單一項目分級部署 V1](single-item-deploy-v1.md)。
-過渡：Native 原始碼建置與 `private-assets/**` 仍走舊流程（暫時；待之後簡化）。
-`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、工具以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+現行流程見 [單項部署流程 v2](single-item-deploy-v2.md)；舊工具 `single-item-deploy.mjs` 與 [V1 契約](single-item-deploy-v1.md) 停用，僅作歷史。
+Native exe 換檔依單項部署流程（優雅停止、Ready 後 Start-ScheduledTask、record.json 記 SHA256）。
+`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、單項部署流程以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
 Native promotion 沿用 AGENTS.md 主檔的 Native first-promotion entry 與 GitHub canonical authority V6；每次正式操作仍需符合現行權限、lease 與准入契約。
 完整流程與目前阻擋項見
 `docs/project-control/github-first-production-promotion-protocol-v1.md`。
