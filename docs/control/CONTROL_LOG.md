@@ -1,3 +1,12 @@
+## 2026-10-14T20:50:30+08:00 | G8L-216 | 150111 設定打怪地圖 RESULT（BLOCKED：instance 目錄不存在）
+
+結果：BLOCKED，未完成設定，smoke 未執行。接續 START 8bbbaad3。
+- 以 test-player 登入，核對 accountId=2000170、characterId=150111（GachaFixture2000170，Lv1）後才寫入。寫入前狀態：SERVER_AGENT resident、PERSISTENT_IDLE／IDLE、g8l_hub (19,16)、revision 4、grindTarget=null。
+- 可選新手圖（AVAILABLE、minLevel 1、cost 0）含 prt_fild08。20:45:30 送出唯一一次 POST /api/grind-target {mapId:prt_fild08} → 400「伺服器操作失敗」。
+- dashboard err log 原因：queueManualRainbowIntent（dashboard.mjs:3726）的 writeJsonAtomic 寫 .local/ro-stack/instances/player_2000170/relocation-pending.json 時 ENOENT，因為 player_2000170 目錄不存在（fixture 帳號從未建立 instance 目錄）。同一 log 裡較早的 /api/automation stop（dashboard.mjs:2747）也是同一個 ENOENT。
+- 讀回確認沒有任何改變：仍在 g8l_hub、IDLE、revision 4、grindTarget=null。沒有排入 ownership command。
+- 沒有建立目錄，也沒有其他寫入，沒有重試。需要裁定：(a) 只為 player_2000170 建立一個空的 instance 目錄後重試一次；或 (b) 開 fix/ 卡，讓 writeJsonAtomic 或 relocation 寫入前先 mkdir recursive。
+
 ## 2026-10-14T20:50:33+08:00 | G8L-219 | Native SERVER_AGENT 預設與相容路徑 START
 
 model=gpt-6.1-sol effort=ultra。依使用者 20:41 與專案管家 20:45 裁定，只做步驟① Native；工作分支 fix/G8L-219-remove-openkore，base/head def4c7dfeeff6e6447d232df9150274dd55de54e，worktree C:/Users/Administrator/.codex/worktrees/openkore-native-run/native。
