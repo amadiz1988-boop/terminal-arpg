@@ -1,3 +1,27 @@
+## 2026-10-14T19:30:36.534+08:00 | G8L-171 | RESULT BLOCKED：PR74 已合併，fence43 dispatch 前 runtime 穩定性未成立
+
+model=gpt-6.1-sol effort=ultra。來源專案管家19:08授權及本次使用者指示。自有新clone fence43-rerun-run/repo，detached canonical main 1fa61ab18c596363ce73f011b3ea04330d0c34a9。
+
+PR74以expected_head_sha=6e886b53d0605c060cc775924e4ddb23d8136537、普通merge完成；merge SHA 1fa61ab18c596363ce73f011b3ea04330d0c34a9，19:14:33+08:00。Opus同head CLEAN與LOCAL_CI_BASELINE_PARITY均核實，KRM609 PASS／0 FAIL／1 SKIP；保留main共同失敗，ALL_LOCAL_CHECKS_PASS=NO。精確授權留言6167058593「使用者 08:49 授權，以本機 CI 代替」。MERGE START CONTROL_LOG 1e9bb97328b8aa3e6e66562bf1fc47dfa5ef3bb6／Linear97621552-994c-42fb-a5b6-a474e688333d；MERGE DONE CONTROL_LOG a1c17c5b3a60c49969677f5a61901c345bfae794／Linear9a339cc8-67bb-4a74-b7d2-d7a507776d54。
+
+已完成新main pin refs/heads/pin/gacha-web-1fa61ab1；既有private ref world-tree-gacha-v1-7b6665602553精確7b6665602553561ae48cafe8de6283ac4f649525核驗。release PC10_G8L169_WEB1FA6_FORWARD_20261014，digest AB3E442BB708A895FBB02FDA92AC3F383BEC934DA869E7FAF846A202338C71E1，9684 inventory、2199 changes。canonical authority aa7f5b7577b82759211f5e7415306b55456caa24已普通發布及核读；apply與recover-web-payload均由正式canonicalLiveAuthority validator PASS，executor exact新main。authority publication不等於部署。
+
+前置證據：完整唯讀sweep24項PASS，核驗7535個前任檔案，43.536秒，正式state bytes不變；沒有legacy/live allocation gate、executor.lock或殘留deploy-dashboard-manifest.ps1程序，pid35788已死；歷史lease4ae56880-ce65-4d9e-acc9-e787bc0eec66為FAILED_CLOSED fence42、owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1，新release owner相同。temp實跑共享Node executeG95 recover-web-payload成功PREIMAGE_RESTORED，0.537秒，重入無再次派送；fixture為既有G95格式，測到共享Node成功分支，沒有冒稱正式V2 PowerShell成功。source Browser14項PASS、desktop/mobile、cleanup PASS，16.938秒。
+
+FIRST_BROKEN_TRANSITION：正式collector snapshot19:27:27回lifecycle_lock_present=true；preconditions19:27:13證明C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/lifecycle.lock仍存在、0 bytes、獨占讀取成功、無owner pid且held_locks空。krm-web-only-executor.mjs:240明定lifecycle_lock_present===false，依此確定runtime穩定性前置不成立。檔案未由本run刪除／修改，Native伺服器及battle conf未操作。其他程序持鎖的30秒／60分鐘等待條件未觸發，觀測為未持有；此處是契約拒絕殘留檔案存在，不能用unheld取代absent。依原C任一前置失敗即BLOCKED，不dispatch。
+
+source-tests producer另保留一個拒絕：重用同tree KRM全量TAP因含既有1 SKIP回KRM_WEB_ONLY_INPUTS_SOURCE_TEST_FAILED；該producer要求skipped=0。未刪skip、未改斷言、未偽造TAP，後續須產生符合原consumer的相關source測試證據。wrapper的npm／輸出目錄／private-root／fixture import失敗均保留，必要參數修正後相關步驟PASS；沒有產品source修改。
+
+fence43新transaction／lease均未建立；candidate prepare、v2-precheck/admit/seal、apply LOCKED、工具live驗收、TEST_PLAYER、finalize及正式spot-check均NOT_RUN。Production deploy0、restart0、玩家/經濟mutation0，沒有apply在途。正式product仍PC10_G8L162_HP60_NATIVE_FORWARD_20261012，Web74290a56ce7015c9b951f713f326bd6625ef9e22、Native208b9d6a707b12015e4f155e7a628b782a25b94b、控制fence42、drift CLOSED、lease RELEASED、pending null，state SHA256 a8d9fd155fb07dc1189a04cef8ce34104b703c756e2490ad8ba1a7f6b3d5d643。
+
+E的成功一抽亦無現行契約：新main gacha-media.mjs:66-68固定available=false，世界樹回GACHA_NATIVE_CONTRACT_PENDING；app.js LIVE停用draw/redeem，本批是LOCKED Web版本。成功抽取、inventory一致與貨幣扣款保持NOT_RUN，無自造交易或Native範圍擴張。SPOT_CHECK_EVIDENCE.json保存來源與未執行狀態，不宣稱live PASS。
+
+F後續修正已在本RESULT正式列管，關聯G8L-171：1.補consumed_fence_count=2自洽closure fixture；2.test-krm-gacha-predispatch.mjs:127改精確錯誤碼。兩項MEDIUM均NO_FIX，使用者明定本次僅記錄、後續小PR處理。Opus LOW lease防禦與legacy closed-control範圍亦NO_FIX，本次無重現且不擴修。
+
+分段秒數：dependencies59.298；pin2.994；release28.808；authority prepare42.910／publish47.509；runtime authority check13.663；preconditions0.456；recovery0.537；source Browser16.938；source tests拒絕3.614。全部實際attempt見STATUS.md、*.timing.json及FINAL_EVIDENCE.json；merge API始末見MERGE_API_RESULT.json，其餘未分段量測標NOT_MEASURED。
+
+最小接續由原lock／Native tooling owner完成合法鎖檔結案，不由Web worker清鎖；重新核驗runtime穩定、main／authority／state、補source-tests證據後，沿既有OLD v2-prepare/precheck/admit/seal取得真實新lease/fence43，再apply LOCKED、工具／TEST_PLAYER／finalize。E成功交易需原Native gacha契約owner提供正式准入，超出本次Web-only。#76未使用，bc9a3a33與_tmp_clog.md保持原狀；無force、無直接push main、無branch protection修改。G8L-171維持未完成，全專案分支數未確認。本runRESULT與證據留本機，不含憑證。
+
 ## 2026-10-14T19:28:52+08:00 | G8L-145 | PR #75 Web 圖示唯讀複審 RESULT
 
 時間：2026-10-14T19:28:52+08:00（台灣時間 UTC+8）。執行紀錄：model=gpt-6.1-sol effort=ultra（本 run launch.ps1）。START CONTROL_LOG=1f26f89d2a9d7aa32c30a3b51590692dc5609909；Linear START=93b6fb09-44cb-4fac-aa74-3b30225a4271。
