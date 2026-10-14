@@ -1,3 +1,17 @@
+## 2026-10-14 11:02 (Asia/Taipei) — G8L-196 PRECHECK：BLOCKED（尚未寫程式，尚未啟動 claude-opus-5-5 medium）
+
+- 卡片：已開 G8L-196，標籤「使用者 10:48 定案」，related G8L-194，description 寫入 3 條驗收條件。
+- Codex afk-loop-fix 衝突檢查（PID 18980 只讀命令列，沒有碰該程序）：
+  - origin 上沒有 afk-loop-fix 分支。Codex 實際在本機分支 fix/G8L-191-stuck-farm-recovery 上作業，worktree 是 stuck-root-fix-web 和 stuck-root-fix-native，都還沒 push。
+  - Native 對 main 的差異：commit cec2cb3，外加已 staged 的修改，內容是 persistent_agent.cpp（+137/-44）、persistent_agent_m1_supply_policy.hpp（+15）、test-stuck-farm-switch.*。
+  - Web 對 main 的差異：2 個 commit 加 staged 修改，動到 dashboard.mjs、world-map-teleport-policy.mjs、farm-map-supply-preflight.mjs、web-canary.mjs、stuck-farm-recovery.test.ts。
+  - 另外，G8L-194（10:37／10:40 決策）就是 Codex 這一輪的部分購藥／零購買返場，和功能 2 是同一塊。
+  - 判定：功能 2（補給）直接衝突，Native 補給狀態機和 Web 補給 preflight 都重疊。功能 3（回世界樹傳送）和 dashboard.mjs、world-map-teleport-policy.mjs 重疊，也判定衝突。依指示，功能 2、3 不在 main 上做，要等 G8L-191 合併後以它為基底。
+  - 功能 1（g8l_hub 回復 buff）可以獨立實作，用 npc/custom 或新檔，不碰 supply 檔案。
+- 分支數：origin 上未合併的工作分支有 fix/G8L-105（Web PR #62、Native PR #5）、fix/G8L-188、本機 G8L-191。新增 feat/G8L-196 後是 4 張卡，在 5 個的上限內。
+- 阻斷：沒有可用的測試環境。C:\Users\Administrator\ghost-island-test 只有空的 db、logs、rathena、receipts、schema、secrets 目錄，沒有 server、設定或資料。本機執行中的 login/char/map-server 全部屬於 ghost-island-production，MariaDB 也只有 production 那一個 instance。驗收要求用 is_test/jobtest 角色在本地或測試環境跑至少 2 輪，現在做不到，在旁邊另起測試 server 又有和 production 搶 port 或 DB 的風險。
+- 處置：依「遇到阻斷就停下回報」的指示，本輪停在這裡，沒有開分支、沒寫程式、沒開 PR，等專案管家決定。
+
 ## 2026-10-14T11:00:43.060+08:00 | G8L-169 | READ_ONLY PASS / PR_A START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR63已合併main961c698a9852e9a114989d8ed1578a7466b916d4；MERGE DONE b50518ea4bef9c762a74b65fcaa17dde7db23dff已推送，Linear cba06b9b-e2ad-4bba-a749-bcc300f65186同文同步成功。
