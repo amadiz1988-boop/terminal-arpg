@@ -1,3 +1,47 @@
+## 2026-10-14T20:51:06.891+08:00 | G8L-171、G8L-212、G8L-105 | RESULT BLOCKED fence43-r4 第二次隔離測試失敗
+
+model=gpt-6.1-sol effort=ultra。依專案管家20:39裁定，停止於步驟1。20:47:53.518+08:00確認其他 KRM executor/test 程序為零，證據 poll-009.json；此前每30秒輪詢，等待其他 KRM suite 自然結束，沒有 kill 任何程序。
+
+在6678ce857216781f798ae715fada05ddfdcb2f9e使用 --test-name-pattern 只跑 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout。第一次20:48:02.270..20:48:03.019台北時間 PASS，1 test/1 pass/0 fail/0 skip，exit0；第二次20:48:12.201..20:48:13.050 FAIL，1 test/0 pass/1 fail/0 skip，exit1。兩次前後其他 KRM/test 程序清單皆空；全部PC程序清單與精確query另存 isolated-1-before/after.json、isolated-2-before/after.json。測試source未改。
+
+第二次完整原始TAP與stack如下；stderr為空。失敗已在無其他 KRM 程序時重現，不能核准「兩次PASS」放行，精確成因【資料不足，無法確認】。
+
+```text
+TAP version 13
+# Subtest: legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout
+not ok 1 - legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout
+  ---
+  duration_ms: 15.2422
+  type: 'test'
+  location: 'C:\\Users\\Administrator\\.codex\\worktrees\\fence43-r4-run\\repo\\ops\\ro-stack\\tests\\test-krm-payload-recovery.mjs:49:1'
+  failureType: 'testCodeFailure'
+  error: 'KRM_EXECUTOR_BUSY'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    assertExecutorAllocationGates (file:///C:/Users/Administrator/.codex/worktrees/fence43-r4-run/repo/ops/ro-stack/krm-durable-record.mjs:28:86)
+    TestContext.<anonymous> (file:///C:/Users/Administrator/.codex/worktrees/fence43-r4-run/repo/ops/ro-stack/tests/test-krm-payload-recovery.mjs:54:20)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1106:25)
+    Test.start (node:internal/test_runner/test:1003:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 227.8357
+```
+
+停止後唯讀 origin/main 與 pin/gacha-web-6678ce85均仍6678ce857216781f798ae715fada05ddfdcb2f9e。既有release PC10_G8L169_WEB6678_FORWARD_20261014、authority 8332e06593d6c62b27329b1a96c163a942a45a91、release SHA256 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B、digest EBBD1A99D41F83A7EB85C3AFFB65CDEB246D0B16B2DC68EEF472911BF01BB77C引用上一輪已核驗證據；本輪未進入步驟3產物重驗或v2部署。token-hash兩個基準同FAIL，TOKEN_BASELINE_PARITY.json所指兩份原始TAP hash本輪核對一致；actual bb55780fa6a514c6e774ad18f9b26e82f7cd136a4a5c03dcde871084a15a051f，expected fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68，既有基準授權維持；HP60 SKIP沿用上一輪同基準證據，均無重跑。
+
+步驟2修正卡未建立，遵守步驟1失敗即停止。prepare/admit/seal/apply/health/TEST_PLAYER/acceptance/finalize、production/origin HTTP與bundle、桌面/390x844地圖縮放/雙擊、#72上線驗證、#62及#77合併皆NOT_RUN。正式transaction/lease與fence43未由本run建立或分配，deployment/restart/玩家資料寫入0，rollback NOT_REQUIRED。#62/#77本run merge SHA及PR留言id NOT_CREATED，#75與其他PR未合併。未解凍，沒有寫DECISIONS_UNFREEZE.md。
+
+證據：C:/Users/Administrator/.codex/worktrees/fence43-r4-run/RESULT.md、BLOCKED.txt、FINAL_EVIDENCE.json、KRM_QUIESCENT.json、poll-002..009.json、isolated-1.tap、isolated-2.tap、兩份result與四份前後完整程序清單。原始錯誤與程序JSON均保留。START CONTROL_LOG=9617678c32809b7e36cbafc9c525d213f7455b85，Linear=d5be315b-6af2-4d80-80f3-cb380739a233，同文核驗PASS。本RESULT先正常push control-log後同步G8L-171、G8L-212及#62對應G8L-105，同步id另存本run收據。bc9a3a33與_tmp_clog.md未修改；無force/main直接push/保護變更/憑證API/Native build/硬殺/自動審查繞過。下一步交中控裁定隔離仍不穩定的測試；本run停止，不追加修正或第三次測試。
+
 ## 2026-10-14T20:50:50.092+08:00 | G8L-145 | PR #75 Sol 差異複審 RESULT
 
 - STATUS: DONE（獨立差異審查完成）。VERDICT=CLEAN；HIGH=0、MEDIUM=0、LOW=2。model=gpt-6.1-sol effort=ultra service_tier=default，launch.ps1 已核實。審查 e82157e9a366031aedd3f0d36f4eaf4ed46e92d1..39ec2985f10ebab8783ae0f9f9a6657097b8e2b4，作者 Claude Cli 管家。
