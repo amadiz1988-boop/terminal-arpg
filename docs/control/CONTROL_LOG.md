@@ -1,3 +1,15 @@
+## 2026-10-14T09:29:48.294+08:00 | G8L-171 | gb-gacha28 DEPLOY PREPARATION START
+
+- 工作：new main cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11 已合併與正常 pin，refs/heads/pin/gacha-web-cd9e3b88 遠端 exact PASS。私有 refs/tags/world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525 遠端 exact，2145素材 hash/size PASS，manifest BDEA6A62、package CBFF20DB 未變。
+- 核驗：本次唯一完整唯讀 sweep 20/20 PASS、37.333秒，前代7535檔；source Browser 首次缺 GACHA_PRIVATE_ASSET_ROOT 失敗，補既有 hash-bound 素材設定後 desktop/mobile 14/14 PASS，cleanup PASS。rehearsal 19/19 PASS，12.373秒含程序啟動。既有 targeted TAP121/121 與單項精化回歸 PASS；main與PR head Git tree完全相同。TAP原檔UTF16，轉UTF8文字roundtrip PASS後正式tests producer通過，原檔保留。
+- 準備來源：release E402701590EE6AE603A4119E6FD5D45F798D86F2D8D02821914941496FDEC7DD；digest 8D90141B5A935E78DCAAD212DBB558B07DD7BAB1C385301D54A83B25A6C7DDBE；完整9684檔、475078052 bytes，2199項差異。容量PASS，預估峰值2622561700 bytes，未新增runtime。
+- Git authority：已產生準備計畫67C3C2C4124FCE4AAC719AA531B1002A4460CA52ECA8ECACC6217AC045023925，parent7333d37e537cf77e3d50bd1fbb32099371614bb8，child a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe，僅加入本交易的exact digest admission。下一步由既有publisher重驗並正常atomic push，禁止force、main直接push與保護設定更動；再prepare完整非Production candidate及precheck。
+- 明確缺口：TEST_PLAYER account2000163/char150105/isTest=true/group0已核，userid=jobtest_v3_260919_01，使用Web salted password。RO_TEST_PLAYER_USERNAME/PASSWORD尚未設定，已詢問既有秘密檔路徑；登入credential尚未取得。正式seal/apply及Browser登入寫入保持待執行，直到憑證前置成立。
+- 分支：main/pin已推送；control-log MERGE DONE=3085f531c0a7c83c25fc80e9dfdf82516cd921a8、Linear c5704803 同文讀回PASS。全專案進行中分支數未確認。本筆commit/push/Linear尚未執行。
+- Production writes=0；deployment NOT_RUN；live/BROWSER_UI_PASS NOT_RUN；首頁、API、操作、long task/FPS均NOT_MEASURED。抽獎/兌換LOCKED；不涉及真實玩家資料、經濟、排行榜、廣播、Native重啟或角色救援。model=gpt-6.1-sol effort=ultra，來源本次launch.ps1。
+- 下一步：本筆push與Linear同文核讀後，完成authority publication與非正式candidate準備。每項Production寫入另先記CONTROL_LOG與Linear；finalize期間排他。工具若需修改，交PR後READY停止。
+
+
 ## 2026-10-14 09:28:50 +08:00 150040 倉庫段被略過 唯讀源碼核查 START（Claude Cli 管家）
 
 Linear = 無對應卡（阿修羅調查同樣無對應卡），本筆只記 CONTROL_LOG。
