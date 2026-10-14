@@ -1,3 +1,12 @@
+## 2026-10-15T01:58:24+08:00 | G8L-232 | START
+- model=gpt-6.1-sol effort=ultra
+- 工作：測試帳號全 GM 指令及測試角色卸載／重載 API；完成本機 CI、PR 複審、合併、單項部署、150112 QA。
+- Web 分支 feat/G8L-232-test-gm-commands，基線 e16640d3；Native 同名分支，基線正式來源 58350bcbca56f737aa8cd8974a6ccbe5ba822a61。
+- 兩個 repo 開啟 PR 共 10 個、9 組（G8L-105 配對）；本案預計新增 1 組。
+- 本機身分及 API 拒絕測試 PASS；Native 正在 /m:1 incremental Build；PR、產品 push、合併與部署尚未執行。
+- dashboard.mjs 正式版與 main 有差異，部署沿現有 rescue 模組入口，僅換與正式版同基線的相關模組及新相依檔。
+- 使用者本輪已授權合併與兩項單項部署，GM 僅設定帳號 2000171／角色 150112；其他玩家資料保留。
+
 ## 2026-10-15 01:58:39 +08:00 | G8L-227 | BLOCKED astra-wake 本機交付與分支推送
 - model=gpt-6.1-sol effort=ultra，依使用者指定紀錄值；run=astra-wake。
 - 工作完成：Native loopback UDP + 既有 socket/timer 喚醒，10ms 目標防抖、每次 64 封包上限與 shutdown cleanup；Web INSERT 成功後 fire-and-forget 通知，stat 沿用角色鎖、終態讀回、payload hash 與 pending 阻擋。Native 7 檔，Web 6 檔，dashboard.mjs 淨減 23 行。
