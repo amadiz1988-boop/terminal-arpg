@@ -1,3 +1,10 @@
+## 2026-10-14T15:41:51+08:00 | G8L-210 | 紅媽媽卡片立繪定稿（使用者核准）
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium）。專案管家預先核准本條記錄。
+- 決策：使用者於 2026-10-14 15:39（台灣時間）核准 `eris-idle-04` 為紅媽媽（G8L-210）卡片立繪定稿。刀的位置維持現狀，不再重畫。
+- 檔案：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；box 副本 `/workspace/eris/eris-idle-04.png`。SHA256 `0FFED4C424D42F0F93E66E6CCC467F0140D793FBF62EA494DFA3BC30B9D53A89`。
+- 產圖流程：Claude（claude-opus-5-5 medium）撰寫提示詞並呼叫 Codex CLI image_gen；僅產出 1 張，時間 15:27–15:30（台灣時間）。
+- 圖像目前僅存本機，尚未提交進 Git；不寫入 `art/G8L-210-eris`。進哪個分支、何時進庫，等動畫與卡片圖排程後再定。
 ## 2026-10-14T15:41:18+08:00 | G8L-193 | Native PR #9 Opus finding 修正 START
 
 Refs G8L-193。15:38 管家授權於 pr9-fix-run 自建 checkout 修完 1 HIGH、1 MEDIUM、6 LOW。
