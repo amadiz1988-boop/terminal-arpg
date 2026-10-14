@@ -1,3 +1,16 @@
+## 2026-10-15T03:00:44+08:00 | G8L-28 / G8L-222 | RESULT 單項部署 20261015T025027-g8l28-g8l222：已換檔後因服務起不來回滾，正式機回到原狀
+- 不確定事項：dashboard 啟動 SQL 仍在，依 v2 應加備份 18 張表，但清單未列出這 18 張表，也沒有不需讀取密碼的 dump 方式，本次未做 SQL 備份（本項無 SQL 變更）。
+- id：20261015T025027-g8l28-g8l222；清單：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\list.json（19 個程式／索引檔＋231 圖示，3 張已在正式機且相同→略過，實換 228）
+- 候選（選項 b）：以正式機現況為底，只套 #88（2b06dab2）、#89（5d5cbe7d）、#90（ad4d3b11）；merchant-frozen-ui.mjs registerServiceEntry 一行、hunt-settings.css、equipment.json 人工移植。G8L-227 世界樹熱修保留（service-entry-session.mjs 只差 #88 的 ?view=state 一行）。
+- 獨立複審：Sonnet 5.5 medium（隱藏視窗）VERDICT: CLEAN，review1/REPORT.md
+- 備份：C:\Users\Administrator\.codex\deploys\20261015T025027-g8l28-g8l222\prev\（13 檔）
+- 時間（+08:00）：備份 02:58:45；換檔 02:58:50–02:58:51（247 檔）；停 dashboard PID 34992 02:58:56；排程啟動失敗（exit 1）
+- 原因：merchant-category-projection.mjs 第 7 行讀 ops/ro-stack/world-tree-services/services/merchant.json，正式機沒有這個目錄 → ENOENT，dashboard 起不來（rollback-cause.log）
+- 回滾：02:59:50 還原 13 檔、刪除 234 個新增檔；02:59:51 經 GhostIslandRO-CanonicalDashboard 啟動新 PID 39156；/api/health ok:true；3307=9348、6901=36828、6122=13668、5122=10416、8788=39156。dashboard 中斷約 55 秒。
+- 已備修正（未部署）：候選加入 merchant.json（14 行，ad4d3b11），見 list-addition-proposed.json；需再複審後重上。
+- smoke：未做（已回滾）。未 force push、未用 gh。model=Grok Bot executor
+
+Refs G8L-28 G8L-222
 ## 2026-10-15T03:00:35+08:00 | G8L-103 | MERGE START PR #80 → main（head 4cccc687）
 - 專案管家 02:57 核准合併與部署；model=Grok Bot executor。
 - 4cccc687＝fa676fa1 一般 merge origin/main ad4d3b11（無衝突），fast-forward push，無 force。
