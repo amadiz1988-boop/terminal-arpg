@@ -1,3 +1,14 @@
+## 2026-10-15T05:01:23.1788721+08:00 | G8L-230 / G8L-28 | g230-pr2-run START
+
+model=gpt-6.1-sol / effort=ultra；依本 run launch-v162.ps1 核對，服務端實際模型未另量測。
+- Repo=amadiz1988-boop/terminal-arpg。新 worktree=C:\Users\Administrator\.codex\worktrees\g230-pr2-run\wt，HEAD=edbfd20aa0ef8fa438b0bdb07efd5ee3b60ff74b；origin/fix/G8L-230-guarded-alter 已 fetch 精確核對，g230-alter 未存取或修改。
+- 依序處理 G8L-230，再處理 desktop classification 3x3 365f932ff8d768d93795dfbd73cc3f679fbd851e。指定提交未在 main ancestry，尚未有同 SHA 分支；後續在該提交建立專用 G8L-28 分支。
+- PR cap：Web 5＋Native 5＝10，正確計數已記錄；每 3 分鐘重查，最多 90 分鐘，低於 10 才開 PR。初次 helper JSON 計數錯誤已停用並保留 invalid 紀錄，沒有依錯誤結果開 PR。
+- START 置頂、單檔 commit、普通 push origin/control-log 後才產品 push。產品尚未 push、PR 尚未建立、CI 和 independent review 尚未執行；CI green＋fresh-context exact-head CLEAN 才能 MERGE START、授權留言與 match-head 合併；head 變更重新獨立審查。
+- 容量 preflight PASS；source=2229 files／65375634 bytes，temporary budget 10MiB，C free=111566573568 bytes 初次快照。
+- 不 force、不推 main、不 rebase 已推分支、不改保護、不部署、不操作正式 DB 或重啟、不終止非本 run 程序。Windows helper hidden；外部留言限使用者指定 PR 操作，Linear 未執行。
+- 全專案進行中分支數 UNKNOWN。結果、SHA、PR、review、blockers 留本 run RESULT.md。本筆自身推送收據另存本 run，不遞迴新增日誌。
+
 ## 2026-10-15 05:00:32 +08:00 | G8L-125 | g96-resync-run RESULT
 
 不確定事項：Native #16 CLEAN 未核對；Live／Browser／Production 與 GitHub CI 未驗證；私有 exchange/manifest.json 缺少屬預期，Web 素材測試未通過。
