@@ -1,5 +1,16 @@
 ## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
+## 2026-10-14T23:05:39+08:00 | G8L-145/G8L-197/G8L-184/G8L-105/G8L-193 | PR 收斂 RESULT（cap ≤10）
+- model=grok-bot-executor effort=low
+- 已合併：#79 14c85862、#83 e8b86367、Native #15 e2557f45、#77 93d699b4
+- CLEAN 但與 main 衝突未合併：#69（dashboard.mjs）、#70（docs/CURRENT_STATUS.md）、#75（krm-rehearsal.mjs）、#62（docs/CURRENT_STATUS.md）— 需 rebase＋delta 複審
+- 已關閉：#73（19:22 後閒置、未複審、衝突；分支保留）
+- 保留：#78/#82（Claude 合併中）、#80（pr80-run）、#81（G8L-165）
+- Web 開啟 9 條／卡組 8
+
+Refs G8L-145/G8L-197/G8L-184/G8L-105/G8L-193
+## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T23:05:32+08:00 | G8L-217 | MERGE DONE PR #77 → main 93d699b4
 - model=grok-bot-executor effort=low
 - merge SHA 93d699b4227dc6dec35eea723bf80ee9d2b605b0
