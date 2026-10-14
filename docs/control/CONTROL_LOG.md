@@ -1,3 +1,18 @@
+## 2026-10-15 07:35:00 UTC+8 | G8L-109 | Claude g109-fix6-run 補記 START/RESULT（第六輪）
+
+model=claude-sonnet-5-5 effort=medium；依 E:\codex-work\g109-fix6-run\run.cmd 實際命令列及 Claude session 91c906a3 記錄核對。補記原因：該輪未寫 control-log。
+- 時間：06:54:20 開始，07:06:00 結束（UTC+8）。工作目錄 C:\Users\Administrator\.codex\worktrees\db-backup-script-run\terminal-arpg。
+- 結果：REPORT.md DONE。新 commit b50c2697 在 feat/G8L-109-db-backup-script（parent 1698327b），未 amend、未 push。
+- 內容：restore-tables.ps1 固定 session sql_mode（--init-command，縱深防禦）並加第二台臨時 MariaDB live 測試；inspect-tables.ps1 新增 exists／kind／privilegeError 欄位，處理 VIEW、不存在、權限不足；DUMP_UNSUPPORTED_SYNTAX 處理。只送 SELECT 與唯讀交易。
+- 無部署、無 Production、無正式 DB 寫入。報告：E:\codex-work\g109-fix6-run\REPORT.md。
+
+## 2026-10-15 07:35:00 UTC+8 | G8L-109 | Claude g109-fix5-run 補記 START/RESULT（第五輪）
+
+model=claude-sonnet-5-5 effort=medium；依 E:\codex-work\g109-fix5-run\run.cmd 實際命令列及 Claude session af3fde6a 記錄核對。補記原因：該輪未寫 control-log。
+- 時間：06:26:22 開始，06:38:21 結束（UTC+8）。工作目錄同上。
+- 結果：REPORT.md DONE。新 commit 1698327b 在 feat/G8L-109-db-backup-script（parent 46c9d30f），未 amend、未 push。
+- 內容：新增 ops/ro-stack/inspect-tables.ps1 唯讀查表模式（identifier 驗證、私有 client.cnf finally 刪除、輸出密碼外洩檢查），mock-mysql-inspect.mjs 及 19 項 inspect 測試，live 測試加 inspect 段。
+- 無部署、無 Production、無正式 DB 寫入。報告：E:\codex-work\g109-fix5-run\REPORT.md。
 ## 2026-10-15T07:35:02+08:00 | G8L-109 | MERGE RESULT PR #106
 
 - 一般 merge 完成：head 93a575cae35e59e4c31784e97abe6dac5f4e3153 → merge commit a516366ee56caa85d3a5d99388564c59361676b5（main）。
