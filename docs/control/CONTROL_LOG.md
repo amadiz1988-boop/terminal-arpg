@@ -1,3 +1,10 @@
+## 2026-10-14T18:38:34+08:00 | G8L-228 | START 錯誤／致命畫面限制在遊戲框內
+- model=claude-opus-5-5 effort=未指定（Claude Code session，無命令列 effort 參數）。
+- 工作：Web client 所有錯誤／致命／斷線／維護遮罩改為限制在遊戲框（手機鎖定寬度框、桌面同框），不再覆蓋整個視窗；保留既有按鈕、重試與文字。
+- 分支：fix/G8L-228-error-screen-frame（自 origin/main e16640d3a0182607e046c4d664331b50d3e7f150）。尚未 commit、尚未推送。
+- 部署：未執行；不開 PR、不重啟、不碰 Production。
+- 下一步：盤點遮罩、修改 CSS／模組、加 node 測試、前後截圖（1280x800、390x844），commit／推送後追加 RESULT。
+
 ## 2026-10-15T02:38:00+08:00 | G8L-230 | START 啟動 SQL 改為 information_schema 守衛式 ALTER
 - model=claude-sonnet-5-5 effort=未指定（Claude Code session，無命令列 effort 參數）。
 - 工作：dashboard.mjs 啟動時 3 個無條件 MODIFY 改為比對 information_schema.COLUMNS 後才 ALTER WAIT 5；web_preferences 音量欄位預設值依程式碼規格修正為 20/35。
