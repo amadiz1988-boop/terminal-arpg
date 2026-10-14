@@ -1,3 +1,8 @@
+## 2026-10-14T18:07:30+08:00 | G8L-216 | G8L-216: 部署工具簡化實作 START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；接手 Codex 交接 adeaaa0 的 worktree deploy-simplify-run/repo，分支 fix/G8L-216-deploy-simplify（基準 main e4fa1ed3）。授權：專案管家轉達使用者 17:51/17:52/17:55/17:56/18:01 決議。
+- 範圍：新增分級單項部署路徑（Web 前端只傳靜態檔／設定只換檔+reload／後端只重啟該服務／玩家資料才備份+資料檢查）；只保留備份、一鍵回滾、玩家資料保護三道檢查；新路徑不套用 SHA pin、fence/lease 比對、release identity 重認證、tooling-only 自查；舊流程保留為後備；部署前快速相依檢查（引用模組、API、表、事件、設定、前後端契約，需連動則阻擋並列出）；部署後只驗變更區塊+快速 smoke（登入、AFK 迴圈）；寫入文件與 AGENTS.md。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不用本機憑證呼叫 GitHub API、不 force push、不 push main、不 merge、不實際部署正式機、不 kill 非自己啟動的程序。測試不跳過；KRM NOT_TOOLING 以獨立 re-pin commit 處理。
 ## 2026-10-14T18:05:00+08:00 | G8L-106 | G8L-106: 卡片掉率統一 500 倍單項部署 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源為本 run launch.ps1。依使用者 2026-10-14 17:58 正式部署授權執行。WORKSPACE_ROOT=C:/Users/Administrator/.codex/worktrees/cardrate-deploy-run；日誌專用 checkout=control-log-local，branch=control-log。時間均為台灣 UTC+8。
