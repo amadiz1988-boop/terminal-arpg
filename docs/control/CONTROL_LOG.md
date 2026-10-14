@@ -1,3 +1,15 @@
+## 2026-10-14T19:41:54.923+08:00 | G8L-145 | M1 比對與 PR #72/#75 合併靜態部署 START
+
+- model=gpt-6.1-sol effort=ultra；依本次 launch.ps1 指定命令列，專案管家 19:32 派工。
+- 專用目錄 C:/Users/Administrator/.codex/worktrees/pr75-m1-merge-deploy-run；產品 detached 工作樹，日誌寫 origin/control-log；無新產品分支。
+- M1：固定 main e4fa1ed35286f02c1dd7a41d59d2588e73702af1 新 detached 工作樹，單項 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout 執行 2 次並保存輸出。main 也有 KRM_EXECUTOR_BUSY 才依裁定放行 #75 並開 G8L flake 跟進卡；僅 head 失敗則 BLOCKED 停止。PR #75 exact head=e82157e9a366031aedd3f0d36f4eaf4ed46e92d1。
+- M2：依方案 B 例外接受原路徑與原 bytes 暫留；素材授權仍未確認，G8L-161 追蹤。前次 L1 NO_FIX 保持。
+- 同批待辦：cid 150040 的 SUPPLY_INVENTORY_WEIGHT_BLOCKED 併入 G8L-193 負重調查；測試帳號 409 排入後續待辦，本 run 不操作角色。
+- 等 pr72-delta4-run/EXITED.txt 與 CLEAN 判定，保留該 session。M1 放行且 CLEAN 才依 #72→#75 順序，以 exact head SHA admin merge；使用者 08:49 授權，以本機 CI 代替。
+- 每笔 MERGE START 先推 CONTROL_LOG 並同步 Linear 成功。接著僅部署 Web 靜態檔，先備份；favicon、apple-touch-icon、manifest HTTP 200 與送出 bundle cancelPendingTap 為驗收，失敗依備份回滾。
+- 本筆產品合併與部署尚未執行；無 Native build、服務重啟、map-server／玩家資料修改、手改 transaction／lease、本機憑證 GitHub API、force push 或 main 直接 push。
+- 下一步：START 推送與 Linear 同步，再執行 M1。完成寫 RESULT.md，保存 log／Linear／PR id。全專案進行中分支數未確認。
+
 ## 2026-10-14 19:39:37 +08:00 | G8L-216 | 獨立審查第二輪 RESULT
 
 - run=pr76-review2-run；model=gpt-6.1-sol effort=ultra；獨立審查固定 head ce170a0d92094ce8c1b2aca49f61e8a1eec0dff1，main 比較固定 1fa61ab18c596363ce73f011b3ea04330d0c34a9；遠端 PR 已進到 28e71641，本結論不覆蓋新 head。
