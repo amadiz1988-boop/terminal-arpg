@@ -1,3 +1,14 @@
+## 2026-10-14T13:41:16+08:00 | G8L-189 | READ-ONLY DB ACCOUNT RESULT
+
+- model=gpt-6.1-sol effort=medium；產品本機提交 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3，分支 chore/G8L-189-ro-db-account，工作樹乾淨。依 PROMPT 未推送產品分支、未開 PR、未合併 main。
+- 交付 scripts/ro-db-readonly-account.mjs、scripts/test-ro-db-readonly-account.mjs、docs/ops/ro-db-readonly-account.md，共 3 檔 537 行。包含 SELECT-only 新帳號、秘密限定 .ro-secrets／ACL／atomic update、SHOW GRANTS／1142 零列寫入拒絕、exact verifier rollback、固定遮罩輸出。
+- TESTS：Node contract 9 PASS／0 FAIL；兩份 node --check PASS；嵌入 PowerShell ACL script AST parse PASS；git diff --cached --check PASS；STRUCTURE_BUDGET PASS。實際 CLI create 預設回 PLAN_ONLY，無 DB 連線或秘密檔讀寫。
+- Windows 真 ACL／mysql2 真連線／MariaDB 實機 grant、拒絕與 rollback=NOT RUN；Production touched=NO，部署／重啟=NO。無真实帳號或憑證建立，隔離測試資料只在記憶體。
+- START 日誌 f54b023ae7a44ced1abbd448c181567cc3c20483／Linear 6c6c1c78-11c4-4d6b-8453-8a4c73e92771；KEY 日誌 9a0e2a6d35120b16cd2ffe61f670df650f3f9ae0／Linear f392e0d7-a86b-4ad9-b443-e6523835ae03，兩者普通推送與同文核讀 PASS。
+- routing：G8L-189 原 DB 追加留言已核實；G8L-204 衝突卡 Canceled，沒有本輪待決策。原驗收 SOURCE／LOCAL CONTRACT TEST 已達成，正式帳號採用需中控另行授權，本批明文禁止執行。
+- Review finding 2 項皆 FIX_MINIMAL 且已完成：更新秘密記錄保留原檔、寫入前驗證可繼承 current-user FullControl。原始範圍停止線成立，不擴大 review 或其他工作。
+- 未推送：唯一產品提交依任務明文保留本機；run RESULT.md 與 log-entry／message 檔留 run，不進 repo。此任務產品分支 1 條，全專案活動分支數未確認。
+- 下一步：保存 run/RESULT.md 與本筆最後 SHA／Linear 收據，交中控安排審查及未來實機操作；本筆日誌自身提交／推送／同步尚未執行。
 ## 2026-10-14T13:40:14+08:00 | G8L-189 | READ-ONLY DB ACCOUNT KEY DECISIONS
 
 - model=gpt-6.1-sol effort=medium；START f54b023ae7a44ced1abbd448c181567cc3c20483 推送與 Linear 6c6c1c78-11c4-4d6b-8453-8a4c73e92771 同文核讀成功。
