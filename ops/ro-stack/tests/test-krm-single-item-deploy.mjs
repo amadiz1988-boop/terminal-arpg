@@ -7,7 +7,8 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planDeploy, deploy, rollback, classify, commandHooks, smokeLoginAfk, redact, STATE_DIR } from '../single-item-deploy.mjs';
+import { planDeploy, deploy, rollback, classify, commandHooks, smokeLoginAfk, redact, readTestPlayer, mapRestartHook, mariadbBackupHooks,
+  SMOKE_BLOCKED_CAUSE, STATE_DIR, BACKUP_DIR } from '../single-item-deploy.mjs';
 
 const TOOL = fileURLToPath(new URL('../single-item-deploy.mjs', import.meta.url));
 
@@ -271,7 +272,7 @@ test('player-data command hooks back up before writing and restore that backup o
 // Fake player API (POST/DELETE /api/account, GET /api/session, GET /api/state, POST /api/automation).
 // It echoes the username back in error bodies so redaction is exercised on real responses. A start
 // turns the AFK loop on after `startPolls` state reads; `startWorks: false` leaves it off.
-async function fakeDashboard(t, { running = false, loginStatus = 200, startStatus = 202, startWorks = true, startPolls = 1, staleOnce = false } = {}) {
+async function fakeDashboard(t, { running = false, loginStatus = 200, startStatus = 202, startError = 'farm_map_not_farmable', startWorks = true, startPolls = 1, staleOnce = false } = {}) {
   const seen = [], afk = { running, pending: null };
   const server = http.createServer(async (req, res) => {
     let body = '';
@@ -282,7 +283,7 @@ async function fakeDashboard(t, { running = false, loginStatus = 200, startStatu
       seen.push(`POST /api/automation ${action}`);
       if (staleOnce) { staleOnce = false; return send(409, { error: 'stale_revision' }); }
       if (action === 'start') {
-        if (startStatus !== 202) return send(startStatus, { error: 'farm_map_not_farmable' });
+        if (startStatus !== 202) return send(startStatus, { error: startError });
         if (startWorks) afk.pending = startPolls;
         return send(202, { executor: 'SERVER_AGENT' });
       }
@@ -389,13 +390,16 @@ test('login/AFK smoke restores the non-idling state even when the AFK check fail
   assert.ok(stuck.seen.includes('POST /api/automation stop'));
   assert.equal(r1.afk_restore.status, 'PASS', 'loop confirmed off');
   assert.equal(stuck.afk.running, false);
-  // Start rejected by the server: FAIL with the reason, restore still confirms the loop is off.
-  const rejected = await fakeDashboard(t, { running: false, startStatus: 409 });
+  // Start rejected by the server: FAIL with the reason; nothing started, so no stop is sent and
+  // restore only confirms the loop is still off.
+  const rejected = await fakeDashboard(t, { running: false, startStatus: 400 });
   const r2 = await smokeLoginAfk({ origin: rejected.origin, secretsFile, ...FAST });
   assert.equal(r2.ok, false);
   assert.equal(r2.error, 'AFK_START_REJECTED');
-  assert.deepEqual(r2.error_details, { http: 409, error: 'farm_map_not_farmable' });
+  assert.deepEqual(r2.error_details, { http: 400, error: 'farm_map_not_farmable' });
   assert.equal(r2.afk_restore.status, 'PASS');
+  assert.equal(r2.afk_restore.note, 'START_NOT_APPLIED');
+  assert.equal(rejected.seen.includes('POST /api/automation stop'), false);
   assert.equal(rejected.afk.running, false);
   // The start response is lost after the server applied it: finally still stops the loop.
   const lost = await fakeDashboard(t, { running: false, startPolls: 0 });
@@ -410,4 +414,108 @@ test('login/AFK smoke restores the non-idling state even when the AFK check fail
   assert.equal(r3.afk_restore.status, 'PASS');
   assert.equal(lost.afk.running, false, 'loop the smoke turned on is off again');
   assert.equal(r3.logout, 200);
+});
+
+test('AFK start refused with 409 / ownership_conflict fails as SMOKE_BLOCKED_TEST_ACCOUNT naming the cause and rolls the deploy back', async (t) => {
+  const secretsFile = fakeSecrets(t, 'fake_user_0B', 'fake-pass-0B');
+  for (const [status, error] of [[409, 'ownership_conflict'], [409, 'active_openkore'], [403, 'ownership_conflict']]) {
+    const d = await fakeDashboard(t, { running: false, startStatus: status, startError: error });
+    const r = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST });
+    assert.equal(r.ok, false);
+    assert.equal(r.error, 'SMOKE_BLOCKED_TEST_ACCOUNT');
+    assert.deepEqual(r.error_details, { http: status, error, cause: SMOKE_BLOCKED_CAUSE });
+    assert.match(r.error_message, /ownership conflict/);
+    assert.match(r.error_message, /admin claim/);
+    assert.deepEqual(d.seen.filter((x) => x.startsWith('POST /api/automation')), ['POST /api/automation start'], 'no stop sent');
+    assert.equal(d.seen.some((x) => x.includes('/api/admin/')), false, 'never calls the admin claim');
+    assert.equal(r.afk_restore.status, 'PASS');
+    assert.equal(r.logout, 200);
+  }
+  // As the deploy's verify step it is an ordinary failure: the item is rolled back.
+  const f = fixture(t, { 'ops/ro-stack/dashboard/shop.css': '.shop{color:blue}\n' });
+  const d = await fakeDashboard(t, { running: false, startStatus: 409, startError: 'ownership_conflict' });
+  const verify = async () => { const smoke = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST }); return { ok: smoke.ok, smoke }; };
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: { verify } });
+  assert.equal(out.status, 'FAILED_ROLLED_BACK');
+  assert.equal(out.error, 'VERIFY_FAILED');
+  assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), BASE['ops/ro-stack/dashboard/shop.css']);
+  const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
+  assert.equal(receipt.error_details.smoke.error, 'SMOKE_BLOCKED_TEST_ACCOUNT');
+});
+
+test('test-player.env accepts only RO_TEST_PLAYER_USERNAME and RO_TEST_PLAYER_PASSWORD', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-keys-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let n = 0;
+  const env = (text) => { const f = path.join(dir, `${n++}.env`); fs.writeFileSync(f, text); return f; };
+  assert.deepEqual(readTestPlayer(env('RO_TEST_PLAYER_USERNAME=u1\nRO_TEST_PLAYER_PASSWORD=p1\n')), { user: 'u1', password: 'p1' });
+  for (const text of ['TEST_PLAYER_USERNAME=u\nTEST_PLAYER_PASSWORD=p\n', 'USERNAME=u\nPASSWORD=p\n', 'RO_TEST_PLAYER_USERNAME=u\nPASSWORD=p\n'])
+    assert.throws(() => readTestPlayer(env(text)), /TEST_PLAYER_CREDENTIALS_MISSING/);
+});
+
+test('config reload restarts map-server via preflight + restart and judges success by readiness, not exit code', async (t) => {
+  const runs = [];
+  const runner = (exits) => (argv) => { runs.push(argv); return { exit: exits[argv[argv.indexOf('-Action') + 1]] ?? 0, out: '' }; };
+  const ready = (seq) => { let i = 0; return async () => seq[Math.min(i++, seq.length - 1)]; };
+  const opts = { script: 'X:/stub/restart-map.ps1', waitMs: 200, pollMs: 1, sleep: async () => {}, now: () => Date.UTC(2026, 9, 14, 11, 30) };
+  // Restart exits non-zero (known log-sharing error) but map-server comes back with its online count: success.
+  const ok = await mapRestartHook({ ...opts, runCmd: runner({ restart: 1 }),
+    mapReady: ready([{ ready: true, online: 3 }, { ready: false, online: 0 }, { ready: true, online: 2 }, { ready: true, online: 3 }]) })({ scope: 'battle_conf', files: ['conf/battle/exp.conf'] });
+  assert.equal(ok.restart_exit, 1);
+  assert.equal(ok.exit_code_trusted, false);
+  assert.deepEqual([ok.online_before, ok.online_after], [3, 3]);
+  assert.equal(ok.evidence_name, 'single-item-20261014T193000-battle_conf');
+  const head = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'X:/stub/restart-map.ps1'];
+  assert.deepEqual(runs, [[...head, '-Action', 'preflight'], [...head, '-Action', 'restart', '-EvidenceName', ok.evidence_name]]);
+  // Failed preflight: nothing restarts.
+  runs.length = 0;
+  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({ preflight: 2 }), mapReady: ready([{ ready: true, online: 1 }]) })({ scope: 'battle_conf', files: [] }), /MAP_RESTART_PREFLIGHT_FAILED/);
+  assert.equal(runs.length, 1);
+  // Exit 0 but the online count never recovers, or no readiness check at all: failure.
+  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({}), mapReady: ready([{ ready: true, online: 5 }, { ready: true, online: 4 }]) })({ scope: 'battle_conf', files: [] }), /MAP_NOT_READY/);
+  await assert.rejects(mapRestartHook({ ...opts, runCmd: runner({}) })({ scope: 'battle_conf', files: [] }), /MAP_READY_HOOK_REQUIRED/);
+  // In a deploy, a map-server that never comes back rolls the config back.
+  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 250\n' });
+  const reload = mapRestartHook({ ...opts, runCmd: runner({}), mapReady: ready([{ ready: true, online: 1 }, { ready: false, online: 0 }]) });
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: { reload, verify: okVerify } });
+  assert.equal(out.status, 'FAILED_ROLLED_BACK');
+  assert.equal(out.error, 'MAP_NOT_READY');
+  assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
+});
+
+test('MariaDB backup template dumps only the item tables to the backups dir and restores from it, password only via MYSQL_PWD', async (t) => {
+  const f = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'single-item-db-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const stub = path.join(dir, 'db.mjs'), log = path.join(dir, 'db.jsonl');
+  fs.writeFileSync(stub, `import fs from 'node:fs';
+const [tool, ...args] = process.argv.slice(2);
+const input = tool === 'client' ? fs.readFileSync(0, 'utf8') : '';
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool, args, pwd: process.env.MYSQL_PWD === 'fake-db-pw', input }) + '\\n');
+if (tool === 'dump') process.stdout.write('-- dump of ' + args.slice(-2).join(',') + '\\n');
+`);
+  const now = () => Date.UTC(2026, 9, 14, 11, 31, 5);
+  const db = (target) => mariadbBackupHooks({ target, dumpCmd: [process.execPath, stub, 'dump'], clientCmd: [process.execPath, stub, 'client'], password: 'fake-db-pw', now });
+  const calls = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const r = recorder();
+  const hooks = { ...r.hooks, ...db(f.target) };
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['sql-files/upgrades/b.sql'], tables: ['char_reg_num', 'inventory'], item: 'G8L-216-demo', hooks });
+  assert.equal(out.status, 'DEPLOYED', JSON.stringify(out.plan?.blocks ?? out.error));
+  assert.equal(out.receipt.backup.path, path.join(f.target, ...BACKUP_DIR.split('/'), 'G8L-216-demo-20261014193105.sql'));
+  assert.deepEqual(out.receipt.backup.tables, ['char_reg_num', 'inventory']);
+  const conn = ['--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', '3307', '-u', 'root'];
+  assert.deepEqual(calls()[0], { tool: 'dump', args: [...conn, '--single-transaction', 'ragnarok', 'char_reg_num', 'inventory'], pwd: true, input: '' });
+  const rb = await rollback({ target: f.target, hooks });
+  assert.equal(rb.data, 'RESTORED');
+  assert.deepEqual(calls().at(-1), { tool: 'client', args: [...conn, 'ragnarok'], pwd: true, input: '-- dump of char_reg_num,inventory\n' });
+  assert.equal(fs.readFileSync(log, 'utf8').includes('fake-db-pw'), false, 'password never on argv');
+  assert.equal(JSON.stringify(out).includes('fake-db-pw'), false);
+  // No declared tables: the backup fails and nothing is written. An invalid table name blocks the plan.
+  const f2 = fixture(t, { 'sql-files/upgrades/b.sql': 'CREATE TABLE IF NOT EXISTS t2 (id INT);\n' });
+  const none = await deploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], hooks: { ...r.hooks, ...db(f2.target) } });
+  assert.equal(none.status, 'FAILED_BEFORE_WRITE');
+  assert.equal(none.receipt.backup_error, 'DATA_TABLES_REQUIRED');
+  assert.equal(fs.existsSync(path.join(f2.target, 'sql-files/upgrades/b.sql')), false);
+  const badName = planDeploy({ repo: f2.repo, target: f2.target, files: ['sql-files/upgrades/b.sql'], tables: ['inventory; DROP'], hooks });
+  assert.ok(codes(badName).includes('TABLE_NAME_INVALID'));
 });

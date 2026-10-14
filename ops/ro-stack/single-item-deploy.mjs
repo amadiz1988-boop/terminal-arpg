@@ -249,13 +249,14 @@ export function dependencyCheck(src, tgt, items, backendSrc, backendTgt) {
 
 const HOOK_FOR = { data: ['backup', 'applyData', 'dataCheck'], config: ['reload'], backend: ['restart'] };
 
-export function planDeploy({ repo, target, files, range, ref, hooks = {}, production = false }) {
+export function planDeploy({ repo, target, files, range, ref, tables = [], hooks = {}, production = false }) {
   const t0 = performance.now();
   const src = sourceAt(repo, ref ?? (range ? range.split(/\.\.\.?/)[1] : 'HEAD')), tgt = targetView(target);
   const backendSrc = closure(src), backendTgt = closure(tgt);
   const items = itemFiles(repo, { files, range }).map((i) => ({ ...i, ...classify(i.path, backendSrc) }));
   const blocks = [];
   if (/production/i.test(path.resolve(target)) && !production) blocks.push({ code: 'PRODUCTION_FLAG_REQUIRED', file: null });
+  for (const t of tables) if (!/^[A-Za-z_]\w*$/.test(t)) blocks.push({ code: 'TABLE_NAME_INVALID', file: null, table: t });
   for (const i of items) {
     if (i.tier === 'blocked') blocks.push({ code: i.reason, file: i.path });
     if (i.tier === 'full_flow') blocks.push({ code: 'USE_FULL_FLOW', file: i.path, reason: i.reason });
@@ -276,7 +277,7 @@ export function planDeploy({ repo, target, files, range, ref, hooks = {}, produc
   const blocksToVerify = [...new Set([...shipped.map((i) => i.path), ...(wide ? Object.values(dep.referencers).flat() : [])])];
   return {
     schema: PLAN_SCHEMA, status: blocks.length ? 'BLOCK' : 'PASS', source_commit: src.sha, target: path.resolve(target),
-    files: items, shipped: shipped.map((i) => i.path), tiers, actions, backup_required: tiers.includes('data'),
+    files: items, shipped: shipped.map((i) => i.path), tiers, actions, backup_required: tiers.includes('data'), tables,
     blocks, warnings: dep.warnings, impact: { wide, referencers: dep.referencers },
     verify: { blocks: blocksToVerify, smoke: [...SMOKE], widen: wide },
     duration_ms: Math.round(performance.now() - t0), dependency_check_ms: dep.duration_ms,
@@ -324,10 +325,10 @@ export async function deploy(options) {
   // Player-data protection: the backup exists and is non-empty before anything is written.
   if (plan.backup_required) {
     let b;
-    try { b = await hooks.backup({ files: plan.actions.find((a) => a.kind === 'data').files, dir }); } catch (e) { b = { error: e.message }; }
+    try { b = await hooks.backup({ files: plan.actions.find((a) => a.kind === 'data').files, dir, tables: plan.tables, item: options.item ?? id }); } catch (e) { b = { error: e.message }; }
     const ok = b?.path && fs.existsSync(b.path) && fs.statSync(b.path).size > 0;
-    receipt.backup = ok ? { path: b.path, sha256: sha256(fs.readFileSync(b.path)), bytes: fs.statSync(b.path).size } : null;
-    if (!ok) { receipt.status = 'FAILED_BEFORE_WRITE'; receipt.error = 'BACKUP_FAILED'; saveReceipt(dir, receipt); return { status: receipt.status, id, receipt, plan }; }
+    receipt.backup = ok ? { path: b.path, sha256: sha256(fs.readFileSync(b.path)), bytes: fs.statSync(b.path).size, tables: plan.tables } : null;
+    if (!ok) { receipt.status = 'FAILED_BEFORE_WRITE'; receipt.error = 'BACKUP_FAILED'; receipt.backup_error = b?.error ?? null; saveReceipt(dir, receipt); return { status: receipt.status, id, receipt, plan }; }
   }
   for (const i of plan.files.filter((f) => plan.shipped.includes(f.path))) {
     const old = tgt.buf(i.path);
@@ -399,10 +400,8 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
 // from the TEST_PLAYER env file never reaches stdout, logs or receipts.
 const SECRETS = new Set();
 export const TEST_PLAYER_ENV = 'C:/Users/Administrator/.ro-secrets/test-player.env';
-// TODO(G8L-216, 待 Codex 提供): test-player.env key names are unconfirmed; replace these lookup
-// lists once the real names are given (docs/project-control/single-item-deploy-v1.md, 待 Codex 提供).
-const USER_KEYS = ['RO_TEST_PLAYER_USERNAME', 'TEST_PLAYER_USERNAME', 'USERNAME'];
-const PASS_KEYS = ['RO_TEST_PLAYER_PASSWORD', 'TEST_PLAYER_PASSWORD', 'PASSWORD'];
+// test-player.env keys (confirmed by Codex 2026-10-14): exactly these two, no fallbacks.
+export const TEST_PLAYER_KEYS = Object.freeze({ user: 'RO_TEST_PLAYER_USERNAME', password: 'RO_TEST_PLAYER_PASSWORD' });
 export function redact(text) {
   let out = String(text);
   for (const v of SECRETS) for (const form of new Set([v, encodeURIComponent(v), JSON.stringify(v).slice(1, -1)])) out = out.split(form).join('[REDACTED]');
@@ -416,11 +415,14 @@ export function readTestPlayer(file = TEST_PLAYER_ENV) {
     const m = line.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/);
     if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
   }
-  const user = USER_KEYS.map((k) => env[k]).find(Boolean), password = PASS_KEYS.map((k) => env[k]).find(Boolean);
+  const user = env[TEST_PLAYER_KEYS.user], password = env[TEST_PLAYER_KEYS.password];
   if (!user || !password) throw fail('TEST_PLAYER_CREDENTIALS_MISSING');
   SECRETS.add(user); SECRETS.add(password);
   return { user, password };
 }
+
+export const SMOKE_BLOCKED_CAUSE = 'TEST_PLAYER cannot start AFK: ownership conflict (HTTP 409 / ownership_conflict). '
+  + 'The test account is not claimable by the player and needs an admin claim; the smoke never performs that claim.';
 
 // Login + AFK smoke as TEST_PLAYER over the player API the Web client uses: login
 // (POST /api/account), session readback, AFK loop, logout. When TEST_PLAYER is not idling, the
@@ -449,7 +451,12 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
   const automation = async (action) => {
     let r = await call('POST', '/api/automation', { body: { action }, cookie });
     if (r.json?.error === 'stale_revision') { await state(); r = await call('POST', '/api/automation', { body: { action }, cookie }); }
-    if (r.status !== 200 && r.status !== 202) throw fail(`AFK_${action.toUpperCase()}_REJECTED`, { http: r.status, error: String(r.json?.error ?? '') });
+    const error = String(r.json?.error ?? '');
+    // A start refused for ownership means the test account itself cannot idle (e.g. the character's
+    // persistent_agent_state owner is not the player); only an admin claim fixes that, never the smoke.
+    if (action === 'start' && (r.status === 409 || error === 'ownership_conflict'))
+      throw fail('SMOKE_BLOCKED_TEST_ACCOUNT', { http: r.status, error, cause: SMOKE_BLOCKED_CAUSE });
+    if (r.status !== 200 && r.status !== 202) throw fail(`AFK_${action.toUpperCase()}_REJECTED`, { http: r.status, error });
     return r.status;
   };
   const waitFor = async (want) => {
@@ -477,7 +484,8 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
     if (!wasRunning) {
       // Marked before the request: a start that times out may still have taken effect.
       started = true;
-      result.afk_start = { http: await automation('start') };
+      // A definite refusal (HTTP status received) changed nothing, so there is nothing to stop.
+      try { result.afk_start = { http: await automation('start') }; } catch (e) { if (e.details?.http) started = false; throw e; }
       s = await waitFor(true);
     }
     result.afk_loop = { status: running(s) ? 'PASS' : 'FAIL', http: s.status, running: running(s), started_by_smoke: started,
@@ -486,6 +494,7 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
   } catch (e) {
     result.error = e.message;
     if (e.details) result.error_details = e.details;
+    if (e.details?.cause) result.error_message = e.details.cause;
     return result;
   } finally {
     if (started) {
@@ -495,6 +504,12 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
       try { const s = await waitFor(false); restore.running = running(s); restore.status = s.status === 200 && !restore.running ? 'PASS' : 'FAIL'; } catch (e) { restore.error ??= e.message; }
       result.afk_restore = restore;
     } else if (wasRunning) result.afk_restore = { action: 'none', status: 'PASS', running: true, note: 'LEFT_IDLING' };
+    else if (wasRunning === false) {
+      // Start refused: confirm the loop is still off without sending any further command.
+      const restore = { action: 'none', status: 'FAIL', note: 'START_NOT_APPLIED' };
+      try { const s = await state(); restore.running = running(s); restore.status = s.status === 200 && !restore.running ? 'PASS' : 'FAIL'; } catch (e) { restore.error = e.message; }
+      result.afk_restore = restore;
+    }
     if (cookie) result.logout = await call('DELETE', '/api/account', { cookie }).then((r) => r.status, () => 'FAILED');
     result.ok = result.login.status === 'PASS' && result.afk_loop.status === 'PASS' && result.afk_restore?.status === 'PASS';
     Object.assign(result, JSON.parse(redact(JSON.stringify(result))));
@@ -504,8 +519,8 @@ export async function smokeLoginAfk({ origin, secretsFile = TEST_PLAYER_ENV, fet
 // Command hooks from a JSON file: {"reload":[argv],"backup":[argv],"restore":[argv],"applyData":[argv],"dataCheck":[argv]}.
 // No safe in-repo rAthena reload mechanism exists, so the operator supplies the command; the tool
 // appends its arguments and runs it without a shell in the target directory; exit 0 = success.
-// TODO(G8L-216, 待 Codex 提供): the production reload / backup / restore commands. Until given,
-// production config and data items have no reload/backup hook and the plan stops at HOOK_REQUIRED.
+// Production defaults: config -> map-server restart (mapRestartHook), data backup/restore ->
+// mariadbBackupHooks. The readiness check stays an operator-supplied hook (commands.mapReady).
 export function commandHooks(config, target) {
   for (const [name, argv] of Object.entries(config))
     if (!Array.isArray(argv) || !argv.length || !argv.every((x) => typeof x === 'string')) throw fail('COMMAND_CONFIG_INVALID', { name });
@@ -522,17 +537,99 @@ export function commandHooks(config, target) {
   if (config.restore) hooks.restoreData = async ({ backup }) => ({ out: run('restore', ['--in', backup.path]) });
   if (config.applyData) hooks.applyData = async ({ files }) => ({ out: run('applyData', ['--files', files.join(',')]) });
   if (config.dataCheck) hooks.dataCheck = async ({ files }) => { try { return { ok: true, out: run('dataCheck', ['--files', files.join(',')]) }; } catch (e) { return { ok: false, error: e.message, details: e.details }; } };
+  // Map-server readiness: exit 0 and a last stdout line of JSON {"char_connected":true,"online":N}.
+  // TODO(G8L-216, 待 Codex 提供): the production readiness check command.
+  if (config.mapReady) hooks.mapReady = async () => {
+    const out = run('mapReady', []), j = JSON.parse(out.split(/\r?\n/).at(-1) || '{}');
+    return { ready: j.char_connected === true, char_connected: j.char_connected === true, online: Number.isFinite(j.online) ? j.online : null };
+  };
   return hooks;
+}
+
+// battle_conf changes need a map-server restart (@reloadbattleconf is unusable). The restart script
+// is configurable and only its command line is wired here; this tool never reads the script.
+// TODO(G8L-216, 待 Codex 提供): fixed script without the log-sharing exit error (--map-restart-script).
+export const MAP_RESTART_SCRIPT = 'C:/Users/Administrator/.codex/worktrees/cardrate5d-deploy-run/restart-map-5d.ps1';
+const runArgv = (argv) => {
+  const r = spawnSync(argv[0], argv.slice(1), { encoding: 'utf8', windowsHide: true, timeout: 900000 });
+  return { exit: r.error ? null : r.status, out: redact(String(r.stdout || r.stderr || '').trim().slice(-300)) };
+};
+// preflight must exit 0 or nothing restarts. The restart's exit code is recorded but not trusted
+// (known log-sharing exit error); success = mapReady reports char-server connected and the online
+// count back to at least its pre-restart value within waitMs.
+export function mapRestartHook({ script = MAP_RESTART_SCRIPT, mapReady, runCmd = runArgv, now = Date.now,
+  waitMs = 300000, pollMs = 5000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  return async ({ scope, files }) => {
+    if (typeof mapReady !== 'function') throw fail('MAP_READY_HOOK_REQUIRED');
+    const ps = (...a) => ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...a];
+    const evidenceName = `single-item-${twTime(now()).replace(/[-:]/g, '').slice(0, 15)}-${String(scope).replace(/[^A-Za-z0-9_-]/g, '_')}`;
+    const before = await mapReady().catch(() => null);
+    const preflight = runCmd(ps('-Action', 'preflight'));
+    if (preflight.exit !== 0) throw fail('MAP_RESTART_PREFLIGHT_FAILED', { exit: preflight.exit, out: preflight.out });
+    const restart = runCmd(ps('-Action', 'restart', '-EvidenceName', evidenceName));
+    const want = before?.online ?? 0;
+    for (const end = performance.now() + waitMs; ;) {
+      const r = await mapReady().catch((e) => ({ ready: false, error: e.message }));
+      if (r.ready && (r.online ?? 0) >= want)
+        return { evidence_name: evidenceName, files, preflight_exit: 0, restart_exit: restart.exit, exit_code_trusted: false, online_before: before?.online ?? null, online_after: r.online };
+      if (performance.now() >= end) throw fail('MAP_NOT_READY', { evidence_name: evidenceName, restart_exit: restart.exit, online_before: before?.online ?? null, last: r });
+      await sleep(pollMs);
+    }
+  };
+}
+
+// TODO(G8L-216, 待 Codex 提供): first real-DB verification of this template.
+// Player-data backup/restore template. UNTESTED against a real DB (stub-only rehearsal). Mirrors
+// ro-stack.ps1: client found like Find-MariaDbClient, password passed only through the child's
+// MYSQL_PWD like Invoke-MariaDb (source: RO_DB_ROOT_PASSWORD), never on argv or in output.
+// Tables are per item (item manifest "tables"); backups go to <target>/.local/single-item-deploy/
+// backups/<item>-<YYYYMMDDHHmmss>.sql.
+export const BACKUP_DIR = `${STATE_DIR}/backups`;
+export function findMariaDbBin(root = 'C:/Program Files') {
+  const dirs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => d.startsWith('MariaDB ')).sort().reverse() : [];
+  const hit = dirs.map((d) => path.join(root, d, 'bin')).find((b) => fs.existsSync(path.join(b, 'mariadb.exe')));
+  if (!hit) throw fail('MARIADB_CLIENT_NOT_FOUND');
+  return hit;
+}
+// dumpCmd / clientCmd (argv prefixes) replace the located clients, e.g. with stubs in rehearsal.
+export function mariadbBackupHooks({ target, bin, dumpCmd, clientCmd, password = process.env.RO_DB_ROOT_PASSWORD, port = '3307', database = 'ragnarok', now = Date.now }) {
+  const conn = ['--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', String(port), '-u', 'root'];
+  const exe = (name) => [path.join(bin ?? findMariaDbBin(), process.platform === 'win32' ? `${name}.exe` : name)];
+  const run = (code, [file, ...pre], args, io) => {
+    if (!password) throw fail('DB_PASSWORD_MISSING');
+    SECRETS.add(password);
+    const fd = fs.openSync(io.path, io.mode);
+    try {
+      const r = spawnSync(file, [...pre, ...args], { stdio: io.mode === 'r' ? [fd, 'pipe', 'pipe'] : ['ignore', fd, 'pipe'], env: { ...process.env, MYSQL_PWD: password }, windowsHide: true, timeout: 1800000, encoding: 'utf8' });
+      if (r.error || r.status !== 0) throw fail(code, { exit: r.status, out: redact(String(r.stderr ?? '').trim().slice(-300)) });
+    } finally { fs.closeSync(fd); }
+  };
+  return {
+    async backup({ tables, item }) {
+      if (!tables?.length) throw fail('DATA_TABLES_REQUIRED');
+      const out = path.join(target, ...BACKUP_DIR.split('/'), `${String(item ?? 'item').replace(/[^A-Za-z0-9_-]/g, '_')}-${twTime(now()).replace(/[-:T]/g, '').slice(0, 14)}.sql`);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      run('BACKUP_COMMAND_FAILED', dumpCmd ?? exe('mariadb-dump'), [...conn, '--single-transaction', database, ...tables], { path: out, mode: 'w' });
+      return { path: out, tables };
+    },
+    async restoreData({ backup }) {
+      run('RESTORE_COMMAND_FAILED', clientCmd ?? exe('mariadb'), [...conn, database], { path: backup.path, mode: 'r' });
+      return { restored: backup.path };
+    },
+  };
 }
 
 // Default hooks for the canonical Windows host. Hooks the item needs but that are absent block
 // the plan (HOOK_REQUIRED); --commands <json> and --hooks <module.mjs> supply or override them.
-export function defaultHooks(target, { smokeOrigin, secretsFile } = {}) {
+export function defaultHooks(target, { smokeOrigin, secretsFile, mapReady, mapRestartScript, mariadbBin } = {}) {
   const ps = (action) => {
     const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(target, 'ops', 'ro-stack', 'dashboard-service.ps1'), action], { encoding: 'utf8', windowsHide: true, timeout: 180000 });
     return { ok: r.status === 0, out: String(r.stdout ?? '').trim().slice(-200) };
   };
   return {
+    // Config reload only when a readiness check is supplied; otherwise config items stay HOOK_REQUIRED.
+    ...(mapReady ? { reload: mapRestartHook({ script: mapRestartScript ?? MAP_RESTART_SCRIPT, mapReady }) } : {}),
+    ...mariadbBackupHooks({ target, bin: mariadbBin }),
     async restart({ service }) {
       if (service !== 'dashboard') throw fail('UNKNOWN_SERVICE', { service });
       for (const a of ['stop', 'start']) if (!ps(a).ok) throw fail('RESTART_FAILED', { step: a });
@@ -552,14 +649,18 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     if (cmd === 'smoke') return smokeLoginAfk({ origin: a['smoke-origin'], secretsFile: a.secrets });
     if (!a.target) throw fail('TARGET_REQUIRED');
     const commands = a.commands ? commandHooks(JSON.parse(fs.readFileSync(a.commands, 'utf8')), a.target) : {};
-    const hooks = { ...defaultHooks(a.target, { smokeOrigin: a['smoke-origin'], secretsFile: a.secrets }), ...commands,
+    const hooks = { ...defaultHooks(a.target, { smokeOrigin: a['smoke-origin'], secretsFile: a.secrets, mapReady: commands.mapReady,
+      mapRestartScript: a['map-restart-script'], mariadbBin: a['mariadb-bin'] }), ...commands,
       ...(a.hooks ? (await import(pathToFileURL(path.resolve(a.hooks)).href)).default : {}) };
-    const opts = { repo: a.repo ?? process.cwd(), target: a.target, files: a.files?.split(',').filter(Boolean), range: a.range, ref: a.ref, hooks, production: a.production === 'true' };
+    // Item manifest: {"id":"...","files":[...]|"range":"A...B","tables":[...]}; tables = player-data tables this item touches.
+    const item = a.item ? JSON.parse(fs.readFileSync(a.item, 'utf8')) : {};
+    const opts = { repo: a.repo ?? process.cwd(), target: a.target, files: a.files?.split(',').filter(Boolean) ?? item.files, range: a.range ?? item.range, ref: a.ref,
+      tables: item.tables ?? [], item: item.id, hooks, production: a.production === 'true' };
     if (cmd === 'plan' || (cmd === 'deploy' && a.execute !== 'true')) { const p = planDeploy(opts); delete p._src; return p; }
     if (cmd === 'deploy') return deploy(opts);
     if (cmd === 'rollback' && a.execute === 'true') return rollback({ target: a.target, id: a.id, hooks });
     if (cmd === 'rollback') return { status: 'DRY_RUN', note: 'add --execute true' };
-    throw fail('USAGE', { usage: 'plan|deploy|rollback --repo <src> --target <root> (--files a,b | --range A...B) [--ref sha] [--commands c.json] [--smoke-origin url] [--secrets env] [--hooks m.mjs] [--execute true] | smoke --smoke-origin url [--secrets env]' });
+    throw fail('USAGE', { usage: 'plan|deploy|rollback --repo <src> --target <root> (--files a,b | --range A...B | --item item.json) [--ref sha] [--commands c.json] [--map-restart-script ps1] [--mariadb-bin dir] [--smoke-origin url] [--secrets env] [--hooks m.mjs] [--execute true] | smoke --smoke-origin url [--secrets env]' });
   };
   run().then((r) => { process.stdout.write(redact(JSON.stringify(r, null, 2)) + '\n'); process.exitCode = ['PASS', 'DEPLOYED', 'ROLLED_BACK', 'DRY_RUN'].includes(r.status) || r.ok === true ? 0 : 2; })
     .catch((e) => { process.stdout.write(redact(JSON.stringify({ status: 'ERROR', error: e.message, details: e.details ?? null })) + '\n'); process.exitCode = 1; });
