@@ -1,3 +1,14 @@
+## 2026-10-15 03:06:09 +08:00 | G8L-227 | START PR #91 R1/R2 最小修正
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run 的 launch-v162.ps1 命令列確認，服務端模型未另量測。
+- 工作分支 fix/G8L-227-service-entry-combat-restricted；指定 gh.cmd 已核對遠端 head=1b192938c35cbf09f0f39082d85895c627b76335，本 run 自建 pr checkout 的 HEAD 相同。
+- 已在本 run 重播原 independent-review.mjs，3 個斷言 FAIL：重載返回 hunt、首次預覽失敗 count=2、重試後 count=3 且重試鈕隱藏；原始與重現 evidence 均保留。
+- 範圍：R1 每次執行只計一次失敗並保留設計內重試；R2 將 sourceTab 與 service view 一起存 sessionStorage，重載／自動恢復後返回原頁；擴充既有 G8L-227 測試。
+- 驗收：F1–F4 PASS、AGENTS.md ≤400 行、結構測試 PASS、independent-review 全 PASS。main 既有 lint／tsc／dashboard 結構預算失敗另列。
+- 推送：產品修正尚未提交或推送；本筆 START 日誌尚未提交或推送，提交後核對 origin/control-log 並同步 Linear 原文。
+- 邊界：只在 C:/Users/Administrator/.codex/worktrees/pr91-r12-fix-run 內工作；不合併、不部署、不操作正式 DB／服務、不讀 server conf、不輸出秘密、不終止非本 run 啟動程序。只做 fast-forward push。
+- 下一步：最小修正、指定測試與獨立重播，再核對遠端 head 並推送產品分支。待決策事項：無；全專案進行中分支數未確認。
+
+
 ## 2026-10-15 03:05:28 +08:00 | G8L-211 | RESULT astra-wake fallback polling READY_FOR_PR
 - model=gpt-6.1-sol effort=ultra（依使用者指定與本 run launcher；服務端實際模型未量測）。
 - 完成：PA 啟動／正常／斷線重排上限 400ms，保留 100ms 排程裕度；poll env 原解析、250ms 下限與 1000ms 預設保留，有效排程明確取 min(configured,400)，文件已更新。wake 提前、debounce、全域 dispatcher 均保留。
