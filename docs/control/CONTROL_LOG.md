@@ -1,3 +1,27 @@
+## 2026-10-14T18:23:34+08:00 | G8L-106 | #12 RESULT 與 revert/ 分支命名例外登記
+
+中控 18:20 補登：Native PR #12 RESULT 與命名例外；並記錄基準限制後續必做項。
+
+### #12 RESULT（摘要）
+- Native PR #12 OPEN、merged=false：[G8L-106: 還原逐怪卡片掉率（改用全服倍率）](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/12)
+- 分支 `revert/G8L-106-card-rate-per-mob`；head=`df9b332ff314a50501160cb9aa26a2e57134e1fd`；main 對照=`def4c7dfeeff6e6447d232df9150274dd55de54e`
+- 來源：`revert-n4-run`（`git revert -m 1 efd82db`，驗收對齊 #4 前 `953340a8`）；LOCAL_CI_PASS；Release x64 PASS；7 檔，+1281／−1269
+- 完整 RESULT 原文已置頂於本 log（commit a61175b4，時間 2026-10-14T18:19:19+08:00）；獨立 Sol 差異審查 PENDING，未自行宣告 CLEAN
+- PRODUCT_GLOBAL_MULTIPLIER_ONLY=NOT_ACHIEVED（見下）
+
+### revert/ 分支命名例外
+- `revert/G8L-106-card-rate-per-mob` 為一次性命名例外，已在本條 control-log 登記
+- 以後新分支一律使用 `fix/`（或其他規定 `<type>/G8L-<id>-slug`），不再開 `revert/` 前綴
+
+### 中控 18:20 基準限制（必做）
+- #12 還原到 `953340a8` 之後，仍保留更早的 50／300／300 逐怪覆寫
+- 使用者定案：全部統一 500 倍、不要逐怪調整
+- 正確做法：以 rAthena 原始掉率為基準，逐怪覆寫全部拿掉（#12 要一併撤掉這些），再套 500 倍
+- 若 500 倍疊在逐怪覆寫上，部分怪掉卡率會與核准數字不符；部署未套用前先停，已套用則立即回報實際掉率
+- 驗收須抽查普通怪、BOSS、MVP 各幾隻的實際掉率
+
+Refs G8L-106
+
 ## 2026-10-14T18:22:30+08:00 | G8L-193 | Native #9 LOW-1 修正（倉庫已滿且超重時不再付費回野外）RESULT
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG c02d141e、Linear 942d1476。授權：專案管家裁定。
