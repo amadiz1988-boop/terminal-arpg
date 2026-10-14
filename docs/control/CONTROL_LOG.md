@@ -1,3 +1,11 @@
+## 2026-10-14T22:33:45+08:00 | G8L-216 | MERGE START PR #76（單一項目分級部署工具）
+
+model=Grok Bot executor effort=medium（pr76-merge-deploy-run）。依專案管家 21:27 裁定 fence43 (c)（DECISIONS_2131）與使用者 08:49 授權：admin merge，以本機 CI 代替 GitHub CI。
+複審 CLEAN：head bcb2097a1807ac828309c02e06dcb510cf711569，Claude Sonnet 5.5 medium，無 P0/P1/P2（runs/review-216/REPORT.md）。合併前已確認 PR head 仍為 bcb2097a、base main 6678ce85。
+LOCAL_CI_PASS（bcb2097a 本機）：structure budget PASS、vitest 146/146、test-krm-single-item-deploy 26/26。
+一次只合併一個 PR，不直推 main、不 force push、不改保護設定。
+
+Refs G8L-216
 ## 2026-10-14T22:31:00+08:00 | G8L-220 | PR 名額整理與 G8L-220 PR 開啟
 
 專案管家 22:21 核准（使用者 13:19 規則：PR／分支整理由專案管家授權即可）。
