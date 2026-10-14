@@ -1,3 +1,10 @@
+## 2026-10-14T20:15:29+08:00 | G8L-171 | Web main 凍結（專案管家 20:13 核准）
+
+- 即日起任何 run 不得合併任何東西到 terminal-arpg main（含 #75、#62），亦不得做 Web 部署，直到 fence43-r3-run 完成並另以 DECISIONS/CONTROL_LOG 解凍。
+- DECISIONS_2013_FREEZE.md 已寫入所有執行中 run 目錄；特別點名 pr75-m1b-run（先前未讀 DECISIONS_1955），若仍存活不得合併或部署。
+- #72 不做靜態部署（production 有漂移且缺 /gacha-shell.mjs），改由 fence43-r3-run（main 6678ce85，已含 #72）上線。#75 待 Claude rebase（krm-rehearsal.mjs 衝突）。
+- 寫入者：Grok Bot executor（手動）。
+
 # 2026-10-14T20:08:08.255+08:00 | G8L-145、G8L-212 | RESULT：M1 PASS、#72 MERGED、#75 與靜態部署 BLOCKED
 
 - STATUS: BLOCKED PR75_EXACT_HEAD_MERGE_CONFLICT；STATIC_CANONICAL_CONTENT_DRIFT_AND_MISSING_DEPENDENCY。model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。
