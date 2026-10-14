@@ -30,6 +30,16 @@ const validRows = (rows, index) => Array.isArray(rows) &&
     int(r?.[index]) && int(r.itemId, 1) && int(r.amount, 1) &&
     validItemIdentity(r.itemIdentity) && r.itemIdentity.itemId === r.itemId);
 
+// Deposit hint for admins: Butterfly/Fly Wings, ammo, equipment and healing
+// items stay with the character. Classification comes from the asset index.
+const KEEP_ITEM_IDS = new Set([601, 602]);
+const KEEP_ITEM_TYPES = new Set(['Healing', 'Ammo', 'Weapon', 'Armor']);
+export function kafraItemStorable(row, asset) {
+  if (KEEP_ITEM_IDS.has(row?.itemId)) return false;
+  if (KEEP_ITEM_TYPES.has(asset?.type) || asset?.category === 'equipment' || asset?.equipment === true) return false;
+  return !row?.itemIdentity?.equip;
+}
+
 export function kafraSnapshot({ accountId, charId, state, live, model, storageRow, service, now = Date.now() }) {
   const unavailable = reason => ({ accountId, charId, available: false, consistent: false, reason });
   if (state?.accountId !== accountId || state?.charId !== charId || !state.agentEnabled ||

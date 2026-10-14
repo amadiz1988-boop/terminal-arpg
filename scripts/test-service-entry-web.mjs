@@ -1,3 +1,4 @@
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -319,7 +320,7 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
-    worldTree:createWorldTreeServer({HttpError:Error})});
+    AUCTION_ACTIONS,worldTree:createWorldTreeServer({HttpError:Error})});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){

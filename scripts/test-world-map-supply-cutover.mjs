@@ -32,7 +32,9 @@ assert.equal(decision('town', false, 9999).allowed, true);
 assert.equal(decision('town', false, 9999).cooldownSeconds, 0);
 assert.equal(decision('town', true).cooldownSeconds, 30);
 assert.equal(decision('farm', true).cooldownSeconds, 60);
-assert.equal(decision('farm', false).cost, 550);
+assert.equal(decision('farm', false).cost, 0); // G8L-197 15:26: only a World Tree departure is charged
+assert.equal(worldMapTeleportDecision({ kind: 'farm', currentMap: 'g8l_hub', currentIsTown: true,
+  targetMap: 'mjolnir_07', baseLevel: 67, minLevel: 55, zeny: 550, availableAt: 0, nowSeconds: 1000 }).cost, 550);
 assert.equal(decision('farm', false, 1001).reason, 'WORLD_MAP_TELEPORT_COOLDOWN');
 const nativeSource = await readFile(join(native, 'src/map/persistent_agent.cpp'), 'utf8');
 assert.match(nativeSource, /void process_set_saved_town\(/);

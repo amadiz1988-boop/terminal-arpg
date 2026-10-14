@@ -4156,28 +4156,13 @@ function damageEvent(line) {
     miss: false,
   };
 }
+const resolveWeaponSfx = globalThis.GhostIslandAttackSfx.createWeaponSfxResolver(
+  (item) => window.roAssetResolver?.resolveEquipmentAsset(item),
+);
 function currentWeaponSoundProfile() {
-  const weapon = (lastState?.equipment ?? []).find(
-      (item) => item.slot === 'rightHand',
-    ),
-    identity = `${weapon?.aegisName ?? ''} ${weapon?.name ?? ''}`;
-  if (/bow|弓/i.test(identity)) return weaponSoundProfiles.bow;
-  if (/axe|斧/i.test(identity)) return weaponSoundProfiles.axe;
-  if (/dagger|knife|短劍|匕首/i.test(identity))
-    return weaponSoundProfiles.dagger;
-  if (/mace|club|錘|棍/i.test(identity)) return weaponSoundProfiles.mace;
-  if (/rod|staff|杖/i.test(identity)) return weaponSoundProfiles.rod;
-  if (/sword|falchion|劍/i.test(identity)) return weaponSoundProfiles.sword;
-  return (
-    {
-      1: weaponSoundProfiles.sword,
-      2: weaponSoundProfiles.rod,
-      3: weaponSoundProfiles.bow,
-      4: weaponSoundProfiles.mace,
-      5: weaponSoundProfiles.axe,
-      6: weaponSoundProfiles.dagger,
-    }[Number(lastState?.character?.classId)] ?? weaponSoundProfiles.fist
-  );
+  return weaponSoundProfiles[
+    resolveWeaponSfx(lastState?.equipment, lastState?.character?.classId)
+  ];
 }
 function playerCombatVoice(event) {
   if (lastState?.character?.sex !== 'F')
@@ -7104,7 +7089,7 @@ async function selectWorldMap(mapId) {
         const result = await api('/api/grind-target', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ mapId }),
+          body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
         });
         if (result.reason === 'ALREADY_ON_TARGET_MAP') {
           worldMapTravelPresentation.preflightRejected();
@@ -8695,7 +8680,7 @@ function selectTownWorldMap(mapId) {
     try {
       const result = await api('/api/world-map-teleport', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mapId }),
+        body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
       });
       if (result.reason === 'ALREADY_ON_TARGET_MAP') {
         worldMapTravelPresentation.preflightRejected();

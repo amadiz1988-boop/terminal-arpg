@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import * as teleportDedupe from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const slice = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
-const body = slice('async function queueManualRainbowIntent(', 'async function queuePlayerWorldMapTeleport(');
+const body = slice('const teleportRequests = createTeleportRequestDedupe();', 'async function queuePlayerWorldMapTeleport(');
 const account = { accountId: 1, characterId: 2 };
 const state = (phase, revision = 7, hp = 10) => ({ available: true, controller: 'SERVER_AGENT',
   agentMode: phase === 'AUTO_FARM' ? 'AUTO_FARM' : 'PERSISTENT_IDLE', revision,
@@ -16,7 +17,7 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MA
   const calls = [], farmOperations = createFarmOperationLifecycle();
   const pendingRelocations = new Map([[2, { targetMap: 'old' }]]), deferredFarmResume = new Map([[2, {}]]);
   const api = runInNewContext(body + '\nqueueManualRainbowIntent', {
-    Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
+    ...teleportDedupe, Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: () => 'manual-1',
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     playerWorldMapProjection: { farmRows: new Map([['field', { kind: 'farm', farmSelectionAvailable: true }]]),
@@ -126,7 +127,7 @@ await delayedRevision.run(); assert.equal(delayedRevision.calls[1].revision, 8);
 const actualQueue = slice('async function queuePlayerWorldMapTeleport(', 'async function queueServerAgentRelocation(');
 const operations = createFarmOperationLifecycle(); let activated = 0;
 const queue = runInNewContext(actualQueue + '\nqueuePlayerWorldMapTeleport', {
-  farmOperations: operations, pendingRelocations: new Map(), relocationRequests: new Set(),
+  ...teleportDedupe, farmOperations: operations, pendingRelocations: new Map(), relocationRequests: new Set(),
   playerWorldMapProjection: { farmRows: new Map([['field', { kind: 'farm', farmSelectionAvailable: true }]]) },
   mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
   farmSelectionActivation: async (_, map, recovering) => {
@@ -176,6 +177,6 @@ for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', 
   assert.equal(result.towns[1].saveAvailable, true); checks++;
 }
 assert.match(source, /manualIntent: value.manualIntent/);
-assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'farm'\)/);
-assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town'\)/);
+assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'farm', body.requestId\)/);
+assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town', body.requestId\)/);
 console.log(`G112_MANUAL_RAINBOW_PASS scenarios=${checks} live=NOT_RUN`);
