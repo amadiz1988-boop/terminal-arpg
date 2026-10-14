@@ -1,3 +1,29 @@
+## 2026-10-14T18:19:35+08:00 | G8L-212 | Web PR #72 唯讀差異複審 2 RESULT
+
+判定：NOT CLEAN；LOCAL_CI_FAIL。HIGH 0／MEDIUM 2／LOW 0。model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。START=051809d965099678bc0b61e79b1a7a8e81db0b27，已普通推送並核讀。
+差異：5c844f78..04cb46ec；head=04cb46ecf9219ae0ef43db758632fd07a7426241，PR 分支 claude/g8l-212-mobile-viewport；固定 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。5 檔，220 新增／17 刪除。
+
+MEDIUM M1：關閉／重繪後舊單擊 timer 仍開面板。world-map-grid.js:98、:99、:112、:115；app.js:7369、:7374。pendingTap 只在同一 mount 的格子 onclick 清除，沒有關閉／remount 清除或 callback 失效判定。桌面、390、430 重現：格子單擊後關閉並立即重開，舊 callback 仍開面板並 stage.inert=true；remount 後舊格子 isConnected=false，callback 仍執行。第一下點擊後再拖曳也保留原 timer；獨立拖曳不開面板。RETURN_TO_USER：交 Web owner 最小修正 pending action 的生命週期及回歸案例，本輪不修產品。
+MEDIUM M2：格子到背景的有效雙擊已縮放，舊 timer 仍開面板。map-zoom.js:106、:110、:111；world-map-grid.js:112、:114、:115。第二下從格子邊緣移動 6px 到同一 stage 背景，原生 click 間隔 desktop=202.5ms、390=206.8ms、430=235.5ms，全部 <300ms／<24px。MapZoom 立即放大到 2.00，但格子 onclick 未收到第二下，timer 到期仍開面板並設 inert。RETURN_TO_USER：交 Web owner 同步取消已被 MapZoom 消費之雙擊的格子 pending timer，補命中格子／背景的回歸案例。
+
+基本 M1 修法已生效：真實格子滑鼠雙擊 1.00→2.00→1.00，面板不開；390 觸控補測的原生 click 間隔 116.3／138.8ms 也放大／還原，inert=false、pageScale=1。Enter／Space 的原生 click.detail=0 立即開面板並聚焦關閉按鈕。一般單擊 299／300ms 邊界通過新測試。觸控補測預定等待 50ms，其餘雙擊預定 150ms；結論只採實際事件間隔 <300ms 的成對資料。超過 300ms 或只有一次 stage click 的樣本排除；沒有把 350ms 的面板開啟與 1.00 當缺陷。430 觸控未取得有效成對資料，維持未確認。
+04cb46ec 是獨立 pin commit，直接父提交為 3166ba61535924c48faf94245bf8fa921453534f；CONTINUATION_SELF_CHECK_PIN 指向該 SHA，為 head 祖先。pin..head 僅 krm-rehearsal.mjs 的 pin 字串與描述註解，沒有產品變更被跳過。classifier／allowlist／KRM 測試／workflow／既有 skip 及斷言未改。HP60-shaped rehearsal 與 this checkout self-check 在 head 實際 PASS、沒有 skip。
+四項新增整合測試以真實 MapZoom／RainbowWorldMap 模組產生格子與 onclick，但 DOM、事件傳播及 inert 是手寫替身，focus 是空函式；未涵蓋上列兩項缺陷。斷言有效：未改動的測試原文在唯讀 VM 反測，head 4 PASS；載入舊版 5c844f78 時雙擊與 300ms 延後兩項 FAIL，後兩項 PASS；官方 Vitest 亦實際執行四項並通過。
+
+完整本機 CI，Windows／Node v24.12.0／Vitest 5.0.0，同一 lockfile 與本輪依賴，沿用 workflow 四個 skip-pattern：
+
+- KRM：head 548 PASS／4 FAIL／1 SKIP（553 tests）；main 577 PASS／4 FAIL／1 SKIP（582 tests）。
+- head 專有失敗 3 項：a later process reuses a stat-bound digest and keeps every comparison（test-krm-verified-digest-cache.mjs:66，s.hits>=8）；gacha media: candidate SHA module and record serve the staged root read-only, 204 without it（test-krm-source-browser-runner.mjs:102，KRM_SOURCE_BROWSER_WEB_SHA_NOT_IN_REPOSITORY）；git facts reject release content and a non-ancestor pin（test-krm-tooling-continuation.mjs:109，V2_GIT_AUTHORITY_UNAVAILABLE）。
+- 共同失敗：normal rollback binds receipt and retained legacy transaction entry（G95_DASHBOARD_ENTRY_INSPECTION_FAILED）。main 另有 3 項 PowerShell entry 失敗，完整名稱在 CI_COMPARISON.json／REVIEW.md。
+- 兩端 structure、offline scenario matrix exit 0；Vitest head 144/144、main 133/133；canonical offline 各 11 通過／5 失敗、glass 各 7 PASS／2 FAIL，失敗名稱一致。
+- 全套結束後，只針對 head 四項失敗隔離回放一次（concurrency=1），兩端各 4 PASS／0 FAIL／0 SKIP。原始失敗精確原因【資料不足，無法確認】；保留原完整 CI 的 LOCAL_CI_FAIL，沒有用回放取代原失敗清單，也未直接歸因到彩虹橋產品差異。作者以 main 4a5a41aa 比較的「552／0、完全一致」在本輪未重現。
+
+證據：pr72-delta2-run/REVIEW.md、CI_COMPARISON.json、CI_FAILED_REPLAY.json、PIN_EVIDENCE.json、INTEGRATION_AUDIT.json、ci/{head,main}/、browser/measurements.json、browser-focused/measurements.json、browser-touch/measurements.json 與截圖／probe。DEBUG_TOOL_CHECK = PASS sha256:9895959bbfb07f92，final checker PASS。Browser 只使用真實頁面與模組、既有本機合成讀取 fixture 及中性素材；iPhone Safari 實機、軟鍵盤、動態網址列、非零 safe-area、TEST_PLAYER／LIVE／Production=NOT_RUN／資料不足。
+產品 tracked 檔零修改，repo 與 main-ci 維持指定 SHA；前次 pr72-delta-run 僅參考。未 commit／push PR 分支、未 merge／deploy、未讀正式機、未操作 eris-run、未輸出秘密目錄內容、未終止其他 run、未用付費工具、未 force／推 main／改 branch protection。GitHub 留言使用已連接工具；不以本機憑證打 API。bc9a3a33 與 _tmp_clog.md 未修改；全專案進行中分支數未盤點。
+本 RESULT 自身 commit／push 尚未執行；單檔日誌 git commit -F，每次 push 前 pull --rebase，普通推送核讀成功並確認零衝突標記後，才發 PR #72 與 Linear G8L-212 同文留言，再寫 DONE.md。複審完成，兩項產品 finding 交回 Web owner，合併／部署不屬本輪。
+
+Refs G8L-212
+
 ## 2026-10-14T18:19:19.610+08:00 | G8L-106 | 還原逐怪卡片掉率 RESULT
 
 model=gpt-6.1-sol effort=ultra service_tier=default；Fast 關閉，來源本 run launch.ps1。依專案管家 17:42 授權；本 PR 算 G8L-106 那一組名額。
