@@ -1,3 +1,23 @@
+## 2026-10-14T17:12:25+08:00 | G8L-193 | Native PR #9 第二輪修正 RESULT：SOURCE_READY_FOR_REVIEW
+
+model=gpt-6.1-sol effort=ultra。授權：專案管家 16:40（代使用者）。分支 fix/G8L-193-afk-loop；head=c3e8194096099235f6337ff2da13e81cfd4d2f1e；固定 main 基準=def4c7dfeeff6e6447d232df9150274dd55de54e。一般 fast-forward push 已核本機／遠端／GitHub PR head 相同；PR 保持 OPEN、未合併。修正提交 d3e7938，乾淨合入固定 main 的 G8L-205，沒有推 main 或改保護。
+
+HIGH 倉庫滿：存倉明確回 STORAGE_FULL，容量鎖只看倉庫容量及各堆疊。出發前沿用 rAthena storage_validate_deposit 預檢；倉庫滿且背包可用則留場打怪並略過存倉，撿物／喝藥／背包格數／Zeny 不解鎖。SC_WEIGHT90 或背包格數耗盡則 IDLE，保留目標，Native 事件明示「倉庫已滿，掛機已停止，請整理倉庫」。失敗存倉及 restart finish 不進入付費返場。
+
+舊 MEDIUM／NEW-M1／NEW-L1：商店重啟依權威讀回只補不足數量；重試三次用盡統一 SUPPLY_RETRY_EXHAUSTED、IDLE／BLOCKED 及中文提示，涵蓋 farm／death／manual。絕不強設 budgetLimited，絕不呼叫 finish 出發；舊 retryExhausted marker 同樣停止。再次重啟不恢復自動循環，保存失敗保留 quarantine。四項本輪 finding 為 FIX_MINIMAL；前輪已修 LOW 保留，詳 docs/G8L-193-pr9-findings.md。
+
+DECISIONS_1645 的指定合併檔已納入同一 head 的 db/import/item_db.yml；Git blob／施工 checkout／CI checkout SHA256 均為 33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2，20446 bytes。approved 群組測試保留零重量／不消耗驗證，完整 import 的其他自訂項與重複 ID 檢查亦保留。
+
+同一 head 完整本機 CI：92 項／69 PASS／23 FAIL；新跑固定 main：89 項／66 PASS／23 FAIL。失敗名稱與 exit 完全相同，無移除測試；新增 3 項全部 PASS。canonical aggregate 兩端均 exit=1。23 項既有失敗仍保留，LOCAL_CI_PASS 指沒有新增失敗。相同 runner SHA256=cfe5f253c6c30c63b81ade73ddd0d48a86a1b9d81f26b531c11f155b68959dfc，相同 flags、兩端乾淨 clone 各跑 Release x64 Rebuild exit=0、linked=true，成品大小與 SHA256 已保存並核對。沿用 runner 的兩個外部 fixture 測試排除，詳 CI_COMPARISON.json。
+
+定向實際函式離線測試：AFK 74 項、存倉 25 項、既有切圖／付款 24 項 PASS；完整 CI 亦重跑。DB／NPC／地圖傳輸為離線替身；SOURCE／EXTRACTED OFFLINE／BUILD 成立。GitHub hosted／Browser／玩家 LIVE=NOT_RUN；本輪沒有部署。
+
+DECISIONS_1643 Web 顯示仍需接線：已核 Web main 4a5a41aa 的 web-observation.mjs 不接收 GOAL_BLOCKED／STORAGE_FULL，Native facts.message 單獨不足以在目前 Web 顯示。已備 web-hint/web-hint.patch，單檔接入權威事件與中文訊息；投影及既有 log 過濾器測試 PASS，尚未套用。CONTROL_LOG 717154d2 與 Linear 2e1eae3d 已請專案管家路由 Web owner，詳 WEB_HINT_REQUIRED.md。本 run 不宣稱 Web 提示已上線。
+
+START CONTROL_LOG 75a569088b5a88598384ef3c5470426778d364d2 先於所有本輪 push；Linear START 17463c87-f1ef-4ef7-b7f7-226f776f7a53。CONTROL_LOG UTF-8、條目置頂、git commit -F、每次 push 前 pull --rebase、發布後無衝突標記、線性歷史；bc9a3a33 及 _tmp_clog.md 保留。DECISIONS_1641／1643／1645 均已讀取並 ACK。
+
+回件：pr9-fix2-run/RESULT.md、CI_COMPARISON.json、ITEM_DB_IMPORT.json、PUSH_RECEIPT.json、OPUS_REVIEW_NEEDED.txt。Opus 複審需涵蓋 c3e8194096099235f6337ff2da13e81cfd4d2f1e、四項本輪 finding、指定 item_db 合併與 main 接續。正式機目錄、交易及 lease 檔未讀寫；未終止其他程序；GitHub API 僅用 connector。Native 狀態 SOURCE_READY_FOR_REVIEW；Web 提示 HANDOFF_REQUIRED；DEPLOYMENT／LIVE=NOT_RUN。
+
 ## 2026-10-14T17:16:00+08:00 | G8L-184 | Web PR #70 release 路徑審查 RESULT：NOT CLEAN
 
 時間：2026-10-14T17:16:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium。START：CONTROL_LOG ad4b4ad1。
