@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {createFarmOperationLifecycle} from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import {createTeleportLock, TELEPORT_LOCK_ENTRIES} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import {createHubReturn, hubReturnPendingKey, definitiveRefusal} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
-import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {ServiceEntrySession, serviceRequest} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId}
@@ -223,9 +225,77 @@ test('H1: a lost POST response keeps the lock and replays the same request id', 
   assert.ok(h.held.every(Boolean), 'locked on every poll');
   assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, 'pending id cleared only after arrival');
   assert.equal(definitiveRefusal(Object.assign(new Error('WORLD_MAP_BUSY'), {status: 409})), true);
-  assert.equal(definitiveRefusal(Object.assign(new Error('agent_position_unavailable'), {status: 503})), true);
-  for (const unknown of [aborted, proxy, new TypeError('Failed to fetch'), Object.assign(new Error('internal'), {status: 500})])
-    assert.equal(definitiveRefusal(unknown), false, unknown.message);
+  for (const unknown of [aborted, proxy, new TypeError('Failed to fetch'), Object.assign(new Error('internal'), {status: 500}),
+    Object.assign(new Error('agent_position_unavailable'), {status: 503}), Object.assign(new Error('Bad Gateway'), {status: 502}),
+    Object.assign(new Error('RATE_LIMITED'), {status: 429}), Object.assign(new Error('Forbidden'), {status: 403})])
+    assert.equal(definitiveRefusal(unknown), false, `${unknown.status} ${unknown.message}`);
+});
+
+// Real serviceRequest over an isolated fetch adapter (no network, no Dashboard).
+async function withFetch(adapter, body) {
+  const original = globalThis.fetch;
+  globalThis.fetch = adapter;
+  try { return await body(); } finally { globalThis.fetch = original; }
+}
+const reply = (status, body, type = 'application/json') =>
+  new Response(typeof body === 'string' ? body : JSON.stringify(body), {status, headers: {'Content-Type': type}});
+function realRequestHarness(postReplies, {arriveAfter = 2} = {}) {
+  const storage = memory(), posts = [], held = [];
+  let holding = false, polls = 0, clock = 0, queued = false;
+  const lock = {claim: () => (holding ? null : (holding = true, {})), owns: () => holding, release: () => { holding = false; }};
+  const adapter = async (path, init = {}) => {
+    if (path === '/api/world-map-teleport') {
+      posts.push({...JSON.parse(init.body), held: holding, pending: storage.getItem(hubReturnPendingKey(CHAR))});
+      const failure = postReplies.shift();
+      if (failure) return failure();
+      queued = true; // the character only moves once the server queued the request
+      return reply(202, {reason: 'WORLD_MAP_TELEPORT_QUEUED', command: {commandId: 'c1'}});
+    }
+    if (path.includes('/ownership/commands/')) return reply(200, {command: {status: 'ACCEPTED'}});
+    held.push(holding);
+    return reply(200, queued && ++polls > arriveAfter ? HUB_IDLE : AWAY);
+  };
+  const flow = createHubReturn({request: serviceRequest, lock, storage, wait: async () => { clock += 750; }, now: () => clock});
+  return {run: () => withFetch(adapter, () => flow.run(CHAR)), posts, held, storage, get holding() { return holding; }};
+}
+
+test('H1: every 5xx / gateway reply is an unknown outcome: lock held, id kept, the same id replayed', async () => {
+  const cases = {
+    'JSON 502': () => reply(502, {error: 'Bad Gateway'}),
+    'JSON 504': () => reply(504, {error: 'Gateway Timeout'}),
+    'non-JSON 502': () => reply(502, '<html><body>502 Bad Gateway</body></html>', 'text/html'),
+    '503 with a server code': () => reply(503, {error: 'agent_position_unavailable'}),
+    'JSON 500': () => reply(500, {error: 'internal_error'}),
+  };
+  for (const [name, failure] of Object.entries(cases)) {
+    const h = realRequestHarness([failure, failure]);
+    assert.equal((await h.run()).status, 'ARRIVED', name);
+    assert.equal(h.posts.length, 3, `${name}: two unknown outcomes, then the answer`);
+    assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1, `${name}: replay uses the same request id`);
+    assert.ok(h.posts.every((p) => p.held), `${name}: locked on every POST`);
+    assert.ok(h.posts.every((p) => JSON.parse(p.pending).requestId === h.posts[0].requestId), `${name}: pending id kept`);
+    assert.ok(h.held.every(Boolean), `${name}: locked on every poll`);
+    assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, `${name}: id cleared only after arrival`);
+    assert.equal(h.holding, false);
+  }
+});
+
+test('H1: a named 4xx business refusal over the real serviceRequest unlocks and clears the id', async () => {
+  for (const [status, code] of [[409, 'WORLD_MAP_BUSY'], [409, 'farm_relocation_in_progress'], [422, 'invalid_request_id']]) {
+    const h = realRequestHarness([() => reply(status, {error: code})]);
+    const result = await h.run();
+    assert.deepEqual(result, {status: 'FAILED', reason: code});
+    assert.equal(h.posts.length, 1, `${code}: no replay after a definitive refusal`);
+    assert.equal(h.holding, false, `${code}: lock released`);
+    assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, `${code}: pending id cleared`);
+  }
+  // A 4xx without a reason code (proxy text) or a rate limit stays unknown.
+  for (const failure of [() => reply(403, {error: 'Forbidden'}), () => reply(429, {error: 'RATE_LIMITED'})]) {
+    const h = realRequestHarness([failure]);
+    assert.equal((await h.run()).status, 'ARRIVED');
+    assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1);
+    assert.equal(h.posts.length, 2);
+  }
 });
 
 test('H1: a reload or a new press resumes the stored request id; a definitive refusal clears it', async () => {
@@ -501,4 +571,96 @@ test('every teleport launcher sends a request id and the server threads it into 
   assert.match(wrapper, /teleportRequests\.run\(/);
   assert.doesNotMatch(wrapper, /farmOperations\.cancel/);
   assert.match(dashboard, /queuePlayerWorldMapTeleport\(account, fresh, mapId, kind, \{ requestId \}\)/);
+});
+
+// ---- M1 over the real Dashboard functions: queueManualRainbowIntent / Once and the real
+// farm-operation lifecycle run in a vm; only DB rows, controller reads and persistence are replaced.
+// A "restart" is a fresh vm (new dedupe map, new lifecycle) over the same command table and marker.
+const dashboardSource = read('../ops/ro-stack/dashboard.mjs');
+const rainbowSource = dashboardSource.slice(dashboardSource.indexOf('const teleportRequests = createTeleportRequestDedupe();'),
+  dashboardSource.indexOf('async function queuePlayerWorldMapTeleport('));
+class FakeHttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+function dashboardWorld() {
+  const rows = new Map(); // persistent_agent_command: command_id primary key, INSERT IGNORE
+  const world = {rows, marker: null, cancelCalls: 0, teleports: 0, mode: 'AUTO_FARM', phase: 'SUPPLY_BUY', revision: 7,
+    nativeStop: null}; // nativeStop(row): Native's decision for a stop row
+  const ACCOUNT = {accountId: 1, characterId: CHAR};
+  world.boot = ({crashInStopWait = false} = {}) => {
+    const lifecycle = createFarmOperationLifecycle();
+    const farmOperations = {...lifecycle, cancel: (...args) => { world.cancelCalls++; return lifecycle.cancel(...args); }};
+    const status = () => ({available: true, controller: 'SERVER_AGENT', agentMode: world.mode, revision: world.revision});
+    const api = runInNewContext(`${rainbowSource}\n({queueManualRainbowIntent})`, {
+      createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
+      HttpError: FakeHttpError, farmOperations, pendingRelocations: new Map(), deferredFarmResume: new Map(),
+      randomUUID: () => crypto.randomUUID(), LIVE_STATUS_MAX_AGE_MS: 15000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+      playerWorldMapProjection: {farmRows: new Map(), townRows: new Map([['g8l_hub', {kind: 'town', townTeleportAvailable: true}]])},
+      persistedRelocationPath: () => 'relocation.json', writeJsonAtomic: async (_, value) => { world.marker = value; },
+      readPersistedRelocation: async () => world.marker,
+      readCharacterControllerStatus: async () => status(),
+      readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
+        runtimePhase: world.phase}),
+      readAgentStateRow: async () => null, sleep: async () => {},
+      getOwnershipCommand: async (_, charId, commandId) => {
+        if (!rows.has(commandId)) throw new FakeHttpError(404, 'command_not_found');
+        return {...rows.get(commandId)};
+      },
+      queueOwnershipCommand: async (_, charId, {action, commandId}) => {
+        if (!rows.has(commandId)) rows.set(commandId, {commandId, action, status: 'QUEUED', reasonCode: null, resultingRevision: null});
+        return {...rows.get(commandId)};
+      },
+      waitForResetCommand: async (_, charId, commandId) => {
+        if (crashInStopWait) throw Error('DASHBOARD_PROCESS_EXIT'); // the process dies while the stop is QUEUED
+        const row = rows.get(commandId);
+        if (row.status === 'QUEUED') world.nativeStop(row);
+        return {...row};
+      },
+      queuePlayerWorldMapTeleport: async (_, current, mapId, kind, {requestId}) => {
+        world.teleports++;
+        rows.set(requestId, {commandId: requestId, action: 'world_map_teleport', status: 'QUEUED'});
+        return {reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId, command: {...rows.get(requestId)}};
+      },
+    });
+    return (requestId) => api.queueManualRainbowIntent(ACCOUNT, 'g8l_hub', 'town', requestId);
+  };
+  world.stopRows = () => [...rows.values()].filter((row) => row.action === 'stop_farm').length;
+  return world;
+}
+
+test('M1 (real Dashboard functions): a refused first stop is replayed as the same 409 after a restart', async () => {
+  const world = dashboardWorld(), requestId = crypto.randomUUID();
+  world.nativeStop = (row) => Object.assign(row, {status: 'REJECTED', reasonCode: 'SUPPLY_IN_PROGRESS'});
+  const first = world.boot();
+  await assert.rejects(first(requestId), (error) => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
+  await assert.rejects(first(requestId), /SUPPLY_IN_PROGRESS/, 'same process: the original failure');
+  assert.equal(world.cancelCalls, 1);
+  // Restart; supply has since ended and the character is idle. The same id must not teleport now.
+  Object.assign(world, {mode: 'PERSISTENT_IDLE', phase: 'IDLE'});
+  const restarted = world.boot();
+  await assert.rejects(restarted(requestId), (error) => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
+  assert.equal(world.teleports, 0, 'no teleport queued');
+  assert.equal(world.cancelCalls, 1, 'no second cancel');
+  assert.equal(world.stopRows(), 1);
+});
+
+test('M1 (real Dashboard functions): a restart while the first stop is QUEUED settles on it, cancelCalls=1', async () => {
+  const world = dashboardWorld(), requestId = crypto.randomUUID();
+  await assert.rejects(world.boot({crashInStopWait: true})(requestId), /DASHBOARD_PROCESS_EXIT/);
+  assert.equal(world.cancelCalls, 1);
+  assert.equal(world.stopRows(), 1);
+  assert.equal(world.rows.get(teleportStepCommandId(requestId, 'stop')).status, 'QUEUED');
+  assert.equal(world.marker.manualIntent.requestId, requestId);
+  // Native confirms the queued stop after the restart; the character becomes idle on revision 8.
+  world.nativeStop = (row) => { Object.assign(row, {status: 'CONFIRMED', resultingRevision: 8});
+    Object.assign(world, {mode: 'PERSISTENT_IDLE', phase: 'IDLE', revision: 8}); };
+  const restarted = world.boot();
+  const result = await restarted(requestId);
+  assert.equal(result.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+  assert.equal(result.command.commandId, requestId);
+  assert.equal(world.cancelCalls, 1, 'the restarted replay never cancels again');
+  assert.equal(world.stopRows(), 1, 'no second stop row');
+  assert.equal(world.teleports, 1);
+  // A later duplicate (and another restart) returns the durable teleport row.
+  assert.equal((await world.boot()(requestId)).reason, 'WORLD_MAP_TELEPORT_DUPLICATE');
+  assert.equal(world.teleports, 1);
+  assert.equal(world.cancelCalls, 1);
 });

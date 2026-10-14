@@ -3723,9 +3723,22 @@ function queueManualRainbowIntent(account, mapId, kind, rawRequestId = null) {
   if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null);
   return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
     () => queueManualRainbowIntentOnce(account, mapId, kind, requestId),
-    { findDurable: () => getOwnershipCommand(account, charId, requestId).then(
-      (command) => ({ reason: 'WORLD_MAP_TELEPORT_DUPLICATE', targetMap: String(mapId ?? '').trim(), command }),
-      (error) => { if (error?.statusCode === 404) return null; throw error; }) });
+    { findDurable: async () => {
+      // After a restart, read back every step this request id already created.
+      for (const step of ['teleport', 'switch-stop']) {
+        const command = await teleportStepCommand(account, charId, requestId, step);
+        if (command) return { reason: 'WORLD_MAP_TELEPORT_DUPLICATE', targetMap: String(mapId ?? '').trim(), command };
+      }
+      // A refused first stop is the original failure: replay it, never stop or teleport again.
+      const stop = await teleportStepCommand(account, charId, requestId, 'stop');
+      if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status))
+        throw new HttpError(409, stop.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+      return null;
+    } });
+}
+function teleportStepCommand(account, charId, requestId, step) {
+  return getOwnershipCommand(account, charId, teleportStepCommandId(requestId, step)).catch(
+    (error) => { if (error?.statusCode === 404) return null; throw error; });
 }
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
@@ -3740,7 +3753,21 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
     ? await readPersistedRelocation(account.accountId) : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
   const intentId = manualIntent.intentId;
-  const fresh = await farmOperations.cancel(charId, async () => {
+  // The same press after a restart: its cancel already ran, and its first stop may already exist.
+  // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
+  const priorStop = replay ? await teleportStepCommand(account, charId, requestId, 'stop') : null;
+  const settleStop = async (commandId) => {
+    const receipt = await waitForResetCommand(account, charId, commandId);
+    farmOperations.assertCurrent();
+    if (receipt?.status !== 'CONFIRMED')
+      throw new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+    if (!Number.isSafeInteger(receipt.resultingRevision))
+      throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
+    return receipt.resultingRevision;
+  };
+  const fence = (work) => (replay ? farmOperations.run(charId, work, { allowStopped: true })
+    : farmOperations.cancel(charId, work));
+  const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
     if (!replay) await writeJsonAtomic(persistedRelocationPath(account.accountId), {
@@ -3753,6 +3780,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
         throw new HttpError(409, 'farm_activation_settling');
     }
     let confirmedRevision = null, stopped = false;
+    if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
     const deadline = Date.now() + 25000;
     for (let attempt = 0; attempt < 40 && Date.now() < deadline; attempt++) {
       farmOperations.assertCurrent();
@@ -3809,13 +3837,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
             { action: 'stop_farm', expectedRevision: current.revision,
               commandId: teleportStepCommandId(requestId, 'stop') });
           stopped = true;
-          const receipt = await waitForResetCommand(account, charId, command.commandId);
-          farmOperations.assertCurrent();
-          if (receipt?.status !== 'CONFIRMED')
-            throw new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
-          confirmedRevision = receipt.resultingRevision;
-          if (!Number.isSafeInteger(confirmedRevision))
-            throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
+          confirmedRevision = await settleStop(command.commandId);
         }
       }
       if (attempt < 39) await sleep(250);

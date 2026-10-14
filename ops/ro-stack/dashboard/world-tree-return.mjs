@@ -5,7 +5,7 @@
 // starts farming. Arrival counts only from the live controller (fresh, g8l_hub, PERSISTENT_IDLE).
 // The shared World Tree lock is claimed synchronously before the first await and re-checked before
 // every POST. The request id stays in sessionStorage until the server confirms arrival or definitively
-// refuses it: a lost POST, a failed poll or a slow arrival keeps the lock and re-checks the same id, and
+// refuses it: a lost POST, any 5xx, a failed poll or a slow arrival keeps the lock and re-checks the same id, and
 // a reload resumes it. The overlay never opens a function UI by itself.
 import {serviceRequest} from './service-entry-session.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
@@ -36,10 +36,13 @@ export const atHub = c => c?.liveStatus?.fresh === true && c.liveStatus.map === 
 const atHubIdle = c => atHub(c) && c.agentMode === 'PERSISTENT_IDLE';
 export const HUB_RETURN_LABEL = '回世界樹';
 export const hubReturnPendingKey = charId => `world-tree-return-pending-${charId}`;
-// A JSON error from the Dashboard is its final answer for this request id. A transport loss, an
-// unreadable proxy page (no status / bare "HTTP n") or an unexpected 500 leaves the outcome unknown.
-export const definitiveRefusal = error => Number.isInteger(error?.status) && error.status !== 500 &&
-  !/^HTTP \d+$/.test(String(error.message ?? ''));
+// Allowlist (user decision): only a named Dashboard business refusal ends this request id, i.e. a 4xx
+// (except 408/425/429) whose error is a reason code such as WORLD_MAP_BUSY or farm_relocation_in_progress.
+// Every 5xx, gateway/proxy body ("Bad Gateway", bare "HTTP n"), transport loss or unreadable page is an
+// unknown outcome: the lock and the request id stay and the same id is replayed.
+const REASON_CODE = /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/;
+export const definitiveRefusal = error => Number.isInteger(error?.status) && error.status >= 400 &&
+  error.status < 500 && ![408, 425, 429].includes(error.status) && REASON_CODE.test(String(error.message ?? ''));
 const refused = code => Object.assign(Error(code), {refused:true});
 const memoryStorage = (map = new Map()) => ({getItem: k => map.get(k) ?? null,
   setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k)});
