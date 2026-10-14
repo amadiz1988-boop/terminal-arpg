@@ -1,3 +1,19 @@
+## 2026-10-14T19:14:37+08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 START
+
+model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1；時間為台灣 UTC+8。依使用者18:27部署授權與專案管家19:03技術決定，在 cardrate5d-deploy-run 執行單項正式設定部署。
+
+5c結果為 FAILED_ROLLED_BACK_SERVICE_READY，5%未上線、上一版設定已恢復；RESULT commit 4a27e5e981ad7c00fc13ed664870a3cc349f59ed，Linear留言 b533067f-b12a-4172-929b-1163d9c1092b。當時 signal.out.log 有 GRACEFUL_SIGNAL_SENT pid=5864，舊map log有 CLEAN_SHUTDOWN_CONFIRMED、Terminating...、Finished.；helper退出碼非0，restart-map.ps1第42行丟出 GRACEFUL_SIGNAL_FAILED，因此該次重啟沒有啟動新map。恢復後PID32500已ready並登入Char Server。
+
+成因【資料不足，無法確認】：GenerateConsoleCtrlEvent(0,0)同時向helper PowerShell host送出Ctrl+C、退出碼0xC000013A，屬前次未證實診斷；本次記錄實際十進位與十六進位退出碼。
+
+範圍卡：原始需求為卡片統一5%單項部署；驗收要求舊map正常結束、新map ready且登入Char Server、執行中min/max500且一般/BOSS/MVP卡片倍率100。問題等級為正確；最小解為本run restart-map-5d.ps1僅改helper退出碼判斷區塊，要求 GRACEFUL_SIGNAL_SENT後沿用40秒優雅結束與ready流程；只追加 battle_conf.txt的min/max兩行，保留上一版逐byte副本。預估約10份腳本與證據檔，其餘以JSON/log保存。
+
+前置驗證為測試帳號登入HTTP200及cid150040新AUTO_FARM攻擊/擊殺log。TEST_PLAYER409 LEGACY_OPENKORE_MIGRATION_REQUIRED記為後續待辦。只有新map未ready或讀回錯誤時回滾並重啟確認ready與Char login；舊map40秒未結束則直接回報，保留運作程序。重啟途中持續執行，一上線或失敗先寫LIVE.md。
+
+部署後核對一般/BOSS/MVP抽樣基礎5%、登入、既有掛機恢復與線上人數；VIP +50%條件計算為7.5%。唯讀runtime讀回與來源計算、RNG統計及Browser證據分別標註。
+
+限制：兩個指定參考run唯讀，其餘worktree不改；不強制終止map、不殺非本run程序、不手改transaction/lease、不push main、不部署程式碼、不含Native #5。CONTROL_LOG使用本run獨立clone，只提交docs/control/CONTROL_LOG.md，UTF-8、git commit -F、push前pull --rebase、push後核零衝突標記並保留歷史；bc9a3a33及_tmp_clog.md保留。START push完成後同步Linear。
+
 ## 2026-10-14T19:14:35.233+08:00 | G8L-171 | MERGE DONE：PR74 exact CLEAN 普通合併完成
 
 model=gpt-6.1-sol effort=ultra。核准GitHub連接器以expected_head_sha=6e886b53d0605c060cc775924e4ddb23d8136537及merge_method=merge回merged=true。merge commit 1fa61ab18c596363ce73f011b3ea04330d0c34a9，完成時間2026-10-14T19:14:33.656+08:00。授權留言6167058593精確「使用者 08:49 授權，以本機 CI 代替」。
