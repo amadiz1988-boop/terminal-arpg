@@ -101,9 +101,12 @@ test('queue admission requires the requested machine and draw count, while allow
   d.row.snapshot.machines.refine.admission.tenReasonCode='GACHA_CAPACITY_REJECTED';
   const e={...entry(),native:projectGachaNative(d)};
   const deps={readEntry:async () => ({...e,onHub:true})};
-  await admitGachaIntent(account,{action:'service_gacha_draw',payload:request(1)},deps);
-  await assert.rejects(admitGachaIntent(account,{action:'service_gacha_draw',payload:request(10)},deps),/GACHA_CAPACITY_REJECTED/);
-  await assert.rejects(admitGachaIntent(account,{action:'service_gacha_draw',payload:{...request(1),machineId:'head_top_a'}},deps),/GACHA_COSTUME_LOCKED/);
+  const intent={action:'service_gacha_draw',expectedRevision:7,payload:request(1)};
+  await admitGachaIntent(account,intent,deps);
+  await assert.rejects(admitGachaIntent(account,{...intent,payload:request(10)},deps),/GACHA_CAPACITY_REJECTED/);
+  await assert.rejects(admitGachaIntent(account,{...intent,payload:{...request(1),machineId:'head_top_a'}},deps),/GACHA_COSTUME_LOCKED/);
+  await assert.rejects(admitGachaIntent(account,{...intent,expectedRevision:8},deps),/stale_revision/);
+  await assert.rejects(admitGachaIntent(account,{...intent,payload:{...request(1),inventoryGeneration:10}},deps),/GACHA_INVENTORY_STALE/);
 });
 test('single and ten receipts validate all arithmetic and exact inventory readback, including merged rewards', () => {
   for (const n of [1,10]) {
@@ -126,12 +129,30 @@ test('ACCEPTED draw intent stays pending across reload, forbids resend, and late
   const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
   await assert.rejects(client.submit('draw',e,r.request));
   const intent={...copy(r),status:'ACCEPTED',outcome:'UNCERTAIN',mutated:null,reason:'GACHA_EXECUTING',drawCommit:r};
-  assert.ok(parseGachaReceipt(intent));const c=command(intent);assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
+  const c={...command(intent),resultingRevision:null};
+  assert.ok(parseGachaReceipt(intent,{account,command:c}));assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
   const reload=createGachaClient({storage:store});assert.ok(reload.pending.uncertain);
   await assert.rejects(reload.submit('draw',e,r.request),/GACHA_RESULT_UNKNOWN/);
   assert.equal(reload.settle({...command(r),receipt:{...r,accountId:2}},account.accountId,finalSnapshot(r)),false);
   assert.equal(reload.settle({...command(r),reasonCode:'wrong'},account.accountId,finalSnapshot(r)),false);
   assert.equal(reload.settle(command(r),account.accountId,finalSnapshot(r)),true);assert.equal(reload.pending,null);
+});
+test('persisted draw uncertainty clears only on the exact Native zero-effect timeout cancellation', async () => {
+  const r=receipt(),store=storage(),e=entry();
+  const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
+  await assert.rejects(client.submit('draw',e,r.request));
+  assert.ok(client.isUncertain({...command(r),status:'ACCEPTED',receipt:{...r,status:'ACCEPTED',outcome:'UNCERTAIN'}}));
+  const cancel={schema:r.schema,commandId:id,requestId:id,operation:'GACHA_DRAW',accountId:r.accountId,charId:r.charId,
+    resultingRevision:7,status:'REJECTED',outcome:'REJECTED',reason:'GACHA_CHAR_TIMEOUT',mutated:false,
+    currencyItemId:60000,currencyDelta:0,currencyBefore:null,currencyAfter:null,inventoryGenerationAfter:null,
+    weeklyCountBefore:null,weeklyCountAfter:null,prices:[],rewards:[],request:r.request};
+  const reload=createGachaClient({storage:store});
+  for (const change of [x => x.reason='GACHA_DISABLED',x => x.currencyAfter=1000,x => x.rewards=[{itemId:6635,amount:3,tier:'X'}],
+    x => x.inventoryGenerationAfter=10,x => x.requestId='wrong']) {
+    const bad=copy(cancel);change(bad);assert.equal(reload.settle(command(bad),account.accountId),false,change.toString());
+  }
+  assert.ok(parseGachaReceipt(cancel,{account,command:command(cancel)}));
+  assert.equal(reload.settle(command(cancel),account.accountId),true);assert.equal(reload.pending,null);
 });
 test('real page settles a draw only after refresh, updates wallet, reveals Native rewards and clears duplicate query', async () => {
   const r=receipt(10), e=entry(), store=storage();let refreshes=0,walletUpdates=0,reveals=[];

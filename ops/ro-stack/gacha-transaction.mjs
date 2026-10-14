@@ -65,6 +65,8 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
   if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
   if (!entry.available || entry.native?.admission?.[intent.action] !== true)
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING');
+  if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision');
+  if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE');
   if (intent.action === 'service_gacha_draw') {
     const quote = entry.native.machines?.[intent.payload.machineId], count = intent.payload.drawCount;
     if (quote?.admission?.[String(count)] !== true)
@@ -114,8 +116,9 @@ export function parseGachaReceipt(value, context = null) {
         !Array.isArray(p) || p.length !== 2 || p[0]?.itemId !== x.itemId || p[0].amount !== -x.amount || p[0].type !== 'N' ||
         p[1]?.itemId !== 60000 || p[1].amount !== r.currencyDelta || p[1].type !== 'N') return null;
   } else return null;
+  const commandRevision = context?.command.resultingRevision ?? (r.status === 'ACCEPTED' ? context?.command.expectedRevision : null);
   if (context && (r.commandId !== context.command.commandId || r.charId !== context.command.charId ||
-      r.accountId !== Number(context.account.accountId) || r.resultingRevision !== context.command.resultingRevision ||
+      r.accountId !== Number(context.account.accountId) || r.resultingRevision !== commandRevision ||
       r.status !== context.command.status || r.operation !== (context.command.action === 'service_gacha_draw' ? 'GACHA_DRAW' : 'GACHA_REDEEM')))
     return null;
   return r;

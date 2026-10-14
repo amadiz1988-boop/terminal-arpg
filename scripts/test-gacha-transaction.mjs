@@ -51,14 +51,12 @@ function fixture() {
     rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/i,
     worldTree: { ownsAction: () => false }, isKafraAction: () => false,
     runtimeMode: 'isolated-test', recordRolloutEvent: async () => {},
-    parseOwnershipCommandRow: (out) => { if (!out) return null; const r = out.split('\t'); return {
-      commandId: r[0], charId: Number(r[1]), action: r[2], expectedRevision: Number(r[3]),
-      status: r[4], reasonCode: r[5] || null, resultingRevision: r[6] ? Number(r[6]) : null, confirmedAt: r[8] || null,
-    }; },
+    parseOwnershipCommandRow: runInNewContext(section('function parseOwnershipCommandRow(', 'async function getOwnershipStatus(') + ';parseOwnershipCommandRow'),
     jobChangeReaders: { readLive: async () => live },
     readGachaEntry: async (viewer, readLive) => { admissions++; return readGachaEntry(viewer, readLive, {
       enabled: true, readNative: async () => ({ available: nativeAvailable, charId: Number(viewer.characterId),
-        accountId: Number(viewer.accountId), admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])),
+        accountId: Number(viewer.accountId), revision: 7, inventoryGeneration: 9,
+        admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])),
         machines: { refine: { admission: { '1': true, '10': true } } } }),
     }); },
   };
@@ -259,6 +257,20 @@ test('ACCEPTED/UNCERTAIN intent receipt parses as pending, never success; contex
   const command = { commandId: r.commandId, charId: r.charId, resultingRevision: 77, status: 'ACCEPTED', action: 'service_gacha_redeem' };
   assert.deepEqual(gacha.parseGachaReceipt(r, { command, account }), r);
   assert.equal(gacha.parseGachaReceipt(r, { command: { ...command, status: 'CONFIRMED' }, account }), null);
+});
+
+test('actual command row parser attaches Native ACCEPTED null revision and CONFIRMED null reason receipts', async () => {
+  for (const status of ['ACCEPTED', 'CONFIRMED']) {
+    const f = fixture(), r = redeemReceipt(status, 'storage', { reason: status === 'ACCEPTED' ? 'GACHA_EXECUTING' : 'OK' });
+    f.rows.set(r.commandId, { commandId: r.commandId, charId: r.charId, action: 'service_gacha_redeem',
+      expectedRevision: 77, status, reasonCode: status === 'CONFIRMED' ? null : 'GACHA_EXECUTING',
+      resultingRevision: status === 'CONFIRMED' ? 77 : null,
+      confirmedAt: status === 'CONFIRMED' ? '2026-10-15T00:00:00Z' : null, receipt: r });
+    const value = await f.getOwnershipCommand(account, r.charId, r.commandId);
+    assert.equal(value.resultingRevision, status === 'CONFIRMED' ? 77 : null);
+    assert.equal(value.reasonCode, status === 'CONFIRMED' ? null : 'GACHA_EXECUTING');
+    assert.deepEqual(value.receipt, r);
+  }
 });
 
 test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without retry', async () => {

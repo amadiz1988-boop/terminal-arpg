@@ -173,7 +173,10 @@ export function createGachaClient({ request = fetch, storage = sessionStorage, n
           r.charId !== command.charId || r.accountId !== accountId || r.resultingRevision !== command.resultingRevision ||
           r.operation !== 'GACHA_' + pending.operation.toUpperCase() || !stable(r.request, Object.fromEntries(
             Object.entries(pending.body).filter(([k]) => !['commandId', 'expectedRevision'].includes(k))))) return false;
-      if (pending.uncertain && command.status === 'REJECTED') return false;
+      const cancelledDraw = pending.operation === 'draw' && r.reason === 'GACHA_CHAR_TIMEOUT' && r.requestId === command.commandId &&
+        r.currencyBefore === null && r.currencyAfter === null && r.inventoryGenerationAfter === null &&
+        Array.isArray(r.prices) && r.prices.length === 0 && Array.isArray(r.rewards) && r.rewards.length === 0;
+      if (pending.uncertain && command.status === 'REJECTED' && !cancelledDraw) return false;
       // REJECTED and CONFIRMED are terminal. ACCEPTED/UNCERTAIN stays pending (see isUncertain);
       // never retry or refund it from the browser.
       const x = r.redeem, body = pending.body;
