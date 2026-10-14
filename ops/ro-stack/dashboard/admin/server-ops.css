@@ -169,6 +169,16 @@ button.action.small { padding: 3px 10px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
 .modal .kv.one { grid-template-columns: 1fr; }
 .modal p { margin: 10px 0 0; }
+.rescue-options { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.rescue-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.rescue-option:has(input:checked) { border-color: var(--accent); background: #1d2b40; }
+.rescue-option.disabled { opacity: .55; cursor: not-allowed; }
+.rescue-option input { margin-top: 3px; }
+.rescue-fields { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 4px 30px; }
+.rescue-fields[hidden] { display: none; }
+.rescue-field { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
+.rescue-error { margin-top: 8px; color: #ff9a9a; }
+.modal .box { max-height: calc(100vh - 20px); overflow-y: auto; }
 
 @media (max-width: 900px) { input[type="search"] { min-width: 140px; } }
 
@@ -229,5 +239,9 @@ button.action.small { padding: 3px 10px; }
   .modal { align-items: flex-end; }
   .modal .box { width: 100vw; max-width: none; border-radius: 12px 12px 0 0; }
   .modal .actions button { flex: 1 1 0; }
-  .modal label { display: block; margin: 8px 0; }
+  .modal label:not(.rescue-option) { display: block; margin: 8px 0; }
+  .rescue-option { min-height: 44px; }
+  .rescue-option input[type="radio"] { width: 22px; height: 22px; }
+  .rescue-fields { padding-left: 0; }
+  .rescue-field { flex: 1 1 100%; }
 }

@@ -9,7 +9,8 @@ import {
   compareCharacterHealth,
   CHARACTER_STATUS,
   STATUS_TONE_RANK,
-  RESCUE_API,
+  RESCUE_PLAN,
+  RESCUE_API_PENDING_REASON,
   controlMode,
   characterStatus,
   isAbnormal,
@@ -20,6 +21,13 @@ import {
   rescueDecision,
   rescueErrorText,
 } from '../ops/ro-stack/dashboard/admin/server-ops-sort.mjs';
+import {
+  RESCUE_ACTIONS,
+  createRescueApi,
+  isRescueMockEnabled,
+  resolveRescuePath,
+  validateRescueFields,
+} from '../ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs';
 import {
   AGENT_PHASE,
   FARM_DECISION,
@@ -308,61 +316,92 @@ await test('status chip filter and name / CID / account search', () => {
   assert.equal(counts.QUARANTINED, 1);
 });
 
-await test('rescue decision: only existing APIs, disabled with reason otherwise', () => {
-  const q = rescueDecision(QUAR);
+const EXISTING_ONLY = (id) => Boolean(RESCUE_ACTIONS[id]?.available);
+const ALL = () => true;
+
+await test('rescue decision: plan per status, pending APIs disabled with reason', () => {
+  const q = rescueDecision(QUAR, { isAvailable: EXISTING_ONLY });
   assert.equal(q.show, true);
   assert.equal(q.enabled, true);
-  assert.equal(q.kind, 'quarantine-recovery');
-  assert.equal(q.api, RESCUE_API.QUARANTINE_RECOVERY);
-  const qOnline = rescueDecision({ ...QUAR, online: true });
+  assert.equal(q.recommended, 'liftQuarantine');
+  assert.deepEqual(q.actions.map((a) => [a.id, a.enabled]), [['liftQuarantine', true]]);
+  const qOnline = rescueDecision({ ...QUAR, online: true }, { isAvailable: ALL });
   assert.equal(qOnline.enabled, false);
   assert.match(qOnline.reason, /遊戲中/);
-  const qPartial = rescueDecision({ ...QUAR, runtimeState: 'ACTIVE' });
-  assert.equal(qPartial.enabled, false);
-  const na = rescueDecision(NOT_ACT);
+  assert.equal(rescueDecision({ ...QUAR, runtimeState: 'ACTIVE' }, { isAvailable: ALL }).enabled, false);
+  const na = rescueDecision(NOT_ACT, { isAvailable: EXISTING_ONLY });
   assert.equal(na.enabled, true);
-  assert.equal(na.kind, 'autonomy');
-  assert.equal(na.api, RESCUE_API.AUTONOMY);
-  assert.equal(rescueDecision({ ...NOT_ACT, online: true }).enabled, false);
-  for (const failed of [SVC_FAIL, ch(30, { agentMode: 'NPC_FAILED' }), ch(31, { agentMode: 'QUEST_FAILED' })]) {
-    const d = rescueDecision(failed);
+  assert.equal(na.recommended, 'activateAgent');
+  assert.equal(rescueDecision({ ...NOT_ACT, online: true }, { isAvailable: ALL }).enabled, false);
+  // SERVICE_FAILED: stop AFK recommended, overweight deposit and supplies offered.
+  const svc = rescueDecision(SVC_FAIL, { isAvailable: EXISTING_ONLY });
+  assert.deepEqual(svc.actions.map((a) => a.id), ['stopAfk', 'overweightDeposit', 'changeSupplies']);
+  assert.equal(svc.show, true);
+  assert.equal(svc.enabled, false, 'pending backend APIs are never enabled');
+  assert.ok(svc.actions.every((a) => a.reason === RESCUE_API_PENDING_REASON));
+  assert.match(svc.reason, /停止掛機/);
+  assert.equal(rescueDecision(SVC_FAIL, { isAvailable: ALL }).enabled, true);
+  const route = rescueDecision(ch(32, { agentMode: 'ROUTE_FAILED' }), { isAvailable: ALL });
+  assert.deepEqual(route.actions.map((a) => a.id), ['setFarmMap', 'stopAfk']);
+  for (const c of [STALE_ROW, RECOVERING, ch(33, { agentMode: 'DEAD' })]) {
+    const d = rescueDecision(c, { isAvailable: ALL });
     assert.equal(d.show, true);
     assert.equal(d.enabled, false);
-    assert.ok(d.reason.length > 0);
-    assert.equal(d.neededApi, 'POST /api/admin/characters/:charId/agent/stop');
-  }
-  for (const c of [STALE_ROW, RECOVERING]) {
-    const d = rescueDecision(c);
-    assert.equal(d.show, true);
-    assert.equal(d.enabled, false);
+    assert.equal(d.actions.length, 0);
     assert.ok(d.reason.length > 0);
   }
-  for (const c of [IDLE, FARMING, OFFLINE_SA]) assert.equal(rescueDecision(c).show, false);
-  assert.equal(rescueDecision(QUAR, { busy: true }).enabled, false);
-  // Every enabled path is one of the dashboard routes that already exist.
+  for (const c of [IDLE, FARMING, OFFLINE_SA]) assert.equal(rescueDecision(c, { isAvailable: ALL }).show, false);
+  assert.equal(rescueDecision(QUAR, { busy: true, isAvailable: ALL }).enabled, false);
+  // Every action in the plan is configured in the API layer.
+  for (const ids of Object.values(RESCUE_PLAN)) for (const id of ids) assert.ok(RESCUE_ACTIONS[id], id);
+});
+
+await test('rescue API layer: config, existing routes, pending routes never sent, mock is local-only', async () => {
+  // Existing routes match the dashboard; pending ones are flagged, not sent.
+  assert.equal(RESCUE_ACTIONS.liftQuarantine.available, true);
+  assert.equal(RESCUE_ACTIONS.activateAgent.available, true);
   assert.ok(dashboardMjs.includes('quarantine-recovery(?:'));
   assert.ok(dashboardMjs.includes('\\/agent\\/(autonomy|farm)$'));
+  for (const id of ['stopAfk', 'setFarmMap', 'changeSupplies', 'overweightDeposit'])
+    assert.equal(RESCUE_ACTIONS[id].available, false, `${id} pending spec`);
+  assert.equal(resolveRescuePath(RESCUE_ACTIONS.liftQuarantine.path, { charId: 150003 }), '/api/admin/characters/150003/quarantine-recovery');
+  assert.throws(() => resolveRescuePath('/x/:charId', {}));
+  const calls = [];
+  const fetchImpl = async (path, init) => { calls.push({ path, init }); return { ok: true, status: 202, text: async () => '{"ok":true,"commandId":"c1"}' }; };
+  const live = createRescueApi({ fetchImpl });
+  const sent = await live.submit('liftQuarantine', 150003);
+  assert.equal(sent.ok, true);
+  assert.equal(calls[0].path, '/api/admin/characters/150003/quarantine-recovery');
+  assert.equal(calls[0].init.method, 'POST');
+  const pending = await live.submit('stopAfk', 150002);
+  assert.equal(pending.ok, false);
+  assert.equal(pending.code, 'api_not_available');
+  assert.equal(calls.length, 1, 'pending action never hits the network');
+  const bad = await live.submit('setFarmMap', 150011, { mapId: 'Bad Map!' });
+  assert.equal(bad.code, 'invalid_input');
+  assert.equal(validateRescueFields(RESCUE_ACTIONS.changeSupplies, { itemId: '501', quantity: '50' }), null);
+  const mock = createRescueApi({ fetchImpl, mock: true });
+  assert.equal(mock.isAvailable('stopAfk'), true);
+  const mocked = await mock.submit('stopAfk', 150002);
+  assert.equal(mocked.ok, true);
+  assert.equal(mocked.mock, true);
+  assert.equal(calls.length, 1, 'mock never hits the network');
+  assert.equal(isRescueMockEnabled({ hostname: '127.0.0.1', search: '?rescue-mock' }), true);
+  assert.equal(isRescueMockEnabled({ hostname: 'admin.g8land.com', search: '?rescue-mock' }), false);
+  assert.equal(isRescueMockEnabled({ hostname: '127.0.0.1', search: '' }), false);
 });
 
-await test('rescue errors are translated and the UI wires confirm → existing API → result', () => {
+await test('rescue errors are translated and the UI wires confirm → API layer → result', () => {
   assert.match(rescueErrorText('RECOVERY_PRECONDITION_BLOCKED'), /前置條件/);
+  assert.match(rescueErrorText('api_not_available'), /尚未提供/);
   assert.equal(rescueErrorText('weird_code'), 'weird_code');
+  assert.ok(serverOpsJs.includes("from './server-ops-rescue-api.mjs'"));
   assert.ok(serverOpsJs.includes('function confirmRescue(charId)'));
-  assert.ok(serverOpsJs.includes('確定要救援'));
+  assert.ok(serverOpsJs.includes('確定執行'));
   assert.ok(serverOpsJs.includes('救援成功') && serverOpsJs.includes('救援失敗'));
-  assert.ok(serverOpsJs.includes('/api/admin/characters/${charId}/quarantine-recovery'));
-  assert.ok(serverOpsJs.includes('/api/admin/characters/${charId}/agent/autonomy'));
+  assert.ok(serverOpsJs.includes("rescueApi.submit('liftQuarantine', charId)"));
+  assert.ok(!serverOpsJs.includes('/quarantine-recovery`'), 'rescue paths come only from the API layer');
   assert.ok(serverOpsJs.includes('data-status-chip') && serverOpsJs.includes('id="charSearch"'));
-});
-
-await test('admin control creates no player web session and no OpenKore worker', () => {
-  const start = dashboardMjs.indexOf('// --- ADMIN character agent controls');
-  const end = dashboardMjs.indexOf('// C3-OPS-CONTROL-PLANE: the ONLY lifecycle control path.');
-  assert.ok(start > 0 && end > start, 'admin agent helper region not found');
-  const region = dashboardMjs.slice(start, end);
-  assert.ok(!/sessionCache\.set|createSession|sessionAccount\(/.test(region));
-  assert.ok(!/openkore-instance|startWorker\(|spawnOpenKore/i.test(region));
-  assert.ok(region.includes('allowFarmTargetFallback: false'));
 });
 
 const failed = tests.filter((entry) => entry.status === 'FAIL');

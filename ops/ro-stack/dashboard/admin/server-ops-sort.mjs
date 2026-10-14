@@ -1,3 +1,5 @@
+import { RESCUE_ACTIONS } from './server-ops-rescue-api.mjs';
+
 // Explicit sort ranks for the Server Ops admin tables.
 //
 // The Health column renders one of the existing character health keys
@@ -152,41 +154,59 @@ export function statusChipCounts(list) {
   return counts;
 }
 
-export const RESCUE_API = Object.freeze({
-  QUARANTINE_RECOVERY: 'POST /api/admin/characters/:charId/quarantine-recovery',
-  AUTONOMY: 'POST /api/admin/characters/:charId/agent/autonomy',
+// Rescue options per status. Endpoints live in server-ops-rescue-api.mjs; this
+// table only says WHICH actions make sense for a status (first = recommended).
+export const RESCUE_PLAN = Object.freeze({
+  QUARANTINED: ['liftQuarantine'],
+  SERVICE_FAILED: ['stopAfk', 'overweightDeposit', 'changeSupplies'],
+  NPC_FAILED: ['stopAfk'],
+  QUEST_FAILED: ['stopAfk'],
+  ROUTE_FAILED: ['setFarmMap', 'stopAfk'],
+  NOT_ACTIVATED: ['activateAgent'],
 });
+const NO_ACTION_REASON = Object.freeze({
+  DEAD: '角色死亡：目前沒有復活／回存檔點的救援動作。',
+  STALE: 'Live 資料過期屬於 map-server／Persistent Agent 層問題，沒有單一角色救援動作；請先到「伺服器」頁檢查。',
+  RECOVER: '系統自動恢復進行中，請等待完成後再判斷。',
+});
+export const RESCUE_API_PENDING_REASON = '後端 API 尚未提供（等待規格）';
 
-// Rescue decision for one character. `busy` = a rescue/admin action for this
-// character is already running in this browser.
-//   { show, enabled, kind, label, reason, api, neededApi }
-export function rescueDecision(c, { busy = false } = {}) {
+// Rescue decision for one character.
+//   busy        – a rescue for this character is already running in this page
+//   isAvailable – (actionId) => boolean, from the rescue API layer
+// → { show, enabled, reason, recommended, actions: [{ id, label, enabled, reason, recommended }] }
+export function rescueDecision(c, { busy = false, isAvailable = () => false } = {}) {
   const status = characterStatus(c);
-  const none = { show: false, enabled: false, kind: null, label: '救援', reason: '', api: null, neededApi: null };
-  if (!status.abnormal) return none;
-  const disabled = (reason, neededApi = null) => ({ ...none, show: true, reason, neededApi });
-  let decision;
+  const result = { show: false, enabled: false, reason: '', recommended: null, actions: [] };
+  if (!status.abnormal) return result;
+  result.show = true;
+  const plan = RESCUE_PLAN[status.key] ?? [];
+  if (!plan.length) {
+    result.reason = NO_ACTION_REASON[status.key] ?? '此狀態沒有對應的救援動作。';
+    return result;
+  }
+  let block = null;
   if (status.key === 'QUARANTINED') {
     const both = up(c?.ownershipState) === 'QUARANTINED' && up(c?.runtimeState) === 'QUARANTINED';
-    if (!both) decision = disabled('隔離狀態不完整（擁有權與執行狀態不一致），後端恢復 API 會拒絕；請先檢查權威狀態。');
-    else if (c?.online) decision = disabled('角色目前在遊戲中（char.online=1），後端只接受離線角色的安全恢復。');
-    else decision = { ...none, show: true, enabled: true, kind: 'quarantine-recovery', reason: '隔離中：送出安全恢復，回到待機狀態。', api: RESCUE_API.QUARANTINE_RECOVERY };
-  } else if (FAILED_MODES.includes(status.key)) {
-    decision = disabled(`${status.label}：需送出停止指令釋放失敗狀態，目前沒有 admin 停止 API。`, 'POST /api/admin/characters/:charId/agent/stop');
-  } else if (status.key === 'DEAD') {
-    decision = disabled('角色死亡：目前沒有 admin 復活／回存檔點 API。', 'POST /api/admin/characters/:charId/agent/respawn');
-  } else if (status.key === 'NOT_ACTIVATED') {
-    if (c?.online) decision = disabled('角色目前在遊戲中（char.online=1），後端只接受離線角色交由 SERVER_AGENT 接管。');
-    else decision = { ...none, show: true, enabled: true, kind: 'autonomy', reason: '未啟用自主代理：交由 SERVER_AGENT 接管並確認常駐。', api: RESCUE_API.AUTONOMY };
-  } else if (status.key === 'STALE') {
-    decision = disabled('Live 資料過期屬於 map-server／Persistent Agent 層問題，沒有單一角色救援 API；請先到「伺服器」頁檢查。');
-  } else if (status.key === 'RECOVER') {
-    decision = disabled('系統自動恢復進行中，請等待完成後再判斷。');
-  } else {
-    decision = disabled('此狀態沒有對應的救援 API。');
+    if (!both) block = '隔離狀態不完整（擁有權與執行狀態不一致），解除隔離會被後端拒絕；請先檢查權威狀態。';
+    else if (c?.online) block = '角色目前在遊戲中（char.online=1），後端只接受離線角色解除隔離。';
+  } else if (status.key === 'NOT_ACTIVATED' && c?.online) {
+    block = '角色目前在遊戲中（char.online=1），後端只接受離線角色交由 SERVER_AGENT 接管。';
   }
-  if (busy && decision.enabled) return { ...decision, enabled: false, reason: '救援執行中，請等待結果。' };
-  return decision;
+  result.actions = plan.map((id, index) => {
+    const label = RESCUE_ACTIONS[id]?.label ?? id;
+    const available = isAvailable(id);
+    const reason = block ?? (busy ? '救援執行中，請等待結果。' : available ? RESCUE_ACTIONS[id]?.desc ?? '' : RESCUE_API_PENDING_REASON);
+    return { id, label, enabled: !block && !busy && available, reason, recommended: index === 0 };
+  });
+  result.recommended = plan[0];
+  result.enabled = result.actions.some((a) => a.enabled);
+  const first = result.actions.find((a) => a.enabled);
+  if (block) result.reason = block;
+  else if (busy) result.reason = '救援執行中，請等待結果。';
+  else if (first) result.reason = `${status.label}：建議「${result.actions[0].label}」${first.id !== plan[0] ? `（目前可用：${first.label}）` : ''}`;
+  else result.reason = `${status.label}：建議「${result.actions[0].label}」，${RESCUE_API_PENDING_REASON}`;
+  return result;
 }
 
 // Backend error codes → operator-readable Chinese.
@@ -198,7 +218,9 @@ export const RESCUE_ERROR_TEXT = Object.freeze({
   admin_auth_required: '需要管理者身分',
   recovery_unavailable: '恢復服務暫時無法使用',
   character_online: '角色在遊戲中，需先離線',
-  agent_quarantined: '角色已被隔離，請改用安全恢復',
+  agent_quarantined: '角色已被隔離，請改用解除隔離',
+  api_not_available: '後端 API 尚未提供',
+  invalid_input: '輸入格式不正確',
   resident_not_confirmed: '90 秒內未確認 SERVER_AGENT 常駐',
   agent_state_unsupported: '代理狀態不支援此操作',
   operation_in_progress: '此角色已有操作執行中',
