@@ -1,3 +1,22 @@
+## 2026-10-14T08:52:40.439+08:00 | G8L-105 / G8L-106 | CONTROL_LOG PUSH RETRY
+
+- 失敗紀錄：前次本地日誌 commit=b32510d67c222c32441dd642b51676a6e1369c72 推送 origin/control-log 被拒絕 fetch first；共享遠端在本輪準備期間由其他工作追加。該次未推送成功，Linear final同步未執行，產品操作未重複。
+- 接續：讀回最新 origin/control-log=4413416e12ed16df87b4be6f47f59abdad67c767，保留所有既有紀錄及本輪08:51原文，追加此當下失敗/接續紀錄；重新以 UTF-8 git commit -F 建立單檔日誌提交並正常推送，沒有merge/rebase/force push。控制日誌checkout下的未追蹤.serena/保留，沒有讀取或修改。
+- 工作：model=gpt-6.1-sol effort=ultra；三PR仍CI_BLOCKED_BY_GITHUB_BILLING，舊分支NOT_SUPERSEDED/保留。Production存取=0，合併/部署/DDL/live=NOT_RUN；全專案進行中分支數未確認。
+- 本筆與下筆日誌自身最終SHA/push/Linear在提交後於對話與RESULT.md回報，當下同步尚未執行。
+
+## 2026-10-14T08:51:06.821+08:00 | G8L-105 / G8L-106 | WEB PR DELIVERED / OLD BRANCH RETAINED / CI BLOCKED
+
+- 工作：model=gpt-6.1-sol effort=ultra，依本輪 launch.ps1。已依 follow-up 明文授權建立 terminal-arpg Web PR #62，Refs G8L-105，head=3ddf88feff0f3b612585507105c73cceab859d8d；Native PR #4 G106 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；Native PR #5 G105 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad。三 PR 均 open/merged=false，內文更新並 exact readback PASS，均沿用已推送 ref。
+- CI：本輪 GitHub 連接器核讀 exact heads，Native #4/#5 各十個 workflow，共各36個job；Web #62 CI run38491957045一個job。21個workflow均failure，73個job無執行steps；job結論 Native4 failure17/cancelled19、Native5 failure14/cancelled22、Web failure1。CI_GREEN=NO，PR_READY_CI=NO，TASK=BLOCKED。
+- 本輪 GitHub UI 核讀 job115614320848、115614380196、115618983008，註記一致：job因近期帳戶付款失敗或支出上限而未啟動。兩項中實際是哪一項尚無資料確認。帳戶持有人需恢復Actions後重跑三個exact heads；已通知，尚未取得恢復回覆。沒有改付款/額度、沒有停用matrix、沒有以來源測試代替GitHub CI。CI_CURRENT.json保存完整run/job/check與註記來源。
+- 舊分支處置：codex/g8l105-design-b-tool head=9a82a96165a4731fe787daf879ddb9a8e3565027，NOT_SUPERSEDED。其八個轉換工具/規則/測試/文件在main與新Web分支均ABSENT，未被戰鬥紀錄projection取代。保留遠端原SHA；archive tag=NOT_CREATED，remote deletion=NOT_RUN。BRANCH_ASSESSMENT.md保存逐檔查核及理由。
+- 變更與驗證：產品來源零修改，本輪沒有新compiler/test錯誤可定位；沿用前輪有效來源證據，不重跑已通過測試。review處置：帳務阻擋RETURN_TO_USER、舊分支NO_FIX、過時PR內文FIX_MINIMAL。debug report checker --final PASS sha256:1b6f5a7ee34949ad；diff check及remote exact PASS。
+- 日誌START=aa6f1cae84ba7ff0075bce3e09e61062052dac43已正常推送；Linear同文核讀PASS，G105 comment=d25e77ea-ac3c-438d-b722-7c3bd35cd4db，G106 comment=8978e5d1-7981-4a0c-a765-b2d26cc06b35。共享control-log已有其他工作追加，本筆從最新origin/control-log接續，既有紀錄保留。
+- 分支：本輪沒有建立產品分支或worktree，三產品refs及舊分支均未移動；本輪只提交/正常推送control-log。全專案進行中分支數未確認。沒有未推送產品修改；run2內結果/evidence為使用者指定本地交付，未納入公開Git。
+- Production存取=0；合併/部署/restart/DDL/live/BROWSER_UI=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED。未直接push main、未force push、未rebase或刪除分支，PRODUCT_DONE=NO。
+- 下一步：帳戶持有人恢復Actions後重跑目前heads，按實際失敗最小修正，三PR全綠即停止且維持待審。RESULT.md為本輪繁中UTF-8結果。本筆日誌自身commit/push/Linear尚未執行，完成後於對話回報。
+
 ## 2026-10-14 08:50 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI START
 
 工作：依中控 08:46 決策維持 GitHub Actions 支出上限，以 exact-SHA 本機 CI 保存命令、矩陣、計數及日誌 SHA-256。model=gpt-6.1-sol effort=ultra，實際來源 local-ci-run/launch.ps1。
