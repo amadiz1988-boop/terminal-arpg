@@ -1,3 +1,14 @@
+## 2026-10-14T13:33:39.4082707+08:00 | G8L-205 | REMOVE IDENTIFICATION START
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1 實際命令列。
+- 任務依據：完整 UTF-8 PROMPT.md；使用者 2026-10-14 11:26 台灣時間於專案管家聊天核准移除鑑定。已建立 Linear G8L-205。
+- Native/Web 既有分支 feat/no-identification；Native 起始 HEAD efd82db5834a6e0460764f32c7e3fbd76431230b，Web 起始 HEAD 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。Native 未追蹤 .serena/ 保留。
+- 範圍卡：所有掉落與取得物品、裝備 identify=1；集中 Native 共用入口、必要 Web 相容調整、离線測試、既有玩家資料轉換腳本及本機 DRY RUN；預估 8 至 14 檔、約 500 行。正式轉換備份、停寫與 CONTROL_LOG 前置條件另記文件。
+- 本輪產品只本機提交，訊息含 Refs G8L-205，不推產品分支、不開 PR；僅 control-log 普通推送。部署、Production 寫入與正式轉換均排除。全專案活動分支數未確認。
+- 不接觸 gacha、PR #64/#62、Native PR #5/#6、G8L-191/193/197/198/199/201/203 及其工作樹；不使用 rg/gh、不記錄憑證、不終止他人程序。
+- 測試層級為 Unit/Component 與本機資料 fixture，沒有 runtime 加速；尚未執行測試，不宣稱 PASS。
+- 下一步：本筆 CONTROL_LOG 單檔 commit -F 與普通 push 成功後，將原文同步 Linear，再核讀 Native 取得/載入/掉落與持久化入口，執行最小實作。
+
 ## 2026-10-14T13:33:16+08:00 | G8L-184 | TOOLING REDO START
 
 Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C→A→B→D，先核完整卡片、15 筆留言及狀態歷史與相關 CONTROL_LOG，再查現有工具及封存實作。
