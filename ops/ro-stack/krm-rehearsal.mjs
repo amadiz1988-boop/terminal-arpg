@@ -52,7 +52,7 @@ export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // smoke hooks (single-item-deploy.mjs is not tooling) on top of the reviewed
 // import/retirement policy. Re-pin after the next accepted release-content or
 // policy change; the production tooling continuation boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='9cd8484dbba01f6ff2a9f4319a84920b2208e879';
+export const CONTINUATION_SELF_CHECK_PIN='24c41098a9220915399d10c156f05ed2ffe90645';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
