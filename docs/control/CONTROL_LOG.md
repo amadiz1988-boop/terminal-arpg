@@ -1,3 +1,19 @@
+## 2026-10-14 09:37:27 +08:00 | G8L-105 | ROOTFIX BLOCKED
+
+Linear = G8L-105；執行 = model=gpt-6.1-sol effort=ultra，来源本 run launch.ps1。任務檔已完整以 UTF-8 讀取；Opus H1/H2/M1-M3 與前 run2 證據已核讀。
+結論 = BLOCKED_BY_WORK_BRANCH_LIMIT；產品施工停止。PROMPT.md 第 0 項原文「Never exceed 5. If you would, write BLOCKED and stop.」已觸發，未新增分支/worktree/PR，未合併或封存其他工作線。
+分支數 = 已確認 open PR 工作分支 7，Web 5、Native 2，按 repository+ref 計數；pin/、main/control-log 不計。全專案其他無 PR 工作線數未確認。即使將兩倉庫同名 G8L-105 合計一條，仍有 6 個不同 head 分支名；新增 KRM tooling 分支後至少 8 條 repo/ref，超過 5。
+Web 已核 = PR #2 codex/debug-tooling-mandatory-v1 bfcd6d4676dfb3fa36a263e0ea19af70463881c9；#51 perf/G8L-183-deploy-90pct fc870117a362e5aeb8c07a2bc0dba95198310d20；#54 test/G8L-184-test-tooling-v1 02c970e6fc970e7cbb4e75a9073e7edd94e6372c；#60 fix/G8L-188-lint-baseline b98ddeeec8fe99ee897a2d3bb90999c0745e2a94；#62 fix/G8L-105-zeny-battle-log 6b578f358a523879d9bdf5bc1ca43faa9cca4c07。
+Native 已核 = PR #4 fix/G8L-106-card-drop-rates 0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；#5 fix/G8L-105-zeny-battle-log 45de1b3ad8afd70a95e2fe16d5ac905c068415ad。七個 PR state=open、merged=false，remote exact SHA 逐條相符；既有 #62/#5 內文 Refs G8L-105 已確認。
+Finding 處置 = H1/H2/M1/M2/M3 均 FIX_MINIMAL，因使用者已明示修正；執行狀態均 NOT_IMPLEMENTED/BLOCKED，不宣稱修復。H1 enum append schema contract 與前綴驗證；H2 新 SQL 登錄及長度硬碼更新；M1 enum 成員就緒檢查；M2 project-schema-sources/reference schema/Native contract 與 SQL fixture；M3 WAIT 5、ALGORITHM=INSTANT。H1/H2 需 Opus review，M1/M2/M3 需 sol review，均 NOT_RUN。
+測試 = 本輪產品測試 0，回歸/CI-equivalent/LOCAL_CI=NOT_RUN；前輪測試數量只作歷史，不計本輪 PASS。Branch preflight=BLOCKED；七條 GitHub connector 與 git ls-remote exact-head 核驗 PASS。runtime/control-flow 診斷尚未進入。
+部署順序（文件，未執行）= tooling PR → Web #62 → governed ALTER 與 COLUMN_TYPE 讀回 → Native #5；保留 additive enum，Native binary 回退，不執行 enum 收縮。
+推送/同步 = START 日誌 3b41c2eb570051b88f92e0be70f9b26167751f74 已正常推送 origin/control-log、遠端 SHA 核對 PASS，僅變更 docs/control/CONTROL_LOG.md。Linear G8L-105 START comment 1660020e-070c-43b7-aa7a-fe5f4d5faea0，原文 exact readback PASS。本筆 BLOCKED 日誌 commit/push/Linear 尚未執行，最終 SHA/同步於 RESULT.md 及對話回報。
+Production = 存取 0、寫入 0；部署/合併/DDL/restart/Live/Browser=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED；沒有操作 gb-gacha28-run、PR #61 或 gacha，沒有終止任何程序。
+未推送 = 產品修改 0；指定 run 內交付/evidence 為本地文件，不進公開 Git。control-log checkout 顯示原有 .serena/ untracked，沒有讀取、修改或提交，回原 HEAD 保留。
+下一步 = 中控先完成或封存既有工作線，取得 tooling PR 可用名額後另行恢復本任務並重做分支 preflight；本輪依 STOP 指令結束。READY/DONE=NO。
+證據 = g105-rootfix-run/BRANCH_SNAPSHOT.json、START.md、BLOCKED.md、RESULT.md；Opus 審查來源 CONTROL_LOG 58fadc88772e4169cf037bb67e2ae2a0ddec53da。
+
 ## 2026-10-14 09:36:06 +08:00 | G8L-105 | ROOTFIX START
 
 Linear = G8L-105；工作 = 完整讀取 g105-rootfix-run/PROMPT.md、Opus CONTROL_LOG 58fadc88 審查與 g105-106-src-run2 證據，執行分支上限 preflight。
