@@ -1,3 +1,13 @@
+## 2026-10-14T08:33:19.228+08:00 | G8L-171 | gb-gacha27 SOURCE FIXED / CI BLOCKED
+
+- 三項finding皆FIX_MINIMAL完成。既有fix/G8L-171-private-assets-policy正常push，PR61 head=9839692578017739bdb2e06afbf2148fece7898e，remote exact PASS；delta=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7..9839692578017739bdb2e06afbf2148fece7898e，1個新commit、5檔40新增/10刪除行。UTF-8訊息檔git commit -F，無force push、無main寫入。model=gpt-6.1-sol effort=ultra，依launch.ps1。
+- 修正：新的WEB<sha4>判定限定gacha private-add；c7f6e98d非gacha WEB_ONLY沿LEGACY_TOOLING_REF且source checks PASS。歷史6B18維持；13個輸入變異以精確message比對SCOPE、FINALIZED_PREDECESSOR、WEB_ONLY_SCOPE或PUBLICATION_EXACT_SCOPE，新增assets/mutation_scope/adapter/uppercase SHA。G8L-171_WEB_ONLY_PREREQS.md:17與CURRENT_STATUS同步更新。
+- 驗證：新增回歸修正前FAIL，修正後gacha/main-publication/HP60-binding/HP60-authority-publication 121/121 PASS，26.694s；大小寫SHA同時綁定Web/tooling/ref後再驗1/1 PASS，Node duration5.896s。structure budget、diff check、debug evidence checker PASS。PR內文Refs G8L-171及完整同文核讀PASS，OPEN/merged=false。
+- CI：run38490013324 attempt1 completed/failure，job115612730860 steps=[]，logs404 BlobNotFound；GitHub頁面明示帳號付款失敗或spending limit導致job未啟動。程式CI未執行，CI=BLOCKED；run08:24:40至08:28:33共233s，job等待08:24:41至08:28:27共226s。https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38490013324。帳務未恢復前沒有重跑，沒有變更付款、spending limit或workflow。
+- 部署：NOT_RUN，Production writes=0；authority publication、LIVE Browser、finalize皆NOT_RUN，抽獎/兌換維持LOCKED；Web體驗量測NOT_MEASURED。正式READY的CI全綠條件未成立，本筆保存BLOCKED，不冒記READY；等帳號擁有者處理GitHub Billing & plans後重跑同一head，再依PROMPT先control-log READY後同文Linear並STOP等Opus delta review。
+- START同步：control-log 791f8cd3dd42ce50051e1b49fedaa95f7a52d3e2、Linear1e434009-b686-4394-9407-bcb4c6037ea9，單檔push及完整同文讀回PASS。本筆日誌自身commit/push/Linear尚未執行，最終SHA與結果寫RESULT.md，維持Linear In Progress。
+- 證據：gb-gacha27-run/before-fix.tap、targeted.tap、uppercase-refined.tap、targeted-timing.json、CI_BLOCKED.json、PR_BODY.md、DEBUG_REPORT.md與RESULT.md。未推送source=NONE；既有scripts/__pycache__/local_ingest_policy.cpython-311.pyc、本輪run證據及外部LFS hooks保留，未納產品Git。全專案進行中分支數未確認，未新增分支/worktree。
+
 ## 2026-10-14T08:21:38.300+08:00 | G8L-171 | gb-gacha27 PR61 DELTA FIX START
 
 - 任務：依 gb-gacha27-run/PROMPT.md 修正 PR #61 三項 finding，既有分支 fix/G8L-171-private-assets-policy，已知 head=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7，origin/main=c7f6e98d353a7582ca2d153c255e1ec1c212241a。實際 model=gpt-6.1-sol effort=ultra，依本輪 launch.ps1；未切換模型。
