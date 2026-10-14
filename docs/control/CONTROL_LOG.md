@@ -1,3 +1,12 @@
+## 2026-10-15T02:46:49+08:00 | G8L-229 / G8L-232 | MERGE BLOCKED
+- model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
+- 狀態：MERGE BLOCKED；解除本 run 的合併占用。本 run 不合併 #92、不開 G8L-232 PR、不部署、不設定角色。
+- 文件短複審 CLEAN：9a4677cb..3f14ec0f52c74be9432caa658c2588961dc61f1b；F2／F5／重複標題修好，AGENTS.md 398 行、相對連結與 diff-check PASS。
+- 本機 CI：PR unit 202 PASS／1 FAIL（ro-world diagnostic 5000ms timeout）；main 同命令 203/203 PASS。PR player-tooling 57 PASS／6 FAIL；main 62 PASS／1 FAIL（REQUEST_SIGNAL_MISMATCH）。PR 多出的 timeout 無法列為已重現 main 基線失敗，CI_GATE=FAIL。
+- 已重現既有失敗：lint 27 errors、dashboard.mjs 13420>13397；PR KRM 630 PASS／1 FAIL／1 SKIP，auction-media／auction-service import closure。main KRM 已在執行，僅完成當前唯讀基準測試與紀錄收尾。
+- CI source、tests、package／lock、workflow 相對 main e16640d3 均無差異；該來源證據不能取代本次未通過的 timed test 結果。timeout 原因：【資料不足，無法確認】。
+- 依使用者「任一步失敗即停止」；不重跑失敗測試、不修產品、未貼 CI 通過授權留言、merge commit=NOT_CREATED。RESULT.md 與原始 CI logs 保留本 run。
+
 ## 2026-10-15 02:44:11 +08:00 | G8L-211 | START astra-wake fallback polling
 - model=gpt-6.1-sol effort=ultra（依使用者指定及本 run launcher 設定；服務端實際模型未量測）。
 - 原始需求：wake 遺失、埠關閉或停用時，PA command pickup wall-clock max <=500ms 並保留裕度；有效 wake 維持 <50ms，限制 PA 自身排程成本。
