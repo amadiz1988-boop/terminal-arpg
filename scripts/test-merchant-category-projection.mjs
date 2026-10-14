@@ -4,42 +4,42 @@ import { MERCHANT_CATEGORIES, projectMerchantCategory, merchantSessionScope } fr
 
 import { mapping, categoryFixture } from './fixtures/merchant-category.mjs';
 const options = query => ({ accountId: 2000163, sessionScope: 'test-session', params: new URLSearchParams(query) });
-test('348 Native offers yield exactly popular8, ten G8L-28 counts and state-only zero BUY', () => {
+test('348 Native offers yield exactly popular8, nine handoff counts and state-only zero BUY', () => {
   const native = categoryFixture(), before = structuredClone(native);
   const result = projectMerchantCategory(native, options(''));
   assert.equal(result.shops[0].buy.length, 8);
-  assert.deepEqual(result.categories.map(c => c.label), ['熱門補給','消耗／恢復','彈藥／投射物','武器','防具／裝備',
-    '技能／職業用品','食物／料理／材料','寵物用品','雜貨／生活／收藏','全部商品']);
-  assert.deepEqual(result.categories.map(c => c.count), [8,15,10,106,73,25,27,29,55,348]);
+  assert.deepEqual(result.categories.map(c => c.label), ['熱門補給','消耗道具','料理材料','武器','防具',
+    '彈藥箭矢','技能用品','寵物用品','生活雜貨']);
+  assert.deepEqual(result.categories.map(c => c.count), [8,15,27,106,73,10,25,29,55]);
+  assert.ok(result.categories.every(c => [...c.label].length <= 4 && !/[\s／/]/.test(c.label)));
+  assert.equal(JSON.stringify(result).includes('全部商品'), false);
   assert.equal(result.shops[0].displayName, 'Donald J. Trump');
   assert.equal(projectMerchantCategory(native, options('view=state')).shops[0].buy.length, 0);
   for (const c of MERCHANT_CATEGORIES) {
     const selected = projectMerchantCategory(native, options(`category=${c.id}`));
     assert.equal(selected.shops[0].buy.length, result.categories.find(row => row.id === c.id).count);
-    assert.ok(selected.shops[0].buy.every(row => c.id === 'all' || mapping.items[row.itemId] === c.id));
+    assert.ok(selected.shops[0].buy.every(row => mapping.items[row.itemId] === c.id));
     assert.ok(selected.shops[0].buy.every(row => native.shops[0].buy.some(offer => offer.itemId === row.itemId && offer.unitPrice === row.unitPrice)));
   }
   assert.deepEqual(native, before, 'internal Native admission retains the untouched full catalog');
 });
-test('every item belongs to exactly one assignable category and appears once under 全部商品', () => {
+test('every item belongs to exactly one category and duplicate Native rows are listed once', () => {
   const ids = new Set(MERCHANT_CATEGORIES.map(c => c.id));
-  assert.equal(MERCHANT_CATEGORIES.length, 10);
-  assert.ok(Object.values(mapping.items).every(id => ids.has(id) && id !== 'all'));
-  const native = categoryFixture();
-  native.shops[0].buy.push({ ...native.shops[0].buy[0], unitPrice: 1 });
-  const all = projectMerchantCategory(native, options('category=all')).shops[0].buy;
-  assert.equal(all.length, new Set(all.map(row => row.itemId)).size);
-  assert.equal(all.find(row => row.itemId === native.shops[0].buy[0].itemId).unitPrice, native.shops[0].buy[0].unitPrice);
-  const placed = MERCHANT_CATEGORIES.filter(c => c.id !== 'all')
-    .flatMap(c => projectMerchantCategory(native, options(`category=${c.id}`)).shops[0].buy.map(row => row.itemId));
-  assert.deepEqual([...placed].sort((a, b) => a - b), all.map(row => row.itemId));
+  assert.equal(MERCHANT_CATEGORIES.length, 9);
+  assert.ok(Object.values(mapping.items).every(id => ids.has(id)));
+  const native = categoryFixture(), first = native.shops[0].buy[0];
+  native.shops[0].buy.push({ ...first, unitPrice: 1 });
+  const placed = MERCHANT_CATEGORIES
+    .flatMap(c => projectMerchantCategory(native, options(`category=${c.id}`)).shops[0].buy);
+  assert.equal(placed.length, 348);
+  assert.equal(placed.find(row => row.itemId === first.itemId).unitPrice, first.unitPrice);
 });
-test('empty categories report zero while 全部商品 still lists the remaining offers', () => {
+test('empty categories report zero', () => {
   const native = categoryFixture();
   native.shops[0].buy = native.shops[0].buy.filter(row => mapping.items[row.itemId] !== 'pets');
-  const result = projectMerchantCategory(native, options('category=all'));
+  const result = projectMerchantCategory(native, options('category=pets'));
   assert.equal(result.categories.find(c => c.id === 'pets').count, 0);
-  assert.equal(result.shops[0].buy.length, 348 - 29);
+  assert.equal(result.shops[0].buy.length, 0);
 });
 test('content hash survives export revision, clock, Zeny, inventory and row order changes', () => {
   const native = categoryFixture(), expected = projectMerchantCategory(native, options('')).contentVersion;
@@ -58,8 +58,8 @@ test('content hash changes with Native BUY price, quantity, offer, display and s
     assert.notEqual(projectMerchantCategory(n, options('')).contentVersion, expected);
   }
 });
-test('unknown/duplicate selector, wrong NPC/map and missing classification fail closed', () => {
-  for (const query of ['category=unknown', 'view=all', 'view=state&category=popular',
+test('unknown/all/duplicate selector, wrong NPC/map and missing classification fail closed', () => {
+  for (const query of ['category=all', 'category=unknown', 'view=all', 'view=state&category=popular',
     'category=popular&category=weapons', 'npcName=bad', 'targetMap=prontera'])
     assert.throws(() => projectMerchantCategory(categoryFixture(), options(query)), /MERCHANT_CATEGORY_INVALID|MERCHANT_SHOP_SCOPE_MISMATCH/);
   const n = categoryFixture(); n.shops[0].buy.push({ itemId: 999999, unitPrice: 1, maxQuantityPerCommand: 1 });
