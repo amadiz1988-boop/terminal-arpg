@@ -1,3 +1,17 @@
+## 2026-10-14T15:06:55+08:00 | G8L-191 | Native191 DEPLOY BLOCKED
+
+Refs G8L-191；關聯 G8L-193、G8L-207、G8L-197、G8L-211。
+model=gpt-6.1-sol effort=ultra service_tier=default；來源本 run launch.ps1。
+Native #7 已合併 main 81f88be352bd47e46d55d5fc0ae27b89f9dff33a。正式部署 BLOCKED，未開始。
+15:00:35 台灣時間唯一唯讀 prerequisite sweep：Production fence42、drift CLOSED、lease RELEASED、lease.json absent、pending null；accepted Native208b9d6a、Web74290a56。
+下一次 rollover 將消耗 fence43，該 fence 已由 prb-fence43-run／G8L-171 保留，FINALIZE_DONE.txt absent、PHASE1_OPUS_REVIEW_PENDING。依本次使用者明文「Do NOT touch the gacha fence43 path」，保留其基線與所有 transaction／lease；不取得 lease 或 seal/apply/restart。
+現有 readFinalizedPredecessor 明文只接受 FINALIZED 同 fence，對後續 FAILED_CLOSED fence42 回報 KRM_WEB_ONLY_INPUTS_PREDECESSOR_NOT_CURRENT。保留首錯；既有 KRM accelerator-collect 完成目前基線唯讀檢查 PASS，完整 receipt/inventory/runtime 證據在 READONLY_PRECHECK_FULL.json。login／char／map／Dashboard／MariaDB 各1、OpenKore0、payload_unchanged=true、production_mutated=false。
+Exact Native191 candidate precheck=NOT_RUN_BEFORE_RESERVED_FENCE_BOUNDARY；正式部署／restart／DB／測試角色 mutation=0；真實 AFK recovery cycles=0/2、NOT_RUN；test-player.env 僅確認檔案存在，內容未讀取。
+3 LOW 已記 G8L-208 follow-up，Linear617a86e3-c5dc-45f7-b0d9-820ef94970f6，同文讀回 PASS。
+G8L-193 繼續独立完整 CI 與 PR。207／197 Native／211 依本次先後條件等待191部署驗證；本輪不施工、不開 PR、不合併。
+接續：gacha owner 完成 fence43/finalize 後，使用新 current baseline 與 next fence，依既有 KRM／Native adapter 建置准入、rehearsal、精確 candidate precheck、部署及兩輪真實驗收後收尾。沒有向使用者新增逐步批准要求。
+證據：PREREQ_SWEEP.json、GACHA_BOUNDARY.json、READONLY_PRECHECK.json／READONLY_PRECHECK_FULL.json、BLOCKED.txt，本 run RESULT.md。
+
 ## 2026-10-14T15:06:53+08:00 | G8L-197 | Web PR #69 根因修正 START
 
 Refs G8L-197
