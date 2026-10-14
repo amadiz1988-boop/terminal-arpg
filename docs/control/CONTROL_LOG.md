@@ -1,3 +1,18 @@
+## 時間 | 卡號 | 標題
+## 2026-10-14T16:34:00+08:00 | G8L-184 | Web PR #70 整併 package.json 與工具 START
+
+Refs G8L-184
+
+model=gpt-6.1-sol effort=ultra；service_tier=default，依本 run launch.ps1 核對。授權來源為 DECISIONS_1611 與專案管家 16:25 追加指示。ACK 已保存。
+
+本 run 沿用 C:/Users/Administrator/.codex/worktrees/pr70-fix-run/web，分支 fix/G8L-184-tooling，已知 head=0e4f58ccb369d8674e93b697fc72f01e8b8b7e3b；包含兩項 MEDIUM 修正。產品提交及推送尚未執行。
+
+範圍：將 9b7380b0d721b798d5331e5b4f35e3f066a1da06 的四個 npm scripts 併入 #70，核對 head 中實際工具路徑與同名 key；沿用單一封存工具實作與既有修正；透過既有 CI 執行 tooling suite。預估產品變更 2 至 4 檔、150 行內。
+
+驗收：同一最終 head 執行完整本機 CI，對照固定 main=4a5a41aa4ec87c350b31660c14b4cc28432b47bd；package.json 引發 KRM RELEASE_CONTENT 為預期，須走 Opus release 審查。單元及離線 source 證據分列；Test Acceleration=NONE。正式 DB、Production、Browser、部署、restart 均未執行。
+
+下一步：完成最小整併與 CI 比對，普通 fast-forward push 至 fix/G8L-184-tooling，CONTROL_LOG RESULT 與 Linear 同文同步後寫 OPUS_RELEASE_REVIEW_NEEDED.txt，附 head SHA。control-log 推送前 pull --rebase、推送後核對無衝突標記。禁止 force push、直推 main、合併、改保護設定、本機 GitHub 憑證打 API、殺非本 run 程序；bc9a3a33、_tmp_clog.md、eris-run 與 #71 關閉／封存步驟均保留。全專案進行中分支數未確認；本 run 不新增產品分支。
+
 ## 2026-10-14T16:33:18+08:00 | G8L-193 | Native #9 9e22671d 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀工具，專案管家指派。
