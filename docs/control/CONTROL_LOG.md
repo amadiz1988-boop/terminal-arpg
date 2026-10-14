@@ -1,3 +1,7 @@
+## 2026-10-15 07:56 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 START 補記
+
+- 補記 START（1a66be4）：執行者 Codex Cli 管家背景執行程序（Grok Bot executor，非 Codex CLI run）；model/effort 不適用（未使用 Codex）。
+
 ## 2026-10-15 07:56:23 +08:00 | G8L-105 | g62-zeny-run RESULT READY_FOR_MERGE_DECISION，兩個 PR 保持 OPEN
 
 model=gpt-6.1-sol effort=ultra，依launcher核對；兩個全新獨立Codex reviewer effort=high，bounded delta reviewer effort=medium，皆read-only/ephemeral、exit0。服務端實際模型未另量測。
