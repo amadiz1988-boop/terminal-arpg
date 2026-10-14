@@ -1,5 +1,10 @@
 # 目前狀態
 
+## 2026-10-15 G8L-102 Web lint 基準修正
+
+移除 b65ad229 在三個測試檔加入的檔頭 lint 停用註解，改用測試 DOM／事件與資產 manifest 型別、祖先節點遍歷及可還原的 global stub；保留四項 nullable combat-log 修正。地圖欄位與 rAthena map-cache 的純二進位解析搬至 `dashboard/map-field-format.mjs`，Dashboard 從 13,420 行降為 13,379 行，基線 13,397 行保持原值。
+完整 `npm test` 通過 13 檔、207 項，包含新模組的合法／截斷／錯誤尺寸回歸；`npm run lint` 與 TypeScript no-emit 檢查通過。來源分支 `fix/G8L-102-lint-baseline` 已合併當次最新 main；本批只修來源與本機測試，PR、部署、正式機操作、重啟及 Live／Browser 驗收均未執行。
+
 ## 2026-10-14 G8L-184 測試工具重做來源候選
 
 已推送 `fix/G8L-184-tooling` 並開立 [PR #70](https://github.com/amadiz1988-boop/terminal-arpg/pull/70)，從封存 #54 重用測試程式並修正 READY 假覆蓋、租約先後順序、202 終態檢查、空延遲結果、過期樣本准入及 SQL 連線前目標檢查。工具提供自動 AST 動作盤點、來源 client 雙向情境、離線測試租用／還原、分段延遲／趨勢、一頁摘要與 Browser-last；用法及實際證據界線見[測試工具手冊](testing/TEST_TOOL_MANUAL.md)。依 Opus release 審查及管家 17:13 裁定，package.json 保持與 `906403e3` 相同，CI 直接呼叫 vitest；npm tooling scripts 延至 G8L-215，轉蛋上線後與下一次重新認證一起處理。舊測試分支已由 `archive/G8L-184-test-tooling-v1`（`02c970e6`）封存；production-gate 必須指定 `--root`，未給即退出。PR 待差異複審及中控合併；Production 寫入及部署為 0；完整入口涵蓋、Native GM／郵件、部署趨勢採用與真實 TEST_PLAYER／Browser 驗收維持未完成。
