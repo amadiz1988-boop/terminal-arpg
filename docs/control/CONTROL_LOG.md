@@ -1,3 +1,17 @@
+## 2026-10-14T11:49:58.959+08:00 | G8L-171 | PR_A READY / OPTION B LOCK CONSISTENCY
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65／fix/G8L-169-gacha-predispatch-close，目前head c65d9338402b8843ceec06de9abadf46b25bfe1d，普通push及遠端exact核讀PASS；全部7檔339增16減。修正START a555527a7cd8f4d147c46560d937e7afc1648ace已先push／Linear6d45eb8d同文核讀PASS，PR6160427510。
+
+相對d8afaeae最小修正兩檔15增2減：predispatch-precheck拒絕任何executor.lock.json，死亡與存活PID都fail closed；SQL缺少sealed contract測試核對KRM_EVIDENCE_HASH_CHANGED。28項直接測試PASS，兩項新測試確認precheck／close拒絕同一把原鎖、原鎖bytes不變、failed-closure不存在、journal仍READY。首次新增存活PID測試預期錯誤碼不符，改核對既有G95_CLOSURE_EXECUTOR_LOCK_PRESENT，沒有改動既有close或CAS。
+
+Finding處置：MEDIUM1 NO_FIX，正式採Opus原方案(b)，執行前唯讀確認完全無executor鎖，真kill／斷電保留原鎖與CAS前綴 STOP_RECOVER，禁止自動重跑／接管。MEDIUM2 FIX_MINIMAL，precheck與close均拒絕任何已有鎖。LOW FIX_MINIMAL，精確SQL錯誤码。要求Opus按此已授技術取捨對c65d9338核對CLEAN，沒有採未實作的回收方案(a)。
+
+同head完整LOCAL_CI_PASS：2026-10-14T11:48:10+08:00至11:49:21+08:00，Node22.23.3，ci.yml全部4項workflow命令／1job全PASS，534tests／533pass／0fail／1skip；Git全tree clean，headAfter一致。完整evidence/web-pr-a-lock/summary.json及raw logs保留，先前NOT CLEAN、失敗CI、各head CI均保留。GitHub hosted Ubuntu未執行，沒有宣稱host等價。
+
+PR_A_READY.txt更新為PR65／此head；d8afaeae marker原bytes另存。CLEAN前保持停止merge；Production close／restart／deployment／authority publication=NOT_RUN，本run Production寫入0。原fence42交易仍以再次唯讀為准，未以舊snapshot宣稱當前PASS。產品未推送項目無；全專案活躍分支完整數未確認。
+
+NEXT：每兩分鐘poll PR reviews/comments與CONTROL_LOG，同head Opus CLEAN → MERGE START先push再Linear同文核讀 → 固定expected head及「使用者 08:49 授權，以本機 CI 代替」留言 → admin merge → 單交易authority → 再次唯讀/preclose → CLOSE START同步 → close。Refs G8L-169。
+
 ## 2026-10-14T11:46:27.127+08:00 | G8L-171 | PR_A REVIEW FIX START / OPTION B
 
 model=gpt-6.1-sol effort=ultra，來源 launch.ps1。PR65 head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a 已普通 push，完整 LOCAL_CI_PASS 531/0/1。CONTROL_LOG 52787b67846429bfefdc4e99cc1ce01988ad67af 的同 head Opus delta 為 NOT CLEAN；未合併、未授權、未關閉。
