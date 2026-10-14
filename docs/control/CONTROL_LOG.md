@@ -1,3 +1,91 @@
+## 2026-10-14 10:44:11 +08:00 G8L-171 Web PR #63 審查＋gb-gacha28 復原計畫 RESULT：CLEAN（PR）／TOOLING_FIRST（復原）（Claude Cli 管家）
+
+PR = terminal-arpg #63，審查 head c6c41bc48f88c72b8be91d672549e13f8ac366eb，base cd9e3b88。771f6505..c6c41bc4 只改了 krm-web-only-executor.mjs 的行數預算，等同同一段邏輯，已納入審查。START = control-log 8078a80f。
+執行 = 兩次新的 Claude Code 隱藏執行（審查、復原計畫各一次），model=claude-opus-5-5 effort=medium 標準速度；只開放 Read/Grep/Glob，production Read-deny；只讀 worktree .codex\pr63-771f 與 origin/control-log（cd3a6aba）。沒有讀 production、沒有執行任何部署動作、沒有合併、沒有用本機憑證呼叫 GitHub API。HIGH 與復原關鍵證據都由本人逐行核實。
+
+結論 = PR #63 CLEAN，可以合併；但它不是根本修正，也不能讓這筆交易恢復。
+- 這個 PR 只做一件事：唯讀、fail-closed 地在 precheck 階段擋下缺參數的 V2 deploy 入口。它沒有讓 production 進入新的不安全狀態。
+- 合併後，任何非 fixture 的 V2 Web-only precheck/admit 都會穩定回 G95_DASHBOARD_ENTRY_PARAMETERS_MISSING:V2Transaction，直到 ps1 補上參數為止。這是預期行為。
+
+Findings
+- HIGH-1（已核實）根因沒有修：deploy-dashboard-manifest.ps1:2-15 的 ParamBlock 只有 Precheck/Deploy/Rollback/Manifest/ProductionRoot/ReceiptPath/ReceiptDirectory/OwnerTaskId/TestMode/Simulate*，沒有 V2Transaction、G95Transaction、V2RollbackContinuation、V2DashboardRecovery、RecoveryAdmissionSha256、KrmTransaction、KrmPhase、G108*。RETURN_TO_USER（另開 PR-B）。
+- HIGH-2（已核實，既有問題）同類缺參數的其他呼叫點都沒有防護：krm-web-only-executor.mjs:702-704（recover-dashboard：-V2DashboardRecovery/-V2Transaction/-RecoveryAdmissionSha256）；krm-release-executor.mjs:398-399（-KrmPhase/-KrmTransaction）、:887（-G108DashboardReconcile）、:911（-G108DashboardRecovery）。只有 post-debt-governed-successor.mjs:275-276 的參數全部相容。這不是本 PR 造成的，但證明 (b) 不成立。
+- MEDIUM-1 precheck（:280）只檢查 deploy 那一組參數。rollback 在 :951 寫 attempt 後才到 :952 invokeWeb；resume-rollback 需要的 -V2RollbackContinuation 在 ps1 裡不存在，會重演本次事故（rollback attempt 有了、收據沒有，觸發 :945 G95_AMBIGUOUS_ROLLBACK_STOP_RECOVER）。FIX_MINIMAL：在 :280 另外檢查 rollback／resume-rollback 兩組參數，或在每次寫 attempt 前檢查。
+- MEDIUM-2 沒有任何測試拿真實的 ps1 跑參數相容檢查：test-krm-dashboard-entry.mjs 只用 fixture，testMode 會略過 :280。FIX_MINIMAL：加一個以真實 ps1 為對象的 source 測試，涵蓋所有呼叫者。
+- LOW-1 只比對參數名稱，沒有比對型別、switch、Mandatory、Alias（krm-dashboard-entry.mjs:18、30-32）。偏嚴格，不會漏放。NO_FIX。
+- LOW-2 AST 檢查是 fail-closed：parse 失敗、沒有 ParamBlock、spawn 失敗或 JSON 錯誤都會 throw（entry:17、21、23-25），測試 :49-54 有涵蓋。NO_FIX。
+
+(a) 在 SEALED＋lease ACTIVE 的現況下 resume／重新 apply 是否安全
+- resume 和 apply 走同一條路（:1141、1148）→ persisted/owned（:912-913）→ READY（:915）→ intent 已存在（:919）→ 收據沒有、attempt 有，在 :927-928 丟 G95_AMBIGUOUS_WEB_ATTEMPT_STOP_RECOVER，停在 invokeWeb 之前。所以不會重複套用，也不會再推進 fence（fence 固定在 plan 的 lease.fencing_generation，見 :336、364）。
+- 但是有三個問題：
+  1. lockExecutor reclaimStale 會把殘留的 executor.lock.json 改名成 abandoned-lock（krm-release-executor.mjs:84-89），會改動事故現場。
+  2. 就算刪掉 attempt 讓它重跑，ps1 也會自己產生新的 GUID run_root（ps1:498），和 intent.run_root 不一致；收據也缺 transaction_id、fencing_generation、dashboard_caller_job_proof（ps1:552-577 都沒有這些欄位）。最壞結果是玩家檔案已被替換，journal 卻還是 READY。
+  3. 重新 seal 時 plan 已存在，會略過 precheck（:356），PR 加的檢查在這條路上不會執行。
+- 租約：resume 會沿用同一個 lease 4ae56880／fence42。只有 finalize 會釋放 lease（:1067-1069），而 finalize 要求 APPLIED rev2（:1050）。rollback 要求 APPLIED 或 ROLLBACK_RESTORED（:941），結束後 lease 仍是 ACTIVE（:969）。現有的關閉工具都綁定別的交易：krm-g95-failed-closure.mjs:26-34、53 綁 G95_GLASS_20260930…／fence14，而且 :76-78 的允許清單裡沒有 web.intent／web.attempt；krm-g95-postapply-closure.mjs 要求 ROLLBACK_RESTORED rev3。所以這筆交易拿著 ACTIVE lease，卻沒有任何已實作的路徑能讓它前進或釋放。
+- 結論：現有工具不會造成重複套用，但交易無法前進；任何 blind reapply 都不安全。
+
+(b) 入口防護是不是根本修正 → 不是
+- 有涵蓋：Web-only executor 的 deploy 呼叫（:280 和 :594-595 共用 dashboardManifestArgs）。
+- 沒有涵蓋：rollback／resume-rollback（MEDIUM-1）、recover-dashboard（:702-704）、KRM release executor 的三個呼叫點、型別比對、testMode 與 fixture 情境、真實 ps1 的 CI 測試。
+- 要根本修正，需要讓 ps1 的 ParamBlock 和所有呼叫者一致，並在 CI 中以真實 ps1 對所有參數建構函式做相容檢查。
+
+復原計畫：RECOMMENDATION = TOOLING_FIRST，之後走 CLOSE（不 TAKEOVER）
+- 為什麼選 CLOSE：
+  - ps1 在參數綁定階段就被拒，run_root 只會在 Deploy body 內建立（ps1:498-499），而 run_root 不存在，可證明 body 沒有執行（CONTROL_LOG cd3a6aba 的唯讀核對：7535 個檔案與 2152 條路徑都沒有變）。
+  - TAKEOVER 違反 attempt 只能用一次的規則（:928）；g95PayloadGate 也要求 attempt.executor_pid／token 與目前的 lock 一致（:607-608）。
+  - executor fingerprint 已經封在舊 tooling 裡（assertV2Identity :310-320），TAKEOVER 需要另外的 adoption 契約和 recovery authority。
+- fence：CLOSE 後 state 保留 fence 42 並記為 consumed failed fence（:986-987），下一筆交易用 fence 43，不會重用 42。
+- 未解決的 V2 PowerShell 路徑：
+  - owned gate：g95PayloadGate（:599-618）在全 repo 都沒有呼叫者；ps1 Deploy 只比對 manifest hash（ps1:509-511），不檢查 lease_id、fence、lock、attempt。
+  - receipt：run_root 和 intent.receipt_path 不一致；收據缺 transaction_id、fencing_generation、dashboard_caller_job_proof，lease_id 只有在 Complete 時才寫（ps1:576）。
+  - lifecycle：ps1 直接用 Process.Start 啟動 dashboard-service.ps1（ps1:334-350、375），沒有經過 caller-job／breakaway；executor 卻要求 verifyDashboardCallerProof（:583-586）。
+  - recover-dashboard：Invoke-G106DashboardRecovery 只接受 G106/G114/G145（krm-dashboard-phase.ps1:740-745），而且 ps1 沒有載入它。
+
+Codex 可執行步驟（全程禁止 v2-apply/v2-resume/v2-rollback/v2-resume-rollback/v2-finalize/v2-close-failed/g95-close-failed/g95-stale-lock-recovery；禁止刪除、改名或改寫交易目錄、lease、pending、state、deploy-receipts；禁止手動重啟）
+1. 唯讀核對（需要中控授權讀 production；只用 Get-ChildItem、Get-FileHash、Get-Content、Get-Process、Get-CimInstance，不帶 --execute）
+   - 檢查內容：
+     - 交易目錄 krm-transactions\PC10_G8L169_WEBCD9E_FORWARD_20261014 的完整清單。
+     - SHA256：web-only-plan、admission、manifest、journal、web.intent、web.attempt、lease.json、krm-successor.pending.json、production-deployment-state.json。
+     - web.intent 裡的 run_root 不存在。
+     - deploy-receipts 裡沒有任何收據帶本 tx、lease 或 manifest hash。
+     - attempt.executor_pid 與 executor.lock 的 pid 都已結束。
+     - 沒有競爭 actor（regex 同 krm-g95-failed-closure.mjs:62）。
+     - native、dashboard、amendment 三個 deploy lock 都不存在。
+     - Web 74290a56、deploy PC10_G8L162_HP60_NATIVE_FORWARD_20261012、PID 36828/13668/28808/37376、health 都正常。
+   - 通過條件：journal READY rev1 且 stages 為空；lease 4ae56880 ACTIVE fence42；pending 等於 lease 加 READY；state 為 drift OPEN、KRM_WEB_ONLY_PENDING、fence42。
+   - 產出：hash 清單寫入 CONTROL_LOG，作為 PR-A 的 pin。
+   - 停止條件：任何一項不符；特別是出現 web.dispatch.json、run_root 存在、attempt pid 還活著、PID 變了，或 Web 已切換。遇到就停並回報中控，不做任何修補。
+2. 開 PR-A：本交易專用的 V2 派送前失敗 close 工具
+   - 從 origin/main 開分支，在 krm-release-executor.mjs 的 V2 分支（約 :1636）新增唯讀的 v2-predispatch-precheck 和執行用的 v2-close-predispatch（名稱為提議名）。
+   - pin：tx、owner、lease 4ae56880、fence42，以及步驟 1 的所有 hash。
+   - 交易目錄採封閉允許清單：admission、manifest、web-only-plan、journal、web.intent、web.attempt，加上 pid 已結束的 lock 或 abandoned-lock；出現 dispatch 就停止。
+   - 要證明：run_root 不存在、沒有對應收據、pid 已結束、沒有其他 actor、preimage 與 absent 狀態完全相同、Native 與 Dashboard 身分不變。
+   - 用 failed-closure 的 intent＋CAS 前綴，做到可以接續、冪等。輸出：journal FAILED_CLOSED rev2、drift CLOSED、lease RELEASED、pending null、lease-released.json，fence 保持 42。
+   - 補 verifyFailedClosureTerminal、failedClosurePacket 和 terminalPlan 的 consumed_failed_evidence，讓下一筆交易的 admission 認得這種 closure。
+   - 在 authority 端新增 recovery admission，並在 krm-v2-authority.mjs:129-133 放行。
+   - isolated 測試：每個 CAS 中斷點都要能重跑，dispatch／run_root／pid 存活／hash 不符都必須停止，0 fail。
+   - 停止條件：PR 開好後寫 READY 並停下等審，不合併、不跑 live。
+3. 中控審查並合併 PR-A，發布 recovery admission（由中控做，Codex 不代辦）。停止條件：authority 沒有為本 tx 加入對應 action。
+4. 再做一次步驟 1，然後執行唯讀的 node ops/ro-stack/krm-release-executor.mjs --action v2-predispatch-precheck --production-root <root> --transaction PC10_G8L169_WEBCD9E_FORWARD_20261014 --owner <原 owner> --release <release-data> --release-sha256 <sha>，不帶 --execute。
+   - 前置條件：tooling 是 PR-A 合併後已發布的那個精確 commit，而且工作目錄乾淨。
+   - 通過條件：result PASS、product_mutated=false、hash 和步驟 1 完全相同。
+   - 停止條件：任何漂移或錯誤。
+5. 先 push START 到 CONTROL_LOG 並讀回確認，再執行 v2-close-predispatch --execute true --proof <步驟 4 的輸出> --proof-sha256 <sha>。
+   - 停止條件：任何錯誤都停，不手動補檔；只有在 CAS 冪等的前提下、且中控同意後，才能用同一個 action 重跑。
+6. close 後唯讀驗證：journal FAILED_CLOSED rev2；drift CLOSED；lease 與 pending 檔都已不存在；lease-released.json 存在；fence42；web.intent、web.attempt 的 hash 和原本相同；Web 仍是 74290a56、PID 沒變、health PASS。停止條件：任何一項不符。
+7. 開 PR-B：V2 ps1 正式路徑
+   - ParamBlock 補上 V2Transaction、V2RollbackContinuation、V2DashboardRecovery、RecoveryAdmissionSha256、RecoveryTestContextSha256（是否保留 G95Transaction 由中控決定）。
+   - body 開頭先呼叫 g95PayloadGate，並使用它回傳的 run_root。
+   - 收據補上 transaction_id、lease_id、fencing_generation、dashboard_caller_job_proof。
+   - Dashboard 改用 caller-job breakaway 啟動。
+   - 把 PR #63 的 AST 檢查擴大到 rollback、resume-rollback、recover-dashboard，並加上以真實 ps1 為對象的 CI 測試。
+   - 用真實 Windows PowerShell 跑 isolated 測試。停止條件：PR 開好後寫 READY 並停下。
+8. PR-B 合併後，用新的 tx ID、fence 43 走完整流程：v2-prepare → precheck → admit → seal → apply → TEST_PLAYER Browser → finalize。
+   - 前置條件：admission 的 failed_closure 指向步驟 5 的收據，next_fence=43。
+   - 停止條件：AST 檢查報缺參數，或 admission 不接受這個 predecessor closure。
+
+未決／資料不足 = repo 裡沒有「READY＋attempt 存在」這種狀態的正式恢復契約；舊 lease 由誰、在什麼時候釋放，需要靠 PR-A 新定義。原交易在 production 的實際檔案內容沒有讀，以 CONTROL_LOG cd3a6aba 的唯讀核對為準。
+
 ## 2026-10-14T10:43:20.3408891+08:00 | G8L-193 / G8L-194 | AFK LOOP START
 
 來源：afk-loop-fix-run/PROMPT.md 全文及 10:40 最新附錄、CONTROL_LOG d34b4486、G8L-191 RESULT。前次已建立 G8L-193 與 G8L-194，本輪保留並接續，尚無 START 留言。
