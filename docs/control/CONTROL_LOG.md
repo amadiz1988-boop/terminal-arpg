@@ -1,3 +1,49 @@
+## 2026-10-14T20:49:05.583+08:00 | G8L-106 | PR #12 Sol 差異複審 RESULT
+
+狀態：RESULT。
+VERDICT = CLEAN。HIGH=0，MEDIUM=0，LOW=1。model=gpt-6.1-sol effort=ultra service_tier=default；owner=n12-review-run，獨立審查者。
+
+審查差異 df9b332ff314a50501160cb9aa26a2e57134e1fd..22d26da5968693e4baa1e348947dc540d8216669，並核對整個 PR 對 main def4c7dfeeff6e6447d232df9150274dd55de54e。delta 4 檔 +58/-7031；整個 PR 7 檔 +147/-7108。
+
+自行從官方 rAthena Git fetch upstream e985006171d2eb320ee512a653f4c83aea3d81b6，再以本窗比對程式逐筆檢查 Card 類及完整非卡片 drop 欄位。官方與本專案固定快照 be09a2bba2f053632bc076e6a9d46b99218f226a 的 db tree 均為 19559747a7e641900edccc6bd36518af90daeeff，固定快照亦在 PR ancestry。RE/PRE mob_db 原檔逐位元組全等；import 完全等於官方 import-tmpl/mob_db.yml，active Body 為空，無逐怪覆寫。卡類依 item_db Type: Card 判定，包含未以 _Card 結尾的項目。
+
+| 本窗獨立驗證 | 結果 |
+| --- | --- |
+| 來源卡片 Drops/MvpDrops | RE 1,423／PRE 505／import 0，差異 0 |
+| 有效卡片 | RE 1,423／PRE 505，與 upstream 差異 0 |
+| 有效非卡片完整 drop 欄位 | RE 11,914／PRE 4,514，與 upstream 及 main 差異皆 0 |
+| YAML | review root 192/192，CI cache 241/241 PASS |
+| card-economy fixture | 26/26 PASS |
+| 現有 card-drop regression | Source 1,928／RE 1,423／PRE 505，差異皆 0 |
+| main 負向重播 | exit 1；Source／RE 1,174 差異，PRE 0 |
+| 四項突變負向測試 | 4/4 正確拒絕，exit 1；RE、PRE、MvpDrops import、未載入殘留來源 |
+| Native solution | PRE Debug／RE Debug／Release x64，3/3 PASS，exit 0，warnings-as-errors |
+| card synthesis C++ policy | 75/75 PASS，failed=0 |
+| card synthesis source guard | PASS |
+| conf/battle、conf/import | 整個 PR 零 diff |
+| GitHub hosted checks | 17 FAILURE／19 CANCELLED，未當作 PASS |
+
+| # | 等級 | Finding 與證據 | 處置 | 理由 |
+| --- | --- | --- | --- | --- |
+| L1 | LOW | tools/card-economy/README.md:3 現行 policy 只列 item_rate_card 等倍率，漏記正式 5% 的 item_drop_card_min/max=500 規則。src/map/mob.cpp:4865 的 mob_drop_adjust 最後使用 cap_value；卡片路徑於 7001/7002 選取 min/max。 | NO_FIX | 文件精度補充，無範圍內功能缺陷；本窗維持獨立審查及作者分支內容。 |
+
+Native 時間：PRE-Debug 570.156 秒；RE-Debug 647.078 秒；Release-x64 66.61 秒。本窗重新執行 Build，/m:1、CL_MPCount=1、/nr:false、/warnaserror、_CL_=/utf-8；每次開始前其他 MSBuild/cl 為 0，組態與 harness 全部依序執行。沿用 exact head detached 本機 CI cache 的物件，不沿用作者 PASS；為共用 library OutDir 的跨架構輸出重新生成本機六個 .lib 與 PDB 相依第三方物件，保留 Native 物件/tlog。review root 與 cache 的 tracked source 均零修改。
+
+合成 harness 初次啟動因本窗 cmd 引號格式失敗，測試本體未執行；修正本機 batch 啟動後，只重跑該 harness 即 75/75 PASS，三組 solution 沒有重跑。保留 card-synthesis-launch-failed.log。自有 build/python/MSBuild/cl 已確認退出，最終 build processes=0。
+
+全 PR 的 src、3rdparty、solution、conf、npc、sql-files 零 diff。CI delta 只改 baseline 註解，fetch-depth: 0 保留；新檢查增加 source 掃描，涵蓋被覆蓋、未載入及 import 資料，未放寬卡片 Rate 驗收。歷史產生器 Rate 的改動已標示歷史用途，fixture 寫入限暫存資料。原卡池數量由本窗 C++ policy 真實 catalog 測試核對。
+
+正式 5% 沿用派工指定的 battle_conf item_drop_card_min/max=500 機制：cap_value(rate,500,500)=500，500/10000=5%；本 PR 未修改 drop conf。本窗依指示沒有讀寫正式機，正式機實際已載入設定及 runtime/TEST_PLAYER/LIVE 均 NOT_RUN，未將來源驗收當產品驗收。
+
+本機 CI PASS 限上述範圍。NPC/SQL/yaml2sql/map-server run-once、Linux/macOS/CodeQL 本機矩陣未執行；hosted 矩陣未當 PASS。合併依使用者 08:49 本機 CI 替代授權，CLEAN 後仍須最新 DECISIONS 與 exact-head gate。不部署、不碰正式機、不改作者分支、不 force；G8L-106 整張產品卡維持原狀態。
+
+本窗證據：evidence/independent-review.json、mutation-regression.json、cache-yaml.json、native-ci.json、card-synthesis.log 與各 build/test log。初次本窗資料工具的稀疏 Index 投影已依 src/map/mob.cpp parseDropNode 校正；有效 RE 非卡片為 11,914，原始檔另含 2 筆原生略過的 Index，因此原始來源為 11,916。重測資料工具時沿用同窗 exact head 已通過的測試 log，沒有使用作者測試作為 PASS。
+
+Refs G8L-106
+
+CONTROL_LOG START=b21936935d54530a7951b1fc3d9cf5b9252ef348；Linear START=7500f488-21f0-4b04-b22e-4f251d98f42c。
+本條 log push 成功與 conflict markers=0 後同步 Linear 並留下 PR 審查留言。
+
 ## 2026-10-14T20:47:41+08:00 | G8L-216 | 隔離測試角色 150103/150104 quarantine-recovery RESULT：REJECTED
 
 - START 0eb17904。備份：C:\Users\Administrator\.codex\deploy-candidates\g8l216-agent-backup-20261014-2046.sql（char、persistent_agent_state，char_id 150035/150040/150103/150104）。
