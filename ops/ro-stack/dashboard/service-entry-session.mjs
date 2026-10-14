@@ -66,21 +66,8 @@ export class ServiceEntrySession {
           controller = await this.request(`/api/ro/agents/${charId}/controller`);
           if (!current()) return false;
         }
-        if (controller?.liveStatus?.fresh === true && controller.liveStatus.supplyPhase) {
-          // User decision 12:05: a World Tree function interrupts the supply cycle. Stop it with the
-          // player's own stop command first, then enter on the fresh revision.
-          if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
-          await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({action:'stop'})});
-          for (let attempt = 0; attempt < 20 && current() && controller?.liveStatus?.supplyPhase; attempt++) {
-            await this.wait(500);
-            controller = await this.request(`/api/ro/agents/${charId}/controller`);
-          }
-          if (!current()) return false;
-          if (controller?.liveStatus?.supplyPhase) throw Error('SUPPLY_IN_PROGRESS');
-          ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
-          if (!current()) return false;
-        }
+        // Native service_enter interrupts supply/combat and owns teleport/fees.
+        // Submit that one intent immediately; stale supply readback cannot gate it.
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
         const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};

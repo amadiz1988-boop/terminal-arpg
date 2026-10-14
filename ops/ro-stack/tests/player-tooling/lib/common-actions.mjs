@@ -14,7 +14,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     declarations: ['enter', 'readLoginHealth', 'show', 'hydrateCharacterSelectionEquipment'],
     bindings: { authenticated: false, accountCredentials: {}, characterAutonomyEligible: false, characterReleaseUsed: false,
       gameEntryBootstrap: null, characterShowcase: { equipment: [] }, jobNames: { 0: '初心者' }, releaseReauthVerified: false,
-      sessionStorage: { getItem: () => null }, latencyTrace: null,
+      window: {}, sessionStorage: { getItem: () => null }, latencyTrace: null,
       noops: ['applyObservationPolicy', 'applyWebExperienceTelemetry', 'syncSupportDebugBanner', 'syncDiscordUi', 'syncGoogleUi',
         'restartWebActivityHeartbeat', 'applyCombatStreamState', 'setAuthLoading', 'setMusicContext', 'renderCharacterSelectionSummary',
         'setCharacterSelectState', 'loadAccountAudio', 'scheduleGameplayModuleWarmup', 'paintRankingCharacter',
@@ -92,8 +92,9 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       { ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, latencyTrace: null }));
     if (['/api/world-map-teleport', '/api/grind-target'].includes(action.endpoint)) {
       const mapId = action.endpoint === '/api/grind-target' ? 'prt_fild08' : 'prontera';
+      const requestId = stateBindings().fixedReturns['crypto.randomUUID'];
       const definition = mutation(action, action.endpoint === '/api/grind-target' ? '小地圖選擇掛機目的地' : '世界地圖移動到城鎮',
-        { mapId }, { mapId }, { character: { ...stateAfter().character, map: mapId }, derived: {
+        { mapId, requestId }, { mapId }, { character: { ...stateAfter().character, map: mapId }, derived: {
           ...stateAfter().derived, playerMap: mapId, playerX: 12, playerY: 34, domainRevisions: { inventory: 11, position: 11 } } });
       definition.stateChecks.push({ expression: 'lastState.character.map', equals: mapId });
       definitions.push(definition);
