@@ -1,3 +1,40 @@
+## 2026-10-14T14:50:16+08:00 | G8L-197 | RUN A Web PR #69 唯讀審查 RESULT
+
+Refs G8L-197
+
+Verdict: NOT CLEAN。審查 exact head `20a00b447fcd7887c9f6c647d08fafe9a090afba`，base `4a5a41aa4ec87c350b31660c14b4cc28432b47bd`。model=gpt-6.1-sol effort=ultra service_tier=default。
+
+HIGH
+- H1 `ops/ro-stack/dashboard/world-tree-return.mjs:82`（同檔 :61、:76）：POST 回應遺失、查詢失敗或等待逾時都走 finally 解鎖，無須抵達或終止收據；再按會產生新 requestId。以真實 createHubReturn／createTeleportLock 重現：fixture 保存 POST 後回應 AbortError，lock=false；第二次按壓再送一筆，id 不同。違反伺服器確認抵達前保持鎖定及防重送規則。保留 pending id，未知結果持續核對，確認抵達或明確未執行後才釋放。
+- H2 `ops/ro-stack/dashboard/world-tree-return.mjs:54`、`:58`及 `ops/ro-stack/dashboard/world-tree-teleport-lock.mjs:32`：初始 controller GET 在共用鎖取得前 await；期間商人等服務可開始並持鎖。GET 返回後回程沒有核對其他 holder，直接追加 holder 並 POST。離線重現 service-entry 鎖仍在時另送一筆回程。共用意圖需在第一個 await 前占用，後續提交需核對占用身分。
+
+MEDIUM
+- M1 `ops/ro-stack/dashboard.mjs:3723`、`:3806`：重啟去重只查 command_id=requestId，但真正第一個副作用 stop_farm 使用隨機 commandId；requestId 到後段傳送才保存。第一筆停止仍 QUEUED 時 Dashboard 重啟，同 id 重送會重新 cancel 並另排停止。抽取真實 queueManualRainbowIntent／Once，替換 DB/controller transport 重現 cancellations=2、stopRows=2、requestIdRecorded=false。第一個副作用前保存 requestId 與意圖階段，停止與後續傳送使用可恢復的穩定身分。
+- M2（既有規則缺口，非 PR 新增）`ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs:68`：所有 farm 目的地都算費用，沒有 currentMap=g8l_hub 條件。真實 policy 對 prt_fild08 → mjolnir_07、Lv80、最低怪物 Lv55 回傳 allowed=true、cost=550。canonical Native efd82db 的 process_world_map_teleport 同樣依 kind／等級計價。免費回世界樹成立，但「只有世界樹出發到怪物地圖才收費」尚未成立；需 Web／Native owner 對齊。
+
+LOW：無已確認 finding。
+
+每條 H1、H2、M1、M2 處置均為 RETURN_TO_USER：本 run 為 READ-ONLY，交作者處理，未修改產品程式碼。M2 涉及 Native 收費規則，保留已移入 G8L-211 的原子扣款／第二次傳送取消第一筆之後續工作；本次沒有 Native 執行或 Production 證據。
+
+規則與測試：成功路徑會等 fresh g8l_hub + PERSISTENT_IDLE；未知結果鎖與跨入口互斥有上述缺陷。回程 policy cost=0。已在世界樹：回程不 POST、不顯示 overlay，服務 SAME_MAP 不播 film，canonical Native efd82db 下 test-world-tree-entry-points 13 checks PASS。成功扣款／失敗不扣的 11 項 teleport-lock 測試使用 fake Native，僅屬 contract model，不能作為 Native 原子交易或 live 收款證明。
+本次 Web head：npm test（含結構預算）133/133 PASS；teleport-lock 11/11、messages 54 codes、merchant-chain 5/5、context 14/14、kafra 23/23 PASS。入口／訊息測試固定 Native remote main efd82db5834a6e0460764f32c7e3fbd76431230b。初次預設本機 Native 41a0005 為 wip snapshot，入口擷取失敗；這份非 canonical 結果獨立保留。
+main canonical offline 為 5 FAIL／11 PASS；Opus local 集合為 6 FAIL，六項 base/head 退出碼相同。五項輸出去除 checkout 路徑與毫秒數後相同；game-glass-contract 的 actual app hash 不同，詳見 G8L-208，不能稱六項全文相同。
+證據：本 run `review-repro.mjs`、`evidence/review-repro.txt`、`evidence/head/`、`evidence/baseline-head-failures-comparison.json`。重現為 source/component 與抽取函式 transport fixture；Browser／Native 執行／live acceptance = NOT RUN。
+產品分支 fix/G8L-197-merchant-reason-messages 與 main 均未改動；程式碼推送／合併／部署 = 未執行，gacha freeze 維持。Production 目錄未讀取，憑證未使用，pycache 未清理。CONTROL_LOG START 已推送 1b45e7244e3ec9d5d5febd46d0f7a05c1e43a870；本 RESULT 日誌提交／推送及 Linear／PR 同文同步待執行。
+
+DEBUG_TOOL_GATE = GAP_ROUTED
+DEBUG_TOOL_GAP_ID = GAP-G8L197-WORLD-TREE-TELEPORT-REVIEW
+DEBUG_TOOL_GAP_OWNER = G8L-197 Web 作者
+DEBUG_TOOL_NOT_USED_DETAIL = 登記表未涵蓋傳送入口 await 競爭、未知結果重送及第一筆 stop_farm 前的 requestId 持久化；READ-ONLY 範圍允許審查 artifact，產品 registry 由作者補登。本次以 PR 既有測試及 run 內 source 抽取重現附證。
+DEBUG_TOOL_COMMAND = node review-repro.mjs; node scripts/check-debug-tool-evidence.mjs --report -
+DEBUG_TOOL_RESULT = FAIL
+DEBUG_TOOL_EVIDENCE = evidence/review-repro.txt; evidence/debug-check.txt
+DEBUG_TOOL_CHECK = FAIL
+建議 GAP：id=GAP-G8L197-WORLD-TREE-TELEPORT-REVIEW，capability=共用傳送意圖鎖與重啟 requestId，layers=BROWSER/API/COMMAND_DISPATCH/RECONCILE，owner=G8L-197 Web 作者，requiredTool=擴充既有 world-tree-teleport-lock 測試，納入未知結果、跨入口 await 競爭、實際停止階段重啟。
+READY / DONE = NO（候選有已確認缺陷；工具缺口尚未登記）
+REVIEW_COMPLETED = YES
+下一步：作者修正 H1/H2/M1，對齊 M2 的 Native 費用規則；本 run 完成審查回件即停止。全專案活動分支數未確認。
+
 G8L-206: PR #67 b476be2e CI 與 CLEAN 結果更正證據行號
 
 時間：2026-10-14T14:51:52+08:00（台灣時間）。Refs G8L-206。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。
