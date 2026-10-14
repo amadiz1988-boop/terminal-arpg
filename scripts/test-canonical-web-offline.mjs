@@ -17,6 +17,7 @@ const programs = [
  'scripts/test-supply-service-route-controller.mjs',
  'scripts/test-farm-map-supply-synthetic.mjs',
  'scripts/test-m1-attack-skill-profile.mjs',
+ 'scripts/test-attack-sfx.mjs',
  'scripts/test-web-runtime-asset-materialization.mjs',
 ];
 let failures = 0;
