@@ -1,3 +1,18 @@
+## 2026-10-15T03:41:04.241+08:00 | G8L-125 | RESULT web PR+review NOT CLEAN
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依使用者與本 run launcher 核對，服務端模型未另量測，Serena off。
+- STATUS=REPORT_ONLY_DONE；PR #96 OPEN，https://github.com/amadiz1988-boop/terminal-arpg/pull/96；head=e5b1835a7f746ab843b34b5b174fc2309c8de4bf，開工與收尾遠端 exact SHA 相同。main=66e2ad8fb157d98efe4864c0fa10e853dfff7ef8；merge-base=1fa61ab18c596363ce73f011b3ea04330d0c34a9。
+- START f5c54307ffd9b096dbbe2640a439d90bc3f40587 已先於 PR action 推送。開 PR 前 Web6/Native6，G8L-105/G8L-232 配對後10組；本 Web 與 OPEN Native #16 配對，增量0、仍10/10。PowerShell Count 中間摘要已按原 gh JSON arrays 更正。
+- VERDICT=NOT CLEAN。R1 P2 app.js:43/233，POST 入列前逾時後 pending 阻斷原 UUID 重試，reload 404 仍鎖住；R2 P2 app.js:6/7、gacha-client.mjs:3，原 preview server 的兩個共用依賴實際404。獨立重現程式執行 actual app/client 與唯讀 HTTP preview；RETURN_TO_USER，REPORT ONLY 未修產品。
+- 補充 JS lint 7 errors vs main 對應檔3 errors，新增4項 P3：app.js:242 no-unused-vars、app.js:330 no-floating-promises、scripts/test-gacha-transaction.mjs:58/134 no-implied-eval；RETURN_TO_USER，保留原規則，未列入 main 既有豁免。
+- 檢查：npm test structure+137/137、gacha transaction13/13、gacha-web6/6、相關KRM65/65、entrypoint/syntax/diff PASS；main direct unit203/203 PASS。預設 lint 本head9/main27全為相同既有診斷；typecheck兩側同4 TS2345，相關兩個error-file blobs相同，新增0。
+- main 既有 lint27、typecheck4、Dashboard結構13437>13397、補充JS lint3及派工已知ro-world.test.ts:517 timeout獨立分列 NO_FIX/NON_BLOCKING。本輪未重現timeout，未改5000ms。初次gacha-web缺私有manifest，後用原ROIMG單檔1030 bytes、exact SHA256 fixture驗兩側6/6；原log保留，private bytes未進Git。
+- PR review已發布且全文讀回相同：https://github.com/amadiz1988-boop/terminal-arpg/pull/96#issuecomment-6176784214。PR DIRTY；merge-tree只計算object，確認CURRENT_STATUS、dashboard.mjs、krm-rehearsal、web-runtime-source-policy四檔衝突，RETURN_TO_USER，未合併或修分支。
+- Native #16 snapshot=795d99d9f18af2799aad816feafdfa8f879b32ec；本head既定readNative/draw終態缺口仍OPEN、fail-closed，PRODUCT_DONE=NO；依存內文保留 Do not merge before #16。
+- RESULT.md/REVIEW.md/independent-review.json/baseline-comparison.json與原始logs留本run。repo/control/main-baseline均自建於g125-web-pr-run；prior fix run僅唯讀。tracked source clean，tsconfig.tsbuildinfo未追蹤測試產物保留；只停止本run自己啟動的preview child。
+- 無產品commit/push、main/force push、保護變更、merge、deploy、DB/服務/Production操作。Browser/Native runtime/Player/效能=NOT_RUN/NOT_MEASURED；START容量guard PASS，6GiB warning已回報，remainingBytes=124504006656。全專案進行中分支數UNKNOWN。
+- 下一步交產品owner處理R1/R2、新lint、Native adapter/draw及四檔衝突，再對新exact head重審。本run停止於已授REPORT ONLY交付；無待使用者批准事項。本RESULT自身提交/推送尚未執行，完成後於本run報告記錄收據。
+
 ## 2026-10-15T03:37:17+08:00 | G8L-222 | START 補給滑桿身上物品重量修正（fix/G8L-222-carried-weight）
 
 - 依專案管家授權：分支、Sonnet 獨立審查、單項手動部署、Linear 留言、CONTROL_LOG。
