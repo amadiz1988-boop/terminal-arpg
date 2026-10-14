@@ -1,5 +1,11 @@
 # 目前狀態
 
+## 2026-10-14 G8L-220 管理員救援 API 來源交付
+
+新增管理員停止掛機、打怪地點、補給設定、精確物品存倉及離線隔離恢復路由，沿用現有 Admin 認證與 Native 指令。首次寫入前保存備份、記錄稽核；重送沿用原 requestId，未知結果保留待查核。隔離恢復遇到未結案的 Native ACCEPTED 指令時保留隔離，不修改 lease、transaction 或玩家 DB。
+共用 atomic writer 先建立玩家目錄，修正掛機停止／手動改地圖的 ENOENT。API 契約見 [管理員救援 API](admin-rescue-api.md)。
+本批只交付 source 與本機 fixture，未部署、重啟或操作正式角色；UI 由 Claude 接續。整輪補給後 80% 負重上限與超重先存倉再重算的 planner 位於 Native，Web 來源交付保留此 Native 待辦，不宣稱規則已生效。
+
 ## 2026-10-14 G8L-171 新 main 轉蛋發布准入候選
 
 PR #59 已合併至 main `c7f6e98d`，2145 個私有素材已發布且遠端 SHA 核對通過。PR #61 以同一 Web/tooling SHA、精確 `refs/heads/pin/gacha-web-<sha8>` 及交易前綴綁定新轉蛋 private-add，保留原 owner、HP60 FINALIZED/fence41、Native/SQL 與 exact admission。gb-gacha27 修正審查三項 finding：新的 WEB<sha4> 判定只限 gacha private-add，保留歷史 6B18；非 gacha `c7f6e98d` WEB_ONLY 維持 legacy tooling 並通過 source checks。新回歸修正前 FAIL，修正後直接相關測試 121/121 PASS；負例比對特定錯誤碼，補 assets、mutation scope、adapter 與大小寫 SHA 變異，先決條件文件同步更新。PR #61 等 Opus delta review，Production 寫入 0，部署與 LIVE Browser 尚未執行，抽獎／兌換 LOCKED。
