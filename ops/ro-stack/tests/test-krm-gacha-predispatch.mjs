@@ -13,6 +13,13 @@ import {krmSqlSchemas} from '../krm-authority-adapter.mjs';
 import {manifestDigest} from '../web-complete-manifest.mjs';
 import {verifyFailedClosureTerminal,failedClosurePacket,verifyFailedClosurePacket,consumedFailureCount} from '../krm-g95-failed-closure.mjs';
 const json=v=>JSON.stringify(v,null,2)+'\n';
+test('existing contract, release data and CLI import orders retain JSON output',()=>{
+  for(const file of ['krm-executor-contract.mjs','krm-release-data.mjs']){
+    const url=new URL('../'+file,import.meta.url).href;
+    const r=spawnSync(process.execPath,['--input-type=module','--eval',`await import(${JSON.stringify(url)}); console.log(JSON.stringify({result:'PASS'}));`],{encoding:'utf8',windowsHide:true});
+    assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).result,'PASS');
+  }
+});
 function fixture(t){
   const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'gacha-predispatch-')));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

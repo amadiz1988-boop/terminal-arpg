@@ -74,7 +74,7 @@ function publication(c){
   const identity=canonicalLiveAuthority(c.releaseData,{recoveryAction:c.action});
   check(identity.gacha_recovery?.schema_version===GACHA_CLOSURE_SCHEMA,'GACHA_CLOSURE_ADMISSION_REQUIRED');return identity;
 }
-const meta={journal:'journal.json',state:STATE,lease:KRM_LEASE,pending:KRM_PENDING};
+const meta={journal:'journal.json',get state(){return STATE;},get lease(){return KRM_LEASE;},get pending(){return KRM_PENDING;}};
 function documents(c,originals){return Object.fromEntries(Object.keys(meta).map(k=>{
   const f=k==='journal'?at(c.txRoot,meta[k]):at(c.root,meta[k]);
   if(originals)return [k,originals[k].value];
