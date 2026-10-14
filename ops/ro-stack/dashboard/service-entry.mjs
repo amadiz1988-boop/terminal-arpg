@@ -1,5 +1,6 @@
 import {ServiceEntrySession} from './service-entry-session.mjs';
 import {createServiceMedia} from './service-entry-heimdall.mjs';
+import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
@@ -61,8 +62,7 @@ function paint(state, detail) {
     state === 'WAITING_MEDIA' ? '角色已抵達，正在完成傳送。' : `正在前往${titles[view.kind]}，等待伺服器確認。`;
   if (state === 'ERROR') {
     stopMedia(); view.transition.hidden=false; view.panel.dataset.serviceError = String(detail || '');
-    if(detail==='SERVICE_ANIMATION_INCOMPLETE')view.status.textContent='傳送動畫未能完整播放，請重試播放；角色狀態將重新核對。';
-    if(detail==='SERVICE_PREVIOUS_ENTRY_PENDING')view.status.textContent='前一次服務仍在核對，請返回該服務重試。';
+    view.status.textContent = serviceEntryMessage(detail);
   }
   if (state === 'CLOSED') {
     view.previewMount=null;
