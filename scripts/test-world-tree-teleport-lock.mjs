@@ -396,15 +396,17 @@ test('H2: a service entry never submits after losing the shared lock', async () 
   assert.match(serviceEntryMessage('WORLD_TREE_TELEPORT_BUSY'), /世界樹傳送正在進行/);
 });
 
-test('supply interruption (12:05): a service entry stops the supply cycle first, then enters', async () => {
+test('G8L-227 F1: supply interruption sends service_enter on the current revision without stop or waiting', async () => {
   const h = serviceHarness({supplyPolls: 2});
   await h.enter();
-  assert.deepEqual(h.log.slice(0, 2), ['STOP:stop', 'ENTER:rev=6'], 'stop first, enter on the fresh revision');
-  // Native refuses to interrupt (stop never takes effect): no entry is sent, Chinese reason shown.
+  assert.deepEqual(h.log, ['ENTER:rev=5', 'ERROR:TEST_END']);
+  // Supply readback can remain active: Native receives the interrupting intent immediately.
   const stuck = serviceHarness({supplyPolls: 1e9});
   await stuck.enter();
-  assert.deepEqual(stuck.log, ['STOP:stop', 'ERROR:SUPPLY_IN_PROGRESS']);
-  assert.match(serviceEntryMessage('SUPPLY_IN_PROGRESS'), /中斷補給/);
+  assert.deepEqual(stuck.log, ['ENTER:rev=5', 'ERROR:TEST_END']);
+  const lost = serviceHarness({supplyPolls: 1e9, owns: () => false});
+  await lost.enter();
+  assert.deepEqual(lost.log, ['ERROR:WORLD_TREE_TELEPORT_BUSY']);
   // No entry stays disabled during supply.
   for (const file of ['world-tree-return.mjs', 'service-entry.mjs', 'gacha-shell.mjs'])
     assert.doesNotMatch(dash(file), /SUPPLYING|補給中，請稍候/, file);
