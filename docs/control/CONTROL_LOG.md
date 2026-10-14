@@ -1,3 +1,15 @@
+## 2026-10-15T05:38:58.0241228+08:00 | G8L-125 | g125-merge-run START
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端實際模型未另量測。
+- 原始需求：依序合併 Native #16 exact f98a7917aa90e1d752361cf3d95a1354d21260f6、Web #96 exact 469b23237b9d68887ba52408cc2da57b273cfdcb；Web 與 main 衝突時 merge main、不 rebase，完整本機 ci.yml 只計相對 main 新失敗，fresh-context exact-head CLEAN 後合併。
+- 已核對兩個遠端 head 相符；Native 前輪 RESULT/獨立審查 CLEAN。Web main #100=27ef2571103b7ab962da3b0295321c80fde89e5f，merge-tree 確認 source-policy 一檔衝突。
+- 所有產品與治理 clone 在 E:/codex-task-data/g125-merge-run；CI/npm cache/TEMP/TMP 同根 E:。C: 只小型 PROMPT/RESULT/log。容量 E: 實測約 472GB free，正式 guard 接續執行；clone 前已有唯讀磁碟容量量測，未宣稱 guard 先於 clone。
+- 每次合併前核對無其他 open MERGE START，置頂 MERGE START 單檔推送 control-log，使用 body-file 張貼指定 PR 授權文字，再 match-head 合併。
+- 僅準備單項部署 v2 的清單、來源增量、備份計畫與 staged artifacts。Native/Web 同項共同部署，map exe 置換等使用者醒來；本 run 不停止服務、不啟動遊戲 runtime、不寫正式 DB、不置換 Production。
+- 指定 skill connector 回 INVALID_ARGUMENT AiPrompt not found，已找到本 repo 使用者核准現行 docs/project-control/single-item-deploy-v2.md，依該正式版本執行。
+- Linear 外部留言未獲直接授權，本 run 不發；本任務已授 PR 留言照常執行。無 force、無 main push、無保護變更、無終止他人程序，hidden 子程序。
+- 本筆自身 commit/push 尚未執行；下一步 START push、merge gate、Native merge，再 Web 同步/CI/review/merge，最後部署準備及 RESULT。
+
 ## 2026-10-15T05:33:21.4738027+08:00 | G8L-102 | main-ci-baseline-run FINAL；cleanup BLOCKED_BY_POLICY
 
 model=gpt-6.1-sol effort=ultra；本run launcher已核對。
