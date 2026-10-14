@@ -1,3 +1,15 @@
+## 2026-10-14T12:42:32.155+08:00 | G8L-171 | PR_B OBSERVED DIAGNOSTICS START
+
+來源：prb-diag-run/PROMPT.md 已以 UTF-8 完整讀取，專案管家 12:39 裁示。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源 prb-diag-run/launch.ps1。
+
+範圍卡：在 observed() 拒絕時新增 write-once failure evidence，保留完整 process list 與每項 expected/actual PID、CreationDate、count；核對 precheck 與 in-lock sampling，只有具體根因才最小修正並加測試。驗收為 full local CI exact-head LOCAL_CI_PASS、Opus 同 head CLEAN、MERGE START 同步成功後 admin merge，最後在 executor.lock 與 pid35788 安全条件成立時以 merged main 對單一交易 close 一次並唯讀核驗。問題等級正確，預估工具與直接測試 3 至 5 檔約 200 行；遊戲規則、UI、額外部署與手改 transaction/lease 不在範圍。
+
+開始狀態：gb-tooling2-f1171f76 clean，HEAD/origin main acaddfcfd338ac4c14699730034692026b7f3e23，原分支 fix/G8L-169-gacha-predispatch-close。使用者明授建立 fresh worktree 與 fix/G8L-171-prb-observed-diagnostics，branch slot 可用；容量 preflight 待執行，分支/worktree/產品修改/CI/PR/review/merge/close 尚未執行。全專案進行中分支數未確認。
+
+LAST_GOOD：canonical precheck 在 12:29 至 12:30 PASS。CURRENT：先前 close 鎖內 observed() 回 GACHA_CLOSURE_RUNTIME_DRIFT，未保存當次程序细項。原事故具體失敗項與根因【資料不足，無法確認】，後測 PASS 不回推原失敗成功。既有 g8l169-gacha-predispatch-close 登記工具與 fixture 可用，本輪先重現拒絕及取樣再補診斷。
+
+Production 寫入/close/restart=0。本筆單獨 CONTROL_LOG commit -F、普通 push 並核對遠端，接著 Linear G8L-171 同文留言核讀。日誌自身 SHA/同步結果提交後保存於 run；執行結果不預報。下一步：容量 guard、fresh source worktree、targeted regression、最小修改、完整 CI、PR 與 exact-head Opus review；review 請求後停止產品推送，每 3 分鐘輪詢最多 90 分鐘。
+
 ## 2026-10-14T12:35:58.9403960+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW START
 
 任務來源：pr6-review-run/PROMPT.md，已以 UTF-8 全文讀取。指定審查 amadiz1988-boop/ghost-island-rathena PR #6，head 8bb0df85817ebd235514c472b4b3262eb0d54e1a。launch.ps1 啟動參數為 gpt-6.1-sol、model_reasoning_effort=ultra、service_tier=default。
