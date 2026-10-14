@@ -9,6 +9,11 @@ R1 補上待確認原指令的查詢與冪等重試入口，沿用同一 UUID、
 接續遠端 `700d4e1c`，貨幣 60000、NORMAL／BOSS／MVP 比例 1／10／50、709 張 CONFIRMED 清單、每次 1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除均依最後定案。卡片選擇沿現有 `/api/kafra` Native 格位與共用卡池，傳送原 inventory／storage index、generation、itemIdentity；單一指令只扣一個格位。預覽十抽跨級距逐抽計價、週一 00:00 台灣時間重置；LIVE 價格與週計數仍只顯示 Native 報價。
 
 CONFIRMED 必須核對同一 UUID、完整巢狀 identity、原 payload 及 `/api/kafra` 的 generation、來源餘量與貨幣餘額才顯示兌換完成。UNCERTAIN 保留原指令，禁止重送及普通 REJECTED 解鎖。Native 另一窗在既有 `4d0d77b6` 上修政策；目前仍未提供 Web 可用的 admission／wallet／prices 讀模型，抽獎執行器也未交付，Web available 保持 false。功能狀態 `BLOCKED_NATIVE_CONTRACT`；全 CI 未通過前不推產品 head，不開 PR、不合併、不部署。當次 CI、Browser fixture 與 Git 結果見 run `g125-web-run/RESULT.md`，詳細來源見[交易對接紀錄](research/gacha-web-transaction-v1.md)。
+
+## 2026-10-15 G8L-227 PR #91 服務入口失敗額度修正
+
+決鬥／PK 明確拒絕不消耗重試額度；角色／服務額度保留於目前頁面，重新整理及成功掛載服務後清零。舊 sessionStorage 失敗額度於進入時清除，保留指令、receipt 與返回來源的恢復契約。三次上限與返回按鈕維持，來源與 DOM fixture 驗證由 `scripts/test-service-entry-context.mjs` 覆蓋；本批未部署，真實 Player Browser 與 Production 驗收未執行。
+
 ## 2026-10-14 G8L-184 測試工具重做來源候選
 
 已推送 `fix/G8L-184-tooling` 並開立 [PR #70](https://github.com/amadiz1988-boop/terminal-arpg/pull/70)，從封存 #54 重用測試程式並修正 READY 假覆蓋、租約先後順序、202 終態檢查、空延遲結果、過期樣本准入及 SQL 連線前目標檢查。工具提供自動 AST 動作盤點、來源 client 雙向情境、離線測試租用／還原、分段延遲／趨勢、一頁摘要與 Browser-last；用法及實際證據界線見[測試工具手冊](testing/TEST_TOOL_MANUAL.md)。依 Opus release 審查及管家 17:13 裁定，package.json 保持與 `906403e3` 相同，CI 直接呼叫 vitest；npm tooling scripts 延至 G8L-215，轉蛋上線後與下一次重新認證一起處理。舊測試分支已由 `archive/G8L-184-test-tooling-v1`（`02c970e6`）封存；production-gate 必須指定 `--root`，未給即退出。PR 待差異複審及中控合併；Production 寫入及部署為 0；完整入口涵蓋、Native GM／郵件、部署趨勢採用與真實 TEST_PLAYER／Browser 驗收維持未完成。
