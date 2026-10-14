@@ -1,3 +1,15 @@
+## 2026-10-14T19:32:35+08:00 | G8L-216 | G8L-216: PR 76 硬規則改新路徑與 reload／備份還原 hook RESULT（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 2d3a817、Linear f8365171。授權：專案管家 18:59 裁示。
+- PR #76 新 head 28e716416c0b2eccadebbccd2c3952eb32c76207（ce170a0d → 196500f hooks → b4a7a38b 硬規則改版 → 28e71641 獨立 re-pin CONTINUATION_SELF_CHECK_PIN 至 b4a7a38b）。未 rebase、未 amend、未 force push。
+- 規則：AGENTS.md 與 docs/project-control/agents-pc-dispatch.md 的 GitHub First Production 改為新路徑（移除 exact SHA pin、lease、fence/drift 比對、release identity 重認證；只留玩家資料寫入才備份、一鍵回滾、玩家資料保護；單項部署、不翻歷史、部署前影響／相依檢查、部署後只驗變更區塊+TEST_PLAYER smoke）；保留禁讀正式機目錄；註明 #76 合併前正式機沿用舊流程，Native 原始碼／npc/**／private-assets/** 合併後仍走舊流程。另增 decision-log 2026-10-14-g8l-216-github-first-single-item.md。
+- Hooks：--commands 提供 reload／backup／restore／applyData／dataCheck；設定部署保留前一版、回滾換回並再 reload，不備份；資料部署先 backup、回滾 restore。repo 內無安全的 rAthena reload 機制，正式 reload 指令需外部提供。TEST_PLAYER smoke（login→session→state automation.running→logout），帳密只在執行時讀 .ro-secrets\test-player.env，輸出一律 redact；Claude 未讀取該檔內容。
+- 測試（同機 main e4fa1ed3 vs head）：KRM main 583/586（2 fail）、head 594/596（1 fail，同為 Windows CRLF token port，Linux CI 跳過）；re-pin 前 NOT_TOOLING 等 4 項失敗，re-pin 後 PASS；Structure PASS（AGENTS.md 399 行）；Scenario dry-run exit 0；vitest 133/133。新增 3 測試（共 10）。
+- 非正式實跑（rehearsal2，main 展開的暫存目錄，事後已清除）：PASS。單一設定檔 conf/battle/rehearsal-g8l216.conf 部署 DEPLOYED 588 ms（hash e96bc709→a0bceb9b，backup=null，前一版存 prev/）、reload stub 2 次、回滾 ROLLED_BACK 210 ms（hash 回 e96bc709）。smoke 打本機 stub API 以假帳密通過，未接真實 runtime，輸出與紀錄無假帳密外洩。
+- 待決：test-player.env 鍵名未核對（工具接受 RO_TEST_PLAYER_USERNAME／TEST_PLAYER_USERNAME／USERNAME 與對應 *_PASSWORD）；AFK smoke 前提為 TEST_PLAYER 已在掛機；正式 rAthena reload 與 DB 備份／還原指令需決定由誰提供；正式 smoke 只在 #76 合併後首次使用時實跑。請 Codex sol 差異複審。
+- 未部署正式機、未 merge、未讀正式機目錄、未輸出帳密、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-216
 ## 2026-10-14T19:30:36.534+08:00 | G8L-171 | RESULT BLOCKED：PR74 已合併，fence43 dispatch 前 runtime 穩定性未成立
 
 model=gpt-6.1-sol effort=ultra。來源專案管家19:08授權及本次使用者指示。自有新clone fence43-rerun-run/repo，detached canonical main 1fa61ab18c596363ce73f011b3ea04330d0c34a9。
