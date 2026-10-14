@@ -4,6 +4,10 @@
 
 `/api/gacha` GET 與 queue admission 接入 Native `persistent_agent_live_gacha`，核身分、revision、generation、SQL 時鐘 freshness 與台灣週界。Native 補 draw／redeem 准入；Web 單抽／十連各自沿 Native 判斷。DRAW CONFIRMED 與原 UUID／payload、扣幣／週計數／generation 不變式和完整 Native inventory 增量一致後，才清 pending、刷新錢包並呈現原 reveal 結果。測試包含生產 Native helper 輸出與 Web 契約交叉核對。本項仍為 source candidate，未合併、未部署、未執行 DB 或旗標變更；真實 Player／Browser／Production 驗收未執行。
 
+## 2026-10-15 G8L-230 音量遷移部分失敗重跑修正
+
+一次性音量 UPDATE 以 sound 欄位定義判斷，接著依序 guarded ALTER sound、music。sound 成功、music 失敗後重跑會略過 UPDATE，保留玩家刻意設定的 40/70。離線測試執行實際啟動片段，涵蓋部分失敗重跑、舊預設、全新與已完成狀態的兩次執行；工具登記為 `g230-guarded-volume-migration`。本批限來源修正與離線驗證，正式 DB、服務、部署與玩家驗收未執行。
+
 ## 2026-10-15 G8L-125 Web PR #96 複審修正
 
 R1 補上待確認原指令的查詢與冪等重試入口，沿用同一 UUID、revision 與完整 payload；UNCERTAIN 保留查詢並禁止重送。reload 的精確 `404 command_not_found` 清除尚未確認的 pending；UNCERTAIN 保持鎖定。R2 由隔離 preview server 精確提供 resolver 與 Kafra contract，預覽 module graph 四檔回歸通過。四個新增 lint 診斷已修，main 既有診斷獨立列管；main 已透過 merge 納入。Native #16 依賴、正式 Browser／Player 與部署驗收仍未完成，PR 保持待審且不合併。實際命令、獨立複審及推送收據見 `g125-web-fix2-run/RESULT.md`。

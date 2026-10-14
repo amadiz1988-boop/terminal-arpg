@@ -11,6 +11,8 @@ G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界
 2. 確認來源：記完整 commit、來源增量及各產物。Native 建置嵌入 rev，記 exe SHA256、dirty、建置時間與必要來源增量參照。舊來源不足寫 UNKNOWN；正式基線無法確定時停報。
 3. 確認啟停：停機前記命令列、PID、session、launcher／排程、工作目錄及 PA 環境名與映射。沿用正式啟動方式；記自動重啟設定及手動啟動指令。session 0 由同 session helper 優雅停止；行程環境未直接量測就明記。
 4. 備份：候選先齊備；只備份列明檔案至 <id>/prev/<原相對路徑>，確認可讀。SQL 只 dump 受影響表；dashboard 啟動 SQL 尚在時，暫時加備份列明的 18 張表，含 inventory。SQL 同時列恢復方式；整表覆回先處理其他寫入者。
+   DB 備份只呼叫 `& .\ops\ro-stack\backup-tables.ps1 -Tables @('char','inventory') -OutputDirectory '<id>\db' -MysqldumpPath '<MariaDB bin>\mysqldump.exe'`，表名改為本項完整清單；確認 `$LASTEXITCODE -eq 0` 才接續，JSON 記路徑、bytes、SHA256，憑證由腳本讀取。
+   char／inventory 以 `--lock-tables` 備份；單一快照：一次 mysqldump 以 --lock-tables 鎖住全部列明表，產出一份 tables.sql，詳見[腳本用法](../../ops/ro-stack/backup-tables.md)。
 5. 換上：exe 先確認優雅停止、PID退出、埠釋放及自動啟動未搶先，再換檔。其他檔按相依順序切換。部分失敗恢復已動範圍並記結果，已停服務用舊版原方式啟動；SQL依預定恢復方案處理，然後停報。
 6. 啟動：只啟動／重啟本項所需服務；純瀏覽器檔按既有載入方式生效。換 map 後立即確認新行程，未自動啟動就啟動 GhostIslandRO-CanonicalMap；等原launcher結束再啟動，並核對唯一實例。停止失敗就停報。
 7. 確認在線：限既定等待時間，查正確路徑、新PID及埠OwningProcess；3307、6901、6122、5122、8788記現況，/api/health須回ok:true。map另查本次connected。觀察失敗記UNKNOWN，無關服務原有異常另列。

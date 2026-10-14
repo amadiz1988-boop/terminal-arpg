@@ -52,7 +52,7 @@ export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
     'combat-sse cr-supply-config-test ' +
-    'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing ' +
+    'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
     'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate ro-asset-resolver ' +
     'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
