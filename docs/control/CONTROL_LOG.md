@@ -1,3 +1,8 @@
+## 2026-10-14T14:34:42+08:00 | G8L-202 | Native PR RESULT
+
+Refs G8L-202
+Pushed fix/G8L-202-native-ci-baseline (normal push, no force) at head a372fd69b49cce755ab58a3614c5f233f3c2948a. Opened PR #8 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/8 to main (open only, not merged). Base main efd82db5: 84 entries / 20 failing; head: 84/84 pass; only tools/ changed (24 files); Release x64 pass. Linear G8L-202 -> In Review.
+
 ## 2026-10-14T14:36:00+08:00 | G8L-191 | Native PR #7 push 事後記錄（after-the-fact record）
 
 這是事後補記，不是推送前寫的 START。
