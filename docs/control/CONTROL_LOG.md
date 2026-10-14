@@ -1,3 +1,19 @@
+## 2026-10-14T20:04:20.157+08:00 | G8L-212 | PR #72 RESULT BLOCKED 並行部署 owner 衝突
+
+STATUS: BLOCKED PR #72 已由 pr75-m1b-run 並行合併，Web 部署 owner 尚未完成協調。
+
+- 初查 #72 OPEN，head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50；CLEAN／LOCAL_CI_PASS 沿用 pr72-delta4-run/DONE.md。model=gpt-6.1-sol effort=ultra，依本 run launch.ps1。
+- 本 run MERGE START=f747df7fe792f89eb7ec4fc997d0fe0c0a7724ac 已普通 push，Linear id=67f31362-2c51-4b79-89ae-d336daf13cee 同文核讀成功。合併前再查已 CLOSED／MERGED，故本 run merge API 呼叫 0。
+- #72 merge SHA=6678ce857216781f798ae715fada05ddfdcb2f9e，GitHub merged_at=2026-10-14T20:01:02+08:00，Git 第二父提交符合指定 head。使用者 08:49 授權，以本機 CI 代替。另一 run 的 MERGE START=0f0383fe11154e74166b9873f1744e7546c04782，遠端日誌及 merge message 對應 pr75-m1b-run，該派工也包含 Web 靜態部署。
+- 本 run MERGE DONE 核讀紀錄=bb8d17aad407207e18537686513085421266ea9a，已普通 push、遠端原文核對與零衝突標記；僅記錄外部合併事實。
+- 依遇到不確定即 BLOCKED 停止規則，已寫 BLOCKED.txt，未競爭部署、未重複合併、未操作另一 run／其程序／其他 PR。fence43-retry-run/EXITED.txt 於20:01:47仍不存在；因 owner 衝突先停止，未進入部署前 60 秒／最長90分鐘輪詢，未宣稱等候逾時。
+- 部署 id=NOT_RUN；備份路徑=NOT_RUN；回滾=NOT_RUN；production 讀寫=0；首頁、favicon、apple-touch-icon、manifest 的 URL／status／latency=NOT_RUN；實際 JS bundle 檔名與 cancelPendingTap／MapZoom 命中=NOT_RUN。Browser／iPhone 實機=NOT_RUN。未以 source 或 HTTP 替代玩家 UI 驗收。
+- 日誌僅修改 docs/control/CONTROL_LOG.md，UTF-8、commit -F、push 前 pull --rebase、普通 push、bc9a3a33 祖先保留、_tmp_clog.md 未動。產品來源零修改／零提交，無 Native build、重啟、map-server／玩家資料操作、transaction／lease 手改、憑證讀取或 scripts/__pycache__ 操作。
+- 交付：BLOCKED.txt、RESULT.md、MERGE_RECEIPT.json、各階段 log／patch／receipt／留言回執留本 run，不推產品 Git。獨立 clone 及 detached checkout 保留；checkout 的 Git LFS 原子讀取在途時不終止 git。全專案進行中分支數未確認。
+- finding處置：並行 owner 衝突 RETURN_TO_USER，需中控確立唯一 #72 靜態部署 owner、確認交疊鏈退出，才能沿原工具／等待／備份／驗證／回滾鏈接續。此輪不重開 review、不新增部署工具。
+- 本筆 RESULT 提交／推送與最終 PR／Linear 留言在寫入時尚未執行，push 核讀成功後才發；最終 SHA／id 保存 RESULT.md。
+
+
 # 2026-10-14T20:03:42.892+08:00 | G8L-145、G8L-212 | MERGE START：PR #75 固定 head 合併嘗試
 
 - model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1；依專案管家 19:48 裁定。使用者 08:49 授權，以本機 CI 代替。
