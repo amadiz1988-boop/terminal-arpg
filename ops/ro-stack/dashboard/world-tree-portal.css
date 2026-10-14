@@ -14,3 +14,10 @@
   .world-tree-portal { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 8px 10px; }
   .world-tree-portal > button { flex-direction: column; align-items: flex-start; min-height: 88px; padding: 8px; }
 }
+/* G8L-197 bounded travel overlay for 「回世界樹」 and off-hub 轉蛋; below the arrival toast (1300). */
+.world-tree-travel-overlay { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: rgb(0 0 0 / 72%); color: #fff; touch-action: none; }
+.world-tree-travel-overlay[hidden] { display: none; }
+.world-tree-travel-overlay p { margin: 0; padding: 12px 18px; font-size: 16px; border: 1px solid #c9b780; background: #213329; }
+@media (max-width: 420px) {
+  #game .hunt-toolbar .hunt-actions .hunt-action { padding: 0 7px !important; font-size: 12px; }
+}

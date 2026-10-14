@@ -1,4 +1,5 @@
 /** Configuration contract only. rAthena remains execution authority. */
+import { validatePotionWeights } from './supply-weight-policy.mjs';
 export const CONFIG_VERSION = 1;
 export const clone = (value) => JSON.parse(JSON.stringify(value));
 export const SUPPLY_RULE_ACTIONS = Object.freeze(['default', 'ignore', 'discard', 'sell', 'store', 'keep']);
@@ -216,6 +217,7 @@ export function validateCanonicalConfig(config) {
   for(const [path,fixed] of [['supply.tools.butterflyWing',FIXED_POLICY.butterflyWing],['combat.travel.flyWing',FIXED_POLICY.flyWing],['combat.loot',FIXED_POLICY.loot]]) {
     for(const [key,value] of Object.entries(fixed)) if(getConfigPath(config,`${path}.${key}`)!==value) fail(`${path}.${key}`,'固定政策不可變更');
   }
+  errors.push(...validatePotionWeights(config.supply?.potionWeights, config.supply?.weightTriggerPercent));
   return errors;
 }
 export function assertCanonicalConfig(config) {

@@ -19,7 +19,8 @@ export class ServiceEntrySession {
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
   detach() { this.generation++; this.busy = false; }
-  async enter(serviceKind, charId, play, {restore = false, controllerHint = null} = {}) {
+  // owns(): the caller's World Tree lock token is still held; checked before every side-effect POST.
+  async enter(serviceKind, charId, play, {restore = false, controllerHint = null, owns = () => true} = {}) {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
     const ticket = ++this.generation, current = () => ticket === this.generation;
@@ -65,6 +66,8 @@ export class ServiceEntrySession {
           controller = await this.request(`/api/ro/agents/${charId}/controller`);
           if (!current()) return false;
         }
+        // Native service_enter interrupts supply/combat and owns teleport/fees.
+        // Submit that one intent immediately; stale supply readback cannot gate it.
         if (ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
             ownership.ownershipState !== 'SERVER_AGENT' || !ownership.agentEnabled) throw Error('SERVICE_OWNER_UNAVAILABLE');
         const body = {action:'service_enter', commandId:this.newId(), expectedRevision:ownership.revision, serviceKind};
@@ -74,6 +77,7 @@ export class ServiceEntrySession {
         if(restore && presentation==='DEFERRED')throw Error('SERVICE_CONTROLLER_UNAVAILABLE');
         if (presentation === 'FULL') startMedia();
         serviceEntryPayload(body); intent = {charId, presentation, ...body};
+        if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
         try {
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
@@ -98,6 +102,7 @@ export class ServiceEntrySession {
           // Lost POST before admission: replay the SAME persisted intent once.
           // Native/Web dedupe keeps it one logical operation even if admission raced.
           const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
+          if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
           await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
           if (!current()) return false;
@@ -112,7 +117,7 @@ export class ServiceEntrySession {
         }
         if (command.status === 'CONFIRMED') {
           terminalConfirmed = true;
-          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}`),
+          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`),
             this.request(`/api/ro/agents/${charId}/controller`)]);
           const [snapshot, controller] = await readback();
           if (!current()) return false;

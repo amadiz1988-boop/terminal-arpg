@@ -16,6 +16,7 @@ import {KRM} from '../krm-release-identity.mjs';
 const H=c=>c.repeat(64),S=c=>c.repeat(40);
 test('HP60-shaped rehearsal passes end-to-end on a temp root and cleans up',async()=>{
   const r=await runRehearsal({faults:{continuation:s=>{
+    // Measure the real Git diff of this rehearsal's tooling-only fixture.
     s.realDiff=d=>realContinuationDiff(d,s.repo.dir,s.repo.pinned);
   }}});
   assert.equal(r.result,'PASS',JSON.stringify(r.failures));assert.equal(r.mode,'NON_PRODUCTION_REHEARSAL');
@@ -26,6 +27,8 @@ test('HP60-shaped rehearsal passes end-to-end on a temp root and cleans up',asyn
   assert.equal(by.pin_facts.head_published,true);assert.equal(by.capacity.kind,'copy_plan');
   assert.ok(by.continuation.changed_paths.includes('ops/ro-stack/krm-release-executor.mjs'));
   assert.equal(by.continuation.real_diff.status,'TOOLING_ONLY');
+  assert.equal(by.continuation.real_diff.pin,by.pin.pinned);
+  assert.ok(by.continuation.real_diff.paths>0);
   assert.equal(by.authority.executor_sha,by.pin.pinned);assert.equal(by.finalize.verifier_executor_sha,by.pin.pinned);
   assert.equal(by.browser.ignored_console_errors,2);
   assert.deepEqual(r.not_covered,[...NOT_COVERED]);assert.ok(r.not_covered.length>0);

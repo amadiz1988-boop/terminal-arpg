@@ -40,7 +40,7 @@ describe('native SERVER_AGENT combat log projection', () => {
     });
     expect(line).toBe('Target Monster 波利 (1002) died');
     // The last-good renderer's own regex must still match the native line.
-    expect(/Target Monster (.+?)(?:\s+\(\d+\))? died/.exec(line)?.[1]).toBe(
+    expect(/Target Monster (.+?)(?:\s+\(\d+\))? died/.exec(line ?? '')?.[1]).toBe(
       '波利',
     );
   });
@@ -62,7 +62,7 @@ describe('native SERVER_AGENT combat log projection', () => {
     });
     expect(line).toBe('Item added to inventory: 傑勒比結晶 (909) x 3');
     expect(
-      /Item added to inventory: (.+?) \(\d+\) x (\d+)/.exec(line)?.slice(1),
+      /Item added to inventory: (.+?) \(\d+\) x (\d+)/.exec(line ?? '')?.slice(1),
     ).toEqual(['傑勒比結晶', '3']);
   });
 
@@ -110,10 +110,10 @@ describe('native SERVER_AGENT combat log projection', () => {
     });
     expect(line).toBe('You attack Monster 波利 (4567) (Dmg: 42)');
     // The last-good damage renderer must still parse the native HIT line.
-    expect(/Monster (.+?) \((\d+)\)/.exec(line)?.slice(1)).toEqual([
+    expect(/Monster (.+?) \((\d+)\)/.exec(line ?? '')?.slice(1)).toEqual([
       '波利',
       '4567',
     ]);
-    expect(/\(Dmg: ([^)]+)\)/.exec(line)?.[1]).toBe('42');
+    expect(/\(Dmg: ([^)]+)\)/.exec(line ?? '')?.[1]).toBe('42');
   });
 });

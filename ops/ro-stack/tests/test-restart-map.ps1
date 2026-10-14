@@ -1,8 +1,8 @@
 [CmdletBinding()]
-param()
+param([string]$EvidencePath)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '..\restart-map.lib.ps1')
-$root=Join-Path ([IO.Path]::GetTempPath()) ('g217-'+[guid]::NewGuid().ToString('N'))
+$root=Join-Path ([IO.Path]::GetTempPath()) ('g231-'+[guid]::NewGuid().ToString('N'))
 $results=[Collections.Generic.List[string]]::new()
 $mock=@{failedLayer='SETUP'}
 function Assert-Case([string]$Name,[scriptblock]$Check){
@@ -22,6 +22,7 @@ function Get-CimInstance {
   if($mock.gone -or ($mock.vanishAfterProbe -and $mock.probeCalls -gt 1)){return}
   if($Filter -like "Name=*"){if($mock.fullEntry -and -not $mock.signaled){return $mock.oldProcess};return}
   if($Filter -eq 'ProcessId=9001'){return $mock.oldProcess}
+  if($mock.reuseAfterProbe -and $mock.probeCalls -gt 1){$mock.mapProcess.CreationDate=[datetime]::UtcNow}
   return $mock.mapProcess
 }
 function Get-NetTCPConnection {
@@ -30,9 +31,10 @@ function Get-NetTCPConnection {
   if($mock.portOwner){[pscustomobject]@{OwningProcess=$mock.portOwner}}
 }
 function Reset-Scenario {
-  $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath='fixture-map.exe'}
+  $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath='fixture-map.exe';CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
   $mock.gone=$false;$mock.vanishAfterProbe=$false;$mock.probeCalls=0
   $mock.portOwner=9002
+  $mock.reuseAfterProbe=$false
 }
 function Wait-Fixture {
   Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5
@@ -90,70 +92,311 @@ try{
   Assert-Case 'missing-ready-message-timeout' {[IO.File]::WriteAllText($log,'Successfully logged on to Char Server');Expect-Error 'MAP_READY_TIMEOUT' {Wait-Fixture}}
   Assert-Case 'stale-other-log-timeout' {[IO.File]::WriteAllText((Join-Path $root 'old.log'),$ready);[IO.File]::WriteAllText($log,'');Expect-Error 'MAP_READY_TIMEOUT' {Wait-Fixture}}
   Assert-Case 'exit-between-probes-rejected' {[IO.File]::WriteAllText($log,$ready);$mock.vanishAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_EXITED' {Wait-Fixture};Reset-Scenario}
+  Assert-Case 'pid-generation-change-between-ready-probes-rejected' {$mock.reuseAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture};Reset-Scenario}
+  Assert-Case 'expected-generation-mismatch-rejected' {Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -ExpectedCreationTicks ([datetime]::UtcNow.Ticks)}}
 
-  # Run the actual entry with fake disk state and mocked commands, including a
-  # nonzero signal-helper exit. Only the fixture's filesystem is accessible.
+  # The real entry/launcher run against fixture files and mocked OS commands.
+  # Deny every process start except the launcher's fake map child; no OS task,
+  # service, process, socket, production state or DB is touched by this suite.
   $entry=Join-Path $PSScriptRoot '..\restart-map.ps1'
-  $mock.entryRoot=[IO.Path]::GetFullPath((Split-Path $entry))
-  $mock.fullEntry=$true;$mock.signaled=$false
-  $mock.oldProcess=[pscustomobject]@{ProcessId=9001;ExecutablePath='fixture-map.exe'}
-  function Join-Path {
-    param($Path,$ChildPath)
-    if($Path -eq 'C:\Users\Administrator\ghost-island-production\ro-stack'){$Path=$root}
-    if($Path -eq $mock.entryRoot -and $ChildPath -notlike '*.lib.ps1'){$Path=$root}
-    Microsoft.PowerShell.Management\Join-Path $Path $ChildPath
-  }
-  function Get-Process {param($Id,$ErrorAction);return}
-  function Start-Process {
-    param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
-    Require ($WindowStyle -eq 'Hidden') 'VISIBLE_PROCESS_REQUESTED'
-    [IO.File]::WriteAllText($RedirectStandardError,'')
-    if($FilePath -eq 'fixture-map.exe'){
-      [IO.File]::WriteAllText($RedirectStandardOutput,$ready)
-      return [pscustomobject]@{Id=9002;ExitCode=123}
-    }
-    Require ($FilePath -like '*\powershell.exe') 'UNEXPECTED_PROCESS_REQUESTED'
-    $mock.signaled=$true
-    [IO.File]::WriteAllText($RedirectStandardOutput,'GRACEFUL_SIGNAL_SENT')
-    $helper=[pscustomobject]@{ExitCode=$mock.helperExit}
-    $helper|Add-Member ScriptMethod WaitForExit {param($Milliseconds);return $true}
-    $helper|Add-Member ScriptMethod Refresh {}
-    return $helper
-  }
+  $launcherEntry=Join-Path $PSScriptRoot '..\map-launcher.ps1'
   $runtime=Join-Path $root '.local\ro-stack'
-  [IO.Directory]::CreateDirectory((Join-Path $runtime 'logs'))|Out-Null
-  [IO.Directory]::CreateDirectory((Join-Path $root 'ops\ro-stack'))|Out-Null
+  $logs=Join-Path $runtime 'logs'
+  $native=Join-Path $runtime 'rathena'
+  $mapExe=Join-Path $native 'map-server.exe'
   $statePath=Join-Path $runtime 'state.json'
-  [IO.File]::WriteAllText($statePath,'{"processes":[{"name":"map","id":9001,"path":"fixture-map.exe","stdout":"old","stderr":"old"}]}')
-  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122}')
-  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\graceful-console-signal.ps1'),'# fixture')
-  [IO.File]::WriteAllLines((Join-Path $root 'ops\ro-stack\ro-stack.ps1'),@('      if ($server.name -eq ''map'') {','        $fixtureEnvironment=$true','      }'))
-  Assert-Case 'actual-entry-nonzero-helper-exit-ready' {
-    $mock.helperExit=-1073741510
-    & $entry -Action restart -EvidenceName 'mock-restart' -ReadyTimeoutSeconds 1 | Out-Null
-    $receipt=Get-Content -LiteralPath (Join-Path $root 'mock-restart.json') -Raw|ConvertFrom-Json
-    Require ($receipt.ready -and $receipt.new_map_pid -eq 9002 -and $receipt.signal_helper_exit_code -eq -1073741510 -and $receipt.listening -and $receipt.char_connected) 'BAD_RESTART_RECEIPT'
+  $launcherPath=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
+  [IO.Directory]::CreateDirectory($logs)|Out-Null
+  [IO.Directory]::CreateDirectory($native)|Out-Null
+  [IO.Directory]::CreateDirectory((Split-Path $launcherPath))|Out-Null
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\graceful-console-signal.ps1'),'# fixture helper')
+  Copy-Item -LiteralPath $launcherEntry -Destination $launcherPath
+  $measurements=[Collections.Generic.List[object]]::new()
+  function Write-State([int]$MapId,[string]$OutPath){
+    @{startedAt=123;processes=@(@{name='login';id=8001;path='login-fixture'},@{name='char';id=8002;path='char-fixture'},@{name='map';id=$MapId;path=$mapExe;stdout=$OutPath;stderr='fixture.err'})}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8
+  }
+  function Reset-Entry {
+    $mock.Clear();$mock.failedLayer='ENTRY'
+    $mock.oldTicks=[datetime]::UtcNow.AddMinutes(-5).Ticks
+    $mock.oldProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::new($mock.oldTicks,[DateTimeKind]::Utc)}
+    $mock.mode='entry';$mock.policy='IgnoreNew';$mock.startCount=0;$mock.unregisterCount=0
+    $mock.principal=@{UserId='SYSTEM';LogonType='ServiceAccount'}
+    $mock.tasks=@{};$mock.startAttempts=0
+    $mock.oldExitMs=100;$mock.launcherExitMs=200;$mock.newReadyMs=100
+    $mock.signalWatch=[Diagnostics.Stopwatch]::new();$mock.startWatch=[Diagnostics.Stopwatch]::new()
+    [IO.File]::WriteAllText($mapExe,'old-fixture-exe')
+    Write-State 9001 (Join-Path $logs 'old.log')
+    [IO.File]::WriteAllText((Join-Path $logs 'old.log'),$ready)
+  }
+  function Old-Alive {return (-not $mock.signaled -or $mock.neverExit -or $mock.signalWatch.ElapsedMilliseconds -lt $mock.oldExitMs)}
+  function Get-CimInstance {
+    param($ClassName,$Filter)
+    Require ($ClassName -eq 'Win32_Process') 'UNEXPECTED_CIM_CLASS'
+    if($mock.mode -eq 'launcher'){
+      if($mock.started){return $mock.mapProcess};return
+    }
+    if(Old-Alive){
+      if($mock.stalePid -and $Filter -eq "Name='map-server.exe'"){
+        return [pscustomobject]@{ProcessId=9999;Name='map-server.exe';ExecutablePath=$mapExe}
+      }
+      if($mock.pidReused -and $mock.signaled){$mock.oldProcess.CreationDate=[datetime]::UtcNow}
+      return $mock.oldProcess
+    }
+    if($mock.started -and $Filter -ne 'ProcessId=9001'){return $mock.mapProcess}
+  }
+  function Get-NetTCPConnection {
+    param($State,$LocalPort,$ErrorAction)
+    Require ($State -eq 'Listen' -and $LocalPort -eq 5122) 'WRONG_LISTENER_QUERY'
+    if($mock.mode -eq 'launcher'){
+      if($mock.started -and -not $mock.noListener){return [pscustomobject]@{OwningProcess=9002}};return
+    }
+    if(Old-Alive){return [pscustomobject]@{OwningProcess=9001}}
+    if($mock.portStuck){return [pscustomobject]@{OwningProcess=7777}}
+    if($mock.started -and -not $mock.noListener -and $mock.startWatch.ElapsedMilliseconds -ge $mock.newReadyMs){
+      return [pscustomobject]@{OwningProcess=$(if($mock.wrongOwner){7777}else{$mock.mapProcess.ProcessId})}
+    }
+  }
+  function Get-ScheduledTask {
+    param($TaskName,$ErrorAction)
+    if($mock.tasks.ContainsKey($TaskName)){
+      if($mock.swapLock){$mock.swapLock.Dispose();$mock.swapLock=$null}
+      return [pscustomobject]@{State=$(if($mock.tasks[$TaskName].running){'Running'}else{'Ready'})}
+    }
+    Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'UNEXPECTED_TASK_QUERY'
+    $state='Running'
+    if($mock.signaled -and -not (Old-Alive) -and -not $mock.taskStuck -and $mock.signalWatch.ElapsedMilliseconds -ge ($mock.oldExitMs+$mock.launcherExitMs)){$state='Ready'}
+    if($mock.started){$state='Running'}
+    if($state -eq 'Ready' -and $mock.tamperStage -and -not $mock.tampered){
+      Get-ChildItem -LiteralPath $native -Filter '*.pending'|ForEach-Object {[IO.File]::WriteAllText($_.FullName,'tampered')}
+      $mock.tampered=$true
+    }
+    if($state -eq 'Ready' -and $mock.taskDelay -and -not $mock.taskDelayed){$mock.taskDelayed=$true;Start-Sleep -Milliseconds 1100}
+    return [pscustomobject]@{State=$state;Principal=$mock.principal;Settings=@{MultipleInstances=$mock.policy};Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}
+  }
+  function Get-ScheduledTaskInfo {
+    param($TaskName,$ErrorAction)
+    return [pscustomobject]@{LastRunTime=[datetime]::UtcNow;LastTaskResult=$(if($mock.helperExit -and -not $mock.tasks[$TaskName].probe){$mock.helperExit}elseif($mock.tasks[$TaskName].running){0x41301}else{0})}
+  }
+  function New-ScheduledTaskAction {param($Execute,$Argument);return @{Execute=$Execute;Arguments=$Argument}}
+  function New-ScheduledTaskPrincipal {
+    param($UserId,$LogonType,$RunLevel)
+    Require ($UserId -eq 'SYSTEM' -and $LogonType -eq 'ServiceAccount' -and $RunLevel -eq 'Highest') 'HELPER_NOT_SESSION_ZERO'
+    return @{UserId=$UserId}
+  }
+  function New-ScheduledTaskSettingsSet {
+    param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden)
+    Require ($MultipleInstances -eq 'IgnoreNew' -and $DisallowHardTerminate -and $ExecutionTimeLimit -eq [TimeSpan]::Zero -and $Hidden) 'UNSAFE_HELPER_SETTINGS'
+    return @{MultipleInstances=$MultipleInstances}
+  }
+  function Register-ScheduledTask {
+    param($TaskName,$Action,$Principal,$Settings,$ErrorAction)
+    Require ($TaskName -like 'GhostIslandRO-MapSignal-*') 'CANONICAL_TASK_MODIFIED'
+    Require ($Action.Arguments -match '-ResultPath "([^"]+)"') 'SIGNAL_RESULT_PATH_MISSING'
+    $mock.signalResult=$Matches[1];$mock.registered=$TaskName
+    Require ($Action.Arguments -match '-ExpectedCreationTicks (\d+)') 'SIGNAL_GENERATION_MISSING'
+    $ticks=[long]$Matches[1]
+    Require ($Action.Arguments -match '-TargetPid (\d+)') 'SIGNAL_PID_MISSING'
+    $mock.tasks[$TaskName]=@{result=$mock.signalResult;ticks=$ticks;target=[int]$Matches[1];probe=($Action.Arguments -match '-ProbeOnly');running=$false}
+  }
+  function Start-ScheduledTask {
+    param($TaskName,$ErrorAction)
+    if($mock.tasks.ContainsKey($TaskName)){
+      $t=$mock.tasks[$TaskName]
+      if($t.probe){
+        if($mock.probeFails){@{status='GRACEFUL_SIGNAL_FAILED';pid=$t.target;creation_ticks=$t.ticks;error='GRACEFUL_SIGNAL_ATTACH_FAILED:5'}|ConvertTo-Json|Set-Content -LiteralPath $t.result -Encoding UTF8}
+        else{@{status='GRACEFUL_SIGNAL_PROBE_OK';pid=$t.target;creation_ticks=$t.ticks}|ConvertTo-Json|Set-Content -LiteralPath $t.result -Encoding UTF8}
+        return
+      }
+      if($t.target -ne 9001){
+        Require ($t.target -eq $mock.mapProcess.ProcessId) 'RECOVERY_WRONG_TARGET'
+        $mock.started=$false;$mock.mapProcess=$null
+        @{status='GRACEFUL_SIGNAL_SENT';pid=$t.target;creation_ticks=$t.ticks}|ConvertTo-Json|Set-Content -LiteralPath $t.result -Encoding UTF8
+        return
+      }
+      if($mock.expectCandidate){Require (@(Get-ChildItem -LiteralPath $native -Filter '*.pending').Count -eq 1) 'EXE_NOT_STAGED_BEFORE_STOP'}
+      if($mock.signalStartFails){throw 'FIXTURE_SIGNAL_START_FAILED'}
+      $mock.signaled=$true;$mock.signalWatch.Start()
+      $t.running=[bool]$mock.noSignalReceipt
+      if(-not $mock.noSignalReceipt -and -not $mock.helperExit){
+        @{status='GRACEFUL_SIGNAL_SENT';pid=9001;creation_ticks=$mock.oldTicks}|ConvertTo-Json -Compress|Set-Content -LiteralPath $mock.signalResult -Encoding UTF8
+      }
+      return
+    }
+    Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'UNEXPECTED_TASK_START'
+    if((Get-ScheduledTask $TaskName).State -ne 'Ready'){$mock.ignoredStarts++;return}
+    Require (-not (Old-Alive) -and -not $mock.portStuck) 'STARTED_BEFORE_EXIT_AND_RELEASE'
+    $mock.startAttempts++
+    if($mock.firstStartFails -and $mock.startAttempts -eq 1){throw 'FIXTURE_NEW_START_FAILED'}
+    $mock.startCount++;$mock.started=$true;$mock.startWatch.Restart()
+    $currentId=9001+$mock.startCount
+    $mock.mapProcess=[pscustomobject]@{ProcessId=$currentId;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
+    $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'-map.out.log')
+    [IO.File]::WriteAllText($out,$ready)
+    $isCandidate=([IO.File]::ReadAllText($mapExe) -eq 'new-fixture-exe')
+    if($mock.noConnected -or ($mock.candidateNotReady -and $isCandidate)){[IO.File]::WriteAllText($out,"Server is 'ready' and listening")}
+    if($mock.oldGeneration){$mock.mapProcess.CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
+    if($mock.staleLog){[IO.File]::SetCreationTimeUtc($out,[datetime]::UtcNow.AddMinutes(-1))}
+    if(-not $mock.staleState){Write-State $currentId $out}
+  }
+  function Unregister-ScheduledTask {
+    param($TaskName,[switch]$Confirm,$ErrorAction)
+    Require ($mock.tasks.ContainsKey($TaskName) -and -not $Confirm) 'WRONG_TASK_REMOVED'
+    $mock.unregisterCount++
+  }
+  function Stop-Process {throw 'FORBIDDEN_PROCESS_KILL'}
+  function Stop-ScheduledTask {throw 'FORBIDDEN_TASK_STOP'}
+  function Get-FileHash {
+    param($LiteralPath,$Algorithm='SHA256')
+    $h=Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
+    if($mock.replaceLocked -and $mock.signaled -and $LiteralPath -like '*.pending' -and -not $mock.lockInjected){
+      $mock.swapLock=[IO.File]::Open($mapExe,'Open','Read','None');$mock.lockInjected=$true
+    }
+    return $h
+  }
+  function Invoke-Entry {
+    param([switch]$WithCandidate,[string]$Action='restart')
+    $args=@{Action=$Action;ProductionRoot=$root;ReadyTimeoutSeconds=1}
+    if($WithCandidate){$args.CandidatePath=$candidate;$args.CandidateSha256=$candidateHash}
+    & $entry @args
+  }
+  function Check-Cleanup {
+    Require ($mock.unregisterCount -eq $mock.tasks.Count) 'TEMPORARY_TASK_NOT_REMOVED'
+    foreach($t in $mock.tasks.Values){Require (-not (Test-Path -LiteralPath $t.result)) 'SIGNAL_RESULT_NOT_REMOVED'}
+    $lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'Open','ReadWrite','None');$lock.Dispose()
+    Require (@(Get-ChildItem -LiteralPath $native -Filter '*.pending').Count -eq 0) 'STAGED_EXE_LEAK'
+  }
+  function Last-Receipt {Get-ChildItem -LiteralPath $logs -Filter 'map-restart-*.json'|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1|ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw|ConvertFrom-Json}}
+  Assert-Case 'entry-preflight-read-only' {Reset-Entry;$receipt=Invoke-Entry -Action preflight|ConvertFrom-Json;Require (-not $mock.registered -and -not $mock.startCount -and -not $receipt.ready) 'PREFLIGHT_MUTATED'}
+  Assert-Case 'entry-stale-state-pid-rejected' {Reset-Entry;$mock.stalePid=$true;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'STALE_PID_SIGNALED'}
+  Assert-Case 'entry-requires-ignore-new' {Reset-Entry;$mock.policy='Parallel';Expect-Error 'MAP_TASK_REQUIRES_IGNORE_NEW' {Invoke-Entry};Require (-not $mock.registered) 'WRONG_POLICY_SIGNALED'}
+  Assert-Case 'task-system-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
+  Assert-Case 'entry-interactive-principal-rejected-before-stop' {Reset-Entry;$mock.principal=@{UserId='UNTRUSTED_INTERACTIVE_USER';LogonType='InteractiveToken'};Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-other-service-account-rejected-before-stop' {Reset-Entry;$mock.principal.UserId='LOCAL SERVICE';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-system-interactive-logon-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='InteractiveToken';Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'entry-missing-principal-rejected-before-stop' {Reset-Entry;$mock.principal=$null;Expect-Error 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
+  Assert-Case 'ignore-new-mock-drops-early-start' {Reset-Entry;Start-ScheduledTask 'GhostIslandRO-CanonicalMap';Require ($mock.ignoredStarts -eq 1 -and -not $mock.started) 'IGNORE_NEW_NOT_MODELED'}
+  Assert-Case 'task-unquoted-exact-launcher-path-accepted' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File '+$launcherPath;Assert-MapTask -Task $task -LauncherPath $launcherPath}
+  Assert-Case 'task-wrong-launcher-path-rejected' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File "wrong.ps1"';Expect-Error 'MAP_TASK_ACTION_MISMATCH' {Assert-MapTask -Task $task -LauncherPath $launcherPath}}
+  Assert-Case 'entry-session-zero-required' {Reset-Entry;$mock.oldProcess.SessionId=1;Expect-Error 'MAP_SESSION_OR_GENERATION_MISSING' {Invoke-Entry}}
+  Assert-Case 'entry-ignore-new-waits-ready-measured' {
+    for($sample=0;$sample -lt 5;$sample++){
+      Reset-Entry;$receipt=Invoke-Entry|ConvertFrom-Json;Check-Cleanup
+      Require ($receipt.ready -and $receipt.new_map_pid -eq 9002 -and $mock.startCount -eq 1 -and -not $mock.ignoredStarts -and $receipt.stop_request_to_ready_seconds -lt 1) 'BAD_READY_RECEIPT'
+      Require ((Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json).processes.Count -eq 3) 'SIBLINGS_LOST'
+      $measurements.Add([pscustomobject]@{sample=$sample+1;seconds=$receipt.stop_request_to_ready_seconds;method='Stopwatch; actual restart entry, mocked tasks/processes/port, 100ms child exit + 200ms launcher exit + 100ms replacement listener delay';bound_seconds=1})
+    }
+  }
+  $candidate=Join-Path $root 'candidate.exe';[IO.File]::WriteAllText($candidate,'new-fixture-exe');$candidateHash=(Get-FileHash -LiteralPath $candidate).Hash
+  Assert-Case 'entry-candidate-staged-before-stop-then-replaced' {Reset-Entry;$mock.expectCandidate=$true;$receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup;Require ($receipt.ready -and [IO.File]::ReadAllText($mapExe) -eq 'new-fixture-exe') 'CANDIDATE_NOT_REPLACED'}
+  Assert-Case 'entry-candidate-bad-hash-no-stop' {Reset-Entry;$good=$candidateHash;$candidateHash='0'*64;try{Expect-Error 'CANDIDATE_HASH_MISMATCH' {Invoke-Entry -WithCandidate};Require (-not $mock.signaled) 'BAD_CANDIDATE_STOPPED_MAP'}finally{$candidateHash=$good}}
+  Assert-Case 'entry-signal-start-failure-cleans-task' {Reset-Entry;$mock.signalStartFails=$true;Expect-Error 'FIXTURE_SIGNAL_START_FAILED' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-signal-timeout-cleans-task-no-kill' {Reset-Entry;$mock.noSignalReceipt=$true;Expect-Error 'GRACEFUL_SIGNAL_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'RESTART_AFTER_SIGNAL_FAILURE'}
+  Assert-Case 'entry-stop-timeout-no-kill-or-swap' {Reset-Entry;$mock.neverExit=$true;$mock.expectCandidate=$true;Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry -WithCandidate};Check-Cleanup;Require ($mock.startCount -eq 0 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') 'UNSAFE_STOP_TIMEOUT'}
+  Assert-Case 'entry-pid-reuse-before-stop-completes' {Reset-Entry;$mock.neverExit=$true;$mock.pidReused=$true;Expect-Error 'OLD_MAP_PID_REUSED' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-port-release-timeout-no-launch' {Reset-Entry;$mock.portStuck=$true;Expect-Error 'MAP_PORT_NOT_RELEASED' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WITH_BUSY_PORT'}
+  Assert-Case 'entry-old-launcher-stuck-no-ignore-new-start' {Reset-Entry;$mock.taskStuck=$true;Expect-Error 'MAP_TASK_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WHILE_RUNNING'}
+  Assert-Case 'entry-stale-state-after-start-no-false-ready' {Reset-Entry;$mock.staleState=$true;Expect-Error 'MAP_START_TIMEOUT' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-new-pid-old-generation-rejected' {Reset-Entry;$mock.oldGeneration=$true;Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-old-log-with-new-pid-rejected' {Reset-Entry;$mock.staleLog=$true;Expect-Error 'REPLACEMENT_MAP_LOG_NOT_NEW' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-ready-log-wrong-port-owner-timeout-no-kill' {Reset-Entry;$mock.wrongOwner=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-listener-without-char-connection-timeout' {Reset-Entry;$mock.noConnected=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'launcher-old-contract-rejected-before-stop' {
+    Reset-Entry;$accepted=[IO.File]::ReadAllText($launcherPath)
+    try{[IO.File]::WriteAllText($launcherPath,'# old supervisor');Expect-Error 'MAP_LAUNCHER_VERSION_MISMATCH' {Invoke-Entry};Require (-not $mock.signaled) 'OLD_LAUNCHER_SIGNALED'}finally{[IO.File]::WriteAllText($launcherPath,$accepted)}
+  }
+  Assert-Case 'console-probe-failure-before-downtime' {
+    Reset-Entry;$mock.probeFails=$true;Expect-Error 'GRACEFUL_SIGNAL_FAILED:GRACEFUL_SIGNAL_ATTACH_FAILED:5' {Invoke-Entry};Check-Cleanup
+    Require (-not $mock.signaled -and -not $mock.startCount) 'FAILED_PROBE_STOPPED_MAP'
+  }
+  Assert-Case 'helper-nonzero-exit-detected-early-and-recovers-old' {
+    Reset-Entry;$mock.helperExit=7;$timer=[Diagnostics.Stopwatch]::StartNew()
+    Expect-Error 'GRACEFUL_HELPER_EXIT_FAILED:7' {Invoke-Entry};Check-Cleanup
+    $r=Last-Receipt;Require ($r.phases.signal.elapsed_seconds -lt 0.9) 'HELPER_FAILURE_WAITED_FULL_BUDGET'
+    Require ($r.recovery -eq 'OLD_VERSION_READY') ('HELPER_OLD_RECOVERY_FAILED:'+ $r.recovery_error)
+  }
+  Assert-Case 'new-start-throws-automatic-old-version-recovery' {
+    Reset-Entry;$mock.firstStartFails=$true;Expect-Error 'FIXTURE_NEW_START_FAILED' {Invoke-Entry -WithCandidate};Check-Cleanup
+    $r=Last-Receipt
+    Require ($r.recovery_ready -and $r.recovery -eq 'OLD_VERSION_READY' -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe' -and [IO.File]::ReadAllText($r.backup_path) -eq 'old-fixture-exe' -and [IO.File]::ReadAllText($r.failed_candidate_path) -eq 'new-fixture-exe') 'START_FAILURE_NOT_RESTORED'
+  }
+  Assert-Case 'candidate-ready-timeout-graceful-stop-restore-and-old-ready' {
+    Reset-Entry;$mock.candidateNotReady=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup
+    $r=Last-Receipt;Require ($r.recovery_ready -and $r.recovery -eq 'OLD_VERSION_READY' -and $mock.startCount -eq 2 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe' -and $r.phases.ready.elapsed_seconds -ge 1 -and $r.phases.recovery_ready.status -eq 'PASS') 'READY_TIMEOUT_NOT_RECOVERED'
+  }
+  Assert-Case 'late-stage-hash-tamper-rejected-and-original-restarted' {
+    Reset-Entry;$mock.tamperStage=$true;Expect-Error 'STAGED_CANDIDATE_HASH_MISMATCH' {Invoke-Entry -WithCandidate};Check-Cleanup
+    $r=Last-Receipt;Require ($r.recovery_ready -and -not $r.backup_path -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') 'TAMPER_NOT_RECOVERED'
+  }
+  Assert-Case 'replace-io-failure-original-restarted' {
+    Reset-Entry;$mock.replaceLocked=$true;$failed=$false
+    try{Invoke-Entry -WithCandidate|Out-Null}catch{$failed=$true}
+    Check-Cleanup;$r=Last-Receipt
+    Require ($failed -and $r.phases.replace.status -eq 'FAIL' -and $r.recovery_ready -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') 'REPLACE_FAILURE_NOT_RECOVERED'
+  }
+  Assert-Case 'task-phase-overrun-recorded-and-original-restarted' {
+    Reset-Entry;$mock.taskDelay=$true;Expect-Error 'MAP_TASK_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup
+    $r=Last-Receipt;Require ($r.recovery_ready -and $r.budget_exceeded -and $r.phases.task_ready.elapsed_seconds -ge 1 -and $r.milestones.old_exit) 'PHASE_TIMEOUT_NOT_RECOVERED'
+  }
+  Assert-Case 'healthy-total-overrun-ready-is-distinct-from-failure' {
+    Reset-Entry;$mock.oldExitMs=600;$mock.launcherExitMs=600;$mock.newReadyMs=600
+    $r=Invoke-Entry|ConvertFrom-Json;Check-Cleanup
+    Require ($r.ready -and $r.budget_exceeded -and $r.recovery -eq 'NOT_NEEDED' -and $r.stop_request_to_ready_seconds -gt 1 -and $r.offline_interval_complete -and $r.phases.old_exit.status -eq 'PASS' -and $r.phases.ready.status -eq 'PASS') 'TOTAL_BUDGET_CONFUSED_WITH_HEALTH'
+  }
+
+  # Execute a fixture copy of the exact launcher, dot-sourcing the real library.
+  # Only config/state/log files are real; Start-Process itself is mocked.
+  $fixtureLauncher=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
+  Copy-Item -LiteralPath $launcherEntry -Destination $fixtureLauncher
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\restart-map.lib.ps1') -Destination (Join-Path $root 'ops\ro-stack\restart-map.lib.ps1')
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;PersistentAgentEnabled=$true}')
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
+  function Start-Process {throw 'FORBIDDEN_PROCESS_START'}
+  function New-MapConsoleProcess {
+    param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
+    Require ($mock.mode -eq 'launcher' -and $FilePath -eq $mapExe -and $WorkingDirectory -eq $native) 'DIRECT_OR_UNSAFE_PROCESS_START'
+    $mock.started=$true
+    $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
+    [IO.File]::WriteAllText($StandardOutput,$ready);[IO.File]::WriteAllText($StandardError,'')
+    if($mock.concurrentState){$s=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json;$s.startedAt=456;($s.processes|Where-Object name -eq 'char').id=8899;$s|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8}
+    $process=[pscustomobject]@{Id=9002;HasExited=$true;ExitCode=0}
+    $process|Add-Member ScriptMethod Refresh {}
+    return $process
+  }
+  Assert-Case 'actual-launcher-ready-and-preserves-siblings' {
+    Reset-Entry;$mock.mode='launcher'
+    $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 1000
+    Require (($output -join '') -like '*MAP_READY*') 'LAUNCHER_READY_MISSING'
     $state=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json
-    Require ($state.processes[0].id -eq 9002 -and $state.processes[0].stdout -ne 'old') 'BAD_TRACKED_REPLACEMENT'
+    Require ($state.processes.Count -eq 3 -and ($state.processes|Where-Object name -eq 'map').id -eq 9002 -and $state.startedAt -eq 123) 'LAUNCHER_STATE_INVALID'
+    Require ($env:PERSISTENT_AGENT_ENABLED -eq '1') 'PA_ENV_PROJECTION_LOST'
   }
-  Assert-Case 'actual-entry-zero-exit-without-listener-timeout' {
-    $mock.signaled=$false;$mock.helperExit=0;$mock.portOwner=0
-    [IO.File]::WriteAllText($statePath,'{"processes":[{"name":"map","id":9001,"path":"fixture-map.exe","stdout":"old","stderr":"old"}]}')
-    Expect-Error 'MAP_READY_TIMEOUT' {& $entry -Action restart -EvidenceName 'mock-timeout' -ReadyTimeoutSeconds 1 | Out-Null}
-    Require (-not (Test-Path -LiteralPath (Join-Path $root 'mock-timeout.json'))) 'FALSE_READY_RECEIPT'
-    # The finally block must release the lifecycle lock even on timeout.
-    $lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'Open','ReadWrite','None')
-    $lock.Dispose()
+  Assert-Case 'actual-launcher-no-listener-never-ready-or-kill' {
+    Reset-Entry;$mock.mode='launcher';$mock.noListener=$true
+    $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 60 -WarningAction SilentlyContinue
+    Require (($output -join '') -notlike '*MAP_READY*') 'LAUNCHER_FALSE_READY'
   }
-  [pscustomobject]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);runtime='MOCK_ONLY';production_touched=$false}|ConvertTo-Json -Depth 4
+  Assert-Case 'actual-launcher-rereads-concurrent-sibling-update' {
+    Reset-Entry;$mock.mode='launcher';$mock.concurrentState=$true
+    & $fixtureLauncher -ReadyTimeoutMilliseconds 1000|Out-Null
+    $s=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json
+    Require ($s.startedAt -eq 456 -and ($s.processes|Where-Object name -eq 'char').id -eq 8899) 'CONCURRENT_STATE_OVERWRITTEN'
+  }
+  Assert-Case 'actual-launcher-existing-process-no-kill-or-sleep-loop' {
+    Reset-Entry;$mock.mode='launcher';$mock.started=$true
+    $mock.mapProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe}
+    Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
+  }
+  $result=[ordered]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);measurements=@($measurements);runtime='MOCK_ONLY';production_touched=$false;os_tasks_created=0;real_processes_started=0;real_ports_opened=0}
+  $json=$result|ConvertTo-Json -Depth 5
+  if($EvidencePath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),$json,[Text.UTF8Encoding]::new($false))}
+  $json
 }catch{
   [pscustomobject]@{result='FAIL';layer=$mock.failedLayer;tests=$results.Count;error=$_.Exception.Message;runtime='MOCK_ONLY'}|ConvertTo-Json
   throw
 }finally{
-  # Only this run's GUID fixture, beneath the resolved Temp directory.
   $resolved=[IO.Path]::GetFullPath($root)
   $tempPrefix=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')+'\'
-  if($resolved.StartsWith($tempPrefix,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'g217-*'){
+  if($resolved.StartsWith($tempPrefix,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'g231-*'){
     Remove-Item -LiteralPath $resolved -Recurse -Force
   }else{throw "FIXTURE_CLEANUP_BOUNDARY: $resolved"}
 }

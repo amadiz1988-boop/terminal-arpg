@@ -1,0 +1,45 @@
+/* Login self-registration (login-register.mjs, 2026-10-14).
+ * Register mode adds 密碼確認; the stage grows from 280x105 to 280x140 and every
+ * row keeps its original pixel offset. passwordLogin=off hides the whole entry. */
+
+/* Inputs at 16px so phones do not zoom on focus. */
+#loginForm .ro-login-field input {
+  font-size: 16px;
+}
+
+#loginForm[data-login-mode="register"] .ro-login-stage {
+  aspect-ratio: 280 / 140;
+}
+
+#loginForm[data-login-mode="register"] .ro-login-field { height: 13.6%; }
+#loginForm[data-login-mode="register"] .ro-login-id { top: 9%; }
+#loginForm[data-login-mode="register"] .ro-login-password { top: 27.8%; }
+#loginForm[data-login-mode="register"] .ro-login-password-confirm { top: 46.6%; }
+#loginForm[data-login-mode="register"] .ro-login-registration { top: 63%; }
+
+#loginForm[data-login-mode="register"] .ro-login-save-account {
+  top: 82.7%;
+  height: 14.3%;
+}
+
+#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect {
+  top: 82%;
+  height: 15.7% !important;
+}
+
+#loginForm[data-login-mode="register"] #loginSubmit.ro-login-connect::after {
+  content: '註冊';
+}
+
+#loginForm[data-login-mode="register"] .ro-login-registration {
+  color: #8a3b12;
+}
+
+/* Switch off: keep the stage only while the shared loading overlay is showing. */
+#loginForm[data-password-login="off"] .ro-login-stage > :not(#authLoading) {
+  display: none;
+}
+
+#loginForm[data-password-login="off"] .ro-login-scale-shell:not(:has(#authLoading:not(.hidden))) {
+  display: none;
+}

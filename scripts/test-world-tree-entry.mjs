@@ -53,7 +53,7 @@ test('same-Hub final readback can recover freshness without inventing an animati
   const f=fixture();let reads=0;const original=f.session.request;
   f.session.request=async(p,o)=>{
     const result=await original(p,o);
-    if(p==='/api/merchant' && ++reads===2)return {...result,consistent:false};
+    if(p==='/api/merchant?view=state' && ++reads===2)return {...result,consistent:false};
     return result;
   };
   assert.equal(await f.session.enter('MERCHANT',7,f.play),true);

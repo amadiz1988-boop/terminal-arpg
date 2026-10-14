@@ -224,6 +224,22 @@ test('this checkout: self-check pin..HEAD preserves the tooling continuation bou
     assert.ok(validateToolingContinuation(d,authority(d),facts,REPOSITORY));
   }
 });
+test('real Git self-check accepts tooling and rejects Dashboard product imports',t=>{
+  const r=repo(t),d=release(r.pinned);
+  r.put('ops/ro-stack/krm-release-executor.mjs','tooling change\n');r.commit('tooling');
+  const x=realContinuationDiff(d,r.root,r.pinned);
+  assert.equal(x.status,'TOOLING_ONLY');assert.equal(x.paths,1);assert.deepEqual(x.rejected,[]);
+  const product=['ops/ro-stack/dashboard.mjs','ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs'];
+  r.put(product[0],"import './persistent-agent/teleport-request-dedupe.mjs';\n");
+  r.put(product[1],'export const requestId=1;\n');const head=r.commit('product');
+  const rejected=realContinuationDiff(d,r.root,r.pinned);
+  assert.equal(rejected.status,'NOT_TOOLING');assert.equal(rejected.paths,3);
+  assert.deepEqual(rejected.rejected,product.map(p=>({path:p,reason:'NOT_TOOLING'})));
+  const facts={head,remote_tooling_sha:head,clean:true,repository:REPOSITORY,fingerprint:h('6'),
+    tooling_continuation:toolingContinuationFacts(r.root,r.pinned,head)};
+  assert.deepEqual(code(()=>validateToolingContinuation(d,authority(d),facts,REPOSITORY)),
+    ['V2_EXECUTOR_EXACT_SHA_MISMATCH','RELEASE_CONTENT_CHANGED']);
+});
 test('operator plans are tooling; .gitignore and look-alike paths are not',()=>{
   const d=release();
   assert.deepEqual(classifyToolingDiff(['ops/ro-stack/plans/G8L-169-hp60-browser-scenario.json','ops/ro-stack/plans/x/y.json'],d),{tooling_only:true,rejected:[]});
