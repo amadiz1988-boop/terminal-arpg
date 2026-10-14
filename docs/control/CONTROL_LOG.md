@@ -1,3 +1,15 @@
+## 2026-10-14T16:04:26+08:00 | G8L-205 | Native #11 MERGE START；舊分支 feat/no-identification 歸檔刪除 START；a4b81fe4 補正
+
+Refs G8L-205。執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（本筆為流程操作，無程式碼產出）。專案管家 15:55／15:57 授權。
+
+1) Native #11 MERGE START：head=7bd5cab90f70d30176278398c5a4f39a47893422，base main=81f88be352bd47e46d55d5fc0ae27b89f9dff33a，mergeable=true。同一 head 已有 LOCAL_CI_PASS 與 sol CLEAN（HIGH=0／MEDIUM=0／LOW=0），紀錄見 CONTROL_LOG 322272022280b39f65beca17a37ce300cbca0438、4ac36422（START）。以本機 CI 代替 GitHub CI（使用者 08:49 授權）：遠端 workflow failure 加上 log 404 BlobNotFound 視為 Actions 額度封鎖，不阻擋合併（專案管家 15:57 裁定）。方式：cursor-github connector admin merge，sha 鎖定 7bd5cab9。合併後不做正式部署、不做正式資料轉換。
+
+2) 舊分支 feat/no-identification（原 PR #10，head 6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f，已 closed、merged=false，由 #11 取代）：照刪分支順序 CONTROL_LOG → Linear → archive tag archive/G8L-205-pr10（指向 6fb42b4f）→ 刪除遠端分支。r2 不改名，合併後同樣歸檔。之後新分支一律 <type>/G8L-<id>-slug。
+
+3) 補正 a4b81fe4（2026-10-14T15:41:18+08:00 G8L-193 Native PR #9 Opus finding 修正 START）：缺少的模型欄位補為 model=gpt-6.1-sol effort=ultra service_tier=default（pr9-fix-run launch.ps1）。
+
+4) 格式修正：移除 d062830 誤推入的衝突標記（<<<<<<< HEAD／=======／>>>>>>> 7235cfd7），兩側內容全部保留；補上 53bfcef6 條目後缺少的空行。
+
 ## 2026-10-14T16:01:49+08:00 | G8L-171 | Web #68 b9c4db46 差異複審結果：NOT CLEAN
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；唯讀，fe139b3e..b9c4db46，worktree pr68-b9c4；START 89891db2。
@@ -72,6 +84,8 @@
 VERDICT_WEB68=NOT_CLEAN（無 HIGH；MEDIUM：DASHBOARD_START 失敗沒有自動回復，也沒有不靠 deploy-receipt 的回復入口；M4 新 head 尚未重新登錄；其餘修正已到位並有測試）
 FENCE43_SAFE=CONDITIONAL（1. PR 依 CLEAN 流程合併後，以新 head 重新登記 recovery_continuation，並跑唯讀 preflight 全綠，不沿用 fence 42；2. 執行前確認該交易目錄內沒有不帶後綴的舊 `.executor-lock-allocation`、沒有活著的 gate，也沒有殘留的 executor.lock.json；3. 中控明文接受「DASHBOARD_START 失敗或自動回復失敗時 STOP，Dashboard 停機、watchdog 暫停、只能回報 BLOCKED」，並安排人員在旁核對排程工作與 Dashboard；或者先把自動回復擴大到 DASHBOARD_START 再派送；4. 派送前重新核對 lease 4ae56880 與 fence 43 仍歸本次 owner 所有）
 
+
+
 ## 2026-10-14T16:01:00+08:00 | G8L-212 | 手機版 iPhone Safari 放大與左右溢出修正 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；專案管家 15:59 派工（使用者 15:59 回報、16:00 指示盡快上線）。
@@ -79,6 +93,8 @@ FENCE43_SAFE=CONDITIONAL（1. PR 依 CLEAN 流程合併後，以新 head 重新�
 - 內容：viewport meta（device-width、initial-scale=1、maximum-scale=1、user-scalable=no、viewport-fit=cover）；找出並修正超過 100vw 的元素（不以全域 overflow hidden 掩蓋）；input/select/textarea 字級 ≥16px；safe-area inset；overscroll-behavior、touch-action: manipulation；適用處 100dvh；維持 iOS 液態玻璃風格。
 - 驗收：Playwright iPhone 模擬 390×844、430×932（isMobile、hasTouch、DPR 3），登入／角色選擇／遊戲主頁截圖，scrollWidth <= innerWidth；vitest 與 canonical offline suite 對照 main。僅用 mock／本機資料，不讀取正式環境目錄。
 - 不 merge、不 push main、不 force push。通過後開 PR（專案管家給優先名額），並請 Codex sol 優先唯讀複審。
+
+
 
 ## 2026-10-14T15:52:56+08:00 | G8L-197 | Web PR #69 sol 唯讀差異複審 RESULT
 
@@ -132,12 +148,16 @@ READY / DONE = NO
 REVIEW_COMPLETED = YES
 下一步：Web 作者最小修正 H1 與 M1 並重播；Native 中斷補給與 M2 依 fence43 後續線處理。本次唯讀複審完成即交件。
 
+
+
 ## 2026-10-14T15:56:30+08:00 | G8L-171 | Web #68 b9c4db46 差異複審開始
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium；唯讀工具（Read/Grep/Glob、git diff/log/show），正式環境目錄 Read-deny，不讀取正式環境目錄。
 - 範圍：Web #68 由 fe139b3e 到 b9c4db46（commit b9c4db46），新 worktree pr68-b9c4。上次 RESULT 7cc38ff2 留下 2 個 MEDIUM、3 個舊 LOW、3 個新 LOW。
 - 重點：FILE_REPLACEMENT 中途失敗的自動回復與重跑冪等、無 deploy-receipt 時的回復入口；.executor-lock-allocation 回收需 pid 已不在且逾時；directory_fsync 欄位；人工續接程序；其餘 LOW 與新問題；重新判定 fence 43。
 - 同一 head 本機 CI v5 已由 Codex 跑過（CONTROL_LOG e0880f4b），本次不重跑。不改程式碼、不 merge、不 force push。
+
+
 
 ## 2026-10-14T15:54:46+08:00 | G8L-205 | Native #11 遠端 Actions 核讀 RESULT
 
@@ -153,12 +173,17 @@ Refs G8L-205
 
 下一步：完成本筆 CONTROL_LOG 普通 push／Linear 同文與 Native PR 補充留言，保存 UTF-8 RESULT.md 後交付。沒有 merge、push main、force push、部署或正式 DB 寫入。
 
+
+
 ## 2026-10-14T15:51:00+08:00 | G8L-210 | 紅媽媽美術暫停（使用者指示）
 
 - 執行者：Claude Cli 管家；專案管家預先核准本條記錄。
 - 決策：使用者於 2026-10-14 15:51（台灣時間）暫停 G8L-210 全部紅媽媽美術，包括動畫，因出現競品、全力衝專案進度。
 - 定稿圖保留：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；已記錄於 CONTROL_LOG 5d9c1dd1。圖像未提交進 Git，不寫入 `art/G8L-210-eris`。
 - 卡狀態：改回 Backlog。本輪不產圖、不做動畫、不推送 art 分支。
+
+
+
 ## 2026-10-14T15:51:11+08:00 | G8L-184 | Web PR #70 sol 唯讀審查 RESULT
 
 Refs G8L-184
@@ -186,6 +211,8 @@ VERDICT: NOT CLEAN；HIGH=0／MEDIUM=2／LOW=0。固定 head=906403e37b71c4f64d5
 
 START CONTROL_LOG=4ac364223970713f331941b03632bc671d7f4b78；Linear START=6982beb4-ae61-4236-b2e8-0de01a253bb4，同文核讀 PASS。Production、DB 寫入、deployment、restart、Browser/live acceptance 均 NOT_RUN。下一步：G8L-184 owner 修正兩項 MEDIUM 並重播；本次唯讀審查交付完成。本筆 RESULT 日誌 push 與同文 Linear 待執行，最終收據另存 RESULT.md。
 
+
+
 ## 2026-10-14T15:51:11+08:00 | G8L-205 | Native #11 取代 #10、CI 與 sol 唯讀審查 RESULT
 
 Refs G8L-205
@@ -209,6 +236,8 @@ head／main Release x64 完整 Rebuild 均 exit 0、receipt PASS、sourceUnchang
 
 Production、DB 寫入、migration、restart、deployment、Browser/live acceptance 均 NOT_RUN。沒有 merge、推 main、修改保護設定、手改 lease、動其他 run 程序或 pycache。待中控安排 #11 合併及正式遷移；本卡完整玩家功能尚未宣告 DONE。本筆 RESULT 日誌 push 與同文 Linear 待執行，最終收據另存 RESULT.md。
 
+
+
 ## 2026-10-14T15:41:51+08:00 | G8L-210 | 紅媽媽卡片立繪定稿（使用者核准）
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium）。專案管家預先核准本條記錄。
@@ -216,6 +245,9 @@ Production、DB 寫入、migration、restart、deployment、Browser/live accepta
 - 檔案：`C:\Users\Administrator\.codex\eris-run\previews\eris-idle-04.png`（使用者 PC，1440×2560）；box 副本 `/workspace/eris/eris-idle-04.png`。SHA256 `0FFED4C424D42F0F93E66E6CCC467F0140D793FBF62EA494DFA3BC30B9D53A89`。
 - 產圖流程：Claude（claude-opus-5-5 medium）撰寫提示詞並呼叫 Codex CLI image_gen；僅產出 1 張，時間 15:27–15:30（台灣時間）。
 - 圖像目前僅存本機，尚未提交進 Git；不寫入 `art/G8L-210-eris`。進哪個分支、何時進庫，等動畫與卡片圖排程後再定。
+
+
+
 ## 2026-10-14T15:41:18+08:00 | G8L-193 | Native PR #9 Opus finding 修正 START
 
 Refs G8L-193。15:38 管家授權於 pr9-fix-run 自建 checkout 修完 1 HIGH、1 MEDIUM、6 LOW。
@@ -224,6 +256,8 @@ Refs G8L-193。15:38 管家授權於 pr9-fix-run 自建 checkout 修完 1 HIGH�
 範圍約 8 至 12 檔、500 至 800 行；完整本機 CI 比對指定 main 基線，Release x64 通過後落 OPUS_REVIEW_NEEDED.txt。CI 層級 SOURCE / EXTRACTED OFFLINE / BUILD，LIVE 尚未執行。
 只一般 push fix/G8L-193-afk-loop 與 control-log；CONTROL_LOG 新條目置頂、UTF-8、git commit -F、未推送日誌 rebase 線性接續。保留 bc9a3a33 與 _tmp_clog.md。
 禁止合併、force push、main push、Production 寫入、其他 run 修改、手改交易/lease、pycache 清理、終止非本 run 程序、付費工具；本機憑證不呼叫 GitHub API，GitHub 使用既有 connector。測試帳密不讀取或寫入回件。
+
+
 
 ## 2026-10-14T15:39:44+08:00 | G8L-184 | Web PR #70 同 head sol 唯讀審查 START
 
@@ -236,6 +270,8 @@ Refs G8L-184
 - Production、正式 DB、runtime、部署、restart、Browser/live acceptance 均 NOT_RUN。不得 merge、force push、推 main、動其他 run 程序或 lease。
 - 本條 CONTROL_LOG 單檔 UTF-8 commit -F、線性 rebase 與普通 push 待執行；推送成功後同文同步 Linear。下一步：CI／審查及 RESULT.md，發現逐項記錄處置。
 
+
+
 ## 2026-10-14T15:39:44+08:00 | G8L-205 | Native PR #10 rebase、CI 與同 head sol 審查 START
 
 Refs G8L-205
@@ -246,6 +282,8 @@ Refs G8L-205
 - 驗證：隔離 checkout 的 Native unit/component、既有 canonical offline CI 與編譯；使用既有 identification fixture。沒有遊戲 runtime、等待型玩法或 Test Acceleration。
 - Production、正式 DB、runtime、部署、restart、Browser/live acceptance 均 NOT_RUN。不得 merge、force push、推 main、動其他 run 程序或 lease。
 - 本條 CONTROL_LOG 單檔 UTF-8 commit -F、線性 rebase 與普通 push 待執行；推送成功後同文同步 Linear。下一步：CI／審查及 RESULT.md，發現逐項記錄處置。
+
+
 
 ## 2026-10-14T15:39:08+08:00 | G8L-197 | Web PR #69 根因修正 RESULT
 
@@ -262,6 +300,9 @@ Refs G8L-197
 - 測試（Native 固定 efd82db）：npm test 133/133 PASS（main 133/133）、結構預算 PASS；teleport-lock 19/19（原 11，新增 H1×2、H2×2、補給、M1、M2）；entry-points 13 checks PASS；messages 54 codes、context 14/14、kafra、world-map-teleport、auto-farm-same-map-start PASS；canonical offline 5 FAIL／11 PASS 與 main 同（過程中自身造成的第 6 項已修）；local 6 項 FAIL 與 main 同為既有。
 - 邊界：M1 為模型與 source 驗證，無 live DB 重啟；Browser／live 驗收未執行。Production 未讀取，未合併（gacha freeze）。
 請 Codex sol 對 20a00b44..e5b8c2d2 做差異複審。
+
+
+
 ## 2026-10-14T15:36:13+08:00 | G8L-193 | Native #9 cf9fac3d 審查 RESULT：NOT CLEAN
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，worktree pr9-cf9f，未讀取正式目錄。START 2b71ebce。
@@ -316,6 +357,8 @@ VERDICT: NOT CLEAN
 4. **伺服器確認抵達前所有按鈕鎖住**：未涉及，本 PR 沒有 UI 變更。
 5. **任何世界樹功能都會中斷補給**：未涉及。本 PR 新增重啟後自動續行 pending switch，也新增自動重試，但沒有改動玩家指令取消補給的路徑（`m1_farm_cancelled`、`m1_settle_cancelled_farm`），未發現衝突。
 
+
+
 ## 2026-10-14T15:34:26.590+08:00 | G8L-171 | DECISIONS_1505 ROOT FIX LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=b9c4db4686b0099d3efe43d42d7448a2233110ee，普通 push 與遠端 exact 核讀 PASS。產品 main／Production 尚未修改。
@@ -329,6 +372,8 @@ CI沿用原worktree exact tracked checkout，scripts/__pycache__/依任務保留
 fe139b3e NOT_CLEAN，review CONTROL_LOG=7cc38ff2；此次要求exact b9c4db4686b0099d3efe43d42d7448a2233110ee CLEAN。CLEAN後先MERGE START雙同步、08:49授權留言、admin merge、MERGE DONE。其後以新canonical SHA重新登記recovery_continuation M4，再唯一唯讀preflight全綠；35788活PID或BUSY立即STOP及BLOCKED.txt，旧lease42只查歷史owner，新seal必須新lease及fence43，不改写舊lease。
 Production／正式Browser／TEST_PLAYER／fence43 stages=NOT_RUN，玩家latency=NOT_MEASURED。產品source未推送0；run artifacts本機與指定保留__pycache__。本任務產品分支1，全專案活動分支未確認。待人類決策=無。
 
+
+
 ## 2026-10-14 15:35 台灣時間 | G8L-184 | Web fix/G8L-184-tooling 推送 START
 
 Refs G8L-184
@@ -338,6 +383,8 @@ Refs G8L-184
 - 上一筆 205 已開 Native PR #10（https://github.com/amadiz1988-boop/ghost-island-rathena/pull/10）。
 - 184-package-json 與 189 無名額，不推。
 
+
+
 ## 2026-10-14 15:33 台灣時間 | G8L-205 | Native feat/no-identification 推送 START
 
 Refs G8L-205
@@ -345,6 +392,8 @@ Refs G8L-205
 - branch=feat/no-identification，head=6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f，base=main，repo=ghost-island-rathena。一般 push，不 force、不推 main。
 - LOCAL_CI_PASS（專案管家裁定）：head 20 programs 15 PASS／5 FAIL，base 17 programs 12 PASS／5 FAIL，5 項失敗名稱與基準完全相同（quarantine build-and-test、PaRestartRestore、auto-farm-target-acquisition、supply-recovery、M1 policy）；Release x64 Rebuild exit 0。證據：ci-189-205-184-run\ci-comparison.json。
 - PR 開立後等待審查，不合併。
+
+
 
 ## 2026-10-14 15:25 台灣時間 | G8L-205 / G8L-184 / G8L-189 / G8L-197 | 專案管家 15:25 裁定：名額數法統一、推 205 與 184-tooling
 
@@ -357,11 +406,16 @@ Refs G8L-205, Refs G8L-184, Refs G8L-189, Refs G8L-197
 - **197 M2**：Native 收費改成只有「從世界樹出發」才收，其他一律免費（使用者 13:36 定案）。已寫入 g191-merge-deploy-run 的 DECISIONS_1525.md，併入 191 部署後的 Native 線，與 207、211 一起做，並與 Opus 在 Web #69 的判定對齊。
 - #9 cf9fac3d 的 Opus 審查由專案管家派。
 
+
+
 ## 2026-10-14T15:27:36+08:00 | G8L-193 | Native #9 cf9fac3d 審查 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
 - 範圍：Native PR #9（fix/G8L-193-afk-loop）exact head cf9fac3d，base main 81f88be3，新 worktree pr9-cf9f。審查正確性、回歸，以及世界樹規則：回世界樹一律免費；只有從世界樹出發到怪物地圖才收費；成功才扣款且為原子操作；伺服器確認抵達前鎖住所有按鈕；任何世界樹功能都會中斷補給。
 - 本機 CI 已由 Codex 跑過（LOCAL_CI_PASS，CONTROL_LOG 3affd6bd）。不改程式碼、不 merge、不 force push、不用本機憑證呼叫 GitHub API。
+
+
+
 ## 2026-10-14 15:24 台灣時間 | G8L-189 / G8L-184 / G8L-208 | 專案管家 15:24 裁定：allowlist 不放寬；189 與 184-package-json 走 release 路徑
 
 Refs G8L-189, Refs G8L-184, Refs G8L-208
@@ -380,6 +434,8 @@ Refs G8L-189, Refs G8L-184, Refs G8L-208
 
 **G8L-208：** 是否調整 KRM allowlist／工具路徑規則，只記卡待後續討論；現在先不動。
 
+
+
 ## 2026-10-14 15:22 台灣時間 | G8L-189 / G8L-184 | g189-184-tools-run RESULT
 
 Refs G8L-189, Refs G8L-184
@@ -390,6 +446,9 @@ Refs G8L-189, Refs G8L-184
 - G8L-184 fix/G8L-184-package-json，head 9b7380b0d721b798d5331e5b4f35e3f066a1da06（直接接在 main 上，只改 package.json）：**LOCAL_CI_PASS**。KRM 有 2 項預期失敗（package.json=RELEASE_CONTENT），之後走 release 路徑審，也要送 Opus 審。
 - 三條分支的 lint 9 項、types 4 項、canonical offline 5 項失敗都和基準相同。
 - 證據：g189-184-tools-run\ci-comparison.json、ci-repo\krm.log、audit\branches.json。
+
+
+
 ## 2026-10-14T15:22:42+08:00 | G8L-193 | Native PR #9 RESULT / LOCAL_CI_PASS
 
 Refs G8L-193；本批關聯 G8L-191、G8L-208、G8L-207、G8L-197、G8L-211。
@@ -407,6 +466,8 @@ Native191已於14:52:37合併，merge81f88be3；正式部署BLOCKED。15:21:41�
 Opus3 LOW已記G8L-208 follow-up，617a86e3-c5dc-45f7-b0d9-820ef94970f6，同文讀回PASS。207／197 Native／211依原順序等待191部署驗證，未施工、未建立分支或PR；211卡已唯讀取得。
 下一步：Opus審查G193 exact head；gacha owner完成fence43/finalize後，依新current baseline接續191既有KRM正式部署與兩輪真實驗收，再依序做207／197 Native／211。此次沒有新增使用者批准要求。
 Artifacts=C:/Users/Administrator/.codex/worktrees/g191-merge-deploy-run，RESULT.md為UTF-8繁體中文台灣時間，MERGED.txt、PR193.txt、BLOCKED.txt、CYCLE_ACCEPTANCE.json、OPUS_REVIEW_NEEDED.txt與各收據完整保留。產品無未推送READY項目；run artifact為本機交付。本筆日誌自身提交及Linear同步於此後執行，最終ids寫FINAL_RECEIPTS.json與RESULT.md，不遞迴補日誌。
+
+
 
 ## 2026-10-14T15:19:16+08:00 | G8L-193 | Native LOCAL_CI_PASS / PUSH AND PR START
 
@@ -452,6 +513,8 @@ Evidence: C:\Users\Administrator\.codex\worktrees\g191-merge-deploy-run\ci193-fi
 
 發布前open PR核讀：2026-10-14 15:18:41 台灣時間，Native3/Web5，共8，上限10；本次新增1個PR。控制日誌與Linear成功後才普通push。
 
+
+
 ## 2026-10-14T15:16:04.502+08:00 | G8L-171 | DECISIONS_1505 AUTO ROLLBACK ROOT FIX START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。完整讀取DECISIONS_1505.md與C:/Users/Administrator/.codex/tmp/r68b/review.txt，ACK=prb-fence43-run/DECISIONS_1505_ACK.txt。本裁示取代15:10條目的M3 NO_FIX及先前NEXT，禁止fe139b3e MERGE START／合併。
@@ -462,6 +525,8 @@ AUTO-ROLLBACK使用派送前已有完整backup/preimage與Native PID snapshot，
 營運M4沿DECISIONS_1505第6條與1427：CLEAN merge後重登continuation、唯一唯讀preflight／完整lock盤點。舊4ae56880 lease的owner由FAILED_CLOSED保存的原lease證據查核，fence43使用PROMPT要求的新transaction與v2-seal實際新lease；任何無法證明的tuple標BLOCKED，禁止把已RELEASED fence42改成43。pid35788若alive立即STOP/BLOCKED.txt。
 下一步=本條push/Linear核讀，最小實作／直接回歸，容量先PASS後單次exact新head完整CI，LOCAL_CI_PASS三處同步後改OPUS_REVIEW_NEEDED.txt，等待管家Opus delta review；exact CLEAN才合併。Production/正式Browser/TEST_PLAYER=NOT_RUN，玩家latency=NOT_MEASURED，pycache保持。全專案活動分支未確認，本任務1條。待人類決策=無。
 
+
+
 ## 2026-10-14T15:10:37.549+08:00 | G8L-171 | PR68 REVIEW2 ROOT FIX START AND OPERATIONAL DISPOSITION
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。Opus fe139b3e RESULT=NOT CLEAN，CONTROL_LOG 7cc38ff2，15:05:30。程式碼原MEDIUM全部已修，完整CI 569PASS/0FAIL/1SKIP；本條先commit -F/push與Linear同文，成功後才做新LOW最小修正。
@@ -471,6 +536,8 @@ FIX_MINIMAL：allocation gate改為PID/token命名的空目錄，建立本身即
 營運M4處置=FIX_MINIMAL／POST_MERGE_PRECONDITION，依DECISIONS_1427原文「After the CLEAN merge: re-register recovery_continuation (M4) with the new head, then do the read-only preflight.」。因此重新登記在CLEAN merge後、Production執行前，由本run以新canonical merge SHA、真實fingerprint/diff與普通atomic Git publication完成；在source review尚未CLEAN前不違反順序提前登記。請Opus以此有來源順序判定source CLEAN；任何正式執行前均需登記及preflight證據，不預報營運PASS。
 fence43身分修正：PROMPT明訂new transaction，不沿用已FAILED_CLOSED舊PC10_G8L169_WEBCD9E_FORWARD_20261014或已RELEASED lease4ae56880。新lease只由v2-seal發給同owner及fence43，dispatch前驗真實tuple。35788或其他guard若BUSY即STOP／BLOCKED.txt，不能從review的「有條件安全」推導PASS。
 下一步=本條先push/Linear核讀，最小修正／回歸／正常push／exact新head完整CI／新Opus通知。正式部署、TEST_PLAYER、正式Browser=NOT_RUN；玩家latency=NOT_MEASURED。本任務分支1，全專案進行中分支數未確認。待人類決策=無。
+
+
 
 ## 2026-10-14T15:06:55+08:00 | G8L-191 | Native191 DEPLOY BLOCKED
 
@@ -486,6 +553,8 @@ G8L-193 繼續独立完整 CI 與 PR。207／197 Native／211 依本次先後條
 接續：gacha owner 完成 fence43/finalize 後，使用新 current baseline 與 next fence，依既有 KRM／Native adapter 建置准入、rehearsal、精確 candidate precheck、部署及兩輪真實驗收後收尾。沒有向使用者新增逐步批准要求。
 證據：PREREQ_SWEEP.json、GACHA_BOUNDARY.json、READONLY_PRECHECK.json／READONLY_PRECHECK_FULL.json、BLOCKED.txt，本 run RESULT.md。
 
+
+
 ## 2026-10-14T15:06:53+08:00 | G8L-197 | Web PR #69 根因修正 START
 
 Refs G8L-197
@@ -493,12 +562,18 @@ Refs G8L-197
 時間：2026-10-14T15:06:53+08:00（台灣時間）。執行者：Claude Cli 管家，Claude Code CLI model=claude-opus-5-5 effort=medium。分支 fix/G8L-197-merchant-reason-messages，起點 head 20a00b44。
 範圍：修正 sol 審查（control-log a26e3169）H1 未知結果提早解鎖／requestId 重產、H2 共用鎖在第一個 await 前未占用、M1 stop_farm 前未保存 requestId、M2 收費僅限世界樹出發，及 LOW。依使用者 12:05 定案移除「補給中暫時停用回世界樹」，改為補給中按任何世界樹功能立即中斷補給、玩家功能優先。保留 13:21（播動畫、伺服器確認抵達前全鎖、requestId 冪等、成功才原子扣款）及 13:36（回世界樹免費，只有世界樹→怪物地圖收費）。本機 CI 對齊 canonical 5 項（G8L-208 12e8958e 已釐清 5/6 為不同集合）。
 不讀 Production、不 force push、不推 main、不合併（gacha freeze）。完成後請 Codex sol 做差異複審。
+
+
+
 ## 2026-10-14T15:06:31+08:00 | G8L-210 | 紅媽媽 美術改走 Claude 流程，Codex 產圖線關閉
 
 - 使用者 15:04 決定：紅媽媽美術改由 Claude 流程製作。
 - Codex 端 g210-keyframes-run（CONTROL_LOG bfb3c3ee）剩下的 5 張關鍵影格不會重新啟動，這條 Codex 產圖線就此關閉。
 - 已接受的 idle v2（941×1672，SHA256 ACFBB86B…5AC952）保留作為參考圖。
 - 不影響其他工作；未動 eris-run。
+
+
+
 ## 2026-10-14T15:05:30+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 RESULT
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 39e203b1（15:01:07），Claude 15:01–15:04。範圍 37907b83 → fe139b3e（a5dc79e7、fe139b3e）。
@@ -523,6 +598,8 @@ Refs G8L-197
 - **fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）：有條件安全**。Web-only -V2Transaction/-G95Transaction 路徑用到的 M1、M3、L2、allocation gate 修正皆到位並有測試。條件：① 依 CLEAN 流程合併後以新 head 重新登錄 recovery_continuation，並跑唯讀 preflight 全綠，不沿用 fence 42；② 執行前確認交易目錄無殘留 .executor-lock-allocation 與舊 executor.lock.json（pid 35788 若仍 BUSY 就停，等使用者決定）；③ 中控明文接受 FILE_REPLACEMENT 中途失敗即 STOP、Dashboard／watchdog 停在暫停、由人工續接或回復，並備妥操作程序；④ 派送前重新核對 lease 4ae56880 與 fence 43 仍歸本次 owner。
 - 未改程式碼、未 merge、未 force push、未讀正式目錄。
 
+
+
 ## 2026-10-14T15:02:28+08:00 | G8L-189／G8L-184／G8L-205 | RUN B 本機 CI RESULT
 
 Refs G8L-189, Refs G8L-184, Refs G8L-205
@@ -546,11 +623,16 @@ Refs G8L-189, Refs G8L-184, Refs G8L-205
 **Web 共同欠債（相對 main `4a5a41aa`）：** lint 9 項及 types 4 項正規化輸出相同；canonical offline 同 5 programs 失敗（full-production-superset、world-map-supply-cutover、ro-skill-tree-layouts、ro-skill-icons、admin-quarantine-recovery）。結構預算、scenario planner、diff check 通過。Web／Native 基準欠債 NO_FIX（跨卡失敗，未擴大修復範圍）。
 
 證據目錄：本 run 內 `ci-repo/`、`ci-web-main/`、`ci-tooling/`、`ci-tooling-only/`、`ci-native-full/`、`ci-native-base-full/`、`ci-native-build/`、`ci-native-base-build/`；比較見 `ci-comparison.json`，拆分語意稽核見 `tooling-split.json`。憑證未讀取、未寫入；`__pycache__` 原樣保留。下一步：189／184 依重做 START 繼續；205 候選保留本機，PR 名額留給 193。待人類決策：無（已由專案管家裁定）。
+
+
+
 ## 2026-10-14T15:01:07+08:00 | G8L-171 | Web #68 fe139b3e 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具（Read/Grep/Glob、git diff/log/show），正式目錄 Read-deny，不讀取正式目錄。
 - 範圍：Web #68 差異 37907b83 → fe139b3e（a5dc79e7、fe139b3e），新 worktree pr68-fe13。上次 RESULT d3cbff0a 的 4 個 MEDIUM（L3 收據原子寫入、ps1 參數／KRM 模式衝突、部分回復後續跑 CURRENT_HASH_MISMATCH、recovery_continuation 重新登錄）逐項核對是否根本修好，LOW 一併複查，並重新判定 fence 43。
 - 本機 CI 已由 Codex 跑過（evidence/prb-hardening-v4，CONTROL_LOG dbba4505）。不改程式碼、不 merge、不 force push。
+
+
 
 ## 2026-10-14 15:01 台灣時間 | G8L-205 / G8L-189 / G8L-184 | 專案管家 14:59 裁定：205 LOCAL_CI_PASS；189、184 重做 START
 
@@ -565,9 +647,14 @@ Refs G8L-205, Refs G8L-189, Refs G8L-184
 **G8L-189 START**：帳號工具搬到 tools/，從根本解決工具放錯位置的問題，不走 release 路徑審。新 run g189-184-tools-run（gpt-6.1-sol，ultra，Fast 關閉）。搬完後重跑本機 CI，和 main 基準比對。只在本機做，不推送。
 
 **G8L-184 START**：拆成兩條分支。工具 commit 906403e3 自己一條分支。package.json（aee68af6）另開一條分支，之後走 release 路徑審，也要送 Opus 審。不放寬 KRM 規則。只在本機準備，不推送。
+
+
+
 ## 2026-10-14 14:22 台灣時間｜G8L-209 赫斯提亞美術 PAUSED
 
 使用者於 14:22（台灣時間）暫停 G8L-209 全部赫斯提亞工作（卡片圖重畫與七福神做法查詢）。分支 art/G8L-209-hestia（69446c36）僅保留本機，不推送；目前沒有執行中的程序。
+
+
 
 ## 2026-10-14T14:54:32+08:00 | G8L-208 | RUN A main 4a5a41aa Web canonical／local CI 精確基準 RESULT
 
@@ -605,6 +692,8 @@ main/head npm test（含結構預算）均 133/133 PASS；context 14/14、kafra 
 G8L-208 描述已更新完整兩組清單、實際失敗內容與 Opus MEDIUM 歸屬，狀態維持 Backlog。產品分支／產品提交／main 推送／合併／部署未執行；Production 未讀取，測試憑證未使用，pycache 保留，無全域安裝或付費工具。G8L-197 唯讀審查 NOT CLEAN 已記錄於 control-log commit a26e316967e6fc8cfd8f854ebdd6cb67ff5138d4，並同步 Linear 與 PR69 comment 6162695515。
 本 RESULT 日誌單檔提交／一般推送與 Linear 同文同步待執行。下一步：G8L-208 owner 分項根因修復及建立失敗內容比對；本 run 只交付 RESULT.md 與證據，不施工。全專案活動分支數未確認；待人類決策：無。
 
+
+
 ## 2026-10-14T14:53:49.097+08:00 | G8L-171 | PR68 NEW HEAD LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=fe139b3e7d5f57f7d28ab4617726410e4cc8c2cd，普通 push 成功；產品 main 與 Production 未修改。
@@ -617,6 +706,8 @@ CI v3=569 PASS／0 FAIL／1 SKIP，但 structure-budget 因 executor 超7行 FAI
 依DECISIONS_1427，CLEAN merge後先以新canonical SHA重新登記recovery_continuation M4，再做唯一唯讀preflight；35788鎖若BUSY立即STOP及BLOCKED.txt。Phase2以新transaction/fence43發行，不重用舊fence42或lease。任何Production失敗立即STOP，不手改transaction/lease。TEST_PLAYER秘密只由指定env載入且不記錄。
 Production／正式Browser／TEST_PLAYER／fence43各stage=NOT_RUN，玩家latency=NOT_MEASURED；測試只kill自己啟動的子程序，OpenKore沒有啟動。未推送=run artifacts本機與指定保留__pycache__；產品source未推送0。本任務分支1，全專案活動分支未確認。待人類決策=無。
 
+
+
 ## 2026-10-14T14:53:06+08:00 | G8L-191 | Native #7 MERGE DONE
 
 Refs G8L-191。
@@ -627,6 +718,8 @@ PR 授權留言=6162685791：使用者 08:49 授權，以本機 CI 代替：LOCA
 model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1。
 本步無 force push、main direct push、protection setting change、GitHub API 本機憑證使用。Production deploy/runtime/restart/DB=NOT_RUN。
 下一步：G8L-193 的兩筆本機專屬提交 rebase onto 新 Native main，clean Release x64 與完整 CI 比對；同時唯讀盤點既有 Native 部署前提。
+
+
 
 ## 2026-10-14T14:50:16+08:00 | G8L-197 | RUN A Web PR #69 唯讀審查 RESULT
 
@@ -695,6 +788,8 @@ AGENTS.md:16 明訂只計 open PR，上限 10；本機未推送工作分支不�
 PR 內容修改 0、PR／main push 0、PR merge 0、新產品分支／PR 0、force push 0、protection 變更 0、Production／部署 0。npm ci、測試與本 run 內日誌操作已完成；生成的 scripts/__pycache__/ 保留且不提交。既有基線失敗保留由 G8L-208 追蹤，無越界修正。
 下一步：保持 PR #67 open，由中控在 fence43 finalize 後依既有合併順序處理；本 run 不執行合併。待人類決策：無。
 
+
+
 ## 2026-10-14T14:51:53+08:00 | G8L-191 | Native #7 MERGE START
 
 Refs G8L-191。
@@ -736,16 +831,23 @@ AGENTS.md:16 明訂只計 open PR，上限 10；本機未推送工作分支不�
 PR 內容修改 0、PR／main push 0、PR merge 0、新產品分支／PR 0、force push 0、protection 變更 0、Production／部署 0。npm ci、測試與本 run 內日誌操作已完成；生成的 scripts/__pycache__/ 保留且不提交。既有基線失敗保留由 G8L-208 追蹤，無越界修正。
 下一步：保持 PR #67 open，由中控在 fence43 finalize 後依既有合併順序處理；本 run 不執行合併。待人類決策：無。
 
+
+
 ## 2026-10-14T14:49:26+08:00 | G8L-210 | 紅媽媽待機樣本 v2 重出 RESULT
 
 Refs G8L-210
 run PID 37500，14:46:58 啟動、14:48:27 結束 exit=0。codex.log 模型行 model: anthropic/claude-opus-5-5、reasoning effort: medium，log 無 anthropic-apikey。產出 C:\Users\Administrator\.codex\worktrees\g210-keyframes-run\out\01_idle.png，941×1672（直式約 9:16，image_gen 無尺寸參數，未放大），SHA256 ACFBB86B647371578E59DF52B6F61A4D8FD17A899111B0A2DF1317025B5AC952。改動：胸部加大、背景改 RO 風格草原森林邊野外（波利類怪物、遠處牧師／騎士／弓手／法師隊伍戰鬥、地平線城鎮）、維持待機站姿。自評漂移：頭髮較不飄、隊伍細節較粗。v1 保留為 out\01_idle_v1.png。只出這一張，未推 Git、未開分支。待人類決策：使用者核准 v2 品質後再做其他五張。
+
+
+
 ## 2026-10-14T14:47:13+08:00 | G8L-210 | 紅媽媽（艾莉絲）圖片品質測試 START
 
 - 執行者：Claude Cli 管家；Claude Code CLI claude-opus-5-5、effort medium（隱藏視窗、禁讀正式目錄）負責看參考圖並撰寫提示詞，再呼叫本機 Codex CLI 0.155.1（ChatGPT 登入，無 API key、無額外付費）的 image generation 生成 1 張測試圖。
 - 範圍：使用者 14:46 核准只做 1 張品質測試圖：成人劍士艾莉絲、紅髮與服裝照參考圖、七福神式 2D 動畫立繪、直式、持光之太刀待機、全年齡。
 - 參考圖：C:\Users\Administrator\.codex\eris-run\ref\eris\（3 張，使用者表示已取得授權）。輸出：eris-art\images\eris-test-01.png，預覽 eris-run\previews\eris-test-01.png。
 - 授權美術不推公開 Git、不開 PR；分支 art/G8L-210-eris 僅本機。
+
+
 
 ## 2026-10-14T14:46:46+08:00 | G8L-191 | Native #7 差異複審 RESULT
 
@@ -761,10 +863,15 @@ run PID 37500，14:46:58 啟動、14:48:27 結束 exit=0。codex.log 模型行 m
   - [LOW] 4c 新增的 inputHashes key 寫死正斜線，和既有 key 在 Windows 上的反斜線寫法不一致，只影響外觀。
 - 未 merge、未 force push、未讀正式目錄；破壞驗證只在暫存 worktree nat7-mut，已還原。
 
+
+
 ## 2026-10-14T14:46:20+08:00 | G8L-210 | 紅媽媽待機樣本 v2 重出 START
 
 Refs G8L-210
 範圍：依使用者 14:4x 回饋重出 01_idle（待機）一張：胸部明顯加大、背景改 RO 風格野外（草原／森林野外地圖感）並營造與玩家隊伍野外組隊戰鬥氛圍、維持待機站姿。輸入圖：out\01_idle_v1.png（attempt2 產出，已改名保留）與參考圖 C:\Users\Administrator\.codex\eris-run\ref\eris\（使用者持有版權）。model=anthropic/claude-opus-5-5（Claude Max 訂閱）effort=medium service_tier=default，啟動方式同 attempt2；不使用 anthropic-apikey。attempt2 的 codex.log／EXITED.txt／PROMPT.md／RESULT.md 已加 attempt2- 前綴。產出 out\01_idle.png 只放本機，不推 Git、不開分支、不安裝，只出這一張。待人類決策：使用者核准 v2 品質。
+
+
+
 ## 2026-10-14T14:39:43+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 RESULT
 
 Refs G8L-210
@@ -778,30 +885,43 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 PR／main 提交與推送、合併、部署、Production、其他 run 檔案及程序操作均未執行。既有共用 control-log 日誌單檔提交與普通 push 在本條寫入後執行，成功後同文同步 Linear。
 全專案數量：open PR UNKNOWN/10、本機 UNKNOWN，未跨其他 run 盤點。下一步：安裝 lockfile 依賴、CI 與基準比較、唯讀 verdict、結果日誌及兩處同文留言、RESULT.md。待人類決策：無。
 
+
+
 ## 2026-10-14T14:38:16+08:00 | G8L-191 | Native #7 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
 - 範圍：Native #7 0cdf1e3b → 00e26d14（只改 tools/pa-command-contract/test-cr3-direct.py +18/-8）；核對 LOCAL_CI_PASS（CONTROL_LOG 0f7d90a7，22 失敗對齊 base efd82db5）。
 - 本機實跑 test-cr3-direct.py（head 與 0cdf1e3b）並做破壞驗證；禁止讀取正式目錄、merge、force push。
 
+
+
 ## 2026-10-14T14:36:11+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 START
 
 Refs G8L-210
 範圍：在使用者 PC 以 Codex CLI 生成單張品質樣本 01_idle（待機），目標直式 1440×2560。model=anthropic/claude-opus-5-5（Claude Max 訂閱，經本機 opencodex proxy）effort=medium service_tier=default，不使用 anthropic-apikey 計費模型。工作目錄 C:\Users\Administrator\.codex\worktrees\g210-keyframes-run；前次 codex.log 已改名 attempt1-codex.log。參考圖 C:\Users\Administrator\.codex\eris-run\ref\eris\（使用者持有版權）。產出 out\01_idle.png 只放本機，不推 Git、不開分支、不安裝。只出這一張，等使用者核准品質再做其他五張。待人類決策：樣本品質核准。
+
+
+
 ## 2026-10-14T14:35:23+08:00 | G8L-189 | RUN B START
 
 Refs G8L-189
 範圍：chore/G8L-189-ro-db-account @ 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3 的完整 Web 本機 CI 與 origin/main 4a5a41aa 基準比較；實際完整 SHA 由本機證據紀錄。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。使用本 run 獨立 clone；指定產品 head 已從 canonical 本機 Git 讀入，未推送。package.json 無 test:local-ci，先記錄原命令，再執行既有 CI workflow 及 canonical offline、Vitest、lint、typecheck。依 lockfile 本機 npm ci，憑證保持 .ro-secrets；Production、runtime、部署、PR、產品分支推送均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：測試、逐 head LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
+
+
 
 ## 2026-10-14T14:35:23+08:00 | G8L-205 | RUN B START
 
 Refs G8L-205
 範圍：ghost-island-rathena feat/no-identification @ 6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f；完整 Native offline CI 與 Release x64 build，對照父提交 efd82db5834a6e0460764f32c7e3fbd76431230b。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。使用本 run 獨立 clone 與 base worktree；只執行既有工具與本機 fixture，補跑本卡 identification tests 及 card economy CI。指定 head 已讀入且未推送；Production、runtime、部署、DB 寫入、PR、產品分支推送均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：測試、build、基準比較、LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
 
+
+
 ## 2026-10-14T14:35:23+08:00 | G8L-184 | RUN B START
 
 Refs G8L-184
 範圍：terminal-arpg fix/G8L-184-tooling-redo @ db132100757a2fce22940b5ba8779711c8fc1a8b，在本 run 獨立 worktree 拆分既有 23 檔 commit；22 檔工具變更維持 TOOLING_ONLY，package.json 4 行 scripts 獨立 commit。model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1。KRM continuation allowlist 保持原 bytes；不藉擴大 allowlist 通過檢查。預估 source 內容淨變更 0 行，新增 2 個替代 commits。重跑新 head 完整本機檢查並對照 main。產品分支不推送、不開 PR，Production、runtime、部署均為 NOT_RUN。日誌自身 push 與 Linear 同文於本條提交後執行。下一步：拆分、精確 tree 核對、CI、LOCAL_CI_PASS 或 LOCAL_CI_FAIL、RESULT.md。待人類決策：無。
+
+
 
 ## 2026-10-14T14:33:41+08:00 | G8L-197／G8L-208 | RUN A 唯讀審查與 Web 基準 CI START
 
@@ -812,10 +932,14 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源為本 run launch.ps
 產品分支沿用 fix/G8L-197-merchant-reason-messages，唯讀；產品提交／推送／合併／部署均未執行。轉蛋凍結維持。Production 目錄未讀取，測試憑證未使用，其他 run 未存取，pycache 保留。
 本條 CONTROL_LOG 單檔提交與一般推送待執行；推送後原文同步 G8L-197 與 G8L-208。後續交付 severity 與 file:line、CLEAN／NOT CLEAN、原始 CI 證據及 RESULT.md。全專案活動分支數未確認；待人類決策：無。
 
+
+
 ## 2026-10-14T14:34:42+08:00 | G8L-202 | Native PR RESULT
 
 Refs G8L-202
 Pushed fix/G8L-202-native-ci-baseline (normal push, no force) at head a372fd69b49cce755ab58a3614c5f233f3c2948a. Opened PR #8 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/8 to main (open only, not merged). Base main efd82db5: 84 entries / 20 failing; head: 84/84 pass; only tools/ changed (24 files); Release x64 pass. Linear G8L-202 -> In Review.
+
+
 
 ## 2026-10-14T14:36:00+08:00 | G8L-191 | Native PR #7 push 事後記錄（after-the-fact record）
 
@@ -826,10 +950,15 @@ Pushed fix/G8L-202-native-ci-baseline (normal push, no force) at head a372fd69b4
 - 推送後的完整 Native 本機 CI（同 head 00e26d14，對 base efd82db5）：LOCAL_CI_PASS，失敗名稱與 exit code 逐項相同（各 22 FAIL，皆為 G8L-202 已知基線），Release x64 兩邊皆 linked。紀錄見 CONTROL_LOG `0f7d90a7`（14:26）。
 - 先前 Opus CLEAN 只涵蓋 0cdf1e3b；00e26d14 的 delta 需 Opus 重新複審。未合併。
 - 往後推送任何新 head 前，先寫 START。
+
+
+
 ## 2026-10-14T14:33:58+08:00 | G8L-202 | Native PR push START
 
 Refs G8L-202
 Action: normal push (no force) of fix/G8L-202-native-ci-baseline head a372fd69b49cce755ab58a3614c5f233f3c2948a to amadiz1988-boop/ghost-island-rathena, then open PR to main (open only, no merge). Authorized by project manager 14:32 (open PR 8/10 before this PR).
+
+
 
 ## 2026-10-14T14:31:38+08:00 | G8L-206 | 專案管家 14:25 中控核對裁定
 
@@ -842,6 +971,9 @@ Refs G8L-206、G8L-184、G8L-207、G8L-191、G8L-197、G8L-171
 5. G8L-206 上限算法維持 14:00 裁定（只算 open PR）；#67 AGENTS.md 寫明此定義，回報「open PR n/10、本機 m」。
 6. control-log 合併提交 `bc9a3a33` 不動；之後 control-log 保持線性（rebase，不用 merge commit）。
 7. 八方向 sprite 研究照現有範圍跑完（專案管家決定）。
+
+
+
 ## 2026-10-14T14:29:18.745+08:00 | G8L-171 | PR68 NOT CLEAN MINIMAL FIX START
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本run launch.ps1。Opus claude-opus-5-5 medium於14:25回NOT CLEAN，PR68 comment6162314594，exact head37907b83423e2235cd62cb89561bbb3933321481。review已結束，原head本機CI565 PASS/0 FAIL/1 SKIP。
@@ -852,6 +984,8 @@ NO_FIX：closer系統層recheck/unlink窗口維持原NO_FIX；已closed回傳不
 範圍仍為PR-B工具補強，新增檔0，沿用既有helper與fixtures；預估受影響約8檔150至250行，沒有新增遊戲或UI方向。TEST_PLAYER/Browser/Production部署/DB寫入/restart=NOT_RUN；__pycache__保持。
 下一步：本條CONTROL_LOG先push，再Linear同文核讀；最小修正/直接測試/普通commit-push/完整CI/Opus複審。全專案活動分支未確認，本任務1條。待人類決策=無。
 
+
+
 ## 2026-10-14T14:29:11+08:00 | G8L-197／G8L-211 | 專案管家 14:26 裁示執行 RESULT (claude-opus-5-5 medium)
 
 Refs G8L-197, G8L-211
@@ -861,12 +995,16 @@ Refs G8L-197, G8L-211
 - 198、199、201 仍在本機；合併順序 197 → 199 → 201 → 198。
 - 底部紀錄 ec8f55e5 未搬移，已於 3142cf75 置頂說明並指向它。
 
+
+
 ## 2026-10-14T14:28:55+08:00 | G8L（新卡）| Native 指令延遲：本機 socket 喚醒與動作後立即匯出 START (claude-opus-5-5 medium)
 
 - 依專案管家 14:26 裁示：不做方案 1（poll／匯出改 250 ms）。新開 G8L 卡處理方案 3（本機 socket 喚醒、喚醒時先處理指令）＋方案 2（動作確認後立即匯出）。
 - 一併排入兩個 Native 扣款缺口：扣款與確認非原子操作；傳送進行中第二次按壓（新 id）會取消第一次傳送。兩者從 G8L-197 移到本卡計畫，排在 Native 191 合併後。
 - 中文設計文件：C:\Users\Administrator\.codex\ui3\G8L-latency-design.md，全文放入卡片描述。實作等 Native G8L-191／G8L-193 合併後開始；本次只寫設計、不寫程式、不開分支。
 - 量測基準（替身 DB，未碰正式環境）：點擊到確認 p50 725／p95 1079 ms；方案 2＋3（喚醒先處理指令）模擬 57／60 ms。
+
+
 
 ## 2026-10-14T14:28:20+08:00 | G8L-197 | Web 20a00b4 完整本機 CI 結果與推送 RESULT (claude-opus-5-5 medium)
 
@@ -880,6 +1018,8 @@ Refs G8L-197
 - 內容（6 個提交）：服務入口錯誤改用繁中原因訊息表；回世界樹按鈕與傳送遮罩；補給中暫時停用回世界樹（僅預覽保護，正式版須直接中斷補給，Native 部分排在 191 合併後）；決鬥與對戰分開訊息；傳送動畫期間鎖定所有世界樹入口直到伺服器確認抵達；傳送請求帶唯一編號並由伺服器去重。回世界樹一律免費。
 - Native 部分（受控停止、商店關閉後回掛機、補給中斷、扣款與確認原子化、第二次按壓不得取消第一次傳送、傳送中拒絕服務指令）依設計排在 Native 191 合併之後。
 - 後續合併順序 197 → 199 → 201 → 198，後合併者重定基底並處理版本號衝突。
+
+
 
 ## 2026-10-14T14:26:28+08:00 | G8L-191 | Native PR #7 LOCAL_CI_PASS
 
@@ -938,12 +1078,16 @@ Native push：正常推送到 fix/G8L-191-stuck-farm-recovery；發布收據記�
 PR #7 維持未合併，等待 Opus 複審本次 delta。Production touched=NO；runtime_started=NO；transaction/lease files modified=NO；Browser/live acceptance=NOT_RUN。
 原始任務：`C:\Users\Administrator\.codex\worktrees\pr7-fix-run\PROMPT.md`；交付：`C:\Users\Administrator\.codex\worktrees\pr7-fix-run\RESULT.md`。
 
+
+
 ## 2026-10-14T14:26:53+08:00 | G8L-197 | Web 20a00b4 推送前完整本機 CI 與開 PR START (claude-opus-5-5 medium)
 
 - 依專案管家 14:26 裁示，使用保留名額推送 fix/G8L-197-merchant-reason-messages（head 20a00b447fcd7887c9f6c647d08fafe9a090afba）。推送前在此 head 跑完整本機 CI（npm run lint、vitest、結構預算、本卡測試與既有相關測試），記錄結果後一般推送，開 PR 到 main（中文標題），不合併（轉蛋凍結）。
 - 198、199、201 維持本機；之後合併順序 197 → 199 → 201 → 198，後合併者重定基底並處理版本號衝突。
 - 延遲：不做方案 1；另開新卡處理方案 3（本機 socket 喚醒、先處理指令）＋方案 2（動作確認後立即匯出），並納入兩個 Native 扣款缺口，排在 Native 191／193 合併後。
 - 紀錄說明：2026-10-14T12:40:48+08:00 的「專案管家裁示後續與延遲根因量測 START」（commit ec8f55e5）誤加在檔案底部（約第 9029 行附近），依裁示不搬移，以本條置頂指向該筆。
+
+
 
 ## 2026-10-14T14:25:15+08:00 | G8L-171 | Web #68 PR-B hardening 高風險複審 RESULT
 
@@ -964,6 +1108,8 @@ PR #7 維持未合併，等待 Opus 複審本次 delta。Production touched=NO�
 - **fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）：有條件安全**，Web-only deploy 主路徑無 HIGH。條件：① 37907b83 已發布到授權 ref，且 exact head CI 全綠；② 以 37907b83 重新計算並登錄 recovery_continuation（fingerprint、diff_sha256）；③ fence 42 先跑唯讀 precheck：回 already closed（packet 驗證通過），或 35788 的鎖符合 ESRCH 且 started_at 晚於 intent；若回 BUSY 就停，等使用者決定；④ 只走 -V2Transaction/-G95Transaction 的 Web-only 路徑；⑤ 事先接受失敗不會自動回復、rollback continuation 不能續做，並準備好半份收據的人工處理方式。
 - 未 merge、未 force push、未讀正式目錄。
 
+
+
 ## 2026-10-14T14:19:04+08:00 | G8L-184 | TOOLING REDO RESULT
 
 Linear = G8L-184；接續前次外部中斷，START 與 KEY DECISIONS 不重寫、不重複刊登。本輪交付本機來源 checkpoint；原卡維持 In Progress，READY / DONE = NO。
@@ -980,6 +1126,8 @@ A/B = 49 情境×20 次＝980 SOURCE_CLIENT_MOCK_SERVER 樣本 PASS，31/484 入
 下一步 = 推送本筆日誌並核對 Linear 原文，完成 UTF-8 RESULT.md 與 final debug checker。中控後續處理完整入口情境、Native 准入、正式玩家驗收及 CI／release 自我檢查；本輪產品維持本機 checkpoint。G8L-188 已追蹤原有 lint，G8L-192 追蹤歷史診斷命令缺口。
 待決策 = 本輪無新增人類功能決策；發布 self-check 相容性由中控／release owner 判定。全專案進行中分支數未確認，本輪指定產品分支1條；未推送產品提交1筆，原因為任務明文要求。
 
+
+
 ## 2026-10-14T14:21:47+08:00 | G8L-197/198/199/201 | 分支整理與世界樹傳送保護 RESULT (claude-opus-5-5 medium)
 
 - 分支整理（全部本機，未推送）：標題改為「G8L-<n>: 中文說明」；197、199、201、198 Web 重定基底到 origin/main 4a5a41a（PR #66 合併後）；201 從 main 重建、不再疊在 199 上（與 199 在 app.js 兩處與 index.html 版本號重疊，合併時取較新版本號）。新 SHA：197 b2cdfbf→20a00b4、198 Web 042ee55、198 Native 8689867、199 56f9428、201 4ae233f。各分支備份 backup/<branch>-r3。
@@ -987,11 +1135,15 @@ A/B = 49 情境×20 次＝980 SOURCE_CLIENT_MOCK_SERVER 樣本 PASS，31/484 入
 - 收費（13:36）：回世界樹一律免費，Web 與 Native 現有路徑都沒有對回程收費；Native 現況已是傳送成功後才扣款、失敗退款，但扣款與指令確認不是同一交易，且傳送中換新 id 會取消前一筆。原子扣款（ATOMIC_V2 唯一路徑）、teleport_in_flight 鎖屬 G8L-191 合併後；補給回程改走同一收據流程、重啟對帳屬 G8L-193 合併後。服務指令共用忙碌檢查屬 Native 197 範圍。
 - 測試：test-world-tree-teleport-lock 11/11（含免費回程、付費出發成功扣一次、失敗與重送不扣）、入口點、商人鏈、訊息、context 14/14 通過；vitest 偶發 5 秒逾時（無關測試，PC 負載）；結構預算通過；oxlint 無新增。未做瀏覽器實測。
 
+
+
 ## 2026-10-14T14:18:12+08:00 | G8L-171 | Web #68 PR-B hardening 高風險複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
 - 範圍：Web #68 head 37907b83（對照 #66 剩餘項 d45e164e／6f600b2c／留言 6161447164），判定是否可用於 fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）。
 - 本機實跑 KRM 測試；禁止讀取正式目錄、merge、force push。
+
+
 
 ## 2026-10-14T14:16:10+08:00 | G8L-209 | 赫斯提亞美術第一版 RESULT
 
@@ -1000,11 +1152,17 @@ A/B = 49 情境×20 次＝980 SOURCE_CLIENT_MOCK_SERVER 樣本 PASS，31/484 入
 - 預覽 C:\Users\Administrator\.codex\hestia-run\previews\：hestia-contact-sheet.png、hestia-idle-8dir.gif、hestia-walk-8dir.gif、hestia-cast-8dir.gif、hestia-card-inventory-320x180.png（已核實 5 檔存在）。
 - 品質落差：以 Python 簡易 3D 模型產生，非繪製；卡圖遠不及七福神手繪，雙馬尾呈管狀、身形簡化；sprite 為單一整層，不能換 RO 髮型／頭飾；320x180 背包尺寸為暫定；尚未接入遊戲、未做瀏覽器驗證。
 - redraw pending Codex 8-direction tool research; paused
+
+
+
 ## 2026-10-14T13:30:46+08:00 | G8L-209 | 赫斯提亞美術 START（補記）
 
 - model=claude-opus-5-5 effort=medium（Claude Code CLI 2.1.296，隱藏視窗）。13:30:46 啟動 PID 19196；13:56 背景建置 exit 255 中斷，13:57:13 以同一 session 007ba09b-53f2-45c3-8e13-31dd0ad12ef4 續跑 PID 41496。
 - worktree C:\Users\Administrator\.codex\hestia-art，本機分支 art/G8L-209-hestia（基底 origin/main 4a5a41a）。只新增美術資產與說明，不改遊戲程式或共用檔；不推送、不開 PR（授權美術留在本機，待 private release）。
 - 參考圖 C:\Users\Administrator\g8l-art-ref\hestia\（sheet／fullbody／closeup）。規格：服事 Lv1-40 八方向 idle／walk／詠唱 sprite，加七福神風格卡圖。Prompt 已禁止讀取 production 目錄。
+
+
+
 ## 2026-10-14T14:14:58.757+08:00 | G8L-171 | PR-B HARDENING LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，来源本 run launch.ps1；依 13:57 裁示續作並保留前輪變更。
@@ -1019,6 +1177,8 @@ START日誌=46826077db6300820055496548533b337277154e，Linear=0c3247a5-ae58-46a6
 Phase2=merge後單次唯讀prerequisite sweep與一次補齊，再fence43 re-pin/private ref/apply LOCKED/tool acceptance/TEST_PLAYER/finalize並計時；任一Production步驟失敗立即STOP，保留證據，不手改transaction/lease。APPLY_STARTED與FINALIZE_DONE依13:51附錄保存。
 未推送=CI scripts/__pycache__/依任務留存且不清理；run artifacts留本機；產品source未推送0。全專案進行中分支數未盤點，本任務1條。待產品方向決策=無。
 
+
+
 ## 2026-10-14T14:11:27.538039+08:00 | G8L-202 | LOCAL CI RESULT
 
 - G8L-202 本機測試／CI 工具修復完成。Native 分支 fix/G8L-202-native-ci-baseline，exact HEAD a372fd69b49cce755ab58a3614c5f233f3c2948a，僅本機提交，未推送分支、未開 PR。
@@ -1031,6 +1191,7 @@ Phase2=merge後單次唯讀prerequisite sweep與一次補齊，再fence43 re-pin
 - 未接觸禁止的卡片、PR、Claude 來源或工作目錄；repo 原有未追蹤項目保留，沒有納入提交。git diff --check PASS；原始驗收成立，範圍內測試／工具缺陷均已處置，停止施工並交付。
 
 
+
 ## 2026-10-14T14:09:32+08:00 | G8L-191 | Opus 複審與專案管家裁定
 
 14:05 Opus 複審與專案管家裁定：
@@ -1039,6 +1200,9 @@ Phase2=merge後單次唯讀prerequisite sweep與一次補齊，再fence43 re-pin
 (1) Native #7：pr7-ci 本機 CI 通過，而且失敗名稱和 base 一致，就寫 MERGE START 後 admin merge；接著以新 main 為基底開 G8L-193；Native 部署照順序。
 (2) Web #64 轉蛋凍結期間不合併；fence43 finalize 後先合 #67，再合 #64（前提是 Native 191 已部署）。
 (3) Opus MEDIUM：local-ci 要比對 test-world-map-supply-cutover 的失敗內容，併入 G8L-208 一起改。
+
+
+
 ## 2026-10-14T14:07:09+08:00 | G8L-191 | Native PR #7 LOCAL_CI_FAIL
 
 Verdict: LOCAL_CI_FAIL。g138_disabled 新增失敗，head exit=1、base exit=0。
@@ -1090,6 +1254,8 @@ Finding 處置：RETURN_TO_USER，修正抽取 harness 屬於後續 Native 原�
 Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。Native source modification/push/merge=NO。
 原始任務：`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\PROMPT.md`；交付：`C:\Users\Administrator\.codex\worktrees\pr7-ci-run\RESULT.md`。
 
+
+
 ## 2026-10-14T14:05:46+08:00 | G8L-191 | Web #64 + Native #7 差異複審 RESULT
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START c20d1dd9（14:00:23）。
@@ -1115,6 +1281,8 @@ Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。N
   - [註記] 本機 CI（msbuild 等）未跑，由 Codex 補，依約定不算缺陷。
 - 未 merge、未 force push、未讀正式目錄。
 
+
+
 ## 2026-10-14T14:00:00+08:00 | G8L-206 | 專案管家分支裁定（更正 13:53）
 
 14:00 專案管家分支裁定（更正 13:53）
@@ -1124,12 +1292,17 @@ Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。N
 - G8L-193 等 Native #7 合併後再開；G8L-202、G8L-184 等有 PR 合併空出名額再開。
 - 各自 CI 通過才開 PR。
 - 之後清點分兩個數字：開著的 PR 6/10、本機 13。
+
+
+
 ## 2026-10-14T14:00:23+08:00 | G8L-191 | Web #64 + Native #7 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
 - 範圍：Web #64 head f4e66520（對照上次 NOT CLEAN e1c9ab4b）；Native #7 head 0cdf1e3b。
 - 本機實跑：main 4a5a41aa 與 head canonical offline、test:local-ci。
 - 禁止：讀取正式目錄、merge、force push。
+
+
 
 ## 2026-10-14T14:00:29.526365+08:00 | G8L-202 | RESUME VERIFIED STATE
 
@@ -1139,6 +1312,7 @@ Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。N
 - 修後全套 after/ 僅 manifest 與空白第一份 log，沒有 results/summary；沒有殘留 CI 或建置程序。Release 亦未執行。保留中止證據，從新輸出目錄完成完整離線 CI、canonical 13-program wrapper 與乾淨 Release。
 - 按 attempt 2 將未推送的本地 commit title 更新為 G8L-202: 格式，保留 Refs G8L-202；只變更 commit metadata，tree 保持。Native 分支不推送、不開 PR；Production 寫入與遊戲服務啟動均為 0。
 - 遊戲行為邊界已獨立記錄 G8L-207，沿用該卡，不重複開卡。完成後寫 UTF-8 RESULT.md，記錄 exact HEAD、完整 before/after 與 CONTROL_LOG SHA。
+
 
 
 ## 2026-10-14T13:59:28+08:00 | G8L-206 | IN-PROGRESS BRANCH INVENTORY (cap 10)
@@ -1185,6 +1359,9 @@ Production touched=NO；runtime_started=NO；Browser/live acceptance=NOT_RUN。N
 - open PR 以 GitHub API 當場核讀；本機以 `C:\Users\Administrator\.codex\worktrees` 內具名工作線為準。
 - 超過上限 10：依裁定暫不開新支、不推新 PR，優先 fence43／已審合併。
 - 本條置頂寫入 CONTROL_LOG，並同步 Linear G8L-206。
+
+
+
 ## 2026-10-14T13:54:45+08:00 | G8L-184 | TOOLING REDO KEY DECISIONS
 
 Linear = G8L-184；產品分支 fix/G8L-184-tooling-redo，已知 HEAD=4a5a41aa；產品修改仍本機未提交，依 PROMPT 不推產品分支、不開 PR。
@@ -1198,6 +1375,8 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 部署 = NOT_RUN；Production/DB 寫入0、GM0、廣播0、restart0、第二 rAthena runtime0。未動 PROMPT 指名的其他任務檔案、分支與 worktree。
 日誌 = 本條自身提交/推送/Linear 尚未執行；最終 SHA 與同步結果寫 RESULT.md，不回改舊紀錄。全專案進行中分支數未確認。
 下一步 = 完整本機 CI、最後差異核對與本機 commit；推送 RESULT 日誌並同步 Linear；保存 UTF-8 RESULT.md。完整入口情境及 admitted TEST_PLAYER/Native/正式 Browser/部署趨勢採用仍未完成，不宣告原卡全部 DONE。
+
+
 
 ## 2026-10-14T13:50:42.1421303+08:00 | G8L-205 | REMOVE IDENTIFICATION RESULT
 
@@ -1213,6 +1392,8 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 - RESULT=C:/Users/Administrator/.codex/worktrees/no-identify-run/RESULT.md；測試證據與 SQL 計畫保存 run。原始 UTF-8 任務完整执行，本輪只本機 source ready，不宣稱正式功能已上線。全專案進行中分支數未確認。
 - 下一步：中控於 slot／review／release 時程核收本機 SHA，另排正式遷移維護窗；本輪沒有授權的後續 Production 動作。產品未推送原因為 PROMPT 明確要求；run 證據與 RESULT 不進產品 Git。
 
+
+
 ## 2026-10-14T13:45:30.5204022+08:00 | G8L-205 | REMOVE IDENTIFICATION KEY DECISIONS
 
 - 使用者 2026-10-14 11:26 已核准全物品已鑑定；本次 source 位於任務指定 Native/Web feat/no-identification。Native remote main 唯讀核讀為 efd82db5834a6e0460764f32c7e3fbd76431230b，與起始 HEAD 一致。
@@ -1224,6 +1405,8 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 - 來源 guard 因硬編 canonical root 回 NON_CANONICAL_NATIVE_ROOT；不改 guard，依任務明確指定 worktree 繼續；remote 與 main ancestry 已另行核讀。容量 preflight PASS。
 - Product commit/push 尚未執行，沒有 PR、Production count/write、backup、restart、deployment、Browser/live acceptance。全專案活動分支數未確認。
 - 下一步：最終直接測試與範圍 review、只暫存本次檔案、本機 commit 含 Refs G8L-205、RESULT.md、CONTROL_LOG RESULT 與 Linear 同文核讀。
+
+
 
 ## 2026-10-14T13:40:48+08:00 | G8L-191 | Web PR #64 Opus findings FIX DONE / REVIEW NEEDED
 
@@ -1240,6 +1423,7 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 - 下一步：OPUS_REVIEW_NEEDED.txt 指定 PR #64／exact head／CI summary，由中控交 Opus 複審。本 run 完成來源與 CI 交付後退出。全專案進行中分支數未確認；未推送項目僅本機 run evidence 與 Native 本 run 的保留來源，原因為任務要求本機保存。
 
 
+
 ## 2026-10-14T13:41:16+08:00 | G8L-189 | READ-ONLY DB ACCOUNT RESULT
 
 - model=gpt-6.1-sol effort=medium；產品本機提交 4c0db74a3bf5c3df9a70f3ebab85fa8294f757a3，分支 chore/G8L-189-ro-db-account，工作樹乾淨。依 PROMPT 未推送產品分支、未開 PR、未合併 main。
@@ -1251,6 +1435,9 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 - Review finding 2 項皆 FIX_MINIMAL 且已完成：更新秘密記錄保留原檔、寫入前驗證可繼承 current-user FullControl。原始範圍停止線成立，不擴大 review 或其他工作。
 - 未推送：唯一產品提交依任務明文保留本機；run RESULT.md 與 log-entry／message 檔留 run，不進 repo。此任務產品分支 1 條，全專案活動分支數未確認。
 - 下一步：保存 run/RESULT.md 與本筆最後 SHA／Linear 收據，交中控安排審查及未來實機操作；本筆日誌自身提交／推送／同步尚未執行。
+
+
+
 ## 2026-10-14T13:40:14+08:00 | G8L-189 | READ-ONLY DB ACCOUNT KEY DECISIONS
 
 - model=gpt-6.1-sol effort=medium；START f54b023ae7a44ced1abbd448c181567cc3c20483 推送與 Linear 6c6c1c78-11c4-4d6b-8453-8a4c73e92771 同文核讀成功。
@@ -1261,6 +1448,9 @@ G8L-187 = 已核兩筆後續留言：使用者 07:04 授權 test-only 不死／�
 - 本機 contract 9 PASS／0 FAIL；兩份 Node syntax、嵌入 PowerShell AST parse、staged diff check、STRUCTURE_BUDGET PASS。預設 plan 無 DB／秘密存取。Windows 真 ACL、mysql2／MariaDB live=NOT RUN；Production touched=NO。
 - Review finding：秘密檔更新截斷風險 FIX_MINIMAL，改同目錄暫存 rename；新檔 ACL 繼承缺口 FIX_MINIMAL，先核對 root 可繼承 current-user FullControl。已處置，無範圍內待修缺陷。
 - 下一步：本機提交、RESULT 同步及 run/RESULT.md；全專案活動分支數未確認。本筆日誌提交／推送／Linear 同步尚未執行。
+
+
+
 ## 2026-10-14T13:39:25.926+08:00 | G8L-171 | PR-B HARDENING AND FENCE43 START
 
 任務來源：prb-fence43-run/PROMPT.md，UTF-8 全文已讀；前輪 prb-diag-run/RESULT.md、DECISIONS_1131.md、DECISIONS_1201.md 已完整核對。
@@ -1270,6 +1460,8 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 範圍卡：原始需求為完整執行 PROMPT；驗收為 PR-B 全項/CI/CLEAN/merge 與 fence43 正式完成；問題等級=正確；最小解=沿用現有 executor/CI/authority/acceptance 工具；明確不做=新玩法/數值/UI 改版/其他 PR/第二套 runtime；估計5至8檔300至700行。
 保留：原失敗交易 FAILED_CLOSED 與 fence42 歷史；PR64/62、Native5/6、G8L197/198/199/201/203 不操作；不終止其他 run 程序；不手改交易或 lease；TEST_PLAYER secret 僅從指定受控 env 於記憶體讀取，禁止寫出。
 部署=尚未執行；測試=尚未執行；全專案進行中分支數=未確認，本任務預留 PR-B 名額依 12:01 決策；下一步=START push 與 Linear 同文核讀成功後施工；待決策=無。
+
+
 
 ## 2026-10-14T13:37:46.116257+08:00 | G8L-202 | BASELINE RESULT / FIX DECISION
 
@@ -1282,6 +1474,7 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 - 下一步：逐項最小修復與 targeted replay，再 exact local HEAD 的完整 CI、全 canonical wrapper 與隔離乾淨 Release；Native 不推分支、不開 PR、Production 0。
 
 
+
 ## 2026-10-14T13:35:33+08:00 | G8L-191 | NATIVE PR OPEN START
 
 - 依據：專案管家 13:34 中控裁定（依使用者 13:33 放寬 PR 上限）：Native G8L-191 現在推送並開 PR，只開不合，審查與 Web #64 一起做。
@@ -1289,12 +1482,16 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 - 普通 push 到 amadiz1988-boop/ghost-island-rathena，開 PR（Refs G8L-191）。部署順序固定 Native 先、Web #64 後；不合併。G8L-193 不推送。
 - 新基底完整 Native CI 尚未在此 head 重跑，不宣稱 PASS；Production 寫入 0、部署 0、force push 0。
 
+
+
 ## 2026-10-14T13:35:33+08:00 | G8L-206 | AGENTS PR CAP 10 START
 
 - 依據：使用者 2026-10-14 13:33 台灣時間指示 PR 上限放寬到 10 條；專案管家 13:34 中控裁定授權。執行者 Codex Cli 管家（直接操作，未啟動 Codex run）。
 - 範圍：AGENTS.md 一行，同時進行中分支上限暫時由 5 條放寬為 10 條，使用者再改前有效；算法不變（pin/、archive、舊歷史分支不計，一卡一分支）。
 - 分支 chore/G8L-206-agents-pr-cap-10，從 origin/main 開，worktree C:\Users\Administrator\.codex\worktrees\agents-cap10。普通 push、開 PR（Refs G8L-206）；轉蛋凍結期間不合併。
 - Production 寫入 0、部署 0、合併 0、force push 0。
+
+
 
 ## 2026-10-14T13:33:39.4082707+08:00 | G8L-205 | REMOVE IDENTIFICATION START
 
@@ -1306,6 +1503,8 @@ model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1�
 - 不接觸 gacha、PR #64/#62、Native PR #5/#6、G8L-191/193/197/198/199/201/203 及其工作樹；不使用 rg/gh、不記錄憑證、不終止他人程序。
 - 測試層級為 Unit/Component 與本機資料 fixture，沒有 runtime 加速；尚未執行測試，不宣稱 PASS。
 - 下一步：本筆 CONTROL_LOG 單檔 commit -F 與普通 push 成功後，將原文同步 Linear，再核讀 Native 取得/載入/掉落與持久化入口，執行最小實作。
+
+
 
 ## 2026-10-14T13:33:16+08:00 | G8L-184 | TOOLING REDO START
 
@@ -1321,6 +1520,8 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 下一步 = 推送本條日誌並同文核讀 Linear；實作、測試及本機提交後，把 key decisions 與 RESULT 依相同流程紀錄；Git 外 UTF-8 RESULT.md 記錄 exact SHA 與實際測試。
 待決策 = 既有 G8L-186/187 的遊戲/Native 權限方向先核卡，未確認不擴充；其餘技術安排自行處理。
 
+
+
 ## 2026-10-14T13:32:48+08:00 | G8L-189 | READ-ONLY DB ACCOUNT START
 
 - model=gpt-6.1-sol effort=medium service_tier=default；依 ro-db-account-run/launch.ps1 實際命令列。
@@ -1330,6 +1531,9 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 - 範圍卡：正確等級，3 個交付檔約 400 行；預設 plan，明確執行參數才連線；秘密僅 C:/Users/Administrator/.ro-secrets，輸出固定錯誤代碼。Production 不執行、不部署、不重啟；保留指定其他工作線。
 - 測試尚未執行；預計使用記憶體 DB adapter 驗證 SQL contract 與失敗流程，無帳號憑證落地、無 runtime／DB 操作。全專案進行中分支數未確認。
 - 下一步：START 普通推送並 Linear 同文核讀，再完成脚本／文件／測試；本筆日誌 SHA／同步尚未執行。
+
+
+
 ## 2026-10-14T13:32:27.7147790+08:00 | G8L-202 | Native CI baseline START
 
 - 任務來源：本 run UTF-8 PROMPT.md 與 Linear G8L-202；完整讀取後執行。範圍限定測試、環境、CI 工具；遊戲行為保持，確實屬行為缺陷者記錄並另建 Linear 卡。
@@ -1340,6 +1544,8 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 - 不接觸 Production、gacha、PR #64/#62、Native PR #5/#6 或 G8L-197/198/199/201/203 的工作檔與分支；不使用 gh、rg、付費工具或本機 GitHub API 憑證。
 - 範圍卡：驗收為完整基線、逐項根因處置、修後完整 CI 及乾淨 Release；問題等級正確；預估 10 至 30 個測試或工具檔、200 至 800 行。結果寫入 run/RESULT.md，附本地 HEAD、測試結果、CONTROL_LOG SHA 與待決事項。
 - 下一步：START 推送及 Linear 同文核讀完成後，執行 origin/main 基線。
+
+
 
 ## 2026-10-14T13:28:56.746+08:00 | G8L-171 | PR-B OBSERVED DIAGNOSTICS COMPLETION
 
@@ -1357,6 +1563,7 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 - 下一步：交付 RESULT.md 與本筆最終 SHA／同步收據，沒有後續 close 重試或產品／Production 操作。
 
 
+
 ## 2026-10-14T13:25:15+08:00 | G8L-191 | Web PR #64 Opus findings FIX START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1 的實際命令列。
@@ -1368,6 +1575,7 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 - 範圍：修正程式、離線測試、來源紀錄、普通 push Web #64、RESULT.md 與 OPUS_REVIEW_NEEDED.txt。預估 8 至 12 檔。不合併、不接觸 Production、PR #62、gacha 或測試帳號憑證；Native 如需修正只本機提交。
 - CONTROL_LOG START 待單獨 UTF-8 commit -F、普通推送 origin/control-log，再將本筆原文完整同步 Linear G8L-191 並核讀。部署／Browser／兩輪 live acceptance 未執行；全專案進行中分支數未確認。
 - 下一步：完成 START 同步後，重現 revision synthetic failure、修正能力與 revision seam、執行 exact-head CI 與 main 比對，再交 Opus 複審。
+
 
 
 ## 2026-10-14T13:24:33.690+08:00 | G8L-171 | FIXED TRANSACTION CLOSE DONE / LOCAL BRANCH RETIRE START
@@ -1384,9 +1592,12 @@ Linear = G8L-184；依 g184-redo-run/PROMPT.md 重做封存的測試工具，C�
 - 下一步：完成本機分支退休、PR 結果留言與 RESULT.md，新增當下 completion 紀錄；沒有進一步產品／Production 操作。
 
 
+
 ## 2026-10-14T13:22:39+08:00 | G8L-173/G8L-174 | ARCHIVE DONE
 
 ARCHIVE DONE（中控 13:16 授權）：Native 已合併分支清理完成。CONTROL_LOG START=302b1f8127827008234ea2b9f1dd7e4d36a944e0。tag archive/fix/G8L-173-g138-v2-save-mismatch-c6c60f2d=c6c60f2d0cba4907d5887629da98b4cfc1c6165b（PASS）；tag archive/fix/G8L-174-request-load-policy-read-failure-de32cb4f=de32cb4f8680cebd8995adae19993e8b2746b88f（PASS）。PR #3/#2 均 merged=true。遠端分支 fix/G8L-173-g138-v2-save-mismatch 刪除=True；fix/G8L-174-request-load-policy-read-failure 刪除=True。Linear G8L-173=b679dab8-0028-437d-be36-1f0d566b37b4；G8L-174=b3bf3888-1900-450f-8f28-12550bbb5984。無 force push。
+
+
 
 ## 2026-10-14T13:21:59.463+08:00 | G8L-171 | FIXED TRANSACTION CLOSE START
 
@@ -1400,9 +1611,12 @@ ARCHIVE DONE（中控 13:16 授權）：Native 已合併分支清理完成。CON
 - LOCAL_CI_PASS=09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，552 PASS／0 FAIL／1 SKIP；Opus exact-head CLEAN comment 6161447164。全專案進行中分支數未確認；pycache 與 run 證據保留。
 
 
+
 ## 2026-10-14T13:21:35+08:00 | G8L-173/G8L-174 | ARCHIVE START
 
 ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fix/G8L-173-g138-v2-save-mismatch（head c6c60f2d）、PR #2 fix/G8L-174-request-load-policy-read-failure（head de32cb4f）。先推 archive tag，確認 PR 已合併後以一般 push 刪除遠端分支，無 force push。
+
+
 
 ## 2026-10-14T13:21:36+08:00 | G8L-191 | Web #64 複審 RESULT (claude-opus-5-5 medium)
 
@@ -1427,6 +1641,8 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 
 本機 CI 對照與重跑（e1c9ab4b）：PR 留言 6161412723 記錄 KRM 534／533 PASS／1 SKIP、npm test 148/148。本次重跑：vitest 148/148 PASS；scripts/test-farm-map-supply-preflight.mjs cases=12 PASS；node --check dashboard.mjs PASS；test-krm-rehearsal.mjs、test-krm-tooling-continuation.mjs exit 0；scripts/test-farm-map-supply-synthetic.mjs FAIL（新回歸）；test-canonical-web-offline.mjs 6 失敗（main 基線 5）。Native 0cdf1e3 test-stuck-farm-switch.py 19/19 PASS（離線，LIVE 未跑）。審查唯讀，未讀正式機目錄，未合併。
 
+
+
 ## 2026-10-14T13:20:26.523+08:00 | G8L-171 | MERGED VERIFIER AUTHORITY START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；Web #66 已合併 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，MERGE DONE 958383b2513250a19494e0e63f65a009a2e4c29b／Linear 80466eae-c9dc-4de7-803a-d3b93630856a 同文核讀 PASS。
@@ -1440,6 +1656,7 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 - 全專案進行中分支數未確認；保留 pycache 與 run 證據，不進產品 Git。
 
 
+
 ## 2026-10-14T13:19:09.634+08:00 | G8L-171 | PR-B Web #66 MERGE DONE
 
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/66 已經核准 GitHub connector 合併；exact reviewed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，merge SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
@@ -1448,6 +1665,7 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 - LOCAL_CI_PASS = 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，552 PASS／0 FAIL／1 SKIP，直接 47 PASS；Opus exact-head CLEAN comment 6161447164。
 - Production close／部署／重啟尚未執行。下一步先唯讀檢查 executor.lock.json／pid 35788 與原基線，任一鎖存在即 STOP；合併後 clean verifier 重新登錄 authority，再 fresh precheck、同步 CLOSE START、同交易 close 一次。
 - 未推送：保留 CI pycache 和 run 證據；全專案進行中分支數未確認。產品分支本機待安全退休，不刪除受自動審核保護的 pycache。
+
 
 
 ## 2026-10-14T13:17:54.628+08:00 | G8L-171 | PR-B Web #66 MERGE START
@@ -1464,10 +1682,13 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 - 未推送：CI 產生的 scripts/__pycache__/local_ingest_policy.cpython-311.pyc 保留，精確清理遭自動審核拒絕；其他 run 證據不進產品 Git。全專案進行中分支數未確認。
 
 
+
 ## 2026-10-14T13:17:21+08:00 | G8L-191 | Web #64 複審 START (claude-opus-5-5 medium)
 
 - 複審 Web #64 head e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4（含 merge main acaddfcf，G8L-193 已拆出）。同時讀 Native 本機分支 fix/G8L-191-stuck-farm-recovery（0cdf1e3）。唯讀，不讀正式機目錄，不合併。
 - 重點：上次 NOT CLEAN 的 2H／2M／3L 是否修好、Native 狀態、是否仍混入 G8L-193、merge main 有無引入問題，並對照 PR 留言 6161412723 的本機 CI。
+
+
 
 ## 2026-10-14T13:16:51+08:00 | G8L-197/199/201 | 專案管家裁示後續與延遲根因量測 RESULT (claude-opus-5-5 medium)
 
@@ -1477,6 +1698,8 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 - 延遲量測（離線模擬，DB 成本為假設值，正式機未讀）：點擊到伺服器確認 p50 725／p95 1079 ms；其中 Native 取指令 214／525 ms（輪詢在自身工作後再等 500 ms）、結果進入匯出 500／500 ms（匯出排在指令處理之前，要等下一輪），兩者約佔 98%；Web 端合計約 30-55 ms。
 - 縮短方案（模擬 p50／p95）：(1) 輪詢與匯出改 250 ms：435／571，DB 語句約倍增、需受控重啟；(2) 玩家動作確認後立即匯出：313／547；(3) 指令入列時以本機 socket 喚醒 Native 並先處理指令：57／60 ms，加 Web 10 ms 檢查可達 17／39 ms。建議順序 1→2→3。
 - 測試：各卡測試、vitest 133/133、結構預算、oxlint 通過；glass-contract 失敗與 main 相同。未做瀏覽器實測，未推送。
+
+
 
 ## 2026-10-14T13:15:03+08:00 | G8L-171 | Web #66 複審 RESULT (claude-opus-5-5 medium)
 
@@ -1498,6 +1721,8 @@ ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fi
 
 測試（本機，09ff1332）：test-krm-gacha-predispatch.mjs 47 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
 
+
+
 ## 2026-10-14T13:11:06.8583836+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS END / LOCAL_CI_PASS / OPUS REVIEW READY
 
 Refs G8L-191；Refs G8L-193。model=gpt-6.1-sol effort=ultra service_tier=default，來源g191-1223-fixups-run/launch.ps1。START／eef2b9e7補記日誌4d5d91ff06d1afe66fa4c5fb5e74b409baf13404已普通push、remote exact PASS，Linear G8L-191留言5933c4c1-c5e2-4f70-87a0-9855dfa649ec同文核讀PASS。既有12:19 FIX2紀錄保留，沒有補造過去時間。
@@ -1514,10 +1739,14 @@ Native沒有push／build／變更。G8L-191=0cdf1e3b11cf7c9c5ae1eb58058645b5586c
 
 下一步：本筆UTF-8檔案commit -F只含CONTROL_LOG，普通push後Linear G8L-191／G8L-193同文核读，再PR64更新scope及LOCAL_CI_PASS評論，寫OPUS_REVIEW_NEEDED.txt與RESULT.md。Opus審查必須綁e1c9ab4b完整SHA、紀錄置頂；請求後不再推產品head。日誌自身SHA、Linear／PR同步與交付檔结果提交後寫run，不預報成功。沒有授權或執行PR62操作及Production操作。
 
+
+
 ## 2026-10-14T13:10:53+08:00 | G8L-171 | Web #66 複審 START (claude-opus-5-5 medium)
 
 - 複審 Web #66 增量 ae426c4e..09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4（13:06 修正 push）。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
 - 逐項確認上次 H（成功路徑收據含完整命令列）、M（G95 三欄 health 比對）、L1–L3，以及 recovery_continuation 是否重新登錄；並檢查單一交易綁定、fence 42、CAS、證據只新增、拒絕時不寫交易檔與 lease 有無退步。
+
+
 
 ## 2026-10-14T13:06:21.332+08:00 | G8L-171 | PR66 FIXED HEAD LOCAL_CI_PASS / OPUS REVIEW READY
 
@@ -1531,9 +1760,13 @@ Opus舊head NOT CLEAN處置：R1 FIX_MINIMAL，完整process rows限拒絕檔，
 
 下一步：先push本筆CONTROL_LOG並Linear G8L-171同文核讀，再更新PR body與OPUS_REVIEW_NEEDED.txt為09ff1332；只接受此head的Opus CLEAN。按3分鐘輪詢90分鐘，審查期間無產品push。CLEAN後接MERGE START／admin merge／MERGE DONE、merged verifier canonical authority必要綁定、無executor.lock及35788鎖的唯讀檢查、CLOSE START、同交易close一次、唯讀驗證。舊head CI及review不替代新head證據，任何close再次失敗STOP。
 
+
+
 ## 2026-10-14T13:02:45+08:00 | G8L-196 | Native PR #6 CLEAN RULING（基線一致）
 
 置頂審查紀錄：中控裁定 13:00：Native PR #6（G8L-196，head 8bb0df85）改判 CLEAN（基線一致）：本機 CI 20 項失敗與 base efd82db5 逐項一致，視為已知基線。合併時機維持轉蛋 finalize 之後。前版 REVIEW RESULT 5c9e1467。
+
+
 
 ## 2026-10-14T13:00:59.693+08:00 | G8L-171 | PR66 OPUS NOT CLEAN / MINIMAL FIX START
 
@@ -1547,6 +1780,8 @@ R4 LOW NO_FIX。writeNew partial殘留與directory fsync為原有共用契約，
 R5 LOW FIX_MINIMAL。補成功proof/receipt無完整命令列、expanded收集結果仍接受legacy identity、拒絕證據寫入失敗保留原錯誤的直接回歸。
 
 範圍仍為原4檔、約200行，保留exact tuple／hash／fence42、既有拒絕條件、transaction closed list與CAS；無遊戲／UI／部署變更。按PROMPT的NOT CLEAN接續條款允許最小修正與新head普通push，全CI及新OPUS_REVIEW_NEEDED後才再次等CLEAN。既有pycache保留，禁止繞過automatic deletion rejection。本筆先CONTROL_LOG commit -F普通push並Linear G8L-171同文核讀，再施工。
+
+
 
 ## 2026-10-14T12:58:54+08:00 | G8L-171 | Web #66 PR-B part 1 審查 RESULT (claude-opus-5-5 medium)
 
@@ -1568,6 +1803,8 @@ R5 LOW FIX_MINIMAL。補成功proof/receipt無完整命令列、expanded收集�
 
 測試（本機，ae426c4e）：test-krm-gacha-predispatch.mjs 44 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
 
+
+
 ## 2026-10-14T12:56:42.8921461+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS START / eef2b9e7 PUSH BACKFILL
 
 Refs G8L-191；Refs G8L-193。來源：g191-1223-fixups-run/PROMPT.md 完整 UTF-8 任務檔。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源同目錄 launch.ps1；模型建議不視為切換紀錄。
@@ -1580,10 +1817,14 @@ Refs G8L-191；Refs G8L-193。來源：g191-1223-fixups-run/PROMPT.md 完整 UTF
 
 本筆日誌以UTF-8檔案寫入Web control-log，git commit -F，僅變更docs/control/CONTROL_LOG.md，普通push後Linear G8L-191同文同步並核讀。日誌自身SHA／推送與Linear結果在提交後保存於run，當下尚未執行。下一步依序拆分、merge、完整CI與Opus請求；Native eventual push仍需PR-B合併及gacha finalize後重新核對最新Native main。Production touched=0，測試帳密寫入=0。
 
+
+
 ## 2026-10-14T12:54:25+08:00 | G8L-171 | Web #66 PR-B part 1 審查 START (claude-opus-5-5 medium)
 
 - 審查 Web #66 head ae426c4e7f90c932921c7d026c7326510731c425 對 origin/main：close 工具 observed() 拒絕時的診斷證據。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
 - 重點：證據完整（observed／expected／reason）且只新增、不能改交易檔與 lease、拒絕條件合理、鎖內與 precheck 取值一致。
+
+
 
 ## 2026-10-14T12:51:46+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW RESULT
 
@@ -1655,6 +1896,8 @@ Review finding 處置：
 
 交付與停止線：此輪只寫 review／測試證據與 CONTROL_LOG，Native tracked source 無修改。未合併、未部署、未啟動 rAthena/runtime、未讀寫 Production DB、未使用本機 GitHub API 憑證、未終止其他 run 程序。SOURCE／OFFLINE／BUILD 證據與 LIVE／PRODUCTION 保持分開。RESULT.md 記錄此筆 CONTROL_LOG 自身最終 SHA 與 Linear 同步 receipt；提交後不再追加遞迴日誌。整體 CI 維持 NOT CLEAN，PR 新增行為未發現可重現缺陷，審查到此交付。
 
+
+
 ## 2026-10-14T12:51:31.949+08:00 | G8L-171 | PR_B LOCAL_CI_PASS / REVIEW READY
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源 prb-diag-run/launch.ps1。START e5595acf6f723123fab1b8ae7bc948248b8ea68c 已普通 push、remote exact 核對，Linear 5e71a4ff-1261-46cc-b35c-bf02882126f7 同文核讀 PASS。
@@ -1671,6 +1914,8 @@ Finding處置 FIX_MINIMAL：原拒絕資料未持久化，有已發生事故与f
 
 下一步：本筆先push origin/control-log並Linear G8L-171同文核讀，開PR到main，PR含Refs G8L-171及exact-head LOCAL_CI_PASS；寫OPUS_REVIEW_NEEDED.txt後每3分鐘核control-log與PR留言，最多90分鐘。審查請求後不推送產品head，CLEAN須相同SHA。只有CLEAN後執行MERGE START→admin merge→MERGE DONE→無executor.lock與pid35788鎖唯讀檢查→CLOSE START→指定交易同action close一次→唯讀核驗。任何再次close失敗STOP並保存evidence，不手改transaction／lease，不終止其他run程序。
 
+
+
 ## 2026-10-14T12:42:32.155+08:00 | G8L-171 | PR_B OBSERVED DIAGNOSTICS START
 
 來源：prb-diag-run/PROMPT.md 已以 UTF-8 完整讀取，專案管家 12:39 裁示。model=gpt-6.1-sol effort=ultra service_tier=default，實際命令來源 prb-diag-run/launch.ps1。
@@ -1683,6 +1928,8 @@ LAST_GOOD：canonical precheck 在 12:29 至 12:30 PASS。CURRENT：先前 close
 
 Production 寫入/close/restart=0。本筆單獨 CONTROL_LOG commit -F、普通 push 並核對遠端，接著 Linear G8L-171 同文留言核讀。日誌自身 SHA/同步結果提交後保存於 run；執行結果不預報。下一步：容量 guard、fresh source worktree、targeted regression、最小修改、完整 CI、PR 與 exact-head Opus review；review 請求後停止產品推送，每 3 分鐘輪詢最多 90 分鐘。
 
+
+
 ## 2026-10-14T12:35:58.9403960+08:00 | G8L-196 | Native PR #6 SOL ULTRA REVIEW START
 
 任務來源：pr6-review-run/PROMPT.md，已以 UTF-8 全文讀取。指定審查 amadiz1988-boop/ghost-island-rathena PR #6，head 8bb0df85817ebd235514c472b4b3262eb0d54e1a。launch.ps1 啟動參數為 gpt-6.1-sol、model_reasoning_effort=ultra、service_tier=default。
@@ -1692,6 +1939,8 @@ Production 寫入/close/restart=0。本筆單獨 CONTROL_LOG commit -F、普通 
 開始狀態：Native checkout／CI／Release／code review／地圖核對尚未執行。先將本筆以 UTF-8 檔案保存並用 git commit -F 提交 CONTROL_LOG，再同步 Linear G8L-196 同文。紀錄自身 SHA 與同步 receipt 提交後保存於 run。
 
 邊界：gacha freeze 生效，DO NOT MERGE。Production 操作、部署、restart、DB mutation、功能修改、main push、force push=0。只執行本 run 啟動的本機測試與 compiler；不終止其他程序。GitHub API 僅使用已連線 connector；不使用本機儲存憑證、不記錄 secrets。
+
+
 
 ## 2026-10-14T12:32:18.381+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION BLOCKED / NO RETRY
 
@@ -1711,6 +1960,8 @@ model=gpt-6.1-sol effort=ultra，命令來源 close-drift-run/launch.ps1。START
 
 分支：產品工作樹仍fix/G8L-169-gacha-predispatch-close，HEAD/main acaddfcf；沒有新產品分支、worktree、commit或PR-B，未推送本輪產品變更0。既有本機分支ahead1指已發布至origin/main的merge commit，舊遠端來源分支已由PR合併流程刪除，不重建。全專案進行中分支數未確認。本筆僅CONTROL_LOG單檔commit -F並普通推送，再以Linear同文核讀；日誌自身最終SHA與同步結果於本次RESULT／對話回報，不追加遞迴日誌。
 
+
+
 ## 2026-10-14T12:22:30.993+08:00 | G8L-171 | CLOSE DRIFT INVESTIGATION START
 
 任務來源：close-drift-run/PROMPT.md 已以 UTF-8 全文讀取。model=gpt-6.1-sol effort=ultra，實際命令來源 close-drift-run/launch.ps1。範圍為 12:09:40.845 至 12:10:18.942 台灣時間 close 失敗的 actor／PID／CreationDate 比較，判定後只依任務 4a 或 4b 續作。
@@ -1723,6 +1974,8 @@ model=gpt-6.1-sol effort=ultra，命令來源 close-drift-run/launch.ps1。START
 
 测试與下一步：唯讀 source／既有 evidence 核對，runtime-guard 與 fresh process audit 待執行。失敗項及 temporary／permanent 判定尚未確認。只在 temporary 已證實且 fresh lock／35788 安全條件成立後重跑同一 close 一次；工具邏輯／固定 PID 缺陷只提交 PR-B（Refs G8L-171）待 Opus review。其餘產品接線與 fence43 發布不在本輪範圍。全專案進行中分支數未確認；尚無本輪產品變更。
 
+
+
 ## 2026-10-14T12:19:44.110913+08:00 | G8L-191 / G8L-193 | FIX2 END_SOURCE
 
 執行：model=gpt-6.1-sol effort=ultra service_tier=default，依本輪launch.ps1；沿用原Web／Native工作樹，未新增worktree。
@@ -1734,6 +1987,8 @@ G8L-193玩法授權：使用者2026-10-14 11:11台灣時間，Codex Cli 管家�
 遠端盤點：G8L實際Web2、Native4共6，未合併共4；Native173／174已合併但遠端仍存在，沒有當空位。全部heads Web257／Native54含歷史分支；全專案進行中數未確認。本輪未新增遠端分支。
 回報：START control-log SHA=9492db2580ff020290085b6d8288c1e326944160 push／Linear191及193原文回讀PASS。此END自身SHA與push／Linear結果提交後在當次對話及receipt回報，寫入當下尚未執行。PR文字第一次輸出編碼錯誤已以UTF8原文修正並完整核對回讀，未改產品SHA。
 待決策：base>66不足正常返程費仍SUPPLY_RETURN_FUNDS_BLOCKED，DECISION_NEEDED；未增加SUPPLY_ZENY_INSUFFICIENT／免費路徑。未推送項目為Native兩分支（PROMPT限制）及run證據（非產品Git）。下一步中控按PR-B／merchant／191／193／identification優先序處理slot／審查，Native先於Web發布，之後唯一runtime玩家兩輪、restart、Browser及latency驗收。
+
+
 
 ## 2026-10-14T12:15:04.669+08:00 | G8L-171 | CLOSE STOP_RECOVER / NO RETRY
 
@@ -1751,6 +2006,8 @@ Production touched=YES，僅本次close工具取得自己的新executor鎖並於
 
 NEXT：本筆CONTROL_LOG先push→Linear G8L-171同文核讀→PR65通知與UTF-8 RESULT。中控核對失敗當下actor證據、裁定精確恢復路徑；在同action重跑條件未成立前保留現場。所有原失敗及後測證據維持，不以後測替代失敗結果。Refs G8L-169。
 
+
+
 ## 2026-10-14T12:09:15.890+08:00 | G8L-171 | SINGLE TRANSACTION CLOSE START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已merge main acaddfcfd338ac4c14699730034692026b7f3e23，同head CI533/0/1與Opus CLEAN完整保留。單交易authority915fab346f29435077715c2791326a078cdf0635、verifier pin/main acaddfcf已普通atomic push／remote exact PASS；AUTHORITY START9fe14827先push／Linear cae7683d同文核讀PASS，receipt hash342D6035E719C17E4BF3891F1A296E581E8AA2309CC87EC1A5B55B0C28F054A2。
@@ -1765,6 +2022,8 @@ canonical v2-predispatch-precheck已PASS，12:07:08.032至12:07:38.747，30.715�
 
 未推送產品source無；runtime restart/deploy=0。完整活躍分支數未確認，沒有新worktree。NEXT：START push→Linear核讀→close→read-only verify→PR-B。Refs G8L-169。
 
+
+
 ## 2026-10-14T12:06:04.505+08:00 | G8L-171 | PR_A MERGE DONE / CLOSE AUTHORITY START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已單次merge，expected head c65d9338402b8843ceec06de9abadf46b25bfe1d；main merge SHA acaddfcfd338ac4c14699730034692026b7f3e23，remote main核讀PASS，原工作樹ff至此SHA並全tree clean。MERGE START f52a422b已先push，同文Linear ccc3b339-e94e-405f-b091-96a745f8db19核讀PASS，授權PR comment6160625375。API時間台灣12:04:16至12:04:19，raw PR_A_MERGE_RECEIPT.json保留。來源遠端分支已自動刪除，本run沒有刪除操作；本機分支保留接續本任務。
@@ -1777,6 +2036,8 @@ model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已單次merge，expecte
 
 NEXT：本筆先push／Linear同文核讀 → 單交易authority發布與remote exact核讀 → PRODUCTION_PRE_CLOSE唯讀fresh snapshot → canonical precheck → CLOSE START同文成功 → close。任何executor鎖存在或runtime/hash漂移即STOP。未推送產品source無；authority draft未push為本筆START前準備，完整活躍分支數未確認。Refs G8L-169。
 
+
+
 ## 2026-10-14T12:03:43.146+08:00 | G8L-171 | PR_A MERGE START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65 branch fix/G8L-169-gacha-predispatch-close，head c65d9338402b8843ceec06de9abadf46b25bfe1d、base/main961c698a9852e9a114989d8ed1578a7466b916d4；普通push及remote exact PASS，tracked source clean。此筆開始紀錄push與Linear同文核讀前不執行merge。
@@ -1788,6 +2049,8 @@ model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65 branch fix/G8L-169-gach
 Production寫入／close／authority publication／restart=0。原tx、sealed文件與原Web維持至最近snapshot；merge後fresh source授予單一交易close authority，再次唯讀及pre-close，確認完全無executor鎖及原pid35788死亡；任何存在即STOP，不刪鎖、不接管、不自動重試。
 
 分支：沒有新分支/worktree，PR65為管家具名收斂例外；全專案活躍分支完整數未確認，最新已知5條開啟PR。未推送產品項目無。下一步本筆push→Linear核讀→授權PR留言→merge→單交易authority→唯讀/preclose。Refs G8L-169。
+
+
 
 ## 2026-10-14T11:49:58.959+08:00 | G8L-171 | PR_A READY / OPTION B LOCK CONSISTENCY
 
@@ -1803,6 +2066,8 @@ PR_A_READY.txt更新為PR65／此head；d8afaeae marker原bytes另存。CLEAN前
 
 NEXT：每兩分鐘poll PR reviews/comments與CONTROL_LOG，同head Opus CLEAN → MERGE START先push再Linear同文核讀 → 固定expected head及「使用者 08:49 授權，以本機 CI 代替」留言 → admin merge → 單交易authority → 再次唯讀/preclose → CLOSE START同步 → close。Refs G8L-169。
 
+
+
 ## 2026-10-14T11:46:27.127+08:00 | G8L-171 | PR_A REVIEW FIX START / OPTION B
 
 model=gpt-6.1-sol effort=ultra，來源 launch.ps1。PR65 head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a 已普通 push，完整 LOCAL_CI_PASS 531/0/1。CONTROL_LOG 52787b67846429bfefdc4e99cc1ce01988ad67af 的同 head Opus delta 為 NOT CLEAN；未合併、未授權、未關閉。
@@ -1817,6 +2082,8 @@ LOW = FIX_MINIMAL，缺少 sealed SQL contract 的 assert.rejects 比對既有�
 
 NEXT：最小修正 → 直接驗證 → UTF-8 commit -F／普通push → 全本機CI → 更新READY，請Opus以已選方案(b)覆核同 head；CLEAN前保持停止合併。Refs G8L-169。
 
+
+
 ## 2026-10-14T11:41:30.461390+08:00 | G8L-191 / G8L-193 | FIX2 START
 
 來源：g191-193-fix2-run/PROMPT.md 全文、afk-loop-fix-run/RESULT.md、Web PR #64 comment 6160120717。沿用指定 Web／Native 工作樹；不新增 worktree。
@@ -1828,6 +2095,8 @@ G8L-193 玩法授權：使用者於2026-10-14 11:11（台灣時間），Codex Cl
 測試起點：既有actual-function offline authority doubles，自交易／BLOCKED／pending restart合法狀態開始，不啟第二runtime、無Test Acceleration。SYNTHETIC_FIRST_TRIGGERED=YES；沿用debug registry g8l191-stuck-farm-source／g8l193-afk-loop-native及既有OpenKore supply dossier/reuse gate，正式Browser/live證據另列NOT_RUN。
 本筆CONTROL_LOG自身提交／push與Linear同步尚未執行，最終SHA及核讀receipt於對話及RESULT回報。產品修改／測試尚未執行。
 下一步：完成本筆CONTROL_LOG push並同文核讀兩卡，固定baseline，逐項重現、最小修正、全套驗證、提交及允許的Web push，交回完整證據與待推Native SHAs。
+
+
 
 ## 2026-10-14T11:37:15+08:00 | G8L-188 | ARCHIVE60 DONE
 
@@ -1841,6 +2110,8 @@ tag = archive/fix/G8L-188-lint-baseline-b98ddeee；遠端 exact head = b98ddeeec
 驗證 = UTF-8、單檔 staged diff、git diff --check、正常推送與遠端祖先、Linear／PR 留言原文、PR 狀態、tag exact head、指定分支不存在、完整遠端及開啟 PR 清單。遊戲、Browser 與部署測試不適用。
 Production 存取／寫入、產品檔案修改、合併 main、部署、重啟、force push、新產品分支、新 worktree = 0；未推送產品變更 = 0；本輪結果與證據保留 archive60-run，不加入產品 repo。
 下一步 = 本 DONE 正常推送與 G8L-188 同文核讀，核對四筆日誌提交及原文，寫繁體中文 UTF-8 RESULT.md 後停止；歷史分支清理与未來名額操作留中控，本輪只回報已觀測差異。
+
+
 
 ## 2026-10-14T11:34:57+08:00 | G8L-171 | BRANCH CAP AND CONVERGED EXCEPTION
 
@@ -1865,6 +2136,8 @@ Backlog = G8L-184 測試工具重做排入 backlog，交 Codex；本輪只記錄
 測試 = tag exact head、PR 關閉、指定分支不存在、五條開啟 PR 遠端 head、日誌單檔 diff／UTF-8 與同步原文；遊戲與 Browser 測試不適用。
 下一步 = 本筆日誌推送與 G8L-171 同文核讀後，完成 G8L-188 封存 DONE 同步及 UTF-8 繁體中文 RESULT.md；歷史分支與未來名額執行交中控。
 
+
+
 ## 2026-10-14T11:33:32.416477+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOCAL CHECKPOINT / LIVE BLOCKED
 
 來源：afk-loop-fix-run/PROMPT.md全文、10:40/10:45覆寫、CONTROL_LOG d34b4486與前輪RESULT。接續既有G8L-193 bug卡/G8L-194決策卡，關聯G8L-191；沒有新增分支/worktree。
@@ -1880,6 +2153,8 @@ Backlog = G8L-184 測試工具重做排入 backlog，交 Codex；本輪只記錄
 下一步：PC確認PR#60與branch slot後核對exact SHA、push兩repo、核准GitHub connector開draft PR(main base/G8L-191標題/關聯193194)、Opus5.5 medium review。轉蛋LIVE後依canonical Native先Web後、rehearsal全綠、owned lease/complete manifest/rollback/health，正式test角色完成兩輪/重啟/Browser与量測，再判定Done。三卡本輪均不標Done。
 證據：afk-loop-fix-run/RESULT.md、CHARACTER_EVIDENCE.md、db-idle-current.json/db-history.json/db-last-intent.json、afk-final-26/switch-final-23/restore-final-candidate receipts、完整tests與baseline logs。19產品檔，低於900行預估，大檔淨減。LOCAL_SOURCE_CHECKPOINT=YES；PRODUCT_DONE=NO。
 
+
+
 ## 2026-10-14T11:32:55+08:00 | G8L-171 | PR65 TRACKING CARD
 
 追蹤卡是 G8L-171
@@ -1888,6 +2163,8 @@ Backlog = G8L-184 測試工具重做排入 backlog，交 Codex；本輪只記錄
 日誌 = control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源 archive60-run/launch.ps1；本筆自身 commit／push／Linear 尚未執行，使用 UTF-8 檔案與 git commit -F。
 驗證 = PR #65 open、head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a，Refs G8L-169 已核讀；下一步本筆日誌正常推送後，同文留言 PR #65 及 Linear G8L-171，逐字核讀。
 部署／Production／產品檔案修改／合併／重啟 = 0；待決策 = 無，本次留言由 PROMPT.md 明示授權。
+
+
 
 ## 2026-10-14T11:31:46.930+08:00 | G8L-169 | PR_A REVIEW DISPOSITION / EXACT HEAD DELTA WAIT
 
@@ -1903,6 +2180,8 @@ DEPLOYMENT／CLOSE／AUTHORITY_PUBLICATION=NOT_RUN；PRODUCTION_TOUCHED=NO；原
 
 NEXT：每兩分鐘核對d8同head CLEAN → MERGE START CONTROL_LOG／Linear成功 → 固定expected head admin merge → 單交易authority → 唯讀pre-close（包括lock完全不存在）→ CLOSE START成功 → execute。Refs G8L-169。
 
+
+
 ## 2026-10-14T11:29:36+08:00 | G8L-188 | ARCHIVE60 START
 
 Linear = G8L-188；依 archive60-run/PROMPT.md 專案管家 11:25 指令封存 Web PR #60，轉蛋 fence43 finalize 後從 tag 重開 PR。
@@ -1915,6 +2194,8 @@ Linear = G8L-188；依 archive60-run/PROMPT.md 專案管家 11:25 指令封存 W
 測試 = GitHub PR metadata 與 git ls-remote 核讀；本輪僅驗證封存、日誌 UTF-8、單檔 diff、tag 與分支狀態，不重跑遊戲或 Browser 測試。
 下一步 = START 推送及 Linear 同文核讀成功後依序封存，核對預期 Web #62／#64／#65、Native #5／#6 五條工作分支；再記錄追蹤卡、分支例外與名額安排，同文同步 G8L-171，寫 UTF-8 繁體中文 RESULT.md。
 待決策 = 本輪操作由 PROMPT.md 明示授權；完整遠端 heads 與五條工作分支口徑的差異如實記錄，其他歷史分支清理超出本輪範圍。
+
+
 
 ## 2026-10-14T11:26:52.571+08:00 | G8L-169 | PR_A READY UPDATE / SQL CONTRACT FIX
 
@@ -1930,6 +2211,8 @@ model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，fix/G8L-169-gacha
 
 NEXT：每兩分鐘核對管家Opus同head CLEAN；成功後MERGE START／Linear同文，再admin merge與單交易recovery authority。其後再次唯讀／preclose，CLOSE START同步成功才execute。Refs G8L-169。
 
+
+
 ## 2026-10-14T11:20:47.664+08:00 | G8L-169 | PR_A READY / LOCAL_CI_PASS
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR-A #65，branch fix/G8L-169-gacha-predispatch-close；head 5e2af3a983a9a24fbbe9a99ba89ecb893ca35bfe，普通push及遠端核讀PASS。共7檔321增16減，固定PC10_G8L169_WEBCD9E_FORWARD_20261014、owner／lease4ae56880-ce65-4d9e-acc9-e787bc0eec66／fence42及九份原文件hash。
@@ -1943,6 +2226,8 @@ LAST_GOOD：Production Web74290a56、HP60 FINALIZED/fence41；原失敗交易未
 DEPLOYMENT／CLOSE=NOT_RUN；PRODUCTION_TOUCHED=NO；原ACTIVE lease fence42及drift OPEN維持。PR_A_READY.txt將寫入PR65及此head，等待管家Opus同head CLEAN，每兩分鐘核對PR review/comment與CONTROL_LOG。現行远端G8L任務分支4條，未推送產品項目無。READY=SOURCE_AND_FIXTURE；DONE=NO。
 
 NEXT：Opus CLEAN → MERGE START同文push／Linear → 使用者08:49授權本機CI替代的PR留言及admin merge → 單交易canonical recovery authorization → 再次唯讀／preclose → CONTROL_LOG／Linear CLOSE START → close → 唯讀核對。Refs G8L-169。
+
+
 
 ## 2026-10-14 11:19 (Asia/Taipei) — G8L-196 功能 1 READY（claude-opus-5-5 medium，隱藏視窗）
 
@@ -1960,6 +2245,8 @@ NEXT：Opus CLEAN → MERGE START同文push／Linear → 使用者08:49授權本
   - test-combat-observation-sql、test-g112-supply-hub 都 FAIL，但在 main efd82db 上重跑也一樣 FAIL，是既有問題。
 - 未驗證：還沒上實機。部署後的驗收步驟已寫進 G8L-196 description。
 
+
+
 ## 2026-10-14T11:12:24+08:00 | G8L-191 | WEB PR64 DONE AND BRANCH COUNT CORRECTION
 
 Web普通git push成功，遠端refs/heads/fix/G8L-191-stuck-farm-recovery=256d8c2080148ed8d1a1afccb6c40447effa1afe；核准GitHub connector已開draft PR #64，https://github.com/amadiz1988-boop/terminal-arpg/pull/64，base=main、body以Refs G8L-191開頭、head一致。GitHub回讀open／draft=true／merged=false／mergeable=false；目前不能合併，由原owner接續整合與Opus review。本輪未修改或checkout產品工作樹。
@@ -1969,12 +2256,16 @@ PR正文保留原PR_BODY.md驗證數據為Web5a40／Nativecec2歷史證據；更
 分支與提交：產品fix/G8L-191-stuck-farm-recovery Web256d已推送；日誌control-log START f2a3e3d80632b5ee4133bfd72cf937209fd92a1a、HANDOFF 5c5b8d37a3de7c0c62676077424b839fc2eab8f2、BATCH c2721dbf65485074798a974f5b17dbbe6085a962均已推送、單檔且原文Linear核讀PASS；BATCH G8L-191留言f1122c30-a90e-4afc-bcba-885c7469291c。此DONE日誌自身commit/push待執行，成功後同文同步G8L-191，再補PR metadata更正與Linear description。
 部署/Production寫入/重啟/main合併/force push0；G8L-191保持In Progress，與G8L-194同批排在轉蛋後。下一步：中控協調超額名額、原owner完成新head測試與Native companion；本run控制修正驗收完成後停止。
 
+
+
 ## 2026-10-14T11:12:24+08:00 | G8L-194 | DECISION SYNCHRONIZED IMPLEMENTATION STATUS
 
 使用者10:48三項定案已於BATCH c2721dbf65485074798a974f5b17dbbe6085a962追加CONTROL_LOG並原文同步G8L-194，留言8124f56d-52a7-4745-abb8-eed9a1ef6d5e核讀PASS：世界樹每秒回復1%最大HP/SP、HP達80%才離開、單純「回世界樹」按鈕，均由Opus負責實作。10:51「待使用者決策」已追加更正，舊條目保留。
 並行狀態補記：本輪11:04:42讀到G8L-196為Backlog；後續共享日誌新增「G8L-196功能1 START」，由專案管家11:05裁定先做世界樹回復buff，Claude Opus5.5 medium在Native feat/G8L-196-hub-regen施工，其餘兩項保持已定案且由Opus負責，未宣稱三項已完成。
 150039快照已同步：11:04:42 +08:00，prt_fild08(251,93)、HP223/244、SP52/52、Zeny581、weight4510/20300、revision542、AUTO_FARM/AUTO_FARM；最近HIT11:04:39.142、KILL11:04:40.182、TARGET11:04:40.184。證據150039-state.json，session read_only=1／in_transaction=1，SELECT only。再卡住不做一次性救援，等待G8L-194與G8L-191在轉蛋後同批部署。
 分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1。Production寫入/部署/重啟/角色指令0。此日誌自身commit/push/Linear待執行，下一步同步本條，維持G8L-194 In Progress；G8L-196 source/live驗收由原owner處理。
+
+
 
 ## 2026-10-14T11:12:24+08:00 | G8L-171 | CTRL_FIXUPS_1055 DONE
 
@@ -1987,11 +2278,15 @@ G8L-191 Web head256d8c2080148ed8d1a1afccb6c40447effa1afe已正常推送，draft 
 本輪驗證=Git遠端SHA、GitHub PR metadata、Linear逐字回讀、日誌單檔diff與祖先關係、MariaDB唯讀transaction、UTF-8解碼；沒有重跑產品測試。Production寫入/部署/重啟/main合併/force push/新worktree/其他owner檔案修改0。
 下一步：本DONE推送與各對應Linear同文核讀，補PR名額更正並核讀，寫UTF-8 RESULT.md後交付；原owner接續轉蛋、Opus功能與掛機循環修正。
 
+
+
 ## 2026-10-14T11:07:34+08:00 | G8L-184 | ARCHIVE54 DONE RESULT VERIFICATION
 
 依 archive54-run/EXITED.txt 與完整 UTF-8 RESULT.md 核對 ARCHIVE54 DONE：Web #54 已 closed、merged=false；封存 tag=archive/test/G8L-184-test-tooling-v1-02c970e6，SHA=02c970e6fc970e7cbb4e75a9073e7edd94e6372c；遠端 test/G8L-184-test-tooling-v1 已刪除。G8L-184 測試工具工作另行重做，舊成果保留於 tag。
 原 run START=4f3d648a35fd9723d046e6d6bff0a01a662a8258、DONE=08bb6abccb24cc311b6ffff83298020160a0ee12，均已推送；Linear DONE=eaa54242-1e81-4996-9277-f0bc40146c2a 同文核讀 PASS；PR 留言6159793839。既有10:56:54 DONE條目保留，本筆是11時段當下 RESULT 核對補記，沒有重做封存、刪分支或補造事件。
 分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，来源 ctrl-fixups-1055-run/launch.ps1。產品/Production修改0、部署0；測試為結果與原收據核讀。此條自身commit/push/Linear待執行。下一步：同文同步G8L-184；名額優先給轉蛋PR-A/PR-B。
+
+
 
 ## 2026-10-14T11:07:34+08:00 | G8L-171 | PR63 BRANCH CORRECTION AND MAIN FREEZE EXCEPTION
 
@@ -2000,6 +2295,8 @@ G8L-191 Web head256d8c2080148ed8d1a1afccb6c40447effa1afe已正常推送，draft 
 凍結區間：從PR-A close起，直到fence43 finalize完成，Web main只允許合併PR-A與PR-B。G8L-191／G8L-194部署排在轉蛋後同批；本輪只發布待審PR，不合併main。
 追蹤：G8L-169維持Done，本輪只加單一移交留言37e1dd57-153b-4ec7-b146-c24f4386c6f0，日誌5c5b8d37a3de7c0c62676077424b839fc2eab8f2已推送且同文核讀PASS；轉蛋PR-A／PR-B／fence43均已追加至G8L-171 description，G8L-171維持In Progress。
 分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1。產品與Production修改0，部署/合併/重啟0；測試=GitHub metadata／ls-remote／Linear核讀。本筆commit/push待執行，成功後同文只同步G8L-171。未推送產品工作由原owner保留，下一步原轉蛋owner沿G8L-171接續。
+
+
 
 ## 2026-10-14T11:07:34+08:00 | G8L-194 | USER 10:48 DECISION AND 150039 READ ONLY
 
@@ -2010,6 +2307,8 @@ G8L-191 Web head256d8c2080148ed8d1a1afccb6c40447effa1afe已正常推送，draft 
 後續規則：150039再卡住時停止一次性救援，等待G8L-194正式部署；G8L-194與G8L-191同批，排在轉蛋完成後。三項10:48玩法實作由Opus負責，本run只同步決策與角色唯讀證據。
 分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1；G8L-194保持In Progress。已推送START f2a3e3d80632b5ee4133bfd72cf937209fd92a1a，Linear812ae780-0c46-4671-9b32-a2fab3cd5b66核讀PASS；本筆commit/push/Linear尚未執行。Production寫入/部署/重啟0；遊戲与Browser測試未執行。下一步：日誌推送，同文同步G8L-194，原owner後續發布與验收。
 
+
+
 ## 2026-10-14T11:07:34+08:00 | G8L-191 | EXISTING WEB PUSH AND DRAFT PR START
 
 G8L-191已設In Progress。依專案管家10:55明示指令發布既有已提交分支，不修改或checkout兩產品工作樹、不納入並行WIP。11:05:30核讀Web head=256d8c2080148ed8d1a1afccb6c40447effa1afe，為5a40de0597caf502f8820eedb734195827802cce後續；Native head=7c5baef3f9b4728e1262f40faf16287933a41d34，為cec2cb3bb5fd4a2730bd108482ab51cc37d9dbe6後續。兩個新增提交已移除免費傳送候選；新補給修正仍由原run接續，未提交內容不發布。
@@ -2018,6 +2317,8 @@ PR60仍open／merged=false；舊PUSH_AND_PR_STEPS.md的等待條件，本輪由1
 已讀PUSH_AND_PR_STEPS.md、PR_BODY.md、NATIVE_PR_BODY.md全文。原稿的免費傳送段落與舊head已由11:02提交退休，發布本文只更新已觀測的head、移除候選與名額界線；5a40/cec2離線結果保留為歷史證據，256d新head本輪不重跑測試，BROWSER_UI_PASS及實際延遲NOT_MEASURED／未驗收。
 分支：產品fix/G8L-191-stuck-farm-recovery已存在，Web/Native工作樹由afk-loop-fix-run使用；本輪新增產品分支0。日誌control-log單檔commit；已推送START與HANDOFF，原文Linear核讀PASS；本筆push/PR尚未執行，日誌自身commit/push待執行。
 部署/Production寫入/重啟/main合併/force push/新worktree0。下一步：本筆CONTROL_LOG正常推送與G8L-191同文核讀，再執行Web普通push、GitHub draft PR與G8L191_PR.txt；Native延後原因完整保存。
+
+
 
 ## 2026-10-14 11:04 (Asia/Taipei) — G8L-196 功能 1 START（claude-opus-5-5 medium，隱藏視窗）
 
@@ -2029,10 +2330,14 @@ PR60仍open／merged=false；舊PUSH_AND_PR_STEPS.md的等待條件，本輪由1
   - Claude 只能寫這個 worktree，不讀 production。只跑本地 unit、contract、build 測試，不另起測試 server。
   - 不 force push，不推 main，不 merge。
 
+
+
 ## 2026-10-14T11:04:43+08:00 | G8L-169 | GACHA HANDOFF TO G8L-171
 
 依專案管家 10:55 指令，G8L-169 維持 Done；轉蛋復原 PR-A、PR-B 及 fence43 發布／finalize 全部移交 [G8L-171](https://linear.app/g8land/issue/G8L-171)，G8L-171 維持 In Progress。後續工作與證據同步到 G8L-171。本筆為 G8L-169 單一移交留言。
 分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源 ctrl-fixups-1055-run/launch.ps1；產品與 Production 修改0、部署0、測試為 Linear 狀態核读；本筆日誌 commit／push 尚未執行，完成後同文同步。下一步：由原轉蛋 owner 在 G8L-171 接續，保留既有 pinned 交易與證據。
+
+
 
 ## 2026-10-14 11:03:39 +08:00 | G8L-195 | RESCUE DONE
 
@@ -2045,6 +2350,8 @@ Git：只control-log。首筆21405ed303d0a6258c4643598a145cb417849891，最後�
 部署/重啟/DDL/gacha/lease4ae56880/Web/其他角色/leaderboard/直接stateUPDATE/grant/kill=0；新產品分支及新worktree0。全專案進行中分支數未確認。產品working tree clean，沒有未推產品提交。run folder之RESULT、SQL及receipt屬本機Git外操作證據，CONTROL_LOG與Linear保留可追溯路徑。
 下一步：本END正常推送及Linear同文核讀，標記G8L-195完成，補最終SHA到RESULT後交付；原始一次性驗收成立，停止角色寫入。長期根因修正仍由G8L-191/G8L-193處理，本救援未宣稱永久修正。待決策=無。Browser/Web效能量測不適用本次既有佇列救援，未改UI。
 
+
+
 ## 2026-10-14T11:03:29+08:00 | G8L-171 | CTRL_FIXUPS_1055 START
 
 工作：依 ctrl-fixups-1055-run/PROMPT.md 全文執行六項控制修正，轉蛋 PR-A、PR-B、fence43 復原接續改由 G8L-171 追蹤；G8L-169 維持 Done，僅加一筆移交留言；G8L-191 將改 In Progress。
@@ -2056,6 +2363,8 @@ Git：只control-log。首筆21405ed303d0a6258c4643598a145cb417849891，最後�
 提交與同步：本筆日誌 commit／push 尚未執行，成功後全文同步 G8L-171；產品 push／PR 尚未執行。每筆文字先寫 UTF-8 檔案，再 git commit -F，檔案直接讀取同步 Linear。
 部署與測試：本輪 Production 寫入、部署、重啟、main 合併、force push、新 worktree、產品程式修改均0；Git/Linear/PR 核讀為本輪驗證，遊戲與 Browser 驗收不適用，150039 SELECT 待執行。
 下一步：日誌推送與同文 Linear 核讀，再完成狀態移交、各項更正、唯讀角色紀錄及既有 Web 分支推送／PR；G8L-191 與 G8L-194 正式部署排在轉蛋後同批。
+
+
 
 ## 2026-10-14 11:02 (Asia/Taipei) — G8L-196 PRECHECK：BLOCKED（尚未寫程式，尚未啟動 claude-opus-5-5 medium）
 
@@ -2070,6 +2379,8 @@ Git：只control-log。首筆21405ed303d0a6258c4643598a145cb417849891，最後�
 - 分支數：origin 上未合併的工作分支有 fix/G8L-105（Web PR #62、Native PR #5）、fix/G8L-188、本機 G8L-191。新增 feat/G8L-196 後是 4 張卡，在 5 個的上限內。
 - 阻斷：沒有可用的測試環境。C:\Users\Administrator\ghost-island-test 只有空的 db、logs、rathena、receipts、schema、secrets 目錄，沒有 server、設定或資料。本機執行中的 login/char/map-server 全部屬於 ghost-island-production，MariaDB 也只有 production 那一個 instance。驗收要求用 is_test/jobtest 角色在本地或測試環境跑至少 2 輪，現在做不到，在旁邊另起測試 server 又有和 production 搶 port 或 DB 的風險。
 - 處置：依「遇到阻斷就停下回報」的指示，本輪停在這裡，沒有開分支、沒寫程式、沒開 PR，等專案管家決定。
+
+
 
 ## 2026-10-14T11:00:43.060+08:00 | G8L-169 | READ_ONLY PASS / PR_A START
 
@@ -2098,6 +2409,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 
 部署／close尚未執行；NEXT：實作 → 隔離測試與本機CI → PR_A_READY.txt → 每兩分鐘核對同head的管家Opus CLEAN → MERGE START同文 → 合併與單交易recovery authority → 重查／preclose → START同文 → close → 唯讀驗證。Refs G8L-169。
 
+
+
 ## 2026-10-14 10:58 (Asia/Taipei) — G8L-105 RE-REVIEW RESULT: CLEAN
 
 - 範圍：Web PR #62 head 7fb91df2（delta 6b578f35..7fb91df），Native PR #5 head 8635bc91（delta 45de1b3a..8635bc91）。審查方式：Opus 5.5 medium 隱藏視窗，在新的 detached worktree 唯讀執行。沒有讀 production，沒有 merge。
@@ -2118,6 +2431,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 - 未驗證：git_blob_sha256 和實際 bytes 是否相符（bundle 建置時會比對）、production 的 MariaDB 版本、MariaDB 實跑。
 - VERDICT: CLEAN
 
+
+
 ## 2026-10-14 10:58:40 +08:00 | G8L-195 | 18-start-150040 WRITE START
 
 工作：已授一次性兩角救援，HP已滿、負重61.5021百分比、免費南門傳送CONFIRMED，沿原角色farmRules只改目標prt_fild08啟動掛機。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2126,6 +2441,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14 10:58:07 +08:00 | G8L-195 | 17-travel-150040 WRITE START
 
@@ -2136,6 +2453,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:57:36 +08:00 | G8L-195 | 16-heal-150040 WRITE START
 
 工作：已授一次性兩角救援，補足剩餘HP至滿血，使用已購白藥水並沿Native權威驗證物品與結果。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2145,6 +2464,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:57:06 +08:00 | G8L-195 | 15-heal-150040 WRITE START
 
 工作：已授一次性兩角救援，续用已購白藥水恢復HP，逐次讀回到滿血即停。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2153,6 +2474,8 @@ PR-A範圍：指定交易的唯讀predispatch precheck與受權close；重用既
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14T10:56:54+08:00 | G8L-184 | ARCHIVE54 DONE
 
@@ -2170,6 +2493,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 下一步 = 本筆完成日誌推送後，同文貼 Linear 並核對，寫入繁體中文 UTF-8 RESULT.md 後交付；後續 G8L-184 重做交由中控安排。
 待決策 = 無；封存驗收成立，完成日誌同步後停止本輪工作。
 
+
+
 ## 2026-10-14 10:56:37 +08:00 | G8L-195 | 14-heal-150040 WRITE START
 
 工作：已授一次性兩角救援，續用已購白藥水恢復HP，逐次CONFIRMED與新generation讀回，滿血即停。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2178,6 +2503,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14 10:55:10 +08:00 | G8L-195 | 13-heal-150040 WRITE START
 
@@ -2188,6 +2515,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14T10:55:33.522+08:00 | G8L-169 | PR63 MERGE DONE
 
 - 結果：核准GitHub connector固定expected head c6c41bc48f88c72b8be91d672549e13f8ac366eb、merge method=merge，PR63已合併為main 961c698a9852e9a114989d8ed1578a7466b916d4，GitHub merged=true與遠端main核讀PASS。model=gpt-6.1-sol effort=ultra，來源launch.ps1。
@@ -2196,6 +2525,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 - 分支：fix/G8L-171-private-assets-policy合併完成；本次無新產品分支或source變更，來源分支尚未刪除，待本輪停點與共用checkout狀態確認。進行中任務分支數待刷新。日誌本笔commit／push待執行。
 - 部署：尚未執行，本次未寫入Production。測試：LOCAL_CI505 PASS／0 FAIL／1 SKIP與workflow四項PASS；LIVE／Browser／效能量測尚未執行。
 - 下一步：唯讀核對指定交易目錄及hash，符合全部停止條件後開PR-A；沿用原owner／lease／fence42，不重送舊attempt。Refs G8L-169。
+
+
 
 ## 2026-10-14 10:54:15 +08:00 | G8L-195 | 12-buy-red-150040 WRITE START
 
@@ -2206,6 +2537,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14T10:53:52.843+08:00 | G8L-169 | PR63 MERGE START
 
 - 工作：依gacha-recover-run/PROMPT.md，使用核准GitHub connector合併PR63，固定expected head c6c41bc48f88c72b8be91d672549e13f8ac366eb，merge method=merge。model=gpt-6.1-sol effort=ultra，來源launch.ps1。
@@ -2213,6 +2546,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 - 授權：使用者 08:49 授權，以本機 CI 代替。僅套用已授required CI status check替代，protection設定維持；一次只合併一個PR。
 - 分支：PR63來源fix/G8L-171-private-assets-policy，head已正常推送；main目前cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11。產品合併尚未執行，本筆日誌commit／push待執行，完整遠端核讀後才合併。全專案進行中G8L任務分支數4，待後續刷新。
 - Production：本輪尚未讀寫或部署，沒有重跑原交易apply／resume／rollback／finalize／close。下一步：本筆CONTROL_LOG推送與Linear同文核讀 → PR授權留言 → connector exact-head merge → MERGE DONE → 唯讀Production交易及hash核對。
+
+
 
 ## 2026-10-14 10:53:35 +08:00 | G8L-195 | 11-buy-white-150040 WRITE START
 
@@ -2222,6 +2557,8 @@ PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/54；closed、merged=
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14T10:53:05.328+08:00 | G8L-169 | PR63 LOCAL_CI_PASS UTF8 CORRECTION
 
@@ -2237,6 +2574,8 @@ LOCAL_CI_PASS，PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb。Opus 
 
 下一步：CONTROL_LOG推送，Linear同文核讀，再PR留言；MERGE START同文成功後，以connector固定head與merge method合併。使用者08:49授權，以本機CI代替。全專案G8L遠端任務分支4條，來源git ls-remote，後續刷新。
 
+
+
 ## 2026-10-14 10:52:55 +08:00 | G8L-195 | 10-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入251個蟲皮，沿已CONFIRMED普通材料倉庫路徑保留物品，為恢復HP與掛機藥品騰出負重。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2245,6 +2584,8 @@ LOCAL_CI_PASS，PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb。Opus 
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14T10:52:18.084+08:00 | G8L-169 | PR63 LOCAL_CI_PASS
 
@@ -2258,6 +2599,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 
 ?????????CONTROL_LOG?Linear??????PR???MERGE START??????connector??head?merge method??????08:49??????CI??????????????4???git ls-remote?G8L task refs???????
 
+
+
 ## 2026-10-14 10:51:54 +08:00 | G8L-195 | 09-stop-service-150040 WRITE START
 
 工作：已授一次性兩角救援，蒼蠅翅膀倉庫指令被Native STORAGE_ADMISSION_REJECTED，財產與Zeny未變，停止SERVICE_FAILED再沿用普通材料降重，不重送受拒物品。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2266,6 +2609,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14T10:51:28.236090+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOOP CONTINUE UTF-8 CORRECTION
 
@@ -2278,6 +2623,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 部署/測試：Production寫入、部署、重啟、轉蛋變更=0；第二runtime=0。source/offline測試待執行；真實兩輪、實際重啟、Browser live驗收BLOCKED，留待部署後。G8L-191/193/194保持未Done。Opus review必須，部署排在轉蛋LIVE後。
 下一步：Native根因修正與Web回歸、逐段本機commit、完整本機測試、UTF-8 RESULT與精確push/PR步驟。逐項保留證據與待驗收狀態。
 
+
+
 ## 2026-10-14 10:49:21 +08:00 | G8L-195 | 08-start-150039 WRITE START
 
 工作：已授一次性兩角救援，免費南門傳送已完成，沿角色原有farmRules只將目標改prt_fild08開始掛機，補給政策不修改。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2286,6 +2633,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14T10:50:35.920294+08:00 | G8L-191 / G8L-193 / G8L-194 | AFK LOOP CONTINUE
 
@@ -2297,6 +2646,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 ??/???Production??/??/??/????=0???runtime=0?source/offline??????????????/???Browser live??BLOCKED?????????G8L-191/193/194???Done?Opus review?????????LIVE??
 ????Native?????Web???????commit????????UTF-8 RESULT???push/PR??????????????????PASS?
 
+
+
 ## 2026-10-14T10:50:21.797+08:00 | G8L-169 | GACHA RECOVERY START
 
 - 工作：依 gacha-recover-run/PROMPT.md 與 CONTROL_LOG 65867f730286448326945a377c9fe8a22eb9e864，執行 PR63 本機 CI、合併、指定交易 CLOSE、PR-A／PR-B 審查與 fence43 上線完整鏈。model=gpt-6.1-sol effort=ultra，來源本次 launch.ps1。
@@ -2305,6 +2656,8 @@ LOCAL_CI_PASS?PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb?Opus CLEA
 - 分支：沿用既有 detached 工作目錄與 PR63 checkout；本筆產品 commit 尚未新增，推送尚未執行。日誌單檔 commit／push 待本筆寫入後執行，全專案進行中分支數未確認。
 - 測試：待執行 exact head 完整可本機執行 workflow，沿用 local-ci-run runner 與官方 Node22.23.3；容量預檢通過後開始，不新增 worktree。Ubuntu hosted 環境未重現，不宣稱 hosted PASS。
 - 部署：尚未執行；Production 此輪未讀取或寫入。NEXT：LOCAL_CI_PASS → CONTROL_LOG／Linear／PR同文 → MERGE START → exact-head merge → Production 唯讀核對；任何復原計畫停止條件成立即停止。
+
+
 
 ## 2026-10-14T10:49:18+08:00 | G8L-184 | ARCHIVE54 START
 
@@ -2319,6 +2672,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 下一步 = 本筆 CONTROL_LOG 推送成功且 Linear exact 同文讀回成功後，推送封存 tag 並核遠端 SHA，留言 tag 名後關閉 #54，再刪除指定遠端分支；最後記錄兩 repo 數量並輸出 RESULT.md。
 待決策 = 無；本次封存、PR 關閉及指定分支刪除已由任務明示授權；後續重做不在本輪 scope。
 
+
+
 ## 2026-10-14 10:48:49 +08:00 | G8L-195 | 07-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，負重已低於70，將1000個蒼蠅翅膀暫存同帳號倉庫、留下25個，騰出正常補血及藥品負重空間。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2327,6 +2682,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14 10:48:22 +08:00 | G8L-195 | 06-travel-150039 WRITE START
 
@@ -2337,6 +2694,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:47:26 +08:00 | G8L-195 | 05-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入獸皮237個，保持財產於同帳號倉庫，降至低於70百分比。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2346,12 +2705,16 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:46:13 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 複審 START（Claude Cli 管家）
 
 對象 = Web PR #62 新 head 7fb91df29f7c8a9d64dafb7c42d30285aec52e56（上次審查 6b578f35，本次差異 1 個 commit、12 個檔案）；Native PR #5 新 head 8635bc91ce457a31daa72e966137f68abef85722（上次審查 45de1b3a，本次差異 1 個 commit、6 個檔案）。開發方稱已修正 H1、H2、M1-M3，並記錄 LOCAL_CI_PASS（CONTROL_LOG 5ec8a76e）。前次審查 RESULT 見 control-log 58fadc88。
 重點 = 逐項驗證 H1（KRM 接受 enum superset）、H2（新 SQL 登錄進 release 工具）、M1（Native schema 就緒檢查涵蓋 enum 成員）、M2（重建來源、reference schema、Native 契約與 SQL 測試）、M3（ALTER 加 WAIT 與 INSTANT），並檢查有無回歸，重跑相關測試。
 執行 = 新的 Claude Code 隱藏執行，model=claude-opus-5-5 effort=medium，標準速度；權限只有 Read/Grep/Glob，production 目錄 Read-deny；使用新的 detached worktree .codex\pr62-7fb9 與 .codex\npr5-8635。
 限制 = 不讀 production、不合併、不部署。結論為 CLEAN，或列出問題。
+
+
 
 ## 2026-10-14 10:46:04 +08:00 | G8L-195 | 04-buy-150039 WRITE START
 
@@ -2362,6 +2725,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:45:32 +08:00 | G8L-195 | 03-deposit-150040 WRITE START
 
 工作：已授一次性兩角救援，存入毒魔菇孢子547個，保留物品、下降負重，無出售。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2371,6 +2736,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
 
+
+
 ## 2026-10-14 10:44:37 +08:00 | G8L-195 | 02-stop-150039 WRITE START
 
 工作：已授一次性兩角救援，清除原卡住切圖，等待CONFIRMED及IDLE。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
@@ -2379,6 +2746,8 @@ Linear = G8L-184；工作 = 依任務檔記載的專案管家 2026-10-14 10:45 �
 分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
 部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
 下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
+
 
 ## 2026-10-14 10:44:11 +08:00 G8L-171 Web PR #63 審查＋gb-gacha28 復原計畫 RESULT：CLEAN（PR）／TOOLING_FIRST（復原）（Claude Cli 管家）
 
@@ -2468,6 +2837,8 @@ Codex 可執行步驟（全程禁止 v2-apply/v2-resume/v2-rollback/v2-resume-ro
 
 未決／資料不足 = repo 裡沒有「READY＋attempt 存在」這種狀態的正式恢復契約；舊 lease 由誰、在什麼時候釋放，需要靠 PR-A 新定義。原交易在 production 的實際檔案內容沒有讀，以 CONTROL_LOG cd3a6aba 的唯讀核對為準。
 
+
+
 ## 2026-10-14T10:43:20.3408891+08:00 | G8L-193 / G8L-194 | AFK LOOP START
 
 來源：afk-loop-fix-run/PROMPT.md 全文及 10:40 最新附錄、CONTROL_LOG d34b4486、G8L-191 RESULT。前次已建立 G8L-193 與 G8L-194，本輪保留並接續，尚無 START 留言。
@@ -2478,6 +2849,8 @@ Production：READ_ONLY；寫入、部署、重啟、真實玩家復原、轉蛋�
 驗收：先 registered source/native test tooling，Browser 最後；本輪禁止 Production 寫入，因此真實測試角色兩輪與實際重啟驗收受此限制，據實記錄 BLOCKED，fixture 與 live 證據分別記錄。HP 待決策若阻斷循環，記錄確切斷點。
 下一步：唯讀 SELECT snapshot/event/command，比對 durable mode/restore；沿用既有 runner 修正並順序 commit，寫 UTF-8 RESULT 與精確 push/PR 步驟。
 
+
+
 ## 2026-10-14 10:41:14 +08:00 | G8L-195 | RESCUE START / 150040 stop_farm WRITE START
 
 工作：依 rescue-150040-150039-run/PROMPT.md 及 Opus RESULT/b81a93be 執行已授一次性救援，僅角色 150040、150039。model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1；技術建議 Medium 不代表模型切換。
@@ -2486,6 +2859,8 @@ Production：READ_ONLY；寫入、部署、重啟、真實玩家復原、轉蛋�
 分支=control-log，產品程式變更0、不開產品分支、不開 worktree；既有日誌 head 由 fetch 核對。此日誌自身提交/推送/Linear 尚未執行；完成後對話與 RESULT 記錄 SHA。全專案進行中分支數未確認。
 部署/重啟/轉蛋/lease4ae56880/Web/其他角色/leaderboard/直接 state UPDATE/發錢發物=0。測試=既有 Native stop_farm 與 Opus根因核對，驗收待 CONFIRMED+IDLE，最後兩角南門 AUTO_FARM 及新 HIT/KILL。
 下一步：stop_farm CONFIRMED 後逐步倉庫降重與恢復HP，再前往南門；150039 清卡住後以現有資金購藥、免費南門，不支援部分購買就略過。每次寫入各自先 CONTROL_LOG+Linear。
+
+
 
 ## 2026-10-14T10:39:57.817+08:00 | G8L-106 | n4-merge MERGE DONE
 
@@ -2515,6 +2890,7 @@ Production：READ_ONLY；寫入、部署、重啟、真實玩家復原、轉蛋�
 - 下一步：本筆單檔 UTF-8 git commit -F、正常 push、遠端 SHA／原文與 Linear 同文讀回全部成功後，PR 留言指定授權原文，刷新 exact head 再執行一次 merge。完成後 MERGE DONE 同步、核對 main 與分支數，依正常合併後清理規則只處理本 PR 來源分支，寫 RESULT.md。head 變動即停止回報。
 
 
+
 ## 2026-10-14T10:30:30.028510+08:00 | G8L-191 | LOCAL SOURCE CHECKPOINT / LIVE ACCEPTANCE BLOCKED
 
 工作：完成本機切圖根因修正、同類終止狀態稽核與 PROPOSAL。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。Web Stop 對齊 Native pending object，Rainbow 等 CONFIRMED/revision 重讀，新意圖替換終止目標；Native 切圖恢復一般 storage/sell 計算；SUPPLY_REQUIRED 重送與超容量入口修正。免費傳送獨立 default OFF 候選，部署啟用前須使用者批准；剩餘玩法只有文件。
@@ -2531,12 +2907,16 @@ Production：READ_ONLY；寫入、部署、重啟、真實玩家復原、轉蛋�
 
 回報：此END條目自身commit/push/Linear尚未執行；執行後在RESULT與對話回報自身SHA，不遞迴產生日誌。START日誌81c8b32已推送與Linear同文核讀成功。Git外證據不入產品Git。首次END fetch因共享origin/control-log ref同時更新而失敗，未提交或推送；重試改用本輪既有隔離Git metadata取得遠端日誌，不切換共享分支、不重跑產品操作。
 
+
+
 ## 2026-10-14 10:31:39 +08:00 G8L-171 Web PR #63 審查 START（Claude Cli 管家）
 
 PR = terminal-arpg #63「在 Web 封存前核對 PowerShell 部署入口參數」；指派 head 771f6505，PR 目前 head 已前進到 c6c41bc48f88c72b8be91d672549e13f8ac366eb（771f650 之後只多一個 commit，只改 krm-web-only-executor.mjs 行數預算），本次審查 c6c41bc4，並另行核對 771f6505..c6c41bc4 的差異；base cd9e3b88。
 重點 = (a) 現況 SEALED＋lease ACTIVE（fence42）下，resume 與重新 apply 是否安全：冪等、重複套用、租約是釋放還是重用；只依 repo 內的程式、CONTROL_LOG 與收據推論，不讀 production。(b) 入口防護是否從根本擋住整類缺參數錯誤，涵蓋其他呼叫者與其他參數。
 執行 = 新 Claude Code 隱藏執行 model=claude-opus-5-5 effort=medium 標準速度；只 Read/Grep/Glob，production 目錄 Read-deny；新 detached worktree .codex\pr63-771f。
 限制 = 不合併、不部署、不用本機憑證呼叫 GitHub API、不讀 production。結論只分 CLEAN 或 BLOCKING。
+
+
 
 ## 2026-10-14 10:27:21 +08:00 F3 回世界樹費用與 150039 Zeny 阻擋快速核查 RESULT（Claude Cli 管家）
 
@@ -2578,6 +2958,8 @@ PR = terminal-arpg #63「在 Web 封存前核對 PowerShell 部署入口參數�
 
 對 G8L-191 的修正建議（只是建議，未實作）：Zeny 不足的 terminal 原因應清掉 _pendingFarmSwitch，或改成可直接重新下指令的 STANDBY，並把角色轉成 PERSISTENT_IDLE 停在世界樹，原因記為 SUPPLY_ZENY_INSUFFICIENT。
 
+
+
 ## 2026-10-14T10:27:10.296+08:00 | G8L-171 | gb-gacha28 READY / TOOLING PR63 / LIVE BLOCKED
 
 - 結果SOURCE READY，LIVE BLOCKED。PR61已合併cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11；pin/gacha-web-cd9e3b88、private world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525及authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe均已正常推送核對。完整9684檔/475078052 bytes candidate、一次唯讀sweep20/20與admission均已完成，私有新增2145檔逐列hash/size PASS。
@@ -2590,6 +2972,7 @@ PR = terminal-arpg #63「在 Web 封存前核對 PowerShell 部署入口參數�
 - Finding處置：入口不相容FIX_MINIMAL（seal前攔截已提交PR）；正式V2執行整合RETURN_TO_USER（PROMPT明定工具PR後停審，由中控承接exact same transaction復原及後續port）；大量歷史PS還原NO_FIX（超出最小修正且不具現行authority）。本次原驗收LIVE未成立，沒有DONE或Production PASS。
 - 下一步：依PROMPT原文「A tooling change needs a PR, then write READY and STOP for review」停止。由中控審PR63及formal V2路徑，沿原owner/lease/fence與immutable intent/attempt核對安全close或adoption恢復契約，之後才做新exact pin/candidate、專用工具、TEST_PLAYER Browser及排他finalize。禁止blind reapply或清除事故證據。
 - 分支fix/G8L-171-private-assets-policy、main、pin/gacha-web-cd9e3b88、codex/canonical-deployment-authority-v2、control-log推送結果皆已核對；目前G8L171產品分支1條，全專案進行中分支數未確認。未推送產品sourceNONE；run證據/私有candidate按規則留本機，既有untracked scripts/__pycache__保留。model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行，最終結果另在本次對話與RESULT回報。
+
 
 
 ## 2026-10-14T10:18:14+08:00 | G8L-105 | ROOTFIX2 FIX_DONE_LOCAL_CI_PASS
@@ -2623,6 +3006,8 @@ LOCAL_CI_PASS Native head=8635bc91ce457a31daa72e966137f68abef85722：沿用既�
 待決策：Opus review 尚待進行，後續合併與受管部署由中控處理。本次來源修正與本機 CI READY；產品 live acceptance 未確認。
 未推送項目：產品修正全部已推送；RESULT.md、DEBUG_REPORT.md、run helper、CI logs、binary/symbol 與 receipts 為本機交付證據，保留在 run folder 或既有 CI worktree，依規則不納入產品 Git。
 
+
+
 ## 2026-10-14T10:15:09.708+08:00 | G8L-171 | gb-gacha28 TOOLING ENTRY GUARD START
 
 - apply結果STOP_RECOVER/G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT，10:07:49.862至10:09:33.866台灣時間，104.004秒。FIRST_BROKEN_TRANSITION為canonical Web-only executor呼叫deploy-dashboard-manifest.ps1：executor確切傳入-V2Transaction，但該腳本ParamBlock沒有V2Transaction；子程序參數綁定拒絕，正式web intent/attempt存在，部署run_root與deploy-receipt不存在。沒有重跑apply或刪除attempt。
@@ -2635,6 +3020,7 @@ LOCAL_CI_PASS Native head=8635bc91ce457a31daa72e966137f68abef85722：沿用既�
 - 下一步：本筆control-log正常push與Linear同文核讀後最小source修正、bounded回歸、PR、READY停止，保留排他租約與全部事故證據。全專案進行中分支數未確認，model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
 
 
+
 ## 2026-10-14T10:07:29.909+08:00 | G8L-171 | gb-gacha28 WEB APPLY START
 
 - 計畫正式操作：v2-seal成功回傳SEALED後，以PC10_G8L169_WEBCD9E_FORWARD_20261014、owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1、lease4ae56880-ce65-4d9e-acc9-e787bc0eec66/fence42執行canonical v2-apply --execute true。lease/fence已唯讀取自正式web-only-plan；seal尚執行中，未成功不apply。本筆push與Linear同文核讀成功後才套用。
@@ -2643,6 +3029,7 @@ LOCAL_CI_PASS Native head=8635bc91ce457a31daa72e966137f68abef85722：沿用既�
 - 邊界：draw/redeem兩者LOCKED；Native SHA208b9d6a707b12015e4f155e7a628b782a25b94b維持原件、不restartNative、不新增第二runtime；所有真人帳號、角色、economy及調查/救援scope不操作。只有新test account2000170及秘密檔C:\Users\Administrator\.ro-secrets\test-player.env可用於驗收。
 - 測試：source Browser14/14、rehearsal19/19與admissionPASS；Production apply/health、LIVE專用工具、TEST_PLAYER desktop/mobile及finalize尚未執行。apply成功後立即v2-health，然後先記錄測試START並同文同步，再run dedicated工具與Browser，最後排他finalize。
 - Git分支main/pin/authority/control-log均已正常推送；source分支已合併保留，未推送產品sourceNONE，run證據本機保存，全專案進行中分支數未確認。model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
 
 
 ## 2026-10-14 10:05:25 +08:00 掛機循環同類卡死全面唯讀稽核 RESULT：ISSUES（Claude Cli 管家）
@@ -2683,6 +3070,8 @@ DB 交叉比對
 
 待決策 = F4–F12 是否併入 G8L-191，或另開卡；F3、F7 屬玩法變更，要使用者批准。本次只稽核，沒有任何修正。
 
+
+
 ## 2026-10-14T10:03:02.144+08:00 | G8L-171 | gb-gacha28 WEB SEAL START
 
 - 本次正式操作：canonical v2-admit成功後，使用同release/manifest/tests/admission執行v2-seal --execute true，僅由HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1取得PC10_G8L169_WEBCD9E_FORWARD_20261014單一lease/fence42，建立正式admission/manifest/journal與pending治理狀態。v2-admit現在執行中；未成功不執行seal。本筆push及Linear同文核讀成功是seal必要前置。
@@ -2692,6 +3081,7 @@ DB 交叉比對
 - 測試帳號account id2000170，secret path C:\Users\Administrator\.ro-secrets\test-player.env，ACL及普通登入preflight PASS；新角色fixture offline world tree PASS，newCharacterSql準備1.800秒，無combat/loot/交易。fixture日誌6d02ba5429f17ba34d7f638dbb1f8282438f2daa／Linear75760b00-b81e-47f1-bce8-6874c35eb51d同文核讀PASS。G8L-189已新增固定secret/preflight項目20c4c56d-b762-4c43-821e-cf2b0c71db66並核讀。
 - 驗收：原source Browser14/14、rehearsal19/19、precheck eligible=true保留；LIVE專用工具、TEST_PLAYER Browser及finalize NOT_RUN。下一步seal回傳exact lease/fence42後，先記錄apply START並同步Linear，再apply/health；專用工具先於Browser，排他finalize。
 - 分支main/pin/authority/control-log皆正常推送；產品工具source未變，未推送產品sourceNONE，全專案進行中分支數未確認；model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
 
 
 ## 2026-10-14 台灣時間｜G8L-106 N4 獨立 Sol review CLEAN 與 Linear 校正
@@ -2729,6 +3119,8 @@ Linear G8L-188 已依 PR #60 完整 diff 校正為「修正 main 既有的 9 項
 
 本輪源碼提交僅三檔，原 Native PR #4 分支追加提交，無新 Native 分支／合併／Production／runtime／DB／Browser；PR #61、gb-gacha28-run 與 gacha deploy 未操作。Source tracked changes clean；本機 bytecode 清理由工具政策拒絕（blocked by policy），暫存檔保留且未提交。RESULT.md 與完整本機 evidence 位於 `C:/Users/Administrator/.codex/worktrees/n4-rate-rootfix-run`。本次來源任務完成；PRODUCT_DONE=NO。
 
+
+
 ## 2026-10-14T09:57:14.326+08:00 | G8L-171 | gb-gacha28 TEST CHARACTER FIXTURE START
 
 - 新測試帳號account id=2000170已建立，group0/accountState0/is_test=1核讀PASS，秘密檔C:\Users\Administrator\.ro-secrets\test-player.env僅目前使用者可讀，登入preflight PASS，建立與核讀0.608秒。RESUME日誌bf81c6ab1488dc5cddcdf72d946ac8364de5d0a1已正常push，Linear c8520a5f-baab-4827-b8d8-6ae547a7a241同文核读PASS；憑證未輸出。
@@ -2737,6 +3129,7 @@ Linear G8L-188 已依 PR #60 完整 diff 校正為「修正 main 既有的 9 項
 - Git及部署保留main cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11與refs/heads/pin/gacha-web-cd9e3b88；authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe；完整candidate已準備，Production Web仍74290a56ce7015c9b951f713f326bd6625ef9e22。seal/apply/finalize NOT_RUN，draw/redeemLOCKED要求不變。
 - 測試：新角色setup尚未執行，LIVE Browser尚未執行；原source14/14、rehearsal19/19、precheck eligible=true保留。下一步本筆push及Linear同文核讀後執行fixture，驗證exact character/offlineHub，再接v2-admit與正式部署。
 - source分支fix/G8L-171-private-assets-policy已合併head9839692578017739bdb2e06afbf2148fece7898e；control-log單檔紀錄，全專案進行中分支數未確認；未推送產品source=NONE。model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
 
 
 ## 2026-10-14T09:54:04.144+08:00 | G8L-171 | gb-gacha28 RESUME / TEST_PLAYER CREATE START
@@ -2749,6 +3142,7 @@ Linear G8L-188 已依 PR #60 完整 diff 校正為「修正 main 既有的 9 項
 - 測試：先前 source Browser14/14、rehearsal19/19、canonical precheck eligible=true均保留；新帳號 fixture與LIVE TEST_PLAYER尚未執行，無新PASS。
 - 下一步：本筆正常push及Linear同文核讀成功後，產生受限秘密檔、建立新測試身分、核對group0/is_test及登入；再沿既有candidate接部署與專用工具、desktop/mobile Browser、finalize。另向G8L-189增加固定秘密檔位置與登入preflight後續項目。
 - 任務G8L-171；source分支fix/G8L-171-private-assets-policy，已合併head9839692578017739bdb2e06afbf2148fece7898e；control-log共用分支；全專案進行中分支數未確認。未推送產品source=NONE，run證據與私有candidate留本機。model=gpt-6.1-sol effort=ultra（本次launch記錄）。本筆日誌自身commit/push/Linear尚未執行。
+
 
 
 ## 2026-10-14 09:50 台灣時間｜G8L-106 N4 根因修正 LOCAL_CI_PASS
@@ -2773,6 +3167,8 @@ LOCAL_CI_PASS 限本機可執行範圍；34 個 Linux/macOS/CodeQL 完整 jobs �
 
 本筆以 UTF-8 git commit -F 推送 control-log，接續同文同步 Linear 與 PR。
 
+
+
 ## 2026-10-14T09:50:22+08:00 | G8L-105 | ROOTFIX2 ARCHIVE51_DONE_FIX_START
 
 Linear = G8L-183 / G8L-105；工作 = Web #51 封存完成；開始在既有 Web #62 與 Native #5 分支修正 H1/H2/M1/M2/M3，所有 finding 為 FIX_MINIMAL，來源為任務檔與 CONTROL_LOG 58fadc88。
@@ -2788,6 +3184,8 @@ Linear = G8L-183 / G8L-105；工作 = Web #51 封存完成；開始在既有 Web
 下一步 = 最小修正与直接回歸；正常推送兩新head，完整本機CI；每個head的LOCAL_CI_PASS依CONTROL_LOG→Linear→PR comment順序同步。Opus review由管家後續執行，本輪不自行review。
 待決策 = 無。
 
+
+
 ## 2026-10-14T09:48:35+08:00 | G8L-183 | ROOTFIX2 ARCHIVE2_DONE_ARCHIVE51_START
 
 Linear = G8L-87 / G8L-183；工作 = Web PR #2 封存完成；依 09:42 決策開始封存 Web PR #51。G8L-183 工作將另行重做，本輪僅保留舊分支成果與證據。
@@ -2802,6 +3200,8 @@ Linear = G8L-87 / G8L-183；工作 = Web PR #2 封存完成；依 09:42 決策�
 下一步 = 本筆日誌推送及 G8L-183 Linear 同文讀回成功後，推 #51 tag 並核 SHA，留言 tag 與重做說明，關閉 #51，再刪除遠端分支；再盤點並執行既有 #62/#5 修正。
 待決策 = 無；G8L-183 重做的未來施工不在本輪 scope。
 
+
+
 ## 2026-10-14 09:47:16 +08:00 掛機循環同類卡死全面唯讀稽核 START（Claude Cli 管家）
 
 來源 = 專案管家 09:45 指派（使用者要求）；關聯 Linear = G8L-191（stuck-root-fix），重疊項標 OVERLAP。
@@ -2812,6 +3212,8 @@ Linear = G8L-87 / G8L-183；工作 = Web PR #2 封存完成；依 09:42 決策�
 DB = 只用 ra-done-audit-run\read-db.mjs 同款 READ ONLY session／START TRANSACTION READ ONLY，僅 SELECT；全角色異常狀態掃描並與程式發現交叉比對。
 限制 = 不寫入、不重啟、不修正、不碰轉蛋／PR #61／其他執行中工作；不輸出任何密鑰。
 
+
+
 ## 2026-10-14T09:46:11.2404517+08:00 | G8L-191 | START LOCAL IMPLEMENTATION
 
 工作：完整讀取 PROMPT.md、attempt4-RESULT.md 與 ra-afk-asura-run/RESULT.md，依附錄4續作本機根因修正。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。修正 BLOCKED 停止入口、舊切圖意圖恢復／替換、切圖倉庫補給；免費回退獨立標示待使用者批准部署，剩餘玩法只寫 PROPOSAL。稽核同類狀態，修正前後測試、兩輪循環及 Browser 最後。
@@ -2821,6 +3223,8 @@ DB = 只用 ra-done-audit-run\read-db.mjs 同款 READ ONLY session／START TRANS
 容量：Web／Native worktree精確檔案計畫已通過 storage-budget-guard，Git LFS hooksPath在工作樹外。無前輪產品修改可重用，保留原證據。
 
 部署與測試：Production寫入／部署／合併／重啟=0；尚未執行修正前重現、回歸、完整套件、兩輪補給與Browser。SYNTHETIC_FIRST_TRIGGERED=YES。下一步核對現行Native與Web狀態機、專用工具及合法非正式測試能力；證據不足維持NOT_PROVEN。待決策：免費傳送玩法在部署前由使用者批准。
+
+
 
 ## 2026-10-14T09:46:23+08:00 | G8L-87 | ROOTFIX2 ARCHIVE2_START
 
@@ -2834,6 +3238,8 @@ Linear = G8L-87；工作 = 依專案管家 2026-10-14 09:42 決策，首先封�
 下一步 = 本筆 CONTROL_LOG 推送且 Linear exact readback 成功後，推 tag 並讀回 SHA，留言 tag 名並關閉 #2，再刪遠端分支；完成後處理 #51。
 待決策 = 無；本次封存與分支刪除已由任務檔明示授權；G8L-87 既有功能結果與證據保留在 tag。
 
+
+
 ## 2026-10-14T09:43:09.451+08:00 | G8L-171 | gb-gacha28 BLOCKED / TEST_PLAYER CREDENTIAL REQUIRED
 
 - 結果：PR #61 合併、new-main pin、private ref核對、完整candidate與canonical precheck已完成；正式部署、TEST_PLAYER live Browser與finalize尚未執行。阻擋為既有測試帳號Browser登入憑證尚未取得，已詢問秘密檔路徑，尚無回覆。process/User/Machine 的 RO_TEST_PLAYER_USERNAME/PASSWORD皆未設定；account2000163/char150105/group0/isTest=true/accountState0、userid=jobtest_v3_260919_01已唯讀核實，Web salted password已存在，登入秘密不可從hash還原。
@@ -2845,6 +3251,7 @@ Linear = G8L-87；工作 = 依專案管家 2026-10-14 09:42 決策，首先封�
 - 控制紀錄：START345abfee/Linear1e9ca388、MERGE DONE3085f531/Linearc5704803已正常push與同文核讀。PREPARATION START首次push遭並行更新拒絕；保留双方原文，以正常merge commit5e6c9edf2c5c6bcf2f9585e4cf9ddc72933ab66e推送成功，Linearc02d5da1同文核讀PASS。首次Linear送出早於該push成功，順序缺口已核實，後續authority publication在兩者成功後才執行；沒有重做merge或任何Production操作。
 - 分支：main、pin/gacha-web-cd9e3b88、codex/canonical-deployment-authority-v2及control-log已有對應正常推送。fix/G8L-171-private-assets-policy保留已合併head98396925，任務尚未驗收完成，未刪分支。全專案進行中分支數未確認。未推送產品source=NONE；指定run證據與private candidate保留本機、不納入公開Git；既有scripts/__pycache__保留。本筆日誌自身commit/push/Linear尚未執行。
 - 下一步：取得既有TEST_PLAYER秘密檔路徑或本run登入環境後，保持同source/pin/private bytes，刷新authority、lease、drift與容量，從最近合法candidate接v2-admit；每項正式seal/apply/Browser/finalize寫入前先CONTROL_LOG與Linear同文成功。專用工具先於TEST_PLAYER Browser，維持draw/redeem LOCKED，finalize期間排他。沒有新增遊戲、Native、調查或角色救援scope。model=gpt-6.1-sol effort=ultra，來源本次launch.ps1。
+
 
 
 ## 2026-10-14T09:39:20.390+08:00 | G8L-191 | START / PREFLIGHT BLOCKED
@@ -2866,6 +3273,8 @@ Linear = G8L-87；工作 = 依專案管家 2026-10-14 09:42 決策，首先封�
 
 下一步：由中控完成或封存既有工作分支，名額釋出後重新盤點並執行 G8L-191。切圖存倉庫依附錄 3 為已確認 bug；免費傳送路線部署前仍需使用者玩法批准；其餘規則只作 PROPOSAL；PR 需 Opus review，部署排在轉蛋 LIVE 後。本輪依第 0 項停止施工，READY / DONE=NO。
 
+
+
 ## 2026-10-14 09:37:27 +08:00 | G8L-105 | ROOTFIX BLOCKED
 
 Linear = G8L-105；執行 = model=gpt-6.1-sol effort=ultra，来源本 run launch.ps1。任務檔已完整以 UTF-8 讀取；Opus H1/H2/M1-M3 與前 run2 證據已核讀。
@@ -2882,6 +3291,8 @@ Production = 存取 0、寫入 0；部署/合併/DDL/restart/Live/Browser=NOT_RU
 下一步 = 中控先完成或封存既有工作線，取得 tooling PR 可用名額後另行恢復本任務並重做分支 preflight；本輪依 STOP 指令結束。READY/DONE=NO。
 證據 = g105-rootfix-run/BRANCH_SNAPSHOT.json、START.md、BLOCKED.md、RESULT.md；Opus 審查來源 CONTROL_LOG 58fadc88772e4169cf037bb67e2ae2a0ddec53da。
 
+
+
 ## 2026-10-14 09:36:06 +08:00 | G8L-105 | ROOTFIX START
 
 Linear = G8L-105；工作 = 完整讀取 g105-rootfix-run/PROMPT.md、Opus CONTROL_LOG 58fadc88 審查與 g105-106-src-run2 證據，執行分支上限 preflight。
@@ -2895,6 +3306,8 @@ Linear = G8L-105；工作 = 完整讀取 g105-rootfix-run/PROMPT.md、Opus CONTR
 下一步 = 依任務第 0 項判斷分支上限並記錄 BLOCKED；本輪停止產品施工，完整結果寫入指定 RESULT.md。H1/H2 待 Opus review，M1/M2/M3 待 sol review。
 待決策 = 由中控另行完成或封存既有工作線，至新增 tooling PR 後仍不超過 5 條；本輪沒有合併/刪分支授權，維持既有狀態。
 證據 = g105-rootfix-run/BRANCH_SNAPSHOT.json，已核 open PR Web #2/#51/#54/#60/#62、Native #4/#5 及 exact git ls-remote。
+
+
 
 ## 2026-10-14 09:31:52 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 RESULT：ISSUES（Claude Cli 管家）
 
@@ -2919,6 +3332,8 @@ Rollback = 建議只回退 Native binary 停 Zeny producer、保留 enum（符�
 部署 = 無。推送 = 本筆單獨提交推送 control-log；無產品變更。
 待決策 = H1／H2 KRM 工具如何承認 enum superset（RETURN_TO_USER）；M1–M3 是否在部署前修。
 
+
+
 ## 2026-10-14 09:30:46 +08:00 150040 倉庫段被略過 唯讀源碼核查 RESULT（Claude Cli 管家）
 
 Linear = 無對應卡，本筆只記 CONTROL_LOG。執行 = 本人 git grep／blame／log 唯讀核查（未另開 Claude run）；Native 953340a、Web 74290a56；未讀正式機目錄。
@@ -2929,6 +3344,8 @@ Linear = 無對應卡，本筆只記 CONTROL_LOG。執行 = 本人 git grep／bl
 4. 判定：canonical 文件 :99 明訂「玩家切換掛機地圖時……返回 Saved Town，依序完成城內存倉、合規販售及購買……再傳往所選地圖」，:119 註明 2026-09-25 起由 M1_INVENTORY_MAINTENANCE_V1 取代舊的不存倉規則。找不到任何文件、註解或 commit 說明切換路徑應例外略過倉庫 → 判為 bug（4d80511 遺漏）。舊的 :131「不得自動觸發 M1 存倉」已被 :119 標為被取代。
 建議 = process_prepare_farm_switch 改用與 handle_m1_farm_supply 相同的 inventory_maintenance_reason／m1_storage_candidate／m1_supply_service_plan 計算 needStorage／needSell 並保留倉庫路線（Native，約 15-30 行＋測試，需重建 Native；不碰轉蛋 Web 檔）。僅提案，未實作。
 推送 = 本筆單獨提交推送 control-log。部署 = 無。待決策 = 修正是否核准。
+
+
 
 ## 2026-10-14 09:29:42 +08:00 | G8L-106／G8L-188 | sol READ_ONLY_REVIEW COMPLETE
 
@@ -2981,6 +3398,8 @@ main／衝突：原基底 f1171f76cf504e5515007b735c8ffe0f9115826d，核讀目�
 
 Production、部署、runtime 與 Browser 驗收均 NOT_RUN；玩家體驗量測 NOT_MEASURED，本結論限此 head 的 source review。
 
+
+
 ## 2026-10-14T09:29:48.294+08:00 | G8L-171 | gb-gacha28 DEPLOY PREPARATION START
 
 - 工作：new main cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11 已合併與正常 pin，refs/heads/pin/gacha-web-cd9e3b88 遠端 exact PASS。私有 refs/tags/world-tree-gacha-v1-7b6665602553=7b6665602553561ae48cafe8de6283ac4f649525 遠端 exact，2145素材 hash/size PASS，manifest BDEA6A62、package CBFF20DB 未變。
@@ -2993,6 +3412,7 @@ Production、部署、runtime 與 Browser 驗收均 NOT_RUN；玩家體驗量測
 - 下一步：本筆push與Linear同文核讀後，完成authority publication與非正式candidate準備。每項Production寫入另先記CONTROL_LOG與Linear；finalize期間排他。工具若需修改，交PR後READY停止。
 
 
+
 ## 2026-10-14 09:28:50 +08:00 150040 倉庫段被略過 唯讀源碼核查 START（Claude Cli 管家）
 
 Linear = 無對應卡（阿修羅調查同樣無對應卡），本筆只記 CONTROL_LOG。
@@ -3000,6 +3420,8 @@ Linear = 無對應卡（阿修羅調查同樣無對應卡），本筆只記 CONT
 工作 = ① 正常補給流程是否「負重過高先存倉庫」：函式、行號、門檻（Native 953340a、Web 74290a56）。② 150040 10/09 23:07 彩虹橋切換為何強制略過倉庫：追 persistent_agent.cpp:10595 needStorage=false 的來源與路徑，以 blame／log／文件判定是 bug 或有記載的設計理由。
 範圍 = 唯讀；不讀正式機目錄、不寫入、不部署。推送 = 本筆單獨提交推送 control-log。
 待決策 = 無。
+
+
 
 ## 2026-10-14 09:26:26 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 START（Claude Cli 管家）
 
@@ -3013,6 +3435,8 @@ Linear = G8L-105
 下一步 = 執行 Claude 審查與本機測試，獨立核實 HIGH-RISK，於 G8L-105 與兩個 PR 張貼 CLEAN 或問題清單。
 待決策 = 無。
 
+
+
 ## 2026-10-14 09:22:44 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 RESULT（Claude Cli 管家）
 
 Linear = 無對應卡，本筆只記 CONTROL_LOG。
@@ -3023,6 +3447,8 @@ Linear = 無對應卡，本筆只記 CONTROL_LOG。
 證據 = C:/Users/Administrator/.codex/worktrees/ra-afk-asura-run/RESULT.md；SQL 輸出 C:/Users/Administrator/.codex/asura/q1-q3.json（本機，不入 Git）。
 推送 = 本筆日誌單獨提交推送 control-log。部署 = 無。
 待決策 = 修正方案 (a)/(b) 是否核准、Native 備選與倉庫段設計（RETURN_TO_USER）。
+
+
 
 ## 2026-10-14 09:20:10 +08:00 | G8L-106／G8L-188 | sol READ_ONLY_REVIEW START
 
@@ -3036,6 +3462,8 @@ Linear = 無對應卡，本筆只記 CONTROL_LOG。
 下一步：完成兩 PR 審查、讀回評語 IDs、日誌正常推送與 Linear 同文核對。PR #60 分支更新依任务指定時序留待中控；PR #61 與 gb-gacha28-run 不操作。待決策：無。
 全專案進行中分支數未確認；本 run 檔案為指定本地交付，不納入公開 Git。
 
+
+
 ## 2026-10-14T09:19:02.489+08:00 | G8L-171 | gb-gacha28 MERGE DONE
 
 - 工作：PR #61 已透過與 gb-gacha26 相同的核准 GitHub 連接器合併，merge_method=merge，expected_head_sha=9839692578017739bdb2e06afbf2148fece7898e。GitHub 回應 merged=true，Pull Request successfully merged。
@@ -3044,6 +3472,7 @@ Linear = 無對應卡，本筆只記 CONTROL_LOG。
 - 分支：fix/G8L-171-private-assets-policy 已合併；main 由 GitHub merge 更新。本輪未修改 branch protection、未 force push、未 direct push main、未取用本機 Git credential 呼叫 API。全專案進行中分支數未確認。本筆日誌自身 commit/push/Linear 尚未執行。
 - 部署 NOT_RUN，Production writes=0；LIVE_ACCEPTANCE NOT_RUN；抽獎及兌換 LOCKED，體驗量測 NOT_MEASURED。
 - 下一步：核實 new main 遠端 SHA、建立 refs/heads/pin/gacha-web-cd9e3b88；核讀既有 private ref 和2145檔，不重建未變 package。執行一次唯讀 sweep，集中補齊必要缺口，沿原唯一 owner/fence、complete manifest 部署與驗收；工具修改按任務停在 PR READY。
+
 
 
 ## 2026-10-14T09:17:52.005+08:00 | G8L-171 | gb-gacha28 START / MERGE START
@@ -3057,6 +3486,7 @@ Linear = 無對應卡，本筆只記 CONTROL_LOG。
 - 下一步：本筆單檔 commit、push、遠端 SHA 與 Linear 同文核讀成功後，PR 留言使用者授權文字，刷新 exact head 並 merge。GitHub 拒絕時保持 OPEN，記錄 BLOCKED；不改 branch protection、不 force push、不直接 push main、不使用本機 credential 呼叫 GitHub API。
 
 
+
 ## 2026-10-14 09:14:52 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 START（Claude Cli 管家）
 
 Linear = 無對應卡（已搜 掛機／彩虹橋／停止中；G8L-111、G8L-115 等皆不直接對應），本筆只記 CONTROL_LOG。
@@ -3068,6 +3498,8 @@ Linear = 無對應卡（已搜 掛機／彩虹橋／停止中；G8L-111、G8L-11
 測試 = 不適用（唯讀調查）。
 下一步 = 唯讀 SQL＋日誌＋程式碼路徑分析，產出 RESULT.md 並記 RESULT。
 待決策 = 無。
+
+
 
 ## 2026-10-14 09:09 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI_PASS
 
@@ -3100,12 +3532,16 @@ Web #62 log inventory：17 logs，all-log-hashes.json SHA-256=3912f90d47c6d09c11
 
 本筆日誌：commit／push 尚未執行，完成後回報自身 SHA 及同步結果。下一步：將本筆原文推送 origin/control-log，同文同步四張 Linear，再以核准 GitHub connector 回覆四個 PR，保存核讀 IDs，交回中控待審。待決策：無。全專案進行中分支數未確認；沒有未推送產品修改，本地指定 evidence／RESULT.md 不納入公開 Git。
 
+
+
 ## 2026-10-14T08:52:40.439+08:00 | G8L-105 / G8L-106 | CONTROL_LOG PUSH RETRY
 
 - 失敗紀錄：前次本地日誌 commit=b32510d67c222c32441dd642b51676a6e1369c72 推送 origin/control-log 被拒絕 fetch first；共享遠端在本輪準備期間由其他工作追加。該次未推送成功，Linear final同步未執行，產品操作未重複。
 - 接續：讀回最新 origin/control-log=4413416e12ed16df87b4be6f47f59abdad67c767，保留所有既有紀錄及本輪08:51原文，追加此當下失敗/接續紀錄；重新以 UTF-8 git commit -F 建立單檔日誌提交並正常推送，沒有merge/rebase/force push。控制日誌checkout下的未追蹤.serena/保留，沒有讀取或修改。
 - 工作：model=gpt-6.1-sol effort=ultra；三PR仍CI_BLOCKED_BY_GITHUB_BILLING，舊分支NOT_SUPERSEDED/保留。Production存取=0，合併/部署/DDL/live=NOT_RUN；全專案進行中分支數未確認。
 - 本筆與下筆日誌自身最終SHA/push/Linear在提交後於對話與RESULT.md回報，當下同步尚未執行。
+
+
 
 ## 2026-10-14T08:51:06.821+08:00 | G8L-105 / G8L-106 | WEB PR DELIVERED / OLD BRANCH RETAINED / CI BLOCKED
 
@@ -3119,6 +3555,8 @@ Web #62 log inventory：17 logs，all-log-hashes.json SHA-256=3912f90d47c6d09c11
 - Production存取=0；合併/部署/restart/DDL/live/BROWSER_UI=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED。未直接push main、未force push、未rebase或刪除分支，PRODUCT_DONE=NO。
 - 下一步：帳戶持有人恢復Actions後重跑目前heads，按實際失敗最小修正，三PR全綠即停止且維持待審。RESULT.md為本輪繁中UTF-8結果。本筆日誌自身commit/push/Linear尚未執行，完成後於對話回報。
 
+
+
 ## 2026-10-14 08:50 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI START
 
 工作：依中控 08:46 決策維持 GitHub Actions 支出上限，以 exact-SHA 本機 CI 保存命令、矩陣、計數及日誌 SHA-256。model=gpt-6.1-sol effort=ultra，實際來源 local-ci-run/launch.ps1。
@@ -3129,6 +3567,8 @@ Web #62 log inventory：17 logs，all-log-hashes.json SHA-256=3912f90d47c6d09c11
 容量：storage-budget-guard PASS，預估新增及暫存 26,037,011,606 bytes，檢查剩餘 279,757,867,882 bytes；NEW_BYTES_LIMIT 為保守建置峰值警告，超過 100 GiB 預留。證據 local-ci-run/evidence/storage-result.json。
 下一步：完成所有可執行 job；失敗依本 PR 範圍最小修正或 exact main 重現；同步本筆原文至 Linear，完成後同步 LOCAL_CI 結果及 PR 摘要。
 待決策：無。新追蹤卡 G8L-189 保存五項 Opus 非阻擋建議；G8L-190 保存本機 CI 與 Actions 節省評估。本輪不合併、不部署。
+
+
 
 ## 2026-10-14 08:50:28 +08:00 G8L-171 PR61 增量審查 RESULT：CLEAN（Claude Cli 管家）
 
@@ -3146,6 +3586,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 下一步 = 由 owner 決定合併（GitHub CI 仍因 billing 為 BLOCKED，是否以本機證據代替由專案管家決定）。本人不合併。
 待決策 = 同上。
 
+
+
 ## 2026-10-14 08:45:52 +08:00 G8L-171 PR61 增量審查 START（Claude Cli 管家）
 
 Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
@@ -3158,6 +3600,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 下一步 = 執行測試、探針與 Claude 審查，於 PR #61 與 G8L-171 張貼 CLEAN／BLOCKING。不合併。
 待決策 = 無。
 
+
+
 ## 2026-10-14T08:44:36.191+08:00 | G8L-105 / G8L-106 | FOLLOW-UP START
 
 - 工作：依 g105-106-src-run2/PROMPT.md 執行。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 的實際命令。沿用 Web fix/G8L-105-zeny-battle-log head=3ddf88feff0f3b612585507105c73cceab859d8d；Native G106 PR #4 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9，G105 PR #5 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad，均已推送。
@@ -3167,6 +3611,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 - 測試：來源沿用前輪證據，本輪尚未修改來源、執行新測試或重跑 CI。部署/DDL/live/BROWSER_UI=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED。Production 存取=0。
 - 分支：本輪沿用三條產品 ref，不開新分支或 worktree；全專案進行中分支數未確認。所有既有產品修改已推送；本輪產品提交尚未執行。
 - 下一步：發出 Web PR、核 exact heads 與 CI，完成旧分支處置及 RESULT.md。日誌自身 commit/push/Linear 尚未執行，完成後於對話回報。
+
+
 
 ## 2026-10-14T08:37:01.562+08:00 | G8L-105 / G8L-106 | SOURCE DELIVERED / CI BLOCKED
 
@@ -3181,6 +3627,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 - 下一步：帳戶持有人恢復Actions，重跑現有兩PR的失敗job並修正實際新失敗；Web第三PR澄清仍待回答。RESULT.md列出兩PR/head/CI/池數/log_zeny及限制。此為來源交付與外部阻擋回報，沒有宣稱完整驗收完成。
 - 本筆日誌自身commit/push/Linear尚未執行，完成後於對話回報。
 
+
+
 ## 2026-10-14T08:33:19.228+08:00 | G8L-171 | gb-gacha27 SOURCE FIXED / CI BLOCKED
 
 - 三項finding皆FIX_MINIMAL完成。既有fix/G8L-171-private-assets-policy正常push，PR61 head=9839692578017739bdb2e06afbf2148fece7898e，remote exact PASS；delta=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7..9839692578017739bdb2e06afbf2148fece7898e，1個新commit、5檔40新增/10刪除行。UTF-8訊息檔git commit -F，無force push、無main寫入。model=gpt-6.1-sol effort=ultra，依launch.ps1。
@@ -3191,6 +3639,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 - START同步：control-log 791f8cd3dd42ce50051e1b49fedaa95f7a52d3e2、Linear1e434009-b686-4394-9407-bcb4c6037ea9，單檔push及完整同文讀回PASS。本筆日誌自身commit/push/Linear尚未執行，最終SHA與結果寫RESULT.md，維持Linear In Progress。
 - 證據：gb-gacha27-run/before-fix.tap、targeted.tap、uppercase-refined.tap、targeted-timing.json、CI_BLOCKED.json、PR_BODY.md、DEBUG_REPORT.md與RESULT.md。未推送source=NONE；既有scripts/__pycache__/local_ingest_policy.cpython-311.pyc、本輪run證據及外部LFS hooks保留，未納產品Git。全專案進行中分支數未確認，未新增分支/worktree。
 
+
+
 ## 2026-10-14T08:21:38.300+08:00 | G8L-171 | gb-gacha27 PR61 DELTA FIX START
 
 - 任務：依 gb-gacha27-run/PROMPT.md 修正 PR #61 三項 finding，既有分支 fix/G8L-171-private-assets-policy，已知 head=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7，origin/main=c7f6e98d353a7582ca2d153c255e1ec1c212241a。實際 model=gpt-6.1-sol effort=ultra，依本輪 launch.ps1；未切換模型。
@@ -3199,6 +3649,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 - 測試：先重現一般WEB_ONLY被KRM_WEB_MAIN_SCOPE封鎖，再執行直接回歸與GitHub CI；目前尚未執行。本輪被測為來源准入及tooling路由，Unit/Component與既有隔離fixture，不使用Test Acceleration，不重跑遊戲前置。
 - 部署：NOT_RUN，Production writes=0；不合併#61、不部署、不寫Production、不發布authority。首頁/API p50/p95/操作/long task/FPS NOT_MEASURED，本批為工具修正。
 - 下一步：三項修正及CI綠後，先推送control-log READY，再同文留言Linear G8L-171並核讀，STOP等Opus delta review。待決策事項無新增。全專案進行中分支數未確認；既有scripts/__pycache__與本機run證據保留。
+
+
 
 ## 2026-10-14T08:18:55.133+08:00 | G8L-105 / G8L-106 | SOURCE CHECKPOINT / CI WAITING
 
@@ -3209,6 +3661,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 - log_zeny建議保留來源0，combat outlet不依賴獨立zenylog。Production存取=0；merge/deploy/DDL/live/Browser=NOT_RUN；體驗量測NOT_MEASURED。指定其他run/worktree沒有操作。
 - 下一步：等 exact heads CI全綠，依實際失敗做最小修正，更新PR與RESULT.md，保留待審；三條產品ref均已推送，沒有未推送產品修改。全專案進行中分支數未確認。
 - 本筆日誌自身 commit/push/Linear 尚未執行，完成後於对話回報。
+
+
 
 ## 2026-10-14 08:20:30 +08:00 G8L-188 PR60 READY【補登 BACKFILL】（Claude Cli 管家）
 
@@ -3224,6 +3678,8 @@ PR 說明 = 使用 Refs G8L-188（非 Closes）。
 推送 = 本筆日誌單獨提交推送 control-log。
 待決策 = 無。
 
+
+
 ## 2026-10-14 08:20:00 +08:00 G8L-171 PR59 增量審查 START【補登 BACKFILL】（Claude Cli 管家）
 
 補登說明 = 原 START 已於 2026-10-14 07:41:03 +08:00 寫入 control-log commit 90875739，但當時未同步留言到 Linear G8L-171；依專案管家指示原文補貼，以下內容與 90875739 完全相同，非新事件。
@@ -3237,6 +3693,8 @@ Linear = G8L-171
 測試 = 紀錄檔自行核對 2145 筆、合計 26478018 bytes（與 fileCount/totalBytes 一致）；相關測試待執行。
 下一步 = 執行相關測試與 Claude 審查，於 PR #59 與 G8L-171 張貼 CLEAN／BLOCKING。不合併。
 待決策 = 無。日誌自身 SHA 與同步結果於對話回報。
+
+
 
 ## 2026-10-14 08:24:00 +08:00 G8L-171 PR61 審查 RESULT：CLEAN（Claude Cli 管家）
 
@@ -3255,6 +3713,8 @@ Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61
 下一步 = 由 owner 決定合併；建議另開 FIX_MINIMAL 處理 MEDIUM。本人不合併。
 待決策 = MEDIUM 是否於合併前修正，由專案管家決定。
 
+
+
 ## 2026-10-14 08:16:00 +08:00 G8L-171 PR61 審查 START（Claude Cli 管家）
 
 Linear = G8L-171
@@ -3266,6 +3726,8 @@ Linear = G8L-171
 測試 = 相關測試待執行。
 下一步 = 執行相關測試與 Claude 審查，於 PR #61 與 G8L-171 張貼 CLEAN／BLOCKING。不合併。
 待決策 = 無。日誌自身 SHA 與同步結果於對話回報。
+
+
 
 ## 2026-10-14T08:10:33.416+08:00 | G8L-171 | gb-gacha26 READY-for-review
 
@@ -3282,6 +3744,7 @@ Linear = G8L-171
 - 接續：Opus審核#61後由ownermerge、重新pin當時main及rebind executor/release digest；重用未變private package與本輪證據，補受影響准入，不重建素材。沿原publisher/admission/complete-manifest、單一owner/fence、專用工具後TEST_PLAYER desktop/mobile及體驗量測、finalize期間排他、收據/lease release/drift close、最後建立一張later tracking card。
 
 
+
 ## 2026-10-14T08:01:24.962+08:00 | G8L-171 | gb-gacha26 PREREQ_SWEEP / TOOLING FIX START
 
 - 任務依序已完成 #59 merge→main=c7f6e98d353a7582ca2d153c255e1ec1c212241a、clean exact Web pin refs/heads/pin/gacha-web-c7f6e98d 正常推送。MERGE DONE 日誌 b78bb9fd86b09001192ce99e4cb63f0251ac0b0f 與 Linear 7c500869-3113-43b5-b9b0-f342f71a525c 同文核讀 PASS。model=gpt-6.1-sol effort=ultra。
@@ -3293,6 +3756,7 @@ Linear = G8L-171
 - 部署/apply/finalize NOT_RUN，draw/redeem LOCKED，live/Browser NOT_RUN、體驗量測NOT_MEASURED。五項non-blocking suggestions本批NO_FIX，單卡later追蹤於收尾建立。此工具修正審查通過前不寫Production、不發布新release admission。全專案進行中分支數未確認。本筆自身同步待執行。
 
 
+
 ## 2026-10-14T07:56:13.118+08:00 | G8L-105 / G8L-106 | SOURCE PR START
 
 - 工作：依 g105-106-src-run/PROMPT.md 準備卡片掉率與怪物 Zeny 戰鬥紀錄，保留獨立任務 PR，等待 GitHub CI 全綠。model=gpt-6.1-sol effort=ultra，來源 launch.ps1 與 session header。
@@ -3302,6 +3766,8 @@ Linear = G8L-171
 - 下一步：核三池實際種類數、最小掉率修正与測試；重套 Native Zeny 提交及 Web projection。跨倉庫完整交付需三個 PR，已提出澄清；先準備可審查差異。其他指定 run/worktree 保留。
 - 本筆日誌自身 commit/push/Linear 尚未執行，完成後於對話回報。
 
+
+
 ## 2026-10-14T07:54:07.615+08:00 | G8L-171 | gb-gacha26 MERGE DONE
 
 - PR #59 已由核准 GitHub 連接器以 merge 合併；expected_head=a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309，main= c7f6e98d353a7582ca2d153c255e1ec1c212241a。git fetch 與 ls-remote refs/heads/main exact SHA PASS。
@@ -3309,6 +3775,7 @@ Linear = G8L-171
 - 來源測試：exact PR head GitHub CI GREEN 與 Opus delta CLEAN 已核。本輪沒有重跑已成立的來源測試。Production writes=0，deploy/live/finalize NOT_RUN，draw/redeem LOCKED，Web metrics NOT_MEASURED。
 - 下一步：沿既有 gb-gacha11 clean worktree pin 新 main，正常發布 refs/heads/pin；使用正式前代 private package 與已核原始素材建立並發布 private ref；正式部署前執行一次完整唯讀 prerequisite sweep。若發現需要改工具，PR＋Opus READY 停止。
 - 本筆日誌自身 commit/push/Linear 尚未執行，完成後 STATUS 回報。產品分支 exact head 已推送且已 merge；刪除待受控清理。全專案進行中分支數未確認。
+
 
 
 ## 2026-10-14T07:53:21.544+08:00 | G8L-171 | gb-gacha26 START / MERGE START
@@ -3322,6 +3789,7 @@ Linear = G8L-171
 - 下一步：這筆單檔日誌 commit、正常 push 與 Linear 同文核讀成功後，merge #59、核 main SHA、MERGE DONE；再 pin、一次完整唯讀 sweep、集中處理缺口、合法部署、專用工具後 Browser、finalize。五項非阻擋建議 NO_FIX 本批，最後建立一張 later tracking card。
 
 
+
 ## 2026-10-14 07:41:03 +08:00 G8L-171 PR59 增量審查 START（Claude Cli 管家）
 
 Linear = G8L-171
@@ -3333,6 +3801,8 @@ Linear = G8L-171
 測試 = 紀錄檔自行核對 2145 筆、合計 26478018 bytes（與 fileCount/totalBytes 一致）；相關測試待執行。
 下一步 = 執行相關測試與 Claude 審查，於 PR #59 與 G8L-171 張貼 CLEAN／BLOCKING。不合併。
 待決策 = 無。日誌自身 SHA 與同步結果於對話回報。
+
+
 
 ## 2026-10-14T07:37:54+08:00 | G8L-171 | gb-gacha25 READY
 
@@ -3349,6 +3819,8 @@ READY PR #59 head=a9750ea5c4b0b5c67087f9b7e7df88dbb7ec6309 (delta for Opus); PRE
 - INVENTORY_CHECK沿用attempt1 present=0/2145、sha256_match=0/2145、missing=2145、mismatch=0，未重跑。Production state SHA256前後同22e268012f5ec5e899b8ab35ffc7d8a3d723990d314d23fc00167a86eb5146f7。PRODUCTION_TOUCHED=NO；部署／正式private ref發布／LIVE_ACCEPTANCE=NOT_RUN；首頁載入、API p50/p95、操作反應、long task／FPS=NOT_MEASURED。
 - READY=SOURCE_PR_CI_GREEN_FOR_OPUS_DELTA；LIVE_DONE=NO。draw/redeem維持LOCKED。後續Opus delta review、merge、clean exact main tooling、canonical private pin與admission、freeze／owned lease、完整Web apply、TEST_PLAYER desktop/mobile與量測、acceptance／finalize均由owner依交付報告第5節接續；本輪STOP，未合併、未部署。
 - 控制紀錄只變更docs/control/CONTROL_LOG.md，先正常推送control-log後完整同文留言G8L-171並核對；本筆日誌自身SHA與同步結果在當次STATUS與對話回報。全專案進行中分支數未確認。產品tracked無未推送變更；既有untracked .githooks四檔與scripts/__pycache__/保留、不納入提交，run證據保留於gb-gacha25-run。
+
+
 
 ## 2026-10-14T07:13:40+08:00 | G8L-171 | gb-gacha25 PREREQ_SWEEP
 
@@ -3377,6 +3849,8 @@ PREREQ_SWEEP gaps=7；Production READ_ONLY；2145 筆 inventory 沿用 attempt 1
 - 推送：本輪產品修改、commit、push 尚未執行；本筆 control-log 自身同步待完成，完成後核遠端 SHA、single-file commit 與 Linear 完整同文。部署 NOT_RUN、Live acceptance NOT_RUN、Web metrics NOT_MEASURED；全專案進行中分支數未確認。
 - 證據：gb-gacha25-run/PREREQ_SWEEP.json、PREREQ_SWEEP_RECONCILED.json、INVENTORY_CHECK.json；原 source closure／registry／remote refs stdout。下一步集中修七項，在PR #59正常push，exact head CI綠後READY並STOP等專案管家 Opus delta review；不合併。
 
+
+
 ## 2026-10-14 07:12:36 +08:00 G8L-188 START（Claude Cli 管家）
 
 Linear = G8L-188
@@ -3388,6 +3862,9 @@ Linear = G8L-188
 測試 = 尚未執行；預定 lint、typecheck 與兩個測試檔。
 下一步 = Claude CLI 修正、本機驗證、一般推送並開 PR（Refs G8L-188），等待 CI。
 待決策 = 無。日誌自身 SHA 與同步結果於對話回報。
+
+
+
 ## 2026-10-14T07:10:22+08:00 | G8L-188 | cursor-cli-lint-baseline START
 
 - 工作：修正 main f1171f76 既存 9 項 lint／型別錯誤，僅改 tests/local-ingest-exclusion.test.ts（112,113,126,133,144 no-explicit-any）與 tests/ops/native-combat-log.test.ts（42,64,112,116 TS2345），不改行為。執行者 Cursor Cli 管家；Cursor CLI model=grok-4.7-medium effort=medium（命令列明確指定 --model，禁 auto／預設／第三方）。
@@ -3396,6 +3873,9 @@ Linear = G8L-188
 - 測試：尚未執行；驗收為 npm run lint、npm test 與 PR exact head GitHub CI 全綠。
 - 推送與同步：本筆自身 commit／push／Linear 尚未執行。全專案進行中分支數未確認。
 - 下一步：推送本筆 control-log、同步 Linear G8L-188，再以 Cursor CLI 修正兩檔、跑 lint／測試、正常 push、開 Refs G8L-188 PR、等 CI。
+
+
+
 ## 2026-10-14T07:06:10+08:00 | G8L-171 | gb-gacha25 INVENTORY
 
 INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0
@@ -3408,6 +3888,8 @@ INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0
 - 部署／測試：Production READ_ONLY；merge、pin 更新、freeze、lease、candidate deploy、runtime restart、draw/redeem、DB 寫入全部 NOT_RUN。Live acceptance NOT_RUN，Web 體驗量測 NOT_MEASURED；本輪只發布工具修正。
 - 下一步：在原 PR 新增 exact gacha record 的 WEB_PRIVATE_ADD 准入，沿用私有 package／hash／完整清單閘門；驗證 admit、sha mismatch 拒絕、一般 WEB_ONLY 無抽獎素材亦能發布。正常 commit/push、等待 exact head GitHub CI；綠後 READY 並 STOP 等 Opus delta review。G8L-184、registry、.githooks 保留；全專案進行中分支數未確認。
 
+
+
 ## 2026-10-14T07:03:46+08:00 | G8L-171 | gb-gacha25 START
 
 - 工作：依 gb-gacha25-run/PROMPT.md 執行 PR #59 Production 私有素材唯讀盤點，再依結果選擇 merge 到 LIVE 或原 PR 的 private-add delta。model=gpt-6.1-sol effort=ultra，來源為本 session turn_context 與 gb-gacha25-run/launch.ps1。
@@ -3417,6 +3899,8 @@ INVENTORY_CHECK present=0/2145 sha256_match=0/2145 missing=2145 mismatch=0
 - 推送：本輪產品變更、commit、push 尚未執行；本筆 control-log 自身 commit、push、Linear 尚未執行，完成後在 STATUS 記錄 SHA 與同文讀回。
 - 部署：NOT_RUN；Production 盤點將採唯讀，不重啟 runtime。測試 NOT_RUN、LIVE_ACCEPTANCE NOT_RUN、Web 體驗量測 NOT_MEASURED。
 - 下一步：先正常推送本筆 control-log、同文同步 G8L-171，再讀取 Production inventory 並核對全部記錄。全專案進行中分支數未確認。
+
+
 
 ## 2026-10-14T06:16:28+08:00 | G8L-171 | gb-gacha24 READY
 
@@ -3433,6 +3917,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 部署：NOT_RUN；Production、G8L-184、registry 無操作；未合併、未推 main、未 force push、未使用 --no-verify。
 - 下一步：正常推送本筆 control-log、同步 Linear G8L-171 完整同文並讀回、寫入 STATUS 後 STOP。Opus review=PENDING，PR_READY=YES；正式部署與玩家驗收未執行，不宣告產品 DONE。
 
+
+
 ## 2026-10-14T06:12:51+08:00 | G8L-171 | gb-gacha24 START
 
 - 工作：依 gb-gacha24-run/PROMPT.md 提交已審查的 private-assets policy 七檔 WIP，正常推送並建立到 main 的 PR。model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。
@@ -3443,6 +3929,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不 force push、不使用 --no-verify。.githooks 與 scripts/__pycache__ 保留並排除 stage、commit、delete。
 - 測試：本輪本機測試 NOT_RUN；既有 private-package 證據為 non-production synthetic authority，canonical_private_release_admitted=false；Live acceptance NOT_RUN、Web 體驗量測 NOT_MEASURED。
 - 下一步：同步 START，逐檔 stage 與正常 commit/push，建立 PR，留言 G8L-188，等待 exact PR head CI；任何 blocker 寫入 STATUS 並停止。全專案進行中分支數未確認。
+
+
 
 ## 2026-10-14T06:10:53+08:00 | G8L-171 | gb-gacha23 BLOCKED
 
@@ -3457,6 +3945,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 部署：NOT_RUN；Production、G8L-184 無操作；未合併、未推 main、未 force push。Live acceptance／Web 體驗量測 NOT_RUN／NOT_MEASURED。
 - 下一步：完成本筆 control-log 正常推送及 Linear G8L-171 同文讀回後停止；本筆自身 SHA 與最終同步結果在 STATUS／對話回報，不預報成功。READY=NO、PR=NOT_CREATED、Opus review=NOT_RUN、DONE=NO。
 
+
+
 ## 2026-10-14T06:08:28+08:00 | G8L-171 | gb-gacha23 RESUMED START
 
 - 工作：依 gb-gacha23-run/PROMPT.md 完成既有 private-assets policy WIP 的 commit、正常 push 與 PR；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1。既有修正與 99/99、2145/2145、REAL_BYTE_DELIVERY PASS 證據沿用，不重做。
@@ -3467,6 +3957,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不推 main；.githooks 排除 stage、commit、delete。
 - 測試：本輪指定 CI-equivalent 尚未執行；前輪 private package 為隔離合成權威，canonical_private_release_admitted=false。Live acceptance 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
 - 下一步：同步 START，執行指定測試、提交 PR、等待 CI；任何 blocker 記錄 BLOCKED 並停止。全專案進行中分支數未確認。
+
+
 
 ## 2026-10-14T06:04:04+08:00 | G8L-171 | gb-gacha22 BLOCKED
 
@@ -3482,6 +3974,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 未推送：產品 7 檔 WIP 因 blocker 保留；run 證據與 STATUS 留本機；.githooks 屬排除項目。全專案進行中分支數與 active owner 未確認。
 - 下一步：完成本筆 CONTROL_LOG 正常推送與 Linear 同文讀回，STATUS 最後一行保留 BLOCKED 後退出。READY=NO、DONE=NO；未取得 Opus review。
 
+
+
 ## 2026-10-14T06:01:33+08:00 | G8L-171 | gb-gacha22 RESUMED START
 
 - 工作：依 gb-gacha22-run/PROMPT.md 接續 gb-gacha21 未提交的既有 WIP；model=gpt-6.1-sol effort=ultra，來源為本輪 launch.ps1 命令，service_tier=default 命令覆寫。
@@ -3492,6 +3986,8 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 部署：NOT_RUN；Production、G8L-184、registry 無操作；不合併、不推 main；既有 .githooks 保留並排除提交。
 - 進行中分支數：全專案 active owner 未確認，本輪尚未重新盤點。
 - 下一步：同文同步本筆 START 後重跑驗證、提交／PR／CI；遇 blocker 記錄 BLOCKED 並停止。無新增遊戲內容決策。
+
+
 
 ## 2026-10-14T05:45:57.132693+08:00 | G8L-171 | gb-gacha21 SOURCE_FIX START
 
@@ -3506,6 +4002,7 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 待決策：缺失或 SHA256 不符依 PROMPT.md 開 Linear 決策卡、記錄 BLOCKED 並停止。
 
 
+
 ## 2026-10-14T05:44:43.418976+08:00 | G8L-171 | RESUMED gb-gacha21
 
 - 工作：依 PROMPT.md 恢復 private-assets 發布清單修正。model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=default，已核對 gb-gacha21-run/launch.ps1。
@@ -3517,6 +4014,7 @@ READY PR #59 head=745de5878bb1f1796f7f17d38d7346f893edfea7
 - 進行中分支盤點：2 條未合併 G8L 任務分支，origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
 - 下一步：本紀錄正常推送 control-log 成功後，將完整同文同步 Linear G8L-171 並讀回，再開始 npm ci。
 - 待決策：目前無新增遊戲內容決策；正式素材缺失將依任務停止條件處理。本筆日誌自身 SHA 與最終同步結果於對話回報。
+
 
 
 ## 2026-10-14T05:25:58.470637+08:00 | G8L-171 BLOCKED | 完整 gacha delivery 缺口
@@ -3552,6 +4050,7 @@ DEBUG_TOOL_NOT_USED_DETAIL = 本輪只讀來源／metadata／發布政策、同�
 DEBUG_TOOL_CHECK = PASS；registry-only checker exit 0，DEBUG_TOOL_REGISTRY=PASS，DEBUG_TOOLING_MANDATORY_V1=PASS。
 
 
+
 ## 2026-10-14T05:19:22.131704+08:00 | G8L-171 formal_preflight PASS／baseline_source_resolution START
 
 工作 = 正式前檢 8/8 PASS，開始沿用正式 baseline resolver 檢查 source-only 候選的完整來源閉包；本階段只讀來源，incoming payload writes=0。
@@ -3566,6 +4065,7 @@ model=gpt-6.1-sol effort=ultra；FAST OFF launch override 已保存，session se
 下一步 = 正常推送本筆並同步 Linear、讀回後執行 source-only dry resolution；通過再做容量 guard 與 fresh candidate。missing-file blocker 依 exact-restore 例外；其他 blocker 記錄 BLOCKED 並退出。證據與 STATUS 保留本輪 run，無產品變更待推送。
 
 
+
 ## 2026-10-14T05:17:15.917891+08:00 | G8L-171 formal_preflight START
 
 工作 = 以 clean tooling2、clean2 Web source 與 heads deploy pin 重跑正式來源、exact clean、remote ref、main ancestry、完整 release derivation 前檢；只讀 Production 基線與來源，輸出本轮證據。所有檢查 PASS 前 incoming payload writes 維持 0。
@@ -3575,6 +4075,7 @@ model=gpt-6.1-sol effort=ultra；自身 session=01a1371b-cc73-7131-b2f6-a388f65c
 測試 = 正式前檢待執行；rehearsal／專用 live tooling／TEST_PLAYER Browser NOT_RUN；體驗量測 NOT_MEASURED。
 部署 = NOT_RUN；Production mutation=0；incoming payload writes=0；候選、lease、freeze、DB、Native、restart 尚未執行。
 下一步 = 本筆正常推送、同文 Linear 並讀回後執行前檢；任何非缺檔 blocker 依任務記錄 BLOCKED 並退出。
+
 
 
 ## 2026-10-14T05:15:50.755235+08:00 | G8L-171 RESUMED gb-gacha20 START UTF-8 補正
@@ -3593,6 +4094,7 @@ Web published ref = refs/heads/pin/gacha-web-6b189292；當次 ls-remote exact S
 下一步 = 推送本筆 UTF-8 補正，將已推送 RESUMED 與本筆各自同文同步 Linear G8L-171 並獨立讀回，接 formal preflight。缺 referenced file 才做 minimal exact-restore PR、CI 與 MERGE START/DONE；其他 blocker 記錄 BLOCKED 並退出。無待人類決策。
 
 
+
 ## 2026-10-14T05:14:34.981951+08:00 | G8L-171 RESUMED gb-gacha20 START
 
 ?? = ? gb-gacha20-run/PROMPT.md ???????baseline source resolution?source-only candidate??? rehearsal ? debug checks?main freeze?Production Web ?????????? TEST_PLAYER Browser ???finalize???????? LOCKED??? incoming ???????? preflight ?? PASS?
@@ -3607,6 +4109,7 @@ Web published ref = refs/heads/pin/gacha-web-6b189292??? ls-remote exact SHA=6b1
 ?? = NOT_RUN?Production mutation=0?incoming payload writes=0?candidate?lease?main freeze?DB?Native?restart?finalize ?????
 ?? = ????? evidence/helper ??? CONTROL_LOG????? worktree?gb-gacha11?G8L-184?G8L-188 ?????
 ??? = ??????????? Linear G8L-171 ??????? preflight?? referenced file ????????? exact-restore PR ? CI?MERGE START/DONE??? blocker ???? BLOCKED ???????????
+
 
 
 ## 2026-10-14T04:43:02.712511+08:00 | G8L-171 BLOCKED | 新 roots／archive tag 正式 preflight
@@ -3642,6 +4145,7 @@ DEBUG_TOOL_NOT_USED_DETAIL = 本輪只有 Git source／ref 契約前置核對與
 DEBUG_TOOL_CHECK = PASS；registry-only checker exit 0，DEBUG_TOOL_REGISTRY=PASS，DEBUG_TOOLING_MANDATORY_V1=PASS。
 
 
+
 ## 2026-10-14T04:39:50.279214+08:00 | G8L-171 RESUMED START | gb-gacha19 接 gb-gacha18 BLOCKED
 
 工作 = 依本輪 PROMPT.md 恢復 G8L-171；全部 preflight 通過後，接 baseline source resolution、source-only candidate、full rehearsal 與 debug checks、freeze main、正式 gacha Web deploy、TEST_PLAYER Browser acceptance、finalize。抽卡與兌換維持 LOCKED。
@@ -3658,6 +4162,7 @@ gb-gacha2-run 歷史來源 = 依本輪 PROMPT，2026-10-13 22:33 至 22:54 留�
 進行中分支數 = 2；依 origin/main 未合併且符合 G8L 任務類型（含既有 perf/）者：origin/perf/G8L-183-deploy-90pct、origin/test/G8L-184-test-tooling-v1。
 未推送 = 本輪 run 證據與 STATUS 存於 gb-gacha19-run；沒有產品變更。
 下一步 = 先正常 push 本筆 CONTROL_LOG，再完整同文同步 Linear G8L-171 並讀回核對；接 formal baseline preflight。待決策事項 = 無，任務已明定技術決策自主及 heads-ref blocker 停止條件。
+
 
 
 ## 2026-10-14T04:34:28.893559+08:00 | G8L-171 BLOCKED | 正式來源 preflight 失敗
@@ -3694,6 +4199,7 @@ DEBUG_TOOL_NOT_USED_DETAIL = 本輪合併靜態規則與 checker 還原 PR，並
 DEBUG_TOOL_CHECK = PASS sha256:be5d47797eff8ead
 
 
+
 ## 2026-10-14T04:28:54.657932+08:00 | G8L-171 BASELINE SOURCE RESOLUTION START
 
 工作 = 從新 main f1171f76cf504e5515007b735c8ffe0f9115826d 使用既有 readWebPredecessorBaseline／prepareWebCandidateFiles 驗證目前 live baseline 來源；本階段只解析與核對，不寫 candidate payload。
@@ -3705,6 +4211,7 @@ PREFLIGHT = PASS；PREFLIGHT_MAIN.json 核對 121 個既有引用、97 個 requi
 部署／測試 = Production 僅唯讀；candidate／freeze／lease／deploy／restart／DB mutation 未執行。TEST_PLAYER Browser NOT_RUN，Web 延遲 NOT_MEASURED。G8L-184、G8L-188 未操作，抽卡與兌換維持 LOCKED。
 下一步 = CONTROL_LOG push 與 Linear 原文核對後，唯讀 baseline 與全檔來源 hash 解析；每列通過後記錄結果，再以完整容量計畫准入 source-only candidate。缺失 referenced file 依 exact-restore PR 例外；其他 blocker 記錄並退出。
 待決策 = 無。
+
 
 
 ## 2026-10-14T04:26:35.872710+08:00 | G8L-171 MERGE DONE PR #58
@@ -3720,6 +4227,7 @@ model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ef-0fe
 待決策 = 無。本筆日誌分支 control-log，自身 commit／push 尚未執行。
 
 
+
 ## 2026-10-14T04:25:15.622393+08:00 | G8L-171 MERGE START PR #58 head=a99aadea352d5ce28fc45f8a2d8e92eea0a816dd
 
 工作 = 依 gb-gacha18-run/PROMPT.md 合併指定 PR，續接 source-only candidate、完整 rehearsal／debug、main freeze、gacha Web LOCKED 部署、TEST_PLAYER Browser 與 finalize。
@@ -3732,6 +4240,7 @@ Review finding = NO_FIX；既有非阻擋 EVIDENCE 自由文字未影響斷言�
 範圍 = draw／redeem 維持 LOCKED；G8L-184 與 G8L-188 均排除；任何 incoming files 變更前須先通過所屬 phase 全部 preflight。
 下一步 = 正常 push 本筆 CONTROL_LOG，將相同原文同步 Linear G8L-171 並核對；保存 MERGE_START.txt 日誌 SHA 後，以 expected_head_sha 指定 SHA 正常 merge，核對 main 等於 merge commit，再記錄 MERGE DONE。
 待決策 = 無；本任務授權技術決策與後續部署。遇缺少 referenced file 時只依 exact-restore PR 例外修復；其他 blocker 記錄 BLOCKED 並結束。
+
 
 
 ## 2026-10-14T03:27:42.543551+08:00 | G8L-171 READY PR #58 | 偵錯規則與測試還原驗收完成
@@ -3767,6 +4276,8 @@ DEBUG_TOOL_NOT_USED_DETAIL = 本輪限還原既有靜態文件與 checker，修�
 下一步／待決策 = 推送本筆 CONTROL_LOG 並同文同步 Linear G8L-171，核對遠端 SHA／內容及 Linear 讀回後停止；PR 留給中控審查，待決策無。
 DEBUG_TOOL_CHECK = PASS sha256:f897d102b9f3d46e
 
+
+
 ## 2026-10-14T03:19:53.713641+08:00 | G8L-171 RESUMED | 失效工具 ID 最小修正與 PR 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136b2-7fc0-7cd1-8a32-4204d0203c18，launch.ps1 與 turn_context 核對 PASS。
@@ -3779,6 +4290,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 部署 = NOT_RUN；LIVE_ACCEPTANCE=NOT_RUN；Web 玩家品質量測 NOT_MEASURED，本輪只處理靜態規則與 checker 回歸測試。四份 untracked hooks 保留。
 下一步 = CONTROL_LOG 單檔 commit、fetch+rebase、正常 push、遠端 SHA／Git blob 同文核對，完整原文同步 Linear G8L-171 並讀回；完成最小替換、全部指定檢查、commit/push、PR、G8L-188 留言、pushed PR head preflight、CI；READY PR 後停止。
 待決策 = 無；維持 24 個 G8L-188 preflight exceptions，其他 missing 必須為 0；完整測試或 CI 失敗則 BLOCKED、回報並退出。STATUS 追加 phase start/end/duration。
+
+
 
 ## 2026-10-14T03:14:03.931970+08:00 | G8L-171 BLOCKED / STOP | 第七例通過，完整測試於第十四例失敗
 
@@ -3812,6 +4325,8 @@ DEBUG_TOOL_EVIDENCE = gb-gacha16-run/VERIFY_STAGED.json、TEST_DEBUG.txt、STOP_
 DEBUG_TOOL_CHECK = PASS sha256:bdd8286dea8e87a1
 BLOCKED: 完整測試第十四例 line 137 失敗，case14 synthetic gap.closedBy 的 player-scenario-runner 未登記；第七例已通過，依 PROMPT 第 3 步停止其他案例修改、產品 commit/push、PR、preflight 與 CI。
 
+
+
 ## 2026-10-14T03:11:32.983745+08:00 | G8L-171 RESUMED | 第七例最小修正與待審 PR 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136ab-5465-7a41-8428-4da9128704fc，launch.ps1 與 turn_context 實際設定核對 PASS。
@@ -3824,6 +4339,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 部署 = NOT_RUN；LIVE_ACCEPTANCE=NOT_RUN；玩家 Web 品質量測 NOT_MEASURED，本輪限文件與 checker 測試。四份既有 untracked hooks 保留。
 下一步 = CONTROL_LOG 單檔 commit、fetch+rebase、正常 push、遠端 SHA 與同文核對，完整同文同步 G8L-171 並讀回；第七例最小修改後依序驗收、commit/push、開 PR、G8L-188 留言、pushed PR head preflight、CI，READY PR 後停止。STATUS 追加 phase start/end/duration。
 待決策 = 無；維持 24 個 G8L-188 preflight exceptions，排除外 missing 必須為 0；其他測試或 CI 失敗則記錄 BLOCKED 並退出。
+
+
 
 ## 2026-10-14T03:06:50.145496+08:00 | G8L-171 BLOCKED / STOP | 第三例修正通過，第七例仍與現行 registry 不相容
 
@@ -3863,6 +4380,8 @@ DEBUG_TOOL_EVIDENCE = gb-gacha15-run/VERIFY_STAGED.json、TEST_DEBUG.txt、STRUC
 推送／未推送 = RESUMED 日誌已正常 push/Linear 同文同步；產品四檔未提交與推送，原因為完整測試 FAIL；run STATUS/證據與原有 hooks 留本機。本筆日誌自身最終 SHA/push/Linear 同步於 STATUS 和對話回報，不遞迴新增日誌。
 BLOCKED: 第三例已通過，完整測試在 scripts/test-check-debug-tool-evidence.mjs:76 第七例失敗，player-scenario-runner 與 player-action-trace 未登記；其他案例與 registry 保持原樣的約束阻擋續修，產品 commit/push、PR、CI 未執行。
 
+
+
 ## 2026-10-14T03:03:50.303386+08:00 | G8L-171 RESUMED | 第三個測試案例最小修正與 PR 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136a4-19cb-71b3-b107-a8ca52cbc883，launch/turn_context 實際設定核對 PASS。
@@ -3877,6 +4396,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 下一步 = control-log fetch+rebase、單檔 commit、正常 push、核對遠端 SHA，完整同文同步 G8L-171 並讀回；完成第三例修正與指定檢查。STATUS 追加每階段 start/end/duration。
 待決策 = 無；只處理明示第三例偏差，其他驗收失敗時記錄 BLOCKED 並停止；不提交失敗測試。
 
+
+
 ## 2026-10-14T02:59:33.497639+08:00 | G8L-171 START | 原樣還原提交與 PR CI 接續
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a136a0-928a-7610-a807-940bf53bb983，launch/turn_context 實際設定核對 PASS。
@@ -3888,6 +4409,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 部署 = NOT_RUN；Production、main push、merge 均未執行。保留既有 untracked hooks，G8L-184 檔案不在本次 scope。
 下一步 = 日誌 fetch+rebase、單檔 commit、正常 push、遠端 SHA 核對；將本筆完整原文同步 G8L-171 後，原樣提交四檔並建立 PR。STATUS 追加各階段 start/end/duration。
 待決策 = 無；其他 CI 失敗或 main 無真實工具時，依任務記錄 BLOCKED 並停止。玩家 Web 品質量測 NOT_MEASURED，本次限靜態政策、checker 與 registry。
+
+
 
 ## 2026-10-14T02:54:51.8160419+08:00 | G8L-171 BLOCKED / STOP | 原樣還原測試與現行 registry 不相容
 
@@ -3927,6 +4450,8 @@ DEBUG_TOOL_CHECK = PASS sha256:b7e525c0a6eb0f39
 推送／未推送 = START 日誌已正常 push/Linear 同文同步；產品四檔尚未提交與推送，原因為 restored test FAIL；run STATUS/證據與原有 hooks 留本機。本筆日誌自身最終 SHA/push/Linear 同步於 STATUS 和對話回報，不遞迴新增日誌。
 BLOCKED: 原樣還原測試在 scripts/test-check-debug-tool-evidence.mjs:45 失敗，現行 registry 已無測試指定的 player-scenario-runner 登記；依 no-edits 約束停止，PR/CI 未執行。
 
+
+
 ## 2026-10-14T02:50:52.0436750+08:00 | G8L-171 START | 歷史偵錯工具與主線文件路徑修復
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13698-74c3-7033-b5bb-8c7f2a9caea1，launch/session 實際設定核對 PASS。
@@ -3939,6 +4464,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 測試 = 尚未執行；目前僅完成唯讀接手、session、Git/Linear、既有例外核對。
 下一步 = START 正常 push 後將本筆完整原文留言至 G8L-171 並讀回；再查核來源、還原、執行指定驗證、推送 PR 與等待 CI。
 待決策 = 無；歷史檔案缺失、指定測試失敗、preflight 排除外缺漏或還原檔引起 CI 失敗時，記錄 BLOCKED 到 CONTROL_LOG 與 Linear 後停止。STATUS 每階段記錄台灣時間開始、結束與秒數。
+
+
 
 ## 2026-10-14T02:44:53.2876858+08:00 | G8L-171 BLOCKED / STOP / DEPLOY_PREFLIGHT_EXCEPTION | 四檔指定來源缺一個 blob
 
@@ -3997,6 +4524,8 @@ DEBUG_TOOL_GATE = BLOCKED_REQUIRED_SOURCE_ABSENT；DEBUG_TOOL_IDS = NONE，本�
 推送／未推送 = 開始日誌正常 push/同步完成；產品未推送，原因為無產品提交且指定第四檔 blob 不存在；run evidence 與既有 hooks 留本機。本筆日誌最終 SHA/push/Linear 同步在對話與 STATUS 回報，沒有遞迴新增回報。
 BLOCKED: MAINLINE_INTEGRATION_PLAN.md 在指定最新提交 d57bbeaab5b9a104711a8d80a0125bac366d7ec4 已刪除，無可還原 blob；PR 與 CI 未執行。
 
+
+
 ## 2026-10-14T02:43:21.239040+08:00 | G8L-171 START | 四檔原始 Git blob 還原 PR
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13691-0b8a-7190-b8f3-8ddba1913aca，launch.ps1、codex.log 與本次 turn_context 核對一致。
@@ -4007,6 +4536,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 部署／測試 = Production actions=0；還原測試、structure checks、PR/CI 尚未執行。
 下一步／待決策 = 先單檔提交本紀錄、fetch+rebase、正常 push 至 origin/control-log，再將原文完整同步 Linear G8L-171 並讀回；核對第四檔指定來源，若缺 blob，依 PROMPT 記錄 BLOCKED 並退出。group 2/3 排除與 follow-up 依任務辦理；未新增遊戲內容決策。
 推送／未推送 = 產品提交尚未執行；本筆日誌自身提交、push 與 Linear 同步在寫入當下尚未執行；run evidence/STATUS 與既有 hooks 留本機。
+
+
 
 ## 2026-10-14T02:38:13.8705451+08:00 | G8L-171 BLOCKED / STOP | 完整預檢缺漏一次列出
 
@@ -4063,6 +4594,8 @@ READY / DONE = NO
 未推送 = 產品沒有新變更或未推提交；本機 docs/G8L-171-debug-tooling-policy 無產品提交故未推遠端。run 證據/STATUS 及原有 hooks 留本機；本筆 CONTROL_LOG 自身提交與同步結果另報。
 下一步／待決策 = 本 run 完成停止回報後退出 BLOCKED。中控依完整清單處理 canonical main 必要缺口，再明確派發續作；本輪未宣稱功能完成，未新增遊戲內容決策，不向使用者提問。
 
+
+
 ## 2026-10-14T02:35:52.846924+08:00 | G8L-171 START / PREFLIGHT BLOCKED OBSERVED | gb-gacha11 完整接手預檢
 
 Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13688-a246-7753-9e8a-4681075bec10，launch.ps1 與本次 turn_context 核對一致。
@@ -4075,6 +4608,8 @@ Linear = G8L-171；維持 In Progress。model=gpt-6.1-sol effort=ultra service_t
 部署／測試 = source resolution、capacity plan/guard、candidate、full rehearsal、registry/report checks、FREEZE、Production deploy/restart、TEST_PLAYER desktop/mobile/screenshots、KRM finalize 全部 NOT_RUN；G8L-183 verification/deploy timing=NOT_MEASURED。production_touched:false；沒有取得 lease 或修改 journal，Production 狀態未量測，未宣稱健康或 LIVE。
 下一步／待決策 = 此筆 CONTROL_LOG 單檔提交、fetch+rebase、正常推送並同步 Linear 同文；完成 BLOCKED 結束紀錄後退出。依任務不向使用者提問，不新增遊戲內容或新工作樹。
 推送／未推送 = 產品沒有新提交；本機 run 證據與既有 hooks 留本機。本筆日誌自身提交、push、Linear 同步在寫入當下尚未執行，完成後於 STATUS 與對話回報。
+
+
 
 ## 2026-10-14T02:30:11.0369288+08:00 | G8L-171 BLOCKED | 新main必要debug政策文件缺失
 
@@ -4092,6 +4627,8 @@ DEBUG_TOOL_GATE = BLOCKED_BY_REQUIRED_POLICY_DOCUMENT；DEBUG_TOOL_IDS = NOT_RUN
 未推送 = 產品變更0、無本輪未推產品提交；本機run日誌/證據與既有hooks留本機。唯一Git變更為CONTROL_LOG單檔回報，推送/同文同步結果完成後另報。
 下一步／待決策 = 本run終止BLOCKED，不向使用者提問。中控先處理新main所引用的exact debug政策文件缺口，明確授續作後從第2步預檢接續；本輪不擴大修復或新增遊戲內容。
 
+
+
 ## 2026-10-14T02:28:00.6934917+08:00 | G8L-171 RESUMED / START | 接續第2步唯讀預檢
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13683-3893-7833-b4a5-214594bca01b，依本次session turn_context核對。
@@ -4103,6 +4640,8 @@ Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；s
 推送／同步 = 產品1137f91e已合併遠端；本筆日誌自身commit/push/Linear同步尚未執行，完成結果写STATUS及對話。
 下一步／待決策 = 本筆CONTROL_LOG先fetch+rebase、單檔commit、正常push、遠端SHA核對，再以原文同步Linear核對。接續第2步required docs、完整容量與CURRENT live baseline唯讀來源解析；真正preflight失敗立即BLOCKED並停止產品動作。無新增產品決策，不向使用者提問。
 未推送 = 本機run證據與原有hooks保持本機；產品變更0，無待推產品提交。
+
+
 
 ## 2026-10-14T02:24:07.4205212+08:00 | G8L-171 BLOCKED | 分支刪除檢查命令失敗，停止發布
 
@@ -4118,6 +4657,8 @@ FIRST_BROKEN_TRANSITION = DELETE START 已同步後的 branch identity precheck�
 未推送 = 產品變更已全部推送及合併；本地 retained product branch 沒有新提交。本機 gb-gacha10-run 日誌／證據與既有 hooks 不納入產品 Git。本筆 CONTROL_LOG 提交、push 與 Linear 同步寫入當下尚未執行，最終 SHA 與結果寫 STATUS 並對話回報。
 下一步／待決策 = 本 run 終止為 BLOCKED；不向使用者提問。後續 run 需核對 remote branch 空結果與 local retention，再由已合併 main1137f91e 接續預檢。範圍内新增遊戲內容決策=無。
 
+
+
 ## 2026-10-14T02:21:57.8627691+08:00 | G8L-171 MERGE DONE / DELETE START | PR57
 
 Linear = G8L-171；執行 model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF，session=01a1367b-b2aa-7c11-a2e2-2d3e5891fd54。
@@ -4129,6 +4670,8 @@ Linear = G8L-171；執行 model=gpt-6.1-sol effort=ultra service_tier=null Fast=
 部署／驗收 = 新 candidate、rehearsal、main freeze、Production deploy／restart、TEST_PLAYER Browser、KRM finalize 尚未執行；Production mutation=0，G8L-183 deployment measurement=NOT_MEASURED。
 下一步 = 本筆 CONTROL_LOG 單檔 commit、fetch+rebase、push、遠端 SHA 與 Linear 同文核對；核 branch exact SHA／已合併後刪除；接續 new-main required docs、容量與 CURRENT baseline 唯讀來源解析。任何 preflight 失敗立即 BLOCKED，保留來源與既有服務。
 待決策／未推送 = 無新增決策；產品全部已推送並合併；run evidence 與原有 hooks 留本機。本筆日誌自身提交與同步尚未執行，最終結果另報。
+
+
 
 ## 2026-10-14T02:20:24.0824377+08:00 | G8L-171 MERGE START | PR57 與 gacha Web 發布接續
 
@@ -4143,6 +4686,8 @@ Production 唯讀 gate = merge57-finalize-precheck.json；2026-10-14T02:19:22.92
 部署／測試 = PR merge 尚未執行；新 main preflight、candidate、rehearsal、freeze、Production deploy／restart、Browser、finalize 與清理均尚未執行。Production mutation=0。G8L-183 目標為 single full verification <=30s、total deploy <=6min，實測待部署。
 下一步 = 日誌單檔提交、fetch+rebase、正常 push control-log、遠端 SHA 核對與 Linear 同文讀回全部成功後，刷新 finalize-not-running gate，再以 expected head 合併 PR57；MERGE DONE 同步完成後刪除已記錄 name／SHA 的合併分支。
 待決策／未推送 = 無新增決策；日誌自身提交與 push／Linear 結果在寫入當下尚未執行，最終結果於 STATUS 與對話回報；run evidence 留本機。
+
+
 
 ## 2026-10-14T02:13:40.3667105+08:00 | G8L-171 READY PR / CI GREEN | Storage Growth Containment docs-only
 
@@ -4161,6 +4706,8 @@ Review finding = NO_FIX；歷史產出名 root 未唯一指定標記 UNKNOWN，�
 未推送 = 產品已全部推送；既有四份 untracked Git LFS hooks 保留，本機 run evidence 按任務留存，不屬产品提交；本筆日誌自身提交、push、Linear 同步在寫入當下尚未執行，最終 SHA 與結果於 STATUS.md／對話回報。
 下一步／待決策 = 完成本筆 CONTROL_LOG 正常 commit／push、Linear 同文讀回，寫 READY PR #57 head=e516a86f92f8aaba1b2797287328a3a608d02ac0 CI=GREEN 後停止；等待中控審查，無本輪新增產品決策。
 
+
+
 ## 2026-10-14T02:05:33.9332439+08:00 | G8L-171 START | Storage Growth Containment docs-only PR
 
 Linear = G8L-171。
@@ -4173,6 +4720,8 @@ Linear = G8L-171。
 部署／Production = 本輪禁止合併、push main、force push、部署、重啟及 Production 操作；全部尚未執行，Production touched=NO。
 下一步 = 本筆 CONTROL_LOG 正常 commit／push，將原文完整留言至 Linear 並讀回核對，再還原政策文件與準備 PR；另寫 POLICY_SUMMARY.md 及階段 start/end/duration。
 待決策／未推送 = 無新增決策；產品變更尚未開始。日誌自身 SHA／push／Linear 同步寫入當下尚未執行，最終結果另於 STATUS.md 與對話回報。
+
+
 
 ## 2026-10-14T02:02:22.6392094+08:00 | G8L-171 BLOCKED / REQUIRED DOCUMENT READ FAILURE | G8L-183 AFTER_LIVE PENDING
 
@@ -4191,6 +4740,8 @@ G8L-169 = archived驗證屬後續step6，本輪停止前尚未執行；未修改
 未推送 = 產品變更0、tracked dirty0；既有untracked hooks與scripts/__pycache__保留。日誌自身提交、push與Linear同步寫入當下尚未執行，最終SHA與結果寫STATUS及對話。
 下一步／待決策 = BLOCKED並立即結束；必要政策讀取缺口與source-only解析中止原因供中控接續，保留exact main與現行服務。本輪不提問、不部署、不建立G8L-183 PR。
 
+
+
 ## 2026-10-14T01:59:46.5053029+08:00 | G8L-171 MERGE DONE / BRANCH DELETE START | PR56
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；session=01a13667-c41a-7552-8009-1e12e4ffec90。
@@ -4202,6 +4753,8 @@ Linear = G8L-171；model=gpt-6.1-sol effort=ultra service_tier=null Fast=OFF；s
 部署 = 尚未執行；main未FREEZE；Production／DB writes0、restart0；current FINALIZED/fence41/revision13；live驗收NOT_RUN。
 下一步 = 雙同步後刪除指定已合併分支；現行live baseline唯讀source resolution與source-only candidate，production_touched:false；任何gate失敗立即BLOCKED停止。
 待決策／未推送 = 無產品未推送項目；run evidence保留本機不入public Git；日誌自身提交與同步尚未執行，完成後回報STATUS與對話。
+
+
 
 ## 2026-10-14T01:58:51.2760809+08:00 | G8L-171 START / MERGE START | PR56
 
@@ -4218,6 +4771,8 @@ Review follow-up2 = NO_FIX；?? 與 || 混用風格，既有fail-closed保留，
 範圍 = 保留既有untracked hooks與__pycache__；不碰G8L-184、不改遊戲內容、不新增worktree；G8L-169 archived只驗證。
 下一步 = 本筆CONTROL_LOG push及Linear同文readback成功後，刷新唯讀gate並以expected exact head正常merge PR56，再同步MERGE DONE／指定分支刪除開始。
 待決策 = 無；任何實際gate失敗立即BLOCKED並停止；日誌自身SHA／push／同步在寫入當下尚未執行，完成後回報STATUS及對話。
+
+
 
 ## 2026-10-14T01:47:23.8390296+08:00 | G8L-171 READY_FOR_DELTA_REVIEW / PR56 CI GREEN
 
@@ -4236,6 +4791,8 @@ START同步 = control-log 3c951ca7ad4163e4693a645e29cae8f57db3e72a 正常推送P
 下一步／待決策 = STOP at READY_FOR_DELTA_REVIEW，交中控安排PR56指定delta review；後續合併、正式prepare與部署不在本輪範圍。
 本筆日誌／同步 = 寫入當下尚未提交，提交後正常推送control-log，再完整同文留言Linear並讀回；最終日誌SHA與同步結果寫入STATUS及當次對話，無遞迴日誌。
 
+
+
 ## 2026-10-14T01:36:31.6453482+08:00 | G8L-171 START / PR56 DELTA FIX
 
 Linear = G8L-171
@@ -4248,6 +4805,8 @@ Linear = G8L-171
 測試 = 尚未執行；紅燈回歸 → 最小修正 → 相關 suites／完整 KRM／structure／debug registry → 正常推送 → exact head CI GREEN。
 部署 = 未執行；禁止 Production prepare／deploy／freeze／writes、merge、push main；不啟動其他 runtime。
 下一步／待決策 = 完成兩项修正、PR56 delta 留言與 CONTROL_LOG／Linear 同步，寫 READY_FOR_DELTA_REVIEW 後停止；遇實際阻擋則保存原因並立即停止。
+
+
 
 ## 2026-10-14T01:27:05.3711900+08:00 | G8L-171 READY_FOR_OPUS / PR56 CI GREEN
 
@@ -4264,6 +4823,9 @@ CI = GREEN；run 38438370704 https://github.com/amadiz1988-boop/terminal-arpg/ac
 成品／未推送 = 產品未推送項目0，tracked dirty0。run evidence／候選成品不入版；448382756 bytes 的 readonly-candidate 因自動核准審查以 blocked by policy 拒絕刪除而保留，未重試繞過。既有未追蹤 .githooks 與本機測試 __pycache__ 未納入提交。
 下一步／待決策 = STOP at READY_FOR_OPUS，交中控安排 Claude Opus review；後續正式 prepare/admission、部署及玩家驗收維持未執行，不自動續作。
 本筆日誌／同步 = 尚未提交；提交後正常推送 control-log，再完整同文留言 Linear 並讀回；最終日誌 SHA 與同步結果在當次對話及 STATUS 回報。
+
+
+
 ## 2026-10-14T01:06:58.3319619+08:00 | G8L-171 START / OVERLAY CHAIN INHERIT
 
 Linear = G8L-171
@@ -4276,6 +4838,9 @@ Linear = G8L-171
 測試 = 尚未執行；回歸先紅後綠、never-read-Production 保證、全部 inherited rows matching SHA256 與 layer counts、CI GREEN 為交付條件。
 下一步 = 回歸測試 → 最小修正 → 唯讀 baseline 全列驗證 → 完整指定 checks → 正常推送及 PR（Refs G8L-171），等待 Claude Opus review，停在 READY_FOR_OPUS。
 待決策 = 遇遊戲內容變更或來源不可解析則 BLOCKED，立即保存精確原因並停止。
+
+
+
 ## 2026-10-14 00:37 +08:00 G8L-184 R9 中控合併 main 與 AGENTS 分支上限
 
 Linear = G8L-184
@@ -4287,6 +4852,8 @@ Production = 0 寫入；GM 0；廣播 0；部署 0；重啟 0。
 PR = #54 維持 draft，不合併。合併條件（專案管家）：轉蛋上線、G8L-183 合併、Claude 審查之後；合併前先回報專案管家並記 MERGE START。
 待決策 = G8L-186（組隊功能）、G8L-187（測試 GM 範圍／動態身分）已開卡交使用者；CR1／CR2 Web 認證準備屬技術安排，由中控決定。
 Linear = 本筆推送後由 Grok Bot 同文貼上。
+
+
 
 ## 2026-10-14 00:32:08 +08:00 G8L-184 R8 BLOCKED
 
@@ -4303,6 +4870,7 @@ Production = 本輪先唯讀；若必要寫入，每筆先推日誌、再查 fin
 待決策 = 遊戲內容／Native group／allowlist／權限擴充留在 DECISIONS.md，不執行。
 Linear = Linear 由 Grok Bot 在推送後同文貼上；worker 未留言，同步尚未確認。
 本筆日誌 = 尚未提交；最終 SHA 與推送結果附於本原文及對話。
+
 
 
 ## 2026-10-14T00:16:03.0198628+08:00 | G8L-171 BLOCKED / STEP2 HIGH-RISK GATE | G8L-183 AFTER_LIVE PENDING
@@ -4324,6 +4892,8 @@ G8L-183 = 完整verification<=30s與total deploy<=6min均NOT_MEASURED；21.3047�
 下一步 = G8L-171保持In Progress；原owner以新PR修復hash-pinned base/private package來源組合，完成指定Opus review與CI後重接STEP2，通過才可部署/finalize/delivery，LIVE後才續G8L-183。
 待決策 = 無遊戲內容變更。本輪結束狀態BLOCKED；本筆日誌自身push/Linear在寫入時尚未執行，最終SHA及同文同步結果另記STATUS與對話。
 
+
+
 ## 2026-10-14T00:07:19.1728125+08:00 | G8L-171 MERGE DONE / BRANCH DELETE START | PR55
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF service_tier=null；session=01a13600-3b0c-7d70-ae36-c51ae6c6ee13。
@@ -4336,6 +4906,8 @@ MERGE START = CONTROL_LOG 98bb68c20b17849d9329e4e016dcd70dca83ff00 push PASS；L
 部署 = 尚未執行；Production writes0、DB writes0、restart0；main未FREEZE，live驗收NOT_RUN；gacha LOCKED為指定要求，尚未現場驗證。
 下一步 = 指定分支刪除後，從exact new main執行現行baseline非Production prepare，production_touched:false；MISMATCH或SOURCE_REQUIRED即BLOCKED並保存exact rows。
 待決策 = 無。日誌自身push/Linear寫入時尚未執行，完成後記錄STATUS。
+
+
 
 ## 2026-10-14T00:06:04.6610478+08:00 | G8L-171 START / MERGE START | PR55
 
@@ -4358,11 +4930,15 @@ NON-BLOCKING finding8 = NO_FIX；本輪實際model/effort已由session核實，�
 下一步 = CONTROL_LOG push與Linear同文readback成功後，refresh gate並正常merge PR55，再MERGE DONE雙同步與指定分支刪除前紀錄。
 待決策 = 無；日誌自身提交、推送與Linear同步寫入時尚未執行，結果在STATUS與對話回報。
 
+
+
 ## 2026-10-14 00:04:01 +08:00 | BRANCH ARCHIVE+DELETE | G8L-169
 
 依專案管家 00:03：封存 G8L-169 分支（G8L-169 Done）。刪除前記錄：
 - fix/G8L-169-executor-continuation = 1e97d4bb786e1ac938bee5b1a6762badc52ee5be（領先 main 2 commits：3cdeefa4、1e97d4bb；9 檔 ops/ro-stack）→ tag archive/G8L-169-executor-continuation-1e97d4bb，然後刪遠端分支。內容保留於 tag 可還原。
 進行中分支數=4（刪除前；口徑：未合併 origin/main 且名稱為 <type>/G8L-<id>-<slug>）。寫入者：Grok Bot executor（協調者），非 Codex run。
+
+
 
 ## 2026-10-13 23:57:48 +08:00 G8L-177 START（Claude Cli 管家）
 
@@ -4375,6 +4951,9 @@ Linear = G8L-177（另含審查 G8L-183 PR #51、G8L-171 PR #52/#55）
 測試 = 953340a8 為 origin/main HEAD 且含 F5 de32cb4、R5 c6c60f2d；G8L-169 Done；krm-rehearsal 測試 12/12 PASS（僅驗流程，未載入 953340a8 執行檔）。
 下一步 = 張貼審查結果與 G8L-177 合約變更提案；PR #55 審查；fix/G8L-169-executor-continuation 是否已被 main 取代。
 待決策 = 953340a8 未核准（authority 核准 2eae2309…）；封裝需修改 ops/ro-stack 與 authority/KRM 合約；G8L-177 依 HANDOFF_PC10 排在 G8L-181 之後。日誌自身 SHA 與同步結果於對話回報。
+
+
+
 ## 2026-10-13T23:54:22.5231541+08:00 | RESULT | G8L-171 PR55 READY_FOR_OPUS CI=GREEN
 
 Linear = G8L-171；model=gpt-6.1-sol effort=ultra Fast=OFF；session=01a135e4-135a-7f32-a3a0-25a2786d42f5（turn_context 已核實）。
@@ -4391,6 +4970,9 @@ CI = GREEN；run38425678175 completed/success；KRM、Structure budget、offline
 證據 = docs/project-control/g8l-171-prepare-inherited-source.md；gb-gacha4-run/STATUS.md、regression-red.txt、related-pass.txt、krm-full-stdout.txt、registered-tool.txt。
 下一步 = 管家安排 Claude Opus review；本輪寫 READY_FOR_OPUS 後停止，保留 main 與 Production 狀態。
 待決策 = 無遊戲內容變更。日誌自身提交、推送與 Linear 同文同步在寫入時尚未執行，完成後於對話回報。
+
+
+
 ## 2026-10-13 23:44:47 +08:00 G8L-184 R8 START
 
 Linear = G8L-184
@@ -4436,6 +5018,7 @@ Production：ADDENDUM 1/3 的授權取代初稿零寫入；所有SQL都先通過
 下一步：以繁中BLOCKED條目記錄當下結果，保留Native與未完成驗收邊界。Linear由中控貼、同步未確認。
 
 
+
 ## 2026-10-13 23:35:17 +08:00 G8L-184 BLOCKED ????
 Linear?G8L-184?model=gpt-6.1-sol effort=ultra service_tier=default????launch.ps1?
 ???test/G8L-184-test-tooling-v1???SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447???SUCCESS????????????????????
@@ -4452,6 +5035,7 @@ D?HEADLESS_PROTOCOL_INCOMPLETE?exit2?NOT_RUN??????????????long task???NOT_MEASUR
 READY / DONE = NO???BLOCKED/WIP???PR????main?
 
 
+
 ## 2026-10-13T23:34:32+08:00 | START | G8L-171 prepare 繼承來源修復
 
 Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF；session=01a135e4-135a-7f32-a3a0-25a2786d42f5（turn_context 核實）。
@@ -4465,6 +5049,8 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 待決策 = 無遊戲內容變更；Claude Opus review 由專案管家安排。
 日誌自身提交、推送及 Linear 同步 = 寫入時尚未執行，完成後於對話回報。
 
+
+
 ## 2026-10-13 23:32:19 +08:00 | BRANCH ARCHIVE+DELETE | G8L-91 / G8L-163
 
 依專案管家 23:32：刪除前先記錄、貼 Linear，再刪除。
@@ -4472,6 +5058,8 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 - docs/G8L-163-rathena-60-commit-review = debc09ce9c70013c2ab3fa59b385f6c18d7c94b3（領先 main 2 commits，僅 docs/reviews/G8L-163-rathena-60-commit-review.md，docs-only；G8L-163 Done）→ tag archive/G8L-163-rathena-60-commit-review-debc09ce，然後刪遠端分支。
 - fix/G8L-169-executor-continuation（1e97d4bb，9 檔 ops/ro-stack 程式碼）暫不處理：含程式碼，需判斷是否仍有用，回報中控。
 進行中分支數（新口徑：所有未合併 origin/main 的遠端分支）=249；其中 G8L 編號 5。上限 5 依新口徑已大幅超過，回報中控。寫入者：Grok Bot executor（協調者），非 Codex run。
+
+
 
 ## 2026-10-13T23:30:01.1488073+08:00 | G8L-171 MERGE DONE / CANDIDATE START | PR53
 
@@ -4484,6 +5072,8 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 - 下一步：沿用既有source/private素材及已接受Native前代，從new main工具重建Web candidate；容量guard先行，full rehearsal與mandatory gate全綠才freeze並部署。使用nearest-valid-test-state，SOURCE/fixture預演，無gameplay acceleration、無第二套runtime。
 - 待決策：無；本筆CONTROL_LOG提交推送尚未執行，完成後於STATUS回報。
 
+
+
 ## 2026-10-13 23:29:10 +08:00 | BRANCH CLEANUP (merged only) | G8L-185 / G8L-171 / G8L-166
 
 依專案管家 23:28（G8L-185）：5 條上限不變，只刪已完全合併 origin/main 的遠端分支（git branch -r --merged origin/main 核對）。刪除前記錄：
@@ -4492,6 +5082,7 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 - chore/G8L-171-web-only-prereqs = 599d44c1e096c6c57c164de22624b0d33ea306b4
 程式碼無引用上述分支名稱（僅 docs 歷史紀錄）。未合併分支一律不刪。G8L-166 狀態 Done。
 進行中分支數=5；口徑：未合併 origin/main 的 origin G8L 編號任務分支。寫入者：Grok Bot executor（協調者），model 不適用（非 Codex run）。
+
 
 
 ## 2026-10-13T23:28:59.5215210+08:00 | G8L-171 MERGE START | PR53 registry 修正
@@ -4506,6 +5097,8 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 - 下一步：MERGE DONE雙同步、新main source-only candidate、full rehearsal與mandatory gate，再依既有KRM部署。
 - 待決策：無；CONTROL_LOG本筆提交與推送尚未執行，SHA完成後在STATUS回報。
 
+
+
 ## 2026-10-13T23:26:50.3722647+08:00 | G8L-171 RESUMED | registry PR 發布續接
 
 - Linear：G8L-171；原 START c5edf880，沿用原開始紀錄。
@@ -4517,6 +5110,8 @@ Linear = G8L-171；run=gb-gacha4-run；model=gpt-6.1-sol effort=ultra；Fast=OFF
 - 部署：尚未執行；main 未 FREEZE；Production 寫入=0。
 - 下一步：推送 exact registry commit、開 PR、核對 CI、CONTROL_LOG/Linear MERGE START 與唯讀 finalize-not-running 檢查後合併，再重建 source-only candidate 與 full rehearsal。
 - 待決策：無；保留 13c2e37d，依任務不做進一步操作；G8L-184 工作樹與分支維持保護。
+
+
 
 ## 2026-10-13T23:22:54.6111451+08:00 G8L-171 REGISTRY LOCAL PASS / DELIVERY BLOCKED
 
@@ -4535,6 +5130,8 @@ review處置 = 8移除、2repoint、3gap重開、其餘資料保留皆NO_FIX（�
 證據 = C:/Users/Administrator/.codex/worktrees/gb-gacha3-run/RESULTS.md、registry-check-result.json、registry-repair-audit.json、review-verdict.md、review-result.json、debug-tool-check-final.json、cleanup-readonly.json、STATUS.md。
 CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入時尚未執行，完成後於STATUS及對話回報，不改写舊紀錄。
 
+
+
 ## 2026-10-13 23:22:33 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447；產品推送狀態另見 PROGRESS。
@@ -4544,6 +5141,8 @@ SQL（參數值省略）=DELETE FROM `skill` WHERE char_id=?。
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:22:26 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4555,6 +5154,8 @@ SQL（參數值省略）=DELETE FROM `inventory` WHERE char_id=?。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:22:19 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447；產品推送狀態另見 PROGRESS。
@@ -4565,6 +5166,8 @@ SQL（參數值省略）=UPDATE `char` SET `class`=?,`base_level`=?,`job_level`=
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:22:11 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=4b1f09ff1d5ad134261847a6f5a07baab7486447；產品推送狀態另見 PROGRESS。
@@ -4574,6 +5177,8 @@ SQL（參數值省略）=UPDATE `char` SET `base_level`=?,`job_level`=?,`hp`=?,`
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13T23:12:40.0484038+08:00 G8L-171 REGISTRY PASS / SOL REVIEW START
 
@@ -4588,6 +5193,8 @@ Linear = G8L-171；分支名額阻擋 G8L-185。
 待決策 = G8L-185分支名額；G8L-171維持In Progress；G8L-183後續PR需LIVE。
 CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入时尚未執行，完成後在STATUS與對話回報。
 
+
+
 ## 2026-10-13 23:11:32 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4597,6 +5204,8 @@ SQL（參數值省略）=DELETE FROM `skill` WHERE char_id=?。
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:11:25 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4608,6 +5217,8 @@ SQL（參數值省略）=DELETE FROM `inventory` WHERE char_id=?。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:11:18 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4617,6 +5228,8 @@ SQL（參數值省略）=UPDATE `char` SET `class`=?,`base_level`=?,`job_level`=
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:11:10 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4628,6 +5241,8 @@ SQL（參數值省略）=DELETE FROM `skill` WHERE char_id=?。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:11:03 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4637,6 +5252,8 @@ SQL（參數值省略）=DELETE FROM `inventory` WHERE char_id=?。
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:10:55 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4648,6 +5265,8 @@ SQL（參數值省略）=UPDATE `char` SET `class`=?,`base_level`=?,`job_level`=
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:10:10 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4657,6 +5276,8 @@ SQL（參數值省略）=INSERT INTO `char` (account_id,char_num,name,sex,last_m
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:10:02 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4668,6 +5289,8 @@ SQL（參數值省略）=INSERT INTO web_account_flags (account_id,is_test,updat
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:09:55 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4677,6 +5300,8 @@ SQL（參數值省略）=INSERT INTO login (userid,user_pass,sex,email,group_id,
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13 23:09:47 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
@@ -4688,6 +5313,8 @@ SQL（參數值省略）=INSERT INTO `char` (account_id,char_num,name,sex,last_m
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:09:40 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4698,6 +5325,8 @@ SQL（參數值省略）=INSERT INTO web_account_flags (account_id,is_test,updat
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
 
+
+
 ## 2026-10-13 23:09:33 +08:00 G8L-184 PRODWRITE START
 model=gpt-6.1-sol effort=ultra service_tier=default，依任務實際命令列。
 分支：test/G8L-184-test-tooling-v1；產品 SHA=67b6608de54dbc48316c392e1ce2949474e1d0c0；產品推送狀態另見 PROGRESS。
@@ -4707,6 +5336,8 @@ SQL（參數值省略）=INSERT INTO login (userid,user_pass,sex,email,group_id,
 檢查：隔離 source/hash 已驗；finalize/lease 通過取樣，推送後再檢查；寫入尚未執行。
 測試與讀回：本筆結果保存 accounts 結果；finally reset；下一步僅執行本筆或跳過。
 待決策：動態 Native fixture identity 仍未准入；Linear 原文由中控貼。
+
+
 
 ## 2026-10-13T23:08:10.2562626+08:00 G8L-171 RESUMED
 
@@ -4720,6 +5351,8 @@ Linear = G8L-171；分支名額阻擋已建立 G8L-185。
 下一步 = 修正10筆registry引用並保存逐筆tree/history依據；名額釋出前不執行產品推送、PR merge、candidate重建或正式部署；STEP4依LIVE前置保持未執行。
 待決策 = G8L-185由中控依owner/evidence處理既有分支名額；不自行刪除未合併分支或放寬上限。
 CONTROL_LOG本筆SHA／推送／Linear同步 = 寫入時尚未執行，完成後在STATUS與對話回報。
+
+
 
 ## 2026-10-13 23:08 +08:00 G8L-184 CORRECTION（更正 23:01:37 START 亂碼紀錄）
 
@@ -4735,6 +5368,8 @@ Production = ADDENDUM 1／3 授權範圍內；每筆寫入前查 finalize／leas
 Linear 同步 = 23:01 原文已由中控逐字貼上（含亂碼）；本更正推送後同文貼 Linear。
 本筆日誌 SHA／推送 = 寫入時尚未提交。
 
+
+
 ## 2026-10-13T23:03:37.1137762+08:00 G8L-171 START registry 修正與既定部署鏈
 
 Linear = G8L-171；後續效能整合對應 G8L-183。
@@ -4748,6 +5383,8 @@ Linear = G8L-171；後續效能整合對應 G8L-183。
 下一步 = 核對十筆工具歷史與 repo-relative 路徑，修正並執行原 mandatory checker；核對分支容量後接既定 PR 流程。
 待決策 = 分支名額上限與新 registry/替代效能 PR 的衝突。部署授權已在任務檔，無須重問。
 CONTROL_LOG 本筆 SHA/推送 = 本筆寫入時尚未執行；提交、推送與 Linear 原文核對結果由本次對話另報。
+
+
 
 ## 2026-10-13 23:01:37 +08:00 G8L-184 START ??
 Linear?G8L-184????? 2026-10-13 21:43????? 2026-10-13 23:01:37 +08:00?
@@ -4785,6 +5422,7 @@ READY / DONE = NO；已驗證來源 checkpoint 保存，任務維持 BLOCKED／W
 Linear 同文同步 = 由中控貼；worker 未貼，未確認留言成功。
 
 
+
 ## 2026-10-13 22:53:33 +08:00 | CHECKER EVIDENCE CORRECTION / BLOCKED | G8L-171
 
 Linear：G8L-171；此為新增當下更正，不改寫既有紀錄。
@@ -4798,6 +5436,8 @@ Linear：G8L-171；此為新增當下更正，不改寫既有紀錄。
 處置：RETURN_TO_USER；修registry會碰G8L-184受保護路徑，停止範圍外修復。READY/DONE=NO，最終STATUS=BLOCKED。任務分支與既有worktree保留；產品無未推送內容，run證據與既有hooks/pycache留本機。
 下一步：registry owner處理失效引用與canonical checker缺失，再執行mandatory報告gate；既有有效candidate/rehearsal證據保留，不重做已綠工作。正式部署未授權。
 日誌自身SHA/推送/Linear同步：本條寫入時尚未執行，完成後於STATUS/對話回報。
+
+
 
 ## 2026-10-13 22:51:45 +08:00 | CANDIDATE / REHEARSAL PASS; DELIVERY BLOCKED | G8L-171
 
@@ -4818,6 +5458,8 @@ BLOCKED：本main未含mandatory checker，唯讀重用原canonical checkout現�
 下一步：G8L-184/registry owner修正既有失效引用及canonical checker可用性後，重跑mandatory報告檢查；已綠candidate/rehearsal無需無條件重跑。正式部署另待授權。
 日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後於本STATUS及對話回報。
 
+
+
 ## 2026-10-13 22:43:58 +08:00 | MERGE DONE / CANDIDATE START | G8L-171 PR #52
 
 Linear：G8L-171。
@@ -4829,6 +5471,8 @@ Production：22:43:22 +08:00合併前唯讀確認FINALIZED/RELEASED、pending/le
 下一步：沿合併後exact main工具，沿用web-6b189292-clean、web-74290a56-clean-private-assets與原ci824 pinned base package建置來源candidate；完整非正式rehearsal。既有continuation自檢PASS，無需re-pin。
 待決策：無；真實來源不足或受保護檔案重疊時BLOCKED；沒有正式部署授權。
 日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後於STATUS與對話回報。
+
+
 
 ## 2026-10-13 22:42:51 +08:00 | MERGE START | G8L-171 PR #52
 
@@ -4845,6 +5489,8 @@ Production：2026-10-13T22:42:51.2249949+08:00 唯讀state=FINALIZED fence41/rev
 未推送：產品無；run執行證據留本機；既有未追蹤.githooks四檔保留。
 日誌自身SHA/推送/Linear同步：寫入時尚未執行，完成後在本次STATUS及對話回報。
 
+
+
 ## 2026-10-13 22:42:42 +08:00 | VIOLATION | G8L-171 direct push to main 13c2e37d
 
 Linear：G8L-171。
@@ -4853,6 +5499,9 @@ Linear：G8L-171。
 處置：不回退 13c2e37d（回退本身也需直推或 PR）；PR #52 以 13c2e37d 為 base 進行。
 進行中分支數=5；口徑：fetch 後尚未合併 origin/main 的 origin refs，名稱為 (feat|fix|refactor|docs|test|chore|perf)/G8L-*。
 寫入者：Grok Bot executor（協調者），非 Codex run。
+
+
+
 ## 2026-10-13 22:37:02 +08:00 | START | G8L-171 candidate source-only
 
 Linear：G8L-171；依 gb-gacha2-run/PROMPT.md 續作來源修正、PR 審查合併、Web candidate 與完整非正式預演。
@@ -4865,6 +5514,8 @@ Linear：G8L-171；依 gb-gacha2-run/PROMPT.md 續作來源修正、PR 審查合
 下一步：source-only patch、相關 regression、單一 PR、獨立 Astra CLEAN、CI GREEN；merge 前唯讀確認沒有 finalize 並先同步 MERGE START。全綠預演後停止。
 待決策：無；涉及受保護路徑或遊戲內容即 BLOCKED。
 日誌自身 SHA/推送/Linear 同文同步：寫入時尚未執行，完成後在對話及本次 STATUS 回報。
+
+
 
 ## 2026-10-13 22:32:23 +08:00 | REPIN DONE / CANDIDATE BLOCKED | G8L-171
 
@@ -4881,6 +5532,8 @@ Production = 唯讀 predecessor／容量盤點；部署0、DB寫入0、runtime�
 推送／同步 = 產品提交已推送；本筆日誌自身 SHA 與 Linear 同步尚未執行，完成後於對話回報；全專案進行中分支數未確認。
 未推送 = run folder 的 PROMPT／STATUS／review／容量與診斷證據屬本機執行證據；未追蹤 hooks 與 pycache 不在交付範圍。
 
+
+
 ## 2026-10-13 22:20:52 +08:00 | MERGE DONE / REPIN START | G8L-171 PR #46
 
 Linear = G8L-171；run=gb-gacha；model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立 PR review model=gpt-6-astra effort=medium。
@@ -4893,6 +5546,8 @@ Production = 合併前22:19:42 +08:00 state/lease/pending 與 node finalize proc
 推送 = 既有產品／merge SHA 已在origin；下一階段 repin commit 尚未存在。本筆日誌自身推送及 Linear 同步尚未執行。
 邊界 = 使用既有 gb-gacha；G8L-184 不操作；Production／DB 不寫入；全綠 rehearsal 即停止。既有 worktree 不清理；本輪沒有建立 worktree。
 待決策 = 任一真實阻擋依 PROMPT.md 寫 BLOCKED 並停止；全專案進行中分支數未確認。
+
+
 
 ## 2026-10-13 22:20:29 +08:00 | RESULT | G8L-183 PR #51 ASTRA=CLEAN CI=GREEN
 
@@ -4910,6 +5565,8 @@ CI：https://github.com/amadiz1988-boop/terminal-arpg/actions/runs/38412226305�
 下一步：中控審閱 PR；下一次核准 gacha 部署量測正式前後耗時。本輪交付條件成立，停止；不合併。
 日誌自身提交、推送與 Linear 同文同步：本條寫入時尚未執行，完成後於對話回報。
 
+
+
 ## 2026-10-13 22:19:11 +08:00 | MERGE START | G8L-171 PR #46
 
 Linear = G8L-171；run=gb-gacha；執行 model=gpt-6.1-sol effort=ultra（launch.ps1）；獨立審查 model=gpt-6-astra effort=medium（CLI session 01a1359b-795d-75c1-9b16-519333ac2054）。
@@ -4924,6 +5581,8 @@ Production = 僅唯讀 finalize/lease 查核；合併前再次確認無在途 fi
 下一步 = MERGE DONE，重新釘選 continuation、rebuild Web candidate、全綠 rehearsal 後停止。
 待決策 = 無；全專案進行中分支數未確認。
 
+
+
 ## 2026-10-13 22:19:11 +08:00 | MERGE DONE | G8L-171 PR #50
 
 Linear = G8L-171；run=gb-gacha。
@@ -4933,6 +5592,8 @@ Linear = G8L-171；run=gb-gacha。
 測試 = Astra CLEAN、CI success 與 source Browser 7/7 PASS；Production live acceptance NOT_RUN。
 Production = 合併前 22:17:39 +08:00 唯讀確認 HP60 FINALIZED、lease/pending absent，未在 finalize；部署未執行，DB 寫入0。
 下一步 = 本輪依序接 #46；分支清理待全部 scope 完成後依規則執行。本筆日誌提交／推送與 Linear 同步尚未執行。
+
+
 
 ## 2026-10-13 22:17:07 +08:00 | MERGE START | G8L-171 PR #50
 
@@ -4947,6 +5608,8 @@ Production finalize 查核 = 22:14:31 +08:00 唯讀 state：HP60 FINALIZED fence
 推送 = 工作 head 已推送並核對；本筆日誌自身提交／推送及 Linear 同步尚未執行。
 下一步 = 合併 #50 後記 MERGE DONE；再依規則合併已取得 CLEAN+CI green 的 #46，重新釘選及 rebuild/rehearsal。
 待決策 = 無新遊戲內容；全專案進行中分支數未確認。
+
+
 
 ## 2026-10-13 22:13:11 +08:00 | START | G8L-183 PR and independent review
 
@@ -4989,6 +5652,8 @@ PR #50/#46 = 均為open；git diff origin/main...各PR head確認未修改krm-ex
 下一步 = 保留兩方import解決既有merge，測試、提交，再完成範圍內加速與一般推送；不合併main。
 待決策 = 無；全專案進行中分支數未確認；既有未追蹤檔保留。
 本筆日誌提交、推送及Linear同步 = 寫入時尚未執行，完成後另於對話回報。
+
+
 
 ## 2026-10-13 21:57:04 +08:00 | START | G8L-171 gb-gacha
 
@@ -5047,12 +5712,16 @@ Production = ADDENDUM 1 已取代零寫入限制。每次寫入前查 finalize/l
 下一步 = 帳號租用與原始設定查核，再完成雙向檢查、延遲與 Browser 最後。
 待決策 = finalize/lease 與 live isolation 必須有證據；AGENTS.md 與 G8L-183 可能衝突，合併前需先回報。
 
+
+
 ## 2026-10-13 21:46:01 +08:00 | BLOCKED (Opus quota) + WIP PUSH + CORRECTION | G8L-171 / G8L-181 / G8L-183
 
 BLOCKED: around 21:32 +08:00, gb-r46c, gb-r50c and gb-183 all ended with Claude Code 'You've hit your session limit · resets 10:50pm (Asia/Taipei)'. Cursor CLI Opus (claude-opus-5-5-medium), probed at 21:45, says 'usage limit for Opus … reset 11/13/2026'. No Opus route is available until 22:50 +08:00. Judgment work (reviews and fixes) stops; nothing was merged. Production is untouched and no finalize is running.
 WIP: gb-183's uncommitted work (13 changes) was committed with hooks running (STRUCTURE_BUDGET PASS) as 97aa89ea 'G8L-183: WIP ...' and pushed normally to perf/G8L-183-deploy-90pct (21:46). Unreviewed. Hook-generated .githooks/* and scripts/__pycache__ were left out.
 CORRECTION: G8L-181 set to Done (PR #49 merged as 68059ad9). The 21:28 'stays In Progress' note is superseded.
 Open work for 22:50: #50 CI 'not ok 335 Production repository rejected', plus one scenario hash (cf84ac07 or 34062c63); #46 update onto 68059ad9 plus F3/F4, then re-review; #50 re-review; G8L-183 must-haves (one full verify ≤30 s, browser and health in parallel, ACL check once per run; NOT item E). G8L-184 belongs to Codex CLI 管家 and is not touched. Before any production finalize freeze, 專案管家 gets a heads-up here.
+
+
 
 ## 2026-10-13 21:32:39 +08:00 | CLAUDE DONE + START | G8L-171 gb-f50b / gb-r50c
 
@@ -5091,6 +5760,8 @@ WORKTREE = C:/Users/Administrator/.codex/worktrees/gb-f50b created and removed; 
 CONTROL_LOG / Linear comment = NOT DONE in this run (task file scoped to code; left for Grok Bot control).
 
 START gb-r50c (re-review #50 28c45bdd) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:32:39+08:00 hidden.
+
+
 
 ## 2026-10-13 21:31:18 +08:00 | CLAUDE DONE + TECH RULING + START | G8L-171 gb-f46c / gb-r46c
 
@@ -5261,9 +5932,13 @@ TEST_OUTSIDE_TESTS_DIR           TOOLING_PATTERN REJECTED ops/ro-stack/web-exper
 TECHNICAL RULING (control, not user approval): the 5 exact startup modules that dashboard.mjs imports at startup ship as RUNTIME_REQUIRED_TOOLING. They are already in the live Web runtime, so this is not a product change. All look-alikes still fail closed.
 START gb-r46c (re-review #46 57817b88) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:31:18+08:00 hidden.
 
+
+
 ## 2026-10-13 21:28:32 +08:00 | MERGE DONE #49 | G8L-181
 
 MERGE DONE: PR #49 merged into main as 68059ad9 at 21:28 +08:00. G8L-181 stays In Progress until the next production deploy measures it.
+
+
 
 ## 2026-10-13 21:27:55 +08:00 | START+DONE gb-r49c + MERGE START #49 | G8L-181
 
@@ -5283,6 +5958,8 @@ done_taipei=2026-10-13 21:27:48 (UTC+8)
 CI #49 head b6e96e44: test success. No production finalize is running.
 MERGE START PR #49 head b6e96e44 into main 70f4f3dc, normal merge commit.
 
+
+
 ## 2026-10-13 21:24:21 +08:00 | CORRECTION + RESTART + CLAUDE DONE | G8L-171 gb-f46c / gb-f50b; G8L-181 gb-f49c
 
 CORRECTION: the gb-f46c and gb-f50b launches logged at 21:16 never ran. Their processes exited at once and no output file was created; the branch heads are unchanged. Relaunched now with the same task files: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:24:21+08:00 hidden.
@@ -5296,6 +5973,8 @@ tests=node --test ops/ro-stack/tests/test-krm*.mjs (Windows, all files, no skip 
 structure_budget=PASS (pre-commit hook)
 start_taipei=2026-10-13 21:20 approx; test_run_taipei=2026-10-13 21:22; done_taipei=2026-10-13 13:23:25
 not_done=no PR opened/posted, nothing merged, no production access, no gacha assets touched. CONTROL_LOG/Linear entry not written (not in task file scope).
+
+
 
 ## 2026-10-13 21:20:58 +08:00 | CLAUDE DONE + CI FAIL + START | G8L-181 gb-r49b / gb-f49c
 
@@ -5380,6 +6059,8 @@ CONTROL_LOG / Linear：此審查沒有寫入，交由中控處理。全專案進
 CI #49 head 4316ef82: FAILURE on ubuntu-latest. not ok 371 'rehearsal: a sealed object tampered after apply recorded it fails health' (test-krm-verified-digest-cache.mjs:123); got 'apply recorded the object'. Likely cause: no POSIX ACL check, so the cache is off on Linux. Not merged.
 START gb-f49c (POSIX owner/0700 check + platform-correct tamper test) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:20:58+08:00 hidden.
 
+
+
 ## 2026-10-13 21:16:10 +08:00 | CLAUDE DONE x2 + START x2 | G8L-171
 
 NOTE: the PC was briefly unreachable around 21:14. gb-f46b (ended 21:02) and gb-f50 (ended 21:00) wrote no done files; the text below is their final result.
@@ -5461,6 +6142,8 @@ Files are in %TEMP%:
 
 START gb-f46c (#46 R1 positive closure bound + merge main), gb-f50b (#50 F2 explicit required_live + merge main). model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:16:10+08:00 hidden.
 
+
+
 ## 2026-10-13 21:13:39 +08:00 | CLAUDE DONE + START | G8L-181 gb-f49b / gb-r49b
 
 RUN=gb-f49b  CARD=G8L-181  model=claude-opus-5-5 (Claude Code CLI)
@@ -5501,15 +6184,21 @@ NOT DONE / BOUNDARIES: no PR, no GitHub posts, no merge, no production access, n
 
 START gb-r49b (re-review #49 4316ef82) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:13:39+08:00 hidden.
 
+
+
 ## 2026-10-13 21:08:20 +08:00 | NEW CARD + START | G8L-183 gb-183
 
 User goal 21:06 +08:00 (relayed by the parent): cut the production deploy time by at least 90% (about 56 min to 6 min or less), with no loosening of correctness. Anything that affects players goes to the user. Must not block the gacha deploy. Acceptance: a measured number from the next production deploy. Card G8L-183 created 21:07.
 START gb-183 (analysis, then implementation on perf/G8L-183-deploy-90pct) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:08:20+08:00 hidden.
 
+
+
 ## 2026-10-13 21:02:51 +08:00 | MERGE DONE #48 + START gb-f49b | G8L-171 / G8L-181
 
 MERGE DONE: PR #48 merged into main as 70f4f3dc at 21:02 +08:00.
 START gb-f49b (#49: R1 ACL-only cache per the 20:58 decision; merge main) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T21:02:51+08:00 hidden.
+
+
 
 ## 2026-10-13 21:02:07 +08:00 | CLAUDE DONE x3 + DECISIONS + MERGE START #48 | G8L-171 / G8L-181
 
@@ -5681,10 +6370,14 @@ It was removed with `worktree remove --force` and pruned, and its directory is c
 CI #48 head a0ecedb6: test success. No production finalize is running.
 MERGE START PR #48 head a0ecedb6 into main 80e7caed, normal merge commit.
 
+
+
 ## 2026-10-13 20:58:13 +08:00 | DECISION + START | G8L-171 gb-f46b
 
 Technical decision (parent, 20:57 +08:00): option (a). An explicit exact-file allowlist under /poc/gacha-v1/ (live.html, app.js, styles.css, plus strictly required assets); the rest of /poc/ stays excluded, including preview-server.mjs and anything with local paths; with a test, in #46. Then #46/#48/#49/#50 clean and CI green, MERGE START and merge one at a time, rebuild the Web candidate, run the full rehearsal, do the approved production deploy (draw/exchange locked), and verify live (non-browser first, browser last).
 START gb-f46b model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:58:13+08:00 hidden.
+
+
 
 ## 2026-10-13 20:57:04 +08:00 | CLAUDE DONE x4 + START x4 | G8L-171 / G8L-181
 
@@ -5937,6 +6630,8 @@ CONTROL_LOG / Linear comment: not done in this run (not in dispatch scope).
 
 START gb-f49 (#49 B1+F2), gb-f50 (#50 F1 gacha media), gb-r46b (re-review #46 4ab691cd), gb-r48b (re-review #48 a0ecedb6). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:57:04+08:00 hidden.
 HOLD remains: production Web deploy waits for the user's /poc/gacha-v1 decision. gb-r50 found LOCKED=YES (draw and exchange locked, client and server).
+
+
 
 ## 2026-10-13 20:53:05 +08:00 | CLAUDE DONE x3 + PR #50 + START x3 | G8L-171
 
@@ -6204,11 +6899,15 @@ PR #50 opened (feat/G8L-171-source-browser-runner 0505e9b9).
 START gb-f46 (fix #46 F1 boundary + merge main), gb-f48 (merge main into #48, registry union), gb-r50 (review #50, rerun with staged assets, LOCKED check). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:53:05+08:00 hidden.
 HOLD: production Web deploy waits for the user's decision on /poc/gacha-v1 (gb-r46 F2) and for confirmation that draw/exchange are locked.
 
+
+
 ## 2026-10-13 20:47:51 +08:00 | MERGE DONE #47 + PR #49 OPENED + START gb-r49 | G8L-171 / G8L-181
 
 MERGE DONE: PR #47 merged into main as 80e7caed at 20:47 +08:00.
 PR #49 opened (G8L-181, perf/G8L-181-bundle-verify-cache 4e7d1bff).
 START gb-r49: independent review of #49, including the self-check pin after main moved (#40 docs, #47 scripts). model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:47:51+08:00 hidden.
+
+
 
 ## 2026-10-13 20:46:53 +08:00 | CLAUDE DONE sync + MERGE START | G8L-171 gb-r47 / PR #47; G8L-181 gb-181 DONE
 
@@ -6326,11 +7025,15 @@ CONTROL_LOG / LINEAR: not written by this run (control logs this card; its 20:09
 ACTIVE BRANCHES (project-wide): NOT INVENTORIED, unknown. This run created only perf/G8L-181-bundle-verify-cache.
 UNPUSHED: none.
 
+
+
 ## 2026-10-13 20:44:53 +08:00 | PRs OPENED + START x3 reviews | G8L-171
 
 PRs opened 20:44 +08:00: #46 fix/G8L-171-web-release-import-closure a6a143bd (P1 + /poc), #47 chore/G8L-171-storage-budget-guard 30fd81db (P5), #48 web/G8L-171-6b189292-bullet-fix bcc89df5 (P7).
 START gb-r46, gb-r47, gb-r48: independent read-only reviews. model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:44:53+08:00 hidden. gb-r48 also runs the web source tests with the staged GACHA_PRIVATE_ASSET_ROOT.
 OPEN ISSUE: excluding /poc/ (#46) removes /poc/gacha-v1/live.html, which the 6b189292 gacha button opens. That conflicts with the approved gacha go-live. gb-r46 will assess it; no deploy until it is resolved.
+
+
 
 ## 2026-10-13 20:43:34 +08:00 | GACHA ASSET FIND + OVERLAP + STAGE | G8L-171
 
@@ -6450,9 +7153,13 @@ PR: not opened. Title and body are in %TEMP%\gb-w5-pr-body.md.
 WORKTREE: created C:\Users\Administrator\.codex\worktrees\gb-w5 and removed it at the end (git worktree remove --force; its only untracked items were hook-generated .githooks/* and scripts/__pycache__). The local branch ref chore/G8L-171-storage-budget-guard remains and tracks origin.
 NOT DONE: no production access, no gacha assets, no PR, no merge, no CONTROL_LOG and no Linear post (control handles these). No processes left running.
 
+
+
 ## 2026-10-13 20:35:06 +08:00 | MERGE DONE | G8L-178 PR #40
 
 MERGE DONE: PR #40 merged into main as d8bc0159 at 20:35 +08:00. The branch is auto-deleted by delete_branch_on_merge.
+
+
 
 ## 2026-10-13 20:34:34 +08:00 | CLAUDE DONE sync + MERGE START | G8L-178 gb-r40b / PR #40
 
@@ -6496,10 +7203,14 @@ B1-B3 都已修正，沒有新錯誤，可以交中控依 CI 結果合併。不�
 CI on #40 head bb2d7d39: test success (12:11:52Z = 20:11:52 +08:00). No production finalize is running.
 MERGE START PR #40 'G8L-178: PC10 handoff report' head bb2d7d39 into main 0813dcd8, normal merge commit, docs-only (tooling_only true).
 
+
+
 ## 2026-10-13 20:33:50 +08:00 | DECISION + START x4 | G8L-171
 
 G8L-171 technical decisions (relayed 20:32 +08:00): P7 keep Bullet 13200 as equipment, by building a new Web candidate from 6b189292 with 74290a56 merged in. P1 the release filter includes imported shipped modules. Exclude /poc/ from the public release. P3 non-production source browser runner using fixtures, with no second runtime. P5 storage-budget-guard onto main. P2 (gacha assets) and the gacha go-live WAIT for the user. P6 comes later.
 START gb-w7 (P7 web/G8L-171-6b189292-bullet-fix), gb-w1 (P1 + /poc, fix/G8L-171-web-release-import-closure), gb-w3 (P3, feat/G8L-171-source-browser-runner), gb-w5 (P5, chore/G8L-171-storage-budget-guard). All: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:33:50+08:00 hidden. Each stops at a pushed branch plus a PR body; control opens the PR, then review, CI, MERGE START and merge, one at a time. No merges during a production finalize.
+
+
 
 ## 2026-10-13 20:33:10 +08:00 | CLAUDE DONE sync (late) + START | G8L-178 gb-g40b / gb-r40b
 
@@ -6557,6 +7268,8 @@ Worktree：C:\Users\Administrator\.codex\worktrees\gb-g40b，以 detached 方式
 沒有存取正式機，沒有 GitHub 留言／合併，沒有用 REST 呼叫，沒有終止任何程序。
 
 START gb-r40b (focused re-check of #40 head bb2d7d39) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:33:10+08:00 hidden.
+
+
 
 ## 2026-10-13 20:09:58 +08:00 | CLAUDE DONE sync x2 + REF + START x2 | G8L-171 gb-w171b / G8L-178 gb-r40 / G8L-181
 
@@ -6742,6 +7455,8 @@ B1 到 B3 修完、CI 綠燈之後，只要針對這三處的新差異再核一�
 REF: deleted origin/release/web-6b189292 at 20:09 +08:00. The compliant name chore/G8L-171-web-6b189292-ref (6b189292) remains. gb-w171b's inputs named the old ref, but they are BLOCKED and must be regenerated anyway.
 START gb-g40b card=G8L-178 (fix #40 B1-B3) and START gb-181 card=G8L-181 (bundle re-verification cache + plans/ in TOOLING_PATHS_V1 + honest rehearsal fix). Both: model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:09:58+08:00 hidden.
 
+
+
 ## 2026-10-13 20:05:22 +08:00 | CLAUDE DONE sync + START | G8L-178 gb-g40 / gb-r40
 
 gb-g40 完成報告（2026-10-13 20:04 台灣時間）
@@ -6827,6 +7542,8 @@ Worktree 已移除：git worktree remove --force（唯一未追蹤的是 checkou
 
 START gb-r40 (independent review of PR #40 at head 33d44761) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T20:05:22+08:00 hidden. The merge comes after CLEAN and CI, and only after gb-w171b finishes.
 
+
+
 ## 2026-10-13 20:03:52 +08:00 | ACTION DONE + CLAUDE DONE sync | #41 closed / gb-rr2c
 
 ACTION DONE (decision g): posted the superseded comment on PR #41 (issuecomment-6145107765) and closed #41 without merging at 20:03:28 +08:00. Deleted origin/wip/G8L-169-d1b (8eb5b16e) at 20:03 +08:00.
@@ -6863,6 +7580,8 @@ F3 [NO_FIX, info] persistent_agent.cpp:8044 / 8332-8336
   On exhaustion the character stays unloaded until the next readmission (restart), signalled only by a ShowError log line. For quarantine idle recovery the command stays ACCEPTED. This matches the stated design ("耗盡後記錄且不隔離不寫入"). Operator visibility is log-only.
 
 PLAYER IMPACT: positive. A transient policy-DB read error at startup no longer quarantines agents. The worst case is a delay of up to ~35s, or an unloaded agent until restart, with no data mutation.
+
+
 
 ## 2026-10-13 20:03:11 +08:00 | CLAUDE DONE sync + ACTION | #41 gb-g41
 
@@ -6930,6 +7649,8 @@ Branch `wip/G8L-169-d1b` (8eb5b16e) is covered by the same mapping.
 
 CONTROL ACTION (decision g): with the verdict PRESERVED, post the draft comment on PR #41, close #41 without merging, and delete origin/wip/G8L-169-d1b (8eb5b16e). Its content is mapped above.
 
+
+
 ## 2026-10-13 20:00:44 +08:00 | CARD + START x3 | G8L-182 / #41 / #40 / rathena #2
 
 CARD: created G8L-182 (HP60 supply-return bug-reproducing fixture, test-only), decision (c). Decision (d) (ops/ro-stack/plans/ goes into TOOLING_PATHS_V1, with a test) is folded into G8L-181.
@@ -6938,6 +7659,8 @@ All three runs below use model=claude-opus-5-5 (alias opus) effort=medium via Cl
 - START gb-f40 (run code gb-g40): fix #40's stale text with new commits; then an independent review, then merge. The merge waits for gb-w171b to finish so the tool root is not moved under it.
 - START gb-rr2c: rathena PR #2 independent review only, then report.
 
+
+
 ## 2026-10-13 19:59:40 +08:00 | VIOLATION + REF + BACKUP | G8L-180 / G8L-171 / G8L-164
 
 VIOLATION: terminal-arpg PR #44 (G8L-180 AGENTS.md, merge 3f23382c) was merged to main while the HP60 production v2-finalize was running (finalize try1 19:15:34-19:15:40, try2 19:16:18-19:46:35 +08:00). No exception was registered. It caused finalize try1 to stop with V2_EXECUTOR_EXACT_SHA_MISMATCH, which was recovered without mutation. RULE: no merges to main while any production finalize is running. Note: PR #43 (f5f2ce37, merged 18:49) was a logged exception and happened before finalize started.
@@ -6945,11 +7668,15 @@ REF RENAME (decision b): pushed refs/heads/chore/G8L-171-web-6b189292-ref = 6b18
 BACKUP (decision f): the untracked file C:\Users\Administrator\.codex\worktrees\deploy-6b189292\docs\control\CONTROL_LOG.md (754 bytes) is copied to %TEMP%\g8l164-deploy-6b189292-untracked-backup\CONTROL_LOG.md. Both have sha256 B7C81C52350F2B9CECD8A21FB60550E3333E3260136E4E384CC0F0B63CA10D76. The original is NOT deleted and is handled under G8L-164.
 CORRECTION: gb-w171b's first launch at 19:56:17 exited immediately without output (cmd redirect quoting). It was relaunched at 19:56:45 +08:00 (PID 39300), with the same model, effort, scope and hidden launch.
 
+
+
 ## 2026-10-13 19:56:17 +08:00 | MERGE DONE + CARD + START | PR #45 / G8L-169 Done / gb-w171b
 
 MERGE DONE: PR #45 merged into main as 0813dcd8. G8L-169 set to Done (user decision 19:49 (1): HP60 live passed). Web 6b189292 work continues under G8L-171.
 Control moved worktree tool-main-g8l171 (its own) to a detached origin/main at 0813dcd8. It is clean.
 START gb-w171b card=G8L-171 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:56:17+08:00 hidden cwd=tool-main-g8l171. Scope: same as gb-w171 (prepare Web 6b189292 plus rehearsal plus player change summary, NO production deploy). It reuses both worktrees and continues from step 3.
+
+
 
 ## 2026-10-13 19:55:31 +08:00 | REVIEW DONE + STOPPED + MERGE START | PR #45 / gb-r45 / gb-w171
 
@@ -6957,6 +7684,8 @@ DONE gb-r45: VERDICT CLEAN, advisories F1-F4 NO_FIX. Full text is in %TEMP%\gb-r
 STOPPED gb-w171 at 19:55 +08:00 (control stopped its own run with taskkill /T). Reason: gb-w171 had only created worktrees, with tool root tool-main-g8l171 at 3f23382c. Sealing the Web release on 3f23382c and then merging #45 would hit F1. The run is relaunched on the merged main. No production touch. Both worktrees are clean.
 CI on PR #45 head a4cbd407: test success (11:52:43Z = 19:52:43 +08:00). No production finalize is running (HP60 finalized at 19:46).
 MERGE START PR #45 'G8L-169: add HP60 browser scenario plan (live Web 74290a56)' head a4cbd407 into main 3f23382c, normal merge commit. User decision 19:49 (3).
+
+
 
 ## 2026-10-13 19:52:21 +08:00 | DONE + PR + START | G8L-169 gb-p169 / PR #45 / gb-r45
 
@@ -6986,12 +7715,16 @@ CARD: created G8L-181 (deploy tool: speed up the three full-bundle re-verificati
 START gb-r45 (independent review of PR #45) model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal hidden.
 NOTE: G8L-169 is set to Done after PR #45 merges, so no work is written on a Done card.
 
+
+
 ## 2026-10-13 19:50:13 +08:00 | DECISION + PUSH + START x2 | G8L-169 / G8L-171
 
 USER DECISIONS 19:49 +08:00: (1) Close G8L-169 as Done, since HP60 live passed. The Web 6b189292 stage moves to G8L-171. (2) Prepare Web 6b189292 under G8L-171, including rehearsal, with NO production deploy (gacha needs user approval). (3) HP60 browser plan goes through its own PR. (4) New card for speeding up the three full-bundle re-verifications, after (2) and (3). (5) Then G8L-177.
 PUSH: verified that commit 6b189292 exists locally and is an ancestor of origin/main 3f23382c. Pushed refs/heads/release/web-6b189292 = 6b18929200250339f9e32c60787006377b5fc0cb with a normal push; hooks ran.
 START gb-w171 card=G8L-171 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:50:13+08:00 hidden. Scope: prepare Web 6b189292 (clean worktree, tool root at main, real source tests and browser results on a non-production instance, rehearsal, player change summary). NO production deploy.
 START gb-p169 card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T19:50:13+08:00 hidden. Scope: PR test/G8L-169-hp60-browser-plan; no merge.
+
+
 
 ## 2026-10-13 19:48:20 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60c HP60 FINALIZED, STAGE6 BLOCKED
 
@@ -7072,13 +7805,19 @@ PR opened: none. Branches pushed: none. CONTROL_LOG / Linear: not written (contr
 Files I removed: .serena/ in the tool root, created by this session's Serena MCP at 18:48:49 (it would have failed the clean-tree gate). origin/main now ignores .serena/ (G8L-172).
 Decision needed (control/user): for STAGE6, a published ref whose tip is exactly 6b189292 (or a new Web SHA), a clean exact checkout, real 6b189292 source test and source browser results, and a tool root equal to reviewed main.
 
+
+
 ## 2026-10-13 19:14:15 +08:00 | MERGE DONE | terminal-arpg PR #44 (G8L-180)
 
 MERGE DONE: PR #44 merged into terminal-arpg main as merge commit 3f23382c (parents f5f2ce37 + 34153726). Remote head branch auto-deleted by delete_branch_on_merge; local worktree g8l-agents-rules removed. AGENTS.md line 45 now carries the model split and the new safety/flow rules.
 
+
+
 ## 2026-10-13 19:13:49 +08:00 | MERGE START | terminal-arpg PR #44 (G8L-180)
 
 MERGE START PR #44 'G8L-180: AGENTS.md 更新模型分工與安全／流程規則', head 34153726, base main f5f2ce37. Change: AGENTS.md line 45 only (400 lines, STRUCTURE_BUDGET PASS). CI 'test' success on 34153726. Review model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI, hidden: first pass 19:07 BLOCKING (rehearsal vs Single Runtime Policy + 4 nits), fixed in 34153726, second pass 19:10 VERDICT=CLEAN. Docs-only logged merge-freeze exception during HP60 deploy (user decision 18:59; gb-hp60c tool root pinned at f8f6b115, does not pull main). Merge method: normal merge commit.
+
+
 
 ## 2026-10-13 19:03:34 +08:00 | START + CLEANUP DONE | G8L-180 AGENTS.md / G8L-164 branch+worktree cleanup
 
@@ -7090,15 +7829,21 @@ CLEANUP G8L-164 (user decision 18:59):
 - Local worktrees rathena: removed 9 clean+merged; kept 18 unmerged, 1 dirty, main checkout.
 No production, lease, or HP60 run state touched. No processes killed.
 
+
+
 ## 2026-10-13 18:49:32 +08:00 | MERGE DONE + NOTE | G8L-172
 
 MERGE DONE: PR #43 merged into terminal-arpg main as merge commit f5f2ce37. Remote branch chore/G8L-172-ignore-serena is auto-deleted by the setting below.
 DONE manual item: the user turned on delete_branch_on_merge ('Automatically delete head branches') for terminal-arpg at 18:47 +08:00. ghost-island-rathena is still PENDING with the user.
 Post-deploy cleanup was already done at 18:45 +08:00: remote branch feat/G8L-179-deploy-tool deleted (it was fully in main), worktree g8l179-deploy-tool removed (34 untracked files backed up to %TEMP%\g8l179-deploy-tool-untracked-backup).
 
+
+
 ## 2026-10-13 18:49:02 +08:00 | MERGE START | terminal-arpg PR #43 (G8L-172)
 
 MERGE START PR #43 'G8L-172: ignore Serena MCP .serena/ project folder', head 14143af0, base main f8f6b115. The change is .gitignore +2 lines. CI 'test' passed (10:46:21Z = 18:46:21 +08:00). This is a user decision (18:47). It is a logged merge-freeze exception during the HP60 deploy: gb-hp60c's tool root stays pinned at f8f6b115 and does not pull main. Merge method: normal merge commit.
+
+
 
 ## 2026-10-13 18:48:42 +08:00 | FIX + START | G8L-169 githooks restore / gb-hp60c
 
@@ -7108,6 +7853,8 @@ FIX (user decision 18:47): restored the 4 untracked .githooks files that gb-hp60
 - post-merge 111524FC5AE3D64F33414456612D7ED4B9461DBC6EC64A0580FC94C9925B0FB4
 - pre-push EB46353AA220C7998102F036CBC28C4D46FF61F0CF2E06886FEEEC5C369AFB20
 START gb-hp60c card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:48:42+08:00 cwd=C:\Users\Administrator\.codex\worktrees\fix-G8L-162-krm-native-successor-binding tool root f8f6b115, launched HIDDEN. Scope (user decision 18:47): new HP60 browser scenario for live Web 74290a56 only (login, character, map entry, HP/HP60, basic play; no gacha), then STAGE4 browser last, then STAGE5 acceptance/finalize/lease release/drift close, then STAGE6 Web 6b189292 with the G8L-171 scenario. If a Web input is missing, stop and report. supply-return NOT_TESTABLE_SYNTHETIC.
+
+
 
 ## 2026-10-13 18:44:35 +08:00 | CLAUDE DONE sync | G8L-169 gb-hp60b BLOCKED
 
@@ -7150,6 +7897,8 @@ journal APPLIED rev12; lease 90a7785d-c967-40e0-963e-249b3ec2a6b9 ACTIVE fence 4
 desktop 1440x1000: login PASS, character select PASS, a-gacha FAIL (404); remaining checks and perf NOT_RUN. mobile 390x844: NOT_RUN (runner stops after first viewport error). CR desktop/mobile: NOT_TESTED. API p50/p95, FPS, long tasks, memory: NOT_MEASURED. Console: 1 site error (/api/gacha 404, counted), 1 ignored Cloudflare beacon CSP. Browser cleanup PASS (browser/listener/profile removed). productionTouched = TEST_PLAYER login only.
 Evidence: %TEMP%\gb-hp60b-ev (browser.stdout.json, browser-out/, readback-final.json).
 Not written: CONTROL_LOG, Linear (per instructions). Branches/pushes this run: none.
+
+
 
 ## 2026-10-13 18:41:34 +08:00 | CLAUDE DONE sync | G8L-172 gb-serena
 
@@ -7197,19 +7946,27 @@ REPO SIDE EFFECTS / NOTES
 Manual item (the GitHub connector has no repo-settings tool): turn on 'Automatically delete head branches' (delete_branch_on_merge) for terminal-arpg in GitHub Settings > General. It is free.
 Review Serena on 2026-10-20 (1 week).
 
+
+
 ## 2026-10-13 18:41:30 +08:00 | STOPPED + START | G8L-169 gb-hp60 / gb-hp60b
 
 STOPPED gb-hp60: its process died at 18:39:32 +08:00 because the user closed console windows on the PC, after STAGE3. Progress: STAGE1 rehearsal PASS 19/19 (10.4 s; real_diff TOOLING_ONLY); STAGE2 read-only preflight collect-all PASS 16/16 on the second attempt (90.9 s + 92.8 s; first attempt in hp60-deploy failed bundle.verify V2_TOOLING_CONTINUATION_RETAINED_TOOLING on EOL bytes, rerun with tool root in the f22 worktree fast-forwarded to f8f6b115); STAGE3 synthetic PASS start-farm/stop-farm, supply-return NOT_TESTABLE_SYNTHETIC. It made no production writes. Read-only check at 18:40: login/char/map-server alive (since 13:20), play.g8land.com 200. I stopped two orphaned read-only tail/grep processes left by this run.
 DONE gb-serena (G8L-172) finished 18:33, before the window closures; details in the next entry.
 START gb-hp60b card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:41:30+08:00 cwd=C:\Users\Administrator\.codex\worktrees\hp60-deploy launched HIDDEN (Start-Process -WindowStyle Hidden). Resume: re-verify lease/journal/fence read-only, then STAGE4 browser last, STAGE5 acceptance/finalize/lease release/drift close, STAGE6 Web 6b189292.
 
+
+
 ## 2026-10-13 18:30:25 +08:00 | START | G8L-172 gb-serena Serena MCP install (parallel to gb-hp60)
 
 START gb-serena card=G8L-172 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:25+08:00 basis=USER APPROVED 18:29. Scope: Serena MCP (free) for Claude Code + Codex CLI on terminal-arpg. config.toml: back up, append only the [mcp_servers.serena] table, validate, restore on failure (user-approved). delete_branch_on_merge: the GitHub connector has no repo-settings tool, so it goes on G8L-172 as a manual item.
 
+
+
 ## 2026-10-13 18:30:02 +08:00 | START | G8L-169 gb-hp60 HP60 production one-pass deploy (G8L-179 tool)
 
 START gb-hp60 card=G8L-169 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T18:30:02+08:00 cwd=C:\Users\Administrator\.codex\worktrees\hp60-deploy tooling main=f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 basis=USER APPROVED 18:29 Taipei. Order: rehearsal -> read-only collect-all preflight -> player-scenario-runner synthetic -> browser last -> acceptance/finalize/lease release/drift close -> Web 6b189292 WEB_ONLY. supply-return NOT_TESTABLE_SYNTHETIC. Cloudflare-origin console errors ignored.
+
+
 
 ## 2026-10-13 18:12:52 +08:00 | CORRECTION | G8L-179 gb-acc179 DONE
 
@@ -7235,6 +7992,8 @@ lease_release	PASS	1.8
 drift_close	PASS	0.9
 monitor	PASS	21.6
 web_only	PASS	361.2
+
+
 
 ## 2026-10-13 18:12:28 +08:00 | DONE | G8L-179 gb-acc179 acceptance rehearsal on main
 
@@ -7266,10 +8025,14 @@ DONE gb-acc179 time=2026-10-13T18:12:28+08:00 main=f8f6b115cdf83cd07adb7f425d2e9
 - not_covered: SUPPLY_PRECONDITION: no PA/supply scenario; the functional observation is a fixture, REAL_ADAPTERS: runtime snapshot, SQL state and native copy are the isolated test adapter (counts fixed 1/1/1), CANONICAL_REMOTE: origin/ls-remote and the authority ref are a temp repository via the test-mode isolated authority seam, PRODUCER_LINEAGE: producer-binding predecessor lineage (assertBundleRelease APPLIED branch) and deriveHp60Producer assembly; only its MAIN_EXACT_PIN facts check runs, HP60_ROUTING: hp60ToolingAuthority tooling_pin and MAIN_TOOLING_REF routing; the fixture release uses the legacy tooling ref, REAL_BROWSER: no Chrome/CDP session; the console gate classifies fixture CDP messages with the live runner rule
 Production untouched: HP60 APPLIED rev12, lease 90a7785d fence 41. Acceptance worktree g8l179-accept removed after the run.
 
+
+
 ## 2026-10-13 18:11:21 +08:00 | MERGE DONE + START | G8L-179
 
 MERGE DONE PR #42 -> main f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30 (merge commit; via sanctioned GitHub connector).
 START gb-acc179 card=G8L-179 runner=control session (direct node run, no model) time=2026-10-13T18:11:21+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-accept (detached main f8f6b115cdf83cd07adb7f425d2e9ebabdcf2e30) action=acceptance rehearsal on main: node --test ops/ro-stack/tests/test-krm*.mjs + node ops/ro-stack/krm-rehearsal.mjs from a temp cwd + check-structure-budget. Non-production only.
+
+
 
 ## 2026-10-13 17:59:10 +08:00 | CLAUDE DONE sync + MERGE START | G8L-179 gb-r179f CLEAN / PR #42
 
@@ -7316,6 +8079,8 @@ CORRECTION: the scripts/__pycache__ creation time was 17:57:07 +08:00, not about
 
 MERGE START PR #42 (G8L-179) head=2ff008677bcc078643f1f285a97a7fdc8eed6f79 base=main fcfa60c1 method=merge commit (no squash, no force, no rebase). Basis: G8L-179 tooling; final independent review gb-r179f CLEAN; CI 'test' on ubuntu-latest passed. This is a logged merge-freeze exception and a technical decision by the parent (Grok Bot), NOT user approval. Production is untouched (HP60 APPLIED rev12, lease 90a7785d fence 41). Review worktree g8l179-review removed (only pre-existing .githooks/* untracked).
 
+
+
 ## 2026-10-13 17:55:43 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179e / gb-r179f
 
 DONE gb-179e G8L-179 at 2026-10-13T17:54:45+08:00
@@ -7333,6 +8098,8 @@ production: not touched; config.toml: not touched; no processes killed
 ---
 
 START gb-r179f card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:55:43+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review head=2ff00867 mode=final independent read-only review (single review worktree)
+
+
 
 ## 2026-10-13 17:50:50 +08:00 | CLAUDE DONE sync + NOTE + START | G8L-179 gb-179d / gb-179e
 
@@ -7367,6 +8134,8 @@ NOTE:
 - #40, #41 and rathena #2 are left alone today.
 
 START gb-179e card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:50:50+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=6f599597 scope=krm-dashboard-phase.ps1:288 stderr separated from JSON (Grok Bot technical decision)
+
+
 
 ## 2026-10-13 17:46:23 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-r179c (BLOCKING 1) / gb-179d
 
@@ -7428,6 +8197,8 @@ Linear G8L-179; branches touched: none; unpushed: none; project-wide active bran
 
 START gb-179d card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:46:23+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=91bc56b7 scope=r179c findings 1-3 (+ real pin..HEAD diff in rehearsal). The control session updates the PR body (finding 4) via the GitHub connector.
 
+
+
 ## 2026-10-13 17:41:03 +08:00 | CLAUDE DONE sync + START | G8L-179 gb-179c / gb-r179c
 
 gb-179c DONE 2026-10-13T17:40:14+08:00
@@ -7467,11 +8238,15 @@ Active branch count across the project: not checked.
 
 START gb-r179c card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:41:03+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review-rc head=91bc56b7 mode=fresh independent full read-only review of PR #42
 
+
+
 ## 2026-10-13 17:34:29 +08:00 | NOTE + START | G8L-179
 
 NOTE: feat/G8L-179-ci (27ddbe05) was merged with a normal merge into feat/G8L-179-deploy-tool as 0eeaf22a and pushed. ci.yml triggers are already pull_request + push main only. The remote branch feat/G8L-179-ci was deleted after confirming it is an ancestor of 0eeaf22a. The local worktree g8l179-ci was left in place because it has untracked files; it was not force-removed.
 NOTE: gb-179b said it patched the PR #42 body through the GitHub REST API 'with the stored git credential'. From now on executors are told not to read or use stored credentials.
 START gb-179c card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:34:29+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool head=0eeaf22a scope=short default summary output + never write into the production cwd
+
+
 
 ## 2026-10-13 17:33:44 +08:00 | CLAUDE DONE sync | G8L-179 gb-179b + gb-179ci
 
@@ -7570,19 +8345,27 @@ PRODUCTION none read or written. No config.toml. No processes killed.
 NOTE The temporary push trigger let 2 Actions runs happen on this branch; removed in 27ddbe05 (that push triggers no run). Removed scripts/__pycache__ created by my local test run. Pre-existing untracked .githooks/* left untouched.
 CONTROL_LOG/Linear not written by this run (control session owns them).
 
+
+
 ## 2026-10-13 17:17:13 +08:00 | START | G8L-179 gb-179ci GitHub Actions CI (parallel to gb-179b)
 
 START gb-179ci card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:17:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-ci branch=feat/G8L-179-ci base=285876a1 scope=.github/workflows/ci.yml on ubuntu-latest (free minutes; KRM node tests, structure budget, player-scenario-runner --dry-run). No paid features, no self-hosted runner. It will be merged into feat/G8L-179-deploy-tool after gb-179b.
 Queued after gb-179b: gb-179c, short default summary output for the deploy tool (status, first failure, log path).
+
+
 
 ## 2026-10-13 17:12:35 +08:00 | CORRECTION + START | G8L-179 gb-179b relaunch on Claude Code CLI
 
 The Cursor CLI launch at 17:11:41 exited at once: 'You've hit your usage limit for Opus' (Cursor monthly cycle resets 2026-11-13). No work was done. Per the rule (Cursor first, Claude Code only after Cursor quota runs out), relaunching on Claude Code CLI.
 START gb-179b card=G8L-179 model=claude-opus-5-5 (alias opus) effort=medium via Claude Code CLI speed=normal time=2026-10-13T17:12:35+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool head=285876a1 (claude auth status: loggedIn=true, max)
 
+
+
 ## 2026-10-13 17:11:41 +08:00 | START | G8L-179 gb-179b fix all review findings on PR #42
 
 START gb-179b card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T17:11:41+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool head=285876a1 scope=gb-r179b 1-12 + gb-r179a FIX_MINIMAL 1-2 + NO_FIX 6 + HP60-shaped rehearsal fixture
+
+
 
 ## 2026-10-13 17:11:37 +08:00 | CURSOR DONE sync | G8L-179 gb-r179a (CLEAN) + gb-r179b (BLOCKING)
 
@@ -7663,10 +8446,14 @@ PART C collect-all: PARTIAL (findings 10, 11). PART D timing: PARTIAL (finding 6
 DONE-file claims checked: tests/test-krm-preflight-report.mjs and tests/test-krm-finalize-verify-first.mjs from the scope do not exist; their tests live in test-krm-rehearsal.mjs and test-krm-tooling-continuation.mjs.
 PRODUCTION untouched. No edits, commits or pushes. Linear task G8L-179; branches touched none; unpushed none.
 
+
+
 ## 2026-10-13 17:03:56 +08:00 | START | G8L-179 gb-r179a + gb-r179b parallel independent reviews of PR #42
 
 START gb-r179a card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T17:03:56+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review-ra head=285876a1 focus=Parts A/B/G safety, read-only
 START gb-r179b card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T17:03:56+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-review-rb head=285876a1 focus=Parts C/D/E/F + rehearsal realism, read-only
+
+
 
 ## 2026-10-13 17:03:48 +08:00 | CURSOR DONE sync | G8L-179 gb-179a
 
@@ -7686,6 +8473,8 @@ NOT RUN ops/ro-stack/tests/test-ro-server-manager.ps1 (bridge output contract un
 UNPUSHED none. Untracked .githooks/* and scripts/__pycache__ pre-existed, not mine, left as is
 CONTROL_LOG not written by me (Grok Bot owns control-log sync; START entry 5337e366 by Grok Bot)
 ACTIVE BRANCH COUNT project-wide UNCONFIRMED (not inventoried)
+
+
 
 ## 2026-10-13 16:39:49 +08:00 | SCOPE | G8L-179 gb-179a
 
@@ -7761,21 +8550,31 @@ PARALLELISM
 FINAL: tests node --test ops/ro-stack/tests/test-krm*.mjs + node scripts/check-structure-budget.mjs,
   one PR 'G8L-179: ...' ETA 20:00. CONTROL_LOG on control-log via plumbing (no new worktree).
 
+
+
 ## 2026-10-13 16:36:13 +08:00 | START | G8L-179 gb-179a deploy-tool overhaul (scope + build)
 
 START gb-179a card=G8L-179 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:36:13+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l179-deploy-tool branch=feat/G8L-179-deploy-tool base=origin/main fcfa60c1 basis=user decision 16:33-16:35 (today only G8L-179, no plan approval needed)
+
+
 
 ## 2026-10-13 16:36:05 +08:00 | STOPPED | G8L-169 gb-d1b
 
 The user changed priority (16:34/16:35): today only G8L-179. I stopped gb-d1b (Cursor Opus, my own run) at 16:35 +08:00 before it committed. Its untested WIP is saved as 8eb5b16e on branch wip/G8L-169-d1b. PR #41 is unchanged (head 1e97d4bb, review BLOCKING, not merged). Production is untouched: APPLIED rev12, lease 90a7785d ACTIVE fence 41. No HP60 production step today.
 
+
+
 ## 2026-10-13 16:28:26 +08:00 | CORRECTION | G8L-169 gb-d1b START
 
 The previous gb-d1b START (42d16569) did not actually launch, because the worktree add failed (the branch is already checked out in g8l169-exec-cont). Real launch: time=2026-10-13T16:28:26+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-exec-cont branch=fix/G8L-169-executor-continuation head=1e97d4bb model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal.
 
+
+
 ## 2026-10-13 16:28:09 +08:00 | START | G8L-169 gb-d1b fix rd1 findings 1-2 on PR #41
 
 START gb-d1b card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:28:09+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-d1-fix branch=fix/G8L-169-executor-continuation head=1e97d4bb basis=Grok Bot technical decision (NOT user approval)
+
+
 
 ## 2026-10-13 16:28:04 +08:00 | CURSOR DONE sync | G8L-169 gb-rd1
 
@@ -7821,6 +8620,8 @@ DONE_CLAIMS_CHECK=GATE / BUNDLE / R5 / FINGERPRINT / TESTS claims confirmed. The
 NEXT=Author fixes 1 and 2 on fix/G8L-169-executor-continuation; re-review; only then merge, publish the record and run f23.
 PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE
 
+
+
 ## 2026-10-13 16:26:42 +08:00 | NOTE | G8L-169 gb-d1 process-kill side-effect audit (read-only)
 
 - gb-d1 (Cursor Opus, 15:24-16:07 +08:00) said in its DONE that it killed its own stuck test node process and git processes started in the previous 20 minutes. It could not confirm whether any of those git processes belonged to other work.
@@ -7833,9 +8634,14 @@ PRODUCTION_TOUCHED=NO; EDITS/COMMITS/PUSHES=NONE; PROCESSES_KILLED=NONE
 - Result: no evidence of harm to production or to the long-lived sessions. Any short-lived git command from another session in that window may have failed once and cannot be ruled out.
 - Rule: no run may kill processes it did not start. This will be added to every executor prompt.
 - ACTIVE_BRANCH_COUNT: terminal-arpg remote heads=312; ghost-island-rathena remote heads=56. Cleanup stays in G8L-164 (after HP60).
+
+
+
 ## 2026-10-13 16:13:41 +08:00 | START | G8L-169 gb-rd1 independent review of PR #41
 
 START gb-rd1 card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI speed=normal time=2026-10-13T16:13:41+08:00 cwd=C:\Users\Administrator\.codex\worktrees\g8l169-review-d1 head=1e97d4bb base=fcfa60c1 mode=read-only review
+
+
 
 ## 2026-10-13 16:09:40 +08:00 | CURSOR DONE sync | G8L-169 gb-d1
 
@@ -7872,11 +8678,15 @@ CONTROL_LOG/LINEAR=未執行（依派工由中控處理）
 ACTIVE_BRANCH_COUNT=全專案未確認；本輪新增 1（fix/G8L-169-executor-continuation）
 UNPUSHED=無
 
+
+
 ## 2026-10-13 16:01:19 +08:00 | CURSOR START sync | G8L-169 gb-d1 (D1 executor-continuation PR)
 
 START gb-d1 card=G8L-169 model=claude-opus-5-5-medium effort=medium via Cursor CLI time=2026-10-13T15:24:24+08:00 branch=fix/G8L-169-executor-continuation base=origin/main
 
 Decision basis: Grok Bot technical decision under the user's standing delegation of technical/tooling decisions (NOT user approval). Run alive, not stuck; started 15:24:24 +08:00.
+
+
 
 ## 2026-10-13 15:14:27 +08:00 | CURSOR START/DONE sync | G8L-169 gb-f10
 
@@ -8047,6 +8857,8 @@ READY / DONE=BLOCKED；回件保存，產品完整部署驗收未完成。
 | 05-lease-RELEASED-drift-CLOSED | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
 | 06-Web6b189292-WEB_ONLY-and-acceptance | 未開始 | 未開始 | NOT_MEASURED | NOT_RUN |
 
+
+
 ## 2026-10-13 14:54:58 +08:00 | DONE | G8L-178 PC10 handoff report
 
 - Linear 任務：G8L-178
@@ -8113,10 +8925,14 @@ CONTROL_LOG=control-log；本筆 commit/push=尚未執行；Linear 留言=依使
 下一步=依首錯停止要求，停止產品操作；完成拒絕原文、DONE 與結果回報。
 待決策=orchestrator 處理平台拒絕；本輪不重試被拒絕的初始化命令。
 
+
+
 ## 2026-10-13 14:36:46 +08:00 | MERGE DONE | G8L-169 PR #39
 
 - Merged to terminal-arpg main as fcfa60c19f57f490b577279a199719bbb5f39d0e (merge commit; head 6150278b). The merge freeze stays on both repos.
 - Pin note (audit 14:23): the deploy branch chore/G8L-166-hp60-native-web-release is still at 81eb82f7, which has neither PR #38 nor PR #39. Before the browser phase, it must normally merge origin/main fcfa60c1, and the acceptance tooling pin must be checked against that SHA.
+
+
 
 ## 2026-10-13 14:36:09 +08:00 | MERGE START | G8L-169 PR #39 (logged merge-freeze exception, user-approved 14:11/14:12)
 
@@ -8129,6 +8945,9 @@ CONTROL_LOG=control-log；本筆 commit/push=尚未執行；Linear 留言=依使
   - KRM: 366 tests, 365 pass, 0 fail, 1 skip. Structure budget PASS.
 - Non-blocking, not fixed: F4 page_origin is not cross-checked; F5 the lists are not checked for equality; N1 multi-cookie header redaction.
 - Merge freeze exception for this fix only; the freeze stays in place for everything else. Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 14:36:09 +08:00 | CURSOR START/DONE sync | G8L-169 gb-r39b
 
 gb-r39b START
@@ -8251,6 +9070,8 @@ TEST_ACCELERATION=NO；測試層級=既有 scenario 非瀏覽器 Production 驗�
 下一步=核對 APPLIED/revision12/fence41、ACTIVE lease90a7785d、current_deploy_id；一致才執行 scenario。
 待決策=無；遵守 f23 全部 FORBIDDEN，保留原始結果與 FIRST_BROKEN_TRANSITION。
 
+
+
 ## 2026-10-13 14:27:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9b
 
 START gb-f9b G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T14:23:35+08:00 branch=fix/G8L-169-cloudflare-console-ignore scope=F1,F2,F3
@@ -8274,6 +9095,8 @@ TESTS
 
 Rules: no production, no live logins, no config.toml, no game data, no merge. No approval claimed. CONTROL_LOG/Linear not updated in this run (not requested by task file).
 
+
+
 ## 2026-10-13 14:25:42 +08:00 | 完成
 - Linear 任務：G8L-178
 - 做了什麼：完成 PC10 唯讀盤點及 docs/control/HANDOFF_PC10.md 207 行本機草稿，涵蓋兩 repo、無瀏覽器測試、14 支部署 wrapper、Server Manager、HP60／Web／char＋map 現況、憑證邊界、未完卡片與接手順序。程式與正式環境未改。
@@ -8283,6 +9106,8 @@ Rules: no production, no live logins, no config.toml, no game data, no merge. No
 - 測試結果：文件 UTF-8、無亂碼、格式、已引用工具路徑、14/14 wrapper Git tracked、bundle hash 與 journal 相符、git diff --check 通過；功能 regression、fixture、Player 登入、Browser、正式 health 未跑。Server Manager 唯讀 exit0，但 read model 顯示 UNKNOWN，沒有記成產品 PASS。
 - 下一步打算做什麼：由 Grok Bot 讀 G8L-169 f23 完整結果，沿現有 owner 處理 RUM 權限與 HP60 驗收收尾；本窗停在交接草稿，不接手部署或工具修正。
 - 需要使用者決定的事：請澄清原訊息中缺字的 commit／push 要求；草稿已可核對。G8L-178 暫維持 In Progress；全專案進行中分支數未盤點，無新分支或 worktree。
+
+
 
 ## 2026-10-13 14:23:38 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r39
 
@@ -8319,6 +9144,8 @@ CHECKLIST
 - Zero-console gates on HP60 / Web 6b189292 path: the five listed above plus deriveBrowserGates are on the KRM path. scripts/lib/g95-acceptance-harness.mjs and scripts/test-*-browser.mjs are isolated Playwright runners (ISOLATED_REAL_APP_BROWSER / MOCK) and unchanged; krm-g95-postapply-closure:215 uses consoleErrors only on the failure branch. Whether the G95 Playwright harness is used against play.g8land.com in the 6b189292 a~g acceptance = UNKNOWN (HP60 docs name no browser runner).
 
 Rules: no edits, commits, push or merge; no production; no live logins. Temp sim script /tmp/r39sim.mjs only.
+
+
 
 ## 2026-10-13 14:22:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f9
 
@@ -8437,6 +9264,8 @@ CONTROL_LOG=control-log；本筆提交/推送=尚未執行；Linear 留言=依�
 下一步=核對 APPLIED/revision12/fence41、ACTIVE lease90a7785d、current_deploy_id；一致才執行指定非瀏覽器步驟。
 待決策=無；工具修正、Browser、acceptance/finalize、lease release、drift close、Web6b189292、restart/rollback 均不執行。
 
+
+
 ## 2026-10-13 14:14:10 +08:00 | 開始
 - Linear 任務：G8L-178
 - 做了什麼：PC10 完整交接唯讀盤點；model=gpt-6.1-sol effort=ultra，來源為本 session 最新 turn_context。前筆 a05b1476 的中文字於 PowerShell 傳入 Python 時變成問號，未同步 Linear；本筆以當下時間補充可讀內容並保留原紀錄。
@@ -8447,6 +9276,8 @@ CONTROL_LOG=control-log；本筆提交/推送=尚未執行；Linear 留言=依�
 - 下一步打算做什麼：寫 HANDOFF_PC10.md，涵蓋無瀏覽器測試、Server Manager、HP60／Native／Web／char+map、未完工作、使用慣例與證據入口。
 - 需要使用者決定的事：原訊息缺字與文件 commit/push 要求待文字澄清；先完成草稿。
 
+
+
 ## 2026-10-13 14:13:08 +08:00 | ??
 - Linear ???G8L-178
 - ?????? Linear ????????????????? PC10?PC9 ????? repo??????????? server-manager??? HANDOFF_PC10.md?model=gpt-6.1-sol effort=ultra??? session ?? turn_context?
@@ -8456,6 +9287,8 @@ CONTROL_LOG=control-log；本筆提交/推送=尚未執行；Linear 留言=依�
 - ???????????????????????????
 - ?????????????????? Server Manager ?????????????HP60 ????????????
 - ????????????????????????? 1?4 ???? commit/push ?????????????????????
+
+
 
 ## 2026-10-13 14:11:58 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-q1
 
@@ -8499,12 +9332,17 @@ Judgment
 - Smallest next step (one FIX_MINIMAL PR under G8L-169, needs routing by PC): in the KRM console handler, record sanitized entry.url/text/source, and classify a CSP violation whose blocked URL is exactly https://static.cloudflareinsights.com/beacon.min.js as a separate edge_injection_events field (still reported, not counted as app console_errors); all other errors stay fail-closed. Add a unit test in tests/test-krm-player-browser.mjs with a synthetic Log.entryAdded. Alternative owned by PC/user: disable Cloudflare Web Analytics auto-inject for the player host (outside repo, needs decision).
 - Not recommended now: rewriting the 25 legacy CDP scripts (no consumer gap; scope card excludes it).
 
+
+
 ## 2026-10-13 13:59:22 +08:00 | MERGE DONE | G8L-169 PR #38
 
 - Merged to terminal-arpg main as e45ee02fd048fe47dea3333633ef5452de803407 (merge commit; head 91f3afe7). This was the only merge-freeze exception; the freeze stays on both repos.
 - Claude START/DONE sync: gb-r38 model=claude-opus-5-5 effort=medium, START 13:50:48, DONE 13:58:24 +08:00, VERDICT=CLEAN (full text on Linear G8L-169 comment 630a7f31).
 - Cloudflare Web Analytics: the user decision (13:56) was to keep the strict CSP and turn off RUM auto-injection for play.g8land.com. The ruleset for zone g8land.com (5200ff83, lite, auto_install=true, one rule host=* inclusive) was read OK. POST of an exclusion rule host=play.g8land.com inclusive=false was refused with "10000: Authentication error", because the connector token has no write access to Web Analytics. NO CHANGE MADE. The beacon is still injected.
 - f23 (resume of acceptance) NOT started: the zero-console-error gates (gb-r38 CONSOLE_GATE) would block on the beacon error.
+
+
+
 ## 2026-10-13 13:58:45 +08:00 | MERGE START | G8L-169 PR #38 (logged merge-freeze exception)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/38 (head 91f3afe715198882dc2722cfd1ac65c5c221ce3a, base main 81eb82f7)
@@ -8514,6 +9352,9 @@ Judgment
 - Merge freeze exception: user decision 13:56, for this fix only. The freeze stays in place for everything else.
 - Open, outside this PR: the Cloudflare Insights beacon CSP console error will still block the zero-console-error acceptance gates (gb-r38 CONSOLE_GATE).
 - Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 13:50:50 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f8
 
 gb-f8 START 2026-10-13T13:45:06+08:00 model=claude-opus-5-5 effort=medium cwd=C:\Users\Administrator\.codex\worktrees\g8l169-login-probe task=G8L-169 live login read-only probe
@@ -8537,6 +9378,8 @@ TESTS=node --test ops/ro-stack/tests/test-krm*.mjs: 357 tests, 356 pass, 0 fail,
 PRODUCTION_TOUCHED=NO (read-only GET page loads only; no credentials, no submit, no restart/rollback/state edits)
 NOT_DONE=CONTROL_LOG / Linear comment not written by this run (not in the gb-f8 task scope); f22 HP60 acceptance not re-run.
 
+
+
 ## 2026-10-13 13:39:21 +08:00 | DONE | G8L-169 f22
 
 model=gpt-6.1-sol effort=ultra；Fast=使用者設定；actual runtime model/effort=UNKNOWN。
@@ -8554,9 +9397,13 @@ Browser cleanup三項true。未重試、未修工具、未回滾；TEST_PLAYER m
 本輪工作分支1＋control-log1，全專案active分支數UNKNOWN；TEMP/.local證據依ignore未推。無新增branch/worktree。
 後續交中控／Browser owner審閱首個click與CSP原始證據；沿APPLIED/fence41續驗，完成後再acceptance/finalize與Web。READY/DONE=BLOCKED。
 
+
+
 ## 2026-10-13 13:23:28 +08:00 | CORRECTION | G8L-169 f21/f22 START SHA
 
 Correction to the 12:56 notes: f21 DONE refers to CONTROL_LOG START commit 565131d2; f22 START commit is 0de9ea97. No other change.
+
+
 
 ## 2026-10-13 12:36:43 +08:00 | START | G8L-169 f22
 
@@ -8567,6 +9414,8 @@ team=G8land；Linear=G8L-169，In Progress。
 執行 f17 規格與 f22 覆寫；合併 origin/main exact SHA，fresh .local/g8l169-f22，重新 produce/pin/bind/archivePlanOnly/capacity/materialize；copy_plan fail-fast，apply 前確認 lease90a7785d fence40。Native immutable pin4e35fb7e/source208b9d6a。
 接續 authority/v2/apply fence41/health/HP60 TEST_PLAYER desktop+mobile+補給往返+formal-stop+perf/acceptance/finalize/lease RELEASED/drift CLOSED，再查 PR35 並執行 Web6b189292 WEB_ONLY。
 停止線：首個失敗立即停止，保留原始輸出；依指定規則執行，不修工具。
+
+
 
 ## 2026-10-13 12:34:29 +08:00 | MERGE START | G8L-169 PR #37
 
@@ -8580,6 +9429,9 @@ team=G8land；Linear=G8L-169，In Progress。
 - Reuse of the f21 sealed bundle: NO (no plan in it, bundle_sha would change, and the tooling/executor pins change). f22 rebuilds from the merged main.
 - gb-r37 N3: the checks after authority-prepare have never run on the real HP60 bundle. f22 is the first real run of them.
 - After the merge, f22 (Codex gpt-6.1-sol ultra Fast) starts. The merge freeze stays on both repos. Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 12:34:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r37
 
 gb-r37 START 2026-10-13T12:29:21+08:00
@@ -8696,6 +9548,8 @@ CLEANUP
 - f21 files and the deploy worktree were only read.
 
 LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry from this review). BRANCHES=none touched. UNPUSHED=none. Active branch count=UNKNOWN (not inventoried).
+
+
 
 ## 2026-10-13 12:29:18 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f7 (PR #37)
 
@@ -8880,6 +9734,8 @@ Native固定=release pin 4e35fb7e0eaa052b1784e2ffb0a90a9ce6af9cd9，source 208b9
 F1=全新 .local/g8l169-f21、全新 producer outputRoot/容量計畫，candidate/producer/seal guard 全走 PR36 wrapper；guard SHA256 1C60105E96E9EDB7EA0F23B2EA891DB70F487B1A52AEA22CF6A37D25115AFC2B。
 每步計時；任何前置或驗收失敗即停止，保留原始錯誤，不改工具重試。Linear 維持 In Progress；START/DONE 全文由中控貼 Linear。
 
+
+
 ## 2026-10-13 11:52:30 +08:00 | MERGE START | G8L-169 PR #36
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/36 (head 6b163629757e45924dc36159b7dd432bab7fe4c4, base main 003e7a63)
@@ -8888,6 +9744,9 @@ F1=全新 .local/g8l169-f21、全新 producer outputRoot/容量計畫，candidat
 - gb-r36 F1 (f21 dispatch requirement): use a fresh f21 directory everywhere, re-create the producer-capacity plan, and rerun produce/pin/bind/binding-check/archivePlanOnly on the merged main.
 - gb-r36 F4: test-krm-player-live-acceptance longTasks is flaky (outside this PR's diff; rerun passed).
 - After the merge, f21 (Codex gpt-6.1-sol ultra Fast) starts, and a merge freeze applies to both repos. Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 11:52:27 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-r36
 
 START gb-r36
@@ -8952,10 +9811,15 @@ LINEAR=G8L-169 (no Linear comment or CONTROL_LOG entry from this review; orchest
 BRANCHES=none touched; nothing pushed; active branch count UNKNOWN (not inventoried)
 UNPUSHED=none (review only). Untracked .githooks/* were already there and were not touched.
 
+
+
 ## 2026-10-13 11:47:29 +08:00 | CORRECTION | PR #36 run identity (gb-f6) + rathena merge timing
 
 - PR #36 (head 6b163629) was made by gb-f6: model=claude-opus-5-5 effort=medium (normal speed). START 2026-10-13 11:38:31 +08:00, DONE 11:45:15 +08:00 (Asia/Taipei).
 - rathena PR #3 merged at 11:36:30 +08:00 and PR #2 at 11:36:43 +08:00. That is after the f20 DONE (11:35:59), so not during the freeze. main 953340a8 includes de32cb4 (F5 retry) and c6c60f2d (R5); 4e35fb7e is still an ancestor (Native verifyReleasePin, not main-exact).
+
+
+
 ## 2026-10-13 11:45:45 +08:00 | CLAUDE START/DONE sync | G8L-169 gb-f6
 
 START gb-f6 G8L-169 model=claude-opus-5-5 effort=medium time=2026-10-13T11:38:31+08:00 branch=fix/G8L-169-copy-plan-seal-capacity base=003e7a63 worktree=C:\Users\Administrator\.codex\worktrees\g8l169-copy-plan-capacity
@@ -9042,6 +9906,8 @@ BRANCHES=fix/G8L-169-copy-plan-seal-capacity pushed; active project branch count
 UNPUSHED=none. Untracked .githooks/* were present before this run and were not touched.
 Not touched: config.toml, game data, state/lease/journal/receipt files, Production.
 
+
+
 ## 2026-10-13 11:38:27 +08:00 | CORRECTION | 11:2x NOTE entry (gb-rr2)
 
 - Correction: the NOTE entry says gb-rr2 (rathena PR #2 review, claude-opus-5-5 effort=medium) "was stopped before it produced START/DONE". That is wrong: gb-rr2 had already written %TEMP%\gb-rr2-start.txt before it was stopped. There was no DONE.
@@ -9051,6 +9917,9 @@ START gb-rr2 model=claude-opus-5-5 effort=medium time=2026-10-13T11:22:33+08:00 
 
 - Replaced by gb-rr2b (review of head de32cb4, VERDICT=CLEAN).
 - Also recorded: rathena PR #2 and PR #3 were merged around 11:3x by a separate routine run. Verified: origin/main=953340a8; de32cb4 (F5 retry) and c6c60f2d (R5) are both ancestors of main; 4e35fb7e is still an ancestor.
+
+
+
 ## 2026-10-13 11:35:59.778 +08:00 (Asia/Taipei) | DONE | G8L-169 f20 BLOCKED
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；runtime model/effort獨立查證UNKNOWN，config.toml未改。Linear G8L-169維持In Progress。
@@ -9062,6 +9931,8 @@ START gb-rr2 model=claude-opus-5-5 effort=medium time=2026-10-13T11:22:33+08:00 
 - START至BLOCK=589.079 秒；START至本DONE文字=782.992 秒；舊39分鐘=2340秒，本輪完整链未完成，不能宣稱完整部署加速。Web步驟因Native前置失敗未啟動，沒有進行步驟1-2成功後的fetch/merge/部署。
 - 處置RETURN_TO_USER：請中控處理copy_plan程序契約適配及guard失敗輸出保存，另輪再執行。本輪未修工具、未回滾、未建立新branch/worktree；未推送產品變更0；全專案進行中分支數UNKNOWN。
 - 結果=%TEMP%/gb-f20-r.txt；原始timing/計畫/錯誤=.local/g8l169-f20/。START commit 52db0ea94dab40711a234cd7126fdea4a098572f 已普通推送；START/DONE全文交中控貼Linear。
+
+
 
 ## 2026-10-13 11:32:50 +08:00 | CLAUDE START/DONE sync | G8L-174 / G8L-173 reviews
 
@@ -9127,6 +9998,8 @@ Tests (python tools/pa-command-contract/test-cr3-direct.py --case X --output <fr
 - g138_disabled: exit 0, CHECKS=22, result PASS
 (The first attempt failed with "fresh non-production output required" because the output path already existed; rerun with fresh paths.)
 
+
+
 ## 2026-10-13 11:28:38 +08:00 | CLAUDE START/DONE sync | G8L-173 / G8L-174
 
 ### gb-r5-done
@@ -9167,6 +10040,8 @@ risks:
 - retry reuses the original record and requires unchanged revision; any concurrent write drops the retry instead of loading
 - harness uses SQL/timer stubs; no live map-server run
 
+
+
 ## 2026-10-13 11:23:28 +08:00 | NOTE | Claude-session START/DONE recorded only in Linear
 
 - These Claude Code (claude-opus-5-5 effort=medium) sessions' START/DONE were recorded only in Linear, not in CONTROL_LOG. Past entries are not backfilled here:
@@ -9181,6 +10056,9 @@ risks:
 - Time correction: gb-r33 START, gb-r32 START/DONE and gb-f4 START/DONE used UTC times labelled +08:00. The correction comments are on G8L-169/163/175: gb-r33 START real 11:06:36, gb-r32 11:06:43-11:08:15, gb-f4 11:06:41-11:09:25.
 - gb-rr2 (rathena PR #2 review) was stopped before it produced START/DONE, because PR #2 is getting an in-process bounded retry first (gb-f5b). It will be reviewed again later.
 - From now on, every Claude session's START/DONE is pushed to the top of control-log as well.
+
+
+
 ## 2026-10-13 11:22:56.787 +08:00 (Asia/Taipei) | START | G8L-169 f20 HP60 Native/Web 部署鏈
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者設定；runtime model/effort 獨立查證 UNKNOWN，config.toml 未改。
@@ -9190,6 +10068,8 @@ risks:
 - 範圍：Native 208b9d6a → HP60 TEST_PLAYER desktop 1440x1000/mobile 390x844/補給往返/效能 → acceptance/finalize、lease RELEASED、drift CLOSED → Web 6b189292 WEB_ONLY。
 - Web 前 fetch、查核 G8L-175 PR #35 並正常 merge；缺少即 BLOCKED_ON_G8L-175。使用全新 f20 output/capacity plans；KRM_TIMING_SUMMARY=1。
 - 任何部署 gate 或验收失敗即停止，保存實際值、原始錯誤及逐步 timing；工具、玩法、UI 修正均不在本輪範圍。START/DONE 全文由中控貼 Linear。
+
+
 
 ## 2026-10-13 11:19:41 +08:00 (Asia/Taipei) | DONE | G8L-169 f19 BLOCKED
 
@@ -9203,6 +10083,8 @@ risks:
 - 結果：%TEMP%/gb-f19-r.txt；原始timing及錯誤：.local/g8l169-f19/。START commit a4a99775429bbfc38c793d88494dd985bd4b70d4 已推送。
 - 待中控：另輪從含PR #35的最新actual origin/main重產fingerprint相依資料，完整重跑。未修改工具、未回滾、未新增分支/worktree；產品未推送0；進行中分支數UNKNOWN。
 
+
+
 ## 2026-10-13 11:15:02 +08:00 | MERGE START | G8L-175 PR #35
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/35 (head 9ec8f106123447507371a114055b70718499baad, base main)
@@ -9210,6 +10092,9 @@ risks:
 - Implementation: gb-f4 model=claude-opus-5-5 effort=medium. Independent review: gb-r35 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. KRM 345 tests, 344 pass, 0 fail, 1 skip (already there); structure budget PASS.
 - Must merge before the Web 6b189292 deploy, as the user decided. f19 (gpt-6.1-sol ultra) checks for this on origin/main before its Web step.
 - Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 11:13:18 +08:00 (Asia/Taipei) | START | G8L-169 f19 HP60 Native/Web 部署鏈
 
 - model=gpt-6.1-sol effort=ultra，Fast 依使用者指定設定；本輪未修改 config.toml。模型設定依本輪指示記錄，未以 runtime API 獨立查證。
@@ -9218,6 +10103,9 @@ risks:
 - 接 f17 archivePlanOnly 的 KRM_FINITE_ARCHIVE_PLAN_MODE；採已合併 PR #33，merge origin/main 後普通 push，按 actual exact SHA 重產 executor fingerprint 相依資料。
 - 範圍：Native 208b9d6a → HP60 TEST_PLAYER desktop/mobile/補給往返/效能 → finalize、lease RELEASED、drift CLOSED → Web 6b189292 WEB_ONLY。
 - Web 前確認 origin/main 已包含 G8L-175 PR #35，缺少即 BLOCKED_ON_G8L-175。失敗立即停止，保留原文、SHA、耗時；不修工具、不回滾。
+
+
+
 ## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-163 PR #32 (squash)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/32 (head debc09ce9c70013c2ab3fa59b385f6c18d7c94b3)
@@ -9225,12 +10113,18 @@ risks:
 - Content: one docs file, docs/reviews/G8L-163-rathena-60-commit-review.md. No game data or code.
 - Review: gb-r32 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. Follow-up bug cards: R5 is G8L-173, F5 is G8L-174.
 - Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 11:10:32 +08:00 | MERGE START | G8L-169 PR #33
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/33 (head 1e2287a318b2eb119a52cd4128c021eebd0d72c9, base main)
 - Content: archivePlanOnly makes a read-only copy-mode seal plan for CURRENT_BASELINE_V1. It hashes every file in full, with no size-sum shortcut, no output and no production write. ACCEPTED_BASELINE_V1 is unchanged.
 - Implementation: gb-f19a model=claude-opus-5-5 effort=medium. Independent review: gb-r33 model=claude-opus-5-5 effort=medium, VERDICT=CLEAN. KRM 347 tests, 346 pass, 0 fail, 1 skip (already there); structure budget PASS.
 - Non-blocking: F1, there is no end-to-end test of constructKrmBundle plan mode; follow-up optional. Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 11:06:56 +08:00 | MERGE START | G8L-164 PR #34 (squash)
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/34 (head 9a6bc5f9fd573dcee96d375e9858ddd40f875454, base main 42aae641)
@@ -9238,6 +10132,9 @@ risks:
 - Content: one AGENTS.md line, the parallel Codex dedicated worktree rule as the user asked. AGENTS.md 400/400; structure budget PASS.
 - test-developer-console-routing FAIL is already on main and is unrelated to this PR; tracked as bug card G8L-176.
 - Implementation run: gb-f19a model=claude-opus-5-5 effort=medium. Merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-171 PR #31
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/31 (head 599d44c1e096c6c57c164de22624b0d33ea306b4, base main 1b0cc25c)
@@ -9250,6 +10147,9 @@ risks:
 - Tests: all KRM 343/343 (0 skip), structure-budget PASS. ro-world: on 10:55 I reran tests/game/ro-world.test.ts on head 599d44c1 and on main 1b0cc25c; both 26/26 PASS. Correction: the PR description's line saying the user had approved a timing exception was wrong and has been removed. There is no such exception.
 - Implementation run: gb-f18 model=gpt-6.1-sol effort=ultra.
 - Review and merge: Grok Bot (中控 executor). G8L-171 stays In Progress.
+
+
+
 ## 2026-10-13 10:55:07 +08:00 | MERGE START | G8L-170 PR #30
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/30 (head a49dcfe09531613a21847d56f4d1561dba88c528)
@@ -9257,6 +10157,9 @@ risks:
 - Content: report only. One new file, docs/reviews/G8L-170-ro-item-deviation-report.md (+310/-0). No game data, code or production changes. Any game-data fix needs the user's approval in a separate task.
 - Implementation run: Codex model=gpt-6.1-sol (its push was blocked by the sandbox; Grok Bot committed the report from the run's worktree and opened the PR).
 - Review and merge: Grok Bot (中控 executor).
+
+
+
 ## 2026-10-13 10:50:30 +08:00 (Asia/Taipei) | BLOCKED | G8L-169 f17 HP60 正式部署
 
 - model=opus-5.5 effort=medium（Claude Code）。任務 G8L-169，代號 f17。卡片維持 In Progress。
@@ -9268,6 +10171,8 @@ risks:
 - Web 6b189292：BLOCKED_ON_G8L-171（未合併 main），且 Native 未完成。
 - 待決策：(A) 開 PR 讓 archivePlanOnly 或 executor 支援 copy 模式的唯讀 seal plan（建議）；(B) 核可改程序，由 manifest size 加總產生 seal storage plan。本輪沒有改工具，也沒有開 PR。
 - 完整結果：%TEMP%\gb-f17-r.txt；證據 .local/g8l169-f17。START 44b01f02 已推送。本筆 DONE 的 SHA 在對話與結果檔回報。未推送產品變更 0；全專案進行中分支數未確認。
+
+
 
 ## 2026-10-13 10:48:14 +08:00 (Asia/Taipei) | DONE | G8L-171 gb-f18
 
@@ -9284,6 +10189,8 @@ risks:
 - 自動核准審查拒絕刪除本輪Git LFS hooks與Python快取，理由blocked by policy；已保留未追蹤檔案，未加入提交。
 - 結果、測試數字、合併後完整PowerShell指令與各步耗時：%TEMP%\gb-f18-r.txt。START／DONE全文：%TEMP%\gb-f18-start.txt、%TEMP%\gb-f18-done.txt，由中控貼Linear。
 
+
+
 ## 2026-10-13 10:40:07 +08:00 (Asia/Taipei) | START | G8L-169 f17 HP60 正式部署
 
 - model=opus-5.5 effort=medium（Claude Code）
@@ -9292,6 +10199,8 @@ risks:
 - 範圍：(1) Native HP60：web candidate stage（4 檔 hash-pinned overlay，g106 唯讀）→ produce（f17 容量計畫）→ pin → bind → binding-check → archivePlanOnly → seal → v2-materialize → authority prepare/publish → v2-precheck/admit/seal → 沿用 lease 90a7785d，fence 40→41 apply（Native 208b9d6a）→ health。(2) TEST_PLAYER desktop 1440x1000／mobile 390x844 正式機驗收與效能，acceptance → v2-acceptance → v2-finalize。(3) Web 6b189292 WEB_ONLY：G8L-171 PR 未合併時標 BLOCKED_ON_G8L-171。
 - 部署：尚未執行。測試：尚未執行。
 - 限制：不 force push、不 rebase、不改工具重試、不手改 state/lease/journal/receipt、不回滾、不手動重啟；任何前置失敗即停止回報。
+
+
 
 ## 2026-10-13 10:38:59 +08:00 | MERGE START | G8L-169 PR #29
 
@@ -9311,6 +10220,9 @@ risks:
   - Read-only gate probe: NATIVE_SOURCE and WEB admission both PASS.
 - Implementation runs: f16 model=opus-5.5 effort=medium (session 00536f75); gb-f16b model=gpt-6.1-sol effort=ultra (session 01a13308-de96-7ff0-8707-093f5fcf3e04).
 - Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress.
+
+
+
 ## 2026-10-13 10:26:33 +08:00 | DONE | G8L-169 gb-f16b hash-pinned overlay follow-up
 
 - 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；本輪 follow-up READY，正式部署仍待中控，卡片維持 In Progress。
@@ -9324,6 +10236,8 @@ risks:
 - 後續：中控審查 PR 後接正式鏈；WEB_ONLY 6b189292 的 tooling ref／authority／TEST_PLAYER runner 仍保留原阻擋。沒有遊戲內容待決策。本輪產品分支 1 條；全專案 active 分支數未確認，未合併 refs=249 含歷史 refs，無法當 active 數。未推送產品變更 0，TEMP／.local 證據不進 Git。
 - Linear：本段全文與 START 已保存 %TEMP%\gb-f16b-done.txt／gb-f16b-start.txt，由中控貼至 G8L-169；本輪沒有直接貼 Linear。
 
+
+
 ## 2026-10-13 10:14:29 +08:00 (Asia/Taipei) | START | G8L-171 gb-f18
 
 - model=gpt-6.1-sol effort=ultra
@@ -9334,6 +10248,8 @@ risks:
 - 驗收：加測試；npm test、全部 KRM、structure-budget；不预填 PASS。停在 PR。
 - Production 寫入 0；保留 hash/owner/lease/fence/rollback/exact-digest 檢查。
 
+
+
 ## 2026-10-13 10:14:05 +08:00 | START | G8L-169 gb-f16b hash-pinned overlay follow-up
 
 - 任務：G8L-169，代號 gb-f16b，model=gpt-6.1-sol effort=ultra（中控指定設定）；接續 f16，卡片維持 In Progress。
@@ -9342,6 +10258,9 @@ risks:
 - 驗證：新增測試、npm test、全部 KRM、structure-budget；各步耗時及 hash 表寫入 %TEMP%\gb-f16b-r.txt。尚未執行。
 - 邊界：g106 不 checkout、不寫檔、不改 Git 狀態；Production 寫入 0；不改 config.toml、不碰主專案 dirty tree、不手改 state/lease/journal/receipt；保留 hash/owner/lease/fence/rollback/exact-digest 檢查。merge origin/main 後普通 push，停在 PR，不合併、不 rebase、不 force push。
 - 同文：START 全文保存 %TEMP%\gb-f16b-start.txt，DONE 保存 %TEMP%\gb-f16b-done.txt，由中控貼至 Linear。日誌自身提交與推送尚未執行。
+
+
+
 ## 2026-10-13 10:09:31 +08:00 | DONE | G8L-169 f16 工具／輸入修正 PR #29（停在 PR，未合併）
 
 - 任務：G8L-169 f16，model=opus-5.5 effort=medium（Claude Code）；Web-only inputs 工具由同 session subagent 撰寫並經主 agent 審查。卡片維持 In Progress。
@@ -9356,6 +10275,9 @@ risks:
 
 - 2026-10-13 10:07:24 (Asia/Taipei) START G8L-170 — Codex CLI 0.155.1 model=gpt-6.1-sol effort=ultra service_tier=default; terminal-arpg 硬編碼物品資料 vs 原版 RO 類別/屬性偏差掃描報告 PR（不改遊戲資料）；branch docs/G8L-170-ro-item-deviation-report；worktree .codex/worktrees/g8l170-ro-item-scan；PID 26532；session 01a13303-ba97-7820-8b2c-127c58d13d7b。不碰 HP60/KRM 部署檔與 chore/G8L-166-hp60-native-web-release，不寫正式、不 force push、不刪分支。
 - 2026-10-13 10:07:24 (Asia/Taipei) START G8L-163 — Codex CLI 0.155.1 model=gpt-6.1-sol effort=ultra service_tier=default; ghost-island-rathena 60 commit (2eae230..e783ec59) 事後審查報告 docs PR，修正另開小 PR；branch docs/G8L-163-rathena-60-commit-review；worktree .codex/worktrees/g8l163-rathena-review；PID 33904；session 01a13303-ba92-7031-a207-a4ec8e28a3e8。不碰 HP60/KRM 部署檔與 chore/G8L-166-hp60-native-web-release，不寫正式、不 force push、不刪分支。
+
+
+
 ## 2026-10-13 09:40:08 +08:00 | START | G8L-169 f16 工具／輸入修正 PR（Native release_ref、Web candidate、acceptance generator）
 
 - 任務：G8L-169 f16，model=opus-5.5 effort=medium（Claude Code），中控技術授權；卡片維持 In Progress。
@@ -9364,6 +10286,8 @@ risks:
 - 不做：合併 PR、正式 apply、任何正式機寫入、restart、rollback、手改 state/lease/journal/receipt、放寬 hash/owner/lease/fence/rollback/exact-digest 檢查。
 - 部署、測試：開始時尚未執行。
 - Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f16-start.txt 由中控貼至 G8L-169。
+
+
 
 ## 2026-10-13 09:25:10 +08:00 | DONE | G8L-169 f15 正式部署 BLOCK：archivePlanOnly 前置失敗
 
@@ -9377,6 +10301,9 @@ risks:
 - Production：寫入 0。lease/pending/state/前代 journal 四份 SHA 與 f13 相同，successor 目錄不存在；沒有 restart、rollback、手改 state/lease/journal/receipt。
 - 待決策：中控決定 Native release_ref 處置（恢復 fix/G8L-162-hp-rules-after-supply 指向 208b9d6a，或改工具/契約接受 main 4e35fb7e，需 PR）；Web candidate 工作樹 owner 協調回到 74290a56 或重新產生 candidate；acceptance 檔產生流程。沒有遊戲內容事項需要使用者決定。
 - Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f15-done.txt 由中控貼至 G8L-169。
+
+
+
 ## 2026-10-13 09:19:07 +08:00 | START | G8L-169 f15 HP60 Native＋Web 正式部署
 
 - 任務：G8L-169 f15，model=opus-5.5 effort=medium（Claude Code），使用者同意此純修 bug 正式部署，中控授權；卡片維持 In Progress。
@@ -9386,6 +10313,8 @@ risks:
 - 部署、測試：開始時尚未執行。任何前置失敗即停止回報，不回滾、不改工具重試。
 - Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f15-start.txt 由中控貼至 G8L-169。
 
+
+
 ## 2026-10-13 09:14:02 +08:00 | MERGE START | G8L-169 PR #28
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/28 (head b2ec969f6af09a9660792d9d34f58a8618e62add)
@@ -9394,6 +10323,8 @@ risks:
 - Tests: f13 reports isolated 85/85, KRM 243/243, npm 133/133, structure-budget PASS. Review rerun on Linux box at b2ec969f: KRM 238 pass/4 fail/1 skip; the same 4 fail on main 256d8070 (3 need Windows PowerShell, 1 builder env test), so no new failures and +5 passing tests.
 - Implementation run: model=gpt-6.1-sol effort=xhigh (f13)
 - Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress. No deploy started.
+
+
 
 ## 2026-10-13 08:02:38 +08:00 | DONE | G8L-169 f14 正式部署 BLOCK，停在 PR #28
 
@@ -9406,6 +10337,8 @@ risks:
 - 下一步：由中控審查並合併 PR #28 後，另派正式續作（使用 f14 capacity plan，輸出 .local/g8l169-f14/producer，目前尚未建立）。沒有需要人類決定的遊戲內容事項。
 - Linear：本 session 無 Linear 工具，START 與本段全文寫入 %TEMP%\gb-f14-r.txt，由中控貼至 G8L-169。
 
+
+
 ## 2026-10-13 08:01:56 +08:00 | START | G8L-169 f14 正式部署
 
 - 任務：G8L-169，model=opus-5.5 effort=medium（Claude Code），中控授權純修 bug 正式部署；卡片維持 In Progress。
@@ -9413,6 +10346,9 @@ risks:
 - 開始檢查：f13 的 producer 修正（skill516 已套用設定保留）已 commit 並 push 為 b2ec969f，PR #28 open、未合併。f13 證據顯示 main256 工具在 archivePlanOnly 返回 BASELINE:KRM_SKILL516_CONTRACT；正式鏈需要此工具修正。
 - 範圍卡：依 PR #27 版合併後指令，KRM_TIMING_SUMMARY=1 執行 HP60 Native 正式鏈與驗收，全過後 Web 6b189292 WEB_ONLY。工具需修改時停在 PR，不自行合併、不以 PR head 工具跑正式鏈。禁止 force push、rebase、手改 state/lease/journal/receipt、手動重啟、回滾、預填 digest/PASS。
 - Linear：本 session 無 Linear 工具，全文寫入 %TEMP%\gb-f14-r.txt，由中控貼至 G8L-169。
+
+
+
 ## 2026-10-13 08:00:16 +08:00 | STOP | G8L-169 f13
 
 - Run: f13, model=gpt-6.1-sol effort=xhigh (Codex, forked from 01a13269-7cbf-7d23-b7bd-0161299eaa75), started around 07:34. Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
@@ -9420,6 +10356,9 @@ risks:
 - State when stopped: production apply had not been reached. The successor transaction PC10_G8L162_HP60_NATIVE_FORWARD_20261012 directory does not exist. Lease 90a7785d is still ACTIVE on the original transaction PC10_NATIVE_E783_WEB742_RECOVERY_20261012. %TEMP%\gb-f13-r.txt was never written. f13 was editing producer test code (skill516 retained config) at the time; whether that work was pushed is for the next run to check.
 - How stopped: the f13 codex process tree was ended with taskkill. No production state, lease, journal or receipt was touched.
 - Recorded by: Grok Bot (中控 executor)
+
+
+
 ## 2026-10-13 07:35:39 +08:00 | START | G8L-169 f13 正式部署
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh，中控授權純修 bug 正式部署；卡片讀到Done，已依本輪指令改回In Progress，只有Native與Web正式機驗收全過才可標Done。G8L-166、G8L-168不寫新工作。
@@ -9429,6 +10368,8 @@ risks:
 - 最小解／停止：tracked預估僅CONTROL_LOG；當批證據存.local/g8l169-f13，producer依hash-bound plan固定空輸出.local/g8l169-f12/producer，不覆寫f11/f12既有失敗證據。任何前置或驗收失敗立即停止，保留實際數值及錯誤原文，不rollback、不改工具後重試；若需修工具/文件，只開PR到main並停在PR。禁止手改state/lease/journal/receipt、hack lease、手動restart、改config.toml或碰主專案dirty工作；Server Control Center只Health check。
 - 交付：UTF-8 %TEMP%/gb-f13-r.txt，含每步PASS/BLOCK/耗時、deploy id、SHA、驗收/效能、總耗時vs舊39分鐘、最慢步驟、待決策與實際model/effort。START/DONE去重只插CONTROL_LOG最上方、保留舊bytes，control-log commit只改CONTROL_LOG.md、UTF-8 commit -F、普通push，同段全文貼G8L-169。
 
+
+
 ## 2026-10-13 07:33:28 +08:00 | MERGE START | G8L-169 PR #27
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/27 (head d29e52a5c89549f00eab541efdee603767399bb2)
@@ -9437,6 +10378,9 @@ risks:
 - Tests: PowerShell 3/3 block parse PASS; helper behaviour matches Get-FileHash; structure staged PASS.
 - Implementation run: model=gpt-6.1-sol effort=xhigh (f12 session 01a13269-7cbf-7d23-b7bd-0161299eaa75)
 - Review and merge: Grok Bot (中控 executor). G8L-169 stays In Progress.
+
+
+
 ## 2026-10-13 07:31:17 +08:00 | DONE | G8L-169 f12 正式部署 BLOCK，停在 PR #27
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；DONE 僅指本輪停止交件，正式部署未完成。卡片已改回並讀回 In Progress，未標 Done；G8L-166、G8L-168沒有新工作。
@@ -9448,6 +10392,8 @@ risks:
 - 耗時／報告：UTF-8 %TEMP%/gb-f12-r.txt已寫入讀回，逐步PASS/BLOCK與NOT_RUN、實際錯誤、deploy/SHA、驗收/效能、control狀態、PR/head、待決策齊備；本輪START07:22:07至07:29:58資料時間471.147秒，含治理/停止診斷/PR，完整正式部署總耗時NOT_MEASURED，不能與舊39分鐘比較或宣稱加速。已量測caller最慢來源同步3714.3551ms，START commit/push3403.2895ms，文件commit/fetch/merge/push3462.9252ms，皆不作正式階段數據。證據保留.local/g8l169-f12，原run-context與失敗紀錄未覆寫。
 - 下一步／待決策：由中控審查PR27及決定合併後另派正式續作；無新增玩法/數值/UI/資料保存事項需人類決策。本任務工作分支1條，另用共享control-log；全案活躍分支數UNKNOWN。無未推送tracked變更，Git ignored私有當批證據保留不提交。START commit2984c8313d996ccbd981e9154b6e808e44823019、Linear comment9d252a6d-8858-43e9-9ed3-2f178bb8204f；本段去重只插最上方、保留舊bytes，control-log commit僅CONTROL_LOG.md、UTF-8 commit -F、普通push，同段全文貼G8L-169。
 
+
+
 ## 2026-10-13 07:22:07 +08:00 | START | G8L-169 f12 正式部署
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；中控授權純修 bug 正式部署。卡片合併 PR 後顯示 Done，已依本輪指令改回 In Progress，只有正式機全驗收通過才可標 Done。G8L-166、G8L-168不寫新工作。
@@ -9457,6 +10403,8 @@ risks:
 - 最小解與停止線：重用原工具及驗收流程，任一前置或驗收失敗立即停止，回報 actual 數值；不回滾、不改工具後重試。若需要工具修正，另開 PR 到 main 並停在 PR、不自行合併。Server Control Center 只 Health check；禁止手改 state/lease/journal/receipt、hack lease、手動重啟、改 config.toml 或碰主專案 dirty 工作。預估 tracked 修改僅 CONTROL_LOG，當批證據與報告另存，不新增玩法、數值或 UI。
 - 交付：UTF-8 %TEMP%/gb-f12-r.txt，含每步 PASS/BLOCK/耗時、deploy id、SHA、驗收與 API p50/p95/FPS/long task/記憶體、總耗時對舊39分鐘、最慢步驟、待決策及實際 model/effort。START/DONE 去重只插最上方，control-log commit僅 CONTROL_LOG.md、UTF-8 commit -F，普通 push，同段全文貼 G8L-169。
 
+
+
 ## 2026-10-13 07:18:21 +08:00 | MERGE START | G8L-169 PR #26
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/26 (head 897c5ca51340f68ac76d90e0f2cbf6195da6172d)
@@ -9465,6 +10413,9 @@ risks:
 - Tests: npm test 133/133, all KRM 238/238 (0 skip), structure-budget PASS.
 - Implementation run: model=gpt-6.1-sol effort=xhigh (f12a session 01a13253-1b71-79b1-8f43-c292c92da26a)
 - Review and merge: Grok Bot (中控 executor). The card stays In Progress until live acceptance passes.
+
+
+
 ## 2026-10-13 07:15:16 +08:00 | PR READY | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh；本輪READY_FOR_PR_REVIEW_ONLY，Linear卡片讀回維持In Progress，不標Done。G8L-166、G8L-168沒有新增工作留言或狀態操作。
@@ -9477,6 +10428,8 @@ risks:
 - 邊界／下一步：本輪正式producer/authority publication/lease handoff/Native/Web部署/health/Browser/效能全部NOT_RUN；只有前代control/payload/import evidence唯讀，Production寫入NONE。由中控審查PR及決定合併，之後另派部署，重新使用actual main/fingerprint/free-space。沒有新玩法/數值/UI/資料保存事項需人類決策；本任務工作分支1條，另用control-log，全案活躍數未確認，無未推送tracked變更，本機私有證據保留不提交。
 - CONTROL_LOG：本段去重只插最上方，保留既有bytes；commit僅CONTROL_LOG.md、UTF-8 commit -F、普通push後同段全文貼G8L-169，不改卡片狀態。START commit815283d81347a70fac973c4bbad3620e25efe130、Linear留言62238d22-10b3-4354-8afe-5607d57d806d。
 
+
+
 ## 2026-10-13 06:56:00 +08:00 | START | G8L-169 f12a HP60 producer metadata 量測與容量計畫 PR
 
 - 任務：G8L-169，model=gpt-6.1-sol effort=xhigh，中控授權技術決策。卡片已核對 In Progress，本輪維持狀態；G8L-166、G8L-168不新增工作。
@@ -9485,6 +10438,8 @@ risks:
 - 範圍卡：問題等級=正確；唯讀或隔離計算同一hash-bound seed的精確metadata bytes與組成，按實測值及有記錄依據的餘量建立hash-bound容量計畫，真實storage-budget guard須PASS。最小解重用producer序列化計算，視需要補budget失敗actual bytes資訊，不放寬任何hash/owner/lease/fence/rollback/exact-digest檢查；預估5～7檔約200行。
 - 驗證與停止：npm test、全部KRM、structure-budget全過，容量計畫及最小工具改善提交分支、開PR到main，停在PR、不合併；不跑正式producer/部署、不改正式機、不改config.toml、不碰主專案dirty工作。Player Browser及正式效能本輪NOT_RUN。
 - 交付：UTF-8 %TEMP%/gb-f12a-r.txt列實測bytes/組成、plan路徑/SHA256/guard、PR/head SHA、測試數字、合併後producer至部署的精確指令與前置條件。START及收尾記錄去重、只插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，UTF-8 commit -F；同段全文貼G8L-169。
+
+
 
 ## 2026-10-13 06:48:34 +08:00 | DONE | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
 
@@ -9501,6 +10456,8 @@ risks:
 - 交付與推送：UTF-8 C:/Users/Administrator/AppData/Local/Temp/gb-f11-r.txt含逐步PASS/BLOCK、耗時、deploy id/SHA/驗收/效能/對39min比較/最慢步驟/決策/model。原producer argv/raw output/timing、容量原件、有限caps basis及authoritative stop readback保留本機.local，不進Git。任務分支維持main736，無source變更或未推送tracked變更；本任務工作分支1條，另用control-log，全案活躍數UNKNOWN。
 - CONTROL_LOG：本段去重只插最上方，舊bytes保留；control-log commit僅CONTROL_LOG.md，UTF-8 commit -F、普通push；同段全文貼G8L-168，不改Linear狀態。不改config.toml、不手改state/lease/journal/receipt、不hack接手、不手動重啟、不回滾。
 
+
+
 ## 2026-10-13 06:39:44 +08:00 | START | G8L-168 f11 main736fe5db HP60 Native 與固定 Web 正式發布
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；中控已合併PR #25，使用者同意本輪正式bug部署。G8L-166維持Done，本輪只在G8L-168記錄新工作。
@@ -9511,6 +10468,8 @@ risks:
 - 邊界：任何前置失敗或驗收缺陷即停止，不回滾、不改工具重試；需工具修改只開PR到main並停在PR，不自行合併。不改config.toml、不碰主專案dirty工作、不手改state/lease/journal/receipt、不hack接手、不手動重啟；Server Control Center僅Health。
 - 交付：START/DONE去重，只插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，UTF-8 commit -F；同段全文貼G8L-168。UTF-8 %TEMP% gb-f11-r.txt列每步PASS/BLOCK與時間、deploy id/SHA/驗收/效能/總時間vs39min/最慢步驟/決策/model。本任務工作分支1條，另用control-log，全案活躍数UNKNOWN。
 
+
+
 ## 2026-10-13 06:35:25 +08:00 | MERGE START | G8L-168 PR #25
 
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/25 (head 8a47d4a45f26cf298ee90bfa72b402b7fb2f8986)
@@ -9519,6 +10478,9 @@ risks:
 - Tests: npm test 133/133, all KRM 237/237 (0 skip), structure-budget PASS, storage guard PASS.
 - Implementation runs: model=gpt-6.1-sol effort=xhigh (f10 session 01a131d3, f11a session 01a13232-1ccf-7613-85c3-8f85e20bd623)
 - Review and merge: Grok Bot (中控 executor)
+
+
+
 ## 2026-10-13 06:28:43 +08:00 | DONE | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh；本輪驗收完成，READY_FOR_REVIEW_ONLY。G8L-166維持Done，沒有在G8L-166新增工作留言或狀態操作。
@@ -9530,6 +10492,8 @@ risks:
 - 邊界／推送：本輪不碰正式機、不改config.toml、不碰主專案dirty工作；正式producer／Native／Web／Browser NOT_RUN。沒有rebase／force push／新分支／worktree。本任務工作分支1條，另沿用control-log，全案活躍數UNKNOWN；無未推送tracked變更。本機私有evidence及前輪Python快取未提交；快取沿前輪政策拒絕保留，這輪沒有清理操作。
 - CONTROL_LOG：START／CORRECTION／DONE各一則、只插最上方，舊bytes保留；每個control-log commit只改CONTROL_LOG.md、UTF-8 commit -F、普通push。DONE同段全文貼G8L-168，不改Linear狀態。
 
+
+
 ## 2026-10-13 06:23:18 +08:00 | CORRECTION | G8L-168 f11a 更正 f10 model 與 PR #24 記錄順序
 
 - 任務：G8L-168，model=gpt-6.1-sol effort=xhigh。分支：https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release 。本輪僅在G8L-168新增紀錄，G8L-166維持Done；原條目與留言保留。
@@ -9537,6 +10501,8 @@ risks:
 - 更正二：PR #24 MERGE START 的Linear留言87e1734c-24fe-4f95-858c-5c629ba1e4c1先於2026-10-13 03:03:53.577 +08:00貼出；GitHub於03:03:55 +08:00合併 https://github.com/amadiz1988-boop/terminal-arpg/pull/24 ，merge SHA=01d95e56a787c3df6ecc4c1222427c5d8b28a8f9。CONTROL_LOG條目commit c6bab44dce13e1c136be56652d6cbe5c1b3e73bc 於03:04:03 +08:00才完成，晚於合併，違反先記錄再合併。路徑錯誤原因由本輪中控指令確認；順序以Linear createdAt、GitHub merged_at與Git CommitDate核對，原條目的03:05文字時間保留。
 - 證據：本機run log C:/Users/Administrator/.codex/sessions/2026/10/13/rollout-2026-10-13T04-35-17-01a131d3-ab12-7663-baaf-1f04f10a323a.jsonl；Git commit https://github.com/amadiz1988-boop/terminal-arpg/commit/c6bab44dce13e1c136be56652d6cbe5c1b3e73bc ；GitHub PR #24 API與原Linear留言。更正紀錄不宣稱原順序合規。
 - 本段去重後插CONTROL_LOG最上方，只改CONTROL_LOG.md，UTF-8 commit -F並普通push；同段全文貼G8L-168。沒有新合併、沒有正式機操作。
+
+
 
 ## 2026-10-13 06:21:44 +08:00 | START | G8L-168 f11a 紀錄更正與 PR #25 測試 fixture
 
@@ -9547,6 +10513,8 @@ risks:
 - 範圍卡：問題等級=正確；最小解為容量計畫一個必要欄位與更正／驗證報告，預估2～3份tracked文件；驗收為三組檢查全過及PR ready。測試使用來源／隔離fixture，保留原HP60 build evidence，沒有 gameplay acceleration 或正式 runtime 操作。
 - 邊界：本輪不合併、不碰正式機、不改config.toml、不碰主專案資料夾；沒有新分支／worktree／rebase／force push。control-log 每個 commit 僅改CONTROL_LOG.md，UTF-8 commit -F；START／CORRECTION／DONE去重並全文貼G8L-168。
 - 交付：UTF-8 %TEMP% gb-f11a-r.txt，列PR head SHA、測試數字、diff摘要、CORRECTION commit及Linear留言id。本任務工作分支1條，另沿用control-log；全案活躍分支數UNKNOWN。
+
+
 
 ## 2026-10-13 04:56:05 +08:00 | DONE | G8L-166 f10 successor producer 與正式 Native／Web 發布
 
@@ -9563,6 +10531,8 @@ risks:
 - 邊界／推送：正式機、config.toml、主專案dirty工作未修改；沒有手改state／lease／journal／receipt、hack接手、手動重啟或回滾。本任務工作分支1條，另沿用control-log；全案活躍分支數UNKNOWN。無未推送tracked程式變更；測試生成scripts/__pycache__/local_ingest_policy.cpython-311.pyc因精確刪除遭自動核准審查拒絕 blocked by policy 留本機，未繞過、未提交。
 - CONTROL_LOG：本段去重後只插最上方，舊bytes保持；control-log commit僅改docs/control/CONTROL_LOG.md，UTF-8 commit -F；本段全文原樣貼Linear G8L-166。
 
+
+
 ## 2026-10-13 04:36:43 +08:00 | START | G8L-166 f10 successor producer 與正式 Native／Web 發布
 
 - 任務：G8L-166，model=gpt-6 effort=UNKNOWN；實際 effort 未由本執行環境提供，不沿用前輪或指定模型值。中控已授權正式 bug 部署。
@@ -9572,6 +10542,8 @@ risks:
 - 範圍卡：證明保證；最小解為原producer與既有KRM序列，預估僅任務報告／CONTROL_LOG及TEMP結果，不新增機制。原hash／owner／lease／fence／rollback／exact-digest維持。
 - 停止條件：任何正式前置失敗或驗收缺陷即停止；不改工具後重試、不回滾、不手改state／lease／journal／receipt、不hack接手、不手動重啟、不改config.toml、不碰主專案dirty工作。需要工具修改時只開PR到main並停在PR，不自行合併。Server Control Center只Health check。
 - 紀錄：START／DONE去重後插CONTROL_LOG最上方，control-log commit僅改CONTROL_LOG.md，commit使用UTF-8 -F；同段全文貼G8L-166。最終結果寫%TEMP% gb-f10-r.txt。本任務工作分支1條、另沿用control-log；全案活躍分支數UNKNOWN。
+
+
 
 ## 2026-10-13 03:14:42 +08:00 | DONE | G8L-166 main01d95e56 正式 Native 與 Web 部署
 
@@ -9588,6 +10560,8 @@ risks:
 - 邊界／推送：正式機、config.toml、主資料夾未改，不手改state／lease／journal／receipt、不hack接手、不手動重啟。本任務工作分支1條、另沿用control-log，全案活躍分支數UNKNOWN；沒有未推送tracked變更，原始evidence不進公開Git。
 - CONTROL_LOG：本段去重後只插最上方，舊bytes不動；control-log commit僅改docs/control/CONTROL_LOG.md；同段全文原樣貼Linear G8L-166。
 
+
+
 ## 2026-10-13 03:05:21 +08:00 | START | G8L-166 main01d95e56 正式 Native 與 Web 部署
 
 - 任務：中控已合併 PR #24 並授權正式 bug 部署，model=gpt-6.1-sol effort=xhigh；只用 Linear G8L-166，沿原 owner／lease。
@@ -9599,6 +10573,8 @@ risks:
 - 停止條件：任何必要前置失敗或驗收缺陷即停止回報，不修改工具重試、不回滾；不接管、不手改state／lease／journal／receipt、不手動重啟、不改config.toml、不碰主資料夾未提交內容。
 - 交付：DONE只插CONTROL_LOG最上方，舊條目不動，control-log commit僅改CONTROL_LOG.md；本段全文原樣貼G8L-166。最終結果寫%TEMP% gb-f9-r.txt，正式與Browser結果按實際觀測列PASS／BLOCK／NOT_RUN。
 
+
+
 ## 2026-10-13 03:05 (Asia/Taipei) MERGE START — G8L-166 PR #24
 - PR: https://github.com/amadiz1988-boop/terminal-arpg/pull/24 (head ab3c50fbf142213ad89be186316ddbd6c122f026)
 - Branch: https://github.com/amadiz1988-boop/terminal-arpg/tree/chore/G8L-166-hp60-native-web-release
@@ -9606,6 +10582,9 @@ risks:
 - Tests: npm test 133/133, KRM 211/211, structure-budget PASS.
 - Implementation run: model=gpt-6.1-sol effort=xhigh (session 01a1315d-9946-7a01-b423-3b6c56fc4a58)
 - Review and merge: Grok Bot (中控 executor)
+
+
+
 ## 2026-10-13 03:01:09 +08:00 | DONE | G8L-166 main exact pin 與 digest admission
 
 - 任務：G8L-166，model=gpt-6.1-sol effort=xhigh。SOURCE_READY_FOR_REVIEW；停在 PR，等待中控審查合併，不改 Linear 狀態。
@@ -9619,6 +10598,8 @@ risks:
 - 推送與界限：本任務工作分支1條、另沿用control-log，全案活躍分支數UNKNOWN；沒有未推送tracked程式變更。原始測試證據留本機.local，未提交runtime／binary／private evidence。沒有自動合併或部署。
 - CONTROL_LOG：本段去重後只插最上方，舊bytes保持不變；control-log commit僅改docs/control/CONTROL_LOG.md；同段全文原樣貼Linear G8L-166。
 
+
+
 ## 2026-10-13 02:27:03 +08:00 | START | G8L-166 main exact pin 與 digest admission
 
 - 任務：中控授權修復前輪准入前置阻擋，model=gpt-6.1-sol effort=xhigh；本輪只用 Linear G8L-166，停在 PR，等待中控審查合併。
@@ -9628,6 +10609,8 @@ risks:
 - 範圍卡：證明保證；預估6～8份程式／測試／文件；延用 authority 及 exact pin，保留 hash／owner／lease／fence／rollback／exact-digest，拒絕假 digest、跳驗與 placeholder admission。唯隔離測試，本輪不發布 authority、不做正式 admission／部署、不讀寫正式機。
 - 邊界：不改 config.toml，不碰主資料夾未提交內容，不接管、不手改 lease／state／journal／receipt、不重啟、不回滾；只用本任務一條分支與 control-log。START／DONE 去重並只插 CONTROL_LOG 最上方，control-log commit 只改 CONTROL_LOG.md；本段全文原樣貼 G8L-166。
 - 前輪證據：https://github.com/amadiz1988-boop/terminal-arpg/blob/d7c1d70214ed9b3a2305ab8f01fafa90b99b39f3/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。collector PASS，authority 仍56ba且未登記HP60；本輪驗證來源與隔離結果，正式／Browser保持NOT_RUN。
+
+
 
 ## 2026-10-13 01:24:04 +08:00 | DONE | G8L-166 main1f589211 正式 Native 與 Web 續作
 
@@ -9646,6 +10629,8 @@ risks:
 - 邊界與未推送：正式機只讀、沒有重啟／回滾／角色操作，沒有手改 lease／state／journal／receipt；config.toml 與主資料夾未修改。本任務工作分支1條、另沿用control-log，全案活躍分支數 UNKNOWN。原始 collector／timing／fixture 證據只留本機 .local，未加入公開Git；沒有未推送 tracked 程式變更。
 - CONTROL_LOG：本段去重後只插最上方，舊 bytes 保持不變；control-log commit 僅改 docs/control/CONTROL_LOG.md。本段全文原樣貼 Linear G8L-166。
 
+
+
 ## 2026-10-13 01:04:40 +08:00 | START | G8L-166 main1f589211 正式 Native 與 Web 續作
 
 - 任務：中控已合併 #23 並授權純修 bug 正式部署，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，沿原 owner／lease 續作。
@@ -9656,8 +10641,12 @@ risks:
 - 邊界：不接管、不手改 lease／state／journal／receipt，不手動重啟、不回滾、不改 config.toml、不碰主資料夾未提交內容。只用本任務一條分支及共用 control-log；本輪 START／DONE 去重、只插最上方，control-log commit 只改 CONTROL_LOG.md；本段全文原樣貼 G8L-166。
 - 前輪暫存：兩個測試目錄原 bytes 已保留於本任務 .local 證據區，沒有刪除；未加入 Git，未修改正式檔案。
 
+
+
 ## 2026-10-13 01:02:22 +08:00 | MERGE START G8L-166 #23
 - 中控（Grok Bot）審查後合併 terminal-arpg #23（https://github.com/amadiz1988-boop/terminal-arpg/pull/23，d8db051f，分支 chore/G8L-166-hp60-native-web-release）：自 56ba8214 內容移植 native runtime adapter 完整欄位與 CI824_KRM_GOVERNED_SUCCESSOR_V1 lease gate，successor 綁定 Native 208b9d6a、fence40→41、main exact tooling pin；hash／owner／lease／fence／rollback 檢查保留，launcher timeout 保留。npm 133/133、KRM 176/176、structure-budget PASS。未部署。
+
+
 
 ## 2026-10-13 00:54:20 +08:00 | DONE | G8L-166 KRM 契約內容移植
 
@@ -9671,8 +10660,12 @@ risks:
 - 邊界：正式機、lease／state／journal、lifecycle、部署與 Browser 都未操作；config.toml、主資料夾沒有修改。正式驗收 NOT_RUN，不宣稱部署完成。本輪 CONTROL_LOG commit 僅改 CONTROL_LOG.md，在最上方新增本段，舊條目不動；本段全文原樣貼 G8L-166。
 - 未推送：本機測試證據保留 .local；首次測試留下 scripts/__pycache__/ 一個 pyc 與 timing-persistence-test-SiQAvK/ 三個 fixture JSON，排除提交。工具政策拒絕精確清理指令，沒有提供更細原因，未繞過；已補後續 fixture 清理及 Python 不寫 bytecode。
 
+
+
 ## 2026-10-13 00:33:28 +08:00 | MERGE START G8L-167
 - 中控（Grok Bot）審查後合併 terminal-arpg #22（https://github.com/amadiz1988-boop/terminal-arpg/pull/22，7f57a721）：AGENTS.md 加一句，START 須寫實際 model／effort，Opus 5.5 與 gpt-6-astra 上限 medium。純文件，不部署。
+
+
 
 ## 2026-10-13 00:22:43 +08:00 | DONE（PR 待中控合併）| G8L-167 CONTROL_LOG model／effort 紀錄
 
@@ -9685,6 +10678,8 @@ risks:
 - 範圍與 review：指定 worktree 完成；主工作目錄檔案未修改，未 force push、未部署／重啟。Git LFS 在新 worktree 自動產生 4 個未追蹤 hook，NO_FIX，保留本機且不納入文件任務提交；本任務沒有未推送的已完成變更。
 - 下一步與待決策：交中控審查 PR、合併及處理任務分支／worktree；本輪不合併。全專案進行中分支數未確認。本段日誌自身的 SHA 與同步結果於提交、推送及留言後回報。
 
+
+
 ## 2026-10-13 00:19:54 +08:00 | START | G8L-166 KRM 契約內容移植
 
 - 任務：中控授權工具續作，model=gpt-6.1-sol effort=xhigh；本輪只使用 Linear G8L-166，停在一個 PR，不接觸正式機。
@@ -9693,6 +10688,8 @@ risks:
 - 範圍：native runtime snapshot 的 host_boot／services／ports／job／launcher／lifecycle lock／dashboard-db counts、CI824_KRM_GOVERNED_SUCCESSOR_V1 lease 驗證、APPLIED fence40→NATIVE_SUCCESSOR fence41 與 Native 208b9d6a exact binding，正式 tooling 採 main reviewed exact SHA。
 - 驗收：新增正反向回歸測試，npm test、KRM 測試、structure-budget 全過，push 並開單一 PR 到 main。hash／owner／lease／fence／rollback／exact-digest 檢查保留。
 - 邊界：不部署、不讀寫正式 runtime／lease／state／journal、不改 config.toml、不碰主資料夾；不 rebase、不 force push、不開其他任務分支。CONTROL_LOG 只在最上方新增，該 commit 只改 CONTROL_LOG.md；本段全文貼 G8L-166。
+
+
 
 ## 2026-10-13 00:20:04 +08:00 | START | G8L-167 CONTROL_LOG model／effort 紀錄
 
@@ -9705,8 +10702,12 @@ risks:
 - 下一步：本段單獨提交並推送 control-log，全文同步 Linear G8L-167；完成單句修改與驗證後，以指定 UTF-8 commit 訊息推送任務分支並開 PR 到 main。
 - 待決策：無；全專案進行中分支數未確認。本段日誌自身的 SHA 與同步結果於提交、推送及留言後回報。
 
+
+
 ## 2026-10-13 00:18:29 +08:00 | CORRECTION G8L-166 START 00:04
 - 更正 2026-10-13 00:04 的 G8L-166 START 條目：該次 Codex 實際使用 model=gpt-6.1-sol effort=xhigh（session 01a130d7-3e81-7631-b837-5f279a3b7dd3，依 codex exec 日誌標頭查證）。原條目保留不改。
+
+
 
 ## 2026-10-13 00:10:38 +08:00 | DONE（DEPLOYMENT BLOCKED）| G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
 
@@ -9724,6 +10725,8 @@ risks:
 - 完整報告：https://github.com/amadiz1988-boop/terminal-arpg/blob/d30ac7353abcefda75c407585ad06e670e3b591f/docs/project-control/G8L-166_HP60_NATIVE_WEB_RELEASE.md 。原回滾計畫：https://github.com/amadiz1988-boop/terminal-arpg/blob/control-log/docs/control/G8L-162_NATIVE_FORWARD_PLAN.md 。本機保留 collector、runtime snapshot、authority projection 與 controls-unchanged 原件，不入 Git。
 - 推送與列管：本輪新增任務分支一條，另用共享 control-log；全專案活躍分支數 UNKNOWN。兩份 tracked 文件已推送；machine evidence 僅本機。文件 diff-check／staged structure-budget PASS；未改程式，不重跑前輪有效測試。CONTROL_LOG 僅最上方新增本段，Linear G8L-166／162／117 貼全文且不改狀態。
 
+
+
 ## 2026-10-13 00:04:52 +08:00 | START | G8L-166／G8L-162／G8L-117 HP60 Native 與固定 Web 發布
 
 - 任務：依中控授權，以已合併 main 33647b66280087652c093470e0e90d1f134273dd 的 KRM 工具接續 HP60 Native successor，再部署固定 Web 6b18929200250339f9e32c60787006377b5fc0cb。
@@ -9734,8 +10737,12 @@ risks:
 - 停止條件：precheck 失敗即停止回報；驗收發現缺陷停止且不回滾。重啟僅由 KRM 執行；保留 hash／lease owner／fence／rollback／exact-digest admission，沒有手改正式紀錄或接管。
 - 本次尚未部署。canonical tooling ref 仍為 56ba8214de58dd246f2a3d32bb91408fd9ae148e，將先核對既有 exact tooling 採用流程。Linear 三卡只留言，不改狀態。
 
+
+
 ## 2026-10-12 23:58:56 +08:00 | MERGE START G8L-166
 - 中控（Grok Bot）審查後合併 terminal-arpg #21（https://github.com/amadiz1988-boop/terminal-arpg/pull/21，70201277）：KRM Native successor 綁定 exact SHA 208b9d6a、修 collector undefined.path；hash／owner／lease／fence／rollback／exact-digest 檢查保留。npm 133/133、KRM 148/148、structure-budget 10/10。工作自 G8L-162 移至 G8L-166。未部署。
+
+
 
 ## 2026-10-12 23:52 +08:00 | DONE（PR 待中控合併）| G8L-162 KRM Native successor binding
 
@@ -9749,12 +10756,14 @@ risks:
 - 下一步：停在 PR，等中控合併及下一輪部署指令。沒有新增玩法決策需要使用者處理。
 
 
+
 ## 2026-10-12 23:29 +08:00 | START | G8L-162 KRM Native successor binding
 
 - 任務：依中控授權，從最新 origin/main 建立 fix/G8L-162-krm-native-successor-binding，修正 exact Native SHA 208b9d6a707b12015e4f155e7a628b782a25b94b 的 build contract、import binding、receipt、successor exact-digest admission，以及 collector undefined.path。
 - 驗收：新增正反向回歸測試，npm test、structure-budget 與 KRM 相關測試通過；push 並開 PR 交中控合併。
 - 邊界：沿用既有 KRM 機制，hash、fence、lease owner、rollback 檢查保持強制；本輪只修工具，停止在 PR，不接觸正式機、不部署、不修改 lease/state/journal。
 - 原始碼：https://github.com/amadiz1988-boop/terminal-arpg/tree/f47b1ad34b86bcff4e74cfd86fa3e5080775d077
+
 
 
 ## 2026-10-12 23:10:59 +08:00 | DONE（DEPLOYMENT BLOCKED）G8L-162／G8L-117 Native successor 前置檢查收尾
@@ -9775,8 +10784,12 @@ risks:
 - Git／Linear：START 4b9597da63c2319f81b6700dbf26aee5c266bac4 已push並全文貼G8L-162／G8L-117，body比對一致。本笔只prepend CONTROL_LOG，commit只改该檔、UTF-8 commit -F後一般push，全文原樣貼G8L-162／G8L-117／G8L-125／G8L-145，不改狀態。GitHub連結均完整URL；私有證據不推送，沒有未推送程式修正。
 - 分支／保護：沒有新分支或新worktree；自己的runner worktree暫置detached canonical56ba8214且clean，4個自動生成untracked hooks移到私有證據保留。兩repo確認G8L命名遠端分支共3條：已合併fix/G8L-162、已合併fix/G8L-117、既有docs/G8L-165；其餘legacy是否仍進行UNKNOWN。主資料夾未提交內容、config.toml與他人工作不動；未force push。
 
+
+
 ## 2026-10-12 23:11:11 +08:00 | MERGE START G8L-165
 - 中控（Grok Bot）審查後合併 terminal-arpg #20（https://github.com/amadiz1988-boop/terminal-arpg/pull/20，5693aa4e）：AGENTS.md 新增「決策權與完成定義」三條規則，被取代原文保存於 decision-log。純文件，不部署。
+
+
 
 ## 2026-10-12 23:07:33 +08:00 | DONE G8L-165 決策權與玩家體驗完成定義
 - Linear 任務：G8L-165；本筆 DONE 為使用者指定的規則文件與 PR 交付，合併由 Grok Bot（中控）決定。
@@ -9790,6 +10803,8 @@ risks:
 - 下一步打算做什麼：同步 DONE 後停止本任務，交 Grok Bot 審查 PR #20 及決定合併；Linear 狀態本輪不改。
 - 需要使用者決定的事：無。
 
+
+
 ## 2026-10-12 22:58:59 +08:00 | START G8L-165 決策權與玩家體驗完成定義
 - Linear 任務：G8L-165。
 - 做了什麼：開始 AGENTS.md 三條繁體中文規則修訂；範圍為使用者遊戲內容決策權、Grok Bot 技術與純修 bug 正式部署決策權、AI 團隊玩家體驗自測自修及量測完成定義，並調整同檔衝突句子。
@@ -9799,6 +10814,8 @@ risks:
 - 測試結果：尚未執行文件驗收；已核對 Linear 任務、最新 main、control-log clean 且與 origin 一致。後續檢查 UTF-8 無 BOM、無問號亂碼、structure-budget 與 diff --check。
 - 下一步打算做什麼：先推送並同步 START，再執行容量 preflight、建立指定 worktree、修改、驗證、提交、push、開 PR；DONE 同樣只插於 CONTROL_LOG 最上方並原文同步 Linear。
 - 需要使用者決定的事：無；本次不 force push、不改 config.toml、不碰主資料夾未提交內容。已觀測遠端 G8L 命名工作分支 1 條，其餘 legacy 分支活動狀態未確認。
+
+
 
 ## 2026-10-12 22:57:15 +08:00 | START G8L-162／G8L-117 Native HP60 successor 與固定 Web 正式部署
 - 任務：G8L-162／G8L-117，後續 Web 驗收結果同步 G8L-125／G8L-145。依使用者與中控本輪明確授權執行正式部署，純 bug 修正不逐步請人類批准。
@@ -9810,13 +10827,19 @@ risks:
 - Git／紀錄：control-log 本輪 commit 僅修改 docs/control/CONTROL_LOG.md，新增条目只插最上方、舊 bytes 保留；commit 用 git -c i18n.commitEncoding=utf-8 commit -F。本段 push 後全文原樣貼 G8L-162／G8L-117；Linear 狀態不改、連結用完整 GitHub URL。
 - 來源：[Native PR #1](https://github.com/amadiz1988-boop/ghost-island-rathena/pull/1)、[Runner PR #18](https://github.com/amadiz1988-boop/terminal-arpg/pull/18)、[既有 Native forward 計畫](https://github.com/amadiz1988-boop/terminal-arpg/blob/4b7378daa8e3a2222a624938e02de408c91caaa7/docs/control/G8L-162_NATIVE_FORWARD_PLAN.md)。
 
+
+
 ## 2026-10-12 22:53:44 +08:00 | MERGE START G8L-162 / G8L-117
 - 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
 - 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
 
+
+
 ## 2026-10-12 22:53:13 +08:00 | MERGE START G8L-162 / G8L-117
 - 中控（Grok Bot）審查後合併：ghost-island-rathena #1（G8L-162 HP60 修正，208b9d6a）與 terminal-arpg #18（G8L-117 驗收 runner 修正，342dd0b2）。
 - 依據：Release x64 0 error；HP60 回歸 PASS；M1/farm engagement/command contract 20/51/143 PASS；runner 82/29 PASS。未部署。
+
+
 
 ## 2026-10-12 22:34:10 +08:00 | DONE G8L-162 HP60 source 修正與 G8L-117 runner PR
 - Linear 任務：G8L-162／G8L-117；本筆 DONE 是兩個 source PR 與研究計畫交付，Production 修復尚未部署。
@@ -9836,6 +10859,8 @@ risks:
 - Production：不部署、不重啟、不回滾、不操作或重新讀取正式 lease/state/journal、不force push、不改config.toml、不碰主資料夾未提交內容；未執行KRM acceptance/finalize，沒有PROMOTED或RELEASED宣稱。
 - 下一步：本輪停止，等待中控合併兩PR並決定新Native forward採用；固定fence40的限制若繼續生效，現有工具換Native為BLOCKED。
 
+
+
 ## 2026-10-12 21:59:13 +08:00 | START G8L-162 HP60 修正與驗收工具
 - Linear 任務：G8L-162；runner修正另屬G8L-117，一卡一分支一PR。
 - 做了什麼：依使用者「HP60是bug，現在修」授權，從Native e783ec59開fix/G8L-162-hp-rules-after-supply及自己的指定worktree；Web runner從最新origin/main開fix/G8L-117-acceptance-runners。
@@ -9844,6 +10869,8 @@ risks:
 - 動到的分支與推送：本筆只新增control-log最上方，UTF-8 commit -F後一般push；Native與runner各測試通過後push及開PR，Native PR base=main並明列e783正式線與修正一併整合。
 - 限制：不部署、不重啟、不操作lease/state/journal，不force push，不改config.toml，不碰主資料夾未提交內容。完成兩PR與計畫後停止等中控合併。
 - 下一步：本筆push後將同段全文原樣貼Linear G8L-162，再完成容量preflight、兩個source修正與驗證。
+
+
 
 ## 2026-10-12 21:50:56 +08:00 | DONE HUNT RECOVERY CLOSEOUT（本輪停止，PROMOTION BLOCKED）
 - Linear 任務：G8L-117／G8L-22；結果留言，不改狀態。
@@ -9859,6 +10886,8 @@ risks:
 - 有沒有部署：沒有；本輪Production/角色零寫入、零重啟、零回滾，現行map-server binary hash與e783既有build核符。不force push、不改config.toml、不碰主目錄未提交內容。
 - 下一步與使用者決定：是否先修Native導航期間保留玩家HP門檻，再接續兩runner PR、TEST_PLAYER桌機手機Browser及KRM acceptance/finalize。依使用者真bug停止指令，完成紀錄及兩卡留言後停止等待決定。
 
+
+
 ## 2026-10-12 21:44:22 +08:00 | 完成
 - Linear 任務：G8L-158
 - 做了什麼：完成舊 checkpoint 選取點補正及文件更正，隔離方案 B 收尾。211 筆保持 private-assets/local-ingest/，18 筆原路徑暫留 G8L-161；PR #15 已更新最新 HEAD 及排除說明。
@@ -9868,6 +10897,8 @@ risks:
 - 測試結果：補正後 npm test 再跑 133/133，隔離測試 19/19 含舊 checkpoint；structure-budget 10/10、229 hash、18 引用、28 manifest 連結、LFS fsck OK。額外 UI theme 5/5；Web full-manifest 缺 pwsh，Native promotion 的既有 PowerShell 環境前提不成立，兩套完整回歸未 PASS，限制已記 PR。
 - 下一步打算做什麼：本輪工作已收尾，PR #15 維持開啟供核收；G8L-161 接續 18 筆替換。切回 feat，保留原 4 個非本任務 untracked LFS helpers。
 - 需要使用者決定的事：無。
+
+
 
 ## 2026-10-12 21:42:19 +08:00 | 開始
 - Linear 任務：G8L-158
@@ -9879,6 +10910,8 @@ risks:
 - 下一步打算做什麼：補 guard、修文件、驗證、一般推送 feat／control-log，更新 PR #15。
 - 需要使用者決定的事：無。
 
+
+
 ## 2026-10-12 21:38:01 +08:00 | 完成
 - Linear 任務：G8L-158
 - 做了什麼：完成方案 B：211 筆 git mv 到 private-assets/local-ingest/，18 筆 runtime 原路徑暫留並標記 G8L-161；更新精確 LFS、素材及寵物 manifest、README、部署選取 guard 與測試，PR #15 說明已更新。
@@ -9889,6 +10922,8 @@ risks:
 - 下一步打算做什麼：PR #15 維持開啟供核收；18 筆素材替換由 G8L-161 接續。切回既有 feat 分支，保留原 4 個 untracked LFS hook helper。
 - 需要使用者決定的事：無，本輪方案 B 已授權；素材授權狀態仍為 unverified。
 
+
+
 ## 2026-10-12 21:37:40 +08:00 | START HUNT RECOVERY CLOSEOUT
 - Linear 任務：G8L-117；僅留言，不改狀態。
 - 做了什麼：依使用者 2026-10-12 21:34「同意接手往前收尾」授權，開始核查正式交易 PC10_NATIVE_E783_WEB742_RECOVERY_20261012 的 HP60 發現；真 bug 即停止並交使用者決定。
@@ -9898,6 +10933,8 @@ risks:
 - 測試結果：尚未；先核 HP60 原始 command、Native 日誌、durable ledger 與 exact source；若無 bug 才修驗收 runner，並做 TEST_PLAYER 桌機與手機真實 Browser 驗收。全部 PASS 才執行 KRM acceptance/finalize。
 - 下一步打算做什麼：START push 及 G8L-117 開工留言後核查 HP60；Cloudflare Access admin 登入無法合法完成時，精確回報帳號、登入方式與網址並停止。
 - 需要使用者決定的事：若 HP60 真 bug，回報玩家影響及最小修法後等決定；目前無額外決策。不 force push、不改 config.toml、不碰主目錄未提交內容。觀測本機 branch 401 條、worktree 130 個；全專案進行中分支數尚未確認。
+
+
 
 ## 2026-10-12 21:22:17 +08:00 | DONE DEPLOY-1（本輪結束，正式部署 BLOCKED）
 - Linear 任務：G8L-117、G8L-125、G8L-145；結果同步留言，維持卡片狀態。
@@ -9912,6 +10949,8 @@ risks:
 - 下一步打算做什麼：本輪停止；先由原 HUNT／中控處理既有 fence 40 交易及 Bullet 排除衝突，確認正式回復基線、drift CLOSED 與 lease RELEASED 後，另行接續固定 6b189292 的部署。沒有臨場修工具、繞過 gate 或改用後續 SHA。
 - 需要使用者決定的事：如何處置既有 APPLIED Web 74290a56／Native e783ec59 交易，以及恢復指定 Web 0018c997／Native b5fb1dfa／private 14df 基線的安排；DEPLOY-1 不代替原 owner 回復或結案。
 
+
+
 ## 2026-10-12 21:17:35 +08:00 | START DEPLOY-1
 - Linear 任務：G8L-117、G8L-125、G8L-145；僅留言，不改狀態。
 - 做了什麼：依使用者 2026-10-12 21:15「同意正式部署」授權，開始固定來源正式部署。git rev-parse 已確認完整 Web SHA 6b18929200250339f9e32c60787006377b5fc0cb。
@@ -9921,6 +10960,8 @@ risks:
 - 測試結果：尚未；apply 前核對來源範圍、Bullet 排除、容量、轉蛋 2,145 檔及 HUNT 三張 PNG 私有 hash，記錄回到 Web 0018c997／Native b5fb1dfa／private 14df 的具體回滾計畫。
 - 下一步打算做什麼：閱讀固定 SHA 的 AGENTS 與部署 runbook，完成正式流程與 TEST_PLAYER 桌機／手機驗收、截圖和 timings。任何前置檢查失敗、容量不足或範圍外玩法差異立即停止；部署失敗依計畫回滾。
 - 需要使用者決定的事：目前無；不改 config.toml、不碰主資料夾未提交內容，Server Control Center 僅 Health，不執行 Stop／Start／Restart。
+
+
 
 ## 2026-10-12 21:13:14 +08:00 | START
 - Linear 任務：G8L-158
@@ -9932,6 +10973,8 @@ risks:
 - 下一步打算做什麼：切回 feat，一般 merge origin/main，完成隔離與測試後一般 push 並更新 PR #15。
 - 需要使用者決定的事：無，方案 B 已授權；18 筆標記 runtime-pending G8L-161。
 
+
+
 ## 2026-10-12 21:10:31 +08:00 | 中止 / 本輪核查完成
 - Linear 任務：G8L-158
 - 做了什麼：依使用者第 4 項停止線，確認本批 18 筆素材有 runtime source／Web app manifest 引用，其中 8 筆為 HTML／CSS／showcase 直接引用。停止搬移，229 筆維持原路徑；提交逐檔引用行號報告並更新 PR #15，私有隔離尚未完成。
@@ -9941,6 +10984,8 @@ risks:
 - 測試結果：npm test 7 檔案 114/114、structure-budget 10/10、agentsLines=400／violations=0、git lfs fsck OK；229/229 committed Git blob／LFS pointer＋payload SHA256／大小／storage 通過（Git 21、LFS 208）。工作目錄 raw bytes 228/229，SVG checkout CRLF 多 2 bytes，Git blob 與 manifest hash 相同。部署排除測試未建立，不能宣稱隔離完成。
 - 下一步打算做什麼：先核定已引用素材的 runtime 供應，保留既有 URL，再續作 private-assets/local-ingest/ 候選隔離位置、部署排除與搬移後測試。引用證據見 docs/assets/G8L-158_RUNTIME_DEPENDENCIES.md。
 - 需要使用者決定的事：已引用素材改由哪個已授權來源供應；依使用者要求停在搬移前。START 首筆中文轉碼失敗保留原紀錄，ff51994b 已追加 UTF-8 更正。
+
+
 
 ## 2026-10-12 21:04:30 +08:00 | START 編碼更正
 - Linear 任務：G8L-158
@@ -9952,6 +10997,8 @@ risks:
 - 下一步打算做什麼：同步 Linear 後 fetch origin，一般 merge origin/main；盤點 runtime、隔離素材、補部署 guard，執行必要測試與 229 筆 hash 核對。
 - 需要使用者決定的事：若 Dashboard 實際依賴本批素材，列出引用並停下；其他無。
 
+
+
 ## 2026-10-12 21:02:51 +08:00 | ?? / START
 - Linear ???G8L-158
 - ?????????????? PR #15 ? 21 ? Git ? 208 ? LFS ????????????????????????? runtime ??????????????????
@@ -9961,6 +11008,8 @@ risks:
 - ????????????
 - ??????????? Linear ? fetch origin??? merge origin/main??? runtime????????? guard???????? 229 ? hash ???
 - ??????????? Dashboard ?????????????????????
+
+
 
 ## 2026-10-12 20:55:54 +08:00 | 完成
 - Linear 任務：G8L-158
@@ -9972,6 +11021,8 @@ risks:
 - 下一步打算做什麼：交中控核對 PR，Linear 轉 In Review。78 個 .fld2.bin 保留來源位置，未入庫、未清理。
 - 需要使用者決定的事：unverified 類別為寵物 139 筆、應用圖示／標誌 6 筆、BBOnline 3 筆、地圖 78 筆、MP3 3 筆；sourcePolicy 的授權自述已逐字保存，未自行裁定授權。
 
+
+
 ## 2026-10-12 20:47:00 +08:00 | START
 - Linear 任務：G8L-158
 - 做了什麼：更正前筆 START 中文編碼，保留原紀錄；開始依 G8L-155 @22aef584 將 21 筆 Git 與 208 筆 LFS 素材入庫；修正 15 份寵物 manifest 路徑並記錄 11 個缺失來源，授權只抄既有證據。
@@ -9981,6 +11032,8 @@ risks:
 - 測試結果：沒跑。
 - 下一步打算做什麼：精確 attributes、Git LFS local 安裝、入庫清單、npm test 與 structure-budget、PR 到 main。
 - 需要使用者決定的事：unverified 授權類別集中交中控審閱；本輪不變更遊戲。
+
+
 
 ## 2026-10-12 20:45:13 +08:00 | START
 - Linear ???G8L-158
@@ -9992,6 +11045,8 @@ risks:
 - ??????????? attributes?Git LFS local ????????npm test ? structure-budget?PR ? main?
 - ??????????unverified ????????????????????
 
+
+
 ## 2026-10-12 20:42:36 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-157
 - 做了什麼：修訂還原 ro-asset-index SKILL.md，移除 ro-original-ui 依賴與過時 runtime 權威，補 7 份 references、3 支抽取器及唯讀 validator，新增 10 項測試與來源報告。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/11 待審。
@@ -10001,6 +11056,8 @@ risks:
 - 測試結果：npm test 114/114（7 個檔案，含新增 10 項）通過；structure-budget 10/10 通過、整體及 staged 零違規；7 份索引 validator PASS、skill frontmatter PASS、3/3 抽取器語法解析通過；UTF-8 無 BOM 14/14、diff --check PASS。
 - 下一步打算做什麼：Linear 改 In Review，專用 worktree 切回 feat/G8L-157-ro-asset-index-skill 保持乾淨並保留，交中控審 PR。
 - 需要使用者決定的事：PR 審查與合併。外部 Client／GRF DLL 抽取及未修復 builder/sync 屬後續範圍，本輪沒有擴大。
+
+
 
 ## 2026-10-12 20:33:16 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-157
@@ -10012,6 +11069,8 @@ risks:
 - 下一步打算做什麼：移除原廠 UI 依賴與過時 runtime 權威敘述，補最小相容依賴，測試後 UTF-8 提交推送及開 PR 到 main。
 - 需要使用者決定的事：無。採本次最前面的作業位置覆寫指令；不改 G8L-160 分支、不碰主專案、不合併、不部署。
 
+
+
 ## 2026-10-12 20:30:24 +08:00（台灣時間） | 完成來源整合，待中控合併
 - Linear 任務：G8L-117／G8L-22、G8L-125；W1-A。
 - 做了什麼：完成正式 Web 0018c997 的 109 個獨有提交整合及相依轉蛋線合併，僅建立一個 worktree。第一階段人工限 AGENTS.md、debug-tool-registry.json、structure-budget-baseline.json：保留 main 核心及 AI 規則、來源新增 NPC 段落、42 個工具與 22 個 gap，baseline 聯集並保留雙邊數值來源；865 行既有設定檔原樣登記。轉蛋合併無衝突，雙邊世界樹按鈕全保留；僅對齊轉蛋五首音樂及共用清單測試，抽獎與兌換仍 fail-closed。
@@ -10021,6 +11080,8 @@ risks:
 - 測試結果：最新 main 及兩個最終分支 npm test PASS 104/104；轉蛋測試 PASS 6/6；structure-budget PASS，AGENTS 400 行、24 個 baseline 條目，structure-budget 測試 PASS 10/10；active-web-entrypoint PASS。初始 main／正式 Web 來源／初次合併均為 103 PASS、1 項 FLY_WING_RELOCATED 既有 FAIL，由已合入的 G8L-159 修正；本任務未另修。lint 保留相同 4 項既有 native-combat-log string|null 錯誤（NO_FIX）。人工衝突檔及轉蛋 PR diff --check PASS；來源 8 項 EOF 空行與新 main SQL reference 尾端空白保留。音樂差異 FIX_MINIMAL，重跑 6/6 PASS。
 - 下一步打算做什麼：中控先審查／合併 #9，再調整 #10 base 並合併；選定 exact release 後依正式流程驗證完整私有素材、部署及 TEST_PLAYER 桌機／手機 Browser 入口、他圖提示、影片音樂、交易停用與返回。Native 抽獎／兌換契約仍待完成；G8L-117 原卡剩餘產品涵蓋維持 OPEN。證據位於 C:/Users/Administrator/AppData/Local/Temp/codex-w1-a-20261012-4nm5kc9p/。
 - 需要使用者決定的事：無；本次待審產品分支 2 條，全專案進行中分支數未確認。產品成果均已推送；Linear 卡狀態保持原樣，部署及實機驗收 NOT_RUN。
+
+
 
 ## 2026-10-12 20:18:57 +08:00（台灣時間） | 完成 W1-B
 - Linear 任務：G8L-102、G8L-76；兩卡狀態維持原狀。
@@ -10032,6 +11093,8 @@ risks:
 - 下一步打算做什麼：由中控審查並合併 PR #7／#8。Server Manager 部署、實際 GUI、Stop→Start→Health／Restart、G31 實機整合；Schema 隔離 MariaDB 重建、欄位／索引／engine 比對、冪等性與後續部署驗收均未執行。本次來源整合交付後停止。
 - 需要使用者決定的事：無新增決策。兩個工作提交均已推送；測試輸出及依賴引用僅保留唯一 worktree 的 ignored .local/w1-b 與 node_modules，未納入 Git。
 
+
+
 ## 2026-10-12 20:11:52 +08:00 | 完成
 - Linear 任務：G8L-159
 - 做了什麼：依 Native committed source 核實 FLY_WING_RELOCATED 經 record_life_event 寫入 persistent_life_event；測試預期補列事件。AGENTS.md 只替換指定並行規則，另依 UTF-8 無 BOM 要求移除既有檔首 BOM。PR #6：https://github.com/amadiz1988-boop/terminal-arpg/pull/6；Linear 已設 In Review。
@@ -10041,6 +11104,8 @@ risks:
 - 測試結果：修正前目標 7/8 通過、1 失敗；修正後 8/8 通過。npm test 104/104、6/6 測試檔通過；structure-budget 測試 10/10、AGENTS 400 行、violations 0；均 exit 0，UTF-8 無 BOM bytes 核對通過。NON_RUNTIME_CHANGE；main 缺少 check-debug-tool-evidence.mjs，該檢查 NOT_RUN，未擴大補工具。
 - 下一步打算做什麼：中控審查 PR #6，依使用者確認合併後移除 W9。所有 task 修改已推送；測試輸出與證據只留 W9/.local/G8L-159，不提交 logs 或依賴。
 - 需要使用者決定的事：PR 審查；本輪不自行合併或部署。首次開工紀錄中文編碼損失已於 8b8e54d6 追加 UTF-8 更正，原紀錄保留。
+
+
 
 ## 2026-10-12 20:11:52 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-117／G8L-22、G8L-125；W1-A。
@@ -10052,6 +11117,8 @@ risks:
 - 下一步打算做什麼：完成兩次 merge、npm test／structure-budget／轉蛋測試，推送並開相依 PR；完成紀錄與 Linear 同步。
 - 需要使用者決定的事：無；全專案進行中分支數未確認，既有主資料夾未提交內容保留。
 
+
+
 ## 2026-10-12 20:08:00 +08:00 | 開始
 - Linear 任務：G8L-159
 - 做了什麼：W9 已從 fresh origin/main 建立；本筆更正 9c610bfe 開工紀錄的中文傳輸編碼損失，保留既有紀錄。接續核對 Native 持久化、最小測試修正及指定規則。
@@ -10062,6 +11129,8 @@ risks:
 - 下一步打算做什麼：確認事件確由 Native 寫入持久化 SQL，重現、最小修正及完整測試；提交開 PR。
 - 需要使用者決定的事：無。
 
+
+
 ## 2026-10-12 20:05:03 +08:00 | ??
 - Linear ???G8L-159
 - ?????????? W9?? fresh origin/main ?? FLY_WING_RELOCATED ????????????????? AGENTS.md ?????
@@ -10071,6 +11140,8 @@ risks:
 - ????????????
 - ??????????? Native Event Ledger ????????????? npm test ? structure-budget????? PR?
 - ??????????????? gameplay ???????????????????
+
+
 
 ## 2026-10-12 19:42:19 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
@@ -10110,6 +11181,8 @@ risks:
 > - 下一步打算做什麼：等待 PR 核對；正式部署須另經使用者確認，部署後才提供實測 KRM_TIMING_SUMMARY。
 > - 需要使用者決定的事：本輪無；未合併、未部署、未 force push。
 
+
+
 ## 2026-10-12 19:36:40 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依使用者指定，僅在既有 worktree G8L-160-ai-workflow 修復方案 B 文件 UTF-8 亂碼，再將 origin/main 合入 G8L-154 任務分支並測試。主資料夾、index.lock 與 config.toml 不作操作。
@@ -10119,6 +11192,8 @@ risks:
 - 測試結果：本輪沒跑；上一輪容量測試 95/95 為歷史證據。
 - 下一步打算做什麼：UTF-8 無 BOM 修正文檔、一般 merge、npm test 及 structure-budget 測試；推送後追加更正 19:12:25／19:17:06 日誌，切回 docs/G8L-160-ai-workflow 並確認乾淨。
 - 需要使用者決定的事：無；任一步受阻就停下回報，不新增 worktree。
+
+
 
 ## 2026-10-12 19:24:42 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-160
@@ -10130,6 +11205,8 @@ risks:
 - 下一步打算做什麼：等待使用者審查 PR #5。本輪無待推修改；本任務 1 條分支，全專案進行中分支總數未確認。
 - 需要使用者決定的事：PR 合併確認。
 
+
+
 ## 2026-10-12 19:24:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-160
 - 做了什麼：補正本輪開工日誌的中文編碼；先前 Windows PowerShell 管線將中文轉為問號，保留既有紀錄不改，以下以正確 UTF-8 重新列明任務。依授權從 origin/main 建立 docs/G8L-160-ai-workflow worktree，AGENTS.md 僅新增 AI 分工與派工段落；main 未含 CONTROL_LOG.md，任務分支只改 AGENTS.md。
@@ -10139,6 +11216,8 @@ risks:
 - 測試結果：pretest 結構檢查及 structure-budget 10/10 已通過；中文修正後重核文字與既有內容。
 - 下一步打算做什麼：確認全段 UTF-8 與 400 行上限、commit、push、開 PR，完成 Linear 同步。
 - 需要使用者決定的事：無，PR 保留待審。
+
+
 
 ## 2026-10-12 19:19:21 +08:00?????? | ??
 - Linear ???G8L-160
@@ -10150,6 +11229,8 @@ risks:
 - ??????????????????????????commit?push?? PR ? main ????
 - ??????????????????????? worktree ????PR ?????
 
+
+
 ## 2026-10-12 19:17:06 +08:00 | ??
 - Linear ???G8L-154
 - ???????????? B??????? <= ??????? hash?????????? totals???????? carry budget?????? canonical Production ??????? 20% ?????objects=9138?references=9186?physical_bytes=625570028?????? SHA ?? archive-limits-source.json?PR #3 ????
@@ -10159,6 +11240,8 @@ risks:
 - ????????95/95?0 ???0 ???exit 0?wrapper ??????? seal/readback ?????20% ?????????hash/totals/????/????????? SHA256 83CE795E0E7F34F03B35C4452EC197DC76B5A3A350A232256E20522C98346CA2?
 - ??????????? PR ???????????????????????? KRM_TIMING_SUMMARY?
 - ??????????????????????? force push?
+
+
 
 ## 2026-10-12 19:12:25 +08:00 | ??
 - Linear ???G8L-154
@@ -10170,6 +11253,8 @@ risks:
 - ????????????? bundle ????? ceil(actual * 1.2) ??????????????? PR #3?
 - ??????????????????????? force push?
 
+
+
 ## 2026-10-12 19:11:31 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-156；另建 G8L-159 記錄 main 既有測試失敗，尚未施工。
 - 做了什麼：指定 pr4-review-fix.patch 已完整套用，新增六筆 structure baseline，整合計畫原樣搬至 docs/control/MAINLINE_INTEGRATION_PLAN.md。PR #4 已更新；AGENTS.md 核心規則及 ops/ro-stack/ 未修改。
@@ -10179,6 +11264,8 @@ risks:
 - 測試結果：patch 無衝突且候選 Git tree 等於既有已測候選；文件 rename similarity 100%；結構預算測試 10/10、實際 hook、diff --check 通過。既有 PR #3＋#4 相同試合併樹重新結構檢查 PASS：593 程式檔／17 登記／0 違規。沿用該樹既有 npm test 103 passed／1 failed。另從 main 94604916 原始 Git blobs 直接重現 combat-log 測試 7 passed／1 failed，exit 1；FLY_WING_RELOCATED 預期清單差異已確認為 main 既有失敗，記入 G8L-159，本 PR 未修或跳過。R4_WARN 來自獨立索引與 trial 檔案集合差異，未當作 canonical dirty 數量。
 - 下一步打算做什麼：交使用者審閱 PR #4；G8L-159 保持 Backlog，後續依 Native Event Ledger 權威契約確認後另案最小修正。證據位於 .local/g8l-156-pr3-review-20261012/followup-main-proof.json、followup-main-test.log、followup-structure-check.log、followup-budget-tests.log；失敗來源 fixture owner G8L-156，2026-10-14 檢視保留需求。
 - 需要使用者決定的事：PR 審閱。本任務沿用 1 條分支，沒有新增任務分支；全專案進行中分支總數未確認。既有隔離區與本輪本機測試證據不納入來源提交。
+
+
 
 ## 2026-10-12 19:06:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
@@ -10190,6 +11277,8 @@ risks:
 - 下一步打算做什麼：開始日誌推送及 Linear 同文同步後，套用指定 patch、核對 scope 及相關測試，推送 PR #4，再寫完成日誌。沿用既有隔離 trial 與鎖定依賴，不新增 worktree、不修改共享 dirty 檔案。
 - 需要使用者決定的事：無；新衝突依原要求回報。全專案進行中分支總數未確認。本輪沒有開始任何清理動作。
 
+
+
 ## 2026-10-12 18:25:52 | 完成
 - Linear 任務：G8L-154
 - 做了什麼：PR #3 本輪核對修正與證據完成。第 2 項 apply/rollover/resume 完整重驗、第 3 項深層 frozen、第 4 項 8/8 原始 blob 相同、第 5 項 seal 錯誤狀態回歸通過。第 1 項確認上限仍缺獨立來源，方案待使用者決定，未宣稱節省 plan-only。
@@ -10199,6 +11288,8 @@ risks:
 - 測試結果：通過，86/86、0 失敗、0 跳過、exit 0。新增正常 apply、污染 payload 後 apply/resume 拒絕、深層 frozen、seal 錯誤與紀錄寫入錯誤均 FAILED。輸出 SHA256 B203A41B26626CF8A16CD2810C44DB0890A44E80AD35BF68721B6550D9A8CBFA。
 - 下一步打算做什麼：等待容量方案及 PR 核對；正式部署仍須另行確認。
 - 需要使用者決定的事：A 保留精確契約且重用同次計畫（流程改動較大）；B 改為核定上限內通過並保留來源/實際 totals/有限引用檢查（建議，涉及核心契約）；C 暫留診斷且不宣稱省時。本輪沒有改容量契約。
+
+
 
 ## 2026-10-12 18:22:54 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-156
@@ -10210,6 +11301,8 @@ risks:
 - 下一步打算做什麼：交使用者審閱 PR 與 docs/project-control/decision-log/2026-10-12-g8l-156-b01-rule-changes.md；Linear 已設 In Review，保留任務分支，不自行合併或續做其他批次。
 - 需要使用者決定的事：PR 審閱。新制 G8L 任務分支已核實 3 條（154、155、156）；舊分支活動狀態未全面盤點。暫存 candidate 目錄及 candidate.index 清理被自動安全審查以 blocked by policy 拒絕，未提供細項理由，保留不繞過；位置 C:/Users/Administrator/.codex/visualizations/2026/10/12/01a12f8f-ebf3-7391-943f-807f972c6bf4/，owner G8L-156，僅來源驗證副本與獨立索引，未推 Git。
 
+
+
 ## 2026-10-12 18:18:09 | 開始
 - Linear 任務：G8L-154
 - 做了什麼：處理 PR #3 五項核對意見；容量上限來源先分析提案，apply 完整重驗、快取不可變回傳、八個原始 blob 比對及失敗計時各自處理。
@@ -10219,6 +11312,8 @@ risks:
 - 測試結果：沒跑本輪測試；沿用既有離線 fixture，原 77/77 為上一輪結果。
 - 下一步打算做什麼：讀取 exact branch 原碼後最小修正，逐項 commit／push，更新 PR 與驗證證據。
 - 需要使用者決定的事：容量契約變更需先提供方案待決；不合併、不部署。
+
+
 
 ## 2026-10-12 18:12:53 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-155
@@ -10230,6 +11325,8 @@ risks:
 - 下一步打算做什麼：同步完工紀錄後停止；還原、素材入庫及清理按報告決策另行處理。
 - 需要使用者決定的事：確認修訂版 skill 還原方案、21 筆 Git／208 筆私有保存去向，以及 78 筆產物未來清理時機。遠端符合 G8L 命名的任務分支觀測為 2 條，另有共用 control-log；全專案歷史分支的活動總數未確認。本任務報告已推，既有 dirty/untracked 程式及素材保留未納入。
 
+
+
 ## 2026-10-12 18:10:45 | 完成
 - Linear 任務：G8L-154
 - 做了什麼：完成 v1 外部入口唯讀盤點及計時總表保存；建立 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/3 指向 main，列出全部改動、10 筆 SHA 與測試證據。252 個排程、337 個捷徑及指定目錄腳本未找到字面 v1 呼叫，讀取錯誤為零；動態命令與掃描範圍外不納入結論，外部呼叫者未修改。
@@ -10239,6 +11336,8 @@ risks:
 - 測試結果：通過，77/77，0 失敗、0 跳過，退出碼 0。包含原版等價性、快取跨 process 重驗、有限容量拒絕、計時保存與 stderr 一致、寫入失敗保留退出碼。輸出 SHA256：74b9cc9e62c24e2d8bae0c98091394fc823d5f1b5deedfe4030a2a8d4c2eaba7。
 - 下一步打算做什麼：等待 PR 核對與正式部署授權。核准後將 KRM_TIMING_DIR 指定本批部署紀錄目錄，部署後回報 KRM_TIMING_SUMMARY；預設保存於工作目錄 .local/ro-stack/deployment-records/timings/，JSON 檔名含 UTC 時間、PID 與 UUID。
 - 需要使用者決定的事：PR 核對及下一次正式部署確認；本輪到此收尾，不自行合併或部署。
+
+
 
 ## 2026-10-12 18:10:08 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
@@ -10250,6 +11349,8 @@ risks:
 - 下一步打算做什麼：整合核准範圍，驗證核心條款與連結、結構預算及相關測試，推送並開 PR 到 main。
 - 需要使用者決定的事：既有 3 項衝突已核准；新增衝突再回報。全專案進行中分支數尚未確認。
 
+
+
 ## 2026-10-12 18:06:29 +08:00（台灣時間） | 卡住
 - Linear 任務：G8L-156
 - 做了什麼：完成開始回報與 B01 首個來源提交 ef822386 三方預檢，確認 3 個衝突後依使用者要求停止，未選版或寫入整合內容。AGENTS.md 為內容衝突；docs/project-control/deployment-scope-stop-rules.md 及 docs/project-control/structure-efficiency-direction-v1.md 為 modify/delete 衝突，main 無檔、來源修改。
@@ -10259,6 +11360,8 @@ risks:
 - 測試結果：git merge-tree --write-tree --merge-base=ef822386^ origin/main ef822386 返回 1，3 個衝突路徑；預檢 tree eaf37b39fdbd1d7affe0b2d78bd446e2aa5e1418 的 ops/ro-stack/ 差異為空。尚未執行整合後結構預算或產品測試；日誌 diff --check 通過。
 - 下一步打算做什麼：等待使用者選定衝突處理方向，再整合 B01、測試、推送並開 PR 到 main。PR 尚未建立，任務維持 In Progress。
 - 需要使用者決定的事：是否允許保留 main 現行權威與發布條款，再依 R00 精簡分拆 AGENTS.md，並引入上述兩份 R00 規則文件。所有 3 項衝突處置為 RETURN_TO_USER。全專案進行中分支數未確認；本任務新增 1 條。
+
+
 
 ## 2026-10-12 18:04:26 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-156
@@ -10270,6 +11373,8 @@ risks:
 - 下一步打算做什麼：同步開始紀錄，建立指定分支並預檢衝突；無衝突才進行整合、範圍內檢查及 PR。
 - 需要使用者決定的事：有衝突時選定處理方式。全專案進行中分支數未確認；本機 ref 總數 384 不代表進行中分支數。
 
+
+
 ## 2026-10-12 18:03:48 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-155
 - 做了什麼：開始唯讀查核 ro-asset-index 歷史 skill 與本機素材，僅撰寫還原方案、逐檔大小用途與分類報告。保留既有 dirty/untracked 工作，不搬移或刪除素材。
@@ -10279,6 +11384,8 @@ risks:
 - 測試結果：尚未執行文件驗收；已核對 Linear 任務與歷史 6e15f1cb 的 SKILL.md。
 - 下一步打算做什麼：確認 229 筆素材的精確分母，查核 skill 相依缺口，完成 docs/control/G8L-155_ASSET_REPORT.md 並推送指定分支。
 - 需要使用者決定的事：還原採用方案及素材保存去向於報告完成後集中列出。全專案活動分支數尚未確認，既有歷史 refs 不等同活動任務。
+
+
 
 ## 2026-10-12 18:03:37 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
@@ -10290,6 +11397,8 @@ risks:
 - 下一步打算做什麼：盤點只列出不改；新增計時落檔並測試，推送後開 PR，不合併。
 - 需要使用者決定的事：下次正式部署須另經使用者確認，本輪不部署。
 
+
+
 ## 2026-10-12 17:59:54 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
 - 做了什麼：第 6 項完成。修改前既有測試 66/66；修改後既有 66 與新增 9，共 75/75、0 跳過。真實 bundle 成功值與拒絕錯誤碼、跨程序重驗及容量拒絕均已核對。
@@ -10299,6 +11408,8 @@ risks:
 - 測試結果：75/75 通過；61 個模組與 12 個活動包裝腳本位元組對照任務分支。未執行 Production dry-run 或部署；本機隔離測試紀錄保留。
 - 下一步打算做什麼：第 3 至 6 項已提交，等待使用者核對；下次經既有發布流程採用新版工具後收集真實部署計時。
 - 需要使用者決定的事：無。
+
+
 
 ## 2026-10-12 17:56:08 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
@@ -10310,6 +11421,8 @@ risks:
 - 下一步打算做什麼：第 6 項使用真實模組的隔離 fixture 比較修改前後結果及跨程序重驗。
 - 需要使用者決定的事：無。
 
+
+
 ## 2026-10-12 17:52:58 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
 - 做了什麼：第 4 項完成，同 process 以 bundle SHA256 重用成功完整驗證；每次仍檢查 bundle hash，context 或 binding 變更重驗，跨程序不共用快取。
@@ -10319,6 +11432,8 @@ risks:
 - 測試結果：快取邊界測試 3/3 通過。
 - 下一步打算做什麼：第 5 項補齊計時，包含 history 遍歷與步驟空白時間。
 - 需要使用者決定的事：無。
+
+
 
 ## 2026-10-12 17:51:46 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
@@ -10330,6 +11445,8 @@ risks:
 - 下一步打算做什麼：第 4 項程序內驗證重用，接續計時與前後對照。
 - 需要使用者決定的事：無。
 
+
+
 ## 2026-10-12 17:48:40 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：開始第三段第 3 至 6 項；取消正式前置 plan-only、程序內 bundle 驗證重用、補齊含 history 與空白時間的計時，執行離線前後對照。
@@ -10339,6 +11456,8 @@ risks:
 - 測試結果：本段尚未執行。
 - 下一步打算做什麼：取得修改前測試基準，各項獨立提交推送，完成後同步日誌及 Linear。
 - 需要使用者決定的事：無。
+
+
 
 ## 2026-10-12 17:46:30 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
@@ -10350,6 +11469,8 @@ risks:
 - 下一步打算做什麼：接續第三段第 3 至 6 項。補充前筆開始紀錄使用 UTC 09:42:21，對應台灣時間 17:42:21；舊紀錄保留不改。
 - 需要使用者決定的事：無；35 個依賴版本已選定。
 
+
+
 ## 2026-10-12 09:42:21 UTC（台灣時間 +08:00） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：使用者已選定 35 個依賴統一採用 56ba8214 原始 Git blob，解除版本待選；接續補齊依賴及第三段第 3 至 6 項。
@@ -10359,6 +11480,8 @@ risks:
 - 測試結果：尚未執行本段測試。
 - 下一步打算做什麼：原樣收齊後分項修改與離線驗證、提交、推送；保留目前實體工作目錄的其他變更。
 - 需要使用者決定的事：無。
+
+
 
 ## 2026-10-12 17:39:41 +08:00（台灣時間） | 卡住
 - Linear 任務：G8L-154
@@ -10370,6 +11493,8 @@ risks:
 - 下一步打算做什麼：選定依賴後，完成取消正式前置 plan-only、同 process 驗證重用、完整計時與離線等價測試，各項分開提交；history 讀取不改。
 - 需要使用者決定的事：是否將報告列出的 35 個待選依賴統一採用 56ba8214 原始 Git blob；其中 8 個會替換任務分支舊版。遵守使用者先前多版本先詢問要求，不自行選版。
 
+
+
 ## 2026-10-12 17:37:00 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
 - 做了什麼：完成第三段第 2 項，將 seal-once.mjs、bind-finite-limits.mjs 原樣移入同層 archive/，現行入口保留 v2。任務分支檔名搜尋僅命中文件，未找到其他程式呼叫 v1；未查證外部排程。
@@ -10379,6 +11504,8 @@ risks:
 - 測試結果：通過，兩檔 node --check；Git 顯示 100% 原樣搬移。
 - 下一步打算做什麼：取消正式 seal 前置 plan-only，維持正式容量檢查；依賴版本待選。
 - 需要使用者決定的事：35 個不同版本依賴是否統一採用 56ba8214，已集中詢問。
+
+
 
 ## 2026-10-12 17:35:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
@@ -10390,6 +11517,8 @@ risks:
 - 下一步打算做什麼：各項獨立提交推送；既有 35 個依賴版本差異先列出待選，保留前段已原樣取得的 16 個模組。
 - 需要使用者決定的事：依賴版本待選；不更動 history 讀取。
 
+
+
 ## 2026-10-12 17:29:05 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依最新指示先做第 2.5 段，盤點並原樣補齊依賴模組與外部 JSON；多版本先請使用者選定。補計時保持暫停。
@@ -10399,6 +11528,8 @@ risks:
 - 測試結果：沒跑；先做只讀依賴、資料與 production evidence_closure 檢查。
 - 下一步打算做什麼：列出來源／雜湊／版本差異／硬編碼路徑，說明歷史前置條件與乾跑限制；只收錄無歧義且不含秘密的授權檔案。
 - 需要使用者決定的事：同名依賴若有不同版本，集中選定來源；不擅自帶入其他版本。
+
+
 
 ## 2026-10-12 17:26:50 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-154
@@ -10410,6 +11541,8 @@ risks:
 - 下一步打算做什麼：等待使用者核對本段；不修相容性缺口、不補計時。G8L-154 保持 In Progress，其他階段未完成。
 - 需要使用者決定的事：核對後是否開始補計時；本段無未推送提交。全專案 active 分支數未重新盤點。
 
+
+
 ## 2026-10-12 17:23:00 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依使用者選定的 origin 56ba8214 原始 Git blobs 收錄三個核心工具，更新來源並靜態核對 14 個包裝腳本介面；相容性缺口只記錄。
@@ -10419,6 +11552,8 @@ risks:
 - 測試結果：沒跑（本次尚未取出三個原始 blob）。
 - 下一步打算做什麼：以 git show 的二進位 stdout 寫入，核對 blob SHA，靜態检查參數與介面，再提交推送及完成回報。
 - 需要使用者決定的事：無；補計時仍等本段核對後批准。
+
+
 
 ## 2026-10-12 17:18:35 +08:00（台灣時間） | 卡住
 - Linear 任務：G8L-154
@@ -10430,6 +11565,8 @@ risks:
 - 下一步打算做什麼：使用者選定核心來源後，原樣加入三檔、核對並推送，再完成本段回報；計時尚未開始。
 - 需要使用者決定的事：是否使用 origin/codex/canonical-deployment-tooling-v2 的 56ba8214de58dd246f2a3d32bb91408fd9ae148e 原始 Git blobs；來源清單附 G106 到新版的完整文字差異與所有登記副本雜湊。未推項為三個待選核心檔；全專案 active 分支數未重新盤點。
 
+
+
 ## 2026-10-12 17:13:50 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：依使用者批准調換順序，開始原樣收齊三個 KRM 核心工具與 14 個本機包裝腳本；來源獨立記錄，版本有差異時先列差異請使用者選定。
@@ -10439,6 +11576,8 @@ risks:
 - 測試結果：沒跑；本段以逐檔原始位元組與来源核對驗收，不執行部署腳本。
 - 下一步打算做什麼：推送並同步本筆，盤點來源與同名版本；僅收錄無歧義檔案，差異集中請示。
 - 需要使用者決定的事：發現不同版本時選定來源；計時另待本段核對後批准。
+
+
 
 ## 2026-10-12 16:59:10 +08:00（台灣時間） | 卡住
 - Linear 任務：G8L-154
@@ -10450,6 +11589,8 @@ risks:
 - 下一步打算做什麼：取得順序確認後再施工。建議先原樣收齊第二段必要工具與依賴並回報，再做第一段計時，保留每段確認點。
 - 需要使用者決定的事：是否允許先做第二段原樣收齊工具，再在同一分支完成第一段計時；現階段不以未接線計時模組宣稱完成。
 
+
+
 ## 2026-10-12 16:58:20 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-154
 - 做了什麼：開始第一段只補計時；已核對 origin/main，準備建立指定分支並檢查實際部署入口。G8L-153 已依使用者驗收改為 Done。
@@ -10460,6 +11601,8 @@ risks:
 - 下一步打算做什麼：推送本筆並同步 Linear，然後建立分支；核對計時接線範圍，只加觀測，不改部署邏輯。
 - 需要使用者決定的事：若完整計時依賴第二段才可收齊的檔案，先集中列出依賴，不提前搬入。
 
+
+
 ## 2026-10-12 16:54:15 +08:00（台灣時間） | 完成
 - Linear 任務：G8L-153
 - 做了什麼：已建立 CONTROL_LOG.md 並固化開始／結束同文回報規則；開始紀錄已推送並同步 Linear。規則採人工依序執行，未新增自動攔截器。
@@ -10469,6 +11612,8 @@ risks:
 - 測試結果：通過（diff --check、僅單一日誌檔案差異、開始紀錄未修改、Linear 開始留言同文核對）；未跑產品測試，未改產品程式。
 - 下一步打算做什麼：同步本筆完成紀錄後停止；使用者確認後才開始 G8L-154 第一段補計時，每段另行回報。
 - 需要使用者決定的事：確認開始 G8L-154 第一段。全專案進行中分支數未重新盤點；既有未提交內容與 DEPLOY_TOOLING_REVIEW.md 未納入本任務推送。
+
+
 
 ## 2026-10-12 16:52:24 +08:00（台灣時間） | 開始
 - Linear 任務：G8L-153
@@ -10507,6 +11652,8 @@ risks:
 - 需要使用者決定的事：<事項或無>
 ```
 
+
+
 ## 2026-10-12 20:40:15 +08:00 | START | W2-1
 - Linear 任務：G8L-24
 - 做了什麼：開工，修正 GAP-G8L107-SERVICE-RESTORE-IDENTITY-TIMING；先用實際 index.html 與 app.js fixture 重現，再等待權威角色身分就緒後單次還原，保留 receipt/readback 與服務頁隔離。
@@ -10517,6 +11664,8 @@ risks:
 - 下一步打算做什麼：同步 Linear 開工留言，建立任務專用 worktree，重現、最小修正、跑 npm test 與專用測試、開 PR。
 - 需要使用者決定的事：無
 
+
+
 ## 2026-10-12 20:41:08 +08:00（台灣時間） | START 開工 | W2-2
 - Linear 任務：G8L-119、G8L-106、G8L-114、G8L-145。
 - 做了什麼：開始五件 Web 來源整合，逐件 fetch 並從最新 origin/main 建立獨立 worktree，以 cherry-pick -x 搬移指定提交；已存在內容跳過，衝突保留 main 現行行為。
@@ -10526,6 +11675,9 @@ risks:
 - 測試結果：容量 preflight PASS，預留計畫 2613190844 bytes；後續各件執行 npm test、structure-budget 與相關專用測試。
 - 下一步打算做什麼：推送 START 並在四張 Linear 卡留言開工，然後逐件檢查來源、整合、測試、推送與開 PR。
 - 需要使用者決定的事：無；測試入口預設關閉及既有功能衝突依來源證據查核。
+
+
+
 ## 2026-10-12 20:56:41 +08:00（台灣時間） | DONE 來源整合完成，待中控合併 | W2-2
 - Linear 任務：G8L-119、G8L-106、G8L-114、G8L-145；只留言結果，不改卡片狀態。
 - 做了什麼：完成五件來源查核，三個有差異分支已推送及各開 PR 到 main；每件建立前均 fetch origin，全部獨立從當時最新 origin/main 建立，未疊分支。
@@ -10538,6 +11690,8 @@ risks:
 - 下一步打算做什麼：中控選擇合併PR #12／13／14；#13亦有來源前置b634圖示，但沒有依賴#12分支。後續部署須確認三藥水private package檔案與hash，補真Player桌機／手機viewport與圖示、Admin CR設定／Native補給返程／恢復／restore，以及iOS／Android主畫面實機驗收；全部NOT_RUN。證據C:/Users/Administrator/.codex/worktrees/w2-2-evidence/verification.json及各測試log。本窗同步DONE後停止。
 - 需要使用者決定的事：Bullet裝備入口分類變更若要採用，另由中控確認；其餘本輪施工已完成。
 
+
+
 ## 2026-10-12 21:03:51 +08:00 | START | W2-3
 - Linear 任務：G8L-160
 - 做了什麼：開工，調整 AGENTS.md 合併決策權句子，正式部署與既有遊戲功能衝突的決策交使用者，合併 PR 由 Grok Bot（中控）判斷執行。
@@ -10547,6 +11701,8 @@ risks:
 - 測試結果：尚未執行；先核對 UTF-8 編碼與精確修改範圍，再跑 structure-budget。
 - 下一步打算做什麼：START 推送後同步 Linear，fetch origin，建立指定 worktree，修改指定句子、驗證、commit、push 並開 PR 到 main。
 - 需要使用者決定的事：無；本任務止於 PR 交付，其他內容與 config.toml 維持原狀，主資料夾內容不修改。
+
+
 
 ## 2026-10-12 21:09:11 +08:00 | DONE | W2-1
 - Linear 任務：G8L-24
@@ -10558,6 +11714,8 @@ risks:
 - 下一步打算做什麼：交中控審 PR、處理既有測試基線、整合部署後以 TEST_PLAYER 驗收正式桌機與手機首頁。SOURCE/ISOLATED_BROWSER 完成；正式 LIVE_ACCEPTANCE=NOT_RUN。任務分支未推送內容為 0；本機證據與 dependency junction 留在 Git 外。已確認開啟 PR 的分支 3 條，全專案未開 PR 的進行中分支數未確認。
 - 需要使用者決定的事：無；Linear 卡片狀態保持不變。
 
+
+
 ## 2026-10-12 21:10:08 +08:00 | DONE | W2-3
 - Linear 任務：G8L-160
 - 做了什麼：AGENTS.md 僅替換合併決策權句子：只有正式部署，以及與既有遊戲功能衝突的決策需要使用者決定；合併 PR 由 Grok Bot（中控）判斷執行。其餘內容保留，PR #17：https://github.com/amadiz1988-boop/terminal-arpg/pull/17。
@@ -10568,16 +11726,22 @@ risks:
 - 下一步打算做什麼：同步本筆 DONE 到 Linear 後交付，由 Grok Bot（中控）判斷 PR 合併。
 - 需要使用者決定的事：無。本任務進行中分支 1 條；全專案進行中分支數未確認。本輪無待推送的任務修改。
 
+
+
 ## 2026-10-14T07:11:29+08:00 | G8L-188 | cursor-cli-lint-baseline CANCELLED
 
 - 依專案管家指示（使用者指示 Cursor 先不派工）取消。
 - 停在：已建立本機 worktree C:/Users/Administrator/.codex/worktrees/g8l188-lint-baseline 與分支 fix/G8L-188-lint-baseline（=f1171f76，無任何修改、無 commit、未 push）。未跑 Cursor CLI、未開 PR、未動 Production。
 
 
+
 ## 2026-10-14T11:14:31+08:00 | G8L-191 | Web #64 review START (claude-opus-5-5 medium)
 
 - 審查 Web draft #64 head 256d8c20 對 origin/main；同時讀 Native 本機 worktree stuck-root-fix-native（HEAD 7c5baef，未 push）。唯讀，不讀正式機目錄，不合併（轉蛋 freeze）。
 - 重點：是否根本修正 F1–F4（不再復發／既有卡死自動恢復／重啟不再卡／玩家可自救），以及 Native 配套是否存在。
+
+
+
 ## 2026-10-14T11:19:25+08:00 | G8L-191 | Web #64 review RESULT (claude-opus-5-5 medium)
 
 判定：NOT CLEAN（2 HIGH、2 MEDIUM、3 LOW）。Web #64 head 256d8c20 本身方向正確（F1 Stop 出口、F4 有界重試），但 F2／F3 與重啟行為依賴的 Native 沒有推送、沒有 PR，因此目前不是可上線的根本修正。不合併（轉蛋 freeze）。
@@ -10600,10 +11764,13 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 測試（本機，GitHub CI 因額度封鎖）：vitest tests/stuck-farm-recovery.test.ts 15/15 PASS；全套 vitest 148/148 PASS；scripts/test-farm-map-supply-preflight.mjs cases=12 PASS；node --check dashboard.mjs PASS。Native 未編譯測試（未推送、含 WIP）。
 審查唯讀，未讀正式機目錄，未改任何分支。
 
+
+
 ## 2026-10-14T11:25:09+08:00 | G8L-169 | Web #65 gacha PR-A review START (claude-opus-5-5 medium)
 
 - 審查 Web #65（fix/G8L-169-gacha-predispatch-close）head 5e2af3a9 對 origin/main。唯讀，不讀正式機目錄，不執行 apply／resume／rollback／finalize／close。
 - 重點：只綁定 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease／fence／attempt CAS 與冪等（fence 42 保留、下一個 43）、事故證據不可改動。
+
 
 
 ## 2026-10-14T11:30:02+08:00 | G8L-169 | Web #65 gacha PR-A review RESULT (claude-opus-5-5 medium)
@@ -10624,10 +11791,12 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 測試（本機）：tests/test-krm-gacha-predispatch.mjs 25 pass／0 fail；ops/ro-stack/tests/test-krm-*.mjs 共 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未執行任何 apply／resume／rollback／finalize／close。
 
 
+
 ## 2026-10-14T11:41:11+08:00 | G8L-169 | Web #65 delta review START 5e2af3a9..d8afaeae (claude-opus-5-5 medium)
 
 - 只審 5e2af3a9..d8afaeae。唯讀，不讀正式機目錄，不執行任何 close／apply。
 - 重點：上次 MEDIUM（kill 後死鎖使重跑永遠 BUSY、precheck 與 close 鎖判斷不一致）是否修好，以及單一交易綁定、CAS、證據安全有無退步。
+
 
 
 ## 2026-10-14T11:45:13+08:00 | G8L-169 | Web #65 delta review RESULT 5e2af3a9..d8afaeae (claude-opus-5-5 medium)
@@ -10651,11 +11820,15 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 
 若中控選擇選項 (b)（接受風險），執行 close 前須先唯讀確認現場沒有 executor.lock.json；否則需補上選項 (a) 再送審。
 
+
+
 ## 2026-10-14T11:52:07+08:00 | G8L-197/198/199 | UI 三問題調查 START（補記）(claude-opus-5-5 medium)
 
 - 補記：實際開始時間 11:28（台灣時間），本條為事後補寫。
 - 範圍：世界樹商人打不開（G8L-197）、Base/Job EXP 同步中（G8L-198）、穿脫裝備延遲（G8L-199），以及 web-canary Stop 按鈕對應的玩家 UI。
 - 方式：PC 上 detached worktree ui3-web（terminal-arpg origin/main 961c698），唯讀工具，不讀正式機目錄，不開分支、不推送。
+
+
 
 ## 2026-10-14T11:52:07+08:00 | G8L-197 | production 唯讀查核 START（補記）(claude-opus-5-5 medium)
 
@@ -10663,6 +11836,8 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 - 依專案管家授權（僅限 G8L-197 範圍）讀 live 設定檔與 DB。
 - DB 帳號為 rathena_local，以 session 層級 READ ONLY（SET SESSION TRANSACTION READ ONLY + START TRANSACTION READ ONLY，tx_read_only=1）執行；不是專用唯讀帳號。只執行 SELECT，無任何寫入、重啟或設定變更。
 - 查詢：persistent_agent_command（service_enter reasonCode）、persistent_agent_live_shop（catalog_json）、persistent_agent_state／live_status（char 150040）、information_schema。
+
+
 
 ## 2026-10-14T11:52:07+08:00 | G8L-197/198/199 | UI 三問題調查 RESULT (claude-opus-5-5 medium)
 
@@ -10674,10 +11849,12 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 - 均不動遊戲內容（修正 A 除外，待核准）。未開分支、未推送程式碼。
 
 
+
 ## 2026-10-14T11:56:57+08:00 | G8L-171 | Web #65 delta review START d8afaeae..c65d9338 (claude-opus-5-5 medium)
 
 - 只審 d8afaeae..c65d9338。唯讀，不讀正式機目錄，不合併、不執行任何 close／apply。
 - 兩個鎖 MEDIUM 依管家接受的風險 (b) 延到 PR-B；本輪檢查單一交易綁定、fence 42→43、CAS、證據只追加、唯讀 SQL、拒絕 apply／resume／rollback／finalize 有無退步。
+
 
 
 ## 2026-10-14T12:00:29+08:00 | G8L-171 | Web #65 delta review RESULT d8afaeae..c65d9338 (claude-opus-5-5 medium)
@@ -10703,11 +11880,15 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 
 測試（本機，c65d9338）：test-krm-gacha-predispatch.mjs 28 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
 
+
+
 ## 2026-10-14T12:24:19+08:00 | G8L-197 | 世界樹入口擴大範圍（非衝突部分）與設計 START (claude-opus-5-5 medium)
 
 - 依使用者 12:02／12:03／12:04／12:05／12:07 核准：任何世界樹功能從任何狀態受控停止、傳送、開 UI；已在世界樹直接開 UI 不傳送；傳送遮罩；「回世界樹」按鈕（原 G8L-196 功能 3）；決鬥／PK 中文訊息；補給中斷與出發前補給重檢。
 - 現在只做 Web 非衝突部分（本機分支 fix/G8L-197-merchant-reason-messages，不推送）；與 G8L-191/193（g191-193-fix2）衝突的 Native 部分只寫設計，待其合併。
 - 唯讀比對 g191-193-fix2，不讀正式機目錄。
+
+
 
 ## 2026-10-14T12:24:19+08:00 | G8L-201 | 手機道具說明彈窗 START (claude-opus-5-5 medium)
 
@@ -10715,10 +11896,12 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 本機分支 fix/G8L-201-item-detail-glass，疊在 fix/G8L-199-equip-latency（3ec6cbc）之上以共用穿脫路徑；不推送，不讀正式機目錄。
 
 
+
 ## 2026-10-14T12:27:55+08:00 | G8L-196 | 世界樹回復改 2% START (claude-opus-5-5 medium)
 
 - 使用者 12:26 核准（遊戲數值變更，由專案管家轉達）：g8l_hub 回復 buff 由每秒 1% 改為每秒 2% 最大 HP／SP，約 50 秒回滿，目標 60 秒內；80% 才出門規則不變。
 - 範圍：ghost-island-rathena PR #6，既有分支 feat/G8L-196-hub-regen（head a91b917f），只改 src/map/g8l_hub_regen.hpp 與 tools/pa-command-contract/test-hub-regen.*；本機 msbuild 與 regen 測試；一般 push，不 force、不開新分支、不合併。不讀正式機。
+
 
 
 ## 2026-10-14T12:32:42+08:00 | G8L-196 | 世界樹回復改 2% RESULT (claude-opus-5-5 medium)
@@ -10736,6 +11919,8 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 
 已同步更新 PR #6 標題與說明、G8L-196 卡片驗收條件與部署後驗收步驟（2%、約 50 秒、60 秒內、使用者 12:26 核准）。未讀正式機，未部署。
 
+
+
 ## 2026-10-14T12:38:04+08:00 | G8L-197 | 世界樹入口擴大範圍（非衝突部分）與設計 RESULT (claude-opus-5-5 medium)
 
 - 本機分支 fix/G8L-197-merchant-reason-messages：f041fc5、4e5b207、2db1c98（未推送）。
@@ -10745,6 +11930,8 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 衝突比對：g191-193-fix2 在 PC 上不存在，改比對 fix/G8L-193-afk-loop@528c2ee（待確認）。補給中斷收尾、保留練功設定、出發前補給重檢、重啟還原都在 G8L-191/193 改寫的程式碼內，等其合併後實作。設計文件 .codex\ui3\G8L-197-design.md。
 - 待決：付費傳送後中斷是否重收費、是否新增獨立決鬥／PK 代碼、UI 關閉閒置逾時時間（提案 10 分鐘）、存倉／買賣中是做完再停或先停、補給中按「回世界樹」等補給完或中斷。
 
+
+
 ## 2026-10-14T12:38:04+08:00 | G8L-201 | 手機道具說明彈窗 RESULT (claude-opus-5-5 medium)
 
 - 根因：index.html:1376 的 #cardArtPreviewAction 沒有文字；舊 app.js:2131-2139 只設 aria-label／title；動詞原本畫在點陣圖（styles.css:3456 .official-use），game-glass.css:734-751 移除點陣圖後只剩空膠囊。
@@ -10753,6 +11940,8 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 延遲（離線 Native 模擬）：點擊到畫面變化 p50 0 ms／p95 ≤1 ms；到伺服器確認 使用 693／1030、裝備 759／966、卸下 830／1112 ms；被拒還原 214-285／424-492 ms。
 - 測試：test-item-detail-popup 3/3、test-item-use-latency、test-equip-latency、vitest 133/133、結構預算通過；oxlint 無新增；glass-contract、card-art 失敗與 main 相同；test-ro-item-detail 因未追蹤的 docs/ro-ui-asset-index.json 失敗，與本次無關。未做瀏覽器實測。
 - 注意：app.js 快取版本號未更新，舊快取的玩家按鈕仍會空白。
+
+
 
 ## 2026-10-14T12:40:48+08:00 | G8L-197/199/201 | 專案管家裁示後續與延遲根因量測 START (claude-opus-5-5 medium)
 
