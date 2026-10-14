@@ -157,9 +157,15 @@ test('config and backend items reload or restart only what changed', async (t) =
   assert.deepEqual(r.names(), ['reload', 'verify']);
   assert.equal(r.calls[0][1].scope, 'battle_conf');
   r.calls.length = 0;
-  assert.equal((await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now: () => Date.now() + 1000 })).status, 'DEPLOYED');
+  const now = () => 0;
+  const first = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now });
+  assert.equal(first.status, 'DEPLOYED');
   assert.deepEqual(r.names(), ['restart', 'verify']);
   assert.deepEqual(r.calls[0][1], { service: 'dashboard' });
+  const again = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/lib.mjs'], hooks: r.hooks, now });
+  assert.notEqual(again.id, first.id, 'same item in the same second keeps its own previous-version copy');
+  await rollback({ target: f.target, id: first.id, hooks: r.hooks });
+  assert.equal(read(f.target, 'ops/ro-stack/lib.mjs'), BASE['ops/ro-stack/lib.mjs']);
 });
 
 test('player-data item backs up before any write; a failed backup writes nothing', async (t) => {

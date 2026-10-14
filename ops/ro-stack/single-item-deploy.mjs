@@ -313,7 +313,10 @@ export async function deploy(options) {
   delete plan._src;
   if (plan.status !== 'PASS') return { status: 'BLOCKED', plan };
   const tgt = targetView(target);
-  const id = twTime(now()).replace(/[-:]/g, '').slice(0, 15) + '-' + sha256(plan.shipped.join('\n') + src.sha).slice(0, 8);
+  const stem = twTime(now()).replace(/[-:]/g, '').slice(0, 15) + '-' + sha256(plan.shipped.join('\n') + src.sha).slice(0, 8);
+  let id = stem;
+  // A repeat of the same item in the same second must not overwrite the earlier previous-version copy.
+  for (let n = 2; fs.existsSync(path.join(target, ...STATE_DIR.split('/'), id)); n++) id = `${stem}-${n}`;
   const dir = path.join(target, ...STATE_DIR.split('/'), id);
   fs.mkdirSync(path.join(dir, 'prev'), { recursive: true });
   const receipt = { schema: RECEIPT_SCHEMA, id, status: 'PREPARED', started_at: twTime(now()), source_commit: src.sha, tiers: plan.tiers,
