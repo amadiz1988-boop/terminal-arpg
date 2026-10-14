@@ -1,3 +1,19 @@
+## 2026-10-14 11:19 (Asia/Taipei) — G8L-196 功能 1 READY（claude-opus-5-5 medium，隱藏視窗）
+
+- PR：ghost-island-rathena #6 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/6，head a91b917f，base main efd82db，PR body 寫 Refs G8L-196。等 sol review，不 merge。
+- 實作：
+  - 新增 src/map/g8l_hub_regen.hpp/.cpp：每秒用 map_foreachpc 掃描，角色在 g8l_hub、已掛在地圖上（sd->prev 非空）且沒死，就用 status_heal 回 max 的 1%（至少 1 點，不超過 max）。
+  - 有 client 的角色顯示 EFST_RENOVATIO 圖示，離開時清除。進出都寫 G8L_HUB_REGEN ENTER/LEAVE log。
+  - map.cpp 只加 include 和 do_init 兩行，4 個 vcxproj/filters 登錄新檔。
+  - 沒有動 G8L-191 的檔案，也沒有動補給流程。
+- 無 client 角色：SERVER_AGENT 角色是 fd=0 的 map_session_data，在 pc_db 裡。OnPCLoadMapEvent 只在 clif_parse_LoadEndAck 觸發，這些角色收不到，所以改用 timer 掃描。
+- 本地測試：
+  - test-hub-regen.py PASS（21 條原始碼檢查 + 18 個案例，/W4 /WX），我另外重跑確認過。
+  - test-job-change PASS，test-g112-fixed-savepoint PASS。
+  - MSBuild Debug x64 map-server exit=0。
+  - test-combat-observation-sql、test-g112-supply-hub 都 FAIL，但在 main efd82db 上重跑也一樣 FAIL，是既有問題。
+- 未驗證：還沒上實機。部署後的驗收步驟已寫進 G8L-196 description。
+
 ## 2026-10-14T11:12:24+08:00 | G8L-191 | WEB PR64 DONE AND BRANCH COUNT CORRECTION
 
 Web普通git push成功，遠端refs/heads/fix/G8L-191-stuck-farm-recovery=256d8c2080148ed8d1a1afccb6c40447effa1afe；核准GitHub connector已開draft PR #64，https://github.com/amadiz1988-boop/terminal-arpg/pull/64，base=main、body以Refs G8L-191開頭、head一致。GitHub回讀open／draft=true／merged=false／mergeable=false；目前不能合併，由原owner接續整合與Opus review。本輪未修改或checkout產品工作樹。
