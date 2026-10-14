@@ -1,5 +1,7 @@
-## 2026-10-14T23:15:57+08:00 | G8L-197 | PR #69 鍚堜降 main锛堝鏌ヨ绐佽В娉曞緦锛?+
-瀵╂煡 rb-diffs\PR69_RESOLUTION.diff锛歞ashboard.mjs 琛濈獊瑙ｆ硶鍚屾檪淇濈暀 G8L-197 璜嬫眰绶ㄨ櫉鍘婚噸锛坮equestId锛夎垏 G8L-220 admin rescue 鐨?expectedRevision锛坥ptions 鐗╀欢锛忓師濮?requestId 鍏╃ó鍛煎彨鐨嗙浉瀹癸紝admin-rescue.mjs:207 鍌?{expectedRevision}锛宒ashboard 13024/13055 鍌?body.requestId锛夛紱main 绔?auction銆乲afra storable銆乤dmin rescue route銆亀riteJsonAtomic mkdir 鍧囦繚鐣欙紱admin-rescue.test.ts 鍍?3 琛岄厤鍚堟柊绨藉悕銆俷ode --check 閫氶亷锛泃est-g112-manual-rainbow-intent銆乼est-world-tree-teleport-lock 閫氶亷锛泇itest 175/175 鐐?Codex 鏂?52cc20ce 鎵€璺戯紙鏈 rb69-run 鐒?node_modules 鏈噸璺戯級锛泃est-service-entry-messages 闇€ native root 鐠板鏈窇銆傞仩绔?Actions test 2 绉掑嵆澶辨晽锛堟棦鏈夐仩绔晱椤岋級銆傜稉灏堟绠″鏍稿噯锛屼互 merge commit 鍚堜降 head 52cc20ce 鈫?main 8c661975銆傛湭閮ㄧ讲銆?+
+## 2026-10-14T23:15:57+08:00 | G8L-197 | PR #69 合併 main（審查衝突解法後）
+
+審查 rb-diffs\PR69_RESOLUTION.diff：dashboard.mjs 衝突解法同時保留 G8L-197 請求編號去重（requestId）與 G8L-220 admin rescue 的 expectedRevision（admin-rescue.mjs:207 傳 {expectedRevision}，dashboard 13024/13055 傳 body.requestId，兩種呼叫皆相容）；main 端 auction、kafra storable、admin rescue route、writeJsonAtomic mkdir 均保留；admin-rescue.test.ts 僅 3 行配合新簽名。node --check 通過；test-g112-manual-rainbow-intent、test-world-tree-teleport-lock 通過；vitest 175/175 為 Codex 於 52cc20ce 所跑（rb69-run 無 node_modules 未重跑）；test-service-entry-messages 需 native root 未跑。遠端 Actions test 2 秒即失敗（既有遠端問題）。經專案管家核准，merge commit 合併 52cc20ce → main 8c661975。未部署。（更正：本條上一版因編碼錯誤成亂碼，僅重寫本條自身）
+
 ## 2026-10-14 23:15:45 +08:00 | G8L-226 | REVIEW 攻擊音效 PR #85 Sonnet 獨立複審 CLEAN
 
 model=claude-sonnet-5-5 effort=medium（獨立隱藏視窗、--strict-mcp-config、無 Serena）。Web feat/G8L-226-attack-sfx head c276425e43673b7b72d5d40f4a4451af869da464（新 commit「G8L-226: 補齊武器音效對照」）。PR #85 已開，未合併、未部署。
