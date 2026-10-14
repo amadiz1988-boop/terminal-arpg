@@ -1,3 +1,12 @@
+## 2026-10-15T05:39:19.9142669+08:00 | G8L-125 | g125-merge-run MERGE START Native PR #16
+
+model=gpt-6.1-sol effort=ultra；使用者 08:49 授權，以本機 CI 代替。
+- repo amadiz1988-boop/ghost-island-rathena；exact reviewed head=f98a7917aa90e1d752361cf3d95a1354d21260f6；base=e2557f45e3530089a1e6d8204a8594cf8ebedf94。gh live head 完全相同，PR OPEN/MERGEABLE。
+- 前輪 pr16-f12-fix-run RESULT.md 與 INDEPENDENT_REVIEW.md：CLEAN，fresh-context reviewer Lorentz，finding=0；Release Rebuild PASS、6294 helper checks PASS、92 離線入口 26 既存失敗，指定基線新增失敗0。
+- 64 筆歷史 MERGE START 已依逐筆 intended repo/PR 與 live gh 狀態核對，activeOtherMergeStarts=0；native-merge-gate.json 保存。
+- 本筆單檔普通推送成功後，body-file 張貼指定 PR 文字，再 gh pr merge --merge --match-head-commit 精確 head；合併尚未執行。
+- 不 force、不 main push、不改保護、不動 Production；Linear 外部留言未直接授權而未執行。下一步讀回 merge SHA/tree，完成本筆 MERGE DONE 後才處理 Web。
+
 ## 2026-10-15T05:38:58.0241228+08:00 | G8L-125 | g125-merge-run START
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端實際模型未另量測。
