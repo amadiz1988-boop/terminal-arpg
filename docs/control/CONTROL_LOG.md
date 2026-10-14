@@ -1,3 +1,22 @@
+## 2026-10-14T14:25:15+08:00 | G8L-171 | Web #68 PR-B hardening 高風險複審 RESULT
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START 981327af（14:18:19），Claude 14:18–14:25。
+- 對象：Web #68 head 37907b83（對照 #66 剩餘項 d45e164e／6f600b2c／留言 6161447164）。
+- **判定：NOT CLEAN（無 HIGH；4 項 MEDIUM）**
+  - [LOW] L2 .partial/fsync：先寫 .partial、fsync、link 發布，finally 清暫存並 flush 目錄（krm-durable-record.mjs:17-26）。缺口：finally 的 unlink／目錄 sync 拋錯會蓋掉原錯誤；Win32 目錄 fsync 略過但收據沒有記錄（:8-10）。
+  - [MEDIUM] L3 partial：PowerShell 收據用 CreateNew 直接寫正式檔名，中斷會留下半份 deploy-receipt.json 或 failure 檔，下次被 G95_WEB_RECEIPT_ALREADY_EXISTS 擋住、只能人工處理（governance-json.ps1:40-43、krm-dashboard-phase.ps1:33-38、krm-dashboard-web-only.ps1:39,101）。
+  - [LOW] 非 Error throw 仍未修：丟字串或 null／undefined 時，error.message 會再拋 TypeError，原錯誤與分類遺失（krm-gacha-predispatch-closure.mjs:118-119）；CLI 輸出 undefined（krm-dashboard-web-gate.mjs:23）。
+  - [LOW] 死鎖／stale lock 回收：條件安全且 fail-closed——同交易、PID 回 ESRCH、token 與 started_at 合法、intent 存在、鎖 started_at 晚於 intent（:158-169）；只送 signal 0，原鎖 bytes 先存 abandoned-lock 再刪（:177-182）。殘留：兩個 closer 並行時有 recheck→unlink 窗口（:181）。pid 35788 的鎖若早於 intent 會一直回 BUSY。
+  - [LOW] already closed：只看 lease-released，驗證完整 packet，不採樣不寫入，驗證失敗就拋錯（:148,153-157,170）。但回傳值沒帶完整 terminal packet（:156）；verifyGachaClosurePacket 用 cwd 當 root（:208）。
+  - [MEDIUM] ps1 參數：fence 43 走的 Web-only 路徑（-V2Transaction/-G95Transaction）參數一致，用陣列傳遞、無注入。其他呼叫者不一致：krm-release-executor.mjs:398-402 傳 -PayloadBudgetMilliseconds，但 deploy-dashboard-manifest.ps1 沒宣告這個參數；G108 recovery/reconcile 同時帶 -KrmTransaction 會判成 KRM_ENTRY_MODE_CONFLICT（executor:887,911；ps1:468-469）。測試沒涵蓋。
+  - [OK] receipt 不洩漏命令列：deploy／rollback／caller-job／failure 收據只有 PID、身分、hash 或錯誤訊息；觀測失敗時 CommandLine 為 [REDACTED]（closure:92）。
+  - [OK] G95 三欄位：ProcessId、ExecutablePath、CreationDate 經 closureProcessIdentity 投影後比對（krm-g95-failed-closure.mjs:62-64,109-121）。正式 pin 的 health 檔若存舊 raw rows 會 fail-closed 判 DRIFT（未讀正式目錄，無法確認）。
+  - [MEDIUM] recovery_continuation：新檔已納入 fingerprint 與 tooling 分類，執行時重算 head、diff hash、fingerprint 並要求重新綁定（krm-tooling-continuation.mjs:65-96），機制成立。但尚無以 37907b83 重新登錄的紀錄，head 也須先發布到授權 ref；schema 仍是 v1 卻原地放寬允許清單。
+  - [MEDIUM] 其他：V2RollbackContinuation 無法續做部分回復——Read-Plan 先拋 CURRENT_HASH_MISMATCH（deploy-dashboard-manifest.ps1:225），web-only.ps1:64 的豁免判斷跑不到。deploy 中途失敗不會自動回復，Dashboard／watchdog 可能停在暫停狀態（web-only.ps1:69-71,104-110）。
+- 本機實跑（head 37907b83）：KRM 全套 570 項，567 PASS、2 FAIL、1 SKIP。失敗的是 test-krm-player-live-acceptance、test-krm-source-browser-runner 兩支瀏覽器測試，與 Claude 並行時跑出，單獨重跑 main 與 head 都是 34/34 PASS，判為負載造成的不穩定。test-krm-web-dashboard.ps1 PASS。
+- **fence 43（PC10_G8L169_WEBCD9E_FORWARD_20261014，lease 4ae56880）：有條件安全**，Web-only deploy 主路徑無 HIGH。條件：① 37907b83 已發布到授權 ref，且 exact head CI 全綠；② 以 37907b83 重新計算並登錄 recovery_continuation（fingerprint、diff_sha256）；③ fence 42 先跑唯讀 precheck：回 already closed（packet 驗證通過），或 35788 的鎖符合 ESRCH 且 started_at 晚於 intent；若回 BUSY 就停，等使用者決定；④ 只走 -V2Transaction/-G95Transaction 的 Web-only 路徑；⑤ 事先接受失敗不會自動回復、rollback continuation 不能續做，並準備好半份收據的人工處理方式。
+- 未 merge、未 force push、未讀正式目錄。
+
 ## 2026-10-14T14:19:04+08:00 | G8L-184 | TOOLING REDO RESULT
 
 Linear = G8L-184；接續前次外部中斷，START 與 KEY DECISIONS 不重寫、不重複刊登。本輪交付本機來源 checkpoint；原卡維持 In Progress，READY / DONE = NO。
