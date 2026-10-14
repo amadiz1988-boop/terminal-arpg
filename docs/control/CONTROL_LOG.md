@@ -1,3 +1,34 @@
+## 2026-10-14T10:18:14+08:00 | G8L-105 | ROOTFIX2 FIX_DONE_LOCAL_CI_PASS
+
+工作內容：依 g105-rootfix2-run/PROMPT.md 完成 PR #2、#51 依序封存，以及 G8L-105 H1/H2、M1-M3 修正與本機 CI。model=gpt-6.1-sol effort=ultra service_tier=default，來源為本次 launch.ps1；未切換模型。
+
+分支與已完成工作提交：
+- Web fix/G8L-105-zeny-battle-log，PR #62，7fb91df29f7c8a9d64dafb7c42d30285aec52e56，已正常推送 origin 並核對遠端 SHA。
+- Native fix/G8L-105-zeny-battle-log，PR #5，8635bc91ce457a31daa72e966137f68abef85722，已正常推送 origin 並核對遠端 SHA。
+- control-log 為本筆日誌分支；本筆日誌尚未提交、尚未推送、尚未同步 Linear，最終 SHA 與同步結果於本次對話及 RESULT.md 回報。
+
+H1/H2：註冊 source/hash pinned 的 APPEND_ENUM_VALUE 與 upgrade_20261007_monster_zeny_observation.sql；依 enum 有序成員解析判定，保留舊 schema 與 migration prefix；ALTER 後歷史 sql[3] 判為 AFTER；拒絕成員重排、未知成員及其他 schema 漂移。rollback 保留 append schema，不自動縮 enum 或刪資料。
+M1：Native readiness 查驗 event_type 為 enum 且含 COMBAT_HIT、MONSTER_KILL、LOOT_ACQUIRED、MONSTER_ZENY，缺少任一成員時拒絕 outlet readiness。
+M2：更新 project-schema-sources.json、production-project-schema-20260929.sql、CombatObservationNativeContract.json；SQL 測試載入實際新 ALTER 與抽取的 writer/readiness，驗證 MONSTER_ZENY write/readback/dedupe。
+M3：ALTER 使用 WAIT 5、ALGORITHM=INSTANT、LOCK=NONE。僅 source contract 與 SQLite/offline 檢查，未在 MariaDB 執行。
+
+LOCAL_CI_PASS Web head=7fb91df29f7c8a9d64dafb7c42d30285aec52e56：沿用 ../local-ci-run 的 Node 22.23.3 SHA256 已驗 runner，實際執行 npm ci、workflow KRM test、structure budget、offline player scenario matrix。4 command PASS、0 FAIL；1 job PASS。KRM 516 項，515 PASS、0 FAIL、1 SKIP。時間 2026-10-14 10:11:25 至 10:12:32 UTC+8。
+LOCAL_CI_PASS Native head=8635bc91ce457a31daa72e966137f68abef85722：沿用既有 MSBuild Windows PRE/RE workflow command 與 _CL_=/utf-8，兩個 build command、兩個 job PASS、0 FAIL。時間 2026-10-14 09:57:33 至 10:01:29 UTC+8。另有 34 個 Linux/macOS/CodeQL/service/runtime matrix job 為 NOT_RUNNABLE_LOCAL，未列入 PASS。
+補充 bounded evidence：enum append 專項 18/18；抽取實際 Native 的 C++ harness 103/103；SQLite source/SQL contract 62/62；schema reconstruction 靜態 PASS，新 pin 可讀 7 份 Native SQL，reference 42 個 table 均有 Git CREATE source。未執行 MariaDB ALTER、runtime、Browser 或 Production；玩家體驗量測為 NOT_MEASURED。
+證據：C:/Users/Administrator/.codex/worktrees/g105-rootfix2-run/evidence/local-ci-final.json；各 exact head workflow、command、TAP、build 原始 log 與 SHA256 已保存。Native 373 個本輪 ignored build intermediate 已依精確清單刪除，共 623023401 bytes；保留成品、符號、source SHA、receipt 與測試證據。Web 僅刪除本輪新生成的 1 個未追蹤 .pyc，兩個來源樹清理後皆乾淨。容量 preflight PASS，同時回報 NEW_BYTES_LIMIT warning：8 GiB 計畫高於 5 GiB 告警門檻；未複製 runtime 或新增 worktree。
+
+封存與分支盤點：
+- G8L-87，Web PR #2 已 CLOSED、未合併；archive/codex/debug-tooling-mandatory-v1-bfcd6d46 → bfcd6d4676dfb3fa36a263e0ea19af70463881c9；tag 遠端已核對，PR 留言記錄 tag，原遠端分支已刪除並核對不存在。
+- G8L-183，Web PR #51 已 CLOSED、未合併；archive/perf/G8L-183-deploy-90pct-fc870117 → fc870117a362e5aeb8c07a2bc0dba95198310d20；tag 遠端已核對，Linear 與 PR 留言均記錄工作將重做，原遠端分支已刪除並核對不存在。
+- 開始時 open-PR 工作分支為 7（Web 5、Native 2），完成兩次封存後及本輪最終為 5（Web 3、Native 2），GitHub open-PR search 與遠端 ref 交叉核對。全遠端 head 為 Web 259→257、Native 54→54；歷史 refs 的活動狀態未逐一分類，全專案活動分支數為 UNKNOWN。
+- 沿用既有工作樹及既有分支；未新增分支或 worktree。未修改 gb-gacha28-run、PR #61、gacha、Web #60、Native #4。
+
+部署：NO；合併：NO；Production 存取／寫入：NO；未啟動遊戲 runtime，未終止非本 run 程序或 git，所有 child process 使用 hidden/no-window。
+下一步：本筆 CONTROL_LOG 推送後，原文同步 Linear G8L-105 並回讀，再原文留言 Web #62 與 Native #5；由 Opus 隨後 review，worker 不執行該 review。
+部署次序僅記錄：Web #62 tooling → 受管 ALTER 並 schema readback → Native #5，未執行。
+待決策：Opus review 尚待進行，後續合併與受管部署由中控處理。本次來源修正與本機 CI READY；產品 live acceptance 未確認。
+未推送項目：產品修正全部已推送；RESULT.md、DEBUG_REPORT.md、run helper、CI logs、binary/symbol 與 receipts 為本機交付證據，保留在 run folder 或既有 CI worktree，依規則不納入產品 Git。
+
 ## 2026-10-14T10:15:09.708+08:00 | G8L-171 | gb-gacha28 TOOLING ENTRY GUARD START
 
 - apply結果STOP_RECOVER/G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT，10:07:49.862至10:09:33.866台灣時間，104.004秒。FIRST_BROKEN_TRANSITION為canonical Web-only executor呼叫deploy-dashboard-manifest.ps1：executor確切傳入-V2Transaction，但該腳本ParamBlock沒有V2Transaction；子程序參數綁定拒絕，正式web intent/attempt存在，部署run_root與deploy-receipt不存在。沒有重跑apply或刪除attempt。
