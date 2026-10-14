@@ -15020,7 +15020,7 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - 範圍：P1 targetRules 未 parse；P2 reject→FAILED、409 CONFIG_REVISION_CONFLICT、備份重試、world_map_teleport 追蹤＋stop_farm/target_map 查證、補測試；P3 GET 稽核去重、422 invalid_payload
 - 禁：production 目錄、全碟 find、憑證、force push、push main、merge；不改 Native
 
-## 2026-10-14 22:05 | G8L-112 | START 拍賣場 Web/Native rebase onto origin/main（僅本機）
+## 2026-10-14 22:32（rebase 後補記）| G8L-112 | START 拍賣場 Web/Native rebase onto origin/main（僅本機）
 - model=claude-opus-5-5 effort=medium
 - 理由：遠端分支 codex/auction-f35-preparation-20261010、codex/g8l112-auction-dc91-20261010 均 404，採 rebase
 - worktree：auction-112-web-rebase（feat/G8L-112-auction-web ff5ab148 → origin/main 6678ce85）、auction-112-native-rebase（feat/G8L-112-auction-native be00fb4a → origin/main 35c55b9d）
