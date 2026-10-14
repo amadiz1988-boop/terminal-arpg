@@ -37,14 +37,15 @@ function isolateFarm() {
 function restoreFarm() {if(farm){marker.replaceWith(farm); farm=null; marker=null;}}
 const session = typeof document === 'undefined' ? null : new ServiceEntrySession({update:paint});
 teleportLock?.addEntries(...Object.keys(titles).map(kind => `[data-tab="${kind.toLowerCase()}"]`));
+let serviceLock=null;
 function lockEntries(locked) {
   for (const kind of Object.keys(titles)) {
     // A service may be reachable from its G95 nav tab and from the World Tree portal.
     for(const button of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){button.disabled=locked;button.setAttribute('aria-busy',String(locked));}
   }
   // The service transition/film is a teleport animation: lock every World Tree entry (G8L-197 6b).
-  // release() re-applies the lock when another teleport still holds it.
-  if(locked)teleportLock.acquire('service-entry');else teleportLock.release('service-entry');
+  // run() claims the token before session.enter's first await; release() keeps other holders' lock.
+  if(locked)serviceLock??=teleportLock.claim('service-entry');else{teleportLock.release(serviceLock);serviceLock=null;}
 }
 function paint(state, detail) {
   const view = active; if (!view) return;
@@ -113,8 +114,9 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=(restoring=false)=>{
     if(Number(window.getServiceEntryIdentity?.())!==charId){paint('ERROR',identityFailure?.error ?? 'SERVICE_CHARACTER_UNAVAILABLE');return;}
+    if(!serviceLock&&!(serviceLock=teleportLock.claim('service-entry'))){paint('ERROR','WORLD_TREE_TELEPORT_BUSY');return;}
     transition.hidden=false; retry.hidden=true; void session.enter(kind,charId,playMedia,
-      {restore:restoring,controllerHint:window.getServiceEntryController?.()});};
+      {restore:restoring,controllerHint:window.getServiceEntryController?.(),owns:()=>teleportLock.owns(serviceLock)});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
   retry.addEventListener('click',()=>run(Boolean(identityFailure)));

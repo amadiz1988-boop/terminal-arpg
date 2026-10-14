@@ -8,7 +8,7 @@ import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimda
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 // The teleport lock itself is covered by test-world-tree-teleport-lock.mjs.
-const teleportLock={held:false,acquire(){},release(){},addEntries(){}};
+const teleportLock={held:false,claim:()=>({}),owns:()=>true,acquire(){},release(){},addEntries(){}};
 class Element extends EventTarget {
   constructor(tag){super();this.tag=tag;this.children=[];this.className='';this.dataset={};this.style={};this.hidden=false;this.readyState=3;}
   get classList(){return {contains:c=>this.className.split(' ').includes(c),add:c=>{if(!this.classList.contains(c))this.className+=` ${c}`;},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ');}};}

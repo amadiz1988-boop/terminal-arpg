@@ -3,6 +3,8 @@
 // never be interrupted from the Web. Holders: 「回世界樹」 overlay (world-tree-return.mjs),
 // service-entry transition/film (service-entry.mjs) and World Map travel (#worldMapOverlay
 // aria-busy, set by app.js onStage). Native still re-checks every command on its own.
+// World Tree entries claim() an exclusive owner token synchronously, before their first await, and
+// check owns(token) before every submit; a claim fails while any teleport holds the lock.
 export const TELEPORT_LOCK_ENTRIES = Object.freeze(['#returnWorldTree', '[data-world-tree-service]']);
 export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {}) {
   const holders = new Set(), selectors = new Set(entries), disabledByLock = new Set();
@@ -29,8 +31,16 @@ export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {})
   return {
     get held() { return holders.size > 0; },
     addEntries(...more) { for (const entry of more) selectors.add(entry); apply(); },
+    claim(reason) {
+      if (holders.size) return null;
+      const token = Object.freeze({reason});
+      holders.add(token); apply();
+      return token;
+    },
+    owns(token) { return token != null && holders.has(token); },
+    // Followers of another module's busy flag (World Map travel) join without exclusivity.
     acquire(reason) { holders.add(reason); apply(); },
-    release(reason) { holders.delete(reason); apply(); },
+    release(holder) { holders.delete(holder); apply(); },
     // Follows an aria-busy flag owned by another module (World Map travel).
     follow(node, reason, Observer = globalThis.MutationObserver) {
       if (!node || !Observer) return;

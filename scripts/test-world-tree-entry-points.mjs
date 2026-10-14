@@ -11,7 +11,7 @@ import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/servic
 import { WORLD_TREE_ENTRY_KINDS } from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
-import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP, HUB_RETURN_LABEL, hubReturnButtonState } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -151,11 +151,13 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
 }
 
 // 5. 「回世界樹」 travel: at hub nothing is sent; away overlay -> stop+teleport -> hub+IDLE -> message.
-function hub({ maps, reject = null, postError = null }) {
+function hub({ maps, reject = null, postError = null, arrivalPolls = Infinity }) {
   const log = []; let clock = 0; let polls = 0;
   const request = async (path, options = {}) => {
     if (path.endsWith('/controller')) {
-      const [map, agentMode, supplyPhase = null] = maps[Math.min(polls++, maps.length - 1)];
+      const [map, agentMode, supplyPhase = null] = polls >= arrivalPolls ? [HUB_MAP, 'PERSISTENT_IDLE']
+        : maps[Math.min(polls, maps.length - 1)];
+      polls++;
       return { charId: CHAR, agentMode, liveStatus: { fresh: true, map, supplyPhase } };
     }
     if (path === '/api/world-map-teleport') {
@@ -163,7 +165,7 @@ function hub({ maps, reject = null, postError = null }) {
       if (postError) { const error = Error(postError); error.status = 409; throw error; }
       return { reason: 'WORLD_MAP_TELEPORT_QUEUED', command: { commandId: 'c1', charId: CHAR } };
     }
-    if (path.endsWith('/ownership/commands/c1')) return { command: reject ? { status: 'REJECTED', reasonCode: reject } : { status: 'ACCEPTED' } };
+    if (path.includes('/ownership/commands/')) return { command: reject ? { status: 'REJECTED', reasonCode: reject } : { status: 'ACCEPTED' } };
     throw Error(`UNEXPECTED ${path}`);
   };
   const flow = createHubReturn({ request, now: () => clock, wait: async (ms) => { clock += ms; },
@@ -183,7 +185,7 @@ function hub({ maps, reject = null, postError = null }) {
   ok('return away: overlay, stop+teleport request, hub+IDLE confirmed, 已回到世界樹');
 }
 {
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM']], reject: 'SUPPLY_IN_PROGRESS' });
+  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM', 'SUPPLY']], reject: 'SUPPLY_IN_PROGRESS' });
   const result = await h.flow.run(CHAR);
   assert.equal(result.status, 'FAILED'); assert.equal(h.log.at(-1), 'HIDE');
   assert.ok(h.log.includes(`NOTE:${HUB_RETURN_MESSAGES.SUPPLY_IN_PROGRESS}`));
@@ -192,12 +194,13 @@ function hub({ maps, reject = null, postError = null }) {
   assert.ok(p.log.includes(`NOTE:${HUB_RETURN_MESSAGES.farm_relocation_in_progress}`) && p.log.at(-1) === 'HIDE');
   ok('return rejection: overlay closes with Chinese reason');
 }
-{
-  const h = hub({ maps: [['prt_fild08', 'PERSISTENT_IDLE']] });
-  const result = await h.flow.run(CHAR);
-  assert.deepEqual(result, { status: 'FAILED', reason: 'HUB_RETURN_TIMEOUT' });
-  assert.equal(h.log.at(-1), 'HIDE'); assert.ok(h.polls() < 200, `polls=${h.polls()}`);
-  ok('return without arrival: bounded timeout closes overlay');
+{ // Slow arrival: past the deadline the overlay and lock stay, a Chinese notice shows, arrival still counts.
+  const h = hub({ maps: [['prt_fild08', 'PERSISTENT_IDLE']], arrivalPolls: 150 });
+  assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
+  const notice = h.log.indexOf(`NOTE:${HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT}`);
+  assert.ok(notice > 0 && notice < h.log.indexOf('HIDE'), 'notice while the overlay is still shown');
+  assert.match(HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT, /持續核對/);
+  ok('return slower than the deadline: keeps checking, never unlocks on a timer');
 }
 {
   const h = hub({ maps: [['prt_fild08', 'AUTO_FARM'], [HUB_MAP, 'PERSISTENT_IDLE']] });
@@ -207,29 +210,20 @@ function hub({ maps, reject = null, postError = null }) {
   ok('return double press sends one command');
 }
 {
-  // Supply cycle: raw Native phases (maintenance ones collapse to phase IDLE) project to supplyPhase.
+  // Supply cycle (user decision 12:05): raw Native phases still project to supplyPhase, but a press
+  // during supply is sent (the server stops the cycle first) instead of being disabled.
   const row = (runtimePhase) => ({ resident: 1, ageMs: 100, map: 'prt_fild08', runtimePhase });
-  for (const phase of ['SUPPLY', 'SUPPLY_HOME_REQUIRED', 'INVENTORY_MAINTENANCE', 'DEATH_TOWN_MAINTENANCE', 'RETURN_TO_FARM']) {
-    const live = createLiveStatusView(row(phase));
-    assert.equal(live.supplyPhase, phase);
-    assert.deepEqual(hubReturnButtonState({ liveStatus: live }), { disabled: true, label: '補給中，請稍候' });
-  }
+  for (const phase of ['SUPPLY', 'SUPPLY_HOME_REQUIRED', 'INVENTORY_MAINTENANCE', 'DEATH_TOWN_MAINTENANCE', 'RETURN_TO_FARM'])
+    assert.equal(createLiveStatusView(row(phase)).supplyPhase, phase);
   assert.equal(createLiveStatusView(row('INVENTORY_MAINTENANCE')).phase, 'IDLE');
-  for (const phase of ['AUTO_FARM', 'IDLE', 'NAVIGATING', 'DEAD', 'INV_MAINT_BLOCKED', 'RECOVERY_BLOCKED']) {
-    const live = createLiveStatusView(row(phase));
-    assert.equal(live.supplyPhase, null, phase);
-    assert.deepEqual(hubReturnButtonState({ liveStatus: live }), { disabled: false, label: HUB_RETURN_LABEL });
-  }
-  assert.equal(hubReturnButtonState({ liveStatus: { ...createLiveStatusView(row('SUPPLY')), fresh: false } }).disabled, false);
-  assert.equal(hubReturnButtonState(null).disabled, false);
-  // A press that races the poll is refused before any command or overlay.
-  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM', 'SUPPLY']] });
-  assert.deepEqual(await h.flow.run(CHAR), { status: 'SUPPLYING' });
-  assert.deepEqual(h.log, [`NOTE:${HUB_RETURN_MESSAGES.SUPPLYING}`]);
-  // The DOM button follows the in-memory controller copy through the same state function.
+  for (const phase of ['AUTO_FARM', 'IDLE', 'NAVIGATING', 'DEAD', 'INV_MAINT_BLOCKED', 'RECOVERY_BLOCKED'])
+    assert.equal(createLiveStatusView(row(phase)).supplyPhase, null, phase);
+  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM', 'SUPPLY'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
+  assert.ok(h.log.includes(`POST:${HUB_MAP}`), 'supply press sends the interrupting return');
   const returnSource = read(dash, 'world-tree-return.mjs');
-  assert.match(returnSource, /hubReturnButtonState\(globalThis\.window\?\.getServiceEntryController\?\.\(\)\)/);
-  assert.match(returnSource, /button\.disabled = disabled \|\| teleportLock\.held;/);
-  ok('return disabled with 補給中，請稍候 during supply, enabled otherwise');
+  assert.doesNotMatch(returnSource, /SUPPLYING|補給中，請稍候|hubReturnButtonState/);
+  assert.match(returnSource, /if \(button\) button\.disabled = teleportLock\.held;/);
+  ok('return during supply interrupts it; no supply-disabled state remains');
 }
 console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}`);

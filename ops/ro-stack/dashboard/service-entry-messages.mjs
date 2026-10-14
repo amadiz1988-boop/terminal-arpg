@@ -67,6 +67,9 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_STATUS_UNKNOWN: '伺服器回應狀態無法辨識，請重試核對。',
   SERVICE_CONTEXT_UNAVAILABLE: '服務畫面尚未就緒，請重新整理頁面。',
   SERVICE_SURFACE_UNAVAILABLE: '服務畫面尚未就緒，請重試。',
+  // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
+  WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
+  SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
 });
 // Codes with player text ahead of the Native change that emits them.
 export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_DUEL_RESTRICTED', 'SERVICE_ENTRY_PK_RESTRICTED']);

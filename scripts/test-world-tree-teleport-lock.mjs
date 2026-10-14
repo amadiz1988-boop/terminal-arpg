@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {createTeleportLock, TELEPORT_LOCK_ENTRIES} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
-import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {createHubReturn, hubReturnPendingKey, definitiveRefusal} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
-import {createTeleportRequestDedupe, teleportRequestId} from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import {worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
+import {createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId}
+  from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import {worldMapTeleportCost, worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
@@ -51,12 +54,17 @@ const worldTreeDom = () => fakeDom([
   {attrs: {'data-world-tree-service': 'gacha'}},
   {id: 'unrelated'},
 ]);
+const memory = () => { const map = new Map();
+  return {map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k)}; };
+const CHAR = 150069;
+const AWAY = {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'};
+const HUB_IDLE = {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'};
 
 test('a held lock disables every World Tree entry and drops their clicks', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   lock.addEntries(...kindTabs);
   const entries = dom.buttons.filter((b) => b.id !== 'unrelated');
-  lock.acquire('hub-return');
+  const token = lock.claim('hub-return');
   for (const entry of entries) {
     assert.equal(entry.disabled, true, `${entry.id || JSON.stringify(entry.attrs)} disabled`);
     assert.equal(entry.getAttribute('aria-disabled'), 'true');
@@ -64,16 +72,16 @@ test('a held lock disables every World Tree entry and drops their clicks', () =>
     assert.equal(dom.click(entry), false);
   }
   assert.equal(dom.click(dom.buttons.at(-1)), true, 'non World Tree controls stay usable');
-  lock.release('hub-return');
+  lock.release(token);
   for (const entry of entries) assert.equal(dom.click(entry), true, 'entries usable after the animation');
 });
 
 test('release keeps the lock while another teleport still holds it, and keeps owner disables', () => {
   const dom = worldTreeDom(), lock = createTeleportLock({root: dom});
   const back = dom.buttons[0];
-  back.disabled = true; // e.g. 「補給中，請稍候」
-  lock.acquire('service-entry'); lock.acquire('world-map');
-  lock.release('service-entry');
+  back.disabled = true; // an owner's own disable
+  const service = lock.claim('service-entry'); lock.acquire('world-map');
+  lock.release(service);
   assert.equal(lock.held, true);
   assert.equal(dom.buttons[1].disabled, true);
   lock.release('world-map');
@@ -82,23 +90,38 @@ test('release keeps the lock while another teleport still holds it, and keeps ow
   assert.equal(back.disabled, true, 'the lock never clears a disable it did not set');
 });
 
+test('claim is exclusive and token-checked', () => {
+  const lock = createTeleportLock({root: worldTreeDom()});
+  const a = lock.claim('hub-return');
+  assert.ok(a);
+  assert.equal(lock.claim('service-entry'), null, 'a second entry cannot claim while one holds');
+  assert.equal(lock.owns(a), true);
+  lock.release('hub-return'); // a reason string never releases another entry's token
+  assert.equal(lock.owns(a), true);
+  lock.release(a);
+  assert.equal(lock.owns(a), false);
+  assert.equal(lock.owns(null), false);
+  lock.acquire('world-map');
+  assert.equal(lock.claim('hub-return'), null, 'World Map travel blocks a new World Tree entry');
+});
+
 test('「回世界樹」 holds the lock exactly while its overlay is shown, on success and failure', async () => {
   for (const arrive of [true, false]) {
-    const events = [], lock = {acquire: (r) => events.push(`acquire:${r}`), release: (r) => events.push(`release:${r}`)};
+    const events = [], token = {reason: 'hub-return'};
+    const lock = {claim: (r) => { events.push(`claim:${r}`); return token; }, owns: (t) => t === token,
+      release: (t) => events.push(`release:${t.reason}`)};
     let polls = 0, clock = 0;
     const request = async (path) => {
       if (path === '/api/world-map-teleport') return {command: {commandId: 'c1'}};
       if (path.includes('/ownership/commands/')) return {command: {status: arrive ? 'QUEUED' : 'REJECTED', reasonCode: 'X'}};
       polls++;
-      return polls > 1 && arrive
-        ? {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'}
-        : {liveStatus: {fresh: true, map: 'prt_fild08'}};
+      return polls > 1 && arrive ? HUB_IDLE : AWAY;
     };
     const overlay = {show: () => events.push('show'), hide: () => events.push('hide')};
     const run = createHubReturn({request, overlay, lock, wait: async () => { clock += 750; }, now: () => clock});
-    const result = await run.run(150069);
+    const result = await run.run(CHAR);
     assert.equal(result.status, arrive ? 'ARRIVED' : 'FAILED');
-    assert.deepEqual(events, ['acquire:hub-return', 'show', 'hide', 'release:hub-return']);
+    assert.deepEqual(events, ['claim:hub-return', 'show', 'hide', 'release:hub-return']);
   }
 });
 
@@ -125,11 +148,13 @@ test('every World Tree entry in index.html is covered and every holder is wired'
   assert.match(html, /<button id="returnWorldTree"/);
   const view = dash('service-entry.mjs'), back = dash('world-tree-return.mjs'), app = dash('app.js');
   assert.match(view, /teleportLock\?\.addEntries\(\.\.\.Object\.keys\(titles\)/, 'service tabs registered');
-  assert.match(view, /if\(locked\)teleportLock\.acquire\('service-entry'\);else teleportLock\.release\('service-entry'\);/);
-  assert.match(back, /lock\.acquire\('hub-return'\); overlay\.show/);
-  assert.match(back, /overlay\.hide\(\); lock\.release\('hub-return'\);/);
+  assert.match(view, /if\(locked\)serviceLock\?\?=teleportLock\.claim\('service-entry'\);else\{teleportLock\.release\(serviceLock\);serviceLock=null;\}/);
+  assert.match(view, /if\(!serviceLock&&!\(serviceLock=teleportLock\.claim\('service-entry'\)\)\)\{paint\('ERROR','WORLD_TREE_TELEPORT_BUSY'\);return;\}/);
+  assert.match(view, /owns:\(\)=>teleportLock\.owns\(serviceLock\)/);
+  assert.match(back, /const token = lock\.claim\('hub-return'\);/);
+  assert.match(back, /lock\.release\(token\);/);
   assert.match(back, /createHubReturn\(\{overlay:domOverlay\(\), notify:toast, lock:teleportLock\}\)/);
-  assert.match(back, /button\.disabled = disabled \|\| teleportLock\.held;/);
+  assert.match(back, /if \(button\) button\.disabled = teleportLock\.held;/);
   // app.js marks World Map travel busy for exactly the locked stages the lock follows.
   assert.match(app, /\$\('#worldMapOverlay'\)\.setAttribute\('aria-busy', String\(locked\)\);/);
   // One module instance: both importers use the same unversioned relative URL.
@@ -138,49 +163,181 @@ test('every World Tree entry in index.html is covered and every holder is wired'
 
 // ---- G8L-197 decision 13:21 / 13:36: one press = one request id; free return, paid departure once.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-function hubReturnHarness({arriveAfter = 2, reject = null} = {}) {
+function hubReturnHarness({arriveAfter = 2, reject = null, storage = memory(), postFailures = []} = {}) {
   const posts = [], notes = [], held = [];
   let polls = 0, clock = 0, holding = false;
-  const lock = {acquire: () => { holding = true; }, release: () => { holding = false; }};
+  const lock = {claim: () => (holding ? null : (holding = true, {})), owns: () => holding, release: () => { holding = false; }};
   const request = async (path, init) => {
-    if (path === '/api/world-map-teleport') { posts.push(JSON.parse(init.body)); return {command: {commandId: 'c1'}}; }
+    if (path === '/api/world-map-teleport') {
+      posts.push({...JSON.parse(init.body), held: holding});
+      const failure = postFailures.shift();
+      if (failure) throw failure;
+      return {command: {commandId: 'c1'}};
+    }
     if (path.includes('/ownership/commands/')) return {command: {status: reject ? 'REJECTED' : 'ACCEPTED', reasonCode: reject}};
     held.push(holding);
-    return ++polls > arriveAfter
-      ? {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'}
-      : {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'PERSISTENT_IDLE'};
+    return ++polls > arriveAfter ? HUB_IDLE : {...AWAY, agentMode: 'PERSISTENT_IDLE'};
   };
-  const run = createHubReturn({request, lock, notify: (text, kind) => notes.push([text, kind]),
+  const run = createHubReturn({request, lock, storage, notify: (text, kind) => notes.push([text, kind]),
     wait: async () => { clock += 750; }, now: () => clock});
-  return {run, posts, notes, held, get holding() { return holding; }};
+  return {run, posts, notes, held, storage, get holding() { return holding; }};
 }
 
 test('「回世界樹」 double click sends one request, with a fresh request id per press', async () => {
   const h = hubReturnHarness();
-  const [first, second] = await Promise.all([h.run.run(150069), h.run.run(150069)]);
+  const [first, second] = await Promise.all([h.run.run(CHAR), h.run.run(CHAR)]);
   assert.equal(first.status, 'ARRIVED');
   assert.equal(second.status, 'BUSY');
   assert.equal(h.posts.length, 1, 'double click -> one command request');
   assert.match(h.posts[0].requestId, UUID);
   const again = hubReturnHarness();
-  await again.run.run(150069);
+  await again.run.run(CHAR);
   assert.notEqual(again.posts[0].requestId, h.posts[0].requestId, 'each press gets its own id');
 });
 
 test('entries stay locked until the server confirms arrival; failure releases with a Chinese reason', async () => {
   const ok = hubReturnHarness({arriveAfter: 3});
-  assert.equal((await ok.run.run(150069)).status, 'ARRIVED');
+  assert.equal((await ok.run.run(CHAR)).status, 'ARRIVED');
   assert.ok(ok.held.slice(1).every(Boolean), 'lock held on every poll before arrival');
   assert.equal(ok.holding, false, 'released after confirmed arrival');
   assert.deepEqual(ok.notes.at(-1), ['已回到世界樹', undefined]);
   const bad = hubReturnHarness({arriveAfter: 99, reject: 'WORLD_MAP_TELEPORT_COOLDOWN'});
-  assert.equal((await bad.run.run(150069)).status, 'FAILED');
+  assert.equal((await bad.run.run(CHAR)).status, 'FAILED');
   assert.equal(bad.holding, false, 'definitive failure re-enables the entries');
   assert.deepEqual(bad.notes.at(-1), ['傳送冷卻中，請稍候幾秒再重試。', 'error']);
-  const slow = hubReturnHarness({arriveAfter: 1e9});
-  assert.equal((await slow.run.run(150069)).reason, 'HUB_RETURN_TIMEOUT', 'bounded wait');
-  assert.equal(slow.holding, false);
-  assert.match(slow.notes.at(-1)[0], /逾時/);
+  // Slower than the 75 s deadline: still locked on every poll, notified, released only on arrival.
+  const slow = hubReturnHarness({arriveAfter: 200});
+  assert.equal((await slow.run.run(CHAR)).status, 'ARRIVED');
+  assert.ok(slow.held.slice(1).every(Boolean), 'no timer unlock');
+  assert.ok(slow.notes.some(([text]) => /持續核對/.test(text)));
+});
+
+test('H1: a lost POST response keeps the lock and replays the same request id', async () => {
+  const aborted = Object.assign(new Error('This operation was aborted'), {name: 'AbortError'});
+  const proxy = Object.assign(new Error('HTTP 502'), {status: 502});
+  const h = hubReturnHarness({arriveAfter: 20, postFailures: [aborted, proxy, new SyntaxError('Unexpected token <')]});
+  assert.equal((await h.run.run(CHAR)).status, 'ARRIVED');
+  assert.equal(h.posts.length, 4, 'three unknown outcomes, then the answer');
+  assert.equal(new Set(h.posts.map((p) => p.requestId)).size, 1, 'every replay uses the same request id');
+  assert.ok(h.posts.every((p) => p.held), 'locked on every POST');
+  assert.ok(h.held.every(Boolean), 'locked on every poll');
+  assert.equal(h.storage.getItem(hubReturnPendingKey(CHAR)), null, 'pending id cleared only after arrival');
+  assert.equal(definitiveRefusal(Object.assign(new Error('WORLD_MAP_BUSY'), {status: 409})), true);
+  assert.equal(definitiveRefusal(Object.assign(new Error('agent_position_unavailable'), {status: 503})), true);
+  for (const unknown of [aborted, proxy, new TypeError('Failed to fetch'), Object.assign(new Error('internal'), {status: 500})])
+    assert.equal(definitiveRefusal(unknown), false, unknown.message);
+});
+
+test('H1: a reload or a new press resumes the stored request id; a definitive refusal clears it', async () => {
+  const storage = memory();
+  // Page A: the POST never answers (tab closed / reloaded mid-request).
+  let hang, unloaded = false;
+  const pageA = createHubReturn({storage, lock: {claim: () => ({}), owns: () => !unloaded, release() {}},
+    wait: async () => {}, request: async (path) => {
+      if (path === '/api/world-map-teleport') return new Promise((r) => { hang = r; });
+      if (path.includes('/ownership/commands/')) return {command: {status: 'ACCEPTED'}};
+      return unloaded ? HUB_IDLE : AWAY;
+    }});
+  const pageARun = pageA.run(CHAR);
+  await new Promise((r) => setTimeout(r, 0));
+  const stored = JSON.parse(storage.getItem(hubReturnPendingKey(CHAR)));
+  assert.match(stored.requestId, UUID, 'id stored before the POST');
+  // Page B (after reload) and a second press both reuse it.
+  const pageB = hubReturnHarness({storage, arriveAfter: 1});
+  assert.equal(pageB.run.pending(CHAR).requestId, stored.requestId, 'reload sees the pending id');
+  assert.equal((await pageB.run.run(CHAR)).status, 'ARRIVED');
+  assert.equal(pageB.posts[0].requestId, stored.requestId, 'the resumed press replays the same id');
+  assert.ok(pageB.held.every(Boolean));
+  assert.equal(storage.getItem(hubReturnPendingKey(CHAR)), null);
+  unloaded = true; hang?.({}); await pageARun; // let the abandoned page's loop end in the test
+  // A definitive refusal ends the request: the id is dropped and the next press gets a new one.
+  const refusedStorage = memory();
+  const refusal = Object.assign(new Error('farm_relocation_in_progress'), {status: 409});
+  const r = hubReturnHarness({storage: refusedStorage, postFailures: [refusal]});
+  assert.equal((await r.run.run(CHAR)).reason, 'farm_relocation_in_progress');
+  assert.equal(r.holding, false);
+  assert.equal(refusedStorage.getItem(hubReturnPendingKey(CHAR)), null);
+  await r.run.run(CHAR);
+  assert.notEqual(r.posts[1].requestId, r.posts[0].requestId);
+});
+
+test('H2: the return claims the shared lock before its first await', async () => {
+  const lock = createTeleportLock({root: worldTreeDom()});
+  let answer; const posts = [];
+  const request = (path) => {
+    if (path === '/api/world-map-teleport') { posts.push(path); return Promise.resolve({command: {commandId: 'c1'}}); }
+    if (path.includes('/ownership/commands/')) return Promise.resolve({command: {status: 'ACCEPTED'}});
+    return answer ? Promise.resolve(HUB_IDLE) : new Promise((r) => { answer = r; });
+  };
+  const flow = createHubReturn({request, lock, storage: memory(), wait: async () => {}});
+  const running = flow.run(CHAR);
+  assert.equal(lock.held, true, 'claimed synchronously, before the controller GET resolves');
+  assert.equal(lock.claim('service-entry'), null, 'a merchant press during the GET cannot claim');
+  answer(AWAY);
+  assert.equal((await running).status, 'ARRIVED');
+  assert.equal(lock.held, false);
+  // Another entry already holds the lock: no GET, no POST.
+  const merchant = lock.claim('service-entry');
+  let calls = 0;
+  const blocked = createHubReturn({request: async () => { calls++; return AWAY; }, lock, storage: memory()});
+  assert.equal((await blocked.run(CHAR)).status, 'BUSY');
+  assert.equal(calls, 0);
+  lock.release(merchant);
+  // Ownership lost during the GET: abort before the POST.
+  let owned = true;
+  const lossy = {claim: () => ({}), owns: () => owned, release() {}};
+  const lost = createHubReturn({lock: lossy, storage: memory(), request: async (path) => {
+    if (path === '/api/world-map-teleport') posts.push('lost');
+    owned = false; return AWAY;
+  }});
+  assert.equal((await lost.run(CHAR)).reason, 'WORLD_TREE_TELEPORT_BUSY');
+  assert.ok(!posts.includes('lost'), 'no return sent without the lock');
+  assert.equal(posts.length, 1);
+});
+
+// ServiceEntrySession harness for the shared lock and supply interruption.
+function serviceHarness({supplyPolls = 0, owns = () => true} = {}) {
+  const log = []; let rev = 5, supplyLeft = supplyPolls, stopped = false;
+  const controller = () => ({charId: CHAR, available: true, controller: 'SERVER_AGENT', revision: rev,
+    liveStatus: {fresh: true, resident: true, revision: rev, map: 'prt_fild08',
+      supplyPhase: supplyPolls && (!stopped || supplyLeft-- > 0) ? 'SUPPLY' : null}});
+  const request = async (path, options = {}) => {
+    if (path === '/api/automation') { log.push(`STOP:${JSON.parse(options.body).action}`); stopped = true; rev = 6; return {}; }
+    if (path.endsWith('/ownership')) return {ownership: {charId: CHAR, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
+      agentEnabled: true, revision: rev, agentMode: stopped ? 'PERSISTENT_IDLE' : 'AUTO_FARM'}};
+    if (path.endsWith('/controller')) return controller();
+    if (path.endsWith('/ownership/commands') && options.method === 'POST') {
+      log.push(`ENTER:rev=${JSON.parse(options.body).expectedRevision}`);
+      return {};
+    }
+    if (path.includes('/ownership/commands/')) return {command: {commandId: path.split('/').pop(), charId: CHAR,
+      action: 'service_enter', status: 'REJECTED', reasonCode: 'TEST_END'}};
+    throw Error(`UNEXPECTED ${path}`);
+  };
+  const session = new ServiceEntrySession({request, storage: memory(), wait: async () => {},
+    update: (state, detail) => { if (state === 'ERROR') log.push(`ERROR:${detail}`); }});
+  return {log, enter: () => session.enter('MERCHANT', CHAR, async () => 'ended', {owns})};
+}
+
+test('H2: a service entry never submits after losing the shared lock', async () => {
+  const h = serviceHarness({owns: () => false});
+  await h.enter();
+  assert.deepEqual(h.log, ['ERROR:WORLD_TREE_TELEPORT_BUSY']);
+  assert.match(serviceEntryMessage('WORLD_TREE_TELEPORT_BUSY'), /世界樹傳送正在進行/);
+});
+
+test('supply interruption (12:05): a service entry stops the supply cycle first, then enters', async () => {
+  const h = serviceHarness({supplyPolls: 2});
+  await h.enter();
+  assert.deepEqual(h.log.slice(0, 2), ['STOP:stop', 'ENTER:rev=6'], 'stop first, enter on the fresh revision');
+  // Native refuses to interrupt (stop never takes effect): no entry is sent, Chinese reason shown.
+  const stuck = serviceHarness({supplyPolls: 1e9});
+  await stuck.enter();
+  assert.deepEqual(stuck.log, ['STOP:stop', 'ERROR:SUPPLY_IN_PROGRESS']);
+  assert.match(serviceEntryMessage('SUPPLY_IN_PROGRESS'), /中斷補給/);
+  // No entry stays disabled during supply.
+  for (const file of ['world-tree-return.mjs', 'service-entry.mjs', 'gacha-shell.mjs'])
+    assert.doesNotMatch(dash(file), /SUPPLYING|補給中，請稍候/, file);
 });
 
 // Fake command table with the real INSERT IGNORE / command_id primary-key semantics, and a fake
@@ -211,7 +368,7 @@ const farmCost = (baseLevel) => worldMapTeleportDecision({kind: 'farm', currentM
 
 test('same request id twice -> one command row and the same result, also after a Dashboard restart', async () => {
   const stack = fakeStack(), dedupe = createTeleportRequestDedupe();
-  const id = crypto.randomUUID(), key = `1:150069:${id}`;
+  const id = crypto.randomUUID(), key = `1:${CHAR}:${id}`;
   const findDurable = async () => (stack.rows.has(id)
     ? {reason: 'WORLD_MAP_TELEPORT_DUPLICATE', command: stack.rows.get(id)} : null);
   const press = (d = dedupe) => d.run(key, () => stack.queue(id, 'prt_fild08', farmCost(80)), {findDurable});
@@ -224,13 +381,69 @@ test('same request id twice -> one command row and the same result, also after a
   assert.equal(stack.inserts, 1);
   // A failed press is replayed as the same failure, never re-executed.
   let attempts = 0;
-  const failing = () => dedupe.run('1:150069:fail', async () => { attempts++; throw Error('WORLD_MAP_BUSY'); });
+  const failing = () => dedupe.run(`1:${CHAR}:fail`, async () => { attempts++; throw Error('WORLD_MAP_BUSY'); });
   await assert.rejects(failing(), /WORLD_MAP_BUSY/);
   await assert.rejects(failing(), /WORLD_MAP_BUSY/);
   assert.equal(attempts, 1);
   assert.equal(teleportRequestId(undefined), null, 'older callers keep the previous behaviour');
   assert.equal(teleportRequestId(id.toUpperCase()), id);
   assert.throws(() => teleportRequestId('not-a-uuid'), /invalid_request_id/);
+});
+
+test('M1: a restart while stop_farm is QUEUED replays onto the same rows (cancellations=1, stopRows=1)', async () => {
+  // Model of queueManualRainbowIntentOnce up to the first side effects: persisted cancel marker
+  // (with request id and stage), then stop_farm through INSERT IGNORE on command_id.
+  const rows = new Map(); let marker = null, cancellations = 0;
+  const insert = (commandId, action) => {
+    if (!rows.has(commandId)) rows.set(commandId, {commandId, action, status: 'QUEUED'});
+    return rows.get(commandId);
+  };
+  const requestId = crypto.randomUUID(), key = `1:${CHAR}:${requestId}`;
+  const press = async () => {
+    const {intent, replay} = manualTravelIntent(marker, {charId: CHAR, targetMap: 'g8l_hub', kind: 'town', requestId},
+      () => crypto.randomUUID());
+    if (!replay) { marker = {cancelled: true, characterId: CHAR, manualIntent: intent}; cancellations++; }
+    insert(teleportStepCommandId(requestId, 'stop'), 'stop_farm'); // still AUTO_FARM: the stop is (re)issued
+    return intent;
+  };
+  const findDurable = async () => rows.get(teleportStepCommandId(requestId, 'teleport')) ?? null;
+  const first = await createTeleportRequestDedupe().run(key, press, {findDurable});
+  assert.equal(marker.manualIntent.requestId, requestId);
+  assert.equal(marker.manualIntent.stage, 'STOPPING', 'request id and stage persisted before the first side effect');
+  // Crash: stop_farm QUEUED, no teleport row. The restarted Dashboard gets the same request id.
+  const second = await createTeleportRequestDedupe().run(key, press, {findDurable});
+  assert.equal(second.intentId, first.intentId, 'the replay reuses the persisted intent');
+  assert.equal(cancellations, 1);
+  assert.equal([...rows.values()].filter((row) => row.action === 'stop_farm').length, 1);
+  // Stable, valid command ids per step; another press gets a fresh intent.
+  const pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  assert.equal(teleportStepCommandId(requestId, 'teleport'), requestId);
+  assert.match(teleportStepCommandId(requestId, 'stop'), pattern);
+  assert.equal(teleportStepCommandId(requestId, 'stop'), teleportStepCommandId(requestId, 'stop'));
+  assert.notEqual(teleportStepCommandId(requestId, 'stop'), teleportStepCommandId(requestId, 'switch-stop'));
+  assert.equal(teleportStepCommandId(null, 'stop'), undefined, 'no request id: random id as before');
+  assert.equal(manualTravelIntent(marker, {charId: CHAR, targetMap: 'g8l_hub', kind: 'town', requestId: crypto.randomUUID()},
+    () => 'new').replay, false);
+  assert.equal(manualTravelIntent(marker, {charId: CHAR + 1, targetMap: 'g8l_hub', kind: 'town', requestId},
+    () => 'new').replay, false, 'another character never reuses the marker');
+});
+
+test('M2 (13:36 / 15:26): only a World Tree departure to a monster map is charged', () => {
+  const decide = (currentMap, targetMap, kind, baseLevel = 80, zeny = 10000) => worldMapTeleportDecision({kind,
+    currentMap, targetMap, baseLevel, minLevel: kind === 'farm' ? 55 : undefined, zeny,
+    currentIsTown: currentMap !== 'prt_fild08', availableAt: 0, nowSeconds: 0});
+  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm').cost, 550, 'hub -> monster map is charged');
+  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm', 66).cost, 0, '<=Lv66 stays free');
+  assert.equal(decide('prt_fild08', 'mjolnir_07', 'farm').cost, 0, 'field -> field is free');
+  assert.equal(decide('prontera', 'mjolnir_07', 'farm').cost, 0, 'town -> field is free');
+  assert.equal(decide('prt_fild08', 'mjolnir_07', 'farm', 80, 0).allowed, true, 'no Zeny needed off the hub');
+  assert.equal(decide('g8l_hub', 'mjolnir_07', 'farm', 80, 549).reason, 'INSUFFICIENT_ZENY');
+  for (const from of ['prt_fild08', 'mjolnir_07', 'prontera'])
+    assert.equal(decide(from, 'g8l_hub', 'town', 99, 0).cost, 0, `${from} -> g8l_hub is free`);
+  // Display fallback (no decision cost, e.g. LEVEL_TOO_LOW) follows the same rule.
+  assert.equal(worldMapTeleportCost({kind: 'farm', currentMap: 'g8l_hub', baseLevel: 80, minLevel: 90}), 900);
+  assert.equal(worldMapTeleportCost({kind: 'farm', currentMap: 'prt_fild08', baseLevel: 80, minLevel: 90}), 0);
+  assert.equal(worldMapTeleportCost({kind: 'town', currentMap: 'g8l_hub', baseLevel: 99, minLevel: 90}), 0);
 });
 
 test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no fee', () => {
@@ -244,7 +457,8 @@ test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no
   }
   assert.doesNotMatch(dash('world-tree-return.mjs'), /費用|Zeny|cost/i, '「回世界樹」 shows no fee');
   assert.match(dash('app.js'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
-  assert.match(read('../ops/ro-stack/dashboard.mjs'), /cost: decision\.cost \?\? \(row\.kind === 'town' \? 0 :/);
+  assert.match(read('../ops/ro-stack/dashboard.mjs'),
+    /cost: decision\.cost \?\? worldMapTeleportCost\(\{ kind: row\.kind, currentMap, baseLevel, minLevel: row\.minLevel \}\)/);
 });
 
 test('paid departure: hub -> monster map charges exactly once on success, 0 on failure, 0 for a duplicate id', async () => {
@@ -252,7 +466,7 @@ test('paid departure: hub -> monster map charges exactly once on success, 0 on f
   assert.equal(farmCost(67), 300, '>=Lv67 lowest mob level x10');
   for (const setposOk of [true, false]) {
     const stack = fakeStack({setposOk}), dedupe = createTeleportRequestDedupe(), id = crypto.randomUUID();
-    const press = () => dedupe.run(`1:150069:${id}`, () => stack.queue(id, 'prt_fild08', farmCost(80)));
+    const press = () => dedupe.run(`1:${CHAR}:${id}`, () => stack.queue(id, 'prt_fild08', farmCost(80)));
     const results = await Promise.all([press(), press(), press()]);
     for (const result of results) stack.execute(result.command);
     stack.execute(stack.rows.get(id)); // a redelivered command_id is a no-op as well
@@ -263,15 +477,24 @@ test('paid departure: hub -> monster map charges exactly once on success, 0 on f
   }
 });
 
-test('every teleport launcher sends a request id and the server threads it into the first command', () => {
-  const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs');
+test('every teleport launcher sends a request id and the server threads it into every step', () => {
+  const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
   assert.equal((app.match(/JSON\.stringify\(\{ mapId, requestId: crypto\.randomUUID\(\) \}\)/g) ?? []).length, 2,
     'World Map town and farm submits');
-  assert.match(dash('world-tree-return.mjs'), /JSON\.stringify\(\{mapId:HUB_MAP, requestId:newId\(\)\}\)/);
+  assert.match(back, /intent = \{charId, requestId:newId\(\)\};\s*storage\.setItem\(hubReturnPendingKey\(charId\), JSON\.stringify\(intent\)\);/);
+  assert.match(back, /body:JSON\.stringify\(\{mapId:HUB_MAP, requestId\}\)/);
   for (const kind of ['farm', 'town'])
     assert.match(dashboard, new RegExp(`queueManualRainbowIntent\\(account, body\\.mapId, '${kind}', body\\.requestId\\)`));
-  for (const action of ['prepare_farm_switch', 'stop_farm', 'world_map_teleport'])
+  for (const action of ['prepare_farm_switch', 'world_map_teleport'])
     assert.match(dashboard, new RegExp(`\\{ action: '${action}', expectedRevision: Number\\(controller\\.revision\\), commandId \\}`));
+  assert.match(dashboard, /const commandId = teleportStepCommandId\(requestId, 'teleport'\);/);
+  // M1: every stop before the teleport, and the coordinator's later teleport, use request-derived ids.
+  assert.match(dashboard, /\{ action: 'stop_farm', expectedRevision: current\.revision,\s*commandId: teleportStepCommandId\(requestId, 'stop'\) \}/);
+  assert.match(dashboard, /\{ action: 'stop_farm', expectedRevision: Number\(controller\.revision\),\s*commandId: teleportStepCommandId\(requestId, 'switch-stop'\) \}/);
+  assert.match(dashboard, /\{ action: 'world_map_teleport', expectedRevision: revision,\s*commandId: teleportStepCommandId\(pending\.requestId, 'teleport'\) \}/);
+  assert.match(dashboard, /if \(!replay\) await writeJsonAtomic\(persistedRelocationPath\(account\.accountId\), \{\s*cancelled: true, characterId: charId, createdAt: Date\.now\(\), manualIntent \}\);/);
+  assert.match(dashboard, /writePersistedRelocation\(account, mapId, intentKind, \{ activation, requestId \}\)/);
+  assert.match(dashboard, /\{ recovering: true, requestId: intent\.requestId \}/);
   // A duplicate must be answered before the cancel step that would stop the first press.
   const wrapper = dashboard.slice(dashboard.indexOf('function queueManualRainbowIntent('),
     dashboard.indexOf('async function queueManualRainbowIntentOnce('));
