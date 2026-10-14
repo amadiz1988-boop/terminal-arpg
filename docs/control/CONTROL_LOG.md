@@ -1,3 +1,19 @@
+## 2026-10-14T17:04:00+08:00 | G8L-207 / G8L-211 | Native V2 根本修正 START
+
+model=gpt-6.1-sol effort=ultra
+
+Refs G8L-207, G8L-211, G8L-193, G8L-191
+
+依專案管家 17:04 授權，在 native-v2-run/wt、work/native-v2-run，起點 fea6df4f5c09074c2e563fa4385ddc5860d39179（疊在 197、207 之上）執行。
+裁定：角色與 registry 共同 DB transaction 提交及 durable ACK；211 補給返回同走原子存檔；啟動 legacy 自動升級 V2，先備份、寫 ledger、冪等轉換，轉換後停用 legacy 寫入。驗證重啟不失資料及半途崩潰恢復。
+正式機僅沿既有唯讀 DB 方法執行 SELECT information_schema.TABLES ENGINE，秘密僅由 C:/Users/Administrator/.ro-secrets/ 讀入記憶，絕不輸出或落檔。全 InnoDB 時加入啟動 admission；任一非 InnoDB 拒絕啟用交易並告警。有 MyISAM 僅寫備份、ALTER ENGINE、驗證方案，排 G8L-191 維護窗口，不執行。
+完成 211 Web INSERT commit 後 loopback 喚醒串接及 p95 量測；實測補給途中 stop_farm 立即中斷。
+同檔案／worktree 單 session：pr9-fix2-run/EXITED.txt 出現前不改 193 涉及 afk_storage.inc、afk_restore.inc、persistent_agent.cpp 相關部分；結束後最後合併 193 並解衝突。保留 native-line-run/wt。
+收尾於同一 head 跑完整本機 CI、Release x64 與 main 比較；每卡一分支、僅 fast-forward push origin HEAD:fix/G8L-<id>-<slug>；fence43 結束前不開 PR、不部署。
+依序 CONTROL_LOG RESULT 推送並遠端核讀、Linear、OPUS_REVIEW_NEEDED.txt（head、範圍、CI 比較）、RESULT.md。
+本 START 新條目置頂、UTF-8、commit -F、pull --rebase、無 force；bc9a3a33、_tmp_clog.md 保留。遠端確認條目及衝突標記 0 後才貼 Linear 207／211。
+範圍卡：問題等級正確；既有 V2、取消與 runner 最小修復；12 至 20 檔、800 至 1,500 行；正式機寫入、部署、PR 均不執行。
+
 ## 2026-10-14T17:06:10+08:00 | G8L-212 | Web PR #72 修正 RESULT
 
 時間：2026-10-14T17:06:10+08:00（台灣時間）。執行：Claude Code CLI，model=claude-opus-5-5 effort=medium。START：CONTROL_LOG fd50ddcb。
