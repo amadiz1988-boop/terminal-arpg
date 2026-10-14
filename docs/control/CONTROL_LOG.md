@@ -1,3 +1,15 @@
+## 2026-10-14T20:33:18.279+08:00 | G8L-125 | RESULT 本地 Web 交易路由基礎
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；launch.ps1 已核對。分支 feat/G8L-125-gacha-web-transaction；產品 HEAD=171899ce464c745f4c2c042ea37218187eac6c0d；起點 1fa61ab18c596363ce73f011b3ea04330d0c34a9。
+- 已完成登入後 draw/redeem／scoped command GET、UUID/payload hash 冪等與逾時原指令重送、新指令 fresh g8l_hub／Native admission、預設關閉旗標、拒絕收據欄位核對、Native wallet/prices 顯示接線、29 件能力時裝清單／SHA-256／現成 A/B manifest 映射。固定 import 清單只增加兩個精確模組；既有 preview 及機率資訊保留。
+- 已對齊 NATIVE_CONTRACT_DRAFT.md 與 Native conf/persistent_agent_commands.json：draw=machineId/drawCount/poolVersion/inventoryGeneration；redeem 僅 inventoryGeneration；拒絕 schema=g8l125-gacha-receipt/1、operation=GACHA_DRAW/GACHA_REDEEM、currencyItemId=60000。Native 沒有可用 admission/wallet/prices 讀模型，Web 預設 readNative=null；單改環境旗標也無法開放，available=false。成功 executor／成功收據讀回仍未實作。
+- 最終本地 Vitest 133/133、gacha-web 6/6、route/client 5/5、structure／scenario planner PASS。完整 KRM HEAD：607 PASS／2 FAIL／1 SKIP，total=610；固定 main：609 PASS／0 FAIL／1 SKIP，total=610。HEAD 的 self-check 與 HP60-shaped rehearsal 同因本批 runtime 變更回 NOT_TOOLING；NO_FIX，保留既有部署門檻，未偽裝 tooling。
+- Lint／types 失敗文字與 main 完全一致；canonical offline 16 程式中相同 5 個 FAIL：test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery。未修範圍外錯誤。初輪私有素材 env 污染 Browser fixture 已修正；gacha-media Node-only 邊界／import closure／精確 POC allowlist 已修復並重驗。最終 ALL_LOCAL_CHECKS_PASS=NO。
+- 待裁定 TODO：#2、#5、#6、#7、#8、#9、#10、#12、#14、#15、#17、#19 全維持 null／disabled。#16 歷史 RNG 未記錄，UNKNOWN，採 exact pools 成員順序；#18 清單 29 件，sourceSchemaVersion=1，SHA-256=ea021868d4e828e359c2bdbc04db498c3abe1f159f3ba9fcd531ea31f0e98cf9。#25 此 Web main 無 auction-service.mjs，UNKNOWN；#26 Native run；#27 不在範圍；#28 GM 另發測試貨幣並記 log，本 run 零發放。
+- LOCAL_SOURCE_FOUNDATION=COMPLETE；PRODUCT_DONE=NO。Native runtime／實際 DB／picklog／LIVE Browser／玩家交易／Production health=NOT_RUN；首頁／API p50/p95／操作反應／long task／FPS=NOT_MEASURED。Cua IAB unavailable、Chrome 隱藏頁面 capability unavailable，未取得本地頁面 Browser 證據；KRM 的 synthetic Browser fixture 分列。
+- 無產品 push、PR、merge、部署、重啟、正式機修改、GM 或他人程序終止。自己的 static fixture PID 35516 已停止；測試／CI 自有子程序結束。本地 RESULT.md／證據保留，禁止清單檔案未入 Git。全專案進行中分支數未確認；產品所有提交依指示留本地。
+- START CONTROL_LOG=f4bf98e195374cd21b3eff3b83aee3ab259c9f7e／Linear=a9a95bcf-29a9-4a56-9d05-fd9a4e310f78 已同步。RESULT log commit/push/Linear 尚未執行；推送成功後才全文同步 Linear。下一步為使用者裁定及後續 PC 審查，無任何發布操作。
+
 ## 2026-10-14T20:29:23+08:00 | G8L-145 | G8L-145: PR 75 合併 main 6678ce85 解衝突並 re-pin RESULT（claude-opus-5-5）
 
 - 狀態：SOURCE_READY，請 Codex sol 小範圍差異複審 e82157e9..39ec2985。model=claude-opus-5-5 effort=medium。START log=3c2533e0；Linear START=fecf5876-5d2d-4f03-b21f-f9a285689204。
