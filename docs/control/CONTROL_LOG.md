@@ -1,3 +1,13 @@
+## 2026-10-14T09:57:14.326+08:00 | G8L-171 | gb-gacha28 TEST CHARACTER FIXTURE START
+
+- 新測試帳號account id=2000170已建立，group0/accountState0/is_test=1核讀PASS，秘密檔C:\Users\Administrator\.ro-secrets\test-player.env僅目前使用者可讀，登入preflight PASS，建立與核讀0.608秒。RESUME日誌bf81c6ab1488dc5cddcdf72d946ac8364de5d0a1已正常push，Linear c8520a5f-baab-4827-b8d8-6ae547a7a241同文核读PASS；憑證未輸出。
+- 本次即將執行隔離DB fixture：只對上述全新測試帳號使用已接受south-gate-spawn.mjs/newCharacterSql，保留原新手預設屬性與starter kit，角色離線last_map設為g8l_hub/19/16並將其一次性direct autofarm標記完成；準備測試起點，不執行combat/loot/交易。此步取代直接/api/characters觸發新手自動練功，使用者Addendum已授權工具建立Production測試DB前置狀態。
+- 建立前強制重新核對account/group0/is_test=1/accountState0與該帳號character count=0；只建立一個新角色，只用新account/char exact id；不改任何現有角色、Native binary、GM群組、全域規則、真實玩家、排行榜或economy。登入仍使用普通TEST_PLAYER；後續選角會由既有SERVER_AGENT正常權威claim，不自行設定owner。
+- Git及部署保留main cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11與refs/heads/pin/gacha-web-cd9e3b88；authority a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe；完整candidate已準備，Production Web仍74290a56ce7015c9b951f713f326bd6625ef9e22。seal/apply/finalize NOT_RUN，draw/redeemLOCKED要求不變。
+- 測試：新角色setup尚未執行，LIVE Browser尚未執行；原source14/14、rehearsal19/19、precheck eligible=true保留。下一步本筆push及Linear同文核讀後執行fixture，驗證exact character/offlineHub，再接v2-admit與正式部署。
+- source分支fix/G8L-171-private-assets-policy已合併head9839692578017739bdb2e06afbf2148fece7898e；control-log單檔紀錄，全專案進行中分支數未確認；未推送產品source=NONE。model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
+
 ## 2026-10-14T09:54:04.144+08:00 | G8L-171 | gb-gacha28 RESUME / TEST_PLAYER CREATE START
 
 - 來源：PROMPT.md Addendum 1（2026-10-14 09:46 台灣時間）明示使用既有專用測試能力建立全新 Production 測試帳號與角色，不再等待舊憑證。已核讀 attempt1-RESULT.md 與 STATUS.md，既有 merge、pin、candidate、precheck 均保留。
