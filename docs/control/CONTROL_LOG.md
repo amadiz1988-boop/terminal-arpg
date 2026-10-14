@@ -1,3 +1,18 @@
+## 2026-10-15 07:05:09 UTC+8 | G8L-235 | SOURCE COMPLETE / CLEAN / NO MERGE
+
+model=gpt-6.1-sol effort=ultra；launcher 與獨立 codex exec 紀錄皆已核對。
+工作：Web→Native gacha adapter、機台／數量／revision／generation 准入、DRAW 成功 wallet／inventory／result 接線，Native 補必要 draw／redeem 准入。
+分支：兩 repo 皆 feat/G8L-235-gacha-adapter。
+Web main：c49c76498460cf5352f72f1c3480f61ceb2e4d5c；Native main：9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a。
+已推送產品／review head：Web e4586effd4ae404be783a7ea84f26d838e12d607；Native 57d0d0ed66cc8f61cb7372639b0602d7432fc62a。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/105；https://github.com/amadiz1988-boop/ghost-island-rathena/pull/20；同卡 1 組，建立前 open groups=9。
+測試：main／初始 candidate 各 Vitest 212、Player-tooling 63、KRM import 25、lint／typecheck／entry／scenario PASS；review 修正後 Gacha 跨 repo 31/31、0 skip、fixed-import 2/2、structure／diff PASS。Native offline 10、PA 175 cases、原四組 C++ fixtures 與新增 adapter PASS。
+CI：Native RE／PRE 各 145 C4819 與 main 完全相同，13 unique errors、新增 0；完整 binary build 仍 RED。Web 初次負載 timeout 與 missing import 保留原 log，直接重播已修正；沒有改寫或 bypass Hosted checks。
+Review：獨立完整 source review NOT_CLEAN 的 F1/F2/F3 已最小修正，exact pushed heads 的獨立 delta Web／Native／group CLEAN；F4 NO_FIX 非 blocking。reviewer shell setup 失敗以 immutable Git source packet 處理，sandbox 未變；reviewer Git／remote 核驗 UNKNOWN，independent tests NOT RUN。作者 Git／API 核驗與本機 CI 分開記錄。
+本筆日誌：尚未提交或推送，將作 CONTROL_LOG-only commit；相對上述 reviewed Web head 的變更只含此檔。
+部署／合併／真實 DB 寫入／正式旗標變更／Production touch：0。真實 Browser／Player／Production 及 live latency：NOT RUN／NOT MEASURED。
+證據：E:/codex-task-data/g235-adapter-run/RESULT.md、governance/REVIEW.md、ci-output；所有 clone／cache／build／tmp 大檔在 E:。
+下一步：交專案管家決定與 G8L-232 的合併順序，停在 CLEAN，不合併、不部署。遊戲內容待決策：無。Linear 使用本次提供的等價上下文，未執行外部留言。
 ## 2026-10-15 06:22:19 UTC+8 | G8L-235 | START
 
 model=gpt-6.1-sol effort=ultra；參數來源：本次 launch-v162.ps1。工作：G8L-125 Web/Native adapter、DRAW 成功讀回及結果呈現。
