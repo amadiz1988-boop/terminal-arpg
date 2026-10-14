@@ -1,3 +1,16 @@
+## 2026-10-14T17:09:50+08:00 | G8L-197 | PR #69 CI-H1 與 KRM 差異修正 START
+
+時間：2026-10-14T17:09:50+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1；依專案管家 17:07 授權執行。
+範圍：amadiz1988-boop/terminal-arpg PR #69，fix/G8L-197-merchant-reason-messages，起點 b6d768675443e97d2284a11c5912083830896188，產品工作樹 pr69-fix-run/wt。main 當下遠端為 e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+工作：將 teleport-request-dedupe.mjs 加入固定 IMPORT_MODULES；補 dashboard.mjs 真實 import 涵蓋與負向測試；最小修正三項 KRM 差異失敗，完整本機 CI 對照 main，保留既有檢查強度。
+範圍卡：問題等級正確；驗收為固定發布閉包及負向測試有效、KRM 零額外失敗、完整 CI 比較與回件。預估 4 至 6 檔、約 150 行；UI、自我差異複審、合併、部署與分支保護排除。
+分支／推送：產品起點已遠端核對，修正提交及推送尚未執行。CONTROL_LOG 以本 run 獨立 checkout 的 control-log 分支單檔置頂，UTF-8、git commit -F、push 前 pull --rebase、普通 push；成功並核讀零 conflict marker 後才將本條原文貼 Linear。
+測試：尚未執行本輪；前輪記錄 head KRM 549 pass／3 fail、main 552 pass／0 fail，僅作背景，待本輪實測。正式機、DB、Browser、Native execution 均未操作。
+限制：不碰 bc9a3a33、_tmp_clog.md；產品只 fast-forward push，不 push main、不 force；GitHub API 僅核准 connector；不終止其他 run 程序，不寫測試帳密。
+下一步：START log 推送與 Linear 同步後施工；修正及 CI 後依序 RESULT log 推送、Linear、SOL_DELTA_REVIEW_NEEDED.txt、RESULT.md。差異複審由另一個 sol run 執行。
+
+Refs G8L-197
+
 ## 2026-10-14T17:10:00+08:00 | G8L-212 | Web PR #72 唯讀差異複審 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；來源：本 run launch.ps1。head=5c844f786ea554976f0f4cc17a8cfe077d0e5f8b；差異=5a006f72..5c844f78；開工 fetch 後 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
