@@ -7,6 +7,7 @@ import http from 'node:http';
 import { runInNewContext } from 'node:vm';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { createCommandWakeNotifier } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
@@ -42,6 +43,7 @@ function fixture() {
     throw Error('unexpected fixture SQL: ' + query);
   };
   const deps = { ...gacha, sql, HttpError, createHash, randomUUID,
+    notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
     farmOperations: { assertCurrent() {} }, ownershipActions: new Set(gacha.GACHA_ACTIONS),
