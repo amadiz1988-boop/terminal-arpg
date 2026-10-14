@@ -1,3 +1,15 @@
+## 2026-10-15 00:32:46 +08:00 | G8L-102 | BLOCKED health 小改完成，main 既有 lint 阻擋推送
+
+- 工作內容：新增四項 health 探針失敗紀錄，含台灣時間、探針名稱與白名單原因摘要；保留原 ok、HTTP 200、500ms timeout、1 秒快取及 SQL fallback。每次實際失敗取樣記錄，快取共用不重複輸出，原始錯誤訊息與秘密不進 log。
+- model=gpt-6.1-sol effort=high，來源為本 run launch-v162.ps1 的 CLI 參數。
+- 分支與已知提交：fix/G8L-102-health-probe-log，HEAD 041d54611770238a89cf65dac8e0ac9f43ed36e2；起始 main 5d5cbe7dbef66a35a455213cedb9046b6eef7796。新增 public-world-health.mjs、15 項測試及診斷報告，Dashboard 減少 41 行。
+- 推送結果：產品分支未推送。使用者要求 CI 通過後 push，全量 lint 未通過；遠端本卡分支尚未存在，沒有分歧、force push 或覆寫。本筆 control-log 最終 SHA 及推送／Linear 同步結果提交後於 RESULT.md 與對話回報。
+- CI：structure budget PASS（0 violations）；最終 vitest 13 檔、218/218 PASS；新增測試 lint PASS；兩個 health 程式檔 node --check、diff-check PASS；debug registry／report／final checker PASS sha256:fd2d2ed8a78ac277。
+- 阻擋證據：npm run lint FAIL 27。四檔 local-ingest-exclusion.test.ts、rainbow-map-double-tap.test.ts、map-zoom.test.ts、native-combat-log.test.ts 與起始 main Git blobs 全相同；排除新增測試重跑的 27 條 lint 診斷與全量完全一致。範圍內新增診斷皆已修正，既有失敗處置為 RETURN_TO_USER，交中控／原 owner。
+- 部署與 PR：均未執行；未讀寫正式機、連 DB、重啟服務、修改部署工具／收據、處理 WRITTEN、merge 或開 PR。Live／Browser 及玩家延遲量測 NOT MEASURED。Linear 原 Done 狀態保留，只留言本批結果。
+- 下一步：由中控處理既有 lint 基準；通過完整 CI 後再 fast-forward push 本卡分支，PR 隨前端批次處理。未完成事項為全量 lint 與產品分支 push。本 run 產品分支 1 條，全專案進行中分支數未確認。
+- 需決策事項：本卡沒有新增遊戲或 UI 決策。未擴大修復其他工作線，未建立 worktree、runtime 副本或新增套件；依賴使用現有 node_modules junction。
+
 ## 2026-10-15 00:32:46 +08:00 | 完成
 - Linear 任務：G8L-178（既有 PC10 交接補充，保留原 Done 狀態）
 - 做了什麼：已保存 docs/control/GROK_MEMORY_INDEX.md，233 行，整理原工作窗／分支／SHA、已選 UI／音色／手機行為、素材與 manifest、歷史成果與待確認事項；列出封存 JSONL.ZST 及旧素材根失效時的只讀找回方式。
