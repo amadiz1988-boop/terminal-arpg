@@ -1,3 +1,10 @@
+## 2026-10-14T13:35:33+08:00 | G8L-206 | AGENTS PR CAP 10 START
+
+- 依據：使用者 2026-10-14 13:33 台灣時間指示 PR 上限放寬到 10 條；專案管家 13:34 中控裁定授權。執行者 Codex Cli 管家（直接操作，未啟動 Codex run）。
+- 範圍：AGENTS.md 一行，同時進行中分支上限暫時由 5 條放寬為 10 條，使用者再改前有效；算法不變（pin/、archive、舊歷史分支不計，一卡一分支）。
+- 分支 chore/G8L-206-agents-pr-cap-10，從 origin/main 開，worktree C:\Users\Administrator\.codex\worktrees\agents-cap10。普通 push、開 PR（Refs G8L-206）；轉蛋凍結期間不合併。
+- Production 寫入 0、部署 0、合併 0、force push 0。
+
 ## 2026-10-14T13:33:39.4082707+08:00 | G8L-205 | REMOVE IDENTIFICATION START
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1 實際命令列。
