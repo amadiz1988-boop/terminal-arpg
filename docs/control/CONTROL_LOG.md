@@ -1,3 +1,14 @@
+## 2026-10-15T02:35:42+08:00 | G8L-102 | COMPLETE LINT BASELINE READY_FOR_PR
+- model=gpt-6.1-sol effort=ultra，來源為本次 session turn_context。
+- 工作：三個測試檔的檔頭 lint 停用註解全數移除；以 DOM／事件、瀏覽器 API 與 manifest 型別修正 23 項錯誤，保留 b65ad229 已修正的 4 項 nullable 字串錯誤。地圖二進位解析拆成 41 行模組，NUL 結尾地圖名稱改用字串切分。
+- 分支：fix/G8L-102-lint-baseline；head=91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5；main merge=bcfe71c7beff40698cab239e4e1fdc844dc6f41f；origin/main=e16640d3a0182607e046c4d664331b50d3e7f150，已確認為 head 祖先。
+- 推送：git push origin fix/G8L-102-lint-baseline 成功；遠端 head=91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5；相對 b65ad229 保留 fast-forward 歷史。未推 main、未 rebase、未 force push。
+- 測試：完整 npm test PASS，13 檔／207 項；npm run lint PASS；TypeScript no-emit PASS；全樹與 staged 結構預算 PASS、0 violations；新模組 lint、node --check、入口靜態檢查及 diff-check PASS。Dashboard 13420→13379 行，基線 13397 保持原值；新回歸驗證 FLD2、完整／截斷 map-cache 與錯誤尺寸。
+- 日誌：START=e928c0556d6df805ca00de0dd1620e4cb0b0961d，已推送 control-log；Linear START 原文讀回一致。此筆僅獨立變更 docs/control/CONTROL_LOG.md，自身最終 SHA 與同步結果提交後回報。
+- 部署：NOT_RUN；Production touch=0；DB／服務／重啟操作=0；PR=NOT_CREATED，依派工保留 READY_FOR_PR。
+- 下一步：由中控在 PR 名額可用時接續；本 worktree 留存未提交 RESULT.md，_logs/ 與 node_modules 為 ignored 本機驗證產物。本輪來源變更全部已推送。
+- 待決策：無範圍內未解缺陷；全專案進行中分支數未盤點；Live／Browser 與正式健康未量測；Linear G8L-102 原 Done 狀態保持。本輪產品分支 1 條，另同步共用 control-log。
+
 ## 2026-10-15T02:30:23+08:00 | G8L-228 / G8L-103 | START Claude Cli 管家：G8L-228 玩家能力值修正 + #80 F1
 - model=claude-sonnet-5-5 effort=medium；隱藏視窗（WMI ShowWindow=0）
 - A) G8L-228：新分支 fix/G8L-228-player-stats（自 origin/main e16640d3），worktree .codex/worktrees/g228-player-stats；ATK~ASPD 補實值、連點 stale_revision 修正、上限 99（以 rAthena 設定為準）；加測試，只 push 不開 PR（名額滿）
