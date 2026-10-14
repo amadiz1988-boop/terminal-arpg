@@ -1,3 +1,12 @@
+## 2026-10-15T05:39:58.9776201+08:00 | G8L-125 | g125-merge-run MERGE DONE Native PR #16
+
+model=gpt-6.1-sol effort=ultra；Native PR #16 MERGED。
+- reviewed head=f98a7917aa90e1d752361cf3d95a1354d21260f6；merge SHA=9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a；mergedAt=2026-10-14T21:39:43Z。
+- 64 筆歷史 merge gate 無 open；MERGE START=b8e8310e57df3af04dc652a4cc97772f0bcb0123 已普通推送。指定 PR 授權文字已以 body-file 發出；gh pr merge --merge --match-head-commit exact SHA exit0，GitHub MERGED 已讀回。
+- review CLEAN 與本機基線新增失敗0沿用指定 exact-head 證據；本 run 尚未部署，Production 寫入0。
+- 下一步僅 Web #96 同步 main #100 一檔衝突、完整 ci.yml、fresh-context exact-head review，CLEAN才依序合併。Native/Web 部署整項準備，等使用者醒來再置換。
+- 本筆自身 commit/push 尚未執行；Linear外部留言未直接授權而未執行。
+
 ## 2026-10-15T05:39:19.9142669+08:00 | G8L-125 | g125-merge-run MERGE START Native PR #16
 
 model=gpt-6.1-sol effort=ultra；使用者 08:49 授權，以本機 CI 代替。
