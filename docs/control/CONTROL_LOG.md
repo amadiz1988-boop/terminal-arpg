@@ -1,3 +1,16 @@
+## 2026-10-15T04:11:04+08:00 | G8L-125 | RESULT Web PR #96 scoped fixes CLEAN
+
+- 不確定事項：GitHub CI 因帳戶付款／額度限制未啟動；Native、正式 Browser／Player、效能與 Production 未驗收；服務端模型未另量測。
+- model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 已核對，獨立 reviewer 同指定參數、乾淨新脈絡，未使用 Serena 或付費工具。
+- repo=amadiz1988-boop/terminal-arpg；branch=feat/G8L-125-gacha-web-transaction；開工遠端 exact HEAD=e5b1835a7f746ab843b34b5b174fc2309c8de4bf。main=66e2ad8fb157d98efe4864c0fa10e853dfff7ef8；merge=70ca01b1c9828abc9b278cde271b2391bbc02e84；新 head=c06796252c33403c0391477dfd45213553842580。普通 fast-forward push 同分支成功、遠端完整 SHA 核對一致。
+- R1/R2/L1-L4=FIX_MINIMAL 完成：原 UUID/revision/巢狀 payload 重試與查詢、reload exact404清鎖、UNCERTAIN保鎖禁重送；preview完整四檔module graph；四個新增lint消除。main四檔衝突以merge解決，保留Gacha與現行Auction/密碼/工具政策，無rebase或新增pin。fix commit 7檔，220行新增/22行刪除。
+- 推送後乾淨review checkout的獨立複審=CLEAN，exact c0679625，完整17檔diff、獨立18/18回歸及額外4/4 boot/reload/storage identity邊界通過，新finding=0。reviewer=01a13c02-898f-75c1-9c40-02fbbbeba3e1，REVIEW.md與原始證據留本run。
+- 本機：direct unit 207/207、gacha交易/preview18/18、gacha-web6/6、entrypoint/syntax/diff/debug-evidence/storage PASS；相關KRM64/65，唯一Auction import closure與本run exact-main實測同文。lint27、typecheck4 TS2345、補充lint3均與main同文，新增0；獨立lint覆核一致。
+- main既有budget13437>13397（merge後13459，+22屬原Gacha差異）、ro-world:517 timeout（本輪未重現）、lint/typecheck、Auction closure與EOF空白皆另表NO_FIX/NON_BLOCKING，不改規則、timeout、budget、expectation。Actions38628671898 steps空、未啟動，annotation為帳戶付款/額度限制；不宣稱CI綠。
+- START=9d8e5cd06b597210569e446cc9deea33572c7ee9先於產品push；Linear同文100a5b1a-0faa-4034-821b-9c6e05a493fc已讀回。RESULT本筆尚未提交/推送/同步，最終收據於本run RESULT.md收尾，原文另存CONTROL_LOG-RESULT.md。
+- 邊界：未合併PR、未部署、未重啟、正式機資料寫入0；Native #16未就緒、adapter/draw契約OPEN，available fail-closed，PRODUCT_DONE=NO。未force/main push、改保護、kill他人程序或記錄秘密；舊g125-web-pr-run與g125-web-fix-run未修改。所有本run子程序結束；只保留未提交tsconfig.tsbuildinfo與本機證據，沒有未推送產品commit。全專案進行中分支數未確認。
+- 下一步：交付既有PR待審，Native及正式驗收由後續授權接續；本輪範圍交付停止，無新增產品決策。clone前有空間預檢，正式storage guard在clone後才執行，已如實揭露。
+
 ## 2026-10-15T04:08:56+08:00 | G8L-125 | RESULT Native PR #16 政策與 N1/N2 本機完成，完整驗證閘門 BLOCKED
 
 - 不確定事項：真實 MariaDB 鎖競爭、char-server 通訊、Player runtime／Browser 未驗證；服務端模型未另量測。model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對，CLI 0.162.1，Serena disabled。
