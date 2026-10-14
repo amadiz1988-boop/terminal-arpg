@@ -56,6 +56,15 @@ describe('G8L-222 percent policy', () => {
       supplyShop: { 501: { name: 'Red Potion', weight: 7, price: 50 } } });
     expect(supplyWeightDisplay(null, null)).toEqual({ carriedWeight: null, maxWeight: null, zeny: null, supplyShop: {} });
   });
+  it('falls back to the fresh live-status weight that feeds the character panel', () => {
+    const live = { available: true, fresh: true, weight: 500, maxWeight: 20600 };
+    expect(supplyWeightDisplay(null, 10, live)).toEqual({ carriedWeight: 500, maxWeight: 20600, zeny: 10, supplyShop: {} });
+    const native = { version: 1, maxWeight: 2400, carriedWeight: 240, rules: [] };
+    expect(supplyWeightDisplay(native, 10, live)).toMatchObject({ carriedWeight: 240, maxWeight: 2400 });
+    for (const bad of [{ ...live, fresh: false }, { ...live, available: false }, { ...live, weight: null },
+      { ...live, maxWeight: 0 }, { ...live, weight: -1 }, null])
+      expect(supplyWeightDisplay(null, 10, bad)).toMatchObject({ carriedWeight: null, maxWeight: null });
+  });
   it('validates the whole config including a lowered limit and preserves legacy mode', () => {
     expect(validateCanonicalConfig(defaultCanonicalConfig())).toEqual([]);
     const c = config(); c.supply.weightTriggerPercent = 40; c.supply.potionWeights = weights(30, 10);
@@ -143,10 +152,16 @@ describe('G8L-222 percent policy', () => {
     const native = { ...facts, rules: [{ itemId: 501, itemWeight: 70, potion: true, name: 'Red Potion', price: 50 }] };
     const context = vm.createContext({ HttpError, supplyWeightDisplay, instancesRoot: '', canonicalToOpenKorePreview: () => ({}),
       loadCanonicalConfig: async () => ({ config: defaultCanonicalConfig(), migration: null, source: 'test' }),
-      nativeSupplyConfigExecution: async () => ({ weightFacts: native }), sql: async () => '123456' });
+      nativeSupplyConfigExecution: async () => ({ weightFacts: native }), sql: async () => '123456',
+      readPersistentAgentLiveStatusView: async () => ({ available: true, fresh: true, weight: 500, maxWeight: 20600 }) });
     const read = vm.runInContext(functionText + '\nreadPlayerConfig;', context);
     const body = await read({ accountId: 1, characterId: 2 });
     expect(body).toMatchObject({ carriedWeight: 5000, maxWeight: 100000, zeny: 123456,
       supplyShop: { 501: { name: 'Red Potion', weight: 70, price: 50 } } });
+    // Native facts unavailable: same source as the character panel Weight line.
+    context.nativeSupplyConfigExecution = async () => ({ weightFacts: null });
+    expect(await read({ accountId: 1, characterId: 2 })).toMatchObject({ carriedWeight: 500, maxWeight: 20600 });
+    context.readPersistentAgentLiveStatusView = async () => { throw new Error('db down'); };
+    expect(await read({ accountId: 1, characterId: 2 })).toMatchObject({ carriedWeight: null, maxWeight: null });
   });
 });
