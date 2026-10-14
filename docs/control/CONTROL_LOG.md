@@ -1,3 +1,16 @@
+## 2026-10-15 07:38:40 UTC+8 | G8L-230 | g101-sync-run MERGE START Web PR #101
+
+model=gpt-6.1-sol effort=ultra，依本run launcher及兩次獨立CLI實際命令核對；服務端模型未另量測。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/101；branch=fix/G8L-230-guarded-alter。
+精確已推送／受審head=be5cb5f255c4d911afae31bcb0ee5aae145c6a02；固定且目前main=6726f3f8d774f3372cb09543c7651f49527e0888；原head=c4666b2ea31b54ae392635baefe169f3cca6aaf9。普通雙親merge已正常push及遠端讀回，三處衝突保留雙方現況／工具／發布模組；相對main六檔306新增9刪除，CONTROL_LOG零差異。
+獨立審查：第一輪全新codex exec exit0、SOURCE_CLEAN／INCOMPLETE，唯一R1為工具逾時未讀CI；第二輪全新exec使用原始提交、日誌與雜湊直接附文，維持read-only且未改權限，exit0／258.84秒，REVIEW-101-2.md的EXACT_HEAD相同、VERDICT=CLEAN、FINDINGS=[]、本機新增失敗0。兩輪報告及JSONL完整保留。
+CI：Windows Node22.23.3，完整ci.yml兩端PASS；Player tooling63/63、KRM631PASS/0FAIL/1SKIP、structure及離線scenario均PASS。head npm225/225，main213PASS/1個MAP_READY_TIMEOUT；相關三個blob相同。lint／tsc／入口／service-context38/38／diff兩端PASS，head三項語法及debug registry PASS。
+額外service-entry-web兩端同54PASS/2FAIL，frozen merchant及isGachaAction；測試、merchant及getOwnershipCommand來源相同。new_failures=[]。review對範圍外基線與hosted failure列RETURN_TO_USER，依本次只計NEW的明文門檻保留、不擴修；不新增遊戲內容決策。Hosted Actions仍failure，日誌404，原因UNKNOWN，不冒稱全綠；本次依使用者08:49明文授權以本機CI代替。
+治理：START control-log f94a35faf3f3282c16fa27a6f9b65293f46a4eb6與Linear6dd78f10-a31d-4318-8d83-3f09cc9206ba已先成功並同文讀回。共享gate在control-log00bcb0f3核對72筆START/74targets，其他OPEN MERGE START=0；PR目前OPEN、head與main未變、工作樹乾淨。
+下一步：本筆單檔普通push control-log並即時同文留言Linear及讀回，兩者成功後再次核對共享gate／head／main，透過檔案送出精確PR留言「使用者 08:49 授權，以本機 CI 代替」，執行gh pr merge 101 --merge --match-head-commit精確head。確認MERGED、merge雙親與tested tree相同後，清理本次產品分支本機與遠端，再寫MERGE RESULT並即時雙同步。
+本筆自身commit/push與Linear留言、PR授權留言、產品合併及分支清理均尚未執行。證據全在E:/codex-task-data/g101-sync-run/ci-output；C:僅小型結果。未開新PR，cap gate不適用；全案活躍分支數UNKNOWN。
+邊界：無deploy、Production、DB寫入、旗標、server conf、secret、force/rebase/main直接push/保護變更/auto-review繞過/他人程序終止。沒有可見視窗或新增付費工具。遊戲內容待使用者決策：無。
+
 ## 2026-10-15 07:35:00 UTC+8 | G8L-109 | Claude g109-fix6-run 補記 START/RESULT（第六輪）
 
 model=claude-sonnet-5-5 effort=medium；依 E:\codex-work\g109-fix6-run\run.cmd 實際命令列及 Claude session 91c906a3 記錄核對。補記原因：該輪未寫 control-log。
