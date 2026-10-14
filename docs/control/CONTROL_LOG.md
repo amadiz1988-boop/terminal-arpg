@@ -1,3 +1,13 @@
+﻿## 2026-10-14T22:36:50+08:00 | G8L-103 | START 登入頁帳密自助註冊：改名分支、push、開 PR、截圖
+
+model=Grok Bot executor effort=medium（login-register-run）
+- 分支 feat/G8L-TBD-login-self-register 改名為 feat/G8L-103-login-self-register（82430174 前端、30754323 後端），一般 push（不 force、不推 main、不 merge），經 GitHub connector 開 PR（base main）。
+- 依專案管家裁定維持現狀：開關關閉時帳密登入與註冊都擋，只留社群登入。
+- 截圖用本機 mock 路由（無真實／測試玩家帳密、未碰正式目錄、無 deploy）。
+- 註：前一筆 89a3db60 被附加在檔尾，依指示保留原位，之後條目寫在檔首。
+
+Refs G8L-103
+
 ## 2026-10-14T22:34:18+08:00 | G8L-216 / G8L-125 | MERGE DONE PR #76；gacha web＋#72 部署 BLOCKED（工具拒絕，未動正式機）
 
 model=Grok Bot executor effort=medium（pr76-merge-deploy-run）。
