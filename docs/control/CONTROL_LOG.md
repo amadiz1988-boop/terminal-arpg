@@ -1,3 +1,10 @@
+## 19:06 | G8L-212 | START #72 sol L1 測試修正（Claude Opus 5.5 medium）
+
+- 執行者：Claude Code CLI，model claude-opus-5-5，effort medium；分支 claude/g8l-212-mobile-viewport，起點 head fb4b61df。
+- 範圍：tests/game/rainbow-map-double-tap.test.ts 的原始碼斷言限定在函式本體內，CRLF 與 LF 皆有效（正規化換行並以括號配對擷取本體），或改為行為測試。
+- 驗證：暫時移除 closeWorldMap（及 openWorldMap／mount）的計時器取消，分別在 LF 與 CRLF 原始碼下確認測試 FAIL，之後還原，產品檔 git diff 為空。
+- 提交：僅測試檔的 test-only commit；不改產品、不改遊戲內容、不 force push、不 push main、不合併。
+
 ## 2026-10-14 19:06:14 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | RESULT
 
 STATUS = FAILED_ROLLED_BACK_SERVICE_READY
