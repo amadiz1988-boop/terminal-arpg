@@ -1,3 +1,14 @@
+## 2026-10-14T22:24:53+08:00 | G8L-222 | RESULT 補給負重滑桿依 22:13 裁定修正完成（PR #78）
+
+model=claude-opus-5-5 effort=medium（Claude Code session）。
+分支 feat/G8L-222-supply-weight-slider-ui：642a55ea → 7713d34422b39b7696698cba3f63baebdf2dcc8c，一般 push 成功，遠端 ls-remote 核對同 SHA。
+修正：預算 = (回城門檻 - 1%) - 身上不入倉負重，總和嚴格低於門檻（80% 時最多 79%）；purchasePlan 依各滑桿精確計算瓶數，不補滿；保留 22:08 往左不動其他、往右超限才回縮；畫面新增「預估買完後負重 X%」與 Zeny 不足提示；mock PUT 改為總和等於門檻即拒絕。
+測試：node scripts/test-supply-weight-alloc.mjs 63 checks PASS（新增 22:13 五規則與 API 層測試）；node scripts/test-hunt-settings-model.mjs HUNT_SETTINGS_MODEL_PASS checks=49；check-structure-budget PASS。
+截圖（poc preview ?mockSupply=1，CDP 390px，overflowX=false，最小觸控高 44）：C:\Users\Administrator\.codex\supply-slider-shots\g2213-below-cap-{desktop,390}.png（預估 60%）、g2213-after-shrink-{desktop,390}.png（紅回縮至 19%、預估 79%）、g2213-zeny-short-{desktop,390}.png（需 8,550／持有 1,000 Zeny 提示）。
+後端缺欄位（live adapter 已預留，現以 mock 預覽）：carriedWeight（601、602、彈藥、裝備）、maxWeight、zeny、商店藥水單瓶重量、商店藥水單價。
+CONTROL_LOG START=dd6d49a5cdbf71eda1b3dfef0d36502b872d3d99。未合併、未部署、未碰正式機。Linear 留言：本 session 無 Linear 工具，START 與本筆均未同步，待中控補貼。
+下一步：中控審查 PR #78；後端補上述欄位。
+
 ## 2026-10-14T14:24:58+08:00 | G8L-103 | START 登入頁帳密自助註冊後端
 
 model=claude-sonnet-5-5 effort=medium。worktree：C:/Users/Administrator/.codex/worktrees/login-register-run，分支 feat/G8L-TBD-login-self-register（不改名）。
