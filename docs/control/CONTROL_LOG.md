@@ -1,3 +1,14 @@
+## 2026-10-15T03:22:27.778+08:00 | G8L-125 | START web PR+review
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依使用者指定與本 run launch-v162.ps1 核對，服務端模型未另量測，Serena off。
+- 任務：G8L-125 web PR+review，REPORT ONLY；在本 run 自建 repo，fetch 並核 origin/feat/G8L-125-gacha-web-transaction=e5b1835a；head 不符即 HEAD_CHANGED 停止。
+- 範圍卡：獨立 review main...e5b1835a 的正確性、交易安全、tests、lint、typecheck；盤點 Web 與 Native open PR 群組 cap=10；Native #16 與本 PR 計一組，既有 PR 優先重用。
+- 驗收：START 先於 push/PR；遠端 SHA、cap 與 PR 處置有證據；獨立驗證與 findings 寫入 RESULT.md，有 PR 即留言；RESULT 置頂 CONTROL_LOG。
+- 最小解：獨立 checkout、一次 review、必要 main 基線對照；預估 8 至 12 個本機報告/證據檔與兩筆日誌。問題等級=正確性。
+- 邊界：不修產品、不合併、不部署、不 force push、不直推 main、不改保護、不終止非自己啟動程序、不輸出 secrets；prior g125-web-fix-run 僅供唯讀參考。
+- main 已知 lint 27 errors（touched scope 9）與 ro-world.test.ts:517 timeout 分列，不作為新增 blocking finding；未知驗證如實標示 UNKNOWN/NOT_RUN。
+- 此筆尚未提交或推送；下一步核 head、盤點 PR、建立或重用 PR、獨立檢查及交付；無待使用者決策。
+
 ## 2026-10-15T03:22:38+08:00 | G8L-227 | START PR #91 Medium 最小修正與同 run 獨立複審
 
 - 不確定性：真實 Player Browser、正式延遲、Native 最新契約測試及修正後獨立複審尚未執行。
