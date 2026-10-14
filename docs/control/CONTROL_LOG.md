@@ -1,3 +1,13 @@
+## 2026-10-15T06:26:04.9048022+08:00 | G8L-222 | g222-ci-fix-run MERGE START Web PR #103
+
+- model=gpt-6.1-sol effort=ultra，依本run launcher及獨立codex exec命令列核對。
+- reviewed pushed head=1f0d787e678b62dd3d1e9115cff6807a3cbe0aa6；branch=fix/G8L-222-carried-weight；PR OPEN／MERGEABLE，遠端Git及PR讀回一致。固定 main=f9e3826ba274865affe9c45dae15e6e6ae62cab8，產品merge預演tree=d70545a1bc3454a12ecf51ecb00ea7fca4036319。
+- 完整本機 ci.yml 5步及repo checks 6步，candidate及固定main皆11/11 PASS；NEW_FAILURES=[]；Player63/63，KRM631PASS/1SKIP；npm candidate212/212、main211/211；lint、tsc、structure、入口、diff PASS。Windows Node22.23.3；Ubuntu遠端執行未量測。GitHub當次CI job FAILURE且steps=[]，依使用者本機CI代替授權，未改保護。
+- 全新獨立codex exec --ephemeral回件REVIEW-103.md：VERDICT=CLEAN，exact head及遠端refs自行核驗、完整3檔27新增/6刪除審查、29重量測試/68UI純函式及targeted TS PASS。原始source與正式簽章保留；Dashboard=13374 <=13397。PowerShell包装器將正常Codex stderr標頭記NativeCommandError、wrapper exit1；完整CLEAN output已由CLI寫出，CLI實際exit碼UNKNOWN，保留限制未宣稱exit0。
+- 2026-10-15T06:25:37.9096379+08:00 gate snapshot=2e9de247865a4c726abf6efa93e882d5cd1b1d2c，69筆MERGE START／71PRtargets全部查核，activeOtherMergeStarts=0，含g97-merge-run，無其他開啟合併。本START以expectedParent CAS、單檔正常push/readback後才PRbody-file指定留言與gh merge match-head，單次一個merge。
+- 本次已明示授權PR留言：使用者 08:49 授權，以本機 CI 代替。LINEAR_SYNC=DEFERRED，沒有授權其他外部留言。指定PR留言與merge尚未執行；本筆自身commit/push尚未執行。合併後以遠端MERGED/SHA/tree讀回寫RESULT與結果日誌。
+- 無部署、Production、DB、server conf、force、main push、保護變更或終止他人程序。CI產生單一local_ingest_policy pyc清理遭自動核准拒絕，原檔保留且不進Git。獨立review相關自啟程序已自然退出。
+
 ## 2026-10-15 06:24:05 UTC+8 | G8L-231 | g97-krm-run START-CORRECTION
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 第 9 行核對，服務端實際模型未另量測。
