@@ -10,6 +10,12 @@ model=claude-sonnet-5-5 effort=medium（編碼＋唯讀複審，隱藏啟動，�
 - 未部署、未對正式機執行 SQL
 
 Refs G8L-112
+## 2026-10-14T22:53:00+08:00 | G8L-220 | RESULT 複審 N1–N4 修正＋第二輪複審 CLEAN（PR #79）
+- model=claude-sonnet-5-5 effort=medium（修正 PID 47440 exit 0；複審 PID 16168 exit 0，worktree fix220-review-run 唯讀，--strict-mcp-config）
+- 修正 commit 3c537c3d，merge origin/main 516074a7（無 rebase），一般 push 49545231..516074a7：N1 FAILED 寫回收據、N2 EEXIST 驗證 schema/requestId、N3 docs 圍欄、N4 僅白名單 4xx 記 FAILED、補 storage-deposit GET CONFIRMED 測試
+- 測試：admin-rescue 29/29、隔離恢復 12/12（修正與複審皆同）
+- 複審 VERDICT: CLEAN。N1–N4 確認修好；merge 未碰本 PR 檔；僅記錄兩則 P3 註解／備註。無 P0/P1/P2
+- 未 merge、未部署
 ## 2026-10-14 23:20 +08:00 | G8L-226 | RESULT 攻擊音效標準化（短劍誤播拳擊音）
 - model=claude-sonnet-5-5 effort=medium。STATUS: DONE（SOURCE + LOCAL TEST），未做 live 與 Browser 驗收，未部署。
 - Web feat/G8L-226-attack-sfx：52d0b5a88cb9fd5eab824279b1724a38dfee92b1，一般 push，遠端 SHA 相符。Native 無變更（無分支推送）。
