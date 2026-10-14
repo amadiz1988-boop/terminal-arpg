@@ -47,10 +47,14 @@ const approvedLimits=()=>KRM.rollover?.archive_limits??read(APPROVED_LIMITS);
 export const HP60_RELEASE_PIN='81eb82f796553b09fc5328ac85eccdc4a7991f50';
 // The pin this checkout's real pin..HEAD diff is measured from; that diff must
 // stay tooling-only. It is skipped when the pin object is absent (a shallow
-// clone) or not an ancestor. This pin includes the reviewed import/retirement
-// policy. Re-pin after the next accepted release-content or policy change;
-// the production tooling continuation boundary remains unchanged.
-export const CONTINUATION_SELF_CHECK_PIN='01fc02c43b8933b179b7ac3c22b4e554011c020a';
+// clone) or not an ancestor. This pin is the G8L-212 彩虹橋 double-tap test
+// scoping commit (tests/game/rainbow-map-double-tap.test.ts is not tooling) on
+// top of the pending-tap timer cancel commit, the main e4fa1ed3 merge, the cell
+// double-tap and in-window map zoom commits, the mobile viewport commit and the
+// reviewed import/retirement policy. Re-pin after the next accepted
+// release-content or policy change; the production tooling continuation
+// boundary remains unchanged.
+export const CONTINUATION_SELF_CHECK_PIN='4510056ba7578b29420f1d11ac0c4bf5e1a90599';
 const REPO_ROOT=fileURLToPath(new URL('../../',import.meta.url));
 export function realContinuationDiff(d,root=REPO_ROOT,pin=CONTINUATION_SELF_CHECK_PIN){
   let head;try{head=git(root,'rev-parse','HEAD');}catch{return {status:'SKIPPED_NO_GIT'};}
