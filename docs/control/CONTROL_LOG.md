@@ -1,3 +1,17 @@
+## 2026-10-14 09:36:06 +08:00 | G8L-105 | ROOTFIX START
+
+Linear = G8L-105；工作 = 完整讀取 g105-rootfix-run/PROMPT.md、Opus CONTROL_LOG 58fadc88 審查與 g105-106-src-run2 證據，執行分支上限 preflight。
+執行 = model=gpt-6.1-sol effort=ultra service_tier=default，來源為本 run launch.ps1；shell 工具無可見視窗，未啟動額外 CLI 或終止程序。
+範圍 = H1/H2 KRM enum append SQL kind、upgrade_20261007 登錄與回歸；M1 enum readiness；M2 三份契約/schema 與 SQL 測試；M3 WAIT 5、ALGORITHM=INSTANT。產品修改及測試尚未執行。
+分支 = GitHub open PR 工作分支已核 7 條，Web 5、Native 2，均 open/merged=false，repo+ref 分別計數；pin/、main 與 control-log 不計。七條遠端 head 與 connector 一致；其他無 PR 工作線數量未確認，本輪不新增分支或 worktree。
+已知 head = Web #62 fix/G8L-105-zeny-battle-log 6b578f358a523879d9bdf5bc1ca43faa9cca4c07；Native #5 fix/G8L-105-zeny-battle-log 45de1b3ad8afd70a95e2fe16d5ac905c068415ad。兩 PR 內文均含 Refs G8L-105。
+推送 = 本輪產品提交/推送尚未執行；本筆日誌 commit/push 與 Linear 同文同步尚未執行，完成後在 RESULT.md/對話回報。
+部署 = Production 存取 0，部署/合併/DDL/restart/Live/Browser 均 NOT_RUN；不碰 gb-gacha28-run、PR #61 或 gacha。
+測試 = 本輪 0，LOCAL_CI=NOT_RUN；前輪測試只為歷史證據，不計本輪 PASS。
+下一步 = 依任務第 0 項判斷分支上限並記錄 BLOCKED；本輪停止產品施工，完整結果寫入指定 RESULT.md。H1/H2 待 Opus review，M1/M2/M3 待 sol review。
+待決策 = 由中控另行完成或封存既有工作線，至新增 tooling PR 後仍不超過 5 條；本輪沒有合併/刪分支授權，維持既有狀態。
+證據 = g105-rootfix-run/BRANCH_SNAPSHOT.json，已核 open PR Web #2/#51/#54/#60/#62、Native #4/#5 及 exact git ls-remote。
+
 ## 2026-10-14 09:31:52 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 RESULT：ISSUES（Claude Cli 管家）
 
 Linear = G8L-105；Native PR #5（ghost-island-rathena，head 45de1b3ad8afd70a95e2fe16d5ac905c068415ad）；Web PR #62（terminal-arpg，head 6b578f358a523879d9bdf5bc1ca43faa9cca4c07）
