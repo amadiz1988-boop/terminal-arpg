@@ -13,7 +13,7 @@
 
 ### 分支數量
 - 每條分支都從最新的 origin/main 開出。
-- 同時進行中的分支最多 10 條（使用者 2026-10-14 13:33 指示，暫時由 5 條放寬，使用者再改前有效；算法不變：pin/、archive 與舊歷史分支不計，一卡一分支）。超過時，要先完成或封存舊的，才能開新的。
+- 同時 open PR 分支上限 10 條（使用者 2026-10-14 13:33 指示，暫時由 5 條放寬，使用者再改前有效）。上限只計算「已開出的 PR 分支」；本機未推送的工作分支不計入上限，也不封存、不刪除。同一張卡的 Web／Native 對計一組。回報格式為「open PR n/10、本機 m」。pin/、archive 與舊歷史分支不計。超過 open PR 上限時，要先合併或關閉舊 PR，才能開新 PR。
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
@@ -26,7 +26,7 @@
 每次工作結束時，回報以下內容：
 - 這次處理的 Linear 任務編號
 - 動了哪些分支，以及推送結果
-- 目前進行中的分支數量
+- 目前 open PR n/10、本機 m（上限只算 open PR）
 - 還有哪些沒推送，以及原因
 
 ### CONTROL_LOG 與 Linear 同文回報
