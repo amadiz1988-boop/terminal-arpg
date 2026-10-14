@@ -1,3 +1,10 @@
+## 2026-10-14T23:12:00+08:00 | G8L-216 | START 通用簡化部署工具 MVP（取代分段計畫）
+- model=claude-opus-5-5 effort=medium（隱藏視窗，--strict-mcp-config）
+- 依使用者 23:06 裁示（經專案管家）：自動推導最小範圍並附理由、查真實目標狀態、plan→deploy、只備份被覆蓋項、服務在線即完成、只在服務死掉時回滾單項、smoke 獨立指令（GM 測試角 150111）只回報
+- 分支 fix/G8L-216-generic-deploy-mvp，base origin/main 93d699b4；Step 1 視窗已停（未改檔）
+- 今晚目標：轉蛋（Web＋Native #72）、商人、icon 三項；工具 PR 經 Sonnet 複審 CLEAN 才合併
+
+Refs G8L-216
 ## 2026-10-14T23:10:00+08:00 | G8L-216 | START Step 1 部署工具分段改寫：移除誤判與 smoke 阻擋
 - model=claude-opus-5-5 effort=medium（隱藏視窗，--strict-mcp-config）
 - 依專案管家 23:06 新規格分 5 步各開 PR；本步 base origin/main 93d699b4（b94410d5 之後 main 已前進）
