@@ -1,3 +1,14 @@
+## 2026-10-14T17:06:10+08:00 | G8L-212 | Web PR #72 修正 RESULT
+
+時間：2026-10-14T17:06:10+08:00（台灣時間）。執行：Claude Code CLI，model=claude-opus-5-5 effort=medium。START：CONTROL_LOG fd50ddcb。
+新 head：5c844f786ea554976f0f4cc17a8cfe077d0e5f8b（5a006f72 之後 3 個提交：a2d1ff8c、52b3a4cf、5c844f78），一般 push 至 claude/g8l-212-mobile-viewport。
+- H1 根因：test-krm-rehearsal.mjs:17 與 test-krm-tooling-continuation.mjs:204 都用 krm-rehearsal.mjs 的 realContinuationDiff() 檢查 CONTINUATION_SELF_CHECK_PIN..HEAD 全為工具路徑；PR 的產品檔使其 NOT_TOOLING。修正：依 main 既有產品 PR 的做法（4316ef82、9d429d60、13c2e37d、0e922796）另一提交把 pin 移到產品提交 52b3a4cf（krm-rehearsal.mjs:48-55）。未跳過、未停用測試，未擴充 allowlist。
+- M1 viewport：維持 maximum-scale=1、user-scalable=no。依據：使用者明確裁定固定手機寬度、不可縮放（專案管家轉達）；16:46 補充裁定整個 UI 框架鎖定，例外只有小地圖與彩虹橋格狀大地圖可在各自視窗內縮放（Codex Cli 管家轉達）。W3C ACT b4f0c3 取捨由需求 owner 裁定，NO_FIX。
+- 地圖縮放（使用者 16:48 核准規格）：新增 dashboard/map-zoom.js；最小 fit、最大 3x、拖曳有邊界、右上 +／−／重設、捏合／滾輪、雙擊放大再雙擊回 fit、關閉重開回 fit；地圖視窗 touch-action: none（mobile-nav.css:156-171）；app.js 接上小地圖 #minimapZoom 與彩虹橋 .world-map-stage，移除舊小地圖滾輪縮放；世界樹地圖不動；styles.css／ro-ui-kit.css 未改。新增 tests/game/map-zoom.test.ts（7 項：min/max clamp、拖曳邊界、重設、雙擊、重開回 fit、按鈕、滾輪）；mobile-viewport-check.mjs 加 minimap-zoom 檢查。
+- 其他 16px／100dvh／safe-area／overscroll／touch-action 備註：複查無實際缺陷，NO_FIX。
+- CI（本機 Windows Node v24.12.0，PR 5c844f78 對 main 4a5a41aa）：KRM 552/0/1 對 552/0/1（失敗清單相同，皆空）；structure budget、offline scenario matrix 皆 exit 0；canonical offline 5 失敗與 main 相同；Vitest 140/140 對 133/133（多 7 項新測試）；glass 7/2 與 main 相同；mobile-viewport-check 8/8 PASS（main 無此腳本）。
+- 限制：未在 iPhone Safari 實機測捏合／雙擊／safe-area／鍵盤，僅 Edge 模擬與 CDP 觸控；彩虹橋格子幾乎鋪滿，在格子上雙擊第一下會開格子面板；轉向或尺寸改變會回 fit；a2d1ff8c 內文台灣時間誤寫 08:46:53（應為 16:46:53），未改寫歷史，於 5c844f78 內文更正。證據：.codex\g212-evidence\。
+- 請 Codex Cli 管家安排 Codex sol 對 PR #72 做差異唯讀複審（5a006f72..5c844f78）。未 merge、未 push main、未 force push、未部署。
 ## 2026-10-14T17:02:23+08:00 | G8L-184 | #70 遠端 CI run 38537053774 診斷：Actions 帳單限制，不擋合併；model=grok-bot-executor effort=n/a
 
 - run 38537053774（CI #99，pull_request，head c7580ee2，fix/G8L-184-tooling）conclusion=failure，08:42:43Z 開始、08:42:45Z 結束（約 2 秒）。
