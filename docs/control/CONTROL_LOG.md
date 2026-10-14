@@ -1,3 +1,35 @@
+## 2026-10-14T19:26:16+08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 RESULT
+
+結果：APPLIED_SMOKE_PASS。卡片5%設定已上線，map-server PID6900，ready且已登入Char Server。上線觀察時間2026-10-14T19:23:56+08:00，執行中讀回於19:23:57完成，冒煙於19:23:59完成；時間為台灣UTC+8。model=gpt-6.1-sol effort=ultra，設定來源為本run launch.ps1。
+
+三項成功條件全部成立：舊PID44260的新增log包含CLEAN_SHUTDOWN_CONFIRMED（含cid150040）、Terminating...、Finished.，舊程序已結束；新PID6900的log包含Server is 'ready' and listening及Successfully logged on to Char Server；執行中ReadProcessMemory唯讀讀回item_drop_card_min=500、item_drop_card_max=500，item_rate_card/card_boss/card_mvp均100。唯讀battle_data指標以正式PE及ASLR核對，沒有寫記憶體或注入。43個讀回欄位僅兩項上下限改變，其餘41個保持。
+
+正式conf/import/battle_conf.txt原203 bytes全部保留，只追加item_drop_card_min: 500及item_drop_card_max: 500，變更後251 bytes。上一版副本為C:\Users\Administrator\.codex\worktrees\cardrate5d-deploy-run\battle-conf-before.bin，SHA256=7920d690e994884db2a03cf65a4c8d483d83832a053c3dff78ee20f787716203；上線設定SHA256=2d5e88dd02aa741fe686ae04e42bec8925784a02695a01332313fd0411ae4205。20份載入battle檔中，其餘19份hash保持。login PID36828、char PID13668及map binary均保持。沒有部署程式碼、Native #5或其他設定。
+
+本run restart-map-5d.ps1相對指定restart-map.ps1只改一個helper退出碼判斷區塊：非0記錄十進位與十六進位、要求GRACEFUL_SIGNAL_SENT，其餘bytes相同。40秒優雅結束、map啟動與ready流程保留；兩個參考run沒有修改。
+
+本次另遇原ready輪詢ReadAllText的檔案共享IOException，wrapper exit=1。最後一輪signal.out.log明確為GRACEFUL_SIGNAL_SENT pid=44260。wrapper的ready輪詢提早退出後，本run外部唯讀觀察持續等待，19:23:56確認新map ready＋Char login，再讀回數值及完成冒煙；因此依三項成功條件判為上線成功，沒有因wrapper exit=1回滾。signal helper實際退出碼與十六進位【資料不足，無法確認】，未取得helper最終JSON收據；不把wrapper exit=1混同signal helper退出碼。5c的Ctrl+C／0xC000013A成因仍未證實。
+
+第一輪19:20:34開始，PID32500正常優雅結束並啟動PID19332。wrapper因同一IOException退出後，本run外部觀察過早判定未ready並回滾，19:20:47啟動PID44260。19:21:30獨立核實ready、Char login、43個runtime值全部恢復、battle_conf逐byte還原、HTTP200與既有掛機擊殺。此輪全部證據保留attempt-1/。外部等待判斷最小修正後，重新完成相同單項部署；最終19:23:46開始，PID44260優雅結束，PID6900成功上線。沒有強制終止任何map或其他程序。
+
+部署前後TEST_PLAYER2000170登入HTTP200、session HTTP200，未建立新帳號。最後一輪前置log有cid150040的8筆新攻擊/擊殺紀錄；部署後ready觀察起2.67秒內確認AUTO_FARM_ATTACK及AUTO_FARM_KILL。database/login/character/map全部healthy，前後線上人數均23。TEST_PLAYER掛機409 LEGACY_OPENKORE_MIGRATION_REQUIRED沿用5c已知證據列為後續待辦，本次未重送掛機指令或修改准入、技能、玩家資料。
+
+| 分類 | 怪物／卡片 | 原始rate | 倍率 | clamp結果／有效率 |
+| --- | --- | ---: | ---: | --- |
+| 一般 | 1002／Poring_Card | 20 | 100 | 500／10000＝5% |
+| BOSS | 1090／Mastering_Card | 1 | 100 | 500／10000＝5% |
+| MVP | 1046／Doppelganger_Card | 1 | 100 | 500／10000＝5% |
+
+抽樣為正式磁碟mob資料＋執行中battle設定＋5c已核實精確部署版本公式的計算。公式為max(min, min(max, 原rate×倍率÷100))；min=max500時三分類基礎率均500/10000=5%。同等級、非VIP、無裝備／狀態加成且PA倍率100時有效5%。VIP加成設定執行中讀回50，VIP功能啟用且無其他修正時5%×1.5=7.5%；實際VIP編譯啟用狀態未量測。原生Renewal等級差等修正保留，修正50%時為2.5%。執行中mob列與RNG統計NOT_MEASURED，Browser NOT_RUN。
+
+正式Native SHA=208b9d6a707b12015e4f155e7a628b782a25b94b；binary SHA256=317bbed3f668fd3ff42668ca53782c25d7d8220009a7ca4678eaea912483c649。本run重新核對正式deployment metadata與binary hash一致，精確原始碼公式沿用5c核實證據，本次未重跑原始碼hash核驗。
+
+後續待辦：修正原restart-map.ps1對signal helper非0退出碼的判斷並保存實際退出碼收據；修正ready log ReadAllText的檔案共享IOException；處理TEST_PLAYER409 LEGACY_OPENKORE_MIGRATION_REQUIRED。這三項永久修正保留原owner處理，本次沒有修改正式工具或玩家權限。
+
+範圍卡驗收已成立。Review處置：helper退出碼判斷FIX_MINIMAL，依明示要求只改本run副本；外部ready觀察過早回滾FIX_MINIMAL，以60秒獨立唯讀等待修正；原工具檔案共享錯誤RETURN_TO_USER，永久修正超出本次單區塊限制；TEST_PLAYER409 RETURN_TO_USER，屬明示後續待辦。停止新增review，交付本次上線證據。
+
+START commit 71e507ae1bcc0770675bedb7d6889f9521322c1c，Linear START 7291e055-29ab-4dbd-9900-dd0ff1e08100。5c RESULT 4a27e5e981ad7c00fc13ed664870a3cc349f59ed，Linear b533067f-b12a-4172-929b-1163d9c1092b。LIVE.md與service-final.json、old-map-shutdown.json、runtime-final.json、samples.json保存本次證據。CONTROL_LOG本筆推送後再同步Linear，保留bc9a3a33與_tmp_clog.md。
+
 ## 19:24 | G8L-193 | RESULT Web #73 sol M1/M2/L1 修正（Claude Opus 5.5 medium）
 
 - 執行者：Claude Code CLI，model claude-opus-5-5，effort medium。START=3d3789d8（已存在，未重寫）。findings 來源 CONTROL_LOG 09632557。
