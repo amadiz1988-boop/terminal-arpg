@@ -1,3 +1,16 @@
+## 2026-10-15 07:32:51 UTC+8 | G8L-231 | g97-s4u-run START Administrator S4U restart 相容修復
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 命令列核對，服務端模型未另量測。
+原始需求：保留 GhostIslandRO-CanonicalMap 既有 Administrator／S4U 身分，修正 restart-map 固定 SYSTEM／ServiceAccount 門檻與 helper，完整本機 CI 對照 main，精確 pushed head 另起 codex exec 獨立 review CLEAN 後依使用者 08:49 授權合併新 PR。
+main=6726f3f8d774f3372cb09543c7651f49527e0888；產品分支 fix/G8L-231-s4u-restart 已從 origin/main 建立，產品 commit／push 尚未執行。CONTROL_LOG 僅在 control-log 分支置頂單檔提交；本 START 推送、讀回與 Linear 同文成功後才推產品分支。
+根因：restart-map.lib.ps1 Assert-MapTask 要求 SYSTEM／ServiceAccount，New-MapSignalTask 固定 SYSTEM。最小解：接受現行無密碼非互動 principal，helper 沿用 canonical principal，保留 session 0、隱藏 console、probe／state／exit／PID／世代／listener／ready 檢查，canonical task 不修改。
+範圍卡：正確性；產品3至6檔、約150行。驗收 Administrator／S4U accepted、SYSTEM 非必要、CI零新增、exact-head CLEAN；不改遊戲內容，不部署、不接觸Production、不重啟、不改排程身分、不DB寫入、不flag變更。
+儲存：repo／governance／ci-output／npm-cache／tmp 均 junction 到 E:/codex-task-data/g97-s4u-run。容量 preflight PASS，預估4GiB，剩餘424784863232 bytes；npm_config_cache／TEMP／TMP 指定此run的E:目錄。Web5＋Native5，G8L-235／G8L-105 各折一，共8組，開PR前重查。
+測試尚未執行。使用 g217-map-restart-mock 沿用假檔案与mock OS命令，無第二套遊戲runtime。預定跑ci.yml全部離線步驟及repo lint／unit／typecheck／entrypoint／PowerShell parse；已知 main flake保留首次輸出並同基準重現，禁止以推測列既有失敗。
+下一步：START雙同步、main CI、最小修正及head CI、產品push／新PR、exact-head獨立review；無其他open MERGE START且所有門檻成立後，MERGE START雙同步、精確授權留言與match-head merge，再MERGE RESULT雙同步。LINEAR_SYNC延後禁止。
+本筆自身commit／push／Linear尚未執行，最後收據列RESULT.md；沒有force／main直推／保護變更／review bypass／非本run程序終止／server conf／秘密輸出。自啟視窗維持隱藏。遊戲內容待使用者決策：無。
+
+
 ## 2026-10-15 07:23:19 UTC+8 | G8L-102 | g102-svcentry-run START service-entry-web 基線修復
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 實際命令列核對，服務端模型未另量測。
