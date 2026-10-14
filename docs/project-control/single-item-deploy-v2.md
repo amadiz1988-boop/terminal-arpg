@@ -2,6 +2,7 @@
 
 來源：使用者 2026-10-15 02:06 核准 astra-deploy-skill-v2-review-run RESULT.md 可貼版本；摘要在 AGENTS.md「單項部署流程」。
 RETURN_TO_USER 項目（開機 ALTER guard、launcher Force／MAP_READY）不在本文件，見 G8L-230／G8L-231。
+G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界線見 [map 重啟工具](g8l-231-map-restart.md)；正式採用及停機驗收另記。
 
 正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
 一次只上一項。人列出檔案與表；相依檔共同部署、共同恢復。來源為正式現況加本項增量。

@@ -26,30 +26,144 @@ function Wait-MapReady {
     [Parameter(Mandatory=$true)][string]$LogPath,
     [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$MapPort,
     [ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000,
-    [ValidateRange(1,5000)][int]$PollMilliseconds=500
+    [ValidateRange(1,5000)][int]$PollMilliseconds=100,
+    [long]$ExpectedCreationTicks,
+    [System.Collections.IDictionary]$Milestones
   )
   if($NewMapId -le 0 -or $NewMapId -eq $OldMapId){throw 'MAP_PID_NOT_NEW'}
   $watch=[Diagnostics.Stopwatch]::StartNew()
+  $generation=$null
+  if($ExpectedCreationTicks){$generation=$ExpectedCreationTicks}
   while($watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
     $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
     if(-not $process){throw 'REPLACEMENT_MAP_EXITED'}
     if($process.ProcessId -ne $NewMapId -or $process.Name -ine 'map-server.exe' -or
         $process.ExecutablePath -ine $ExpectedPath){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+    if($process.CreationDate){
+      $ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
+      if($null -ne $generation -and $ticks -ne $generation){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+      $generation=$ticks
+    }
     $text=Read-MapSharedLog -Path $LogPath
     $connected=$text.Contains('Successfully logged on to Char Server')
     $announced=$text.Contains("Server is 'ready' and listening")
-    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $MapPort -ErrorAction SilentlyContinue |
-      Where-Object { $_.OwningProcess -eq $NewMapId })
-    if($connected -and $announced -and $listeners.Count -gt 0){
+    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $MapPort -ErrorAction SilentlyContinue)
+    if($Milestones){
+      if($connected -and -not $Milestones.Contains('char_connected')){$Milestones.char_connected=[datetime]::UtcNow.ToString('o')}
+      if($listeners.Count -gt 0 -and @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0 -and -not $Milestones.Contains('listener_up')){$Milestones.listener_up=[datetime]::UtcNow.ToString('o')}
+    }
+    if($connected -and $announced -and $listeners.Count -gt 0 -and
+        @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0){
       # Recheck identity after file/network probes before publishing success.
       $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
       if(-not $process){throw 'REPLACEMENT_MAP_EXITED'}
       if($process.ProcessId -ne $NewMapId -or $process.Name -ine 'map-server.exe' -or
           $process.ExecutablePath -ine $ExpectedPath){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+      if($null -ne $generation -and ([datetime]$process.CreationDate).ToUniversalTime().Ticks -ne $generation){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+      if($watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw 'MAP_READY_TIMEOUT'}
       return [pscustomobject]@{pid=$NewMapId;port=$MapPort;char_connected=$true;listening=$true}
     }
     $remaining=$TimeoutMilliseconds-$watch.ElapsedMilliseconds
     if($remaining -gt 0){Start-Sleep -Milliseconds ([int][Math]::Min($PollMilliseconds,$remaining))}
   }
   throw 'MAP_READY_TIMEOUT'
+}
+
+function Wait-MapCondition {
+  param([scriptblock]$Probe,[Diagnostics.Stopwatch]$Watch,[int]$TimeoutMilliseconds,
+    [string]$ErrorCode,[int]$PollMilliseconds=100)
+  while($Watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
+    $value=& $Probe
+    if($Watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){break}
+    if($value){return $value}
+    $remaining=$TimeoutMilliseconds-$Watch.ElapsedMilliseconds
+    if($remaining -gt 0){Start-Sleep -Milliseconds ([int][Math]::Min($PollMilliseconds,$remaining))}
+  }
+  throw $ErrorCode
+}
+
+function Assert-MapTask {
+  param($Task,[string]$LauncherPath)
+  if($Task.Settings.MultipleInstances.ToString() -ne 'IgnoreNew'){throw 'MAP_TASK_REQUIRES_IGNORE_NEW'}
+  if($Task.State -notin @('Running','Ready')){throw 'MAP_TASK_NOT_AVAILABLE'}
+  if(-not $Task.Principal -or $Task.Principal.UserId -notin @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18') -or
+      $Task.Principal.LogonType -ne 'ServiceAccount'){throw 'MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT'}
+  $actions=@($Task.Actions)
+  if($actions.Count -ne 1 -or (Split-Path $actions[0].Execute -Leaf) -ine 'powershell.exe' -or
+      $actions[0].Arguments -notmatch ('(?i)-File\s+(?:"'+[regex]::Escape($LauncherPath)+'"|'+[regex]::Escape($LauncherPath)+')(?:\s|$)')){throw 'MAP_TASK_ACTION_MISMATCH'}
+  if(-not (Test-Path -LiteralPath $LauncherPath) -or
+      [IO.File]::ReadAllText($LauncherPath) -notmatch '(?m)^# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2\r?$'){throw 'MAP_LAUNCHER_VERSION_MISMATCH'}
+}
+
+function New-MapSignalTask {
+  param([string]$HelperPath,[int]$TargetPid,[string]$ExpectedPath,[long]$CreationTicks,[string]$LogsRoot,
+    [switch]$ProbeOnly,[long]$DeadlineUtcTicks)
+  $name='GhostIslandRO-MapSignal-'+[guid]::NewGuid().ToString('N')
+  $result=Join-Path $LogsRoot ($name+'.json')
+  $arguments='-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}" -TargetPid {1} -ExpectedPath "{2}" -ExpectedCreationTicks {3} -ResultPath "{4}"' -f $HelperPath,$TargetPid,$ExpectedPath,$CreationTicks,$result
+  if($ProbeOnly){$arguments+=' -ProbeOnly'}
+  if($DeadlineUtcTicks){$arguments+=' -DeadlineUtcTicks '+$DeadlineUtcTicks}
+  $action=New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument $arguments
+  $principal=New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -DisallowHardTerminate -ExecutionTimeLimit ([TimeSpan]::Zero) -Hidden
+  Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -ErrorAction Stop|Out-Null
+  return [pscustomobject]@{name=$name;result=$result}
+}
+
+function Wait-MapSignalResult {
+  param($SignalTask,[int]$TargetPid,[long]$CreationTicks,[switch]$ProbeOnly,
+    [Diagnostics.Stopwatch]$Watch,[int]$TimeoutMilliseconds)
+  $expected=if($ProbeOnly){'GRACEFUL_SIGNAL_PROBE_OK'}else{'GRACEFUL_SIGNAL_SENT'}
+  Wait-MapCondition -Watch $Watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'GRACEFUL_SIGNAL_TIMEOUT' -Probe {
+    if(Test-Path -LiteralPath $SignalTask.result){
+      $signal=Read-MapSharedLog $SignalTask.result|ConvertFrom-Json
+      if($signal.pid -ne $TargetPid -or $signal.creation_ticks -ne $CreationTicks){throw 'GRACEFUL_SIGNAL_FAILED'}
+      if($signal.status -ne $expected){throw ('GRACEFUL_SIGNAL_FAILED:'+ $signal.error)}
+      return $signal
+    }
+    $taskInfo=Get-ScheduledTaskInfo -TaskName $SignalTask.name -ErrorAction Stop
+    # Running/queued/never-run are scheduler status codes, not helper failures.
+    if($taskInfo.LastTaskResult -notin @(0,0x41300,0x41301,0x41303,0x41325)){throw ('GRACEFUL_HELPER_EXIT_FAILED:'+ $taskInfo.LastTaskResult)}
+    if($taskInfo.LastRunTime -gt [datetime]::MinValue -and $taskInfo.LastTaskResult -eq 0 -and
+        (Get-ScheduledTask -TaskName $SignalTask.name -ErrorAction Stop).State -eq 'Ready'){throw 'GRACEFUL_SIGNAL_RESULT_MISSING'}
+    return $false
+  }
+}
+
+function Invoke-MapPhase {
+  param([string]$Name,[System.Collections.IDictionary]$Receipt,[int]$TimeoutMilliseconds,[scriptblock]$Body)
+  $phase=[ordered]@{started_utc=[datetime]::UtcNow.ToString('o');limit_seconds=$TimeoutMilliseconds/1000;status='RUNNING'}
+  $Receipt.phases[$Name]=$phase
+  $phaseWatch=[Diagnostics.Stopwatch]::StartNew()
+  try {
+    $value=& $Body $phaseWatch
+    if($phaseWatch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw ('MAP_PHASE_TIMEOUT:'+ $Name)}
+    $phase.status='PASS'
+    return $value
+  }catch{
+    $phase.status='FAIL';$phase.error=$_.Exception.Message
+    if($phaseWatch.ElapsedMilliseconds -ge $TimeoutMilliseconds){$Receipt.budget_exceeded=$true}
+    throw
+  }finally{
+    $phase.elapsed_seconds=$phaseWatch.Elapsed.TotalSeconds
+    $phase.finished_utc=[datetime]::UtcNow.ToString('o')
+  }
+}
+
+function Get-MapReplacement {
+  param([string]$StatePath,[string]$ExpectedPath,[int]$OldMapId,[datetime]$LaunchTime,[string]$LogsRoot,[string]$OldLog)
+  $current=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
+  $entry=@($current.processes|Where-Object name -eq 'map')
+  if($entry.Count -ne 1 -or $entry[0].id -eq $OldMapId){return $false}
+  $all=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  if($all.Count -gt 1){throw 'DUPLICATE_MAP_PROCESS'}
+  if($all.Count -ne 1){return $false}
+  $process=$all[0]
+  if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExpectedPath -or $process.ExecutablePath -ine $ExpectedPath -or
+      $process.SessionId -ne 0 -or -not $process.CreationDate -or ([datetime]$process.CreationDate).ToUniversalTime() -lt $LaunchTime){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+  if(-not $entry[0].stdout -or $entry[0].stdout -eq $OldLog -or
+      [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($entry[0].stdout)) -ine $LogsRoot){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
+  if(-not (Test-Path -LiteralPath $entry[0].stdout)){return $false}
+  if([IO.File]::GetCreationTimeUtc($entry[0].stdout) -lt $LaunchTime){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
+  return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
 }
