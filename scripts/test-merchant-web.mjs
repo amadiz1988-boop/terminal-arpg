@@ -95,7 +95,7 @@ test('double click posts once and waits for final receipt and readback', async (
     wait: async () => {}, update: (state) => events.push(state),
     request: async (path, options) => {
       if (options?.method === 'POST') { posts += 1; await postPending; return { command: { status: 'QUEUED' } }; }
-      if (path === '/api/merchant') return after;
+      if (path === '/api/merchant?view=state') return after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
@@ -147,7 +147,7 @@ test('confirmed receipt without matching readback remains uncertain with same ID
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
     wait: async () => {}, request: async (path, options) => {
       if (options?.method === 'POST') return { command: { status: 'QUEUED' } };
-      if (path === '/api/merchant') return snapshot;
+      if (path === '/api/merchant?view=state') return snapshot;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
@@ -166,15 +166,15 @@ test('reload resumes pending identity by GET without replaying POST', async () =
     request: async (path, options) => {
       if (options?.method === 'POST') { posts += 1; throw new Error('unexpected POST'); }
       reads.push(path);
-      if (path === '/api/merchant') return after;
+      if (path === '/api/merchant?view=state') return after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   await controller.resume();
   assert.equal(posts, 0);
   assert.equal(controller.state, 'CONFIRMED');
   assert.equal(saved.getItem('merchant-pending-7'), null);
-  assert.deepEqual(reads, ['/api/merchant',
-    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant']);
+  assert.deepEqual(reads, ['/api/merchant?view=state',
+    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
 });
 
 test('verified service entry readback avoids the extra catalog GET without a pending transaction', async () => {
@@ -184,19 +184,19 @@ test('verified service entry readback avoids the extra catalog GET without a pen
   controller.snapshot = snapshot;
   await controller.resume(after);
   assert.deepEqual(reads, []);
-  assert.equal(controller.snapshot, after);
+  assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
   assert.equal(controller.state, 'IDLE');
   assert.equal(controller.busy, false);
   for (const invalid of [{ ...after, charId: 8 }, { ...after, charId: 0 },
     { ...after, consistent: false }])
     await assert.rejects(controller.resume(invalid), /MERCHANT_SNAPSHOT_STALE/);
   assert.deepEqual(reads, []);
-  assert.equal(controller.snapshot, after);
+  assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
   const reloadReads = [];
   const reload = new MerchantController({ storage: storage(),
     request: async path => { reloadReads.push(path); return after; } });
   await reload.resume();
-  assert.deepEqual(reloadReads, ['/api/merchant']);
+  assert.deepEqual(reloadReads, ['/api/merchant?view=state']);
   assert.deepEqual([reloadReads.length, reads.length], [1, 0]);
 });
 
@@ -214,16 +214,16 @@ test('verified entry resume preserves pending command identity and waits for rec
     request: async (path, options) => {
       assert.notEqual(options?.method, 'POST');
       reads.push(path);
-      if (path === '/api/merchant') return catalogReads++ === 0 ? snapshot : after;
+      if (path === '/api/merchant?view=state') return catalogReads++ === 0 ? snapshot : after;
       return { command: { status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
   await controller.resume(snapshot);
   assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`,
-    '/api/merchant', '/api/merchant']);
+    '/api/merchant?view=state', '/api/merchant?view=state']);
   assert.deepEqual(waits, [1000]);
   assert.deepEqual(events, ['IDLE', 'WAITING_CONFIRMATION', 'CONFIRMED']);
-  assert.equal(controller.snapshot, after);
+  assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
   assert.equal(controller.pending, null);
   assert.equal(saved.getItem('merchant-pending-7'), null);
 });
