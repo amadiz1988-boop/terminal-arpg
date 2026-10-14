@@ -1,3 +1,11 @@
+## 2026-10-14T20:55:28+08:00 | G8L-216 | 測試帳號 2000170 建 instances 資料夾與 150111 smoke START
+
+model=gpt-6.1-sol effort=ultra service_tier=default（executor 直接操作，非 Codex run）。
+授權：專案管家 20:52 准；本機管理員 token 已獲使用者核准（不輸出任何秘密）。
+動作：在正式環境建立「一個」空資料夾 ro-stack/.local/ro-stack/instances/player_2000170（只限測試帳號 2000170）；以 test-player.env 登入（cookie jar 放暫存檔，結束刪除），POST /api/grind-target {"mapId":"prt_fild08"}，再 POST /api/automation start → 確認打怪 → stop → 確認待機。
+限制：不碰真實玩家資料、不改 DB、不重啟、不替真實玩家建資料夾。
+
+Refs G8L-216
 ## 2026-10-14T20:51:39+08:00 | G8L-220 | 管理員救援 API START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。
