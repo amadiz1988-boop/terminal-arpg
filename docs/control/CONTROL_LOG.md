@@ -1,3 +1,11 @@
+## 2026-10-15T02:40:45+08:00 | G8L-228 | RESULT 裝備紙娃娃放大 push 73a2ac29（不開 PR）
+- fix/G8L-228-player-stats：394733ea（比例一致，誤解需求的第一版，保留無害部分）→ 73a2ac29 放大填滿中間區域
+- 桌機舞台 280→380px、角色縮放 1.28→2；手機(≤720px) 220→300px、縮放 1→1.6；只改 game-glass.css
+- test-equipment-doll-layout PASS；node --check、diff --check PASS；structure budget 僅 dashboard.mjs 既有超標
+- 截圖（本機靜態 mock，sprite 以色塊代表）：.codex/r228/doll-desktop.png、doll-mobile.png；未部署
+
+Refs G8L-228
+
 ## 2026-10-15T02:42:00+08:00 | G8L-230 | RESULT 守衛式 ALTER push 6620425c（不開 PR）
 - 分支 fix/G8L-230-guarded-alter，commit 6620425cd0a0153716507a8e9c7bd36f22de218e，一般 push 成功，遠端 head 相同；未開 PR、未部署、未重啟、未碰 Production。
 - 新模組 ops/ro-stack/guarded-column-alter.mjs：查 information_schema.COLUMNS（COLUMN_TYPE／IS_NULLABLE／COLUMN_DEFAULT），定義不同才執行 ALTER TABLE ... WAIT 5 MODIFY COLUMN；已正規化引號預設值、NULL、enum 空白、整數顯示寬度。
