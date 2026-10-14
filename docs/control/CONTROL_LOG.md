@@ -14592,3 +14592,9 @@ worktree g223-portal-loop-run，分支 fix/G8L-223-map-exit-portal-loop（Native
 - 150011–150020 GateNovice*（gate_01…gate_10）：logincount 0，從未登入，Lv1 → 測試
 - 150085 QGate1e564ff1（qgate_1e564ff1）：logincount 30，最後登入 2026-09-14 13:37，127.0.0.1，Lv42，is_test=0 → 測試（腳本產生帳號）
 - 22 隻全部 zeny 0、無 OAuth 綁定、無 character_meta、全為本機 IP；判定 22/22 為測試帳號，0 隻真實玩家。未改動，是否標記 is_test 由專案管家決定。
+## 2026-10-14 21:11 | G8L-224 | 補給負重拉桿 START
+- model=gpt-6.1-sol；effort=ultra；worktree supply-weight-slider-run；分支 feat/G8L-224-supply-weight-slider（自 main 6678ce85）；PID 18096。
+- 範圍：伺服器端補給負重百分比設定持久化、上限（預設 80%）、觸發補給時先存倉再依百分比換算瓶數；只本地 commit，不 push、不開 PR。
+- Web 拉桿 UI 由 Claude（Opus）負責，完成後先給使用者看桌機與手機截圖。
+- 使用者 21:01：排在 G8L-193 之前，最優先；Linear Urgent。
+- 先前 21:06 以 G8L-222 記過同名 START；卡號已更正為 G8L-224，分支改名為 feat/G8L-224-supply-weight-slider。
