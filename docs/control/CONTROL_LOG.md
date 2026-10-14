@@ -14980,3 +14980,9 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - Native repo worktree g223-portal-loop-run（branch fix/G8L-223-map-exit-portal-loop，基於 f2e0234），codex PID 29764（launcher powershell 9380）
 - 範圍：修 MSB4057、循序 Native 建置+測試、本機 CI 過開 PR；不合併不部署；補給路線屬 G8L-222
 - 舊 RESULT/BLOCKED/EXITED 移至 prev_2129\
+
+## 2026-10-14 22:33 | G8L-220 | START Opus 審查修正（fix-220）
+- model=claude-sonnet-5-5 effort=medium（使用者 22:15 裁定：sol 無法開新窗期間改 Sonnet）
+- worktree rescue-api-run，branch fix/G8L-220-admin-rescue-api（接續可存倉 run 741e59c8，exit=0）；Claude PID 33032（cmd 40328，hidden）
+- 範圍：P1 targetRules 未 parse；P2 reject→FAILED、409 CONFIG_REVISION_CONFLICT、備份重試、world_map_teleport 追蹤＋stop_farm/target_map 查證、補測試；P3 GET 稽核去重、422 invalid_payload
+- 禁：production 目錄、全碟 find、憑證、force push、push main、merge；不改 Native
