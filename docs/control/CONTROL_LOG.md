@@ -1,3 +1,8 @@
+## 2026-10-14T13:17:21+08:00 | G8L-191 | Web #64 複審 START (claude-opus-5-5 medium)
+
+- 複審 Web #64 head e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4（含 merge main acaddfcf，G8L-193 已拆出）。同時讀 Native 本機分支 fix/G8L-191-stuck-farm-recovery（0cdf1e3）。唯讀，不讀正式機目錄，不合併。
+- 重點：上次 NOT CLEAN 的 2H／2M／3L 是否修好、Native 狀態、是否仍混入 G8L-193、merge main 有無引入問題，並對照 PR 留言 6161412723 的本機 CI。
+
 ## 2026-10-14T13:16:51+08:00 | G8L-197/199/201 | 專案管家裁示後續與延遲根因量測 RESULT (claude-opus-5-5 medium)
 
 - G8L-197（本機 23c658d）：補給中停用「回世界樹」並顯示「補給中，請稍候」（僅預覽期保護，正式版須依 12:05 規則直接中斷補給）；訊息表加入決鬥、PK 兩個新代碼（Native 待合併後實作）。衝突表：G8L-191 Native＝fix/G8L-191-stuck-farm-recovery@0cdf1e3，G8L-193＝fix/G8L-193-afk-loop@528c2ee；補給階段、重啟還原等屬 193，付費換圖與 world-map 傳送屬 191；Web 191（eef2b9e7）只與 web-canary.mjs 不同函式重疊，三方合併 0 衝突。
