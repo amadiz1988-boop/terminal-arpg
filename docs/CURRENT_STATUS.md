@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-14 G8L-184 測試工具重做來源候選
+
+已推送 `fix/G8L-184-tooling` 並開立 [PR #70](https://github.com/amadiz1988-boop/terminal-arpg/pull/70)，從封存 #54 重用測試程式並修正 READY 假覆蓋、租約先後順序、202 終態檢查、空延遲結果、過期樣本准入及 SQL 連線前目標檢查。工具提供自動 AST 動作盤點、來源 client 雙向情境、離線測試租用／還原、分段延遲／趨勢、一頁摘要與 Browser-last；用法及實際證據界線見[測試工具手冊](testing/TEST_TOOL_MANUAL.md)。依 Opus release 審查及管家 17:13 裁定，package.json 保持與 `906403e3` 相同，CI 直接呼叫 vitest；npm tooling scripts 延至 G8L-215，轉蛋上線後與下一次重新認證一起處理。舊測試分支已由 `archive/G8L-184-test-tooling-v1`（`02c970e6`）封存；production-gate 必須指定 `--root`，未給即退出。PR 待差異複審及中控合併；Production 寫入及部署為 0；完整入口涵蓋、Native GM／郵件、部署趨勢採用與真實 TEST_PLAYER／Browser 驗收維持未完成。
+
 ## 2026-10-14 G8L-220 管理員救援 API 來源交付
 
 新增管理員停止掛機、打怪地點、補給設定、精確物品存倉及離線隔離恢復路由，沿用現有 Admin 認證與 Native 指令。首次寫入前保存備份、記錄稽核；重送沿用原 requestId，未知結果保留待查核。隔離恢復遇到未結案的 Native ACCEPTED 指令時保留隔離，不修改 lease、transaction 或玩家 DB。

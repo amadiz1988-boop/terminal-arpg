@@ -17,6 +17,16 @@
   ],
   "tools": [
     {
+      "id": "g8l184-player-test-tooling",
+      "status": "PARTIAL",
+      "path": "ops/ro-stack/tests/player-tooling/test-tooling.mjs",
+      "layers": ["API", "AUTH", "RECONCILE", "BROWSER"],
+      "covers": ["Current Web AST inventory and hash-bound request/response/state scenarios", "Test-only leases with baseline publication before configuration and deterministic reset", "Segmented latency, trend and desktop/mobile Browser-last gate"],
+      "command": "node ops/ro-stack/tests/player-tooling/test-tooling.mjs inventory",
+      "test": "node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs",
+      "limits": "Offline source/client/mock evidence and isolated Browser driver fixture only. Uncovered actions remain exit 2. SQL requires explicit non-Production g8l_test_* target; Production writes are rejected. Native GM/mail, TEST_PLAYER, deployment trends and live Browser acceptance require their own admitted evidence."
+      },
+      {
       "id": "g217-map-restart-mock",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-restart-map.ps1",
