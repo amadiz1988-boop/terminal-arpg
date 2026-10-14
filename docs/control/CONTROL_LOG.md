@@ -1,3 +1,16 @@
+## 2026-10-15T03:22:38+08:00 | G8L-227 | START PR #91 Medium 最小修正與同 run 獨立複審
+
+- 不確定性：真實 Player Browser、正式延遲、Native 最新契約測試及修正後獨立複審尚未執行。
+- model=gpt-6.1-sol effort=ultra cli=0.162.1 Serena=disabled；已核對本 run launch-v162.ps1 的執行參數，服務端模型未另量測。
+- repo=amadiz1988-boop/terminal-arpg；產品分支 fix/G8L-227-service-entry-combat-restricted；指定 gh.cmd 與 fresh fetch 均核對 head=0552581f55c269359324dc4623bfdca50f3825d1。
+- 已讀本資料夾 DECISIONS.md 及 Claude issuecomment-6175775365。Medium 1 FIX_MINIMAL：決鬥／PK 拒絕不計次、reload 與成功清零、sessionStorage 舊額度不再永久擋住服務。F1–F4／R1／R2 保留驗證。
+- 範圍卡：正確性修正，重用既有 context 與 Native 測試；產品預估 2–3 檔約120行，另寫本 run evidence／RESULT。Low 2／3 屬摘要與註解偏好，NO_FIX；Low 4 以最小測試核對 busy 重試。
+- 工作副本為本 run ./pr 與 ./control-log；產品提交／推送及本筆日誌提交／推送／Linear 同步均尚未執行。START 推送成功後才推產品 commit；產品只 fast-forward push。
+- 邊界：PRODUCTION_TOUCHED=NO；MERGE/DEPLOY=NOT_PERFORMED；不推 main、不 force、不改保護、不讀 server conf、不印秘密、不終止非本 run 程序。
+- 下一步：前測 FAIL、最小修正、指定測試與 Native 測試、產品推送後 fresh remote head 獨立複審，最後置頂 RESULT。main 既有失敗另表；全專案活動分支數未確認；待決策事項無。
+
+- 日誌首次普通 push 被遠端並行更新拒絕（remote ref lock）；本地未推提交797a2a58保留，重新讀取最新 control-log 並只置頂本筆，不修改並行紀錄。
+
 ## 2026-10-15T03:21:43+08:00 | G8L-232 | RESULT BLOCKED 兩個 PR NOT_CLEAN
 - model=gpt-6.1-sol effort=ultra；CLI 0.162.1；run=C:/Users/Administrator/.codex/worktrees/g232-full-run。
 - 分支均 feat/G8L-232-test-gm-commands。Web 已 MERGE main，head=e2379378cc1b45f7e293f63baa5eb23ce2e4378a，PR #93；Native 已 MERGE main，head=c1e82b1b39c16364343777ab0ed251aefdbd0e0e，PR #18。普通推送及 ls-remote 核對成功；沒有 rebase、force、直推 main 或保護變更。
