@@ -1,3 +1,9 @@
+## 2026-10-14 G8L-105 怪物 Zeny 戰鬥紀錄來源修正
+
+Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金額、單一掉落收款歸屬與實際入帳證據，顯示拾取金額並沿事件 ID 去重。
+本輪重套既有 abc922a3／f540a663 的直接相關變更；來源回歸 19 項與 gameplay projection PASS。Native 原始 44ec3ba 在獨立 PR 重套，含事件與 enum 升級。
+來源設定 log_zeny=0，建議維持；戰鬥事件不依賴 zenylog。Production、DDL、部署、正式 Browser 驗收均 NOT_RUN，體驗量測 NOT_MEASURED。
+
 # 目前狀態
 
 ## 2026-10-14 G8L-171 轉蛋私有素材准入候選
