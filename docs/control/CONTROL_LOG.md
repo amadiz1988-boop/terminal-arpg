@@ -1,3 +1,7 @@
+## 2026-10-14T13:21:35+08:00 | G8L-173/G8L-174 | ARCHIVE START
+
+ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fix/G8L-173-g138-v2-save-mismatch（head c6c60f2d）、PR #2 fix/G8L-174-request-load-policy-read-failure（head de32cb4f）。先推 archive tag，確認 PR 已合併後以一般 push 刪除遠端分支，無 force push。
+
 ## 2026-10-14T13:21:36+08:00 | G8L-191 | Web #64 複審 RESULT (claude-opus-5-5 medium)
 
 判定：NOT CLEAN。審查 head e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4（含 merge main acaddfcf），Native 本機分支 fix/G8L-191-stuck-farm-recovery 0cdf1e3。上次 7 項中 5 項已修、1 項部分、Native 仍未推送；新增 1 HIGH。不合併。
