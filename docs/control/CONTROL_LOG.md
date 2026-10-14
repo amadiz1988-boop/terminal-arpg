@@ -1,3 +1,7 @@
+## 2026-10-14T14:39:43+08:00 | G8L-210 | 紅媽媽關鍵影格品質樣本 RESULT
+
+Refs G8L-210
+run 14:36:21 啟動、14:37:43 結束 exit=0。codex.log 模型行 model: anthropic/claude-opus-5-5、reasoning effort: medium，log 無 anthropic-apikey。產出 C:\Users\Administrator\.codex\worktrees\g210-keyframes-run\out\01_idle.png，實際 941×1672（直式約 9:16，未達 1440×2560；內建 image_gen 無尺寸參數），SHA256 F2B13650F3AE9F1C538766B0631B88FCFD474954F4E92370F833B24729E55AFA。自評差異：刀鞘較細長、靴子有跟、表情較柔和。只出這一張，未推 Git、未開分支；本 run 無殘留程序。待人類決策：使用者核准品質後再做其他五張。
 G8L-206: PR #67 指定 head 本機 CI 與唯讀 review START
 
 時間：2026-10-14T14:38:59+08:00（台灣時間）。Refs G8L-206。
