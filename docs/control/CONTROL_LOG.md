@@ -1,3 +1,11 @@
+## 2026-10-14 09:28:50 +08:00 150040 倉庫段被略過 唯讀源碼核查 START（Claude Cli 管家）
+
+Linear = 無對應卡（阿修羅調查同樣無對應卡），本筆只記 CONTROL_LOG。
+執行 = 本人以 git（grep／blame／log）唯讀核查；必要時 model=claude-opus-5-5 effort=medium 新 run（只讀 worktree、正式機 Read-deny）。G8L-105 #5/#62 審查暫停，結果暫不張貼。
+工作 = ① 正常補給流程是否「負重過高先存倉庫」：函式、行號、門檻（Native 953340a、Web 74290a56）。② 150040 10/09 23:07 彩虹橋切換為何強制略過倉庫：追 persistent_agent.cpp:10595 needStorage=false 的來源與路徑，以 blame／log／文件判定是 bug 或有記載的設計理由。
+範圍 = 唯讀；不讀正式機目錄、不寫入、不部署。推送 = 本筆單獨提交推送 control-log。
+待決策 = 無。
+
 ## 2026-10-14 09:26:26 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 START（Claude Cli 管家）
 
 Linear = G8L-105
