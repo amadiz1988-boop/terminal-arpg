@@ -1,3 +1,13 @@
+## 2026-10-14T19:38:40+08:00 | G8L-217 | restart-map 共用 log 與就緒判定 START
+
+- model=gpt-6.1-sol effort=ultra；依本次 launch.ps1 命令列核對。
+- 來源：專案管家 19:32 裁定第 4 項；只在本機隔離 worktree 修正、測試、開 PR，嚴禁正式環境與真正 map-server 執行；不合併。
+- repo=amadiz1988-boop/terminal-arpg；分支 fix/G8L-217-restart-map-log-share；基準 1fa61ab18c596363ce73f011b3ea04330d0c34a9；產品提交與推送尚未執行。
+- 腳本未受 Git 追蹤，來源 cardrate5d-deploy-run/restart-map-5d.ps1；納入 ops/ro-stack/restart-map.ps1，保留既有 map-only 流程。
+- 驗收：FileShare ReadWrite,Delete 讀取；新 PID 存在、當次連上 char-server 的 log、該 PID 的 map port listen 同時成立與逾時；helper exit code 僅診斷。
+- 測試限假的 log 邊讀邊寫與 PID／port 模擬；容量 preflight PASS，預估 258066637 bytes，剩餘 191495989043 bytes。
+- 下一步：實作、模擬測試、PR、不合併、RESULT、啟動唯讀 review run。待決策事項：無。
+
 ## 2026-10-14T19:34:30+08:00 | G8L-216 | G8L-216: PR 76 移除 decision-log 與 AFK smoke 自啟還原 START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；同分支 fix/G8L-216-deploy-simplify 追加 commit（現 head 28e71641）。授權：專案管家 19:33 裁示。
