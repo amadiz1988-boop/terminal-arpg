@@ -1,3 +1,12 @@
+## 2026-10-14T16:06:31.305+08:00 | G8L-171 | DECISIONS_1603 DASHBOARD FAILURE RECOVERY ROOT FIX START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。完整讀取DECISIONS_1603及r68c/review.txt，ACK已寫。PR68 head=b9c4db4686b0099d3efe43d42d7448a2233110ee，Opus NOT_CLEAN，review CONTROL_LOG=633e23a2／PR comment6163768259；不合併、不啟動fence43。上一版本571 PASS／0 FAIL／1 SKIP保留，沒有重新標成新版本PASS。
+範圍卡：原始需求=依DECISIONS_1603根治DASHBOARD_START及candidate health失敗，自動回復、真實無deploy-receipt recovery入口及LOW全部處置。驗收=實際PS啟動／回復失敗及正式入口重入；dead PID且逾時legacy gate；同一新head完整CI及exact CLEAN。問題等級=正確；最小解=沿用preimages、既有Node owned lease/fence/executor gate、immutable attempt/receipt及正常入口；規模預估8至12檔約350行。明確不做=遊戲／UI改版、Production操作、舊transaction/lease手改及無證據PID推測。
+來源與分母：本輪擴充來自DECISIONS_1603明文，分母為Opus r68c實際程式缺口，Production損失次數未知。只涵蓋FILE_REPLACEMENT的簡單版在DASHBOARD_START失敗無回復，無deploy-receipt時無正式續接，故不足。
+FIX_MINIMAL：啟動／health／caller proof失敗先停owned candidate，完整還原及單一舊Dashboardhealth與watchdog；失敗收據使用實際Dashboard／watchdog狀態。新增正式failure recovery分派，只接受原交易owned lease/fence、hash-bound staging/backups與失敗證據，重入不重放candidate。budget只限制forward，不限制回復／finally；目錄只清理本次新建且空目錄；fsync失敗保留實測結果、避免已發布成功收據再生成failure。legacy gate只有owner PID能從相符claim時間證明且ESRCH及timeout才回收，未知owner仍BUSY，禁止推測。
+測試補齊ADD已放入的失敗、DASHBOARD_START健康失敗、回復失敗、真實正式入口重入與watchdog可觀察fixture。LOW短暫競爭者closure=NO_FIX，偏安全拒絕且有證據；35788=NO_FIX，既有不可越過的安全邊界；M4=NO_FIX於本輪source，依裁定合併後先canonical SHA重新登記再preflight，營運前提未執行。
+本条CONTROL_LOG單檔UTF8 commit -F／普通push與Linear同文先同步，再推新產品head。完成後同head完整CI、OPUS_REVIEW_NEEDED及Opus delta審查；pending期間不推產品。Production/Browser/TEST_PLAYER各stage=NOT_RUN。產品source未推送0，保留scripts/__pycache__/，本任務分支1，全專案活動分支未確認，待人類決策無。
+
 ## 2026-10-14T16:04:26+08:00 | G8L-205 | Native #11 MERGE START；舊分支 feat/no-identification 歸檔刪除 START；a4b81fe4 補正
 
 Refs G8L-205。執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（本筆為流程操作，無程式碼產出）。專案管家 15:55／15:57 授權。
