@@ -1,3 +1,14 @@
+## 2026-10-14T08:01:24.962+08:00 | G8L-171 | gb-gacha26 PREREQ_SWEEP / TOOLING FIX START
+
+- 任務依序已完成 #59 merge→main=c7f6e98d353a7582ca2d153c255e1ec1c212241a、clean exact Web pin refs/heads/pin/gacha-web-c7f6e98d 正常推送。MERGE DONE 日誌 b78bb9fd86b09001192ce99e4cb63f0251ac0b0f 與 Linear 7c500869-3113-43b5-b9b0-f342f71a525c 同文核讀 PASS。model=gpt-6.1-sol effort=ultra。
+- 私有 package 已正常 push refs/tags/world-tree-gacha-v1-7b6665602553，SHA=7b6665602553561ae48cafe8de6283ac4f649525，remote exact PASS；2145 原始檔 size/hash PASS，26,478,018 bytes。manifest=BDEA6A62427F61730B8C1D314587BAD0385AFD51A54B65E97A0986C394D77CFE；package=CBFF20DBC9D6FAD51F6BE937DB453969994B0E8A1972A74A2D70910B241CD190；容量 PASS，elapsed=7.778s。private tag 為原准入契約，Web deploy source 使用 refs/heads。
+- 一次完整唯讀 sweep elapsed=30.770s，7535 前代檔 hash/receipt/state PASS，fence41、lease RELEASED、pending=null，Production state unchanged。source closure211、gacha runtime/record PASS，new-main release derivation PASS，private complete manifest/addition bytes/remote PASS、96-file executor graph PASS、continuation TOOLING_ONLY、base package與前代private objects PASS、debug registry PASS。所有 Production writes=0。
+- 兩項真缺口：① gb-gacha11 缺鎖定 acorn dependency；② krm-web-main-pin 固定6b189292，新的WEBC7F6交易被路由 legacy tooling，publisher EXACT_SCOPE拒絕。原probe錯用scenario相對路徑及DB函式參數已用增量唯讀查核修正，沒有缺檔或真帳號問題，沒有重跑完整sweep。TEST_PLAYER account2000163/char150105 isTest=true/groupId=0/state0/activeCommands0已核。
+- FIX_MINIMAL：① exact lockfile npm ci，先獨立容量檢查；②保留6B18 historical規則，僅為本批同main Web/tooling SHA、refs/heads/pin/gacha-web-<sha8>、交易ID與SHA前綴一致的gacha private-add加main准入；原owner、HP60 FINALIZED/fence41、Native/SQL、私有profile、rollback/digest與同文authority gates維持。非gacha新SHA依原規則拒絕。
+- 範圍預估：原模組、gacha/main-pin直接回歸及本批紀錄，共3至4個source檔、約100行；使用原fix/G8L-171-private-assets-policy承接最新origin/main，不新增worktree。最終PR Refs G8L-171，UTF-8 commit -F，正常push，CI綠後READY並STOP等Opus。
+- 部署/apply/finalize NOT_RUN，draw/redeem LOCKED，live/Browser NOT_RUN、體驗量測NOT_MEASURED。五項non-blocking suggestions本批NO_FIX，單卡later追蹤於收尾建立。此工具修正審查通過前不寫Production、不發布新release admission。全專案進行中分支數未確認。本筆自身同步待執行。
+
+
 ## 2026-10-14T07:56:13.118+08:00 | G8L-105 / G8L-106 | SOURCE PR START
 
 - 工作：依 g105-106-src-run/PROMPT.md 準備卡片掉率與怪物 Zeny 戰鬥紀錄，保留獨立任務 PR，等待 GitHub CI 全綠。model=gpt-6.1-sol effort=ultra，來源 launch.ps1 與 session header。
