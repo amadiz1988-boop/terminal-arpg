@@ -1,3 +1,17 @@
+## 2026-10-14T21:28:16+08:00 | G8L-216 | PR #76 差異複審 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1。獨立審查者 Codex sol，審查 Claude Opus 實作，程式碼唯讀。
+
+GitHub PR #76 為 OPEN、未合併；head cf496711f43ed96134932cce02ce94f609bae1c0，分支 fix/G8L-216-deploy-simplify；base main 6678ce857216781f798ae715fada05ddfdcb2f9e。前次審查基準 fa7235f0。本 run 已建立 detached head repo 子目錄；日誌使用本 run 獨立稀疏 control-log checkout。
+
+範圍：fa7235f0..head 差異複審；分開核對 89b80553 的 krm-rehearsal.mjs 衝突解決、35393946 的 FAILED_ROLLBACK_PENDING 與 continuation 自檢改釘；執行 test-krm-single-item-deploy.mjs、相關測試及 lint。容量 preflight PASS，計畫上限 1 GiB，沒有正式環境操作。結果發布 PR #76、CONTROL_LOG RESULT 與 Linear G8L-216，最後寫 RESULT.md。
+
+程式碼修改、產品 commit/push、merge、push main、force push、部署、服務重啟、玩家資料寫入、transaction/lease 手改與 kill 均不在本 run 授權範圍。Web main 凍結保持；bc9a3a33、_tmp_clog.md、scripts/__pycache__ 及其他 run 工作目錄保留。全專案活動分支數未盤點。
+
+本 START 日誌自身提交及推送尚未執行；測試尚未執行。依 UTF-8 置頂、git commit -F、push 前 pull --rebase、零衝突標記與一般 push 流程，核讀成功後同文同步 Linear。
+
+Refs G8L-216
+
 ## 2026-10-14 21:27:26 +08:00 | G8L-207 | START 獨立拆分審查（207／211）
 
 - model=gpt-6.1-sol effort=ultra。
