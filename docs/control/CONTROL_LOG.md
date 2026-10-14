@@ -1,3 +1,17 @@
+## 2026-10-14T13:17:54.628+08:00 | G8L-171 | PR-B Web #66 MERGE START
+
+- 工作：observed() 拒絕診斷；model=gpt-6.1-sol effort=ultra service_tier=default（本 run launch.ps1 實錄）。
+- 分支：fix/G8L-171-prb-observed-diagnostics → main；exact head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4 已普通推送並遠端核讀。
+- LOCAL_CI_PASS = 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4；本機完整 CI 552 PASS／0 FAIL／1 SKIP，直接回歸 47 PASS；CI 日誌 705406814e57b535d77f206732e6bccab6db70ca 已同文 Linear 核讀。
+- Opus claude-opus-5-5 medium：CLEAN，exact head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4；PR #66 comment 6161447164，2026-10-14 13:15:03 台灣時間。
+- review 處置：既有 writer partial／目錄 fsync 建議 NO_FIX，超出本批既有原子寫入契約；G95 observed 正式分支缺直接測試 NO_FIX，既有投影相等性及全部 KRM tests 通過且無已知功能缺陷；非 Error 拋出風險 NO_FIX，現行所有 check 均拋 Error。停止擴張 review。
+- 使用前條件：合併後以實際 merge SHA、executor fingerprint、tooling..HEAD diff hash 更新固定交易 recovery_continuation，僅允許 predispatch-precheck／close-predispatch。
+- 授權：使用者 08:49 授權，以本機 CI 代替。依任務檔，先推送此開始紀錄並同文同步 Linear，成功後以核准 GitHub connector Admin merge；不改 protection，不直接推 main。
+- 合併：尚未執行；Production close／部署／重啟：尚未執行。
+- 下一步：合併、MERGE DONE、唯讀確認 executor.lock.json 與 pid 35788 鎖；重新登錄 verifier，fresh precheck，開始紀錄同步成功後執行同一固定交易 close 一次。
+- 未推送：CI 產生的 scripts/__pycache__/local_ingest_policy.cpython-311.pyc 保留，精確清理遭自動審核拒絕；其他 run 證據不進產品 Git。全專案進行中分支數未確認。
+
+
 ## 2026-10-14T13:17:21+08:00 | G8L-191 | Web #64 複審 START (claude-opus-5-5 medium)
 
 - 複審 Web #64 head e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4（含 merge main acaddfcf，G8L-193 已拆出）。同時讀 Native 本機分支 fix/G8L-191-stuck-farm-recovery（0cdf1e3）。唯讀，不讀正式機目錄，不合併。
