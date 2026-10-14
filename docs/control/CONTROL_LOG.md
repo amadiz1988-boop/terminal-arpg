@@ -1,3 +1,16 @@
+## 2026-10-14T13:25:15+08:00 | G8L-191 | Web PR #64 Opus findings FIX START
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1 的實際命令列。
+- 已完整核讀 PROMPT.md、Linear RESULT d51408db-8d16-4907-962d-df8d9a98d192 及 PR #64 comment 6161525717。Web fix/G8L-191-stuck-farm-recovery head=e1c9ab4b15a2a582529d0a3ddf7a3908831a3fd4，已推送舊 head；本輪修改、測試及推送尚未執行。
+- 四項皆 FIX_MINIMAL：玩家修改自己的設定才產生新 revision；新 revision 將 retry count 歸零、清除五分鐘等待並立即評估一次；同 revision 保留三次上限與五分鐘等待；補系統不得自行產生 revision 的回歸；preflight、mayRetryFarmSwitch 與 synthetic 同步。
+- LOCAL_CI_PASS 必須包含完整 scripts/test-canonical-web-offline.mjs，含 synthetic；與明確 main SHA 比對失敗數及名稱，要求同為五項，任何新增失敗均拒絕 PASS。另重跑既有相關本機 CI。
+- M2：Web 需檢查 Native 能力，未部署新支援時安全降級。H2：Native G8L-191 保留本機、不推送、不開 PR、不占開啟 PR 名額；Native PR 僅在 gacha fence43 finalize 後開啟；部署順序固定 Native 再 Web #64。本輪不操作 gacha。
+- Native worktree 現在由 fix/G8L-193-afk-loop 指向 528c2ee420638dcb6994b2012de376c4dedae737，工作樹乾淨；先精確核讀 G8L-191 ref 及現行能力／revision 契約，保留 G8L-193。
+- 範圍：修正程式、離線測試、來源紀錄、普通 push Web #64、RESULT.md 與 OPUS_REVIEW_NEEDED.txt。預估 8 至 12 檔。不合併、不接觸 Production、PR #62、gacha 或測試帳號憑證；Native 如需修正只本機提交。
+- CONTROL_LOG START 待單獨 UTF-8 commit -F、普通推送 origin/control-log，再將本筆原文完整同步 Linear G8L-191 並核讀。部署／Browser／兩輪 live acceptance 未執行；全專案進行中分支數未確認。
+- 下一步：完成 START 同步後，重現 revision synthetic failure、修正能力與 revision seam、執行 exact-head CI 與 main 比對，再交 Opus 複審。
+
+
 ## 2026-10-14T13:24:33.690+08:00 | G8L-171 | FIXED TRANSACTION CLOSE DONE / LOCAL BRANCH RETIRE START
 
 - PR #66：head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4；Opus CLEAN comment 6161447164；merged main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd，remote main 已核讀。
