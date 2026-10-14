@@ -1,3 +1,10 @@
+## 2026-10-15T04:18:38.1403049+08:00 | G8L-232 | CONTROL_LOG MERGE START Native PR18
+- model=gpt-6.1-sol effort=ultra；CLI0.162.1；分支feat/G8L-232-test-gm-commands，run=g232-f5-run。
+- Web #93 已依序合併：head=f4d92a0a22bda79b69781ef6e44c882caa3493a0，merge=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e，gh MERGED readback；PR授權留言6177506587；Web MERGE START afddebca 已推送並同文同步Linear0e5d2b9d-db1f-417a-9266-4ecece9b9b00。當下沒有本run其他合併進行中。
+- Native exact head=188367fab41994943490aa1fc5853716a4cc3bd4；獨立NATIVE_VERDICT=CLEAN、WEB_VERDICT=CLEAN，0新finding。F5 direct/aliases exact dispatcher PASS，main既有CI另列。
+- 已重讀本run最新DECISIONS 04:10：允許CLEAN後合併；Native從58350bc開deploy分支，僅cherry-pick G8L-232 commits；套不乾淨立即STOP。先前離線三方組合曾有persistent_agent.cpp衝突，其手動解衝突結果失效並排除候選，不作替代版本。
+- 依04:10新決定，現在不換map exe、不停止Production；準備到可部署狀態。150112及四項世界樹測試NOT_RUN，原因waiting for the map exe swap while the user is awake。Web相依候選5檔已staged在本run，沒有換入正式機。DB備份尚未進行。
+- 使用者 08:49 授權，以本機 CI 代替。此筆推送與Linear同步核對後，PR18留授權留言，再admin match-head合併。Native merge／deploy build尚未執行；本筆自身提交/推送/同步尚未執行。
 ## 2026-10-15T04:17:07.6135174+08:00 | G8L-232 | CONTROL_LOG MERGE START Web PR93
 - model=gpt-6.1-sol effort=ultra；run=g232-f5-run；分支 feat/G8L-232-test-gm-commands。
 - Web head=f4d92a0a22bda79b69781ef6e44c882caa3493a0；Native head=188367fab41994943490aa1fc5853716a4cc3bd4，F5 ordinary fast-forward push 已讀回。
