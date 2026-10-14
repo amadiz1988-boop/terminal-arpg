@@ -1,3 +1,11 @@
+## 2026-10-14T16:43:50+08:00 | G8L-193 | Native PR #9 第二輪修正 START
+
+model=gpt-6.1-sol effort=ultra。授權：專案管家 16:40（代使用者）。起點 9e22671dc4283611ffbcf482a4a45fe7691a1da1，分支 fix/G8L-193-afk-loop。
+已讀 Opus CONTROL_LOG RESULT 79fb47a8 與 PR 留言 6164376021。依 DECISIONS_1641 使用 ../pr9-fix-run/repo，本輪產出留 pr9-fix2-run，ACK 已寫。
+修正倉庫满 STORAGE_FULL、僅倉庫容量與堆疊鎖、撿物喝藥不重複扣費、背包無法繼續則 IDLE 提示；重試耗盡統一 IDLE/BLOCKED 提示，涵蓋死亡與手動切換，絕不偽設缺錢或付費出發；補完重啟商店流程與測試。
+最終同一 head 完整本機 CI 與 Release x64，對照固定本輪取得的 base main，逐项保留失敗清單。預估 6 至 9 檔、300 至 500 行，沿用 Native 狀態機。
+一般 fast-forward push 原分支，完成 CONTROL_LOG RESULT 與 Linear 同文回件、RESULT.md、OPUS_REVIEW_NEEDED.txt。正式機目录、交易/lease 檔、bc9a3a33、_tmp_clog.md 保留；不部署、不合併、不推 main、不 force。GitHub API 使用 connector。
+
 ## 2026-10-14T16:42:26.067+08:00 | G8L-171 | DECISIONS_1603 ROOT FIX LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=082363339c61738ae0a202646eb1a7d010429e3c；普通push及remote exact核讀PASS。START=73d22a959c88446a8bf29e6ce7996d3bd08c4cf6，Linear=7b879165-0329-4afa-8176-eca0c948c7c9，同文核讀PASS，新產品head推送前完成。
