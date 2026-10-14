@@ -1,3 +1,10 @@
+## 2026-10-14T14:00:23+08:00 | G8L-191 | Web #64 + Native #7 差異複審 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
+- 範圍：Web #64 head f4e66520（對照上次 NOT CLEAN e1c9ab4b）；Native #7 head 0cdf1e3b。
+- 本機實跑：main 4a5a41aa 與 head canonical offline、test:local-ci。
+- 禁止：讀取正式目錄、merge、force push。
+
 ## 2026-10-14T14:00:29.526365+08:00 | G8L-202 | RESUME VERIFIED STATE
 
 - 依 PROMPT.md attempt 2 接續前次中止點；已核對 Native status/log、CONTROL_LOG 與 Linear G8L-202、G8L-207。沿用已完成的 START 6d26ed854931030c75a258cfb6a7281ffd58b4d8 與基線決策 2726875c55744548d87029fed0ba1148235586d5，兩筆均已同步 Linear，沒有重複寫入。
