@@ -1,3 +1,15 @@
+## 2026-10-14T16:12:23+08:00 | G8L-184 | Web PR #70 兩項 MEDIUM 修正 START
+
+Refs G8L-184
+
+本 run=pr70-fix-run；來源為本 run PROMPT.md 的專案管家 15:55 裁定。model=gpt-6.1-sol effort=ultra service_tier=default，依本 run launch.ps1；Fast 關閉。
+
+分支 fix/G8L-184-tooling；已核讀起點 SHA=906403e37b71c4f64d54499ce269987db95e67f1，PR #70 open、merged=false；本輪產品 commit／push 尚未執行。範圍：Native parent 權限以聯集／OR 合併、EXP baseline 還原，補舊版失敗／新版通過的回歸測試。兩项 finding=FIX_MINIMAL。產品變更預估 3 至 5 檔、約 200 行。
+
+驗收：讀取實際 YAML 檔測各 parent 順序及 true／false 組合；實際 SQLite SQL snapshot／變更／restore／讀回及租用歸還；完整工具、Vitest、KRM、lint、types、canonical offline 對 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd 無新增失敗，KRM 維持 TOOLING_ONLY。本機 SQLite 證據不代表 MariaDB／Native runtime／玩家驗收；本輪 Test Acceleration=NONE。
+
+既有審查及 CI 僅讀取；修改、產出與獨立工作樹均限本 run。容量 preflight PASS，新增容量預估上界 2 GiB。下一步：完成回歸紅綠、最小修正及完整 CI，再普通 fast-forward push 任務分支、RESULT／Linear 同文同步與 PR 留言，交付新 head 重審範圍。待決策事項=無。合併、push main、force push、Production／正式 DB、部署、restart、正式 Browser／live acceptance 均未執行。
+
 ## 2026-10-14T16:11:24+08:00 | G8L-184 / G8L-189 / G8L-212 | 專案管家 16:09 裁定：名額以卡為單位；最後名額保留手機修正；CONTROL_LOG 防衝突
 
 Refs G8L-184, Refs G8L-189, Refs G8L-212。執行者：Codex Cli 管家（Grok Bot executor）；model=grok-bot-executor effort=n/a（本筆為流程裁定記錄，無程式碼產出）。專案管家 16:09 裁定。
