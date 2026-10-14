@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../ops/ro-stack/dashboard/map-zoom.js';
 
 // G8L-212 in-window zoom for the minimap and the 彩虹橋 grid map.
-const MapZoom = (globalThis as any).MapZoom;
+const MapZoom = (globalThis as typeof globalThis & {
+  MapZoom: typeof import('../../ops/ro-stack/dashboard/map-zoom.js');
+}).MapZoom;
 
 describe('map zoom model', () => {
   const fitted = () => {
@@ -59,9 +61,23 @@ describe('map zoom model', () => {
 });
 
 // Minimal DOM double: enough for attach() buttons, wheel, drag and the hide/show observer.
+interface FakeDocument {
+  createElement(): FakeElement;
+}
+interface FakeEvent {
+  type: string;
+  target: FakeElement;
+  preventDefault(): void;
+  stopPropagation(): void;
+  timeStamp: number;
+  pointerId?: number;
+  clientX?: number;
+  clientY?: number;
+  deltaY?: number;
+}
 class FakeElement {
   children: FakeElement[] = [];
-  listeners = new Map<string, ((event: any) => void)[]>();
+  listeners = new Map<string, ((event: FakeEvent) => void)[]>();
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   attributes: Record<string, string> = {};
@@ -73,7 +89,7 @@ class FakeElement {
   parent: FakeElement | null = null;
   offsetWidth = 400;
   offsetHeight = 300;
-  constructor(public ownerDocument: any) {}
+  constructor(public ownerDocument: FakeDocument) {}
   append(child: FakeElement) {
     child.parent = this;
     this.children.push(child);
@@ -81,41 +97,42 @@ class FakeElement {
   setAttribute(name: string, value: string) {
     this.attributes[name] = value;
   }
-  addEventListener(type: string, fn: (event: any) => void) {
+  addEventListener(type: string, fn: (event: FakeEvent) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
   }
   closest(selector: string): FakeElement | null {
     const cls = selector.replace(/^\./, '');
-    for (let e: FakeElement | null = this; e; e = e.parent)
-      if (e.classes.has(cls) || e.className === cls) return e;
-    return null;
+    if (this.classes.has(cls) || this.className === cls) return this;
+    return this.parent?.closest(selector) ?? null;
   }
   getBoundingClientRect() {
     const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(this.style.transform ?? '');
     return { left: m ? Number(m[1]) : 0, top: m ? Number(m[2]) : 0 };
   }
   setPointerCapture() {}
-  fire(type: string, init: Record<string, unknown> = {}) {
+  fire(type: string, init: Partial<FakeEvent> = {}) {
     const event = { type, target: this, preventDefault() {}, stopPropagation() {}, timeStamp: 0, ...init };
-    for (let e: FakeElement | null = this; e; e = e.parent)
+    const path: FakeElement[] = [this];
+    for (let ancestor = this.parent; ancestor; ancestor = ancestor.parent) path.push(ancestor);
+    for (const e of path)
       for (const fn of e.listeners.get(type) ?? []) fn(event);
   }
 }
 
 describe('map zoom controller', () => {
   const setup = () => {
-    const doc = { createElement: () => new FakeElement(doc) };
+    const doc: FakeDocument = { createElement: () => new FakeElement(doc) };
     const viewport = new FakeElement(doc), content = new FakeElement(doc);
     viewport.append(content);
     const observers: (() => void)[] = [];
-    (globalThis as any).ResizeObserver = class {
+    vi.stubGlobal('ResizeObserver', class {
       constructor(private fn: () => void) {}
       observe() {
         observers.push(this.fn);
       }
-    };
+    });
     const zoom = MapZoom.attach({ viewport, content, label: '小地圖' });
-    delete (globalThis as any).ResizeObserver;
+    vi.unstubAllGlobals();
     const [plus, minus, reset] = viewport.children.find((c) => c.className === 'map-zoom-controls')!.children;
     return { viewport, content, zoom, plus, minus, reset, resize: () => observers.forEach((fn) => fn()) };
   };

@@ -50,18 +50,19 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 // with OUTSIDE_BOUNDARY until it is reviewed and listed here.
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
-  '': 'account-admission account-external-identity admin-agent-control combat-sse cr-supply-config-test ' +
-    'discord-account-auth discord-oauth gacha-media google-account-auth google-oauth grind-hub-routing ' +
+  '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
+    'combat-sse cr-supply-config-test ' +
+    'discord-account-auth discord-oauth gacha-media gacha-transaction google-account-auth google-oauth grind-hub-routing ' +
     'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate ro-asset-resolver ' +
     'service-entry-admission support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model farm-map-supply-preflight kafra-content map-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'south-gate-spawn standard-farm-map-availability supply-town-services teleport-request-dedupe web-canary world-map-destination-list ' +
+    'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
     'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
@@ -93,9 +94,9 @@ const safePath = p => typeof p === 'string' && !isLocalIngestPath(p) &&
     !x || x === '.' || x === '..' || /[. ]$/.test(x) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
 // POC pages never ship, except these exact files the live gacha page loads
 // (dashboard/gacha-shell.mjs navigates to live.html; live.html loads only
-// styles.css and app.js; app.js has no relative imports). preview-server.mjs
+// styles.css and app.js; app.js imports the exact gacha-client.mjs). preview-server.mjs
 // and every other /poc/ file stay out.
-export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css']
+export const POC_RELEASE_ALLOWLIST = Object.freeze(['live.html', 'app.js', 'styles.css', 'gacha-client.mjs']
   .map(f => 'ops/ro-stack/dashboard/poc/gacha-v1/' + f));
 const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.includes(p);
 // Allowlisted POC bytes must not carry absolute local paths (C:/, Users/).

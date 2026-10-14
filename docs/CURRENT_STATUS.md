@@ -1,5 +1,20 @@
 # 目前狀態
 
+## 2026-10-15 G8L-125 Web PR #96 複審修正
+
+R1 補上待確認原指令的查詢與冪等重試入口，沿用同一 UUID、revision 與完整 payload；UNCERTAIN 保留查詢並禁止重送。reload 的精確 `404 command_not_found` 清除尚未確認的 pending；UNCERTAIN 保持鎖定。R2 由隔離 preview server 精確提供 resolver 與 Kafra contract，預覽 module graph 四檔回歸通過。四個新增 lint 診斷已修，main 既有診斷獨立列管；main 已透過 merge 納入。Native #16 依賴、正式 Browser／Player 與部署驗收仍未完成，PR 保持待審且不合併。實際命令、獨立複審及推送收據見 `g125-web-fix2-run/RESULT.md`。
+
+## 2026-10-15 G8L-125 Web 定案對接候選
+
+接續遠端 `700d4e1c`，貨幣 60000、NORMAL／BOSS／MVP 比例 1／10／50、709 張 CONFIRMED 清單、每次 1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除均依最後定案。卡片選擇沿現有 `/api/kafra` Native 格位與共用卡池，傳送原 inventory／storage index、generation、itemIdentity；單一指令只扣一個格位。預覽十抽跨級距逐抽計價、週一 00:00 台灣時間重置；LIVE 價格與週計數仍只顯示 Native 報價。
+
+CONFIRMED 必須核對同一 UUID、完整巢狀 identity、原 payload 及 `/api/kafra` 的 generation、來源餘量與貨幣餘額才顯示兌換完成。UNCERTAIN 保留原指令，禁止重送及普通 REJECTED 解鎖。Native 另一窗在既有 `4d0d77b6` 上修政策；目前仍未提供 Web 可用的 admission／wallet／prices 讀模型，抽獎執行器也未交付，Web available 保持 false。功能狀態 `BLOCKED_NATIVE_CONTRACT`；全 CI 未通過前不推產品 head，不開 PR、不合併、不部署。當次 CI、Browser fixture 與 Git 結果見 run `g125-web-run/RESULT.md`，詳細來源見[交易對接紀錄](research/gacha-web-transaction-v1.md)。
+
+## 2026-10-15 G8L-102 Web lint 基準修正
+
+移除 b65ad229 在三個測試檔加入的檔頭 lint 停用註解，改用測試 DOM／事件與資產 manifest 型別、祖先節點遍歷及可還原的 global stub；保留四項 nullable combat-log 修正。地圖欄位與 rAthena map-cache 的純二進位解析搬至 `dashboard/map-field-format.mjs`，Dashboard 從 13,420 行降為 13,379 行，基線 13,397 行保持原值。
+完整 `npm test` 通過 13 檔、207 項，包含新模組的合法／截斷／錯誤尺寸回歸；`npm run lint` 與 TypeScript no-emit 檢查通過。來源分支 `fix/G8L-102-lint-baseline` 已合併當次最新 main；本批只修來源與本機測試，PR、部署、正式機操作、重啟及 Live／Browser 驗收均未執行。
+
 ## 2026-10-15 G8L-227 PR #91 服務入口失敗額度修正
 
 決鬥／PK 明確拒絕不消耗重試額度；角色／服務額度保留於目前頁面，重新整理及成功掛載服務後清零。舊 sessionStorage 失敗額度於進入時清除，保留指令、receipt 與返回來源的恢復契約。三次上限與返回按鈕維持，來源與 DOM fixture 驗證由 `scripts/test-service-entry-context.mjs` 覆蓋；本批未部署，真實 Player Browser 與 Production 驗收未執行。
