@@ -1,3 +1,15 @@
+## 2026-10-15T02:24:01+08:00 | G8L-232 | START BLOCKED RESULT 同步
+- model=gpt-6.1-sol effort=ultra
+- STATUS: BLOCKED。G8L-232 程式已實作並推送，完整流程停在原始 Web main 的本機 CI 閘門。
+- Web feat/G8L-232-test-gm-commands=3b4f7f047f4037e56dc2a6620b9574916bd2094e；Native 同名分支=77cadb5fb95ac7cc410eb2780ebd785c46ebd82f；遠端 SHA 已核對、兩邊工作樹乾淨。
+- Web unit 203/203、既有 recovery 12/12、新身分與 lifecycle API、fixture source、scoped lint、staged 結構預算 PASS。
+- Native exact dispatcher harness、PA command contract 143 cases、Release x64 /m:1 incremental Build PASS；source clean and unchanged=true；exe sha256=cb28c153dd626680094f292e730e15aaf91b2cdd3114e1d87c57fc71a78a1b4f。
+- 完整 npm test 在 pretest 失敗：未改 dashboard 13420 行，上限 13397；完整 lint 在四個未改測試檔有 27 errors。已核相對 e16640d3 無 diff；依 scope-stop-guard 列 RETURN_TO_USER。
+- PR=NOT_CREATED，PR CLEAN／merge／deployment／record.json／四項 QA／150112 kick 與 zeny live=NOT_RUN；沒有設定 is_test、改 DB、重啟正式服務或開第二套 runtime。
+- 唯讀現有 health ok:true、五個服務埠監聽且 PID 與開工相同。建置中間目錄刪除被自動批准審查拒絕（blocked by policy，無細項原因），中間檔及 exe／pdb／receipt／tests 全保留，未繞過拒絕。
+- 詳細結果 C:/Users/Administrator/.codex/worktrees/g232-run/RESULT.md；finding 與處置 REVIEW.md；CI 阻擋 BLOCKED.txt。最小接續為先修復兩項基線 CI 閘門，再續原 checkpoint 的 PR、複審、合併、兩項部署及已授權 QA。
+- 開工開啟 PR 10 個、9 組，本輪新 PR 0；全專案進行中分支總數未盤點。待使用者處置為上述範圍外 CI 基線與被拒的中間產物清理，沒有另加批准流程。
+
 ## 2026-10-15T02:18:49+08:00 | G8L-232 | START NATIVE SOURCE CHECKPOINT
 - model=gpt-6.1-sol effort=ultra
 - 工作：推送已完成 source 驗證的 Native checkpoint，保留 G8L-232 程式與建置證據，等待完整 Web CI 閘門修復後接續 PR。
