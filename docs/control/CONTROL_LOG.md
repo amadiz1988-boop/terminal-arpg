@@ -15025,3 +15025,10 @@ G8L-224: 重複卡作廢，ca0499ad 的 START 以 G8L-222（69015678）為準
 - 理由：遠端分支 codex/auction-f35-preparation-20261010、codex/g8l112-auction-dc91-20261010 均 404，採 rebase
 - worktree：auction-112-web-rebase（feat/G8L-112-auction-web ff5ab148 → origin/main 6678ce85）、auction-112-native-rebase（feat/G8L-112-auction-native be00fb4a → origin/main 35c55b9d）
 - 禁：push 產品分支、PR、force push、merge main、改遊戲數值、production 目錄
+
+## 2026-10-14 22:34 | G8L-112 | RESULT 拍賣場 rebase 完成（僅本機，未 push）
+- model=claude-opus-5-5 effort=medium
+- Web：ff5ab1486ec14e5616af40e647a3eda40d0943d3 → 7e5ef87fb9ecd69486037e758f1a64c78465ded8；衝突 dashboard/index.html（轉蛋＋拍賣場並存，world-tree gen --check CURRENT）、mobile-nav.css（G8L-212 區塊＋郵件徽章）
+- Native：be00fb4adf602ea0c6ba8a8f7e937b89091c6133 → 6983cf3377b835ae65490273d447108852a0e5a4；衝突 persistent_agent.cpp（保留 auction expiry timer，接 main 的 persistent_agent_authority_read.inc）；拍賣數值檔零差異
+- 測試：Native 拍賣 core 121／SQL 147／state compile／reconcile 571／PaCommandContract 826／source harness 187 全 PASS。Web world-tree-entry、service-gen、service-entry-context PASS；service-entry-admission、service-entry-web 與 main baseline 同樣 FAIL（main 35ea29a1 起 harness 缺 httpErrorStatus），另 2 個 AUCTION admission 測試同因被擋
+- 待使用者：admission harness httpErrorStatus 修正（超出本次範圍）；報告 .codexuction-rebase\REPORT.md
