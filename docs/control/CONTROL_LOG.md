@@ -1,3 +1,14 @@
+## 2026-10-15T00:27:12+08:00 | G8L-125 | START Web 接續 Native 定案對接與日誌編碼補正
+- model=gpt-6.1-sol effort=ultra，依本 session turn_context 核對；工作目錄 g125-web-native-sync，run 目錄 g125-web-run。
+- 工作內容：接續 700d4e1cccdfd362c3eada234f4340def87f25e3，對齊貨幣 60000、10 連抽逐抽計價、週一 00:00 台灣時間與定案卡片政策；沿既有 Native 單格 payload、收據、佇列與回讀。
+- 分支：feat/G8L-125-gacha-web-transaction；既有分支掛在 g125-krmfix-run，本次乾淨 detached 工作樹接續遠端 head，推送明確指定本卡分支。
+- 推送：產品修改尚未執行；先前 START 日誌 b9bda4a7b0b14ebb2baac9576406845ee9bb6f45 已推送，但 PowerShell 管線編碼使中文成為問號。本筆補正說明，保留既有紀錄；本筆 SHA 與同步結果提交後回報。
+- 部署：未執行；不操作正式機、部署工具、收據或服務。
+- 測試：尚未執行；預定 structure budget、Vitest、lint、KRM 與 gacha contract/HTTP fixture。
+- 下一步：最小修正並跑本機 CI，全綠後才 fast-forward push；Native PR 不存在則待 Native PR。
+- 待協調：Native 4d0d77b6 尚無 Web 可讀 wallet/prices/admission snapshot 或 draw CONFIRMED 成功契約；Web 不自行推算權威價格、可用狀態或結果。需 Native owner 提供確切讀模型與欄位。
+
+
 ## 2026-10-15T00:25:45+08:00 | G8L-125 | START Web ?? Native ????
 - model=gpt-6.1-sol effort=ultra??? session turn_context ??????? g125-web-native-sync?run ?? g125-web-run?
 - ??????? 700d4e1cccdfd362c3eada234f4340def87f25e3????? 60000?10 ????????? 00:00 ??????????????? Native ?? payload??????????
