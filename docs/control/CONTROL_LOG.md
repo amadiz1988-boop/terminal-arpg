@@ -1,3 +1,19 @@
+## 2026-10-14T17:08:34.832+08:00 | G8L-171 | 16:58 裁定接續與 FENCE43 驗證 START
+
+model=gpt-6.1-sol effort=ultra。來源：本 run 使用者任務、17:03 最高優先更新與 launch.ps1；執行目錄 merge68-fence43-run，自有 GitHub clone repo 及 control-log 工作樹。
+
+已唯讀核實 prb-fence43-run/EXITED.txt：exit=0，2026-10-14T17:03:58.4283246+08:00。GitHub PR #68 merged=true，exact head=082363339c61738ae0a202646eb1a7d010429e3c，merge SHA=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。canonical origin/main 與本 run HEAD 為該 merge SHA，其第二 parent 為 exact reviewed head。CONTROL_LOG 已存在 MERGE START 68f4f8006d0efbdf28306587d1ef7ad6fb80199b（16:58:38）及 MERGE DONE（17:00:45）；授權留言 6164732317、Linear ccb76d4a-9151-4854-8eb2-6954bc7408c2 依交接引用。B 全部跳過，保留原合併紀錄。
+
+16:58 裁定：#68 同 head LOCAL_CI_PASS 與 Opus CLEAN（CONTROL_LOG 65466a96、PR 6164688906）具合併資格；既定流程為 MERGE START 雙同步、expected exact head admin merge、MERGE DONE。前一 run 已完成合併，本 run 接續 FENCE43。
+
+FENCE43 派送前四項條件全部在本 run 重新驗證：(1) 使用 merge 後 canonical main SHA 重新登記 authority；正向新 release 同時接受 v2-apply 與 v2-recover-web-payload，唯讀 preflight 全綠，保留 fence42 歷史。(2) 確認 legacy unsuffixed gate、live gate、executor.lock.json 均無殘留，pid 35788 已結束。(3) 核對 lease 4ae56880 歷史 owner 與 fence43 新 owner。(4) 非正式 temp/dry-run 環境實跑 Node recovery 成功路徑，演練通過才派送；使用 recovery 入口前確認 deploy-dashboard-manifest.ps1 程序無殘留。任一條件未通過則 BLOCKED，保持未派送。
+
+依裁定接受兩項風險：失敗後 lease 維持 ACTIVE，另以合法結案合約處理；Node 正式 recovery 路徑尚無 Production 實跑證據，以本次非正式成功演練作派送前置，演練結果與正式證據分列。
+
+6 個 LOW 及 lease 結案合約開 team G8L 後續卡並連結 G8L-171，轉蛋上線後處理根因。fence43 完成後合併順序為 #72（exact CLEAN 與本機 CI 通過）→ #67 → 部署191；本 run 驗收範圍至 fence43 finalize 與後續卡。
+
+本條 CONTROL_LOG 單檔 UTF-8、條目置頂、git commit -F、pull --rebase、一般 push，push 後核驗衝突標記與遠端 SHA，再同步 Linear 同文。bc9a3a33、_tmp_clog.md、其他 run 工作樹、Production transaction/lease 手改、真實玩家均排除；凭證限 C:/Users/Administrator/.ro-secrets/。目前 authority 重登／演練／Production apply／工具驗收／TEST_PLAYER／finalize 均 NOT_RUN。
+
 ## 2026-10-14T17:10:00+08:00 | G8L-184 | Web PR #70 release 路徑審查 START
 
 時間：2026-10-14T17:10:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家）。
