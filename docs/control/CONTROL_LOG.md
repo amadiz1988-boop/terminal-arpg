@@ -1,3 +1,16 @@
+## 2026-10-14T14:28:20+08:00 | G8L-197 | Web 20a00b4 完整本機 CI 結果與推送 RESULT (claude-opus-5-5 medium)
+
+Refs G8L-197
+
+- 分支 fix/G8L-197-merchant-reason-messages，head 20a00b447fcd7887c9f6c647d08fafe9a090afba，基底 origin/main 4a5a41a（已含）。一般推送完成，未強推、未合併（轉蛋凍結）。
+- 完整本機 CI（同一 head）：
+  - 通過：vitest 133/133、結構預算、test-world-tree-teleport-lock、test-world-tree-entry-points、test-service-entry-messages、test-world-tree-merchant-chain、test-service-entry-context、test-kafra-web。
+  - 失敗 6 項：npm run lint、test-card-art-index-candidate、test-service-entry-web、test-service-entry-admission、test-game-glass-contract、test-gacha-web。在 origin/main 4a5a41a 上同樣失敗，輸出逐行比對除執行毫秒數外完全相同，屬 main 既有失敗，非本分支造成。
+  - 紀錄：C:\Users\Administrator\.codex\ui3\ci197\（main 對照在 ci197\main\）。
+- 內容（6 個提交）：服務入口錯誤改用繁中原因訊息表；回世界樹按鈕與傳送遮罩；補給中暫時停用回世界樹（僅預覽保護，正式版須直接中斷補給，Native 部分排在 191 合併後）；決鬥與對戰分開訊息；傳送動畫期間鎖定所有世界樹入口直到伺服器確認抵達；傳送請求帶唯一編號並由伺服器去重。回世界樹一律免費。
+- Native 部分（受控停止、商店關閉後回掛機、補給中斷、扣款與確認原子化、第二次按壓不得取消第一次傳送、傳送中拒絕服務指令）依設計排在 Native 191 合併之後。
+- 後續合併順序 197 → 199 → 201 → 198，後合併者重定基底並處理版本號衝突。
+
 ## 2026-10-14T14:26:28+08:00 | G8L-191 | Native PR #7 LOCAL_CI_PASS
 
 Verdict: LOCAL_CI_PASS。新 head 與 base 失敗名稱及退出碼逐項相同：YES。
