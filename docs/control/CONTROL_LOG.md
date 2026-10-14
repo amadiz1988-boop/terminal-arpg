@@ -1,3 +1,23 @@
+## 2026-10-14T13:15:03+08:00 | G8L-171 | Web #66 複審 RESULT (claude-opus-5-5 medium)
+
+判定：CLEAN（附使用前條件）。審查 head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4（增量 ae426c4e..09ff1332）。上次 HIGH、MEDIUM 已修，剩餘皆 LOW；不合併。
+
+上次發現：
+- H 成功路徑收據含完整命令列：FIXED。成功路徑回傳 closureProcessIdentity(p)（ops/ro-stack/krm-gacha-predispatch-closure.mjs:112），只留四個角色的精簡欄位，all 與 sampling 移除；完整 rows 只在拒絕取樣 processes({diagnostics:true})（:101）。拒絕證據的 CommandLine 一律整段換成 [REDACTED]，只保留固定腳本名稱 command_scripts（:89-93），大小寫、--x=y、--x y、-psecret 都會遮蔽。測試驗證 proof、intent.json、receipt.json 都不含 CommandLine、secret、excluded_pids。
+- M G95 三欄 health 比對：FIXED。預設 processes() 經 closureProcessIdentity 投影，dashboard／mariadb 只留 ProcessId、ExecutablePath、CreationDate（ops/ro-stack/krm-g95-failed-closure.mjs:62-71）。另已唯讀核對 .codex/artifacts 下 G95 的 health-before.json，欄位順序同為 ProcessId、ExecutablePath、CreationDate，equal() 可相符。
+- L1 證據寫入失敗蓋掉原錯誤：FIXED。krm-gacha-predispatch-closure.mjs:117-119 只在原錯誤後附加 evidence_write_failed=<path>:<code>，原拒絕理由保留在開頭；測試以 EEXIST 驗證，journal 維持 READY、無 failed-closure、無鎖。
+- L2 .partial 殘留與目錄 fsync：NOT FIXED，維持 LOW。ops/ro-stack/krm-executor-contract.mjs:465-472 writeNew 未改；EEXIST 時 .partial 留在 diagnostics 目錄，發布後未 fsync 目錄。只影響交易目錄外的診斷檔，建議併入 PR-B 後續。
+- L3 測試：PARTIAL。已補成功路徑 proof／receipt 內容、證據寫入失敗、G95 投影相等性；G95 observed() 正式分支（krm-g95-failed-closure.mjs:112，非測試模式）仍無直接測試。
+
+新問題：
+1. LOW｜ops/ro-stack/krm-gacha-predispatch-closure.mjs:117-118：若拋出的不是 Error 物件，error.message += 會在 strict mode 拋 TypeError、原錯誤遺失；目前所有 check 都拋 Error，屬潛在風險。NO_FIX。
+
+使用前條件（不是程式碼問題）：recovery_continuation 未重新登錄。canonical authority 從 AUTHORITY_REF 讀取（krm-v2-authority.mjs:846-849），驗證要求 verifier.sha＝HEAD、diff_sha256＝git diff tooling..HEAD 的雜湊（krm-gacha-predispatch-closure.mjs:60-61、krm-v2-authority.mjs:855）。09ff1332 改變 HEAD 與 diff，舊登錄會被 GACHA_CLOSURE_VERIFIER 擋下（fail-closed）。在 PC 執行 precheck／close 前，必須先以 09ff1332 的 SHA、fingerprint、diff hash 重新登錄。
+
+退步檢查：PASS。交易 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease 4ae56880、fence 42（下一個 43）pins 未變（:18-19、:68）；CAS 未變；證據只新增且寫在交易目錄外的 .local/ro-stack/krm-closure-diagnostics/；拒絕時不寫交易檔與 lease；只允許兩個動作，apply／resume／rollback／finalize 仍拒絕（krm-v2-authority.mjs:131）。
+
+測試（本機，09ff1332）：test-krm-gacha-predispatch.mjs 47 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
+
 ## 2026-10-14T13:11:06.8583836+08:00 | G8L-191 / G8L-193 | 12:23 FIXUPS END / LOCAL_CI_PASS / OPUS REVIEW READY
 
 Refs G8L-191；Refs G8L-193。model=gpt-6.1-sol effort=ultra service_tier=default，來源g191-1223-fixups-run/launch.ps1。START／eef2b9e7補記日誌4d5d91ff06d1afe66fa4c5fb5e74b409baf13404已普通push、remote exact PASS，Linear G8L-191留言5933c4c1-c5e2-4f70-87a0-9855dfa649ec同文核讀PASS。既有12:19 FIX2紀錄保留，沒有補造過去時間。
