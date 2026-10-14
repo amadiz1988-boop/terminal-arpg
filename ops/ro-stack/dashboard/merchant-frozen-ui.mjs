@@ -44,15 +44,14 @@ export function merchantSurface(controller) {
     }));updateTotal();bagWindow.render();
   };
   const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
-  // Reuse the shop's existing brown tab component. Desktop shows all ten in a 5x2 grid and long
-  // G8L-28 labels wrap inside their cell;
+  // Reuse the shop's existing brown tab component. Desktop shows all nine in a 3x3 grid;
   // the fixed-height mobile host keeps one swipeable row so the item list stays usable.
   const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 520px)').matches;
   const stripLayout=()=>narrow()?'flex':'grid';
   const categories=create('div','ro-subtabs town-service-tabs');categories.setAttribute('role','tablist');categories.setAttribute('aria-label','商品分類');
   // Long categories must shrink the item list, never the Buy/Sell tabs.
   tabbar.style.flexShrink='0';
-  Object.assign(categories.style,{gridTemplateColumns:'repeat(5,minmax(0,1fr))',flexShrink:'0',maxWidth:'100%'});
+  Object.assign(categories.style,{gridTemplateColumns:'repeat(3,minmax(0,1fr))',flexShrink:'0',maxWidth:'100%'});
   const retry=create('button','','重試分類');retry.type='button';retry.hidden=true;
   retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
   frame.append(tabbar,categories,list,foot,notice,retry);scene.append(frame,bagWindow.frame);
@@ -80,10 +79,9 @@ export function merchantSurface(controller) {
       const selected=controller.category===category.id;
       const button=create('button',selected?'active':'',category.label);button.type='button';
       Object.assign(button.style,compact?{flex:'0 0 auto',minWidth:'64px',minHeight:'30px',padding:'3px 8px',fontSize:'12px',whiteSpace:'nowrap',textAlign:'center'}
-        :{minWidth:'0',minHeight:'28px',padding:'2px',fontSize:'12px',lineHeight:'1.15',whiteSpace:'normal',textAlign:'center'});
+        :{minWidth:'0',minHeight:'28px',padding:'3px 2px',fontSize:'12px',whiteSpace:'nowrap',textAlign:'center'});
       button.dataset.category=category.id;button.setAttribute('role','tab');button.setAttribute('aria-selected',String(selected));
-      // Empty tabs stay visible but disabled; 全部商品 always lists every offer.
-      button.disabled=pending()||controller.stateLoading||(category.id!=='all'&&category.count===0);
+      button.disabled=pending()||controller.stateLoading;
       button.addEventListener('click',()=>{quantities.clear();updateTotal();void controller.selectCategory(category.id);});
       return button;
     }));

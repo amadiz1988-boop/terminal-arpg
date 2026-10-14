@@ -4,8 +4,6 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 
 const mapping = JSON.parse(readFileSync(new URL('./dashboard/merchant-category-map.json', import.meta.url), 'utf8'));
 export const MERCHANT_CATEGORIES = Object.freeze(mapping.categories.map(Object.freeze));
-// 全部商品 is a view over every offer; no item is assigned to it.
-export const MERCHANT_ALL_CATEGORY = 'all';
 const merchantService = JSON.parse(readFileSync(new URL('./world-tree-services/services/merchant.json', import.meta.url), 'utf8'));
 const sessionSalt = randomBytes(32);
 export function merchantSessionScope(token) {
@@ -41,7 +39,7 @@ export function projectMerchantCategory(snapshot, { accountId, sessionScope, par
     .filter(row => !seen.has(row.itemId) && seen.add(row.itemId)).map(row => ({
       ...row, category: merchantCategoryForItem(row.itemId),
     }));
-  const inCategory = id => id === MERCHANT_ALL_CATEGORY ? offers : offers.filter(row => row.category === id);
+  const inCategory = id => offers.filter(row => row.category === id);
   // Presentation name comes from the World Tree service config, never invented here.
   const displayName = shop.displayName ?? (shop.npcName === merchantService.npcId ? merchantService.displayName : null);
   // Hash visible metadata bytes, never the asset index's mtime-based version.

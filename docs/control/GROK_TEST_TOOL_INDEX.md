@@ -6,6 +6,23 @@ GitHub 固定入口：[main/docs/control/GROK_TEST_TOOL_INDEX.md](https://github
 
 這份文件回答「工具做得到什麼、在哪裡、讀哪份說明書、結果能證明到哪裡」。能力以讀到的原始碼與手冊為準；歷史 PASS 保留日期，不代表目前正式環境通過。開工仍先讀當前 main 的 AGENTS.md 與對應 Linear。
 
+## 0. 最高規則：測試工具 GM 權限全開（2026-10-15 01:18 使用者規則）
+
+> **測試工具包含完整 GM 權限，人類指令全部開放。** 為了開發，可自由建立測試帳號與測試角色，任意設定等級、能力、裝備、道具，也可使用不死、無敵等指令，**不需事先詢問使用者**。**測試角色問題不得阻擋部署。** 若舊說明書或規定與此衝突，以此規則為準。
+
+本規則只在本文件宣告；下列舊說明書本體未修改，閱讀時遇到衝突處一律依本節。
+
+### 與新規則衝突的舊規定（SUPERSEDED）
+
+| 檔案 | 衝突內容（原文摘錄） | 狀態 |
+| --- | --- | --- |
+| `docs/control/GROK_TEST_TOOL_INDEX.md` 第 3 節 C | 「實際 GM 執行仍走已准入 `test-fixture-command.mjs`」「寄信／不死／任意技能的現行可用性【資料不足，無法確認】」 | SUPERSEDED：開發用 GM 指令不需另行准入或詢問；可用性以實際執行結果為準 |
+| `docs/control/GROK_TEST_TOOL_INDEX.md` 第 4 節 | 「不能套用手冊歷史角色 150094 當成本次准入」（live 操作需另行准入的前提） | SUPERSEDED：測試角色可自由建立／使用，不需逐次准入 |
+| `docs/control/GROK_TEST_TOOL_INDEX.md` 第 10 節步驟 2 | 「GM／SQL 只準備條件」 | SUPERSEDED（限制部分）：GM 可自由調整測試角色；被測核心行為仍應真跑以取得有效證據 |
+| `docs/testing/TEST_TOOL_MANUAL.md` 第 68 行 | 「`gm-plan` 只輸出已查命令的計畫……本工具不修改 Native group／allowlist，也不假設該契約已部署」 | SUPERSEDED：不死／任意技能／寄信等開發用 GM 指令可直接使用，不待另行授權 |
+| `docs/testing/TEST_TOOL_MANUAL.md` 第 126 行 | 「Native GM／寄信……未完成」列為缺口 | SUPERSEDED（作為阻擋條件時）：測試角色或 GM 準備問題不得阻擋部署 |
+| `docs/project-control/developer-diagnostics-console.md` 第 40 行 | 「Operators must satisfy the normal Production gate and approval before invoking it.」 | 部分衝突：若對象為測試角色，依新規則不需事先詢問；涉及真實玩家／Production runtime 的部分不在本規則範圍 |
+
 ## 1. 優先入口與版本
 
 1. 新的測試工具先讀 **G8L-184 手冊：`docs/testing/TEST_TOOL_MANUAL.md`**，CLI 是 `ops/ro-stack/tests/player-tooling/test-tooling.mjs`。涵蓋 C 測試身分、A 無瀏覽器協定、B 延遲／趨勢、D Browser 最後。

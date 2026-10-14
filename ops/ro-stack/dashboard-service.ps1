@@ -91,11 +91,13 @@ $previousHost=$env:RO_DASHBOARD_HOST
 $previousNativeSupplyPolicy=$env:PA_NATIVE_SUPPLY_POLICY_ENABLED
 $previousHuntSafety=$env:PA_HUNT_SAFETY_V1_ENABLED
 $previousM1AcceptanceFixture=$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED
+$previousTestFixtureCommands=$env:RO_TEST_FIXTURE_COMMANDS_ENABLED
 $stackConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
 $env:PA_NATIVE_SUPPLY_POLICY_ENABLED=if($stackConfig.WebNativeSupplyPolicyEnabled){'1'}else{'0'}
 # HUNT_SETTINGS_V3: enable only together with the matching Native (start_farm huntSafety).
 $env:PA_HUNT_SAFETY_V1_ENABLED=if($stackConfig.WebHuntSafetyEnabled){'1'}else{'0'}
 $env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=if($stackConfig.WebM1AcceptanceFixtureEnabled){'1'}else{'0'}
+$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=if($stackConfig.WebTestFixtureCommandsEnabled){'1'}else{'0'}
 $env:RO_DASHBOARD_HOST='127.0.0.1'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
 $previousOAuth=@{};foreach($key in $oauthKeys){$previousOAuth[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
@@ -126,6 +128,7 @@ try{
   if($null -eq $previousNativeSupplyPolicy){Remove-Item Env:PA_NATIVE_SUPPLY_POLICY_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_NATIVE_SUPPLY_POLICY_ENABLED=$previousNativeSupplyPolicy}
   if($null -eq $previousHuntSafety){Remove-Item Env:PA_HUNT_SAFETY_V1_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_HUNT_SAFETY_V1_ENABLED=$previousHuntSafety}
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
+  if($null -eq $previousTestFixtureCommands){Remove-Item Env:RO_TEST_FIXTURE_COMMANDS_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=$previousTestFixtureCommands}
 }
 @{pid=$process.Id;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ConvertTo-Json|Set-Content $statePath -Encoding utf8
 $deadline=(Get-Date).AddSeconds(10)

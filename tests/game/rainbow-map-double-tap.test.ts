@@ -7,10 +7,27 @@ import '../../ops/ro-stack/dashboard/world-map-grid.js';
 // G8L-212 M1: real 彩虹橋 grid cells + real MapZoom on the stage, with the panel making the
 // stage inert like app.js showWorldMapDetail. Taps follow browser hit testing: an inert
 // stage never receives them.
-const MapZoom = (globalThis as any).MapZoom;
-const RainbowWorldMap = (globalThis as any).RainbowWorldMap;
+const browser = globalThis as typeof globalThis & {
+  MapZoom: typeof import('../../ops/ro-stack/dashboard/map-zoom.js');
+  RainbowWorldMap: typeof import('../../ops/ro-stack/dashboard/world-map-grid.js');
+};
+const { MapZoom, RainbowWorldMap } = browser;
 
-type Listener = (event: any) => void;
+interface FakeDocument {
+  createElement(tag: string): El;
+}
+interface FakeEvent {
+  type: string;
+  target: El;
+  stopPropagation(): void;
+  preventDefault(): void;
+  pointerId?: number;
+  clientX?: number;
+  clientY?: number;
+  timeStamp?: number;
+  detail?: number;
+}
+type Listener = (event: FakeEvent) => void;
 class El {
   children: El[] = [];
   parent: El | null = null;
@@ -32,7 +49,7 @@ class El {
   textContent = '';
   offsetWidth = 500;
   offsetHeight = 400;
-  constructor(public ownerDocument: any, public tagName = 'div') {}
+  constructor(public ownerDocument: FakeDocument, public tagName = 'div') {}
   set className(value: string) {
     this.classes = new Set(value.split(/\s+/).filter(Boolean));
   }
@@ -60,8 +77,8 @@ class El {
     return selector.startsWith('.') ? this.classes.has(selector.slice(1)) : this.tagName === selector;
   }
   closest(selector: string): El | null {
-    for (let e: El | null = this; e; e = e.parent) if (e.matches(selector)) return e;
-    return null;
+    if (this.matches(selector)) return this;
+    return this.parent?.closest(selector) ?? null;
   }
   querySelector(selector: string): El | null {
     for (const kid of this.children) {
@@ -78,11 +95,11 @@ class El {
   setPointerCapture() {}
   focus() {}
   // Capture from the root down, then target and bubble, honouring stopPropagation.
-  dispatch(type: string, init: Record<string, unknown>) {
+  dispatch(type: string, init: Partial<FakeEvent>) {
     let stopped = false;
     const event = { type, target: this, stopPropagation: () => { stopped = true; }, preventDefault() {}, ...init };
-    const path: El[] = [];
-    for (let e: El | null = this; e; e = e.parent) path.push(e);
+    const path: El[] = [this];
+    for (let ancestor = this.parent; ancestor; ancestor = ancestor.parent) path.push(ancestor);
     for (const e of [...path].reverse()) {
       for (const l of e.listeners) if (l.type === type && l.capture && !stopped) l.fn(event);
       if (stopped) return;
@@ -96,22 +113,22 @@ class El {
 }
 
 const config = (() => {
-  const context: any = {};
+  const context: { RainbowWorldMapConfig?: unknown } = {};
   runInNewContext(fs.readFileSync('ops/ro-stack/dashboard/world-map-grid-config.js', 'utf8'), context);
   return context.RainbowWorldMapConfig;
 })();
 const data = JSON.parse(fs.readFileSync('public/ro/data/map-info.json', 'utf8'));
 
 describe('彩虹橋 grid cell tap vs double tap', () => {
-  let doc: any;
+  let doc: FakeDocument;
   beforeEach(() => {
     vi.useFakeTimers();
     doc = { createElement: (tag: string) => new El(doc, tag) };
-    (globalThis as any).document = doc;
+    vi.stubGlobal('document', doc);
   });
   afterEach(() => {
     vi.useRealTimers();
-    delete (globalThis as any).document;
+    vi.unstubAllGlobals();
   });
 
   const setup = () => {

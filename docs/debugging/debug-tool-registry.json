@@ -27,6 +27,16 @@
       "limits": "Actual UDP and rAthena socket/timer with shared PA polling policy. DB, command pickup, revision CAS and stat execution are simulated. No live DB, Player or Production evidence. Native harness exits within 90 seconds and is stopped through its own STOP message."
     },
     {
+      "id": "g8l227-service-entry-regression",
+      "status": "READY",
+      "path": "scripts/test-service-entry-context.mjs",
+      "layers": ["COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "covers": ["Immediate service_enter during supply/combat", "Character/service retry budget across screens and reload", "Error return to the source screen", "World Tree policy preservation and AGENTS line budget"],
+      "command": "node --test --test-name-pattern=G8L-227 scripts/test-service-entry-web.mjs scripts/test-service-entry-context.mjs scripts/test-world-tree-teleport-lock.mjs && node scripts/test-check-structure-budget.mjs",
+      "limits": "Unit/DOM fixtures and synthetic receipts only; no Browser, Native gameplay, fee, deployment or Production acceptance.",
+      "gapIds": ["GAP-G8L227-SERVICE-ENTRY-REGRESSION"]
+    },
+    {
       "id": "g8l184-player-test-tooling",
       "status": "PARTIAL",
       "path": "ops/ro-stack/tests/player-tooling/test-tooling.mjs",
@@ -827,6 +837,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L227-SERVICE-ENTRY-REGRESSION",
+      "capability": "Bounded reproduction of immediate supply service entry, persistent retry budget, source-screen return and lossless AGENTS split",
+      "layers": ["COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "owner": "G8L-227",
+      "status": "CLOSED",
+      "requiredTool": "Extend the existing service-entry and structure-budget tests",
+      "closedBy": ["g8l227-service-entry-regression"]
+    },
     {
       "id": "GAP-G217-MAP-RESTART-READINESS",
       "status": "CLOSED",
