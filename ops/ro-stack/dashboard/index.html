@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="/service-entry.css?v=service-entry-v2" />
     <link rel="stylesheet" href="/game-glass.css?v=glass-g111-mobile-v2" />
     <link rel="stylesheet" href="/hunt-settings.css?v=hunt-settings-v3" />
-    <link rel="stylesheet" href="/mobile-nav.css?v=g212-v1" />
+    <link rel="stylesheet" href="/mobile-nav.css?v=g212-v2" />
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
     <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
@@ -537,12 +537,14 @@
             >
           </div>
           <div class="minimap-wrap">
-            <canvas
-              id="minimap"
-              width="720"
-              height="420"
-              aria-label="即時小地圖"
-            ></canvas>
+            <div id="minimapZoom" class="minimap-zoom">
+              <canvas
+                id="minimap"
+                width="720"
+                height="420"
+                aria-label="即時小地圖"
+              ></canvas>
+            </div>
             <div class="map-legend">
               <span class="you">■ 你</span><span class="monster">● 怪物 <b id="mapMonsterCount">0</b></span
               ><span class="engaged">● 交戰</span
@@ -1449,6 +1451,7 @@
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
     <script src="/world-map-grid-config.js?v=g111-v1" defer></script>
     <script src="/world-map-grid.js?v=g111-v1" defer></script>
+    <script src="/map-zoom.js?v=g212-v1" defer></script>
     <script src="/native-log-presentation.js?v=g126-module-v1" defer></script>
     <script
       src="/app.js?v=g106-20261007"

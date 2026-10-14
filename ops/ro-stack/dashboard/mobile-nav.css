@@ -152,3 +152,20 @@ body { min-height: 100dvh; }
     padding-right: max(4px, env(safe-area-inset-right));
   }
 }
+
+/* G8L-212 the page stays locked; only the minimap and the 彩虹橋 grid map zoom and pan
+   inside their own window (map-zoom.js). */
+.map-zoom-viewport { position: relative; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+.map-zoom-content { transform-origin: 0 0; will-change: transform; }
+.map-zoom-controls { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; gap: 4px; }
+.map-zoom-controls button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 8px;
+  background: rgb(10 20 30 / 62%);
+  color: #fff;
+  font: 600 18px/1 -apple-system, 'Microsoft JhengHei', sans-serif;
+  cursor: pointer;
+}

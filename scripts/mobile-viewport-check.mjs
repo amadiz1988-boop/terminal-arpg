@@ -76,6 +76,20 @@ try {
       await page.locator('#game:not(.hidden)').waitFor();
       await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
       await record('game');
+      // Only the minimap zooms, inside its own window; the page itself stays at scale 1.
+      const zoom = await page.evaluate(async () => {
+        const view = document.querySelector('#minimapZoom'), plus = view?.querySelector('[aria-label="小地圖放大"]');
+        const reset = view?.querySelector('[aria-label="小地圖重設"]');
+        if (!plus || !reset) return {error: 'MINIMAP_ZOOM_CONTROLS_MISSING'};
+        plus.click(); plus.click();
+        const zoomed = view.dataset.mapZoom, page = {scrollWidth: document.documentElement.scrollWidth, innerWidth,
+          scale: visualViewport?.scale ?? 1, touchAction: getComputedStyle(view).touchAction};
+        reset.click();
+        return {zoomed, reset: view.dataset.mapZoom, ...page};
+      });
+      const zoomPass = zoom.zoomed === '2.25' && zoom.reset === '1.00' && zoom.scale === 1 &&
+        zoom.scrollWidth <= zoom.innerWidth && zoom.touchAction === 'none';
+      results.push({page: 'minimap-zoom', size: tag, ...zoom, result: zoomPass ? 'PASS' : 'FAIL'});
     } finally { await context.close(); await new Promise(r => fixture.server.close(r)); }
   }
 } finally { await browser.close(); }
