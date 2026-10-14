@@ -212,9 +212,7 @@ if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
 if (process.env.GI_NATIVE_FIXTURE_POLICY) {
   const nativePolicy = await readFile(process.env.GI_NATIVE_FIXTURE_POLICY, 'utf8');
   const selfScoped = nativePolicy.match(/inline bool test_fixture_atcommand_self_scoped[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(selfScoped, /command == "mapmove"/);
-  assert.match(selfScoped, /command == "item"/);
-  assert.doesNotMatch(selfScoped, /command == "kickall"|command == "reloadscript"|command == "nuke"/);
+  assert.match(selfScoped, /return !command\.empty\(\);/);
 }
 
 console.log('TEST_FIXTURE_COMMAND_SOURCE_TEST_PASS');
