@@ -1,3 +1,10 @@
+## 2026-10-14T21:40:00+08:00 | G8L-220 | 管理頁角色管理救援前端 START（第二輪：對齊後端回應欄位）
+
+model=claude-opus-5-5 effort=medium（Claude Code，使用者 PC，worktree admin-rescue-run，--continue）。
+授權：專案管家 21:28 轉達使用者裁定：前端沿用 G8L-220，分支 feat/G8L-220-admin-character-rescue（僅本機 commit，不推送、不開 PR）；涵蓋 CONTROL_LOG 與 Linear 寫入。
+已完成（本機）：ac0e1583、e85d4b1d、6ccdb829、0a2debe0、6138eea9；base main 6678ce85；截圖 14 張於 .codex\admin-rescue-shots。
+本輪工作：依 rescue-api-run 的 API_SPEC.md 與路由程式（唯讀）對齊 normalizeRescueState／classifyRescueResult，重跑 admin 測試，本機 commit。
+不改後端、dashboard.mjs、app.js；不讀正式機目錄；不呼叫正式 admin API；不合併、不部署。
 ## 2026-10-14T21:39:36+08:00 | G8L-112 | START 拍賣場現況盤點（Claude Opus）
 
 model=claude-opus-5-5 effort=medium（Claude Code CLI，使用者電腦 cmd /c 隱藏視窗）。
