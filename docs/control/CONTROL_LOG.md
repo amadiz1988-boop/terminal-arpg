@@ -1,3 +1,25 @@
+## 2026-10-14T15:39:44+08:00 | G8L-184 | Web PR #70 同 head sol 唯讀審查 START
+
+Refs G8L-184
+- model=gpt-6.1-sol effort=ultra service_tier=default；實際命令來源本 run launch.ps1。
+- 指派來源：本 run UTF-8 PROMPT.md，專案管家 15:34 指派，使用者預先授權。
+- 範圍：Web fix/G8L-184-tooling，head=906403e37b71c4f64d54499ce269987db95e67f1。只讀 source、既有測試與 CI 證據，必要隔離重現；不修改產品檔案、不推產品分支。
+- PR 名額：GitHub connector 即時讀到 Web #70 #69 #68 #67 #64 #62、Native #10 #9 #8 #6 #5，共 11 PR／10 卡組；G8L-105 合計一組。Native 替代仍屬 G8L-205 一組，開立前重新核對。
+- 驗證：隔離 checkout 的 Native unit/component、既有 canonical offline CI 與編譯；使用既有 identification fixture。沒有遊戲 runtime、等待型玩法或 Test Acceleration。
+- Production、正式 DB、runtime、部署、restart、Browser/live acceptance 均 NOT_RUN。不得 merge、force push、推 main、動其他 run 程序或 lease。
+- 本條 CONTROL_LOG 單檔 UTF-8 commit -F、線性 rebase 與普通 push 待執行；推送成功後同文同步 Linear。下一步：CI／審查及 RESULT.md，發現逐項記錄處置。
+
+## 2026-10-14T15:39:44+08:00 | G8L-205 | Native PR #10 rebase、CI 與同 head sol 審查 START
+
+Refs G8L-205
+- model=gpt-6.1-sol effort=ultra service_tier=default；實際命令來源本 run launch.ps1。
+- 指派來源：本 run UTF-8 PROMPT.md，專案管家 15:34 指派，使用者預先授權。
+- 範圍：原 head=6fb42b4f9ebc7a557afa66ea0de224b6c5c5d68f；rebase 至指定 main=81f88be352bd47e46d55d5fc0ae27b89f9dff33a 已完成，無衝突；新 head=7bd5cab90f70d30176278398c5a4f39a47893422。新分支 feat/no-identification-r2。原 head 不是新 head 的祖先，採新分支普通推送與替代 PR；推送及替代尚未執行。完整本機 CI 對照指定 main，Release x64 Rebuild；成功後同一 head 唯讀審查。
+- PR 名額：GitHub connector 即時讀到 Web #70 #69 #68 #67 #64 #62、Native #10 #9 #8 #6 #5，共 11 PR／10 卡組；G8L-105 合計一組。Native 替代仍屬 G8L-205 一組，開立前重新核對。
+- 驗證：隔離 checkout 的 Native unit/component、既有 canonical offline CI 與編譯；使用既有 identification fixture。沒有遊戲 runtime、等待型玩法或 Test Acceleration。
+- Production、正式 DB、runtime、部署、restart、Browser/live acceptance 均 NOT_RUN。不得 merge、force push、推 main、動其他 run 程序或 lease。
+- 本條 CONTROL_LOG 單檔 UTF-8 commit -F、線性 rebase 與普通 push 待執行；推送成功後同文同步 Linear。下一步：CI／審查及 RESULT.md，發現逐項記錄處置。
+
 ## 2026-10-14T15:39:08+08:00 | G8L-197 | Web PR #69 根因修正 RESULT
 
 Refs G8L-197
