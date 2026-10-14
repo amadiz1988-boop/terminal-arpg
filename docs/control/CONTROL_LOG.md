@@ -14580,3 +14580,7 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 使用者 21:00 核准規格；使用者 21:01：排在 G8L-193 之前，優先做（Linear Urgent）。
 模型：gpt-6.1-sol，effort=ultra。worktree supply-weight-slider-run，分支 feat/G8L-222-supply-weight-slider（基於 main 6678ce85），PID 18096。
 範圍：每藥水「佔最大負重 %」設定持久化、伺服器端總和上限（預設 80%）、補給先存倉再算瓶數、測試、API_SPEC.md 給 Claude。本機 commit，不 push、不開 PR。Web 拉桿 UI 由 Claude（Opus）負責，先給使用者看桌機與手機截圖。
+## 2026-10-14 21:10 | G8L-223 | 150039 MAP_EXIT_PORTAL 目標失效迴圈 Native 修正 START
+專案管家 21:04 裁定。model=gpt-6.1-sol，effort=ultra，service_tier=default。
+worktree g223-portal-loop-run，分支 fix/G8L-223-map-exit-portal-loop（Native main 35c55b9）。
+範圍：找根因、唯讀調查 production log/SELECT、提出修正與測試、只做本地 commit；不 push、不開 PR、不寫 production。併查 150111/150100 的 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED。Native build 依序 /m:1 或 /m:2。
