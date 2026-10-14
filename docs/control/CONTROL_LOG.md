@@ -1,3 +1,14 @@
+## 2026-10-15 06:23:58 UTC+8 | G8L-231 | g97-krm-run START-CORRECTION
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 第 9 行核對，服務端實際模型未另量測。
+工作：Web PR #97 legacy empty allocation gate，固定 main/head 各三次、根因分類、完整 ci.yml 對照。僅修 #97 引入的缺陷並普通快轉推送。
+分支：fix/G8L-231-map-restart；head=42cd1814c52963876df0868ed9a829a57e1dd6d9；main=f9e3826ba274865affe9c45dae15e6e6ae62cab8。
+推送：START 28a0d86047f4c841e50c931f4299eeb5572d6c55 已普通快轉推送 control-log 並讀回。該筆中文經 Windows PowerShell 管線變為問號，本筆以 UTF-8 檔案補記，保留既有紀錄；產品未修改或推送。
+部署：未執行；Production、DB、runtime、排程、服務均排除。測試尚未執行，將用 Node 22，現有系統 Node 為 v24.12.0。
+儲存：main/pr97 隔離 worktree、cache、TEMP/TMP、CI 均位於 E:/codex-task-data/g97-krm-run；容量 preflight PASS，新增估計 2346281621 bytes。
+下一步：六次 replay、根因證據、兩邊完整 local CI；NEW=0 才 separate codex exec exact head review；CLEAN 才檢查共享 MERGE START，置頂記錄及指定 PR 留言後 match-head merge。
+待決策：無；不新開 PR，PR cap 開新 PR gate 不適用。LINEAR_SYNC=DEFERRED，外部訊息限定本次明示的 PR 留言。
+
 ## 2026-10-15 06:22:22 UTC+8 | G8L-231 | g97-krm-run START
 
 model=gpt-6.1-sol effort=ultra??? run launch-v162.ps1 ?9????????????????
