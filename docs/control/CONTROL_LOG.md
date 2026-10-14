@@ -1,3 +1,14 @@
+## 2026-10-14T14:41:47+08:00 | G8L-222 | RESULT 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
+
+model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST，未做 live 交易與正式驗證。
+Web feat/G8L-222-supply-weight-slider：87a557ec → 0c515b4541795af0404022a678e7fef7558a9936（含 937838b7 與 merge origin/main），一般 push，遠端 SHA 相符。
+Native feat/G8L-222-supply-weight-native：35c55b9d → 9344195ff94433997cfa7e168eab1a554bab550c（0629ab2 加 merge G8L-225 的 34185e4），一般 push，遠端 SHA 相符。
+Web：GET /api/config 新增 carriedWeight、maxWeight、zeny、supplyShop[id]{name,weight,price}；PUT 驗證 滑桿總和 + 不存倉負重 嚴格小於回城門檻。vitest 11 檔 174 項、structure budget、oxlint 通過。
+Native：存倉後購買到 floor(滑桿% × maxWeight ÷ 單瓶重量)，不補滿；總和與不存倉負重嚴格低於門檻；Zeny 不足少買並記錄 SUPPLY_ZENY_SHORT_TIP。g222 30 項、g112 113 項通過；persistent_agent.cpp 單檔 MSBuild /m:1 編譯無 error，完整 map-server 連結與 live 交易未做。
+未 PR、未合併、未部署、未碰 production。Linear 未留言，由中控處理。本筆日誌 SHA 與推送結果在對話回報。全專案進行中分支數未確認。
+
+Refs G8L-222
+
 ## 2026-10-14T22:41:00+08:00 | G8L-216 | START 部署前快速依賴檢查
 
 model=gpt-6.1-sol effort=ultra。
