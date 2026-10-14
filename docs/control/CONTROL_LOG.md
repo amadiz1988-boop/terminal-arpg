@@ -1,3 +1,15 @@
+## 2026-10-14T18:57:47+08:00 | G8L-216 | G8L-216: 部署工具簡化實作 RESULT（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 74c3931、Linear f02a88f0。
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/76 ，分支 fix/G8L-216-deploy-simplify，head ce170a0d92094ce8c1b2aca49f61e8a1eec0dff1（696684b6 產品 → 003b23c8 同秒重複部署修正 → ce170a0d 獨立 re-pin CONTINUATION_SELF_CHECK_PIN）。
+- 內容：ops/ro-stack/single-item-deploy.mjs + 7 測試、docs/project-control/single-item-deploy-v1.md、AGENTS.md 原則。分級（前端只換靜態檔／設定換檔+reload／後端只重啟該服務／玩家資料才備份+資料檢查）；只留備份、一鍵 rollback、玩家資料保護；部署前快速相依檢查會阻擋並列出需連動項；部署後只驗變更區塊+smoke，失敗自動回滾。舊流程與測試未改。
+- 測試（同機 main e4fa1ed3 vs head）：KRM main 582/586、head 591/593，共同失敗僅 Windows CRLF hash 測試，其餘重跑通過；Structure PASS；Scenario dry-run 通過；vitest 133/133。
+- 非正式演練：暫存目錄 3 情境通過（merchant UI css 單檔、缺 contract 被擋、UI+contract 擴大驗證），回滾 hash 還原；login/AFK smoke 為佔位未實跑。
+- 重疊：#70 僅 AGENTS.md 不同段落、無衝突；#73 同改 pin，後合併方需新 commit 重釘。Native 不需同名分支。
+- 待決：AGENTS.md GitHub First Production 硬規則需使用者核准修改；rAthena reload 與資料備份/還原 hook 未內建；正式 smoke 需接 TEST_PLAYER。請 Codex sol 獨立審查並在非正式環境實跑部署+回滾。
+- 未部署正式機、未 merge、未 force push、未讀正式機目錄、未用本機憑證呼叫 GitHub API。
+
+Refs G8L-216
 ## 2026-10-14T18:56:47+08:00 | G8L-193 | Native PR #9 差異複審 START
 
 執行者：Codex；model=gpt-6.1-sol effort=ultra service_tier=default，啟動設定來源為本 run 的 launch.ps1。
