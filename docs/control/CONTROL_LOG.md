@@ -1,3 +1,15 @@
+## 2026-10-14T19:40:27.259+08:00 | G8L-212 | Web PR #72 唯讀差異複審 4 RESULT
+
+判定：CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 0／LOW 0。model=gpt-6.1-sol effort=ultra。範圍 fb4b61df..01f8fe56，head=01f8fe562989881b2afa7f8ff8b81b0a8c01dd50；START=fbcd5dd485616a2cd7a9944212abc9cd584fea76 已推送。
+
+- 前次 LOW 已修正：tests/game/rainbow-map-double-tap.test.ts:191 正規化換行，:192 至 :201 限定區塊，:203／:204／:207 各自檢查取消接線。AST 核對三段邊界一致。NO_FIX，無須追加變更。本輪新增發現：無。
+- 差異僅 2 檔、21 新增／11 刪除：4510056b 為測試，01f8fe56 為 KRM pin／註解。產品檔、分類器、allowlist、workflow、package／lockfile未變。pin=4510056b，等於 HEAD 父提交。
+- 暫存副本官方 Vitest：LF／CRLF 正向各 6 PASS／0 FAIL；closeWorldMap、openWorldMap、MapZoom.attach 各移除一處取消接線，LF／CRLF 六種負向均 5 PASS／1 FAIL，失敗定位 :203／:204／:207，其他兩處保持存在。測試原檔未改。
+- 本機 Windows／Node v24.12.0，循序、各一次完整 suite：Vitest 146/146，FAIL=0，10 檔；KRM 582 項，581 PASS／0 FAIL／1 SKIP，exit=0；structure exit=0。KRM 沿用 workflow 四個 skip-pattern，test-concurrency=1；Vitest maxWorkers=1、no-file-parallelism。與 Claude 留言 6167223058 數字一致，新增失敗 0。
+- 證據：本 run REVIEW.md、SOURCE_AUDIT.json、ASSERTION_SCOPE.json、MATRIX.json、matrix/、CI.json、ci/、storage-result.json 與 cleanup receipts。來源 hashes／HEAD 不變，repo tracked git status／diff 為空；暫存副本、fixture 與依賴 junction 已清理。Python 測試產生未追蹤 scripts/__pycache__/local_ingest_policy.cpython-311.pyc（1573 bytes）；最外層 runner 因 untracked 檢查 exit 1，三個測試子命令各 exit 0。清除該產物遭自動核准審查拒絕（blocked by policy，未附更具體原因），已保留，未繞過或重跑。
+- 本輪未跑 main、canonical offline、glass、Browser 或 iPhone 實機；LIVE／Production 未測。不改產品、不 commit／push PR 分支、不 merge／deploy、不做 Native 建置、不 force／推 main／改 branch protection、不殺他人程序、不讀秘密目錄。bc9a3a33 與 _tmp_clog.md 未修改。gh CLI 未找到，PR 查詢與留言使用 GitHub connector，未用本機憑證打 API。
+- RESULT 自身提交／推送尚未執行；push 並核讀零衝突標記後才發 PR #72 與 Linear G8L-212 留言，再寫 DONE.md。此輪驗證到此停止，後續合併與正式驗收維持原權限流程。
+
 ## 2026-10-14T19:41:54.923+08:00 | G8L-145 | M1 比對與 PR #72/#75 合併靜態部署 START
 
 - model=gpt-6.1-sol effort=ultra；依本次 launch.ps1 指定命令列，專案管家 19:32 派工。
