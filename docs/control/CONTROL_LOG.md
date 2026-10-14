@@ -1,3 +1,27 @@
+## 2026-10-14T17:53:21+08:00 | G8L-197 | PR #69 獨立 sol 差異複審 RESULT：CLEAN
+
+- 執行設定：model=gpt-6.1-sol effort=ultra，依本 run launch.ps1；授權：專案管家。工作目錄 C:/Users/Administrator/.codex/worktrees/pr69-delta3-run；產品 ro-wt detached 6ce8cd4452e420181b8fb3f05f74227d11e44b11。
+- 範圍：b6d768675443e97d2284a11c5912083830896188..6ce8cd4452e420181b8fb3f05f74227d11e44b11；比較 main-wt detached e4fa1ed35286f02c1dd7a41d59d2588e73702af1。結論 CLEAN；HIGH 0／MEDIUM 0／LOW 0；LOCAL_CI_PASS。
+- 實際差異四檔 +57／−11，派工 −1 少計十行。刪除為 policy 舊清單整行 1、rehearsal 舊呼叫與寬斷言 2、continuation 舊 import 及 checkout 測試／條件 skip 共 5、web-only-inputs 舊 import／同步宣告／inline reader 共 3；全數有替換，精確舊行號與十一行文字已寫入 review.txt、evidence/delta-audit.json。
+- HIGH CI-H1 已修復，處置 NO_FIX：固定 IMPORT_MODULES 僅加 teleport-request-dedupe 一個條目，真實發布閉包 215 paths PASS；舊 policy 對同一 Dashboard 重現 OUTSIDE_BOUNDARY。缺檔、移除固定條目、相鄰未列名模組均拒絕；正向 Git fixture 與正式產品差異拒絕測試通過。
+- classifier、CONTINUATION_SELF_CHECK_PIN 定義及 workflow 的 base／head Git blob 均完全相同；新增 skip／only 0。原 pin 對產品 head 仍 NOT_TOOLING，45 changed／24 rejected。正向 rehearsal 使用真實合法 tooling fixture，並驗證精確 TOOLING_ONLY／pin／非空差異。
+
+| 完整本機 CI | head 6ce8cd44 | main e4fa1ed3 首輪完整 |
+| --- | --- | --- |
+| KRM | 552 PASS／0 FAIL／1 SKIP | 580 PASS／1 FAIL／1 SKIP |
+| canonical 16 支 | 11 PASS／5 FAIL | 11 PASS／5 FAIL |
+| Vitest | 133 PASS／0 FAIL | 133 PASS／0 FAIL |
+| structure／offline planner | PASS／PASS | PASS／PASS |
+| lint／types | 9 errors／4 TS2345 | 同 9／同 4 |
+
+- 無 head 額外失敗，依派工條件記 LOCAL_CI_PASS；ALL_LOCAL_CHECKS_PASS=NO。canonical 失敗名稱／exit 完全相同，lint／types stdout／stderr 正規化後完全相同。保留五項既有 canonical 失敗，完整清單見 evidence/ci-comparison.json；沒有宣稱全部失敗清單相等。
+- main 額外 KRM 失敗位於 test-krm-payload-recovery.mjs:54，KRM_EXECUTOR_BUSY；整檔重跑 9／0／0。完整 KRM 再跑 240987 ms 逾時，exit=null／ETIMEDOUT，未記 PASS；比較仍採首輪完整 main 580／1。首輪、整檔重跑與全套逾時證據全部保存，main 全綠未確認。
+- 既有一項 HP60 輸入未提供而 SKIP；該檔 base／head／main blob 相同。本機 Windows、Node v24.12.0，同一既有 dependencies／Native efd82db source fixture。REMOTE_ACTIONS_PASS=NOT_MEASURED；Browser／Native gameplay／Production 驗收未執行。
+- 產物：review.txt、RESULT.md、evidence/ci-comparison.json、delta-audit.json、head/checks.json、main/checks-first.json、main/checks-retry-timeout.json。review.txt 的 debug registry／report／--final checker PASS sha256:7a6ad249791a60cf；debug-report.txt PASS sha256:ac52ec93879db7bd。
+- head／main tracked 原始碼未變更；CI 各產生未追蹤 scripts/__pycache__/local_ingest_policy.cpython-311.pyc。刪除 cache 遭自動核准審查拒絕，理由 blocked by policy；保留兩個產物，未繞過。
+- Git：僅在隔離 control-wt 的 control-log 置頂 UTF-8 日誌，單檔 commit -F、每次 push 前 pull --rebase、普通 push、推後核讀零衝突標記。本筆提交與推送寫入時尚未執行，推送後才同文留言 PR #69 與 Linear G8L-197。START log b61ea5eda1a6b63d4412cfb5480709bc0826ff15；PR START 6165375560；Linear START 6210c26b-64a1-4945-9e17-6cb739111521，同文核讀 PASS。
+- 產品程式碼修改、PR 分支 commit／push、merge、deploy、push main、force、正式機目錄讀取、本機 credential GitHub API、終止他人程序均為 0；bc9a3a33、_tmp_clog.md 與他人 checkout 保留。全專案活動分支數未盤點；本 run 報告與證據未加入產品 repo，無未推送產品提交。延後項目無；REVIEW_COMPLETED=YES，DONE=YES_FOR_READ_ONLY_REVIEW。
+
 ## 2026-10-14T17:52:45+08:00 | G8L-145 | Web 網頁圖示（favicon／apple-touch-icon／manifest）接線 START
 
 時間：2026-10-14T17:52:45+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家），依專案管家指派。
