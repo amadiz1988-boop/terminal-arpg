@@ -1,3 +1,15 @@
+## 2026-10-14T09:54:04.144+08:00 | G8L-171 | gb-gacha28 RESUME / TEST_PLAYER CREATE START
+
+- 來源：PROMPT.md Addendum 1（2026-10-14 09:46 台灣時間）明示使用既有專用測試能力建立全新 Production 測試帳號與角色，不再等待舊憑證。已核讀 attempt1-RESULT.md 與 STATUS.md，既有 merge、pin、candidate、precheck 均保留。
+- 範圍卡補充：新建一個 jobtest_ 前綴、group0、is_test=1 的帳號及新手角色，使用既有開發端 /api/account 與 /api/characters 契約；新身分隔離於排行榜與 Life，不執行轉蛋抽取、兌換、交易、真實玩家資料、公開廣播或既有角色救援。最小解為本輪執行編排重用既有 API 與測試工具，產品及工具 source 不變。
+- 秘密保存：由執行程式產生登入憑證，僅寫入 C:\Users\Administrator\.ro-secrets\test-player.env，ACL 限目前使用者；所有日誌、RESULT、Linear 與 Codex 輸出僅記秘密檔路徑及 account id。建立尚未執行。
+- Git：merge main=cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11；Web pin=refs/heads/pin/gacha-web-cd9e3b88；private ref=refs/tags/world-tree-gacha-v1-7b6665602553，private SHA=7b6665602553561ae48cafe8de6283ac4f649525；authority child=a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe，均已正常推送核對。
+- 部署：目前仍為 PC10_G8L162_HP60_NATIVE_FORWARD_20261012，Web=74290a56ce7015c9b951f713f326bd6625ef9e22；本輪 Production writes=0，正式 seal/apply/finalize 尚未執行。已準備完整 manifest=F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B，9684檔。每項後續 Production 寫入先同文同步；draw/redeem維持LOCKED，finalize排他。
+- 測試：先前 source Browser14/14、rehearsal19/19、canonical precheck eligible=true均保留；新帳號 fixture與LIVE TEST_PLAYER尚未執行，無新PASS。
+- 下一步：本筆正常push及Linear同文核讀成功後，產生受限秘密檔、建立新測試身分、核對group0/is_test及登入；再沿既有candidate接部署與專用工具、desktop/mobile Browser、finalize。另向G8L-189增加固定秘密檔位置與登入preflight後續項目。
+- 任務G8L-171；source分支fix/G8L-171-private-assets-policy，已合併head9839692578017739bdb2e06afbf2148fece7898e；control-log共用分支；全專案進行中分支數未確認。未推送產品source=NONE，run證據與私有candidate留本機。model=gpt-6.1-sol effort=ultra（本次launch記錄）。本筆日誌自身commit/push/Linear尚未執行。
+
+
 ## 2026-10-14 09:50 台灣時間｜G8L-106 N4 根因修正 LOCAL_CI_PASS
 
 LOCAL_CI_PASS，head `09a760af699757bb8bab9226388f09a942e4fef1`。2026-10-14 09:50 台灣時間。
