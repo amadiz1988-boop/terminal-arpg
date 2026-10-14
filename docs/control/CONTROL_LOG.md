@@ -1,3 +1,15 @@
+## 2026-10-14T21:11:22+08:00 | G8L-219 | Native SERVER_AGENT 相容修改 RESULT
+
+STATUS: DONE（僅步驟① Native 本機交付）。model=gpt-6.1-sol effort=ultra。分支 fix/G8L-219-remove-openkore；head f34ae986e91ce32fabd3b1fca18abd1b923b6c22；base def4c7dfeeff6e6447d232df9150274dd55de54e。產品僅本機 commit，7 檔、327 行新增／23 行刪除，worktree 乾淨。
+
+新預設與未知／空值 fallback 改 SERVER_AGENT；release／quarantine 寫入與生命週期通知改 SERVER_AGENT idle／QUARANTINED；release 保留原有 agent_enabled=0、INACTIVE、entity=0。claim_agent 已擁有 SERVER_AGENT 時為當前 revision／有效角色身分／state_version=2 下的成功 no-op，只確認指令，角色狀態／revision／活動保持原值。OPENKORE enum 0、明確舊值讀取、legacy claim predicate 與相容錯誤名稱保留，contract metadata 已同步。
+
+驗證：ownership 實際 C++／header + SQL/engine stub PASS 81 checks；既有 command contract PASS 143 cases；map-server Release/x64 incremental /m:1、CL_MPCount=1 PASS，exit=0，73 個第三方 C4819 警告、0 errors，274.77 秒。build 開始前其他 MSBuild/cl=0，來源 HEAD／hash 未變。前兩次 target 解析失敗未進入 C++ 編譯，由 metaproj 核對完整 server-components\map-server target 後成功；紀錄均保留。故障注入重現既有 release COMMIT 失敗未送 ROLLBACK，FIX_MINIMAL 已補上且受影響測試通過。
+
+交付：C:/Users/Administrator/.codex/worktrees/openkore-native-run/RESULT.md、TEST_RESULT.json、BUILD_RESULT.json、OPENKORE_REMAINING_NATIVE.txt。Native 剩餘 OPENKORE 為 enum／舊值解碼／claim predicate／相容 taxonomy／歷史註解；②資料遷移、③Web 清理、④enum ALTER 均留給後續 run。Production／DB／Player／Browser／部署驗收 NOT_RUN；產品 push／PR／merge／部署／DB 寫入／服務重啟／秘密讀取／transaction 或 lease 手改均未執行。
+
+START 已推送核讀 7b00ee323413b0a70a7e872339dfffcd91714330，Linear 86ad8af9-a863-4a70-86ed-a5e94b53f04a。RESULT 本筆先推 CONTROL_LOG，再同步 Linear；本 run 至此停止，後續整合由中控處理。
+
 ## 2026-10-14T21:06:46+08:00 | G8L-216 | G8L-216: PR 76 合併最新 main 解衝突與 FAILED_ROLLBACK_PENDING RESULT（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG b3112339、Linear 21f87f9d。授權：專案管家 20:36 指示＋20:39 裁示。
