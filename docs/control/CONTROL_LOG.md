@@ -1,3 +1,17 @@
+## 2026-10-14T19:43:40.146+08:00 | G8L-145 | M1 RESULT 與合併部署 BLOCKED
+
+- 判定：STATUS: BLOCKED M1 未放行。依專案管家 19:32 裁定，停止 #72/#75 合併與靜態部署。
+- 本 run START CONTROL_LOG 已推送並核對 643e0a83a4cec0867ebb00b73aa03aacca77d3d1；Linear START id=15eea99c-6439-48e9-9b27-f07050057402。執行記錄 model=gpt-6.1-sol effort=ultra，依 launch.ps1。
+- M1 本次獨立測量：新 detached 工作樹 m1-check，main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1，Node v24.12.0。test-krm-payload-recovery.mjs:49 指定單項連續 2 次，兩次 exit 0，各 tests 1／pass 1／fail 0／skip 0；KRM_EXECUTOR_BUSY 0 次。原始輸出 m1-main-1.log、m1-main-2.log，命令、時間與 SHA 在 M1.json，tracked source 未變更。
+- head 結果沿用有效前次證據：e82157e9a366031aedd3f0d36f4eaf4ed46e92d1 首輪與單項複核均 KRM_EXECUTOR_BUSY；前次 DONE.md、evidence/head-KRM.log、evidence/supplement-results.json 與 PR 留言 6167310932。該測試與 krm-durable-record.mjs 在 base/head Git 內容一致，差異根因【資料不足，無法確認】，未歸因於 PR 產品改動。
+- 裁定處置：M1 RETURN_TO_USER，退回 #75。main 本次兩次未重現 BUSY，不符合放行與建立 flake 跟進卡的條件；沒有另開 flake 卡，也没有擴大重測或修正。
+- M2：按方案 B 例外接受原路徑／原 bytes 暫留；授權證據【資料不足，無法確認】，由 G8L-161 追蹤。L1 NO_FIX 保持。
+- 同次紀錄：cid 150040 SUPPLY_INVENTORY_WEIGHT_BLOCKED 併入 G8L-193 負重調查；測試帳號 409 排入後續待辦，本 run 未操作角色。
+- #72 閘門：截至本 run 停止時 pr72-delta4-run/EXITED.txt 尚未出現，沒有進入 CLEAN 收件或操作該 session；M1 已形成停止條件。
+- 合併 SHA：#72 NOT_RUN；#75 NOT_RUN。部署 NOT_RUN，production 變更 0；favicon／apple-touch-icon／manifest HTTP 與送出 bundle cancelPendingTap 驗證 NOT_RUN；備份與回滾 NOT_RUN，備份路徑無。只讀取 production 根目錄名稱，未讀玩家資料、transaction 或 lease。
+- 日誌僅修改 docs/control/CONTROL_LOG.md；pull --rebase、commit -F、一般 push；bc9a3a33 與 _tmp_clog.md 未修改。本筆推送完成後才發 PR #75 與 Linear G8L-145，最終 SHA／留言 id 保存 RESULT.md。全專案進行中分支數未確認；無未推送產品修改。
+- 下一步：中控處理 M1 head 與 main 觀測差異，完成新裁定後另派接續；本 run 依指令停止。
+
 ## 2026-10-14T19:43:29.043+08:00 | G8L-171 | START fence43 LOCKED Web 固定版本重跑
 
 model=gpt-6.1-sol effort=ultra。來源本次使用者完整授權。執行目錄 fence43-retry-run，自建 repo clone；canonical main 必須為 1fa61ab18c596363ce73f011b3ea04330d0c34a9，前進即 BLOCKED。
