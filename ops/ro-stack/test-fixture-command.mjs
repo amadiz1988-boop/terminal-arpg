@@ -117,6 +117,7 @@ function commandRow(output) {
     resultingRevision: row[6] ? Number(row[6]) : null,
     acceptedAt: row[7] || null, confirmedAt: row[8] || null,
     payloadHash: row[9] || '',
+    payload: row[10] || '',
   };
 }
 
@@ -124,7 +125,7 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
   async function readCommand(fixture, requestId) {
     const output = await sql(`SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,
       COALESCE(c.reason_code,''),COALESCE(c.resulting_revision,''),COALESCE(c.accepted_at,''),
-      COALESCE(c.confirmed_at,''),c.payload_hash FROM persistent_agent_command c
+      COALESCE(c.confirmed_at,''),c.payload_hash,c.payload FROM persistent_agent_command c
       JOIN persistent_agent_state s ON s.char_id=c.char_id
       WHERE c.command_id='${escapeSql(requestId)}' AND c.char_id=${fixture.charId}
       AND s.account_id=${fixture.accountId} LIMIT 1;`);
@@ -145,8 +146,12 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     const normalized = normalizeTestFixtureCommand(body, registry, adminContext, fallbackId);
     const requestId = normalized.ok ? normalized.requestId : fallbackId;
     const actor = normalized.ok ? normalized : { accountId: 0, charId: 0 };
-    const auditAttempt = async (code) => audit({ accountId: actor.accountId, charId: actor.charId,
-      eventType: 'TEST_FIXTURE_REQUEST', errorCode: code, commandId: requestId });
+    const auditAttempt = async (code) => {
+      if (normalized.ok) await audit({ accountId: actor.accountId, charId: actor.charId,
+        eventType: 'TEST_FIXTURE_COMMAND_NAME', errorCode: normalized.payload.command, commandId: requestId });
+      await audit({ accountId: actor.accountId, charId: actor.charId,
+        eventType: 'TEST_FIXTURE_REQUEST', errorCode: code, commandId: requestId });
+    };
     if (!normalized.ok) {
       await auditAttempt(normalized.error);
       return { status: normalized.status, body: { requestId, state: 'DENIED', error: normalized.error } };
@@ -154,6 +159,27 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     if (!await fixtureStillEligible(normalized)) {
       await auditAttempt('fixture_identity_rejected');
       return { status: 403, body: { requestId, state: 'FIXTURE_IDENTITY_REJECTED' } };
+    }
+    const matchesRequest = (command) => {
+      if (!command || command.action !== queueAction) return false;
+      try {
+        const original = JSON.parse(command.payload);
+        return original.actorAccountId === normalized.accountId && original.actorCharId === normalized.charId &&
+          original.command === normalized.payload.command &&
+          (original.arguments ?? '') === (normalized.payload.arguments ?? '');
+      } catch { return false; }
+    };
+    const responseFor = (command) => ({ status: 202, body: { requestId, fixtureRole: normalized.role,
+      actorAccountId: normalized.accountId, actorCharId: normalized.charId,
+      command: normalized.payload.command, ...testFixtureCommandResult(command) } });
+    const existing = await readCommand(normalized, requestId);
+    if (existing) {
+      if (matchesRequest(existing)) {
+        await auditAttempt('replayed');
+        return responseFor(existing);
+      }
+      await auditAttempt('idempotency_conflict');
+      return { status: 409, body: { requestId, state: 'FAILED', error: 'idempotency_conflict' } };
     }
     const stateOutput = await sql(`SELECT account_id,revision FROM persistent_agent_state
       WHERE char_id=${normalized.charId} LIMIT 1;`);
@@ -175,15 +201,12 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
       VALUES ('${escapeSql(requestId)}',${normalized.charId},'${queueAction}',
       '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
     const command = await readCommand(normalized, requestId);
-    if (!command || command.action !== queueAction || command.expectedRevision !== revision ||
-        command.payloadHash !== payloadHash) {
+    if (!matchesRequest(command)) {
       await auditAttempt('idempotency_conflict');
       return { status: 409, body: { requestId, state: 'FAILED', error: 'idempotency_conflict' } };
     }
     await auditAttempt('queued').catch(() => {});
-    return { status: 202, body: { requestId, fixtureRole: normalized.role,
-      actorAccountId: normalized.accountId, actorCharId: normalized.charId,
-      command: normalized.payload.command, ...testFixtureCommandResult(command) } };
+    return responseFor(command);
   }
 
   async function result(requestId, role, adminContext) {

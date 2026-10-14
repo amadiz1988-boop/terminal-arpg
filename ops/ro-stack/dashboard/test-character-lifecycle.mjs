@@ -11,7 +11,7 @@ export function createTestCharacterLifecycleRoute({ sql, escapeSql, resolveConte
     audit: async e => {
       await sql(`INSERT INTO persistent_agent_rollout_event
         (account_id,char_id,event_type,error_code,command_id,created_at)
-        VALUES (${e.accountId},${e.charId},'TEST_FIXTURE_REQUEST',
+        VALUES (${e.accountId},${e.charId},'${escapeSql(e.eventType)}',
         '${escapeSql(e.errorCode)}','${escapeSql(e.commandId)}',CURRENT_TIMESTAMP(3));`);
     } });
   return async (url, request, response) => {
