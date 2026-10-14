@@ -1,3 +1,16 @@
+## 2026-10-15T04:12:54+08:00 | G8L-227 | RESULT PR #91 MERGED
+
+- 不確定事項：Player Browser、Native runtime、正式延遲與Production未測；完整main CI未重跑；服務端實際模型未另量測；一次資格預檢未保存原狀態，原因無法確認，後續兩次OPEN/MERGEABLE且head相同。
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；本run launcher命令列核對。run=pr91-merge-run。
+- PR #91 已於2026-10-15 04:12:17 +08:00合併；head=341d7e22735d2d57381d4ceaba6e94491bd01f1e；merge SHA=eaf1d539040ac8f32fa11345fa174e66b2fa57fd。GitHub MERGED讀回PASS，merge parent包含指定head；本run只合此PR。
+- 使用者 08:49 授權，以本機 CI 代替。PR授權／審查留言 https://github.com/amadiz1988-boop/terminal-arpg/pull/91#issuecomment-6177389196 。指定gh.cmd admin match-head merge exit0，未改保護。
+- 指定delta獨立複審CLEAN；Claude Medium、F1–F4、R1/R2通過。本輪G8L-227 32/32、context/lock61/61、F4結構工具11/11、既有獨立fixture重播12/12、diff-check PASS；REVIEW final debug checker PASS sha256:a64f0bb23cb01ad9。測試組別有重疊，分別記錄。
+- main既有lint27、TS2345四項、Dashboard行數預算、Merchant pin另列NO_FIX，不阻擋；完整main CI未重跑且GitHub CI仍FAILURE。Native離線97／20／C++58+SQL64沿用前輪已驗證證據；不宣稱live／部署成功。
+- START=c4ff6bd56187de9b426ef39656be826e7ae59657、Linear=88d1f655-4a9f-49b9-a674-d13f6ab4ff07；MERGE START=22726962682bc8eae301268bcc4f291ec996a46f、Linear=dad482ef-48d2-4f44-bbcf-7c474694c4db；兩筆均於合併前推送及同文讀回PASS。
+- MERGE_DONE.txt已寫指定merge SHA並讀回；後續run可繼續。本筆RESULT自身提交／推送／Linear同步尚未執行，完成收據記RESULT.md，不遞迴新增紀錄。
+- 產品來源修改及push=0；只普通push control-log。未部署、未直推main、未force、未改分支保護、未讀server conf或機密、未kill程序、未開其他Codex視窗、未繞過auto-review。前輪checkout及分支未刪，保留其他run證據；本run沒有建立worktree。
+- 下一步：完成本筆同文同步，覆蓋pr91-merge-run/RESULT.md並執行final checker後停止。未推項目僅本run報告與日誌；全專案進行中分支數未盤點；無待決策及範圍內待修finding。
+
 ## 2026-10-15T04:11:11+08:00 | G8L-227 | MERGE START PR #91
 
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；本run launcher命令列已核對，服務端模型未另量測。
