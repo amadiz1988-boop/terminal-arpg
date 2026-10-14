@@ -20,5 +20,6 @@ expect({ ...snapshot, resident: false }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 expect({ ...snapshot, revision: 13 }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 expect({ ...snapshot, map: 'prontera' }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 expect({ ...snapshot, inventoryMaxSlots: null }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
-expect({ ...snapshot, weight: 5100 }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+expect({ ...snapshot, weight: 5100 }, 'SUPPLY_REQUIRED');
+expect({ ...snapshot, weight: -1 }, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 console.log(`FARM_MAP_SUPPLY_PREFLIGHT_SOURCE_PASS cases=${cases}`);

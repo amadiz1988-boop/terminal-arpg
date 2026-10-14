@@ -217,6 +217,15 @@ export function createControllerStatus({
   // navigation, service or quest mode cannot start a second farm even when
   // farmRunning is false.
   const farmStartIdle = agentMode === 'PERSISTENT_IDLE';
+  let pendingFarm = false;
+  try {
+    const rules = typeof stateRow?.targetRules === 'string'
+      ? JSON.parse(stateRow.targetRules) : stateRow?.targetRules;
+    const pending = rules?._pendingFarmSwitch;
+    // Match Native m1_pending_farm, including failure to persist BLOCKED.
+    pendingFarm = farmStartIdle && pending !== null && typeof pending === 'object' && !Array.isArray(pending);
+  } catch {}
+  const canStopMode = stoppableAgentModes.has(agentMode) || pendingFarm;
 
   const blockers = {};
   let claim = false;
@@ -243,12 +252,12 @@ export function createControllerStatus({
     else if (isServerAgent && !farmTarget)
       blockers.startFarm = 'farm_target_unresolved';
 
-    stopFarm = commandOwner && !nonResidentSnapshot && agentEnabled && stoppableAgentModes.has(agentMode);
+    stopFarm = commandOwner && !nonResidentSnapshot && agentEnabled && canStopMode;
     if (isServerAgent && ownershipState === 'QUARANTINED')
       blockers.stopFarm = 'agent_quarantined';
     else if (isServerAgent && nonResidentSnapshot)
       blockers.stopFarm = 'not_resident';
-    else if (isServerAgent && !stoppableAgentModes.has(agentMode)) blockers.stopFarm = 'nothing_to_stop';
+    else if (isServerAgent && !canStopMode) blockers.stopFarm = 'nothing_to_stop';
 
     release = isServerAgent;
     if (owner && !isServerAgent) blockers.release = 'agent_not_owner';

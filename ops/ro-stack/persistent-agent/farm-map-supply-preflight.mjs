@@ -12,9 +12,10 @@ export function farmMapSupplyPreflight(snapshot, { accountId, charId, revision,
       !validInteger(snapshot.inventoryMaxSlots, 1) ||
       snapshot.inventorySlots > snapshot.inventoryMaxSlots ||
       !validInteger(snapshot.weight) || !validInteger(snapshot.maxWeight, 1) ||
-      snapshot.weight > snapshot.maxWeight ||
       typeof snapshot.supplyRequired !== 'boolean')
     return { allowed: false, reason: 'SUPPLY_PREFLIGHT_UNAVAILABLE' };
+  if (snapshot.weight > snapshot.maxWeight)
+    return { allowed: false, reason: 'SUPPLY_REQUIRED', supplyReason: 'INVENTORY_WEIGHT' };
   if (snapshot.supplyRequired)
     return { allowed: false, reason: 'SUPPLY_REQUIRED',
       supplyReason: snapshot.supplyReason || 'SUPPLY_REQUIRED' };

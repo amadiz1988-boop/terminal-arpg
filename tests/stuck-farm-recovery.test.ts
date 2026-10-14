@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
+import { createControllerStatus } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { worldMapTeleportDecision } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
+import { farmMapSupplyPreflight, mayRetryFarmSwitch } from '../ops/ro-stack/persistent-agent/farm-map-supply-preflight.mjs';
+
+// Baseline mode substitutes dashboard source only; imported helpers stay current.
+const dashboardSource = process.env.G8L191_SOURCE_REF
+  ? execFileSync('git', ['show', `${process.env.G8L191_SOURCE_REF}:ops/ro-stack/dashboard.mjs`], { encoding: 'utf8' })
+  : readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+function dashboardFunction(start: string, end: string) {
+  return dashboardSource.slice(dashboardSource.indexOf(start), dashboardSource.indexOf(end, dashboardSource.indexOf(start)));
+}
+
+const row = { charId: 900002, accountId: 900001, controlOwner: 'SERVER_AGENT',
+  ownershipState: 'SERVER_AGENT', runtimeState: 'ACTIVE', agentEnabled: true,
+  revision: 42, agentMode: 'PERSISTENT_IDLE', targetRules: JSON.stringify({
+    _pendingFarmSwitch: { stage: 'BLOCKED', reason: 'SUPPLY_INVENTORY_WEIGHT_BLOCKED' },
+  }) };
+const controllerStatus = createControllerStatus as unknown as (input: {
+  charId: number; stateRow: typeof row; rollout: { allowed: boolean };
+  liveStatus: { available: boolean; resident: boolean }; farmRunning: boolean;
+}) => ReturnType<typeof createControllerStatus>;
+const view = (stateRow = row) => controllerStatus({ charId: row.charId, stateRow,
+  rollout: { allowed: true }, liveStatus: { available: true, resident: true }, farmRunning: false });
+
+describe('G8L-191 blocked farm wake path', () => {
+  const poorTravel = { kind: 'farm', currentMap: 'g8l_hub', targetMap: 'gef_fild02',
+    baseLevel: 90, minLevel: 10, zeny: 0, nowSeconds: 1000 };
+  it('keeps the free fare candidate disabled by default', () => {
+    expect(worldMapTeleportDecision(poorTravel).reason).toBe('INSUFFICIENT_ZENY');
+  });
+  it('projects the enabled free route while preserving level and cooldown gates', () => {
+    const enabled = { ...poorTravel, freeFarmTravelFallback: true };
+    expect(worldMapTeleportDecision(enabled)).toMatchObject({ allowed: true, cost: 0 });
+    expect(worldMapTeleportDecision({ ...enabled, baseLevel: 1 }).reason).toBe('LEVEL_TOO_LOW');
+    expect(worldMapTeleportDecision({ ...enabled, availableAt: 1001 }).reason).toBe('WORLD_MAP_TELEPORT_COOLDOWN');
+    expect(worldMapTeleportDecision({ ...enabled, zeny: 100 }).cost).toBe(100);
+  });
+  it('exposes Stop for a resident BLOCKED idle parent', () => {
+    expect(view().actions.stopFarm).toBe(true);
+    expect(view().actionBlockers.stopFarm).toBeUndefined();
+  });
+  it('exposes Stop if persisting BLOCKED failed and the old stage remains', () => {
+    expect(view({ ...row, targetRules: JSON.stringify({ _pendingFarmSwitch: { stage: 'RETURN_PENDING' } }) }).actions.stopFarm).toBe(true);
+    expect(view({ ...row, targetRules: '{"_pendingFarmSwitch":[]}' }).actions.stopFarm).toBe(false);
+  });
+  it('keeps ordinary idle and quarantined parents gated', () => {
+    expect(view({ ...row, targetRules: '{}' }).actions.stopFarm).toBe(false);
+    expect(view({ ...row, ownershipState: 'QUARANTINED' }).actions.stopFarm).toBe(false);
+  });
+  it('does not treat malformed rules as a cancellable pending command', () => {
+    expect(view({ ...row, targetRules: '{' }).actions.stopFarm).toBe(false);
+  });
+  for (const reason of ['SUPPLY_INVENTORY_WEIGHT_BLOCKED', 'SUPPLY_RETRY_LIMIT', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'SUPPLY_STAGE_SAVE_UNAVAILABLE']) {
+    it(`Rainbow intent stops and rereads ${reason} before queuing travel`, async () => {
+      const source = dashboardSource;
+      const code = source.slice(source.indexOf('async function queueManualRainbowIntent('),
+        source.indexOf('async function queuePlayerWorldMapTeleport('));
+      let stopped = false;
+      const commands: unknown[] = [];
+      const pending = { stage: reason === 'SUPPLY_STAGE_SAVE_UNAVAILABLE' ? 'RETURN_PENDING' : 'BLOCKED', reason, commandId: 'failed-switch' };
+      class HttpError extends Error { constructor(public status: number, public code: string) { super(code); } }
+      const ctx = vm.createContext({
+        HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
+        playerWorldMapProjection: { farmRows: new Map([['gef_fild02', { kind: 'farm', farmSelectionAvailable: true }]]) },
+        randomUUID: () => 'fresh-intent', pendingRelocations: new Map(), deferredFarmResume: new Map(),
+        farmOperations: { cancel: async (_id: number, fn: () => unknown) => fn(), activation: () => null,
+          assertCurrent() {}, run: async (_id: number, fn: () => unknown) => fn() },
+        writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'isolated-fixture',
+        readPersistedRelocation: async () => ({ manualIntent: { intentId: 'fresh-intent' } }),
+        readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+          agentMode: 'PERSISTENT_IDLE', revision: stopped ? 43 : 42 }),
+        readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 0, hp: 100,
+          revision: stopped ? 43 : 42, runtimePhase: stopped ? 'IDLE' : 'RECOVERY_BLOCKED' }),
+        readAgentStateRow: async () => ({ ...row, targetRules: JSON.stringify({ _pendingFarmSwitch: pending }) }),
+        getOwnershipCommand: async () => ({ status: 'REJECTED' }),
+        queueOwnershipCommand: async (_account: unknown, _id: number, command: unknown, payload: unknown) => {
+          commands.push({ command, payload }); stopped = true; return { commandId: 'stop', status: 'CONFIRMED', resultingRevision: 43 };
+        },
+        waitForResetCommand: async () => ({ status: 'CONFIRMED', resultingRevision: 43 }),
+        sleep: async () => {}, queuePlayerWorldMapTeleport: async (_a: unknown, controller: unknown) => controller,
+      });
+      const result = await vm.runInContext(`${code}\nqueueManualRainbowIntent({accountId:900001, characterId:900002}, 'gef_fild02', 'farm')`, ctx);
+      expect(result.revision).toBe(43);
+      expect(commands).toEqual([{ command: { action: 'stop_farm', expectedRevision: 42 }, payload: undefined }]);
+    });
+  }
+  it('routes an authoritative over-capacity snapshot to supply instead of treating it as missing', () => {
+    expect(farmMapSupplyPreflight({ accountId: 900001, charId: 900002, resident: true,
+      revision: 42, map: 'g8l_hub', ageMs: 0, inventorySlots: 10, inventoryMaxSlots: 100,
+      weight: 1130, maxWeight: 1000, supplyRequired: false },
+    { accountId: 900001, charId: 900002, revision: 42, currentMap: 'g8l_hub', maxAgeMs: 15000 }))
+      .toMatchObject({ reason: 'SUPPLY_REQUIRED', supplyReason: 'INVENTORY_WEIGHT' });
+  });
+  for (const stage of ['WAIT_WORLD_MAP_IDLE', 'WAIT_WORLD_MAP_ARRIVAL']) {
+    it(`persists bounded retry and backoff when ${stage} is rejected for supply`, async () => {
+      let intent = { attempts: 0, retryAfter: 0, blockedReason: '' };
+      const pendingRelocations = new Map([[900002, { accountId: 900001, charId: 900002,
+        targetMap: 'gef_fild02', kind: 'farm', stage, commandId: 'failed', deadline: Infinity }]]);
+      const ctx = vm.createContext({ console: { warn() {} }, pendingRelocations,
+        farmOperations: { owns: () => true, assertCurrent() {} },
+        relocationAccount: () => ({ accountId: 900001, characterId: 900002 }),
+        readAgentStateRow: async () => ({ agentMode: 'PERSISTENT_IDLE', revision: 42, controlOwner: 'SERVER_AGENT' }),
+        SERVER_AGENT_OWNER: 'SERVER_AGENT',
+        readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: 'g8l_hub' }),
+        readCharacterSavePoint: async () => ({ map: 'g8l_hub' }), readServerAgentDialog: async () => ({ active: false }),
+        getOwnershipCommand: async () => ({ status: 'REJECTED', reasonCode: 'SUPPLY_REQUIRED' }),
+        readPersistedRelocation: async () => intent,
+        writePersistedRelocation: async (_a: unknown, _t: unknown, _k: unknown, extra: typeof intent) => { intent = extra; },
+      });
+      await vm.runInContext(`${dashboardFunction('async function reconcileRelocations(', 'const relocationRequests =')}\nreconcileRelocations()`, ctx);
+      expect(intent.attempts).toBe(1);
+      expect(intent.blockedReason).toBe('SUPPLY_REQUIRED');
+      expect(intent.retryAfter).toBeGreaterThan(Date.now());
+      expect(mayRetryFarmSwitch(intent, 42)).toBe(false);
+      expect(pendingRelocations.size).toBe(0);
+    });
+  }
+  it('does not redispatch an exhausted persisted town intent', async () => {
+    let queued = 0;
+    const ctx = vm.createContext({ console: { warn() {} }, isolatedTestMode: false,
+      farmOperations: { owns: () => true }, pendingRelocations: new Map(), persistedRelocationRecoveryRunning: new Set(),
+      nativeSupplyPolicyCommandEnabled: false, SERVER_AGENT_OWNER: 'SERVER_AGENT', mayRetryFarmSwitch,
+      readPersistedRelocation: async () => ({ targetMap: 'prontera', kind: 'world-map-town', characterId: 900002,
+        blockedReason: 'SUPPLY_REQUIRED', attempts: 3, retryAfter: 0 }),
+      readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+        revision: 42, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'g8l_hub' } }),
+      queuePlayerWorldMapTeleport: async () => { queued++; },
+    });
+    await vm.runInContext(`${dashboardFunction('async function reconcilePersistedRelocations(', '// The coordinator deadline')}\nreconcilePersistedRelocations('900002\\t900001')`, ctx);
+    expect(queued).toBe(0);
+  });
+  it('latches deferred dispatch exhaustion and accepts a new revision', async () => {
+    let clock = 1000, queued = 0;
+    class FixtureDate extends Date { static override now() { return clock; } }
+    const ctx = vm.createContext({ console: { warn() {} }, Date: FixtureDate, isolatedTestMode: false,
+      farmOperations: { owns: () => true, assertCurrent() {} },
+      pendingRelocations: new Map(), deferredFarmResume: new Map(), deferredFarmResumeRunning: new Set(),
+      SERVER_AGENT_OWNER: 'SERVER_AGENT', readPersistedRelocation: async () => null,
+      readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+        agentMode: 'PERSISTENT_IDLE', revision: currentRevision }),
+      readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: 'g8l_hub' }),
+      queuePlayerWorldMapTeleport: async () => { queued++; },
+    });
+    const fn = vm.runInContext(`${dashboardFunction('async function reconcileDeferredFarmRestores(', 'async function reconcileRelocations(')}\nreconcileDeferredFarmRestores`, ctx);
+    let currentRevision = 42;
+    const run = () => fn(`900002\t900001\t${currentRevision}\tgef_fild02\t${JSON.stringify({ targetMap: 'gef_fild02',
+      _farmRestore: { version: 1, state: 'DEFERRED', reason: 'OFF_TARGET_MAP', targetMap: 'gef_fild02' } })}`);
+    for (let n = 0; n < 10; n++) { await run(); clock += 20000; }
+    expect(queued).toBe(6);
+    currentRevision++;
+    await run();
+    expect(queued).toBe(7);
+  });
+});

@@ -607,7 +607,8 @@ async function playerWorldMapAvailability(account) {
       return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
     const decision = worldMapTeleportDecision({ kind: row.kind,
       currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
-      zeny, currentIsTown, availableAt, nowSeconds });
+      zeny, currentIsTown, availableAt, nowSeconds,
+      freeFarmTravelFallback: process.env.PERSISTENT_AGENT_FREE_FARM_TRAVEL_FALLBACK === '1' });
     const sameMapIdleFarmStart = row.kind === 'farm' &&
       decision.reason === 'ALREADY_ON_TARGET_MAP' &&
       live?.agentMode === 'PERSISTENT_IDLE';
@@ -3115,6 +3116,7 @@ async function reconcilePersistedRelocations(selectedRow = null) {
             !mayRetryFarmSwitch(intent, Number(controller.revision)))
           continue;
       }
+      if (intent.blockedReason && !mayRetryFarmSwitch(intent, Number(controller.revision))) continue;
       if (controller.agentMode === 'AUTO_FARM' &&
           intent.kind !== 'world-map-farm' && intent.kind !== 'world-map-town')
         continue;
@@ -3245,7 +3247,7 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
     if (snapshot && (snapshot.revision !== revision || snapshot.targetMap !== targetMap))
       deferredFarmResume.delete(charId);
     const state = deferredFarmResume.get(charId);
-    if (state && Date.now() < state.retryAt) continue;
+    if (state && (state.attempts >= 6 || Date.now() < state.retryAt)) continue;
     // One relocation in flight per character (canonical coordinator + this loop).
     if (pendingRelocations.has(charId) || deferredFarmResumeRunning.has(charId)) continue;
     let intent = null;
@@ -3299,7 +3301,7 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
         revision,
         targetMap,
         retryAt: Date.now() + 15000,
-        attempts: 0,
+        attempts: Number(state?.attempts ?? 0) + 1,
       });
     } catch (error) {
       if (error.message === 'farm_intent_cancelled') continue;
@@ -3314,7 +3316,7 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
       console.warn(
         `WEB_DEFERRED_RESUME_BLOCKED char=${charId} target=${targetMap} attempt=${attempts}: ${error?.message ?? error}`,
       );
-      if (attempts > 6) deferredFarmResume.delete(charId); // bounded retry, never infinite
+      // Keep exhaustion latched until a new revision/target or player intent.
     } finally {
       deferredFarmResumeRunning.delete(charId);
     }
@@ -3324,6 +3326,15 @@ async function reconcileDeferredFarmRestores(selectedRow = null) {
 }
 
 async function reconcileRelocations(selectedCharId = null) {
+  const recordSupplyFailure = async (pending, account, revision) => {
+    const prior = await readPersistedRelocation(account.accountId);
+    await writePersistedRelocation(account, pending.targetMap,
+      pending.kind === 'town' ? 'world-map-town' : 'world-map-farm', {
+        parentFarmMap: pending.parentFarmMap, blockedReason: 'SUPPLY_REQUIRED',
+        retryAfter: Date.now() + 300_000, attemptRevision: revision,
+        attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
+      });
+  };
   for (const [charId, pending] of [...pendingRelocations]) {
     if (selectedCharId !== null && charId !== selectedCharId) continue;
     if (!farmOperations.owns(charId)) {
@@ -3432,9 +3443,11 @@ async function reconcileRelocations(selectedCharId = null) {
         const stopped = await getOwnershipCommand(account, charId, pending.commandId);
         if (['REJECTED', 'FAILED'].includes(stopped.status)) {
           console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${stopped.reasonCode}`);
-          pendingRelocations.delete(charId);
-          if (stopped.reasonCode !== 'SUPPLY_REQUIRED')
+          if (stopped.reasonCode === 'SUPPLY_REQUIRED')
+            await recordSupplyFailure(pending, account, revision);
+          else
             await clearPersistedRelocation(account);
+          pendingRelocations.delete(charId);
           continue;
         }
         if (stopped.status !== 'CONFIRMED' || mode !== 'PERSISTENT_IDLE') continue;
@@ -3451,9 +3464,11 @@ async function reconcileRelocations(selectedCharId = null) {
         const teleport = await getOwnershipCommand(account, charId, pending.commandId);
         if (['REJECTED', 'FAILED'].includes(teleport.status)) {
           console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${teleport.reasonCode}`);
-          pendingRelocations.delete(charId);
-          if (teleport.reasonCode !== 'SUPPLY_REQUIRED')
+          if (teleport.reasonCode === 'SUPPLY_REQUIRED')
+            await recordSupplyFailure(pending, account, revision);
+          else
             await clearPersistedRelocation(account);
+          pendingRelocations.delete(charId);
           continue;
         }
         if (teleport.status !== 'CONFIRMED' || currentMap !== pending.targetMap ||
@@ -3763,6 +3778,26 @@ async function queueManualRainbowIntent(account, mapId, kind) {
           let rules = null;
           try { rules = JSON.parse(state?.targetRules ?? 'null'); } catch {}
           const restore = rules?._farmRestore, pending = rules?._pendingFarmSwitch;
+          const blockedSwitch = state?.charId === charId && state.accountId === Number(account.accountId) &&
+            state.agentEnabled && state.controlOwner === SERVER_AGENT_OWNER &&
+            state.ownershipState === SERVER_AGENT_OWNER && state.runtimeState === 'ACTIVE' &&
+            state.agentMode === 'PERSISTENT_IDLE' && state.revision === current.revision &&
+            pending !== null && typeof pending === 'object' && !Array.isArray(pending);
+          if (blockedSwitch && !stopped) {
+            const command = await queueOwnershipCommand(account, charId,
+              { action: 'stop_farm', expectedRevision: current.revision });
+            farmOperations.assertCurrent();
+            const result = await waitForResetCommand(account, charId, command.commandId);
+            farmOperations.assertCurrent();
+            if (result?.status !== 'CONFIRMED')
+              throw new HttpError(409, result?.reasonCode ?? 'WORLD_MAP_STOP_NOT_CONFIRMED');
+            confirmedRevision = Number(result.resultingRevision);
+            if (result.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
+              throw new HttpError(503, 'WORLD_MAP_STOP_REVISION_UNAVAILABLE');
+            stopped = true;
+            await sleep(250);
+            continue;
+          }
           const standby = state?.charId === charId && state.accountId === Number(account.accountId) &&
             state.agentEnabled && state.controlOwner === SERVER_AGENT_OWNER &&
             state.ownershipState === SERVER_AGENT_OWNER && state.runtimeState === 'ACTIVE' &&
