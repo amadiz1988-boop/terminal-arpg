@@ -1,3 +1,14 @@
+﻿## 2026-10-14T22:37:25+08:00 | G8L-103 | RESULT 登入頁帳密自助註冊已 push 並開 PR #80
+
+model=Grok Bot executor effort=medium（login-register-run）；START d87818c3
+- 分支 feat/G8L-103-login-self-register，push head 307543238a66fa389ad4c9aebe6debbe9b7416d7（一般 push，無 force、未碰 main）。
+- PR #80（base main，未 merge；merge 待專案管家）。
+- 行為維持專案管家裁定：開關關閉時帳密登入與註冊都擋，只留社群登入。
+- 截圖（本機 mock 路由，Edge headless，無真實／測試玩家帳密、未碰正式目錄、無 deploy）：C:\Users\Administrator\.codex\login-register-shots\ 01-existing-no-confirm、02-new-user-confirm-field、03-mismatch-error 各 desktop／mobile390；390px 無水平溢出；錯誤訊息「兩次輸入的密碼不一致，帳號未建立」。
+- 註：89a3db60 位於檔尾，保留原位。
+
+Refs G8L-103
+
 ﻿## 2026-10-14T22:36:50+08:00 | G8L-103 | START 登入頁帳密自助註冊：改名分支、push、開 PR、截圖
 
 model=Grok Bot executor effort=medium（login-register-run）
