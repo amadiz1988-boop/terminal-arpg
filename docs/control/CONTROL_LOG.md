@@ -1,3 +1,19 @@
+## 2026-10-14T16:54:15+08:00 | G8L-197 / G8L-207 / G8L-211 | Native 本機候選 RESULT：PARTIAL
+
+Refs G8L-197, G8L-207, G8L-211
+
+依 15:51 授權完成本機候選與 CI，比對基準 main 81f88be352bd47e46d55d5fc0ae27b89f9dff33a。各卡本地分支依序疊接，未 push／PR／merge／deploy。
+- G8L-197：fix/G8L-197-native-line @ 5c55d5615a7a056efccd5d64d224dd6d41512eeb。只有 g8l_hub 出發到怪物地圖依原等級規則收費；其他免費；抵達且 map block 掛載成功後才進入扣款。補給中的 stop_farm 沿既有取消 tombstone 當輪收尾，清除存倉／商店移動、返場與恢復動作，再確認並匯出。真實 Native 政策 24 項 PASS；Stop 引擎／DB 驗收 NOT_RUN。
+- G8L-207：fix/G8L-207-native-line @ 740c413f8455d4af524c20b1c1d4ed4b9b3eb14e。移除確認遺失後盲目退款／位置還原／第二次 save，核對原指令與接受版本；未知期間保留原效果並阻止新動作。本 session 可續核，legacy 普通 save 的共同 durable ACK 與重啟恢復仍 OPEN，未改既有 opt-in 模式，未宣稱根治。
+- G8L-211：fix/G8L-211-native-line @ fea6df4f5c09074c2e563fa4385ddc5860d39179。equip／unequip／use_item／card_insert 成功確認後立即匯出；僅 127.0.0.1 的無內容門鈴、20ms 合併限速、指令先行且逐 actor 檢查 policy／ownership／CAS；埠占用保留原輪詢。真實 rAthena socket.cpp＋common library＋TCP／timer 測試 PASS，包含 DDoS history 隔離、延遲 timer、burst、占用、停止及重開。V2 char 交易同時提交費用、收據、CONFIRMED；傳送中拒絕新指令，同 id 沿用原結果，含 bootstrap pending。補給／死亡回程的父意圖扣款仍非原子；Web commit 後送 1 byte、stack.config 管理門鈴埠與繁中原因碼尚未接上；端到端與 p95 NOT_MEASURED。
+CI：main 87 項 65 PASS／22 FAIL；候選 89 項 67 PASS／22 FAIL，新增兩支無 mock 程式均 PASS。原 87 項名稱／exit 全相同，9 項候選新增失敗已修復；完整候選 suite 加直接受影響的最終提交重跑構成 final evidence。22 項原失敗保留；正規化忽略 checkout、時間、PowerShell 錯誤位置及行號，21 項文字一致、1 項僅 char:65 錯誤位置折行不同，原始差異另存。
+Release x64：main 與候選 PASS，四個 server exe hash 核讀一致。候選建置提交 f3856e53f5488317b698329e7dbc25f0e0ddab77，後續僅改測試；src／3rdparty／rAthena.sln Git 雜湊均與最終 head 一致。初次 e0fb948 build 缺前置宣告失敗已保留；僅停止本 run CI 及子程序後修正。既有 CI doubles 仍只列回歸證據，沒有計入新功能真實驗收。既有兩支需額外 candidate／Web registry 輸入的工具依 baseline runner 排除，未假稱全環境驗收。
+Native 22 檔、502 新增／53 刪除。scope-stop-guard 已因直接受影響 CI 相依超過原檔案估計兩倍重讀並修訂為 22 至 24 檔。193 整合重疊為 persistent_agent.cpp 同檔及 process_supply_return_pending 計價區；本 run 沒有修改 193 的存倉／商店函式或其他 run。source tracked clean，測試 out 產物原樣保留。Production、測試帳號憑證、交易／lease、pycache、bc9a3a33、_tmp_clog.md 均未操作。
+接續邊界：Native owner／中控裁定 legacy 共同儲存契約與模式／InnoDB admission，完成真實 DB lost-ACK／restart／補給扣款驗收；Web owner 接通門鈴與原因碼，再量測伺服器確認延遲。191 部署／193 整合與發布名額仍保留既有 owner；本候選不發布。
+證據：本 run RESULT.md、CI_COMPARISON.json、verified-evidence、baseline-evidence、head-final-evidence、fixture-verified-evidence、FAILURE_OUTPUT_DIFFS.txt、FAILURE_DIAGNOSTIC_DIFFS.txt。CONTROL_LOG START 原本地 0fa0f389，已只在本 run clone rebase 成 c76e8ae07e5885e3427bfae405e82f373ef9a894，保留其他新條目；本 RESULT 待本地提交後同步三卡，全部不 push。
+
+STATUS: PARTIAL
+
 ## 2026-10-14T15:55:06+08:00 | G8L-197 / G8L-207 / G8L-211 | Native 本機開發 START
 
 Refs G8L-197, G8L-207, G8L-211
