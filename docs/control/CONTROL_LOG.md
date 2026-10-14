@@ -1,3 +1,14 @@
+## 2026-10-14T17:52:45+08:00 | G8L-145 | Web 網頁圖示（favicon／apple-touch-icon／manifest）接線 START
+
+時間：2026-10-14T17:52:45+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium（Claude Cli 管家），依專案管家指派。
+分支：fix/G8L-145-web-icons，從最新 origin/main e4fa1ed35286f02c1dd7a41d59d2588e73702af1 建立；worktree C:\Users\Administrator\.codex\g145-icons。
+範圍：沿用既有深紫 G8LAND 圖示（ops/ro-stack/dashboard/app-icon/ 的 apple-touch-icon.png／icon-192.png／icon-512.png／manifest.json），不重畫。分頁 favicon 目前指向 main 未追蹤的 /ro/client/paperdoll/novice-male.png，改接深紫圖示；確認 apple-touch-icon 與 manifest 回 200 與正確 MIME；查明卡上「瀏覽器驗收 FAIL」根因並在 Web UI 範圍內最小修正。參考 Codex ICON_FINDINGS.md。
+邊界：只改 Web UI，不動凍結的 styles.css／ro-ui-kit.css；不讀正式機目錄；不 push main、不 force push、不合併、不開 PR、不部署；若 KRM 報 NOT_TOOLING，比照 #72 另開 commit 重釘 CONTINUATION_SELF_CHECK_PIN。
+驗收：headless Edge 實測三個 URL 200＋正確 type、圖示實際顯示、新增測試；本機 CI 與 main 對照。手機實機 NOT_RUN。
+下一步：完成後一般 push 分支，寫 RESULT 並同步 Linear，回報專案管家確認（與 #72 同一次 Web 部署）。
+
+Refs G8L-145
+
 ## 2026-10-14T17:53:02+08:00 | G8L-193 | Native #9 LOW-2 修正＋Web 分支 continuation 重新釘選與開 PR START
 
 - 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium（含編輯工具，拒讀正式機目錄、拒改 styles.css／ro-ui-kit.css）。授權：專案管家 17:44 裁定（17:52 重述）。
