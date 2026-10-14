@@ -1,3 +1,10 @@
+## 2026-10-15T02:08:00+08:00 | G8L-229 | START PR #92 補 deploy skill v2（使用者 02:06 核准）＋複審 F1–F6
+- 單項部署段補：18 表含 inventory（char/inventory MyISAM）、exe 優雅停止＋PID 退出＋5122 釋放、Ready 後即 Start-ScheduledTask、/api/health＋新 PID＋埠 OwningProcess、SVNVERSION 嵌入＋record.json SHA256、不追查舊 exe 來源。
+- 修 F1–F6：停報條件、session 0 臨時排程停止並刪除、等 CanonicalMap Ready、record.json 三欄、agents-pc-dispatch.md 改指單項流程、AGENTS.md ≤400 行（細節移 docs/project-control/single-item-deploy-v2.md）。
+- 不做 RETURN_TO_USER；不部署、不重啟；分支一般 fast-forward push；不開 Codex 窗。
+- model=Grok Bot executor effort=low
+
+Refs G8L-229
 ## 2026-10-15 02:06:05 +08:00 | 完成
 - Linear 任務：G8L-233
 - 做了什麼：完成正式機指定範圍來源盤點並寫入 docs/control/PROD_BASELINE.md。共 7,718 檔：已證實 7,338、推定 103、查不到 277；public/ro 7,383 檔彙整為 37 個目錄。map 對應 58350bcbca56f737aa8cd8974a6ccbe5ba822a61，char/login 對應 208b9d6a707b12015e4f155e7a628b782a25b94b，dashboard.mjs 對應 c6209b4cba4b09aa2624fc728b8b2d4cbb63a415。stack.config.psd1 與 service-entry.mjs 的來源 commit 查不到。
