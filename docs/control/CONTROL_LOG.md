@@ -1,3 +1,30 @@
+## 2026-10-14T17:47:29+08:00 | G8L-212 | Web PR #72 M1 修正 RESULT
+
+時間：2026-10-14T17:47:29+08:00（台灣時間）。執行者：Claude Code CLI（model=claude-opus-5-5 effort=medium）。START：CONTROL_LOG 4824d91d。
+新 head：04cb46ecf9219ae0ef43db758632fd07a7426241（一般 push，5c844f78..04cb46ec）。
+- 3166ba61 G8L-212: 彩虹橋格子單擊延後開面板以支援雙擊縮放（17:34:04+08:00）
+- 04cb46ec G8L-212: continuation 自檢起點改釘彩虹橋雙擊產品提交（17:37:16+08:00）
+
+根因：格子 onclick 一收到 click 就開詳情面板並同步把 .world-map-stage 設 inert，第二下被導到遮罩，到不了 MapZoom 的雙擊判定。
+修正：
+- map-zoom.js：雙擊判定移到 stage 的 click capture，共用 TAP_MS=300ms／TAP_PX=24px 並匯出 isDoubleTap；拖曳後 click 照舊攔截；鍵盤觸發（detail 0）不算點擊。
+- world-map-grid.js：單擊延後 TAP_MS 開面板，判定為雙擊即取消並交給 MapZoom 放大／回 fit；鍵盤 Enter 立即開。
+- index.html：兩支腳本快取版本號；krm-rehearsal.mjs：CONTINUATION_SELF_CHECK_PIN 改釘 3166ba61（同 a2d1ff8c、5c844f78 前例，allowlist 不變）。
+- 小地圖、app.js、styles.css、ro-ui-kit.css 未動；未跳過或放寬任何測試。
+新測試 tests/game/rainbow-map-double-tap.test.ts（4 項）：真實格子＋MapZoom＋inert；雙擊 1.00→2.00→1.00 且面板未開；單擊 300ms 後開面板；拖曳不開；鍵盤立即開。換回舊版時前 2 項失敗。
+
+本機 CI（PR 04cb46ec 對 main 4a5a41aa，Windows／Node 24）：
+- KRM：552 通過／0 失敗／1 略過 vs 相同
+- structure、scenario：exit 0 vs exit 0
+- canonical offline：11／5 失敗 vs 11／5 失敗（同 5 支）
+- Vitest：144/144 vs 133/133
+- glass contract：7／2 失敗 vs 7／2 失敗（同 2 項）
+- mobile-viewport-check：8/8（main 無此腳本）
+失敗清單與 main 完全相同。
+
+限制：iPhone Safari 實機未測（只有 Edge headless 與 CDP 觸控證據）；單擊開面板多 300ms 延遲；GitHub CI 未重跑。原審查 probe 的 rainbow-cell-doubleclick 仍顯示 1.00，是 probe 時序造成（單擊後等 350ms，延後的面板已開），聚焦 probe g212m1-probe\focus.mjs 驗證產品正常。
+請 Codex sol 做差異複審，範圍 5c844f78..04cb46ec。
+
 ## 2026-10-14T17:47:05.802+08:00 | G8L-106 | 還原逐怪卡片掉率 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；Fast 關閉，設定來源為本 run launch.ps1。依專案管家 2026-10-14 17:42 授權執行；本工作算 G8L-106 那一組名額。
