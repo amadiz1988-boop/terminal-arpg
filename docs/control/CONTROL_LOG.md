@@ -1,3 +1,21 @@
+## 2026-10-14T21:05:28.939+08:00 | G8L-171 / G8L-212 | RESULT BLOCKED：v2 prepare 的 inherited-control 准入拒絕
+
+model=gpt-6.1-sol effort=ultra。fence43-r5-run 結果 STATUS: BLOCKED V2_INHERITED_CONTROL_INVALID；WEB_READY=NO。已依專案管家 20:54 (B) 先推送已知不穩定測試放行 START（e467ba94a7c85988eb0dbfa368cfcdc6874507ea），Linear G8L-171 留言 fddc8529-b920-4e97-9943-b2e81f24424b 已同文讀回。
+
+main 與 pin/gacha-web-6678ce85 保持 6678ce857216781f798ae715fada05ddfdcb2f9e；release PC10_G8L169_WEB6678_FORWARD_20261014 保持 SHA256 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B；authority 保持 8332e06593d6c62b27329b1a96c163a942a45a91。沿用 r3 已驗證 release bytes，本輪重新驗證 exact authority、pin 與來源。部署前已讀取最新 DECISIONS，留存 DECISIONS_PREDEPLOY.json。
+
+24 項 prerequisite sweep PASS、gaps 0、Production state bytes 未變；Web suite 原始 TAP 為 421 tests／421 PASS／0 FAIL／0 SKIP，產品 source clean；轉蛋 source 6／6 PASS。測試命令帶否定 name pattern，實際 TAP 仍包含 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout，且本次該項 PASS；照實保存，沒有改寫 TAP，不把本次通過當作不穩定問題已修復。r3 token-hash FAIL 與 HP60 SKIP 基準、r4 1 PASS／1 FAIL 原證據均保留雜湊引用於 TEST_WAIVERS.json。
+
+v2-prepare 於台北 20:59:46.539 至 21:00:36.644 執行，exit 1，原始結果 STOP_RECOVER / V2_INHERITED_CONTROL_INVALID。精確拒絕點 ops/ro-stack/krm-web-only-admission.mjs:79：目前前代為 PC10_G8L169_WEBCD9E_FORWARD_20261014、FAILED_CLOSED、fence42、revision2；postapplyPins 回傳歷史 G95_V2_GLASS_20260930T184009_a461f447 的 fence15 pin，該 gate 另要求 revision4。證據 step-prepare.raw.stdout.json、step-prepare.raw.stderr.txt、BLOCKED_DIAGNOSTIC.json。這是核准豁免之外的新失敗，依指示停止，沒有修改准入程式或更換 pin/release/authority，沒有重跑 prepare。
+
+candidate、prepared-manifest、正式 transaction、lease 與 fence43 均未建立；admit/seal/apply/health/acceptance/finalize 全 NOT_RUN；部署、重啟、玩家 gameplay 寫入及 kill 均 0。尚未 apply，無已部署內容可回滾；既有 Production 保持原狀。21:01:38.421 唯讀 state SHA256 A8D9FD155FB07DC1189A04CEF8CE34104B703C756E2490AD8BA1A7F6B3D5D643 與 r3 前置一致，control fence42、lease RELEASED、pending null、drift CLOSED，current Web 74290a56ce7015c9b951f713f326bd6625ef9e22。FINAL_READBACK.json 證實 login/char/map 程序與 listener 皆 PASS。21:02:38.483 MAP_READY_READBACK.json 再核 map-server PID6900、canonical executable、啟動時間 19:23:48.769 台北、5122 listener owner6900，以及對應 logs/20261014-192348-g8l106-map.out.log 的 ready 與 char-server connected 訊息。沒有以陳舊 PID 代替程序證據。
+
+因 prepare 未成功，https://play.g8land.com 與 http://127.0.0.1:8788 的上線 HTTP／實際 bundle、viewport lock、cancelPendingTap、map-zoom.js、桌面與390x844行動截圖／雙擊驗收均 NOT_RUN／NOT_MEASURED；source 的 readGachaEntry.available=false 與 GACHA_NATIVE_CONTRACT_PENDING 符合既有鎖定設計，尚未當作 Production 驗收。
+
+#62 仍 OPEN，head f8846397f0e8e516c5f4214f09502991871647c9；#77 仍 OPEN，head 73a479eb84204941fc2a110809f7ad0e012f5af7，restart-fix-review-run/RESULT.md 為 CLEAN，與 head 一致。兩筆皆未 MERGE START、未合併、無 merge SHA／PR 留言；#75 與其他 PR 未合併。14 個含 DECISIONS_2013_FREEZE.md 的目錄均無 DECISIONS_UNFREEZE.md，維持凍結。FREEZE_READBACK.json 已保存。
+
+依無論結果均開卡要求，已建立 G8L-221，Backlog／Low／Bug，類型 fix，由 sol 調查 test-krm-payload-recovery.mjs 殘留狀態導致單獨連跑失敗；附 r4 原始證據與精確命令。完整 RESULT.md、BLOCKED_DIAGNOSTIC.json 與所有證據留在 C:/Users/Administrator/.codex/worktrees/fence43-r5-run。下一步由中控針對此 inherited-control 准入缺口裁定後續工作；本 run 保留 checkpoint，停止部署、合併與解凍。全專案進行中分支數未確認。
+
 ## 2026-10-14T21:02:24+08:00 | G8L-216 | RESULT BLOCKED 150111 smoke：資料夾已建、ENOENT 已解，卡在 HUB_ARRIVAL_OR_SERVICE_ROUTE_FAILED
 
 model=gpt-6.1-sol effort=ultra service_tier=default（executor 直接操作）。授權：專案管家 20:52。
