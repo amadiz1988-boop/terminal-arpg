@@ -1,3 +1,17 @@
+## 2026-10-14T17:56:10+08:00 | G8L-216 | 部署工具簡化實作交接給 Opus HANDOFF
+
+- 使用者 17:55 改派：G8L-216 實作改由 Opus（Claude）負責。Codex deploy-simplify-run（model=gpt-6.1-sol effort=ultra，17:52:18 啟動，PID 47876／codex 28416）已於 17:55:46 依交接停止，只結束本 run 自己啟動的程序；EXITED.txt 已寫。
+- 進度：尚未有任何程式碼變更、未寫 START、未 push、未開 PR、未貼 Linear。run 只建立了 worktree。
+- 分支：fix/G8L-216-deploy-simplify（只在本機，未 push），head e4fa1ed3（= Web main），worktree 乾淨。Worktree：C:/Users/Administrator/.codex/worktrees/deploy-simplify-run/repo。規格檔：同資料夾的 PROMPT.md、DECISIONS_1753.md、DECISIONS_1755.md。
+- 規格：
+  1. 只留三道檢查：上線前備份或回滾點、一鍵回滾、保護玩家資料（寫入正式資料前先備份，轉換要可逆）。新流程不套用 SHA pin、前一輪 fence/lease 比對、release identity 重新認證、tooling-only 自我檢查。
+  2. 只有會寫玩家資料的部署（資料轉換、schema 變更、正式 DB 編輯）才做完整備份。純程式碼或設定的部署只保留前一版供回滾。
+  3. 一次只部署一個項目，不夾帶 main 的其他變更，不跟歷史或前一輪紀錄比對。這條規則要寫進同分支的 AGENTS.md。
+  4. 依變更範圍分級：只改前端就只上傳靜態檔；只改設定就換檔再 reload；只改後端就只重啟該服務；動到玩家資料才做備份加資料檢查。不鎖整個版本。
+  5. 驗收：Opus 或 sol 審查 CLEAN，並且在非正式環境實際部署加回滾成功一次，之後才能用在正式機。
+  6. 舊流程完整保留作為備援，不刪除。
+  7. PR #70（G8L-184，head b1a7df20）若和本分支檔案重疊，等 #70 合併後再更新到 main。不可自行合併 #70。
+- 未碰正式機、未 force、未 push main；fence43-admission-run 和 bc9a3a33、_tmp_clog.md 都沒動。
 ## 2026-10-14T17:53:21+08:00 | G8L-197 | PR #69 獨立 sol 差異複審 RESULT：CLEAN
 
 - 執行設定：model=gpt-6.1-sol effort=ultra，依本 run launch.ps1；授權：專案管家。工作目錄 C:/Users/Administrator/.codex/worktrees/pr69-delta3-run；產品 ro-wt detached 6ce8cd4452e420181b8fb3f05f74227d11e44b11。
