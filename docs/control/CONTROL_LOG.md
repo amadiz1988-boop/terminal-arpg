@@ -1,4 +1,31 @@
 ## 時間 | 卡號 | 標題
+## 2026-10-14T16:10:48+08:00 | G8L-184 | Web #71 release 路徑審查 RESULT：NOT CLEAN
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium。
+
+G8L-184 Web #71 release 路徑審查（Claude Opus 5.5 claude-opus-5-5，effort medium，唯讀）head 9b7380b0，base 4a5a41aa：**NOT CLEAN**（2 HIGH／2 MEDIUM／1 LOW）
+
+**HIGH**
+1. `package.json:14` `test:tooling` 指向的 `ops/ro-stack/tests/player-tooling/vitest.config.mjs` 在 head 不存在，`git log --all` 所有 ref 也找不到此目錄（已人工複核 `git ls-tree` 無任何 player-tooling／test-tooling 檔）。執行必定失敗。修正：讓加入此目錄的 commit 先合進 main 再合本 PR，或改指向已存在路徑。
+2. `package.json:15-17` 三支 `test:player-*` 引用的 `ops/ro-stack/tests/player-tooling/test-tooling.mjs` 不存在，會報 `ERR_MODULE_NOT_FOUND`。工具目前只在 `origin/test/G8L-184-test-tooling-v1`，路徑為 `scripts/test-tooling.mjs`，與本 PR 不符。修正：統一成實際位置，或與搬移工具的 commit 一起合。
+
+**MEDIUM**
+3. `package.json:14-17` 與 `origin/test/G8L-184-test-tooling-v1` 的 package.json 衝突：同一 hunk 3 個同名 key 值不同（舊路徑、無 `--mode source`），日後合併必衝突。修正：G8L-184 只由一條分支定義這些 scripts，另一條移除 package.json 變更。
+4. `ops/ro-stack/krm-tooling-continuation.mjs:26`：package.json 列於 `RELEASE_CONTENT_PATHS`，合併後判為 `RELEASE_CONTENT` 屬預期（`ops/ro-stack/tests/test-krm-rehearsal.mjs:46` 有對應測試），但代表只改測試入口也會觸發一次 release 認證流程。修正：在 PR 與 CONTROL_LOG 寫明需重新認證 release identity，或把 4 個 scripts 與工具本體一起合，只觸發一次 release content 變更。
+
+**LOW**
+5. 這些測試不會在 CI 執行：`npm test` 的 vitest include 為 `tests/**/*.test.ts`，未涵蓋 player-tooling；`.github/workflows/ci.yml:45` 只跑 `test-krm*.mjs`。修正：補上目標檔後在 ci.yml 加 `npm run test:tooling`，或在 PR 註明僅本機執行。
+
+**其他檢查無問題**：不需新依賴（`vitest` 已在 devDependencies），package-lock.json 不需更新；無 pre/post hook 被觸發；無既有 scripts 撞名；無正式環境目標、secret 或破壞性副作用。
+審查於 2026-10-14 16:09:36 開始、16:10:48 完成（台灣時間），worktree C:\Users\Administrator\.codex\tmp\r71 detached 9b7380b0，Read-deny 正式環境目錄，全程未讀正式環境目錄、未改檔、未 push、未 merge、未用本機憑證呼叫 GitHub API。建議不合併，待 Codex 補上工具檔或修正路徑後複審。
+
+## 2026-10-14T16:09:36+08:00 | G8L-184 | Web #71 release 路徑審查 START
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀工具，專案管家經 Codex Cli 管家指派。
+- 範圍：PR #71 head 9b7380b0（base 4a5a41aa，僅 package.json +4 scripts）release 路徑安全：scripts、依賴、lockfile、部署／KRM 流程影響。
+- 新 worktree C:\Users\Administrator\.codex\tmp\r71；任務檔含正式環境目錄禁讀並設 Read-deny。不 push main、不 force push、不 merge、不用本機憑證呼叫 GitHub API。
+- 稽核揭露：本筆 START 於審查完成後補記（16:18），時間為實際啟動時間。
+
 2026-10-14T16:15:30+08:00 | G8L-193 | item_db.yml 三方合併分析 START
 
 Refs G8L-193。來源為 itemdb-merge-run/PROMPT.md，專案管家 16:12 授權。launch.ps1 設定 model=gpt-6.1-sol effort=ultra service_tier=default，Fast 關閉。
