@@ -1,3 +1,11 @@
+## 2026-10-14T23:20:52+08:00 | G8L-220 | START PR #84 複審 P3 修正（Sonnet 隱藏窗）＋複審後合併
+- model=claude-sonnet-5-5 effort=medium（WMI ShowWindow=0，--strict-mcp-config）；起點 head f87f2cac
+- 依 專案管家 23:19 裁定：P2 repo 內無 web-publication-review-v6.json 產生腳本 → 不改檔，已在 PR #84 說明註記「發布時必須重新產生」
+- P3：inventoryIndex/itemId/amount 跳脫＋整數驗證；數量上限隨相關變更更新；名稱含 <script>／引號的跳脫測試；390px 驗證截圖 g2319-*
+- 修完一般 push，另開 Sonnet 唯讀複審；CLEAN 才以 connector 合併（專案管家核准），不部署；優先權低於部署工具、商店分頁、轉蛋 Native
+
+Refs G8L-220
+
 ## 2026-10-14T23:22:00+08:00 | G8L-216 | RESULT Step 1 PR #86 已開（head 2e0bd57a）
 - model=grok-bot-executor（Step 1 為中控直接修改；Opus MVP 視窗另跑後續類別）
 - 分支 fix/G8L-216-step1-smoke-nonblocking，base 93d699b4（main 已前進至 e5a943db）
