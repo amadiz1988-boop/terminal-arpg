@@ -1,3 +1,17 @@
+## 2026-10-14T11:31:46.930+08:00 | G8L-169 | PR_A REVIEW DISPOSITION / EXACT HEAD DELTA WAIT
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。Opus5.5 medium審查PR65舊head5e2af3a9：CLEAN（0 HIGH／1 MEDIUM／2 LOW），PR comment6160243456、CONTROL_LOG dad54575。現行head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a已普通push／exact remote PASS，完整本機CI531pass／0fail／1skip；待同head Opus delta CLEAN，未合併。
+
+MEDIUM處置NO_FIX，採審查方案B：此次原唯讀snapshot確認executor.lock.json不存在；pre-close再次唯讀核對，存在任何executor lock即STOP，不呼叫close、不改写／rename／接管鎖。reclaimStale:false維持。數秒寫入窗口若真kill或斷電，保留前綴與原鎖，明示STOP_RECOVER，由中控依證據處置，不自動重跑。屬PROMPT「Technical problems: decide them yourself」已授技術取捨。
+
+LOW CAS atomic gap處置NO_FIX：現行行為保留，canonical executor鎖與每步actor／dispatch／前綴核對維持。LOW已關閉重跑在Dashboard PID變動後fail-closed處置NO_FIX：正式執行後與後續新交易使用terminal／packet唯讀驗證，不重跑原close。
+
+5e2→d8差異只有SQL檢查改用既有readWebSqlState與一項封存契約回歸；真實admission的sql_contract指向封存HP60 bundle，原文件及證據未改。已在PR留言要求管家此exact head delta審查，舊head CLEAN不授合併。
+
+DEPLOYMENT／CLOSE／AUTHORITY_PUBLICATION=NOT_RUN；PRODUCTION_TOUCHED=NO；原lease ACTIVE fence42與drift OPEN維持。產品未推送項目無；全專案活躍分支完整數未確認，已知超額由管家協調；本run保留他owner工作。
+
+NEXT：每兩分鐘核對d8同head CLEAN → MERGE START CONTROL_LOG／Linear成功 → 固定expected head admin merge → 單交易authority → 唯讀pre-close（包括lock完全不存在）→ CLOSE START成功 → execute。Refs G8L-169。
+
 ## 2026-10-14T11:29:36+08:00 | G8L-188 | ARCHIVE60 START
 
 Linear = G8L-188；依 archive60-run/PROMPT.md 專案管家 11:25 指令封存 Web PR #60，轉蛋 fence43 finalize 後從 tag 重開 PR。
