@@ -1,3 +1,15 @@
+## 2026-10-14T10:15:09.708+08:00 | G8L-171 | gb-gacha28 TOOLING ENTRY GUARD START
+
+- apply結果STOP_RECOVER/G95_WEB_EXECUTION_FAILED_RECONCILE_RECEIPT，10:07:49.862至10:09:33.866台灣時間，104.004秒。FIRST_BROKEN_TRANSITION為canonical Web-only executor呼叫deploy-dashboard-manifest.ps1：executor確切傳入-V2Transaction，但該腳本ParamBlock沒有V2Transaction；子程序參數綁定拒絕，正式web intent/attempt存在，部署run_root與deploy-receipt不存在。沒有重跑apply或刪除attempt。
+- 範圍卡：來源PROMPT要求技術問題自主處理，工具修改提交PR後READY停止。最小修正為precheck/admit/seal前用Windows PowerShell AST檢查實際呼叫參數與腳本入口相容，沿用同一參數建構函式供precheck與invokeWeb，將缺參數明確回報；不補造V2執行流程、不接受無權威舊gate、不繞過lease/receipts。問題等級正確，預估4檔约150行含測試及現況說明。
+- REVIEW finding：V2入口缺參數=FIX_MINIMAL（新增seal前參數相容攔截）；現行PS缺V2owned gate/receipt路徑=RETURN_TO_USER（本PR明列仍須審核的正式執行整合，保留READY待審）；復製05584fe7歷史大型腳本=NO_FIX（會引入超出本批的舊runtime/lifecycle邏輯）。歷史Git證據僅用LAST_GOOD比對，不授予部署。
+- Production狀態：SEALED fence42，lease4ae56880-ce65-4d9e-acc9-e787bc0eec66仍ACTIVE，journal READY rev1；Web apply沒有成功收據，current正式Web維持74290a56ce7015c9b951f713f326bd6625ef9e22。本輪已寫入隔離test fixture與seal/intent/attempt治理證據，不能寫production_touched=false。Native不restart，玩家Web檔案未由失敗子程序修改；健康與完整preimage將再唯讀核實。
+- Git：PR61 merge cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11及pin/private/authority保留；修正重用原fix/G8L-171-private-assets-policy分支，先普通fetch/ff到latest origin/main，再精確提交推送與開PR；不新建worktree、不force/rebase、不合併新PR、不再次部署、不close/finalize租約。
+- 測試：Windows PS參數綁定isolated重現、實際入口缺V2參數的負向測試、相容入口正向/常用參數與rollback分支測試、既有Web-only/Browser/acceptancesource回歸。LIVE專用工具、TEST_PLAYER Browser與finalize NOT_RUN，品質數值NOT_MEASURED。
+- 新test account2000170與secret path C:\Users\Administrator\.ro-secrets\test-player.env已建立且ACL及登入preflight PASS；fixture準備後沒有執行dedicated-player-check，不會把fixture計入FEATURE_PASS。G8L-189固定憑證preflight後續項目已核讀。
+- 下一步：本筆control-log正常push與Linear同文核讀後最小source修正、bounded回歸、PR、READY停止，保留排他租約與全部事故證據。全專案進行中分支數未確認，model=gpt-6.1-sol effort=ultra。本筆日誌自身commit/push/Linear尚未執行。
+
+
 ## 2026-10-14T10:07:29.909+08:00 | G8L-171 | gb-gacha28 WEB APPLY START
 
 - 計畫正式操作：v2-seal成功回傳SEALED後，以PC10_G8L169_WEBCD9E_FORWARD_20261014、owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1、lease4ae56880-ce65-4d9e-acc9-e787bc0eec66/fence42執行canonical v2-apply --execute true。lease/fence已唯讀取自正式web-only-plan；seal尚執行中，未成功不apply。本筆push與Linear同文核讀成功後才套用。
