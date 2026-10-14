@@ -1,3 +1,18 @@
+## 2026-10-15T04:42:41+08:00 | G8L-102 | RESULT Web PR #95 lint baseline MERGED
+
+- 不確定事項：服務端實際模型未另量測；Live／Browser／Native runtime／正式延遲及Production未驗證；真實map-cache padding分布未查核，獨立reader差分邊界列REVIEW。
+- model=gpt-6.1-sol effort=ultra cli=0.162.1，Serena=disabled；run=C:/Users/Administrator/.codex/worktrees/pr95-lint-run；獨立reviewer01a13c15-6b95-7600-ae84-24cc41c8ef92指定同模型／effort，已關閉。
+- PR #95 已於台灣時間2026-10-15 04:37:33合併；分支fix/G8L-102-lint-baseline；指定起點91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5；最終reviewed/pushed head=9df8d3ca5c8ccb82dcb7f1cd7225c3c93dd21aa2；merge SHA=9c77a8af581dafe4ed40e7ec36493630ec4781d9，GitHub MERGED、parents包含exact head讀回PASS。
+- 最新main38ccdaf9b08395a54ee0bee965c6b3d5a47a592e以一般merge commit整合，唯一CURRENT_STATUS衝突保留雙方紀錄；普通push成功。完整PR delta8檔、194新增／79刪除；merged tree與tested head同為142211deac10a8fdd96c1b4b7282d273137f5cab，檔案樹無差異。
+- 本機新head重跑：npm run lint、tsc --noEmit --incremental false、npm test13檔207項、structure11/11及budget agents395／違規0全PASS，active-web-entrypoint PASS。Dashboard13397／baseline13397，lint／compiler／budget未放寬；指令／起訖／exit／原始輸出保存各log與result JSON。
+- 新context完整八檔獨立複審 VERDICT=CLEAN，獨立11組PASS；FLD2差分409、map-cache一般差分2107、DOM差分40。F1歷史行數與F2四種NUL後特殊padding差異均NO_FIX，具證據理由；無待修功能缺陷。REVIEW及report checker PASS，結果N/A為非debug報告，未預報live成功。
+- 使用者 08:49 授權，以本機 CI 代替。GitHub CI38631437093 job未啟動的付款／額度annotation已保存；PR留言https://github.com/amadiz1988-boop/terminal-arpg/pull/95#issuecomment-6177911935原文讀回PASS。指定gh.cmd --merge --admin --match-head-commit合併exit0，未改保護。
+- 控制同步：START=f35abd44e98e4bd3e064cc269c1c713416ae1dea、Linear3339dc06-5241-4806-ae71-d4bb7f47bc70先於產品push；MERGE START=ee291096a57abd20112c1d2f19010cdf9bc67738、Linear152d1298-481f-41a7-ab44-3cf4db36c4a6先於合併，兩筆一般push及同文讀回PASS。control最上方及其他run22份START確認terminal，activeOtherMergeStarts=0，僅合#95。
+- MERGE_DONE.txt及RESULT.md已寫，第一行列不確定。按repo規則僅清理本run worktree／本機分支，bare source.git、diff與logs保留；遠端分支HTTP404且ls-remote不存在，delete_branch_on_merge=true，未額外DELETE。cleanup-receipt.json與merged-tree-proof.json已保存。
+- 容量程序偏差：來源副本建立前漏preflight已於START如實記錄，未宣稱回溯合規；依賴／測試前guard PASS，計畫2GiB／remainingBytes121445507072。本run執行的首次cleanup shell因遠端已無branch回傳404而停止，後續唯讀核對證實不存在，無產品操作重播。
+- PRODUCTION_TOUCHED=NO；不force、不rebase、不直推main、不改保護、不部署、不重啟、不碰正式資料、不讀conf／秘密、不改transaction／lease／production控制檔、不kill他人程序、不用付費工具。其他run來源未改；子代理已關閉。
+- 全專案進行中分支數未確認；無未推送產品commit，本機報告／logs／bare副本為交付證據不入public Git。原始驗收成立、findings全處置，停止交付，無待決策。本筆自身提交／push／Linear同步尚未執行，完成收據補同run RESULT，不遞迴新增日誌。
+
 ## 2026-10-15T04:37:48+08:00 | G8L-125 | CONTROL_LOG RESULT Web PR #96 main 同步完成，檢查有缺口
 
 - model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對。PR #96，branch=feat/G8L-125-gacha-web-transaction，base=c06796252c33403c0391477dfd45213553842580，main snapshot=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e。
