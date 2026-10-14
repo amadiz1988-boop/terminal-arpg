@@ -1,3 +1,30 @@
+## 2026-10-14 18:52 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | RESULT
+
+STATUS = PREFLIGHT_SMOKE_FAILED / NOT_APPLIED
+MODEL = gpt-6.1-sol
+EFFORT = ultra
+START_COMMIT = 4ecf7d280e228f4d8233b34d4874f16bbe7302c6
+START_LINEAR_COMMENT = 26ab3a4f-6a14-4976-821f-c8e4f40f385c
+
+指定 TEST_PLAYER 帳號 2000170 正常登入 HTTP 200，既有角色 150111；ownership HTTP 404 ownership_not_found。18:46:44 以一般玩家入口 POST /api/automation action=start，正式回覆 HTTP 409 LEGACY_OPENKORE_MIGRATION_REQUIRED。沒有成功 SERVER_AGENT 掛機或擊殺證據。依使用者「任何步驟失敗」要求停止套用，未改正式 battle_conf.txt，未關閉或重啟 map-server，未將 HTTP 登入成功當作打怪 PASS。
+
+失敗保護已核：18:49:17 PID 5864 持續運作，map log 同時含 Server is 'ready' and listening 與 Successfully logged on to Char Server；database/login/character/map 全 true，當下 onlinePlayers=23。21 份載入 battle 設定檔全部原 hash；runtime 所有已讀值不變。卡片三項倍率 100，min=1/max=10000，5% 未上線。正式 battle_conf.txt SHA-256 7920d690e994884db2a03cf65a4c8d483d83832a053c3dff78ee20f787716203。
+
+公式證據：正式 Native 208b9d6a707b12015e4f155e7a628b782a25b94b，binary SHA-256 317bbed3f668fd3ff42668ca53782c25d7d8220009a7ca4678eaea912483c649 與 deployment state 一致。精確 SHA 原始碼 mob.cpp:4865 先套倍率，再 cap_value(min,max)；IT_CARD :6999 共用 card min/max。db/import 的 mob_db、mob_item_ratio、level_penalty 沒有 Body。未將 runtime upstream .git 的 e9850061 當作正式 binary source。
+
+抽樣計算：一般 Poring 1002/Poring_Card rate20、BOSS Mastering 1090/Mastering_Card rate1、MVP Doppelganger 1046/Doppelganger_Card rate1，倍率100且假設 min=max500 時皆 clamp 為500/10000=5%。同等級、非VIP、無裝備／狀態加成、PA=100 才有計算有效5%；此為磁碟＋source 計算，LIVE_5_PERCENT_ACCEPTANCE=NOT_RUN。
+
+偏離因素：mob_getdroprate :2856 在 clamp 後仍套裝備 class/race、SC_ITEMBOOST／SC_PERIOD_RECEIVEITEM_2ND、VIP、PA、Renewal 等級差。runtime LUK/PK/size/logarithmic 均0、PA100；VIP increase50，但 VIP_ENABLE 編譯旗標本輪 NOT_MEASURED，source 預設停用。Renewal Drop 表的50%修正會把5%降至2.5%；100%額外掉落 bonus 在無等級修正時會把5%加至10%。零率／ratio0來源、treasure、MvpDrops特殊獎勵、map/script新增來源与禁掉落途徑不屬一般卡片 clamp 的全情境5%保證。詳細來源與表值見 LIVE.md、samples.json。
+
+熱重載：reloadbattleconf 比較 min/max 並呼叫 mob_reload；正式 console off，既有 PA fixture self-scoped 清單沒有該全域指令。因冒煙前置已失敗，未執行 reload 或指定 graceful restart。
+
+ROLLBACK = NOT_REQUIRED，設定未套用。本 run 原檔精確副本 C:/Users/Administrator/.codex/worktrees/cardrate5b-deploy-run/battle-conf-before.bin，hash 同上；完整回復命令列於 RESULT.md。沒有修改其他 worktree、main、branch protection、transaction/lease、Native #5、產品程式碼或其他正式設定。
+
+REVIEW_DISPOSITIONS = RETURN_TO_USER：測試角色需合法 SERVER_AGENT 准入，修復會超出本次卡片兩行設定；RETURN_TO_USER：若要求所有玩家情境有效率恆5%，需變更擊殺時計算，超出設定單項部署。FIX_MINIMAL：只修正本 run source 證據末尾換行，重新與精確 Git object 比對通過。
+NEXT = 先恢复合法 TEST_PLAYER SERVER_AGENT 打怪條件，再重做本單項部署；本次失敗處置完成，5% 目標未達成。
+EVIDENCE_ROOT = C:/Users/Administrator/.codex/worktrees/cardrate5b-deploy-run
+EVIDENCE = LIVE.md、smoke-start-preflight.json、runtime-final.json、service-final.json、samples.json、source-provenance.json；RESULT.md 在 CONTROL_LOG push 與 Linear RESULT 發布後補上精確 commit/comment id。
+
 ## 2026-10-14 18:41:35 +08:00 | G8L-212 | Web PR #72 唯讀差異複審 3 START
 
 model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1 與使用者派工。範圍為 amadiz1988-boop/terminal-arpg PR #72，04cb46ec..fb4b61df；產品 worktree 固定 head=fb4b61df280193c34a718fa2e9527ca2c324b39b，main 對照=e4fa1ed3。
