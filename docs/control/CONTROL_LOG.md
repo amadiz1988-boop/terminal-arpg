@@ -1,3 +1,13 @@
+## 2026-10-14T17:35:45+08:00 | G8L-197 | PR #69 獨立 sol 差異複審 START
+
+- 執行設定：model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1；授權：專案管家。工作目錄：C:/Users/Administrator/.codex/worktrees/pr69-delta3-run。
+- 審查範圍：b6d768675443e97d2284a11c5912083830896188..6ce8cd4452e420181b8fb3f05f74227d11e44b11；產品分支 fix/G8L-197-merchant-reason-messages，ro-wt detached head。核對四檔 57 新增／11 刪除、固定 IMPORT_MODULES 修法與測試有效性。
+- 驗收：classifier、CONTINUATION_SELF_CHECK_PIN、workflows 及測試略過條件保持契約；完整本機 CI 與指定 main e4fa1ed35286f02c1dd7a41d59d2588e73702af1 比較，無額外失敗才記 LOCAL_CI_PASS；交付 review.txt 與 RESULT.md、CLEAN／NOT CLEAN 及具名 finding。
+- 已完成：交接資料、AGENTS.md 與範圍守則讀取；容量 preflight PASS；確認 ro-wt head 與 main ref。差異審查與本輪 CI 尚未執行。
+- 日誌：隔離 control-wt 的 control-log 分支，UTF-8 置頂、單檔 commit -F；本筆提交及推送尚未執行。日誌推送核讀成功後，同文留言 PR #69 與 Linear G8L-197。
+- 邊界：唯讀產品審查；不改程式碼、不 merge、不 deploy、不讀正式機目錄、不使用本機 credential 呼叫 GitHub API、不終止他人程序；保留 bc9a3a33 與 _tmp_clog.md。
+- 下一步：核對差異、獨立重跑 head／main CI，寫入 RESULT 並依同一同步順序交付。待決策事項：無。全專案進行中分支數未盤點。
+
 ## 2026-10-14T17:34:00+08:00 | G8L-184 | PR #70 Opus NOT CLEAN 修正 RESULT：LOCAL_CI_PASS，待差異複審
 
 model=gpt-6.1-sol effort=ultra；設定來源 pr70-opusfix-run/launch.ps1。授權：專案管家 17:13（台灣時間）。START CONTROL_LOG=14060e3ef3b1342ca3deedebb77aaed9cb9fd38c；Linear START=d39613a3-2601-4c33-a448-4a8ca408b4a4。
