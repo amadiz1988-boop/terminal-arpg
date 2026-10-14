@@ -1,3 +1,11 @@
+## 2026-10-15T00:31:00+08:00 | G8L-227 | START 正式機故障：世界樹服務進入卡在「服務尚未就緒」
+- 根因：Native 拒絕 service_enter reason=SERVICE_ENTRY_COMBAT_RESTRICTED（cid 150075 掛機戰鬥中）；前端無對應訊息、重試無上限、錯誤畫面無法關閉
+- 只改 Web：service-entry.mjs、service-entry.css；分支 fix/G8L-227-service-entry-combat-restricted（基於正式機版本 c6209b4c）
+- 部署依使用者單項流程（舊部署工具已停用）：只備份被換的兩個檔，前端檔不需重啟
+- 不碰 Native、DB、部署工具／收據
+
+Refs G8L-227
+
 ## 2026-10-15T00:27:12+08:00 | G8L-125 | START Web 接續 Native 定案對接與日誌編碼補正
 - model=gpt-6.1-sol effort=ultra，依本 session turn_context 核對；工作目錄 g125-web-native-sync，run 目錄 g125-web-run。
 - 工作內容：接續 700d4e1cccdfd362c3eada234f4340def87f25e3，對齊貨幣 60000、10 連抽逐抽計價、週一 00:00 台灣時間與定案卡片政策；沿既有 Native 單格 payload、收據、佇列與回讀。
