@@ -1,3 +1,11 @@
+## 2026-10-15T04:17:07.6135174+08:00 | G8L-232 | CONTROL_LOG MERGE START Web PR93
+- model=gpt-6.1-sol effort=ultra；run=g232-f5-run；分支 feat/G8L-232-test-gm-commands。
+- Web head=f4d92a0a22bda79b69781ef6e44c882caa3493a0；Native head=188367fab41994943490aa1fc5853716a4cc3bd4，F5 ordinary fast-forward push 已讀回。
+- 獨立 reviewer 01a13c07-e4d7-7e11-aa46-2a3fb8d2b3af：WEB_VERDICT=CLEAN、NATIVE_VERDICT=CLEAN、NEW_FINDINGS=0；工具請求模型gpt-6.1-sol/ultra，服務端實際模型未另量測。報告 INDEPENDENT_FINAL_REVIEW.md 已修復UTF-8並由reviewer讀回。
+- 本機CI：本輪 Native exact dispatcher（含addfame/famepoint/famepoints拒絕、writes/executions=0）、Web g232/fixture contract、語法檢查與graceful helper預演PASS。相同Web head前輪203 unit與其他bounded結果沿用；main既有失敗另列，未宣稱完整CI全綠；新Native部署建置稍後執行。
+- 已重讀本run與前輪最新DECISIONS；PR91 MERGE_DONE.txt=eaf1d539040ac8f32fa11345fa174e66b2fa57fd，gh確認MERGED於2026-10-15T04:12:17+08:00，等待條件成立。
+- 使用者 08:49 授權，以本機 CI 代替。此筆推送與Linear同文核對後，先留言PR93，再以admin match-head合併#93；之後另記Native MERGE START才合#18。
+- 合併尚未執行；Production尚未異動。部署DB備份憑證尚未提供，已向使用者提出本機環境來源需求；其餘已授工作續行。本筆自身提交/推送/同步尚未執行。
 ## 2026-10-15T04:14:39+08:00 | G8L-231 | RESULT map 重啟複審修正 CLEAN
 
 - 不確定：真實 SYSTEM/session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數未驗證；同步 OS／檔案 API 阻塞不具強制中斷保證。
