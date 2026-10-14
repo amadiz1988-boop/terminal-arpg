@@ -1,3 +1,29 @@
+## 2026-10-14T17:16:00+08:00 | G8L-184 | Web PR #70 release 路徑審查 RESULT：NOT CLEAN
+
+時間：2026-10-14T17:16:00+08:00（台灣時間）。執行者：Claude Code CLI，model=claude-opus-5-5 effort=medium。START：CONTROL_LOG ad4b4ad1。
+head：c7580ee239e02013556b907a055b25ef752f9982，對照 main 4a5a41aa；唯讀 detached worktree .codex\tmp\r70，未讀正式機目錄、未跑測試。
+結論：NOT CLEAN（0 HIGH／2 MEDIUM／2 LOW）。
+
+#71 五項處置：
+- HIGH 1（vitest.config.mjs 不存在）：RESOLVED，ops/ro-stack/tests/player-tooling/vitest.config.mjs 已存在，對應 6 個 *.test.ts。
+- HIGH 2（test-tooling.mjs 不存在）：RESOLVED，檔案與 protocol／latency／trend 子命令、--mode source、所有 import 均存在（test-tooling.mjs:144、228-229）。
+- MEDIUM 1（與 test/G8L-184-test-tooling-v1 的 package.json 衝突）：NOT RESOLVED（見 M2）；HEAD 本身無重複 key。
+- MEDIUM 2（額外 RELEASE_CONTENT 重新認證）：NOT RESOLVED（見 M1）。
+- LOW（CI 未跑這些測試）：RESOLVED，ci.yml:29-30 於 npm ci 後執行 npm run test:tooling，Node 22 符合 engines，非零退出會使 job 失敗。
+
+發現：
+- M1 package.json:14-17：KRM 規則 ops/ro-stack/krm-tooling-continuation.mjs:26 把 package.json 列為 RELEASE_CONTENT（:37 分類、:77 回 RELEASE_CONTENT_CHANGED），合併後 pin 在此之前的 tooling continuation 都會被拒、需重新認證 release identity。前一 commit 906403e3 原本刻意隔離 package.json，c7580ee2 重新引入，但 docs/CURRENT_STATUS.md、TEST_TOOL_MANUAL.md 未記錄（PR 內文有提 DECISIONS_1611）。建議：拆出 package.json 4 行另開 PR 並讓 CI 直接呼叫 vitest，或在 CURRENT_STATUS 寫明合併後必須重新認證並列受影響 pin。處置 RETURN_TO_USER（由中控裁定）。
+- M2 package.json:15-17：origin/test/G8L-184-test-tooling-v1 在同位置有同名 3 個 key（test:player-protocol／latency／latency-trend），值指向 HEAD 不存在的 scripts/test-tooling.mjs，先後合併會文字衝突，誤選舊值會讓 3 個腳本失效。建議封存／關閉該分支，標為已被 #70 取代。
+- L1 ops/ro-stack/tests/player-tooling/test-tooling.mjs:176-178：production-gate 子命令寫死正式機 ro-stack 路徑且不可覆寫（唯讀、無 CI／npm 呼叫）。建議改成必填 --root。
+- L2 docs/CURRENT_STATUS.md:5：仍寫「本輪僅本機提交」與分支 fix/G8L-184-tooling-redo，與已推送的 PR #70 不符。
+
+release 路徑：無執行期程式變更；dependencies／devDependencies 未新增，package-lock.json 未變；新 npm 腳本皆唯讀或 --mode source，SQL 寫入需 --execute＋g8l_test_* 才可；根目錄 vitest.config.ts 不重跑 player-tooling。
+
+遠端 Actions FAILURE（GitHub connector 讀取，未用本機憑證）：run 38537053774／job 115762373428，head c7580ee2，2026-10-14 16:42:43–16:42:45（台灣時間）僅 2 秒，steps=[]、runner_id=0、runner_name 空，job log 回 404（log 未產生），check run 有 2 個 annotation（connector 無法讀全文）。判定：job 未分配 runner、未執行任何步驟，屬 Actions 帳號／額度層級問題，不是程式失敗；與 CONTROL_LOG 17:02:23 的診斷一致。需倉庫擁有者到 Actions 頁面看 annotation／billing 後才能重跑。
+
+未 merge、未 push main、未 force push。
+
+Refs G8L-184
 ## 2026-10-14T17:09:50+08:00 | G8L-197 | PR #69 CI-H1 與 KRM 差異修正 START
 
 時間：2026-10-14T17:09:50+08:00（台灣時間）。model=gpt-6.1-sol effort=ultra，設定來源為本 run launch.ps1；依專案管家 17:07 授權執行。
