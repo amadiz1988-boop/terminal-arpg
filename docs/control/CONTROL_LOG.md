@@ -1,3 +1,17 @@
+## 2026-10-14T16:42:26.067+08:00 | G8L-171 | DECISIONS_1603 ROOT FIX LOCAL_CI_PASS AND OPUS REVIEW NEEDED
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=082363339c61738ae0a202646eb1a7d010429e3c；普通push及remote exact核讀PASS。START=73d22a959c88446a8bf29e6ce7996d3bd08c4cf6，Linear=7b879165-0329-4afa-8176-eca0c948c7c9，同文核讀PASS，新產品head推送前完成。
+DECISIONS_1603 ACK，b9c4db46 NOT_CLEAN保留，禁止合併舊head。FIX_MINIMAL：保存prechange／watchdog原值／本次新目錄；FILE_REPLACEMENT、DASHBOARD_START、candidate health／caller proof及publication失敗，停止owned candidate、完整還原preimages、重啟舊Dashboard並驗證health及caller survival，恢復watchdog，原operation維持失敗。回復失敗收據保存實測Dashboard及watchdog狀態。
+正式v2-recover-web-payload入口沿用canonical authority、sealed admission、同交易active lease／fence與exclusive executor claim；原executor PID必須ESRCH，原attempt／dispatch及完整staging／backup／prechange hash完整，無deploy-receipt亦可接續。成功重跑重新驗證同一receipt及live caller ownership；中斷接續接受candidate／preimage／已刪ADD，禁止重放candidate、手改journal／lease。人工程序與實際入口一致。
+LOW均FIX_MINIMAL：回復及finally豁免forward PayloadBudget並保留ownership；legacy無後綴gate以同交易mkdir後claim證明owner，ESRCH AND 30秒逾時才回收，missing／older claim無法辨識owner保持BUSY；post-fsync失敗只移除精確本writer bytes的新收據，成功收據仍存在不另寫failure；清理snapshot精確列出的空目錄，foreign非空及reparse拒絕；補start／health／recovery失敗與watchdog可觀察fixture。
+本輪13檔357增60減；PR相對main4a5a41aa為23檔1045增66減。scope未超過原估兩倍。M4營運條件仍於CLEAN merge後先登記新canonical SHA，再唯一唯讀preflight全綠；不以source／fixture結果替代Production證據。
+LOCAL_CI_PASS=082363339c61738ae0a202646eb1a7d010429e3c；完整.github/workflows/ci.yml Windows本機對應，Node22.23.3，npm ci PASS，KRM582 total／581 PASS／0 FAIL／1 SKIP，structure-budget PASS，offline Player matrix PASS，4 runnable steps PASS。台灣時間2026-10-14 16:39:50至16:41:18，88秒；evidence/prb-hardening-v6/summary.json，KRM log SHA256=b05a525089361896c76f4ba05f04c5412b133d75de7a13d177ceb4db516bd096。
+直接fixtures：decisions1603-entry-new.log 10PASS；decisions1603-node-first.log 71PASS。PowerShell正式入口／partial重入實跑，Node proof predicates及拒絕實跑，完整Node coordinator Production path未實跑。ci-prb-v6-capacity.json事前PASS，free238771458048 bytes／reserve100GiB／maxAttempts1。v4歷史容量先後偏差保留，未改寫。
+沿用exact tracked checkout，scripts/__pycache__/依任務保留；runner Fresh detached文案不適用，以identity.json／gitStatusAfter為準。GitHub Ubuntu image及npm cache action未重現；來源／offline fixture不計Production或正式Player PASS。
+本條CONTROL_LOG單檔UTF8 commit -F／push前git pull --rebase／普通push／push後conflict marker檢查與Linear同文待執行；成功後PR記LOCAL_CI_PASS、重寫OPUS_REVIEW_NEEDED.txt，Opus claude-opus-5-5 medium待專案管家派送。每3分鐘核PR comments及CONTROL_LOG，最多120分鐘；pending不推產品。exact CLEAN後MERGE START雙同步、08:49授權留言、admin merge、MERGE DONE。
+fence43前條件：新canonical SHA重新登記recovery_continuation；唯一唯讀preflight全綠；無殘留gate／舊executor.lock.json；核舊lease4ae56880歷史owner及新fence43 owner。35788活PID或BUSY立即STOP／BLOCKED.txt。新transaction／新lease，舊fence42不重用、不手改。
+Production／正式Browser／TEST_PLAYER／fence43 stages=NOT_RUN，玩家latency=NOT_MEASURED。產品source未推送0；run artifacts本機及指定保留__pycache__。本任務產品分支1，全專案活動分支未確認；待人類決策無。
+
 ## 2026-10-14T16:36:04+08:00 | G8L-193 | Native #9 9e22671d 差異複審 RESULT：NOT CLEAN
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium，唯讀，worktree C:\Users\Administrator\.codex\tmp\r9d（detached 9e22671d），未讀取正式環境目錄。START 39b0d44b。
