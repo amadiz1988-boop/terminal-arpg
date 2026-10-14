@@ -1,3 +1,13 @@
+## 2026-10-14T17:18:52+08:00 | G8L-184 | PR #70 Opus NOT CLEAN 修正與 G8L-197 作廢檢查 START
+
+model=gpt-6.1-sol effort=ultra，設定來源：pr70-opusfix-run/launch.ps1。授權：專案管家 2026-10-14 17:13（台灣時間）。
+工作目錄：pr70-opusfix-run/web；detached head=c7580ee239e02013556b907a055b25ef752f9982；目標分支 fix/G8L-184-tooling；本機 CI 固定比較基準 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。
+已讀 CONTROL_LOG 3bdc35d67193ab0f224e87c9898b7bc26a915254 與 PR #70 留言 6164945571 原文。範圍：先搜尋 Claude 的 G8L-197/#69 未對應 RESULT 的 START，按授權新增作廢紀錄；M1 還原 package.json 到 906403e3、CI 直接呼叫 vitest、另立後續卡；M2 核對 archive tag 與分支及使用引用；L1 production-gate 必填 --root 並測試；L2 更新 CURRENT_STATUS。
+驗收：package.json 對 906403e3 diff 為空；封存分支無遠端／本機使用與 CI/workflow/docs 操作引用；--root 缺值明確退出；完整本機 CI 失敗集合不多於固定 main；fast-forward 推送及 RESULT/差異複審交付。
+CONTROL_LOG checkout 位於本 run/control-log，獨立稀疏 clone 的 control-log 分支，避免改動舊 pr70-fix-run 工作樹。容量 preflight PASS，預估新增 32 MiB。產品代碼尚未變更／提交／推送；測試尚未執行；本筆 log 推送尚未執行。
+推送規則：git push origin HEAD:fix/G8L-184-tooling，推前核遠端 head 為本 run 祖先。正式機目錄不讀寫；無部署、無合併、無 force push、無 main 推送、無付費工具、無本機憑證 GitHub API。
+下一步：先推本筆 START，核對遠端與衝突標記，再將原文同步 Linear；其後先做 B，再做 A。待決策事項：無新增；package.json scripts 延至轉蛋上線後、與下一次重新認證一併處理。
+
 ## 2026-10-14T17:12:25+08:00 | G8L-193 | Native PR #9 第二輪修正 RESULT：SOURCE_READY_FOR_REVIEW
 
 model=gpt-6.1-sol effort=ultra。授權：專案管家 16:40（代使用者）。分支 fix/G8L-193-afk-loop；head=c3e8194096099235f6337ff2da13e81cfd4d2f1e；固定 main 基準=def4c7dfeeff6e6447d232df9150274dd55de54e。一般 fast-forward push 已核本機／遠端／GitHub PR head 相同；PR 保持 OPEN、未合併。修正提交 d3e7938，乾淨合入固定 main 的 G8L-205，沒有推 main 或改保護。
