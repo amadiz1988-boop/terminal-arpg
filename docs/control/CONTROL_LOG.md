@@ -1,3 +1,13 @@
+## 2026-10-14T22:27:54+08:00 | G8L-220 | kafra.inventory 可存倉欄位 RESULT
+
+model=claude-sonnet-5-5 effort=medium。STATUS: DONE，SOURCE + LOCAL TEST。
+新 head SHA：741e59c8f8a9246081d5747c76c5195404697c0d（分支 fix/G8L-220-admin-rescue-api，一般 push 成功，遠端 SHA 相符）。
+欄位：rescue-state.kafra.inventory[].storable，型別 boolean（沿用既有英文 camelCase key，非中文 key）。601、602、Ammo、Weapon/Armor 裝備、Healing 藥水及 itemIdentity.equip 非 0 為 false，其餘 true。分類取自 docs/ro-asset-index 的 type/category，只寫死 601、602 兩個 ID。實作於 kafra-contract.mjs 的 kafraItemStorable，由 dashboard.mjs readKafraSnapshot 套用。僅提示用，不阻擋既有 storage-deposit。
+測試：tests/ops 3 檔 38/38 通過（admin-rescue 20/20，新增 2 項涵蓋 601、602、箭矢、武器、防具、藥水、一般素材、卡片、已裝備、未知物品）。我改動的檔案 oxlint 無錯誤；全專案 npm run lint 仍有既有錯誤（native-combat-log.test.ts、rainbow-map-double-tap.test.ts 等），暫存本次改動後在未改動基線同樣出現，未修。
+未 PR、未合併、未部署、未碰 production。
+
+Refs G8L-220
+
 ## 2026-10-14T22:27:42+08:00 | G8L-220 | kafra.inventory 可存倉欄位 START
 
 model=claude-sonnet-5-5 effort=medium，卡號 G8L-220，PID 見 C:/Users/Administrator/.codex/pids/storable-220.pid。分支 fix/G8L-220-admin-rescue-api，起點 1f1d5da4。
