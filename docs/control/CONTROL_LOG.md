@@ -1,3 +1,13 @@
+## 2026-10-14 23:20 +08:00 | G8L-226 | RESULT 攻擊音效標準化（短劍誤播拳擊音）
+- model=claude-sonnet-5-5 effort=medium。STATUS: DONE（SOURCE + LOCAL TEST），未做 live 與 Browser 驗收，未部署。
+- Web feat/G8L-226-attack-sfx：52d0b5a88cb9fd5eab824279b1724a38dfee92b1，一般 push，遠端 SHA 相符。Native 無變更（無分支推送）。
+- 根因：app.js currentWeaponSoundProfile 只靠右手物品名稱關鍵字，且裝備暫時為空或名稱無關鍵字（如沙漠風暴）時走職業表（無二轉職業）回退到拳擊音。
+- 修正：新增 attack-sfx.js，優先用資產索引 weaponType，其次名稱，裝備暫空時沿用上次武器；app.js 淨減 14 行。
+- 測試：scripts/test-attack-sfx.mjs 通過；structure budget PASS；test-canonical-web-offline 17 項中 5 項失敗，皆為缺少 skill-ui-assets／技能圖示／Native 原始碼斷言的既有環境問題，與本變更無關。
+- 未 PR、未合併、未部署、未碰 production、Linear 未留言。本筆日誌 SHA 在對話回報。全專案進行中分支數未確認。
+
+Refs G8L-226
+
 ## 2026-10-14T22:52:00+08:00 | G8L-222 | START 合併 Web PR #78（UI）+ #82（後端）為單一 PR #78，UI 接真實 GET /api/config
 
 - model=claude-opus-5-5 effort=medium（隱藏窗，Claude Code），worktree supply-slider-ui-run，分支 feat/G8L-222-supply-weight-slider-ui
