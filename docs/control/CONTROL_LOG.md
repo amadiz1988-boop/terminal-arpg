@@ -1,3 +1,17 @@
+## 2026-10-15T01:03:00+08:00 | G8L-125 | BLOCKED Web 定案對接與 CI 結果
+- model=gpt-6.1-sol effort=ultra，已核對本 session turn_context；run=g125-web-run，工作樹 g125-web-native-sync。
+- 工作內容：接續 700d4e1c，完成 60000、709 張 CONFIRMED 卡、1／10／50、每次 1～50 張、無每日與週上限、鑲卡／綁定／租借排除；以既有 Kafra Native 格位選卡與權威讀回，十抽預覽逐抽計價及週一 00:00 台灣時間重置。LIVE 價格與 admission 仍由 Native 提供。
+- 分支與 SHA：目標 feat/G8L-125-gacha-web-transaction；本地 detached checkpoint b1d049caf8149fca5230704ad8213e772899a638，遠端仍 700d4e1cccdfd362c3eada234f4340def87f25e3。沒有新增 worktree 或產品分支。
+- 推送結果：產品未推送，因本次明文要求 CI 全綠後才 fast-forward push；沒有 force push、直推 main 或更改保護。日誌自身最終 SHA／推送與同步結果提交後於 RESULT.md 及對話回報。
+- PR：Native #16 已存在，head 2899b0bbc43388cd2bad47b6f1e51c5a2a200827；Web 未開，原因為 CI 未全綠與新 head 未推送。沒有新增 PR 群組，全專案進行中分支數未確認。
+- 部署：未執行，沒有 merge、restart、正式機、部署工具或部署收據變更。
+- 測試：structure PASS；Vitest 137／137 PASS；gacha transport／HTTP／client 13／13 PASS；Web 6／6 PASS；完整 KRM 607 PASS／2 FAIL／1 SKIP（610 tests、33 files）；lint FAIL 9 errors。九項 lint 位於未變更的 local-ingest-exclusion／native-combat-log 測試。KRM 是舊 pin 至 runtime head 的 HP60 rehearsal 與 tooling continuation 拒絕，沒有重釘 pin 或削弱 guard。
+- Browser：本地 synthetic fixture 桌機／手機各 CONFIRMED 與 UNCERTAIN，共四情境 PASS，無頁面例外與橫向溢位，Browser／listener／profile cleanup PASS。轉蛋頁載入 62.0～64.6 ms、fixture API p50 2.9～13.3 ms／p95 54.5～267.1 ms、操作 155～202 ms、long task 0、headless fixture FPS 21.3～25.9；正式首頁、API、操作與掉幀 NOT_MEASURED。fixture 不作真實玩家或 Native runtime PASS。
+- 阻擋：readGachaEntry 的 readNative 預設 null，Native wallet／prices／admission 讀模型尚未接入。Native #16 明列 draw executor、持久帳號週計數與 draw CONFIRMED 收據未完成，dispatcher 回 GACHA_DRAW_EXECUTOR_PENDING；Web available 持續 false。
+- 下一步：Native owner 交付確切讀模型與 draw 契約；Grok Bot 協調既有 lint，Opus 處理部署工具的 KRM pin／fixture 邊界。CI 全綠後重新讀 DECISIONS／CONTROL_LOG、核遠端無分歧，再推本卡分支；若開 Web PR，兩 repo 重新計數，G8L-125 Web＋Native 算同組。
+- 待決策事項：沒有新增遊戲方向。scripts/__pycache__ 是本輪未提交測試產物；自動審核拒絕清理，回傳 blocked by policy，已保留且沒有繞過。完整來源、review 處置與未完成事項見本 run RESULT.md。
+
+
 ## 2026-10-15T01:05:00+08:00 | G8L-227/G8L-197/G8L-228 | START Codex Cli 管家 executor：專案管家 00:56/00:57 決策執行
 - model=grok-bot-executor effort=medium；直接終端作業
 - G8L-227 Web：fix/G8L-227-world-tree-combat-entry 5fee3ca8 fast-forward 推到 #91 分支 fix/G8L-227-service-entry-combat-restricted（b951bf0d→5fee3ca8），改 PR 標題/說明，不 merge
