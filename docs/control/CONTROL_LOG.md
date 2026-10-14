@@ -14564,3 +14564,8 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - FAIL_BASELINE：商人 fixture 缺 item_identification helper include；精鍊來源 legacy accepted snapshot invariance。相關來源與 def4c7df 相同，精鍊 baseline 重播同 assertion，均 NO_FIX。真實 DB/picklog/runtime/Browser/Production/GitHub CI=NOT_RUN。
 - 未決 #2、#5-10、#12、#14-15、#17、#19 持續 TODO/null/disabled；picklog 實寫與成功交易待政策定案。NoAuction：Native 原生已讀，指定 Web checkout 缺 service，fallback 專案寫入端 UNKNOWN，僅筆記。
 - 契約已同步 g125-web-run/NATIVE_CONTRACT_DRAFT.md，SHA256=eed8e5e3efbcd1c28ecd11a096fa7a4ab3ed7754e6a1180d67f22589a5d149c4；RESULT.md 已寫；DECISIONS_2013_FREEZE 已讀，本 run 無 merge/部署/GM 發放/服務重啟，所有自己啟動程序正常退出。
+
+## 2026-10-14 21:06 | G8L-222 | 補給負重拉桿 START
+使用者 21:00 核准規格；使用者 21:01：排在 G8L-193 之前，優先做（Linear Urgent）。
+模型：gpt-6.1-sol，effort=ultra。worktree supply-weight-slider-run，分支 feat/G8L-222-supply-weight-slider（基於 main 6678ce85），PID 18096。
+範圍：每藥水「佔最大負重 %」設定持久化、伺服器端總和上限（預設 80%）、補給先存倉再算瓶數、測試、API_SPEC.md 給 Claude。本機 commit，不 push、不開 PR。Web 拉桿 UI 由 Claude（Opus）負責，先給使用者看桌機與手機截圖。
