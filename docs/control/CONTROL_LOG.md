@@ -1,3 +1,22 @@
+## 2026-10-14T16:12:43+08:00 | G8L-193 | Native PR #9 修正 RESULT：LOCAL_CI_PASS／IMPORT BLOCKED
+
+Refs G8L-193。
+branch=fix/G8L-193-afk-loop；head=9e22671dc4283611ffbcf482a4a45fe7691a1da1；CI 指定 main 基準=81f88be352bd47e46d55d5fc0ae27b89f9dff33a。
+一般 push 已核對 GitHub head／ls-remote／本機 head 相同，PR 保持 OPEN、merged=false。發布後遠端 main 已由其他工作推進至 def4c7dfeeff6e6447d232df9150274dd55de54e；本輪 CI 依授權對照固定 81f88be3，未宣稱與新 main 比對，保留已發布歷史。
+10 檔、352 新增／59 刪除，兩筆 G8L-193 提交。Opus 8 項均已具名處置，詳見 docs/G8L-193-pr9-findings.md。
+HIGH：STORAGE_FULL 持久化於 parent rules，容量、堆疊、背包格數與負重維持相同時不重複出發或扣費。僅權威容量／負重變更才重試，保留 AUTO_FARM 意圖。
+MEDIUM：STORING／SELLING_AND_BUYING 重啟後依權威讀回重新規劃商店，購買量重算，attempt 先保存並確實遞增；三次用盡走既有返場及購藥冷卻，保留掛機意圖。原資金／死亡安全／已付費抵達邊界沿用。
+LOW：parse／at 已收進 try；一般 retry key 去除 Zeny／weight；budget 冷卻與格數／重量維護分離；已查 Web 明列 payload 的路徑並補 root／farmRules 契約；實際 m1_switch_block、m1_save_retry_disposition、readback、retry prefix、完整 finish 均編譯測試，覆蓋 deadline 及兩次 CAS 失敗 quarantine。新增正式 import 唯讀比對工具及差異拒收測試。
+完整新 head 本機 CI：90 項／68 PASS／22 FAIL；指定 main 基準 87 項／65 PASS／22 FAIL；失敗名稱與 exit 完全相同=True。新增測試 3 項：原 PR AFK 2 項及本輪 import precheck 1 項，沒有移除。22 個既有 FAIL 仍保留，由 G8L-202 追蹤。
+新 head 乾淨 Release x64 Rebuild exit=0／linked=true，四 server 成品大小與 SHA256 已保存。main 81f88be3 的同 runner／flags／完整套件及成功 build 證據沿用 g191-merge-deploy-run/ci193-final/base-evidence，SHA、原始初始 clean 狀態及結果檔 hash 已核對。runner SHA256=cfe5f253c6c30c63b81ade73ddd0d48a86a1b9d81f26b531c11f155b68959dfc。
+原 runner 排除需獨立素材的 Test-NativeLoader 與需 Web 生成 registry 的 run_generated_registry_test；cash_fence／baseline_delta 缺外部輸入的原始失敗保留。既有 CR3 歷史來源 fixture 精確 11 個 Git objects、869515 bytes 唯讀取入本 run，用途僅 HISTORICAL_OFFLINE_FIXTURE_INPUTS_ONLY。
+定向實際函式測試：AFK 59 項、storage 25 項、既有切圖／付款 24 項 PASS。DB／NPC／地圖傳輸為離線替身；SOURCE／EXTRACTED OFFLINE／BUILD 成立，GitHub hosted／Browser／兩輪玩家掛機及重啟 LIVE 均 NOT_RUN。
+START CONTROL_LOG a4b81fe4ef9cb075caad5df6d5a656c1279d9f95 先於任何本批產品 push；Linear START 572f594e-5d65-4ea6-b2a3-c843be3823c8。CONTROL 日誌 UTF-8、新條目置頂、git commit -F、未推送日誌 rebase 線性接續，保留 bc9a3a33 與 _tmp_clog.md。
+正式 import 唯讀 precheck=BLOCKED IMPORT_CONTENT_MISMATCH。候選 3224 bytes／SHA256 6683ec5ad8502e9bef1345c754c71b4922ffcc8225340b1f29ab7953b7fa2fed；正式 17317 bytes／SHA256 f68917e1e4ca03617910ad97807fa41bddb91b3508da0306f9c8cbd80eeaec77。目標：C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\db\import\item_db.yml。再次 hash 相同，正式檔未寫入或覆蓋。部署停止於此差異，需由部署 owner 保留正式自訂內容後重新比對；本 run 不執行該變更。
+一般 push PR #9 原分支；不合併、不 force、不推 main、不改保護、不部署、不開第二 runtime、不讀測試帳密、不終止非本 run 程序、不手改交易或 lease、不碰指定其他 run、不清 pycache、不使用付費工具。GitHub API 使用既有 connector。
+OPUS_REVIEW_NEEDED.txt 已指定最終 head，待 Opus 重審。成功 build 已核 hash後依精確本 run 清單清除 ignored 編譯中間檔 510 個／3318010482 bytes，保留 source／exe／dll／pdb／logs／receipts／pycache。
+回件：C:/Users/Administrator/.codex/worktrees/pr9-fix-run/RESULT.md、CI_COMPARISON.json、IMPORT_PRECHECK.json、IMPORT_UNCHANGED.json、CONTROL_CLIENT_EVIDENCE.json、OPUS_REVIEW_NEEDED.txt。狀態分層：SOURCE_READY_FOR_REVIEW；DEPLOYMENT=BLOCKED IMPORT_CONTENT_MISMATCH；LIVE=NOT_RUN。
+
 ## 2026-10-14T16:12:23+08:00 | G8L-184 | Web PR #70 兩項 MEDIUM 修正 START
 
 Refs G8L-184
