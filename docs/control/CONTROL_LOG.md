@@ -1,3 +1,16 @@
+## 2026-10-14T08:37:01.562+08:00 | G8L-105 / G8L-106 | SOURCE DELIVERED / CI BLOCKED
+
+- 工作：model=gpt-6.1-sol effort=ultra。Native PR #4 G8L-106 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；Native PR #5 G8L-105 head=45de1b3ad8afd70a95e2fe16d5ac905c068415ad。兩分支均已正常推送且 remote exact PASS，保留待審。
+- Web：terminal-arpg fix/G8L-105-zeny-battle-log head=3ddf88feff0f3b612585507105c73cceab859d8d 已正常推送，工作樹乾淨。PROMPT.md 限定兩個 PR，第三個跨倉庫 PR 待澄清，分支與完整 patch 已可審查。
+- 卡片：種類 NORMAL592/BOSS60/MVP57，與要求差異均0；有效匯入列1018/77/73，共1168，Rate500/1000/1000，九張衝突卡保留BOSS。26項 fixture、種類/Rate/pool集合/hash/模式檢查 PASS。
+- G105：原44ec3ba八檔重套，實際入帳 MONSTER_ZENY、append-only enum upgrade、Web來源/事實驗證及投影已交付；沒有執行SQL。Native extracted97/97、drop契約37/37、Web19/19及projection、structure budget PASS，debug report checker PASS。
+- CI已觀測的最小修正：Clang空字元四處narrowing、Make/CMake測試main重複、MSVS封包長度C4267、PRE載入Renewal import。完整matrix保留；Mode: Renewal保持現行Renewal資料政策，封包在既有長度檢查後明確轉型。
+- 最新兩head各10個workflow均failure，所有job無執行步驟。GitHub UI代表job115614320848與115614380196註記同為帳戶付款失敗或支出上限需提高。CI_GREEN=NO；CI_BLOCKED_BY_GITHUB_BILLING。run目錄CI_BLOCKED.json保存exact heads、20個run、所有job與註記來源。帳務恢復後需重跑目前head；沒有調整帳單或額度。
+- log_zeny建議維持0，MONSTER_ZENY不依賴獨立zenylog。Production存取=0；合併/部署/DDL/live/Browser=NOT_RUN；首頁/API p50/p95/操作反應/long task/FPS=NOT_MEASURED。SOURCE_READY=YES，PR_READY_CI=NO，PRODUCT_DONE=NO。
+- 已推送產品ref三條；沒有未推送產品修改，全專案進行中分支數未確認。首筆G106已推送commit中文訊息轉成問號，保留歷史；管線UTF-8已修正，後續commit-F中文訊息核對正確。指定其他run/worktree沒有操作。
+- 下一步：帳戶持有人恢復Actions，重跑現有兩PR的失敗job並修正實際新失敗；Web第三PR澄清仍待回答。RESULT.md列出兩PR/head/CI/池數/log_zeny及限制。此為來源交付與外部阻擋回報，沒有宣稱完整驗收完成。
+- 本筆日誌自身commit/push/Linear尚未執行，完成後於對話回報。
+
 ## 2026-10-14T08:33:19.228+08:00 | G8L-171 | gb-gacha27 SOURCE FIXED / CI BLOCKED
 
 - 三項finding皆FIX_MINIMAL完成。既有fix/G8L-171-private-assets-policy正常push，PR61 head=9839692578017739bdb2e06afbf2148fece7898e，remote exact PASS；delta=7c78333d7f73002f1ce3b7ff52a2cf305dc964c7..9839692578017739bdb2e06afbf2148fece7898e，1個新commit、5檔40新增/10刪除行。UTF-8訊息檔git commit -F，無force push、無main寫入。model=gpt-6.1-sol effort=ultra，依launch.ps1。
