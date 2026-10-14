@@ -1,3 +1,13 @@
+## 2026-10-14T18:56:47+08:00 | G8L-193 | Native PR #9 差異複審 START
+
+執行者：Codex；model=gpt-6.1-sol effort=ultra service_tier=default，啟動設定來源為本 run 的 launch.ps1。
+範圍：amadiz1988-boop/ghost-island-rathena PR #9，分支 fix/G8L-193-afk-loop，差異 c3e81940..658674e6。審查 head=658674e6a6463874bff0efb1e3fb7cb91d7e08d9；main 對照=def4c7dfeeff6e6447d232df9150274dd55de54e。
+驗收：獨立核對 LOW-2 1c288727 倉庫拒收停機、LOW-1 658674e6 倉庫鎖定與超重／背包滿的野外、付費返場前與重啟讀回行為，檢查錯誤碼及循環；完整本機 Native CI 與 main 對照，逐项列出成功／失敗數，核對作者 AFK 80/80、倉庫 25/25、PA contract 143 cases 宣稱。
+本機 Native 建置依序執行，每次開始前確認沒有其他 Native 建置；目前已觀察到 MSBuild 節點程序，尚未開始本 run 建置。唯讀審查：產品原始碼不修改、不提交或推送 PR 分支、不合併、不部署、不存取正式機、不碰 eris-run、不讀秘密目錄、不終止其他 run、不使用付費工具。GitHub 使用 gh CLI 現有登入。
+產出：本 run REVIEW.md、CI 證據與 DONE.md。CONTROL_LOG RESULT 推送並核讀後，才發布 PR 與 Linear 留言。所有發現逐項給處置，產品修正交回 owner。
+
+Refs G8L-193
+
 ## 2026-10-14T18:56:21+08:00 | G8L-193 | Web PR #73 唯讀完整審查 RESULT
 
 判定：NOT CLEAN；LOCAL_CI_PASS。HIGH 0／MEDIUM 2／LOW 1。model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。START=653d3cc6383e4a5d83678aebb1a4930b6fb82f8d，已一般推送並核對遠端。
