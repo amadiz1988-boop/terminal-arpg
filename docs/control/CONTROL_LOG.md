@@ -1,3 +1,17 @@
+## 2026-10-14T12:09:15.890+08:00 | G8L-171 | SINGLE TRANSACTION CLOSE START
+
+model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已merge main acaddfcfd338ac4c14699730034692026b7f3e23，同head CI533/0/1與Opus CLEAN完整保留。單交易authority915fab346f29435077715c2791326a078cdf0635、verifier pin/main acaddfcf已普通atomic push／remote exact PASS；AUTHORITY START9fe14827先push／Linear cae7683d同文核讀PASS，receipt hash342D6035E719C17E4BF3891F1A296E581E8AA2309CC87EC1A5B55B0C28F054A2。
+
+再次唯讀於12:06:37.687至12:06:51.919台灣時間PASS，PRODUCTION_PRE_CLOSE.json hash1D4F7522AE5A4AB04BE84B32AF985CAE3108A1EF742C0FA1F443BA73EA39C782。交易目錄只有原6份文件、READY rev1／stages空、lease4ae56880 ACTIVE／fence42、drift OPEN；7535 baseline hashes與2152 ABSENT paths未變，run_root／dispatch／matching receipt／executor.lock全不存在，原pid35788死亡，competing actors與deploy locks為0；原login36828/char13668/map28808/Dashboard37376/DB9348與health HTTP200／ok true，OpenKore0。
+
+canonical v2-predispatch-precheck已PASS，12:07:08.032至12:07:38.747，30.715秒，exit0。原始full proof v2-predispatch-precheck.stdout.json SHA25647DBA6080F9E25285F3FAC0B7E6E5C4535C812B03CB3A364262211314A5F668C，固定九份原hash、tuple、tooling/verifier/authority、native identity、六份封存SQL contract、health全核對；product_mutated=false／runtime_restarted=false。
+
+本筆START普通push、Linear同文核讀成功後，只執行一次v2-close-predispatch，限定PC10_G8L169_WEBCD9E_FORWARD_20261014、owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1、lease4ae56880-ce65-4d9e-acc9-e787bc0eec66／fence42、上述絕對proof與hash、--execute true。close-step在啟動前再次拒絕任何executor鎖；reclaimStale:false，不刪／改名／接管，不blind apply/resume/rollback/finalize，不重跑既有close。
+
+預定CAS只關治理交易並保留原Web74290a56／Native208b9d6a／product HP60 fence41；fence42仍消耗一個，下一個43。實際close尚未執行，Production本run寫入仍0。若失敗或kill，保存輸出／前綴／原鎖並STOP_RECOVER，不自動重試。完成後以terminal/packet與全preimages/runtime/health唯讀核對，不重跑close。
+
+未推送產品source無；runtime restart/deploy=0。完整活躍分支數未確認，沒有新worktree。NEXT：START push→Linear核讀→close→read-only verify→PR-B。Refs G8L-169。
+
 ## 2026-10-14T12:06:04.505+08:00 | G8L-171 | PR_A MERGE DONE / CLOSE AUTHORITY START
 
 model=gpt-6.1-sol effort=ultra，來源launch.ps1。PR65已單次merge，expected head c65d9338402b8843ceec06de9abadf46b25bfe1d；main merge SHA acaddfcfd338ac4c14699730034692026b7f3e23，remote main核讀PASS，原工作樹ff至此SHA並全tree clean。MERGE START f52a422b已先push，同文Linear ccc3b339-e94e-405f-b091-96a745f8db19核讀PASS，授權PR comment6160625375。API時間台灣12:04:16至12:04:19，raw PR_A_MERGE_RECEIPT.json保留。來源遠端分支已自動刪除，本run沒有刪除操作；本機分支保留接續本任務。
