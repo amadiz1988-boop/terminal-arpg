@@ -1,3 +1,12 @@
+## 2026-10-14 10:53:35 +08:00 | G8L-195 | 11-buy-white-150040 WRITE START
+
+工作：已授一次性兩角救援，正常商店購白藥水10瓶用於恢復HP，現行live單價1200，花角色自有12000Zeny，沒有grant。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
+本次唯一正式寫入：char_id=150040，action=service_shop_buy，command_id=8bd54b42-7b57-4747-8346-ae81be923b30，expected_revision=710，payload={"npcName":"G8L_HubMerchant","targetMap":"g8l_hub","itemId":504,"quantity":10}。寫入 persistent_agent_command，正式 dashboard 的 hash/INSERT 格式；送出前重查revision，不直接修改state。
+前態（2026-10-14 10:53:35 +08:00，10-deposit-final.json）：mode=PERSISTENT_IDLE，phase=IDLE，map=g8l_hub(15,24)，HP=601/2435，weight=15855/24300，Zeny=203532。前序結果見本 run commands/snapshot 證據。
+分支=control-log；產品變更0、產品分支0、新worktree0；全專案進行中分支數未確認。已完成日誌SHA見本run *.log.json；此條自身commit/push/Linear尚未執行，成功後才送唯一指令。
+部署、重啟、Web、gacha、lease4ae56880、其他角色、leaderboard、grant=0。測試：既有Native指令及新鮮readback；本命令結果尚未執行，驗收待CONFIRMED+revision/live。
+下一步：CONTROL_LOG正常推送並核對遠端，Linear同文核讀後送出；查command終態與角色，最後驗證南門AUTO_FARM及救援後新HIT/KILL。
+
 ## 2026-10-14T10:53:05.328+08:00 | G8L-169 | PR63 LOCAL_CI_PASS UTF8 CORRECTION
 
 LOCAL_CI_PASS，PR63 exact head c6c41bc48f88c72b8be91d672549e13f8ac366eb。Opus CLEAN comment6159720640／CONTROL_LOG65867f73。model=gpt-6.1-sol effort=ultra，來源 gacha-recover-run/launch.ps1。
