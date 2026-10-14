@@ -1,3 +1,28 @@
+## 2026-10-14T14:05:46+08:00 | G8L-191 | Web #64 + Native #7 差異複審 RESULT
+
+- 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀，正式目錄 Read-deny、未讀取。START c20d1dd9（14:00:23）。
+- **Web #64 f4e66520（對照 NOT CLEAN e1c9ab4b）：CLEAN**
+  - [OK] 1 重試重置來源：revision 改用角色設定檔 revision，只有玩家存設定（PUT /api/config、POST /api/supply-cycle → savePlayerConfig → saveCanonicalConfig）會加一；背景恢復 persistMigration:false；同 revision 下 3 次上限與 5 分鐘等待仍在；preflight 與 synthetic 一致（synthetic:45-51、stuck-farm-recovery.test.ts:502-518）。上次 HIGH 已修。
+  - [OK] 2 test:local-ci：實跑完整 16 支 canonical offline。main 4a5a41aa 與 head 同 5 支失敗、名稱一致：test-admin-quarantine-recovery、test-ro-skill-icons、test-ro-skill-tree-layouts、test-web-full-production-superset、test-world-map-supply-cutover。head 其餘 krm/structure/vitest/lint/preflight/entrypoint/scenario/dashboard-syntax/diff-check 全過，LOCAL_CI_PASS=f4e66520。
+  - [OK] 3 M2：未回報能力回 NATIVE_FARM_SWITCH_CAPABILITY_UNAVAILABLE（preflight:17-24），dashboard.mjs:3953-3954 在 prepare(:3962)、stop/teleport(:3998-4007) 前以 503 擋下。
+  - [OK] 4 部署順序 Native 先（g8l-191-stuck-farm-recovery.md:114）；Web 先上也會被閘門安全擋下。
+  - [MEDIUM] 2a local-ci 只比對失敗程式名稱，已知失敗的 5 支若在 head 多出新斷言失敗會漏判（test-world-map-supply-cutover 正屬本 PR 領域）；建議比對該程式 main/head 失敗內容。
+  - [LOW] 1a 設定 revision 倒退（設定檔刪除/重置）會讓恢復意圖一直跳過（preflight:42-43），玩家重選地圖可解。
+  - [LOW] 1b 玩家重選同一地圖會歸零次數（既有行為、玩家主動）。
+  - [LOW] 2b baseline 收據由外部提供，腳本未證明 stdout 在該 SHA 產生（本次已外部實跑補足）。
+  - [LOW] 2c 單支 120 秒逾時即判 CANONICAL_OFFLINE_INCOMPLETE；main 冷啟動第一次跑 test-production-promotion-governance 逾時（exitCode null），第二次正常。方向安全但無重試。
+  - [LOW] 2d lint 只涵蓋兩支測試檔；收尾未再檢查追蹤檔是否乾淨。
+  - [LOW] 5a savePlayerConfig 改為等恢復流程，存設定回應可能變慢，未量測。
+  - [LOW] 5b writePersistedRelocation 讀設定檔，設定檔壞掉時新增丟錯點（dashboard.mjs:2885-2894）。
+  - [LOW] 3a 缺 dashboard 層「完全不送指令」的整合測試（僅 preflight 單元測試）。
+- **Native #7 0cdf1e3b：CLEAN**
+  - [OK] supply_preflight_reason 在解析 policy 前對超重回 SUPPLY_REQUIRED，live status 匯出 supply_required=1/SUPPLY_REQUIRED，與 Web 閘門吻合。
+  - [OK] 修前缺陷重現已實跑：test-stuck-farm-switch.py head PASS；--source-ref 0cdf1e3b~1 FAIL（Native overweight preflight requests supply even with enough potions），其餘項目兩邊皆 PASS。
+  - [LOW] live status 路徑缺 supplyPolicy 時回 POLICY_UNAVAILABLE，Web 判能力不可用（安全擋下）；測試未涵蓋此版本。
+  - [LOW] 超重但倉庫與賣出皆關閉時無法減重，3 次上限擋住不會無限重試。
+  - [註記] 本機 CI（msbuild 等）未跑，由 Codex 補，依約定不算缺陷。
+- 未 merge、未 force push、未讀正式目錄。
+
 ## 2026-10-14T14:00:00+08:00 | G8L-206 | 專案管家分支裁定（更正 13:53）
 
 14:00 專案管家分支裁定（更正 13:53）
