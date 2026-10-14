@@ -8667,3 +8667,8 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 
 測試（本機，GitHub CI 因額度封鎖）：vitest tests/stuck-farm-recovery.test.ts 15/15 PASS；全套 vitest 148/148 PASS；scripts/test-farm-map-supply-preflight.mjs cases=12 PASS；node --check dashboard.mjs PASS。Native 未編譯測試（未推送、含 WIP）。
 審查唯讀，未讀正式機目錄，未改任何分支。
+
+## 2026-10-14T11:25:09+08:00 | G8L-169 | Web #65 gacha PR-A review START (claude-opus-5-5 medium)
+
+- 審查 Web #65（fix/G8L-169-gacha-predispatch-close）head 5e2af3a9 對 origin/main。唯讀，不讀正式機目錄，不執行 apply／resume／rollback／finalize／close。
+- 重點：只綁定 PC10_G8L169_WEBCD9E_FORWARD_20261014、lease／fence／attempt CAS 與冪等（fence 42 保留、下一個 43）、事故證據不可改動。
