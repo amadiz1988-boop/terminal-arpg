@@ -1,3 +1,9 @@
+## 2026-10-14T20:46:37+08:00 | G8L-216 | 隔離測試角色 150103/150104 quarantine-recovery START
+
+- 執行者：Codex Cli 管家 executor；模型 Grok Bot executor，無 Codex run。使用者 20:42 核准本機管理員 token；專案管家／使用者 20:45 指示。
+- 範圍：只對 150103、150104（E2E 1 等測試角色，離線，QUARANTINED，AUTH_SESSION_LOST）呼叫 POST /api/admin/characters/{id}/quarantine-recovery。不清除 fixture、不改 DB、不重啟 map-server。
+- 150035（JobTestArcher）未執行：管理 API 沒有 stop_farm 和設定打怪地點的路由（只有 autonomy／farm／quarantine-recovery／meta），/api/grind-target 必須用玩家本人的 session。150040 依指示不動。
+- 備份：寫入前先 SELECT 150035/150040/150103/150104 的 char 與 persistent_agent_state，存成 deploy-candidates\g8l216-agent-backup-*.sql。
 ## 2026-10-14T20:43:49+08:00 | G8L-216 | 150111 設定新手打怪地圖與掛機 smoke START
 
 G8L-216，執行者 Codex Cli 管家 executor（Grok Bot，非 Codex run，無 model/effort 參數；直接以 API 呼叫）。專案管家 20:40 核准，使用者已核准使用本機管理員 token（只用 key 名稱，不輸出值）。
