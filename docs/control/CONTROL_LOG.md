@@ -1,3 +1,17 @@
+## 2026-10-15 07:14:47 UTC+8 | G8L-228 | g99-review-run MERGE RESULT Web PR #99 MERGED
+
+model=gpt-6.1-sol effort=ultra；依 launcher 與獨立 reviewer 實際命令核對。
+已完成：PR #99 https://github.com/amadiz1988-boop/terminal-arpg/pull/99 已以 gh pr merge 99 --merge --match-head-commit 761796eb4e418b7e6d2c49de24e19a95e102f83c 合併，CLI exit0。GitHub MERGED 讀回，台灣合併時間2026-10-15 07:13:58。
+merge SHA=6726f3f8d774f3372cb09543c7651f49527e0888；雙親=858f68457a7db23f9ddc34dfdf44d7cedad77ddd與761796eb4e418b7e6d2c49de24e19a95e102f83c；merge/tested tree均843a0381d54c3002e181bdc0d7bee0f23097f8a7。main 已包含精確 head，無審查後產品異動。
+同步：原head61e03b0d以普通merge納入main858f6845，無衝突，正常push761796eb；最終三檔36新增/1刪除，未新增產品修正。僅本run來源分支fix/G8L-228-error-screen-frame-v2已清理，本機branch已刪、遠端branch查無；main tracked工作樹乾淨，測試產生tsconfig.tsbuildinfo已清理。
+審查：全新獨立codex exec --ephemeral，精確head CLEAN，CLI exit0，另自行重播41/41來源/DOM契約。shell初始化錯誤與唯讀Node/GitHub refs替代查核皆保留於review-process.log，沒有繞過auto-review。
+CI：ci.yml全項及repo checks兩端完成，NEW_FAILURES=[]；Player63/63，KRM631PASS/0FAIL/1SKIP，lint/tsc/structure/入口/scenario/diff PASS。head npm214/214；兩端直接Vitest均213/214同MAP_READY_TIMEOUT，main npm亦重現；service-entry-web兩端54/56同frozen merchant與isGachaAction失敗，相關七個Git blob相同。依範圍不修main既有失敗；原始logs保留，GitHub hosted CI仍FAILURE，未冒稱全綠。
+版面：限定已提交shell/CSS與相同錯誤DOM，兩尺寸、三服務、ERROR/CLOSED共24組main/head量測，head12組皆首屏與框內。完整app fixture在main bootstrap停滯，真實Player、Native、API延遲、Production保持未量測；無部署。
+治理：START75d5b911與Linear fd2e1351-9684-4652-89eb-855cf7bb0ea0已成功；MERGE START39e264ae與Linear 1f38b1f0-438f-4217-98dd-52ee08e585df已成功。執行前共享gate71筆START/73targets，其他OPEN MERGE START=0。指定PR授權句精確body-file送出並讀回：https://github.com/amadiz1988-boop/terminal-arpg/pull/99#issuecomment-6180564638。
+證據：C:/Users/Administrator/.codex/worktrees/g99-review-run/RESULT.md；E:/codex-task-data/g99-review-run/ci-output內ci-summary/ci-comparison、REVIEW-99.md、review-receipt、merge-proof、merge-gate、browser/layout-evidence及各原始log。所有大型檔案、dependencies/cache/TEMP/TMP在E:，容量guard PASS；無Native clone。
+邊界：無deploy、Production、DB、旗標、force、rebase、main直接push、保護設定變更、付費工具或他人程序終止；自啟Browser已關閉、review/CI自然結束。本筆僅control-log置頂新增，提交及推送尚未執行，成功後立即同文留言Linear並讀回。
+下一步：完成本筆治理同步及RESULT.md收據／checker後停止。使用者遊戲內容待決策：無。未開新PR，cap gate不適用。
+
 ## 2026-10-15 07:13:14 UTC+8 | G8L-228 | g99-review-run MERGE START Web PR #99
 
 model=gpt-6.1-sol effort=ultra；父工作依 launcher、獨立 review 依實際 codex exec 命令列核對。
