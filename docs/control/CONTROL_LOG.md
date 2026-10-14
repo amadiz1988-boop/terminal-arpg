@@ -1,3 +1,17 @@
+## 2026-10-14T19:53:49+08:00 | G8L-217 | restart-map PR #77 review RESULT
+
+- 結論：CLEAN，finding 0；僅審查 PR #77 exact diff。PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/77；仍 OPEN，未合併。
+- 產品分支 fix/G8L-217-restart-map-log-share；BASE=1fa61ab18c596363ce73f011b3ea04330d0c34a9；HEAD=73a479eb84204941fc2a110809f7ad0e012f5af7。初始與本輪唯讀核對 HEAD 相符、產品工作樹 clean；沒有產品修改、提交或推送。
+- model=gpt-6.1-sol effort=ultra，依本 run launch.ps1 核對 UTF-8 stdin 與 flags；沿用父 run 已送 review START，沒有重複 START。
+- 驗收成立於 source/mock 範圍：map 及 signal log 使用 FileShare ReadWrite,Delete，finally 釋放 reader/stream；成功須新 PID/image、GUID 當次 char-server 與 ready log、該 PID 擁有 MapPort Listen 同時成立；readiness 預設 60 秒逾時。helper exit code 僅診斷，仍要求 signal marker 及舊 PID 結束。
+- 原始檔僅唯讀比較，SHA256=40a724883e7462da1207f70f204cdc21f7bb92fa169193ac087ce85c87a6baf3。7 段流程文字相等，保留 identity/environment/preflight、graceful signal、舊 PID、sibling、exclusive lock、state 與 receipt/finally；未發現本次新增退步。
+- 既有證據：restart-fix-run/VALIDATION.md、test-attempt3.log、codex.log；重用既有 mock 證據，Windows PowerShell 5.1 第三輪 16/16 PASS，成功、拒絕、逾時、writer 開啟及背景追加均有覆蓋；首輪 mock scope 失敗已修正，第二輪15/15，第三輪16/16。fixture 三次上限已用，本輪未重跑。test-attempt3.log SHA256=75054ea27faaf162cc480f70523beef1e5e8039bd727a98adaf0057b6bfdc6d9。
+- 本輪實際驗證：三支腳本 Parser.ParseFile 零錯誤、exact diff --check、7 段來源比較、既有 debug evidence --final 全 PASS；既有證據摘要 0facce397f4c9f25。structure-budget 重用父 run PASS、violations=0。審查報告欄位已經 checker 檢查，最終 digest 於同步結果填入後核對。
+- 真實 graceful/sibling/lifecycle 行為【資料不足，無法確認】；Production 目錄讀寫、正式環境檔案、真正 map-server、真實 process/socket/SQL/玩家、restart-map.ps1（含 preflight）、signal、Browser、部署與 live restart 均 NOT_RUN。未新增分支/worktree，未停止其他程序。
+- 產出：restart-fix-review-run/REVIEW.md、RESULT.md、READONLY_AUDIT.json；finding 無，沒有 FIX_MINIMAL 建議、RETURN_TO_USER 項目或範圍外追加。全專案進行中分支數未確認。
+- 日誌僅修改 docs/control/CONTROL_LOG.md，UTF-8、commit -F、pull --rebase、普通 push；本筆自身提交/推送及 Linear/PR 留言在寫入時尚未執行。push 後核讀遠端，再將本筆原文完整留言 Linear G8L-217，透過核准 GitHub connector 發 PR #77 review comment；最終 log SHA 與同步結果保存 REVIEW.md、RESULT.md。
+- 下一步：中控接收 CLEAN 回件並依既有權限處理 PR；本 run 完成回報即停止，不合併、不部署、不啟動下一個 run。
+
 # 2026-10-14T19:53:17.787+08:00 | G8L-145、G8L-212 | START：PR #75 M1 隔離單項重跑與條件合併部署
 
 - 依專案管家 2026-10-14 19:48 裁定；model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1 命令列。
