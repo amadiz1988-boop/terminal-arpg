@@ -1,3 +1,12 @@
+G8L-206: PR #67 指定 head 本機 CI 與唯讀 review START
+
+時間：2026-10-14T14:38:59+08:00（台灣時間）。Refs G8L-206。
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。
+範圍：Web PR #67 chore/G8L-206-agents-pr-cap-10，exact head b476be2eeab046abc244783c621b686f1e9f4fa0；main 基線 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。唯讀核對 AGENTS.md 的 open PR 上限 10、本機排除、Web／Native 配對與回報格式，完整 CI 逐失敗名稱及內容對照。
+已確認 package.json 在兩邊均無 test:local-ci；保存指定命令失敗後，採既有 CI workflow、canonical offline、Vitest、lint、typecheck 續驗，產品檔案維持原 bytes。G8L-208 已核讀五項既有失敗清單。本 run 獨立 clone，main 對照 worktree 僅在本 run 內建立。
+PR／main 提交與推送、合併、部署、Production、其他 run 檔案及程序操作均未執行。既有共用 control-log 日誌單檔提交與普通 push 在本條寫入後執行，成功後同文同步 Linear。
+全專案數量：open PR UNKNOWN/10、本機 UNKNOWN，未跨其他 run 盤點。下一步：安裝 lockfile 依賴、CI 與基準比較、唯讀 verdict、結果日誌及兩處同文留言、RESULT.md。待人類決策：無。
+
 ## 2026-10-14T14:38:16+08:00 | G8L-191 | Native #7 差異複審 START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5（推理 medium），唯讀工具，正式目錄 Read-deny。
