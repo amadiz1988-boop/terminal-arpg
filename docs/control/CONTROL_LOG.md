@@ -1,3 +1,15 @@
+## 2026-10-14 19:27:03 +08:00 | G8L-216 | 獨立審查第二輪 START
+
+- run=pr76-review2-run；model=gpt-6.1-sol effort=ultra（launch.ps1 及 codex.log 已核對）。
+- 取代未推送的 6efc8633（第一輪中斷）；保留該 refs/reviews/G8L-216-pr76-control-log 歷史，不推送舊 START。
+- 工作：PR #76 六項草稿發現、其他範圍內問題、暫存 config/static 部署與回滾 SHA-256、head/main KRM/vitest、舊流程 diff；逐項附加 REVIEW.md。
+- 分支：產品分支 fix/G8L-216-deploy-simplify 僅讀；本 worktree detached head ce170a0d92094ce8c1b2aca49f61e8a1eec0dff1；日誌 control-log。
+- 已知 commit：PR head ce170a0d92094ce8c1b2aca49f61e8a1eec0dff1；比較 main 1fa61ab18c596363ce73f011b3ea04330d0c34a9。
+- 推送：本輪產品推送無；本筆 START 尚未提交／推送，成功後同步本筆原文至 Linear。
+- 部署：正式環境無操作；Native 無建置；演練尚未執行。
+- 測試：尚未執行；重測序列執行，保留精確數字及失敗差集。
+- 下一步：推送 START 並核對 Linear 原文後執行獨立審查。
+- 待決策：審查結果保留中控判斷；本輪不合併、不修 PR 程式碼。
 ## 2026-10-14T19:26:16+08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 RESULT
 
 結果：APPLIED_SMOKE_PASS。卡片5%設定已上線，map-server PID6900，ready且已登入Char Server。上線觀察時間2026-10-14T19:23:56+08:00，執行中讀回於19:23:57完成，冒煙於19:23:59完成；時間為台灣UTC+8。model=gpt-6.1-sol effort=ultra，設定來源為本run launch.ps1。
