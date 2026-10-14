@@ -37,6 +37,17 @@
       ]
     },
     {
+      "id": "g8l125-gacha-web-regression",
+      "status": "READY",
+      "path": "scripts/test-gacha-transaction.mjs",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "covers": ["Actual page retry/query handlers with original UUID, revision and nested payload", "Reload authoritative not-found unlock and persisted UNCERTAIN no-resend", "Actual read-only preview HTTP module graph and MIME closure"],
+      "command": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
+      "test": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-preview.mjs",
+      "limits": "Source/component tests use real page/client/queue functions with injected DOM/SQL/HTTP edges. Preview is a private-art-independent loopback static child on an ephemeral port, stopped in finally. No actual Browser, Native, DB, Production or Player acceptance.",
+      "gapIds": ["GAP-G8L125-GACHA-WEB-RETRY-PREVIEW"]
+    },
+    {
       "id": "pa-command-wake-harness",
       "status": "READY",
       "path": "scripts/measure-pa-command-wakeup.mjs",
@@ -71,10 +82,10 @@
       "status": "READY",
       "path": "ops/ro-stack/tests/test-restart-map.ps1",
       "layers": ["DEPLOYMENT"],
-      "covers": ["Concurrent shared log reading and writing", "New map PID, char connection log and PID-owned listener with timeout", "Actual restart entry with mocked process/network and nonzero signal helper exit"],
+      "covers": ["Concurrent shared log reading and writing", "New map PID, generation, fresh char connection log and PID-owned listener with timeout", "G8L-231 actual restart entry and launcher with mocked session-zero task, IgnoreNew, candidate staging, graceful-stop cleanup and no-kill timeouts", "Stopwatch stop-request-to-ready measurements with mocked tasks/processes/port"],
       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
-      "limits": "GUID Temp fixture only; all process/network commands mocked, five-second writer bound, 60ms negative readiness cases. No Production, map-server or live acceptance.",
+      "limits": "GUID Temp fixture only; all task/process/network commands mocked, five-second writer bound, 60ms readiness and one-second restart failure cases. Measurements are mock wall time, not real Windows scheduling, Ctrl+C, rAthena loading, DB connectivity or Production downtime acceptance.",
       "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
     },
     {
@@ -870,6 +881,16 @@
       "closedBy": [
         "g230-guarded-volume-migration"
       ]
+    },
+    {
+      "id": "GAP-G8L125-GACHA-WEB-RETRY-PREVIEW",
+      "status": "CLOSED",
+      "owner": "G8L-125-Web",
+      "capability": "Source regression for pending page entry recovery and preview imports",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "requiredTool": "Extend existing transaction tests and add bounded static preview module-graph test",
+      "closedBy": ["g8l125-gacha-web-regression"],
+      "resolutionScope": "SOURCE_COMPONENT_AND_STATIC_HTTP_ONLY"
     },
     {
       "id": "GAP-G8L227-SERVICE-ENTRY-REGRESSION",

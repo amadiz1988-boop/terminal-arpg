@@ -70,8 +70,10 @@ export function carriedBasisPoints(facts) {
 }
 
 // GET /api/config display fields. Values come from Native item DB and shop data only;
-// supplyShop lists potions that have a weight and a price.
-export function supplyWeightDisplay(facts, zeny) {
+// supplyShop lists potions that have a weight and a price. When Native facts are not
+// confirmed, carried/max weight fall back to the fresh live-status view that feeds the
+// character panel Weight line; unknown stays null.
+export function supplyWeightDisplay(facts, zeny, live = null) {
   const confirmed = facts?.version === 1 && Number.isSafeInteger(facts.maxWeight) && facts.maxWeight > 0;
   const shop = {};
   if (confirmed) {
@@ -81,9 +83,13 @@ export function supplyWeightDisplay(facts, zeny) {
         shop[row.itemId] = { name: row.name, weight: row.itemWeight, price: row.price };
     }
   }
+  const panel = !confirmed && live?.available === true && live.fresh === true &&
+    Number.isSafeInteger(live.maxWeight) && live.maxWeight > 0 &&
+    Number.isSafeInteger(live.weight) && live.weight >= 0;
   return {
-    carriedWeight: confirmed && Number.isSafeInteger(facts.carriedWeight) ? facts.carriedWeight : null,
-    maxWeight: confirmed ? facts.maxWeight : null,
+    carriedWeight: confirmed ? (Number.isSafeInteger(facts.carriedWeight) ? facts.carriedWeight : null)
+      : panel ? live.weight : null,
+    maxWeight: confirmed ? facts.maxWeight : panel ? live.maxWeight : null,
     zeny: Number.isSafeInteger(zeny) && zeny >= 0 ? zeny : null,
     supplyShop: shop,
   };
