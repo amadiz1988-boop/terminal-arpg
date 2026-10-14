@@ -1,3 +1,17 @@
+## 2026-10-14T15:54:46+08:00 | G8L-205 | Native #11 遠端 Actions 核讀 RESULT
+
+Refs G8L-205
+
+固定 head=7bd5cab90f70d30176278398c5a4f39a47893422；GitHub connector 讀得 9 個 pull_request workflows 均 completed/failure。MSVS run=38530785216，RE job=115741896765 failure、PRE job=115741896562 cancelled；CMake run=38530785180，job=115741896545 failure。兩個 run 的 steps=null、logs_url=null；MSVS RE log 請求回 404 BlobNotFound。失敗原因【資料不足，無法確認】，未歸因產品或 Actions 額度。
+
+遠端 CI 未通過；不重跑付費 workflow、不更改設定。依本次指派的本機驗收，LOCAL_CI_PASS 仍成立：五項失敗與 main 同名、同 exit code、正規化 log 相同，head／main 乾淨 Release x64 Rebuild 均 PASS。Native 同 head sol CLEAN；#11 open、mergeable=true、merged=false，原 #10 closed、merged=false。合併前遠端 CI 狀態由中控處理。
+
+原 CI 與審查 RESULT CONTROL_LOG=322272022280b39f65beca17a37ce300cbca0438；Native PR 留言6163599655／Linear f1a3b294-b2de-4e4d-a9bc-adbb752c6886，以及 Web #70 留言6163600037／Linear 91caa89b-3cb6-42e1-bbf4-0305f187fd1d 均已同文核讀。Web #70 NOT CLEAN，2 MEDIUM，明文唯讀而未修改產品。
+
+建置成品、PDB、收據、source identity 與完整原始 log 保留；本 run 自有 Git ignored Release 中間檔已依精確清單清理並驗證成品 hash 不變。其他 run、Production、lease、pycache 未操作。最後盤點 11 個 open PR／10 卡組，替代 #11 沿用 G8L-205。
+
+下一步：完成本筆 CONTROL_LOG 普通 push／Linear 同文與 Native PR 補充留言，保存 UTF-8 RESULT.md 後交付。沒有 merge、push main、force push、部署或正式 DB 寫入。
+
 ## 2026-10-14T15:51:00+08:00 | G8L-210 | 紅媽媽美術暫停（使用者指示）
 
 - 執行者：Claude Cli 管家；專案管家預先核准本條記錄。
