@@ -1,3 +1,21 @@
+## 2026-10-14T21:15:04+08:00 | G8L-125 | KRM 兩項 FAIL 判定與本機最小修正 RESULT
+
+model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 及 Codex CLI 命令列。
+判定一：continuation self-check=CAUSED_BY_G8L125。舊 CONTINUATION_SELF_CHECK_PIN=01fc02c43b8933b179b7ac3c22b4e554011c020a；base=TOOLING_ONLY、36 paths；原 HEAD=NOT_TOOLING、47 paths，其中 9 個 G8L-125 Dashboard／轉蛋 runtime 或 script 路徑遭拒。test-krm-tooling-continuation.mjs:214 的 actual=NOT_TOOLING、expected=TOOLING_ONLY。固定 main 的 pin=4510056ba7578b29420f1d11ac0c4bf5e1a90599，實際差異 12 paths／TOOLING_ONLY。
+判定二：HP60-shaped rehearsal 的 NOT_TOOLING=EXPECTED_VERDICT。test-krm-rehearsal.mjs:19 actual=BLOCK、expected=PASS；continuation stage=REHEARSAL_REAL_DIFF_NOT_TOOLING，同一舊 pin 與同一 9 個拒絕路徑。產品檔案拒絕保持正確；PASS fixture 的 checkout 起點隨共用 self-check pin 更新，沒有修改分類器／fixture 來放行產品差異。
+最小修正：本機 commit=8e76c540df996d0a1d6092b1a6bd300b212a815e，標題「G8L-125: 重釘 KRM 自檢起點至停用轉蛋交易來源提交」。分支 feat/G8L-125-gacha-web-transaction；僅 ops/ro-stack/krm-rehearsal.mjs，4 行新增／3 行刪除。新 pin=171899ce464c745f4c2c042ea37218187eac6c0d，包含本批原始變更；pin..fix HEAD 只有 1 個 tooling path。舊 pin／HP60 歷史 pin 重測仍為 NOT_TOOLING，明確產品負例仍遭拒；沒有正式發布准入宣稱。
+完整 KRM（未使用 test-skip-pattern，全部檔案以 --test-concurrency=1 循序）：base 1fa61ab1=614 tests／611 pass／2 fail／1 skipped；固定 main 6678ce85=614／612／1／1；原 HEAD 171899ce=614／610／3／1；修正 HEAD 8e76c540=614／612／1／1，與固定 main 相同。兩項指定測試：base 2 PASS／0 FAIL、main 2／0、原 HEAD 0／2、修正後 2／0，均 0 SKIP。
+Vitest：base=133 PASS／0 FAIL（8 files）；main=146／0（10 files）；原 HEAD=133／0（8 files）；修正後=133／0（8 files）。各次 structure pretest PASS。首次 base Vitest 因空的既有 node_modules 無法啟動，原 log 保留，改用上一輪 localci-web61 的依賴後完成正式數字。
+完整 KRM 額外失敗：PowerShell token pin 在 base／main／原 HEAD／修正 HEAD 都 FAIL，actual=bb55780fa6a514c6e774ad18f9b26e82f7cd136a4a5c03dcde871084a15a051f、expected=fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68，PRE_EXISTING／NO_FIX；base 另有 legacy allocation fixture 的 KRM_EXECUTOR_BUSY，main／原 HEAD／修正 HEAD 通過，保留觀測且未修改。相關四檔 Git blob SHA-256 在三個起點完全一致。上一輪 610 項使用名稱排除條件，本輪未篩選 614 項，兩者分列。
+轉蛋保護：六個 Dashboard／轉蛋來源 bytes SHA-256 前後相同，GACHA_NATIVE_CONTRACT_PENDING 與 GACHA_TRANSACTIONS_ENABLED 預設停用未改；獎池、機率、價格、物品及遊戲文字沒有變更。Native、SQL、玩家資料、GM、服務 restart、map-server、部署、Production 操作均未執行；真實 Player Browser／首頁／API p50/p95／反應／long task／FPS=NOT_MEASURED。
+程序：本輪每次 KRM 啟動前列出含 krm 的 node 命令列，排除已核對的本 run Codex wrapper，外部 executor 存活時每 60 秒等候。本輪 invocation 與測試檔循序，沒有 kill 程序。另一 run 在 20:59:14 於本輪原 HEAD targeted 已開始後進入；後續完整 HEAD 在 21:03:20 空檔重現同樣兩項 FAIL，完整程序清單／時間保留於 krm-process-polls.jsonl。
+證據：本 run .g125-evidence/ 的各版本 targeted／krm／vitest 原始 log、JSON 數字、pin snapshots、基線額外失敗 source hashes、保護 bytes 前後核對、容量 plan/result 與 cleanup.json；RESULT.md 接續寫入完整證據及同步 id，保持 untracked。
+工作狀態：最小修正與測試驗收完成；整體 STATUS=BLOCKED（僅臨時 worktree 清理）。測試在新建 .g125-temp-worktrees/base 及 main 產生 scripts/__pycache__；共同規則禁止處理該目錄，已提出僅清理本輪臨時 tree 的授權問題，尚未收到答覆。兩個臨時 detached worktree 保留；它們與本 run 的自有依賴 junction 已移除，依賴 target 未改。BLOCKED.txt、RESULT.md、PROMPT.md、launch.ps1、codex.log、STARTED_AT／EXITED、測試證據與臨時 trees 不入 Git。
+推送與同步：產品 commits 522f8a73、171899ce、8e76c540 均按指示只留本機，產品 push／PR／merge／deploy=NOT_RUN。START CONTROL_LOG=de76d8eb31d96c901095e2622685679b3aa67d32，已推送核讀；Linear START comment=cad63b7d-6a22-44df-9790-f81b25d1c46a，原文已核對。本筆 RESULT 日誌 commit／push 尚未執行，推送核讀成功後才貼同文 Linear。bc9a3a33 ancestry 與 _tmp_clog.md 保留；全專案進行中分支數未確認。
+下一步：中控核讀本機 fix／完整測試差異，回覆僅本輪臨時 worktree 清理權限；本 run 不推產品、不開 PR、不合併、不部署。
+
+Refs G8L-125
+
 ## 2026-10-14T21:11:22+08:00 | G8L-219 | Native SERVER_AGENT 相容修改 RESULT
 
 STATUS: DONE（僅步驟① Native 本機交付）。model=gpt-6.1-sol effort=ultra。分支 fix/G8L-219-remove-openkore；head f34ae986e91ce32fabd3b1fca18abd1b923b6c22；base def4c7dfeeff6e6447d232df9150274dd55de54e。產品僅本機 commit，7 檔、327 行新增／23 行刪除，worktree 乾淨。
