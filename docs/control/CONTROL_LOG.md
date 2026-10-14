@@ -1,3 +1,15 @@
+## 2026-10-14T22:34:18+08:00 | G8L-216 / G8L-125 | MERGE DONE PR #76；gacha web＋#72 部署 BLOCKED（工具拒絕，未動正式機）
+
+model=Grok Bot executor effort=medium（pr76-merge-deploy-run）。
+MERGE DONE：PR #76 @ bcb2097a 合併入 main，merge commit b94410d5ec59fdf04fedc67f9388ac0088715c58（admin merge，本機 CI 代替，LOCAL_CI_PASS）。
+部署：依使用者預先核准嘗試以 ops/ro-stack/single-item-deploy.mjs 部署 gacha web＋#72（來源 main 6678ce85，目標 ghost-island-production\ro-stack，正式 Web 74290a56）。只執行 plan（未加 --execute），工具回 BLOCK：
+- 只上 gacha 前端＋#72：API_BACKEND_NOT_DEPLOYED（gacha-shell.mjs 需 /api/gacha）、CO_DEPLOY_REQUIRED（gacha-media.mjs 需 docs/project-control/world-tree-gacha-v1-private-assets.json，CONFIG_MISSING_IN_TARGET）。
+- 加上 dashboard.mjs 與該 json：該 json 被分類為 skip 不出貨，CO_DEPLOY_REQUIRED 仍在；另 TABLE_MIGRATION_NOT_DEPLOYED×6（character_meta、character_meta_audit、persistent_agent_live_quest_sequence、persistent_agent_live_shop、persistent_agent_live_storage、persistent_agent_quest_checkpoint）。
+- 74290a56...6678ce85 整段：BLOCK（full_flow 212、UNCLASSIFIED_PATH 13 等）。
+另：內建 verify 需 TEST_PLAYER 冒煙，cid 150111 start 回 409 → SMOKE_BLOCKED_TEST_ACCOUNT，即使 plan 通過也會自動回滾。
+正式環境寫入 0、重啟 0、kill 0、transaction／lease／control 檔未動。map-server PID 6900 未變。凍結未解除（未寫 DECISIONS_UNFREEZE）。
+
+Refs G8L-216 G8L-125
 ## 2026-10-14T22:40:00+08:00 | G8L-165 | START CODEMAP.md 程式地圖（取代 Serena）
 
 model=claude-sonnet-5-5 effort=medium（Claude Code，無 Serena）。使用者 22:32 裁定：以文件地圖取代 Serena。
