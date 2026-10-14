@@ -1,3 +1,12 @@
+## 2026-10-14T14:33:41+08:00 | G8L-197／G8L-208 | RUN A 唯讀審查與 Web 基準 CI START
+
+Refs G8L-197, G8L-208
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源為本 run launch.ps1。工作目錄 C:\Users\Administrator\.codex\worktrees\pr69-review-run；fresh clone repo 與本 run 內 baseline／control-log worktree。
+範圍：唯讀審查 Web PR #69 exact head 20a00b447fcd7887c9f6c647d08fafe9a090afba，基底 main 4a5a41aa4ec87c350b31660c14b4cc28432b47bd；核對世界樹抵達鎖、requestId、防重送、免費回程、成功後付費出發、已在世界樹無動畫及一般缺陷。另重跑指定 main 的 canonical offline 與 Opus local 測試集合，分別記錄精確失敗內容，更新 G8L-208，歸入既有 Opus MEDIUM 失敗內容比對要求。
+產品分支沿用 fix/G8L-197-merchant-reason-messages，唯讀；產品提交／推送／合併／部署均未執行。轉蛋凍結維持。Production 目錄未讀取，測試憑證未使用，其他 run 未存取，pycache 保留。
+本條 CONTROL_LOG 單檔提交與一般推送待執行；推送後原文同步 G8L-197 與 G8L-208。後續交付 severity 與 file:line、CLEAN／NOT CLEAN、原始 CI 證據及 RESULT.md。全專案活動分支數未確認；待人類決策：無。
+
 ## 2026-10-14T14:34:42+08:00 | G8L-202 | Native PR RESULT
 
 Refs G8L-202
