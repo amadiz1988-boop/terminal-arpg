@@ -1,3 +1,22 @@
+## 2026-10-15T06:07:21.7270365+08:00 | G8L-90 desktop3x3 | g230-pr2-run START
+
+model=gpt-6.1-sol / effort=ultra；CLI launch参数已核對，服務端模型未另量測。
+- 第二筆指定提交365f932ff8d768d93795dfbd73cc3f679fbd851e屬Web repo；原exact tip無承載分支，依使用者明示建立fix/G8L-90-desktop-classification-3x3。新worktree=C:\Users\Administrator\.codex\worktrees\g230-pr2-run\desktop-wt，HEAD精確365f932f，原G230 worktree與g230-alter不動。
+- Scope見DESKTOP-SCOPE.md：原commit2檔；未合主線祖先共32檔3382增206刪。只按指定候選流程整合與審查，保留main既有功能，不引入新玩法／價格／權限／其他UI設計。
+- 初次正確cap Web6＋Native4＝10，開始新一輪每3分鐘、最多90分鐘等候，低於10才建立PR。配額不阻擋已授新分支正常push與main同步準備。CI與fresh review依序在PR後執行。
+- 容量preflight PASS，1482 sourcefiles／52979588 bytes、temporary10MiB；package-lock與G230相同，沿用本run依賴，不複製他人worktree或runtime。
+- 本START置頂、单檔commit正常push control-log後才推新產品分支；merge僅完整CI green與exact-head CLEAN，MERGE START、指定留言、match-head依原規則。
+- 不 main push、不 force/rebase、不改保護、不部署、不操作正式服務／DB、不終止其他程序。所有自啟Windows helper hidden。
+
+## 2026-10-15T06:07:21.7309916+08:00 | G8L-230 | g230-pr2-run RESULT PR101 OPEN／CI RED
+
+model=gpt-6.1-sol / effort=ultra。
+- PR101最終已推head=c4666b2ea31b54ae392635baefe169f3cca6aaf9，ancestry含指定edbfd20a；fresh codex review exact-head CLEAN，g230-r2-REVIEW.md。source6檔，scope內fixed import閉包缺陷已修復，KRM631PASS/1SKIP。
+- npm218/218、lint、tsc、structure、入口、語法、diff、場景dry-run PASS；世界模擬5000ms偶發逾時後，同SHA孤立26/26及完整218/218重跑PASS，timeout不改。
+- 完整ci.yml local CI RED：Player tooling62PASS/1FAIL，service-actions.mjs宣告缺merchantCatalogIdentity。client／contract／controller／tooling相對main未改，列RETURN_TO_USER，不外擴修工具。WindowsNode24.12.0；UbuntuNode22 NOT_MEASURED。
+- GREEN条件未成立，因此沒有MERGE START、授權合併留言或merge，PR維持OPEN。不將scope內PASS當全workflow綠。
+- G230-RESULT.md及所有logs／review／control receipts在本run。原首筆G8L-28錯誤標記已由SYNC START更正；本desktop工作線依commit ancestry為G8L-90。
+
 ## 2026-10-15T06:02:14.7113355+08:00 | G8L-231 | g97-merge-run START review F1 最小修正
 
 - model=gpt-6.1-sol effort=ultra，依本 run launcher 核對。
