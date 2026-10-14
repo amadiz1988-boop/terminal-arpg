@@ -1,3 +1,12 @@
+## 2026-10-14 10:41:14 +08:00 | G8L-195 | RESCUE START / 150040 stop_farm WRITE START
+
+工作：依 rescue-150040-150039-run/PROMPT.md 及 Opus RESULT/b81a93be 執行已授一次性救援，僅角色 150040、150039。model=gpt-6.1-sol effort=ultra service_tier=default，來源本次 launch.ps1；技術建議 Medium 不代表模型切換。
+正式讀回 10:40:25：150040 PERSISTENT_IDLE/RECOVERY_BLOCKED，g8l_hub(16,22)，revision=695，weight=23695/24300=97.5103%，HP=1/2435，Zeny=203612；pending BLOCKED/SUPPLY_INVENTORY_WEIGHT_BLOCKED/gef_fild03/attempt2。150039 revision=535，PERSISTENT_IDLE/RECOVERY_BLOCKED，g8l_hub(16,29)，weight=1020/20300=5.0246%，HP=244/244，Zeny=474；pending BLOCKED/SUPPLY_RETURN_FUNDS_BLOCKED/pay_dun00/attempt3。完整 target_rules 與 SQL 見 before-schema.json。
+本次唯一正式寫入：persistent_agent_command 新增 char_id=150040、action=stop_farm、payload={}、expected_revision=695、command_id=7e13e1f2-cd23-4c6d-a4ee-cc53a0c36501。完全沿用正式 dashboard.mjs:4672-4682 payload hash 及 INSERT 格式。佇列狀態尚未寫入；先等本筆推送及 Linear 同文讀回成功，送出前重查 revision，漂移即不送。
+分支=control-log，產品程式變更0、不開產品分支、不開 worktree；既有日誌 head 由 fetch 核對。此日誌自身提交/推送/Linear 尚未執行；完成後對話與 RESULT 記錄 SHA。全專案進行中分支數未確認。
+部署/重啟/轉蛋/lease4ae56880/Web/其他角色/leaderboard/直接 state UPDATE/發錢發物=0。測試=既有 Native stop_farm 與 Opus根因核對，驗收待 CONFIRMED+IDLE，最後兩角南門 AUTO_FARM 及新 HIT/KILL。
+下一步：stop_farm CONFIRMED 後逐步倉庫降重與恢復HP，再前往南門；150039 清卡住後以現有資金購藥、免費南門，不支援部分購買就略過。每次寫入各自先 CONTROL_LOG+Linear。
+
 ## 2026-10-14T10:39:57.817+08:00 | G8L-106 | n4-merge MERGE DONE
 
 - 結果：Native ghost-island-rathena PR #4 已由核准 GitHub 連接器 merge_pull_request 合併到 main；merge_method=merge，expected_head_sha=09a760af699757bb8bab9226388f09a942e4fef1。GitHub 回應 merged=true，獨立 PR 讀回為 CLOSED／merged=true。
