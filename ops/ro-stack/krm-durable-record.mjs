@@ -9,12 +9,22 @@ export const executorAllocationPid=name=>{
   return m&&Number.isSafeInteger(Number(m[1]))&&Number(m[1])>0?Number(m[1]):null;
 };
 export const EXECUTOR_ALLOCATION_TIMEOUT_MS=30000;
+export function legacyExecutorAllocationPid(txRoot,stat) {
+  // Old allocators wrote their claim after mkdir. An older/missing claim cannot
+  // identify that directory's owner and must never authorize its deletion.
+  const file=path.join(txRoot,'executor.lock.json');
+  if(!fs.existsSync(file)||!fs.lstatSync(file).isFile()||fs.lstatSync(file).isSymbolicLink())return null;
+  const claim=JSON.parse(fs.readFileSync(file,'utf8')),started=Date.parse(claim.started_at);
+  return claim.transaction_id===path.basename(txRoot)&&Number.isSafeInteger(claim.pid)&&claim.pid>0&&
+    /^[a-f0-9-]{36}$/i.test(claim.token||'')&&Number.isFinite(started)&&
+    started>=Math.floor(stat.birthtimeMs)&&started<=Date.now()?claim.pid:null;
+}
 export function assertExecutorAllocationGates(txRoot,self=null) {
   const dead=[];
   for(const name of fs.existsSync(txRoot)?fs.readdirSync(txRoot):[]){
     if(!name.startsWith('.executor-lock-allocation'))continue;
     const file=path.join(txRoot,name);if(file===self)continue;
-    const pid=executorAllocationPid(name),s=fs.lstatSync(file);
+    const s=fs.lstatSync(file),pid=name==='.executor-lock-allocation'?legacyExecutorAllocationPid(txRoot,s):executorAllocationPid(name);
     if(!pid||!s.isDirectory()||s.isSymbolicLink()||fs.readdirSync(file).length)throw Error('KRM_EXECUTOR_BUSY');
     try{process.kill(pid,0);throw Error('KRM_EXECUTOR_BUSY');}catch(error){if(error.code!=='ESRCH')throw error;}
     if(Date.now()-s.mtimeMs<EXECUTOR_ALLOCATION_TIMEOUT_MS)throw Error('KRM_EXECUTOR_BUSY');

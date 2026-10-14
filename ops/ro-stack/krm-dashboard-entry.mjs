@@ -3,11 +3,12 @@ import {spawnSync} from 'node:child_process';
 import {windowsPowerShellEnv} from './legacy-production-baseline.mjs';
 
 export function dashboardManifestArgs({manifest,root,owner,transactionId,v2,rollback=false,
-  rollbackContinuation=false,receiptPath}) {
+  rollbackContinuation=false,payloadRecovery=false,receiptPath}) {
   const args=[rollback?'-Rollback':'-Deploy','-Manifest',manifest,'-ProductionRoot',root,
     '-OwnerTaskId',owner,v2?'-V2Transaction':'-G95Transaction',transactionId];
   if(rollbackContinuation)args.push('-V2RollbackContinuation');
-  if(rollback)args.push('-ReceiptPath',receiptPath);
+  if(payloadRecovery)args.push('-V2PayloadRecovery');
+  if(rollback&&!payloadRecovery)args.push('-ReceiptPath',receiptPath);
   return args;
 }
 

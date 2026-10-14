@@ -34,8 +34,6 @@ function Write-KrmDurableRecord([string]$Path, $Value) {
   if ($script:oldStartRequired) { $Value['reauth_old_start_gate']=$script:oldStartDrain }; if($V2Transaction -ceq 'G145_APP_ICON_F35_20261010'){$Value['reauth_exited_nodes']=@($script:reauthExitedNodes)}
   Assert-KrmNoReparse $Path
   Write-Receipt -Path $Path -Value $Value
-  $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::Read)
-  try { $stream.Flush($true) } finally { $stream.Dispose() }
 }
 function Assert-KrmEntryPreimage($Entry) {
   Assert-KrmNoReparse $Entry.Target
@@ -52,7 +50,7 @@ function Get-KrmRealPath([string]$Path) {
   return $value.TrimEnd([char[]]"`r`n").TrimEnd('\')
 }
 function Assert-KrmPayloadOwnership([string]$Root, $Gate) {
-  if($PayloadBudgetMilliseconds -gt 0 -and $script:krmPayloadClock -and $script:krmPayloadClock.ElapsedMilliseconds -ge $PayloadBudgetMilliseconds){throw 'KRM_PAYLOAD_BUDGET_EXCEEDED'}
+  if(-not $script:krmPayloadRecovery -and $PayloadBudgetMilliseconds -gt 0 -and $script:krmPayloadClock -and $script:krmPayloadClock.ElapsedMilliseconds -ge $PayloadBudgetMilliseconds){throw 'KRM_PAYLOAD_BUDGET_EXCEEDED'}
   if ($Gate.control_files) {
     foreach ($r in $Gate.control_files) { if ((Get-Sha256 (Get-KrmBoundedPath $Root $r.path)) -ine [string]$r.sha256) { throw 'KRM_ABORT_CONTROL_CHANGED' } }
   }
@@ -349,10 +347,10 @@ function Invoke-KrmDashboardReverse {
     $record.result='STOP_RECOVER'; $record['error']=$_.Exception.Message; $record['second_attempt']=$false; $record['files_restored']=$script:restoredPaths
     Write-KrmDurableRecord (Join-Path $runRoot 'failure.json') $record
     throw
-  } finally { if ($script:watchdogChanged) { Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog } }
+  } finally { $script:krmPayloadRecovery=$true; if ($script:watchdogChanged) { Assert-KrmPayloadOwnership $production $gate; Resume-WebWatchdog } }
 }
 function Invoke-KrmDashboardPhase {
-  $script:krmPayloadClock=[Diagnostics.Stopwatch]::StartNew()
+  $script:krmPayloadClock=[Diagnostics.Stopwatch]::StartNew();$script:krmPayloadRecovery=[bool]$KrmWebRecovery
   if ($Rollback) { return Invoke-KrmDashboardReverse }
   $plan = $null
   $runRoot = $null
@@ -595,7 +593,7 @@ function Invoke-KrmDashboardPhase {
     Write-KrmDurableRecord $receiptFile $record
     return [ordered]@{ result = 'COMPLETE'; receipt = $receiptFile; runtime = $after }
   } catch {
-    $failure = $_.Exception.Message
+    $failure = $_.Exception.Message;$script:krmPayloadRecovery=$true
     $recovery = 'NOT_REQUIRED'
     $rollbackAttempted = $false
     if ($dashboardStopped -and $gate.g108_dashboard -and $script:dashboardStopAttempted -eq $false -and

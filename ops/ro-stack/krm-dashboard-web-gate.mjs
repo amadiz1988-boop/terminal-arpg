@@ -9,6 +9,7 @@ export function dashboardWebGate(args){
   const result=g95PayloadGate(args),tx=transactionPath(args.root,args.transactionId);
   const admission=read(at(tx,'admission.json')),manifest=read(args.manifestFile);
   const files=[STATE,KRM_LEASE,KRM_PENDING,...['journal.json','web-only-plan.json','admission.json','manifest.json','executor.lock.json'].map(n=>path.relative(args.root,at(tx,n)))];
+  if(result.payload_recovery)files.push(...result.payload_recovery.evidence.map(r=>r.path));
   return {...result,transaction_id:args.transactionId,owner_task_id:args.owner,
     manifest_sha256:args.manifestSha256,native_git_sha:admission.baseline.release.native_sha,
     web_git_sha:manifest.web_git_sha??manifest.candidate_commit,

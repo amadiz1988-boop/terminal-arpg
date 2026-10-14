@@ -1,6 +1,6 @@
 // One PC-authorized pre-dispatch closure. No payload or lifecycle adapter.
 import fs from 'node:fs';
-import {executorAllocationPid} from './krm-durable-record.mjs';
+import {assertExecutorAllocationGates} from './krm-durable-record.mjs';
 import path from 'node:path';
 import http from 'node:http';
 import {createHash} from 'node:crypto';
@@ -88,8 +88,8 @@ function noDispatch(c){
     check(intent.transaction_id===c.pins.transaction&&attempt.transaction_id===c.pins.transaction&&dead(attempt.executor_pid)&&
       !fs.existsSync(at(c.root,intent.run_root))&&!fs.existsSync(at(c.root,intent.receipt_path)),'GACHA_CLOSURE_DISPATCH_PRESENT');
     const dir=at(c.txRoot,'failed-closure');check(!fs.existsSync(dir)||fs.readdirSync(dir).every(n=>['intent.json','receipt.json','terminal.json','release-intent.json','lease-released.json'].includes(n)&&fs.lstatSync(at(dir,n)).isFile()),'GACHA_CLOSURE_UNEXPECTED_TX_EVIDENCE');}
-  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||(executorAllocationPid(n)&&dead(executorAllocationPid(n))&&
-    fs.lstatSync(at(c.txRoot,n)).isDirectory()&&!fs.lstatSync(at(c.txRoot,n)).isSymbolicLink()&&fs.readdirSync(at(c.txRoot,n)).length===0)||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
+  const deadGates=new Set(assertExecutorAllocationGates(c.txRoot));
+  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||deadGates.has(at(c.txRoot,n))||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
     read(at(c.txRoot,n)).transaction_id===c.pins.transaction&&dead(read(at(c.txRoot,n)).pid))),'G95_CLOSURE_UNEXPECTED_TX_EVIDENCE');
   const dir=at(c.root,'.local/ro-stack/dashboard/deploy-receipts');
   for(const n of fs.existsSync(dir)?fs.readdirSync(dir):[]){

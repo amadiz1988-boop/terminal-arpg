@@ -32,6 +32,7 @@ try {
     const all=[dashboardManifestArgs(options),dashboardManifestArgs({...options,v2:false}),
       dashboardManifestArgs({...options,rollback:true,receiptPath:'receipt.json'}),
       dashboardManifestArgs({...options,rollback:true,rollbackContinuation:true,receiptPath:'receipt.json'}),
+      dashboardManifestArgs({...options,rollback:true,payloadRecovery:true}),
       ['-V2DashboardRecovery','-V2Transaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
       ['-Deploy','-KrmTransaction','tx','-KrmPhase','web','-KrmWebRecovery','-ProductionRoot','root','-OwnerTaskId','owner'],
       ['-G108DashboardRecovery','-KrmTransaction','tx','-RecoveryAdmissionSha256','hash','-ProductionRoot','root','-OwnerTaskId','owner'],
@@ -66,6 +67,12 @@ try {
     const file=fixture('resume',common+',[string]$V2Transaction,[string]$ReceiptPath');
     const args=dashboardManifestArgs({...options,rollback:true,rollbackContinuation:true,receiptPath:'receipt.json'});
     assert.throws(()=>assertDashboardEntryArguments(file,args),/PARAMETERS_MISSING:V2RollbackContinuation$/);
+  });
+  await test('payload recovery has a real named entry and does not require a deploy receipt',()=>{
+    const args=dashboardManifestArgs({...options,rollback:true,payloadRecovery:true});
+    assert.ok(args.includes('-V2PayloadRecovery'));assert.ok(!args.includes('-ReceiptPath'));
+    const actual=new URL('../deploy-dashboard-manifest.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
+    assert.doesNotThrow(()=>assertDashboardEntryArguments(actual,args));
   });
   await test('PowerShell parameter matching is case insensitive',()=>{
     const file=fixture('lowercase',(common+',[string]$V2Transaction').toLowerCase());

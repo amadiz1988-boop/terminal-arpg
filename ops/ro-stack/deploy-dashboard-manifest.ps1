@@ -11,6 +11,7 @@ param(
   [string]$V2Transaction,
   [string]$G95Transaction,
   [switch]$V2RollbackContinuation,
+  [switch]$V2PayloadRecovery,
   [switch]$V2DashboardRecovery,
   [switch]$G108DashboardRecovery,
   [switch]$G108DashboardReconcile,
@@ -207,7 +208,7 @@ function Read-Plan {
     $target = Assert-WithinRoot -Root $production -RelativePath $relative
     if ((-not $Rollback -and -not (Test-Path -LiteralPath $source -PathType Leaf)) -or
         (-not $preimageAbsent -and -not (Test-Path -LiteralPath (Split-Path -Parent $target) -PathType Container)) -or
-        ($Rollback -and -not ($V2RollbackContinuation -and $preimageAbsent) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
+        ($Rollback -and -not (($V2RollbackContinuation -or $V2PayloadRecovery) -and $preimageAbsent) -and -not (Test-Path -LiteralPath $target -PathType Leaf)) -or
         (-not $Rollback -and -not $preimageAbsent -and -not (Test-Path -LiteralPath $target -PathType Leaf))) {
       throw "MANIFEST_FILE_MISSING:$relative"
     }
@@ -221,7 +222,7 @@ function Read-Plan {
     }
     if ($preimageAbsent -and -not $Rollback) {
       if (Test-Path -LiteralPath $target) { throw "TARGET_EXPECTED_ABSENT:$relative" }
-    } elseif ($Rollback -and $V2RollbackContinuation) {
+    } elseif ($Rollback -and ($V2RollbackContinuation -or $V2PayloadRecovery)) {
       if (Test-Path -LiteralPath $target -PathType Leaf) {
         $current=Get-Sha256 $target
         if ($current -ne $candidateHash -and ($preimageAbsent -or $current -ne $preimageHash)) { throw "CURRENT_HASH_MISMATCH:$relative" }
@@ -328,13 +329,19 @@ function Write-Receipt([string]$Path, $Value) {
   $sync=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'
   if($Value -is [Collections.IDictionary] -and $Value.Contains('directory_fsync')){$Value['directory_fsync']=@{phase='BEFORE_PUBLICATION';result=$sync.result;platform=$sync.platform;code=$sync.code}}
   $bytes=ConvertTo-GovernanceJsonBytes $Value 30
+  $hasher=[Security.Cryptography.SHA256]::Create();try{$publishedHash=[BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','')}finally{$hasher.Dispose()}
   $temporary=$Path+'.'+[guid]::NewGuid().ToString('N')+'.partial'
   $stream=$null;$failure=$null
   try {
     $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null
     [IO.File]::Move($temporary,$Path)
-    $published=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'
+    try{$published=Invoke-KrmNodeJson @((Join-Path $PSScriptRoot 'krm-durable-record.mjs'),'--sync-directory',$directory) 'RECEIPT_DIRECTORY_SYNC_FAILED'}catch{
+      $syncFailure=$_
+      try{if((Get-Sha256 $Path) -ceq $publishedHash){[IO.File]::Delete($Path)}}catch{$syncFailure.Exception.Data['receipt_cleanup_error']=$_.Exception.Message}
+      [Console]::Error.WriteLine('KRM_DIRECTORY_FSYNC_AFTER_PUBLICATION:FAILED:'+$syncFailure.Exception.Message)
+      throw $syncFailure
+    }
     [Console]::Error.WriteLine('KRM_DIRECTORY_FSYNC_AFTER_PUBLICATION:'+($published | ConvertTo-Json -Compress -Depth 4))
   } catch { $failure=$_;throw }
   finally {
@@ -432,7 +439,7 @@ function Invoke-DashboardStart {
 }
 
 function Suspend-WebWatchdog {
-  if ($TestMode) { return }
+  if ($TestMode) { $script:watchdogWasEnabled=$script:fixtureWatchdogEnabled;$script:fixtureWatchdogEnabled=$false;$script:watchdogChanged=[bool]$script:watchdogWasEnabled;return }
   $task = Get-ScheduledTask -TaskName $watchdogName -ErrorAction Stop
   $script:watchdogWasEnabled = [bool]$task.Settings.Enabled
   if ($script:watchdogWasEnabled) {
@@ -443,7 +450,7 @@ function Suspend-WebWatchdog {
 
 function Resume-WebWatchdog {
   if ($script:watchdogChanged) {
-    Enable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null
+    if($TestMode){$script:fixtureWatchdogEnabled=$true}else{Enable-ScheduledTask -TaskName $watchdogName -ErrorAction Stop | Out-Null}
     $script:watchdogChanged = $false
   }
 }
