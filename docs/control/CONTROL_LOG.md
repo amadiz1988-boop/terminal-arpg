@@ -1,3 +1,17 @@
+## 2026-10-15T03:16:19+08:00 | G8L-102 / G8L-211 | START old-pr-triage-run 舊 PR 盤點與名額接續
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run launch-v162.ps1 的 codex exec 參數核對，Serena disabled；服務端模型識別未另量測。
+- 範圍：Web #81/#62；Native #5/#8/#9/#14。只採目前 exact head 的獨立 CLEAN 與 CI 證據；確定取代者留言後關閉並保留分支；不確定者保留。接著開 G8L-102 lint 與 G8L-211 Native/Web PR，配對算一組、上限10組。
+- 目前查核：六個舊 PR 均 OPEN；Web #62 head=b18bc658 與 main 衝突且 CLEAN 只涵蓋 f8846397；Native #5 head=263b46c0 有 CLEAN，但 FULL_CI_GREEN=NO、Linux NPC/SQL 缺口未確認；#81/#8/#14 未查得目前 head 的獨立 CLEAN；#9 head=cbf84ae1 未查得已涵蓋它的 CLEAN，前次658674e6複審NOT CLEAN/LOCAL_CI_FAIL。未證明任一PR已被取代，本輪先全部保留，未合併或關閉。
+- 已核對待開遠端：Web fix/G8L-102-lint-baseline=91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5；Native feat/G8L-211-astra-wake-fallback-polling=98e8380d39aac7304a892e6ba552d6453e2db380；Web 同名=f3de89394e278db1941df4d1d4a4c934ce01a9be。每次開PR前再次核exact SHA及名額。
+- G8L-227 wake基底尚未main：Native feat/G8L-227-pa-wakeup-native=83d088ffbb10e4402846e33f965a6dfef68d17db；Web feat/G8L-227-pa-command-wakeup=7163a4e77e4215e91f0ded24db5a634bd5a2cc0e。G8L-211以這兩條分支為base；#91為另一條G8L-227服務入口分支，仍OPEN，不宣稱兩者同一source。
+- 開工open PR：Web4、Native6，G8L-105及G8L-232配對後8組；G8L-102加1、G8L-211配對加1，預計10組。全遠端活動分支數未逐一盤點。
+- 工作副本：本 run 下 web/native/control-log 三個獨立filter=blob:none clone；產品clone維持no-checkout，控制clone只展開AGENTS與CONTROL_LOG。控制日誌使用本機docs/G8L-102-old-pr-triage分支、只提交docs/control/CONTROL_LOG.md並普通push至origin/control-log；不直推main。
+- 容量guard PASS：1GiB計畫、freeBytes=130937475072、remainingBytes=129863733248，無warning。Web/Native兩個no-checkout clone在首次讀到repo容量規則前已建立；此PASS在控制clone建立前執行，保留執行順序，未宣稱回溯preflight。
+- 已讀共同PROMPT規則與相關DECISIONS：2235明文解除2013 FREEZE；各run STOP僅依其scope適用。本輪無合格合併對象，不寫MERGE START或執行admin merge；若狀態改變，先重讀全部最新DECISIONS、核exact head與MERGE START。
+- 測試：採GitHub metadata、現有CONTROL_LOG與使用者指定astra-wake-poll-run/RESULT.md；未重跑產品CI/Native build，main既有失敗分列。本筆日誌自身提交/推送/Linear同步尚未執行，收據於RESULT.md回報。
+- 邊界：不改產品、不force、不推main、不改保護、不部署、不重啟、不操作Production或玩家資料、不讀server conf或秘密、不kill程序、不写其他run。下一步先推送本START並同步Linear，再依序開三個PR及寫RESULT.md。
+
 ## 2026-10-15 03:12:00 +08:00 | G8L-227 | RESULT PR #91 R1/R2 READY_FOR_PR_REVIEW
 - model=gpt-6.1-sol effort=ultra cli=0.162.1；依本 run launcher 確認，服務端模型未另量測。
 - 產品分支 fix/G8L-227-service-entry-combat-restricted 已 fast-forward 推送：1b192938c35cbf09f0f39082d85895c627b76335 → 0552581f55c269359324dc4623bfdca50f3825d1；git ls-remote 與指定 gh.cmd PR #91 head 讀回相同，PR OPEN，tracked source clean。
