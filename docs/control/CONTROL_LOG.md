@@ -1,3 +1,16 @@
+## 2026-10-15T03:56:22+08:00 | G8L-232 | RESULT BLOCKED Native F5 NOT_CLEAN
+- model=gpt-6.1-sol effort=ultra；CLI 0.162.1；run=C:/Users/Administrator/.codex/worktrees/g232-fix-run。
+- 初始 head 已核對符合指定：Web e2379378、Native c1e82b1b。產品分支均 feat/G8L-232-test-gm-commands；普通快進推送成功，Web=f4d92a0a22bda79b69781ef6e44c882caa3493a0，Native=81c627955f7846d5dc19fe16d605cacf054f12f1；ls-remote 與 gh PR readback 相符，兩 PR 均 OPEN。
+- 最小修正 F1 原 requestId/session/payload/revision、F2 CAS 拒絕保留戰鬥、F3 AUTO_FARM intent、F4 lifecycle commit 後讀取誤報；GM denylist/aliases/script-binding 拒絕、launcher 預設 OFF、指令名稱 audit 及回歸測試。Web6/Native8 檔，235新增/49刪除，沒有擴修既有 main。
+- 獨立 gpt-6.1-sol/ultra reviewer 01a13bee-5f94-76a0-a0b4-dc5ea4c0a12b 直接核對固定 Git 物件及真實 callbacks：WEB=CLEAN、NATIVE=NOT_CLEAN；F1至F4確認完成。新增F5 addfame/famepoint/famepoints 仍會重排共享名望排行榜，FIX_MINIMAL待續作；依使用者「非CLEAN即停報」保留受審head，不再改碼。reviewer已關閉。
+- 本輪 Web unit203、三組fixture/API、active-entrypoint PASS；Native dispatcher/contract161、service-entry98、farm-switch22 PASS；Release x64 Build PASS，dirty0、sourceCleanAndUnchanged、versionEmbedded，481.923秒，map SHA256=7a8dd046149b48e867d61f2297fff209ee7c0ab3ab751d90c93ffaf5da4ff68b，僅CI candidate。既有lint27、Dashboard預算、TS2345x4另列；14/14基線blob相同，歷史tooling/KRM/admission/Merchant證據沿用。
+- 其餘 Low 已於 PR93 comment6176775544記錄；最終停止結果為 PR93 comment6177079744、Native PR18 comment6177080505。沒有MERGE START/admin merge/授權例外留言；merge SHA=NOT_RUN。
+- 部署另為BLOCKED_SOURCE_SCOPE：現行map hash39e332145a1d9ec29addbd4750d02dbf3ea83368584dcaf4dfe33259f4befeb6符合單項record58350bc；候選相對該紀錄来源含23個src/map檔及拍賣等其他增量，無法直接作為正式現況加本項。沒有另組替代來源；部署id/record、備份/dump/換檔/重啟/回滾皆NOT_RUN。
+- 150112已唯讀確認=QATester74/account2000171/初心者Lv1/JobLv1/Zeny0/g8l_hub/online與resident/PERSISTENT_IDLE；目標KnightLv60、武器、供應、prt_fild08/AFK設定與四項世界樹live測試均NOT_RUN。
+- Production僅唯讀health ok:true；3307/6901/6122/5122/8788 OwningProcess=9348/36828/13668/10416/40120，map仍10416，沒有本輪部署的新PID。沒有終止他人程序、force/main直推、改保護、手改transaction/lease/production控制檔、購買工具或繞過auto-review。
+- START c13f9d9ab1ac892137efb3964632fe2815918502已推送並同文同步Linear762bee90-1a73-4183-bd82-a11799cb2833。產品沒有未推送變更；前輪Web untracked產物保留，報告/logs/binary留本機。盤點Web7/Native6 open PR，三組配對，共10組；全專案進行中分支總數未確認。
+- RESULT.md第一行列不確定事項；INDEPENDENT_FINAL_REVIEW.md、REVIEW.md、CI_BASELINE.md、final-ci-results/native-build/deploy-preflight與唯讀角色/健康證據保留。本筆日誌自身commit/推送及Linear同步尚未執行，完成後於對話回報。下一步為F5最小修正及新的exact-head獨立CLEAN，再解決單項來源範圍後續作。READY=NO、DONE=NO。
+
 ## 2026-10-15T03:54:31+08:00 | G8L-125 | START Web PR #96 複審修正與獨立複審
 
 - model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端模型未另量測。
