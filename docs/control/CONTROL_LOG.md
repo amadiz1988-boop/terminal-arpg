@@ -1,3 +1,17 @@
+## 2026-10-15T03:24:58+08:00 | G8L-102 / G8L-211 | RESULT 舊 PR 六件保留，開 Web #95，G8L-211 待名額
+
+- 不確定事項：Web #81/#62、Native #5/#8/#9/#14 仍未同時符合目前head獨立CLEAN與CI通過；新#95 Actions FAILURE原因未確認；G8L-211的兩個G8L-227 wake base尚未main，名額10/10故待開。
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；依本run launch-v162.ps1參數核對，Serena disabled；服務端模型未另量測。STATUS=DONE_WITH_PENDING_PR，已完成本次條件式盤點及可用名額內開PR。
+- 舊PR：Web#81 2ee40303缺獨立CLEAN，#62 b18bc658超出CLEAN覆蓋且與main衝突；Native#5 263b46c0有CLEAN但Linux NPC/SQL缺口及FULL_CI_GREEN=NO；#8 a372fd69有開發方84/84本機紀錄但缺獨立CLEAN；#9 cbf84ae1未獲CLEAN，前次658674e6為NOT CLEAN/LOCAL_CI_FAIL；#14 9344195f缺獨立CLEAN及完整連結證據。全部保留OPEN；無已確認取代PR/commit，不憑過時名稱關閉，0合併、0關閉、0刪分支。
+- 新開Web#95 https://github.com/amadiz1988-boop/terminal-arpg/pull/95 ：fix/G8L-102-lint-baseline → main；開前ls-remote與開後gh pr view核對91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5，state/base/head/內文exact readback PASS。既有本機207 tests/lint/tsc/structure PASS僅採source報告；本輪未重跑。GitHub test run38622617383=FAILURE，未冒稱Actions green，未合併。
+- 名額：開工8組，外部新#94 G8L-229使開#95前9組，#95後Web6+Native6減G105(#62/#5)、G232(#93/#18)兩對=10組。Native G8L-211 create前guard projected=11而停止；Web配對亦未建立，不超額。
+- G8L-211待開兩head與base遠端最終再核一致：Native98e8380d39aac7304a892e6ba552d6453e2db380→feat/G8L-227-pa-wakeup-native83d088ff；Webf3de89394e278db1941df4d1d4a4c934ce01a9be→feat/G8L-227-pa-command-wakeup7163a4e7。astra-wake-poll-run/RESULT.md唯讀核READY_FOR_PR；本run兩份PR描述已備妥。#91仍OPEN最新0552581f，屬另一條G227服務入口分支，未混為wake base。
+- main既有失敗按exact來源快照分列RESULT.md，不擴修、不阻止開#95。本輪只有refs/ancestry/差異範圍、PR/留言、指定文件、日誌單檔diff-check、全文readback與容量guard；未新增全面複審或執行產品CI/Native build。Browser/Player/Production=NOT_RUN。
+- START control-log=0f628c50be2b2337c49869d4adeb09e3137cef8c已普通push與remote exact；Linear G102=99c54648-9ac5-4140-a2ca-9d040e8458c4、G211=2b470011-2ee7-4b2e-9700-1f8bbc4f7d60，save body exact且list_comments回讀存在。兩卡狀態保持。
+- 交付：old-pr-triage-run/RESULT.md第一行列不確定，含六件full SHA/處置來源、新#95與兩件待開base、名額清單及finding處置。evidence/保留PR JSON、receipt、兩份待開內文。helper摘要hashtable顯示null已最小修正，既有receipt及PR讀回不受影響，未重建PR。
+- 分支：本機docs/G8L-102-old-pr-triage只提交docs/control/CONTROL_LOG.md，普通push至origin/control-log；此RESULT自身提交/push/Linear同步尚未執行，最終收據只補本run RESULT.md。沒有產品push、main push、force、保護變更、部署、重啟、正式DB/玩家資料、server conf/secret讀取、kill或其他run寫入。全遠端活動分支總數UNKNOWN。
+- 下一步：名額空出後由後續已授工作沿用兩份描述與核定head/base再開G8L-211；六件舊PR各自補齊目前head獨立CLEAN/CI或取代證據再處置。本輪停止於指定範圍，不自行擴充產品工作。
+
 ## 2026-10-15T03:24:43+08:00 | G8L-231 | RESULT READY_FOR_PR 安全重啟來源與離線量測
 
 - 不確定事項：正式停機秒數、實際 session 0 Ctrl+C、Windows 排程與 rAthena 載入延遲未量測；MOCK_ONLY，不宣告正式小於 30 秒驗收。
