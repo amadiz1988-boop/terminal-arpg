@@ -47,7 +47,9 @@ export async function readNativeReference(root) {
       if (!enabled) continue;
       if (!byName.has(name)) throw new Error(`NATIVE_PARENT_UNKNOWN:${name}`);
       const inherited = effective(byName.get(name), next);
-      for (const field of Object.keys(result)) Object.assign(result[field], inherited[field]);
+      for (const field of Object.keys(result))
+        for (const [name, enabled] of Object.entries(inherited[field]))
+          result[field][name] = Boolean(result[field][name] || enabled);
     }
     // pc_groups.cpp inherits command unions and permission bitwise OR after local parsing.
     for (const [field, local] of [['commands', row.Commands], ['charCommands', row.CharCommands], ['permissions', row.Permissions]])

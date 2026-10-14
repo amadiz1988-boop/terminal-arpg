@@ -6,6 +6,8 @@ const productionDatabase = 'ragnarok';
 const fields = new Set(['class', 'base_level', 'job_level', 'str', 'agi', 'vit', 'int', 'dex',
   'luk', 'hp', 'max_hp', 'sp', 'max_sp', 'status_point', 'skill_point', 'zeny',
   'last_map', 'last_x', 'last_y', 'save_map', 'save_x', 'save_y']);
+// Gameplay changes EXP; reset restores it without widening scenario writes or identity fields.
+const restoreFields = new Set([...fields, 'base_exp', 'job_exp']);
 const tables = ['char', 'inventory', 'skill'];
 
 export async function productionWriteGate(root) {
@@ -104,7 +106,7 @@ export function sqlFixtureAdapter(db, options = {}) {
     for (const table of tables) {
       const keys = Object.keys(baseline[table][0] ?? {}).filter(k => k !== 'char_id');
       if (table === 'char') {
-        const selected = keys.filter(k => fields.has(k));
+        const selected = keys.filter(k => restoreFields.has(k));
         if (selected.length) await write('UPDATE `char` SET ' + selected.map(k => `\`${k}\`=?`).join(',') +
           ' WHERE char_id=? AND account_id=?', [...selected.map(k => baseline.char[0][k]), row.charId, row.accountId]);
       } else {

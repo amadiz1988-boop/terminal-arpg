@@ -37,6 +37,8 @@ owner 固定為 `G8L-184`；CR1、CR2 或 HP60 名稱放在 scenario.name。預�
 
 優先使用程式介面 `pool.withFixture(request, execute)`，它在測試成功或失敗後還原角色、背包與技能，並讀回核對 baseline。單獨 acquire 的呼叫端必須 finally release。角色在線或 resident PA 啟用時拒絕 SQL 設定與還原；cleanupError 身分不再重用。乾淨資料不重寫。
 
+角色快照包含 `base_exp`／`job_exp`，測後還原包含這兩欄及原有情境欄位，完整讀回須等於 baseline；EXP 與身分欄位維持不接受 scenario 設定。Native 多 parent 繼承對 commands、charCommands 取聯集、permissions 取 OR，parent 順序不影響已授予權限。
+
 scenario JSON 可指定 `character` 的等級、六項能力、HP／SP、Zeny、點數與位置，及 `items`、`skills`。只設定前置條件；掉落、回復、補給、任務及交易結果由被測 authority 產生。`SUPPLY_RETURN_FIXTURE` 提供 HP60、免疫關閉的補給前置；真正回城、購買、返程與 AUTO_FARM 必須以 Native 事件驗證。
 
 本次重做拒絕 `--production`，在開連線前回傳 `PRODUCTION_WRITES_FORBIDDEN`。離線 schema 與 test-only 身分的實際建立維持獨立驗收；本輪 Production／DB 寫入為 0。
