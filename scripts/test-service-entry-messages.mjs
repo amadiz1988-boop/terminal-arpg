@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SERVICE_ENTRY_MESSAGES, serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import { SERVICE_ENTRY_MESSAGES, SERVICE_ENTRY_PENDING_NATIVE_CODES, serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
@@ -82,13 +82,21 @@ for (const [code, text] of Object.entries(SERVICE_ENTRY_MESSAGES)) {
 }
 const combat = serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED');
 for (const word of ['戰鬥', '自動狩獵', '停止', '暫停', '決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
-// Native shares SERVICE_ENTRY_COMBAT_RESTRICTED for combat, duel and PK; a distinct code needs a Native change first.
+// Duel/PK: today Native shares SERVICE_ENTRY_COMBAT_RESTRICTED; the distinct codes are pending Native
+// (G8L-197 Q3). Either way the duel/killer branch must reject with a code that has player text.
 for (const signature of ['void process_service_enter(const PersistentAgentCommand& command)', 'void tick_service_entry(PersistentAgentRuntime& runtime)']) {
   const text = body(pa, signature, 'native');
-  assert.match(text, /duel_group != 0 \|\| [^;]*state\.killer[^;]*\{\s*(?:reject_command_reason\(command, |fail_service\(runtime, )"SERVICE_ENTRY_COMBAT_RESTRICTED"/,
-    `DUEL_PK_CODE_CHANGED ${signature}`);
+  const match = text.match(/(?:duel_group != 0|state\.killer)[^{]*\{[^}]*?(?:reject_command_reason\(command, |fail_service\(runtime, )"([A-Z_]+)"/);
+  assert.ok(match, `DUEL_PK_BRANCH_NOT_FOUND ${signature}`);
+  assert.ok(Object.hasOwn(SERVICE_ENTRY_MESSAGES, match[1]), `DUEL_PK_CODE_NEEDS_MESSAGE ${match[1]}`);
 }
-assert.ok(![...nativeCodes].some((code) => /DUEL|PK|KILLER/.test(code)), 'NATIVE_DUEL_PK_CODE_NEEDS_MESSAGE');
+for (const code of [...nativeCodes].filter((c) => /DUEL|PK|KILLER/.test(c)))
+  assert.ok(Object.hasOwn(SERVICE_ENTRY_MESSAGES, code), `NATIVE_DUEL_PK_CODE_NEEDS_MESSAGE ${code}`);
+const duel = serviceEntryMessage('SERVICE_ENTRY_DUEL_RESTRICTED'), pk = serviceEntryMessage('SERVICE_ENTRY_PK_RESTRICTED');
+assert.ok(duel.includes('決鬥') && !duel.includes('PK'), 'DUEL_MESSAGE_NOT_DISTINCT');
+assert.ok(pk.includes('PK') && !pk.includes('決鬥'), 'PK_MESSAGE_NOT_DISTINCT');
+const pendingNative = SERVICE_ENTRY_PENDING_NATIVE_CODES.filter((code) => !nativeCodes.has(code));
+for (const code of SERVICE_ENTRY_PENDING_NATIVE_CODES) assert.ok(Object.hasOwn(SERVICE_ENTRY_MESSAGES, code), `PENDING_CODE_NEEDS_MESSAGE ${code}`);
 // 「回世界樹」 / off-hub travel reasons render as Chinese too.
 const { HUB_RETURN_MESSAGES, hubReturnMessage } = await import('../ops/ro-stack/dashboard/world-tree-return.mjs');
 for (const [code, text] of Object.entries(HUB_RETURN_MESSAGES)) {
@@ -107,4 +115,4 @@ assert.match(view, /import \{serviceEntryMessage\} from '\.\/service-entry-messa
 const errorBranch = view.slice(view.indexOf("if (state === 'ERROR') {"), view.indexOf("if (state === 'CLOSED') {"));
 assert.match(errorBranch, /view\.status\.textContent = serviceEntryMessage\(detail\);/, 'UI_ERROR_PATH_NOT_MAPPED');
 
-console.log(`SERVICE_ENTRY_MESSAGES PASS codes=${codes.length} native=${nativeCodes.size} web=${webCodes.size}`);
+console.log(`SERVICE_ENTRY_MESSAGES PASS codes=${codes.length} native=${nativeCodes.size} web=${webCodes.size} pendingNative=${pendingNative.join(',') || 'none'}`);

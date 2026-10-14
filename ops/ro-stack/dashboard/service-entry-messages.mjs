@@ -5,6 +5,10 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   // Native admission (process_service_enter / persistent_agent_state_start_service)
   // Native uses this one code for monster combat, duel (duel_group) and PK (state.killer).
   SERVICE_ENTRY_COMBAT_RESTRICTED: '角色正在戰鬥中，或處於決鬥、PK 狀態，無法前往服務。請先停止或暫停自動狩獵，待戰鬥結束並離開決鬥或 PK 狀態後再重試。',
+  // Pending Native (G8L-197 design Q3, merge-after G8L-191/193): distinct duel and PK rejections.
+  // Native does not emit them yet; listed in SERVICE_ENTRY_PENDING_NATIVE_CODES below.
+  SERVICE_ENTRY_DUEL_RESTRICTED: '角色正在決鬥中，無法前往服務。請先結束或離開決鬥後再重試。',
+  SERVICE_ENTRY_PK_RESTRICTED: '角色處於 PK 狀態，無法前往服務。請等 PK 狀態解除後再重試。',
   SERVICE_ENTRY_ACTIVITY_BUSY: '角色正在執行其他行動（任務、對話、移動、補給或其他服務），請等目前行動結束後再重試。',
   SERVICE_ENTRY_SCHEMA_UNAVAILABLE: '服務資料尚未就緒，' + RETRY,
   SERVICE_ENTRY_NPC_UNAVAILABLE: '服務 NPC 目前無法使用，' + RETRY,
@@ -64,6 +68,8 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_CONTEXT_UNAVAILABLE: '服務畫面尚未就緒，請重新整理頁面。',
   SERVICE_SURFACE_UNAVAILABLE: '服務畫面尚未就緒，請重試。',
 });
+// Codes with player text ahead of the Native change that emits them.
+export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_DUEL_RESTRICTED', 'SERVICE_ENTRY_PK_RESTRICTED']);
 const FALLBACK = '服務尚未就緒，請重試核對。';
 // Unknown codes still surface the raw code so support can trace them.
 export function serviceEntryMessage(code) {
