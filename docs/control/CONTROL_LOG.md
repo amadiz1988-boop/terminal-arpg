@@ -14208,3 +14208,13 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 - 依 QUESTIONS 與 19:43 裁定，沿既有 Web→Native 通道新增 disabled draw/redeem、冪等收據與讀回；未決 #2、#5-10、#12、#14-15、#17、#19 以 TODO 與 fail-closed 保留。
 - 貨幣 ID 查重、聖誕帽差異唯讀核對、NoAuction 唯讀查證、契約同步 NATIVE_CONTRACT_DRAFT.md、本地測試及增量建置；建置等待其他 MSBuild/cl 完成。
 - PRODUCTION_TOUCHED=NO；無部署、merge、GM 發放或服務重啟；測試貨幣待 GM 發給測試帳號並另記 CONTROL_LOG，本 run 不發放。
+
+## 2026-10-14T20:30:25+08:00 | G8L-125 | 轉蛋 Native 交易契約基礎 RESULT
+
+- model=gpt-6.1-sol；effort=ultra；service_tier=default；run=g125-native-run。
+- 本地 head=725dcbffd17cf8fa1be97e0f13f58879e817f62b；commit=ca6e92b77、46d4559d2、37c240ea0、725dcbffd；Native 分支未 push、未開 PR。
+- PA service_gacha_draw/redeem 預設關閉，pending policy 硬鎖；原命令收據不可覆寫、SQL 失敗可安全重送、account/character scoped readback；無價值移動。貨幣 60000 查重 0、19982 僅移除 December 條件、精鍊固定表與共用 29 件清單進 Git。
+- PASS：增量 Debug x64 solution /t:Build /m:1 exit 0；gacha C++ 74；PA C++ 147；PA PowerShell 759；gacha offline 6；卡片經濟 26／掉率來源；商人 source 22／CAS 71；Kafra source 46／identity 19；JSON/YAML、git diff --check。
+- FAIL_BASELINE：商人 fixture 缺 item_identification helper include；精鍊來源 legacy accepted snapshot invariance。相關來源與 def4c7df 相同，精鍊 baseline 重播同 assertion，均 NO_FIX。真實 DB/picklog/runtime/Browser/Production/GitHub CI=NOT_RUN。
+- 未決 #2、#5-10、#12、#14-15、#17、#19 持續 TODO/null/disabled；picklog 實寫與成功交易待政策定案。NoAuction：Native 原生已讀，指定 Web checkout 缺 service，fallback 專案寫入端 UNKNOWN，僅筆記。
+- 契約已同步 g125-web-run/NATIVE_CONTRACT_DRAFT.md，SHA256=eed8e5e3efbcd1c28ecd11a096fa7a4ab3ed7754e6a1180d67f22589a5d149c4；RESULT.md 已寫；DECISIONS_2013_FREEZE 已讀，本 run 無 merge/部署/GM 發放/服務重啟，所有自己啟動程序正常退出。
