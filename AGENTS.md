@@ -159,14 +159,21 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ### 單項部署流程（2026-10-15 使用者定案，取代單一項目部署工具；舊工具與舊腳本程式保留但停用、不再修，視窗一律隱藏）
 正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
-1. **列清單**：列出一起換上、也一起換回的最小檔案／資料表組合，每項寫來源（repo 路徑＋提交）、PROD 絕對路徑、新增／修改／刪除、原本是否存在、所屬服務與為何屬於這次改動；清單外一律不碰。
-2. **核對前置**：只查清單檔案直接用到的 import／export、路徑與 SQL 前置（表、欄位）在 PROD 是否存在；清單外的東西缺了就停下回報，不自己補。
-3. **備份**：只把清單上的檔備份到 `<唯一 id>/prev/`（新增檔記 ABSENT），確認備份可讀後才動 PROD；動 DB 只 dump 被動到的表。重啟 dashboard 時另 dump `dashboard.mjs` 啟動 SQL（約 4813–5040 行）動到的 17 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、web_preferences、web_character_releases、web_character_grants、web_voice_messages（小表，合計 < 1 MB），以及 `inventory` 中 `nameid=7060` 的列；`char` 只有 ADD INDEX IF NOT EXISTS，不 dump。
-4. **切換**：先把所有新檔放到暫存位置再一次切換；換 Native exe 前先正常關閉該服務。切換做到一半或 SQL 失敗，就用 prev/ 與 dump 還原已改部分後停下（第 4 步本身的失敗處理，一律執行，不算回滾）。
-5. **重啟**：只重啟需要的服務並記下副作用（dashboard 會跑啟動 SQL；map 會跑 NPC OnInit、玩家斷線）；只有瀏覽器載入的靜態檔不需重啟。
-6. **確認在線**：在固定等待時間內確認 process 在、實際埠 3307／6901／6122／5122 與 dashboard 8788 有監聽，並解析 health JSON 確認 `ok:true`（不能只看 HTTP 200）；「檢查失敗」與「服務掛掉」分開記錄。
-7. **紀錄**：開始時就建立紀錄（id、清單、備份路徑、時間），每完成一步就追加，最後寫入最終狀態與在線結果。
-**回滾**：服務活著但功能不對算缺陷，往前修，不自動回滾；只有服務真的掛掉才把整個項目的 prev/ 換回並重啟，只回滾這一項。smoke 另外跑，只回報，不擋部署也不觸發回滾；不做 SHA 固定、smoke 關卡、整包驗證。
+一次只上一項。人列出檔案與表；相依檔共同部署、共同恢復。來源為正式現況加本項增量。
+
+1. 列清單：每檔／表寫精確目的地、增改刪、理由、相依組合及載入方式；原本不存在記 ABSENT。操作維持在清單內。
+2. 確認來源：記完整 commit、來源增量及各產物。Native 建置嵌入 rev，記 exe SHA256、dirty、建置時間與必要來源增量參照。舊來源不足寫 UNKNOWN；正式基線無法確定時停報。
+3. 確認啟停：停機前記命令列、PID、session、launcher／排程、工作目錄及 PA 環境名與映射。沿用正式啟動方式；記自動重啟設定及手動啟動指令。session 0 由同 session helper 優雅停止；行程環境未直接量測就明記。
+4. 備份：候選先齊備；只備份列明檔案至 <id>/prev/<原相對路徑>，確認可讀。SQL 只 dump 受影響表；dashboard 啟動 SQL 尚在時，暫時加備份列明的 18 張表，含 inventory。SQL 同時列恢復方式；整表覆回先處理其他寫入者。
+5. 換上：exe 先確認優雅停止、PID退出、埠釋放及自動啟動未搶先，再換檔。其他檔按相依順序切換。部分失敗恢復已動範圍並記結果，已停服務用舊版原方式啟動；SQL依預定恢復方案處理，然後停報。
+6. 啟動：只啟動／重啟本項所需服務；純瀏覽器檔按既有載入方式生效。換 map 後立即確認新行程，未自動啟動就啟動 GhostIslandRO-CanonicalMap；等原launcher結束再啟動，並核對唯一實例。停止失敗就停報。
+7. 確認在線：限既定等待時間，查正確路徑、新PID及埠OwningProcess；3307、6901、6122、5122、8788記現況，/api/health須回ok:true。map另查本次connected。觀察失敗記UNKNOWN，無關服務原有異常另列。
+8. 只測本項：功能測試獨立，換map加測一次傳送。GM建立測試條件，玩家權限驗證使用流程。smoke不擋部署，功能失敗另列缺陷，服務存活時往前修。
+9. 紀錄與回報：第一行列不確定事項；記id、清單、來源／建置紀錄、備份、實際啟停時間、新PID、在線與功能結果及恢復結果。僅完成換檔時照實記階段。
+
+回滾：部分換檔失敗依第5步處理。確認本項服務掛掉或起不來，恢復本項程式並用原方式啟動；資料庫按已列相容／恢復計畫處理。監測失敗先核實。恢復未完成就保留備份並明記。
+
+產物SHA256僅作本項來源紀錄與辨識。維持單項範圍，不增整包驗證、全專案SHA比對、歷史全面追查或smoke關卡。密碼以名稱表示；視窗隱藏，helper完成後清理本次臨時工作。
 
 ### Storage Growth Containment V1
 
