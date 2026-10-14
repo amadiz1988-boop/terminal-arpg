@@ -1,3 +1,12 @@
+## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
+- model=claude-opus-5-5 effort=medium（隱藏窗，WMI ShowWindow=0）；複審另開 Sonnet 5.5 medium 唯讀窗
+- 依 專案管家：#79 已合併 main 14c85862 後接前端
+- 分支 feat/G8L-220-admin-character-rescue（未曾 push）已 rebase 到 origin/main 14c85862，新 head 72a74f09（原 a982ddff）
+- 範圍：UI 接 kafra.inventory[].storable；admin 資產加入 manifest 與 web-asset-classification；跑 test-server-ops-admin-control、check-structure-budget；mock/dev 資料截圖（桌機＋390px）
+- 禁止：讀正式機目錄、全系統 find、讀憑證、force push、push main、合併、部署
+
+Refs G8L-220
+
 ## 2026-10-14T23:01:47+08:00 | G8L-216 | START 部署工具瘦身（只留三道關）— 取代先前 precheck START
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T23:02:14+08:00 | G8L-112 | MERGE DONE Web PR #83 → main e8b86367
