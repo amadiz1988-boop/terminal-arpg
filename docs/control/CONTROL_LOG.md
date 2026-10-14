@@ -1,3 +1,17 @@
+## 2026-10-15T03:50:37+08:00 | G8L-227 | RESULT PR #91 Medium 修正與同 run 獨立複審 CLEAN
+
+- 不確定性：驗證限來源／DOM fixture 與 Native 離線 harness；真實 Player Browser、Native runtime、正式延遲與 Production 未測；服務端與子代理實際 model／effort 未另量測。
+- model=gpt-6.1-sol effort=ultra cli=0.162.1 Serena=disabled；本 run launcher 與 CLI --version 已核對。獨立複審由全新 context 子代理 Leibniz，指定 model=gpt-6.1-sol effort=ultra；背景獨立 CLI 啟動被自動核准審查拒絕（blocked by policy），已用工具子代理完成。
+- 產品分支 fix/G8L-227-service-entry-combat-restricted 已普通 fast-forward 推送：0552581f55c269359324dc4623bfdca50f3825d1 → 341d7e22735d2d57381d4ceaba6e94491bd01f1e；gh 與 git 遠端讀回一致，產品 tracked tree clean。
+- 最小修正：決鬥／PK／combat-restricted 明確拒絕不計次；失敗額度在本頁角色／服務 Map 中保留，reload 重新建立、成功 mount 清零；進入時清除舊 sessionStorage 額度。pending intent／receipt／返回來源／共用鎖與三次上限保留。產品3檔，新增78／刪除12行。
+- 前測6 FAIL／2 PASS；修正後 G8L-227 32/32、F4結構工具11/11、AGENTS396 PASS。完整服務116 PASS／1既有 frozen pin FAIL。F1–F4、R1／R2維持PASS；helper原行2個局部lint診斷NO_FIX。Medium FIX_MINIMAL；Low2／3 NO_FIX；Low4補測busy連點通過。
+- Native pinned main=e2557f45e3530089a1e6d8204a8594cf8ebedf94，service-entry97、approach20、abuse C++58／SQL64全PASS；訊息映射codes56 PASS。全部離線，不啟動rAthena或MariaDB、不修改Native來源。
+- 同 run fresh remote clone ./review，獨立複審 VERDICT=CLEAN，exact head=341d7e22735d2d57381d4ceaba6e94491bd01f1e；另行32/32、context／lock61/61、結構11/11、獨立fixture12/12 PASS；逐條對照DECISIONS與Claude，final debug checker PASS sha256:807be0caa91d2795。證據 evidence/INDEPENDENT_REVIEW.md 及 review-delivery-receipt.json；無範圍內待修功能缺陷。
+- main既有失敗另表於本 run RESULT.md：本輪lint27、tsc4 TS2345、dashboard預算13420>13397；current main來源13437。frozen pin仍FAIL；player tooling、KRM import closure與舊暫時逾時引用歷史快照，未重跑且不宣稱全庫CI全綠。全部NO_FIX，不阻擋本次修正。
+- START control-log=9fd245b9e88e429f13049fa1605f3e495944d2cb 已先於產品推送；Linear START=a162dc32-a09e-408d-97dd-5157c84b00ec，同文讀回PASS。本筆RESULT自身提交／推送／Linear同步尚未執行，收據於RESULT.md完成後記錄，不遞迴追加日誌。
+- PRODUCTION_TOUCHED=NO；MERGE/DEPLOY=NOT_PERFORMED；不推main、不force、不改保護、不讀server conf、不印秘密、不kill非本run程序。僅停止本run無回傳的lint程序，原輸出保留，file-stdio重播正常回傳既有診斷。
+- 下一步：完成本筆普通推送與Linear同文核對，封存RESULT.md並跑final debug checker後停止交付。未推項目僅本run報告／日誌／evidence；全專案活動分支數未盤點；無待使用者決策。
+
 ## 2026-10-15T03:49:42+08:00 | G8L-109 | RESULT 指定表 DB 備份腳本 SOURCE_AND_MOCK_COMPLETE
 
 - 不確定事項：正式 mysqldump 相容性、真實備份一致性與還原未驗證；完整 npm test 被 main 既存 Dashboard 預算失敗阻擋，lint 缺少 oxlint；全專案進行中分支數未確認。
