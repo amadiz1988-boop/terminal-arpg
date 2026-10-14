@@ -1,3 +1,14 @@
+## 2026-10-15T01:05:00+08:00 | G8L-227/G8L-197/G8L-228 | START Codex Cli 管家 executor：專案管家 00:56/00:57 決策執行
+- model=grok-bot-executor effort=medium；直接終端作業
+- G8L-227 Web：fix/G8L-227-world-tree-combat-entry 5fee3ca8 fast-forward 推到 #91 分支 fix/G8L-227-service-entry-combat-restricted（b951bf0d→5fee3ca8），改 PR 標題/說明，不 merge
+- G8L-227 Native：fix/G8L-227-service-entry-disengage 5606d8cd 開 PR（同 G8L-227 組）
+- QA：account 2000171 / char 150112 先 mysqldump 再改 GM group、zeny、等級、職業、存點至打怪地圖
+- 說明書：docs/G8L-228-player-test-manual 補缺漏＋GM 角色設定＋「掛機戰鬥中進世界樹」，只 push
+- 實測世界樹驗收，結果寫 G8L-197/G8L-227/CONTROL_LOG
+- G8L-228：fix/G8L-228-stat-panel，Codex 複審 CLEAN 後 push，不開 PR
+
+Refs G8L-227
+
 ## 2026-10-15T00:57:19+08:00 | G8L-211/G8L-207/G8L-102/G8L-229 | START executor-0100 後續工作（直接作業，不開 codex 窗）
 - model=grok-bot-executor effort=medium；直接在終端作業，未開新 codex exec
 - G8L-211：在遠端 0fb8cb88 上修 R211-1（release_agent 喚醒准入）、R211-2（epoll exit_on_error），build + pa-command-contract 後 fast-forward push fix/G8L-211-native-line
