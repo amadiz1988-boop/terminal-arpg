@@ -8859,3 +8859,25 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 測試（本機，d8afaeae）：test-krm-gacha-predispatch.mjs 26 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未執行任何 close／apply。
 
 若中控選擇選項 (b)（接受風險），執行 close 前須先唯讀確認現場沒有 executor.lock.json；否則需補上選項 (a) 再送審。
+
+## 2026-10-14T11:52:07+08:00 | G8L-197/198/199 | UI 三問題調查 START（補記）(claude-opus-5-5 medium)
+
+- 補記：實際開始時間 11:28（台灣時間），本條為事後補寫。
+- 範圍：世界樹商人打不開（G8L-197）、Base/Job EXP 同步中（G8L-198）、穿脫裝備延遲（G8L-199），以及 web-canary Stop 按鈕對應的玩家 UI。
+- 方式：PC 上 detached worktree ui3-web（terminal-arpg origin/main 961c698），唯讀工具，不讀正式機目錄，不開分支、不推送。
+
+## 2026-10-14T11:52:07+08:00 | G8L-197 | production 唯讀查核 START（補記）(claude-opus-5-5 medium)
+
+- 補記：查核實際發生於 2026-10-14 11:38-11:40（台灣時間），當時未先寫 START，本條為事後補寫。
+- 依專案管家授權（僅限 G8L-197 範圍）讀 live 設定檔與 DB。
+- DB 帳號為 rathena_local，以 session 層級 READ ONLY（SET SESSION TRANSACTION READ ONLY + START TRANSACTION READ ONLY，tx_read_only=1）執行；不是專用唯讀帳號。只執行 SELECT，無任何寫入、重啟或設定變更。
+- 查詢：persistent_agent_command（service_enter reasonCode）、persistent_agent_live_shop（catalog_json）、persistent_agent_state／live_status（char 150040）、information_schema。
+
+## 2026-10-14T11:52:07+08:00 | G8L-197/198/199 | UI 三問題調查 RESULT (claude-opus-5-5 medium)
+
+- G8L-197 商人：live 三組白名單與商店腳本都正確，catalog 含裝備。根因是 Native persistent_agent.cpp:8916-8920（468bd139）在 AUTO_FARM 角色有攻擊目標或攻擊計時器時拒絕 service_enter（SERVICE_ENTRY_COMBAT_RESTRICTED，最新一筆 11:16:51 char 150040）；Web service-entry-session.mjs:111 對 reasonCode 無中文提示。修正 B（Web 提示）本機進行中；修正 A（受控脫戰）待使用者決定。
+- G8L-198 EXP：SERVER_AGENT 路徑無 baseExpMax/jobExpMax（dashboard.mjs:2626-2681、sql/007:13-33），app.js:5641 因此顯示同步中。修正：Native 寫 pc_nextbaseexp/pc_nextjobexp + migration + dashboard 輸出。
+- G8L-199 裝備延遲：app.js:11590-11591 每 60ms 重抓 /api/events、7000ms 確認期限、無樂觀更新；dashboard.mjs:7719-7907 多餘讀取與全域序列化佇列。
+- G8L-200（BACKLOG）：repo stack.config 缺 hub 白名單，test-pa-config-projection.ps1:96-98 鎖死。
+- Stop 按鈕：玩家可見，index.html:487「角色自主」，app.js:9537 在 PERSISTENT_IDLE 時停用；不改文案。
+- 均不動遊戲內容（修正 A 除外，待核准）。未開分支、未推送程式碼。
