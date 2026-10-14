@@ -160,8 +160,8 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
 
 GitHub First Production 硬規則（2026-10-14 G8L-216 改版）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對；部署前先跑本項目影響範圍的相依檢查，需要連動即 BLOCK。保護只保留三項：只在寫入玩家資料時備份、保留被改檔案前一版供一鍵回滾、玩家資料寫入前必先有備份；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。部署後只驗變更區塊與 TEST_PLAYER login／AFK 冒煙。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
-過渡：PR #76 合併前，正式部署沿用舊流程與舊規則；Native 原始碼、`npc/**`、`private-assets/**` 合併後仍走舊流程。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
-（以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文、舊規則原文出處與 Native promotion 條件以該處為準。）
+過渡：PR #76 合併前，正式部署沿用舊流程與舊規則；Native 原始碼、`npc/**`、`private-assets/**` 合併後仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+（以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 條件以該處為準。）
 
 ### 單一項目分級部署（2026-10-14，G8L-216）
 

@@ -17,7 +17,7 @@
    | data | `sql-files/**`、`db/**`、`drizzle/**`、`*.sql` | 先備份，再寫入與資料檢查 |
    | tooling | 其他 `ops/**`、`scripts/**` | 只換檔，下次執行生效 |
    | skip | `docs/**`、測試、`*.md` | 不出貨 |
-   | full_flow | Native 原始碼、`npc/**`、`private-assets/**`、`.local/**` | BLOCK，改走舊流程 |
+   | full_flow | Native 原始碼、`npc/**`、`private-assets/**`、`.local/**` | BLOCK，改走舊流程（暫時；待之後簡化） |
 
    不跑完整流程，不鎖整個版本。
 3. **新路徑只有三道檢查。**
