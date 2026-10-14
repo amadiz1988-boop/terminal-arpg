@@ -9751,8 +9751,7 @@ async function readPlayerConfig(account) {
     schemaVersion: result.config.version,
     adapter: canonicalToOpenKorePreview(result.config),
     execution,
-    ...supplyWeightDisplay(execution.weightFacts, await readCharacterZeny(account),
-      await readPersistentAgentLiveStatusView(Number(account.characterId)).catch(() => null)),
+    ...supplyWeightDisplay(execution.weightFacts, await readCharacterZeny(account), await readPersistentAgentLiveStatusView(Number(account.characterId)).catch(() => null)),
   };
 }
 

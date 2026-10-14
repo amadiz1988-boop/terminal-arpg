@@ -58,12 +58,12 @@ describe('G8L-222 percent policy', () => {
   });
   it('falls back to the fresh live-status weight that feeds the character panel', () => {
     const live = { available: true, fresh: true, weight: 500, maxWeight: 20600 };
-    expect(supplyWeightDisplay(null, 10, live)).toEqual({ carriedWeight: 500, maxWeight: 20600, zeny: 10, supplyShop: {} });
+    expect(supplyWeightDisplay(null, 10, live as never)).toEqual({ carriedWeight: 500, maxWeight: 20600, zeny: 10, supplyShop: {} });
     const native = { version: 1, maxWeight: 2400, carriedWeight: 240, rules: [] };
-    expect(supplyWeightDisplay(native, 10, live)).toMatchObject({ carriedWeight: 240, maxWeight: 2400 });
+    expect(supplyWeightDisplay(native, 10, live as never)).toMatchObject({ carriedWeight: 240, maxWeight: 2400 });
     for (const bad of [{ ...live, fresh: false }, { ...live, available: false }, { ...live, weight: null },
       { ...live, maxWeight: 0 }, { ...live, weight: -1 }, null])
-      expect(supplyWeightDisplay(null, 10, bad)).toMatchObject({ carriedWeight: null, maxWeight: null });
+      expect(supplyWeightDisplay(null, 10, bad as never)).toMatchObject({ carriedWeight: null, maxWeight: null });
   });
   it('validates the whole config including a lowered limit and preserves legacy mode', () => {
     expect(validateCanonicalConfig(defaultCanonicalConfig())).toEqual([]);
