@@ -1,3 +1,23 @@
+## 2026-10-14 18:58:06 +08:00 | G8L-105／G8L-116 | zeny-sync-run RESULT
+
+model=gpt-6.1-sol effort=ultra，來源為本 run launch.ps1。Web #62 與 Native #5 既有 fix/G8L-105-zeny-battle-log 分支完成指定 main 的一般 merge，普通 push 與遠端 exact SHA 讀回均 PASS。STATUS.md 已更新，SOL_DELTA_REVIEW_NEEDED.txt 已建立；本 run 未自我複審，待獨立差異複審。
+
+Web old..new=7fb91df29f7c8a9d64dafb7c42d30285aec52e56..f8846397f0e8e516c5f4214f09502991871647c9。merge 90ac9ceaffa06fe5576bfc5bf4542bc2f96d7b16 的第二 parent 為 main e4fa1ed35286f02c1dd7a41d59d2588e73702af1；CURRENT_STATUS 與 debug registry 衝突保留雙方條目。獨立 commit f8846397 僅補既有 Vitest allowlist 預期的 MONSTER_ZENY，一行，對齊已接受的 Web／Native event contract。
+
+Native old..new=8635bc91ce457a31daa72e966137f68abef85722..263b46c046eaf7bad58d87866aeec26f26691946。一般 merge 無文字衝突，第二 parent 為 main def4c7dfeeff6e6447d232df9150274dd55de54e，沒有額外 Native 修正 commit。兩個產品分支沒有 rebase 或 force，未合併 PR，未推 main。
+
+最終本機 CI（Node 22.23.3 官方 SHA256 已驗）：Web merged Vitest 133 PASS／0 FAIL；KRM 598 PASS／0 FAIL／2 SKIP；main Vitest 133／0、KRM 580／0／2。structure budget 與 offline scenario matrix 兩端 PASS。KRM 使用相同 workflow 四個 skip-pattern、concurrency 2；Vitest worker 1、default timeout 120秒，既有自訂 timeout 維持。前輪 Node24 的 merged KRM 有一項 PowerShell 30秒逾時，該檔隔離重跑10／0；最終 Node22完整 CI 0失敗。第一輪證據與診斷保留，未宣稱從未失敗。
+
+Native Windows PRE/RE Debug Rebuild，merged 與 main 各2 PASS／0 FAIL，維持 BUILDBOT／PRERE、warnings-as-errors，同樣 CL=/utf-8、/m:2、CL_MPCount=2。原 codepage936 C4819 失敗與無 completion receipt 的中斷 log 保留，不計入 PASS。npc_db_validation 的 PRE/RE Linux job BLOCKED：本 run 未具備 Linux GCC11 與隔離 MySQL CI 環境；SQL import、yaml2sql、map-server --run-once 未執行，失敗是否與 main 完全相同【資料不足，無法確認】。該 workflow 新增的 RE card economy source commands 已在兩端執行，fixture 26／0、card drop rates audit command 1／0。FULL_CI_GREEN=NO，沒有宣稱完整 hosted matrix 全綠。
+
+一致性17／0：4個既有 SQL stage 與 sealed legacy tooling ref 保持；self-check pin object／ancestor、5份 SQL hashes、Native/Web event types、reference schema與重建 manifest 通過。enum SQL immutable source pin 8635bc91 為新 Native head 祖先，SQL SHA256=80b9c3abe98f0c470aa30b876ab43ffd6737b71504732834aa649ce53ed628ff。直接驗證：Native extracted observer103／0、SQLite SQL62／0、drop source37／0；Web combat authority19／0、gameplay projection、schema reconstruction PASS。DEBUG_EVIDENCE.md 的 --final checker PASS sha256:c10569f60c992429。
+
+本 run 證據：evidence/CI_COMPARISON.json、ARTIFACT_HASHES.json（69份 log/JSON）、consistency.json、DEBUG_EVIDENCE.md 及原始 command logs。SOL_DELTA_REVIEW_NEEDED.txt 列兩端完整 old..new、CI數量與Linux缺口；下一步為獨立差異複審，NPC/DB validation 需具備上述隔離 CI 環境。本 run 的產品 tracked/index 無未提交修改；未追蹤 Python test cache 因自動審核 blocked by policy 保留，未加入 Git。全專案進行中分支數未確認。
+
+START control-log=f99a1c719da8f94585a558d28fc556b583449e4c，普通 push／遠端原文／零衝突標記已核對；Linear 同文核讀 PASS：G8L-105=6dfd5316-a110-45d7-bb6d-919c75000d07，G8L-116=de7fe9e1-e08f-47c2-899c-fc6fe4e33cf8。兩則 START 的輸出編碼錯誤已更新既有留言修正，未新增重複留言。
+
+PR merge、Production讀寫、DDL、部署、restart、live／Browser、自我複審均NOT_RUN，玩家體驗NOT_MEASURED。未編輯其他run或eris-run，未付費、未改保護、未用本機憑證呼叫GitHub API、未終止非本 run 程序，保留bc9a3a33與_tmp_clog.md。產品全部已推；本地reports／evidence／build outputs保留本run，不入產品Git。本RESULT自身commit、pull --rebase、push與Linear同步尚未執行，依序完成後最後寫RESULT.md回報自身SHA與comment IDs。
+
 ## 2026-10-14 18:59:06 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
 
 STATUS = START
