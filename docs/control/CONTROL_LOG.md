@@ -1,3 +1,11 @@
+## 2026-10-15T00:48:42+08:00 | G8L-197 / G8L-227 | START 世界樹服務戰鬥中拒絕修復（Native + Web）
+- 根因：Native persistent_agent.cpp process_service_enter 與 tick_service_entry 對 AUTO_FARM 目標/攻擊計時器回 SERVICE_ENTRY_COMBAT_RESTRICTED（commit 468bd13, 2026-09-28）。
+- 修法：掛機/補給中按世界樹一律脫戰、傳送 g8l_hub、開服務；只保留決鬥/PK 拒絕。Native 分支 fix/G8L-227-service-entry-disengage（基準 35c55b9，不含未部署的 #15 拍賣 Native）。
+- 部署：單項部署 map-server.exe（只重啟 map）＋ service-entry.mjs 文字；使用者授權正式機修復。
+- model=Grok Bot executor effort=low
+
+Refs G8L-197 G8L-227
+
 ## 2026-10-15T00:44:31+08:00 | G8L-228 | START 玩家視角實測手冊（docs/G8L-228-player-test-manual）
 - 新增 docs/testing/player-test-manual.md，AGENTS.md 加連結；不含帳密
 - 新建 QA 帳號 2000171／角色 QATester74（150112），經 /api/account 與 /api/characters（正式 API，未改 DB）；帳密只存 .ro-secrets\test-player.env（RO_QA_*）
