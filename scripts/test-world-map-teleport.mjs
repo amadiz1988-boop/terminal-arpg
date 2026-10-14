@@ -24,7 +24,7 @@ const loaded = { mapExists: true, configuredForLoad: true, cacheSource: 'rathena
   ] } };
 const landing = { x: 10, y: 10 };
 const decide = (overrides = {}) => worldMapTeleportDecision({ kind: 'farm',
-  currentMap: 'prontera', targetMap: 'test', baseLevel: 95, minLevel: 95,
+  currentMap: 'g8l_hub', targetMap: 'test', baseLevel: 95, minLevel: 95,
   zeny: 1000, currentIsTown: true, availableAt: 0, nowSeconds: 1000, ...overrides });
 
 assert.equal(decide({ currentMap: 'test' }).reason, 'ALREADY_ON_TARGET_MAP');
@@ -39,6 +39,11 @@ assert.equal(decide({ availableAt: 1000 }).allowed, true);
 assert.equal(decide({ availableAt: 1001 }).reason, 'WORLD_MAP_TELEPORT_COOLDOWN');
 assert.equal(decide({ zeny: 949 }).reason, 'INSUFFICIENT_ZENY');
 assert.equal(decide({ zeny: 949 }).currentZeny, 949);
+// G8L-197 13:36 / 15:26: only a World Tree departure is charged; other departures are free.
+assert.equal(decide({}).cost, 950);
+assert.equal(decide({ currentMap: 'prontera', zeny: 0 }).cost, 0);
+assert.equal(decide({ currentMap: 'prontera', zeny: 0 }).allowed, true);
+assert.equal(decide({ currentMap: 'pay_fild04', currentIsTown: false, zeny: 0 }).cost, 0);
 assert.equal(decide({ kind: 'town', baseLevel: 1, zeny: 0 }).allowed, true);
 assert.equal(decide({ kind: 'town', baseLevel: 1, zeny: 0 }).cost, 0);
 assert.equal(decide({ kind: 'town', availableAt: 1059 }).cooldownRemaining, 59);

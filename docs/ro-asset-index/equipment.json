@@ -16375,13 +16375,375 @@
         "assetRole": "collection-art",
         "resourceName": "진홍의대거.bmp"
       }
+    },
+    {
+      "itemId": 1101,
+      "aegisName": "Sword",
+      "internalName": "Sword",
+      "zhHantName": "長劍",
+      "canonicalZhHant": "長劍",
+      "enName": "Sword",
+      "aliases": [
+        "Sword",
+        "長劍"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "type": "Weapon",
+      "category": "equipment",
+      "stackable": false,
+      "consumable": false,
+      "equipment": true,
+      "assetStatus": "indexed",
+      "verificationGrade": "X",
+      "icon": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data\\texture\\유저인터페이스\\item\\소드.bmp",
+        "sourceSha256": "48c1e48f1fee27353be58cba05c2106b663cfda6be076fea09631bcbb290d9c0",
+        "sourceWidth": 24,
+        "sourceHeight": 24,
+        "assetRole": "item-icon",
+        "conversion": "scripts/convert-bmp-transparent.ps1; RGB preserved except established R>245 G<12 B>245 color-key alpha=0",
+        "webPath": null,
+        "preparedWebPath": "/ro/client/items/Sword.png",
+        "webSha256": "3f4bf7cfbdb372d38ac0b8b2cf5181a1d5f31dda92cb365647ff93ce7ad0e08d",
+        "modified": true,
+        "verified": true,
+        "admissionStatus": "PREPARED_ONLY"
+      },
+      "description": "看起來任何人都可使用的劍,但服事不能使用。\n系列 : 單手劍  攻擊 : 25\n重量 : 50\n武器等級 : 1\n要求等級 : 2\n裝備 : 初學者/劍士系列/商人系列/盜賊系列可以裝備 ",
+      "weight": 500,
+      "slots": 3,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "weaponType": "1hSword",
+      "paperDollAsset": null,
+      "paperDollAssetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena-auction-catalog",
+          "sourcePath": "db/re/item_db_equip.yml:137",
+          "sourceCommit": "557ffba10954eb611353d694c1e20cfa91ceb9bf",
+          "sourceSha256": "0ded923764d64ad81ad6fae14880f6c0946d91a91ab931d18cce7d4dbcf75f5f",
+          "itemId": 1101,
+          "fields": [
+            "itemId",
+            "aegisName",
+            "internalName",
+            "enName",
+            "type",
+            "category",
+            "stackable",
+            "consumable",
+            "equipment",
+            "weight",
+            "slots",
+            "equipLocations",
+            "weaponType"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": "tables/twRO/items.txt:437",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "d20f625e3c7cb42b58686bd6f0e20ba6efca93adac046479c98b8ebcfb794247",
+          "fields": [
+            "zhHantName",
+            "canonicalZhHant",
+            "aliases",
+            "translationStatus"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro-item-description",
+          "sourcePath": "tables/twRO/itemsdescriptions.txt:2204-2211",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "329cc31516e5309f30e63135ffcebebbd6ebcf104554411eb0dc915be0d0ecce",
+          "fields": [
+            "description"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 1,
+          "sourceType": "client-id-bound-icon-preparation",
+          "sourcePath": "C:/Program Files (x86)/Gravity/RagnarokOnline/System/iteminfo_new.lub",
+          "sourceSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+          "itemId": 1101,
+          "clientField": "identifiedResourceName",
+          "clientResourceUtf8Hex": "ec868ceb939c",
+          "fields": [
+            "icon",
+            "assetStatus"
+          ],
+          "verifiedAt": "2026-10-08",
+          "admissionStatus": "PREPARED_ONLY"
+        },
+        {
+          "tier": 1,
+          "sourceType": "client-id-bound-description",
+          "sourcePath": "C:/Program Files (x86)/Gravity/RagnarokOnline/System/iteminfo_new.lub",
+          "sourceSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+          "itemId": 1101,
+          "clientField": "identifiedDescriptionName",
+          "fields": [
+            "description"
+          ],
+          "verifiedAt": "2026-10-08",
+          "previousDescription": "看起來任何人都可使用的劍,但服事不能使用。\n系列: 劍  攻擊: 25\n重量: 50\n武器等級: 1\n要求等級: 2\n裝備: 初學者/劍士系列/商人系列/盜賊系列可以裝備",
+          "previousTwroProvenanceRetained": true
+        }
+      ]
+    },
+    {
+      "itemId": 1103,
+      "aegisName": "Sword__",
+      "internalName": "Sword__",
+      "zhHantName": "長劍",
+      "canonicalZhHant": "長劍",
+      "enName": "Sword",
+      "aliases": [
+        "Sword__",
+        "Sword",
+        "長劍"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "type": "Weapon",
+      "category": "equipment",
+      "stackable": false,
+      "consumable": false,
+      "equipment": true,
+      "assetStatus": "indexed",
+      "verificationGrade": "X",
+      "icon": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data\\texture\\유저인터페이스\\item\\소드.bmp",
+        "sourceSha256": "48c1e48f1fee27353be58cba05c2106b663cfda6be076fea09631bcbb290d9c0",
+        "sourceWidth": 24,
+        "sourceHeight": 24,
+        "assetRole": "item-icon",
+        "conversion": "scripts/convert-bmp-transparent.ps1; RGB preserved except established R>245 G<12 B>245 color-key alpha=0",
+        "webPath": null,
+        "preparedWebPath": "/ro/client/items/Sword__.png",
+        "webSha256": "3f4bf7cfbdb372d38ac0b8b2cf5181a1d5f31dda92cb365647ff93ce7ad0e08d",
+        "modified": true,
+        "verified": true,
+        "admissionStatus": "PREPARED_ONLY"
+      },
+      "description": "看起來任何人都可使用的劍,但服事不能使用。\n系列 : 單手劍  攻擊 : 25\n重量 : 50\n武器等級 : 1\n要求等級 : 2\n裝備 : 初學者/劍士系列/商人系列/盜賊系列可以裝備 ",
+      "weight": 500,
+      "slots": 0,
+      "equipLocations": [
+        "Right_Hand"
+      ],
+      "weaponType": "1hSword",
+      "paperDollAsset": null,
+      "paperDollAssetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena-auction-catalog",
+          "sourcePath": "db/re/item_db_equip.yml:191",
+          "sourceCommit": "557ffba10954eb611353d694c1e20cfa91ceb9bf",
+          "sourceSha256": "0ded923764d64ad81ad6fae14880f6c0946d91a91ab931d18cce7d4dbcf75f5f",
+          "itemId": 1103,
+          "fields": [
+            "itemId",
+            "aegisName",
+            "internalName",
+            "enName",
+            "type",
+            "category",
+            "stackable",
+            "consumable",
+            "equipment",
+            "weight",
+            "slots",
+            "equipLocations",
+            "weaponType"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": "tables/twRO/items.txt:439",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "d20f625e3c7cb42b58686bd6f0e20ba6efca93adac046479c98b8ebcfb794247",
+          "fields": [
+            "zhHantName",
+            "canonicalZhHant",
+            "aliases",
+            "translationStatus"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro-item-description",
+          "sourcePath": "tables/twRO/itemsdescriptions.txt:2220-2227",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "329cc31516e5309f30e63135ffcebebbd6ebcf104554411eb0dc915be0d0ecce",
+          "fields": [
+            "description"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 1,
+          "sourceType": "client-id-bound-icon-preparation",
+          "sourcePath": "C:/Program Files (x86)/Gravity/RagnarokOnline/System/iteminfo_new.lub",
+          "sourceSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+          "itemId": 1103,
+          "clientField": "identifiedResourceName",
+          "clientResourceUtf8Hex": "ec868ceb939c",
+          "fields": [
+            "icon",
+            "assetStatus"
+          ],
+          "verifiedAt": "2026-10-08",
+          "admissionStatus": "PREPARED_ONLY"
+        },
+        {
+          "tier": 1,
+          "sourceType": "client-id-bound-description",
+          "sourcePath": "C:/Program Files (x86)/Gravity/RagnarokOnline/System/iteminfo_new.lub",
+          "sourceSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+          "itemId": 1103,
+          "clientField": "identifiedDescriptionName",
+          "fields": [
+            "description"
+          ],
+          "verifiedAt": "2026-10-08",
+          "previousDescription": "看起來任何人都可使用的劍,但服事不能使用。\n系列: 劍  攻擊: 25\n重量: 50\n武器等級: 1\n要求等級: 2\n裝備: 初學者/劍士系列/商人系列/盜賊系列可以裝備",
+          "previousTwroProvenanceRetained": true
+        }
+      ]
+    },
+    {
+      "itemId": 2302,
+      "aegisName": "Cotton_Shirt_",
+      "internalName": "Cotton_Shirt_",
+      "zhHantName": "棉襯衫",
+      "canonicalZhHant": "棉襯衫",
+      "enName": "Cotton Shirt",
+      "aliases": [
+        "Cotton_Shirt_",
+        "Cotton Shirt",
+        "棉襯衫"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "type": "Armor",
+      "category": "equipment",
+      "stackable": false,
+      "consumable": false,
+      "equipment": true,
+      "assetStatus": "indexed",
+      "verificationGrade": "X",
+      "icon": {
+        "sourceType": "client",
+        "container": "data.grf",
+        "sourcePath": "data\\texture\\유저인터페이스\\item\\코튼셔츠.bmp",
+        "sourceSha256": "63728f3579fbc4029dfe8b416ad4dfbadf0194d4097be51c9e3c54b9c29f0310",
+        "sourceWidth": 24,
+        "sourceHeight": 24,
+        "assetRole": "item-icon",
+        "conversion": "scripts/convert-bmp-transparent.ps1; RGB preserved except established R>245 G<12 B>245 color-key alpha=0",
+        "webPath": null,
+        "preparedWebPath": "/ro/client/items/Cotton_Shirt_.png",
+        "webSha256": "6059752b2cc888dfdb932e732ae83e1ccadd926ae3d5a6afe1632ed3015fbfd3",
+        "modified": true,
+        "verified": true,
+        "admissionStatus": "PREPARED_ONLY"
+      },
+      "description": "純棉製成的衣服。\n系列: 鎧甲  防禦: 10\n重量: 10\n裝備: 全職業",
+      "weight": 100,
+      "slots": 1,
+      "equipLocations": [
+        "Armor"
+      ],
+      "weaponType": null,
+      "paperDollAsset": null,
+      "paperDollAssetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena-auction-catalog",
+          "sourcePath": "db/re/item_db_equip.yml:26701",
+          "sourceCommit": "557ffba10954eb611353d694c1e20cfa91ceb9bf",
+          "sourceSha256": "0ded923764d64ad81ad6fae14880f6c0946d91a91ab931d18cce7d4dbcf75f5f",
+          "itemId": 2302,
+          "fields": [
+            "itemId",
+            "aegisName",
+            "internalName",
+            "enName",
+            "type",
+            "category",
+            "stackable",
+            "consumable",
+            "equipment",
+            "weight",
+            "slots",
+            "equipLocations"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro",
+          "sourcePath": "tables/twRO/items.txt:1329",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "d20f625e3c7cb42b58686bd6f0e20ba6efca93adac046479c98b8ebcfb794247",
+          "fields": [
+            "zhHantName",
+            "canonicalZhHant",
+            "aliases",
+            "translationStatus"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 3,
+          "sourceType": "openkore-twro-item-description",
+          "sourcePath": "tables/twRO/itemsdescriptions.txt:10623-10628",
+          "sourceCommit": "51de1ddfc4449ae5217f6886de702f87ca934030",
+          "sourceSha256": "329cc31516e5309f30e63135ffcebebbd6ebcf104554411eb0dc915be0d0ecce",
+          "fields": [
+            "description"
+          ],
+          "verifiedAt": "2026-10-08"
+        },
+        {
+          "tier": 1,
+          "sourceType": "client-id-bound-icon-preparation",
+          "sourcePath": "C:/Program Files (x86)/Gravity/RagnarokOnline/System/iteminfo_new.lub",
+          "sourceSha256": "0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19",
+          "itemId": 2302,
+          "clientField": "identifiedResourceName",
+          "clientResourceUtf8Hex": "ecbd94ed8abcec8594ecb8a0",
+          "fields": [
+            "icon",
+            "assetStatus"
+          ],
+          "verifiedAt": "2026-10-08",
+          "admissionStatus": "PREPARED_ONLY"
+        }
+      ]
     }
   ],
   "researchStatus": "WEB READY",
   "coverage": {
-    "entries": 150,
+    "entries": 153,
     "originalIcons": 150,
-    "zhHantNames": 150,
+    "zhHantNames": 153,
     "paperDollMappings": 76,
     "collectionArt": 144,
     "cardArt": 0,

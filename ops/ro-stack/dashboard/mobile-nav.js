@@ -54,11 +54,28 @@
     kafra: svg('<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>'),
     mapInfo: svg('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'),
     rankings: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 6l9 7 9-7"/>'),
     system: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>'),
     more: svg('<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>'),
   };
+  let mailSummary = {count:Number(game.dataset.auctionMailCount) || 0, unread:Number(game.dataset.auctionMailUnread) || 0};
+  const paintMailBadge = button => {
+    if (button.dataset.tab !== 'mail' && !button.classList.contains('nav-more-button')) return;
+    let badge = button.querySelector('.nav-mail-badge');
+    if (!badge) { badge = document.createElement('span'); badge.className = 'nav-mail-badge'; button.append(badge); }
+    badge.textContent = mailSummary.count >= 100 ? '!' : mailSummary.unread > 0 ? '●' : '';
+    badge.hidden = !badge.textContent;
+    badge.setAttribute('aria-label', mailSummary.count >= 100 ? '信箱已達上限' : '有未讀郵件');
+    if (button.dataset.tab === 'mail') badge.id = 'mainMailBadge';
+  };
+  window.addEventListener('auction:mail-summary', event => {
+    if (![event.detail?.count,event.detail?.unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+    mailSummary = event.detail;
+    for (const button of tabs.querySelectorAll('button')) paintMailBadge(button);
+  });
   const decorate = (button, key, label) => {
     button.innerHTML = '<span class="nav-ico">' + (icons[key] || icons.more) + '</span><span class="nav-lbl">' + label + '</span>';
+    paintMailBadge(button);
   };
   const buttons = [...tabs.querySelectorAll('button[data-tab]')];
   const labels = new Map(buttons.map(b => [b, b.textContent.trim()]));

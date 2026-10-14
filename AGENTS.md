@@ -13,7 +13,7 @@
 
 ### 分支數量
 - 每條分支都從最新的 origin/main 開出。
-- 同時進行中的分支最多 5 條。超過時，要先完成或封存舊的，才能開新的。
+- 同時開啟的 PR 最多 10 個（G8L-216 23:06 裁定）；超過時，要先完成或封存舊 PR，才能開新的。分支仍依每個 Linear 任務一條管理。
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
@@ -159,14 +159,14 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 所有部署、發布準備、支援派工與 heartbeat，先遵守 [部署範圍與停損規則](docs/project-control/deployment-scope-stop-rules.md)。
 
-GitHub First Production 硬規則（2026-10-14 G8L-216 改版）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對；部署前先跑本項目影響範圍的相依檢查，需要連動即 BLOCK。保護只保留三項：只在寫入玩家資料時備份、保留被改檔案前一版供一鍵回滾、玩家資料寫入前必先有備份；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。部署後只驗變更區塊與 TEST_PLAYER login／AFK 冒煙。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
-過渡：PR #76 合併前，正式部署沿用舊流程與舊規則；Native 原始碼、`npc/**`、`private-assets/**` 合併後仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
+GitHub First Production 硬規則（2026-10-14 G8L-216 改版，23:06 MVP 裁定）：正式部署一次只上一個項目，內容取自 GitHub canonical 來源的該次提交，不夾帶 main 其他變更，不翻查歷史或與前一輪紀錄比對。範圍由工具依項目自動推導並逐條列理由，不做全 repo 掃描、引用者搜尋或引用數擴張；目標狀態以 hook 實查（SHOW TABLES、服務在線），缺的前置條件明列。只備份會被覆蓋的部分（該項檔案、前一版 binary、被改的設定檔、DB 寫入前只 dump 受影響資料表）；不再要求 exact SHA pin、owner lease、fence／drift 比對與 release identity 重新認證。完成＝所需服務在線（map＝map-server 在線且 char 已連線）；只有服務掛掉或健康檢查失敗才回滾該項。冒煙另以 `smoke` 指令執行，只回報，不阻擋部署也不觸發回滾。Agent 不得以檔案工具或指令讀取正式機目錄，唯讀也不行；正式機的讀寫只經部署工具在授權下執行。
+過渡：Native map-server binary 與 `npc/**` 可走單一項目工具的 native／npc 類別；Native 原始碼建置與 `private-assets/**` 仍走舊流程（暫時；待之後簡化）。`deploy-dashboard-checkpoint.ps1`、`deploy-web-journey-atomic.ps1`、手動直接複製 Production 檔案、工具以外直接替換 Native binary、以新 candidate 手動 restart 均禁止作正式部署路徑。
 （以上摘要自 [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) 的 GitHub First Production 硬規則，全文與 Native promotion 條件以該處為準。）
 
 ### 單一項目分級部署（2026-10-14，G8L-216）
 
-使用者決定：每次部署只上一個項目（一份檔案清單或一個 PR 的差異），不夾帶 main 其他變更，不與歷史或前一輪紀錄比對。依變更範圍分級：Web 前端只換靜態檔不重啟後端；設定只換該檔並 reload；後端程式只重啟該服務；動到玩家資料才備份＋資料檢查。不跑完整流程，不鎖整個版本。
-新路徑只有三道檢查：只在寫玩家資料時備份、保留被改檔案前一版供一鍵回滾、資料寫入前必先備份。部署前以 repo 內 git 快速檢查本項目影響範圍內的模組、API、事件、資料表與設定，需要連動調整即 BLOCK 並列出；部署後只驗變更區塊與 TEST_PLAYER login／AFK 冒煙，影響不確定時擴大。工具 `ops/ro-stack/single-item-deploy.mjs`，契約見[單一項目分級部署 V1](docs/project-control/single-item-deploy-v1.md)；PR #76 合併前，正式部署沿用舊流程，舊流程完整保留為備援。
+使用者決定：每次部署只上一個項目，類別為 web、static、backend、config、flag（改一行 KEY=VALUE）、native（map-server binary）、npc、migration（解析 SQL 受影響資料表）。plan 為乾跑，不寫任何檔；deploy 需 `--execute true`，`--production true` 才接正式 hook；rollback 以 `--id` 只換回該項。
+已移除的誤判：TABLE_MIGRATION_NOT_DEPLOYED、docs／private-assets 的 CO_DEPLOY_REQUIRED、API／EVENT_BACKEND_NOT_DEPLOYED、冒煙 150111 阻擋、回滾後冒煙；CO_DEPLOY／BROKEN 最多列警告。前端檔載入的依賴在目標缺時，自動從來源提交補入並逐檔列理由，來源也沒有則以 MISSING_FRONTEND_DEPENDENCY 阻擋（23:27 裁定）。重啟腳本、mapReady 與 MariaDB 路徑用 repo 預設並可由環境變數覆寫。工具 `ops/ro-stack/single-item-deploy.mjs`，契約見[單一項目分級部署 V1](docs/project-control/single-item-deploy-v1.md)；舊流程完整保留為備援。
 
 ### Storage Growth Containment V1
 
@@ -212,7 +212,7 @@ CANONICAL_PLAYER_CONTROL = WEB → SERVER_AGENT / PA → rAthena
 CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE ADAPTER → rAthena authority
 ```
 
-Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。
+Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。工具用法見[測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)；Web 發現的 bug 先寫成自動重現測試，再修正並重播。
 
 ## Admin Access Boundary
 

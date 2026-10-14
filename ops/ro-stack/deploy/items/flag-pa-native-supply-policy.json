@@ -1,0 +1,11 @@
+{
+  "id": "flag-PA_NATIVE_SUPPLY_POLICY_ENABLED",
+  "category": "flag",
+  "flag": {
+    "key": "WebNativeSupplyPolicyEnabled",
+    "env": "PA_NATIVE_SUPPLY_POLICY_ENABLED",
+    "file": "ops/ro-stack/stack.config.psd1",
+    "service": "dashboard"
+  },
+  "source": "dashboard-service.ps1 sets PA_NATIVE_SUPPLY_POLICY_ENABLED from stack.config.psd1 WebNativeSupplyPolicyEnabled at start; --value $true|$false"
+}

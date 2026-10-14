@@ -1,6 +1,16 @@
 const integer = (value, minimum = 0) =>
   Number.isSafeInteger(value) && value >= minimum;
 
+export function merchantCatalogIdentity(snapshot) {
+  const scope = snapshot?.catalogScope, shop = snapshot?.shops?.[0];
+  if (!snapshot?.consistent || !snapshot.available || !Array.isArray(snapshot.shops) || snapshot.shops.length !== 1 ||
+      !scope || !integer(scope.accountId, 1) || scope.charId !== snapshot.charId ||
+      typeof scope.sessionScope !== 'string' || !scope.sessionScope ||
+      scope.npcName !== shop.npcName || scope.targetMap !== snapshot.map ||
+      scope.targetMap !== shop.targetMap || !/^[a-f0-9]{64}$/.test(snapshot.contentVersion ?? '')) return null;
+  return JSON.stringify([scope.accountId, scope.charId, scope.sessionScope, scope.npcName, scope.targetMap]);
+}
+
 export function parseMerchantCatalog(value) {
   if (!value || typeof value !== 'object' || value.schemaVersion !== 1 ||
       typeof value.available !== 'boolean' || !Array.isArray(value.shops) ||

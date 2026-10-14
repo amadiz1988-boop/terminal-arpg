@@ -1,3 +1,4 @@
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,7 +88,7 @@ test('media first stays loading until authoritative arrival; 202 is never ready'
   gate.resolve();await run;assert.equal(f.session.state,'READY');
 });
 test('stale arrival after film does not mount',async()=>{
-  let reads=0;const f=fixture({request:path=>path==='/api/merchant'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
+  let reads=0;const f=fixture({request:path=>path==='/api/merchant?view=state'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.events.some(e=>e.state==='READY'),false);
 });
@@ -167,7 +168,7 @@ test('READY refresh revalidates original command and current readback with no PO
   const restored=fixture({storage:f.storage});let films=0;
   assert.equal(await restored.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
   assert.equal(restored.posts().length,0);assert.equal(films,0);
-  assert.equal(restored.requests.filter(r=>r.path==='/api/merchant').length,2);
+  assert.equal(restored.requests.filter(r=>r.path==='/api/merchant?view=state').length,2);
   assert.equal(restored.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
 });
 test('settled restore cannot POST on missing receipt or bypass changed character/owner/revision/map',async()=>{
@@ -177,8 +178,8 @@ test('settled restore cannot POST on missing receipt or bypass changed character
       if(path.includes('/commands/')&&failure==='missing')throw Object.assign(Error('missing'),{status:404});
       if(path.includes('/commands/')&&failure==='character')return {command:{...command,charId:8}};
       if(path.endsWith('/controller')&&failure==='owner')return {...controller,controller:'CLIENT'};
-      if(path==='/api/merchant'&&failure==='revision')return {...snapshot,revision:20};
-      if(path==='/api/merchant'&&failure==='map')return {...snapshot,map:'prontera'};
+      if(path==='/api/merchant?view=state'&&failure==='revision')return {...snapshot,revision:20};
+      if(path==='/api/merchant?view=state'&&failure==='map')return {...snapshot,map:'prontera'};
     }});
     await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
     assert.equal(f.session.state,'ERROR',failure);assert.equal(f.posts().length,0,failure);
@@ -190,7 +191,7 @@ test('cross-map pending refresh keeps original commandId, full transition and au
   const hubReceipt={...receipt,targetMap:'g8l_hub',originMap:'prontera',entryMode:'CROSS_MAP'};
   const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName:receipt.npcName,targetMap:'g8l_hub'}]};
   const f=fixture({storage,request:path=>path.includes('/commands/')?{command:{...command,receipt:hubReceipt}}:
-    path==='/api/merchant'?hubSnapshot:path.endsWith('/controller')?{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}:undefined});
+    path==='/api/merchant?view=state'?hubSnapshot:path.endsWith('/controller')?{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}:undefined});
   assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
   assert.equal(f.posts().length,0);assert.equal(films,1);
   assert.equal(f.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
@@ -319,7 +320,7 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nasync function queueOwnershipCommand',a);
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
-    worldTree:createWorldTreeServer({HttpError:Error})});
+    AUCTION_ACTIONS,worldTree:createWorldTreeServer({HttpError:Error})});
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){

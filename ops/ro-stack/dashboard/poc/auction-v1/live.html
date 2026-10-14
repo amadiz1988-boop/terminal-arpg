@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>世界樹拍賣場</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <video id="bgBlur" muted loop playsinline preload="auto" aria-hidden="true"></video>
+  <video id="bg" muted loop playsinline preload="auto"></video>
+  <div class="stage-shade"></div>
+</div>
+
+<div id="sinBadge" class="sin-badge glass" role="status"></div>
+
+<section id="auction" class="au-window glass" aria-label="拍賣場">
+  <header class="au-titlebar">
+    <div class="au-title"><b>拍賣場</b><small id="zenyText"></small></div>
+    <div class="au-tools">
+      <button id="audioBtn" class="icon-btn" type="button" aria-label="音量" aria-expanded="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="spk" d="M2.5 6h2L7.5 3v10L4.5 10h-2z"/><path class="wave" d="M9.6 5.4a3.4 3.4 0 0 1 0 5.2M11.8 3.8a6 6 0 0 1 0 8.4"/><path class="mute" d="M9.8 6l4 4M13.8 6l-4 4"/></svg>
+      </button>
+      <button id="minBtn" class="icon-btn" type="button" aria-label="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 11.5h9"/></svg></button>
+      <button id="closeBtn" class="icon-btn" type="button" aria-label="關閉並回到主頁面"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+  </header>
+  <div id="volumePop" class="volume-pop glass" hidden>
+    <label for="volume">全域音量 <b id="volumeText"></b></label>
+    <input id="volume" type="range" min="0" max="100" step="1" />
+    <button id="muteBtn" class="pill small" type="button"></button>
+    <p id="nowPlaying" class="now-playing"></p>
+  </div>
+  <p class="preview-note">正在讀取伺服器資料…</p>
+  <nav class="seg main" role="tablist" id="tabs">
+    <button role="tab" data-tab="market" aria-selected="true">市場</button>
+    <button role="tab" data-tab="sell" aria-selected="false">寄售</button>
+    <button role="tab" data-tab="orders" aria-selected="false">收購</button>
+    <button role="tab" data-tab="mail" aria-selected="false">郵件<i id="mailBadge" class="badge" hidden></i></button>
+  </nav>
+  <div id="panel" class="au-panel"></div>
+  <div id="resizeHandle" class="au-resize" role="separator" aria-orientation="vertical" aria-label="調整拍賣場寬度（雙擊恢復預設）" tabindex="0" title="拖曳調整寬度，雙擊恢復預設"></div>
+</section>
+
+<button id="restoreBtn" class="restore-capsule glass" type="button" hidden></button>
+
+<section id="homePage" class="home glass" hidden>
+  <b>主頁面（示意）</b>
+  <p>拍賣場已關閉。郵件也在主選單，和拍賣場內的郵件是同一份資料。</p>
+  <nav class="seg small home-nav"><button type="button" id="homeMailBtn" aria-selected="false">郵件<i id="homeMailBadge" class="badge" hidden></i></button><button type="button" id="reopenBtn">世界樹・拍賣場</button></nav>
+  <div id="homeMail" class="au-panel home-mail" hidden></div>
+</section>
+<div id="travel" class="travel" hidden><div class="travel-card glass"><b>傳送至世界樹</b><span>伊格德拉希爾</span></div></div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card glass" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <header><b id="sheetTitle"></b><button class="icon-btn dark" id="sheetClose" type="button" aria-label="關閉"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div id="sheetBody" class="sheet-body"></div>
+  </div>
+</div>
+<div id="toast" class="toast glass" role="status" hidden></div>
+<audio id="bgm" preload="auto"></audio>
+<script type="module" src="./live-bootstrap.mjs"></script>
+</body>
+</html>
