@@ -1,3 +1,22 @@
+## 2026-10-14 18:31:38 +08:00 | G8L-106 | G8L-106: 卡片統一 5% 單項部署 | START
+
+STATUS = START
+MODEL = gpt-6.1-sol
+EFFORT = ultra
+AUTHORIZATION = 使用者 2026-10-14 18:27 明文授權正式部署，取代前次 500 倍。
+SCOPE = 僅 conf/import/battle_conf.txt 的 item_drop_card_min: 500、item_drop_card_max: 500；item_rate_card / boss / mvp 維持 100。先查正式版本公式與偏離因素，優先 reload，必要時僅優雅重啟 map-server；執行中讀回、三類卡片抽樣、指定測試帳號登入與打怪，失敗立即回滾。
+EXCLUSIONS = 不部署程式碼、不帶 main、不跑 KRM 全套、不含 Native #5、不修改 transaction/lease 或 branch protection。
+EVIDENCE_ROOT = C:/Users/Administrator/.codex/worktrees/cardrate5-deploy-run
+
+## 2026-10-14 18:22 +08:00 | G8L-106 | 500 倍單項部署 | HALT/RESULT
+
+STATUS = HALTED / NOT APPLIED
+DECISION = 18:22 依 DECISIONS_1822 中止。
+FILE_ROLLBACK = battle_conf.txt 已由 battle_conf.txt.g8l106-20261014-182318.bak 還原；本 run 已核 SHA-256 7920d690e994884db2a03cf65a4c8d483d83832a053c3dff78ee20f787716203 完全一致。
+HALTED_COPY = battle_conf.txt.g8l106-500x-halted-1824.txt
+RUNTIME = 依使用者交接：map-server PID 28808 從未重啟，執行中三項卡片倍率一直為 100；本 run 另行核對目前程序讀值。
+SCOPE = 前 run 500 倍設定未套用；18:27 新授權以 min/max 固定 500 取代。
+
 ## 2026-10-14T18:28:22+08:00 | G8L-193 | Web PR #73 唯讀完整審查 START
 
 model=gpt-6.1-sol effort=ultra service_tier=default；來源為本 run launch.ps1。範圍為 amadiz1988-boop/terminal-arpg PR #73，固定 head=71561be63bf2be853edd9ab7d2acc36524126750；main 對照=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。審查 merge-base(main, head)..head 完整差異，核對倉庫滿且無法繼續掛機時 IDLE／「倉庫已滿」，仍可負重時續打、不存倉、不付費傳送，以及 Native PR #9 head 658674e6 的 STORAGE_ITEM_REJECTED／IDLE STORAGE_FULL 契約。
