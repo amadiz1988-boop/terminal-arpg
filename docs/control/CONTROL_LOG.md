@@ -1,3 +1,17 @@
+## 2026-10-14T20:36:45.439+08:00 | G8L-171、G8L-212、G8L-105 | RESULT BLOCKED fence43-r3 新 Web source 測試失敗
+
+model=gpt-6.1-sol effort=ultra。canonical main與新pin均為6678ce857216781f798ae715fada05ddfdcb2f9e；pin refs/heads/pin/gacha-web-6678ce85、新release PC10_G8L169_WEB6678_FORWARD_20261014、release SHA256 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B、digest EBBD1A99D41F83A7EB85C3AFFB65CDEB246D0B16B2DC68EEF472911BF01BB77C、新authority 8332e06593d6c62b27329b1a96c163a942a45a91 已正常發布並讀回核驗，apply及recover-web-payload authority通過。前置唯讀sweep24 PASS，容量PASS，runtime各一且ProcDump身分一致，沒有held lock、gate或executor claim。
+
+main全量614項為612 PASS／1 FAIL／1 SKIP。Native token測試在6678ce85與1fa61ab1各實跑一次均同FAIL，actual=bb55780fa6a514c6e774ad18f9b26e82f7cd136a4a5c03dcde871084a15a051f，expected=fbff0ed3bbe9b71bb5c2a085bb01b2a170f4259b209aec2914993a37f2f3da68，依本輪授權放行既有基準；HP60同一SKIP及測試來源bytes相同。隔離Node recovery成功PREIMAGE_RESTORED，正式writes0。
+
+但原流程完整22個Web相關測試檔重跑421項為420 PASS／1 FAIL／0 SKIP。新FAIL：legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout，error=KRM_EXECUTOR_BUSY，位置test-krm-payload-recovery.mjs:54，assertExecutorAllocationGates位於krm-durable-record.mjs:28。同測試在本輪614項TAP為ok310，此輪TAP為not ok122；無產品source變更。此失敗超出Native token例外，依使用者步驟3直接BLOCKED，未修改测试／TAP／正式lock，未藉重跑過關。完整錯誤保存NEW_WEB_FAILURE.txt及source-web-raw.tap，確切成因【資料不足，無法確認】。
+
+prepare/admit/seal/apply/health/TEST_PLAYER/acceptance/finalize與Production HTTP、bundle及桌面／390x844地圖驗證皆NOT_RUN；candidate/manifest/transaction/lease皆NOT_CREATED，fence43 NOT_ALLOCATED。Production部署0、重啟0、玩家資料與價值移動0，沒有部署故不需回滾。20:32:46實測login6901/pid36828、char6122/pid13668、map5122/pid6900各一且port owner相符；state SHA256 A8D9FD155FB07DC1189A04CEF8CE34104B703C756E2490AD8BA1A7F6B3D5D643 與前置相同，控制fence42、lease RELEASED、pending null、drift CLOSED。
+
+#62/G8L-105及#77/G8L-217均仍OPEN，未達合併條件，MERGE START／admin merge／授權PR留言／MERGE DONE皆NOT_RUN，merge SHA與PR留言id皆NOT_CREATED。#77審查run restart-fix-review-run 的RESULT為CLEAN，reviewed/current head均73a479eb84204941fc2a110809f7ad0e012f5af7；不將source/mock CLEAN計為live。#75未合併。維持凍結，沒有寫DECISIONS_UNFREEZE.md。
+
+證據在C:/Users/Administrator/.codex/worktrees/fence43-r3-run：RESULT.md、FINAL_EVIDENCE.json、TOKEN_BASELINE_PARITY.json、source-baseline-raw.tap、source-web-raw.tap、NEW_WEB_FAILURE.txt、PREREQ_SWEEP.json、INPUTS_VERIFIED.json、AUTHORITY_RUNTIME_CHECK.json、FINAL_READBACK.json。START CONTROL_LOG=33e34a08af430d79a1f7380d164289c85f5aa923，Linear=ee5c0dc4-3441-4e4e-aa69-1cbaeb0c260e。本笔日誌同步結果在完成後寫本run receipt；本機原始證據與helper不推公開產品repo，產品checkout clean detached，全專案活動分支數未確認。bc9a3a33及_tmp_clog.md未修改，force/main直接push/保護變更/憑證API/Native build/硬殺程序均0。下一步由中控處理新失敗及重新派工；本run遵守停止線。
+
 ## 2026-10-14T20:36:37+08:00 | G8L-216 | G8L-216: PR 76 合併最新 main 解衝突 START（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；分支 fix/G8L-216-deploy-simplify（現 head fa7235f0）合併 origin/main 6678ce85。授權：專案管家 20:36 指示。
