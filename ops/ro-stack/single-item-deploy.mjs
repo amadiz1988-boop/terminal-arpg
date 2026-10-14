@@ -189,77 +189,22 @@ export function dependencyCheck(src, tgt, items, backendSrc, backendTgt) {
   const after = (p) => (set.has(p) ? (set.get(p).op === 'delete' ? null : src.text(p)) : tgt.text(p));
   const afterHas = (p) => (set.has(p) ? set.get(p).op !== 'delete' : tgt.has(p));
   const block = (code, file, detail) => blocks.push({ code, file, ...detail });
+  const warn = (code, file, detail) => warnings.push({ code, file, ...detail });
   const join = (files, read) => [...files].map(read).filter(Boolean).join('\n');
-  const srcBackend = join(backendSrc, (p) => src.text(p));
-  const postBackend = join(new Set([...backendTgt, ...items.filter((i) => i.tier === 'backend').map((i) => i.path)]), after);
-  const liveWeb = () => {
-    return src.list().filter((p) => WEB_ROOTS.some((r) => p.startsWith(r)) && !backendTgt.has(p) && /\.(m?js|html?)$/i.test(p) && tgt.has(p)).map((p) => [p, after(p)]);
-  };
-  let liveWebCache;
   for (const it of items) {
     if (!TEXT.test(it.path) || ['skip', 'full_flow', 'blocked'].includes(it.tier)) continue;
     const next = it.op === 'delete' ? null : src.text(it.path), prev = tgt.text(it.path);
     // Outbound: what the new file needs must exist after the deploy.
     for (const r of references(it.path, next)) {
-      if (!afterHas(r.path)) { block(src.has(r.path) ? 'CO_DEPLOY_REQUIRED' : 'BROKEN_REFERENCE', it.path, { needs: r.path, reason: 'MISSING_IN_TARGET' }); continue; }
+      if (!afterHas(r.path)) { warn(src.has(r.path) ? 'CO_DEPLOY_REQUIRED' : 'BROKEN_REFERENCE', it.path, { needs: r.path, reason: 'MISSING_IN_TARGET' }); continue; }
       if (!r.names) continue;
       const have = exportNames(after(r.path));
       const missing = have ? r.names.filter((n) => !have.has(n)) : [];
       if (!missing.length) continue;
       const srcHave = exportNames(src.text(r.path));
-      block(srcHave && missing.every((n) => srcHave.has(n)) ? 'CO_DEPLOY_REQUIRED' : 'BROKEN_IMPORT', it.path, { needs: r.path, names: missing });
+      warn(srcHave && missing.every((n) => srcHave.has(n)) ? 'CO_DEPLOY_REQUIRED' : 'BROKEN_IMPORT', it.path, { needs: r.path, names: missing });
     }
-    for (const c of configRefs(it.path, next)) if (!afterHas(c) && src.has(c)) block('CO_DEPLOY_REQUIRED', it.path, { needs: c, reason: 'CONFIG_MISSING_IN_TARGET' });
-    // Inbound: live files that import this one must still find what they import.
-    if (CODE.test(it.path) || HTML.test(it.path)) {
-      const nextExports = exportNames(next), users = [], base = P.basename(it.path);
-      // Candidates: source referencers plus live target-closure files that may still import it.
-      for (const c of new Set([...src.grep(base), ...[...backendTgt].filter((x) => tgt.text(x)?.includes(base))])) {
-        if (c === it.path || set.has(c) || matches(NOT_SHIPPED, c) || !tgt.has(c)) continue;
-        const refs = references(c, tgt.text(c)).filter((r) => r.path === it.path);
-        if (!refs.length) continue;
-        users.push(c);
-        if (it.op === 'delete') { block('IMPORTER_BREAKS', it.path, { importer: c, reason: 'DELETED' }); continue; }
-        const missing = nextExports ? refs.flatMap((r) => r.names ?? []).filter((n) => !nextExports.has(n)) : [];
-        if (missing.length) block('IMPORTER_BREAKS', it.path, { importer: c, names: [...new Set(missing)] });
-      }
-      if (users.length) referencers[it.path] = users;
-    }
-    // Front/back contract: API routes and SSE events.
-    if (it.tier === 'web') {
-      for (const r of routes(next)) {
-        if (postBackend.includes(r)) continue;
-        if (srcBackend.includes(r)) block('API_BACKEND_NOT_DEPLOYED', it.path, { route: r });
-        else warnings.push({ code: 'API_ROUTE_UNRESOLVED', file: it.path, route: r });
-      }
-      for (const e of listened(next)) if (emitted(srcBackend).has(e) && !emitted(postBackend).has(e)) block('EVENT_BACKEND_NOT_DEPLOYED', it.path, { event: e });
-    }
-    if (it.tier === 'backend' && prev != null) {
-      const goneRoutes = [...routes(prev)].filter((r) => !postBackend.includes(r));
-      const goneEvents = [...emitted(prev)].filter((e) => !emitted(postBackend).has(e));
-      if (goneRoutes.length || goneEvents.length) {
-        liveWebCache ??= liveWeb();
-        for (const [w, text] of liveWebCache) {
-          for (const r of goneRoutes) if (text?.includes(r)) block('API_ROUTE_REMOVED_STILL_USED', it.path, { route: r, user: w });
-          for (const e of goneEvents) if (listened(text).has(e)) block('EVENT_REMOVED_STILL_USED', it.path, { event: e, user: w });
-        }
-      }
-    }
-  }
-  // Tables: a table declared only by a migration that is not live and not shipped needs that migration.
-  const used = new Set(items.filter((i) => i.op !== 'delete' && /\.(m?js|cjs|sql)$/i.test(i.path) && !['skip', 'full_flow'].includes(i.tier)).flatMap((i) => [...tables(src.text(i.path))]));
-  if (used.size) {
-    const names = [...used].filter((n) => /^[A-Za-z_]\w*$/.test(n));
-    const decl = new Map();
-    for (const [file, hit] of src.grepRegex(`CREATE TABLE( IF NOT EXISTS)? \`?(${names.join('|')})([^A-Za-z0-9_]|$)`)) {
-      const n = hit.match(/CREATE TABLE(?: IF NOT EXISTS)?\s+`?([A-Za-z_]\w*)/i)?.[1] ?? '';
-      const key = names.find((x) => x.toLowerCase() === n.toLowerCase());
-      if (key) (decl.get(key) ?? decl.set(key, new Set()).get(key)).add(file);
-    }
-    for (const [name, files] of decl) {
-      const live = [...files].some((f) => (set.has(f) ? set.get(f).op !== 'delete' : tgt.has(f)));
-      if (!live) block('TABLE_MIGRATION_NOT_DEPLOYED', [...items].find((i) => tables(src.text(i.path)).has(name))?.path ?? null, { table: name, declared_in: [...files] });
-    }
+    for (const c of configRefs(it.path, next)) if (!afterHas(c) && src.has(c)) warn('CO_DEPLOY_REQUIRED', it.path, { needs: c, reason: 'CONFIG_MISSING_IN_TARGET' });
   }
   return { blocks, warnings, referencers, duration_ms: Math.round(performance.now() - t0) };
 }
@@ -294,13 +239,13 @@ export function planDeploy({ repo, target, files, range, ref, tables = [], hooks
   for (const t of tiers) for (const h of HOOK_FOR[t] ?? []) if (typeof hooks[h] !== 'function') blocks.push({ code: 'HOOK_REQUIRED', file: null, hook: h, tier: t });
   const dep = dependencyCheck(src, tgt, shipped, backendSrc, backendTgt);
   blocks.push(...dep.blocks);
-  const wide = tiers.includes('data') || shipped.some((i) => i.shared || i.path === DASHBOARD_ENTRY || (dep.referencers[i.path]?.length ?? 0) >= WIDE_REFERENCERS);
-  const blocksToVerify = [...new Set([...shipped.map((i) => i.path), ...(wide ? Object.values(dep.referencers).flat() : [])])];
+  const wide = false; // G8L-216: no reference-count scope expansion.
+  const blocksToVerify = shipped.map((i) => i.path);
   return {
     schema: PLAN_SCHEMA, status: blocks.length ? 'BLOCK' : 'PASS', source_commit: src.sha, target: path.resolve(target),
     files: items, shipped: shipped.map((i) => i.path), tiers, actions, backup_required: tiers.includes('data'), tables,
     blocks, warnings: dep.warnings, impact: { wide, referencers: dep.referencers },
-    verify: { blocks: blocksToVerify, smoke: [...SMOKE], widen: wide },
+    verify: { blocks: blocksToVerify, widen: false },
     duration_ms: Math.round(performance.now() - t0), dependency_check_ms: dep.duration_ms,
     _src: src,
   };
@@ -441,7 +386,7 @@ export async function rollback({ target, id, hooks = {}, now = Date.now }) {
       steps.push({ ...a, files: undefined, status: 'OK', result: result ?? null });
     } catch (e) { steps.push({ ...a, files: undefined, status: 'FAILED', error: e.message }); }
   }
-  const v = await verify(hooks, { blocks: receipt.files.map((f) => f.path), smoke: [...SMOKE], widen: false, files: restored, target, rollback: true });
+  const v = await verify(hooks, { blocks: receipt.files.map((f) => f.path), widen: false, files: restored, target, rollback: true });
   receipt.rollback = { at: twTime(now()), restored, data, data_error: dataError, steps, verification: v, attempts: (receipt.rollback?.attempts ?? 0) + 1 };
   receipt.status = data === 'RESTORE_FAILED' || steps.some((s) => s.status === 'FAILED') || !v.ok ? 'ROLLBACK_PENDING'
     : data === 'BACKUP_KEPT_RESTORE_PENDING' ? 'ROLLED_BACK_DATA_PENDING' : 'ROLLED_BACK';
@@ -690,8 +635,8 @@ export function defaultHooks(target, { smokeOrigin, secretsFile, mapReady, mapRe
     },
     async verify() {
       const checks = { health: ps('health'), probe: ps('probe') };
-      checks.smoke = smokeOrigin ? await smokeLoginAfk({ origin: smokeOrigin, secretsFile }) : { ok: false, error: 'SMOKE_ORIGIN_REQUIRED' };
-      return { ok: checks.health.ok && checks.probe.ok && checks.smoke.ok, checks };
+      // Smoke is a separate report-only command (G8L-216); it never decides deploy success or rollback.
+      return { ok: checks.health.ok && checks.probe.ok, checks };
     },
   };
 }

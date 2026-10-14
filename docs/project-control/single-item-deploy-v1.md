@@ -1,5 +1,11 @@
 # 單一項目分級部署 V1（G8L-216）
 
+> **G8L-216 Step 1（2026-10-14 使用者裁示）取代下列對應段落：**
+> - 已移除誤判：`API_BACKEND_NOT_DEPLOYED`、`EVENT_BACKEND_NOT_DEPLOYED`、`TABLE_MIGRATION_NOT_DEPLOYED`、`IMPORTER_BREAKS`（全 repo grep）、`*_REMOVED_STILL_USED`（全 Web 掃描）。`CO_DEPLOY_REQUIRED`／`BROKEN_*` 只列為 warnings，不擋部署。
+> - 不再依引用數擴大驗證範圍（`widen` 恆為 false），驗證只看本次檔案。
+> - smoke 不參與部署驗證：部署成功＝health／readiness 通過；只有 health／readiness 失敗才回滾。回滾後不跑 smoke。smoke 另以 `smoke` 指令單獨執行，失敗只回報（含 150111 的 409），不擋部署、不自動回滾。下文第 5 點、內建 verify 與 409「自動回滾」描述均以此為準。
+
+
 生效：2026-10-14。來源：使用者 17:51～17:55 決定（G8L-216 run 的 PROMPT、DECISIONS_1753、DECISIONS_1755）。
 工具：`ops/ro-stack/single-item-deploy.mjs`；測試：`ops/ro-stack/tests/test-krm-single-item-deploy.mjs`。
 舊流程（KRM release、`deploy-native-candidate.mjs`、Web complete manifest）完整保留為備援，程式與測試不變。
