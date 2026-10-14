@@ -1,3 +1,14 @@
+## 2026-10-15T02:42:00+08:00 | G8L-230 | RESULT 守衛式 ALTER push 6620425c（不開 PR）
+- 分支 fix/G8L-230-guarded-alter，commit 6620425cd0a0153716507a8e9c7bd36f22de218e，一般 push 成功，遠端 head 相同；未開 PR、未部署、未重啟、未碰 Production。
+- 新模組 ops/ro-stack/guarded-column-alter.mjs：查 information_schema.COLUMNS（COLUMN_TYPE／IS_NULLABLE／COLUMN_DEFAULT），定義不同才執行 ALTER TABLE ... WAIT 5 MODIFY COLUMN；已正規化引號預設值、NULL、enum 空白、整數顯示寬度。
+- dashboard.mjs：oauth intent、damage_float_scale、pet_companion_size 三個 MODIFY 改為守衛式；music_volume／sound_volume 預設依程式碼規格定為 20/35，同樣守衛式。
+- 原每次開機執行的 UPDATE web_preferences 40/70→20/35 改為僅在音量欄位預設仍為舊值時執行一次（先 UPDATE 再 ALTER，中途失敗下次重試），避免每次開機覆蓋玩家刻意選的 40/70。
+- 測試：tests/ops/guarded-column-alter.test.ts 6 項 PASS；全部 vitest 13 檔／209 項 PASS；node --check、git diff --check PASS；structure budget FAIL 僅 R5_LARGE_FILE_GREW dashboard.mjs（13425 > 13397，既有項，由 lint-baseline-run 處理）。
+- 未在正式機驗證實際 information_schema 輸出格式（不碰 Production）；依 MariaDB 10.x／11.x 兩種格式處理。
+- START 日誌 SHA=01ae000e29dc60930d4c7e1281fda97839dd1396；此筆自身 SHA 與同步結果於對話回報。
+
+Refs G8L-230
+
 ## 2026-10-15T02:39:28+08:00 | G8L-229 / G8L-232 | START
 - model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
 - 工作：PR #92 在 9a4677cb..3f14ec0f 短複審 F2、F5 與重複標題；CLEAN 後本機 CI、依序合併，再接 G8L-232 PR、複審、合併、指定單項部署及 cid 150112 四項 QA。
