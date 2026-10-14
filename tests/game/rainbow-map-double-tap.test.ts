@@ -187,14 +187,24 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
   });
 
   it('a pending single tap is cancelled by closing, reopening, redrawing or dragging the map', () => {
-    const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8');
-    const body = (name: string) => {
-      const start = app.indexOf(`function ${name}(`);
-      return app.slice(start, app.indexOf('\n}\n', start));
+    // Normalize CRLF checkouts, then take only the brace-matched block after the marker.
+    const app = fs.readFileSync('ops/ro-stack/dashboard/app.js', 'utf8').replace(/\r\n?/g, '\n');
+    const block = (marker: string) => {
+      const at = app.indexOf(marker);
+      expect(at).toBeGreaterThanOrEqual(0);
+      const open = app.indexOf('{', at + marker.length);
+      let depth = 0;
+      for (let i = open; i < app.length; i += 1) {
+        if (app[i] === '{') depth += 1;
+        else if (app[i] === '}' && --depth === 0) return app.slice(open, i + 1);
+      }
+      throw new Error(`unbalanced block after ${marker}`);
     };
-    expect(body('closeWorldMap')).toContain('RainbowWorldMap.cancelPendingTap()');
-    expect(body('openWorldMap')).toContain('RainbowWorldMap.cancelPendingTap()');
-    expect(app).toMatch(/content: \$\('#worldMapCanvas'\),[\s\S]{0,80}onGesture: \(\) => RainbowWorldMap\.cancelPendingTap\(\)/);
+    expect(block('\nfunction closeWorldMap() ')).toContain('RainbowWorldMap.cancelPendingTap()');
+    expect(block('\nasync function openWorldMap() ')).toContain('RainbowWorldMap.cancelPendingTap()');
+    const worldMapZoom = block('\nconst worldMapZoom = globalThis.MapZoom?.attach(');
+    expect(worldMapZoom).toContain("content: $('#worldMapCanvas'),");
+    expect(worldMapZoom).toContain('onGesture: () => RainbowWorldMap.cancelPendingTap(),');
     const { stage, cell, tap, panelOpen, mount } = setup();
     const cases: [string, () => void][] = [
       ['close or reopen', () => RainbowWorldMap.cancelPendingTap()],
