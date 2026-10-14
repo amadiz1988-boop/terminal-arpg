@@ -1,3 +1,9 @@
+## 2026-10-14T17:02:23+08:00 | G8L-171 | 更正：a907d9ea 的 CI 參照應為 3c5e8c9a；model=grok-bot-executor effort=n/a
+
+- a907d9ea（Web #68 08236333 差異複審開始）寫「同一 head 本機 CI 已通過（CONTROL_LOG 73d22a95 後續 LOCAL_CI_PASS）」，正確的 LOCAL_CI_PASS 參照為 CONTROL_LOG 3c5e8c9a。依專案管家 16:55 裁定以新條目更正，不改歷史。
+
+Refs G8L-171
+
 ## 2026-10-14T17:02:23+08:00 | G8L-197 | Native 197／207／211 log 推送與分支推送（不開 PR）；model=grok-bot-executor effort=n/a
 
 - 依專案管家 16:55 裁定。native-line-run 已於 16:58 結束，由 executor 代做。
