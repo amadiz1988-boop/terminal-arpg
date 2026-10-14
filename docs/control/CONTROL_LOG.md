@@ -1,3 +1,14 @@
+## 2026-10-14 09:30:46 +08:00 150040 倉庫段被略過 唯讀源碼核查 RESULT（Claude Cli 管家）
+
+Linear = 無對應卡，本筆只記 CONTROL_LOG。執行 = 本人 git grep／blame／log 唯讀核查（未另開 Claude run）；Native 953340a、Web 74290a56；未讀正式機目錄。
+結論 = 使用者說法正確；彩虹橋切換路徑略過倉庫是遺留 bug，不是有記載的設計。
+1. 正常補給流程確實「負重過高先存倉」：Native handle_m1_farm_supply（persistent_agent.cpp:10197 起）10250 inventory_maintenance_reason（4107-4113）→ m1_inventory_maintenance_need（persistent_agent_m1_supply_policy.hpp:94-104：weight_percent >= weight_trigger_percent 且有可處置物品 → WEIGHT）；10255-10260 need_store=m1_storage_candidate（4040）→ m1_supply_service_plan；10330 needStorage=service_plan.storage、10356 m1_switch_need_storage=service_plan.storage。門檻 = 玩家 supply.weightTriggerPercent（Web config-schema.mjs:90 預設 80、UI 40-88；Native 3826-3830 接受 1-89；150040 為 80）。規則：canonical-m1-world-travel-supply-ui-v1.md:136-154 M1_INVENTORY_MAINTENANCE_V1 ACTIVE（2026-09-25），WEIGHT_TRIGGER_INVENTORY_MAINTENANCE=YES、AUTOSTORE=YES，順序存倉→販售→購買。
+2. 150040 走的是彩虹橋 → prepare_farm_switch → process_prepare_farm_switch（persistent_agent.cpp:10464）。該函式不論負重一律寫 needStorage=false、needSell=false 並刪除倉庫 NPC／路線（10595-10599），runtime m1_switch_need_storage=false（10612）。不是 world_map_teleport 路徑。
+3. 來源：git blame 10595-10599、10612 = ba33f11b（2026-09-24 10:19 +08:00，「fix(native): reconcile M1 nonconsumable supply policy」），當時存倉／販售整體判為 OUTSIDE_M1，內部補給與切換兩條路一起改成 false（註解「Storage and selling are OUTSIDE_M1」）。隔天 4d80511（2026-09-25 22:16 +08:00，「feat(pa): restore M1 inventory maintenance…」）依 M1_INVENTORY_MAINTENANCE_V1 恢復了 handle_m1_farm_supply 的存倉並移除 OUTSIDE_M1 註解，但 process_prepare_farm_switch 只加了 m1_switch_maintenance=false 一行，強制 false 未恢復。
+4. 判定：canonical 文件 :99 明訂「玩家切換掛機地圖時……返回 Saved Town，依序完成城內存倉、合規販售及購買……再傳往所選地圖」，:119 註明 2026-09-25 起由 M1_INVENTORY_MAINTENANCE_V1 取代舊的不存倉規則。找不到任何文件、註解或 commit 說明切換路徑應例外略過倉庫 → 判為 bug（4d80511 遺漏）。舊的 :131「不得自動觸發 M1 存倉」已被 :119 標為被取代。
+建議 = process_prepare_farm_switch 改用與 handle_m1_farm_supply 相同的 inventory_maintenance_reason／m1_storage_candidate／m1_supply_service_plan 計算 needStorage／needSell 並保留倉庫路線（Native，約 15-30 行＋測試，需重建 Native；不碰轉蛋 Web 檔）。僅提案，未實作。
+推送 = 本筆單獨提交推送 control-log。部署 = 無。待決策 = 修正是否核准。
+
 ## 2026-10-14 09:29:42 +08:00 | G8L-106／G8L-188 | sol READ_ONLY_REVIEW COMPLETE
 
 工作：完成兩個指定 head 的 source review；model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1／session 01a137fb-67d6-7100-b9b1-258c7f4088de。
