@@ -2,6 +2,8 @@
 
 Admin 傳輸使用既有 `x-ro-local-admin-token` 與 loopback 8788，開關 `RO_TEST_FIXTURE_COMMANDS_ENABLED=1`。所有入口重新查核角色所屬帳號的 `web_account_flags.is_test=1`；真實玩家回 403，不排入指令。
 
+Canonical launcher 由 `stack.config.psd1` 的 `WebTestFixtureCommandsEnabled=true` 設定此開關。部署須同時提供 `docs/project-control/canonical-test-fixtures.json`，供既有 fixtureRole 解析；指定 accountId／characterId 仍以資料庫 is_test 為權威。
+
 GM：`POST /api/admin/test-fixture/command`，JSON 例：`{"accountId":2000171,"characterId":150112,"command":"zeny","arguments":"1000000","requestId":"<UUID>"}`。`command` 省略 @；Native 使用設定中的 group 99 執行所有 GM 名稱、別名與 script binding，執行後還原原權限。此授權不改 login.group_id。既有 canonical fixtureRole 入口保留。
 
 結果：`GET /api/admin/test-fixture/command/<requestId>?fixtureRole=TEST_ACCOUNT_2000171_150112`。HTTP 202 表示排隊；以 CONFIRMED／EXECUTED、revision、Native audit 及權威讀回確認完成。
