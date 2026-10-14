@@ -1,3 +1,13 @@
+## 2026-10-14T09:19:02.489+08:00 | G8L-171 | gb-gacha28 MERGE DONE
+
+- 工作：PR #61 已透過與 gb-gacha26 相同的核准 GitHub 連接器合併，merge_method=merge，expected_head_sha=9839692578017739bdb2e06afbf2148fece7898e。GitHub 回應 merged=true，Pull Request successfully merged。
+- 合併 SHA：cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11。PR 授權留言6158712955：使用者 08:49 授權（09:02 本人確認），以本機 CI 代替：LOCAL_CI_PASS 4a6fa0af。
+- MERGE START：control-log 345abfee002296a744dbfc4a167eafe0b74927d8，單檔 commit、正常 push、remote exact PASS；Linear comment1e9ca388-98d4-445c-bdee-7e57c24f8894 同文独立讀回 PASS。model=gpt-6.1-sol effort=ultra，來源本次 launch.ps1。
+- 分支：fix/G8L-171-private-assets-policy 已合併；main 由 GitHub merge 更新。本輪未修改 branch protection、未 force push、未 direct push main、未取用本機 Git credential 呼叫 API。全專案進行中分支數未確認。本筆日誌自身 commit/push/Linear 尚未執行。
+- 部署 NOT_RUN，Production writes=0；LIVE_ACCEPTANCE NOT_RUN；抽獎及兌換 LOCKED，體驗量測 NOT_MEASURED。
+- 下一步：核實 new main 遠端 SHA、建立 refs/heads/pin/gacha-web-cd9e3b88；核讀既有 private ref 和2145檔，不重建未變 package。執行一次唯讀 sweep，集中補齊必要缺口，沿原唯一 owner/fence、complete manifest 部署與驗收；工具修改按任務停在 PR READY。
+
+
 ## 2026-10-14T09:17:52.005+08:00 | G8L-171 | gb-gacha28 START / MERGE START
 
 - 工作：依 gb-gacha28-run/PROMPT.md 執行 PR #61 admin merge，以 LOCAL_CI_PASS 代替被 spending limit 阻擋的 GitHub CI；只略過 required CI status check。model=gpt-6.1-sol effort=ultra，來源 gb-gacha28-run/launch.ps1。
