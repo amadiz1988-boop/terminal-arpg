@@ -9000,3 +9000,9 @@ close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY �
 
 - 範圍：彈窗改 iOS liquid-glass；底部按鈕無文字查根因並修（使用／裝備／卸下）；使用與穿脫樂觀更新並量測 p50/p95。
 - 本機分支 fix/G8L-201-item-detail-glass，疊在 fix/G8L-199-equip-latency（3ec6cbc）之上以共用穿脫路徑；不推送，不讀正式機目錄。
+
+
+## 2026-10-14T12:27:55+08:00 | G8L-196 | 世界樹回復改 2% START (claude-opus-5-5 medium)
+
+- 使用者 12:26 核准（遊戲數值變更，由專案管家轉達）：g8l_hub 回復 buff 由每秒 1% 改為每秒 2% 最大 HP／SP，約 50 秒回滿，目標 60 秒內；80% 才出門規則不變。
+- 範圍：ghost-island-rathena PR #6，既有分支 feat/G8L-196-hub-regen（head a91b917f），只改 src/map/g8l_hub_regen.hpp 與 tools/pa-command-contract/test-hub-regen.*；本機 msbuild 與 regen 測試；一般 push，不 force、不開新分支、不合併。不讀正式機。
