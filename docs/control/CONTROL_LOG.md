@@ -1,3 +1,15 @@
+## 2026-10-15 07:23:19 UTC+8 | G8L-102 | g102-svcentry-run START service-entry-web 基線修復
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 實際命令列核對，服務端模型未另量測。
+原始需求：以最新 origin/main 重現 service-entry-web 54/56，最小修復 frozen merchant pin 與 isGachaAction ReferenceError；完整本機 CI 對照 main，精確 pushed head fresh-context codex exec 審查 CLEAN 後依使用者 08:49 授權合併。
+main=6726f3f8d774f3372cb09543c7651f49527e0888；fresh clone Git status 乾淨。產品分支預定 fix/G8L-102-service-entry-baseline，尚未建立／提交／推送。
+已重現：node --test scripts/test-service-entry-web.mjs，56 tests、54 pass、2 fail；原始輸出 E:/codex-task-data/g102-svcentry-run/ci-output/main-service-entry-web.log。merchantSurface 舊 pin 42f2bd5d 與 main 已接受 55c76954 介面不符；dashboard 正式 import 已有 isGachaAction，VM fixture 缺此 binding。完整 main CI 正在執行，尚未宣告零新增失敗。
+範圍卡：正確性；產品／測試1至3檔、30行內，以現存 merchant 版本作測試 pin，VM 注入正式 predicate；驗收56/56、完整CI零新增、exact head CLEAN。遊戲內容、數值、掉落、道具、地圖、文字內容一律不改；無部署／Production／DB寫入／flag變更。
+PR cap：實查 Web4＋Native5，同卡 G8L-235／G8L-105 各折一，共7組，小於10；建立PR前再查。CONTROL_LOG僅control-log分支置頂單檔提交；本筆推送讀回並立即Linear同文成功後才推產品分支。LINEAR_SYNC 延後禁止。
+儲存：repo/governance/ci-output/npm-cache/tmp 均 junction 到 E:/codex-task-data/g102-svcentry-run；npm_config_cache、TEMP、TMP 已指定 E:。無其他worktree、無force／main直接push／保護變更／review bypass、無終止他人程序；所有自啟背景視窗隱藏。
+下一步：完成START治理雙同步、完成main CI與最小修補、candidate完整CI、推PR、獨立exact-head審查；所有合併門檻成立後核對其他open MERGE START，先MERGE START雙同步，再精確授權PR留言及match-head merge，立即MERGE RESULT雙同步。
+本筆自身commit/push及Linear留言尚未執行，最終收據列於RESULT.md；遊戲內容待使用者決策：無。
+
 ## 2026-10-15 07:18:55 UTC+8 | G8L-90 | g104-review-run RESULT REVIEW_ONLY NOT_CLEAN
 
 model=gpt-6.1-sol effort=ultra；本run launcher及fresh codex exec argv核對。獨立審查read-only／ephemeral、exact head14ea19b8b5f2230485dc48de5f948fdac005006c、固定main858f68457a7db23f9ddc34dfdf44d7cedad77ddd，CLI exit0，VERDICT=NOT_CLEAN。
