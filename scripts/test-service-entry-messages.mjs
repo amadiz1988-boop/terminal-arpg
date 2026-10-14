@@ -81,7 +81,21 @@ for (const [code, text] of Object.entries(SERVICE_ENTRY_MESSAGES)) {
   assert.equal(serviceEntryMessage(code), text);
 }
 const combat = serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED');
-for (const word of ['戰鬥', '自動狩獵', '停止', '暫停']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
+for (const word of ['戰鬥', '自動狩獵', '停止', '暫停', '決鬥', 'PK']) assert.ok(combat.includes(word), `COMBAT_MESSAGE_MISSING ${word}`);
+// Native shares SERVICE_ENTRY_COMBAT_RESTRICTED for combat, duel and PK; a distinct code needs a Native change first.
+for (const signature of ['void process_service_enter(const PersistentAgentCommand& command)', 'void tick_service_entry(PersistentAgentRuntime& runtime)']) {
+  const text = body(pa, signature, 'native');
+  assert.match(text, /duel_group != 0 \|\| [^;]*state\.killer[^;]*\{\s*(?:reject_command_reason\(command, |fail_service\(runtime, )"SERVICE_ENTRY_COMBAT_RESTRICTED"/,
+    `DUEL_PK_CODE_CHANGED ${signature}`);
+}
+assert.ok(![...nativeCodes].some((code) => /DUEL|PK|KILLER/.test(code)), 'NATIVE_DUEL_PK_CODE_NEEDS_MESSAGE');
+// 「回世界樹」 / off-hub travel reasons render as Chinese too.
+const { HUB_RETURN_MESSAGES, hubReturnMessage } = await import('../ops/ro-stack/dashboard/world-tree-return.mjs');
+for (const [code, text] of Object.entries(HUB_RETURN_MESSAGES)) {
+  assert.ok(/[一-鿿]/.test(text) && !simplified.test(text), `HUB_RETURN_MESSAGE_INVALID ${code}`);
+  assert.equal(hubReturnMessage(code), text);
+}
+assert.equal(hubReturnMessage('SERVICE_ENTRY_COMBAT_RESTRICTED'), combat);
 assert.match(serviceEntryMessage('SOME_NEW_CODE'), /SOME_NEW_CODE/);
 assert.ok(/[一-鿿]/.test(serviceEntryMessage('SOME_NEW_CODE')));
 assert.ok(serviceEntryMessage(undefined).length > 0);

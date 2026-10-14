@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+// G8L-197: every Native World Tree service kind has a button -> service entry -> panel, and the
+// travel presentation is correct at the hub (no film/overlay) and away (overlay first, UI after
+// confirmation, bounded failure). Also covers 轉蛋 and 「回世界樹」 (Web only; no Production, no DB).
+//   node scripts/test-world-tree-entry-points.mjs --native-root <ghost-island-rathena checkout>
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import { WORLD_TREE_ENTRY_KINDS } from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
+import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const argIndex = process.argv.indexOf('--native-root');
+const nativeRoot = (argIndex > 0 ? process.argv[argIndex + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
+assert.ok(nativeRoot, 'NATIVE_ROOT_REQUIRED: pass --native-root or GHOST_ISLAND_NATIVE_ROOT');
+const dash = join(root, 'ops/ro-stack/dashboard');
+const read = (...parts) => readFileSync(join(...parts), 'utf8');
+let checks = 0; const ok = (name) => { checks++; console.log(`PASS ${name}`); };
+
+// 1. Native accepted kinds == Web SERVICE_KINDS.
+const pa = read(nativeRoot, 'src/map/persistent_agent.cpp');
+const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
+assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
+const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
+const nativeKinds = [...validator.matchAll(/kind == "([A-Z_]+)"/g)].map((m) => m[1]);
+assert.ok(nativeKinds.length >= 5, 'NATIVE_KIND_EXTRACTION_INCOMPLETE');
+const generated = read(nativeRoot, 'src/map/persistent_agent_service_hub_registry.generated.hpp');
+const generatedCount = Number(generated.match(/std::array<Endpoint, (\d+)> endpoints/)?.[1]);
+assert.ok(Number.isInteger(generatedCount), 'NATIVE_GENERATED_REGISTRY_UNREADABLE');
+assert.equal(WORLD_TREE_ENTRY_KINDS.length <= generatedCount, true, 'WEB_GENERATED_KIND_WITHOUT_NATIVE_ENDPOINT');
+const byName = (a, b) => a.localeCompare(b);
+assert.deepEqual([...SERVICE_KINDS].sort(byName), [...nativeKinds, ...WORLD_TREE_ENTRY_KINDS].sort(byName));
+ok(`native kinds match web (${nativeKinds.join(',')}; generated=${generatedCount})`);
+
+// 2. Each kind: one World Tree button, a panel, a title and a registration loaded by index.html.
+const html = read(dash, 'index.html');
+const portal = html.slice(html.indexOf('<div class="world-tree-portal"'), html.indexOf('<!-- world-tree:tabs:end -->'));
+const loaded = new Set();
+const queue = [...html.matchAll(/<script type="module" src="\/([\w./-]+\.mjs)(?:\?[^"]*)?"><\/script>/g)].map((m) => m[1]);
+while (queue.length) {
+  const file = queue.shift();
+  if (loaded.has(file)) continue;
+  loaded.add(file);
+  const source = read(dash, file);
+  for (const m of source.matchAll(/(?:import|from)\s*\(?\s*['"]\.\/([\w./-]+\.mjs)(?:\?[^'"]*)?['"]/g)) queue.push(m[1]);
+}
+const registrations = new Map();
+for (const file of readdirSync(dash).filter((f) => f.endsWith('.mjs')))
+  for (const m of read(dash, file).matchAll(/registerServiceEntry\('([A-Z_]+)'/g)) registrations.set(m[1], file);
+const view = read(dash, 'service-entry.mjs');
+for (const kind of SERVICE_KINDS) {
+  const tab = kind.toLowerCase();
+  const buttons = portal.match(new RegExp(`<button[^>]*class="world-tree-service"[^>]*data-tab="${tab}"[^>]*>`, 'g')) ?? [];
+  assert.equal(buttons.length, 1, `WORLD_TREE_BUTTON_MISSING ${kind}`);
+  assert.ok(new RegExp(`<section id="${tab}"`).test(html), `SERVICE_PANEL_MISSING ${kind}`);
+  assert.ok(registrations.has(kind), `SERVICE_REGISTRATION_MISSING ${kind}`);
+  assert.ok(loaded.has(registrations.get(kind)), `SERVICE_REGISTRATION_NOT_LOADED ${kind} ${registrations.get(kind)}`);
+  assert.ok(WORLD_TREE_ENTRY_KINDS.includes(kind) || new RegExp(`\\b${kind}:'`).test(view), `SERVICE_TITLE_MISSING ${kind}`);
+}
+ok(`every kind has button, panel, title and loaded registration (${SERVICE_KINDS.length})`);
+
+// 3. 轉蛋 (no Native NPC) and 「回世界樹」 share one travel module instance; the stop button text is unchanged.
+const gachaButtons = portal.match(/<button[^>]*data-world-tree-service="gacha"[^>]*>/g) ?? [];
+assert.equal(gachaButtons.length, 1); assert.ok(!/data-tab=/.test(gachaButtons[0]));
+assert.ok(!SERVICE_KINDS.includes('GACHA') && !nativeKinds.includes('GACHA'));
+const returnScript = html.match(/<script type="module" src="\/world-tree-return\.mjs(\?v=[^"]+)"><\/script>/);
+assert.ok(returnScript, 'RETURN_SCRIPT_MISSING');
+const gacha = read(dash, 'gacha-shell.mjs');
+assert.ok(gacha.includes(`from './world-tree-return.mjs${returnScript[1]}'`), 'GACHA_RETURN_MODULE_VERSION_MISMATCH');
+assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\); return; \}/.test(gacha));
+assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
+  'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');
+const hunt = html.slice(html.indexOf('<section id="hunt"'), html.indexOf('<section class="window combat-window"'));
+assert.match(hunt, /<button id="returnWorldTree" type="button" class="hunt-action">回世界樹<\/button>/);
+assert.match(hunt, /<button id="stop" type="button" class="hunt-action">角色自主<\/button/);
+assert.match(read(dash, 'world-tree-return.mjs'), /querySelector\('#returnWorldTree'\)/);
+ok('gacha and return button wiring');
+
+// 4. ServiceEntrySession presentation: at hub no film; away film first, UI after confirmation; failures bounded.
+const CHAR = 150001;
+function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = false, attempts = 90 }) {
+  const events = []; let posted = false; let rev = 5;
+  const controller = () => ({ charId: CHAR, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
+    agentEnabled: true, revision: rev, liveStatus: { fresh: true, resident: true, revision: rev, map: posted && !reject && !neverConfirm ? SERVICE_HUB_MAP : origin } });
+  let commandId = null;
+  const request = async (path, options = {}) => {
+    if (path.endsWith('/ownership')) return { ownership: { charId: CHAR, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: rev, agentMode: 'AUTO_FARM' } };
+    if (path.endsWith('/controller')) return controller();
+    if (path.endsWith('/ownership/commands') && options.method === 'POST') {
+      events.push('POST'); commandId = JSON.parse(options.body).commandId; posted = true; if (!reject && !neverConfirm) rev = 6; return {};
+    }
+    if (path.includes('/ownership/commands/')) {
+      if (reject) return { command: { commandId, charId: CHAR, action: 'service_enter', status: 'REJECTED', reasonCode: reject } };
+      if (neverConfirm) return { command: { commandId, charId: CHAR, action: 'service_enter', status: 'ACCEPTED' } };
+      return { command: { commandId, charId: CHAR, action: 'service_enter', status: 'CONFIRMED', resultingRevision: 6,
+        receipt: { operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId, serviceKind: 'MERCHANT', npcName: 'G8L_HubMerchant',
+          targetMap: SERVICE_HUB_MAP, x: 19, y: 16, travelMode, ready: true, resultingRevision: 6, entryMode, originMap: origin } } };
+    }
+    if (path === '/api/merchant') return { consistent: true, available: true, charId: CHAR, revision: rev, map: SERVICE_HUB_MAP,
+      shops: [{ npcName: 'G8L_HubMerchant', targetMap: SERVICE_HUB_MAP }] };
+    throw Error(`UNEXPECTED ${path}`);
+  };
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  let waits = 0;
+  const session = new ServiceEntrySession({ request, storage, attempts, wait: async () => { waits++; },
+    update: (state, detail) => events.push(state === 'ERROR' ? `ERROR:${detail}` : state) });
+  const play = async () => { events.push('FILM_START'); await Promise.resolve(); events.push('FILM_END'); return 'ended'; };
+  // The view passes the already-rendered controller as hint (window.getServiceEntryController).
+  const enter = () => session.enter('MERCHANT', CHAR, play, { controllerHint: controller() });
+  return { session, events, play, enter, waits: () => waits };
+}
+{ // At hub: HUB_DIRECT / SAME_MAP opens directly without film or TRANSITION overlay.
+  const h = harness({ origin: SERVICE_HUB_MAP, travelMode: 'HUB_DIRECT', entryMode: 'SAME_MAP' });
+  assert.equal(await h.enter(), true);
+  assert.ok(!h.events.includes('FILM_START') && !h.events.includes('TRANSITION'), h.events.join(','));
+  assert.equal(h.events[0], 'LOCAL_PENDING'); assert.equal(h.events.at(-1), 'READY');
+  ok('at hub: no teleport film, UI opens directly');
+}
+{ // Away: film (overlay) starts before the command, UI READY only after film end and confirmation.
+  const h = harness({ origin: 'prt_fild08', travelMode: 'TELEPORT', entryMode: 'CROSS_MAP' });
+  assert.equal(await h.enter(), true);
+  const e = h.events;
+  assert.equal(e[0], 'TRANSITION');
+  // TRANSITION (overlay surface) precedes the command; the film is queued in the same turn (one microtask later).
+  assert.ok(e.indexOf('TRANSITION') < e.indexOf('POST') && e.indexOf('FILM_START') <= e.indexOf('POST') + 1, e.join(','));
+  assert.ok(e.indexOf('FILM_END') < e.indexOf('READY') && e.at(-1) === 'READY', e.join(','));
+  assert.equal(e.filter((x) => x === 'FILM_START').length, 1);
+  ok('away: overlay first, function UI opens after overlay and Native confirmation');
+}
+{ // Away + duel/PK/combat rejection: overlay finishes, Chinese reason surfaces, no UI.
+  const h = harness({ origin: 'prt_fild08', reject: 'SERVICE_ENTRY_COMBAT_RESTRICTED' });
+  assert.equal(await h.enter(), false);
+  assert.ok(!h.events.includes('READY'));
+  assert.equal(h.events.at(-1), 'ERROR:SERVICE_ENTRY_COMBAT_RESTRICTED');
+  assert.ok(h.events.indexOf('FILM_END') < h.events.length - 1);
+  assert.match(serviceEntryMessage('SERVICE_ENTRY_COMBAT_RESTRICTED'), /決鬥/);
+  ok('away rejection: overlay closes with Chinese reason');
+}
+{ // Never confirmed: bounded attempts, then a timeout reason (no infinite overlay).
+  const h = harness({ origin: 'prt_fild08', neverConfirm: true, attempts: 4 });
+  assert.equal(await h.enter(), false);
+  assert.equal(h.events.at(-1), 'ERROR:SERVICE_ENTRY_WAIT_TIMEOUT');
+  assert.ok(h.waits() <= 4);
+  ok('away without confirmation: bounded timeout');
+}
+
+// 5. 「回世界樹」 travel: at hub nothing is sent; away overlay -> stop+teleport -> hub+IDLE -> message.
+function hub({ maps, reject = null, postError = null }) {
+  const log = []; let clock = 0; let polls = 0;
+  const request = async (path, options = {}) => {
+    if (path.endsWith('/controller')) {
+      const [map, agentMode] = maps[Math.min(polls++, maps.length - 1)];
+      return { charId: CHAR, agentMode, liveStatus: { fresh: true, map } };
+    }
+    if (path === '/api/world-map-teleport') {
+      log.push(`POST:${JSON.parse(options.body).mapId}`);
+      if (postError) { const error = Error(postError); error.status = 409; throw error; }
+      return { reason: 'WORLD_MAP_TELEPORT_QUEUED', command: { commandId: 'c1', charId: CHAR } };
+    }
+    if (path.endsWith('/ownership/commands/c1')) return { command: reject ? { status: 'REJECTED', reasonCode: reject } : { status: 'ACCEPTED' } };
+    throw Error(`UNEXPECTED ${path}`);
+  };
+  const flow = createHubReturn({ request, now: () => clock, wait: async (ms) => { clock += ms; },
+    overlay: { show: (t) => log.push(`SHOW:${t}`), hide: () => log.push('HIDE') }, notify: (t) => log.push(`NOTE:${t}`) });
+  return { flow, log, polls: () => polls };
+}
+{
+  const h = hub({ maps: [[HUB_MAP, 'PERSISTENT_IDLE']] });
+  assert.deepEqual(await h.flow.run(CHAR), { status: 'ALREADY_ON_HUB' });
+  assert.deepEqual(h.log, [`NOTE:${HUB_RETURN_MESSAGES.ALREADY_ON_HUB}`]);
+  ok('return at hub: no command, no overlay');
+}
+{
+  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM'], ['prt_fild08', 'AUTO_FARM'], [HUB_MAP, 'AUTO_FARM'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  assert.deepEqual(await h.flow.run(CHAR), { status: 'ARRIVED' });
+  assert.deepEqual(h.log, [`SHOW:${HUB_RETURN_MESSAGES.TRAVELING}`, `POST:${HUB_MAP}`, `NOTE:已回到世界樹`, 'HIDE']);
+  ok('return away: overlay, stop+teleport request, hub+IDLE confirmed, 已回到世界樹');
+}
+{
+  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM']], reject: 'SUPPLY_IN_PROGRESS' });
+  const result = await h.flow.run(CHAR);
+  assert.equal(result.status, 'FAILED'); assert.equal(h.log.at(-1), 'HIDE');
+  assert.ok(h.log.includes(`NOTE:${HUB_RETURN_MESSAGES.SUPPLY_IN_PROGRESS}`));
+  const p = hub({ maps: [['prt_fild08', 'AUTO_FARM']], postError: 'farm_relocation_in_progress' });
+  assert.equal((await p.flow.run(CHAR)).reason, 'farm_relocation_in_progress');
+  assert.ok(p.log.includes(`NOTE:${HUB_RETURN_MESSAGES.farm_relocation_in_progress}`) && p.log.at(-1) === 'HIDE');
+  ok('return rejection: overlay closes with Chinese reason');
+}
+{
+  const h = hub({ maps: [['prt_fild08', 'PERSISTENT_IDLE']] });
+  const result = await h.flow.run(CHAR);
+  assert.deepEqual(result, { status: 'FAILED', reason: 'HUB_RETURN_TIMEOUT' });
+  assert.equal(h.log.at(-1), 'HIDE'); assert.ok(h.polls() < 200, `polls=${h.polls()}`);
+  ok('return without arrival: bounded timeout closes overlay');
+}
+{
+  const h = hub({ maps: [['prt_fild08', 'AUTO_FARM'], [HUB_MAP, 'PERSISTENT_IDLE']] });
+  const [first, second] = await Promise.all([h.flow.run(CHAR), h.flow.run(CHAR)]);
+  assert.equal(first.status, 'ARRIVED'); assert.equal(second.status, 'BUSY');
+  assert.equal(h.log.filter((x) => x.startsWith('POST')).length, 1);
+  ok('return double press sends one command');
+}
+console.log(`WORLD_TREE_ENTRY_POINTS PASS checks=${checks}`);
