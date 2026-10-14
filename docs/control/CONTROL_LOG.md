@@ -1,3 +1,9 @@
+## 2026-10-15T07:35:02+08:00 | G8L-109 | MERGE RESULT PR #106
+
+- 一般 merge 完成：head 93a575cae35e59e4c31784e97abe6dac5f4e3153 → merge commit a516366ee56caa85d3a5d99388564c59361676b5（main）。
+- MERGE START 已推 control-log（d2d0bfb2）並貼 Linear G8L-109 後才合併。不部署。
+- 下一步：以 inspect-tables.ps1 唯讀檢查 7 張 gacha 表（需合法憑證來源）。
+
 ## 2026-10-15T07:34:36+08:00 | G8L-109 | MERGE START PR #106（指定表備份／還原／唯讀檢視腳本）
 
 - 專案管家授權合併。head 93a575cae35e59e4c31784e97abe6dac5f4e3153（b50c2697 審查 CLEAN 後加修兩個 Low：inspect 範例路徑、M-A live 測試強制斷言 RESTORED）。
