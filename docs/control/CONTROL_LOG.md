@@ -1,3 +1,18 @@
+## 2026-10-15T06:00:52.898992+08:00 | G8L-125 | g125-merge-run MERGE DONE Web PR #96；部署準備 BLOCKED
+
+model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 已核對，服務端實際模型未另量測。
+- Native #16 exact reviewed f98a7917aa90e1d752361cf3d95a1354d21260f6，merge=9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a，GitHub MERGED；review CLEAN沿用指定前輪，64筆merge gate清空，指定PR留言body-file/讀回，match-head普通merge exit0。
+- Web #96 exact reviewed dc175bb75048ba03d07f7d18775af8d5747094e5，merge=f9e3826ba274865affe9c45dae15e6e6ae62cab8，GitHub MERGED；67筆merge gate清空，MERGE START=c9acf96a3597a6a8febaa7e31d46bc68dea7e4c2，指定PR留言body-file/讀回，match-head普通merge exit0。
+- Web main #100與#98依序merge入原分支；source-policy/registry衝突最小聯集。f5d4cbfc補兩行共用停用notifier fixture；dc175bb7只修一行原格位讀回並加真Kafra regression。F1舊碼重現exit1、新碼19/19；F2 bootstrap誤判已撤銷NO_FIX。其他既揭露adapter/draw OPEN維持原transport邊界。
+- fresh-context reviewer Hubble/01a13c68-cbdf-7a30-8e8a-9038fb9fdeaf，reasoning high，完整17檔exacthead=CLEAN，已關閉；原f5d4 reviewer Nash的NOT_CLEAN與修正處置證據均保留。
+- accepted-ci.json綁定dc175完整ci.yml五命令：npmci PASS、protocol62PASS/1既存MerchantFAIL、KRM631PASS/1SKIP、structure/scenario PASS；NEW=0。captured main1318242c同失敗同6blob。Gacha19/19；私有manifest兩側ENOENT。未宣稱舊headCI全綠。
+- 合併時最新main=e4074575（#102僅Merchant fixture一檔），merge-tree無衝突，預計tree c33d1846與GitHub merge完全一致。合併後只重播受影響protocol步驟，6files/63tests全PASS，未重跑無變更全套。
+- 部署計畫 E:/codex-task-data/g125-merge-run/deploy-plan/DEPLOY_PLAN.md；逐檔與26表理由、備份/恢復/啟停方案、12份reference來源及2份patch已保存。Native正式現況來源與PR基底差62檔，不成立current+item；char來源UNKNOWN，停止新binary建置。預設Gacha素材/record及既有Web基底缺項；Native讀模型adapter/draw成功對接仍OPEN；旗標/DB現況/備份容量未量測。READY_TO_DEPLOY=NO。
+- 所有新增產品/治理/CI/npmcache/TEMP/staging資料在E:；C:僅小型PROMPT/RESULT/log。E:容量guard PASS，8GiB完整新增/暫存估計警告NEW_BYTES_LIMIT，free470538346496，projected remaining461948411904；非DB備份容量證明。clone前已有E:容量量測，正式guard後跑如實記錄。
+- Production僅唯讀快照，map10416/char13668與五埠、health ok:true；無SQL、無dump、無停止/重啟、無置換、無控制/lease/transaction手改。map exe等使用者醒來，Native/Web/char必須同項共同部署恢復。
+- 完成報告C:/Users/Administrator/.codex/worktrees/g125-merge-run/RESULT.md；未force、未main push、未改保護、未終止他人程序。外部訊息僅已授PR留言，Linear未直接授權而未發。全專案進行中分支總數未盤點；本checkout與分支留待未完成部署準備續作，沒有移除他人工作。
+- 本筆自身commit/push尚未執行；收據寫入RESULT，不遞迴回報。阻擋解除需要Native/既有部署owner提供current+item可重建來源、Web owner完成既揭露對接與正式Gacha前置來源，再量測備份與啟用條件；本run停止於準備，不自動部署。
+
 ## 2026-10-15T05:57:03.0699693+08:00 | G8L-102 | merchant-baseline-run FINAL
 
 model=gpt-6.1-sol effort=ultra；launcher 核對。
