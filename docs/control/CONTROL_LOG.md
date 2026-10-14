@@ -1,3 +1,19 @@
+## 2026-10-15T00:36:51+08:00 | G8L-227 | START 熱修移植到 main（fix/G8L-227-service-entry-combat-restricted）
+- 基於 origin/main 5d5cbe7d；只改 service-entry.mjs、service-entry.css；戰鬥訊息沿用 main 的 service-entry-messages.mjs（已含戰鬥／自動狩獵／決鬥／PK 文字）
+- 本機測試：test-service-entry-messages、test-service-entry-context 通過；test-service-entry-web 48 過 1 敗（merchant-frozen-ui，main 原本就失敗，與本修正無關）
+- 只 push 分支，PR 視數量上限再開
+
+Refs G8L-227
+
+## 2026-10-15T00:36:51+08:00 | G8L-227 | RESULT 正式機熱修已部署 20261015T003500-g227
+- 時間 2026-10-15 00:32（台灣）；單項流程（舊部署工具已停用）
+- 替換：ops/ro-stack/dashboard/service-entry.mjs（戰鬥拒絕訊息、重試上限 3、返回掛機鈕、明確拒絕清除 service-entry-view）、service-entry.css（錯誤畫面限於服務面板內）
+- 備份：.local/single-item-deploy/20261015T003500-g227/prev/（只這兩個檔）；不需重啟（瀏覽器檔）
+- 在線：3307 mysqld 9348、6901 login 36828、6122 char 13668、5122 map 6900、8788 dashboard 34992；/api/health ok:true；線上檔已含修正
+- 根因：Native 拒絕 service_enter SERVICE_ENTRY_COMBAT_RESTRICTED（cid 150075 掛機戰鬥中）；與 23:44 部署無關，未回滾
+
+Refs G8L-227
+
 ## 2026-10-15 00:32:46 +08:00 | G8L-102 | BLOCKED health 小改完成，main 既有 lint 阻擋推送
 
 - 工作內容：新增四項 health 探針失敗紀錄，含台灣時間、探針名稱與白名單原因摘要；保留原 ok、HTTP 200、500ms timeout、1 秒快取及 SQL fallback。每次實際失敗取樣記錄，快取共用不重複輸出，原始錯誤訊息與秘密不進 log。
