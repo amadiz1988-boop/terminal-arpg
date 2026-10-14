@@ -23,6 +23,10 @@ Production、合併、部署、DDL、restart、live/Browser 均未執行；兩 P
 
 Web PR #62 的本機完整 KRM CI 首輪 495 pass／2 fail／1 skip。兩個測試將目前 checkout 固定視為 tooling-only，對 Zeny 的三個 gameplay 檔案產生誤判。成功 rehearsal 改用既有 temp Git fixture 的真實 pin..HEAD；目前 checkout 測試依真實 diff 驗證正確結果，含 gameplay 時仍斷言 Native/tooling continuation 消費端拒絕。原 production 邊界、self-check pin、allowlist 及 runtime 程式保持相同。驗證與逐命令雜湊見 local-ci-run/evidence；不合併、不部署，live／Browser 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
 
+## 2026-10-14 G8L-171 新 main 轉蛋發布准入候選
+
+PR #59 已合併至 main `c7f6e98d`，2145 個私有素材已發布且遠端 SHA 核對通過。PR #61 以同一 Web/tooling SHA、精確 `refs/heads/pin/gacha-web-<sha8>` 及交易前綴綁定新轉蛋 private-add，保留原 owner、HP60 FINALIZED/fence41、Native/SQL 與 exact admission。gb-gacha27 修正審查三項 finding：新的 WEB<sha4> 判定只限 gacha private-add，保留歷史 6B18；非 gacha `c7f6e98d` WEB_ONLY 維持 legacy tooling 並通過 source checks。新回歸修正前 FAIL，修正後直接相關測試 121/121 PASS；負例比對特定錯誤碼，補 assets、mutation scope、adapter 與大小寫 SHA 變異，先決條件文件同步更新。PR #61 等 Opus delta review，Production 寫入 0，部署與 LIVE Browser 尚未執行，抽獎／兌換 LOCKED。
+
 ## 2026-10-14 G8L-171 轉蛋私有素材准入候選
 
 PR #59 補齊 record 固定 2145 檔的 `WEB_PRIVATE_ADD` producer、私有 Git package／read contract、publisher、main tooling pin 與 APPLIED 玩家身分綁定；非 gacha `WEB_ONLY` 不因未使用 record 被拒。七項工程缺口一次修正，rehearsal self-check 與 TEST_PLAYER scenario 同批更新。原始素材隔離 pipeline 的雜湊讀回與拒絕測試 PASS，使用 synthetic authority；正式私有 ref 發布、部署、LIVE Browser 及玩家體驗量測待審查後接續。抽獎與兌換維持 LOCKED，Production 寫入 0。詳見[交付報告](project-control/world-tree-gacha-v1-report.md#5-g8l-171-私有素材發布路徑2026-10-14)。

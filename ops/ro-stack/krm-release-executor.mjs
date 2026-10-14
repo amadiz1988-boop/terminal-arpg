@@ -5,6 +5,7 @@ import {consumeVerboseFlag,setVerboseOutput,emitReport} from './krm-cli-output.m
 import {errorHint} from './krm-error-hints.mjs';
 import {sqlStateAllowed} from './krm-web-column.mjs';
 import fs from 'node:fs';
+import {allocateExecutorClaim} from './krm-durable-record.mjs';
 import path from 'node:path';
 import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import { randomUUID } from 'node:crypto';
@@ -79,21 +80,13 @@ export function hasHeldSealExecutor(root,data){
     held.digest===data.digest&&held.claim.transaction_id===data.release_id&&held.claim.pid===process.pid&&
     exists(file)&&equal(read(file),held.claim);
 }
-export function lockExecutor(ctx,{reclaimStale=true}={}) {
+export function lockExecutor(ctx,options={}) {
+  const unlock=allocateExecutorClaim(ctx,options),claim=unlock.claim;
   const file=at(ctx.txRoot,'executor.lock.json');
-  if(exists(file)) {
-    check(reclaimStale,'KRM_EXECUTOR_BUSY');
-    const old=read(file);check(old.transaction_id===ctx.transactionId,'KRM_EXECUTOR_LOCK_INVALID');
-    let alive=true;try{process.kill(old.pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
-    check(!alive,'KRM_EXECUTOR_BUSY');
-    fs.renameSync(file,at(ctx.txRoot,'abandoned-lock-'+randomUUID()+'.json'));
-  }
-  const token=randomUUID(),claim=Object.freeze({pid:process.pid,token,transaction_id:ctx.transactionId,started_at:now()});
-  writeNew(file,claim);
   const held=ctx.action==='seal'&&ctx.releaseData&&ctx.root?Object.freeze({claim,root:path.resolve(ctx.root),
     owner:ctx.owner,releaseId:ctx.releaseData.release_id,digest:ctx.releaseData.digest}):null;
   if(held&&path.resolve(ctx.txRoot)===transactionPath(held.root,ctx.transactionId))heldSealClaims.set(file,held);
-  const release=()=>{try{if(exists(file) && read(file).token===token)fs.unlinkSync(file);}
+  const release=()=>{try{unlock();}
     finally{if(heldSealClaims.get(file)===held)heldSealClaims.delete(file);}};
   Object.defineProperty(release,'claim',{value:claim});
   return release;
@@ -1633,6 +1626,7 @@ async function main(validationProfile) {
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
+    if(['predispatch-precheck','close-predispatch'].includes(action))return (await import('./krm-gacha-predispatch-closure.mjs'))[action==='predispatch-precheck'?'precheckGachaPredispatch':'closeGachaPredispatch']({...common,action,releaseData,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']},{lock:lockExecutor});
     if(['WEB_ONLY','WEB_PRIVATE_ADD'].includes(releaseData.kind)&&['postapply-precheck','close-failed'].includes(action)){
       const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
       const input={...common,action,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};

@@ -4,6 +4,14 @@ gb-f18，model=gpt-6.1-sol effort=ultra。來源起點 origin/main `92b0fe50cb87
 
 原始需求為 main exact tooling pin、真實 digest admission，以及能輸出 desktop 1440×1000／mobile 390×844 原始證據的 TEST_PLAYER runner。驗收採原 exact consumer、負向測試、指定回歸與 Git PR。範圍限工具及其測試；保留 hash、owner、lease、fence、rollback、exact digest。
 
+2026-10-14 gb-gacha28 正式 apply 在 PowerShell 參數綁定失敗：executor 傳入
+`-V2Transaction`，現行 `deploy-dashboard-manifest.ps1` 沒有該參數。
+`krm-dashboard-entry.mjs` 現在於非 fixture precheck/admit/seal 前解析真實腳本 AST，
+使用與部署呼叫相同的參數建構函式檢查 named parameters；檢查不執行部署腳本。
+缺參數會在取得租約前回報 `G95_DASHBOARD_ENTRY_PARAMETERS_MISSING`。
+本修正只攔截入口不相容，正式 V2 PowerShell gate、receipt 與 lifecycle 整合仍未補齊。
+參數相容檢查通過不代表整體部署可執行。依任務檔，工具 PR 提交後 READY 停止待審。
+
 ## 重用與合併順序
 
 PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tree、parent/scope/bytes readback、普通 atomic fast-forward publication，沿用 [PR #24](https://github.com/amadiz1988-boop/terminal-arpg/pull/24)。APPLIED binding 沿既有 KRM journal／lease；角色查核沿 `dev-console/providers.mjs` 的唯讀 `economyEligibility`；Browser 沿現有 Chrome CDP，使用已安裝 Chrome 與 Node WebSocket。沒有新增依賴。
@@ -14,7 +22,7 @@ PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tre
 
 ## 工具與證據邊界
 
-`krm-web-main-pin.mjs` 僅接受固定 Web SHA、`PC10_G8L169_WEB6B18_FORWARD_YYYYMMDD`、原 HUNT owner、HP60 FINALIZED 前代與 WEB mutation scope。named pin 的 ref 必須 main，SHA／fingerprint 與 release 相同；歷史交易維持原 ref 及 admission。
+`krm-web-main-pin.mjs` 的歷史 main 路徑綁定固定 Web SHA `6b189292` 與 `PC10_G8L169_WEB6B18_FORWARD_YYYYMMDD`；新 main 路徑限定 gacha `WEB_PRIVATE_ADD`，Web/tooling 為同一小寫 40 碼 SHA，Web ref 精確為 `refs/heads/pin/gacha-web-<sha8>`，交易前綴為同 SHA 的 `WEB<sha4>`。兩者保留原 HUNT owner、canonical-dashboard、HP60 FINALIZED/fence41 及 Native SHA；歷史 WEB_ONLY 保留 assets 與 WEB mutation scope，新 gacha 使用新增 assets 與 WEB/ASSETS mutation scope。named tooling pin 的 ref 必須 main，SHA／fingerprint 與 release 相同；其餘非 gacha WEB_ONLY 維持原 tooling ref 及 admission。
 
 `krm-web-authority-publication.mjs pin|prepare|publish` 沒有 digest 參數。prepare 重讀 hash-bound release，重算完整 inventory／source changes／rollback preimages，驗證私有 manifest／package 及完整前代；再跑原 `validateToolingAuthority`。publish 重驗上述 bytes、live baseline、main 與 authority parent，只發布那一份 exact proposal。競爭更新拒絕，無自動 retry、force 或 rebase。
 

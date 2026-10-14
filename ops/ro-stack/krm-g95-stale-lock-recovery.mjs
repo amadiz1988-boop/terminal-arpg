@@ -2,6 +2,7 @@
 // terminal write. Authority comes only from the canonical authority blob; the
 // stale lock bytes are archived unchanged and the only next action is finalize.
 import fs from 'node:fs';
+import {withExecutorAllocation,assertExecutorAllocationGates} from './krm-durable-record.mjs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {check,equal,sameHash,hash,read,at,now,writeNew,transactionPath,verifyReference,STATE} from './krm-executor-contract.mjs';
@@ -40,6 +41,7 @@ export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,a
   const t=contract.tuple;
   check(adoption&&equal(adoption.tuple,t)&&transactionId===t.transaction_id&&owner===t.owner_task_id,'G95_STALE_LOCK_TUPLE');
   const tx=transactionPath(root,transactionId),rel=f=>path.relative(root,f).replaceAll('\\','/');
+  assertExecutorAllocationGates(tx);
   const lockFile=at(tx,'executor.lock.json'),receiptFile=at(tx,receiptName);
   const archive=at(tx,'recovered-executor-lock-'+contract.stale_lock.sha256.toUpperCase()+'.json');
   check(!fs.existsSync(receiptFile),'G95_STALE_LOCK_RECOVERY_CONSUMED');
@@ -75,6 +77,7 @@ export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,a
   const proof={method:'process.kill(pid,0)',result:'ESRCH',pid:old.pid,checked_at:now()};
   const summary={transaction_id:t.transaction_id,old_lock_sha256:contract.stale_lock.sha256.toUpperCase(),old_pid:old.pid,old_token:old.token};
   if(!execute)return {eligible:true,result:'STALE_LOCK_RECOVERY_ELIGIBLE',...summary,pid_dead_proof:proof,production_touched:false};
+  return withExecutorAllocation(tx,()=>{
   completeDeadLockRecovery({lockFile,archiveFile:archive,receiptFile,sha256:contract.stale_lock.sha256,pid:old.pid,isAlive,
     verifyBoundary:()=>{
       check(equal(anchors,{admission_sha256:hash(at(tx,'admission.json')),manifest_sha256:hash(at(tx,'manifest.json')),
@@ -93,4 +96,5 @@ export function recoverG95StaleExecutorLock({root,transactionId,owner,contract,a
     recovered_at:now(),result:'STALE_LOCK_RECOVERED'})});
   return {result:'STALE_LOCK_RECOVERED',...summary,receipt:{path:rel(receiptFile),sha256:hash(receiptFile)},
     archive:{path:rel(archive),sha256:hash(archive)},executor_lock_present:fs.existsSync(lockFile),production_touched:true};
+  });
 }

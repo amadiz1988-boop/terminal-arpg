@@ -37,6 +37,16 @@
       ]
     },
     {
+      "id": "g8l169-gacha-predispatch-close",
+      "status": "READY",
+      "path": "ops/ro-stack/krm-gacha-predispatch-closure.mjs",
+      "layers": ["DEPLOYMENT", "OWNERSHIP"],
+      "covers": ["Exact failed-before-dispatch gacha transaction and immutable admission/file hashes", "Nine durable CAS interruption prefixes and one consumed fence", "Real shared terminal/packet verifier and closure-only canonical authority"],
+      "command": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-gacha-predispatch.mjs",
+      "limits": "Isolated filesystem/runtime/SQL fixtures. Live pre-close, Production closure and subsequent release acceptance require separately recorded exact-head review and canonical authority. No payload application or runtime lifecycle action."
+    },
+    {
       "id": "g8l171-inherited-candidate-source",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-krm-web-candidate-source.mjs",
@@ -77,10 +87,11 @@
         "Exact 6b189292 WEB_ONLY main named pin and derived digest publication using PR24 authority mechanism",
         "FINALIZED HP60 predecessor, immutable historical admissions, complete source bytes and rollback binding",
         "TEST_PLAYER group0 database and session identity, APPLIED journal/lease/fence readback",
+        "Read-only PowerShell AST named-parameter compatibility before live Web admission and seal; actual unsupported V2 binding reproduction",
         "1440x1000 and 390x844 CDP screenshots, console errors, API timings, frames, long tasks, heap and a-g observations"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-dashboard-entry.mjs ops/ro-stack/tests/test-krm-web-main-publication.mjs ops/ro-stack/tests/test-krm-player-browser.mjs ops/ro-stack/tests/test-krm-player-live-acceptance.mjs",
       "limits": "SOURCE_AND_ISOLATED_BROWSER_FIXTURE only in this PR. Actual authority publication, Production writes and TEST_PLAYER live acceptance are NOT_RUN. Source release/tests and Native acceptance generator depend on PR29. Runner requires explicit execute, reviewed scenario and current authenticated ordinary test account; unavailable evidence stays failed or null."
     },
     {

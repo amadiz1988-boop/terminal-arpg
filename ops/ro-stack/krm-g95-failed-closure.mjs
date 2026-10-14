@@ -1,5 +1,6 @@
 // One PC-authorized pre-dispatch closure. No payload or lifecycle adapter.
 import fs from 'node:fs';
+import {assertExecutorAllocationGates} from './krm-durable-record.mjs';
 import path from 'node:path';
 import http from 'node:http';
 import {createHash} from 'node:crypto';
@@ -17,6 +18,7 @@ import {fixedExecutorIdentity} from './krm-release-data.mjs';
 import {POST_SCHEMA,POST_PINS,postapplyPins,verifyPostapplyTerminal,verifyPostapplyData} from './krm-g95-postapply-closure.mjs';
 import {HUNT_ABORT_CLOSURE,verifyHuntAbortTerminal,verifyHuntAbortData,huntAbortPacketPaths} from './krm-hunt-abort-closure.mjs';
 import {G106_RECOVERY,HUNT_RECOVERY,G114_RECOVERY,G114_F34_RECOVERY} from './krm-v2-authority.mjs'; import {G145_CLOSURE} from './krm-g145-failed-closure.mjs';
+import {GACHA_CLOSURE_SCHEMA,GACHA_CLOSURE_PINS,verifyGachaClosureTerminal,gachaClosurePacket,verifyGachaClosurePacket} from './krm-gacha-predispatch-closure.mjs';
 
 export const G95_CLOSURE_SCHEMA='krm-g95-predispatch-closure-v1';
 export const G95_CLOSURE_REF='refs/heads/codex/g8l95-failed-closure-health-v1';
@@ -58,9 +60,16 @@ function dead(pid){check(Number.isSafeInteger(pid)&&pid>0,'G95_CLOSURE_PID_UNKNO
 function powershell(script){const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
   {encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:4*1024*1024});
   check(r.status===0,'G95_CLOSURE_PROCESS_AUDIT_UNKNOWN');return JSON.parse(r.stdout.replace(/^\uFEFF/,''));}
-function processes(){return powershell("$all=@(Get-CimInstance Win32_Process); $exclude=@($PID,"+process.pid+"); $parent=$PID; for($i=0;$i -lt 20;$i++){ $row=$all | Where-Object ProcessId -eq $parent | Select-Object -First 1; if(!$row -or !$row.ParentProcessId){break}; $parent=[int]$row.ParentProcessId; $exclude+=$parent }; "+
+export function closureProcessIdentity(p){
+  const roles={actors:['ProcessId'],openkore:['ProcessId'],dashboard:['ProcessId','ExecutablePath','CreationDate'],mariadb:['ProcessId','ExecutablePath','CreationDate']};
+  return Object.fromEntries(Object.entries(roles).map(([role,fields])=>[role,p[role].map(row=>Object.fromEntries(fields.map(k=>[k,row[k]])))]));
+}
+function processes({diagnostics=false}={}){const result=powershell("$all=@(Get-CimInstance Win32_Process); $exclude=@($PID,"+process.pid+"); $parent=$PID; for($i=0;$i -lt 20;$i++){ $row=$all | Where-Object ProcessId -eq $parent | Select-Object -First 1; if(!$row -or !$row.ParentProcessId){break}; $parent=[int]$row.ParentProcessId; $exclude+=$parent }; "+
   "$actors=@($all | Where-Object { $_.ProcessId -notin $exclude -and $_.Name -match '^(node|powershell|pwsh|cmd)\\.exe$' -and $_.CommandLine -match '(krm-release-executor\\.mjs|native-runtime-adapter\\.ps1|ro-stack-launcher\\.ps1|deploy-native-candidate\\.mjs|deploy-dashboard-manifest\\.ps1|dashboard-service\\.ps1)' }); "+
-  "$d=@($all | Where-Object {$_.Name -eq 'node.exe' -and $_.CommandLine -match 'dashboard\\.mjs'}); $m=@($all | Where-Object {$_.Name -match '^(mariadbd|mysqld)\\.exe$'}); $k=@($all | Where-Object {$_.Name -match '^(openkore|wxstart|start)\\.exe$' -or ($_.Name -match 'perl' -and $_.CommandLine -match 'openkore')}); @{actors=@($actors | Select-Object ProcessId);dashboard=@($d | Select-Object ProcessId,ExecutablePath,CreationDate);mariadb=@($m | Select-Object ProcessId,ExecutablePath,CreationDate);openkore=@($k | Select-Object ProcessId)} | ConvertTo-Json -Depth 5 -Compress");}
+  "$fields=@('ProcessId','ParentProcessId','Name','ExecutablePath','CreationDate','CommandLine'); "+
+  "$d=@($all | Where-Object {$_.Name -eq 'node.exe' -and $_.CommandLine -match 'dashboard\\.mjs'}); $m=@($all | Where-Object {$_.Name -match '^(mariadbd|mysqld)\\.exe$'}); $k=@($all | Where-Object {$_.Name -match '^(openkore|wxstart|start)\\.exe$' -or ($_.Name -match 'perl' -and $_.CommandLine -match 'openkore')}); @{all=@($all | Select-Object $fields);sampling=@{collector_pid=$PID;executor_pid="+process.pid+";excluded_pids=@($exclude)};actors=@($actors | Select-Object $fields);dashboard=@($d | Select-Object $fields);mariadb=@($m | Select-Object $fields);openkore=@($k | Select-Object $fields)} | ConvertTo-Json -Depth 5 -Compress");
+  return diagnostics?result:closureProcessIdentity(result);
+}
 function noActors(c,token=null){
   assertNoLiveTransaction(c.root,c.pins.transaction,c.testMode?{testMode:true,pins:c.adapter.closurePins}:{});
   for(const rel of ['native-deploy.lock','native-amendment-deploy.lock','dashboard-deploy.lock',
@@ -74,7 +83,13 @@ function noActors(c,token=null){
 function noDispatch(c){
   // Closed list: any future/unknown evidence is a hard stop, never inferred safe.
   const allowed=new Set(['admission.json','manifest.json','web-only-plan.json','journal.json','executor.lock.json','failed-closure']);
-  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
+  if(c.schema){allowed.add('web.intent.json');allowed.add('web.attempt.json');
+    const intent=pinned(at(c.txRoot,'web.intent.json'),c.pins.intent),attempt=pinned(at(c.txRoot,'web.attempt.json'),c.pins.attempt);
+    check(intent.transaction_id===c.pins.transaction&&attempt.transaction_id===c.pins.transaction&&dead(attempt.executor_pid)&&
+      !fs.existsSync(at(c.root,intent.run_root))&&!fs.existsSync(at(c.root,intent.receipt_path)),'GACHA_CLOSURE_DISPATCH_PRESENT');
+    const dir=at(c.txRoot,'failed-closure');check(!fs.existsSync(dir)||fs.readdirSync(dir).every(n=>['intent.json','receipt.json','terminal.json','release-intent.json','lease-released.json'].includes(n)&&fs.lstatSync(at(dir,n)).isFile()),'GACHA_CLOSURE_UNEXPECTED_TX_EVIDENCE');}
+  const deadGates=new Set(assertExecutorAllocationGates(c.txRoot));
+  check(fs.readdirSync(c.txRoot).every(n=>allowed.has(n)||deadGates.has(at(c.txRoot,n))||(/^abandoned-lock-[a-f0-9-]{36}\.json$/.test(n)&&
     read(at(c.txRoot,n)).transaction_id===c.pins.transaction&&dead(read(at(c.txRoot,n)).pid))),'G95_CLOSURE_UNEXPECTED_TX_EVIDENCE');
   const dir=at(c.root,'.local/ro-stack/dashboard/deploy-receipts');
   for(const n of fs.existsSync(dir)?fs.readdirSync(dir):[]){
@@ -89,17 +104,22 @@ function freshHttp(route){return new Promise((resolve,reject)=>{const q=http.get
   r.on('end',()=>{try{check(r.statusCode===200&&JSON.parse(s).ok===true,'G95_CLOSURE_WEB_UNHEALTHY');resolve({route,status:r.statusCode,ok:true});}catch(e){reject(e);}});
   });q.on('timeout',()=>q.destroy(Error('G95_CLOSURE_HEALTH_TIMEOUT')));q.on('error',reject);});}
 async function observed(c,a){
-  const s=c.testMode?await c.adapter.snapshot():await runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot');assertRuntime(s);
+  return observeG95Closure(c,a,c.testMode?c.adapter:{snapshot:()=>runtimeAdapter(c.root,c.pins.owner,'READ_ONLY_G95_CLOSURE')('snapshot'),
+    sql:()=>inspectKrmAppliedSql(c.root),processes,web:()=>Promise.all(['/api/health','/api/internal/probe'].map(freshHttp))});
+}
+// Read-only production observer; transports supply observations, never authority.
+export async function observeG95Closure(c,a,transport){
+  const s=await transport.snapshot();assertRuntime(s);
   check(s.lifecycle_lock_present===false&&s.launcher_pids?.length===0,'G95_CLOSURE_LIFECYCLE_ACTIVE');
   const native=Object.fromEntries(['login','char','map'].map(n=>{const p=s.processes[n];return[n,{pid:p.pid,started_at:p.started_at,
     executable_path:path.resolve(p.executable_path),sha256:hash(p.executable_path)}];}));
   check(equal(native,a.native_identity),'G95_CLOSURE_NATIVE_IDENTITY_DRIFT');
-  const sql=c.testMode?await c.adapter.sql():await inspectKrmAppliedSql(c.root);
+  const sql=await transport.sql();
   verifyAbortSqlState({product:{sql:a.baseline.sql},testMode:c.testMode},sql,'G95_CLOSURE_SQL_DRIFT');
-  const p=c.testMode?c.adapter.processes():processes(),h=pinned(c.pins.health.path,c.pins.health.sha256);
+  const p=closureProcessIdentity(transport.processes()),h=pinned(c.pins.health.path,c.pins.health.sha256);
   check(p.actors.length===0&&p.dashboard.length===1&&p.mariadb.length===1&&p.openkore.length===0&&
     equal(p.dashboard,h.processes.dashboard)&&equal(p.mariadb,h.processes.mariadb),'G95_CLOSURE_RUNTIME_IDENTITY_DRIFT');
-  const web=c.testMode?[await c.adapter.web()]:await Promise.all(['/api/health','/api/internal/probe'].map(freshHttp));
+  const result=await transport.web(),web=Array.isArray(result)?result:[result];
   check(web.every(r=>r.ok===true),'G95_CLOSURE_WEB_UNHEALTHY');return {runtime:s,native,sql,processes:p,web};
 }
 function publication(c){
@@ -152,27 +172,28 @@ async function inspect(c,token=null,originals=null){
 export async function precheckG95FailedClosure(args){return (await inspect(context(args))).proof;}
 const cuts=['intent','receipt','terminal','journal','state','pending','release-intent','lease','lease-released'];
 function build(c,docs,proof,time,originals){
-  const b=binding(c),receipt={schema_version:G95_CLOSURE_SCHEMA,...b,result:'FAILED_NOT_APPLIED',proof,
+  const schema=c.schema??G95_CLOSURE_SCHEMA,b=binding(c),receipt={schema_version:schema,...b,result:'FAILED_NOT_APPLIED',proof,
     product_predecessor:proof.product_predecessor,product_mutated:false,runtime_restarted:false,retry_original_forbidden:true,closed_at:time};
   const ref=(n,v)=>({path:path.relative(c.root,stored(c,n)).replaceAll('\\','/'),sha256:digest(serial(v))});
-  const receiptRef=ref('receipt',receipt),terminal={schema_version:G95_CLOSURE_SCHEMA,...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time};
+  const receiptRef=ref('receipt',receipt),terminal={schema_version:schema,...b,result:'FAILED_CLOSED',receipt:receiptRef,closed_at:time};
   const terminalRef=ref('terminal',terminal),journal={...docs.journal,status:'FAILED_CLOSED',revision:2,updated_at:time,
-    failed_closure:receiptRef,terminal_receipt:terminalRef};
-  const state={...docs.state,production_drift:'CLOSED',drift_reason:'G95_FAILED_NOT_APPLIED_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
+    failed_closure:receiptRef,terminal_receipt:terminalRef,...(c.schema?{predispatch_closure_schema:schema}:{})};
+  const state={...docs.state,production_drift:'CLOSED',drift_reason:c.reason??'G95_FAILED_NOT_APPLIED_VERIFIED',deployment_lease:'RELEASED',pending_krm_transaction:null,
     last_failed_transaction_closure:{...b,result:'FAILED_NOT_APPLIED',receipt:receiptRef,terminal_receipt:terminalRef}};
-  const releaseIntent={schema_version:G95_CLOSURE_SCHEMA,...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
-  const released={schema_version:G95_CLOSURE_SCHEMA,...b,result:'RELEASED',terminal_receipt:terminalRef,release_intent:ref('release-intent',releaseIntent)};
-  return {schema_version:G95_CLOSURE_SCHEMA,...b,originals,receipt,terminal,targets:{journal,state},releaseIntent,released,created_at:time};
+  if(c.schema)state.latest_deployment_transaction_state={transaction_id:c.pins.transaction,status:'FAILED_CLOSED',fence:c.pins.fence,revision:2,receipt_sha256:terminalRef.sha256};
+  const releaseIntent={schema_version:schema,...b,expected_lease_sha256:originals.lease.sha256,terminal_receipt:terminalRef};
+  const released={schema_version:schema,...b,result:'RELEASED',terminal_receipt:terminalRef,release_intent:ref('release-intent',releaseIntent)};
+  return {schema_version:schema,...b,originals,receipt,terminal,targets:{journal,state},releaseIntent,released,created_at:time};
 }
 function validate(c,p){
-  check(p?.schema_version===G95_CLOSURE_SCHEMA&&bound(c,p)&&Number.isFinite(Date.parse(p.created_at)),'G95_CLOSURE_INTENT_CHANGED');
+  check(p?.schema_version===(c.schema??G95_CLOSURE_SCHEMA)&&bound(c,p)&&Number.isFinite(Date.parse(p.created_at)),'G95_CLOSURE_INTENT_CHANGED');
   const docs={};for(const k of Object.keys(meta)){
     const o=p.originals?.[k];check(o&&typeof o.raw_base64==='string','G95_CLOSURE_ORIGINAL_MISSING');const raw=Buffer.from(o.raw_base64,'base64');
     check(raw.toString('base64')===o.raw_base64&&sameHash(digest(raw),c.pins[k])&&sameHash(o.sha256,c.pins[k])&&
       equal(JSON.parse(raw.toString('utf8').replace(/^\uFEFF/,'')),o.value),'G95_CLOSURE_ORIGINAL_CHANGED');docs[k]=o.value;
   }
   const proof=p.receipt?.proof,f=proof?.original_failure;
-  check(proof?.schema_version===G95_CLOSURE_SCHEMA&&bound(c,proof)&&proof.result==='PASS'&&proof.pc_decision===G95_CLOSURE_PC&&
+  check(proof?.schema_version===(c.schema??G95_CLOSURE_SCHEMA)&&bound(c,proof)&&proof.result==='PASS'&&proof.pc_decision===(c.decision??G95_CLOSURE_PC)&&
     proof.product_mutated===false&&proof.runtime_restarted===false&&sameHash(proof.plan_sha256,c.pins.plan)&&sameHash(proof.manifest_sha256,c.pins.manifest)&&
     f?.path===c.pins.failure.path&&sameHash(f.sha256,c.pins.failure.sha256)&&sameHash(digest(Buffer.from(f.raw_base64,'base64')),c.pins.failure.sha256),
     'G95_CLOSURE_PROOF_CHANGED');
@@ -187,33 +208,37 @@ function progress(c,p){
   if(matches())return 0;for(let i=0;i<cuts.length;i++){const k=cuts[i];expected[k]=values[k]===null?null:digest(serial(values[k]));if(matches())return i+1;}
   throw Error('G95_CLOSURE_NONCANONICAL_PREFIX');
 }
+export function failedClosurePrefix(c){
+  const p=read(stored(c,'intent'));validate(c,p);return {intent:p,progress:progress(c,p)};
+}
 function put(c,n,v){const f=stored(c,n);if(fs.existsSync(f))check(sameHash(hash(f),digest(serial(v))),'G95_CLOSURE_RECEIPT_CHANGED');else writeNew(f,v);}
 function cas(c,k,original,target){const f=file(c,k),actual=fs.existsSync(f)?hash(f):null;
   if(target===null){if(actual===null)return;check(sameHash(actual,original.sha256),'G95_CLOSURE_CAS_CHANGED');fs.unlinkSync(f);return;}
   if(actual&&sameHash(actual,digest(serial(target))))return;
   check(actual&&sameHash(actual,original.sha256),'G95_CLOSURE_CAS_CHANGED');atomic(f,target);
 }
-export async function closeG95FailedTransaction(args,{lock}={}){
-  const c=context(args);check(args.execute===true,'G95_CLOSURE_EXECUTE_REQUIRED');check(typeof lock==='function','G95_CLOSURE_CANONICAL_LOCK_REQUIRED');
+export async function closeG95FailedTransaction(args,{lock,closureContext=context,inspectClosure=inspect,publicationClosure=publication,verifyTerminal=verifyG95FailedClosureTerminal}={}){
+  const c=closureContext(args);check(args.execute===true,'G95_CLOSURE_EXECUTE_REQUIRED');check(typeof lock==='function','G95_CLOSURE_CANONICAL_LOCK_REQUIRED');
   // Refuse foreign/ambiguous locks before invoking the existing lock allocator.
-  noActors(c);noDispatch(c);publication(c);
+  noActors(c);noDispatch(c);publicationClosure(c);
   if(fs.existsSync(stored(c,'lease-released'))){const p=read(stored(c,'intent'));validate(c,p);check(progress(c,p)===cuts.length,'G95_CLOSURE_INCOMPLETE');
-    await inspect(c,null,p.originals);verifyG95FailedClosureTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
+    await inspectClosure(c,null,p.originals);verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'ALREADY_FAILED_CLOSED',lease:'RELEASED',pending:null};}
-  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});
+  const unlock=lock({root:c.root,txRoot:c.txRoot,transactionId:c.pins.transaction});let failure;
   try{
     const token=read(at(c.txRoot,'executor.lock.json')).token;let p;
-    if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);await inspect(c,token,p.originals);}
-    else{const {docs,proof}=await inspect(c,token);const originals=Object.fromEntries(Object.entries(docs).map(([k,value])=>[k,{sha256:hash(file(c,k)),value,raw_base64:fs.readFileSync(file(c,k)).toString('base64')}]));
+    if(fs.existsSync(stored(c,'intent'))){p=read(stored(c,'intent'));validate(c,p);progress(c,p);await inspectClosure(c,token,p.originals);}
+    else{const {docs,proof}=await inspectClosure(c,token);const originals=Object.fromEntries(Object.entries(docs).map(([k,value])=>[k,{sha256:hash(file(c,k)),value,raw_base64:fs.readFileSync(file(c,k)).toString('base64')}]));
       p=build(c,docs,proof,now(),originals);validate(c,p);check(progress(c,p)===0,'G95_CLOSURE_RACE');put(c,'intent',p);await c.afterDurable?.('intent');}
     const ops={receipt:()=>put(c,'receipt',p.receipt),terminal:()=>put(c,'terminal',p.terminal),journal:()=>cas(c,'journal',p.originals.journal,p.targets.journal),
       state:()=>cas(c,'state',p.originals.state,p.targets.state),pending:()=>cas(c,'pending',p.originals.pending,null),'release-intent':()=>put(c,'release-intent',p.releaseIntent),
       lease:()=>cas(c,'lease',p.originals.lease,null),'lease-released':()=>put(c,'lease-released',p.released)};
     for(let n=progress(c,p);n<cuts.length;n++){noActors(c,token);noDispatch(c);check(progress(c,p)===n,'G95_CLOSURE_PREFIX_DRIFT');ops[cuts[n]]();await c.afterDurable?.(cuts[n]);}
-    verifyG95FailedClosureTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
+    verifyTerminal(c.root,c.txRoot,read(file(c,'journal')),c.testMode?{testMode:true,pins:c.pins}:{});
     return {result:'FAILED_CLOSED',disposition:'FAILED_NOT_APPLIED',transaction_id:c.pins.transaction,fence:c.pins.fence,lease:'RELEASED',pending:null,drift:'CLOSED',
       receipt:reference(c.root,stored(c,'receipt')),product_mutated:false,runtime_restarted:false};
-  }finally{unlock();}
+  }catch(error){failure=error;throw error;}
+  finally{try{unlock();}catch(error){if(!failure)throw error;if(failure instanceof Error)failure.cleanup_error=error.message;}}
 }
 export function verifyG95FailedClosureTerminal(root,txRoot,j,{testMode=false,pins=livePins}={}){
   check(testMode||pins===livePins,'G95_CLOSURE_PINS_TEST_ONLY');if(testMode)assertRoot(root,true);
@@ -228,6 +253,7 @@ function terminalData(c,j,load,hashOf){
     equal(load(prefix+'failed-closure/lease-released.json'),p.released)&&equal(verified(p.released.release_intent),p.releaseIntent),
     'G95_CLOSURE_TERMINAL_CHANGED');
   for(const [n,h]of [['web-only-plan.json',pins.plan],['admission.json',pins.admission],['manifest.json',pins.manifest]])check(sameHash(hashOf(prefix+n),h),'G95_CLOSURE_PIN_CHANGED');
+  if(c.schema)for(const [n,h]of [['web.intent.json',pins.intent],['web.attempt.json',pins.attempt]])check(sameHash(hashOf(prefix+n),h),'GACHA_CLOSURE_PIN_CHANGED');
   return p.receipt;
 }
 function chain(r,previous,originalState){
@@ -239,6 +265,7 @@ function chain(r,previous,originalState){
   return {...r,consumed_fence_count:2};
 }
 export function verifyFailedClosureTerminal(root,tx,j,options={}){
+  if(j.predispatch_closure_schema===GACHA_CLOSURE_SCHEMA)return verifyGachaClosureTerminal(root,tx,j,options.testMode?{testMode:true,pins:{...GACHA_CLOSURE_PINS,...options.gachaPins}}:{});
   if(j.native_abort_closure_schema===HUNT_ABORT_CLOSURE){
     const r=verifyHuntAbortTerminal(root,tx,j),t=r.proof.control_predecessor;
     if(t.status==='FAILED_CLOSED'){
@@ -268,6 +295,7 @@ export function verifyFailedClosureTerminal(root,tx,j,options={}){
 }
 export function failedClosurePacket(root,id,options={}){
   const tx=transactionPath(root,id),j=read(at(tx,'journal.json'));
+  if(j.predispatch_closure_schema===GACHA_CLOSURE_SCHEMA)return gachaClosurePacket(root,id,options.testMode?{testMode:true,pins:{...GACHA_CLOSURE_PINS,...options.gachaPins}}:{});
   if(j.native_abort_closure_schema===HUNT_ABORT_CLOSURE){const r=verifyFailedClosureTerminal(root,tx,j,options);
     return [...new Set(huntAbortPacketPaths(tx,root,r))].map(p=>reference(root,at(root,p)));}
   if(j.schema_version==='krm-release-data-v2'){
@@ -285,6 +313,7 @@ export function failedClosurePacket(root,id,options={}){
   return [...rows,...s16FailedClosurePacket(root,r.proof.predecessor.transaction_id,options)];
 }
 export function verifyFailedClosurePacket(packet,load,options={}){
+  if(packet.some(r=>(r.original_path??r.path)==='.local/ro-stack/krm-transactions/'+GACHA_CLOSURE_PINS.transaction+'/journal.json'))return verifyGachaClosurePacket(packet,load,options);
   const native=packet.filter(r=>/\/journal\.json$/.test(r.original_path??r.path)).map(r=>({ref:r,j:load(r)}))
     .filter(r=>r.j.native_abort_closure_schema===HUNT_ABORT_CLOSURE).sort((a,b)=>b.j.lease.fencing_generation-a.j.lease.fencing_generation)[0];
   if(native){
@@ -354,6 +383,7 @@ export function verifyFailedClosurePacket(packet,load,options={}){
 export function consumedFailureCount(packet){
   if(!packet.length)return 0;
   const paths=new Set(packet.map(r=>r.original_path??r.path));
+  if(paths.has('.local/ro-stack/krm-transactions/'+GACHA_CLOSURE_PINS.transaction+'/journal.json')&&paths.has('.local/ro-stack/krm-transactions/'+GACHA_CLOSURE_PINS.transaction+'/failed-closure/terminal.json'))return 1;
   const nativeCount=[...paths].filter(p=>p.endsWith('/failed-closure/native-abort-receipt.json')).length;
   const f34='.local/ro-stack/krm-transactions/'+G114_F34_RECOVERY.transaction+'/';
   if(paths.has(f34+'journal.json')&&paths.has(f34+'failed-closure/terminal.json'))return nativeCount+1;
@@ -369,5 +399,6 @@ export function consumedFailureCount(packet){
   return paths.has(post+'journal.json')&&paths.has(post+'failed-closure/terminal.json')&&paths.has(prefix+'journal.json')?3:
     paths.has(prefix+'journal.json')&&paths.has(prefix+'failed-closure/terminal.json')?2:1;
 }
+export {noActors,noDispatch,processes,freshHttp,terminalData};
 function failedPostPaths(r,prefix){return ['journal.json','web-only-plan.json','admission.json','manifest.json','failed-closure/intent.json','failed-closure/receipt.json',
   'failed-closure/terminal.json','failed-closure/release-intent.json','failed-closure/lease-released.json'].map(p=>prefix+p).concat([r.proof.apply_receipt.path,r.proof.rollback_receipt.path,r.proof.metadata.path,...r.proof.history.map(r=>r.path),...(r.proof.recovery_history??[]).map(r=>r.path)]);}
