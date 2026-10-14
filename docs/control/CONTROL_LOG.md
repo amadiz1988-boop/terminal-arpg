@@ -1,3 +1,14 @@
+## 2026-10-14 09:22:44 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 RESULT（Claude Cli 管家）
+
+Linear = 無對應卡，本筆只記 CONTROL_LOG。
+執行 = model=claude-opus-5-5 effort=medium（Claude Code CLI，新 run，隱藏視窗，只讀 worktree、禁讀正式機目錄）＋本人唯讀 SQL／git 核實。DB 全程 READ ONLY session（tx_read_only=1），只 SELECT；無寫入、無重啟、無服務變更。
+根因 = 150040 於 2026-10-09 23:07 彩虹橋切 gef_fild03 時補給段負重失敗（97.5%、sellEnabled=false、強制 needStorage=false），留下 _pendingFarmSwitch stage=BLOCKED（SUPPLY_INVENTORY_WEIGHT_BLOCKED, attempt 2），phase=RECOVERY_BLOCKED、mode=PERSISTENT_IDLE。之後彩虹橋到其他地圖一律被 Native persistent_agent.cpp:10538-10541 拒絕 PENDING_SWITCH_TARGET_MISMATCH（最後 2026-10-14 09:09:47）。Native stop_farm（11939-11984）可解開，但 Web web-canary.mjs:42-45/251 不讓 PERSISTENT_IDLE 停止（nothing_to_stop），玩家無喚醒路徑。
+受影響（非測試）= 阿修羅關東煮 150040；123 150039（BLOCKED SUPPLY_RETURN_FUNDS_BLOCKED，pay_dun00，zeny 474，最後 2026-10-07 15:33）。測試帳號 10 隻無同症。
+建議 = (a) Web 允許 BLOCKED pending 的 PERSISTENT_IDLE 送 stop_farm（或彩虹橋自動先 stop），約 10-20 行＋測試，不重建 Native，不碰轉蛋檔但屬 Web 部署 payload；(b) 救援提案：經指令佇列送 stop_farm→降重/補 HP/資金→town 傳送南門→重新開始掛機。僅提案，未執行。
+證據 = C:/Users/Administrator/.codex/worktrees/ra-afk-asura-run/RESULT.md；SQL 輸出 C:/Users/Administrator/.codex/asura/q1-q3.json（本機，不入 Git）。
+推送 = 本筆日誌單獨提交推送 control-log。部署 = 無。
+待決策 = 修正方案 (a)/(b) 是否核准、Native 備選與倉庫段設計（RETURN_TO_USER）。
+
 ## 2026-10-14 09:20:10 +08:00 | G8L-106／G8L-188 | sol READ_ONLY_REVIEW START
 
 工作：依 sol-review-n4-p60-run/PROMPT.md，審查 Native PR #4 head=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9 與 terminal-arpg PR #60 head=b98ddeeec8fe99ee897a2d3bb90999c0745e2a94。model=gpt-6.1-sol effort=ultra；實際來源本 run launch.ps1，session=01a137fb-67d6-7100-b9b1-258c7f4088de。
