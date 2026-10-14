@@ -1,3 +1,15 @@
+## 2026-10-14T22:31:37+08:00 | G8L-222 | RESULT Sonnet 審查 PR #78 head 7713d344（22:13 裁定）
+
+model=claude-sonnet-5-5 effort=medium（Claude Code 唯讀，PID 18368，worktree pr78-review-run/repo-7713d344）。
+範圍：delta 642a55ea..7713d344 ＋完整滑桿邏輯（supply-weight-alloc/api/ui、hunt-settings、preview、test）。
+VERDICT: FINDINGS。客戶端數學符合 22:13；P1×2／P2×2／P3×2。
+P1-1：伺服器端上限無法在本 repo 確認（mock 未計 carried）。P1-2：線上 carried／maxWeight／zeny／shop 皆 null，規則 1／4／5 實務失效。
+P2-1：carried 未知時預估仍顯示且偏低。P2-2：預估用滑桿值非實際瓶數（偏保守）。
+P3-1：小數重量可能多進 0.01%。P3-2：context 變重且未 fitToBudget 時往左可能縮他項。
+規則：2、3、5（有資料時）通過；1、4 部分通過；API 驗證無法確認。測試 63/63 PASS。未改碼、未 push、未合併。
+
+Refs G8L-222
+
 ## 2026-10-14T14:31:42+08:00 | G8L-222 | START 補給負重後端（GET /api/config 欄位、Native potionWeights、G8L-225 併入）
 
 model=claude-sonnet-5-5 effort=medium（Claude Code session，任務檔 runs/backend-222/TASK.md）。
