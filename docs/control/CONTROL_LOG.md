@@ -1,3 +1,13 @@
+## 2026-10-14T13:39:25.926+08:00 | G8L-171 | PR-B HARDENING AND FENCE43 START
+
+任務來源：prb-fence43-run/PROMPT.md，UTF-8 全文已讀；前輪 prb-diag-run/RESULT.md、DECISIONS_1131.md、DECISIONS_1201.md 已完整核對。
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1，沒有自行切換模型。
+工作：Phase1 完成 PR-B 剩餘強化，exact-head 完整本機 CI、Opus CLEAN、MERGE START/DONE；Phase2 單次唯讀 prerequisite sweep，修齊後以新交易 fence43 re-pin/private ref/apply LOCKED/tool acceptance/TEST_PLAYER acceptance/finalize，逐階段計時。任何 Production 步驟失敗立即 STOP，保存證據。
+分支：目前 detached 4a5a41aa4ec87c350b31660c14b4cc28432b47bd；預定 fix/G8L-171-prb-hardening，使用既有本 run repo，不開新 worktree。產品 commit/push 尚未執行。control-log 自身 commit/push/Linear 同步待本筆提交後核讀。
+範圍卡：原始需求為完整執行 PROMPT；驗收為 PR-B 全項/CI/CLEAN/merge 與 fence43 正式完成；問題等級=正確；最小解=沿用現有 executor/CI/authority/acceptance 工具；明確不做=新玩法/數值/UI 改版/其他 PR/第二套 runtime；估計5至8檔300至700行。
+保留：原失敗交易 FAILED_CLOSED 與 fence42 歷史；PR64/62、Native5/6、G8L197/198/199/201/203 不操作；不終止其他 run 程序；不手改交易或 lease；TEST_PLAYER secret 僅從指定受控 env 於記憶體讀取，禁止寫出。
+部署=尚未執行；測試=尚未執行；全專案進行中分支數=未確認，本任務預留 PR-B 名額依 12:01 決策；下一步=START push 與 Linear 同文核讀成功後施工；待決策=無。
+
 ## 2026-10-14T13:37:46.116257+08:00 | G8L-202 | BASELINE RESULT / FIX DECISION
 
 - 乾淨 origin/main efd82db5834a6e0460764f32c7e3fbd76431230b 已完整執行全部獨立 Native source/offline CI：84 入口、64 PASS、20 FAIL。失敗名稱與 G8L-202 Part 1 完全一致；Part 2 是重複類別，不另外加進分母。
