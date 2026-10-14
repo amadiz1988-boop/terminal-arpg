@@ -1,3 +1,39 @@
+## 2026-10-14T14:54:32+08:00 | G8L-208 | RUN A main 4a5a41aa Web canonical／local CI 精確基準 RESULT
+
+Refs G8L-208
+
+model=gpt-6.1-sol effort=ultra service_tier=default。Web main `4a5a41aa4ec87c350b31660c14b4cc28432b47bd`；Node v24.12.0、npm 11.6.2；本 run 內 fresh checkout，Native 固定遠端 main `efd82db5834a6e0460764f32c7e3fbd76431230b`。canonical offline 5 FAIL／11 PASS（16 程式，exit=1）；Opus local 集合另有 6 FAIL；兩組合計 11 個不同的失敗項目，「5」與「6」不是同一集合的矛盾數字。
+
+canonical offline 精確失敗清單：
+
+| 測試 | exit | 第一個失敗內容 |
+| --- | ---: | --- |
+| scripts/test-web-full-production-superset.mjs | 1 | :17 skill-ui-assets.json ENOENT |
+| scripts/test-world-map-supply-cutover.mjs | 1 | :52 supply_home_required 舊 source regex 未匹配 |
+| scripts/test-ro-skill-tree-layouts.mjs | 1 | :13 skill-ui-assets.json ENOENT |
+| scripts/test-ro-skill-icons.mjs | 1 | :23 public/ro/client/skills/NV_BASIC.png ENOENT |
+| ops/ro-stack/tests/test-admin-quarantine-recovery.mjs | 1 | :198 adminTestFixtureTransportContext is not defined |
+
+local 集合精確失敗清單：
+
+| 命令／測試 | main exit | PR69 exit | 失敗內容 |
+| --- | ---: | ---: | --- |
+| npm run lint | 1 | 1 | local-ingest-exclusion 5 個 no-explicit-any；native-combat-log 4 個 TS2345 |
+| scripts/test-card-art-index-candidate.mjs | 1 | 1 | :101 Explicit private candidate manifest/hash required |
+| scripts/test-service-entry-web.mjs | 1 | 1 | 48 PASS／1 FAIL，merchant-frozen-ui.mjs 的 categories:true 與舊 dispatch 不同 |
+| scripts/test-service-entry-admission.mjs | 1 | 1 | 2 PASS／17 FAIL，httpErrorStatus is not defined |
+| scripts/test-game-glass-contract.mjs | 1 | 1 | 7 PASS／2 FAIL，UNAUTHORIZED_APP_IDENTITY 及 :62 ?v=glass-v1 |
+| scripts/test-gacha-web.mjs | 1 | 1 | :58 gacha-private-assets/exchange/manifest.json ENOENT |
+
+base/head 六項名稱與 exit 相同；五項 stdout/stderr 去除 checkout 路徑與毫秒數後全文相同。game-glass-contract actual hash：base 2a84aee68d3876be88251dc585f2d76f40048eff2c596d273022af140b895612，PR69 6c9599a79c1c7d6f63b8200a151d0da82bbd8f8330a22ff41900feedfaab1cd5。expected 仍 d06c6d36622363d7f4ef756d4ff7076883ea4559263b0f36760a2a21c6f35ee4。故更正 Opus「六項逐行相同」說法，保留 hash 差異，兩個相同失敗 assertion 均留待根因處理。
+main/head npm test（含結構預算）均 133/133 PASS；context 14/14、kafra 23/23 PASS。素材／private manifest 缺漏須補合法可重現的測試前置條件，仍記錄 FAIL。
+
+先前 Opus MEDIUM「local-ci 必須比對 test-world-map-supply-cutover 的失敗內容」明確歸 G8L-208，延續 14:05 裁定。本次驗證：預設本機 Native 41a0005（codex/g8l108-direct-job-native、wip: snapshot）在 :45 退款 regex 失敗，固定遠端 main efd82db 後在 :52 supply-home regex 失敗；同名同 exit 不代表內容相同。local-ci 須固定 Web／Native SHA 及素材／fixture 輸入，保存原始輸出，比對 assertion／reasonCode／行號／exit，僅正規化路徑和時間。
+
+證據目錄 C:\Users\Administrator\.codex\worktrees\pr69-review-run\evidence：baseline/canonical-offline-final.stdout.txt、canonical-offline-final.stderr.txt；baseline/ 與 head/ local 原始輸出；baseline-head-failures-comparison.json；native-map-cache-inputs.json。Native tracked map cache 與 efd82db blob 一致，空 import cache 是明示 fixture。最初 sparse reference 缺 map cache 的 6 FAIL 嘗試保留於 canonical-offline-pinned.*，屬本 run setup 缺漏，補齊後最終 5 FAIL，排除於既有失敗清單。
+G8L-208 描述已更新完整兩組清單、實際失敗內容與 Opus MEDIUM 歸屬，狀態維持 Backlog。產品分支／產品提交／main 推送／合併／部署未執行；Production 未讀取，測試憑證未使用，pycache 保留，無全域安裝或付費工具。G8L-197 唯讀審查 NOT CLEAN 已記錄於 control-log commit a26e316967e6fc8cfd8f854ebdd6cb67ff5138d4，並同步 Linear 與 PR69 comment 6162695515。
+本 RESULT 日誌單檔提交／一般推送與 Linear 同文同步待執行。下一步：G8L-208 owner 分項根因修復及建立失敗內容比對；本 run 只交付 RESULT.md 與證據，不施工。全專案活動分支數未確認；待人類決策：無。
+
 ## 2026-10-14T14:53:49.097+08:00 | G8L-171 | PR68 NEW HEAD LOCAL_CI_PASS AND OPUS REVIEW NEEDED
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=fe139b3e7d5f57f7d28ab4617726410e4cc8c2cd，普通 push 成功；產品 main 與 Production 未修改。
