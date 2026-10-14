@@ -1,3 +1,23 @@
+## 2026-10-14 10:58 (Asia/Taipei) — G8L-105 RE-REVIEW RESULT: CLEAN
+
+- 範圍：Web PR #62 head 7fb91df2（delta 6b578f35..7fb91df），Native PR #5 head 8635bc91（delta 45de1b3a..8635bc91）。審查方式：Opus 5.5 medium 隱藏視窗，在新的 detached worktree 唯讀執行。沒有讀 production，沒有 merge。
+- 前次 findings 驗證：
+  - H1 FIXED：sql-3 只有在 enum 判定為 AFTER 時，才改用 superset schema 判定（krm-authority-adapter.mjs:116-120）。enum 採有序嚴格比對（krm-enum-append.mjs:9-21）。重排、未知值、大小寫不同、其他漂移都 fail closed。
+  - H2 FIXED：新增 sql_extensions APPEND_ENUM_VALUE（contract json:1282-1305），沒有改原本的 sql 陣列。bundle、identity、retention 都有對應分支。沒有 enum row 時，既有 release 路徑不變。
+  - M1 FIXED：schema_ready 檢查 data_type=enum，並用 BINARY LIKE 檢查 4 個成員（persistent_agent_state.cpp:2592-2603）。不 ready 時啟動只印一次 warning，producer 直接 return。
+  - M2 FIXED：project-schema-sources、reference SQL、Native 契約都已更新。SQL 測試會載入新 SQL，並寫入 MONSTER_ZENY。
+  - M3 FIXED：ALTER 改用 WAIT 5 … ALGORITHM=INSTANT, LOCK=NONE（upgrade_20261007:3-5）。
+- 重跑測試（本機，結果與預期一致）：
+  - Web：enum-append、player-combat-authority、krm-rehearsal、tooling-continuation、world-map-teleport 共 57/57 PASS。krm-release-pin 4/4、krm-release-tooling 66/66 PASS。release-preservation 3 pass / 3 fail，和 baseline 相同，沒有回歸。
+  - Native：test-combat-observation-sql.py 62 checks PASS（這支前次是既有失敗，現在已轉綠）。
+- 新 findings（只有 LOW，不擋部署）：
+  - L1：4+enum 的 successor 契約會被 krm-successor-contract.mjs:200 拒絕，這是 fail closed，實際使用的是 8+enum。處置 NO_FIX（附條件）。
+  - L2：enum-append 測試只涵蓋 4 筆 base 的契約，沒有 8+enum 的 fixture。處置 FIX_MINIMAL（可選）。
+  - L3：enum 未就緒時整個 combat outlet 停用，只在啟動時檢查。部署順序必須是先 ALTER、再上 Native。處置 NO_FIX。
+  - L4：mob.cpp 的不變檢查凍結在 101a46e。處置 NO_FIX。
+- 未驗證：git_blob_sha256 和實際 bytes 是否相符（bundle 建置時會比對）、production 的 MariaDB 版本、MariaDB 實跑。
+- VERDICT: CLEAN
+
 ## 2026-10-14 10:58:40 +08:00 | G8L-195 | 18-start-150040 WRITE START
 
 工作：已授一次性兩角救援，HP已滿、負重61.5021百分比、免費南門傳送CONFIRMED，沿原角色farmRules只改目標prt_fild08啟動掛機。model=gpt-6.1-sol effort=ultra service_tier=default，來源 launch.ps1。
