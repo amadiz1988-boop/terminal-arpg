@@ -10,6 +10,8 @@ Web 旗標 GACHA_TRANSACTIONS_ENABLED 僅字串 true 開啟，預設關閉。Nat
 
 Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v1）、非零 inventoryGeneration。Redeem 精確 payload 只有非零 inventoryGeneration；不接受扣卡／batch／背包或倉庫來源欄位。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
 
+2026-10-14 21:23 使用者裁定：兌換卡片可直接從倉庫扣用，不必先領到背包；來源政策已確認為 inventory／storage，記錄於 [QUESTIONS.md](QUESTIONS.md) 與 `GACHA_REDEEM_SOURCES`。這是來源政策，實際兌換仍 BLOCKED：Native `persistent_agent_gacha.hpp::request_valid` 只接受 generation placeholder，`policy_ready=false`，沒有扣卡／發幣 executor 或成功收據。倉庫 item identity／index／generation、帳號 scope、原子扣卡與發幣、before/after 權威讀回需由 Native 契約提供；Web 不先領卡、不自行改倉庫或組合兩筆交易。已插卡裝備、可兌卡片清單、批次與比例仍未裁定。
+
 收據 schema=g8l125-gacha-receipt/1、operation=GACHA_DRAW／GACHA_REDEEM。本批只接受 REJECTED、mutated=false、currencyDelta=0 與空 prices/rewards，逐一核對 command、account、character、resultingRevision 與 status。confirmedAt 在拒絕上表示終態時間。Native 貨幣候選 ID=60000，Web 不發貨幣。CONFIRMED 的成功收據、庫存與餘額權威讀回契約尚未實作，UI 不呈現成功。
 
 LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；Preview 數據與抽獎只在本地 preview 分支。Native 決定兌換比例和成功結果。瀏覽器 sessionStorage 保留原 UUID／revision／payload，網路逾時及 reload 讀回同一指令；改動 pending 意圖先回待確認。
@@ -63,7 +65,7 @@ LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；P
 - TODO(G8L-125 待使用者裁定 #2)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
 - TODO(G8L-125 待使用者裁定 #5)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
 - TODO(G8L-125 待使用者裁定 #6)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
-- TODO(G8L-125 待使用者裁定 #7)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
+- TODO(G8L-125 待使用者裁定 #7)：背包／倉庫來源已裁定；已插卡裝備政策維持 null，Native policy hard-lock。
 - TODO(G8L-125 待使用者裁定 #8)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
 - TODO(G8L-125 待使用者裁定 #9)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。
 - TODO(G8L-125 待使用者裁定 #10)：gacha-transaction.mjs 對應 null placeholder，Native policy hard-lock；不採用舊 preview 的數值或內容。

@@ -90,6 +90,22 @@ test('entry defaults closed even with flag on; fresh hub plus exact Native ident
     readNative: async () => ({ available: true, accountId: 1, charId: account.characterId }) })).available, false);
 });
 
+test('inventory and storage are decided; inserted cards and Native mutation remain pending', async () => {
+  assert.deepEqual(gacha.GACHA_REDEEM_SOURCES, ['inventory', 'storage']);
+  assert.equal(Object.isFrozen(gacha.GACHA_REDEEM_SOURCES), true);
+  assert.equal(Object.hasOwn(gacha.GACHA_PENDING_DECISIONS, 'redeemSource'), false);
+  assert.equal(gacha.GACHA_PENDING_DECISIONS.redeemInsertedCards, null);
+  const redeem = { commandId: randomUUID(), expectedRevision: 7, inventoryGeneration: 9 };
+  for (const source of gacha.GACHA_REDEEM_SOURCES) {
+    assert.throws(() => gacha.normalizeGachaIntent('service_gacha_redeem', {
+      ...redeem, source, itemId: 4001, storageIndex: 0, storageGeneration: 1,
+    }), /GACHA_PAYLOAD_INVALID/);
+  }
+  const entry = await readGachaEntry(account, async () => ({ fresh: true, map: 'g8l_hub' }), { enabled: true });
+  assert.equal(entry.available, false);
+  assert.equal(entry.reason, 'GACHA_NATIVE_CONTRACT_PENDING');
+});
+
 test('real queue checks admission once; duplicate ids read original receipt even after leaving hub', async () => {
   const prev = process.env.GACHA_TRANSACTIONS_ENABLED; process.env.GACHA_TRANSACTIONS_ENABLED = 'true';
   try {

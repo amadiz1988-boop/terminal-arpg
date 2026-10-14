@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-14 G8L-125 倉庫扣卡裁定
+
+使用者 21:23 裁定兌換卡片可直接從倉庫扣用，不必先領到背包；已記錄 [QUESTIONS.md](research/QUESTIONS.md) 與 Web 來源政策 inventory／storage。已插卡、清單、批次及比例保持未決。現行 Native 仍只有 generation placeholder、policy_ready=false 與拒絕收據，尚無倉庫扣卡／發幣成功路徑；實際功能 BLOCKED_NATIVE_CONTRACT，未合併、部署或操作玩家資料。本輪測試與推送結果見本 run RESULT.md。
+
 ## 2026-10-14 G8L-125 本地 Web 交易基礎
 
 本地分支 `feat/G8L-125-gacha-web-transaction` 新增登入後 draw／redeem 路由，沿既有 PA 指令佇列與 result_json 收據，具 UUID 冪等、逾時重送及 scoped readback。新指令需 fresh g8l_hub 與 Native admission；旗標預設關閉。已對齊本批 Native 拒絕契約：政策硬鎖、redeem 只有 inventoryGeneration、成功交易／可用 Native snapshot 未實作，available 持續 false。LIVE 僅顯示 Native wallet／prices，待裁定數值留空。29 件能力時裝與原檔 SHA-256、頭上 A／B 現成 manifest 映射記錄於 [交易基礎](research/gacha-web-transaction-v1.md)。程式碼 `522f8a73` 的 Vitest 133/133、路由／client 5/5、gacha-web 6/6、structure／scenario planner 通過。完整 KRM：本地 607 PASS／2 FAIL／1 SKIP；固定 main `1fa61ab1` 609 PASS／0 FAIL／1 SKIP。兩項差異為 runtime 變更遭舊 tooling-only self-check／HP60 rehearsal 拒絕，保留門檻；Lint／types／offline 五項失敗與 main 一致，ALL_LOCAL_CHECKS_PASS=NO。無產品 push、PR、merge、GM、部署或正式機操作；PRODUCT_DONE=NO。

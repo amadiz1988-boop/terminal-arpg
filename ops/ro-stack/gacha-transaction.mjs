@@ -2,11 +2,14 @@
 export const GACHA_ACTIONS = ['service_gacha_draw', 'service_gacha_redeem'];
 export const isGachaAction = (action) => GACHA_ACTIONS.includes(action);
 export const gachaEnabled = () => process.env.GACHA_TRANSACTIONS_ENABLED === 'true';
+// User decision, 2026-10-14 21:23 Taipei. This records eligible locations;
+// the rejection-only Native draft still cannot execute a card deduction.
+export const GACHA_REDEEM_SOURCES = Object.freeze(['inventory', 'storage']);
 export const GACHA_PENDING_DECISIONS = Object.freeze({
   icon: null, // TODO(G8L-125 待使用者裁定 #2)
   redeemCards: null, // TODO(G8L-125 待使用者裁定 #5)
   redeemBatch: null, // TODO(G8L-125 待使用者裁定 #6)
-  redeemSource: null, // TODO(G8L-125 待使用者裁定 #7)
+  redeemInsertedCards: null, // TODO(G8L-125 待使用者裁定 #7)：已插卡裝備
   redeemRates: null, // TODO(G8L-125 待使用者裁定 #8)
   weeklyReset: null, // TODO(G8L-125 待使用者裁定 #9)
   weeklyLimit: null, // TODO(G8L-125 待使用者裁定 #10)
@@ -37,7 +40,8 @@ export function normalizeGachaIntent(action, body) {
     // Native draft only admits this placeholder; no card deduction intent yet.
     // TODO(G8L-125 待使用者裁定 #5)
     // TODO(G8L-125 待使用者裁定 #6)
-    // TODO(G8L-125 待使用者裁定 #7)
+    // Inventory/storage eligibility is decided; exact source identity and
+    // successful storage deduction still require the Native mutation contract.
     // TODO(G8L-125 待使用者裁定 #8)
     payload = { inventoryGeneration: body.inventoryGeneration };
   }
