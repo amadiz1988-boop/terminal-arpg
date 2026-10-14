@@ -1,3 +1,16 @@
+## 2026-10-14T15:34:26.590+08:00 | G8L-171 | DECISIONS_1505 ROOT FIX LOCAL_CI_PASS AND OPUS REVIEW NEEDED
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=b9c4db4686b0099d3efe43d42d7448a2233110ee，普通 push 與遠端 exact 核讀 PASS。產品 main／Production 尚未修改。
+DECISIONS_1505 已 ACK，取代15:10 STOP-only處置。START=e8bb8e41d65c1ce3a0b4403d5d04e0ec8d58ff03，Linear=6e73cfbd-fd20-4489-9d06-b6dfdb493e0f，同文核讀 PASS，兩者在新產品head推送前完成。
+FIX_MINIMAL：FILE_REPLACEMENT中途失敗先還原完整preimages，接受candidate／preimage／已刪ADD，驗證全部hash與Native PID，恢復單一Dashboard及health後恢復watchdog；保留原始失敗與STOP_RECOVER收據，不誤報APPLIED。回復中斷再進入及重复執行均實跑PASS。手動continuation程序已入docs/debugging/g8l171-web-payload-recovery.md，缺少匹配authority時BLOCKED，不直接複製Production。
+allocation gate從mkdir起以PID+UUID表達owner，只有ESRCH且超過30秒、空目錄且無symlink才回收；活PID固定BUSY。正式stale-lock recovery走同一gate。真實自啟子程序forced-kill、未逾時BUSY、逾時回收及活PID逾時仍BUSY均PASS。PayloadBudgetMilliseconds實際檢查；directory_fsync報Node實測result/platform/code及發布前phase，發布後stderr另存實測結果；虛擬packet root從模組位置定位。
+LOCAL_CI_PASS=b9c4db4686b0099d3efe43d42d7448a2233110ee；完整.github/workflows/ci.yml Windows本機對應，Node22.23.3，npm ci PASS，KRM572 total／571 PASS／0 FAIL／1 SKIP，structure-budget PASS，offline Player matrix PASS，4 runnable steps PASS。時間2026-10-14 15:27:58至15:29:15台灣，77秒；證據evidence/prb-hardening-v5/summary.json，KRM log SHA256=c517324bc88d863a7f8321e6758a21fd937c316fac024061866000373bebd5c5。
+補充實跑：allocation-timeout-fixture.log 62 PASS／0 FAIL，rollback-reentry-final.log 9 PASS／0 FAIL。CI前ci-decisions1505-plan.json容量guard PASS，free251747086336 bytes／reserve100GiB／maxAttempts1。前輪v4容量先後偏差保留ci-capacity-deviation.txt，未改寫舊紀錄。
+CI沿用原worktree exact tracked checkout，scripts/__pycache__/依任務保留。原runner checkout reason之Fresh detached文案不適用，identity.json／gitStatusAfter與本紀錄為準。GitHub Ubuntu image／cache action未重現；來源及offline fixture證據不計Production或正式Player PASS。
+本條CONTROL_LOG單檔UTF8 commit -F／普通push及Linear同文待執行；成功後PR更新LOCAL_CI_PASS並重寫OPUS_REVIEW_NEEDED.txt，Opus claude-opus-5-5 medium待專案管家派送。每3分鐘核PR comments及CONTROL_LOG，最多120分鐘；pending不推產品。
+fe139b3e NOT_CLEAN，review CONTROL_LOG=7cc38ff2；此次要求exact b9c4db4686b0099d3efe43d42d7448a2233110ee CLEAN。CLEAN後先MERGE START雙同步、08:49授權留言、admin merge、MERGE DONE。其後以新canonical SHA重新登記recovery_continuation M4，再唯一唯讀preflight全綠；35788活PID或BUSY立即STOP及BLOCKED.txt，旧lease42只查歷史owner，新seal必須新lease及fence43，不改写舊lease。
+Production／正式Browser／TEST_PLAYER／fence43 stages=NOT_RUN，玩家latency=NOT_MEASURED。產品source未推送0；run artifacts本機與指定保留__pycache__。本任務產品分支1，全專案活動分支未確認。待人類決策=無。
+
 ## 2026-10-14 15:35 台灣時間 | G8L-184 | Web fix/G8L-184-tooling 推送 START
 
 Refs G8L-184
