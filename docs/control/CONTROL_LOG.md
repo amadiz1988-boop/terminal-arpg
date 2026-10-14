@@ -1,3 +1,13 @@
+## 2026-10-14T20:56:30.203+08:00 | G8L-171 | START 已知不穩定測試放行（專案管家 20:54）
+
+model=gpt-6.1-sol effort=ultra；命令來源：fence43-r5-run/launch.ps1。Web main 與 refs/heads/pin/gacha-web-6678ce85 均已核對為 6678ce857216781f798ae715fada05ddfdcb2f9e；release PC10_G8L169_WEB6678_FORWARD_20261014 的 SHA256 為 66D203CD13F114CCC22C5CC5866A5345828ED8C062444DB21321DFA61D44207B；authority 遠端為 8332e06593d6c62b27329b1a96c163a942a45a91。
+
+依專案管家 20:54 裁定 (B)，test-krm-payload-recovery.mjs 的 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout 屬部署工具自測，KRM_EXECUTOR_BUSY 已知不穩定失敗不阻擋本批發布。fence43-r4-run/isolated-1.result.json 與 isolated-1.tap：20:48:02.270 至 20:48:03.019，1 PASS；isolated-2.result.json 與 isolated-2.tap：20:48:12.201 至 20:48:13.050，1 FAIL。兩次前後其他 KRM/test 程序均為 0。精確成因【資料不足，無法確認】，保留原始失敗證據，另開低優先 fix backlog 卡由 sol 調查。
+
+token-hash FAIL 與 HP60 SKIP 已由 fence43-r3-run/TOKEN_BASELINE_PARITY.json、SKIP_BASELINE_PARITY.json 證實與 main 基準相同，依既有核准沿用。其他新失敗仍 BLOCKED。產品 source 與測試斷言維持既有 bytes。選取發布適用測試時精確排除該一項已核准自測，原始完整 TAP 保留引用。
+
+部署尚未執行。CONTROL_LOG 分支 control-log，僅置頂新增本筆 docs/control/CONTROL_LOG.md，保留 bc9a3a33 與 _tmp_clog.md。紀錄 push 成功並同文同步 Linear 後，重新讀最新 DECISIONS，再執行既有 v2 prepare/admit/seal/apply/finalize，Web only、轉蛋鎖定，結果上限 WEB_READY。前步通過後依序合併 #62、#77，各次前核對最新裁定及 exact head；#75 待 delta 審查；G8L-220 待成 PR；合併後不部署。部署與驗證、兩筆合併均成功才寫解凍檔及紀錄。重啟途中保持程序完整執行。
+
 ## 2026-10-14T20:55:28+08:00 | G8L-216 | 測試帳號 2000170 建 instances 資料夾與 150111 smoke START
 
 model=gpt-6.1-sol effort=ultra service_tier=default（executor 直接操作，非 Codex run）。
