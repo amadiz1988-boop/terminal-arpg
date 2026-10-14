@@ -1,3 +1,14 @@
+## 2026-10-15T03:34:12+08:00 | G8L-125 | START Native PR #16 政策與 N1/N2 修正
+
+- model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 參數已核對，CLI 0.162.1；服務端模型未另量測。
+- repo=amadiz1988-boop/ghost-island-rathena；分支 feat/G8L-125-gacha-native-storage-payout；起點 HEAD=795d99d9f18af2799aad816feafdfa8f879b32ec，git ls-remote exact PASS。
+- run=C:/Users/Administrator/.codex/worktrees/pr16-policy-fix-run；使用本 run native.git 與 git worktree add 建立 ./native，source clean；未修改其他 run 產品工作樹。
+- 已以核准 gh.cmd 讀取 issuecomment-6176506422 全文。政策／N1／N2=FIX_MINIMAL；N3 redeem 非原子化=NO_FIX，依複審列後續項。
+- 範圍卡：時裝機維持使用者 2026-10-15 00:04 鎖定，更新 policy／測試／契約；以既有交易與 receipt 機制修復 ACCEPTED 逾時及 pending 清理順序；預估 6 至 10 檔約 250 至 450 行。
+- 驗收：鎖定抽時裝 REJECTED／零扣幣／零獎勵；逾時具可判定終態或安全冪等恢復；先清 pending 再拆角色；完整 Native Release build 與全部 fixtures／離線測試 PASS 後才 fast-forward push 同分支。
+- 日誌沿現有 control-log 分支單檔提交及普通推送流程，禁止 main 直推；本筆尚未提交／推送。產品 push、PR 留言、合併、部署、重啟、正式 DB、server conf／secrets 讀取、非本 run 程序終止均未執行。
+- 最終 RESULT.md 第一行列不確定事項，記錄最終 SHA、測試命令／結果與 push 收據；完成後 CONTROL_LOG 同樣置頂 RESULT。不新增交易／lease／Production 控制檔，不使用付費工具或 Serena。
+
 ## 2026-10-15T03:30:21+08:00 | G8L-103 | RESULT 單項部署 20261015T0303-g8l103（PR #80）上線成功
 - 不確定事項：無 DB migration；web-runtime-source-policy.mjs 正式機原本 ABSENT 且無 import，未部署。帳密自助註冊上線即開啟（RO_PASSWORD_LOGIN_ENABLED 未設＝開）。
 - 來源：main 66e2ad8f；增量 ad4d3b11..66e2ad8f（diffs\pr80.patch），以正式機現況 3 檔為基底套用，app.js／index.html 保留 CRLF。G8L-227 熱修、G8L-28/222 內容保留。
