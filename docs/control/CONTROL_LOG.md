@@ -1,3 +1,15 @@
+## 2026-10-15 07:16:26 UTC+8 | G8L-235 | g105-merge-run START Web PR #105
+
+model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 核對，服務端模型未另量測。fresh-context review 另啟獨立 codex exec，沿用明確命令列參數。
+工作：依使用者 08:49 授權及專案管家 CLEAN 合併核准，查核 Web #105、清除產品分支新增 CONTROL_LOG、普通 merge 最新 main、完整本機 CI 對照及精確已推送 head 獨立 review。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/105；分支 feat/G8L-235-gacha-adapter；初始 head=ee230941ca3e4a21dc33f685ca7598ef3da99cd5，與指定 ee230941 一致；clone main=6726f3f8d774f3372cb09543c7651f49527e0888。
+初查：產品 diff 含 23 行新增 CONTROL_LOG，將以新 commit 移除；分支落後 main 11 commits。產品 commit/push、CI 與 merge 尚未執行。
+儲存：repo/governance/npm-cache/tmp/CI 位於 E:/codex-task-data/g105-merge-run；容量 preflight PASS，新增尖峰估計 4GiB；npm_config_cache、TEMP/TMP 指向本 run 的 E: 目錄。
+治理：本筆僅置頂寫 control-log，普通 push 與本卡 Linear 同文留言均成功後才執行任何 merge。CLEAN、CI 零新增失敗、無其他開啟 MERGE START 後，另寫 MERGE START 並同步 Linear、送指定 PR 授權句，以 match-head 合併，完成即 MERGE RESULT 雙同步。
+Native #20 head=57d0d0ed66cc8f61cb7372639b0602d7432fc62a，保持 OPEN；gacha Native 必須基於已換上的 G8L-232 版本重建。本次不 clone、不合併 Native。
+邊界：無部署、Production touch、DB writes、旗標變更、server conf 讀取、force/rebase、main push、保護修改、review bypass、他人程序終止或付費工具。未開新 PR，開立 cap gate 不適用。
+下一步：本筆 push/readback 與 Linear 同步完成後清理、同步 main、跑 CI 及獨立 review，寫 RESULT.md。遊戲內容待決策：無。
+
 ## 2026-10-15 07:16:26 UTC+8 | G8L-230 | g101-sync-run START 同步 Web PR #101
 
 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 命令列核對；服務端實際模型未另量測。
