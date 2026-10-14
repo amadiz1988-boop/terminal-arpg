@@ -1,3 +1,15 @@
+## 2026-10-15T05:28:27.7718944+08:00 | G8L-102 | main-ci-baseline-run MERGE START Web PR #100
+
+model=gpt-6.1-sol effort=ultra；依本 run launcher 核對。使用者 08:49 授權，以本機 CI 代替。
+- 目標：amadiz1988-boop/terminal-arpg PR #100；branch fix/G8L-102-main-ci-baseline；exact HEAD 7d0d7ae751962fa12779629a0475f1bdff48fd91；base/main 9c77a8af581dafe4ed40e7ec36493630ec4781d9。
+- Fresh-context independent reviewer 01a13c4e-ace4-7210-81d0-176d335a0ef5，Opus 5.5 medium，fork_context=false；verdict=CLEAN，限指定 2 檔、5 行新增／3 行刪除。INDEPENDENT_REVIEW.md 已讀回；沒有範圍內新增缺陷或 gate 弱化，reviewer 已關閉。
+- 完整 ci.yml 本機 Node 22.23.3：npm ci、KRM 631 PASS／1 SKIP、structure、scenario PASS；player protocol 62 PASS／1 FAIL。原先 closure、minimap 與登入失敗已修；仍有 main 既存 Merchant 失敗，6 個來源與 main 相同並重播 9 個失敗子情境，RETURN_TO_USER。完整 CI 尚未全綠，依使用者步驟 2 記錄歸因；步驟 6 以 CLEAN 為合併條件，持續已授流程。
+- 額外 npm test 207/207、lint、active entrypoint、diff-check PASS。GitHub job 未啟動，annotation 明示付款或 spending limit 阻擋；原始回應保存 github-ci-annotations.json，未宣稱遠端 CI PASS。
+- 63 筆歷史 MERGE START 全部對應已 MERGED PR，activeOtherMergeStarts=0；controlSHA=35ac757d5f807119ac229c7652f29bd4141399ec。merge-gate.json 保存逐筆對照，push 使用 expected parent 與一般 fast-forward，競爭即停止重核。
+- 本筆 START 單檔 commit 與普通 push 成功後，才貼使用者指定 PR 留言並執行 --match-head-commit 7d0d7ae751962fa12779629a0475f1bdff48fd91 合併。合併與指定留言尚未執行，不預報成功。
+- 不 force、不推 main、不改保護、不部署、不重啟、不動 Production、不終止其他程序；Windows hidden。外部留言限明示 PR 操作，Linear 未授權而未執行。全專案進行中分支總數未確認。
+- 下一步：指定留言、精確 head 合併、讀回 merge SHA、完成 RESULT.md 與日誌；失敗則停止記錄，無範圍外修正。
+
 ## 2026-10-15T05:19:49.4093970+08:00 | G8L-102 | main-ci-baseline-run START
 
 model=gpt-6.1-sol effort=ultra；依本 run launch-v162.ps1 第 9 行核對，服務端實際模型未另量測。
