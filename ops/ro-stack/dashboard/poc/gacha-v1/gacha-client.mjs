@@ -87,22 +87,32 @@ export function createGachaClient({ request = fetch, storage = sessionStorage, n
   return {
     get pending() { return pending; },
     async submit(operation, entry, payload) {
-      if (!entry?.available || entry.native?.admission?.['service_gacha_' + operation] !== true)
-        throw Error('GACHA_DISABLED');
       if (pending?.uncertain) throw Error('GACHA_RESULT_UNKNOWN');
-      if (pending && (pending.charId !== entry.charId || pending.operation !== operation)) throw Error('GACHA_COMMAND_PENDING');
+      if (pending && (pending.charId !== entry?.charId || pending.operation !== operation)) throw Error('GACHA_COMMAND_PENDING');
       if (pending && !stable(payload, Object.fromEntries(Object.entries(pending.body)
         .filter(([k]) => !['commandId', 'expectedRevision'].includes(k))))) throw Error('GACHA_COMMAND_PENDING');
-      if (!pending) keep({ charId: entry.charId, operation, body: {
-        commandId: newId(), expectedRevision: entry.native.revision, ...payload,
-      } });
+      if (!pending) {
+        if (!entry?.available || entry.native?.admission?.['service_gacha_' + operation] !== true)
+          throw Error('GACHA_DISABLED');
+        keep({ charId: entry.charId, operation, body: {
+          commandId: newId(), expectedRevision: entry.native.revision, ...payload,
+        } });
+      }
       // Retrying always sends the stored body, including its original revision.
       return json('/api/gacha/' + pending.operation, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
     },
     async readback(charId) {
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
-      return json('/api/gacha/commands/' + pending.body.commandId);
+      try { return await json('/api/gacha/commands/' + pending.body.commandId); }
+      catch (error) {
+        // Only an authoritative not-found unlocks an unacknowledged request.
+        // UNCERTAIN remains locked even if a later lookup cannot find its row.
+        if (error.status === 404 && error.message === 'command_not_found' && !pending.uncertain) {
+          storage.removeItem(key); pending = null;
+        }
+        throw error;
+      }
     },
     isUncertain(command) {
       const r = command?.receipt;

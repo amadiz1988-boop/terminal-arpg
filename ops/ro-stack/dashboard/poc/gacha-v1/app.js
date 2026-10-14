@@ -41,6 +41,7 @@ if (LIVE) { state.coins = 0; state.cards = {}; }
 let transactionMessage = '';
 const closedReason = () => !LIVE ? '' : transactionMessage || (liveEntry?.onHub === false ? '請先前往世界樹' : '轉蛋開放準備中，暫時無法抽取與兌換');
 const canTransact = (operation) => LIVE && liveEntry?.available === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
+const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
@@ -230,7 +231,7 @@ async function settleLive(command) {
     : '伺服器拒絕交易：' + (command.reasonCode || command.receipt.reason);
 }
 async function liveTransaction(operation, payload) {
-  if (!canTransact(operation) || busy) return;
+  if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return;
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
   try {
     let result = await client.submit(operation, liveEntry, payload);
@@ -239,13 +240,36 @@ async function liveTransaction(operation, payload) {
       result = await client.readback(liveEntry.charId);
     }
     transactionMessage = await settleLive(result.command);
-  } catch (error) {
-    transactionMessage = client.pending ? '回覆尚未確認，重試會沿用同一指令' : '交易暫時無法送出';
+  } catch {
+    transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';
   } finally {
     busy = false;
     if (client.pending) await refreshEntry().catch(() => { liveEntry = null; redeemSnapshot = null; });
     renderPages();
   }
+}
+async function queryPending() {
+  if (busy || !client.pending || client.pending.charId !== liveEntry?.charId) return;
+  busy = true; renderPages();
+  try {
+    const result = await client.readback(liveEntry.charId);
+    transactionMessage = await settleLive(result.command);
+  } catch {
+    transactionMessage = client.pending ? '原指令收據尚未確認' : '伺服器查無原指令，可重新選擇交易';
+  } finally { busy = false; renderPages(); }
+}
+function pendingControls(root) {
+  if (!LIVE || !client.pending) return;
+  const query = el('button', '', '查詢原指令'); query.type = 'button';
+  query.disabled = busy || client.pending.charId !== liveEntry?.charId;
+  query.onclick = () => { void queryPending(); };
+  const retry = el('button', '', '重試原指令'); retry.type = 'button'; retry.disabled = busy || !canRetryPending();
+  retry.onclick = () => {
+    const {operation, body} = client.pending;
+    const payload = Object.fromEntries(Object.entries(body).filter(([k]) => !['commandId', 'expectedRevision'].includes(k)));
+    void liveTransaction(operation, payload);
+  };
+  root.append(query, retry);
 }
 function renderPages() {
   document.querySelectorAll('#pages button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === page)));
@@ -295,7 +319,7 @@ function renderGacha() {
     if (LIVE) hint.textContent = transactionMessage || (canTransact('draw') && quote?.available === true ? '' : closedReason());
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
   }
-  box.append(pulls, hint); root.append(tabs, box);
+  box.append(pulls, hint); root.append(tabs, box); pendingControls(root);
 }
 function pull(key, n) {
   if (LIVE) return liveTransaction('draw', {machineId: key, drawCount: n, poolVersion: liveEntry?.native?.poolVersion, inventoryGeneration: liveEntry?.native?.inventoryGeneration});
@@ -327,9 +351,9 @@ function renderExchange() {
     const validSelection = () => !busy && canTransact('redeem') && !!selected && Number.isSafeInteger(redeemAmount) &&
       redeemAmount >= 1 && redeemAmount <= Number(amount.max);
     const ok = el('button', 'pull', '兌換'); ok.type = 'button'; ok.disabled = !validSelection();
-    ok.onclick = () => { if (validSelection()) liveTransaction('redeem', gachaRedeemPayload(redeemSnapshot, selected, redeemAmount)); };
+    ok.onclick = () => { if (validSelection()) void liveTransaction('redeem', gachaRedeemPayload(redeemSnapshot, selected, redeemAmount)); };
     root.append(rates, el('p', 'hint', '每次 1～50 張，無每日上限。已鑲卡裝備、綁定與租借卡片不收。'), grid, amount,
-      el('p', 'hint', transactionMessage || closedReason()), el('div', 'spacer'), ok); return;
+      el('p', 'hint', transactionMessage || closedReason()), el('div', 'spacer'), ok); pendingControls(root); return;
   }
   const grid = el('div', 'cards');
   for (const c of CARDS) {
@@ -368,10 +392,7 @@ Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange +
   renderPages(); tick();
   if (LIVE) Promise.all([refreshEntry(), window.roAssetResolver.load().catch(() => null), fetch('/card-synthesis-pools.json', {credentials: 'same-origin', cache: 'no-store'})
     .then(r => r.ok ? r.json() : null).then(c => { cardCatalog = c; })]).then(() => renderPages()).catch(() => {});
-  if (LIVE && client.pending) client.readback(liveEntry.charId).then(async ({command}) => {
-    transactionMessage = await settleLive(command);
-    renderPages();
-  }).catch(() => { transactionMessage = '原指令收據尚未確認'; renderPages(); });
+  if (LIVE && client.pending) void queryPending();
 }).catch(() => { $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。')); });
 
 // ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------

@@ -1,5 +1,9 @@
 # 目前狀態
 
+## 2026-10-15 G8L-125 Web PR #96 複審修正
+
+R1 補上待確認原指令的查詢與冪等重試入口，沿用同一 UUID、revision 與完整 payload；UNCERTAIN 保留查詢並禁止重送。reload 的精確 `404 command_not_found` 清除尚未確認的 pending；UNCERTAIN 保持鎖定。R2 由隔離 preview server 精確提供 resolver 與 Kafra contract，預覽 module graph 四檔回歸通過。四個新增 lint 診斷已修，main 既有診斷獨立列管；main 已透過 merge 納入。Native #16 依賴、正式 Browser／Player 與部署驗收仍未完成，PR 保持待審且不合併。實際命令、獨立複審及推送收據見 `g125-web-fix2-run/RESULT.md`。
+
 ## 2026-10-15 G8L-125 Web 定案對接候選
 
 接續遠端 `700d4e1c`，貨幣 60000、NORMAL／BOSS／MVP 比例 1／10／50、709 張 CONFIRMED 清單、每次 1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除均依最後定案。卡片選擇沿現有 `/api/kafra` Native 格位與共用卡池，傳送原 inventory／storage index、generation、itemIdentity；單一指令只扣一個格位。預覽十抽跨級距逐抽計價、週一 00:00 台灣時間重置；LIVE 價格與週計數仍只顯示 Native 報價。

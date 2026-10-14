@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { runInNewContext } from 'node:vm';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
@@ -55,8 +58,8 @@ function fixture() {
         accountId: Number(viewer.accountId), admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])) }),
     }); },
   };
-  const functions = new Function('deps', `with(deps) { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
-    return { queueOwnershipCommand, getOwnershipCommand }; }`)(deps);
+  const functions = runInNewContext(`(function() { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
+    return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON });
   return { ...functions, rows, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
 }
@@ -131,9 +134,9 @@ test('real queue checks admission once; duplicate ids read original receipt even
 test('actual Dashboard HTTP route rejects unauthenticated/disabled, queues once and reads Native rejection', async () => {
   const f = fixture(), deps = { ...gacha, ...f, HttpError, requestBody: async (req) => { let body = ''; for await (const c of req) body += c; return JSON.parse(body || '{}'); },
     json: (res, code, value) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(value)); } };
-  const route = new Function('deps', `with(deps) { return async function(request, response, account, url) {
+  const route = runInNewContext(`(async function(request, response, account, url) {
     ${section("    if (['/api/gacha/draw'", "    if (url.pathname === '/api/gacha' && request.method === 'GET')")}
-    return json(response,404,{error:'not_found'}); }; }`)(deps);
+    return json(response,404,{error:'not_found'}); })`, { ...deps, Object, JSON });
   const server = http.createServer((req, res) => route(req, res, req.headers['x-fixture-auth'] ? account : null, new URL(req.url, 'http://fixture')).catch(e => deps.json(res, httpErrorStatus(e), { error: e.message })));
   const prev = process.env.GACHA_TRANSACTIONS_ENABLED;
   try {
@@ -315,4 +318,91 @@ test('pending UUID compares nested item identity instead of dropping its fields'
   const payload = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
   await assert.rejects(c.submit('redeem', entry, payload), /timeout/);
   await assert.rejects(c.submit('redeem', entry, { ...payload, itemIdentity: { ...ident, refine: 1 } }), /GACHA_COMMAND_PENDING/);
+});
+
+// Execute the actual page functions and click handlers, with only DOM/HTTP edges replaced.
+const appSource = fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
+function appHarness(client, liveEntry) {
+  const part = (start, end) => {
+    const a = appSource.indexOf(start), b = appSource.indexOf(end, a);
+    assert.ok(a >= 0 && b > a); return appSource.slice(a, b);
+  };
+  return runInNewContext(`(() => {
+    let busy = false, transactionMessage = '';
+    ${part('const canTransact =', 'const save =')}
+    ${part('async function settleLive(', 'function renderPages()')}
+    return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
+  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout,
+    refreshEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
+}
+const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
+  native: { revision: 7, admission: { service_gacha_draw: true } } });
+const pageStorage = () => {
+  const saved = new Map();
+  return { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };
+};
+const pagePayload = { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 };
+const pageButtons = (page) => { const buttons = []; page.pendingControls({ append: (...nodes) => buttons.push(...nodes) }); return buttons; };
+
+test('page retry click resends original UUID/revision/payload after pre-enqueue timeout; query stays reachable', async () => {
+  const sent = [], queried = [], entry = pageEntry(), storage = pageStorage();
+  const c = createGachaClient({ storage, request: async (url, options) => {
+    if (options.method === 'POST') { sent.push(options.body); throw Error('timeout before enqueue'); }
+    queried.push(url); return { ok: true, json: async () => ({ command: { status: 'QUEUED' } }) };
+  } });
+  const page = appHarness(c, entry);
+  await page.liveTransaction('draw', pagePayload);
+  assert.equal(sent.length, 1); assert.equal(page.canTransact('draw'), false);
+  // Read models can change after a timeout. A retry still carries the original intent.
+  entry.native.revision = 99; entry.available = false; entry.native.admission.service_gacha_draw = false;
+  const [query, retry] = pageButtons(page);
+  assert.equal(query.disabled, false); assert.equal(retry.disabled, false);
+  retry.onclick(); await nextTurn();
+  assert.equal(sent.length, 2); assert.equal(sent[0], sent[1]);
+  assert.equal(JSON.parse(sent[1]).expectedRevision, 7);
+  query.onclick(); await nextTurn();
+  assert.deepEqual(queried, ['/api/gacha/commands/' + JSON.parse(sent[0]).commandId]);
+  assert.ok(c.pending);
+  entry.charId++;
+  assert.ok(pageButtons(page).every(b => b.disabled));
+  await page.liveTransaction('draw', pagePayload); assert.equal(sent.length, 2);
+});
+
+test('reload authoritative command_not_found clears storage and reopens new transaction controls', async () => {
+  const storage = pageStorage(), entry = pageEntry();
+  const first = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
+  await assert.rejects(first.submit('draw', entry, pagePayload));
+  const reload = createGachaClient({ storage, request: async () => ({ ok: false, status: 404,
+    json: async () => ({ error: 'command_not_found' }) }) });
+  const page = appHarness(reload, entry); await page.queryPending();
+  assert.equal(reload.pending, null); assert.equal(page.canTransact('draw'), true);
+  assert.equal(createGachaClient({ storage }).pending, null);
+});
+
+test('query errors preserve pending except exact authoritative 404 command_not_found', async () => {
+  for (const [status, error] of [[500, 'command_not_found'], [404, 'not_found'], [403, 'forbidden']]) {
+    const storage = pageStorage(), entry = pageEntry();
+    const first = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
+    await assert.rejects(first.submit('draw', entry, pagePayload));
+    const reload = createGachaClient({ storage, request: async () => ({ ok: false, status, json: async () => ({ error }) }) });
+    await appHarness(reload, entry).queryPending(); assert.ok(reload.pending);
+  }
+});
+
+test('UNCERTAIN survives reload and not-found; page offers query and forbids retry', async () => {
+  const storage = pageStorage(), entry = pageEntry(); let posts = 0;
+  const request = async (url, options) => {
+    if (options.method === 'POST') { posts++; throw Error('timeout'); }
+    return { ok: false, status: 404, json: async () => ({ error: 'command_not_found' }) };
+  };
+  const c = createGachaClient({ storage, request });
+  await assert.rejects(c.submit('draw', entry, pagePayload));
+  const commandId = c.pending.body.commandId;
+  assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), true);
+  const reload = createGachaClient({ storage, request }), page = appHarness(reload, entry);
+  const [query, retry] = pageButtons(page); assert.equal(query.disabled, false); assert.equal(retry.disabled, true);
+  retry.onclick(); await nextTurn(); assert.equal(posts, 1);
+  await page.queryPending(); assert.equal(reload.pending.uncertain, true);
+  await assert.rejects(reload.submit('draw', entry, pagePayload), /GACHA_RESULT_UNKNOWN/);
+  assert.equal(posts, 1);
 });
