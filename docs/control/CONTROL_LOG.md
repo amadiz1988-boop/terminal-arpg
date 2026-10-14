@@ -1,3 +1,13 @@
+## 2026-10-15 01:22:57 +08:00 | 完成
+- Linear 任務：G8L-178（既有交接補充，維持 Done）
+- 做了什麼：已將 GROK_MEMORY_INDEX.md（237 行）與 GROK_TEST_TOOL_INDEX.md（226 行）收進 GitHub main，補上固定 GitHub 入口並區分 main 的 PR #40 交接修正版與 H 歷史版本；其餘設計、素材、工具能力與歷史來源保留。
+- 動到的分支和 commit SHA：既有 main 普通 fast-forward，提交 581af4c2aa6d3f229f996717f7b661a3b5f4d850，parent 5d5cbe7dbef66a35a455213cedb9046b6eef7796。唯一 diff 是 docs/control/GROK_MEMORY_INDEX.md 與 docs/control/GROK_TEST_TOOL_INDEX.md，共 463 行新增；main 原 HANDOFF_PC10.md、AGENTS.md 及全部程式保持 parent 內容。來源 checkpoint 7589023ae07ff6eae1ac654d62b8394fe725521f 保留在既有 docs/G8L-178-pc10-handoff。
+- 推送結果：main 成功，ls-remote／fetch／ancestor 及兩份檔案完整 bytes 核收成功；GitHub 連接器以 main 讀取固定路徑成功。原已刪遠端任務分支未重建，來源 checkpoint 未另推同名分支；兩份文件內容已完整在 main。日誌自身 SHA 與同步結果於本次對話另報。
+- 有沒有部署：沒有；未實作、未操作或讀寫正式機，未建立分支／worktree，未刪除或 merge 其他分支，未 force push／rebase／reset。
+- 測試結果：UTF-8、fences、相對連結、精確 staged diff、structure-budget、target parent／scope／blob 核對全部通過。GitHub main blob 分別為 cfb7b63d0328bcdf838f7151f28765e21d73bf48、7811009a34951dd10aa8a29f398da90cdc4e58e0。功能／工具／Player／Browser／runtime 測試未跑，無正式驗收聲明。四份既有 untracked .githooks 未納入。
+- 下一步打算做什麼：Grok Bot 直接讀 https://github.com/amadiz1988-boop/terminal-arpg/blob/main/docs/control/GROK_MEMORY_INDEX.md 與 https://github.com/amadiz1988-boop/terminal-arpg/blob/main/docs/control/GROK_TEST_TOOL_INDEX.md；以各文件指定來源、歷史日期與現行 main 規則接手。文件收錄驗收成立，本輪停止。
+- 需要使用者決定的事：無。全專案進行中分支數未盤點；本輪新增分支／worktree 為 0。
+
 ## 2026-10-15 01:18:27 +08:00 | 開始
 - Linear 任務：G8L-178（既有交接補充，維持 Done）
 - 做了什麼：依使用者本次明文要求，將 GROK_MEMORY_INDEX.md 與 GROK_TEST_TOOL_INDEX.md 收入 GitHub main，供 Grok Bot 從固定路徑讀取。model=gpt-6.1-sol effort=xhigh，已核 2026-10-14T17:15:19.840Z session turn_context。本筆為文件收錄的 MERGE START；若現有部署有 main freeze，本次人類授權的例外僅這兩份交接文件，不含任何程式、工具、規則或部署。
