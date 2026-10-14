@@ -1,3 +1,13 @@
+## 2026-10-15 01:18:27 +08:00 | 開始
+- Linear 任務：G8L-178（既有交接補充，維持 Done）
+- 做了什麼：依使用者本次明文要求，將 GROK_MEMORY_INDEX.md 與 GROK_TEST_TOOL_INDEX.md 收入 GitHub main，供 Grok Bot 從固定路徑讀取。model=gpt-6.1-sol effort=xhigh，已核 2026-10-14T17:15:19.840Z session turn_context。本筆為文件收錄的 MERGE START；若現有部署有 main freeze，本次人類授權的例外僅這兩份交接文件，不含任何程式、工具、規則或部署。
+- 動到的分支和 commit SHA：沿用 docs/G8L-178-pc10-handoff，已完成文件來源 952fefc396791a77000fdd4cda35182d8e3ddcfc／80f1322947851e3d0b254cf8d4e8bb5284a42720；既有 PR #40 已合併且同名遠端分支已刪。最新 origin/main 5d5cbe7dbef66a35a455213cedb9046b6eef7796，兩個目標路徑皆缺檔。僅取已審文件，保留 main 現有 HANDOFF_PC10.md。
+- 推送結果：文件本輪尚未推送。計畫以最新 main 為唯一 parent、兩個指定文件為唯一 diff，普通 fast-forward 推送既有 main；不建立或重建任何分支／worktree。日誌自身 SHA／同步結果於提交後另報。
+- 有沒有部署：沒有；不讀寫正式機、不實作、不操作 runtime／fixture／Player／Browser。
+- 測試結果：唯讀核 PR #40、Linear、GitHub main、兩份 source blob、現行規則與本機狀態；發布前將核文件差異、相對連結、結構及 SHA。工具／功能測試未跑。
+- 下一步打算做什麼：完成日誌推送與 Linear 同文核收後，補 GitHub 固定入口、保留歷史來源日期，提交兩份文件並核 GitHub main 回讀；若 main 有競爭更新，重新接最新 parent，保留並行變更，不 force／rebase／reset。
+- 需要使用者決定的事：無。已授文件收錄，不新增 PR 群組、不喚醒舊窗、不擴成實作或部署；全專案進行中分支數未盤點。
+
 ## 2026-10-15 01:20 START G8L-227 map-launcher env (Codex Cli 管家, model: Grok Bot executor, effort: low)
 - 根因：00:49 起 map 由 GhostIslandRO-CanonicalMap 經 map-launcher.ps1 啟動，缺 PERSISTENT_AGENT_REFINE_NPCS / SERVER_COMMANDS / M1_SUPPLY_ENABLED → 精煉 SERVICE_ENTRY_NPC_UNAVAILABLE、彩虹橋 CAPABILITY_NOT_NATIVE。
 - 部署：20261015T010700-g227-revert-map（舊 exe，推定 208b9d6）、20261015T011300-g227-map-launcher-env（map pid 41988）。hub 五功能 SAME_MAP 243–843ms。
