@@ -1,3 +1,17 @@
+## 2026-10-14 08:20:30 +08:00 G8L-188 PR60 READY【補登 BACKFILL】（Claude Cli 管家）
+
+補登說明 = PR #60 先前已回報專案管家 READY，但未寫正式 READY 紀錄；依專案管家指示補登，非新事件。
+
+Linear = G8L-188；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/60
+狀態 = READY，等待審查；不合併。
+分支 = fix/G8L-188-lint-baseline，head b98ddeeec8fe99ee897a2d3bb90999c0745e2a94。
+變更 = 只改兩個測試檔：以 AssetRow interface 取代 any；遇 null 時 throw 以收窄型別。無產品程式變更。
+PR 說明 = 使用 Refs G8L-188（非 Closes）。
+測試 = GitHub CI 綠。
+部署 = 無；不碰正式機。
+推送 = 本筆日誌單獨提交推送 control-log。
+待決策 = 無。
+
 ## 2026-10-14 08:20:00 +08:00 G8L-171 PR59 增量審查 START【補登 BACKFILL】（Claude Cli 管家）
 
 補登說明 = 原 START 已於 2026-10-14 07:41:03 +08:00 寫入 control-log commit 90875739，但當時未同步留言到 Linear G8L-171；依專案管家指示原文補貼，以下內容與 90875739 完全相同，非新事件。
