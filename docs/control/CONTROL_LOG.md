@@ -1,3 +1,15 @@
+## 2026-10-15T04:11:11+08:00 | G8L-227 | MERGE START PR #91
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；本run launcher命令列已核對，服務端模型未另量測。
+- 使用者 08:49 授權，以本機 CI 代替。只合併 amadiz1988-boop/terminal-arpg PR #91；分支 fix/G8L-227-service-entry-combat-restricted；head=341d7e22735d2d57381d4ceaba6e94491bd01f1e。最新gh再核OPEN／MERGEABLE／head相同；CI FAILURE依明示授權另列，分支保護不修改。
+- 已在本筆前重讀g232-fix-run及PR91最新DECISIONS；Claude Medium、F1–F4、R1/R2獨立複審VERDICT=CLEAN，範圍內無待修功能finding。證據pr91-merge-run/REVIEW.md。
+- 本輪實測：G8L-227 32/32、context/lock61/61、F4結構工具11/11、既有獨立DOM斷言12/12、diff-check PASS；final debug checker PASS sha256:a64f0bb23cb01ad9。Native離線97／20／C++58+SQL64沿用已驗證前輪；未重跑runtime。
+- main既有lint27、TS2345四項、Dashboard行數預算、Merchant pin另列NO_FIX，不阻擋。未宣稱全庫CI全綠；Player Browser、Native runtime、正式延遲及Production未測。
+- START control-log=c4ff6bd56187de9b426ef39656be826e7ae59657已普通推送；Linear START=88d1f655-4a9f-49b9-a674-d13f6ab4ff07，同文讀回PASS。本筆提交／推送／Linear同步尚未執行，合併尚未執行。
+- 一次合併資格預檢中止，未執行產品操作；再次gh讀回OPEN／MERGEABLE且head不變，原次狀態未保存，原因【資料不足，無法確認】。本次讀回保存premerge-pr.json。
+- 本筆推送及Linear同文成功後，於PR留言「使用者 08:49 授權，以本機 CI 代替」，以指定gh.cmd執行admin match-head merge。完成後記merge SHA並寫MERGE_DONE.txt與RESULT.md。
+- 邊界：只合一個，不部署、不force、不直推main、不改保護、不讀server conf、不印機密、不kill非本run程序、不另開Codex視窗、不繞過auto-review。全專案進行中分支數未盤點；待決策無。
+
 ## 2026-10-15T04:11:04+08:00 | G8L-125 | RESULT Web PR #96 scoped fixes CLEAN
 
 - 不確定事項：GitHub CI 因帳戶付款／額度限制未啟動；Native、正式 Browser／Player、效能與 Production 未驗收；服務端模型未另量測。
