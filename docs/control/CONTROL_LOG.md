@@ -1,3 +1,16 @@
+## 2026-10-15T03:30:21+08:00 | G8L-103 | RESULT 單項部署 20261015T0303-g8l103（PR #80）上線成功
+- 不確定事項：無 DB migration；web-runtime-source-policy.mjs 正式機原本 ABSENT 且無 import，未部署。帳密自助註冊上線即開啟（RO_PASSWORD_LOGIN_ENABLED 未設＝開）。
+- 來源：main 66e2ad8f；增量 ad4d3b11..66e2ad8f（diffs\pr80.patch），以正式機現況 3 檔為基底套用，app.js／index.html 保留 CRLF。G8L-227 熱修、G8L-28/222 內容保留。
+- 清單：dashboard.mjs、dashboard/app.js、dashboard/index.html（改）；dashboard/login-register.css、dashboard/login-register.mjs、password-account-gate.mjs（ABSENT→新增）。
+- 複審：claude-sonnet-5-5 medium 隱藏視窗，VERDICT: CLEAN（review\REPORT.md）。
+- 備份：C:\Users\Administrator\.codex\deploys\20261015T0303-g8l103\prev\（3 檔，SHA 已核對）
+- 時間：換檔 03:28:55；停 dashboard PID 24468 03:28:55；排程啟動新 PID 40120 03:29:30（只重啟 dashboard）。
+- 在線：/api/health ok:true；3307=9348、6901=36828、6122=13668、5122=10416、8788=40120。
+- Smoke（qa103smoke0329，accountId 2000172）：缺確認 409 REGISTER_CONFIRM_REQUIRED、不一致 400、註冊 200 registered:true、再登入 200、錯密碼 400；/api/login-options passwordLoginEnabled:true；login-register.mjs/css 200。
+- 無 force push、無 gh。model=Grok Bot executor
+
+Refs G8L-103
+
 ## 2026-10-15T03:28:03+08:00 | G8L-232 | START fix run v162
 - model=gpt-6.1-sol effort=ultra；CLI 0.162.1，依本 run launch-v162.ps1 命令列核對；服務端模型未另量測。
 - run=C:/Users/Administrator/.codex/worktrees/g232-fix-run；沿用 g232-web / g232-native，分支均 feat/G8L-232-test-gm-commands。
