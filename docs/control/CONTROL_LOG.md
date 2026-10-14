@@ -8989,3 +8989,14 @@ F1-F4 ×（不再復發／既有卡死自動恢復／重啟不再卡／玩家自
 close 前必要條件（風險 (b)）：執行 close 前，必須以 READ-ONLY 確認現場交易目錄沒有 executor.lock.json，且沒有 pid 35788 持有的鎖；任一存在就停止，不得刪除或改名。
 
 測試（本機，c65d9338）：test-krm-gacha-predispatch.mjs 28 pass／0 fail／0 skip；ops/ro-stack/tests/test-krm-*.mjs 32 支全部 exit 0。審查唯讀，未讀正式機目錄，未合併，未執行任何 close／apply。
+
+## 2026-10-14T12:24:19+08:00 | G8L-197 | 世界樹入口擴大範圍（非衝突部分）與設計 START (claude-opus-5-5 medium)
+
+- 依使用者 12:02／12:03／12:04／12:05／12:07 核准：任何世界樹功能從任何狀態受控停止、傳送、開 UI；已在世界樹直接開 UI 不傳送；傳送遮罩；「回世界樹」按鈕（原 G8L-196 功能 3）；決鬥／PK 中文訊息；補給中斷與出發前補給重檢。
+- 現在只做 Web 非衝突部分（本機分支 fix/G8L-197-merchant-reason-messages，不推送）；與 G8L-191/193（g191-193-fix2）衝突的 Native 部分只寫設計，待其合併。
+- 唯讀比對 g191-193-fix2，不讀正式機目錄。
+
+## 2026-10-14T12:24:19+08:00 | G8L-201 | 手機道具說明彈窗 START (claude-opus-5-5 medium)
+
+- 範圍：彈窗改 iOS liquid-glass；底部按鈕無文字查根因並修（使用／裝備／卸下）；使用與穿脫樂觀更新並量測 p50/p95。
+- 本機分支 fix/G8L-201-item-detail-glass，疊在 fix/G8L-199-equip-latency（3ec6cbc）之上以共用穿脫路徑；不推送，不讀正式機目錄。
