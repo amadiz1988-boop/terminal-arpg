@@ -1,3 +1,11 @@
+## 2026-10-15T02:39:28+08:00 | G8L-229 / G8L-232 | START
+- model=gpt-6.1-sol effort=ultra（使用者指定與 launch-v162.ps1 設定；服務端實際模型未量測）
+- 工作：PR #92 在 9a4677cb..3f14ec0f 短複審 F2、F5 與重複標題；CLEAN 後本機 CI、依序合併，再接 G8L-232 PR、複審、合併、指定單項部署及 cid 150112 四項 QA。
+- 已讀：最新 DECISIONS_0022、0020、0016、2335_RELAUNCH、2304_STOP、2301，以及舊 2013_FREEZE；範圍按本次使用者明文授權，其他 run 專屬 STOP 保留。
+- head=3f14ec0f52c74be9432caa658c2588961dc61f1b，分支 docs/G8L-229-single-item-deploy；Web repo amadiz1988-boop/terminal-arpg，最新 main=e16640d3a0182607e046c4d664331b50d3e7f150。
+- 將 CONTROL_LOG 以最新遠端內容為基底只 prepend 本筆，獨立 index、commit -F 訊息檔、普通 fast-forward push；保留所有並行新增紀錄。
+- 禁止事項維持：不推 main、不 force、不改 protection、不操作 pr91-fix-run／g125-fix-run／lint-baseline-run；本輪尚未合併、部署、重啟或改 DB。
+
 ## 2026-10-15T02:38:48.384+08:00 | G8L-125 | START Web CI 失敗分類與最小修正
 
 - model=gpt-6.1-sol effort=ultra；已核對 g125-web-fix-run/launch-v162.ps1 命令列。
