@@ -381,7 +381,11 @@ export async function deploy(options) {
   } catch (e) {
     receipt.error = e.message; receipt.error_details = e.details ?? null; saveReceipt(dir, receipt);
     const rb = await rollback({ target, id, hooks, now });
-    return { status: 'FAILED_ROLLED_BACK', id, error: e.message, rollback: rb, plan };
+    // Only a completed rollback counts as rolled back; any pending state is reported as such.
+    const status = rb.status === 'ROLLED_BACK' ? 'FAILED_ROLLED_BACK' : 'FAILED_ROLLBACK_PENDING';
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'receipt.json'), 'utf8'));
+    saved.deploy_result = status; saveReceipt(dir, saved);
+    return { status, id, error: e.message, rollback: rb, plan };
   }
 }
 

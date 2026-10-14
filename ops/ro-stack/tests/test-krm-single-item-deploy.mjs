@@ -262,7 +262,7 @@ test('player-data command hooks back up before writing and restore that backup o
   process.env.HOOK_EXIT = '3';
   try {
     const bad = await deploy({ repo: f2.repo, target: f2.target, files: ['conf/battle/exp.conf'], hooks: { ...commandHooks({ reload: c.cmd('reload') }, f2.target), verify: okVerify } });
-    assert.equal(bad.status, 'FAILED_ROLLED_BACK');
+    assert.equal(bad.status, 'FAILED_ROLLBACK_PENDING', 'the rollback reload fails again');
     assert.equal(bad.error, 'RELOAD_COMMAND_FAILED');
   } finally { delete process.env.HOOK_EXIT; }
   assert.equal(read(f2.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
@@ -436,7 +436,7 @@ test('AFK start refused with 409 / ownership_conflict fails as SMOKE_BLOCKED_TES
   const d = await fakeDashboard(t, { running: false, startStatus: 409, startError: 'ownership_conflict' });
   const verify = async () => { const smoke = await smokeLoginAfk({ origin: d.origin, secretsFile, ...FAST }); return { ok: smoke.ok, smoke }; };
   const out = await deploy({ repo: f.repo, target: f.target, files: ['ops/ro-stack/dashboard/shop.css'], hooks: { verify } });
-  assert.equal(out.status, 'FAILED_ROLLED_BACK');
+  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING', 'the rollback smoke is blocked again');
   assert.equal(out.error, 'VERIFY_FAILED');
   assert.equal(read(f.target, 'ops/ro-stack/dashboard/shop.css'), BASE['ops/ro-stack/dashboard/shop.css']);
   const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
@@ -484,7 +484,7 @@ test('config reload restarts map-server via preflight + restart and judges succe
   const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 250\n' });
   const reload = mapRestartHook({ ...opts, runCmd: runner({}), mapReady: ready([{ ready: true, online: 1 }, { ready: false, online: 0 }]) });
   const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: { reload, verify: okVerify } });
-  assert.equal(out.status, 'FAILED_ROLLED_BACK');
+  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING', 'map-server stays down during the rollback');
   assert.equal(out.error, 'MAP_NOT_READY');
   assert.equal(read(f.target, 'conf/battle/exp.conf'), BASE['conf/battle/exp.conf']);
 });
@@ -612,6 +612,20 @@ test('a rollback whose reload/restart fails or whose verification fails stays pe
   assert.equal(c.status, 'ROLLED_BACK');
   assert.equal(receipt().status, 'ROLLED_BACK');
   assert.equal((await rollback({ target: f.target, id: out.id, hooks: r.hooks })).status, 'ALREADY_ROLLED_BACK');
+});
+
+test('a failed deploy whose automatic rollback stays pending reports FAILED_ROLLBACK_PENDING', async (t) => {
+  const f = fixture(t, { 'conf/battle/exp.conf': 'base_exp_rate: 200\n' });
+  const r = recorder();
+  let n = 0;
+  r.hooks.verify = async () => ({ ok: false });
+  r.hooks.reload = async () => { if (++n > 1) throw Error('MAP_NOT_READY'); };
+  const out = await deploy({ repo: f.repo, target: f.target, files: ['conf/battle/exp.conf'], hooks: r.hooks });
+  assert.equal(out.status, 'FAILED_ROLLBACK_PENDING');
+  assert.equal(out.rollback.status, 'ROLLBACK_PENDING');
+  const receipt = JSON.parse(read(f.target, `${STATE_DIR}/${out.id}/receipt.json`));
+  assert.equal(receipt.status, 'ROLLBACK_PENDING', 'the receipt stays retryable');
+  assert.equal(receipt.deploy_result, 'FAILED_ROLLBACK_PENDING');
 });
 
 test('a ROLLED_BACK_DATA_PENDING rollback is retried and restores the player-data backup', async (t) => {

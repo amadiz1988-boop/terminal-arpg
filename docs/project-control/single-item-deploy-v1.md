@@ -22,7 +22,7 @@
    不跑完整流程，不鎖整個版本。
 3. **新路徑只有三道檢查。**
    - 備份：只有寫玩家資料（data 層）才做；備份檔存在且非空才開始寫入，失敗即 `FAILED_BEFORE_WRITE`，一個檔案都不寫。純程式／設定部署不做完整備份。
-   - 一鍵回滾：每次部署把被改檔案的前一版存到目標的 `.local/single-item-deploy/<id>/prev/`；`rollback` 一個指令還原、刪除新加的檔、重跑同一組 reload／restart，有備份時呼叫還原資料。驗證失敗自動回滾。部署 ID 以非遞迴建立目錄原子占用，同 ID 已存在即換下一個；回滾 ID 只接受單段名稱。部署與回滾的每個檔案以實體路徑（解析 junction／symlink）確認仍在目標內，否則 `PATH_OUTSIDE_TARGET`。寫入前先確認所有前一版與要還原的備份存在且位元組數、SHA-256 與 receipt 相符，否則拒絕且不寫任何檔。reload／restart 失敗或驗證未過時記 `ROLLBACK_PENDING`，可再執行 `rollback` 重試；只有 `ROLLED_BACK` 視為完成。
+   - 一鍵回滾：每次部署把被改檔案的前一版存到目標的 `.local/single-item-deploy/<id>/prev/`；`rollback` 一個指令還原、刪除新加的檔、重跑同一組 reload／restart，有備份時呼叫還原資料。驗證失敗自動回滾。部署 ID 以非遞迴建立目錄原子占用，同 ID 已存在即換下一個；回滾 ID 只接受單段名稱。部署與回滾的每個檔案以實體路徑（解析 junction／symlink）確認仍在目標內，否則 `PATH_OUTSIDE_TARGET`。寫入前先確認所有前一版與要還原的備份存在且位元組數、SHA-256 與 receipt 相符，否則拒絕且不寫任何檔。reload／restart 失敗或驗證未過時記 `ROLLBACK_PENDING`，可再執行 `rollback` 重試；只有 `ROLLED_BACK` 視為完成。部署失敗後自動回滾完成時，部署狀態為 `FAILED_ROLLED_BACK`；自動回滾停在 `ROLLBACK_PENDING`、`ROLLED_BACK_DATA_PENDING` 等未完成狀態時，部署狀態為 `FAILED_ROLLBACK_PENDING`，CLI 輸出的 `status` 與 receipt 的 `deploy_result` 都記這個值，需再執行 `rollback`。
    - 玩家資料保護：任何資料寫入前必先備份；資料還原經 `restoreData`，未提供時回報 `ROLLED_BACK_DATA_PENDING` 並保留備份路徑，補上 `restoreData` 後重跑 `rollback` 即還原。
    新路徑不套用精確 SHA pin、fence／lease 比對、release identity 重新認證、tooling-only 自我檢查。
 4. **部署前快速相依檢查。** 只看本項目的影響範圍，資料來自 repo 內 git（`cat-file --batch`、`git grep`）與目標目錄：
