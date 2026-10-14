@@ -61,11 +61,29 @@ try {
     await page.getByRole('tab', { name: '販賣', exact: true }).click();
     assert.equal(await page.locator('[aria-label="商品分類"]').isVisible(), false);
     const beforeSell = metrics().length;
+    const sellBefore = await page.evaluate(() => {
+      const snapshot = window.fixture.controller.snapshot, row = snapshot.shops[0].sell[0];
+      const slot = snapshot.inventory.find(item => item.itemId === row.itemId && item.inventoryIndex === row.inventoryIndex);
+      return { itemId: row.itemId, index: row.inventoryIndex, amount: slot.amount, unitPrice: row.unitPrice,
+        zeny: snapshot.zeny, generation: snapshot.inventoryGeneration };
+    });
     await rows.first().fill('1'); await rows.first().dispatchEvent('input');
     await page.locator('.town-service-foot button.primary').click();
     await page.waitForFunction(() => !window.fixture.controller.pending && !window.fixture.controller.busy);
-    assert.ok(metrics().slice(beforeSell).every(r => r.category === null && r.buyRows === 0));
+    const sellAfter = await page.evaluate(({ itemId, index }) => {
+      const controller = window.fixture.controller, snapshot = controller.snapshot;
+      return { state: controller.state, zeny: snapshot.zeny,
+        amount: snapshot.inventory.find(item => item.itemId === itemId && item.inventoryIndex === index)?.amount ?? 0 };
+    }, sellBefore);
+    assert.equal(sellAfter.state, 'CONFIRMED');
+    const sellReadbacks = metrics().slice(beforeSell);
+    assert.ok(sellReadbacks.length > 0, 'SELL requires authoritative state readback');
+    assert.ok(sellReadbacks.every(r => r.category === null && r.buyRows === 0));
     assert.equal(fixture.metrics.intents.at(-1).action, 'service_shop_sell');
+    assert.equal(fixture.metrics.intents.at(-1).inventoryIndex, sellBefore.index);
+    assert.equal(fixture.metrics.intents.at(-1).inventoryGeneration, sellBefore.generation);
+    assert.equal(sellAfter.zeny, sellBefore.zeny + sellBefore.unitPrice);
+    assert.equal(sellAfter.amount, sellBefore.amount - 1);
     cases.push('SELL_SLOT_GENERATION_STATE_READBACK');
     await page.getByRole('tab', { name: '購買', exact: true }).click();
     await config({ version: true }); await page.locator('#refresh').click(); await settled();
