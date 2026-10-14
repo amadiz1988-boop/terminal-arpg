@@ -1,3 +1,12 @@
+## 2026-10-14T16:58:38.353+08:00 | G8L-171 | PR68 EXACT CLEAN MERGE START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。PR68 head=082363339c61738ae0a202646eb1a7d010429e3c，branch=fix/G8L-171-prb-hardening。Opus claude-opus-5-5 medium於16:56:44判定VERDICT_WEB68=CLEAN，PR6164688906／CONTROL_LOG65466a96；完整原文保存run/review-v6.md。舊MEDIUM及LOW修正通過，無新HIGH／MEDIUM。LOCAL_CI_PASS同head，581PASS／0FAIL／1SKIP，CONTROL_LOG3c5e8c9ae7580df023e5b87c94cf491e4742bc2d／Linearf10f469e-4396-49bc-b720-d4beaa500a4c同文核讀PASS。
+依PROMPT PHASE1第4步與08:49使用者授權，現在準備合併exact CLEAN head。MERGE尚未執行；本條CONTROL_LOG單檔UTF8 commit-F／pull--rebase／普通push／postpush markers及Linear同文先同步，成功後才留言「使用者 08:49 授權，以本機 CI 代替」，使用GitHub核准連接器expected_head_sha合併，不direct push main／force／改保護。
+新LOW逐條處置：空目錄清理失敗擋住舊Dashboard=FIX_MINIMAL，列PHASE2唯一唯讀sweep缺口與一次修正；DASHBOARD_STOP不自動回復=NO_FIX，DECISIONS_1603未列該階段，正式入口可接續且保留原始失敗；candidate service停機=NO_FIX，沿現行admitted lifecycle與process identity，營運風險記錄；殘留PowerShell child=FIX_MINIMAL營運前置，只做派送前唯讀process census，任何残留/BUSY STOP，不kill其他run。
+回復後ACTIVE lease無terminal契約=NO_FIX於本次正向發布；明確接受沿PROMPT任何Production步驟失敗立即STOP，保留active lease與全部證據，禁止手改，closure另由合法契約接續。Node coordinator成功Production未測=NO_FIX於本次recovery runtime proof，不為演練故意破壞Production；來源／fixture與正式LIVE證據分列，不宣稱recovery LIVE PASS。
+review以旧CD9E/fence42交易推導forward拒絕；本任務明定新transaction及fence43。M4只重新登記旧FAILED_CLOSED交易的closure-only verifier，新forward release使用新main SHA、新ID、独立exact admission；不擴大旧交易allowed_actions、不重用旧transaction／lease。正式publisher／preflight必須逐一驗證新release apply與recover-web-payload authority。
+MERGE後先MERGE DONE雙同步，再M4以新canonical SHA重新登記，再唯一唯讀sweep所有refs／tooling／policy／assets／inventory／runtime／TEST_PLAYER條件，統一處理已發現缺口。任何必要source修正依G8L-171同scope Git PR及必要驗證，不用未審dirty source發布。Production／Browser／fence43仍NOT_RUN；player latency NOT_MEASURED；本任務分支1，全專案數未確認，source未推送0，pycache依任務保留。
+
 ## 2026-10-14T16:58:24+08:00 | G8L-193 | Native #9 第二輪進度與 Web 提示接線需求
 
 model=gpt-6.1-sol effort=ultra。Native 修正持續執行；AFK 真實函式離線測試 72 項、storage 25 項 PASS。main 基準固定 def4c7dfeeff6e6447d232df9150274dd55de54e，Release／完整 CI 正在執行。merged_item_db.yml 已納入 db/import/item_db.yml，SHA256 33ac425f92f27d9cd8b34f931c427f3f4434f54b827bbe240521063a51f623e2 相同。
