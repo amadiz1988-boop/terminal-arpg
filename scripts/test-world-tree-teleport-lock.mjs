@@ -8,6 +8,8 @@ import {readFileSync} from 'node:fs';
 import {createTeleportLock, TELEPORT_LOCK_ENTRIES} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
+import {createTeleportRequestDedupe, teleportRequestId} from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import {worldMapTeleportDecision} from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const dash = (file) => read(`../ops/ro-stack/dashboard/${file}`);
@@ -132,4 +134,148 @@ test('every World Tree entry in index.html is covered and every holder is wired'
   assert.match(app, /\$\('#worldMapOverlay'\)\.setAttribute\('aria-busy', String\(locked\)\);/);
   // One module instance: both importers use the same unversioned relative URL.
   for (const source of [view, back]) assert.match(source, /from '\.\/world-tree-teleport-lock\.mjs';/);
+});
+
+// ---- G8L-197 decision 13:21 / 13:36: one press = one request id; free return, paid departure once.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function hubReturnHarness({arriveAfter = 2, reject = null} = {}) {
+  const posts = [], notes = [], held = [];
+  let polls = 0, clock = 0, holding = false;
+  const lock = {acquire: () => { holding = true; }, release: () => { holding = false; }};
+  const request = async (path, init) => {
+    if (path === '/api/world-map-teleport') { posts.push(JSON.parse(init.body)); return {command: {commandId: 'c1'}}; }
+    if (path.includes('/ownership/commands/')) return {command: {status: reject ? 'REJECTED' : 'ACCEPTED', reasonCode: reject}};
+    held.push(holding);
+    return ++polls > arriveAfter
+      ? {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'}
+      : {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'PERSISTENT_IDLE'};
+  };
+  const run = createHubReturn({request, lock, notify: (text, kind) => notes.push([text, kind]),
+    wait: async () => { clock += 750; }, now: () => clock});
+  return {run, posts, notes, held, get holding() { return holding; }};
+}
+
+test('「回世界樹」 double click sends one request, with a fresh request id per press', async () => {
+  const h = hubReturnHarness();
+  const [first, second] = await Promise.all([h.run.run(150069), h.run.run(150069)]);
+  assert.equal(first.status, 'ARRIVED');
+  assert.equal(second.status, 'BUSY');
+  assert.equal(h.posts.length, 1, 'double click -> one command request');
+  assert.match(h.posts[0].requestId, UUID);
+  const again = hubReturnHarness();
+  await again.run.run(150069);
+  assert.notEqual(again.posts[0].requestId, h.posts[0].requestId, 'each press gets its own id');
+});
+
+test('entries stay locked until the server confirms arrival; failure releases with a Chinese reason', async () => {
+  const ok = hubReturnHarness({arriveAfter: 3});
+  assert.equal((await ok.run.run(150069)).status, 'ARRIVED');
+  assert.ok(ok.held.slice(1).every(Boolean), 'lock held on every poll before arrival');
+  assert.equal(ok.holding, false, 'released after confirmed arrival');
+  assert.deepEqual(ok.notes.at(-1), ['已回到世界樹', undefined]);
+  const bad = hubReturnHarness({arriveAfter: 99, reject: 'WORLD_MAP_TELEPORT_COOLDOWN'});
+  assert.equal((await bad.run.run(150069)).status, 'FAILED');
+  assert.equal(bad.holding, false, 'definitive failure re-enables the entries');
+  assert.deepEqual(bad.notes.at(-1), ['傳送冷卻中，請稍候幾秒再重試。', 'error']);
+  const slow = hubReturnHarness({arriveAfter: 1e9});
+  assert.equal((await slow.run.run(150069)).reason, 'HUB_RETURN_TIMEOUT', 'bounded wait');
+  assert.equal(slow.holding, false);
+  assert.match(slow.notes.at(-1)[0], /逾時/);
+});
+
+// Fake command table with the real INSERT IGNORE / command_id primary-key semantics, and a fake
+// Native that executes a command_id once (QUEUED->ACCEPTED CAS) and charges only after arrival
+// (efd82db persistent_agent.cpp:10889 pc_setpos -> 10907 pc_payzeny). Contract model only; the
+// Native tests themselves are merge-after (G8L-197 design 4.9, section 5 items 8-9).
+function fakeStack({setposOk = true, zeny = 10000} = {}) {
+  const rows = new Map(); let inserts = 0;
+  const native = {zeny, charges: 0, executed: new Set(), map: 'g8l_hub'};
+  const execute = (row) => {
+    if (native.executed.has(row.commandId)) return;
+    native.executed.add(row.commandId);
+    if (!setposOk) { row.status = 'REJECTED'; return; }
+    native.map = row.targetMap;
+    if (row.cost > 0) { native.zeny -= row.cost; native.charges++; }
+    row.status = 'CONFIRMED';
+  };
+  const queue = async (requestId, targetMap, cost) => {
+    const commandId = requestId ?? crypto.randomUUID();
+    if (!rows.has(commandId)) { inserts++; rows.set(commandId, {commandId, targetMap, cost, status: 'QUEUED'}); }
+    await new Promise((resolve) => setTimeout(resolve, 5)); // stop/settle window where a duplicate can race
+    return {reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap, cost, command: rows.get(commandId)};
+  };
+  return {rows, native, execute, queue, get inserts() { return inserts; }};
+}
+const farmCost = (baseLevel) => worldMapTeleportDecision({kind: 'farm', currentMap: 'g8l_hub', targetMap: 'prt_fild08',
+  baseLevel, minLevel: 30, zeny: 10000, currentIsTown: true, nowSeconds: 0}).cost;
+
+test('same request id twice -> one command row and the same result, also after a Dashboard restart', async () => {
+  const stack = fakeStack(), dedupe = createTeleportRequestDedupe();
+  const id = crypto.randomUUID(), key = `1:150069:${id}`;
+  const findDurable = async () => (stack.rows.has(id)
+    ? {reason: 'WORLD_MAP_TELEPORT_DUPLICATE', command: stack.rows.get(id)} : null);
+  const press = (d = dedupe) => d.run(key, () => stack.queue(id, 'prt_fild08', farmCost(80)), {findDurable});
+  const [a, b] = await Promise.all([press(), press()]);
+  assert.equal(a, b, 'concurrent duplicate returns the original result object');
+  assert.equal(await press(), a, 'later duplicate returns the original result');
+  assert.equal(stack.inserts, 1, 'one command row');
+  const restarted = await press(createTeleportRequestDedupe());
+  assert.equal(restarted.command, a.command, 'after restart the durable row is returned, nothing new queued');
+  assert.equal(stack.inserts, 1);
+  // A failed press is replayed as the same failure, never re-executed.
+  let attempts = 0;
+  const failing = () => dedupe.run('1:150069:fail', async () => { attempts++; throw Error('WORLD_MAP_BUSY'); });
+  await assert.rejects(failing(), /WORLD_MAP_BUSY/);
+  await assert.rejects(failing(), /WORLD_MAP_BUSY/);
+  assert.equal(attempts, 1);
+  assert.equal(teleportRequestId(undefined), null, 'older callers keep the previous behaviour');
+  assert.equal(teleportRequestId(id.toUpperCase()), id);
+  assert.throws(() => teleportRequestId('not-a-uuid'), /invalid_request_id/);
+});
+
+test('free return: any World Tree return to g8l_hub costs 0 and the Web shows no fee', () => {
+  for (const baseLevel of [1, 66, 67, 99]) {
+    for (const currentIsTown of [false, true]) {
+      const decision = worldMapTeleportDecision({kind: 'town', currentMap: 'prt_fild08', targetMap: 'g8l_hub',
+        baseLevel, minLevel: undefined, zeny: 0, currentIsTown, availableAt: 0, nowSeconds: 0});
+      assert.equal(decision.cost, 0, `Lv${baseLevel} return is free`);
+      assert.equal(decision.allowed, true, `Lv${baseLevel} with 0 zeny can still return`);
+    }
+  }
+  assert.doesNotMatch(dash('world-tree-return.mjs'), /費用|Zeny|cost/i, '「回世界樹」 shows no fee');
+  assert.match(dash('app.js'), /\$\('#worldMapConfirmCost'\)\.textContent = '傳送費用：免費';/, 'town confirm says free');
+  assert.match(read('../ops/ro-stack/dashboard.mjs'), /cost: decision\.cost \?\? \(row\.kind === 'town' \? 0 :/);
+});
+
+test('paid departure: hub -> monster map charges exactly once on success, 0 on failure, 0 for a duplicate id', async () => {
+  assert.equal(farmCost(66), 0, '<=Lv66 free');
+  assert.equal(farmCost(67), 300, '>=Lv67 lowest mob level x10');
+  for (const setposOk of [true, false]) {
+    const stack = fakeStack({setposOk}), dedupe = createTeleportRequestDedupe(), id = crypto.randomUUID();
+    const press = () => dedupe.run(`1:150069:${id}`, () => stack.queue(id, 'prt_fild08', farmCost(80)));
+    const results = await Promise.all([press(), press(), press()]);
+    for (const result of results) stack.execute(result.command);
+    stack.execute(stack.rows.get(id)); // a redelivered command_id is a no-op as well
+    assert.equal(stack.inserts, 1);
+    assert.equal(stack.native.charges, setposOk ? 1 : 0);
+    assert.equal(stack.native.zeny, setposOk ? 10000 - 300 : 10000);
+    assert.equal(stack.native.map, setposOk ? 'prt_fild08' : 'g8l_hub');
+  }
+});
+
+test('every teleport launcher sends a request id and the server threads it into the first command', () => {
+  const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs');
+  assert.equal((app.match(/JSON\.stringify\(\{ mapId, requestId: crypto\.randomUUID\(\) \}\)/g) ?? []).length, 2,
+    'World Map town and farm submits');
+  assert.match(dash('world-tree-return.mjs'), /JSON\.stringify\(\{mapId:HUB_MAP, requestId:newId\(\)\}\)/);
+  for (const kind of ['farm', 'town'])
+    assert.match(dashboard, new RegExp(`queueManualRainbowIntent\\(account, body\\.mapId, '${kind}', body\\.requestId\\)`));
+  for (const action of ['prepare_farm_switch', 'stop_farm', 'world_map_teleport'])
+    assert.match(dashboard, new RegExp(`\\{ action: '${action}', expectedRevision: Number\\(controller\\.revision\\), commandId \\}`));
+  // A duplicate must be answered before the cancel step that would stop the first press.
+  const wrapper = dashboard.slice(dashboard.indexOf('function queueManualRainbowIntent('),
+    dashboard.indexOf('async function queueManualRainbowIntentOnce('));
+  assert.match(wrapper, /teleportRequests\.run\(/);
+  assert.doesNotMatch(wrapper, /farmOperations\.cancel/);
+  assert.match(dashboard, /queuePlayerWorldMapTeleport\(account, fresh, mapId, kind, \{ requestId \}\)/);
 });

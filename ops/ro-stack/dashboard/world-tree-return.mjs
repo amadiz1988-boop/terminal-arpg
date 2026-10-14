@@ -1,5 +1,5 @@
 // G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
-// Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub'}
+// Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // sends stop_farm first when farming, then world_map_teleport kind=town; a town arrival never
 // starts farming. Arrival counts only from the live controller (fresh, g8l_hub, PERSISTENT_IDLE).
 // The overlay is bounded and never opens a function UI by itself.
@@ -18,6 +18,7 @@ export const HUB_RETURN_MESSAGES = Object.freeze({
   HUB_RETURN_BUSY: '正在傳送到世界樹，請稍候。',
   SERVER_AGENT_REQUIRED: '角色自主尚未接管此角色，無法回到世界樹。',
   farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
+  WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
   WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。',
   WORLD_MAP_TELEPORT_REJECTED: '傳送被伺服器拒絕，請稍後再重試。',
   SUPPLYING: '補給中，請稍候',
@@ -40,7 +41,7 @@ export function hubReturnButtonState(c) {
 }
 export function createHubReturn({request = serviceRequest, wait = ms => new Promise(r => setTimeout(r, ms)),
   now = Date.now, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
-  pollMs = 750, commandPollMs = 3000, lock = {acquire() {}, release() {}}} = {}) {
+  pollMs = 750, commandPollMs = 3000, lock = {acquire() {}, release() {}}, newId = () => crypto.randomUUID()} = {}) {
   let busy = false;
   async function run(charId) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
@@ -55,8 +56,9 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
       if (supplying(controller)) { notify(HUB_RETURN_MESSAGES.SUPPLYING); return {status:'SUPPLYING'}; }
       // The teleport animation locks every World Tree entry until it ends (G8L-197 6b).
       lock.acquire('hub-return'); overlay.show(HUB_RETURN_MESSAGES.TRAVELING); shown = true;
+      // One press = one request id; the server returns the original result for a duplicate (13:21).
       const result = await request('/api/world-map-teleport', {method:'POST',
-        headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP})});
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId:newId()})});
       if (result?.reason === 'ALREADY_ON_TARGET_MAP') { notify(HUB_RETURN_MESSAGES.ALREADY_ON_HUB); return {status:'ALREADY_ON_HUB'}; }
       const command = result?.command;
       const deadline = now() + timeoutMs;

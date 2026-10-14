@@ -162,6 +162,7 @@ import {
 } from './persistent-agent/canonical-standard-farm-route.mjs';
 import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
 import { worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
+import { createTeleportRequestDedupe, teleportRequestId } from './persistent-agent/teleport-request-dedupe.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
   mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
@@ -3710,9 +3711,22 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 }
 
+// G8L-197: one press = one request id. A duplicate never cancels or re-queues the first press;
+// it returns the original result. The first teleport command's command_id is the request id.
+const teleportRequests = createTeleportRequestDedupe();
+function queueManualRainbowIntent(account, mapId, kind, rawRequestId = null) {
+  const charId = Number(account.characterId);
+  const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
+  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null);
+  return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
+    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId),
+    { findDurable: () => getOwnershipCommand(account, charId, requestId).then(
+      (command) => ({ reason: 'WORLD_MAP_TELEPORT_DUPLICATE', targetMap: String(mapId ?? '').trim(), command }),
+      (error) => { if (error?.statusCode === 404) return null; throw error; }) });
+}
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
-async function queueManualRainbowIntent(account, mapId, kind) {
+async function queueManualRainbowIntentOnce(account, mapId, kind, requestId) {
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3809,17 +3823,18 @@ async function queueManualRainbowIntent(account, mapId, kind) {
     farmOperations.assertCurrent();
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
-    return queuePlayerWorldMapTeleport(account, fresh, mapId, kind);
+    return queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
   }, { explicit: true });
 }
 
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
-  kind = 'farm', { recovering = false } = {}) {
+  kind = 'farm', { recovering = false, requestId = null } = {}) {
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId))
     return farmOperations.run(charId,
-      () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering }),
+      () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId }),
       { explicit: !recovering });
+  const commandId = requestId ?? undefined; // queueOwnershipCommand generates one when absent
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
@@ -3911,7 +3926,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
               lootEnabled: true, survivalEnabled: true,
               deathRecoveryEnabled: true }) : null;
         const command = await queueOwnershipCommand(account, charId,
-          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision) },
+          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             kind: 'farm', supplyPolicy, ...services,
             ...(farmRules ? { farmRules } : {}) });
@@ -3948,11 +3963,11 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     try {
       command = mode === 'AUTO_FARM'
         ? await queueOwnershipCommand(account, charId,
-          { action: 'stop_farm', expectedRevision: Number(controller.revision) },
+          { action: 'stop_farm', expectedRevision: Number(controller.revision), commandId },
           nativeSupplyPolicyCommandEnabled && kind === 'farm'
             ? { nextFarmMap: mapId } : null)
         : await queueOwnershipCommand(account, charId,
-          { action: 'world_map_teleport', expectedRevision: Number(controller.revision) },
+          { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, kind, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
@@ -12979,7 +12994,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queueManualRainbowIntent(account, body.mapId, 'farm'),
+          await queueManualRainbowIntent(account, body.mapId, 'farm', body.requestId),
         );
       if (
         !controllerStatus.available &&
@@ -13010,7 +13025,7 @@ async function handleDashboardRequest(request, response) {
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
-        await queueManualRainbowIntent(account, body.mapId, 'town'));
+        await queueManualRainbowIntent(account, body.mapId, 'town', body.requestId));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)

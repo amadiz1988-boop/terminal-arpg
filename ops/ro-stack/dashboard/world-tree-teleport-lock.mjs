@@ -1,4 +1,4 @@
-// G8L-197 teleport lock (user decision 2026-10-14 13:11): while any teleport animation plays,
+// G8L-197 teleport lock (user decision 2026-10-14 13:21): while any teleport animation plays,
 // every World Tree function entry is disabled and its clicks are dropped, so a paid trip can
 // never be interrupted from the Web. Holders: 「回世界樹」 overlay (world-tree-return.mjs),
 // service-entry transition/film (service-entry.mjs) and World Map travel (#worldMapOverlay
