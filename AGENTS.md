@@ -158,22 +158,14 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 ## 部署與容量
 
 ### 單項部署流程（2026-10-15 使用者定案，取代單一項目部署工具；舊工具與舊腳本程式保留但停用、不再修，視窗一律隱藏）
-正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
-一次只上一項。人列出檔案與表；相依檔共同部署、共同恢復。來源為正式現況加本項增量。
-
-1. 列清單：每檔／表寫精確目的地、增改刪、理由、相依組合及載入方式；原本不存在記 ABSENT。操作維持在清單內。
-2. 確認來源：記完整 commit、來源增量及各產物。Native 建置嵌入 rev，記 exe SHA256、dirty、建置時間與必要來源增量參照。舊來源不足寫 UNKNOWN；正式基線無法確定時停報。
-3. 確認啟停：停機前記命令列、PID、session、launcher／排程、工作目錄及 PA 環境名與映射。沿用正式啟動方式；記自動重啟設定及手動啟動指令。session 0 由同 session helper 優雅停止；行程環境未直接量測就明記。
-4. 備份：候選先齊備；只備份列明檔案至 <id>/prev/<原相對路徑>，確認可讀。SQL 只 dump 受影響表；dashboard 啟動 SQL 尚在時，暫時加備份列明的 18 張表，含 inventory。SQL 同時列恢復方式；整表覆回先處理其他寫入者。
-5. 換上：exe 先確認優雅停止、PID退出、埠釋放及自動啟動未搶先，再換檔。其他檔按相依順序切換。部分失敗恢復已動範圍並記結果，已停服務用舊版原方式啟動；SQL依預定恢復方案處理，然後停報。
-6. 啟動：只啟動／重啟本項所需服務；純瀏覽器檔按既有載入方式生效。換 map 後立即確認新行程，未自動啟動就啟動 GhostIslandRO-CanonicalMap；等原launcher結束再啟動，並核對唯一實例。停止失敗就停報。
-7. 確認在線：限既定等待時間，查正確路徑、新PID及埠OwningProcess；3307、6901、6122、5122、8788記現況，/api/health須回ok:true。map另查本次connected。觀察失敗記UNKNOWN，無關服務原有異常另列。
-8. 只測本項：功能測試獨立，換map加測一次傳送。GM建立測試條件，玩家權限驗證使用流程。smoke不擋部署，功能失敗另列缺陷，服務存活時往前修。
-9. 紀錄與回報：第一行列不確定事項；記id、清單、來源／建置紀錄、備份、實際啟停時間、新PID、在線與功能結果及恢復結果。僅完成換檔時照實記階段。
-
-回滾：部分換檔失敗依第5步處理。確認本項服務掛掉或起不來，恢復本項程式並用原方式啟動；資料庫按已列相容／恢復計畫處理。監測失敗先核實。恢復未完成就保留備份並明記。
-
-產物SHA256僅作本項來源紀錄與辨識。維持單項範圍，不增整包驗證、全專案SHA比對、歷史全面追查或smoke關卡。密碼以名稱表示；視窗隱藏，helper完成後清理本次臨時工作。
+### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表（含 inventory）。char 與 inventory 為 MyISAM，交易不能回滾。
+- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C，用完刪除該排程），確認 PID 已退出、5122 已釋放。
+- 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
+- 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
+- 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
+- 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
 
 ### Storage Growth Containment V1
 
