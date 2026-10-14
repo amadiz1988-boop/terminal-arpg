@@ -1,3 +1,15 @@
+## 2026-10-14T14:53:49.097+08:00 | G8L-171 | PR68 NEW HEAD LOCAL_CI_PASS AND OPUS REVIEW NEEDED
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源本 run launch.ps1。PR68 Refs G8L-171，branch=fix/G8L-171-prb-hardening，head=fe139b3e7d5f57f7d28ab4617726410e4cc8c2cd，普通 push 成功；產品 main 與 Production 未修改。
+LOCAL_CI_PASS=fe139b3e7d5f57f7d28ab4617726410e4cc8c2cd，完整 .github/workflows/ci.yml Windows 本機對應，Node22.23.3，npm ci PASS，KRM 569 PASS／0 FAIL／1 SKIP，structure-budget PASS，offline Player matrix PASS，四個 runnable steps PASS。時間2026-10-14 14:50:18至14:51:44；原始證據 prb-fence43-run/evidence/prb-hardening-v4/summary.json。沿用原 worktree，tracked exact head；保留 scripts/__pycache__/。舊 runner checkout reason 的 Fresh detached 文案不適用，實際沿用狀態以 identity.json、gitStatusAfter 及本紀錄為準。GitHub hosted Ubuntu/cache action 未重現，依使用者08:49授權以本機CI代替。
+14:25 NOT CLEAN 的 root fixes 與 DECISIONS_1427 全項：排他 temp+Flush+Move 發布 PS 收據；全 caller 包含 PayloadBudgetMilliseconds；G108 recovery/reconcile 帶 KrmTransaction 正確分派，真實 PS fixture 兩模式 PASS；部分 rollback continuation 在 hash mismatch 前接受 candidate/preimage/已刪除 ADD，實跑還原；finally 保留 primary error、非 Error 正常化、Win32 directory fsync skip 寫 stderr 與收據；所有 executor allocator 共用排他 allocation gate，回收原鎖 bytes 後在同一臨界區換 claim，竞争 allocator BUSY；already closed 回傳完整11份 packet；新 V2 classifier 保留 V1 allowlist/readback。完整 findings 處置在 docs/debugging/g8l171-prb-hardening.md。
+CI v3=569 PASS／0 FAIL／1 SKIP，但 structure-budget 因 executor 超7行 FAIL。FIX_MINIMAL：鎖配置移至既有 durable helper，executor 降至1694行，baseline1703未放寬；直接鎖5 PASS。新head完整v4 CI全綠。前輪 failure 證據保留。
+容量執行偏差：CI v4 在讀到 capacity result 前啟動，maxAttempts=4 被 BOUNDED_RETRY 拒絕；此數值誤用了累積 CI 次數。新head只有一次執行、沒有自動重試，已以 maxAttempts=1 的 ci-fe139b3e-plan.json 查核 PASS；事前缺口保存 ci-capacity-deviation.txt，未回報事前 PASS。隔離測試已完成，沒有 Production 寫入。
+本條CONTROL_LOG單檔commit -F/push與Linear同文待執行，成功後更新PR并重寫OPUS_REVIEW_NEEDED.txt。14:29 MINIMAL FIX START=66bdd7603e506dde82e94c1f4595ddcd96435d3c，原push遇遠端同SHA競爭拒絕，後續local/remote single-file exact核讀PASS；Linear b199b30c-9f82-4992-bb73-8f0a74c25968 同文核讀PASS。
+下一步：Opus claude-opus-5-5 medium複審exact fe139b3e，pending不推產品，每3分鐘核PR comments／CONTROL_LOG，最多120分鐘。exact CLEAN後MERGE START先同步，再授權留言/admin merge/MERGE DONE。
+依DECISIONS_1427，CLEAN merge後先以新canonical SHA重新登記recovery_continuation M4，再做唯一唯讀preflight；35788鎖若BUSY立即STOP及BLOCKED.txt。Phase2以新transaction/fence43發行，不重用舊fence42或lease。任何Production失敗立即STOP，不手改transaction/lease。TEST_PLAYER秘密只由指定env載入且不記錄。
+Production／正式Browser／TEST_PLAYER／fence43各stage=NOT_RUN，玩家latency=NOT_MEASURED；測試只kill自己啟動的子程序，OpenKore沒有啟動。未推送=run artifacts本機與指定保留__pycache__；產品source未推送0。本任務分支1，全專案活動分支未確認。待人類決策=無。
+
 ## 2026-10-14T14:53:06+08:00 | G8L-191 | Native #7 MERGE DONE
 
 Refs G8L-191。
