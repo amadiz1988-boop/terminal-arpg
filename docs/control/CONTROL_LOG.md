@@ -1,3 +1,27 @@
+## 2026-10-14T17:34:00+08:00 | G8L-184 | PR #70 Opus NOT CLEAN 修正 RESULT：LOCAL_CI_PASS，待差異複審
+
+model=gpt-6.1-sol effort=ultra；設定來源 pr70-opusfix-run/launch.ps1。授權：專案管家 17:13（台灣時間）。START CONTROL_LOG=14060e3ef3b1342ca3deedebb77aaed9cb9fd38c；Linear START=d39613a3-2601-4c33-a448-4a8ca408b4a4。
+產品 head=b1a7df20b8fb65fdb4d69b87edd1e63b2b48a068；分支 fix/G8L-184-tooling；差異 c7580ee2..b1a7df20b8fb65fdb4d69b87edd1e63b2b48a068。2026-10-14T17:30:50+08:00 一般 fast-forward push 成功，推前遠端=c7580ee239e02013556b907a055b25ef752f9982，已核為祖先；推後 git 與 GitHub PR head 同 SHA，PR OPEN、未合併。PR 標題與內文同步本輪結果。
+
+B（先做）：CONTROL_LOG 中 Claude 的 G8L-197/#69 未對應 RESULT 的 START「未找到」。15:06:53 START a9b21499 有 15:39:08 RESULT 03b1fc71；16:19:48 START 2ec068fb 有 16:30:30 RESULT 0bebd1d0。17:09:50 的 START 2cd2c8e 屬 model=gpt-6.1-sol 的 pr69-fix-run，不屬 Claude。舊條目維持原文，未新增作廢條目或 G8L-197 作廢留言；搜尋與對應證據保存 G8L-197-START-AUDIT.json。
+
+| finding | 處置 | 結果與理由 |
+| --- | --- | --- |
+| M1 | FIX_MINIMAL | 移除四行，git diff 906403e3 -- package.json 為空；CI 直接呼叫 vitest。後續卡 G8L-215 Backlog 已連回 G8L-184，排在轉蛋上線後，與下一次重新認證一起做。 |
+| M2 | NO_FIX | 封存已成立，本輪核驗：archive/G8L-184-test-tooling-v1 本機／遠端皆指向 02c970e6fc970e7cbb4e75a9073e7edd94e6372c；遠端、本機及 remote tracking 分支不存在；CI/workflow/docs 無操作引用，手冊封存 tag 已更正。無分支刪除。 |
+| L1 | FIX_MINIMAL | production-gate 必填非空 --root；缺值明確 exit 2，移除硬編碼正式機根目錄。新增 API／CLI 拒絕測試；既有隔離根目錄 gate 補成功及 ACTIVE lease CLI 拒絕。 |
+| L2 | FIX_MINIMAL | CURRENT_STATUS 已列實際 fix/G8L-184-tooling／PR #70／已推送及未部署狀態；手冊與 debug registry 同步直接命令。 |
+
+完整本機 CI 固定比較 main=e4fa1ed35286f02c1dd7a41d59d2588e73702af1。沿用 pr70-fix-run/run-ci.py 原始 runner，SHA256=b320d819544fa70f62c312b3ba6c51d3ede286686b45eb2c6ab457bf2f698fb5，兩端 Node v24.12.0、npm ci 成功，package-lock SHA256 相同。head 全部 11 步（含 tooling），main 全部 10 步；新失敗集合為空。LOCAL_CI_PASS 僅指失敗集合不多於 main，全部檢查未全綠。
+head：tooling 63 PASS；一般 Vitest 133 PASS；KRM 555 PASS／0 FAIL／1 SKIP。main：一般 Vitest 132 PASS／1 個 5000ms 診斷逾時；KRM 583 PASS／1 個 executable token port preserves krm-dashboard-phase.ps1 雜湊失敗／1 SKIP。原始非零結果保留，未修改測試門檻。
+兩端 lint、types 與 canonical offline 的 5 個失敗名稱／exit／正規化診斷相同；test:local-ci 兩端均缺入口。結構預算、active entrypoint、scenario planner、diff-check 通過。完整 logs、失敗集合及正規化 diff 保存 ci-web/、ci-base/、ci-comparison.json；三份診斷 diff 皆空。
+本輪 7 檔，41 行新增／13 行刪除；package-lock、依賴與執行期玩家程式無變更。CI 產生的 scripts/__pycache__/ 與 tsconfig.tsbuildinfo 保留為本 run 本機產物，未納入提交。新基準 checkout 補齊 partial clone 缺失 blob 後以乾淨 tracked source 開跑；容量 preflight PASS。
+
+遠端 Actions：新 head 的 CI run 38542903805／job 115781774564 回 FAILURE、steps=null、logs_url=null；日誌結果另保存 remote-actions.json。依本次派工，billing block／日誌 404 記錄為基礎設施限制，不阻擋中控合併判斷。遠端未提供本輪步驟測試證據；本機證據分列。未重跑 Actions、未改 branch protection。
+正式機目錄、正式 DB、Production lease／交易、Native runtime 與真人帳號均未讀寫；部署／restart／TEST_PLAYER／Browser／LIVE=NOT_RUN，無付費工具、無本機憑證 GitHub API、無測試憑證寫入 repo/log/報告/Linear，未終止其他 run 程序。完整動作覆蓋、Native GM／郵件與部署趨勢採用仍由原卡追蹤。
+CONTROL_LOG 本筆提交及推送尚未執行，依序 git commit -F、pull --rebase、普通 push，成功後核驗衝突標記 0 並同文貼 Linear，再寫本 run RESULT.md 及 OPUS_DELTA_REVIEW_NEEDED.txt。其他工作樹、bc9a3a33 與 _tmp_clog.md 保留。全專案進行中分支數未確認。
+下一步：Opus 僅審 c7580ee2..b1a7df20b8fb65fdb4d69b87edd1e63b2b48a068，涵蓋四項 finding；本 run 不合併、不部署。待決策：Opus 差異複審與中控後續合併；G8L-215 待既定排程。
+
 ## 2026-10-14T17:37:00+08:00 | G8L-193 | Web「倉庫已滿」提示分支 fix/G8L-193-storage-full-web START
 
 - 執行者：Claude Cli 管家；模型 claude-opus-5-5，effort medium（Claude Code CLI，含編輯工具，Read/Grep 拒讀正式機目錄、Edit/Write 拒改 styles.css／ro-ui-kit.css）。授權：專案管家（代使用者）。
