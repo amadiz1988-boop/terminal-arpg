@@ -160,11 +160,12 @@ test('gacha release receives a main tooling admission, and publication rejects u
   assert.throws(()=>assertWebPublicationBytes(d,p.files,source,{proof:{remote_verified:true},payload:new Map([[GACHA_PRIVATE_ASSET_ROWS[0].path,Buffer.alloc(1)]])}),/PRIVATE_ASSET_BYTES/);
 });
 test('new-main gacha pin binds Web SHA, tooling SHA, ref and transaction prefix before authority publication',()=>{
-  const f=additionFixture(),p=structuredClone(f.p),sha='8'.repeat(40);
+  const f=additionFixture(),p=structuredClone(f.p),sha='c7f6e98d353a7582ca2d153c255e1ec1c212241a';
   p.product.deploy_id='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';p.product.fence=41;
   p.transaction={...p.transaction,transaction_id:p.product.deploy_id,fence:41};
   const d=deriveWebRelease({...f.args,predecessor:p,source:{...source,sha},webRef:'refs/heads/pin/gacha-web-'+sha.slice(0,8),
-    owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',transaction:'PC10_G8L169_WEB8888_FORWARD_20261014'});
+    executor:{...f.args.executor,sha},owner:'HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1',
+    transaction:'PC10_G8L169_WEBC7F6_FORWARD_20261014'});
   const facts={repository:'https://github.com/amadiz1988-boop/terminal-arpg.git',head:sha,remote_tooling_sha:sha,
     clean:true,fingerprint:d.executor.sha256};
   const authority={schema_version:'canonical-deployment-authority-v2',status:'ACTIVE',repository:facts.repository,
@@ -172,12 +173,24 @@ test('new-main gacha pin binds Web SHA, tooling SHA, ref and transaction prefix 
     release_manifest_schema:'krm-release-data-v2',release_admissions:{}};
   const a=buildWebAuthorityProposal(authority,d,facts);
   assert.equal(a.release_admissions[d.release_id].tooling_pin.tooling_ref,'refs/heads/main');
-  for(const mutate of [x=>x.sources.web.sha='7'.repeat(40),x=>x.sources.web.ref='refs/heads/unreviewed',
-    x=>x.release_id='PC10_G8L169_WEB7777_FORWARD_20261014',x=>x.cutover.executor_exact_sha='7'.repeat(40),
-    x=>x.owner_task_id='other',x=>x.predecessor.product.fence=42,x=>x.predecessor.transaction.status='APPLIED',
-    x=>x.sources.native.sha='7'.repeat(40),x=>x.kind='WEB_ONLY']){
+  for(const [name,mutate,code] of [
+    ['Web SHA',x=>x.sources.web.sha='7'.repeat(40),'KRM_WEB_MAIN_SCOPE'],
+    ['Web ref',x=>x.sources.web.ref='refs/heads/unreviewed','KRM_WEB_MAIN_SCOPE'],
+    ['transaction prefix',x=>x.release_id='PC10_G8L169_WEB7777_FORWARD_20261014','KRM_WEB_MAIN_SCOPE'],
+    ['tooling SHA',x=>x.cutover.executor_exact_sha='7'.repeat(40),'KRM_WEB_MAIN_SCOPE'],
+    ['owner',x=>x.owner_task_id='other','KRM_WEB_MAIN_SCOPE'],
+    ['adapter',x=>x.executor.adapter='other','KRM_WEB_MAIN_SCOPE'],
+    ['uppercase Web SHA',x=>{x.sources.web.sha=sha.toUpperCase();x.cutover.executor_exact_sha=sha.toUpperCase();
+      x.sources.web.ref='refs/heads/pin/gacha-web-'+sha.slice(0,8).toUpperCase();},'KRM_WEB_MAIN_SCOPE'],
+    ['predecessor fence',x=>x.predecessor.product.fence=42,'KRM_WEB_MAIN_FINALIZED_PREDECESSOR'],
+    ['predecessor status',x=>x.predecessor.transaction.status='APPLIED','KRM_WEB_MAIN_FINALIZED_PREDECESSOR'],
+    ['Native SHA',x=>x.sources.native.sha='7'.repeat(40),'KRM_WEB_MAIN_FINALIZED_PREDECESSOR'],
+    ['retained assets',x=>x.sources.assets.sha=p.product.asset_sha,'KRM_WEB_MAIN_FINALIZED_PREDECESSOR'],
+    ['mutation scope',x=>x.cutover.mutation_scope=['WEB'],'KRM_WEB_MAIN_WEB_ONLY_SCOPE'],
+    ['non-gacha kind',x=>x.kind='WEB_ONLY','KRM_WEB_PUBLICATION_EXACT_SCOPE'],
+  ]){
     const changed=structuredClone(d);mutate(changed);
-    assert.throws(()=>buildWebAuthorityProposal(authority,sealReleaseData(changed),facts));
+    assert.throws(()=>buildWebAuthorityProposal(authority,sealReleaseData(changed),facts),{message:code},name);
   }
 });
 test('candidate prepare rejects missing required assets before writing any candidate files',t=>{

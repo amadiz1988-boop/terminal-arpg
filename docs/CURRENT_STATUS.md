@@ -2,7 +2,7 @@
 
 ## 2026-10-14 G8L-171 新 main 轉蛋發布准入候選
 
-PR #59 已合併至 main `c7f6e98d`，2145 個私有素材已發布且遠端 SHA 核對通過。一次完整唯讀盤點確認新 main 交易仍受舊 `6b189292` 固定准入阻擋。本批工具修正以同一 Web/tooling SHA、精確 `refs/heads/pin/gacha-web-<sha8>` 及交易前綴綁定新轉蛋 private-add，保留原 owner、HP60 FINALIZED/fence41、Native/SQL 與 exact admission；歷史 6B18 路徑維持。新回歸在修正前重現 `KRM_WEB_PUBLICATION_EXACT_SCOPE`，修正後直接相關測試 82/82 PASS；部署 root 的鎖定 acorn 依賴已補齊。工具 PR 等 Opus 審查，Production 寫入 0，部署與 LIVE Browser 尚未執行，抽獎／兌換 LOCKED。
+PR #59 已合併至 main `c7f6e98d`，2145 個私有素材已發布且遠端 SHA 核對通過。PR #61 以同一 Web/tooling SHA、精確 `refs/heads/pin/gacha-web-<sha8>` 及交易前綴綁定新轉蛋 private-add，保留原 owner、HP60 FINALIZED/fence41、Native/SQL 與 exact admission。gb-gacha27 修正審查三項 finding：新的 WEB<sha4> 判定只限 gacha private-add，保留歷史 6B18；非 gacha `c7f6e98d` WEB_ONLY 維持 legacy tooling 並通過 source checks。新回歸修正前 FAIL，修正後直接相關測試 121/121 PASS；負例比對特定錯誤碼，補 assets、mutation scope、adapter 與大小寫 SHA 變異，先決條件文件同步更新。PR #61 等 Opus delta review，Production 寫入 0，部署與 LIVE Browser 尚未執行，抽獎／兌換 LOCKED。
 
 ## 2026-10-14 G8L-171 轉蛋私有素材准入候選
 

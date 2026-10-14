@@ -5,7 +5,9 @@ export const WEB_FORWARD_PREDECESSOR='PC10_G8L162_HP60_NATIVE_FORWARD_20261012';
 export const WEB_FORWARD_OWNER='HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1';
 // This named forward Web release uses main; historical private additions retain their pins.
 const mainWebTransaction=/^PC10_G8L169_WEB[A-F0-9]{4}_FORWARD_20\d{6}$/;
-export const isMainWebForward=d=>(d?.kind==='WEB_ONLY'||isGachaPrivateAddition(d))&&(d?.sources?.web?.sha===WEB_FORWARD_SHA||mainWebTransaction.test(d?.release_id||''));
+export const isMainWebForward=d=>(d?.kind==='WEB_ONLY'||isGachaPrivateAddition(d))&&
+  (d?.sources?.web?.sha===WEB_FORWARD_SHA||/^PC10_G8L169_WEB6B18_FORWARD_\d{8}$/.test(d?.release_id||'')||
+    isGachaPrivateAddition(d)&&mainWebTransaction.test(d?.release_id||''));
 const need=(ok,code)=>{if(!ok)throw Error('KRM_WEB_MAIN_'+code);};
 export function assertMainWebForward(d){
   if(!isMainWebForward(d))return;

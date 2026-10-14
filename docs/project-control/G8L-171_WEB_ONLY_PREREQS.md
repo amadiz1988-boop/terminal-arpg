@@ -14,7 +14,7 @@ PRE_IMPLEMENTATION_REUSE_GATE = REUSE_EXISTING。pin、isolated-index commit-tre
 
 ## 工具與證據邊界
 
-`krm-web-main-pin.mjs` 僅接受固定 Web SHA、`PC10_G8L169_WEB6B18_FORWARD_YYYYMMDD`、原 HUNT owner、HP60 FINALIZED 前代與 WEB mutation scope。named pin 的 ref 必須 main，SHA／fingerprint 與 release 相同；歷史交易維持原 ref 及 admission。
+`krm-web-main-pin.mjs` 的歷史 main 路徑綁定固定 Web SHA `6b189292` 與 `PC10_G8L169_WEB6B18_FORWARD_YYYYMMDD`；新 main 路徑限定 gacha `WEB_PRIVATE_ADD`，Web/tooling 為同一小寫 40 碼 SHA，Web ref 精確為 `refs/heads/pin/gacha-web-<sha8>`，交易前綴為同 SHA 的 `WEB<sha4>`。兩者保留原 HUNT owner、canonical-dashboard、HP60 FINALIZED/fence41 及 Native SHA；歷史 WEB_ONLY 保留 assets 與 WEB mutation scope，新 gacha 使用新增 assets 與 WEB/ASSETS mutation scope。named tooling pin 的 ref 必須 main，SHA／fingerprint 與 release 相同；其餘非 gacha WEB_ONLY 維持原 tooling ref 及 admission。
 
 `krm-web-authority-publication.mjs pin|prepare|publish` 沒有 digest 參數。prepare 重讀 hash-bound release，重算完整 inventory／source changes／rollback preimages，驗證私有 manifest／package 及完整前代；再跑原 `validateToolingAuthority`。publish 重驗上述 bytes、live baseline、main 與 authority parent，只發布那一份 exact proposal。競爭更新拒絕，無自動 retry、force 或 rebase。
 
