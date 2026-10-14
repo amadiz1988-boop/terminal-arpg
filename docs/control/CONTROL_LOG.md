@@ -1,3 +1,17 @@
+## 2026-10-14T11:46:27.127+08:00 | G8L-171 | PR_A REVIEW FIX START / OPTION B
+
+model=gpt-6.1-sol effort=ultra，來源 launch.ps1。PR65 head d8afaeae9a6db62ca845228ce3b08d0d5e2f3f9a 已普通 push，完整 LOCAL_CI_PASS 531/0/1。CONTROL_LOG 52787b67846429bfefdc4e99cc1ce01988ad67af 的同 head Opus delta 為 NOT CLEAN；未合併、未授權、未關閉。
+
+範圍卡：原需求為單一失敗交易 CLOSE。驗收為所有 findings 有處置、同 head CI 與 Opus CLEAN、Production 證據不改。問題為兩項 MEDIUM 鎖風險及一項 LOW 測試缺少錯誤碼。最小解僅修 precheck 的鎖一致性、補精確測試。預估兩檔約15至25行；不新增接管、回收、kill 測試、其他交易或部署。
+
+MEDIUM 1 = NO_FIX，採原 review 6160243456 的方案(b)，亦依本次 delta 最後段條件。接受數秒窗口真 kill／斷電時原鎖與CAS前綴留存並 STOP_RECOVER；禁止自動重跑或接管。執行前唯讀確認 executor.lock.json 完全不存在，已記錄 c9a623b8／PR6160259362；外部唯讀 checker 已改為任何 executor lock 存在即 STOP。
+MEDIUM 2 = FIX_MINIMAL，precheck 也拒絕任何 executor.lock.json，包括死 PID，與 close reclaimStale:false 一致；補讀取無寫入與原鎖 bytes 保留測試。close 的既有鎖機制與 CAS 不變。
+LOW = FIX_MINIMAL，缺少 sealed SQL contract 的 assert.rejects 比對既有精確錯誤碼，避免無關錯誤通過。
+
+工作分支 fix/G8L-169-gacha-predispatch-close 保留，追蹤卡依管家移至 G8L-171，PR Refs G8L-169 保留。新工作 SHA／push／CI 尚未執行；CONTROL_LOG 先 push，再同文 Linear。Production 寫入／close／restart／authority publication=0。全專案活躍分支完整數未確認；已知5條開啟PR、完整遠端311條，保留所有其他owner。
+
+NEXT：最小修正 → 直接驗證 → UTF-8 commit -F／普通push → 全本機CI → 更新READY，請Opus以已選方案(b)覆核同 head；CLEAN前保持停止合併。Refs G8L-169。
+
 ## 2026-10-14T11:41:30.461390+08:00 | G8L-191 / G8L-193 | FIX2 START
 
 來源：g191-193-fix2-run/PROMPT.md 全文、afk-loop-fix-run/RESULT.md、Web PR #64 comment 6160120717。沿用指定 Web／Native 工作樹；不新增 worktree。
