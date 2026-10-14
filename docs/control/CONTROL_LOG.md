@@ -1,3 +1,13 @@
+## 2026-10-14T13:19:09.634+08:00 | G8L-171 | PR-B Web #66 MERGE DONE
+
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/66 已經核准 GitHub connector 合併；exact reviewed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，merge SHA 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
+- 远端 main 核讀為 4a5a41aa4ec87c350b31660c14b4cc28432b47bd；產品分支 fix/G8L-171-prb-observed-diagnostics 已由 GitHub 刪除，沒有直接 push main 或 force push。
+- MERGE START CONTROL_LOG 014f1dbc460850b021d113f0ba5973ce3cb25567；Linear 989c21e3-53f2-4a97-a411-1465f8061c0e 同文核讀 PASS；PR 授權 comment 6161483231。
+- LOCAL_CI_PASS = 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，552 PASS／0 FAIL／1 SKIP，直接 47 PASS；Opus exact-head CLEAN comment 6161447164。
+- Production close／部署／重啟尚未執行。下一步先唯讀檢查 executor.lock.json／pid 35788 與原基線，任一鎖存在即 STOP；合併後 clean verifier 重新登錄 authority，再 fresh precheck、同步 CLOSE START、同交易 close 一次。
+- 未推送：保留 CI pycache 和 run 證據；全專案進行中分支數未確認。產品分支本機待安全退休，不刪除受自動審核保護的 pycache。
+
+
 ## 2026-10-14T13:17:54.628+08:00 | G8L-171 | PR-B Web #66 MERGE START
 
 - 工作：observed() 拒絕診斷；model=gpt-6.1-sol effort=ultra service_tier=default（本 run launch.ps1 實錄）。
