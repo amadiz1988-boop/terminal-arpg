@@ -1,3 +1,13 @@
+## 2026-10-15 01:58:03 +08:00 | 開始
+- Linear 任務：G8L-233
+- 做了什麼：開始正式機來源基準唯讀盤點，核對指定 Native、Web、前端、public/ro 與設定檔的 SHA256、Git 來源及部署紀錄。public/ro 按目錄彙整；model=gpt-6-astra effort=medium（本 session turn_context）。
+- 動到的分支和 commit SHA：沿用 docs/G8L-178-pc10-handoff，目前 HEAD 7589023ae07ff6eae1ac654d62b8394fe725521f；報告尚未修改。共用日誌分支 control-log。
+- 推送結果：工作文件尚未提交或推送；本筆日誌推送結果於執行後核對。
+- 有沒有部署：沒有，正式環境只讀。
+- 測試結果：沒跑；本次以檔案雜湊、Git 物件及收據比對驗證。
+- 下一步打算做什麼：START 日誌與 Linear 同步成功後，盤點並寫入 docs/control/PROD_BASELINE.md，來源證據不足填查不到。
+- 需要使用者決定的事：無
+
 ## 2026-10-15T01:50:05+08:00 | G8L-229 | START 單項部署段套用 astra FIX_MINIMAL（docs/G8L-229-single-item-deploy）
 - 依 astra-deploy-skill-v2-review-run\RESULT.md，只把標 FIX_MINIMAL 的「建議 v2 修訂版全文」九步、回滾與範圍說明換進 AGENTS.md 單項部署段（取代原七步＋回滾）。
 - 不做 RETURN_TO_USER（三句 ALTER guard／migration、launcher Force／假 MAP_READY／child 退出、啟動 env 日誌）。
