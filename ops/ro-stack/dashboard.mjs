@@ -30,6 +30,9 @@ import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, 
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
+import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
+import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { serveAuctionMedia } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
@@ -1421,6 +1424,7 @@ async function withAvailableCareerTargets(identity, questRuntime, adapterId) {
 }
 
 const ownershipActions = new Set([
+  ...Object.keys(AUCTION_ACTIONS),
   'claim_agent',
   'release_agent',
   'start_farm',
@@ -1463,6 +1467,7 @@ const ownershipActions = new Set([
   PUBLIC_CHAT_ACTION,
 ]);
 const rolloutGatedActions = new Set([
+  ...Object.keys(AUCTION_ACTIONS),
   'claim_agent',
   'start_farm',
   'start_navigation',
@@ -4236,6 +4241,9 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 // ---------------------------------------------------------------------------
 
 
+const auctionService = createAuctionService({ sql, pool: databasePool.pool,
+  character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
+
 async function queueServiceEntryCommand(
   account,
   charId,
@@ -4326,6 +4334,15 @@ async function getOwnershipCommand(account, charId, commandId) {
     try { command.receipt = parseKafraReceipt(JSON.parse(decodeHexText(hex))); }
     catch { command.receipt = null; }
   }
+  if (Object.hasOwn(AUCTION_ACTIONS, command.action)) {
+    const receiptHex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    try {
+      command.receipt = parseAuctionReceipt(JSON.parse(decodeHexText(receiptHex)), {
+        commandId, action: command.action, charId, accountId: Number(account.accountId) });
+    } catch { command.receipt = null; }
+    if (command.receipt?.schema === 'g8l-auction-close-v1')
+      command.recordReadback = await auctionService.closeReadback(account, command.receipt);
+  }
   return command;
 }
 
@@ -4381,6 +4398,9 @@ async function queueOwnershipCommand(
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
     // reaches this branch; the browser still never supplies route waypoints.
     payloadObject = serverResolvedPayload;
+  } else if (Object.hasOwn(AUCTION_ACTIONS, action)) {
+    try { payloadObject = auctionCommandRequest(account, body).payload; }
+    catch (error) { throw new HttpError(422, error.message); }
   } else if (action === 'start_farm') {
     // MOB_SELECTION_REMOVED: the player selects a farm MAP only. No mobId is
     // required, generated or forwarded; AUTO_FARM chooses the monster.
@@ -4685,7 +4705,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
+    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
   );
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -11651,6 +11671,30 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, await playerWorldMapAvailability(account), {
         'cache-control': 'private, no-store',
       });
+    }
+    if (url.pathname === '/api/auction' && request.method === 'GET') {
+      try { return json(response, 200, await readAuctionEntry(sql, account), { 'cache-control': 'private, no-store' }); }
+      catch (error) { throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
+    }
+    if (url.pathname.startsWith('/api/auction/')) {
+      try {
+        if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
+          return json(response, 200, await auctionService.summary(account));
+        if (url.pathname.startsWith('/api/auction/assets/') && ['GET', 'HEAD'].includes(request.method))
+          return await serveAuctionMedia(request, response, decodeURIComponent(url.pathname.slice('/api/auction/assets/'.length)));
+        if (url.pathname === '/api/auction/snapshot' && request.method === 'GET') {
+          let filter;
+          try { filter = JSON.parse(url.searchParams.get('filter') || '{}'); }
+          catch { throw new HttpError(422, 'AUCTION_FILTER_INVALID'); }
+          if (!filter || typeof filter !== 'object' || Array.isArray(filter)) throw new HttpError(422, 'AUCTION_FILTER_INVALID');
+          return json(response, 200, await auctionService.snapshot(account, filter));
+        }
+        const method = { '/api/auction/watch': 'watch', '/api/auction/mail/meta': 'mailMeta', '/api/auction/mail/text': 'sendText' }[url.pathname];
+        if (method && request.method === 'POST') return json(response, 200, await auctionService[method](account, await requestBody(request)));
+        throw new HttpError(404, 'auction_route_not_found');
+      } catch (error) {
+        throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE');
+      }
     }
     if (url.pathname === '/api/config' && request.method === 'GET')
       return json(response, 200, await readPlayerConfig(account));
