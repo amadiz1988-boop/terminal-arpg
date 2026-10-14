@@ -1,3 +1,10 @@
+## 2026-10-14T22:10:16+08:00 | G8L-222 | START 補給負重滑桿依使用者 22:08 裁定修正
+
+model=claude-opus-5-5 effort=medium（Claude Code session，依任務檔 slider-222-task.md）。
+分支 feat/G8L-222-supply-weight-slider-ui（PR #78），起點 head e7d8d87d。
+工作：hunt-settings.js 拖曳期間改以目前 supplyWeights 增量計算，取代拖曳起點快照；規則：往左不影響其他、僅往右超過上限時等比回縮其他、總和可低於上限。補 scripts/test-supply-weight-alloc.mjs 三規則與手勢序列測試；重拍 poc preview 桌面與 390px 截圖。
+未部署、未合併、未碰正式機。Linear 留言：本 session 無 Linear 工具，尚未執行。
+
 ## 2026-10-14T22:09:07+08:00 | G8L-216 | G8L-216: PR 76 F1 修正 RESULT（restoreData 拋錯改回報 FAILED_ROLLBACK_PENDING，claude-opus-5-5）
 
 - 執行者：Claude Code CLI，model claude-opus-5-5。START：CONTROL_LOG 7a8134bf；Linear 無可用工具，START 原文存於 C:/Users/Administrator/.codex/deploy-216-linear-START.md。
