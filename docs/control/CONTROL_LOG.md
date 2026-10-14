@@ -1,3 +1,15 @@
+## 2026-10-14T14:11:27.538039+08:00 | G8L-202 | LOCAL CI RESULT
+
+- G8L-202 本機測試／CI 工具修復完成。Native 分支 fix/G8L-202-native-ci-baseline，exact HEAD a372fd69b49cce755ab58a3614c5f233f3c2948a，僅本機提交，未推送分支、未開 PR。
+- 乾淨 origin/main efd82db5834a6e0460764f32c7e3fbd76431230b：84 入口、64 PASS、20 FAIL；乾淨 exact HEAD：相同 84 入口、84 PASS、0 FAIL。20 個既有失敗逐項通過，Linear Part 2 為重複類別，未另加 10。Before/after 初始 status 空白、tracked_source_unchanged=true。
+- 修復根因：owning .inc 搬移與函式擷取邊界、現行授權／defer／policy signatures、過期 C++ doubles、已接受 fixed World Tree／shared Hub／inline-Zeny 契約、reset 後失效參考及 compiler raw bytes。24 個 tools 檔案，259 行新增／101 行刪除；src、conf、db、npc、sql-files、3rdparty 與建置專案無差異。
+- Canonical wrapper 13/13 PASS；stderr 負向回歸保留 child exit=23、完整 13 筆結果及 suite 非零，沒有吞掉失敗。乾淨 Release x64 全 solution Rebuild exit=0，351.606 秒；初始 .vs 與 server binaries 不存在，四個產物大小／SHA-256 已保存。Production 寫入、遊戲服務啟動、部署均為 0。
+- 4 個依賴指定外部輸入的情境維持 NOT RUN：NativeLoader、generated registry、g138_cash_fence、g138_baseline_delta，不計入上述 84 個入口，也未偽造輸入或 PASS。
+- 遊戲行為待決為既有 G8L-207：legacy teleport 在確認回覆遺失時的退款／普通 save 持久化反例保留；G8L-202 沒有改行為或啟用 atomic mode。Native owner 決定正式處理；Live Player、Browser 及 Production acceptance 未執行。
+- UTF-8 RESULT.md 已寫於 C:/Users/Administrator/.codex/worktrees/g202-ci-baseline-run/RESULT.md，含逐項根因／review 處置、exact HEAD、命令／環境、before/after、Release 與全部 CONTROL_LOG SHA。原 START 6d26ed854931030c75a258cfb6a7281ffd58b4d8、基線決策 2726875c55744548d87029fed0ba1148235586d5、接續 5bd1454292c4e931bfa829a54ea327f37f4af41b 均沿用；本次 RESULT SHA 在提交後補入該檔。本筆推送後同文同步 Linear G8L-202。
+- 未接觸禁止的卡片、PR、Claude 來源或工作目錄；repo 原有未追蹤項目保留，沒有納入提交。git diff --check PASS；原始驗收成立，範圍內測試／工具缺陷均已處置，停止施工並交付。
+
+
 ## 2026-10-14T14:09:32+08:00 | G8L-191 | Opus 複審與專案管家裁定
 
 14:05 Opus 複審與專案管家裁定：
