@@ -1,3 +1,14 @@
+## 2026-10-14T20:51:24.170+08:00 | G8L-106 | PR #12 exact-head admin merge START
+
+狀態：MERGE START。model=gpt-6.1-sol effort=ultra service_tier=default；owner=n12-review-run。
+授權：專案管家 20:15 派工，CLEAN 時合併 Native PR #12；使用者 08:49 授權，以本機 CI 代替。
+VERDICT=CLEAN，HIGH=0／MEDIUM=0／LOW=1（README 5% min/max 說明缺漏，NO_FIX）。本窗本機 CI：YAML 192/192＋241/241；fixture 26/26；突變負向 4/4；Native solution 3/3；card synthesis 75/75，source guard PASS；hosted 未當 PASS。
+CONTROL_LOG RESULT=d63b6fb5250dbfad33996645dfa30ff2b8229fef（已 push/readback，conflict markers=0）；Linear RESULT=4dbc9575-54ef-4e7f-846d-89c924734cdb；PR review comment=6168742626。
+已重讀本 run DECISIONS_1911.md、DECISIONS_2013_FREEZE.md、DECISIONS_2015.md 與目前 worktrees 最新修改 afk-triage-run/DECISIONS_2046.md。Web main 凍結與 AFK 恢復指令均有各自範圍，未禁止 Native repo/#12 合併。
+PR #12 目前 OPEN／MERGEABLE，head=22d26da5968693e4baa1e348947dc540d8216669，base=def4c7dfeeff6e6447d232df9150274dd55de54e。合併前一刻再次讀最新 DECISIONS 與 exact head。
+沿用 Native repo 的 merge commit 方式（近期 #11/#7 main commit 皆雙親）；本條 log push 成功後，先在 PR 留指定授權原句，再執行 gh pr merge 12 --merge --admin --match-head-commit 22d26da5968693e4baa1e348947dc540d8216669。
+不部署、不碰正式機、不改作者分支、不 force。合併成功後以 merged=true、實際 merge SHA 與遠端 main 核對，寫 MERGE DONE 並 push，再貼 Linear。
+
 ## 2026-10-14T20:51:06.891+08:00 | G8L-171、G8L-212、G8L-105 | RESULT BLOCKED fence43-r4 第二次隔離測試失敗
 
 model=gpt-6.1-sol effort=ultra。依專案管家20:39裁定，停止於步驟1。20:47:53.518+08:00確認其他 KRM executor/test 程序為零，證據 poll-009.json；此前每30秒輪詢，等待其他 KRM suite 自然結束，沒有 kill 任何程序。
