@@ -1,3 +1,14 @@
+## 2026-10-14T16:30:30+08:00 | G8L-197 | Web PR #69 sol 差異複審修正 RESULT
+
+Refs G8L-197
+
+時間：2026-10-14T16:30:30+08:00（台灣時間）。執行者：Claude Cli 管家（Claude Code CLI model=claude-opus-5-5 effort=medium）。START 2ec068fb。分支 fix/G8L-197-merchant-reason-messages：e5b8c2d2 → **b6d768675443e97d2284a11c5912083830896188**（普通 push，commit 時間 16:27）。
+- H1 修正：world-tree-return.mjs:39-45 definitiveRefusal 改白名單；只有 4xx（排除 408/425/429）且帶具名 reasonCode（如 WORLD_MAP_BUSY）才算業務拒絕，解鎖並清 id。所有 5xx（含 JSON 502/504、帶 code 的 503）、gateway/proxy（Bad Gateway、HTTP n、HTML）、403 Forbidden 文字、429、傳輸中斷一律為未知結果：維持鎖、保留 pending requestId、同 id 重送。命令收據 REJECTED/FAILED/CANCELLED 仍為終止。service-entry-session.mjs:103 已用 [403,409,422] 白名單、teleport-lock 不判 HTTP，無同類缺口。
+- M1 修正：dashboard.mjs:3726-3737 findDurable 依序讀同一 requestId 的 teleport、switch-stop、衍生 stop；stop 為終止拒絕時重播原 409 與 reasonCode，不排傳送、不 cancel。:3756-3783 重播時沿用既有 stop 列，fence 改 farmOperations.run(allowStopped)，不再重複 cancel。
+- 測試（真實 serviceRequest + 隔離 fetch；vm 載入真實 queueManualRainbowIntent/Once + farm-operation-lifecycle）：teleport-lock 23/23 PASS（新增 JSON 502/504、非 JSON 502、503、500 維持鎖同 id 重送；4xx reasonCode 解鎖；REJECTED stop 重啟回 409、teleports=0、真實 cancelCalls=1、stopRows=1；QUEUED stop 重啟 cancelCalls=1、stopRows=1、teleports=1，再重啟 DUPLICATE）。反向驗證：換回 e5b8c2d2 程式碼新增 5 項皆 FAIL。entry-points 13 checks、messages 54 codes、context 14/14、g112 manual rainbow 50 scenarios（順修切片）、world-map-teleport、auto-farm-same-map-start PASS。npm test 133/133 PASS（本次 G8L-158 素材測試未逾時）。
+- 本機 canonical CI（Native 固定 efd82db）：16 支 11 PASS/5 FAIL，失敗名稱與 exit 與 main 4a5a41aa 基準一致（test-web-full-production-superset、test-world-map-supply-cutover、test-ro-skill-tree-layouts、test-ro-skill-icons、test-admin-quarantine-recovery），無新增失敗。merchant-chain（native-reference 缺 hub.json）與 gacha-web（私有素材不在 Git）為既有環境 setup 失敗。
+- Native 補給中斷與 M2 Native 計價仍依 fence43 後續線處理。未讀 Production、無 force push／push main／merge（gacha freeze）。
+請 Codex sol 對 e5b8c2d2..b6d76867 做唯讀差異複審。
 ## 2026-10-14T16:26:13+08:00 | G8L-212 | 例外：#72 分支 claude/g8l-212-mobile-viewport 不符命名規則，急件不改名；合併後照規定 archive tag 並刪分支；model=grok-bot-executor effort=n/a
 
 Refs G8L-212
