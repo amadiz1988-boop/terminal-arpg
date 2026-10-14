@@ -1,3 +1,8 @@
+## 2026-10-15T02:49:18+08:00 | G8L-28 / G8L-229 | MERGE DONE PR #92 → main c6a65dbd；MERGE START PR #90（head 2135d453）
+- #92：GitHub 連接器 merge（match head 3f14ec0f）→ c6a65dbda105e8b8217a4d30634619dc8d890465。
+- #90 商人 9 類對齊交接包：先前 Sonnet 複審 CLEAN、測試通過；使用者 02:45 同意合併並與 G8L-222 後端一起上線；專案管家 02:46 選 A。
+- 經 GitHub 連接器合併；合併後依新 AGENTS.md 手動單項部署（另記 DEPLOY START）。不 force。
+
 ## 2026-10-15T02:48:48+08:00 | G8L-229 | MERGE START PR #92 → main（head 3f14ec0f）
 - model=claude-sonnet-5-5 effort=medium（run2.cmd 命令列）獨立複審 9a4677cb..3f14ec0f：VERDICT: CLEAN；F1–F6 與重複標題已修，AGENTS.md 398 行，無 R3_AGENTS_LINE_LIMIT，diff --check 無輸出，與 deploy skill v2 無矛盾。報告 C:\Users\Administrator\.codex\r92\REPORT2.md
 - 授權：專案管家 02:46 選 A（#92 CLEAN 即合併）；PR 只改 3 個文件檔。Codex 02:46 MERGE BLOCKED 所列 CI 差異為 ro-world diagnostic 5000ms timeout，與本 PR 文件變更無關（CI source/tests 與 main 相同），依專案管家指示合併並照實記錄。
