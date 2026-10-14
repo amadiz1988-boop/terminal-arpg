@@ -232,7 +232,7 @@ export function preflightRelease({release,authority,snapshot,candidateRoot,execu
 export function fixedExecutorIdentity(root){
   const pending=['ops/ro-stack/krm-web-authority-publication.mjs','ops/ro-stack/krm-release-executor.mjs','ops/ro-stack/krm-web-only-executor.mjs',
     'ops/ro-stack/krm-release-data.mjs','ops/ro-stack/deploy-dashboard-manifest.ps1',
-    'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/governance-json.ps1',
+    'ops/ro-stack/krm-dashboard-phase.ps1','ops/ro-stack/krm-dashboard-web-only.ps1','ops/ro-stack/krm-dashboard-web-gate.mjs','ops/ro-stack/governance-json.ps1',
     'ops/ro-stack/job-breakaway-launch.ps1','ops/ro-stack/dashboard-caller-job.ps1','ops/ro-stack/dashboard-service.ps1',
     'ops/ro-stack/native-runtime-adapter.ps1','ops/ro-stack/krm-session-runner.ps1',
     'ops/ro-stack/runtime-procdump-sidecar.lib.ps1','ops/ro-stack/runtime-incident.lib.ps1','ops/ro-stack/procdump-process-identity.ps1',

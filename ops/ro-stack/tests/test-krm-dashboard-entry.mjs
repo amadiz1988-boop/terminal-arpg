@@ -5,6 +5,7 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import {dashboardManifestArgs,readDashboardEntryParameters,assertDashboardEntryArguments} from '../krm-dashboard-entry.mjs';
+import {classifyToolingDiff} from '../krm-tooling-continuation.mjs';
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'krm-entry-contract-'));
 const options={manifest:'manifest.json',root:'C:/isolated',owner:'fixture-owner',transactionId:'fixture-tx',v2:true};
@@ -15,6 +16,12 @@ const fixture=(name,parameters)=>{
 };
 const common='[switch]$Deploy,[switch]$Rollback,[string]$Manifest,[string]$ProductionRoot,[string]$OwnerTaskId';
 try {
+  await test('the exact Web-only PowerShell adapter is tooling and look-alikes remain refused',()=>{
+    const actual='ops/ro-stack/krm-dashboard-web-only.ps1';
+    assert.equal(classifyToolingDiff([actual],{}).tooling_only,true);
+    for(const name of [actual+'.bak',actual.replace('web-only','web-other')])
+      assert.deepEqual(classifyToolingDiff([name],{}).rejected,[{path:name,reason:'NOT_TOOLING'}]);
+  });
   await test('real Web-only PowerShell payload uses the owned run root, tuple receipts and rollback preimages',{skip:process.platform!=='win32'},()=>{
     const script=new URL('./test-krm-web-dashboard.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
     const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,encoding:'utf8',timeout:30000});
