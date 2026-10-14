@@ -1,3 +1,19 @@
+## 2026-10-14T23:01:57.000+08:00 | G8L-103 | RESULT PR #80 本機 CI 未通過，停止合併與部署
+
+model=gpt-6.1-sol effort=ultra，來源本 run launch.ps1；START CONTROL_LOG 5ad02ed5e4b1779ee3c85f81c4e8afda80272b86 已由管家推送並同步 Linear。
+PR #80 分支 feat/G8L-103-login-self-register，已發布且本機 exact head 307543238a66fa389ad4c9aebe6debbe9b7416d7；本 run 未新增產品提交／推送。gh 在本 session 不可用，以核准 GitHub get_pr_info 連接器確認 head、open 狀態與 main base。使用者 08:49 授權以本機 CI 代替 GitHub CI；本次 CI 未全綠，admin merge 尚未執行。
+
+複審八檔未見可確認的新功能或安全缺陷。直接測試：前端 22、後端 21、Google OAuth 10 PASS。歷史三項 live 註冊測試在 base 已被 cf-ray/cf-connecting-ip 的註冊政策拒絕，處置 NO_FIX，未執行正式 DB 寫入。
+完整本機 CI：npm ci PASS；KRM 610 項（607 PASS、2 FAIL、1 SKIP）；unit 10 檔 146 PASS；structure budget、離線 player matrix、active entrypoint、diff --check PASS。lint FAIL：27 errors 位於四個本 PR 未改的既有測試檔。
+KRM 兩項 FAIL 為 HP60 rehearsal 及 this-checkout tooling continuation：固定 pin 4510056b..HEAD 包含本 PR 的八個功能／測試檔，實得 BLOCK／NOT_TOOLING，斷言期待 PASS／TOOLING_ONLY。沒有註冊 API 功能失敗證據；處置 RETURN_TO_USER，交原測試／工具 owner 處理，保留 KRM 分類保護與本 PR exact head，本 run 不修工具或變更 head。
+
+DECISIONS 已盤點：20:13 FREEZE 被 fence43-r3-deploy-run/DECISIONS_2235.md 明文解除；deploy-precheck-run/DECISIONS_2241.md 的限制只適用 G8L-216。本 run 因 CI 未通過而未進入合併，未寫 MERGE START、未執行任何合併。若後續續作，合併前須再次 fresh DECISIONS/head 檢查。
+部署依賴預檢、plan、execute、rollback、Browser/live acceptance：NOT_RUN；merge SHA、部署 SHA：無本次結果。RO_PASSWORD_LOGIN_ENABLED 未修改，實際 runtime 值未量測。Production 寫入、服務 restart、程序 kill、玩家資料操作：0。
+map-server 於 2026-10-14T23:00:53+08:00 唯讀確認 ONLINE：canonical executable PID 6900，state map.id=6900，127.0.0.1:5122 listener 同 PID；同 process stdout 第 379 行 ready，第 385 行 Successfully logged on to Char Server。
+證據留 pr80-run：PR80_REVIEW.md、PR80_CI_RESULT.json、PR80_*_CI.log、PR80_MAP_STATUS.json；RESULT.md 與 BLOCKED.txt 隨本次結果寫入。全專案進行中分支數未確認。未推送產品修改／提交：0；本機報告與 CI 產物不納入 exact-head 產品提交。日誌自身最終 SHA／推送與 Linear 同文結果在本次 RESULT.md 與對話回報，不遞迴補記。
+
+Refs G8L-103
+
 ## 2026-10-14T23:02:21+08:00 | G8L-220 | START 管理員救援前端 admin-rescue-run 接 storable、manifest、截圖、開 PR
 - 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
 ## 2026-10-14T23:03:19+08:00 | G8L-112 | MERGE DONE Native PR #15 → main e2557f45
