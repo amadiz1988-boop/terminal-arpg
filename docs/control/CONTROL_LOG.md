@@ -1,3 +1,8 @@
+## 2026-10-14T20:36:37+08:00 | G8L-216 | G8L-216: PR 76 合併最新 main 解衝突 START（claude-opus-5-5）
+
+- 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）；分支 fix/G8L-216-deploy-simplify（現 head fa7235f0）合併 origin/main 6678ce85。授權：專案管家 20:36 指示。
+- 範圍：merge（不 rebase、不 force push）；預檢衝突只有 ops/ro-stack/krm-rehearsal.mjs 的 CONTINUATION_SELF_CHECK_PIN；需要時另開 re-pin commit；依序跑工具測試、vitest、完整 KRM（最新 main vs 新 head）；完成後請 sol 審最新 head。
+- 不做：不讀正式機目錄、不全檔案系統搜尋、不讀或輸出帳密、不用本機憑證呼叫 GitHub API、不 push main、不 merge PR、不部署正式機。
 ## 2026-10-14T20:35:12+08:00 | G8L-216 | G8L-216: PR 76 修正 sol 第二輪 7 HIGH＋1 MEDIUM RESULT（claude-opus-5-5）
 
 - 執行者：Claude Cli 管家（Claude Code CLI，model claude-opus-5-5，effort medium）。START：CONTROL_LOG 022abd45、Linear bf348317。依據：sol 審查 ce170a0d（issuecomment-6167502123）。
