@@ -60,14 +60,17 @@ try {
   $result.sha256 = (Get-FileHash -LiteralPath $privateDump -Algorithm SHA256).Hash.ToLowerInvariant()
   $stage = 'DUMP_MISMATCH'
   if ($ExpectedSha256 -ne $result.sha256) { throw 'DUMP_MISMATCH' }
-  if (-not [RestoreDumpScope]::Validate($privateDump, [string[]]$Tables)) { throw 'DUMP_MISMATCH' }
+  $scope = [RestoreDumpScope]::Check($privateDump, [string[]]$Tables)
+  if ($scope -eq 'SYNTAX') { $stage = 'DUMP_UNSUPPORTED_SYNTAX'; throw 'DUMP_UNSUPPORTED_SYNTAX' }
+  if ($scope -ne 'OK') { throw 'DUMP_MISMATCH' }
   $stage = 'CLIENT_UNAVAILABLE'
   $executable = (Get-Command $MysqlPath -CommandType Application).Source
   $stage = 'CREDENTIAL_FILE_FAILED'
   $optionFile = [IO.Path]::Combine($credentialDirectory, 'client.cnf')
   Write-OptionFile $optionFile $settings $utf8
   $stage = 'RESTORE_FAILED'
-  $arguments = @("--defaults-file=$optionFile", '--default-character-set=utf8mb4', '--batch', '--binary-mode', '--skip-named-commands', '--no-auto-rehash', '--local-infile=0', $settings.database)
+  # Pin the session sql_mode to the mode the validator tokenizes under (backslash escapes active); the server default is not trusted.
+  $arguments = @("--defaults-file=$optionFile", '--default-character-set=utf8mb4', "--init-command=SET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO'", '--batch', '--binary-mode', '--skip-named-commands', '--no-auto-rehash', '--local-infile=0', $settings.database)
   $exit = Invoke-Client $executable $arguments $TimeoutSeconds $privateDump
   if ($null -eq $exit) { $stage = 'RESTORE_TIMEOUT'; throw 'RESTORE_TIMEOUT' }
   if ($exit -ne 0) { throw 'RESTORE_FAILED' }

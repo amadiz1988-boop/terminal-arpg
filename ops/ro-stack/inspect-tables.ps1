@@ -25,7 +25,9 @@ function New-ReadOnlySql([string[]]$Statements) {
 }
 
 # Runs one read-only batch through the private option file; returns stdout lines.
-function Invoke-ReadOnlyBatch([string]$Sql, [string]$Name) {
+# With -Tolerate a client error is not fatal: it returns $null and leaves the MariaDB error number in $script:clientErrno.
+function Invoke-ReadOnlyBatch([string]$Sql, [string]$Name, [switch]$Tolerate) {
+  $script:clientErrno = $null
   $sqlPath = [IO.Path]::Combine($credentialDirectory, $Name + '.sql')
   [IO.File]::WriteAllText($sqlPath, $Sql + "`n", $utf8)
   $out = ''; $err = ''
@@ -37,9 +39,23 @@ function Invoke-ReadOnlyBatch([string]$Sql, [string]$Name) {
     if ($out.Contains($needle) -or $err.Contains($needle)) { throw 'SECRET_IN_OUTPUT' }
   }
   $script:stage = 'INSPECT_FAILED'
-  if ($exit -ne 0) { throw 'INSPECT_FAILED' }
+  if ($exit -ne 0) {
+    if ($Tolerate -and $err -match 'ERROR (\d{1,5})') { $script:clientErrno = [int]$Matches[1]; return $null }
+    throw 'INSPECT_FAILED'
+  }
   return @($out -split "`n" | ForEach-Object { $_.TrimEnd("`r") } | Where-Object { $_ -ne '' })
 }
+
+# One COUNT(*) per call; returns @{ count = <int64 or $null>; errno = <int or $null> }.
+function Get-RowCount([string]$Table) {
+  $lines = Invoke-ReadOnlyBatch (New-ReadOnlySql @("SELECT 'N', '$Table', COUNT(*) FROM ``$database``.``$Table``;")) 'count' -Tolerate
+  if ($null -eq $lines) { return @{ count = $null; errno = $script:clientErrno } }
+  $f = @($lines)[0].Split("`t")
+  if (@($lines).Count -ne 1 -or $f.Count -ne 3 -or $f[0] -cne 'N' -or $f[1] -cne $Table -or $f[2] -cnotmatch '\A[0-9]+\z') { throw 'INSPECT_FAILED' }
+  return @{ count = [int64]$f[2]; errno = $null }
+}
+# MariaDB privilege errors: 1044 db access denied, 1142 table command denied, 1143 column command denied, 1370 routine denied.
+$privilegeErrors = @(1044, 1142, 1143, 1370)
 
 try {
   if ($Tables.Count -eq 0) { throw 'INVALID_INPUT' }
@@ -96,7 +112,8 @@ try {
   foreach ($line in $metadata) {
     $f = $line.Split("`t")
     if ($f[0] -ceq 'T' -and $f.Count -eq 4) {
-      if ($f[3] -ceq 'BASE TABLE') { $info[$f[1].ToLowerInvariant()] = [ordered]@{ engine = $f[2]; columns = @() } }
+      $kind = if ($f[3] -ceq 'BASE TABLE' -or $f[3] -ceq 'VIEW') { $f[3] } else { 'UNKNOWN' }
+      $info[$f[1].ToLowerInvariant()] = [ordered]@{ kind = $kind; engine = $f[2]; columns = @() }
     } elseif ($f[0] -ceq 'C' -and $f.Count -eq 8) {
       $key = $f[1].ToLowerInvariant()
       if ($info.ContainsKey($key)) {
@@ -104,24 +121,45 @@ try {
       }
     } else { throw 'INSPECT_FAILED' }
   }
-  # Batch 2: row counts for the tables that exist.
-  $present = @($Tables | Where-Object { $info.ContainsKey($_.ToLowerInvariant()) })
+  # Batch 2: row counts for visible base tables. A privilege error on the batch is isolated per table.
+  $baseTables = @($Tables | Where-Object { $info.ContainsKey($_.ToLowerInvariant()) -and $info[$_.ToLowerInvariant()].kind -ceq 'BASE TABLE' })
   $counts = @{}
-  if ($present.Count -gt 0) {
-    $countLines = Invoke-ReadOnlyBatch (New-ReadOnlySql @($present | ForEach-Object { "SELECT 'N', '$_', COUNT(*) FROM ``$database``.``$_``;" })) 'counts'
-    foreach ($line in $countLines) {
-      $f = $line.Split("`t")
-      if ($f.Count -ne 3 -or $f[0] -cne 'N' -or $f[2] -cnotmatch '\A[0-9]+\z') { throw 'INSPECT_FAILED' }
-      $counts[$f[1]] = [int64]$f[2]
-    }
-    foreach ($name in $present) { if (-not $counts.ContainsKey($name)) { throw 'INSPECT_FAILED' } }
+  $denied = @{}
+  if ($baseTables.Count -gt 0) {
+    $countLines = Invoke-ReadOnlyBatch (New-ReadOnlySql @($baseTables | ForEach-Object { "SELECT 'N', '$_', COUNT(*) FROM ``$database``.``$_``;" })) 'counts' -Tolerate
+    if ($null -ne $countLines) {
+      foreach ($line in $countLines) {
+        $f = $line.Split("`t")
+        if ($f.Count -ne 3 -or $f[0] -cne 'N' -or $f[2] -cnotmatch '\A[0-9]+\z') { throw 'INSPECT_FAILED' }
+        $counts[$f[1]] = [int64]$f[2]
+      }
+      foreach ($name in $baseTables) { if (-not $counts.ContainsKey($name)) { throw 'INSPECT_FAILED' } }
+    } elseif ($privilegeErrors -contains $script:clientErrno) {
+      foreach ($name in $baseTables) {
+        $one = Get-RowCount $name
+        if ($null -ne $one.count) { $counts[$name] = $one.count }
+        elseif ($privilegeErrors -contains $one.errno) { $denied[$name] = $true }
+        else { throw 'INSPECT_FAILED' }
+      }
+    } else { throw 'INSPECT_FAILED' }
+  }
+  # Names absent from information_schema: missing, or present but invisible to this account. One probe each.
+  $absent = @{}
+  foreach ($name in @($Tables | Where-Object { -not $info.ContainsKey($_.ToLowerInvariant()) })) {
+    $one = Get-RowCount $name
+    if ($null -ne $one.count) { $absent[$name] = [ordered]@{ exists = $true; kind = 'UNKNOWN'; privilegeError = $false; rowCount = $one.count } }
+    elseif ($one.errno -eq 1146) { $absent[$name] = [ordered]@{ exists = $false; kind = $null; privilegeError = $false; rowCount = $null } }
+    elseif ($privilegeErrors -contains $one.errno) { $absent[$name] = [ordered]@{ exists = $null; kind = 'UNKNOWN'; privilegeError = $true; rowCount = $null } }
+    else { throw 'INSPECT_FAILED' }
   }
   $result.tables = @($Tables | ForEach-Object {
       $key = $_.ToLowerInvariant()
       if ($info.ContainsKey($key)) {
-        [ordered]@{ name = $_; exists = $true; engine = $info[$key].engine; columns = @($info[$key].columns); rowCount = $counts[$_] }
+        $rowCount = if ($counts.ContainsKey($_)) { $counts[$_] } else { $null }
+        [ordered]@{ name = $_; exists = $true; kind = $info[$key].kind; privilegeError = [bool]$denied.ContainsKey($_); engine = $info[$key].engine; columns = @($info[$key].columns); rowCount = $rowCount }
       } else {
-        [ordered]@{ name = $_; exists = $false; engine = $null; columns = @(); rowCount = $null }
+        $a = $absent[$_]
+        [ordered]@{ name = $_; exists = $a.exists; kind = $a.kind; privilegeError = $a.privilegeError; engine = $null; columns = @(); rowCount = $a.rowCount }
       }
     })
   $result.status = if ($MockClientPath) { 'MOCK_SUCCESS' } else { 'SUCCESS' }

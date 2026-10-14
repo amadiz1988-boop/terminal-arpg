@@ -291,7 +291,7 @@ for (const [name,line] of [
 }
 test('restore rejects a backslash command at line start and statements hidden in a table body',()=>{
   assert.equal(runRestore('\\! calc\n'+goodDump).error,'DUMP_MISMATCH');
-  assert.equal(runRestore(goodDump.replace('  PRIMARY KEY (`id`)','  `x` int); DROP TABLE `inventory`; (')).error,'DUMP_MISMATCH');
+  assertRefused(runRestore(goodDump.replace('  PRIMARY KEY (`id`)','  `x` int); DROP TABLE `inventory`; (')));
   assert.equal(runRestore(goodDump.replace('  PRIMARY KEY (`id`)','\\! calc')).error,'DUMP_MISMATCH');
 });
 test('restore rejects control characters and a bare CR',()=>{
@@ -312,6 +312,8 @@ test('restore: MariaDB 12 multi-line INSERT, bare SET and COMMIT pass; statement
 });
 
 // Round 4: single-pass tokenizer allow-list (payloads from the round-3 review).
+// Hostile or unsupported table-body/closing text is always refused; the code says which kind.
+const assertRefused = (out) => assert.ok(['DUMP_MISMATCH','DUMP_UNSUPPORTED_SYNTAX'].includes(out.error),String(out.error));
 const inBody = (line) => goodDump.replace('  PRIMARY KEY (`id`)', line);
 const closing = (line) => goodDump.replace(') ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;', line);
 for (const [name,sql] of [
@@ -341,7 +343,7 @@ for (const [name,sql] of [
   ['BOM at start', '﻿'+goodDump],
 ]) {
   test(`restore rejects ${name}`,()=>{
-    assert.equal(runRestore(sql).error,'DUMP_MISMATCH');
+    assertRefused(runRestore(sql));
   });
 }
 test('restore accepts mysqldump closing options and _binary literals',()=>{
@@ -352,7 +354,7 @@ test('restore accepts mysqldump closing options and _binary literals',()=>{
 const body = (line) => goodDump.replace("  `name` varchar(40) DEFAULT 'a;b\\'c' COMMENT 'x;y',", line);
 for (const engine of ['MEMORY','CSV','FEDERATED','BLACKHOLE','MRG_MyISAM','SEQUENCE','ARCHIVE','InnoDB; DROP']) {
   test(`restore rejects forbidden engine ${engine}`,()=>{
-    assert.equal(runRestore(closing(`) ENGINE=${engine} DEFAULT CHARSET=utf8mb4;`)).error,'DUMP_MISMATCH');
+    assertRefused(runRestore(closing(`) ENGINE=${engine} DEFAULT CHARSET=utf8mb4;`)));
   });
 }
 for (const engine of ['InnoDB','MyISAM','Aria','innodb','ARIA']) {
@@ -380,7 +382,7 @@ for (const [name,sql] of [
   ['table body line without indentation', inBody('PRIMARY KEY (`id`)')],
 ]) {
   test(`restore rejects ${name}`,()=>{
-    assert.equal(runRestore(sql).error,'DUMP_MISMATCH');
+    assertRefused(runRestore(sql));
   });
 }
 test('restore accepts real mariadb-dump column, key and foreign-key forms',()=>{
@@ -399,6 +401,22 @@ test('restore accepts real mariadb-dump column, key and foreign-key forms',()=>{
     '  CONSTRAINT `fk1` FOREIGN KEY (`k`) REFERENCES `char` (`id`) ON DELETE CASCADE ON UPDATE SET NULL',
   ].join('\n'));
   assert.equal(runRestore(sql).error,'CLIENT_UNAVAILABLE');
+});
+// Genuine mariadb-dump forms outside the supported grammar get their own code so operators know why.
+for (const [name,sql] of [
+  ['FULLTEXT KEY', inBody('  PRIMARY KEY (`id`),\n  FULLTEXT KEY `k` (`name`)')],
+  ['JSON column CHECK', body("  `name` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`name`)),")],
+  ['JSON type', body('  `name` json DEFAULT NULL,')],
+  ['unsupported engine option', closing(') ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 WITH SYSTEM VERSIONING;')],
+]) {
+  test(`restore reports DUMP_UNSUPPORTED_SYNTAX for ${name}`,()=>{
+    const out=runRestore(sql);
+    assert.equal(out.error,'DUMP_UNSUPPORTED_SYNTAX');assert.equal(out.status,'FAILED');
+  });
+}
+test('restore keeps DUMP_MISMATCH for scope violations next to unsupported syntax',()=>{
+  assert.equal(runRestore(withLine('DROP TABLE IF EXISTS `inventory`;')).error,'DUMP_MISMATCH');
+  assert.equal(runRestore(inBody("  `a'` int) ENGINE=MyISAM; DROP TABLE x; -- '`")).error,'DUMP_MISMATCH');
 });
 test('restore failure writes RESTORE_FAILED.json without secrets',()=>{
   assert.equal(runRestore(goodDump,{sha:'0'.repeat(64)}).error,'DUMP_MISMATCH');
@@ -456,14 +474,16 @@ test('inspect: existing and missing tables, read-only statements only, no secret
   assert.equal(char.engine,'MyISAM');assert.equal(char.rowCount,28);
   assert.deepEqual(char.columns[0],{name:'id',type:'int(11)',nullable:false,default:'NULL',key:'PRI'});
   assert.equal(char.columns[1].nullable,true);
-  assert.deepEqual(result.tables[1],{name:'missing_one',exists:false,engine:null,columns:[],rowCount:null});
-  assert.equal(calls.length,2,'one metadata batch and one count batch');
-  assert.equal(calls[1].sql.match(/COUNT\(\*\)/g).length,2,'COUNT only for existing tables');
+  assert.equal(char.kind,'BASE TABLE');assert.equal(char.privilegeError,false);
+  assert.deepEqual(result.tables[1],{name:'missing_one',exists:false,kind:null,privilegeError:false,engine:null,columns:[],rowCount:null});
+  assert.equal(calls.length,3,'metadata batch, count batch, one probe for the absent name');
+  assert.ok(calls[2].sql.includes("'missing_one'")&&calls[2].sql.match(/COUNT\(\*\)/g).length===1);
+  assert.equal(calls[1].sql.match(/COUNT\(\*\)/g).length,2,'batched COUNT only for visible base tables');
   assert.ok(!calls[1].sql.includes('missing_one'));
 });
 test('inspect: all tables missing skips the count batch',()=>{
   const {p,result,calls}=runInspect({tables:['missing_a']});
-  assert.equal(p.status,0);assert.equal(result.tables[0].exists,false);assert.equal(calls.length,1);
+  assert.equal(p.status,0);assert.equal(result.tables[0].exists,false);assert.equal(calls.length,2,'metadata batch and one probe, no batched count');
 });
 for (const value of ['','char;DROP TABLE inventory','../char','char inventory','--all-databases','char-name','角色','char\n',"a'b",'a`b']) {
   test(`inspect rejects invalid table ${JSON.stringify(value)} before any client`,()=>{
@@ -471,6 +491,32 @@ for (const value of ['','char;DROP TABLE inventory','../char','char inventory','
     assert.notEqual(p.status,0);assert.equal(result.error,'INVALID_INPUT');assert.deepEqual(calls,[]);
   });
 }
+test('inspect: VIEW is reported as a view, not as missing, and is not counted',()=>{
+  const {p,result,calls}=runInspect({tables:['view_a','char']});
+  assert.equal(p.status,0,p.stderr);
+  const [view,char]=result.tables;
+  assert.deepEqual([view.exists,view.kind,view.privilegeError,view.engine,view.rowCount],[true,'VIEW',false,'',null]);
+  assert.equal(view.columns.length,2);
+  assert.deepEqual([char.exists,char.kind,char.rowCount],[true,'BASE TABLE',28]);
+  assert.equal(calls.length,2);assert.ok(!calls[1].sql.includes('view_a'),'no COUNT on the view');
+});
+test('inspect: an invisible table is a privilege result (exists unknown), distinct from a missing one',()=>{
+  const {p,result,calls}=runInspect({tables:['denied_a','missing_a','char']});
+  assert.equal(p.status,0,p.stderr);
+  assert.deepEqual(result.tables[0],{name:'denied_a',exists:null,kind:'UNKNOWN',privilegeError:true,engine:null,columns:[],rowCount:null});
+  assert.deepEqual(result.tables[1],{name:'missing_a',exists:false,kind:null,privilegeError:false,engine:null,columns:[],rowCount:null});
+  assert.equal(result.tables[2].rowCount,28);
+  assert.equal(calls.length,4,'metadata, count, one probe per absent name');
+});
+test('inspect: COUNT denied on a visible table keeps its metadata and flags privilegeError',()=>{
+  const {p,result,calls}=runInspect({tables:['char','countdenied_a']});
+  assert.equal(p.status,0,p.stderr);
+  const [ok,bad]=result.tables;
+  assert.deepEqual([ok.exists,ok.kind,ok.privilegeError,ok.rowCount],[true,'BASE TABLE',false,28]);
+  assert.deepEqual([bad.exists,bad.kind,bad.privilegeError,bad.engine,bad.rowCount],[true,'BASE TABLE',true,'MyISAM',null]);
+  assert.equal(bad.columns.length,2);
+  assert.equal(calls.length,4,'metadata, failed batch, then one COUNT per visible base table');
+});
 test('inspect rejects empty list, duplicates and secret-file without override',()=>{
   for (const [tables,extra] of [[[],''],[['char','char'],''],[['char'],'-SecretFilePath x.json'],[['char'],'-AllowTargetOverride']]) {
     const {p,result,calls}=runInspect({tables,extra});

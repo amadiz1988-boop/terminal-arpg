@@ -4,7 +4,8 @@
 param(
   [string]$MariaDbBin = 'C:\Program Files\MariaDB 12.3\bin',
   [string]$Root = ([IO.Path]::Combine([IO.Path]::GetTempPath(), 'g8l109-live-' + [guid]::NewGuid().ToString('N'))),
-  [int]$Port = 33991
+  [int]$Port = 33991,
+  [int]$Port2 = 33993
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -16,7 +17,7 @@ foreach ($name in 'mysql_install_db', 'mariadbd', 'mariadb', 'mariadb-dump', 'my
 foreach ($exe in $exes.Values) {
   if (-not [IO.File]::Exists($exe)) { [Console]::Error.WriteLine('SKIP MariaDB binaries not found'); exit 0 }
 }
-if ($Port -eq 3307) { throw 'refusing production port' }
+if ($Port -eq 3307 -or $Port2 -eq 3307) { throw 'refusing production port' }
 $backup = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'backup-tables.ps1'))
 $restore = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'restore-tables.ps1'))
 $inspect = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'inspect-tables.ps1'))
@@ -25,6 +26,9 @@ $rootCnf = [IO.Path]::Combine($Root, 'root.cnf'); $secretFile = [IO.Path]::Combi
 $rootPw = [guid]::NewGuid().ToString('N'); $userPw = [guid]::NewGuid().ToString('N')
 $bs = [string][char]92
 $server = $null
+$server2 = $null
+$limitedSecretFile = [IO.Path]::Combine($Root, 'secret-limited.json')
+$root2Cnf = [IO.Path]::Combine($Root, 'root2.cnf'); $secret2File = [IO.Path]::Combine($Root, 'secret2.json')
 $checks = 0
 $rootCreated = $false
 
@@ -32,8 +36,8 @@ function Assert-That([bool]$Condition, [string]$Message) {
   if (-not $Condition) { throw "FAIL: $Message" }
   $script:checks++
 }
-function Invoke-Sql([string]$Sql) {
-  $text = & $exes['mariadb'] "--defaults-file=$rootCnf" --batch --skip-column-names --default-character-set=utf8mb4 -e $Sql
+function Invoke-Sql([string]$Sql, [string]$Cnf = $rootCnf) {
+  $text = & $exes['mariadb'] "--defaults-file=$Cnf" --batch --skip-column-names --default-character-set=utf8mb4 -e $Sql
   if ($LASTEXITCODE -ne 0) { throw "SQL failed" }
   return ($text -join "`n")
 }
@@ -73,6 +77,10 @@ CREATE TABLE ragnarok.inventory (id INT PRIMARY KEY, char_id INT, amount INT, la
 CREATE TABLE ragnarok.zeny_log (id INT PRIMARY KEY, zeny BIGINT) ENGINE=InnoDB;
 CREATE TABLE ragnarok.unlisted (id INT PRIMARY KEY, note VARCHAR(20)) ENGINE=MyISAM;
 CREATE TABLE ragnarok.victim (id INT) ENGINE=MyISAM;
+CREATE TABLE ragnarok.secret_t (id INT) ENGINE=MyISAM;
+CREATE VIEW ragnarok.v_char AS SELECT id FROM ragnarok.``char``;
+CREATE USER 'g109_limited'@'127.0.0.1' IDENTIFIED BY '$userPw';
+GRANT SELECT ON ragnarok.``char`` TO 'g109_limited'@'127.0.0.1';
 INSERT INTO ragnarok.``char`` VALUES (1,'Alice',0x00FF10),(2,'角色 ''quote''',NULL),(3,'x$bs$bs' ,0x41);
 -- Non-ASCII values as hex so PowerShell 5.1's ANSI file decoding cannot alter them.
 INSERT INTO ragnarok.inventory VALUES (1,1,10,CONVERT(0x636166c3a920c3bcc39f USING utf8mb4),CONVERT(0xe8a792e889b2 USING utf8mb4)),(2,1,20,NULL,'x'),(3,2,30,CONVERT(0xc3a0 USING utf8mb4),CONVERT(0xe789a9e5938120277127 USING utf8mb4));
@@ -81,6 +89,8 @@ INSERT INTO ragnarok.unlisted VALUES (1,'original');
 "@)
   $secret = @{ databasePassword = $userPw; databaseHost = '127.0.0.1'; databasePort = "$Port"; databaseUser = 'g109_test'; databaseName = 'ragnarok' }
   [IO.File]::WriteAllText($secretFile, ($secret | ConvertTo-Json), $utf8)
+  $limited = @{ databasePassword = $userPw; databaseHost = '127.0.0.1'; databasePort = "$Port"; databaseUser = 'g109_limited'; databaseName = 'ragnarok' }
+  [IO.File]::WriteAllText($limitedSecretFile, ($limited | ConvertTo-Json), $utf8)
   $before = Get-Checksums
 
   # Backup through the real connection path (override switch + test secret file).
@@ -153,7 +163,8 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
     [IO.File]::WriteAllText($bad, ($mutated -join "`n"), $utf8)
     $badSha = (Get-FileHash $bad -Algorithm SHA256).Hash.ToLowerInvariant()
     $rp = Invoke-Script $restore "-Tables @('char','inventory','zeny_log') -DumpPath '$bad' -ExpectedSha256 '$badSha' -ConfirmWritersStopped $common"
-    Assert-That ($rp.code -ne 0 -and $rp.json.error -eq 'DUMP_MISMATCH') "restore refuses $name payload with a matching hash"
+    $expected = if ($name -eq 'closing-select') { 'DUMP_UNSUPPORTED_SYNTAX' } else { 'DUMP_MISMATCH' }
+    Assert-That ($rp.code -ne 0 -and $rp.json.error -eq $expected) "restore refuses $name payload with a matching hash ($expected)"
     Assert-That ((Invoke-Sql $victimCount) -eq '1') "unlisted table survives the $name payload"
     Assert-That ([IO.File]::Exists([IO.Path]::Combine($out, 'RESTORE_FAILED.json'))) 'failed restore leaves RESTORE_FAILED.json'
     Assert-That (-not ([IO.File]::ReadAllText([IO.Path]::Combine($out, 'RESTORE_FAILED.json')).Contains($userPw))) 'failure marker holds no password'
@@ -180,11 +191,69 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
   Assert-That ($byName['zeny_log'].engine -eq 'InnoDB' -and $byName['zeny_log'].rowCount -eq 2) 'inspect InnoDB table'
   Assert-That ($byName['char'].columns[0].name -eq 'id' -and $byName['char'].columns[0].key -eq 'PRI' -and -not $byName['char'].columns[0].nullable) 'inspect column details'
   Assert-That (-not $byName['no_such_table'].exists -and $null -eq $byName['no_such_table'].rowCount -and $byName['no_such_table'].columns.Count -eq 0) 'inspect reports missing table'
+  Assert-That ($byName['char'].kind -eq 'BASE TABLE' -and -not $byName['char'].privilegeError) 'inspect reports kind BASE TABLE'
+  Assert-That ($byName['no_such_table'].exists -eq $false -and $null -eq $byName['no_such_table'].kind -and -not $byName['no_such_table'].privilegeError) 'missing table has exists=false, kind null, no privilege error'
   Assert-That ((Get-Checksums) -eq $sumBefore) 'inspect left row checksums unchanged'
   Assert-That ((Get-WriteCounters) -eq $countersBefore) 'inspect issued no write statements'
+  # VIEW is reported as a view (no COUNT), not as missing.
+  $iv = Invoke-Script $inspect "-Tables @('v_char','char') -MysqlPath '$($exes['mariadb'])' $common"
+  Assert-That ($iv.code -eq 0 -and $iv.json.tables[0].exists -eq $true -and $iv.json.tables[0].kind -eq 'VIEW' -and $null -eq $iv.json.tables[0].rowCount -and $iv.json.tables[0].columns.Count -eq 1) 'inspect reports a VIEW as kind VIEW with columns and no count'
+  # A limited account: SELECT on `char` only. secret_t exists but is invisible; no_such_table looks the same to the server.
+  $limitedCommon = "-AllowTargetOverride -SecretFilePath '$limitedSecretFile' -TimeoutSeconds 120"
+  $il = Invoke-Script $inspect "-Tables @('char','secret_t','no_such_table') -MysqlPath '$($exes['mariadb'])' $limitedCommon"
+  Assert-That ($il.code -eq 0 -and $il.json.status -eq 'SUCCESS') 'limited-account inspect succeeds'
+  $lb = @{}; foreach ($t in $il.json.tables) { $lb[$t.name] = $t }
+  Assert-That ($lb['char'].exists -eq $true -and $lb['char'].rowCount -eq 3 -and -not $lb['char'].privilegeError) 'limited account sees the granted table'
+  Assert-That ($null -eq $lb['secret_t'].exists -and $lb['secret_t'].privilegeError -eq $true -and $lb['secret_t'].kind -eq 'UNKNOWN' -and $null -eq $lb['secret_t'].rowCount) 'invisible existing table is a privilege result, not exists=false'
+  Assert-That ($null -eq $lb['no_such_table'].exists -and $lb['no_such_table'].privilegeError -eq $true) 'an unseen name gets a privilege answer, so it is not claimed missing'
+  Assert-That ((Get-Checksums) -eq $sumBefore) 'limited inspect left row checksums unchanged'
   $ib = Invoke-Script $inspect "-Tables @('char;DROP') -MysqlPath '$($exes['mariadb'])' $common"
   Assert-That ($ib.code -ne 0 -and $ib.json.error -eq 'INVALID_INPUT') 'inspect rejects invalid identifier'
   Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after inspect'
+
+  # Round-6 M-A: a server whose global sql_mode has NO_BACKSLASH_ESCAPES. The dump below has no SET line, so the
+  # validator accepts it offline; restore must pin the session mode (--init-command) so the quoted tail stays data.
+  $data2 = [IO.Path]::Combine($Root, 'data2')
+  $out2 = [IO.Path]::Combine($Root, 'out2'); New-Item -ItemType Directory -Path $out2 | Out-Null
+  [IO.File]::WriteAllText($root2Cnf, "[client]`nuser=root`npassword=$rootPw`nhost=127.0.0.1`nport=$Port2`nprotocol=tcp`n", $utf8)
+  & $exes['mysql_install_db'] "--datadir=$data2" "--password=$rootPw" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'mysql_install_db (second) failed' }
+  $server2 = Start-Process -FilePath $exes['mariadbd'] -WindowStyle Hidden -PassThru -ArgumentList @(
+    '--no-defaults', "--datadir=$data2", "--port=$Port2", '--bind-address=127.0.0.1', '--skip-name-resolve',
+    '--character-set-server=utf8mb4', '--sql-mode=NO_BACKSLASH_ESCAPES', "--log-error=$([IO.Path]::Combine($Root, 'server2.err'))")
+  $ready2 = $false
+  for ($i = 0; $i -lt 60 -and -not $ready2; $i++) {
+    Start-Sleep -Milliseconds 500
+    if ($server2.HasExited) { throw 'second test mariadbd exited early' }
+    try { [void](Invoke-Sql 'SELECT 1' $root2Cnf); $ready2 = $true } catch {}
+  }
+  Assert-That $ready2 'second throwaway server accepts connections'
+  Assert-That ((Invoke-Sql 'SELECT @@GLOBAL.sql_mode' $root2Cnf) -eq 'NO_BACKSLASH_ESCAPES') 'second server runs with NO_BACKSLASH_ESCAPES'
+  [void](Invoke-Sql @"
+CREATE DATABASE ragnarok CHARACTER SET utf8mb4;
+CREATE USER 'g109_test'@'127.0.0.1' IDENTIFIED BY '$userPw';
+GRANT ALL ON ragnarok.* TO 'g109_test'@'127.0.0.1';
+CREATE TABLE ragnarok.``char`` (id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;
+"@ $root2Cnf)
+  $secret2 = @{ databasePassword = $userPw; databaseHost = '127.0.0.1'; databasePort = "$Port2"; databaseUser = 'g109_test'; databaseName = 'ragnarok' }
+  [IO.File]::WriteAllText($secret2File, ($secret2 | ConvertTo-Json), $utf8)
+  $common2 = "-AllowTargetOverride -SecretFilePath '$secret2File' -TimeoutSeconds 120"
+  $payload = "INSERT INTO ``char`` VALUES (1,'x$bs'); CREATE TABLE proof_marker(z int); -- ');"
+  $nbe = @('DROP TABLE IF EXISTS `char`;', 'CREATE TABLE `char` (', '  `id` int(11) NOT NULL,', '  `name` varchar(80) DEFAULT NULL,', '  PRIMARY KEY (`id`)', ') ENGINE=MyISAM DEFAULT CHARSET=utf8mb4;', 'LOCK TABLES `char` WRITE;', $payload, 'UNLOCK TABLES;', '') -join "`n"
+  $nbePath = [IO.Path]::Combine($out2, 'payload-nbe-no-set.sql')
+  [IO.File]::WriteAllText($nbePath, $nbe, $utf8)
+  $nbeSha = (Get-FileHash $nbePath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $rn = Invoke-Script $restore "-Tables @('char') -DumpPath '$nbePath' -ExpectedSha256 '$nbeSha' -MysqlPath '$($exes['mariadb'])' -ConfirmWritersStopped $common2"
+  $markerCount = Invoke-Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ragnarok' AND table_name='proof_marker'" $root2Cnf
+  Assert-That ($markerCount -eq '0') 'proof_marker table does not exist after the NO_BACKSLASH_ESCAPES payload'
+  if ($rn.code -eq 0) {
+    # Pinned session mode kept backslash escapes: the whole tail is one string value in the row.
+    Assert-That ($rn.json.status -eq 'RESTORED') 'payload restore reports RESTORED'
+    Assert-That ((Invoke-Sql 'SELECT name FROM ragnarok.`char` WHERE id=1' $root2Cnf) -eq "x'); CREATE TABLE proof_marker(z int); -- ") 'payload stayed data inside one string value'
+  } else {
+    Assert-That ($rn.json.error -eq 'DUMP_MISMATCH' -or $rn.json.error -eq 'RESTORE_FAILED') 'payload refused or failed without effect'
+  }
+  Assert-That (@(Get-ChildItem -Recurse -Directory -Path $Root -Filter 'db-*').Count -eq 0) 'no credential directory left after the second-server restore'
   Write-Output "LIVE ROUND TRIP PASS checks=$checks"
 } finally {
   try {
@@ -193,11 +262,19 @@ UPDATE ragnarok.unlisted SET note='changed after backup';
       if (-not $server.WaitForExit(30000)) { $server.Kill(); [void]$server.WaitForExit(10000) }
     }
   } catch {}
+  try {
+    if ($server2 -and -not $server2.HasExited) {
+      & $exes['mysqladmin'] "--defaults-file=$root2Cnf" shutdown 2>$null | Out-Null
+      if (-not $server2.WaitForExit(30000)) { $server2.Kill(); [void]$server2.WaitForExit(10000) }
+    }
+  } catch {}
   # Throwaway credentials never outlive the run, whatever the exit path.
-  foreach ($f in @($secretFile, $rootCnf)) { try { if ([IO.File]::Exists($f)) { [IO.File]::Delete($f) } } catch {} }
+  foreach ($f in @($secretFile, $rootCnf, $limitedSecretFile, $secret2File, $root2Cnf)) { try { if ([IO.File]::Exists($f)) { [IO.File]::Delete($f) } } catch {} }
   $listening = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue).Count
   if ($server) { Write-Output ("TEST SERVER pid={0} exited={1} port{2}_listeners={3}" -f $server.Id, $server.HasExited, $Port, $listening) }
-  if ($rootCreated -and (-not $server -or $server.HasExited) -and $listening -eq 0 -and [IO.Directory]::Exists($Root)) {
+  $listening2 = @(Get-NetTCPConnection -LocalPort $Port2 -State Listen -ErrorAction SilentlyContinue).Count
+  if ($server2) { Write-Output ("TEST SERVER pid={0} exited={1} port{2}_listeners={3}" -f $server2.Id, $server2.HasExited, $Port2, $listening2) }
+  if ($rootCreated -and (-not $server -or $server.HasExited) -and (-not $server2 -or $server2.HasExited) -and $listening -eq 0 -and $listening2 -eq 0 -and [IO.Directory]::Exists($Root)) {
     Remove-Item -LiteralPath $Root -Recurse -Force
   }
 }

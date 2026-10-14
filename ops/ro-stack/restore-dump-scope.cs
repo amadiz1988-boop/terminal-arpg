@@ -63,8 +63,16 @@ public sealed class RestoreDumpScope
   private readonly HashSet<string> allowed = new HashSet<string>(StringComparer.Ordinal);
   private readonly HashSet<string> created = new HashSet<string>(StringComparer.Ordinal);
   private int state;   // 0 statements, 1 inside CREATE TABLE, 2 inside INSERT rows
+  private bool syntax;  // set when a well-formed table-body or closing line is outside the supported grammar
 
   public static bool Validate(string path, string[] tables)
+  {
+    return Check(path, tables) == "OK";
+  }
+
+  // "OK"; "SYNTAX" when the first refusal is a tokenizable CREATE TABLE body or closing line that the
+  // grammar does not support (genuine dumps can hit this); "MISMATCH" for every other refusal.
+  public static string Check(string path, string[] tables)
   {
     RestoreDumpScope scope = new RestoreDumpScope();
     foreach (string table in tables) scope.allowed.Add(table);
@@ -82,19 +90,21 @@ public sealed class RestoreDumpScope
             char c = buffer[k];
             if (c != '\n') { line.Append(c); continue; }
             if (line.Length > 0 && line[line.Length - 1] == '\r') line.Length--;
-            if (!scope.ProcessLine(line.ToString())) return false;
+            if (!scope.ProcessLine(line.ToString())) return scope.Reason();
             line.Length = 0;
           }
         }
         // A last line without newline keeps any trailing CR, which the control check refuses.
-        if (line.Length > 0 && !scope.ProcessLine(line.ToString())) return false;
+        if (line.Length > 0 && !scope.ProcessLine(line.ToString())) return scope.Reason();
       }
     }
-    catch (ArgumentException) { return false; }   // invalid UTF-8
-    if (scope.state != 0) return false;
-    foreach (string table in tables) if (!scope.created.Contains(table)) return false;
-    return true;
+    catch (ArgumentException) { return "MISMATCH"; }   // invalid UTF-8
+    if (scope.state != 0) return "MISMATCH";
+    foreach (string table in tables) if (!scope.created.Contains(table)) return "MISMATCH";
+    return "OK";
   }
+
+  private string Reason() { return syntax ? "SYNTAX" : "MISMATCH"; }
 
   private bool ProcessLine(string line)
   {
@@ -145,12 +155,14 @@ public sealed class RestoreDumpScope
     if (line.StartsWith(")", StringComparison.Ordinal))
     {
       // Only mysqldump's own closing form; nothing else may follow the column list.
-      if (!CloseRx.IsMatch(Shape(tokens))) return false;
+      if (!CloseRx.IsMatch(Shape(tokens))) { syntax = true; return false; }
       state = 0;
       return true;
     }
     if (!line.StartsWith("  ", StringComparison.Ordinal)) return false;
-    return BodyLine(tokens);
+    if (BodyLine(tokens)) return true;
+    syntax = true;
+    return false;
   }
 
   private static bool Word(List<Tok> t, int i, int n, string w)
