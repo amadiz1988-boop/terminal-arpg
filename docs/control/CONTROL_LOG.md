@@ -1,3 +1,14 @@
+# 2026-10-14T19:53:17.787+08:00 | G8L-145、G8L-212 | START：PR #75 M1 隔離單項重跑與條件合併部署
+
+- 依專案管家 2026-10-14 19:48 裁定；model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1 命令列。
+- 本輪目錄 C:/Users/Administrator/.codex/worktrees/pr75-m1b-run，自建全新 detached worktree，固定 PR #75 head e82157e9a366031aedd3f0d36f4eaf4ed46e92d1；前輪 pr75-m1-merge-deploy-run 僅參考，不改動。日誌使用 origin/control-log，產品分支無新增。
+- 目的：全機 KRM 程序清空後，在 exact head 只執行一次 test-krm-payload-recovery.mjs:49 的 legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout，保存完整 before/after 程序清單、執行中外來程序及輸出；最多等 60 分鐘，等待期間不 kill。
+- #72 EXITED.txt 已出現；DONE.md 判定 CLEAN、LOCAL_CI_PASS，head 01f8fe562989881b2afa7f8ff8b81b0a8c01dd50。正式合併前再核對 exact head。M1 PASS 後依序 #72、#75，一次一個；每個先推送 MERGE START 並同步 Linear，再以 exact head admin merge，記錄使用者 08:49 授權，以本機 CI 代替。
+- M1 FAIL 時退回 #75 給 Claude 修，完整錯誤寫 BLOCKED.txt；#72 CLEAN 時可單獨合併部署。
+- 部署只替換 Web 靜態檔，先備份供回滾，不重啟服務、不碰 map-server／玩家資料；驗證 production favicon、apple-touch-icon、manifest HTTP 200 與實際送出 bundle cancelPendingTap，失敗回滾。
+- 容量 preflight PASS。測試、合併、部署、備份尚未執行；本筆日誌 push 與同步尚未執行。禁止 force、push main、改 branch protection、讀 GitHub API 憑證、Native build、手改 transaction／lease。
+- 範圍卡：正確等級，沿用工具並新增本輪執行證據，約 3 支工具及 20 份紀錄；驗收為隔離與測試、exact merge、靜態部署或回滾、完整回件收據。下一步：START push 後同步兩張 Linear 卡，再進入隔離輪詢。
+
 ## 2026-10-14T19:46:20.832+08:00 | G8L-125 | START Web 交易路由基礎（本地分支）
 
 - model=gpt-6.1-sol effort=ultra service_tier=default；已核對本 run launch.ps1 命令列。
