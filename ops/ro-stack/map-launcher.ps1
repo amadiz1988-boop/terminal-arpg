@@ -1,8 +1,10 @@
 [CmdletBinding()]
 param([ValidateRange(1,30000)][int]$ReadyTimeoutMilliseconds=30000)
+# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2
 # G8L-231: map-only canonical task. It never terminates an existing process.
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
+. (Join-Path $PSScriptRoot 'map-console.lib.ps1')
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $config=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
 $runtime=Join-Path $projectRoot '.local\ro-stack'
@@ -95,9 +97,11 @@ foreach ($envName in $paMap.Keys) {
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$runId
 $out=Join-Path $logsRoot ($stamp+'-map.out.log')
 $err=Join-Path $logsRoot ($stamp+'-map.err.log')
-$process=Start-Process -FilePath $mapExe -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+$process=New-MapConsoleProcess -FilePath $mapExe -WorkingDirectory $rathenaRoot -StandardOutput $out -StandardError $err
 try {
   Write-MapTelemetry "PROCESS_CREATED=YES pid=$($process.Id) stdout=$out stderr=$err"
+  # Re-read immediately before publication, preserving updates made during launch.
+  $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $entries=@($state.processes|Where-Object name -ne 'map')
   $entries+=[pscustomobject]@{name='map';id=[int]$process.Id;path=$mapExe;stdout=$out;stderr=$err}
   $state.processes=$entries
