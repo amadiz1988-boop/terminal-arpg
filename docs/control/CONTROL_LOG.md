@@ -1,3 +1,9 @@
+## 2026-10-14T14:24:58+08:00 | G8L-103 | START 登入頁帳密自助註冊後端
+
+model=claude-sonnet-5-5 effort=medium。worktree：C:/Users/Administrator/.codex/worktrees/login-register-run，分支 feat/G8L-TBD-login-self-register（不改名）。
+工作：只改 ops/ro-stack/dashboard.mjs 與測試；GET /api/login-options、POST /api/account 的 passwordConfirm 與開關。不 push、不開 PR、不 merge、不部署、不碰正式環境。
+前端基底 commit 82430174。產品 commit 與測試尚未執行。本筆日誌 SHA 與推送結果在對話回報。全專案進行中分支數未確認。
+
 ## 2026-10-14T22:19:21+08:00 | G8L-222 | START 補給負重滑桿依使用者 22:13 裁定修正
 
 model=claude-opus-5-5 effort=medium（Claude Code session，依任務檔 slider-222-task-2213.md）。
