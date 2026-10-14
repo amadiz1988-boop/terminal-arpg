@@ -17,6 +17,16 @@
   ],
   "tools": [
     {
+      "id": "g8l193-afk-loop-native",
+      "status": "READY",
+      "path": "scripts/run-afk-loop-native-test.mjs",
+      "layers": ["NATIVE_ACCEPT", "PA_STATE", "RATHENA_AUTHORITY"],
+      "covers": ["Actual partial and zero shop purchase", "Service failure terminal receipt and idle CAS", "Bounded persisted retry and restart disposition"],
+      "command": "node scripts/run-afk-loop-native-test.mjs --native-root <Native-checkout> --output <fresh-nonproduction-directory>",
+      "test": "node scripts/run-afk-loop-native-test.mjs --native-root <Native-checkout> --output <fresh-nonproduction-directory>",
+      "limits": "Native companion repository actual-function extraction with offline shop and SQL doubles. No live transaction, restart, combat cycle or Browser authority proof. Existing G8L-191 runner covers F4/F8/F11 command seams."
+    },
+    {
       "id": "g8l191-stuck-farm-source",
       "status": "READY",
       "path": "tests/stuck-farm-recovery.test.ts",

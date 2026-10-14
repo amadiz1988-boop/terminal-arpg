@@ -72,18 +72,18 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 | F2 | src/map/persistent_agent.cpp:10561 | FIX_MINIMAL | 切圖漏存倉。與一般補給相同計算 needStorage/needSell，驗證 Kafra 腳本、menu、路線，先存再賣買。 |
 | F3 | src/map/persistent_agent.cpp::m1_switch_sell_and_buy | FIX_MINIMAL | 最新附錄已授權部分購藥與零購入返場，G8L-194 接續；免費傳送候選依10:45完整移除。 |
 | F4 | ops/ro-stack/dashboard.mjs:3329；ops/ro-stack/dashboard.mjs:3250 | FIX_MINIMAL | SUPPLY_REQUIRED 重送及 deferred 排隊後重試歸零。保存五分鐘 backoff、最多三次持久化恢復；deferred 最多六次，保留耗盡 latch，revision/target 更新可重試。 |
-| F5 | src/map/persistent_agent.cpp:10228；src/map/persistent_agent.cpp:11984 | NO_FIX | 內部補給三次耗盡停止自動重試屬現行安全界線。Stop 已可取消，F1 允許新明示選圖；自動加次數、倉庫滿仍重試改列 PROPOSAL。 |
-| F6 | src/map/persistent_agent.cpp:14038 | NO_FIX | 離開掛機圖後記憶體停 farm；AUTO_FARM 仍可 Stop。read model 與自動回圖另案核對，預設自動回圖會代替玩家新移動意圖，本批保留原停止行為。 |
+| F5 | src/map/persistent_agent.cpp:10228；src/map/persistent_agent.cpp:11984 | FIX_MINIMAL | G8L-193接續：保留內部owner，三次一批、5分鐘backoff；永久容量失敗等待Native facts改變，計時器落盤。 |
+| F6 | src/map/persistent_agent.cpp:14038 | FIX_MINIMAL | G8L-193接續：off-map先CAS保存原掛機DEFERRED，再停止記憶體farm，由既有coordinator恢復原圖。 |
 | F7 | src/map/persistent_agent.cpp:13804 | RETURN_TO_USER | HP=1 與負重阻止自然回復。治療／復活／閒置自動買藥屬玩法，列 PROPOSAL；本輪未授權修改 HP 或自然回復。 |
 | F8 | ops/ro-stack/persistent-agent/farm-map-supply-preflight.mjs:17；src/map/persistent_agent.cpp:10800 | FIX_MINIMAL | 超過 maxWeight 是可觀測狀態。Web 改交給補給，Native 對同一超重條件在 CAS、費用與 warp 前拒絕普通進場。負值、過期、錯誤身份仍拒絕。 |
-| F9 | src/map/persistent_agent.cpp:5216；src/map/persistent_agent.cpp:12036 | NO_FIX | SERVICE_FAILED 保留 Stop 出口，Web/Native 支援停止。自動重跑 NPC 會重複交易，維持明示操作。 |
-| F10 | src/map/persistent_agent.cpp:15232 | RETURN_TO_USER | 認證 session 消失後隔離，claim 終態結算另案交 Native owner。候選方向為只取消匹配 command/epoch 的舊 claim，保留 quarantine；本批沒有合法 auth-loss fixture，保留 OPEN，不宣稱已修。 |
-| F11 | src/map/persistent_agent.cpp:10468 | NO_FIX | SUPPLY_POLICY_UNAVAILABLE 掩蓋路線細節屬診斷品質，無獨立永久鎖；F1 恢復新意圖出口。後續可拆明確 reason，保留現有 contract。 |
-| F12 | src/map/persistent_agent.cpp:7903 | NO_FIX | 重啟後無合法 farm context 的隔離保持安全。恢復僅由既有受控 quarantine 工具重新裁定，保留 owner/identity/lease 檢查。 |
+| F9 | src/map/persistent_agent.cpp:5216；src/map/persistent_agent.cpp:12036 | FIX_MINIMAL | G8L-193接續：終態失敗receipt與IDLE同交易；legacy核對receipt後清除，保留未確認交易隔離。 |
+| F10 | src/map/persistent_agent.cpp:15232 | FIX_MINIMAL | G8L-193接續：隔離CAS成功後結算匹配ACCEPTED claim，nonresident清除inventory projection；AUTH_SESSION_LOST原因仍UNKNOWN，保留認證安全邊界。 |
+| F11 | src/map/persistent_agent.cpp:10468 | FIX_MINIMAL | G8L-193接續：payload、target、policy、shop route、farm intent拒絕原因分開，維持Native admission。 |
+| F12 | src/map/persistent_agent.cpp:7903 | FIX_MINIMAL | G8L-193接續：合法pending階段復原原圖/路線/計時器；語義錯誤CAS到IDLE，身份/權威CAS/交易未知仍隔離。 |
 | PERSIST_BLOCK | src/map/persistent_agent.cpp:6127；ops/ro-stack/persistent-agent/web-canary.mjs:225 | FIX_MINIMAL | BLOCKED 寫入失敗會留下舊 stage。Web Stop 與 Native m1_pending_farm 對齊；Rainbow 只在 coherent living idle 的失敗 phase 取消殘留 object。 |
 | PAID_ARRIVAL | src/map/persistent_agent.cpp:10674 | NO_FIX | 已付費抵達的恢復採現有一次性 Native receipt，不自動重付。新玩家意圖取消舊父意圖，再獨立裁定新交易。 |
 
-## 最終離線驗證
+## 前輪G8L-191離線驗證
 
 `npm test -- --maxWorkers=1`：9 檔 148/148 PASS，包括本任務 15 項。新測試 targeted oxlint PASS；dashboard node --check PASS；pretest structure budget PASS。獨立 preflight 12、synthetic 44、coordinator source VM PASS。
 
