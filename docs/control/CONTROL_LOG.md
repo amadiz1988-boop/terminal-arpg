@@ -1,3 +1,15 @@
+## 2026-10-14 09:26:26 +08:00 G8L-105 Zeny 戰鬥紀錄 PR 審查 START（Claude Cli 管家）
+
+Linear = G8L-105
+執行 = model=claude-opus-5-5 effort=medium，標準速度（Claude Code CLI），新 run、隱藏視窗；沙箱：Claude 只可讀 detached worktree，正式機目錄 Read-deny，無寫入／shell／網路；prompt 明定禁讀正式機。
+工作 = 審查 Native PR #5（ghost-island-rathena，head 45de1b3ad8afd70a95e2fe16d5ac905c068415ad，base 953340a8）與 Web PR #62（terminal-arpg，head 6b578f358a523879d9bdf5bc1ca43faa9cca4c07，base c7f6e98d）。重點：event_type ENUM 升級風險——Native／Web migration 順序、向後相容、部署順序、既有資料列、ALTER TABLE 鎖與成本、rollback、三層（native、DB enum、web PLAYER_COMBAT_EVENT_TYPES）一致性。
+分支 = 無新分支；detached worktree C:/Users/Administrator/.codex/npr5-45de、C:/Users/Administrator/.codex/pr62-6b57。
+推送 = 本筆日誌單獨提交推送 control-log；無產品變更。
+部署 = 無；不讀、不碰正式機目錄；不合併；不用本機 credential 呼叫 GitHub API。
+測試 = 待執行（重跑相關本機測試；既有 LOCAL_CI_PASS 見 CONTROL_LOG 4a6fa0af）。
+下一步 = 執行 Claude 審查與本機測試，獨立核實 HIGH-RISK，於 G8L-105 與兩個 PR 張貼 CLEAN 或問題清單。
+待決策 = 無。
+
 ## 2026-10-14 09:22:44 +08:00 阿修羅關東煮 無法掛機／彩虹橋停止中 唯讀調查 RESULT（Claude Cli 管家）
 
 Linear = 無對應卡，本筆只記 CONTROL_LOG。
