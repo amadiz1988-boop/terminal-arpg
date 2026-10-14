@@ -1,3 +1,14 @@
+## 2026-10-14 08:50 台灣時間｜G8L-190／G8L-171／G8L-106／G8L-105 LOCAL_CI START
+
+工作：依中控 08:46 決策維持 GitHub Actions 支出上限，以 exact-SHA 本機 CI 保存命令、矩陣、計數及日誌 SHA-256。model=gpt-6.1-sol effort=ultra，實際來源 local-ci-run/launch.ps1。
+分支與已知提交：Web PR #61 fix/G8L-171-private-assets-policy=9839692578017739bdb2e06afbf2148fece7898e；Native PR #4 fix/G8L-106-card-drop-rates=0a694054f9948b26790c84cdaa1c47d9f8ca4ef9；Native PR #5 fix/G8L-105-zeny-battle-log=45de1b3ad8afd70a95e2fe16d5ac905c068415ad。三個 connector PR head 核對一致，OPEN／merged=false。測試使用 localci-web61／native4／native5 全新 detached worktree；Web companion 待 g105-106-src-run2 EXITED.txt 後核對。
+推送：上述 PR head 已由連接器確認存在遠端，本輪尚未新增產品提交；本筆日誌提交與推送尚未執行，完成後於對話及本輪 RESULT.md 回報。
+部署：NOT_RUN；合併、Production、SQL 與遊戲 runtime 存取=0。
+測試：Web Node 22.23.3 官方下載 SHA-256 已核對，npm ci 執行中；Native MSBuild PRE 編譯中。Linux／macOS／CodeQL 缺口逐矩陣逐命令記為 NOT_RUNNABLE_LOCAL，沒有冒稱完整 hosted matrix PASS。
+容量：storage-budget-guard PASS，預估新增及暫存 26,037,011,606 bytes，檢查剩餘 279,757,867,882 bytes；NEW_BYTES_LIMIT 為保守建置峰值警告，超過 100 GiB 預留。證據 local-ci-run/evidence/storage-result.json。
+下一步：完成所有可執行 job；失敗依本 PR 範圍最小修正或 exact main 重現；同步本筆原文至 Linear，完成後同步 LOCAL_CI 結果及 PR 摘要。
+待決策：無。新追蹤卡 G8L-189 保存五項 Opus 非阻擋建議；G8L-190 保存本機 CI 與 Actions 節省評估。本輪不合併、不部署。
+
 ## 2026-10-14 08:50:28 +08:00 G8L-171 PR61 增量審查 RESULT：CLEAN（Claude Cli 管家）
 
 Linear = G8L-171；PR = https://github.com/amadiz1988-boop/terminal-arpg/pull/61（增量 7c78333d7f73002f1ce3b7ff52a2cf305dc964c7..9839692578017739bdb2e06afbf2148fece7898e）
