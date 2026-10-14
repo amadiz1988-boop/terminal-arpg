@@ -1,3 +1,15 @@
+## 2026-10-15T04:20:53+08:00 | G8L-102 | CONTROL_LOG START Web PR #95 lint baseline 同步／驗證／複審／條件合併
+
+- model=gpt-6.1-sol effort=ultra cli=0.162.1；已核對本 run launch-v162.ps1，Serena=disabled；服務端實際模型未另量測。
+- Repo=amadiz1988-boop/terminal-arpg；PR #95 OPEN；分支 fix/G8L-102-lint-baseline；起點 HEAD=91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5，指定 gh.cmd 與 git ls-remote 完整 SHA 核對一致。
+- run=C:/Users/Administrator/.codex/worktrees/pr95-lint-run；fresh GitHub bare clone source.git 加本 run terminal-arpg worktree。使用者明示建立自己的 worktree；其餘 run 來源保留。
+- 範圍：一般 merge 最新 origin/main、最小衝突修正、一般 push；本機 lint、TypeScript no-emit、npm test、structure；新 head 獨立複審。CLEAN 且無其他進行中 MERGE START 時，先另記 MERGE START，再於 PR 留言「使用者 08:49 授權，以本機 CI 代替」，以 match-head 合併 #95。
+- main 同步快照=38ccdaf9b08395a54ee0bee965c6b3d5a47a592e；docs/CURRENT_STATUS.md 唯一衝突，保留雙方新增紀錄；Dashboard 自動整合。此筆寫入時產品 push 與合併尚未執行。
+- 本機完整驗證與獨立 REVIEW 尚未完成，結果保存本 run logs／REVIEW.md／RESULT.md；GitHub CI 計費停擺依使用者授權由本機 CI 代替，未预報通過。
+- 容量規則在本 run 建立後由來源 AGENTS 查得；建立前漏跑 preflight 如實記錄，無回溯合規宣稱。後續依賴／測試前 guard PASS：預估2GiB，freeBytes=123592990720，remainingBytes=121445507072；storage-plan.json／storage-preflight.log。
+- 本筆尚未提交、推送或同步 Linear；完成兩項後才執行產品 push。完成同樣在最上方寫 RESULT。全專案進行中分支數未確認；沒有待產品決策。
+- 邊界：不可 rebase／force／直推main／改保護；不部署、不重啟、不碰正式機、不讀server conf或秘密、不改transaction／lease／production控制檔、不kill非本run程序、不用付費工具；子工作限同 run、視窗隱藏。
+
 ## 2026-10-15T04:18:47+08:00 | G8L-230 | START Low #4 音量遷移重跑修正
 
 - model=gpt-6.1-sol effort=ultra；本 run launch-v162.ps1 命令列已核對，服務端模型未另量測。
