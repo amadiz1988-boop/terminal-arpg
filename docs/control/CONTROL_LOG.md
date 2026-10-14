@@ -1,3 +1,13 @@
+## 2026-10-15T00:57:19+08:00 | G8L-211/G8L-207/G8L-102/G8L-229 | START executor-0100 後續工作（直接作業，不開 codex 窗）
+- model=grok-bot-executor effort=medium；直接在終端作業，未開新 codex exec
+- G8L-211：在遠端 0fb8cb88 上修 R211-1（release_agent 喚醒准入）、R211-2（epoll exit_on_error），build + pa-command-contract 後 fast-forward push fix/G8L-211-native-line
+- G8L-207：本地 CLEAN head eade537d 推到新分支 fix/G8L-207-native-line-v2，不覆蓋遠端
+- G8L-102：main lint 基準 27 條（4 個 test 檔）最小修正，分支 fix/G8L-102-lint-baseline；確認 fix/G8L-102-health-probe-log 041d5461 已推
+- 文件：AGENTS.md 部署段改寫為單項部署流程（docs 分支，不開 PR）
+- 唯讀：migration-015 拍賣／郵件表健康檢查
+- 不開 PR、不 merge、不部署、不寫正式機
+
+Refs G8L-211
 ## 2026-10-15 00:54:35 +08:00 | 完成
 - Linear 任務：G8L-178（交接補充，維持原 Done 狀態）
 - 做了什麼：新增 docs/control/GROK_TEST_TOOL_INDEX.md，整理測試工具能力、實體位置、說明書、CLI、來源 SHA、前置、副作用與證據限制；在 GROK_MEMORY_INDEX.md 加入口。涵蓋 G8L-184、掛機補給／Action Trace、CR fixture、經濟 runner、診斷 console、Browser、source／Native contract 及 G8L-97 歷史平台。
