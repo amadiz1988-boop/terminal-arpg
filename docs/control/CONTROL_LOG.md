@@ -1,3 +1,19 @@
+## 2026-10-14 23:12:33 | G8L-220 | RESULT 150040 重啟救援 BLOCKED：同角色外部指令持續寫入
+
+launcher 設定 model=gpt-6.1-sol effort=ultra。已讀 DECISIONS_2301／2131，範圍僅150040／2000038、G8L-195 command queue；#79未部署API未呼叫。
+
+STATUS: BLOCKED EXTERNAL_COMMANDS_AFTER_CHECKPOINT。23:03:40首次讀回revision839、AUTO_FARM、c_tower2、17325/24300=71.30%；查核期間非本run指令stop 95df6dfd-320d-4a5a-bcd2-890af3bc1658（23:04:01，839→840）與configure_supply_policy d71b0bc1-70b8-4cab-bffb-b56e47809d77（23:04:15，840→842）均CONFIRMED。本run journal僅有前輪拒絕stop；操作者與後續鏈授權來源【資料不足，無法確認】。依PROMPT「遇到不確定就寫 BLOCKED.txt 停下，不要猜」，於本輪首次角色寫入前停止。
+
+最終權威讀回23:07:15：revision842、PERSISTENT_IDLE／IDLE、c_tower2、target_map NULL、71.30%、紅水min10/max100。23:02:13重啟起MONSTER_KILL=0。負重條件成立；moc_fild01掛機、min10/max12與新擊殺未成立。本輪角色／配置寫入及queue INSERT=0，救援未通過。
+
+前輪638c6e84-07c6-4d50-a9c6-ca43a13fd96d stop REJECTED invalid_transition，21:50 rollback-verification證明char/state/inventory/storage全等於備份，NO_OP_ALREADY_EQUALS_BACKUP。本輪無待撤銷角色變更，原備份與journal保留；後續外部變更保留，未以舊revision806備份覆蓋。map-server PID6900與5122同PID監聽，authenticated status HTTP200、MAP三項HEALTHY，當前啟動log第379行確認ready。未重啟服務。
+
+每步結果及證據：C:/Users/Administrator/.codex/worktrees/rescue-150040-run/RESULT.md、BLOCKED.txt、restart-authority.json、final-authority.json、commands.json、rollback-verification.json、map-health.json、map-ready.json。沿用既有唯讀runner；產品source／提交／推送／部署／合併=0，Browser NOT_RUN，全專案進行中分支數未盤點。本機備份與DB證據依規則不進公開Git。
+
+Review：外部並行指令 RETURN_TO_USER（專案管家核對操作者／操作權及目標）；前輪拒絕stop NO_FIX（已無資料變更，未盲重送）；過時回件 FIX_MINIMAL（重寫RESULT／BLOCKED）。中控核定當前操作權與目標後，原owner以新備份／fresh revision接回原鏈。
+
+本筆只置頂新增control-log的docs/control/CONTROL_LOG.md，UTF-8、git commit -F、push前pull --rebase、零衝突標記、保留bc9a3a33祖先與_tmp_clog.md，普通push後再同文留言Linear G8L-220。日誌自身SHA／push／Linear收據提交後寫RESULT.md；本筆寫入當下尚未執行。
+
 ## 2026-10-14T23:12:00+08:00 | G8L-216 | START 通用簡化部署工具 MVP（取代分段計畫）
 - model=claude-opus-5-5 effort=medium（隱藏視窗，--strict-mcp-config）
 - 依使用者 23:06 裁示（經專案管家）：自動推導最小範圍並附理由、查真實目標狀態、plan→deploy、只備份被覆蓋項、服務在線即完成、只在服務死掉時回滾單項、smoke 獨立指令（GM 測試角 150111）只回報
