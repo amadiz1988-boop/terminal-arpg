@@ -1,3 +1,30 @@
+## 2026-10-14T11:12:24+08:00 | G8L-191 | WEB PR64 DONE AND BRANCH COUNT CORRECTION
+
+Web普通git push成功，遠端refs/heads/fix/G8L-191-stuck-farm-recovery=256d8c2080148ed8d1a1afccb6c40447effa1afe；核准GitHub connector已開draft PR #64，https://github.com/amadiz1988-boop/terminal-arpg/pull/64，base=main、body以Refs G8L-191開頭、head一致。GitHub回讀open／draft=true／merged=false／mergeable=false；目前不能合併，由原owner接續整合與Opus review。本輪未修改或checkout產品工作樹。
+更正本輪START及11:07:34推送START的名額數：前次只計3個既有PR與1個轉蛋優先名額，漏列Native G8L-191正在施工及並行新啟動G8L-196。發布後已確認Web #60／#62／#64、Native #5共4條開啟PR分支，另有未推送轉蛋fix/G8L-169-gacha-predispatch-close、Native fix/G8L-191-stuck-farm-recovery、Native feat/G8L-196-hub-regen共3條施工分支，已知合計7條，超過5條上限。歷史全專案活躍分支數未確認。保留既有記錄，本筆追加更正；本輪只推既有Web分支，未開新產品分支或worktree。
+Native companion未推送、PR未建立；最近核讀head7c5baef3f9b4728e1262f40faf16287933a41d34，保留原owner施工與未提交內容。轉蛋PR-A／PR-B仍優先，名額由中控協調，本run不封存、不刪除、不改動其他owner分支。PR正文將追加相同名額更正，G8L191_PR.txt已記錄Web PR、分支、head及Native未發布原因。
+PR正文保留原PR_BODY.md驗證數據為Web5a40／Nativecec2歷史證據；更新已觀測head與免費傳送候選移除，未將歷史結果宣稱為256d完整測試。新head完整CI、Native companion、兩輪真實補給、BROWSER_UI_PASS、首頁/API p50/p95/操作延遲/long task/FPS均待原owner驗證。SOURCE_PUBLISHED_WEB=YES；PRODUCT_DONE=NO。
+分支與提交：產品fix/G8L-191-stuck-farm-recovery Web256d已推送；日誌control-log START f2a3e3d80632b5ee4133bfd72cf937209fd92a1a、HANDOFF 5c5b8d37a3de7c0c62676077424b839fc2eab8f2、BATCH c2721dbf65485074798a974f5b17dbbe6085a962均已推送、單檔且原文Linear核讀PASS；BATCH G8L-191留言f1122c30-a90e-4afc-bcba-885c7469291c。此DONE日誌自身commit/push待執行，成功後同文同步G8L-191，再補PR metadata更正與Linear description。
+部署/Production寫入/重啟/main合併/force push0；G8L-191保持In Progress，與G8L-194同批排在轉蛋後。下一步：中控協調超額名額、原owner完成新head測試與Native companion；本run控制修正驗收完成後停止。
+
+## 2026-10-14T11:12:24+08:00 | G8L-194 | DECISION SYNCHRONIZED IMPLEMENTATION STATUS
+
+使用者10:48三項定案已於BATCH c2721dbf65485074798a974f5b17dbbe6085a962追加CONTROL_LOG並原文同步G8L-194，留言8124f56d-52a7-4745-abb8-eed9a1ef6d5e核讀PASS：世界樹每秒回復1%最大HP/SP、HP達80%才離開、單純「回世界樹」按鈕，均由Opus負責實作。10:51「待使用者決策」已追加更正，舊條目保留。
+並行狀態補記：本輪11:04:42讀到G8L-196為Backlog；後續共享日誌新增「G8L-196功能1 START」，由專案管家11:05裁定先做世界樹回復buff，Claude Opus5.5 medium在Native feat/G8L-196-hub-regen施工，其餘兩項保持已定案且由Opus負責，未宣稱三項已完成。
+150039快照已同步：11:04:42 +08:00，prt_fild08(251,93)、HP223/244、SP52/52、Zeny581、weight4510/20300、revision542、AUTO_FARM/AUTO_FARM；最近HIT11:04:39.142、KILL11:04:40.182、TARGET11:04:40.184。證據150039-state.json，session read_only=1／in_transaction=1，SELECT only。再卡住不做一次性救援，等待G8L-194與G8L-191在轉蛋後同批部署。
+分支=control-log；model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1。Production寫入/部署/重啟/角色指令0。此日誌自身commit/push/Linear待執行，下一步同步本條，維持G8L-194 In Progress；G8L-196 source/live驗收由原owner處理。
+
+## 2026-10-14T11:12:24+08:00 | G8L-171 | CTRL_FIXUPS_1055 DONE
+
+本次六項控制修正已完成，採任務明定Web-only發布退路。G8L-169維持Done且本run只新增一筆移交留言37e1dd57-153b-4ec7-b146-c24f4386c6f0；G8L-171與G8L-191已設In Progress，轉蛋PR-A／PR-B／fence43復原鏈已追加至G8L-171 description。
+ARCHIVE54 EXITED與RESULT已核讀，追加當下ARCHIVE54 DONE RESULT VERIFICATION並同步G8L-184留言1f9cf512-cf81-4c32-befa-45a6828b6a6d。PR63來源遠端分支已由ls-remote確認不存在，10:55舊誤述已追加更正；PR63与Native #4合併main列管家具名例外。pinned轉蛋交易維持STOP_RECOVER決策，PR-A close至fence43 finalize期間Web main只准PR-A／PR-B合併。此段BATCH與G8L-171留言019e5e81-51e5-499e-9c1d-fc6426b06258逐字一致。
+G8L-191 Web head256d8c2080148ed8d1a1afccb6c40447effa1afe已正常推送，draft PR64已建立；Native因名額保留本機。已知4條開啟PR加3條未發布施工分支=7條，前次5條口徑已追加更正，中控需協調；全專案歷史活躍分支數未確認。PR合併、部署、產品驗收仍未完成，本控制工作完成不等於G8L-191產品Done。
+150039唯讀狀態與10:48三项決策已完成CONTROL_LOG→Linear原文同步；Opus實作分工已記錄。再卡住等待G8L-194，不做新一次性救援，G8L-194與G8L-191排在轉蛋後同批。
+執行= model=gpt-6.1-sol effort=ultra service_tier=default，來源ctrl-fixups-1055-run/launch.ps1。檔案=共享CONTROL_LOG單檔追加；UTF-8 RESULT.md、G8L191_PR.txt、receipts.json、SYNC.json、150039-state.json及輔助檔留指定run目錄。所有本輪日誌先寫UTF-8檔案再git commit -F，無PowerShell字串管線傳Python。
+已推送日誌SHA：f2a3e3d80632b5ee4133bfd72cf937209fd92a1a、5c5b8d37a3de7c0c62676077424b839fc2eab8f2、c2721dbf65485074798a974f5b17dbbe6085a962；均只有CONTROL_LOG，既有bytes保留，已同步Linear核讀PASS。此DONE自身commit/push待執行，結果寫receipts與RESULT，不遞迴補記。
+本輪驗證=Git遠端SHA、GitHub PR metadata、Linear逐字回讀、日誌單檔diff與祖先關係、MariaDB唯讀transaction、UTF-8解碼；沒有重跑產品測試。Production寫入/部署/重啟/main合併/force push/新worktree/其他owner檔案修改0。
+下一步：本DONE推送與各對應Linear同文核讀，補PR名額更正並核讀，寫UTF-8 RESULT.md後交付；原owner接續轉蛋、Opus功能與掛機循環修正。
+
 ## 2026-10-14T11:07:34+08:00 | G8L-184 | ARCHIVE54 DONE RESULT VERIFICATION
 
 依 archive54-run/EXITED.txt 與完整 UTF-8 RESULT.md 核對 ARCHIVE54 DONE：Web #54 已 closed、merged=false；封存 tag=archive/test/G8L-184-test-tooling-v1-02c970e6，SHA=02c970e6fc970e7cbb4e75a9073e7edd94e6372c；遠端 test/G8L-184-test-tooling-v1 已刪除。G8L-184 測試工具工作另行重做，舊成果保留於 tag。
