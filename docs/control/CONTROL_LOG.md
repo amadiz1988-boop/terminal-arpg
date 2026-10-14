@@ -1,3 +1,13 @@
+## 2026-10-14 15:22 台灣時間 | G8L-189 / G8L-184 | g189-184-tools-run RESULT
+
+Refs G8L-189, Refs G8L-184
+
+基準 origin/main 4a5a41aa。三條分支都只在本機，沒有推送，沒有開 PR。
+- G8L-189 chore/G8L-189-ro-db-account，head 48ce3667fe04f5b09b2725f1d3855c3c4e277510：**LOCAL_CI_FAIL**。帳號工具已搬到 tools/，帳號測試 9/9，但 KRM frozen allowlist 也拒絕 tools/（兩個檔案判定 NOT_TOOLING），比基準多 2 項失敗：HP60-shaped rehearsal、self-check pin..HEAD tooling-only continuation。沒有放寬 allowlist，等專案管家裁定。
+- G8L-184 fix/G8L-184-tooling，head 906403e37b71c4f64d54499ce269987db95e67f1：**LOCAL_CI_PASS**，TOOLING_ONLY。工具測試 50/50，Vitest 133/133，KRM 555 PASS / 0 FAIL / 1 SKIP。
+- G8L-184 fix/G8L-184-package-json，head 9b7380b0d721b798d5331e5b4f35e3f066a1da06（直接接在 main 上，只改 package.json）：**LOCAL_CI_PASS**。KRM 有 2 項預期失敗（package.json=RELEASE_CONTENT），之後走 release 路徑審，也要送 Opus 審。
+- 三條分支的 lint 9 項、types 4 項、canonical offline 5 項失敗都和基準相同。
+- 證據：g189-184-tools-run\ci-comparison.json、ci-repo\krm.log、audit\branches.json。
 ## 2026-10-14T15:22:42+08:00 | G8L-193 | Native PR #9 RESULT / LOCAL_CI_PASS
 
 Refs G8L-193；本批關聯 G8L-191、G8L-208、G8L-207、G8L-197、G8L-211。
