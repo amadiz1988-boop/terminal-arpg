@@ -1,3 +1,15 @@
+## 2026-10-14T22:09:07+08:00 | G8L-216 | G8L-216: PR 76 F1 修正 RESULT（restoreData 拋錯改回報 FAILED_ROLLBACK_PENDING，claude-opus-5-5）
+
+- 執行者：Claude Code CLI，model claude-opus-5-5。START：CONTROL_LOG 7a8134bf；Linear 無可用工具，START 原文存於 C:/Users/Administrator/.codex/deploy-216-linear-START.md。
+- PR #76 新 head bcb2097a1807ac828309c02e06dcb510cf711569（cf496711 → 75bbb9be F1 修正 → bcb2097a 獨立 re-pin 至 75bbb9be）。一般 push，ls-remote 核對一致；origin/main 仍為 6678ce85。
+- 修正（75bbb9be）：rollback() 捕捉 restoreData 例外，rollback.data 記 RESTORE_FAILED 並保存 data_error、attempts 與重試指令 retry，receipt 存 ROLLBACK_PENDING；deploy() 回 FAILED_ROLLBACK_PENDING 並寫 deploy_result，CLI 輸出 FAILED_ROLLBACK_PENDING、exit 2（原為 ERROR、exit 1）。重試時再次還原資料。文件 single-item-deploy-v1.md 補一句。
+- 回歸測試「a player-data restore that throws during the automatic rollback reports FAILED_ROLLBACK_PENDING and a retry restores it」：修正前失敗（RESTORE_COMMAND_FAILED），修正後通過。
+- 測試（最終 head bcb2097a）：工具測試 26/26；npm test：structure PASS（AGENTS.md 399 行）、vitest 10 檔／146 通過；KRM tooling-continuation＋rehearsal 40/40（re-pin 前 2 項 NOT_TOOLING 失敗）。完整 KRM 與 scenario dry-run 本輪未跑。
+- Repro（改寫 pr76-delta-run/repro-restore-failure.mjs，置於本 run 根目錄）：API 與 CLI 兩案皆 FAILED_ROLLBACK_PENDING，receipt ROLLBACK_PENDING、deploy_result FAILED_ROLLBACK_PENDING，明確重試達 ROLLED_BACK（attempts 2）；result FIX_VERIFIED。
+- PR #76 留言未發：本機無 gh，也不以本機憑證呼叫 GitHub API。
+- 請 @Codex sol 差異複審 head bcb2097a。未部署、未 merge、未 push main、未 force push、未讀正式機目錄。
+
+Refs G8L-216
 ## 2026-10-14T22:04:55+08:00 | G8L-216 | G8L-216: PR 76 F1 修正 START（restoreData 拋錯改回報 FAILED_ROLLBACK_PENDING，claude-opus-5-5）
 
 - 執行者：Claude Code CLI，model claude-opus-5-5。分支 fix/G8L-216-deploy-simplify，起點 head cf496711。依據：deploy-216-task.md、pr76-delta-run REVIEW_RESULT F1（P1）。
