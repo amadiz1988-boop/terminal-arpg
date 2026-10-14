@@ -1,3 +1,14 @@
+## 2026-10-15T05:54:42.6066351+08:00 | G8L-231 | g97-merge-run START
+
+- model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 核對；服務端實際模型未另量測。
+- Web PR #97；branch=fix/G8L-231-map-restart；已知 head=75619ecb8b00f502ffdf21fff135ae6863de9588；指定 main baseline=1318242c3a594f12158dbfea564ecf1c9452c430，PR #98 已合併。
+- 指定 E: 產品與治理目錄開始為空；已 fresh canonical clone，治理 worktree 位於同根 governance。資料、依賴、npm cache、TEMP/TMP、CI 原始紀錄均放 E:/codex-task-data/g97-merge-run；C: 只放小型 run 檔。E: 容量 guard PASS，新增及暫存預估4GiB；clone 前已唯讀量測 E: free，未宣稱 guard 先於 clone。
+- main 不是 head ancestor；git merge-tree 預演無衝突，tree=487ada801326b36f41a4a6678f9d6a142130a1b9。下一步普通 merge 指定 main，保留全部已推送歷史，必要衝突最小修正；START 單檔普通推送及讀回成功後才產品 push。
+- 範圍為 main 同步、完整 ci.yml 本機步驟與 repo checks、逐失敗比對固定 main 只計 NEW、fork_context=false 精確更新後 head 獨立 review。人工產品修正預估0至3檔，無新增功能。
+- NEW_FAILURES=0 且 review CLEAN 後，核對全體 open MERGE START，尤其 g125-merge-run Web #96；有其他開啟則等待。置頂 MERGE START 普通推送/readback，指定PR文字使用 body-file 張貼，gh pr merge --match-head-commit 精確head。
+- 本次直接授權僅 PR 外部留言；LINEAR_SYNC=DEFERRED，未執行 Linear 外部訊息。無部署、Production、runtime、DB、force、main push、保護變更或終止他run程序。所有子程序隱藏視窗。
+- 產品 merge/push、CI、review、PR comment/merge 尚未執行；本筆自身 commit/push 尚未執行。全專案進行中分支數未盤點。完成後寫 RESULT.md 與治理結果，停止。
+
 ## 2026-10-15T05:54:27.2997243+08:00 | G8L-230 | g230-pr2-run START 修正發布來源閉包
 
 model=gpt-6.1-sol / effort=ultra；依 CLI launch 參數核對，服務端實際模型未另量測。
