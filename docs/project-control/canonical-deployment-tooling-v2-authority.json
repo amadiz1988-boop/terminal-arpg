@@ -1459,6 +1459,44 @@
         "tooling_ref": "refs/heads/main",
         "tooling_sha": "cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11",
         "executor_fingerprint": "ED4F195E7C6DED989AB53AB50C1D6D8A483173E420C3C98C568C12F857CBAFD6"
+      },
+      "recovery_continuation": {
+        "schema_version": "g8l169-gacha-predispatch-closure-v1",
+        "status": "ACTIVE",
+        "allowed_actions": [
+          "predispatch-precheck",
+          "close-predispatch"
+        ],
+        "decision": "CONTROL_LOG_65867f73_GACHA_RECOVER_PROMPT",
+        "producer": {
+          "sha": "cd9e3b88679e9c3fbb3d251a2f531c0ef0335c11",
+          "fingerprint": "ED4F195E7C6DED989AB53AB50C1D6D8A483173E420C3C98C568C12F857CBAFD6",
+          "authority_sha": "a33b9c11b0fd5c6ef054c9aca7d40c61b53d1cfe",
+          "authority_sha256": "0846d023ccca0bca2a41fb0eed9b653996211977e13861636333a97262007879"
+        },
+        "tuple": {
+          "transaction_id": "PC10_G8L169_WEBCD9E_FORWARD_20261014",
+          "owner_task_id": "HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1",
+          "lease_id": "4ae56880-ce65-4d9e-acc9-e787bc0eec66",
+          "fencing_generation": 42
+        },
+        "anchors": {
+          "admission": "87A560576CD6722C6F8C95E423BC38FBF92BFCB82C0B3EEF11B637AC0548DF2D",
+          "journal": "EF4247068DE9AE5AA81FF235D1DB7AB7F0BD5126CF3B6CECB0C2A9F8282EFA20",
+          "manifest": "F36E642402DCFD19C404C3B627EE51222930FDD4F3157B7BD99C7E6D47EC028B",
+          "plan": "A8ECEEAB4CC50FD11C7F936DBB6E2CCCEEFEEAB64F2E47B1D5C9427E71A5CDC0",
+          "attempt": "8E41CBA7F7EED6D2C7B12A72AC4D5DC513B33211A2A67EF95B8C608584471D72",
+          "intent": "184AC0B21044FAB55D3850C9E0825EBB6F35B0A8C609C2F31860E5EA43599D6E",
+          "state": "283605A7AA9562799A04A674231378B2FA2919AFD1BEAB528F858709A99755CA",
+          "lease": "1D85ACC9AC7A2607BC0E2B167078CC49D2E5765EF427D5F644FD5F5790D09FE8",
+          "pending": "F38FCC285A684F694F9965A2B6CB3C0C4B4754A064B1A5C5228D938EF48AA9D3"
+        },
+        "verifier": {
+          "sha": "acaddfcfd338ac4c14699730034692026b7f3e23",
+          "fingerprint": "B7015643AD47041D23A61591F827876B1FDD3E31E83851E3B67B469ABDD4E91A",
+          "ref": "refs/heads/pin/gacha-predispatch-close"
+        },
+        "diff_sha256": "04E0B8D004889797E54AE0C19D13E7E929EA6032B2FC7492BBA561044887392D"
       }
     }
   },
