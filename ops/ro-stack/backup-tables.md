@@ -6,21 +6,37 @@ G8L-109 提供 Windows PowerShell 5.1 腳本；部署流程只呼叫此入口。
 & .\ops\ro-stack\backup-tables.ps1 -Tables @('char','inventory') -OutputDirectory '<id>\db' -MysqldumpPath '<MariaDB bin>\mysqldump.exe'
 ```
 
-`Tables` 為必要的非空陣列，每個名稱只接受 `[A-Za-z0-9_]+`，重複名稱也會拒絕；腳本只 dump 列出的表。每次建立獨立目錄，完整表檔名為 `<table>.sql`，不覆寫舊備份。第一個參數使用 `--defaults-file`，只讀本次 option file，避免全域選項導入額外 dump 或原始錯誤日誌；明確關閉整庫、routines、events、忽略錯誤及 single-transaction 模式。
+`Tables` 為必要的非空陣列，每個名稱只接受 `[A-Za-z0-9_]+`，重複名稱也會拒絕；腳本只 dump 列出的表。所有表在**單一** mysqldump 呼叫內一起鎖表，輸出為同一快照的單一檔 `<run>\tables.sql`，不覆寫舊備份。第一個參數使用 `--defaults-file`，只讀本次 option file；明確關閉整庫、routines、events、忽略錯誤及 single-transaction 模式。
 
-憑證使用 `RO_DB_PASSWORD`，其他設定為 `RO_DB_HOST`、`RO_DB_PORT`、`RO_DB_USER`、`RO_DB_NAME`。密碼環境變數未設定時，腳本讀取固定的 `C:\Users\Administrator\.ro-secrets\db-backup.json`，欄位為 `databasePassword`、`databaseHost`、`databasePort`、`databaseUser`、`databaseName`。非密碼預設依現有 stack 設定為 `127.0.0.1`、`3307`、`rathena_local`、`ragnarok`。由憑證管理者配置該檔並限制本人讀取；代理開發不讀此檔或伺服器 conf。
+## 目標與憑證
 
-密碼只在記憶體與 `.ro-secrets` 下本次暫存 `client.cnf` 存在，後者的父目錄建立時就關閉 ACL 繼承且只允許執行者 SID，檔案繼承該 ACL。這是本需求明文允許的暫存憑證檔例外；`finally` 刪除檔案及該目錄。mysqldump 的命令列只有 option file 路徑；子程序移除密碼環境變數，使用隱藏視窗。stdout/stderr 原始診斷只在記憶體排空後丟棄，對外回傳固定錯誤碼。dump 發布前檢查憑證字串；若出現就刪除本張未完成檔並失敗。
+預設目標固定為 `127.0.0.1:3307/ragnarok`、使用者 `rathena_local`。環境變數 `RO_DB_HOST`／`RO_DB_PORT`／`RO_DB_USER`／`RO_DB_NAME` 與憑證檔的 host／port／user／name 欄位，只有明確加 `-AllowTargetOverride` 才生效；沒加時一律忽略，不會悄悄改變目標。`-SecretFilePath` 為測試用憑證檔路徑，只能與 `-AllowTargetOverride` 並用。摘要（JSON `target` 與 stderr `TARGET ... override=`）列出實際 `host:port/db`，不含密碼。
 
-char、inventory 為 MyISAM。每次 dump 明確使用 `--lock-tables` 並停用 `--single-transaction`，不能用交易快照代替鎖表。該鎖為 `READ LOCAL`，允許 MyISAM concurrent insert。每張表為獨立 mysqldump 呼叫，取得各自鎖表期間的持久化資料，跨表同一時間點的一致性需在列明寫入者已停寫期間執行；本腳本不控制服務、停寫或還原，也不證明最後記憶體進度已存妥。使用帳號需具備列明表的 SELECT／LOCK TABLES，以及 dump 該表結構／trigger 所需權限。參數與鎖表語義來源：[MariaDB mariadb-dump](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump)。
+密碼來自 `RO_DB_PASSWORD`，未設定時讀固定的 `C:\Users\Administrator\.ro-secrets\db-backup.json`（`databasePassword` 必要；`databaseHost`／`databasePort`／`databaseUser`／`databaseName` 僅在 override 時採用）。代理開發不讀此檔或伺服器 conf。
 
-stdout 為單一 JSON：`schema=table-backup-v1`、`status`、`mode`、`tables`、`error`；每筆 table 含 `table`、絕對 `path`、整數 `bytes`、小寫 `sha256`。stderr 每張表一行摘要，適合另外導向人類日誌。成功退出 0；失敗非 0，保留並列出先前完成的表，刪除本張 `.partial`。`CLEANUP_FAILED` 表示暫存清理未完成，須由執行者檢查本次目錄。SHA256 供檔案辨識，還原驗證仍為後續工作。
+密碼只在記憶體與本次暫存 `client.cnf` 存在，後者的父目錄建立時就關閉 ACL 繼承且只允許執行者 SID。這是本需求明文允許的暫存憑證檔例外；`finally` 刪除檔案及該目錄。命令列只有 option file 路徑；子程序移除密碼環境變數並隱藏視窗。stdout/stderr 原始診斷在記憶體排空後丟棄，對外只回固定錯誤碼。dump 發布前檢查憑證字串。
+
+## 一致性與完整性
+
+char、inventory 為 MyISAM，`--single-transaction` 不保護 MyISAM，故停用並使用 `--lock-tables`（`READ LOCAL`，允許 concurrent insert）。因為所有列明表在同一呼叫內同時鎖定，產出是單一時間點；仍建議列明寫入者停寫期間執行。本腳本不控制服務，也不證明記憶體中最後進度已存妥。帳號需具備列明表的 SELECT／LOCK TABLES。
+
+發布前檢查：檔案最後一個非空行為 `-- Dump completed`，且每張列明表都有 `CREATE TABLE`；否則 `DUMP_INCOMPLETE`，刪除 `.partial` 不發布。`-TimeoutSeconds`（預設 600）逾時會終止 client 並回 `DUMP_TIMEOUT`。其他錯誤碼：`INVALID_INPUT`、`CREDENTIALS_UNAVAILABLE`、`SECRET_IN_METADATA`、`CLIENT_UNAVAILABLE`、`OUTPUT_UNAVAILABLE`、`CREDENTIAL_FILE_FAILED`、`DUMP_FAILED`、`DUMP_EMPTY`、`SECRET_IN_DUMP`、`CLEANUP_FAILED`。
+
+stdout 為單一 JSON：`schema=table-backup-v2`、`status`、`mode`、`target`、`tables`（名稱陣列）、`dump`（絕對 `path`、整數 `bytes`、小寫 `sha256`）、`error`。stderr 一行 TARGET、一行摘要。成功退出 0，失敗非 0。
+
+## 還原
 
 ```powershell
-# 離線計畫：不讀憑證、不建檔、不啟動 client；bytes/sha256 為 null。
-& .\ops\ro-stack\backup-tables.ps1 -Tables @('char','inventory') -OutputDirectory '.\plan' -DryRun
-# 完整 mock：只使用人工憑證與模擬 mysqldump，不連 DB。
-node --test .\ops\ro-stack\tests\test-backup-tables.mjs
+& .\ops\ro-stack\restore-tables.ps1 -Tables @('char','inventory') -DumpPath '<run>\tables.sql' -ExpectedSha256 '<備份 JSON 的 sha256>' -MysqlPath '<MariaDB bin>\mysql.exe' -ConfirmWritersStopped
 ```
 
-測試專用 `-DryRun -MockMysqldumpPath <mock.mjs>` 透過隱藏 Node 子程序執行 mock，憑證為 `RO_BACKUP_MOCK_PASSWORD` 或隨機人工字串，暫存檔只在測試輸出目錄。狀態為 `MOCK_SUCCESS`；未提供 mock 的 dry-run 為 `PLANNED`。兩者皆不讀正式憑證。容量計畫及正式操作授權由既有部署流程處理。
+前置條件：map／char／login 與任何寫入者已停止，操作者以 `-ConfirmWritersStopped` 明確確認，否則 `WRITERS_NOT_CONFIRMED`。還原前先對目前狀態再做一次備份。還原只套用 dump 內容：`-Tables` 必須與 dump 內所有 `DROP/CREATE TABLE`、`INSERT`、`LOCK TABLES` 提到的表完全一致，出現未列明表、`CREATE/DROP DATABASE`、`USE` 或 hash 不符一律 `DUMP_MISMATCH`，不執行任何 SQL。憑證處理與備份相同（option file、ACL 目錄、`finally` 刪除、無密碼於命令列或日誌）；`-AllowTargetOverride`、`-SecretFilePath`、`-TimeoutSeconds`（預設 1800，逾時 `RESTORE_TIMEOUT`）規則同上。還原不是交易，MyISAM 無法回滾；失敗後重跑同一檔案即可（dump 含 DROP TABLE IF EXISTS）。stdout 為 `table-restore-v1` JSON，成功 `RESTORED`。
+
+## 驗證
+
+```powershell
+node --test .\ops\ro-stack\tests\test-backup-tables.mjs          # 離線 mock
+powershell -NoProfile -File .\ops\ro-stack\tests\test-backup-tables-live.ps1  # 拋棄式本機 MariaDB (127.0.0.1:33991) 備份、變更、還原、checksum 對比；找不到 MariaDB 時跳過
+```
+
+live 測試自建並在結束時關閉自己的 mariadbd（隱藏視窗、驗證 PID 結束且埠釋放），絕不連 3307 或正式路徑。`-DryRun` 無 mock 為 `PLANNED`（不讀憑證、不建檔）；`-DryRun -MockMysqldumpPath` 為 `MOCK_SUCCESS`。參數與鎖表語義來源：[MariaDB mariadb-dump](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump)。

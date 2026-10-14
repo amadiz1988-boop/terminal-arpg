@@ -46,7 +46,7 @@ function run({tables=['char','inventory'],mode='success',plan=false,extra='',moc
       assert.ok(!name.endsWith('.cnf') && !name.endsWith('.partial'),'temporary files removed');
     }
     const result=JSON.parse(process.stdout.trim());
-    assert.equal(result.schema,'table-backup-v1');
+    assert.equal(result.schema,'table-backup-v2');
     const calls=fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n').map(JSON.parse):[];
     for (const call of calls) {
       assert.ok(!call.args.some((arg)=>arg.includes(password)),'command line conceals password');
@@ -59,7 +59,7 @@ function run({tables=['char','inventory'],mode='success',plan=false,extra='',moc
       assert.ok(call.args.includes('--lock-tables'),'MyISAM table lock enabled');
       assert.ok(call.args.includes('--skip-single-transaction'),'transaction mode disabled');
       assert.ok(!call.args.includes('--single-transaction') && !call.args.includes('--all-databases'),'no full DB dump');
-      assert.deepEqual(call.args.slice(-2,-1),['mock_db']);
+      assert.deepEqual(call.args.slice(-(tables.length+1)),['mock_db',...tables],'one call, database then every listed table');
     }
     return {process,result,calls,allFiles};
   } finally {
@@ -82,20 +82,21 @@ test('mock selected tables, JSON and human summaries, bytes, SHA256, ACL and sec
     const result=JSON.parse(p.stdout);
     assert.equal(result.status,'MOCK_SUCCESS');
     assert.equal(result.mode,'MOCK');
-    assert.deepEqual(result.tables.map((entry)=>entry.table),['char','inventory']);
-    for (const entry of result.tables) {
-      const bytes=fs.readFileSync(entry.path);
-      assert.equal(entry.bytes,bytes.length);
-      assert.equal(entry.sha256,createHash('sha256').update(bytes).digest('hex'));
-      assert.match(p.stderr,new RegExp(`MOCK_SUCCESS ${entry.table} .*bytes=${bytes.length} sha256=${entry.sha256}`));
-    }
+    assert.deepEqual(result.tables,['char','inventory']);
+    assert.equal(result.target,'127.0.0.1:1/mock_db');
+    assert.match(p.stderr,/TARGET 127\.0\.0\.1:1\/mock_db override=False/);
+    const bytes=fs.readFileSync(result.dump.path);
+    assert.equal(path.basename(result.dump.path),'tables.sql');
+    assert.equal(result.dump.bytes,bytes.length);
+    assert.equal(result.dump.sha256,createHash('sha256').update(bytes).digest('hex'));
+    assert.match(p.stderr,new RegExp(`MOCK_SUCCESS tables=char,inventory .*bytes=${bytes.length} sha256=${result.dump.sha256}`));
     for (const name of files(fixture)) assert.ok(!fs.readFileSync(name,'utf8').includes(secret));
-    assert.equal(files(fixture).filter((name)=>name.endsWith('.sql')).length,2);
+    assert.equal(files(fixture).filter((name)=>name.endsWith('.sql')).length,1,'single consistent dump file');
     assert.equal(files(fixture).filter((name)=>name.endsWith('.cnf') || name.endsWith('.partial')).length,0);
   } finally { cleanup(fixture); }
   const {process:p,calls}=run();
   assert.equal(p.status,0);
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,1,'one mysqldump invocation for all tables');
 });
 
 for (const value of ['', 'char;DROP TABLE inventory','../char','char inventory','--all-databases','char-name','角色','char\n','char$']) {
@@ -113,26 +114,28 @@ test('reject empty list and case-insensitive duplicates',()=>{
 });
 test('accept whitelist letters, numbers and underscores',()=>{
   const {process:p,result}=run({tables:['Table_109','123','_']});
-  assert.equal(p.status,0);assert.equal(result.tables.length,3);
+  assert.equal(p.status,0);assert.deepEqual(result.tables,['Table_109','123','_']);
 });
 test('plan has no credentials, files or client and distinguishes unmeasured bytes/hash',()=>{
   const {process:p,result,calls,allFiles}=run({plan:true,mockPath:'missing.mjs'});
   assert.equal(p.status,0);assert.equal(result.status,'PLANNED');assert.equal(result.mode,'DRY_RUN');
-  assert.ok(result.tables.every((entry)=>entry.bytes===null && entry.sha256===null));
+  assert.deepEqual(result.tables,['char','inventory']);assert.ok(result.dump.bytes===null && result.dump.sha256===null);
   assert.equal(calls.length,0);assert.equal(allFiles.length,0);
 });
-for (const [mode,error] of [['fail','DUMP_FAILED'],['empty','DUMP_EMPTY'],['missing','DUMP_EMPTY'],['leak','SECRET_IN_DUMP'],['leak-boundary','SECRET_IN_DUMP']]) {
+for (const [mode,error] of [['fail','DUMP_FAILED'],['empty','DUMP_EMPTY'],['missing','DUMP_EMPTY'],['truncated','DUMP_INCOMPLETE'],['missing-table','DUMP_INCOMPLETE'],['leak','SECRET_IN_DUMP'],['leak-boundary','SECRET_IN_DUMP']]) {
   test(`${mode} fails safely and deletes incomplete output/credentials`,()=>{
     const {process:p,result,allFiles}=run({mode});
     assert.notEqual(p.status,0);assert.equal(result.status,'FAILED');assert.equal(result.error,error);
     assert.deepEqual(result.tables,[]);assert.equal(allFiles.filter((name)=>name.endsWith('.sql')).length,0);
   });
 }
-test('later failure reports and preserves only completed tables',()=>{
-  const {process:p,result,calls,allFiles}=run({mode:'fail-second'});
-  assert.notEqual(p.status,0);assert.equal(result.error,'DUMP_FAILED');
-  assert.deepEqual(result.tables.map((entry)=>entry.table),['char']);
-  assert.equal(calls.length,2);assert.equal(allFiles.filter((name)=>name.endsWith('.sql')).length,1);
+test('hung client is killed and reported as DUMP_TIMEOUT',()=>{
+  const {process:p,result,allFiles}=run({mode:'hang',extra:'-TimeoutSeconds 3'});
+  assert.notEqual(p.status,0);assert.equal(result.error,'DUMP_TIMEOUT');assert.equal(allFiles.filter((name)=>name.endsWith('.sql')).length,0);
+});
+test('secret file override needs explicit AllowTargetOverride',()=>{
+  const {process:p,result,calls}=run({extra:'-SecretFilePath x.json'});
+  assert.notEqual(p.status,0);assert.equal(result.error,'INVALID_INPUT');assert.equal(calls.length,0);
 });
 test('unavailable mock fails before reading credential file or writing output',()=>{
   const {process:p,result,allFiles}=run({mockPath:'missing.mjs'});

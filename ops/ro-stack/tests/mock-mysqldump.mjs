@@ -23,17 +23,28 @@ fs.appendFileSync(process.env.RO_BACKUP_MOCK_LOG, JSON.stringify({args,optionFil
   quotedRoundTrip:options.includes(`password="${password.replaceAll('\\','\\\\').replaceAll('"','\\"').replaceAll('\r','\\r').replaceAll('\n','\\n').replaceAll('\t','\\t')}"`),
 })+'\n');
 
-const table = args.at(-1);
+const positional = args.filter((arg) => !arg.startsWith('--'));
+const tables = positional.slice(1);
 const mode = process.env.RO_BACKUP_MOCK_MODE;
 // Deliberate secret-bearing diagnostics must never leave the wrapper.
 process.stdout.write(`mock stdout ${password}\n`);
 process.stderr.write(`mock stderr ${password}\n`);
-if (mode === 'fail' || (mode === 'fail-second' && table === 'inventory')) {
-  fs.writeFileSync(resultFile, `incomplete ${password}`);
-  process.exit(7);
-}
-if (mode !== 'missing') {
-  const sql = mode === 'leak' ? password : mode === 'leak-boundary' ? 'x'.repeat(65530)+password :
-    mode === 'empty' ? '' : `CREATE TABLE \`${table}\` (id int) ENGINE=MyISAM;\nINSERT INTO \`${table}\` VALUES (1);\n`;
-  fs.writeFileSync(resultFile, sql);
+if (mode === 'hang') setInterval(() => {}, 1000);
+else {
+  if (mode === 'fail') {
+    fs.writeFileSync(resultFile, `incomplete ${password}`);
+    process.exit(7);
+  }
+  if (mode !== 'missing') {
+    const body = (names, extra = '') => names.map((table) =>
+      `CREATE TABLE \`${table}\` (id int) ENGINE=MyISAM;\nINSERT INTO \`${table}\` VALUES (1);\n`).join('') + extra;
+    const trailer = '-- Dump completed on 2026-01-01  0:00:00\n';
+    const sql = mode === 'leak' ? body(tables, `-- ${password}\n`) + trailer :
+      mode === 'leak-boundary' ? body(tables, `-- ${'x'.repeat(65530)}${password}\n`) + trailer :
+      mode === 'empty' ? '' :
+      mode === 'truncated' ? body(tables) :
+      mode === 'missing-table' ? body(tables.slice(0, -1)) + trailer :
+      body(tables) + trailer;
+    fs.writeFileSync(resultFile, sql);
+  }
 }
