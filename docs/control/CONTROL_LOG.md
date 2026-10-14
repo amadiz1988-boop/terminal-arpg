@@ -1,3 +1,17 @@
+## 2026-10-15 06:53:34 UTC+8 | G8L-231 | MERGE START
+
+model=gpt-6.1-sol effort=ultra；獨立 reviewer 路由 Codex-opus-5-5[1m]，spawn 指定 medium，reviewer 內部實際 effort 未確認。
+工作：依使用者 08:49 授權，以本機 CI 代替 GitHub Actions，準備合併 PR #97；一次只合併此 PR。
+分支：fix/G8L-231-map-restart；已 review、已測且已快轉推送 head b877105472747a3a2b511bbbba933940bde16714。
+main 比對：c49c76498460cf5352f72f1c3480f61ceb2e4d5c；本機 Node v24.12.0、npm 11.6.2、相同依賴與 TEMP。
+測試：#97 的 10 個檢查全部 exit 0，main 的 9 個既有檢查全部 exit 0；Player tooling 63/63、KRM 631 PASS/1 SKIP、Vitest #97 214/214 與 main 212/212；restart mock #97 55/55、main 16/16；console mock #97 12/12，main 未有該檢查。
+Baseline：legacy empty allocation gate 本輪兩邊均 PASS；未出現未預期 MAP_READY_TIMEOUT；相對 main 新增失敗為零，未改產品碼。
+Review：固定 base/head 的 12 檔獨立 source review CLEAN；NO_FIX 僅為已明示 live 缺口及既有 TOCTOU 限制；報告 ci-output/independent-review.md。
+推送：前次 b8771054 已快轉成功且遠端與 PR head 一致；本筆日誌尚未提交／推送，將單獨提交至同一 PR 分支；Linear 及 control-log 分支依本次指示排除。
+部署：未執行；SYSTEM/session 0 console、正式停機秒數與 Production 驗收 NOT_RUN／NOT_MEASURED。
+下一步：先快轉推送本筆日誌、留言「使用者 08:49 授權，以本機 CI 代替」，核對新增 diff 只有 CONTROL_LOG，再以 match-head 合併。
+待決策：無；工具政策拒絕測試產物清理，保留 scripts/__pycache__/ 與 tsconfig.tsbuildinfo，兩者不納入 commit。
+
 ## 2026-10-15 06:46:27 UTC+8 | G8L-231 | START
 
 model=gpt-6.1-sol effort=ultra；來源為本次 launch-v162.ps1 啟動參數；獨立 reviewer 待啟動。
