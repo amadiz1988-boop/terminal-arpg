@@ -1,3 +1,19 @@
+## 2026-10-14T17:47:05.802+08:00 | G8L-106 | 還原逐怪卡片掉率 START
+
+model=gpt-6.1-sol effort=ultra service_tier=default；Fast 關閉，設定來源為本 run launch.ps1。依專案管家 2026-10-14 17:42 授權執行；本工作算 G8L-106 那一組名額。
+
+背景修正：使用者 17:41 至 17:42 定案只用全服倍率（battle conf item_rate_card 等）。使用者未同意 PR #4 的逐怪修改，本輪將還原原始掉率。PR #4 merge commit=efd82db5834a6e0460764f32c7e3fbd76431230b，parents=953340a8 / 09a760af。依本次交接，正式 Native baseline=208b9d6a，不含 efd82db（merge-base --is-ancestor=1），Native191 deploy BLOCKED，因此 #4 未部署正式機；本輪禁止讀寫正式機，未重新查詢正式環境。
+
+WORKSPACE_ROOT=C:/Users/Administrator/.codex/worktrees/revert-n4-run；BRANCH=revert/G8L-106-card-rate-per-mob；HEAD=def4c7dfeeff6e6447d232df9150274dd55de54e；ROUTING_MATCH=YES（本次直接派工）。Native remote=amadiz1988-boop/ghost-island-rathena。
+
+範圍卡：原始需求為還原 #4 逐怪卡片掉率並以全服倍率為後續調整方式。驗收為卡片掉率等於 953340a8、完整本機 CI 與 Release x64 build 對照 main 無新增失敗、分支推送及 PR 與雙同步回件完成。問題等級正確；最小解為 git revert -m 1 efd82db，加一項掉率基準檢查。預估 #4 涉及的 12 檔加 1 個檢查腳本及指定交付文件；掉率外的後續依賴保留並在 RESULT 說明。全服倍率數值變更、UI、merge、deploy、自我差異審查均排除。
+
+順序：START 日誌 UTF-8 置頂、git commit -F、pull --rebase、普通 push、核讀遠端原文及零衝突標記後，才貼 Linear G8L-106；之後執行還原、測試、build、普通 push 及 PR。完成後 RESULT 日誌先推送再貼 Linear，最後寫 SOL_DELTA_REVIEW_NEEDED.txt（head SHA、PR 編號）與 RESULT.md。保留 bc9a3a33 與 _tmp_clog.md，不 force。
+
+本輪施工與 CI 尚未執行；Production／DB／LIVE 均未操作。
+
+Refs G8L-106
+
 ## 2026-10-14T17:42:14+08:00 | G8L-193 | Web「倉庫已滿」提示分支 RESULT：BRANCH_PUSHED（未開 PR）
 
 - 執行者：Claude Cli 管家；Claude Code CLI，model claude-opus-5-5，effort medium（含編輯工具，拒讀正式機目錄、拒改 styles.css／ro-ui-kit.css）。START：CONTROL_LOG 157bf009／Linear 422ce988（START 標題寫 17:37，實際寫入時間為 17:33 台灣時間，特此更正）。
