@@ -1,3 +1,13 @@
+## 2026-10-15 02:09:49 +08:00 | 完成
+- Linear 任務：G8L-233
+- 做了什麼：依使用者授權，以 origin/main e16640d3a0182607e046c4d664331b50d3e7f150 為基底建立 docs/G8L-233-prod-baseline，cherry-pick 26aae50e，僅新增 docs/control/PROD_BASELINE.md。
+- 動到的分支和 commit SHA：docs/G8L-233-prod-baseline / 745ed9cfa35673d1a727f278c737b67734a8470a；共用日誌 control-log。原 docs/G8L-178-pc10-handoff 保留，未新增 worktree。
+- 推送結果：成功，已設定 upstream；git ls-remote 核對 origin/docs/G8L-233-prod-baseline 為 745ed9cfa35673d1a727f278c737b67734a8470a。
+- 有沒有部署：沒有；未開 PR、未合併 main 或 #92。
+- 測試結果：通過 git diff --check；相對基底僅此文件，文件 blob 與原 26aae50e 完全一致（c40f0a055040c97483e5de6d1a7b6e8f5fdb7df7）。純文件未跑功能測試。
+- 下一步打算做什麼：等有名額時再依指示併入 #92。本次任務無未推送提交；原四個 .githooks 未追蹤檔未動、不屬本次。全專案進行中分支數未盤點，未確認。
+- 需要使用者決定的事：無
+
 ## 2026-10-15 02:08:52 +08:00 | 開始
 - Linear 任務：G8L-233
 - 做了什麼：依使用者明文授權，從最新 origin/main 開 docs/G8L-233-prod-baseline，只挑入 26aae50e 的 PROD_BASELINE.md；model=gpt-6-astra effort=medium（本 session 記錄）。
