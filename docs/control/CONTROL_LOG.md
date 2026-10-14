@@ -1,3 +1,12 @@
+## 2026-10-15T00:14:43+08:00 | G8L-222 | RESULT PR #89 補給拉桿合併 main 5d5cbe7d（後端部署暫停）
+- 隱藏 Sonnet（claude-sonnet-5-5 medium）commit merge-222 收尾 747f68fb、合併 origin/main e7067754（無衝突）；test-supply-weight-alloc／hunt-settings-model／cr-supply-config-test 通過
+- 開 PR #89（fix/G8L-222-supply-slider）取代 #78、#82；#78、#82 已留言並關閉，分支保留
+- 複審第 1 輪 CHANGES_REQUESTED（M1 舊瓶數遷移提案 UI 未帶入、L2 停用非藥水列）→ Sonnet 修正 1e62905d → 第 2 輪 VERDICT: CLEAN（L1、L3 不阻擋）
+- 依專案管家核准以 connector 合併 #89：merge SHA 5d5cbe7dbef66a35a455213cedb9046b6eef7796
+- 部署：plan READY（7 個後端檔、重啟 dashboard），但 CO_DEPLOY 警告 dashboard.mjs 需 merchant-category-projection.mjs：main 的 dashboard.mjs 已含 G8L-28（#88，10 類）程式，部署會連帶上線 G8L-28 → 未執行 deploy，待專案管家裁定。前端未部署
+
+Refs G8L-222
+
 ## 2026-10-15T00:07:15+08:00 | G8L-125 | START g125pol：Native 轉蛋政策解鎖（依 2026-10-15 00:04 裁定）
 - model=claude-opus-5-5，launcher C:\Users\Administrator\.codex\g125pol\run.cmd
 - worktree g125-native-gacha，分支 feat/G8L-125-gacha-native-storage-payout @4d0d77b6
