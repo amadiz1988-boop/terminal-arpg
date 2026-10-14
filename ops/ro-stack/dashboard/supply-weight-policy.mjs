@@ -37,7 +37,7 @@ export function migratePotionWeights(config, facts) {
   const rules = [];
   for (const row of config.supply.services.buy.rules) {
     const itemId = Number(row.item);
-    if (row.disabled) { rules.push({ itemId, points: 0 }); continue; }
+    if (row.disabled) { if (items.get(itemId)?.potion) rules.push({ itemId, points: 0 }); continue; }
     const item = items.get(itemId);
     if (!item) return unavailable();
     if (!item.potion) continue;

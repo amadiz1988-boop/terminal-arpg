@@ -95,3 +95,12 @@ export function purchasePlan(weights, { maxWeight, shop, zeny } = {}) {
   const cash = zeny === null || zeny === undefined ? NaN : Number(zeny);
   return { counts, cost, zeny: Number.isFinite(cash) ? cash : null, zenyShort: Number.isFinite(cash) && cost > cash };
 }
+
+// Legacy configs without potionWeights: seed sliders from Native's weightMigration proposal (unsaved).
+export function migrationSeed(config, execution) {
+  const migration = execution?.weightMigration;
+  if (config?.supply?.potionWeights !== undefined || !migration) return null;
+  if (migration.code === 'SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE') return { unavailable: true };
+  const weights = weightsFromConfig({ supply: { potionWeights: migration.potionWeights } });
+  return weights ? { weights, reduced: migration.reduced === true } : null;
+}

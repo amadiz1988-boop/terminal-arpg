@@ -3,7 +3,7 @@
 import { clone } from './config-schema.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
-import { allocate, budgetBp, carriedBpFrom, fitToBudget, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
+import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 
@@ -272,11 +272,17 @@ function create(root, getContext, api = createFetchAdapter()) {
       tree = skillTree;
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
+      const seed = migrationSeed(config, execution);
+      if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
       // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
       const fitted = fitToBudget(view.supplyWeights, weightState().budget);
       if (JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
         view.supplyWeights = fitted; status = '身上物品目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
+      } else if (seed?.weights) {
+        status = seed.reduced ? '已由舊瓶數換算為百分比，總量超過上限已按比例縮減，請確認後儲存' : '已由舊瓶數換算為百分比，請確認後儲存'; tone = 'is-warn';
+      } else if (seed?.unavailable) {
+        status = '舊瓶數暫時無法換算為百分比，請手動設定'; tone = 'is-warn';
       }
     } catch (error) {
       status = '設定讀取失敗：' + error.message; tone = 'is-error';

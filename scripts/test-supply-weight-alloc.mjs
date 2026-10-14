@@ -1,6 +1,7 @@
 // G8L-222 supply weight allocation contract (API_SPEC "總和與 UI 縮減").
 import assert from 'node:assert/strict';
-import { allocate, budgetBp, carriedBpFrom, estimateBp, fitToBudget, fromBp, maxTotalBp, potionWeightsBlock, purchasePlan, sumBp, toBp, weightsFromConfig } from '../ops/ro-stack/dashboard/supply-weight-alloc.mjs';
+import { migrationSeed, allocate, budgetBp, carriedBpFrom, estimateBp, fitToBudget, fromBp, maxTotalBp, potionWeightsBlock, purchasePlan, sumBp, toBp, weightsFromConfig } from '../ops/ro-stack/dashboard/supply-weight-alloc.mjs';
+import { migratePotionWeights } from '../ops/ro-stack/dashboard/supply-weight-policy.mjs';
 import { ConfigApiError, supplyFacts } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
 import { createMockAdapter } from '../ops/ro-stack/dashboard/poc/supply-weight-v1/mock-adapter.mjs';
 import { ZENY_SHORT_TIP, budgetText, estimateText, zenyText } from '../ops/ro-stack/dashboard/supply-weight-ui.mjs';
@@ -237,6 +238,19 @@ ok(() => {
   assert.equal(carriedBpFrom(mockFacts), 1000); assert.equal(mockFacts.zeny, 1000);
   assert.equal(purchasePlan({ 501: 5000 }, { maxWeight: mockFacts.maxWeight, shop: mockFacts.supplyShop, zeny: mockFacts.zeny }).zenyShort, true);
   assert.equal(carriedBpFrom(supplyFacts({ ...mockFacts, carriedWeight: null })), null);
+});
+
+// Legacy migration proposal seeds sliders; disabled non-potion rows create no rule.
+ok(() => {
+  const proposal = { reduced: true, potionWeights: { version: 1, rules: [{ itemId: 501, weightPercent: 12.5 }] } };
+  assert.deepEqual(migrationSeed({ supply: {} }, { weightMigration: proposal }), { weights: { 501: 1250 }, reduced: true });
+  assert.equal(migrationSeed({ supply: { potionWeights: { version: 1, rules: [] } } }, { weightMigration: proposal }), null);
+  assert.equal(migrationSeed({ supply: {} }, {}), null);
+  assert.deepEqual(migrationSeed({ supply: {} }, { weightMigration: { code: 'SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE' } }), { unavailable: true });
+  const facts = { version: 1, maxWeight: 20000, rules: [{ itemId: 501, potion: true, itemWeight: 100 }, { itemId: 1750, potion: false, itemWeight: 1 }] };
+  const config = { supply: { weightTriggerPercent: 80, services: { buy: { rules: [
+    { item: '501', maxAmount: 10 }, { item: '1750', disabled: true, maxAmount: 0 }] } } } };
+  assert.deepEqual(migratePotionWeights(config, facts).potionWeights.rules.map((r) => r.itemId), [501]);
 });
 
 console.log('supply weight alloc: '+ checks + ' checks passed');
