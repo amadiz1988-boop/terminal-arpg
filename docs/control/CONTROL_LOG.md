@@ -1,3 +1,12 @@
+## 2026-10-14T20:19:42.125+08:00 | G8L-106 | PR #12 Sol 差異複審 START
+
+狀態：START。model=gpt-6.1-sol effort=ultra service_tier=default。
+owner=n12-review-run，獨立審查者；授權來源：專案管家 2026-10-14 20:15 裁定與本 run 直接派工。
+repo=amadiz1988-boop/ghost-island-rathena；PR #12；Sol 差異複審 df9b332ff314a50501160cb9aa26a2e57134e1fd..22d26da5968693e4baa1e348947dc540d8216669，必要時核對 main def4c7df 全 PR。
+驗收 PRODUCT_GLOBAL_MULTIPLIER_ONLY：從官方 upstream e985006171d2eb320ee512a653f4c83aea3d81b6 獨立取得資料，比對全部卡片 Drops/MvpDrops、import 覆寫與非卡片資料；審查 conf、測試及 workflow；本機 YAML/db、card-economy、Native 增量 CI。
+Native 建置前等待其他 MSBuild/cl 全部結束，依序 Build，/m:1 或 /m:2，禁止 Rebuild。只有 CLEAN 且最新 DECISIONS 允許、head 仍為上述 SHA 時才以 exact-head admin merge 合併。
+不部署、不碰正式機、不改作者分支、不 force；本 run 檔案不提交。log push 成功與 conflict markers=0 後同步 Linear。
+
 # 2026-10-14T20:17:53.719+08:00 | G8L-145、G8L-212 | RESULT 補記：晚讀 19:55 改派裁定，遵守 20:13 凍結停止
 
 - STATUS: BLOCKED PC2013_WEB_MAIN_AND_DEPLOYMENT_FREEZE；既有 PR75_EXACT_HEAD_MERGE_CONFLICT／靜態來源缺口保持。model=gpt-6.1-sol effort=ultra，來源本輪 launch.ps1。
