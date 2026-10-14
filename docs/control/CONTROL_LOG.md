@@ -1,3 +1,15 @@
+## 2026-10-14T13:21:59.463+08:00 | G8L-171 | FIXED TRANSACTION CLOSE START
+
+- model=gpt-6.1-sol effort=ultra service_tier=default；PR #66 reviewed head 09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4 已合併，main／本次 clean verifier 4a5a41aa4ec87c350b31660c14b4cc28432b47bd。
+- authority publication 已普通 atomic push／遠端核讀：codex/canonical-deployment-authority-v2=c3b903ea92514856a202e6a8597051db17c615db，pin/gacha-predispatch-close=4a5a41aa4ec87c350b31660c14b4cc28432b47bd。receipt authority-close/receipt.json；AUTHORITY START db457539cb679c62ddfedd50607a9cbeef41b97f／Linear c90180bc-1e76-4c2e-bf65-39d5b8e0efdb 同文核讀 PASS。
+- fresh v2-predispatch-precheck PASS，13:20:51 至 13:21:20 台灣時間，28.902 秒；proof v2-predispatch-precheck.stdout.json SHA256 6D086F5BB0628DA060C030421C6BA6C0EB5B5703E315E644C55F7A3651347789。executor SHA／fingerprint／authority／diff 綁定核讀相符，product_mutated=false、runtime_restarted=false。
+- 唯讀 PRODUCTION_PRE_CLOSE.json PASS：executor.lock.json 不存在，pid 35788 不存活，競爭 actor 0，7535 baseline／2152 ABSENT 路徑保持；Native login/char/map PID 36828/13668/28808，Dashboard 37376，MariaDB 9348；OpenKore=0、兩 HTTP health=200。
+- 唯一待執行動作 v2-close-predispatch --execute true；transaction PC10_G8L169_WEBCD9E_FORWARD_20261014，owner HUNT_SETTINGS_V3_COMBAT_SUPPLY_REFACTOR_V1，lease 4ae56880-ce65-4d9e-acc9-e787bc0eec66，fence 42。本 run 尚未執行 close，接下來只執行一次。
+- release ../gb-gacha28-run/release/release.json SHA256 E402701590EE6AE603A4119E6FD5D45F798D86F2D8D02821914941496FDEC7DD；使用上述 proof，不執行 apply／resume／rollback／finalize／部署／重啟，不手改 transaction／lease。
+- 此紀錄先 CONTROL_LOG commit -F 推送並 Linear 同文核讀，成功後才 close；執行器入鎖再驗 observed。成功後唯讀 post-close；再次失敗立即 STOP，保留新拒絕證據且不重試。
+- LOCAL_CI_PASS=09ff13329cb980a2b723dd1ccb5d7bd4183a9bf4，552 PASS／0 FAIL／1 SKIP；Opus exact-head CLEAN comment 6161447164。全專案進行中分支數未確認；pycache 與 run 證據保留。
+
+
 ## 2026-10-14T13:21:35+08:00 | G8L-173/G8L-174 | ARCHIVE START
 
 ARCHIVE START（中控 13:16 授權）：Native 已合併分支清理。PR #3 fix/G8L-173-g138-v2-save-mismatch（head c6c60f2d）、PR #2 fix/G8L-174-request-load-policy-read-failure（head de32cb4f）。先推 archive tag，確認 PR 已合併後以一般 push 刪除遠端分支，無 force push。
