@@ -1,3 +1,13 @@
+## 2026-10-14T15:16:04.502+08:00 | G8L-171 | DECISIONS_1505 AUTO ROLLBACK ROOT FIX START
+
+model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。完整讀取DECISIONS_1505.md與C:/Users/Administrator/.codex/tmp/r68b/review.txt，ACK=prb-fence43-run/DECISIONS_1505_ACK.txt。本裁示取代15:10條目的M3 NO_FIX及先前NEXT，禁止fe139b3e MERGE START／合併。
+分支fix/G8L-171-prb-hardening，已推head fe139b3e7d5f57f7d28ab4617726410e4cc8c2cd；新LOW修正仍未提交／推送，main與Production未修改。本條先CONTROL_LOG commit -F／ordinary push與Linear同文核讀，再施工及任何新head推送。control-log保持線性fast-forward，既有bc9a3a33不變，不force/rebase已推歷史。
+範圍卡：原始需求為DECISIONS_1505各root fix；驗收為FILE_REPLACEMENT注入失敗自動回復全部preimages及原runtime、回復重入PASS，真實kill gate只在死PID且逾時回收／live仍BUSY，directory_fsync記錄實際結果，exact新head完整CI／Opus CLEAN。最小解沿用staged/backup、Restore-All、owned gate與lifecycle primitives；新增文件為人工受控續接程序，使用既有authority/admission，不手改交易或lease。規模約10檔180至300行，沒有新增遊戲方向／第二套runtime／其他卡片操作。
+allocation gate的新協定在atomic mkdir名稱即帶PID/token，避免無owner窗口；僅精確空目錄、PID ESRCH及至少30秒逾時可清理，初始死但未逾時保留BUSY。專用G95 stale recovery納入同一gate。未知舊空gate保持BLOCKED，沒有證據不猜owner。
+AUTO-ROLLBACK使用派送前已有完整backup/preimage與Native PID snapshot，owned control與backup hash仍需通過；中途failure保留原錯誤，同次owned dispatch立即回復payload並驗preimage、恢復原Dashboard／watchdog；失敗證據明列rollback實際狀態，回復失败STOP。不重送產品變更，不手改transaction/lease。補充受控人工程序與重入fixture。
+營運M4沿DECISIONS_1505第6條與1427：CLEAN merge後重登continuation、唯一唯讀preflight／完整lock盤點。舊4ae56880 lease的owner由FAILED_CLOSED保存的原lease證據查核，fence43使用PROMPT要求的新transaction與v2-seal實際新lease；任何無法證明的tuple標BLOCKED，禁止把已RELEASED fence42改成43。pid35788若alive立即STOP/BLOCKED.txt。
+下一步=本條push/Linear核讀，最小實作／直接回歸，容量先PASS後單次exact新head完整CI，LOCAL_CI_PASS三處同步後改OPUS_REVIEW_NEEDED.txt，等待管家Opus delta review；exact CLEAN才合併。Production/正式Browser/TEST_PLAYER=NOT_RUN，玩家latency=NOT_MEASURED，pycache保持。全專案活動分支未確認，本任務1條。待人類決策=無。
+
 ## 2026-10-14T15:10:37.549+08:00 | G8L-171 | PR68 REVIEW2 ROOT FIX START AND OPERATIONAL DISPOSITION
 
 model=gpt-6.1-sol effort=ultra service_tier=default，來源launch.ps1。Opus fe139b3e RESULT=NOT CLEAN，CONTROL_LOG 7cc38ff2，15:05:30。程式碼原MEDIUM全部已修，完整CI 569PASS/0FAIL/1SKIP；本條先commit -F/push與Linear同文，成功後才做新LOW最小修正。
