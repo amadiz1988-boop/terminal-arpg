@@ -1633,6 +1633,7 @@ async function main(validationProfile) {
     });
     check(common.transactionId===releaseData.release_id&&common.owner===releaseData.owner_task_id,'V2_RELEASE_OWNER');
     const action=args.action.slice(3);
+    if(['predispatch-precheck','close-predispatch'].includes(action))return (await import('./krm-gacha-predispatch-closure.mjs'))[action==='predispatch-precheck'?'precheckGachaPredispatch':'closeGachaPredispatch']({...common,action,releaseData,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']},{lock:lockExecutor});
     if(['WEB_ONLY','WEB_PRIVATE_ADD'].includes(releaseData.kind)&&['postapply-precheck','close-failed'].includes(action)){
       const {precheckPostapplyClosure,closePostapply}=await import('./krm-g95-postapply-closure.mjs');
       const input={...common,action,execute:args.execute==='true',proofFile:args.proof,proofSha256:args['proof-sha256']};

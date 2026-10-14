@@ -58,7 +58,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 
 ## 現行費用與補藥決策
 
-2026-10-14 10:45 附錄要求完整移除免費傳送候選，包含旗標、執行路徑與測試。保留既有等級、傳送費與冷卻。部分購藥及零購入返場由 G8L-194 接續；HP 80% 門檻由 G8L-196 owner 處理。後續證據見 [掛機循環修正](g8l-193-afk-loop-recovery.md)。
+2026-10-14 10:45 附錄要求完整移除免費傳送候選，包含旗標、執行路徑與測試。保留既有等級、傳送費與冷卻。部分購藥及零購入返場由 G8L-194 接續；HP 80% 門檻由 G8L-196 owner 處理。G8L-193後續證據保留於獨立本機分支。
 
 ## 驗收界線
 
@@ -71,7 +71,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 | F1 | src/map/persistent_agent.cpp:10468；src/map/persistent_agent.cpp:10726；ops/ro-stack/persistent-agent/web-canary.mjs:220 | FIX_MINIMAL | 終止意圖鎖住新目標及 Stop。新 command/revision 取代終止父意圖，Rainbow 先取得 Stop 最終狀態與 revision 再重讀。 |
 | F2 | src/map/persistent_agent.cpp:10561 | FIX_MINIMAL | 切圖漏存倉。與一般補給相同計算 needStorage/needSell，驗證 Kafra 腳本、menu、路線，先存再賣買。 |
 | F3 | src/map/persistent_agent.cpp::m1_switch_sell_and_buy | FIX_MINIMAL | 最新附錄已授權部分購藥與零購入返場，G8L-194 接續；免費傳送候選依10:45完整移除。 |
-| F4 | ops/ro-stack/dashboard.mjs:3329；ops/ro-stack/dashboard.mjs:3250 | FIX_MINIMAL | SUPPLY_REQUIRED 重送及 deferred 排隊後重試歸零。保存五分鐘 backoff、最多三次持久化恢復；deferred 最多六次，保留耗盡 latch，revision/target 更新可重試。 |
+| F4 | ops/ro-stack/dashboard.mjs:3329；ops/ro-stack/dashboard.mjs:3250 | FIX_MINIMAL | SUPPLY_REQUIRED 重送及 deferred 排隊後重試歸零。本PR保存五分鐘 backoff、最多三次切圖持久化恢復，新revision可重試；deferred六次持久化上限及對應測試由G8L-193獨立分支交付。 |
 | F5 | src/map/persistent_agent.cpp:10228；src/map/persistent_agent.cpp:11984 | NO_FIX | 內部補給三次耗盡停止自動重試屬現行安全界線。Stop 已可取消，F1 允許新明示選圖；自動加次數、倉庫滿仍重試改列 PROPOSAL。 |
 | F6 | src/map/persistent_agent.cpp:14038 | NO_FIX | 離開掛機圖後記憶體停 farm；AUTO_FARM 仍可 Stop。read model 與自動回圖另案核對，預設自動回圖會代替玩家新移動意圖，本批保留原停止行為。 |
 | F7 | src/map/persistent_agent.cpp:13804 | RETURN_TO_USER | HP=1 與負重阻止自然回復。治療／復活／閒置自動買藥屬玩法，列 PROPOSAL；本輪未授權修改 HP 或自然回復。 |
@@ -83,7 +83,7 @@ Web 原函式隔離回歸：6 項，4 FAIL、2 PASS。Native 原函式編譯後�
 | PERSIST_BLOCK | src/map/persistent_agent.cpp:6127；ops/ro-stack/persistent-agent/web-canary.mjs:225 | FIX_MINIMAL | BLOCKED 寫入失敗會留下舊 stage。Web Stop 與 Native m1_pending_farm 對齊；Rainbow 只在 coherent living idle 的失敗 phase 取消殘留 object。 |
 | PAID_ARRIVAL | src/map/persistent_agent.cpp:10674 | NO_FIX | 已付費抵達的恢復採現有一次性 Native receipt，不自動重付。新玩家意圖取消舊父意圖，再獨立裁定新交易。 |
 
-## 最終離線驗證
+## 前輪G8L-191離線驗證
 
 `npm test -- --maxWorkers=1`：9 檔 148/148 PASS，包括本任務 15 項。新測試 targeted oxlint PASS；dashboard node --check PASS；pretest structure budget PASS。獨立 preflight 12、synthetic 44、coordinator source VM PASS。
 
