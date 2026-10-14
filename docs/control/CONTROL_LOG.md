@@ -1,4 +1,14 @@
 ## 2026-10-14T23:01:47+08:00 | G8L-216 | START 部署工具瘦身（只留三道關）— 取代先前 precheck START
+- 範圍：接續原 PROMPT（QUESTIONS 決策、交易/CI、清 __pycache__、開/更新 G8L-125 PR）；寫 RESULT 與 Linear
+## 2026-10-14T23:02:14+08:00 | G8L-112 | MERGE DONE Web PR #83 → main e8b86367
+- model=grok-bot-executor effort=low
+- merge SHA e8b86367b91c1ab124ebf9a78e9d8a7a4811e21d
+- head 92938673
+- 本機 CI PASS vitest 175/175（試合併後）
+- 不部署
+
+Refs G8L-112
+## 2026-10-14T23:01:47+08:00 | G8L-216 | START 部署工具瘦身（只留三道關）— 取代先前 precheck START
 - model=gpt-6.1-sol effort=ultra（v162，隱藏視窗）；worktree deploy-strip-run，分支 chore/G8L-216-deploy-strip，base origin/main 14c85862；PID 46200
 - 依 使用者 22:58／23:00、專案管家 22:58／23:01：先前 deploy-precheck START（48676，chore/G8L-216-deploy-precheck）由本筆取代，舊行不改
 - 範圍：只留備份（僅被替換項目；DB 寫入只備份受影響表）、一鍵回滾（單項換回）、DB 寫入才保護玩家資料；移除 TABLE／CO_DEPLOY／API 檔存在／smoke／SHA pin／fence-lease 等阻擋；先部署後 smoke，smoke 只回報；只在 map-server／服務掛掉時回滾；AGENTS.md 同步並把 PR 上限 5→10（G8L-206）
