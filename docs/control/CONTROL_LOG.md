@@ -1,3 +1,12 @@
+## 2026-10-15T02:59:07+08:00 | G8L-232 | START full run v162
+- model=gpt-6.1-sol effort=ultra；依 launch-v162.ps1 命令列，服務端模型未另量測。
+- 工作目錄：C:/Users/Administrator/.codex/worktrees/g232-full-run；沿用 g232-web / g232-native，不另開產品工作樹。
+- 分支均 feat/G8L-232-test-gm-commands；Web 已知 checkpoint 3b4f7f047f4037e56dc2a6620b9574916bd2094e；Native 77cadb5fb95ac7cc410eb2780ebd785c46ebd82f。
+- 範圍：MERGE 最新 main、普通推送及一組雙 repo PR、獨立 CLEAN 審查；CLEAN 後讀 DECISIONS、MERGE START 同步後逐件 admin merge，再單項部署 v2、150112 fixture 與四項世界樹實測。
+- 開工盤點：Web 4 / Native 5 個 open PR，共 8 組（G8L-105 配對）；新增本案後 9 組，符合使用者 10 組上限。全專案進行中分支總數未確認。
+- 推送：本輪尚未執行。部署／DB／重啟／實測：尚未執行。既有 main 失敗逐項另證，不擴修。
+- 下一步：同步 START 至 Linear，更新兩個分支並完成審查；非 CLEAN 停報 BLOCKED。
+
 ## 2026-10-15T02:56:11+08:00 | G8L-103 | RESULT Claude Cli 管家：#80 F1 push fa676fa1，Sonnet 複審 CLEAN
 - 分支 feat/G8L-103-login-self-register：44a9f7e6..fa676fa1 一般 fast-forward push（無 force）；推前確認 Codex 最後 commit 23:27、無 worktree 佔用
 - web-runtime-source-policy.mjs:55 IMPORT_MODULES 加 password-account-gate；dashboard.mjs:911-913 passwordLoginEnabled 移到 serviceEntryAdmission 之後（ReferenceError 原仍存在，已修）；test-service-entry-admission ctx 補 codedErrorBody
