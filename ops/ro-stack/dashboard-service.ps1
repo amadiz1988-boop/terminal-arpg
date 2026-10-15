@@ -85,7 +85,10 @@ function Remove-OldDashboardLogs {
 # Cross-process mutex for start/stop state checks and process changes (G8L-211 review).
 $lifecycleMutex=New-Object Threading.Mutex($false,'Global\G8L-dashboard-service-lifecycle')
 # start/stop only: health/probe stay lock-free and a long-running supervise never holds it (released at process exit).
-if($Action -in @('start','stop')){try{if(-not $lifecycleMutex.WaitOne([TimeSpan]::FromSeconds(60))){throw 'DASHBOARD_LIFECYCLE_LOCK_TIMEOUT'}}catch [Threading.AbandonedMutexException]{}}
+$lifecycleHeld=$false
+if($Action -in @('start','stop')){try{if(-not $lifecycleMutex.WaitOne([TimeSpan]::FromSeconds(60))){throw 'DASHBOARD_LIFECYCLE_LOCK_TIMEOUT'}}catch [Threading.AbandonedMutexException]{};$lifecycleHeld=$true}
+# Release on every exit path (exit inside try runs finally), so in-process callers (demo-watchdog `&`) never keep the lock.
+try{
 if($Action -eq 'stop'){
   $supervisor=Get-SupervisorProcess
   # Remove desired state first, so an intentional stop never triggers a restart.
@@ -274,6 +277,8 @@ if(-not(Get-SupervisorProcess)){
 }else{
   # Legacy (pre-G8L-271) semantics: already running -> immediate success; else one child and a 10 s health wait.
   if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
+  # A supervisor left from WebDashboardSupervisorEnabled=$true would restart its own child: require stop first.
+  if(Get-SupervisorProcess){Write-Audit 'start_failed' 'reason=supervisor_running_flag_off';throw 'DASHBOARD_SUPERVISOR_RUNNING_STOP_FIRST'}
   $null=Start-DashboardChild
 }
 $deadline=(Get-Date).AddSeconds($(if($supervisorEnabled){30}else{10}))
@@ -285,3 +290,4 @@ do{try{
 }catch{Start-Sleep -Milliseconds 250}}while((Get-Date)-lt$deadline)
 Write-Audit 'start_failed' 'reason=health_timeout'
 throw "Dashboard startup timed out. See $runtime"
+}finally{if($lifecycleHeld){try{$lifecycleMutex.ReleaseMutex()}catch{}};$lifecycleMutex.Dispose()}

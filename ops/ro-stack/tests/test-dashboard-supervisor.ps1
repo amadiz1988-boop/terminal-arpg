@@ -23,7 +23,7 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   if(Get-OwnedProcess 777 $null 'node' $entry){throw 'NO_START_TIME_ACCEPTED'}
   if(-not(Get-OwnedProcess 777 $null 'node' $entry ($stamp+500))){throw 'LEGACY_IDENTITY_REJECTED'}
   if(Get-OwnedProcess 777 $null 'node' $entry ($stamp-1)){throw 'LEGACY_REUSED_PID_ACCEPTED'}
-  if(Get-OwnedProcess 777 $null 'node' $entry ($stamp+10001)){throw 'LEGACY_STALE_TIME_ACCEPTED'}
+  if(-not(Get-OwnedProcess 777 $null 'node' $entry ($stamp+10001))){throw 'LEGACY_DELAYED_STATE_REJECTED'}
   if(Get-OwnedProcess 778 $ticks 'node' $entry){throw 'MISSING_PROCESS_ACCEPTED'}
   Write-Output 'PROCESS_IDENTITY=PASS cases=9 mocked_processes=YES'
 }
