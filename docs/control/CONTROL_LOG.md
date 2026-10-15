@@ -1,3 +1,6 @@
+## 2026-10-16T00:53:18.184+08:00 | G8L-171 | PUSH START #194 merge main f8a835de
+- G8L-171: PUSH START. Push fix/G8L-171-costume-equip 400131c0 = normal merge of main f8a835de into f6031feb; debug-tool-registry.json conflict resolved keeping both g171 and g271 tools/gaps (JSON valid, ids unique). Local: test-costume-equipment 9/9, test-gacha-web 6/6, debug-tool check PASS. No force push, no merge, no deploy. Time 2026-10-16T00:53:18.184+08:00 (Asia/Taipei).
+
 ## 2026-10-16T00:53:07.766+08:00 | G8L-112 | PUSH START #187 fix/G8L-112-admission-test 2bcd3e83 -> 91ea3958
 - Model=gpt-6.1-sol effort=ultra (g187-fix-run). Fixes 187-F1 (empty --native-root errors), 187-F2 (SKIP summary instead of PASS), 187-G1 (g178-draw-desktop/phone scenarios, byte-equal to source, validateScenario OK). CLI probes 8/8, admission 21 pass, wakeup 14 pass + 1 SKIP (no Native harness). Normal push; fresh Codex medium review next.
 
