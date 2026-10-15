@@ -1,3 +1,7 @@
+## 2026-10-16T01:19:00.951+08:00 | G8L-257 | START g257-prereq dashboard group prerequisite PR (prod-only content -> main + G8L-219 LOG Chinese)
+
+G8L-257: START g257-prereq。專案管家 01:18 第 2+5 步：在 fix/G8L-257-dashboard-group-upstream（e466a34a，rebase 到 origin/main a415d0a7+）一個前置 PR 把正式機才有的內容補回 main：config/voice-limits.json、archive/G8L-236-production-payload/*、test-fixture-command.mjs 裁定 (a)、web-observation.mjs/dashboard.mjs/dashboard/app.js 正式機獨有差異（dashboard.mjs 以 main/#185 為準；吸收 #192 重做 g257-appmail-run 的郵件修正，不重複）；G8L-219 玩家可見 LOG 的 OpenKore 英文改中文（鎖定／攻擊造成 N 傷害／擊倒）並加測試。Codex v0.162.1 gpt-6.1-sol ultra，fresh context=yes，hidden window，BelowNormal。之後 PUSH START→push→PR→本機 CI→low 獨立審查→MERGE START→merge。不部署、不動正式機、不 push main、不 force。Start time: 2026-10-16T01:19:00.951+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:17:49.891+08:00 | G8L-211 | ROLLBACK RESULT dashboard.mjs (#185) SUCCESS
 - Swapped ONLY ops/ro-stack/dashboard.mjs -> pre-#185 backup (G8L211-stat185-20261015-M\prev). #185 copy saved at E:\codex-task-data\deploys\RB185-20261016\dashboard.mjs.current. Graceful signal, old pid 32676 exited 01:17:09, new pid 17580 up 01:17:13 (down ~10 s). All 5 ports listening, health ok.
 - After: health x7 = 2.31/2.65/1.86 (warm-up) then 0.027/0.019/0.019/0.033 s; state x3 = 0.075/0.005/0.005 s but now HTTP 401 unauthenticated (was 200 before); node CPU ~6%. Before: health 0.01-1.69 s (spike 12.6 s), node 29% -> 3% after builds set to Idle. Note: #185 stat-confirm feature is off in prod until redeployed.
