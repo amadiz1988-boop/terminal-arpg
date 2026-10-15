@@ -1,3 +1,7 @@
+## 2026-10-15T14:25:42+08:00 NOTE G8L-211 順序違規：DEPLOY START 早於 #120 合併
+- DEPLOY START 6ff123d2（14:22）寫在 #120 合併（14:24:28，9a3ab644）與 MERGE RESULT 之前，違反流程。舊條目不改。
+- 規則（專案管家 14:24）：之後所有部署，必須在 PR 合併、且 MERGE RESULT 已寫入 control-log 後才可以寫 DEPLOY START 並開始。g211-deploy-run 已收到：未換檔就停在換檔前，逐檔核對候選檔與 9a3ab644 一致（sha/diff），不一致就從 9a3ab644 重建；已換檔則核對正式檔與 9a3ab644 並回報差異，重啟中不可硬殺。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:25:23+08:00 MERGE RESULT G8L-211 Web PR #120 (terminal-arpg) 結果備援輪詢下限 1000ms：MERGED as 9a3ab644 (PR head 9dc09e10)；Web main is now 9a3ab644. Per 專案管家.
 - Closes MERGE START c31483b8。Verified via GitHub connector（merged_at 2026-10-15 14:24:28 +08:00）。Runner: Grok Bot executor subagent。
 
