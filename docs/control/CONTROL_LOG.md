@@ -1,3 +1,6 @@
+## 2026-10-15T15:15:10+08:00 MERGE RESULT G8L-260 Web PR #149 (terminal-arpg) 初心者創角初始配備: MERGED as b0c1fc96; Web main is now b0c1fc96 or later. Per 專案管家.
+- 使用者已核准移除舊初心者箱 23484 和卡普拉券 7060（取代 5830b19b 的「#149 暫停」）。不部署；部署排在 G8L-258 之後（單項、不與其他部署重疊），已寫入 g-starter-kit-run DECISIONS 最上方。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 15:13:31 +08:00 | G8L-258 | PUSH START 創角成功後沿既有流程自動進場
 
 依 DECISIONS.md 最新15:07，範圍只含創角成功後接入既有 enterGame；南門掛機與補給流程維持原樣。整合、驗證與獨立複審 model=claude-sonnet-5-5 effort=medium，fresh review session=490bee3f-bb99-4e39-9960-424dfe921866，VERDICT=CLEAN。既有任務START記載實作 model=gpt-6.1-sol effort=ultra；本次未使用Opus。Cursor CLI先前已回額度不足，使用Claude Code CLI。
