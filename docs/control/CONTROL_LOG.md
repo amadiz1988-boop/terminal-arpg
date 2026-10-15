@@ -1,3 +1,7 @@
+## 2026-10-15T15:03:37+08:00 NOTE G8L-171 轉蛋不等 G211；G211 只用空檔；g125 排到最後（專案管家 15:03）
+- 轉蛋（G8L-171）不等 G211 換檔：G8L-258 部署並確認上線後就開始。順序 258 → 171 轉蛋 → 231。G211 單項部署，只放在 258 之後、不與其他部署重疊的空檔。任何時候不同時跑兩個部署。已寫入 g171-gacha-deploy-run、g211-deploy-run 的 DECISIONS 最上方。
+- g125-native、g125-web 排到隊伍最後，不開新窗。阻擋：Native PR #16 與 main 衝突、NOT_CLEAN；抽獎執行器還沒完成；g125-web BLOCKED（本機 lint／KRM 沒綠，也還沒有 Web PR）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:01:40+08:00 NOTE G8L-197／G8L-257 Native 分支整併計畫（專案管家 14:59）：排在 258 之後，交 g197-supply-fix-run
 - 來源以 Native feat/G8L-197-hub-any-state-on-7fa090c9（bb16e82＝正式機）為準，它已包含 fix/G8L-197-hub-any-state（9bb06ba）。
 - 步驟：(1) 把 bb16e82 一般 merge 進 #34 分支 fix/G8L-197-supply-capacity-preflight，不 rebase、不 force；(2) 再把 fix/G8L-197-native-line 的 5c55d56、b526b61 以個別 commit 加在上面；(3) 這兩個不在正式機，要各自有 fresh claude-sonnet-5-5 medium 複審和正式實測，#34 才能合併。
