@@ -27,11 +27,11 @@ export function latencyInitScript() {
     observer?.disconnect(); pending = [];
     const nodes = armed ? [...document.querySelectorAll(armed.target)] : [];
     if (!nodes.length) return;
-    observer = new MutationObserver(mutations => {
-      const t = now(), added = mutations.some(m => m.addedNodes.length > 0);
+    observer = new MutationObserver(() => {
+      const t = now();
       for (let i = pending.length - 1; i >= 0; i--) {
         const r = pending[i];
-        // Polling/state: a changed field must be visible in its element. combat_delta: new log nodes must be added.
+        // A changed field must be visible as the current value of its own element.
         const ok = Boolean(r.expect) && Object.entries(r.expect).some(([k, v]) => shows(k, v));
         if (!ok) continue;
         r.dom = t; r.changed = true; afterFrame(r);
