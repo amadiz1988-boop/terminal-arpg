@@ -1,3 +1,9 @@
+## 2026-10-15T19:47:29.045+08:00 | G8L-273 | MERGE START Web PR #172 head 9f463d9c
+- G8L-273: MERGE START Web PR #172 `https://github.com/amadiz1988-boop/terminal-arpg/pull/172`, branch `fix/G8L-273-status-authority`, head `9f463d9cba94bdd45107da93b2edc45342d8b0e9`. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:47:29.045+08:00.
+- MERGE START G8L-273 Web PR #172 branch fix/G8L-273-status-authority head 9f463d9cba94bdd45107da93b2edc45342d8b0e9 Sonnet CLEAN；由專案管家合併。model=claude-sonnet-5-5 effort=medium.
+- Gate: control-log scanned; pipe-format DEPLOY START today all have DEPLOY RESULT (costume G8L171-costume-20261015-C START b91fa803 / RESULT d44dd3f0 at 19:31:04; last deploy freeze closed). No open MERGE START after 17:00 (latest #166 MERGE RESULT 18:51:32).
+- 專案管家 merges (no gh pr merge here).
+
 ## 2026-10-15T19:47:11.233+08:00 | G8L-171 | PRODWRITE START login.group_id 0->4 for account_id=2000181 (150119 jtwk1630a, is_test=1) per 專案管家 19:45 (a)
 - Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:47:11.233+08:00.
 - (b) checked first: is_test=1 accounts with GM group = 2000164 jobtest_superuser (99), 2000168 jobtest_t184_d3f8cb6c94 (99); no login creds for either in box files or .ro-secrets -> not usable.
