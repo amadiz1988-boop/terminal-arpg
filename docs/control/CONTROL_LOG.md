@@ -1,3 +1,7 @@
+## 2026-10-16T03:38:04.8511340+08:00 | G8L-211 | PUSH START notify-web fix8b 84a82b2c
+
+G8L-211: PUSH START feat/G8L-211-notify-web 4a09a3ac -> 84a82b2c (fix8b 測試專用，claude-sonnet-5-5 medium)：review8 新增 3 項交錯欄位 delta/位置讀取測試，未發現 bug。fast-forward，不 force。
+
 ## 2026-10-16T03:37:55.5704496+08:00 | G8L-211 | PUSH RESULT notify-web 4a09a3ac
 
 G8L-211: PUSH RESULT feat/G8L-211-notify-web f099affb..4a09a3ac fast-forward (fix8, claude-sonnet-5-5 medium)。Closes PUSH START e41f7d98。notify 152/152、vitest 305/305、lint 0。無 PR/merge/deploy。
