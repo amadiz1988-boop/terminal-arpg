@@ -1,3 +1,7 @@
+## 2026-10-15T23:58:07.704+08:00 | G8L-211 | NOTE Native PR cleanup: none closed
+
+G8L-211: NOTE。Native 開啟 PR 盤點（9 個：#50 #48 #47 #45 #44 #34 #14 #9 #8）：git cherry 對 main 全部仍有未合入 commit，且 main log 無取代它們的提交，查無已被取代者，本次不關任何 Native PR。#50（Claude 主動通知）、#44（combo）、#14（待複審）屬使用中；#48 #47 #45 #34 #9 #8 不確定是否仍需，留給專案管家決定（#14 #9 #8 與 main 有衝突）。 Time: 2026-10-15T23:58:07.704+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:57:58.934+08:00 | G8L-257 | NOTE add #185 prod drift to alignment list
 
 G8L-257: NOTE。G8L-257 對齊清單新增（來自 Web #185 部署 clog dac68251）：ops/ro-stack/dashboard.mjs 為手工移植（readConfirmedStatState 移植到已漂移的正式機版本）；ops/ro-stack/dashboard/app.js 為三方合併（保留 CRLF）。兩檔正式機與 main 不同，需對齊。之後遇正式機檔案已與 main 不同，先停下回報專案管家，不自行手工移植。 Time: 2026-10-15T23:57:58.934+08:00 (Asia/Taipei)。
