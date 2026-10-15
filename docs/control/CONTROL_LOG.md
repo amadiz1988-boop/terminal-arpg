@@ -1,3 +1,8 @@
+## 2026-10-15T10:32:58+08:00 NOTE G8L-236 PR #117 opened (terminal-arpg), head 29ab4755df41a67ebaf25ba3fc0e3f7b83440274, base main abcd4556. NOT READY_TO_MERGE yet.
+- Branch: feat/G8L-236-rainbow-item-search. Author: claude-opus-5-5 medium. PR body covers summary, model, local tests, open spec questions. Opened by Grok Bot executor subagent (default effort) via GitHub connector.
+- Fresh-context review claude-sonnet-5-5 medium on 29ab4755: CHANGES_REQUESTED. Medium: scripts/test-standard-farm-map-ui-projection.mjs:405-418 still types a map ID into the Rainbow Bridge search and expects map buttons; stale after the switch to item search. Low: test-rainbow-world-map.mjs:62 failure looks like existing main drift; 551 KB index served without gzip (fetched once on focus); map-name search removed (intended, confirm). Clean: textContent rendering (no XSS), teleport flow reused, mobile 360/390 ok, merges cleanly onto origin/main, test-rainbow-item-search 9/9.
+- Next: fix the stale test (G8L-236 commit), rerun local CI, re-review, then RESULT READY_TO_MERGE. Not merged, not deployed.
+
 ## 2026-10-15T10:32:58+08:00 START G8L-240 恢復隊伍聊天（G8L-186 修正卡，專案管家 10:30 指示）
 - Branch: fix/G8L-240-party-chat-restore（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
 - Model: claude-opus-5-5 medium（UI），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
