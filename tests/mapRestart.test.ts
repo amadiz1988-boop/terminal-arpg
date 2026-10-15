@@ -18,6 +18,9 @@ describe('G8L-231 map lifecycle with mocked Windows APIs', () => {
       if (script === 'test-restart-map.ps1') {
         expect(result.cases).toContain('entry-administrator-s4u-restarts-with-unchanged-principal');
         expect(result.cases).toContain('entry-helper-preserves-existing-runlevel');
+        expect(result.cases).toContain('success-log-with-disconnected-char-never-ready');
+        expect(result.cases).toContain('entry-success-log-disconnected-char-timeout');
+        expect(result.cases).toContain('actual-launcher-disconnected-char-never-ready-or-kill');
       }
       expect(result.runtime).toBe('MOCK_ONLY');
       expect(result.production_touched).toBe(false);

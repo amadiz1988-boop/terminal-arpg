@@ -25,6 +25,7 @@ function Wait-MapReady {
     [Parameter(Mandatory=$true)][string]$ExpectedPath,
     [Parameter(Mandatory=$true)][string]$LogPath,
     [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$MapPort,
+    [ValidateRange(1,65535)][int]$CharPort=6122,
     [ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000,
     [ValidateRange(1,5000)][int]$PollMilliseconds=100,
     [long]$ExpectedCreationTicks,
@@ -45,7 +46,12 @@ function Wait-MapReady {
       $generation=$ticks
     }
     $text=Read-MapSharedLog -Path $LogPath
-    $connected=$text.Contains('Successfully logged on to Char Server')
+    # A prior login message survives a disconnect; require the map's current socket.
+    $charConnections=@(Get-NetTCPConnection -State Established -OwningProcess $NewMapId -RemotePort $CharPort -ErrorAction SilentlyContinue|Where-Object {
+      $_.OwningProcess -eq $NewMapId -and $_.State -eq 'Established' -and
+      $_.RemotePort -eq $CharPort -and $_.RemoteAddress -in @('127.0.0.1','::1','::ffff:127.0.0.1')
+    })
+    $connected=$text.Contains('Successfully logged on to Char Server') -and $charConnections.Count -gt 0
     $announced=$text.Contains("Server is 'ready' and listening")
     $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $MapPort -ErrorAction SilentlyContinue)
     if($Milestones){

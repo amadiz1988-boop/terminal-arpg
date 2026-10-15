@@ -40,9 +40,9 @@
     return {cells: [...cells.values()].filter(c => c.groups.length).map(c => ({...c,
       mapIds: [...new Set(c.groups.flatMap(idsOf))]})), unmapped};
   }
-  function listRows(rows, maps, query = '') {
-    return rows.filter(r => !hidden(r.map) && (!query ||
-      `${r.name} ${r.map}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())))
+  // G8L-236: the list is browse-only; the Rainbow Bridge search box searches items.
+  function listRows(rows, maps) {
+    return rows.filter(r => !hidden(r.map))
       .map(r => ({...r, range: range(maps, [r.map])}))
       .sort((a,b) => (a.range?.min ?? Infinity) - (b.range?.min ?? Infinity) ||
         (a.range?.max ?? Infinity) - (b.range?.max ?? Infinity) ||

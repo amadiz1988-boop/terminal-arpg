@@ -164,8 +164,8 @@ function balanced(text, open) {
   }
   throw new Error('UNBALANCED');
 }
-function fn(name) {
-  const start = source.indexOf('async function ' + name + '(');
+function fn(name, isAsync = true) {
+  const start = source.indexOf((isAsync ? 'async function ' : 'function ') + name + '(');
   assert.ok(start >= 0, 'missing ' + name);
   return source.slice(start, balanced(source, source.indexOf('{', source.indexOf(')', start))));
 }
@@ -231,19 +231,77 @@ await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
   assert.match(q, /LIMIT 600;$/);
 });
-await check('route_and_queue_source_contract', () => {
-  const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
-    .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readPublicChatFeed\(account, url\.searchParams\.get\('cursor'\)\)/);
-  assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
-  assert.match(get, /partyText: capability\.party,/);
-  assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
-  assert.match(get, /submitPublicChat\(account, body\)/);
-  assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
-  assert.match(source, /\|\| CHAT_ACTIONS\.has\(action\) \|\|[^?]*\? escapeSql\(payload\) : payload/);
-  assert.match(source, /\.\.\.CHAT_ACTIONS,\n\]\);/);
+await check('social_public_insert_sql_escapes_hostile_payload', async () => {
+  // Wiring check on the real INSERT builder: chat (social_public / G8L-240
+  // social_party) payloads must pass through escapeSql (a marking double),
+  // other plain actions must not.
+  const marks = (v) => 'ESC<' + v + '>';
+  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS', 'CHAT_ACTIONS',
+    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {}, CHAT_ACTIONS);
+  const env = baseEnv(), r = routes(env);
+  await r.submitPublicChat(account, { action: 'chat', message: "x' OR 1=1 -- \\" });
+  const payload = JSON.stringify(env.queued[0][3]);
+  const insert = build(id(9), 150105, 'social_public', payload, 'h'.repeat(64), 41);
+  assert.equal(insert.includes(",'social_public','" + marks(payload) + "','"), true);
+  assert.equal(insert.includes(",'social_public','" + payload + "','"), false);
+  assert.equal(build(id(9), 150105, 'social_party', payload, 'h'.repeat(64), 41).includes(",'social_party','" + marks(payload) + "','"), true);
+  assert.equal(build(id(9), 1, 'start_farm', '{}', 'h', 1).includes(",'start_farm','{}','"), true);
+});
+const queueGuard = (over = {}) => {
+  const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',
+    ownershipActions: new Set(['resume_paid_farm_switch', ...CHAT_ACTIONS]), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
+    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, randomUUID: fixedId, ...over };
+  return new Function(...Object.keys(deps), fn('queueOwnershipCommand') + '\nreturn queueOwnershipCommand;')(...Object.values(deps));
+};
+await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
+  const queue = queueGuard();
+  for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party'])
+    await assert.rejects(queue(account, 150105, { action, expectedRevision: 1, commandId: id(5) }, null),
+      (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
+});
+const socialRoute = (method, env) => {
+  const marker = "url.pathname === '/api/social' && request.method === '" + method + "') {";
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, 'missing /api/social ' + method);
+  const body = source.slice(source.indexOf('{', start), balanced(source, source.indexOf('{', start)));
+  const forbidden = (n) => () => { env.legacy.push(n); throw new Error('legacy path used: ' + n); };
+  const deps = { url: new URL('http://x/api/social?cursor=c1'), request: { method }, response: {}, account: env.account,
+    json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
+    readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
+    readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null) }),
+    domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
+    submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
+    readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
+    queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl') };
+  return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));
+};
+await check('get_social_uses_native_feed_not_legacy_readers', async () => {
+  const env = { legacy: [], account };
+  const out = await socialRoute('GET', env);
+  assert.equal(out.status, 200);
+  assert.deepEqual(env.feedArgs, [account, 'c1']);
+  assert.deepEqual(out.payload.capabilities, { publicText: { outbound: true, inbound: true, reason: null },
+    partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false });
+  assert.deepEqual(env.legacy, []);
+  const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
+  assert.equal(noChar.status, 409);
+});
+await check('post_social_uses_submit_public_chat_not_legacy_queue', async () => {
+  const env = { legacy: [], account, body: { action: 'chat', message: 'hi' } };
+  const out = await socialRoute('POST', env);
+  assert.equal(out.status, 202);
+  assert.deepEqual(env.submitted, [account, env.body]);
+  assert.deepEqual(env.legacy, []);
+});
+await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
+  for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'chat', channel: 'party', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
+    { action: 'chat', message: '/w x' }, { action: 'chat', message: 'a'.repeat(81) }]) {
+    const env = baseEnv(), r = routes(env);
+    await assert.rejects(r.submitPublicChat(account, body), (e) => [422, 501].includes(e.statusCode));
+    assert.equal(env.queued.length, 0);
+  }
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
-  assert.doesNotMatch(source, /async function queueSocialAction/);
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_party', 'social_public']);
 });
 
 console.log('PUBLIC_CHAT_CONTRACT_PASS checks=' + checks);

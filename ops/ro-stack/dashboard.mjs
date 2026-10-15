@@ -2254,6 +2254,7 @@ function persistentAgentReadModelSchemaUnavailable(error) {
 function parseLiveCharacterRow(output) {
   if (!output) return null;
   const row = output.split('\t');
+  const optionalNumber = (value) => value == null || value === '' || value === 'NULL' ? null : Number(value);
   return {
     revision: Number(row[0]),
     inventoryGeneration: Number(row[1]),
@@ -2270,6 +2271,10 @@ function parseLiveCharacterRow(output) {
     luk: Number(row[12]),
     statusPoint: Number(row[13]),
     skillPoint: Number(row[14]),
+    baseExpMax: optionalNumber(row[15]),
+    jobExpMax: optionalNumber(row[16]),
+    baseLevelMaxed: row[17] === '1',
+    jobLevelMaxed: row[18] === '1',
   };
 }
 
@@ -2438,8 +2443,11 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
       await Promise.all([
         sql(
-          `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
-        ),
+          `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point,base_exp_next,job_exp_next,base_level_maxed,job_level_maxed FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
+        ).catch((error) => {
+          if (!/Unknown column '(?:base_exp_next|job_exp_next|base_level_maxed|job_level_maxed)'/i.test(String(error?.message ?? error))) throw error;
+          return sql(`SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`);
+        }),
         sql(
           `SELECT inventory_index,inventory_generation,item_id,amount,equip_mask,identified,refine,card0,card1,card2,card3${includeItemIdentity ? ',HEX(identity_json)' : ''} FROM persistent_agent_live_inventory WHERE char_id=${Number(charId)} ORDER BY inventory_index;`,
         ),
@@ -2656,6 +2664,10 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
     jobLevel: Number(characterModel?.jobLevel ?? stored.jobLevel),
     baseExp: Number(characterModel?.baseExp ?? stored.baseExp),
     jobExp: Number(characterModel?.jobExp ?? stored.jobExp),
+    baseExpMax: characterModel?.baseExpMax ?? null,
+    jobExpMax: characterModel?.jobExpMax ?? null,
+    baseLevelMaxed: characterModel?.baseLevelMaxed === true,
+    jobLevelMaxed: characterModel?.jobLevelMaxed === true,
     zeny: live.zeny,
     hp: live.hp,
     maxHp: live.maxHp,
@@ -4404,6 +4416,9 @@ async function getOwnershipCommand(account, charId, commandId) {
   return command;
 }
 
+function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+}
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4769,9 +4784,7 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
-  );
+  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -8087,10 +8100,7 @@ async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
-  const [stateRow, liveStatus] = await Promise.all([
-    readAgentStateRow(charId),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
+  const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
   const input = { accountId: account.accountId, charId, stateRow, liveStatus };
   return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input) };
 }

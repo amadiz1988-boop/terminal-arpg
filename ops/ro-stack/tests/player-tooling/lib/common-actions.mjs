@@ -68,7 +68,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       { request: { url: '/api/ro/agents/1/controller', method: 'GET', body: null }, response: { available: true, revision: 11 } }];
     definitions.push({ actionId: tabAction.id, sourceHash: tabAction.sourceHash, status: 'READY', name: `玩家頁籤 ${tab}`, group: 'navigation',
       declarations: [...stateDeclarations, 'ObservationInterest', 'currentWebInterest', 'refresh', 'refreshOnce', 'taskInProgress',
-        'duration', 'setInventory', 'syncControllerStatus'], bindings,
+        'duration', 'optimisticItemActions', 'setInventory', 'syncControllerStatus'], bindings,
       initialize: `const button=$('#tab'); button.dataset.tab='${tab}';
         document.querySelectorAll=()=>[button,$('#inventory'),$('#equipment'),$('#skills'),$('#hunt')];
         document.querySelector=()=>button;`, exchanges,
