@@ -1,3 +1,7 @@
+## 2026-10-16T03:49:08.465+08:00 | G8L-211 | RESULT r8-A/r8-B notify-web 84a82b2c 均 CHANGES_REQUESTED
+
+G8L-211: RESULT g211-dualreview r8（Codex gpt-6.1-sol ultra，唯讀，03:39 開始，BelowNormal）。Web feat/G8L-211-notify-web head 84a82b2c。r7 五項（A-R1、A-R2、B-F1、B-F2、B-F3）原重現均已修並有回歸；notify 155/155 PASS。A 邏輯／協定（03:48 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW。B 效能／併發（03:48 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW。兩份指向同兩項：(1) fallback 的 SSE ID 延續到 flag-off legacy state，舊頁自動重開後搶回較新頁面（state-sse.mjs:628、app.js:5563；測試缺口 test-g211-review8.mjs:86）；(2) 已採用的新位置被後續 events/live 帶回較舊的 hot／notify 位置快取（state-delta.js:116、app.js:5397/:5617/:5639）。報告 E:\codex-task-data\g211-dualreview\r8-A\REPORT.md、r8-B\REPORT.md。未過：不開 PR、不合併、不部署；Codex 未做任何修改，交回 Claude。Time: 2026-10-16T03:49:08.465+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:47:58.980+08:00 | G8L-257 | PUSH START gacha-x 2eb94c03 -> 0fe5e726 (fast-forward)
 
 G8L-257: PUSH START fix/G8L-257-gacha-x 2eb94c03 -> 0fe5e726（fast-forward，無 force）。修 Codex low 審查 PR #201 MEDIUM：移除 .win z-index:21 提升（改變畫面），改為只讓 X 按鈕矩形區域穿透 gr-show，遮罩外觀不變。Codex gpt-6.1-sol medium；lint PASS、vitest g257-gacha-close 3/3、CDP 1280x800/390x844 X 中心命中 #closeBtn。push 後再交 Codex low 複審。Time: 2026-10-16T03:47:58.980+08:00 (Asia/Taipei)
