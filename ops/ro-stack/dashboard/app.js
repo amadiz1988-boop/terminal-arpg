@@ -9424,6 +9424,8 @@ function applyControllerUi(status) {
   badge.dataset.liveReason = live?.reason ?? '';
   badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
   claim.hidden = !(canaryView && status.actions?.claim === true);
+  // G8L-267: badge and live line are hidden, so the strip only shows while the claim button does.
+  panel.hidden = claim.hidden;
   $('#start').textContent = '玩家狩獵';
   $('#stop').textContent = '角色自主';
   if (!canaryView) {

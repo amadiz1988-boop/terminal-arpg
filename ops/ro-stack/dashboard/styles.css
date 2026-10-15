@@ -1538,6 +1538,12 @@ button {
 .hunt-action[hidden] {
   display: none !important;
 }
+.canary-panel[hidden],
+.hunt-stats-window .notice:empty {
+  display: none !important;
+  margin: 0;
+  padding: 0;
+}
 .canary-controls button {
   min-width: 0;
 }
