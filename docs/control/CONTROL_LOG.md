@@ -1,3 +1,6 @@
+## 2026-10-15T16:50:14+08:00 | G8L-272 | START g272-service-entry-snippet
+乾淨 Web main 8f1f24c0（worktree clean-main）上 scripts/test-service-entry-web.mjs 55/1 可重現：existing API admission 測試（L351）從 dashboard.mjs 擷取的 vm 片段於 buildAgentCommandInsertSql 報 SyntaxError: Unexpected token 'function'。查 dashboard.mjs 該區 git 歷史，若為已合併正式卡造成則只修測試擷取並引用卡／PR；若為產品回歸另開卡不掩蓋。分支 fix/G8L-272-service-entry-web-snippet 自 main 8f1f24c0。實作 claude-sonnet-5-5 medium，另 fresh context Sonnet 審查；提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署（測試檔）。
+
 ## 2026-10-15T16:50:05.1431731+08:00 | G8L-229 | MERGE START g-agents-deploy-doc-run
 - MERGE START 交管家：PR https://github.com/amadiz1988-boop/terminal-arpg/pull/162 已建立，OPEN、非 draft，base main，head docs/G8L-229-agents-deploy-steps @ b9d9cfe30248e7c4b1998dfa9429c24788d883f4。本窗未執行合併，不使用 gh pr merge；由 Grok Bot／專案管家決定與執行。
 - 產品分支僅 push 一次且成功，ls-remote 核對 head 完整 SHA 一致，工作樹乾淨，無未推送產品變更。main 在開 PR 時已前進至 8f1f24c0bf97e62aa6c99a65f6e34b40a066b0b2（#161）；其 AGENTS.md 相對本次基準無差異，merge-tree 預演 exit=0，tree 97adf93ca6f5c4ed1c20a064b80564d47a1e291c，未建立合併提交。
