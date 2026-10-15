@@ -1,3 +1,12 @@
+## 2026-10-15T18:35:35.556+08:00 | G8L-112 | DEPLOY START G8L112-entryfix-20261015-A World Tree auction entry fix (#170), single item, 2 static browser files, no restart
+- G8L-112: DEPLOY START G8L112-entryfix-20261015-A. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:35:35.556+08:00. main frozen until DEPLOY RESULT.
+- Source: main `a1ed4719` (squash of #170 head `ad3aa973`); stage `E:\codex-task-data\stage\G8L112-entryfix-20261015T100839\candidate` (prod's own copy + change).
+- Swap list (MODIFY, browser ES modules loaded by dashboard/index.html; not imported by dashboard.mjs, so no restart):
+  1. ops\ro-stack\dashboard\auction-shell.mjs  prod before bb623da5 -> staged 9d3c61f7
+  2. ops\ro-stack\dashboard\poc\auction-v1\live-bootstrap.mjs  prod before e786663c -> staged 3534843d
+- Post-171 prod hash recheck before START: bb623da5 / e786663c, no drift.
+- Backup: E:\codex-task-data\deploys\G8L112-entryfix-20261015-A\prev\<rel path>. Rollback = copy both back. No DB, no restart.
+
 ## 2026-10-15T18:35:14.442+08:00 | G8L-112 | CORRECTION g-zeny-idle-investigate-run: the 18:33 run (pid 43080) exited 18:33:21 blocked by Claude acceptEdits permission scope (could not read prod ops/ro-stack or g255-backup-1045-run\read-db.ps1); no findings. Will relaunch as g-zeny-idle-investigate2-run with read access (--add-dir) and Bash allowed only for read-db.ps1.
 - Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
 
