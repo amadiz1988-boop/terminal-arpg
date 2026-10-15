@@ -1,3 +1,17 @@
+## 2026-10-15T15:24:07+08:00 | G8L-239 | NOTE review Native #36
+Native PR #36 exact head=f782ed97435c79c6c1941efd7bda6c12a3b53eb6 (base main 480c377a). Fresh-context claude-sonnet-5-5 medium review (Claude Code, modelUsage confirmed sonnet-5-5 only, session 7221b9ce-26b4-437f-912f-e875eb543a68, exit 0). Prompt included the ban on reading production directories, plus no prod DB 3307, no 8788 and no /api/health.
+VERDICT=CLEAN (H0/M0/L3).
+- Web contract OK: matches parseEmotionReceipt in emotion-contract.mjs (Web #144). Fields checked: schema pa-emotion-v1, scope area, authority rathena.clif_emotion, charId/accountId, emotionId in the 25-id catalog (same as social_emotion_allowed), sender, map regex, recipients as positive ints. Extra fields are ignored. Web EMOTION_NATIVE_RECEIPT=false is unchanged.
+- rAthena data only: social_execute is untouched (ET_MAX/allowlist, basic_skill_check, PCBLOCK_EMOTION, emotionlasttime, clif_emotion). The receipt range uses AREA_SIZE+BL_PC+session_isActive, the same as clif_send(AREA). The 128 cap reuses PUBLIC_CHAT_RECIPIENT_LIMIT. No invented numbers.
+- C++: a receipt is written only after social_execute succeeds; a rejected command writes none. No new null risk. A confirm failure is quarantined.
+- Full Release x64 build (rAthena.sln, native-build.lock, fresh worktree): 0 errors. map-server/char-server/login-server/web-server.exe all built.
+- Offline: test-emotion-observation PASS (checks=21 failed=0). Web test-emotion-contract PASS 17.
+- Why GitHub shows "unstable": all failures and cancellations are in hosted GitHub Actions (Build servers with CMake, analyze, etc.). For example, build (ubuntu-latest) failed in 3 s with steps=[] and no runner assigned, so the runner never started. These are ignored by rule. No local contract or build check failed.
+L1 persistent_agent.cpp:9880-9893: off by one at the cap boundary. With exactly 128 other PCs in range, the sender is swapped in and one real recipient is dropped, but recipientsTruncated stays false. Suggest computing truncated from the pre-trim unique count. Very rare.
+L2 persistent_agent.cpp:9868-9876: under truncation, kept ids follow map iteration order (same precedent as public_chat_receipt). The harness has no 128-boundary case.
+L3 test-emotion-observation.cpp mocks map_foreachinallarea and area_size=14. Acceptable offline, but it is not real rAthena code.
+No merge, deploy or code push. PRODUCTION_TOUCHED=NO. Report: E:\codex-task-data\g-rev148-36\REPORT-36.md.
+
 ## 2026-10-15T15:23:55+08:00 | G8L-117 | MERGE RESULT g-afklog38
 PR #153 已由專案管家合併，merge commit 6cbd68d1（head d2ad4b32）。結案 START 9b6562ed／Linear 22a18285 與 MERGE START 91b969f5／Linear a22bd6a1。內容：掛機 LOG 主題漸層右緣恢復原設計 38%（桌機）／35%（手機），保留 #151 字色與 text-shadow，cache-bust -g117r38。部署另行（#151＋#153 合併為一次靜態單項部署）。
 
