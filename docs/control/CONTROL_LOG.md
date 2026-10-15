@@ -1,3 +1,14 @@
+## 2026-10-15 09:11:17 +08:00 | G8L-211 | g211-cherry-run START 正式基底結果通知移植與隔離編譯
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-cherry-run，依本 run launch-v162.ps1 與派工核對。
+Native #21 已由專案管家連接器合併為 9aa972404f494bb1a5a72eb4d6769ae3849215c8；PR commit/head=00b1431dccc813d725cc6f5397460a21e399ca6a，parent=3206c9e93b5f7e2aeb0a016c90edff309711d762。
+新分支 feat/G8L-211-result-wake-on-7fa090c9，base=7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c，產品尚未提交或推送。僅 cherry-pick PR 自身一個 commit，衝突採最小移植並逐檔記錄，保留基底輪詢與既有功能，不帶入其他 main 變更。
+基底查核沒有 gacha／auction／舊 command wake receiver；相關缺失如實列為 NOT_APPLICABLE 或 NOT_RUN，禁止以補入範圍外功能取得假綠。原 PR 13 檔、177 行新增／25 行刪除，本次預估產品約8檔、150至220行。測試與編譯尚未執行。
+驗收：Native offline、PA contract 及 gacha 適用性與 7fa090c9 對照；取得 E:/codex-task-data/native-build.lock 才編 Release x64，MSBuild /m:2 /p:CL_MPCount=2，嵌完整 commit、保存 dirty／時間／exe SHA256，完成即釋放。
+source／CI／產物只在 E:/codex-task-data/g211-cherry-run；容量 preflight PASS，完整保守峰值12GiB觸發 NEW_BYTES_LIMIT 警告，freeBytes=411329486848、remainingBytes=398444584960，保留來源與符號／收據，驗證成功後只清本run compiler intermediates。
+停止於分支及 RESULT.md 交件，不開 PR、不合併、不部署、不換正式檔、不讀 DB secret、不改權限／transaction／lease／production control、不 force／main push、不改保護、不殺他人程序、不碰 PR #104。
+此筆僅 control-log 分支置頂；正常 push 後立即同文 Linear 留言及讀回，兩項完成才可產品 push。舊紀錄逐位元保留。下一步完成 START 雙同步、cherry-pick 與對照測試，再排隊編譯。
+
 ## 2026-10-15T09:10:41+08:00 RESULT G8L-171 option (a) 08:58 follow-up: BLOCKED (2 findings), not READY
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5, effort medium, launched hidden (coder3).
 - index.html:
