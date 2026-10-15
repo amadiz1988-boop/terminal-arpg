@@ -1,3 +1,7 @@
+## 2026-10-16 07:47:30 (UTC+8) G8L-257 MERGE START Web PR #212 @ b89ceb78 (squash)
+
+One Codex Sol 6.1 Ultra review (logic) @b89ceb78: VERDICT CLEAN, no findings (first attempt 07:32 aborted by a content filter, no verdict; rerun 07:40 with narrower prompt). Squash merge via connector, sha-locked to b89ceb78, PR comment per 08:49 authorization. No deploy in this step.
+
 ## 2026-10-16 07:33:40 (UTC+8) G8L-257 DEPLOY RESULT item2c PASS auction admission record + dashboard restart (START 06:59:32)
 
 Separate RESULT per rule. Added docs\project-control\world-tree-auction-v1-private-assets.json whole from Web main b0fe4a84 (SHA256 5D00CD23, new file; rollback = delete). restart-dashboard.ps1 detached 06:59:46: ok=True 3.1 s, new dashboard 25832; /api/health 200; UDP39111 owner 25832; rollout flag still enabled/delta; no asset-root warning at 06:59:49; logged-in /api/auction/assets/manifest.json 200 (07:00, both widths).
