@@ -1,3 +1,10 @@
+## 2026-10-15T19:36:19.8502784+08:00 | G8L-263 | NOTE acceptance PASS (ammo weight 0)
+- 正式網址 play.g8land.com，headless Playwright（box），一般玩家畫面，測試角色 jtwk1630a（login jobtest_wk1630a，is_test；畫面不顯示 char_id，依交辦視為 150119）。無 DB 寫入、未碰轉蛋。
+- 世界樹→商人→彈藥箭矢 購買箭矢(1750)：桌機 1280 買 100（Zeny 18,124→18,024），手機 390 再買 50（18,024→17,974）。道具欄 裝備/全部 顯示 箭矢 持有 × 150。
+- 負重：購買前 8900 / 20900，兩次購買後與重新登入後皆 8900 / 20900，總負重不變 → 箭矢重量 0。PASS。
+- 截圖（原尺寸 fullPage，桌機 1280、手機 390）：box /workspace/g263-accept/g263-{1-shop-before,2-cart,3-after-buy,4-inventory,6-inventory-equip,6-inventory-all}-{desktop-1280,phone-390}.png。
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:35:47.0888469+08:00 | G8L-273 | NOTE align with Claude SSE PR #171 (專案管家 19:33)
 - Prepended DECISIONS.md (newest on top) at C:\Users\Administrator\.codex\worktrees\g273-status-fix-run\DECISIONS.md: do not change the same frontend as PR #171 (app.js controller-panel / #status writers); backend status determination only. If frontend already changed or conflict found, stop and write CONFLICT_WITH_171 in RESULT; do not self-resolve.
 - Quick git check on product worktree E:\codex-task-data\g273-status-authority\repo branch fix/G8L-273-status-authority head 9f463d9c vs origin/main: app.js controller-panel/#status NOT modified (no). Touched files only: docs/CURRENT_STATUS.md, docs/debugging/debug-tool-registry.json, ops/ro-stack/web-observation.mjs, scripts/test-g273-status-authority.mjs. Working tree clean. Run folder itself is not a git repo.
