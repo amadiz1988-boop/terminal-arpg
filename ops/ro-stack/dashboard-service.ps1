@@ -81,6 +81,13 @@ if(Test-Path -LiteralPath $canaryConfigPath){
     if($null -ne $canary.users){$env:WEB_EXPERIENCE_CANARY_USERS=($canary.users -join ',')}
   }catch{Write-Host "Web Experience canary config ignored: $($_.Exception.Message)"}
 }
+# Windows removes empty environment values. A comma parses as an empty allowlist
+# in dashboard.mjs while retaining the configured variable name in the child.
+foreach($key in @('WEB_EXPERIENCE_CANARY_ACCOUNTS','WEB_EXPERIENCE_CANARY_CHARACTERS','WEB_EXPERIENCE_CANARY_USERS')){
+  if(-not [Environment]::GetEnvironmentVariable($key,'Process')){[Environment]::SetEnvironmentVariable($key,',','Process')}
+}
+if(-not $env:WEB_EXPERIENCE_CANARY_ENABLED){$env:WEB_EXPERIENCE_CANARY_ENABLED='0'}
+if(-not $env:WEB_EXPERIENCE_CANARY_PERCENTAGE){$env:WEB_EXPERIENCE_CANARY_PERCENTAGE='0'}
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
 $stdout=Join-Path $runtime "$stamp.out.log";$stderr=Join-Path $runtime "$stamp.err.log"
 $stdin=Join-Path $runtime "$stamp.stdin.log"

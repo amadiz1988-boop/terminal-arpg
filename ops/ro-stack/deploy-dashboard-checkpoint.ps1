@@ -316,7 +316,8 @@ function Invoke-DashboardOnlyRestart {
   if (-not (Test-Path -LiteralPath $service -PathType Leaf)) { throw 'DASHBOARD_ONLY_RESTART_UNAVAILABLE' }
   & pwsh -NoProfile -File $service -Action stop | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "DASHBOARD_STOP_FAILED:$LASTEXITCODE" }
-  Start-ScheduledTask -TaskName $RestartTaskName
+  & pwsh -NoProfile -File $service -Action start | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "DASHBOARD_START_FAILED:$LASTEXITCODE" }
   $deadline = (Get-Date).AddSeconds(20)
   do {
     Start-Sleep -Milliseconds 250
@@ -326,6 +327,8 @@ function Invoke-DashboardOnlyRestart {
     } catch {}
   } while ((Get-Date) -lt $deadline)
   Assert-RuntimeInvariant | Out-Null
+  & pwsh -NoProfile -File (Join-Path $Production 'ops\ro-stack\check-dashboard-environment.ps1') | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'DASHBOARD_ENVIRONMENT_FAILED' }
   return 'PASS'
 }
 

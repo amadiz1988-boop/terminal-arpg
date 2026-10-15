@@ -3,74 +3,40 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {fileURLToPath, pathToFileURL} from 'node:url';
-
-const repo = fileURLToPath(new URL('..', import.meta.url));
-const source = fs.readFileSync(path.join(repo, 'ops/ro-stack/dashboard.mjs'), 'utf8');
-const gate = source.match(/^const nativeSupplyPolicyCommandEnabled = [^;]+;/m)?.[0];
-assert.ok(gate, 'the child exercises the actual Dashboard feature gate');
-const policyModule = pathToFileURL(path.join(repo, 'ops/ro-stack/persistent-agent/native-supply-policy.mjs')).href;
-const windows = {skip: process.platform !== 'win32'};
-
-function fixture(flag, inherited = '0', exitCode = 0) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'g197-dashboard-launch-'));
-  const stack = path.join(root, 'ops/ro-stack');
-  fs.mkdirSync(stack, {recursive: true});
-  fs.copyFileSync(path.join(repo, 'ops/ro-stack/dashboard-task.ps1'), path.join(stack, 'dashboard-task.ps1'));
-  fs.writeFileSync(path.join(stack, 'stack.config.psd1'), `@{ ${flag} }`);
-  const output = path.join(root, 'child.json');
-  fs.writeFileSync(path.join(stack, 'dashboard.mjs'), `
-import fs from 'node:fs';
-import {nativeSupplyPolicy} from ${JSON.stringify(policyModule)};
-${gate}
-const config = {supply: {enabled: true, weightTriggerPercent: 80, inventorySlotTrigger: 95,
- services: {storage: {enabled: true}, sell: {enabled: false}, buy: {enabled: true,
- rules: [{item: '501', minAmount: 10, maxAmount: 100}]}}, itemRules: []}};
-const payload = {targetMap: 'gef_fild00', kind: 'farm',
- ...(nativeSupplyPolicyCommandEnabled ? {supplyPolicy: nativeSupplyPolicy(config)} : {})};
-fs.writeFileSync(process.env.G197_CHILD_RESULT, JSON.stringify({payload, cwd: process.cwd(),
- flag: process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED, preserved: process.env.G197_PRESERVED}));
-process.exit(${exitCode});
-`);
-  const env = {...process.env, PA_NATIVE_SUPPLY_POLICY_ENABLED: inherited,
-    G197_CHILD_RESULT: output, G197_PRESERVED: 'unchanged'};
-  return {root, stack, output, env, cleanup() {
-    assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep + 'g197-dashboard-launch-'));
-    fs.rmSync(root, {recursive: true, force: true});
-  }};
-}
-function launch(f) {
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-File', path.join(f.stack, 'dashboard-task.ps1')], {env: f.env, windowsHide: true, timeout: 20000, stdio: 'pipe'});
-}
-
-test('direct Node reproduces missing policy; configured task passes the real projected policy', windows, () => {
-  const f = fixture('WebNativeSupplyPolicyEnabled = $true');
-  try {
-    execFileSync(process.execPath, [path.join(f.stack, 'dashboard.mjs')], {env: f.env, windowsHide: true, timeout: 10000});
-    assert.equal(JSON.parse(fs.readFileSync(f.output)).payload.supplyPolicy, undefined);
-    launch(f);
-    const child = JSON.parse(fs.readFileSync(f.output));
-    assert.equal(child.flag, '1');
-    assert.equal(child.payload.supplyPolicy.enabled, true);
-    assert.deepEqual(child.payload.supplyPolicy.buyRules, [{itemId: 501, minAmount: 10, maxAmount: 100}]);
-    assert.equal(fs.realpathSync.native(child.cwd).toLowerCase(), fs.realpathSync.native(f.root).toLowerCase());
-    assert.equal(child.preserved, 'unchanged');
-  } finally { f.cleanup(); }
+import {execFileSync, spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const stack=fileURLToPath(new URL('../ops/ro-stack/',import.meta.url));
+const windows={skip:process.platform!=='win32'};
+const launch=(file,args=[],env=process.env)=>execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',file,...args],{env,windowsHide:true,timeout:20000,stdio:'pipe'});
+function fixture(){const root=fs.mkdtempSync(path.join(os.tmpdir(),'g197-dashboard-launch-'));fs.mkdirSync(path.join(root,'ops/ro-stack'),{recursive:true});return {root,dir:path.join(root,'ops/ro-stack'),cleanup(){assert.ok(root.startsWith(os.tmpdir()+path.sep+'g197-dashboard-launch-'));fs.rmSync(root,{recursive:true,force:true});}};}
+test('task delegates to canonical service start and preserves its exit code',windows,()=>{
+ const f=fixture();try{
+ fs.copyFileSync(path.join(stack,'dashboard-task.ps1'),path.join(f.dir,'dashboard-task.ps1'));
+ fs.writeFileSync(path.join(f.dir,'dashboard-service.ps1'),"param([string]$Action)\nif($Action -ne 'start'){exit 2}\nexit 23\n");
+ assert.throws(()=>launch(path.join(f.dir,'dashboard-task.ps1')),e=>e.status===23);
+ }finally{f.cleanup();}
 });
-test('explicit false overrides inherited true', windows, () => {
-  const f = fixture('WebNativeSupplyPolicyEnabled = $false', '1');
-  try { launch(f); assert.equal(JSON.parse(fs.readFileSync(f.output)).flag, '0'); }
-  finally { f.cleanup(); }
+test('real canary launcher block retains empty allowlist names with unchanged effective lists',windows,()=>{
+ const f=fixture();try{
+ const source=fs.readFileSync(path.join(stack,'dashboard-service.ps1'),'utf8');
+ const block=source.slice(source.indexOf('$canaryConfigPath='),source.indexOf("$stamp=Get-Date"));
+ fs.writeFileSync(path.join(f.root,'web-experience-canary.json'),JSON.stringify({enabled:true,percentage:0,accounts:[],characters:[],users:[]}));
+ const script=path.join(f.root,'canary.ps1');
+ fs.writeFileSync(script,"$runtime=$PSScriptRoot\n"+block+"\n@{accounts=$env:WEB_EXPERIENCE_CANARY_ACCOUNTS;characters=$env:WEB_EXPERIENCE_CANARY_CHARACTERS;users=$env:WEB_EXPERIENCE_CANARY_USERS;enabled=$env:WEB_EXPERIENCE_CANARY_ENABLED}|ConvertTo-Json -Compress");
+ const result=JSON.parse(launch(script).toString());
+ assert.equal(result.enabled,'1');for(const key of ['accounts','characters','users']){assert.ok(result[key].length);assert.deepEqual(result[key].split(',').map(v=>v.trim()).filter(Boolean),[]);}
+ }finally{f.cleanup();}
 });
-test('missing configuration fails before a child starts', windows, () => {
-  const f = fixture('OtherSetting = $true');
-  try { assert.throws(() => launch(f), e => e.status !== 0); assert.equal(fs.existsSync(f.output), false); }
-  finally { f.cleanup(); }
-});
-test('the scheduled task receives the child exit status', windows, () => {
-  const f = fixture('WebNativeSupplyPolicyEnabled = $true', '0', 23);
-  try { assert.throws(() => launch(f), e => e.status === 23); }
-  finally { f.cleanup(); }
+test('real process environment checker exposes names only and fails for missing names or wrong identity',windows,()=>{
+ const f=fixture();let child;try{
+ const script=path.join(f.root,'child.mjs');fs.writeFileSync(script,'setInterval(()=>{},1000);');
+ child=spawn(process.execPath,[script],{env:{...process.env,G197_PRESENT:'never-print-this-secret-value'},windowsHide:true,stdio:'ignore'});
+ const required=path.join(f.root,'names.json');fs.writeFileSync(required,JSON.stringify(['G197_PRESENT']));
+ const args=['-TargetPid',String(child.pid),'-ExpectedScriptPath',script,'-RequiredNamesPath',required];
+ let out;try{out=launch(path.join(stack,'check-dashboard-environment.ps1'),args).toString();}catch(e){throw Error(e.stdout.toString());}
+ assert.equal(out.includes('never-print-this-secret-value'),false);const receipt=JSON.parse(out);assert.equal(receipt.status,'PASS');assert.deepEqual(receipt.present,['G197_PRESENT']);
+ fs.writeFileSync(required,JSON.stringify(['G197_PRESENT','G197_ABSENT']));
+ assert.throws(()=>launch(path.join(stack,'check-dashboard-environment.ps1'),args),e=>{const r=JSON.parse(e.stdout);assert.deepEqual(r.missing,['G197_ABSENT']);assert.equal(e.stdout.includes('never-print-this-secret-value'),false);return e.status===1;});
+ assert.throws(()=>launch(path.join(stack,'check-dashboard-environment.ps1'),args.map(v=>v===script?path.join(f.root,'other.mjs'):v)),e=>e.status===1);
+ }finally{if(child)child.kill();f.cleanup();}
 });
