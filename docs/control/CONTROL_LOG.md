@@ -1,3 +1,7 @@
+## 2026-10-16T01:17:49.891+08:00 | G8L-211 | ROLLBACK RESULT dashboard.mjs (#185) SUCCESS
+- Swapped ONLY ops/ro-stack/dashboard.mjs -> pre-#185 backup (G8L211-stat185-20261015-M\prev). #185 copy saved at E:\codex-task-data\deploys\RB185-20261016\dashboard.mjs.current. Graceful signal, old pid 32676 exited 01:17:09, new pid 17580 up 01:17:13 (down ~10 s). All 5 ports listening, health ok.
+- After: health x7 = 2.31/2.65/1.86 (warm-up) then 0.027/0.019/0.019/0.033 s; state x3 = 0.075/0.005/0.005 s but now HTTP 401 unauthenticated (was 200 before); node CPU ~6%. Before: health 0.01-1.69 s (spike 12.6 s), node 29% -> 3% after builds set to Idle. Note: #185 stat-confirm feature is off in prod until redeployed.
+
 ## 2026-10-16T01:17:17.152+08:00 | G8L-257 | RESULT rv195-run Web PR #195 d0f2dd22 CHANGES_REQUESTED
 
 G8L-257: RESULT rv195-run（START 51bbb4ef）。Codex v0.162.1 gpt-6.1-sol low 獨立審查 Web PR #195 head d0f2dd22：HIGH ops/ro-stack/restart-map.lib.ps1:39 一秒內不同建立時間都判為 Same，同路徑同 PID、建立時間差 500ms 的新程序會通過，Wait-MapReady 92-96 行也接受，真實 PID 重用不會拋 OLD_MAP_PID_REUSED。修法：把退出中 CIM 容差與身分確認分開，以穩定世代證據判定重用，補同路徑同 PID 500ms 世代更換的拒絕測試。其他：無秘密、無無關檔案、git diff --check 通過；離線測試被 PowerShell 執行原則擋（未繞過）。第一次跑 read-only sandbox 失敗（helper_unknown_error），01:14 以 workspace-write 重跑。VERDICT: CHANGES_REQUESTED。不 merge、不 push。報告 E:\codex-task-data\rv195-run\out\REVIEW.md。Time: 2026-10-16T01:17:17.152+08:00 (Asia/Taipei)。
