@@ -1,3 +1,7 @@
+## 2026-10-16T00:52:51.798+08:00 | G8L-211 | PUSH START Native #50 2121363..628d8c4
+
+G8L-211: PUSH START。Native #50 分支 feat/G8L-211-pa-notify：遠端 2121363 → 628d8c4（含 3a92a51），一般 fast-forward push，不 force、不 merge、不部署。push 後交 Sonnet 複審。Time: 2026-10-16T00:52:51.798+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:52:43.027+08:00 | G8L-211 | RESULT opus50 Native #50 fix 628d8c4
 
 G8L-211: RESULT opus50。Native #50 分支 feat/G8L-211-pa-notify 本機 2121363 → 3a92a51（Sonnet）→ 628d8c4（Opus）：M1 改為每角色單一 owner（SUB/UNSUB/TAKEN）、M2 最小堆 flush、M3 無 owner 角色零成本、M4 steady clock、M5 lifetime、L1/L2/L3/L6 與 r50-1 #1–#8、#12 已修；L4/L5、r50-1 #9–#11 NO_FIX。Test-PaNotify.ps1 3 次：PA_NOTIFY_CHECKS=10684/10682/10684 FAILED=0，exit 0；兩標頭 /W4 獨立編譯通過（僅既有 C4996）。仍為旗標關閉、未接線。報告 E:\codex-task-data\g211-impl\opus50\REPORT.md。下一步 fast-forward push 後請 Sonnet 複審；不 merge、不部署。Time: 2026-10-16T00:52:43.027+08:00 (Asia/Taipei)。
