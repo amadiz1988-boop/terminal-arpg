@@ -1,3 +1,6 @@
+## 2026-10-15T15:52:46+08:00 NOTE G8L-251 Web PR #148 MERGE RESULT 重複
+- #148 有兩筆 MERGE RESULT：925a6b3c 與 130d6a07。130d6a07 是 925a6b3c 的重複，請忽略 130d6a07。舊條目不改。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:52:38+08:00 MERGE RESULT G8L-251 Native PR #37 (ghost-island-rathena) 公會聊天跨 map-server 送達：已合併
 - Merge commit e0469db1，head 3509fa01。結案 MERGE START ba4521de（Linear 532e8908）與 START a6523560。旗標（Web PA_NATIVE_GUILD_CHAT_ENABLED）維持關閉；未部署，實測 NOT_RUN。Runner: Grok Bot executor subagent。
 
