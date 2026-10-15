@@ -9,13 +9,17 @@
 // Usage: node scripts/test-g203-paperdoll-pet-browser.mjs [--evidence <dir>]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve } from 'node:path';
 import { petFeatureHtml } from '../ops/ro-stack/pet-feature.mjs';
 
-const web = join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
+const rootIndex = process.argv.indexOf('--dashboard-root');
+const web = rootIndex > 0 ? resolve(process.argv[rootIndex + 1]) : join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
+const paperdollOnly = process.argv.includes('--paperdoll-only');
+const assetsIndex = process.argv.indexOf('--asset-root');
+const assetRoot = assetsIndex > 0 ? resolve(process.argv[assetsIndex + 1]) : web;
 const evidenceIndex = process.argv.indexOf('--evidence');
 const evidence = evidenceIndex > 0 ? process.argv[evidenceIndex + 1] : null;
 // Normalise CRLF checkouts (core.autocrlf) so source extraction matches line ends.
@@ -31,8 +35,8 @@ function extractFunction(name) {
 const equipmentSection = html
   .match(/<section id="equipment"[\s\S]*?<\/section>(?=\s*<section id="inventory")/)[0]
   .replace('class="panel"', 'class="panel active"');
-const petLayer = html.match(/<div id="petCompanion"[\s\S]*?<\/button>\s*<\/div>/)[0];
-const petStorageKey = read('pet-companion-settings.js').match(/STORAGE_KEY = '([^']+)'/)[1];
+const petLayer = paperdollOnly ? '' : html.match(/<div id="petCompanion"[\s\S]*?<\/button>\s*<\/div>/)[0];
+const petStorageKey = paperdollOnly ? null : read('pet-companion-settings.js').match(/STORAGE_KEY = '([^']+)'/)[1];
 
 const dollFixture = `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -41,12 +45,17 @@ const dollFixture = `<!doctype html><html><head><meta charset="utf-8">
 <body><main id="game" class="desktop">${equipmentSection}</main>
 <script src="/paperdoll-fit.js"></script>
 <script>
+window.fixtureLongTasks=[];
+new PerformanceObserver(list=>window.fixtureLongTasks.push(...list.getEntries().map(e=>e.duration))).observe({type:'longtask',buffered:true});
 const $ = (selector) => document.querySelector(selector);
 const showcaseActionLabels = { stand: '', walk: '', sit: '', attack: '' };
 const showcasePreloads = new Map();
 const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, equipment: [], fitBounds: null };
-${['preloadShowcaseSource', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
+${['preloadShowcaseSource', 'preloadCharacterShowcase', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
 ${app.match(/^const applyShowcaseFit = .*$/m)[0]}
+let fixtureLayers;
+const currentShowcaseLayers = () => fixtureLayers;
+function renderCharacterShowcase() { $('#paperdollStage').classList.remove('showcase-fallback'); }
 function sheet(width, height, hat) {
   const canvas = document.createElement('canvas');
   canvas.width = 96; canvas.height = 1280;
@@ -60,15 +69,13 @@ function sheet(width, height, hat) {
   return canvas.toDataURL();
 }
 window.fitCase = async (width, height, hat = 0) => {
+  const started = performance.now();
   const src = sheet(width, height, hat);
   const action = { src, frameCounts: Array(8).fill(1), columns: 1, delay: 100, anchors: Array.from({ length: 8 }, () => [{ offsetX: 0, offsetY: -50 }]) };
-  // Same loadRig call shape as preloadCharacterShowcase in app.js.
-  const rig = await window.RoPaperdollFit.loadRig({ ...characterShowcase.manifest, sources: [src], layers: { body: { stand: action }, hair: { stand: action } },
-    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
-    isCurrent: () => true });
-  if (!rig?.ready) throw new Error('rig not ready');
-  characterShowcase.fitBounds = rig.fitBounds;
-  applyShowcaseFit();
+  fixtureLayers = { body: { stand: action }, hair: { stand: action } };
+  Object.assign(characterShowcase, { character: { classId: 1, sex: 'F', hair: 1 }, loadedSignature: null, preloadGeneration: 0 });
+  await preloadCharacterShowcase();
+  if (!characterShowcase.assetsReady || !characterShowcase.fitBounds) throw new Error('rig not ready');
   const body = $('#paperdollBodyLayer');
   body.style.backgroundImage = 'url("' + src + '")';
   body.style.backgroundPosition = '0 0';
@@ -81,6 +88,8 @@ window.fitCase = async (width, height, hat = 0) => {
   const shadow = sprite.parentElement.querySelector('.paperdoll-shadow');
   const ground = shadow.getBoundingClientRect();
   return {
+    fixtureNavigationMs: performance.getEntriesByType('navigation')[0].duration,
+    fixtureInteractionMs: performance.now() - started, fixtureLongTasks: window.fixtureLongTasks,
     ...sprite.dataset, scale,
     // Foot baseline = bottom of the scaled opaque sprite; feet x = scaled origin.
     foot: { x: box.left + characterShowcase.manifest.originX * scale - viewport.left, y: content.bottom - viewport.top },
@@ -145,7 +154,7 @@ const server = createServer((request, response) => {
   const target = normalize(join(web, path));
   if (!target.startsWith(web) || path.startsWith('/api/')) return response.writeHead(404).end();
   try {
-    const body = readFileSync(target);
+    const body = readFileSync(existsSync(target) ? target : normalize(join(assetRoot, path)));
     response.writeHead(200, { 'content-type': mime[extname(target)] ?? 'application/octet-stream' });
     response.end(body);
   } catch {
@@ -199,14 +208,14 @@ try {
     return result.result.value;
   };
   const open = async (path, width, height, mobile = false) => {
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 3 : 1, mobile });
     await send('Page.navigate', { url: `${origin}${path}` });
     await waitFor(() => evaluate("document.readyState === 'complete'"));
   };
   await send('Page.enable');
   await send('Runtime.enable');
 
-  for (const [label, width, height, mobile] of [['desktop', 1280, 900, false], ['phone', 390, 844, true]]) {
+  for (const [label, width, height, mobile] of (paperdollOnly ? [] : [['desktop', 1280, 900, false], ['phone', 390, 844, true]])) {
     results.feature[label] = {};
     for (const enabled of [false, true]) {
       const path = `/feature-${enabled ? 'on' : 'off'}.html`;
@@ -316,6 +325,7 @@ try {
     }
   }
 
+  if (!paperdollOnly) {
   await open('/pet.html', 1280, 900);
   await evaluate(`localStorage.removeItem(${JSON.stringify(petStorageKey)}), true`);
   await open('/pet.html', 1280, 900);
@@ -334,9 +344,10 @@ try {
   results.pet.accountOn = await evaluate('petState()');
   assert.equal(results.pet.accountOn.hidden, false, 'account preference re-enables the pet');
   assert.notEqual(results.pet.accountOn.display, 'none');
+  }
   console.log(JSON.stringify(results, null, 1));
-  console.log('G8L-203 paper doll + pet browser checks passed');
-  console.log('G8L-271 desktop + phone OFF/ON pet feature checks passed (static fixture only)');
+  console.log('G8L-203 paper doll browser checks passed (static fixture only)');
+  if (!paperdollOnly) console.log('G8L-271 desktop + phone OFF/ON pet feature checks passed (static fixture only)');
 } finally {
   socket?.close();
   chrome.kill();
