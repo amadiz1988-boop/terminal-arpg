@@ -1,3 +1,7 @@
+## 2026-10-16T03:53:53.236+08:00 | G8L-257 | DEPLOY RESULT STAT201-20261016-035340 static files live
+
+G8L-257: DEPLOY RESULT STAT201-20261016-035340：4 個檔案 blob 皆＝main 81381398（match=True），/api/health {"ok":true}，未重啟。備份 E:\codex-task-data\deploys\STAT201-20261016-035340\prev。下一步：150111 正式機 1280/390 重測服飾試穿／穿上／卸下與轉蛋 X。Time: 2026-10-16T03:53:53.236+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:53:40.591+08:00 | G8L-257 | DEPLOY START STAT201-20261016-035340 4 static files from main 81381398 (no restart)
 
 G8L-257: DEPLOY START STAT201-20261016-035340：整檔自 main 81381398 部署 ops/ro-stack/dashboard/poc/gacha-v1/styles.css、poc/gacha-v1/app.js、dashboard/app.js、dashboard/world-tree-return.mjs（前端模組，dashboard.mjs 未 import）。正式機 4 檔部署前皆＝0b8f5606 版。逐檔單項備份到 E:\codex-task-data\deploys\STAT201-20261016-035340\prev。不重啟 dashboard、不碰 map/char；無其他未結 DEPLOY START／重啟。Time: 2026-10-16T03:53:40.591+08:00 (Asia/Taipei)
