@@ -1,3 +1,7 @@
+## 2026-10-16T03:31:14.021+08:00 | G8L-257 | START d2-build-d3d0790 map+char（含 #51，旗標 OFF，不部署）
+
+G8L-257: START d2-build-d3d0790。Native main d3d07904（含 #51 pa_notify 接線，旗標預設 OFF）建 map+char（同一 build），成品 E:\codex-task-data\d2-build-d3d0790\out；部署腳本副本 d2-group\d2-group-deploy.ps1（39110 未開自動換回）。BelowNormal CPU。不部署、不碰正式機。順序：等 D1 上完→dashboard-db→再 D2。Start time: 2026-10-16T03:31:14.021+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:30:54.558+08:00 | G8L-257 | DEPLOY RESULT d1-group f798607 (REH-01)
 
 G8L-257: DEPLOY RESULT d1-group。run D1G-20261016-031947-c：preflight/backup/same_build/stop/swap/start_char/start_map 全 PASS（03:21:18–03:21:33）；verify 期間部署腳本隨我的 shell 被終止，其子程序 char-server 一併結束（約 03:22–03:29:46 char 6122 中斷，map 仍在線）。整組 rollback（D1G-RB-0331）因 char 不在而 preflight IDENTITY_MISMATCH_char 未執行；改以 detached 方式啟動同一 build 的 char（pid 46964，03:29:46 ready）。現況：map 18904 + char 46964 均為 f798607，map 已重連 char，UDP 127.0.0.1:39110 由 map 開啟（PersistentAgent command wake enabled），6901/6122/5122 listen，/api/health 200 40ms。教訓：部署腳本必須 detached 執行。待做：post-deploy 測試、3 個 stale test 修正、costume 根因。Codex v162 gpt-6.1-sol。Time: 2026-10-16T03:30:54.558+08:00 (Asia/Taipei)。
