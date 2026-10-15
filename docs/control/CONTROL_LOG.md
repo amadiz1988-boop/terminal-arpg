@@ -1,3 +1,9 @@
+## 2026-10-15 14:45:11 +08:00 | G8L-197 | START PR #132 最終來源一般推送
+
+model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run；Web branch=fix/G8L-197-dashboard-supply-launch，HEAD=d4fcac70d965717252e15a27dcbb0059f9effa09。已在本分支正常 merge main 9a3ab644，未改 main；本次一般 push，不 force。Native 配套 PR #34，head=e350275af3d12269a24a439504302b70bebff25d 已推，維持 draft，未部署。
+前輪來源複審 ac0f00ce CLEAN，Native e350275 CLEAN。正式實測又發現 WORLD_MAP_BUSY 被公開錯誤過濾改成泛用訊息，已在原拒絕路徑最小補上四個既有拒絕碼的繁中映射；d4fcac70 的有界 fresh 複審執行中，尚未預報結論。直接23 PASS、手動52 PASS、相關36 PASS、結構／工具登錄／入口PASS；全 CI 綠未宣稱。
+A 部署已上線，五埠、health及15環境名稱PASS；150111兩路API實測都是HTTP409 WORLD_MAP_BUSY，尚未產生傳送命令，不算成功驗收。補給停用與原設定還原皆Native configure_supply_policy CONFIRMED，供應與戰鬥設定讀回一致。截圖工具無隱藏能力；世界樹完整14案及三類成功畫面尚缺。依14:18不執行Google／Discord真登入。服務存活，沒有因smoke失敗回滾；未部署B、未合併PR。
+
 ## 2026-10-15T14:44:39+08:00 | G8L-254 | PUSH START g254-format-run
 run=g254-format-run；沿用已結束 oauth-303-spec-run/wt 工作樹。分支 fix/G8L-254-format-mysql-result，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5，head=4a9a5fa90fe504655185bef308f6d68d7d3b1402。5 檔 +192/-4；濾除 ResultSetHeader、維持 tab/換行，五實際函式 stub 覆蓋，保留數字逗號相容。新 pool 測試已先 RED，再 PASS（16 格式、2 queryText）；caller=10 PASS；app-icon、structure budget、debug registry、diff checks PASS。額外三測試在未修正基線同樣失敗，NO_FIX，完整測試不宣稱全綠。
 
