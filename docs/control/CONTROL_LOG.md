@@ -1,3 +1,8 @@
+## 2026-10-15T10:31:52+08:00 MERGE START G8L-201 Web PR #116 (terminal-arpg), head 6e5795a3e94f72ebf605513a5e112b094b239de9, base main abcd4556. Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: fix/G8L-201-item-popup-button-latency (bug-only; style restyle is a separate PR feat/G8L-201-popup-glass). Author: claude-opus-5-5 medium (commits f76643ad, f8c7d361, 6e5795a3). Review: fresh context, claude-sonnet-5-5 medium x2 (round 1 CHANGES_REQUESTED fixed in 6e5795a3; round 2 on 6e5795a3 VERDICT CLEAN, 3 Low).
+- Local CI on 6e5795a3: test-item-action-optimistic PASS, npm test 225/225, structure budget PASS, lint 0. GitHub CI not executed (runner_id=0, same as main).
+- Merge mutex: MERGE RESULT present for #113/#114/#115. Open entry G8L-223 Native PR #24 MERGE START (10:24:25) has no RESULT line yet, but the connector shows PR #24 merged at 10:29:09 +08:00 (merge 1269709d), so no merge is in flight. Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
+
 ## 2026-10-15T10:48:00+08:00 RESULT G8L-210 eris-idle-04.png 已備份到素材分支
 - Branch: art/G8L-210-eris-idle-final（repo terminal-arpg），commit b8bafaee9e771a4ab25df11e8160011c2b868fe2，parent main abcd4556，一般 push，遠端 SHA 已核對一致。
 - 檔案：art/G8L-210/eris-idle-04.png，1440×2560，SHA256 0ffed4c424d42f0f93e66e6ccc467f0140d793fbf62ea494dfa3bc30b9d53a89（commit 內文也寫了 SHA256）；push 前在 PC 上重算一致。
