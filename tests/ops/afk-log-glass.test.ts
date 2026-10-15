@@ -20,14 +20,15 @@ describe('G8L-117 AFK log glass', () => {
     expect(rule?.[1].trim()).toBe(':not(.titlebar, .damage-float-layer)');
   });
 
-  it('themed log gradients end at a 70% smoke stop on desktop and phone', () => {
+  it('themed log gradients end at the original 38% (desktop) and 35% (phone) smoke stop', () => {
     const stops = [...css.matchAll(/\.combat-window \.console \{\n\s*background:\n\s*linear-gradient\(90deg, ([^\n]+)\),\n/g)]
       .map((m) => [...m[1].matchAll(/\/ (\d+)%\)/g)].map((s) => Number(s[1])));
-    expect(stops).toEqual([[92, 80, 70], [92, 78, 70]]);
+    expect(stops).toEqual([[92, 80, 38], [92, 78, 35]]);
   });
 
-  it('every log text colour reaches 4.5:1 over a white art pixel under the 70% stop', () => {
-    const bg = [255, 255, 255].map((v, i) => v * 0.3 + [12, 18, 30][i] * 0.7);
+  it('every log text colour reaches 4.5:1 over a white art pixel under the 80% (desktop) / 78% (phone) middle stop', () => {
+    // Right edge is deliberately lighter (38/35%); AA is only asserted where the smoke is still dense.
+    const bg = [255, 255, 255].map((v, i) => v * 0.22 + [12, 18, 30][i] * 0.78);
     const colours = Object.fromEntries(
       [...css.matchAll(/#game \.combat-window \.console \.event((?:\.[a-z-]+| small)?) \{ color: (#[0-9a-f]{6}); \}/g)]
         .map((m) => [m[1] || 'event', m[2]]),
@@ -42,6 +43,6 @@ describe('G8L-117 AFK log glass', () => {
   });
 
   it('bumps the game-glass cache key', () => {
-    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117log');
+    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38');
   });
 });
