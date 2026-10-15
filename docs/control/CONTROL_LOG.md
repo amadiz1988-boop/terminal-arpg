@@ -1,3 +1,11 @@
+## 2026-10-15 14:06:52 UTC+8 | G8L-211 | PUSH START：Web main404 與保留G197的Native候選
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH START，以下均為一般 fast-forward push，未推 main、未 force、未部署。
+Web 分支 fix/G8L-211-fallback-poll-floor：待推 a85edd32cea505c2669a0f14df6516a47bc8d2b9，將 main 404815a8 自動 merge 進 ef9fc789，沒有人工解衝突。對 main 差異仍為原六檔66新增27刪除。ef9fc789 的 fresh-context 已 CLEAN；本輪只做新增整合 delta 的 fresh-context 與本機 CI，仍在執行。使用者 08:49 授權，以本機 CI 代替。這筆 START 不預報本輪 CI/CLEAN。
+Native 分支 feat/G8L-211-result-wake-on-7fa090c9：待推 4abaede444a152df058040816e8526042da3a811。從既有078e9ca3結果通知分支自動 merge 正式 bb16e82a，保留 G8L-197；再套用1000ms fallback floor至三處排程，並擴充既有結果通知測試。對正式基準只增加G8L-211的通知與下限，未採整個Native main。結果通知、Hub entry/abuse、map attach、PA contract已exit0；Release x64在本run持有的native-build.lock下編譯中。
+原生新候選不能直接宣稱可部署：必須等編譯、版本與SHA256核對、單項清單與目前正式來源比對完成。正式程序、排程、env及DB結構均未更動。
+當前重啟依賴仍為g197 A先完成。本run不碰他人的RESTART-LOCK，也不與其並行測同一角色。能力點部署前基準5筆A=426ms/B=869ms，其餘缺測持續補足。
+
 ## 2026-10-15 14:06:45 +08:00 | G8L-197 | RESULT A 啟動鏈已上線，環境驗證通過
 
 不確定事項：Google/Discord 完整登入、150111 兩分支、世界樹 14 案例與 Browser 截圖尚未完成；隱藏 IAB 不可用，既有瀏覽器不支援 visibility。正式 OAuth 實際回 303 到 accounts.google.com／discord.com，未宣稱規格中的 302。
