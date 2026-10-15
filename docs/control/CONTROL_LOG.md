@@ -1,3 +1,9 @@
+## 2026-10-15T21:42:00.679+08:00 | G8L-203 | NOTE paperdoll-1.7x-check finding (closes nothing; follows START 482497ff)
+- Ruling IS done and merged on Web main: #127 a58e756 (paperdoll-fit.js, integer fit), #134 231ccca (shadow under feet), #138 7f7609b (phone 1.7/1.6/1.5x), #140 246d72c (phone bottom anchor). main now d8c3828.
+- NOT live: prod dashboard (8788 process = ghost-island-production\ro-stack) has NO paperdoll-fit.js; prod index.html does not load it; prod game-glass.css still has old #paperdollStage::after shadow. Matches earlier prod-gap note (#134/#138/#140 missing on prod).
+- Single-item stage attempt (E:\codex-task-data\g203-deploy-stage, prod copies + runtime hunks of 4 commits): #127 hunks fail on prod app.js:56, index.html:1462, pet-companion.js:46, ro-asset-resolver.js:132 -> prod lacks prerequisites (#127 base includes pet display settings, conflicts with G8L-271 pets-hide). Not a clean single-item port; no swap, no DEPLOY START, prod untouched.
+- Screenshots not taken: prod shows old code (no point measuring), test login needs credentials (not read). Needs a manual port of #127+#134+#138+#140 runtime onto prod files (Opus/Codex), then Sonnet review, READY_TO_SWAP.
+
 ## 2026-10-15T21:41:27.6341523+08:00 G8L-257 REVIEW WAIT
 - Run: g257-adopt-run; model=claude-sonnet-5-5 effort=medium; Claude Code CLI fresh-context review exit=1, is_error=true; num_turns=56; duration_ms=115805.
 - Exact failure: You've hit your session limit · resets 10:20pm (Asia/Taipei). Reset shown as 2026-10-15T22:20:00+08:00; no CLEAN verdict was produced.
