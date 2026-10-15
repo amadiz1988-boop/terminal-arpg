@@ -1,3 +1,9 @@
+## 2026-10-15T21:53:18.6498663+08:00 | G8L-211 | START g211-stat-web-run 211-STAT Window A Web
+
+G8L-211: START g211-stat-web-run (211-STAT, 專案管家 21:51 decision: fixes 1+2, not 3). Web repo amadiz1988-boop/terminal-arpg, branch fix/G8L-211-STAT-web from origin/main. Fix 1: background merges keep unconfirmed stat presses (remove on commandId/revision ACK, roll back only on reject); rapid presses sent immediately, no one-by-one await; remove 80ms /api/events stat polling. Fix 2 API part: /api/status-point returns statState/statRevision/newValue/remainingStatPoints; frontend works with or without them. Tests + local CI, PUSH START then push, open Web PR, Sonnet medium review CLEAN; no merge; prepare single-item deploy swap list. No gh pr merge, no push to main, no deploy/restart/DB write, no Web gacha files, never print secrets.
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T21:53:18.6498663+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g211-stat-web-run
+
 ## 2026-10-15T21:53:15.8416146+08:00 | G8L-274 | 274-C REVIEW QUOTA WAIT
 
 G8L-274: 274-C own branch fix/G8L-274-C-supply-status HEAD de90887c0b6f04e986f65cf928e2b64a928242ee is committed locally, not pushed. Claude Code CLI claude-sonnet-5-5 effort=medium fresh hidden review attempt exited 1 at 2026-10-15T21:51:33.8212898+08:00: session limit; advertised reset 22:20 Asia/Taipei. modelUsage is empty, so no review was completed and CLEAN is not claimed. Original response/session71f57e7b-4686-4ed8-99bf-e441378e620d stored in E:/codex-task-data/g274c-supply-run/review1.json. No Codex substitute review.
