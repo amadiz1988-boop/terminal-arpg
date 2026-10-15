@@ -1,3 +1,7 @@
+## 2026-10-16 06:53:34 (UTC+8) G8L-257 DEPLOY START item2 auction private assets (22 files) -> .local\ro-stack\private-assets\auction\67f45d8d...
+
+Source C:\Users\Administrator\Pictures\ROIMG\auction-sins: 22/22 match the Web main b0fe4a84 admission json (size+SHA256). New directory only (did not exist; nothing replaced, no backup needed). Copy with relative paths, re-verify 22/22 at destination. No config change, no dashboard restart. Rollback = delete the new directory.
+
 ## 2026-10-16 06:52:56 (UTC+8) G8L-257 DEPLOY RESULT item1 PASS persistent_agent_commands.json (Native main e92d0c69, 66 cmds) + map restart
 
 06:48:27 prod conf 24DD3C88 -> 138F40DC (whole file; backup E:\codex-task-data\deploys\G8L257-pa-contract\backup). The detached worker (pid 34292) hung after the copy and never launched restart-map (no child process, CPU idle); left running, not killed. Ran restart-map.ps1 -Action restart detached directly at 06:51:37: ready=true, recovery NOT_NEEDED, old map 1836 -> new 19060, char_connected, offline ~9 s. UDP39110 owner=19060 (map). /api/health 200. Snapshot by char_id (SELECT only): 41/41 SERVER_AGENT+ACTIVE. 150103/150104 recovered on map startup (Native #53 auto-recovery with the 23-char names) at 06:51:55: SERVER_AGENT/ACTIVE/PERSISTENT_IDLE, no error. Stuck command 2c122025 polled -> REJECTED invalid_transition (as expected; not resent). Next: item2 auction private assets.
