@@ -261,6 +261,21 @@ button {
 .chat-channels button[hidden] {
   display: none;
 }
+/* G8L-245 unread counter (chat-unread.js); fits the 27px tab on phones too. */
+.chat-channels .chat-unread {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #c62f2f;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: 1px;
+}
 .chat-toolbar {
   display: grid;
   grid-template-columns: auto minmax(118px, 190px) 1fr;
