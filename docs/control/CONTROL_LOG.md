@@ -1,3 +1,6 @@
+## 2026-10-15T21:46:57.267+08:00 | G8L-171 | START g178-review-run Web PR #178 review
+G8L-171: START g178-review-run。Web PR #178（fix/G8L-171-gacha-bugs）head a1588d447297d5fbada57f22f5f7b36b019ec798，base main 05ecaef9。Model: claude-sonnet-5-5 via Claude Code CLI. Effort: medium. Start time: 2026-10-15T21:46:57.267+08:00 (Asia/Taipei). 唯讀審查（bug 6-8＋拍賣 X 回世界樹、拉霸音效光珠、資源版本化）；不改碼、不 push、不合併、不部署。CLEAN 後才寫 MERGE START；#177 排在其後。
+
 ## 2026-10-15 21:46:36 +08:00 START G8L-112 auction audit (g112-auction-audit)
 - model claude-sonnet-5-5, effort medium; executed directly (CLI quota exhausted). Read-only investigation: mail tab->auction, auction card no auto stop-AFK/teleport, 服務尚未就緒, black auction background, ownership/acceptance history, main vs prod diff (read-only prod files authorized by 專案管家). No fix, no push, no prod DB, no 8788//api/health, no conf/credential reads. Report /workspace/g112-auction-audit/REPORT.md, deadline 22:03.
 
