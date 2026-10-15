@@ -1,3 +1,15 @@
+## 2026-10-15T23:18:36.000+08:00 | G8L-105 | RESULT Life AFK rewards pushed / STOP
+
+Native fix/G8L-105-life-zeny=5d5e7e6d80ae56dcee9b1c53db9515dcf491b0dd；Web fix/G8L-105-afk-stats=a40743621ede48658c3430d82ee3b0e55631b047，兩遠端精確讀回PASS。Native只push分支、未開PR；Web沿用PR #184，說明與標題已更新，open/draft/merged=false。全專案進行中分支數未盤點；產品變更無未推送項目，既有scripts/__pycache__/未提交。
+
+完成實際入帳ZENY_ACQUIRED、明確指定is_test Life char allow-list與Life CURRENT_TIMESTAMP(3)時間基準；Web只累加同session/event_id範圍Life收入與canonical卡片件數，不JOIN combat。Native compiled observer/policy/source PASS（7.906秒）、完整Release x64 build/link PASS（510.183秒，dirty0及內嵌來源已驗）；受影響39/39（0.553秒）、Web305/305（37.195秒）、lint（1.814秒）、structure budget（0.469秒）全PASS。Sonnet 5.5 medium一輪唯讀review=CLEAN（81.906秒），處置表在REVIEW.md，未重開review。
+
+Native與Web單項換檔清單已分列：native-swap-list.json、web-swap-list.json。Native map候選SHA256=ea758b412f5687a8f0f14a8416399c403e1464a4046f72b68d839be83710cfcf。Web以正式副本加本項差異、保留既有修改與CRCRLF；前兩次本機套用失敗後，第三次精確區塊套用完成，語法與7/7回歸PASS（1.390秒），正式hash前後一致。Native成功後只清理本輪416個中間檔、1853132347 bytes，保留23個exe/pdb。
+
+證據與繁中RESULT.md：C:/Users/Administrator/.codex/worktrees/g105-life-impl-run。正式MariaDB/Player驗收NOT_RUN，首頁/API p50/p95/操作反應/long task/掉幀NOT_MEASURED；Native/Web連線時區實值UNKNOWN。後續指定is_test=1角色驗新Native生效後開始的session，GM只限已核測試角色；本項GROK_TEST_TOOL_INDEX正式條目建立前以Playwright真實Player路徑標記「正式工具待補」，逐項PASS/FAIL及秒數。歷史缺事件不回填。
+
+PUSH START同文已核：Native clog23fb63d9/Linear b683a8f1-2683-4c9e-81a8-6c6cac13c27c；Web clog2d4a9724/Linear 356c7fae-51bc-4323-a1e4-5d99d895eaeb。無merge、push main、force/rebase、部署、重啟、正式檔案寫入、DB寫入或gacha修改。依指示推送後停止，本輪交付完成，產品正式驗收保留未執行。
+
 ## 2026-10-15T23:18:19.340+08:00 | G8L-171 | DEPLOY RESULT G8L171-exchange177-20261015-K: SUCCESS (#177 2 static files live; no restart)
 - Swapped 23:18: poc/gacha-v1/styles.css -> dd00a7e6, app.js -> 9bf8c359 (= main 6dcc39f2). Backup E:/codex-task-data/deploys/G8L171-exchange177-20261015-K/prev/ verified.
 - Online: 3307 pid 9348, 6901 pid 27296, 6122 pid 32500, 5122 pid 52168, 8788 pid 38588 (no restart), UDP 39111 pid 38588; /api/health local + public ok:true; public /poc/gacha-v1/app.js sha 9bf8c359. Storage-section exchange waits for Native #48. Rollback = copy prev/ back. main unfrozen; #183-tool acceptance next.
