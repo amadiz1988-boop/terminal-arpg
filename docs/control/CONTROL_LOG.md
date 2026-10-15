@@ -1,3 +1,7 @@
+## 2026-10-16T03:30:54.558+08:00 | G8L-257 | DEPLOY RESULT d1-group f798607 (REH-01)
+
+G8L-257: DEPLOY RESULT d1-group。run D1G-20261016-031947-c：preflight/backup/same_build/stop/swap/start_char/start_map 全 PASS（03:21:18–03:21:33）；verify 期間部署腳本隨我的 shell 被終止，其子程序 char-server 一併結束（約 03:22–03:29:46 char 6122 中斷，map 仍在線）。整組 rollback（D1G-RB-0331）因 char 不在而 preflight IDENTITY_MISMATCH_char 未執行；改以 detached 方式啟動同一 build 的 char（pid 46964，03:29:46 ready）。現況：map 18904 + char 46964 均為 f798607，map 已重連 char，UDP 127.0.0.1:39110 由 map 開啟（PersistentAgent command wake enabled），6901/6122/5122 listen，/api/health 200 40ms。教訓：部署腳本必須 detached 執行。待做：post-deploy 測試、3 個 stale test 修正、costume 根因。Codex v162 gpt-6.1-sol。Time: 2026-10-16T03:30:54.558+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:29:34.921+08:00 | G8L-211 | RESULT r7-A/r7-B notify-web f099affb 均 CHANGES_REQUESTED（不再開修正輪，交回 Claude）
 
 G8L-211: RESULT g211-dualreview r7（Codex gpt-6.1-sol ultra，唯讀，03:18 開始）。Web feat/G8L-211-notify-web head f099affb。r5 六項、r6 四項原重現均已修並有回歸。A 邏輯／協定（03:25 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM（R1 legacy fallback state 被當成 Native owner 確認，fresh takeover 變成 RESUME，REJECT 提示提前消失；R2 無關 HP delta 作廢位置 read，持續戰鬥推送使小地圖座標停住）。B 效能／併發（03:29 完成）：CHANGES_REQUESTED 0 HIGH / 3 MEDIUM（F1 同 A-R1；F2 同 A-R2，位置輪詢反覆請求無更新；F3 gone 後關閉 delta，viewer 保留 gone=true，legacy fallback 無法恢復）。F1/F2 為 fix7 引入的退化。notify 146/146 PASS。報告 E:\codex-task-data\g211-dualreview\r7-A\REPORT.md、r7-B\REPORT.md。未過：不開 PR、不合併、不部署。03:26 已交回 Claude，Codex 不再開修正輪。Time: 2026-10-16T03:29:34.921+08:00 (Asia/Taipei)。
