@@ -511,7 +511,7 @@ const emotions = [
 const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
-  public: { label: '一般頻道' },
+  public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', target: true },
   party: { label: '隊伍頻道' },
   guild: { label: '公會頻道' },
@@ -10335,8 +10335,12 @@ function chatChannelHint(channel) {
 // Native PA command and is read back from Native-confirmed receipts; other
 // channels, emotion and voice stay closed until they have the same proof.
 function chatCapabilityReady(channel = currentChatSendChannel) {
-  const text = chatCapabilities?.publicText;
-  return channel === 'public' && text?.outbound === true && text?.inbound === true;
+  const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
+  return text?.outbound === true && text?.inbound === true;
+}
+// G8L-238: sendable channels without a capability key are labelled 尚未開放.
+function chatChannelUnwired(channel, definition = chatChannelDefs[channel]) {
+  return Boolean(definition) && channel !== 'all' && !definition.readonly && !definition.capability;
 }
 const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
@@ -10370,9 +10374,9 @@ function applyChatReadiness(ready, status = null) {
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
-    $('#chatStatus').textContent = currentChatSendChannel === 'public'
-      ? chatErrorText(chatCapabilities?.publicText?.reason)
-      : '此頻道尚未開放，請改用一般頻道';
+    $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
+      ? '此頻道尚未開放，請改用一般頻道'
+      : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
 }
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];
@@ -10382,7 +10386,9 @@ function selectChatSendChannel(channel) {
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);
-  input.placeholder = definition.target
+  input.placeholder = chatChannelUnwired(channel)
+    ? '此頻道尚未開放'
+    : definition.target
     ? '輸入密語內容'
     : `輸入${definition.label}訊息`;
   if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
@@ -10412,6 +10418,11 @@ function renderChatChannelSettings() {
   applyChatFilter();
 }
 renderChatChannelSettings();
+document.querySelectorAll('#chatChannels [data-chat-channel], #chatSendChannel option').forEach((node) => {
+  if (!chatChannelUnwired(node.dataset.chatChannel ?? node.value)) return;
+  node.title = '此頻道尚未開放';
+  node.append(node.tagName === 'OPTION' ? '（尚未開放）' : Object.assign(document.createElement('small'), { textContent: '尚未開放' }));
+});
 if (!visibleChatChannels.has(currentChatChannel))
   currentChatChannel = [...visibleChatChannels][0];
 $('#chatFilterToggle').onclick = () => {
