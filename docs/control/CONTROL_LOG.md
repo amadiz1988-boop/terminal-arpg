@@ -1,3 +1,13 @@
+## 2026-10-15T19:42:11.602+08:00 | G8L-171 | NOTE ACCEPTANCE G8L171-costume-20261015-C (option b, test char 150119 player screens): PARTIAL, pulls BLOCKED by currency
+- G8L-171: NOTE acceptance after DEPLOY RESULT d44dd3f0. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:42:11.602+08:00. Screenshots (box) /workspace/g171-costume-accept/.
+- PASS: all 7 machine tabs open on desktop 1280 and phone 390 (m1..m7-*.png); costume lock gone, each shows 抽 1 次 5 / 抽 10 次 50; /api/gacha all 7 reason GACHA_INSUFFICIENT_CURRENCY (no GACHA_COSTUME_LOCKED); machine images load (0 broken).
+- PASS 「不換」: select 瘋兔 card then deselect (no cancel button exists), card counts before/after identical on desktop and phone (n1/n2/n3-*.png).
+- PASS card->token exchange (inventory source): 1 card per press, 兌換完成，轉蛋貨幣 +1; wallet 0 -> 2 (蟲蛹 1, 瘋兔 14->13) (x1/x2/x4/x6).
+- NOT TESTED storage-source exchange: 150119 has no cards in storage (all 背包).
+- BLOCKED pulls: wallet 2 < 5; 150119 owns 28 NORMAL cards total, max 30 tokens = 6 pulls, so 7 machines x 1 pull cannot be done on this char via player screens. Pull buttons disabled screenshots p-*-disabled-desktop-1280.png. Needs 專案管家 decision: more cards/tokens for 150119 (approved path) or accept 6.
+- Known defect recorded, not failed: banner 轉蛋開放準備中，暫時無法抽取與兌換 still shown though exchange works.
+- Note: one admin test-fixture @item request toward TEST_PLAYER was attempted at ~19:31 before the 19:31 option-b instruction arrived; call was interrupted, outcome UNKNOWN (fixture transport may be disabled -> 503). No fixture env changed.
+
 ## 2026-10-15T19:39:29+08:00 | G8L-211 | PUSH START PR #171 fix head 1fc2eb82 (review M1-M3)
 - Review 1 (claude-sonnet-5-5 medium, 19:26:53-19:28:17) CHANGES_REQUESTED: M1 wake recompute not coalesced, M2 heartbeat continues on load failure, M3 character switch not detected. Fix claude-sonnet-5-5 medium 19:33:56-19:35:40 EXIT 0 -> 1fc2eb82. Delta re-review claude-sonnet-5-5 medium starts after push.
 - Stage G8L211-statesse-20261015-A: option 2 (專案管家 19:33) applied: removed prod app.js controller-panel '#status' writer (playerStatus); staged test-state-sse 7/7. Main already lacks that writer (G8L-270), so PR needs no change for it.
