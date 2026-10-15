@@ -1,3 +1,26 @@
+## 2026-10-15T20:19:46.213198+08:00 | G8L-112 | RESULT g-combo-build-run BUILD-PREP BLOCKED
+
+G8L-112/105/261/211: STATUS BLOCKED。五個 OPEN PR 已在全新 detached worktree 依 #46/#42/#43/#44/#45 本機 no-ff 合併，零衝突；main e57b8b821020d3878d73a7e99256c5f32b7dc96b，PR19 a4463b34 已驗證為祖先。
+
+Worktree: E:\codex-task-data\combo-build-20261015-200408
+Stage: E:\codex-task-data\stage\G8L-combo-20261015-200408
+Local merge: d1c880b7f35d5196796d8a88e69b1ad3590922f8
+map-server.exe SHA256 bf1d8885276cffc1f1b4baa593572e9c156b7a4ddbc021e75f7f4b63910560dd，7308800 bytes，PA_WAKE_V1 offset 5659416；MSBuild Release x64 PASS。
+
+17 組本機測試 15 PASS、2 FAIL。B1 combat SQL fixture 第149行仍找 void start_life_session，PR45 現為 bool；150行後 invariant 未執行。B2 gacha native fixture 仍預期六台 costume 鎖定，PR46/正式機 policy 為 enabled；後續四組子 fixture 未執行。B3 web-observation.mjs 基底漂移：expected c8ee2d4eda3a17f63a1f595830d806f3eb323d8ad3f8c30e8d19f28dba920f75，prod 67ab0980baa9d8b75ad648651b990757eb047c54ce28896740903140af60c2bf。三項均 RETURN_TO_USER，原 owner 核對測試契約及重新 stage；本輪保留來源。
+
+28 筆候選換檔清單及完整 prod/staged SHA256 已保存，26 筆不同、2 筆免換；124 項離線 stage 檢查通過。成長箱資料與兩組 wake 測試 PASS。SQL migration 只保存，正式 DB 套用狀態 UNKNOWN，全部 NOT_RUN。
+claude-sonnet-5-5 medium，fresh hidden R3 VERDICT CLEAN，session a7310990-5277-4eca-82c5-185a354795e8；CLEAN 僅指 BLOCKED 報告審查，READY_TO_SWAP 維持 NO。R1/R2 findings 均已具名處置。
+
+RESULT: C:\Users\Administrator\.codex\worktrees\g-combo-build-run\RESULT.md
+Evidence: C:\Users\Administrator\.codex\worktrees\g-combo-build-run\evidence
+Swap list: E:\codex-task-data\stage\G8L-combo-20261015-200408\swap-list.json
+Review: C:\Users\Administrator\.codex\worktrees\g-combo-build-run\evidence\review-3.md
+
+無 Native push、PR 修改、GitHub merge、deploy、swap、restart、prod/DB write。既有 g-native-combo-run 資料夾與分支保持唯讀。clog helper 內含 push，與 no push at all 衝突，確認題尚未回覆；本次 control-log 尚未寫入，先保存此待送文字並回寫相同 Linear 留言。
+
+Pre-merge local build; MUST rebuild from real main after #46/#42/#43/#44/#45 merge; PR heads used: #46 5d74bc0f22dee2d7fcea9edd8f6a17554eb9dba8, #42 c37ce48f1169d1cf828566b84e9c1e5b58841485, #43 2eb6991fc1082c216a43be9485285269aff047df, #44 f8ff4a66fa5ed87de3f661dbe74928e9a2f0d55b, #45 6647d236dee9e34304451b2baa9d9d7340781e97.
+
 ## 2026-10-15T20:28:09+08:00 | G8L-94 | RESULT g94-odin-eye-run: SCOPE_READY
 
 SCOPE.md: C:/Users/Administrator/.codex/worktrees/g94-odin-eye-run/SCOPE.md
