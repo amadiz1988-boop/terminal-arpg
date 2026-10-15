@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
-import { createCommandWakeNotifier } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
+import { createCommandWakeNotifier, createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -68,7 +69,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
-    isKafraAction: () => false, sql, escapeSql: text => String(text),
+    isKafraAction: () => false, isGachaAction: () => false, sql, escapeSql: text => String(text),
     getOwnershipCommand: read,
     recordRolloutEvent: async () => {},
     notifyPersistentAgentCommand: () => { db.wakes++; notify(); },
@@ -157,3 +158,110 @@ test('command waiter recognizes all terminal states and keeps 200ms reset defaul
     sleep: async ms => { interval = ms; } }, account, 7, randomUUID());
   assert.equal(interval, 200);
 });
+
+async function resultChannel(t) {
+  const probe = createSocket('udp4');
+  await new Promise(resolve => probe.bind(0, '127.0.0.1', resolve));
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const receiver = createCommandResultWakeReceiver(port);
+  const sender = createSocket('udp4');
+  t.after(() => { receiver.close(); sender.close(); });
+  await sleep(30);
+  const send = (text = 'PA_RESULT_V1') => new Promise((resolve, reject) =>
+    sender.send(text, port, '127.0.0.1', error => error ? reject(error) : resolve()));
+  return { receiver, send };
+}
+
+test('result UDP wakes concurrent readers; hint itself never supplies a result', async t => {
+  const { receiver, send } = await resultChannel(t);
+  let terminal = false, reads = 0;
+  const wait = () => waitForCommandResult({ resultWake: receiver, sleep,
+    getOwnershipCommand: async () => { reads++; return { status: terminal ? 'CONFIRMED' : 'QUEUED' }; }
+  }, account, 7, randomUUID(), 1000);
+  const start = performance.now();
+  const waits = [wait(), wait()];
+  await send(); await sleep(30);
+  assert.ok(reads >= 4);
+  terminal = true;
+  await send();
+  assert.deepEqual((await Promise.all(waits)).map(row => row.status), ['CONFIRMED', 'CONFIRMED']);
+  assert.ok(performance.now() - start < 800, 'notification must beat the 1000ms fallback');
+});
+
+test('notification during DB read is retained until the next wait', async t => {
+  const { receiver, send } = await resultChannel(t);
+  let reads = 0;
+  const start = performance.now();
+  const result = await waitForCommandResult({ resultWake: receiver, sleep,
+    getOwnershipCommand: async () => {
+      if (++reads === 1) { await send(); await sleep(30); return { status: 'QUEUED' }; }
+      return { status: 'REJECTED' };
+    }
+  }, account, 7, randomUUID(), 1000);
+  assert.equal(result.status, 'REJECTED');
+  assert.equal(reads, 2);
+  assert.ok(performance.now() - start < 800);
+});
+
+test('lost and malformed result notifications fall back to authoritative reads', async t => {
+  const { receiver, send } = await resultChannel(t);
+  let reads = 0;
+  const start = performance.now();
+  const pending = waitForCommandResult({ resultWake: receiver, sleep,
+    getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'QUEUED' : 'CANCELLED' })
+  }, account, 7, randomUUID(), 10);
+  await send('PA_RESULT_V1 extra');
+  await send('PA_WAKE_V1');
+  assert.equal((await pending).status, 'CANCELLED');
+  assert.equal(reads, 2);
+  assert.ok(performance.now() - start >= 150, '10ms short polling is removed');
+});
+
+test('occupied result port preserves fallback without throwing', async t => {
+  const occupied = createSocket('udp4');
+  await new Promise(resolve => occupied.bind(0, '127.0.0.1', resolve));
+  const receiver = createCommandResultWakeReceiver(occupied.address().port);
+  t.after(() => { receiver.close(); occupied.close(); });
+  let reads = 0;
+  const result = await waitForCommandResult({ resultWake: receiver, sleep,
+    getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'ACCEPTED' : 'CONFIRMED' })
+  }, account, 7, randomUUID());
+  assert.equal(result.status, 'CONFIRMED');
+  assert.equal(reads, 2);
+});
+
+test('waiter closes its subscription on terminal and DB error paths', async () => {
+  for (const fail of [false, true]) {
+    let closed = 0;
+    const pending = waitForCommandResult({ sleep,
+      resultWake: { subscribe: () => ({ close: () => closed++, wait: sleep }) },
+      getOwnershipCommand: async () => { if (fail) throw Error('DB_READ_FAILED'); return { status: 'CONFIRMED' }; }
+    }, account, 7, randomUUID());
+    if (fail) await assert.rejects(pending, /DB_READ_FAILED/); else await pending;
+    assert.equal(closed, 1);
+  }
+});
+
+test('actual Native socket sender wakes the Web authoritative result waiter',
+  { skip: !process.env.NATIVE_RESULT_WAKE_HARNESS }, async t => {
+    const probe = createSocket('udp4');
+    await new Promise(resolve => probe.bind(0, '127.0.0.1', resolve));
+    const port = probe.address().port;
+    await new Promise(resolve => probe.close(resolve));
+    const receiver = createCommandResultWakeReceiver(port);
+    t.after(() => receiver.close());
+    await sleep(30);
+    let reads = 0;
+    const waiting = waitForCommandResult({ resultWake: receiver, sleep,
+      getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'ACCEPTED' : 'CONFIRMED' })
+    }, account, 7, randomUUID(), 3000);
+    const start = performance.now();
+    const child = spawn(process.env.NATIVE_RESULT_WAKE_HARNESS, ['--result-notify', String(port)],
+      { windowsHide: true, stdio: 'ignore' });
+    const exit = new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve); });
+    assert.equal(await exit, 0);
+    assert.equal((await waiting).status, 'CONFIRMED');
+    assert.equal(reads, 2);
+    assert.ok(performance.now() - start < 2500);
+  });

@@ -114,3 +114,31 @@ Launcher 尚未修改，未來 owner 需完成：
    Start-Process 前由 stack config 設定，finally 還原。
 
 此次沒有部署、重啟、PR、合併、正式 DB 存取或其他程序終止。
+
+
+## G8L-211 result wake contract
+
+Native-to-Web uses the distinct `PERSISTENT_AGENT_RESULT_WAKE_PORT` environment
+variable, decimal 1..65535 on both processes. Unset, zero or invalid disables
+notifications. Choose a free port different from `PERSISTENT_AGENT_WAKE_PORT`.
+This source change does not enable either variable in a deployed launcher.
+
+The UDP payload is exactly ASCII `PA_RESULT_V1`, sent to and received on
+127.0.0.1. It contains no command ID, status, receipt or authority. A terminal
+command write signals only after successful persistence; transaction notifications
+are coalesced until COMMIT and discarded on rollback or failed COMMIT. All active
+Web waiters may re-read their own authorized command row when a hint arrives.
+
+Web subscribes before its first DB read and retains hints received during that
+read. It always verifies CONFIRMED / REJECTED / CANCELLED through
+getOwnershipCommand. Stat allocation no longer requests 10ms polling; the 200ms
+fallback and 12-second deadline remain. Missing packets, disabled ports, bind
+failure and Native send failure preserve fallback polling. No ACK, retries or
+result cache are added to the notification transport.
+
+Validation: `node scripts/test-pa-command-wakeup.mjs` exercises real loopback UDP
+and injected command reads, including notification/read races, lost or malformed
+hints, occupied port, concurrent waiters and cleanup. Native transaction tests use
+actual extracted functions with SQL outcomes stubbed. These are local source and
+component checks; Browser, TEST_PLAYER, deployed latency and Production are not
+measured by them.

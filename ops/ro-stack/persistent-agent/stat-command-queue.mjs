@@ -1,14 +1,23 @@
 import { randomUUID } from 'node:crypto';
 
-export async function waitForCommandResult({ getOwnershipCommand, sleep }, account, charId, commandId, pollInterval = 200) {
+export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 200) {
   const deadline = Date.now() + 12000;
+  const fallbackMs = Math.max(200, Number(pollInterval) || 200);
+  // Subscribe before reading so a completion during the DB read is retained.
+  const subscription = resultWake?.subscribe();
   let command;
-  do {
-    command = await getOwnershipCommand(account, charId, commandId);
-    if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) return command;
-    await sleep(pollInterval);
-  } while (Date.now() < deadline);
-  return command;
+  try {
+    do {
+      command = await getOwnershipCommand(account, charId, commandId);
+      if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) return command;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      const delay = Math.min(fallbackMs, remaining);
+      if (subscription) await subscription.wait(delay);
+      else await sleep(delay);
+    } while (Date.now() < deadline);
+    return command;
+  } finally { subscription?.close(); }
 }
 
 export function createServerAgentStatQueue({
@@ -34,7 +43,7 @@ export function createServerAgentStatQueue({
         // Includes a command left pending after a timeout or Dashboard restart.
         const pendingId = await sql(`SELECT command_id FROM persistent_agent_command WHERE char_id=${charId} AND action='allocate_stat_point' AND command_status IN ('QUEUED','ACCEPTED') ORDER BY requested_at,command_id LIMIT 1;`);
         if (pendingId) {
-          const pending = await waitForResetCommand(account, charId, pendingId, 10);
+          const pending = await waitForResetCommand(account, charId, pendingId);
           if (!['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(pending.status))
             throw new HttpError(409, 'stat_command_pending');
         }
@@ -45,7 +54,7 @@ export function createServerAgentStatQueue({
         action: 'allocate_stat_point', stat, commandId,
         expectedRevision: Number(prior?.expectedRevision ?? stateRow.revision),
       });
-      const command = await waitForResetCommand(account, charId, queued.commandId, 10);
+      const command = await waitForResetCommand(account, charId, queued.commandId);
       return { commandId: command.commandId, stat, accepted: true,
         rejected: false, reason: null, command };
     });
