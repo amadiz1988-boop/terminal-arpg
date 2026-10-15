@@ -1,3 +1,7 @@
+## 2026-10-15T21:26:09.640+08:00 | G8L-171 | PUSH START 171-B storage-source gacha exchange
+
+G8L-171: PUSH START 171-B?branch=fix/G8L-171-B-storage-exchange?head=f3c8ad92aa894d9e52132cb86449176b23771de0?time=2026-10-15T21:26:09.640+08:00?Asia/Taipei??Native STORAGE ??? equipped ?????? inventory equip/equipSwitch?2 files?33 insertions?2 deletions??? fresh origin/main e57b8b821020d3878d73a7e99256c5f32b7dc96b???????????????????Native fixtures 5605/403/37/299 + adapter PASS?offline 11 PASS??? rAthena.sln Release x64 BUILD_EXIT=0?Claude Code CLI claude-sonnet-5-5 medium??? context?CLEAN?3 ??????? NO_FIX??? normal push ??????? PR to main??? Native #45?211-B ? combo build?? force/rebase/main push/merge/deploy/restart/DB write?
+
 ## 2026-10-15T21:23:34.579+08:00 | G8L-274 | NOTE 274-B acceptance after DEPLOY RESULT 0605e92f: 玩家狩獵 from idle PASS, butterfly wing PASS, 補給中 FAIL (still shows 待機中)
 - G8L-274: NOTE acceptance, char 150120 (jtwk1630b). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:23:34.579+08:00. Never rollback; defect recorded, service alive.
 - (3) Idle 玩家狩獵: 待機中 at World Tree, button enabled; click 21:17:06 -> configure_supply_policy, world_map_teleport, start_farm all CONFIRMED; screen 掛機中 on 普隆德拉原野 08 after 6.6 s. PASS.
