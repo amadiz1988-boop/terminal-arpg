@@ -5160,22 +5160,18 @@ DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
 INSERT INTO web_registration_events (client_hash,created_at)
 SELECT '${clientHash}',${now}
 WHERE
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<8
+  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
   AND
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<30;
+  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
 SET @registration_accepted=ROW_COUNT();
 UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
 SELECT @registration_accepted,
   (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
   (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
 COMMIT;`);
-  const [accepted, clientCount] = output.split('\t').map(Number);
+  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-103: formatMysqlResult joins multi-statement rows with commas
   if (accepted === 1) return;
-  throw new HttpError(
-    429,
-    '新帳號建立過於頻繁，請稍後再試',
-    clientCount >= 8 ? 3600 : 600,
-  );
+  throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
 }
 function instanceId(accountId) {
   return `player_${accountId}`;
@@ -5748,7 +5744,8 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
-      } catch {
+      } catch (error) {
+        if (!(error instanceof HttpError)) console.error('registration_gate_error', error?.code ?? error?.message);
         throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
       }
     }
