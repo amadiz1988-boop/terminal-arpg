@@ -1,3 +1,6 @@
+## 2026-10-16T00:35:34.233+08:00 | G8L-271 | MERGE START Web PR #188 head 1dce9342 into main b18b8933
+- Model=gpt-6.1-sol effort=medium. Review CLEAN on a875ef2e (clog 23:29:49); 1dce9342 only adds a TRIVIAL merge of main (debug-tool-registry.json data). CI not runnable (billing); local test-dashboard-crash 8/8, db-pool pass, syntax checks pass. Merge only; deploy later as part of whole-file dashboard.mjs.
+
 ## 2026-10-16T00:34:41.707+08:00 | G8L-257 | PUSH START merge-main commits to PR #188, #179, #187 + Web PR #192 (app.js upstream)
 - Model=gpt-6.1-sol effort=medium. Normal fast-forward pushes, no force/rebase:
   - #188 fix/G8L-271-dashboard-crash a875ef2e -> 1dce9342 (TRIVIAL: debug-tool-registry.json, both tool sets kept; test-dashboard-crash 8/8, db-pool pass)
