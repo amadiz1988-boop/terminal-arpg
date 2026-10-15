@@ -1,3 +1,6 @@
+## 2026-10-15T16:11:30+08:00 | G8L-265 | MERGE RESULT g265-login-hint
+PR #157 已由專案管家合併，merge commit 6779b05c（head bf32635f）。結案 START 68cd0177／Linear d67af3c4 與 MERGE START 7e6c1746／Linear f9eb1663。內容：登入頁 OAuth 提示改為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」。接著部署 G8L265-login-hint-20261015-D。
+
 ## 2026-10-15T16:10:32+08:00 RESULT G8L-171 stage refresh G8L171-20261015-160045: READY_TO_SWAP
 - 完成指定 13 檔 staging：C:/Users/Administrator/.codex/worktrees/g171-gacha-deploy-run/stage/G8L171-20261015-160045。PLAN.md 列逐檔正式路徑、來源、預定備份、prod/staged SHA256、差異、順序、三項重啟、五埠/health/環境/OAuth/87eb8143 三項驗收及回退。
 - 6 個現存檔先複製正式機原檔；item_db 保留 601/602，只增 d7af7b5c 的 60000/19982；commands 保留全部 54 條與其他欄位，只增 draw/redeem。四個既有文字檔 -0 行。7 個原 ABSENT 檔已列明；Native 三 JSON/SQL 原樣取 d7af7b5c。exe 取既有 artifact，map d1d820d7...6c69，char 99b01c0b...9652。
