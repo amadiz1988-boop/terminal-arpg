@@ -1,3 +1,8 @@
+## 2026-10-15T19:15:05.983+08:00 | G8L-274 | START investigate together: supply never triggers (4/4), 503 SUPPLY_PREFLIGHT_UNAVAILABLE on AFK start, Zeny rising while idle (150119 12,628->12,808 ~17:45-18:05), no AFK/supply events in persistent_life_event after 14:29. Reads prior g-zeny-idle-investigate*-run RESULTs; DB SELECT-only with time ranges. Fix if found, PR, Sonnet CLEAN. No prod writes.
+- Run: g-supply-zeny-run PID 13988 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-supply-zeny-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.0895609+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:14:48.358+08:00 | G8L-273 | START fix status flicker (AFK shows 自動戰鬥中 not 掛機中; 待機中 flashes ~240ms every 4.8s; World Tree idle alternates 待機中/已停止 every 5s). Backend status determination only; frontend aligned with feat/G8L-211-state-sse without conflicts. Evidence E:\codex-task-data\g211-status-timing\. Stop at PR CLEAN. No prod writes.
 - Run: g273-status-fix-run PID 31868 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g273-status-fix-run. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.0913566+08:00.
