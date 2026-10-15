@@ -1,3 +1,9 @@
+## 2026-10-15 15:55:53 +08:00 | G8L-197 | START g197-accept132-run 驗收腳本準備
+
+依本 run PROMPT.md 與 DECISIONS.md，僅準備 PR #132 acceptance script、ACCEPT.md、RESULT.md。已讀 Linear G8L-197 與 Web #132；來源 head=d3929aa20281141deb53120ee00ac97b7ec30b1a，Native #34 配套尚須核對。採新 jobtest_ 帳號／角色，涵蓋 WITH supply（需要補給）與 WITHOUT supply（不需要補給），後者只經正常遊玩取得條件，禁止 GM、DB、逐列腳本、support-session。jobtest_ 自動 is_test 需列來源與後續讀回驗收。
+
+桌機／手機寬度、逐步預期、命令終態與實際地圖／AUTO_FARM、動畫／補給中／已到達及 PASS／FAIL 均寫入清單。正式驗收 NOT_RUN；本窗不開正式帳號、不送 gameplay 命令、不部署、不寫正式檔或DB、不重啟。僅在確認獨立 local/dev 存在時執行；查無則只做離線檢查。所有交付留本 run，control-log 僅經指定 clog-lf.ps1。此筆先 push，再同步 Linear；無產品 push／merge。
+
 ## 2026-10-15T15:55:27+08:00 START G8L-171 stage refresh (g171-gacha-deploy-run)
 - Scope: refresh the complete prod-based staged patch set per DECISIONS 15:33-15:40, clog e7962ce9 and 686edddc. Existing prod files are copied read-only then receive only the gacha delta; preserve 601/602 and all unrelated commands. New gacha JSON/migration from d7af7b5c; existing map/char artifacts with SHA256.
 - Deliver stage/G8L171-<time>/PLAN.md plus per-file prod/staged hashes, backups planned only, order/restarts/post-check/rollback and JSON/YAML/mjs validation. RESULT target READY_TO_SWAP.
