@@ -1,3 +1,7 @@
+## 2026-10-16T02:35:22.616+08:00 | G8L-211 | MERGE START Web PR #196 head ed04fe34 into main 4e8afc07
+
+G8L-211: MERGE START Web PR #196 fix/G8L-211-latency-probe head ed04fe34 into main 4e8afc07。#183 prod-accept 新增 latency_probe（狀態變化→畫面更新）。Codex gpt-6.1-sol low 審查 5 輪：r1–r4 的 HIGH/MEDIUM 都已修，r5 只剩 1 個 LOW（多餘的 combat_delta 殘留）也已修（ed04fe34）。本機 node --test 10/10 PASS，用本機測試代替 CI。以 cursor-github merge_pull_request 合併。只動 tests/prod-accept，不部署。Time: 2026-10-16T02:35:22.616+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:35:12.220+08:00 | G8L-211 | START g211-web-fix6 notify-web 修 r5 A 3M/1L + B 2M，移除 lingerMs
 
 G8L-211: START g211-web-fix6。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base d6493565。Codex v0.162.1 gpt-6-astra medium（workspace-write）。修 r5-A R1–R4、r5-B F1–F2，並移除無作用的 lingerMs = 60_000 參數。完成後雙 Sol ultra 複審。不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T02:35:12.220+08:00 (Asia/Taipei)。
