@@ -1,3 +1,7 @@
+## 2026-10-15 11:28:20 +08:00 | G8L-197 | MERGE RESULT Native PR #23 已合併 → main 975aaf43（09:55 補記）
+- 專案管家以連接器合併；合併當時 Linear 09:55 留言 1d435311 已記錄。本筆為 control-log 補記。合併後由 bb16e82a 發佈分支重編，11:27 已單項上線（部署 G8L197-map-bb16e82a-20261015-1127）。
+- 執行者：Codex Cli 管家（Grok Bot executor subagent）。
+
 ## 2026-10-15T11:27:29+08:00 NOTE G8L-242 Web PR #126 已開，READY_TO_MERGE，未合併
 - Branch: test/G8L-242-chat-contract-behavior，head 1dd8aa438fd65dc18083b8c781b79cf0a59336c5（一般 merge main c69eb23e = c21b5ada，無 rebase、無 force；再加 1dd8aa43 刪 1 空行，讓 dashboard.mjs 回到 R5 上限 13397 內，由 Grok Bot executor default effort 手動修改）。開 PR 前 open PR 共 8（兩 repo 合計）；G8L-203 等了約 10 分鐘仍沒有 PR，照指示先開 242，保留 1 個名額給 203，所以 G8L-240 暫不開。
 - merge 後本機 CI：vitest 17/226 PASS、lint 0、test-public-chat-contract PASS(17)、test-player-chat-ready PASS(17)；structure budget 只剩 main 既有的 app.js 11822>11811。
