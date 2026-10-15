@@ -1,3 +1,16 @@
+## 2026-10-15T17:12:44+08:00 | G8L-274 | NOTE correction: CARD retitled to AFK-cycle / idle prod verification (supersedes 17:10 butterfly-only wording)
+- Supersedes prior CARD OPEN 1f52d7eb (17:12:05). Old entry unchanged; this NOTE is the correction.
+- Source: 專案管家 2026-10-15 17:12 (user ruling), replaces 17:10 butterfly-wing-only card scope.
+- New title: 掛機循環／待機規格正式機逐項驗證
+- Linear: https://linear.app/g8land/issue/G8L-274 (Backlog; title+body updated after this clog).
+- Spec to verify on prod (fix only if mismatched); scope = server behavior + 「玩家狩獵」button state; status text owned by G8L-273 (align, do not duplicate UI wording work):
+  1) After 「玩家狩獵」, keep AFK cycle on configured map (including return after supply). New characters start at South Gate.
+  2) Rainbow Bridge to a farmable map = enter AFK cycle on that map.
+  3) Rainbow Bridge to a town = idle (待機).
+  4) World Tree 「回世界樹」 OR Butterfly Wing = return to World Tree and idle; do NOT walk back to farm map.
+  5) On entering idle: 「玩家狩獵」 button enabled/pressable; status shows 「待機中」 (status string via G8L-273).
+- Deploy (if any) after G8L-112. PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:12:05+08:00 | G8L-274 | CARD OPEN 確認蝴蝶翅膀與世界樹『回世界樹』兩條路徑行為一致
 - 來源：使用者 2026-10-15 17:10 定案（經專案管家轉達），取代「蝴蝶翅膀是 bug」前一則指示。
 - Linear：https://linear.app/g8land/issue/G8L-274/確認蝴蝶翅膀與世界樹回世界樹兩條路徑行為一致 （Backlog）
