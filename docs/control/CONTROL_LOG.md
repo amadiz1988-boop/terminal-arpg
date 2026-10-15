@@ -1,3 +1,7 @@
+## 2026-10-16T04:16:55.364+08:00 | G8L-257 | PUSH START auth-session-recover
+
+G8L-257: PUSH START auth-session-recover。專案管家 03:53 授權。推送 fix/G8L-257-auth-session-recover（head 3558961，基於 main 91b5c2cc）到 origin 新分支，不推 main、不 force。根因：新 char f798607 的原子存檔前置條件失敗（char_reg_num 等 MyISAM）時 server-owned auth 回 0x2b27，map chrif_authfail 刪 auth node→39 角色 AUTH_SESSION_LOST；InnoDB 已於 03:36-03:39 處理。修正：authok/authfail/sex 失敗補記錄；啟動時 AUTH_SESSION_LOST 隔離自動回待機。Start time: 2026-10-16T04:16:55.364+08:00 (Asia/Taipei)
+
 ## 2026-10-16T04:15:41.300+08:00 | G8L-211 | RESULT r9-A/r9-B notify-web 2969ef9e 均 CLEAN（僅 S1/S2）
 
 G8L-211: RESULT g211-dualreview r9（Codex gpt-6.1-sol ultra，唯讀，04:07 開始，僅審查程序 BelowNormal）。Web feat/G8L-211-notify-web head 2969ef9e，範圍僅 S1 c23906d8、S2 2969ef9e（git diff 84a82b2c..2969ef9e）。A 邏輯／協定（04:13 完成）：VERDICT: CLEAN，0 HIGH / 0 MEDIUM / 0 LOW；r8 兩項原重現已修，notify 156/156 PASS，另以真 EventSource 與實際位置 renderer probe 通過。B 效能／併發（04:12 完成）：VERDICT: CLEAN，0 HIGH / 0 MEDIUM / 0 LOW；r8 兩項已修並經測試確認，差異內無新增效能或併發缺陷。兩份皆 CLEAN：雙審通過（結論限這兩個 diff）。報告 E:\codex-task-data\g211-dualreview\r9-A\REPORT.md、r9-B\REPORT.md。Codex 未做修改；未開 PR、未合併、未部署。Time: 2026-10-16T04:15:41.300+08:00 (Asia/Taipei)。
