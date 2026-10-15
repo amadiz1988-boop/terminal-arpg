@@ -1,3 +1,10 @@
+## 2026-10-15T11:57:40+08:00 MERGE START G8L-203 Web PR #127 (terminal-arpg) head 18b5a78e5d5024acfb8899fce952589a212b525c → main ecc111ba
+- Branch: fix/G8L-203-paper-doll。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-opus-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN。見 RESULT dfeb8196。
+- 互斥檢查：Web 先前的 MERGE START（#117、#125、#126、#122、#123、#124 等）都已有 MERGE RESULT；Native #27（G8L-211）START 11:46 已有 RESULT 11:51。目前沒有未結束的 MERGE START。
+- 專案管家裁定：structure budget FAIL 是 main 既有（main app.js 11822 > 11811），本分支 11818 沒有變差，合併不等。另 tests/game/ro-world.test.ts 30 分鐘加速診斷在乾淨 main 全套也失敗，屬 main 既有。
+- 更正：RESULT dfeb8196 的標頭時間 11:58 是預填，實際寫入約 11:55，早於標頭時間；本筆起標頭用實際寫入時間。
+- 本筆不合併，合併與 MERGE RESULT 由專案管家執行。
+
 ## 2026-10-15 11:56:10 +08:00 | G8L-197 | 專用測試角色更新
 
 最終改用 account_id 2000170／char_id 150111，正式 3307／ragnarok 唯讀核對 is_test=1、group_id=0、SERVER_AGENT、PERSISTENT_IDLE、resident=1、active_commands=0；既有 test-player.env 提供此身分的一般玩家登入。取代稍早 2000163／150105 的選擇，150105 未執行玩家操作。GM 前置仍回 HTTP 503 fixture_transport_disabled，依指示改用玩家可達前置，不改設定或重啟。證據：g197-smoke-run2/evidence/identity-census.tsv、gm-admission.json。
