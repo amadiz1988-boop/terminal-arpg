@@ -1,3 +1,9 @@
+## 2026-10-15T10:35:00+08:00 START G8L-187 測試帳號 GM 補缺（任意技能施放、寄信），ghost-island-rathena，停在 READY_TO_MERGE，部署排在轉蛋之後
+- 唯讀查核結論：G8L-232（Native #18，merge 658aa2a5，2026-10-15 04:19 +08:00）已讓 is_test=1 呼叫在單次指令內以 group 99 執行自身範圍 GM，涵蓋大部分 G8L-187 需求，但不是全部：src/map/test_fixture_atcommand.hpp 的拒絕清單仍擋 useskill（任意技能施放），rAthena 也沒有寄信的 atcommand（send 為封包指令且被拒），寄信能力不存在。所以不是重複工作，只補缺口。
+- 範圍：只補 is_test=1 測試帳號、只作用於自己角色的任意技能施放與寄信；一般玩家權限、login.group_id、rAthena groups 設定不變。
+- Branch: feat/G8L-187-test-gm-skill-mail（repo ghost-island-rathena），from origin/main。Work on E:\codex-task-data\g187-run。Runner: Grok Bot executor subagent（Grok Bot, default effort）。Worker: claude-opus-5-5 medium。Review: fresh-context claude-opus-5-5 medium。編譯排 E:/codex-task-data/native-build.lock。Claude 窗口上限 5，啟動前已點數。
+- 不合併、不部署、不 force、不推 main。
+
 ## 2026-10-15T10:36:00+08:00 RESULT G8L-116 已合併，不需要再走 READY_TO_MERGE
 - 查核（GitHub connector）：Web PR #62（fix/G8L-105-zeny-battle-log）已於 2026-10-15 08:13:57 +08:00 合併；Native PR #5（同名分支，head 9af094c0）已於 2026-10-15 08:16:06 +08:00 合併。G8L-116 沒有其他開著的 PR 或分支，本次沒有可交合併的 head，也沒重跑 CI 或複審。
 - 既有證據：2026-10-14 19:17 獨立 sol 差異複審 CLEAN（HIGH 0／MED 0／LOW 0），本機 CI Web Vitest 133/0、KRM 598/0/2 SKIP、Native Windows PRE/RE 2/0。
