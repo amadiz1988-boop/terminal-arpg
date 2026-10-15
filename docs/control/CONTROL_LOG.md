@@ -1,3 +1,11 @@
+## 2026-10-15T14:58:46+08:00 | G8L-260 | PUSH START g-starter-kit-run
+
+分支 feat/G8L-260-starter-kit；exact HEAD ce022585f11897c243c32ce8e7ea35bdbd3bd238，base main 2f682e096d9f14a86543c8ac88150de5efc2cc9b。新創初心者 Zeny 8,888；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8。沿用既有 newCharacterSql，取代舊箱與券並保留既有券標記，既有角色零補發，無 migration。
+
+正式機唯讀調查已寫 RESULT.md，程式檔 SHA256 前後相同。創角契約67、直接掛機11、Native南門來源8、active入口、structure budget及其11/11測試、語法、diff --check均PASS。fresh context claude-sonnet-5-5 effort=medium（Claude Code，實際modelUsage已核，session=531f591d-5bb5-426c-b382-78f3188018d2）複審CLEAN，四項觀察NO_FIX，指定離線測試均exit0；Cursor因Workspace Trust Required未進入審查，改用既有Claude Code，未繞過限制。
+
+產品分支尚未推送；本筆control-log推送並同步Linear後，進行一般push與開PR，再記MERGE START。線上CI非gate。不推main、不force push、不合併、不部署、不重啟、不寫DB。部署排在G8L-258之後，由專案管家另行核准。
+
 ## 2026-10-15T14:58:41+08:00 NOTE G8L-197 #132 收尾交 g197-supply-fix-run；Native #14/#9/#8 同步排隊；197 額外分支都不刪（專案管家 14:57）
 - #132：g197-supply-fix-run（PID 50060）在同分支一般 merge main（不 rebase、不 force），fresh claude-sonnet-5-5 medium 複審 CLEAN，再到正式機做彩虹橋有補給／無補給兩種實測並截圖；兩者都通過才寫 MERGE START。已寫入該窗 DECISIONS 最上方，不另開窗。
 - Native #14、#9、#8 保留開啟。排隊（最低優先，一次一個，在 258／171／231 之後才開始）：#14 → #9 → #8，各自在原分支一般 merge Native main，不 rebase、不 force。現在不開始。
