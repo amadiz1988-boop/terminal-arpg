@@ -1,3 +1,7 @@
+## 2026-10-16 05:06:52 (UTC+8) G8L-211 PUSH START Web fix/G8L-211-dashboard-service-prod-sync @ 9e5506a3
+
+dashboard-service.ps1 prerequisite: prod-only 13 lines (RESULT_WAKE_PORT, GACHA_TRANSACTIONS_ENABLED, canary empty-value) + PERSISTENT_AGENT_EVENT_PORT projection; Resolve-AuctionAssetRoot failure -> warning (prod lacks the private auction root/record); G8L-271 supervisor behind WebDashboardSupervisorEnabled (default off). Not main, no force.
+
 - 2026-10-16 05:05:26 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r4 fix/G8L-257-gacha-x2 e987399b→32c2aef2（等待 world-tree-return 載入再 click；自動回航不取代進行中傳送）。非 main、非 force。
 
 ## 2026-10-16 05:04:17 (UTC+8) G8L-257 DEPLOY RESULT auction extras PASS
