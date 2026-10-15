@@ -1,3 +1,9 @@
+## 2026-10-15T11:15:00+08:00 RESULT G8L-190 READY_TO_MERGE Web PR #124 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/124
+- Branch: chore/G8L-190-local-ci-actions-usage。Head bebb0546d00a70e3fd680e3848608b0dd5b7966b，base 75e17d4d；對現 main 6f97c755 merge-tree 無衝突。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（3 項 Low：classifier 測試未接進 CI、根目錄 README 算全跑、shallow fetch 失敗回退全跑）。
+- 內容：只改 Web repo。ci.yml 保留單一 test job，新增變更分類步驟；docs-only 只跑 structure budget，其餘、push main、任何失敗或未知一律全跑。新增 scripts/ci-change-classifier.mjs＋10 個測試、docs/LOCAL_CI_SUBSTITUTE.md。Native workflows 未動。
+- 本機 CI：classifier 10/10；player-tooling vitest 63/63；gacha 31 pass/1 skip；KRM 651 pass/1 skip/0 fail；vitest 225/225；oxlint、tsc、structure budget PASS。workflow 未在 GitHub 實跑。
+- 不碰遊戲內容、未讀正式機、未合併、未部署。窗口程序皆已結束。
+
 ## 2026-10-15T11:15:00+08:00 RESULT G8L-192 READY_TO_MERGE Web PR #123 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/123
 - Branch: fix/G8L-192-debug-registry-paths。Head c40ef2ad47560c9f09f82edff1941f69e3ee8f32，base abcd4556；對現 main 6f97c755 merge-tree 無衝突。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（2 項 Low：unavailableReason 共用說明、路徑 regex 範圍）。
 - 根因：26 個路徑（原 24＋新檢查多找到 2）皆未被刪除，只在未合併的 codex/* 分支上。7 個測試原樣還原並通過；19 個對 main 失敗或無來源，未還原，12 個 registry 工具標 PARTIAL 並列 unavailablePaths／unavailableReason。新增命令路徑存在檢查。G8L-171 group 2／3 界線與轉蛋部署檔未動。
