@@ -1,3 +1,10 @@
+## 2026-10-15T22:45:14.045+08:00 | G8L-274 | DEPLOY RESULT G8L274C-181: SUCCESS (#181 web-canary.mjs live; graceful dashboard restart ~16 s)
+- G8L-274: DEPLOY RESULT. Closes DEPLOY START a778168d / Linear 87c3800b. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:45:14.045+08:00 (Asia/Taipei). main unfrozen.
+- File: ops/ro-stack/persistent-agent/web-canary.mjs 3CBC7D36 -> F37B0A68 (prod re-verified = staged = main 4a80f91d blob 8e8f1917). Backup E:\codex-task-data\deploys\G8L274C-181\prev\ (hash-verified 3CBC7D36). DB tables backup (18 tables, ro backup account) db\20261015T224350-ac37aa56...\tables.sql 452408 B sha256 ecf7e59a. Log deploy-log.txt there.
+- Restart: graceful signal 22:44:35.872 (session 0 helper, probe OK) -> old pid 23816 exited 22:44:37.691 -> Start-ScheduledTask GhostIslandRO-CanonicalDashboard (dashboard-service.ps1 start) 22:44:37.703 -> new pid 38588 listening 22:44:51.997 (~16 s down). cmdline match, env-name check exit 0. No kill, no DB write.
+- Online: ports 3307(9348)/6901(27296)/6122(32500)/5122(45808)/8788(38588) LISTEN; UDP 39111 pid 38588; local and public /api/health ok:true.
+- Rollback (not needed): copy prev back + graceful restart. Acceptance (補給中 -> 掛機中, desktop 1280 / phone 390, 正式工具待補) follows as NOTE.
+
 ## 2026-10-15T22:44:37.185+08:00 | G8L-171 | PUSH START g177-fix2-run
 
 G8L-171: PUSH START g177-fix2-run（START 6cc8f564；審查 NOTE 5858afd1）。Branch feat/G8L-171-exchange-ios-c；head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653；舊 head 2f86bf20；fast-forward，非 force push。N1 重繪後依 key 還原焦點（卡片列與 +/-，停用時退回卡片列）；N2 +/- 鍵盤 click（detail 0）可用，keydown 不冒泡到卡片列；N3 Esc 關閉確認視窗與數量面板，開啟時焦點移入、關閉後還原，已有覆蓋層時不再開第二個；N4 批次被擋時顯示「未送出兌換：原因，已保留選取」並 render，選取改在批次真正開始時才清除；N5 重新對應優先原格位、再退回任何張數足夠的同卡格位；N6 長按計時器改為全頁單一，每次重繪與外部重繪都清除。每項各 1 測試：test-gacha-transaction 40/40、test-gacha-preview 1/1、test-g171-world-tree-return 4/4、test-gacha-adapter 11/11；瀏覽器鍵盤實測 PASS。部署後須依 docs/control/GROK_TEST_TOOL_INDEX.md 以 prod 測試工具驗收（未做）。不合併、不部署、不讀 prod、不連 prod DB。
