@@ -1,3 +1,9 @@
+## 2026-10-15 11:26:31 +08:00 | G8L-197 | START 世界樹 map 單項部署 G8L197-map-bb16e82a-20261015-1127
+- 使用者 11:25 親自核准（主聊天室原文「上線防護野觀」＝回覆「上線，防護也關」）。專案管家同時核准。
+- 只換 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/map-server.exe：fe96c072…dbef（7fa090c9）→ 65ce5f4d2c120db2402591b377aecef93fa974ad3c13c02c27b6d942087f0773（發佈分支 feat/G8L-197-hub-any-state-on-7fa090c9 head bb16e82a）。來源 E:/codex-task-data/g197-rel-rebuild-run/repo/map-server.exe。
+- 備份：ro-stack/deploy-backups/G8L197-map-bb16e82a-20261015-1127/prev/.local/ro-stack/rathena/map-server.exe。用既有 restart-map.ps1 正常重啟，只動 map；不強殺。只有服務掛掉才換回。DB 不動。
+- 執行者：Codex Cli 管家（Grok Bot executor subagent）。
+
 ## 2026-10-15T11:22:55+08:00 START G8L-251 公會頻道 social_guild（新卡，Web＋Native 回條）
 - Branch: Web feat/G8L-251-guild-chat（off main c69eb23e）；Native feat/G8L-251-social-guild（off bfeb1d9b）。
 - Runner: Grok Bot executor subagent（default effort）。Coder: claude-opus-5-5 medium（隱藏 WMI 窗口，最多 3 次重試）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 全線合計最多 5 個，滿了排隊。停在 READY_TO_MERGE：不合併、不部署、不 force push、不推 main。Native 建置持 native-build.lock（/nodeReuse:false，30 分鐘上限）；Native 實測等 G8L-237 測試 VM；不碰 3307／8788、不呼叫 /api/health、不讀正式目錄。限流／保存期限等數值只沿用既有值，沒有就列為待決問題。依據：使用者 11:20 定案（經專案管家），Web 聊天窗全部功能都要能用。
