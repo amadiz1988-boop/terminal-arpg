@@ -1,3 +1,16 @@
+## 2026-10-15 09:27:17 +08:00 | G8L-211 | g211-cherry-run RESULT 指定基底移植與Release成品交件
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-cherry-run，依launch-v162.ps1／派工。
+狀態BUILD_COMPLETE_WITH_TEST_GAPS，READY_TO_DEPLOY=NO。分支feat/G8L-211-result-wake-on-7fa090c9已一般push，遠端完整head=078e9ca3a4af3824dab6a5d194a086a19367c66a；base=7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c。
+cherry-pick 00b1431dccc813d725cc6f5397460a21e399ca6a → 078e9ca3a4af3824dab6a5d194a086a19367c66a，唯一parent為base，無其他main commits。九檔衝突最小處置，最終9檔、175新增／19刪除；保留base poll_ms，只加提交後結果通知，排除base不存在的auction／gacha／command receiver。
+Native offline原runner兩端同樣因隔離恢復來源斷言中斷；同一13程式逐項補完各9 PASS／4 FAIL，四項失敗訊息一致，新增失敗0，完整gate仍RED。PA C++各143 cases PASS、PS各741 checks PASS、缺失harness檢查SKIP。結果交易函式fixture PASS，實際socket.cpp sender+UDP 4/4 PASS。gacha六個測試來源兩端缺失，NOT_RUN_SOURCE_ABSENT。
+Release x64 solution exit0，204.078秒，MSBuild /m:2 /p:CL_MPCount=2 /nr:false，CL=/utf-8 /MP2。2026-10-15T09:17:02.218502+08:00至09:20:26.314155+08:00。map-server.exe SHA256=ad7e9460f9f0801b865aaf94e2323a4ab19de04f271ceb6555a9cbce8d2fb3a1，6929920 bytes，內嵌完整head讀回相符；產物僅E:/codex-task-data/g211-cherry-run/artifacts/map-server.exe。
+dirty：整體驗證開始false；測試先產生untracked exe/obj，MSBuild開始true由時序推論，完成實測true；後置守衛因此wrapper exit1，原失敗保留。tracked/staged diff空、HEAD未變；整理後最終dirty=false，成品hash未變。
+建置鎖09:16:36.610取得、09:20:26.747釋放；補跑鎖09:21:14.223取得、09:21:40.581釋放。CreateNew排他排隊，未刪他人鎖／殺他人程序，最後鎖不存在。容量preflight PASS、12GiB警告保留，own builders=0後清275個compiler intermediates共1690971864 bytes；8個測試exe移到本run證據目錄並驗hash。來源、PDB、失敗logs保留。
+START control-log fd3caad1393e185e60eb39ba8d62db6975d5a347，Linear 3d2b3757-0fd4-4ccf-9e79-918cd2e20281 exact讀回，均早於產品push。此筆僅control-log置頂，一般push後立即同文Linear並讀回，不延後同步，舊紀錄完整保留。
+RESULT.md在C:/Users/Administrator/.codex/worktrees/g211-cherry-run/RESULT.md；完整衝突／source-proof／offline-comparison／build-provenance／SHA及logs在本run E槽ci-output。
+共同baseline failures及gacha前置來源／整合路線交專案管家，RETURN_TO_USER，維持移植範圍。Hosted／其他平台／獨立複審／真DB／Player／Browser／Production未驗證，正式延遲NOT_MEASURED。未開PR、合併、部署、換正式檔、main／force push、auto-review bypass、保護／DB權限／control檔修改或PR #104操作。自啟測試及編譯程序自然退出，停止於分支、成品及RESULT交件。
+
 ## 2026-10-15T09:24:02+08:00 RESULT G8L-171 09:12 decisions: READY (no deploy)
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch\patched. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5, effort medium, launched hidden (coder4). Review: a separate fresh-context claude-sonnet-5-5 medium run (review2), given copies only; no classifier interruption.
 - Fixes:
