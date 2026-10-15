@@ -1,3 +1,12 @@
+## 2026-10-15T17:28:51.599+08:00 | G8L-271 | MERGE RESULT PR #166 | CONFLICT_HANDOFF
+
+- Answers MERGE START written 2026-10-15T17:14:11+08:00 (title already carried CONFLICT_HANDOFF). STATUS=CONFLICT_HANDOFF; NOT MERGED; releases the merge mutex so #169 can go first.
+- Authority: 專案管家 17:25 — merge order #169 (Claude G8L-269, CLEAN) first, then #166. Do not merge #166 now.
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/166 still OPEN; GitHub mergeable=false / mergeable_state=dirty; remote head unchanged e0443ea762f315f41c7fbfd51670220fedd0410c (fix/G8L-271-pets-off). No conflict-resolution commit was pushed answering this MERGE START.
+- Local g271-integrate-run (PID 35364) had prepared a candidate merge against origin/main d389743f (tree f818e910) and a fresh Sonnet review returned VERDICT:NOT_CLEAN (G95_APP_SHA256 pin). Per 17:25 that resolution must NOT be pushed; wait for #169 into main, then re-resolve against the NEW main keeping index.html cache param -g269c, normal merge commit push (no force/rebase), re-run claude-sonnet-5-5 medium, output READY_FOR_MANAGER_MERGE. Do not merge.
+- Related: #169 https://github.com/amadiz1988-boop/terminal-arpg/pull/169 still OPEN at check time (head a1b4ac48, cache-bust -g269c). MERGE START refs: PUSH START clog abea2e7b; START clog ee143cce.
+- PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium. Logged by Grok Bot executor.
+
 ## 2026-10-15T17:23:47.381+08:00 | G8L-231 | START restage map-launcher.ps1 from prod current copy 2f945ead (keep 211 PERSISTENT_AGENT_RESULT_WAKE_PORT) + 27b45e78, keep prod EOL; other 3 files re-verified; mock tests; Sonnet review; output READY_TO_SWAP. No prod writes.
 - Run: g231-restage-run PID 16124 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1. Per g231-stage-run DECISIONS 17:23:21.
 - Author model=gpt-6.1-sol effort=ultra; review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:47.381+08:00.
