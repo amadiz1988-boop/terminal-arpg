@@ -1,3 +1,7 @@
+## 2026-10-16T03:57:44.031+08:00 | G8L-257 | DEPLOY RESULT sysmsg-table
+
+G8L-257: DEPLOY RESULT sysmsg-table。03:57:34 用 rathena_local 套用 upgrade_20261015_system_message.sql，exit=0；persistent_agent_system_message 已建立（InnoDB, 0 rows），未動任何既有表、未重啟。map stderr 此錯誤共 5 次，皆在 map/char 每次重連做 schema 檢查時，最後一次 03:40:06，之後未再出現。注意：map 18904 只在 char 重連/重啟時重查 schema，所以廣播複製到 Web 要等下次 char 重連或 D2 重啟才啟用。Time: 2026-10-16T03:57:44.031+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:57:14.702+08:00 | G8L-257 | DEPLOY START sysmsg-table
 
 G8L-257: DEPLOY START sysmsg-table。專案管家 03:53 授權。只在正式 DB 套用 sql-files/upgrades/upgrade_20261015_system_message.sql（純 CREATE TABLE IF NOT EXISTS persistent_agent_system_message，InnoDB），不動任何既有表、不重啟。用 rathena_local（map 帳號），非 root。原因：新 map stderr 一直報 Table 'ragnarok.persistent_agent_system_message' doesn't exist。驗收：map stderr 不再出現此錯誤。Start time: 2026-10-16T03:57:14.702+08:00 (Asia/Taipei)
