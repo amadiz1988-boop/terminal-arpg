@@ -1,3 +1,8 @@
+## 2026-10-15T17:56:17+08:00 | G8L-269 | MERGE START Web PR #169 head a1b4ac48
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/169，OPEN、非 draft，base main（目前 48068561），head fix/G8L-269-red-dress-mobile-face @ a1b4ac48。本機 git merge-tree 對 origin/main 48068561 無衝突（tree 74ed2cb1）。
+- Review：claude-sonnet-5-5 medium 新 session VERDICT: CLEAN，H/M 無；node --test 21/21。
+- 依專案管家 17:25／17:49：#169 先、#166 後。寫入前複查：沒有未收尾的 DEPLOY START（G8L-112 DEPLOY RESULT 17:54:41），也沒有未收尾的 MERGE START（#166 RESULT 17:28:51、#167 RESULT 17:30:34）。以 merge commit 合併；不部署。
+
 ## 2026-10-15 17:56:15 +08:00 | G8L-105 | START_RESTAGE2
 - 作者：gpt-6.1-sol effort ultra；本筆文件日誌：claude-sonnet-5-5 medium。任務 g105-restage2-run，僅本機 candidate stage，無產品 push 或 PR。
 - 17:52 授權：正式 ABSENT 路徑及 5 個 KRM 與 contract 從 main 整檔取用；既有正式檔沿用正式 bytes 加 105 hunks。
