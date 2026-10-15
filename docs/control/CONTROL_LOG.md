@@ -1,3 +1,15 @@
+## 2026-10-15T17:17:10.388+08:00 | G8L-112 | RESULT | g112-stage-run | STAGED_WITH_GAPS
+
+G8L-112 拍賣 UI 暫存結果。STATUS=STAGED_WITH_GAPS，READY_TO_SWAP=NO，原驗收未達成。無 prod 寫入、重啟、DB 交易、截圖。
+main e335d076，本地分支 chore/G8L-112-auction-ui-stage，wt 乾淨，無任務 commit，未推送。Stage 共 8 檔，prod 副本加最小 hooks，6 個 ABSENT 檔複製 main 原樣。dashboard/app.js 在 review1 後新增 auction:mail-summary 監聽，hash 以 manifest 為準。
+測試：node --check 5 檔 PASS；合成整合測試 22/22 PASS（注入 sql、mocked HTTP、VM fake DOM，無真 DB、live HTTP、Browser）；main build-profile 11 PASS/1 SKIP。原指名歷史測試檔不存在，suite 為新寫。
+Schema 11 表 parity 相符，gaps=0，無 DDL。G8L-133 prod 修正已確認，建議只關閉 freshness 整合卡，未改 Linear 狀態。
+Review1（Sonnet medium，CLI exit0，verdict FINDINGS；Cursor 因額度失敗）：F1、F2 RETURN_TO_USER；F3 FIX_MINIMAL（app.js 補回單一郵件徽章，未換 mobile-nav）；F4、F5、F6 NO_FIX。
+待決範圍：使用者原限制「direct imports if ABSENT」，既有共用檔 service-entry-contract.mjs（三處 AUCTION 差異）與 service-entry.mjs（titles 一行）需使用者決定，均未 staged。
+Review2 fresh Sonnet medium：FOCUSED_REVIEW CLEAN（F3 修正範圍）；整體 OVERALL_READY_TO_SWAP=NO，F1/F2 未解。
+START clog 6c353a0e16d2f5ea0e31392cda8356f17451b143；START Linear d95aed72-dca0-4526-93c2-05466b36cb9c。最終 control-log 與 Linear 同步依序執行，回傳 ids 記錄於 RESULT.md。
+作者 model=gpt-6.1-sol effort=ultra；review/文件 model=claude-sonnet-5-5 effort=medium。
+
 ## 2026-10-15T17:14:11+08:00 | G8L-271 | MERGE START PR #166 | CONFLICT_HANDOFF
 
 - 狀態:單次 product push 已完成並驗證,遠端 head 為 e0443ea762f315f41c7fbfd51670220fedd0410c(分支 fix/G8L-271-pets-off)。PR #166 https://github.com/amadiz1988-boop/terminal-arpg/pull/166 為 open,尚未合併。
