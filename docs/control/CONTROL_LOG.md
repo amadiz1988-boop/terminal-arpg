@@ -1,3 +1,11 @@
+## 2026-10-15 13:55:41 +08:00 | G8L-236 | 正式掉率原檔保存 PUSH START
+
+- 分支 feat/G8L-236-item-drop-rates-main，head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4，base main 246d72c401a461be29f15d0b971ce2a4ac695f11，已確認包含 27b45e78。一般 push 尚未執行。
+- 實作為十檔：六個正式原檔存入 archive/G8L-236-production-payload，精確路徑 -text 屬性、SHA/正式路徑清單、重建說明、產生器。正式六檔直接覆蓋 main 會回退其他已合併功能，因此採用封存方案；已送偏好詢問，未收到回覆時按此工程選擇推進。main 執行路徑沒有變更。
+- 六檔與正式機 SHA256 均一致；Windows Node 24.12.0 產生器獨立輸出 JSON/gzip SHA 與正式機相同（1192 道具、5754 一般列、138 MVP 列）。離線搜尋測試 12/12 PASS、structure budget PASS、語法 PASS。fresh checkout 與 fresh reviewer 結果待完成。
+- 接續一般 push、PR、fresh context 複審至 CLEAN，再記 MERGE START，由專案管家合併。本 run 不部署、不合併；沒有 Production／DB 寫入。
+- model=GPT-6（系統身份），effort=UNKNOWN（無本輪可核對設定）；reviewer 設定另記錄。
+
 ## 2026-10-15 13:55:38 +08:00 | G8L-197 | START A 增量部署與 PR #132 推送
 
 model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run；branch=fix/G8L-197-dashboard-supply-launch；HEAD=ab4c534c0af4db968e48609df8541c6b15948124。
