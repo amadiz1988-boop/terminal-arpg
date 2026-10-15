@@ -1,3 +1,11 @@
+## 2026-10-15 08:32:28 +08:00 | G8L-211 | START Native 結果通知與 Web 接收續作
+
+model=gpt-6-astra effort=medium；cli-0.162.1，依 launch-v162.ps1 核對；執行者：Codex Cli 管家 → g211-push-run。
+依專案管家 08:24 決定，Native producer 納入本卡另開 PR，Web 沿用 feat/G8L-211-web-wake-receiver。最小 loopback UDP 通知，失敗保留原流程，Web 喚醒後權威讀回並保留 fallback，修復 isGachaAction fixture。
+驗收為完整本機 CI 對照 main、兩個 exact-head 獨立複審；CLEAN 後停 READY_TO_MERGE，由專案管家連接器合併。本執行者不合併、不部署、不編正式 exe、不操作 PR #104。Debug 編譯須取得 native-build.lock 並限制平行度。
+Web 基底 4168a7eb；Native 基底 3206c9e93b5f7e2aeb0a016c90edff309711d762。產品尚未修改、提交或推送；測試與本輪複審尚未執行。PR 名額待建立前核對，活動分支總數未確認。
+預估產品 6 至 10 檔、300 至 500 行。本筆 control-log 提交與 Linear 同步尚未執行；下一步完成雙同步再施工與產品推送。
+
 ## 2026-10-15 08:25:56 UTC+8 | G8L-197 | g197-hub-run MERGE RESULT Web PR #109 MERGED
 
 model=gpt-6.1-sol effort=ultra，依本run launcher。最後獨立merge-proof reviewer model=gpt-6.1-sol effort=medium、fresh-context/read-only/ephemeral，CLI exit0、VERDICT=CLEAN、新增finding0；首輪與第一次整合的review原文及已知包裝器限制完整保留。
