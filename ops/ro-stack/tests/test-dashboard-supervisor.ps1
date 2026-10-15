@@ -12,7 +12,11 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   $fake=[pscustomobject]@{Id=777;ProcessName='node';StartTime=$when}
   $entry='C:\fixture with spaces\dashboard.mjs'
   $command='node.exe "'+$entry+'"'
-  function Get-Process {param($Id,$ErrorAction);if($Id -ne 777){throw 'NOT_FOUND'};return $fake}
+  $aliveBad=[pscustomobject]@{Id=780;ProcessName='node';HasExited=$false};$aliveBad|Add-Member ScriptProperty StartTime {throw 'ACCESS_DENIED'}
+  $exitedBad=[pscustomobject]@{Id=781;ProcessName='node';HasExited=$true};$exitedBad|Add-Member ScriptProperty StartTime {throw 'EXITED'}
+  function Get-Process {param($Id,$ErrorAction)
+    switch($Id){777{return $fake};779{throw 'QUERY_FAILED'};780{return $aliveBad};781{return $exitedBad}}
+    Write-Error -Message 'NOT_FOUND' -ErrorId 'NoProcessFoundForGivenId' -ErrorAction Stop}
   function Get-CimInstance {param($ClassName,$Filter,$ErrorAction);return [pscustomobject]@{CommandLine=$command}}
   $ticks=$when.ToUniversalTime().Ticks
   $stamp=([DateTimeOffset]$when).ToUnixTimeMilliseconds()
@@ -31,7 +35,13 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     if(-not $threw){throw 'BLANK_COMMAND_LINE_NOT_REJECTED'}
   }
   $command='node.exe "'+$entry+'"'
-  Write-Output 'PROCESS_IDENTITY=PASS cases=12 mocked_processes=YES'
+  foreach($badId in @(779,780)){
+    $threw=$false
+    try{[void](Get-OwnedProcess $badId $ticks 'node' $entry)}catch{$threw=$_.Exception.Message -like 'DASHBOARD_IDENTITY_CHECK_FAILED*'}
+    if(-not $threw){throw "IDENTITY_QUERY_FAILURE_NOT_REJECTED pid=$badId"}
+  }
+  if(Get-OwnedProcess 781 $ticks 'node' $entry){throw 'EXITED_PROCESS_ACCEPTED'}
+  Write-Output 'PROCESS_IDENTITY=PASS cases=15 mocked_processes=YES'
 }
 & {
   $source=[IO.File]::ReadAllText((Join-Path $sourceRoot 'ops\ro-stack\dashboard-service.ps1'))

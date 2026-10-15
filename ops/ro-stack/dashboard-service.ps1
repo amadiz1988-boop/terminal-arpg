@@ -50,7 +50,7 @@ function Write-State([string]$path,$value){
 function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[long]$legacyStartedAt=0){
   if(-not $processId){return $null}
   # Only "process gone" means not owned; an identity query failure throws so start/stop abort and keep state.
-  try{$process=Get-Process -Id ([int]$processId) -ErrorAction Stop}catch{return $null}
+  try{$process=Get-Process -Id ([int]$processId) -ErrorAction Stop}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){return $null};throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=process_query"}
   try{
     if($process.ProcessName -ne $name){return $null}
     if($startTicks){
@@ -61,7 +61,7 @@ function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[l
       # Legacy launchers wrote startedAt after Start-Process with no bounded delay: only require it not to predate the process.
       if($legacyStartedAt -lt $actualStart){return $null}
     }
-  }catch{return $null}
+  }catch{$exited=$null;try{$exited=$process.HasExited}catch{};if($exited -eq $true){return $null};throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=start_time"}
   try{$cim=Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop}catch{throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"}
   if(-not $cim){if(Get-Process -Id ([int]$processId) -ErrorAction SilentlyContinue){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"};return $null}
   if([string]::IsNullOrWhiteSpace([string]$cim.CommandLine)){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=empty_command_line"}
