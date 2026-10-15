@@ -1,3 +1,6 @@
+## 2026-10-15T19:39:13.555339+08:00 | G8L-261 | CLEAN RESULT
+G8L-261: CLEAN RESULT，整合 PR3 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/44；請專案管家依 #42、#43、261 PR 順序合併（261 尚未回報時請等本窗通知）。Branch feat/G8L-261-combo-main，head f8ff4a66fa5ed87de3f661dbe74928e9a2f0d55b，已一般 push。MSBuild Release x64 map-server PASS，build head f8ff4a66fa5ed87de3f661dbe74928e9a2f0d55b，本輪離線測試 PASS。Full fresh claude-sonnet-5-5 medium review VERDICT CLEAN，session e99e4a6a-38e7-4057-a0ab-8169dba3f4a9，每條 finding 已在 evidence/261-dispositions.md 處置。RESULT.md：C:\Users\Administrator\.codex\worktrees\g-native-combo-run\RESULT.md；完整測試與審查證據在 evidence/261-*。 已記錄 263 live item_db 部署依賴，最終以 0BD324A7 正式機副本重套 60001/60002 並保留 59 個零重量 ammo override。原始 Native 增量、當前 enum fixture、箱子定義與出生箱 Web companion 均已推送。 最終等三個 PR 合併後從 pushed main 建置單一 map-server 並驗證 PA_WAKE_V1。無 main push、force push、rebase、gh pr merge、prod/DB write、deploy、restart。READY_TO_SWAP NO（等待合併與最終 build/stage）。
+
 ## 2026-10-15T19:38:47.734340+08:00 | G8L-261 | PUSH START
 G8L-261: PUSH START，授權一般 push feat/G8L-261-combo-main head f8ff4a66fa5ed87de3f661dbe74928e9a2f0d55b 至 amadiz1988-boop/ghost-island-rathena，隨後開往 main 的第 3 個整合 PR。MSBuild Release x64 與本輪 tests PASS，full fresh claude-sonnet-5-5 medium review CLEAN，session e99e4a6a-38e7-4057-a0ab-8169dba3f4a9。由專案管家合併；本窗無 main push、force push、rebase、merge、prod/DB write、deploy、restart。
 
