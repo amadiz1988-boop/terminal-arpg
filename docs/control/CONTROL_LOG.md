@@ -1,3 +1,7 @@
+## 2026-10-16T01:43:29.679+08:00 | G8L-257 | MERGE RESULT Web PR #195 merged, main 2d33c355
+
+G8L-257: MERGE RESULT Web PR #195 head c385092f 已合併（cursor-github merge_pull_request），main a6595320 -> 2d33c355。未部署；restart-map 檔交 G8L-211 map+char 組依整檔規則上線。Time: 2026-10-16T01:43:29.679+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:42:53.170+08:00 | G8L-257 | MERGE START Web PR #195 head c385092f into main a6595320
 
 G8L-257: MERGE START Web PR #195 fix/G8L-257-restart-map-pid-race head c385092f into main a6595320。複審 CLEAN（rr195-run），使用者 08:49 授權以本機 CI 代替（test-restart-map.ps1 107/0）。以 cursor-github merge_pull_request 合併。不部署（restart-map 部署歸 G8L-211 map+char 組）。Time: 2026-10-16T01:42:53.170+08:00 (Asia/Taipei)。
