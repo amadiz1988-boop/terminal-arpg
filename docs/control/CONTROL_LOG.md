@@ -1,3 +1,7 @@
+## 2026-10-16T02:11:19.147+08:00 | G8L-222 | PUSH START Native PR #14 heads 21ea905+8e1dfcb
+
+G8L-222: PUSH START。Native PR #14 feat/G8L-222-supply-weight-native：ba3f2e32 -> 21ea905（fix1：weight-mode stock target、partial-buy completion、fixture sync）-> 8e1dfcb（fix2：partialBuyVerified 寫入 RETURN_PENDING 持久 receipt，ARRIVED_PAID restore 同規則豁免 SUPPLY_ITEM_LOW；回歸測試 restore 路徑）。本機 Release x64 建置 exit 0；test-g112/g222/stuck/storage/total-oracle 共 100 項 exit 0。快轉推送，不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:11:19.147+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:08:12.799+08:00 | G8L-257 | DEPLOY START dashboard group from main 4e8afc07
 
 G8L-257: DEPLOY START。dashboard 整組從 main 4e8afc07（含 #198 前置、#199 不出凍結 app.js）上線。清單 E:\codex-task-data\deploys\G8L257-dashgroup-20261016\group.csv：ADD 60／REPLACE 193／SAME 45（ops/ro-stack/dashboard/**、import closure 134 檔中非 SAME 者、config/voice-limits.json、archive/G8L-236 6 檔）；正式機獨有 190 檔與 .local 設定不動。先備份 3 張語音表（若存在）、一次目錄備份＋新增清單；一次換檔；graceful signal＋排程工作 GhostIslandRO-CanonicalDashboard 重啟（目標停機 <1 分）；/api/health。health 或登入／掛機 smoke 失敗則 5 分鐘內整組換回。磁碟 74.7 GB（01:28 例外門檻 PASS）。前：health x7 0.021-0.048 s，node WS 220 MB。無未結 DEPLOY/MERGE START。Time: 2026-10-16T02:08:12.799+08:00 (Asia/Taipei)。
