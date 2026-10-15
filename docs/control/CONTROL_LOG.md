@@ -1,3 +1,13 @@
+## 2026-10-15 13:58:13 +08:00 | G8L-197 | MERGE START：啟動設定與確認上線文件 PR #142
+
+- PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/142。分支 docs/G8L-197-launch-env-rule，HEAD a7611606b5f2963399c089aec8b0b1831418bc67，前段提交 0b08cbb23e658e01f1ba7b8c256a36f1740d57a9；兩段已一般 push，遠端分支完整 SHA 已核對。PR open、merged=false、mergeable=true；base main 246d72c401a461be29f15d0b971ce2a4ac695f11，未執行合併。
+- 依既有 START clog c111ce26af2a1583884a74d628cbea4e1aeaf035／Linear e7edb1c0-7eab-491c-ba0a-a31a7346164a 接續，不重寫 START；依本資料夾 DECISIONS.md 2026-10-15 13:50 定案完成文件分工。
+- 只改 AGENTS.md 與 docs/project-control/single-item-deploy-v2.md，共 10 增 7 刪。改啟動方式逐項保留全部環境變數與旗標；CanonicalDashboard 排程、checkpoint 工具與單項部署的 Dashboard 重啟一律經 dashboard-service.ps1 start，排程停用直接 node。確認上線須用啟動後驗證腳本與獨立必要變數清單核對實際程序名稱，涵蓋 GOOGLE_*、DISCORD_*、PA_*、WEB_EXPERIENCE_*，少任一必要名稱即 FAILED 並回滾上一項；同一步驟逐一核對正式全部預期程序與排程。機密只記名稱。模型分工句已改為審查、rebase、測試、紀錄用 claude-sonnet-5-5 medium，只有 UI 和架構設計用 Opus。
+- 複審：model=claude-sonnet-5-5 effort=medium，Claude Code CLI fresh context、exact HEAD，VERDICT: CLEAN。Cursor 同模型要求另購 credits，未購買，依額度順序轉 Claude Code。git diff --check 27b45e78 HEAD exit 0；node scripts/check-structure-budget.mjs exit 0，agentsLines=397/400、violations=0。唯一低度 finding NO_FIX：回滾段未重述其他服務用原方式啟動，但第3、5步已保留該要求。
+- 部署與 runtime／DB 變更 0；Browser、Live Player 與玩家體驗量測不適用本文件差異；Hosted CI 未確認。啟動入口、驗證腳本與獨立清單由 g197-supply-fix-run 負責，單項部署 skill 由中控更新，本窗未改。
+- 下一步：本筆 control-log 與 Linear 同文核對完成後，停 READY_TO_MERGE，由專案管家合併 PR #142。本執行者不合併、不 push main、不 force push、不刪分支。待決策事項無。
+- 未推送：本機 DECISIONS.md、PROMPT.md、STARTED_AT.txt、codex.log、launch-v162.ps1 與 RESULT.md 為派工／執行證據，留本機，不納入文件 PR；產品提交無未推送項。全專案進行中分支數未確認。本筆日誌自身 SHA、推送及 Linear 同步收據完成後記入 RESULT.md，不新增回報的回報。
+
 ## 2026-10-15T13:58:03+08:00 MERGE RESULT G8L-241 Native PR #32 (ghost-island-rathena) social_whisper: MERGED as a832eea8 (PR head 8dd81246); Native main is now a832eea8. Per 專案管家.
 - Closes MERGE START dff2d0f0 / Linear bd24bde8. WHISPER_CHAT_NATIVE_RECEIPT 維持關閉，待 Native 上線與 prod is_test 實測。不部署。下一張 Native：251。Runner: Grok Bot executor subagent。
 
