@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
-import { measure, sleep } from './g211-latency-harness.mjs';
+import { createLatencyRig, measure, sleep } from './g211-latency-harness.mjs';
 
 const LOAD_MS = 300; // a heavy /api/state build
 const NATIVE_COALESCE_MS = 300;
@@ -58,11 +58,31 @@ test('a wake for one character only reloads that character\'s viewers at the fas
   const loadsOf = (id) => (starts.get(id) ?? 0) - (before.get(id) ?? 0);
   assert.equal(loadsOf(3), 1, 'the woken character reloads inside the fast interval');
   for (const id of [1, 2, 4, 5]) assert.equal(loadsOf(id), 0, `character ${id} keeps the normal interval`);
-  // A bare wake follows the web's own command: only the character with an expected result is fast.
+  // A bare (identity-free) wake gives every viewer at most one fast reload; unchanged state then drops it back to the normal interval.
+  await sleep(1100);
+  const mark = new Map(starts);
+  const since = (id) => (starts.get(id) ?? 0) - (mark.get(id) ?? 0);
   broker.expectWake(5);
   broker.wake();
   await sleep(150);
-  assert.equal(loadsOf(5), 1);
-  for (const id of [1, 2, 4]) assert.equal(loadsOf(id), 0);
+  assert.equal(since(5), 1);
+  for (const id of [1, 2, 3, 4]) assert.ok(since(id) <= 1, `character ${id} at most one wake reload`);
   for (const viewer of [...broker.viewers]) broker.close(viewer);
+});
+
+test('identity-free wake end to end (no expectWake, no characterId) still reaches the browser in < 1 s', { timeout: 60_000 }, async () => {
+  const rig = await createLatencyRig({ loadMs: 300, wakeLoadIntervalMs: 200 });
+  try {
+    const idle = [], burst = [];
+    for (let i = 0; i < 3; i += 1) { await sleep(1050); idle.push(await rig.wake({ hint: false })); }
+    for (let i = 0; i < 3; i += 1) {
+      await sleep(1050);
+      const first = rig.wake({ hint: false });
+      await sleep(100);
+      burst.push(await rig.wake({ hint: false }));
+      await first;
+    }
+    console.log('LATENCY identity-free', JSON.stringify({ idle, burst }));
+    assert.ok(Math.max(...idle, ...burst) < 1000, `identity-free wake ${Math.max(...idle, ...burst)}`);
+  } finally { await rig.close(); }
 });

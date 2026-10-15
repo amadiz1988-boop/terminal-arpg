@@ -495,13 +495,12 @@ export class StateSseBroker {
     }
   }
 
-  // The web enqueues a character's command, so its result wake is expected: only that character's viewers
-  // may take the fast wake path when the identity-free PA_RESULT_V1 hint arrives.
+  // Extra hint: the web enqueued this character's command, so its result wake is expected and keeps the fast path.
   expectWake(characterId, ttlMs = 10_000) {
     this.expectedWakes.set(Number(characterId), this.clock() + ttlMs);
   }
 
-  // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty at the normal load interval.
+  // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty; see loadIntervalFor for the rate bound.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
@@ -509,11 +508,11 @@ export class StateSseBroker {
     for (const viewer of this.viewers) {
       if (characterId !== null && viewer.characterId !== Number(characterId)) continue;
       viewer.dirty = true;
-      if (characterId !== null || this.expectedWakes.has(viewer.characterId)) {
-        viewer.wakeAt ||= now;
-        // A trailing timer armed for the slow (periodic) interval must not hold a wake back.
-        if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
-      }
+      viewer.wakeAt ||= now;
+      // An identified or expected wake always keeps the short gap; an identity-less one only while this viewer's wake reloads change it.
+      if (characterId !== null || this.expectedWakes.has(viewer.characterId)) viewer.wakeHint = true;
+      // A trailing timer armed for the slow (periodic) interval must not hold a fast wake back.
+      if (viewer.trailing && this.fastWake(viewer)) { clearTimeout(viewer.trailing); viewer.trailing = null; }
     }
     void this.flush();
   }
@@ -629,11 +628,21 @@ export class StateSseBroker {
     }
   }
 
+  // A wake may use the short gap only while wake loads keep changing the viewer (or the wake is identified/expected):
+  // an identity-less wake burst over unchanged state falls back to minimumLoadIntervalMs after one reload.
+  fastWake(viewer) {
+    return Boolean(viewer.wakeAt) && (viewer.wakeHint || !viewer.wakeQuiet);
+  }
+
+  loadIntervalFor(viewer) {
+    return this.fastWake(viewer) ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
+  }
+
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    const wait = viewer.lastLoadAt + (viewer.wakeAt ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs) - this.clock();
+    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
@@ -650,10 +659,12 @@ export class StateSseBroker {
     viewer.lastLoadAt = this.clock();
     const wakeAt = viewer.wakeAt;
     viewer.wakeAt = 0;
+    viewer.wakeHint = false;
+    const hashBefore = viewer.hash;
     if (wakeAt) this.sample('wake-to-load-start', viewer.lastLoadAt - wakeAt);
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
-    let timer;
+    let timer, changed = false;
     try {
       const result = await Promise.race([
         this.loadState(viewer),
@@ -677,12 +688,14 @@ export class StateSseBroker {
       viewer.lastSuccessAt = this.clock();
       if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
         viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
+        changed = true;
         return;
       }
       viewer.body = result.body;
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
       if (viewer.delta && this.writeFull(viewer, result.body, hash)) {
+        changed = viewer.hash !== hashBefore;
         if (wakeAt && this.metrics.frames !== frames) this.sample('wake-to-frame', this.clock() - wakeAt);
         return;
       }
@@ -691,6 +704,7 @@ export class StateSseBroker {
         return;
       }
       viewer.hash = hash;
+      changed = true;
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
       this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
@@ -704,8 +718,10 @@ export class StateSseBroker {
       clearTimeout(timer);
       this.activeLoads -= 1;
       viewer.computing = false;
-      if (!viewer.closed && viewer.dirty) void this.recompute(viewer);
+      if (wakeAt) viewer.wakeQuiet = !changed;
+      // Waiting viewers first, so a viewer that reloads quickly cannot keep the queue starved.
       this.pumpLoads();
+      if (!viewer.closed && viewer.dirty) void this.recompute(viewer);
     }
   }
 }
