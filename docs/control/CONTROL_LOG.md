@@ -1,3 +1,8 @@
+## 2026-10-15T20:03:18+08:00 | G8L-211 | MERGE START Web PR #171 head 1fc2eb82 (state SSE + single #status writer)
+- Gate: #172 MERGE RESULT 1be86b95 (19:56:55); G8L273-status-20261015-A DEPLOY START 20:00:31 has DEPLOY RESULT 20:01:48; no other open MERGE START / DEPLOY START / RESTART-LOCK at write time.
+- Reviews: review1 CHANGES_REQUESTED (M1-M3) -> fix 1fc2eb82 -> delta review claude-sonnet-5-5 medium CLEAN (19:39:42-19:40:27). Merge by 專案管家 via connector with a merge commit (app.js pin).
+- Prod base re-hash after 273 deploy unchanged vs stage base: dashboard.mjs 9cae90ac, app.js 4fcecc17, index.html f850bf5b, command-wakeup.mjs 97239e59, combat-sse.mjs c9894ae0 -> stage G8L211-statesse-20261015-A stays valid.
+
 ## 2026-10-15T20:01:48.298+08:00 | G8L-273 | DEPLOY RESULT G8L273-status-20261015-A: SUCCESS (web-observation.mjs live; graceful dashboard restart, map untouched)
 - G8L-273: DEPLOY RESULT. Closes DEPLOY START clog 075c0fc6 / Linear 3d95c4b1 (20:00:31.643). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:01:48.298+08:00. main unfrozen.
 - Prod web-observation.mjs SHA256 C8EE2D4E…0F75 -> 67AB0980BAA9D8B75AD648651B990757EB047C54CE28896740903140AF60C2BF (= staged). Backup prev\ops\ro-stack\web-observation.mjs; DB dump d5546cc3…ca11.
