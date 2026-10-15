@@ -1,3 +1,6 @@
+## 2026-10-15T19:38:47.734340+08:00 | G8L-261 | PUSH START
+G8L-261: PUSH START，授權一般 push feat/G8L-261-combo-main head f8ff4a66fa5ed87de3f661dbe74928e9a2f0d55b 至 amadiz1988-boop/ghost-island-rathena，隨後開往 main 的第 3 個整合 PR。MSBuild Release x64 與本輪 tests PASS，full fresh claude-sonnet-5-5 medium review CLEAN，session e99e4a6a-38e7-4057-a0ab-8169dba3f4a9。由專案管家合併；本窗無 main push、force push、rebase、merge、prod/DB write、deploy、restart。
+
 ## 2026-10-15T19:37:33.603475+08:00 | G8L-105 | CLEAN RESULT
 G8L-105: CLEAN RESULT，整合 PR2 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/43；請專案管家依 #42、#43、261 PR 順序合併（261 尚未回報時請等本窗通知）。Branch feat/G8L-105-combo-main，head 2eb6991fc1082c216a43be9485285269aff047df，已一般 push。MSBuild Release x64 map-server PASS，build head 2eb6991fc1082c216a43be9485285269aff047df，本輪離線測試 PASS。Full fresh claude-sonnet-5-5 medium review VERDICT CLEAN，session ba4c6a5a-791a-456e-873d-1ddfdb8fada2，每條 finding 已在 evidence/105-dispositions.md 處置。RESULT.md：C:\Users\Administrator\.codex\worktrees\g-native-combo-run\RESULT.md；完整測試與審查證據在 evidence/105-*。 原始 MONSTER_ZENY 已在 main；PR 保存 17 份既有 non-exe payload。單表 migration 只 stage，部署順序 SQL、Web、map；五個 KRM 維持 dormant。 最終等三個 PR 合併後從 pushed main 建置單一 map-server 並驗證 PA_WAKE_V1。無 main push、force push、rebase、gh pr merge、prod/DB write、deploy、restart。READY_TO_SWAP NO（等待合併與最終 build/stage）。
 
