@@ -1,3 +1,9 @@
+## 2026-10-15T14:57:03+08:00 NOTE 專案管家 14:54 指示處理狀態：PR #148/#36 已開、#132 不 CLEAN、Native #14/#9/#8 都還沒被 main 涵蓋
+- G8L-251 Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/148（head 06572cef，對 main 2f682e09 merge-tree 無衝突，5 檔 +158/-37）。G8L-239 Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/36（head f782ed97，off 480c377a，4 檔 +195/-2）。兩個都還要 fresh claude-sonnet-5-5 medium 對 exact head 複審 CLEAN 後才寫 MERGE START；不合併、不部署。
+- G8L-197 PR #132（d4fcac70）：GitHub mergeable=false（dirty，main 已進 2f682e09 等），PR 自述 LIVE_ACCEPTANCE=BLOCKED、READY_TO_MERGE=NO，所以不寫 MERGE START。Native #34 還是 draft，未 ready，不改。
+- Native #14（G8L-222，9344195f）、#9（G8L-193，cbf84ae1）、#8（G8L-202，a372fd69）對 Native main 480c377a：三個都不是 main 的祖先，git cherry 全為未進 main 的 commit，PR 檔案與 main 仍有差異，所以都不關。
+- G8L-197 額外分支（Web fix/G8L-197-hub-any-state、feat/G8L-197-hub-any-state-on-7fa090c9；Native fix/G8L-197-native-line）未刪除，等專案管家指定保留哪一條。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:55:30+08:00 MERGE RESULT G8L-197 Web PR #145 (terminal-arpg) OAuth 303 規格: MERGED as 2f682e09; Web main is now 2f682e09 or later. Per 專案管家 14:54.
 - Closes 重寫的 MERGE START（取代撤回的 e646fedb）。不部署。Runner: Grok Bot executor subagent。
 
