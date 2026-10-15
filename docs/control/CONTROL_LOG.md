@@ -1,3 +1,12 @@
+## 2026-10-15 08:04 UTC+8 | G8L-231 | map 重啟腳本單項部署 RESULT
+
+- 結果：成功，未回滾。部署 id：G8L-231-map-20261015T080154；執行者：Codex Cli 管家 Grok Bot executor（model/effort 不適用）。
+- 檔案 SHA256 前→後：graceful-console-signal.ps1 816ADDF2…→2F3C0FFF…；map-launcher.ps1 40E03A97…→C18BB81C…；map-console.lib.ps1 ABSENT→6755C4A6…；restart-map.lib.ps1 ABSENT→A3BA886C…；restart-map.ps1 ABSENT→820D80D5…（五檔皆與 452caf97 一致）。
+- 備份：E:\codex-task-data\g231-deploy\G8L-231-map-20261015T080154\prev\（兩個既有檔；三個新檔原本 ABSENT）。
+- 重啟：preflight PASS → restart-map.ps1 一次 restart，ready=true、forced_termination=false、budget_exceeded=false、recovery=NOT_NEEDED。舊 launcher PID 1220 在 map 優雅退出後自行結束；舊 map PID 37976 → 新 map PID 21012（launcher 26532，session 0）。map-server.exe 未換，SHA FE96C072… 不變。
+- 停機：offline_seconds 15.4（old_exit 08:02:35.9 → char 連上 08:02:51.2）；5122 listener 約 9 秒（08:02:36.5 → 08:02:45.6）；停止請求到 ready 17.5 秒；6122 全程未斷。
+- 驗證：3307/6901/6122/5122/8788 皆在聽，5122 屬新 PID 21012；/api/health 200；排程 GhostIslandRO-CanonicalMap 維持 Administrator/S4U，Running。receipt：.local\ro-stack\logs\g231-deploy-ab1ac448ed9a460c8a8e1e3cc4d673c8.json。
+
 ## 2026-10-15 08:03:11 UTC+8 | G8L-235 | g105-merge-run MERGE START Web PR #105
 
 model=gpt-6.1-sol effort=ultra；父工作依 launcher、獨立 reviewer 依實際 codex exec 命令核對。
