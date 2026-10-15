@@ -1,3 +1,10 @@
+## 2026-10-15T22:53:07.0117871+08:00 | G8L-269 | PUSH START fix/G8L-269-minimap-v3b fb0f06a8
+
+G8L-269: PUSH START branch fix/G8L-269-minimap-v3b head fb0f06a83b22584f663e3bfe162f349f19699bf8 to amadiz1988-boop/terminal-arpg (new branch, no force), then open Web PR to main. Contains only V3B World Tree minimap (13 files vs origin/main 4a80f91d). Review round 2 CLEAN. No merge, no deploy. User approved V3B 22:20; 專案管家 22:19 proceed.
+
+Time: 2026-10-15T22:53:07.0117871+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run
+
 ## 2026-10-15T22:52:56.8864485+08:00 | G8L-269 | REVIEW RESULT CLEAN round 2 fb0f06a8
 
 G8L-269: REVIEW RESULT CLEAN round 2 V3B minimap head fb0f06a83b22584f663e3bfe162f349f19699bf8 (closes REVIEW START fb41c6ea). claude-sonnet-5-5 medium: all round-1 findings fixed/addressed; new: 3 MINOR (first paint after image load may use stale width, explicit imageSmoothingEnabled=true on other maps, reviewer could not run G95 pin check) + 1 NIT (png ?v token). Local CI after merge of origin/main 4a80f91d: test-world-tree-minimap PASS, test-first-load PASS, gacha/debug-evidence/structure-budget/exp/scenario/source-policy PASS; vitest player-tooling 2 failed and test-krm-release-preservation 4 failed — identical on origin/main 4a80f91d (pre-existing; new krm test passes). Full text: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run\review2.json.
