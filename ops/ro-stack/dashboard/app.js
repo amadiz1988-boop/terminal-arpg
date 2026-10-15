@@ -6449,6 +6449,29 @@ const supplyPhaseLabels = Object.freeze({
   INVENTORY_MAINTENANCE_BLOCKED: '背包整理受阻，已安全暫停',
   INVENTORY_CAPACITY_BLOCKED: '負重過高，暫停攻擊',
 });
+// G8L-273: the title-bar status shows exactly three states. Supply is decided
+// from the authoritative runtime phase first, then the supply-cycle stage;
+// a running task (activeTask) pauses AFK and is shown as standby.
+const afkStatusSupplyPhases = Object.freeze([
+  'SUPPLY',
+  'INVENTORY_MAINTENANCE',
+  'RETURN_TO_FARM',
+]);
+const afkStatusSupplyStages = Object.freeze([
+  'storageAuto',
+  'sellAuto',
+  'buyAuto',
+  'mapRoute',
+]);
+function afkStatusLabel(state, activeTask = false) {
+  if (activeTask || !state?.running) return '待機中';
+  const phase = state.derived?.runtimePhase;
+  if (afkStatusSupplyPhases.includes(phase)) return '補給中';
+  if (phase === 'AUTO_FARM') return '掛機中';
+  return afkStatusSupplyStages.includes(state.derived?.supplyCycle?.stage)
+    ? '補給中'
+    : '掛機中';
+}
 function setSupplyCycle(settings, live, inventory = []) {
   supplyCycleSettings = settings;
   const runtime = live?.supplyCycle,
@@ -8813,11 +8836,7 @@ async function refreshOnce(full, latencyTrace = null) {
     mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
     syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
-    $('#status').textContent = activeTask
-      ? '任務進行中'
-      : state.running
-        ? '掛機中'
-        : '已停止';
+    $('#status').textContent = afkStatusLabel(state, activeTask);
     $('#start').disabled = activeTask || state.running;
     $('#stop').disabled = activeTask || !state.running;
     $('#automationNotice').textContent = activeTask
@@ -8901,7 +8920,7 @@ function applyGameEntryLeanState(incoming) {
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
 
-  $('#status').textContent = state.running ? '掛機中' : '已停止';
+  $('#status').textContent = afkStatusLabel(state, taskInProgress(state.derived));
   $('#start').disabled = Boolean(state.running);
   $('#stop').disabled = !state.running;
   $('#automationNotice').textContent = '';
@@ -9349,7 +9368,7 @@ async function act(action) {
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
   if (taskInProgress()) {
-    $('#status').textContent = '任務進行中';
+    $('#status').textContent = '待機中';
     $('#automationNotice').textContent =
       '目前正在執行任務，完成後會自動恢復掛機。';
     void completeLatencyInteraction(latencyTrace, {
@@ -9422,7 +9441,7 @@ async function runEdenTask(taskId) {
     map: lastState?.character?.map ?? '',
   });
   renderTaskActionLog(lastState?.derived);
-  $('#status').textContent = '任務啟動中';
+  $('#status').textContent = '待機中';
   $('#start').disabled = $('#stop').disabled = true;
   $('#automationNotice').textContent = '任務指令已送出，正在開始執行。';
   $('#edenNotice').textContent = '正在核對伊甸園原生任務狀態';

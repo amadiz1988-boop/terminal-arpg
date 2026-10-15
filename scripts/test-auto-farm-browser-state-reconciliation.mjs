@@ -126,7 +126,27 @@ assert.match(
 );
 assert.match(webCanarySource, /farmRunning === null/);
 assert.match(webCanarySource, /farmRunning === true/);
-assert.match(appSource, /state\.running\s*\?\s*'掛機中'\s*:\s*'已停止'/s);
+// G8L-273: the title-bar status is exactly 掛機中 / 補給中 / 待機中 and every writer goes through afkStatusLabel.
+assert.equal((appSource.match(/\$\('#status'\)\.textContent = afkStatusLabel\(/g) ?? []).length, 2);
+assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|任務進行中)/);
+{
+  const fnSrc = appSource.slice(
+    appSource.indexOf('const afkStatusSupplyPhases'),
+    appSource.indexOf('function setSupplyCycle'),
+  );
+  const afkStatusLabel = new Function(`${fnSrc}; return afkStatusLabel;`)();
+  const st = (running, runtimePhase, stage) => ({ running, derived: { runtimePhase, supplyCycle: { stage } } });
+  assert.equal(afkStatusLabel(st(false, 'AUTO_FARM')), '待機中');
+  assert.equal(afkStatusLabel(st(true, 'IDLE', 'mapRoute'), true), '待機中');
+  assert.equal(afkStatusLabel(st(true, 'AUTO_FARM')), '掛機中');
+  assert.equal(afkStatusLabel({ running: true }), '掛機中');
+  for (const phase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM'])
+    assert.equal(afkStatusLabel(st(true, phase)), '補給中');
+  for (const stage of ['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'])
+    assert.equal(afkStatusLabel(st(true, undefined, stage)), '補給中');
+  assert.equal(afkStatusLabel(st(true, 'AUTO_FARM', 'mapRoute')), '掛機中');
+  assert.equal(afkStatusLabel(st(true, undefined, 'route')), '掛機中');
+}
 // G8L-270: the player Web never polls the controller route; status comes from /api/state only.
 assert.doesNotMatch(appSource, /syncControllerStatus|applyControllerUi|\/controller\b|canaryPanel|canaryClaim/);
 assert.equal(stoppedUi.statusLabel === '已停止' && runningUi.statusLabel === '自動戰鬥中', true);
