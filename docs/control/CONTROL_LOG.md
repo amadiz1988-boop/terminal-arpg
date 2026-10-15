@@ -1,3 +1,8 @@
+## 2026-10-15T12:49:38+08:00 MERGE START G8L-252 Web PR #135 (terminal-arpg)
+- Head 9e7fd4b8（refactor/G8L-252-app-js-split-c51），base main c51ba1cc。app.js 11818 -> 11650，聊天頻道區塊逐字移到 chat-channels.js；structure budget PASS、npm test 266/266、lint、test-player-chat-ready 18/18。
+- Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN（0H/0M/1L）。Model: claude-opus-5-5 medium。
+- 取代舊分支 refactor/G8L-252-app-js-split 22d75e97（未開 PR）。與 Codex G8L-102 重疊，請專案管家擇一。不部署。等專案管家合併。
+
 ## 2026-10-15 12:48:38 +08:00 | G8L-236 | 彩虹橋掉率 PUSH START
 
 使用者 12:45 定案：以正式機現行 db/re/mob_db.yml 重建索引，只列真的會掉的道具與機率（一般卡片 5%），改成 Zeny 的不列；MVP 獎勵可搜，MVP 王旁標 MVP Boss。分支 feat/G8L-236-item-drop-rates（基於 feat/G8L-236-prod-port 3f37b67），head b59d37d18b16d1f0a692dbd858c1a804ca0444f6。改動：rainbow-item-search.js、index.html（快取版本 g236-v5）、rainbow-item-drops.json(.gz)、tools/g236/build-prod-drop-index.mjs。索引 1191 項；略過 9066 筆 Zeny 列，保留 5754 筆道具掉落與 129 筆 MVP 獎勵。倍率依正式機 battle conf：item_rate_* 全為 100、mob_item_ratio 空；MVP 獎勵與寶箱用原始 Rate。接著 push、fresh-context 複審到 CLEAN，再單項部署這幾個靜態檔。
