@@ -1,3 +1,6 @@
+## 2026-10-15T15:57:49+08:00 | G8L-117 | MERGE RESULT g-afklog-ts
+PR #156 已由專案管家合併，merge commit ae2c0812（head c974273c）。結案 START 6200e81c／Linear fc474e97 與 MERGE START eddb1721／Linear 4f2a0954。內容：手機 LOG 時間戳不再截斷（.event 時間欄 max-content、small nowrap＋tabular-nums、styles.css cache-bust -g117ts）。接著部署 G8L117-afk-log-20261015-C。
+
 ## 2026-10-15T15:56:46+08:00 | G8L-117 | MERGE START g-afklog-ts
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/156 open，merged=false，分支 fix/G8L-117-afk-log-ts，exact head=c974273c15c31acaf5a1963a89e83c3304a1e359，base=801908fe（目前 main，merge-tree exit0）。承接 START 6200e81c／Linear fc474e97。
 根因：styles.css .event 時間欄固定寬 50px／43px／40px，15:33:27 需約 51px／44px。修正：三處 grid-template-columns 改 max-content 1fr；.event small 加 white-space: nowrap、font-variant-numeric: tabular-nums；cache-bust styles.css?v=g245-v1-g117ts；測試加 timestamp width。量測 scrollWidth/clientWidth：桌機 51/50→51/51、手機 44/40→44/44。
