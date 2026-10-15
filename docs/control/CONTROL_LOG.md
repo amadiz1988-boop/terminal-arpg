@@ -1,3 +1,9 @@
+## 2026-10-15T15:37:27+08:00 NOTE G8L-257 static sync deploy queue (plan)
+- Plan only (專案管家 15:36), read-only, nothing deployed. Full plan: E:\codex-task-data\g257-deploy-queue.md. Each deploy patches prod's own copy with one PR's diff, keeps prod-only assets + skill-ui-assets.json, backs up touched files, writes DEPLOY START/RESULT, then a live check. Slot: after G8L-171, alternating with 231/146/147/259, one at a time.
+- Groups: G1 World Tree return (PR 69 8c661975 + #111). G2 #129 party chat (pre-split). G3 #135 app.js chat split. G4 chat set #136 rest, #137, #139 rest, #143, #144, #148, flags off. G5 G8L-203 #127, #134, #138, #140. G6 the rest, one PR per deploy in merge order (#7, #42, #10, #14, #16, #15, PR 83/84/79/72/75, #85, #88, #80, #91, #93, #95, #99, #116, #119, #112, #122, #125, #117). Pre-October commits: behaviour re-check first, patch only real gaps.
+- Order change: #135 must go before the chat set because it creates chat-channels.js, which every later chat PR patches.
+- Correction to 736934bd / fef9d702: the app.js chat-readiness block is not prod-only. Main moved all 9 of those functions into chat-channels.js (#135). The #135 deploy must remove the block from prod app.js in the same step. No hunk touches prod-only code. Excluded: #151/#152/#153/#154. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:36:51+08:00 NOTE G8L-171 gacha ships as one complete set (專案管家 15:34)
 - Set = everything release d7af7b5c needs. Files, each with reason:
   1. map-server.exe (artifacts, SHA256 d1d820d7…6c69): gacha draw/redeem dispatch, persistent_agent_gacha*.
