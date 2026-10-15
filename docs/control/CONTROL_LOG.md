@@ -1,3 +1,9 @@
+## 2026-10-15T15:46:19+08:00 MERGE START G8L-251 Native PR #37 (ghost-island-rathena) 公會聊天經 char-server inter 送達跨 map-server 整個公會（旗標維持關閉）
+- Head 3509fa01（feat/G8L-251-guild-cross-map，off Native main 5e00ddb4）。只改 src/map/persistent_agent.cpp＋tools/pa-command-contract（測試、matrix、PublicChatNativeContract.md）。
+- social_guild 仍只呼叫 guild_send_message，沿用原版 intif_guild_message(0x3037)→char-server(0x3837)→各 map guild_recv_message；未重寫送達、未改 char-server、玩家公會聊天不變。新增 guild_chat_inter_relayed()（＝intif_guild_message 實際送出條件）；本地未載入公會資料但會 inter 轉送時不再回 GUILD_DATA_UNAVAILABLE。回條 pa-guild-chat-v1 欄位不變（Web #148 不需改）；recipients 在有轉送時加入其他 map 的 online 成員，無轉送不假稱跨服。
+- 測試：test-guild-chat-observation checks=35 failed=0、Test-PaCommandContract 905、build-and-test-pa-contract cases=187；完整 Release x64 rAthena.sln build 0 error（map-server.exe／char-server.exe 連結成功）。注意：native-build.ps1 直接建 map-server.vcxproj 會因缺 SolutionDir 失敗、且 exit code 空白，本次以 -Project rAthena.sln＋log 判定。
+- 實作 claude-opus-5-5 medium；Review claude-sonnet-5-5 medium fresh-context（3509fa01）VERDICT: CLEAN（0H/0M/3L：遠端 BG 成員可能被列入 recipients 但對方 GUILD_NOBG 不送、online 旗標短暫延遲、測試字串比對較脆）。旗標維持關閉，實測 NOT_RUN。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:42:11+08:00 MERGE RESULT G8L-258 #155 random South Gate spawn -> 7c5b1df4
 - PR #155 (fix/G8L-258-random-spawn, head ac654174) merged by 專案管家 at 15:41:41 as merge commit 7c5b1df44f06de9bd69ba6e1b4a7d8e1555e0495 on main (base 4a3c9307). 6 files, +74/-36, 1 commit.
 - Scope: new character's first login on prt_fild08 uses rAthena's pc_setpos(0,0) random walkable cell (create SQL sets last_x/last_y 0,0); save point g8l_hub (19,16) unchanged; enterGame and South Gate AFK unchanged.
