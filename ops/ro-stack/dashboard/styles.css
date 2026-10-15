@@ -4158,15 +4158,12 @@ html {
 .card-art-preview.mobile #cardArtPreviewAction {
   display: block;
   margin: 6px auto 2px;
-  /* G8L-201: the shared skin image only says "use" and hides text; show the real action label. */
-  width: auto !important;
-  min-width: 88px !important;
-  height: 32px !important;
-  padding: 0 12px !important;
+  /* G8L-201: show the action label on the unchanged skin button; !important only to beat
+     .official-skin-button's own !important color: transparent / font-size: 0. */
   color: #23354a !important;
-  font: 13px/32px Tahoma, 'Microsoft JhengHei', sans-serif !important;
-  border: 1px solid #8ea4bd !important;
-  background-image: none !important;
+  font-size: 10px !important;
+  line-height: 20px;
+  white-space: nowrap;
 }
 .card-art-preview.mobile {
   display: grid;

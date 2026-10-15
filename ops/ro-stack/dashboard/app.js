@@ -11573,7 +11573,7 @@ function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
 }
-async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null) {
+async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
   const deadline = Date.now() + 7000;
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
@@ -11663,6 +11663,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
   }
+  // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after rollback.
+  if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   void refresh();
   return confirmed;
 }
@@ -11774,9 +11776,8 @@ document.addEventListener('dblclick', async (event) => {
     }
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
-    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience);
+    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);
     if (!confirmed) {
-      optimisticItemActions.delete(pendingKey);
       inventoryItems = rollbackInventory;
       lastState = {
         ...lastState,

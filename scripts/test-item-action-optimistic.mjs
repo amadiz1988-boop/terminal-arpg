@@ -91,10 +91,24 @@ function createHarness(app, { seed = 7 } = {}) {
       await sleep(between(...(server.pollMs ?? [30, 90])));
       return { live: { inventory: serverItem.amount > 0 ? [serverItem] : [], domainRevisions: {} } };
     };
+    let pendingAtRefresh = null, lateApplied = false;
+    context.refresh = async () => {};
+    context.settleExperienceTrace = async () => {};
+    if (server.lateRefresh) {
+      context.refresh = () => {
+        pendingAtRefresh = context.optimisticItemActions.size;
+        return new Promise((resolve) => setTimeout(() => {
+          context.setInventory([{ ...serverItem }]);
+          lateApplied = true;
+          resolve();
+        }, 5));
+      };
+      context.settleExperienceTrace = () => sleep(20);
+    }
     const node = { dataset: { action, itemKey: 'k1', name: '紅色藥水' }, classList: { add() {}, remove() {} }, textContent: '' };
     await context.listeners.dblclick({ target: { closest: () => node } });
     return { visibleAt, totalMs: performance.now() - t0, final: context.inventoryItems.map((entry) => ({ ...entry })),
-      notice: context.lastNotice, pending: context.optimisticItemActions.size };
+      notice: context.lastNotice, pending: context.optimisticItemActions.size, pendingAtRefresh, lateApplied };
   }
   return { run };
 }
@@ -149,8 +163,10 @@ async function measure(app, label) {
   const css = read('ops/ro-stack/dashboard/styles.css');
   const rule = blockAfter(css, '.card-art-preview.mobile #cardArtPreviewAction {');
   assert.match(rule, /color: #[0-9a-f]{6} !important/);
-  assert.match(rule, /font: 13px/);
-  assert.match(rule, /background-image: none !important/);
+  assert.match(rule, /font-size: \d+px !important/);
+  // Label only: the shared skin image, size, padding and border stay untouched.
+  for (const prop of ['width', 'min-width', 'height', 'padding', 'border', 'background', 'font:'])
+    assert.ok(!new RegExp(`^\s*${prop}`, 'm').test(rule.replace(/\/\*[\s\S]*?\*\//g, '')), `skin ${prop} overridden`);
   const html = read('ops/ro-stack/dashboard/index.html');
   assert.ok(html.indexOf('/item-optimistic.js?v=g201-v1') > 0);
   assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
@@ -177,6 +193,12 @@ const current = read('ops/ro-stack/dashboard/app.js');
   const stuck = await harness.run({ ...cases.equip, server: { applyMs: [9000, 9000], pollMs: [1000, 1000] } });
   assert.equal(stuck.final.find((entry) => entry.itemKey === 'k1').equipped, false);
   assert.match(stuck.notice, /伺服器尚未確認/);
+  // Unconfirmed: the projection is gone before confirmItemAction's refresh(), so a late
+  // setInventory (landing after rollback, during settle) shows server state, not the projection.
+  const late = await harness.run({ ...cases.equip, server: { applyMs: [9000, 9000], pollMs: [1000, 1000], lateRefresh: true } });
+  assert.equal(late.pendingAtRefresh, 0, 'optimistic entry deleted before refresh()');
+  assert.equal(late.lateApplied, true, 'late setInventory ran after rollback');
+  assert.equal(late.final.find((entry) => entry.itemKey === 'k1').equipped, false);
 }
 
 // 4. Scripted p50/p95 click->visible measurement (current vs optional baseline).
