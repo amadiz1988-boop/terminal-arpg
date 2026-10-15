@@ -1,3 +1,7 @@
+## 2026-10-15T13:57:04+08:00 NOTE G8L-236 以 main 為基底的新分支由專案管家核准；舊分支標為 superseded
+- 核准者更正：feat/G8L-236-item-drop-rates-main（從 main 開）是專案管家 13:33 核准，不是使用者。原因：feat/G8L-236-item-drop-rates（e14016c0）與 main 無共同歷史，直接開 PR 被 GitHub 422 拒絕。f117c547 START 中「使用者明示」一句以本筆為準，舊條目不改。
+- superseded（保留，不刪）：feat/G8L-236-item-drop-rates e14016c0（遠端）、feat/G8L-236-prod-port 3f37b670（遠端）、feat/G8L-236-rainbow-item-search ebdbfb00（本機 E:\codex-task-data\g236-run\wt）。後續只用 feat/G8L-236-item-drop-rates-main。Per 專案管家 13:51。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:56:54 +08:00 | G8L-236 | PR 141 fresh context 複審 START
 
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141 已建立。分支 feat/G8L-236-item-drop-rates-main，head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4，一般 push 成功並已讀回同一遠端 SHA；沒有 force push。
