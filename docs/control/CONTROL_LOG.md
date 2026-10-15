@@ -1,3 +1,7 @@
+## 2026-10-16T02:12:13.020+08:00 | G8L-202 | START fx-native-8 re-review head afd16e3b (workspace-write)
+
+G8L-202: START fx-native-8 複審重跑。前次 read-only sandbox 崩潰（helper_unknown_error），結果無效。改 Codex v0.162.1 gpt-6.1-sol medium、sandbox workspace-write，複審 Native PR #8 本機 head afd16e3b（fe5be0b7..afd16e3b；遠端仍 fe5be0b7，本次不 push）。產出 E:\codex-task-data\fx-native-8\out\REREVIEW2.md。不修改、不建置、不 push、不合併、不部署。Time: 2026-10-16T02:12:13.020+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:12:04.796+08:00 | G8L-222 | START rr-native-14 re-review head 8e1dfcb
 
 G8L-222: START rr-native-14。Codex v0.162.1 gpt-6.1-sol medium、sandbox workspace-write，複審 Native PR #14 head 8e1dfcb（ba3f2e32..8e1dfcb）。重點確認 MAJOR：partialBuyVerified 寫入 RETURN_PENDING 持久 receipt，ARRIVED_PAID restore 同規則豁免 SUPPLY_ITEM_LOW。產出 E:\codex-task-data\fx-native-14\out\REREVIEW2.md。不修改、不建置、不 push、不合併、不部署。Time: 2026-10-16T02:12:04.796+08:00 (Asia/Taipei)。
