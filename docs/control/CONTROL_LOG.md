@@ -1,3 +1,8 @@
+## 2026-10-15T21:09:42.8924299+08:00 | G8L-257 | RESULT g257-classify-run (READ-ONLY, claude-sonnet-5-5 medium): 202 個資料不足檔已判 142 檔，剩 60 檔仍為【資料不足，無法確認】。
+- 類別：adopt-to-main 13（NPC 模板 5、eden/PA patch 4、SQL 010、item_db 模板、tunnel-supervisor、og.png），superseded-by-main 13，private-delivery 93（ci824 契約同 SHA256 80、其他 hash 紀錄 13），intentional-exclusion 21（pets-candidate/preview），legacy-unused 2，資料不足 60。
+- 202 檔全在 Web 範圍，conf 0。main ro-stack.ps1 setup 引用的 NPC 模板、patch、SQL 缺檔；NPC 模板與正式機部署檔 SHA256 一致。仍不足者多為 app.js、dashboard.mjs 等混合分歧與無 hash 紀錄的影音素材。
+- 產物：g257-classify-run 的 RESULT.md、CLASSIFY-LIST.md、CLASSIFY.json、evidence/。前輪 ALIGN-LIST.md 未改。0 產品 commit／push／PR，0 Production 寫入，0 DB 操作，未讀密碼。
+
 ## 2026-10-15T21:06:44.3918624+08:00 | G8L-94 | RESULT g94-rights-run: RIGHTS_READY（唯讀，授權 GRF 與閉眼圖權利調查）
 - 決策 (a)：素材完整 = 一轉、二轉、特殊職業、髮色、武器全齊才上線，不降級、不用預設外觀替代。
 - (b) data0.grf（sha256 913402AC…678A，與 record 相符）：身體 24 職業鍵 46 組存在（含 11 個二轉共用、bard 僅男、dancer 僅女、taekwon/supernovice/gunslinger/ninja），ACT 2.5 104 動作與 SPR 2.1 檔頭驗證通過；武器含 katar、book、whip、shuriken、revolver 類、item 1117/1361/1460/1461/1613 皆存在；taekwon 無武器檔。髮型 84 組存在。髮色 .pal 不在 data0，在 data.grf（756 中 749，缺 7 組皆色 0 不需要），data.grf 授權範圍待 owner 確認並補雜湊。髮型與武器 ACT 動作內容、盾牌 view 5 以上、三轉職業未逐檔解碼。
