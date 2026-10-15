@@ -1,3 +1,8 @@
+## 2026-10-15T10:57:33+08:00 NOTE G8L-198 Backfill: push of 32eba38a to Web PR #112 (terminal-arpg) had no CONTROL_LOG record.
+- Branch: fix/G8L-198-exp-next-web, head 32eba38aa5ef2ea7a8006405da5970685c096443 (parent 6cafe164), committed 2026-10-15T10:44:55+08:00 by "Musashi Commander". PR #112 is open, not merged.
+- Commit "G8L-198: 收緊 EXP 排版以符合既有結構預算": ops/ro-stack/dashboard/app.js +1/-4, formatting only (vitals field list joined onto one line, two blank lines removed) to fit the structure budget; no behaviour change seen in the diff.
+- Model/effort: unknown (not recorded for this push). Backfill written by Grok Bot executor subagent (default effort), read via the GitHub connector; log first, then Linear.
+
 ## 2026-10-15T10:55:47+08:00 MERGE RESULT G8L-218 Web PR #118 (terminal-arpg) MERGED by 專案管家 via connector. Head bd8b830d8032fa5ecb170630521e660e8d440a0b, merge commit 4c6ea57658b20990920e2abb79107d614f0cdcb4; Web main is now 4c6ea576.
 - Branch: fix/G8L-218-clear-stale-lock. Author: claude-sonnet-5-5 medium; review fresh context claude-sonnet-5-5 medium (CLEAN). Closes MERGE START 10:54:48. Merged second, after #119 (12a7a8aa). Not deployed. Record by Grok Bot executor subagent (default effort).
 
