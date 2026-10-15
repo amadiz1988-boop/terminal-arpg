@@ -1,3 +1,7 @@
+## 2026-10-16 07:33:30 (UTC+8) G8L-257 DEPLOY RESULT item2b PARTIAL dashboard restart (START 06:57:27)
+
+Separate RESULT per rule (was combined in the 07:23:08 entry). restart-dashboard.ps1 detached 06:57:44: ok=True 3.1 s, graceful signal to old 39512, new 30404; /api/health 200; UDP39111 owner 30404; state-sse-rollout.json still enabled/delta. Manifest still 503: lifecycle-audit 06:57:47 auction_asset_root_warning (prod lacked docs\project-control\world-tree-auction-v1-private-assets.json) -> fixed by item2c.
+
 ## 2026-10-16 07:32:10 (UTC+8) G8L-257 PUSH START fix/G8L-257-auction-buy-whisper-voice @b89ceb78 (base main 8d412817)
 
 Cause (read-only): (1) Buy blocked for every listing: /api/auction/snapshot returns frozen:"0" (string; MariaDB JSON_OBJECT of EXISTS), auction-v1 app.js:349 treats it as truthy -> enough=false -> 'Zeny insufficient' banner with negative shortfall, #buyGo disabled (buyer 150123 has 9,613 Z, price 1 Z). (2) Whisper CAPABILITY_NOT_NATIVE and voice off are release flags, not auth/config: WHISPER_CHAT_NATIVE_RECEIPT=false (public-chat-contract.mjs:17) and VOICE_NATIVE_LIVE_VERIFIED=false (voice-message-contract.mjs:40), closed until Native #32/#35 are live (CHAT-GOLIVE-CHECKLIST steps 2 and 6). Native whisper/voice are now live (D2 e92d0c69 + 66-command contract, 06:51). voice-feed 401 follows from the closed flag path.
