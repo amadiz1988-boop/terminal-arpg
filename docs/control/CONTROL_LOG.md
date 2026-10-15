@@ -1,3 +1,12 @@
+## 2026-10-15 10:54 +08:00 | G8L-211 | START Web 新 head 推送與獨立複審
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1 依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
+Web fix/G8L-211-fallback-poll-floor 本地 head=3c47c9a8da3b6d0e02b5428008bec1a417610e42，base=75e17d4dbb116131b025251a21f8e8a9d24e32e9。6檔63新增／26刪除；結果等待預設／下限1000ms，保留通知即時提前、權威終態讀回、較長設定與12秒期限。Native 本地 head=879a4f0a27bba1197098baead5c2fc5ba3110f40，3檔15新增／15刪除；1000ms下限、timer邊界測試及直接相依harness期限。此兩個新head均尚未推送。
+Web main/head 十項本機CI已完整跑完：Vitest、lint、typecheck、player tooling、gacha、KRM、structure、scenario、entrypoint、wake。head全數exit0；main首輪只有player tooling 5000ms timeout，乾淨main重播63/63 PASS；head兩次player tooling均經原5000ms期限，早期首輪timeout保留，最終全套63/63。沒有改測試期限。wake head14 PASS／1 Native sender SKIP，待本run成品再補聯測。
+Native CI共享鎖仍屬g187-run／pid21964／10:42:04取得；10:53讀回未釋放，cl=0的既存MSBuild狀態未確認，未操作。需管家協調原owner正常完成與釋放；本run繼續Web PR與fresh-context exact-head複審，整組不宣稱READY。main已固定在native-main clone；只停止本run尚未取鎖的舊排隊runner，重新以明確baseline root排隊，沒有刪他人鎖或kill他人程序。
+接續：先一般push此START並同文Linear讀回，再pushWeb至同名fix分支並開PR，獨立複審Web exact-head。Native待CI對照与編譯完再push／PR／獨立複審；全組CLEAN後MERGE START雙同步，停READY_TO_MERGE。禁止任何本地憑證／gh／連接器合併，由專案管家處理；不部署、不改正式機／DB／設定／埠／sentinel、不碰PR104。
+證據位於E:/codex-task-data/astra-poll500-run/evidence；容量12GiB warning已報，餘裕足夠。結果及共享資源待辦保存在原派工資料夾RESULT.md。此條僅最上方新增，舊文字／bytes完整保留；目前Native CI仍NOT_RUN_LOCK_PENDING，正式延遲NOT_MEASURED。
+
 ## 2026-10-15T10:54:24+08:00 MERGE START G8L-201 Web PR #119 (terminal-arpg), head 16b895473bd7e8594fa5c42c66d1b0665a0bfcc2, base main 75e17d4d. Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: feat/G8L-201-popup-glass (glass restyle, separate from #116). Author: claude-opus-5-5 medium (0697edd6) plus executor follow-ups 584e2c3a, 16b89547. Review: fresh context claude-sonnet-5-5 medium, CLEAN on 16b89547. Local CI: npm test 225/225, structure budget PASS, lint 0; GitHub CI not executed.
 - Deliberately open together with the G8L-218 PR #118 MERGE START; 專案管家 merges sequentially: #119 first, then #118.
