@@ -1,3 +1,9 @@
+## 2026-10-15T15:41:40+08:00 NOTE G8L-261 table APPROVED as-is (user 15:41 via 專案管家)
+- User approved the final growth-box table (Linear comment 64d5014a, clog 8b85b968) as-is at 15:41, relayed by 專案管家.
+- Implementation order: after G8L-171, G8L-231 and G8L-263.
+- Box 60001 (1st-job growth box) is added to the starter kit as a follow-up to G8L-260, tracked on G8L-261.
+- No code, no prod change. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:40:42+08:00 DEPLOY RESULT G8L-260 G8L260-starter-kit-20261015-A：成功（#149 新手禮包，1 檔＋dashboard 優雅重啟）
 - 結案 DEPLOY START 34afe309／Linear cbd77886。
 - 檔案：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs，E39B598E…79FB1C8 → 029C6AE3…D889B999（正式現檔＋#149 diff，2 hunks）。
