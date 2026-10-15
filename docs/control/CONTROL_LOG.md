@@ -1,3 +1,8 @@
+## 2026-10-15T23:29:02.529+08:00 | G8L-171 | DEPLOY START G8L171-wtr-20261015-L world-tree-return (2 new browser modules), no restart
+- Gate: whole log scanned, no open DEPLOY/PRODWRITE/MERGE START. Order per 專案管家 23:28 (before #189/#186).
+- List (both ADD, ABSENT on prod; loaded by browser: dashboard/gacha-shell.mjs imports ./world-tree-return.mjs?v=g197-v3): ops/ro-stack/dashboard/world-tree-return.mjs (0A129B3A43BC...), ops/ro-stack/dashboard/service-entry-messages.mjs (3173F3DE4C0F...). One group. Source stage C:/Users/Administrator/g178-deploy/wtr-stage.
+- Backup: E:/codex-task-data/deploys/G8L171-wtr-20261015-L/prev/ (ABSENT markers). Rollback = delete the 2 files. main frozen until DEPLOY RESULT.
+
 ## 2026-10-15T23:28:52.271+08:00 | G8L-271 | REVIEW START Web PR #188 head a875ef2e (round 2)
 - Fresh independent review: claude.exe claude-sonnet-5-5 medium (hidden, strict-mcp-config, no-session-persistence). Verify M1/L2 fixes (6fd9f898..a875ef2e) and full diff 046599b6..a875ef2e; read-only, no prod/DB/8788. Report E:\codex-task-data\g271-review2\REPORT.md. Executor: Grok Bot executor.
 
