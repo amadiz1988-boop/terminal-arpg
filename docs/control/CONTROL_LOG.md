@@ -1,3 +1,8 @@
+## 2026-10-15T09:39:55+08:00 START G8L-129 Technical security fix: constant-time comparison of the admin local token plus failure throttling. Check the card blocker against current main first.
+- Branch: fix/G8L-129-admin-token-throttle (repo terminal-arpg). Work on E:\codex-task-data\g129-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned.
+- Classification: technical/bug only; no game content. If game content turns out to be involved, STOP and list what is needed.
+- Stop at READY_TO_MERGE. No merge, no deploy. Any compile goes through native-build.lock. Check the open-PR cap (10) before opening a PR. GitHub only through the connector.
+
 ## 2026-10-15T09:39:55+08:00 START G8L-207 Take over the unpushed commit eade537d from worktree native-split-2014-207-run\native, verify it (local CI, compile via native-build.lock, fresh-context review), push, open PR.
 - Branch: fix/G8L-207-teleport-split (existing, head eade537d) (repo ghost-island-rathena). Work on E:\codex-task-data\g207-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned.
 - Classification: technical/bug only; no game content. If game content turns out to be involved, STOP and list what is needed.
