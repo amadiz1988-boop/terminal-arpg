@@ -1,3 +1,10 @@
+## 2026-10-15T12:26:08+08:00 MERGE START G8L-240 Web PR #129 (terminal-arpg), head 794fa4d44fc4cfa28d5eb90b2ca01d838d6fbb60, branch fix/G8L-240-party-chat-restore → main a58e7565. Merge by the project manager agent via connector; this runner does NOT merge.
+- Mutex: MERGE START for G8L-103 PR #128 (12:23:41) still open, and G8L-253 PR #130 START follows. Concurrent STARTs OK; project manager merges in sequence.
+- Branch history: 9f39b3cd merged ecc111ba; 20057747 merged origin/main a58e7565 cleanly; 794fa4d4 kept dashboard.mjs CRLF as on main. Normal merges, no rebase, no force. Diff vs a58e7565: 5 files +172/-63, identical intent to the reviewed delta.
+- G8L-250 dependency: Native PR ghost-island-rathena #28 is OPEN (not merged). NOT required first: PARTY_CHAT_NATIVE_RECEIPT=false stays; party is fail-closed (outbound 501 CAPABILITY_NOT_NATIVE, feed queries social_public only, partyText capability outbound/inbound false). Flag flips to true only in a later change after 250 merges and the pa-party-chat-v1 receipt is verified.
+- Worker: claude-sonnet-5-5 medium. Review: claude-sonnet-5-5 medium, fresh context, VERDICT=CLEAN on 9f39b3cd (3 Lows); Sonnet delta review after a58e7565 sync CLEAN. Runner: Grok Bot executor subagent.
+- Local: test-public-chat-contract PASS checks=20, test-player-chat-ready PASS checks=18. check-structure-budget fails only on R5 app.js (main a58e7565 already 11822 > 11811), pre-existing, not caused by this branch. Native receipt live tests NOT_RUN. No deploy.
+
 ## 2026-10-15 12:25:17 +08:00 | G8L-102 | 補記 Linear 留言 0532fe22（舊 lint 分支收尾）
 - 補記 Linear G8L-102 留言 0532fe22（實際寫入 2026-10-15 12:14:17 +08:00；該留言標頭預填為 12:22，以實際時間為準）。
 - 內容：舊分支 fix/G8L-102-lint-baseline 的 PR #95 已合併（merge 9c77a8af），遠端分支已不存在，沒有 PR 要關、沒有分支要刪；之後改用新分支 fix/lint-baseline-tests-20261015（off main a58e7565）。
