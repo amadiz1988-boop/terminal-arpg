@@ -1,3 +1,8 @@
+## 2026-10-15T21:11:19.969+08:00 | G8L-211 | START g-log-order-run 211-LOG
+- G8L-211: START g-log-order-run (211-LOG; new Linear issue impossible: free-plan 400 limit). User bug (專案管家 21:10, jtwk1630a @ prt_fild08): LOG system confirmations 「掛機啟動指令已確認」「傳送指令已確認」 replay old 16:31–20:17 messages after newest battle entries, out of order. Suspects SSE replay (#171) / #172. Phase A read-only root cause; Phase B fix only if needed: own branch from Web main 47083fb9, only new confirmations in correct order, tests, review CLEAN, PUSH START, own PR. No merge/deploy.
+- Phase A model=claude-sonnet-5-5 effort=medium (Claude Code CLI). Phase B model=gpt-6.1-sol effort=ultra (Codex v162), review claude-sonnet-5-5 medium. Hidden via Win32_Process Create. Start time 2026-10-15T21:11:19.969+08:00.
+- Run: C:\Users\Administrator\.codex\worktrees\g-log-order-run
+
 ## 2026-10-15T21:10:56.023+08:00 | G8L-274 | MERGE START Web PR #175 head 0d75908c (274-B standby/supply fixes)
 - G8L-274: MERGE START Web PR #175 https://github.com/amadiz1988-boop/terminal-arpg/pull/175, branch fix/G8L-274-B-standby-supply, head 0d75908c8bab982bfa12edeac2a0cfadbe594c1c, base main 18679df2 (2 commits, 6 files +283/-6). Review claude-sonnet-5-5 medium CLEAN on this head. Merged by 專案管家 (connector); runner does not merge. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:10:56.023+08:00.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-171 #173 DEPLOY RESULT abf78f66 20:58:42.085, #173 MERGE RESULT 4d0323a5).
