@@ -1,3 +1,7 @@
+## 2026-10-16T01:41:17.384+08:00 | G8L-211 | START g211-m8-opus PR #50 Sol 審查 M6/M7/M8 修正
+
+G8L-211: START g211-m8-opus。Codex Sol 審查 r50v4（gpt-6.1-sol ultra，8dd8937）CHANGES_REQUESTED 0H/3M：M6 200 ms tick 下 1000 full 需 1800 ms、M7 hub 讀取上限、M8 SNAP 等待中 gone 被忽略且重複 SNAP 無回覆；全套 5 項失敗待查。本機 f5afa9d（Opus，已修 M7/L12-L16，未 push）之上續修。Model: claude-opus-5-5. Effort: medium. Start time: 2026-10-16T01:41:17.384+08:00 (Asia/Taipei)。不 push、不 merge、不部署、不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-16T01:36:06.735+08:00 | G8L-257 | PUSH START Web PR #195 d0f2dd22 -> c385092f
 
 G8L-257: PUSH START Web PR #195 fix/G8L-257-restart-map-pid-race d0f2dd22 -> c385092f（fast-forward，Codex v0.162.1 gpt-6.1-sol ultra）：修 HIGH restart-map.lib.ps1:39，身分比對改精確建立時間 ticks 相等，一秒容差僅限 -Exiting 且 CIM 欄位缺失（Indeterminate）；同 PID 同路徑 500ms 換代：退出等待拋 OLD_MAP_PID_REUSED、Wait-MapReady 兩次查核拋 REPLACEMENT_MAP_IDENTITY_MISMATCH。test-restart-map.ps1 107 PASS / 0 FAIL（-ExecutionPolicy Bypass 僅限測試程序）。之後 low 獨立複審。不 force、不 push main、不部署。Time: 2026-10-16T01:36:06.735+08:00 (Asia/Taipei)。
