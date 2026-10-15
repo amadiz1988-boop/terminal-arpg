@@ -1,3 +1,10 @@
+## 2026-10-15T08:34:35+08:00 START G8L-171 gacha private asset root + g121 BGM path read-only investigation
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run.
+- Read-only:
+  - Reading DEPLOY_PLAN (g125-merge-run) and the staged assets at gacha-stage\g8l171-20261013.
+  - Tracing the main code for the env vars, config keys and defaults that set the asset and BGM paths.
+  - In prod, only the path-related config/env keys and directory listings.
+- No deploy. No prod writes. Not applying the upgrade SQL. Not opening credential or secret files. Not printing passwords, tokens or DB values.
 ## 2026-10-15T08:33:07+08:00 RESULT G8L-109 gacha 7-table read-only inspect (prod)
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run.
 - Script: inspect-tables.ps1 from main 4168a7eb, run with -AllowTargetOverride. Target 127.0.0.1:3307/ragnarok. status=SUCCESS, exit 0, error=null, cleanup=null.
