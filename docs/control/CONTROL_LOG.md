@@ -1,3 +1,15 @@
+## 2026-10-15 10:19 +08:00 | G8L-198 | WAIT_BUILD_LOCK 雙 PR 來源已複審，Native 驗證等待共用鎖
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。
+Native Draft PR26：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/26，head860879a4a628693c3993df98430b4d4099a84b8d，base975aaf43abdcc179aada4d234892a3163ce2351f；最小四欄匯出、舊schema相容與抽取C++/SQLite回歸已push。來源admission依DECISIONS.md管家明文答覆完成，舊gateFAIL原收據保留。
+Web Draft PR112：https://github.com/amadiz1988-boop/terminal-arpg/pull/112，head e76a5505960ffdb1b4c74d3258a9c061bc8d7b7e。先前產品完整CI有效，新registry與文件／test名稱修正已通過10項EXP及registry檢查；現已普通merge最新main abcd45560b06fe8ec66af5359448b400cd1f05b5，完整Web CI對新main重跑中。此次merge誤用預設訊息，缺G8L-198前綴，保留歷史且不force重寫。
+fresh-context獨立reviewer 01a13d4f-52cd-74d0-bef6-fbdf3918f757 對Native上述head與Web前head167709f35d967a21f8e1bb170ba0a65974785dd5給SOURCE_VERDICT=CLEAN，兩項finding以文件／測試名稱最小處置；目前僅複核Web合main delta，Native源碼未變。
+Native測試與編譯自10:03:19等待E:/codex-task-data/native-build.lock，至本筆約16分鐘；目前仍由其他程序持有，未取得、修改或刪除該鎖，未殺他人程序。首次等待上限20分鐘；未能入鎖則保留來源與PR，回報管家協調。本owner仍在原scope接續，不做第二套runtime。
+HOSTED_GATE=FAIL_UNKNOWN：Native九workflow與Web代表job無steps，取logs均404BlobNotFound，不以本機或source CLEAN覆蓋。Native完整CI/Build仍NOT_RUN，READY_TO_MERGE=NO，MERGE_START=NOT_SENT。
+Native來源搬移首輪因hidden .git失敗已完成資料移動並核得乾淨checkout，C槽空hidden .git殘留清理被安全policy拒絕，保留且未繞過。舊control-log截斷事故、修復bytes及歷史失敗均留證據。
+下一步：入鎖後EXP baseline RED/head測試、main/head完整offline與canonical runner、Release x64 Rebuild（/m:2 /p:CL_MPCount=2）、保留所有CI差異及成品hash。兩repo最終exact-head CLEAN且CI比較成立才雙同步MERGE START，停READY_TO_MERGE。不合併、不部署、不碰PR104或正式機／3307／sentinel。7fa090c9發佈移植需求另列，本輪依直接派工維持不自建。
+本筆只在control-log最上方追加，push前驗舊bytes與零刪除，push後即同文同步Linear；未延後同步。
+
 ## 2026-10-15T10:16:49+08:00 RESULT G8L-207 STOPPED (duplicate of Codex Native PR #25). This run pushed nothing and opened no PR.
 - Branch: fix/G8L-207-teleport-split (repo ghost-island-rathena), checked out detached at eade537d in E:\codex-task-data\g207-run\wt. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium.
 - Stopped at 10:00+08:00 after finding Draft PR #25 (fix/G8L-207-teleport-durable-ack, head 16eb6c7d, normal merge of eade537d onto main 975aaf43) owned by Codex. My build and review runs were killed and never held native-build.lock.
