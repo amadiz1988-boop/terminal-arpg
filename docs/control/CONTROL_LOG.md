@@ -1,3 +1,6 @@
+## 2026-10-15T17:04:33+08:00 | G8L-273 | START g273-afk-three-state
+使用者 17:03／17:04：玩家掛機狀態只顯示三態「掛機中」「補給中」（前往補給或補給中）「待機中」（停止或閒置），顯示在「本次掛機統計」標題列現有狀態位置（現顯示「已停止」處），不新增元素或區塊。專案管家核准為獨立小卡（G8L-270 已於 613b2ded 合併）。只用 /api/state 既有欄位（running、derived.runtimePhase、derived.supplyCycle.stage），不輪詢 controller、不加 timer；若缺補給階段資料先回報。分支 fix/G8L-273-afk-three-state 自 Web main 613b2ded。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T17:04:17+08:00 | G8L-272 | MERGE START PR #165 head 9ad245b7
 Web PR #165（fix/G8L-272-service-entry-web-snippet → main 8f1f24c0）head 9ad245b7，待專案管家合併。只改 scripts/test-service-entry-web.mjs 擷取終點（+1/-1），根因 G8L-242 PR #126（79ad7b27）新增 buildAgentCommandInsertSql，產品程式不動、斷言不變。測試 service-entry-web 56/0、glass contract 9/0。作者 claude-sonnet-5-5 medium；審查 fresh context claude-sonnet-5-5 medium（提示含禁讀正式機目錄、禁 3307／8788／/api/health）VERDICT APPROVE。推送／開 PR 補記見 NOTE 95c98f63。合併互斥檢查：G8L-229 16:50:05 MERGE START 已收斂，control-log 無未收斂 MERGE START。不需部署。
 
