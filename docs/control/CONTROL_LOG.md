@@ -1,3 +1,7 @@
+## 2026-10-15T14:31:59+08:00 NOTE G8L-259 新卡：首頁首次載入超過 20 秒（curl 取 HTML 約 4 秒），慢資源清單之後由專案管家補；G8L-254 狀態：root-audit-run 未接手
+- G8L-259 已開卡，還沒派窗。
+- root-audit-run（PID 16168）14:29:07 啟動、14:30:52 結束（exit=0），沒有接 G8L-254：它的 PROMPT 規定全程唯讀、不 push、不開 PR，和 DECISIONS 的改派衝突，所以 RESULT 寫 STOPPED_BY_DECISION／等確認範圍。START 7abbcc20 沒有產出，G8L-254 目前沒有視窗在做。另外，qaonb1426 的 is_test=1 還沒標：找不到核准的設定方法，等專案管家指定。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:31:44+08:00 START G8L-258 g-onboard-autoenter-run：創角後未自動進南門掛機（專案管家 14:30）
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。現象：qaonb1426 創角成功後停在選角畫面（Lv1，prt_fild08）。
 - 第一步唯讀：從正式機現役程式和 git 歷史找出原本是否會自動進場掛機，以及弄壞的 commit。然後還原原流程（不重新設計），從 main 9a3ab644 開 PR，CLEAN 後寫 MERGE START。不部署。Runner: Grok Bot executor subagent。
