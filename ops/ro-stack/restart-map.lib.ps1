@@ -28,6 +28,24 @@ function Read-MapSharedLog {
   }
 }
 
+function Compare-MapProcessIdentity {
+  param($Process,[string]$ExpectedPath,[long]$ExpectedCreationTicks,[switch]$Exiting)
+  # Same requires an exact generation match. A partially unreadable exiting CIM
+  # row may remain indeterminate within the tolerance, never positively Same.
+  $hasPath=-not [string]::IsNullOrWhiteSpace([string]$Process.ExecutablePath)
+  if($hasPath -and $Process.ExecutablePath -ine $ExpectedPath){return 'Different'}
+  if($ExpectedCreationTicks -and $Process.CreationDate){
+    $ticks=([datetime]$Process.CreationDate).ToUniversalTime().Ticks
+    if($ticks -ne $ExpectedCreationTicks){
+      if($Exiting -and -not $hasPath -and
+          [Math]::Abs($ticks-$ExpectedCreationTicks) -le [TimeSpan]::TicksPerSecond){return 'Indeterminate'}
+      return 'Different'
+    }
+  }
+  if(-not $hasPath -or -not $Process.CreationDate){return 'Indeterminate'}
+  return 'Same'
+}
+
 function Wait-MapReady {
   param(
     [Parameter(Mandatory=$true)][int]$NewMapId,
@@ -48,12 +66,12 @@ function Wait-MapReady {
   while($watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
     $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
     if(-not $process){throw 'REPLACEMENT_MAP_EXITED'}
+    $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExpectedPath -ExpectedCreationTicks $generation
     if($process.ProcessId -ne $NewMapId -or $process.Name -ine 'map-server.exe' -or
-        $process.ExecutablePath -ine $ExpectedPath){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
-    if($process.CreationDate){
-      $ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
-      if($null -ne $generation -and $ticks -ne $generation){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
-      $generation=$ticks
+        $identity -eq 'Different'){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+    if($process.CreationDate -and $null -eq $generation){
+      # Pin the first generation so successive small deltas cannot accumulate.
+      $generation=([datetime]$process.CreationDate).ToUniversalTime().Ticks
     }
     $tcp=@(Get-MapTcpConnection)
     # Read logs after the socket snapshot so a newly completed login is visible.
@@ -70,16 +88,16 @@ function Wait-MapReady {
       if($connected -and -not $Milestones.Contains('char_connected')){$Milestones.char_connected=[datetime]::UtcNow.ToString('o')}
       if($listeners.Count -gt 0 -and @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0 -and -not $Milestones.Contains('listener_up')){$Milestones.listener_up=[datetime]::UtcNow.ToString('o')}
     }
-    if($connected -and $announced -and $listeners.Count -gt 0 -and
+    if($identity -eq 'Same' -and $connected -and $announced -and $listeners.Count -gt 0 -and
         @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0){
       # Recheck identity after file/network probes before publishing success.
       $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
       if(-not $process){throw 'REPLACEMENT_MAP_EXITED'}
+      $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExpectedPath -ExpectedCreationTicks $generation
       if($process.ProcessId -ne $NewMapId -or $process.Name -ine 'map-server.exe' -or
-          $process.ExecutablePath -ine $ExpectedPath){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
-      if($null -ne $generation -and ([datetime]$process.CreationDate).ToUniversalTime().Ticks -ne $generation){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+          $identity -eq 'Different'){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
       if($watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw 'MAP_READY_TIMEOUT'}
-      return [pscustomobject]@{pid=$NewMapId;port=$MapPort;char_connected=$true;listening=$true}
+      if($identity -eq 'Same'){return [pscustomobject]@{pid=$NewMapId;port=$MapPort;char_connected=$true;listening=$true}}
     }
     $remaining=$TimeoutMilliseconds-$watch.ElapsedMilliseconds
     if($remaining -gt 0){Start-Sleep -Milliseconds ([int][Math]::Min($PollMilliseconds,$remaining))}
@@ -177,8 +195,11 @@ function Get-MapReplacement {
   if($all.Count -gt 1){throw 'DUPLICATE_MAP_PROCESS'}
   if($all.Count -ne 1){return $false}
   $process=$all[0]
-  if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExpectedPath -or $process.ExecutablePath -ine $ExpectedPath -or
-      $process.SessionId -ne 0 -or -not $process.CreationDate -or ([datetime]$process.CreationDate).ToUniversalTime() -lt $LaunchTime){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+  $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExpectedPath
+  if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExpectedPath -or $identity -eq 'Different' -or
+      $process.SessionId -ne 0){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+  if($identity -eq 'Indeterminate'){return $false}
+  if(([datetime]$process.CreationDate).ToUniversalTime().Ticks -lt ($LaunchTime.Ticks-[TimeSpan]::TicksPerSecond)){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
   if(-not $entry[0].stdout -or $entry[0].stdout -eq $OldLog -or
       [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($entry[0].stdout)) -ine $LogsRoot){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
   if(-not (Test-Path -LiteralPath $entry[0].stdout)){return $false}
