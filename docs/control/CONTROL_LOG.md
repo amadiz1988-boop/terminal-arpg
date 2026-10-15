@@ -1,3 +1,7 @@
+## 2026-10-16T03:47:58.980+08:00 | G8L-257 | PUSH START gacha-x 2eb94c03 -> 0fe5e726 (fast-forward)
+
+G8L-257: PUSH START fix/G8L-257-gacha-x 2eb94c03 -> 0fe5e726（fast-forward，無 force）。修 Codex low 審查 PR #201 MEDIUM：移除 .win z-index:21 提升（改變畫面），改為只讓 X 按鈕矩形區域穿透 gr-show，遮罩外觀不變。Codex gpt-6.1-sol medium；lint PASS、vitest g257-gacha-close 3/3、CDP 1280x800/390x844 X 中心命中 #closeBtn。push 後再交 Codex low 複審。Time: 2026-10-16T03:47:58.980+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:44:56.191+08:00 | G8L-257 | MERGE RESULT Native PR #52 → main 91b5c2cc
 
 G8L-257: MERGE RESULT（MERGE START 52bfdcec）：Native PR #52 以 squash 合併入 main，合併 commit 91b5c2cc0c8343d6d400a06b3c08df12f1c752aa（head 鎖定 f6e15bbde371da349647087afd77e4952d02cd55）。內容：三組過期離線測試（restart-restore / recovery-policy #14 signature / gacha NoConsume）。審查 g257-pr52-rv CLEAN。未部署。Time: 2026-10-16T03:44:56.191+08:00 (Asia/Taipei)
