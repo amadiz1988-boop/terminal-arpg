@@ -45,6 +45,7 @@ const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncert
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
+let revealOpen = false;
 const sel = {};
 
 // ---------- background film (same camera rules as the auction / Seven Lucky Gods preview) ----------
@@ -217,7 +218,7 @@ async function refreshEntry() {
   if (!response.ok) throw Error('GACHA_UNAVAILABLE');
   liveEntry = await response.json();
   redeemSnapshot = null;
-  if (liveEntry.onHub) {
+  if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
     const readback = await fetch('/api/kafra', {credentials: 'same-origin', cache: 'no-store'}).catch(() => null);
     const snapshot = readback?.ok ? await readback.json() : null;
     if (snapshot?.consistent && snapshot.accountId === liveEntry.accountId && snapshot.charId === liveEntry.charId) redeemSnapshot = snapshot;
@@ -226,9 +227,21 @@ async function refreshEntry() {
 async function settleLive(command) {
   client.isUncertain(command);
   await refreshEntry();
-  if (!client.settle(command, liveEntry.accountId, redeemSnapshot)) return '原指令仍待收據與權威讀回確認';
-  return command.status === 'CONFIRMED' ? '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta
-    : '伺服器拒絕交易：' + (command.reasonCode || command.receipt.reason);
+  const draw = command?.receipt?.operation === 'GACHA_DRAW';
+  if (!client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot)) return '原指令仍待收據與權威讀回確認';
+  if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + (command.reasonCode || command.receipt.reason);
+  if (!draw) return '兌換完成，轉蛋貨幣 +' + command.receipt.currencyDelta;
+  wallet();
+  const r = command.receipt, key = r.request.machineId;
+  const results = r.rewards.map(v => {
+    const metadata = key === 'refine' ? pools.machines[key].prizes.find(p => p.id === v.itemId)
+      : [...pools.shared, ...(pools.machines[key].D || []), ...(pools.machines[key].E || [])].find(p => p.id === v.itemId);
+    return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || '物品 #' + v.itemId, effect: metadata?.e };
+  });
+  revealOpen = true;
+  new GachaReveal({title: pools.machines[key].label + (results.length > 1 ? '　×' + results.length : ''), machine: key, results,
+    onClose: () => { revealOpen = false; busy = false; renderPages(); }});
+  return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
 async function liveTransaction(operation, payload) {
   if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return;
@@ -243,7 +256,7 @@ async function liveTransaction(operation, payload) {
   } catch {
     transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';
   } finally {
-    busy = false;
+    busy = revealOpen;
     if (client.pending) await refreshEntry().catch(() => { liveEntry = null; redeemSnapshot = null; });
     renderPages();
   }
@@ -256,7 +269,7 @@ async function queryPending() {
     transactionMessage = await settleLive(result.command);
   } catch {
     transactionMessage = client.pending ? '原指令收據尚未確認' : '伺服器查無原指令，可重新選擇交易';
-  } finally { busy = false; renderPages(); }
+  } finally { busy = revealOpen; renderPages(); }
 }
 function pendingControls(root) {
   if (!LIVE || !client.pending) return;
@@ -311,7 +324,7 @@ function renderGacha() {
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
     const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull'); b.type = 'button';
-    b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.available !== true : state.coins < c);
+    b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
     if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
     small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
@@ -383,7 +396,10 @@ function renderExchange() {
   };
   root.append(rates, grid, el('div', 'spacer'), sum, ok);
 }
-document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => { if (busy) return; page = b.dataset.page; renderPages(); }));
+document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
+  if (busy) return; page = b.dataset.page; renderPages();
+  if (LIVE) void refreshEntry().then(renderPages).catch(() => {});
+}));
 
 Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json', LIVE ? '/api/gacha' : null].map((u) => u ? fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then((r) => r.ok ? r.json() : Promise.reject(Error('GACHA_UNAVAILABLE'))) : null)).then(([p, g, x, entry]) => {
   liveEntry = entry;
