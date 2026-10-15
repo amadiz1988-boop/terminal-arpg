@@ -1,3 +1,6 @@
+## 2026-10-15T16:33:26+08:00 | G8L-262 | MERGE START Native PR #40 head 4d814348
+PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/40 open，merged=false，分支 fix/G8L-262-native-build-script，head 4d8143485359dcc4c4ca9cc7dcc9a130809beb77，base Native main 0daa1128。只新增 tools/native-build/native-build.ps1（+19），與 E:\codex-task-data\g186-all\native-build.ps1 逐位元組相同（建置整個 rAthena.sln、回傳真實 exit code）。作者：直接複製既有修正檔，無模型改寫。審查 fresh context claude-sonnet-5-5 medium（提示含禁讀正式機目錄、禁 3307／8788／/api/health）VERDICT APPROVE，僅 LOW：硬殺留 lock（既有）、-like 萬用字元、註解寫死 g186-all 路徑。合併互斥檢查：control-log 無進行中合併；G8L-197 #145、G8L-109 #106、G8L-211 #120、G8L-227 #91 的 MERGE START 皆已於 Web main 合併（2f682e09／a516366e／9a3ab644）或已有 RESULT。待專案管家合併，不部署。
+
 ## 2026-10-15T16:32:05+08:00 START G8L-251 contract doc BG recipients
 - model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:32:05+08:00。審查指定 fresh-context claude-sonnet-5-5 medium。
 - Web repo amadiz1988-boop/terminal-arpg；branch docs/G8L-251-bg-recipients，base origin/main 3548b5900c297058862526686abed36bcf54f3f7。工作目錄 g251-contract-doc-run/wt。
