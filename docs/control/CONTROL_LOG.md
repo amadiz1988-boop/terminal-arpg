@@ -1,3 +1,8 @@
+## 2026-10-16T06:42:40+08:00 PUSH START G8L-187 terminal-arpg fix/G8L-187-prod-accept-wallet-sound
+- Head a1552771 on base main b0fe4a84. Fixes rv-187 two MAJOR: assert_number thousands separator (1,000 -> NaN) and gacha sound assertion now requires real non-zero-volume playing of EFF32*.wav + EFF33.mp3 with no media error (desktop + phone scenarios).
+- Local tests: prod-accept npm test 13/13 PASS, assert-number+browser 4/4 PASS, test:active-web-entrypoint PASS, scenario JSON/schema PASS, git diff --check PASS. LIVE_ACCEPTANCE NOT_RUN.
+- Normal push to new branch, then PR; no push to main, no force push, no merge. Next: dual Codex Sol 6.1 Ultra reviews (logic/perf). Runner: Grok Bot executor subagent (Codex Cli 管家).
+
 ## 2026-10-16 06:41:24 (UTC+8) G8L-211 START fix/G8L-211-position-snapback (from main b0fe4a84)
 
 Scope (專案管家 06:40, under G8L-211, no new card): (1) MUST-FIX delta-mode position snap-back every ~5 s (safetyNetMs 5000): a full snapshot must never use a stale position; real map change/teleport fulls still apply; regression test. (2) state push latency 1.1-1.6 s -> <1 s: per-hop timestamps map->relay->dashboard->SSE->screen, find and fix. (3) 補給中 must show >=1.5 s on a real resupply; code + test. Fix in hidden Claude CLI claude-sonnet-5-5 medium; verification claude-opus-5-5 medium. Worktree E:\codex-task-data\g211-web\wt-snapback. Push to fix branch only, no force, no PR/merge/deploy/reviews (dual Sol by Codex). Flag stays ON. No prod dirs/DB/conf/credentials, no 8788 or /api/health.
