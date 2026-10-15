@@ -1,3 +1,14 @@
+## 2026-10-15 08:03:11 UTC+8 | G8L-235 | g105-merge-run MERGE START Web PR #105
+
+model=gpt-6.1-sol effort=ultra；父工作依 launcher、獨立 reviewer 依實際 codex exec 命令核對。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/105；分支 feat/G8L-235-gacha-adapter；精確 pushed/reviewed head=a1eaadcfaa6335194522545ca763cb4c4fa495a3；固定且最新 main=833428cce68c0da6446af8edc9fc68b3d8cb9ee4。
+原始 head=ee230941ca3e4a21dc33f685ca7598ef3da99cd5。855bc337 清理產品日誌，db836810 首次普通 merge main；第一輪獨立 review NOT_CLEAN 的 F1/F2 以 fdc9e54b 最小修正權威 row.charId 與實際 reader 回歸，修正前 FAIL、修正後 PASS。6139a1be 第二次普通 merge，兩處文字衝突保留雙方 CURRENT_STATUS 與 gacha/guarded-column-alter import；main 再納入104/108後，以a1eaadcf第三次普通 merge。完整 PR diff 12 檔 421 新增/36 刪除，CONTROL_LOG 相對 main diff 為空。
+此 exact head／最新 main 的完整本機 ci.yml 與 repository checks 均完成，11 組 NEW_FAILURES=0；逐項結果見 ci-output/ci-table.md。全部原始 RED/skip 保留，未擴修基準；第一輪 CI 與 NOT_CLEAN 回件在 round1，第二輪 MAP_READY_TIMEOUT／NEW=1 在 round2，該輪未合併。最新本輪證據與舊輪分列。
+全新獨立 codex exec --ephemeral/read-only exact-head VERDICT=CLEAN，CLI exit0，報告 ci-output/REVIEW-105.md。shell 初始化失敗後使用合法唯讀 Node 與 GitHub connector 核對 source、Git/remote 與 CI，維持原 sandbox，未 bypass review。
+START control-log 8513d1a9f9dfe64b19f0bb58d0e07d147a92507a 與 Linear https://linear.app/g8land/issue/G8L-235/g8l-125-轉蛋webnative-adapter-與抽卡成功後-web-串接#comment-37e13add-517e-4bda-a5a6-ac7dfcc5de7f 已成功同文讀回。共享 merge gate=0e07f111230fd919f9b67ffef494be66124597f5，76筆 START/78 targets，其他 OPEN MERGE START=0；本筆 push/Linear 完成後再檢查。
+下一步：本筆僅 control-log 置頂單檔普通 push 並立即同文留言 Linear；兩者成功後送精確 PR 留言「使用者 08:49 授權，以本機 CI 代替」，執行 gh pr merge 105 --merge --match-head-commit a1eaadcfaa6335194522545ca763cb4c4fa495a3。成功核對 merge parents/tree 及 Native OPEN 後，只清理本次 Web 產品分支，立即 MERGE RESULT 雙同步。
+PR 授權留言、合併及分支清理尚未執行；本筆自身 commit/push 尚未執行。Native #20 保持 OPEN，gacha Native 須基於已換上的 G8L-232 版本重建。無部署、Production、DB writes、旗標變更、server conf、force/rebase/main push、保護修改、其他程序終止或付費工具。真實 Player/Browser/Production 與 live latency 未量測。遊戲內容待決策無。
+
 ## 2026-10-15 08:02 UTC+8 | G8L-231 | map 重啟腳本單項部署 START
 
 - 授權：使用者醒著可部署（專案管家 07:56 轉達）；來源 PR #108 merge 833428cc（CLEAN），檔案 bytes 固定 452caf97。
