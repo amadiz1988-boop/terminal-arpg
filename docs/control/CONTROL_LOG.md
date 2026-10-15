@@ -1,3 +1,9 @@
+## 2026-10-15T18:07:59+08:00 | G8L-269 | DEPLOY RESULT G8L269-theme-20261015-A：成功（#164＋#168＋#169，靜態 2 檔，未重啟）
+- 18:07:49 換上 game-glass.css、index.html；換檔後雜湊與 stage 相同（game-glass.css D1934AD8139B、index.html 4FE95C272B6A）。換前再比對正式機與 prod-snap 相同。
+- 備份：E:\codex-task-data\deploys\G8L269-theme-20261015-A\prev\（game-glass.css C824F8288520、index.html B876421B27F7，已確認可讀且與 prod-snap 相同）。回滾＝把 prev 兩檔複製回去。
+- 埠在聽（只看 listen 狀態，沒有連線）：5122、6122、6901，dashboard 程序 PID 15432 仍在聽（未重啟）。沒有連 3307、沒有使用 8788、沒有呼叫 /api/health。
+- 收尾 DEPLOY START 052e26f9。
+
 ## 2026-10-15T18:07:56+08:00 | G8L-273 | NOTE 中止嘗試留下的 DB dump 已搬移（未刪除）
 - 部署 G8L273-afk-status-20261015-F 前 3 次中止的嘗試（18:00:27、18:00:39、18:00:50，那時都還沒換檔）留下的 dump 資料夾，已從 db\ 移到同 id\aborted-dumps\：20261015T180027-192cc332…、20261015T180039-ee8803b2…、20261015T180050-d5ee179d…。
 - 本次部署正式使用的備份仍在 db\20261015T180101-77b5585d…\tables.sql。DEPLOY RESULT 6037452f 不改，以本 NOTE 補充。
