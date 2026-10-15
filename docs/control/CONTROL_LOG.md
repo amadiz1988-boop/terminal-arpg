@@ -1,3 +1,11 @@
+## 2026-10-15T16:10:32+08:00 RESULT G8L-171 stage refresh G8L171-20261015-160045: READY_TO_SWAP
+- 完成指定 13 檔 staging：C:/Users/Administrator/.codex/worktrees/g171-gacha-deploy-run/stage/G8L171-20261015-160045。PLAN.md 列逐檔正式路徑、來源、預定備份、prod/staged SHA256、差異、順序、三項重啟、五埠/health/環境/OAuth/87eb8143 三項驗收及回退。
+- 6 個現存檔先複製正式機原檔；item_db 保留 601/602，只增 d7af7b5c 的 60000/19982；commands 保留全部 54 條與其他欄位，只增 draw/redeem。四個既有文字檔 -0 行。7 個原 ABSENT 檔已列明；Native 三 JSON/SQL 原樣取 d7af7b5c。exe 取既有 artifact，map d1d820d7...6c69，char 99b01c0b...9652。
+- d7af7b5c 屬 Native repo；Web 沿本窗固定 e83ee277，只加入轉蛋 adapter，沒有整份 main 覆寫正式既有檔。10 項 JSON/YAML/node --check PASS；13 檔 prod/staged 最終 hash/ABSENT 讀回 PASS。Fresh claude-sonnet-5-5 medium review CLEAN，無權限拒絕；處置表及原始收據留在 stage。
+- READY_TO_SWAP 僅指核定 13 檔 staging 完成。正式機 UI shell/page/private media 仍有清單外 ABSENT 缺口，Native 正式基底相容性亦未測；交專案管家於 swap/Browser 驗收前確認，不自行擴範圍。玩家功能與 Browser 均 NOT_RUN。
+- 嚴格停止：正式備份、prod file writes、swap、DB 連線/寫入/migration、restart、GM、HTTP/Browser 均未執行。未取得或清除重啟鎖，未終止程序。只推 control-log，沒有產品分支/PR/main push/force/rebase/merge。所有交付留在本 run。
+- START clog a241a4a0eca9e726ebbc660abc6184980d1158ef；START Linear fe25ffa5-1f21-4de9-a93a-1994c34a99a8。完整 RESULT.md 記錄本次 clog/Linear ids；下一步由專案管家序列化部署。本窗保持停止。
+
 ## 2026-10-15T16:10:23+08:00 | G8L-265 | MERGE START g265-login-hint
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/157 open，merged=false，分支 fix/G8L-265-login-hint，exact head=bf32635fc19ab58e4d4a5dc5d7884302c7ad5c56，base=ae2c0812（目前 main ae2c0812，merge-tree exit0）。承接 START 68cd0177／Linear d67af3c4。
 改動：index.html .ro-login-oauth-hint 一行改為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」（archive/ 未動、LF 無變動）；新增 tests/login-oauth-hint.test.ts。既有 test-login-ui.mjs／test-game-glass-contract.mjs 只斷言「首次登入自動建立帳號」，不受影響（兩者不在 npm test；test-login-ui 需 8788 未跑＝UNKNOWN）。
