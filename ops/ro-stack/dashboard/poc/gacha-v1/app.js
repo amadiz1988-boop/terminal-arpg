@@ -495,12 +495,12 @@ function renderExchangeIOS(root, opt) {
   function row(it) {
     const q = sel[it.key] || 0, r = iosxEl('div', 'iosx-row tier-' + it.tier.toLowerCase() + (q ? ' sel' : ''));
     r.setAttribute('role', 'button'); r.tabIndex = 0; r.setAttribute('data-key', it.key); reg(r, it.key, 'row');
-    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!disabled) set(it, (sel[it.key] || 0) + 1); } });
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!disabled && !overlayOpen()) set(it, (sel[it.key] || 0) + 1); } });
     const name = iosxEl('div', 'iosx-name'); name.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '×' + it.amount));
     r.append(art(it), name);
     if (variant === 'b') { if (q) r.append(iosxEl('span', 'iosx-badge', String(q))); if (editing === it.key) r.append(stepper(it)); }
     else r.append(stepper(it));
-    iosxLongPress(r, () => { if (!disabled) set(it, q + 1); }, () => { if (disabled) return; editing = editing === it.key ? null : it.key; if (variant !== 'b') openQty(it); else draw(); });
+    iosxLongPress(r, () => { if (!disabled && !overlayOpen()) set(it, q + 1); }, () => { if (disabled || overlayOpen()) return; editing = editing === it.key ? null : it.key; if (variant !== 'b') openQty(it); else draw(); });
     return r;
   }
   function section(src, title, icon) {
@@ -513,32 +513,42 @@ function renderExchangeIOS(root, opt) {
     s.append(hd, body); return s;
   }
   function overlayOpen() { return !!wrap.querySelector('.iosx-ov'); }
-  function escClose(ov, close) { ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }); }
+  // N-A: while a dialog is open the page behind it is inert (no Tab/Shift+Tab, click or Enter can reach a card row).
+  function syncInert() { const m = wrap.querySelector('.iosx-main'); if (!m) return; const on = overlayOpen(); m.inert = on; if (on) m.setAttribute('aria-hidden', 'true'); else m.removeAttribute?.('aria-hidden'); }
+  function closeOv(ov) { ov.remove(); syncInert(); }
+  // N-B: Esc is heard on the document while the dialog is open, wherever focus is; the listener removes itself once the dialog is gone.
+  function escClose(ov, close) {
+    const h = (e) => { if (!ov.isConnected) { document.removeEventListener('keydown', h, true); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.removeEventListener('keydown', h, true); close(); } };
+    document.addEventListener('keydown', h, true);
+  }
   function openQty(it) { // long-press sheet: big stepper + quick amounts
     if (!it || overlayOpen()) return;
     const ov = iosxEl('div', 'iosx-ov'), sh = iosxEl('div', 'iosx-sheet');
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     const t = iosxEl('div', 'iosx-sheet-t tier-' + it.tier.toLowerCase()); t.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '持有 ×' + it.amount));
     const quick = iosxEl('div', 'iosx-quick');
-    for (const [lab, v] of [['0', 0], ['1', 1], ['一半', Math.ceil(cap(it) / 2)], ['全部', cap(it)]]) { const b = iosxEl('button', '', lab); b.type = 'button'; b.onclick = () => { sel[it.key] = v; ov.remove(); editing = null; draw(); }; quick.append(b); }
-    const done = iosxEl('button', 'iosx-done', '完成'); done.type = 'button'; done.onclick = () => { ov.remove(); editing = null; draw(); refocus(it.key + ':row'); };
+    for (const [lab, v] of [['0', 0], ['1', 1], ['一半', Math.ceil(cap(it) / 2)], ['全部', cap(it)]]) { const b = iosxEl('button', '', lab); b.type = 'button'; b.onclick = () => { sel[it.key] = v; closeOv(ov); editing = null; draw(); }; quick.append(b); }
+    const done = iosxEl('button', 'iosx-done', '完成'); done.type = 'button'; done.onclick = () => { closeOv(ov); editing = null; draw(); refocus(it.key + ':row'); };
     escClose(ov, () => done.onclick());
     const st = iosxEl('div'); const re = () => { st.replaceChildren(stepper(it, true)); };
     sh.append(t, st, quick, done); ov.append(sh); ov.onclick = (e) => { if (e.target === ov) done.onclick(); };
-    wrap.append(ov); re(); wrap._qty = re; done.focus?.();
+    wrap.append(ov); syncInert(); re(); wrap._qty = re; done.focus?.();
   }
   function confirm() {
     const { n, coins } = totals(); if (!n || disabled || overlayOpen()) return;
+    // N-A: the exchange is built from this snapshot, so it always matches what the dialog shows.
+    const picks = items.filter((i) => sel[i.key]).map((i) => ({ item: i, amount: sel[i.key] }));
     const ov = iosxEl('div', 'iosx-ov iosx-ov-alert'), al = iosxEl('div', 'iosx-alert');
     ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
     al.append(iosxEl('h3', '', '確認兌換'), iosxEl('p', '', '將 ' + n + ' 張卡片換成 ' + coins + ' 個轉蛋貨幣。換出後無法換回卡片。'));
     const ul = iosxEl('ul', 'iosx-confirm-list');
-    for (const it of items) { const q = sel[it.key] || 0; if (!q) continue; const li = iosxEl('li', 'tier-' + it.tier.toLowerCase()); li.append(iosxEl('span', 'n', it.name), iosxEl('span', 's', it.source === 'storage' ? '倉庫' : '背包'), iosxEl('b', '', '×' + q)); ul.append(li); }
+    for (const { item: it, amount: q } of picks) { const li = iosxEl('li', 'tier-' + it.tier.toLowerCase()); li.append(iosxEl('span', 'n', it.name), iosxEl('span', 's', it.source === 'storage' ? '倉庫' : '背包'), iosxEl('b', '', '×' + q)); ul.append(li); }
     const coin = iosxEl('div', 'iosx-confirm-coin'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); coin.append(i); } coin.append('+' + coins);
     const bt = iosxEl('div', 'iosx-alert-btns'), no = iosxEl('button', '', '取消'), yes = iosxEl('button', 'ok', '兌換');
-    no.type = yes.type = 'button'; no.onclick = () => { ov.remove(); refocus('go'); }; escClose(ov, no.onclick);
-    yes.onclick = () => { ov.remove(); const picks = items.filter((i) => sel[i.key]).map((i) => ({ item: i, amount: sel[i.key] })); onConfirm && onConfirm(picks, coins); };
-    bt.append(no, yes); al.append(ul, coin, bt); ov.append(al); wrap.append(ov); no.focus?.();
+    no.type = yes.type = 'button'; no.onclick = () => { closeOv(ov); refocus('go'); }; escClose(ov, no.onclick);
+    yes.onclick = () => { if (!ov.isConnected) return; closeOv(ov); onConfirm && onConfirm(picks, coins); };
+    bt.append(no, yes); al.append(ul, coin, bt); ov.append(al); wrap.append(ov); syncInert(); no.focus?.();
   }
   function refocus(id) { const n = focusables.get(id); if (n && !n.disabled) n.focus?.(); }
   function draw() {
@@ -556,7 +566,7 @@ function renderExchangeIOS(root, opt) {
     const g = iosxEl('b'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); g.append(i); } g.append('+' + coins); sum.append(g);
     const ok = iosxEl('button', 'iosx-go', '兌換'); ok.type = 'button'; ok.disabled = disabled || !n; ok.onclick = confirm; reg(ok, 'go', 'go'); focusables.set('go', ok);
     const clr = iosxEl('button', 'iosx-clr', '清除'); clr.type = 'button'; clr.disabled = !n; clr.onclick = () => { for (const k in sel) sel[k] = 0; draw(); };
-    bar.append(clr, sum, ok); main.append(bar); wrap.append(main, ...keepOv);
+    bar.append(clr, sum, ok); main.append(bar); wrap.append(main, ...keepOv); syncInert();
     if (fk) { const n = focusables.get(fk[0] + ':' + fk[1]); (n && !n.disabled ? n : focusables.get(fk[0] + ':row'))?.focus?.(); }
   }
   draw();

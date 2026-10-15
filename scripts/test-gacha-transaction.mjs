@@ -645,6 +645,7 @@ test('multi-select stop reason comes from the failing command, not a stale messa
 // G8L-171 #177 review F4: run the real split-view component (renderExchangeIOS) on a small fake DOM with fake timers.
 function fakeDom() {
   const listeners = new Map(), on = (target) => (ev, fn) => { const k = target + ':' + ev; listeners.set(k, [...(listeners.get(k) || []), fn]); };
+  const off = (target) => (ev, fn) => { const k = target + ':' + ev; listeners.set(k, (listeners.get(k) || []).filter(x => x !== fn)); };
   class El {
     constructor(tag) { this.tag = tag; this.className = ''; this._text = ''; this.children = []; this.parent = null; this.attrs = {}; this.ls = {}; this.disabled = false; }
     set textContent(v) { this._text = String(v); this.children = []; }
@@ -655,7 +656,10 @@ function fakeDom() {
     setAttribute(k, v) { this.attrs[k] = String(v); }
     addEventListener(ev, fn) { (this.ls[ev] ||= []).push(fn); }
     fire(ev, extra = {}) { const e = { type: ev, target: this, preventDefault() {}, stopPropagation() { this.stopped = true; }, ...extra };
-      for (let n = this; n && !e.stopped; n = n.parent) { for (const fn of n.ls[ev] || []) fn(e); if (ev === 'click' && n.onclick && !e.stopped) n.onclick(e); } }
+      for (let n = this; n && !e.stopped; n = n.parent) { if (n.inert) return; for (const fn of n.ls[ev] || []) fn(e); if (ev === 'click' && n.onclick && !e.stopped) n.onclick(e); }
+      if (!e.stopped) for (const fn of listeners.get('document:' + ev) || []) fn(e); }
+    get isConnected() { let n = this; while (n.parent) n = n.parent; return n.tag === 'main'; }
+    removeAttribute(k) { delete this.attrs[k]; }
     click(detail = 1) { if (!this.disabled) this.fire('click', { detail }); }
     focus() { doc.activeElement = this; }
     has(c) { return this.className.split(/\s+/).includes(c); }
@@ -668,7 +672,9 @@ function fakeDom() {
     tick(ms) { const end = now + ms; for (;;) { const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
       if (!next || next[1].at > end) break; timers.delete(next[0]); now = next[1].at; next[1].fn(); } now = end; }, pending: () => timers.size };
   const fireGlobal = (target, ev) => { for (const fn of listeners.get(target + ':' + ev) || []) fn({ type: ev }); };
-  const doc = { activeElement: null, createElement: t => new El(t), addEventListener: on('document') };
+  const doc = { activeElement: null, createElement: t => new El(t), addEventListener: on('document'), removeEventListener: off('document'),
+    fire(ev, extra = {}) { const e = { type: ev, target: doc, preventDefault() {}, stopPropagation() {}, ...extra }; for (const fn of listeners.get('document:' + ev) || []) fn(e); },
+    listenerCount: ev => (listeners.get('document:' + ev) || []).length };
   return { El, clock, fireGlobal, window: { addEventListener: on('window') }, document: doc };
 }
 function exchangeUi(items, opt = {}) {
@@ -823,4 +829,40 @@ test('N6: a row long-press timer is cleared on re-render and never fires for a d
   ui.rowOf('盜蟲卡片').fire('pointerdown'); clock.tick(200);
   ui.rowOf('綠棉蟲卡片').fire('keydown', { key: 'Enter' });                          // internal draw() also clears it
   clock.tick(1000); assert.equal(ui.root.querySelector('.iosx-sheet'), null); assert.equal(clock.pending(), 0);
+});
+
+// G8L-171 #177 review 3 (N-A, N-B).
+test('N-A: the confirm dialog makes the page inert and exchanges exactly what it showed', () => {
+  const ui = exchangeUi(uiItems), doc = ui.dom.document;
+  ui.rowOf('綠棉蟲卡片').click();
+  ui.root.querySelector('.iosx-go').click();
+  const main = ui.root.querySelector('.iosx-main'), row = ui.rowOf('盜蟲卡片');
+  assert.equal(main.inert, true); assert.equal(main.attrs['aria-hidden'], 'true');
+  row.focus(); row.fire('keydown', { key: 'Enter' }); row.click();                // Shift+Tab back to a row, then Enter/click
+  assert.equal(ui.count('盜蟲卡片'), 0);
+  ui.sel['storage:9'] = 5;                                                           // even if the live selection changes anyway
+  ui.root.querySelector('.iosx-alert').querySelector('.iosx-alert-btns').children[1].click();
+  assert.equal(ui.confirmed.length, 1);
+  assert.deepEqual(ui.confirmed[0].p.map(x => [x.item.key, x.amount]), [['inventory:3', 1]]);
+  assert.equal(ui.confirmed[0].coins, 1);
+  assert.equal(ui.root.querySelector('.iosx-main').inert, false); assert.equal(ui.root.querySelector('.iosx-main').attrs['aria-hidden'], undefined);
+});
+test('N-A: the quantity sheet also makes the page inert until it closes', () => {
+  const ui = exchangeUi(uiItems), { clock } = ui.dom;
+  const r = ui.rowOf('盜蟲卡片'); r.fire('pointerdown'); clock.tick(500); r.fire('pointerup');
+  assert.ok(ui.root.querySelector('.iosx-sheet')); assert.equal(ui.root.querySelector('.iosx-main').inert, true);
+  ui.rowOf('綠棉蟲卡片').fire('keydown', { key: 'Enter' }); assert.equal(ui.count('綠棉蟲卡片'), 0);
+  ui.root.querySelector('.iosx-done').click();
+  assert.equal(ui.root.querySelector('.iosx-sheet'), null); assert.equal(ui.root.querySelector('.iosx-main').inert, false);
+});
+test('N-B: Esc on the document closes a dialog wherever focus is, and the listener is removed', () => {
+  const ui = exchangeUi(uiItems), doc = ui.dom.document, { clock } = ui.dom;
+  ui.rowOf('綠棉蟲卡片').click(); ui.root.querySelector('.iosx-go').click();
+  doc.activeElement = null; assert.equal(doc.listenerCount('keydown'), 1);
+  doc.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 0); assert.equal(ui.confirmed.length, 0); assert.equal(doc.listenerCount('keydown'), 0);
+  const r = ui.rowOf('盜蟲卡片'); r.fire('pointerdown'); clock.tick(500); r.fire('pointerup');
+  doc.activeElement = null; doc.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 0); assert.equal(doc.listenerCount('keydown'), 0);
+  doc.fire('keydown', { key: 'Escape' }); assert.equal(ui.confirmed.length, 0);   // no dialog: Esc does nothing
 });
