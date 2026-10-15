@@ -1,3 +1,9 @@
+## 2026-10-15 14:32:59 +08:00 | G8L-236 | 正式掉率執行路徑 PUSH 與 fresh REVIEW START
+
+model=gpt-6.1-sol effort=ultra；branch=fix/G8L-236-runtime-drop-rates，exact head=858673b7f59ba0c9750fa22de9156a0a0fdfc464，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。一般push尚未執行，預計推此新分支並開PR。五檔+100/-7：六個既有URL選取#141封存正式檔，app來源hash同步，文件與離線靜態handler測試；六個payload位元組未改。實際選用檔／HEAD blob／正式現役檔SHA256與大小6/6一致。14 tests、structure budget、entrypoint、debug registry、兩檔語法與一般git diff --check PASS；證據RUNTIME-GATES.json。初次CRLF空白警告只處理三條新增行換行，沒有放寬檢查。
+
+fresh reviewer=claude-sonnet-5-5 effort=medium，Claude Code CLI新會話、plan唯讀模式、no-session-persistence，尚未啟動；舊Cursor額度不足診斷已在同run留證，依規則使用Claude Code，不使用Opus。審查exact head，結果未知。使用者定案不用線上CI，以相關本機gate為準。CLEAN後寫MERGE START，等專案管家合併。不部署、不合併、不push main、不force push；Production六檔僅唯讀hash、無DB操作；Browser/Live Player NOT RUN，體驗量測NOT MEASURED；機密不輸出、視窗隱藏、不終止他人程序。
+
 ## 2026-10-15T14:31:59+08:00 NOTE G8L-259 新卡：首頁首次載入超過 20 秒（curl 取 HTML 約 4 秒），慢資源清單之後由專案管家補；G8L-254 狀態：root-audit-run 未接手
 - G8L-259 已開卡，還沒派窗。
 - root-audit-run（PID 16168）14:29:07 啟動、14:30:52 結束（exit=0），沒有接 G8L-254：它的 PROMPT 規定全程唯讀、不 push、不開 PR，和 DECISIONS 的改派衝突，所以 RESULT 寫 STOPPED_BY_DECISION／等確認範圍。START 7abbcc20 沒有產出，G8L-254 目前沒有視窗在做。另外，qaonb1426 的 is_test=1 還沒標：找不到核准的設定方法，等專案管家指定。Runner: Grok Bot executor subagent。
