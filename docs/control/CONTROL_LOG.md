@@ -1,3 +1,7 @@
+## 2026-10-16 06:07:09 (UTC+8) G8L-211 DEPLOY RESULT item2 PASS (dashboard-service.ps1 @b0fe4a84)
+
+restart-dashboard ok=True in 3.6s (graceful signal to old pid 40136, Canonical task restarted). New dashboard node 39512; /api/health 200; UDP39111 owner 39512. No TCP connection to 39112 yet: this is by design (dashboard.mjs:456 says the relay connects only when the rollout delta flag is on and a viewer subscribes). Map hub listens 127.0.0.1:39112 (pid 1836).
+
 ## 2026-10-16 06:02:33 (UTC+8) G8L-211 DEPLOY START item2 dashboard-service.ps1 from main b0fe4a84 (+ restart-dashboard) = flag ON
 
 Whole file from main (stage A1B25DB3), single-file backup of prod (6747768D) in E:\codex-task-data\deploys\G8L211-dashsvc-b0fe4a84\backup. No other deploy/gacha restart running. Detached worker; checks: health 8788, UDP39111 owner=dashboard, relay connected to TCP39112.
