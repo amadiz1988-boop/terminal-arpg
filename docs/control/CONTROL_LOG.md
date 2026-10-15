@@ -1,3 +1,10 @@
+## 2026-10-15 15:10:05 +08:00 | G8L-197 | START PR #132 同分支整合 main 與驗收
+
+model=gpt-6.1-sol effort=ultra（launch-v162.ps1）；run=g197-supply-fix-run。依 DECISIONS.md 14:58/15:01，先完成 #132；Native 整併須待258及本項收尾。
+Web 分支 fix/G8L-197-dashboard-supply-launch，已知 HEAD=d4fcac70d965717252e15a27dcbb0059f9effa09；整合來源 origin/main=b0c1fc96ed8de9eaad602c940633e0108c5453fe。正在一般 merge，唯一衝突 docs/debugging/debug-tool-registry.json 採保留雙方登錄；保留既有 scripts/__pycache__/。
+計畫：相關測試、merge commit、一次一般 push，再 fresh-context claude-sonnet-5-5 medium 複審新 exact head，僅用150111核實is_test後實測有／無補給並還原設定。push尚未執行。本輪不部署、不重啟、不合併PR、不推main、不force、不刪分支。
+A沿用既有ONLINE_ENVIRONMENT_PASS，正式兩路驗收舊證據為WORLD_MAP_BUSY，未宣稱通過。只有指定複審與兩路正式驗收均通過才寫MERGE START；否則回報第一個阻擋。Browser與當前測試條件待核實，無實測數據不填PASS。
+
 ## 2026-10-15T15:10:05+08:00 MERGE START G8L-251 Web PR #148 (terminal-arpg) 公會頻道接上 Native #33 social_guild（預設關閉）
 - Head 06572cef（feat/G8L-251-guild-chat）：6c404574 + merge main 9a3ab644（d555732c）+ merge main 21fb3b66（#144 表情），無 rebase、無 force。對 main 5 檔 +158/-37；main 其後 2f682e09／b0c1fc96 merge-tree 無衝突。dashboard.mjs CRLF（7+/7-）、結構預算 PASS；app.js 11588（上限 11811，本分支未改）。
 - 照 #143 模式：GUILD_CHAT_NATIVE_RECEIPT＝env PA_NATIVE_GUILD_CHAT_ENABLED==='1'，預設關閉回 501 CAPABILITY_NOT_NATIVE、feed 不讀 social_guild；回條 pa-guild-chat-v1 欄位與 Native 688332ff guild_chat_receipt 一致並綁定已確認指令 char_id；只給發言者＋recipients 看，不外洩 recipients/guildId；速率鍵 chat_guild。social_guild 不經 intif_broadcast，不需系統鏡射去重。
