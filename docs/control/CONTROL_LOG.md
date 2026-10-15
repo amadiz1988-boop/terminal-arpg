@@ -1,3 +1,9 @@
+## 2026-10-15 14:28:28 +08:00 | G8L-254 | START 修正 formatMysqlResult 混合多語句輸出
+
+model=gpt-6.1-sol effort=ultra；預定fresh reviewer=claude-sonnet-5-5 effort=medium。run=oauth-303-spec-run；沿用本run專用工作樹wt，不另開視窗或worktree。G8L-197 PR145已完成MERGE START（control-log e646fedb，Linear已同步），等待管家合併。現開始G8L-254，將fetch最新main，從最新main開fix/G8L-254-format-mysql-result。
+
+範圍：只修ops/ro-stack/dashboard-db.mjs的formatMysqlResult/resultSets對SET/DML header混合SELECT的分類，維持tab分欄、換行分列；補scripts/test-dashboard-db-pool.mjs回歸。問題等級正確，預估2檔、60行內。本機相關測試、structure budget與diff --check，fresh複審CLEAN後一般push、開PR，先control-log後Linear寫MERGE START停等。避免改呼叫端、DB結構、正式runtime；不部署、不合併、不改root或test/test_% DB使用者、不終止他人程序。正式帳號五函式實測NOT_RUN，本輪只做source與離線fixture驗證，不冒稱正式驗收。
+
 ## 2026-10-15 14:28:27 +08:00 | G8L-236 | main 正式掉率載入路徑接續 START
 
 model=gpt-6.1-sol effort=ultra（launch-v162.ps1 與管家派工紀錄）；依 DECISIONS.md 14:26 及 Linear d6c2dbdb 接續。原 PR #141 已合併；從最新 Web main（至少9a3ab644）建立 fix/G8L-236-runtime-drop-rates，切換實際載入路徑至已保存正式六檔，SHA256 與正式現役檔一致。預估1至3產品檔、100行內，不改掉率或道具內容。fresh context claude-sonnet-5-5 medium 複審至 CLEAN，本機 gate 為準；另筆 PUSH START 後一般 push、開PR、寫MERGE START後停等專案管家。不部署、不合併、不push main、不force push、不操作DB、不終止他人程序；機密不輸出、視窗隱藏。分支與產品提交尚未建立，push尚未執行。
