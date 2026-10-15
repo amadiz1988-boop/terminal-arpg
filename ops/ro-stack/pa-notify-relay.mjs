@@ -18,15 +18,18 @@ export function mergeFields(base, patch) {
   return result;
 }
 
+const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
+
 export class TcpHubTransport {
   constructor({
     host = '127.0.0.1', port, connect = netConnect, random = Math.random,
     setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
   }) {
     Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs });
-    this.subscriptions = new Set();
+    this.subscriptions = new Map(); // characterId -> token of the current holder on this node
     this.eventListeners = new Set();
     this.stateListeners = new Set();
+    this.takenListeners = new Set();
     this.socket = null;
     this.connected = false;
     this.attempt = 0;
@@ -38,6 +41,7 @@ export class TcpHubTransport {
 
   onEvent(listener) { this.eventListeners.add(listener); }
   onState(listener) { this.stateListeners.add(listener); }
+  onTaken(listener) { this.takenListeners.add(listener); }
 
   // Nothing is opened until the first subscription: idle cost is zero.
   start() { this.stopped = false; if (this.subscriptions.size) this.open(); }
@@ -48,16 +52,26 @@ export class TcpHubTransport {
     this.destroySocket();
   }
 
-  subscribe(characterId) {
-    this.subscriptions.add(characterId);
-    if (this.connected) this.send(`SUB ${characterId}`);
+  // SUB takes the character over; `resume` (RESUME) only claims it while nobody else holds it.
+  subscribe(characterId, token = null, resume = false) {
+    this.subscriptions.set(characterId, token);
+    if (this.connected) this.send(subLine(resume ? 'RESUME' : 'SUB', characterId, token));
     else if (!this.stopped) this.open();
   }
 
-  unsubscribe(characterId) {
-    if (!this.subscriptions.delete(characterId)) return;
-    if (this.connected) this.send(`UNSUB ${characterId}`);
+  unsubscribe(characterId, token = null) {
+    if (!this.subscriptions.has(characterId)) return;
+    const held = this.subscriptions.get(characterId);
+    this.subscriptions.delete(characterId);
+    if (this.connected) this.send(subLine('UNSUB', characterId, token ?? held));
     if (!this.subscriptions.size) { this.clearReconnect(); this.destroySocket(); }
+  }
+
+  // The hub already moved on (TAKEN): forget the subscription without telling it.
+  drop(characterId) {
+    if (!this.subscriptions.delete(characterId) || this.subscriptions.size) return;
+    this.clearReconnect();
+    this.destroySocket();
   }
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
@@ -78,8 +92,9 @@ export class TcpHubTransport {
       this.attempt = 0;
       this.buffer = '';
       this.metrics.connects += 1;
-      // The hub answers every SUB with a full event, so reconnect re-syncs by itself.
-      for (const id of this.subscriptions) this.send(`SUB ${id}`);
+      // The hub answers every SUB/RESUME with a full event, so reconnect re-syncs by itself.
+      // RESUME, not SUB: another node may have taken the character over while the hub was away.
+      for (const [id, token] of this.subscriptions) this.send(subLine(token ? 'RESUME' : 'SUB', id, token));
       this.emitState(true);
     });
     socket.on('data', (chunk) => this.feed(String(chunk)));
@@ -131,6 +146,8 @@ export class TcpHubTransport {
       const line = this.buffer.slice(0, index).replace(/\r$/, '');
       this.buffer = this.buffer.slice(index + 1);
       if (!line) continue;
+      const taken = /^TAKEN (\d+) ([A-Za-z0-9_-]{8,64})$/.exec(line);
+      if (taken) { for (const listener of this.takenListeners) listener({ cid: Number(taken[1]), token: taken[2] }); continue; }
       if (!line.startsWith(WIRE_EVENT_PREFIX)) { this.metrics.badLines += 1; continue; }
       let event;
       try { event = JSON.parse(line.slice(WIRE_EVENT_PREFIX.length)); } catch { this.metrics.badLines += 1; continue; }
@@ -149,24 +166,33 @@ export class PaNotifyRelay {
     this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0 };
     transport.onEvent((event) => this.handle(event));
     transport.onState((up) => this.hubState(up));
+    this.takenListeners = new Set();
+    transport.onTaken?.((taken) => this.handleTaken(taken));
   }
 
   get reconnects() { return this.transport.metrics?.reconnects ?? 0; }
 
   onEvent(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
-  subscribe(characterId) {
+  onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
+
+  // `token` identifies the one web connection that holds the character; a new token takes it over.
+  subscribe(characterId, token = null, { resume = false } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
-      channel = { cid: characterId, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0, changedAt: 0, linger: null };
+      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0, changedAt: 0, linger: null };
       this.channels.set(characterId, channel);
-      this.transport.subscribe(characterId);
+      this.transport.subscribe(characterId, token, resume);
+    } else if (channel.token !== token) {
+      channel.token = token;
+      this.transport.subscribe(characterId, token, resume);
     }
     if (channel.linger) { this.clearTimer(channel.linger); channel.linger = null; }
     channel.refs += 1;
   }
 
-  // The mirror outlives the last viewer by lingerMs so a quick reconnect replays; no timer otherwise.
+  // The mirror (and the hub subscription) outlives the last viewer by lingerMs so a quick reconnect
+  // replays; UNSUB <cid> <token> goes out when that expires. No timer otherwise.
   unsubscribe(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || --channel.refs > 0) return;
@@ -174,9 +200,20 @@ export class PaNotifyRelay {
     channel.linger = this.setTimer(() => {
       if (channel.refs > 0) return;
       this.channels.delete(characterId);
-      this.transport.unsubscribe(characterId);
+      this.transport.unsubscribe(characterId, channel.token);
     }, this.lingerMs);
     channel.linger?.unref?.();
+  }
+
+  // The hub says another connection holds the character now: forget our subscription, tell the broker.
+  handleTaken({ cid, token }) {
+    const channel = this.channels.get(cid);
+    if (channel && channel.token === token) {
+      if (channel.linger) this.clearTimer(channel.linger);
+      this.channels.delete(cid);
+      this.transport.drop?.(cid);
+    }
+    for (const listener of this.takenListeners) listener({ cid, token });
   }
 
   // Current mirror, or null while it cannot be trusted (no full yet / gap / hub down).
@@ -209,8 +246,9 @@ export class PaNotifyRelay {
 
   hubState(up) {
     this.healthy = up;
-    // Events may have been lost while the hub was away; the hub answers re-SUB with a full.
-    if (up) for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; }
+    // Events are lost while the hub is away, so the mirror is untrusted from the moment it drops
+    // (mirror() is null, viewers fall back to the legacy state frame) until the hub answers the re-SUB with a full.
+    for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; }
   }
 
   emit(event) { for (const listener of this.listeners) listener(event); }

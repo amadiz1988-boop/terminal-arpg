@@ -3,7 +3,7 @@
 // the shared change check sees its character's status fingerprint move, or at
 // the regular state poll cadence; a frame is written only when the payload
 // hash changes.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { encodeSseEvent } from './combat-sse.mjs';
 
@@ -68,6 +68,13 @@ export function mirrorFingerprint(f) {
   return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? '', f.hp[0], f.sp[0], f.zeny, f.weight[0]].map((part) => String(part ?? '')).join('|');
 }
 
+// Session token of one web connection (not a credential): client generated, URL/line safe.
+export const validToken = (value) => /^[A-Za-z0-9_-]{8,64}$/.test(String(value ?? ''));
+
+// Legacy viewers compare only the original seven fingerprint fields; `full` (delta mode safety net) adds hp|sp|zeny|weight.
+const fingerprintParts = (value) =>
+  value && typeof value === 'object' ? { legacy: value.legacy ?? null, full: value.full ?? null } : { legacy: value ?? null, full: value ?? null };
+
 const parseEventId = (value) => {
   const match = /^([^:\s]+):(\d+)$/.exec(String(value ?? '').trim());
   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
@@ -81,8 +88,9 @@ export class StateSseBroker {
     changeCheckMs = 500,
     refreshMs = 5_000,
     maximumViewersPerAccount = 4,
-    maximumViewersPerCharacter = 4,
     maximumViewers = 512,
+    congestedCloseMs = 30_000,
+    takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
     maximumConcurrentLoads = 8,
     loadTimeoutMs = 10_000,
@@ -95,6 +103,9 @@ export class StateSseBroker {
     log = (line) => console.warn(line),
   }) {
     this.relay = relay;
+    this.congestedCloseMs = congestedCloseMs;
+    this.takenTtlMs = takenTtlMs;
+    this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
     this.settings = { delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
     this.fullWaitMs = fullWaitMs;
@@ -103,13 +114,13 @@ export class StateSseBroker {
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
     relay?.onEvent((event) => this.publish(event));
+    relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
     this.loadState = loadState;
     this.checkChanges = checkChanges;
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
     this.maximumViewersPerAccount = maximumViewersPerAccount;
-    this.maximumViewersPerCharacter = maximumViewersPerCharacter;
     this.maximumViewers = maximumViewers;
     this.minimumLoadIntervalMs = minimumLoadIntervalMs;
     this.maximumConcurrentLoads = maximumConcurrentLoads;
@@ -122,22 +133,28 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, evicted: 0, congested: 0, droppedWrites: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0 };
   }
 
-  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null }) {
-    const delta = Boolean(this.relay) && this.settings.delta;
-    // Pushed mode: one stream per tab; a new tab evicts the oldest stream of the same
-    // character / account instead of being refused.
-    if (delta) {
-      for (const [field, value, limit] of [['characterId', Number(characterId), this.maximumViewersPerCharacter], ['accountId', Number(accountId), this.maximumViewersPerAccount]]) {
-        const same = [...this.viewers].filter((viewer) => viewer[field] === value);
-        while (same.length && same.length >= limit) {
-          this.metrics.evicted += 1;
-          this.close(same.shift());
-        }
+  // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
+  // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
+  // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
+  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false }) {
+    const delta = optIn && Boolean(this.relay) && this.settings.delta;
+    characterId = Number(characterId);
+    if (optIn) {
+      if (!validToken(token)) { token = randomUUID(); resume = false; }
+      if (this.isTaken(characterId, token) || (resume && this.holderOf(characterId, token))) {
+        this.metrics.takenRejected += 1;
+        this.rejectTaken(response, characterId, headers);
+        return false;
       }
-    }
+      // Same node: newest connection wins, immediately (the hub only matters for other nodes).
+      for (const viewer of [...this.viewers])
+        if (viewer.optIn && viewer.characterId === characterId) this.takeFrom(viewer, token);
+    } else token = null;
+    // A last id from another character is no basis for a replay.
+    if (lastCid !== null && lastCid !== undefined && lastCid !== '' && Number(lastCid) !== characterId) lastEventId = null;
     const sameAccount = [...this.viewers].filter((viewer) => viewer.accountId === Number(accountId)).length;
     const error =
       sameAccount >= this.maximumViewersPerAccount ? 'state_stream_account_limit'
@@ -159,25 +176,82 @@ export class StateSseBroker {
     const viewer = {
       response, request, query,
       accountId: Number(accountId),
-      characterId: Number(characterId),
+      characterId,
+      optIn, token, resume,
       dirty: true, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
-      delta, wantFull: null, fullDeadline: 0, congested: false, relayAttached: false,
+      delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
     this.viewers.add(viewer);
     this.metrics.accepted += 1;
     const close = () => this.close(viewer);
     response.once?.('close', close);
     response.once?.('error', close);
-    if (delta) this.attach(viewer, parseEventId(lastEventId));
+    if (delta) this.attach(viewer, parseEventId(lastEventId), resume);
     this.start();
     void this.flush();
     return true;
   }
 
+  // Another connection of this node holds the character with a different token.
+  holderOf(characterId, token) {
+    for (const viewer of this.viewers) if (viewer.optIn && viewer.characterId === characterId && viewer.token !== token) return viewer;
+    return null;
+  }
+
+  isTaken(characterId, token) {
+    const tokens = this.taken.get(characterId);
+    const expires = tokens?.get(token);
+    if (expires === undefined) return false;
+    if (expires > this.clock()) return true;
+    tokens.delete(token);
+    return false;
+  }
+
+  rememberTaken(characterId, token) {
+    const now = this.clock();
+    for (const [id, tokens] of this.taken) {
+      for (const [old, expires] of tokens) if (expires <= now) tokens.delete(old);
+      if (!tokens.size) this.taken.delete(id);
+    }
+    let tokens = this.taken.get(characterId);
+    if (!tokens) this.taken.set(characterId, (tokens = new Map()));
+    tokens.set(token, now + this.takenTtlMs);
+    while (tokens.size > 8) tokens.delete(tokens.keys().next().value);
+  }
+
+  takenFrame(characterId) {
+    return encodeSseEvent({ event: 'taken', data: { v: 1, cid: characterId } });
+  }
+
+  // A connection that lost the character gets `taken` and is ended; its token is remembered so a
+  // later resume (phone screen back on) is answered with `taken` instead of stealing it back.
+  takeFrom(viewer, byToken = null) {
+    if (viewer.token === byToken) return this.close(viewer);
+    this.metrics.taken += 1;
+    this.rememberTaken(viewer.characterId, viewer.token);
+    try { viewer.response.write(this.takenFrame(viewer.characterId)); } catch {}
+    this.close(viewer);
+  }
+
+  // Answer a connection that already lost the character: one `taken` event, then the stream ends.
+  rejectTaken(response, characterId, headers) {
+    response.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-store', connection: 'keep-alive', 'x-accel-buffering': 'no', ...headers });
+    response.write(`retry: 5000\n${this.takenFrame(characterId)}`);
+    response.end();
+  }
+
+  // The hub reports that another node took the character over (or answered a RESUME with TAKEN).
+  markTaken(characterId, token) {
+    if (!validToken(token)) return;
+    this.rememberTaken(characterId, token);
+    for (const viewer of [...this.viewers])
+      if (viewer.optIn && viewer.characterId === characterId && viewer.token === token) this.takeFrom(viewer, null);
+  }
+
   // Pushed-mode connect: replay from the relay ring when Last-Event-ID is still covered,
   // otherwise queue a full (mirror + /api/state body).
-  attach(viewer, last) {
-    this.relay.subscribe(viewer.characterId);
+  attach(viewer, last, resume = false) {
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume });
     viewer.relayAttached = true;
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
@@ -216,6 +290,7 @@ export class StateSseBroker {
     if (viewer.congested) { this.metrics.droppedWrites += 1; return false; }
     if (viewer.response.write(frame) === false) {
       viewer.congested = true;
+      viewer.congestedAt = this.clock();
       this.metrics.congested += 1;
       viewer.response.once?.('drain', () => {
         viewer.congested = false;
@@ -285,13 +360,30 @@ export class StateSseBroker {
       this.heartbeatTimer = setInterval(() => {
         // A heartbeat vouches for the data; withhold it when loads stop succeeding so the client polls.
         const now = this.clock();
-        for (const viewer of this.viewers) {
+        this.sweepStale(now);
+        for (const viewer of [...this.viewers]) {
           const mirror = viewer.delta ? this.relay.mirror(viewer.characterId) : null;
-          if (now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0) && !viewer.congested)
-            viewer.response.write(heartbeatFrame(now, mirror));
+          if (now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0) && !viewer.congested) {
+            try { viewer.response.write(heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
+          }
         }
       }, this.heartbeatMs);
       this.heartbeatTimer.unref?.();
+    }
+  }
+
+  // Viewers that cannot be reached any more are released (the refcount and UNSUB follow from close): a
+  // socket that is gone, or a reader that has not drained for congestedCloseMs.
+  sweepStale(now = this.clock()) {
+    for (const viewer of [...this.viewers]) {
+      const socket = viewer.response.socket;
+      if (viewer.response.destroyed || viewer.response.writableEnded || socket?.destroyed) {
+        this.metrics.staleClosed += 1;
+        this.close(viewer);
+      } else if (viewer.congested && now - viewer.congestedAt >= this.congestedCloseMs) {
+        this.metrics.congestedClosed += 1;
+        this.close(viewer);
+      }
     }
   }
 
@@ -305,6 +397,8 @@ export class StateSseBroker {
 
   async tick() {
     if (this.checking || !this.viewers.size) return;
+    this.sweepStale();
+    if (!this.viewers.size) return;
     this.checking = true;
     try {
       if (this.settingsProvider) this.applySettings(await this.settingsProvider());
@@ -317,11 +411,14 @@ export class StateSseBroker {
         const ids = [...new Set([...this.viewers].map((viewer) => viewer.characterId))];
         const current = await this.checkChanges(ids);
         for (const id of ids) {
-          const next = current.get(id) ?? null;
-          const changed = this.fingerprints.has(id) && this.fingerprints.get(id) !== next;
+          const next = fingerprintParts(current.get(id));
+          const before = this.fingerprints.get(id);
+          // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
+          const legacyChanged = before !== undefined && before.legacy !== next.legacy;
+          const fullChanged = before !== undefined && before.full !== next.full;
           for (const viewer of this.viewers)
-            if (viewer.characterId === id && !viewer.delta && changed) viewer.dirty = true;
-          this.checkSafetyNet(id, next, changed);
+            if (viewer.characterId === id && !viewer.delta && legacyChanged) viewer.dirty = true;
+          this.checkSafetyNet(id, next.full, fullChanged);
           this.fingerprints.set(id, next);
         }
       }

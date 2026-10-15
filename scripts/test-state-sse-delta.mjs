@@ -1,7 +1,6 @@
 // G8L-211: StateSseBroker in pushed (delta) mode: full on connect, delta fan-out, Last-Event-ID
 // replay, two tabs, 4-stream cap, resync, backpressure, safety-net misses, flag off.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, StateSseRollout, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
@@ -38,9 +37,12 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
     ...options,
   });
   if (deltaOn) broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const open = (accountId = 1, lastEventId = null, characterId = 7) => {
+  let tokens = 0;
+  // New clients opt in (delta=1) with a token per connection; `legacy: true` is an old client.
+  const open = (accountId = 1, lastEventId = null, characterId = 7, extra = {}) => {
     const response = fakeResponse();
-    broker.subscribe({ response, accountId, characterId, lastEventId });
+    const { legacy = false, ...rest } = extra;
+    broker.subscribe({ response, accountId, characterId, lastEventId, optIn: !legacy, token: `tok-${(tokens += 1)}-aaaaaa`, ...rest });
     return response;
   };
   return { broker, relay, transport, open, logs, get loads() { return loads; }, body };
@@ -82,17 +84,24 @@ test('connect with a ready mirror gets a full immediately, deltas follow with id
   closeAll(h.broker);
 });
 
-test('two tabs of one character each get the same delta frames', async () => {
+test('two tabs of one character: the newer wins, the older gets taken and no more frames', async () => {
   const h = harness();
   const a = h.open(1);
-  const b = h.open(1);
   h.transport.emit(full(1));
   await sleep(10);
+  const b = h.open(1);
+  await sleep(10);
+  assert.equal(frames(a, 'taken').length, 1);
+  assert.equal(a.writableEnded, true);
+  assert.equal(b.writableEnded, undefined);
   h.transport.emit(delta(2, { zeny: 1 }));
-  h.transport.emit(delta(3, { zeny: 2 }));
-  assert.deepEqual(frames(a, 'delta'), frames(b, 'delta'));
-  assert.equal(frames(a, 'delta').length, 2);
-  assert.equal(h.transport.subs.size, 1, 'one hub subscription for both tabs');
+  assert.equal(frames(a, 'delta').length, 0);
+  assert.equal(frames(b, 'delta').length, 1);
+  assert.equal(h.broker.viewers.size, 1);
+  assert.equal(h.transport.subs.size, 1, 'one hub subscription, now with the new token');
+  assert.deepEqual(h.transport.calls.map(([verb]) => verb), ['SUB', 'SUB']);
+  assert.notEqual(h.transport.calls[0][2], h.transport.calls[1][2]);
+  assert.equal(h.broker.metrics.taken, 1);
   closeAll(h.broker);
 });
 
@@ -128,22 +137,15 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   closeAll(h.broker);
 });
 
-test('at most 4 streams per character: the oldest is closed, not the new tab', async () => {
+test('five tabs: only the newest stays; older ones are taken once, never evicted in a loop', async () => {
   const h = harness();
   const responses = [];
   for (let i = 0; i < 5; i += 1) responses.push(h.open(100 + i));
-  assert.equal(h.broker.viewers.size, 4);
-  assert.equal(responses[0].writableEnded, true);
+  assert.equal(h.broker.viewers.size, 1);
+  for (const response of responses.slice(0, 4)) assert.equal(frames(response, 'taken').length, 1);
   assert.equal(responses[4].writableEnded, undefined);
-  assert.equal(h.broker.metrics.evicted, 1);
-  // same account: the account cap evicts too
-  const h2 = harness();
-  const mine = [];
-  for (let i = 0; i < 5; i += 1) mine.push(h2.open(1));
-  assert.equal(h2.broker.viewers.size, 4);
-  assert.equal(mine[0].writableEnded, true);
+  assert.equal(h.broker.metrics.taken, 4);
   closeAll(h.broker);
-  closeAll(h2.broker);
 });
 
 test('a gap emits resync to viewers and a fresh full once the hub snapshot lands', async () => {
@@ -346,9 +348,4 @@ test('state-sse-rollout.json absent (production): enabled defaults on but delta 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
-
-test('the DB fingerprint query ends with hp, sp, zeny, weight in the order mirrorFingerprint joins them', () => {
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes("supply_item_id,supply_item_amount,hp,sp,zeny,weight) `"));
 });
