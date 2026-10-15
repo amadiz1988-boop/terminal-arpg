@@ -1,3 +1,9 @@
+## 2026-10-15T09:42:38+08:00 START G8L-236 Rainbow Bridge: replace 'search map' with 'search item' (field-monster drops -> maps, monster, drop rate; click to teleport).
+- Branch: feat/G8L-236-rainbow-item-search from origin/main (repo terminal-arpg). Work on E:\codex-task-data\g236-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (UI), launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned.
+- Source: user instruction 2026-10-15 09:40; card authorized by the project manager agent. Data: rAthena mob_db drops + spawn data only; card rates reflect item_drop_card_min/max=500 (5%). No invented game numbers. Mobile: frame locked, only minimap and Rainbow Bridge big map zoomable.
+- Uncertain spec (MVP/boss, dungeon/instance/town maps, sort order, steal-only items) will be listed for the project manager; conservative defaults flagged.
+- Stop at READY_TO_MERGE. No merge, no deploy. Check the open-PR cap (10) before opening a PR. GitHub only through the connector.
+
 ## 2026-10-15T09:39:55+08:00 START G8L-221 Technical test bug: residual state makes back-to-back isolated runs fail with KRM_EXECUTOR_BUSY. Keep the safety assertions.
 - Branch: fix/G8L-221-krm-payload-recovery-residue (repo terminal-arpg). Work on E:\codex-task-data\g221-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned.
 - Classification: technical/bug only; no game content. If game content turns out to be involved, STOP and list what is needed.
