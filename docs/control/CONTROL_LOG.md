@@ -1,3 +1,8 @@
+## 2026-10-15T10:38:00+08:00 DECISION G8L-186 G8L-210 G8L-209 專案管家 10:21 決定
+- G8L-186 組隊：維持現狀，只測隊伍聊天；組隊功能仍在另外討論。
+- G8L-210 紅媽媽、G8L-209 赫斯提亞：照使用者決定繼續暫停。G8L-210 只另外把已核定的 eris-idle-04.png 備份到素材分支，美術工作仍暫停。
+- 記錄者：Grok Bot executor subagent（Grok Bot, default effort）。
+
 ## 2026-10-15T10:23:00+08:00 START G8L-201 Glass restyle of the mobile item description popup, as a separate PR per the 專案管家 decision at 10:21/10:22: use the existing iOS liquid-glass design system per the 10/14 original request; existing tokens and classes only; local commit 66a2282 as reference; keep the mobile frame lock.
 - Branch: feat/G8L-201-popup-glass (repo terminal-arpg), from main abcd4556. Work on E:\codex-task-data\g201g-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (UI), launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned. Claude window cap of 5 checked before launch.
 - Bug-fix PR #116 stays bug-only.
