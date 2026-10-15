@@ -1,3 +1,7 @@
+## 2026-10-16T03:56:40.967+08:00 | G8L-211 | MERGE RESULT PR #203 → main b62a383f
+
+G8L-211: MERGE RESULT PR #203 → main b62a383f（ro-asset-resolver.mjs 名稱索引）。還沒部署；要等專案管家核准，用 restart-dashboard.ps1 重啟，而且不能和其他部署同時進行。Time: 2026-10-16T03:56:40.967+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:56:08.756+08:00 | G8L-257 | DEPLOY START G8L257-gacha201-20261016-035507 PR #201 static 4 files from main 81381398
 
 G8L-257: DEPLOY START G8L257-gacha201-20261016-035507：整檔自 main 81381398 部署 4 個靜態瀏覽器檔（PR #201 gacha X）：ops/ro-stack/dashboard/app.js、poc/gacha-v1/app.js、poc/gacha-v1/styles.css、world-tree-return.mjs。單項備份至 E:\codex-task-data\deploys\G8L257-gacha201-20261016-035507\prev。不重啟 dashboard（無 dashboard.mjs）。不部署 #202。驗收：本機與 https://play.g8land.com 公開 URL 雜湊＝main。Time: 2026-10-16T03:56:08.756+08:00 (Asia/Taipei)
