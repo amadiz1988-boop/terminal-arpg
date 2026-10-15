@@ -1,3 +1,7 @@
+## 2026-10-15 14:28:27 +08:00 | G8L-236 | main 正式掉率載入路徑接續 START
+
+model=gpt-6.1-sol effort=ultra（launch-v162.ps1 與管家派工紀錄）；依 DECISIONS.md 14:26 及 Linear d6c2dbdb 接續。原 PR #141 已合併；從最新 Web main（至少9a3ab644）建立 fix/G8L-236-runtime-drop-rates，切換實際載入路徑至已保存正式六檔，SHA256 與正式現役檔一致。預估1至3產品檔、100行內，不改掉率或道具內容。fresh context claude-sonnet-5-5 medium 複審至 CLEAN，本機 gate 為準；另筆 PUSH START 後一般 push、開PR、寫MERGE START後停等專案管家。不部署、不合併、不push main、不force push、不操作DB、不終止他人程序；機密不輸出、視窗隱藏。分支與產品提交尚未建立，push尚未執行。
+
 ## 2026-10-15 14:28:02 +08:00 | G8L-197 | MERGE START OAuth 開始回 303 規格與測試
 
 model=gpt-6.1-sol effort=ultra；fresh reviewer=claude-sonnet-5-5 effort=medium（Claude Code CLI，VERDICT: CLEAN，exit0；Cursor 額度不足轉用，無計費變更）。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/145；branch=fix/G8L-197-oauth-303-spec；exact HEAD=16145759cb3b18089c5484cb400426d39ab15f68；base=bf9e8ab639a7610228261a851f64303e8aab93d9。一般 push 成功，遠端 SHA 相同；連接器讀回 open、merged=false、mergeable=true。
