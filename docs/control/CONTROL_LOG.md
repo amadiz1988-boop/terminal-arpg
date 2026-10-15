@@ -1,3 +1,13 @@
+## 2026-10-15 13:21:08 +08:00 | G8L-171 | RESULT 單項1 Native 候選完成，依重啟順序待命
+
+STATUS=STANDBY_WAIT_RESTART_ORDER；DEPLOYED=NO；READY=NO；DONE=NO。最新 DECISIONS.md 13:15 順序為 g197 A → G8L-211 → 轉蛋。本窗沒有換檔、重啟、DB writes 或回滾；後端／Migration 未開始，保持前項驗證通過才續下一項。
+Native deploy id=G8L171-native-gacha-20261015-01（未套用）。main=8f31a37106c5a75ae815f6ae9af12e8f9ce884c1，含 e1ecff3c／9037fbdc；main 不含 production base 7fa090c9 祖先鏈，候選保留已部署 bb16e82a 世界樹增量，再移植 merged G125／G235 單項差異。local release head=d7af7b5c8385ebd3460a99b5cea6dc4ed95e9605，未推送或採用為最終 release，先行部署後需刷新正式基底。
+Release x64 PASS 239.235 秒，dirty=false，內嵌 rev 讀回相符；map SHA256=d1d820d7c50c3222aeb53b6824203a1b21a011fe0fecfe9b941ddff9862f6c69。Offline 10/10 PASS；Native／draw／serializer fixtures 5605／403／37 PASS；reconciliation／adapter 定向補跑 exit0。首輪重複 CRT 巨集錯誤已修正本窗參數，原失敗保存。Smoke／Player／Browser NOT_RUN。
+g255 已回報真實 dump SUCCESS，1045 原因為漏帶 -AllowTargetOverride；後續沿同一 backup-tables.ps1、ro_backup 與既有 secrets 入口。本人唯讀確認 char／inventory MyISAM、另三表 InnoDB、兩個新表查無，150111/2000170 is_test=1；本窗尚未備份或 migration。
+待命快照 2026-10-15T13:19:38.9330654+08:00 ：3307/6901/6122/5122/8788 均 LISTEN，PID 9348/36828/13668/30680/49280，/api/health ok:true。這是現況健康，未計作部署後驗收。
+需 PC 核定 Native 相依清單：完整轉蛋需要 char 新 ACK（0x308d/0x308e → 0x388d/0x388e）及 policy／commands／item override；本派工明列 map，未自行換 char 或啟用旗標。Migration 後須處理 Native static schema readiness 快取。此項保留功能界線，不把 smoke 當停機回滾條件。
+本項 START control-log=ea0dcfee67357f65fcac88bbfb464d59557e4dcd；Linear=d8b48303-12ef-4462-93f2-633e1d9e0157。完整 RESULT：C:/Users/Administrator/.codex/worktrees/g171-gacha-deploy-run/RESULT.md；產物／證據：E:/codex-task-data/g171-gacha-deploy-run/。所有自行啟動視窗隱藏，builder 已自然退出，本窗鎖已釋放。
+
 ## 2026-10-15 13:16:13 +08:00 | G8L-255 | RESULT fixture 已部署，1045解除與正式smoke收據
 
 尚未確認：DB login.group_id=0 與 Native fixture 收據 resolvedGroup=99 的差異原因。is_test=0 的正式 HTTP 證據為未登記角色 allowlist 403；DB 旗標拒絕分支另以正式模組＋真實唯讀 DB 驗證，未把非測試角色放入正式 registry。
