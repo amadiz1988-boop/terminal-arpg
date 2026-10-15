@@ -1,3 +1,7 @@
+## 2026-10-16T03:44:27.635+08:00 | G8L-257 | MERGE START Native PR #52 f6e15bbd
+
+G8L-257: MERGE START：Native PR #52（fix/G8L-257-stale-native-tests → main）head f6e15bbde371da349647087afd77e4952d02cd55，base d3d079043d3acf1b0f8080fd6ceb6a5676319d9e。依據：獨立 Codex gpt-6.1-sol medium 審查 g257-pr52-rv VERDICT: CLEAN（test-only 3 檔；#14 Get-SourceFunction/partial_buy/relocation_rules/clear_supply_routes；gacha Arrow/Bullet NoConsume；restart-restore park_invalid_farm + cancel<standby<pending）。無未結 MERGE START（前一筆 #202 MERGE RESULT 03:42）。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。不部署。Time: 2026-10-16T03:44:27.635+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:43:23.590+08:00 | G8L-257 | DEPLOY RESULT DASH202-20261016-034250 dashboard.mjs 0b8f5606 live
 
 G8L-257: DEPLOY RESULT DASH202-20261016-034250：正式機 dashboard.mjs blob 6dc59d09＝main 0b8f5606。restart-dashboard.ps1 ok=True，3.6 秒（GRACEFUL_SIGNAL_SENT→舊程序結束→canonical task 拉起），/api/health ok。備份 E:\codex-task-data\deploys\DASH202-20261016-034250\prev。服飾與轉蛋 X 的 150111 正式機重測待 PR #201 合併上線後一起做。Time: 2026-10-16T03:43:23.590+08:00 (Asia/Taipei)
