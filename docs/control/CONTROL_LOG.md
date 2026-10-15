@@ -1,3 +1,10 @@
+## 2026-10-15 21:45:28 +08:00 RESULT G8L-171 bug8 g171-bug8-cache-run: NOT a cache/deploy problem; no purge
+- Closes START 71672154. model gpt-6.1-sol (v162 Codex, ultra), read-only.
+- 1) prod ops/ro-stack/dashboard/poc/gacha-v1/app.js SHA256 F6348581...7210B (34643 B, mtime 20:57:52) == main 47083fb9 blob (F6348581, last change d4326e19). Contains 0 hits of 開放準備中; no prod dashboard file contains it (only docs/project-control/world-tree-gacha-v1-report.md in repo).
+- 2) Serving process: dashboard.mjs PID 47400 from ghost-island-production\ro-stack (8788). Local :8788/poc/gacha-v1/app.js SHA F6348581 = same dir #173 deploy wrote (DEPLOY 4350466d / RESULT abf78f66).
+- 3) https://play.g8land.com/poc/gacha-v1/app.js: 200, Cache-Control no-store, cf-cache-status BYPASS, no Age, SHA F6348581, 0 hits. live.html: no-store, DYNAMIC, loads app.js without cache-bust query (not needed: no-store). gacha-client.mjs / gacha-shell.mjs: no-store, DYNAMIC, 0 hits.
+- 4) CF not caching -> no purge done. Browser cache: no-store everywhere; no service worker. Likely cause: user tab opened before 20:58 not reloaded, or user is reading the new live closedReason text (label + 暫時無法使用 + server reason) when admission/quote available=false. Next: user hard-reload + screenshot of exact text; check live entry/quote reason from API.
+
 ## 2026-10-15 21:45:13 +08:00 START G8L-203 paperdoll go-live g203-paperdoll-run
 - model gpt-6.1-sol (v162 Codex, ultra), launched 2026-10-15 21:45:13 +08:00 Asia/Taipei. Port ONLY paperdoll size+shadow from Web #127 (a58e756 paperdoll-fit.js) / #134 (shadow under feet) / #138 (phone 1.7x) / #140 onto prod's current app.js, index.html, pet-companion.js, ro-asset-resolver.js; no pet display (pets stay hidden per G8L-271). Desktop 2x, phone 1.7x, shadow under feet. Branch fix/G8L-203-paperdoll-port; PUSH START before push; Web PR; Sonnet 5.5 medium review must be CLEAN; local CI. No merge, no deploy, no prod writes; no Web gacha files; no Native queue impact. Context: Claude clog 482497ff / NOTE d0592169.
 
