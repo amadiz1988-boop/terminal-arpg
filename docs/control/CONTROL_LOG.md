@@ -1,3 +1,7 @@
+## 2026-10-16T03:50:45.436+08:00 | G8L-257 | RESULT unquarantine-150111 + my.ini
+
+G8L-257: RESULT unquarantine-150111。admin quarantine-recovery 指令 94c2e969 CONFIRMED（03:50:11 requested → 03:50:12 confirmed），150111 SERVER_AGENT/ACTIVE/PERSISTENT_IDLE rev 343→346；CLI 回 RESULT_UNAVAILABLE invalid_result（結果解析問題，DB 已確認），無 DB 直寫、未碰其他角色。另 (c)：C:\Program Files\MariaDB 12.3\data\my.ini [mysqld] 加 max_allowed_packet=1G（備份 E:\codex-task-data\deploys\G8L257-myini-20261016\my.ini.bak，--print-defaults 已含此參數，DB 未重啟，runtime 已是 1G）。重測交 g257-retest。Time: 2026-10-16T03:50:45.436+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:50:00.962+08:00 | G8L-257 | START unquarantine-150111
 
 G8L-257: START unquarantine-150111。專案管家 03:48 (a)：僅 150111（is_test=1）解除 QUARANTINED/AUTH_SESSION_LOST，走既有 admin 路徑 developer-admin-action.mjs recover_quarantined_to_idle（POST /api/admin/characters/150111/quarantine-recovery），preflight 已通過；不寫 DB、不碰其他角色。Start time: 2026-10-16T03:50:00.962+08:00 (Asia/Taipei)。
