@@ -158,16 +158,19 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 ## 部署與容量
 
 ### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
-一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
-- 備份：只備份列明檔案／受影響表；dashboard 啟動 SQL 尚在時備份 18 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、`char`、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory（dashboard.mjs 頂層啟動 SQL 寫入／建立／ALTER 的表；login 只讀不列）。char 與 inventory 為 MyISAM，交易不能回滾。
-- 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
-- 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
-- 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
-- 確認上線：/api/health 須回 ok:true，核對新 PID、各埠（3307、6901、6122、5122、8788）OwningProcess，並列出正式機應運行的全部程序與排程逐一核對；執行啟動後驗證腳本，依獨立清單核對實際程序中的必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`），只記名稱、不印值；少任一名稱即部署 FAILED，回滾上一項，此為上線檢查。
-- 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
-- 只測本項（換 map 加測傳送）；smoke 不擋部署。服務掛掉或上線檢查缺少必要變數名稱時回滾本項，功能失敗往前修。第一行列不確定事項。
-- 改啟動方式（排程、服務、啟動腳本）時，逐項核對並保留原腳本的全部環境變數與旗標；部署後確認實際程序中的 `PA_NATIVE_SUPPLY_POLICY_ENABLED`、OAuth 等設定已生效，查核僅記錄變數名稱，不輸出值。
-- `GhostIslandRO-CanonicalDashboard` 排程、`deploy-dashboard-checkpoint.ps1` 與單項部署的 Dashboard 重啟步驟，一律經 `dashboard-service.ps1 start` 啟動並保留全部設定；排程直接啟動 node 的方式停用。
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK；有在途部署或鎖就停等，由專案管家／管家序列執行。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+
+1. 列清單：每檔／表列精確路徑、增改刪、理由、相依組合及載入方式；所需既有正式檔缺失即停報，明列新增者記 ABSENT；操作限於清單。
+2. 確認來源／建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記完整來源 commit、建置 commit、dirty、建置時間、產物 SHA256。不追查舊 exe 來源，查不到記 UNKNOWN。
+3. 確認啟停：記命令列、PID、session、launcher／排程、工作目錄及自動／手動啟動方式；僅用優雅停止，停不下來即停報，重啟途中禁止硬殺。
+   改啟動方式（排程、服務、啟動腳本）時，逐項核對並保留原腳本的全部環境變數與旗標；部署後確認實際程序中的 `PA_NATIVE_SUPPLY_POLICY_ENABLED`、OAuth 等設定已生效，查核僅記錄變數名稱，不輸出值。
+4. 備份：候選先齊備，只備份列明檔案至 `<id>/prev/<原相對路徑>` 並確認可讀；DB 只 dump 實際受影響表並列還原方式；dashboard 啟動 SQL 尚在時備份 18 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、`char`、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory（dashboard.mjs 頂層啟動 SQL 寫入／建立／ALTER 的表；login 只讀不列）。char 與 inventory 為 MyISAM，交易不能回滾。
+5. 換上：以正式機自身副本套本項 patch，保留正式機專有差異，禁止以 main 整檔覆蓋（G8L-257 drift）；相依檔一起換、一起還原，部分失敗還原已動範圍並停報。換 exe 前先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放，且自動啟動未搶先拉起舊版。
+6. 啟動：只啟動／重啟本項所需服務，純前端依原載入方式生效；`GhostIslandRO-CanonicalDashboard` 排程、`deploy-dashboard-checkpoint.ps1` 與本項 Dashboard 重啟一律經 `dashboard-service.ps1 start` 並保留全部設定，直接啟動 node 的方式停用。換完 map 等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄），核對唯一實例；本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
+7. 確認上線：生效或重啟後 1 分鐘內，/api/health 須回 ok:true，核對程序路徑、重啟後的新 PID、各埠（3307、6901、6122、5122、8788）OwningProcess，map 另查本次 connected；未觀察到記 UNKNOWN，無關既有異常另列。
+   列出正式機應運行的全部程序與排程逐一核對；執行啟動後驗證腳本，依獨立清單核對實際程序中的必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`），只記名稱、不印值；少任一名稱即部署 FAILED，回滾上一項，此為上線檢查。
+8. 只測本項：功能 smoke 另跑，換 map 加測傳送；smoke 不擋部署，功能失敗另記缺陷並往前修。服務掛掉或上線檢查缺少必要變數名稱時回滾本項。
+9. 紀錄：DEPLOY START／RESULT 與 Linear 依上方同文回報規則記部署 id、檔案清單、備份路徑、實際啟停時間、新 PID、上線／smoke／還原結果；第一行列不確定事項，未完成照實記階段。
 
 ### Storage Growth Containment V1
 
