@@ -1,3 +1,8 @@
+## 2026-10-15T19:32:50.9925400+08:00 | G8L-171 | START g-gacha-banner-fix-run: fix fixed 「轉蛋開放準備中，暫時無法抽取與兌換」 on gacha draw/exchange screens (專案管家 19:31 defect)
+- Web only: show notice only when actually unavailable per native/server flags; tests; claude-sonnet-5-5 medium review; PUSH START; push fix/G8L-171-gacha-banner; PR into main; RESULT PR#/head. No deploy. Linear 400 cap blocked a new card, so tracked under G8L-171.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1, launch-v162 per-run copy, hidden via Win32_Process Create); review model=claude-sonnet-5-5 effort=medium. Start time 2026-10-15T19:32:50.9925400+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:32:50.457398+08:00 | G8L-112 | PUSH START
 G8L-112: PUSH START，授權一般 push feat/G8L-112-combo-main head c37ce48f1169d1cf828566b84e9c1e5b58841485 至 amadiz1988-boop/ghost-island-rathena，隨後開往 main 的第 1 個整合 PR。MSBuild Release x64 與本輪 tests PASS，full fresh claude-sonnet-5-5 medium review CLEAN，session b7aac6d3-f954-447d-847c-0671cdc3f517。由專案管家合併；本窗無 main push、force push、rebase、merge、prod/DB write、deploy、restart。
 
