@@ -1,3 +1,10 @@
+## 2026-10-15T22:43:47.013+08:00 | G8L-271 | START g271-dash-crash-run dashboard 崩潰修正（子項，高優先）
+
+G8L-271: START g271-dash-crash-run，依專案管家 22:21 裁示（G8L-271 子項，不開新卡）。分支 fix/G8L-271-dashboard-crash from Web origin/main 046599b681530734420d6eeb1c7e185adabe6e7c。範圍：ops/ro-stack/dashboard.mjs reconcileDeferredFarmRestores 計時器接住錯誤＋防重疊、DB pool 佇列上限/逾時調整、dashboard-service.ps1 崩潰後 60 秒內自動重啟。驗收（本機、非正式機）：模擬 pool 滿載程序不退出且 /api/health 回應；模擬程序結束 1 分鐘內自動回來，記秒數。只本機 commit；不 push、不 PR、不部署、不重啟正式機、不碰正式 DB。
+
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T22:43:47.013+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g271-dash-crash-run
+
 ## 2026-10-15T22:43:16.765+08:00 | G8L-171 | NOTE acceptance after DEPLOY RESULT ec4d4489: X 回世界樹 PASS, 代幣不足提示 PASS, 抽一次＋音效光珠 BLOCKED（無法給代幣）（正式工具待補）
 - G8L-171: NOTE acceptance #178 (DEPLOY G8L171-gacha178-20261015-H). Runner: Grok Bot executor. Full timestamp 2026-10-15T22:43:16.765+08:00 (Asia/Taipei). Method per 專案管家 22:15: Playwright on PC, real player path on https://play.g8land.com (login -> 進入遊戲 -> 世界樹 -> 轉蛋), no in-page API calls; 正式工具待補. Identity: jobtest_ TEST_PLAYER (test-player.env), char 150111 GachaFixture2…, g8l_hub. Never rollback.
 - (3a) 代幣不足提示 PASS 4.7 s: wallet 0, hint「轉蛋代幣不足（需要 5）」, 抽 1 次 disabled (was generic「抽取暫時無法使用」before #178).
