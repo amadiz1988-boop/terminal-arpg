@@ -1,3 +1,7 @@
+## 2026-10-15T23:02:46.098+08:00 | G8L-112 | NOTE g179-fix Web PR #179 fd977df6 fresh review CLEAN READY_TO_MERGE
+
+G8L-112: NOTE g179-fix。Closes START 642491fb（PUSH START 3eebbaba）。PR #179 head fd977df6（837ef5a0 修 L2/L3/L4 + merge origin/main 4a80f91d，fast-forward push 成功）。全新審查 claude-sonnet-5-5 medium（Claude Code CLI，hidden WMI，< NUL，strict-mcp-config，no-session-persistence，EXIT 0，fresh context=yes）：VERDICT CLEAN（0H/0M/0L）。L2/L3/L4 皆確認已修，L4 新斷言對舊 05ecaef9 pre-gate 會失敗；需求 1/2/3 在合併樹 PASS；merge 未遺漏 main 內容（diff vs 4a80f91d 僅 7 個 PR 檔案）。L1 依專案管家決定不做。測試：mail-panel 4/4、auction-entry-phase 13/13、service-entry-context 38/38、error-frame 3/3、g171-world-tree-return 4/4；glass-contract 8/9、service-entry-web 55/56 為 G95 app.js pin（main 同樣失敗）；admission 0/21 既知另案。READY_TO_MERGE。報告 E:\codex-task-data\g179-review2\REPORT.md。未合併 PR、未部署、未碰 main、未讀 prod。部署排程由專案管家決定。
+
 ## 2026-10-15T23:04:06.933+08:00 | G8L-184 | MERGE START Web PR #183 head e4d9a679 (正式機單項部署驗收入口 Playwright)
 
 G8L-184: MERGE START Web PR #183 https://github.com/amadiz1988-boop/terminal-arpg/pull/183，branch feat/G8L-184-prod-accept-entry，head e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f，base main 4a80f91d3785059b9884115b3147eae95c5ec6b6。Full timestamp 2026-10-15T23:04:06.933+08:00 (Asia/Taipei)。
