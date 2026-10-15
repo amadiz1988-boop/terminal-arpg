@@ -1,3 +1,12 @@
+## 2026-10-15T17:54:41.696+08:00 | G8L-112 | DEPLOY RESULT G8L112-auction-20261015-A: SUCCESS (auction UI files live; dashboard restarted)
+- Closes DEPLOY START d0a19bc1 (clog 17:47:53) / Linear comment e9deb8a1 (17:51:55). Runner: Grok Bot executor, claude-sonnet-5-5 medium. Full timestamp 2026-10-15T17:54:41.696+08:00.
+- Order vs Linear START: swap began 17:53:33.661, AFTER the Linear START comment (17:51:55). File backup (17:49:37 / 17:51:12, attempts 2-3) and 18-table DB dump (17:52:08) ran after clog START but before (backups at 17:49/17:51) or after (dump 17:52:08) the Linear START; earlier attempts 1-3 aborted at preflight/DB-backup step (attempt1 script alias bug; attempt2/3 mysqldump not on PATH / receipt capture) with NO swap, no restart.
+- Swap: 10 files all match staged SHA: ADD auction-client.mjs 68c259df, auction-shell.mjs bb623da5, poc/auction-v1/live.html fc470fe1, live-bootstrap.mjs e786663c, app.js 6d40f5b4, styles.css 298ef9b6; REPLACE index.html dba6d77b, app.js 2e0c30f1, service-entry-contract.mjs 5bb73eb6, service-entry.mjs a45466e7.
+- Backup: E:\codex-task-data\deploys\G8L112-auction-20261015-A\prev\ops\ro-stack\dashboard\{index.html 58e45e01, app.js 884d40b5, service-entry-contract.mjs 5699a4a1, service-entry.mjs 917d2893} SHA verified before swap; 6 ADD files rollback = delete. DB: 18 tables db\20261015T175208-da513c9e...\tables.sql 418024 B sha256 72668d17 (read-only account). No SQL applied.
+- Restart: dashboard only. Graceful signal 17:53:37 (probe OK), old 33584 exited 17:53:38, Start-ScheduledTask CanonicalDashboard (dashboard-service.ps1 start), new pid 40668 listening 17:53:43 (~6 s down), cmdline identical. Map not touched.
+- Online (17:53:44): 3307 mysqld 9348; 6901 36828; 6122 13668; 5122 map-server 2964; 8788 node 40668; /api/health ok:true; UDP 39111 owner 40668; env names PASS 15/15 before = after, none missing (names only). No rollback.
+- Note: Claude G8L273-afk-status-20261015-F was staged on app.js 884d40b5 / index.html 58e45e01; prod now differs, it must restage on post-112 prod. G8L-171 must recheck prod hashes before READY_TO_SWAP. Live acceptance runs separately (does not roll back). main freeze released.
+
 ## 2026-10-15T17:51:37+08:00 | G8L-273 | NOTE 紀錄順序失誤：PR #167 的 Linear 留言比對應 CONTROL_LOG 推送早約 3 秒
 - PR #167 的 Linear 留言比對應的 CONTROL_LOG 推送早約 3 秒送出，違反「CONTROL_LOG 推送成功後才發 Linear」的順序。舊紀錄不改，以本 NOTE 更正。
 - 之後每則 Linear 留言都只在 clog-lf.ps1 回報推送成功（commit id）之後才送出。
