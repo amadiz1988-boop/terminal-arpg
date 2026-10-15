@@ -1,3 +1,11 @@
+## 2026-10-15T22:21:59.6963674+08:00 | G8L-211 | PUSH START 211-STAT Native
+
+G8L-211：211-STAT Window B Native，依專案管家 21:51 裁示完成修正 2 的 Native 部分。準備推送 amadiz1988-boop/ghost-island-rathena 分支 fix/G8L-211-STAT-native，HEAD efed7063a1ab4d7381551dd5f75451d1746c095b，基底 origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。成功加點存檔並確認後立即匯出該角色，失敗不新增匯出，其餘保留節流。既有 persistent_agent_live_character.revision 與能力及 status_point 同次輸出，Web PR 以此提供 statRevision 並比對 command.resulting_revision。
+
+驗證：combo 同法 MSBuild Release x64 PASS；加點與節流隔離測試 10 情境 PASS；讀模型策略 11 測試及 10 來源檢查 PASS；原版基底可重現缺少立即匯出的測試失敗。Claude Code CLI claude-sonnet-5-5，medium，全新 context，唯讀審查 VERDICT: CLEAN，4 項建議皆 NO_FIX。21:59 配額耗盡後已等待至 22:20 再審查成功。
+
+本次只推分支，NO PR；交由專案管家在 Native #48 後加入 combo。無 main 推送、force push、rebase、PR merge、Web 修改、部署、重啟、正式程式替換或 DB 寫入。正式環境延遲改善 NOT MEASURED。RESULT：C:/Users/Administrator/.codex/worktrees/g211-stat-native-run/RESULT.md。
+
 ## 2026-10-15T22:20:55.7486431+08:00 | G8L-269 | REVIEW START V3B minimap e3fc1eb6
 
 G8L-269: REVIEW START g269 V3B minimap, branch fix/G8L-269-minimap-v3b head e3fc1eb613465a8dbe427d30a38a6c1a5b402391 (base Web origin/main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; 6 files, dashboard app.js/index.html/world-tree-frame.js/world-tree-minimap.css/world-tree-minimap.js/world-tree-v3b.png). User approved V3B 22:20; 專案管家 22:19 proceed. Read-only review, must be CLEAN before merge request; no merge, no deploy.
