@@ -29,6 +29,19 @@ assert.equal(playerFixture.ok, true);
 assert.equal(playerFixture.payload.command, 'item');
 assert.equal('groupId' in playerFixture.payload, false);
 
+// Preserve the deployed G8L-255 registry role alongside main's explicit identities.
+const deployedRole = 'TEST_PLAYER_150111';
+const deployedRegistry = { identities: [{ logicalRole: deployedRole, accountId: 2000170, characterId: 150111, testFlag: true }] };
+const deployedFixture = normalizeTestFixtureCommand({ fixtureRole: deployedRole, command: 'heal' },
+  deployedRegistry, admin, randomUUID());
+assert.equal(deployedFixture.ok, true);
+assert.equal(deployedFixture.accountId, 2000170);
+assert.equal(deployedFixture.charId, 150111);
+assert.equal(normalizeTestFixtureCommand({ fixtureRole: deployedRole, command: 'heal' },
+  { identities: [] }, admin, randomUUID()).status, 403);
+assert.equal(normalizeTestFixtureCommand({ fixtureRole: deployedRole, command: 'heal' },
+  { identities: [{ ...deployedRegistry.identities[0], testFlag: false }] }, admin, randomUUID()).status, 403);
+
 assert.equal(normalizeTestFixtureCommand(request, registry, null, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand(request, registry, { accountId: admitted.accountId }, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand(request, registry, { supportSessionId: randomUUID(), actorAdminId: 'admin' }, randomUUID()).status, 403);
