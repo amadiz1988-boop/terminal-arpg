@@ -1,3 +1,22 @@
+## 2026-10-15T20:28:09+08:00 | G8L-94 | RESULT g94-odin-eye-run: SCOPE_READY
+
+SCOPE.md: C:/Users/Administrator/.codex/worktrees/g94-odin-eye-run/SCOPE.md
+RESULT.md: C:/Users/Administrator/.codex/worktrees/g94-odin-eye-run/RESULT.md
+
+首版提案：沿既有 Native Combat Outlet、live_entity 怪物座標、state SSE／events／position 與私有素材，拆成三個 Web／素材 PR；新增 API、DB table／column、Native binary 變更均無。粗估 3 至 5 個工程日，素材等待與發布排隊另計。UI 設計與所需資料已列於 UI DESIGN — HANDOFF TO CLAUDE OPUS，沒有自行設計 UI。
+
+Review: claude-sonnet-5-5／medium，Claude Code CLI fresh context、hidden、exit 0，modelUsage 已確認。原始 VERDICT=FINDINGS；10/10 DISPOSITIONED：F1 RETURN_TO_USER，F2-F10 FIX_MINIMAL。原始 verdict 保留，沒有宣稱修訂全文取得第二次 CLEAN。證據在本 run evidence/review-result.md、review-output.json、review-disposition-receipt.json；來源與 PR／Linear 快照一併保存。
+
+專案管家待決：
+1. 900ms 是否涵蓋 gameplay 指令 LOG；固定批次先發或 T server-time 同批首發。
+2. 當前 accepted Web／private package lock/version、284 檔來源及 eye reference 權利依據。
+3. 既有 lineage／髮色／武器缺層降級是否接受；完整外觀擴充另估。
+4. Opus 設計更新與單一整合／發布 owner，接在 G211 收束後。
+
+發布 gate：以選定 Native exe／schema／exporter runtime 確認 combatOutlet.available=true、新鮮 HIT／KILL 與同圖怪物座標；之後 Native 換檔重驗受影響接點。private asset admission、正式 TEST_PLAYER Desktop／Mobile 與 live latency 仍未驗收。
+
+本 run 僅文件／來源查核與指定回報；產品程式、branch、產品 commit/push/PR、Production 讀寫、DB connection/write、swap/deploy/restart 均無。TESTS/BROWSER/LIVE/DEPLOYMENT=NOT_RUN。SCOPE_READY 只代表範圍可交付，功能尚未上線。
+
 ## 2026-10-15T20:10:45.483+08:00 | G8L-273 | NOTE acceptance after DEPLOY RESULT b94bb8f5: 掛機中/待機中 PASS, 補給中 NOT_OBSERVED
 - G8L-273: NOTE acceptance. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:10:45.483+08:00. Account jobtest_wk1630b / char 150120 (150119 left alone for the gacha run; password not printed). play.g8land.com, desktop 1280 + phone 390 full-size.
 - 20:04:25 pressed 玩家狩獵. Sampled /api/state (lean) every ~2.5 s, ~100 samples over 20:04–20:10: running/runtimePhase always consistent with label (IDLE->待機中, AUTO_FARM->掛機中); no flip to 待機中 during AUTO_FARM. #status read 掛機中 while farming and 待機中 at hub (phone 20:09:34 掛機中, 20:10:23 待機中).
