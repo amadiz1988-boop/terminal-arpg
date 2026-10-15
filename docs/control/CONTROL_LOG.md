@@ -1,3 +1,6 @@
+## 2026-10-15T16:37:33+08:00 | G8L-270 | START g270-remove-claim-player-control
+使用者 16:36：掛機一律由伺服器執行，沒有「玩家控制」模式。專案管家核准，排在 G8L-268 之前。1) Web 移除 #canaryClaim 按鈕、actCanary('claim_agent') handler 與所有「玩家控制」／「指定掛機」用語。2) 動 claim_agent／canary 後端前先 grep Web、Native（main e57b8b82）、測試 harness、驗收腳本（含 Codex jobtest_）的依賴；有依賴則保留後端只移 UI 並列出，無依賴則同 PR 移除。分支 fix/G8L-270-remove-claim-player-control 自 Web main 3548b590。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行（patch prod 自身副本，不與 Codex 211 重疊）。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T16:36:30+08:00 PUSH START G8L-251 contract doc BG recipients
 - model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:36:30+08:00。review model=claude-sonnet-5-5 effort=medium，fresh-context Claude Code session 17a45943-368d-492f-8cc5-f24e0f9ed26e，VERDICT: CLEAN，exit 0，modelUsage 僅 claude-sonnet-5-5。
 - Web branch docs/G8L-251-bg-recipients，base origin/main 3548b5900c297058862526686abed36bcf54f3f7，head 6b498c671465ea7bcac60d889bc8d06fd54515f5。只改 docs/RO_CHAT_CHANNEL_AND_VOICE.md，新增 11 行。
