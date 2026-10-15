@@ -1,3 +1,12 @@
+## 2026-10-15T21:23:34.579+08:00 | G8L-274 | NOTE 274-B acceptance after DEPLOY RESULT 0605e92f: 玩家狩獵 from idle PASS, butterfly wing PASS, 補給中 FAIL (still shows 待機中)
+- G8L-274: NOTE acceptance, char 150120 (jtwk1630b). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:23:34.579+08:00. Never rollback; defect recorded, service alive.
+- (3) Idle 玩家狩獵: 待機中 at World Tree, button enabled; click 21:17:06 -> configure_supply_policy, world_map_teleport, start_farm all CONFIRMED; screen 掛機中 on 普隆德拉原野 08 after 6.6 s. PASS.
+- (2) Butterfly wing while 掛機中 on prt_fild08: stop_farm CONFIRMED 21:22:52.624, then use_item CONFIRMED 21:22:53.481; screen 待機中 after 2.6 s at 伊格德拉希爾(世界樹); live_status agent_mode=PERSISTENT_IDLE; 玩家狩獵 enabled. PASS.
+- (1) 補給中: FAIL. Supply threshold set to 100 (UI) at 21:18:23; two real supply trips (live_status runtime_phase NAVIGATING, map g8l_hub, at 21:18:23.760 rev 207 and 21:19:42.015 rev 213, each ~1.3 s) but the screen showed 待機中 both times, never 補給中. Threshold set back to 10 at 21:20:58 (UI); char back to 掛機中.
+- SSE sample (DB NAVIGATING updated_at -> screen change, box/PC clocks not cross-calibrated): 0.52 s and 0.54 s; the label shown was 待機中, not 補給中. Read-only DB poll E:\codex-task-data\deploys\G8L274B-175\poll-150120.tsv.
+- Likely cause (unverified): the new 補給中 mapping reads target_rules._pendingFarmSwitch at the live revision; during this M1 supply trip that receipt is not present, so it falls back to standby. Needs a follow-up fix.
+- Screenshots (box) /workspace/g274b-accept/: c1-idle-start-farming desktop1280+phone390, c3-wing-before/after desktop1280 + after phone390, c0-idle-before desktop1280. No 補給中 shot (state never shown).
+
 ## 2026-10-15T21:23:18.8494396+08:00 | G8L-271 | RESULT g-pets-hide-run Phase B NO_CODE_CHANGE_REQUIRED
 
 # G8L-271 Phase B
