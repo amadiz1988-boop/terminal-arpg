@@ -1,3 +1,11 @@
+## 2026-10-15T18:49:19.539+08:00 | G8L-171 | DEPLOY START G8L171-switch-20261015-B gacha switch: PERSISTENT_AGENT_GACHA_ENABLED=1 in prod map-launcher.ps1, single item, graceful map restart only
+- G8L-171: DEPLOY START G8L171-switch-20261015-B (專案管家 18:35 decision). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:49:19.539+08:00. main frozen until DEPLOY RESULT.
+- Gate: control-log checked; no open DEPLOY START or MERGE START (last G8L-112 DEPLOY RESULT 18:36:25.983).
+- Swap list (MODIFY): ops\ro-stack\map-launcher.ps1, loaded by GhostIslandRO-CanonicalMap task at map start. Prod own copy 2F945EAD (rechecked 2026-10-15T18:49:19.539+08:00, no drift) + 1 line after the paMap env loop: Set-Item -Path 'env:PERSISTENT_AGENT_GACHA_ENABLED' -Value '1'. Staged 909BBBFE, LF preserved, no BOM. Read by native persistent_agent.cpp:12384 (== "1"); string present in running map-server.exe.
+- Review: claude-sonnet-5-5 medium fresh, VERDICT CLEAN 18:44:36 (session 60a02c43). First review 18:37 BLOCKING was a false negative (searched prod tree only, not native source); rerun with source paths.
+- Backup: E:\codex-task-data\deploys\G8L171-switch-20261015-B\prev\ops\ro-stack\map-launcher.ps1. Rollback = copy back + graceful map restart. No DB, dashboard untouched.
+- Restart: detached hidden E:\codex-task-data\deploys\G8L171-switch-20261015-B\restart171B.ps1 (own log restart-log.txt): probe, swap, graceful console signal to map pid 52584 (session 0, via same-principal one-shot task), wait exit, CanonicalMap task Ready -> Start-ScheduledTask, verify one map-server. No hard kill.
+
 ## 2026-10-15T18:36:25.983+08:00 | G8L-112 | DEPLOY RESULT G8L112-entryfix-20261015-A: SUCCESS (2 static files live; no restart)
 - G8L-112: DEPLOY RESULT. Closes DEPLOY START clog `0fcac088` / Linear `5b7734f8` (18:35:35.556). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:36:25.983+08:00. main unfrozen.
 - Recheck right before swap 18:36:05: prod bb623da5 / e786663c, no drift. Backups hash-verified: E:\codex-task-data\deploys\G8L112-entryfix-20261015-A\prev\ops\ro-stack\dashboard\auction-shell.mjs, ...\prev\ops\ro-stack\dashboard\poc\auction-v1\live-bootstrap.mjs.
