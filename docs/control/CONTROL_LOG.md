@@ -1,3 +1,8 @@
+## 2026-10-15T15:39:33+08:00 NOTE G8L-171 add conf/persistent_agent_commands.json to the gacha set (專案管家 15:39)
+- Approved: the set now includes conf/persistent_agent_commands.json. At deploy time: back up prod's own copy first, then merge in only d7af7b5c's 2 commands (service_gacha_draw, service_gacha_redeem) and keep everything else in that file unchanged. Do not overwrite it with d7af7b5c's whole file.
+- Reason: prod's copy has no gacha commands today, so gacha enqueue would be rejected.
+- Planning entry only: prod read-only, nothing deployed or edited. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:39:38+08:00 DEPLOY START G8L-260 G8L260-starter-kit-20261015-A：#149 新手禮包（b0c1fc96），1 檔＋dashboard 優雅重啟
 - 前置：control-log 最新 DEPLOY 為 G8L-117 15:32:38 RESULT，無進行中 DEPLOY START／RESTART-LOCK。專案管家 15:37 指示（使用者常設授權）。
 - 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs。原因 = 新角色起始物品改為 Knife 1201（右手）、Cotton Shirt 2301（身體）、紅色藥水 501×88、601×8、602×8，移除舊新手箱 23484 與 Kafra 券 7060×30（使用者 15:08 已同意），新角色 zeny=8888。載入：dashboard.mjs 以 ES module import，需重啟 dashboard。
