@@ -126,10 +126,9 @@ assert.match(
 );
 assert.match(webCanarySource, /farmRunning === null/);
 assert.match(webCanarySource, /farmRunning === true/);
-assert.match(appSource, /if \(status\.farmRunning === false\) return '狀態：已停止';/);
 assert.match(appSource, /state\.running\s*\?\s*'掛機中'\s*:\s*'已停止'/s);
-assert.match(appSource, /status\.actions\?\.startFarm !== true/);
-assert.match(appSource, /status\.actions\?\.stopFarm !== true/);
+// G8L-270: the player Web never polls the controller route; status comes from /api/state only.
+assert.doesNotMatch(appSource, /syncControllerStatus|applyControllerUi|\/controller\b|canaryPanel|canaryClaim/);
 assert.equal(stoppedUi.statusLabel === '已停止' && runningUi.statusLabel === '自動戰鬥中', true);
 
 console.log('AUTO_FARM_BROWSER_STATE_RECONCILIATION_PASS');

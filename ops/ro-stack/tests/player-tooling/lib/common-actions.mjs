@@ -54,7 +54,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       document: { visibilityState: 'visible', activeElement: null }, window: {}, loadSkillTrees: async () => {} });
     bindings.noops.push('playCombatSound', 'reportWebPresence', 'restartCombatDelivery', 'restartStatePolling',
       'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderOnboarding', 'renderJobQuest', 'renderEden',
-      'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'applyControllerUi', 'renderInventory',
+      'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'renderInventory',
       'completeLatencyInteraction');
     Object.assign(bindings.fixedReturns, { beginLatencyInteraction: null, combatStreamAvailable: false });
     for (const selector of ['#tab', '#inventory', '#equipment', '#skills', '#hunt', '#worldMapOverlay', '#inventoryTotal',
@@ -64,18 +64,17 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     const response = { ...stateAfter(), startedAt: Date.now(), running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0 };
     const interest = tab === 'hunt' ? 'COMBAT_PAGE' : 'INVENTORY_PAGE';
     const exchanges = tab === 'hunt' ? [] : [
-      { request: { url: `/api/state?view=full&interest=${interest}`, method: 'GET', body: null }, response },
-      { request: { url: '/api/ro/agents/1/controller', method: 'GET', body: null }, response: { available: true, revision: 11 } }];
+      { request: { url: `/api/state?view=full&interest=${interest}`, method: 'GET', body: null }, response }];
     definitions.push({ actionId: tabAction.id, sourceHash: tabAction.sourceHash, status: 'READY', name: `玩家頁籤 ${tab}`, group: 'navigation',
       declarations: [...stateDeclarations, 'ObservationInterest', 'currentWebInterest', 'refresh', 'refreshOnce', 'taskInProgress',
-        'duration', 'optimisticItemActions', 'setInventory', 'syncControllerStatus'], bindings,
+        'duration', 'optimisticItemActions', 'setInventory'], bindings,
       initialize: `const button=$('#tab'); button.dataset.tab='${tab}';
         document.querySelectorAll=()=>[button,$('#inventory'),$('#equipment'),$('#skills'),$('#hunt')];
         document.querySelector=()=>button;`, exchanges,
       stateChecks: [{ expression: `$('#${tab}').classList.contains('active')`, equals: true },
         { expression: 'currentWebInterest()', equals: interest },
         ...(tab === 'hunt' ? [] : [{ expression: 'inventoryItems[0].inventoryGeneration', equals: 8 },
-          { expression: "$('#inventoryTotal').textContent", equals: '1 種' }, { expression: 'controllerState.revision', equals: 11 }])],
+          { expression: "$('#inventoryTotal').textContent", equals: '1 種' }])],
       evidenceLimit: '頁籤本機呈現及權威狀態投影；presence／音效／DOM繪製與其他排程另列未涵蓋' });
   }
   for (const action of inventory.actions) {

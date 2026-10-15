@@ -1,6 +1,5 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
-window.getServiceEntryIdentity = () => lastState?.character?.charId ?? controllerState?.charId;
-window.getServiceEntryController = () => controllerState;
+window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
@@ -5331,7 +5330,7 @@ async function pollLivePosition() {
   if (!authenticated) return;
   const interval = positionPollInterval();
   if (!interval) return;
-  const id = Number(lastState?.character?.charId ?? controllerState?.charId);
+  const id = Number(lastState?.character?.charId);
   if (
     !positionInFlight &&
     Number.isSafeInteger(id) &&
@@ -5798,7 +5797,7 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
 function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
   // Native exports learned rows only. Missing Basic at level zero is an unknown
   // hint, so permit an explicit request; the existing Native route decides it.
-  const firstBasic = agentOwnsCharacter() && skill.handle === 'NV_BASIC' &&
+  const firstBasic = skill.handle === 'NV_BASIC' &&
     Number(skill.id) === 1 && live === undefined && level === 0;
   const upgradable = Number(live?.upgradable ??
     (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
@@ -8819,13 +8818,8 @@ async function refreshOnce(full, latencyTrace = null) {
       : state.running
         ? '掛機中'
         : '已停止';
-    // The OpenKore-derived button state must not fight the authoritative
-    // SERVER_AGENT controller state: while the agent owns the character,
-    // applyControllerUi() is the only writer of these buttons.
-    if (!agentOwnsCharacter()) {
-      $('#start').disabled = activeTask || state.running;
-      $('#stop').disabled = activeTask || !state.running;
-    }
+    $('#start').disabled = activeTask || state.running;
+    $('#stop').disabled = activeTask || !state.running;
     $('#automationNotice').textContent = activeTask
       ? '目前正在執行任務，完成後會自動恢復掛機。'
       : '';
@@ -8858,7 +8852,6 @@ async function refreshOnce(full, latencyTrace = null) {
     setLoot(state.items);
     setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
     syncGrindTargetSummary(state.grindTarget);
-    void syncControllerStatus(state.character?.charId);
   } catch (error) {
     if (/登入/.test(error.message)) {
       show($('#auth'));
@@ -8909,10 +8902,8 @@ function applyGameEntryLeanState(incoming) {
   currentRunning = Boolean(state.running);
 
   $('#status').textContent = state.running ? '掛機中' : '已停止';
-  if (!agentOwnsCharacter()) {
-    $('#start').disabled = Boolean(state.running);
-    $('#stop').disabled = !state.running;
-  }
+  $('#start').disabled = Boolean(state.running);
+  $('#stop').disabled = !state.running;
   $('#automationNotice').textContent = '';
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived, {
@@ -9313,160 +9304,6 @@ async function dismissPersistentLife() {
   }
 }
 
-// --- Web <-> SERVER_AGENT canary control surface ---------------------------
-// The browser renders the authoritative controller of the character and may
-// only emit the fixed W1 intents. It never decides ownership and never sends
-// raw commands.
-let controllerState = null;
-
-function agentOwnsCharacter() {
-  return (
-    controllerState?.available === true &&
-    controllerState.controller === 'SERVER_AGENT'
-  );
-}
-
-// Player-facing automation status. This is presentation only: it maps the
-// existing authoritative SERVER_AGENT live phase / agent mode onto natural
-// language and never invents a second automation-state model. When every
-// automation-control field is unresolved the caller hides the strip instead of
-// exposing internal control-plane labels.
-const playerAutomationPhaseLabels = Object.freeze({
-  AUTO_FARM: '自動戰鬥中',
-  RECOVERING: '恢復中',
-  RESPAWNING: '等待復活',
-  SUPPLY: '前往補給',
-  RETURN_TO_FARM: '前往掛機地圖',
-  NAVIGATING: '前往掛機地圖',
-  DEAD: '等待復活',
-  RELEASING: '停止中',
-  IDLE: '已停止',
-});
-const playerAutomationModeLabels = Object.freeze({
-  AUTO_FARM: '自動戰鬥中',
-  AUTO_QUEST: '任務進行中',
-  RECOVERING: '恢復中',
-  DEAD: '等待復活',
-  NAVIGATING: '前往掛機地圖',
-  PERSISTENT_IDLE: '已停止',
-});
-
-function playerAutomationStatus(status) {
-  if (!status || status.available !== true) return null;
-  // OPENKORE ownership is not a player-relevant automation state in this
-  // control surface; the existing 掛機 status line already covers it.
-  if (status.controller !== 'SERVER_AGENT') return null;
-  if (status.farmRunning === false) return '狀態：已停止';
-  const live = status.liveStatus;
-  const phase = typeof live?.phase === 'string' ? live.phase.trim() : '';
-  const phaseLabel = phase ? playerAutomationPhaseLabels[phase] : null;
-  if (phaseLabel) return `狀態：${phaseLabel}`;
-  const mode =
-    typeof status.agentMode === 'string' ? status.agentMode.trim() : '';
-  const modeLabel = mode ? playerAutomationModeLabels[mode] : null;
-  return modeLabel ? `狀態：${modeLabel}` : null;
-}
-
-// Player-facing reason when an automation intent is not currently accepted.
-// Presentation only: the authoritative eligibility still comes from the
-// server-side controller status. Internal blocker codes never reach the UI.
-function playerAutomationBlockedReason(status) {
-  const blockers = status?.actionBlockers ?? {};
-  if (blockers.startFarm === 'farm_target_unresolved')
-    return '此角色尚未設定伺服器可受理的掛機地圖，請先使用彩虹橋選擇地圖。';
-  if (blockers.startFarm === 'task_already_active') return '掛機正在進行中。';
-  if (blockers.startFarm === 'rollout_not_allowlisted')
-    return '此角色目前尚未開放自動掛機。';
-  if (blockers.stopFarm === 'nothing_to_stop') return '目前沒有進行中的掛機。';
-  return '目前無法受理新的掛機指令。';
-}
-
-function applyControllerUi(status) {
-  const panel = $('#canaryPanel');
-  if (!panel) return;
-  if (!status) {
-    panel.hidden = true;
-    return;
-  }
-  const badge = $('#controllerBadge'),
-    notice = $('#canaryNotice');
-  const canaryView = status?.available === true && status.canary === true;
-  const playerStatus = playerAutomationStatus(status);
-  // Keep the main status in sync with the same authoritative controller phase
-  // shown in this panel. Legacy session.running stays false for PA-owned play.
-  if (playerStatus) $('#status').textContent = playerStatus.slice('狀態：'.length);
-  // AFK is server-run only: the strip never renders a mode label or a claim
-  // action, so it stays hidden and collapsed.
-  panel.hidden = true;
-  badge.hidden = true;
-  badge.textContent = '';
-  // Debug/admin instrumentation only: raw fields stay off the visible surface
-  // but remain available to runtime diagnostics and the admin API.
-  badge.dataset.available = status?.available === true ? '1' : '0';
-  badge.dataset.controller = status?.controller ?? 'UNAVAILABLE';
-  badge.dataset.agentMode = status?.agentMode ?? '';
-  badge.dataset.runtimeState = status?.runtimeState ?? '';
-  badge.dataset.ownershipState = status?.ownershipState ?? '';
-  const live = status?.liveStatus ?? null;
-  badge.dataset.runtimePhase = live?.phase ?? '';
-  badge.dataset.liveFresh = live?.fresh === true ? '1' : '0';
-  badge.dataset.liveSource = live?.source ?? '';
-  badge.dataset.liveReason = live?.reason ?? '';
-  badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
-  $('#start').textContent = '玩家狩獵';
-  $('#stop').textContent = '角色自主';
-  if (!canaryView) {
-    notice.textContent = '';
-    return;
-  }
-  if (status.controller === 'SERVER_AGENT') {
-    $('#start').disabled = status.actions?.startFarm !== true;
-    $('#stop').disabled = status.actions?.stopFarm !== true;
-    const liveText = !live
-      ? '　即時狀態：等待同步。'
-      : live.fresh
-        ? `　即時：${playerAutomationPhaseLabels[live.phase] ?? live.phase}${live.map ? ` @ ${live.map} (${live.x}, ${live.y})` : ''}　HP ${live.hp}/${live.maxHp}　補給品 ${live.supplyItemAmount}`
-        : `　即時狀態：${
-            live.reason === 'live_status_not_resident'
-              ? '狀態同步中（顯示最後儲存值）'
-              : '狀態更新延遲（顯示最後儲存值）'
-          }`;
-    notice.textContent =
-      (status.actions?.startFarm === true
-        ? '角色由系統托管，掛機指令會交由伺服器執行。'
-        : playerAutomationBlockedReason(status)) + liveText;
-  }
-}
-
-async function syncControllerStatus(charId) {
-  const id = Number(charId);
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    controllerState = null;
-    applyControllerUi(null);
-    return null;
-  }
-  try {
-    controllerState = await api(`/api/ro/agents/${id}/controller`);
-  } catch (error) {
-    if (error.status === 404) {
-      // Dashboard server predates the canary controller route: behave exactly
-      // like before this feature and do not show a misleading error badge.
-      controllerState = null;
-      applyControllerUi(null);
-      return null;
-    }
-    controllerState = {
-      available: false,
-      unavailableReason: 'agent_status_unavailable',
-    };
-    console.error('SERVER_AGENT_CONTROLLER_STATUS_FAILED', error);
-  }
-  applyControllerUi(controllerState);
-  return controllerState;
-}
-
-// ---------------------------------------------------------------------------
-
 async function enterGame(latencyTrace = null) {
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   resetCompletedQuestSection();
@@ -9531,18 +9368,8 @@ async function act(action) {
       latencyTrace,
     });
   try {
-    try {
-      await postAutomation();
-      await refresh({ full: true });
-    } catch (error) {
-      // The Persistent Agent bumps its ownership revision while settling a
-      // claim, so the first CAS can legitimately be stale. Re-read the
-      // authoritative revision and retry the same intent exactly once; the
-      // server still owns the decision.
-      if (error.message !== 'stale_revision' || !agentOwnsCharacter()) throw error;
-      await syncControllerStatus(lastState?.character?.charId);
-      await postAutomation();
-    }
+    await postAutomation();
+    await refresh({ full: true });
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
     $('#status').textContent = {
