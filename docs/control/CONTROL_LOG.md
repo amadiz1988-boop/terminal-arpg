@@ -1,3 +1,6 @@
+## 2026-10-15T14:19:29+08:00 RESULT G8L-197 OAuth 登入：PASS（使用者 14:18 定案）
+- 判定標準：/auth/google、/auth/discord 跳到提供者登入頁即算通過；真實登入由使用者用自己的帳號測。實測（14:0x）：https://play.g8land.com/auth/google → 303 accounts.google.com，/auth/discord → 303 discord.com/oauth2/authorize；PID 45668 環境檢查 PASS（15 個必要名稱全到）。Per 專案管家 14:18。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:18:33 UTC+8 | G8L-211 | MERGE START：#120 CLEAN 9dc09e10 READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 MERGE START，STATUS=READY_TO_MERGE。
