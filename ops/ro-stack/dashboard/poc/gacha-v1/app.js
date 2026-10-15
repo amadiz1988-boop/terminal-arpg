@@ -654,4 +654,4 @@ applyVolume();
 // ---------- minimize / close (World Tree service window titlebar behaviour) ----------
 $('#minBtn').onclick = () => { if (busy) return; const w = $('#win'), m = !w.classList.contains('minimized'); w.classList.toggle('minimized', m); $('#minBtn').setAttribute('aria-label', m ? '還原' : '最小化'); shockScale(); };
 // In the Dashboard this returns to the World Tree page (dashboard app.js handles ?return=world-tree).
-$('#closeBtn').onclick = () => { if (busy) return; if (LIVE) { bgm.pause(); location.assign('/?return=world-tree'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };
+$('#closeBtn').onclick = () => { if (busy && !$('.gr-show')) return; if (LIVE) { bgm.pause(); location.assign('/?return=world-tree'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };
