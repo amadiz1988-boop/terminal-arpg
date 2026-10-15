@@ -1,3 +1,10 @@
+## 2026-10-15 10:03:56 +08:00 | G8L-223 | 戰鬥觀察契約最小適配與最終 head 驗證 START
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run。
+PR #24 已開為 Draft，初始 head c4b3259d10dd3e187db6a27e79f7db752a4422b4。完整本機 CI：main 9aa972404f494bb1a5a72eb4d6769ae3849215c8 為 95 入口、68 PASS／27 FAIL；候選為 96 入口、68 PASS／28 FAIL。唯一新增失敗為 report_melee_hit 歷史逐字相等守衛，已限定只接受 melee_hits++ 後唯一 chase reset，其他 HP／Life bytes 原比較保留，修正後 SQL 69 checks PASS。
+新 head 427b02065b764c64057e1437589e496e2822a9bc，只新增一筆測試契約修正 commit，Native 產品 source 零額外變更。將一般 push 更新 PR，final-head Native 建置重新排隊取 native-build.lock，MSBuild /m:2 /p:CL_MPCount=2；沿用未變測項有效收據，重跑受影響 SQL 契約與 G8L-197 prospective integration chase。
+fresh-context exact-final-head 獨立複審完成且 CLEAN 後，再同步 MERGE START，停 READY_TO_MERGE。main 在開工後合入 G8L-197 至 975aaf43abdcc179aada4d234892a3163ce2351f，三方整合無衝突，額外檢查交互；完整 CI 比較明記固定開工基準。禁止合併、部署、main／force push、保護修改、auto-review bypass、PR #104 操作；7fa090c9 發佈分支未建立。此 START push 與 Linear 同步成功後才產品 push；保留全部舊紀錄。
+
 ## 2026-10-15 10:00 +08:00 | G8L-198 | START 依管家 admission 接續 Native EXP 修正
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未獨立量測。
