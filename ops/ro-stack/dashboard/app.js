@@ -11494,7 +11494,9 @@ async function returnToWorldTreePage() {
     $('#characterSelectError').textContent = error.message;
     return;
   }
-  document.querySelector('[data-tab="quests"]')?.click();
+  document.querySelector('[data-tab="quests"]')?.dispatchEvent(
+    new CustomEvent('click', { detail: { worldTreePageOnly: true } }),
+  );
 }
 const initialEntryTrace = beginLatencyInteraction('initial_entry', {
   startedAt: 0,
