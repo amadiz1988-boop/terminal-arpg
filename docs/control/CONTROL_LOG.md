@@ -1,3 +1,10 @@
+## 2026-10-15 09:38:01 +08:00 | G8L-223 | 150039 MAP_EXIT_PORTAL 目標失效迴圈修正 START
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run，依本次派工與 launch-v162.ps1。
+範圍：已讀 Linear 全文與全部留言；依 2026-10-14 21:19 留言，補給路線已歸 G8L-225，本輪僅修正 150039 MAP_EXIT_PORTAL 迴圈。從 Native 最新 main 建立 fix/G8L-223 分支，查明根因 file:line、最小修正及測試，完成本機 CI 與 main 對照。Native 編譯先取 E:/codex-task-data/native-build.lock，MSBuild /m:2 /p:CL_MPCount=2。
+驗收終點：開 PR、fresh-context exact-head 獨立複審；CLEAN 後置頂同步 MERGE START 至 control-log 與 Linear，停 READY_TO_MERGE。若涉及遊戲內容或數值決策，交專案管家。僅記錄 7fa090c9 發佈分支需求，不自行建立。
+禁止合併、部署、force push、main push、修改保護、繞過 auto-review、操作 PR #104、修改秘密或正式控制檔。START 一般 push 並同步 Linear 成功後才進行產品 push。保留全部舊紀錄。
+
 ## 2026-10-15 09:38 UTC+8 | G8L-211 | g211-release-verify-run START 獨立複審與隔離實測
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-release-verify-run。設定依派工及 launch-v162.ps1，服務端未另量測。
