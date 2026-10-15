@@ -1,3 +1,10 @@
+## 2026-10-15T14:38:54+08:00 MERGE START G8L-244 Native PR #35 (ghost-island-rathena) social_voice 語音契約（15 秒上限）
+- Head 422e77f2（feat/G8L-244-voice-contract）= fc16d98 + 15 秒共用設定（5c69fb2、73eab08）+ merge Native main 688332ff（無 rebase）。回條鏈 public/party/whisper/global/guild/voice 並存、每函式單一定義；修正 ShowStatus 未跳脫換行（C2001）。
+- 上限：conf/voice_limits.json pa_voice_max_duration_ms=15000（使用者 13:16 定案），缺值退回 15000；0 或超過即拒（VOICE_DURATION_EXCEEDS_MAX）；harness 檢查等於 Web 共用設定 fixture。
+- 完整編譯 MSBuild rAthena.sln Release x64 exit 0（native-build.lock）。harness public 32、party 18、system-message 21、whisper 26、guild 22、voice 31、Test-PaCommandContract 890 全 PASS。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN。
+- 依賴：Web #139 已合併，VOICE_NATIVE_LIVE_VERIFIED=false 維持關閉，本 PR 上線＋prod is_test 實測後才開。Native 實測 NOT_RUN。Native 聊天順序最後一張；表情 Native 收據 PR 之後另開。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:37:37+08:00 NOTE G8L-259 補上慢資源清單（專案管家 14:37）
 - 重新載入：DOMContentLoaded 4.11 秒，load 7.75 秒，共 155 個資源。
 - 最慢的 5 個都是小檔，各約 3.6 秒：/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png、login-background-lofi-07-wide-poring-2.png、login-background-lofi-07-wide-poring-1-patch.png、/game-background.js?v=glass-v1、/mobile-nav.js?v=g108-v4。
