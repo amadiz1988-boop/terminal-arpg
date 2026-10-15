@@ -5385,14 +5385,31 @@ function closeStateStream() {
   stateStream?.close();
   stateStream = null;
 }
-function openStateStream() {
+// G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
+// the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
+const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
+  getState: () => lastState,
+  apply: (partial) => void refresh({ full: false, pushed: partial }),
+  fullState: (body) => void refresh({ full: false, pushed: body }),
+  flashSupply: () => afkLabelHold?.flash(),
+  reconnect: (id) => reopenStateStream(id),
+});
+function reopenStateStream(lastId) {
+  closeStateStream();
+  openStateStream(lastId);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && stateStream) reopenStateStream(stateDeltaClient?.lastId() ?? null);
+});
+function openStateStream(lastId = null) {
   const interest = currentWebInterest();
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
     return;
   const stream = new EventSource(
-    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}`,
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}` +
+      (lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5400,7 +5417,19 @@ function openStateStream() {
     stateStreamSeenAt = Date.now();
     stateStreamRetryMs = 2_000;
   };
-  stream.addEventListener('heartbeat', seen);
+  stream.addEventListener('heartbeat', (event) => {
+    seen();
+    try {
+      stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
+    } catch {}
+  });
+  for (const type of ['full', 'delta', 'resync'])
+    stream.addEventListener(type, (event) => {
+      seen();
+      try {
+        stateDeltaClient?.handle(type, JSON.parse(event.data));
+      } catch {}
+    });
   stream.addEventListener('state', (event) => {
     seen();
     try {
@@ -5414,7 +5443,7 @@ function openStateStream() {
     stateStreamRetryTimer = setTimeout(() => {
       stateStreamRetryTimer = null;
       if (authenticated && !$('#game').classList.contains('hidden'))
-        openStateStream();
+        openStateStream(stateDeltaClient?.lastId() ?? null);
     }, stateStreamRetryMs);
     stateStreamRetryMs = Math.min(stateStreamRetryMs * 2, 300_000);
   };
@@ -6548,10 +6577,16 @@ function afkStatusLabel(state, activeTask = false) {
 // three AFK labels and skips identical writes so the bar never flickers.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
 function setAfkStatus(label) {
-  const element = $('#status');
-  if (!element || !afkStatusLabels.includes(label)) return;
-  if (element.textContent !== label) element.textContent = label;
+  if (!afkStatusLabels.includes(label)) return;
+  if (afkLabelHold) afkLabelHold.show(label);
+  else writeAfkStatus(label);
 }
+function writeAfkStatus(label) {
+  const element = $('#status');
+  if (element && element.textContent !== label) element.textContent = label;
+}
+// 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
+const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus });
 function setSupplyCycle(settings, live, inventory = []) {
   supplyCycleSettings = settings;
   const runtime = live?.supplyCycle,
