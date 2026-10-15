@@ -1,3 +1,27 @@
+## 2026-10-15T10:15:49+08:00 | G8L-207 | MERGE START 傳送持久契約移植與驗證
+
+model=gpt-6.1-sol；effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g207-push-run。
+
+交件狀態 READY_TO_MERGE，SOURCE_REVIEW=CLEAN，HOSTED_CI_GATE=BLOCKED，MERGED=NO，DEPLOYED=NO。本筆為專案管家後續合併交接紀錄；本執行者依08:24禁令停止，不使用gh pr merge或本機憑證合併。
+
+PR #25：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/25，open、draft=false、merged=false。分支 fix/G8L-207-teleport-durable-ack；完整head 431a1000fed7f3056da14f343bd1160b223302d3，connector與ls-remote相同。base main 975aaf43abdcc179aada4d234892a3163ce2351f，含派工9aa972404f494bb1a5a72eb4d6769ae3849215c8。新分支預先ls-remote確認不存在，普通merge保留eade537d五提交，無文字衝突；追加fix為普通fast-forward push。最終24檔、691新增／101刪除，無遊戲內容或數值決策。
+
+eade537d9bcfc14d2c2f15eb50c4fb0454d6e68a已git cat-file核實；來源clone C:/Users/Administrator/.codex/worktrees/native-split-2014-207-run/native；父82b9203a480765b562099bdac0ec678d8a572a01。完整commit內容、原patch、移植patch、父鏈存ci-output/git-evidence.json、source-commit.patch、original-207.patch與final-product.patch。
+
+fresh-context reviewer 01a13d49-3151-78b2-9a86-1b50964377f5，fork_context=false。原19檔完整review NOT_CLEAN，F1腳本registry保存、F2舊marker遮蔽legacy ACCEPTED、F3char結果通知均FIX_MINIMAL；8檔定向delta逐項CLOSED_SOURCE，最終exact head VERDICT=CLEAN。兩份原報告保留，沒有自動重開完整review。Reviewer已完成關閉。
+
+驗證：main、初版、最終head Release x64全solution均exit0，相同CL=/utf-8、MSBuild /m:2 /p:CL_MPCount=2，native-build.lock內執行。最終17項16PASS／1基準既有FAIL；新增exit失敗0。PA848 source checks／175 C++ cases、registry8情境、authority read／reconnect、map attach7項、g138、結果通知、編碼兩端各18 checks PASS。stuck-farm-switch在main缺G197 doubles，最終新增error signature=0，NO_FIX；GoalBlocked main與初版均SAFE_IDLE_WITHOUT_REASON，最終相依source/hash不變沿用同run證據，NO_FIX。沒有宣稱完整offline CI全綠。
+
+隔離真MariaDB 13407，正式C++ saver與SQL library、SQL doubles=0：共同commit、故障rollback、lost ACK、receipt、migration冪等／backup／永久fence、MyISAM拒收、近32KiB ACK、自身TOOL中止rollback PASS；新增舊marker與legacy未知指令fence、真正UDP PA_RESULT_V1收到時SQL CONFIRMED PASS。四個歷史g138 wrapper共用同DB driver，覆蓋計一組。自有DB正常shutdown exit0；初版與最終native-build.lock已finally釋放。完整rAthena runtime未啟動。
+
+最終hosted9個workflow均failure；MSVS run38669885256，job116210268148無steps，log404 BlobNotFound，根因UNKNOWN【資料不足，無法確認】。不以本機PASS取代hosted、不繞auto-review或gate；管家依GitHub gate用連接器決定後續，這筆MERGE START不授權bypass。正式DB ENGINE／alias、維護migration、完整runtime、Browser／Live Player、Linux/其他compiler矩陣、部署、Production仍UNKNOWN或NOT_RUN。legacy extracted tail仍保留split-save風險反例；本輪未宣稱正式durability接受完成。
+
+初版START d3d1ca3054dc20b857d017958f5b2739e039f209／Linear b606b764-a518-4b78-a93a-6e697ee4ff45；追加START 0c952039157512356a47ea37fcb06365f7175f88／Linear87e3b9ad-ee0b-40be-8d6c-95060f70e657，兩次皆先雙同步再產品push。CONTROL_LOG只於control-log分支置頂追加，舊blob逐byte保留。本筆push後立即同步Linear，不DEFERRED。
+
+RESULT.md：C:/Users/Administrator/.codex/worktrees/g207-push-run/RESULT.md。證據E:/codex-task-data/g207-push-run/ci-output，含final-comparison.json、final/checks.json、build-receipt.json、isolated-db-receipt.json、DB各result.json與result-notifications.json、hosted原始失敗及review。PR描述已更新。編碼首次呼叫缺--output已修正重跑PASS，原失敗保留；跨repoPR搜尋首次422已用兩repo獨立查詢修正。開PR前Native5／Web1，低於10上限。
+
+沒有合併、部署、服務重啟、正式DB讀寫、root或test權限調整、secret輸出、transaction/lease/production control手改、保護設定修改、force/main push、他人程序kill或付費工具；PR#104完全未操作。停止於已授READY_TO_MERGE交件。
+
 ## 2026-10-15T10:14:29+08:00 MERGE START G8L-129 Web PR #113 (terminal-arpg), head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d, base main c4b3ce8c80d688ffb353386984ab22ac5e746d6c. Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-129-admin-token-throttle. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Files: ops/ro-stack/dashboard.mjs, ops/ro-stack/web-auth-throttle.mjs, scripts/test-web-auth-throttle.mjs. No overlap with the other two PRs (#113/#114/#115 touch disjoint files), so any order works; suggested order #114, #115, #113 (smallest/test-only first, product-code auth change last).
