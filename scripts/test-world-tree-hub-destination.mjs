@@ -30,7 +30,7 @@ const route = between("    if (url.pathname === '/api/world-map-teleport' && req
   "    if (url.pathname === '/api/saved-town'");
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
 
-async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'prontera', mapId = 'g8l_hub' } = {}) {
+async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'prontera', mapId = 'g8l_hub', expose = false } = {}) {
   const commands = [], commandRows = new Map(), account = { accountId: 1, characterId: 2 };
   let marker = null, revision = 7, waits = 0;
   const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
@@ -63,11 +63,13 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
     },
     sleep: async () => { assert.ok(++waits <= 1, 'Only one mocked stop-settlement poll is expected'); },
     readGrindTarget: async () => null,
-    requestBody: async () => ({ mapId }),
+    requestBody: async request => request.body ?? { mapId },
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
   const handler = runInNewContext(`${availability}\n${queue}\n(async (request, response, url, account) => {${route}})`, context,
     { timeout: 1000 });
+  if (expose) return { context, commands, commandRows, account, marker: () => marker,
+    post: body => handler({ method: 'POST', body }, {}, { pathname: '/api/world-map-teleport' }, account) };
   try {
     return { ...await handler({ method: 'POST' }, {}, { pathname: '/api/world-map-teleport' }, account), commands };
   } catch (error) { return { statusCode: error.statusCode, body: { error: error.message }, commands }; }
@@ -185,3 +187,64 @@ for (const options of [{}, {mode: 'AUTO_FARM', phase: 'COMBAT'}, {mode: 'AUTO_FA
   {entry: 'return'}, {onHub: true}]) await buttonCase(options);
 console.log(JSON.stringify({result: 'PASS', buttonCases: 5, panel: 'IMMEDIATE', rapidClickPosts: 1,
   authority: 'SOURCE_WITH_FAKE_DOM_AND_MOCK_TRANSPORT_ONLY', browserAcceptance: 'NOT_RUN'}));
+
+// Two independent Browser tabs (separate session storage and locks), one real server admission path.
+async function competingTabs({duringAdmission = false} = {}) {
+  const server = await post({expose: true});
+  const {context, account} = server;
+  let cancels = 0;
+  const cancel = context.farmOperations.cancel;
+  context.farmOperations.cancel = (...args) => { cancels++; return cancel(...args); };
+  context.playerWorldMapProjection = {farmRows: new Map(), townRows: new Map([
+    ['payon', {...hub, map: 'payon'}], ['g8l_hub', hub],
+  ])};
+  // Availability is fixture data; real queue, persistence order, commands and lifecycle execute unchanged.
+  runInNewContext("playerWorldMapAvailability = async () => ({towns: ['payon', 'g8l_hub'].map(map => ({map, buttonState:'AVAILABLE', cost:0, cooldownSeconds:0}))})", context);
+  let release, entered;
+  const gate = new Promise(resolve => { release = resolve; });
+  const reading = new Promise(resolve => { entered = resolve; });
+  const readMarker = context.readPersistedRelocation;
+  if (duringAdmission) context.readPersistedRelocation = async (...args) => {
+    entered(); await gate; return readMarker(...args);
+  };
+  const firstId = randomUUID(), secondId = randomUUID();
+  const first = server.post({mapId: 'payon', requestId: firstId});
+  if (duringAdmission) await reading;
+  else await first;
+  const beforePending = context.pendingRelocations.get(account.characterId);
+  const beforeMarker = JSON.stringify(server.marker());
+  const beforeCancels = cancels;
+  const storage = new Map();
+  let response;
+  const tabB = createHubReturn({lock: createTeleportLock({root:{addEventListener() {}, querySelectorAll:() => []}}), newId: () => secondId,
+    storage: {getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k)},
+    request: async (url, options) => {
+      if (url.endsWith('/controller')) return {liveStatus: {fresh:true, map:'prontera'}, agentMode:'PERSISTENT_IDLE'};
+      try { response = await server.post(JSON.parse(options.body)); return response.body; }
+      catch (error) { response = {statusCode:error.statusCode, body:{error:error.message}};
+        throw Object.assign(Error(error.message), {status:error.statusCode}); }
+    }});
+  const result = await tabB.run(account.characterId, {preservePendingTeleport:true});
+  assert.equal(response.statusCode, 409);
+  assert.equal(result.reason, 'WORLD_MAP_BUSY');
+  assert.equal(cancels, beforeCancels, 'auto return never cancels the original generation');
+  assert.equal(context.pendingRelocations.get(account.characterId), beforePending);
+  assert.equal(JSON.stringify(server.marker()), beforeMarker, 'no durable intent overwrite');
+  assert.equal(server.commandRows.has(secondId), false);
+  assert.equal(storage.size, 0, 'definitive refusal clears the second tab intent');
+  release();
+  await first;
+  assert.equal(server.commands.length, 1);
+  assert.equal(server.commandRows.get(firstId).status, 'QUEUED');
+  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon');
+  assert.equal(server.marker().targetMap, 'payon');
+  // An explicit destination change retains the existing replacement behavior.
+  const manual = await server.post({mapId:'g8l_hub', requestId:randomUUID()});
+  assert.equal(manual.statusCode, 202);
+  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'g8l_hub');
+  assert.equal(server.marker().targetMap, 'g8l_hub');
+  assert.equal(server.commands.length, 2);
+}
+await competingTabs();
+await competingTabs({duringAdmission:true});
+console.log(JSON.stringify({result:'PASS', twoTabCases:2, automatic:'409 WORLD_MAP_BUSY', manual:'REPLACEMENT_PRESERVED'}));

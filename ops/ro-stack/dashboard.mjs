@@ -3781,15 +3781,16 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
 // G8L-197: one press = one request id. A duplicate never cancels or re-queues the first press;
 // it returns the original result. The first teleport command's command_id is the request id.
 const teleportRequests = createTeleportRequestDedupe();
+const manualRainbowAdmissions = new Map();
 function queueManualRainbowIntent(account, mapId, kind, options = null) {
   // G8L-220 admin rescue passes { expectedRevision }; G8L-197 routes pass the raw request id.
-  const { expectedRevision, requestId: rawRequestId = null } = options && typeof options === 'object'
+  const { expectedRevision, requestId: rawRequestId = null, preservePendingTeleport = false } = options && typeof options === 'object'
     ? options : { requestId: options };
   const charId = Number(account.characterId);
   const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
-  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision);
+  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport);
   return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
-    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision),
+    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport),
     { findDurable: async () => {
       // After a restart, read back every step this request id already created.
       for (const step of ['teleport', 'switch-stop']) {
@@ -3809,7 +3810,26 @@ function teleportStepCommand(account, charId, requestId, step) {
 }
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
-async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision) {
+async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
+  const charId = Number(account.characterId);
+  const refusePending = () => {
+    if (preservePendingTeleport && (pendingRelocations.has(charId) || relocationRequests.has(charId)))
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+  };
+  // Claim synchronously before any await or cancellation. Independent tabs share this character admission.
+  refusePending();
+  if (preservePendingTeleport && manualRainbowAdmissions.has(charId))
+    throw new HttpError(409, 'WORLD_MAP_BUSY');
+  manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
+  try {
+    return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending);
+  } finally {
+    const remaining = manualRainbowAdmissions.get(charId) - 1;
+    if (remaining) manualRainbowAdmissions.set(charId, remaining);
+    else manualRainbowAdmissions.delete(charId);
+  }
+}
+async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending) {
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3838,6 +3858,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
   };
   const fence = (work) => (replay ? farmOperations.run(charId, work, { allowStopped: true })
     : farmOperations.cancel(charId, work));
+  refusePending();
   const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
@@ -13065,7 +13086,9 @@ async function handleDashboardRequest(request, response) {
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
-        await queueManualRainbowIntent(account, body.mapId, 'town', body.requestId));
+        await queueManualRainbowIntent(account, body.mapId, 'town', {
+          requestId: body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
+        }));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)

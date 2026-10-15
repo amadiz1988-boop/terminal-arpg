@@ -30,47 +30,65 @@ describe('G8L-257 gacha result X', () => {
     }
   });
 
-  it.each(['prt_fild08', 'g8l_hub'])('returns from %s through the World Tree button travel path with a busy guard', async (map) => {
+  it.each(['prt_fild08', 'g8l_hub'])('waits for a delayed module listener before returning from %s', async (map) => {
     const returnPage = dashboard.match(/^async function returnToWorldTreePage\(\) \{[^]*?^}/m)![0];
-    const press = hub.match(/  const press = async \(event\) => \{[^]*?^  };/m)![0];
+    const moduleUrl = returnPage.match(/await import\('([^']+)'\)/)![1];
+    expect(read('ops/ro-stack/dashboard/index.html')).toContain(`src="/${moduleUrl.slice(2)}"`);
     let opens = 0, posts = 0, reads = 0, shows = 0, hides = 0;
-    let release!: () => void;
+    let release!: () => void, load!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    const flow = createHubReturn({
-      overlay: { show: () => { shows++; }, hide: () => { hides++; } },
-      storage: { length: 0, clear: () => {}, key: () => null, getItem: () => null, setItem: () => {}, removeItem: () => {} },
-      newId: () => 'g257-return',
-      request: async (path: string, options: { body?: string } = {}) => {
-        if (path === '/api/world-map-teleport') {
-          posts++;
-          expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return' });
-          await gate;
-          return { command: { commandId: 'g257-return' } };
-        }
-        if (path.endsWith('/controller')) return {
-          liveStatus: { fresh: true, map: reads++ ? 'g8l_hub' : map }, agentMode: 'PERSISTENT_IDLE',
-        };
-        return { command: { status: 'CONFIRMED' } };
-      },
-    });
+    const moduleGate = new Promise<void>(resolve => { load = resolve; });
     const pending: Promise<void>[] = [];
+    const entry = new class extends EventTarget {
+      addEventListener(type: string, listener: EventListener) {
+        super.addEventListener(type, event => { pending.push(Promise.resolve(listener(event))); });
+      }
+      dispatchEvent(event: Event) { opens++; return super.dispatchEvent(event); }
+    }();
+    let flow!: ReturnType<typeof createHubReturn>;
     const context = {
       gameEntryBootstrap: true,
       $: () => ({ classList: { contains: () => false } }),
-      enterGame: async () => {},
-      Event: class {},
-      document: { querySelector: () => ({ dispatchEvent: (event: unknown) => { opens++; pending.push(pressFn(event)); } }) },
-      button: null, worldTreeReturn: flow,
-      currentCharId: () => 150111, sync: () => {},
+      enterGame: async () => {}, CustomEvent,
+      document: { querySelector: (selector: string) => selector === '#returnWorldTree' ? null : entry,
+        querySelectorAll: () => [entry] },
+      window: { getServiceEntryIdentity: () => 150111 },
+      teleportLock: { held: false, claim: () => ({}), owns: () => true, release() {} },
+      domOverlay: () => ({ show: () => { shows++; }, hide: () => { hides++; } }), toast() {}, setInterval() {},
+      createHubReturn: (options: object) => (flow = createHubReturn({
+        ...options, storage: { length: 0, clear() {}, key: () => null,
+          getItem: () => null, setItem() {}, removeItem() {} }, newId: () => 'g257-return',
+        request: async (path: string, options: { body?: string } = {}) => {
+          if (path === '/api/world-map-teleport') {
+            posts++;
+            expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return', preservePendingTeleport: true });
+            await gate;
+            return { command: { commandId: 'g257-return' } };
+          }
+          if (path.endsWith('/controller')) return {
+            liveStatus: { fresh: true, map: reads++ ? 'g8l_hub' : map }, agentMode: 'PERSISTENT_IDLE',
+          };
+          return { command: { status: 'CONFIRMED' } };
+        },
+      })),
+      loadReturnModule: async () => {
+        await moduleGate;
+        // Execute the module's actual initialization and addEventListener wiring only after load resolves.
+        runInNewContext(hub.slice(hub.indexOf('export const worldTreeReturn =')).replaceAll('export ', ''), context);
+      },
     };
-    const pressFn = runInNewContext(press + '\npress', context);
-    await runInNewContext(returnPage + '\nreturnToWorldTreePage()', context);
+    const returning = runInNewContext(returnPage.replace(`import('${moduleUrl}')`, 'loadReturnModule()') + '\nreturnToWorldTreePage()', context);
+    await Promise.resolve(); await Promise.resolve();
+    expect(opens).toBe(0);
+    expect(posts).toBe(0);
+    load();
+    await returning;
     expect(opens).toBe(1);
-    await Promise.resolve();
+    await Promise.resolve(); await Promise.resolve();
     expect(posts).toBe(map === 'g8l_hub' ? 0 : 1);
     if (map !== 'g8l_hub') {
       expect(flow.busy).toBe(true);
-      await pressFn({});
+      entry.dispatchEvent(new Event('click'));
       expect(posts).toBe(1);
     }
     release();
