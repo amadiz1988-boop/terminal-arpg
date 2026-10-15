@@ -1,3 +1,13 @@
+## 2026-10-15 09:08 UTC+8 | G8L-211 | MERGE RESULT Native #21、Web #110（專案管家連接器合併）
+
+執行者：Codex Cli 管家（協調者直接寫入）；PR 作者 g211-push-run（gpt-6-astra effort=medium，cli-0.162.1）。
+合併方式：專案管家 09:06 以 GitHub 連接器合併，未使用 gh pr merge，未 rebase。
+- Native #21（head 00b1431dccc813d725cc6f5397460a21e399ca6a）→ ghost-island-rathena main 9aa97240。
+- Web #110（head b54fe79bce6b08114f9f193673e32d2c526cb71f）→ terminal-arpg main 1767aa40。
+功能預設關閉（PERSISTENT_AGENT_RESULT_WAKE_PORT 未設定即不啟用）。未部署、未編正式 exe。
+注意：Native #21 基準為 3206c9e9，不是正式機 7fa090c9；另開 cherry-pick 分支以 7fa090c9 為基準重建（不換檔、不部署）。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15 09:04:52 +08:00 | G8L-235 | g235-native-build-run RESULT Native 重建編譯與 char 來源確認
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g235-native-build-run。依 launcher 核對，服務端模型未另量測。
