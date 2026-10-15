@@ -1,3 +1,7 @@
+## 2026-10-16T02:01:04.139+08:00 | G8L-257 | PUSH START fix/G8L-257-serve-main-app ba3ec9ed + Web PR
+
+G8L-257: PUSH START g257-route（START f5e218f8）。新分支 fix/G8L-257-serve-main-app head ba3ec9ed（base main 9c50c931）：production-item-drop-files.mjs 只留 rainbow-item-search.js 與兩個掉落索引；/、/index.html、/app.js、/game-glass.css 改由 dashboard/ 提供；telemetry hash 讀 dashboard/app.js；test-production-item-drop-files.mjs 補 serveStaticContent stub（main 上原本 2/2 fail）並新增路由測試。本機 node --test 9/9、node --check PASS。一般 push，不 force。Time: 2026-10-16T02:01:04.139+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:59:48.776+08:00 | G8L-211 | NOTE g211-m8-opus 中止：Claude 額度用盡（交 Codex）
 
 G8L-211: NOTE g211-m8-opus 中止。claude-opus-5-5 medium 回 'session limit, resets 3:20am'（EXIT 1），M6(200 ms tick)/M8(gone 同步) 未完成、未 commit、未 push。Remote PR #50 = f5afa9d。worktree C:\Users\Administrator\.codex\worktrees\g211-notify-native 有未 commit 修改 3 檔（persistent_agent_notify.hpp、persistent_agent_notify_tcp.hpp、test-pa-notify.cpp，+226/-112，未測試），patch 存 E:\codex-task-data\g211-impl\m8\partial-uncommitted.patch。step 4 接線 feat/G8L-211-pa-notify-wire 本機 c87f2d7（基於 628d8c4，未 push，需再合併 f5afa9d 之後的 head）。待專案管家交 Codex 接手。Time: 2026-10-16T01:59:48.776+08:00 (Asia/Taipei)。
