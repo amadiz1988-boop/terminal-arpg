@@ -1,3 +1,6 @@
+## 2026-10-16T00:28:59.463+08:00 | G8L-211 | DEPLOY START D1-mapexe-20261016-F map-server.exe retry (same candidate 06ac073f, D1)
+- Model=gpt-6.1-sol effort=medium. Retry of E after recovery; same env/config. Old pid 32376.
+
 ## 2026-10-16T00:28:45.254+08:00 | G8L-211 | DEPLOY RESULT D1-mapexe-20261016-E FAILED_RECOVERED (old exe back up)
 - Model=gpt-6.1-sol effort=medium. restart-map.ps1 stopped old map pid 52168 gracefully, then its old_exit probe threw OLD_MAP_PID_REUSED (the exiting pid briefly reported a different path or creation time, likely a terminating-process race). Helper recovery: OLD_VERSION_READY, map pid 32376 on 40095eac at 00:27:29, 5122 listening, /api/health ok. Exe not swapped. One retry follows with a new START.
 
