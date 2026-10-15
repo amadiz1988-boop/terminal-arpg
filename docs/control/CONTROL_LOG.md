@@ -1,3 +1,10 @@
+## 2026-10-15T14:10:54+08:00 MERGE START G8L-239 Web PR #144 (terminal-arpg) 聊天表情（預設關閉）
+- Head 1e8cdaac（feat/G8L-239-emotes）= e7e34ca2、049125f1 + merge main 404815a8（無 rebase）。對 main 11 檔 +789/-95；dashboard.mjs CRLF、結構預算 PASS；app.js ≤ 11811。
+- 表情清單只用 Native social_emotion_allowed() 的 25 個 rAthena emotion id，標籤沿用既有調色盤，無自訂數值。EMOTION_NATIVE_RECEIPT=false：顯示「此功能尚未開放」、回 501、不排指令。
+- Review：claude-sonnet-5-5 medium 完整審查 CLEAN（無 H/M）、同步後 delta VERDICT: CLEAN。開發 claude-opus-5-5 medium（UI 設計）。
+- Native 依賴：Native 已執行 social_emotion 但不寫收據，需另開表情 Native PR（排在 251、244 之後）；旗標關閉下可安全合併。Native 實測 NOT_RUN。與 #143 相鄰行衝突：#143 先合，本 PR 再同步。
+- 承接 START 306e906c（13:03:15）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:10:46+08:00 MERGE START G8L-239 Web PR #143 (terminal-arpg) 全服聊天＋G8L-245 系統鏡射去重
 - Head 934e2e3d（feat/G8L-239-global-chat）。含 merge main 945137f8、231cccad、246d72c4、404815a8（無 rebase；main 其後僅 #142 文件）。對 main 8 檔 +327/-59；dashboard.mjs CRLF、結構預算 PASS；app.js ≤ 11811。
 - 去重：intif_broadcast2 系統鏡射列文字＝「<sender> : <message>」（或 254 byte 截斷）且 60 秒內，與未用的全服回條配對隱藏；每回條最多隱藏一列，真正廣播仍顯示，cursor 照常推進；有測試。
