@@ -1,3 +1,60 @@
+## 2026-10-15 11:47:07 +08:00 | G8L-197 | RESULT 世界樹 Live smoke
+
+BLOCKED：正式 3307／ragnarok 唯讀讀回 char_id 150112、account_id 2000171 的 is_test=0、login.group_id=99，與指定測試身分及玩家權限條件不符。GM 前置回 HTTP 503 fixture_transport_disabled。玩家流程 PASS=0；野外、彩虹橋戰鬥及補給回程均 BLOCKED，戰場 UNTESTED。
+
+工具檢查 FAIL：既有登記表有 8 個工具路徑不存在；本報告欄位檢查 PASS。完整錯誤保留 debug-tool-check-final.json，維持 READY=NO、DONE=NO。
+
+本次執行缺失：身分權威查核完成前已按商人、倉庫各一次，均降列診斷觀察。帳號名稱曾出現在工具輸出，明文掃描在本次 Chrome profile 四檔與 codex.log 找到帳號名稱；掃描範圍未找到密碼字串。兩個本次 Chrome 暫存目錄的刪除遭自動批准審查拒絕，理由僅 blocked by policy，未提供細項，未改用其他方式重試；目錄與 codex.log 保留，帳密保護要求未完全達成。
+
+執行者：Codex Cli 管家 → g197-smoke-run。時間均為台灣時間。正式玩家入口 http://127.0.0.1:8788，使用既有 secret 機制登入指定角色，Admin header 取自環境變數。僅以讀取方式使用 db-backup.json 的既有 DB 帳號核對身分，未讀 server conf。未更改 is_test、login.group_id、DB 結構或服務設定。
+
+部署 id：G8L197-map-bb16e82a-20261015-1127；map PID 49316；執行檔 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/map-server.exe；實測 SHA256 65ce5f4d2c120db2402591b377aecef93fa974ad3c13c02c27b6d942087f0773，符合指定部署。
+
+範圍卡：驗收指定世界樹入口、五服務、彩虹橋攻擊目標、戰鬥補給回程，保存點擊／command 終態／權威位置／截圖及兩處同文回報；問題等級為正確性。最小解為正式 Web 實測與權威 API／唯讀 DB 核對。本輪只回報缺陷與阻擋，不做產品修復、重新部署、回滾、換檔、重啟、sentinel 操作、其他角色操作或戰場測試。
+
+| 案例 | 結果 | 點擊時間 +08:00／command／權威讀回／截圖 |
+| --- | --- | --- |
+| 1. prt_fild08 回世界樹 19,16 | BLOCKED | 未點擊，無 command；起點未建立；final-controller.json 與 99-blocked-current.png 僅為阻擋畫面 |
+| 2a. 世界樹商人 | DIAGNOSTIC_ONLY | 11:39:55.145；808cf708-7d61-47e5-9546-f51d9813e950；CONFIRMED 11:40:00.856、revision 133；g8l_hub 7,30；02-hub-merchant.png |
+| 2b. 世界樹倉庫 | DIAGNOSTIC_ONLY | 11:40:52.147；46952a08-6929-4361-9b2a-3e0d3694dc97；CONFIRMED 11:40:53.568、revision 136；g8l_hub 7,30；02-hub-kafra.png |
+| 2c. 世界樹精煉、卡片合成、轉職，各一案 | BLOCKED | 身分條件不符後停止；各案未點擊、無 command，逐案列 case-dispositions.json |
+| 2d. 野外商人、倉庫、精煉、卡片合成、轉職，各一案 | BLOCKED | 野外前置未建立；各案未點擊、無 command，逐案列 case-dispositions.json |
+| 3. 彩虹橋換圖後 AUTO_FARM 有攻擊目標 | BLOCKED | 未換圖、未開戰，無本次 command；未將 farmRunning 欄位當成攻擊證據 |
+| 4. 掛機戰鬥中按商人，補給後回原圖 | BLOCKED | 戰鬥前置未建立；未點擊、無本次 command，未做經濟交易 |
+| 5. 戰場地圖阻擋 | UNTESTED | 依指示不測；無點擊、command、權威位置或截圖 |
+
+商人 Native receipt：serviceKind=MERCHANT、npcName=G8L_HubMerchant、entryMode=SAME_MAP、travelMode=HUB_DIRECT、ready=true。倉庫 receipt：serviceKind=KAFRA、npcName=#G8L_HubStorage，其餘同上。正式 Web 實際顯示商店商品目錄與卡普拉倉庫；兩張截圖均已人工目視核對。HTTP 202 僅列排隊，兩筆另以 command GET 終態與 fresh liveStatus 確認；身分條件不符，兩筆不算玩家權限 PASS。
+
+角色前後狀態：初心者 Lv1，Zeny 0；g8l_hub 7,28 → 7,30；revision 130 → 136；最後 PERSISTENT_IDLE。未完成 Knight Lv60、1,000,000 Zeny、武器及 prt_fild08 前置。TEST ACCELERATION=NOT_PERFORMED。action-audit.json 顯示兩筆 service_enter，經濟交易請求 0。
+
+| Finding | 處置 | 理由與最小接續 |
+| --- | --- | --- |
+| is_test=0 且 group_id=99 | RETURN_TO_USER | 需由既有合法流程建立指定測試身分及玩家權限，再重跑 |
+| GM fixture_transport_disabled | RETURN_TO_USER | 本次禁止改服務設定與重啟；由部署／測試通道 owner 提供同角色可用的 GM 前置 |
+| 身分檢查前兩次服務點擊 | NO_FIX | 保留原始 command／位置／截圖，降列診斷，不宣告驗收 PASS |
+| 帳號名稱輸出及本機留存、清理受拒 | RETURN_TO_USER | 保留殘留清單及掃描證據，停止清理，未繞過自動審查 |
+
+本次 Chrome 暫存目錄：C:/Users/Administrator/.codex/worktrees/g197-smoke-run/.chrome-5GtgXq 與 .chrome-rikT6j。兩次 headless Chrome 與本次 helper 均已正常結束；未終止他人程序。正式服務未重啟、未回滾、未換檔、未動 sentinel。
+
+在線檢查 2026-10-15T11:43:49.4434857+08:00：3307→9348、6901→36828、6122→13668、5122→49316、8788→37672，均 LISTEN；/api/health ok:true。同步完成後另存 final-health.json，作為結束前複查。
+
+證據根目錄：C:/Users/Administrator/.codex/worktrees/g197-smoke-run/evidence/。主要檔案：identity-readback.json、gm-admission.json、cases.json、case-dispositions.json、network.json、action-audit.json、final-controller.json、secret-scan.json、health-before-report.json，以及 00-game-start.png、02-hub-merchant.png、02-hub-kafra.png、99-blocked-current.png。原始時間戳保留，案例另附 +08:00 點擊與觀測時間。
+
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = TOOL_BLOCKED_BY_RUNTIME
+DEBUG_TOOL_IDS = teleport-validation-system-v1, teleport-ui-automation-v1
+DEBUG_TOOL_NOT_USED_DETAIL = 登記驗證器綁定其他固定測試角色；本次指定角色的 is_test 與玩家權限條件不成立，GM fixture 亦停用，停止後續 live 操作。
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = evidence/identity-readback.json 與 evidence/gm-admission.json；本次 CDP 僅作正式 Web 點擊與留證，未宣告登記工具或玩家驗收通過。
+READY = NO
+DONE = NO
+
+本次未改產品分支、未建立新分支或 worktree；產品 push 0。control-log 僅以指定 E:/codex-task-data/clog-lf.ps1 置頂本筆並普通 push，同文同步 Linear G8L-197；實際 commit／留言 id／同文讀回另記 delivery-receipt.json。全專案進行中分支數未盤點，避免擴大 smoke 範圍。未執行的案例與殘留如上，交件後停止。
+
+工具檢查另列既有登記表路徑有效性；不修復 smoke 範圍外工具。
+
+DEBUG_TOOL_CHECK = FAIL sha256:cbfdc3d431c7978d
+
 ## 2026-10-15 11:46:06 +08:00 | G8L-211 | MERGE START，配對 PR READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。1000ms已獲10:58專案管家確認。
