@@ -1,3 +1,7 @@
+## 2026-10-15 13:09:28 +08:00 | G8L-236 | 彩虹橋掉率 單項部署 START
+
+部署 id G8L236-drop-rates-e14016c0-20261015-1309。來源 origin feat/G8L-236-item-drop-rates e14016c03d543ccca166aae89df1afa01b3e509e，fresh-context 複審 gpt-6.1-sol ultra VERDICT=CLEAN（第二輪，0 findings）。只換 4 個靜態檔、不重啟服務：ops\ro-stack\dashboard\index.html 2F9E737D；ops\ro-stack\dashboard\rainbow-item-search.js 2C879EF9；public\ro\data\rainbow-item-drops.json 038A350F；public\ro\data\rainbow-item-drops.json.gz A234E61C。index.html 以正式檔原樣（CRLF）只改 rainbow-item-search.js 快取版本 g236-v4→g236-v5。備份到 deploy-backups\G8L236-drop-rates-e14016c0-20261015-1309\prev\。上線後用 is_test=1 角色 150111 實測：搜卡片 4001、MVP 獎勵 505，確認顯示機率與 MVP Boss，並確認 909 Jellopy 不再列出 Zeny 怪。
+
 ## 2026-10-15T13:09:00+08:00 MERGE RESULT G8L-203 Web PR #138 (terminal-arpg) phone paperdoll 1.7x: MERGED as 7f7609b4 (PR head b38d4891). Verified via GitHub connector.
 - Closes MERGE START d78d1f7a and START 9c49699e.
 - No deploy. Runner: Grok Bot executor subagent.
