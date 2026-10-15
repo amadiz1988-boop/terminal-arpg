@@ -1,3 +1,7 @@
+## 2026-10-15T18:34:46.584+08:00 | G8L-112 | MERGE RESULT PR #170 MERGED a1ed4719
+- G8L-112: MERGE RESULT. Closes MERGE START clog `2d139466` / Linear `a1fc7034` (18:32:47.528). Web PR #170 head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d` squash-merged by 專案管家; main = `a1ed4719`. Failed checks ignored per rule (pre-existing on main). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:34:46.584+08:00.
+- Next: single-item DEPLOY of the 2 files (auction-shell.mjs, live-bootstrap.mjs) after post-171 prod hash recheck.
+
 ## 2026-10-15T18:34:36+08:00 | G8L-211 | NOTE latency measurement: prod DB read authorization + results
 - Authorization: 專案管家 18:33 granted a one-time exception to the 3307 ban for this task only: root SELECT only on ragnarok event tables, no conf/credential files read, no writes/DDL/locks. Done by Claude Cli 管家 (executor), 5 small SELECTs (information_schema, SHOW CREATE TABLE, persistent_life_event latest by PK / event_id>1215000 counts, persistent_agent_combat_event per-minute counts since 08:00 UTC).
 - DB facts: persistent_agent_combat_event.occurred_at is UTC. persistent_life_event has no supply/farm events after 14:29:47 (only GOAL_BLOCKED for 150100). No resupply happened after go-live, so supply/status n=0.
