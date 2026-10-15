@@ -1,3 +1,6 @@
+## 2026-10-15T14:40:12+08:00 MERGE RESULT G8L-244 Native PR #35 (ghost-island-rathena) social_voice: MERGED as 480c377a (PR head 422e77f2); Native main is now 480c377a. Per 專案管家.
+- Closes MERGE START 82fd76bb / Linear 7ee4e514. VOICE_NATIVE_LIVE_VERIFIED=false 維持關閉，待 Native 上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:40:03+08:00 MERGE RESULT G8L-239 Web PR #144 (terminal-arpg) 聊天表情: MERGED as 21fb3b66 (PR head 790960d9); Web main is now 21fb3b66. Per 專案管家.
 - Closes MERGE START 1bfa1188 / Linear 55ea8b9c（及作廢的 234dd648 / 67c2e2bd）、START 306e906c。EMOTION_NATIVE_RECEIPT=false 維持關閉，待表情 Native 收據 PR 合併上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
 
