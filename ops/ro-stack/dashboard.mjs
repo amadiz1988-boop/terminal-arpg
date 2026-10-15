@@ -1979,13 +1979,14 @@ function parsePersistentAgentLiveStatusRow(output) {
     ageMs: Number(row[20]),
     weight: Number(row[21]),
     maxWeight: Number(row[22]),
+    targetRules: row[23] || null,
   };
 }
 
 async function readPersistentAgentLiveStatusRow(charId) {
   try {
     const output = await sql(
-      `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),weight,max_weight FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
+      `SELECT char_id,account_id,revision,resident,hp,max_hp,sp,max_sp,zeny,COALESCE(map,''),x,y,COALESCE(runtime_phase,'IDLE'),supply_item_id,supply_item_amount,COALESCE(control_owner,''),COALESCE(ownership_state,''),COALESCE(runtime_state,''),COALESCE(agent_mode,''),updated_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000),weight,max_weight,(SELECT s.target_rules FROM persistent_agent_state s WHERE s.char_id=persistent_agent_live_status.char_id AND s.account_id=persistent_agent_live_status.account_id AND s.revision=persistent_agent_live_status.revision LIMIT 1) FROM persistent_agent_live_status WHERE char_id=${Number(charId)} LIMIT 1;`,
     );
     return parsePersistentAgentLiveStatusRow(output);
   } catch (error) {
@@ -3751,7 +3752,10 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   const confirmedRevision = Number(applied.command.resultingRevision);
   if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
     throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
-  for (let attempt = 0; attempt < 5; attempt++) {
+  // Confirmation can precede the periodic live export. Keep this one start
+  // request alive for the existing live-status freshness window.
+  for (let attempt = 0; attempt < 60; attempt++) {
+    farmOperations.assertCurrent();
     const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
     if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
         fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
@@ -3760,7 +3764,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
       throw new HttpError(409, 'revision_conflict');
     if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
         fresh.liveStatus.map === controller.liveStatus.map) return fresh;
-    if (attempt < 4) await sleep(250);
+    if (attempt < 59) await sleep(250);
   }
   throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 }
@@ -7972,8 +7976,24 @@ async function queueItemAction(account, input) {
     // restrictions remain authoritative; the Web only names the row.
     if (!Number.isInteger(item.inventoryIndex))
       throw new Error('SERVER_AGENT 背包索引不可用');
-    const charId = Number(account.characterId),
-      stateRow = await readAgentStateRow(charId);
+    const charId = Number(account.characterId);
+    if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {
+      const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+      const persisted = await readPersistedRelocation(account.accountId);
+      if (controller.agentMode !== 'PERSISTENT_IDLE' || pendingRelocations.has(charId) ||
+          relocationRequests.has(charId) || persisted?.targetMap) {
+        const result = await queueCanaryAutomation(account, controller, { action: 'stop' });
+        if (result.command) {
+          const stopped = await waitForResetCommand(account, charId, result.command.commandId);
+          if (stopped?.status !== 'CONFIRMED')
+            throw new HttpError(409, stopped?.reasonCode || 'BUTTERFLY_STOP_UNCONFIRMED');
+        }
+      }
+      // Re-read inventory and revision after Stop; the original caller identity
+      // is retained and Native still decides whether the item can be used.
+      return farmOperations.run(charId, () => queueItemAction(account, input), { allowStopped: true });
+    }
+    const stateRow = await readAgentStateRow(charId);
     if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
     const inventoryGeneration = Number.isSafeInteger(
       Number(input.inventoryGeneration),

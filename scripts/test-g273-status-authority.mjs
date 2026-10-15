@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
+import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 // Registry diagnostic mode: bounded, offline and hidden on Windows.
 if (process.argv.includes('--json')) {
@@ -146,5 +147,19 @@ test('non-farm navigation and unknown phases cannot light an AFK status', async 
     const result = await state({ ...base, runtimePhase: phase }, { active: true });
     assert.equal(result.running, false, phase);
     assert.equal(label(result), '待機中', phase);
+  }
+});
+
+test('M1 hub navigation keeps 補給中 across lean/full polls and every interest', async () => {
+  const live = createLiveStatusView({ resident: true, ageMs: 0, runtimePhase: 'NAVIGATING',
+    agentMode: 'AUTO_FARM', targetRules: { _pendingFarmSwitch: {
+      internal: true, kind: 'farm', stage: 'SAVED_TOWN_TRAVEL' } } });
+  for (const interest of Object.values(observation.ObservationInterest)) {
+    for (const view of ['lean', 'full']) {
+      const result = await state({ ...base, runtimePhase: live.phase,
+        supplyPhase: live.supplyPhase }, { interest, view, available: false });
+      assert.equal(result.running, true);
+      assert.equal(label(result), '補給中');
+    }
   }
 });

@@ -1,3 +1,11 @@
+## 2026-10-15 G8L-274-B 待機與補給修正候選
+
+M1 的 NAVIGATING 僅在同 revision 的 Native `_pendingFarmSwitch` 為進行中的補給階段時投影 SUPPLY，保留一般導航的待機判定。蝴蝶翅膀沿既有停止入口取消掛機接續，確認停止後以重新讀取的 revision 及原本道具 identity 送出 use_item。閒置「玩家狩獵」確認補給政策後，等待 live export 的原有重試上限從 1 秒延至 14.75 秒，再接原本傳送、到達、start_farm 協調器。
+
+`scripts/test-g274-standby-supply.mjs` 重播實際 Web 函式與協調器；`scripts/test-g273-status-authority.mjs` 驗證各 interest 的實際狀態路由與補給標籤。僅離線 source 證據，Native 未修改，Production／DB 寫入／部署／重啟均未執行。Browser、Live 與延遲量測待 staging 驗收。
+
+Staging 注意：派工提供的正式機 web-observation.mjs hash 前綴為 `67AB0980`，已含 #172，缺 main 的 G8L-105／198。上線須以正式機副本套本項增量並保留差異；本次未讀取或更換正式檔案。
+
 ## 2026-10-15 G8L-211 / 211-LOG 新確認與混合時間排序候選
 
 指令 LOG 首次讀取只建立游標，歷史確認不回放；空 ledger 也建立起點，後續第一筆確認仍可送達。
