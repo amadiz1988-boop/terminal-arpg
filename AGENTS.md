@@ -42,7 +42,7 @@
 
 ## AI 分工與派工規則
 
-Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；判斷與審查工作用 Opus 5.5 medium（先用 Cursor CLI 額度，用完改用 Claude Code CLI），粗工實作用 Codex CLI `gpt-6.1-sol`（effort 由中控派工時指定並記錄）；專案管家定時唯讀檢查 Linear／Git。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，禁止 `wip/` 分支；commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。PR、分支與 PR 內文不得掛在使用者手動待辦卡下。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。遊戲內容與功能方向先詢問使用者，純修 bug 的正式部署由 Grok Bot（中控）決定；合併 PR 由 Grok Bot（中控）判斷執行，且必須先推送 CONTROL_LOG MERGE START 並同步 Linear 留言成功後才合併；禁止 force push。正式部署前一律先用部署工具的非正式預演（rehearsal／fixture／CI，不得另起第二套 runtime）跑到全綠；部署期間凍結 main，只允許已記錄的例外。禁止用本機儲存的 git 憑證或 token 直接呼叫 GitHub API，GitHub 寫入只走 `git push` 或核准的 GitHub 連接器；agent 工作不得終止非本次 run 啟動的程序，也不得終止 git。在使用者 PC 上執行的 Codex／Claude／Cursor CLI 與長時間工作一律隱藏視窗在背景執行（如 `Start-Process -WindowStyle Hidden`）。所有紀錄與回報時間一律用台灣時間（UTC+8）。每個 Codex／CLI 任務的 CONTROL_LOG START 條目與 Linear START 留言必須寫明實際使用的 `model=<x> effort=<y>`（依命令列或 session 記錄，不得猜測）；Opus 5.5 推理上限為 medium，超過須先告知使用者。
+Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；審查、rebase、測試、紀錄用 `claude-sonnet-5-5` medium（先用 Cursor CLI 額度，用完改用 Claude Code CLI），只有 UI 和架構設計用 Opus；粗工實作用 Codex CLI `gpt-6.1-sol`（effort 由中控派工時指定並記錄）；專案管家定時唯讀檢查 Linear／Git。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，禁止 `wip/` 分支；commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。PR、分支與 PR 內文不得掛在使用者手動待辦卡下。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。遊戲內容與功能方向先詢問使用者，純修 bug 的正式部署由 Grok Bot（中控）決定；合併 PR 由 Grok Bot（中控）判斷執行，且必須先推送 CONTROL_LOG MERGE START 並同步 Linear 留言成功後才合併；禁止 force push。正式部署前一律先用部署工具的非正式預演（rehearsal／fixture／CI，不得另起第二套 runtime）跑到全綠；部署期間凍結 main，只允許已記錄的例外。禁止用本機儲存的 git 憑證或 token 直接呼叫 GitHub API，GitHub 寫入只走 `git push` 或核准的 GitHub 連接器；agent 工作不得終止非本次 run 啟動的程序，也不得終止 git。在使用者 PC 上執行的 Codex／Claude／Cursor CLI 與長時間工作一律隱藏視窗在背景執行（如 `Start-Process -WindowStyle Hidden`）。所有紀錄與回報時間一律用台灣時間（UTC+8）。每個 Codex／CLI 任務的 CONTROL_LOG START 條目與 Linear START 留言必須寫明實際使用的 `model=<x> effort=<y>`（依命令列或 session 記錄，不得猜測）；Opus 5.5 推理上限為 medium，超過須先告知使用者。
 
 ### 決策權與完成定義
 
@@ -166,6 +166,8 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 - 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
 - 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
 - 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
+- 改啟動方式（排程、服務、啟動腳本）時，逐項核對並保留原腳本的全部環境變數與旗標；部署後確認實際程序中的 `PA_NATIVE_SUPPLY_POLICY_ENABLED`、OAuth 等設定已生效，查核僅記錄變數名稱，不輸出值。
+- `GhostIslandRO-CanonicalDashboard` 排程須經 `dashboard-service.ps1 start` 啟動，或帶齊該腳本的全部設定；排程重啟與單項部署均須保留這些設定。
 
 ### Storage Growth Containment V1
 
