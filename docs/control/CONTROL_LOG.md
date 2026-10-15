@@ -1,3 +1,9 @@
+## 2026-10-15 12:04 | G8L-103 | 註冊速率限制解析修正 上線 START
+- 部署 id：G8L103-reg-ratelimit-20261015-1204
+- 單項：只換 ro-stack\ops\ro-stack\dashboard.mjs（18456F40…7C42F8 → 7825714E…438151），只重啟 dashboard 8788（排程 GhostIslandRO-CanonicalDashboard）
+- 修正：assertRegistrationAllowed 解析多語句輸出（逗號/tab）；上限放寬 IP 20/小時、全站 60/10 分
+- 授權：使用者常駐授權 t452u/t453u；回滾：僅真停機時換回 prev
+
 ## 2026-10-15T11:59:17+08:00 MERGE RESULT G8L-203 Web PR #127 (terminal-arpg) MERGED by 專案管家 via connector at 2026-10-15T11:58:27+08:00. Head 18b5a78e5d5024acfb8899fce952589a212b525c, merge commit a58e756529816e6bfd7110826078e7ed587effcb；Web main 現為 a58e7565。
 - Branch: fix/G8L-203-paper-doll。Runner: Grok Bot executor subagent (Grok Bot, default effort)。以 GitHub connector 核對：PR #127 merged=true、merge_commit_sha=a58e7565、main head=a58e7565。
 - 結束 MERGE START fdb2b424（11:57:40）。structure budget 與 ro-world 30 分鐘診斷失敗屬 main 既有，依專案管家裁定不阻擋。未部署。
