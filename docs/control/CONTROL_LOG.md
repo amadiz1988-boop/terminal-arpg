@@ -1,3 +1,6 @@
+## 2026-10-15T16:35:34+08:00 | G8L-268 | START g268-stale-pins
+處理 scripts/test-game-glass-contract.mjs 三個既有失敗：(1) login／character select／r017／shared styles 不變檢查（styles.css 等對 baseline 86430f46 比對）、(2) G95 app identity（app.js 雜湊 pin，scripts/lib/g95-app-pin.mjs）、(3) floor loader ?v=glass-v1。逐項以 git log／blame／PR 查現值來源，僅在現值出自已合併正式卡時更新斷言並引用卡／PR；真回歸另開卡，不在測試掩蓋。分支 fix/G8L-268-glass-contract-stale-pins 自 Web main 3548b590。調查與修改 claude-sonnet-5-5 medium，另 fresh context Sonnet 審查；提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署（測試檔）。
+
 ## 2026-10-15T16:35:00+08:00 | G8L-109 | MERGE RESULT PR #106 MERGED a516366e
 補記（不改舊條目）：對應 2026-10-15T07:34:36 MERGE START PR #106。GitHub connector 驗證：PR #106（feat/G8L-109-db-backup-script，head 93a575ca）merged=true，merge commit a516366e，合併時間 2026-10-15 07:34:56 +08:00。專案管家指示補記。
 
