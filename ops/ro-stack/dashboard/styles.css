@@ -1447,10 +1447,12 @@ button {
 }
 .event {
   display: grid;
-  grid-template-columns: 50px 1fr;
+  grid-template-columns: max-content 1fr;
   gap: 7px;
 }
 .event small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   color: #59675e;
 }
 .event.route {
@@ -1648,7 +1650,7 @@ button {
     flex: 1;
   }
   .event {
-    grid-template-columns: 43px 1fr;
+    grid-template-columns: max-content 1fr;
   }
 }
 
@@ -4660,7 +4662,7 @@ html {
     height: 110px;
   }
   .event {
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: max-content 1fr;
     gap: 5px;
   }
 }
