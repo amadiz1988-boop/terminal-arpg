@@ -1,3 +1,7 @@
+## 2026-10-16T02:28:04.936+08:00 | G8L-202 | PUSH START Native PR #8 head afd16e3b
+
+G8L-202: PUSH START。Native PR #8 fix/G8L-202-native-ci-baseline：fe5be0b7 -> afd16e3b（fix review findings：mob baseline 讀現檔、include 查原始編譯單元、V2 travel doubles、CI Invoke-CiProgram）。複審 REREVIEW3 VERDICT: CLEAN。快轉推送，不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:28:04.936+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:27:54.355+08:00 | G8L-211 | PUSH START #50 ca9a779 + wire e12a6bf
 
 G8L-211: PUSH START：(1) feat/G8L-211-pa-notify 快轉 f5afa9d → ca9a77919932af7f1c0369acb13da53131c4319d（PR #50；4e9779f M6/M8、ca9a779 L18 行長上限/L19 SNAP 去抖；Test-PaNotify 5 輪 9864 checks FAILED=0）。(2) 新分支 feat/G8L-211-pa-notify-wire e12a6bf52085540b13f7fcfd831785fa897fdee9（step 4 接線，合併 ca9a779；map-server/char-server Release x64 連結成功 0 錯誤；Test-PaNotify 3 輪 9885 FAILED=0、WireSource 69 FAILED=0；旗標預設 OFF；未在 map-server 實跑），push 後開 PR。不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:27:54.355+08:00 (Asia/Taipei)
