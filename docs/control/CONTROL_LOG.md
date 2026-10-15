@@ -1,3 +1,6 @@
+## 2026-10-16T00:28:45.254+08:00 | G8L-211 | DEPLOY RESULT D1-mapexe-20261016-E FAILED_RECOVERED (old exe back up)
+- Model=gpt-6.1-sol effort=medium. restart-map.ps1 stopped old map pid 52168 gracefully, then its old_exit probe threw OLD_MAP_PID_REUSED (the exiting pid briefly reported a different path or creation time, likely a terminating-process race). Helper recovery: OLD_VERSION_READY, map pid 32376 on 40095eac at 00:27:29, 5122 listening, /api/health ok. Exe not swapped. One retry follows with a new START.
+
 ## 2026-10-16T00:27:12.134+08:00 | G8L-211 | DEPLOY START D1-mapexe-20261016-E map-server.exe from Native main 2484e10 (#42/#43/#49, D1)
 - Model=gpt-6.1-sol effort=medium. Candidate E:\codex-task-data\g211-skill-lv0-run\artifacts\map-server.exe SHA 06ac073f (built from 5c6bf88 = #49 head on main 93a21ec), replaces prod 40095eac. 專案管家 00:03: proceed with main exe despite PA_RESULT_V1 not present as a literal string (code path present in source).
 - Env from stack.config/map-launcher (deployed C/D): PERSISTENT_AGENT_WAKE_PORT=39110, RESULT_WAKE_PORT=39111, POLL_MS=500 (main floors poll at 1000 ms). Ports 39110 UDP/TCP free.
