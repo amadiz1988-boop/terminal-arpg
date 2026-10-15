@@ -1,3 +1,7 @@
+## 2026-10-15 11:56:10 +08:00 | G8L-197 | 專用測試角色更新
+
+最終改用 account_id 2000170／char_id 150111，正式 3307／ragnarok 唯讀核對 is_test=1、group_id=0、SERVER_AGENT、PERSISTENT_IDLE、resident=1、active_commands=0；既有 test-player.env 提供此身分的一般玩家登入。取代稍早 2000163／150105 的選擇，150105 未執行玩家操作。GM 前置仍回 HTTP 503 fixture_transport_disabled，依指示改用玩家可達前置，不改設定或重啟。證據：g197-smoke-run2/evidence/identity-census.tsv、gm-admission.json。
+
 ## 2026-10-15T11:58:00+08:00 RESULT G8L-203 READY_TO_MERGE Web PR #127 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/127
 - Branch: fix/G8L-203-paper-doll。Head 18b5a78e5d5024acfb8899fce952589a212b525c（接手前 7a526a4c）。新 commit：5d4c875b（移除 3x 下限）、88d5af9e（merge main c69eb23e）、18b5a78e（merge main ecc111ba，含 G8L-243 #125 已合併）。兩次 merge 只在 index.html 的 app.js 快取版本字串衝突，解成 g203-v3-g201-v2-g198-exp-next-v1-g236-v2。未 rebase、未 force。
 - Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-opus-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，審 5d4c875b＋88d5af9e 衝突解法，VERDICT CLEAN（1 項 Low：放不下時 1x＋fits=false 屬預期）。ecc111ba 的 merge 由 runner 手動解同一字串，未另送複審。
