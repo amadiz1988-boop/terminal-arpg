@@ -1,3 +1,10 @@
+## 2026-10-15T16:30:39+08:00 DEPLOY START G8L-267 G8L267-hide-autonomy-20261015-E：#159 隱藏角色自主入口與掛機統計控制模式／托管行，靜態單項（不重啟、不動 DB）
+- 前置：control-log 最新 DEPLOY 為 G8L-265 D 16:12:33 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK；Codex 211 尚未開始、171 僅 staging，不重疊。專案管家核准。
+- 清單（3 檔，修改，一組）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\{app.js,index.html,styles.css}。app.js +5（SHOW_CHARACTER_AUTONOMY_BUTTON=false 隱藏 #stop；panel.hidden = claim.hidden）；styles.css +14（隱藏 #controllerBadge/#canaryNotice、.hunt-action[hidden]、.canary-panel[hidden]、空 notice）；index.html 2 行 cache-bust 於正式現值後加 -g267（styles r112-lofi-only-g117ts-g267、app g106-20261007-g236-v2-g267）。載入：index.html 引用，瀏覽器載入，不需重啟。
+- 來源：Web main 3548b590（#159 head f6bd2df6）只把本卡改動套到正式現檔（CRLF 保留），未覆蓋 main 檔。app.js E72A254873FE… → 884D40B58B93…；index.html E717E768BC40… → 58E45E01FC1F…；styles.css BCF15A2F8E13… → 4BB11CB8DF19…。
+- 備份：E:\codex-task-data\deploys\G8L267-hide-autonomy-20261015-E\prev\ops\ro-stack\dashboard\（3 檔，SHA 與原檔一致）。
+- 在線確認只看 3307/6901/6122/5122/8788 監聽，不連 DB、不打 /api/health。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T16:29:35+08:00 START G8L-257: round 2 G1 conflict-resolution plan
 - Runner: g257-sync-run; model=gpt-6.1-sol; effort=ultra; full timestamp=2026-10-15T16:29:35+08:00. PLAN ONLY，已讀 DECISIONS.md 最新 2026-10-15 16:28、16:14 決議與既有 PLAN.md / RESULT.md.prev-1600。
 - 範圍：唯讀比對 prod 現行 index.html 舊1471 hunk、gacha-shell script、service-entry.mjs、service-entry-session.mjs，逐 hunk 提出解法與 G8L-171 相依；唯讀核對 prod dashboard.mjs /api/world-map-teleport requestId 契約；列入 prod r112-lofi-only-g117ts / main g245-v1-g117ts 收斂項。交付 CONFLICT-PLAN.md 與 RESULT.md。
