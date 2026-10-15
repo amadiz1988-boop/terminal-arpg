@@ -1,3 +1,12 @@
+## 2026-10-15 08:15:43 +08:00 | G8L-105 | g62-merge-run MERGE START Native PR #5
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，依launch-v162.ps1核對，服務端實際模型未另量測。
+PR：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/5；沿用fix/G8L-105-zeny-battle-log。指定、前輪CLEAN及目前API讀回head均9af094c06a2880e64b7b8f276602727ec9907d2c；base仍9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a，OPEN/mergeable=true。兩者未變，沿用前輪獨立複審CLEAN。
+前置Web #62已先合併fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff，MERGE RESULT control-log=fb7c4dc922b2058a418c211796f36ae91a29d193、Linear=dfb24286-2cc9-44b9-a3fb-0225d9772cff已成功同文讀回，之後才開始本Native流程。
+本機CI採g62-zeny-run exact9af094c0與9037fbd的Windows Debug Win32 PRE/RE四項build PASS，103/68/37來源測試PASS；原始失敗與平台界線保留，其他OS/compiler矩陣與GitHub hosted未重跑，不宣稱FULL_CI_GREEN。本run不重編譯、不取得native-build.lock、不啟動runtime。原head/main祖先關係PASS，db/conf/npc差異空，遊戲數值新增變動0。
+本筆僅control-log分支置頂、單檔commit與普通push，自身commit/push及Linear尚未執行，最終收據填RESULT.md。兩者成功後在PR貼「使用者 08:49 授權，以本機 CI 代替」，再gh pr merge 5 --merge --match-head-commit 9af094c06a2880e64b7b8f276602727ec9907d2c，核對merge parents/tree/main及完成分支清理，最後MERGE RESULT雙同步。
+本次使用者指定gh命令，優先於舊本機憑證API限制；既有Git憑證只在程序記憶體，未輸出或落檔。無部署、Production、DB/DDL、保護設定變更、force/main直推或他人程序終止；不操作#104。全專案活動分支數未盤點。Live/Browser、玩家延遲未量測。待產品決策無。
+
 ## 2026-10-15 08:15:03 +08:00 | G8L-105 | g62-merge-run MERGE RESULT Web PR #62 MERGED
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，設定依launch-v162.ps1。Web #62已先行合併，gh pr merge --merge --match-head-commit 5c49d1980351544abcbc7921be8517963f4ab703 exit0，遠端closed/merged=true。
