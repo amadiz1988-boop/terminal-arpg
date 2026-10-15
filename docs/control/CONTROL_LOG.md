@@ -1,3 +1,7 @@
+## 2026-10-16T02:04:52.351+08:00 | G8L-211 | NOTE Claude 額度用完停止，notify-web 交接給 Codex（補記）
+
+G8L-211: NOTE（補記）。Claude 額度用完停止 G8L-211 notify-web 工作，依使用者 01:29 安排交接給 Codex（由專案管家於約 02:04 轉知）。Codex 接手 feat/G8L-211-notify-web（E:\codex-task-data\g211-web\wt，head fd52b85b），fix5 已於 01:52 開始（Codex gpt-6.1-sol ultra）。04:00 交回 Claude 並附書面交接。Time: 2026-10-16T02:04:52.351+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:04:32.940+08:00 | G8L-257 | MERGE RESULT Web PR #199 merged, main 4e8afc07
 
 G8L-257: MERGE RESULT（MERGE START f4fe1e9d）。Web PR #199 head ba3ec9ed 以 connector 合併，main 4e8afc07。/、/index.html、/app.js、/game-glass.css 改由 dashboard/ 提供，不再出凍結 archive。未部署。Time: 2026-10-16T02:04:32.940+08:00 (Asia/Taipei)。
