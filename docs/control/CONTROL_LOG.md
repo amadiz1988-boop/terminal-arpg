@@ -1,3 +1,13 @@
+## 2026-10-15T15:58:21+08:00 DEPLOY START G8L-117 G8L117-afk-log-20261015-C：#156 手機 LOG 時間戳不截斷，靜態單項（不重啟、不動 DB）
+- 前置：control-log 最新 DEPLOY 為 G8L-258 B 15:49:53 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK（Codex 僅 staging）。專案管家核准。
+- 清單（2 檔，修改；一組一起換一起回），正式 C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\：
+  1. styles.css：原因 = .event 時間欄三處 grid-template-columns 固定寬（50px／43px／40px）→ max-content 1fr，.event small 加 white-space: nowrap、font-variant-numeric: tabular-nums（+6/−4，與 #156 diff 完全相同）。載入：index.html link，靜態檔。CRLF 保持。
+  2. index.html：只改 styles.css cache-bust，用正式自己的版號 r112-lofi-only → r112-lofi-only-g117ts（main 為 g245-v1-g117ts，不帶入）。
+  測試檔不部署。
+- 來源：Web main ae2c0812（#156 head c974273c）的 styles.css diff patch 到正式現檔。正式 styles.css BF3F19B5F9CE… → BCF15A2F8E13…；index.html 1BFC20467B11… → C30B29784F20…。正式現檔與 play.g8land.com 送出內容 SHA 一致。
+- 備份：E:\codex-task-data\deploys\G8L117-afk-log-20261015-C\prev\ops\ro-stack\dashboard\{styles.css,index.html}。
+- 在線確認只看 3307/6901/6122/5122/8788 監聽與程序，不連 DB、不打 /api/health。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:57:49+08:00 | G8L-117 | MERGE RESULT g-afklog-ts
 PR #156 已由專案管家合併，merge commit ae2c0812（head c974273c）。結案 START 6200e81c／Linear fc474e97 與 MERGE START eddb1721／Linear 4f2a0954。內容：手機 LOG 時間戳不再截斷（.event 時間欄 max-content、small nowrap＋tabular-nums、styles.css cache-bust -g117ts）。接著部署 G8L117-afk-log-20261015-C。
 
