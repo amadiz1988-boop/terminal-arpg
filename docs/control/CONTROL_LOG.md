@@ -1,3 +1,7 @@
+## 2026-10-16T00:07:13.281+08:00 | G8L-257 | DEPLOY RESULT G8L197-policy-20261016-A SUCCESS
+- Model=gpt-6.1-sol effort=medium. world-map-teleport-policy.mjs = main 73bbac72 (whole file). Backup prev/ verified.
+- Dashboard pid 34632 -> 43896, down ~7 s (00:06:53-00:07:00). Ports 8788/6901/6122/5122/3307 up, udp39111 ok, /api/health ok. main freeze released.
+
 ## 2026-10-16T00:06:39.180+08:00 | G8L-257 | DEPLOY START G8L197-policy-20261016-A whole-file from main 1e651fa7
 - Model=gpt-6.1-sol effort=medium (executor). Rule 00:03 option (a): whole file from main, no prod patches.
 - File: ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs prod 0e8122fd -> main 73bbac72. Diff: main adds the World Tree (g8l_hub) town-return bypass from f17ec779 (G8L-197); prod has no lines main lacks, so no upstream PR is needed.
