@@ -1,3 +1,7 @@
+## 2026-10-16T00:20:07.381+08:00 | G8L-193 | START rv-native-9 review Native #9 39e9f09f
+
+G8L-193: START rv-native-9。審查 Native #9 head 39e9f09f（merge main 2484e10 後）。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，read-only，隱藏視窗，只審不改。另以隱藏 PowerShell 跑 完整 rAthena.sln Release x64 建置（tools/native-build/native-build.ps1，含 map-server 連結）＋相關測試。不 merge、不 push、不部署。Time: 2026-10-16T00:20:07.381+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:16:47.127+08:00 | G8L-257 | PUSH START fix/G8L-257-d1-config + Web PR
 - Model=gpt-6.1-sol effort=medium. Branch from main 1e651fa7, 1 commit 52f473a5. Normal push of a new branch, no force.
 - stack.config.psd1 = prod content (prod-only: PersistentAgentResultWakePort=39111, SkillAllowlist 5,516, hub services/NPC/refine/item allowlists, M1Supply/NativeSupplyPolicy/HuntSafety/M1Fixture enabled) + main's AuctionAssetRootRelative + new PersistentAgentWakePort=39110 (D1, 專案管家 23:49).
