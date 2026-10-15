@@ -1,3 +1,7 @@
+## 2026-10-15 14:23:03 +08:00 | G8L-197 | RESULT 新手測試停於隱藏 Browser 前置條件
+
+model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。START=b6646d85，Linear=59f8c34f-6a23-470c-9211-2365ce4de886。隱藏 IAB 回 Browser is not available: iab；Chrome extension visible:false 回 Capability is not available: visibility。尚未註冊、建立帳號或產生憑證，註冊請求 0 次。註冊→創角→南門掛機全部 NOT_RUN，按下→畫面時間 NOT_MEASURED，截圖未取得。此為工具前置阻擋，沒有證據判斷產品流程。READY=NO，DONE=NO。NOVICE-RESULT.md 保留預期流程、斷點與建議工具缺口；debug evidence checker 因缺口未登記 FAIL，未宣稱 PASS。依要求只記錄，不修工具、不改產品或DB、不部署、不開可見視窗。交 Project Control / Browser 工具 owner 提供支援隱藏頁面與截圖的介面。原授權 OAuth 303 PR 與 G8L-254 繼續。
+
 ## 2026-10-15 14:22:50 +08:00 | G8L-197 | START B 與 checker 修正一般推送
 
 model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run。Web branch=fix/G8L-197-dashboard-supply-launch，HEAD=55a0ca8dca045bd785e6817ccc23f0c79066dc41，續用 PR #132；Native branch=fix/G8L-197-supply-capacity-preflight，HEAD=e350275af3d12269a24a439504302b70bebff25d，base=e07d85f6。兩者均一般 push，不推 main、不 force push、不合併。
