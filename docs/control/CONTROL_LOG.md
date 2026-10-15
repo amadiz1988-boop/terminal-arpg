@@ -1,3 +1,10 @@
+## 2026-10-15 14:22:50 +08:00 | G8L-197 | START B 與 checker 修正一般推送
+
+model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run。Web branch=fix/G8L-197-dashboard-supply-launch，HEAD=55a0ca8dca045bd785e6817ccc23f0c79066dc41，續用 PR #132；Native branch=fix/G8L-197-supply-capacity-preflight，HEAD=e350275af3d12269a24a439504302b70bebff25d，base=e07d85f6。兩者均一般 push，不推 main、不 force push、不合併。
+A 已上線健康並釋放自己的重啟鎖，g211 可接續；本項只發布來源，不部署 B。Web 已補原命令拒絕、補給權威接納、片尾掛機頁、補給中／已到達及錯誤提示；Native 配套僅把既有容量維護判斷投影成 supply_required，既有 prepare_farm_switch 的存倉流程沿用。Native 位於獨立私有 repo，以同卡配套分支送審，Web 實作維持 PR #132。
+Web 直接回歸20項 PASS，G112 manual50 PASS，structure PASS，debug registry PASS；Native focused helper8 PASS。原 frozen-byte service-entry-session 測試與 Native 舊整段抽取的基線問題分列，未宣稱全 CI 綠。fresh-context Claude Sonnet5.5 medium 複審正在執行，未預報 CLEAN。
+正式登入、150111 三類情境／世界樹14案例與截圖未完成：隱藏 IAB 不可用，既有瀏覽器不支援 visibility；角色 Zeny0、藥量0的條件尚未建立。READY=NO、DONE=NO。推送後更新 PR 說明及精確來源收據，待複審處置後回報。
+
 ## 2026-10-15 14:22:33 UTC+8 | G8L-211 | DEPLOY START：G211單項7檔與啟動寫入8表
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 DEPLOY START，依DECISIONS 14:18轉專案管家14:13「現在開始部署」，原先g197 A已上線並放鎖。#120已送MERGE START三處同步，9dc09e10 exact delta CLEAN；本窗仍不自行合併，換檔前核對GitHub合併狀態。
