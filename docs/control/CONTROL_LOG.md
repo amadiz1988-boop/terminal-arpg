@@ -1,3 +1,6 @@
+## 2026-10-15T23:15:12.393+08:00 | G8L-112 | NOTE 容量例外授權（g112-auction-stage-run2 stage，限 22 檔）
+G8L-112: NOTE。專案管家 23:14 授權：storage-budget-guard FREE_RESERVE 容量例外只限 G8L-112 拍賣場這 22 個私有素材檔（51,926,082 bytes，約 52MB），用於新 run 資料夾 g112-auction-stage-run2 的 stage 複製（沿用 NOTE 108c0efe 的例外，範圍不擴大）。其他任何寫入照 guard 擋。C 槽目前 free 85,013,397,504 bytes。只做 stage，不部署；部署仍排在 Native #44 之後。Runner: Grok Bot executor. Full timestamp 2026-10-15T23:15:12.393+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:14:49.969+08:00 | G8L-271 | START g271-fix1 (Codex v162 gpt-6.1-sol ultra) PR #188 review fixes
 - Fix M1 (supervisor restart backoff 1 s to 60 s, reset after 60 s uptime, prune old dashboard logs) and L2 (superseded supervisor only stops child if supervisor.json still its own) from REVIEW RESULT f0e4cb7b, with tests. Worktree g271-dash-crash-run, head 6fd9f898. Codex windows before launch: 3/5. No push/merge/deploy in window; PUSH START and fresh Sonnet review follow. Executor: Grok Bot executor.
 
