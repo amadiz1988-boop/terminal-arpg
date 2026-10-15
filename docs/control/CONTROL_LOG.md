@@ -1,3 +1,8 @@
+## 2026-10-15T10:36:35+08:00 START G8L-246 clog-lf.ps1 hardening: cross-agent write lock, duplicate-entry check, verify after lock errors.
+- Branch: none (script lives at E:\codex-task-data\clog-lf.ps1, outside the repo); old version backed up as clog-lf.ps1.bak-<ts>. Runner: Grok Bot executor subagent (default effort); no Claude worker.
+- Plan: named Global mutex with timeout; after fetch skip if the identical entry is already in origin/control-log; on write/push error re-verify origin before any retry; test with 3 parallel writes against a scratch bare repo, never the real log. LF only, +08:00.
+- Source: 專案管家 10:35 instruction after duplicate entries (G8L-236 NOTE x3, G8L-238 START x2).
+
 ## 2026-10-15T10:35:06+08:00 MERGE RESULT G8L-201 Web PR #116 (terminal-arpg) MERGED by 專案管家 via connector. Head 6e5795a3e94f72ebf605513a5e112b094b239de9, merge commit 75e17d4dbb116131b025251a21f8e8a9d24e32e9; main is now 75e17d4d.
 - Branch: fix/G8L-201-item-popup-button-latency (bug-only). Author: claude-opus-5-5 medium; review fresh context claude-sonnet-5-5 medium (CLEAN on 6e5795a3). Closes MERGE START 10:31:52. Not deployed. Record by Grok Bot executor subagent (default effort).
 
