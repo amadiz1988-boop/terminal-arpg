@@ -144,12 +144,22 @@ iz_ac01_b,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#term
 iz_ac01_c,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#terminal_c	4_F_01
 iz_ac01_d,60,67,3	duplicate(學院結業導師#terminal)	學院結業導師#terminal_d	4_F_01
 
+// Stable ASCII alias for the ship-wounded onboarding NPC. The upstream unique
+// name (Wounded Swordsman#intro_npc01_iz_int, the owner of setquest 21001) is
+// 36 chars, over the native TALK_NPC 31-char identity limit. duplicate() reuses
+// the exact upstream script, so quest 21001 behavior is unchanged, upstream is
+// not renamed, and the sibling intro_npc02 stays a distinct NPC. The canonical
+// onboarding content navigates to iz_int first, so a single alias suffices.
+iz_int,56,32,3	duplicate(Wounded Swordsman#intro_npc01_iz_int)	terminal_ship_wounded	4_TOWER_01,5,5
+
 // Server-authoritative recovery for Novices who left the Renewal onboarding route.
 // The command only relocates an unfinished Novice. Quest rewards remain owned by
 // the original rAthena quest scripts and the terminal graduation NPC.
 -	script	#terminal_onboarding_recovery	-1,{
 OnInit:
 	bindatcmd("terminal_onboarding_resume",strnpcinfo(3)+"::OnResume",0,100);
+	bindatcmd("terminal_onboarding_advance",strnpcinfo(3)+"::OnAdvance",0,100);
+	bindatcmd("terminal_academy_graduate",strnpcinfo(3)+"::OnGraduate",0,100);
 	bindatcmd("web_eden_return",strnpcinfo(3)+"::OnEdenReturn",0,100);
 	bindatcmd("terminal_archer_repair",strnpcinfo(3)+"::OnArcherRepair",0,100);
 	bindatcmd("terminal_expanded_repair",strnpcinfo(3)+"::OnExpandedRepair",0,100);
@@ -157,9 +167,71 @@ OnInit:
 
 OnPCLoginEvent:
 	callfunc "F_TerminalGrantJobQuestSkills";
+	callsub S_EnsureTravelWings;
+	if (Class == Job_Novice && terminal_onboarding_stage < 1)
+		terminal_onboarding_stage = 1;
+	end;
+
+// Project onboarding transport (forward transition). A fresh Web-created Novice
+// is relocated to the academy checkpoint by this native bound command. The
+// command owns the relocation and the onboarding checkpoint; the Web only
+// expresses the intent through run_server_command. This is NOT the recovery
+// command: terminal_onboarding_resume remains the quest-state recovery path.
+OnAdvance:
+	if (Class != Job_Novice || terminal_academy_graduated) {
+		dispbottom "Already graduated; academy transport not required.";
+		end;
+	}
+	if (terminal_onboarding_stage < 2)
+		terminal_onboarding_stage = 2;
+	if (JobLevel >= 10 && getskilllv("NV_BASIC") >= 9)
+		terminal_onboarding_stage = 3;
+	dispbottom "Traveling to the Criatura Academy.";
+	warp "iz_ac01",58,67;
+	end;
+
+// Authoritative auto first-job graduation. Reuses the exact same protected
+// rAthena `jobchange` primitive and the same terminal_target_job$ content as the
+// academy NPC dialogue above; it never writes class via SQL. Idempotent via
+// terminal_academy_graduated and the Class check. A missing/invalid target
+// leaves the character a Novice and reports FIRST_JOB_ONBOARDING_BLOCKED.
+OnGraduate:
+	if (Class != Job_Novice || terminal_academy_graduated) {
+		dispbottom "FIRST_JOB_ONBOARDING_BLOCKED:already_completed";
+		end;
+	}
+	if (JobLevel < 10 || getskilllv("NV_BASIC") < 9) {
+		dispbottom "FIRST_JOB_ONBOARDING_BLOCKED:prerequisite_unmet";
+		end;
+	}
+	.@target$ = terminal_target_job$;
+	if (.@target$ == "swordman") { .@job = Job_Swordman; .@reward = 13415; }
+	else if (.@target$ == "mage") { .@job = Job_Mage; .@reward = 1639; }
+	else if (.@target$ == "archer") { .@job = Job_Archer; .@reward = 1742; }
+	else if (.@target$ == "acolyte") { .@job = Job_Acolyte; .@reward = 1545; }
+	else if (.@target$ == "merchant") { .@job = Job_Merchant; .@reward = 1381; }
+	else if (.@target$ == "thief") { .@job = Job_Thief; .@reward = 13041; }
+	else if (.@target$ == "supernovice") { .@job = Job_Super_Novice; .@reward = 1208; }
+	else if (.@target$ == "taekwon") { .@job = Job_Taekwon; .@reward = 0; }
+	else if (.@target$ == "gunslinger") { .@job = Job_Gunslinger; .@reward = 13101; }
+	else if (.@target$ == "ninja") { .@job = Job_Ninja; .@reward = 13010; }
+	else { dispbottom "FIRST_JOB_ONBOARDING_BLOCKED:target_missing"; end; }
+	if (.@target$ == "supernovice" && BaseLevel < 45) {
+		dispbottom "FIRST_JOB_ONBOARDING_BLOCKED:level_requirement";
+		end;
+	}
+	jobchange .@job;
+	callfunc "F_TerminalGrantJobQuestSkills";
+	if (.@reward > 0) {
+		getitem .@reward,1;
+		equip .@reward;
+	}
+	terminal_academy_graduated = 1;
+	dispbottom "FIRST_JOB_ONBOARDING_COMPLETE:" + .@target$;
 	end;
 
 OnPCLoadMapEvent:
+	callsub S_EnsureTravelWings;
 	.@map$ = strcharinfo(3);
 	if (.@map$ == "prt_fild08" && BaseLevel < 12) {
 		.@save_map$ = "prontera";
@@ -181,6 +253,13 @@ OnPCLoadMapEvent:
 	savepoint .@save_map$,.@save_x,.@save_y,1,1;
 	dispbottom "已將儲存點同步至推薦練功地圖附近城鎮。";
 	end;
+
+S_EnsureTravelWings:
+	if (countitem(601) < 1)
+		getitem 601,1;
+	if (countitem(602) < 1)
+		getitem 602,1;
+	return;
 
 OnArcherRepair:
 	if (Class != Job_Archer || terminal_archer_repaired) {
