@@ -67,11 +67,12 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
 });
 // G8L-108 product IA supersedes the G95 twelve-destination nav: World Tree is the single
 // player-facing service entry, so Merchant/Refine/Kafra leave the top navigation.
-test('game navigation is the nine G8L-108 destinations with World Tree in the Quest slot',()=>{
+// G8L-112 (PR #83) later added the Mail tab between Rankings and System.
+test('game navigation is the ten G8L-108 destinations plus G8L-112 mail with World Tree in the Quest slot',()=>{
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
   const tabs=[...nav(html).matchAll(/data-tab="([^"]+)">([^<]+)</g)].map(m=>[m[1],m[2]]);
   assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['character','能力'],['skills','技能'],['equipment','裝備'],
-    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['system','系統']]);
+    ['inventory','道具'],['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件'],['system','系統']]);
   for(const id of ['merchant','refine','kafra','card_synthesis','job_change']){
     assert.match(html,new RegExp('class="world-tree-portal"[\\s\\S]*data-tab="'+id+'"'),id+' in World Tree');
     assert.match(html,new RegExp('<section id="'+id+'" class="panel"'),id+' panel retained');
