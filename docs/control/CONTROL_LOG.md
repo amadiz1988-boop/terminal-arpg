@@ -1,3 +1,11 @@
+## 2026-10-15 09:08:14 +08:00 | G8L-197 | g197-krm-check-run START KRM 額外失敗交替查證
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-krm-check-run，依本 run launch-v162.ps1 核對。
+PR #111，分支 fix/G8L-197-world-tree-button，連接器讀回 HEAD=a1f9188e428c67fd6e99fa27e1b56ba0e8773229、BASE=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f。產品 push 尚未執行。
+任務：head/main 交替重跑失敗測試及所在單檔各至少十次，保存 exit、耗時、CPU／記憶體與並行程序負載；核查 executor、port、temp、lock 差異。若為回歸，限同分支最小修正及一般 push；若為偶發，保留原來源並重跑完整本機 CI 對 main 比較。fresh-context exact-head 獨立複審已派唯讀 reviewer。
+範圍為來源與離線 fixture；執行隱藏程序。沒有合併、部署、重啟、Native 編譯、DB、權限或正式 control 檔修改，不處理 PR #104。原測試與 CI 證據全保留。
+停止條件：CLEAN 且新增失敗為零時交 READY_TO_MERGE，RESULT.md 記完整 SHA 供專案管家以連接器處理。Hosted gate 狀態與本機比較分列。此筆僅 control-log 置頂，推送後立即同文貼 Linear 並讀回；不延後同步。
+
 ## 2026-10-15 09:08 UTC+8 | G8L-211 | MERGE RESULT Native #21、Web #110（專案管家連接器合併）
 
 執行者：Codex Cli 管家（協調者直接寫入）；PR 作者 g211-push-run（gpt-6-astra effort=medium，cli-0.162.1）。
