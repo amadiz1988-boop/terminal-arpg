@@ -1,3 +1,7 @@
+## 2026-10-15T11:15:30+08:00 MERGE START G8L-192 Web PR #123 (terminal-arpg) head c40ef2ad47560c9f09f82edff1941f69e3ee8f32 → main 6f97c755
+- Branch: fix/G8L-192-debug-registry-paths。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN。本機 CI 全過（見 RESULT 332bf913）；GitHub Actions 無法執行，以本機 CI 代替。
+- 互斥說明：#122（G8L-238）與 #117 的 MERGE START 由其他線同時撰寫，屬專案管家指定的並行 START；由專案管家依序合併 #122 → #123 → #124。本筆不合併，合併與 MERGE RESULT 由專案管家執行後補。
+
 ## 2026-10-15T11:20:00+08:00 RESULT G8L-203 程式與複審完成，PR 因開啟中 PR 已達上限 10 未開；分支已推
 - Branch: fix/G8L-203-paper-doll（repo terminal-arpg），head 7a526a4c418c247a126c7a7ef84145f3c00f13a3（a6a92b88 修正 → 0ac91aba 一般 merge main 75e17d4d → 7a526a4c 預算與測試修正），一般 push，遠端 SHA 已核對。main 之後前進到 6f97c755，git merge-tree 無衝突。
 - Worker: claude-opus-5-5 medium（兩輪）。Review: fresh-context claude-sonnet-5-5 medium，對 7a526a4c VERDICT CLEAN（High 0／Medium 0／Low 2）。Runner: Grok Bot executor subagent（Grok Bot, default effort）。
