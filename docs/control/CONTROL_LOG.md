@@ -1,3 +1,8 @@
+## 2026-10-15T11:00:17+08:00 RESULT G8L-238 READY_TO_MERGE：Web PR #122 已開，未合併、未部署
+- Branch: fix/G8L-238-chat-unwired-channels，head 1a8796c535ddae22f9a5c2b7452415e9118cd453（base abcd4556；main 已前進到 4c6ea576）。app.js +18/-7、test-player-chat-ready.mjs +22/-2。
+- Author: claude-opus-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，VERDICT CLEAN（3 Low，無需修改）。
+- 本機 CI：structure budget PASS、npm test 225/225、lint 0、test-player-chat-ready PASS(17)；test-public-chat-contract 為既有失敗（G8L-242）。未做瀏覽器實測（需 Native）。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15 11:00:06 UTC+8 | G8L-231 | g231-downtime-run MERGE START PR #121 READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g231-downtime-run。獨立fresh-context reviewer同model／effort，fork_context=false、唯讀，agent=01a13d7c-cd6c-7d21-9378-035237aed63c。
