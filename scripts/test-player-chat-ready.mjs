@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 
 // G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
 // Native-confirmed feed AND the outbound capability for the channel are proven.
-const app = (await readFile('ops/ro-stack/dashboard/app.js', 'utf8')).replace(/\r\n/g, '\n');
+// G8L-252: the chat channel controls live in chat-channels.js, loaded before app.js.
+const app = (await Promise.all(['ops/ro-stack/dashboard/chat-channels.js', 'ops/ro-stack/dashboard/app.js']
+  .map((file) => readFile(file, 'utf8')))).join('\n').replace(/\r\n/g, '\n');
 
 function balanced(source, open) {
   let depth = 0;
@@ -64,7 +66,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   const stubs = {
     els, env: { authenticated, name },
     $: (selector) => els[selector], show() {},
-    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' }, private: { label: '密語', target: true },
+    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' }, private: { label: '密語', target: true }, party: { label: '隊伍', capability: 'partyText' },
       global: { label: '全服', capability: 'globalText' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
@@ -200,6 +202,26 @@ await check('send_while_not_ready_rejected_without_request', async () => {
   assert.equal(h.calls.length, 0);
   assert.equal(h.els['#chatInput'].value, 'hello');
 });
+// G8L-240: party follows its own server capability; closed until Native receipts exist.
+await check('party_channel_follows_party_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('party');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async (url, options) => url === '/api/social' && options
+    ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
+    : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, partyText: { outbound: true, inbound: true, reason: null } } };
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.match(h.els['#chatStatus'].textContent, /同隊/);
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'party hi';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(JSON.parse(h.calls[0].options.body).channel, 'party');
+});
 await check('send_posts_session_bound_command_without_identity', async () => {
   const h = harness();
   await h.run.pollSocial();
@@ -304,11 +326,17 @@ await check('unwired_label_follows_capability_key', async () => {
   const defs = new Function('return ' + app.slice(app.indexOf('{', defsStart), balanced(app, app.indexOf('{', defsStart))))();
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
-  assert.deepEqual(open, ['all', 'public', 'global', 'system']);
-  assert.equal(unwired('party'), true);
-  const enabledParty = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(
-    { ...defs, party: { ...defs.party, capability: 'partyText' } });
-  assert.equal(enabledParty('party'), false);
+  // G8L-240: party is wired to the server partyText capability (closed until Native receipts).
+  // G8L-239: global is wired to globalText (closed until the Native global receipt flag).
+  assert.deepEqual(open, ['all', 'public', 'party', 'global', 'system']);
+  assert.equal(defs.party.capability, 'partyText');
+  assert.equal(defs.global.capability, 'globalText');
+  assert.equal(unwired('party'), false);
+  assert.equal(unwired('global'), false);
+  const { capability: _partyCapability, ...unwiredPartyDef } = defs.party;
+  const withoutParty = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(
+    { ...defs, party: unwiredPartyDef });
+  assert.equal(withoutParty('party'), true);
   const html = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
   for (const channel of Object.keys(defs).filter(unwired)) {
     assert.match(html, new RegExp('data-chat-channel="' + channel + '"'));

@@ -1,13 +1,20 @@
-// G8L-71 authoritative Player chat (public; global per G8L-239). Pure rules
-// shared by the Dashboard route and tests. Outbound: one session-bound social_*
-// PA command. Inbound: only Native-confirmed receipts that rAthena addressed to
-// the viewer.
+// G8L-71 authoritative Player chat (public; party per G8L-240; global per G8L-239).
+// Pure rules shared by the Dashboard route and tests. Outbound: one session-bound
+// social_* PA command. Inbound: only Native-confirmed receipts that rAthena
+// addressed to the viewer.
 export const PUBLIC_CHAT_ACTION = 'social_public';
 export const PUBLIC_CHAT_RECEIPT_SCHEMA = 'pa-public-chat-v1';
 export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
 export const PUBLIC_CHAT_MAX_CHARS = 80;
 export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
+// G8L-240 party text. Native already executes social_party through
+// party_send_message, but confirms it without a receipt naming the members
+// rAthena addressed, so Web cannot prove party-only visibility. Party stays
+// fail-closed until Native writes PARTY_CHAT_RECEIPT_SCHEMA results.
+export const PARTY_CHAT_ACTION = 'social_party';
+export const PARTY_CHAT_RECEIPT_SCHEMA = 'pa-party-chat-v1';
+export const PARTY_CHAT_NATIVE_RECEIPT = false;
 // G8L-239 global text. Native social_global broadcasts through rAthena main
 // chat (intif_broadcast2) and confirms with a pa-global-chat-v1 receipt. Global
 // stays closed in both directions unless PA_NATIVE_GLOBAL_CHAT_ENABLED=1, which
@@ -18,15 +25,21 @@ export const GLOBAL_CHAT_NATIVE_RECEIPT = globalThis.process?.env?.PA_NATIVE_GLO
 const chatChannels = Object.freeze({
   public: { action: PUBLIC_CHAT_ACTION, schema: PUBLIC_CHAT_RECEIPT_SCHEMA,
     authority: 'rathena.clif_GlobalMessage', scopes: ['area', 'chat_room'] },
+  party: { action: PARTY_CHAT_ACTION, schema: PARTY_CHAT_RECEIPT_SCHEMA,
+    authority: 'rathena.party_send_message', scopes: ['party'] },
   global: { action: GLOBAL_CHAT_ACTION, schema: GLOBAL_CHAT_RECEIPT_SCHEMA,
     authority: 'rathena.intif_broadcast2', scopes: ['server'] },
 });
 // Server-constructed chat PA actions (never accepted from request JSON).
 export const CHAT_ACTIONS = new Set(Object.values(chatChannels).map((entry) => entry.action));
 const channelByAction = new Map(Object.entries(chatChannels).map(([channel, entry]) => [entry.action, channel]));
-// Actions the route accepts and the feed reads; global joins only with the flag.
-export function enabledChatActions(globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
-  return globalReceipt === true ? [PUBLIC_CHAT_ACTION, GLOBAL_CHAT_ACTION] : [PUBLIC_CHAT_ACTION];
+// Actions whose confirmed receipts the feed reads; party joins only with Native
+// party receipts, global only with the Native global receipt flag.
+export function enabledChatActions(partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
+  const actions = [PUBLIC_CHAT_ACTION];
+  if (partyReceipt === true) actions.push(PARTY_CHAT_ACTION);
+  if (globalReceipt === true) actions.push(GLOBAL_CHAT_ACTION);
+  return actions;
 }
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identityFields = ['accountId', 'account', 'charId', 'characterId', 'char', 'actor', 'sender', 'senderCharId'];
@@ -39,7 +52,8 @@ export class PublicChatError extends Error {
   }
 }
 
-export function normalizePublicChatRequest(body, newCommandId, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
+export function normalizePublicChatRequest(body, newCommandId, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT,
+  globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
@@ -48,7 +62,7 @@ export function normalizePublicChatRequest(body, newCommandId, globalReceipt = G
     throw new PublicChatError(422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
   const channel = body.channel ?? 'public';
   if (body.action !== 'chat' || !Object.hasOwn(chatChannels, channel) ||
-      !enabledChatActions(globalReceipt).includes(chatChannels[channel].action))
+      !enabledChatActions(partyReceipt, globalReceipt).includes(chatChannels[channel].action))
     throw new PublicChatError(501, 'CAPABILITY_NOT_NATIVE');
   const message = String(body.message ?? '').trim();
   if (!message) throw new PublicChatError(422, 'CHAT_MESSAGE_EMPTY');
@@ -80,6 +94,11 @@ export function publicChatCapability({ accountId, charId, stateRow, liveStatus }
     return { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' };
   return { outbound: true, reason: null };
 }
+// Party needs the same resident actor plus Native party receipts (both directions).
+export function partyChatCapability(input, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  if (!partyReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
+  return { ...publicChatCapability(input), inbound: true };
+}
 // Global needs the same resident actor plus the Native receipt flag (both directions).
 export function globalChatCapability(input, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
   if (globalReceipt !== true) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
@@ -102,6 +121,7 @@ export function parsePublicChatReceipt([commandId, charId, at, receiptText, acti
   try { receipt = JSON.parse(receiptText); } catch { return null; }
   if (receipt?.schema !== rules.schema || receipt.channel !== channel ||
       !rules.scopes.includes(receipt.scope) || receipt.authority !== rules.authority ||
+      (channel === 'party' && !positiveInteger(receipt.partyId)) ||
       positiveInteger(receipt.charId) !== sender || !positiveInteger(receipt.accountId) ||
       typeof receipt.sender !== 'string' || !receipt.sender ||
       typeof receipt.map !== 'string' || !/^[a-z0-9_@-]{1,31}$/i.test(receipt.map) ||
@@ -124,7 +144,8 @@ export function publicChatVisible(event, viewerCharId) {
   if (event.senderCharId === viewer) return true;
   // Server scope is rAthena main chat: every online character is addressed.
   if (event.scope === 'server') return true;
-  return event.scope === 'area' && event.recipients.has(viewer);
+  // Area chat and party chat reach only the characters rAthena addressed.
+  return ['area', 'party'].includes(event.scope) && event.recipients.has(viewer);
 }
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
@@ -144,8 +165,8 @@ export function decodePublicChatCursor(text) {
 // Bounded, deduplicated, ordered inbox for one viewer. Browser output never
 // includes the recipient list or any other character's identity.
 export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT,
-  globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
-  const seen = new Set(), visible = [], actions = enabledChatActions(globalReceipt);
+  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT) {
+  const seen = new Set(), visible = [], actions = enabledChatActions(partyReceipt, globalReceipt);
   for (const row of rows) {
     const event = parsePublicChatReceipt(row);
     if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId) ||
