@@ -43,7 +43,7 @@ describe('G8L-117 AFK log glass', () => {
   });
 
   it('bumps the game-glass cache key', () => {
-    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a');
+    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a-g269b');
   });
 });
 
