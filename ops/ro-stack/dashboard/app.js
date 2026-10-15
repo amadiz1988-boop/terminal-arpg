@@ -10590,8 +10590,10 @@ function observeStatSnapshot(value, revision) {
     }
   }
   statAuthoritativeState = next;
+  // A live delta can belong to another concurrent press. Unknown commands
+  // remain tracked until their exact commandId receives a terminal result.
   for (const intent of [...statCommandQueue])
-    if ((intent.confirmed || (intent.awaitingLive && next.hasStatRevision)) && intent.reflected)
+    if (intent.confirmed && intent.reflected)
       settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
 }
 function projectStatState() {
@@ -10679,7 +10681,7 @@ async function processStatCommandQueue(intent) {
       observeStatSnapshot({ ...state, statusPoint: state.remainingStatPoints },
         result.statRevision ?? state.statRevision);
     }
-    if ((intent.confirmed || (intent.awaitingLive && statAuthoritativeState.hasStatRevision)) && intent.reflected)
+    if (intent.confirmed && intent.reflected)
       settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
     $('#statNotice').textContent = statCommandQueue.length
       ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';

@@ -19,9 +19,10 @@ function between(source, start, end) {
 }
 function frontend() {
   const requests = [], notice = { textContent: '' };
-  let displayed, display;
+  let displayed, display, fixtureNow = Date.now();
   const context = {
     crypto: { randomUUID }, performance, setTimeout, clearTimeout,
+    Date: { now: () => fixtureNow },
     $: () => notice,
     api: (path, options = {}) => new Promise((resolve, reject) => {
       requests.push({ path, body: options.body ? JSON.parse(options.body) : null, resolve, reject });
@@ -47,7 +48,7 @@ function frontend() {
       changeCharacter: () => { lastState = { character: { charId: 8 }, derived: ${JSON.stringify(stats())} }; renderStatQueueProjection(); }
     })`, context);
   display = api.statDisplayDerived;
-  return { ...api, requests, notice, displayed: () => displayed };
+  return { ...api, requests, notice, displayed: () => displayed, advance: ms => { fixtureNow += ms; } };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function confirm(request, snapshot) {
@@ -122,7 +123,11 @@ test('unknown HTTP outcome retains the projection; explicit rejection rolls it b
   f.observe(stats());
   assert.equal(f.displayed().str, 2);
   f.observe(stats(2, 98, 2));
-  assert.equal(f.pending(), 0, 'a later stat revision ACK settles the unknown outcome');
+  assert.equal(f.pending(), 1, 'an unknown command needs its exact terminal ACK');
+  const unknownReadback = f.reconcilePendingStatCommands();
+  f.requests[1].resolve({ command: { commandId: f.requests[0].body.commandId, status: 'CONFIRMED' } });
+  await unknownReadback;
+  assert.equal(f.pending(), 0);
   const rejected = frontend();
   void rejected.addStatusPoint('str');
   rejected.requests[0].reject(Object.assign(new Error('能力點數不足'), {
@@ -149,10 +154,15 @@ test('a queued 202 needs a live revision ACK, and character changes ignore late 
   await flush();
   assert.equal(f.pending(), 1);
   f.observe(stats(2, 98, 2));
+  assert.equal(f.pending(), 1);
+  const queuedReadback = f.reconcilePendingStatCommands();
+  f.requests[1].resolve({ command: { commandId: f.requests[0].body.commandId, status: 'CONFIRMED' } });
+  await queuedReadback;
   assert.equal(f.pending(), 0);
   void f.addStatusPoint('str');
+  const lateRequest = f.requests.at(-1);
   f.changeCharacter();
-  confirm(f.requests[1], stats(3, 96, 3));
+  confirm(lateRequest, stats(3, 96, 3));
   await flush();
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 1);
@@ -188,6 +198,23 @@ test('background command readback rolls back a late rejection after a queued res
   assert.equal(f.notice.textContent, '伺服器已拒絕能力配點');
 });
 
+test('an unknown earlier intent cannot consume another confirmed press and hide its late rejection', async () => {
+  const f = frontend();
+  void f.addStatusPoint('str'); void f.addStatusPoint('str');
+  const commandId = f.requests[0].body.commandId;
+  f.requests[0].resolve({ accepted: true, commandId, command: { commandId, status: 'QUEUED' } });
+  confirm(f.requests[1]);
+  await flush();
+  f.observe(stats(2, 98, 2));
+  const readback = f.reconcilePendingStatCommands();
+  assert.equal(f.requests[2]?.path, `/api/ro/agents/7/ownership/commands/${commandId}`);
+  f.requests[2].resolve({ command: { commandId, status: 'REJECTED' } });
+  await readback;
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().statusPoint, 98);
+});
+
 test('unknown outcome readback is throttled and a nonterminal result keeps its projection', async () => {
   const f = frontend();
   void f.addStatusPoint('str');
@@ -202,6 +229,11 @@ test('unknown outcome readback is throttled and a nonterminal result keeps its p
   assert.equal(f.pending(), 1, 'time alone is not a server rejection');
   assert.equal(f.displayed().str, 2);
   f.observe(stats(2, 98, 2));
+  assert.equal(f.pending(), 1);
+  f.advance(1001);
+  const confirmedReadback = f.reconcilePendingStatCommands();
+  f.requests[2].resolve({ command: { commandId, status: 'CONFIRMED' } });
+  await confirmedReadback;
   assert.equal(f.pending(), 0);
 });
 
