@@ -1,3 +1,9 @@
+## 2026-10-15T14:20:34+08:00 MERGE START G8L-251 Native PR #33 (ghost-island-rathena) social_guild 公會頻道
+- Head 6d9b36ab（feat/G8L-251-social-guild）= 29e2dc0 + merge Native main a832eea8（無 rebase）+ 92e0bb0→6d9b36a 修正合併留下的截斷重複 process_social_command（編譯錯誤）。回條鏈 public/party/whisper/global/guild 並存。
+- 完整編譯 MSBuild rAthena.sln Release x64 exit 0（native-build.lock）。harness public 32、party 18、system-message 21、whisper 26、guild 22 全 PASS。Review：claude-sonnet-5-5 medium 第一輪 CHANGES_REQUESTED（H1）→ 第二輪（含完整編譯）VERDICT: CLEAN。
+- 依賴：Web feat/G8L-251-guild-chat 尚未開 PR，旗標關閉；Native 可獨立合併。Native 實測 NOT_RUN。順序 251→244（一次一張）。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:20:05+08:00 MERGE RESULT G8L-236 Web PR #141 (terminal-arpg) 正式機掉率版本回存 main：MERGED as 75cc680c；Web main 其後為 bf9e8ab6（#143）。Per 專案管家.
 - 分支 feat/G8L-236-item-drop-rates-main（以 main 為基底，專案管家核准）。使用者定案不用線上 CI，以本機 CI 代替。舊分支 feat/G8L-236-item-drop-rates、feat/G8L-236-prod-port、feat/G8L-236-rainbow-item-search 維持 superseded，不刪。之後的新分支以 bf9e8ab6 為基底。不部署（正式機已是此版本）。Runner: Grok Bot executor subagent。
 
