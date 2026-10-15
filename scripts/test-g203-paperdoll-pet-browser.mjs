@@ -1,7 +1,10 @@
 // G8L-203 browser proof (headless Chrome over CDP, no runtime, no API):
-//  - integer paper-doll fit inside the real equipment preview frame (real CSS,
-//    real app.js fit functions, synthetic sprite sheets), desktop + mobile,
-//    with the ground shadow centred on the scaled foot baseline;
+//  - paper-doll fit inside the real equipment preview frame (real CSS, real
+//    app.js fit functions, synthetic sprite sheets): integer on desktop,
+//    1.7x (1.6x / 1.5x, then integer fallback) on the phone layout, with the
+//    ground shadow centred on the scaled foot baseline; on the phone the feet
+//    are bottom-anchored (one scaled shadow height above the frame bottom) so
+//    the spare height is headroom for tall headgear (hat stand-in case);
 //  - the 「顯示寵物」 system setting hides/shows the real pet companion.
 // Usage: node scripts/test-g203-paperdoll-pet-browser.mjs [--evidence <dir>]
 import assert from 'node:assert/strict';
@@ -43,17 +46,20 @@ const showcasePreloads = new Map();
 const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, equipment: [], fitBounds: null };
 ${['preloadShowcaseSource', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
 ${app.match(/^const applyShowcaseFit = .*$/m)[0]}
-function sheet(width, height) {
+function sheet(width, height, hat) {
   const canvas = document.createElement('canvas');
   canvas.width = 96; canvas.height = 1280;
   const context = canvas.getContext('2d');
   context.fillStyle = '#b33';
   for (let direction = 0; direction < 8; direction += 1)
     context.fillRect(48 - Math.floor(width / 2), direction * 160 + 108 - height, width, height);
+  // Tall-headgear stand-in: a 12px wide hat above the head.
+  for (let direction = 0; direction < 8 && hat > 0; direction += 1)
+    context.fillRect(42, direction * 160 + 108 - height - hat, 12, hat);
   return canvas.toDataURL();
 }
-window.fitCase = async (width, height) => {
-  const src = sheet(width, height);
+window.fitCase = async (width, height, hat = 0) => {
+  const src = sheet(width, height, hat);
   const action = { src, frameCounts: Array(8).fill(1), columns: 1, delay: 100, anchors: Array.from({ length: 8 }, () => [{ offsetX: 0, offsetY: -50 }]) };
   // Same loadRig call shape as preloadCharacterShowcase in app.js.
   const rig = await window.RoPaperdollFit.loadRig({ ...characterShowcase.manifest, sources: [src], layers: { body: { stand: action }, hair: { stand: action } },
@@ -84,7 +90,10 @@ window.fitCase = async (width, height) => {
       inside: ground.left >= viewport.left - 0.5 && ground.top >= viewport.top - 0.5 && ground.right <= viewport.right + 0.5 && ground.bottom <= viewport.bottom + 0.5,
     },
     shadowUnit: window.RoPaperdollFit.SHADOW,
-    boxWidth: Math.round(box.width), boxHeight: Math.round(box.height),
+    headroom: content.top - viewport.top,
+    shadowGap: viewport.bottom - ground.bottom,
+    boxWidth: box.width, boxHeight: box.height,
+    phone: window.matchMedia(window.RoPaperdollFit.PHONE_QUERY).matches,
     inside: content.left >= viewport.left - 0.5 && content.top >= viewport.top - 0.5 && content.right <= viewport.right + 0.5 && content.bottom <= viewport.bottom + 0.5,
     frame: { width: Math.round(viewport.width), height: Math.round(viewport.height) },
     imageRendering: getComputedStyle(body).imageRendering,
@@ -120,7 +129,7 @@ const server = createServer((request, response) => {
     response.writeHead(404).end();
   }
 });
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+await new Promise((resolve) => server.listen(19000 + Math.floor(Math.random() * 900), '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 const profile = mkdtempSync(join(tmpdir(), 'g203-chrome-'));
@@ -176,35 +185,68 @@ try {
 
   // Character bounds: female-swordsman-sized, typical, a large knight-sized rig
   // (2x in the desktop frame) and a full-width rig (1x): no 3x floor, no cropping.
-  const cases = [[28, 64], [36, 80], [48, 96], [95, 100]];
-  for (const [label, width, height, mobile] of [['desktop', 1280, 900, false], ['mobile', 390, 844, true]]) {
+  const cases = [[28, 64], [36, 80], [36, 84], [48, 96], [95, 100]];
+  // Phone bottom-anchor headroom (px above the topmost opaque pixel) at 352x168.
+  const phoneHeadroom = { '28x64': 48.8, '36x80': 21.6, '36x84': 14.8, '48x96': 5.2, '95x100': 0.8 };
+  for (const [label, width, height, mobile] of [['desktop', 1280, 800, false], ['mobile', 390, 844, true]]) {
     await open('/doll.html', width, height, mobile);
     results.doll[label] = [];
     let frame;
     for (const [w, h] of cases) {
       const result = await evaluate(`fitCase(${w}, ${h})`);
       results.doll[label].push({ bounds: `${w}x${h}`, ...result });
-      assert(Number.isInteger(result.scale) && result.scale >= 1 && result.scale <= 4, `${label} ${w}x${h} integer scale 1..4`);
-      assert.equal(result.boxWidth, 96 * result.scale, 'uniform scale on the rig box');
+      assert.equal(result.phone, mobile, `${label} phone rule = stacked layout breakpoint`);
+      assert(Math.abs(result.boxWidth - 96 * result.scale) < 0.01, 'uniform scale on the rig box');
       assert.equal(result.imageRendering, 'pixelated');
       // The fit reserves the shadow's overhang below the feet.
       const reservedHeight = h + result.shadowUnit.height / 2;
       const largestFit = Math.floor(Math.min(result.frame.width / Math.max(w, result.shadowUnit.width), result.frame.height / reservedHeight));
       assert(largestFit >= 1, `${label} ${w}x${h} fits at 1x`);
-      assert.equal(result.scale, Math.min(4, largestFit), 'scale = min(4, largest fit), no 3x floor');
+      if (mobile) {
+        assert.equal(result.paperdollMode, 'phone', `${label} ${w}x${h} phone fractional scale`);
+        assert([1.7, 1.6, 1.5].includes(result.scale), `${label} ${w}x${h} scale 1.7/1.6/1.5`);
+        assert.deepEqual(result.frame, { width: 352, height: 168 }, 'phone equipment frame');
+        assert(Math.abs(result.headroom - phoneHeadroom[`${w}x${h}`]) < 0.01, `${label} ${w}x${h} headroom ${result.headroom}`);
+        // Bottom-anchored: the clearance under the shadow is half the scaled shadow height
+        // (+-1px whole-pixel rounding) unless the sprite is too tall and was lifted.
+        const margin = (result.shadowUnit.height * result.scale) / 2;
+        if (result.headroom >= 1) assert(Math.abs(result.shadowGap - margin) <= 1, `${label} ${w}x${h} shadow gap ${result.shadowGap}`);
+        else assert(result.shadowGap >= 0 && result.shadowGap < margin, `${label} ${w}x${h} too tall: lifted, nothing cropped`);
+      } else {
+        assert.equal(result.paperdollMode, 'integer');
+        assert(Number.isInteger(result.scale) && result.scale >= 1 && result.scale <= 4, `${label} ${w}x${h} integer scale 1..4`);
+        assert.equal(result.scale, Math.min(4, largestFit), 'scale = min(4, largest fit), no 3x floor');
+      }
       assert.equal(result.paperdollFit, 'fit');
       assert(result.inside, `${label} ${w}x${h} whole character inside frame (no cropping)`);
       assert(result.shadow.visible, `${label} ${w}x${h} shadow visible`);
       assert(Math.abs(result.shadow.centerY - result.foot.y) <= 1, `${label} ${w}x${h} shadow centre on foot baseline`);
       assert(Math.abs(result.shadow.centerX - result.foot.x) <= 1, `${label} ${w}x${h} shadow centred under the feet`);
-      assert.equal(result.shadow.width, result.shadowUnit.width * result.scale, 'shadow scales with the character');
+      assert(Math.abs(result.shadow.width - result.shadowUnit.width * result.scale) < 0.01, 'shadow scales with the character');
       assert(result.shadow.inside, `${label} ${w}x${h} shadow inside frame`);
       // The frame is never resized to fit the character.
       frame ??= result.frame;
       assert.deepEqual(result.frame, frame, `${label} ${w}x${h} frame size unchanged`);
     }
-    for (const scale of [2, 1])
-      assert(results.doll[label].some((entry) => entry.scale === scale), `${label} covers a ${scale}x (below 3x) fit`);
+    for (const scale of mobile ? [1.7] : [2, 1])
+      assert(results.doll[label].some((entry) => entry.scale === scale), `${label} covers a ${scale}x fit`);
+    if (!mobile) assert.equal(results.doll[label].find((entry) => entry.bounds === '48x96').scale, 2, 'desktop 188x248 keeps 2x');
+    if (mobile) {
+      // Tall headgear stand-in: the hat fits in the bare body's headroom at the same 1.7x.
+      for (const [w, h, hat] of [[36, 80, 12], [28, 64, 20]]) {
+        const result = await evaluate(`fitCase(${w}, ${h}, ${hat})`);
+        results.doll[label].push({ bounds: `${w}x${h}+hat${hat}`, ...result });
+        assert.equal(result.scale, 1.7, `hat ${w}x${h}+${hat} keeps 1.7x`);
+        assert(hat * 1.7 <= phoneHeadroom[`${w}x${h}`], 'hat height within the bare headroom');
+        assert(Math.abs(result.headroom - (phoneHeadroom[`${w}x${h}`] - hat * 1.7)) < 0.01, `hat headroom ${result.headroom}`);
+        assert(result.inside && result.shadow.inside, `hat ${w}x${h}+${hat} uncropped`);
+        assert(Math.abs(result.shadow.centerY - result.foot.y) <= 1, 'hat case shadow on the feet');
+      }
+      if (evidence) {
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(evidence, `g203-doll-${label}-hat.png`), Buffer.from(shot.data, 'base64'));
+      }
+    }
     if (evidence) {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(evidence, `g203-doll-${label}.png`), Buffer.from(shot.data, 'base64'));

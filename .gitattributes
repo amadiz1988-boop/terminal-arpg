@@ -283,3 +283,11 @@ scripts/materialize-web-runtime-assets.mjs text eol=lf
 scripts/package-exact-native-replacement.mjs text eol=lf
 tests/local-ingest-exclusion.test.ts text eol=lf
 ops/ro-stack/deploy-dashboard-checkpoint.ps1 text eol=lf
+
+# G8L-236: preserve deployed payload bytes, including CRLF, on every checkout.
+archive/G8L-236-production-payload/ops/ro-stack/dashboard/app.js -text whitespace=cr-at-eol
+archive/G8L-236-production-payload/ops/ro-stack/dashboard/index.html -text whitespace=cr-at-eol
+archive/G8L-236-production-payload/ops/ro-stack/dashboard/game-glass.css -text whitespace=cr-at-eol
+archive/G8L-236-production-payload/ops/ro-stack/dashboard/rainbow-item-search.js -text whitespace=cr-at-eol
+archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json -text whitespace=cr-at-eol
+archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz -text whitespace=cr-at-eol

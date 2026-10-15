@@ -27,8 +27,11 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, channelCapability, chatCapabilities, enabledChatActions, normalizePublicChatRequest, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, globalChatCapability, guildChatCapability, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
+import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -51,7 +54,6 @@ import { createServer } from 'node:http';
 import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
-  appendFile,
   mkdir,
   open as openFile,
   readFile,
@@ -1477,8 +1479,9 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
-  // G8L-71 / G8L-240 / G8L-251: server-constructed only; see submitPublicChat.
+  // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
   ...CHAT_ACTIONS,
+  VOICE_ACTION, // G8L-244
 ]);
 const rolloutGatedActions = new Set([
   ...Object.keys(AUCTION_ACTIONS),
@@ -4502,8 +4505,10 @@ async function queueOwnershipCommand(
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
   } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
-    // recovery; session-bound public/party chat after sanitization/rate limit).
+    // recovery; session-bound public/party/whisper/global/guild chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
+  } else if (action === VOICE_ACTION) {
+    throw new HttpError(422, 'invalid_transition'); // G8L-244: voice-message-service only.
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
       throw new HttpError(422, 'invalid_transition');
@@ -5043,19 +5048,11 @@ await sql(`CREATE TABLE IF NOT EXISTS web_character_grants (
   granted_at BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (char_id,grant_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await sql(`CREATE TABLE IF NOT EXISTS web_voice_messages (
-  voice_id CHAR(36) NOT NULL PRIMARY KEY,
-  account_id INT UNSIGNED NOT NULL,
-  char_id INT UNSIGNED NOT NULL,
-  map_name VARCHAR(32) NOT NULL,
-  mime_type VARCHAR(32) NOT NULL,
-  file_ext VARCHAR(8) NOT NULL,
-  byte_size INT UNSIGNED NOT NULL,
-  duration_ms INT UNSIGNED NOT NULL,
-  created_at BIGINT UNSIGNED NOT NULL,
-  INDEX created_idx (created_at), INDEX account_idx (account_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
-await mkdir(voiceRoot, { recursive: true });
+// G8L-244: voice storage, feed, playback, report, block list and retention.
+const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot, requestBinary, requestBody,
+  enforceSocialRateLimit, readPublicChatCapability, queueOwnershipCommand, randomUUID, json, securityHeaders,
+  fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
+await voiceMessages.init();
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
 SELECT c.char_id,7060,30,0,1
@@ -5554,7 +5551,7 @@ function requestBinary(request, maxBytes) {
   return new Promise((resolve, reject) => {
     const declared = Number(request.headers['content-length'] ?? 0);
     if (declared > maxBytes) {
-      reject(new Error('語音檔案超過 1 MB'));
+      reject(new Error('語音檔案太大'));
       request.resume();
       return;
     }
@@ -5565,7 +5562,7 @@ function requestBinary(request, maxBytes) {
       if (total <= maxBytes) chunks.push(chunk);
     });
     request.on('end', () => {
-      if (total > maxBytes) reject(new Error('語音檔案超過 1 MB'));
+      if (total > maxBytes) reject(new Error('語音檔案太大'));
       else resolve(Buffer.concat(chunks));
     });
     request.on('error', reject);
@@ -8071,50 +8068,31 @@ function enforceSocialRateLimit(accountId, action) {
   if (now - previous < wait) throw new Error('訊息發送過快');
   socialRateLimits.set(key, now);
 }
-// P2-OPENKORE-EXIT-MAINLINE (row 35): the Persistent Agent contract has no chat
-// or emotion command, so social has no native parity. Production fails closed:
-// SERVER_AGENT => capability gap; legacy OPENKORE => migration required.
-async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
-  const charId = Number(account?.characterId);
-  const controller =
-    Number.isSafeInteger(charId) && charId > 0
-      ? await readCharacterControllerStatus(account, charId, {
-          includeFarmTarget: false,
-        })
-      : null;
-  if (controller?.available && controller.controller === SERVER_AGENT_OWNER)
-    return { status: 501, body: { error: capabilityCode, code: capabilityCode } };
-  return {
-    status: 409,
-    body: {
-      error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-      code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
-    },
-  };
-}
 // G8L-71 authoritative Player public chat. The session names the actor; the
-// server reads the current revision and queues one social_public (G8L-251: or social_guild) PA command.
+// server reads the current revision and queues one social_public PA command.
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
   const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
-  return { stateRow, ...chatCapabilities({ accountId: account.accountId, charId, stateRow, liveStatus }) };
+  const input = { accountId: account.accountId, charId, stateRow, liveStatus };
+  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input), global: globalChatCapability(input), guild: guildChatCapability(input) };
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
-  const capability = channelCapability(await readPublicChatCapability(account), request.channel);
+  const publicCapability = await readPublicChatCapability(account);
+  const capability = { ...publicCapability, ...(request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : request.channel === 'global' ? publicCapability.global : request.channel === 'guild' ? publicCapability.guild : null) };
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, `chat_${request.channel}`);
+  enforceSocialRateLimit(account.accountId, request.channel === 'party' ? 'chat_party' : request.channel === 'global' ? 'chat_global' : request.channel === 'guild' ? 'chat_guild' : 'chat_public'); // One text bucket for public+whisper; party, global and guild keep their own.
   const command = await queueOwnershipCommand(account, charId, {
     action: request.action,
     commandId: request.commandId,
     expectedRevision: capability.stateRow.revision,
-  }, { message: request.message });
+  }, request.target === null ? { message: request.message } : { target: request.target, message: request.message });
   return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
 }
 // Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
@@ -8131,76 +8109,6 @@ async function readPublicChatFeed(account, cursorText) {
     return [commandId, charId, at, text, action];
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
-}
-
-const voiceTypes = new Map([
-  ['audio/webm', 'webm'],
-  ['audio/ogg', 'ogg'],
-  ['audio/mp4', 'm4a'],
-  ['audio/aac', 'aac'],
-]);
-async function appendSocialEvent(id, entry) {
-  await appendFile(
-    join(instancesRoot, id, 'social.jsonl'),
-    `${JSON.stringify(entry)}\n`,
-    'utf8',
-  );
-}
-async function queueVoiceMessage(account, request) {
-  const id = instanceId(account.accountId),
-    [snapshot, session] = await Promise.all([
-      currentStatusSnapshot(id),
-      currentWorkerState(id),
-    ]);
-  if (!session.running || !snapshot) throw new Error('角色目前不在線上');
-  const contentType = String(request.headers['content-type'] ?? '')
-      .split(';')[0]
-      .trim()
-      .toLowerCase(),
-    extension = voiceTypes.get(contentType),
-    durationMs = Number(request.headers['x-ro-voice-duration'] ?? 0);
-  if (!extension) throw new Error('語音格式不支援');
-  if (!Number.isFinite(durationMs) || durationMs < 250 || durationMs > 30000)
-    throw new Error('語音長度需介於 0.25 至 30 秒');
-  enforceSocialRateLimit(account.accountId, 'voice');
-  const data = await requestBinary(request, 1024 * 1024);
-  if (data.length < 128) throw new Error('語音內容為空白');
-  const voiceId = randomUUID(),
-    createdAt = Date.now(),
-    target = join(voiceRoot, `${voiceId}.${extension}`);
-  await writeFile(target, data, { flag: 'wx' });
-  try {
-    await sql(`INSERT INTO web_voice_messages (voice_id,account_id,char_id,map_name,mime_type,file_ext,byte_size,duration_ms,created_at)
-      VALUES ('${voiceId}',${account.accountId},${account.characterId},'${escapeSql(snapshot.map)}','${escapeSql(contentType)}','${extension}',${data.length},${Math.round(durationMs)},${createdAt});`);
-  } catch (error) {
-    await unlink(target).catch(() => {});
-    throw error;
-  }
-  const event = {
-    at: createdAt,
-    type: 'voice',
-    channel: 'public',
-    sender: snapshot.name || account.characterName,
-    message: '語音訊息',
-    map: snapshot.map,
-    voiceId,
-    mime: contentType,
-    durationMs: Math.round(durationMs),
-  };
-  const folders = (
-    await readdir(instancesRoot, { withFileTypes: true })
-  ).filter((entry) => entry.isDirectory() && entry.name.startsWith('player_'));
-  const recipients = new Set([id]);
-  await Promise.all(
-    folders.map(async (folder) => {
-      const recipient = await currentStatusSnapshot(folder.name);
-      if (recipient?.map === snapshot.map) recipients.add(folder.name);
-    }),
-  );
-  await Promise.all(
-    [...recipients].map((recipient) => appendSocialEvent(recipient, event)),
-  );
-  return { accepted: true, voiceId, recipients: recipients.size };
 }
 
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
@@ -9977,7 +9885,7 @@ async function readCharacterResetCooldowns(charId) {
   };
 }
 
-async function waitForResetCommand(account, charId, commandId, pollInterval = 200) {
+async function waitForResetCommand(account, charId, commandId, pollInterval = 1000) {
   return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
 
@@ -10768,30 +10676,6 @@ async function serveMediaRange(target, response, request) {
     'content-length': end - start + 1 });
   response.end(content.subarray(start, end + 1));
   return true;
-}
-async function serveVoice(voiceId, response) {
-  if (!/^[a-f0-9-]{36}$/i.test(voiceId)) return false;
-  const output = await sql(
-    `SELECT mime_type,file_ext FROM web_voice_messages WHERE voice_id='${escapeSql(voiceId)}' LIMIT 1;`,
-  );
-  if (!output) return false;
-  const [mimeType, extension] = output.split('\t');
-  if (!voiceTypes.has(mimeType) || voiceTypes.get(mimeType) !== extension)
-    return false;
-  try {
-    const content = await readFile(join(voiceRoot, `${voiceId}.${extension}`));
-    response.writeHead(200, {
-      'content-type': mimeType,
-      'content-length': content.length,
-      'cache-control': 'private, max-age=3600',
-      'content-disposition': 'inline',
-      ...securityHeaders,
-    });
-    response.end(content);
-    return true;
-  } catch {
-    return false;
-  }
 }
 function sessionCookie(token, request, maxAgeSeconds = 604800) {
   const secure =
@@ -12778,7 +12662,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readPublicChatFeed(account, url.searchParams.get('cursor')),
+        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12791,9 +12675,13 @@ async function handleDashboardRequest(request, response) {
         socialRevision,
         capabilities: {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
-          partyText: capability.party, guildText: capability.guild,
+          systemText: feed.systemText,
+          partyText: capability.party,
+          privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
           emotion: false,
-          voice: false,
+          voice: voiceMessages.outbound(capability),
+          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs },
         },
       });
     }
@@ -12806,23 +12694,10 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
-      if (runtimeMode !== 'isolated-test') {
-        const voiceRefusal = await productionLegacyOrCapabilityRefusal(
-          account,
-          'CAPABILITY_NOT_NATIVE',
-        );
-        return json(response, voiceRefusal.status, voiceRefusal.body);
-      }
-      return json(response, 201, await queueVoiceMessage(account, request));
+      return voiceMessages.handleUpload(account, request, response);
     }
-    if (
-      url.pathname.startsWith('/api/social/voice/') &&
-      request.method === 'GET'
-    ) {
-      const voiceId = url.pathname.slice('/api/social/voice/'.length);
-      if (await serveVoice(voiceId, response)) return;
-      return json(response, 404, { error: '語音訊息不存在' });
-    }
+    if (url.pathname.startsWith('/api/social/') && account.characterId &&
+        (await voiceMessages.handle(url, request, response, account))) return;
     if (url.pathname === '/api/status-point' && request.method === 'POST') {
       const body = await requestBody(request);
       const statPointCharId = Number(account.characterId);
