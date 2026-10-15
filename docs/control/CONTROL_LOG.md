@@ -1,3 +1,7 @@
+## 2026-10-15 11:54:29 +08:00 | G8L-197 | 專用測試角色確認
+
+本輪選定 account_id 2000163／char_id 150105。正式 3307／ragnarok 唯讀核對 is_test=1、group_id=0、SERVER_AGENT、PERSISTENT_IDLE、resident=1、active_commands=0。CR1 150069 與 CR2 150075 實測 is_test=0，排除。使用玩家權限操作；GM 僅作前置。證據：g197-smoke-run2/evidence/identity-census.tsv。
+
 ## 2026-10-15 11:51:48 +08:00 | G8L-246 | RESULT G8L-211/G8L-171 正式機實測
 
 NOT_DEPLOYED：A1、A2、B1、B2、B3、B4、B5、B6、B7；UNKNOWN：九案功能成敗，玩家操作終態與截圖均未取得。
