@@ -1530,6 +1530,20 @@ button {
   background: #fbeceb;
   color: #8a3b3b;
 }
+/* G8L-267: keep the JS-updated nodes but hide the mode badge and live line. */
+#controllerBadge,
+#canaryNotice {
+  display: none !important;
+}
+.hunt-action[hidden] {
+  display: none !important;
+}
+.canary-panel[hidden],
+.hunt-stats-window .notice:empty {
+  display: none !important;
+  margin: 0;
+  padding: 0;
+}
 .canary-controls button {
   min-width: 0;
 }

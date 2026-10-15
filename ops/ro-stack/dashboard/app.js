@@ -9424,6 +9424,8 @@ function applyControllerUi(status) {
   badge.dataset.liveReason = live?.reason ?? '';
   badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
   claim.hidden = !(canaryView && status.actions?.claim === true);
+  // G8L-267: badge and live line are hidden, so the strip only shows while the claim button does.
+  panel.hidden = claim.hidden;
   $('#start').textContent = '玩家狩獵';
   $('#stop').textContent = '角色自主';
   if (!canaryView) {
@@ -11280,6 +11282,9 @@ if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
   }
 };
 $('#start').onclick = () => act('start');
+// G8L-267: the bottom 角色自主 entry point stays hidden unless this flag is true.
+const SHOW_CHARACTER_AUTONOMY_BUTTON = false;
+$('#stop').hidden = !SHOW_CHARACTER_AUTONOMY_BUTTON;
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
 // G8L-212: only these two maps zoom, each inside its own window; the page stays locked.
