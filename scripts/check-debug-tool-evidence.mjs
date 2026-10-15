@@ -5,7 +5,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, join, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -98,15 +98,16 @@ function commandPathErrors(tool, label, root) {
   return errors;
 }
 
-export function validateRegistry(registry, { root = ROOT, checkPaths = true, trackedPaths = undefined } = {}) {
+export function validateRegistry(registry, { root = ROOT, checkPaths = true, trackedPaths = undefined, repositoryPathsOnly = false } = {}) {
   const errors = [];
   if (!registry || typeof registry !== 'object') return ['REGISTRY_INVALID: not an object'];
   if (registry.schema !== 'ghost-island.debug-tool-registry.v1') errors.push('REGISTRY_SCHEMA_MISMATCH');
   const layers = new Set(registry.layers ?? []);
   const toolIds = new Set();
   const gapIds = new Set((registry.gaps ?? []).map((gap) => gap.id));
+  const externalPath = (path) => typeof path === 'string' && (isAbsolute(path) || win32.isAbsolute(path));
   const tracked = trackedPaths !== undefined ? trackedPaths
-    : checkPaths ? gitTrackedPaths(root, (registry.tools ?? []).map((tool) => tool.path)) : null;
+    : checkPaths ? gitTrackedPaths(root, (registry.tools ?? []).map((tool) => tool.path).filter((path) => !repositoryPathsOnly || !externalPath(path))) : null;
   for (const tool of registry.tools ?? []) {
     const label = 'TOOL ' + (tool.id ?? '<missing id>');
     if (isEmpty(tool.id)) errors.push(label + ': id missing');
@@ -114,7 +115,7 @@ export function validateRegistry(registry, { root = ROOT, checkPaths = true, tra
     toolIds.add(tool.id);
     if (!TOOL_STATUSES.has(tool.status)) errors.push(label + ': status must be READY / PARTIAL / DEPRECATED');
     if (isEmpty(tool.path)) errors.push(label + ': path missing');
-    else if (checkPaths) {
+    else if (checkPaths && !(repositoryPathsOnly && externalPath(tool.path))) {
       const full = isAbsolute(tool.path) ? tool.path : join(root, tool.path);
       if (!existsSync(full)) errors.push(label + ': path not found ' + tool.path);
       else if (tracked && !isAbsolute(tool.path) && !tracked.has(tool.path)) {
@@ -272,7 +273,7 @@ export function verifyCheckDigest(fields, text, { final = false } = {}) {
 }
 
 function parseArgs(argv) {
-  const options = { report: null, registry: DEFAULT_REGISTRY, require: false, final: false, json: false, registryOnly: false, help: false };
+  const options = { report: null, registry: DEFAULT_REGISTRY, require: false, final: false, json: false, registryOnly: false, repositoryPathsOnly: false, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--report') options.report = argv[++index];
@@ -281,6 +282,7 @@ function parseArgs(argv) {
     else if (arg === '--final') { options.final = true; options.require = true; }
     else if (arg === '--json') options.json = true;
     else if (arg === '--registry-only') options.registryOnly = true;
+    else if (arg === '--repository-paths-only') options.repositoryPathsOnly = true;
     else if (arg === '--help' || arg === '-h') options.help = true;
     else throw new Error('Unknown argument: ' + arg);
   }
@@ -289,7 +291,8 @@ function parseArgs(argv) {
 
 const HELP = [
   'Usage:',
-  '  node scripts/check-debug-tool-evidence.mjs --registry-only [--json]',
+  '  node scripts/check-debug-tool-evidence.mjs --registry-only [--json] [--repository-paths-only]',
+  '  --repository-paths-only: check repo paths and commands; external absolute tool paths require separate verification.',
   '  node scripts/check-debug-tool-evidence.mjs --report <file|-> [--require] [--final] [--json]',
   '',
   '--final: acceptance mode. Requires the DEBUG_TOOL_CHECK line with the sha256 printed on PASS.',
@@ -312,7 +315,7 @@ export function run(argv, { stdin = () => readFileSync(0, 'utf8') } = {}) {
   } catch (error) {
     return { code: 2, output: 'REGISTRY_UNREADABLE: ' + error.message };
   }
-  const registryErrors = validateRegistry(registry, { root: ROOT });
+  const registryErrors = validateRegistry(registry, { root: ROOT, repositoryPathsOnly: options.repositoryPathsOnly });
   const result = { registry: registryErrors.length ? 'FAIL' : 'PASS', registryErrors };
   if (!options.registryOnly) {
     if (!options.report) return { code: 2, output: '--report is required\n' + HELP };
