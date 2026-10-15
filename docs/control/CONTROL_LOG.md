@@ -1,3 +1,7 @@
+## 2026-10-16T03:18:28.603+08:00 | G8L-211 | PUSH START notify-web 86b7d30a -> f099affb (fast-forward)
+
+G8L-211: PUSH START feat/G8L-211-notify-web 86b7d30a -> f099affb（fast-forward，無 force）。內容：e934c9d5 fix7（Codex gpt-6-astra medium：r6-A R1–R2、r6-B F1–F2，新增 scripts/test-g211-review7.mjs，package.json notify 清單補 review6/7）；f099affb 合入最新 origin/main（無衝突）。本機測試：notify 146/146 PASS、vitest 302/302 PASS（排除 clearStaleLock、mapRestart）、npm run lint 0 error。接著雙 Sol ultra 複審 r7（最後一輪）。不開/合 PR、不部署。Time: 2026-10-16T03:18:28.603+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:14:42.307+08:00 | G8L-257 | RESULT d1-build-f798607 built; offline tests 13/15 -> D1 deploy HELD
 
 G8L-257: RESULT d1-build-f798607（START 8eddac3c）。Native main f798607 建好 map E43FB6B5…B4DA、char 835E6D64…F25C，build.json 在 E:\codex-task-data\d1-build-f798607\out。離線測試 13/15 PASS；FAIL：(1) Test-PaRestartRestore 2/41（invalid_intent_quarantines_with_reason、cancelled_supply_stop_survives_restart），(2) recovery-policy 測試腳本 IndexOf 越界（函式簽名變了），(3) gacha offline 11 tests 49 failures（彈藥重量覆寫測試與資料 NoConsume 旗標不符）。未確認是否為 main 既有失敗。依規則 D1 部署暫停，等專案管家裁定；未動正式機。Time: 2026-10-16T03:14:42.307+08:00 (Asia/Taipei)。
