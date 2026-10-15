@@ -1,3 +1,15 @@
+## 2026-10-15T09:12:35+08:00 START G8L-171 09:12 decisions: add-only gachaReaders charId fix + Web-side costume closure
+- Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch\patched. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, given copies only.
+- 專案管家 decisions at 09:12 +08:00:
+  1. APPROVED: an add-only gachaReaders fix. readLive returns charId, used only at the gacha call sites. Existing call sites must behave exactly the same.
+  2. Close the costume machines on the Web side with add-only code:
+     - the transaction rejects head_top_a, head_top_b, head_mid, head_low, multi and garment with an explicit error code;
+     - app.js does not render costume tabs;
+     - pools.json and the manifest stay untouched.
+  3. Merging the record fix into one commit is accepted.
+- Then: a fresh-context review, the import and dependency audit redone, a throwaway boot (33994, isolated-test, 0 connections to 3307, no /api/health) with flags OFF and ON, and a diff proof with 0 deletions and 0 modifications against prod's dashboard.mjs, gacha-media.mjs and index.html.
+- No deploy. Stop at READY.
+
 ## 2026-10-15 09:11:17 +08:00 | G8L-211 | g211-cherry-run START 正式基底結果通知移植與隔離編譯
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-cherry-run，依本 run launch-v162.ps1 與派工核對。
