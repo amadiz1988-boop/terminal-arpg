@@ -1,3 +1,13 @@
+## 2026-10-15 09:22 UTC+8 | G8L-235、main CI | player-tooling 判定 FLAKE＋G8L-235 正式基準發佈分支
+
+執行者：Codex Cli 管家（協調者直接寫入）；依據 player-tooling-flake-run 與 g235-native-build-run（皆 gpt-6.1-sol effort=ultra，cli-0.162.1）。
+1. player-tooling 5 秒 timeout 判定 FLAKE（專案管家 09:18 確認）：指定 protocol 測項 20/20 通過（4168a7eb 10/10、fe8a7f02 10/10）；完整套件兩版各 9/10 輪通過，失敗輪皆為其他既有測項 5000ms timeout／ETIMEDOUT，當時 CPU 負載高（多個 Codex run 並行）。PR #109 的 7 檔差異未碰該測項或其相依，與 #109 無關。
+2. G8L-235：不開新 PR。分支已由 build/G8L-235-gacha-on-7fa090c9-20261015 改名為 feat/G8L-235-gacha-on-7fa090c9（一般 push 並 ls-remote 核對，head 3104f2f8d0e33c5785d8edbfc66c7e8f5e24f9b2；無 PR 使用舊分支，已刪除舊 build/ 分支，未 force push）。此分支作為正式基準 7fa090c9 的發佈分支。
+   map-server.exe SHA256 34fda91d7cb64315d0627552e12fa750b24778db9f676b0b045c41411585dc6c（7065600 bytes，Release x64，嵌入版本 3104f2f8，dirty=false，編譯 08:59:57–09:03:49）。未部署。
+   PR #20（head 57d0d0ed，feat/G8L-235-gacha-adapter）維持 main 路線。
+3. 上線順序：世界樹先上，一次一項。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15 09:19:12 +08:00 | G8L-197 | g197-krm-check-run RESULT KRM 既有偶發與新增失敗零
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-krm-check-run。依 launch-v162.ps1 核對。
