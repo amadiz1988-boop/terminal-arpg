@@ -1,3 +1,7 @@
+## 2026-10-16 06:42:45 (UTC+8) G8L-257 START unquarantine 150103/150104
+
+專案管家 06:41: keep the new 23-character names; lift the quarantine with the same path as 150111: developer-admin-action.mjs recover_quarantined_to_idle (Admin POST quarantine-recovery). No direct persistent_agent_state write; no other characters. Both is_test=1. Read-only preflight passed for both (SERVER_AGENT/QUARANTINED/ACTIVE). One character at a time; verify by char_id with SELECT only.
+
 ## 2026-10-16T06:42:40+08:00 PUSH START G8L-187 terminal-arpg fix/G8L-187-prod-accept-wallet-sound
 - Head a1552771 on base main b0fe4a84. Fixes rv-187 two MAJOR: assert_number thousands separator (1,000 -> NaN) and gacha sound assertion now requires real non-zero-volume playing of EFF32*.wav + EFF33.mp3 with no media error (desktop + phone scenarios).
 - Local tests: prod-accept npm test 13/13 PASS, assert-number+browser 4/4 PASS, test:active-web-entrypoint PASS, scenario JSON/schema PASS, git diff --check PASS. LIVE_ACCEPTANCE NOT_RUN.
