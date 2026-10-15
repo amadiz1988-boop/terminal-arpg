@@ -1679,8 +1679,7 @@ const liveFieldsByStateDomain = Object.freeze({
   vitals: Object.freeze([
     'updatedAt', 'lastCombatAt', 'name', 'jobId', 'baseLevel', 'jobLevel',
     'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'zeny', 'hp', 'maxHp',
-    'baseLevelMaxed', 'jobLevelMaxed',
-    'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
+    'baseLevelMaxed', 'jobLevelMaxed', 'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
     ...characterBaseStatKeys.map((key) => `${key}Bonus`),
   ]),
   stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
@@ -5612,7 +5611,6 @@ function setCharacterHeader(c, derived) {
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
 }
-
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
   if (maxed) return 'MAX';
@@ -5628,7 +5626,6 @@ function expProgressDetail(current, required, maxed = false) {
   const remaining = Math.max(0, required - current);
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(2)}% · 尚差 ${remaining.toLocaleString()}`;
 }
-
 function setCharacter(c, derived) {
   if (!c) return;
   currentCharacterName = c.name;
