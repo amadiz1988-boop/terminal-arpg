@@ -1,3 +1,11 @@
+## 2026-10-15T15:49:53+08:00 DEPLOY RESULT G8L-258 G8L258-random-spawn-20261015-B：成功（#155 隨機首次出生點，1 檔＋dashboard 優雅重啟）
+- 結案 DEPLOY START d5295c97／Linear ef028340。
+- 檔案：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs，029C6AE3…D889B999 → 6BF2FFE0…17EDF498（正式現檔＋#155 diff 1 hunk，新角色 last_point prt_fild08 0,0）。
+- 備份：E:\codex-task-data\deploys\G8L258-random-spawn-20261015-B\prev\ops\ro-stack\persistent-agent\south-gate-spawn.mjs（SHA 與原檔一致）；DB 18 張啟動表 backup-tables.ps1 -AllowTargetOverride SUCCESS（腳本取自 main 工作樹，正式機目錄無此檔），同 id\db\20261015T154917-e6b522d9…\tables.sql，407315 bytes，SHA256 09c8b21c…6e79dac2。
+- 重啟（只 dashboard，優雅）：舊 PID 40192/session0；15:49:26 probe OK 後換檔；15:49:30 同 session helper 送 Ctrl+C（GRACEFUL_SIGNAL_SENT）；15:49:30 舊 PID 退出、8788 釋放、task Ready；15:49:30 Start GhostIslandRO-CanonicalDashboard；15:49:33 /api/health ok，新 PID 48408/session0，命令列與原相同。無硬殺，臨時 helper 排程已清除。腳本與紀錄：同 id\restart258.ps1、restart-log.txt。
+- 在線（15:49:39）：3307 mysqld 9348、6901 login 36828、6122 char 13668、5122 map 30680、8788 node 48408；/api/health {"ok":true}；https://play.g8land.com/api/health 200。check-dashboard-environment.ps1 PASS（15 個必要名稱，missing 0，未印值）。排程：CanonicalMap/RuntimeSentinel/Tunnel-Admin/Tunnel-Game Running，CanonicalDashboard/CloudflaredTunnels Ready，WebInfraWatchdog Disabled（既有）。map/char/login/DB PID 未變。
+- Smoke：NOT_RUN，由專案管家以 2 個新 jobtest_ 角色驗收不同落點＋掛機。回滾：未執行。Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:48:53+08:00 DEPLOY START G8L-258 G8L258-random-spawn-20261015-B：#155 隨機首次出生點（7c5b1df4），1 檔＋dashboard 優雅重啟
 - 前置：control-log 最新 DEPLOY 為 G8L-260 15:40:42 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK。專案管家指示（使用者常設授權）。
 - 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs。原因 = 新角色 last_point 改 prt_fild08 (0,0)，由 Native pc_setpos 隨機挑可走格；存檔點 g8l_hub (19,16)、南門掛機、enterGame 不變。載入：dashboard.mjs ES module import（newCharacterSql/SOUTH_GATE_FARM_MAP），需重啟 dashboard。
