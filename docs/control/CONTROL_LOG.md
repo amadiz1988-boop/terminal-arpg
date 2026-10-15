@@ -1,3 +1,6 @@
+## 2026-10-15T15:33:18+08:00 NOTE G8L-197 #132 acceptance uses jobtest_ after 260
+- #132 Rainbow Bridge live acceptance (supply needed / not needed) will use a fresh jobtest_ character after G8L-260 starter kit is live (8,888 Zeny), per 專案管家 15:31. Not 150111. Box browser, screenshots. MERGE START only after CLEAN + acceptance. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:33:11+08:00 NOTE G8L-257 prod dashboard/app.js differs from main
 - Prod ops/ro-stack/dashboard/app.js differs from Web main. The G8L-258 deploy (11ca9c16) applied the #152 diff onto prod's own copy, not main's file. Read-only compare, prod (post-deploy SHA256 E72A2548…1367) vs main 1df753ef app.js (SHA256 D58DFB0D…3840): 60 hunks, +338/-112 (prod relative to main).
 - Main has, prod lacks: maxed-EXP display (expProgressText/expProgressDetail `maxed` arg), canRequestSkillPoint and skill-detail rows, setEquipment `derived` arg + equippedItemEntries, confirmItemAction `optimisticKey` optimistic-update path and dblclick item handling, card-art preview / character-showcase preload tweaks, world-map open/close lines, canary claim block, several voice-recording lines.
