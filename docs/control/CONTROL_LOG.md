@@ -1,3 +1,7 @@
+## 2026-10-16T03:52:37.263+08:00 | G8L-257 | MERGE START PR #201 0fe5e726
+
+G8L-257: MERGE START：PR #201（fix/G8L-257-gacha-x → main）head 0fe5e726812c4894a3e9d938e5f7139726f41e32。依據：Codex gpt-6.1-sol low 複審 CLEAN（前次 1M 已關）；lint PASS、vitest g257-gacha-close 3/3、world-tree/teleport-lock/gacha-transaction 70/70。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。合併後整檔部署 3 個靜態檔（gacha-v1/styles.css、gacha-v1/app.js、dashboard/app.js）與 world-tree-return.mjs，不重啟 dashboard。Time: 2026-10-16T03:52:37.263+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:50:45.436+08:00 | G8L-257 | RESULT unquarantine-150111 + my.ini
 
 G8L-257: RESULT unquarantine-150111。admin quarantine-recovery 指令 94c2e969 CONFIRMED（03:50:11 requested → 03:50:12 confirmed），150111 SERVER_AGENT/ACTIVE/PERSISTENT_IDLE rev 343→346；CLI 回 RESULT_UNAVAILABLE invalid_result（結果解析問題，DB 已確認），無 DB 直寫、未碰其他角色。另 (c)：C:\Program Files\MariaDB 12.3\data\my.ini [mysqld] 加 max_allowed_packet=1G（備份 E:\codex-task-data\deploys\G8L257-myini-20261016\my.ini.bak，--print-defaults 已含此參數，DB 未重啟，runtime 已是 1G）。重測交 g257-retest。Time: 2026-10-16T03:50:45.436+08:00 (Asia/Taipei)。
