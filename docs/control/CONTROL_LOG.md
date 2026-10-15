@@ -1,3 +1,6 @@
+## 2026-10-16T01:47:46.360+08:00 | G8L-211 | RESULT g211-dualreview Web notify-web fd52b85b 雙審 CHANGES_REQUESTED
+G8L-211: RESULT g211-dualreview。Web feat/G8L-211-notify-web head fd52b85b 兩份 Codex Sol ultra 皆 CHANGES_REQUESTED。A 正確性與協定（g211-web/review4，01:40 完成）：3 HIGH（原生 JSON frame 被 relay 丟棄；首次連線新 SUB 送成 RESUME；inventory delta 覆蓋整個背包）+ 5 MEDIUM（gone 去重／終止、在途 /api/state 覆蓋新 delta、持續 HP delta 讓 safety-net 失效、IDLE 顯示掛機中、REJECT 未處理）。B 效能與併發（g211-dualreview/web-B，01:47 完成）：0 HIGH + 7 MEDIUM + 1 LOW（connect/resync full 仍卡 1 s 節流實測 1160 ms；每個 full 全 viewer recompute 1000 角色 100 萬次、事件迴圈卡 290 ms；在途 API 覆蓋 delta；未連線 SUB 變 RESUME；零 viewer 仍訂閱 60 s；heartbeat 繞過背壓；TCP 上行忽略 write(false)）。測試 106/106、13/13 通過。Findings 交回 g211-web 作者修正：E:\codex-task-data\g211-dualreview\FINDINGS-web-fd52b85b.md。Native PR #50 遠端仍為 8dd8937（m7 已在本機完成未 push），尚未開審。未 push、未合併。End time: 2026-10-16T01:47:46.360+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:43:29.679+08:00 | G8L-257 | MERGE RESULT Web PR #195 merged, main 2d33c355
 
 G8L-257: MERGE RESULT Web PR #195 head c385092f 已合併（cursor-github merge_pull_request），main a6595320 -> 2d33c355。未部署；restart-map 檔交 G8L-211 map+char 組依整檔規則上線。Time: 2026-10-16T01:43:29.679+08:00 (Asia/Taipei)。
