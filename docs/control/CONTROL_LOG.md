@@ -1,3 +1,9 @@
+## 2026-10-15T08:32:42+08:00 START G8L-109 gacha 7-table read-only inspect (prod)
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). Runs the script directly; no Claude run.
+- Script: ops/ro-stack/inspect-tables.ps1 from main 4168a7eb (detached worktree E:\codex-work\ci-833428cc\wt), run with -AllowTargetOverride.
+- Credentials: the script's built-in default source C:\Users\Administrator\.ro-secrets\db-backup.json (ro_backup, SELECT-only). The script reads the file itself; I do not open, read or print it.
+- Tables: char, inventory, persistent_agent_command, persistent_agent_gacha_week, persistent_agent_live_character, persistent_agent_live_gacha, persistent_agent_state
+- Read-only: READ ONLY transactions around information_schema and COUNT(*) only. No writes.
 ## 2026-10-15 08:32:28 +08:00 | G8L-211 | START Native 結果通知與 Web 接收續作
 
 model=gpt-6-astra effort=medium；cli-0.162.1，依 launch-v162.ps1 核對；執行者：Codex Cli 管家 → g211-push-run。
