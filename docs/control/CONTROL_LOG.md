@@ -1,3 +1,7 @@
+## 2026-10-16T02:38:11.451+08:00 | G8L-257 | START g257-auction prod auction entry FAIL root cause + fix; dashboard restart helper fix
+
+G8L-257: START g257-auction。整組上線後驗收（E:\codex-task-data\g257-live\RESULT.md）：拍賣從世界樹進入顯示「服務請求內容無效」、掛機地圖 AFK_MAP_PRECONDITION_FAILED:g8l_hub、直開頁逾時；商人／倉庫按 X 未回世界樹；390 掛機地圖轉蛋鈕 disabled。Codex v0.162.1 gpt-6.1-sol ultra（hidden）在 worktree g257-auction（fix/G8L-112-auction-entry-prod）用 150111 抓失敗請求、修 main、離線測試、commit（不 push）。同時修 dashboard 重啟步驟：上次停機 4 分的原因是 restart wrapper 以 & 呼叫 graceful-console-signal.ps1，殘留的 signal.json 讓 File.Move 拋錯而中止 wrapper，未啟動排程工作；新 helper 用一次性 S4U 排程工作（session 0）、子程序送訊號、唯一 ResultPath、finally 必啟動 Canonical 工作，先以 -ProbeOnly 驗證。不重啟、不部署直到修好。Start time: 2026-10-16T02:38:11.451+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:35:22.616+08:00 | G8L-211 | MERGE START Web PR #196 head ed04fe34 into main 4e8afc07
 
 G8L-211: MERGE START Web PR #196 fix/G8L-211-latency-probe head ed04fe34 into main 4e8afc07。#183 prod-accept 新增 latency_probe（狀態變化→畫面更新）。Codex gpt-6.1-sol low 審查 5 輪：r1–r4 的 HIGH/MEDIUM 都已修，r5 只剩 1 個 LOW（多餘的 combat_delta 殘留）也已修（ed04fe34）。本機 node --test 10/10 PASS，用本機測試代替 CI。以 cursor-github merge_pull_request 合併。只動 tests/prod-accept，不部署。Time: 2026-10-16T02:35:22.616+08:00 (Asia/Taipei)。
