@@ -1,3 +1,12 @@
+## 2026-10-15T21:49:07.1386753+08:00 | G8L-211 | RESULT g-statpoint-lag-run 211-STAT stat point lag measured, cause found
+
+G8L-211: RESULT 211-STAT（closes START c22c929c）。實測 21:44:50–21:45:21，正式 localhost:8788，Playwright headless，角色 150111／帳號 2000170（is_test=1、jobtest_ 已 SELECT 查證）。
+- 單點(n=5) 中位數：點擊→送出 1.6ms；API/Native 往返 494ms（max 562）；回應後數字回跳到穩定 1254ms；點擊→穩定 1736ms（max 1754）。首次預覽 1.3ms，但 4/5 次被舊狀態蓋回（回跳）。
+- 連點 8 下（0.78 秒按完）：按鈕不 disabled，但請求逐筆排隊、每筆等前一筆 API＋live 確認；最後一筆 11.0 秒才送出，最後穩定 13.3 秒；8 筆觸發 136 次 /api/events。13 筆 Native 全 CONFIRMED、無遺失；Native accepted→confirmed 僅 2ms，requested→accepted 中位 405ms（max 1552，500ms poll）。
+- 原因：(1) app.js:9006/9052 背景 refresh 直接 setCharacter 蓋掉 optimistic 預覽→回跳；(2) API dashboard.mjs:13012 / stat-command-queue.mjs:58 回傳不含 statState/statRevision，前端 app.js:11112 進 waitForLive、app.js:10962 每 80ms 輪詢 /api/events，app.js:11082 逐筆 await，延遲累加；(3) Native persistent_agent.cpp 配點成功後不立即 export，等 500ms export throttle。
+- 修法（照原流程）：1) 背景合併保留 pending intents 投影，依 commandId/revision ACK 移除、拒絕才回滾（消回跳）；2) Native 成功即 export 該角色、API 回傳 statState/statRevision/newValue/remainingStatPoints，前端免 live 輪詢（估每點 -1.25s，8 點約 -10s）；3) 同能力連點合併成帶 count 的單一命令（需擴 Native 契約，優先度低）。
+- 測試角色變更（經玩家 UI）：AGI 1→6、VIT 1→9、Status Point 34→8。無程式替換、無重啟、無部署、無 push/PR、無 SQL 寫入。Report: C:\Users\Administrator\.codex\worktrees\g-statpoint-lag-run\REPORT.md；timings.json；stat-final.png。
+
 ## 2026-10-15 21:49:03 +08:00 RESULT G8L-171 bug8b g171-bug8-admission-run: user's main char 150031 gets "抽取暫時無法使用" because wallet item 60000 = 0 (GACHA_INSUFFICIENT_CURRENCY); not cache, not location
 - Closes START 9d5874c8. model gpt-6.1-sol (v162 Codex, ultra). Read-only: GET /api/gacha via local :8788 with jobtest sessions (creds from .ro-secrets, not printed); DB SELECT with ro_backup (.ro-secrets/db-backup.json), no writes.
 - API jobtest_r1015acaec: no char -> available=false reason=GACHA_CHARACTER_UNAVAILABLE.
