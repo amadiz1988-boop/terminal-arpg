@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.petsEnabled !== 'true') return;
   const SHOWCASE_ANIMATIONS = Object.freeze(['idle', 'happy']);
   const SPECIES_ASSETS = Object.freeze({
     bulbasaur: Object.freeze({

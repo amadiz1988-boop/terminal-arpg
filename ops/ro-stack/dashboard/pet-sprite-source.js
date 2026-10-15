@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.petsEnabled !== 'true') return;
   const localDebug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const storageKey = 'debug.pet.rendererSource';
   const changeEvent = 'pet-sprite-source-change';

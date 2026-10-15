@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.petsEnabled !== 'true') return;
   const STORAGE_KEY = 'ro-pet-companion-settings-v1';
   const CHANGE_EVENT = 'petcompanion:settingschange';
   const ACTIVITY_LEVELS = Object.freeze(['quiet', 'normal', 'lively']);

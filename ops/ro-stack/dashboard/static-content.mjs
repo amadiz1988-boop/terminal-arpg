@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
+import { petFeatureHtml } from '../pet-feature.mjs';
 
 // Five minutes bounds reuse of existing URLs that are not content-addressed.
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
+  if (extension === '.html') content = petFeatureHtml(content);
   const cacheableCode = !pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
     ['.js', '.mjs', '.css'].includes(extension);
   const headers = {
