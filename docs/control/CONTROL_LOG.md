@@ -1,3 +1,11 @@
+## 2026-10-15T17:56:35.558+08:00 | G8L-263 | NOTE CORRECTED START PID (supersedes b1142180 at 2026-10-15T17:55:18.368+08:00)
+- Correction: prior START used PowerShell automatic $PID (3888) by mistake. Real Win32_Process Create PID for g263-stage-run is 47400 (alive=True).
+- Run: g263-stage-run PID 47400 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g263-stage-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Original START timestamp 2026-10-15T17:55:18.368+08:00; this correction 2026-10-15T17:56:35.558+08:00.
+- DECISIONS: copied latest top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 17:52/17:49 updates. Order note: 112 then 171; 105/231 restage again after 171. 112/171 in flight may change prod 鈥?recheck hashes before READY.
+- Scope: stage only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:56:17+08:00 | G8L-269 | MERGE START Web PR #169 head a1b4ac48
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/169，OPEN、非 draft，base main（目前 48068561），head fix/G8L-269-red-dress-mobile-face @ a1b4ac48。本機 git merge-tree 對 origin/main 48068561 無衝突（tree 74ed2cb1）。
 - Review：claude-sonnet-5-5 medium 新 session VERDICT: CLEAN，H/M 無；node --test 21/21。
