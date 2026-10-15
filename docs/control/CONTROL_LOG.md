@@ -1,3 +1,11 @@
+## 2026-10-15T15:56:15+08:00 NOTE G8L-264 root cause (read-only): AFK panel 0 is the test-account life-ledger exclusion, not a 258/260/257 regression
+- Panel source (prod): app.js #duration/#kills <- /api/state startedAt/kills <- dashboard.mjs readNativeFarmStats(charId) (2149-2235) <- persistent_life_event FARM_SESSION_STARTED / MONSTER_KILL / FARM_SESSION_STOPPED; no ledger row -> available:false -> kills 0, startedAt null -> 00:00:00. Ledger source since 6c6fb444 (V6, 09-24).
+- Evidence: map log for jtonb1541 cid=150116: claim_agent -> TEST_FIXTURE_LIFE_EXCLUDED aid=2000178 cid=150116 -> AUTO_FARM_STARTED prt_fild08 rev 5 -> kills. Dashboard: G8L108_DIRECT_AUTOFARM char=150116 result=DONE_FARMING (start path OK).
+- Cause: Native 07f858c (09-23 "Gate canonical test fixtures from life and shared economy"): start_life_session (persistent_agent.cpp:753-772, prod bb16e82) drops the life session when web_account_flags.is_test=1 (persistent_agent_state.cpp:2586-2599), so no FARM_SESSION_STARTED / MONSTER_KILL rows are ever written for jobtest_/is_test accounts. The combat log reads the live stream, so it still shows kills.
+- Not caused by G8L-258 (#152 app.js only changes the create -> enterGame path), 260 or 257. Real (is_test=0) players should be unaffected; not yet confirmed on a live non-test character.
+- Minimal fix candidates (no change made): (A) no code change: accept/verify with a non-test character. (B) Native: for is_test accounts keep the life session and write the farm-stat events tagged is_test=1 (the insert already fills the is_test column, persistent_agent_state.cpp:2691-2693). Readers of rankings and the shared economy must filter is_test=1 to keep 07f858c's intent. Needs Sonnet review and a native deploy.
+- Read-only: no prod change, no PR. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:55:54+08:00 START G8L-257: G1 stage
 - Runner: g257-sync-run. Stage-only G1 World Tree return (G8L-197, Web #69 / 8c661975 and #111 first-parent diff). Read DECISIONS.md and g257 deploy queue/static drift.
 - Build from production's own ops/ro-stack/dashboard files under this run's stage/G1-<time>; preserve prod-only assets and skill-ui-assets.json. Re-check CONFLICT hunks; stop with exact lines if unresolved. Validate staged js/mjs, diff and hashes; PLAN.md / RESULT.md receipts.
