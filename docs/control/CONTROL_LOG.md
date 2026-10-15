@@ -1,3 +1,7 @@
+## 2026-10-15T23:57:40.230+08:00 | G8L-211 | NOTE close Web #189 (scenario moved to #187)
+
+G8L-211: NOTE。#189（codex/g8l-211-skill-accept-scenario head 9b36fcce）的 ops/ro-stack/tests/prod-accept/scenarios/skill-point.json 已原樣移入 #187 分支 fix/G8L-112-admission-test（commit f3a65fde，PUSH START clog 6ecf2df5）；#189 以 comment 指向 #187 後關閉，不合併。 Time: 2026-10-15T23:57:40.230+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:56:47.319+08:00 | G8L-211 | PUSH START #176 merge origin/main
 
 G8L-211: PUSH START。Web 分支 fix/G8L-211-log-confirm-order（#176 head d1ebc6f8，本方分支）：一般 merge origin/main（含 #185 1e651fa7），git merge-tree 無衝突；#176 的 LOG 新確認／時間排序改動不在 #185 內，非 superseded，故不關。一般 push，不 rebase、不 force、不 merge PR。Executor（Codex only）。Time: 2026-10-15T23:56:47.319+08:00 (Asia/Taipei)。
