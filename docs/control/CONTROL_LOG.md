@@ -1,3 +1,12 @@
+## 2026-10-15T13:53:28+08:00 MERGE START G8L-244 Web PR #139 (terminal-arpg) 語音 social_voice（重寫，取代 915da9b1 版 f94b228a）
+- Head ca5bfc57（feat/G8L-244-voice）。含 merge main e247ac0d、246d72c4（無 rebase）。
+- 上限：每則 15 秒（使用者 13:16 定案），前端自動停錄、後端驗證、Native 皆讀同一共用設定 ops/ro-stack/config/voice-limits.json maxDurationMs=15000（Native conf/voice_limits.json pa_voice_max_duration_ms=15000＋fixture 相等測試）。
+- 後端不信任 x-ro-voice-duration，自行從音檔位元組量測（webm/ogg/mp4/aac），量不到 422、超過 422；檔案大小上限 maxBytes=ceil(15×32000/8×2)=120000 由設定推算，超過 413（解析前）。
+- 保存 1 天（使用者 13:10 定案，VOICE_RETENTION_DEFAULT_MS=86400000，可由 RO_VOICE_RETENTION_MS 覆寫）；過期由 sweep 真的刪除音檔與 web_social_voice 資料列，feed／播放拒絕過期。VOICE_RETENTION_MS 任何分支皆不為 null（含 isolated-test 退回 24h）。
+- 測試：test-voice-message-contract 27、test-public-chat-contract 25、test-player-chat-ready 22、test-system-message-contract 15、structure budget PASS；Native test-voice-observation 31 PASS。Review：claude-sonnet-5-5 medium fresh-context（f0acaa0e）CLEAN（a–c、e PASS；d 為 Low 已修），FIX4 delta 審查 VERDICT: CLEAN。
+- Native 依賴：VOICE_NATIVE_LIVE_VERIFIED=false 預設關閉，可安全合併。Native feat/G8L-244-voice-contract（73eab08，含 15 秒上限）PR 排最後（241 #32→251→244）。Native 實測 NOT_RUN。
+- 不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:52:50+08:00 MERGE START G8L-241 Native PR #32 (ghost-island-rathena) social_whisper 密語
 - Head 8dd81246（feat/G8L-241-social-whisper）= 4aa8871 + merge Native main a7fd031b（無 rebase）。persistent_agent.cpp 三處衝突解決：process_social_command 回條鏈 public/party/whisper/global 各自回條，其餘一般 confirm；系統訊息鏡射無衝突。對 main 8 檔 +264/-9。
 - 測試：離線 harness public 32、party 18、system-message 21、whisper 26 全 PASS。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN。未跑完整 MSBuild。
