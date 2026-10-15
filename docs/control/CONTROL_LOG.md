@@ -1,3 +1,9 @@
+## 2026-10-15T20:43:33.918585+08:00 (Asia/Taipei) G8L-274 PUSH START
+G8L-274: Native PR #45 TEST-ONLY；branch=fix/G8L-274-afk-life-logging；old head=6647d236dee9e34304451b2baa9d9d7340781e97；new head=4792b5ee17d4260e3af6dcf259abad8623a5c635。
+Review CLEAN：claude-sonnet-5-5 medium；session=4568861e-f968-4720-93f9-c26f915e3a81。受影響測試與 fresh local combo 17/17 PASS。
+下一步：相同文字 Linear 留言完成後，執行 git push origin HEAD:fix/G8L-274-afk-life-logging；正常 fast-forward，僅既有 PR 分支。
+B3 僅記錄 BLOCKED_PROD_BASE_DRIFT；正式機與外部 DB 無寫入。
+
 ## 2026-10-15T20:43:20.7560546+08:00 | G8L-94 | START g94-art-gap-run: READ-ONLY missing-art inventory for Odin's Eye (奧丁之眼). Base Web main 18679df2 + g94-odin-eye-run SCOPE_READY. Premise (專案管家 20:39): SHARE existing paperdoll assets/renderer — list (a) paperdoll assets already usable, (b) gaps the paperdoll itself is missing (lineage/hair/weapons), (c) battle-only action frames; explain non-shareable items in plain words; propose fill-work plan (Codex desktop Opus 5.5, reuse backgrounds, no monsters/other chars). No degraded/default substitute (user 20:34). No code/DB/prod/push.
 - Author model=claude-sonnet-5-5 effort=medium (Claude Code CLI claude.exe; NOT Codex v162 / NOT gpt-6.1-sol ultra). Hidden via Win32_Process Create. Start time 2026-10-15T20:43:20.7560546+08:00.
 - Logged by Grok Bot executor.
