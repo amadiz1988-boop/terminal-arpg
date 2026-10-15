@@ -1,3 +1,6 @@
+## 2026-10-15T15:27:16+08:00 | G8L-262 | START harness stubs fix
+Branch fix/G8L-262-harness-stubs off Native main 5e00ddb (includes #36). Test-only fix in this order: test-service-entry, then test-g112-supply-hub (KAFRA/MERCHANT expectation + duplicate injected members), then test-stuck-farm-switch. No product code changes. Fix with fresh-context claude-sonnet-5-5 medium, then a separate fresh Sonnet review. Acceptance: all three harnesses plus the chat harnesses and the 890 contract checks pass. Ban on reading production directories, plus no prod DB 3307, no 8788, no /api/health. Worktree E:\codex-task-data\g262\nwt. Open PRs 7/10.
+
 ## 2026-10-15T15:27:04+08:00 MERGE RESULT G8L-259 Web PR #154 (terminal-arpg) 首頁靜態程式快取與延後登入裝飾下載: MERGED as b74dace7; Web main is now b74dace7. Per 專案管家.
 - Closes g259-first-load-run 的 MERGE START。不部署；部署另排（258 → 隨機出生點 → 171 → 231 之後另定）。Runner: Grok Bot executor subagent。
 
