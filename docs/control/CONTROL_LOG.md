@@ -1,3 +1,7 @@
+## 2026-10-15 14:20:56 +08:00 | G8L-197 | START 正式機新手上線流程測試
+
+model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。依 DECISIONS.md 14:20 專案管家 14:18 使用者定案，先測註冊→創角→南門自動掛機，每步截圖並量測按下至畫面完成。只建一個 is_test=1 帳號，不放寬每 IP 每小時 5 次限制，不連續重試；憑證僅存 C:\Users\Administrator\.ro-secrets\ 新檔且僅目前使用者可讀。遇斷點只記錄、不修程式、不部署、不改 root 或 test/test_% DB 使用者、不殺他人程序。所有新視窗隱藏。OAuth 303 PR 尚未修改，分支 fix/G8L-197-oauth-303-spec base=2d5b2f4b；新分支基底依最新決策改用 bf9e8ab6 或更新 main。測試尚未執行。完成後回 OAuth PR，最後 G8L-254。
+
 ## 2026-10-15T14:20:34+08:00 MERGE START G8L-251 Native PR #33 (ghost-island-rathena) social_guild 公會頻道
 - Head 6d9b36ab（feat/G8L-251-social-guild）= 29e2dc0 + merge Native main a832eea8（無 rebase）+ 92e0bb0→6d9b36a 修正合併留下的截斷重複 process_social_command（編譯錯誤）。回條鏈 public/party/whisper/global/guild 並存。
 - 完整編譯 MSBuild rAthena.sln Release x64 exit 0（native-build.lock）。harness public 32、party 18、system-message 21、whisper 26、guild 22 全 PASS。Review：claude-sonnet-5-5 medium 第一輪 CHANGES_REQUESTED（H1）→ 第二輪（含完整編譯）VERDICT: CLEAN。
