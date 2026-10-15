@@ -1,3 +1,11 @@
+## 2026-10-15T17:33:46.148+08:00 | G8L-133 | CLOSE freshness integration tracking card (per g112-stage-run RESULT)
+
+- Authority: 專案管家 17:29 item 6 — close G8L-133 per g112-stage-run RESULT recommendation.
+- RESULT reasoning (g112-stage-run RESULT.md Schema 與 G8L-133): prod 原始碼修正已確認（coalesce 說明、ageMs 取 live_status.updated_at、entry 取 live_refine.updated_at、hubEntry:true）。建議只關閉 freshness 整合追蹤卡；G8L-112 保留 MariaDB/live/桌面/手機驗收。
+- Action: set Linear G8L-133 → Done (freshness integration tracking complete; source fix already on prod). No prod writes. No deploy. No code change.
+- Related prior Linear comment on G8L-133 from stage RESULT sync: 5e2e5165-e43e-403f-90c7-a4870f794c15 (suggestion only; state not changed then).
+- Bookkeeping by Grok Bot executor; model=claude-sonnet-5-5 effort=medium. PRODUCTION_TOUCHED=NO.
+
 ## 2026-10-15T17:31:14.189+08:00 | G8L-105 | START_RESTAGE
 模型：docs/log 由 claude-sonnet-5-5 effort medium 撰寫；launcher 為 gpt-6.1-sol effort ultra。尚未執行 review，不得視為已審。
 證據：basis 產物 SHA 與 prod 寫入前一致（f5e879bb，receipt 0379891d），source 4abaede4，marker 相符；DB 以 ro_backup 連線 exit_code 0，event_type enum 含 COMBAT_HIT、MONSTER_KILL、LOOT_ACQUIRED。
