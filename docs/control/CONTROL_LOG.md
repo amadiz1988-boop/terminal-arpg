@@ -1,3 +1,7 @@
+## 2026-10-16 07:10:44 (UTC+8) G8L-211 PUSH START fix/G8L-211-position-snapback b0fe4a84 -> 3c3893b0
+
+New branch, 5 commits: f1b86bb1 position (safety-net full no stale coords), 2128bcd3 latency (wake load 200 ms, per-hop trace, harness), 0512bfea supply label, 6092ea80 latency fix, 3c3893b0 cleanup. claude-sonnet-5-5 medium fix; claude-opus-5-5 medium verify. notify 165/165, lint 0, vitest 309/310 (g257-gacha-close EPERM, confirmed pre-existing on base). Normal push, no force, no PR/merge/deploy.
+
 ## 2026-10-16T07:00:08+08:00 PUSH START G8L-187 terminal-arpg PR #209 round 2 (0fefe7c9)
 - New commit 0fefe7c9 on a1552771 (no amend, normal push). Fixes logic-review P2: assert_number now validates strict digit grouping before stripping separators ("1,2,3", ",5", "1,00", "1,,000" fail). Perf review CLEAN on a1552771.
 - Local tests: prod-accept npm test 15/15 PASS, git diff --check PASS. PR title renamed to "G8L-187: ..." per 專案管家 06:49. Next: dual Codex Sol 6.1 Ultra re-review on 0fefe7c9. No merge.
