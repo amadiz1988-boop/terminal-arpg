@@ -1,0 +1,307 @@
+diff --git a/ops/ro-stack/dashboard.mjs b/ops/ro-stack/dashboard.mjs
+index 0f9c8861..58037cf6 100644
+--- a/ops/ro-stack/dashboard.mjs
++++ b/ops/ro-stack/dashboard.mjs
+@@ -454,7 +454,6 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
+ // when the rollout `delta` flag (default false) is on and a viewer subscribes.
+ const stateSseBroker = new StateSseBroker({
+   loadState: loadStateSsePayload,
+-  checkChanges: readStateSseFingerprints,
+   relay: createPaNotifyRelayFromEnv(),
+   settingsProvider: () => stateSseRollout.settings(),
+ });
+@@ -11188,24 +11187,6 @@ async function loadStateSsePayload(viewer) {
+   return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
+ }
+ 
+-// One statement for every subscribed character, at most every 500 ms and only
+-// while a stream is open: the fields behind the AFK label (afkStatusLabel).
+-async function readStateSseFingerprints(charIds) {
+-  const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
+-  const fingerprints = new Map();
+-  if (!ids.length) return fingerprints;
+-  const output = await sql(
+-    `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount) ` +
+-      `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
+-  );
+-  for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
+-    const [charId, fingerprint] = line.split('\t');
+-    fingerprints.set(Number(charId), fingerprint);
+-  }
+-  return fingerprints;
+-}
+-
+ async function handleDashboardRequest(request, response) {
+   const requestStarted = performance.now();
+   let requestMetricUrl = null;
+diff --git a/ops/ro-stack/state-sse.mjs b/ops/ro-stack/state-sse.mjs
+index f77d1ca7..7da75d66 100644
+--- a/ops/ro-stack/state-sse.mjs
++++ b/ops/ro-stack/state-sse.mjs
+@@ -1,6 +1,5 @@
+ // G8L-211: same-origin SSE for the player's /api/state payload. A viewer is
+ // re-read when the command-result wake fires (no identity: every viewer), when
+-// the shared change check sees its character's status fingerprint move, or at
+ // the regular state poll cadence; a frame is written only when the payload
+ // hash changes.
+ import { createHash } from 'node:crypto';
+@@ -60,12 +59,6 @@ export function stateHash(value) {
+ const heartbeatFrame = (timestamp, mirror = null) =>
+   encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
+ 
+-// Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
+-export function mirrorFingerprint(f) {
+-  if (!f || f.phase === undefined || f.mode === undefined || f.owner === undefined || f.own === undefined || f.map === undefined || !f.supply) return null;
+-  return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? ''].map((part) => String(part ?? '')).join('|');
+-}
+-
+ const parseEventId = (value) => {
+   const match = /^([^:\s]+):(\d+)$/.exec(String(value ?? '').trim());
+   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
+@@ -74,7 +67,6 @@ const parseEventId = (value) => {
+ export class StateSseBroker {
+   constructor({
+     loadState,
+-    checkChanges = null,
+     heartbeatMs = 15_000,
+     changeCheckMs = 500,
+     refreshMs = 5_000,
+@@ -89,20 +81,13 @@ export class StateSseBroker {
+     relay = null,
+     settingsProvider = null,
+     fullWaitMs = 1_500,
+-    safetyGraceMs = 2_000,
+-    log = (line) => console.warn(line),
+   }) {
+     this.relay = relay;
+     this.settingsProvider = settingsProvider;
+     this.settings = { delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
+     this.fullWaitMs = fullWaitMs;
+-    this.safetyGraceMs = safetyGraceMs;
+-    this.log = log;
+-    this.lastCheckAt = 0;
+-    this.reportedMisses = new Map();
+     relay?.onEvent((event) => this.publish(event));
+     this.loadState = loadState;
+-    this.checkChanges = checkChanges;
+     this.heartbeatMs = heartbeatMs;
+     this.changeCheckMs = changeCheckMs;
+     this.refreshMs = refreshMs;
+@@ -116,11 +101,10 @@ export class StateSseBroker {
+     this.activeLoads = 0;
+     this.clock = clock;
+     this.viewers = new Set();
+-    this.fingerprints = new Map();
+     this.timer = null;
+     this.heartbeatTimer = null;
+     this.checking = false;
+-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, evicted: 0, congested: 0, droppedWrites: 0 };
++    this.metrics = { accepted: 0, rejected: 0, wakes: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, evicted: 0, congested: 0, droppedWrites: 0 };
+   }
+ 
+   subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null }) {
+@@ -269,8 +253,6 @@ export class StateSseBroker {
+     clearInterval(this.timer);
+     clearInterval(this.heartbeatTimer);
+     this.timer = this.heartbeatTimer = null;
+-    this.fingerprints.clear();
+-    this.reportedMisses.clear();
+   }
+ 
+   // Runs only while at least one stream is connected.
+@@ -306,23 +288,6 @@ export class StateSseBroker {
+     this.checking = true;
+     try {
+       if (this.settingsProvider) this.applySettings(await this.settingsProvider());
+-      const startedAt = this.clock();
+-      // With every viewer pushed and the hub up, the fingerprint compare is only a safety net.
+-      const relaxed = this.settings.delta && this.relay?.healthy && [...this.viewers].every((viewer) => viewer.delta);
+-      if (this.checkChanges && (!relaxed || startedAt - this.lastCheckAt >= this.settings.safetyNetMs)) {
+-        this.lastCheckAt = startedAt;
+-        this.metrics.checks += 1;
+-        const ids = [...new Set([...this.viewers].map((viewer) => viewer.characterId))];
+-        const current = await this.checkChanges(ids);
+-        for (const id of ids) {
+-          const next = current.get(id) ?? null;
+-          const changed = this.fingerprints.has(id) && this.fingerprints.get(id) !== next;
+-          for (const viewer of this.viewers)
+-            if (viewer.characterId === id && !viewer.delta && changed) viewer.dirty = true;
+-          this.checkSafetyNet(id, next, changed);
+-          this.fingerprints.set(id, next);
+-        }
+-      }
+     } catch {
+       this.metrics.errors += 1;
+     } finally {
+@@ -334,29 +299,6 @@ export class StateSseBroker {
+     await this.flush();
+   }
+ 
+-  // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
+-  // so only a mirror that has been stable for safetyGraceMs is judged. A miss is logged,
+-  // counted, and answered with a snapshot + full.
+-  checkSafetyNet(id, dbFingerprint, changed) {
+-    const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
+-    if (!pushed.length) return;
+-    const mirror = this.relay.mirror(id);
+-    if (!mirror) {
+-      if (changed) for (const viewer of pushed) viewer.dirty = true;
+-      return;
+-    }
+-    const mirrored = mirrorFingerprint(mirror.f);
+-    if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
+-    if (this.clock() - mirror.changedAt < this.safetyGraceMs) return;
+-    const signature = `${dbFingerprint}#${mirrored}`;
+-    if (this.reportedMisses.get(id) === signature) return;
+-    this.reportedMisses.set(id, signature);
+-    this.metrics.safetyMisses += 1;
+-    this.log(`STATE_SSE_SAFETY_MISS ${JSON.stringify({ characterId: id, epoch: mirror.epoch, seq: mirror.seq, db: dbFingerprint, mirror: mirrored, misses: this.metrics.safetyMisses })}`);
+-    this.relay.requestSnapshot(id);
+-    for (const viewer of pushed) this.requireFull(viewer, 'safety-miss');
+-  }
+-
+   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
+   // event (the hub never answered, or the mirror is untrusted) so the page still updates.
+   writeFull(viewer, body, hash) {
+diff --git a/scripts/test-state-sse-delta.mjs b/scripts/test-state-sse-delta.mjs
+index 42ae8573..c0a5a00c 100644
+--- a/scripts/test-state-sse-delta.mjs
++++ b/scripts/test-state-sse-delta.mjs
+@@ -3,7 +3,7 @@
+ import assert from 'node:assert/strict';
+ import test from 'node:test';
+ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+-import { StateSseBroker, StateSseRollout, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
++import { StateSseBroker, StateSseRollout } from '../ops/ro-stack/state-sse.mjs';
+ import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+ 
+ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+@@ -22,18 +22,15 @@ const frames = (response, event) => response.writes.filter((chunk) => chunk.incl
+ const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
+ const idOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('id: '))?.slice(4);
+ 
+-function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now, ...options } = {}) {
++function harness({ delta: deltaOn = true, clock = Date.now, ...options } = {}) {
+   const transport = new FakeTransport();
+   const relay = new PaNotifyRelay({ transport, clock });
+   transport.up(true);
+   let loads = 0;
+   const body = { character: { charId: 7 }, running: true, n: 0 };
+-  const logs = [];
+   const broker = new StateSseBroker({
+     relay, clock, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 0,
+     loadState: async () => { loads += 1; return { status: 200, body: { ...body } }; },
+-    checkChanges: fingerprints,
+-    log: (line) => logs.push(line),
+     ...options,
+   });
+   if (deltaOn) broker.applySettings({ delta: true, safetyNetMs: 5000 });
+@@ -42,7 +39,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
+     broker.subscribe({ response, accountId, characterId, lastEventId });
+     return response;
+   };
+-  return { broker, relay, transport, open, logs, get loads() { return loads; }, body };
++  return { broker, relay, transport, open, get loads() { return loads; }, body };
+ }
+ const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
+ 
+@@ -194,52 +191,6 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
+   closeAll(h.broker);
+ });
+ 
+-test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and answered with a full', async () => {
+-  let now = 100_000;
+-  let dbFingerprint = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12';
+-  const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, dbFingerprint])) });
+-  const response = h.open();
+-  h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 } }));
+-  await sleep(10);
+-  assert.equal(mirrorFingerprint(h.relay.mirror(7).f), dbFingerprint);
+-  await h.broker.tick();
+-  assert.equal(h.broker.metrics.safetyMisses, 0, 'agreement is not a miss');
+-  now += 5000;
+-  h.transport.emit(delta(2, { phase: 'SUPPLY' }));
+-  await h.broker.tick();
+-  assert.equal(h.broker.metrics.safetyMisses, 0, 'inside the grace window the DB may simply trail the push');
+-  dbFingerprint = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12';
+-  now += 5000;
+-  h.transport.snapshots.length = 0;
+-  await h.broker.tick();
+-  assert.equal(h.broker.metrics.safetyMisses, 1);
+-  assert.match(h.logs[0], /^STATE_SSE_SAFETY_MISS \{.*"characterId":7/);
+-  assert.deepEqual(h.transport.snapshots, [7]);
+-  await sleep(10);
+-  const fulls = frames(response, 'full');
+-  assert.equal(dataOf(fulls.at(-1)).reason, 'safety-miss');
+-  now += 6000;
+-  await h.broker.tick();
+-  assert.equal(h.broker.metrics.safetyMisses, 1, 'the same miss is reported once');
+-  closeAll(h.broker);
+-});
+-
+-test('safety net cadence: fingerprint checks run at safetyNetMs, not every tick, while all viewers are pushed', async () => {
+-  let now = 1_000_000;
+-  let checks = 0;
+-  const h = harness({ clock: () => now, fingerprints: async () => { checks += 1; return new Map(); } });
+-  h.open();
+-  h.transport.emit(full(1));
+-  await h.broker.tick();
+-  assert.equal(checks, 1);
+-  for (let i = 0; i < 5; i += 1) { now += 600; await h.broker.tick(); }
+-  assert.equal(checks, 1);
+-  now += 5000;
+-  await h.broker.tick();
+-  assert.equal(checks, 2);
+-  closeAll(h.broker);
+-});
+-
+ test('flag off: no relay subscription, legacy state frames, ids and Last-Event-ID ignored', async () => {
+   const h = harness({ delta: false });
+   const response = h.open(1, 'e1:2');
+diff --git a/scripts/test-state-sse.mjs b/scripts/test-state-sse.mjs
+index e78eba4d..d6a7f64a 100644
+--- a/scripts/test-state-sse.mjs
++++ b/scripts/test-state-sse.mjs
+@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
+ import test from 'node:test';
+ import { StateSseBroker, stateHash } from '../ops/ro-stack/state-sse.mjs';
+ 
+-function harness({ authorized = () => true, fingerprints = () => new Map() } = {}) {
++function harness({ authorized = () => true } = {}) {
+   let state = { character: { charId: 7 }, running: true, derived: { runtimePhase: 'AUTO_FARM' } };
+   let loads = 0;
+   const broker = new StateSseBroker({
+@@ -17,7 +17,6 @@ function harness({ authorized = () => true, fingerprints = () => new Map() } = {
+       loads += 1;
+       return authorized() ? { status: 200, body: state } : { status: 401, body: null };
+     },
+-    checkChanges: async (ids) => fingerprints(ids),
+   });
+   const server = createServer((request, response) => {
+     if (request.headers.cookie !== 'session=ok') {
+@@ -87,24 +86,6 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
+   h.server.close();
+ });
+ 
+-test('shared change check marks the character dirty when its fingerprint moves', async () => {
+-  let phase = 'AUTO_FARM';
+-  const h = harness({ fingerprints: (ids) => new Map(ids.map((id) => [id, phase])) });
+-  const url = await listen(h.server);
+-  const controller = new AbortController();
+-  const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
+-  const next = reader(response);
+-  await next('state');
+-  await new Promise((resolve) => setTimeout(resolve, 120));
+-  const loadsBefore = h.loads;
+-  phase = 'SUPPLY';
+-  h.set({ character: { charId: 7 }, running: true, derived: { runtimePhase: 'SUPPLY' } });
+-  assert.equal((await next('state')).derived.runtimePhase, 'SUPPLY');
+-  assert.ok(h.loads > loadsBefore);
+-  controller.abort();
+-  h.server.close();
+-});
+-
+ test('ends the stream when the session no longer authorizes /api/state', async () => {
+   let ok = true;
+   const h = harness({ authorized: () => ok });
