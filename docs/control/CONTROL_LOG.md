@@ -1,3 +1,7 @@
+## 2026-10-15T19:56:55.777+08:00 | G8L-273 | MERGE RESULT Web PR #172 MERGED 1be86b95
+- G8L-273: MERGE RESULT. Closes MERGE START clog 5ade9a03 (19:47:29.045). Web PR #172 head 9f463d9c merged by 專案管家; main = 1be86b95a4942d00bccdec716365c26894fc10f7. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:56:55.777+08:00.
+- Overlap with Web PR #171 (G8L-211 SSE): no shared files. #172 = ops/ro-stack/web-observation.mjs, scripts/test-g273-status-authority.mjs, docs/CURRENT_STATUS.md, docs/debugging/debug-tool-registry.json. #171 = dashboard.mjs, dashboard/app.js, dashboard/index.html, persistent-agent/command-wakeup.mjs, state-sse.mjs, web-runtime-source-policy.mjs, scripts/lib/g95-app-pin.mjs, two tests. (#172 test reads dashboard.mjs/app.js source read-only.)
+
 ## 2026-10-15T19:55:39.4654613+08:00 | G8L-231 | START g231-recheck-run: re-hash current prod vs staged 231 base (G8L231-post171-restage2-20261015-round2); prod changed since (171 deploy, 263 item_db.yml 0BD324A7, costume gacha_policy 99B52797, switch-B map-launcher.ps1 909BBBFE). If any 231 file drifted, restage on current prod into new folder, Sonnet review, keep READY_TO_SWAP. No swap/deploy/restart.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1 launch-v162 per-run copy; launcher has no claude-sonnet-5-5, fallback), review model=claude-sonnet-5-5 effort=medium. Hidden via Win32_Process Create. Start time 2026-10-15T19:55:39.4654613+08:00.
 - Logged by Grok Bot executor.
