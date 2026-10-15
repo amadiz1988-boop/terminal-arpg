@@ -1,3 +1,6 @@
+## 2026-10-15T19:32:50.9925400+08:00 | G8L-263 | NOTE groups.yml resetstat duplicate
+- map error log: conf/import/groups.yml line 7 'Group already has command resetstat' 重複；專案管家 19:31 指示先記錄不處理。
+
 ## 2026-10-15T19:32:50.9925400+08:00 | G8L-171 | START g-gacha-banner-fix-run: fix fixed 「轉蛋開放準備中，暫時無法抽取與兌換」 on gacha draw/exchange screens (專案管家 19:31 defect)
 - Web only: show notice only when actually unavailable per native/server flags; tests; claude-sonnet-5-5 medium review; PUSH START; push fix/G8L-171-gacha-banner; PR into main; RESULT PR#/head. No deploy. Linear 400 cap blocked a new card, so tracked under G8L-171.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1, launch-v162 per-run copy, hidden via Win32_Process Create); review model=claude-sonnet-5-5 effort=medium. Start time 2026-10-15T19:32:50.9925400+08:00.
