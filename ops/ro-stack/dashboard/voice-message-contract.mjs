@@ -12,16 +12,34 @@ export const VOICE_RECEIPT_SCHEMA = 'pa-voice-v1';
 export const VOICE_RECEIPT_AUTHORITY = 'rathena.persistent_agent.voice_area';
 // Existing limits of the pre-G8L-244 voice path (docs/RO_CHAT_CHANNEL_AND_VOICE.md).
 export const VOICE_MIN_DURATION_MS = 250;
+// 待使用者決定秒數: 30000 ms is the current value, not a final decision. The one
+// place to change it is RO_VOICE_MAX_DURATION_MS (read by resolveVoiceConfig);
+// the browser, the upload check and the receipt check all use that value.
 export const VOICE_MAX_DURATION_MS = 30000;
+export const VOICE_DURATION_ENV = 'RO_VOICE_MAX_DURATION_MS';
+// Container-declared length may exceed the header by encoder slack only.
+export const VOICE_DURATION_SLACK_MS = 1000;
+// Generous ceiling (512 kbps) for "bytes cannot fit in max duration".
+export const VOICE_MAX_BYTES_PER_SECOND = 64000;
 export const VOICE_MIN_BYTES = 128;
 export const VOICE_MAX_BYTES = 1024 * 1024;
 // enforceSocialRateLimit already spaces 'voice' at 3000 ms per account.
 export const VOICE_RATE_LIMIT_KEY = 'voice';
 // rAthena MAX_IGNORE_LIST (src/map/map.hpp) bounds the Web block list too.
 export const VOICE_BLOCK_LIST_MAX = 20;
-// OPEN QUESTION (G8L-244): no retention value exists in either repo. While it
-// is null the feature stays closed and stored clips are purged.
-export const VOICE_RETENTION_MS = null;
+// 使用者 2026-10-15 13:10 定案 1 天: clips are kept 24 h, then the sweeper
+// deletes the file and the row. Override only through RO_VOICE_RETENTION_MS.
+export const VOICE_RETENTION_DEFAULT_MS = 86400000;
+export const VOICE_RETENTION_ENV = 'RO_VOICE_RETENTION_MS';
+export const VOICE_RETENTION_MS = VOICE_RETENTION_DEFAULT_MS;
+
+function envPositiveInteger(value, fallback) {
+  const text = String(value ?? '');
+  const number = /^\d{1,12}$/.test(text) ? Number(text) : NaN;
+  return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+}
+export const resolveVoiceRetentionMs = (env = {}) => envPositiveInteger(env[VOICE_RETENTION_ENV], VOICE_RETENTION_DEFAULT_MS);
+export const resolveVoiceMaxDurationMs = (env = {}) => Math.max(VOICE_MIN_DURATION_MS, envPositiveInteger(env[VOICE_DURATION_ENV], VOICE_MAX_DURATION_MS));
 // Fail-closed release flag: flips to true only after Native live tests pass.
 export const VOICE_NATIVE_LIVE_VERIFIED = false;
 export const VOICE_REPORT_REASONS = Object.freeze(['harassment', 'spam', 'inappropriate', 'other']);
@@ -39,7 +57,7 @@ export const VOICE_ERROR_TEXTS = Object.freeze({
   VOICE_RETENTION_UNSET: '語音訊息尚未開放',
   VOICE_FORMAT_UNSUPPORTED: '語音格式不支援',
   VOICE_FORMAT_MISMATCH: '語音格式不支援',
-  VOICE_DURATION_INVALID: '語音長度需介於 0.25 至 30 秒',
+  VOICE_DURATION_INVALID: '語音長度超出允許範圍',
   VOICE_TOO_LARGE: '語音檔案太大',
   VOICE_EMPTY: '沒有錄到聲音',
   VOICE_NOT_FOUND: '語音訊息不存在或已過期',
@@ -75,14 +93,16 @@ export function isVoiceId(value) {
 // Production uses the constants above. Only the isolated test runtime may
 // open the feature, and only with an explicit retention.
 export function resolveVoiceConfig({ runtimeMode, env = {} }) {
+  const maxDurationMs = resolveVoiceMaxDurationMs(env);
   if (runtimeMode === 'isolated-test' && env.RO_VOICE_TEST_ENABLED === '1') {
     const minutes = Number(env.RO_VOICE_TEST_RETENTION_MINUTES);
     return {
       verified: true,
       retentionMs: Number.isSafeInteger(minutes) && minutes > 0 ? minutes * 60000 : null,
+      maxDurationMs,
     };
   }
-  return { verified: VOICE_NATIVE_LIVE_VERIFIED === true, retentionMs: VOICE_RETENTION_MS };
+  return { verified: VOICE_NATIVE_LIVE_VERIFIED === true, retentionMs: resolveVoiceRetentionMs(env), maxDurationMs };
 }
 
 export function voiceFeatureReason(config) {
@@ -114,23 +134,56 @@ export function voiceSignatureMatches(mime, data) {
   return false;
 }
 
-export function normalizeVoiceUpload(headers) {
+export function normalizeVoiceUpload(headers, maxDurationMs = VOICE_MAX_DURATION_MS) {
   const mime = String(headers?.['content-type'] ?? '').split(';')[0].trim().toLowerCase();
   const extension = VOICE_TYPES.get(mime);
   if (!extension) throw new VoiceError(415, 'VOICE_FORMAT_UNSUPPORTED');
   const durationText = String(headers?.['x-ro-voice-duration'] ?? '');
   const durationMs = /^\d{1,6}$/.test(durationText) ? Number(durationText) : NaN;
-  if (!(durationMs >= VOICE_MIN_DURATION_MS && durationMs <= VOICE_MAX_DURATION_MS))
+  if (!(durationMs >= VOICE_MIN_DURATION_MS && durationMs <= maxDurationMs))
     throw new VoiceError(422, 'VOICE_DURATION_INVALID');
   const declared = Number(headers?.['content-length'] ?? 0);
   if (declared > VOICE_MAX_BYTES) throw new VoiceError(413, 'VOICE_TOO_LARGE');
   return { mime, extension, durationMs };
 }
 
-export function validateVoiceData(mime, data) {
+// Length the container itself declares, or null when it cannot be read
+// cheaply (MediaRecorder WebM usually omits it; Ogg Opus carries the final
+// granule position; MP4/AAC are not parsed).
+export function voiceContainerDurationMs(mime, data) {
+  if (!Buffer.isBuffer(data)) return null;
+  if (mime === 'audio/ogg') {
+    const head = data.indexOf('OpusHead');
+    const last = data.lastIndexOf('OggS');
+    if (head < 0 || last < 0 || last + 14 > data.length) return null;
+    const granule = data.readBigUInt64LE(last + 6);
+    return granule === 0xffffffffffffffffn ? null : Number(granule / 48n);
+  }
+  if (mime === 'audio/webm') {
+    const window = data.subarray(0, Math.min(data.length, 4096));
+    const at = window.indexOf(Buffer.from([0x44, 0x89]));
+    if (at < 0) return null;
+    const size = window[at + 2];
+    let value = null;
+    if (size === 0x84 && at + 7 <= window.length) value = window.readFloatBE(at + 3);
+    else if (size === 0x88 && at + 11 <= window.length) value = window.readDoubleBE(at + 3);
+    const scale = window.indexOf(Buffer.from([0x2a, 0xd7, 0xb1]));
+    const nanos = scale >= 0 && window[scale + 3] === 0x83 ? window.readUIntBE(scale + 4, 3) : 1000000;
+    return Number.isFinite(value) && value >= 0 ? Math.round((value * nanos) / 1000000) : null;
+  }
+  return null;
+}
+
+export function validateVoiceData(mime, data, maxDurationMs = VOICE_MAX_DURATION_MS) {
   if (!Buffer.isBuffer(data) || data.length < VOICE_MIN_BYTES) throw new VoiceError(422, 'VOICE_EMPTY');
   if (data.length > VOICE_MAX_BYTES) throw new VoiceError(413, 'VOICE_TOO_LARGE');
   if (!voiceSignatureMatches(mime, data)) throw new VoiceError(415, 'VOICE_FORMAT_MISMATCH');
+  // Bytes that cannot fit in the maximum duration, or a container that
+  // declares a longer clip than the header claims, are over the limit.
+  if (data.length > Math.ceil((maxDurationMs / 1000) * VOICE_MAX_BYTES_PER_SECOND) + 16384)
+    throw new VoiceError(422, 'VOICE_DURATION_INVALID');
+  const actual = voiceContainerDurationMs(mime, data);
+  if (actual !== null && actual > maxDurationMs + VOICE_DURATION_SLACK_MS) throw new VoiceError(422, 'VOICE_DURATION_INVALID');
 }
 
 function positiveInteger(value) {
@@ -141,7 +194,7 @@ function positiveInteger(value) {
 // Row: command_id, char_id, confirmed_at ms, receipt text, stored voice_id,
 // stored char_id, stored created_at ms. The receipt must agree with the row
 // the Web stored for that command.
-export function parseVoiceReceipt([commandId, charId, at, receiptText, storedVoiceId, storedCharId, createdAt]) {
+export function parseVoiceReceipt([commandId, charId, at, receiptText, storedVoiceId, storedCharId, createdAt], maxDurationMs = VOICE_MAX_DURATION_MS) {
   const sender = positiveInteger(charId), when = positiveInteger(at), created = positiveInteger(createdAt);
   if (!isVoiceId(commandId) || !sender || !when || !created || positiveInteger(storedCharId) !== sender) return null;
   let receipt;
@@ -152,7 +205,7 @@ export function parseVoiceReceipt([commandId, charId, at, receiptText, storedVoi
       typeof receipt.sender !== 'string' || !receipt.sender ||
       typeof receipt.map !== 'string' || !/^[a-z0-9_@-]{1,31}$/i.test(receipt.map) ||
       !isVoiceId(receipt.voiceId) || receipt.voiceId !== storedVoiceId ||
-      !(receipt.durationMs >= VOICE_MIN_DURATION_MS && receipt.durationMs <= VOICE_MAX_DURATION_MS) ||
+      !(receipt.durationMs >= VOICE_MIN_DURATION_MS && receipt.durationMs <= maxDurationMs) ||
       !Array.isArray(receipt.recipients) || !receipt.recipients.every((id) => positiveInteger(id)))
     return null;
   return {
@@ -182,7 +235,7 @@ export function selectVoiceFeed(rows, viewerCharId, cursorText, {
 } = {}) {
   const seen = new Set(), visible = [];
   for (const row of rows) {
-    const event = parseVoiceReceipt(row);
+    const event = parseVoiceReceipt(row, config?.maxDurationMs);
     if (!event || seen.has(event.commandId) || voiceExpired(event, config, now) ||
         !voiceVisible(event, viewerCharId, blocked)) continue;
     seen.add(event.commandId);

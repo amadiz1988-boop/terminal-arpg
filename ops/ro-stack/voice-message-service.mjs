@@ -69,10 +69,10 @@ export function createVoiceMessageService({
       request.resume?.();
       throw new VoiceError(open.reason === 'CHAT_CHARACTER_OFFLINE' ? 409 : 501, open.reason);
     }
-    const { mime, extension, durationMs } = normalizeVoiceUpload(request.headers);
+    const { mime, extension, durationMs } = normalizeVoiceUpload(request.headers, config.maxDurationMs);
     enforceSocialRateLimit(account.accountId, VOICE_RATE_LIMIT_KEY);
     const data = await requestBinary(request, VOICE_MAX_BYTES);
-    validateVoiceData(mime, data);
+    validateVoiceData(mime, data, config.maxDurationMs);
     const voiceId = String(randomUUID()).toLowerCase(), commandId = String(randomUUID()).toLowerCase();
     const target = fileFor(voiceId, extension), createdAt = now();
     await fs.writeFile(target, data, { flag: 'wx' });
@@ -132,7 +132,7 @@ export function createVoiceMessageService({
     const [line] = lines(output);
     if (!line) return null;
     const [row, [mime, extension]] = receiptRow(line);
-    const event = parseVoiceReceipt(row);
+    const event = parseVoiceReceipt(row, config.maxDurationMs);
     if (!event || voiceExpired(event, config, now()) || !voiceVisible(event, viewer, blocked) ||
         VOICE_TYPES.get(mime) !== extension) return null;
     return { event, mime, extension, own: event.senderCharId === viewer };
@@ -220,7 +220,7 @@ export function createVoiceMessageService({
       while ((batch = await purge('')) > 0) removed += batch;
       return removed;
     }
-    const expired = await purge(`WHERE v.created_at<${now() - config.retentionMs}`);
+    const expired = await purge(`WHERE v.created_at<=${now() - config.retentionMs}`);
     // Rejected clips stay one sweep interval so the sender's feed can say why.
     const rejected = await purge(`JOIN persistent_agent_command c ON c.command_id=v.command_id WHERE c.command_status='REJECTED' AND v.created_at<${now() - VOICE_SWEEP_INTERVAL_MS}`);
     return expired + rejected;

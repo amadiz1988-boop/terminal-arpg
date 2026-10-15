@@ -657,6 +657,7 @@ let authenticated = false,
   voiceStream = null,
   voiceChunks = [],
   voiceStartedAt = 0,
+  voiceLimitMs = 0,
   voiceStopTimer = null,
   currentCharacterName = '',
   lastState = null,
@@ -10387,6 +10388,9 @@ async function startVoiceRecording() {
     throw new Error('此瀏覽器不支援錄音');
   const mimeType = preferredVoiceMimeType();
   if (!mimeType) throw new Error('此瀏覽器沒有可用的語音格式');
+  // The server owns the limit (RO_VOICE_MAX_DURATION_MS); never guess one.
+  voiceLimitMs = Number(chatCapabilities?.voiceMaxDurationMs);
+  if (!(voiceLimitMs > 0)) throw new Error('語音長度上限尚未載入');
   voiceStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
@@ -10416,7 +10420,7 @@ async function startVoiceRecording() {
         method: 'POST',
         headers: {
           'content-type': recorderMime,
-          'x-ro-voice-duration': String(Math.min(30000, durationMs)),
+          'x-ro-voice-duration': String(Math.min(voiceLimitMs, durationMs)),
         },
         body: blob,
       });
@@ -10433,8 +10437,8 @@ async function startVoiceRecording() {
   $('#voiceRecord').classList.add('recording');
   $('#voiceRecord').setAttribute('aria-pressed', 'true');
   $('#voiceRecord').textContent = '停止';
-  $('#chatStatus').textContent = '錄音中，最長 30 秒';
-  voiceStopTimer = setTimeout(stopVoiceRecording, 30000);
+  $('#chatStatus').textContent = `錄音中，最長 ${Math.round(voiceLimitMs / 1000)} 秒`;
+  voiceStopTimer = setTimeout(stopVoiceRecording, voiceLimitMs);
 }
 $('#voiceRecord').onclick = async () => {
   if (mediaRecorder?.state === 'recording') {

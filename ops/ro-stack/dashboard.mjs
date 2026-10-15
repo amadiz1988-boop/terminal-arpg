@@ -12680,6 +12680,7 @@ async function handleDashboardRequest(request, response) {
           privateText: capability.whisper,
           emotion: false,
           voice: voiceMessages.outbound(capability),
+          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: browser auto-stop limit
         },
       });
     }
