@@ -1,3 +1,7 @@
+## 2026-10-16T03:31:35.695+08:00 | G8L-211 | DEPLOY START dashboard-db.mjs swap-back (single item)
+
+G8L-211: DEPLOY START dashboard-db.mjs swap-back（單一檔案，30 分鐘規則）。從 G8L257-dashgroup-20261016\prev 換回 dashboard-db.mjs（只差 acquire timeout 包裝與 config.acquireTimeout，和現在 dashboard.mjs 相容）。備份：E:\codex-task-data\deploys\G8L211-dashdb-swap-20261016\prev。用 restart-dashboard.ps1 重啟（第一次正式使用），D1 DEPLOY RESULT 92c1ef63 已出來，不會同時重啟。注意：證據顯示 DB 不是主因（連線都閒置），主因是 dashboard 行程 BelowNormal 優先序加上建置吃 CPU，event loop lag 最高 60 s；重啟後會把優先序調回 Normal。Time: 2026-10-16T03:31:35.695+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:31:14.021+08:00 | G8L-257 | START d2-build-d3d0790 map+char（含 #51，旗標 OFF，不部署）
 
 G8L-257: START d2-build-d3d0790。Native main d3d07904（含 #51 pa_notify 接線，旗標預設 OFF）建 map+char（同一 build），成品 E:\codex-task-data\d2-build-d3d0790\out；部署腳本副本 d2-group\d2-group-deploy.ps1（39110 未開自動換回）。BelowNormal CPU。不部署、不碰正式機。順序：等 D1 上完→dashboard-db→再 D2。Start time: 2026-10-16T03:31:14.021+08:00 (Asia/Taipei)。
