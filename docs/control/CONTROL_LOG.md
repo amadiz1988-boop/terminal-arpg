@@ -1,3 +1,7 @@
+## 2026-10-16 04:37:00 (UTC+8) G8L-257 CHECK D2 e92d0c69 gacha-native
+
+Read-only check TRUE: notify_forget declared src/map/persistent_agent.cpp:741, defined persistent_agent_notify_glue.inc:159, called :8771; release-x64 exit 0 and map-server.exe linked. Only failure: gacha-native harness test-gacha-reconciliation compile (gacha-runtime-extracted.inc:449 C3861 notify_forget), missing stub, same as d3d07904. gacha-offline 11 tests OK; gacha-native fixtures PASS 5617/403/37 checks before the failure.
+
 ## 2026-10-16 04:35:10 (UTC+8) G8L-257 MERGE NOTE Native #53
 
 Native #53 merged 04:29:21 as e92d0c69; no MERGE START was written before the merge.
