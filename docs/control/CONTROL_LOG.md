@@ -1,3 +1,9 @@
+## 2026-10-15 23:24:05 +08:00 | G8L-211 | PUSH/PR START 211-SKILL acceptance scenario (Web)
+- Decision 專案管家 23:19: add one JSON scenario to the #183 prod-accept tool, no new flow.
+- Branch codex/g8l-211-skill-accept-scenario from origin/main 6dcc39f, head 9b36fcce, file ops/ro-stack/tests/prod-accept/scenarios/skill-point.json only. Checks per viewport desktop1280/phone390: Basic Skill + enabled, click spends 1 point and Lv+1 after server confirmation, still the same after reload; 3 screenshots each.
+- Local: scenario validates (30 steps), scenario.test.mjs 6/6. Review claude-sonnet-5-5 medium round 2 CLEAN (3 minor, no fix needed).
+- Push branch and open Web PR (9 open, cap 10). Not run on prod until the 211-SKILL map-server is live. No merge, no deploy.
+
 ## 2026-10-15T23:22:59.789+08:00 | G8L-184 | NOTE sub-item: GM item/token grant function in the test tool
 - G8L-184: NOTE 新增子項（不開新卡）。Runner: Grok Bot executor. Full timestamp 2026-10-15T23:22:59.789+08:00 (Asia/Taipei).
 - 需求：G8L-184 測試工具要有 GM 給道具／轉蛋代幣（item 60000）／zeny 的功能，只限 is_test=1 jobtest_ 角色，走 Native 正式指令路徑（角色在線時也能用），寫入稽核紀錄，以後補代幣不用重啟 map。
