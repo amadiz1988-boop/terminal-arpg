@@ -1,3 +1,8 @@
+## 2026-10-15T17:23:19.692+08:00 | G8L-112 | START restage auction UI (manager approval 17:22): add prod service-entry-contract.mjs (AUCTION) + service-entry.mjs (AUCTION title) patched from prod copies; entry World Tree G8L_HubAuction only, no main-screen button, AFK stopped at World Tree; Sonnet review; output READY_TO_SWAP. No prod writes.
+- Run: g112-restage-run PID 52908 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:19.692+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:23:10.985+08:00 | G8L-271 | START integrate PR #166 vs current main using g-pets-off-run resolved tree 5cbf7006; normal push of merge commit to fix/G8L-271-pets-off (no force/rebase); mergeable=true + local CI; Sonnet review CLEAN; output READY_FOR_MANAGER_MERGE. No merge. Deploy note: G8L_PETS_ENABLED=0 via dashboard-service.ps1 start, verify env names on live process.
 - Run: g271-integrate-run PID 35364 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:10.985+08:00.
