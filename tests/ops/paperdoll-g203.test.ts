@@ -74,7 +74,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v3" defer></script>');
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v4" defer></script>');
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
@@ -171,6 +171,62 @@ describe('G8L-203 integer paper doll fit', () => {
     expect(left + bounds.right * 3).toBeLessThanOrEqual(190);
     expect(top + bounds.top * 3).toBeGreaterThanOrEqual(0);
     expect(top + bounds.bottom * 3).toBeLessThanOrEqual(280);
+  });
+});
+
+describe('G8L-203 paper doll ground shadow', () => {
+  const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+  const origin = { x: 48, y: 108 };
+  // Feet on the origin, standing character of w x h unscaled pixels.
+  const standing = (w: number, h: number) => ({ left: 48 - w / 2, top: 108 - h, right: 48 + w / 2, bottom: 108 });
+
+  it('reserves the shadow overhang below the feet in the fit', () => {
+    const half = fit.SHADOW.height / 2;
+    expect(fit.shadowBounds(standing(30, 60), origin)).toEqual({ left: 33, top: 48, right: 63, bottom: 108 + half });
+    // 60px tall + 3px shadow overhang = 63: 4x needs 252 > 250, so the reserved fit drops to 3x.
+    expect(fit.fitScale(standing(30, 60), 200, 250).scale).toBe(4);
+    expect(fit.fitLayout(standing(30, 60), 200, 250, origin).scale).toBe(3);
+  });
+
+  it.each([
+    // [label, frame w x h, bounds w x h, expected scale]
+    ['phone 390x844 frame', 390, 844, 28, 64, 4],
+    ['phone 390x844 frame', 390, 844, 95, 100, 4],
+    ['desktop 1280x800 frame', 1280, 800, 48, 96, 4],
+    ['desktop equipment 190x280', 190, 280, 36, 80, 3],
+    ['desktop equipment 190x280', 190, 280, 48, 96, 2],
+    ['phone equipment 350x170', 350, 170, 36, 80, 2],
+    ['phone equipment 350x170', 350, 170, 48, 96, 1],
+    ['phone equipment 350x170', 350, 170, 95, 160, 1],
+  ])('%s, bounds %ix%i -> %ix with the shadow under the feet', (_label, fw, fh, w, h, scale) => {
+    const bounds = standing(w, h);
+    const layout = fit.fitLayout(bounds, fw, fh, origin);
+    const reserved = fit.shadowBounds(bounds, origin);
+    expect(layout.scale).toBe(scale);
+    expect(layout.scale).toBe(Math.max(1, Math.min(4, Math.floor(Math.min(fw / (reserved.right - reserved.left), fh / (reserved.bottom - reserved.top))))));
+    expect(layout).toMatchObject({ width: w, height: h });
+    const { shadow } = layout;
+    // Centred on the scaled feet (origin), scaled with the character.
+    expect(shadow.centerX).toBe(layout.left + origin.x * scale);
+    expect(shadow.centerY).toBe(layout.top + origin.y * scale);
+    expect(shadow.centerY).toBe(layout.top + bounds.bottom * scale);
+    expect(shadow).toMatchObject({ width: fit.SHADOW.width * scale, height: fit.SHADOW.height * scale });
+    expect(shadow.left + shadow.width / 2).toBe(shadow.centerX);
+    expect(shadow.top + shadow.height / 2).toBe(shadow.centerY);
+    if (fh - h * scale - (fit.SHADOW.height / 2) * scale < 0) return; // only 1x overflow may leave the frame
+    // Character and shadow both inside the unchanged frame (no cropping).
+    expect(layout.top + bounds.top * scale).toBeGreaterThanOrEqual(0);
+    expect(shadow.left).toBeGreaterThanOrEqual(0);
+    expect(shadow.left + shadow.width).toBeLessThanOrEqual(fw);
+    expect(shadow.top + shadow.height).toBeLessThanOrEqual(fh);
+  });
+
+  it('keeps the shadow on the feet when the floor line is clamped (short phone frame)', () => {
+    // Floor line 0.82 * 170 = 139.4 would push the 2x shadow out; clamp lifts sprite and shadow together.
+    const layout = fit.fitLayout(standing(36, 80), 350, 170, origin);
+    expect(layout.scale).toBe(2);
+    expect(layout.shadow.top + layout.shadow.height).toBeLessThanOrEqual(170);
+    expect(layout.shadow.centerY).toBe(layout.top + 108 * 2);
   });
 });
 
