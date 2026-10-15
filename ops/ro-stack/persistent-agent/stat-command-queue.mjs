@@ -23,12 +23,14 @@ export async function waitForCommandResult({ getOwnershipCommand, sleep, resultW
 
 export function createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
-  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
+  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand, readConfirmedStatState,
 }) {
   return async function queueServerAgentStatPoint(account, statName, input = {}) {
     const charId = Number(account.characterId);
     if (!Number.isSafeInteger(charId) || charId <= 0)
       throw new HttpError(409, 'character_required');
+    if (input.characterId !== undefined && Number(input.characterId) !== charId)
+      throw new HttpError(409, 'character_mismatch');
     const stat = String(statName ?? '').toLowerCase();
     if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
     const commandId = String(input.commandId ?? randomUUID()).toLowerCase();
@@ -56,8 +58,18 @@ export function createServerAgentStatQueue({
         expectedRevision: Number(prior?.expectedRevision ?? stateRow.revision),
       });
       const command = await waitForResetCommand(account, charId, queued.commandId);
-      return { commandId: command.commandId, stat, accepted: true,
-        rejected: false, reason: null, command };
+      const rejected = ['REJECTED', 'CANCELLED'].includes(command.status);
+      // A confirmed command can precede its live export. Omit the optional
+      // snapshot until that export covers the command; existing SSE still ACKs it.
+      let statState = null;
+      if (command.status === 'CONFIRMED' && readConfirmedStatState) {
+        try { statState = await readConfirmedStatState(account, charId, command); }
+        catch { /* Readback failure must not turn a confirmed mutation into a rejection. */ }
+      }
+      return { commandId: command.commandId, stat, accepted: !rejected,
+        rejected, reason: rejected ? command.reasonCode : null, command,
+        ...(statState ? { statState, statRevision: statState.statRevision,
+          newValue: statState[stat], remainingStatPoints: statState.remainingStatPoints } : {}) };
     });
   };
 }

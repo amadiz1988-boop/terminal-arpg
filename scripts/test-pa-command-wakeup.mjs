@@ -69,7 +69,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     '({withStatCommandLock, queueOwnershipCommand})',
   ].join('\n'), {
     HttpError, createHash, randomUUID, statCommandLocks: new Map(),
-    farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
+    farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
