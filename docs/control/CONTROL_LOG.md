@@ -1,3 +1,9 @@
+## 2026-10-15T21:32:10.1061055+08:00 | G8L-171 | START g171-bugs-run
+
+G8L-171: START g171-bugs-run. Web (amadiz1988-boop/terminal-arpg) 轉蛋 bug 6/7/8：6) 轉蛋頁 X 回選角→改回世界樹；7) 拉霸補上卡片合成的音效與光珠燈效（重用合成實作）；8) 查 #173 已上線仍顯示「轉蛋開放準備中」之原因（僅讀 code，不讀 prod 目錄/DB）。171-B Native PR #48 尚未合併，PR 內註明銜接。Fresh worktree from origin/main；branch fix/G8L-171-gacha-bugs；PUSH START→Linear 後 normal push 開 PR。不合併、不部署。
+Model: claude-opus-5-5. Effort: medium. Start time: 2026-10-15T21:32:10.1061055+08:00 (Asia/Taipei).
+Run: E:\codex-task-data\g171-bugs
+
 ## 2026-10-15T21:32:09.033+08:00 | G8L-171 | START g171-exchange-ui options
 
 G8L-171: START g171-exchange-ui. 卡片兌換 UI iOS 風格重設計 2~3 方案（背包／倉庫同頁分區、卡名顏色分種類、+/- 與長按、多選高亮與兌換總數、兌換確認視窗），桌機 1280 與手機 390x844 DPR3 touch 原尺寸截圖存 box /workspace/g171-exchange-ui/。僅本地預覽：不開 PR、不合併、不部署、不讀 prod、不連 prod DB。
