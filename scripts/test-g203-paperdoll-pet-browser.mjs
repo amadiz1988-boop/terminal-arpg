@@ -1,6 +1,7 @@
 // G8L-203 browser proof (headless Chrome over CDP, no runtime, no API):
 //  - integer paper-doll fit inside the real equipment preview frame (real CSS,
-//    real app.js fit functions, synthetic sprite sheets), desktop + mobile;
+//    real app.js fit functions, synthetic sprite sheets), desktop + mobile,
+//    with the ground shadow centred on the scaled foot baseline;
 //  - the 「顯示寵物」 system setting hides/shows the real pet companion.
 // Usage: node scripts/test-g203-paperdoll-pet-browser.mjs [--evidence <dir>]
 import assert from 'node:assert/strict';
@@ -70,8 +71,19 @@ window.fitCase = async (width, height) => {
   const scale = Number(sprite.dataset.paperdollScale);
   const b = characterShowcase.fitBounds;
   const content = { left: box.left + b.left * scale, top: box.top + b.top * scale, right: box.left + b.right * scale, bottom: box.top + b.bottom * scale };
+  const shadow = sprite.parentElement.querySelector('.paperdoll-shadow');
+  const ground = shadow.getBoundingClientRect();
   return {
     ...sprite.dataset, scale,
+    // Foot baseline = bottom of the scaled opaque sprite; feet x = scaled origin.
+    foot: { x: box.left + characterShowcase.manifest.originX * scale - viewport.left, y: content.bottom - viewport.top },
+    shadow: {
+      visible: !shadow.hidden && getComputedStyle(shadow).display !== 'none',
+      centerX: ground.left + ground.width / 2 - viewport.left, centerY: ground.top + ground.height / 2 - viewport.top,
+      width: ground.width, height: ground.height,
+      inside: ground.left >= viewport.left - 0.5 && ground.top >= viewport.top - 0.5 && ground.right <= viewport.right + 0.5 && ground.bottom <= viewport.bottom + 0.5,
+    },
+    shadowUnit: window.RoPaperdollFit.SHADOW,
     boxWidth: Math.round(box.width), boxHeight: Math.round(box.height),
     inside: content.left >= viewport.left - 0.5 && content.top >= viewport.top - 0.5 && content.right <= viewport.right + 0.5 && content.bottom <= viewport.bottom + 0.5,
     frame: { width: Math.round(viewport.width), height: Math.round(viewport.height) },
@@ -175,11 +187,18 @@ try {
       assert(Number.isInteger(result.scale) && result.scale >= 1 && result.scale <= 4, `${label} ${w}x${h} integer scale 1..4`);
       assert.equal(result.boxWidth, 96 * result.scale, 'uniform scale on the rig box');
       assert.equal(result.imageRendering, 'pixelated');
-      const largestFit = Math.floor(Math.min(result.frame.width / w, result.frame.height / h));
+      // The fit reserves the shadow's overhang below the feet.
+      const reservedHeight = h + result.shadowUnit.height / 2;
+      const largestFit = Math.floor(Math.min(result.frame.width / Math.max(w, result.shadowUnit.width), result.frame.height / reservedHeight));
       assert(largestFit >= 1, `${label} ${w}x${h} fits at 1x`);
       assert.equal(result.scale, Math.min(4, largestFit), 'scale = min(4, largest fit), no 3x floor');
       assert.equal(result.paperdollFit, 'fit');
       assert(result.inside, `${label} ${w}x${h} whole character inside frame (no cropping)`);
+      assert(result.shadow.visible, `${label} ${w}x${h} shadow visible`);
+      assert(Math.abs(result.shadow.centerY - result.foot.y) <= 1, `${label} ${w}x${h} shadow centre on foot baseline`);
+      assert(Math.abs(result.shadow.centerX - result.foot.x) <= 1, `${label} ${w}x${h} shadow centred under the feet`);
+      assert.equal(result.shadow.width, result.shadowUnit.width * result.scale, 'shadow scales with the character');
+      assert(result.shadow.inside, `${label} ${w}x${h} shadow inside frame`);
       // The frame is never resized to fit the character.
       frame ??= result.frame;
       assert.deepEqual(result.frame, frame, `${label} ${w}x${h} frame size unchanged`);
