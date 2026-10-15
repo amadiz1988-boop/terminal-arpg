@@ -1,3 +1,7 @@
+## 2026-10-16T04:05:38.7059713+08:00 | G8L-211 | PUSH RESULT notify-web 2969ef9e
+
+G8L-211: PUSH RESULT feat/G8L-211-notify-web 84a82b2c..2969ef9e fast-forward（c23906d8 S1、2969ef9e S2）。無 PR/merge/deploy。
+
 ## 2026-10-16T04:05:22.6044027+08:00 | G8L-211 | PUSH START notify-web fix9 S1/S2 2969ef9e
 
 G8L-211: PUSH START feat/G8L-211-notify-web 84a82b2c -> c23906d8 (S1 fallback id 不洩漏到 flag-off legacy) -> 2969ef9e (S2 舊 events/live 回應不還原較舊位置)，各一 commit，claude-sonnet-5-5 medium。notify 156/156、vitest 305/305、lint 0。fast-forward，不 force。
