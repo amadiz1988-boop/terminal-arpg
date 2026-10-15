@@ -1,3 +1,8 @@
+## 2026-10-15T18:52:36.137+08:00 | G8L-112 | CARD OPEN defect: auction service_enter rejected invalid_payload / service_auction_list stuck QUEUED on post-171 map-server
+- G8L-112: CARD OPEN (new Linear defect card, related G8L-112 and G8L-171; card id reported in the next entry). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:52:36.137+08:00.
+- Evidence: G8L-112 NOTE 27f10c60 (18:52:02.241). service_enter addca1bb-a6ed-411a-b5db-7830e6462c5c REJECTED invalid_payload; service_auction_list 9fd6be4e-62e5-4d49-b218-017af4cdeb03 QUEUED since 18:44; map-server.exe 40095eac (171).
+- Plan: Codex window g<card>-auction-native-run, Sonnet medium, read-only investigation first; if cause found, fix, stage on prod's own copy, fresh Sonnet review, stop at READY_TO_SWAP.
+
 ## 2026-10-15T18:52:02.241+08:00 | G8L-112 | NOTE LIVE ACCEPTANCE FAIL after DEPLOY G8L112-entryfix-20261015-A (Native auction commands not processed; no rollback)
 - G8L-112: NOTE. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:52:02.241+08:00. Acceptance never rolls back; Web fix stays live.
 - Test chars (new jobtest_ accounts registered via public site, no GM change, 8888 Zeny each): seller jobtest_g112s1ab3 acct 2000183 char 150121; buyer jobtest_g112bcdcb acct 2000184 char 150122. Credentials only in box file, never printed.
