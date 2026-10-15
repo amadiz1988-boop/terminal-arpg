@@ -1,3 +1,11 @@
+## 2026-10-15T20:53:37.4114494+08:00 | G8L-274 | PUSH START 274-B product branch
+
+G8L-274: PUSH START 274-B. Branch fix/G8L-274-B-standby-supply; head 0d75908c8bab982bfa12edeac2a0cfadbe594c1c; base origin/main 18679df2841c3b930b4941d2d6f8b63d6ea8a736. Full Taipei time 2026-10-15T20:53:37.4114494+08:00. Normal push to this own new Web branch only; push and PR creation not yet performed. No push to Native #45, Web #174 or main; no force, rebase, merge, deploy, restart or DB write.
+
+Author model=gpt-6.1-sol effort=ultra (launch-v162.ps1). Fresh hidden Claude Code CLI review2 model=claude-sonnet-5-5 effort=medium, session a2404b4c-d5ec-4710-939a-c7e9db6a6f0e, exact-head VERDICT=CLEAN. F1 FIX_MINIMAL resolved; remaining notes NO_FIX or RETURN_TO_USER with reasons. Six files +283/-6. Scope: M1 supply navigation projection, confirmed stop before Butterfly Wing use, idle hunt policy-export wait then existing teleport/start_farm coordinator.
+
+Final regression 15/15 PASS, affected 10/10 programs PASS, npm test -- --maxWorkers=1 305/305 PASS, lint PASS, diff check and merge-tree PASS. Default-parallel final npm repeat had one unchanged ro-world 5-second timeout, retained in receipt. Canonical Web suite 14/18: three missing private-asset prerequisites and one existing Native regex mismatch; not claimed green. Browser/live/performance NOT_RUN/NOT_MEASURED. Production web-observation.mjs 67AB0980 drift is user-supplied staging evidence, not modified. Next: normal product push, verify exact remote head, separately log PR creation, open own PR to main, RESULT and stop at PR CLEAN.
+
 ## 2026-10-15T20:51:55.1039512+08:00 | G8L-211 | NOTE read-only: where the ~3 s click->screen goes (stop/start AFK, 專案管家 20:42)
 - Data: lat4.json (box, char 150119, 20:40:34-20:41:14) joined with root SELECT persistent_agent_command (char_id=150119, requested_at 20:40:20-20:41:20). Box/PC clock offset ~±15 ms.
 - Per click (s) web click->requested_at / requested->confirmed (native) / confirmed->#status change / total:
