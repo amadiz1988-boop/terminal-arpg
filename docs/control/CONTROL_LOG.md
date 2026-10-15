@@ -1,3 +1,10 @@
+## 2026-10-15T18:24:04.437+08:00 | G8L-171 | NOTE OUTAGE RECOVERED dashboard 8788 back 2026-10-15T18:23:27+08:00 (no rollback; new 171 dashboard started)
+- Outage: dashboard stopped 18:13:45 by G8L171-gacha-20261015-A (planned); public 502 reported from 18:21:47; 8788 + /api/health ok:true again 18:23:27.7 (Start-ScheduledTask GhostIslandRO-CanonicalDashboard = dashboard-service.ps1 start at 18:23:25.98).
+- Cause: my deploy runner shell was interrupted during the RO_STACK_START step (18:15:05), so the DASHBOARD_START step never ran. Migration exit 0 and all 2165 files swapped with SHA verified before that. No hard kill.
+- Nothing swapped back. New dashboard PID 38376 session 0. Env names PASS 16/16 incl GACHA_TRANSACTIONS_ENABLED (names only). UDP 127.0.0.1:39111 owned by 38376. Ports: 3307/9348, 6901/27296, 6122/32500, 5122/9396, 8788/38376.
+- G8L-273/G8L-269 check: live dashboard.mjs 9cae90ac includes the 273 supplyPhase line; index.html f850bf5b includes 269's css tag and 273's app.js tag. Same /api/health ok:true at 18:23:49.
+- Open: map 9396 is ro-stack's (session 1), not GhostIslandRO-CanonicalMap. Switching to the canonical task needs another graceful map restart, not done yet. DEPLOY RESULT still to come. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15 18:22:34 +08:00 | G8L-105 | RESULT_RESTAGE2
 - run=C:/Users/Administrator/.codex/worktrees/g105-restage2-run，作者gpt-6.1-sol ultra；docs/log/reviews由claude-sonnet-5-5 medium fresh hidden執行。17個指定檔全部stage，13個缺檔以main whole補入，復用前run的4個檔與Native exe ba7c62fc；swap共19項，含SQL與exe。RESULT.md含19筆完整來源/目標/SHA與證據。
 - 測試：Web 19/19、enum 19/19、nativecombat 8/8、tooling 27 pass 2 skip；8個syntax檢查及helper import皆pass。Live/Browser NOT_RUN，latency NOT_MEASURED。
