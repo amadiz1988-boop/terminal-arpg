@@ -1,3 +1,13 @@
+## 2026-10-15 09:04:52 +08:00 | G8L-235 | g235-native-build-run RESULT Native 重建編譯與 char 來源確認
+
+model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g235-native-build-run。依 launcher 核對，服務端模型未另量測。
+新分支 build/G8L-235-gacha-on-7fa090c9-20261015，指定 base=7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c，最終 pushed/build/review head=3104f2f8d0e33c5785d8edbfc66c7e8f5e24f9b2。轉蛋 #16 必要差異與 #20 重建，原 PR20 head57d0d0ed66cc8f61cb7372639b0602d7432fc62a 保持原值，未覆蓋遠端既有分支。43 files changed, 4044 insertions(+), 15 deletions(-)，產品 CONTROL_LOG 對 base 差異空。
+Release x64 solution Build exit0，MSBuild /m:2 /p:CL_MPCount=2 /nr:false，CL=/utf-8。map SHA256=34fda91d7cb64315d0627552e12fa750b24778db9f676b0b045c41411585dc6c，完整版本 SHA 在 exe 內讀回相符，dirty前後false、HEAD未變。編譯 2026-10-15T08:59:57.252350+08:00 至 2026-10-15T09:03:49.007256+08:00，231.75秒；本run鎖 2026-10-15T08:59:57.1086183+08:00 取得、2026-10-15T09:04:23.0558052+08:00 finally釋放。首輪目標名稱錯誤與fixture C4996完整保留，修正後重新通過。
+本機原始CI結果見 E:/codex-task-data/g235-native-build-run/ci-output/steps.json。F1轉蛋測試誤依賴auction cases，原9/10、修後10/10；F2讀模型對齊executor帳號獨占，加入production exporter/executor正反fixture。完整原審NOT_CLEAN、必要delta與最終exact-head三行CRT適配皆CLEAN，F1/F2來源關閉。首輪shell初始化失敗後改不可變Git packet靜態審查，sandbox未變；獨立Git UNKNOWN、獨立測試NOT_RUN，作者CI分列。未bypass auto-review。
+char來源CONFIRMED：正式SHA256=7adb308d548f4c4cb076c3905d0957973f6a4ee383d1b88dee1d8dbd2a6e5813，來源commit=208b9d6a707b12015e4f155e7a628b782a25b94b，profile=HUNT_HP60_208B_RELEASE_BUILD_V1，Release x64 Rebuild於2026-10-12T22:15:11.381732+08:00開始，耗時284.000507秒。正式檔／原始receipt／sealed artifact三方相符，原始receipt/log/invocation雜湊鏈全相符；208b9d6a是commit前綴。開工E槽5份char成品均不同，未以其推定正式來源。完整char-source-confirmed.json與原始盤點保留。
+產物只在本run E:/codex-task-data/g235-native-build-run/artifacts/map-server.exe；RESULT.md在 C:/Users/Administrator/.codex/worktrees/g235-native-build-run。START 1dafd080502285c8570dd7611a15d48efc16eecc與Linear c6b18988-15b2-4100-9765-dd16c95925df均先完成。此筆僅control-log置頂，成功後立即同文Linear讀回，實際收據補RESULT。
+BUILD_COMPLETE，SOURCE_REVIEW=CLEAN，MAIN_MERGE_READY=NO，READY_TO_DEPLOY=NO。main含拍賣/掉率/wake等指定基底外差異，故保留編譯分支與原PR20，未建替代PR；合併路線交專案管家，需合併時停READY_TO_MERGE，由管家連接器處理。本執行者沒有gh pr merge／本機憑證合併、部署、正式覆寫、DB/權限/旗標、control檔手改、force/main直推、保護修改、他人程序終止、付費工具或PR104操作。真實DB/Player/Browser/Production驗收與其他平台CI均NOT_RUN。NEXT=完成RESULT雙同步及收據回讀後交件。
+
 ## 2026-10-15 09:02:00 +08:00 | G8L-211 | END 雙 PR READY_TO_MERGE 交件
 
 model=gpt-6-astra effort=medium；cli-0.162.1，依 launcher 標示；執行者：Codex Cli 管家 → g211-push-run。
