@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
+import { petFeatureHtml } from '../ops/ro-stack/pet-feature.mjs';
 
 const web = join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
 const evidenceIndex = process.argv.indexOf('--evidence');
@@ -101,7 +102,7 @@ window.fitCase = async (width, height, hat = 0) => {
 };
 </script></body></html>`;
 
-const petFixture = `<!doctype html><html><head><meta charset="utf-8">
+const petFixture = `<!doctype html><html data-pets-enabled="true"><head><meta charset="utf-8">
 <link rel="stylesheet" href="/styles.css"></head>
 <body><main id="game" class="desktop"><section id="equipment" class="panel active" data-pet-anchor="equipment" style="display:block;height:320px">裝備欄</section>
 <label><input id="petCompanionToggle" type="checkbox" checked>顯示寵物</label>
@@ -112,8 +113,30 @@ ${petLayer}</main>
 </body></html>`;
 
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp' };
+// Full current HTML/CSS and pet modules; no app startup, API, DB or game runtime.
+function featureFixture(enabled) {
+  const page = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+  return petFeatureHtml(Buffer.from(page), enabled).toString().replace('</body>', `
+<script>
+window.fixtureLongTasks=[];
+new PerformanceObserver(list=>window.fixtureLongTasks.push(...list.getEntries().map(e=>e.duration))).observe({type:'longtask',buffered:true});
+localStorage.setItem(${JSON.stringify(petStorageKey)}, JSON.stringify({pet_companion_enabled:true}));
+document.querySelector('#auth').style.display='none';
+document.querySelector('#game').classList.remove('hidden');
+document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='system'));
+</script>
+<script src="/panel-subtabs.js"></script>
+<script src="/mobile-nav.js"></script>
+<script src="/pet-showcase.js"></script><script src="/pet-companion-settings.js"></script>
+<script src="/pet-sprite-source.js"></script><script src="/pet-companion.js"></script>
+</body>`);
+}
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://fixture').pathname;
+  if (path === '/feature-off.html' || path === '/feature-on.html') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    return response.end(featureFixture(path === '/feature-on.html'));
+  }
   if (path === '/doll.html' || path === '/pet.html') {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return response.end(path === '/doll.html' ? dollFixture : petFixture);
@@ -150,7 +173,7 @@ async function waitFor(read, timeout = 20_000) {
 }
 
 let socket;
-const results = { doll: {}, pet: {} };
+const results = { doll: {}, pet: {}, feature: {} };
 try {
   await waitFor(async () => (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok);
   const target = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json());
@@ -182,6 +205,46 @@ try {
   };
   await send('Page.enable');
   await send('Runtime.enable');
+
+  for (const [label, width, height, mobile] of [['desktop', 1280, 900, false], ['phone', 390, 844, true]]) {
+    results.feature[label] = {};
+    for (const enabled of [false, true]) {
+      const path = `/feature-${enabled ? 'on' : 'off'}.html`;
+      await open(path, width, height, mobile);
+      await waitFor(() => evaluate(`location.pathname === ${JSON.stringify(path)} && document.readyState === 'complete'`));
+      const state = await evaluate(`(() => {
+        const started=performance.now();
+        const visible = element => Boolean(element?.getClientRects().length) && getComputedStyle(element).display !== 'none';
+        const bar = document.querySelector('[data-subtabs="system"]');
+        // Even a programmatic subtab selection and stored enabled preference stay hidden OFF.
+        window.GhostIslandPanelSubtabs.select(bar, 'pet');
+        const toggle = document.querySelector('#petCompanionToggle');
+        toggle.checked = true; toggle.dispatchEvent(new Event('change', {bubbles:true}));
+        window.PetCompanionSettings?.hydrateFromApi({petCompanionEnabled:true});
+        const showcase = document.createElement('span'); showcase.className='ranking-pet-showcase';
+        showcase.style.cssText='display:block;width:48px;height:48px';
+        document.querySelector('#system').append(showcase);
+        window.PetShowcaseMode?.render(showcase, {pet:{species:'bulbasaur',displayEnabled:true,showcaseAnimation:'idle'}});
+        return { fixtureNavigationMs:performance.getEntriesByType('navigation')[0].duration,
+          fixtureInteractionMs:performance.now()-started, fixtureLongTasks:window.fixtureLongTasks,
+          tab:visible(bar.querySelector('[data-subtab="pet"]')),
+          panel:visible(document.querySelector('[data-subtab-group="pet"]')),
+          companion:visible(document.querySelector('#petCompanion')), ranking:visible(showcase),
+          settingsLoaded:Boolean(window.PetCompanionSettings), companionStarted:Boolean(window.__petCompanionTest),
+          rendererLoaded:Boolean(window.PetSpriteSource),
+          petMenuItems:[...document.querySelectorAll('.tabs button, nav button, [role="menuitem"]')]
+            .filter(e=>visible(e) && /寵物/.test(e.textContent)).length };
+      })()`);
+      results.feature[label][enabled ? 'on' : 'off'] = state;
+      for (const key of ['tab', 'panel', 'companion', 'ranking', 'settingsLoaded', 'companionStarted', 'rendererLoaded'])
+        assert.equal(state[key], enabled, `${label} ${enabled} ${key}`);
+      assert.equal(state.petMenuItems, 0, 'no separate pet main/mobile navigation entry exists');
+      if (evidence) {
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(evidence, `g271-${label}-${enabled ? 'on' : 'off'}.png`), Buffer.from(shot.data, 'base64'));
+      }
+    }
+  }
 
   // Character bounds: female-swordsman-sized, typical, a large knight-sized rig
   // (2x in the desktop frame) and a full-width rig (1x): no 3x floor, no cropping.
@@ -273,6 +336,7 @@ try {
   assert.notEqual(results.pet.accountOn.display, 'none');
   console.log(JSON.stringify(results, null, 1));
   console.log('G8L-203 paper doll + pet browser checks passed');
+  console.log('G8L-271 desktop + phone OFF/ON pet feature checks passed (static fixture only)');
 } finally {
   socket?.close();
   chrome.kill();

@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.petsEnabled !== 'true') return;
   const layer = document.querySelector('#petCompanion');
   const game = document.querySelector('#game');
   const pet = layer?.querySelector('.pet-companion');

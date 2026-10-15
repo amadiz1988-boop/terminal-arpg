@@ -7,6 +7,7 @@ import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-ad
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
+import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
@@ -11131,6 +11132,7 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
     if (url.pathname.startsWith('/api/admin/') && !isAdminSurfaceHost(request) &&
@@ -11858,7 +11860,8 @@ async function handleDashboardRequest(request, response) {
         preferences: await queryPreferences(account.accountId),
       });
     if (url.pathname === '/api/preferences' && request.method === 'POST') {
-      const body = await requestBody(request);
+      const {disabled, input: body} = petPreferenceRequest(await requestBody(request));
+      if (disabled) return json(response, 403, petsDisabledBody);
       return json(response, 200, {
         preferences: await savePreferences(account.accountId, body),
       });

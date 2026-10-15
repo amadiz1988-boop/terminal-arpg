@@ -1,0 +1,5 @@
+/* The HTML defaults OFF before scripts, preferences or subtab navigation run. */
+html:not([data-pets-enabled="true"]) [data-pet-feature],
+html:not([data-pets-enabled="true"]) .ranking-pet-showcase {
+  display: none !important;
+}

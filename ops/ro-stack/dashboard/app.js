@@ -1,4 +1,5 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
+const petsEnabled = document.documentElement.dataset.petsEnabled === 'true';
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
@@ -66,14 +67,14 @@ function loadGameplayModules() {
       await loadCharacterSelectionAssets();
       void loadSkillTrees().catch(() => null);
       await Promise.all([
-        loadDeferredScript('/pet-showcase.js?v=r001'),
-        loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware'),
-        loadDeferredScript('/pet-sprite-source.js?v=r007-terasoid-move'),
+        ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
+          loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),
+          loadDeferredScript('/pet-sprite-source.js?v=r007-terasoid-move-g271')] : []),
         loadDeferredScript('/npc-visual-manifest.js?v=r001'),
       ]);
       await Promise.all([
         loadDeferredScript('/mission-interaction-stage.js?v=r002'),
-        loadDeferredScript('/pet-companion.js?v=r012-g203-display-setting'),
+        ...(petsEnabled ? [loadDeferredScript('/pet-companion.js?v=r012-g203-display-setting-g271')] : []),
       ]);
     })();
   }
@@ -3100,7 +3101,7 @@ function rankingCard(entry) {
     headFront,
   );
   viewport.append(sprite, unavailable);
-  if (entry.rank <= 3 && window.PetShowcaseMode) {
+  if (petsEnabled && entry.rank <= 3 && window.PetShowcaseMode) {
     const petShowcase = document.createElement('span');
     petShowcase.className = 'ranking-pet-showcase';
     petShowcase.setAttribute('aria-hidden', 'true');
@@ -3817,7 +3818,7 @@ async function loadAccountAudio() {
 addEventListener(
   window.PetCompanionSettings?.changeEvent ?? 'petcompanion:settingschange',
   (event) => {
-    if (event.detail?.source !== 'user' || !authenticated) return;
+    if (!petsEnabled || event.detail?.source !== 'user' || !authenticated) return;
     clearTimeout(petSettingsSaveTimer);
     petSettingsSaveTimer = setTimeout(
       () =>

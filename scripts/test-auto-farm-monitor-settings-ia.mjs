@@ -17,7 +17,7 @@ function panel(id) {
 }
 const hunt = panel('hunt');
 const system = panel('system');
-const tabs = (block, name) => [...block.matchAll(/data-subtab="([^"]+)">([^<]+)</g)]
+const tabs = (block, name) => [...block.matchAll(/data-subtab="([^"]+)"[^>]*>([^<]+)</g)]
   .filter((match) => block.indexOf(`data-subtabs="${name}"`) >= 0).map((match) => match[2]);
 const groupOrder = (block) => [...block.matchAll(/data-subtab-group="([^"]+)"/g)].map((match) => match[1]);
 
