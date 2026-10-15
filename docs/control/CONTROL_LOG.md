@@ -1,3 +1,6 @@
+## 2026-10-15T17:00:28+08:00 NOTE G8L-269 補記：PR #164 推送前漏寫 PUSH START
+- 分支 fix/G8L-269-theme-bg-optionA 於 16:56 推送（head 43d0d95b，非 main、非 force push），並開 PR #164，但推送前沒有先寫 PUSH START。此筆為事後補記，不改舊紀錄。內容：game-glass.css 主題圖區塊改為方案 A（套用全部主題），index.html 快取參數加 -g269a，同步更新 3 個測試。
+
 ## 2026-10-15T17:00:27+08:00 | G8L-229 | MERGE RESULT Web #162 (merged by 專案管家)
 
 Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/162 squash-merged 2026-10-15 16:59:38 +08:00 as f122c0dc900285d11bec855d98f0640505d46d0c (parent e335d076; MERGE START 468202c867d58819b561ef592fd90ac7de7e7f4f). Docs only: AGENTS.md single-item deploy steps (skill-1791995287682). Nothing to deploy. G8L-229 -> Done.
