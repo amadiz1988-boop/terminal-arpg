@@ -1,3 +1,5 @@
+- 2026-10-16 07:25:29 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r8 fix/G8L-257-gacha-x2 7f25a7ec→997a8b87（fast-forward；冷卻拒絕且確認未送出傳送時只清本次 requestId 持久標記）。非 main、非 force。
+
 ## 2026-10-16 07:25:21 (UTC+8) G8L-211 START fix-r1 PR #211 review (head 3c3893b0)
 
 Dual Sol CHANGES_REQUESTED: (1) state-sse.mjs:370 publish() Native full lacks changedAt/updatedAt so freshestPosition treats it as time 0 and stale position wins; carry timestamp, regression test on real publish path. (2) state-sse.mjs:626 any wake reloads ALL viewers at 200 ms; only viewers of the woken character use 200 ms, others 1000 ms; test. claude-sonnet-5-5 medium fix, claude-opus-5-5 medium verify. Same branch, no force, no merge/deploy/reviews.
