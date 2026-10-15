@@ -18,6 +18,7 @@ const params = new URLSearchParams(location.search);
 const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
 const COIN = SRC.gods + 'item-icons/gacha-currency.png';
+const PREVIEW_STORAGE = new Set(['Drops_Card', 'Condor_Card', 'Thief_Bug_Card', 'Angeling_Card', 'Mandragora_Card']);
 const CARDS = [
   {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
   {key: 'Drops_Card', id: 4004, name: '土波利卡片', pool: 'NORMAL', own: 3}, {key: 'Poring_Card', id: 4001, name: '波利卡片', pool: 'NORMAL', own: 9},
@@ -261,7 +262,8 @@ async function settleLive(command) {
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
 async function liveTransaction(operation, payload) {
-  if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return;
+  if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return {ok: false};
+  let outcome = {ok: false};
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
   try {
     let result = await client.submit(operation, liveEntry, payload);
@@ -270,6 +272,7 @@ async function liveTransaction(operation, payload) {
       result = await client.readback(liveEntry.charId);
     }
     transactionMessage = await settleLive(result.command);
+    outcome = {ok: result.command?.status === 'CONFIRMED' && !client.pending, delta: Number(result.command?.receipt?.currencyDelta) || 0};
   } catch {
     transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';
   } finally {
@@ -277,6 +280,37 @@ async function liveTransaction(operation, payload) {
     if (client.pending) await refreshEntry().catch(() => { liveEntry = null; redeemSnapshot = null; });
     renderPages();
   }
+  return outcome;
+}
+// G8L-171: multi-select exchange. Native takes one slot per command, so picks go out one at a time:
+// re-read the snapshot before each, re-match the card by itemId + itemIdentity, stop on the first failure,
+// and show a single combined result. Redeem settles without a reveal, so nothing animates between commands.
+let redeemBatchRunning = false;
+async function redeemBatch(picks) {
+  if (redeemBatchRunning || busy || client.pending || !canTransact('redeem') || !picks.length) return {done: 0, coins: 0, cards: 0, stopped: 'BUSY'};
+  redeemBatchRunning = true; let done = 0, coins = 0, cards = 0, stopped = '';
+  try {
+    for (const p of picks) {
+      await refreshEntry();
+      const choice = gachaRedeemChoices(redeemSnapshot, cardCatalog).find(c => c.source === p.source && c.row.itemId === p.itemId &&
+        JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
+      let payload = null;
+      try { if (choice) payload = gachaRedeemPayload(redeemSnapshot, choice, p.amount); } catch { payload = null; }
+      if (!payload) { stopped = (p.name || '卡片') + ' 數量已變動'; break; }
+      const r = await liveTransaction('redeem', payload);
+      if (!r?.ok) { stopped = transactionMessage || '兌換失敗'; break; }
+      done++; cards += p.amount; coins += r.delta;
+    }
+  } finally { redeemBatchRunning = false; }
+  transactionMessage = done === picks.length ? '兌換完成：' + cards + ' 張，轉蛋貨幣 +' + coins
+    : '已完成 ' + done + '／' + picks.length + ' 筆（轉蛋貨幣 +' + coins + '），已停止：' + stopped;
+  if (coins > 0) {
+    revealOpen = true; busy = true;
+    new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
+      onClose: () => { revealOpen = false; busy = false; renderPages(); }}).show(0);
+  }
+  renderPages();
+  return {done, coins, cards, stopped};
 }
 async function queryPending() {
   if (busy || !client.pending || client.pending.charId !== liveEntry?.charId) return;
@@ -303,6 +337,7 @@ function pendingControls(root) {
 }
 function renderPages() {
   document.querySelectorAll('#pages button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === page)));
+  document.body.classList.toggle('page-exchange', page === 'exchange'); shockScale();
   wallet(); page === 'exchange' ? renderExchange() : renderGacha();
 }
 function renderGacha() {
@@ -358,60 +393,136 @@ function pull(key, n) {
   const results = Array.from({length: n}, () => drawOnce(key));
   new GachaReveal({title: pools.machines[key].label + (n > 1 ? '　×' + n : ''), machine: key, results, onClose: () => { busy = false; renderGacha(); }});
 }
+// G8L-171 card exchange, iOS-style redesign (variants a/b/c). Pure presentation: caller supplies items, rates and onConfirm.
+// items: [{key, name, tier:'NORMAL'|'BOSS'|'MVP', source:'inventory'|'storage', amount, img}]; per command max 50 cards per slot.
+const IOSX_MAX_PER_SLOT = 50;
+const iosxEl = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+function iosxHoldRepeat(btn, fn) { // tap = once; hold = repeat, accelerating
+  let t = null, d = 0;
+  const stop = () => { clearTimeout(t); t = null; };
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); d = 380; const loop = () => { t = setTimeout(() => { fn(); d = Math.max(60, d * 0.75); loop(); }, d); }; loop(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener('click', (e) => e.stopPropagation());
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function iosxLongPress(node, onTap, onLong) {
+  let t = null, fired = false;
+  node.addEventListener('pointerdown', () => { fired = false; t = setTimeout(() => { fired = true; onLong(); }, 450); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => node.addEventListener(ev, () => clearTimeout(t)));
+  node.addEventListener('click', () => { if (!fired) onTap(); });
+  node.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function renderExchangeIOS(root, opt) {
+  const { variant = 'a', items, rates, coinSrc, disabled = false, closedText = '', onConfirm } = opt;
+  const sel = opt.selection || (opt.selection = {});
+  const cap = (it) => Math.min(it.amount, IOSX_MAX_PER_SLOT);
+  const set = (it, v) => { sel[it.key] = Math.max(0, Math.min(cap(it), v)); draw(); };
+  const wrap = iosxEl('div', 'iosx iosx-' + variant); root.replaceChildren(wrap);
+  let editing = null;
+  function totals() { let n = 0, coins = 0; for (const it of items) { const q = sel[it.key] || 0; n += q; coins += q * rates[it.tier]; } return { n, coins }; }
+  function legend() {
+    const l = iosxEl('div', 'iosx-legend');
+    for (const t of Object.keys(rates)) { const s = iosxEl('span', 'tier-' + t.toLowerCase()); s.append(iosxEl('i'), iosxEl('em', '', '1 張 → ' + rates[t])); l.append(s); }
+    return l;
+  }
+  function stepper(it) {
+    const q = sel[it.key] || 0, s = iosxEl('div', 'iosx-step' + (q ? ' on' : ''));
+    const m = iosxEl('button', 'm', '−'), v = iosxEl('b', '', String(q)), p = iosxEl('button', 'p', '+');
+    m.type = p.type = 'button'; m.disabled = disabled || !q; p.disabled = disabled || q >= cap(it);
+    m.setAttribute('aria-label', '減少 ' + it.name); p.setAttribute('aria-label', '增加 ' + it.name);
+    iosxHoldRepeat(m, () => set(it, (sel[it.key] || 0) - 1)); iosxHoldRepeat(p, () => set(it, (sel[it.key] || 0) + 1));
+    s.append(m, v, p); return s;
+  }
+  function art(it) { const a = iosxEl('div', 'iosx-art'); if (it.img) { const i = iosxEl('img'); i.src = it.img; i.alt = ''; i.onerror = () => i.remove(); a.append(i); } return a; }
+  function row(it) {
+    const q = sel[it.key] || 0, r = iosxEl('div', 'iosx-row tier-' + it.tier.toLowerCase() + (q ? ' sel' : ''));
+    r.setAttribute('role', 'button'); r.tabIndex = 0;
+    const name = iosxEl('div', 'iosx-name'); name.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '×' + it.amount));
+    r.append(art(it), name);
+    if (variant === 'b') { if (q) r.append(iosxEl('span', 'iosx-badge', String(q))); if (editing === it.key) r.append(stepper(it)); }
+    else r.append(stepper(it));
+    iosxLongPress(r, () => { if (!disabled) set(it, q + 1); }, () => { if (disabled) return; editing = editing === it.key ? null : it.key; if (variant !== 'b') openQty(it); else draw(); });
+    return r;
+  }
+  function section(src, title, icon) {
+    const list = items.filter((i) => i.source === src);
+    const s = iosxEl('section', 'iosx-sec iosx-sec-' + src), hd = iosxEl('header');
+    const picked = list.reduce((a, i) => a + (sel[i.key] || 0), 0);
+    hd.append(iosxEl('span', 'ic', icon), iosxEl('span', 't', title), iosxEl('span', 'k', list.length + ' 種' + (picked ? '・已選 ' + picked : '')));
+    const body = iosxEl('div', 'iosx-list'); list.forEach((it) => body.append(row(it)));
+    if (!list.length) body.append(iosxEl('p', 'iosx-empty', '沒有可兌換的卡片'));
+    s.append(hd, body); return s;
+  }
+  function openQty(it) { // long-press sheet: big stepper + quick amounts
+    const ov = iosxEl('div', 'iosx-ov'), sh = iosxEl('div', 'iosx-sheet');
+    const t = iosxEl('div', 'iosx-sheet-t tier-' + it.tier.toLowerCase()); t.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '持有 ×' + it.amount));
+    const quick = iosxEl('div', 'iosx-quick');
+    for (const [lab, v] of [['0', 0], ['1', 1], ['一半', Math.ceil(cap(it) / 2)], ['全部', cap(it)]]) { const b = iosxEl('button', '', lab); b.type = 'button'; b.onclick = () => { sel[it.key] = v; ov.remove(); editing = null; draw(); }; quick.append(b); }
+    const done = iosxEl('button', 'iosx-done', '完成'); done.type = 'button'; done.onclick = () => { ov.remove(); editing = null; draw(); };
+    const st = iosxEl('div'); const re = () => { st.replaceChildren(stepper(it)); }; const _set = set;
+    sh.append(t, st, quick, done); ov.append(sh); ov.onclick = (e) => { if (e.target === ov) done.onclick(); };
+    wrap.append(ov); re(); wrap._qty = re;
+  }
+  function confirm() {
+    const { n, coins } = totals(); if (!n || disabled) return;
+    const ov = iosxEl('div', 'iosx-ov iosx-ov-alert'), al = iosxEl('div', 'iosx-alert');
+    al.append(iosxEl('h3', '', '確認兌換'), iosxEl('p', '', '將 ' + n + ' 張卡片換成 ' + coins + ' 個轉蛋貨幣。換出後無法換回卡片。'));
+    const ul = iosxEl('ul', 'iosx-confirm-list');
+    for (const it of items) { const q = sel[it.key] || 0; if (!q) continue; const li = iosxEl('li', 'tier-' + it.tier.toLowerCase()); li.append(iosxEl('span', 'n', it.name), iosxEl('span', 's', it.source === 'storage' ? '倉庫' : '背包'), iosxEl('b', '', '×' + q)); ul.append(li); }
+    const coin = iosxEl('div', 'iosx-confirm-coin'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); coin.append(i); } coin.append('+' + coins);
+    const bt = iosxEl('div', 'iosx-alert-btns'), no = iosxEl('button', '', '取消'), yes = iosxEl('button', 'ok', '兌換');
+    no.type = yes.type = 'button'; no.onclick = () => ov.remove();
+    yes.onclick = () => { ov.remove(); const picks = items.filter((i) => sel[i.key]).map((i) => ({ item: i, amount: sel[i.key] })); onConfirm && onConfirm(picks, coins); };
+    bt.append(no, yes); al.append(ul, coin, bt); ov.append(al); wrap.append(ov);
+  }
+  function draw() {
+    if (wrap._qty && wrap.querySelector('.iosx-sheet')) { wrap._qty(); }
+    const keepOv = [...wrap.querySelectorAll('.iosx-ov')];
+    wrap.replaceChildren(); const main = iosxEl('div', 'iosx-main');
+    main.append(legend());
+    const cols = iosxEl('div', 'iosx-cols'); cols.append(section('inventory', '背包', '🎒'), section('storage', '倉庫', '🏛')); main.append(cols);
+    if (closedText) main.append(iosxEl('p', 'iosx-closed', closedText));
+    const { n, coins } = totals(), bar = iosxEl('div', 'iosx-bar' + (n ? ' on' : ''));
+    const sum = iosxEl('div', 'iosx-sum'); sum.append(iosxEl('span', '', n ? '已選 ' + n + ' 張' : '點卡片選擇，長按調整數量'));
+    const g = iosxEl('b'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); g.append(i); } g.append('+' + coins); sum.append(g);
+    const ok = iosxEl('button', 'iosx-go', '兌換'); ok.type = 'button'; ok.disabled = disabled || !n; ok.onclick = confirm;
+    const clr = iosxEl('button', 'iosx-clr', '清除'); clr.type = 'button'; clr.disabled = !n; clr.onclick = () => { for (const k in sel) sel[k] = 0; draw(); };
+    bar.append(clr, sum, ok); main.append(bar); wrap.append(main, ...keepOv);
+  }
+  draw();
+  return { confirm, openQty: (k) => openQty(items.find((i) => i.key === k)), select: (k, v) => { sel[k] = v; draw(); } };
+}
+let redeemSelection = null;
 function renderExchange() {
   playFilm(exchange.scene, SRC.exchange, exchange.scene.name);
   const root = $('#page'); root.replaceChildren();
-  const rates = el('div', 'ex-rates');
-  for (const [p, v] of Object.entries(GACHA_POLICY.rates)) rates.append(el('span', '', p + ' 卡 1 張 = ' + v + ' 個'));
   if (LIVE) {
-    const choices = gachaRedeemChoices(redeemSnapshot, cardCatalog), grid = el('div', 'cards');
+    // G8L-171 iOS exchange (variant c): 背包/倉庫 sections, colour = tier, +/- & long-press, multi-select, confirm dialog.
+    const choices = gachaRedeemChoices(redeemSnapshot, cardCatalog);
     const slotKey = c => c.source + ':' + (c.row.storageIndex ?? c.row.inventoryIndex);
-    const selected = choices.find(c => slotKey(c) === selectedRedeem);
-    for (const c of choices) {
-      const row = el('button', 'cardrow'); row.type = 'button'; row.disabled = busy || !!client.pending;
-      row.setAttribute('aria-pressed', String(slotKey(c) === selectedRedeem));
-      const art = window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId});
-      if (art.asset?.webPath) { const image = Object.assign(el('img'), {src: art.asset.webPath, alt: ''}); image.onerror = () => image.remove(); row.append(image); }
-      row.append(el('span', '', c.row.name || art.name), el('span', '', (c.source === 'storage' ? '倉庫' : '背包') + '・' + c.tier + '・×' + c.row.amount));
-      row.onclick = () => { selectedRedeem = slotKey(c); redeemAmount = 1; renderExchange(); }; grid.append(row);
-    }
-    const amount = el('input'); amount.type = 'number'; amount.min = '1'; amount.max = String(Math.min(50, selected?.row.amount || 1));
-    amount.value = String(redeemAmount); amount.setAttribute('aria-label', '兌換張數'); amount.disabled = busy || !!client.pending || !selected;
-    amount.oninput = () => { redeemAmount = Number(amount.value); ok.disabled = !validSelection(); };
-    const validSelection = () => !busy && canTransact('redeem') && !!selected && Number.isSafeInteger(redeemAmount) &&
-      redeemAmount >= 1 && redeemAmount <= Number(amount.max);
-    const ok = el('button', 'pull', '兌換'); ok.type = 'button'; ok.disabled = !validSelection();
-    ok.onclick = () => { if (validSelection()) void liveTransaction('redeem', gachaRedeemPayload(redeemSnapshot, selected, redeemAmount)); };
-    root.append(rates, el('p', 'hint', '每次 1～50 張，無每日上限。已鑲卡裝備、綁定與租借卡片不收。'), grid, amount,
-      el('p', 'hint', closedReason('redeem')), el('div', 'spacer'), ok); pendingControls(root); return;
+    const items = choices.map(c => ({key: slotKey(c), name: c.row.name || window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId}).name,
+      tier: c.tier, source: c.source === 'storage' ? 'storage' : 'inventory', amount: c.row.amount,
+      img: window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId}).asset?.webPath, choice: c}));
+    redeemSelection ||= {};
+    const ex = el('div', 'iosx-host'); root.append(ex);
+    renderExchangeIOS(ex, {variant: 'c', items, rates: GACHA_POLICY.rates, coinSrc: COIN, selection: redeemSelection,
+      disabled: busy || redeemBatchRunning || !!client.pending || !canTransact('redeem'),
+      onConfirm: (picks) => { redeemSelection = {}; void redeemBatch(picks.map(({item, amount}) => ({source: item.source, itemId: item.choice.row.itemId,
+        itemIdentity: item.choice.row.itemIdentity, amount, name: item.name}))); }});
+    root.append(el('p', 'hint', closedReason('redeem'))); pendingControls(root); return;
   }
-  const grid = el('div', 'cards');
-  for (const c of CARDS) {
-    const own = state.cards[c.key] || 0; if (!own) continue;
-    const row = el('div', 'cardrow'); row.setAttribute('role', 'button'); row.tabIndex = 0; row.setAttribute('aria-pressed', String((sel[c.key] || 0) > 0));
-    const img = el('img'); img.alt = ''; img.src = SRC.items + c.key + '.png'; img.onerror = () => img.remove();
-    row.append(el('span', 'own', '×' + own), img, el('div', '', c.name), Object.assign(el('span', 'pool', c.pool), {}));
-    row.querySelector('.pool').dataset.pool = c.pool;
-    const step = el('div', 'stepper'), minus = el('button', '', '−'), plus = el('button', '', '+'), val = el('b', '', String(sel[c.key] || 0));
-    minus.type = plus.type = 'button';
-    minus.onclick = (e) => { e.stopPropagation(); sel[c.key] = Math.max(0, (sel[c.key] || 0) - 1); renderExchange(); };
-    plus.onclick = (e) => { e.stopPropagation(); sel[c.key] = Math.min(own, (sel[c.key] || 0) + 1); renderExchange(); };
-    step.append(minus, val, plus); row.append(step);
-    row.onclick = () => { sel[c.key] = (sel[c.key] || 0) > 0 ? 0 : own; renderExchange(); };
-    row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); } };
-    grid.append(row);
-  }
-  const total = CARDS.reduce((s, c) => s + (sel[c.key] || 0) * pools.exchange.rates[c.pool], 0), count = Object.values(sel).reduce((a, b) => a + b, 0);
-  const sum = el('div', 'ex-sum'), got = el('b'); got.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}), '+' + total);
-  sum.append(el('span', '', '已選 ' + count + ' 張'), got);
-  const ok = el('button', 'pull'); ok.type = 'button'; ok.disabled = busy || !count; ok.append('兌換', Object.assign(el('small'), {textContent: '換出後無法換回卡片'}));
-  ok.onclick = () => {
-    if (!count || busy) return; busy = true;
-    for (const c of CARDS) { state.cards[c.key] -= sel[c.key] || 0; sel[c.key] = 0; }
-    state.coins += total; save(); wallet();
-    new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
-  };
-  root.append(rates, grid, el('div', 'spacer'), sum, ok);
+  // PREVIEW: same split-view component on local demo data (PREVIEW_STORAGE marks which demo cards sit in storage).
+  const items = CARDS.filter(c => state.cards[c.key] > 0).map(c => ({key: c.key, name: c.name, tier: c.pool,
+    source: PREVIEW_STORAGE.has(c.key) ? 'storage' : 'inventory', amount: state.cards[c.key], img: SRC.items + c.key + '.png'}));
+  const ex = el('div', 'iosx-host'); root.append(ex);
+  window.__gachaExchange = renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
+    onConfirm: (picks, total) => {
+      if (busy) return; busy = true;
+      for (const {item, amount} of picks) state.cards[item.key] -= amount;
+      for (const k in sel) sel[k] = 0;
+      state.coins += total; save(); wallet();
+      new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
+    }});
 }
 document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
   if (busy) return; page = b.dataset.page; renderPages();

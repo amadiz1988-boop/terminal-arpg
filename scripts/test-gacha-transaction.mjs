@@ -414,7 +414,7 @@ function noticeHarness(entry, machineIndex = 0) {
     let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false;
     let selectedRedeem = 'storage:3', redeemAmount = 1;
     ${part('const closedReason =', 'const save =')}
-    ${part('function renderGacha()', "document.querySelectorAll('#pages button')")}
+    ${part('function renderGacha()', "document.querySelectorAll('#pages button')").replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
     return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
       setMessage: value => { transactionMessage = value; } };
   })()`, { LIVE: true, entry, client, machineIndex, el: node, $: () => root, playFilm() {}, pendingControls() {},
@@ -422,6 +422,8 @@ function noticeHarness(entry, machineIndex = 0) {
     pools: { machines: { refine: { label: '精鍊' }, head_top_a: { label: '頭上服飾' } } },
     gods: { machines: [{}, {}] }, exchange: { scene: {} }, redeemSnapshot: {}, cardCatalog: {},
     gachaRedeemChoices: () => [{ source: 'storage', tier: 'NORMAL', row: { storageIndex: 3, itemId: 4001, amount: 2 } }],
+    COIN: '', renderExchangeIOS: (host, o) => { const b = node('button', 'pull', '兌換'); b.disabled = o.disabled; b.items = o.items; host.append(b); },
+    redeemSelection: null, redeemBatchRunning: false,
     window: { roAssetResolver: { resolveItemAsset: () => ({ name: '卡片' }) } } });
   const all = (n = root) => typeof n === 'object' ? [n, ...n.children.flatMap(c => all(c))] : [];
   return { ...page, client, hints: () => all().filter(n => n.className === 'hint').map(n => n.textContent),
@@ -560,4 +562,48 @@ test('UNCERTAIN survives reload and not-found; page offers query and forbids ret
   await page.queryPending(); assert.equal(reload.pending.uncertain, true);
   await assert.rejects(reload.submit('draw', entry, pagePayload), /GACHA_RESULT_UNKNOWN/);
   assert.equal(posts, 1);
+});
+
+// G8L-171 multi-select batch: real redeemBatch/liveTransaction with stubbed edges.
+function batchHarness({ snapshots, outcomes }) {
+  const a = appSource.indexOf('async function settleLive('), b = appSource.indexOf('function renderPages()', a);
+  const sent = [], reveals = [];
+  let snapIdx = 0;
+  const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
+    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes,
+    refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; },
+    gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row })),
+    gachaRedeemPayload: (snap, c, amount) => { if (!snap.rows.includes(c.row) || amount > c.row.amount) throw Error('GACHA_SELECTION_STALE'); return { itemId: c.row.itemId, idx: c.row.idx, amount }; },
+    GachaReveal: function (o) { reveals.push(o); this.show = () => {}; }, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) };
+  const src = appSource.slice(a, b).replace(/async function liveTransaction\(operation, payload\) \{[\s\S]*?\r?\n\}\r?\n(?=\/\/ G8L-171)/,
+    'async function liveTransaction(operation, payload) { sent.push(payload); const o = outcomes[sent.length - 1]; if (!o.ok) transactionMessage = o.msg || "X"; return o; }\n');
+  const page = runInNewContext(`(() => { let busy = false, revealOpen = false, transactionMessage = '';
+    ${appSource.slice(appSource.indexOf('const canTransact ='), appSource.indexOf('const save ='))}
+    ${src}
+    return { redeemBatch, message: () => transactionMessage }; })()`, ctx);
+  return { page, sent, reveals };
+}
+const idA = { itemId: 4001, unique: 1 }, idB = { itemId: 4054, unique: 2 };
+test('multi-select exchange re-reads slots, re-matches by id and sends one command per pick', async () => {
+  const s1 = { rows: [{ source: 'inventory', itemId: 4001, idx: 3, amount: 6, itemIdentity: idA }, { source: 'storage', itemId: 4054, idx: 9, amount: 1, itemIdentity: idB }] };
+  // After the first redeem, slot indexes moved: the storage card must be found by id, not by its old index.
+  const s2 = { rows: [{ source: 'inventory', itemId: 4001, idx: 3, amount: 3, itemIdentity: idA }, { source: 'storage', itemId: 4054, idx: 4, amount: 1, itemIdentity: idB }] };
+  const { page, sent, reveals } = batchHarness({ snapshots: [s1, s2], outcomes: [{ ok: true, delta: 3 }, { ok: true, delta: 10 }] });
+  const r = await page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }, { source: 'storage', itemId: 4054, itemIdentity: idB, amount: 1 }]);
+  assert.deepEqual(sent, [{ itemId: 4001, idx: 3, amount: 3 }, { itemId: 4054, idx: 4, amount: 1 }]);
+  assert.deepEqual({ ...r }, { done: 2, coins: 13, cards: 4, stopped: '' });
+  assert.equal(reveals.length, 1); assert.equal(reveals[0].results[0].qty, 13);
+});
+test('multi-select exchange stops on the first failed command and on a changed card', async () => {
+  const rows = [{ source: 'inventory', itemId: 4001, idx: 3, amount: 6, itemIdentity: idA }, { source: 'storage', itemId: 4054, idx: 9, amount: 1, itemIdentity: idB }];
+  let h = batchHarness({ snapshots: [{ rows }], outcomes: [{ ok: false, msg: 'REJECTED' }, { ok: true, delta: 10 }] });
+  let r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }, { source: 'storage', itemId: 4054, itemIdentity: idB, amount: 1 }]);
+  assert.equal(h.sent.length, 1); assert.equal(r.done, 0); assert.equal(h.reveals.length, 0); assert.ok(h.page.message().includes('REJECTED'));
+  h = batchHarness({ snapshots: [{ rows }, { rows: [rows[0]] }], outcomes: [{ ok: true, delta: 3 }] });
+  r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }, { source: 'storage', itemId: 4054, itemIdentity: idB, amount: 1 }]);
+  assert.equal(h.sent.length, 1); assert.equal(r.done, 1); assert.equal(r.coins, 3); assert.ok(r.stopped);
+  assert.equal(h.reveals.length, 1); assert.equal(h.reveals[0].results[0].qty, 3);
+  h = batchHarness({ snapshots: [{ rows: [{ ...rows[0], itemIdentity: { itemId: 4001, unique: 99 } }] }], outcomes: [] });
+  r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }]);
+  assert.equal(h.sent.length, 0); assert.equal(r.done, 0);
 });
