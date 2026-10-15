@@ -29,6 +29,7 @@ import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -12782,8 +12783,8 @@ async function handleDashboardRequest(request, response) {
       // longer a text-chat source. Both directions must be ready for chat.
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
-      const [feed, capability] = await Promise.all([
-        readPublicChatFeed(account, url.searchParams.get('cursor')),
+      const [feed, capability] = await Promise.all([ // G8L-245: + system feed
+        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }),
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12795,7 +12796,7 @@ async function handleDashboardRequest(request, response) {
         events: feed.events,
         socialRevision,
         capabilities: {
-          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason }, systemText: feed.systemText,
           emotion: false,
           voice: false,
         },

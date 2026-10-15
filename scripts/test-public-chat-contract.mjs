@@ -184,7 +184,8 @@ await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
 await check('route_and_queue_source_contract', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
     .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readPublicChatFeed\(account, url\.searchParams\.get\('cursor'\)\)/);
+  // G8L-245: readSocialFeed hands the public chat part of the cursor through.
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\)/);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
   assert.match(get, /submitPublicChat\(account, body\)/);
