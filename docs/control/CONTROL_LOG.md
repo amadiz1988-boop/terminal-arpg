@@ -1,3 +1,6 @@
+## 2026-10-15T21:47:33.825+08:00 | G8L-171 | NOTE g178-review-run REVIEW WAIT
+G8L-171: NOTE g178-review-run REVIEW WAIT。claude-sonnet-5-5 medium（Claude Code CLI）啟動即失敗：api_error_status 429 usage_limit_reached，"You've hit your session limit · resets 10:20pm (Asia/Taipei)"（2026-10-15T22:20:00+08:00）。未產生審查結論。PR #178 head a1588d44、#177 head f31742d3 均未審。下一步：22:20 額度恢復後立即在 PC 重跑 #178 新鮮審查，接著 #177（另寫 START）。不改用 Codex 代審；不改碼、不合併、不部署。
+
 ## 2026-10-15T21:46:57.267+08:00 | G8L-171 | START g178-review-run Web PR #178 review
 G8L-171: START g178-review-run。Web PR #178（fix/G8L-171-gacha-bugs）head a1588d447297d5fbada57f22f5f7b36b019ec798，base main 05ecaef9。Model: claude-sonnet-5-5 via Claude Code CLI. Effort: medium. Start time: 2026-10-15T21:46:57.267+08:00 (Asia/Taipei). 唯讀審查（bug 6-8＋拍賣 X 回世界樹、拉霸音效光珠、資源版本化）；不改碼、不 push、不合併、不部署。CLEAN 後才寫 MERGE START；#177 排在其後。
 
