@@ -1,3 +1,7 @@
+## 2026-10-15T23:14:04.000+08:00 | G8L-105 | PUSH START Native Life Zeny
+
+Native fix/G8L-105-life-zeny HEAD=5d5e7e6d80ae56dcee9b1c53db9515dcf491b0dd，base=origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。實際入帳補 Life ZENY_ACQUIRED；PERSISTENT_AGENT_LIFE_TEST_CHAR_IDS 限定測試角色；Life 寫入維持 CURRENT_TIMESTAMP(3)。Native observer/policy/source 測試 PASS；完整 rAthena.sln Release x64 PASS，510.183秒，dirty=0、exe內嵌來源與SHA256收據已核對。Sonnet medium read-only=CLEAN，僅來源證據。C槽容量預留不足，完整編譯改用E槽，容量檢查PASS（6GiB估算警告）；成功後精確清理416個中間檔、1853132347 bytes，保留23個exe/pdb。此刻尚未push；完成CONTROL_LOG與Linear同文後，只push本分支，不開Native PR、不合併或部署、重啟、DB寫入。下一步：精確遠端讀回，再處理Web既有PR #184。
+
 ## 2026-10-15T23:13:44.180+08:00 | G8L-271 | REVIEW RESULT Web PR #188 head 6fd9f898 CHANGES_REQUESTED
 - Closes REVIEW START 531fadd0. claude-sonnet-5-5 medium (EXIT 0, fresh context): 0H/1M/5L. M1: dashboard-service.ps1 supervise loop restarts every ~1 s forever with no backoff/cap (startup DDL + 3 log files per launch; can worsen DB exhaustion / fill disk). L: superseded supervisor may kill adopted child; force-kill skips finally; non-pool rejections exit(1) rely on supervisor; acquire timeout only on queryText path; crash test exercises extracted function bodies.
 - Tests: test-dashboard-crash 8/8 PASS, test-dashboard-db-pool PASS; test-dashboard-supervisor.ps1 and test-dashboard-service-oauth-env.ps1 not run by reviewer (sandbox refused nested PowerShell). Next: fix window v162 gpt-6.1-sol ultra for M1, then fresh review. Report E:\codex-task-data\g271-review1\REPORT.md.
