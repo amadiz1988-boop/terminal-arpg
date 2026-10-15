@@ -1,3 +1,14 @@
+## 2026-10-15 08:34:56 UTC+8 | G8L-197 | DEPLOY START 回世界樹單項部署前核對
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1，依本資料夾 launch-v162.ps1；執行者：Codex Cli 管家 → g197-deploy-run。授權來源為本次使用者派工及專案管家 08:24 核准部署。
+工作目錄 C:/Users/Administrator/.codex/worktrees/g197-deploy-run；部署 id=G8L197_20261015T083456_TW；正式根目錄 C:/Users/Administrator/ghost-island-production/ro-stack。
+來源 PR #109 已合併，MERGE_SHA=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f，HEAD=5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a；完整 commit 及 parents 已從來源 Git 物件核讀。本執行者不合併，不操作 PR #104。
+E:/codex-task-data/g197-hub-deploy/file-list.json 七個正式 before SHA256/ABSENT 與七個 staged SHA256 全部一致；六個寫入檔，dashboard.mjs 為原樣 REFERENCE_ONLY。
+部署前已查到 Web 規則 (1) 缺口：暫存 index.html:482 的「世界樹」為 data-tab="quests"；正式 app.js:10663 起的 handler 只切面板與讀狀態，service-entry.mjs:132 的 navigate("quests") 只 leave()/return true。新 world-tree-return.mjs:157、182 只綁 #returnWorldTree；沒有綁世界樹導覽傳送。app.js 及 service-entry.mjs 不在此次寫入清單。
+規則 (2) 獨立按鈕與載入已在暫存來源確認；回程 Web policy cost=0、cooldown=0。Native 即時到達、補給/戰鬥中斷及 SERVICE_ENTRY_COMBAT_RESTRICTED 尚未 live 證明，本次無 Native 產物；Native 缺口例外無法涵蓋已確認的 Web 導覽缺口。
+依本次使用者「不符合就停下回報，不部署」停在換檔前。Production 檔案寫入、DB操作、備份、停機、重啟均0。唯讀 health ok:true；3307/6901/6122/5122/8788 listening，dashboard PID=37672、session0、GhostIslandRO-CanonicalDashboard，原啟動為 node dashboard.mjs。
+本筆自身 control-log commit/push 與 Linear 留言尚未執行；完成雙同步後只整理九步 RESULT 與證據，不更動正式機。產品分支未新建、產品 push=0；全專案進行中分支數未確認。下一步由 G8L-197 Web 作者補齊世界樹導覽的傳送接線，完成來源審查並提供新清單後重新核對。
+
 ## 2026-10-15T08:34:35+08:00 START G8L-171 gacha private asset root + g121 BGM path read-only investigation
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run.
 - Read-only:
