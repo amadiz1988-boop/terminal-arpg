@@ -1,3 +1,6 @@
+## 2026-10-15 22:56:26 +08:00 | G8L-211 | NOTE 211-SKILL relaunch
+- The 22:55:35 launch exited within seconds when its parent shell was interrupted (no code work done). Relaunched the same run.cmd hidden at 2026-10-15 22:56:20 +08:00 (PID 48188), same model gpt-6.1-sol (Codex v162) effort ultra, same branch codex/g8l-211-skill-lv0-export. Codex windows running: 4 of cap 5.
+
 ## 2026-10-15T22:56:09.380+08:00 | G8L-112 | PUSH START g112-admission
 
 G8L-112: PUSH START g112-admission。push fix/G8L-112-admission-test head 3d97d291（off main 4a80f91d）並以 GitHub connector 開 PR 到 main。僅改 scripts/test-service-entry-admission.mjs：注入 petRouteDisabled/petsDisabledBody、isGachaAction、CHAT_ACTIONS、EMOTION_ACTIONS、VOICE_ACTION 真實 import，stub handleAdminRescueRequest、handleGachaRequest、jobChangeReaders、notifyPersistentAgentCommand。本機：admission 21/21、service-entry-context 38/38、error-frame 全過、pet-feature 5/5、public-chat-contract 1/1；service-entry-web 55/1、messages 0/1（NATIVE_ROOT_REQUIRED）、pa-command-wakeup 10/4 與 main 基準相同、非本次引入。不 force、不推 main、不合併。Time: 2026-10-15T22:56:09.380+08:00。
