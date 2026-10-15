@@ -851,6 +851,8 @@ body:has(#game:not(.hidden)) {
 /* Desktop: keep the figure over the right half of the content column. */
 /* G8L-269: themed character art is top-aligned; these tune its vertical offset and phone horizontal offset. */
 :root { --theme-art-y: 0px; --theme-art-x-phone: -6vw; }
+/* G8L-269: red-dress art is a close-up with the face at the very top, under the 基本訊息 window; shift it down so the face lands in the chat window on desktop and phone. */
+:root[data-ui-theme='heroine-red-dress'] { --theme-art-y: 16vh; }
 @media (min-width: 1200px) { :root { --theme-art-x: calc((100vw - 960px) / 2); } }
 @media (max-width: 720px) {
   :root { --theme-art-x: 0px; }
