@@ -1,3 +1,7 @@
+## 2026-10-15T22:50:19.2843727+08:00 | G8L-112 | BLOCKED stage 容量預留
+
+G8L-112: g112-auction-bg-run 唯讀診斷確認 Dashboard PID 38588 缺 G8L_AUCTION_ASSET_ROOT，正式 stack.config.psd1 無 AuctionAssetRootRelative，launcher 無根目錄載入邏輯，私有資產目的目錄不存在。22 檔來源 SHA256/大小吻合，共 51,926,082 bytes。stage 複製尚未執行：main storage-budget-guard 回 BLOCKED/FREE_RESERVE，C 槽 freeBytes=87,769,055,232，門檻=107,374,182,400。請管家處理容量或提供明文例外；本窗繼續完成 RESULT.md 的單項清單、最小 launcher 差異、回滾與正式工具待補驗收計畫。不清理其他工作、不寫正式機、不改 env、不重啟、不改碼、不 push/PR；部署仍須 Native #44 MERGE START 之後。
+
 ## 2026-10-15T22:50:12.754+08:00 | G8L-105 | START g105-life-impl-run
 
 G8L-105: START g105-life-impl-run（專案管家 22:46 定案 方案1＋(b)）。Native：Zeny 入帳時寫 Life ZENY_ACQUIRED；指定的 is_test=1 測試角色可開 Life session（最小範圍、不關整體隔離）；加測試；PUSH START 後只 push 分支 fix/G8L-105-life-zeny（Native PR 名額已滿）。Web：readNativeFarmStats 改加總本 session Life ZENY_ACQUIRED、卡片由 LOOT_ACQUIRED 依 card 類別篩、時間比較統一同一時區；更新測試；PUSH START 後 push fix/G8L-105-afk-stats 更新 PR #184。不合併、不部署、不寫 DB、不碰 Web 轉蛋。審查、合併、Native/Web 分項單項部署與正式機驗收之後再做。
