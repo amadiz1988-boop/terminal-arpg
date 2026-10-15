@@ -1,3 +1,8 @@
+## 2026-10-15T13:13:27+08:00 START G8L-211 g211-deploy-run (top priority, user 13:06)
+- PR #120 head d4802776 is NOT mergeable: local merge-tree vs Web main e247ac0d conflicts in docs/debugging/debug-tool-registry.json (main c0eac2a G8L-255 #131 vs PR 3c47c9a/a2beaf0). GitHub mergeable=unknown.
+- Plan: measure baseline now with 150111 (8 items x A/B segments, medians, per g211-merge-main-run DECISIONS 13:06/13:08); merge latest main into fix/G8L-211-fallback-poll-floor (normal push, separate START before push), local CI, fresh-context review to CLEAN, MERGE START; after 專案管家 merges, single-item deploy after g197 A and before gacha/g231; re-measure; before/after table in RESULT.md.
+- v162 sol ultra, serena off, hidden. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:13:18+08:00 START G8L-197 g197-supply-fix-run relaunch (專案管家 13:12)
 - A (before G8L-211 deploy, flag only): single-item deploy so the CanonicalDashboard scheduled task carries the supply flag (prefer dashboard-service.ps1, else add PA_NATIVE_SUPPLY_POLICY_ENABLED to the task). Verify with 150111 that teleport is no longer blocked by SUPPLY_POLICY_UNAVAILABLE, then rerun the full World Tree test. Restarts staggered: A, then g211, then g231/gacha.
 - B: close 12:45/12:50 spec gaps by restoring the original flow (weight 80% into supply_required, manual supply stores to storage, end of animation -> AFK page + 已到達 popup, refusal -> no animation + top-right error, immediate fallback on rejection without waiting for timeout).
