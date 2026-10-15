@@ -1,3 +1,8 @@
+## 2026-10-15T11:27:29+08:00 NOTE G8L-242 Web PR #126 已開，READY_TO_MERGE，未合併
+- Branch: test/G8L-242-chat-contract-behavior，head 1dd8aa438fd65dc18083b8c781b79cf0a59336c5（一般 merge main c69eb23e = c21b5ada，無 rebase、無 force；再加 1dd8aa43 刪 1 空行，讓 dashboard.mjs 回到 R5 上限 13397 內，由 Grok Bot executor default effort 手動修改）。開 PR 前 open PR 共 8（兩 repo 合計）；G8L-203 等了約 10 分鐘仍沒有 PR，照指示先開 242，保留 1 個名額給 203，所以 G8L-240 暫不開。
+- merge 後本機 CI：vitest 17/226 PASS、lint 0、test-public-chat-contract PASS(17)、test-player-chat-ready PASS(17)；structure budget 只剩 main 既有的 app.js 11822>11811。
+- Author: claude-sonnet-5-5 medium；Review: claude-sonnet-5-5 medium，第 2 輪 VERDICT CLEAN。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15 11:26:31 +08:00 | G8L-197 | START 世界樹 map 單項部署 G8L197-map-bb16e82a-20261015-1127
 - 使用者 11:25 親自核准（主聊天室原文「上線防護野觀」＝回覆「上線，防護也關」）。專案管家同時核准。
 - 只換 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/map-server.exe：fe96c072…dbef（7fa090c9）→ 65ce5f4d2c120db2402591b377aecef93fa974ad3c13c02c27b6d942087f0773（發佈分支 feat/G8L-197-hub-any-state-on-7fa090c9 head bb16e82a）。來源 E:/codex-task-data/g197-rel-rebuild-run/repo/map-server.exe。
