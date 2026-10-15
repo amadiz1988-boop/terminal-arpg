@@ -1,3 +1,10 @@
+## 2026-10-15 08:19:06 +08:00 | G8L-211 | START Web wake 接收與既有缺陷核對
+
+model=gpt-6-astra effort=medium；cli-0.162.1，依本 run launcher 核對。執行者：Codex Cli 管家 → g211-push-run。
+從 origin/main fe8a7f02 開出 feat/G8L-211-web-wake-receiver；產品尚未修改或推送。核對既有 wake 方向，完成接收與 fallback 測試，核對並修復 R211-1 release_agent 與 R211-2 epoll fallback。現有審查來源 native-split-2014-review-run/RESULT.md，指定 g211-review-run 與 g211-merge-run RESULT 不存在。
+驗收：完整本機 CI 與 main 比較、獨立確切 head 複審；僅 CLEAN 且雙處 MERGE START 完成才合併。PR 建立前檢查十組上限；不碰 #104，不部署，不改遊戲內容或數值。
+目前測試未執行、PR 未建立；全專案活動分支數未確認。本紀錄提交與同步尚未執行。下一步查核 Native 通知契約與 Web 現況。
+
 ## 2026-10-15 08:17:20 UTC+8 | G8L-234 | g234-fix-run START F1 至 F3 修正
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g234-fix-run，依派工及 launch-v162.ps1 核對，服務端模型未另量測。
