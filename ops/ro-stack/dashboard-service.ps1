@@ -63,7 +63,7 @@ function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[l
     }
   }catch{$exited=$null;try{$exited=$process.HasExited}catch{};if($exited -eq $true){return $null};throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=start_time"}
   try{$cim=Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop}catch{throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"}
-  if(-not $cim){if(Get-Process -Id ([int]$processId) -ErrorAction SilentlyContinue){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"};return $null}
+  if(-not $cim){try{$again=Get-Process -Id ([int]$processId) -ErrorAction Stop}catch{if($_.FullyQualifiedErrorId -like 'NoProcessFoundForGivenId*'){return $null};throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=process_recheck"};$gone=$null;try{$gone=$again.HasExited}catch{};if($gone -eq $true){return $null};throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=cim_empty"}
   if([string]::IsNullOrWhiteSpace([string]$cim.CommandLine)){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=empty_command_line"}
   if($cim.CommandLine -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
   return $null

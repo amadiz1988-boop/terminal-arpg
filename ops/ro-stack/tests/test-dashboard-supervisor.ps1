@@ -15,9 +15,11 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   $aliveBad=[pscustomobject]@{Id=780;ProcessName='node';HasExited=$false};$aliveBad|Add-Member ScriptProperty StartTime {throw 'ACCESS_DENIED'}
   $exitedBad=[pscustomobject]@{Id=781;ProcessName='node';HasExited=$true};$exitedBad|Add-Member ScriptProperty StartTime {throw 'EXITED'}
   function Get-Process {param($Id,$ErrorAction)
-    switch($Id){777{return $fake};779{throw 'QUERY_FAILED'};780{return $aliveBad};781{return $exitedBad}}
+    $script:calls[$Id]=1+[int]$script:calls[$Id]
+    switch($Id){777{return $fake};779{throw 'QUERY_FAILED'};780{return $aliveBad};781{return $exitedBad};782{if($script:calls[782] -gt 1){throw 'QUERY_FAILED'};return $fake782};783{if($script:calls[783] -gt 1){break};return $fake783};784{return $fake784}}
     Write-Error -Message 'NOT_FOUND' -ErrorId 'NoProcessFoundForGivenId' -ErrorAction Stop}
-  function Get-CimInstance {param($ClassName,$Filter,$ErrorAction);return [pscustomobject]@{CommandLine=$command}}
+  $script:calls=@{};$fake782=[pscustomobject]@{Id=782;ProcessName='node';StartTime=$when;HasExited=$false};$fake783=[pscustomobject]@{Id=783;ProcessName='node';StartTime=$when;HasExited=$false};$fake784=[pscustomobject]@{Id=784;ProcessName='node';StartTime=$when;HasExited=$false}
+  function Get-CimInstance {param($ClassName,$Filter,$ErrorAction);if($Filter -match '=78[234]$'){return $null};return [pscustomobject]@{CommandLine=$command}}
   $ticks=$when.ToUniversalTime().Ticks
   $stamp=([DateTimeOffset]$when).ToUnixTimeMilliseconds()
   if(-not(Get-OwnedProcess 777 $ticks 'node' $entry)){throw 'OWNED_IDENTITY_REJECTED'}
@@ -41,7 +43,9 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
     if(-not $threw){throw "IDENTITY_QUERY_FAILURE_NOT_REJECTED pid=$badId"}
   }
   if(Get-OwnedProcess 781 $ticks 'node' $entry){throw 'EXITED_PROCESS_ACCEPTED'}
-  Write-Output 'PROCESS_IDENTITY=PASS cases=15 mocked_processes=YES'
+  foreach($badId in @(782,784)){$threw=$false;try{[void](Get-OwnedProcess $badId $ticks 'node' $entry)}catch{$threw=$_.Exception.Message -like 'DASHBOARD_IDENTITY_CHECK_FAILED*'};if(-not $threw){throw "CIM_EMPTY_NOT_REJECTED pid=$badId"}}
+  if(Get-OwnedProcess 783 $ticks 'node' $entry){throw 'CIM_EMPTY_GONE_ACCEPTED'}
+  Write-Output 'PROCESS_IDENTITY=PASS cases=18 mocked_processes=YES'
 }
 & {
   $source=[IO.File]::ReadAllText((Join-Path $sourceRoot 'ops\ro-stack\dashboard-service.ps1'))
