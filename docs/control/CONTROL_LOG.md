@@ -1,3 +1,7 @@
+## 2026-10-16T03:34:50.447+08:00 | G8L-211 | START task-priority-normal
+
+G8L-211: START task-priority-normal（專案管家 03:34 核准）。已先把正在跑的 map-server 18904、cloudflared 24136 從 BelowNormal 調成 Normal（char-server 46964、dashboard 36396、cloudflared 3996/4308 本來就是 Normal），沒有重啟。接著把排程工作 GhostIslandRO-CanonicalDashboard、CanonicalMap、Tunnel-Admin、Tunnel-Game、CloudflaredTunnels 的 Settings Priority 從預設 7（BelowNormal）改成 6（Normal）。先備份這 5 個工作的 XML 到 E:\codex-task-data\deploys\G8L211-task-priority-20261016。不重啟、不改其他設定。Time: 2026-10-16T03:34:50.447+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:34:37.5299326+08:00 | G8L-211 | PUSH START notify-web fix8 4a09a3ac
 
 G8L-211: PUSH START feat/G8L-211-notify-web f099affb -> 4a09a3ac (fix8, claude-sonnet-5-5 medium): r7 A-R1/B-F1 fallback 不再 accepted、A-R2/B-F2 positionVersion、B-F3 gone 後關 flag 可恢復。notify 152/152、vitest 305/305、lint 0。fast-forward，不 force，不動 main，無 PR/merge/deploy。
