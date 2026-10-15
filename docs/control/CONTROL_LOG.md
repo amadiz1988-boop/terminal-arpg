@@ -1,3 +1,19 @@
+## 2026-10-15T08:40:37+08:00 RESULT G8L-171 gacha minimal patch: STOPPED_PATCH_CONFLICT
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). Patch extraction and application were run by Claude claude-sonnet-5-5, effort medium, launched hidden. The process has exited.
+- Bases copied from prod to E:\codex-task-data\g171-gacha-patch\base:
+  - dashboard.mjs 18456F4097AAFAC26FED22E927A7A2E42FD223260B6F00272F626A8A037C42F8
+  - gacha-media.mjs E1E51AE2F032CC10EFC11CF7C0518A162E83405B3B02558BDF367AC212B34B61 (identical to main 77d438be)
+- Prod already contains the 77d438be gacha changes. The next commit, 522f8a73:
+  - gacha-media.mjs: applies cleanly.
+  - dashboard.mjs: 3 of 7 hunks fail with plain git apply, no --3way:
+    - @@-26 import of gacha-transaction.mjs: the context line has admin-rescue in prod where the patch expects admin-quarantine-recovery.
+    - @@-4315 getOwnershipCommand: prod has an AUCTION receipt block between the Kafra block and eturn command.
+    - @@-4667 queueOwnershipCommand INSERT: prod has an extra Object.hasOwn(AUCTION_ACTIONS, action) term.
+  - Stopped per the rules: no hand-merge and no substitute version. No patched files were produced.
+- Not run: the dependency/import audit and the throwaway boot, because there is no patched set. The boot was skipped.
+- Staged assets: all 2145 files match the main record on SHA256 and size (OK=2145, MISMATCH=0, MISSING=0, EXTRA=0, 26,478,018 B).
+- No prod writes, no deploy, no DB connection, no secrets opened.
+- START: control-log fe0797a7, Linear 780a2721
 ## 2026-10-15 08:38:45 UTC+8 | G8L-197 | DEPLOY RESULT 前置規則 (1) 失敗，未部署
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1，依 launch-v162.ps1；執行者：Codex Cli 管家 → g197-deploy-run。
