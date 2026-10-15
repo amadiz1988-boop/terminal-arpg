@@ -1,3 +1,8 @@
+## 2026-10-15T11:47:31+08:00 START G8L-253 Fix shared rAthena YAML reader (scripts/lib/ro-yaml-records.mjs) mixing MvpDrops into Drops.
+- Branch: fix/G8L-253-yaml-mvpdrops from origin/main ecc111ba (repo terminal-arpg). Work on E:\codex-task-data\g253-run. Worker: claude-opus-5-5 medium, hidden. Review: fresh-context claude-sonnet-5-5 medium until CLEAN. Runner: Grok Bot executor subagent. Max 5 claude.exe.
+- Source: project manager agent 11:45. Acceptance: every other generator using the reader stays byte-identical, or each diff is explained and justified, proven with before/after SHA256.
+- PR only if an open-PR slot is free; the app.js split card has priority on the next slot. Stop at READY_TO_MERGE. No merge, no deploy, no prod dirs.
+
 ## 2026-10-15 11:47:07 +08:00 | G8L-197 | RESULT 世界樹 Live smoke
 
 BLOCKED：正式 3307／ragnarok 唯讀讀回 char_id 150112、account_id 2000171 的 is_test=0、login.group_id=99，與指定測試身分及玩家權限條件不符。GM 前置回 HTTP 503 fixture_transport_disabled。玩家流程 PASS=0；野外、彩虹橋戰鬥及補給回程均 BLOCKED，戰場 UNTESTED。
