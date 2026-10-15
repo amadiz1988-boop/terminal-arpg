@@ -1,3 +1,12 @@
+## 2026-10-15T22:45:27.681+08:00 RESULT G8L-184
+- 不確定事項：GitHub CI failure 原因【資料不足，無法確認】；Native交易與正式部署版本未驗證；正式頁面16則CSP console.error已保存。
+- STATUS=PR_OPEN_ACCEPTANCE_PASS_CI_FAILED；G8L-184 原卡，無新卡。Branch=feat/G8L-184-prod-accept-entry；HEAD=e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f；start HEAD=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953；正常push與遠端SHA讀回PASS。
+- PR #183 https://github.com/amadiz1988-boop/terminal-arpg/pull/183 ，title=G8L-184: 正式機單項部署驗收入口（Playwright 情境）；open、merged=false、mergeable=true；未合併。
+- 指定 claude-sonnet-5-5 medium fresh hidden plan review2=VERDICT=CLEAN/exit0，session=260169b1-56e7-4b71-8993-c17c3f5bc768；最終exact HEAD已核。離線7/7 PASS；Eris run-06共45/45 PASS，desktop1280x800與phone390x844 DPR1、heroine-eris、兩者variant=eris-02。ro_backup SELECT准入is_test=1/group0。
+- Evidence=E:\codex-task-data\g184-prod-accept-run\evidence-eris\，report.json+REPORT.md+8張PNG+evidence-verification.json；PNG decode/原尺寸/敏感值掃描/tool hash MATCH均PASS。RESULT.md與REVIEW_DISPOSITIONS.md已寫於run folder；早期失敗保留，run-03 SUPERSEDED排除驗收。
+- 12檔+727/-0；工具索引原段落bytes相同；語法/diff/結構預算PASS；最新main 4a80f91d之merge-tree唯讀預演exit0。CI run38753540662/job116485878034無steps，log404；未猜測原因、未改workflow或重跑。下一步交專案管家查核遠端CI；全專案進行中分支數未盤點，產品工作樹乾淨、無未推送產品提交。
+- 無KRM transaction、deployment lease、admin/GM mutation、直接DB寫入、部署、服務重啟、force push或push main。本項止於PR開立。
+
 ## 2026-10-15T22:45:14.045+08:00 | G8L-274 | DEPLOY RESULT G8L274C-181: SUCCESS (#181 web-canary.mjs live; graceful dashboard restart ~16 s)
 - G8L-274: DEPLOY RESULT. Closes DEPLOY START a778168d / Linear 87c3800b. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:45:14.045+08:00 (Asia/Taipei). main unfrozen.
 - File: ops/ro-stack/persistent-agent/web-canary.mjs 3CBC7D36 -> F37B0A68 (prod re-verified = staged = main 4a80f91d blob 8e8f1917). Backup E:\codex-task-data\deploys\G8L274C-181\prev\ (hash-verified 3CBC7D36). DB tables backup (18 tables, ro backup account) db\20261015T224350-ac37aa56...\tables.sql 452408 B sha256 ecf7e59a. Log deploy-log.txt there.
