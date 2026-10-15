@@ -1,3 +1,7 @@
+## 2026-10-16T01:20:23.044+08:00 | G8L-193 | START rr-native-9 re-review Native #9 976965e8
+
+G8L-193: START rr-native-9。Codex v0.162.1 exec gpt-6.1-sol effort=medium，read-only，隱藏視窗，複審 Native #9 修正 commit 976965e8（本機，未 push）。不 merge。Time: 2026-10-16T01:20:23.044+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:19:00.951+08:00 | G8L-257 | START g257-prereq dashboard group prerequisite PR (prod-only content -> main + G8L-219 LOG Chinese)
 
 G8L-257: START g257-prereq。專案管家 01:18 第 2+5 步：在 fix/G8L-257-dashboard-group-upstream（e466a34a，rebase 到 origin/main a415d0a7+）一個前置 PR 把正式機才有的內容補回 main：config/voice-limits.json、archive/G8L-236-production-payload/*、test-fixture-command.mjs 裁定 (a)、web-observation.mjs/dashboard.mjs/dashboard/app.js 正式機獨有差異（dashboard.mjs 以 main/#185 為準；吸收 #192 重做 g257-appmail-run 的郵件修正，不重複）；G8L-219 玩家可見 LOG 的 OpenKore 英文改中文（鎖定／攻擊造成 N 傷害／擊倒）並加測試。Codex v0.162.1 gpt-6.1-sol ultra，fresh context=yes，hidden window，BelowNormal。之後 PUSH START→push→PR→本機 CI→low 獨立審查→MERGE START→merge。不部署、不動正式機、不 push main、不 force。Start time: 2026-10-16T01:19:00.951+08:00 (Asia/Taipei)。
