@@ -1,3 +1,6 @@
+## 2026-10-15T22:23:27.646+08:00 | G8L-171 | RESULT g178-review-run Web PR #178 review CLEAN
+G8L-171: RESULT g178-review-run。Closes START caf40a4f（head 更正 8f8d2df7）。claude-sonnet-5-5 medium（Claude Code CLI，session 9ec2a421，22:20:39–22:21:38，exit 0，12 turns）審 #178 head 3a66e4999a37de185f23bc10b64205c59d0b1755 vs base 05ecaef9：VERDICT CLEAN，無 HIGH/MEDIUM。已查：consumeWorldTreeReturnParam 移除 ?return=world-tree，returnToWorldTreePage 只在已登入＋選角畫面＋有角色時 enterGame 並點世界樹分頁，失敗留入口並顯示錯誤；BBCardEffects ready 前 land() 無副作用、dispose 可重入、資源/WebGL 缺失不影響抽取、結算等待上限 4 秒；抽取停用改讀 Native 報價原因與價格，無價格不顯示「需要 N」，有測試；preview-server 新路由/.wav/BB_CARD_SYNTHESIS_ROOT 合理。LOW（不阻擋）：L1 returnToWorldTreePage 成功後未清 characterSelectError；L2 scripts/test-g171-world-tree-return.mjs 結尾缺換行。審查只讀碼未跑測試。worktree 無改動。Hosted CI test job 2 秒失敗、無 steps/runner（未啟動，同帳務限制）= HOSTED_CI_NOT_RUN；merge-tree vs main 05ecaef9 無衝突。
+
 ## 2026-10-15T22:23:09.3335201+08:00 | G8L-269 | START fix round 1 V3B review findings
 
 G8L-269: START g269-minimap-v3-run fix round 1 on branch fix/G8L-269-minimap-v3b (from e3fc1eb6). Fix review1 findings (2 MAJOR + MINORs/NITs) and local vitest test-tooling-protocol 2 failures; keep V3B look the user approved (big, borderless, tree fills frame, markers/buttons/ring/compass). Local commit only; no push/PR/deploy/restart/DB.
