@@ -1,3 +1,10 @@
+## 2026-10-15T14:10:46+08:00 MERGE START G8L-239 Web PR #143 (terminal-arpg) 全服聊天＋G8L-245 系統鏡射去重
+- Head 934e2e3d（feat/G8L-239-global-chat）。含 merge main 945137f8、231cccad、246d72c4、404815a8（無 rebase；main 其後僅 #142 文件）。對 main 8 檔 +327/-59；dashboard.mjs CRLF、結構預算 PASS；app.js ≤ 11811。
+- 去重：intif_broadcast2 系統鏡射列文字＝「<sender> : <message>」（或 254 byte 截斷）且 60 秒內，與未用的全服回條配對隱藏；每回條最多隱藏一列，真正廣播仍顯示，cursor 照常推進；有測試。
+- 測試：test-public-chat-contract、test-player-chat-ready、test-system-message-contract、test-voice-message-contract、structure budget PASS。Review：claude-sonnet-5-5 medium 去重版 CLEAN、同步後 delta VERDICT: CLEAN。
+- Native 依賴：Native #31 已合併（a7fd031b）；旗標預設關閉，可安全合併，Native 上線＋prod is_test 實測後才開。Native 實測 NOT_RUN。與 #144（表情）有已知相鄰行衝突，請先合 #143。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:09:19 +08:00 | G8L-236 | 更新 main 與 PR 141 複審 START
 
 - 依本資料夾 DECISIONS.md 最新 14:06 指示，延續 feat/G8L-236-item-drop-rates-main／PR #141；目前 head=3f72f3434889da20c3efcdc57c8160bc5d11f9d4。將 fetch 最新 main（至少 2d5b2f4b）並無衝突 merge；若有衝突立即停報。
