@@ -1,3 +1,13 @@
+## 2026-10-15 15:21:49 +08:00 | G8L-197 | RESULT #132已整合main並CLEAN，正式驗收前置受阻
+
+不確定事項：150111兩路成功、到達畫面／截圖、世界樹14案例、體驗量測均未完成；B未部署。READY_TO_MERGE=NO_PENDING_REQUIRED_ACCEPTANCE，DONE=NO。
+model=gpt-6.1-sol effort=ultra（launch-v162.ps1）；run=g197-supply-fix-run。依DECISIONS14:58/15:01，在原fix/G8L-197-dashboard-supply-launch一般merge main b0c1fc96，一次一般push至d3929aa20281141deb53120ee00ac97b7ec30b1a，ls-remote逐SHA相符。唯一人工衝突為工具登錄，57項保留雙parent聯集。GitHub快照mergeable=true；main後續c7a2f497的merge-tree預演exit0。產品未推送數0；既有scripts/__pycache__/未動；全專案活動分支數未確認。
+fresh-context claude-sonnet-5-5 medium完整複審新exact head：SOURCE_VERDICT=CLEAN、merge integration PASS，exit0、permission_denials=[]。三條finding均NO_FIX且附理由。直接23／手動52／相關36PASS，structure／entrypoint／registry PASS；舊frozen-byte基線1FAIL與Native舊抽取基線編譯失敗保留，未稱全CI綠。證據fresh-review4.*及resume-*.log。
+A先前已上線，本輪唯讀重驗15:17五埠、health、7排程及實際程序15必要環境名稱全部PASS，Dashboard PID45668；無部署、重啟、回滾或重啟鎖占用。150111/account2000170/is_test=1/group0重新核對，仍PERSISTENT_IDLE、STANDBY/SUPPLY_RETURN_FUNDS_BLOCKED、targetMap空、Zeny0。前輪兩路HTTP409 WORLD_MAP_BUSY與設定還原NativeCONFIRMED／讀回一致證據沿用；本輪未改設定或gameplay資料，未在同一阻擋下盲重送。
+隱藏Browser本輪實測：IAB=Browser is not available: iab；Chrome visible:false=Capability is not available: visibility。沒有開可見視窗或以API代替截圖。玩家體驗量測NOT_MEASURED。需PC協調合法測試條件及可隱藏的Browser入口；條件成立後原窗續作有／無補給、還原讀回、截圖，均PASS才寫MERGE START。依14:58本輪未寫MERGE START、不部署、不合併PR。
+Native#34本地e350275af3d12269a24a439504302b70bebff25d未變，維持draft；15:01指定bb16e82合入與5c55d56／b526b61整併須待258及#132收尾，未先做。未新開或刪任何分支、不push main、不force。g211最新15:03決定為258後找空檔，171不等g211；未更動他run。
+PR說明已更新。RESULT.md已保存完整範圍卡、處置表、SHA與證據，check-debug-tool-evidence --final PASS sha256:c6cb29b0f48e2ec7。原報告留evidence/RESULT-before-resume-1510.md。START同文收據control-log a370eca2／Linear48dc617a；本RESULT同步收據另存evidence/resume-publication-receipt.json。
+
 ## 2026-10-15 15:16:25 +08:00 | G8L-258 | MERGE START PR #152 待專案管家合併
 
 PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/152；branch=fix/G8L-258-onboard-autoenter；head=9268e6a565b5d43cafceae5dc8f5d59460c19d3d；base=b0c1fc96ed8de9eaad602c940633e0108c5453fe。GitHub回讀PR為open、merged=false、mergeable=true，base main=c7a2f497afb9ea146730b73327254a2fff5d3462。merge_commit_sha欄為GitHub預覽合併物件，不作已合併證據；本窗未執行合併。
