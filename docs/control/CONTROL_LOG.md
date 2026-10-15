@@ -1,3 +1,14 @@
+## 2026-10-15 23:47:40 UTC+8 | G8L-171 | START
+
+model=gpt-6.1-sol effort=ultra；來源：E:/codex-task-data/g171-costume/launch-v162.ps1 命令列。
+工作：服飾索引、私有圖示、穿脫格位及離線回歸；已完成唯讀查核與修正前測試，8 項中 6 項失敗。
+分支：fix/G8L-171-costume-equip；已知 HEAD 1e651fa76cf5bc660b3729db91f50faaf84217fc。
+推送與 Linear：依本次使用者明示，只本機提交，禁止推送、PR、合併、部署，外部同步未執行；本筆日誌尚未提交。
+部署：未執行；Production 僅唯讀，無 DB 寫入及服務操作。
+測試：新增 source VM 與 Native command SQL doubles，正式服務不啟動；既有 ammo fixture 缺近期依賴，列 FIX_MINIMAL。
+下一步：最小修正、離線測試、精確提交；產出正式檔差異 patch 與 SHA256 交接。
+待決策：無；Live Player、Browser 與正式效能未驗證。
+
 ## 2026-10-15 06:53:34 UTC+8 | G8L-231 | MERGE START
 
 model=gpt-6.1-sol effort=ultra；獨立 reviewer 路由 Codex-opus-5-5[1m]，spawn 指定 medium，reviewer 內部實際 effort 未確認。
