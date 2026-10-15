@@ -7,7 +7,8 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { parseYamlRecords } from './lib/ro-yaml-records.mjs';
-import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseSpawnCounts } from './lib/rainbow-item-drop-index.mjs';
+import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseMobDropLists, parseSpawnCounts }
+  from './lib/rainbow-item-drop-index.mjs';
 
 const root = process.cwd();
 const rathena = process.env.RO_RATHENA_ROOT;
@@ -32,15 +33,19 @@ async function activeRenewalScripts() {
   await visit('npc/re/scripts_main.conf');
   return [...scripts];
 }
-// Import rows replace the matching base fields, as rAthena's YAML loader does.
+// Import rows replace the matching base fields, as rAthena's YAML loader does. Mob
+// Drops/MvpDrops come from parseMobDropLists (the shared reader mixes the two).
 function byId(texts, includeDrops) {
   const rows = new Map();
-  for (const text of texts)
-    for (const row of parseYamlRecords(text, includeDrops)) {
-      const base = rows.get(row.Id);
+  for (const text of texts) {
+    const lists = includeDrops ? parseMobDropLists(text) : new Map();
+    for (const record of parseYamlRecords(text)) {
+      const row = { ...record, ...(lists.get(record.Id) ?? {}) }, base = rows.get(row.Id);
       rows.set(row.Id, base ? { ...base, ...row,
-        Drops: row.Drops.length ? row.Drops : base.Drops } : row);
+        Drops: row.Drops?.length ? row.Drops : base.Drops,
+        MvpDrops: row.MvpDrops?.length ? row.MvpDrops : base.MvpDrops } : row);
     }
+  }
   return rows;
 }
 
@@ -61,7 +66,7 @@ const index = buildRainbowItemDropIndex({ details, itemById, mobById, mobNames,
   bossSpawns: parseSpawnCounts(scriptTexts, 'boss_monster'), sources: {
     rathenaCommit: process.env.RO_RATHENA_COMMIT ?? null,
     spawns: 'npc/re/scripts_main.conf active monster rows (via public/ro/data/map-info) + boss_monster rows',
-    drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops (MvpDrops excluded)',
+    drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops; MvpDrops of MVP monsters as mvpDrops (MVP 獎勵)',
     englishNames: 'db/re/item_db_{equip,etc,usable}.yml + db/import/item_db.yml Name',
     chineseNames: 'public/ro/data/map-info twRO item/monster names; boss_monster mobs: public/ro/data/monster-names-tw.json; rAthena Name when missing',
   } });
@@ -83,5 +88,6 @@ if (process.argv.includes('--check')) {
   await writeFile(`${outputPath}.gz`, gzip);
 }
 console.log(`RAINBOW_ITEM_INDEX items=${index.items.length} maps=${Object.keys(index.maps).length} ` +
-  `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} cards=${index.items.filter((i) => i.card).length} ` +
+  `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} ` +
+  `mvpDrops=${index.items.reduce((n, i) => n + (i.mvpDrops?.length ?? 0), 0)} cards=${index.items.filter((i) => i.card).length} ` +
   `mvpMobs=${Object.values(index.mobs).filter((m) => m[2]).length} bytes=${Buffer.byteLength(text)} gzipBytes=${gzip.length}`);

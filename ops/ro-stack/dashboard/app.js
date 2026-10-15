@@ -6977,7 +6977,6 @@ async function selectWorldMap(mapId) {
   $('#worldMapNotice').classList.add('hidden');
   const category = farmMapAvailabilityData.destinationList?.wild?.some((row) => row.map === mapId)
     ? 'wild' : 'caves';
-  // G8L-236: an item search result keeps its results behind the map detail.
   if (selectedWorldMapCategory !== category && !$('#worldMapRegionSearch').value.trim()) {
     selectedWorldMapCategory = category;
     renderWorldMapDestinationList();
@@ -7205,13 +7204,8 @@ function renderWorldMapDestinationList() {
     list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
     list.dataset.category = selectedWorldMapCategory;
     const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
-    // G8L-236: the search box searches items only; the tab list stays the map browser.
-    if (input.value.trim()) {
-      RainbowItemSearch.mount({ list, query: input.value, data: farmMapAvailabilityData,
-        current: () => input.value, select: (map) => void selectWorldMap(map) });
-      return;
-    }
-    delete list.dataset.mode;
+    // G8L-236: the search box searches items only (rainbow-item-search.js, absent in app.js-only harnesses).
+    if (globalThis.RainbowItemSearch?.mountQuery(list, input, farmMapAvailabilityData, selectWorldMap)) return;
     // Save hubs and service interiors stay server destinations but are not towns.
     const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
       .filter((row) => selectedWorldMapCategory !== 'towns' ||
@@ -7240,7 +7234,6 @@ function renderWorldMapDestinationList() {
       }));
   };
   input.oninput = render;
-  input.onfocus = () => { void RainbowItemSearch.load().catch(() => {}); };
   render();
 }
 async function ensureWorldMapTravelPresentation() {

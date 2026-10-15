@@ -1,6 +1,6 @@
 // G8L-236 Rainbow Bridge item search in the real index.html markup and stylesheets at
 // phone and desktop widths. app.js is stripped (its login needs private assets); the list
-// is driven through the same RainbowItemSearch.mount call app.js makes. Synthetic HTTP only.
+// is driven through the same RainbowItemSearch.mountQuery call app.js makes. Synthetic HTTP only.
 // Usage: PLAYWRIGHT_MODULE=<playwright-core> node scripts/test-rainbow-item-search-browser.mjs [--output <dir>]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import {createRequire} from 'node:module';
 const root = path.resolve(import.meta.dirname, '..');
 const dashboard = path.join(root, 'ops/ro-stack/dashboard'), publicRoot = path.join(root, 'public');
 const appSource = fs.readFileSync(path.join(dashboard, 'app.js'), 'utf8');
-assert.match(appSource, /RainbowItemSearch\.mount\(\{ list, query: input\.value, data: farmMapAvailabilityData,/);
+assert.match(appSource, /if \(globalThis\.RainbowItemSearch\?\.mountQuery\(list, input, farmMapAvailabilityData, selectWorldMap\)\) return;/);
 assert.match(appSource, /RainbowWorldMap\.listRows\(rows, worldMaps\)/, 'map list no longer filters by name');
 const html = fs.readFileSync(path.join(dashboard, 'index.html'), 'utf8')
   .replace(/<script[^>]*\bsrc="\/app\.js[^"]*"[^>]*><\/script>/, '');
@@ -54,8 +54,7 @@ try {
       for (let node = document.querySelector('#worldMapOverlay'); node; node = node.parentElement) node.classList.remove('hidden');
       document.body.classList.add('world-map-open');
       const input = document.querySelector('#worldMapRegionSearch'), list = document.querySelector('#worldMapRegionIndex');
-      input.oninput = () => RainbowItemSearch.mount({list, query: input.value, data,
-        current: () => input.value, select: (map) => globalThis.selectWorldMapFixture(map)});
+      input.oninput = () => RainbowItemSearch.mountQuery(list, input, data, (map) => globalThis.selectWorldMapFixture(map));
     }, data);
     // The index arrives as the pre-gzipped file (no Content-Encoding) and is decoded in the page.
     indexRequests.length = 0;
@@ -66,7 +65,7 @@ try {
       return {ms: Math.round(performance.now() - start), items: index.items.length,
         transferBytes: entry?.encodedBodySize ?? null};
     });
-    assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json.gz?v=g236-v3']);
+    assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json.gz?v=g236-v4']);
     assert.equal(load.transferBytes, fs.statSync(path.join(publicRoot, 'ro/data/rainbow-item-drops.json.gz')).size);
     loads.push({viewport: viewport.width, path: 'gzip', ...load});
     // The stripped page leaves the game header unpopulated; measure what the search adds.
@@ -79,7 +78,7 @@ try {
     assert.ok(meta.inputFont >= 16, 'iOS focus zoom stays off');
     assert.match(meta.placeholder, /搜尋道具/);
     for (const [query, itemId, card] of [['波利卡片', 4001, true], ['poring card', 4001, true], ['4001', 4001, true], ['傑勒比結晶', 909, false], ['Jellopy', 909, false],
-      ['4147', 4147, true], ['923', 923, false]]) {
+      ['4147', 4147, true], ['Baphomet Card', 4147, true], ['923', 923, false], ['750', 750, false]]) {
       await page.locator('#worldMapRegionSearch').fill(query);
       await page.locator(`#worldMapRegionIndex .rainbow-item-result[data-item-id="${itemId}"]`).first().waitFor();
       const state = await page.evaluate(() => {
@@ -87,7 +86,8 @@ try {
         const rows = [...list.querySelectorAll('.rainbow-item-result')][0].querySelectorAll('.rainbow-item-drop');
         // Every map row lists each dropper with its rate; rows ascend by the lowest dropper level.
         const droppers = [...rows].map((row) => [...row.querySelectorAll('.rainbow-item-mob')]);
-        return {mode: list.dataset.mode, rows: rows.length,
+        return {mode: list.dataset.mode, rows: rows.length, first: list.querySelector('.rainbow-item-result')?.dataset.itemId,
+          labels: [...rows].map((row) => row.getAttribute('aria-label')),
           maps: [...rows].map((row) => row.dataset.mapId),
           rates: droppers.flat().map((line) => line.querySelector('.rainbow-item-rate')?.textContent),
           dropperCounts: droppers.map((lines) => lines.length),
@@ -105,9 +105,16 @@ try {
       assert.equal(new Set(state.maps).size, state.maps.length, 'one row per map');
       assert.ok(state.dropperCounts.every((n) => n > 0) && state.mobText.every((text) => /\S/.test(text)), 'every row names its dropper');
       for (let i = 1; i < state.levels.length; i++) assert.ok(state.levels[i - 1] <= state.levels[i], `${query} level order`);
+      assert.equal(state.first, String(itemId), `${query} exact match ranks first`);
+      // Cards show the fixed 5.00%; other items never show a rate, only 會掉 / MVP 獎勵.
       if (card) assert.ok(state.rates.every((rate) => rate === '5.00%'), query);
-      else assert.ok(state.rates.every((rate) => /^\d+\.\d\d%/.test(rate)));
-      if (itemId === 4147 || itemId === 923) {
+      else {
+        assert.ok(state.rates.every((rate) => rate === '會掉' || rate === 'MVP 獎勵'), query);
+        assert.ok(!/%/.test(state.text) && state.labels.every((label) => !/%/.test(label)), `${query} raw rate shown`);
+      }
+      if (itemId === 923) assert.deepEqual(state.rates, ['會掉', 'MVP 獎勵'], 'Baphomet gives Evil Horn as MVP reward');
+      if (itemId === 750) assert.deepEqual(state.rates, ['MVP 獎勵']);
+      if ([4147, 923, 750].includes(itemId)) {
         assert.deepEqual(state.maps, ['prt_maze03'], `${query} MVP dungeon is listed`);
         assert.ok(state.mobText.some((text) => /Lv\.\d+ MVP$/.test(text)), `${query} MVP dropper shown`);
       }
@@ -148,7 +155,7 @@ try {
     return {ms: Math.round(performance.now() - start), items: index.items.length, transferBytes: entry?.encodedBodySize ?? null,
       card: RainbowItemSearch.search(index, '4001')[0]?.rows[0]?.droppers[0]?.rateText};
   });
-  assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json?v=g236-v3']);
+  assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json?v=g236-v4']);
   assert.equal(fallback.items, loads[0].items);
   assert.equal(fallback.card, '5.00%');
   loads.push({viewport: 390, path: 'json-fallback', ...fallback});

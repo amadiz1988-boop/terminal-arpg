@@ -917,6 +917,7 @@ body:has(#game:not(.hidden)) {
 #worldMapOverlay .rainbow-item-mob{display:flex;justify-content:space-between;gap:8px;font-size:12px}
 #worldMapOverlay .rainbow-item-mob>span{min-width:0;overflow-wrap:anywhere;opacity:.8}
 #worldMapOverlay .rainbow-item-rate{flex:none;white-space:nowrap}
+#worldMapOverlay .rainbow-item-reward{color:#8a4b00}
 #worldMapOverlay .rainbow-item-note{margin:0;font-size:12px;overflow-wrap:anywhere}
 
 /* G8L-201: the mobile 道具說明 popup joins the glass window language (same
