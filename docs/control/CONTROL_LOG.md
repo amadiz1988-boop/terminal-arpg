@@ -1,3 +1,8 @@
+## 2026-10-15T19:14:39.787+08:00 | G8L-112 | START (G8L-112/105/261 + 211 wake) open 3 ghost-island-rathena PRs in order: auction Native (g112-auction-native-run) -> G8L-105 MONSTER_ZENY (g105-restage3-run) -> G8L-261 (g261-stage2-run; depends on 263 item_db live); each Sonnet CLEAN, PR numbers reported for 專案管家 to merge; after merges plus G8L-257 wake cherry-pick PR, build one map-server.exe from main, Sonnet review, stage with non-exe files; record wake UDP port/env name (not 39111). Never deploy from unpushed stage. No prod writes.
+- Run: g-native-combo-run PID 19172 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-native-combo-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.1340187+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:14:30.185+08:00 | G8L-257 | START (PRIORITY per 專案管家 19:14) new branch off ghost-island-rathena main, cherry-pick G8L-211 (wake UDP receiver) and G8L-232 Native commits from 4abaede4 (not 197, already in #34; fc63ffe8 mojibake message noted only); fresh Sonnet review to CLEAN; open PR and report number for 專案管家 to merge. No prod writes.
 - Run: g257-native-cherrypick-run PID 2700 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g257-native-cherrypick-run. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.2070246+08:00.
