@@ -1,3 +1,12 @@
+## 2026-10-15T22:49:04.160+08:00 | G8L-171 | PRODWRITE START G8L171-dbwrite-20261015-I test char 150111: gacha tokens (#178) + zeny 5000 (#181 request) during one graceful map restart
+- G8L-171: PRODWRITE START. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:49:04.160+08:00 (Asia/Taipei). Approved by 專案管家 22:47 (option B). Purpose: #178 acceptance (2) slot sound/light orbs and (3b) real draw; same restart serves #181 supply acceptance (no second restart).
+- Gate: #181 DEPLOY RESULT 3a571be6 (22:45:14) written; no open DEPLOY/MERGE/PRODWRITE START. #181 GM request C:\Users\Administrator\g181-gm-request.txt (22:48:20) read and included.
+- Writes (root, map down only, char 150111 / account 2000170, is_test=1 jobtest_):
+  1) INSERT ragnarok.inventory (char_id=150111, nameid=60000, amount=20, identify=1, rest default) — 4 draws at price 5 (#178).
+  2) UPDATE ragnarok.char SET zeny=5000 WHERE char_id=150111 AND zeny=0 (#181: World Tree potion purchase). Red Potion 501 stays 0, no other change.
+- Backup first (ro backup account): inventory WHERE char_id=150111 and char WHERE char_id=150111 -> E:\codex-task-data\deploys\G8L171-dbwrite-20261015-I\db\pre.sql. Restore: DELETE inserted inventory id; UPDATE char SET zeny=0.
+- Restart: graceful map-server signal via session-0 helper (no hard kill) -> DB write after old pid exits -> Start-ScheduledTask GhostIslandRO-CanonicalMap when Ready; dashboard untouched. Players disconnected briefly (user OK).
+
 ## 2026-10-15T22:46:27.001+08:00 | G8L-171 | START g177-review3 Web PR #177 fresh review
 
 G8L-171: START g177-review3。Web PR #177 head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653 全新審查（核 N1-N6 修正，見 g177-review2 REPORT；找新 HIGH/MEDIUM；跑 gacha 測試）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:46:27.001+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health。
