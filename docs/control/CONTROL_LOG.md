@@ -1,3 +1,7 @@
+## 2026-10-16T01:35:04.974+08:00 | G8L-211 | START g211-latency-probe prod-accept latency_probe + baseline
+
+G8L-211: START g211-latency-probe。#183 prod-accept 原本只有步驟秒數，量不到「狀態變化→畫面更新」。新增 latency_probe 動作（branch fix/G8L-211-latency-probe，tests/prod-accept/latency-probe.mjs）：被動包住 EventSource，記錄 combat_delta/state 事件的伺服器時間戳→瀏覽器收到→app 渲染後 DOM→下一個 paint；瀏覽器在正式機同一台跑，無時鐘偏差。本機 node --test 10/10 PASS。接著用測試角色 150111（is_test=1）在正式機做基線量測（開掛機→量→停掛機），桌機 1280＋手機 390。不碰 150075、不用 GM、不改正式機檔案。Time: 2026-10-16T01:35:04.974+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:33:34.038+08:00 | G8L-211 | START g211-dualreview Web notify-web fd52b85b 雙審（Codex Sol）
 G8L-211: START g211-dualreview。依使用者 01:27 裁示 211 審查同時開兩個 Codex Sol。Web feat/G8L-211-notify-web head fd52b85b（fix4 修 MEDIUM 安全網寬限）先就緒，Native PR #50 仍為 8dd8937（m7 修 M7 已在本機完成、尚未 push）。Web 分工雙審：A 正確性與協定 = g211-web/review4（01:31:17 已開）；B 效能與併發 = g211-dualreview/web-B。兩份都 CLEAN 才算過。Model: gpt-6.1-sol. Effort: ultra. Fresh context=yes. 隱藏視窗，唯讀，不 push、不合併，不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。Start time: 2026-10-16T01:33:34.038+08:00 (Asia/Taipei)。
 
