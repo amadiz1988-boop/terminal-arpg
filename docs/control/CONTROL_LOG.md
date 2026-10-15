@@ -1,3 +1,9 @@
+## 2026-10-15 13:50:12 +08:00 | G8L-197 | START A 修復 CanonicalDashboard 完整啟動環境
+
+model=gpt-6.1-sol effort=ultra（launch-v162.ps1）；run=g197-supply-fix-run；branch=fix/G8L-197-dashboard-supply-launch；HEAD=b19d5089f4265a8f682586a8ba1a10c69757820c。
+依 DECISIONS.md 13:50 執行 A，排在 g211 前。單項僅更新 GhostIslandRO-CanonicalDashboard Action，改由正式既有 dashboard-service.ps1 start 隱藏啟動；先 export 排程 XML、保存 launcher/config hash 與啟動副作用的 18 表備份。採同 session helper 正常關閉，禁止硬殺；持有自己的 RESTART-LOCK 才重啟，核對五埠、health、程序環境名稱與 OAuth 302。後續登入、150111 兩分支和世界樹完整 smoke 分開記錄；服務存活時 smoke 失敗不回滾。
+部署=尚未執行；本筆未推產品分支。接著 B 與 PR #132，複審 CLEAN 後停 READY_TO_MERGE，由專案管家合併。skill-1791995287682 連接器不存在；沿用專案已核准 single-item-deploy-v2.md 及本次直接規則。
+
 ## 2026-10-15 13:49:44 +08:00 | G8L-236 | 正式機掉率版本回存 main 歷史 START
 
 - 授權：使用者明示以最新 main（含 27b45e78）建立 feat/G8L-236-item-drop-rates-main；來源 feat/G8L-236-item-drop-rates e14016c0 與 main 無共同歷史。
