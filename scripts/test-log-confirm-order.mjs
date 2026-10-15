@@ -116,3 +116,12 @@ test('SSE reconnect/reset preserves current confirmations and rejects replay', (
   f.context.renderGameplayLogDelta({ cursor, events: [] });
   assert.equal(f.log.childElementCount, 0);
 });
+test('an untimed map marker remains before its same-batch new-map combat', () => {
+  const f = fixture();
+  f.context.renderNativeCombatDelta([f.combat(1, 1)]);
+  f.context.updateNativeLogMap('prt_fild05');
+  const marker = f.log.children.at(-1);
+  f.context.renderNativeCombatDelta([{ ...f.combat(2, 2), map: 'prt_fild05' }]);
+  assert.ok(f.log.children.indexOf(marker) < f.lines().indexOf('battle 2'));
+  assert.ok(Number.isNaN(marker.logAt), 'a map marker has no authoritative source timestamp');
+});

@@ -14,7 +14,7 @@
     function eventNode(line, sourceAt) {
       const row = deps.document.createElement('div');
       row.className = `event ${deps.eventClass(line)}`;
-      row.logAt = sourceAt === undefined ? Date.now() : Date.parse(
+      row.logAt = sourceAt === undefined ? NaN : Date.parse(
         /^\d{4}-\d{2}-\d{2} /.test(String(sourceAt))
           ? String(sourceAt).replace(' ', 'T').slice(0, 23) + '+08:00' : sourceAt);
       const time = deps.document.createElement('small');
