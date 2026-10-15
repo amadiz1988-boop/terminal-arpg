@@ -1,3 +1,17 @@
+## 2026-10-15 15:25 [G8L-261] RESULT g261-table-run
+
+- RESULT = TABLE_COMPLETE_WITH_EXPLICIT_GAPS；只查資料，未開始實作。
+- ARTIFACT = C:/Users/Administrator/.codex/worktrees/g261-table-run/TABLE.md；173 行；SHA256 05404de10b2ab13cc314097baa61cf51afc830eac7146f209b7d17ee6fc01a22。
+- SCOPE = DECISIONS.md 15:15 決定＋Linear G8L-261 15:12 最終規格；9 個一轉職業、15 個指定二轉職業及槍手五種槍；完整表格接續貼回 G8L-261。
+- VERIFIED = 17 條路線、165 筆物品引用的 ID／數量／Jobs／二轉商店來源；弓手 9 種箭各 8、槍手 7 種子彈各 8，排除 13219；跆拳／拳聖用商店 Boots 2405，Lv26 可用伊甸武器為無。
+- CURRENCY = 60000，Web main gacha-read-model.mjs:24、gacha-transaction.mjs:95；Native main db/import/item_db.yml:6。正式指定 db/re/item_db_*.yml＋db/import/item_db.yml 未定義 60000。
+- AMMO_ZERO_WEIGHT = 正式機無此規則。正式 import 只有 601／602 有效覆寫；選定彈藥 Weight: 1。Native main itemdb.cpp:240 讀 Weight，status.cpp:3720 累計 weight×amount；不消耗沿用 e8f40a5 battle.cpp gi_nonconsumable_ammo，已驗證該提交在 Native main 祖先鏈。
+- EXPLICIT_GAPS = 「悲憫」與正式職業代碼對照、三階箱體 item ID 均【資料不足，無法確認】；SoulLinker 可用 1610 的資料另列，未擅自對應。商店 Gatling 13197 需 Lv106、Grenade 28200 需 Lv110；只列限制。
+- SOURCE_MAIN = Web c7a2f497afb9ea146730b73327254a2fff5d3462；Native 480c377abecf0031d0867af38453e7b12ae7f9d3，兩者均 fetch origin main 核對；正式資料 8 份 SHA256 收於 TABLE.md。
+- EVIDENCE = SOURCE_AND_PRODUCTION_FILES_READ_ONLY；LIVE_RUNTIME = NOT_MEASURED；production_process_modified=0；production_db_mutation=0；production_player_modified=0。
+- NO_CODE_CHANGE / NO_BRANCH / NO_PR / NO_MAIN_PUSH / NO_DEPLOY / NO_RESTART / NO_DB_CONNECTION / NO_SECRET_READ；唯一 Git 推送為本則 control-log；既有 browser-command.json 保留。
+- NEXT = 表格貼 Linear 後結束。本卡實作低優先，排在 G8L-258 → G8L-171 → G8L-231 之後，另行派工。
+
 ## 2026-10-15T15:25:40+08:00 NOTE G8L-258 隨機出生點改走另一條分支與 PR（專案管家 15:25，取代 3e4f2645 的「改動小就併進 enterGame PR」）
 - enterGame PR 的 head 維持現狀，不推隨機出生點。15:19 MERGE START 若等於現 head 仍有效，否則為只含 enterGame 的 head 重寫。
 - 隨機出生點：同卡 G8L-258 另開後續分支與 PR（off main），Sonnet medium 複審，自己的 MERGE START。
