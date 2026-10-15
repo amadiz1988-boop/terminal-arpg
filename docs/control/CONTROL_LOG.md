@@ -1,3 +1,12 @@
+## 2026-10-15 09:00 UTC+8 | G8L-197、G8L-235 | 正式 map-server 基準紀錄＋g197-native-fix-run 補 START/RESULT
+
+執行者：Codex Cli 管家（協調者直接寫入）；g197-native-fix-run 為 gpt-6.1-sol effort=ultra，cli-0.162.1。
+1. 正式機 map-server = Native 7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c（G8L-232 版本，07:05 換上，SHA256 開頭 fe96c072）。因此 G8L-197 Native 修正與 G8L-235 #20 重建以 7fa090c9 為基準是正確的（專案管家 08:57 確認）。
+2. g197-native-fix-run（08:47 啟動）補記 START：任務為以 7fa090c9 證明 SERVICE_ENTRY_COMBAT_RESTRICTED 是否阻擋世界樹、成立才修。該 run 未先寫 control-log START（違規，此處補記）；它沒有任何 push、分支、編譯或 PR。
+3. g197-native-fix-run RESULT：STOPPED_PROOF_NOT_ESTABLISHED。7fa090c9 已含 81e651e7（G8L-227），該原因碼只在 persistent_agent.cpp:8847、13346，僅決鬥/PK 觸發。仍存在的阻擋：8839-8841 SERVICE_ENTRY_ACTIVITY_BUSY（導航/補給/m1_switch）、10669-10676 world_map_teleport 的 SUPPLY_IN_PROGRESS/invalid_transition。Linear 結果留言 84ba79a6-754b-4ea7-8079-fee7a552d692。
+4. 修正方案已核准（專案管家 08:57）：中斷活動後進入；決鬥/PK 與 PvP 地圖仍擋。由 g197-native-fix2-run（08:57 啟動）執行，停在 READY_TO_MERGE，不部署。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15T08:56:33+08:00 RESULT G8L-171 gacha patch (a): PATCH_CLEAN, review CLEAN, BOOT_PASS (/api/health not called)
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). Patch, import trace and boot: claude-sonnet-5-5 medium, hidden. Review: a separate hidden claude-sonnet-5-5 medium run with a fresh context, given E: copies only. No safety-classifier interruptions.
 - Patched files in E:\codex-task-data\g171-gacha-patch\patched:
