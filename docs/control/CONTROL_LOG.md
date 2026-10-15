@@ -1,3 +1,8 @@
+## 2026-10-15T15:01:03+08:00 START 初心者成長箱 新卡規格（專案管家 14:58，低優先，只寫規格不寫碼；關聯 G8L-260）
+- 使用者 14:58 規格：每個箱子打開給該階段獎勵＋下一個箱子。第 1 階＝G8L-260 初始配備；第 2 階一轉時給該職業武器＋入門飾品（弓手全屬性箭、槍手全屬性子彈各 8，不消耗、零重量）；第 3 階到伊甸裝備穿戴等級給整套伊甸＋速度藥水；第 4 階（最後）二轉給該職業商店武器（例：刺客拳刃），不給高洞野外掉落。所有箱子不給藥水、翅膀、Zeny。
+- 待使用者裁示：第 1 階內容（藥水／翅膀／Zeny）與「不給藥水、翅膀、Zeny」矛盾；第 3 階「速度藥水」同樣與此規則衝突。
+- 研究方式：唯讀正式機 rathena db/re item_db_*.yml、db/import/item_db.yml、npc/merchants 與 npc/re/merchants shops.txt、npc/re/quests/eden；沒有讀 DB 密碼 conf、沒有連 DB。沒有派窗（5 窗皆在用）。卡號開卡後另記。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:00:33+08:00 | G8L-260 | MERGE START g-starter-kit-run
 
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/149 已開，open、merged=false、mergeable=true。分支 feat/G8L-260-starter-kit，exact HEAD=ce022585f11897c243c32ce8e7ea35bdbd3bd238，base main=2f682e096d9f14a86543c8ac88150de5efc2cc9b。PUSH START control-log=a81d01c64ea2c37dc18c326505a65c3c7bb9a462，已推送並同文同步Linear（62ad6f5e-16e0-42e5-9ccc-375d5324134d），之後一般push成功，遠端exact SHA相同。
