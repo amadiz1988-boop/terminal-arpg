@@ -1,3 +1,17 @@
+## 2026-10-15T08:33:07+08:00 RESULT G8L-109 gacha 7-table read-only inspect (prod)
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run.
+- Script: inspect-tables.ps1 from main 4168a7eb, run with -AllowTargetOverride. Target 127.0.0.1:3307/ragnarok. status=SUCCESS, exit 0, error=null, cleanup=null.
+- Results:
+  - char: exists, BASE TABLE MyISAM, 71 rows
+  - inventory: exists, BASE TABLE MyISAM, 1236 rows
+  - persistent_agent_command: exists, BASE TABLE InnoDB, 230534 rows
+  - persistent_agent_gacha_week: exists=false (does not exist), privilegeError=false
+  - persistent_agent_live_character: exists, BASE TABLE InnoDB, 27 rows
+  - persistent_agent_live_gacha: exists=false (does not exist), privilegeError=false
+  - persistent_agent_state: exists, BASE TABLE InnoDB, 28 rows
+- No table returned exists=null and none had a privilege error.
+- No writes. I did not open the credential file; the password never appeared in output (the script returned no SECRET_IN_OUTPUT error).
+- START: control-log 1953b448, Linear 5cb4bcdc
 ## 2026-10-15T08:32:42+08:00 START G8L-109 gacha 7-table read-only inspect (prod)
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). Runs the script directly; no Claude run.
 - Script: ops/ro-stack/inspect-tables.ps1 from main 4168a7eb (detached worktree E:\codex-work\ci-833428cc\wt), run with -AllowTargetOverride.
