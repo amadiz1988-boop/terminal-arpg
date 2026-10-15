@@ -17,6 +17,25 @@
   ],
   "tools": [
     {
+      "id": "g259-first-load-get",
+      "status": "READY",
+      "path": "scripts/measure-first-load.mjs",
+      "layers": [
+        "API",
+        "BROWSER"
+      ],
+      "covers": [
+        "Six allowlisted anonymous homepage GET timings and safe cache headers",
+        "Actual static handler and ambient script regression with source component before/after timing"
+      ],
+      "command": "node scripts/measure-first-load.mjs https://play.g8land.com 1 3",
+      "test": "node --test scripts/test-first-load.mjs",
+      "limits": "curl GET only, at most three concurrent requests and three rounds, 15-second request limit. No credentials, response bodies, Production mutation, Dashboard startup or DB. HTTP/1.1 probe does not establish Browser protocol, connection queue, render timing or Production candidate acceptance.",
+      "gapIds": [
+        "GAP-G259-FIRST-LOAD"
+      ]
+    },
+    {
       "id": "g254-mysql-result-callers",
       "status": "READY",
       "path": "scripts/test-dashboard-db-callers.mjs",
@@ -942,6 +961,20 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G259-FIRST-LOAD",
+      "status": "CLOSED",
+      "owner": "G8L-259 Web",
+      "capability": "Bounded anonymous first-load static GET timing and cache headers",
+      "layers": [
+        "API",
+        "BROWSER"
+      ],
+      "requiredTool": "curl write-out timings for six allowlisted homepage resources with bounded concurrency",
+      "closedBy": [
+        "g259-first-load-get"
+      ]
+    },
     {
       "id": "GAP-G254-MYSQL-RESULT",
       "status": "CLOSED",
