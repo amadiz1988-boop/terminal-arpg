@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
+export function parseSecretJson(text) {
+  try { return JSON.parse(text); }
+  catch { throw Error('SECRET_DB_CONFIG_INVALID'); }
+}
+
 export function loadSecrets() {
   const root = fs.realpathSync(path.join(os.homedir(), '.ro-secrets'));
   const read = name => {
@@ -17,7 +22,7 @@ export function loadSecrets() {
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
     fields[m[1]] = value;
   }
-  const db = JSON.parse(read('db-backup.json'));
+  const db = parseSecretJson(read('db-backup.json'));
   const values = {
     RO_ACCEPT_USERNAME: fields.RO_TEST_PLAYER_USERNAME,
     RO_ACCEPT_PASSWORD: fields.RO_TEST_PLAYER_PASSWORD,

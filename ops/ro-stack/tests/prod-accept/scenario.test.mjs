@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { loadScenario, validateScenario, ACTIONS } from './scenario.mjs';
-import { redactor, verifyRow, TEST_CHARACTER_SQL } from './secrets.mjs';
+import { redactor, verifyRow, TEST_CHARACTER_SQL, parseSecretJson } from './secrets.mjs';
 
 const scenario = () => loadScenario(fileURLToPath(new URL('./scenarios/eris-theme.json', import.meta.url)));
 test('Eris expands reusable login/select and retains native viewports', () => {
@@ -42,4 +42,9 @@ test('logs redact raw, encoded and JSON-escaped credentials', () => {
   const secret = 's&"ecret';
   const clean = redactor(['qa_user_example', secret]);
   for (const value of [secret, encodeURIComponent(secret), JSON.stringify(secret).slice(1, -1), 'qa_user_example']) assert.ok(!clean(value).includes(value));
+});
+test('malformed secret JSON never exposes its input through parser diagnostics', () => {
+  const invalid = '{"databasePassword":"SYNTHETIC_PRIVATE_VALUE" unquoted}';
+  assert.throws(() => parseSecretJson(invalid), error => error.message === 'SECRET_DB_CONFIG_INVALID' && !error.message.includes('SYNTHETIC_PRIVATE_VALUE'));
+  assert.deepEqual(parseSecretJson('{"valid":true}'), { valid: true });
 });
