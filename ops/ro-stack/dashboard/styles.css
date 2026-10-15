@@ -4158,6 +4158,12 @@ html {
 .card-art-preview.mobile #cardArtPreviewAction {
   display: block;
   margin: 6px auto 2px;
+  /* G8L-201: show the action label on the unchanged skin button; !important only to beat
+     .official-skin-button's own !important color: transparent / font-size: 0. */
+  color: #23354a !important;
+  font-size: 10px !important;
+  line-height: 20px;
+  white-space: nowrap;
 }
 .card-art-preview.mobile {
   display: grid;
