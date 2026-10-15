@@ -1,3 +1,11 @@
+## 2026-10-15T22:36:42.000+08:00 | G8L-211 | PUSH START 211-STAT Window A Web 分支推送
+
+G8L-211: PUSH START。分支 fix/G8L-211-STAT-web，HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b，基底 origin/main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。將推送此分支，再另記錄建立對 main 的 Web PR；目前產品推送及 PR 尚未執行。
+修正 1 與 2 的 Web 範圍已完成：立即並行送出、保留待確認投影、exact commandId／revision ACK、拒絕才回滾、移除 stat 80ms events 輪詢、CONFIRMED 可選權威狀態。F1／N3 已最小修復並留存失敗與通過回歸。修正 3、Native、gacha 未改動。
+驗證：受影響 28 PASS／1 Native harness SKIP；npm test 305/305 PASS（maxWorkers=1、testTimeout=15000）；lint、structure budget、registry、syntax PASS；鄰近離線同步 15/15 PASS。Web suite 14/18、player-tooling 61/63，其餘皆有固定基底重播一致證據；LOCAL_CI=PARTIAL_BASELINE_FAILURES。Browser／正式延遲 NOT MEASURED。
+Claude Code CLI claude-sonnet-5-5 effort=medium fresh read-only，最終 HEAD 審查 CLEAN，session=021ed86f-577f-49bc-8ffe-85a3222ace5d。實作 model=gpt-6.1-sol effort=ultra（v162 派工）。
+沒有 merge、push main、force push、rebase、部署、重啟、正式程式交換或正式 DB 寫入。RESULT.md 與 swap-list.json 已準備單項候選及唯讀 prod SHA256；不執行交換。main 期間已新增 #178，依任務限制保留原基底。
+
 ## 2026-10-15T22:36:22.354+08:00 | G8L-171 | START g177-review2 Web PR #177 fresh review
 
 G8L-171: START g177-review2。Web PR #177 head 2f86bf20a6312b6857c7addf58bbf0fb228420ec 全新審查（核 F1-F4 修正，clog 47aec16d；redeemBatch／計時器清理／確認流程）＋手機 390x844 DPR3 touch 分頁隱藏長按停止實測。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:36:22.354+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不碰 prod DB。
