@@ -1,3 +1,7 @@
+## 2026-10-16T02:40:56.604+08:00 | G8L-211 | RESULT #50 ca9a779 dual Sol CLEAN; #51 wire opened
+
+G8L-211: RESULT g211-m8-astra：PR #50 head ca9a77919932af7f1c0369acb13da53131c4319d（4e9779f M6/M8、ca9a779 L18/L19）。Test-PaNotify 5 輪 9864 checks FAILED=0。Sol 6.1 Ultra 分項審查 ca9a779：r50v6a 正確性/協定 CLEAN（0H/0M/0L，3×9864 FAILED=0）、r50v6b 效能/並行 CLEAN（0H/0M/0L；1000 full 100/200 ms = 400/800 ms，overflow 0）。先前 f5afa9d 審查 r50v5a/r50v5b NOT CLEAN 的 M6/M8a/M8b/L17/L18/L19 均已關。Sol 舊 5 項失敗：hub_limits 測試固定 pump 次數的時序問題，改條件等待後穩定。Step 4：draft PR #51（feat/G8L-211-pa-notify-wire e12a6bf，base #50）map/char-server 連結 0 錯誤、3×9885 FAILED=0、WireSource 69 FAILED=0；未在 map-server 實跑。#51 兩份 Sol 審查（r51v1a/b）進行中。未合併、未部署、旗標 OFF。Time: 2026-10-16T02:40:56.604+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:38:11.451+08:00 | G8L-257 | START g257-auction prod auction entry FAIL root cause + fix; dashboard restart helper fix
 
 G8L-257: START g257-auction。整組上線後驗收（E:\codex-task-data\g257-live\RESULT.md）：拍賣從世界樹進入顯示「服務請求內容無效」、掛機地圖 AFK_MAP_PRECONDITION_FAILED:g8l_hub、直開頁逾時；商人／倉庫按 X 未回世界樹；390 掛機地圖轉蛋鈕 disabled。Codex v0.162.1 gpt-6.1-sol ultra（hidden）在 worktree g257-auction（fix/G8L-112-auction-entry-prod）用 150111 抓失敗請求、修 main、離線測試、commit（不 push）。同時修 dashboard 重啟步驟：上次停機 4 分的原因是 restart wrapper 以 & 呼叫 graceful-console-signal.ps1，殘留的 signal.json 讓 File.Move 拋錯而中止 wrapper，未啟動排程工作；新 helper 用一次性 S4U 排程工作（session 0）、子程序送訊號、唯一 ResultPath、finally 必啟動 Canonical 工作，先以 -ProbeOnly 驗證。不重啟、不部署直到修好。Start time: 2026-10-16T02:38:11.451+08:00 (Asia/Taipei)。
