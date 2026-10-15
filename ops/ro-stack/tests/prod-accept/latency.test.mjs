@@ -37,7 +37,7 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
       if (url.pathname === '/sse') { const now = Date.now();
         return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: csp,
           body: 'retry: 200\n\n' + [1, 2, 3, 4].map(n => `event: combat_delta\ndata: ${JSON.stringify({ n, timestamp: now + n })}\n\n`).join('') }); }
-      return route.fulfill({ status: 200, contentType: 'text/html', headers: csp, body: '<html><body><ul id="log"></ul><script src="/app.js"></script></body></html>' });
+      return route.fulfill({ status: 200, contentType: 'text/html', headers: csp, body: '<html><body><b id="hpText">0 / 1000</b><ul id="log"></ul><script src="/app.js"></script></body></html>' });
     });
     await page.goto('https://prod-accept.invalid/');
     const row = {};
@@ -45,9 +45,9 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
     assert.ok(row.latency.completed >= 3); assert.ok(row.latency.screenChanged >= 3);
     assert.ok(row.latency.stateChangeToScreen.p50Ms >= 0 && row.latency.stateChangeToScreen.maxMs < 10000);
     // Polling path: /api/events response with nested live.updatedAt, rendered after await json().
-    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = await r.json(); document.querySelector('#log').append(String(d.live.hp)); }, 150); });
+    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = k % 2 ? await r.json() : JSON.parse(await r.text()); document.querySelector('#hpText').textContent = d.live.hp + ' / 1000'; }, 150); });
     const poll = {};
-    await executeStep(page, { action: 'latency_probe', stream: 'events_poll', target: { selector: '#log' }, samples: 3, timeout: 10000 }, { row: poll, identity: {} });
+    await executeStep(page, { action: 'latency_probe', stream: 'events_poll', target: { selector: '#hpText' }, samples: 3, timeout: 10000 }, { row: poll, identity: {} });
     assert.ok(poll.latency.completed >= 3 && poll.latency.stateChangeToScreen.count >= 3);
     await page.evaluate(() => clearInterval(globalThis.pollTimer));
     const short = {};

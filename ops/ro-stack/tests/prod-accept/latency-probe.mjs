@@ -17,19 +17,22 @@ export function latencyInitScript() {
   const FIELDS = ['hp', 'sp', 'baseExp', 'zeny'];
   const stateValues = (kind, data) => { const live = data?.live ?? data; return kind === 'combat_delta' ? null : Object.fromEntries(FIELDS.filter(k => Number.isFinite(Number(live?.[k]))).map(k => [k, Number(live[k])])); };
   let lastValues = null;
-  const digits = () => [...document.querySelectorAll(probe.armed?.target ?? ':not(*)')].map(n => n.textContent.replace(/[^0-9]/g, '')).join(' ');
-  const shows = (text, v) => text.split(' ').some(chunk => chunk.includes(String(v)));
+  // Each field is checked only in its own HUD element, as whole numbers (thousand separators removed).
+  const FIELD_SELECTOR = { hp: '#hpText', sp: '#spText', baseExp: '#baseExp', zeny: '#zeny' };
+  const numbers = sel => { const n = document.querySelector(sel); return n ? (n.textContent.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+/g) ?? []).map(Number) : []; };
+  const shows = (field, v) => FIELD_SELECTOR[field] && numbers(FIELD_SELECTOR[field]).includes(v);
   const afterFrame = r => requestAnimationFrame(() => setTimeout(() => { r.paint = now(); }, 0));
   let observer = null, pending = [];
   const arm = armed => {
     observer?.disconnect(); pending = [];
     const nodes = armed ? [...document.querySelectorAll(armed.target)] : [];
     if (!nodes.length) return;
-    observer = new MutationObserver(() => {
-      const t = now(), text = digits();
+    observer = new MutationObserver(mutations => {
+      const t = now(), added = mutations.some(m => m.addedNodes.length > 0);
       for (let i = pending.length - 1; i >= 0; i--) {
         const r = pending[i];
-        const ok = r.expect ? Object.values(r.expect).some(v => shows(text, v)) : true;
+        // Polling/state: a changed field must be visible in its element. combat_delta: new log nodes must be added.
+        const ok = r.expect ? Object.entries(r.expect).some(([k, v]) => shows(k, v)) : (r.stream === 'combat_delta' && added);
         if (!ok) continue;
         r.dom = t; r.changed = true; afterFrame(r);
         for (const older of pending.splice(0, i + 1)) if (older !== r) { older.superseded = true; older.dom = null; older.paint = null; }
@@ -76,9 +79,11 @@ export function latencyInitScript() {
         const url = new URL(typeof args[0] === 'string' ? args[0] : args[0]?.url ?? '', location.href);
         const kind = polls[url.pathname];
         if (kind && probe.armed?.stream === kind && response.ok) {
-          const recv = now();
-          // Parse a clone BEFORE handing the response to app.js, so the sample is pending before any render.
-          try { capture(kind, await response.clone().json(), recv); } catch {}
+          const recv = now(), json = response.json;
+          // Hook app.js's own json(): no extra parse/delay, and the sample is pending before app.js can render it.
+          response.json = function () { return json.call(this).then(data => { try { capture(kind, data, recv); } catch {} return data; }); };
+          const text = response.text; // app.js api() reads text() then JSON.parse
+          response.text = function () { return text.call(this).then(body => { try { capture(kind, JSON.parse(body), recv); } catch {} return body; }); };
         }
       } catch {}
       return response;

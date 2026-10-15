@@ -42,7 +42,7 @@ function writeReports(out, report, redact) {
   for (const s of safe.steps) lines.push(`| ${cell(s.viewport)} | ${cell(s.id)} | ${s.status} | ${s.seconds} | ${cell(s.error)} | ${cell(s.consoleErrors.map(e => `${e.type}: ${e.message}`).join('\n'))} | ${s.screenshots.map(p => `[PNG](${p})`).join(', ')} |`);
   const probes = safe.steps.filter(s => s.latency);
   if (probes.length) {
-    lines.push('', '## Latency (state change -> screen update, ms)', '', '| viewport | step | stream | samples | changed | state->screen p50/p95/max | server->recv p50/p95 | recv->DOM p50/p95 | DOM->paint p50/p95 |', '| --- | --- | --- | ---: | ---: | --- | --- | --- | --- |');
+    lines.push('', '## Latency (state change -> screen update, ms)', '', 'frame = first task after the next requestAnimationFrame (frame committed; approximates paint, not a GPU present timestamp).', '', '| viewport | step | stream | samples | changed | state->frame p50/p95/max | server->recv p50/p95 | recv->DOM p50/p95 | DOM->frame p50/p95 |', '| --- | --- | --- | ---: | ---: | --- | --- | --- | --- |');
     for (const s of probes) { const l = s.latency, f = x => `${x.p50Ms}/${x.p95Ms}`;
       lines.push(`| ${cell(s.viewport)} | ${cell(s.id)} | ${l.stream} | ${l.completed} | ${l.screenChanged} | ${l.stateChangeToScreen.p50Ms}/${l.stateChangeToScreen.p95Ms}/${l.stateChangeToScreen.maxMs} | ${f(l.serverToReceive)} | ${f(l.receiveToDom)} | ${f(l.domToPaint)} |`); }
   }
