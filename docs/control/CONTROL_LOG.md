@@ -1,3 +1,13 @@
+## 2026-10-15 09:38 UTC+8 | G8L-211 | g211-release-verify-run START 獨立複審與隔離實測
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-release-verify-run。設定依派工及 launch-v162.ps1，服務端未另量測。
+只驗證 Native 分支 feat/G8L-211-result-wake-on-7fa090c9，head=078e9ca3a4af3824dab6a5d194a086a19367c66a，base=7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c；成品預期 SHA256=ad7e9460f9f0801b865aaf94e2323a4ab19de04f271ceb6555a9cbce8d2fb3a1。前輪 RESULT 僅作來源線索，本輪 fresh-context 自行複審差異與九檔衝突處置。
+範圍卡：正確性驗證。驗收為 CLEAN/NOT_CLEAN 複審結論、獨立 MariaDB 與 char/map 配合 Web main 1767aa40 之後 receiver 的結果通知 ON/OFF 延遲、fallback、重複及遺失數據，以及自啟程序關閉和清理。預估本run 4至8份腳本及證據，不修改產品來源。
+自建 DB 及所有 runtime 使用獨立 loopback port，絕不連3307或正式機；不讀 server conf 取得 DB 憑證。secret 僅環境變數或 C:/Users/Administrator/.ro-secrets/，不列印、不寫 log。root 與 test/test_% 權限不變。只驗證，不換正式檔、不部署、不開PR、不合併、不碰PR #104；不改 transaction/lease/production control。
+全部窗口隱藏，只關閉本run啟動程序。需要 Native 重編時才排他取得 E:/codex-task-data/native-build.lock，MSBuild /m:2 /p:CL_MPCount=2，完成即釋放。不 force push、不直推 main、不改保護或繞過 auto-review。缺陷僅記錄並交管家。
+source、DB及實測產物限 E:/codex-task-data/g211-release-verify-run；當前可用410022883328 bytes，預估峰值6GiB。最終中文 RESULT.md 寫回本工作資料夾，首行列出全部不確定或失敗。
+此筆僅 control-log 分支置頂新增，舊紀錄完整保留；先正常 push 再立即同文 Linear 留言並讀回，完成 START 雙同步才開始驗證。產品 push 不在本輪範圍。
+
 ## 2026-10-15 09:34 UTC+8 | G8L-197 | 使用者確認世界樹例外規則
 
 執行者：Codex Cli 管家（協調者直接寫入）。
