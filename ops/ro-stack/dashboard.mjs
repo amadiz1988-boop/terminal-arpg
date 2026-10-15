@@ -12608,7 +12608,15 @@ async function handleDashboardRequest(request, response) {
         liveStatus: liveApplied.liveStatus,
         equipment: currentEquipment,
         inventory: mergedInventory,
-        derived: withLiveFreshness(derived, derived),
+        // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
+        // revision as the lean/SSE views; the raw live revision made the browser
+        // drop every later stat snapshot, so confirmed presses never settled.
+        derived: withLiveFreshness(
+          statState
+            ? { ...derived, domainRevisions: { ...(derived?.domainRevisions ?? {}), stat: statState.statRevision } }
+            : derived,
+          derived,
+        ),
         onboarding,
         eden,
         questJournal,
