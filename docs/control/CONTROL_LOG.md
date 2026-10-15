@@ -1,3 +1,10 @@
+## 2026-10-15T10:23:00+08:00 RESULT G8L-201 READY_TO_MERGE (bug-only). PR #116 (terminal-arpg), head 6e5795a3e94f72ebf605513a5e112b094b239de9, base main abcd4556.
+- Branch: fix/G8L-201-item-popup-button-latency. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (commits f76643ad, f8c7d361, 6e5795a3). Review 1: fresh-context claude-sonnet-5-5 medium, CHANGES_REQUESTED (Medium: CSS restyled the button; Low: optimistic entry removal order), fixed in 6e5795a3. Review 2: fresh-context claude-sonnet-5-5 medium on 6e5795a3, VERDICT CLEAN (3 Low).
+- Scope: button label plus use/equip/unequip latency only. Per the 專案管家 decision at 10:22, the style restyle goes in a separate PR (feat/G8L-201-popup-glass).
+- Latency (SIMULATED, not real network; post 40-160ms, apply 20-120ms, poll 30-90ms; 60 samples), click to visible p50/p95 in ms: use 235.1/344.4 to 0.1/0.1; equip 250.6/319.4 to 0.1/0.1; unequip 234.5/361.4 to 0.1/0.1. Server confirmation latency is unchanged.
+- Local CI on 6e5795a3: test-item-action-optimistic PASS, npm test 225/225, structure budget PASS, lint 0.
+- GitHub CI not executed (runner_id=0, same as main). Not merged, not deployed.
+
 ## 2026-10-15T10:25:00+08:00 START G8L-218、G8L-192、G8L-190 積極派工三張純技術卡（Claude 窗口），停在 READY_TO_MERGE，不合併、不部署
 - Runner: Grok Bot executor subagent (Grok Bot, default effort)。Workers: claude-sonnet-5-5 medium（coder），fresh-context claude-sonnet-5-5 medium（reviewer）。窗口上限：本工作流同時最多 2 個 Claude 窗口，coder 與 reviewer 依序；第 3 張等其中一窗完全結束後才開。
 - Base: origin/main abcd45560b06fe8ec66af5359448b400cd1f05b5（或更新）。Worktrees 一律在 E:\codex-task-data\g<id>-run\wt。編譯（若需要）排 E:/codex-task-data/native-build.lock。
