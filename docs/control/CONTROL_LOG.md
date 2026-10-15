@@ -1,3 +1,9 @@
+## 2026-10-15T21:53:35.7732026+08:00 | G8L-211 | START g211-stat-native-run 211-STAT Window B Native
+
+G8L-211: START g211-stat-native-run (211-STAT, 專案管家 21:51 decision: fixes 1+2, not 3). Native repo amadiz1988-boop/ghost-island-rathena, branch fix/G8L-211-STAT-native from origin/main. Fix 2 Native part: export character immediately after successful stat point (bypass 500ms throttle for that case only). Build PASS, Sonnet medium review CLEAN, PUSH START then push branch only, NO PR (Native PR cap 11/10); joins combo after #48. No gh pr merge, no push to main, no deploy/restart/DB write, no Web gacha files, never print secrets.
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T21:53:35.7732026+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g211-stat-native-run
+
 ## 2026-10-15T21:53:18.6498663+08:00 | G8L-211 | START g211-stat-web-run 211-STAT Window A Web
 
 G8L-211: START g211-stat-web-run (211-STAT, 專案管家 21:51 decision: fixes 1+2, not 3). Web repo amadiz1988-boop/terminal-arpg, branch fix/G8L-211-STAT-web from origin/main. Fix 1: background merges keep unconfirmed stat presses (remove on commandId/revision ACK, roll back only on reject); rapid presses sent immediately, no one-by-one await; remove 80ms /api/events stat polling. Fix 2 API part: /api/status-point returns statState/statRevision/newValue/remainingStatPoints; frontend works with or without them. Tests + local CI, PUSH START then push, open Web PR, Sonnet medium review CLEAN; no merge; prepare single-item deploy swap list. No gh pr merge, no push to main, no deploy/restart/DB write, no Web gacha files, never print secrets.
