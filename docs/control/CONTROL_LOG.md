@@ -1,3 +1,8 @@
+## 2026-10-15T17:07:51+08:00 | G8L-269 | MERGE START Web PR #168 head d2a5d686
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/168，OPEN、非 draft，base main，head fix/G8L-269-red-dress-face @ d2a5d686，5 檔 +6/-3（妓神 --theme-art-y: 16vh、快取參數 -g269b、測試同步）。GitHub：mergeable=true，mergeable_state=unstable（檢查未全綠或仍在跑）。
+- Review：claude-sonnet-5-5 medium 新 session APPROVE，H/M 無；node --test 21/21。截圖：box /workspace/alice-theme/red-dress-fix/（red-dress-{before,after}-{desktop,phone}.png，完整大小）。
+- 合併互斥：#163（RESULT 613b2ded）與 #165（RESULT a40bbd6a）都已收尾，目前沒有未收尾的 MERGE START。等專案管家合併；不合併、不部署。
+
 ## 2026-10-15T17:07:00+08:00 | G8L-269 | PUSH START fix/G8L-269-red-dress-face head d2a5d686
 - 推送新分支（非 main、非 force），之後開小 PR。分支實際從 origin/main 613b2ded 切出（START e869cf69 寫的是 1fa98201；main 在那之後已合併 #163）。5 檔 +6/-3：game-glass.css 加 :root[data-ui-theme='heroine-red-dress'] { --theme-art-y: 16vh; }，index.html 快取參數加 -g269b，3 個測試同步。
 - Review（claude-sonnet-5-5 medium，新 session，prompt 含禁讀正式機目錄）：APPROVE，H/M 無。node --test 21/21 通過。L1／L2（目視檢查、上方 16vh 沒有圖）由 box /workspace/alice-theme/red-dress-fix/ 的截圖確認。
