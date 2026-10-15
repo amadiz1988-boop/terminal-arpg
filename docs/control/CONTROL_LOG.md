@@ -1,3 +1,7 @@
+## 2026-10-16T02:12:04.796+08:00 | G8L-222 | START rr-native-14 re-review head 8e1dfcb
+
+G8L-222: START rr-native-14。Codex v0.162.1 gpt-6.1-sol medium、sandbox workspace-write，複審 Native PR #14 head 8e1dfcb（ba3f2e32..8e1dfcb）。重點確認 MAJOR：partialBuyVerified 寫入 RETURN_PENDING 持久 receipt，ARRIVED_PAID restore 同規則豁免 SUPPLY_ITEM_LOW。產出 E:\codex-task-data\fx-native-14\out\REREVIEW2.md。不修改、不建置、不 push、不合併、不部署。Time: 2026-10-16T02:12:04.796+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:11:19.147+08:00 | G8L-222 | PUSH START Native PR #14 heads 21ea905+8e1dfcb
 
 G8L-222: PUSH START。Native PR #14 feat/G8L-222-supply-weight-native：ba3f2e32 -> 21ea905（fix1：weight-mode stock target、partial-buy completion、fixture sync）-> 8e1dfcb（fix2：partialBuyVerified 寫入 RETURN_PENDING 持久 receipt，ARRIVED_PAID restore 同規則豁免 SUPPLY_ITEM_LOW；回歸測試 restore 路徑）。本機 Release x64 建置 exit 0；test-g112/g222/stuck/storage/total-oracle 共 100 項 exit 0。快轉推送，不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:11:19.147+08:00 (Asia/Taipei)。
