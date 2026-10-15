@@ -1,3 +1,10 @@
+## 2026-10-15T10:36:00+08:00 RESULT G8L-116 已合併，不需要再走 READY_TO_MERGE
+- 查核（GitHub connector）：Web PR #62（fix/G8L-105-zeny-battle-log）已於 2026-10-15 08:13:57 +08:00 合併；Native PR #5（同名分支，head 9af094c0）已於 2026-10-15 08:16:06 +08:00 合併。G8L-116 沒有其他開著的 PR 或分支，本次沒有可交合併的 head，也沒重跑 CI 或複審。
+- 既有證據：2026-10-14 19:17 獨立 sol 差異複審 CLEAN（HIGH 0／MED 0／LOW 0），本機 CI Web Vitest 133/0、KRM 598/0/2 SKIP、Native Windows PRE/RE 2/0。
+- 揭露：Linux CI（npc_db_validation PRE/RE，需 Linux GCC11 與隔離 MySQL）沒跑，以本機 CI 代替；專案管家 10:21 已接受這個缺口。GitHub Actions 未實際執行。
+- 部署時要先備份的表：persistent_agent_combat_event（sql-files/upgrades/upgrade_20261007_monster_zeny_observation.sql 把 event_type ENUM 末端加上 MONSTER_ZENY，ALGORITHM=INSTANT、LOCK=NONE、WAIT 5）。只動這一張表；Native 啟動時會檢查 enum，沒升級就關閉戰鬥紀錄輸出，不影響遊戲。
+- 未部署、未套用 SQL。卡片狀態留給專案管家更新。
+
 ## 2026-10-15T10:35:00+08:00 START G8L-116 Zeny 拾取合併：查 PR、分支與 main 是否同步，準備交合併
 - Runner: Grok Bot executor subagent（Grok Bot, default effort）。依專案管家 10:21 決定，接受 Linux CI 缺口，以本機檢查為準。
 - 不合併、不部署。
