@@ -1,3 +1,6 @@
+## 2026-10-15T15:32:39+08:00 MERGE RESULT G8L-239 Native PR #36 emote receipt
+- MERGED as 5e00ddb4 (Native main now 5e00ddb). Per 專案管家. Closes MERGE START de141b5c; review CLEAN 5f487572 (H0/M0/L3), L1 follow-up 36cde242. Not deployed. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:32:38+08:00 DEPLOY RESULT G8L-117 G8L117-afk-log-20261015-A：成功（#151＋#153，靜態 2 檔，未重啟）
 - 結案 DEPLOY START 64c2cd56／Linear 203e332d。
 - 檔案（正式 C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\）：game-glass.css 5637E020FC3F… → C824F8288520…（正式現檔＋#151/#153 patch，+11/−1）；index.html A2FB907CFB4A… → 1BFC20467B11…（只改 game-glass cache-bust 為 glass-g111-mobile-v2-g236-v3-g117r38）。
