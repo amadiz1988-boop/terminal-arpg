@@ -1,3 +1,6 @@
+## 2026-10-15T14:05:49+08:00 MERGE RESULT G8L-197 Web PR #142 (terminal-arpg) 啟動設定保留與確認上線規則：MERGED as 2d5b2f4b (PR head a7611606)；Web main is now 2d5b2f4b. Per 專案管家.
+- Closes MERGE START eabcbd04（START c111ce26）。AGENTS.md＋單項部署流程文件 2 檔 +10/−7；原第 45 行改為審查、rebase、測試、紀錄用 claude-sonnet-5-5 medium，只有 UI 和架構設計用 Opus。不部署。Verified via GitHub connector（merged_at 2026-10-15 14:04:01 +08:00）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:04:26+08:00 START G8L-231 root-audit-run：唯讀調查哪些服務／腳本／排程用 root 連 DB（無專屬卡）
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉，launch-v162.ps1，隱藏視窗）；run=C:\Users\Administrator\.codex\worktrees\root-audit-run。
 - 範圍：只看連線設定的 user 欄位，不輸出密碼、不讀 DB conf 取密碼；列 test/test_% 使用者與 grants。不設密碼、不改任何 grant、不改設定、不 push。DB 只用既有唯讀帳號腳本。無專屬 Linear 卡，掛 G8L-231 待辦（root-audit）。Runner: Grok Bot executor subagent。
