@@ -1,3 +1,7 @@
+## 2026-10-16 05:16:14 (UTC+8) G8L-211 PUSH START PR #207 fix push @ 83603a32
+
+Review round 1 (logic ISSUES 1 MAJOR, perf ISSUES 2 MAJOR 1 MINOR) fixes: legacy branch returns immediately when running + 10 s wait; Global mutex for start/stop only; legacy startedAt upper bound removed; supervisor test fixture sets WebDashboardSupervisorEnabled=$true. Fast-forward, no force.
+
 ## 2026-10-16 05:08:41 (UTC+8) G8L-211 PUSH START Web fix/G8L-211-notify-flag-projection @ 1d513572
 
 map-launcher.ps1 projects PERSISTENT_AGENT_NOTIFY_ENABLED/NOTIFY_PORT; stack.config.psd1 adds PersistentAgentNotifyEnabled=$true, PersistentAgentNotifyPort=39112, PersistentAgentEventPort=39112 (dashboard relay, needs PR #207). Not main, no force.
