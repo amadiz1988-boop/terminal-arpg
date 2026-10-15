@@ -1,3 +1,11 @@
+## 2026-10-15 13:49:44 +08:00 | G8L-236 | 正式機掉率版本回存 main 歷史 START
+
+- 授權：使用者明示以最新 main（含 27b45e78）建立 feat/G8L-236-item-drop-rates-main；來源 feat/G8L-236-item-drop-rates e14016c0 與 main 無共同歷史。
+- 工作：唯讀核對兩次正式部署的六個靜態檔 SHA256，移入 main 基底並保存產生器與重建證據；一般 push、開 PR、fresh context 複審至 CLEAN，寫 MERGE START 後停止。
+- 分支尚未建立；產品 commit 尚未產生；產品 push 尚未執行。部署與合併均未授權於本 run 執行。
+- model=GPT-6（系統提供的身份）；effort=UNKNOWN（本輪未提供可核對設定）；fresh reviewer 使用繼承模型與推理設定，另記錄 session 證據，不猜測設定。
+- DECISIONS.md：啟動資料夾與既有 G8L-236 repo 查無檔案；遵守使用者本輪規則。機密不輸出；root 與 test/test_% 唯讀；不終止他人程序；所有視窗隱藏。
+
 ## 2026-10-15 13:49:00 | G8L-197 | START OAuth 登入補證與 A 上線後驗收
 
 owner=oauth-login-diag-run。唯讀查核 PR #128 註冊限流、#135 app.js 拆檔及登入按鈕；等待 g197-supply-fix-run 的 A 項上線回件，再核對 OAuth 環境變數名稱、兩入口 302 與測試帳號登入截圖。只產出 RESULT.md 與查核證據；排程及部署由 A 項處理。機密值不輸出；root、test/test_% 唯讀；視窗隱藏。
