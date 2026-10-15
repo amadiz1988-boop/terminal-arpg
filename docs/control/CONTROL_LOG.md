@@ -1,3 +1,9 @@
+## 2026-10-15 08:14 UTC+8 | G8L-109 | START 補記重複說明
+
+- 07:56–08:00 的 4 筆「G8L-109 建立唯讀備份 DB 帳號 START 補記」內容相同，是電腦斷線後重試造成的重複：ac1bc48（07:56:37）、4a9cb91（07:57:26）、e31a25e（07:58:36）、3ebf75d（08:00:49）。
+- 以最先推送的 ac1bc48 為準；其餘 3 筆為相同內容的重複，保留不刪不改。
+- 執行者：Codex Cli 管家 executor；model/effort 不適用。
+
 ## 2026-10-15 08:07:49 +08:00 | G8L-105 | g62-merge-run MERGE START Web PR #62
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run。模型與effort依本run的launch-v162.ps1命令核對，服務端實際模型未另量測。已讀取task-model-router；例行合併建議Sol Medium 1x，本run保留派工ultra，不宣稱切換模型。
