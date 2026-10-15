@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g273-status-authority",
+      "status": "READY",
+      "path": "scripts/test-g273-status-authority.mjs",
+      "layers": ["API", "RECONCILE"],
+      "covers": ["Actual api/state lean and full polling route replay", "AFK 4800ms/240ms and World Tree 5000ms conflicting-source regression", "Interest-independent runtime and supply phase projection"],
+      "command": "node scripts/test-g273-status-authority.mjs --json",
+      "test": "node --test scripts/test-g273-status-authority.mjs",
+      "limits": "Offline production route and projection functions with read-only transport doubles. No SQL, Dashboard startup, real timers, Native execution, Browser or Production proof.",
+      "gapIds": ["GAP-G273-STATUS-AUTHORITY"]
+    },
+    {
       "id": "g258-random-spawn",
       "status": "READY",
       "path": "scripts/test-south-gate-spawn-source.mjs",
@@ -983,6 +994,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G273-STATUS-AUTHORITY",
+      "capability": "Reproduce conflicting farm-session/fallback flags and page-interest status loss in api/state",
+      "layers": ["API", "RECONCILE"],
+      "owner": "G8L-273",
+      "requiredTool": "Bounded offline replay of the production api/state route and actual AFK label",
+      "status": "CLOSED",
+      "closedBy": ["g273-status-authority"]
+    },
     {
       "id": "GAP-G258-RANDOM-SPAWN",
       "status": "CLOSED",
