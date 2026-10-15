@@ -1,3 +1,11 @@
+## 2026-10-15T20:00:31.643+08:00 | G8L-273 | DEPLOY START G8L273-status-20261015-A backend status authority: web-observation.mjs only, graceful dashboard restart only (map untouched)
+- G8L-273: DEPLOY START G8L273-status-20261015-A (專案管家 19:56). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:00:31.643+08:00. main frozen until DEPLOY RESULT.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-273 MERGE RESULT 0ef81355 19:56:55.777, G8L-171 DEPLOY RESULT 19:31:04.888).
+- List (1 file, MODIFY): C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\web-observation.mjs — /api/state run flag + runtimePhase/supplyPhase projection (G8L-273); imported by dashboard.mjs at startup, so dashboard restart required. Not deployed: scripts/test-g273-status-authority.mjs, docs/CURRENT_STATUS.md, docs/debugging/debug-tool-registry.json (non-runtime). No SQL, no map restart.
+- Source: main 1be86b95a4942d00bccdec716365c26894fc10f7 (#172 head 9f463d9c). Prod web-observation.mjs SHA256 C8EE2D4E…0F75 is NOT main's pre-#172 blob (d8c38282, 5D417F46…): prod lacks G8L-105 MONSTER_ZENY line and G8L-198 baseLevelMaxed/jobLevelMaxed. So candidate = current prod + #172 diff (d8c38282..1be86b95, git apply clean, 5 hunks, offsets only), CRLF like prod; staged SHA256 67AB0980BAA9D8B75AD648651B990757EB047C54CE28896740903140AF60C2BF. node --check OK; #172 test 6/6 PASS against prod dashboard.mjs/app.js + candidate. Main->prod drift for this file (105/198) left for G8L-257.
+- Backup: E:\codex-task-data\deploys\G8L273-status-20261015-A\prev\ops\ro-stack\web-observation.mjs (SHA matches prod). DB 18 dashboard tables (backup-tables.ps1 -AllowTargetOverride, read-only account) SUCCESS: db\20261015T195946-008665da362e4300a9c8cac79ddfc394\tables.sql 431694 bytes SHA256 d5546cc3…ca11.
+- Method: detached hidden deploy-A.ps1 (own log deploy-log.txt): probe → swap → graceful console signal via session-0 helper task → wait exit/port free → Start-ScheduledTask GhostIslandRO-CanonicalDashboard (dashboard-service.ps1 start) → env-name check, ports, UDP 39111, health. No hard kill. Failure → restore file + old version via same task.
+
 ## 2026-10-15T19:59:52.193254+08:00 | G8L-231 | RESULT g231-recheck-run READY_TO_SWAP unchanged
 
 # G8L-231 recheck RESULT
