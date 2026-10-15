@@ -1,3 +1,7 @@
+## 2026-10-16T03:41:35.110+08:00 | G8L-257 | MERGE START PR #202 709061f2
+
+G8L-257: MERGE START：PR #202（fix/G8L-257-costume-category → main）head 709061f2e27932a62640dba39b83171f4f8f105d。依據：Codex gpt-6.1-sol low 審查 CLEAN；lint PASS、vitest 6/6、costume-equipment 8/8。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。合併後部署 ops/ro-stack/dashboard.mjs 整檔需 dashboard 重啟，走 restart-dashboard.ps1，不與 D1 或其他 dashboard 重啟同時。Time: 2026-10-16T03:41:35.110+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:41:19.831+08:00 | G8L-257 | RESULT charregnum-innodb
 
 G8L-257: RESULT charregnum-innodb。依 char.cpp char_pa_teleport_atomic_storage_ready 清單轉 InnoDB：char_reg_num（03:36）、char_reg_str/memo/skill/friends/hotkey/mercenary_owner（03:37，皆先 mysqldump 備份於 E:\codex-task-data\deploys\G8L257-charregnum-20261016）；建立缺少的 persistent_agent_save_ledger（sql-files/upgrades/2026-10-14-pa-atomic-save.sql，僅 CREATE IF NOT EXISTS）。03:38 char 重啟後 PA_ATOMIC_MIGRATION_FAILED char 150040（MySQL server has gone away：150040 有 223,560 筆 persistent_agent_command，備份超過 max_allowed_packet 16M）→ SET GLOBAL max_allowed_packet=1G（runtime，DB 重啟會回 16M）→ 03:39:47 char detached 重啟（pid 10724，map 18904 未動）：stderr 空、ledger 41/41 遷移、UDP 39110 開。150040 ledger 單列 217MB（Native 遷移把全部指令歷史放入備份，需另案修）。存檔驗證交 g257-savetest 執行中。未回滾舊 char。Time: 2026-10-16T03:41:19.831+08:00 (Asia/Taipei)。
