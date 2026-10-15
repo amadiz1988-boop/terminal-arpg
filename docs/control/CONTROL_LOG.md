@@ -1,3 +1,6 @@
+## 2026-10-15T15:26:56+08:00 MERGE RESULT G8L-258 Web PR #152 (terminal-arpg) 創角成功後自動進場（enterGame）: MERGED as 1df753ef (PR head 9268e6a5); Per 專案管家.
+- Closes MERGE START 2026-10-15 15:16:25（head 9268e6a5，一致）。隨機出生點不在本 PR，另走後續分支（fdc5982d）。部署見下一筆 DEPLOY START。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:26:38+08:00 | G8L-239 | NOTE follow-up #36 L1
 Follow-up from the Native #36 review (head f782ed97, CLEAN, H0/M0/L3). Not a merge blocker.
 L1 persistent_agent.cpp:9880-9893 (emotion_receipt): the sub-function stops collecting at PUBLIC_CHAT_RECIPIENT_LIMIT=128, and the sender is appended afterwards. With exactly 128 other PCs in range, the list holds 129 unique ids. Trimming to 128 and swapping the sender in drops one real recipient, but because addressed==recipients.size()==128, recipientsTruncated stays false. That recipient never sees the emote in the Web. Suggested fix: compute truncated from the pre-trim unique count (or addressed+1 > recipients.size()), optionally reserve one slot for the sender, and add a 128-boundary case to test-emotion-observation.
