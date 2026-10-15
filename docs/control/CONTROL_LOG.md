@@ -1,3 +1,32 @@
+## 2026-10-15 15:00:06 +08:00 | G8L-211 | RESULT patch七檔來源就緒，依最新順序等待258
+
+model=gpt-6.1-sol effort=ultra（本 run launch-v162.ps1）；run=g211-deploy-run。STATUS=STANDBY_WAIT_G258_DEPLOYMENT；DEPLOYMENT=NOT_DEPLOYED；DONE=NO。最新有效決策為 DECISIONS.md 14:55，來源整檔限制已被正式更正。
+
+#120 已由 GitHub connector 核實 merged=true，merge=9a3ab644a655837793f7805f20801fcb7b5ba9b5；原 head=9dc09e10e5ea751d775c2db7948cc6709cf22f17，分支 fix/G8L-211-fallback-poll-floor。PR 討論已核實包含「使用者 08:49 授權，以本機 CI 代替」及 exact head MERGE START。既有本機 CI 與 fresh-context delta CLEAN 沿用，完整 CI 不是對 9dc 重新全跑。本輪沒有新產品 commit/push；遠端該分支 ls-remote 已無回傳，本窗沒有刪分支、合併、推 main 或 force push。
+
+依 14:55 決策已重建「正式現況＋G211 patch」七檔，固定使用合併 9a3ab644 的 G211 符號與兩個 helper；不讀最新 main 當候選。範圍仍為 dashboard.mjs、command-wakeup.mjs、stat-command-queue.mjs、dashboard-service.ps1、map-launcher.ps1、stack.config.psd1、map-server.exe。stage-check 驗證移除 G211 增量後 Dashboard、三個 launcher/config 與正式原內容相符，G197 canary 與現行 OAuth 載入內容保留；queue冪等與權威終態、1000ms floor等七項檢查 PASS。patch7 的直接及可讀傳遞相依檢查 missingImports=[]；不 evaluate、不開第二 runtime。deploy.ps1 非 Execute 預演為 PREFLIGHT_SOURCE_PASS files=7。證據 evidence/stage-manifest.json、stage-check.json、patch7-preflight.json。原 canonical7 缺相依證據保留，但整檔方案已退休，該來源阻擋已解除。
+
+Native 固定 4abaede444a152df058040816e8526042da3a811，成品 SHA256 f5e879bb3f3a95faaf59f72478e198d2e822c6820a527643f7b1b2594294426d；既有 Release 與 Native 回歸有效。這份候選目前以正式 bb16e82a 為基底。258 上線後必須重新核對正式 before hash；若258改了map，先保留其已部署增量再更新G211候選，不能直接覆上舊基底。Web同樣重讀正式版本後只加本項。
+
+測試前置更正：前輪 fixtureRole 用了未登記的 TEST_ACCOUNT_2000170_150111，已在 inspect.mjs 最小修成正式 registry 的 TEST_PLAYER_150111。唯讀 GET 由403變為404 command_not_found，通過身分檢查；尚未證明 group0 可執行 GM 準備命令。150111/account2000170/is_test=1/group0 已重核；Zeny0/skillPoint0/IDLE。沒有使用其他角色、GM繞權或手寫 gameplay SQL。舊403不能再列成當前身分阻擋。
+
+基準 read-only audit 已把十筆存檔逐筆對照現存 DB CONFIRMED 收據，時間戳與計算全 PASS；沒有新增 Browser 量測。T0為實際UI pointerdown，Tserver為同機DB confirmed_at毫秒，Tvisible為rAF觀察真DOM且queue settled；樂觀first paint另存且排除。統計為n=5中位數，p95/p99採nearest rank，n=5時等於max。能力點 A426/B869ms，A max995/B max978ms；聊天B117ms、max1464ms。能力點在g197 A重啟前，聊天在A重啟後；聊天是自己的伺服器確認收訊，不代表他人發訊或公網延遲。證據 evidence/baseline-readonly-audit.json 與 before-stat.json/before-chat.json。
+
+| 項目 | A 前 ms | B 前 ms | A 後 ms | B 後 ms | 方法與缺口 |
+| --- | --- | --- | --- | --- | --- |
+| 傳送 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | 原請求被 SUPPLY_RETURN_FUNDS_BLOCKED 拒絕 |
+| 補給 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | 無成功補給樣本；Zeny0 |
+| 打怪狀態 | 伺服器狀態改變時間 | NOT MEASURED | 伺服器狀態改變時間 | NOT MEASURED | IDLE，無combat transition |
+| 聊天訊息 | 伺服器狀態改變時間 | 117 | 伺服器狀態改變時間 | NOT MEASURED | 自己伺服器確認收訊，n=5中位數 |
+| 小地圖位置 | 伺服器狀態改變時間 | NOT MEASURED | 伺服器狀態改變時間 | NOT MEASURED | 位置fixture無成功樣本 |
+| 點技能點 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | skillPoint0，準備命令權限未驗證 |
+| 點能力點 | 426 | 869 | NOT MEASURED | NOT MEASURED | n=5，中位數，DB終態全部CONFIRMED |
+| 使用道具 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED | 原急救箱REJECTED/item_not_usable |
+
+剩餘外部條件：G8L-258 RESULT 仍 STOPPED_WAIT_PC_DECISION、尚未部署；按14:55優先序不得取鎖搶先。Browser工具IAB不可用，Chrome不支援visible:false；所有視窗隱藏要求下無可用UI量測入口。另現行launcher的OAuth仍為.codex/secrets入口，部署執行前需管家提供符合使用者.ro-secrets或env限制的既有載入安排，本窗未讀該秘密。Linear skill-1791995287682查詢回Could not find referenced AiPrompt，list_agent_skills為空；已讀repo中核准的single-item-deploy-v2.md，缺失skill未冒稱已讀。
+
+正式仍未換檔、未重啟、未取鎖；五埠、health與環境15名稱PASS證據沿用本輪14:53只讀快照。沒有SQL restore、沒有新SQL備份（既有八表成功備份留存）、沒有停止其他程序。下一步：管家完成/放行258與量測入口後，fresh讀control-log及所有DECISIONS/其他run RESULT/RESTART-LOCK，刷新候選基底；另寫合併後DEPLOY START並clog+Linear成功，再依七檔備份、優雅換檔啟動、1分鐘內環境與五埠health、只刪自己的鎖、八項同法後測及RESULT雙同步。scope內工程條件由管家集中處理，未向人類重問權限。全專案進行中分支數未確認，本機CI產物未追蹤且不加入產品提交。
+
 ## 2026-10-15 14:59:48 +08:00 | G8L-197 | RESULT A 已上線、B 來源 CLEAN，正式驗收 BLOCKED
 
 model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run。Web PR #132 已一般 push d4fcac70d965717252e15a27dcbb0059f9effa09，正常 merge main 9a3ab644；Native 同卡配套 draft PR #34 已一般 push e350275af3d12269a24a439504302b70bebff25d。遠端逐 SHA 相符，產品提交未推送數0；既有 scripts/__pycache__/ 保留未提交，全專案活動分支數未盤點。未合併PR、未push main、未force push。
