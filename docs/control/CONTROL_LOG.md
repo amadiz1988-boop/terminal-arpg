@@ -1,3 +1,10 @@
+## 2026-10-15T15:27:20+08:00 DEPLOY START G8L-258 G8L258-onboard-autoenter-20261015-A：#152 enterGame 單項（只換 app.js，不重啟）
+- 前置：control-log 無進行中 DEPLOY START／RESTART-LOCK（14:22:33 G211 那筆已更正為前置準備、未換檔）。
+- 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\app.js。原因：創角成功後 enter(null,true) → enterGame()，一般登入仍停選角。載入方式：純前端瀏覽器檔，dashboard（PID 45668，:8788）以 Cache-Control: no-store 送出，不需重啟。docs、debug registry、package.json、測試檔不屬正式執行，不部署。
+- 來源：Web 1df753ef（PR #152 head 9268e6a5）的 app.js diff（3 行）。正式機 app.js 與 main 不同（正式 SHA256 732D8DBC…F567），依規則以 patch 套到正式現檔：3 hunk 全部乾淨套用（offset 110），node --check exit 0，換上後 SHA256 E72A2548…9367。
+- 備份：E:\codex-task-data\deploys\G8L258-onboard-autoenter-20261015-A\prev\ops\ro-stack\dashboard\app.js。回滾＝把備份複製回原路徑（不需重啟）。
+- 不重啟任何服務、不碰 DB。之後確認五埠／health，寫 RESULT。jobtest_ 瀏覽器驗收由專案管家做。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:27:16+08:00 | G8L-262 | START harness stubs fix
 Branch fix/G8L-262-harness-stubs off Native main 5e00ddb (includes #36). Test-only fix in this order: test-service-entry, then test-g112-supply-hub (KAFRA/MERCHANT expectation + duplicate injected members), then test-stuck-farm-switch. No product code changes. Fix with fresh-context claude-sonnet-5-5 medium, then a separate fresh Sonnet review. Acceptance: all three harnesses plus the chat harnesses and the 890 contract checks pass. Ban on reading production directories, plus no prod DB 3307, no 8788, no /api/health. Worktree E:\codex-task-data\g262\nwt. Open PRs 7/10.
 
