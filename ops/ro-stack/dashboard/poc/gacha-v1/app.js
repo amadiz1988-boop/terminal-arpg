@@ -3,9 +3,9 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v1';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v2';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
-import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v1';
+import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 import '../../ro-asset-resolver.js';
 const client = LIVE ? createGachaClient() : null;
 // World Tree playlist. Keep identical to mapMusicPlaylists.g8l_hub in dashboard/app.js (checked by
@@ -51,11 +51,15 @@ const closedReason = (operation, machineId) => {
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
   const admitted = liveEntry.native?.admission?.['service_gacha_' + operation];
   if (liveEntry.available !== true || typeof admitted !== 'boolean') return label + '狀態待同步';
-  if (!admitted) return unavailable(liveEntry.reason);
+  const quote = operation === 'draw' ? liveEntry.native?.machines?.[machineId] : null;
+  // G8L-171: when draw is refused, the selected Native quote carries the real reason (entry.reason is null).
+  const quoteReason = () => quote?.reason ? [quote.reason, quote.prices?.['1']] : quote?.tenReason ? [quote.tenReason, quote.prices?.['10']] : null;
+  const quoteNotice = ([code, price]) => code === 'GACHA_INSUFFICIENT_CURRENCY'
+    ? '轉蛋代幣不足' + (Number.isSafeInteger(price) ? '（需要 ' + price + '）' : '') : unavailable(code);
+  if (!admitted) { const q = quoteReason(); return q ? quoteNotice(q) : unavailable(liveEntry.reason); }
   if (operation === 'draw') {
-    const quote = liveEntry.native?.machines?.[machineId];
     if (typeof quote?.available !== 'boolean') return '抽取狀態待同步';
-    if (!quote.available) return unavailable(quote.reason || quote.tenReason);
+    if (!quote.available) { const q = quoteReason(); return q ? quoteNotice(q) : unavailable(null); }
   }
   return '';
 };
