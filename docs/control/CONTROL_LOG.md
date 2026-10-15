@@ -1,3 +1,8 @@
+## 2026-10-15T21:11:28.871+08:00 | G8L-271 | START g-pets-hide-run
+- G8L-271: START g-pets-hide-run. User (專案管家 21:10, jtwk1630a @ prt_fild08) still sees a pet; decision: hide pets on ALL screens (main view, minimap, paperdoll, etc.), no player toggle, keep systems/code/data. Phase A read-only: why #166 (G8L_PETS_ENABLED=0) is not in effect (merged/deployed/env read) and surface coverage gaps. Phase B fix/integration only if needed: own branch from Web main 47083fb9, tests, review CLEAN, PUSH START, own PR. No merge/deploy.
+- Phase A model=claude-sonnet-5-5 effort=medium (Claude Code CLI). Phase B model=gpt-6.1-sol effort=ultra (Codex v162), review claude-sonnet-5-5 medium. Hidden via Win32_Process Create. Start time 2026-10-15T21:11:28.871+08:00.
+- Run: C:\Users\Administrator\.codex\worktrees\g-pets-hide-run
+
 ## 2026-10-15T21:11:21.672+08:00 | G8L-171 | NOTE acceptance after #173 DEPLOY RESULT abf78f66: 7 machines PASS; storage remote exchange FAIL (GACHA_SOURCE_EQUIPPED); 不換 PASS
 - G8L-171: NOTE acceptance. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:11:21.672+08:00. Never rollback; defects recorded, service alive.
 - 150119 moved to World Tree by player path (世界樹 > 商人 service_enter CROSS_MAP 20:45:35, g8l_hub). /api/gacha available=true, all 7 machines available, wallet 40.
