@@ -1,3 +1,10 @@
+## 2026-10-16 07:58:04 (UTC+8) G8L-112 DEPLOY RESULT itemB ops/ro-stack/dashboard/public-chat-contract.mjs (main b35d0efd) - PASS (START 07:57:04)
+
+- Prod file is now 5F48C053, the same as stage. Backup 879855BD is in deployB\backup.
+- restart-dashboard.ps1 ran detached at 07:57:21. Old pid 42172 got a graceful signal and exited; new dashboard started (UDP 39111 owner pid 3440, node).
+- Checks: /api/health 200, UDP 39111 owned by node 3440, state-sse-rollout enabled=true.
+- Whisper functional test runs after itemC and goes in the final RESULT.
+
 ## 2026-10-16 07:57:04 (UTC+8) G8L-112 DEPLOY START itemB ops/ro-stack/dashboard/public-chat-contract.mjs from main b35d0efd (+ restart-dashboard)
 
 Whole file from main (stage 5F48C053); backup of only this prod file (879855BD) in E:\codex-task-data\g257-chat-buy\deployB\backup. Turns on WHISPER_CHAT_NATIVE_RECEIPT. No open G8L-211 DEPLOY START in clog. Restart is detached via restart-dashboard.ps1. Checks: /api/health 200, UDP 39111 owned by dashboard node, rollout flag on. Rollback: restore the backup and restart the dashboard.
