@@ -1,3 +1,7 @@
+## 2026-10-16T02:03:03.134+08:00 | G8L-211 | NOTE 補記 PUSH START #50（backfill）
+
+G8L-211: NOTE 補記（backfill）：先前 Claude 推 f5afa9d 到 feat/G8L-211-pa-notify（PR #50，快轉，自 8dd8937）前寫的 PUSH START 沒進 CONTROL_LOG，此則為新增補記，不改舊紀錄。遠端已確認 refs/pull/50/head = f5afa9db63733a7f60075a00a829e4be7d87f19f。Time: 2026-10-16T02:03:03.134+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:01:04.139+08:00 | G8L-257 | PUSH START fix/G8L-257-serve-main-app ba3ec9ed + Web PR
 
 G8L-257: PUSH START g257-route（START f5e218f8）。新分支 fix/G8L-257-serve-main-app head ba3ec9ed（base main 9c50c931）：production-item-drop-files.mjs 只留 rainbow-item-search.js 與兩個掉落索引；/、/index.html、/app.js、/game-glass.css 改由 dashboard/ 提供；telemetry hash 讀 dashboard/app.js；test-production-item-drop-files.mjs 補 serveStaticContent stub（main 上原本 2/2 fail）並新增路由測試。本機 node --test 9/9、node --check PASS。一般 push，不 force。Time: 2026-10-16T02:01:04.139+08:00 (Asia/Taipei)。
