@@ -77,6 +77,10 @@ jobs:
       - name: Live EXP projection (offline)
         run: node scripts/test-live-exp-next-projection.mjs
 
+      - name: Dashboard scheduled launch (offline, Windows child checks on Windows)
+        if: steps.classify.outputs.mode != 'docs'
+        run: node --test scripts/test-dashboard-task.mjs
+
       - name: Player scenario runner (offline dry-run)
         if: steps.classify.outputs.mode != 'docs'
         # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the

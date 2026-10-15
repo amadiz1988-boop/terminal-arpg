@@ -17,6 +17,16 @@
   ],
   "tools": [
     {
+      "id": "g197-dashboard-supply-launch",
+      "status": "READY",
+      "path": "scripts/test-dashboard-task.mjs",
+      "layers": ["DEPLOYMENT", "COMMAND_DISPATCH"],
+      "covers": ["scheduled Dashboard supply flag inheritance", "missing supply policy reproduction"],
+      "command": "node --test scripts/test-dashboard-task.mjs",
+      "test": "node --test scripts/test-dashboard-task.mjs",
+      "limits": "Four Windows child-process fixture tests; imports the real Dashboard gate and native policy projection. No server, DB, gameplay, live or Browser proof. Linux skips the Windows child cases."
+    },
+    {
       "id": "g198-exp-next-projection",
       "status": "READY",
       "path": "scripts/test-live-exp-next-projection.mjs",

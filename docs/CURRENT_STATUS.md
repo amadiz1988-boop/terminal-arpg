@@ -1258,3 +1258,6 @@ Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 
 - Existing source semantics are read at deployed Native c17e0af97d5818b06ebc8dfc63c14da68aab7fba; current local Native checkout is a different branch and was not changed.
 - Latest read-only actor150105: group0, isTest true, SERVER_AGENT/PERSISTENT_IDLE, activeCommandCount0, Zeny9925. Actor150034 is not resident. These observations do not grant a fixture reset or substitute actual R2 player acceptance.
 - Production R2 flag remains off until an exact PC-adopted configuration activation/restart/recovery package. G114 card UI/BGM/auction are independent.
+## 2026-10-15 G8L-197 Dashboard 排程補給設定
+
+`dashboard-task.ps1` 提供 canonical Dashboard 排程入口，載入既有 WebNativeSupplyPolicyEnabled，再以隱藏 Node 子程序啟動同一 dashboard.mjs 並等待退出。原排程直接啟動 Node 時未載入該旗標，傳送 payload 缺 supplyPolicy，新角色又沒有已存 policy，Native 會拒絕 SUPPLY_POLICY_UNAVAILABLE。四項 Windows 子程序回歸覆蓋實際 gate、policy 投影、明確關閉、設定缺漏及退出碼。此為來源候選；排程 Action 採用、正式重啟、gef_fild00 權威抵達及世界樹循環須另附部署與玩家證據。
