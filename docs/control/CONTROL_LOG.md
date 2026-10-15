@@ -1,3 +1,6 @@
+## 2026-10-15T15:27:04+08:00 MERGE RESULT G8L-259 Web PR #154 (terminal-arpg) 首頁靜態程式快取與延後登入裝飾下載: MERGED as b74dace7; Web main is now b74dace7. Per 專案管家.
+- Closes g259-first-load-run 的 MERGE START。不部署；部署另排（258 → 隨機出生點 → 171 → 231 之後另定）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:26:59+08:00 MERGE START G8L-245 Web PR #150 (terminal-arpg) 聊天上線整合驗收清單（只有文件）
 - Head 9e6b0c49（docs/G8L-245-chat-golive-checklist）：6f104ab7 初稿 → merge main 2f682e09（含 #144）＋更新 f95e60cc → merge main c7a2f497＋依複審修正。只新增 docs/chat/CHAT-GOLIVE-CHECKLIST.md，無程式、無正式機變更。
 - 內容：全服 GLOBAL_CHAT_NATIVE_RECEIPT（env PA_NATIVE_GLOBAL_CHAT_ENABLED）、隊伍 PARTY_CHAT_NATIVE_RECEIPT（Native #28 上線＋回條驗證後）、公會 GUILD_CHAT_NATIVE_RECEIPT（env PA_NATIVE_GUILD_CHAT_ENABLED，#148）、密語 WHISPER_CHAT_NATIVE_RECEIPT、語音 VOICE_NATIVE_LIVE_VERIFIED／VOICE_RETENTION_MS 24h／voice-limits.json 15000 ms、表情 EMOTION_NATIVE_RECEIPT（待 Native pa-emotion-v1）、未讀與系統訊息無旗標；開啟順序、逐旗標回復、GM 測試步驟 4.1–4.8（全服廣播先隔離測試環境）、簽核表。
