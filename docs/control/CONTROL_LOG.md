@@ -1,3 +1,11 @@
+## 2026-10-15T21:14:13.010+08:00 | G8L-274 | DEPLOY START G8L274B-web175-20261015-G 274-B standby/supply fixes (#175, main 05ecaef9): dashboard.mjs + web-canary.mjs, graceful dashboard restart only (map untouched)
+- G8L-274: DEPLOY START G8L274B-web175-20261015-G (專案管家 21:13). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:14:13.010+08:00. main frozen until DEPLOY RESULT.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: #175 MERGE RESULT 86ae83ea 21:12:41.704; #173 DEPLOY RESULT abf78f66).
+- List (runtime only; docs/tests not deployed): ops/ro-stack/dashboard.mjs (modify, server module, loaded by dashboard node at start) and ops/ro-stack/persistent-agent/web-canary.mjs (modify, imported by dashboard). Same group, restart together. web-observation.mjs is NOT in #175 and is not touched (prod 67AB0980 drift stays).
+- Drift: prod dashboard.mjs EFF59BDD != main parent 47083fb9 blob 736F0498 (prod has other changes). Applied only #175's dashboard.mjs diff (4 hunks, +25/-5, clean apply, node --check OK) onto the prod copy -> stage 85D59195. web-canary.mjs prod A618CF3D == parent, stage = main 3CBC7D36.
+- Backup: E:\codex-task-data\deploys\G8L274B-175\prev\ops\ro-stack\ (dashboard.mjs EFF59BDD, persistent-agent\web-canary.mjs A618CF3D) + 18-table DB dump via backup-tables.ps1 (read-only account) before restart.
+- Restart: graceful signal, Start-ScheduledTask GhostIslandRO-CanonicalDashboard (dashboard-service.ps1 start), detached hidden, target < 1 min; env-name check after; map untouched. No hard kill.
+
 ## 2026-10-15T21:12:41.704+08:00 | G8L-274 | MERGE RESULT Web PR #175 MERGED 05ecaef9
 - G8L-274: MERGE RESULT. Closes MERGE START clog 5ff9a502 / Linear 83221723 (21:10:56.023). Web PR #175 head 0d75908c merged by 專案管家; main = 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:12:41.704+08:00.
 - Runtime files: ops/ro-stack/dashboard.mjs, ops/ro-stack/persistent-agent/web-canary.mjs. Docs/tests not deployed. Single-item deploy follows.
