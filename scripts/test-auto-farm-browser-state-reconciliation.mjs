@@ -128,7 +128,9 @@ assert.match(
 assert.match(webCanarySource, /farmRunning === null/);
 assert.match(webCanarySource, /farmRunning === true/);
 // G8L-273: the title-bar status is exactly 掛機中 / 補給中 / 待機中 and every writer goes through afkStatusLabel.
-assert.equal((appSource.match(/\$\('#status'\)\.textContent = afkStatusLabel\(/g) ?? []).length, 2);
+// G8L-211: the only DOM writer is setAfkStatus, which refuses any other label.
+assert.equal((appSource.match(/setAfkStatus\(afkStatusLabel\(/g) ?? []).length, 3);
+assert.equal((appSource.match(/\$\('#status'\)/g) ?? []).length, 1);
 assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|任務進行中)/);
 {
   const fnSrc = appSource.slice(

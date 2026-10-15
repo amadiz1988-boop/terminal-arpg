@@ -19,7 +19,8 @@ import assert from 'node:assert/strict';
 // (-250 lines; no other app.js change). Previous identity (G8L-268): 7c9ecbad07370e7ed0a52772c6e53aa02f51aad79421900509db3e223d3093fd.
 // G8L-273: re-pinned for the three-state AFK status label (afkStatusLabel; app.js only; now reads derived.supplyPhase, no hub-only guard; standby comes from running=false). Previous identity (G8L-270): fe47c010e82064e277ca1e4aa98599dae6551249b746ec032ef3d60298202f3b.
 // G8L-271: pet feature gates only; previous G8L-273 identity 3710e8f32765ec4b8f291aba32b174cebba3111826fe6e88e5405d47440b2d6b.
-export const G95_APP_SHA256 = '89576c753f6745150c11475f2ea99712156c148026941e8c04fa55c9cd149d53';
+// G8L-211: re-pinned for the /api/state SSE client (poll suspended while the stream is healthy) and the single three-label #status writer (setAfkStatus). Previous identity (G8L-271): 89576c753f6745150c11475f2ea99712156c148026941e8c04fa55c9cd149d53.
+export const G95_APP_SHA256 = 'bf45610a93782a64f5e4bc65922d792d6b316baf24892900a2520de906d28421';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

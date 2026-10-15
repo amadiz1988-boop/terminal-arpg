@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
@@ -252,6 +253,7 @@ import {
   CombatSseRollout,
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
+import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
@@ -303,6 +305,8 @@ const combatSseRolloutPath = join(
   'dashboard',
   'combat-sse-rollout.json',
 );
+// G8L-211: {"enabled": false} turns the state stream off; a missing file means on.
+const stateSseRolloutPath = join(runtime, 'dashboard', 'state-sse-rollout.json');
 const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const publicRoot = join(root, 'public');
@@ -444,6 +448,12 @@ const combatSseRollout = new CombatSseRollout({
 const combatSseBroker = new CombatSseBroker({
   loadFrame: loadCombatSseFrame,
 });
+const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
+const stateSseBroker = new StateSseBroker({
+  loadState: loadStateSsePayload,
+  checkChanges: readStateSseFingerprints,
+});
+persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;
 let publicHealthCache = { at: 0, value: null, pending: null };
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -1071,6 +1081,7 @@ function percentile(values, ratio) {
 function metricDomain(url) {
   const pathname = url?.pathname ?? '';
   if (pathname === '/api/combat-stream') return 'combat-stream';
+  if (pathname === '/api/state-stream') return 'state-stream';
   if (pathname === '/api/events') return 'combat';
   if (/inventory|equipment|item/.test(pathname)) return 'inventory';
   if (pathname === '/api/status-point') return 'stat';
@@ -11115,6 +11126,54 @@ const handleAdminRescueRequest = createAdminRescueRoute({
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 });
 
+// G8L-211: replays the subscriber's own GET /api/state (same cookies, so the
+// same auth) through the normal handler and captures the JSON body.
+async function loadStateSsePayload(viewer) {
+  const chunks = [];
+  const capture = Object.assign(new EventEmitter(), {
+    statusCode: 200,
+    headersSent: false,
+    writableEnded: false,
+    setHeader() {},
+    getHeader() {},
+    removeHeader() {},
+    writeHead(status) { capture.statusCode = status; capture.headersSent = true; return capture; },
+    write(chunk) { chunks.push(Buffer.from(chunk)); return true; },
+    end(chunk) {
+      if (chunk) chunks.push(Buffer.from(chunk));
+      capture.writableEnded = true;
+      capture.emit('finish');
+    },
+  });
+  const request = Object.assign(new EventEmitter(), {
+    method: 'GET',
+    url: `/api/state?${viewer.query}`,
+    headers: { ...viewer.request.headers, accept: 'application/json' },
+    socket: viewer.request.socket,
+  });
+  await handleDashboardRequest(request, capture);
+  const text = Buffer.concat(chunks).toString('utf8');
+  return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
+}
+
+// One statement for every subscribed character, at most every 500 ms and only
+// while a stream is open: the fields behind the AFK label (afkStatusLabel).
+async function readStateSseFingerprints(charIds) {
+  const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
+  const fingerprints = new Map();
+  if (!ids.length) return fingerprints;
+  const output = await sql(
+    `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount) ` +
+      `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
+  );
+  for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
+    const [charId, fingerprint] = line.split('\t');
+    fingerprints.set(Number(charId), fingerprint);
+  }
+  return fingerprints;
+}
+
 async function handleDashboardRequest(request, response) {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
@@ -11694,6 +11753,23 @@ async function handleDashboardRequest(request, response) {
           rawLive,
         ),
       });
+    }
+    if (url.pathname === '/api/state-stream' && request.method === 'GET') {
+      if (!account.characterId || !(await stateSseRollout.enabled()))
+        throw new HttpError(409, 'state_sse_unavailable');
+      const query = new URLSearchParams();
+      query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
+      if (url.searchParams.has('interest'))
+        query.set('interest', String(url.searchParams.get('interest')));
+      stateSseBroker.subscribe({
+        request,
+        response,
+        accountId: account.accountId,
+        characterId: account.characterId,
+        query: query.toString(),
+        headers: securityHeaders,
+      });
+      return;
     }
     if (
       url.pathname === '/api/combat-stream' &&
