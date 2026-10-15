@@ -1,3 +1,7 @@
+## 2026-10-16T03:14:42.307+08:00 | G8L-257 | RESULT d1-build-f798607 built; offline tests 13/15 -> D1 deploy HELD
+
+G8L-257: RESULT d1-build-f798607（START 8eddac3c）。Native main f798607 建好 map E43FB6B5…B4DA、char 835E6D64…F25C，build.json 在 E:\codex-task-data\d1-build-f798607\out。離線測試 13/15 PASS；FAIL：(1) Test-PaRestartRestore 2/41（invalid_intent_quarantines_with_reason、cancelled_supply_stop_survives_restart），(2) recovery-policy 測試腳本 IndexOf 越界（函式簽名變了），(3) gacha offline 11 tests 49 failures（彈藥重量覆寫測試與資料 NoConsume 旗標不符）。未確認是否為 main 既有失敗。依規則 D1 部署暫停，等專案管家裁定；未動正式機。Time: 2026-10-16T03:14:42.307+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:08:59.534+08:00 | G8L-211 | PUSH START #51 wire e5ba7e3
 
 G8L-211: PUSH START：feat/G8L-211-pa-notify-wire 快轉 01235ad → e5ba7e38d29ac76527c6ba0a0fa8448ec32d7506（Astra 修 r51v1a 3M + r51v1b 1M：通知路徑改唯讀不動倉庫、gone 後重新駐留補 full、原地復活補 full 並清 dead）。MSBuild Release x64 EXIT 0；Test-PaNotify 3×9909 FAILED=0；WireSource 77 FAILED=0。push 後開兩份 Sol Ultra 複審（r51v2a 邏輯、r51v2b 效能）。不 force、不合併、不部署、旗標 OFF。Time: 2026-10-16T03:08:59.534+08:00 (Asia/Taipei)
