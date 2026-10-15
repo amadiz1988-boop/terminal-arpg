@@ -1,3 +1,11 @@
+## 2026-10-15T18:03:09.849+08:00 | G8L-271 | START re-integrate PR #166 onto main after #169 (2097db89); keep -g269c; local CI vs main comparison; Sonnet review; READY_FOR_MANAGER_MERGE. No merge. No prod writes.
+- Run: g271-reintegrate-run PID 37092 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g271-reintegrate-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:02:48.1739591+08:00; this START 2026-10-15T18:03:09.849+08:00.
+- Task: merge new main (2097db89 or later) into fix/G8L-271-pets-off (head fad39f19); keep index.html cache param -g269c; PUSH START before push; normal push (no force/rebase); local CI compare vs main preexisting failures (player-tooling, emotion CRLF, KRM import, NATIVE_KIND); fresh Sonnet medium; RESULT READY_FOR_MANAGER_MERGE YES/NO with CI table. Do not merge.
+- DECISIONS: copied top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 17:57/#169-merged re-integrate order.
+- Scope: code/integrate only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:01:50+08:00 | G8L-273 | DEPLOY RESULT G8L273-afk-status-20261015-F: SUCCESS（3 檔上線；dashboard 已重啟）
 - 換檔 18:01:07，舊 PID 40668 正常退出（graceful signal）18:01:11，Start-ScheduledTask（dashboard-service.ps1 start）18:01:11，新 PID 15432 session 0，命令列與舊程序相同。
 - 正式機 SHA（前 12 碼）= stage：dashboard.mjs 22D0B4C08DDE、app.js 4FCECC1738E1、index.html B876421B27F7。
