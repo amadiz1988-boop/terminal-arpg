@@ -1,3 +1,20 @@
+## 2026-10-15T17:05:19+08:00 | G8L-271 | PUSH START pet feature default OFF
+
+- 狀態:product push 與 PR 於本文撰寫時尚未執行(NOT YET EXECUTED)。
+- 分支:fix/G8L-271-pets-off,開工時由最新 origin/main 複製。
+- 基底:3548b5900c297058862526686abed36bcf54f3f7
+- 已知 head:e0443ea762f315f41c7fbfd51670220fedd0410c
+- tree:35bda6ebefb16a4900bb07377ad01bc4f0b8b8a6,13 檔,+296/-14。送審的 staged tree 與已提交 tree 相同。
+- START clog:ee143cce6e3ee06f75e64959f5310ea55f5cac1b
+- START Linear:0a5132c2-19cb-462f-b5c6-528f89b01713
+- 範圍:暫停 Web 寵物功能。單一旗標 G8L_PETS_ENABLED,僅字串 1 啟用,預設 OFF。隱藏系統寵物分頁、設定、同伴、排行(桌面與手機),無玩家端開關。不刪除程式碼、素材、資料,無 DB migration,不改 Native(Native Git 來源 e57b8b821020d3878d73a7e99256c5f32b7dc96b,僅供讀取)。
+- 獨立審查:Claude Code CLI,全新 context,claude-sonnet-5-5 medium,plan 模式,session fa211c35-172a-445e-b9dd-8467c9293bdd,modelUsage 僅 claude-sonnet-5-5,exit 0,VERDICT:CLEAN。四項發現皆 NO_FIX,無待處理的 FIX_MINIMAL 或 RETURN_TO_USER。Cursor CLI 首次嘗試因需要 credits 失敗,未產生審查,之後依核准改用備援 provider。
+- 測試結果:test-pet-feature.mjs 未設旗標 5/5、env=1 5/5(含 20 個 OFF 方法/路徑組合與 20 個 ON pipeline 組合)。桌面 1280x900 與手機 390x844 的 OFF/ON 靜態 fixture PASS,既有 G203 paperdoll 與偏好設定瀏覽器回歸 PASS。master-volume-preferences 7 項 PASS,test-first-load 6 項 PASS。整體與 staged 結構預算 PASS,語法 PASS,diff --check PASS。
+- 限制:Superset 測試 BLOCKED,缺少 skill-ui-assets.json,且該檔在基底 Git tree 同樣不存在,不以其他版本或 prod 檔替代。Production 首頁/API p50 p95、互動、longtask、掉幀皆 NOT_MEASURED。Production 瀏覽器與真人玩家驗證 NOT_RUN。不需線上 CI gate。
+- 作者模型:model=gpt-6.1-sol effort=ultra(取自實際啟動)。本文撰寫:claude-sonnet-5-5 effort medium。
+- 後續:待本則 clog 與相同內容的 Linear 皆寫入成功後,parent 將執行一次 push 並建立 PR,隨後寫 MERGE START 與 RESULT 即停止。
+- 邊界:未存取 Production,未部署,未重啟,未讀取 secrets。
+
 ## 2026-10-15T17:04:33+08:00 | G8L-273 | START g273-afk-three-state
 使用者 17:03／17:04：玩家掛機狀態只顯示三態「掛機中」「補給中」（前往補給或補給中）「待機中」（停止或閒置），顯示在「本次掛機統計」標題列現有狀態位置（現顯示「已停止」處），不新增元素或區塊。專案管家核准為獨立小卡（G8L-270 已於 613b2ded 合併）。只用 /api/state 既有欄位（running、derived.runtimePhase、derived.supplyCycle.stage），不輪詢 controller、不加 timer；若缺補給階段資料先回報。分支 fix/G8L-273-afk-three-state 自 Web main 613b2ded。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行。未碰正式機目錄、3307、8788、/api/health、憑證。
 
