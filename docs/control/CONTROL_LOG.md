@@ -1,3 +1,8 @@
+## 2026-10-15T12:57:51+08:00 MERGE START G8L-255 Web PR #131 (terminal-arpg) tool path fixes + CI path check
+- Head 2f8639cf981fb60bc8a047ed4e8a4a88560d80c0 (fix/G8L-255-tool-paths), verified unchanged via GitHub connector just before this entry; base main.
+- Queued after Native #20 (MERGE START 6c71c154, not yet merged at write time); 專案管家 merges one by one (no gh pr merge).
+- No deploy in this step. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:57:31+08:00 MERGE START G8L-235 Native PR #20 (ghost-island-rathena) gacha adapter
 - Head 624af53ceda6d4612843a6886b516c062e20d9bd (feat/G8L-235-gacha-adapter), verified unchanged via GitHub connector just before this entry; mergeable=true, base main.
 - Order: #20 -> Web #131 -> Native #28, one at a time; 專案管家 merges (no gh pr merge). Standing grant t452u/t453u.
