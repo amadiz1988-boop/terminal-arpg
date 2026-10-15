@@ -13,7 +13,7 @@ const escapeSql = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
 await t('new character SQL: South Gate spawn, Hub save point, no first-job target, one direct-farm marker', () => {
   const sql = newCharacterSql({ accountId: 9, name: "Ab'c", hair: 99, hairColor: -1, sex: 'F', now: 5, escape: escapeSql }).join('\n');
-  assert.match(sql, /'prt_fild08',170,375,'g8l_hub',19,16,'F'\)/);
+  assert.match(sql, /'prt_fild08',170,375,'g8l_hub',19,16,'F',8888\)/);
   assert.match(sql, /'Ab\\'c'/); assert.match(sql, /,42,0,'prt_fild08'/);
   assert.doesNotMatch(sql, /terminal_target_job|terminal_onboarding|iz_int|quest/i);
   assert.equal(sql.match(new RegExp(DIRECT_FARM_GRANT + "'", 'g')).length, 1);

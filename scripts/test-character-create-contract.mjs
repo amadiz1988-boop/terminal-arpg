@@ -55,21 +55,36 @@ let checks = 0;
   await create(account, '鬼島勇者', 3, 2, 'F', 'mage');
   const insert = writes.find((statement) => statement.includes('INSERT INTO \`char\`'));
   assert.ok(insert, 'character insert missing');
-  const values = insert.slice(insert.indexOf('VALUES (') + 8).split(',');
+  const values = insert.match(/VALUES \(([^)]+)\);/)[1].split(',');
+  const columns = insert.match(/INSERT INTO `char` \(([^)]+)\)/)[1].split(',');
+  assert.equal(values[columns.indexOf('zeny')], '8888', 'new Novice starts with 8,888 Zeny');
+  assert.equal(values[columns.indexOf('class')], '0', 'new character is a Novice');
+  const items = [...writes.join('\n').matchAll(/INSERT INTO inventory \(char_id,nameid,amount,equip,identify\) SELECT char_id,(\d+),(\d+),(\d+),1 FROM `char` WHERE account_id=501 AND char_num=0;/g)]
+    .map((row) => row.slice(1).map(Number));
+  assert.deepEqual(items, [[1201, 1, 2], [2301, 1, 16], [501, 88, 0], [601, 8, 0], [602, 8, 0]],
+    'exact starter kit: equipped Knife and Cotton Shirt, three unequipped consumable stacks');
+  assert.equal(writes.join('\n').match(/'renewal_novice_kafra_tickets'/g)?.length, 1,
+    'retain the existing marker so startup does not add legacy Kafra tickets');
   assert.equal(values[16], '48', 'status_point must follow rAthena start_status_points');
   assert.deepEqual(values.slice(6, 12), ['1', '1', '1', '1', '1', '1'], 'six stats start at 1');
   // G8L-108: no first-job aspiration is stored; the character starts outside the South Gate.
   assert.ok(!writes.some((s) => s.includes('terminal_target_job')), 'no aspiration stored');
-  assert.ok(insert.includes("'prt_fild08',170,375,'prontera',150,33"), 'South Gate spawn');
-  checks += 4;
+  assert.ok(insert.includes("'prt_fild08',170,375,'g8l_hub',19,16"), 'South Gate spawn and Hub save point');
+  checks += 8;
 }
 await rejects(harness().create(account, '鬼島傳說鬼島傳說', 1, 0, 'M', 'mage'), '角色名稱過長'); checks += 1;
 await harness().create(account, '鬼島傳說鬼島傳', 1, 0, 'M', 'mage'); checks += 1; // 7 CJK = 21 bytes
 await rejects(harness().create(account, 'Server', 1, 0, 'M', 'mage'), '角色名稱為系統保留字'); checks += 1;
 await rejects(harness().create(account, 'ab cd', 1, 0, 'M', 'mage'), '角色名稱需為'); checks += 1;
 await harness().create(account, 'NoJob', 1, 0, 'M'); checks += 1; // no aspiration required (G8L-108)
-await rejects(harness({ accountChars: '77' }).create(account, 'Second', 1, 0, 'M', 'mage'), '此帳號已有角色'); checks += 1;
-await rejects(harness().create({ ...account, characterId: 9 }, 'Second', 1, 0, 'M', 'mage'), '此帳號已有角色'); checks += 1;
+for (const [h, existingAccount] of [
+  [harness({ accountChars: '77' }), account],
+  [harness(), { ...account, characterId: 9 }],
+]) {
+  await rejects(h.create(existingAccount, 'Second', 1, 0, 'M', 'mage'), '此帳號已有角色');
+  assert.equal(h.writes.length, 0, 'existing characters receive no Zeny, items or grant writes');
+  checks += 2;
+}
 await rejects(harness({ nameTaken: '12' }).create(account, 'Taken', 1, 0, 'M', 'mage'), '角色名稱已被使用'); checks += 1;
 {
   const { create, writes } = harness({ delayMs: 40 });
