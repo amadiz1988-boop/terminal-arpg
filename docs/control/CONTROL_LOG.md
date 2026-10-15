@@ -1,3 +1,7 @@
+## 2026-10-15T22:59:13.611+08:00 | G8L-112 | PUSH START g112-admission-r2
+
+G8L-112: PUSH START g112-admission-r2。fast-forward push fix/G8L-112-admission-test 3d97d291 -> 09160772（PR #187）。僅測試檔：pa-command-wakeup 注入 EMOTION_ACTIONS；service-entry-web 失敗為 #178（046599b6）改 app.js 未同步 G95 pin，重新 pin dc73d43c…（附前值與原因）；service-entry-messages 無 --native-root 時明確 SKIP Native 段並印原因，Web 段照跑。根因皆為測試未同步，非產品碼 bug。本機：admission 21/21、web 56/56、context 38/38、error-frame 3/3、pa-command-wakeup 14/0（1 既有 skip）、pet-feature 5/5、public-chat 1/1、game-glass 9/9、messages PASS（無 native 時 SKIP；帶 native checkout 全 PASS codes=56）。Time: 2026-10-15T22:59:13.611+08:00。
+
 ## 2026-10-15T22:59:05.930+08:00 | G8L-112 | NOTE 容量保護明文例外（g112-auction-bg-run stage）
 G8L-112: NOTE。專案管家 22:55 明文給例外：C 槽剩 87.8GB（freeBytes=87,769,055,232，門檻 107,374,182,400）對本次 stage（22 檔、51,926,082 bytes）足夠，g112-auction-bg-run 的 stage 複製可以執行，不受 storage-budget-guard FREE_RESERVE（BLOCKED 22:50:19）阻擋。例外只限這一次 stage。部署仍排在 Native #44 之後。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:59:05.930+08:00 (Asia/Taipei).
 
