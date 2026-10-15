@@ -1,3 +1,13 @@
+## 2026-10-15 14:18:33 UTC+8 | G8L-211 | MERGE START：#120 CLEAN 9dc09e10 READY_TO_MERGE
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 MERGE START，STATUS=READY_TO_MERGE。
+PR #120 https://github.com/amadiz1988-boop/terminal-arpg/pull/120；分支fix/G8L-211-fallback-poll-floor；遠端exact head 9dc09e10e5ea751d775c2db7948cc6709cf22f17。已合併main 246d72c4，再合併404815a8；registry衝突保留G255的工具路徑/Native來源連結與G211 fallback期限。GitHub connector對9dc回報mergeable=true。
+Fresh-context證據鏈：ef9fc789完整六檔CLEAN；a85edd32語音main整合找到VOICE_ACTION fixture binding一項FIX_MINIMAL，9dc僅補正式import與VM binding；最後全新context對9dc的delta複審CLEAN，獨立重播wake 14 PASS/1 SKIP/0 FAIL。所有finding均有處置。
+使用者 08:49 授權，以本機 CI 代替。a85完整14組CI為11組PASS/3FAIL，9dc只改測試binding，受影響wake已由作者與獨立reviewer重播PASS，其他有效CI沿用。剩餘兩項為main既存：Player tooling聊天definition、KRM source closure（三個system/voice/config entry）。main隔離重現，列NO_FIX，本卡新增失敗0。完整CI沒有對9dc重新全跑，Hosted沒有填PASS。原始證據於g211-deploy-run/evidence/main404，review-final-9dc.md。
+現在請專案管家依本機CI替代授權合併#120；本執行者不呼叫gh pr merge、不自行合併、不推main、不force。RESULT.md標READY_TO_MERGE。合併後依原授權每兩分鐘查狀態並接部署。
+g197 A已在線且釋放RESTART-LOCK。部署前置：Native正式bb16e82a加G211單項增量已在4abaede完成Release x64與直接回歸，hash f5e879bb3f3a95faaf59f72478e198d2e822c6820a527643f7b1b2594294426d；正式現況加G211的7檔候選已列manifest並通過source保留檢查，尚未部署。沒有把source READY當成Production完成。
+150111八項量測仍持續補足，能力點5筆A/B中位426/869ms。GM測試條件入口403 fixture_identity_rejected已交管家協調；不改其他角色、不估值。後續完成單項備份/啟停/五埠/health/實際環境名稱/OAuth，再用同方法後測並回報完整缺測與對照。
+
 ## 2026-10-15T14:17:56+08:00 NOTE G8L-197 專案管家 14:13：A 項驗收改為只測彩虹橋，真實登入由使用者自己做
 - g197-supply-fix-run 用 150111 測彩虹橋「需要補給」「不需要補給」各一次並附截圖。不做 Google／Discord 真實登入，使用者會用自己的帳號登入。已寫入 g197-supply-fix-run DECISIONS。Runner: Grok Bot executor subagent。
 
