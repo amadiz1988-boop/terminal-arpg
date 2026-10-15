@@ -1,3 +1,7 @@
+## 2026-10-16T04:19:13.356+08:00 | G8L-257 | MERGE START PR #204 a21b0d4d
+
+G8L-257: MERGE START PR #204 head a21b0d4d（fix/G8L-257-auction-allowlist：stack.config.psd1 PersistentAgentServiceNpcAllowlist 追加 G8L_HubAuction + 測試）。低階獨立審查 CLEAN；本機 CI 代替（使用者 08:49 授權）。無開啟中的 DEPLOY/MERGE START。不部署（需 map restart，D2 HOLD）。Time: 2026-10-16T04:19:13.356+08:00 (Asia/Taipei)。
+
 ## 2026-10-16 04:18:02 UTC+8 | G8L-257 | RESULT auction-allow
 不確定事項：正式供給 UI 30.0% 缺同次 payload／正式 bytes，UNKNOWN；完整 CI 未綠；部署 D2 HOLD。
 工作：service NPC allowlist 尾端追加 G8L_HubAuction；更新落後 refine／Merchant 契約；重量案例 8100/26300 實際格式化 30.8%，補回歸，未改 UI。
