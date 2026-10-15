@@ -1,3 +1,8 @@
+## 2026-10-15T19:42:45.8475316+08:00 | G8L-171 | PUSH START g-gacha-banner-fix-run branch
+- 推送 fix/G8L-171-gacha-banner 至 origin，head=d4326e1943fd14f722c97b0bc1211c2b93578964，base=d8c382822c1ee527a702bbc876070ad21dcf557a。僅 Web 公告及測試，後續開 PR 至 main 並停止；不合併、不部署。
+- API available、draw/redeem admission 與選定機台 reason 分別驅動公告；decisionSource 不參與開放判斷。回歸 37 PASS / 1 SKIP；語法、入口、結構、diff 檢查 PASS。全庫 npm test/lint 因缺少 vitest/oxlint 為 BLOCKED。
+- Fresh Claude Code CLI claude-sonnet-5-5 medium review=CLEAN，無未處置範圍內 finding。author=gpt-6.1-sol ultra。Production/DB/Native 寫入、部署、restart 均為零；正式 Browser/Player 驗收 NOT_RUN。
+
 ## 2026-10-15T19:42:11.602+08:00 | G8L-171 | NOTE ACCEPTANCE G8L171-costume-20261015-C (option b, test char 150119 player screens): PARTIAL, pulls BLOCKED by currency
 - G8L-171: NOTE acceptance after DEPLOY RESULT d44dd3f0. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:42:11.602+08:00. Screenshots (box) /workspace/g171-costume-accept/.
 - PASS: all 7 machine tabs open on desktop 1280 and phone 390 (m1..m7-*.png); costume lock gone, each shows 抽 1 次 5 / 抽 10 次 50; /api/gacha all 7 reason GACHA_INSUFFICIENT_CURRENCY (no GACHA_COSTUME_LOCKED); machine images load (0 broken).
