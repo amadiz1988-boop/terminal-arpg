@@ -76,6 +76,24 @@ export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value
 const fingerprintParts = (value) =>
   value && typeof value === 'object' ? { legacy: value.legacy ?? null, full: value.full ?? null } : { legacy: value ?? null, full: value ?? null };
 
+// A full is built from two position sources: the Native mirror (exact only as of the last full/position delta,
+// so it can still hold the entry coordinate) and the /api/state body (live status export). The newer sample wins
+// and `pt` names its time, so a safety-net full never carries a coordinate older than one already shown.
+export function freshestPosition(mirror, body) {
+  const f = mirror.f ?? {}, changed = mirror.changedAt ?? {}, d = body?.derived;
+  const hasMirror = Number.isFinite(Number(f.x)) && Number.isFinite(Number(f.y));
+  const mirrorAt = hasMirror ? Math.max(...['x', 'y', 'map'].map((key) => Number(changed[key] ?? mirror.updatedAt ?? 0))) : null;
+  const bodyAt = Number(d?.updatedAt ?? d?.freshness?.authoritativeAt);
+  const usable = d && Number.isFinite(Number(d.playerX)) && Number.isFinite(Number(d.playerY)) && Number.isFinite(bodyAt) && (f.map === undefined || d.map === f.map);
+  if (usable && (!hasMirror || bodyAt > mirrorAt)) return { f: { ...f, x: Number(d.playerX), y: Number(d.playerY) }, state: body, pt: bodyAt };
+  let state = body;
+  if (usable && (Number(d.playerX) !== Number(f.x) || Number(d.playerY) !== Number(f.y))) {
+    state = { ...body, derived: { ...d, playerX: f.x, playerY: f.y } };
+    if (body.character) state.character = { ...body.character, x: f.x, y: f.y };
+  }
+  return { f, state, pt: mirrorAt ?? undefined };
+}
+
 const parseEventId = (value) => {
   const match = /^([^:\s]+):(\d+)$/.exec(String(value ?? '').trim());
   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
@@ -342,7 +360,8 @@ export class StateSseBroker {
     viewer.lastSuccessAt = this.clock();
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, f: mirror.f, reason, ...(viewer.body ? { state: viewer.body } : {}) } }));
+    const position = freshestPosition(mirror, viewer.body);
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...(viewer.body ? { state: position.state } : {}) } }));
   }
 
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
@@ -544,7 +563,8 @@ export class StateSseBroker {
     viewer.hash = hash;
     this.metrics.frames += 1;
     this.metrics.fulls += 1;
-    const data = { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, ts: this.clock(), reason, f: mirror.f, state: body };
+    const position = freshestPosition(mirror, body);
+    const data = { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, ts: this.clock(), pt: position.pt, reason, f: position.f, state: position.state };
     viewer.fullId = `${mirror.epoch}:${mirror.seq}`;
     this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
     return true;

@@ -84,6 +84,8 @@
     };
   }
 
+  const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
@@ -140,14 +142,28 @@
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
           if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          // A safety-net/resume full of the same epoch and map whose position is older than the one already
+          // shown (the mirror still holds the entry coordinate) must not move the character back.
+          const shown = hot?.derived;
+          const pt = Number(data.pt);
+          const sameMap = data.f?.map === undefined || data.f.map === shown?.map;
+          const keep = positionAt !== null && cid === data.cid && epoch === data.epoch && sameMap && !(pt >= positionAt) && Number.isFinite(Number(shown?.playerX));
+          const keptPosition = keep ? { map: shown.map, x: shown.playerX, y: shown.playerY, at: positionAt, version: positionVersion } : null;
           gone = false; trusted = true;
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
-          if (data.state) fullState(data.state, data);
-          noteCycles(data.f ?? {});
-          const projected = project(data.f ?? {}, cid, getState(), true);
+          let body = data.state, f = data.f ?? {};
+          if (keep) {
+            f = omit(f, ['x', 'y']);
+            if (body) body = { ...body, ...(body.derived ? { derived: omit(body.derived, ['playerX', 'playerY']) } : {}), ...(body.character ? { character: omit(body.character, ['x', 'y']) } : {}) };
+          }
+          if (body) fullState(body, data);
+          noteCycles(f);
+          const projected = project(f, cid, getState(), true);
           remember(projected, true);
+          if (keptPosition) { adoptPosition(keptPosition.map, keptPosition.x, keptPosition.y, keptPosition.at); positionVersion = keptPosition.version; }
+          else positionAt = Number.isFinite(pt) ? pt : null;
           apply(projected, { type, seq: last });
           return 'full';
         }
