@@ -1,3 +1,15 @@
+## 2026-10-15T22:29:15.699+08:00 | G8L-171 | DEPLOY START G8L171-gacha178-20261015-H gacha fixes (#178, main 046599b6): 5 static browser files, no restart
+- G8L-171: DEPLOY START G8L171-gacha178-20261015-H（專案管家 22:27 指派）。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:29:15.699+08:00 (Asia/Taipei). main frozen until DEPLOY RESULT.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (#178 MERGE START 53aa5211 closed by MERGE RESULT 6f7d0bf2; last DEPLOY RESULT G8L271-pets-hide 22:02:56).
+- List (all modify, static browser files served by dashboard; no restart per skill step 6):
+  1) ops/ro-stack/dashboard/app.js — World Tree return (?return=world-tree). Prod 7C65AE42 has drifted from main parent (pets port G8L271); staged = prod + #178 hunk only (git apply, 28+/3-) -> AB8F9B5A.
+  2) ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs — close to /?return=world-tree. Prod 3534843D = parent content (CRLF only) -> main blob A2AFA3C4.
+  3) ops/ro-stack/dashboard/poc/gacha-v1/app.js F6348581 -> 24B32CA7 (sound/light orbs via existing card-synthesis-effects.mjs, token-shortage notice, X close).
+  4) ops/ro-stack/dashboard/poc/gacha-v1/live.html E537881E -> FB85DB63 (?v=g171-v2).
+  5) ops/ro-stack/dashboard/poc/gacha-v1/styles.css 74340BCB -> 34D477D7.
+  Group: 3+4+5 together (versioned imports); 1+2+3 together (return flow). Not deployed: poc/gacha-v1/index.html (preview only, ABSENT on prod), preview-server.mjs (preview only), scripts/* tests. Dependencies already on prod: card-synthesis-effects.mjs (exports BBCardEffects, primeCardSynthesisSound), audio-prefs.mjs, public/ro/client/effects/bbonline-card-synthesis.
+- Backup: E:\codex-task-data\deploys\G8L171-gacha178-20261015-H\prev\<relative path> (5 files). Rollback: copy prev back (no restart).
+
 ## 2026-10-15T22:28:06.314+08:00 | G8L-171 | START g177-fix-run
 
 G8L-171: START g177-fix-run。修正 Web PR #177 審查 47aec16d：F1 HIGH hold-repeat 計時器不停、F2 redeemBatch 例外未攔截、F3 舊訊息當停止原因、F4 測試未涵蓋新畫面（另 F5 LOW 鍵盤 Enter/Space）。先在自有分支 rebase 到 main 046599b6（#178）解決 gacha app.js 重疊，推送時以 merge main 進分支呈現，不 force push。重拍桌機 1280／手機 390 DPR3 截圖至 box /workspace/g171-exchange-ui/final2/。不合併、不部署、不讀 prod、不連 prod DB。
