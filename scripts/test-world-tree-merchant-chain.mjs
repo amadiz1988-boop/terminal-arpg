@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {inspectHubPackageTargets} from '../ops/ro-stack/krm-rollover-admission.mjs';
-import {KRM} from '../ops/ro-stack/krm-release-identity.mjs';
 import {SERVICE_HUB_MAP, SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 
 // World Tree merchant chain (offline). Proves the repo-local chain from the Web
@@ -15,13 +12,13 @@ import {SERVICE_HUB_MAP, SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-
 //      Native hub header and the KRM hub overlay.
 //   2. The Native hub package is materialized offline (tools/shared-service-hub/
 //      build.py) into a temporary directory.
-//   3. The real KRM overlay (inspectHubPackageTargets) is applied to the repo
-//      stack.config.psd1; the effective map/NPC/item allowlists must cover
+//   3. The current repo stack.config.psd1 (or supplied effective config)
+//      map/NPC/item allowlists must cover
 //      g8l_hub, G8L_HubMerchant and every service-item-ids.txt id. An item
 //      allowlist equal to [501] fails.
 //
 //   node scripts/test-world-tree-merchant-chain.mjs --native-root <ghost-island-rathena checkout>
-//     [--effective-config <psd1>]  check an operator-supplied effective config copy instead of the overlay result
+//     [--effective-config <psd1>]  check an operator-supplied effective config copy instead of the repo config
 //     [--base-url <url> --cookie <cookie>]  read /api/merchant and require at least one equipment offer
 //
 // Never reads a production directory: paths containing "production" are refused.
@@ -104,21 +101,9 @@ try {
   if (effectiveConfigPath) {
     effective = read(effectiveConfigPath); source = 'OPERATOR_EFFECTIVE_CONFIG';
   } else {
-    // Real overlay over a scratch root: only the two import files it merges into.
-    const root = path.join(temp, 'root'), prefix = path.join(root, '.local/ro-stack/rathena');
-    fs.mkdirSync(path.join(prefix, 'conf/import'), {recursive: true});
-    fs.mkdirSync(path.join(prefix, 'npc'), {recursive: true});
-    fs.writeFileSync(path.join(prefix, 'conf/import/map_conf.txt'), '// scratch\n');
-    fs.writeFileSync(path.join(prefix, 'npc/scripts_custom.conf'), '// scratch\n');
-    const manifest = path.join(packageRoot, 'manifest.json');
-    const planned = inspectHubPackageTargets(root, {
-      schema_version: 'krm-hub-package-v1', package_root: packageRoot,
-      // Contract label only: the bytes come from --native-root; this check
-      // proves allowlist coverage, not release provenance.
-      native_git_sha: KRM.native.accepted_source_sha,
-      manifest_sha256: createHash('sha256').update(fs.readFileSync(manifest)).digest('hex'),
-    }, fs.readFileSync(path.join(repo, 'ops/ro-stack/stack.config.psd1')));
-    effective = planned.bytes.toString('utf8'); source = 'REPO_KRM_HUB_OVERLAY';
+    // Main already contains the Hub allowlists; do not replay the retired
+    // first-admission overlay against an already-admitted config.
+    effective = read(path.join(repo, 'ops/ro-stack/stack.config.psd1')); source = 'REPO_CONFIG';
   }
   await check(`effective allowlists cover g8l_hub, G8L_HubMerchant and every service item (${source})`, async () => {
     const maps = allowlist(effective, 'PersistentAgentServiceMapAllowlist');
@@ -130,10 +115,14 @@ try {
     const itemSet = new Set(items), missing = ids.filter((id) => !itemSet.has(id));
     assert.deepEqual(missing, [], `ITEM_ALLOWLIST_MISSING ${missing.length}/${ids.length}`);
   });
-  await check('repo base config alone is rejected (guards the [501] regression)', async () => {
+  await check('repo base config admits the Hub merchant, Auction and every service item', async () => {
     const base = read(path.join(repo, 'ops/ro-stack/stack.config.psd1'));
-    assert.deepEqual(allowlist(base, 'PersistentAgentServiceItemAllowlist', true), [501]);
-    assert.ok(!allowlist(base, 'PersistentAgentServiceMapAllowlist').includes(SERVICE_HUB_MAP));
+    const baseItems = new Set(allowlist(base, 'PersistentAgentServiceItemAllowlist', true));
+    assert.ok(ids.every(id => baseItems.has(id)), 'BASE_SERVICE_ITEMS_MISSING');
+    assert.ok(allowlist(base, 'PersistentAgentServiceMapAllowlist').includes(SERVICE_HUB_MAP));
+    const baseNpcs = allowlist(base, 'PersistentAgentServiceNpcAllowlist');
+    assert.ok(baseNpcs.includes('G8L_HubMerchant'));
+    assert.equal(baseNpcs.filter(name => name === 'G8L_HubAuction').length, 1);
   });
 
   if (baseUrl) {
