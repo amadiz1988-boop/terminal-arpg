@@ -1,3 +1,11 @@
+## 2026-10-15T21:15:29.3577439+08:00 | G8L-171 | START g171b-native-run G8L-171-B
+
+G8L-171: START g171b-native-run G8L-171-B. Native storage-source gacha exchange fix under G8L-171 as 171-B per 專案管家 21:13. Bug: remote token exchange of cards from STORAGE (account 2000181 storage rows 385–388, char 150119) rejected with GACHA_SOURCE_EQUIPPED though equip=0; backpack exchange works. Fix source check per original flow (storage source allowed; equipped check only for inventory equip flags). Fresh worktree from Native origin/main (NOT g232); branch fix/G8L-171-B-storage-exchange; own PR. Joins combo with Native #45 and 211-B. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no restart, no DB write.
+
+Model: gpt-6.1-sol ultra; review claude-sonnet-5-5 medium via Claude Code CLI. Effort: ultra. Start time: 2026-10-15T21:15:29.3577439+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g171b-native-run
+Evidence: E:\codex-task-data\clog-g171-storage-exchange-note.md (clog NOTE e5876741; box /workspace/g171-accept/).
+
 ## 2026-10-15T21:15:17.221+08:00 | G8L-274 | DEPLOY RESULT G8L274B-web175-20261015-G: SUCCESS (#175 live; graceful dashboard restart ~5 s, map untouched)
 - G8L-274: DEPLOY RESULT. Closes DEPLOY START clog 6fbbd546 / Linear a2a89487 (21:14:13.010). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:15:17.221+08:00. main unfrozen.
 - Files (verified): ops/ro-stack/dashboard.mjs EFF59BDD -> 85D59195 (prod copy + only #175 diff); ops/ro-stack/persistent-agent/web-canary.mjs A618CF3D -> 3CBC7D36. web-observation.mjs untouched. Backup E:\codex-task-data\deploys\G8L274B-175\prev\ + DB 18 tables db\20261015T211435-dec69448...\tables.sql (441924 bytes, sha256 22b53372).
