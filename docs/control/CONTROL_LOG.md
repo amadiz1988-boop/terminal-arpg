@@ -1,3 +1,7 @@
+## 2026-10-15 12:42:06 UTC+8 | G8L-102 | NOTE g102-appjs-budget-run 已停止
+
+g102-appjs-budget-run 跟 G8L-252 重複，專案管家決定保留 252，已停止。12:40 寫 DECISIONS STOP，60 秒未停，只結束本窗自己啟動的 launcher 26912 / codex.exe 15308 程序樹。分支 fix/G8L-102-appjs-budget 未 push，未開 PR，未刪分支。
+
 ## 2026-10-15 12:41:40 UTC+8 | G8L-102 | START 推送 app.js 結構預算最小修正
 
 執行者：g102-appjs-budget-run，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏。
