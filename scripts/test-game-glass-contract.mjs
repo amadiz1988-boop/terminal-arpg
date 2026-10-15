@@ -68,7 +68,7 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
   // G8L-268: game-glass.css cache identity moves with its bytes: G8L-201 #119 (glass-g201-popup-v1), G8L-236 #117 (-g236-v3),
   // G8L-203 #138 (-g203m), G8L-117 #151/#153 (-g117r38); earlier glass-g111-mobile-v2 came from G8L-111 integration b0a79383.
-  assert.ok(html.includes('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a-g269b'));
+  assert.ok(html.includes('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38-g269a-g269b-g269c'));
   // G8L-108 changed only the mobile nav assets; their cache identities move with their bytes.
   assert.ok(html.includes('/mobile-nav.js?v=g243-v1')); assert.ok(html.includes('/mobile-nav.css?v=g243-v1'));
   assert.ok(!/mobile-nav\.(js|css)\?v=glass-v1/.test(html));
