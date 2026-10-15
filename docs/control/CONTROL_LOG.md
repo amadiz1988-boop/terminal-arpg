@@ -1,3 +1,6 @@
+## 2026-10-15T23:35:06.304+08:00 | G8L-257 | RESULT g180-fix-run: PR #180 CLEAN and pushed fc0d182e
+- G8L-257: RESULT. Closes START 988c7c88 / PUSH START 2d5e5591. Normal fast-forward push 25644214..fc0d182e (first attempt transiently rejected, retried unchanged, no force); ls-remote = fc0d182ed09ec8dfaea336277a817af17d042baa. Review CLEAN (claude-sonnet-5-5 medium). Eden gates original values kept: eden-equipment-no-upper-level.patch S_Quest1 BaseLevel < 20, S_Quest2 BaseLevel < 33; eden-equipment40-no-upper-level.patch S_Quest3 BaseLevel < 50 (PR had >=12 / >=26 / >=40). Those two patches are now no-ops (follow-up: drop them unless needed). Deploy-time gate: git apply --check of persistent-agent.patch on the pinned rAthena base. Ready for merge queue; no MERGE START by me. Full timestamp 2026-10-15T23:35:06.304+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:34:47.547+08:00 | G8L-211 | MERGE RESULT Web PR #185 MERGED 1e651fa7
 - main 1e651fa76cf5bc660b3729db91f50faaf84217fc (merge of head fc7eba02 onto 6dcc39f2) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #185 (3 files per swap list), then #183-tool acceptance.
 
