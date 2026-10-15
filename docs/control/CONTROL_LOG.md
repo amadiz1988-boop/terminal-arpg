@@ -1,3 +1,13 @@
+## 2026-10-15T16:50:05.1431731+08:00 | G8L-229 | MERGE START g-agents-deploy-doc-run
+- MERGE START 交管家：PR https://github.com/amadiz1988-boop/terminal-arpg/pull/162 已建立，OPEN、非 draft，base main，head docs/G8L-229-agents-deploy-steps @ b9d9cfe30248e7c4b1998dfa9429c24788d883f4。本窗未執行合併，不使用 gh pr merge；由 Grok Bot／專案管家決定與執行。
+- 產品分支僅 push 一次且成功，ls-remote 核對 head 完整 SHA 一致，工作樹乾淨，無未推送產品變更。main 在開 PR 時已前進至 8f1f24c0bf97e62aa6c99a65f6e34b40a066b0b2（#161）；其 AGENTS.md 相對本次基準無差異，merge-tree 預演 exit=0，tree 97adf93ca6f5c4ed1c20a064b80564d47a1e291c，未建立合併提交。
+- 文件範圍只有 AGENTS.md 原單項部署章節，+13/-10，共400行；九步涵蓋檔案理由／缺檔停報、最小備份、正式副本增量 patch、必要優雅重啟、一分鐘五埠與 /api/health、DEPLOY START/RESULT + Linear、smoke 分離、未結案 DEPLOY START／RESTART-LOCK 序列檢查；astra 補充與既有環境規則保留。
+- 實作 model=gpt-6.1-sol effort=ultra；fresh-context review model=claude-sonnet-5-5 effort=medium，Claude Code session 309d0b83-32d2-4f98-91f2-906cb24aa33d，exit=0，modelUsage 僅 Sonnet，VERDICT: CLEAN。兩條 finding 全為 NO_FIX，有理由且無待修功能缺陷；Cursor 額度錯誤證據保留，未用 Opus。
+- TESTS：diff --check、structure budget（400行、violations=0）、staged commit hook、deploy-v2 相對連結 PASS；既有 structure regression 11/11 PASS。Online CI 不作 gate。SOURCE DOCS PASS；LIVE_ACCEPTANCE／Browser=NOT_RUN，Production=NOT_ACCESSED。
+- 已同步 START clog c9024427e0f7301e6c1f844c7299a8340d636183 / Linear 9ef91781-5788-45a8-8868-389404361d32；PUSH START clog b741e42171f2c445bc006131b687c96a09731ae3 / Linear 34360a0b-de15-4094-9c13-57886bb25413。本筆已查重，clog 推送成功後才同文留言 Linear。
+- 依 DECISIONS 最新16:47與16:39，本窗不存取正式機、不部署、不啟停、不寫 DB、不改 GM、不讀秘密、不 kill、不推 main、不 force push、不 rebase、不合併、不刪分支。review、clog原文及未入版 RESULT.md 留本 run；產品分支1條，共用control-log另計，全專案進行中分支總數未確認。
+- 下一步：本筆 Linear 同文成功後寫 RESULT.md（全部 clog SHA、Linear id、已做與未做），STOP 等管家合併；本任務不進部署佇列，不操作 G8L-211 與其他在途 Browser 驗收。
+
 ## 2026-10-15T16:48:25.1930107+08:00 | G8L-105 | START g105-stage-run
 - model=gpt-6.1-sol effort=ultra; full timestamp=2026-10-15T16:48:25.1930107+08:00. User-directed stage-only run; fresh-context review claude-sonnet-5-5 medium, no Opus.
 - DECISIONS 2026-10-15 16:47 read: deploy serialization 211 -> 105 immediately after 211 -> auction G8L-112 -> 171 -> 263 -> 261 -> 231 -> 257 G1; windows stage/code only.
