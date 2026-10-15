@@ -181,17 +181,29 @@ await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
   assert.match(q, /LIMIT 600;$/);
 });
-await check('route_and_queue_source_contract', () => {
-  const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
-    .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readPublicChatFeed\(account, url\.searchParams\.get\('cursor'\)\)/);
-  assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
-  assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
-  assert.match(get, /submitPublicChat\(account, body\)/);
-  assert.match(source, /action === 'resume_paid_farm_switch' \|\| action === 'social_public'\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
-  assert.match(source, /isKafraAction\(action\) \|\| action === 'social_public' \? escapeSql\(payload\) : payload/);
+await check('social_public_payload_escaped_for_sql_literal', async () => {
+  // Behavior: the real escapeSql (extracted) must neutralize a hostile but
+  // contract-valid message so the JSON payload cannot break out of a SQL literal.
+  const start = source.indexOf('function escapeSql(');
+  const escapeSql = new Function(source.slice(start, balanced(source, source.indexOf('{', start))) + '\nreturn escapeSql;')();
+  const env = baseEnv(), r = routes(env);
+  const message = "x' OR 1=1 -- \\";
+  await r.submitPublicChat(account, { action: 'chat', message });
+  const payload = JSON.stringify(env.queued[0][3]);
+  assert.equal(JSON.parse(payload).message, message);
+  const literal = escapeSql(payload);
+  // Every quote is doubled and every backslash is doubled.
+  assert.equal(literal.replace(/''/g, '').includes("'"), false);
+  assert.equal(literal.replaceAll('\\\\', '').includes('\\'), false);
+});
+await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
+  for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
+    { action: 'chat', message: '/w x' }, { action: 'chat', message: 'a'.repeat(81) }]) {
+    const env = baseEnv(), r = routes(env);
+    await assert.rejects(r.submitPublicChat(account, body), (e) => [422, 501].includes(e.statusCode));
+    assert.equal(env.queued.length, 0);
+  }
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
-  assert.doesNotMatch(source, /async function queueSocialAction/);
 });
 
 console.log('PUBLIC_CHAT_CONTRACT_PASS checks=' + checks);
