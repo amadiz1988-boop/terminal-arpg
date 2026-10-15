@@ -1,3 +1,6 @@
+## 2026-10-15T14:19:55+08:00 MERGE RESULT G8L-239 Web PR #143 (terminal-arpg) 全服聊天＋系統鏡射去重: MERGED as bf9e8ab6 (PR head 934e2e3d); Web main is now bf9e8ab6. Per 專案管家.
+- Closes MERGE START 3dcece5d / Linear fcf25fa2 and START 11:22:55. 全服聊天旗標維持關閉，待 Native 上線與 prod is_test 實測。#144 表情接著同步。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:19:54+08:00 NOTE G8L-197 專案管家 14:18：oauth-303-spec-run 插入「新手上線測試」，排在 G8L-254 前
 - 正式機、新測試帳號：註冊 → 進創角 → 創角成功 → 自動進南門並開始掛機；每步截圖＋計時。斷掉就回報斷點與原本預期流程，不修。帳號標 is_test=1，帳密只放 C:\Users\Administrator\.ro-secrets\，不印。遵守同 IP 每小時 5 次註冊限制，不放寬。
 - 順序：303 規格 PR 若已接近完成就先收尾，否則先做新手測試；之後才做 G8L-254。已寫入 oauth-303-spec-run DECISIONS。Runner: Grok Bot executor subagent。
