@@ -1,3 +1,6 @@
+## 2026-10-15T23:09:48.210+08:00 | G8L-274 | NOTE 關閉 Web PR #174（fix/G8L-274-supply-readback）
+G8L-274: NOTE。依專案管家 23:09 決定，關閉 Web PR #174，讓 Web PR 數量回到 10 個。分支 fix/G8L-274-supply-readback 保留，不刪除。docs/debugging/findings/2026-10-15-g8l274-supply-zeny.md 與 scripts/test-g274-supply-admission.mjs 之後隨下一個 G8L-274 相關 PR 一起帶進 main，不另外開 PR。#132 維持開啟，等 G8L-257 對齊時處理。關閉方式：cursor-github update_pull_request（state closed）。Runner: Grok Bot executor. Full timestamp 2026-10-15T23:09:48.210+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:09:44.829+08:00 | G8L-274 | NOTE acceptance after DEPLOY RESULT 3a571be6: 補給中 FAIL (not shown), 掛機中 PASS（正式工具待補 partly: G8L-184 tool used）
 - G8L-274: NOTE acceptance #181. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:09:44.829+08:00 (Asia/Taipei). Tool: G8L-184 prod-accept.mjs (PR #183 worktree E:\codex-task-data\g184-prod-accept-run), new scenarios g181-supply-desktop.json / g181-supply-phone.json, real player path on https://play.g8land.com, jobtest_ TEST_PLAYER char 150111 (GachaFixture2000170).
 - Precondition: PRODWRITE G8L171-dbwrite-20261015-I (23:01:29) zeny 5000; Red Potion 501 = 0 (below 10-bottle supply rule); idle at g8l_hub.
