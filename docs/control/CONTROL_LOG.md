@@ -1,3 +1,7 @@
+## 2026-10-16T03:08:59.534+08:00 | G8L-211 | PUSH START #51 wire e5ba7e3
+
+G8L-211: PUSH START：feat/G8L-211-pa-notify-wire 快轉 01235ad → e5ba7e38d29ac76527c6ba0a0fa8448ec32d7506（Astra 修 r51v1a 3M + r51v1b 1M：通知路徑改唯讀不動倉庫、gone 後重新駐留補 full、原地復活補 full 並清 dead）。MSBuild Release x64 EXIT 0；Test-PaNotify 3×9909 FAILED=0；WireSource 77 FAILED=0。push 後開兩份 Sol Ultra 複審（r51v2a 邏輯、r51v2b 效能）。不 force、不合併、不部署、旗標 OFF。Time: 2026-10-16T03:08:59.534+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:06:39.727+08:00 | G8L-211 | START g211-web-fix7 notify-web 修 r6 A 2M + B 1M/1L（最後一輪）
 
 G8L-211: START g211-web-fix7。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base 86b7d30a。Codex v0.162.1 gpt-6-astra medium（workspace-write）。修 r6-A R1–R2、r6-B F1–F2。完成後雙 Sol ultra 複審 r7。不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T03:06:39.727+08:00 (Asia/Taipei)。
