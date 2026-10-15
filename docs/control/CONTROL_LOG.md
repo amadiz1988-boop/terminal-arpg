@@ -1,3 +1,7 @@
+## 2026-10-15 19:50:00 +08:00 G8L-274 PUSH START Web branch
+
+G8L-274: PUSH START terminal-arpg fix/G8L-274-supply-readback HEAD fcbd9ccf7aeaee68ede894df4a00cf73a437cdee. Fresh hidden Claude Code CLI claude-sonnet-5-5 medium review round 2 CLEAN at exact Native/Web heads. RCA, bounded SELECT evidence index, admission regression and test dependency fixes only. Native branch 6647d236dee9e34304451b2baa9d9d7340781e97 published separately. No main push, force push, rebase, merge, production writes, DB writes, deploy or restart.
+
 ## 2026-10-15T19:49:51+08:00 | G8L-211 | NOTE stage G8L211-statesse-20261015-A READY_TO_SWAP (pre-swap checks a-d)
 - (a) lean /api/state replay includes character.charId (projectionOnly branch) -> no reconnect loop; no PR change. (b) prod combat-sse.mjs exports encodeSseEvent (line 93; sha c9894ae0 = main). (c) SHOW CREATE TABLE ragnarok.persistent_agent_live_status (root, --no-defaults, read-only): char_id PK, runtime_phase, agent_mode, control_owner, ownership_state, map, supply_item_id, supply_item_amount all present.
 - (d) Final stage review claude-sonnet-5-5 medium 19:45:24-19:46:15: CLEAN (stage-base = PR #171 1fc2eb82 + approved option-2 line removal only; test-state-sse 13/13; single #status writer). Staged sha: dashboard.mjs eff59bdd, state-sse.mjs adb14401, app.js 00e1ea26, index.html d8cab598, command-wakeup.mjs 5fb2bb4d. Waiting for #171 merge and deploy slot.
