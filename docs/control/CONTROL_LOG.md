@@ -1,3 +1,7 @@
+## 2026-10-16T03:06:39.727+08:00 | G8L-211 | START g211-web-fix7 notify-web 修 r6 A 2M + B 1M/1L（最後一輪）
+
+G8L-211: START g211-web-fix7。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base 86b7d30a。Codex v0.162.1 gpt-6-astra medium（workspace-write）。修 r6-A R1–R2、r6-B F1–F2。完成後雙 Sol ultra 複審 r7。不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T03:06:39.727+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:06:30.400+08:00 | G8L-211 | RESULT r6-A/r6-B notify-web 86b7d30a 均 CHANGES_REQUESTED
 
 G8L-211: RESULT g211-dualreview r6（Codex gpt-6.1-sol ultra，唯讀，02:51 開始）。Web feat/G8L-211-notify-web head 86b7d30a。r5 六項 finding 均確認已修。A 邏輯／協定（02:59 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW（R1 重連以 ring replay 恢復後 authoritative 保護未恢復，舊 events/live 再覆蓋 HP；R2 在途 live-position 回應把較新換圖 full 的地圖／座標寫回舊值）。B 效能／併發（03:00 完成）：CHANGES_REQUESTED 0 HIGH / 1 MEDIUM / 1 LOW（F1 delta 關閉時舊頁面恢復會接管較新頁面；F2 常規 notify/CI 入口漏列 review6 回歸）。notify 138/138 PASS。報告 E:\codex-task-data\g211-dualreview\r6-A\REPORT.md、r6-B\REPORT.md。未過：不開 PR、不合併、不部署。接著 fix7（最後一輪）。Time: 2026-10-16T03:06:30.400+08:00 (Asia/Taipei)。
