@@ -1,3 +1,7 @@
+## 2026-10-15T22:24:40.700+08:00 | G8L-184 | NOTE 更正（22:10 重啟未先寫 START；G8L-184 模型紀錄）
+
+G8L-184: NOTE 更正，依專案管家 22:21 裁示。(1) 22:10 dashboard 重啟前沒有先寫 START，違反規則；以後任何重啟都先寫 START，再只透過 dashboard-service.ps1 以 detached/hidden 執行。(2) G8L-184 模型紀錄更正：22:17:21 START 未寫模型。實際執行：launch.ps1 先開 Claude Code CLI claude-sonnet-5-5（session 69316313，22:17:48），因 5 小時配額 429（resets 22:20）於 22:17:52 exit=1，未產出任何工作；隨即 fallback 為 v162 Codex gpt-6.1-sol effort=ultra（PID 19168，22:17:52 啟動），22:19:01 IMPLEMENT START 所記 gpt-6.1-sol/ultra 為正確作者模型。證據 E:\codex-task-data\g184-prod-accept-run\{claude.log,CLAUDE_EXITED.txt,FALLBACK.txt}。Full timestamp 2026-10-15T22:24:40.700+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T22:24:14.385+08:00 | G8L-171 | START g177-review-run Web PR #177 review
 G8L-171: START g177-review-run。Web PR #177（feat/G8L-171-exchange-ios-c，兌換頁 C 版）head f31742d30ba0fecf7fa38bb64bf063180fb0c66a，base main 05ecaef9。Model: claude-sonnet-5-5 via Claude Code CLI. Effort: medium. Start time: 2026-10-15T22:24:14.385+08:00 (Asia/Taipei). 唯讀審查（多選、加減數量、確認視窗、redeemBatch 依序兌換）；不改碼、不 push、不合併、不部署。#177 須等 #178 合併後由作者 rebase，MERGE START 待專案管家通知。
 
