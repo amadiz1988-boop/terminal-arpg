@@ -1,3 +1,8 @@
+## 2026-10-16T00:10:11.128+08:00 | G8L-171 | RESULT world-tree-return prod acceptance PASS (after G8L-197 deps)
+- Model=gpt-6.1-sol effort=medium. Tool prod-accept, scenario g171-wtr-retest.json, report E:\codex-task-data\wtr-accept\run-02 (PROD_ACCEPT_PASS).
+- Cause of earlier 409: /api/world-map-teleport threw WORLD_MAP_DESTINATION_UNAVAILABLE (masked as a generic error) because prod lacked the g8l_hub town row and policy bypass from main f17ec779. Not WORLD_MAP_BUSY. Fixed by whole-file deploys G8L197-policy-20261016-A and G8L197-projection-20261016-B; no code change needed.
+- desktop1280: AFK on farm map, press gacha, auto-returned and gacha opened in 11.9 s, machine ready +2.3 s. phone390: opened in 10.4 s, ready +4.9 s.
+
 ## 2026-10-16T00:08:07.802+08:00 | G8L-257 | DEPLOY RESULT G8L197-projection-20261016-B SUCCESS
 - Model=gpt-6.1-sol effort=medium. player-world-map-projection.mjs = main 7aefc7da (whole file). Backup prev/ verified.
 - Dashboard pid 43896 -> 32676, graceful restart, ~7 s down. Ports up, udp39111 ok, /api/health ok. main freeze released. World-tree-return retest next.
