@@ -1,3 +1,9 @@
+## 2026-10-15T15:22:20+08:00 PUSH START G8L-259 首頁首次載入來源修正已 CLEAN，準備一般 push
+- model=gpt-6.1-sol effort=ultra；branch=fix/G8L-259-first-load；head=68675e76bea62b1af84c99b5eb7cfb62113ee208；base=b0c1fc96。當下工作分支尚未 push。
+- 7 檔 +364/-13：玩家 JS/CSS/MJS 五分鐘快取、ETag/304，登入裝飾圖與動畫延至 load 後。INVESTIGATION.md 已附正式 GET 與本機前後數據；完整慢載入根因 OPEN，正式候選 Browser 驗收尚未量測。
+- 本機 6/6、既有媒體 14/14、語法、structure budget、git diff --check、debug registry/report PASS。對最新 main c7a2f497 merge-tree exit 0。fresh context claude-sonnet-5-5 medium CLEAN（Claude Code，session b989ecb7-46b3-4299-84bb-1d3d2ebd29db）；四項觀察均 NO_FIX，無必修缺陷。
+- 正式站僅匿名 GET，未部署、重啟、改正式檔案或寫 DB。下一步一般 push 本分支、開 PR，再寫 MERGE START 交專案管家合併；本窗不合併、不部署。線上 CI 非 gate。
+
 ## 2026-10-15 15:21:49 +08:00 | G8L-197 | RESULT #132已整合main並CLEAN，正式驗收前置受阻
 
 不確定事項：150111兩路成功、到達畫面／截圖、世界樹14案例、體驗量測均未完成；B未部署。READY_TO_MERGE=NO_PENDING_REQUIRED_ACCEPTANCE，DONE=NO。
