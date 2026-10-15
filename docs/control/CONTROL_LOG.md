@@ -1,3 +1,9 @@
+## 2026-10-15 22:55:35 +08:00 | G8L-211 | START 211-SKILL (g211-skill-lv0-run): skill + buttons disabled with 9 skill points
+- UX audit FAIL: Novice jobtest_ is_test=1 char, Job Lv10, Skill Point 9, all skill + disabled on prod.
+- Root cause (read-only): Native live-skill export (persistent_agent.cpp ~16511) skips lv==0 skills, so unlearned NV_BASIC is never exported; prod Web app.js enables + only when the exported row has upgradable=1.
+- Fix: Native only, branch codex/g8l-211-skill-lv0-export from origin/main 93a21ec: export Lv0 tree-available skills, upgradable from the job tree max, plus unit test.
+- model gpt-6.1-sol (Codex v162), effort ultra, launched 2026-10-15 22:55:35 +08:00 hidden on PC. Review claude.exe claude-sonnet-5-5 medium. Then PUSH START, push branch only (Native PR cap full, no PR). No merge, no deploy, no DB write.
+
 ## 2026-10-15T22:55:14.971+08:00 | G8L-171 | START g177-review4 Web PR #177 fresh review
 
 G8L-171: START g177-review4。Web PR #177 head ebaf409032da3869ff8ab1c59d8a0e04329fae6a 全新審查（核 N-A／N-B 修正，見 g177-review3 REPORT；找新 HIGH/MEDIUM；跑 gacha 測試；box 預覽真實瀏覽器鍵盤檢查）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:55:14.971+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health。
