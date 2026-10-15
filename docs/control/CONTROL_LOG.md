@@ -1,3 +1,7 @@
+## 2026-10-16 05:23:43 (UTC+8) G8L-211 PUSH START PR #207 fix push 2 @ 4465d855
+
+Review round 2 fixes: lifecycle mutex released in try/finally on every exit; flag-off start refuses when a supervisor is still alive; supervisor test now expects delayed legacy state to be accepted. Tests: oauth-env PASS 17/581; supervisor dry-run PASS (identity 9, backoff, cleanup 4, log retention); -Execute fixture blocked by missing node_modules (mysql2) in the worktree, not by the change. Fast-forward, no force.
+
 ## 2026-10-16 05:16:14 (UTC+8) G8L-211 PUSH START PR #207 fix push @ 83603a32
 
 Review round 1 (logic ISSUES 1 MAJOR, perf ISSUES 2 MAJOR 1 MINOR) fixes: legacy branch returns immediately when running + 10 s wait; Global mutex for start/stop only; legacy startedAt upper bound removed; supervisor test fixture sets WebDashboardSupervisorEnabled=$true. Fast-forward, no force.
