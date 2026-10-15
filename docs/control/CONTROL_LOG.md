@@ -1,3 +1,7 @@
+## 2026-10-15T10:32:58+08:00 START G8L-243 手機鍵盤遮擋聊天輸入框（visualViewport）（G8L-186 修正卡，專案管家 10:30 指示）
+- Branch: fix/G8L-243-chat-mobile-keyboard（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
+- Model: claude-opus-5-5 medium（UI），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T10:32:58+08:00 START G8L-242 public-chat-contract 測試改測行為（G8L-186 修正卡，專案管家 10:30 指示）
 - Branch: test/G8L-242-chat-contract-behavior（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
 - Model: claude-sonnet-5-5 medium（測試重構），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
