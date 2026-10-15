@@ -1,3 +1,8 @@
+## 2026-10-15T14:44:39+08:00 | G8L-254 | PUSH START g254-format-run
+run=g254-format-run；沿用已結束 oauth-303-spec-run/wt 工作樹。分支 fix/G8L-254-format-mysql-result，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5，head=4a9a5fa90fe504655185bef308f6d68d7d3b1402。5 檔 +192/-4；濾除 ResultSetHeader、維持 tab/換行，五實際函式 stub 覆蓋，保留數字逗號相容。新 pool 測試已先 RED，再 PASS（16 格式、2 queryText）；caller=10 PASS；app-icon、structure budget、debug registry、diff checks PASS。額外三測試在未修正基線同樣失敗，NO_FIX，完整測試不宣稱全綠。
+
+fresh context Claude Code claude-sonnet-5-5 medium 複審 exact head CLEAN，exit=0，實際 modelUsage=claude-sonnet-5-5，session=07bd4b15-eeb5-4c59-a858-7f880bef9e19；四觀察皆 NO_FIX。最新 main=21fb3b666e3d8c0a0aa1ffd35863d45e7b739519，merge-tree exit0。先寫本 PUSH START，再一般 push，再 Linear；不 force、不推 main、不合併、不部署、不接正式 DB。HOSTED_CI_GATE=NO，LIVE_ACCEPTANCE=NOT_RUN。完成 PR 後寫 MERGE START，交專案管家合併。
+
 ## 2026-10-15T14:44:20+08:00 NOTE G8L-258 先查「角色狀態卡住」方向，唯讀，先回報再修（專案管家 14:43）
 - 使用者懷疑角色狀態卡住：面板同時顯示「掛機進行中」和「即時：已停止」。
 - g-onboard-autoenter-run 先做唯讀調查：查 jobtest_onb1437 在伺服器端的掛機狀態機、補給狀態「尚未啟用」、PA agent 狀態、角色狀態欄位，找出是哪個狀態卡住、擋住掛機往下走；同樣欄位和一個正常的既有角色比對。
