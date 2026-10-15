@@ -3953,7 +3953,23 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     farmOperations.assertCurrent();
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
-    return queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+    try {
+      return await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+    } catch (error) {
+      if (requestId && error?.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN') {
+        // Only a proven pre-dispatch refusal releases this intent. Lookup failure is unknown.
+        const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
+          teleportStepCommand(account, charId, requestId, step))).catch(() => null);
+        if (steps?.every(command => command === null)) {
+          const rejected = await readPersistedRelocation(account.accountId);
+          farmOperations.assertCurrent();
+          if (rejected?.cancelled && rejected.characterId === charId &&
+              rejected.manualIntent?.requestId === requestId && rejected.manualIntent.intentId === intentId)
+            await clearPersistedRelocation(account);
+        }
+      }
+      throw error;
+    }
   }, { explicit: true });
 }
 

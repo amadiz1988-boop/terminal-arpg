@@ -401,6 +401,62 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
 }
 console.log(JSON.stringify({result:'PASS', failedStopRecovery:3, protectedStopMarkers:2}));
 
+// Cooldown refusal happens before dispatch; only its own cancelled intent may be cleared.
+for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
+  const server = await post({expose:true, mode, phase:mode === 'AUTO_FARM' ? 'SUPPLY_BUY' : 'IDLE'});
+  const {context} = server;
+  context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
+  const rejectedId = randomUUID(), autoId = randomUUID();
+  await assert.rejects(server.post({mapId:'payon', requestId:rejectedId}),
+    error => error.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN');
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
+  assert.equal(server.commands.length, mode === 'AUTO_FARM' ? 1 : 0);
+  if (mode === 'AUTO_FARM') assert.equal(server.commands[0].status, 'CONFIRMED');
+  assert.equal(server.marker(), null, 'terminal pre-dispatch rejection clears its durable marker');
+  const automatic = () => server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true});
+  assert.equal((await automatic()).statusCode, 202);
+  assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays 202');
+  // A fresh dedupe/lifecycle must also replay the accepted command from durable transport.
+  context.farmOperations = createFarmOperationLifecycle();
+  runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  assert.equal((await automatic()).statusCode, 202, 'same requestId replays after fixture restart');
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
+}
+
+// Even a cooldown-shaped transport failure cannot clear an unknown or queued teleport.
+for (const outcome of ['UNKNOWN', 'QUEUED', 'OTHER_REQUEST', 'OTHER_INTENT']) {
+  const server = await post({expose:true});
+  const {context} = server;
+  context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
+  const requestId = randomUUID();
+  const read = context.getOwnershipCommand;
+  let original, protectedMarker;
+  const availability = context.readPersistentAgentLiveStatusView;
+  context.readPersistentAgentLiveStatusView = async (...args) => {
+    original = JSON.parse(JSON.stringify(server.marker()));
+    if (outcome.startsWith('OTHER_')) {
+      const manualIntent = {...original.manualIntent,
+        [outcome === 'OTHER_REQUEST' ? 'requestId' : 'intentId']:randomUUID()};
+      await context.writeJsonAtomic('', {...original, manualIntent});
+    }
+    protectedMarker = JSON.stringify(server.marker());
+    context.getOwnershipCommand = async (account, charId, id) => {
+      if (id === requestId && outcome === 'UNKNOWN') throw new HttpError(503, 'transport_unavailable');
+      if (id === requestId && outcome === 'QUEUED') return {commandId:id, status:'QUEUED'};
+      return read(account, charId, id);
+    };
+    return availability(...args);
+  };
+  await assert.rejects(server.post({mapId:'payon', requestId}),
+    error => error.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN');
+  assert.equal(JSON.stringify(server.marker()), protectedMarker, outcome);
+  assert.equal(server.commands.length, 0);
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID(), preservePendingTeleport:true}),
+    error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
+  assert.equal(JSON.stringify(server.marker()), protectedMarker, 'auto-return preserves protected marker');
+}
+console.log(JSON.stringify({result:'PASS', cooldownRejectionRecovery:2, protectedCooldownMarkers:4}));
+
 // A confirms at hub, then B completes a newer explicit destination before A reads its position.
 {
   const server = await post({expose:true});
