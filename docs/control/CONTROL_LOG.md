@@ -1,3 +1,7 @@
+## 2026-10-16T02:26:22.511+08:00 | G8L-257 | DEPLOY RESULT dashboard group main 4e8afc07 SUCCESS (downtime ~4 min)
+
+G8L-257: DEPLOY RESULT（DEPLOY START ef7df25b）。dashboard 整組從 main 4e8afc07 上線：換檔 253 檔（ADD 60／REPLACE 193），hash 全符；備份 E:\codex-task-data\deploys\G8L257-dashgroup-20261016\prev（含整個 dashboard 目錄）＋added-list.txt（60）；3 張語音表不存在，未備份。重啟：第一次 graceful signal 在 session 1 被 helper 擋（SESSION_MISMATCH，未送出）；改用一次性排程工作（同 Canonical 主體）在 02:11 送出 graceful signal，舊 pid 17580 結束，但 wrapper 未接著啟動，02:15:00 手動 Start-ScheduledTask GhostIslandRO-CanonicalDashboard，新 pid 15760，02:15:02 health 200。實際停機約 4 分鐘（超過 <1 分目標）；一次性排程工作已移除。後：health x7 0.019-0.044 s（前 0.021-0.048），node CPU 約 0%、WS 95 MB（前 220 MB）；/、/app.js、/game-glass.css 200，對外 app.js sha E8AE7FD1 = main dashboard/app.js；err log 空；5 個 port 都在聽。smoke（150111 登入＋掛機開／停）PASS。完整驗收進行中。Time: 2026-10-16T02:26:22.511+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:21:45.074+08:00 | G8L-211 | PUSH START notify-web fd52b85b -> d6493565 (fast-forward)
 
 G8L-211: PUSH START feat/G8L-211-notify-web fd52b85b -> d6493565（fast-forward，無 force）。內容：34471f9d fix5（review4 3H/5M、web-B 7M/1L、單一連線接手 SUB/RESUME＋TAKEN＋「在這裡繼續」，新增 scripts/test-g211-review5.mjs）；d6493565 合入 origin/main 4e8afc07（index.html app.js 快取版本字串衝突，合併兩邊後綴）。合併後本機測試：notify 125/125 PASS、vitest 18 檔 302/302 PASS（排除 clearStaleLock、mapRestart 兩檔，需 conf）、npm run lint 0 error。不開/合 PR、不部署。Time: 2026-10-16T02:21:45.074+08:00 (Asia/Taipei)。
