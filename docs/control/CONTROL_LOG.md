@@ -1,3 +1,6 @@
+## 2026-10-16T00:40:17.353+08:00 | G8L-171 | PUSH START fix/G8L-171-costume-equip f6031feb
+- G8L-171: PUSH START. Push new branch fix/G8L-171-costume-equip head f6031feb (base main 1e651fa7, 5 commits: 2118 gacha costume index entries, costume equip bits 1024/2048/4096/8192, costume slot UI 1280/390) then open Web PR (Web open PRs 8, one slot reserved for notify-web). No force push, no merge, no deploy. Time 2026-10-16T00:40:17.353+08:00 (Asia/Taipei).
+
 ## 2026-10-16T00:39:11.526+08:00 | G8L-222 | RESULT rv-native-14 Native #14 ba3f2e32 CHANGES_REQUESTED
 
 G8L-222: RESULT rv-native-14。Native #14 head ba3f2e32，Codex v0.162.1 gpt-6.1-sol ultra read-only 審查。建置：未要求。測試：test-g112-supply-hub 0、test-g222-supply-weight 0。審查（START 740612c7）：MAJOR persistent_agent.cpp:3961 重量模式仍用 minAmount 判缺貨（例：目標 4 瓶但下限 10 仍被擋）；MAJOR :6579/:6823 Zeny 不足部分購買後完成判定仍判缺貨，角色停在 Hub；MAJOR test-stuck-farm-switch.cpp:28、test-storage-route.py:34 fixture 未同步新欄位，抽取現行函式無法編譯。 VERDICT: CHANGES_REQUESTED。未 merge、未 push、未部署。Time: 2026-10-16T00:39:11.526+08:00 (Asia/Taipei)。
