@@ -1,3 +1,12 @@
+## 2026-10-15 12:12:08 +08:00 | G8L-102 | START main lint 基準現況查核
+
+執行者：Codex Cli 管家；工作目錄 C:/Users/Administrator/.codex/worktrees/lint-baseline2-run；model=gpt-6.1-sol effort=ultra；cli-0.162.1，依 launch-v162.ps1 命令列核對。
+分支：fix/lint-baseline-tests-20261015；最新 main／HEAD=a58e756529816e6bfd7110826078e7ed587effcb；在本資料夾 repo/ 全新 clone 後開分支。產品分支尚未 commit／push。
+查核：npm run lint exit 0，JSON diagnostics=[]、41 files；原 4 檔修正 91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5 已為 main 祖先，PR #95 合併提交 9c77a8af581dafe4ed40e7ec36493630ec4781d9。git ls-remote 未列出舊 fix/G8L-102-lint-baseline 遠端分支，本輪未修改舊目錄或舊分支。
+測試：npm test 在 pretest 失敗，R5_LARGE_FILE_GREW ops/ro-stack/dashboard/app.js lines=11818 limit=11811；直接 Vitest 全套 exit 0，pretest 與測試結果分開記錄。產品程式與 lint 規則保持原樣。
+推送：本筆日誌待推送，Linear START 待同步；本輪尚無任何 push。部署／重啟／DB／Native build／合併／Production=未執行。
+下一步：保存最新 main 與歷史診斷的差異證據，fresh-context 唯讀複核；無差異時以無需修正收件，不建立空 PR，不宣告 READY_TO_MERGE。G8L-102 既有 Done 狀態保持原樣。
+
 ## 2026-10-15 12:10 | G8L-103 | 註冊修正補回 repo PUSH START
 - 分支 fix/G8L-103-registration-gate-parse，head a502c0bc1c26f4cc9de3afad1e3bd6f0f8ba6b28（off main a58e7565），只改 ops/ro-stack/dashboard.mjs
 - 只帶 G8L-103 hunk，行為與正式機 742C5462 相同：多語句結果以 tab/逗號切、同 IP 上限 5/小時、全站 600/10 分、429 帶 REGISTRATION_RATE_LIMITED、非 HttpError 記 registration_gate_error
