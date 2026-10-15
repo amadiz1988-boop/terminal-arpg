@@ -1,3 +1,10 @@
+## 2026-10-15T19:31:31+08:00 | G8L-273 | PUSH START fix/G8L-273-status-authority head 9f463d9c
+- model=gpt-6.1-sol effort=ultra; fresh hidden Claude Code review claude-sonnet-5-5 effort=medium VERDICT=CLEAN on exact head 9f463d9cba94bdd45107da93b2edc45342d8b0e9 (review3.json).
+- Backend-only runtime diff: web-observation.mjs uses current fresh Native phase for poll running and preserves runtimePhase/supplyPhase across interests. Four files +206/-8; no SSE-owned file changed.
+- Regression baseline 5/5 failed; final offline diagnostic 6/6 PASS. Final local no-commit merge with feat/G8L-211-state-sse 5dda94b778a093908bb6c8c5e51ae18f0a2d0298: no overlap/conflict, 80/80 tests plus reconciliation PASS, tree d04622e1dcb8e08d4801b075bb0ce885eb8a1773. Merge aborted; temporary merge worktree removed; no merge will be pushed to SSE.
+- Review F1 FIX_MINIMAL: independent fixture and honest entry-first-paint limitation; F2 FIX_MINIMAL: explicit farm phase allowlist and navigation regression. Existing view=entry rawEntry belongs to reserved dashboard.mjs, unchanged; frontend multi-writer fix belongs to SSE. Live/Browser/timing NOT_RUN/NOT_MEASURED.
+- Product push not yet performed; normal push only to fix/G8L-273-status-authority, no main/force/rebase. No production writes/deploy/restart/DB access. Next: verify remote head, PUSH START for PR, create PR, report and stop at PR CLEAN.
+
 ## 2026-10-15T19:31:26.8871842+08:00 | G8L-257 | PUSH START open Native provenance PR
 - Open one Native PR: feat/G8L-257-native-232-align -> main. Remote head verified 6eb1885e88b1895c2306e0208b5d21854085123b; remote main unchanged e57b8b821020d3878d73a7e99256c5f32b7dc96b. Normal branch push completed after PUSH START ffb1e38c and identical Linear 650c77a1-8a71-49dc-96a6-1139645213b1.
 - Latest DECISIONS excludes additional G211 picks. Four G232 -x provenance commits only; all implementations already in main PR18, zero file diff and identical tree. G197/integration merge excluded. PR body states these facts; do not add product changes to manufacture a diff. GitHub zero-diff PR acceptance is the remaining check.
