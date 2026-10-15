@@ -1,3 +1,6 @@
+## 2026-10-15T14:25:21+08:00 MERGE RESULT G8L-251 Native PR #33 (ghost-island-rathena) social_guild 公會頻道: MERGED as 688332ff (PR head 6d9b36ab); Native main is now 688332ff. Per 專案管家.
+- Closes MERGE START 4e681ca3 / Linear 5690d121. 不部署；Native 實測 NOT_RUN。Web feat/G8L-251-guild-chat 尚待開 PR。下一張 Native：244。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:23:03 +08:00 | G8L-197 | RESULT 新手測試停於隱藏 Browser 前置條件
 
 model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。START=b6646d85，Linear=59f8c34f-6a23-470c-9211-2365ce4de886。隱藏 IAB 回 Browser is not available: iab；Chrome extension visible:false 回 Capability is not available: visibility。尚未註冊、建立帳號或產生憑證，註冊請求 0 次。註冊→創角→南門掛機全部 NOT_RUN，按下→畫面時間 NOT_MEASURED，截圖未取得。此為工具前置阻擋，沒有證據判斷產品流程。READY=NO，DONE=NO。NOVICE-RESULT.md 保留預期流程、斷點與建議工具缺口；debug evidence checker 因缺口未登記 FAIL，未宣稱 PASS。依要求只記錄，不修工具、不改產品或DB、不部署、不開可見視窗。交 Project Control / Browser 工具 owner 提供支援隱藏頁面與截圖的介面。原授權 OAuth 303 PR 與 G8L-254 繼續。
