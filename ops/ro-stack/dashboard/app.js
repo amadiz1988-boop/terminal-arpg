@@ -4509,6 +4509,12 @@ function ensureOriginalMinimapManager() {
 }
 async function ensureMap(name) {
   if (!name) return;
+  if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
+    void globalThis.roWorldTreeMinimap.load().then(() => {
+      if (minimapLive?.map === name && !minimapFrame)
+        minimapFrame = requestAnimationFrame(paintMinimap);
+    });
+  }
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
@@ -4760,7 +4766,10 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
+  const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+    && globalThis.roWorldTreeMinimap.ready());
+  canvas.closest('.map-window')?.classList.toggle('world-tree-minimap', treeMap);
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - (treeMap ? 0 : 12));
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -4772,7 +4781,8 @@ function syncMinimapCanvas(canvas) {
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
     naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
+    ratio = (treeMap && Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--world-tree-minimap-ratio')))
+      || (naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1),
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4817,7 +4827,9 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    const originalApi = originalMinimapApi(),
+    const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+        && globalThis.roWorldTreeMinimap.ready()),
+      originalApi = originalMinimapApi(),
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
@@ -4828,7 +4840,7 @@ function paintMinimap(now) {
         background?.mode === 'RO_ORIGINAL'
           ? Number(background.entry?.height)
           : mapField.height,
-      baseRect = originalApi
+      baseRect = treeMap ? { x: 0, y: 0, width, height } : originalApi
         ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
         : { x: 0, y: 0, width, height },
       rect = originalApi
@@ -4840,14 +4852,19 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (background?.mode === 'RO_ORIGINAL' && background.image)
-      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
-    else
-      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
+    if (treeMap)
+      globalThis.roWorldTreeMinimap.paint(ctx, rect);
+    else {
+      ctx.imageSmoothingEnabled = true;
+      if (background?.mode === 'RO_ORIGINAL' && background.image)
+        ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+      else
+        ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    }
+    canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      background?.mode === 'RO_ORIGINAL'
+      treeMap ? '世界樹 V3B 小地圖' : background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
@@ -4859,6 +4876,11 @@ function paintMinimap(now) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
+      if (treeMap && size > 2) {
+        ctx.strokeStyle = '#0a1720';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.fill();
     };
     const route = Array.isArray(live.route) ? live.route : [];

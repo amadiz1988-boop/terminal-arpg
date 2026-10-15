@@ -56,11 +56,13 @@ export function createDashboardDatabase({
   poolSize = 8,
   queueLimit = 64,
   connectTimeoutMs = 2_500,
+  acquireTimeoutMs = 2_500,
   idleTimeoutMs = 60_000,
 }) {
   const connectionLimit = boundedPositiveInteger(poolSize, 8, 16);
   const boundedQueueLimit = boundedPositiveInteger(queueLimit, 64, 256);
   const connectTimeout = boundedPositiveInteger(connectTimeoutMs, 2_500, 15_000);
+  const acquireTimeout = boundedPositiveInteger(acquireTimeoutMs, 2_500, 15_000);
   const idleTimeout = boundedPositiveInteger(idleTimeoutMs, 60_000, 300_000);
   let closed = false;
 
@@ -86,6 +88,27 @@ export function createDashboardDatabase({
     bigNumberStrings: true,
   });
 
+  // mysql2 connectTimeout covers the handshake, not time spent in its queue.
+  // Time out acquisition only: a timed-out mutation must never execute later.
+  const getConnection = pool.getConnection.bind(pool);
+  pool.getConnection = () => new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      reject(Object.assign(new Error('DB_POOL_ACQUIRE_TIMEOUT'), {
+        code: 'DB_POOL_ACQUIRE_TIMEOUT',
+      }));
+    }, acquireTimeout);
+    Promise.resolve().then(getConnection).then((connection) => {
+      clearTimeout(timer);
+      if (expired) connection.release();
+      else resolve(connection);
+    }, (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+
   async function queryText(statement) {
     if (closed) throw new Error('DB_POOL_CLOSED');
     if (typeof statement !== 'string' || statement.length > 1_048_576)
@@ -94,8 +117,10 @@ export function createDashboardDatabase({
     const readOnly = /^\s*(SELECT|SHOW|DESCRIBE|EXPLAIN|WITH)\b/i.test(statement);
     const attempts = readOnly ? 2 : 1;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
+      let connection;
       try {
-        const [result] = await pool.query(statement);
+        connection = await pool.getConnection();
+        const [result] = await connection.query(statement);
         return formatMysqlResult(result);
       } catch (error) {
         if (
@@ -103,6 +128,8 @@ export function createDashboardDatabase({
           !isRetryableDatabaseError(error)
         )
           throw error;
+      } finally {
+        connection?.release();
       }
     }
     throw new Error('DB_QUERY_RETRY_EXHAUSTED');
@@ -122,6 +149,7 @@ export function createDashboardDatabase({
       connectionLimit,
       queueLimit: boundedQueueLimit,
       connectTimeout,
+      acquireTimeout,
       idleTimeout,
     }),
   });
