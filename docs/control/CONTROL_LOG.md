@@ -1,3 +1,12 @@
+## 2026-10-15T16:48:33.2773147+08:00 | G8L-229 | PUSH START g-agents-deploy-doc-run
+- 工作完成待推送：分支 docs/G8L-229-agents-deploy-steps，HEAD b9d9cfe30248e7c4b1998dfa9429c24788d883f4，從最新 origin/main 3548b5900c297058862526686abed36bcf54f3f7 開出；推送前 fetch 仍為同一 main。產品工作樹乾淨，遠端本分支尚不存在，產品 push 尚未執行。
+- 只改 AGENTS.md 原單項部署章節，+13/-10、總 400 行；九步補齊八項要求，保留 astra、18 張啟動 SQL 表、優雅啟停、必要變數名稱檢查，並補正式自身副本 patch、缺檔停報、prev 備份、一分鐘五埠與 health、部署紀錄及序列鎖。未改程式及詳細部署文件。
+- TESTS：git diff --check PASS，structure budget PASS（agentsLines=400 violations=0），既有 structure regression 11/11 PASS，staged hook PASS，deploy-v2 相對連結存在。Online CI 非 gate。
+- 實作 model=gpt-6.1-sol effort=ultra；fresh-context review model=claude-sonnet-5-5 effort=medium，Claude Code session 309d0b83-32d2-4f98-91f2-906cb24aa33d，exit=0，modelUsage 僅 Sonnet，permission_denials 空，VERDICT: CLEAN。兩項 finding 均 NO_FIX（既有長行／續行排版、原有 restart-map 取代句，無功能缺陷）。Cursor CLI 因模型需 credits 未進行審查，未使用 Opus。
+- START clog c9024427e0f7301e6c1f844c7299a8340d636183 / Linear 9ef91781-5788-45a8-8868-389404361d32 已同步。此 PUSH START 已查重；先 clog 推送成功再同文 Linear，兩者成功後只推本分支一次，再由核准 GitHub connector 開 PR。
+- DECISIONS 最新 2026-10-15 16:47：windows 仍僅 stage/code，部署序列由管家處理。本窗未存取正式環境，不部署、不啟停、不寫 DB、不讀秘密、不 kill；不推 main、不 force push、不 rebase、不合併。SOURCE DOCS PASS；LIVE_ACCEPTANCE/Browser=NOT_RUN，Production=NOT_ACCESSED。
+- 下一步：one push -> PR -> MERGE START clog 再同文 Linear -> RESULT.md -> STOP 等管家合併；所有 clog SHA、Linear 留言 id 與未做項目記 RESULT.md。GitHub connector 剛查目前 open PR=3，低於 10；全專案進行中分支總數未確認。
+
 ## 2026-10-15T16:48:20+08:00 | G8L-268 | MERGE RESULT PR #161 MERGED 8f1f24c0
 收斂 MERGE START d4a9d24d 與 START 552fedf0。GitHub connector 驗證：PR #161（fix/G8L-268-glass-contract-stale-pins，head e37537e8）merged=true，merge commit 8f1f24c0，合併時間 2026-10-15 16:47:39 +08:00，由專案管家合併。glass contract 9/0。G8L-268 結案。乾淨 main 8f1f24c0 上 test-service-entry-web 1/56 SyntaxError 可重現，另開卡處理。不需部署。
 
