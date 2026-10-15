@@ -1,3 +1,7 @@
+## 2026-10-15T23:28:08.411+08:00 | G8L-271 | RESULT g271-fix1 commit a875ef2e (M1+L2 fixed)
+- Closes START 45b32055. Codex v162 gpt-6.1-sol ultra EXIT 0. a875ef2e on 6fd9f898: dashboard-service.ps1 supervisor backoff 1-2-4-8-16-32-60 s, reset after 60 s uptime, keep newest 20 out/err/stdin logs each; finally stops child only if supervisor.json still own id or removed (L2). test-dashboard-supervisor.ps1 extended. L3-L6 not fixed (accepted/residual).
+- Tests PASS: test-dashboard-supervisor.ps1 (backoff/reset/guard 4 cases/log retention, mocked), test-dashboard-crash 8/8, test-dashboard-db-pool, test-dashboard-service-oauth-env 17 cases (with -LauncherPath). Final -Execute isolated process run NOT re-run (fixture cleanup blocked by policy; test processes exited). No push/merge/deploy, prod untouched. Report E:\codex-task-data\g271-fix1\DONE.md.
+
 ## 2026-10-15T23:26:55.785+08:00 | G8L-211 | START g211-design 主動推送（狀態變更自動更新畫面）設計文件
 
 G8L-211: START g211-design。使用者 23:24 核准，只做第 1 步設計，不寫碼。依 ro-push-research 方案 D：統一 notify 出口、只推變更欄位、連線/重連/換圖全量、事件帶 seq、沿用 SSE、指令走 WAKE_PORT 直接喚醒 Native、舊指紋降為 5-10 s 安全網並記錄 miss、可水平擴充。產出 E:\codex-task-data\g211-design\DESIGN.md（副本 box /workspace/g211-push/DESIGN.md）。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. Web worktree g211-design-web @ origin/main 6dcc39f2；Native worktree g211-design-native @ origin/main 2484e10。Start time: 2026-10-15T23:26:55.785+08:00 (Asia/Taipei)。唯讀；不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health；不開 PR、除 clog 外不 push。
