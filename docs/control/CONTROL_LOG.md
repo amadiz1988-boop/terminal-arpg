@@ -1,3 +1,15 @@
+## 2026-10-15 11:51:48 +08:00 | G8L-246 | RESULT G8L-211/G8L-171 正式機實測
+
+NOT_DEPLOYED：A1、A2、B1、B2、B3、B4、B5、B6、B7；UNKNOWN：九案功能成敗，玩家操作終態與截圖均未取得。
+執行者：Codex Cli 管家 → g211-g171-prodtest-run。只核對正式已上線範圍，九案皆於前置確認所需程式未部署，依使用者規則跳過。
+G8L-211：正式 Web 無 command-wakeup 接收模組，正式 map 無 PERSISTENT_AGENT_RESULT_WAKE_PORT／PA_RESULT_V1，ON／OFF 均未執行。
+G8L-171：正式 Web 無 gacha-transaction、draw／redeem 路由；入口固定 available:false／GACHA_NATIVE_CONTRACT_PENDING。#106 inspect-tables 唯讀確認 persistent_agent_gacha_week 與 persistent_agent_live_gacha 均不存在，且無權限錯誤。B1 真 RNG／獎池分佈、B2 十連抽、B3 倉庫兌換、B4 失敗收據、B5 Native 擋服裝機、B6 背包存檔回滾、B7 每週價格級距全 NOT_DEPLOYED／SKIPPED，沒有功能 PASS 宣稱。
+玩家命令、GM 前置、DB 寫入均 0，備份與還原 N/A。未選用角色、未登入，未碰 root 或 test/test_%、server conf。未部署、換檔、重啟、改 sentinel 或 schema，未停他人程序。
+隱藏 IAB 不可用、Chrome visibility 能力不可用，未建立任何視窗或分頁；九案截圖未取得。唯讀 inspector 子程序已結束，測試 runtime 與常駐 helper 0。
+結束健康檢查 2026-10-15 11:50:14 +08:00：3307 PID9348、6901 PID36828、6122 PID13668、5122 PID49316、8788 PID37672 全 LISTEN，/api/health ok:true。此為在線證據，玩家功能驗收未執行。
+RESULT.md：C:/Users/Administrator/.codex/worktrees/g211-g171-prodtest-run/RESULT.md；證據位於同資料夾 evidence/，含逐案時間、空 command id 的跳過原因、部署／DB 讀回及瀏覽器能力錯誤。
+本筆使用 E:/codex-task-data/clog-lf.ps1 僅置頂新增、正常 push；接著於 Linear G8L-211 與 G8L-171 各留一則中文摘要並讀回。回報收據寫 evidence/reporting-receipts.json。
+
 ## 2026-10-15 11:51:24 +08:00 | G8L-211 | MERGE RESULT Native #27
 
 - Native PR #27（fix/G8L-211-fallback-poll-floor，head 879a4f0a）已由專案管家合併進 main，合併 commit e07d85f6。
