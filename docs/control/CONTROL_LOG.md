@@ -1,3 +1,6 @@
+## 2026-10-15T19:13:01+08:00 | G8L-211 | NOTE state SSE scope cut (專案管家 19:11) and implementer restart
+- First Opus run (start 18:54:02) killed at 19:12 before commit (WIP saved g211sse\impl1-wip.diff). New run claude-opus-5-5 effort=medium started 2026-10-15T19:12:48+08:00: /api/state SSE only (no event feed), polling fallback on disconnect, plus #status fixes (自動戰鬥中 shown while AFK; 待機中 flash every ~4.8 s; 待機中/已停止 alternation at World Tree): every #status writer through afkStatusLabel. Deadline: stage by 19:50, stop 19:52.
+
 ## 2026-10-15T19:10:10+08:00 | G8L-211 | NOTE new card for state SSE blocked by Linear free-plan issue limit
 - save_issue for 'G8L-211 續：狀態/補給/戰鬥事件 SSE 推送到網頁' returned 'exceeded the free issue limit'; per 專案管家 the work is tracked as comments on G8L-211, branch feat/G8L-211-state-sse (START cbc190ab).
 - Env name check (names only, prod check-dashboard-environment.ps1 -RequiredNamesPath, dashboard PID 38376): PERSISTENT_AGENT_WAKE_PORT MISSING (dashboard->map PA_WAKE_V1 notifier is a no-op; commands rely on Native fallback poll); PERSISTENT_AGENT_RESULT_WAKE_PORT present.
