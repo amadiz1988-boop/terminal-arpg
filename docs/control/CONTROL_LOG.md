@@ -1,3 +1,10 @@
+## 2026-10-15T12:58:41+08:00 START G8L-255 fix MariaDB 1045 table-backup block + add 150111 to fixture registry, then retry single-item fixture deploy
+- Blocked deploy: G8L-255-fixture-20261015-1235 (18-table backup DUMP_FAILED, errno 1045; nothing restarted, User switch restored to null).
+- Plan: find the account/method earlier successful single-item deploys used for table backups (deploy receipts, <id>/prev dumps, e.g. G8L103-reg-ratelimit-20261015-1204) and reuse exactly that. No reading DB conf for passwords, no printing secrets, root unchanged, root and test/test_% read-only. If not found: stop and report.
+- Registry: add 2000170/150111 only after DB confirms is_test=1.
+- Then single-item deploy per skill-1791995287682: back up only touched tables, verify ports 3307/6901/6122/5122 + health; smoke decoupled, no rollback on smoke.
+- Session: v162 gpt-6.1-sol ultra, serena off, folder g255-backup-1045-run (hidden). Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:58:00+08:00 MERGE START G8L-250 Native PR #28 (ghost-island-rathena) party chat receipt
 - Head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4 (feat/G8L-250-party-chat-receipt), verified unchanged via GitHub connector just before this entry; mergeable=true, base main.
 - Queued after Native #20 and Web #131 (not yet merged at write time); 專案管家 merges one by one (no gh pr merge).
