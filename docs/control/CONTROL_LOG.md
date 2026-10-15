@@ -1,3 +1,11 @@
+## 2026-10-16 04:09:56 UTC+8 | G8L-257 | START
+工作：AUCTION service-entry allowlist append-only 修正及 supply weight 百分比查核。
+branch=fix/G8L-257-auction-allowlist；HEAD=b62a383f36a8f461a4aaed5edbcc36b1aff352fe；model=gpt-6.1-sol effort=medium（本 run launch.ps1 與 codex.log）。
+推送：產品分支尚未執行；本筆日誌尚未推送。
+部署／重啟／Production 變更：禁止；map restart = D2 HOLD。
+測試：尚未執行；下一步：最小修正、本機測試、PUSH START、branch push、PR、一次獨立 low review。
+待決策：無；合併由 caller 執行。
+
 ## 2026-10-16T04:08:55.4825136+08:00 | G8L-211 | NOTE S1 c23906d8 早於 PUSH START 推送
 
 G8L-211: NOTE notify-web S1 c23906d8 在 PUSH START 2ebd8171 之前就被 S1 的 Claude 視窗推上 feat/G8L-211-notify-web；是從 84a82b2c 快轉、沒有 force；最後狀態正確（head 2969ef9e，PUSH RESULT daf2dc4e）。
