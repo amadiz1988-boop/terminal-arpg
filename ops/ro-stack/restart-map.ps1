@@ -38,7 +38,7 @@ function Wait-MapVacant([Diagnostics.Stopwatch]$PhaseWatch){
     Assert-MapTask -Task $task -LauncherPath $launcher
     return ($task.State -eq 'Ready' -and
       @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'").Count -eq 0 -and
-      @(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count -eq 0)
+      @(Get-MapTcpConnection -State Listen -LocalPort 5122).Count -eq 0)
   }|Out-Null
 }
 try {
@@ -52,7 +52,7 @@ try {
   if($old.SessionId -ne 0 -or -not $old.CreationDate){throw 'MAP_SESSION_OR_GENERATION_MISSING'}
   $oldTicks=([datetime]$old.CreationDate).ToUniversalTime().Ticks
   $oldMapId=[int]$old.ProcessId
-  $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue)
+  $listeners=@(Get-MapTcpConnection -State Listen -LocalPort 5122)
   if(-not $listeners.Count -or @($listeners|Where-Object OwningProcess -ne $oldMapId).Count){throw 'MAP_LISTENER_IDENTITY_MISMATCH'}
   Assert-MapTask -Task (Get-ScheduledTask -TaskName $taskName -ErrorAction Stop) -LauncherPath $launcher
   if(-not (Test-Path -LiteralPath $helper)){throw 'GRACEFUL_HELPER_MISSING'}
@@ -91,7 +91,7 @@ try {
   Invoke-Phase 'port_release' {
     param($pw)
     Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_PORT_NOT_RELEASED' -Probe {
-      return (@(Get-NetTCPConnection -State Listen -LocalPort 5122 -ErrorAction SilentlyContinue).Count -eq 0)
+      return (@(Get-MapTcpConnection -State Listen -LocalPort 5122).Count -eq 0)
     }|Out-Null
     $info.milestones.port_released=[datetime]::UtcNow.ToString('o')
   }|Out-Null
