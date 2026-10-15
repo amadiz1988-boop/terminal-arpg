@@ -1,3 +1,12 @@
+## 2026-10-15 12:41:40 UTC+8 | G8L-102 | START 推送 app.js 結構預算最小修正
+
+執行者：g102-appjs-budget-run，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏。
+分支 fix/G8L-102-appjs-budget，基線 main c51ba1cc76cb23fe422dcfd706a9470de3d1220d，修正提交 7d50aee02dd50c9ab63174edcfea42337d1fe85e。產品分支尚未推送，預定推送後開 PR，fresh-context 複審 CLEAN 後停 READY_TO_MERGE。
+重現：npm test pretest 唯一失敗為 R5_LARGE_FILE_GREW ops/ro-stack/dashboard/app.js lines=11818 limit=11811。
+修正：只刪 app.js 七個空行，11818 → 11811；結構預算與其他程式檔保持原樣。統一 CRLF/LF 後 AST 與非空行完全一致。
+驗證：npm ci 成功；npm run pretest PASS；npm test 18 個測試檔、266 項全數 PASS；node --check 與 git diff --check PASS。
+正式環境未觸及，Native 未建置，無部署、重啟或合併。下一步為推送此 fix 分支與建立 PR，交專案管家使用 connector 合併。
+
 ## 2026-10-15 12:41:30 +08:00 | G8L-250 | START Native PR 28 衝突檢查與本機 CI
 
 model=gpt-6.1-sol effort=ultra；g255-fixture-n28-run。使用者 08:49 授權，以本機 CI 代替。
