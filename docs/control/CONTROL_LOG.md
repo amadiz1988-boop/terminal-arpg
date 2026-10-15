@@ -1,3 +1,9 @@
+## 2026-10-15T21:44:23.508+08:00 | G8L-171 | PUSH START g171-exchange-ios-c
+
+G8L-171: PUSH START g171-exchange-ios-c。Branch feat/G8L-171-exchange-ios-c；head f31742d30ba0fecf7fa38bb64bf063180fb0c66a；base origin/main 05ecaef9；Asia/Taipei 2026-10-15T21:44:23.508+08:00。卡片兌換改為使用者選定的方案 C（背包／倉庫分割畫面、卡名顏色區分種類、+/- 按住連續與長按數量面板、多選高亮與代幣總數、兌換確認視窗）；多選依序送出單筆兌換，每筆前重讀格位並以 itemId＋itemIdentity 重新對應，第一筆失敗即停止，最後合併一個結果畫面。測試：test-gacha-transaction 27/27（基底 25/25，新增 2）、test-gacha-preview 1/1、test-gacha-adapter 11/11；test-krm-web-only-inputs 24/1、test-gacha-web 缺私有素材 manifest，兩者在基底相同失敗。倉庫兌換依賴 Native PR #48（171-B，尚未合併）。截圖 box /workspace/g171-exchange-ui/final/。本紀錄成功後僅 normal push 自有分支並開 PR 至 main；不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium.
+
 ## 2026-10-15 21:43:16 +08:00 START G8L-171 bug8 g171-bug8-cache-run
 - model gpt-6.1-sol (v162 Codex, ultra); read-only check of prod poc/gacha-v1/app.js vs Web main 47083fb9, serving dir vs #173 deploy dir (DEPLOY 4350466d/RESULT abf78f66), public URL CF cache headers; purge that single URL only if stale. No merge-queue impact, no Web gacha edits.
 
