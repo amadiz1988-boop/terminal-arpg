@@ -1,3 +1,7 @@
+## 2026-10-15T14:28:57+08:00 START G8L-254 root-audit-run 改派（專案管家 14:26）
+- query-readonly.ps1（skill #106）在 Web main 9a3ab644、control-log、E:\codex-task-data 都找不到路徑，所以依指示把 root-audit-run 改做 G8L-254，不跑即時 root 查詢。
+- model=gpt-6.1-sol effort=ultra（v162）；複審 claude-sonnet-5-5 medium。oauth-303-spec-run 完成 303 PR 後如果要做 G8L-254，先看這筆 START 再分工，不重做。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:28:46+08:00 NOTE G8L-197 新手流程測試改由 Grok 盒內瀏覽器執行（專案管家 14:26）
 - 接續 RESULT c995205c（隱藏瀏覽器阻擋）。oauth-303-spec-run 不再跑新手測試：完成 303 PR 後直接做 G8L-254。
 - 測試帳號憑證已存放在使用者 PC 的 .ro-secrets（檔名 qa-onboarding-*.txt），內容未印出。帳號建立後才由專案管家決定是否標 is_test，現在不標。Runner: Grok Bot executor subagent。
