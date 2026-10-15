@@ -1,3 +1,15 @@
+## 2026-10-15 11:00:06 UTC+8 | G8L-231 | g231-downtime-run MERGE START PR #121 READY_TO_MERGE
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g231-downtime-run。獨立fresh-context reviewer同model／effort，fork_context=false、唯讀，agent=01a13d7c-cd6c-7d21-9378-035237aed63c。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/121；branch=fix/G8L-231-map-downtime；TESTED/PUSHED/REVIEWED_HEAD=fb9c336e4c0a1e74e767cce4e9a4aeacc722a9a9。PR已讀回OPEN、未合併，Git refs讀回head一致。固定CI main=75e17d4dbb116131b025251a21f8e8a9d24e32e9；當下main=4c6ea57658b20990920e2abb79107d614f0cdcb4。後進main沒有變更本題6檔、5個map runtime相依、workflow或package-lock，未宣稱在後進main重跑全CI。
+根因與最小修正：舊登入字樣及5122 listener會在char斷線後仍回ready；同一map PID當下的Established loopback char連線、owner/state/remote port/address納入判定及char_connected里程碑，保留新PID／世代／本次成功日誌／listener。6檔71新增12刪除；沿用卡片明載的Ready→Start替代方案、single-child退出、優雅停止與S4U。loop/stop-file未另加，遊戲內容0。
+完整本機CI：兩邊共同13項全exit0，新失敗0；main另npm ci成功。Player63、gacha31 PASS/1 SKIP、KRM650 PASS/2 SKIP、unit225、map58→68、console12；lint/typecheck/entrypoint/structure/scenario/PS parse/diff PASS。raw每列完整SHA，ci-summary.json SHA256=176d686c7ef19ab870218eaa7230b7f29aecd28f06d17f624108e4d9032a000c。Windows Node24.12.0/npm11.6.2，同lock/deps及worker2。施工兩次fixture失敗已修正並留raw，正向1秒、負向60ms與正式30秒界線已記文件。
+獨立複審：VERDICT=CLEAN；已核對六檔完整diff、必要鏈路與完整CI raw evidence，finding=0，FIX_MINIMAL/NO_FIX/RETURN_TO_USER皆0。完整報告ci-output/INDEPENDENT_REVIEW.md，SHA256=109cf4fdd0b7b1214308c5431c8b3bc5200f7b95dc0bbe1001069ba8cf89c962。CLEAN限source/mock，未重跑有效全CI；review後無新產品head。
+推送前START：control-log0222871ebd1ada4242852c8f10ece5fe3dc4277b、Linear924ecdd4-a416-4a45-be9e-9fd8880e1379均push/readback與同文讀回成功，先於產品push。共用control-log競爭拒絕後重新fetch、原文置頂、保留舊bytes並正常push成功，無force。PR開啟前Web open4張，未達10；全專案active branch數未確認。
+Hosted CI run38673573725/job116221981678 completed/failure，steps=[]，logs下載404 BlobNotFound。check-runs確認同head且annotations_count=2，annotations endpoint遭連接器400不允許，故原因UNKNOWN；沒有以歷史額度問題代替本次原因。未操作付費／帳務／保護／admin或bypass，未重跑hosted。本run依使用者要求交付本機CI與獨立source複審，由專案管家決定後續合併門檻。
+STOP=READY_TO_MERGE；本筆MERGE START置頂普通push/readback與Linear同文成功後，本執行者停止，禁止gh pr merge或任何本機憑證合併，亦不以連接器代為合併。唯一後續merge actor為專案管家，需核對上述完整head。MERGE_SHA=NONE；部署、正式機／DB／程序／排程／埠／exe／設定、runtime-sentinel、Native build均NOT_RUN／NO_TOUCH。未讀秘密或server conf，未kill他run程序。
+待部署：實機換exe保存新exe SHA、舊PID退出至新map與char就緒的offline_seconds及完整receipt、驗30秒目標及真實Get-NetTCPConnection延遲；實機均NOT_MEASURED。08:04的15.4秒是未換exe歷史留言。無遊戲內容／數值待決策。RESULT.md與raw evidence保留本run；本筆自身commit/push及Linear同步尚未執行，完成收據回填RESULT.md。
+
 ## 2026-10-15T10:57:33+08:00 NOTE G8L-198 Backfill: push of 32eba38a to Web PR #112 (terminal-arpg) had no CONTROL_LOG record.
 - Branch: fix/G8L-198-exp-next-web, head 32eba38aa5ef2ea7a8006405da5970685c096443 (parent 6cafe164), committed 2026-10-15T10:44:55+08:00 by "Musashi Commander". PR #112 is open, not merged.
 - Commit "G8L-198: 收緊 EXP 排版以符合既有結構預算": ops/ro-stack/dashboard/app.js +1/-4, formatting only (vitals field list joined onto one line, two blank lines removed) to fit the structure budget; no behaviour change seen in the diff.
