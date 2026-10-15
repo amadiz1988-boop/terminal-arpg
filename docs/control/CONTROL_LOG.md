@@ -1,3 +1,9 @@
+## 2026-10-15 13:55:38 +08:00 | G8L-197 | START A 增量部署與 PR #132 推送
+
+model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run；branch=fix/G8L-197-dashboard-supply-launch；HEAD=ab4c534c0af4db968e48609df8541c6b15948124。
+依 DECISIONS.md 新增 13:49 決定，A 加入單一 dashboard-service.ps1 start 入口及必要環境名稱檢查。來源 Windows 三項回歸 PASS，實際 PID 49280 唯讀檢查確認缺 13 個必要名稱；只記名稱、不輸出值。正式只套用 launcher 空 canary 名單保留增量、新 checker/必要名稱清單，以及排程 Action；其他正式內容保留原 bytes。deploy-dashboard-checkpoint.ps1 入口修正在本 PR 來源中提交，未使用其 stop 動作。
+18 張啟動相關表備份 SUCCESS，398109 bytes，SHA256 1bbfb22cb9b079c02198a402dcc0907ffb2b07702ab904838e0ab68ab85cccb8；排程 XML 已 export。接續一般 push（含先前 b19d5089）與單項正常重啟；兩者尚未執行。smoke 與部署在線驗證分開，依本次直接規則只在真停機回滾，服務存活的驗證缺陷往前修。未合併，未推 main，未 force push。
+
 ## 2026-10-15T13:53:28+08:00 MERGE START G8L-244 Web PR #139 (terminal-arpg) 語音 social_voice（重寫，取代 915da9b1 版 f94b228a）
 - Head ca5bfc57（feat/G8L-244-voice）。含 merge main e247ac0d、246d72c4（無 rebase）。
 - 上限：每則 15 秒（使用者 13:16 定案），前端自動停錄、後端驗證、Native 皆讀同一共用設定 ops/ro-stack/config/voice-limits.json maxDurationMs=15000（Native conf/voice_limits.json pa_voice_max_duration_ms=15000＋fixture 相等測試）。
