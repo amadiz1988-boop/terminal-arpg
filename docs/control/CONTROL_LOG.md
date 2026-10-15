@@ -1,3 +1,10 @@
+## 2026-10-15T17:55:18.368+08:00 | G8L-263 | START stage Native #39 (0daa1128 ammo Weight:0) for single-item prod deploy; recheck prod hashes; patch prod copies only; Sonnet review; READY_TO_SWAP. No prod writes.
+- Run: g263-stage-run PID 3888 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g263-stage-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:55:18.368+08:00.
+- DECISIONS: copied latest top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 17:52/17:49 updates. Order note: 112 then 171; 105/231 restage again after 171. 112/171 in flight may change prod 鈥?recheck hashes before READY.
+- Scope: stage only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:54:41.696+08:00 | G8L-112 | DEPLOY RESULT G8L112-auction-20261015-A: SUCCESS (auction UI files live; dashboard restarted)
 - Closes DEPLOY START d0a19bc1 (clog 17:47:53) / Linear comment e9deb8a1 (17:51:55). Runner: Grok Bot executor, claude-sonnet-5-5 medium. Full timestamp 2026-10-15T17:54:41.696+08:00.
 - Order vs Linear START: swap began 17:53:33.661, AFTER the Linear START comment (17:51:55). File backup (17:49:37 / 17:51:12, attempts 2-3) and 18-table DB dump (17:52:08) ran after clog START but before (backups at 17:49/17:51) or after (dump 17:52:08) the Linear START; earlier attempts 1-3 aborted at preflight/DB-backup step (attempt1 script alias bug; attempt2/3 mysqldump not on PATH / receipt capture) with NO swap, no restart.
