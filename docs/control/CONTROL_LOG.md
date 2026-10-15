@@ -1,3 +1,13 @@
+## 2026-10-15 14:35:51 +08:00 | G8L-236 | MERGE START PR 146 正式掉率執行路徑 READY TO MERGE
+
+model=gpt-6.1-sol effort=ultra；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/146；branch=fix/G8L-236-runtime-drop-rates；exact head=858673b7f59ba0c9750fa22de9156a0a0fdfc464；base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。依DECISIONS 14:26／管家14:24接續#141，將六個既有靜態URL切到Git保存的正式原檔，root alias及app來源hash同步；六個payload位元組、掉率、道具資料均未改。五檔+100/-7，普通push成功且遠端SHA一致。GitHub最後讀回open、merged=false、mergeable=true。
+
+SOURCE_REVIEW=CLEAN：fresh Claude Code model=claude-sonnet-5-5 effort=medium、plan唯讀、no-session-persistence，session=a9b52b89-94ca-4390-9aa8-ea8b775eb0dd，exit0，exact head同上。獨立重跑14 tests、structure budget、一般diff --check及正式六檔SHA，全數PASS；三項NO_FIX為MIME手抄表測試強度、telemetry原始碼斷言強度、按核准指示使用正式前端版本，無待修功能缺陷。作者active／Git blob／正式檔SHA256與大小6/6一致；entrypoint、debug registry、語法亦PASS。使用者定案不用線上CI，hosted CI結果不擋；未改CI、未放寬結構預算或檢查設定。
+
+結果與完整SHA：C:/Users/Administrator/.codex/worktrees/g236-main-pr-run/RESULT.md；RUNTIME-GATES.json、RUNTIME-REVIEW.md、RUNTIME-REVIEW-RECEIPT.json。未來若部署須包含新增模組與六個archive路徑；原工作目錄後續功能檔仍在Git，實際回應依授權採正式版本。Browser/Live Player/新部署驗收NOT RUN；載入、API p50/p95、反應、long task/掉幀NOT MEASURED。
+
+交專案管家合併；本run於同文Linear同步後停止，不執行合併或部署，不push main、不force push、不刪分支、不重啟、不操作DB、不終止他人程序。Production只做六檔唯讀hash；機密不輸出、視窗隱藏，root與test/test_%唯讀。repo乾淨、產品提交已推，未推送僅本機交件證據（依規則不納入產品PR）。本任務1條產品分支；全專案進行中分支數未確認。
+
 ## 2026-10-15T14:35:47+08:00 NOTE G8L-197 撤回 MERGE START e646fedb（PR #145，OAuth 303 規格）（專案管家 14:35 退回）
 - 撤回原因：OAuth source 測試沒有全過（35 PASS／1 FAIL），test-google-oauth-account.mjs:118 還在斷言舊的 ALTER TABLE web_oauth_state SQL 字串。PR #145 不能合併。舊條目不改。
 - 處理方式：oauth-303-spec-run 重開（v162 sol-ultra，隱藏；有空位就開，沒有就排隊）。在同一分支 fix/G8L-197-oauth-303-spec 修好這個過時斷言，source auth 測試要 16/16 通過；一般 push，fresh claude-sonnet-5-5 medium 複審，重新寫 MERGE START 後就停。Runner: Grok Bot executor subagent。
