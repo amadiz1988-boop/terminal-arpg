@@ -1,3 +1,72 @@
+## 2026-10-15 10:16:00 +08:00 | G8L-211、G8L-171 | sentinel 方案 B 未開窗 RESULT
+
+SENTINEL_ENFORCE_VERIFIED=YES @2026-10-15 10:15:21 +08:00：設定讀回為 PID 3052「-Mode Enforce -Continuous -IntervalSeconds 10、無 DryRun」，排程 Running／Enabled，既有稽核最後於 09:45:46 執行 TERMINATE；失敗／未確認：單一路徑 audit-only 與對應 reload 無可用機制，方案 B BLOCKED／未開窗，A 兩組與 B 七項全部 NOT_RUN，3307 全程監測及新巡檢證據 NOT_MEASURED，排程歷史 LastTaskResult=0x800710E0 原因【資料不足，無法確認】。
+
+時間：2026-10-15 10:16 台灣時間。狀態：BLOCKED_AT_STEP_1；WINDOW_OPENED=NO；READY_TO_MERGE=NO；READY_TO_DEPLOY=NO；無本次 PR。
+model=gpt-6.1-sol、effort=ultra、cli-0.162.1 為派工標示；執行者：Codex Cli 管家 → live-test-window-run。
+
+原始需求：依 10:05 核准的 sentinel 方案 B，在唯一指定路徑執行隔離實測。驗收條件：文件化單一路徑 audit-only、開窗前防護全部驗證、依序量測並確認 enforce 與正式服務。問題等級：證明保證。最小解：沿用既有 runner。本次在第一道條件失敗即停止，僅保存唯讀證據及 START／RESULT，沒有進入測試準備。
+
+阻擋及來源：
+
+| 證據 | 查核結果 |
+| --- | --- |
+| 正式 `C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\runtime-sentinel.ps1:3` | Mode 僅有全域 Detect／Enforce。完整參數為 Mode、DryRun、Continuous、IntervalSeconds、AuditPath；PowerShell AST 解析錯誤 0。 |
+| 同檔 `:7`、`:29`、`:48`、`:49` | AuditPath 指定稽核 log 寫入位置，沒有路徑豁免或 audit-only 語意。 |
+| 同檔 `:24`、`:75`、`:96`、`:106`、`:107`、`:179` | canonicalRoot 固定；所有非授權目標共用 Mode／DryRun 決策；Continuous 迴圈無 per-path 設定檔讀取或 reload。唯一 Get-Content 在 `:68`，用途為讀取 state.json 中的 canonical PID。 |
+| 正式 `runtime-sentinel.lib.ps1:29` 至 `:34`、`runtime-guard.lib.ps1:4` 至 `:7` | 非 canonical path 一律列為 NON_CANONICAL_RUNTIME_PATH，路徑函式僅比對 canonicalRoot 前綴；無單一路徑模式欄位。兩檔皆位於上列 ops 目錄。 |
+| repo `docs/single-runtime-policy.md:134` 至 `:169` | 文件定義單一 runtime 硬性執行、稽核與 Scheduled Task hosting，沒有本次路徑 audit-only 設定機制。 |
+| repo `ops/test-server/README.md:38`、`:43` 至 `:50` | 文件記載另一套固定測試路徑／埠登記方案及當時部署 BLOCKED，屬歷史文件；本次直接核對的正式三檔沒有該讀取函式。此登記方案亦不等於本次指定路徑的 audit-only。 |
+
+依本次派工第 1 節「只有在文件化機制支援單一路徑 audit-only 時才繼續」停止。沒有改成全域 Detect／DryRun，沒有修改 sentinel、建立豁免、kill／restart 或部署。後續需由專案管家處理：提供適用於正式已部署版本、可限本次路徑且能文件化回復及套用的機制，再重新派發；本次授權不涵蓋補實作或部署此能力。
+
+實測狀態：
+
+| 順序 | 指定測項 | 狀態 |
+| --- | --- | --- |
+| A1 | G8L-211 078e9ca3，通知 ON 的點擊至確認延遲及 fallback | NOT_RUN |
+| A2 | G8L-211 078e9ca3，通知 OFF 的點擊至確認延遲及 fallback | NOT_RUN |
+| B1 | G8L-171 指定 Native／patched Web，真 RNG／獎池分佈 | NOT_RUN |
+| B2 | 十連抽 | NOT_RUN |
+| B3 | 從倉庫兌換 | NOT_RUN |
+| B4 | 失敗收據 | NOT_RUN |
+| B5 | Native 擋服裝機 | NOT_RUN |
+| B6 | 背包存檔回滾 | NOT_RUN |
+| B7 | 每週價格級距 | NOT_RUN |
+
+以上功能與延遲結論均為【資料不足，無法確認】。沒有以先前 source／helper 結果代替本次實測。已讀前輪兩份 RESULT 及 G8L-211 PROMPT 定位既有阻擋；其餘 runner、schema、Native/Web 複製及建置均未執行。
+
+開窗與收尾：
+
+- 唯一指定路徑：`E:\codex-task-data\live-test-window-run\runtime\`。未開窗，窗口長度 0 秒；本次啟動的測試程序 0，現場此路徑執行檔程序 0。
+- portals.txt 隔離副本及來源 SHA256：NOT_PREPARED。測試埠預檢：NOT_RUN。自動回復工作與備份：NOT_CREATED。原因均為第 1 節停止，未進入第 2 節。
+- 3307 監測：NOT_STARTED，沒有連線監測 log；全程測試程序連線次數為 NOT_MEASURED，未宣告「監測 0 次」PASS。測試程序啟動數 0 為不同證據。
+- sentinel 設定未改，手動回復不適用；沒有建立需刪除／停用的本次回復排程。三份正式程式 SHA256 前後讀回一致。沒有停止任何既有程序。
+- 10:15:24 唯讀正式服務檢查：3307→PID 9348、6901→36828、6122→13668、5122→21012、8788→37672，五埠均聆聽於 127.0.0.1；`http://127.0.0.1:8788/api/health` 回傳 `ok:true`。
+- map connected：正式 map PID 21012 連往 char 6122 的 TCP 為 Established，且其 stdout 第 386 行有 `Successfully logged on to Char Server`。採用既有 ro-stack.ps1:798 至 :799 的 readiness 字串並補即時 TCP 證據；Player／Browser／部署驗收均 NOT_RUN。
+- sentinel 狀態：PID 3052 自 2026-10-09 11:05:33 執行，排程 Running、Enabled=true；Action 與 live command line 均為 Enforce／Continuous／10 秒，沒有 DryRun。排程 Settings.Hidden=false 為既有觀測值，程序命令含 WindowStyle Hidden，本次未變更。LastTaskResult=2147946720（0x800710E0）為排程歷史欄位，不計成功退出或新 tick 證據。
+- 稽核尾端 12 筆為前輪 g211／g171 隔離程序的 TERMINATE／NON_CANONICAL_RUNTIME_PATH，最後時間 09:45:46。沒有以歷史稽核聲稱 10:15 新巡檢已完成，也沒有啟動第二個 sentinel 驗證。
+
+證據根目錄：`E:\codex-task-data\live-test-window-run\evidence\`。
+
+- `sentinel-config-investigation.json`、三份正式程式原樣快照：參數、來源、行為及 SHA256。
+- `documentation-excerpts.json`：文件來源路徑、SHA256、行號與節錄。
+- `sentinel-state-readback.json`、`sentinel-audit-safe-tail.json`：程序／排程設定讀回及篩除 command 欄位的稽核。
+- `sentinel-hash-readback.json`：三檔前後 SHA256 一致。
+- `production-health-readonly.json`：五埠、health、map 連線與 readiness log。
+- `window-and-3307-summary.json`：未開窗、未啟測、未監測與各項 NOT_RUN。
+
+正式 sentinel SHA256：`d315099dbf31d34f5774264a4d8990bdcc17c8ac878b2ce61e8e48709ac7921d`；sentinel.lib：`795a3fb01bccb381b8622ff03ae651caace1f355ad504c0236d1713d9e71d34c`；guard.lib：`6e3ebbb2826c794192255642e97904037ea12ca2b2b559d03a27371e6895d0ad`。
+
+START 已先推送 control-log：`175dd8efcf29b6140198dd28a6c89ea640b6dda5`，numstat 7 新增／0 刪除，舊 bytes 全數保留；Linear START 留言 G8L-211=`40fd1f25-83a3-48df-9a42-ea611d919056`、G8L-171=`b79e5cf3-5cb2-47e0-8622-015a3ed1184f`。RESULT 以本報告同文加標頭同步；完成回執見本資料夾 `governance/result-control-log-receipt.json` 與 `governance/linear-sync-receipts.json`。
+
+| Finding | 處置 | 理由 |
+| --- | --- | --- |
+| 正式版本缺本次必要的 per-path audit-only／reload 機制 | RETURN_TO_USER | 使用者明定停止條件，補實作／部署超出本次授權。 |
+| 既有排程 Hidden=false、歷史 LastTaskResult 非 0、新 tick 無證據 | NO_FIX | 保存現況與證據限制；本次無 sentinel hosting 修改授權。 |
+
+本次變更僅 run 資料夾的唯讀證據擷取／control-log 發布腳本、證據與報告，及 control-log 最上方 START／RESULT、兩張 Linear 留言。產品原始碼、數值、正式設定、交易／lease／production control 檔、DB 帳權與 PR #104 均無變更。未使用合併命令、未推 main、未 force push，未執行 Native 編譯或任何測試 runtime。
+
 ## 2026-10-15T10:16:49+08:00 MERGE RESULT G8L-221 Web PR #115 (terminal-arpg) MERGED by 專案管家 via connector. Head e307271020cb1e139c7b6b8dabdf4f7f4133dfac, merge commit 87c654de. Merge order: #114 5ffb9d51, #115 87c654de, #113 abcd4556; main is now abcd4556.
 - Branch: fix/G8L-221-krm-payload-recovery-residue. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Closes the MERGE START at 10:14:29+08:00. No deploy.
