@@ -1,3 +1,9 @@
+## 2026-10-15T15:07:38+08:00 START 15:07 重開 g197-supply-fix-run、g-onboard-autoenter-run，新開 g259-first-load-run（專案管家 15:06／15:07）
+- 5 個 Codex 窗都已結束。重開 g197-supply-fix-run（launch-v162，gpt-6.1-sol ultra，隱藏），讀 DECISIONS 最上方：14:58 #132 merge main → claude-sonnet-5-5 medium 複審 → 正式彩虹橋有補給／無補給實測截圖；258 之後再做 Native 197 整併計畫 8831f1b5。
+- G8L-258 範圍已核准（專案管家 15:07），重開 g-onboard-autoenter-run：只在創角成功路徑把 enter() 改呼叫 enterGame()，南門掛機維持原樣。G8L-258 分支開 PR，claude-sonnet-5-5 medium 複審 CLEAN 後寫 MERGE START。部署後驗收由專案管家在 box 瀏覽器用新 jobtest_ 帳號跑完整流程（註冊、創角、到南門掛機）並截圖。
+- 新開 g259-first-load-run（G8L-259 首頁首次載入慢）：分支 fix/G8L-259-first-load，先唯讀調查，再最小修正、PR、Sonnet 複審，不部署。
+- 共 3 窗。不開 g211（等 258 之後）；G8L-260 的 #149 暫停（它移除使用者沒要求的舊初心者箱 23484 和卡普拉券 7060×30），那個窗不動。不 kill 任何程序。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:03:37+08:00 NOTE G8L-171 轉蛋不等 G211；G211 只用空檔；g125 排到最後（專案管家 15:03）
 - 轉蛋（G8L-171）不等 G211 換檔：G8L-258 部署並確認上線後就開始。順序 258 → 171 轉蛋 → 231。G211 單項部署，只放在 258 之後、不與其他部署重疊的空檔。任何時候不同時跑兩個部署。已寫入 g171-gacha-deploy-run、g211-deploy-run 的 DECISIONS 最上方。
 - g125-native、g125-web 排到隊伍最後，不開新窗。阻擋：Native PR #16 與 main 衝突、NOT_CLEAN；抽獎執行器還沒完成；g125-web BLOCKED（本機 lint／KRM 沒綠，也還沒有 Web PR）。Runner: Grok Bot executor subagent。
