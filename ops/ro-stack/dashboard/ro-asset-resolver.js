@@ -132,7 +132,15 @@
     const equipment = characterState?.equipment ?? [];
     if (!character || !manifest) return { layers: [], missing: ['character-or-manifest'], source: null, verification: 'X' };
     const sex = character.sex === 'F' ? 'female' : 'male';
-    const jobs = { 0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief', 7: 'knight', 21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja' };
+    // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
+    // A key without a manifest body (see docs) resolves to no body layer, which
+    // keeps the novice fallback instead of a wrong job.
+    const jobs = {
+      0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief',
+      7: 'knight', 8: 'priest', 9: 'wizard', 10: 'blacksmith', 11: 'hunter', 12: 'assassin',
+      14: 'crusader', 15: 'monk', 16: 'sage', 17: 'rogue', 18: 'alchemist', 19: 'bard', 20: 'dancer',
+      21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja',
+    };
     const job = jobs[Number(character.classId)];
     const hair = Math.max(1, Math.min(42, Number(character.hair) || 1));
     const equipmentAt = (bit, slots, excluded = []) => equipment.find((item) =>
