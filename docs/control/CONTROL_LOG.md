@@ -1,3 +1,11 @@
+## 2026-10-15T17:54:40.752+08:00 | G8L-271 | NOTE fc63ffe8 commit message is mojibake (non-UTF-8); recorded only, not rewritten
+
+- Authority: 專案管家 2026-10-15 17:52 — commit messages must be UTF-8; fc63ffe8 亂碼寫一筆 NOTE 說明就好（不改寫歷史）。
+- Commit: `fc63ffe8cad340d75368da60ae3b0c6546bb8e28` on Web repo amadiz1988-boop/terminal-arpg, branch fix/G8L-271-pets-off (G8L-271 / PR #166 integration push).
+- Observed: GitHub API returns a mojibake / non-UTF-8 subject (not valid Chinese). Permalink: https://github.com/amadiz1988-boop/terminal-arpg/commit/fc63ffe8cad340d75368da60ae3b0c6546bb8e28
+- Disposition: **recorded only**. Do **not** amend, rebase, or rewrite fc63ffe8. Future product / control-log commits (including G8L-257 Native alignment cherry-picks) must use UTF-8 commit messages.
+- PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium. Logged by Grok Bot executor.
+
 ## 2026-10-15T17:54:40.676+08:00 | G8L-257 | NOTE correction: Native 4abaede4 vs main e57b8b82 are diverged (not simply ahead)
 
 - Corrects Linear comment 688c91fd-98f4-4f0f-bc4d-b2af9249d59a (2026-10-15 17:33+08), which said Native 4abaede4 is 11 commits ahead of main e57b8b82. Old comment unchanged; this NOTE is the correction.
