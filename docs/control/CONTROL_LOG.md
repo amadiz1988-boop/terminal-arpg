@@ -1,3 +1,8 @@
+## 2026-10-15T15:56:46+08:00 | G8L-117 | MERGE START g-afklog-ts
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/156 open，merged=false，分支 fix/G8L-117-afk-log-ts，exact head=c974273c15c31acaf5a1963a89e83c3304a1e359，base=801908fe（目前 main，merge-tree exit0）。承接 START 6200e81c／Linear fc474e97。
+根因：styles.css .event 時間欄固定寬 50px／43px／40px，15:33:27 需約 51px／44px。修正：三處 grid-template-columns 改 max-content 1fr；.event small 加 white-space: nowrap、font-variant-numeric: tabular-nums；cache-bust styles.css?v=g245-v1-g117ts；測試加 timestamp width。量測 scrollWidth/clientWidth：桌機 51/50→51/51、手機 44/40→44/44。
+實作與 fresh context 審查皆 claude-sonnet-5-5 medium，審查 CLEAN。structure budget PASS、npm test 304/304、lint PASS、dashboard.mjs 未動。截圖 E:\codex-task-data\g-afklog\evidence\shotsts\。合併後部署 C 另行。未碰正式機目錄、3307、8788、/api/health、憑證。等待專案管家合併。
+
 ## 2026-10-15T15:56:15+08:00 NOTE G8L-264 root cause (read-only): AFK panel 0 is the test-account life-ledger exclusion, not a 258/260/257 regression
 - Panel source (prod): app.js #duration/#kills <- /api/state startedAt/kills <- dashboard.mjs readNativeFarmStats(charId) (2149-2235) <- persistent_life_event FARM_SESSION_STARTED / MONSTER_KILL / FARM_SESSION_STOPPED; no ledger row -> available:false -> kills 0, startedAt null -> 00:00:00. Ledger source since 6c6fb444 (V6, 09-24).
 - Evidence: map log for jtonb1541 cid=150116: claim_agent -> TEST_FIXTURE_LIFE_EXCLUDED aid=2000178 cid=150116 -> AUTO_FARM_STARTED prt_fild08 rev 5 -> kills. Dashboard: G8L108_DIRECT_AUTOFARM char=150116 result=DONE_FARMING (start path OK).
