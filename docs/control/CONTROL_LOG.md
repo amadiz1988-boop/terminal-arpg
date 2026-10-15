@@ -1,3 +1,9 @@
+## 2026-10-15T20:55:25.674+08:00 | G8L-171 | MERGE START Web PR #173 head d4326e19 (gacha banner by API availability)
+- G8L-171: MERGE START Web PR #173 `https://github.com/amadiz1988-boop/terminal-arpg/pull/173`, branch `fix/G8L-171-gacha-banner`, head `d4326e1943fd14f722c97b0bc1211c2b93578964`. Runner: Grok Bot executor (Codex Cli 绠″). Full timestamp 2026-10-15T20:55:25.674+08:00.
+- Gate: whole control-log scanned; no open DEPLOY START (last: G8L-231 DEPLOY START 20:37:15.392 / RESULT 75cea35f 20:38:46.380). G8L-171 PRODWRITE START 20:42:51.395 has PRODWRITE RESULT 20:43:39.715 SUCCESS (not a DEPLOY gate). No open MERGE START after 18:00 (last: #171 MERGE RESULT 20:04:33, #172 MERGE RESULT 19:56:55). Stale morning MERGE STARTs (#95/#91/#80/#77/#79/#76/G8L-207) ignored per recent gate practice.
+- Verify (GitHub connector read-only): state=open draft=false mergeable=true mergeable_state=unstable (Checks API: job `test` conclusion=failure @11:44Z; combined status pending/0). Head exact match expected d4326e19. Reviews API empty; PR body: Fresh Claude Code CLI claude-sonnet-5-5/medium CLEAN, SHA256 matched. 灏堟绠″ 20:49 ordered merge sequence starting #173.
+- 灏堟绠″ merges (no gh pr merge here). One MERGE START at a time; next after MERGE RESULT: Native #46 鈫?#42 鈫?#43 鈫?#44 鈫?#45 鈫?Web #174.
+
 ## 2026-10-15T20:54:28.6722318+08:00 | G8L-274 | PUSH START 274-B PR creation
 
 G8L-274: PUSH START 274-B PR creation. Branch fix/G8L-274-B-standby-supply; exact head 0d75908c8bab982bfa12edeac2a0cfadbe594c1c; target main 18679df2841c3b930b4941d2d6f8b63d6ea8a736. Full Taipei time 2026-10-15T20:54:28.6722318+08:00. Normal product push succeeded and git ls-remote verified the exact head. Prior PUSH START clog 69cdf5f2 and identical Linear comment 88dcf20d-aafa-432d-968b-281d447cee1b completed before push. PR not yet created.
