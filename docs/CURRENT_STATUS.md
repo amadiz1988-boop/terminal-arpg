@@ -4,6 +4,10 @@ Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金�
 本輪重套既有 abc922a3／f540a663 的直接相關變更；來源回歸 19 項與 gameplay projection PASS。Native 原始 44ec3ba 在獨立 PR 重套，含事件與 enum 升級。
 來源設定 log_zeny=0，建議維持；戰鬥事件不依賴 zenylog。Production、DDL、部署、正式 Browser 驗收均 NOT_RUN，體驗量測 NOT_MEASURED。
 
+## 2026-10-15 G8L-198 EXP 上限投影來源候選
+
+SERVER_AGENT 將 Native 下一級經驗與滿級旗標傳至頂部 EXP；滿級顯示 MAX，舊 schema 或舊 writer 保留同步中。`scripts/test-live-exp-next-projection.mjs` 驗證 SQL 讀取、snapshot、觀察投影、頂部 DOM 與舊 schema 相容。Migration 016 為 nullable、冪等擴充，不回填遊戲數值。此處只記來源及離線測試，Native 施工來源路徑待專案管家確認，部署與 Live Player／Browser 驗收未執行。
+
 # 目前狀態
 
 ## 2026-10-15 G8L-197 世界樹導覽傳送接線
