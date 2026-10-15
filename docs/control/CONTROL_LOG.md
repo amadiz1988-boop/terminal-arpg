@@ -1,3 +1,7 @@
+## 2026-10-16 07:33:40 (UTC+8) G8L-257 DEPLOY RESULT item2c PASS auction admission record + dashboard restart (START 06:59:32)
+
+Separate RESULT per rule. Added docs\project-control\world-tree-auction-v1-private-assets.json whole from Web main b0fe4a84 (SHA256 5D00CD23, new file; rollback = delete). restart-dashboard.ps1 detached 06:59:46: ok=True 3.1 s, new dashboard 25832; /api/health 200; UDP39111 owner 25832; rollout flag still enabled/delta; no asset-root warning at 06:59:49; logged-in /api/auction/assets/manifest.json 200 (07:00, both widths).
+
 ## 2026-10-16 07:33:30 (UTC+8) G8L-257 DEPLOY RESULT item2b PARTIAL dashboard restart (START 06:57:27)
 
 Separate RESULT per rule (was combined in the 07:23:08 entry). restart-dashboard.ps1 detached 06:57:44: ok=True 3.1 s, graceful signal to old 39512, new 30404; /api/health 200; UDP39111 owner 30404; state-sse-rollout.json still enabled/delta. Manifest still 503: lifecycle-audit 06:57:47 auction_asset_root_warning (prod lacked docs\project-control\world-tree-auction-v1-private-assets.json) -> fixed by item2c.
