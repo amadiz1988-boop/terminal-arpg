@@ -1,3 +1,6 @@
+## 2026-10-15 21:43:16 +08:00 START G8L-171 bug8 g171-bug8-cache-run
+- model gpt-6.1-sol (v162 Codex, ultra); read-only check of prod poc/gacha-v1/app.js vs Web main 47083fb9, serving dir vs #173 deploy dir (DEPLOY 4350466d/RESULT abf78f66), public URL CF cache headers; purge that single URL only if stale. No merge-queue impact, no Web gacha edits.
+
 ## 2026-10-15T21:42:00.679+08:00 | G8L-203 | NOTE paperdoll-1.7x-check finding (closes nothing; follows START 482497ff)
 - Ruling IS done and merged on Web main: #127 a58e756 (paperdoll-fit.js, integer fit), #134 231ccca (shadow under feet), #138 7f7609b (phone 1.7/1.6/1.5x), #140 246d72c (phone bottom anchor). main now d8c3828.
 - NOT live: prod dashboard (8788 process = ghost-island-production\ro-stack) has NO paperdoll-fit.js; prod index.html does not load it; prod game-glass.css still has old #paperdollStage::after shadow. Matches earlier prod-gap note (#134/#138/#140 missing on prod).
