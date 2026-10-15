@@ -3,16 +3,17 @@
  * selectWorldMap → /api/grind-target flow. */
 (function(root) {
   'use strict';
-  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v4';
-  // The static handler sends files as-is, so the 552 KB JSON ships pre-gzipped (~121 KB) and is
+  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v5';
+  // The static handler sends files as-is, so the 261 KB JSON ships pre-gzipped (~66 KB) and is
   // decoded here; browsers without DecompressionStream (before iOS Safari 16.4) get the JSON.
-  const GZIP_URL = '/ro/data/rainbow-item-drops.json.gz?v=g236-v4';
-  // Rates are 1/10000, as in rAthena mob_db. Only cards show a rate (the server-wide fixed
-  // 5.00%, MVP reward cards included); other items only say 會掉 (decision 2026-10-15 11:11).
-  const rateText = rate => `${(rate / 100).toFixed(2)}%`;
-  const MVP_REWARD = 'MVP 獎勵', DROPS = '會掉';
+  const GZIP_URL = '/ro/data/rainbow-item-drops.json.gz?v=g236-v5';
+  // Rates are 1/10000 after the live battle config (tools/g236/build-prod-drop-index.mjs).
+  // Every row shows its chance, e.g. 12.5% (decision 2026-10-15 12:45); normal card drops are
+  // the server-wide fixed 5%. Rows the live server turned into Zeny are not in the index.
+  const rateText = rate => `${Number((rate / 100).toFixed(2))}%`;
+  const MVP_REWARD = 'MVP 獎勵', MVP_BOSS = 'MVP Boss';
   const dropText = (card, rates, mvpReward) => [mvpReward ? MVP_REWARD : null,
-    card ? rates.map(rateText).join('／') : mvpReward ? null : DROPS].filter(Boolean).join(' ');
+    rates.map(rateText).join('／')].filter(Boolean).join(' ');
   const itemName = item => item.zh ?? item.en;
   const fold = text => String(text ?? '').toLocaleLowerCase().replace(/[_\s]+/g, ' ').trim();
   // Lower is better: exact id, exact display name (zh/en), exact Aegis name, prefix, contains.
@@ -112,7 +113,7 @@
         button.dataset.mapId = row.map;
         button.append(el('span', `${row.mapName} ${row.map}`, 'rainbow-item-map'));
         const spoken = row.droppers.map(dropper => {
-          const mob = `${dropper.mobName}${dropper.mobLevel ? ` Lv.${dropper.mobLevel}` : ''}${dropper.mvp ? ' MVP' : ''}`;
+          const mob = `${dropper.mobName}${dropper.mobLevel ? ` Lv.${dropper.mobLevel}` : ''}${dropper.mvp ? ` ${MVP_BOSS}` : ''}`;
           const line = el('span', null, 'rainbow-item-mob');
           line.dataset.mobId = String(dropper.mobId);
           line.append(el('span', mob), el('b', dropper.rateText,
@@ -148,7 +149,7 @@
     mount({list, query: input.value, data, current: () => input.value, select});
     return true;
   }
-  const api = {INDEX_URL, GZIP_URL, MVP_REWARD, DROPS, index: null, rateText, dropText, itemName, search,
+  const api = {INDEX_URL, GZIP_URL, MVP_REWARD, MVP_BOSS, index: null, rateText, dropText, itemName, search,
     destinationMaps, load, mount, mountQuery};
   root.RainbowItemSearch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
