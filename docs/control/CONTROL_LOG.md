@@ -1,3 +1,14 @@
+## 2026-10-15T23:22:50.942+08:00 | G8L-171 | NOTE acceptance #178 after PRODWRITE RESULT 2a0b9a0f: 實際抽一次 PASS, 拉霸音效 PASS, 光珠 PASS (G8L-184 tool, desktop1280 + phone390)（正式工具待補）
+- G8L-171: NOTE acceptance. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:22:50.942+08:00 (Asia/Taipei). Tool: G8L-184 prod-accept.mjs (PR #183, worktree E:\codex-task-data\g184-prod-accept-run, source head e4d9a679), new scenarios scenarios\g178-draw-desktop.json / g178-draw-phone.json (UTF-8, uncommitted in that worktree). Real player path on https://play.g8land.com, jobtest_ TEST_PLAYER char 150111. Tool run PROD_ACCEPT_PASS for both viewports. Marked 正式工具待補 (single-item prod entry still being finalized).
+- Path: login -> 進入遊戲 -> 世界樹 -> 商人 (CROSS_MAP to g8l_hub, char was farming on prt_fild08 after #181 acceptance) -> reload -> 進入遊戲 -> 世界樹 -> 轉蛋 -> 抽 1 次 (精鍊材料, price 5).
+- desktop1280: gacha open 1.06+2.35 s; draw -> reel 2.37 s; light-orb canvas .csr-bb-effects visible/sized 2.82 s PASS; result shown 2.34 s; sound PASS (EFF32 reel .wav and EFF33.MP3 landing loaded by the page). Wallet 20 -> 15.
+- phone390: gacha open 2.86+2.87 s; draw -> reel 3.82 s; light-orb canvas 3.87 s PASS; result 2.36 s; sound PASS. Wallet 15 -> 10.
+- Server: 2 service gacha draw commands CONFIRMED after 23:20; inventory 60000 now 10 (read-only SELECT).
+- Earlier items (NOTE 180bcc94): (1) X 回世界樹 PASS 21.3 s, (3a) 代幣不足提示 PASS 4.7 s. All #178 items now PASS.
+- Defect found (not #178): gacha entry from off-World-Tree imports world-tree-return.mjs, which is ABSENT on prod -> 「轉蛋暫時無法開啟」 when the char is not on g8l_hub. Workaround here: travel via 商人 first.
+- Sound limit: verified as audio files fetched by the page during the reel; headless browser cannot confirm audible output.
+- Evidence: E:\codex-task-data\g178-accept-tool\{desktop-01,phone-01}\ (report.json, REPORT.md, PNGs); box /workspace/g178-accept/shots/tool/ (*-00-gacha-wallet, *-01-reel-orbs, *-02-draw-result at 1280x800 and 390x844).
+
 ## 2026-10-15T23:21:35.133+08:00 | G8L-211 | START g185-fix1 (Codex v162 gpt-6.1-sol ultra) PR #185 review fixes
 - G8L-211: START g185-fix1. Fix M1 (unknown outcome stuck on 404 readback -> resend same commandId / roll back after wait window), M2 (roll back only on explicit reject, other 4xx = unknown), L3 (server rejects mismatched characterId with 409; no retry after intent settled), L5 (NaN charId guard, character_required) from REVIEW RESULT c5431942, each with tests. Branch fix/G8L-211-STAT-web head 1bc84642, worktree g185-fix1. Model: Codex v162 gpt-6.1-sol, effort ultra, hidden window. Codex windows before launch: 1/5. No push/merge/deploy in window; PUSH START and fresh claude-sonnet-5-5 medium review follow. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:21:35.133+08:00 (Asia/Taipei).
 
