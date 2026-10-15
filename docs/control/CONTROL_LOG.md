@@ -1,3 +1,7 @@
+## 2026-10-16T03:21:05.266+08:00 | G8L-211 | RESULT #51 e5ba7e3 dual Sol CLEAN; handback to Claude
+
+G8L-211: RESULT：PR #51（feat/G8L-211-pa-notify-wire，base main）head e5ba7e38d29ac76527c6ba0a0fa8448ec32d7506。Sol 6.1 Ultra 複審 r51v2a（邏輯/正確性）CLEAN 0H/0M/0L、r51v2b（效能/並行）CLEAN 0H/0M/0L；r51v1a/b 的 4 項 MEDIUM 均已關。測試 MSBuild EXIT 0、Test-PaNotify 3×9909 FAILED=0、WireSource 77 FAILED=0。未合併、未部署、旗標 OFF；完整 Native 1000 角色零訂閱整合負載 NOT MEASURED、map-server 未實跑。交接檔 E:\codex-task-data\g211-takeover\HANDBACK-native.md，交回 Claude。Time: 2026-10-16T03:21:05.266+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:19:47.198+08:00 | G8L-257 | DEPLOY START D1 group map+char from Native main f798607 (D1G-20261016-031947)
 
 G8L-257: DEPLOY START D1 group（D1G-20261016-031947）。map E43FB6B5…B4DA＋char 835E6D64…F25C 來自同一 Native main f798607 build（含 AUCTION、#8、#14、#50 旗標關、#9）。比對（d1-bisect）：restart-restore 2/41 在 10199a1 也失敗＝既有；recovery-policy 為 #14 造成的過期測試；gacha offline 為既有過期測試 → 依專案管家 03:15 規則可部署，既有失敗另開修正。流程 d1-group-deploy.ps1 -Action deploy -RequireWakePort（REH-01）：只備份 2 個 exe，39110 未開或驗證失敗自動整組換回；之後 150111 掛機與補給狀態跨重啟、拍賣入口（世界樹／掛機地圖）1280/390、補給負重。無未結 dashboard DEPLOY START，不與 dashboard 重啟同時。preflight PASS。Time: 2026-10-16T03:19:47.198+08:00 (Asia/Taipei)。
