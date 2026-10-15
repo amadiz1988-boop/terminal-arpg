@@ -315,14 +315,19 @@ async function liveTransaction(operation, payload) {
 // and show a single combined result. Redeem settles without a reveal, so nothing animates between commands.
 let redeemBatchRunning = false;
 async function redeemBatch(picks) {
-  if (redeemBatchRunning || busy || client.pending || !canTransact('redeem') || !picks.length) return {done: 0, coins: 0, cards: 0, stopped: 'BUSY'};
+  const blocked = redeemBatchRunning ? '兌換進行中' : busy ? '處理中' : client.pending ? '有指令待確認' : !canTransact('redeem') ? '目前無法兌換' : !picks.length ? '尚未選擇卡片' : '';
+  if (blocked) { transactionMessage = '未送出兌換：' + blocked + '，已保留選取'; renderPages(); return {done: 0, coins: 0, cards: 0, stopped: 'BUSY', blocked}; }
+  redeemSelection = {}; // cleared only once the batch really starts (N4)
   redeemBatchRunning = true; let done = 0, coins = 0, cards = 0, stopped = '';
   try {
     for (const p of picks) {
       try {
         await refreshEntry();
-        const choice = gachaRedeemChoices(redeemSnapshot, cardCatalog).find(c => c.source === p.source && c.row.itemId === p.itemId &&
+        // N5: same card (itemId + itemIdentity); prefer the original stack, then any stack holding enough cards.
+        const same = gachaRedeemChoices(redeemSnapshot, cardCatalog).filter(c => c.source === p.source && c.row.itemId === p.itemId &&
           JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
+        const slotOf = c => c.source === 'storage' ? c.row.storageIndex : c.row.inventoryIndex;
+        const choice = same.find(c => p.slot !== undefined && slotOf(c) === p.slot) || same[0];
         let payload = null;
         try { if (choice) payload = gachaRedeemPayload(redeemSnapshot, choice, p.amount); } catch { payload = null; }
         if (!payload) { stopped = (p.name || '卡片') + ' 數量已變動'; break; }
@@ -448,13 +453,16 @@ function iosxHoldRepeat(btn, fn) { // tap = once; hold = repeat, accelerating; f
     loop();
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, iosxStopHold);
-  btn.addEventListener('click', (e) => e.stopPropagation());
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) fn(); }); // keyboard (Enter/Space) click
+  btn.addEventListener('keydown', (e) => e.stopPropagation());
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+let iosxPressTimer = null; // one row long-press at a time; cleared on every (re-)render so a detached row never fires
+function iosxStopPress() { if (iosxPressTimer !== null) clearTimeout(iosxPressTimer); iosxPressTimer = null; }
 function iosxLongPress(node, onTap, onLong) {
-  let t = null, fired = false;
-  node.addEventListener('pointerdown', () => { fired = false; t = setTimeout(() => { fired = true; onLong(); }, 450); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => node.addEventListener(ev, () => clearTimeout(t)));
+  let fired = false;
+  node.addEventListener('pointerdown', () => { fired = false; iosxStopPress(); iosxPressTimer = setTimeout(() => { iosxPressTimer = null; fired = true; onLong(); }, 450); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => node.addEventListener(ev, iosxStopPress));
   node.addEventListener('click', () => { if (!fired) onTap(); });
   node.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -463,7 +471,9 @@ function renderExchangeIOS(root, opt) {
   const sel = opt.selection || (opt.selection = {});
   const cap = (it) => Math.min(it.amount, IOSX_MAX_PER_SLOT);
   const set = (it, v) => { const before = sel[it.key] || 0, next = Math.max(0, Math.min(cap(it), v)); sel[it.key] = next; draw(); return next !== before; };
-  iosxWireHoldStop(); iosxStopHold(); // an outside re-render ends any running hold
+  iosxWireHoldStop(); iosxStopHold(); iosxStopPress(); // an outside re-render ends any running hold or long-press
+  let focusables = new Map(); // key:part -> element, rebuilt by every draw() (N1)
+  const reg = (node, key, part) => { node._iosxKey = key; node._iosxPart = part; focusables.set(key + ':' + part, node); };
   const wrap = iosxEl('div', 'iosx iosx-' + variant); root.replaceChildren(wrap);
   let editing = null;
   function totals() { let n = 0, coins = 0; for (const it of items) { const q = sel[it.key] || 0; n += q; coins += q * rates[it.tier]; } return { n, coins }; }
@@ -472,18 +482,19 @@ function renderExchangeIOS(root, opt) {
     for (const t of Object.keys(rates)) { const s = iosxEl('span', 'tier-' + t.toLowerCase()); s.append(iosxEl('i'), iosxEl('em', '', '1 張 → ' + rates[t])); l.append(s); }
     return l;
   }
-  function stepper(it) {
+  function stepper(it, inSheet = false) {
     const q = sel[it.key] || 0, s = iosxEl('div', 'iosx-step' + (q ? ' on' : ''));
     const m = iosxEl('button', 'm', '−'), v = iosxEl('b', '', String(q)), p = iosxEl('button', 'p', '+');
     m.type = p.type = 'button'; m.disabled = disabled || !q; p.disabled = disabled || q >= cap(it);
     m.setAttribute('aria-label', '減少 ' + it.name); p.setAttribute('aria-label', '增加 ' + it.name);
     iosxHoldRepeat(m, () => set(it, (sel[it.key] || 0) - 1)); iosxHoldRepeat(p, () => set(it, (sel[it.key] || 0) + 1));
+    reg(m, it.key, inSheet ? 'sm' : 'm'); reg(p, it.key, inSheet ? 'sp' : 'p');
     s.append(m, v, p); return s;
   }
   function art(it) { const a = iosxEl('div', 'iosx-art'); if (it.img) { const i = iosxEl('img'); i.src = it.img; i.alt = ''; i.onerror = () => i.remove(); a.append(i); } return a; }
   function row(it) {
     const q = sel[it.key] || 0, r = iosxEl('div', 'iosx-row tier-' + it.tier.toLowerCase() + (q ? ' sel' : ''));
-    r.setAttribute('role', 'button'); r.tabIndex = 0;
+    r.setAttribute('role', 'button'); r.tabIndex = 0; r.setAttribute('data-key', it.key); reg(r, it.key, 'row');
     r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!disabled) set(it, (sel[it.key] || 0) + 1); } });
     const name = iosxEl('div', 'iosx-name'); name.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '×' + it.amount));
     r.append(art(it), name);
@@ -501,29 +512,39 @@ function renderExchangeIOS(root, opt) {
     if (!list.length) body.append(iosxEl('p', 'iosx-empty', '沒有可兌換的卡片'));
     s.append(hd, body); return s;
   }
+  function overlayOpen() { return !!wrap.querySelector('.iosx-ov'); }
+  function escClose(ov, close) { ov.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }); }
   function openQty(it) { // long-press sheet: big stepper + quick amounts
+    if (!it || overlayOpen()) return;
     const ov = iosxEl('div', 'iosx-ov'), sh = iosxEl('div', 'iosx-sheet');
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
     const t = iosxEl('div', 'iosx-sheet-t tier-' + it.tier.toLowerCase()); t.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '持有 ×' + it.amount));
     const quick = iosxEl('div', 'iosx-quick');
     for (const [lab, v] of [['0', 0], ['1', 1], ['一半', Math.ceil(cap(it) / 2)], ['全部', cap(it)]]) { const b = iosxEl('button', '', lab); b.type = 'button'; b.onclick = () => { sel[it.key] = v; ov.remove(); editing = null; draw(); }; quick.append(b); }
-    const done = iosxEl('button', 'iosx-done', '完成'); done.type = 'button'; done.onclick = () => { ov.remove(); editing = null; draw(); };
-    const st = iosxEl('div'); const re = () => { st.replaceChildren(stepper(it)); }; const _set = set;
+    const done = iosxEl('button', 'iosx-done', '完成'); done.type = 'button'; done.onclick = () => { ov.remove(); editing = null; draw(); refocus(it.key + ':row'); };
+    escClose(ov, () => done.onclick());
+    const st = iosxEl('div'); const re = () => { st.replaceChildren(stepper(it, true)); };
     sh.append(t, st, quick, done); ov.append(sh); ov.onclick = (e) => { if (e.target === ov) done.onclick(); };
-    wrap.append(ov); re(); wrap._qty = re;
+    wrap.append(ov); re(); wrap._qty = re; done.focus?.();
   }
   function confirm() {
-    const { n, coins } = totals(); if (!n || disabled) return;
+    const { n, coins } = totals(); if (!n || disabled || overlayOpen()) return;
     const ov = iosxEl('div', 'iosx-ov iosx-ov-alert'), al = iosxEl('div', 'iosx-alert');
+    ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
     al.append(iosxEl('h3', '', '確認兌換'), iosxEl('p', '', '將 ' + n + ' 張卡片換成 ' + coins + ' 個轉蛋貨幣。換出後無法換回卡片。'));
     const ul = iosxEl('ul', 'iosx-confirm-list');
     for (const it of items) { const q = sel[it.key] || 0; if (!q) continue; const li = iosxEl('li', 'tier-' + it.tier.toLowerCase()); li.append(iosxEl('span', 'n', it.name), iosxEl('span', 's', it.source === 'storage' ? '倉庫' : '背包'), iosxEl('b', '', '×' + q)); ul.append(li); }
     const coin = iosxEl('div', 'iosx-confirm-coin'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); coin.append(i); } coin.append('+' + coins);
     const bt = iosxEl('div', 'iosx-alert-btns'), no = iosxEl('button', '', '取消'), yes = iosxEl('button', 'ok', '兌換');
-    no.type = yes.type = 'button'; no.onclick = () => ov.remove();
+    no.type = yes.type = 'button'; no.onclick = () => { ov.remove(); refocus('go'); }; escClose(ov, no.onclick);
     yes.onclick = () => { ov.remove(); const picks = items.filter((i) => sel[i.key]).map((i) => ({ item: i, amount: sel[i.key] })); onConfirm && onConfirm(picks, coins); };
-    bt.append(no, yes); al.append(ul, coin, bt); ov.append(al); wrap.append(ov);
+    bt.append(no, yes); al.append(ul, coin, bt); ov.append(al); wrap.append(ov); no.focus?.();
   }
+  function refocus(id) { const n = focusables.get(id); if (n && !n.disabled) n.focus?.(); }
   function draw() {
+    iosxStopPress();
+    const a = document.activeElement, fk = a && a._iosxKey !== undefined ? [a._iosxKey, a._iosxPart] : null;
+    focusables = new Map();
     if (wrap._qty && wrap.querySelector('.iosx-sheet')) { wrap._qty(); }
     const keepOv = [...wrap.querySelectorAll('.iosx-ov')];
     wrap.replaceChildren(); const main = iosxEl('div', 'iosx-main');
@@ -533,9 +554,10 @@ function renderExchangeIOS(root, opt) {
     const { n, coins } = totals(), bar = iosxEl('div', 'iosx-bar' + (n ? ' on' : ''));
     const sum = iosxEl('div', 'iosx-sum'); sum.append(iosxEl('span', '', n ? '已選 ' + n + ' 張' : '點卡片選擇，長按調整數量'));
     const g = iosxEl('b'); if (coinSrc) { const i = iosxEl('img'); i.src = coinSrc; i.alt = ''; i.onerror = () => i.remove(); g.append(i); } g.append('+' + coins); sum.append(g);
-    const ok = iosxEl('button', 'iosx-go', '兌換'); ok.type = 'button'; ok.disabled = disabled || !n; ok.onclick = confirm;
+    const ok = iosxEl('button', 'iosx-go', '兌換'); ok.type = 'button'; ok.disabled = disabled || !n; ok.onclick = confirm; reg(ok, 'go', 'go'); focusables.set('go', ok);
     const clr = iosxEl('button', 'iosx-clr', '清除'); clr.type = 'button'; clr.disabled = !n; clr.onclick = () => { for (const k in sel) sel[k] = 0; draw(); };
     bar.append(clr, sum, ok); main.append(bar); wrap.append(main, ...keepOv);
+    if (fk) { const n = focusables.get(fk[0] + ':' + fk[1]); (n && !n.disabled ? n : focusables.get(fk[0] + ':row'))?.focus?.(); }
   }
   draw();
   return { confirm, openQty: (k) => openQty(items.find((i) => i.key === k)), select: (k, v) => { sel[k] = v; draw(); } };
@@ -555,8 +577,9 @@ function renderExchange() {
     const ex = el('div', 'iosx-host'); root.append(ex);
     renderExchangeIOS(ex, {variant: 'c', items, rates: GACHA_POLICY.rates, coinSrc: COIN, selection: redeemSelection,
       disabled: busy || redeemBatchRunning || !!client.pending || !canTransact('redeem'),
-      onConfirm: (picks) => { redeemSelection = {}; void redeemBatch(picks.map(({item, amount}) => ({source: item.source, itemId: item.choice.row.itemId,
-        itemIdentity: item.choice.row.itemIdentity, amount, name: item.name}))); }});
+      onConfirm: (picks) => { void redeemBatch(picks.map(({item, amount}) => ({source: item.source, itemId: item.choice.row.itemId,
+        itemIdentity: item.choice.row.itemIdentity, amount, name: item.name,
+        slot: item.choice.source === 'storage' ? item.choice.row.storageIndex : item.choice.row.inventoryIndex}))); }});
     root.append(el('p', 'hint', closedReason('redeem'))); pendingControls(root); return;
   }
   // PREVIEW: same split-view component on local demo data (PREVIEW_STORAGE marks which demo cards sit in storage).

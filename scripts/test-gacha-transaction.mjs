@@ -583,7 +583,7 @@ function batchHarness({ snapshots, outcomes }) {
   const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
     client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes,
     refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; },
-    gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row })),
+    gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),
     gachaRedeemPayload: (snap, c, amount) => { if (!snap.rows.includes(c.row) || amount > c.row.amount) throw Error('GACHA_SELECTION_STALE'); return { itemId: c.row.itemId, idx: c.row.idx, amount }; },
     GachaReveal: function (o) { reveals.push(o); this.show = () => {}; }, renderPages() { ctx.renderCount = (ctx.renderCount || 0) + 1; }, el: (tag, cls, text) => ({ tag, text }) };
   const src = appSource.slice(a, b).replace(/async function liveTransaction\(operation, payload\) \{[\s\S]*?\r?\n\}\r?\n(?=\/\/ G8L-171)/,
@@ -656,7 +656,8 @@ function fakeDom() {
     addEventListener(ev, fn) { (this.ls[ev] ||= []).push(fn); }
     fire(ev, extra = {}) { const e = { type: ev, target: this, preventDefault() {}, stopPropagation() { this.stopped = true; }, ...extra };
       for (let n = this; n && !e.stopped; n = n.parent) { for (const fn of n.ls[ev] || []) fn(e); if (ev === 'click' && n.onclick && !e.stopped) n.onclick(e); } }
-    click() { if (!this.disabled) this.fire('click'); }
+    click(detail = 1) { if (!this.disabled) this.fire('click', { detail }); }
+    focus() { doc.activeElement = this; }
     has(c) { return this.className.split(/\s+/).includes(c); }
     all(pred = () => true) { return this.children.filter(c => typeof c === 'object').flatMap(c => [...(pred(c) ? [c] : []), ...c.all(pred)]); }
     querySelectorAll(sel) { return this.all(c => c.has(sel.slice(1))); }
@@ -667,7 +668,8 @@ function fakeDom() {
     tick(ms) { const end = now + ms; for (;;) { const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
       if (!next || next[1].at > end) break; timers.delete(next[0]); now = next[1].at; next[1].fn(); } now = end; }, pending: () => timers.size };
   const fireGlobal = (target, ev) => { for (const fn of listeners.get(target + ':' + ev) || []) fn({ type: ev }); };
-  return { El, clock, fireGlobal, window: { addEventListener: on('window') }, document: { createElement: t => new El(t), addEventListener: on('document') } };
+  const doc = { activeElement: null, createElement: t => new El(t), addEventListener: on('document') };
+  return { El, clock, fireGlobal, window: { addEventListener: on('window') }, document: doc };
 }
 function exchangeUi(items, opt = {}) {
   const a = appSource.indexOf('// One hold timer for the whole page.'), b = appSource.indexOf('let redeemSelection = null;');
@@ -746,4 +748,79 @@ test('exchange UI: long-press opens a quantity sheet; 兌換 asks for confirmati
   ui.root.querySelector('.iosx-alert').querySelector('.iosx-alert-btns').children[1].click(); // 兌換
   assert.equal(ui.confirmed.length, 1); assert.equal(ui.confirmed[0].coins, 8);
   assert.deepEqual(ui.confirmed[0].p.map(x => [x.item.key, x.amount]), [['inventory:3', 1], ['storage:9', 7]]);
+});
+
+// G8L-171 #177 review 2 (N1-N6).
+test('N1: keyboard focus returns to the same card row (by key) after each re-render', () => {
+  const ui = exchangeUi(uiItems), doc = ui.dom.document;
+  ui.rowOf('盜蟲卡片').focus();
+  for (let i = 0; i < 3; i++) doc.activeElement.fire('keydown', { key: 'Enter' });
+  assert.equal(ui.count('盜蟲卡片'), 3);
+  assert.equal(doc.activeElement, ui.rowOf('盜蟲卡片')); assert.equal(doc.activeElement.attrs['data-key'], 'storage:9');
+  doc.activeElement.fire('keydown', { key: ' ' }); assert.equal(ui.count('盜蟲卡片'), 4);
+  ui.btn('盜蟲卡片', 'p').focus(); ui.btn('盜蟲卡片', 'p').click(0);
+  assert.equal(doc.activeElement, ui.btn('盜蟲卡片', 'p'));                   // focus stays on the same + button
+});
+test('N2: +/- work from the keyboard and Enter on − does not bubble to the row', () => {
+  const ui = exchangeUi(uiItems), doc = ui.dom.document;
+  ui.sel['inventory:3'] = 3; ui.render();
+  const minus = ui.btn('綠棉蟲卡片', 'm'); minus.focus();
+  minus.fire('keydown', { key: 'Enter' }); assert.equal(ui.count('綠棉蟲卡片'), 3); // keydown alone never reaches the row
+  minus.click(0); assert.equal(ui.count('綠棉蟲卡片'), 2);                           // browser keyboard click (detail 0)
+  ui.btn('綠棉蟲卡片', 'm').click(0); ui.btn('綠棉蟲卡片', 'm').click(0); assert.equal(ui.count('綠棉蟲卡片'), 0);
+  assert.equal(doc.activeElement, ui.rowOf('綠棉蟲卡片'));                           // − disabled at 0: focus falls back to the row
+  ui.btn('綠棉蟲卡片', 'p').click(0); assert.equal(ui.count('綠棉蟲卡片'), 1);
+  ui.btn('綠棉蟲卡片', 'p').click(1); assert.equal(ui.count('綠棉蟲卡片'), 1);       // pointer click is handled by pointerdown only
+});
+test('N3: Esc closes the confirm dialog and quantity sheet, focus moves in, dialogs never stack', () => {
+  const ui = exchangeUi(uiItems), doc = ui.dom.document, { clock } = ui.dom;
+  ui.rowOf('綠棉蟲卡片').click();
+  const go = () => ui.root.querySelector('.iosx-go');
+  go().click(); go().click(); go().click();
+  assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 1);
+  const alert = ui.root.querySelector('.iosx-alert');
+  assert.equal(doc.activeElement, alert.querySelector('.iosx-alert-btns').children[0]); // 取消 focused inside the dialog
+  doc.activeElement.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 0); assert.equal(ui.confirmed.length, 0);
+  assert.equal(doc.activeElement, go());
+  const row = ui.rowOf('盜蟲卡片'); row.fire('pointerdown'); clock.tick(500); row.fire('pointerup');
+  assert.equal(doc.activeElement, ui.root.querySelector('.iosx-done'));
+  go().click(); assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 1);          // confirm cannot stack on the sheet
+  const r2 = ui.rowOf('綠棉蟲卡片'); r2.fire('pointerdown'); clock.tick(500); r2.fire('pointerup');
+  assert.equal(ui.root.querySelectorAll('.iosx-sheet').length, 1);                      // nor a second sheet
+  doc.activeElement.fire('keydown', { key: 'Escape' });
+  assert.equal(ui.root.querySelectorAll('.iosx-ov').length, 0); assert.equal(doc.activeElement, ui.rowOf('盜蟲卡片'));
+});
+test('N4: a busy batch keeps the selection and tells the player why nothing was sent', async () => {
+  const rows = [{ source: 'inventory', itemId: 4001, idx: 3, amount: 6, itemIdentity: idA }];
+  const h = batchHarness({ snapshots: [{ rows }], outcomes: [{ ok: true, delta: 1 }] });
+  const kept = { 'inventory:3': 2 }; h.ctx.redeemSelection = kept; h.ctx.client.pending = { charId: 2 };
+  const r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 1 }]);
+  assert.equal(r.stopped, 'BUSY'); assert.equal(h.sent.length, 0); assert.equal(h.ctx.redeemSelection, kept);
+  assert.match(h.page.message(), /未送出兌換：有指令待確認/); assert.ok(h.renders() > 0);
+  h.ctx.client.pending = null;
+  await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 1 }]);
+  assert.equal(h.sent.length, 1); assert.notEqual(h.ctx.redeemSelection, kept); assert.deepEqual({ ...h.ctx.redeemSelection }, {});
+  assert.doesNotMatch(appSource, /onConfirm: \(picks\) => \{ redeemSelection = \{\}/);
+});
+test('N5: re-match prefers the original stack, then any stack of the same card with enough cards', async () => {
+  const a = { source: 'storage', itemId: 4001, idx: 2, amount: 5, itemIdentity: idA }, b = { source: 'storage', itemId: 4001, idx: 7, amount: 5, itemIdentity: idA };
+  let h = batchHarness({ snapshots: [{ rows: [a, b] }], outcomes: [{ ok: true, delta: 2 }] });
+  await h.page.redeemBatch([{ source: 'storage', itemId: 4001, itemIdentity: idA, amount: 2, slot: 7 }]);
+  assert.equal(h.sent[0].idx, 7);
+  h = batchHarness({ snapshots: [{ rows: [{ ...a }, { ...b, amount: 1 }] }], outcomes: [{ ok: true, delta: 2 }] });
+  await h.page.redeemBatch([{ source: 'storage', itemId: 4001, itemIdentity: idA, amount: 2, slot: 7 }]);
+  assert.equal(h.sent[0].idx, 2);                                                       // original stack too small: fall back
+  h = batchHarness({ snapshots: [{ rows: [{ ...a, amount: 1 }, { ...b, amount: 1 }] }], outcomes: [] });
+  const r = await h.page.redeemBatch([{ source: 'storage', itemId: 4001, itemIdentity: idA, amount: 2, slot: 7 }]);
+  assert.equal(h.sent.length, 0); assert.ok(r.stopped);
+});
+test('N6: a row long-press timer is cleared on re-render and never fires for a detached row', () => {
+  const ui = exchangeUi(uiItems), { clock } = ui.dom;
+  ui.rowOf('盜蟲卡片').fire('pointerdown'); clock.tick(200);
+  ui.render(); clock.tick(1000);
+  assert.equal(ui.root.querySelector('.iosx-sheet'), null); assert.equal(clock.pending(), 0);
+  ui.rowOf('盜蟲卡片').fire('pointerdown'); clock.tick(200);
+  ui.rowOf('綠棉蟲卡片').fire('keydown', { key: 'Enter' });                          // internal draw() also clears it
+  clock.tick(1000); assert.equal(ui.root.querySelector('.iosx-sheet'), null); assert.equal(clock.pending(), 0);
 });
