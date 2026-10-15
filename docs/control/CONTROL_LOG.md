@@ -1,3 +1,7 @@
+## 2026-10-16T03:41:19.831+08:00 | G8L-257 | RESULT charregnum-innodb
+
+G8L-257: RESULT charregnum-innodb。依 char.cpp char_pa_teleport_atomic_storage_ready 清單轉 InnoDB：char_reg_num（03:36）、char_reg_str/memo/skill/friends/hotkey/mercenary_owner（03:37，皆先 mysqldump 備份於 E:\codex-task-data\deploys\G8L257-charregnum-20261016）；建立缺少的 persistent_agent_save_ledger（sql-files/upgrades/2026-10-14-pa-atomic-save.sql，僅 CREATE IF NOT EXISTS）。03:38 char 重啟後 PA_ATOMIC_MIGRATION_FAILED char 150040（MySQL server has gone away：150040 有 223,560 筆 persistent_agent_command，備份超過 max_allowed_packet 16M）→ SET GLOBAL max_allowed_packet=1G（runtime，DB 重啟會回 16M）→ 03:39:47 char detached 重啟（pid 10724，map 18904 未動）：stderr 空、ledger 41/41 遷移、UDP 39110 開。150040 ledger 單列 217MB（Native 遷移把全部指令歷史放入備份，需另案修）。存檔驗證交 g257-savetest 執行中。未回滾舊 char。Time: 2026-10-16T03:41:19.831+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:40:25.006+08:00 | G8L-257 | RESULT d2-build-d3d0790 built; DEPLOY HOLD (char_reg_num MyISAM)
 
 G8L-257: RESULT d2-build-d3d0790（START c07561cc）。Native main d3d07904（含 #51，旗標 OFF）建好 map 1F059E0B…7283、char 3F71C202…4D99，build.json 在 E:\codex-task-data\d2-build-d3d0790\out。離線：release-x64 PASS、pa-notify PASS、result-notification PASS；FAIL：offline、gacha-offline、gacha-native（與 D1 類似之既有/fixture 失敗）。D2 部署腳本副本已硬化（detached 啟動＋rollback 容忍 char 未跑；D1 教訓）。**DEPLOY HOLD：等 char_reg_num MyISAM save 問題解決前不部署**。未動正式機。Time: 2026-10-16T03:40:25.006+08:00 (Asia/Taipei)。
