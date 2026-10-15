@@ -1,3 +1,7 @@
+## 2026-10-16T00:56:04.472+08:00 | G8L-211 | PUSH START Native PR #50 fix head 628d8c4
+
+G8L-211: PUSH START。Native PR #50 feat/G8L-211-pa-notify 2121363 -> 628d8c4（fast-forward，含 3a92a51 Sonnet 初修 + 628d8c4 claude-opus-5-5 medium 完成）。M1 依使用者 00:27/00:30 裁示改為「一角色一連線」：SUB <cid> <token> 取代 owner 並送 TAKEN 給舊 owner、只對 owner 送 full（每 tick 最多 64、依緩衝空間）、UNSUB 需 token 相符、斷線/心跳逾時清除；M2 O(dirty)、M3 無 owner 不呼叫 provider、M4 steady_clock、M5 生命週期。測試 3 次 PA_NOTIFY_CHECKS≈10684 FAILED=0；壓測 1000 角色零訂閱 100 萬次 mark：provider 0、JSON 0、seq 0（約 3.5 ms/10 萬次）；1000 角色 6 輪重連 overflow 0、GAP 0。DESIGN.md 加 Web 端 SUB/UNSUB 契約。不 merge、不部署。Time: 2026-10-16T00:56:04.472+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:55:20.643+08:00 | G8L-222 | START fx-native-14 fix review findings Native #14
 
 G8L-222: START fx-native-14。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，workspace-write，隱藏視窗。修 RESULT e0c39312 的 3 個 MAJOR（重量模式 minAmount、Zeny 不足部分購買完成判定、fixture 同步）並補回歸測試。之後測試，再低檔 Codex 複審；不 merge。 Time: 2026-10-16T00:55:20.643+08:00 (Asia/Taipei)。
