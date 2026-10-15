@@ -1,3 +1,10 @@
+## 2026-10-15T14:46:26+08:00 | G8L-254 | MERGE START g254-format-run
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/147 已開，open、merged=false、mergeable=true。分支 fix/G8L-254-format-mysql-result，exact head=4a9a5fa90fe504655185bef308f6d68d7d3b1402，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。PUSH START control-log=02931691；之後一般 push 成功，遠端 exact SHA 相同；Linear push receipt=f5d7964b-dc2c-4366-9183-d2ad213433b4。
+
+fresh context claude-sonnet-5-5 medium（Claude Code，實際 modelUsage 已核）複審 CLEAN，exit0，session=07bd4b15-eeb5-4c59-a858-7f880bef9e19。Reviewer 獨立 pool16+queryText2、caller10、structure、registry、diff 全 PASS；四觀察 NO_FIX。額外三測試 baseline 相同失敗保留，沒有宣稱完整測試全綠。註冊數字逗號相容保留以降低呼叫端變更。最新 main21fb3b666e3d8c0a0aa1ffd35863d45e7b739519 merge-tree exit0；不等待線上 CI（使用者定案非 gate）。
+
+本窗交付 SOURCE + LOCAL OFFLINE STUB；LIVE_ACCEPTANCE=NOT_RUN、PRODUCTION_TOUCHED=NO、DB_SCHEMA_CHANGED=NO。沒有正式 DB 連線／寫入、部署、重啟或合併。證據及 RESULT.md 於 C:/Users/Administrator/.codex/worktrees/g254-format-run/，實作工作樹沿用已結束 oauth-303-spec-run/wt，沒有新增 worktree。先寫本 MERGE START、再發 Linear、完成 RESULT.md 即結束，等待專案管家合併。
+
 ## 2026-10-15 14:45:11 +08:00 | G8L-197 | START PR #132 最終來源一般推送
 
 model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run；Web branch=fix/G8L-197-dashboard-supply-launch，HEAD=d4fcac70d965717252e15a27dcbb0059f9effa09。已在本分支正常 merge main 9a3ab644，未改 main；本次一般 push，不 force。Native 配套 PR #34，head=e350275af3d12269a24a439504302b70bebff25d 已推，維持 draft，未部署。
