@@ -1,10 +1,12 @@
 // G8L-236: rebuild the Rainbow Bridge drop index against the live server's mob_db.
 // Usage: node tools/g236/build-prod-drop-index.mjs <rathena-root> <js-yaml module path>
-// Keeps spawns, names and map labels from the current index; drop rows come from the live
+// Keeps spawns, names and map labels from the current index (run it on the 3f37b67 spawn index:
+// git checkout 3f37b67 -- public/ro/data/rainbow-item-drops.json first, so Zeny-only mobs keep their maps); drop rows come from the live
 // db/re/mob_db.yml (+ db/import). Rows the live data turned into Zeny (Zeny + SourceItem)
 // never drop the item and are omitted. Rates follow mob.cpp with the live battle config:
 // every item_rate_* is 100, so normal drops keep Rate (1..10000), except Card-type items in
 // normal Drops of non-treasure monsters, fixed at item_drop_card_min = max = 500 (5%).
+// MVP monsters (Modes.Mvp, or MvpExp > 0) award MvpDrops and get the mob index MVP flag.
 // MvpDrops use item_rate_mvp (100, 1..10000) and treasure chests item_rate_treasure (100),
 // so those keep Rate even for cards. mob_item_ratio is empty on the live server.
 import fs from 'node:fs';
@@ -26,6 +28,7 @@ for (const rel of ['db/re/item_db_equip.yml', 'db/re/item_db_etc.yml', 'db/re/it
 const mobs = new Map();
 for (const rel of ['db/re/mob_db.yml', 'db/import/mob_db.yml'])
   for (const row of load(rel)) mobs.set(row.Id, {...(mobs.get(row.Id) ?? {}), ...row});
+const isMvp = row => row?.Modes?.Mvp === true || row?.MvpExp > 0;
 const out = path.resolve('public/ro/data/rainbow-item-drops.json');
 const old = JSON.parse(fs.readFileSync(out, 'utf8'));
 const spawn = new Map(); // mob -> ordered maps, from the generated spawn index
@@ -53,7 +56,7 @@ for (const [mob, maps] of [...spawn].sort((a, b) => a[0] - b[0])) {
     const card = info.type === 'Card' && !treasure;
     for (const map of maps) { add(info, 'drops', map, mob, card ? CARD_RATE : Math.min(drop.Rate, 10000), card ? drop.Rate : undefined); stats.itemRows++; }
   }
-  if (row.MvpExp > 0) for (const drop of row.MvpDrops ?? []) {
+  if (isMvp(row)) for (const drop of row.MvpDrops ?? []) {
     if (!drop.Item || !(drop.Rate > 0)) continue;
     const info = items.get(String(drop.Item).toLowerCase());
     if (!info) { stats.unknownItem++; continue; }
@@ -61,15 +64,21 @@ for (const [mob, maps] of [...spawn].sort((a, b) => a[0] - b[0])) {
     for (const map of maps) { add(info, 'mvpDrops', map, mob, Math.min(drop.Rate, 10000)); stats.mvpRows++; }
   }
 }
+// Mob labels stay from the generated index; the MVP flag follows the live mob_db.
+const liveMobs = Object.fromEntries(Object.entries(old.mobs).map(([id, [name, level, ...rest]]) => {
+  const row = mobs.get(Number(id));
+  const mvp = row ? isMvp(row) : rest[0] === 1;
+  return [id, mvp ? [name, level, 1] : [name, level]];
+}));
 const index = {schemaVersion: 4, kind: old.kind, sources: {...old.sources,
-  drops: 'live server db/re/mob_db.yml + db/import/mob_db.yml (Zeny rows omitted); MvpDrops of MvpExp > 0 monsters as mvpDrops'},
+  drops: 'live server db/re/mob_db.yml + db/import/mob_db.yml (Zeny rows omitted); MvpDrops of MVP monsters (Modes.Mvp or MvpExp > 0) as mvpDrops'},
   ratePolicy: {unit: '1/10000, after the live battle config (all item_rate_* = 100, no mob_item_ratio)',
     card: 'Card-type items in normal Drops: item_drop_card_min = max = 500 (5%); 4th field keeps the mob_db Rate',
     other: 'mob_db Rate, capped to 1..10000', mvpDrops: 'MvpDrops use item_rate_mvp = 100: mob_db Rate, cards included',
     treasure: 'treasure chests use item_rate_treasure = 100: mob_db Rate, cards included',
     excluded: 'Rate 0 rows and Zeny rows (CI824-ZENY, the item itself never drops)',
     killTimeModifiers: 'not applied: RENEWAL_DROP level penalty, VIP, item boosts'},
-  cardRatePerTenThousand: CARD_RATE, maps: old.maps, mobs: old.mobs,
+  cardRatePerTenThousand: CARD_RATE, maps: old.maps, mobs: liveMobs,
   items: [...built.values()].filter(item => item.drops.length || item.mvpDrops?.length).sort((a, b) => a.id - b.id)};
 const json = JSON.stringify(index);
 fs.writeFileSync(out, json);
