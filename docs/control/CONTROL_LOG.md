@@ -1,3 +1,8 @@
+## 2026-10-15T16:10:23+08:00 | G8L-265 | MERGE START g265-login-hint
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/157 open，merged=false，分支 fix/G8L-265-login-hint，exact head=bf32635fc19ab58e4d4a5dc5d7884302c7ad5c56，base=ae2c0812（目前 main ae2c0812，merge-tree exit0）。承接 START 68cd0177／Linear d67af3c4。
+改動：index.html .ro-login-oauth-hint 一行改為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」（archive/ 未動、LF 無變動）；新增 tests/login-oauth-hint.test.ts。既有 test-login-ui.mjs／test-game-glass-contract.mjs 只斷言「首次登入自動建立帳號」，不受影響（兩者不在 npm test；test-login-ui 需 8788 未跑＝UNKNOWN）。
+實作與 fresh context 審查皆 claude-sonnet-5-5 medium，審查 CLEAN。structure budget PASS、npm test 305/305、lint PASS。合併後單項部署 D。未碰正式機目錄、3307、8788、/api/health、憑證。等待專案管家合併。
+
 ## 2026-10-15 16:06:57 +08:00 | G8L-197 | RESULT g197-accept132-run 驗收準備完成
 
 狀態 PREPARED；PRODUCTION_BROWSER=NOT_RUN，LOCAL_BROWSER=NOT_RUN，READY_TO_MERGE未授予。model=gpt-6.1-sol effort=ultra（本run launch-v162.ps1設定，服務端未另量測）。固定Web #132 head=d3929aa20281141deb53120ee00ac97b7ec30b1a，Native #34 head=e350275af3d12269a24a439504302b70bebff25d；只建立本run/wt本機docs/G8L-197-accept132-prep來源對照，wt乾淨，沒有產品提交、產品push或PR。全專案活動分支數未確認。
