@@ -9307,7 +9307,8 @@ async function enter(latencyTrace = null, autoEnter = false) {
     `Base ${character.baseLevel} / Job ${character.jobLevel}`;
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
-  await prepareCharacterSelectionCore(character);
+  // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
+  const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
   setCharacterSelectState('ready');
   $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
@@ -9319,7 +9320,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
   void hydrateCharacterSelectionEquipment(character.charId);
   if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
-  if (autoEnter) await enterGame(latencyTrace); else scheduleGameplayModuleWarmup();
+  if (autoEnter) { await selectionCore; await enterGame(latencyTrace); } else scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 
