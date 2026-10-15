@@ -1,3 +1,7 @@
+## 2026-10-15T12:27:49+08:00 MERGE RESULT G8L-253 Web PR #130 (terminal-arpg): MERGED as c51ba1cc (parents 489d3c8b, f2b9f017 PR head); Web main is now c51ba1cc. Verified via GitHub connector.
+- Closes MERGE START af07e64c.
+- No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:27:39+08:00 MERGE RESULT G8L-240 Web PR #129 (terminal-arpg): MERGED as 489d3c8b (parents 1987e577 main after #128, 794fa4d4 PR head). Verified via GitHub connector; main later advanced to c51ba1cc (#130).
 - Closes MERGE START 6032c5dc and the open START c70a7b0e.
 - PARTY_CHAT_NATIVE_RECEIPT=false remains; party chat stays fail-closed until G8L-250 (ghost-island-rathena #28, still open) merges and the pa-party-chat-v1 receipt is verified. Native live tests NOT_RUN.
