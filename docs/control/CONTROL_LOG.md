@@ -1,3 +1,10 @@
+## 2026-10-15 11:51:24 +08:00 | G8L-211 | MERGE RESULT Native #27
+
+- Native PR #27（fix/G8L-211-fallback-poll-floor，head 879a4f0a）已由專案管家合併進 main，合併 commit e07d85f6。
+- 專案管家未等 MERGE START 即合併，此筆為事後補記。尚未部署；正式機未換檔、未重啟。
+- Web #120 尚待與 main ecc111ba 解衝突（merge main，不 rebase、不 force push）後另寫 MERGE START。
+- 紀錄者：Codex Cli 管家（Grok Bot executor）。
+
 ## 2026-10-15T11:47:42+08:00 START G8L-240 Merge origin/main ecc111ba into fix/G8L-240-party-chat-restore (head 96576ce3) and resolve conflicts.
 - Branch: fix/G8L-240-party-chat-restore, worktree E:\codex-task-data\g186-fix\g240\wt (clean, no running process). Normal merge commit, no rebase, no force. Worker: claude-opus-5-5 medium, hidden. Fresh-context claude-sonnet-5-5 medium review if resolution is non-trivial. Runner: Grok Bot executor subagent.
 - Trial merge conflicts: ops/ro-stack/dashboard.mjs, ops/ro-stack/dashboard/app.js, scripts/test-player-chat-ready.mjs, scripts/test-public-chat-contract.mjs (aborted, worktree restored). test-public-chat-contract.mjs takes G8L-242 version and keeps G8L-240 intent.
