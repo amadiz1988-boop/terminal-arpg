@@ -1,3 +1,7 @@
+## 2026-10-16 04:43:01 (UTC+8) G8L-257 DEPLOY RESULT D2G-043739 ROLLED_BACK (false negative)
+
+New map pid 25120 / char 36984 started 04:37:50, but verify FAIL WAKE_PORT_39110_CLOSED: script checked TCP Listen while 39110 is UDP; Get-NetUDPEndpoint showed 127.0.0.1:39110 owned by new map pid 25120. Whole-group rollback map+char PASS at 04:42 (139.2 s), map 21452 / char 34088 online, old E43FB6B5/835E6D64. Fix: d2-group-deploy.ps1 wake check now uses Get-NetUDPEndpoint owned by map-server.exe (backup .bak-tcpwake).
+
 - 2026-10-16 04:42:47 +08:00 [Codex Cli 管家] G8L-257 PUSH START：Web 分支 fix/G8L-257-gacha-x2 @ e987399b（轉蛋 X：390 gr-jet 遮擋 + 掛機地圖 X 未傳送）。非 main、非 force。
 
 ## 2026-10-16 04:37:18 (UTC+8) G8L-257 DEPLOY START D2 map+char e92d0c69
