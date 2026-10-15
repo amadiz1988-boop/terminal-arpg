@@ -6,6 +6,7 @@ export function createWorldMapTeleportPresentation(adapter) {
   let arrived = false;
   let mediaComplete = false;
   let destination = null;
+  let supplying = false;
 
   const stage = (next) => {
     state = next;
@@ -56,6 +57,35 @@ export function createWorldMapTeleportPresentation(adapter) {
       stage('MAP_PORTAL_OPEN');
       return true;
     },
+    async supplyAdmitted(command, targetMap, request) {
+      const { ownership } = await request(`/api/ro/agents/${command.charId}/ownership`);
+      const pending = ownership?.targetRules?._pendingFarmSwitch;
+      if (pending?.commandId !== command.commandId || pending.targetMap !== targetMap) return false;
+      if (pending.stage === 'BLOCKED')
+        throw new Error(pending.reason || ownership.lastErrorCode || 'SUPPLY_SERVICE_UNAVAILABLE');
+      return ['HUB_TRAVEL', 'STORING', 'STORED', 'SELLING_AND_BUYING',
+        'RETURN_PENDING', 'ARRIVED_PAID'].includes(pending.stage);
+    },
+    async confirmFarmTravel(result, nextDestination, waitForAuthority) {
+      const {mapId} = nextDestination;
+      const timeout = result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000;
+      supplying = result.reason === 'WORLD_MAP_SUPPLY_QUEUED';
+      // A queued HTTP response is not Native admission. Resolve the original
+      // command and actual destination before starting any cinematic.
+      await waitForAuthority(s => s.player?.currentMap === mapId, timeout, result.command,
+        supplying ? { supplyTarget: mapId } : undefined);
+      if (result.reason !== 'WORLD_MAP_FARM_START_QUEUED')
+        this.preflightAccepted(nextDestination);
+      const arrival = await waitForAuthority(s =>
+        s.player?.currentMap === mapId && s.player?.phase === 'AUTO_FARM', timeout, result.command);
+      const name = arrival.maps?.find(row => row.map === mapId)?.name || nextDestination.name || mapId;
+      if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
+        this.preflightRejected();
+        adapter.onPresentationEnd?.({mapId, name});
+        adapter.onComplete({mapId, name});
+      } else this.authoritativeArrival(mapId, name);
+      return arrival;
+    },
     preflightAccepted(nextDestination) {
       if (state !== 'PREFLIGHT_PENDING' || !nextDestination?.mapId)
         return false;
@@ -67,17 +97,18 @@ export function createWorldMapTeleportPresentation(adapter) {
       void (async () => {
         try {
           await adapter.playPresentation(destination);
-          if (ticket !== generation) return;
-          mediaComplete = true;
-          if (arrived) finish();
-          else stage('WAIT_FOR_ARRIVAL');
         } catch (error) {
           // Media failure is presentation-only; authority keeps running.
           if (ticket !== generation) return;
           adapter.showFallback?.(destination);
-          mediaComplete = true;
-          if (arrived) finish();
-          else stage('WAIT_FOR_ARRIVAL');
+        }
+        if (ticket !== generation) return;
+        mediaComplete = true;
+        adapter.onPresentationEnd?.(destination);
+        if (arrived) finish();
+        else {
+          stage('WAIT_FOR_ARRIVAL');
+          if (supplying) adapter.onSupplyWait?.(destination);
         }
       })();
       return true;

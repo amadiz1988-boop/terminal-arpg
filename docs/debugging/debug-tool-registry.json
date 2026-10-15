@@ -17,14 +17,34 @@
   ],
   "tools": [
     {
+      "id": "g197-rainbow-authority-presentation",
+      "status": "READY",
+      "path": "scripts/test-world-map-teleport-presentation.mjs",
+      "layers": ["BROWSER"],
+      "covers": ["Native rejection before cinematic", "matching persisted supply admission", "farm authority while cinematic plays", "hunt navigation, supply pending and arrival notice"],
+      "command": "node --test scripts/test-world-map-teleport-presentation.mjs",
+      "test": "node --test scripts/test-world-map-teleport-presentation.mjs",
+      "limits": "Source functions and DOM doubles only; HTTP command state and map facts are fixture inputs. No live Player, native or screenshot proof."
+    },
+    {
       "id": "g197-dashboard-supply-launch",
       "status": "READY",
       "path": "scripts/test-dashboard-task.mjs",
       "layers": ["DEPLOYMENT"],
-      "covers": ["scheduled Dashboard supply flag inheritance", "missing supply policy reproduction"],
+      "covers": ["canonical service delegation and exit status", "empty canary allowlist semantics", "actual process required environment names and redaction"],
       "command": "node --test scripts/test-dashboard-task.mjs",
       "test": "node --test scripts/test-dashboard-task.mjs",
-      "limits": "Four Windows child-process fixture tests; imports the real Dashboard gate and native policy projection. No server, DB, gameplay, live or Browser proof. Linux skips the Windows child cases."
+      "limits": "Windows child-process fixtures exercise the actual wrapper, canary block and process environment checker. No server, DB, gameplay or Browser proof. Linux skips Windows cases."
+    },
+    {
+      "id": "g197-dashboard-environment",
+      "status": "READY",
+      "path": "ops/ro-stack/check-dashboard-environment.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["read actual Dashboard process environment names", "required name omission fails deployment verification"],
+      "command": "powershell.exe -NoProfile -File ops/ro-stack/check-dashboard-environment.ps1 -ExpectedScriptPath C:/Users/Administrator/ghost-island-production/ro-stack/ops/ro-stack/dashboard.mjs",
+      "test": "node --test scripts/test-dashboard-task.mjs",
+      "limits": "Read-only x64 Windows process inspection. Emits required names and status only. Name presence does not validate values, OAuth callback, gameplay or Browser behavior."
     },
     {
       "id": "g198-exp-next-projection",

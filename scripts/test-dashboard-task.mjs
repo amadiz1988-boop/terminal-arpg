@@ -42,3 +42,30 @@ test('real process environment checker exposes names only and fails for missing 
  assert.throws(()=>launch(path.join(stack,'check-dashboard-environment.ps1'),args.map(v=>v===script?path.join(f.root,'other.mjs'):v)),e=>e.status===1);
  }finally{if(child)child.kill();f.cleanup();}
 });
+test('actual checkpoint restart uses service start and rejects a missing environment',windows,()=>{
+ const f=fixture();try{
+ const source=fs.readFileSync(path.join(stack,'deploy-dashboard-checkpoint.ps1'),'utf8');
+ const start=source.indexOf('function Invoke-DashboardOnlyRestart {');
+ const body=source.slice(start,source.indexOf('\nfunction Test-ReceiptCompleteness',start));
+ fs.writeFileSync(path.join(f.dir,'dashboard-service.ps1'),'# offline placeholder');
+ const script=path.join(f.root,'restart.ps1');
+ fs.writeFileSync(script,`
+$global:calls=@();$global:failCheck=$false
+function pwsh {param([switch]$NoProfile,[string]$File,[string]$Action)
+ $global:calls+=if($Action){$Action}else{'environment'}
+ $global:LASTEXITCODE=if($File.EndsWith('check-dashboard-environment.ps1') -and $global:failCheck){1}else{0}
+}
+function Start-Sleep {param($Milliseconds)}
+function Invoke-RestMethod {param($Uri,$TimeoutSec) return @{ok=$true}}
+function Assert-RuntimeInvariant {return @{ok=$true}}
+${body}
+$passed=Invoke-DashboardOnlyRestart -Production $PSScriptRoot
+$global:failCheck=$true;$failed=$false
+try{Invoke-DashboardOnlyRestart -Production $PSScriptRoot|Out-Null}catch{$failed=$_.Exception.Message -eq 'DASHBOARD_ENVIRONMENT_FAILED'}
+@{passed=$passed;failed=$failed;calls=$global:calls}|ConvertTo-Json -Compress
+`);
+ const result=JSON.parse(launch(script).toString());
+ assert.equal(result.passed,'PASS');assert.equal(result.failed,true);
+ assert.deepEqual(result.calls,['stop','start','environment','stop','start','environment']);
+ }finally{f.cleanup();}
+});

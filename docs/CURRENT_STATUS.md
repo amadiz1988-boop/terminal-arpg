@@ -1260,4 +1260,6 @@ Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 
 - Production R2 flag remains off until an exact PC-adopted configuration activation/restart/recovery package. G114 card UI/BGM/auction are independent.
 ## 2026-10-15 G8L-197 Dashboard 排程補給設定
 
-`dashboard-task.ps1` 提供 canonical Dashboard 排程入口，載入既有 WebNativeSupplyPolicyEnabled，再以隱藏 Node 子程序啟動同一 dashboard.mjs 並等待退出。原排程直接啟動 Node 時未載入該旗標，傳送 payload 缺 supplyPolicy，新角色又沒有已存 policy，Native 會拒絕 SUPPLY_POLICY_UNAVAILABLE。四項 Windows 子程序回歸覆蓋實際 gate、policy 投影、明確關閉、設定缺漏及退出碼。此為來源候選；排程 Action 採用、正式重啟、gef_fild00 權威抵達及世界樹循環須另附部署與玩家證據。
+CanonicalDashboard 排程及部署工具統一透過 `dashboard-service.ps1 start` 載入既有旗標與 OAuth；`dashboard-task.ps1` 保留為委派入口。獨立 JSON 列出必要名稱，`check-dashboard-environment.ps1` 唯讀檢查實際 Node 環境，缺名回非零且不輸出值。Windows 回歸覆蓋委派、空 canary 名單、環境名稱、身份、缺名與預設清單。A 單項已上線：PID 45668、五埠與 health 通過，15 名稱齊備；正式 OAuth 入口回 303 至兩供應商。完整登入、gef_fild00 抵達與世界樹循環未完成。
+
+12:45／12:50 彩虹橋來源修正：補給以匹配命令及目標的 Native 已存執行階段接納動畫，動畫結束切掛機頁顯示「補給中」，抵達且 AUTO_FARM 後顯示「已到達」。拒絕命令立即退出並顯示右上角原因。Native 配套 e350275 把原有背包維護原因併入手動切圖的 supply_required；手動存倉沿用既有 prepare_farm_switch。Web 20 項回歸及 Native 抽取 helper 8 項通過；B 尚未部署，三條正式路徑與截圖仍未完成。

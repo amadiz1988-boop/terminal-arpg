@@ -21,3 +21,4 @@
 @media (max-width: 420px) {
   #game .hunt-toolbar .hunt-actions .hunt-action { padding: 0 7px !important; font-size: 12px; }
 }
+.world-map-arrival-toast.error { left: auto; right: 16px; top: 16px; bottom: auto; transform: none; background: #5a2525; }

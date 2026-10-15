@@ -766,7 +766,7 @@ let audioPrefs = (() => {
     return { ...defaultAudio };
   }
 })();
-let worldMapTravelPresentation = null;
+let worldMapTravelPresentation = null, worldMapArrivalTimer;
 let serviceMusicActive = false;
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
@@ -7095,27 +7095,13 @@ async function selectWorldMap(mapId) {
           return;
         }
         confirm.classList.add('hidden');
-        if (result.reason !== 'WORLD_MAP_FARM_START_QUEUED')
-          worldMapTravelPresentation.preflightAccepted({ mapId, name: map.name });
         $('#worldMapStatus').textContent = result.message ??
           (result.reason === 'WORLD_MAP_SUPPLY_QUEUED'
             ? `已保留 ${map.name}，正在完成補給並等待返程掛機`
             : `已送出 ${map.name} 傳送，等待伺服器確認抵達並啟動掛機`);
-        const arrival = await waitForWorldMapAuthority((state) =>
-          state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
-        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
-        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
-        if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
-          worldMapTravelPresentation.preflightRejected();
-          closeWorldMap();
-          renderWorldMapNodes();
-          void refresh({ full: false });
-        } else {
-          await refresh({ full: false });
-          worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
-        arrival.maps?.find(row => row.map === arrival.player.currentMap)?.name ||
-        arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
-        }
+        await worldMapTravelPresentation.confirmFarmTravel(result,
+          { mapId, name: map.name }, waitForWorldMapAuthority);
+        await refresh({ full: false });
       } catch (error) {
         if (error?.code === 'NON_JSON_RESPONSE') {
           try {
@@ -7263,24 +7249,25 @@ async function ensureWorldMapTravelPresentation() {
         WAIT_FOR_ARRIVAL: '等待伺服器確認抵達',
       }[stage];
       if (stage === 'PREFLIGHT_PENDING') $('#worldMapNotice').classList.add('hidden');
-      if (stage === 'WAIT_FOR_ARRIVAL' && !$('#worldMapTravelCinematic').classList.contains('hidden')) {
-        const status = $('#worldMapTravelCinematicStatus');
-        status.textContent = `正在前往${worldMapTravelFilmTarget || '目的地'}`;
-        status.classList.remove('hidden');
-      }
       if (stage === 'IDLE' || stage === 'MAP_PORTAL_OPEN') showWorldMapTravelFilm(false);
       if (label !== undefined) $('#worldMapStatus').textContent = label;
     },
-    onComplete: ({ mapId, name }) => {
+    onPresentationEnd: () => {
       showWorldMapTravelFilm(false);
-      $('#worldMapConfirm').classList.add('hidden');
+      $('#worldMapOverlay').classList.add('hidden');
+      document.body.classList.remove('world-map-open');
+      document.querySelector('[data-tab="hunt"]').click();
+    },
+    onComplete: ({ mapId, name }) => {
       closeWorldMap();
       showWorldMapArrival(name || mapId);
       void refresh({ full: false });
     },
+    onSupplyWait: () => showWorldMapArrival('補給中', false, true),
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
       showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送未完成'));
+      showWorldMapArrival(farmTargetBlockedMessage(error?.message ?? '傳送未完成'), true);
     },
   });
   const acceptTravel = worldMapTravelPresentation.preflightAccepted;
@@ -8606,8 +8593,9 @@ function syncAdminSurfaceLink(adminSurface) {
   else headerRow.append(link);
 }
 
-async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
+async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null, { supplyTarget = null } = {}) {
   let nextCommandPollAt = 0;
+  let commandConfirmed = !command?.commandId;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (command?.commandId && command?.charId && Date.now() >= nextCommandPollAt) {
@@ -8615,27 +8603,32 @@ async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = 
       if (status.command?.status === 'REJECTED' &&
           status.command.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED') {
         command = null; // Web recovery now follows the native paid receipt.
+        commandConfirmed = true;
       } else if (['REJECTED', 'FAILED'].includes(status.command?.status))
         throw new Error(status.command.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE');
-      nextCommandPollAt = Date.now() + 3000;
+      else commandConfirmed = status.command?.status === 'CONFIRMED';
+      if (supplyTarget && status.command?.status === 'ACCEPTED' &&
+          await worldMapTravelPresentation.supplyAdmitted(command, supplyTarget, api)) return { supplyAdmitted: true };
+      nextCommandPollAt = Date.now() + 1000;
     }
     const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
     if (response.ok) {
       const state = await response.json();
       farmMapAvailabilityData = state;
       farmMapAvailabilityLoadedAt = Date.now();
-      if (predicate(state)) return state;
+      if (commandConfirmed && predicate(state)) return state;
     }
     await new Promise((resolve) => setTimeout(resolve, 750));
   }
   throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
 }
 
-function showWorldMapArrival(name) {
-  const toast = $('#worldMapArrivalToast');
-  toast.textContent = `已抵達 ${name}`;
+function showWorldMapArrival(name, failed = false, pending = false) {
+  const toast = $('#worldMapArrivalToast'); clearTimeout(worldMapArrivalTimer);
+  toast.textContent = failed || pending ? name : `已到達 ${name}`;
+  toast.classList.toggle('error', failed);
   toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 3000);
+  if (!pending) worldMapArrivalTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
 }
 
 function selectTownWorldMap(mapId) {
@@ -8690,11 +8683,11 @@ function selectTownWorldMap(mapId) {
         return;
       }
       confirm.classList.add('hidden');
+      const arrival = await waitForWorldMapAuthority((state) =>
+        state.player?.currentMap === mapId, 30000, result.command);
       worldMapTravelPresentation.preflightAccepted({
         mapId, name: town.name ?? town.map,
       });
-      const arrival = await waitForWorldMapAuthority((state) =>
-        state.player?.currentMap === mapId);
       await refresh({ full: false });
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);

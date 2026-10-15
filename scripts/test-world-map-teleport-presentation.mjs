@@ -11,6 +11,8 @@ function fixture(rejectMedia = false) {
   const presentation = createWorldMapTeleportPresentation({
     onStage: s => calls.push(['stage',s]), onComplete: d => calls.push(['complete',d]),
     onFailure: e => calls.push(['failure',e.message]),
+    onPresentationEnd: d => calls.push(['ended',d]),
+    onSupplyWait: d => calls.push(['supply',d]),
     pauseBgm: () => {}, resumeBgm: () => {},
     stopPresentation: () => { calls.push(['stop']); end?.(); },
     showFallback: () => calls.push(['fallback']),
@@ -52,6 +54,107 @@ test('authority failure cancels media and never reports arrival',async()=>{
 test('dispose invalidates in-flight presentation and duplicate arrival',async()=>{
   const f=fixture();accept(f);f.presentation.dispose();await f.end();
   assert.equal(f.presentation.authoritativeArrival('geffen'),false);assert.equal(f.count('complete'),0);
+});
+
+test('queued travel waits for Native arrival; farming proceeds while the film is unfinished', async () => {
+  const f=fixture(); f.presentation.open(); f.presentation.beginSubmission();
+  let admit, farm; const command={commandId:'native-197',charId:150111}; let waits=0;
+  const work=f.presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',command},
+    {mapId:'gef_fild00',name:'吉芬原野'}, (predicate, timeout, original) => {
+      waits++; assert.equal(timeout,30000);
+      if(waits===1) { assert.equal(original,command); return new Promise(r=>{admit=()=>{
+        const state={player:{currentMap:'gef_fild00'}}; assert.equal(predicate(state),true); r(state);
+      };}); }
+      return new Promise(r=>{farm=()=>{const state={player:{currentMap:'gef_fild00',phase:'AUTO_FARM'}};
+        assert.equal(predicate(state),true); r(state);};});
+    });
+  assert.equal(f.count('play'),0); admit(); await turn(); assert.equal(f.count('play'),1);
+  farm(); await work; assert.equal(f.count('complete'),0);
+  await f.end(); assert.equal(f.count('complete'),1);
+  assert.equal(f.calls.at(-1)[1].name,'吉芬原野');
+});
+
+test('Native rejection starts no film and exposes the failure immediately', async () => {
+  const f=fixture(); f.presentation.open(); f.presentation.beginSubmission();
+  await assert.rejects(f.presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',
+    command:{commandId:'rejected',charId:150111}}, {mapId:'gef_fild00'},
+    async()=>{throw Error('SUPPLY_POLICY_UNAVAILABLE');}), /SUPPLY_POLICY_UNAVAILABLE/);
+  f.presentation.failed(Error('SUPPLY_POLICY_UNAVAILABLE'));
+  assert.equal(f.count('play'),0); assert.equal(f.count('complete'),0); assert.equal(f.count('failure'),1);
+});
+
+test('film end leaves the cinematic while late farm confirmation still cannot fabricate an arrival', async () => {
+  const f=fixture(); f.presentation.open(); f.presentation.beginSubmission(); let farm; let waits=0;
+  const work=f.presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',command:{}},
+    {mapId:'gef_fild00'},async()=>++waits===1 ? {player:{currentMap:'gef_fild00'}} :
+      new Promise(resolve=>{farm=resolve;}));
+  await turn(); await f.end(); assert.equal(f.count('ended'),1); assert.equal(f.count('complete'),0);
+  farm({player:{currentMap:'gef_fild00',phase:'AUTO_FARM'}}); await work; assert.equal(f.count('complete'),1);
+});
+
+test('admitted supply plays once before completion and shows supply pending after the film', async () => {
+  const f=fixture();f.presentation.open();f.presentation.beginSubmission();let finish;let waits=0;
+  const command={commandId:'supply-197',charId:150111};
+  const work=f.presentation.confirmFarmTravel({reason:'WORLD_MAP_SUPPLY_QUEUED',command},
+    {mapId:'gef_fild00'},async(predicate,timeout,original,options)=>{
+      assert.equal(original,command);assert.equal(timeout,300000);
+      if(++waits===1){assert.equal(options.supplyTarget,'gef_fild00');return {supplyAdmitted:true};}
+      return new Promise(resolve=>{finish=resolve;});
+    });
+  await turn();assert.equal(f.count('play'),1);await f.end();
+  assert.equal(f.count('ended'),1);assert.equal(f.count('supply'),1);assert.equal(f.count('complete'),0);
+  finish({player:{currentMap:'gef_fild00',phase:'AUTO_FARM'}});await work;
+  assert.equal(f.count('play'),1);assert.equal(f.count('complete'),1);
+});
+
+test('the real authority waiter requires the original command confirmation even if a map already matches', async () => {
+  const source=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+  const waiter=source.slice(source.indexOf('async function waitForWorldMapAuthority('),source.indexOf('\nfunction showWorldMapArrival('));
+  let now=0, polls=0, reads=0;
+  const context={Date:{now:()=>now},setTimeout:(cb,ms)=>{now+=ms;cb();},
+    worldMapTravelPresentation:fixture().presentation,
+    api:async()=>({command:{status:++polls===1?'QUEUED':'CONFIRMED'}}),
+    fetch:async()=>({ok:true,json:async()=>{reads++;return {player:{currentMap:'gef_fild00'}};}}),
+    farmMapAvailabilityData:null,farmMapAvailabilityLoadedAt:0};
+  const wait=runInNewContext(`(${waiter})`,context);
+  await wait(s=>s.player.currentMap==='gef_fild00',30000,{commandId:'native-197',charId:150111});
+  assert.equal(polls,2); assert.equal(reads,3);
+  context.api=async()=>({command:{status:'REJECTED',reasonCode:'SUPPLY_POLICY_UNAVAILABLE'}});
+  await assert.rejects(wait(()=>true,30000,{commandId:'rejected',charId:150111}), /SUPPLY_POLICY_UNAVAILABLE/);
+  const pending={commandId:'supply',targetMap:'gef_fild00',stage:'HUB_TRAVEL'};
+  context.api=async path=>path.endsWith('/ownership')?{ownership:{targetRules:{_pendingFarmSwitch:pending}}}:{command:{status:'ACCEPTED'}};
+  const admitted=await wait(()=>false,300000,{commandId:'supply',charId:150111},{supplyTarget:'gef_fild00'});
+  assert.equal(admitted.supplyAdmitted,true);
+  pending.stage='BLOCKED';pending.reason='SUPPLY_SERVICE_UNAVAILABLE';
+  await assert.rejects(wait(()=>false,300000,{commandId:'supply',charId:150111},{supplyTarget:'gef_fild00'}),/SUPPLY_SERVICE_UNAVAILABLE/);
+});
+
+test('the real completion adapter switches to hunt and the toast distinguishes arrival from a right-corner error', async () => {
+  const source=await readFile('ops/ro-stack/dashboard/app.js','utf8'); const calls=[]; const nodes=new Map();
+  const node=id=>{if(!nodes.has(id)){const classes=new Set();nodes.set(id,{dataset:{},classList:{
+    add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x),
+    toggle:(x,on)=>on?classes.add(x):classes.delete(x)},setAttribute(){},addEventListener(){},
+    querySelector:()=>node('layout'),pause(){}});}return nodes.get(id);};
+  const context={worldMapTravelPresentation:null,worldMapTravelModulePromise:Promise.resolve({createWorldMapTeleportPresentation}),
+    ensureHeimdallMedia:async()=>({play:async()=>{},stop(){},showFallback(){}}),$:node,
+    document:{body:{classList:{remove(){}}},querySelector:selector=>{assert.equal(selector,'[data-tab="hunt"]');return {click:()=>calls.push('hunt')};}},
+    setMusicContext(){},farmMapAvailabilityData:null,lastState:null,worldMapTravelFilmTarget:'',
+    showWorldMapTravelFilm(){},closeWorldMap:()=>calls.push('close'),refresh:async()=>{},
+    showWorldMapNotice:message=>calls.push(message),farmTargetBlockedMessage:()=> '補給規則暫時無法確認',
+    primeWorldMapTravelFilm(){},setTimeout:()=>0,clearTimeout(){},worldMapArrivalTimer:null};
+  const start=source.indexOf('async function ensureWorldMapTravelPresentation()');
+  const end=source.indexOf('\n// The retained media controller',start);
+  const toast=source.slice(source.indexOf('function showWorldMapArrival('),source.indexOf('\nfunction selectTownWorldMap('));
+  runInNewContext(`${toast}; globalThis.ensure = (${source.slice(start,end)});`,context);
+  const presentation=await context.ensure(); presentation.open(); presentation.beginSubmission();
+  await presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',command:{}},
+    {mapId:'gef_fild00',name:'吉芬原野'},async()=>({player:{currentMap:'gef_fild00',phase:'AUTO_FARM'}}));
+  await turn(); assert.deepEqual(calls.slice(0,2),['hunt','close']);
+  assert.equal(node('#worldMapArrivalToast').textContent,'已到達 吉芬原野');
+  assert.equal(node('#worldMapArrivalToast').classList.contains('error'),false);
+  presentation.open(); presentation.beginSubmission(); presentation.failed(Error('SUPPLY_POLICY_UNAVAILABLE'));
+  assert.equal(node('#worldMapArrivalToast').textContent,'補給規則暫時無法確認');
+  assert.equal(node('#worldMapArrivalToast').classList.contains('error'),true);
 });
 test('native Fly ledger projects success only, not rejection', () => {
   assert.equal(NATIVE_COMBAT_EVENT_TYPES.includes('FLY_WING_RELOCATED'), true);
