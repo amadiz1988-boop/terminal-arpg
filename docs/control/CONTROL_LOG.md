@@ -1,3 +1,17 @@
+## 2026-10-15T18:28:58.091175+08:00 | G8L-261 | STAGE RESULT READY_TO_SWAP NO
+
+- 關閉本輪 17:55:35.441 開始的 G8L-261 stage START。STATUS: STAGED_BLOCKED,READY_TO_SWAP NO。
+- stage 路徑:`C:\Users\Administrator\.codex\worktrees\g261-stage-run\stage\G8L261-20261015-181733`;舊 stage `180042` 因 211-only 過期,標 STALE 並保留。
+- 3 個 runtime 換檔候選(stage SHA 短碼):map-server.exe `0cf38392`、db/import/item_db.yml `13bf74e0`、south-gate-spawn.mjs `68ae8e8c`。prod before:`40095eac`、`2062691a`、`6bf2ffe0`。完整 SHA 與路徑見 manifest(2026-10-15T18:20:44.974313+08:00)與 RESULT.md,備份皆 planned,尚未建立。
+- Native head `22faf88d364fa722516b88eacd3a213cdcfd9fa5`,basis `bf5145e5b8949baec2d063d52b3f97bd426c0451`(211 加已部署 171,再只加入 261),dirty0 內嵌 revision,build 通過;char-server 不變無需 build。
+- 測試範圍為 SOURCE/FIXTURE/OFFLINE_DLL_LOADER_ONLY。fixture 與 STARTER 測試 PASS,validation.json PASS。DB、Live、Browser、full startup 為 NOT_RUN。
+- Fresh review:session `d61d3135-895f-42f2-af57-3beabda520a2`,model claude-sonnet-5-5,effort medium,fresh、hidden,permission_denials 空。原文 verdict:`VERDICT: CLEAN（NOT READY，需等 OPEN-1 與 G8L-263 上線）`;4 條 finding 全為 NO_FIX。
+- Blocking gates:(1) 槍手 60002 開啟條件 OPEN,暫時拒絕,待 PC 裁定;(2) G8L-263 live 狀態 NOT_CONFIRMED,Production 磁碟的正式箭與子彈資料檔 Weight 為 1,執行中載入值 NOT_MEASURED;(3) 部署後 live 驗證由未來部署 owner 驗收,非本次 stage 前置門檻。currency 60000 讀回存在,不構成缺口。
+- 最末 readback 2026-10-15T18:28:33.477447+08:00,所有 prod hash 與擷取時相同。
+- No production writes、restarts、deploy、DB 連線(0/0/0)。產品分支未 push、未 PR,main 無變更。
+- 請 PC 先裁定槍手條件並確認 263 live,於新 prod 來源 hash 確認後重 stage、重建並重跑 fresh review,再回件。
+- Author:gpt-6.1-sol ultra(依 launcher);review、docs、logging:claude-sonnet-5-5 medium。
+
 ## 2026-10-15T18:26:29.501+08:00 | G8L-171 | DEPLOY RESULT G8L171-gacha-20261015-A: SUCCESS with outage (gacha live; login+char+map+dashboard restarted; no rollback)
 - Closes DEPLOY START 71063a61 / Linear 01530841 (18:09:37). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:26:29.501+08:00. main unfrozen.
 - Timeline: prep and backups 18:13:26-18:13:30 (lifecycle.lock moved to prev\.local\ro-stack\); dashboard graceful stop 18:13:45; map 2964 graceful stop 18:13:49; ro-stack.ps1 stop (char+login) 18:13:54; DB dump 18:14:04; migration 18:14:58 (exit 0); swap 2165 files 18:15:02 (all SHA verified); ro-stack.ps1 start 18:15:05 (login 27296, char 32500, map 9396).
