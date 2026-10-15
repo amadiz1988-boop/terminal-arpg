@@ -1,3 +1,7 @@
+## 2026-10-16T03:29:34.921+08:00 | G8L-211 | RESULT r7-A/r7-B notify-web f099affb 均 CHANGES_REQUESTED（不再開修正輪，交回 Claude）
+
+G8L-211: RESULT g211-dualreview r7（Codex gpt-6.1-sol ultra，唯讀，03:18 開始）。Web feat/G8L-211-notify-web head f099affb。r5 六項、r6 四項原重現均已修並有回歸。A 邏輯／協定（03:25 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM（R1 legacy fallback state 被當成 Native owner 確認，fresh takeover 變成 RESUME，REJECT 提示提前消失；R2 無關 HP delta 作廢位置 read，持續戰鬥推送使小地圖座標停住）。B 效能／併發（03:29 完成）：CHANGES_REQUESTED 0 HIGH / 3 MEDIUM（F1 同 A-R1；F2 同 A-R2，位置輪詢反覆請求無更新；F3 gone 後關閉 delta，viewer 保留 gone=true，legacy fallback 無法恢復）。F1/F2 為 fix7 引入的退化。notify 146/146 PASS。報告 E:\codex-task-data\g211-dualreview\r7-A\REPORT.md、r7-B\REPORT.md。未過：不開 PR、不合併、不部署。03:26 已交回 Claude，Codex 不再開修正輪。Time: 2026-10-16T03:29:34.921+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:29:14.162+08:00 | G8L-211 | MERGE RESULT PR #200 → main 263dd147（後補）
 
 G8L-211: MERGE RESULT（後補；MERGE START 03:04:20；GitHub 實際合併 03:04:39）：Web PR #200 已 squash 合併到 main，合併 commit 263dd147d1639fc878d5e1bf2893e5f3be8916d0（head 鎖定 cd020d886089623c151ec47213b595ae75bcb6c4）。內容：dashboard/app.js、dashboard/hunt-settings.js 靜態檔（CSP 安全圖示 fallback；選角不堵 PNG）。依 MERGE START：合併後只部署這兩個整檔，不重啟 dashboard。本筆為後補，不改舊紀錄。Time: 2026-10-16T03:29:14.162+08:00 (Asia/Taipei)
