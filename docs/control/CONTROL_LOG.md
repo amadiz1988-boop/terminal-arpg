@@ -1,3 +1,6 @@
+## 2026-10-15T13:57:21+08:00 CORRECTION G8L-236 START f117c547 的模型與強度
+- f117c547（13:49:44 START，g236-main-pr-run）寫 model=GPT-6、effort=UNKNOWN，更正為 model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉）。依據：該窗 launch-v162.ps1 與實際 codex exec 程序參數 `-m gpt-6.1-sol -c model_reasoning_effort=ultra`。舊條目不改。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:57:04+08:00 NOTE G8L-236 以 main 為基底的新分支由專案管家核准；舊分支標為 superseded
 - 核准者更正：feat/G8L-236-item-drop-rates-main（從 main 開）是專案管家 13:33 核准，不是使用者。原因：feat/G8L-236-item-drop-rates（e14016c0）與 main 無共同歷史，直接開 PR 被 GitHub 422 拒絕。f117c547 START 中「使用者明示」一句以本筆為準，舊條目不改。
 - superseded（保留，不刪）：feat/G8L-236-item-drop-rates e14016c0（遠端）、feat/G8L-236-prod-port 3f37b670（遠端）、feat/G8L-236-rainbow-item-search ebdbfb00（本機 E:\codex-task-data\g236-run\wt）。後續只用 feat/G8L-236-item-drop-rates-main。Per 專案管家 13:51。Runner: Grok Bot executor subagent。
