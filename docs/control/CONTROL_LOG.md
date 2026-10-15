@@ -1,3 +1,10 @@
+## 2026-10-15T11:58:00+08:00 RESULT G8L-203 READY_TO_MERGE Web PR #127 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/127
+- Branch: fix/G8L-203-paper-doll。Head 18b5a78e5d5024acfb8899fce952589a212b525c（接手前 7a526a4c）。新 commit：5d4c875b（移除 3x 下限）、88d5af9e（merge main c69eb23e）、18b5a78e（merge main ecc111ba，含 G8L-243 #125 已合併）。兩次 merge 只在 index.html 的 app.js 快取版本字串衝突，解成 g203-v3-g201-v2-g198-exp-next-v1-g236-v2。未 rebase、未 force。
+- Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-opus-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，審 5d4c875b＋88d5af9e 衝突解法，VERDICT CLEAN（1 項 Low：放不下時 1x＋fits=false 屬預期）。ecc111ba 的 merge 由 runner 手動解同一字串，未另送複審。
+- 裁定（專案管家 11:16，②）已落實：scale = min(4, 最大可容納整數)，可低於 3x；不裁切；框尺寸不變。
+- 本機 CI（18b5a78e）：oxlint、tsc PASS；paperdoll 單元 40/40；g203 瀏覽器測試 PASS；vitest 265/266，失敗的 tests/game/ro-world.test.ts「30-minute accelerated diagnostic」在乾淨 main ecc111ba 全套也失敗、單檔 26/26 通過，屬 main 既有（負載下時序），本分支未改 game/。structure budget FAIL 屬 main 既有：main c69eb23e app.js 11822 > 11811，本分支 11818，未變差。已在 PR 揭露。
+- open PR 開前 5 個（≤10）。另建 G8L-249（二轉身體素材來源調查，只建卡）。未合併、未部署。窗口程序皆已結束；暫用的 mainchk 檢查 worktree 已解除註冊（目錄刪除被權限拒絕，殘留 E:\codex-task-data\g203-run\mainchk）。
+
 ## 2026-10-15 11:54:29 +08:00 | G8L-197 | 專用測試角色確認
 
 本輪選定 account_id 2000163／char_id 150105。正式 3307／ragnarok 唯讀核對 is_test=1、group_id=0、SERVER_AGENT、PERSISTENT_IDLE、resident=1、active_commands=0。CR1 150069 與 CR2 150075 實測 is_test=0，排除。使用玩家權限操作；GM 僅作前置。證據：g197-smoke-run2/evidence/identity-census.tsv。
