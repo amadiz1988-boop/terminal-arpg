@@ -1,3 +1,11 @@
+## 2026-10-15T20:49:51.3062550+08:00 | G8L-94 | RESULT g94-art-gap-run: INVENTORY_READY (唯讀盤點，claude-sonnet-5-5 medium，Web main 18679df2 + g94-odin-eye-run SCOPE_READY)
+- (a) 可直接共用（Production 實測）：showcase 身體 120 圖（12 職業鍵 × 2 性別 × stand/walk/sit/attack/bowAttack）、髮型動作 840、裝備 1560（武器 16 鍵、盾 4 類、頭飾 28 view）、紙娃娃靜態 86、髮色靜態 756（僅 novice 站姿 64×112）；resolver resolvePaperDoll 可重用。
+- (b) paperdoll 自身缺：二轉以上 12 職業無身體（僅 knight 有，且無武器盾組合）；髮色無動作表、只用於角色建立預覽；index 1101 缺 paperDollAsset、1401 欄位全空、1601／1701 不存在；Katar／Book／Whip／Shuriken 無圖；garment／robe／mount／costume 為空；武器×職業矩陣稀疏。
+- (c) 戰鬥專用幀：rift-actions 153 檔（body 14＝7 一轉×2 性別、hair 84 僅 front、weapon 54＝27 組×2；readyFight/attack1-3/hurt/die/skill 各 8 向）只在私有包 C:\Users\Administrator\.codex\private-assets\odin-eye-rift-v1 與候選 e4902ed2，Production 0 件。缺 taekwon/supernovice/gunslinger/ninja 與全部二轉的戰鬥幀、髮色變體、盾／頭飾戰鬥層。
+- 不能直接共用：rift-actions 屬授權客戶端衍生、不入公開 Git，須走私有包准入；髮色圖格式（64×112 單幀）與動作表不同；odin-eye 閉眼圖為 imagegen 重繪，權利依據待 ASSET owner。
+- 補件計畫：定「完整」範圍 → rift-actions 准入 → 擴充 build-ro-rift-character-actions 與髮色工具（756 組動作髮色）→ 補二轉身體 → index 四武器查 Native item DB 補值 → 更新 record／hash 並逐職業 Browser 驗收。缺件前不上線、不降級、不用預設外觀；工期【資料不足，無法確認】。
+- 詳見 C:\Users\Administrator\.codex\worktrees\g94-art-gap-run\RESULT.md；本 run 未改程式／DB／Production。
+
 ## 2026-10-15T20:44:51.446835+08:00 (Asia/Taipei) G8L-274 RESULT
 G8L-274: G8L-171 一併回件；STATUS=COMPLETE_TESTFIX。Native PR #45 head=4792b5ee17d4260e3af6dcf259abad8623a5c635；PR #46 head=4c5d6be0a9574d692bd1f8072b5d1fe88f9c7399。
 兩支既有分支均完成正常 fast-forward push 與 GitHub PR head 讀回；每次推送前已依序 clog PUSH START、逐字相同 Linear 留言。
