@@ -1,3 +1,6 @@
+## 2026-10-16T00:31:46.216+08:00 | G8L-211 | DEPLOY START D1-rollback-20261016-G restore map-server.exe 40095eac
+- Model=gpt-6.1-sol effort=medium. restart-map.ps1 restart with candidate = backup map-server.exe.5d6d9aaffa2f4ae5b7189b576f2ee490.bak (sha 40095eac). stack.config/map-launcher stay at main (only add WAKE_PORT env, harmless to old exe).
+
 ## 2026-10-16T00:31:37.112+08:00 | G8L-211 | DEPLOY RESULT D1-mapexe-20261016-F FAILED - map/char reconnect loop, restoring old exe
 - Model=gpt-6.1-sol effort=medium. Swap done (06ac073f, pid 49528, MAP_READY 00:29:31) but the map log shows 548 cycles of 'Logging in to char server / Sending maps / Closed connection' in ~5 min and zero PersistentAgent lines; UDP 39110 never bound. New map cannot stay connected to the current char-server (likely inter-server packet mismatch: main has #42/#43/G8L-211 char.cpp changes, prod char-server is old). Service-down condition, so restoring 40095eac now from map-server.exe.5d6d9aaf...bak via restart-map (rollback START next).
 
