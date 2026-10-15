@@ -1,3 +1,6 @@
+## 2026-10-15T15:47:04+08:00 | G8L-117 | START g-afklog-ts
+專案管家回報：手機寬 390px 時掛機 LOG 時間戳最後一位被截掉（顯示 15:33:2）。分支 fix/G8L-117-afk-log-ts 自 Web main 801908fe。最小 CSS 修正（時間欄 min-width／white-space），加測試，390px 與桌機修改前後截圖。實作與 fresh context 審查皆 claude-sonnet-5-5 medium。合併後另做單項部署 C（patch 到正式現檔）。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T15:46:19+08:00 MERGE START G8L-251 Native PR #37 (ghost-island-rathena) 公會聊天經 char-server inter 送達跨 map-server 整個公會（旗標維持關閉）
 - Head 3509fa01（feat/G8L-251-guild-cross-map，off Native main 5e00ddb4）。只改 src/map/persistent_agent.cpp＋tools/pa-command-contract（測試、matrix、PublicChatNativeContract.md）。
 - social_guild 仍只呼叫 guild_send_message，沿用原版 intif_guild_message(0x3037)→char-server(0x3837)→各 map guild_recv_message；未重寫送達、未改 char-server、玩家公會聊天不變。新增 guild_chat_inter_relayed()（＝intif_guild_message 實際送出條件）；本地未載入公會資料但會 inter 轉送時不再回 GUILD_DATA_UNAVAILABLE。回條 pa-guild-chat-v1 欄位不變（Web #148 不需改）；recipients 在有轉送時加入其他 map 的 online 成員，無轉送不假稱跨服。
