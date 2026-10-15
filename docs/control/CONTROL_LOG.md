@@ -1,3 +1,6 @@
+## 2026-10-15T18:35:14.442+08:00 | G8L-112 | CORRECTION g-zeny-idle-investigate-run: the 18:33 run (pid 43080) exited 18:33:21 blocked by Claude acceptEdits permission scope (could not read prod ops/ro-stack or g255-backup-1045-run\read-db.ps1); no findings. Will relaunch as g-zeny-idle-investigate2-run with read access (--add-dir) and Bash allowed only for read-db.ps1.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:34:46.584+08:00 | G8L-112 | MERGE RESULT PR #170 MERGED a1ed4719
 - G8L-112: MERGE RESULT. Closes MERGE START clog `2d139466` / Linear `a1fc7034` (18:32:47.528). Web PR #170 head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d` squash-merged by 專案管家; main = `a1ed4719`. Failed checks ignored per rule (pre-existing on main). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:34:46.584+08:00.
 - Next: single-item DEPLOY of the 2 files (auction-shell.mjs, live-bootstrap.mjs) after post-171 prod hash recheck.
