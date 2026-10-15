@@ -1,3 +1,6 @@
+## 2026-10-16T00:15:05.645+08:00 | G8L-269 | MERGE RESULT Web PR #186 merged, main 475c3923
+- Model=gpt-6.1-sol effort=medium. Merged via connector (merge commit 475c392316f534484d45c837a8fd63806c3252bc). Not deployed yet (waits for G8L-257 app.js upstream, then whole-file deploy + minimap acceptance).
+
 ## 2026-10-16T00:14:39.085+08:00 | G8L-269 | MERGE START Web PR #186 head fb0f06a8 into main 1e651fa7
 - Model=gpt-6.1-sol effort=medium (executor). Review: earlier Sonnet CLEAN on fb0f06a8 (no new review needed; head unchanged).
 - Hosted CI cannot run (GitHub billing limit). Local tests on main+#186 merge (auto-merge app.js clean): test-world-tree-minimap PASS, test-first-load PASS; test-krm-release-preservation FAIL 4, same failure on plain main 1e651fa7 (pre-existing, not from #186).
