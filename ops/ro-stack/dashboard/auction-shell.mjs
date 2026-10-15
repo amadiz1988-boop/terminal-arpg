@@ -1,37 +1,8 @@
 import {registerServiceEntry} from './service-entry.mjs';
-import {serviceRequest} from './service-entry-session.mjs';
-import {worldTreeReturn, hubReturnMessage} from './world-tree-return.mjs?v=g197-v4';
-import {createAuctionAutoEntry, auctionEntryMessage} from './auction-entry-flow.mjs';
 
-// G8L-112: one press brings the character to the World Tree (stop idling + G8L-197 travel overlay), waits for
-// g8l_hub + IDLE and then runs the existing auction entry. Native still owns admission, receipt and readiness.
-const auctionEntry = document.querySelector('[data-world-tree-service="auction"]');
-const AUCTION_HINT = '寄售、收購與交易郵件';
-const auctionAutoEntry = createAuctionAutoEntry({request:serviceRequest, hubReturn:worldTreeReturn,
-  identity:() => window.getServiceEntryIdentity?.(), progress:text => {
-    const hint = auctionEntry?.querySelector('small'); if (hint) hint.textContent = text; }});
-let auctionEntryChecking = false, auctionEntryAdmitted = false;
-auctionEntry?.addEventListener('click', async event => {
-  if (auctionEntryAdmitted) return;
-  event.stopImmediatePropagation();
-  if (auctionEntryChecking) return;
-  auctionEntryChecking = true;
-  const hint = auctionEntry.querySelector('small');
-  auctionEntry.setAttribute('aria-busy', 'true');
-  try {
-    const charId = Number(window.getServiceEntryIdentity?.());
-    const result = await auctionAutoEntry.run(charId);
-    if (result.status !== 'READY') throw Object.assign(Error(result.reason || 'AUCTION_ENTRY_NOT_READY'), {shown:true});
-    if (hint) hint.textContent = AUCTION_HINT;
-    auctionEntryAdmitted = true;
-    try { auctionEntry.click(); } finally { auctionEntryAdmitted = false; }
-  } catch (error) {
-    const text = auctionEntryMessage(error?.message, hubReturnMessage);
-    if (hint) hint.textContent = text;
-    auctionEntry.dataset.auctionEntryError = String(error?.message || '');
-  } finally { auctionEntryChecking = false; auctionEntry.removeAttribute('aria-busy'); }
-}, true);
-
+// G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
+// Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
+// idling and moves the character, with the Heimdall travel film). No auction-only pre-gate intercepts the click.
 
 // Full-page same-origin navigation preserves Dashboard's DENY frame policy.
 async function refreshBadge() {
