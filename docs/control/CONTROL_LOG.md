@@ -1,3 +1,6 @@
+## 2026-10-15T16:25:58+08:00 | G8L-266 | MERGE START PR #158 head 9cd18b36
+PR #158（fix/G8L-266-nav-test-mail → main 6779b05c）head 9cd18b36，待專案管家合併。作者 model=claude-sonnet-5-5 effort=medium；審查為 fresh context claude-sonnet-5-5 medium，VERDICT APPROVE。只改 scripts/test-game-glass-contract.mjs（+3/-2），郵件分頁來源 G8L-112 PR #83（merge e8b86367）。測試 6 pass／3 fail（main 5／4），導覽列測試轉綠；餘 3 項既有失敗另立 G8L-268。前置檢查：其他無 RESULT 的 MERGE START（G8L-236/258/260/254）已於本條前補記 RESULT。不需部署。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T16:25:49+08:00 | G8L-254 | MERGE RESULT g254-format-run PR #147 MERGED 9bfdc982
 補記（不改舊條目）：對應 2026-10-15T14:46:26 MERGE START g254-format-run。GitHub connector 驗證：PR #147（fix/G8L-254-format-mysql-result）merged=true，merge commit 9bfdc982，合併時間 2026-10-15 14:49:21 +08:00。專案管家指示補記。
 
