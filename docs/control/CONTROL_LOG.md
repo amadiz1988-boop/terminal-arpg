@@ -1,3 +1,8 @@
+## 2026-10-15 23:20:13 +08:00 | G8L-211 | PR START 211-SKILL Native PR
+- Decision 專案管家 23:19: 211-SKILL deploys as its own single item, not in the combo. Native PR has no cap.
+- Opening PR amadiz1988-boop/ghost-island-rathena codex/g8l-211-skill-lv0-export -> main, head 5c6bf885d5ba8300ffa9ddc2cb7183cdae95e174, base 93a21ec1. Review claude-sonnet-5-5 medium CLEAN (round 2). Build PASS, tests 22/22.
+- No merge, no deploy here; merge chain handles it after #177.
+
 ## 2026-10-15T23:20:06.627+08:00 | G8L-211 | REVIEW RESULT g185-review-run Web PR #185 head 1bc84642 CHANGES_REQUESTED
 - G8L-211: REVIEW RESULT. Closes REVIEW START 1d82cb89. claude.exe claude-sonnet-5-5 medium (EXIT 0, fresh read-only context, hidden window): 0H/2M/4L/2I. Tests run by reviewer: test-stat-command-reconciliation 14/14, test-pa-command-wakeup 14 PASS 1 SKIP.
 - M1 app.js:10551-10568/10695-10697: unknown outcome (network/5xx) projected forever; readback swallows 404 command_not_found -> phantom +1, queue slot held. Fix: after server wait window re-POST same commandId or roll back. M2 app.js:10690-10696: any 4xx (401/403/408/429/proxy 404) rolls back; only explicit reject should. L3 stat-command-queue.mjs:36-37: body characterId ignored, retry after character switch may hit new character. L4 delta attribution by queue order. L5 NaN charId with no character. L6 legacy path stale expectedRevision on parallel POSTs (SERVER_AGENT unaffected). I7 auth/ownership sound. I8 missing tests for M1/M2/L3/L5.
