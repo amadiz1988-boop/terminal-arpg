@@ -1,3 +1,6 @@
+## 2026-10-15T22:59:05.930+08:00 | G8L-112 | NOTE 容量保護明文例外（g112-auction-bg-run stage）
+G8L-112: NOTE。專案管家 22:55 明文給例外：C 槽剩 87.8GB（freeBytes=87,769,055,232，門檻 107,374,182,400）對本次 stage（22 檔、51,926,082 bytes）足夠，g112-auction-bg-run 的 stage 複製可以執行，不受 storage-budget-guard FREE_RESERVE（BLOCKED 22:50:19）阻擋。例外只限這一次 stage。部署仍排在 Native #44 之後。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:59:05.930+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:58:55.410+08:00 | G8L-211 | RESULT g211-stat-native-run 211-STAT Window B Native（補記）
 G8L-211: RESULT g211-stat-native-run（closes START 21:53:35 與 PUSH START c443755c）。Native repo amadiz1988-boop/ghost-island-rathena，分支 fix/G8L-211-STAT-native，HEAD efed7063a1ab4d7381551dd5f75451d1746c095b（基底 origin/main 93a21ec1），已推送並以 ls-remote 核對遠端 SHA 相符。NO PR（Native PR 名額已滿），由專案管家併入 combo。變更：加點成功、存檔且指令確認後立即匯出該角色，其餘節流維持。Review：claude-sonnet-5-5 medium fresh context VERDICT CLEAN（4 項建議皆 NO_FIX）。Build：MSBuild Release x64 PASS。測試：加點與節流 10 情境 PASS；讀模型策略 11 測試、10 來源檢查 PASS。正式機延遲 NOT MEASURED。無合併、部署、重啟、DB 寫入。原 RESULT.md（22:23）未寫入 clog，本筆補記。Author model gpt-6.1-sol effort ultra。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:58:55.410+08:00 (Asia/Taipei).
 
