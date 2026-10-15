@@ -1,3 +1,6 @@
+## 2026-10-15T17:03:01+08:00 | G8L-269 | MERGE RESULT Web #164 (merged by 專案管家)
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/164 已於 2026-10-15 17:02:07 +08:00 合併為 1fa98201bd111af96ae4cb5c33300399907cda33（已用 GitHub connector 確認 merged=true，head 43d0d95b）。收尾 MERGE START b681caa4 與 START 87801826（方案 A 套用全部主題）。尚未部署。
+
 ## 2026-10-15T17:02:08+08:00 | G8L-211 | DEPLOY START G8L211-push-20261015-A server push notifications (result wake), single item, dashboard + map restart
 - Runner: Grok Bot executor subagent (Codex Cli steward), orchestration model=claude-sonnet-5-5 effort=medium; candidate built by g211-deploy-run gpt-6.1-sol ultra. Full timestamp 2026-10-15T17:02:08+08:00. Standing grant via project steward 17:00 (order 211 -> 105 -> 112 -> 171 -> 263 -> 261 -> 231 -> 257 G1).
 - Precheck: latest DEPLOY in control-log is G8L-267 E RESULT 16:31 (closed); no open DEPLOY START; RESTART-LOCK.txt absent.
