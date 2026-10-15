@@ -1,3 +1,5 @@
+G8L-257: PUSH START Native test-only branch fix/G8L-257-stale-native-tests, head f6e15bbde371da349647087afd77e4952d02cd55, base d3d079043d3acf1b0f8080fd6ceb6a5676319d9e. Local normal-priority results: restart 41/41 PASS; recovery fixture and source PASS; gacha 11/11 PASS. Exactly 3 test files. Create PR only; no merge or deploy.
+
 ## 2026-10-16T03:35:34.555+08:00 | G8L-257 | DEPLOY START IDX-20261016-033534 ro-asset-index items.json+equipment.json from main 263dd147
 
 G8L-257: DEPLOY START IDX-20261016-033534：整檔自 main 263dd147 部署 docs/ro-asset-index/items.json（5A124E02…）與 equipment.json（C60A5837…）到正式機，取代缺服飾項的舊版（415E9975…／B24AADE2…）。逐檔單項備份到 E:\codex-task-data\deploys\IDX-20261016-033534\prev。不重啟（ro-asset-resolver 5 秒 signature 重載），不碰 map/char，與進行中的 D1 不衝突。驗收：150111 /api/state 20516、20521 category=equipment。Time: 2026-10-16T03:35:34.555+08:00 (Asia/Taipei)
