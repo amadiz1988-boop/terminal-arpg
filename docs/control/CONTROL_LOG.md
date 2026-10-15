@@ -1,3 +1,7 @@
+## 2026-10-16T02:05:02.458+08:00 | G8L-211 | RESULT g211-web/review4 notify-web fd52b85b CHANGES_REQUESTED（補記）
+
+G8L-211: RESULT g211-web/review4（補記，原審查約 01:40 完成）。Codex Sol ultra 審 Web feat/G8L-211-notify-web head fd52b85b（正確性與協定）：VERDICT: CHANGES_REQUESTED，3 HIGH（原生 JSON frame 被 relay 丟棄；首次連線送 RESUME 而非 SUB；inventory delta 覆蓋整個背包）+ 5 MEDIUM（gone seq 去重／終止、在途 /api/state 覆蓋新 delta、持續 HP delta 使 safety-net 失效、IDLE 顯示掛機中、REJECT 未處理）。報告 E:\codex-task-data\g211-web\review4\REPORT.md。未開 PR、未合併、未部署。Time: 2026-10-16T02:05:02.458+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:04:52.351+08:00 | G8L-211 | NOTE Claude 額度用完停止，notify-web 交接給 Codex（補記）
 
 G8L-211: NOTE（補記）。Claude 額度用完停止 G8L-211 notify-web 工作，依使用者 01:29 安排交接給 Codex（由專案管家於約 02:04 轉知）。Codex 接手 feat/G8L-211-notify-web（E:\codex-task-data\g211-web\wt，head fd52b85b），fix5 已於 01:52 開始（Codex gpt-6.1-sol ultra）。04:00 交回 Claude 並附書面交接。Time: 2026-10-16T02:04:52.351+08:00 (Asia/Taipei)。
