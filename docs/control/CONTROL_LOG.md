@@ -1,3 +1,7 @@
+## 2026-10-15T22:26:50.312+08:00 | G8L-271 | NOTE 更正 PLAN c0fad8e1 第 (5) 點
+
+G8L-271: NOTE 更正。PLAN c0fad8e1 第 (5) 點「G8L-271 寵物玩家畫面驗收補交中、需重做」已過時：該驗收已由 7bb12326（22:24:48）完成，寵物在所有畫面隱藏 7/7 PASS（桌機 1280＋手機 390，正式工具待補），證據 C:\Users\Administrator\g271-accept-out\。不需重做。Full timestamp 2026-10-15T22:26:50.312+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T22:25:59.800+08:00 | G8L-171 | RESULT g177-review-run Web PR #177 review CHANGES_REQUESTED
 G8L-171: RESULT g177-review-run。Closes START bd68fa4e。claude-sonnet-5-5 medium（Claude Code CLI，session a77520e0，exit 0，5 turns，只讀碼未跑測試）審 #177 head f31742d30ba0fecf7fa38bb64bf063180fb0c66a vs 05ecaef9：VERDICT CHANGES_REQUESTED（審查未標嚴重度，以下分級由管家依內容標註）。
 - F1 HIGH：iosxHoldRepeat（poc/gacha-v1/app.js:422）每次按壓重建按鈕且 repeat timer 未停止，點一下 +/− 可能自己一路跑到上限或 0。
