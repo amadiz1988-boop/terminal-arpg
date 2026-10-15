@@ -1,3 +1,7 @@
+## 2026-10-16T01:49:13.040+08:00 | G8L-211 | PUSH START Native PR #50 M7 head f5afa9d
+
+G8L-211: PUSH START。Native PR #50 feat/G8L-211-pa-notify 8dd8937 -> f5afa9d（fast-forward，claude-opus-5-5 medium）：M7 hub 依位元組預算讀取（真 TCP、token 36/64、100/200 ms tick 1000 full 300-600 ms、overflow 0），L12 full 分道 SNAP>SUB>背景、L13 gone 為終止、L14 delta null 一致、L15 provider 契約、L16 測試。Test-PaNotify 3 次 FAILED=0（10654-10660 checks）。M6(200 ms)/M8 由 g211-m8-opus 續修。不 merge、不部署。Time: 2026-10-16T01:49:13.040+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:47:46.360+08:00 | G8L-211 | RESULT g211-dualreview Web notify-web fd52b85b 雙審 CHANGES_REQUESTED
 G8L-211: RESULT g211-dualreview。Web feat/G8L-211-notify-web head fd52b85b 兩份 Codex Sol ultra 皆 CHANGES_REQUESTED。A 正確性與協定（g211-web/review4，01:40 完成）：3 HIGH（原生 JSON frame 被 relay 丟棄；首次連線新 SUB 送成 RESUME；inventory delta 覆蓋整個背包）+ 5 MEDIUM（gone 去重／終止、在途 /api/state 覆蓋新 delta、持續 HP delta 讓 safety-net 失效、IDLE 顯示掛機中、REJECT 未處理）。B 效能與併發（g211-dualreview/web-B，01:47 完成）：0 HIGH + 7 MEDIUM + 1 LOW（connect/resync full 仍卡 1 s 節流實測 1160 ms；每個 full 全 viewer recompute 1000 角色 100 萬次、事件迴圈卡 290 ms；在途 API 覆蓋 delta；未連線 SUB 變 RESUME；零 viewer 仍訂閱 60 s；heartbeat 繞過背壓；TCP 上行忽略 write(false)）。測試 106/106、13/13 通過。Findings 交回 g211-web 作者修正：E:\codex-task-data\g211-dualreview\FINDINGS-web-fd52b85b.md。Native PR #50 遠端仍為 8dd8937（m7 已在本機完成未 push），尚未開審。未 push、未合併。End time: 2026-10-16T01:47:46.360+08:00 (Asia/Taipei)。
 
