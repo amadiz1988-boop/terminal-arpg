@@ -1,3 +1,7 @@
+## 2026-10-16T00:55:11.819+08:00 | G8L-202 | START fx-native-8 fix review findings Native #8
+
+G8L-202: START fx-native-8。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，workspace-write，隱藏視窗。修 RESULT 322471b1 的 3 MAJOR＋1 MINOR 與仍失敗的 7 項測試（只改 tools/ 測試與 CI）。之後完整 Release x64 建置＋測試，再低檔 Codex 複審；不 merge。 Time: 2026-10-16T00:55:11.819+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:55:03.160+08:00 | G8L-193 | START fx-native-9 fix review findings Native #9
 
 G8L-193: START fx-native-9。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，workspace-write，隱藏視窗。修 RESULT 63d52ae6 的 2 個 MAJOR 與 test-g112-supply-hub 回歸。溯源：兩個 MAJOR（afk_state.inc p.account_id JOIN、afk_restore.inc target_rules）在合併前 cbf84ae1 就存在，非 00:11 解衝突造成。之後完整 Release x64 建置＋測試，再低檔 Codex 複審；不 merge。 Time: 2026-10-16T00:55:03.160+08:00 (Asia/Taipei)。
