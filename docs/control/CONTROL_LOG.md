@@ -1,3 +1,7 @@
+## 2026-10-16T01:58:54.548+08:00 | G8L-257 | START g257-route serve main dashboard app.js/index.html/game-glass.css (not frozen G8L-236 archive)
+
+G8L-257: START g257-route。main 9c50c931 的 production-item-drop-files.mjs 把 /、/index.html、/app.js、/game-glass.css 指向 archive/G8L-236-production-payload 的凍結檔（dashboard/app.js 之後已有 30 個 commit），整組部署後玩家會拿到舊 app.js。修法：映射只留 rainbow-item-search.js 與兩個掉落索引（與正式機現行位元組相同），其餘回到 dashboard/；dashboard.mjs telemetry hash 改讀 dashboard/app.js；更新 test-production-item-drop-files.mjs。分支 fix/G8L-257-serve-main-app。本機測試→PUSH START→PR→low 審查→MERGE START→merge。不部署。Start time: 2026-10-16T01:58:54.548+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:57:07.521+08:00 | G8L-257 | MERGE RESULT Web PR #198 merged, main 9c50c931
 
 G8L-257: MERGE RESULT（MERGE START e6b60d09）。Web PR #198 head 141e0bfb 以 connector 合併，main 9c50c931。#192、#197 已被取代。未部署。dashboard 整組部署 manifest：E:\codex-task-data\g257-manifest\MANIFEST.md（ADD 54／REPLACE 119／SAME 45／保留正式機獨有 190；磁碟 74.7 GB PASS；部署前需確認 G8L-236 archive app.js 對外服務的是哪一份）。Time: 2026-10-16T01:57:07.521+08:00 (Asia/Taipei)。
