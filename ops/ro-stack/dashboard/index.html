@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="/chat-emotes.css?v=g239-v1" />
     <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
     <link rel="stylesheet" href="/login-register.css?v=login-register-v1" />
+    <link rel="stylesheet" href="/mail-panel.css?v=g112-mail-v1" />
     <link rel="stylesheet" href="/world-tree-minimap.css?v=g269-v3b-fix1" />
   </head>
   <body>
@@ -1017,7 +1018,7 @@
           </p>
         </div>
       </section>
-      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><button id="mailOpen" type="button">開啟信箱</button></div></section>
+      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><div id="mailPanel" class="mail-panel" aria-live="polite"></div></div></section>
       <section id="system" class="panel" data-pet-anchor="system">
         <div class="ro-subtabs" role="tablist" aria-label="系統設定" data-subtabs="system">
           <button type="button" role="tab" class="active" data-subtab="sound">聲音</button
@@ -1495,6 +1496,7 @@
     <script type="module" src="/chat-emotes.mjs?v=g239-v1"></script>
     <script src="/mobile-nav.js?v=g243-v1" defer></script>
     <script src="/game-background.js?v=glass-v1" defer></script>
-    <script type="module" src="/auction-shell.mjs?v=auction-v1"></script>
+    <script type="module" src="/auction-shell.mjs?v=auction-v2"></script>
+    <script type="module" src="/mail-panel.mjs?v=g112-mail-v1"></script>
   </body>
 </html>
