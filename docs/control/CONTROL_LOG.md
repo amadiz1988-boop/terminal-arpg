@@ -1,3 +1,7 @@
+## 2026-10-15T19:33:28.1691395+08:00 | G8L-257 | NOTE PR41 mergeability readback
+- Correction to the RESULT snapshot: GitHub creation initially returned mergeable=false; the subsequent authenticated get_pr_info readback returned mergeable=true for PR41 at unchanged head 6eb1885e88b1895c2306e0208b5d21854085123b. State=OPEN, 4 commits, 0 changed files. Both raw responses are preserved in evidence/pr-created.json and pr-readback.json.
+- No PR merge or further product action. Tests PASS and final review CLEAN unchanged. RESULT.md uses the final readback value. Identical text follows in Linear after this control-log write. G8L-257 remains STOPPED; no production/deploy/restart/DB action.
+
 ## 2026-10-15T19:32:50.9925400+08:00 | G8L-263 | NOTE groups.yml resetstat duplicate
 - map error log: conf/import/groups.yml line 7 'Group already has command resetstat' 重複；專案管家 19:31 指示先記錄不處理。
 
