@@ -3813,7 +3813,9 @@ function teleportStepCommand(account, charId, requestId, step) {
 async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
   const charId = Number(account.characterId);
   const refusePending = () => {
-    if (preservePendingTeleport && (pendingRelocations.has(charId) || relocationRequests.has(charId)))
+    // After preparation, the count includes this request; another admission belongs to manual travel.
+    if (preservePendingTeleport && (pendingRelocations.has(charId) || relocationRequests.has(charId) ||
+        (manualRainbowAdmissions.get(charId) ?? 0) > 1))
       throw new HttpError(409, 'WORLD_MAP_BUSY');
   };
   // Claim synchronously before any await or cancellation. Independent tabs share this character admission.

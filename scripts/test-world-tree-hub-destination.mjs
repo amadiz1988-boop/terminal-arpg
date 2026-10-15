@@ -248,3 +248,81 @@ async function competingTabs({duringAdmission = false} = {}) {
 await competingTabs();
 await competingTabs({duringAdmission:true});
 console.log(JSON.stringify({result:'PASS', twoTabCases:2, automatic:'409 WORLD_MAP_BUSY', manual:'REPLACEMENT_PRESERVED'}));
+
+// A manual HTTP request can finish durable lookup while auto-return is reading its marker.
+// Exercise both arrival orders, then resume auto-return while the manual stop is unsettled.
+async function admissionInterleaving(manualHttpFirst) {
+  const server = await post({expose:true, mode:'AUTO_FARM', phase:'COMBAT', currentMap:'moc_fild01'});
+  const {context, account} = server;
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise(r => { resolve = r; });
+    return {promise, resolve};
+  };
+  const lookupEntered = deferred(), lookupRelease = deferred();
+  const readEntered = deferred(), readRelease = deferred();
+  const stopEntered = deferred(), stopRelease = deferred();
+  const manualId = randomUUID(), autoId = randomUUID();
+  let cancels = 0, blockLookup = manualHttpFirst, blockRead = true;
+  const cancel = context.farmOperations.cancel;
+  context.farmOperations.cancel = (...args) => { cancels++; return cancel(...args); };
+  context.playerWorldMapProjection = {farmRows:new Map(), townRows:new Map([
+    ['payon', {...hub, map:'payon'}], ['g8l_hub', hub],
+  ])};
+  runInNewContext("playerWorldMapAvailability = async () => ({towns: ['payon', 'g8l_hub'].map(map => ({map, buttonState:'AVAILABLE', cost:0, cooldownSeconds:0}))})", context);
+  const getCommand = context.getOwnershipCommand;
+  context.getOwnershipCommand = async (...args) => {
+    if (blockLookup && args[2] === manualId) {
+      blockLookup = false; lookupEntered.resolve(); await lookupRelease.promise;
+    }
+    return getCommand(...args);
+  };
+  const readMarker = context.readPersistedRelocation;
+  context.readPersistedRelocation = async (...args) => {
+    if (blockRead) {
+      blockRead = false; readEntered.resolve(); await readRelease.promise;
+    }
+    return readMarker(...args);
+  };
+  const settleStop = context.waitForResetCommand;
+  context.waitForResetCommand = async (...args) => {
+    stopEntered.resolve(); await stopRelease.promise; return settleStop(...args);
+  };
+  const manual = () => server.post({mapId:'payon', requestId:manualId})
+    .then(value => value, error => ({error}));
+  let pendingManual;
+  if (manualHttpFirst) { pendingManual = manual(); await lookupEntered.promise; }
+  const pendingAuto = server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true})
+    .then(value => value, error => ({error}));
+  await readEntered.promise;
+  if (manualHttpFirst) lookupRelease.resolve();
+  else pendingManual = manual();
+  await stopEntered.promise;
+  assert.equal(cancels, 1);
+  assert.equal(context.pendingRelocations.size, 0);
+  assert.equal(context.relocationRequests.size, 0);
+  const marker = JSON.stringify(server.marker());
+  assert.equal(server.marker().manualIntent.targetMap, 'payon');
+  readRelease.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancels, 1, 'auto-return must not invalidate the manual generation');
+  const automatic = await pendingAuto;
+  assert.equal(automatic.error?.statusCode, 409);
+  assert.equal(automatic.error?.message, 'WORLD_MAP_BUSY');
+  assert.equal(cancels, 1, 'auto-return must not invalidate the manual generation');
+  assert.equal(JSON.stringify(server.marker()), marker, 'manual cancellation marker is preserved');
+  assert.equal(server.commands.length, 1, 'only the original stop is queued');
+  assert.equal(server.commands[0].action, 'stop_farm');
+  stopRelease.resolve();
+  assert.equal((await pendingManual).statusCode, 202, 'manual stop settles without cancellation');
+  assert.equal(server.commands.length, 2);
+  assert.equal(server.commands[1].commandId, manualId);
+  assert.equal(server.commands[1].payload.targetMap, 'payon');
+  assert.equal(server.commandRows.has(autoId), false);
+  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon');
+  assert.equal(server.marker().targetMap, 'payon');
+}
+await admissionInterleaving(false);
+await admissionInterleaving(true);
+console.log(JSON.stringify({result:'PASS', admissionInterleavings:2,
+  automatic:'409 WORLD_MAP_BUSY', manual:'PAYON_QUEUED_AFTER_STOP'}));
