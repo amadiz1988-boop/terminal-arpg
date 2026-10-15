@@ -1,3 +1,7 @@
+## 2026-10-15T17:07:00+08:00 | G8L-269 | PUSH START fix/G8L-269-red-dress-face head d2a5d686
+- 推送新分支（非 main、非 force），之後開小 PR。分支實際從 origin/main 613b2ded 切出（START e869cf69 寫的是 1fa98201；main 在那之後已合併 #163）。5 檔 +6/-3：game-glass.css 加 :root[data-ui-theme='heroine-red-dress'] { --theme-art-y: 16vh; }，index.html 快取參數加 -g269b，3 個測試同步。
+- Review（claude-sonnet-5-5 medium，新 session，prompt 含禁讀正式機目錄）：APPROVE，H/M 無。node --test 21/21 通過。L1／L2（目視檢查、上方 16vh 沒有圖）由 box /workspace/alice-theme/red-dress-fix/ 的截圖確認。
+
 ## 2026-10-15T17:06:48+08:00 | G8L-273 | PUSH START fix/G8L-273-afk-three-state head ee73ea7f
 一般 push（非 force、非 main）分支 fix/G8L-273-afk-three-state，head ee73ea7f（自 main 613b2ded，4 檔 +51/−11：app.js afkStatusLabel 三態、index.html cache-bust -g273、g95-app-pin 重 pin、reconciliation 測試）。隨後以 GitHub connector 開 Web PR。未部署。
 
