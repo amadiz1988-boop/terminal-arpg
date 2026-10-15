@@ -1,3 +1,16 @@
+## 2026-10-15 10:24:25 +08:00 | G8L-223 | PR #24 MERGE START
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run。
+狀態 READY_TO_MERGE，PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/24。完整 head b4e0fe8ca70db50b91a7f2c9d4639034d1e95123；分支 fix/G8L-223-portal-chase-progress-20261015；開工 main／完整CI基準 9aa972404f494bb1a5a72eb4d6769ae3849215c8。6檔240新增／1刪除。PR已轉為待審、尚未合併。
+根因為目標失效清空單一目標計時，200ms掃描與5秒排除期讓多候選輪替無上限。最小修正沿既有時限建立player AUTO_FARM跨目標watch，進展清除，到期既有standby CAS；Quest共用流程保留。F1 Quest誤觸standby、F2 SQL歷史byteguard均FIX_MINIMAL並已驗證。
+最終96入口完整重跑：69 PASS／27 FAIL；main95入口68 PASS／27 FAIL；失敗名稱與exit相同，新增失敗0。4個外部歷史／跨repo情境另列NOT_RUN。player原版red為11 checks／5 FAIL；Quest修正前red為14 checks／3 FAIL；最終與G8L-197整合tree追擊均14/14 PASS；SQL69 checks PASS。canonical wrapper共同quarantine失敗保留。
+Native最終Release x64全solution exit0，2026-10-15 10:12:43.687866至10:15:13.387661，149.703秒。MSBuild /m:2 /p:CL_MPCount=2 /nr:false；7246336 bytes，exe SHA256=75ffabb291756b17fd25d2e909c266299daaacdd71ff36e5c0043d5fca690d7d，完整head嵌入已核得。本run native-build.lock於10:19:11.4288813釋放；tracked source／index未變，測試生成物未提交。
+fresh-context exact-final-head 獨立reviewer Laplace（01a13d53-1840-7220-b384-ce8a69eeb8f8）VERDICT=CLEAN，開始與結束HEAD及diff hash相符，新finding0；原FINDINGS報告保留。報告 E:/codex-task-data/g223-fix-run/ci-output/review-final.md。兩個review代理均已關閉。
+限制明列：Hosted查得9個workflow failure，MSVS steps空；annotation端點被connector允許清單HTTP400拒絕，原因【資料不足，無法確認】，保留RED且未覆寫、重送或繞過。main開工後前進至975aaf4；三方整合無衝突，tree e491a7b36763ba4007642e95167382d422b33ab4已做抽取追擊及靜態交互檢查，未對新main重跑完整CI或完整編譯整合tree。PRE／其他平台本機build、正式初次移動拒絕子原因、Live／Browser／MariaDB持久化／process restart／Production仍未驗證。
+RESULT.md：C:/Users/Administrator/.codex/worktrees/g223-fix-run/RESULT.md。完整CI、build、review、Hosted與SHA證據在E:/codex-task-data/g223-fix-run/ci-output。採指定7fa090c9發佈基底時需要另行移植分支，本run未建立。
+三次產品push前均先同步START到control-log與Linear。此MERGE START push後立即同步Linear並讀回；全部舊control-log bytes保留。後續由專案管家以連接器判斷並執行合併，本run停READY_TO_MERGE；沒有合併、部署、main／force push、保護修改、auto-review bypass、PR #104操作、DB權限或秘密修改。
+
+
 ## 2026-10-15T10:38:00+08:00 DECISION G8L-186 G8L-210 G8L-209 專案管家 10:21 決定
 - G8L-186 組隊：維持現狀，只測隊伍聊天；組隊功能仍在另外討論。
 - G8L-210 紅媽媽、G8L-209 赫斯提亞：照使用者決定繼續暫停。G8L-210 只另外把已核定的 eris-idle-04.png 備份到素材分支，美術工作仍暫停。
