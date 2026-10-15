@@ -1,3 +1,7 @@
+## 2026-10-15T11:13:18+08:00 MERGE START G8L-238 Web PR #122 (terminal-arpg), head 1a8796c535ddae22f9a5c2b7452415e9118cd453, base abcd4556 (main now 4c6ea576). Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: fix/G8L-238-chat-unwired-channels. READY_TO_MERGE: author claude-opus-5-5 medium; review claude-sonnet-5-5 medium fresh context VERDICT CLEAN (3 Low, no change needed); local CI structure budget PASS, npm test 225/225, lint 0, test-player-chat-ready PASS(17). test-public-chat-contract is a pre-existing failure (G8L-242). GitHub CI not relied on.
+- Merge mutex: open STARTs G8L-231 #121 (11:00:06) and G8L-198 (10:54:03) have no RESULT line, but the connector no longer lists #121, #112 or Native #26 as open, so no merge is in flight. The G8L-236 #117 MERGE START is being written in parallel by another runner; both STARTs open together is approved by 專案管家 (11:12). Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
+
 ## 2026-10-15T11:14:00+08:00 NOTE G8L-187 g187-run 卡住，已清掉程序並釋放 native-build.lock
 - 狀況：g187-run 從 10:42 持有 native-build.lock（pid 21964）。Claude 經 bash 呼叫 locked.py 時，路徑的反斜線被吃掉，變成 `E:codex-task-datag187-runscriptsci.cmd`，cmd 停在提示字元，ci.log 10:41 後就沒輸出。G8L-211 因此一直等鎖。
 - 處置：11:12 用 taskkill /T 結束整棵程序樹（run.cmd 42468 → claude 33532 → bash → python 21964 → cmd 51808），共 9 個程序；核對後沒有 g187 程序、也沒有 MSBuild 節點留著（父 pid 50084 已不存在）。11:12:54 確認鎖的 owner 是 g187-run、pid 21964 已結束後，才刪除 native-build.lock。
