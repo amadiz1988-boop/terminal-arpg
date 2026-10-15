@@ -1,3 +1,13 @@
+## 2026-10-15 08:45:53 UTC+8 | G8L-197 | START 世界樹導覽按鈕傳送修正
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1，設定來源本run launch-v162.ps1；執行者：Codex Cli 管家 → g197-webfix-run。
+來源為2026-10-15 08:43派工及g197-deploy-run/RESULT.md。產品分支fix/G8L-197-world-tree-button，從最新origin/main 4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f建立。產品尚未提交、尚未push。
+範圍：世界樹導覽共用既有/api/world-map-teleport g8l_hub回程，立即開功能面板，補給與掛機戰鬥不阻擋，兩入口共用去重；保留獨立回世界樹。新增按鈕回歸，完整本機CI對照固定main，fresh-context exact-head獨立複審。
+正式來源唯讀，僅更新E:/codex-task-data/g197-hub-deploy暫存補丁與SHA256，基於正式目前bytes及既有本項補丁；Production寫入、DB操作、部署、重啟均0。Native及PR #104不操作。
+容量preflight PASS，預估尖峰3GiB，E槽剩餘420818145280 bytes；npm ci exit0。GitHub連接器open PR搜尋回空集合；全專案活動分支數未確認。
+停止點：CLEAN後READY_TO_MERGE，RESULT.md記PR、完整head與複審結論；專案管家用連接器合併。本執行者不合併，不force push、不直推main、不改保護、不繞過auto-review、不終止他人程序、不啟用付費工具；自啟程序隱藏。
+START自身commit/push與Linear同步尚未執行；核對成功後才可產品push。Browser、Live Player、Native抵達與體驗量測未執行。下一步：重現、最小修正、本機CI與獨立複審。待產品決策：無。
+
 ## 2026-10-15T08:42:07+08:00 START G8L-171 gacha patch, option (a): context-adapt only the 3 conflicting hunks
 - Runner: Grok Bot executor subagent (Grok Bot, default effort).
 - Patching, import trace and throwaway boot: Claude claude-sonnet-5-5, effort medium, launched hidden.
