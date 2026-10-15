@@ -1,3 +1,7 @@
+## 2026-10-15 19:54:05 +08:00 G8L-112 NOTE 測試帳號退役
+
+G8L-112: NOTE 依專案管家 19:38/19:43，以下密碼曾外露的測試帳號標記為「已退役」，不再用於驗收：jobtest_g112s1ab3、jobtest_g112bcdcb（角色 150121/150122）、jobtest_onb1437、jobtest_onb1530、jobtest_onb1541、jobtest_rs1550a、jobtest_rs1550b、qaonb1426。未改 DB、未刪帳號。新帳號經 play.g8land.com 正常註冊：jobtest_r1015acaec（account 2000185）、jobtest_r1015b0015（account 2000186），密碼腳本內隨機產生、未印出，只存 .ro-secrets\test-accounts-20261015.json。box 上舊密碼檔已刪（g112-fix-accept/.creds.json、.state-b/.state-s.json、onb/creds.txt～creds5.txt）；onb/creds6.txt（jobtest_wk1630a/150119 仍在用）保留。
+
 ## 2026-10-15 19:52:11 +08:00 G8L-171 PUSH START Native PR gacha_policy.json
 
 G8L-171: PUSH START ghost-island-rathena fix/G8L-171-gacha-policy-to-main HEAD 5d74bc0f22dee2d7fcea9edd8f6a17554eb9dba8 from origin/main e57b8b8. conf/gacha_policy.json set to prod bytes (sha256 99B52797..., only diff costume.enabled false->true; no secrets) + test-gacha-offline.py assertion flipped; 11 offline tests PASS. Loader is Native src/map/persistent_agent_gacha.hpp (conf/gacha_policy.json); Web repo path is gitignored and unused, so Native is the correct repo. Open PR into main, merge after Web #172; part of G8L-257 prod-vs-main alignment. No merge, deploy, restart or prod writes. Model claude-sonnet-5-5 medium (executor).
