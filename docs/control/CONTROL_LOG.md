@@ -1,3 +1,7 @@
+## 2026-10-16T01:59:48.776+08:00 | G8L-211 | NOTE g211-m8-opus 中止：Claude 額度用盡（交 Codex）
+
+G8L-211: NOTE g211-m8-opus 中止。claude-opus-5-5 medium 回 'session limit, resets 3:20am'（EXIT 1），M6(200 ms tick)/M8(gone 同步) 未完成、未 commit、未 push。Remote PR #50 = f5afa9d。worktree C:\Users\Administrator\.codex\worktrees\g211-notify-native 有未 commit 修改 3 檔（persistent_agent_notify.hpp、persistent_agent_notify_tcp.hpp、test-pa-notify.cpp，+226/-112，未測試），patch 存 E:\codex-task-data\g211-impl\m8\partial-uncommitted.patch。step 4 接線 feat/G8L-211-pa-notify-wire 本機 c87f2d7（基於 628d8c4，未 push，需再合併 f5afa9d 之後的 head）。待專案管家交 Codex 接手。Time: 2026-10-16T01:59:48.776+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:58:54.548+08:00 | G8L-257 | START g257-route serve main dashboard app.js/index.html/game-glass.css (not frozen G8L-236 archive)
 
 G8L-257: START g257-route。main 9c50c931 的 production-item-drop-files.mjs 把 /、/index.html、/app.js、/game-glass.css 指向 archive/G8L-236-production-payload 的凍結檔（dashboard/app.js 之後已有 30 個 commit），整組部署後玩家會拿到舊 app.js。修法：映射只留 rainbow-item-search.js 與兩個掉落索引（與正式機現行位元組相同），其餘回到 dashboard/；dashboard.mjs telemetry hash 改讀 dashboard/app.js；更新 test-production-item-drop-files.mjs。分支 fix/G8L-257-serve-main-app。本機測試→PUSH START→PR→low 審查→MERGE START→merge。不部署。Start time: 2026-10-16T01:58:54.548+08:00 (Asia/Taipei)。
