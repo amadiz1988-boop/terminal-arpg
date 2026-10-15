@@ -1,3 +1,7 @@
+## 2026-10-16 04:37:10 (UTC+8) G8L-257 NOTE d2-build-e92d0c6 scripts
+
+build.py and build-locked.ps1 in E:\codex-task-data\d2-build-e92d0c6 were overwritten at 04:30:09 and are reconstructions from the d3d0790 template (SHA/path replaced). No original backup exists. The 04:29:47 build run had already loaded the originals.
+
 ## 2026-10-16 04:37:00 (UTC+8) G8L-257 CHECK D2 e92d0c69 gacha-native
 
 Read-only check TRUE: notify_forget declared src/map/persistent_agent.cpp:741, defined persistent_agent_notify_glue.inc:159, called :8771; release-x64 exit 0 and map-server.exe linked. Only failure: gacha-native harness test-gacha-reconciliation compile (gacha-runtime-extracted.inc:449 C3861 notify_forget), missing stub, same as d3d07904. gacha-offline 11 tests OK; gacha-native fixtures PASS 5617/403/37 checks before the failure.
