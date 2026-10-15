@@ -1,3 +1,7 @@
+## 2026-10-16 05:52:39 (UTC+8) G8L-211 PUSH START PR #207 fix 6 (round-6 logic+perf same MAJOR)
+
+Round 6 @6f359a0c (done 05:45/05:46): both MAJOR at dashboard-service.ps1:66: when CIM returns empty, the recheck Get-Process used SilentlyContinue, so a query failure returned null. Fix: recheck with -ErrorAction Stop; only NoProcessFoundForGivenId or HasExited=true return null, else throw DASHBOARD_IDENTITY_CHECK_FAILED (process_recheck/cim_empty). Regression PROCESS_IDENTITY cases=18 PASS; supervisor dry-run PASS. Push to branch only.
+
 - 2026-10-16 05:52:03 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r5 fix/G8L-257-gacha-x2 32c2aef2→665c3173（fast-forward；自動回航在非同步讀取後重查其他 admission，不取消手動傳送）。非 main、非 force。
 
 ## 2026-10-16 05:43:11 (UTC+8) G8L-211 PUSH START PR #207 fix 5 (round-5 perf MAJOR)
