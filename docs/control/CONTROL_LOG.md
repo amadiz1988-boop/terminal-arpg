@@ -1,3 +1,6 @@
+## 2026-10-16T00:59:14.076+08:00 | G8L-112 | MERGE START Web PR #187 head 91ea3958 into main f8a835de
+- Model=gpt-6.1-sol effort=medium. Review: Codex gpt-6.1-sol medium g187-review2 VERDICT: CLEAN on 91ea3958 (remote head confirmed). Tests-only PR; CI not runnable (billing), local probes/admission/wakeup pass. No deploy.
+
 ## 2026-10-16T00:56:04.472+08:00 | G8L-211 | PUSH START Native PR #50 fix head 628d8c4
 
 G8L-211: PUSH START。Native PR #50 feat/G8L-211-pa-notify 2121363 -> 628d8c4（fast-forward，含 3a92a51 Sonnet 初修 + 628d8c4 claude-opus-5-5 medium 完成）。M1 依使用者 00:27/00:30 裁示改為「一角色一連線」：SUB <cid> <token> 取代 owner 並送 TAKEN 給舊 owner、只對 owner 送 full（每 tick 最多 64、依緩衝空間）、UNSUB 需 token 相符、斷線/心跳逾時清除；M2 O(dirty)、M3 無 owner 不呼叫 provider、M4 steady_clock、M5 生命週期。測試 3 次 PA_NOTIFY_CHECKS≈10684 FAILED=0；壓測 1000 角色零訂閱 100 萬次 mark：provider 0、JSON 0、seq 0（約 3.5 ms/10 萬次）；1000 角色 6 輪重連 overflow 0、GAP 0。DESIGN.md 加 Web 端 SUB/UNSUB 契約。不 merge、不部署。Time: 2026-10-16T00:56:04.472+08:00 (Asia/Taipei)。
