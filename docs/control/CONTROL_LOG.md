@@ -1,3 +1,7 @@
+## 2026-10-16T03:43:23.590+08:00 | G8L-257 | DEPLOY RESULT DASH202-20261016-034250 dashboard.mjs 0b8f5606 live
+
+G8L-257: DEPLOY RESULT DASH202-20261016-034250：正式機 dashboard.mjs blob 6dc59d09＝main 0b8f5606。restart-dashboard.ps1 ok=True，3.6 秒（GRACEFUL_SIGNAL_SENT→舊程序結束→canonical task 拉起），/api/health ok。備份 E:\codex-task-data\deploys\DASH202-20261016-034250\prev。服飾與轉蛋 X 的 150111 正式機重測待 PR #201 合併上線後一起做。Time: 2026-10-16T03:43:23.590+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:42:53.523+08:00 | G8L-257 | DEPLOY START DASH202-20261016-034250 dashboard.mjs from main 0b8f5606 + restart
 
 G8L-257: DEPLOY START DASH202-20261016-034250：整檔自 main 0b8f5606 部署 ops/ro-stack/dashboard.mjs（9189709341…，PR #202 equipTarget），單項備份到 E:\codex-task-data\deploys\DASH202-20261016-034250\prev。重啟只用 restart-dashboard.ps1。D1（03:30 DEPLOY RESULT）與 dashboard-db.mjs 換回（03:32 DEPLOY RESULT）都已結束，無其他未結 DEPLOY START／重啟。同時結案 IDX-20261016-033534：兩個索引檔 hash 已驗證＝main。Time: 2026-10-16T03:42:53.523+08:00 (Asia/Taipei)
