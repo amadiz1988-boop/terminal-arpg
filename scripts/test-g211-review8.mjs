@@ -154,6 +154,88 @@ test('r8 A-R2 renderer adopts newer position read across HP-only deltas', async 
   }
   assert.equal(renders.at(-1), 12);
 });
+function positionFixture() {
+  const h = controlFixture(), c = h.c, renders = [];
+  Object.assign(c, { authenticated: true, positionTimer: null, positionInFlight: false, minimapLive: null,
+    policyForInterest: () => ({ positionPollMs: 500 }), setTimeout: () => 1, StateDelta: context.StateDelta });
+  c.renderMinimap = live => { c.minimapLive = live; renders.push(live.playerX); };
+  load(c, 'function positionPollInterval(', '// G8L-211: /api/state push.');
+  load(c, 'const stateDeltaClient =', 'function reopenStateStream');
+  return { ...h, renders, client: vm.runInContext('stateDeltaClient', c) };
+}
+const item = (i, n, id = 501) => ({ i, id, n });
+test('r8 fix8b interleaved: every field in one batch and across 300 ms batches ends at its latest value', () => {
+  const h = appFixture(), s = () => h.c.lastState;
+  h.client.handle('full', full(1, { map: 'field', x: 1, y: 1, sp: [5, 50], zeny: 100, weight: [10, 500], inv: { gen: 1, d: [item(2, 3)] } }));
+  // 300 ms batch 1: several fields in the same batch, each its own delta frame.
+  h.client.handle('delta', delta(2, { hp: [20, 100] }));
+  h.client.handle('delta', delta(3, { sp: [6, 50], zeny: 150, weight: [12, 500] }));
+  h.client.handle('delta', delta(4, { map: 'other', x: 7, y: 8 }));
+  h.client.handle('delta', delta(5, { inv: { gen: 2, d: [item(2, 5), item(3, 1, 502)] } }));
+  assert.deepEqual([s().character.hp, s().derived.sp, s().derived.zeny, s().derived.weight, s().derived.map, s().derived.playerX, s().derived.playerY], [20, 6, 150, 12, 'other', 7, 8]);
+  // Between batches only the position changes: HP/SP/zeny/weight/items stay.
+  h.client.handle('delta', delta(6, { y: 9 }));
+  assert.deepEqual([s().character.hp, s().derived.sp, s().derived.zeny, s().derived.weight, s().derived.playerX, s().derived.playerY], [20, 6, 150, 12, 7, 9]);
+  // Batch 2: HP and items again, an item removal, position untouched.
+  h.client.handle('delta', delta(7, { hp: [30, 100], inv: { gen: 3, d: [item(3, 0, 502)] } }));
+  h.client.handle('delta', delta(8, { sp: [9, 50], weight: [8, 500], zeny: 90 }));
+  const inv = s().inventory;
+  assert.equal(JSON.stringify(inv.map(x => [x.inventoryIndex, x.amount])), '[[2,5]]');
+  assert.deepEqual([s().character.hp, s().character.sp, s().character.zeny, s().derived.weight, s().derived.map, s().derived.playerX, s().derived.playerY], [30, 9, 90, 8, 'other', 7, 9]);
+  assert.equal(s().inventoryGeneration, 3);
+});
+test('r8 fix8b interleaved: a position delta during a read discards the older read; HP batches do not', async () => {
+  const h = positionFixture(), c = h.c, client = h.client;
+  client.handle('full', full(1, { map: 'field', x: 1, y: 1, hp: [10, 100] }));
+  // HP batch lands while the read is in flight -> the read is newer than the last position change and is adopted.
+  let pending = vm.runInContext('pollLivePosition()', c);
+  client.handle('delta', delta(2, { hp: [20, 100] }));
+  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 2000 });
+  await pending;
+  assert.equal(c.lastState.derived.playerX, 10);
+  assert.equal(c.lastState.character.hp, 20, 'adopting a position never rolls HP back');
+  // Position delta lands while the next read is in flight -> that older read must not overwrite the pushed x/y.
+  pending = vm.runInContext('pollLivePosition()', c);
+  client.handle('delta', delta(3, { x: 55, y: 66 }));
+  client.handle('delta', delta(4, { hp: [25, 100] }));
+  h.resolve({ available: true, map: 'field', x: 11, y: 21, updatedAt: 2001 });
+  await pending;
+  assert.equal(c.lastState.derived.playerX, 55);
+  assert.equal(c.lastState.derived.playerY, 66);
+  assert.equal(c.lastState.character.hp, 25);
+  // A read that started after the position delta is adopted again.
+  pending = vm.runInContext('pollLivePosition()', c);
+  client.handle('delta', delta(5, { hp: [30, 100] }));
+  h.resolve({ available: true, map: 'field', x: 56, y: 67, updatedAt: 2002 });
+  await pending;
+  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp], [56, 67, 30]);
+});
+test('r8 fix8b interleaved: a read older than the displayed sample, and a full mid-read, never regress the position', async () => {
+  const h = positionFixture(), c = h.c, client = h.client;
+  client.handle('full', full(1, { map: 'field', x: 1, y: 1 }));
+  let pending = vm.runInContext('pollLivePosition()', c);
+  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 3000 });
+  await pending;
+  // Out-of-order read (older updatedAt) on the same map is dropped even with no delta in between.
+  pending = vm.runInContext('pollLivePosition()', c);
+  h.resolve({ available: true, map: 'field', x: 3, y: 3, updatedAt: 2500 });
+  await pending;
+  assert.equal(c.lastState.derived.playerX, 10);
+  // A full (teleport) mid-read supersedes the read that began before it.
+  pending = vm.runInContext('pollLivePosition()', c);
+  client.handle('full', full(2, { map: 'town', x: 90, y: 91, hp: [40, 100], zeny: 7 }));
+  h.resolve({ available: true, map: 'field', x: 12, y: 22, updatedAt: 4000 });
+  await pending;
+  assert.deepEqual([c.lastState.derived.map, c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp, c.lastState.derived.zeny], ['town', 90, 91, 40, 7]);
+  // 300 ms HP batches between reads keep the final state fully current.
+  for (let n = 0; n < 3; n++) {
+    client.handle('delta', delta(3 + n, { hp: [41 + n, 100], sp: [n, 50] }));
+    pending = vm.runInContext('pollLivePosition()', c);
+    h.resolve({ available: true, map: 'town', x: 91 + n, y: 91, updatedAt: 5000 + n });
+    await pending;
+  }
+  assert.deepEqual([c.lastState.character.hp, c.lastState.derived.sp, c.lastState.derived.playerX, c.lastState.derived.map], [43, 2, 93, 'town']);
+});
 test('r8 B-F3 gone then flag-off returns the viewer to legacy API loading', async () => {
   let now = 100000;
   const b = brokerFixture({ clock: () => now });
