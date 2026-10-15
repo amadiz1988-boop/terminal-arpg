@@ -1,3 +1,9 @@
+## 2026-10-15T22:23:44.327+08:00 | G8L-171 | MERGE START Web PR #178 head 3a66e499 (gacha/auction X 回世界樹、拉霸音效光珠、資源版本化、報價原因)
+G8L-171: MERGE START Web PR #178 https://github.com/amadiz1988-boop/terminal-arpg/pull/178，branch fix/G8L-171-gacha-bugs，head 3a66e4999a37de185f23bc10b64205c59d0b1755，base main 05ecaef9。Full timestamp 2026-10-15T22:23:44.327+08:00 (Asia/Taipei)。
+- Review: claude-sonnet-5-5 medium CLEAN（RESULT bec57988），只有 2 個 LOW。
+- Gate: 已掃整份 control-log，沒有未關閉的 DEPLOY START 或 MERGE START（最近 #166 pets DEPLOY RESULT 22:02:56 已關；Native #43 MERGE RESULT 21:37:52 已關）。merge-tree vs main 無衝突。Hosted CI = NOT_RUN（job 未啟動，帳務限制）。
+- 由專案管家合併（不用 gh pr merge）；合併後寫 MERGE RESULT，再走 Web 單項部署＋桌機 1280/手機 390 驗收。#177 需在此合併後 rebase。
+
 ## 2026-10-15T22:23:27.8425843+08:00 | G8L-274 | PUSH START 274-C product branch
 
 G8L-274: PUSH START 274-C. Own branch fix/G8L-274-C-supply-status; exact head de90887c0b6f04e986f65cf928e2b64a928242ee; base/main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953. Full Taipei time 2026-10-15T22:23:27.8425843+08:00. Product push and PR creation have not started. Next action is normal push of this new own Web branch only, after this entry and identical Linear comment both succeed. No force, rebase, main push, merge, deploy, restart, Native branch or other PR-head mutation.
