@@ -1,3 +1,17 @@
+## 2026-10-15 14:54:14 +08:00 | G8L-211 | RESULT 七檔候選連結失敗，保持正式在線
+
+model=gpt-6.1-sol effort=ultra（本 run launch-v162.ps1）；run=g211-deploy-run；branch=fix/G8L-211-fallback-poll-floor；head=9dc09e10e5ea751d775c2db7948cc6709cf22f17。GitHub connector 已即時核實 #120 merged=true，merge=9a3ab644a655837793f7805f20801fcb7b5ba9b5。沿用已完成本機 CI 與 exact delta CLEAN，沒有重跑完整 CI、沒有新產品提交、沒有產品 push。
+
+依 DECISIONS 14:49，已產生精確七檔候選清單 evidence/canonical7-manifest.json；六個 Web 檔均與 9a3ab644 Git blob SHA256 完全一致，map-server.exe 來自已固定的 Native 4abaede444a152df058040816e8526042da3a811（不屬 Web repo）。只讀 preflight 對「七檔覆蓋正式現況」解析相依，並用不 evaluate 的 VM 模組連結重現 ERR_MODULE_NOT_FOUND。缺六個直接 import：ops/ro-stack/dashboard/map-field-format.mjs（dashboard.mjs:9）、guarded-column-alter.mjs（:20）、dashboard/voice-message-contract.mjs（:31）、voice-message-service.mjs（:32）、persistent-agent/system-message-read-model.mjs（:34）、gacha-transaction.mjs（:39）。證據 evidence/canonical7-preflight.json。此組合無法載入 Dashboard；未啟動第二套 runtime、未接 SQL 執行模組。
+
+RETURN_TO_USER（先回專案管家）：需要管家核定可啟動的確切來源及相依清單。現行「只換七檔不多不少」無法同時滿足上述六個相依；本窗沒有自行補檔、刪 import 或改為全 main。canonical launcher 另刪除 G197 空 canary 名稱保留區塊，並固定從 .codex/secrets 讀 OAuth，與本次只用 .ro-secrets 或 env 的限制不一致；只讀了腳本文字，未讀該秘密檔。原 stage 清單保持不變，deploy.ps1 禁止直接執行。
+
+量測入口：IAB 回 Browser is not available: iab；Chrome visible:false 回 Capability is not available: visibility。依所有視窗隱藏規則，未開可見窗、未改用自製 UI 控制。既有 before-stat.json 重讀五個 CONFIRMED 樣本，中位 A426ms/B869ms；before-chat.json 五個伺服器確認收訊樣本 B117ms。其他六項仍 NOT MEASURED，所有後測 NOT MEASURED。14:53 唯讀重核 150111/account2000170/is_test=1/group0、Zeny0、skillPoint0、IDLE、g8l_hub；合法 fixture GET 仍403 fixture_identity_rejected，未重送拒絕 mutation、未改 root/test/test_%、未直寫 gameplay SQL。需管家協調可用隱藏 Browser 與合法測試前置入口。
+
+正式未換檔、未重啟、未取鎖。14:53:35 五埠3307/6901/6122/5122/8788均 listening，health ok:true；Dashboard45668/map30680，現行環境名稱15項PASS，RESTART-LOCK不存在。證據 evidence/resume-production-readonly.json。取鎖前仍須 fresh control-log 確認 G8L-258 優先序，不能以無鎖視為放行。g197 A已完成且健康；g171/g231尚未在本窗接續部署。
+
+STATUS=BLOCKED_CANONICAL7_IMPORTS_AND_HIDDEN_BROWSER；DEPLOYMENT=NOT_DEPLOYED；DONE=NO。完整 RESULT.md 與候選證據均在原 run。待管家來源與入口決策後，依已授鏈繼續合併後 DEPLOY START雙同步、備份驗證、順序取鎖、單項換檔、環境/health、八項同法後測。未請人類逐步重授。未盤點全專案進行中分支數。skill-1791995287682 在已查本機 skill 目錄未找到，已讀 repo 內使用者核准的 docs/project-control/single-item-deploy-v2.md；不宣稱已讀缺失 SKILL.md。
+
 ## 2026-10-15T14:50:38+08:00 NOTE G8L-171 轉蛋部署後驗收條件（使用者 14:49）
 - (1) 用 is_test GM 角色產生大量卡片，再兌換成轉蛋代幣。
 - (2) 用這些代幣在每一台轉蛋機各抽一次，確認每台的動畫和背景動畫都正常播放。
