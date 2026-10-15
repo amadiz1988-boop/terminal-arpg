@@ -1,3 +1,7 @@
+## 2026-10-16 05:04:17 (UTC+8) G8L-257 DEPLOY RESULT auction extras PASS
+
+Files swapped 04:57:09 (stack.config.psd1 BC331260 = Web main, g8l_service_hub.txt 8CCF7F5E = Native main; backups E:\codex-task-data\deploys\G8L257-auction-extras-0457\extras-prev). Worker 51376 hung before restart-map (no child, map untouched); stopped 05:02 after confirming both swaps complete. Detached restart-map.ps1 05:02:33: map pid 33480 ready 05:02:46, offline 8.0 s; UDP 39110 + TCP 5122 by map 33480, char 33516 on 6122, /api/health 200; map stderr only the old groups.yml resetstat warning. 41-char snapshot by id 05:04: PASS 39 / FAIL 2 (150103, 150104 known), no regression. Gacha X hold can be released.
+
 ## 2026-10-16 04:57:00 (UTC+8) G8L-257 DEPLOY START auction extras (single item)
 
 extras-deploy.ps1 detached: ops/ro-stack/stack.config.psd1 = Web main (only diff vs prod: G8L_HubAuction in PersistentAgentServiceNpcAllowlist) + npc/custom/g8l_service_hub.txt = Native main e92d0c69 (Auction Keeper). Backups in E:\codex-task-data\deploys\G8L257-auction-extras-0457\extras-prev. Then detached restart-map.ps1; verify map online, UDP 39110 by map, health, 41-char snapshot by id (no regression from 39/41). Rollback = extras-deploy rollback + map restart.
