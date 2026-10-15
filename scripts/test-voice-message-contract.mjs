@@ -6,13 +6,15 @@ import {
   normalizeVoiceUpload, parseVoiceReceipt, resolveVoiceConfig, selectOwnVoiceRejections, selectVoiceFeed,
   validateVoiceData, voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceVisible,
 } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { VOICE_LIMITS, resolveVoiceLimits } from '../ops/ro-stack/config/voice-limits.mjs';
+import { measureVoiceDurationMs } from '../ops/ro-stack/dashboard/voice-duration.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 
 // G8L-244 voice messages: pure contract + service with injected doubles (no server, no DB).
 let checks = 0;
 const check = async (name, fn) => { await fn(); checks += 1; console.log('PASS ' + name); };
 const id = (n) => n.toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
-const OPEN = { verified: true, retentionMs: 3600000, maxDurationMs: 30000 };
+const OPEN = { ...VOICE_LIMITS, verified: true, retentionMs: 3600000 };
 const NOW = 1_800_000_000_000;
 const receipt = (over = {}) => JSON.stringify({ schema: 'pa-voice-v1', channel: 'public', scope: 'area',
   accountId: 2000163, charId: 150105, sender: 'TEST_SENDER', map: 'g8l_hub', x: 50, y: 50, range: 9,
@@ -20,7 +22,32 @@ const receipt = (over = {}) => JSON.stringify({ schema: 'pa-voice-v1', channel: 
   recipientsTruncated: false, authority: 'rathena.persistent_agent.voice_area', ...over });
 const row = (n, at, over = {}, voiceId = id(100 + n)) =>
   [id(n), '150105', String(at), receipt({ voiceId, ...over }), voiceId, '150105', String(at - 500)];
-const webm = (size = 256) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(size - 4, 1)]);
+// Synthetic containers whose length only the bytes tell (no real audio needed).
+const raw = (size = 256) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(size - 4, 1)]);
+const webm = (ms = 1500) => {
+  const parts = [Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80]), Buffer.from([0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])];
+  for (let base = 0; base < ms; base += 5000) {
+    parts.push(Buffer.from([0x1f, 0x43, 0xb6, 0x75, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xe7, 0x82, base >> 8, base & 255]));
+    for (let t = base; t < Math.min(base + 5000, ms); t += 20)
+      parts.push(Buffer.from([0xa3, 0x8c, 0x81, (t - base) >> 8, (t - base) & 255, 0x80, 1, 2, 3, 4, 5, 6, 7, 8]));
+  }
+  return Buffer.concat(parts);
+};
+const ogg = (ms, preSkip = 312) => {
+  const page = (type, granule, body) => {
+    const head = Buffer.alloc(28);
+    head.write('OggS', 0); head[5] = type; head.writeBigUInt64LE(BigInt(granule), 6); head.writeUInt32LE(7, 14); head[26] = 1; head[27] = body.length;
+    return Buffer.concat([head, body]);
+  };
+  const opusHead = Buffer.alloc(19); opusHead.write('OpusHead', 0); opusHead[8] = 1; opusHead[9] = 1; opusHead.writeUInt16LE(preSkip, 10); opusHead.writeUInt32LE(48000, 12);
+  return Buffer.concat([page(2, 0, opusHead), page(0, 0, Buffer.alloc(60, 1)), page(4, ms * 48 + preSkip, Buffer.alloc(60, 2))]);
+};
+const box = (type, ...body) => { const b = Buffer.concat(body); const head = Buffer.alloc(8); head.writeUInt32BE(8 + b.length, 0); head.write(type, 4); return Buffer.concat([head, b]); };
+const mp4 = (ms, scale = 1000) => {
+  const header = (extra) => { const b = Buffer.alloc(extra); b.writeUInt32BE(scale, 12); b.writeUInt32BE(Math.round((ms * scale) / 1000), 16); return b; };
+  return Buffer.concat([box('ftyp', Buffer.from('isom\0\0\0\0isomiso2', 'latin1')),
+    box('moov', box('mvhd', header(100)), box('trak', box('mdia', box('mdhd', header(24))))), box('free', Buffer.alloc(40))]);
+};
 const rejects = (fn, status, code) => assert.throws(fn, (e) => e instanceof VoiceError && e.statusCode === status && e.code === code);
 
 await check('release_flag_and_retention_fail_closed', () => {
@@ -40,18 +67,18 @@ await check('release_flag_and_retention_fail_closed', () => {
   assert.deepEqual(voiceCapability(testOpen, { outbound: true }), { outbound: true, reason: null });
   assert.equal(voiceCapability(testOpen, { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' }).reason, 'CHAT_CHARACTER_OFFLINE');
 });
-await check('upload_headers_validated_with_existing_limits', () => {
+await check('upload_headers_are_only_a_hint', () => {
   assert.deepEqual(normalizeVoiceUpload({ 'content-type': 'audio/webm;codecs=opus', 'x-ro-voice-duration': '1500' }),
-    { mime: 'audio/webm', extension: 'webm', durationMs: 1500 });
+    { mime: 'audio/webm', extension: 'webm', hintMs: 1500 });
+  assert.equal(normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'x-ro-voice-duration': '1e3' }).hintMs, null);
+  assert.equal(normalizeVoiceUpload({ 'content-type': 'audio/ogg' }).hintMs, null);
   rejects(() => normalizeVoiceUpload({ 'content-type': 'text/html', 'x-ro-voice-duration': '1500' }), 415, 'VOICE_FORMAT_UNSUPPORTED');
-  rejects(() => normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'x-ro-voice-duration': '249' }), 422, 'VOICE_DURATION_INVALID');
-  rejects(() => normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'x-ro-voice-duration': '30001' }), 422, 'VOICE_DURATION_INVALID');
-  rejects(() => normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'x-ro-voice-duration': '1e3' }), 422, 'VOICE_DURATION_INVALID');
-  rejects(() => normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'x-ro-voice-duration': '900', 'content-length': String(VOICE_MAX_BYTES + 1) }), 413, 'VOICE_TOO_LARGE');
+  rejects(() => normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'content-length': String(VOICE_LIMITS.maxBytes + 1) }), 413, 'VOICE_TOO_LARGE');
+  normalizeVoiceUpload({ 'content-type': 'audio/ogg', 'content-length': String(VOICE_LIMITS.maxBytes) });
 });
 await check('payload_signature_must_match_mime', () => {
-  validateVoiceData('audio/webm', webm());
-  rejects(() => validateVoiceData('audio/webm', webm(64)), 422, 'VOICE_EMPTY');
+  assert.equal(validateVoiceData('audio/webm', webm()), 1500);
+  rejects(() => validateVoiceData('audio/webm', raw(64)), 422, 'VOICE_EMPTY');
   rejects(() => validateVoiceData('audio/ogg', webm()), 415, 'VOICE_FORMAT_MISMATCH');
   rejects(() => validateVoiceData('audio/webm', Buffer.from('<script>alert(1)</script>'.padEnd(200, ' '))), 415, 'VOICE_FORMAT_MISMATCH');
 });
@@ -100,29 +127,60 @@ await check('error_body_and_own_rejections_are_player_text', () => {
     [{ voiceId: id(1), code: 'VOICE_SENDER_MUTED', message: '角色目前被禁言' }]);
 });
 
-await check('max_duration_is_one_configurable_value', () => {
-  assert.equal(VOICE_MAX_DURATION_MS, 30000);
-  assert.equal(resolveVoiceMaxDurationMs({}), 30000);
-  assert.equal(resolveVoiceMaxDurationMs({ RO_VOICE_MAX_DURATION_MS: '15000' }), 15000);
-  assert.equal(resolveVoiceMaxDurationMs({ RO_VOICE_MAX_DURATION_MS: 'x' }), 30000);
+await check('max_duration_is_one_shared_config_value', async () => {
+  const file = JSON.parse(await readFile(new URL('../ops/ro-stack/config/voice-limits.json', import.meta.url), 'utf8'));
+  assert.equal(file.maxDurationMs, 15000);
+  assert.equal(VOICE_LIMITS.maxDurationMs, 15000);
+  assert.equal(VOICE_MAX_DURATION_MS, VOICE_LIMITS.maxDurationMs);
+  assert.equal(resolveVoiceMaxDurationMs({}), file.maxDurationMs);
+  assert.equal(resolveVoiceMaxDurationMs({ RO_VOICE_MAX_DURATION_MS: '20000' }), 20000);
+  assert.equal(resolveVoiceMaxDurationMs({ RO_VOICE_MAX_DURATION_MS: 'x' }), file.maxDurationMs);
+  assert.equal(resolveVoiceConfig({ runtimeMode: 'production', env: {} }).maxDurationMs, file.maxDurationMs);
   assert.equal(resolveVoiceConfig({ runtimeMode: 'production', env: { RO_VOICE_MAX_DURATION_MS: '20000' } }).maxDurationMs, 20000);
-  const hdr = (ms) => ({ 'content-type': 'audio/webm', 'x-ro-voice-duration': String(ms) });
-  assert.equal(normalizeVoiceUpload(hdr(30000)).durationMs, 30000);
-  rejects(() => normalizeVoiceUpload(hdr(30001)), 422, 'VOICE_DURATION_INVALID');
-  assert.equal(normalizeVoiceUpload(hdr(15000), 15000).durationMs, 15000);
-  rejects(() => normalizeVoiceUpload(hdr(15001), 15000), 422, 'VOICE_DURATION_INVALID');
+  // maxBytes = ceil(seconds x bytes/s x overhead), derived in the loader only.
+  assert.equal(VOICE_LIMITS.maxBytes, Math.ceil((file.maxDurationMs / 1000) * (file.audioBitsPerSecond / 8) * file.sizeOverhead));
+  assert.equal(VOICE_MAX_BYTES, VOICE_LIMITS.maxBytes);
+  assert.equal(resolveVoiceLimits({ RO_VOICE_MAX_DURATION_MS: '30000' }).maxBytes, VOICE_LIMITS.maxBytes * 2);
+  assert.deepEqual(voiceErrorBody('VOICE_DURATION_INVALID'), { error: '語音長度需在 0.25–15 秒', code: 'VOICE_DURATION_INVALID' });
+  assert.equal(voiceErrorBody('VOICE_DURATION_INVALID', resolveVoiceLimits({ RO_VOICE_MAX_DURATION_MS: '20000' })).error, '語音長度需在 0.25–20 秒');
 });
-await check('backend_rejects_audio_longer_than_limit', () => {
-  const ogg = (ms) => { const b = Buffer.alloc(300, 1); b.write('OggS', 0); b.write('OpusHead', 40); b.write('OggS', 200); b.writeBigUInt64LE(BigInt(ms) * 48n, 206); return b; };
-  validateVoiceData('audio/ogg', ogg(30000), 30000);
-  validateVoiceData('audio/ogg', ogg(30500), 30000);
-  rejects(() => validateVoiceData('audio/ogg', ogg(45000), 30000), 422, 'VOICE_DURATION_INVALID');
-  const webmDur = (ms) => { const b = webm(300); b.set([0x44, 0x89, 0x88], 20); b.writeDoubleBE(ms, 23); return b; };
-  validateVoiceData('audio/webm', webmDur(29000), 30000);
-  rejects(() => validateVoiceData('audio/webm', webmDur(60000), 30000), 422, 'VOICE_DURATION_INVALID');
-  // Bytes cannot fit the limit at any plausible bit rate.
-  rejects(() => validateVoiceData('audio/webm', webm(200000), 1000), 422, 'VOICE_DURATION_INVALID');
-  validateVoiceData('audio/webm', webm(2000), 1000);
+await check('native_contract_fixture_matches_shared_config', async () => {
+  const fixture = JSON.parse(await readFile(new URL('../tests/fixtures/voice-limits.contract.json', import.meta.url), 'utf8'));
+  assert.equal(fixture.maxDurationMs, 15000);
+  assert.equal(fixture.maxDurationMs, VOICE_LIMITS.maxDurationMs);
+  assert.equal(fixture.minDurationMs, VOICE_LIMITS.minDurationMs);
+});
+await check('duration_measured_from_bytes_per_container', () => {
+  assert.equal(measureVoiceDurationMs('audio/webm', webm(1500)), 1500);
+  assert.equal(measureVoiceDurationMs('audio/webm', webm(12345)), 12360); // 20 ms block granularity
+  assert.equal(measureVoiceDurationMs('audio/ogg', ogg(2500)), 2500);
+  assert.equal(measureVoiceDurationMs('audio/mp4', mp4(3000)), 3000);
+  assert.equal(measureVoiceDurationMs('audio/mp4', mp4(3000, 44100)), 3000);
+  assert.equal(measureVoiceDurationMs('audio/webm', raw(300)), null);
+  assert.equal(measureVoiceDurationMs('audio/ogg', raw(300)), null);
+  assert.equal(measureVoiceDurationMs('audio/mp4', raw(300)), null);
+  assert.equal(measureVoiceDurationMs('audio/webm', webm(1500).subarray(0, 40)), null);
+});
+await check('measured_duration_accepted_at_limit_rejected_over', () => {
+  const limit = VOICE_LIMITS.maxDurationMs;
+  assert.equal(validateVoiceData('audio/webm', webm(limit)), limit);
+  assert.equal(validateVoiceData('audio/ogg', ogg(limit)), limit);
+  assert.equal(validateVoiceData('audio/mp4', mp4(limit)), limit);
+  rejects(() => validateVoiceData('audio/webm', webm(limit + 20)), 422, 'VOICE_DURATION_INVALID');
+  rejects(() => validateVoiceData('audio/ogg', ogg(limit + 1)), 422, 'VOICE_DURATION_INVALID');
+  rejects(() => validateVoiceData('audio/mp4', mp4(limit + 1)), 422, 'VOICE_DURATION_INVALID');
+  rejects(() => validateVoiceData('audio/ogg', ogg(100)), 422, 'VOICE_DURATION_INVALID'); // under the minimum
+});
+await check('unmeasurable_audio_is_rejected_422', () => {
+  rejects(() => validateVoiceData('audio/webm', raw(300)), 422, 'VOICE_DURATION_UNMEASURABLE');
+  rejects(() => validateVoiceData('audio/ogg', Buffer.concat([Buffer.from('OggS'), Buffer.alloc(200, 1)])), 422, 'VOICE_DURATION_UNMEASURABLE');
+  rejects(() => validateVoiceData('audio/mp4', Buffer.concat([Buffer.alloc(4), Buffer.from('ftyp'), Buffer.alloc(200, 1)])), 422, 'VOICE_DURATION_UNMEASURABLE');
+});
+await check('size_cap_413_before_parsing', () => {
+  const big = raw(VOICE_LIMITS.maxBytes + 1);
+  rejects(() => validateVoiceData('audio/webm', big), 413, 'VOICE_TOO_LARGE');
+  rejects(() => validateVoiceData('audio/ogg', big), 413, 'VOICE_TOO_LARGE'); // before the signature check too
+  assert.ok(VOICE_LIMITS.maxBytes < 1024 * 1024);
 });
 
 // Service with doubles.
@@ -165,7 +223,7 @@ await check('upload_stores_clip_then_queues_social_voice', async () => {
   assert.deepEqual(env.rate, ['voice']);
 });
 await check('upload_closed_feature_stores_nothing', async () => {
-  const { env, service } = harness({ config: { verified: false, retentionMs: null } });
+  const { env, service } = harness({ config: { ...VOICE_LIMITS, verified: false, retentionMs: null } });
   await assert.rejects(service.upload(account, uploadRequest()), (e) => e.code === 'VOICE_NATIVE_UNVERIFIED' && e.statusCode === 501);
   assert.equal(env.files.size + env.queued.length + env.sql.length, 0);
 });
@@ -188,7 +246,7 @@ const receiptLine = (n, over = {}, tail = []) => {
 };
 await check('playback_only_for_authorized_viewer', async () => {
   const { env, service } = harness({ sqlRows: { 'v.mime_type,v.file_ext': receiptLine(1, {}, ['audio/webm', 'webm']) } });
-  env.files.set(`C:/voice-test-root/${id(101)}.webm`, webm());
+  env.files.set(`C:/voice-test-root/${id(101)}.webm`, raw());
   const response = { head: null, body: null, writeHead(status, headers) { this.head = { status, headers }; }, end(body) { this.body = body; } };
   await service.serve({ accountId: 2, characterId: 150200 }, id(101), { headers: {} }, response);
   assert.equal(response.head.status, 200);
@@ -219,8 +277,8 @@ await check('block_list_bounded_by_rathena_ignore_max', async () => {
 });
 await check('sweep_purges_everything_while_closed_and_expired_when_open', async () => {
   let served = false;
-  const closed = harness({ config: { verified: false, retentionMs: null }, sqlRows: { 'SELECT v.voice_id,v.file_ext': () => (served ? '' : (served = true, `${id(101)}\twebm`)) } });
-  closed.env.files.set(`C:/voice-test-root/${id(101)}.webm`, webm());
+  const closed = harness({ config: { ...VOICE_LIMITS, verified: false, retentionMs: null }, sqlRows: { 'SELECT v.voice_id,v.file_ext': () => (served ? '' : (served = true, `${id(101)}\twebm`)) } });
+  closed.env.files.set(`C:/voice-test-root/${id(101)}.webm`, raw());
   assert.equal(await closed.service.sweep(), 1);
   assert.equal(closed.env.files.size, 0);
   const open = harness();
@@ -228,14 +286,24 @@ await check('sweep_purges_everything_while_closed_and_expired_when_open', async 
   assert.ok(open.env.sql.some((q) => q.includes(`v.created_at<=${NOW - OPEN.retentionMs}`)));
   assert.ok(open.env.sql.some((q) => q.includes("c.command_status='REJECTED'")));
 });
-await check('upload_service_enforces_configured_limit', async () => {
-  const { env, service } = harness({ config: { ...OPEN, maxDurationMs: 10000 } });
-  await assert.rejects(service.upload(account, uploadRequest(webm(), { 'x-ro-voice-duration': '10001' })), (e) => e.statusCode === 422 && e.code === 'VOICE_DURATION_INVALID');
-  await service.handleUpload(account, uploadRequest(webm(), { 'x-ro-voice-duration': '30000' }), {});
-  assert.equal(env.responses.at(-1).status, 422);
-  assert.equal(env.files.size, 0);
-  const ok = await service.upload(account, uploadRequest(webm(), { 'x-ro-voice-duration': '10000' }));
+await check('upload_service_measures_bytes_and_ignores_forged_header', async () => {
+  const { env, service } = harness();
+  const limit = VOICE_LIMITS.maxDurationMs;
+  // Forged short header, long audio: rejected on the measured length.
+  await assert.rejects(service.upload(account, uploadRequest(webm(limit + 5000), { 'x-ro-voice-duration': '1000' })), (e) => e.statusCode === 422 && e.code === 'VOICE_DURATION_INVALID');
+  // Forged long header, short audio: accepted, the stored duration is the measured one.
+  const ok = await service.upload(account, uploadRequest(webm(2000), { 'x-ro-voice-duration': '14000' }));
   assert.equal(ok.status, 'QUEUED');
+  assert.equal(env.queued.at(-1).payload.durationMs, 2000);
+  assert.ok(env.sql.some((q) => /,2000,\d+\);$/.test(q)));
+  await service.upload(account, uploadRequest(webm(limit), {}));
+  assert.equal(env.queued.at(-1).payload.durationMs, limit);
+  env.files.clear(); env.queued.length = 0;
+  await assert.rejects(service.upload(account, uploadRequest(raw(400))), (e) => e.statusCode === 422 && e.code === 'VOICE_DURATION_UNMEASURABLE');
+  await assert.rejects(service.upload(account, uploadRequest(raw(VOICE_LIMITS.maxBytes + 1))), (e) => e.statusCode === 413 && e.code === 'VOICE_TOO_LARGE');
+  await service.handleUpload(account, uploadRequest(webm(limit + 5000), {}), {});
+  assert.deepEqual(env.responses.at(-1), { status: 422, body: { error: '語音長度需在 0.25–15 秒', code: 'VOICE_DURATION_INVALID' } });
+  assert.equal(env.files.size + env.queued.length, 0);
 });
 await check('expired_voice_is_deleted_file_and_row_unexpired_kept', async () => {
   const cutoff = NOW - OPEN.retentionMs;
@@ -244,8 +312,8 @@ await check('expired_voice_is_deleted_file_and_row_unexpired_kept', async () => 
     'SELECT v.voice_id,v.file_ext': () => (stored.has(id(201)) ? `${id(201)}\twebm` : ''),
     'DELETE FROM web_social_voice': (text) => { for (const key of [...stored]) if (text.includes(key)) stored.delete(key); return ''; },
   } });
-  env.files.set(`C:/voice-test-root/${id(201)}.webm`, webm());
-  env.files.set(`C:/voice-test-root/${id(202)}.ogg`, webm());
+  env.files.set(`C:/voice-test-root/${id(201)}.webm`, raw());
+  env.files.set(`C:/voice-test-root/${id(202)}.ogg`, raw());
   assert.equal(await service.sweep(), 1);
   assert.ok(env.sql.some((q) => q.includes(`v.created_at<=${cutoff}`)));
   assert.equal(env.files.has(`C:/voice-test-root/${id(201)}.webm`), false);
@@ -259,7 +327,7 @@ await check('playback_and_feed_refuse_expired_voice', async () => {
   const expired = receiptLine(1, {}, ['audio/webm', 'webm']).split('\t');
   expired[6] = String(NOW - OPEN.retentionMs - 1); // created_at older than retention
   const { env, service } = harness({ sqlRows: { 'v.mime_type,v.file_ext': expired.join('\t') } });
-  env.files.set(`C:/voice-test-root/${id(101)}.webm`, webm());
+  env.files.set(`C:/voice-test-root/${id(101)}.webm`, raw());
   const response = { head: null, writeHead(status) { this.head = { status }; }, end() {} };
   await service.serve({ accountId: 2, characterId: 150200 }, id(101), { headers: {} }, response);
   assert.equal(env.responses.at(-1).status, 404);
@@ -273,12 +341,19 @@ await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
   const start = app.indexOf('async function startVoiceRecording'), end = app.indexOf("$('#voiceRecord').onclick");
   const block = app.slice(start, end);
   assert.ok(start > 0 && end > start);
-  assert.doesNotMatch(block, /30000/);
+  assert.doesNotMatch(block, /\b(15000|30000)\b/);
+  assert.match(block, /audioBitsPerSecond: recorder\.audioBitsPerSecond/);
   assert.match(block, /voiceLimitMs = Number\(chatCapabilities\?\.voiceMaxDurationMs\)/);
-  assert.match(block, /setTimeout\(stopVoiceRecording, voiceLimitMs\)/);
+  assert.match(block, /setTimeout\(stopVoiceRecording, Math\.max\(0, voiceLimitMs - recorder\.stopLeadMs\)\)/);
   assert.match(block, /Math\.min\(voiceLimitMs, durationMs\)/);
   const dash = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.match(dash, /voiceMaxDurationMs: voiceMessages\.config\.maxDurationMs/);
+  assert.match(dash, /voiceRecorder: \{ audioBitsPerSecond: voiceMessages\.config\.audioBitsPerSecond, stopLeadMs: voiceMessages\.config\.stopLeadMs \}/);
+  // No literal duration limit anywhere else in the voice code.
+  for (const name of ['dashboard/voice-message-contract.mjs', 'dashboard/voice-message-ui.mjs', 'voice-message-service.mjs', 'dashboard/voice-duration.mjs']) {
+    const text = await readFile(new URL('../ops/ro-stack/' + name, import.meta.url), 'utf8');
+    assert.doesNotMatch(text.replace(/\/\/.*$/gm, ''), /\b(15000|30000)\b/, name);
+  }
 });
 await check('dashboard_wiring_source_contract', async () => {
   const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');

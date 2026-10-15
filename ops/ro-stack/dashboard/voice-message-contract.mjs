@@ -3,6 +3,8 @@
 // social_voice PA command. Native rAthena admits it and confirms a pa-voice-v1
 // receipt that names the area recipients (minus its ignore list). Only the
 // sender and those recipients, minus the viewer's Web block list, may play it.
+import { VOICE_DURATION_ENV, VOICE_LIMITS, resolveVoiceLimits } from '../config/voice-limits.mjs';
+import { measureVoiceDurationMs } from './voice-duration.mjs';
 import {
   PUBLIC_CHAT_EMPTY_CURSOR, PUBLIC_CHAT_FEED_LIMIT, decodePublicChatCursor, encodePublicChatCursor,
 } from './public-chat-contract.mjs';
@@ -10,19 +12,13 @@ import {
 export const VOICE_ACTION = 'social_voice';
 export const VOICE_RECEIPT_SCHEMA = 'pa-voice-v1';
 export const VOICE_RECEIPT_AUTHORITY = 'rathena.persistent_agent.voice_area';
-// Existing limits of the pre-G8L-244 voice path (docs/RO_CHAT_CHANNEL_AND_VOICE.md).
-export const VOICE_MIN_DURATION_MS = 250;
-// 待使用者決定秒數: 30000 ms is the current value, not a final decision. The one
-// place to change it is RO_VOICE_MAX_DURATION_MS (read by resolveVoiceConfig);
-// the browser, the upload check and the receipt check all use that value.
-export const VOICE_MAX_DURATION_MS = 30000;
-export const VOICE_DURATION_ENV = 'RO_VOICE_MAX_DURATION_MS';
-// Container-declared length may exceed the header by encoder slack only.
-export const VOICE_DURATION_SLACK_MS = 1000;
-// Generous ceiling (512 kbps) for "bytes cannot fit in max duration".
-export const VOICE_MAX_BYTES_PER_SECOND = 64000;
+// Every duration/size limit comes from ops/ro-stack/config/voice-limits.json
+// (使用者 2026-10-15 13:16 定案 15 秒); nothing else in the voice code holds one.
+export const VOICE_MIN_DURATION_MS = VOICE_LIMITS.minDurationMs;
+export const VOICE_MAX_DURATION_MS = VOICE_LIMITS.maxDurationMs;
+export { VOICE_DURATION_ENV };
 export const VOICE_MIN_BYTES = 128;
-export const VOICE_MAX_BYTES = 1024 * 1024;
+export const VOICE_MAX_BYTES = VOICE_LIMITS.maxBytes;
 // enforceSocialRateLimit already spaces 'voice' at 3000 ms per account.
 export const VOICE_RATE_LIMIT_KEY = 'voice';
 // rAthena MAX_IGNORE_LIST (src/map/map.hpp) bounds the Web block list too.
@@ -39,7 +35,7 @@ function envPositiveInteger(value, fallback) {
   return Number.isSafeInteger(number) && number > 0 ? number : fallback;
 }
 export const resolveVoiceRetentionMs = (env = {}) => envPositiveInteger(env[VOICE_RETENTION_ENV], VOICE_RETENTION_DEFAULT_MS);
-export const resolveVoiceMaxDurationMs = (env = {}) => Math.max(VOICE_MIN_DURATION_MS, envPositiveInteger(env[VOICE_DURATION_ENV], VOICE_MAX_DURATION_MS));
+export const resolveVoiceMaxDurationMs = (env = {}) => resolveVoiceLimits(env).maxDurationMs;
 // Fail-closed release flag: flips to true only after Native live tests pass.
 export const VOICE_NATIVE_LIVE_VERIFIED = false;
 export const VOICE_REPORT_REASONS = Object.freeze(['harassment', 'spam', 'inappropriate', 'other']);
@@ -57,7 +53,8 @@ export const VOICE_ERROR_TEXTS = Object.freeze({
   VOICE_RETENTION_UNSET: '語音訊息尚未開放',
   VOICE_FORMAT_UNSUPPORTED: '語音格式不支援',
   VOICE_FORMAT_MISMATCH: '語音格式不支援',
-  VOICE_DURATION_INVALID: '語音長度超出允許範圍',
+  VOICE_DURATION_INVALID: `語音長度需在 ${VOICE_MIN_DURATION_MS / 1000} 至 ${VOICE_MAX_DURATION_MS / 1000} 秒之間`,
+  VOICE_DURATION_UNMEASURABLE: '無法判斷語音長度',
   VOICE_TOO_LARGE: '語音檔案太大',
   VOICE_EMPTY: '沒有錄到聲音',
   VOICE_NOT_FOUND: '語音訊息不存在或已過期',
@@ -82,7 +79,9 @@ export class VoiceError extends Error {
   }
 }
 
-export function voiceErrorBody(code) {
+export function voiceErrorBody(code, limits = VOICE_LIMITS) {
+  if (code === 'VOICE_DURATION_INVALID')
+    return { error: `語音長度需在 ${limits.minDurationMs / 1000}–${limits.maxDurationMs / 1000} 秒`, code };
   return { error: VOICE_ERROR_TEXTS[code] ?? '語音訊息操作失敗', code };
 }
 
@@ -93,16 +92,16 @@ export function isVoiceId(value) {
 // Production uses the constants above. Only the isolated test runtime may
 // open the feature, and only with an explicit retention.
 export function resolveVoiceConfig({ runtimeMode, env = {} }) {
-  const maxDurationMs = resolveVoiceMaxDurationMs(env);
+  const limits = resolveVoiceLimits(env), { maxDurationMs } = limits;
   if (runtimeMode === 'isolated-test' && env.RO_VOICE_TEST_ENABLED === '1') {
     const minutes = Number(env.RO_VOICE_TEST_RETENTION_MINUTES);
     return {
       verified: true,
       retentionMs: Number.isSafeInteger(minutes) && minutes > 0 ? minutes * 60000 : null,
-      maxDurationMs,
+      ...limits,
     };
   }
-  return { verified: VOICE_NATIVE_LIVE_VERIFIED === true, retentionMs: resolveVoiceRetentionMs(env), maxDurationMs };
+  return { verified: VOICE_NATIVE_LIVE_VERIFIED === true, retentionMs: resolveVoiceRetentionMs(env), ...limits };
 }
 
 export function voiceFeatureReason(config) {
@@ -134,56 +133,29 @@ export function voiceSignatureMatches(mime, data) {
   return false;
 }
 
-export function normalizeVoiceUpload(headers, maxDurationMs = VOICE_MAX_DURATION_MS) {
+// The x-ro-voice-duration header is only a hint: it is never authority, and
+// a missing or malformed one is ignored. The measured length decides.
+export function normalizeVoiceUpload(headers, limits = VOICE_LIMITS) {
   const mime = String(headers?.['content-type'] ?? '').split(';')[0].trim().toLowerCase();
   const extension = VOICE_TYPES.get(mime);
   if (!extension) throw new VoiceError(415, 'VOICE_FORMAT_UNSUPPORTED');
-  const durationText = String(headers?.['x-ro-voice-duration'] ?? '');
-  const durationMs = /^\d{1,6}$/.test(durationText) ? Number(durationText) : NaN;
-  if (!(durationMs >= VOICE_MIN_DURATION_MS && durationMs <= maxDurationMs))
-    throw new VoiceError(422, 'VOICE_DURATION_INVALID');
   const declared = Number(headers?.['content-length'] ?? 0);
-  if (declared > VOICE_MAX_BYTES) throw new VoiceError(413, 'VOICE_TOO_LARGE');
-  return { mime, extension, durationMs };
+  if (declared > limits.maxBytes) throw new VoiceError(413, 'VOICE_TOO_LARGE');
+  const hint = String(headers?.['x-ro-voice-duration'] ?? '');
+  return { mime, extension, hintMs: /^\d{1,6}$/.test(hint) ? Number(hint) : null };
 }
 
-// Length the container itself declares, or null when it cannot be read
-// cheaply (MediaRecorder WebM usually omits it; Ogg Opus carries the final
-// granule position; MP4/AAC are not parsed).
-export function voiceContainerDurationMs(mime, data) {
-  if (!Buffer.isBuffer(data)) return null;
-  if (mime === 'audio/ogg') {
-    const head = data.indexOf('OpusHead');
-    const last = data.lastIndexOf('OggS');
-    if (head < 0 || last < 0 || last + 14 > data.length) return null;
-    const granule = data.readBigUInt64LE(last + 6);
-    return granule === 0xffffffffffffffffn ? null : Number(granule / 48n);
-  }
-  if (mime === 'audio/webm') {
-    const window = data.subarray(0, Math.min(data.length, 4096));
-    const at = window.indexOf(Buffer.from([0x44, 0x89]));
-    if (at < 0) return null;
-    const size = window[at + 2];
-    let value = null;
-    if (size === 0x84 && at + 7 <= window.length) value = window.readFloatBE(at + 3);
-    else if (size === 0x88 && at + 11 <= window.length) value = window.readDoubleBE(at + 3);
-    const scale = window.indexOf(Buffer.from([0x2a, 0xd7, 0xb1]));
-    const nanos = scale >= 0 && window[scale + 3] === 0x83 ? window.readUIntBE(scale + 4, 3) : 1000000;
-    return Number.isFinite(value) && value >= 0 ? Math.round((value * nanos) / 1000000) : null;
-  }
-  return null;
-}
-
-export function validateVoiceData(mime, data, maxDurationMs = VOICE_MAX_DURATION_MS) {
-  if (!Buffer.isBuffer(data) || data.length < VOICE_MIN_BYTES) throw new VoiceError(422, 'VOICE_EMPTY');
-  if (data.length > VOICE_MAX_BYTES) throw new VoiceError(413, 'VOICE_TOO_LARGE');
+// Returns the duration measured from the bytes. Size is checked first, before
+// any container parsing.
+export function validateVoiceData(mime, data, limits = VOICE_LIMITS) {
+  if (!Buffer.isBuffer(data)) throw new VoiceError(422, 'VOICE_EMPTY');
+  if (data.length > limits.maxBytes) throw new VoiceError(413, 'VOICE_TOO_LARGE');
+  if (data.length < VOICE_MIN_BYTES) throw new VoiceError(422, 'VOICE_EMPTY');
   if (!voiceSignatureMatches(mime, data)) throw new VoiceError(415, 'VOICE_FORMAT_MISMATCH');
-  // Bytes that cannot fit in the maximum duration, or a container that
-  // declares a longer clip than the header claims, are over the limit.
-  if (data.length > Math.ceil((maxDurationMs / 1000) * VOICE_MAX_BYTES_PER_SECOND) + 16384)
-    throw new VoiceError(422, 'VOICE_DURATION_INVALID');
-  const actual = voiceContainerDurationMs(mime, data);
-  if (actual !== null && actual > maxDurationMs + VOICE_DURATION_SLACK_MS) throw new VoiceError(422, 'VOICE_DURATION_INVALID');
+  const durationMs = measureVoiceDurationMs(mime, data);
+  if (durationMs === null) throw new VoiceError(422, 'VOICE_DURATION_UNMEASURABLE');
+  if (!(durationMs >= limits.minDurationMs && durationMs <= limits.maxDurationMs)) throw new VoiceError(422, 'VOICE_DURATION_INVALID');
+  return durationMs;
 }
 
 function positiveInteger(value) {

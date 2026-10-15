@@ -5551,7 +5551,7 @@ function requestBinary(request, maxBytes) {
   return new Promise((resolve, reject) => {
     const declared = Number(request.headers['content-length'] ?? 0);
     if (declared > maxBytes) {
-      reject(new Error('語音檔案超過 1 MB'));
+      reject(new Error('語音檔案太大'));
       request.resume();
       return;
     }
@@ -5562,7 +5562,7 @@ function requestBinary(request, maxBytes) {
       if (total <= maxBytes) chunks.push(chunk);
     });
     request.on('end', () => {
-      if (total > maxBytes) reject(new Error('語音檔案超過 1 MB'));
+      if (total > maxBytes) reject(new Error('語音檔案太大'));
       else resolve(Buffer.concat(chunks));
     });
     request.on('error', reject);
@@ -12680,7 +12680,8 @@ async function handleDashboardRequest(request, response) {
           privateText: capability.whisper,
           emotion: false,
           voice: voiceMessages.outbound(capability),
-          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: browser auto-stop limit
+          voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs },
         },
       });
     }

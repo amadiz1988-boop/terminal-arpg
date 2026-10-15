@@ -3,7 +3,7 @@
 // are injected so the routes stay testable without a server.
 import { join } from 'node:path';
 import {
-  VOICE_ACTION, VOICE_BLOCK_LIST_MAX, VOICE_MAX_BYTES, VOICE_RATE_LIMIT_KEY, VoiceError, isVoiceId, normalizeVoiceReport,
+  VOICE_ACTION, VOICE_BLOCK_LIST_MAX, VOICE_RATE_LIMIT_KEY, VoiceError, isVoiceId, normalizeVoiceReport,
   normalizeVoiceUpload, parseVoiceReceipt, resolveVoiceConfig, selectOwnVoiceRejections, selectVoiceFeed, validateVoiceData,
   voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceFeatureReason, voiceVisible, VOICE_TYPES,
 } from './dashboard/voice-message-contract.mjs';
@@ -69,10 +69,12 @@ export function createVoiceMessageService({
       request.resume?.();
       throw new VoiceError(open.reason === 'CHAT_CHARACTER_OFFLINE' ? 409 : 501, open.reason);
     }
-    const { mime, extension, durationMs } = normalizeVoiceUpload(request.headers, config.maxDurationMs);
+    const { mime, extension } = normalizeVoiceUpload(request.headers, config);
     enforceSocialRateLimit(account.accountId, VOICE_RATE_LIMIT_KEY);
-    const data = await requestBinary(request, VOICE_MAX_BYTES);
-    validateVoiceData(mime, data, config.maxDurationMs);
+    const data = await requestBinary(request, config.maxBytes).catch((error) => {
+      throw /語音檔案太大/.test(error?.message) ? new VoiceError(413, 'VOICE_TOO_LARGE') : error;
+    });
+    const durationMs = validateVoiceData(mime, data, config);
     const voiceId = String(randomUUID()).toLowerCase(), commandId = String(randomUUID()).toLowerCase();
     const target = fileFor(voiceId, extension), createdAt = now();
     await fs.writeFile(target, data, { flag: 'wx' });
@@ -255,7 +257,7 @@ export function createVoiceMessageService({
         return json(response, 200, await report(account, match[1], await requestBody(request))), true;
     } catch (error) {
       if (!(error instanceof VoiceError)) throw error;
-      return json(response, error.statusCode, voiceErrorBody(error.code)), true;
+      return json(response, error.statusCode, voiceErrorBody(error.code, config)), true;
     }
     return false;
   }
@@ -265,7 +267,7 @@ export function createVoiceMessageService({
       return json(response, 202, await upload(account, request));
     } catch (error) {
       if (!(error instanceof VoiceError)) throw error;
-      return json(response, error.statusCode, voiceErrorBody(error.code));
+      return json(response, error.statusCode, voiceErrorBody(error.code, config));
     }
   }
 
