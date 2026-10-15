@@ -1,3 +1,6 @@
+## 2026-10-15T14:30:19+08:00 NOTE G8L-254 歸屬：root-audit-run（PID 16168）（專案管家 14:30）
+- G8L-254 只由 root-audit-run 負責（START 7abbcc20）。oauth-303-spec-run 寫完 303 PR 的 MERGE START 後，寫 RESULT 就結束，不接 G8L-254。這筆取代 1bc8a200 裡「完成 303 PR 後做 G8L-254」那句，舊條目不改。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:28:57+08:00 START G8L-254 root-audit-run 改派（專案管家 14:26）
 - query-readonly.ps1（skill #106）在 Web main 9a3ab644、control-log、E:\codex-task-data 都找不到路徑，所以依指示把 root-audit-run 改做 G8L-254，不跑即時 root 查詢。
 - model=gpt-6.1-sol effort=ultra（v162）；複審 claude-sonnet-5-5 medium。oauth-303-spec-run 完成 303 PR 後如果要做 G8L-254，先看這筆 START 再分工，不重做。Runner: Grok Bot executor subagent。
