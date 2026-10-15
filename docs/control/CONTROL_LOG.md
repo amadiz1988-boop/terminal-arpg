@@ -1,3 +1,9 @@
+## 2026-10-15T08:38:37+08:00 START G8L-171 gacha minimal patch on prod dashboard.mjs and gacha-media.mjs; staged asset verification; throwaway boot
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). Any Claude run will be claude-sonnet-5-5 medium, launched hidden, and recorded in the RESULT.
+- Prod reads are limited to copying dashboard.mjs and gacha-media.mjs, plus the existing modules needed for validation. Everything goes to E:\codex-task-data\g171-gacha-patch.
+- Not replacing dashboard.mjs with the main version, no bundling, no substitute versions. If the patch does not apply cleanly, I stop.
+- Boot test uses a throwaway copy on E: with no prod DB connection; if that cannot be guaranteed, the boot is skipped. Both flags stay OFF and costume stays enabled:false.
+- No deploy, no prod writes, and no secrets opened.
 ## 2026-10-15T08:37:01+08:00 RESULT G8L-171 gacha private asset root + g121 BGM path read-only investigation
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run. Read-only; no prod writes; SQL not applied; no secrets opened.
 - Asset root:
