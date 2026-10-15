@@ -1,3 +1,7 @@
+## 2026-10-16T03:19:47.198+08:00 | G8L-257 | DEPLOY START D1 group map+char from Native main f798607 (D1G-20261016-031947)
+
+G8L-257: DEPLOY START D1 group（D1G-20261016-031947）。map E43FB6B5…B4DA＋char 835E6D64…F25C 來自同一 Native main f798607 build（含 AUCTION、#8、#14、#50 旗標關、#9）。比對（d1-bisect）：restart-restore 2/41 在 10199a1 也失敗＝既有；recovery-policy 為 #14 造成的過期測試；gacha offline 為既有過期測試 → 依專案管家 03:15 規則可部署，既有失敗另開修正。流程 d1-group-deploy.ps1 -Action deploy -RequireWakePort（REH-01）：只備份 2 個 exe，39110 未開或驗證失敗自動整組換回；之後 150111 掛機與補給狀態跨重啟、拍賣入口（世界樹／掛機地圖）1280/390、補給負重。無未結 dashboard DEPLOY START，不與 dashboard 重啟同時。preflight PASS。Time: 2026-10-16T03:19:47.198+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:18:28.603+08:00 | G8L-211 | PUSH START notify-web 86b7d30a -> f099affb (fast-forward)
 
 G8L-211: PUSH START feat/G8L-211-notify-web 86b7d30a -> f099affb（fast-forward，無 force）。內容：e934c9d5 fix7（Codex gpt-6-astra medium：r6-A R1–R2、r6-B F1–F2，新增 scripts/test-g211-review7.mjs，package.json notify 清單補 review6/7）；f099affb 合入最新 origin/main（無衝突）。本機測試：notify 146/146 PASS、vitest 302/302 PASS（排除 clearStaleLock、mapRestart）、npm run lint 0 error。接著雙 Sol ultra 複審 r7（最後一輪）。不開/合 PR、不部署。Time: 2026-10-16T03:18:28.603+08:00 (Asia/Taipei)。
