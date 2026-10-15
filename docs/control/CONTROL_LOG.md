@@ -1,3 +1,6 @@
+## 2026-10-15T13:58:11+08:00 MERGE RESULT G8L-244 Web PR #139 (terminal-arpg) 語音: MERGED as 404815a8 (PR head ca5bfc57); Web main is now 404815a8. Per 專案管家.
+- Closes MERGE START 15495d92 / Linear 4c57e281（及作廢的 f94b228a / 62f2ad2d、START 11:22:55）。上限 15 秒共用設定、保存 1 天真刪除。VOICE_NATIVE_LIVE_VERIFIED=false 維持關閉，待 Native 244 PR 合併上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:58:13 +08:00 | G8L-197 | MERGE START：啟動設定與確認上線文件 PR #142
 
 - PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/142。分支 docs/G8L-197-launch-env-rule，HEAD a7611606b5f2963399c089aec8b0b1831418bc67，前段提交 0b08cbb23e658e01f1ba7b8c256a36f1740d57a9；兩段已一般 push，遠端分支完整 SHA 已核對。PR open、merged=false、mergeable=true；base main 246d72c401a461be29f15d0b971ce2a4ac695f11，未執行合併。
