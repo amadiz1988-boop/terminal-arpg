@@ -1,3 +1,7 @@
+## 2026-10-15T21:27:48.429+08:00 | G8L-171 | PUSH START 171-B storage-source gacha exchange
+
+G8L-171: PUSH START 171-B。branch=fix/G8L-171-B-storage-exchange；head=f3c8ad92aa894d9e52132cb86449176b23771de0；time=2026-10-15T21:27:48.429+08:00（Asia/Taipei）。Native STORAGE 來源的 equipped 判定已限定於 inventory equip/equipSwitch；2 files，33 insertions，2 deletions。基底 fresh origin/main e57b8b821020d3878d73a7e99256c5f32b7dc96b。新增回歸在原始程式失敗、修正後通過；Native fixtures 5605/403/37/299 + adapter PASS，offline 11 PASS；完整 rAthena.sln Release x64 BUILD_EXIT=0。Claude Code CLI claude-sonnet-5-5 medium，全新 context：CLEAN；3 條非阻擋觀察均 NO_FIX。接續 normal push 專用分支與獨立 PR to main。加入 Native #45、211-B 的 combo build。無 force/rebase/main push/merge/deploy/restart/DB write。此條更正上一條中文字元損毀紀錄。
+
 ## 2026-10-15T21:26:09.640+08:00 | G8L-171 | PUSH START 171-B storage-source gacha exchange
 
 G8L-171: PUSH START 171-B?branch=fix/G8L-171-B-storage-exchange?head=f3c8ad92aa894d9e52132cb86449176b23771de0?time=2026-10-15T21:26:09.640+08:00?Asia/Taipei??Native STORAGE ??? equipped ?????? inventory equip/equipSwitch?2 files?33 insertions?2 deletions??? fresh origin/main e57b8b821020d3878d73a7e99256c5f32b7dc96b???????????????????Native fixtures 5605/403/37/299 + adapter PASS?offline 11 PASS??? rAthena.sln Release x64 BUILD_EXIT=0?Claude Code CLI claude-sonnet-5-5 medium??? context?CLEAN?3 ??????? NO_FIX??? normal push ??????? PR to main??? Native #45?211-B ? combo build?? force/rebase/main push/merge/deploy/restart/DB write?
