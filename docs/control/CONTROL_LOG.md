@@ -1,3 +1,11 @@
+## 2026-10-15 14:28:02 +08:00 | G8L-197 | MERGE START OAuth 開始回 303 規格與測試
+
+model=gpt-6.1-sol effort=ultra；fresh reviewer=claude-sonnet-5-5 effort=medium（Claude Code CLI，VERDICT: CLEAN，exit0；Cursor 額度不足轉用，無計費變更）。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/145；branch=fix/G8L-197-oauth-303-spec；exact HEAD=16145759cb3b18089c5484cb400426d39ab15f68；base=bf9e8ab639a7610228261a851f64303e8aab93d9。一般 push 成功，遠端 SHA 相同；連接器讀回 open、merged=false、mergeable=true。
+
+4 檔 +12/-3，僅文件與測試，執行程式無變更。Google main 已是303，保留並明定測試名稱；Discord補303、Location host及flow cookie斷言；兩份OAuth文件明定303驗收。作者本機：兩條供應商route 2 PASS；Discord linking 12 checks PASS；完整OAuth三檔35 PASS/1 FAIL。既存失敗為 test-google-oauth-account.mjs:118 的舊 ALTER TABLE SQL 字串斷言，在bf9e8ab6同項隔離重現；NO_FIX，與303無關，未宣稱全綠。Reviewer獨立Google 9 PASS/1同一既存FAIL、Discord12 checks、structure budget和diff --check均驗證。structure budget PASS 397 lines/0 violations，git diff --check PASS。Hosted CI依使用者定案不作gate。
+
+結果與review=C:/Users/Administrator/.codex/worktrees/oauth-303-spec-run/{RESULT.md,REVIEW-197.md}。新手正式Browser測試另列BLOCKED，未建立帳號，與本source PR分列。不部署、不合併、不push main、不force push。停等專案管家合併#145；依原派工本窗可續接G8L-254，先另寫START再從最新main開分支。
+
 ## 2026-10-15T14:25:54+08:00 START G8L-236 g236-main-pr-run（重開）：main 執行路徑改用正式機掉率版本（小 PR，非內容變更）
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉，launch-v162.ps1，隱藏）；複審 claude-sonnet-5-5 medium fresh context（不用 Opus）。branch=fix/G8L-236-runtime-drop-rates（從 Web main 9a3ab644 或更新）。
 - 範圍：讓 main 的執行路徑指向 #141 保存的正式機掉率版本，使 main 與正式機一致；不改掉落內容、不部署。CLEAN 後 MERGE START 停下。Per 專案管家 14:24。Runner: Grok Bot executor subagent。
