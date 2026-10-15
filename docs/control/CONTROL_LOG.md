@@ -1,3 +1,6 @@
+## 2026-10-15T15:32:31+08:00 NOTE G8L-260 #149 hold lifted by user widget answer 15:08
+- #149 (merged b0c1fc96 at 15:08:39) also removed the old Novice box 23484 and Kafra tickets 7060×30. 專案管家 held the merge to ask the user. The user answered "remove them" via the widget at 15:08, before the merge. The hold was lifted by that answer, not by the 15:10 speed-potion message. Correction-by-addition to the record around de72c630. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:32:23+08:00 NOTE G8L-171 gacha token 60000: in d7af7b5c source, not in deploy set
 - Finding (read-only): Native release d7af7b5c (chore/G8L-171-gacha-release) DOES define item 60000 in db/import/item_db.yml (G8L_Gacha_Currency, Name 轉蛋貨幣, Type Etc, Weight 0, Trade NoSell/NoDrop; same entry as Native main db/import/item_db.yml:6). Same file also carries the 19982 script override.
 - But the g171 deploy set does NOT ship it: item 1 deploys only the map-server/char-server exes; evidence/deployment-inputs.json lists only 5 Web .mjs files + migration. evidence/native-config-inputs.json records prod db/import/item_db.yml (SHA256 f68917e1…ec77, only 601/602 overrides) as a read-only input, not a deploy file. Prod gacha_policy.json / gacha_costume_pools.json / gacha_shared_rewards.json are also ABSENT on prod and are likewise not in the deploy list.
