@@ -1,3 +1,7 @@
+## 2026-10-16T03:34:29.926+08:00 | G8L-257 | PUSH START gacha-x 2eb94c03 + costume-category 709061f2
+
+G8L-257: PUSH START 新分支 fix/G8L-257-gacha-x 2eb94c03（轉蛋結果 gr-show 擋 X、X 回世界樹，只改 pointer-events/z-index 與 close handler，無畫面改版；static-only）與 fix/G8L-257-costume-category 709061f2（equipTarget 改用索引 equipMask；需 dashboard 重啟）。base origin/main 263dd147。Codex gpt-6.1-sol medium 實作；lint PASS、vitest 7/7 與 6/6 PASS。不 force、不推 main；push 後開 PR 交 Codex low 審查。另：服飾 category=etc 的根因是正式機 docs/ro-asset-index/items.json、equipment.json 仍是舊版（缺 G8L-171 ff116c9f 加的服飾項），main 已正確，將整檔自 main 部署（resolver 5 秒自動重載，不需重啟）。Time: 2026-10-16T03:34:29.926+08:00 (Asia/Taipei)
+
 G8L-257: START Native test-only stale D1 fixes. Fresh origin/main worktree; branch fix/G8L-257-stale-native-tests; restart-restore, recovery-policy signature, gacha NoConsume only. Local normal-priority tests; no product changes, deployment, or merge.
 
 ## 2026-10-16T03:32:58.099+08:00 | G8L-211 | DEPLOY RESULT dashboard-db.mjs swap-back
