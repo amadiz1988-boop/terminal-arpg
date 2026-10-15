@@ -1,3 +1,10 @@
+## 2026-10-15T17:59:43+08:00 | G8L-273 | DEPLOY START G8L273-afk-status-20261015-F AFK 三狀態（/api/state supplyPhase），單項，dashboard 重啟
+- 來源：main 48068561（PR #167）。候選＝112 上線後（DEPLOY RESULT 17:54:41）重新取的正式機現行副本，只加 G8L-273 改動：dashboard.mjs +1 行（derived.supplyPhase）、app.js afkStatusLabel＋#status 寫入、index.html app.js ?v= 加 -g273-v3。共 +34/-9。
+- 複審：全新 context claude-sonnet-5-5 medium，只看快照、禁讀正式機目錄，VERDICT=CLEAN。
+- 清單（3 檔，皆為修改）：ops/ro-stack/dashboard.mjs、ops/ro-stack/dashboard/app.js、ops/ro-stack/dashboard/index.html。備份到同 id\prev\；DB 18 張表用 backup-tables.ps1 -AllowTargetOverride 備份到同 id\db。
+- 重啟：session 0 helper graceful 停止，再 Start-ScheduledTask GhostIslandRO-CanonicalDashboard（＝dashboard-service.ps1 start）。驗證只看 listen 埠，加上實際程序的 env 變數名稱（不印值）；不呼叫 /api/health。
+- 閘門：沒有未收尾的 DEPLOY START，也沒有 RESTART-LOCK。執行：Grok Bot executor。
+
 ## 2026-10-15T17:54:40.814+08:00 | G8L-271 | NOTE CARD_OPEN_BLOCKED main local CI baseline failures (Linear free issue limit)
 
 - Authority: 專案管家 2026-10-15 17:52 — if main already has these local CI failures, open a **new** card; they do **not** block #166.
