@@ -1,3 +1,7 @@
+## 2026-10-16 05:29:31 (UTC+8) G8L-211 PUSH START PR #207 fix push 3 @ a1784289
+
+Review round 3 fixes: flag-off start checks a live supervisor before the already-running return; Get-OwnedProcess throws DASHBOARD_IDENTITY_CHECK_FAILED on CIM failure (start/stop abort, state kept) and returns null only when the process is gone. oauth-env PASS 17/581, supervisor dry-run PASS. Fast-forward, no force.
+
 ## 2026-10-16 05:23:43 (UTC+8) G8L-211 PUSH START PR #207 fix push 2 @ 4465d855
 
 Review round 2 fixes: lifecycle mutex released in try/finally on every exit; flag-off start refuses when a supervisor is still alive; supervisor test now expects delayed legacy state to be accepted. Tests: oauth-env PASS 17/581; supervisor dry-run PASS (identity 9, backoff, cleanup 4, log retention); -Execute fixture blocked by missing node_modules (mysql2) in the worktree, not by the change. Fast-forward, no force.
