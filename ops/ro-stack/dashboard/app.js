@@ -513,7 +513,7 @@ const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
   public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', target: true },
-  party: { label: '隊伍頻道' },
+  party: { label: '隊伍頻道', capability: 'partyText' },
   guild: { label: '公會頻道' },
   clan: { label: '家族頻道' },
   battleground: { label: '戰場頻道' },
@@ -10325,11 +10325,11 @@ function chatPrerequisitesMet() {
 function chatChannelHint(channel) {
   return channel === 'public'
     ? '一般文字會送給附近玩家。'
-    : '文字由遊戲伺服器指定頻道收發。';
+    : channel === 'party' ? '隊伍文字只送給同隊成員。' : '文字由遊戲伺服器指定頻道收發。';
 }
-// G8L-71: the server reports each direction. Public text sends through the
-// Native PA command and is read back from Native-confirmed receipts; other
-// channels, emotion and voice stay closed until they have the same proof.
+// G8L-71 / G8L-240: the server reports each direction. Public and party text
+// send through Native PA commands and are read back from Native-confirmed
+// receipts; other channels, emotion and voice stay closed until the same proof.
 function chatCapabilityReady(channel = currentChatSendChannel) {
   const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
   return text?.outbound === true && text?.inbound === true;
@@ -10349,8 +10349,8 @@ const chatErrorTexts = {
   CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
-  stale_revision: '角色狀態剛更新，請再送一次',
-  STALE_REVISION: '角色狀態剛更新，請再送一次',
+  PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
+  stale_revision: '角色狀態剛更新，請再送一次', STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
 function chatErrorText(code) {
   return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
