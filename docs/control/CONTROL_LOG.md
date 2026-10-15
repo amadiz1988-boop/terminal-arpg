@@ -1,3 +1,6 @@
+## 2026-10-15T23:26:17.066+08:00 | G8L-211 | MERGE RESULT Native PR #49 MERGED 2484e10b
+- ghost-island-rathena main 2484e10bba2138b787d17968c352631919b91bf4 (merge of head 5c6bf885 onto 93a21ec1) via cursor-github merge_pull_request. Local tests replaced CI (billing limit).
+
 ## 2026-10-15T23:25:53.184+08:00 | G8L-274 | PUSH START g274d-fix-run branch + Web PR (補給中 overlay)
 - G8L-274: PUSH START. New branch fix/G8L-274-D-supply-label head 70ac5463304799a424294cf2ebedb9fbd475c879 on origin/main (local rebase before first push; no force). Root cause CONFIRMED from prod map log 20261015-230038 cid 150111: Hub supply via Native prepare_farm_switch lasts ~4 revisions (seconds), so Native-only supplyPhase was null on every poll; Dashboard pendingRelocations (WAIT_PREPARED_FARM / WAIT_PAID_FARM_RESUME) now overlays supplyPhase=SUPPLY (web-canary.mjs withDashboardSupplyPhase + dashboard.mjs 3 lines). Known gap: click->pending window may still show 待機中.
 - Tests: node --test g274+g273 20/20, vitest 305/305, lint 0; npm pretest structure budget FAIL only on main file scripts/test-gacha-transaction.mjs 868>800 (not in diff). Review 1 CHANGES_REQUESTED (dashboard.mjs line-ending churn) fixed; review 2 claude-sonnet-5-5 medium VERDICT CLEAN. Then open own Web PR. No merge/deploy here (queue + gates). Full timestamp 2026-10-15T23:25:53.184+08:00 (Asia/Taipei).
