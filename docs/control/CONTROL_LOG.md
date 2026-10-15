@@ -1,3 +1,7 @@
+## 2026-10-15T13:02:04+08:00 MERGE RESULT G8L-245 Web PR #136 (terminal-arpg) 聊天未讀數與系統訊息: MERGED as e83ee277 (PR head 05ee1666); Web main is now e83ee277. Verified via GitHub connector (merged_at 13:01:35 +08:00).
+- Closes MERGE START 934a19a0 / Linear a075ffec and START 11:22:55.
+- Native 端 feat/G8L-245-system-messages 尚未合併，系統分頁維持空白（fail-closed）。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:01:26+08:00 START G8L-171 gacha go-live: three separate single-item deploys (Native -> backend -> migration)
 - Order per 專案管家 13:00: (1) Native map-server built from merged Native main incl. e1ecff3c (G8L-235 #20) and 8f31a371; (2) backend gacha-transaction etc. from Web main; (3) DB migration, backing up only touched tables, restore on SQL failure.
 - Each item per skill-1791995287682, deployed and verified on its own: ports 3307/6901/6122/5122/8788 + health. Smoke decoupled; only real downtime rolls back. No hard kill mid-restart. Native build queues on native-build.lock.
