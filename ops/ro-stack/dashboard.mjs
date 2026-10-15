@@ -3755,6 +3755,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   // Confirmation can precede the periodic live export. Keep this one start
   // request alive for the existing live-status freshness window.
   for (let attempt = 0; attempt < 60; attempt++) {
+    farmOperations.assertCurrent();
     const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
     if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
         fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)

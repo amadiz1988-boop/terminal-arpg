@@ -110,9 +110,11 @@ test('unconfirmed stop prevents Butterfly Wing use; Fly Wing retains its direct 
   assert.deepEqual(fly.commands.map(c => c.action), ['use_item']);
 });
 
-function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub' } = {}) {
+function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', cancelAt = null } = {}) {
   let clock = 0, configured = false, map = startMap, mode = 'PERSISTENT_IDLE';
   const commands = [], pendingRelocations = new Map();
+  const farmOperations = createFarmOperationLifecycle();
+  let cancellation = null;
   const controller = () => ({ available: true, controller: 'SERVER_AGENT',
     agentMode: mode, revision: configured ? (conflict ? 10 : 9) : 8,
     farmTarget: { targetMap: 'prt_fild08' }, actions: { startFarm: true },
@@ -120,7 +122,7 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub' } =
   const row = { kind: 'farm', farmSelectionAvailable: true, map: 'prt_fild08' };
   const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock },
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' },
-    farmOperations: createFarmOperationLifecycle(),
+    farmOperations,
     buildW1CommandPayload,
     pendingRelocations, relocationRequests: new Set(), nativeSupplyPolicyCommandEnabled: true,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]) },
@@ -149,14 +151,18 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub' } =
       commands.push({ action: 'configure_supply_policy' }); configured = true;
       return { applied: true, command: { status: 'CONFIRMED', resultingRevision: 9 } };
     },
-    readCharacterControllerStatus: async () => controller(), sleep: async ms => { clock += ms; },
+    readCharacterControllerStatus: async () => controller(), sleep: async ms => {
+      clock += ms;
+      if (cancelAt !== null && clock >= cancelAt && !cancellation)
+        cancellation = farmOperations.cancel(2, async () => {});
+    },
   });
   vm.runInContext(['ensureIdleFarmSupplyPolicy', 'queueCanaryAutomation', 'queuePlayerWorldMapTeleport',
     'farmSelectionActivation', 'queueArrivedFarmActivation', 'reconcileRelocations'].map(fn).join('\n'), context);
   return { run: () => context.queueCanaryAutomation(account, controller(), { action: 'start' }), commands,
     arrive: async () => { map = 'prt_fild08'; await context.reconcileRelocations(); },
     confirm: async () => { mode = 'AUTO_FARM'; await context.reconcileRelocations(); },
-    pendingRelocations };
+    pendingRelocations, clock: () => clock, cancelled: () => cancellation };
 }
 test('idle hunt waits for policy live export then continues to the configured map', async () => {
   const h = startHarness();
@@ -183,4 +189,12 @@ test('idle hunt already on the configured map sends start_farm without travel', 
   await h.run();
   assert.deepEqual(h.commands.map(c => c.action), ['start_farm']);
   assert.equal(h.commands[0].targetMap, 'prt_fild08');
+});
+
+test('Stop or Butterfly Wing cancels the policy wait on its next iteration', async () => {
+  const h = startHarness({ delay: 14000, cancelAt: 250 });
+  await assert.rejects(h.run(), /farm_intent_cancelled/);
+  await h.cancelled();
+  assert.equal(h.clock(), 250);
+  assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy']);
 });
