@@ -323,6 +323,31 @@ test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 
   }
 });
 
+test('state-sse-rollout.json absent (production): enabled defaults on but delta stays off, and so does an unreadable file', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'g211-rollout-absent-'));
+  try {
+    const missing = new StateSseRollout({ configPath: join(dir, 'nope', 'state-sse-rollout.json'), cacheMs: 0 });
+    assert.deepEqual(await missing.settings(), { enabled: true, delta: false, safetyNetMs: 500 });
+    assert.equal(await missing.enabled(), true);
+    const broken = join(dir, 'broken.json');
+    await writeFile(broken, '{not json');
+    assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 500 });
+    // With a relay present and the file absent, a viewer still takes the legacy path.
+    const h = harness({ delta: false });
+    h.broker.applySettings(await missing.settings());
+    const response = h.open();
+    await sleep(10);
+    assert.equal(h.transport.subs.size, 0);
+    assert.equal(frames(response, 'state').length, 1);
+    closeAll(h.broker);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('the DB fingerprint query ends with hp, sp, zeny, weight in the order mirrorFingerprint joins them', () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes("supply_item_id,supply_item_amount,hp,sp,zeny,weight) `"));

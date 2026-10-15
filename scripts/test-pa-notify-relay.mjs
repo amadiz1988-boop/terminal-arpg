@@ -263,3 +263,25 @@ test('relay is absent without PERSISTENT_AGENT_EVENT_PORT and never connects wit
   assert.equal(sockets.length, 0, 'constructing the relay opens no connection');
   relay.stop();
 });
+
+test('hub port never collides with the wake channels: 39110/39111 and the configured wake ports are refused, 39112 works', () => {
+  const warnings = [];
+  const options = (extra) => ({ warn: (line) => warnings.push(line), ...extra });
+  for (const env of [
+    { PERSISTENT_AGENT_EVENT_PORT: '39110' },
+    { PERSISTENT_AGENT_EVENT_PORT: '39111' },
+    { PERSISTENT_AGENT_EVENT_PORT: '40001', PERSISTENT_AGENT_WAKE_PORT: '40001' },
+    { PERSISTENT_AGENT_EVENT_PORT: '40002', PERSISTENT_AGENT_RESULT_WAKE_PORT: '40002' },
+  ]) {
+    const { sockets, connect } = fakeConnector();
+    assert.equal(createPaNotifyRelayFromEnv(env, options({ connect })), null);
+    assert.equal(sockets.length, 0);
+  }
+  assert.equal(warnings.length, 4);
+  assert.match(warnings[0], /PA_NOTIFY_PORT_COLLISION/);
+  const { connect } = fakeConnector();
+  const relay = createPaNotifyRelayFromEnv({ PERSISTENT_AGENT_EVENT_PORT: '39112', PERSISTENT_AGENT_WAKE_PORT: '39110', PERSISTENT_AGENT_RESULT_WAKE_PORT: '39111' }, options({ connect }));
+  assert.ok(relay);
+  relay.stop();
+  assert.equal(createPaNotifyRelayFromEnv({}, options({})), null, 'no default port: absent unless configured');
+});

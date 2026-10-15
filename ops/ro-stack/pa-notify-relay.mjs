@@ -277,9 +277,19 @@ export class PaNotifyRelay {
   }
 }
 
+// No default port: the relay exists only when PERSISTENT_AGENT_EVENT_PORT is set (recommended 39112).
+// 39110 (command WAKE_PORT) and 39111 (RESULT_WAKE, UDP on the dashboard) belong to other channels;
+// a hub port equal to those or to the configured wake ports is refused instead of colliding.
+export const RESERVED_WAKE_PORTS = Object.freeze([39110, 39111]);
+
 export function createPaNotifyRelayFromEnv(env = process.env, options = {}) {
   const port = /^\d+$/.test(String(env.PERSISTENT_AGENT_EVENT_PORT ?? '')) ? Number(env.PERSISTENT_AGENT_EVENT_PORT) : 0;
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return null;
+  const taken = [...RESERVED_WAKE_PORTS, Number(env.PERSISTENT_AGENT_WAKE_PORT), Number(env.PERSISTENT_AGENT_RESULT_WAKE_PORT)];
+  if (taken.includes(port)) {
+    (options.warn ?? console.warn)(`PA_NOTIFY_PORT_COLLISION PERSISTENT_AGENT_EVENT_PORT=${port} collides with a wake port; relay disabled`);
+    return null;
+  }
   const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, ...options });
   transport.start();
   return new PaNotifyRelay({ transport });

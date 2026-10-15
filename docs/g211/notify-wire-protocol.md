@@ -65,8 +65,14 @@ same epoch and covered by the 64-entry ring → replay only; otherwise a `full`.
 | --- | --- | --- | --- |
 | `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | `false` | `false`: existing fingerprint path exactly as before; relay never connects. |
 | `safetyNetMs` | same file | 500 (delta off) / 5000 (delta on, clamped 5000–10000) | Fingerprint compare cadence and reload cadence for pushed viewers. |
-| `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset | Hub TCP port. Unset = relay absent, `delta` has no effect. |
+| `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
+
+`delta` defaults off independently of `enabled`: production has no `state-sse-rollout.json`, so `enabled` defaults on while `delta` stays `false`
+(a missing or unreadable file never turns `delta` on).
+
+Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror): `phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight`
+(hp/sp/weight are the current half of `[cur,max]`). A mirror lacking any of them is not judged.
 
 Flipping `delta` off moves pushed viewers back to the fingerprint path immediately; flipping it on applies to new connections.
 
