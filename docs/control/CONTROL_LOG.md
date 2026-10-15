@@ -1,3 +1,7 @@
+## 2026-10-15T15:26:38+08:00 | G8L-239 | NOTE follow-up #36 L1
+Follow-up from the Native #36 review (head f782ed97, CLEAN, H0/M0/L3). Not a merge blocker.
+L1 persistent_agent.cpp:9880-9893 (emotion_receipt): the sub-function stops collecting at PUBLIC_CHAT_RECIPIENT_LIMIT=128, and the sender is appended afterwards. With exactly 128 other PCs in range, the list holds 129 unique ids. Trimming to 128 and swapping the sender in drops one real recipient, but because addressed==recipients.size()==128, recipientsTruncated stays false. That recipient never sees the emote in the Web. Suggested fix: compute truncated from the pre-trim unique count (or addressed+1 > recipients.size()), optionally reserve one slot for the sender, and add a 128-boundary case to test-emotion-observation.
+
 ## 2026-10-15 15:25 [G8L-261] RESULT g261-table-run
 
 - RESULT = TABLE_COMPLETE_WITH_EXPLICIT_GAPS；只查資料，未開始實作。
