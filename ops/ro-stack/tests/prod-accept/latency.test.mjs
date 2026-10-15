@@ -33,7 +33,7 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
       const url = new URL(route.request().url());
       if (url.pathname === '/app.js') return route.fulfill({ status: 200, contentType: 'text/javascript', headers: csp,
         body: "const es=new EventSource('/sse');es.addEventListener('combat_delta',e=>{const d=JSON.parse(e.data);const li=document.createElement('li');li.textContent='hit '+d.n;document.querySelector('#log').append(li);});" });
-      if (url.pathname === '/api/events') return route.fulfill({ status: 200, contentType: 'application/json', headers: csp, body: JSON.stringify({ lines: [], live: { n: 1, updatedAt: new Date().toISOString() } }) });
+      if (url.pathname === '/api/events') return route.fulfill({ status: 200, contentType: 'application/json', headers: csp, body: JSON.stringify({ lines: [], live: { hp: (globalThis.__hp = (globalThis.__hp ?? 100) + 1), updatedAt: new Date().toISOString() } }) });
       if (url.pathname === '/sse') { const now = Date.now();
         return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: csp,
           body: 'retry: 200\n\n' + [1, 2, 3, 4].map(n => `event: combat_delta\ndata: ${JSON.stringify({ n, timestamp: now + n })}\n\n`).join('') }); }
@@ -45,7 +45,7 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
     assert.ok(row.latency.completed >= 3); assert.ok(row.latency.screenChanged >= 3);
     assert.ok(row.latency.stateChangeToScreen.p50Ms >= 0 && row.latency.stateChangeToScreen.maxMs < 10000);
     // Polling path: /api/events response with nested live.updatedAt, rendered after await json().
-    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = await r.json(); document.querySelector('#log').append(String(d.live.n)); }, 150); });
+    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = await r.json(); document.querySelector('#log').append(String(d.live.hp)); }, 150); });
     const poll = {};
     await executeStep(page, { action: 'latency_probe', stream: 'events_poll', target: { selector: '#log' }, samples: 3, timeout: 10000 }, { row: poll, identity: {} });
     assert.ok(poll.latency.completed >= 3 && poll.latency.stateChangeToScreen.count >= 3);

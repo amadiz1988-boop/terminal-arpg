@@ -6,43 +6,52 @@ export const LATENCY_STREAMS = { combat_delta: 'sse', state: 'sse', events_poll:
 // Runs in the page before app.js (context.addInitScript). Per delivery it records:
 // server = newest server-side state timestamp carried by the payload (same host clock as the
 // browser when run on the production PC), recv = browser receipt, dom = first mutation of the
-// target after receipt (app.js render), paint = next animation frame after that mutation.
+// target that shows THIS state's changed values, paint = task after the next animation frame (frame committed).
 export function latencyInitScript() {
   if (globalThis.__g8lLatency) return;
   const probe = globalThis.__g8lLatency = { records: [], armed: null, lastServer: null };
   const now = () => performance.timeOrigin + performance.now();
-  const KEYS = ['timestamp', 'occurredAt', 'authoritativeAt', 'updatedAt', 'generatedAt', 'serverTime'];
-  const newest = (value, depth = 0) => {
-    if (!value || typeof value !== 'object' || depth > 4) return null;
-    let best = null;
-    for (const [key, v] of Object.entries(value)) {
-      let t = null;
-      if (KEYS.includes(key)) t = typeof v === 'string' ? Date.parse(v) : Number(v);
-      if (!(Number.isFinite(t) && t > 1e12 && t < 1e13)) t = newest(v, depth + 1);
-      if (Number.isFinite(t) && (best === null || t > best)) best = t;
-    }
-    return best;
-  };
+  const epoch = v => { const t = typeof v === 'string' ? Date.parse(v) : Number(v); return Number.isFinite(t) && t > 1e12 && t < 1e13 ? t : null; };
+  // Authoritative state time per stream (no free search across the payload).
+  const stateTime = (kind, data) => kind === 'combat_delta' ? epoch(data?.timestamp) : epoch(data?.live?.updatedAt ?? data?.updatedAt);
+  const FIELDS = ['hp', 'sp', 'baseExp', 'zeny'];
+  const stateValues = (kind, data) => { const live = data?.live ?? data; return kind === 'combat_delta' ? null : Object.fromEntries(FIELDS.filter(k => Number.isFinite(Number(live?.[k]))).map(k => [k, Number(live[k])])); };
+  let lastValues = null;
+  const digits = () => [...document.querySelectorAll(probe.armed?.target ?? ':not(*)')].map(n => n.textContent.replace(/[^0-9]/g, '')).join(' ');
+  const shows = (text, v) => text.split(' ').some(chunk => chunk.includes(String(v)));
+  const afterFrame = r => requestAnimationFrame(() => setTimeout(() => { r.paint = now(); }, 0));
   let observer = null, pending = [];
   const arm = armed => {
     observer?.disconnect(); pending = [];
     const nodes = armed ? [...document.querySelectorAll(armed.target)] : [];
     if (!nodes.length) return;
     observer = new MutationObserver(() => {
-      const t = now();
-      for (const r of pending.splice(0)) { r.dom = t; r.changed = true; requestAnimationFrame(() => { r.paint = now(); }); }
+      const t = now(), text = digits();
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const r = pending[i];
+        const ok = r.expect ? Object.values(r.expect).some(v => shows(text, v)) : true;
+        if (!ok) continue;
+        r.dom = t; r.changed = true; afterFrame(r);
+        for (const older of pending.splice(0, i + 1)) if (older !== r) { older.superseded = true; older.dom = null; older.paint = null; }
+        break;
+      }
     });
     for (const node of nodes) observer.observe(node, { subtree: true, childList: true, characterData: true, attributes: true });
   };
-  probe.arm = armed => { probe.armed = armed; probe.records = []; probe.lastServer = null; arm(armed); };
-  const capture = (kind, data) => {
+  probe.arm = armed => { probe.armed = armed; probe.records = []; probe.lastServer = null; lastValues = null; arm(armed); };
+  const capture = (kind, data, recv = now()) => {
     const armed = probe.armed;
     if (!armed || armed.stream !== kind || probe.records.length >= armed.max * 40) return;
-    const server = newest(data);
+    const server = stateTime(kind, data);
     // Only a NEW server-side state (newer timestamp) counts as a state change.
     if (server === null || (probe.lastServer !== null && server <= probe.lastServer)) return;
     probe.lastServer = server;
-    const r = { stream: kind, server, recv: now(), changed: false };
+    const values = stateValues(kind, data);
+    // Only fields that changed versus the previous payload identify THIS state on screen.
+    const expect = values && lastValues ? Object.fromEntries(Object.entries(values).filter(([k, v]) => lastValues[k] !== v)) : null;
+    lastValues = values;
+    if (values && (!expect || !Object.keys(expect).length)) return;
+    const r = { stream: kind, server, recv, changed: false, expect };
     probe.records.push(r); pending.push(r);
     setTimeout(() => { const i = pending.indexOf(r); if (i >= 0) { pending.splice(i, 1); r.dom = null; r.paint = null; r.timedOut = true; } }, armed.domWaitMs ?? 3000);
   };
@@ -68,7 +77,8 @@ export function latencyInitScript() {
         const kind = polls[url.pathname];
         if (kind && probe.armed?.stream === kind && response.ok) {
           const recv = now();
-          response.clone().json().then(data => { capture(kind, data); const r = probe.records.at(-1); if (r && r.recv >= recv) r.recv = recv; }).catch(() => {});
+          // Parse a clone BEFORE handing the response to app.js, so the sample is pending before any render.
+          try { capture(kind, await response.clone().json(), recv); } catch {}
         }
       } catch {}
       return response;
@@ -86,7 +96,7 @@ export function summarizeLatency(records) {
   const seg = (list, a, b) => list.map(r => r[b] - r[a]).filter(v => v >= -5).map(v => Math.max(0, v));
   return {
     samples: records.length, completed: done.length, screenChanged: done.filter(r => r.changed).length,
-    noScreenChange: records.filter(r => r.timedOut).length,
+    noScreenChange: records.filter(r => r.timedOut).length, superseded: records.filter(r => r.superseded).length,
     stateChangeToScreen: stats(seg(withServer, 'server', 'paint')),
     serverToReceive: stats(seg(withServer, 'server', 'recv')),
     receiveToDom: stats(seg(done, 'recv', 'dom')),
