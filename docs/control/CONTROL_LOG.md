@@ -1,3 +1,6 @@
+## 2026-10-15T13:10:19+08:00 MERGE RESULT G8L-245 Native PR #30 (ghost-island-rathena) 系統訊息讀取模型: MERGED as cfe43cf0 (PR head 34cac29c); Native main is now cfe43cf0. Per 專案管家.
+- Closes MERGE START 4c084aa4 / Linear 23f31c1e. 不部署；Native 上線另排。Native 實測 NOT_RUN。下一張 Native 聊天 PR：239。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:09:28 +08:00 | G8L-236 | 彩虹橋掉率 單項部署 START
 
 部署 id G8L236-drop-rates-e14016c0-20261015-1309。來源 origin feat/G8L-236-item-drop-rates e14016c03d543ccca166aae89df1afa01b3e509e，fresh-context 複審 gpt-6.1-sol ultra VERDICT=CLEAN（第二輪，0 findings）。只換 4 個靜態檔、不重啟服務：ops\ro-stack\dashboard\index.html 2F9E737D；ops\ro-stack\dashboard\rainbow-item-search.js 2C879EF9；public\ro\data\rainbow-item-drops.json 038A350F；public\ro\data\rainbow-item-drops.json.gz A234E61C。index.html 以正式檔原樣（CRLF）只改 rainbow-item-search.js 快取版本 g236-v4→g236-v5。備份到 deploy-backups\G8L236-drop-rates-e14016c0-20261015-1309\prev\。上線後用 is_test=1 角色 150111 實測：搜卡片 4001、MVP 獎勵 505，確認顯示機率與 MVP Boss，並確認 909 Jellopy 不再列出 Zeny 怪。
