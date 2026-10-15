@@ -627,7 +627,7 @@ export class StateSseBroker {
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    const wait = viewer.lastLoadAt + (viewer.wakeAt ? this.wakeLoadIntervalMs : this.minimumLoadIntervalMs) - this.clock();
+    const wait = viewer.lastLoadAt + (viewer.wakeAt ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs) - this.clock();
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
