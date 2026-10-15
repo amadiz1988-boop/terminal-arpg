@@ -1,3 +1,7 @@
+## 2026-10-15T23:17:48.308+08:00 | G8L-171 | DEPLOY START G8L171-exchange177-20261015-K card exchange (#177, main 6dcc39f2): 2 static browser files, no restart
+- List (ops/ro-stack/dashboard/poc/gacha-v1/): app.js modify (prod 24b32ca7 -> 9bf8c359), styles.css modify (prod 34d477d7 -> dd00a7e6). One group, loaded by gacha live page. Source = git show 6dcc39f2:<path>.
+- Prod hashes rechecked 23:18: both equal pre-merge main f67f9352 blobs, so main file = prod + this change. Backup to E:/codex-task-data/deploys/G8L171-exchange177-20261015-K/prev/. No dashboard/map restart. main frozen until DEPLOY RESULT.
+
 ## 2026-10-15T23:17:20.477+08:00 | G8L-171 | MERGE RESULT Web PR #177 MERGED 6dcc39f2
 - main 6dcc39f23cd725b8cb83c1339a85001b1a949fbf (merge of head ebaf4090 onto f67f9352) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #177, then #183-tool acceptance.
 
