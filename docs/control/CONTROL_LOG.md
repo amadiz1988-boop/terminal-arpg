@@ -1,3 +1,7 @@
+## 2026-10-16T01:30:07.900+08:00 | G8L-193 | RESULT fx-native-9 Native #9 976965e8 CLEAN
+
+G8L-193: RESULT fx-native-9／rr-native-9。修正 commit 976965e8（39e9f09f 之上）：afk_state.inc:75 改經 char 表核對帳號（26 組 SQL 回歸）；afk_restore.inc:54、:153 改傳 m1_switch_farm_rules（IDLE／AUTO_FARM 重啟回歸）；test-g112-supply-hub harness 同步。兩 MAJOR 溯源：合併前 cbf84ae1 已存在，非 00:11 解衝突造成。完整 rAthena.sln Release x64 建置 BUILD_EXIT 0；測試 test-g112-supply-hub 0、test-afk-loop 0、test-afk-item-rules 0、test-import-precheck 0、test-restore-disposition 0、test-storage-route 0；Test-GoalBlockedSource 1（main 同樣失敗，基線）。gpt-6.1-sol medium 複審（START 51e47ef9）：兩項 FIXED、無新 finding，VERDICT: CLEAN（SQL 回歸以 SQLite 轉換，未在 MySQL 實跑）。不 merge。 Time: 2026-10-16T01:30:07.900+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:28:57.222+08:00 | G8L-257 | NOTE disk precheck exception (file-swap-only deploys)
 
 G8L-257: NOTE。專案管家 01:28 核准磁碟前檢例外：不清空間、不刪檔。僅換檔、無 DB 寫入的部署，新門檻為可用空間 ≥10 GiB 且 ≥ 備份大小 10 倍。適用 dashboard 整組部署。Time: 2026-10-16T01:28:57.222+08:00 (Asia/Taipei)。
