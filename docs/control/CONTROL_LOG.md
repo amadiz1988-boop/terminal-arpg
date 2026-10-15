@@ -1,3 +1,7 @@
+## 2026-10-16T02:46:33.188+08:00 | G8L-211 | MERGE START PR #50 ca9a779
+
+G8L-211: MERGE START：Native PR #50（feat/G8L-211-pa-notify → main）head ca9a77919932af7f1c0369acb13da53131c4319d。依據：Sol 6.1 Ultra 分項審查 r50v6a（正確性/協定）、r50v6b（效能/並行）都在此 head 上 CLEAN（0H/0M/0L）；Test-PaNotify 5×9864 FAILED=0。使用者 08:49 授權，以本機 CI 代替。用 cursor-github merge_pull_request（sha 鎖定）。不部署、旗標 OFF。Time: 2026-10-16T02:46:33.188+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:41:03.007+08:00 | G8L-211 | RESULT g211-latency-probe PR #196 merged + prod numbers
 
 G8L-211: RESULT g211-latency-probe。PR #196 已合併（main 4e8afc07→ffc61dad），#183 工具現在能在正式機量「狀態變化→畫面更新」。量測（測試角色 150111，/api/events 輪詢，HUD hp/sp/exp/zeny）：整組 dashboard 上線前 02:00（baseline-04）1280 p50 785／p95 1675 ms（n=14），390 p50 713／p95 1136 ms（n=13）。整組上線後 02:37（main-01）1280 p50 2010／p95 2567 ms（n=11），390 p50 2129／p95 2777 ms（n=7）；選角畫面 14.3 s／10.5 s；/api/health 公開網址 0.44–2.65 s。延遲幾乎全在 server→瀏覽器（收到→DOM 約 4–6 ms）。baseline-01 失敗原因：(a) 正式機沒開 combat SSE（combatStreamConfig 是 polling），所以 combat_delta 本來就是 0；409 是 combat-stream 端點（combat_sse_unavailable／interest_inactive），後來重跑沒再出現；CSP 擋的是 hunt-settings.js:253 補給圖示 img 的 inline onerror（7 個），加上 Cloudflare 注入的 beacon.min.js。(b) 手機 #start 是 disabled，因為桌機那輪已經開掛機沒有停（工具是依序跑，不是同時，不是單一連線接管）。(c) 選角慢：API 都 <300 ms，時間花在登入背景 PNG、BGM、音效經 Cloudflare 下載（每個 2–4 s，TTFB 0.4–0.65 s），#selectEnter 要等這些素材。D1 流程已加：deploy 時強制 39110 必須開，不然整組換回。Time: 2026-10-16T02:41:03.007+08:00 (Asia/Taipei)。
