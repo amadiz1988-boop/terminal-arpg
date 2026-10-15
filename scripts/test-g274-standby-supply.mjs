@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createLiveStatusView, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createLiveStatusView, buildW1CommandPayload, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 
@@ -224,4 +224,32 @@ test('Stop or Butterfly Wing cancels the policy wait on its next iteration', asy
   await h.cancelled();
   assert.equal(h.clock(), 250);
   assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy']);
+});
+
+test('Hub idle supply (char 150111 case) stays 補給中 while the Dashboard awaits the prepared farm switch', () => {
+  // Observed: IDLE at g8l_hub, Native completed the whole trip in revisions 193-197
+  // and polling never saw a pending stage. The Dashboard wait stage bridges it.
+  const idleHub = (targetRules) => createLiveStatusView({ resident: true, ageMs: 0, map: 'g8l_hub',
+    runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE', targetRules });
+  for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
+    { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }]) {
+    assert.equal(idleHub(targetRules).supplyPhase, null);
+    for (const stage of ['WAIT_PREPARED_FARM', 'WAIT_PAID_FARM_RESUME']) {
+      const view = withDashboardSupplyPhase(idleHub(targetRules), stage);
+      assert.equal(view.supplyPhase, 'SUPPLY', stage);
+      assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true,
+        runtimePhase: view.phase, supplyPhase: view.supplyPhase }), true);
+    }
+  }
+  const base = idleHub(null);
+  for (const stage of [undefined, 'WAIT_FARM', 'WAIT_WORLD_MAP_ARRIVAL', 'WAIT_WORLD_MAP_IDLE'])
+    assert.equal(withDashboardSupplyPhase(base, stage).supplyPhase, null, String(stage));
+  const stale = createLiveStatusView({ resident: true, ageMs: 60_000, runtimePhase: 'IDLE' });
+  assert.equal(withDashboardSupplyPhase(stale, 'WAIT_PREPARED_FARM').supplyPhase ?? null, null);
+  assert.equal(withDashboardSupplyPhase(null, 'WAIT_PREPARED_FARM'), null);
+});
+
+test('Dashboard applies the supply wait overlay to the shared live-status read', () => {
+  const body = fn('readPersistentAgentLiveStatusView');
+  assert.match(body, /withDashboardSupplyPhase\(view, pendingRelocations\.get\(Number\(charId\)\)\?\.stage\)/);
 });
