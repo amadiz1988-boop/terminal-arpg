@@ -118,6 +118,7 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
     // The map-server reports a command result over UDP; resolves with the time until a state frame read after it reaches the browser.
     async wake() {
       const t0 = Date.now();
+      broker.expectWake(7); // the web enqueued this character's command
       udp.send('PA_RESULT_V1', udpPort, '127.0.0.1');
       const hit = await waitFor((a) => a.type === 'full' && a.data.reason === 'refresh' && starts[a.data.state?.n] >= t0);
       return hit.at - t0;

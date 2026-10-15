@@ -419,7 +419,7 @@ export class PaNotifyRelay {
       channel.updatedAt = now;
       channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
       channel.ring = [];
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f });
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt });
       return;
     }
     if (channel.gone) { this.metrics.dropped += 1; return; }

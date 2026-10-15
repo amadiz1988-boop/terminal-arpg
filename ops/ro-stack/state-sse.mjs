@@ -146,6 +146,7 @@ export class StateSseBroker {
     this.minimumLoadIntervalMs = minimumLoadIntervalMs;
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
+    this.expectedWakes = new Map();
     // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
     this.trace = trace;
     this.latency = new Map();
@@ -494,16 +495,25 @@ export class StateSseBroker {
     }
   }
 
-  // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty.
+  // The web enqueues a character's command, so its result wake is expected: only that character's viewers
+  // may take the fast wake path when the identity-free PA_RESULT_V1 hint arrives.
+  expectWake(characterId, ttlMs = 10_000) {
+    this.expectedWakes.set(Number(characterId), this.clock() + ttlMs);
+  }
+
+  // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty at the normal load interval.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
+    for (const [id, until] of this.expectedWakes) if (until <= now) this.expectedWakes.delete(id);
     for (const viewer of this.viewers) {
       if (characterId !== null && viewer.characterId !== Number(characterId)) continue;
       viewer.dirty = true;
-      viewer.wakeAt ||= now;
-      // A trailing timer armed for the slow (periodic) interval must not hold a wake back.
-      if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+      if (characterId !== null || this.expectedWakes.has(viewer.characterId)) {
+        viewer.wakeAt ||= now;
+        // A trailing timer armed for the slow (periodic) interval must not hold a wake back.
+        if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+      }
     }
     void this.flush();
   }

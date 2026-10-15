@@ -4820,6 +4820,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
+  stateSseBroker.expectWake(charId);
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =

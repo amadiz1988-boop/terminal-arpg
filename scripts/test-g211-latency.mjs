@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
-import { measure } from './g211-latency-harness.mjs';
+import { measure, sleep } from './g211-latency-harness.mjs';
 
 const LOAD_MS = 300; // a heavy /api/state build
 const NATIVE_COALESCE_MS = 300;
@@ -36,4 +36,33 @@ test('tracing is off by default and an unsubscribed broker does no work on a wak
   assert.equal(loads, 0);
   assert.equal(broker.timer, null);
   assert.equal(broker.latency.size, 0);
+});
+
+test('a wake for one character only reloads that character\'s viewers at the fast interval', async () => {
+  const starts = new Map();
+  const broker = new StateSseBroker({
+    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 50,
+    loadState: async (viewer) => { starts.set(viewer.characterId, (starts.get(viewer.characterId) ?? 0) + 1); return { status: 200, body: { character: { charId: viewer.characterId }, n: Math.random() } }; },
+    log: () => {},
+  });
+  const ids = [1, 2, 3, 4, 5];
+  const writes = new Map(ids.map((id) => [id, 0]));
+  for (const id of ids) {
+    const response = { writeHead() {}, end() {}, once() {}, write() { writes.set(id, writes.get(id) + 1); return true; } };
+    broker.subscribe({ response, accountId: id, characterId: id, optIn: false, token: 'tok-' + id + '-aaaaaa' });
+  }
+  await sleep(150);
+  const before = new Map(starts);
+  broker.wake({ characterId: 3 });
+  await sleep(150);
+  const loadsOf = (id) => (starts.get(id) ?? 0) - (before.get(id) ?? 0);
+  assert.equal(loadsOf(3), 1, 'the woken character reloads inside the fast interval');
+  for (const id of [1, 2, 4, 5]) assert.equal(loadsOf(id), 0, `character ${id} keeps the normal interval`);
+  // A bare wake follows the web's own command: only the character with an expected result is fast.
+  broker.expectWake(5);
+  broker.wake();
+  await sleep(150);
+  assert.equal(loadsOf(5), 1);
+  for (const id of [1, 2, 4]) assert.equal(loadsOf(id), 0);
+  for (const viewer of [...broker.viewers]) broker.close(viewer);
 });

@@ -114,3 +114,21 @@ test('client: a full with an older position keeps the shown one; a map change or
   client.handle('full', fullAt(4, { map: 'town', x: 5, y: 6 }, 1, stateOf('town', 5, 6)));
   assert.equal(history.at(-1), '5,6', 'a map change applies even with an older timestamp');
 });
+
+test('real publish path: a same-map teleport full beats the cached /api/state position (relay -> broker.publish -> client)', async () => {
+  let now = 900;
+  const { broker, transport, live, view, response, close } = rig({ clock: () => now });
+  await sleep(20);
+  assert.equal(view.history.at(-1), '97,174');
+  now = 1100;
+  transport.emit(full(2, { map: 'field', x: 90, y: 90 })); // Native teleport full; the cached body still holds the old position
+  await sleep(20);
+  const fulls = response.writes.filter((chunk) => eventOf(chunk) === 'full').map(dataOf);
+  const last = fulls.at(-1);
+  assert.deepEqual([last.f.x, last.f.y, last.pt], [90, 90, 1100], 'full carries the mirror position and its time');
+  assert.deepEqual([last.state.derived.playerX, last.state.derived.playerY], [90, 90]);
+  assert.equal(view.history.at(-1), '90,90', `client shows the teleport target: ${view.history}`);
+  assert.ok(live.playerX === 97, 'live body was not the source');
+  assert.equal(broker.metrics.fulls >= 2, true);
+  close();
+});
