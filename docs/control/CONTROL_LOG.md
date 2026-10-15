@@ -1,3 +1,13 @@
+## 2026-10-15T15:30:17+08:00 DEPLOY RESULT G8L-258 G8L258-onboard-autoenter-20261015-A：成功（#152 enterGame，僅前端 app.js）
+
+- 檔案：ops/ro-stack/dashboard/app.js（prod 現版 + #152 diff patch，3 hunks 乾淨套用，node --check 通過）
+- 備份：E:\codex-task-data\deploys\G8L258-onboard-autoenter-20261015-A\prev\ops\ro-stack\dashboard\app.js（SHA256 732D8DBC…8F567）
+- 新檔 SHA256 E72A2548…61019367，15:27:42 換檔；本機 :8788 與 https://play.g8land.com/app.js 實際送出皆為新 sha（Cache-Control: no-store）
+- 重啟：無（純前端靜態檔，dashboard PID 45668 不動）；env 名稱檢查不適用
+- 在線：3307 mysqld 9348、6901 login 36828、6122 char 13668、5122 map 30680、8788 node 45668；/api/health {"ok":true}；排程 CanonicalMap/RuntimeSentinel/tunnels Running，WebInfraWatchdog Disabled（既有）
+- Smoke：NOT_RUN，由專案管家執行 jobtest_ 瀏覽器測試
+- 150111：無核准的唯讀單列查詢工具/fixture 寫入路徑，未查未動，待專案管家指示
+
 ## 2026-10-15 15:27:51 +08:00 | G8L-258 | START 隨機出生後續 PR
 
 依 DECISIONS.md 15:25／15:26，PR #152 已由管家合併為 1df753ef；本窗不動舊 PR／分支、不重寫其 MERGE START 或 MERGE RESULT。後續分支 fix/G8L-258-random-spawn 從最新 origin/main b74dace78d9777a3648cbf2341e897c9efb8c2cb 建立，產品修改及 push 尚未執行。
