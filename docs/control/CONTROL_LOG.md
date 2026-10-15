@@ -1,3 +1,9 @@
+## 2026-10-15T13:52:50+08:00 MERGE START G8L-241 Native PR #32 (ghost-island-rathena) social_whisper 密語
+- Head 8dd81246（feat/G8L-241-social-whisper）= 4aa8871 + merge Native main a7fd031b（無 rebase）。persistent_agent.cpp 三處衝突解決：process_social_command 回條鏈 public/party/whisper/global 各自回條，其餘一般 confirm；系統訊息鏡射無衝突。對 main 8 檔 +264/-9。
+- 測試：離線 harness public 32、party 18、system-message 21、whisper 26 全 PASS。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN。未跑完整 MSBuild。
+- 依賴：Web #137 已合併，WHISPER_CHAT_NATIVE_RECEIPT=false 維持關閉，本 PR 合併上線並 prod is_test 實測後才開。Native 實測 NOT_RUN。順序 245(已合)→239(已合)→241→251→244。
+- 不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:50:39+08:00 NOTE G8L-245 Native PR #30 MERGE RESULT 重複紀錄
 - 下方 c929c149（13:10:19）與 da1f6e78（13:11:13）兩筆 MERGE RESULT 為同一次合併（cfe43cf0，head 34cac29c）的重複紀錄，以先寫的 c929c149 為準。舊條目不改。Per 專案管家 13:25。Runner: Grok Bot executor subagent。
 
