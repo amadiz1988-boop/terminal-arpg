@@ -1,3 +1,7 @@
+## 2026-10-16T01:51:06.057+08:00 | G8L-202 | RESULT fx-native-8 REREVIEW CHANGES_REQUESTED
+
+G8L-202: RESULT fx-native-8 複審 CHANGES_REQUESTED（sandbox helper_unknown_error，複審未能完整讀取）。下一步：重跑可讀的複審，或續修後再審。未 push、未合併、未部署。Time: 2026-10-16T01:51:06.057+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:50:58.085+08:00 | G8L-211 | RESULT Web notify-web fd52b85b review4 + web-B 均 CHANGES_REQUESTED
 
 G8L-211: RESULT。g211-web/review4 CHANGES_REQUESTED 3 HIGH / 5 MEDIUM（head fd52b85b）；g211-dualreview/web-B CHANGES_REQUESTED 7 MEDIUM / 1 LOW。兩份皆未過：不可開 PR、不可合併、不可部署。修正交 feat/G8L-211-notify-web。Time: 2026-10-16T01:50:58.085+08:00 (Asia/Taipei)。
