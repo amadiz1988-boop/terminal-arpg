@@ -1,3 +1,7 @@
+## 2026-10-16T03:04:20.785+08:00 | G8L-211 | MERGE START PR #200 head cd020d88
+
+G8L-211: MERGE START PR #200 head cd020d88（app.js、hunt-settings.js 靜態檔；Codex Sol medium 第 2 輪 CLEAN）。合併後只部署這兩個整檔，不重啟 dashboard。Time: 2026-10-16T03:04:20.785+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:58:50.230+08:00 | G8L-211 | START g211-slow-fix (dashboard 變慢調查 + PR #200 靜態修正)
 
 G8L-211: START g211-slow-fix。調查 dashboard 整組上線後變慢。目前證據：DB 不是原因（dashboard 8 條連線都 Sleep t=0，Innodb_row_lock_waits=0，Slow_queries=0），Cloudflare 也不是（本機直連 127.0.0.1:8788 帶登入 session 一樣慢：/api/state 697–2141 ms，/api/config 4–784 ms）。/api/internal/health：event loop lag p95 379 ms／max 413 ms，DB 查詢 50/s、錯誤 8435/110558（7.6%），combat p50 408 ms，quest p50 1773 ms。原因在 dashboard 主執行緒被同步工作卡住，還沒找到是哪個檔案；dashboard-db.mjs 的 release 路徑檢查過沒有漏，所以不換它。PR #200（只改 app.js、hunt-settings.js 靜態檔）：hunt-settings 圖示改用 capture error listener 取代被 CSP 擋的 inline onerror；選角按鈕不再等 paperdoll PNG。不重啟 dashboard。Time: 2026-10-16T02:58:50.230+08:00 (Asia/Taipei)
