@@ -1,3 +1,8 @@
+## 2026-10-15T12:57:31+08:00 MERGE START G8L-235 Native PR #20 (ghost-island-rathena) gacha adapter
+- Head 624af53ceda6d4612843a6886b516c062e20d9bd (feat/G8L-235-gacha-adapter), verified unchanged via GitHub connector just before this entry; mergeable=true, base main.
+- Order: #20 -> Web #131 -> Native #28, one at a time; 專案管家 merges (no gh pr merge). Standing grant t452u/t453u.
+- No deploy in this step. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:57:25+08:00 MERGE START G8L-187 Native PR #29 (ghost-island-rathena) is_test self useskill + fixture_mail
 - Head 22473315 (feat/G8L-187-test-gm-skill-mail), base main e07d85f6. Commits 7310bdd + 2247331. Only is_test=1 accounts, own character only; no groups.yml / login.group_id change.
 - CI (local, native-build.lock): G232/G187 harness PASS, PA contract 175/0 FAIL, MSVC Release map-server PASS. Linux workflows and live char/SQL NOT_RUN.
