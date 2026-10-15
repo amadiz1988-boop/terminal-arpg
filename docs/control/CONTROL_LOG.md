@@ -1,3 +1,7 @@
+## 2026-10-15T11:20:43+08:00 NOTE G8L-186 聊天實測：Native 實機收發測試等 G8L-237 測試 VM
+- 無 Native 的 isolated-test 實測已完成（E:\codex-task-data\g186-chat-test\code\LIVE-REPORT.md，截圖在 evidence\live-*.png）：全服、隊伍、密語 CONFIRMED 不可用（前端停用＋後端 501）；一般頻道收發 UNVERIFIED（無 Native 回 409）。
+- 真正收發與語音的實測要等 G8L-237 測試 VM 就緒後再跑。修正卡：G8L-238（已合 #122）、G8L-243（PR #125）、G8L-242、G8L-240（Native 回條卡 G8L-250）；G8L-239／241／244／245 待使用者決定。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T11:20:32+08:00 NOTE G8L-243 Web PR #125 已開，READY_TO_MERGE，未合併
 - Branch: fix/G8L-243-chat-mobile-keyboard，head 2c629a245d3756015e9d7482969e8428ed1467cf（一般 merge main c69eb23e，無 rebase、無 force；功能 commit a17ecd25）。開 PR 前 open PR 共 7（兩 repo 合計）。
 - merge main 後本機 CI：vitest 17 files／226 tests PASS、lint 0、test-player-chat-ready PASS(17)。main c69eb23e 本身也失敗的既有項：structure budget R5 app.js 11822>11811、test-public-chat-contract（G8L-242 修）、test-game-glass-contract 2 項。
