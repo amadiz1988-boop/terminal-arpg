@@ -708,6 +708,7 @@ let authenticated = false,
   inventoryItemClickTimer = null,
   inventoryItems = [],
   pendingItemCommands = new Set(),
+  optimisticItemActions = new Map(),
   inventoryCategory = 'consumable',
   lastEventAt = 0,
   currentRunning = false,
@@ -2135,6 +2136,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
       : action === 'unequip'
         ? '卸下裝備'
         : '使用道具';
+  actionButton.textContent = actionLabel;
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
   actionButton.disabled = false;
@@ -7487,9 +7489,12 @@ function renderInventory() {
   renderInventoryList($('#inventoryList'), inventoryCategory);
   renderInventoryList($('#equipmentInventoryList'), 'equipment');
 }
+function equippedItemEntries() {
+  return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
+}
 function setInventory(items = []) {
-  inventoryItems = items;
-  $('#inventoryTotal').textContent = `${items.length} 種`;
+  inventoryItems = globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
+  $('#inventoryTotal').textContent = `${inventoryItems.length} 種`;
   renderInventory();
 }
 const questStatusNames = Object.freeze({
@@ -8949,7 +8954,7 @@ async function refreshOnce(full, latencyTrace = null) {
     const editingChat = document.activeElement === $('#chatInput');
     if (!editingChat) {
       setInventory(state.inventory);
-      setEquipment(state.character, state.equipment);
+      setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
     }
     setServices(state.world);
     setLoot(state.items);
@@ -11581,7 +11586,7 @@ function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
 }
-async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null) {
+async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
   const deadline = Date.now() + 7000;
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
@@ -11630,9 +11635,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       inventoryItems = inventoryItems.filter((item) =>
         !inventoryMatchesIdentity(item, trackedIdentity));
     }
-    const equipment = inventoryItems
-      .filter((item) => item.category === 'equipment' && item.equipped)
-      .map(itemEquipmentEntry);
+    const equipment = equippedItemEntries();
     const domainRevisions = {
       ...(lastState?.domainRevisions ?? {}),
       ...(latestLive?.domainRevisions ?? {}),
@@ -11673,6 +11676,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
   }
+  // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after rollback.
+  if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   void refresh();
   return confirmed;
 }
@@ -11745,6 +11750,14 @@ document.addEventListener('dblclick', async (event) => {
     );
   else if (action === 'card') playCombatSound('uiConfirm', 0, '', 0, 0.5);
   pendingItemCommands.add(pendingKey);
+  if (action !== 'card') {
+    // G8L-201: show the expected result now; the rollback snapshot above restores it on failure.
+    optimisticItemActions.set(pendingKey, { action, matches: (entry) => inventoryMatchesIdentity(entry, trackedIdentity),
+      beforeAmount: Number(before?.amount ?? 0), keepAmount: nonConsumableTravelItemIds.has(Number(before?.itemId)) });
+    setInventory(inventoryItems);
+    setEquipment(lastState?.character, equippedItemEntries());
+    if (experience) experience.visibleAt = performance.now();
+  }
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -11776,7 +11789,7 @@ document.addEventListener('dblclick', async (event) => {
     }
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
-    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience);
+    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);
     if (!confirmed) {
       inventoryItems = rollbackInventory;
       lastState = {
@@ -11792,6 +11805,7 @@ document.addEventListener('dblclick', async (event) => {
       errorCode: confirmed ? null : 'VISIBLE_NOT_CONFIRMED',
     });
   } catch (error) {
+    optimisticItemActions.delete(pendingKey);
     inventoryItems = rollbackInventory;
     lastState = {
       ...lastState,
@@ -11803,6 +11817,7 @@ document.addEventListener('dblclick', async (event) => {
     setItemActionNotice(error.message);
     await settleExperienceTrace(experience, { success: false, errorCode: 'ACTION_FAILED' });
   } finally {
+    optimisticItemActions.delete(pendingKey);
     pendingItemCommands.delete(pendingKey);
     item.classList.remove('pending');
   }
