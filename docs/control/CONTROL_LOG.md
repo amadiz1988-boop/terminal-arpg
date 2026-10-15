@@ -1,3 +1,8 @@
+## 2026-10-15T18:33:27.787+08:00 | G8L-105 | START restage against post-171 prod (171 DEPLOY RESULT 18:26, clog f61152e1), based on g105-restage2-run; patch prod own copy, absent files whole from main, rebuild map-server.exe on post-171 source, stage migration SQL only; fresh Sonnet review; stop at READY_TO_SWAP. No prod writes.
+- Run: g105-restage3-run PID 25152 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g105-restage3-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:33:27.787+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:33:19.409+08:00 | G8L-112 | START Zeny idle investigation (read-only): char 150119 Zeny 12,628→12,808 while idle at World Tree during 112 acceptance. Investigate only; RESULT.md only.
 - Run: g-zeny-idle-investigate-run PID 43080 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate-run. Never Start-Process.
 - Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); launcher launch-claude.ps1. Started 2026-10-15T18:33:19.409+08:00.
