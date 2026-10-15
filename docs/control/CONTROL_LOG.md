@@ -1,3 +1,7 @@
+## 2026-10-15T14:17:45+08:00 NOTE G8L-211 專案管家 14:13：g197 A 已上線、鎖已釋放，g211-deploy-run 開始部署
+- 用 150111 在部署前後各量 8 項（傳送、補給、打怪狀態、聊天、小地圖位置、技能點、能力點、使用道具），每項分 A（按下→伺服器處理完）、B（伺服器處理完→畫面更新），回報前後對照表。
+- 部署後的變數名稱檢查屬於「確認上線」步驟，整體在 1 分鐘內完成即算通過。已寫入 g211-deploy-run DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:17:35+08:00 START G8L-197 oauth-303-spec-run：OAuth 開始回 303 改規格＋修過期斷言（小 PR）
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉，launch-v162.ps1，隱藏）；複審 claude-sonnet-5-5 medium fresh context。run=C:\Users\Administrator\.codex\worktrees\oauth-303-spec-run；branch=fix/G8L-197-oauth-303-spec（從 main >=2d5b2f4b）。
 - 範圍：改規格不改程式（/auth/google、/auth/discord 回 303 是正確行為）；修 test-google-oauth-account.mjs:118 過期斷言。CLEAN 後寫 MERGE START 停下。之後同窗接 G8L-254 formatMysqlResult（另寫 START）。不部署。Per 專案管家 14:13。Runner: Grok Bot executor subagent。
