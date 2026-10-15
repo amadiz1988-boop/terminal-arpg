@@ -46,3 +46,12 @@ describe('G8L-117 AFK log glass', () => {
     expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38');
   });
 });
+
+describe('G8L-117 AFK log timestamp width', () => {
+  const styles = read('styles.css');
+  it('sizes the timestamp column to its content at every width so HH:MM:SS is never clipped', () => {
+    const cols = [...styles.matchAll(/\n\s*\.event \{\n(?:\s+[^\n]+\n)*?\s+grid-template-columns: ([^;]+);/g)].map((m) => m[1]);
+    expect(cols).toEqual(['max-content 1fr', 'max-content 1fr', 'max-content 1fr']);
+    expect(styles).toMatch(/\.event small \{\n\s+white-space: nowrap;\n\s+font-variant-numeric: tabular-nums;/);
+  });
+});
