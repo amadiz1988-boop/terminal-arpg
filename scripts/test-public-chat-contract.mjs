@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import {
   CHAT_ACTIONS, PUBLIC_CHAT_ACTION, PUBLIC_CHAT_EMPTY_CURSOR, PublicChatError, PARTY_CHAT_ACTION, PARTY_CHAT_NATIVE_RECEIPT, WHISPER_CHAT_NATIVE_RECEIPT,
   GLOBAL_CHAT_ACTION, GLOBAL_CHAT_NATIVE_RECEIPT, enabledChatActions, globalChatCapability,
+  GUILD_CHAT_ACTION, GUILD_CHAT_NATIVE_RECEIPT, guildChatCapability,
   normalizePublicChatRequest, partyChatCapability, publicChatCapability, parsePublicChatReceipt,
   publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
@@ -32,6 +33,11 @@ const globalRow = (n, at, over = {}, charId = 150105) => [id(n), String(charId),
 const partyReceipt = (over = {}) => receipt({ schema: 'pa-party-chat-v1', channel: 'party', scope: 'party', partyId: 77,
   authority: 'rathena.party_send_message', message: 'hello party', recipients: [150200], ...over });
 const partyRow = (n, at, over = {}, charId = 150105) => [id(n), String(charId), String(at), partyReceipt(over), 'social_party'];
+// G8L-251: exactly the fields Native guild_chat_receipt (pa-guild-chat-v1) writes.
+const guildReceipt = (over = {}) => JSON.stringify({ schema: 'pa-guild-chat-v1', channel: 'guild', scope: 'guild',
+  authority: 'rathena.guild_send_message', guildId: 77, accountId: 2000163, charId: 150105, sender: 'TEST_PLAYER',
+  map: 'g8l_hub', message: 'hello guild', recipients: [150105, 150200], ...over });
+const guildRow = (n, at, over = {}, charId = 150105) => [id(n), String(charId), String(at), guildReceipt(over), 'social_guild'];
 
 await check('outbound_valid_request_normalized', () => {
   assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'public', message: ' hi ' }, fixedId),
@@ -61,7 +67,7 @@ await check('whisper_request_names_validated_target', () => {
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'public', target: 'Alice', message: 'x' }, fixedId, true), 422, 'CHAT_TARGET_FORBIDDEN');
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'Alice', message: '@kick' }, fixedId, true), 422, 'CHAT_COMMAND_PREFIX_FORBIDDEN');
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'Alice', message: 'x', senderCharId: 1 }, fixedId, true), 422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
-  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_party', 'social_public', 'social_whisper']);
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);
   assert.deepEqual(enabledChatActions(false), ['social_public']);
 });
 await check('whisper_capability_fail_closed_without_native_receipt', () => {
@@ -181,7 +187,7 @@ await check('global_fail_closed_without_native_receipt_flag', () => {
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'global', message: 'x' }, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
   assert.deepEqual(globalChatCapability(liveInput), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
   assert.deepEqual(selectPublicChatFeed([globalRow(1, 1000)], 150200, null).events, []);
-  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_party', 'social_public', 'social_whisper']);
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);
 });
 await check('global_routes_to_social_global_when_flag_enabled', () => {
   assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'global', message: ' yo ' }, fixedId, false, false, true),
@@ -212,6 +218,50 @@ await check('global_receipt_bound_to_action_and_server_scope', () => {
   assert.deepEqual(feed.events.map((x) => [x.commandId, x.channel, x.own]), [[id(1), 'public', false], [id(2), 'global', false]]);
   assert.equal(feed.events.every((x) => !('recipients' in x) && !('senderCharId' in x)), true);
 });
+// G8L-251 guild chat: closed in both directions unless PA_NATIVE_GUILD_CHAT_ENABLED=1
+// says the Native pa-guild-chat-v1 receipt is proven.
+await check('guild_fail_closed_without_native_receipt_flag', () => {
+  assert.equal(GUILD_CHAT_NATIVE_RECEIPT, false); // CI never sets PA_NATIVE_GUILD_CHAT_ENABLED.
+  assert.deepEqual(enabledChatActions(false, false, false, '1'), ['social_public']);
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'guild', message: 'x' }, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
+  assert.deepEqual(guildChatCapability(liveInput), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+  assert.deepEqual(guildChatCapability(liveInput, 1), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+  assert.deepEqual(selectPublicChatFeed([guildRow(1, 1000)], 150200, null).events, []);
+});
+await check('guild_routes_to_social_guild_when_flag_enabled', () => {
+  assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'guild', message: ' gg ' }, fixedId, false, false, false, true),
+    { message: 'gg', commandId: id(9), channel: 'guild', action: GUILD_CHAT_ACTION, target: null });
+  assert.deepEqual(enabledChatActions(false, false, false, true), ['social_public', 'social_guild']);
+  assert.deepEqual(enabledChatActions(true, true, true, true), ['social_public', 'social_whisper', 'social_party', 'social_global', 'social_guild']);
+  for (const channel of ['party', 'global', 'clan', 'toString', '__proto__'])
+    rejects(() => normalizePublicChatRequest({ action: 'chat', channel, message: 'x' }, fixedId, false, false, false, true), 501, 'CAPABILITY_NOT_NATIVE');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'guild', message: 'x', target: 'A' }, fixedId, false, false, false, true), 422, 'CHAT_TARGET_FORBIDDEN');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'guild', message: '@go x' }, fixedId, false, false, false, true), 422, 'CHAT_COMMAND_PREFIX_FORBIDDEN');
+  assert.deepEqual(guildChatCapability(liveInput, true), { outbound: true, inbound: true, reason: null });
+  assert.equal(guildChatCapability({ ...liveInput, liveStatus: null }, true).reason, 'CHAT_CHARACTER_OFFLINE');
+});
+await check('guild_receipt_bound_to_action_and_addressed_members_only', () => {
+  const e = parsePublicChatReceipt(guildRow(1, 1000));
+  assert.equal(e.channel, 'guild');
+  assert.equal(e.scope, 'guild');
+  assert.equal(publicChatVisible(e, 150105), true);
+  assert.equal(publicChatVisible(e, 150200), true);
+  assert.equal(publicChatVisible(e, 150300), false);
+  for (const bad of [{ guildId: 0 }, { guildId: undefined }, { schema: 'pa-party-chat-v1' }, { channel: 'party' }, { scope: 'server' },
+    { authority: 'rathena.intif_broadcast2' }, { recipients: undefined }, { recipients: ['x'] }, { charId: 150106 }, { message: '' }])
+    assert.equal(parsePublicChatReceipt(guildRow(1, 1000, bad)), null);
+  // A receipt under another chat action (or the reverse) is rejected.
+  assert.equal(parsePublicChatReceipt([...row(1, 1000), 'social_guild']), null);
+  assert.equal(parsePublicChatReceipt([...partyRow(1, 1000).slice(0, 4), 'social_guild']), null);
+  for (const action of ['social_public', 'social_party', 'social_clan'])
+    assert.equal(parsePublicChatReceipt([...guildRow(1, 1000).slice(0, 4), action]), null);
+  const feed = selectPublicChatFeed([row(1, 1000), guildRow(2, 2000, { charId: 150300 }, 150300),
+    guildRow(3, 3000, { charId: 150300, recipients: [150300, 150999] }, 150300)], 150200, null, 120, false, false, false, true);
+  assert.deepEqual(feed.events.map((x) => [x.commandId, x.channel, x.own]), [[id(1), 'public', false], [id(2), 'guild', false]]);
+  assert.equal(feed.events.every((x) => !('recipients' in x) && !('guildId' in x) && !('senderCharId' in x)), true);
+  // The sender always sees an own confirmed guild line, e.g. when alone online.
+  assert.equal(selectPublicChatFeed([guildRow(4, 4000, { recipients: [150105] })], 150105, null, 120, false, false, false, true).events[0].own, true);
+});
 // G8L-240 party chat: Native executes social_party but writes no recipient
 // receipt yet, so the shipped contract keeps party closed in both directions.
 await check('party_fail_closed_without_native_receipt', () => {
@@ -223,7 +273,7 @@ await check('party_fail_closed_without_native_receipt', () => {
   const input = { accountId: 2000163, charId: 150105, stateRow, liveStatus: { fresh: true, resident: true } };
   assert.deepEqual(partyChatCapability(input), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
   assert.deepEqual(selectPublicChatFeed([partyRow(1, 1000)], 150200, null).events, []);
-  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_party', 'social_public', 'social_whisper']);
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);
 });
 await check('party_routes_to_social_party_when_native_receipt_enabled', () => {
   assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'party', message: 'go' }, fixedId, false, true),
@@ -275,13 +325,14 @@ function routes(env) {
   const code = [fn('readPublicChatCapability'), fn('submitPublicChat'), fn('readPublicChatFeed'),
     'return {submitPublicChat,readPublicChatFeed,readPublicChatCapability};'].join('\n');
   // env.global stands in for PA_NATIVE_GLOBAL_CHAT_ENABLED=1; party keeps its contract default (closed).
-  const on = env.global === true;
+  const on = env.global === true, guildOn = env.guild === true; // env.guild: PA_NATIVE_GUILD_CHAT_ENABLED=1
   const deps = { HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: fixedId,
     // The shipped flags are closed until Native is live; these route tests open whisper only (party stays closed).
-    enabledChatActions: () => enabledChatActions(true, undefined, on),
-    PUBLIC_CHAT_WINDOW_MINUTES: 30, normalizePublicChatRequest: (b, n) => normalizePublicChatRequest(b, n, true, undefined, on),
+    enabledChatActions: () => enabledChatActions(true, undefined, on, guildOn),
+    PUBLIC_CHAT_WINDOW_MINUTES: 30, normalizePublicChatRequest: (b, n) => normalizePublicChatRequest(b, n, true, undefined, on, guildOn),
     publicChatCapability, partyChatCapability, globalChatCapability: (i) => globalChatCapability(i, on),
-    selectPublicChatFeed: (r, v, c, l) => selectPublicChatFeed(r, v, c, l, true, undefined, on), whisperChatCapability: (i) => whisperChatCapability(i, true),
+    guildChatCapability: (i) => guildChatCapability(i, guildOn),
+    selectPublicChatFeed: (r, v, c, l) => selectPublicChatFeed(r, v, c, l, true, undefined, on, guildOn), whisperChatCapability: (i) => whisperChatCapability(i, true),
     readAgentStateRow: async (c) => env.state(c), readPersistentAgentLiveStatusView: async () => env.live,
     enforceSocialRateLimit: (a, k) => { env.rate.push([a, k]); if (env.rateFail) throw new Error('訊息發送過快'); },
     queueOwnershipCommand: async (...a) => { env.queued.push(a); return { commandId: a[2].commandId, status: 'QUEUED' }; },
@@ -325,6 +376,8 @@ await check('submit_rejects_spoof_offline_legacy_ratelimit_before_queue', async 
     [{ party: true }, 501, 'CAPABILITY_NOT_NATIVE'],
     [{ channel: 'global' }, 501, 'CAPABILITY_NOT_NATIVE'],
     [{ channel: 'global', global: true, live: null }, 409, 'CHAT_CHARACTER_OFFLINE'],
+    [{ channel: 'guild' }, 501, 'CAPABILITY_NOT_NATIVE'],
+    [{ channel: 'guild', guild: true, live: null }, 409, 'CHAT_CHARACTER_OFFLINE'],
   ]) {
     const env = { ...baseEnv(), ...patch }, r = routes(env);
     const body = message === 'CHAT_IDENTITY_FIELD_FORBIDDEN' ? { action: 'chat', message: 'x', charId: 1 }
@@ -347,6 +400,21 @@ await check('submit_global_queues_social_global_with_own_rate_key', async () => 
   assert.deepEqual(capability.global, { outbound: true, inbound: true, reason: null });
   const closed = await routes(baseEnv()).readPublicChatCapability(account);
   assert.deepEqual(closed.global, { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+});
+await check('submit_guild_queues_social_guild_with_own_rate_key', async () => {
+  const env = { ...baseEnv(), guild: true }, r = routes(env);
+  const out = await r.submitPublicChat(account, { action: 'chat', channel: 'guild', message: 'hi guild' });
+  assert.equal(out.commandId, id(9));
+  assert.deepEqual(env.queued[0][2], { action: 'social_guild', commandId: id(9), expectedRevision: 41 });
+  assert.deepEqual(env.queued[0][3], { message: 'hi guild' });
+  assert.deepEqual(env.rate, [[2000163, 'chat_guild']]);
+  assert.deepEqual((await r.readPublicChatCapability(account)).guild, { outbound: true, inbound: true, reason: null });
+  assert.deepEqual((await routes(baseEnv()).readPublicChatCapability(account)).guild, { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+  const hex = Buffer.from(guildReceipt({ charId: 150300, accountId: 6, recipients: [150105, 150300] }), 'utf8').toString('hex').toUpperCase();
+  const genv = { ...baseEnv(), guild: true, rows: [id(3), '150300', '3000', hex, 'social_guild'].join('\t') };
+  assert.deepEqual((await routes(genv).readPublicChatFeed(account, null)).events.map((e) => [e.commandId, e.channel]), [[id(3), 'guild']]);
+  assert.match(genv.sql[0], /c\.action IN \('social_public','social_whisper','social_guild'\)/);
+  assert.deepEqual((await routes({ ...baseEnv(), rows: genv.rows }).readPublicChatFeed(account, null)).events, []);
 });
 await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
@@ -401,7 +469,7 @@ const queueGuard = (over = {}) => {
 };
 await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
   const queue = queueGuard();
-  for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party', 'social_whisper', 'social_global'])
+  for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party', 'social_whisper', 'social_global', 'social_guild'])
     await assert.rejects(queue(account, 150105, { action, expectedRevision: 1, commandId: id(5) }, null),
       (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
   // G8L-239: social_emotion is server-constructed only (submitEmotion).
@@ -418,7 +486,7 @@ const socialRoute = (method, env) => {
     json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
     readSocialFeed, enabledChatActions, GLOBAL_CHAT_ACTION, sql: async () => '', decodeHexText: (h) => h, // G8L-245
     readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
-    readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null), global: globalChatCapability(null) }),
+    readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null), global: globalChatCapability(null), guild: guildChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
     withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
@@ -437,6 +505,7 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
     systemText: { outbound: false, inbound: true, reason: null }, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
+    guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     emotion: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, voice: false, voiceMaxDurationMs: 15000,
     voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300 } });
   assert.deepEqual(env.legacy, []);
@@ -457,7 +526,7 @@ await check('post_social_uses_submit_public_chat_not_legacy_queue', async () => 
   assert.equal(env.emotion, undefined);
 });
 await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
-  for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'chat', channel: 'party', message: 'x' }, { action: 'chat', channel: 'global', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
+  for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'chat', channel: 'party', message: 'x' }, { action: 'chat', channel: 'global', message: 'x' }, { action: 'chat', channel: 'guild', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
     { action: 'chat', message: '/w x' }, { action: 'chat', message: 'a'.repeat(81) }]) {
     const env = baseEnv(), r = routes(env);
     await assert.rejects(r.submitPublicChat(account, body), (e) => [422, 501].includes(e.statusCode));
@@ -470,13 +539,14 @@ await check('route_and_queue_source_contract', () => {
   assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\)/);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
   assert.match(get, /privateText: capability\.whisper,/);
+  assert.match(get, /guildText: capability\.guild,/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
   assert.match(get, /\? submitEmotion : submitPublicChat\)\(account, body\)/);
   assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
   assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\) \? escapeSql\(payload\) : payload/);
-  assert.match(source, /\/\/ G8L-71 \/ G8L-239 \/ G8L-240 \/ G8L-241: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
+  assert.match(source, /\/\/ G8L-71 \/ G8L-239 \/ G8L-240 \/ G8L-241 \/ G8L-251: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
-  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_party', 'social_public', 'social_whisper']);
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);
 });
 
 console.log('PUBLIC_CHAT_CONTRACT_PASS checks=' + checks);

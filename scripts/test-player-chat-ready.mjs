@@ -69,7 +69,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
     $: (selector) => els[selector], show() {},
     chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },
       private: { label: '密語', capability: 'privateText', target: true }, party: { label: '隊伍', capability: 'partyText' },
-      global: { label: '全服', capability: 'globalText' }, guild: { label: '公會' } },
+      global: { label: '全服', capability: 'globalText' }, guild: { label: '公會', capability: 'guildText' }, clan: { label: '家族' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
     renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
@@ -159,7 +159,7 @@ await check('non_public_channel_emotion_voice_closed', async () => {
   assert.equal(h.els['#emotionToggle'].disabled, true);
   await h.run.pollSocial();
   assert.equal(h.els['#emotionToggle'].disabled, false);
-  h.run.selectChatSendChannel('guild');
+  h.run.selectChatSendChannel('clan'); // G8L-251: guild is wired; clan is still unwired.
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   assert.equal(h.els['#chatInput'].placeholder, '此頻道尚未開放');
@@ -200,6 +200,34 @@ await check('global_channel_follows_global_capability', async () => {
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /不在線上/);
   assert.equal(constSource('chatErrorTexts').includes("CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言"), true);
+});
+// G8L-251: guild follows its own server capability; closed until the Native receipt flag.
+await check('guild_channel_follows_guild_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('guild');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY });
+  await h.run.pollSocial();
+  assert.equal(enabled(h), false, 'missing guildText fails closed');
+  h.state.apiImpl = async (url, options) => url === '/api/social' && options
+    ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
+    : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, guildText: { outbound: true, inbound: true, reason: null } } };
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.match(h.els['#chatStatus'].textContent, /公會成員/);
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'guild hi';
+  await h.run.submit({ preventDefault() {} });
+  const body = JSON.parse(h.calls[0].options.body);
+  assert.equal(body.channel, 'guild');
+  assert.equal('target' in body, false);
+  const errors = constSource('chatErrorTexts');
+  for (const code of ['GUILD_MEMBERSHIP_REQUIRED', 'GUILD_DATA_UNAVAILABLE', 'GUILD_NATIVE_REJECT'])
+    assert.match(errors, new RegExp(code + ": '[^']*公會"));
 });
 await check('send_while_not_ready_rejected_without_request', async () => {
   const h = harness();
@@ -382,8 +410,10 @@ await check('unwired_label_follows_capability_key', async () => {
   const defs = new Function('return ' + app.slice(app.indexOf('{', defsStart), balanced(app, app.indexOf('{', defsStart))))();
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
-  // G8L-240 / G8L-241 / G8L-239: party, whisper and global are wired to server capabilities (closed until Native receipts).
-  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'global', 'system']);
+  // G8L-240 / G8L-241 / G8L-239 / G8L-251: party, whisper, global and guild are wired to server capabilities (closed until Native receipts).
+  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'guild', 'global', 'system']);
+  assert.equal(defs.guild.capability, 'guildText');
+  assert.equal(unwired('guild'), false);
   assert.equal(defs.party.capability, 'partyText');
   assert.equal(defs.global.capability, 'globalText');
   assert.equal(unwired('party'), false);
