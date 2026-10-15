@@ -1,5 +1,5 @@
 -- G8L-198: rAthena PA is the authority for EXP requirements and level caps.
--- NULL distinguishes an old writer from an authoritative zero. No backfill.
+-- NULL marks fields not yet supplied by the new writer. No backfill.
 ALTER TABLE `persistent_agent_live_character`
   ADD COLUMN IF NOT EXISTS `base_exp_next` bigint unsigned NULL,
   ADD COLUMN IF NOT EXISTS `job_exp_next` bigint unsigned NULL,

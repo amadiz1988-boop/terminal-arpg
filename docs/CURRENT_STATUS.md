@@ -6,7 +6,7 @@ Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金�
 
 ## 2026-10-15 G8L-198 EXP 上限投影來源候選
 
-SERVER_AGENT 將 Native 下一級經驗與滿級旗標傳至頂部 EXP；滿級顯示 MAX，舊 schema 或舊 writer 保留同步中。`scripts/test-live-exp-next-projection.mjs` 驗證 SQL 讀取、snapshot、觀察投影、頂部 DOM 與舊 schema 相容。Migration 016 為 nullable、冪等擴充，不回填遊戲數值。此處只記來源及離線測試，Native 施工來源路徑待專案管家確認，部署與 Live Player／Browser 驗收未執行。
+SERVER_AGENT 將 Native 下一級經驗與滿級旗標傳至頂部 EXP；滿級顯示 MAX，舊 schema 或尚未由新版 writer 寫入的 NULL 欄位保留同步中。`scripts/test-live-exp-next-projection.mjs` 驗證 SQL 讀取、snapshot、觀察投影、頂部 DOM 與舊 schema 的角色資料相容。Migration 016 為 nullable、冪等擴充，不回填遊戲數值。新版已寫入的列在降回舊 writer 後會保留四欄舊值，本候選未提供降版清列或 writer 識別保證。Native 來源已獲本次派工 admission，雙 repo PR 正進行離線驗證；部署與 Live Player／Browser 驗收未執行。
 
 # 目前狀態
 

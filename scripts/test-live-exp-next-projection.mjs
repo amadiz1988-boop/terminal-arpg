@@ -94,7 +94,7 @@ for (const next of [['NULL', 'NULL', 'NULL', 'NULL'], [0, 0, 0, 0]]) {
   });
 }
 
-test('old schema preserves existing character and inventory read model', async () => {
+test('old schema preserves existing character read model', async () => {
   const f = fixture({ oldSchema: true });
   const snapshot = await f.snapshot();
   assert.equal(snapshot.baseLevel, 30);
@@ -121,7 +121,7 @@ test('partial browser updates carry both max flags in the vitals domain', () => 
   assert.ok(context.fields.includes('jobLevelMaxed'));
 });
 
-test('migration keeps old writers unknown with nullable additive fields', () => {
+test('migration adds nullable fields without rewriting existing rows', () => {
   const ddl = readFileSync(new URL('../ops/ro-stack/sql/016-live-character-exp-next.sql', import.meta.url), 'utf8');
   for (const field of ['base_exp_next', 'job_exp_next', 'base_level_maxed', 'job_level_maxed']) {
     assert.match(ddl, new RegExp(`ADD COLUMN IF NOT EXISTS .${field}. [^,;]+ NULL`));
