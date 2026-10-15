@@ -1,3 +1,7 @@
+## 2026-10-16T02:49:36.299+08:00 | G8L-202 | MERGE START Native PR #8 head afd16e3b
+
+G8L-202: MERGE START：Native PR #8（fix/G8L-202-native-ci-baseline → main）head afd16e3b408f2ac7856feeb6bd9f4e6c3a681cea。依據：REREVIEW3 VERDICT: CLEAN；本機 CI 代替（使用者 08:49 授權）。無未結 MERGE START；G8L-211 #50 MERGE RESULT 已結。用 cursor-github merge_pull_request（sha 鎖定）。不部署。Time: 2026-10-16T02:49:36.299+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:48:28.226+08:00 | G8L-222 | PUSH START Native PR #14 head 7e70003 (main merge + harness)
 
 G8L-222: PUSH START。Native PR #14 feat/G8L-222-supply-weight-native：8e1dfcb -> 7e70003。內容：merge main 10199a1（#9 storage/budget）入分支（無 rebase/force）；修 merge harness（M1 structs、set_farm_switch_rules 計數 stub、stop_farm null-guard、g222/storage stubs、legacy bottle 對齊 #9 budgetLimited）；本機 Release 建置 exit 0；test-g112 273/0、g222 100/0、stuck/storage/total-oracle 皆 exit 0。快轉推送，不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:48:28.226+08:00 (Asia/Taipei)
