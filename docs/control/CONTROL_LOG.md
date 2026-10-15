@@ -1,3 +1,8 @@
+## 2026-10-15T23:06:46.000+08:00 | G8L-203 | MERGE START Web PR #182 head caaeb0b8 (paperdoll prod port)
+- Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (PRODWRITE G8L171-dbwrite-20261015-I RESULT 23:01, #183 MERGE RESULT c8a8ac37 23:05). main c8a8ac37.
+- CI substitute (專案管家 22:52): GitHub hosted CI does not run (billing limit; jobs end with 0 steps, PR run 38753349369). Local tests replace CI: paperdoll 73/73, Vitest 305/305, lint/structure PASS; Sonnet claude-sonnet-5-5 medium CLEAN (session dcbfe384). PR mergeable=true, no conflicts with main.
+- Merge via cursor-github merge_pull_request (merge commit). Executor: Grok Bot executor.
+
 ## 2026-10-15T23:05:29.987+08:00 | G8L-184 | MERGE RESULT Web PR #183 MERGED c8a8ac37
 
 G8L-184: MERGE RESULT Web PR #183（feat/G8L-184-prod-accept-entry head e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f）已用 cursor-github merge_pull_request 合併（不用 gh pr merge），main = c8a8ac377d8a2758d603f95a4d9068471326fc83。Closes MERGE START clog 0b082d91（Linear 0331b43a）。Full timestamp 2026-10-15T23:05:29.987+08:00 (Asia/Taipei)。測試工具，不部署正式機。之後 #178、#181 與各項驗收改用此工具跑。
