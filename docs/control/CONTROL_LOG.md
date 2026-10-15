@@ -1,3 +1,10 @@
+## 2026-10-15T22:23:09.3335201+08:00 | G8L-269 | START fix round 1 V3B review findings
+
+G8L-269: START g269-minimap-v3-run fix round 1 on branch fix/G8L-269-minimap-v3b (from e3fc1eb6). Fix review1 findings (2 MAJOR + MINORs/NITs) and local vitest test-tooling-protocol 2 failures; keep V3B look the user approved (big, borderless, tree fills frame, markers/buttons/ring/compass). Local commit only; no push/PR/deploy/restart/DB.
+
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T22:23:09.3335201+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run
+
 ## 2026-10-15T22:22:57.8266965+08:00 | G8L-269 | REVIEW RESULT NOT CLEAN e3fc1eb6
 
 G8L-269: REVIEW RESULT NOT CLEAN V3B minimap head e3fc1eb613465a8dbe427d30a38a6c1a5b402391 (closes REVIEW START 8202b9ba). claude-sonnet-5-5 medium via Claude Code CLI: 2 MAJOR (zoom desync: tree bg/frame painted full-canvas while markers follow zoomed viewportRect; image load retried every live tick on decode failure), MINOR: layout class keyed on map not image-ready, 2px stroke hides route dots, hardcoded crop distorts aspect, PNG no-store + missing from web-asset-classification/release-preservation lists, global :has() grid overrides/100vw overflow risk; NIT: global drawExistingFrame, duplicate smoothing/fill. Local CI: vitest player-tooling test-tooling-protocol.test.ts 2 failed (G8L-184 protocol); others pass. Full text: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run\review1.json. Next: fix round.
