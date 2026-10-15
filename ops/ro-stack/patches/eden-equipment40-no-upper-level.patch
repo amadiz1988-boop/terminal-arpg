@@ -7,7 +7,7 @@ index f62afe8..0fa25d1 100644
  	return;
  S_Quest3:
 -	if (BaseLevel < 50) {
-+	if (BaseLevel >= 40) {
++	if (BaseLevel < 50) {
  		mes "You are on the third step of course A.";
  		mes "This course is called 'Conquer Orc village!'.";
  		mes "Let me see...";
