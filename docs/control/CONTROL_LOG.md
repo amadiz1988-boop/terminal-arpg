@@ -1,3 +1,8 @@
+## 2026-10-15T23:20:06.627+08:00 | G8L-211 | REVIEW RESULT g185-review-run Web PR #185 head 1bc84642 CHANGES_REQUESTED
+- G8L-211: REVIEW RESULT. Closes REVIEW START 1d82cb89. claude.exe claude-sonnet-5-5 medium (EXIT 0, fresh read-only context, hidden window): 0H/2M/4L/2I. Tests run by reviewer: test-stat-command-reconciliation 14/14, test-pa-command-wakeup 14 PASS 1 SKIP.
+- M1 app.js:10551-10568/10695-10697: unknown outcome (network/5xx) projected forever; readback swallows 404 command_not_found -> phantom +1, queue slot held. Fix: after server wait window re-POST same commandId or roll back. M2 app.js:10690-10696: any 4xx (401/403/408/429/proxy 404) rolls back; only explicit reject should. L3 stat-command-queue.mjs:36-37: body characterId ignored, retry after character switch may hit new character. L4 delta attribution by queue order. L5 NaN charId with no character. L6 legacy path stale expectedRevision on parallel POSTs (SERVER_AGENT unaffected). I7 auth/ownership sound. I8 missing tests for M1/M2/L3/L5.
+- Posted as PR review 5535537242 (COMMENT; own PR). No merge, no deploy, no push. Next: author fix window for M1/M2 (+L3/L5), then fresh review. Report E:\codex-task-data\g185-review-run\REVIEW.md. Full timestamp 2026-10-15T23:20:06.627+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:18:36.000+08:00 | G8L-105 | RESULT Life AFK rewards pushed / STOP
 
 Native fix/G8L-105-life-zeny=5d5e7e6d80ae56dcee9b1c53db9515dcf491b0dd；Web fix/G8L-105-afk-stats=a40743621ede48658c3430d82ee3b0e55631b047，兩遠端精確讀回PASS。Native只push分支、未開PR；Web沿用PR #184，說明與標題已更新，open/draft/merged=false。全專案進行中分支數未盤點；產品變更無未推送項目，既有scripts/__pycache__/未提交。
