@@ -80,6 +80,8 @@ test('catalogEntry 20516 / 20521 and Native inventory projection permit equipmen
       inventoryIndex: 7, inventoryGeneration: 40, amount: 1, equipMask: 0, identified: true }] }, 0)[0];
     assert.equal(projected.canEquip, true);
     assert.equal(projected.equippable, true);
+    assert.equal(projected.equipTarget, 8192);
+    assert.equal(projected.equipMask, 0, 'target slot does not imply the item is equipped');
   }
   assert.equal(context.catalogEntry(99999999), null);
 });
