@@ -1,3 +1,7 @@
+## 2026-10-16T01:53:03.468+08:00 | G8L-211 | START d1-group-rehearsal rollback rehearsal (same exes)
+
+G8L-211: START d1-group-rehearsal。D1 整組部署流程 E:\codex-task-data\d1-group\d1-group-deploy.ps1（map-server.exe＋char-server.exe 同一次 Native main build，一次備份、一次換檔、一次重啟：停 map（canonical task 的 graceful signal）→停 char（graceful signal）→換兩個 exe→起 char→用 GhostIslandRO-CanonicalMap 起 map；驗證 6901/6122/5122（新 build 加 39110）、重連次數、掛機；失敗整組走同一路徑換回）。現在做一次換回演練：備份目前 map 40095EAC／char 99B01C0B，用換回路徑把同樣的 exe 換回去、重啟、驗證，並用測試角色 150111 確認掛機能開。不部署新 exe。停機預估 <1 分鐘，遊戲未公開。Time: 2026-10-16T01:53:03.468+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:52:31.067+08:00 | G8L-257 | PUSH START fix/G8L-257-dashboard-group-upstream 141e0bfb + Web PR
 
 G8L-257: PUSH START g257-prereq（START f2a92248）。新分支 fix/G8L-257-dashboard-group-upstream head 141e0bfb（base main a6595320）：TEST_PLAYER_150111 alias、吸收 #192 重做郵件修正（57541e37 cherry-pick）、音量預設維持正式機 40/70、G8L-219 Native LOG 中文化＋test-g219-log-chinese.mjs。本機：vitest 305/305、相關 node --test 153/153、gacha 55 pass、lint exit 0；其餘失敗與 main 基準相同。一般 push 新分支，不 force。Time: 2026-10-16T01:52:31.067+08:00 (Asia/Taipei)。
