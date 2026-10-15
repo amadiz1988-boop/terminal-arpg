@@ -1,3 +1,9 @@
+## 2026-10-15T13:01:26+08:00 START G8L-171 gacha go-live: three separate single-item deploys (Native -> backend -> migration)
+- Order per 專案管家 13:00: (1) Native map-server built from merged Native main incl. e1ecff3c (G8L-235 #20) and 8f31a371; (2) backend gacha-transaction etc. from Web main; (3) DB migration, backing up only touched tables, restore on SQL failure.
+- Each item per skill-1791995287682, deployed and verified on its own: ports 3307/6901/6122/5122/8788 + health. Smoke decoupled; only real downtime rolls back. No hard kill mid-restart. Native build queues on native-build.lock.
+- DB backup uses the same method g255-backup-1045-run establishes (START 311a45f2). If backup is still blocked by 1045: do only the Native and backend items that need no DB write, stop before migration, report the blocker.
+- Each deploy item writes its own START before execution. Session: v162 gpt-6.1-sol ultra, serena off, folder g171-gacha-deploy-run (hidden). Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 13:01:02 UTC+8 | G8L-211 | START：Web PR120 一般 push d4802776
 
 實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。開始時間以本筆標頭實際寫入時間為準。
