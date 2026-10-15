@@ -1,3 +1,7 @@
+## 2026-10-15T17:51:37+08:00 | G8L-273 | NOTE 紀錄順序失誤：PR #167 的 Linear 留言比對應 CONTROL_LOG 推送早約 3 秒
+- PR #167 的 Linear 留言比對應的 CONTROL_LOG 推送早約 3 秒送出，違反「CONTROL_LOG 推送成功後才發 Linear」的順序。舊紀錄不改，以本 NOTE 更正。
+- 之後每則 Linear 留言都只在 clog-lf.ps1 回報推送成功（commit id）之後才送出。
+
 ## 2026-10-15T17:47:53.098+08:00 | G8L-112 | DEPLOY START G8L112-auction-20261015-A auction UI (World Tree G8L_HubAuction entry), single item, dashboard restart
 - Runner: Grok Bot executor (Codex Cli steward), orchestration model=claude-sonnet-5-5 effort=medium; candidate g112-restage-run author gpt-6.1-sol ultra, review claude-sonnet-5-5 medium REVIEW CLEAN, READY_TO_SWAP=YES. Full timestamp 2026-10-15T17:47:53.098+08:00. Authority: 專案管家 17:45 (first READY_TO_SWAP goes first; 171 still restaging, prod untouched).
 - Precheck: no open DEPLOY START (last G8L-211 RESULT 17:03:31), no open MERGE START (last G8L-273 RESULT 17:30:34), RESTART-LOCK.txt absent. main frozen until DEPLOY RESULT.
