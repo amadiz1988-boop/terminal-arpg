@@ -1,3 +1,28 @@
+## 2026-10-15T09:10:41+08:00 RESULT G8L-171 option (a) 08:58 follow-up: BLOCKED (2 findings), not READY
+- Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5, effort medium, launched hidden (coder3).
+- index.html:
+  - prod did not load /gacha-shell.mjs.
+  - Patch adds one line after line 1477 (kafra-ui): 1 added, 0 removed. Files: patched\dashboard\index.html, index.html.patch.
+  - SHA256: base 225F2F0D16938EA62B08B96B952BD38B6266A5C9A013BEA49E05A1572C203682, patched 6E253181192107543EAB77CB66C2DB759DFF529F64DDFEF0812FEE7B9762656D.
+- Costume: EXPOSED on the Web side; nothing changed.
+  - gacha-transaction.mjs:23-24 accepts the 6 costume machineIds.
+  - app.js:92/292-297 renders a tab per pools.machines entry.
+  - gods/pools.json and gods/manifest.json:46-161 list head_top_a, head_top_b, head_mid, head_low, multi, garment.
+  - GACHA_POLICY (gacha-client.mjs:7-15) has no costume/enabled key.
+  - Closure depends only on Native publishing canDraw:false (Native gacha_policy.json costume.enabled:false).
+- Blocker: the patched dashboard.mjs fails closed with flags ON.
+  - Prod jobChangeReaders.readLive (dashboard.mjs:2924-2927) does not return charId, while gacha-read-model requires live.charId; main returns charId.
+  - Result: GET /api/gacha gives native.available:false, and draw returns 503 GACHA_NATIVE_CONTRACT_PENDING.
+  - Proposed pure-addition fix, NOT applied: a separate gachaReaders object with a readLive that returns charId, used only at the gacha call sites.
+- Throwaway flag-ON run, using a boot copy with a test-only one-line charId change (patched\ untouched):
+  - Isolation: MariaDB 127.0.0.1:33994, node 127.0.0.1:8899, RO_RUNTIME_MODE=isolated-test, 0 connections to 3307; /api/health never called.
+  - Draw refine x1 returned 202 QUEUED, then CONFIRMED (currency 20->15, item 7619 +1, gacha_week 0->1, revision 10->11).
+  - Redeem card 4001 x2 returned 202 QUEUED, then CONFIRMED (card 3->1, currency 15->17, revision 11->12).
+  - Simulated with no Native running: hub live status and heartbeat, live_gacha snapshots, and the Native process_gacha DB effects plus receipts (written via SQL).
+  - Flags OFF afterwards: draw and redeem returned 503 GACHA_DISABLED.
+  - Cleanup: processes stopped, datadir deleted.
+- Decisions needed from 專案管家: (1) approve the readLive charId pure-addition fix; (2) accept or close the Web-side costume exposure.
+
 ## 2026-10-15 09:08:14 +08:00 | G8L-197 | g197-krm-check-run START KRM 額外失敗交替查證
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-krm-check-run，依本 run launch-v162.ps1 核對。
