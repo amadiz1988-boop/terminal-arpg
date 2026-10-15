@@ -1,3 +1,7 @@
+## 2026-10-15T15:33:26+08:00 NOTE G8L-261 悲憫 = Soul Linker; table gap filled
+- Gap filled: 「悲憫」 = Taekwon's second 2nd-class besides Star Gladiator = Soul Linker, rAthena Job_Soul_Linker (job id 4049). Prod conf/msg_conf/map_msg.conf:642 "618: Soul Linker", map_msg_chn.conf:587 "618: 悟靈士" (prod has no literal 悲憫; mapped by elimination since Taekwon only branches to SG 617 / SL 618), db/re/job_stats.yml:2870 Soul_Linker.
+- 悲憫 2nd box: 1610 Arc Wand ×1 (Lv24, Jobs incl. SoulLinker E:13246, shop S:112). 1st box unchanged (2405 + 4 Eden armor + 60000×5). Box item IDs remain open. Read-only. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:33:18+08:00 NOTE G8L-197 #132 acceptance uses jobtest_ after 260
 - #132 Rainbow Bridge live acceptance (supply needed / not needed) will use a fresh jobtest_ character after G8L-260 starter kit is live (8,888 Zeny), per 專案管家 15:31. Not 150111. Box browser, screenshots. MERGE START only after CLEAN + acceptance. Runner: Grok Bot executor subagent.
 
