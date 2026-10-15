@@ -1,3 +1,12 @@
+## 2026-10-16 07:52 CST — G8L-211 PR 取代核對（Web #176 / Native #47）
+
+唯讀比對後：
+
+- **關閉 Native #47**（`fix/G8L-211-B-live-status-push`，分支保留）：211-B 在 start/stop farm 確認成功後強制 `export_runtime_live_status` + `pa_wake::notify_result`。main 已含 Native #50/#51；同點改呼叫 `notify_confirmed`，`notify_confirmed_impl` 同樣強制 live export 並走 pa_notify TCP hub。相對 main ahead 1 / behind 35，屬舊基底重複修正。PR 留言已寫原因。
+- **保留 Web #176 開啟**（`fix/G8L-211-log-confirm-order`）：主題是 211-LOG（LOG 僅顯示新確認、重播時間排序），不是 #205（notify-web SSE）或 #211（position snapback）。相對 main 仍有 8 檔獨立變更（含 `player-gameplay-log.mjs`、`test-log-confirm-order.mjs`、`native-log-presentation.js`），未被 #205/#211 覆蓋。
+
+執行：Grok Bot（executor），依專案管家核對指令。
+
 - 2026-10-16 07:50:39 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r9 fix/G8L-257-gacha-x2 997a8b87→a75d0505（fast-forward；ALREADY_ON_TARGET_MAP 與確認未排入的 PLAYER_STATE_UNAVAILABLE 清本次標記）。非 main、非 force。
 
 ## 2026-10-16 07:50:28 (UTC+8) G8L-112 NOTE PR #212 merge authorization wording
