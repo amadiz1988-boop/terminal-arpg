@@ -1,3 +1,7 @@
+## 2026-10-15T16:40:31+08:00 START G8L-269 主題背景方案 A 套用到全部角色主題
+- 使用者 16:39 選定方案 A（艾莉絲），並要求所有角色主題（洛琪希、艾莉絲、希露菲、妓神）一起套用：遮罩變薄（72%→42%→0%，底色 26%）、圖改 top 對齊、手機稍微右推；必要時依主題調整錨點，讓臉落在正確位置。只改 game-glass.css。
+- 分支 fix/G8L-269-theme-bg-optionA，commit 以「G8L-269: 」開頭。實作與 review 都用 claude-sonnet-5-5 medium（review 另開新 session，prompt 內含禁讀正式機目錄）。每個主題拍手機（行動模擬）與桌機的改前／改後截圖，個別存成完整大小的圖，放在 box /workspace/alice-theme/optionA-all/。寫 MERGE START 後回報，不合併、不部署。執行：Grok Bot executor subagent。
+
 ## 2026-10-15T16:39:07+08:00 MERGE START G8L-251 Web PR #160 BG recipients contract doc
 - model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:39:07+08:00。審查 model=claude-sonnet-5-5 effort=medium fresh-context，Claude Code session 17a45943-368d-492f-8cc5-f24e0f9ed26e，VERDICT: CLEAN，exit 0，modelUsage 僅 claude-sonnet-5-5；四項補充 finding 皆 NO_FIX 並附理由。
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/160，base main 3548b5900c297058862526686abed36bcf54f3f7，head 6b498c671465ea7bcac60d889bc8d06fd54515f5，branch docs/G8L-251-bg-recipients。
