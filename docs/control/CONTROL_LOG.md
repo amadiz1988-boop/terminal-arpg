@@ -1,3 +1,17 @@
+## 2026-10-15T18:20:01.245+08:00 | G8L-112 | PUSH START Web entry phase fix
+- G8L-112: PUSH START。author=gpt-6.1-sol effort=ultra，本次 full timestamp=2026-10-15T18:20:01.245+08:00，docs/logging=claude-sonnet-5-5 medium。
+- Branch `fix/G8L-112-world-tree-entry-phase`，head commit `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`（接在 `07fc90cce1472b5aa3c6fbde9765acc3752903e2` 之後，兩個正常串接 commits），base `2097db89bcb3b99dddd773918f074b5bd1f0f116`。
+- 動作：正常 push 該分支，然後開 Web PR。
+- 測試（分列）：targeted prod snapshot 30/30（before 26 pass 4 fail），exact Git commit 30/30，兩檔語法通過；舊 auction tool 14/14 supplemental；canonical g8l227-service-entry-regression 命令 1 為 32 pass 0 fail 0 skipped，命令 2 exit 0。
+- Review：PATCH_REVIEW CLEAN（technical，artifact 補查，fresh session 直接讀 E 槽 stage 與 snapshot），3 項 NO_FIX，無功能 finding。
+- Checker：使用 g271-reintegrate-run/wt（HEAD `9a32d86b`，含 base）的 canonical checker 與 registry，registry 本身 PASS；對本 debug-report 的 checker 結果 PENDING，待執行。初次失敗來自舊 Web HEAD `80457695` 的過時 registry，屬舊 checkout 診斷失誤，不是新 main 失敗。
+- Prod swap 僅 2 檔：`dashboard/auction-shell.mjs`、`dashboard/poc/auction-v1/live-bootstrap.mjs`。
+- G8L-171 DEPLOY RESULT 尚待（以目前 run 資料為準）。push 與 PR 不是部署，READY_TO_SWAP NO。
+- No prod writes / restart / deploy / main push / force / rebase / gh pr merge。
+- 發佈順序：clog push 成功後，同一原文貼到 Linear，再執行 product push。
+
+READY_TO_SWAP NO
+
 ## 2026-10-15T18:18:52+08:00 | G8L-211 | START latency before/after measurement (push vs polling)
 - Claude Cli 管家; worker claude-sonnet-5-5 effort=medium (hidden WMI, --strict-mcp-config, < NUL); dir E:\codex-task-data\g211-latency
 - Scope: read-only. Before = 211 stage/review baseline or pre-211 polling interval; After = prod log / event timestamps since 2026-10-15T17:03:31+08:00. No prod file change, no DB 3307, no 8788, no /api/health, no login, no credentials.
