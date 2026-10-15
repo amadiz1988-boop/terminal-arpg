@@ -1,3 +1,6 @@
+## 2026-10-15T15:52:38+08:00 MERGE RESULT G8L-251 Native PR #37 (ghost-island-rathena) 公會聊天跨 map-server 送達：已合併
+- Merge commit e0469db1，head 3509fa01。結案 MERGE START ba4521de（Linear 532e8908）與 START a6523560。旗標（Web PA_NATIVE_GUILD_CHAT_ENABLED）維持關閉；未部署，實測 NOT_RUN。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:52:29+08:00 MERGE RESULT G8L-245 Web PR #150 (terminal-arpg) 聊天上線整合驗收清單：已合併
 - Merge commit 801908fe，head 9e6b0c49。結案 MERGE START 1b930a2e（Linear 1046e40e）。只有文件，未部署、無正式機變更。Runner: Grok Bot executor subagent。
 
