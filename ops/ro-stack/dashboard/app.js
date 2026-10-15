@@ -11280,6 +11280,9 @@ if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
   }
 };
 $('#start').onclick = () => act('start');
+// G8L-267: the bottom 角色自主 entry point stays hidden unless this flag is true.
+const SHOW_CHARACTER_AUTONOMY_BUTTON = false;
+$('#stop').hidden = !SHOW_CHARACTER_AUTONOMY_BUTTON;
 $('#stop').onclick = () => act('stop');
 $('#canaryClaim').onclick = () => void actCanary('claim_agent');
 // G8L-212: only these two maps zoom, each inside its own window; the page stays locked.
