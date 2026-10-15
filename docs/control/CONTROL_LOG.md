@@ -1,3 +1,9 @@
+## 2026-10-15 11:29:51 +08:00 | G8L-211、G8L-171 | START runtime-sentinel 改為 Detect（只偵測不終止）
+- 使用者 11:25 親自核准（「上線，防護也關」）；目的：G8L-211／G8L-171 直接在正式機實測，只用 is_test 角色。
+- 作法：排程 GhostIslandRO-RuntimeSentinel 參數 -Mode Enforce → -Mode Detect，重啟該排程（PID 3052 結束）。腳本不改，其他不動。
+- 備份：ro-stack/deploy-backups/G8L211-sentinel-detect-20261015-1130/prev/（排程 XML＋runtime-sentinel*.ps1）。一鍵換回：powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/Administrator/ghost-island-production/ro-stack/deploy-backups/G8L211-sentinel-detect-20261015-1130/restore-enforce.ps1
+- 執行者：Codex Cli 管家（Grok Bot executor subagent）。
+
 ## 2026-10-15T11:29:44+08:00 MERGE START G8L-243 Web PR #125 (terminal-arpg), head 2c629a245d3756015e9d7482969e8428ed1467cf, base main c69eb23e (branch already contains a normal merge of c69eb23e). Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-243-chat-mobile-keyboard. READY_TO_MERGE: author claude-opus-5-5 medium; review claude-sonnet-5-5 medium fresh context VERDICT CLEAN (3 Low); local CI after merging main: vitest 17 files/226 PASS, lint 0, test-player-chat-ready PASS(17). Known pre-existing failure on main c69eb23e itself: structure budget R5 app.js 11822>11811 (separate card).
 - Merge mutex: every earlier MERGE START has a RESULT (#122/#123/#124 at 11:17, #121/#112/Native #26 at 11:28); no merge in flight. Merge order #125 then #126. Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
