@@ -1,3 +1,6 @@
+## 2026-10-15T13:00:44+08:00 MERGE RESULT G8L-250 Native PR #28 (ghost-island-rathena) party chat receipt: MERGED as 8f31a371 (head 8f534b93), merged 12:59:54 UTC+8. Verified via GitHub connector.
+- Closes MERGE START 8b0fb332. No deploy in this step. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:00:36+08:00 MERGE START G8L-245 Web PR #136 (terminal-arpg) 聊天未讀數與系統訊息
 - Head 05ee1666（feat/G8L-245-unread-system）= 原 head 49a77857 + merge main 945137f8（衝突解決，Sonnet）+ merge main 231cccad（無衝突）+ dashboard.mjs 還原 main CRLF 位元組。對 main 8 檔 +467/-3；app.js 11650（上限 11811），未改 app.js/chat-channels.js。
 - 測試：test-system-message-contract 15、test-public-chat-contract 20、test-player-chat-ready 18、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN；同步後 delta 審查第一輪 CHANGES_REQUESTED（dashboard.mjs 整檔換行），修正後第二輪 VERDICT: CLEAN。
