@@ -1,3 +1,13 @@
+## 2026-10-15 14:44:20 +08:00 | G8L-197 | PUSH START 修復 PR #145 Google SQL 過期斷言
+
+model=gpt-6.1-sol effort=ultra；依本窗 launch-v162.ps1 實際啟動參數。run=oauth-303-spec-run；branch=fix/G8L-197-oauth-303-spec；exact HEAD=d5a6b0c1cb66ff1596391d92843082f6984a980b；前版 HEAD=16145759cb3b18089c5484cb400426d39ab15f68。準備一般 push 至同一分支；產品分支 push 尚未執行。
+
+依 DECISIONS.md 14:35，只修 scripts/test-google-oauth-account.mjs:118，改驗證現行 ensureGuardedColumn(sql, 'oauthIntent') 呼叫。本輪 1 檔 +1/-1；PR 累計 4 檔 +13/-4，僅文件與測試。原 wt 的 G8L-254 修改保留，使用本窗 repair197 獨立 clone；共用 control-log 曾呈現未提交修改，保留並使用本窗 log197 clone，仍只經 E:/codex-task-data/clog-lf.ps1 最上方新增並一般 push。沒有新增 git worktree。
+
+本機完整 OAuth 三檔 36/36 PASS、web-auth-session 與 web-auth-throttle 14/14 PASS；structure budget、staged structure budget、git diff --check 全 PASS。指定 source auth 16/16 的命令正在核對，尚未宣稱該數字完成。原始輸出在本窗 evidence。下一步一般 push、fresh context claude-sonnet-5-5 effort=medium 複審到 CLEAN，重新 MERGE START 取代 e646fedb，再寫 RESULT.md 停止；本筆尚未宣稱複審完成。
+
+不接 G8L-254、不做新手測試、不讀機密、不連線 DB、不改 root/test 使用者、不終止其他程序、不開可見視窗、不合併、不部署；不推 main、不 force push，Hosted CI 不作 gate。
+
 ## 2026-10-15T14:44:09+08:00 NOTE G8L-258 升為最優先＋RESTART-LOCK 順序更新（專案管家 14:43）
 - 原因：新玩家完全無法掛機。G8L-258 排在轉蛋（G8L-171）和 G8L-231 前面。
 - RESTART-LOCK 新順序：正在進行中的 g197／g211 換檔先安全完成（不打斷、不硬殺）→ G8L-258 → 轉蛋 G8L-171 → G8L-231。其他 run 取 RESTART-LOCK 前要先看這筆。
