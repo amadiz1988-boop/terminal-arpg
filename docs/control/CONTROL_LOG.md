@@ -1,3 +1,7 @@
+## 2026-10-16T03:35:49.546+08:00 | G8L-257 | START charregnum-innodb
+
+G8L-257: START charregnum-innodb。專案管家 03:34/03:35：新 char (f798607) stderr PA_ATOMIC_ENGINE_REJECTED table=char_reg_num engine=MyISAM、PA_ATOMIC_SAVE_DISABLED。僅備份 ragnarok.char_reg_num（148 rows）→ ALTER TABLE char_reg_num ENGINE=InnoDB → detached 重啟 char（map 不動）→ 確認兩行 stderr 消失、150111 存檔 SELECT 驗證。失敗則先驗新 map+舊 char，再僅換回 char。Start time: 2026-10-16T03:35:49.546+08:00 (Asia/Taipei)。
+
 G8L-257: PUSH START Native test-only branch fix/G8L-257-stale-native-tests, head f6e15bbde371da349647087afd77e4952d02cd55, base d3d079043d3acf1b0f8080fd6ceb6a5676319d9e. Local normal-priority results: restart 41/41 PASS; recovery fixture and source PASS; gacha 11/11 PASS. Exactly 3 test files. Create PR only; no merge or deploy.
 
 ## 2026-10-16T03:35:34.555+08:00 | G8L-257 | DEPLOY START IDX-20261016-033534 ro-asset-index items.json+equipment.json from main 263dd147
