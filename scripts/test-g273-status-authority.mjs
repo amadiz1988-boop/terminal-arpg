@@ -163,3 +163,33 @@ test('M1 hub navigation keeps 補給中 across lean/full polls and every interes
     }
   }
 });
+
+test('full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears', async () => {
+  const trip = [
+    ['IDLE', 'ACCEPTED'], ['NAVIGATING', 'HUB_TRAVEL'],
+    ['IDLE', 'STORING'], ['IDLE', 'STORED'],
+    ['AUTO_FARM', 'SELLING_AND_BUYING'], ['IDLE', 'RETURN_PENDING'],
+    ['RETURN_TO_FARM', null],
+  ];
+  for (const agentMode of ['AUTO_FARM', 'PERSISTENT_IDLE']) {
+    for (const interest of Object.values(observation.ObservationInterest)) {
+      for (const view of ['lean', 'full']) {
+        for (const [runtimePhase, stage] of trip) {
+          const live = createLiveStatusView({ resident: true, ageMs: 0, runtimePhase,
+            agentMode, targetRules: stage ? { _pendingFarmSwitch: {
+              kind: 'farm', stage, targetMap: 'prt_fild08' } } : {} });
+          const result = await state({ ...base, runtimePhase: live.phase,
+            supplyPhase: live.supplyPhase }, { interest, view, active: false,
+            controllerMode: agentMode });
+          assert.equal(result.running, true, `${agentMode}/${runtimePhase}/${stage}`);
+          assert.equal(label(result), '補給中', `${agentMode}/${runtimePhase}/${stage}`);
+        }
+        for (const phase of ['AUTO_FARM', 'IDLE']) {
+          const done = await state({ ...base, runtimePhase: phase, supplyPhase: null },
+            { interest, view, controllerMode: phase === 'IDLE' ? 'PERSISTENT_IDLE' : 'AUTO_FARM' });
+          assert.equal(label(done), phase === 'IDLE' ? '待機中' : '掛機中');
+        }
+      }
+    }
+  }
+});
