@@ -1,3 +1,16 @@
+## 2026-10-15T15:12:46+08:00 | G8L-251 | NOTE review Web #148
+Web PR #148 exact head=06572cef1be3765cc51827c908fbb12b34f37108 (base main 2f682e09). Fresh-context claude-sonnet-5-5 medium review (Claude Code, modelUsage confirmed sonnet-5-5 only, session 83ddc5b2-b818-4d50-80c8-c30a45d8eec4, exit 0). Prompt included the ban on reading production directories, plus no prod DB 3307, no 8788 and no /api/health.
+VERDICT=CLEAN (H0/M0/L3).
+- Flag gating OK: GUILD_CHAT_NATIVE_RECEIPT is true only when PA_NATIVE_GUILD_CHAT_ENABLED==='1', default false. normalizePublicChatRequest returns 501 when off. social_guild is excluded from enabledChatActions/selectPublicChatFeed when off. The UI fails closed. A raw queueOwnershipCommand gets 422.
+- Dedupe OK: the feed dedupes by commandId. Native guild uses guild_send_message (not intif_broadcast2), so there is no system-message mirror and nothing that can appear twice.
+- Unread OK: chat-unread.js untouched, keyed generically by data-chat-channel. Own/pending/error rows are skipped. Rate bucket is chat_guild.
+- Tests: test-public-chat-contract PASS 33, test-player-chat-ready PASS 24, test-system-message-contract PASS 20. test-chat-channels-ui and test-social-chat need live credentials and were not run.
+- dashboard.mjs: 7/7-line change, no whole-file EOL churn. app.js 11588 lines (<=11811).
+L1 dashboard.mjs:12665: guild has no mirror suppression (correct, since guild does not broadcast). Suggest a one-line comment or test noting this.
+L2 chat-channels.js:87: the UI hint slightly overstates delivery. Native guild receipts only reach members on the same map server.
+L3 test-public-chat-contract: the flag=false assertion relies on the env var being unset (same as the global pattern).
+No merge, deploy or code push. PRODUCTION_TOUCHED=NO. Report: E:\codex-task-data\g-rev148-36\REPORT-148.md.
+
 ## 2026-10-15T15:11:56+08:00 | G8L-117 | START g-afklog38
 使用者定案掛機 LOG 主題漸層右緣回原設計：桌機 92/80/38%、手機 92/78/35%（#151 為 70%）。保留 #151 的提亮字色與 text-shadow，同步更新 tests/ops/afk-log-glass.test.ts。分支 fix/G8L-117-afk-log-38 自 Web main c7a2f497。實作與 fresh context 審查皆用 claude-sonnet-5-5 medium（兩個數字的小改）。附桌機與手機修改前後截圖。不部署。未碰正式機目錄、3307、8788、/api/health、憑證。
 
