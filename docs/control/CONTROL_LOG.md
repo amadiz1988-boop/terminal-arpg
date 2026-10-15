@@ -1,3 +1,10 @@
+## 2026-10-15 14:58:38+08:00 G8L-239 MERGE START Native #36（表情 Native 收據）
+- PR: ghost-island-rathena #36 feat/G8L-239-emotion-receipt → main，head f782ed97435c79c6c1941efd7bda6c12a3b53eb6，base 480c377a。
+- 內容：social_emotion 接受後寫 pa-emotion-v1 回條（AREA_SIZE 收件人，≤128，含發送者），對應 Web parseEmotionReceipt。
+- 驗證：MSBuild Release x64 完整編譯 exit 0（native-build.lock，/nodeReuse:false），map-server SHA 5f3a9a48…；harness public 32/party 18/system-message 21/whisper 26/guild 22/voice 31/emotion 21、Test-PaCommandContract 890 全 PASS。
+- 審查：claude-sonnet-5-5 medium VERDICT: CLEAN（g239e\code\NREVIEW.md）。
+- Web EMOTION_NATIVE_RECEIPT=false 維持，待本 PR 上線＋prod is_test 實測後另開變更。Native 實測 NOT_RUN。不部署；請專案管家合併。
+
 ## 2026-10-15T14:57:45+08:00 VERIFY G8L-239/G8L-241 Native main 480c377a 完整編譯＋離線測試（補 #31、#32 只跑離線 harness 的缺口）
 - MSBuild rAthena.sln Release x64 /m:2 /nodeReuse:false（native-build.lock）：exit 0、0 error（147 C4819 既有警告）。map-server.exe SHA256 BEB61FA08337C68EAE516C048F888249259055196410543B6788DD04A1E86142。persistent_agent.cpp 每個 process_social_command／*_chat_receipt 只有一份定義。
 - Test-PaCommandContract.ps1 890 PASS；聊天 harness public 32、party 18、system-message 21、whisper 26、guild 22、voice 31 全 PASS；其餘 test-*.py 大多 PASS（gacha-native 5605、combat 103 等）。
