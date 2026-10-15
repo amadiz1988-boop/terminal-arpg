@@ -1,3 +1,9 @@
+## 2026-10-15 12:21 +08:00 | G8L-197 | START 補記 世界樹 Live smoke 重跑 g197-smoke-run2
+- 補記：本輪實際開始時間 2026-10-15 11:52:12 +08:00（以 g197-smoke-run2/STARTED_AT.txt 為準）。
+- 模型：v162 sol-ultra（Codex CLI 0.162.1）；工作目錄 C:/Users/Administrator/.codex/worktrees/g197-smoke-run2。
+- 範圍：正式機 is_test=1 測試角色跑世界樹／彩虹橋／野外回程 smoke；不部署、不回滾、不改 DB。結果已在 12:10:21 RESULT 記錄。
+- 補記者：Codex Cli 管家（Grok Bot executor subagent），依專案管家 12:11 指示。
+
 ## 2026-10-15 12:13:51 UTC+8 | G8L-231 | START #121 單項部署與一次地圖 30 秒實機驗收
 
 執行者：Codex Cli 管家 → g231-live-accept-run；launch-v162.ps1 設定 model=gpt-6.1-sol effort=ultra cli-0.162.1，服務端模型未獨立量測。
