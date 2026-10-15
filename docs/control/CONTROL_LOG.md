@@ -1,3 +1,13 @@
+## 2026-10-16 07:23:08 (UTC+8) G8L-257 RESULT auction fix: manifest 200; auction 1280/390 PASS except buy N/A; whisper + voice FAIL (capability off)
+
+Deploys: item2b restart-dashboard 06:57:44 ok (dashboard 30404) but manifest still 503: prod lacked docs\project-control\world-tree-auction-v1-private-assets.json, which Resolve-AuctionAssetRoot requires. item2c (START 06:59:32) added that one file whole from Web main b0fe4a84 (blob 2ff36f29, new file; rollback = delete) + restart-dashboard 06:59:46 ok=True 3.1 s. Now dashboard 25832, /api/health 200, UDP39111 owner 25832, state-sse-rollout.json still enabled/delta, no asset-root warning, logged-in /api/auction/assets/manifest.json 200 on both widths.
+Test (Playwright bundled Chromium 156, fresh temp profile, 150111 only, 07:04-07:23). Screenshots: C:\Users\Administrator\step5-runs\auction-full-070400, auction-full3-071307 (1280), auction-full4-071703 + auction-full5-071953 + auction-search390-072241 (390).
+1280: enter 4.3 s PASS; World Tree entry 2.2 s PASS; background sin-5-lust.mp4 playing (readyState 4) PASS; list red potion x1 @1 Z PASS 1.0 s (cmd 2460cb3d CONFIRMED); search PASS; buy N/A (market has no other seller's listing; only 150111's own); mail tab shows only mail PASS; close 0.2 s PASS; AFK-map entry 4.8 s PASS (+ background PASS).
+390: enter 3.8 s PASS; World Tree entry 1.1-2.4 s PASS; background PASS; list PASS (own listings 1 -> 2; zeny 14,696 -> 4,696 = two 5,000 Z fees); search PASS; buy N/A; mail tab only mail PASS; close 0.15 s PASS; AFK-map entry 4.5 s PASS.
+FAIL whisper + voice (both widths): /api/social capabilities privateText outbound=false reason CAPABILITY_NOT_NATIVE, voice=false; #voiceRecord disabled; chat input locked in whisper mode; GET /api/social/voice-feed 401. Native conf now admits social_whisper/social_voice, but the dashboard still reports no native capability. Not fixed; needs a decision/card.
+Notes: 150111 now has 2 open listings (red potion 1 Z each) and 4,696 Z. AFK stop returned 409 nothing_to_stop (AFK already off). Test harness login/out only; no GM, no DB writes.
+Correction: the 06:56:45 item2 RESULT entry shows a garbled name; it should read "needs 專案管家 decision".
+
 ## 2026-10-16 07:13:06 (UTC+8) G8L-211 NOTE Native PR #34 closed (draft, branch fix/G8L-197-supply-capacity-preflight kept); Web PR #211 opened
 
 專案管家 07:12: close Native #34 with the reason 「讓位給 211，之後重開」 (PR comment posted). #132 untouched. Web PR #211 opened from fix/G8L-211-position-snapback (Claude, head 3c3893b0, base b0fe4a84, 5 commits). Next: dual Sol 6.1 Ultra review (logic/perf) in the 211 window.
