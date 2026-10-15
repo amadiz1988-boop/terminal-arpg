@@ -1,3 +1,10 @@
+## 2026-10-15T22:23:57.5098195+08:00 G8L-257 PUSH START
+- Run: g257-adopt-run; author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); reviewer model=claude-sonnet-5-5 effort=medium (Claude Code CLI, fresh context), review-2 exit=0, VERDICT=CLEAN.
+- Branch: fix/G8L-257-adopt-web; head=25644214923b35e80b8d281bc4c22f4dcd6ccedb; base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; target=amadiz1988-boop/terminal-arpg main.
+- Exact 13 adopt-to-main files only; source/classify and committed Git blob SHA256 match 13/13. Structure budget, active entrypoint, expanded first job, PowerShell parse, four patch syntax parses, YAML and PNG decode PASS. Raw diff --check exit 2 on preserved source whitespace; 7/7 review observations NO_FIX. Large PA patch review is structural/reference sampling, not Native runtime proof.
+- Normal product push and own PR: 尚未執行，將於本 START 及 identical Linear comment 成功後執行。No force push, main push, merge, deploy, restart, Production/DB write. Four Native baseline failures remain recorded maintenance only.
+- Next: normal push branch, create one Web PR to main, record PR/head and RESULT with identical CONTROL_LOG/Linear text. Remaining 60 insufficient-data files remain out of scope.
+
 ## 2026-10-15T22:23:44.327+08:00 | G8L-171 | MERGE START Web PR #178 head 3a66e499 (gacha/auction X 回世界樹、拉霸音效光珠、資源版本化、報價原因)
 G8L-171: MERGE START Web PR #178 https://github.com/amadiz1988-boop/terminal-arpg/pull/178，branch fix/G8L-171-gacha-bugs，head 3a66e4999a37de185f23bc10b64205c59d0b1755，base main 05ecaef9。Full timestamp 2026-10-15T22:23:44.327+08:00 (Asia/Taipei)。
 - Review: claude-sonnet-5-5 medium CLEAN（RESULT bec57988），只有 2 個 LOW。
