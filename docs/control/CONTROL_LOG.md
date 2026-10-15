@@ -1,3 +1,7 @@
+## 2026-10-15T23:56:19.255+08:00 | G8L-112 | PUSH START #187 move skill-point scenario from #189
+
+G8L-112: PUSH START。Web 分支 fix/G8L-112-admission-test（#187 head 09160772）：一般 commit 加入 ops/ro-stack/tests/prod-accept/scenarios/skill-point.json（取自 #189 head 9b36fcce，內容不變），一般 push，不 force、不 merge。之後關 #189 並指向 #187。Executor（Codex only）。Time: 2026-10-15T23:56:19.255+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:51:16.373+08:00 | G8L-211 | PUSH START g211-impl step 3 Native feat/G8L-211-pa-notify 2121363 + PR
 
 G8L-211: PUSH START。Native ghost-island-rathena 分支 feat/G8L-211-pa-notify head 2121363（base main 2484e10）：新增 persistent_agent_notify.hpp、persistent_agent_notify_tcp.hpp、test-pa-notify.cpp、Test-PaNotify.ps1；旗標 PERSISTENT_AGENT_NOTIFY_ENABLED 預設關、未接線；測試 PA_NOTIFY_CHECKS=164 FAILED=0（3 次）。即將 push 分支並開 Native PR，不 merge、不部署。D1：Native/Web 程式已能讀 PERSISTENT_AGENT_WAKE_PORT=39110，由 Codex 隨含 #42/#43/#49 的 main exe 一起設定，不另開 PR；Web 分支 feat/G8L-211-d1-wake-port（202e4a1b）僅留本機。Time: 2026-10-15T23:51:16.373+08:00 (Asia/Taipei)。
