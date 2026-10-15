@@ -1,3 +1,8 @@
+## 2026-10-15T11:13:53+08:00 RESULT G8L-242 分支已推、第 2 輪 review CLEAN；PR 因 open-PR 上限 10 排隊中，未開
+- Branch: test/G8L-242-chat-contract-behavior，head f1eecf7144e0bcac51562e8463d626390ada0491（base abcd4556）。test-public-chat-contract.mjs 改測行為（17 checks），dashboard.mjs +5/-3 抽出 buildAgentCommandInsertSql（模板逐字不變）。
+- Author: claude-sonnet-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，第 1 輪 CHANGES_REQUESTED（2 Medium 3 Low），修正後第 2 輪 VERDICT CLEAN。
+- 本機 CI：npm test 225/225、lint 0、structure budget PASS、test-public-chat-contract PASS(17)、test-player-chat-ready PASS(16)。注意：與 G8L-240 都改 test-public-chat-contract.mjs，後合者需 rebase。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T11:13:18+08:00 MERGE START G8L-238 Web PR #122 (terminal-arpg), head 1a8796c535ddae22f9a5c2b7452415e9118cd453, base abcd4556 (main now 4c6ea576). Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-238-chat-unwired-channels. READY_TO_MERGE: author claude-opus-5-5 medium; review claude-sonnet-5-5 medium fresh context VERDICT CLEAN (3 Low, no change needed); local CI structure budget PASS, npm test 225/225, lint 0, test-player-chat-ready PASS(17). test-public-chat-contract is a pre-existing failure (G8L-242). GitHub CI not relied on.
 - Merge mutex: open STARTs G8L-231 #121 (11:00:06) and G8L-198 (10:54:03) have no RESULT line, but the connector no longer lists #121, #112 or Native #26 as open, so no merge is in flight. The G8L-236 #117 MERGE START is being written in parallel by another runner; both STARTs open together is approved by 專案管家 (11:12). Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
