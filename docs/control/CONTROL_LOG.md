@@ -1,3 +1,7 @@
+## 2026-10-16T01:28:57.222+08:00 | G8L-257 | NOTE disk precheck exception (file-swap-only deploys)
+
+G8L-257: NOTE。專案管家 01:28 核准磁碟前檢例外：不清空間、不刪檔。僅換檔、無 DB 寫入的部署，新門檻為可用空間 ≥10 GiB 且 ≥ 備份大小 10 倍。適用 dashboard 整組部署。Time: 2026-10-16T01:28:57.222+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:26:11.907+08:00 | G8L-171 | MERGE RESULT Web PR #194 merged, main a6595320
 
 G8L-171: MERGE RESULT Web PR #194 head 400131c0 已合併（cursor-github merge_pull_request），main 90adac37 -> a6595320。未部署；時裝穿脫隨 dashboard 整組上線，上線後以測試角色 150111 實測穿脫。Time: 2026-10-16T01:26:11.907+08:00 (Asia/Taipei)。
