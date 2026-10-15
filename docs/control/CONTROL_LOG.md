@@ -1,3 +1,7 @@
+## 2026-10-16 07:13:06 (UTC+8) G8L-211 NOTE Native PR #34 closed (draft, branch fix/G8L-197-supply-capacity-preflight kept); Web PR #211 opened
+
+專案管家 07:12: close Native #34 with the reason 「讓位給 211，之後重開」 (PR comment posted). #132 untouched. Web PR #211 opened from fix/G8L-211-position-snapback (Claude, head 3c3893b0, base b0fe4a84, 5 commits). Next: dual Sol 6.1 Ultra review (logic/perf) in the 211 window.
+
 - 2026-10-16 07:11:12 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r7 fix/G8L-257-gacha-x2 79de11cf→7f25a7ec（fast-forward；停止明確失敗時不再永久拒絕同 requestId 自動回航）。非 main、非 force。
 
 ## 2026-10-16 07:10:58 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 3c3893b0
