@@ -1,3 +1,5 @@
+- 2026-10-16 05:05:26 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r4 fix/G8L-257-gacha-x2 e987399b→32c2aef2（等待 world-tree-return 載入再 click；自動回航不取代進行中傳送）。非 main、非 force。
+
 ## 2026-10-16 05:04:17 (UTC+8) G8L-257 DEPLOY RESULT auction extras PASS
 
 Files swapped 04:57:09 (stack.config.psd1 BC331260 = Web main, g8l_service_hub.txt 8CCF7F5E = Native main; backups E:\codex-task-data\deploys\G8L257-auction-extras-0457\extras-prev). Worker 51376 hung before restart-map (no child, map untouched); stopped 05:02 after confirming both swaps complete. Detached restart-map.ps1 05:02:33: map pid 33480 ready 05:02:46, offline 8.0 s; UDP 39110 + TCP 5122 by map 33480, char 33516 on 6122, /api/health 200; map stderr only the old groups.yml resetstat warning. 41-char snapshot by id 05:04: PASS 39 / FAIL 2 (150103, 150104 known), no regression. Gacha X hold can be released.
