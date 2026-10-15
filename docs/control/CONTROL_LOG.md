@@ -1,3 +1,7 @@
+## 2026-10-15T15:47:42+08:00 NOTE new card: 掛機面板掛機時間與擊倒數停在 0（戰鬥紀錄有擊殺）(專案管家 15:48)
+- Evidence: jobtest_onb1541 / jtonb1541 on prt_fild08, 15:44-15:47, 4 min AFK: combat log shows kills and zeny rising, but AFK panel stays 00:00:00 / 0 kills.
+- Opening a terminal-arpg Linear card (number added in the card comment; logged under G8L-258 since it was seen in the 258 acceptance run). Next: read-only trace of prod's panel data source + git history for the original counter source and the breaking change. No prod change, no PR yet. Deploy queued after #155. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:47:04+08:00 | G8L-117 | START g-afklog-ts
 專案管家回報：手機寬 390px 時掛機 LOG 時間戳最後一位被截掉（顯示 15:33:2）。分支 fix/G8L-117-afk-log-ts 自 Web main 801908fe。最小 CSS 修正（時間欄 min-width／white-space），加測試，390px 與桌機修改前後截圖。實作與 fresh context 審查皆 claude-sonnet-5-5 medium。合併後另做單項部署 C（patch 到正式現檔）。未碰正式機目錄、3307、8788、/api/health、憑證。
 
