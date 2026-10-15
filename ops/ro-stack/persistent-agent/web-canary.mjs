@@ -75,6 +75,20 @@ export const supplyCyclePhases = new Set([
   'RETURN_TO_FARM',
 ]);
 
+const m1SupplyTravelStages = new Set([
+  'ACCEPTED', 'SAVED_TOWN_TRAVEL', 'STORING', 'STORED',
+  'SELLING_AND_BUYING', 'RETURN_PENDING',
+]);
+
+function navigatingSupply(row) {
+  if (row.runtimePhase !== 'NAVIGATING' || row.agentMode !== 'AUTO_FARM') return false;
+  let rules = row.targetRules;
+  try { if (typeof rules === 'string') rules = JSON.parse(rules); } catch { return false; }
+  const pending = rules?._pendingFarmSwitch;
+  return !rules?._farmContinuationCancelled && ['farm', 'death'].includes(pending?.kind) &&
+    m1SupplyTravelStages.has(pending?.stage);
+}
+
 function parseTimestampMs(value) {
   if (value == null) return null;
   const text = String(value);
@@ -127,7 +141,7 @@ export function createLiveStatusView(row, { now = Date.now(), maxAgeMs = LIVE_ST
       : 'IDLE',
     supplyPhase: supplyCyclePhases.has(String(row.runtimePhase))
       ? String(row.runtimePhase)
-      : null,
+      : navigatingSupply(row) ? 'SUPPLY' : null,
     supplyItemId: toInteger(row.supplyItemId),
     supplyItemAmount: toInteger(row.supplyItemAmount),
     revision: toInteger(row.revision),

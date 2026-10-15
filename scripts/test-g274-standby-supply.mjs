@@ -1,0 +1,186 @@
+// Offline replay of the production adapters. No Dashboard startup, SQL or runtime.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import test from 'node:test';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createLiveStatusView, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
+import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+
+if (process.argv.includes('--json')) {
+  const run = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)],
+    { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 128 * 1024 });
+  console.log(JSON.stringify({ result: run.status === 0 ? 'PASS' : 'FAIL',
+    scope: 'OFFLINE_ADAPTER_REPLAY', output: run.stdout, error: run.stderr }));
+  process.exit(run.status === 0 ? 0 : 1);
+}
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+function fn(name) {
+  const start = source.indexOf(`async function ${name}(`);
+  assert.ok(start >= 0, name);
+  const end = source.indexOf('\n}', start) + 2;
+  return source.slice(start, end);
+}
+class HttpError extends Error { constructor(status, message) { super(message); this.statusCode = status; } }
+const account = { accountId: 1, characterId: 2 };
+const pending = { internal: true, kind: 'farm', stage: 'SAVED_TOWN_TRAVEL', targetMap: 'prt_fild08' };
+const live = (overrides = {}) => createLiveStatusView({ resident: true, ageMs: 0,
+  runtimePhase: 'NAVIGATING', agentMode: 'AUTO_FARM', targetRules: { _pendingFarmSwitch: pending }, ...overrides });
+
+test('M1 supply navigation is running and projects 補給中; normal navigation stays idle', () => {
+  const supply = live();
+  assert.equal(supply.supplyPhase, 'SUPPLY');
+  assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true, runtimePhase: supply.phase,
+    supplyPhase: supply.supplyPhase }), true);
+  for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
+    { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }])
+    assert.equal(live({ targetRules }).supplyPhase, null);
+  assert.equal(live({ agentMode: 'PERSISTENT_IDLE' }).supplyPhase, null);
+  assert.equal(live({ targetRules: { _farmContinuationCancelled: true,
+    _pendingFarmSwitch: pending } }).supplyPhase, null);
+});
+
+test('SQL live-status parser carries the same-revision Native supply rules', async () => {
+  const code = source.slice(source.indexOf('function parsePersistentAgentLiveStatusRow('),
+    source.indexOf('\nasync function readPersistentAgentLiveStatusView('));
+  let query;
+  const fields = [2, 1, 8, 1, 100, 100, 10, 10, 20, 'g8l_hub', 1, 1,
+    'NAVIGATING', 501, 0, 'SERVER_AGENT', 'SERVER_AGENT', 'ACTIVE', 'AUTO_FARM',
+    '2026-10-15 20:00:00', 0, 1, 100, JSON.stringify({ _pendingFarmSwitch: pending })];
+  const read = vm.runInNewContext(`${code}; readPersistentAgentLiveStatusRow`, {
+    sql: async q => { query = q; return fields.join('\t'); },
+  });
+  assert.equal(createLiveStatusView(await read(2)).supplyPhase, 'SUPPLY');
+  assert.match(query, /s\.revision\s*=\s*persistent_agent_live_status\.revision/);
+  fields[23] = '';
+  assert.equal(createLiveStatusView(await read(2)).supplyPhase, null);
+});
+
+function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM' } = {}) {
+  const commands = [], pendingRelocations = new Map([[2, { stage: 'WAIT_FARM' }]]);
+  const lifecycle = createFarmOperationLifecycle();
+  let revision = 8;
+  const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
+    instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({
+      serverAgentReadModel: true, inventory: [item] }), findInventoryEntry: rows => rows[0],
+    equipmentRestriction: () => null, farmOperations: lifecycle, pendingRelocations,
+    relocationRequests: new Set(), readPersistedRelocation: async () => null,
+    readAgentStateRow: async () => ({ revision, agentMode: mode }),
+    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+      agentMode: mode, revision, actions: { stopFarm: true }, actionBlockers: {} }),
+    queueCanaryAutomation: async (_a, _c, body) => {
+      assert.equal(body.action, 'stop'); pendingRelocations.delete(2);
+      commands.push({ action: 'stop_farm', expectedRevision: revision });
+      return { command: { commandId: 'stop', status: 'QUEUED' } };
+    },
+    waitForResetCommand: async () => {
+      if (stopStatus === 'CONFIRMED') { revision++; mode = 'PERSISTENT_IDLE'; }
+      return { status: stopStatus, resultingRevision: revision };
+    },
+    queueOwnershipCommand: async (_a, _id, body) => { commands.push(body); return body; },
+  });
+  vm.runInContext(fn('queueItemAction'), context);
+  return { run: context.queueItemAction, commands, pendingRelocations };
+}
+test('Butterfly Wing stops and confirms before use, preserving exact inventory identity', async () => {
+  const h = itemHarness();
+  await h.run(account, { action: 'use', inventoryIndex: 3, inventoryGeneration: 44, commandId: 'wing' });
+  assert.deepEqual(h.commands.map(c => c.action), ['stop_farm', 'use_item']);
+  assert.equal(h.commands[1].expectedRevision, 9);
+  assert.equal(h.commands[1].itemId, 602);
+  assert.equal(h.commands[1].inventoryIndex, 3);
+  assert.equal(h.commands[1].inventoryGeneration, 44);
+  assert.equal(h.commands[1].commandId, 'wing');
+  assert.equal(h.pendingRelocations.size, 0);
+});
+test('unconfirmed stop prevents Butterfly Wing use; Fly Wing retains its direct path', async () => {
+  for (const stopStatus of ['QUEUED', 'FAILED', 'REJECTED']) {
+    const h = itemHarness({ stopStatus });
+    await assert.rejects(h.run(account, { action: 'use', inventoryIndex: 3 }));
+    assert.deepEqual(h.commands.map(c => c.action), ['stop_farm']);
+  }
+  const fly = itemHarness({ itemId: 601 });
+  await fly.run(account, { action: 'use', inventoryIndex: 3 });
+  assert.deepEqual(fly.commands.map(c => c.action), ['use_item']);
+});
+
+function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub' } = {}) {
+  let clock = 0, configured = false, map = startMap, mode = 'PERSISTENT_IDLE';
+  const commands = [], pendingRelocations = new Map();
+  const controller = () => ({ available: true, controller: 'SERVER_AGENT',
+    agentMode: mode, revision: configured ? (conflict ? 10 : 9) : 8,
+    farmTarget: { targetMap: 'prt_fild08' }, actions: { startFarm: true },
+    liveStatus: { fresh: true, map, revision: configured && clock >= delay ? 9 : 8 } });
+  const row = { kind: 'farm', farmSelectionAvailable: true, map: 'prt_fild08' };
+  const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock },
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' },
+    farmOperations: createFarmOperationLifecycle(),
+    buildW1CommandPayload,
+    pendingRelocations, relocationRequests: new Set(), nativeSupplyPolicyCommandEnabled: true,
+    playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]) },
+    teleportStepCommandId: () => undefined, manualTravelIntent: () => ({}),
+    readFarmMapSupplyPreflight: async () => ({ allowed: true }),
+    playerWorldMapAvailability: async () => ({ maps: [{ ...row, buttonState: 'AVAILABLE' }] }),
+    mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
+    readPersistedRelocation: async () => null, buildCanonicalFarmRules: async (_a, rules) => rules,
+    randomUUID, join, instancesRoot: 'fixture', instanceId: () => 'test', commandIdPattern: /^[a-f0-9-]{36}$/,
+    writePersistedRelocation: async () => {}, clearPersistedRelocation: async () => {},
+    writeJsonAtomic: async () => {}, observationConfigCache: new Map(),
+    readPersistentAgentLiveStatusView: async () => controller().liveStatus,
+    readAgentStateRow: async () => ({ ...controller(), controlOwner: 'SERVER_AGENT' }),
+    readCharacterSavePoint: async () => ({}), readServerAgentDialog: async () => null,
+    relocationAccount: () => account, console,
+    getOwnershipCommand: async () => ({ status: 'CONFIRMED' }),
+    loadNativeSupplyPolicy: async () => ({}),
+    coordinatorDeadlineMsForRouteSteps: () => 300000,
+    queueOwnershipCommand: async (_a, _id, body, payload) => {
+      commands.push({ ...body, ...payload });
+      return { ...body, commandId: body.commandId ?? randomUUID(), status: 'QUEUED' };
+    },
+    farmMapEligibility: () => ({ map: {}, farmable: true, farmSelectionAvailable: true }),
+    getOwnershipStatus: async () => ({ revision: 8, targetRules: {} }),
+    configureSavedNativeSupplyPolicy: async () => {
+      commands.push({ action: 'configure_supply_policy' }); configured = true;
+      return { applied: true, command: { status: 'CONFIRMED', resultingRevision: 9 } };
+    },
+    readCharacterControllerStatus: async () => controller(), sleep: async ms => { clock += ms; },
+  });
+  vm.runInContext(['ensureIdleFarmSupplyPolicy', 'queueCanaryAutomation', 'queuePlayerWorldMapTeleport',
+    'farmSelectionActivation', 'queueArrivedFarmActivation', 'reconcileRelocations'].map(fn).join('\n'), context);
+  return { run: () => context.queueCanaryAutomation(account, controller(), { action: 'start' }), commands,
+    arrive: async () => { map = 'prt_fild08'; await context.reconcileRelocations(); },
+    confirm: async () => { mode = 'AUTO_FARM'; await context.reconcileRelocations(); },
+    pendingRelocations };
+}
+test('idle hunt waits for policy live export then continues to the configured map', async () => {
+  const h = startHarness();
+  const result = await h.run();
+  assert.equal(result.targetMap, 'prt_fild08');
+  assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy', 'world_map_teleport']);
+  await h.arrive();
+  assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy', 'world_map_teleport', 'start_farm']);
+  assert.equal(h.commands[2].targetMap, 'prt_fild08');
+  assert.equal(h.commands[2].deathRecoveryEnabled, true);
+  await h.confirm();
+  assert.equal(h.pendingRelocations.size, 0);
+});
+test('idle hunt rejects revision conflict and missing export without issuing farm travel', async () => {
+  for (const options of [{ conflict: true }, { delay: 16000 }]) {
+    const h = startHarness(options);
+    await assert.rejects(h.run());
+    assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy']);
+  }
+});
+
+test('idle hunt already on the configured map sends start_farm without travel', async () => {
+  const h = startHarness({ startMap: 'prt_fild08' });
+  await h.run();
+  assert.deepEqual(h.commands.map(c => c.action), ['start_farm']);
+  assert.equal(h.commands[0].targetMap, 'prt_fild08');
+});

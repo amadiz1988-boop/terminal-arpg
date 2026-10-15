@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g274-standby-supply",
+      "status": "READY",
+      "path": "scripts/test-g274-standby-supply.mjs",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
+      "covers": ["Native M1 navigation supply projection", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
+      "command": "node scripts/test-g274-standby-supply.mjs --json",
+      "test": "node --test scripts/test-g274-standby-supply.mjs",
+      "limits": "Offline production functions with transport doubles and a synthetic clock. No SQL, Native execution, Browser, real timing or Production acceptance.",
+      "gapIds": ["GAP-G274-STANDBY-SUPPLY"]
+    },
+    {
       "id": "g273-status-authority",
       "status": "READY",
       "path": "scripts/test-g273-status-authority.mjs",
@@ -994,6 +1005,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G274-STANDBY-SUPPLY",
+      "capability": "Reproduce the three standby and supply control-flow failures in one bounded offline replay",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
+      "owner": "G8L-274-B",
+      "requiredTool": "Production adapter replay with independent command receipts and delayed Native export",
+      "status": "CLOSED",
+      "closedBy": ["g274-standby-supply"]
+    },
     {
       "id": "GAP-G273-STATUS-AUTHORITY",
       "capability": "Reproduce conflicting farm-session/fallback flags and page-interest status loss in api/state",
