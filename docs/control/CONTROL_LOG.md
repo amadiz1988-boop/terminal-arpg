@@ -1,3 +1,10 @@
+## 2026-10-15 12:41:30 +08:00 | G8L-250 | START Native PR 28 衝突檢查與本機 CI
+
+model=gpt-6.1-sol effort=ultra；g255-fixture-n28-run。使用者 08:49 授權，以本機 CI 代替。
+在本資料夾 repo/native 新 clone feat/G8L-250-party-chat-receipt，HEAD 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4；已 fetch main e07d85f6cba86e7c943aaf2a3a9a11918bafa586。git merge-tree --write-tree 無衝突，tree e92d492255ef8e300501b9ba32a83699996ca460。無需 merge、rebase 或 push。
+排 E:/codex-task-data/native-build.lock，等原 owner 正常釋放，不刪他人鎖、不殺持有者。預定重跑 party/public chat extracted C++ harness 與 Release x64 本機建置，來源及產物只供 CI，不是正式 Native release，不部署。不推 main、不合併 PR，通過後留可合併與最新 HEAD。
+G8L-255 的 B 因必要備份帳號 MariaDB 1045 驗證失敗停在重啟前，已恢復唯一 User 環境開關；此 Native 檢查為獨立已授工作。
+
 ## 2026-10-15 12:39:57 +08:00 | G8L-235 | g235-gacha-adapter-run PUSH START Native PR20 exact head
 
 執行者：Codex Cli 管家 → g235-gacha-adapter-run；launcher 設定 gpt-6.1-sol effort=ultra，CLI 0.162.1 已核對，服務端模型未另量測。
