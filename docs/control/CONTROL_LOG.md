@@ -1,3 +1,7 @@
+## 2026-10-15T16:46:02+08:00 | G8L-271 | NOTE new card: pet feature pause (UI hidden by flag, default OFF)
+
+專案管家 16:46 (user-directed). Keep all pet code and data, delete nothing; pet UI hidden by default and not player-toggleable, controlled by one flag default OFF. Delivery via single-item deploy (skill-1791995287682) with desktop + phone screenshots. Run folder g-pets-off-run (Codex CLI 0.162.1, model gpt-6.1-sol, effort ultra; review claude-sonnet-5-5 medium). Branch carries G8L-271; PR; MERGE START. Window has no prod access; deploy queued after 211 -> 171 -> 263 -> 231 -> 257 G1.
+
 ## 2026-10-15T16:45:15+08:00 | G8L-231 | RESULT round 2 stage #133 READY_TO_SWAP
 - Full timestamp 2026-10-15T16:45:15+08:00. Launcher-configured model=gpt-6.1-sol effort=ultra. Fresh review actual model=claude-sonnet-5-5 effort=medium, Claude Code session 7d8419e5-2339-47fc-815a-6a0af2fea2e3; Cursor attempt failed for credits, no review result counted from it.
 - DECISIONS 2026-10-15 16:28 followed. Source #133 27b45e7855f9c124117bbdccba26ede794b7063c versus first parent e247ac0dd277725d03ee35f449d5d9ed41abb731. Patched three current PROD copies and added map-tcp-table.cs; patch check/apply exit 0, no failed hunk or hand-merge. New stage C:/Users/Administrator/.codex/worktrees/g231-stage-run/stage/G8L231-R2-20261015T163247494068.
