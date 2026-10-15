@@ -1,3 +1,9 @@
+## 2026-10-15T22:35:02.999+08:00 REVIEW G8L-184
+- G8L-184: 指定 reviewer=claude-sonnet-5-5 effort=medium，fresh hidden Claude Code context，permission-mode=plan，已開始唯讀審查。
+- Branch: feat/G8L-184-prod-accept-entry; HEAD=3f4c3f5db9b8be03064709038b0d3a98eeeb03f6; base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; push=尚未執行。
+- 離線6/6 PASS，包含 HTTP CSP 與 false 必須拒絕；結構預算/語法/diff PASS；索引原段落 bytes 相同。Eris run-05 桌機已 PASS，手機持續中，最終狀態尚未宣告。
+- run-01 step0 正確拒絕非測試QA；run-02/04 保留 CSP FAIL；run-03 已標 SUPERSEDED，排除當時函式字串 truthy 缺陷的驗收效力。無 GM/直接 DB 寫入、KRM、lease、部署、合併或服務操作。
+
 ## 2026-10-15T22:32:47.680+08:00 | G8L-171 | PUSH START g177-fix-run
 
 G8L-171: PUSH START g177-fix-run（START b7abcaaf；審查 47aec16d）。Branch feat/G8L-171-exchange-ios-c；head 2f86bf20a6312b6857c7addf58bbf0fb228420ec；舊 head f31742d3；以 merge commit 9ee0c34a 併入 main 046599b6（#178，無衝突），非 force push（fast-forward）。修正 F1 長按計時器（全域單一計時器，window pointerup/pointercancel/blur、document visibilitychange、pointerleave、外部重繪與到達上下限都會停止）、F2 redeemBatch 每筆 try/catch 並一定產生結果訊息、F3 每筆前清空訊息並使用 liveTransaction 提早返回的原因、F4 以假 DOM 執行真實 renderExchangeIOS 的 4 項畫面測試＋2 項批次測試、F5 卡片列 Enter/Space。測試：test-gacha-transaction 34/34、test-gacha-preview 1/1、test-g171-world-tree-return 4/4、test-gacha-adapter 11/11；瀏覽器實測長按放開後數值停止（桌機滑鼠、手機觸控）。截圖 box /workspace/g171-exchange-ui/final2/。部署後須依 docs/control/GROK_TEST_TOOL_INDEX.md 以 prod 測試工具驗收（未做）。不合併、不部署、不讀 prod、不連 prod DB。
