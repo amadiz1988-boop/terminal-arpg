@@ -1,3 +1,9 @@
+## 2026-10-15T13:06:56+08:00 MERGE START G8L-241 Web PR #137 (terminal-arpg) 密語 social_whisper
+- Head 03c2f63c（feat/G8L-241-whisper）= 0b20a878 + merge main 945137f8（衝突解決，Sonnet）+ merge 231cccad + dashboard.mjs 還原 CRLF + merge main e83ee277（測試斷言改用 readSocialFeed；submitPublicChat 兩行 capability 合併為一行，使 dashboard.mjs 回到 13397 行上限內）。app.js 11651（上限 11811）。
+- 測試：test-public-chat-contract 25、test-player-chat-ready 22、test-system-message-contract 15、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN（r3）；同步後 delta 審查（至 e83ee277）VERDICT: CLEAN。
+- Native 依賴：旗標 WHISPER_CHAT_NATIVE_RECEIPT=false 預設關閉，可安全合併。開啟前需 Native feat/G8L-241-social-whisper（4aa8871a）PR 合併上線（尚未開，Native 順序 245 #30→239→241→251→244），並於 prod is_test 實測。Native 實測 NOT_RUN。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:04:57 +08:00 | G8L-171 | START 單項 1 Native 轉蛋 release 建置與部署
 
 執行窗 g171-gacha-deploy-run，既有順序 Native → 後端 → Migration。本項 deploy id=G8L171-native-gacha-20261015-01。
