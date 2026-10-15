@@ -1,3 +1,10 @@
+## 2026-10-15 12:34:00 +08:00 | G8L-255 | START 正式 GM fixture 單項環境開關部署
+
+model=gpt-6.1-sol effort=ultra；g255-fixture-n28-run。A 已推 fix/G8L-255-tool-paths，HEAD 2f8639cf981fb60bc8a047ed4e8a4a88560d80c0，PR https://github.com/amadiz1988-boop/terminal-arpg/pull/131，fresh-context Opus 5.5 medium CLEAN。路徑／checker 25、Player tooling 63、KRM 831 PASS；完整 CI 保留 app.js structure budget 及 Vitest 五秒逾時，未宣稱全綠。
+本次使用者明文核准正式單項開關與 is_test=1 實測。正式 test-fixture-command.mjs:122–128 查 DB is_test=1，:142–144 拒絕不符身分；dashboard.mjs:11106 只在開關字串等於 1 時啟用。
+預定只為 GhostIslandRO-CanonicalDashboard 設 RO_TEST_FIXTURE_COMMANDS_ENABLED=1，保留正式 dashboard.mjs 與全部其他程式位元組；先優雅停止能力探測，備份受影響啟動設定及 dashboard 啟動的 18 張表，保留原啟動方式與回滾腳本，僅重啟 dashboard，核五埠與 /api/health。禁止硬殺。尚未改設定、重啟或寫角色資料。
+smoke 分開：指定 2000170/150111 不在現行固定 fixture registry，請求無法直接指定 actor；保留此來源限制，不改 is_test=0，不替換正式 registry。若只欠測試準備則列 BLOCKED 給專案管家。Native #28 待本步完成後執行。
+
 ## 2026-10-15T12:27:49+08:00 MERGE RESULT G8L-253 Web PR #130 (terminal-arpg): MERGED as c51ba1cc (parents 489d3c8b, f2b9f017 PR head); Web main is now c51ba1cc. Verified via GitHub connector.
 - Closes MERGE START af07e64c.
 - No deploy. Runner: Grok Bot executor subagent.
