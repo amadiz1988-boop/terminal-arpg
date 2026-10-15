@@ -134,7 +134,7 @@ Copy-Item -LiteralPath (Join-Path $sourceRoot 'scripts\fixtures\dashboard-crash-
 # Force this isolated copy's OAuth path to a nonexistent fixture file; no private config read.
 $text=[IO.File]::ReadAllText($launcher).Replace("'C:\Users\Administrator\.codex\secrets\ghost-island-oauth.json'", "(Join-Path `$runtime 'absent-oauth.json')")
 [IO.File]::WriteAllText($launcher,$text,(New-Object Text.UTF8Encoding($false)))
-[IO.File]::WriteAllText((Join-Path $ops 'stack.config.psd1'), '@{WebNativeSupplyPolicyEnabled=$false;WebHuntSafetyEnabled=$false;WebM1AcceptanceFixtureEnabled=$false;WebTestFixtureCommandsEnabled=$false}')
+[IO.File]::WriteAllText((Join-Path $ops 'stack.config.psd1'), '@{WebNativeSupplyPolicyEnabled=$false;WebHuntSafetyEnabled=$false;WebM1AcceptanceFixtureEnabled=$false;WebTestFixtureCommandsEnabled=$false;WebDashboardSupervisorEnabled=$true}')
 $listener=New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,0)
 $listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop()
 if($port -eq 8788){throw 'RESERVED_PORT_FORBIDDEN'}

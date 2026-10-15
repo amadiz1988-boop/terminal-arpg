@@ -57,7 +57,8 @@ function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[l
     }else{
       # Previous launcher recorded wall time immediately after Start-Process.
       $actualStart=([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds()
-      if($legacyStartedAt -lt $actualStart -or $legacyStartedAt -gt ($actualStart+10000)){return $null}
+      # Legacy launchers wrote startedAt after Start-Process with no bounded delay: only require it not to predate the process.
+      if($legacyStartedAt -lt $actualStart){return $null}
     }
     $command=(Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop).CommandLine
     if($command -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
@@ -81,6 +82,10 @@ function Remove-OldDashboardLogs {
   }
 }
 
+# Cross-process mutex for start/stop state checks and process changes (G8L-211 review).
+$lifecycleMutex=New-Object Threading.Mutex($false,'Global\G8L-dashboard-service-lifecycle')
+# start/stop only: health/probe stay lock-free and a long-running supervise never holds it (released at process exit).
+if($Action -in @('start','stop')){try{if(-not $lifecycleMutex.WaitOne([TimeSpan]::FromSeconds(60))){throw 'DASHBOARD_LIFECYCLE_LOCK_TIMEOUT'}}catch [Threading.AbandonedMutexException]{}}
 if($Action -eq 'stop'){
   $supervisor=Get-SupervisorProcess
   # Remove desired state first, so an intentional stop never triggers a restart.
@@ -266,8 +271,12 @@ if(-not(Get-SupervisorProcess)){
   Write-State $supervisorPath @{id=$id;pid=$supervisor.Id;processStartTicks=[string]$supervisor.StartTime.ToUniversalTime().Ticks}
   Write-Audit 'supervisor_start' "pid=$($supervisor.Id) port=$Port"
 }
-}elseif(-not(Get-DashboardProcess)){$null=Start-DashboardChild}
-$deadline=(Get-Date).AddSeconds(30)
+}else{
+  # Legacy (pre-G8L-271) semantics: already running -> immediate success; else one child and a 10 s health wait.
+  if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
+  $null=Start-DashboardChild
+}
+$deadline=(Get-Date).AddSeconds($(if($supervisorEnabled){30}else{10}))
 do{try{
   $process=Get-DashboardProcess
   $null=Invoke-RestMethod "$origin/api/health" -TimeoutSec 2
