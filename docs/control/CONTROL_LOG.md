@@ -1,3 +1,9 @@
+## 2026-10-16T00:06:39.180+08:00 | G8L-257 | DEPLOY START G8L197-policy-20261016-A whole-file from main 1e651fa7
+- Model=gpt-6.1-sol effort=medium (executor). Rule 00:03 option (a): whole file from main, no prod patches.
+- File: ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs prod 0e8122fd -> main 73bbac72. Diff: main adds the World Tree (g8l_hub) town-return bypass from f17ec779 (G8L-197); prod has no lines main lacks, so no upstream PR is needed.
+- Dependency of world-tree-return (G8L-171 409 = WORLD_MAP_DESTINATION_UNAVAILABLE). Next item: player-world-map-projection.mjs as its own deploy.
+- Backup: this file only. Graceful dashboard restart via dashboard-service.ps1. main frozen until RESULT.
+
 ## 2026-10-16T00:00:45.313+08:00 | G8L-202 | START hk-native-8 merge main conflict resolution
 
 G8L-202: START hk-native-8。Model=gpt-6.1-sol effort=ultra（Codex v0.162.1 exec，隱藏視窗）。Native #8 分支 fix/G8L-202-native-ci-baseline head a372fd69 一般 merge main 2484e10b（不 rebase、不 force），解衝突：test-cr3-direct.py, test-g112-supply-hub.cpp。卡片狀態進行中，依專案管家決定合 main。只改本 worktree，不 push（push 前另寫 PUSH START）。Time: 2026-10-16T00:00:45.313+08:00 (Asia/Taipei)。
