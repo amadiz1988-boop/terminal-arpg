@@ -1,3 +1,7 @@
+## 2026-10-15T22:52:16.5773223+08:00 | G8L-105 | START Life durable AFK rewards
+
+model=gpt-6.1-sol effort=ultra（launch-v162.ps1）。依專案管家22:46 option 1 + (b)，本輪只修改來源、離線測試、build與push。Native fix/G8L-105-life-zeny base=93a21ec1421c44040f8147cd5d7f234a6ab3006d；Web fix/G8L-105-afk-stats base=ef5f41806520d509503561a7db9d542eb0a6d332 / PR #184。補寫ZENY_ACQUIRED、指定is_test char allow-list、統一Life時間讀取、改以Life全session統計。尚未產品推送，未部署、重啟、DB寫入、merge或建立PR；gacha保持原樣。下一步：最小修改、驗證，再各自PUSH START。
+
 ## 2026-10-15T22:51:18.533+08:00 | G8L-171 | NOTE g177-review3 Web PR #177 fresh review CHANGES_REQUESTED
 
 G8L-171: NOTE g177-review3。Closes START 4dbfc581。Web PR #177 head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653。claude-sonnet-5-5 medium（Claude Code CLI，hidden WMI，strict-mcp-config，no-session-persistence，exit 0，fresh context=yes）：VERDICT CHANGES_REQUESTED。N1 PASS、N2 PASS、N3 部分 PASS、N4 PASS、N5 PASS、N6 PASS。新 N-A MEDIUM：確認框對鍵盤非 modal（無 focus trap／inert），Shift+Tab 回背景列按 Enter 可改選取，draw() keepOv 保留舊確認框文字，yes.onclick 由即時 sel 組 picks，實際兌換數量與確認內容不符（金流路徑）；修法擇一：.iosx-main 設 inert、開確認時快照 picks、overlay 開啟時 draw() 直接返回。N-B LOW：Esc 只在焦點於 overlay 內有效。測試：transaction 40/40、adapter 0 fail（1 skip）、preview 0 fail；test-gacha-web 缺私有素材 ENOENT（非本 diff）。報告 E:\codex-task-data\g177-review3\REPORT.md。不改碼、不 push、不讀 prod。
