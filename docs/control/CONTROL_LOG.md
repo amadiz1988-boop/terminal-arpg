@@ -1,3 +1,7 @@
+## 2026-10-15T14:33:56+08:00 START G8L-254 g254-format-run：修共用 formatMysqlResult 多語句串接（專案管家 14:32）
+- model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。PROMPT 允許開分支、push、開 PR。從 Web main 9a3ab644 開 fix/G8L-254-format-mysql-result，CLEAN 後寫 MERGE START，不部署。
+- 取代 root-audit-run 的改派（7abbcc20，那個視窗因 PROMPT 是唯讀而沒做）。空位來自 oauth-303-spec-run 在 14:32:26 結束（exit=0）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:33:45+08:00 NOTE qaonb1426 is_test 延到下次 fixture 部署一起標（專案管家 14:32）
 - 查了 G8L-255-fixture-20261015-1305：它的 DB 入口只有 backup-tables.ps1（ro_backup 帳號，只做備份），150111 部署前就已經是 is_test=1，那次沒有寫 web_account_flags。沒有通用的寫入入口，所以依決定不硬做：qaonb1426 的 web_account_flags.is_test=1 等下次 fixture 部署一起標（那時先備份 web_account_flags 表，只寫這一列）。
 - 不加前綴規則、不讀 conf。目前 qaonb1426 還不是 is_test，不能把它當成測試帳號用來驗收。Runner: Grok Bot executor subagent。
