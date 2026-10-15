@@ -65,6 +65,7 @@
     "test:chat-ui": "node scripts/test-chat-channels-ui.mjs",
     "test:social-ui": "node scripts/test-social-ui.mjs",
     "test:character-showcase": "node scripts/test-character-showcase.mjs",
+    "test:g203-paperdoll-pet-ui": "node scripts/test-g203-paperdoll-pet-browser.mjs",
     "test:class-rankings": "node scripts/test-class-rankings.mjs",
     "assets:minimaps:build": "node scripts/build-ro-original-minimaps.mjs",
     "test:minimap-original": "node scripts/test-original-minimap.mjs",

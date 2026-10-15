@@ -56,7 +56,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r005-map-name-index');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r006-g203-second-jobs');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -74,7 +74,7 @@ function loadGameplayModules() {
       ]);
       await Promise.all([
         loadDeferredScript('/mission-interaction-stage.js?v=r002'),
-        loadDeferredScript('/pet-companion.js?v=r011-card-preview-avoid'),
+        loadDeferredScript('/pet-companion.js?v=r012-g203-display-setting'),
       ]);
     })();
   }
@@ -509,43 +509,6 @@ const emotions = [
   { id: 46, symbol: '🎉', label: '恭喜', source: '*Congratulations*' },
 ];
 const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
-const chatChannelDefs = Object.freeze({
-  all: { label: '全部訊息' },
-  public: { label: '一般頻道', capability: 'publicText' },
-  private: { label: '密語頻道', capability: 'privateText', target: true },
-  party: { label: '隊伍頻道' },
-  guild: { label: '公會頻道' },
-  clan: { label: '家族頻道' },
-  battleground: { label: '戰場頻道' },
-  map: { label: '地圖頻道' },
-  global: { label: '全服頻道' },
-  trade: { label: '交易頻道' },
-  support: { label: '支援頻道' },
-  ally: { label: '同盟頻道' },
-  system: { label: '系統訊息', readonly: true },
-});
-const chatChannelBadges = Object.freeze({
-  public: '一般',
-  private: '密語',
-  party: '隊伍',
-  guild: '公會',
-  clan: '家族',
-  battleground: '戰場',
-  map: '地圖',
-  global: '全服',
-  trade: '交易',
-  support: '支援',
-  ally: '同盟',
-  system: '系統',
-});
-const defaultVisibleChatChannels = Object.freeze([
-  'all',
-  'public',
-  'private',
-  'party',
-  'guild',
-  'system',
-]);
 function createWebViewerId() {
   try {
     return crypto.randomUUID
@@ -2455,8 +2418,8 @@ function preloadShowcaseSource(source) {
       source,
       new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = resolve;
-        image.onerror = reject;
+        image.onload = () => resolve(image);
+        image.onerror = (error) => { showcasePreloads.delete(source); reject(error); };
         image.src = source;
       }),
     );
@@ -2483,18 +2446,18 @@ async function preloadCharacterShowcase() {
         if (source) sources.add(source);
     }
   }
-  try {
-    await Promise.all([...sources].map(preloadShowcaseSource));
-    if (generation !== characterShowcase.preloadGeneration) return;
-    characterShowcase.loadedSignature = signature;
-    characterShowcase.assetsReady = true;
-    renderCharacterShowcase();
-  } catch {
-    if (generation === characterShowcase.preloadGeneration)
-      characterShowcase.assetsReady = false;
-  }
+  // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
+    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
+    isCurrent: () => generation === characterShowcase.preloadGeneration });
+  if (!rig?.ready) return;
+  Object.assign(characterShowcase, { fitBounds: rig.fitBounds, loadedSignature: signature, assetsReady: true });
+  applyShowcaseFit();
+  renderCharacterShowcase();
 }
 
+// G8L-203: uniform integer fit of the whole rig inside the existing frame (never resized).
+const applyShowcaseFit = () => window.RoPaperdollFit?.applyFit($('#paperdollSprite'), characterShowcase.fitBounds, characterShowcase.manifest);
 // Attachment basis. HEAD, HAIR, UPPER_HEADGEAR, MID_HEADGEAR and
 // LOWER_HEADGEAR are all ordinary layers of one character rig, so every layer is
 // placed by aligning its own per-frame anchor onto the *body's resolved frame
@@ -2829,6 +2792,7 @@ function renderCharacterSelectionSummary(character) {
 function setupCharacterShowcase() {
   const stage = $('#paperdollStage');
   if (!stage) return;
+  new ResizeObserver(() => applyShowcaseFit()).observe($('#paperdollSprite').parentElement);
   stage.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button, input, label')) return;
     characterShowcase.dragging = true;
@@ -4435,25 +4399,6 @@ function isInternalChatEvent(entry) {
 function pendingChatKey(channel, target, message) {
   return `${channel}\u0000${target || ''}\u0000${message}`;
 }
-function applyChatFilter() {
-  const feed = $('#chatFeed');
-  feed.querySelectorAll('.chat-line').forEach((row) => {
-    row.hidden =
-      !visibleChatChannels.has(row.dataset.chatChannel) ||
-      (currentChatChannel !== 'all' &&
-        row.dataset.chatChannel !== currentChatChannel);
-  });
-  const visible = [...feed.querySelectorAll('.chat-line')].some(
-    (row) => !row.hidden,
-  );
-  feed.querySelector('.chat-empty')?.remove();
-  if (!visible) {
-    const empty = document.createElement('p');
-    empty.className = 'chat-empty';
-    empty.textContent = `${chatChannelDefs[currentChatChannel].label}尚無訊息`;
-    feed.append(empty);
-  }
-}
 function renderSocialDelta(events, reset = false) {
   const feed = $('#chatFeed');
   events = events.filter((entry) => !isInternalChatEvent(entry));
@@ -5546,6 +5491,7 @@ async function pollEvents() {
 }
 
 function setCharacterHeader(c, derived) {
+  if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
   window.ServiceEntryContext?.restore(Number(c.charId));
@@ -6397,20 +6343,14 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
     await settleExperienceTrace(experienceTrace, { success: false, errorCode: 'ACTION_FAILED' });
   }
 }
-function setEquipment(c, items = []) {
+// G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
+// the novice fallback is only shown for a novice or a job with no showcase body.
+const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
+  c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  // G8L-108: anchored original-palette render (head attached, real hair colour); the older
-  // default-colour paperdoll is only a fallback when the private hair-color set is absent.
-  const paperdollBody = $('#paperdollBody'),
-    hairStyle = Math.max(1, Math.min(42, Number(c.hair) || 1)),
-    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0));
-  paperdollBody.onerror = () => {
-    paperdollBody.onerror = null;
-    if (hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
-    else paperdollBody.removeAttribute('src');
-  };
-  paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
+  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   void preloadCharacterShowcase();
@@ -6978,8 +6918,7 @@ async function selectWorldMap(mapId) {
   $('#worldMapNotice').classList.add('hidden');
   const category = farmMapAvailabilityData.destinationList?.wild?.some((row) => row.map === mapId)
     ? 'wild' : 'caves';
-  if (selectedWorldMapCategory !== category) {
-    $('#worldMapRegionSearch').value = '';
+  if (selectedWorldMapCategory !== category && !$('#worldMapRegionSearch').value.trim()) {
     selectedWorldMapCategory = category;
     renderWorldMapDestinationList();
   }
@@ -7183,7 +7122,7 @@ function renderWorldMapDestinationList() {
       button.setAttribute('aria-selected', String(selectedWorldMapCategory === category.id));
       button.tabIndex = selectedWorldMapCategory === category.id ? 0 : -1;
       button.onclick = () => {
-        if (selectedWorldMapCategory !== category.id) input.value = '';
+        input.value = '';
         $('#worldMapNotice').classList.add('hidden');
         closeWorldMapDetail({ restoreFocus: false });
         selectedWorldMapCategory = category.id;
@@ -7205,13 +7144,14 @@ function renderWorldMapDestinationList() {
     }));
     list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
     list.dataset.category = selectedWorldMapCategory;
-    const query = input.value.trim().toLocaleLowerCase();
     const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
+    // G8L-236: the search box searches items only (rainbow-item-search.js, absent in app.js-only harnesses).
+    if (globalThis.RainbowItemSearch?.mountQuery(list, input, farmMapAvailabilityData, selectWorldMap)) return;
     // Save hubs and service interiors stay server destinations but are not towns.
     const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
       .filter((row) => selectedWorldMapCategory !== 'towns' ||
         (worldMaps[row.map]?.category === 'TOWN' && !/_in\d*$/.test(row.map)));
-    const listed = RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query);
+    const listed = RainbowWorldMap.listRows(rows, worldMaps);
     const nameCount = new Map();
     for (const row of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
     list.replaceChildren(...listed
@@ -10306,117 +10246,6 @@ $('#emotionToggle').onclick = () => {
   show(palette, opening);
   $('#emotionToggle').setAttribute('aria-expanded', String(opening));
 };
-function selectChatChannel(channel) {
-  const definition = chatChannelDefs[channel];
-  if (!definition) return;
-  currentChatChannel = channel;
-  $('#chatChannel').textContent = `檢視：${definition.label}`;
-  document
-    .querySelectorAll('#chatChannels [data-chat-channel]')
-    .forEach((button) => {
-    const selected = button.dataset.chatChannel === channel;
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-selected', String(selected));
-    });
-  applyChatFilter();
-}
-function chatPrerequisitesMet() {
-  return (
-    authenticated === true &&
-    Boolean(currentCharacterName) &&
-    !$('#game').classList.contains('hidden')
-  );
-}
-function chatChannelHint(channel) {
-  return { public: '一般文字會送給附近玩家。', private: '密語只送給指定的線上角色。' }[channel] ?? '文字由遊戲伺服器指定頻道收發。';
-}
-// G8L-71 / G8L-241: the server reports each direction. Public and whisper text send through Native PA
-// commands, read back from Native-confirmed receipts; other channels, emotion and voice stay closed.
-function chatCapabilityReady(channel = currentChatSendChannel) {
-  const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
-  return text?.outbound === true && text?.inbound === true;
-}
-// G8L-238: sendable channels without a capability key are labelled 尚未開放.
-function chatChannelUnwired(channel, definition = chatChannelDefs[channel]) {
-  return Boolean(definition) && channel !== 'all' && !definition.readonly && !definition.capability;
-}
-const chatErrorTexts = {
-  CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
-  CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
-  CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
-  CHAT_COMMAND_PREFIX_FORBIDDEN: '一般頻道不接受指令字首',
-  CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
-  CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
-  CHAT_REVISION_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
-  CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
-  LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
-  MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
-  CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',
-  WHISPER_TARGET_OFFLINE: '對方不在線上或角色不存在', WHISPER_BLOCKED: '對方已拒收你的密語', WHISPER_SENDER_MUTED: '你目前被禁言，無法密語', WHISPER_RATE_LIMITED: '密語發送過快，請稍後再送',
-  stale_revision: '角色狀態剛更新，請再送一次',
-  STALE_REVISION: '角色狀態剛更新，請再送一次',
-};
-function chatErrorText(code) {
-  return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
-}
-// Single owner of the chat control state. Ready only while the session, the
-// character context, the inbound feed and the outbound capability for the
-// selected channel are all proven; everything else fails closed.
-function applyChatReadiness(ready, status = null) {
-  chatTransportReady = ready === true;
-  if (!chatTransportReady) chatCapabilities = null;
-  chatReady = chatTransportReady && chatPrerequisitesMet() && chatCapabilityReady();
-  const disabled = !chatReady;
-  $('#chatInput').disabled = disabled;
-  $('#chatSend').disabled = disabled;
-  $('#emotionToggle').disabled = disabled || chatCapabilities?.emotion !== true;
-  $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
-  if (status !== null) $('#chatStatus').textContent = status;
-  else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
-  else if (chatTransportReady && chatPrerequisitesMet())
-    $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
-      ? '此頻道尚未開放，請改用一般頻道'
-      : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
-}
-function selectChatSendChannel(channel) {
-  const definition = chatChannelDefs[channel];
-  if (!definition || channel === 'all' || definition.readonly) return;
-  currentChatSendChannel = channel;
-  $('#chatSendChannel').value = channel;
-  show($('#chatRecipientRow'), Boolean(definition.target));
-  const input = $('#chatInput');
-  applyChatReadiness(chatTransportReady);
-  input.placeholder = chatChannelUnwired(channel)
-    ? '此頻道尚未開放'
-    : definition.target
-    ? '輸入密語內容'
-    : `輸入${definition.label}訊息`;
-  if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
-  input.focus();
-}
-function renderChatChannelSettings() {
-  const panel = $('#chatChannelSettings');
-  panel.replaceChildren(
-    ...Object.entries(chatChannelDefs).map(([channel, definition]) => {
-      const label = document.createElement('label'),
-        input = document.createElement('input'),
-        text = document.createElement('span');
-      input.type = 'checkbox';
-      input.checked = visibleChatChannels.has(channel);
-      input.dataset.chatVisibility = channel;
-      input.setAttribute('aria-label', `顯示${definition.label}`);
-      text.textContent = definition.label.replace('頻道', '');
-      label.append(input, text);
-      return label;
-    }),
-  );
-  document
-    .querySelectorAll('#chatChannels [data-chat-channel]')
-    .forEach((button) => {
-      button.hidden = !visibleChatChannels.has(button.dataset.chatChannel);
-    });
-  applyChatFilter();
-}
 renderChatChannelSettings();
 document.querySelectorAll('#chatChannels [data-chat-channel], #chatSendChannel option').forEach((node) => {
   if (!chatChannelUnwired(node.dataset.chatChannel ?? node.value)) return;

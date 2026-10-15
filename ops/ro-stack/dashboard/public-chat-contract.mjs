@@ -1,6 +1,6 @@
-// G8L-71 authoritative Player chat (public; whisper per G8L-241). Pure rules
-// shared by the Dashboard route and tests. Outbound: one session-bound social_*
-// PA command. Inbound: only Native-confirmed receipts that rAthena addressed to the viewer.
+// G8L-71 authoritative Player chat (public; party per G8L-240; whisper per G8L-241). Pure rules
+// shared by the Dashboard route and tests. Outbound: one session-bound social_* PA
+// command. Inbound: only Native-confirmed receipts that rAthena addressed to the viewer.
 export const PUBLIC_CHAT_ACTION = 'social_public';
 export const PUBLIC_CHAT_RECEIPT_SCHEMA = 'pa-public-chat-v1';
 export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
@@ -14,18 +14,27 @@ export const WHISPER_CHAT_ACTION = 'social_whisper';
 export const WHISPER_CHAT_RECEIPT_SCHEMA = 'pa-whisper-chat-v1';
 export const WHISPER_CHAT_NATIVE_RECEIPT = false;
 export const WHISPER_TARGET_MAX_BYTES = 23; // Native social_target_valid: < NAME_LENGTH (24).
+// G8L-240 party text. Native already executes social_party through
+// party_send_message, but confirms it without a receipt naming the members
+// rAthena addressed, so Web cannot prove party-only visibility. Party stays
+// fail-closed until Native writes PARTY_CHAT_RECEIPT_SCHEMA results.
+export const PARTY_CHAT_ACTION = 'social_party';
+export const PARTY_CHAT_RECEIPT_SCHEMA = 'pa-party-chat-v1';
+export const PARTY_CHAT_NATIVE_RECEIPT = false;
 const chatChannels = Object.freeze({
   public: { action: PUBLIC_CHAT_ACTION, schema: PUBLIC_CHAT_RECEIPT_SCHEMA, receiptChannel: 'public',
     authority: 'rathena.clif_GlobalMessage', scopes: ['area', 'chat_room'] },
   private: { action: WHISPER_CHAT_ACTION, schema: WHISPER_CHAT_RECEIPT_SCHEMA, receiptChannel: 'whisper',
     authority: 'rathena.clif_wis_message', scopes: ['whisper'] },
+  party: { action: PARTY_CHAT_ACTION, schema: PARTY_CHAT_RECEIPT_SCHEMA, receiptChannel: 'party',
+    authority: 'rathena.party_send_message', scopes: ['party'] },
 });
 // Server-constructed chat PA actions (never accepted from request JSON).
 export const CHAT_ACTIONS = new Set(Object.values(chatChannels).map((entry) => entry.action));
 const channelByAction = new Map(Object.entries(chatChannels).map(([channel, entry]) => [entry.action, channel]));
-// Actions whose confirmed receipts the feed reads; whisper only with Native receipts.
-export function enabledChatActions(whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT) {
-  return whisperReceipt ? [PUBLIC_CHAT_ACTION, WHISPER_CHAT_ACTION] : [PUBLIC_CHAT_ACTION];
+// Actions whose confirmed receipts the feed reads; whisper and party join only with Native receipts.
+export function enabledChatActions(whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  return [PUBLIC_CHAT_ACTION, ...(whisperReceipt ? [WHISPER_CHAT_ACTION] : []), ...(partyReceipt ? [PARTY_CHAT_ACTION] : [])];
 }
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identityFields = ['accountId', 'account', 'charId', 'characterId', 'char', 'actor', 'sender', 'senderCharId'];
@@ -38,7 +47,7 @@ export class PublicChatError extends Error {
   }
 }
 
-export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT) {
+export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
@@ -47,7 +56,7 @@ export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = 
     throw new PublicChatError(422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
   const channel = body.channel ?? 'public';
   if (body.action !== 'chat' || !Object.hasOwn(chatChannels, channel) ||
-      !enabledChatActions(whisperReceipt).includes(chatChannels[channel].action))
+      !enabledChatActions(whisperReceipt, partyReceipt).includes(chatChannels[channel].action))
     throw new PublicChatError(501, 'CAPABILITY_NOT_NATIVE');
   // Only whisper names a recipient; elsewhere a target field is refused.
   let target = null;
@@ -92,6 +101,11 @@ export function whisperChatCapability(input, whisperReceipt = WHISPER_CHAT_NATIV
   if (!whisperReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
   return { ...publicChatCapability(input), inbound: true };
 }
+// Party needs the same resident actor plus Native party receipts (both directions).
+export function partyChatCapability(input, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  if (!partyReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
+  return { ...publicChatCapability(input), inbound: true };
+}
 
 function positiveInteger(value) {
   const number = Number(value);
@@ -110,6 +124,7 @@ export function parsePublicChatReceipt([commandId, charId, at, receiptText, acti
   const whisper = channel === 'private';
   if (receipt?.schema !== rules.schema || receipt.channel !== rules.receiptChannel ||
       !rules.scopes.includes(receipt.scope) || receipt.authority !== rules.authority ||
+      (channel === 'party' && !positiveInteger(receipt.partyId)) ||
       (whisper && (typeof receipt.target !== 'string' || !receipt.target ||
         !positiveInteger(receipt.targetCharId) || !Array.isArray(receipt.recipients) ||
         receipt.recipients.length !== 1 ||
@@ -131,8 +146,8 @@ export function publicChatVisible(event, viewerCharId) {
   const viewer = Number(viewerCharId);
   if (!event || !positiveInteger(viewer)) return false;
   if (event.senderCharId === viewer) return true;
-  // Area chat and whispers reach only the characters rAthena addressed.
-  return ['area', 'whisper'].includes(event.scope) && event.recipients.has(viewer);
+  // Area chat, whispers and party chat reach only the characters rAthena addressed.
+  return ['area', 'whisper', 'party'].includes(event.scope) && event.recipients.has(viewer);
 }
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
@@ -152,12 +167,12 @@ export function decodePublicChatCursor(text) {
 // Bounded, deduplicated, ordered inbox for one viewer. Browser output never
 // includes the recipient list or any other character's identity.
 export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT,
-  whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT) {
+  whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
   const seen = new Set(), visible = [];
   for (const row of rows) {
     const event = parsePublicChatReceipt(row);
     if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId) ||
-        !enabledChatActions(whisperReceipt).includes(chatChannels[event.channel].action)) continue;
+        !enabledChatActions(whisperReceipt, partyReceipt).includes(chatChannels[event.channel].action)) continue;
     seen.add(event.commandId);
     visible.push(event);
   }

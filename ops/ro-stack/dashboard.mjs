@@ -27,7 +27,7 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
@@ -1477,7 +1477,7 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
-  // G8L-71 / G8L-241: server-constructed only; see submitPublicChat.
+  // G8L-71 / G8L-240 / G8L-241: server-constructed only; see submitPublicChat.
   ...CHAT_ACTIONS,
 ]);
 const rolloutGatedActions = new Set([
@@ -4416,6 +4416,9 @@ async function getOwnershipCommand(account, charId, commandId) {
   return command;
 }
 
+function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+}
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4499,7 +4502,7 @@ async function queueOwnershipCommand(
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
   } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
-    // recovery; session-bound public/whisper chat after sanitization/rate limit).
+    // recovery; session-bound public/party/whisper chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
@@ -4781,9 +4784,7 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
-  );
+  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5159,22 +5160,18 @@ DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
 INSERT INTO web_registration_events (client_hash,created_at)
 SELECT '${clientHash}',${now}
 WHERE
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<8
+  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
   AND
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<30;
+  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
 SET @registration_accepted=ROW_COUNT();
 UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
 SELECT @registration_accepted,
   (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
   (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
 COMMIT;`);
-  const [accepted, clientCount] = output.split('\t').map(Number);
+  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-103: formatMysqlResult joins multi-statement rows with commas
   if (accepted === 1) return;
-  throw new HttpError(
-    429,
-    '新帳號建立過於頻繁，請稍後再試',
-    clientCount >= 8 ? 3600 : 600,
-  );
+  throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
 }
 function instanceId(accountId) {
   return `player_${accountId}`;
@@ -5747,7 +5744,8 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
-      } catch {
+      } catch (error) {
+        if (!(error instanceof HttpError)) console.error('registration_gate_error', error?.code ?? error?.message);
         throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
       }
     }
@@ -8099,23 +8097,22 @@ async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
-  const [stateRow, liveStatus] = await Promise.all([
-    readAgentStateRow(charId),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
+  const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
   const input = { accountId: account.accountId, charId, stateRow, liveStatus };
-  return { stateRow, ...publicChatCapability(input), whisper: whisperChatCapability(input) };
+  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input) };
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
-  const capability = await readPublicChatCapability(account).then((c) => request.channel === 'private' ? { ...c, ...c.whisper } : c);
+  const publicCapability = await readPublicChatCapability(account);
+  const channelCapability = request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : null;
+  const capability = channelCapability ? { ...publicCapability, ...channelCapability } : publicCapability;
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, 'chat_public'); // One text bucket for all channels.
+  enforceSocialRateLimit(account.accountId, request.channel === 'party' ? 'chat_party' : 'chat_public'); // One text bucket for public+whisper; party keeps its own.
   const command = await queueOwnershipCommand(account, charId, {
     action: request.action,
     commandId: request.commandId,
@@ -12796,7 +12793,9 @@ async function handleDashboardRequest(request, response) {
         events: feed.events,
         socialRevision,
         capabilities: {
-          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason }, privateText: capability.whisper,
+          publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          partyText: capability.party,
+          privateText: capability.whisper,
           emotion: false,
           voice: false,
         },
