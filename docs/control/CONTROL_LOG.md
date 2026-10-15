@@ -1,3 +1,11 @@
+## 2026-10-15 13:57:34 UTC+8 | G8L-211 | PUSH START：整合最新 main 246d72c4
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1，依目前 launch-v162.ps1 核對。G8L-211 PUSH START。
+分支 fix/G8L-211-fallback-poll-floor，本機 head ef9fc78904b536eb4527eefe12aacc9bd75f44cf；merge main 246d72c401a461be29f15d0b971ce2a4ac695f11。registry 衝突整合兩邊內容，保留 G8L-255 修正的 Native repo 路徑與 G8L-211 的 60 秒加 90 個 fallback interval 期限。
+14 組本機 CI 完成：12 組通過；Player tooling 62 PASS/1 FAIL 與 KRM 831 PASS/1 FAIL/6 SKIP。main 隔離 worktree 已重現同樣兩項失敗：chat definition is not defined，以及 system-message-read-model.mjs 未列 runtime import closure。相對 main 新增失敗 0；既存失敗列 NO_FIX，本卡不擴修聊天／發布邊界。
+使用者 08:49 授權，以本機 CI 代替。將以一般 git push 推原分支，不推 main、不 force、不合併、不部署。fresh-context delta reviewer 執行中，完成後另報 CLEAN 與 MERGE START。
+150111 已核對 account=2000170/is_test=1/group_id=0。能力點正取 5 筆基準；技能點 0、Zeny 0、補給仍 CONFIG_ONLY，缺測保持 NOT MEASURED。正式五埠與 health 正常。g197 A 尚未完成，本次不重啟。
+
 ## 2026-10-15T13:57:30+08:00 CORRECTION G8L-197 START 9b6f36b3（OAuth 登入補證）的模型與強度
 - 9b6f36b3（13:49:00 START，oauth-login-diag-run）未寫模型與強度，補為 model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉）。依據：該窗 launch-v162.ps1 與實際 codex exec 程序參數 `-m gpt-6.1-sol -c model_reasoning_effort=ultra`。舊條目不改。Runner: Grok Bot executor subagent。
 
