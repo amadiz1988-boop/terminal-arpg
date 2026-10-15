@@ -1,3 +1,13 @@
+## 2026-10-15 14:42:12 UTC+8 | G8L-211 | RESULT：#120已合併，正式未換檔，來源決策待管家
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 RESULT／STANDBY_SOURCE_DECISION，DONE=NO，尚未部署。
+#120 已完成最新main整合、registry兩邊內容保留、本機CI差異處置、一般push及fresh-context delta CLEAN，管家於14:24:28合併為9a3ab644a655837793f7805f20801fcb7b5ba9b5。產品head9dc09e10，Native候選4abaede均已推送；完整本機CI的兩項main既存FAIL明列，沒有填整套全綠。使用者08:49授權，以本機CI代替。
+依14:26決策停在換檔前，六個Web檔已從9a3重新產生並逐檔SHA256一致；完整hash表與八項A/B前後表已寫RESULT.md。正式現況與9a3整檔差異仍待管家決定：直接import缺8個（本項2個加其他6個），且canonical launcher會刪除g197 A必要canary名稱保留。沒有自行擴成G171/voice/其他功能部署。已先回管家Linear 1d9c4c12/control-log6826c9af，等來源範圍決定後原窗續作。
+14:39:43唯讀重核：正式七檔全等於換檔前hash，Dashboard45668/map30680保留，3307/6901/6122/5122/8788正常、health ok:true，RESTART-LOCK不存在。沒有排程/env/schema修改、沒有SIGINT或硬殺、沒有DB restore。14:22:33早於合併的DEPLOY START已更正為前置準備，真正換檔前必須另寫合併後START。
+8張有啟動寫入依據的表備份已驗SUCCESS：151563bytes、SHA256 c4673ee1edd5e1710b2a920984bad7c68d95d9a37cce26704c8f47a615f84233。原wrapper未捕捉Console JSON的誤判已以既有dump重新驗hash/完成標記/表coverage，未重跑備份。
+150111/is_test=1/group0部署前有效樣本：能力點n5，A中位426ms/B869ms；聊天收訊n5，B中位117ms。其餘六項及全部後測NOT MEASURED。原始命令證據：掛機準備16e65eb5被SUPPLY_RETURN_FUNDS_BLOCKED拒絕；道具0b390701為item_not_usable；GM入口403 fixture_identity_rejected，位置fixture403 admin_auth_required。拒絕案沒有冒充成功樣本、沒有改測其他角色或寫gameplay SQL。
+報告檢查check-debug-tool-evidence.mjs PASS；原始CI/review/native build/source比對/備份/Browser證據均留g211-deploy-run/evidence。既有Web CI未追蹤產物scripts/__pycache__/、tsconfig.tsbuildinfo未加入產品提交；全專案進行中分支數未確認。已授剩餘鏈仍為選定合法單項來源→更新候選與驗證→合併後DEPLOY START→取自己的重啟鎖→單項部署→1分鐘環境名稱/五埠/health/OAuth確認→150111同方法後測及完整回報。
+
 ## 2026-10-15T14:40:38+08:00 START G8L-239 表情 Native 收據（social_emotion → pa-emotion-v1）
 - Branch: Native feat/G8L-239-emotion-receipt（off main 480c377a）。目的：Web #144（21fb3b66）的 EMOTION_NATIVE_RECEIPT 需要 Native 在 social_emotion 接受後寫收件人回條；目前 Native 執行 clif_emotion（AREA）但只 plain confirm。
 - Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium＋完整 Release x64 編譯（native-build.lock）＋離線 harness。只沿用 rAthena 既有規則（social_emotion_allowed 25 id、basic skill、PCBLOCK_EMOTION、emotionlasttime），不自訂數值。
