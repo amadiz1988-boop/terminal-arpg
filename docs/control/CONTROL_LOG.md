@@ -1,3 +1,16 @@
+## 2026-10-15T19:05:46.755430+08:00 | G8L-261 | STAGE RESULT READY_TO_SWAP NO
+
+G8L-261 STAGE RESULT：STATUS=STAGED_BLOCKED_DEPENDENCY_OR_DRIFT，READY_TO_SWAP NO。
+3 檔 stage 短 hash：map-server.exe 1f7cfb65，item_db.yml 13bf74e0，south-gate-spawn.mjs 68ae8e8c。
+Native 基底 bf5145e5，head c9a1fa01 dirty0，char-server.exe 不改，prod 零寫入。
+Review：claude-sonnet-5-5 medium，fresh，VERDICT: CLEAN，session 59ac7483-85b4-4736-8a6b-f89bc21cade4。
+槍手 JOB_REBELLION（4215）裁示已解決。
+G8L-263 live NOT_CONFIRMED，無 DEPLOY RESULT，維持 NO；runtimeItemWeights NOT_MEASURED。
+下一步：263 DEPLOY RESULT 後，從新 prod 副本重套 60001 與 60002，保留 59 ammo overrides，換檔前重核全部 swap 與 exe 來源，備份 PLANNED_ONLY 須先建立。
+RESULT：C:\Users\Administrator\.codex\worktrees\g261-stage2-run\RESULT.md
+作者依 launcher：gpt-6.1-sol ultra；review、docs、logging：claude-sonnet-5-5 medium。
+驗證範圍 SOURCE/FIXTURE/OFFLINE_DLL_LOADER_ONLY，完整啟動、DB、live、Browser NOT_RUN。
+
 ## 2026-10-15T18:59:20.495859+08:00 | G8L-231 | STAGE RESULT READY_TO_SWAP YES
 
 原始 FULL fresh review 為 FINDINGS(F1、F2)。control-171B 補證閉合 F1,F2 屬部署側順序,兩項 NO_FIX,處置結論 CLEAN。本 run 無 prod 寫入、部署或重啟。
