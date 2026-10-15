@@ -1,3 +1,11 @@
+## 2026-10-15T16:28:14+08:00 | G8L-257 | NOTE correction: model/effort missing from 4 START entries
+
+Per 專案管家 16:27, every clog START must state model + effort + full timestamp. These STARTs missed it (old entries left unchanged; this NOTE corrects them). All four ran via launch-v162.ps1 = Codex CLI 0.162.1, model gpt-6.1-sol, effort ultra; reviews inside used claude-sonnet-5-5 medium:
+- G8L-171 stage refresh START a241a4a0 (g171-gacha-deploy-run)
+- G8L-197 #132 accept prep START efa461b7 (g197-accept132-run)
+- G8L-231 stage START 4c055cc5 (g231-stage-run)
+- G8L-257 G1 stage START 8a6c7bc2 (g257-sync-run)
+
 ## 2026-10-15T16:27:42+08:00 | G8L-267 | MERGE START PR #159 head f6bd2df6
 PR #159（fix/G8L-267-hide-autonomy-afkstats → main，base 6779b05c；main 現為 e9358c1f，#158 只改測試檔）head f6bd2df6，待專案管家合併。前一 MERGE START（G8L-266 #158）已由 671c07d6 收斂。內容：角色自主 #stop 以 SHOW_CHARACTER_AUTONOMY_BUTTON=false 隱藏（只藏入口）；掛機統計隱藏控制模式框與托管即時行，#canaryPanel 僅在接管按鈕可見時顯示，不留空白；cache-bust -g267。實作與 fresh context 審查 claude-sonnet-5-5 medium，VERDICT=CLEAN，無 High/Medium。Low 3 項（不修）：1) styles.css 隱藏規則內 margin/padding 為無效碼且 .notice:empty 與既有規則重複；2) 接管按鈕可見時面板保留原 padding，未經真實瀏覽器目視；3) 開關為 app.js 常數，重開需部署。測試：auto-farm-monitor-settings-ia 6/6 PASS，其餘失敗與 base 相同或為環境缺件。未部署。未碰正式機目錄、3307、8788、/api/health、憑證。
 
