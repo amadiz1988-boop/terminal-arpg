@@ -1,3 +1,7 @@
+## 2026-10-15T23:29:37.656+08:00 | G8L-171 | DEPLOY RESULT G8L171-wtr-20261015-L: SUCCESS (2 new browser modules live; no restart)
+- Added 23:29: dashboard/service-entry-messages.mjs 3173F3DE4C0F, dashboard/world-tree-return.mjs 0A129B3A43BC (= staged). ABSENT markers in E:/codex-task-data/deploys/G8L171-wtr-20261015-L/prev/.
+- Online: 3307 pid 9348, 6901 pid 27296, 6122 pid 32500, 5122 pid 52168, 8788 pid 38588 (no restart), UDP 39111 pid 38588; /api/health local + public ok:true; public /world-tree-return.mjs and /service-entry-messages.mjs 200 text/javascript. Rollback = delete both files. main unfrozen; #183-tool acceptance next.
+
 ## 2026-10-15T23:29:15.586+08:00 | G8L-257 | START g180-fix-run (#180 review fixes on 3618d686)
 - G8L-257: START g180-fix-run（專案管家 23:28 長期授權）。On local 3618d686 (PR #180 head 25644214 + normal merge of origin/main): F1 remove duplicated hunks from persistent-agent-rollout.patch; F2 restore original line endings in templates/terminal_academy_job_change.txt; F3 delete unused public/og.png; F5 revert Eden quest level gates in eden-equipment*.patch to original values (game content; 專案管家 will ask the user). Then npm test + lint, fresh claude-sonnet-5-5 medium review to CLEAN, PUSH START, normal fast-forward push (no force), no merge.
 - Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe, hidden. Start time: 2026-10-15T23:29:15.586+08:00 (Asia/Taipei). Run: E:\codex-task-data\g180-update-run
