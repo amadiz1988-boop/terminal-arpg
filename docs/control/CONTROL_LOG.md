@@ -1,3 +1,10 @@
+## 2026-10-15T20:28:43.394598+08:00 | G8L-274 | START g-combo-testfix-run
+
+G8L-274/G8L-171: START g-combo-testfix-run. Minimal test-only fixes on existing Native PR branches, no product logic changes. B1: PR #45 fix/G8L-274-afk-life-logging, test-combat-observation-sql.py fixture accepts start_life_session returning bool. B2: PR #46 fix/G8L-171-gacha-policy-to-main, test-gacha-native.cpp:299 expects costume machines enabled per policy. Run affected tests + full 17-test combo local suite. Review claude-sonnet-5-5 medium. PUSH START (clog+Linear) before each normal push; no force, no rebase, no merge, no deploy.
+
+Model: gpt-6.1-sol ultra (Codex v162; no claude-sonnet-5-5 in launcher). Effort: ultra. Start time: 2026-10-15T20:28:43.394598+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g-combo-testfix-run
+
 ## 2026-10-15T20:19:46.213198+08:00 | G8L-112 | RESULT g-combo-build-run BUILD-PREP BLOCKED
 
 G8L-112/105/261/211: STATUS BLOCKED。五個 OPEN PR 已在全新 detached worktree 依 #46/#42/#43/#44/#45 本機 no-ff 合併，零衝突；main e57b8b821020d3878d73a7e99256c5f32b7dc96b，PR19 a4463b34 已驗證為祖先。
