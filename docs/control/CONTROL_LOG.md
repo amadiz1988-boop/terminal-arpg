@@ -1,3 +1,8 @@
+## 2026-10-15T17:23:10.985+08:00 | G8L-271 | START integrate PR #166 vs current main using g-pets-off-run resolved tree 5cbf7006; normal push of merge commit to fix/G8L-271-pets-off (no force/rebase); mergeable=true + local CI; Sonnet review CLEAN; output READY_FOR_MANAGER_MERGE. No merge. Deploy note: G8L_PETS_ENABLED=0 via dashboard-service.ps1 start, verify env names on live process.
+- Run: g271-integrate-run PID 35364 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:10.985+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:23:02.485+08:00 | G8L-105 | START restage combat-log Zeny line vs current prod (map-server f5e879bb, G8L211-push-20261015-A); #62 hunks onto prod copies preserving CRLF incl. krm-enum-append.mjs + 6 runtime files; read-only MONSTER_ZENY migration check; build map-server from 211 source + Native #5 3206c9e9; Sonnet review; output READY_TO_SWAP. No prod writes, no deploy.
 - Run: g105-restage-run PID 44564 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:02.485+08:00.
