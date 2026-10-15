@@ -1,3 +1,8 @@
+## 2026-10-16T00:14:39.085+08:00 | G8L-269 | MERGE START Web PR #186 head fb0f06a8 into main 1e651fa7
+- Model=gpt-6.1-sol effort=medium (executor). Review: earlier Sonnet CLEAN on fb0f06a8 (no new review needed; head unchanged).
+- Hosted CI cannot run (GitHub billing limit). Local tests on main+#186 merge (auto-merge app.js clean): test-world-tree-minimap PASS, test-first-load PASS; test-krm-release-preservation FAIL 4, same failure on plain main 1e651fa7 (pre-existing, not from #186).
+- Merge only now; deploy later as whole-file from main after the G8L-257 app.js upstream. Frees a Web PR slot (cap 10).
+
 ## 2026-10-16T00:12:33.210+08:00 | G8L-257 | START prod-only upstream workers dashboard.mjs and app.js
 - Model=gpt-6.1-sol effort=ultra, Codex v162 (hidden). Worktrees g257-dash-upstream-run (branch fix/G8L-257-dashboard-prod-upstream) and g257-app-upstream-run (branch fix/G8L-257-appjs-prod-upstream), both from main 1e651fa7.
 - Goal: put prod-only content of ops/ro-stack/dashboard.mjs (41 hunks, +335/-112 vs main) and dashboard/app.js (+582/-107) into main, per 00:03 option (a), before whole-file deploys. No push/PR yet; PUSH START will be logged separately.
