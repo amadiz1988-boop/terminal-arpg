@@ -1,3 +1,11 @@
+## 2026-10-15T22:30:15.036+08:00 | G8L-171 | DEPLOY RESULT G8L171-gacha178-20261015-H: SUCCESS (#178 5 static files live; no restart)
+- G8L-171: DEPLOY RESULT. Closes DEPLOY START clog 0f94e632 / Linear 63674ce1. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:30:15.036+08:00 (Asia/Taipei). main unfrozen.
+- Files (prod hash re-verified = staged 5/5; swap 22:29:40.359-.373): dashboard/app.js 7C65AE42->AB8F9B5A (prod + #178 hunk); poc/auction-v1/live-bootstrap.mjs 3534843D->A2AFA3C4; poc/gacha-v1/app.js F6348581->24B32CA7; poc/gacha-v1/live.html E537881E->FB85DB63; poc/gacha-v1/styles.css 74340BCB->34D477D7.
+- Backup E:\codex-task-data\deploys\G8L171-gacha178-20261015-H\prev\ (5 files, hash-verified); log deploy-log.txt there. No restart, no DB write, no kill.
+- Online: ports 3307(9348)/6901(27296)/6122(32500)/5122(45808)/8788(23816) LISTEN; UDP 39111 pid 23816; local and public /api/health ok:true. Dashboard pid 23816 started 22:10:33 (earlier crash recovery, not this deploy).
+- Public served (no-store, CF BYPASS/DYNAMIC): /app.js AB8F9B5A, /poc/gacha-v1/app.js 24B32CA7, styles.css 34D477D7, /poc/auction-v1/live-bootstrap.mjs A2AFA3C4, live.html contains ?v=g171-v2 (server-rendered page, hash differs from file by design).
+- Rollback (not needed): copy prev back, no restart. Player acceptance (desktop 1280 / phone 390, 正式工具待補) follows as NOTE.
+
 ## 2026-10-15T22:30:02.5584316+08:00 | G8L-211 | START g176-conflict-run (resume of 8d63e735)
 - G8L-211: START g176-conflict-run resume. Resumes START clog 8d63e735 (blocked by Claude session limit, BLOCKED a6becc0b). Web PR #176 branch fix/G8L-211-log-confirm-order head 7be4244c: finish normal merge of origin/main INTO the branch (in-progress, docs/CURRENT_STATUS.md conflict); no rebase, no force push, no push to main. Keep behavior; rerun affected tests + Web suite + lint; then fresh claude-sonnet-5-5 medium review must be CLEAN; PUSH START before normal push to PR branch. No Web gacha files, no deploy/restart/DB write.
 - Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe; hidden Win32_Process. Start time: 2026-10-15T22:30:02.5584316+08:00 (Asia/Taipei).
