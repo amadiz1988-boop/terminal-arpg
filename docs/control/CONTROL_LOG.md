@@ -1,3 +1,11 @@
+## 2026-10-15T18:54:33.742+08:00 | G8L-171 | DEPLOY RESULT G8L171-switch-20261015-B: SUCCESS (gacha switch live; graceful map restart, dashboard untouched)
+- G8L-171: DEPLOY RESULT. Closes DEPLOY START clog 853fd641 / Linear ccd38d27 (18:49:19.539). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:54:33.742+08:00. main unfrozen.
+- Backup confirmed before swap: prev\ops\ro-stack\map-launcher.ps1 = 2F945EAD (125 lines readable).
+- Swap 18:50:06.476: map-launcher.ps1 -> 909BBBFE (verified on disk). Restart log E:\codex-task-data\deploys\G8L171-switch-20261015-B\restart-log.txt: probe OK 18:50:06, graceful signal sent to map pid 52584 18:50:09.263, exited 18:50:09.284, CanonicalMap task Ready 18:50:11.83, Start-ScheduledTask 18:50:11.98, map listening 18:50:17.43. Map downtime about 8 s (18:50:09-18:50:17); dashboard not restarted (pid 38376 unchanged), site stayed up. No hard kill.
+- Online: exactly 1 map-server pid 33184 session 0, parent = CanonicalMap map-launcher.ps1, exe SHA256 40095EAC (unchanged binary). Map log: connected to char-server. Ports 3307 mysqld / 6901 login / 6122 char / 5122 map 33184 / 8788 node 38376 all LISTEN. Local /api/health ok:true; public https://play.g8land.com/api/health 200 ok:true; UDP 39111 owned by dashboard node 38376.
+- Effect: /api/gacha for test char 150119 on g8l_hub now available=true, reason null, admission service_gacha_redeem=true; refine machine reason GACHA_INSUFFICIENT_CURRENCY (wallet 0). Other 6 machines (head_top_a/b, head_mid, head_low, multi, garment) report GACHA_COSTUME_LOCKED (pool policy costume.enabled=false, not this switch). No longer GACHA_DISABLED.
+- Rollback (not needed): copy prev back + same graceful map restart.
+
 ## 2026-10-15T18:54:25.409+08:00 | G8L-271 | NOTE freeze violation: #166 MERGE START 12502c3d written during open G8L-171 switch-B DEPLOY START 853fd641
 - G8L-271: NOTE. #166 MERGE START 12502c3d was written 8 s after G8L-171 switch-B DEPLOY START 853fd641, and #166 was merged (main d8c38282) while main was frozen. 專案管家 takes responsibility. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:54:25.409+08:00.
 - Impact: switch-B only changes prod map-launcher.ps1 and is unrelated to main; no rollback needed.
