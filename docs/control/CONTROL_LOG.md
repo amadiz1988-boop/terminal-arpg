@@ -1,3 +1,7 @@
+## 2026-10-16T03:22:57.762+08:00 | G8L-211 | MERGE RESULT PR #51 → main d3d07904
+
+G8L-211: MERGE RESULT（MERGE START fb879aad）：Native PR #51 已 squash 合併到 main，合併 commit d3d079043d3acf1b0f8080fd6ceb6a5676319d9e（head 鎖定 e5ba7e3）。未部署，旗標 OFF；上線走 D2（Claude 排程）。D2 正式機驗收清單：map-server 上線且 39110 有開、fd==0 角色 HP 推送、1000 角色零訂閱負載。Time: 2026-10-16T03:22:57.762+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:22:29.088+08:00 | G8L-211 | MERGE START PR #51 e5ba7e3
 
 G8L-211: MERGE START：Native PR #51（feat/G8L-211-pa-notify-wire → main，接線）head e5ba7e38d29ac76527c6ba0a0fa8448ec32d7506。依據：Sol 6.1 Ultra 複審 r51v2a（邏輯）、r51v2b（效能）都在此 head CLEAN 0H/0M/0L；MSBuild EXIT 0、Test-PaNotify 3×9909 FAILED=0、WireSource 77 FAILED=0。GitHub mergeable=true。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。不部署（D2 由 Claude 排程）、旗標 OFF。前一則 MERGE START #200 在 GitHub 已於 03:04 合併，只是沒寫 MERGE RESULT。D1 DEPLOY START 進行中，與本合併無關。Time: 2026-10-16T03:22:29.088+08:00 (Asia/Taipei)
