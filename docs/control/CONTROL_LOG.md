@@ -1,3 +1,7 @@
+## 2026-10-16T04:07:17.223+08:00 | G8L-211 | START g211-dualreview r9 雙 Sol ultra 審 notify-web 2969ef9e（僅 S1/S2）
+
+G8L-211: START g211-dualreview r9。Web feat/G8L-211-notify-web head 2969ef9e（遠端已核對一致）。範圍僅兩個 commit：S1 c23906d8（flag-off legacy state 帶 id:legacy，舊頁重連不踢掉較新頁）、S2 2969ef9e（adoptPosition/positionAt，較舊快取位置不能覆蓋較新位置）。兩個 Codex v0.162.1 gpt-6.1-sol ultra 唯讀審查同時開始：A 邏輯／協定、B 效能／併發，須確認 r8 兩項 finding 已修，只判定這兩個 diff。僅審查程序 BelowNormal，-s workspace-write。不修改、不開/合 PR、不部署。報告 E:\codex-task-data\g211-dualreview\r9-A\REPORT.md、r9-B\REPORT.md。Start time: 2026-10-16T04:07:17.223+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T04:05:38.7059713+08:00 | G8L-211 | PUSH RESULT notify-web 2969ef9e
 
 G8L-211: PUSH RESULT feat/G8L-211-notify-web 84a82b2c..2969ef9e fast-forward（c23906d8 S1、2969ef9e S2）。無 PR/merge/deploy。
