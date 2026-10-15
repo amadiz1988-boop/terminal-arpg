@@ -1,3 +1,13 @@
+## 2026-10-15 09:38:18 UTC+8 | G8L-171 | START Native 轉蛋隔離實測
+
+- 狀態：START；model=gpt-6.1-sol；effort=ultra；執行者：Codex Cli 管家 → g171-gacha-verify-run。
+- 範圍：指定 G8L-235 Native head 3104f2f8d0e33c5785d8edbfc66c7e8f5e24f9b2 的 exe，加上 E:\codex-task-data\g171-gacha-patch\patched 的唯讀複本，執行七項 Native 未驗證行為。
+- 隔離：新建拋棄式 DB 與伺服器、獨立連接埠，禁止連線 3307 與正式機；只清理本次建立的資源。
+- 分支：control-log；產品分支尚未建立；產品提交及推送尚未執行。
+- 驗收：真 RNG／獎池分佈、十連抽、倉庫兌換、失敗收據、Native 服裝機拒絕、背包存檔回滾、每週價格級距，逐項 PASS／FAIL 與證據。
+- 部署：不部署、不開 PR、不合併、不碰 PR #104；內容／數值問題交專案管家。
+- 測試：尚未執行；下一步核驗輸入及重用既有隔離工具；結果寫本 run RESULT.md。
+
 ## 2026-10-15 09:38:10 +08:00 | G8L-198 | g198-fix-run START EXP 上限投影修正
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。模型欄位依派工設定，服務端未另量測。
