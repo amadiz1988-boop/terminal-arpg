@@ -1,3 +1,12 @@
+## 2026-10-15 09:58:20 +08:00 | G8L-197 | START 世界樹 map 單項部署唯讀調查與計畫
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-deploy-plan-run。設定已核對本 run launch-v162.ps1，服務端未另量測。
+依 09:56 派工，只做唯讀調查及 deploy-plan.md、RESULT.md。部署、停服務、換檔、重啟、DB 變更、編譯、合併與產品 push 均不執行。PR #104 不接觸。CONTROL_LOG 僅本 run 獨立 control-log checkout 置頂追加，保留舊 blob；普通 push 成功後立即同文貼 Linear，禁止延後同步。
+指定發佈分支 feat/G8L-197-hub-any-state-on-7fa090c9，head 9bb06bab2b9e563f6c9a0578f487becc475283ca，指定 exe SHA256 cb040e407caff6e61fcc75c5a48702369e0a4eaba9b8cfeaaf6220feb984fcef。正式程序唯讀核得 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/map-server.exe，PID 21012、session 0，SHA256 fe96c072361757c0a9f4688d7dcaaff5a98a75cf94fe9d790b888cb60f79dbef，符合指定前綴。
+已發現來源衝突：Linear 09:55 MERGE RESULT（1d435311-0a4d-4154-982d-6a01b005a0dc）宣告 cb040e40 exe 作廢、發佈線待新 commit 重建及重編，並記一般地圖 bg_id 不阻擋；本次 09:56 派工仍指定舊產物及 bg_id 待決策。計畫保留指定對象並明列不可直接執行及政策差異，不自行換來源或修程式。
+範圍卡：問題等級正確；驗收為精確路徑與 hash、來源與編譯收據、啟停及自動啟動、在線狀態、備份／測試／回滾九步計畫、所有未知項落檔。最小解為既有收據加唯讀觀測；預估交付 3 份文件，另有 START 同文與必要唯讀證據。secret 只記名稱，server conf 不讀；不手改 transaction／lease／production control；不終止任何服務或他人程序。
+文件主件 E:/codex-task-data/g197-deploy-plan-run/deploy-plan.md，同步 C:/Users/Administrator/.codex/worktrees/g197-deploy-plan-run/deploy-plan.md；結果存本資料夾 RESULT.md。下一步完成 START push 及 Linear 同步後，繼續唯讀記錄並寫計畫。
+
 ## 2026-10-15T09:58:06+08:00 | G8L-207 | START 傳送持久契約移植與驗證
 
 model=gpt-6.1-sol；effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g207-push-run。模型與版本依派工標示，服務端未另量測。
