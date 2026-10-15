@@ -1,3 +1,7 @@
+## 2026-10-15T12:20:50+08:00 START G8L-240 Merge origin/main a58e7565 into fix/G8L-240-party-chat-restore, then review and open PR.
+- Branch: fix/G8L-240-party-chat-restore, worktree E:\codex-task-data\g186-fix\g240\wt. Local head 9f39b3cd (unpushed merge of ecc111ba, done 11:54 before the Opus session limit; its review was interrupted). Remote head still 96576ce3.
+- Trial merge of a58e7565 (G8L-203 #127): no conflicts. Normal merge commit, no rebase, no force, no push to main. Review: fresh-context claude-sonnet-5-5 medium, hidden. PARTY_CHAT_NATIVE_RECEIPT stays false (blocked by G8L-250). PR only if combined open-PR count <= 10. No merge, no deploy. Recorded by Grok Bot executor subagent.
+
 ## 2026-10-15 12:18 | G8L-236 | 彩虹橋道具搜尋 上線 START
 - 部署 id：G8L236-rainbow-search-3f37b67-20261015-1218；patch 3f37b67（g236-prod-port，基底 a73cf6a 已核對與正式機三檔內容相同）
 - 單項靜態：dashboard\app.js C9E7B25E→732D8DBC、index.html 225F2F0D→2F9E737D（皆轉回 CRLF）、game-glass.css AE1A9789→5637E020（正式機原為 LF）；新增 dashboard\rainbow-item-search.js、public\ro\data\rainbow-item-drops.json(.gz)
