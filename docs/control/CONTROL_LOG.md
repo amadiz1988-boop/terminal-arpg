@@ -1,3 +1,7 @@
+## 2026-10-16T01:17:17.152+08:00 | G8L-257 | RESULT rv195-run Web PR #195 d0f2dd22 CHANGES_REQUESTED
+
+G8L-257: RESULT rv195-run（START 51bbb4ef）。Codex v0.162.1 gpt-6.1-sol low 獨立審查 Web PR #195 head d0f2dd22：HIGH ops/ro-stack/restart-map.lib.ps1:39 一秒內不同建立時間都判為 Same，同路徑同 PID、建立時間差 500ms 的新程序會通過，Wait-MapReady 92-96 行也接受，真實 PID 重用不會拋 OLD_MAP_PID_REUSED。修法：把退出中 CIM 容差與身分確認分開，以穩定世代證據判定重用，補同路徑同 PID 500ms 世代更換的拒絕測試。其他：無秘密、無無關檔案、git diff --check 通過；離線測試被 PowerShell 執行原則擋（未繞過）。第一次跑 read-only sandbox 失敗（helper_unknown_error），01:14 以 workspace-write 重跑。VERDICT: CHANGES_REQUESTED。不 merge、不 push。報告 E:\codex-task-data\rv195-run\out\REVIEW.md。Time: 2026-10-16T01:17:17.152+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:16:15.235+08:00 | G8L-211 | ROLLBACK START dashboard.mjs (#185) prod-slowness
 - Reason: user 01:12 reported slow prod; /api/health 0.01-1.7s (spike 12.6s) after builds lowered to Idle. Rolling back ONLY ops/ro-stack/dashboard.mjs to pre-#185 backup E:\codex-task-data\deploys\G8L211-stat185-20261015-M\prev\ops\ro-stack\dashboard.mjs. Current prod copy saved first. Graceful signal + scheduled-task restart, target <1 min down. app.js / stat-command-queue.mjs unchanged.
 
