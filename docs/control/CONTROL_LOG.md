@@ -1,3 +1,7 @@
+## 2026-10-16T03:42:53.523+08:00 | G8L-257 | DEPLOY START DASH202-20261016-034250 dashboard.mjs from main 0b8f5606 + restart
+
+G8L-257: DEPLOY START DASH202-20261016-034250：整檔自 main 0b8f5606 部署 ops/ro-stack/dashboard.mjs（9189709341…，PR #202 equipTarget），單項備份到 E:\codex-task-data\deploys\DASH202-20261016-034250\prev。重啟只用 restart-dashboard.ps1。D1（03:30 DEPLOY RESULT）與 dashboard-db.mjs 換回（03:32 DEPLOY RESULT）都已結束，無其他未結 DEPLOY START／重啟。同時結案 IDX-20261016-033534：兩個索引檔 hash 已驗證＝main。Time: 2026-10-16T03:42:53.523+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:42:10.804+08:00 | G8L-257 | MERGE RESULT PR #202 → main 0b8f5606
 
 G8L-257: MERGE RESULT（MERGE START ef73f2c2）：PR #202 squash 合併到 main，合併 commit 0b8f560686a1cb7443d8bbce4c9cd8cd4f9b293d（head 鎖定 709061f2）。尚未部署 dashboard.mjs；等 D1 結束且無其他 dashboard 重啟時，用 restart-dashboard.ps1 上。Time: 2026-10-16T03:42:10.804+08:00 (Asia/Taipei)
