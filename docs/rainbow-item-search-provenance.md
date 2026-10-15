@@ -5,7 +5,7 @@
 | 項目 | 來源 |
 | --- | --- |
 | 怪物生成 | rAthena `npc/re/scripts_main.conf` 載入樹的 `monster` 列，經 `public/ro/data/map-info/*.json`（`scripts/build-ro-map-info.mjs`）；同一載入樹的 `boss_monster` 列（MVP／Boss）由產生器直接讀取 |
-| 掉落與機率 | rAthena `db/re/mob_db.yml` + `db/import/mob_db.yml` 的 `Drops`；`MvpExp > 0` 怪物的 `MvpDrops` 另存為 `mvpDrops`。兩者由產生器的 `parseMobDropLists` 依段落分開讀取（共用的 `scripts/lib/ro-yaml-records.mjs` 會把 `MvpDrops` 併入 `Drops`，map-info 也因此是兩者合併，稽核時以合併後比對） |
+| 掉落與機率 | rAthena `db/re/mob_db.yml` + `db/import/mob_db.yml` 的 `Drops`；`MvpExp > 0` 怪物的 `MvpDrops` 另存為 `mvpDrops`。兩者由共用的 `scripts/lib/ro-yaml-records.mjs` 依段落分開讀取（G8L-253 修正；map-info 只列 `Drops`，稽核只比對 `Drops`） |
 | 英文道具名 | rAthena `db/re/item_db_{equip,etc,usable}.yml` + `db/import/item_db.yml` 的 `Name` |
 | 中文名 | map-info 既有 twRO 道具／怪物名；`boss_monster` 怪物用 `public/ro/data/monster-names-tw.json`；缺名時用 rAthena `Name` |
 | 開放地圖 | 伺服器投影 `destinationList.wild`（NORMAL_FIELD）＋`destinationList.caves`（NORMAL_DUNGEON，含 MVP 地圖），即 `ops/ro-stack/persistent-agent/world-map-destination-list.mjs` 的 farmRows，再扣除 `RainbowWorldMap.hidden`（`ops/ro-stack/dashboard/world-map-grid.js` 第 5 行） |

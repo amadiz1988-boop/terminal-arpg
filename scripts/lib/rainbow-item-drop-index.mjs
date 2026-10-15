@@ -26,25 +26,6 @@ export const RATE_POLICY = {
   killTimeModifiers: 'not applied: RENEWAL_DROP level penalty, VIP, item boosts, pa_auto_drop_rate',
 };
 
-// Drops and MvpDrops of each mob_db row, by Id. The shared ro-yaml-records reader puts
-// MvpDrops items into Drops, so the two lists are read here by section.
-export function parseMobDropLists(text) {
-  const rows = new Map();
-  let row = null, list = null, drop = null;
-  for (const raw of String(text).split(/\r?\n/)) {
-    let match = raw.match(/^  - Id: (\d+)\s*$/);
-    if (match) { row = { Drops: [], MvpDrops: [] }; rows.set(Number(match[1]), row); list = drop = null; continue; }
-    if (!row || /^\s*#/.test(raw)) continue;
-    match = raw.match(/^    ([A-Za-z][A-Za-z0-9]*):/);
-    if (match) { list = ['Drops', 'MvpDrops'].includes(match[1]) ? row[match[1]] : null; drop = null; continue; }
-    match = raw.match(/^      - Item:\s*(\S+)\s*$/);
-    if (match && list) { drop = { Item: match[1] }; list.push(drop); continue; }
-    match = raw.match(/^        Rate:\s*(\d+)\s*$/);
-    if (match && drop) drop.Rate = Number(match[1]);
-  }
-  return rows;
-}
-
 // Same coordinate-free tolerant row rule as scripts/build-ro-map-info.mjs, for
 // the rAthena spawn keywords `monster` and `boss_monster`.
 export const SPAWN_ROWS = {
@@ -68,7 +49,7 @@ export function parseSpawnCounts(scriptTexts, type = 'monster') {
 const dropKey = (drops) => drops.map((d) => `${d.item}:${d.rate}`).sort().join(',');
 
 // Returns the drift between committed map-info details and rAthena sources.
-// map-info is built with the shared reader, so its drops are Drops + MvpDrops.
+// map-info is built with the shared reader, so its drops are Drops only.
 export function auditMapInfo({ details, mobById, spawnCounts }) {
   const drift = [];
   for (const detail of details) {
@@ -80,7 +61,7 @@ export function auditMapInfo({ details, mobById, spawnCounts }) {
     for (const monster of detail.monsters) {
       const mob = mobById.get(monster.id);
       if (!mob) { drift.push(`${detail.id}: mob ${monster.id} missing in mob_db`); continue; }
-      const source = [...(mob.Drops ?? []), ...(mob.MvpDrops ?? [])].map((d) => ({ item: d.Item, rate: d.Rate }));
+      const source = (mob.Drops ?? []).map((d) => ({ item: d.Item, rate: d.Rate }));
       const listedDrops = (monster.drops ?? []).map((d) => ({ item: d.aegisName, rate: d.ratePerTenThousand }));
       if (dropKey(source) !== dropKey(listedDrops))
         drift.push(`${detail.id}: drops of mob ${monster.id} differ from mob_db`);
@@ -118,7 +99,7 @@ function bossMonsters({ detail, bossSpawns, mobById, mobNames }) {
 }
 
 // details: map-info detail JSON; itemById/mobById: rAthena db rows by Id (mob rows carry
-// parseMobDropLists Drops/MvpDrops); bossSpawns: parseSpawnCounts(scripts, 'boss_monster');
+// scripts/lib/ro-yaml-records.mjs Drops/MvpDrops); bossSpawns: parseSpawnCounts(scripts, 'boss_monster');
 // mobNames: twRO names by AegisName. Monsters missing from mobById keep map-info drops.
 export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map(),
   bossSpawns = new Map(), mobNames = {}, sources }) {
