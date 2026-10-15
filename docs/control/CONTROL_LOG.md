@@ -1,3 +1,7 @@
+## 2026-10-15T10:32:58+08:00 START G8L-240 恢復隊伍聊天（G8L-186 修正卡，專案管家 10:30 指示）
+- Branch: fix/G8L-240-party-chat-restore（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
+- Model: claude-opus-5-5 medium（UI），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T10:32:58+08:00 START G8L-238 未接線聊天頻道標「尚未開放」（G8L-186 修正卡，專案管家 10:30 指示）
 - Branch: fix/G8L-238-chat-unwired-channels（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
 - Model: claude-opus-5-5 medium（UI），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
