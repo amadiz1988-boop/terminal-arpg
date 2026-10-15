@@ -1,3 +1,10 @@
+## 2026-10-15T10:52:17+08:00 RESULT G8L-201 glass restyle READY_TO_MERGE. PR #119 (terminal-arpg), head 16b895473bd7e8594fa5c42c66d1b0665a0bfcc2, base main 75e17d4d (#116 already merged; merge-tree clean).
+- Branch: feat/G8L-201-popup-glass. Decision: 專案管家 10:21/10:22, style as a separate PR, existing iOS liquid-glass tokens/classes only, keep the mobile frame lock. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (0697edd6). Follow-ups by the executor from review notes: 584e2c3a (white label over the #116 colour) and 16b89547 (restore LF; 584e2c3a had rewritten the file as CRLF).
+- Reviews: fresh-context claude-sonnet-5-5 medium. 0697edd6 CLEAN with 1 Low (label colour clash); 584e2c3a CHANGES_REQUESTED (CRLF churn); 16b89547 CLEAN.
+- Diff: game-glass.css +79 (selectors scoped to #game .card-art-preview.mobile) and the index.html game-glass cache bump. Desktop screenshots byte-identical. No viewport, positioning or JS change. Reference: local 66a2282 (CSS only, narrowed to mobile).
+- Local CI: npm test 225/225, structure budget PASS, lint 0. player-tooling vitest 63/63 on 3 of 5 runs; the other 2 hit the G8L-184 BROWSER_CLEANUP_FAILED flake, which is unrelated and was not compared against main. Screenshots: E:\codex-task-data\g201g-run\code\browser.
+- GitHub CI not executed (runner issue, as on main). Not merged, not deployed.
+
 ## 2026-10-15T10:50:00+08:00 RESULT G8L-218 READY_TO_MERGE Web PR #118 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/118
 - Branch: fix/G8L-218-clear-stale-lock。Head bd8b830d8032fa5ecb170630521e660e8d440a0b，base abcd4556（現 main 75e17d4d，未衝突檢查以外不重做）。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（3 項 Low：非數字 pid 丟例外但不誤刪、handle 釋放到刪除的極小 TOCTOU、pid 重用保守回 BUSY）。
 - 內容：ro-stack.ps1 新增 clear-stale-lock，與 Enter-LifecycleLock 同一 $lockPath；空檔／JSON 無效／無 pid／owner 已死且可獨占開啟才刪；owner 存活回 LIFECYCLE_BUSY exit 3；被佔用 exit 4；輸出前後證據 JSON。start/stop/restart 不變。
