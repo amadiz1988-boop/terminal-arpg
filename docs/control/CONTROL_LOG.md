@@ -1,3 +1,9 @@
+## 2026-10-15T22:11:30.166+08:00 | G8L-271 | NOTE dashboard crash 22:08:44 (DB pool "Queue limit reached" unhandled rejection) -> restarted 22:10:43 via CanonicalDashboard task, new pid 23816
+- G8L-271: NOTE after DEPLOY RESULT b17413d8. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:11:30.166+08:00.
+- Dashboard pid 39244 (started 22:02:21 by this deploy) exited 22:08:44: .local\ro-stack\dashboard\20261015-220215.err.log shows 8x "Dashboard request failed: Error: Queue limit reached." (dashboard-db.mjs:96 queryText) then uncaught "Queue limit reached" from reconcileDeferredFarmRestores timer (dashboard.mjs:3262 via :13560) -> process exit. Not pet code (#166 delta has no DB path); DB pool saturation + unhandled timer rejection = pre-existing defect, needs separate fix (catch in reconcileDeferredFarmRestores / pool queue sizing). No auto-restart exists: task stayed Ready.
+- Detected 22:10:19 (public /api/health 502). Start-ScheduledTask GhostIslandRO-CanonicalDashboard 22:10:32 -> pid 23816 listening 22:10:43. Outage ~2 min (22:08:44-22:10:43). Same #166 files kept (not a deploy failure; no rollback).
+- Verify: env names check exit 0; ports 8788(23816)/6901(27296)/6122(32500)/5122(45808)/3307(9348); UDP 39111 owned by 23816; local+public /api/health ok:true. Map untouched.
+
 ## 2026-10-15T22:04:15+08:00 | G8L-269 | NOTE 艾莉絲（heroine-eris）主題現況查核＋正式機驗收 PASS（Grok Bot executor，唯讀，未部署）
 - 使用者選擇：方案 A（16:39，遮罩變薄＋頂部對齊，套用全部主題）。合併：#164 → 1fa98201、#168 紅洋裝臉 → d389743f、#169 手機紅洋裝 → 2097db89。上線：DEPLOY START 18:07:16／RESULT 18:07:59（G8L269-theme-20261015-A，靜態 2 檔，未重啟）。
 - 正式機 game-glass.css SHA256 D1934AD8…2BA6D4（blob 90b1fa6d，mtime 17:58:42）；main 05ecaef9 版 BBED9CF8…99FF（blob 68d5043e，與 2097db89 相同）。差異只在 G8L-203 紙娃娃影子與 G8L-201 手機道具說明彈窗（main 有、正式機未上），G8L-269 主題規則（方案 A、--theme-art-y、紅洋裝 16vh／手機）兩邊一致。index.html 的 game-glass 版本字串正式機為 …g269a-g269b-g269c。
