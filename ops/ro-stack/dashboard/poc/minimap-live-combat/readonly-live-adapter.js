@@ -84,7 +84,7 @@
 
   function parseTarget(line) {
     const match = String(line).match(
-      /Monster\s+(.+?)\s+\((\d+)\)/,
+      /(?:Monster\s+|^(?:鎖定|攻擊|擊倒)\s+)(.+?)\s+\((\d+)\)/,
     );
     return match
       ? { targetName: match[1].trim(), targetId: match[2] }
@@ -98,20 +98,20 @@
     let type = null;
     let damage = null;
     let targetId = target.targetId;
-    if (/^You are now attacking Monster /i.test(raw)) type = 'TARGET';
-    else if (/^You attack Monster /i.test(raw)) {
-      const damageMatch = raw.match(/\(Dmg:\s*([^)]+)\)/i);
+    if (/^(?:鎖定 |You are now attacking Monster )/i.test(raw)) type = 'TARGET';
+    else if (/^(?:攻擊 |You attack Monster )/i.test(raw)) {
+      const damageMatch = raw.match(/\(Dmg:\s*([^)]+)\)/i) ?? raw.match(/造成 (.+) 傷害$/);
       if (damageMatch && finite(damageMatch[1])) {
         type = 'HIT';
         damage = Math.trunc(Number(damageMatch[1]));
       } else type = 'ATTACK';
-    } else if (/^Target Monster .+ died$/i.test(raw)) type = 'KILL';
-    else if (/^Map Change:\s*/i.test(raw)) type = 'MAP_CHANGE';
-    else if (/^Item added to inventory:/i.test(raw)) type = 'LOOT';
+    } else if (/^Target Monster .+ died$|^擊倒 /i.test(raw)) type = 'KILL';
+    else if (/^(?:Map Change:\s*|切換地圖：)/i.test(raw)) type = 'MAP_CHANGE';
+    else if (/^Item added to inventory:|^拾取 /i.test(raw)) type = 'LOOT';
     else if (/^(?:You have died|玩家死亡)/i.test(raw)) type = 'DEATH';
     if (!type) return null;
     if (type === 'MAP_CHANGE') {
-      const map = raw.replace(/^Map Change:\s*/i, '').trim();
+      const map = raw.replace(/^(?:Map Change:\s*|切換地圖：)/i, '').trim();
       return { id: `${source}:${sequence}:${raw}`, type, raw, map, source };
     }
     if (type === 'LOOT') targetId = null;

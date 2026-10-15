@@ -21,7 +21,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
+import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask, startBackgroundInterval } from './dashboard-background.mjs';
@@ -5003,8 +5003,8 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   music_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   sound_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 20,
-  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 35,
+  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 40,
+  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 70,
   master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100,
   damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14,
@@ -5089,13 +5089,7 @@ SELECT c.char_id,'renewal_novice_kafra_tickets',${Date.now()}
 FROM \`char\` c JOIN web_accounts w ON w.account_id=c.account_id
 WHERE c.char_num=0;
 COMMIT;`);
-// One-time (G8L-230): sound is the UPDATE marker and must be altered first;
-// a failed music ALTER can then resume without overwriting deliberate 40/70.
-if (!(await columnIsCurrentByKey(sql, 'soundVolume'))) {
-  await sql(
-    `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
-  );
-}
+// G8L-257: production defaults are 40/70; preserve every saved preference.
 await ensureGuardedColumn(sql, 'soundVolume');
 await ensureGuardedColumn(sql, 'musicVolume');
 
@@ -10279,8 +10273,8 @@ async function setAutomationIntent(accountId, desired) {
 const defaultPreferences = Object.freeze({
   musicEnabled: true,
   soundEnabled: true,
-  musicVolume: 20,
-  soundVolume: 35,
+  musicVolume: 40,
+  soundVolume: 70,
   masterVolume: 100,
   damageFloatsEnabled: true,
   damageFloatSize: 14,

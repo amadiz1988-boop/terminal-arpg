@@ -170,7 +170,7 @@ try {
     window.fetch = async (input, options) => {
       const path = new URL(typeof input === 'string' ? input : input.url, location.href).pathname;
       if (path === '/api/session') return new Response(JSON.stringify({account:{username:'stale_session',sex:'F',characterName:'StaleCharacter'}}),{status:200,headers:{'content-type':'application/json'}});
-      if (path === '/api/preferences') return new Response(JSON.stringify({preferences:{musicEnabled:true,soundEnabled:true,musicVolume:20,soundVolume:35}}),{status:200,headers:{'content-type':'application/json'}});
+      if (path === '/api/preferences') return new Response(JSON.stringify({preferences:{musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70}}),{status:200,headers:{'content-type':'application/json'}});
       return originalFetch(input, options);
     };
     try {
@@ -199,7 +199,7 @@ try {
       requestedPaths.push(path);
       if (path === '/api/session') return new Response(JSON.stringify({account:{username:'select_session',sex:'M',characterId:1,characterName:'MobileHero',classId:0,hair:1,hairColor:0,baseLevel:1,jobLevel:1},character:{baseExp:1,jobExp:1,zeny:0,str:1,agi:1,vit:1,int:1,dex:1,luk:1,hp:40,maxHp:40,sp:11,maxSp:11,map:'prontera'}}),{status:200,headers:{'content-type':'application/json'}});
       if (path === '/api/health') return new Response(JSON.stringify({ok:true}),{status:200,headers:{'content-type':'application/json'}});
-      if (path === '/api/preferences') return new Response(JSON.stringify({preferences:{musicEnabled:true,soundEnabled:true,musicVolume:20,soundVolume:35}}),{status:200,headers:{'content-type':'application/json'}});
+      if (path === '/api/preferences') return new Response(JSON.stringify({preferences:{musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70}}),{status:200,headers:{'content-type':'application/json'}});
       return originalFetch(input, options);
     };
     try {

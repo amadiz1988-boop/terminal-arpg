@@ -26,7 +26,7 @@ const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMed
 const mediaContext=vm.createContext({readFile:fs.promises.readFile,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
 vm.runInContext(mediaCode+';this.serveMediaRange=serveMediaRange;',mediaContext);
 const types={'.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
-const preferences={musicEnabled:true,soundEnabled:true,musicVolume:20,soundVolume:35,masterVolume:100};
+const preferences={musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70,masterVolume:100};
 const styles=[...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>`<link rel="stylesheet" href="${m[1]}">`).join('');
 const merchant={charId:7,revision:20,inventoryGeneration:10,zeny:1000,map:'g8l_hub',available:true,consistent:true,
   inventory:Array.from({length:90},(_,i)=>({inventoryIndex:i,inventoryGeneration:10,itemId:[501,1201,4001,909][i%4],amount:1})),
@@ -35,7 +35,7 @@ const component=`<!doctype html><meta charset="utf-8"><meta name="viewport" cont
 <main id="game" class="desktop"><p>G106 isolated component presentation</p><div id="component" class="service-entry-host"></div></main><script type="module">
 import {merchantSurface} from '/merchant-frozen-ui.mjs';import {refineSurface} from '/refine-frozen-ui.mjs';import {kafraSurface} from '/kafra-surface.mjs';
 import {openSurface,closeSurface} from '/krm-frozen-shared.mjs';
-const prefs={musicEnabled:true,soundEnabled:true,musicVolume:20,soundVolume:35,masterVolume:100,muted:false};
+const prefs={musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70,masterVolume:100,muted:false};
 window.roAudio={get:()=>({...prefs}),set:p=>{Object.assign(prefs,p);window.dispatchEvent(new CustomEvent('ro-audio-change'));}};
 window.audioGains=[];const originalGain=AudioContext.prototype.createGain;AudioContext.prototype.createGain=function(){const gain=originalGain.call(this);window.audioGains.push(gain);return gain;};
 const ids={501:['紅色藥水','consumable','Healing'],1201:['短劍','equipment','Weapon'],4001:['波利卡片','card','Card'],909:['傑勒比結晶','etc','Etc']};
