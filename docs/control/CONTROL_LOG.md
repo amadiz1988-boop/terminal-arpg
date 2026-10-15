@@ -1,3 +1,7 @@
+## 2026-10-16T01:24:20.412+08:00 | G8L-211 | START g211-m7-opus PR #50 M7 hub 讀取速率＋L12-L16
+
+G8L-211: START g211-m7-opus。依 Sonnet 審查 r50v3（8dd8937 CHANGES_REQUESTED）修 M7：hub 每連線每 poll 讀取上限使 1000 角色重連 SUB 在 200 ms tick 需 1.26-2.08 s；改為依位元組預算讀取並補真 TCP 長 token 時間斷言；L12-L16 便宜修。與 Codex Sol 審查（r50v4）並行，Sol 結果到時併入。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-16T01:24:20.412+08:00 (Asia/Taipei)。不 push（PUSH START 另記）、不 merge、不部署、不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-16T01:21:55.496+08:00 | G8L-211 | START g211-r50v4 PR #50 8dd8937 fresh review（Codex Sol）
 
 G8L-211: START g211-r50v4。依使用者 01:21 裁示審查改用 Codex CLI。Native PR #50 head 8dd8937 全新上下文審查（先前 Sonnet r50v3 已完成：CHANGES_REQUESTED，M7 hub 讀取速率限制使 1000 角色 200 ms tick 重連 1.26-2.08 s，及 L12-L16，作為參考輸入）。Model: gpt-6.1-sol. Effort: ultra. Fresh context=yes. 隱藏視窗、BelowNormal、一次一個 build。Start time: 2026-10-16T01:21:55.496+08:00 (Asia/Taipei)。唯讀，不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
