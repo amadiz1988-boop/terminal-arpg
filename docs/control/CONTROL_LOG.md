@@ -1,3 +1,11 @@
+## 2026-10-15T22:24:48.475+08:00 | G8L-271 | NOTE acceptance after DEPLOY RESULT b17413d8: pets hidden on all screens PASS 7/7（正式工具待補）
+- G8L-271: NOTE acceptance. Runner: Grok Bot executor. Full timestamp 2026-10-15T22:24:48.475+08:00. Method per 專案管家 22:15: Playwright on PC along the real player path (login -> 進入遊戲 -> tab clicks), no console/in-page API calls; official test tool (GROK_TEST_TOOL_INDEX browser-last) cannot run against single-item deploys yet -> 正式工具待補.
+- Identity: jobtest_ TEST_PLAYER account (test-player.env), char GachaFixture2000xx at g8l_hub. Login->char select 6.6 s; 進入遊戲 0.3 s.
+- Per step (seconds = click to settled; checks at desktop 1280x900 and phone 390x844: html data-pets-enabled=false, no visible pet element, no visible pet toggle/tab, PetCompanionSettings/PetShowcaseMode not loaded): s1 掛機 PASS 0.84 s; s2 世界樹 PASS 0.12 s; s3 裝備 PASS 0.94 s; s4 系統/設定 PASS 1.43 s (subtabs 聲音/戰鬥顯示/介面/帳號/伺服器, no 寵物); s5 設定-介面 PASS 0.67 s; s6 排行榜 PASS 2.60 s (no ranking-pet-showcase; slow >1 s, not pet-related); x 無法開啟 PASS (pet subtab display:none, 0 pet JS requests in session).
+- Console errors: 8, all CSP (cloudflareinsights beacon blocked; inline event handlers blocked by script-src 'self') - pre-existing, not pet-related.
+- Deploy-side HTTP (curl, 22:02): /api/pets, /api/pet-companion, /api/pet-showcase/x -> 403.
+- Evidence: PC C:\Users\Administrator\g271-accept-out\ (ops-log.txt, results.json, console-errors.json, shots\s1..s6-{desktop1280,phone390}.png); box /workspace/g271-accept/.
+
 ## 2026-10-15T22:24:40.700+08:00 | G8L-184 | NOTE 更正（22:10 重啟未先寫 START；G8L-184 模型紀錄）
 
 G8L-184: NOTE 更正，依專案管家 22:21 裁示。(1) 22:10 dashboard 重啟前沒有先寫 START，違反規則；以後任何重啟都先寫 START，再只透過 dashboard-service.ps1 以 detached/hidden 執行。(2) G8L-184 模型紀錄更正：22:17:21 START 未寫模型。實際執行：launch.ps1 先開 Claude Code CLI claude-sonnet-5-5（session 69316313，22:17:48），因 5 小時配額 429（resets 22:20）於 22:17:52 exit=1，未產出任何工作；隨即 fallback 為 v162 Codex gpt-6.1-sol effort=ultra（PID 19168，22:17:52 啟動），22:19:01 IMPLEMENT START 所記 gpt-6.1-sol/ultra 為正確作者模型。證據 E:\codex-task-data\g184-prod-accept-run\{claude.log,CLAUDE_EXITED.txt,FALLBACK.txt}。Full timestamp 2026-10-15T22:24:40.700+08:00 (Asia/Taipei)。
