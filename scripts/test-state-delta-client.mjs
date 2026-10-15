@@ -36,6 +36,23 @@ test('project maps Native fields onto the partial /api/state shape', () => {
   assert.equal('running' in project({ hp: [1, 2] }, 7, null), false, 'hp-only delta does not touch running');
 });
 
+test('hp, sp, zeny and weight deltas reach the fields the UI renders (derived wins over character in setCharacter)', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(1));
+  assert.equal(client.handle('delta', deltaEvent(2, { hp: [4, 9], sp: [5, 6], zeny: 1234, weight: [700, 2000] })), 'applied');
+  const { derived, character } = JSON.parse(JSON.stringify(log.applied.at(-1).partial));
+  assert.deepEqual(derived, { hp: 4, maxHp: 9, sp: 5, maxSp: 6, weight: 700, maxWeight: 2000, zeny: 1234 });
+  assert.deepEqual(character, { charId: 7, hp: 4, maxHp: 9, sp: 5, maxSp: 6, zeny: 1234 });
+  // The renderer prefers derived.* (stale values from the last full would otherwise win) and shows derived weight.
+  const app = read('../ops/ro-stack/dashboard/app.js');
+  assert.match(app, /finiteNumber\(derived\?\.hp \?\? c\.hp\)/);
+  assert.match(app, /\$\('#weight'\)\.textContent = finiteNumber\(derived\?\.weight\)/);
+  // A weight-only delta must not clobber hp.
+  client.handle('delta', deltaEvent(3, { weight: [10, 2000] }));
+  const only = JSON.parse(JSON.stringify(log.applied.at(-1).partial.derived));
+  assert.deepEqual(only, { weight: 10, maxWeight: 2000 });
+});
+
 test('ordering: full sets the baseline, next seq applies, duplicates are ignored', () => {
   const { client, log } = clientHarness();
   assert.equal(client.handle('delta', deltaEvent(1)), 'wait', 'no baseline yet');

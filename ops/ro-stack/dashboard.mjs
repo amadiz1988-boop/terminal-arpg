@@ -11189,14 +11189,14 @@ async function loadStateSsePayload(viewer) {
 }
 
 // One statement for every subscribed character, at most every 500 ms and only
-// while a stream is open: the fields behind the AFK label (afkStatusLabel).
+// while a stream is open: the fields behind the AFK label (afkStatusLabel) plus current HP, SP, zeny, weight.
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
   if (!ids.length) return fingerprints;
   const output = await sql(
     `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount) ` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount,hp,sp,zeny,weight) ` +
       `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
   );
   for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {

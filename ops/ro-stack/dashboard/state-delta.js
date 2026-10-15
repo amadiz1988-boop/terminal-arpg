@@ -8,15 +8,20 @@
   function project(f, cid, previous) {
     const character = { charId: cid };
     const derived = {};
-    const pair = (value, cur, max) => {
-      if (Array.isArray(value) && value.length === 2) { character[cur] = value[0]; character[max] = value[1]; }
+    // setCharacter reads derived.* before character.*, so a value from a previous full would
+    // mask the pushed one; hp/sp/zeny/weight/position are written to both.
+    const pair = (value, cur, max, target = character) => {
+      if (Array.isArray(value) && value.length === 2) { target[cur] = value[0]; target[max] = value[1]; }
     };
     pair(f.hp, 'hp', 'maxHp');
     pair(f.sp, 'sp', 'maxSp');
-    if (f.zeny !== undefined) character.zeny = f.zeny;
+    pair(f.hp, 'hp', 'maxHp', derived);
+    pair(f.sp, 'sp', 'maxSp', derived);
+    pair(f.weight, 'weight', 'maxWeight', derived);
+    if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
     if (f.map !== undefined) character.map = f.map;
-    if (f.x !== undefined) character.x = f.x;
-    if (f.y !== undefined) character.y = f.y;
+    if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
+    if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;

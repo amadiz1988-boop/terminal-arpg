@@ -61,9 +61,11 @@ const heartbeatFrame = (timestamp, mirror = null) =>
   encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
 
 // Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
+// The tail is current HP, SP, zeny and weight (the cur half of the [cur,max] pairs).
 export function mirrorFingerprint(f) {
   if (!f || f.phase === undefined || f.mode === undefined || f.owner === undefined || f.own === undefined || f.map === undefined || !f.supply) return null;
-  return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? ''].map((part) => String(part ?? '')).join('|');
+  if (!Array.isArray(f.hp) || !Array.isArray(f.sp) || f.zeny === undefined || !Array.isArray(f.weight)) return null;
+  return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? '', f.hp[0], f.sp[0], f.zeny, f.weight[0]].map((part) => String(part ?? '')).join('|');
 }
 
 const parseEventId = (value) => {
