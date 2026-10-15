@@ -44,6 +44,7 @@ export function createWorldMapTeleportPresentation(adapter) {
       arrived = false;
       mediaComplete = false;
       destination = null;
+      supplying = false;
       stage('MAP_PORTAL_OPEN');
       return true;
     },
