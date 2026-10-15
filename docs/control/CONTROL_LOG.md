@@ -1,3 +1,14 @@
+## 2026-10-15 08:17:20 UTC+8 | G8L-234 | g234-fix-run START F1 至 F3 修正
+
+model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g234-fix-run，依派工及 launch-v162.ps1 核對，服務端模型未另量測。
+範圍：從最新 origin/main 建 fix/G8L-234-scope-reconciliation，核對 14 項來源及舊 PR 即時狀態，補足範圍內最小缺口。F1 第5項改 ALREADY_IN_MAIN。F3 只排除拍賣、服裝機、GM 指令範圍、手機雙指縮放；GM 測試帳號必查必做。評價若改變遊戲內容或數值，實作該部分前 RETURN_TO_專案管家。
+目前 Web main=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff，產品尚未變更或推送。Web #62 已合併，head=5c49d1980351544abcbc7921be8517963f4ab703、merge=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff；Native #5 先前 GET 仍 OPEN，最新 control-log 已回報合併3206c9e93b5f7e2aeb0a016c90edff309711d762，須再獨立讀回。Web #81 已 CLOSED，無關閉動作待做。
+範圍差異：派工第6項寫評價，Linear 原卡第6項為拍賣；已提出精確定位問題，不據此新增遊戲功能，其他工作續作。G8L-232 的 Web #93／Native #18 已有合併與測試來源，先驗現有功能避免重作，GM 指令範圍保持原樣。
+驗證：對固定 main 跑完整本機 ci.yml 與 repository 檢查，再做獨立確切 head 複審；只有 CLEAN 才走 MERGE START雙同步、指定 PR 授權句及 match-head 合併。開 PR 前重新計算最多10組。未決定新 PR，沒有空 PR 或預報成功。
+容量 preflight PASS，新增峰值預估5GiB，當次剩餘420677111808 bytes；repo／cache／TEMP／CI／governance 在 E:/codex-task-data/g234-fix-run。沒有新 Native build；若需編譯先取 native-build.lock 並限 /m:2 /p:CL_MPCount=2。
+本筆僅 control-log 置頂，保留所有舊條目，尚未 commit／push／Linear 同步。下一步完成雙同步、建立產品分支、驗證既有 GM 路徑及 CI。無部署、Production、DB、flag、保護變更、force/main直推、他人程序終止或 #104 專項操作。全專案活動分支數未盤點。
+
+
 ## 2026-10-15 08:16:48 +08:00 | G8L-105 | g62-merge-run MERGE RESULT Native PR #5 MERGED
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，設定依launch-v162.ps1。已依序完成Web #62再Native #5，沒有同時合併。
