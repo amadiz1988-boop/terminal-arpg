@@ -1,3 +1,24 @@
+## 2026-10-15T08:56:33+08:00 RESULT G8L-171 gacha patch (a): PATCH_CLEAN, review CLEAN, BOOT_PASS (/api/health not called)
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). Patch, import trace and boot: claude-sonnet-5-5 medium, hidden. Review: a separate hidden claude-sonnet-5-5 medium run with a fresh context, given E: copies only. No safety-classifier interruptions.
+- Patched files in E:\codex-task-data\g171-gacha-patch\patched:
+  - dashboard.mjs 18456F40...37C42F8 -> 02C1EC7E684FCAEA2EF48ECE79E349D1D2AE48EC059DF67B9857659EC995E0EB (+52/-0)
+  - gacha-media.mjs E1E51AE2...12B34B61 -> C87074E72C6FF7FA9195F333D04737342A1C698E25C8CDB575662432B8A38621 (+21/-0)
+  - Diff files: dashboard.mjs.patch, gacha-media.mjs.patch.
+- Proof: 0 removed lines, and the base file is an ordered subsequence of the patched file. AUCTION and admin-rescue code are untouched. 6 changes rewritten as pure additions:
+  - separate gacha receipt block
+  - early return into queueGachaOwnershipCommand with escaped INSERT
+  - readGachaEntryNative added alongside the existing function
+  - handleGachaRequest placed before the old routes
+- Deviation: new file gacha-transaction.mjs differs from main on line 3 only (import alias readGachaEntryNative as readGachaEntry). SHA A6F43BC5...
+- Import trace: 127 nodes. command-wakeup.mjs and stat-command-queue.mjs are NOT reachable and should not be deployed. Extra new files needed: dashboard/world-tree-return.mjs and dashboard/service-entry-messages.mjs (pulled in by gacha-shell.mjs). prod dashboard/index.html must load /gacha-shell.mjs; not checked against prod.
+- Review: VERDICT CLEAN, 5 Lows. Dependency audit: 123 modules, 0 missing files, 0 missing exports.
+- Boot:
+  - Throwaway MariaDB on 127.0.0.1:33994 plus node on 127.0.0.1:8899, under RO_RUNTIME_MODE=isolated-test. netstat: connections to :33994 only, 0 to :3307. Flags unset.
+  - Module load OK. Anonymous /api/gacha* returned 401. Logged in: /api/gacha 200 available:false, draw/redeem 503 GACHA_DISABLED, assets 200 hash-verified, 0 commands queued.
+  - /api/health was deliberately NOT called: serviceHealth has a hardcoded TCP probe to 3307.
+  - Processes and datadir cleaned up.
+- No deploy, no prod writes.
+- START: control-log 8880c47b, Linear a91939f4
 ## 2026-10-15 08:46:05 +08:00 | G8L-235 | g235-native-build-run START Native PR20 重建與隔離編譯
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g235-native-build-run。依本 run launch-v162.ps1 核對，服務端模型未另量測。
