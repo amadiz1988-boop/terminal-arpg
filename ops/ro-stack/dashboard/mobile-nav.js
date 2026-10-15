@@ -41,6 +41,32 @@
   const primary = ['hunt', 'quests', 'inventory', 'equipment'];
   const mobile = matchMedia('(max-width: 720px)');
   document.body.classList.add('nav-float', 'nav-sheet-mode');
+  // G8L-243: while the chat input has focus on a phone, hide the floating bar and keep the compose
+  // row inside visualViewport, above the on-screen keyboard (iOS overlays it, Android resizes).
+  const chatInput = document.querySelector('#chatInput');
+  const compose = chatInput?.closest('form');
+  let chatFrame = 0, chatSettleUntil = 0;
+  const keepChatVisible = () => {
+    chatFrame = 0;
+    const view = window.visualViewport;
+    const typing = mobile.matches && document.activeElement === chatInput;
+    document.body.classList.toggle('chat-typing', typing);
+    if (!typing || !view) return;
+    const r = compose.getBoundingClientRect();
+    const top = view.offsetTop + GAP, bottom = view.offsetTop + view.height - GAP;
+    const delta = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
+    if (Math.abs(delta) >= 1) scrollBy(0, delta);
+  };
+  // Viewport scrolls only count while the keyboard settles, so a player may scroll away mid-typing.
+  const scheduleChat = (e) => {
+    if (e.type === 'scroll' && performance.now() > chatSettleUntil) return;
+    if (e.type !== 'scroll') chatSettleUntil = performance.now() + 1000;
+    chatFrame ||= requestAnimationFrame(keepChatVisible);
+  };
+  if (compose) {
+    for (const type of ['focus', 'blur']) chatInput.addEventListener(type, scheduleChat);
+    for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, scheduleChat);
+  }
   const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
   const icons = {
     hunt: svg('<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
