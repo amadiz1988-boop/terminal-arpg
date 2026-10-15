@@ -1,3 +1,7 @@
+## 2026-10-16 05:35:26 (UTC+8) G8L-211 PUSH START PR #207 fix push 4 @ f7ffcb69
+
+Review round 4 (both: 1 MAJOR, blank CommandLine treated as not-owned) fix: blank/null CommandLine throws DASHBOARD_IDENTITY_CHECK_FAILED; regression cases null/''/'  ' (PROCESS_IDENTITY 12 cases PASS). oauth-env PASS 17/581. Fast-forward, no force.
+
 ## 2026-10-16 05:29:31 (UTC+8) G8L-211 PUSH START PR #207 fix push 3 @ a1784289
 
 Review round 3 fixes: flag-off start checks a live supervisor before the already-running return; Get-OwnedProcess throws DASHBOARD_IDENTITY_CHECK_FAILED on CIM failure (start/stop abort, state kept) and returns null only when the process is gone. oauth-env PASS 17/581, supervisor dry-run PASS. Fast-forward, no force.
