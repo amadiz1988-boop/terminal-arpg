@@ -5372,7 +5372,31 @@ let stateStream = null,
   stateStreamInterest = null,
   stateStreamSeenAt = 0,
   stateStreamRetryMs = 2_000,
-  stateStreamRetryTimer = null;
+  stateStreamRetryTimer = null,
+  // One active web connection per character; 'taken' means another window took the character over.
+  stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
+    isTaken: () => false,
+    connect: () => ({ token: crypto.randomUUID(), resume: false }),
+    markTaken() {},
+    takeOver() {},
+  };
+function showStateStreamTaken(visible) {
+  $('#stateStreamTakenDialog')?.classList.toggle('hidden', !visible);
+  if (visible) $('#stateStreamTakenContinue')?.focus();
+}
+function stateStreamTakenOver() {
+  stateStreamSession.markTaken();
+  closeStateStream();
+  clearInterval(statePoll);
+  statePoll = null;
+  showStateStreamTaken(true);
+}
+function continueHere() {
+  stateStreamSession.takeOver();
+  showStateStreamTaken(false);
+  restartStatePolling({ immediate: true });
+}
+$('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 function stateStreamHealthy() {
   return Boolean(
     stateStream?.readyState === 1 &&
@@ -5399,17 +5423,23 @@ function reopenStateStream(lastId) {
   openStateStream(lastId);
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && stateStream) reopenStateStream(stateDeltaClient?.lastId() ?? null);
+  if (!document.hidden && stateStream && !stateStreamSession.isTaken())
+    reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
 function openStateStream(lastId = null) {
   const interest = currentWebInterest();
+  if (stateStreamSession.isTaken()) return;
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
     return;
+  const { token, resume } = stateStreamSession.connect();
+  const lastCid = stateDeltaClient?.lastCid();
   const stream = new EventSource(
-    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}` +
-      (lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : ''),
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}` +
+      (resume ? '&resume=1' : '') +
+      (lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
+      (lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5430,6 +5460,9 @@ function openStateStream(lastId = null) {
         stateDeltaClient?.handle(type, JSON.parse(event.data));
       } catch {}
     });
+  stream.addEventListener('taken', () => {
+    if (stateStream === stream) stateStreamTakenOver();
+  });
   stream.addEventListener('state', (event) => {
     seen();
     try {
@@ -5437,7 +5470,7 @@ function openStateStream(lastId = null) {
     } catch {}
   });
   stream.onerror = () => {
-    if (stateStream !== stream) return;
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stream.close();
     stateStream = null;
     stateStreamRetryTimer = setTimeout(() => {
@@ -5455,10 +5488,12 @@ function restartStatePolling({ immediate = false } = {}) {
   statePoll = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
+  if (stateStreamSession.isTaken()) return;
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();
   statePoll = setInterval(() => {
+    if (stateStreamSession.isTaken()) return;
     const full =
       currentWebInterest() === ObservationInterest.QUEST_PAGE &&
       lastState?.derived?.domainRevisions?.quest === undefined;
@@ -9008,6 +9043,7 @@ async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
   // A pushed frame is applied directly; it never waits on or replaces a poll.
+  if (stateStreamSession.isTaken()) return;
   if (options?.pushed) return await refreshOnce(false, null, options.pushed);
   if (stateRefreshInFlight) {
     if (full && !stateRefreshInFlightFull) {

@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
     <link rel="stylesheet" href="/chat-emotes.css?v=g239-v1" />
-    <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
+    <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1-g211taken" />
     <link rel="stylesheet" href="/login-register.css?v=login-register-v1" />
   </head>
   <body>
@@ -1471,9 +1471,19 @@
     <script src="/attack-sfx.js?v=g226-v1" defer></script>
     <script src="/item-optimistic.js?v=g201-v1" defer></script>
     <script src="/chat-channels.js?v=g252-v1-g239e-v1" defer></script>
-    <script src="/state-delta.js?v=g211-v1" defer></script>
+    <div id="stateStreamTakenDialog" class="ro-release-backdrop ro-taken-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="stateStreamTakenTitle">
+      <div class="ro-release-card ro-taken-card">
+        <header class="ro-release-head ro-taken-head"><b id="stateStreamTakenTitle">已在其他視窗開啟</b></header>
+        <div class="ro-release-footer">
+          <div class="ro-release-actions ro-taken-actions">
+            <button id="stateStreamTakenContinue" class="ro-release-primary" type="button">在這裡繼續</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/state-delta.js?v=g211-v2" defer></script>
     <script
-      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse"
+      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken"
       defer
       fetchpriority="high"
     ></script>

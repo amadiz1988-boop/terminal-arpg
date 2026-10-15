@@ -31,6 +31,15 @@
       out.running = Boolean(supplyPhase) || farmRunningPhases.has(f.phase);
     }
     if (f.map !== undefined) derived.map = f.map;
+    // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
+    // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[item] in the /api/state shapes.
+    if (f.stats && typeof f.stats === 'object') {
+      for (const key of ['str', 'agi', 'vit', 'int', 'dex', 'luk'])
+        if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
+      if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
+    }
+    if (Array.isArray(f.inv?.d)) out.inventory = f.inv.d;
+    if (Array.isArray(f.equip)) out.equipment = f.equip;
     return out;
   }
 
@@ -67,6 +76,8 @@
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
     let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null;
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
+    // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
+    const lastCid = () => (epoch === null ? null : cid);
     const noteCycles = (f) => {
       const supply = f.cycles?.supply;
       if (f.phase === 'SUPPLY' || f.phase === 'INVENTORY_MAINTENANCE') sawSupplyPhase = true;
@@ -78,10 +89,15 @@
     };
     return {
       lastId,
+      lastCid,
       handle(type, data) {
         if (!data || typeof data !== 'object') return 'ignored';
         if (type === 'full') {
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
+          // Any full is an authoritative reset (map change, teleport, respawn, reconnect, other character):
+          // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
+          // character also forgets the supply baseline.
+          if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
@@ -110,5 +126,23 @@
     };
   }
 
-  root.StateDelta = { project, createLabelHold, createDeltaClient, SUPPLY_LABEL };
+  // One active web connection per character: `token` names this window's connection (kept across
+  // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
+  // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
+  function createStreamSession(newToken) {
+    let token = null, opened = false, taken = false;
+    return {
+      isTaken: () => taken,
+      connect() {
+        token ??= newToken();
+        const resume = opened;
+        opened = true;
+        return { token, resume };
+      },
+      markTaken() { taken = true; },
+      takeOver() { taken = false; token = null; opened = false; },
+    };
+  }
+
+  root.StateDelta = { project, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
 })(globalThis);
