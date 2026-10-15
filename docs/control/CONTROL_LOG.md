@@ -1,3 +1,13 @@
+## 2026-10-15 15:27:51 +08:00 | G8L-258 | START 隨機出生後續 PR
+
+依 DECISIONS.md 15:25／15:26，PR #152 已由管家合併為 1df753ef；本窗不動舊 PR／分支、不重寫其 MERGE START 或 MERGE RESULT。後續分支 fix/G8L-258-random-spawn 從最新 origin/main b74dace78d9777a3648cbf2341e897c9efb8c2cb 建立，產品修改及 push 尚未執行。
+
+實作 model=gpt-6.1-sol effort=ultra（本run worker）；後續獨立複審 model=claude-sonnet-5-5 effort=medium，不用 Opus。範圍：新角色 last_map=prt_fild08、last_x/last_y=0/0，透過既有 PA auth 與 Native pc_setpos 的隨機可走格；save point、掛機與配備保留。只改出生模組、相關回歸與必要登記，預估6檔、約100行。
+
+唯讀已確認：Native persistent_agent.cpp:7832 -> chrif.cpp:857 pc_authok -> pc.cpp:2240 pc_setpos(last_point)，pc.cpp:7123至7135是0,0隨機可走格，沒有新增選格器。Native來源HEAD=41a000578ea3edab3ce5cd02c1ef1eae45d9ea7a，三個相關來源檔乾淨。原創角進場缺口及歷史證據保留RESULT；沒有確認過移除auto-enter的commit或PR，維持【資料不足，無法確認】。
+
+下一步：本機回歸、structure budget、diff --check、fresh Sonnet medium CLEAN，先control-log PUSH START，再一般push，再Linear，另開PR並寫自己的MERGE START，更新RESULT後停止等管家合併。不部署、不重啟、不寫正式檔案／DB、不讀conf／.ro-secrets或秘密值、不kill其他程序。部署後兩個jobtest_角色座標不同且都掛機的Browser截圖由管家驗收；本輪LIVE_ACCEPTANCE=NOT_RUN、WEB_LATENCY=NOT_MEASURED。全專案進行中分支數未確認。
+
 ## 2026-10-15T15:27:24+08:00 START G8L-251 Native 公會聊天跨 map-server 送達（專案管家 15:2x 追加）
 - 目標：social_guild 送達整個公會（含其他 map-server 的在線成員），走原版 rAthena char-server／inter 公會路徑（intif_guild_message → char-server → 各 map guild_recv_message），不只同 map。回條 recipients 要反映跨伺服器實際範圍或明確標示僅本地可證。Web 需要時再跟（#148 不動）。
 - 分支 feat/G8L-251-guild-cross-map（off Native main 5e00ddb，E:\codex-task-data\g186-all\g251\nwt）。設計＋實作 claude-opus-5-5 medium（架構）；複審 claude-sonnet-5-5 medium fresh-context；完整 Release x64 build（native-build.ps1）＋離線契約測試。旗標維持關閉。CLEAN 後開 PR（<10）並寫 MERGE START。不部署。Runner: Grok Bot executor subagent。
