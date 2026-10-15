@@ -1,3 +1,17 @@
+## 2026-10-15 14:49:59 +08:00 | G8L-197 | MERGE START PR #145 修復完成，取代 e646fedb
+
+model=gpt-6.1-sol effort=ultra（本窗 launch-v162.ps1 實際參數）；fresh reviewer=claude-sonnet-5-5 effort=medium（隱藏 Claude Code CLI，新 process、無 resume/continue、no-session-persistence；modelUsage=claude-sonnet-5-5，exit0，VERDICT: CLEAN）。
+
+本筆取代已撤回的 MERGE START e646fedb，依 DECISIONS.md 14:35 修復後重新送審。PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/145；branch=fix/G8L-197-oauth-303-spec；exact HEAD=d5a6b0c1cb66ff1596391d92843082f6984a980b；base=bf9e8ab639a7610228261a851f64303e8aab93d9。一般 push 成功，git ls-remote 核對完整 HEAD 一致；PR 讀回 open、merged=false、mergeable=true。最新本機 main=428e145230bcf83a8e4996b593043d5b7f549c67，唯讀 git merge-tree exit0。
+
+本輪僅 scripts/test-google-oauth-account.mjs:118 一行替換，從過期 ALTER TABLE 字串改核對 ensureGuardedColumn(sql, 'oauthIntent') 現行接線。PR 累計4檔 +13/-4，只有規格/文件/測試；產品程式無變更。
+
+本機 source auth 16/16 PASS、完整 OAuth 三檔36/36 PASS、0 FAIL；structure budget（全工作樹與 staged）及 git diff --check PASS。作者另驗 web-auth-session/throttle 14/14 PASS。source auth命令：node --test --test-reporter=tap scripts/test-google-oauth-account.mjs scripts/test-discord-oauth-account-linking.mjs scripts/test-web-auth-session.mjs。完整OAuth命令：node --test --test-reporter=tap scripts/test-google-oauth-account.mjs scripts/test-discord-oauth-account-linking.mjs scripts/test-discord-identity-store.mjs。兩套有重疊，不相加；Discord路由在TAP計1個檔案測試，內部12 checks分列。Reviewer獨立重跑兩套得到16/16與36/36，另獨立驗證structure及diff。
+
+Finding處置：舊SQL斷言依14:35指示 FIX_MINIMAL，已修正且失敗消除；reviewer對改成SQL行為測試的建議 NO_FIX，保留既有source斷言層級，無範圍內功能缺陷。原始輸出、模型metadata、review JSON與獨立報告在 C:/Users/Administrator/.codex/worktrees/oauth-303-spec-run/evidence/；review-result.json sha256=f14705a816d5b70bbb9d26550239f0f2e303831ea57ddd3d5908e6c999b124f6。
+
+PUSH START control-log=9a822f9、Linear=ec0b014d-7258-4bfb-a274-ca9ece73e91e，均先於一般push完成。本筆先由 E:/codex-task-data/clog-lf.ps1 最上方新增並推control-log，再同文同步Linear；成功後寫本窗 RESULT.md 就停，等待專案管家合併。不接G8L-254、不做新手流程、不部署、不合併、不推main、不force push、不用gh pr merge；Hosted CI不作gate。沒有DB連線、機密讀取、root/test使用者異動、他人程序終止或可見新視窗。全專案進行中分支數未確認。
+
 ## 2026-10-15T14:49:23+08:00 NOTE G8L-211 換檔範圍定案：照 #120 diff 只換 7 檔（專案管家 14:46）
 - 只換 g211 窗列出的 7 個檔，內容與 9a3ab644 一致；若有檔被 #120 之後合併的 PR 動過，用 #120 合併當下版本，不帶其他改動。
 - 換完走 dashboard-service.ps1 start，做環境變數名稱核對（只核名稱），再量 150111 前後測對照。單項部署照 skill-1791995287682。
