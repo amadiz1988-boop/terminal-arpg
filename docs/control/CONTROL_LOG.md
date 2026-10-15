@@ -1,3 +1,9 @@
+## 2026-10-15T13:04:11+08:00 MERGE START G8L-245 Native PR #30 (ghost-island-rathena) 全服廣播寫入系統訊息讀取模型
+- Head 34cac29c（feat/G8L-245-system-messages）= abb97704 + merge main 8f31a371（含 G8L-250 #28，無衝突，無 rebase）。對 main 8 檔 +207。
+- 測試：test-system-message-observation.py checks=21 failed=0（EXTRACTED_NATIVE_OFFLINE）。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN（非阻擋：直接 clif_broadcast 的 script announce 不鏡射）。未跑完整 MSBuild。
+- 依賴：Web 端 #136 已合併（e83ee277），本 PR 合併並上線前系統分頁 fail-closed 為空。Native 實測 NOT_RUN。Native 聊天 PR 一次一張：245→239→241→251→244。
+- 不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:03:15+08:00 START G8L-239 表情（emotes）併入全服聊天卡，不另開卡
 - Branch: Web feat/G8L-239-emotes（off main e83ee277）。依專案管家 13:01 指示：聊天窗表情功能併入 G8L-239。
 - Coder: claude-opus-5-5 medium（新 UI 設計，隱藏 WMI 窗口）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 合計最多 5 個。
