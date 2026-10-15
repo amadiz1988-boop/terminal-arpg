@@ -20,9 +20,9 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
-import { createCommandWakeNotifier } from './persistent-agent/command-wakeup.mjs';
+import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
-const notifyPersistentAgentCommand = createCommandWakeNotifier();
+const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
@@ -9971,7 +9971,7 @@ async function readCharacterResetCooldowns(charId) {
 }
 
 async function waitForResetCommand(account, charId, commandId, pollInterval = 200) {
-  return waitForCommandResult({ getOwnershipCommand, sleep }, account, charId, commandId, pollInterval);
+  return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
 
 async function queueCharacterReset(account, type, commandId) {
