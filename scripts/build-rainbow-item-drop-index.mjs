@@ -53,13 +53,16 @@ if (drift.length) {
   console.error(drift.slice(0, 50).join('\n'));
   throw new Error(`MAP_INFO_RATHENA_DRIFT ${drift.length}; rebuild map-info first`);
 }
-const index = buildRainbowItemDropIndex({ details, itemById, mobById, sources: {
-  rathenaCommit: process.env.RO_RATHENA_COMMIT ?? null,
-  spawns: 'npc/re/scripts_main.conf active monster rows (via public/ro/data/map-info)',
-  drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops (MvpDrops excluded)',
-  englishNames: 'db/re/item_db_{equip,etc,usable}.yml + db/import/item_db.yml Name',
-  chineseNames: 'public/ro/data/map-info (twRO item and monster names; rAthena Name when missing)',
-} });
+const mobNames = JSON.parse(await readFile(join(root, 'public', 'ro', 'data',
+  'monster-names-tw.json'), 'utf8')).names;
+const index = buildRainbowItemDropIndex({ details, itemById, mobById, mobNames,
+  bossSpawns: parseSpawnCounts(scriptTexts, 'boss_monster'), sources: {
+    rathenaCommit: process.env.RO_RATHENA_COMMIT ?? null,
+    spawns: 'npc/re/scripts_main.conf active monster rows (via public/ro/data/map-info) + boss_monster rows',
+    drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops (MvpDrops excluded)',
+    englishNames: 'db/re/item_db_{equip,etc,usable}.yml + db/import/item_db.yml Name',
+    chineseNames: 'public/ro/data/map-info twRO item/monster names; boss_monster mobs: public/ro/data/monster-names-tw.json; rAthena Name when missing',
+  } });
 const text = `${JSON.stringify(index)}\n`;
 if (process.argv.includes('--check')) {
   const current = await readFile(outputPath, 'utf8').catch(() => '');
@@ -69,4 +72,5 @@ if (process.argv.includes('--check')) {
   await writeFile(outputPath, text);
 }
 console.log(`RAINBOW_ITEM_INDEX items=${index.items.length} maps=${Object.keys(index.maps).length} ` +
-  `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} cards=${index.items.filter((i) => i.card).length} bytes=${Buffer.byteLength(text)}`);
+  `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} cards=${index.items.filter((i) => i.card).length} ` +
+  `mvpMobs=${Object.values(index.mobs).filter((m) => m[2]).length} bytes=${Buffer.byteLength(text)}`);

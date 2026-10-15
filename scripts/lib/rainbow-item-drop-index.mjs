@@ -2,9 +2,11 @@
 // (scripts/build-rainbow-item-drop-index.mjs) supplies the files.
 //
 // Spawns and drops come from rAthena only: the committed map-info details are
-// generated from the active npc/re/scripts_main.conf spawn tree and
-// db/re/mob_db.yml Drops (scripts/build-ro-map-info.mjs). The builder re-reads
-// rAthena and fails on any drift instead of publishing a different number.
+// generated from the active npc/re/scripts_main.conf `monster` rows and
+// db/re/mob_db.yml Drops (scripts/build-ro-map-info.mjs); `boss_monster` rows
+// (MVP/boss spawns) of the same load tree are added from mob_db directly. The
+// builder re-reads rAthena and fails on any drift instead of publishing a
+// different number.
 
 // Server-wide product setting (user decision 2026-10-15): item_drop_card_min =
 // item_drop_card_max = 500. rAthena mob_drop_adjust() caps every IT_CARD drop
@@ -16,19 +18,22 @@ export const CARD_DROP_RATE = 500;
 export const RATE_POLICY = {
   card: 'item_drop_card_min = item_drop_card_max = 500 (server-wide setting)',
   other: 'raw db/re/mob_db.yml Rate; rAthena conf/battle/drops.conf item_rate_* = 100 (conf/import not in Git)',
-  excluded: 'MVP monsters (MvpExp > 0) and their drops; MvpDrops are never read',
+  excluded: 'MvpDrops (reward to the top MVP damager, not a monster drop) are never read; Rate 0 rows',
   killTimeModifiers: 'not applied: RENEWAL_DROP level penalty, VIP, item boosts, pa_auto_drop_rate',
 };
 
-// Same coordinate-free tolerant row rule as scripts/build-ro-map-info.mjs.
-export const SPAWN_ROW =
-  /^([^,\s]+)(?:,[^\t]*)?\tmonster\t[^\t]+\t(\d+),(\d+)(?:,(\d+))?(?:,(\d+))?/;
+// Same coordinate-free tolerant row rule as scripts/build-ro-map-info.mjs, for
+// the rAthena spawn keywords `monster` and `boss_monster`.
+export const SPAWN_ROWS = {
+  monster: /^([^,\s]+)(?:,[^\t]*)?\tmonster\t[^\t]+\t(\d+),(\d+)(?:,(\d+))?(?:,(\d+))?/,
+  boss_monster: /^([^,\s]+)(?:,[^\t]*)?\tboss_monster\t[^\t]+\t(\d+),(\d+)(?:,(\d+))?(?:,(\d+))?/,
+};
 
-export function parseSpawnCounts(scriptTexts) {
-  const byMap = new Map();
+export function parseSpawnCounts(scriptTexts, type = 'monster') {
+  const byMap = new Map(), row = SPAWN_ROWS[type];
   for (const text of scriptTexts)
     for (const line of String(text).split(/\r?\n/)) {
-      const match = line.match(SPAWN_ROW);
+      const match = line.match(row);
       if (!match) continue;
       const counts = byMap.get(match[1]) ?? new Map();
       counts.set(Number(match[2]), (counts.get(Number(match[2])) ?? 0) + Number(match[3]));
@@ -65,19 +70,44 @@ export function auditMapInfo({ details, mobById, spawnCounts }) {
 // map-info writes "道具 #id"/"怪物 #id" when twRO has no name; use rAthena's.
 const placeholder = (name) => /^(道具|怪物) #\d+$/.test(name ?? '');
 
-// details: map-info detail JSON; itemById/mobById: rAthena db rows by Id.
-export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map(), sources }) {
-  const maps = {}, mobs = {}, items = new Map();
+const hanName = (name) => (/\p{Script=Han}/u.test(name ?? '') ? name : null);
+
+// boss_monster spawns are not in map-info; build the same monster shape from mob_db.
+function bossMonsters({ detail, bossSpawns, mobById, itemByAegis, mobNames }) {
+  const listed = new Set(detail.monsters.map((m) => m.id));
+  return [...(bossSpawns.get(detail.id)?.keys() ?? [])].filter((id) => !listed.has(id)).map((id) => {
+    const mob = mobById.get(id);
+    if (!mob) throw new Error(`BOSS_MOB_NOT_IN_MOB_DB ${id}`);
+    return { id, name: hanName(mobNames[mob.AegisName]) ?? String(mob.Name), level: Number(mob.Level ?? 0),
+      isMvp: Number(mob.MvpExp ?? 0) > 0, drops: (mob.Drops ?? []).map((drop) => {
+        const item = itemByAegis.get(drop.Item);
+        if (!item) throw new Error(`ITEM_NOT_IN_ITEM_DB ${drop.Item}`);
+        return { itemId: item.id, aegisName: drop.Item, ratePerTenThousand: drop.Rate };
+      }) };
+  });
+}
+
+// details: map-info detail JSON; itemById/mobById: rAthena db rows by Id;
+// bossSpawns: parseSpawnCounts(scripts, 'boss_monster'); mobNames: twRO names by AegisName.
+export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map(),
+  bossSpawns = new Map(), mobNames = {}, sources }) {
+  const maps = {}, mobs = {}, items = new Map(), itemZh = new Map();
+  const itemByAegis = new Map([...itemById].map(([id, item]) => [item.AegisName, { id }]));
+  for (const detail of details) for (const monster of detail.monsters)
+    for (const drop of monster.drops ?? [])
+      if (drop.name && !placeholder(drop.name) && !itemZh.has(drop.itemId)) itemZh.set(drop.itemId, drop.name);
   for (const detail of [...details].sort((a, b) => a.id.localeCompare(b.id))) {
-    for (const monster of detail.monsters) {
-      if (monster.isMvp) continue;
+    const monsters = [...detail.monsters,
+      ...bossMonsters({ detail, bossSpawns, mobById, itemByAegis, mobNames })];
+    for (const monster of monsters) {
       for (const drop of monster.drops ?? []) {
         if (!(drop.ratePerTenThousand > 0)) continue;
         const item = itemById.get(drop.itemId);
         if (!item) throw new Error(`ITEM_NOT_IN_ITEM_DB ${drop.itemId}`);
-        const card = item.Type === 'Card';
+        // twRO item names live in map-info; items only boss rows drop may have none.
+        const card = item.Type === 'Card', zh = itemZh.get(drop.itemId);
         const row = items.get(drop.itemId) ?? { id: drop.itemId,
-          ...(placeholder(drop.name) ? {} : { zh: drop.name }),
+          ...(zh ? { zh } : {}),
           en: String(item.Name ?? drop.aegisName), aegis: drop.aegisName,
           ...(card ? { card: true } : {}), drops: [] };
         // [mapId, mobId, displayed rate(, raw mob_db rate when it differs)] in 1/10000;
@@ -87,15 +117,16 @@ export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map
           : [detail.id, monster.id, rate, drop.ratePerTenThousand]);
         items.set(drop.itemId, row);
         maps[detail.id] = detail.name;
-        mobs[monster.id] = [placeholder(monster.name)
-          ? String(mobById.get(monster.id)?.Name ?? monster.name) : monster.name, monster.level];
+        // [name, rAthena Level(, 1 for MVP)]
+        const name = placeholder(monster.name) ? String(mobById.get(monster.id)?.Name ?? monster.name) : monster.name;
+        mobs[monster.id] = monster.isMvp ? [name, monster.level, 1] : [name, monster.level];
       }
     }
   }
   const list = [...items.values()].sort((a, b) => a.id - b.id);
   for (const item of list)
-    item.drops.sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]) || a[1] - b[1]);
-  return { schemaVersion: 1, kind: 'rainbow-item-drop-index', sources,
+    item.drops.sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || b[2] - a[2]);
+  return { schemaVersion: 2, kind: 'rainbow-item-drop-index', sources,
     ratePolicy: RATE_POLICY, cardRatePerTenThousand: CARD_DROP_RATE,
     maps, mobs, items: list };
 }
