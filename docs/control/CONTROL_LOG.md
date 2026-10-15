@@ -1,3 +1,6 @@
+## 2026-10-15T19:17:28.596179+08:00 | G8L-112 | START
+G8L-112: START g-native-combo-run；按 112、105、261 順序開 Native PR，逐項建置與 full fresh claude-sonnet-5-5 medium review，CLEAN 後立即回報，等待專案管家合併。DECISIONS 19:14 要求最終 build 另包含 G8L-257 wake PR。已核對 current origin/main e57b8b8：6983cf3 拍賣與 3206c9e MONSTER_ZENY 已是 main 祖先，將比對既有候選與 main，保留明確實作及驗證證據，避免覆蓋 main 後續修改。gh 已透過 Git credential 子程序環境取得存取，未輸出憑證。僅 source/build/tests/staging；無 prod write、DB write、deploy、restart，合併由專案管家執行。
+
 ## 2026-10-15T19:17:10.5212178+08:00 | G8L-257 | PUSH START native 211/232 alignment
 - Runner=g257-native-cherrypick-run; launch model=gpt-6.1-sol effort=ultra; review=claude-sonnet-5-5 medium fresh Claude Code hidden.
 - Base=e57b8b821020d3878d73a7e99256c5f32b7dc96b; branch=feat/G8L-257-native-211-232-align; source=4abaede444a152df058040816e8526042da3a811.
