@@ -1,3 +1,9 @@
+## 2026-10-15T11:20:00+08:00 START G8L-203 接手：紙娃娃縮放取消 3x 下限（專案管家 11:16 裁定選項 ②），停在 READY_TO_MERGE，不合併、不部署
+- Branch: fix/G8L-203-paper-doll，接手 head 7a526a4c，worktree E:\codex-task-data\g203-run\wt。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-opus-5-5 medium（隱藏窗口）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN。claude.exe 同時最多 5 個。
+- 裁定（專案管家 11:16，②）：scale = min(4, 能放下的最大整數)，可以低於 3x；不裁切；框尺寸不變。
+- 步驟：1) 移除 max(3, …) 下限並同步測試；2) 一般 merge main c69eb23e（不 rebase、不 force）；3) 本機 CI＋紙娃娃測試＋獨立複審；4) 等其他線先開 G8L-243 的 PR 後再開本 PR，開前確認兩 repo open PR 合計 ≤10。
+- 另開一張 Linear 卡：多數二轉職業缺身體素材，先調查素材來源（只建卡）。
+
 ## 2026-10-15T11:17:38+08:00 MERGE RESULT G8L-190 Web PR #124 (terminal-arpg) MERGED by 專案管家 via connector at 2026-10-15T11:15:52+08:00. Head bebb0546d00a70e3fd680e3848608b0dd5b7966b, merge commit c69eb23e7a13dd88315b5b4cff3535c5973a032c.
 - Branch: (head per PR #124). Verified via connector get_pull_request (merged=true, merge_commit_sha matches). Merge order #122 c56aaf8c, #123 31670f83, #124 c69eb23e; Web main is now c69eb23e. Entry written by Grok Bot executor subagent (default effort).
 
