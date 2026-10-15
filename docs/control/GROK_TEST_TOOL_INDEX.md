@@ -2,7 +2,7 @@
 
 GitHub 固定入口：[main/docs/control/GROK_TEST_TOOL_INDEX.md](https://github.com/amadiz1988-boop/terminal-arpg/blob/main/docs/control/GROK_TEST_TOOL_INDEX.md)。設計與素材背景見 [GROK_MEMORY_INDEX.md](./GROK_MEMORY_INDEX.md)。本機根目錄與 P5／U97 版本保留盤點當時的意義；新工作先核當前 main 與對應 Linear。
 
-核對日期：2026-10-15，Asia/Taipei。任務：G8L-178 交接補充，維持原 Done 狀態。本輪只整理文件，未執行工具測試、SQL fixture、玩家操作、Browser、build、runtime 控制或部署。
+核對日期：2026-10-15，Asia/Taipei。G8L-255 修正路徑，逐項處置及額外缺檔見 [路徑稽核](../debugging/G8L-255-path-audit.md)。下文 G8L-178 交接盤點維持原 Done 狀態；其當時範圍限文件，沒有工具測試、SQL fixture、玩家操作、Browser、build、runtime 控制或部署。
 
 這份文件回答「工具做得到什麼、在哪裡、讀哪份說明書、結果能證明到哪裡」。能力以讀到的原始碼與手冊為準；歷史 PASS 保留日期，不代表目前正式環境通過。開工仍先讀當前 main 的 AGENTS.md 與對應 Linear。
 
@@ -65,13 +65,13 @@ G8L-184 手冊 blob：`6a9197db3af5e2b0c3197721e882def848d314f5`；CLI blob：`0
 | 掛機、換圖、翅膀、補給、戰鬥 | P5／H `scripts/player-scenario-runner.mjs` | default dry-run；已授 live 情境走既有認證，觀察 FIRST_BROKEN_TRANSITION | H `docs/player-scenario-harness.md` |
 | 哪一層先斷掉 | P5／H `scripts/lib/player-scenario/trace-*.mjs` | 分層 checkpoint、分析、bounded store；目前不是全鏈持久化 trace | H `docs/player-action-trace-foundation.md` |
 | CR1／CR2 快速觸發補給 | P5／H `ops/ro-stack/cr-supply-config-test.mjs` | Admin-only PREPARE／RESTORE 補給設定，會改資料；不產生被測補給結果 | H `docs/project-control/cr-supply-config-test-entry.md` |
-| Native fixture 指令合法入口 | P5／H `ops/ro-stack/test-fixture-command.mjs` | Admin→command ledger→Native 權限／終態；會改測試角色 | N `docs/test-fixture-atcommand-adapter.md`；P5 `docs/project-control/canonical-test-fixtures.json` |
+| Native fixture 指令合法入口 | P5／H `ops/ro-stack/test-fixture-command.mjs` | Admin→command ledger→Native 權限／終態；會改測試角色 | [Native fixture 手冊](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/main/docs/test-fixture-atcommand-adapter.md)；P5 `docs/project-control/canonical-test-fixtures.json` |
 | 經濟專用玩家情境 | P5／H `scripts/economy-test-player.mjs` | default read-only preflight；execute 會 setup、設定、掛機與 cleanup | P5 `docs/project-control/m1-v15-normal-player-economy-preflight-2026-09-26.md`、`scripts/lib/economy-test-player.mjs` |
 | runtime／PA／命令／事件 | P5／H `ops/ro-stack/ghost-island-dev.mjs` | 查詢多為唯讀；recover 的 execute 會改狀態 | H `docs/project-control/developer-diagnostics-console.md` |
 | source 回歸批次 | P5／H `scripts/test-canonical-web-offline.mjs` | 16 個子程式的 source／fixture 批次；有測試輸出，無正式功能驗收 | 該腳本固定 programs 清單；各子測試 |
 | 卡片／商人 UI 區域 | P5／H `scripts/test-card-synthesis-*.mjs`、`test-merchant-*.mjs`、`*-browser-fixture.mjs` | source doubles／本機 mock HTTP Browser fixture；私有素材及 source pin 另核 | [GROK_MEMORY_INDEX.md](./GROK_MEMORY_INDEX.md)，卡片／商人章；第 7 節 |
 | release 後 TEST_PLAYER Browser | P5 `ops/ro-stack/krm-test-player-browser.mjs` | APPLIED identity／scenario hash 綁定；execute true，正常玩家登入與畫面 | P5 `docs/project-control/G8L-171_WEB_ONLY_PREREQS.md` |
-| 舊 executor、spec、replay／evidence | U97 `scripts/unified-test-executor.mjs` | 歷史平台來源；readiness、adapter 與 live admission 分開 | U97 `docs/project-control/unified-test-platform.md` |
+| 舊 executor、spec、replay／evidence | U97 [unified-test-executor.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/unified-test-executor.mjs) | 歷史平台來源；readiness、adapter 與 live admission 分開 | U97 [unified-test-platform.md](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/docs/project-control/unified-test-platform.md) |
 | Native 狀態／parser／restart source | N `tools/pa-command-contract/test-*.py` | C++ source extraction／stubs／SQLite；不是整個 map-server 或 MariaDB | N 對應 `*NativeContract.md`、腳本及 P5 debug registry |
 
 ## 3. G8L-184 現行工具手冊
@@ -165,7 +165,7 @@ KRM runner 必須 `--execute true`、APPLIED transaction identity、identity／s
 
 P5 可讀的體感模組還有 `ops/ro-stack/web-latency-trace.mjs`、`web-experience/experience-health.mjs`、`player-web-observatory.mjs`、`production-telemetry.mjs`、`telemetry-aggregator.mjs`。它們處理 Server-Timing、事件／rolling read model；有 source 模組不等於現場 Browser 收集與 consumer 已採用。
 
-Action Trace 手冊引用 `docs/web-e2e-latency-tracing.md`、`scripts/audit-ui-action-response.mjs`，P5 與 H 均缺這兩個路徑。本輪未定位可採用版本，標為待確認；先用現存 G8L-184 手冊與上述實作定位，不猜另一條 CLI。
+Action Trace 延遲查核使用現存 `docs/testing/TEST_TOOL_MANUAL.md` B 節、`ops/ro-stack/web-latency-trace.mjs` 與 `scripts/test-dashboard-state-latency.mjs`；被撤下的缺檔引用及理由見 [G8L-255 路徑處置](../debugging/G8L-255-path-audit.md)。上述入口的能力各依手冊，完整端到端 trace 仍保留既有缺口。
 
 ## 7. Source、區域 UI fixture 與 Native contract
 
@@ -192,16 +192,17 @@ Hub package 說明書 `N/tools/shared-service-hub/README.md`；`test_hub_package
 | evidence／狀態，U97 | `origin/codex/g8l97-unified-test-platform-evidence` | `38152224e51ac99a2e5c0c62eacbd8d739337c25` |
 | receipt checkpoint | `origin/codex/g8l97-unified-test-platform-v1-receipts` | `f444ec07b558d178a1928b5f9cf56f1e2afaac26` |
 
-本機 Git 可讀以上 object；現場採用、同名遠端是否仍存在【資料不足，無法確認】。沒有找到可直接指向的 G97 專用現行 worktree，不新增。
+G8L-255 已核 evidence ref 的遠端 SHA 為 U97，並 fetch／核對下列八個歷史檔案；其他 ref 的現況與現場採用【資料不足，無法確認】。沒有找到可直接指向的 G97 專用現行 worktree，不新增。
 
-說明書：U97 的 `docs/project-control/unified-test-platform.md`、`unified-test-platform-continuation-status.md`、`unified-test-deployment-acceptance-v1.md`、`unified-test-platform-source-closure-v1-1-final.json`。程式：`scripts/unified-test-executor.mjs`、`unified-test-acceptance-gate.mjs`、`unified-test-source-closure.mjs`、`scripts/lib/unified-test/`。
+說明書：U97 的 [unified-test-platform.md](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/docs/project-control/unified-test-platform.md)、[continuation-status](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/docs/project-control/unified-test-platform-continuation-status.md)、`unified-test-deployment-acceptance-v1.md`、`unified-test-platform-source-closure-v1-1-final.json`。程式：[unified-test-executor.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/unified-test-executor.mjs)、`unified-test-acceptance-gate.mjs`、`unified-test-source-closure.mjs`、`scripts/lib/unified-test/`。
 
 規格：`specs/unified-test/` 有 login、merchant、refine、storage、teleport、auto-farm、navigation、live-admission、source-regression、tool-browser JSON。Schema 在 `schemas/unified-test/`：executor.json、test-spec.schema.json、report.schema.json、evidence.schema.json、receipt.schema.json、replay.schema.json。
 
 能力包含 API、CDP Browser、receipt、DB/readback、Native observation、Event Ledger、trace、visual、clock／network fault fixture、health、contract、model、legacy allowlist 及 replay。default 只驗 spec，NOT_RUN；observe 才啟指定讀取／Browser／source adapter；execute 意圖仍不能建立未准入 gameplay transport。這套 L1／L3 等級與 Action Trace 層名稱不同，按原 schema 解讀。
 
 ```powershell
-# 在 H 直接讀 Git object，不需切分支、建立 worktree 或重建舊環境
+# 在目前 terminal-arpg checkout 先取得 U97 object，再直接讀取歷史檔案
+git fetch --no-tags origin 38152224e51ac99a2e5c0c62eacbd8d739337c25
 git show 38152224e51ac99a2e5c0c62eacbd8d739337c25:docs/project-control/unified-test-platform.md
 git show 38152224e51ac99a2e5c0c62eacbd8d739337c25:docs/project-control/unified-test-platform-continuation-status.md
 git show 5d5cbe7dbef66a35a455213cedb9046b6eef7796:docs/testing/TEST_TOOL_MANUAL.md
@@ -211,7 +212,7 @@ git show 5d5cbe7dbef66a35a455213cedb9046b6eef7796:docs/testing/TEST_TOOL_MANUAL.
 
 Replay 保留 `HISTORICAL_CAPTURE`／L3，不重送 gameplay commands，不能升成 fresh live PASS。source closure 用原 Git blob hash；legacy private data 是 `LEGACY_MANAGED_NOT_FULLY_HASHED`，standalone 重建仍有缺口。
 
-U97 的 `scripts/lib/unified-test/legacy.mjs` 固定入口：Merchant `scripts/test-diagnose-merchant-catalog.mjs`、Teleport `scripts/test-teleport-validation.mjs`、Auto Farm `scripts/test-auto-farm-validation.mjs`、Storage／Refine `scripts/test-service-scenarios.mjs`。這些檔名是 U97 source compatibility allowlist；P5 的 live 可執行性須獨立核對。
+U97 的 [legacy.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/lib/unified-test/legacy.mjs) 固定入口：Merchant [test-diagnose-merchant-catalog.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/test-diagnose-merchant-catalog.mjs)、Teleport [test-teleport-validation.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/test-teleport-validation.mjs)、Auto Farm [test-auto-farm-validation.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/test-auto-farm-validation.mjs)、Storage／Refine [test-service-scenarios.mjs](https://github.com/amadiz1988-boop/terminal-arpg/blob/38152224e51ac99a2e5c0c62eacbd8d739337c25/scripts/test-service-scenarios.mjs)。這些固定版本連結只供歷史閱讀；現行 main 的工具改讀 `docs/testing/TEST_TOOL_MANUAL.md`，不把 U97 當成本機可執行入口。
 
 歷史查核工作窗：G89 Teleport `01a0ed3c-b41a-7651-8e7a-3a181d9ea0d6`；G90 Merchant audit `01a0ed3d-aea9-7570-a71b-a9c8cf1bc398`；G91 Refine `01a0ed3d-f0ac-7461-bad5-1fb17606456a`；G92 Storage `01a0ed3e-2e22-7ce2-b534-f0a872950d10`；G93 Farm `01a0ed3e-5c76-7b20-b93b-2e54cc2bd196`。按 session id 讀 `C:/Users/Administrator/.codex/sessions` 的對應 JSONL／JSONL.ZST，只取原工具回件，不喚醒舊任務。
 

@@ -2,6 +2,15 @@
 param([string]$EvidencePath)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '..\restart-map.lib.ps1')
+# Mock the native boundary while executing the real snapshot filters.
+Add-Type -TypeDefinition @'
+using System;
+public static class MapTcpTable {
+  public static Func<object[]> Reader;
+  public static object[] Read() { return Reader(); }
+}
+'@
+[MapTcpTable]::Reader=[Func[object[]]]{ @(Get-FixtureTcpTable) }
 $root=Join-Path ([IO.Path]::GetTempPath()) ('g231-'+[guid]::NewGuid().ToString('N'))
 $results=[Collections.Generic.List[string]]::new()
 $mock=@{failedLayer='SETUP'}
@@ -25,14 +34,12 @@ function Get-CimInstance {
   if($mock.reuseAfterProbe -and $mock.probeCalls -gt 1){$mock.mapProcess.CreationDate=[datetime]::UtcNow}
   return $mock.mapProcess
 }
-function Get-NetTCPConnection {
-  param($State,$LocalPort,$RemotePort,$OwningProcess,$ErrorAction)
-  if($State -eq 'Established'){
-    Require (-not $LocalPort -and $RemotePort -eq $mock.expectedCharPort -and $OwningProcess -eq 9002) 'WRONG_CHAR_CONNECTION_QUERY'
-    return $mock.charConnections
-  }
-  Require ($State -eq 'Listen' -and $LocalPort -eq 5122) 'WRONG_LISTENER_QUERY'
-  if($mock.portOwner){[pscustomobject]@{OwningProcess=$mock.portOwner}}
+function Get-FixtureTcpTable {
+  $mock.tcpCalls++
+  if($mock.tcpError){throw 'FIXTURE_TCP_READ_FAILED'}
+  if($mock.charAfter -and $mock.tcpCalls -lt $mock.charAfter){return}
+  $mock.charConnections
+  if($mock.portOwner){[pscustomobject]@{OwningProcess=$mock.portOwner;State='Listen';LocalPort=5122}}
 }
 function Reset-Scenario {
   $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath='fixture-map.exe';CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
@@ -40,7 +47,7 @@ function Reset-Scenario {
   $mock.portOwner=9002
   $mock.expectedCharPort=6122
   $mock.charConnections=@([pscustomobject]@{OwningProcess=9002;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'})
-  $mock.reuseAfterProbe=$false
+  $mock.reuseAfterProbe=$false;$mock.tcpCalls=0;$mock.charAfter=0;$mock.tcpError=$false
 }
 function Wait-Fixture {
   param([int]$TimeoutMilliseconds=60)
@@ -84,6 +91,20 @@ try{
   Reset-Scenario
   [IO.File]::WriteAllText($log,$ready)
   Assert-Case 'new-pid-log-owned-listener-ready' {Require ((Wait-Fixture -TimeoutMilliseconds 1000).pid -eq 9002) 'WRONG_READY_PID'}
+  Assert-Case 'one-tcp-snapshot-per-ready-iteration' {
+    Reset-Scenario
+    Require ((Wait-Fixture -TimeoutMilliseconds 1000).char_connected -and $mock.tcpCalls -eq 1) 'DUPLICATE_TCP_READ'
+  }
+  Assert-Case 'ready-waits-for-current-established-snapshot' {
+    Reset-Scenario;$mock.charAfter=3
+    Require ((Wait-Fixture -TimeoutMilliseconds 1000).char_connected -and $mock.tcpCalls -eq 3) 'READY_BEFORE_ESTABLISHED'
+    Reset-Scenario
+  }
+  Assert-Case 'tcp-read-error-never-means-ready-or-vacant' {
+    Reset-Scenario;$mock.tcpError=$true;$failed=$false
+    try{Wait-Fixture -TimeoutMilliseconds 1000|Out-Null}catch{$failed=$_.Exception.Message -like '*FIXTURE_TCP_READ_FAILED*'}
+    Require $failed 'TCP_ERROR_SUPPRESSED';Reset-Scenario
+  }
   Assert-Case 'success-log-with-disconnected-char-never-ready' {
     $mock.charConnections=@();$milestones=[ordered]@{}
     Expect-Error 'MAP_READY_TIMEOUT' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5 -Milestones $milestones}
@@ -171,21 +192,17 @@ try{
     }
     if($mock.started -and $Filter -ne 'ProcessId=9001'){return $mock.mapProcess}
   }
-  function Get-NetTCPConnection {
-    param($State,$LocalPort,$RemotePort,$OwningProcess,$ErrorAction)
-    if($State -eq 'Established'){
-      Require (-not $LocalPort -and $RemotePort -eq 6122 -and $OwningProcess -eq $mock.mapProcess.ProcessId) 'WRONG_ENTRY_CHAR_QUERY'
-      if($mock.started -and -not $mock.charDisconnected){return [pscustomobject]@{OwningProcess=$mock.mapProcess.ProcessId;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'}}
-      return
+  function Get-FixtureTcpTable {
+    if($mock.started -and -not $mock.charDisconnected){
+      [pscustomobject]@{OwningProcess=$mock.mapProcess.ProcessId;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'}
     }
-    Require ($State -eq 'Listen' -and $LocalPort -eq 5122) 'WRONG_LISTENER_QUERY'
     if($mock.mode -eq 'launcher'){
-      if($mock.started -and -not $mock.noListener){return [pscustomobject]@{OwningProcess=9002}};return
+      if($mock.started -and -not $mock.noListener){[pscustomobject]@{OwningProcess=9002;State='Listen';LocalPort=5122}};return
     }
-    if(Old-Alive){return [pscustomobject]@{OwningProcess=9001}}
-    if($mock.portStuck){return [pscustomobject]@{OwningProcess=7777}}
+    if(Old-Alive){[pscustomobject]@{OwningProcess=9001;State='Listen';LocalPort=5122};return}
+    if($mock.portStuck){[pscustomobject]@{OwningProcess=7777;State='Listen';LocalPort=5122};return}
     if($mock.started -and -not $mock.noListener -and $mock.startWatch.ElapsedMilliseconds -ge $mock.newReadyMs){
-      return [pscustomobject]@{OwningProcess=$(if($mock.wrongOwner){7777}else{$mock.mapProcess.ProcessId})}
+      [pscustomobject]@{OwningProcess=$(if($mock.wrongOwner){7777}else{$mock.mapProcess.ProcessId});State='Listen';LocalPort=5122}
     }
   }
   function Get-ScheduledTask {

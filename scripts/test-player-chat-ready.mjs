@@ -41,7 +41,8 @@ function element(extra = {}) {
   el.classList = { contains: (c) => el.classes.has(c), add: (c) => el.classes.add(c), remove: (c) => el.classes.delete(c) };
   return el;
 }
-const READY = { publicText: { outbound: true, inbound: true, reason: null }, emotion: false, voice: false };
+const READY = { publicText: { outbound: true, inbound: true, reason: null },
+  privateText: { outbound: true, inbound: true, reason: null }, emotion: false, voice: false };
 function harness({ authenticated = true, name = 'Tester', gameHidden = false } = {}) {
   const els = {};
   for (const id of ['#chatInput', '#chatSend', '#emotionToggle', '#voiceRecord', '#chatStatus',
@@ -66,7 +67,8 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   const stubs = {
     els, env: { authenticated, name },
     $: (selector) => els[selector], show() {},
-    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' }, private: { label: '密語', target: true }, party: { label: '隊伍', capability: 'partyText' } },
+    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },
+      private: { label: '密語', capability: 'privateText', target: true }, party: { label: '隊伍', capability: 'partyText' }, guild: { label: '公會' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
     renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
@@ -152,7 +154,7 @@ await check('single_flight_poll', async () => {
 await check('non_public_channel_emotion_voice_closed', async () => {
   const h = harness();
   await h.run.pollSocial();
-  h.run.selectChatSendChannel('private');
+  h.run.selectChatSendChannel('guild');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   assert.equal(h.els['#chatInput'].placeholder, '此頻道尚未開放');
@@ -205,6 +207,55 @@ await check('send_posts_session_bound_command_without_identity', async () => {
   assert.match(sent.commandId, /^[0-9a-f-]{36}$/);
   assert.equal(h.pending.has(sent.commandId), true);
   assert.equal(h.rows[0].classes.has('error'), false);
+});
+await check('whisper_opens_only_with_private_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: { ...READY, privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('private');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], capabilities: READY });
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.equal(h.els['#chatInput'].placeholder, '輸入密語內容');
+  assert.match(h.els['#chatStatus'].textContent, /密語/);
+});
+await check('whisper_send_requires_and_posts_target', async () => {
+  const h = harness();
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('private');
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'psst';
+  h.els['#chatRecipient'].value = '  ';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(h.calls.length, 0);
+  assert.match(h.els['#chatStatus'].textContent, /密語對象/);
+  h.els['#chatRecipient'].value = ' Alice ';
+  h.state.apiImpl = async (url, options) => url === '/api/social' ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' } : new Promise(() => {});
+  await h.run.submit({ preventDefault() {} });
+  const sent = JSON.parse(h.calls[0].options.body);
+  assert.deepEqual(Object.keys(sent).sort(), ['action', 'channel', 'commandId', 'message', 'target']);
+  assert.deepEqual([sent.channel, sent.target, sent.message], ['private', 'Alice', 'psst']);
+});
+await check('whisper_native_reject_reason_shown', async () => {
+  for (const [reasonCode, text] of [['WHISPER_TARGET_OFFLINE', /不在線上/], ['WHISPER_BLOCKED', /拒收/], ['WHISPER_SENDER_MUTED', /禁言/]]) {
+    const h = harness();
+    await h.run.pollSocial();
+    h.run.selectChatSendChannel('private');
+    h.els['#chatRecipient'].value = 'Alice';
+    h.els['#chatInput'].value = 'psst';
+    let id;
+    h.state.apiImpl = async (url, options) => {
+      if (url === '/api/social' && options) { id = JSON.parse(options.body).commandId; return { commandId: id }; }
+      if (url.endsWith(id)) return { command: { status: 'REJECTED', reasonCode } };
+      return { cursor: 'c1', events: [], capabilities: READY };
+    };
+    await h.run.submit({ preventDefault() {} });
+    await settle();
+    assert.equal(h.rows[0].classes.has('error'), true);
+    assert.match(h.els['#chatStatus'].textContent, text);
+  }
 });
 await check('native_byte_limit_checked_before_send', async () => {
   const h = harness();
@@ -296,8 +347,8 @@ await check('unwired_label_follows_capability_key', async () => {
   const defs = new Function('return ' + app.slice(app.indexOf('{', defsStart), balanced(app, app.indexOf('{', defsStart))))();
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
-  // G8L-240: party is wired to the server partyText capability (closed until Native receipts).
-  assert.deepEqual(open, ['all', 'public', 'party', 'system']);
+  // G8L-240 / G8L-241: party and whisper are wired to server capabilities (closed until Native receipts).
+  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'system']);
   assert.equal(defs.party.capability, 'partyText');
   assert.equal(unwired('party'), false);
   const { capability: _partyCapability, ...unwiredPartyDef } = defs.party;
@@ -310,6 +361,21 @@ await check('unwired_label_follows_capability_key', async () => {
     assert.match(html, new RegExp('<option value="' + channel + '"'));
   }
   assert.match(app, /node\.tagName === 'OPTION' \? '（尚未開放）'/);
+});
+
+// G8L-241: whisper rows render as text only; the sender's own row names the recipient.
+await check('whisper_row_renders_text_and_own_recipient', () => {
+  const made = [];
+  const doc = { createElement: (tag) => { const el = element({ tag, append(...kids) { this.kids = kids; } }); el.classList.add = (c) => el.classes.add(c);
+    el.classList.contains = (c) => el.classes.has(c); el.setAttribute = () => {}; made.push(el); return el; } };
+  const node = new Function('document', 'currentCharacterName', 'chatChannelBadges', 'emotionBySource',
+    functionSource('socialNode') + '\nreturn socialNode;')(doc, 'Tester', { private: '密語' }, new Map());
+  const own = node({ type: 'chat', channel: 'private', sender: 'Tester', target: '<img src=x>', message: '<b>hi</b>', at: 1, own: true });
+  assert.deepEqual(own.kids.map((k) => k.textContent), [own.kids[0].textContent, '密語', 'Tester → <img src=x>', '<b>hi</b>']);
+  assert.equal(own.dataset.chatChannel, 'private');
+  const inbound = node({ type: 'chat', channel: 'private', sender: 'Alice', target: 'Tester', message: 'yo', at: 1, own: false });
+  assert.equal(inbound.kids[2].textContent, 'Alice');
+  assert.doesNotMatch(functionSource('socialNode'), /innerHTML/);
 });
 
 console.log('PLAYER_CHAT_READY_PASS checks=' + checks);

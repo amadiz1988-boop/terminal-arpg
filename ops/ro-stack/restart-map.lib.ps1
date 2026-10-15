@@ -1,4 +1,14 @@
 # Side-effect-free on import. Production probes run only when explicitly called.
+function Get-MapTcpConnection {
+  param([string]$State,[int]$LocalPort)
+  if(-not ('MapTcpTable' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot 'map-tcp-table.cs')}
+  # No suppressed errors: failed table reads must never mean that a port is vacant.
+  foreach($row in [MapTcpTable]::Read()){
+    if(( -not $State -or $row.State -eq $State) -and
+        (-not $LocalPort -or $row.LocalPort -eq $LocalPort)){$row}
+  }
+}
+
 function Read-MapSharedLog {
   param([Parameter(Mandatory=$true)][string]$Path)
   $stream=$null
@@ -45,15 +55,17 @@ function Wait-MapReady {
       if($null -ne $generation -and $ticks -ne $generation){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
       $generation=$ticks
     }
+    $tcp=@(Get-MapTcpConnection)
+    # Read logs after the socket snapshot so a newly completed login is visible.
     $text=Read-MapSharedLog -Path $LogPath
     # A prior login message survives a disconnect; require the map's current socket.
-    $charConnections=@(Get-NetTCPConnection -State Established -OwningProcess $NewMapId -RemotePort $CharPort -ErrorAction SilentlyContinue|Where-Object {
+    $charConnections=@($tcp|Where-Object {
       $_.OwningProcess -eq $NewMapId -and $_.State -eq 'Established' -and
       $_.RemotePort -eq $CharPort -and $_.RemoteAddress -in @('127.0.0.1','::1','::ffff:127.0.0.1')
     })
     $connected=$text.Contains('Successfully logged on to Char Server') -and $charConnections.Count -gt 0
     $announced=$text.Contains("Server is 'ready' and listening")
-    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $MapPort -ErrorAction SilentlyContinue)
+    $listeners=@($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $MapPort})
     if($Milestones){
       if($connected -and -not $Milestones.Contains('char_connected')){$Milestones.char_connected=[datetime]::UtcNow.ToString('o')}
       if($listeners.Count -gt 0 -and @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0 -and -not $Milestones.Contains('listener_up')){$Milestones.listener_up=[datetime]::UtcNow.ToString('o')}

@@ -4362,7 +4362,8 @@ function socialNode(entry) {
     minute: '2-digit',
   });
   const sender = document.createElement('b');
-  sender.textContent = entry.sender;
+  // G8L-241: the sender's own whisper names its recipient.
+  sender.textContent = channel === 'private' && entry.target && row.classList.contains('own') ? `${entry.sender} → ${entry.target}` : entry.sender;
   const badge = document.createElement('small');
   badge.className = 'chat-channel-badge';
   badge.textContent = chatChannelBadges[channel] ?? '一般';
@@ -10335,7 +10336,7 @@ $('#chatForm').onsubmit = async (event) => {
     const accepted = await api('/api/social', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'chat', channel, message, commandId }),
+      body: JSON.stringify({ action: 'chat', channel, ...(definition?.target ? { target } : {}), message, commandId }),
     });
     if (accepted.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
     $('#chatStatus').textContent = '已送出，等待遊戲伺服器確認';
