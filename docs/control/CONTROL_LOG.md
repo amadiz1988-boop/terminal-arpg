@@ -1,3 +1,7 @@
+## 2026-10-15T11:22:55+08:00 START G8L-245 未讀數與系統訊息收訊路徑
+- Branch: Web feat/G8L-245-unread-system（off main c69eb23e）；Native feat/G8L-245-system-messages（off bfeb1d9b，若不需 Native 改動則不推）。
+- Runner: Grok Bot executor subagent（default effort）。Coder: claude-opus-5-5 medium（隱藏 WMI 窗口，最多 3 次重試）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 全線合計最多 5 個，滿了排隊。停在 READY_TO_MERGE：不合併、不部署、不 force push、不推 main。Native 建置持 native-build.lock（/nodeReuse:false，30 分鐘上限）；Native 實測等 G8L-237 測試 VM；不碰 3307／8788、不呼叫 /api/health、不讀正式目錄。限流／保存期限等數值只沿用既有值，沒有就列為待決問題。依據：使用者 11:20 定案（經專案管家），Web 聊天窗全部功能都要能用。
+
 ## 2026-10-15T11:22:55+08:00 START G8L-244 語音補完（Native 契約、檢舉、封鎖、保存期限）
 - Branch: Web feat/G8L-244-voice（off main c69eb23e）；Native feat/G8L-244-voice-contract（off bfeb1d9b）。
 - Runner: Grok Bot executor subagent（default effort）。Coder: claude-opus-5-5 medium（隱藏 WMI 窗口，最多 3 次重試）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 全線合計最多 5 個，滿了排隊。停在 READY_TO_MERGE：不合併、不部署、不 force push、不推 main。Native 建置持 native-build.lock（/nodeReuse:false，30 分鐘上限）；Native 實測等 G8L-237 測試 VM；不碰 3307／8788、不呼叫 /api/health、不讀正式目錄。限流／保存期限等數值只沿用既有值，沒有就列為待決問題。依據：使用者 11:20 定案（經專案管家），Web 聊天窗全部功能都要能用。
