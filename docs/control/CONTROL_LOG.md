@@ -1,3 +1,7 @@
+## 2026-10-15T18:07:56+08:00 | G8L-273 | NOTE 中止嘗試留下的 DB dump 已搬移（未刪除）
+- 部署 G8L273-afk-status-20261015-F 前 3 次中止的嘗試（18:00:27、18:00:39、18:00:50，那時都還沒換檔）留下的 dump 資料夾，已從 db\ 移到同 id\aborted-dumps\：20261015T180027-192cc332…、20261015T180039-ee8803b2…、20261015T180050-d5ee179d…。
+- 本次部署正式使用的備份仍在 db\20261015T180101-77b5585d…\tables.sql。DEPLOY RESULT 6037452f 不改，以本 NOTE 補充。
+
 ## 2026-10-15T18:07:16+08:00 | G8L-269 | DEPLOY START G8L269-theme-20261015-A 主題角色圖（#164 方案 A＋#168 紅洋裝臉＋#169 手機紅洋裝），單項，純前端不重啟
 - 來源：main 1fa98201（#164）、d389743f（#168）、2097db89（#169）。專案管家 17:57 核准合併為一次部署。
 - 清單（2 檔，皆修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\game-glass.css（正式機現行 LF 副本＋三個 PR 的 game-glass.css hunk，offset +3、無 fuzz）；C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\index.html（正式機現行 CRLF 副本，G8L-273 部署後；只把 game-glass.css 快取參數加上 -g269a-g269b-g269c 讓瀏覽器重抓）。PR 沒有新增圖檔或其他資產。沒有整檔複製 main。
