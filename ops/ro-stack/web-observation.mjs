@@ -150,7 +150,16 @@ const domainsByInterest = Object.freeze({
   NO_WEB: Object.freeze([]),
 });
 
+// Status is shared by every page, including headless/resume responses. Keep
+// explicit null supplyPhase so a finished cycle clears the previous phase.
+const automationLiveFields = Object.freeze([
+  'serverAgentReadModel',
+  'runtimePhase',
+  'supplyPhase',
+]);
+
 const commonLiveFields = Object.freeze([
+  ...automationLiveFields,
   'updatedAt',
   'lastCombatAt',
   'name',
@@ -196,6 +205,7 @@ const commonLiveFields = Object.freeze([
 ]);
 
 const headlessLiveFields = Object.freeze([
+  ...automationLiveFields,
   'updatedAt',
   'webViewMode',
   'webInterest',
@@ -229,10 +239,6 @@ const liveFieldsByDomain = Object.freeze({
     'aspd',
     'monsters',
     'players',
-    // Authoritative PA runtime phase (SERVER_AGENT live projection). Needed by
-    // the Supply window to show 補給中 / 返回練功地圖 instead of falling back to
-    // the neutral label. Projected like supplyCycle; no second state machine.
-    'runtimePhase',
     'supplyCycle',
   ]),
   events: Object.freeze(['taskEvents']),
@@ -819,6 +825,11 @@ export function nativeLifeEventLine(event = {}) {
 // loot. `parsed` is the legacy projection used for non-SERVER_AGENT characters.
 export function projectNativeFarmStats(parsed, nativeFarm, snapshot) {
   const base = parsed && typeof parsed === 'object' ? { ...parsed } : {};
+  // Both /api/state response paths spread this projection last. The live
+  // snapshot supplies the run flag even when ledger statistics are delayed
+  // or unavailable; counters and elapsed-session timestamps stay ledger-owned.
+  if (snapshot?.serverAgentReadModel === true)
+    base.running = nativeFarmRunning(nativeFarm, false, snapshot);
   if (!nativeFarm?.available) return base;
   const active = nativeFarm.active === true;
   const currentBase =
@@ -860,12 +871,18 @@ export function nativeFarmEndedAt(nativeFarm) {
   return nativeFarm?.available ? finiteTimestamp(nativeFarm.endedAt) : null;
 }
 
-// Authoritative run flag for the Farm Stats / runtime-status display. A
-// SERVER_AGENT-owned character has no OpenKore worker to answer "is it still
-// farming?", so the display reads the authoritative farm-session lifecycle
+// Authoritative run flag for the Farm Stats / runtime-status display. A fresh
+// SERVER_AGENT snapshot wins over statistics. Without that snapshot, "is it still
+// farming?" keeps the existing authoritative farm-session lifecycle
 // (FARM_SESSION_STARTED ... FARM_SESSION_STOPPED) instead. Non-SERVER_AGENT
 // characters (nativeFarm.available !== true) keep their existing `fallback`.
-export function nativeFarmRunning(nativeFarm, fallback = false) {
+export function nativeFarmRunning(nativeFarm, fallback = false, snapshot = null) {
+  // currentCharacterLiveSnapshot admits only fresh resident Native snapshots.
+  // A live IDLE wins over historical ACTIVE statistics; supply remains part
+  // of the running farm even when its normalized runtimePhase is IDLE.
+  if (snapshot?.serverAgentReadModel === true)
+    return Boolean(snapshot.supplyPhase) ||
+      !['IDLE', 'RELEASING'].includes(snapshot.runtimePhase);
   if (!nativeFarm?.available) return fallback;
   return nativeFarm.active === true;
 }

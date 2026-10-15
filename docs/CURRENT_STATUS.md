@@ -1,3 +1,9 @@
+## 2026-10-15 G8L-273 後端狀態投影一致性候選
+
+`/api/state` 的完整及部分回應以當次 fresh resident Native snapshot 判定執行狀態；舊 farm session、統計暫缺及 legacy fallback 不覆蓋該狀態。每個 observation interest 保留 runtimePhase、supplyPhase，明確 null 清除補給階段。統計計數及起訖時間仍取自 ledger，前端由 G8L-211 SSE 分支管理，本項未修改其檔案。
+`node --test scripts/test-g273-status-authority.mjs` 離線重播實際路由及現有標籤函式，涵蓋 AFK、4.8 秒／240 ms 交替來源、世界樹 5 秒閒置與補給切換。這些時間為確定性輸入，未量測正式輪詢延遲。原始 DOM 閃爍另含前端多寫入者問題，須配合 G8L-211 修正驗收。
+本項限後端來源及測試，部署、重啟、DB 寫入及 Live Player／Browser 驗收均未執行。
+
 ## 2026-10-15 G8L-258 創角成功後自動進場
 
 創角 POST 成功後，重新讀取工作階段並通過原有帳號、Discord 與角色資料檢查，再呼叫既有 `enterGame()`。
