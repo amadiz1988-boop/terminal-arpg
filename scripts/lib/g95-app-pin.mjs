@@ -11,7 +11,11 @@ import assert from 'node:assert/strict';
 // G8L-108 integration: glass create without the first-job aspiration (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE),
 // plus the user-requested whole-list hair picker with original-palette hair colours.
 // G8L-102: accepted main 6726f3f8d774f3372cb09543c7651f49527e0888, including subsequent integrations.
-export const G95_APP_SHA256 = '82890c6ec3657136ed8ec866a9af2c81ebc27abd2415ebdf2e2b98092170045d';
+// G8L-268: re-pinned to main 3548b590 (PR #159). app.js changes since the G8L-102 pin all came from merged cards:
+// G8L-201 #116, G8L-198 #112, G8L-238 #122, G8L-236 #117, G8L-203 #127, G8L-240 #129, G8L-252 #135, G8L-241 #137,
+// G8L-244 #139, G8L-239 #144, G8L-258 #152, G8L-267 #159.
+// Previous identity: 82890c6ec3657136ed8ec866a9af2c81ebc27abd2415ebdf2e2b98092170045d.
+export const G95_APP_SHA256 = '7c9ecbad07370e7ed0a52772c6e53aa02f51aad79421900509db3e223d3093fd';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
