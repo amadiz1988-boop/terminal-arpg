@@ -1,3 +1,22 @@
+## 2026-10-15T08:37:01+08:00 RESULT G8L-171 gacha private asset root + g121 BGM path read-only investigation
+- Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run. Read-only; no prod writes; SQL not applied; no secrets opened.
+- Asset root:
+  - Code (main 4168a7eb): gacha-media.mjs:11 uses GACHA_PRIVATE_ASSET_ROOT, falling back to <PROD>/ops/ro-stack/gacha-private-assets/. The record path is gacha-media.mjs:9 (docs/project-control/world-tree-gacha-v1-private-assets.json). The route at gacha-transaction.mjs:164-166 calls serveGachaMedia with the default root.
+  - Prod:
+    - The GhostIslandRO-CanonicalDashboard task runs node.exe directly on dashboard.mjs as Administrator/S4U, with no env wrapper.
+    - GACHA_PRIVATE_ASSET_ROOT is empty at both Machine and User scope.
+    - <PROD>/ops/ro-stack/gacha-private-assets and the record json are both ABSENT.
+    - Stage g8l171-20261013 holds 2145 files / 26,478,018 B, matching the main record (fileCount 2145).
+- BGM:
+  - Code: app.js:11 puts /ro/client/bgm/g121-*.mp3 (5 tracks) in WORLD_TREE_BGM. dashboard.mjs:10698/10710 serves /ro/ from publicRoot, where publicRoot = <PROD>/public (dashboard.mjs:287, 302). There is no env override.
+  - Prod: all 5 files are present in <PROD>/public/ro/client/bgm, and their SHA256 matches the G121_PRIVATE pins in krm-release-data.mjs:40.
+- Missing in prod:
+  - gacha-transaction.mjs, gacha-read-model.mjs, dashboard/gacha-shell.mjs, dashboard/poc/gacha-v1/*
+  - persistent-agent/command-wakeup.mjs, persistent-agent/stat-command-queue.mjs
+  - R/conf/gacha_policy.json, gacha_costume_pools.json, gacha_shared_rewards.json
+- Prod dashboard.mjs and gacha-media.mjs are older versions (their hashes differ from main).
+- SQL touches 7 tables: ALTER ENGINE=InnoDB on inventory, char, persistent_agent_command, persistent_agent_state, persistent_agent_live_character; CREATE IF NOT EXISTS on persistent_agent_gacha_week and persistent_agent_live_gacha.
+- START: control-log b68d6fee, Linear 5f5cd516
 ## 2026-10-15 08:34:56 UTC+8 | G8L-197 | DEPLOY START 回世界樹單項部署前核對
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1，依本資料夾 launch-v162.ps1；執行者：Codex Cli 管家 → g197-deploy-run。授權來源為本次使用者派工及專案管家 08:24 核准部署。
