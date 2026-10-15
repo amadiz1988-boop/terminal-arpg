@@ -499,6 +499,34 @@ button {
   height: 27px;
   margin-top: 2px;
 }
+.chat-line.voice .voice-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 4px;
+}
+.chat-line .voice-action,
+.voice-block-list .voice-action {
+  min-height: 24px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.voice-block-list {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.voice-block-list ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.voice-block-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
 .chat-line.pending {
   opacity: 0.62;
 }
