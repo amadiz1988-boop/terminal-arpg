@@ -1,3 +1,8 @@
+## 2026-10-15T13:12:37+08:00 MERGE START G8L-231 Web PR #133 (terminal-arpg) restart perf
+- Head a23ea941637f8c28cc6db439333b9e99006e4e8f (fix/G8L-231-restart-perf), verified via GitHub connector; local git merge-tree against Web main e247ac0d is clean (exit 0, tree e2d38c63). GitHub mergeable was still "unknown" (recomputing) at write time.
+- Web PR #120 (G8L-211, head d4802776) NOT started: conflicts with main in docs/debugging/debug-tool-registry.json (main side c0eac2a G8L-255 #131 vs PR 3c47c9a/a2beaf0); needs a merge of main into the PR branch first.
+- 專案管家 merges (no gh pr merge). No deploy in this step. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 13:12:16 +08:00 | G8L-236 | 彩虹橋掉率 單項部署 RESULT
 
 部署 id G8L236-drop-rates-e14016c0-20261015-1309 完成，來源 e14016c03d543ccca166aae89df1afa01b3e509e（feat/G8L-236-item-drop-rates，複審 CLEAN）。13:11:13 換檔完成，未重啟、無停機：index.html 2F9E737D→A2FB907C（CRLF，只改 g236-v5）、rainbow-item-search.js 2C879EF9→B91FE3FC、rainbow-item-drops.json 038A350F→E4431799、.json.gz A234E61C→AF6F954D。備份 deploy-backups\G8L236-drop-rates-e14016c0-20261015-1309\prev\。/api/health 200，首頁載入 rainbow-item-search.js?v=g236-v5。
