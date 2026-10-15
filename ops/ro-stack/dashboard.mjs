@@ -4404,6 +4404,10 @@ async function getOwnershipCommand(account, charId, commandId) {
   return command;
 }
 
+function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+}
+
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4769,9 +4773,7 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
-  );
+  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =

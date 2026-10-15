@@ -117,8 +117,8 @@ function balanced(text, open) {
   }
   throw new Error('UNBALANCED');
 }
-function fn(name) {
-  const start = source.indexOf('async function ' + name + '(');
+function fn(name, isAsync = true) {
+  const start = source.indexOf((isAsync ? 'async function ' : 'function ') + name + '(');
   assert.ok(start >= 0, 'missing ' + name);
   return source.slice(start, balanced(source, source.indexOf('{', source.indexOf(')', start))));
 }
@@ -181,20 +181,64 @@ await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
   assert.match(q, /LIMIT 600;$/);
 });
-await check('social_public_payload_escaped_for_sql_literal', async () => {
-  // Behavior: the real escapeSql (extracted) must neutralize a hostile but
-  // contract-valid message so the JSON payload cannot break out of a SQL literal.
-  const start = source.indexOf('function escapeSql(');
-  const escapeSql = new Function(source.slice(start, balanced(source, source.indexOf('{', start))) + '\nreturn escapeSql;')();
+await check('social_public_insert_sql_escapes_hostile_payload', async () => {
+  // Wiring check on the real INSERT builder: social_public payloads must pass
+  // through escapeSql (a marking double), other plain actions must not.
+  const marks = (v) => 'ESC<' + v + '>';
+  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS',
+    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {});
   const env = baseEnv(), r = routes(env);
-  const message = "x' OR 1=1 -- \\";
-  await r.submitPublicChat(account, { action: 'chat', message });
+  await r.submitPublicChat(account, { action: 'chat', message: "x' OR 1=1 -- \\" });
   const payload = JSON.stringify(env.queued[0][3]);
-  assert.equal(JSON.parse(payload).message, message);
-  const literal = escapeSql(payload);
-  // Every quote is doubled and every backslash is doubled.
-  assert.equal(literal.replace(/''/g, '').includes("'"), false);
-  assert.equal(literal.replaceAll('\\\\', '').includes('\\'), false);
+  const insert = build(id(9), 150105, 'social_public', payload, 'h'.repeat(64), 41);
+  assert.equal(insert.includes(",'social_public','" + marks(payload) + "','"), true);
+  assert.equal(insert.includes(",'social_public','" + payload + "','"), false);
+  assert.equal(build(id(9), 1, 'start_farm', '{}', 'h', 1).includes(",'start_farm','{}','"), true);
+});
+const queueGuard = (over = {}) => {
+  const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',
+    ownershipActions: new Set(['resume_paid_farm_switch', 'social_public']), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
+    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, randomUUID: fixedId, ...over };
+  return new Function(...Object.keys(deps), fn('queueOwnershipCommand') + '\nreturn queueOwnershipCommand;')(...Object.values(deps));
+};
+await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
+  const queue = queueGuard();
+  for (const action of ['resume_paid_farm_switch', 'social_public'])
+    await assert.rejects(queue(account, 150105, { action, expectedRevision: 1, commandId: id(5) }, null),
+      (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
+});
+const socialRoute = (method, env) => {
+  const marker = "url.pathname === '/api/social' && request.method === '" + method + "') {";
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, 'missing /api/social ' + method);
+  const body = source.slice(source.indexOf('{', start), balanced(source, source.indexOf('{', start)));
+  const forbidden = (n) => () => { env.legacy.push(n); throw new Error('legacy path used: ' + n); };
+  const deps = { url: new URL('http://x/api/social?cursor=c1'), request: { method }, response: {}, account: env.account,
+    json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
+    readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
+    readPublicChatCapability: async () => ({ outbound: true, reason: null }),
+    domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
+    submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
+    readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
+    queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl') };
+  return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));
+};
+await check('get_social_uses_native_feed_not_legacy_readers', async () => {
+  const env = { legacy: [], account };
+  const out = await socialRoute('GET', env);
+  assert.equal(out.status, 200);
+  assert.deepEqual(env.feedArgs, [account, 'c1']);
+  assert.deepEqual(out.payload.capabilities, { publicText: { outbound: true, inbound: true, reason: null }, emotion: false, voice: false });
+  assert.deepEqual(env.legacy, []);
+  const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
+  assert.equal(noChar.status, 409);
+});
+await check('post_social_uses_submit_public_chat_not_legacy_queue', async () => {
+  const env = { legacy: [], account, body: { action: 'chat', message: 'hi' } };
+  const out = await socialRoute('POST', env);
+  assert.equal(out.status, 202);
+  assert.deepEqual(env.submitted, [account, env.body]);
+  assert.deepEqual(env.legacy, []);
 });
 await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
   for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
