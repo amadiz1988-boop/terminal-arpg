@@ -1,3 +1,8 @@
+## 2026-10-15T23:34:16.870+08:00 | G8L-211 | MERGE START Web PR #185 head fc7eba02 (211-STAT Web: stat projection, parallel send, authoritative ACK)
+- Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (last DEPLOY RESULT G8L171-wtr-20261015-L 23:29). main 6dcc39f2. Inserted next per 專案管家 23:32.
+- CI substitute: GitHub hosted CI does not run (billing limit; jobs end with 0 steps). Local tests replace CI: affected 28 PASS/1 SKIP, npm test 305/305, lint/structure PASS; Sonnet claude-sonnet-5-5 medium CLEAN (head fc7eba02 per 專案管家 23:32). mergeable=true.
+- Merge via cursor-github merge_pull_request. #176 not combined: GitHub mergeable=false/unknown and it touches drifted dashboard files. Executor: Grok Bot executor.
+
 ## 2026-10-15T23:34:11.892+08:00 | G8L-171 | START g171-acc read-only gacha accessory investigation
 - G8L-171: START g171-acc. claude-sonnet-5-5 medium. User report: character 蕭美琴 drew 2 gacha accessories with no info/image and cannot equip. Read-only SELECTs on that character's inventory and gacha logs; item_db/Web item data/icon check; front-end equip path. No writes to user character, no GM; repro only on 150111 if needed. Full timestamp 2026-10-15T23:34:11.892+08:00 (Asia/Taipei).
 
