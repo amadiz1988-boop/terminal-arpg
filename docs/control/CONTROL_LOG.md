@@ -1,3 +1,10 @@
+## 2026-10-15T16:29:29+08:00 | G8L-231 | START round 2 stage #133 four files g231-stage-run
+- Full timestamp: 2026-10-15T16:29:29+08:00. Launcher-configured model=gpt-6.1-sol; effort=ultra. Server-side model/effort not independently measured.
+- DECISIONS newest 2026-10-15 16:28 wins. Source #133 merge 27b45e7855f9c124117bbdccba26ede794b7063c, four-file performance set; skip #121 already on PROD. Order 211 -> 171 -> 263 -> 231 -> 257 G1, managed by 專案管家/管家.
+- Scope: new run-local stage from PROD current copies, patch three existing ps1 and create map-tcp-table.cs with PROD/backup ABSENT recorded. Per-file PROD, backup and staged SHA256; PLAN includes swap order, RESTART-LOCK, post-map-restart flags check and rollback.
+- Run g217 mock against staged set and fresh-context claude-sonnet-5-5 medium review. Any failed hunk: STOP and exact lines. Target READY_TO_SWAP then STOP before swap. No PROD writes/deploy, service restart/stop/start, DB writes, GM changes, secret reads, main push, rebase or merge.
+- Run root C:/Users/Administrator/.codex/worktrees/g231-stage-run; wt/ branch chore/G8L-231-stage-prod-copies and new stage/ folder only. Prior #121 blocked evidence preserved. This entry is a distinct round-2 START; checked current control-log for duplicate round-2/#133 START before writing. RESULT.md will record this write's actual commit id and Linear comment id after success.
+
 ## 2026-10-15T16:29:23+08:00 START G8L-171 round 3 compat UI media flag staging
 - Full timestamp: 2026-10-15T16:29:23+08:00. Executor: g171-gacha-deploy-run. Model: gpt-6.1-sol. Effort: ultra.
 - Scope: DECISIONS 2026-10-15 16:28 and 16:13/16:14; rebuild prior stage G8L171-20261015-160045 (13 files), add required prod-based UI/media/manifest and dashboard-service.ps1 GACHA_TRANSACTIONS_ENABLED patch, each with reason and prod SHA256 or ABSENT.
