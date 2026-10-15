@@ -1,3 +1,7 @@
+## 2026-10-15T23:15:15.000+08:00 | G8L-105 | PUSH START Web Life AFK stats
+
+Web fix/G8L-105-afk-stats HEAD=a40743621ede48658c3430d82ee3b0e55631b047，為ef5f41806520d509503561a7db9d542eb0a6d332的fast-forward提交，沿用PR #184。readNativeFarmStats僅依Life session/event_id與CURRENT_TIMESTAMP(3)邊界累加ZENY_ACQUIRED及卡片LOOT_ACQUIRED，不再JOIN combat；原index.html/web-observation.mjs/app.js候選保持。受影響39/39 PASS（0.553秒）、Web suite305/305 PASS（37.195秒）、lint PASS（1.814秒）、structure budget PASS（0.469秒）；source語法及入口PASS。正式副本加本項差異的本機staging語法與7/7回歸PASS（1.390秒），正式檔案hash前後一致；保留既有差異及CRCRLF，未整檔覆蓋。Sonnet medium read-only=CLEAN；Native分支5d5e7e6d已push並精確讀回，未開PR。此刻Web尚未push；完成CONTROL_LOG與Linear同文後，只以一般push更新既有分支及PR描述，不force/rebase，不merge/deploy/restart/DB寫入，不改gacha。正式工具待補：後續指定is_test=1角色以Playwright真實Player路徑逐項PASS/FAIL與秒數驗收；本輪正式驗收NOT_RUN。
+
 ## 2026-10-15T23:15:12.393+08:00 | G8L-112 | NOTE 容量例外授權（g112-auction-stage-run2 stage，限 22 檔）
 G8L-112: NOTE。專案管家 23:14 授權：storage-budget-guard FREE_RESERVE 容量例外只限 G8L-112 拍賣場這 22 個私有素材檔（51,926,082 bytes，約 52MB），用於新 run 資料夾 g112-auction-stage-run2 的 stage 複製（沿用 NOTE 108c0efe 的例外，範圍不擴大）。其他任何寫入照 guard 擋。C 槽目前 free 85,013,397,504 bytes。只做 stage，不部署；部署仍排在 Native #44 之後。Runner: Grok Bot executor. Full timestamp 2026-10-15T23:15:12.393+08:00 (Asia/Taipei).
 
