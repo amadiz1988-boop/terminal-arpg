@@ -1,3 +1,13 @@
+## 2026-10-15T22:43:54.000+08:00 | G8L-211 | RESULT 211-STAT Window A Web PR 已交付
+
+G8L-211: RESULT。來源修正 1 與 2 的 Web 範圍已交付；分支 fix/G8L-211-STAT-web，HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b 已推送並以 git ls-remote 核對。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/185 對 main，最新讀回 open／merged=false／mergeable=true，base/main=4a80f91d3785059b9884115b3147eae95c5ec6b6。未 merge、未 rebase，保留起始基底 05ecaef9。
+前端每次按壓立即以獨立冪等 commandId 送出；背景保留待確認投影，CONFIRMED＋live/revision ACK 去重收斂；未知結果沿用背景每秒最多一筆 exact command 查回，明確 REJECTED/CANCELLED 才回滾。stat 不再使用 80ms events／waitForLive。API 在涵蓋命令 revision 的角色匯出可讀時附四個狀態欄位，缺欄位保留既有 SSE/live 相容路徑。
+驗證：受影響 28 PASS、1 Native harness SKIP（14 個新案例）；單元 305/305 PASS（maxWorkers=1、testTimeout=15000）；鄰近離線同步 15/15 PASS；lint、結構預算、registry、syntax、diff check PASS。Web suite 14/18、player-tooling 61/63，失敗皆固定基底重播一致，LOCAL_CI=PARTIAL_BASELINE_FAILURES；不宣稱全 CI 綠。
+Claude Code CLI claude-sonnet-5-5 effort=medium fresh read-only，最終 HEAD 審查 CLEAN，session=021ed86f-577f-49bc-8ffe-85a3222ace5d。F1 與 N3 已依實際重現 FIX_MINIMAL；其餘非阻擋觀察逐項 NO_FIX。實作 model=gpt-6.1-sol effort=ultra。
+PUSH START branch control-log=156f552c22438d4b1a1b2ecc15a06be04b3e57d7／Linear=2f1c2ef6-71e5-444d-9591-c1e9a07c6646；PUSH START PR control-log=ee6f06e16d32ae0310435bc0301033919ba6c112／Linear=b0537eec-604a-468f-bd60-b0b6eb936641；兩次同文均已逐字核對。
+RESULT.md、swap-list.json 位於 C:\Users\Administrator\.codex\worktrees\g211-stat-web-run。單項 211-STAT-Web：3 個 runtime 檔為替換候選，另 4 個測試／登記來源僅列帳、禁止替換；每檔來源→prod 路徑、prod SHA256 before、staged SHA256 已記錄，正式不存在者明列不存在。沒有交換。
+沒有修正 3、Native 或 gacha 變更；沒有部署、重啟、正式 DB 寫入、push main 或 force push。Browser、首頁載入、API p50/p95、畫面穩定延遲、long task／掉幀 NOT MEASURED；Native immediate-export 及部署後正式驗收留待原 owner／管家。工作樹乾淨、無未推送產品提交；全專案進行中分支數未確認。
+
 ## 2026-10-15T22:43:47.018+08:00 | G8L-112 | START g179-review Web PR #179 fresh review
 
 G8L-112: START g179-review。Web PR #179 head ed7c53c8 全新審查（郵件分頁只顯示郵件、拍賣卡片走 registerServiceEntry/ServiceEntrySession 自動停掛機傳送回世界樹進場、關閉回世界樹且不破壞 #178 046599b6 的 /?return=world-tree、是否需 merge main）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:43:47.018+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不碰 prod DB。
