@@ -1,3 +1,7 @@
+## 2026-10-16T00:33:43.946+08:00 | G8L-211 | DEPLOY RESULT D1-rollback-20261016-G SUCCESS - prod map back on 40095eac
+- Model=gpt-6.1-sol effort=medium. First restart-map attempt hit OLD_MAP_PID_REUSED again (helper recovered to 06ac073f); second attempt exit 0. Map pid 48676 on 40095eac, single char-server login, PersistentAgent active (750 lines), 5122 up, /api/health ok. Outage window with broken PA/char loop: 00:29:14-00:32:49 (~3.5 min).
+- D1 BLOCKED: main map-server needs a matching char-server (and maybe inter-server packet changes) - group deploy must include char-server.exe from the same Native main build. stack.config.psd1/map-launcher.ps1 remain at main (WAKE_PORT env is ignored by the old exe).
+
 ## 2026-10-16T00:31:46.216+08:00 | G8L-211 | DEPLOY START D1-rollback-20261016-G restore map-server.exe 40095eac
 - Model=gpt-6.1-sol effort=medium. restart-map.ps1 restart with candidate = backup map-server.exe.5d6d9aaffa2f4ae5b7189b576f2ee490.bak (sha 40095eac). stack.config/map-launcher stay at main (only add WAKE_PORT env, harmless to old exe).
 
