@@ -1,3 +1,7 @@
+## 2026-10-16T03:42:10.804+08:00 | G8L-257 | MERGE RESULT PR #202 → main 0b8f5606
+
+G8L-257: MERGE RESULT（MERGE START ef73f2c2）：PR #202 squash 合併到 main，合併 commit 0b8f560686a1cb7443d8bbce4c9cd8cd4f9b293d（head 鎖定 709061f2）。尚未部署 dashboard.mjs；等 D1 結束且無其他 dashboard 重啟時，用 restart-dashboard.ps1 上。Time: 2026-10-16T03:42:10.804+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:41:35.110+08:00 | G8L-257 | MERGE START PR #202 709061f2
 
 G8L-257: MERGE START：PR #202（fix/G8L-257-costume-category → main）head 709061f2e27932a62640dba39b83171f4f8f105d。依據：Codex gpt-6.1-sol low 審查 CLEAN；lint PASS、vitest 6/6、costume-equipment 8/8。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。合併後部署 ops/ro-stack/dashboard.mjs 整檔需 dashboard 重啟，走 restart-dashboard.ps1，不與 D1 或其他 dashboard 重啟同時。Time: 2026-10-16T03:41:35.110+08:00 (Asia/Taipei)
