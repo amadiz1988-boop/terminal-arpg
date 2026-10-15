@@ -1,3 +1,7 @@
+## 2026-10-15T11:31:10+08:00 START G8L-252 結構預算：app.js 11822>11811，拆出內聚區塊成獨立模組（專案管家 11:28 指示，排在 203／240／187 之前）
+- Branch: refactor/G8L-252-app-js-split（repo terminal-arpg），from origin/main c69eb23e。做法：把 app.js 一個內聚區塊拆成獨立模組，不靠刪空行；行為不變。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）到 CLEAN → 本機 CI（structure budget、npm test、lint、搬移程式的瀏覽器檢查）→ 開 PR，停在 READY_TO_MERGE。
+- Model: claude-opus-5-5 medium，Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15 11:31:01 +08:00 | G8L-211、G8L-171 | RESULT runtime-sentinel 已改 Detect
 - 11:30:17 停舊排程（PID 3052 已結束）→ 參數改 -Mode Detect → 11:30:35 新 PID 22264，命令列確認 -Mode Detect -Continuous -IntervalSeconds 10。腳本未改。
 - 3307／6901／6122／5122／8788 LISTEN；/api/health 200 ok:true（11:30:47）。
