@@ -1,0 +1,47 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// G8L-117: the AFK log is one semi-transparent smoke layer and its text stays readable.
+const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, dashboard), 'utf8').replace(/\r\n/g, '\n');
+const css = read('game-glass.css');
+
+const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const contrast = (a: number[], b: number[]) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+describe('G8L-117 AFK log glass', () => {
+  it('keeps the damage float layer out of the smoked-glass background', () => {
+    const rule = css.match(/#game \.combat-window,\n#game \.combat-window > ([^{]+)\{\n\s*background: rgb\(12 18 30 \/ 62%\)/);
+    expect(rule?.[1].trim()).toBe(':not(.titlebar, .damage-float-layer)');
+  });
+
+  it('themed log gradients end at a 70% smoke stop on desktop and phone', () => {
+    const stops = [...css.matchAll(/\.combat-window \.console \{\n\s*background:\n\s*linear-gradient\(90deg, ([^\n]+)\),\n/g)]
+      .map((m) => [...m[1].matchAll(/\/ (\d+)%\)/g)].map((s) => Number(s[1])));
+    expect(stops).toEqual([[92, 80, 70], [92, 78, 70]]);
+  });
+
+  it('every log text colour reaches 4.5:1 over a white art pixel under the 70% stop', () => {
+    const bg = [255, 255, 255].map((v, i) => v * 0.3 + [12, 18, 30][i] * 0.7);
+    const colours = Object.fromEntries(
+      [...css.matchAll(/#game \.combat-window \.console \.event((?:\.[a-z-]+| small)?) \{ color: (#[0-9a-f]{6}); \}/g)]
+        .map((m) => [m[1] || 'event', m[2]]),
+    );
+    expect(Object.keys(colours).sort()).toEqual(
+      [' small', '.active-skill', '.drop-event', '.hurt', '.loot', '.route', '.system'].sort(),
+    );
+    // Untouched variants and the console base colour.
+    for (const c of [...Object.values(colours), '#e8eef6', '#bef4ff', '#fff08a', '#ffe47a']) {
+      expect(contrast(hex(c), bg), c).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('bumps the game-glass cache key', () => {
+    expect(read('index.html')).toContain('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117log');
+  });
+});

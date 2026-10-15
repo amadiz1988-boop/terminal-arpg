@@ -137,7 +137,7 @@ body:has(#game:not(.hidden)) {
 
 /* The combat log stays dark, as smoked glass. */
 #game .combat-window,
-#game .combat-window > :not(.titlebar) {
+#game .combat-window > :not(.titlebar, .damage-float-layer) {
   background: rgb(12 18 30 / 62%) !important;
   color: #e8eef6;
 }
@@ -145,6 +145,16 @@ body:has(#game:not(.hidden)) {
 #game .combat-window > :not(.titlebar) * {
   background-color: transparent;
 }
+
+/* G8L-117: log text keeps >=4.5:1 over a white art pixel at the 70% right stop. */
+#game .combat-window .console .event { text-shadow: 0 1px 2px #000; }
+#game .combat-window .console .event small { color: #cdd3cf; }
+#game .combat-window .console .event.route { color: #91e3b3; }
+#game .combat-window .console .event.active-skill { color: #81deff; }
+#game .combat-window .console .event.hurt { color: #ffc2c2; }
+#game .combat-window .console .event.loot { color: #dfc8ff; }
+#game .combat-window .console .event.system { color: #cbd4cf; }
+#game .combat-window .console .event.drop-event { color: #e1c7ff; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   #game { --glass-fill: rgb(255 255 255 / 86%); }
@@ -834,7 +844,7 @@ body:has(#game:not(.hidden)) {
 }
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
   background:
-    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 45%, rgb(12 18 30 / 38%) 100%),
+    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 45%, rgb(12 18 30 / 70%) 100%),
     var(--ui-theme-panel) right var(--theme-art-x, 12vw) bottom / auto 100vh fixed no-repeat,
     rgb(12 18 30 / 62%) !important;
 }
@@ -852,7 +862,7 @@ body:has(#game:not(.hidden)) {
   }
   :root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
     background:
-      linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 78%) 35%, rgb(12 18 30 / 35%) 100%),
+      linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 78%) 35%, rgb(12 18 30 / 70%) 100%),
       var(--ui-theme-panel) right 0 bottom / auto 88vh fixed no-repeat,
       rgb(12 18 30 / 62%) !important;
   }
