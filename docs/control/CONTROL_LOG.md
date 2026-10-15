@@ -1,3 +1,6 @@
+## 2026-10-15T16:21:31+08:00 | G8L-267 | START g267-hide-autonomy-afkstats
+專案管家核准一卡一 PR（使用者 16:2x 截圖要求）。1) 底部「角色自主」按鈕以 config 開關隱藏（預設關），只藏入口、保留功能程式碼。2)「本次掛機統計」隱藏「控制模式／狀態」框與「角色由系統托管…即時…」行，標題列保留目標地圖與狀態。分支 fix/G8L-267-hide-autonomy-afkstats 自 Web main 6779b05c。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行（patch prod 自身副本，不與 171/263 重疊）。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T16:15:14+08:00 | G8L-266 | START g266-nav-test
 專案管家指示：先查來源再改。git log -G／blame：頂部導覽「郵件」分頁（index.html L488 data-tab="mail"＋#mainMailBadge）由 42a0235d（10-10 feat(auction): integrate auction and mail on accepted f35 Web baseline）加入，經 G8L-112 PR #83（feat/G8L-112-auction-web，merge e8b86367，2026-10-14 23:01 +08:00，標題「拍賣場 Web（寄售／收購／郵件）」）正式合併進 main。屬已合併正式卡，依指示更新 scripts/test-game-glass-contract.mjs 導覽列預期為現行 10 個分頁（保留郵件），不動產品程式。分支 fix/G8L-266-nav-test-mail 自 Web main 6779b05c。實作與 fresh context 審查 claude-sonnet-5-5 medium。不部署（測試檔）。未碰正式機目錄、3307、8788、/api/health、憑證。
 
