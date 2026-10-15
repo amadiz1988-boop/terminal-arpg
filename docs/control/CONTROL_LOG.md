@@ -1,3 +1,16 @@
+## 2026-10-15 13:02:31 UTC+8 | G8L-231 | 原始碼效能修正 RESULT READY_TO_MERGE
+
+執行者 g231-perf-run；獨立 codex exec 命令列 model=gpt-6.1-sol effort=ultra cli-0.162.1，serena 關閉；最終 fresh-context thread 01a13ded-06cd-7703-ae91-aab51e5787e9。
+分支 fix/G8L-231-restart-perf；base c51ba1cc76cb23fe422dcfd706a9470de3d1220d；HEAD a23ea941637f8c28cc6db439333b9e99006e4e8f 已推送且遠端核對一致；來源工作樹乾淨。
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/133，最後核對 open、merged=false。STATUS=READY_TO_MERGE；REVIEW_VERDICT=CLEAN，完整八檔來源、作者證據與獨立重跑均已核對，範圍內功能缺陷 0。同步 OS 呼叫返回後才檢查期限列 NO_FIX，沿既有邊界。
+修正為直接讀取 PID-owned IPv4／IPv6 TCP 表，每輪共用 ready 快照；log、PID／路徑／世代、listener、當下 loopback Established、graceful stop、IgnoreNew 與 deadline 保留。相依四檔已列入 RESULT。
+作者 restart mock 71 PASS；ready A/B 中位數 1961.193→12.3071 ms；首次編譯與快照 2580.1248 ms。Reviewer 獨立 71 PASS、TCP fixture 與 registry PASS；中位數 1338.6421→10.6498 ms，首次 134.3625 ms。上述是本機 source／fixture 證據。
+Hosted test 失敗且 job 無 steps，原因無法確認；PR 已留言「使用者 08:49 授權，以本機 CI 代替」。main 既有 dashboard/app.js R5 超出基線 7 行、本項未改，列 NO_FIX；本項 staged gate PASS。全專案 npm CI 未執行，未宣稱全綠。
+PRODUCTION_TOUCHED=NO；正式含換 exe 的 stop→ready、舊 PID 結束→MAP_READY、is_test=1 重連及傳送均 NOT_RUN／NOT_MEASURED。未合併、未推 main、未強推、未建置 Native、未動 DB 或正式程序。
+BLOCKERS：PR 尚未合併，依指示停在 READY_TO_MERGE；合併後由管家安排單項部署，先 START 與 Linear、備份 prev、只換必要檔；Native 排 native-build.lock，release 用 production base 7fa090c9 加已接受增量，不用 main。一次含換 exe 實測，超過 30 秒記失敗，服務起不來才恢復。
+第一、二次 review 的 WebSocket 426、read-only helper 與編碼問題均保留原始輸出；最終 reviewer 已完成並自然退出，來源無未推送變更。全專案進行中分支數未確認。
+RESULT：C:/Users/Administrator/.codex/worktrees/g231-perf-run/RESULT.md；原始證據與 review：E:/codex-task-data/g231-perf-run/。
+
 ## 2026-10-15T13:02:04+08:00 MERGE RESULT G8L-245 Web PR #136 (terminal-arpg) 聊天未讀數與系統訊息: MERGED as e83ee277 (PR head 05ee1666); Web main is now e83ee277. Verified via GitHub connector (merged_at 13:01:35 +08:00).
 - Closes MERGE START 934a19a0 / Linear a075ffec and START 11:22:55.
 - Native 端 feat/G8L-245-system-messages 尚未合併，系統分頁維持空白（fail-closed）。不部署。Runner: Grok Bot executor subagent。
