@@ -1,3 +1,7 @@
+## 2026-10-16T01:21:55.496+08:00 | G8L-211 | START g211-r50v4 PR #50 8dd8937 fresh review（Codex Sol）
+
+G8L-211: START g211-r50v4。依使用者 01:21 裁示審查改用 Codex CLI。Native PR #50 head 8dd8937 全新上下文審查（先前 Sonnet r50v3 已完成：CHANGES_REQUESTED，M7 hub 讀取速率限制使 1000 角色 200 ms tick 重連 1.26-2.08 s，及 L12-L16，作為參考輸入）。Model: gpt-6.1-sol. Effort: ultra. Fresh context=yes. 隱藏視窗、BelowNormal、一次一個 build。Start time: 2026-10-16T01:21:55.496+08:00 (Asia/Taipei)。唯讀，不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-16T01:20:34.176+08:00 | G8L-222 | START rr-native-14 re-review Native #14 21ea905e
 
 G8L-222: START rr-native-14。Codex v0.162.1 exec gpt-6.1-sol effort=medium，read-only，隱藏視窗，複審 Native #14 修正 commit 21ea905e（本機，未 push）。不 merge。Time: 2026-10-16T01:20:34.176+08:00 (Asia/Taipei)。
