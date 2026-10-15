@@ -1,3 +1,9 @@
+## 2026-10-15 12:36:52 UTC+8 | G8L-102 | START 修 main app.js 超出結構預算 7 行
+
+執行者：Codex Cli 管家 → g102-appjs-budget-run（launch-v162.ps1，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏）。開始時間 2026-10-15 12:36:52 UTC+8，base main c51ba1cc。
+最小改動讓 npm test pretest 通過，分支 fix/G8L-102-appjs-budget，開 PR、複審 CLEAN，停 READY_TO_MERGE，不部署。
+規則：禁用 gh pr merge、不推 main、不 force push、Native 建置排 native-build.lock、不印密鑰、不殺非自己啟動的程式。使用者 t452u/t453u 長期授權。
+
 ## 2026-10-15 12:36:42 UTC+8 | G8L-231 | START 原始碼效能修正 map 重啟 stop→ready <30 秒
 
 執行者：Codex Cli 管家 → g231-perf-run（launch-v162.ps1，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏）。開始時間 2026-10-15 12:36:42 UTC+8，base main c51ba1cc。
