@@ -1,3 +1,10 @@
+## 2026-10-15T17:21:33+08:00 | G8L-273 | PUSH START fix/G8L-273-afk-three-state head 8159a408（方案 A）
+- 專案管家 17:11 定案方案 A；17:13 補充規格：飛城鎮、回世界樹、蝴蝶翅膀都顯示待機中且「玩家狩獵」可按；彩虹橋選掛機地圖＝掛機中。
+- 改伺服器前已唯讀讀正式機現行 dashboard.mjs（快照 E:\codex-task-data\g273\a\prod-dashboard.mjs）：插入點區塊與 repo 相同（prod 2694 / repo 2716）；正式機 persistent-agent/web-canary.mjs 已有 supplyPhase（L128）。
+- Commits：37d8daac（merge origin/main d389743f）、10a87381（/api/state derived 加 supplyPhase: live.supplyPhase ?? null，一行；afkStatusLabel 用 supplyPhase）、8159a408（城鎮／世界樹返回＝待機中，#start 在 running=false 時可按；移除 hub 特判）。G95 app pin 重算；index.html ?v=-g273-v3。不加請求、不加輪詢、不加計時器。
+- 測試：game-glass-contract、auto-farm-browser-state-reconciliation（新增 INVENTORY_MAINTENANCE 等經 supplyPhase→補給中、城鎮返回→待機中＋可按、AUTO_FARM→掛機中）、farm-start-idle-contract、auto-farm-monitor-settings-ia、hunt-live-weight-projection、service-entry-web 全 PASS。
+- 執行：claude-sonnet-5-5 medium（E: 隱藏 WMI）。不部署、不碰正式 DB。
+
 ## 2026-10-15T17:21:25+08:00 | G8L-269 | PUSH START fix/G8L-269-red-dress-mobile-face head a1b4ac48
 - 推送新分支（非 main、非 force），之後開小 PR。自 origin/main d389743f。5 檔 +9/-6：game-glass.css 手機區塊改用 --theme-art-y-phone／--theme-art-h-phone（預設沿用原值），紅洋裝手機設 right -22vw／top 15vh／高 64vh；index.html 快取參數 -g269c；3 個測試同步。
 - node --test scripts/test-ui-theme.mjs scripts/test-game-glass-contract.mjs：21/21。截圖（390×844、DPR 3、觸控）：box /workspace/alice-theme/red-dress-mobile-face/phone.png；桌機改前改後逐像素相同（desktop.png／desktop-before.png）。複審待跑。
