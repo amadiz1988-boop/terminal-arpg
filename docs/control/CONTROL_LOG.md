@@ -1,3 +1,7 @@
+## 2026-10-15T14:17:35+08:00 START G8L-197 oauth-303-spec-run：OAuth 開始回 303 改規格＋修過期斷言（小 PR）
+- model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉，launch-v162.ps1，隱藏）；複審 claude-sonnet-5-5 medium fresh context。run=C:\Users\Administrator\.codex\worktrees\oauth-303-spec-run；branch=fix/G8L-197-oauth-303-spec（從 main >=2d5b2f4b）。
+- 範圍：改規格不改程式（/auth/google、/auth/discord 回 303 是正確行為）；修 test-google-oauth-account.mjs:118 過期斷言。CLEAN 後寫 MERGE START 停下。之後同窗接 G8L-254 formatMysqlResult（另寫 START）。不部署。Per 專案管家 14:13。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:17:16 +08:00 | G8L-236 | PR 141 Claude Code fresh REVIEW START
 
 - PR #141，feat/G8L-236-item-drop-rates-main，exact head=0e99fac70f8e7555a1180ced5fe2d03e9ffe8630；已一般 push，遠端 SHA 相同；已無衝突合入 main=2d5b2f4b5fa513efc32f0645db61195aa7e73fd0。連接器讀回 mergeable=true、open、merged=false、changed_files=10。
