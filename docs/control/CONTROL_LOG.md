@@ -1,3 +1,8 @@
+## 2026-10-15T14:40:38+08:00 START G8L-239 表情 Native 收據（social_emotion → pa-emotion-v1）
+- Branch: Native feat/G8L-239-emotion-receipt（off main 480c377a）。目的：Web #144（21fb3b66）的 EMOTION_NATIVE_RECEIPT 需要 Native 在 social_emotion 接受後寫收件人回條；目前 Native 執行 clif_emotion（AREA）但只 plain confirm。
+- Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium＋完整 Release x64 編譯（native-build.lock）＋離線 harness。只沿用 rAthena 既有規則（social_emotion_allowed 25 id、basic skill、PCBLOCK_EMOTION、emotionlasttime），不自訂數值。
+- 不合併、不部署、不 force push、不推 main；Native 實測 NOT_RUN。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:40:12+08:00 MERGE RESULT G8L-244 Native PR #35 (ghost-island-rathena) social_voice: MERGED as 480c377a (PR head 422e77f2); Native main is now 480c377a. Per 專案管家.
 - Closes MERGE START 82fd76bb / Linear 7ee4e514. VOICE_NATIVE_LIVE_VERIFIED=false 維持關閉，待 Native 上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
 
