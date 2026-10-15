@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 
 // G8L-70/G8L-71 Player chat readiness: controls open only when the inbound
 // Native-confirmed feed AND the outbound capability for the channel are proven.
-const app = (await readFile('ops/ro-stack/dashboard/app.js', 'utf8')).replace(/\r\n/g, '\n');
+// G8L-252: the chat channel controls live in chat-channels.js, loaded before app.js.
+const app = (await Promise.all(['ops/ro-stack/dashboard/chat-channels.js', 'ops/ro-stack/dashboard/app.js']
+  .map((file) => readFile(file, 'utf8')))).join('\n').replace(/\r\n/g, '\n');
 
 function balanced(source, open) {
   let depth = 0;
