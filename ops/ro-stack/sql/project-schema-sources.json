@@ -5,7 +5,8 @@
     "path": "ops/ro-stack/sql/reference/production-project-schema-20260929.sql",
     "capturedAt": "2026-09-29",
     "content": "structure only, zero rows, no definer/trigger/view",
-    "productionTouched": false
+    "productionTouched": false,
+    "sourceTargetNote": "G8L-105 enum target updated from pinned Native source; capturedAt is the historical capture date, no new Production read/apply"
   },
   "webMigrations": {
     "directory": "ops/ro-stack/sql",
@@ -17,22 +18,26 @@
   },
   "native": {
     "repository": "ghost-island-rathena",
-    "ref": "414fbed2739416b64fbed36f295587daeadf6fab",
-    "refNote": "G8L-71 line; first ref containing every Native project-table migration below",
+    "ref": "8635bc91ce457a31daa72e966137f68abef85722",
+    "refNote": "G8L-105 source: complete original project migrations plus append-only MONSTER_ZENY enum upgrade; source only, no Production apply",
     "files": [
       "docs/persistent-agent-migrations/011-persistent-agent-quest-sequence.sql",
       "tools/migrations/pa-quarantine-recovery-command-action/upgrade.sql",
       "sql-files/upgrades/upgrade_20260927_merchant.sql",
       "sql-files/upgrades/upgrade_20260927_refine_options.sql",
       "sql-files/upgrades/upgrade_20260927_kafra_storage.sql",
-      "sql-files/upgrades/upgrade_20260928_combat_observation.sql"
+      "sql-files/upgrades/upgrade_20260928_combat_observation.sql",
+      "sql-files/upgrades/upgrade_20261007_monster_zeny_observation.sql"
     ]
   },
   "knownDrift": [
     {
       "kind": "COLUMN",
       "table": "web_preferences",
-      "columns": ["music_volume", "sound_volume"],
+      "columns": [
+        "music_volume",
+        "sound_volume"
+      ],
       "production": "DEFAULT 40 / 70",
       "git": "DEFAULT 20 / 35",
       "reason": "Git is the newer intent. dashboard.mjs always inserts explicit volumes and migrates 40/70 rows to 20/35, so the column default has no runtime effect. Production keeps the default of the table's original CREATE."

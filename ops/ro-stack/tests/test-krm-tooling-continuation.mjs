@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {sealReleaseData,dataHash,EXECUTOR_SCHEMA,RELEASE_SCHEMA} from '../krm-release-data.mjs';
 import {validateToolingAuthority,acceptanceVerifierIdentity,verifyAcceptanceVerifierProvenance,TOOLING_REF,REPOSITORY,AUTHORITY_PATH} from '../krm-v2-authority.mjs';
@@ -14,7 +15,7 @@ import {assertMainPublicationFacts} from '../krm-hp60-authority-publication.mjs'
 import {writeVerifiedFinalReceipt,finalVerifierProvenance} from '../krm-final-receipt.mjs';
 import {verifyAbortedLineage} from '../krm-abort-lineage.mjs';
 import {KRM} from '../krm-release-identity.mjs';
-import {realContinuationDiff,HP60_RELEASE_PIN} from '../krm-rehearsal.mjs';
+import {realContinuationDiff,HP60_RELEASE_PIN,CONTINUATION_SELF_CHECK_PIN} from '../krm-rehearsal.mjs';
 
 const h=x=>x.repeat(64),s=x=>x.repeat(40);
 const MAP='.local/ro-stack/rathena/map-server.exe';
@@ -207,6 +208,21 @@ test('the real-repo continuation diff classifies pin..HEAD and skips an absent p
   r.put('app/game-shell.tsx','x\n');r.commit('product');
   const x=realContinuationDiff(d,r.root,r.pinned);
   assert.equal(x.status,'NOT_TOOLING');assert.deepEqual(x.rejected,[{path:'app/game-shell.tsx',reason:'NOT_TOOLING'}]);
+});
+test('this checkout: self-check pin..HEAD preserves the tooling continuation boundary',t=>{
+  const d=release(CONTINUATION_SELF_CHECK_PIN),x=realContinuationDiff(d);
+  if(x.status.startsWith('SKIPPED_')){t.skip(x.status+' (pin '+CONTINUATION_SELF_CHECK_PIN.slice(0,8)+')');return;}
+  const root=fileURLToPath(new URL('../../../',import.meta.url));
+  const facts={head:x.head,remote_tooling_sha:x.head,clean:true,repository:REPOSITORY,fingerprint:h('6'),
+    tooling_continuation:toolingContinuationFacts(root,CONTINUATION_SELF_CHECK_PIN,x.head)};
+  if(x.status==='NOT_TOOLING'){
+    assert.ok(x.rejected.length>0);
+    assert.deepEqual(code(()=>validateToolingContinuation(d,authority(d),facts,REPOSITORY)),
+      ['V2_EXECUTOR_EXACT_SHA_MISMATCH','RELEASE_CONTENT_CHANGED']);
+  }else{
+    assert.equal(x.status,'TOOLING_ONLY');assert.ok(x.paths>0);
+    assert.ok(validateToolingContinuation(d,authority(d),facts,REPOSITORY));
+  }
 });
 test('real Git self-check accepts tooling and rejects Dashboard product imports',t=>{
   const r=repo(t),d=release(r.pinned);

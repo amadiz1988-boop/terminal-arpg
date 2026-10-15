@@ -19,12 +19,35 @@ const kill = cursor => ({...hit(cursor),eventType:'MONSTER_KILL',source:'rathena
 const loot = cursor => ({...hit(cursor),eventType:'LOOT_ACQUIRED',source:'rathena.inventory.pickup',
   facts:{itemId:909,amount:2,floorId:777,evidenceKind:'PA_PICKUP_INVENTORY_CONFIRMED'}});
 const project = e => gameplay.projectPlayerCombatEvent(e,nativeLifeEventLine);
+const zeny = cursor => ({...hit(cursor),eventType:'MONSTER_ZENY',source:'rathena.mob.drop',
+  facts:{mobId:1002,entityId:999,amount:18,attribution:'SINGLE_DROP_OWNER_DIRECT_CREDIT_V1',evidenceKind:'MOB_DROP_ZENY_CREDITED'}});
 const row = e => [e.cursor,e.eventId,e.accountId,e.charId,e.runtimeInstanceId,e.producerSequence,
   e.executionEpoch,e.occurredAt.replace('T',' ').replace('Z','000'),e.eventType,e.map,e.source,
   e.isTest?1:0,Buffer.from(JSON.stringify(e.facts)).toString('hex')].join('\t');
 const sqlRows = rows => async q => q.includes('persistent_agent_combat_event') ? rows.map(row).join('\n') : String(account.characterId);
 const read = (sql,cursor=null,limit=100) => gameplay.readPlayerCombatEvents(sql,account,cursor,limit,nativeLifeEventLine);
 
+test('one credited monster total is localized; unconfirmed or invalid money is rejected',()=>{
+  const e=gameplay.projectPlayerCombatEvent(zeny(1),event=>nativeLifeEventLine({...event,mobName:'波利'}));
+  assert.equal(e.line,'[拾取] 波利：獲得 18 Zeny');
+  for(const amount of [0,-1,1.5,'18',NaN,Number.MAX_SAFE_INTEGER+1])
+    assert.equal(project({...zeny(1),facts:{...zeny(1).facts,amount}}),null);
+  assert.equal(project({...zeny(1),source:'wallet.delta'}),null);
+  assert.equal(project({...zeny(1),facts:{...zeny(1).facts,evidenceKind:'INFERRED'}}),null);
+  for(const facts of [{attribution:'PARTY_SHARE'},{mobId:0},{entityId:0}])
+    assert.equal(project({...zeny(1),facts:{...zeny(1).facts,...facts}}),null);
+  assert.equal('extra' in project({...zeny(1),facts:{...zeny(1).facts,extra:'hidden'}}).facts,false);
+});
+test('monster Zeny replays render once; two monsters paying the same amount remain distinct',async()=>{
+  const batch=await read(sqlRows([zeny(1),zeny(1),zeny(2)]));
+  assert.equal(batch.events.length,2);
+  const {rows,context}=renderer();
+  context.renderNativeCombatDelta(batch.events,false);
+  context.renderNativeCombatDelta(batch.events,false);
+  assert.equal(rows.length,2);assert.equal(rows[0].line,rows[1].line);
+  const filters={};vm.createContext(filters);vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),filters);
+  assert.equal(filters.shouldRenderPlayerLog(rows[0].line),true);
+});
 test('BIGINT cursor and envelope sequences never round through Number',()=>{
   for(const value of ['0','9007199254740993','18446744073709551615'])assert.equal(gameplay.combatCursor(value),value);
   for(const value of ['01','-1','1e4','1 OR 1=1','18446744073709551616',9007199254740992,{},null])assert.equal(gameplay.combatCursor(value),null);

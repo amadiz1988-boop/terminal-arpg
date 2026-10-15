@@ -721,6 +721,7 @@ export const NATIVE_COMBAT_EVENT_TYPES = Object.freeze([
   'MONSTER_ATTACK',
   'MONSTER_HIT',
   'MONSTER_KILL',
+  'MONSTER_ZENY',
   'LOOT_ACQUIRED',
   'MAP_CHANGED',
   'FLY_WING_RELOCATED',
@@ -777,6 +778,12 @@ export function nativeLifeEventLine(event = {}) {
     case 'MONSTER_KILL': {
       const { name, suffix } = monsterLineFields(event);
       return `Target Monster ${name}${suffix} died`;
+    }
+    case 'MONSTER_ZENY': {
+      const { name } = monsterLineFields(event);
+      const amount = facts.amount;
+      if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+      return `[拾取] ${name}：獲得 ${amount.toLocaleString('en-US')} Zeny`;
     }
     case 'LOOT_ACQUIRED': {
       const itemId = Number(facts.itemId);

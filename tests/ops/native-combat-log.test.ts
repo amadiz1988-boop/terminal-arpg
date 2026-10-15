@@ -16,6 +16,7 @@ describe('native SERVER_AGENT combat log projection', () => {
         'MONSTER_HIT',
         'MONSTER_KILL',
         'MONSTER_TARGET',
+        'MONSTER_ZENY',
         'NPC_INTERACTION',
         'SESSION_ENDED',
         'SESSION_STARTED',

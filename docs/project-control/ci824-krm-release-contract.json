@@ -1279,6 +1279,30 @@
     ],
     "schema_version": 1
   },
+  "sql_extensions": [
+    {
+      "path": "sql-files/upgrades/upgrade_20261007_monster_zeny_observation.sql",
+      "git_blob_sha256": "80b9c3abe98f0c470aa30b876ab43ffd6737b71504732834aa649ce53ed628ff",
+      "source_authority": "NATIVE",
+      "source_sha": "8635bc91ce457a31daa72e966137f68abef85722",
+      "schema_contract": {
+        "kind": "APPEND_ENUM_VALUE",
+        "table": "persistent_agent_combat_event",
+        "column": "event_type",
+        "predecessor_sql_index": 3,
+        "before_values": [
+          "COMBAT_HIT",
+          "MONSTER_KILL",
+          "LOOT_ACQUIRED"
+        ],
+        "appended_values": [
+          "MONSTER_ZENY"
+        ],
+        "life_schema_unchanged": true,
+        "rollback": "RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA"
+      }
+    }
+  ],
   "sql": [
     {
       "path": "sql-files/upgrades/upgrade_20260927_merchant.sql",
