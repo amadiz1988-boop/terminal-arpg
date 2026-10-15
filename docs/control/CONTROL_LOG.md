@@ -1,3 +1,7 @@
+## 2026-10-15T10:32:58+08:00 START G8L-238 未接線聊天頻道標「尚未開放」（G8L-186 修正卡，專案管家 10:30 指示）
+- Branch: fix/G8L-238-chat-unwired-channels（repo terminal-arpg），from origin/main abcd4556。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）→ 本機 CI → 開 PR，停在 READY_TO_MERGE，不合併、不部署。
+- Model: claude-opus-5-5 medium（UI），Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T10:31:52+08:00 MERGE START G8L-201 Web PR #116 (terminal-arpg), head 6e5795a3e94f72ebf605513a5e112b094b239de9, base main abcd4556. Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-201-item-popup-button-latency (bug-only; style restyle is a separate PR feat/G8L-201-popup-glass). Author: claude-opus-5-5 medium (commits f76643ad, f8c7d361, 6e5795a3). Review: fresh context, claude-sonnet-5-5 medium x2 (round 1 CHANGES_REQUESTED fixed in 6e5795a3; round 2 on 6e5795a3 VERDICT CLEAN, 3 Low).
 - Local CI on 6e5795a3: test-item-action-optimistic PASS, npm test 225/225, structure budget PASS, lint 0. GitHub CI not executed (runner_id=0, same as main).
