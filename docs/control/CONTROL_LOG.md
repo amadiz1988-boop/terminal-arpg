@@ -1,3 +1,9 @@
+## 2026-10-15 21:52:14 +08:00 START G8L-112 web fix (g112-mail-entry-fix): standalone mail panel + auction card auto return
+- model claude-sonnet-5-5, effort medium, executed directly (no Claude CLI). New worktree from latest origin/main at E:\codex-task-data\g112-fix-wt, branch fix/G8L-112-mail-panel-auction-return.
+- 1) #mail standalone mail-only panel reusing /api/auction/mail/*; remove auction-shell bindings for [data-tab=mail]/#mailOpen; update #158 nav contract test.
+- 2) Auction card: stop idling, teleport animation and wait g8l_hub IDLE via world-tree-return.mjs (no /api/world-map-teleport), then existing auction entry; clear failure messages. PR notes world-tree-return.mjs missing on prod.
+- Tests + local screenshots (1280 desktop, 390 DPR3 phone) to /workspace/g112-auction-audit/fix/. One PR via connector. No merge, deploy, prod write, credentials or force push.
+
 ## 2026-10-15 21:51:55 +08:00 RESULT G8L-112 auction audit (g112-auction-audit): DONE, investigate only
 - Closes START 8160ee0a. model claude-sonnet-5-5, effort medium, executed directly. Report /workspace/g112-auction-audit/REPORT.md (box).
 - 1) Mail tab: no standalone mail screen; auction-shell.mjs binds [data-tab=mail] and #mailOpen to /poc/auction-v1/live.html?tab=mail (PR #83, contract test #158).
