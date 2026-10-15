@@ -1,3 +1,12 @@
+## 2026-10-15T11:20:00+08:00 RESULT G8L-203 程式與複審完成，PR 因開啟中 PR 已達上限 10 未開；分支已推
+- Branch: fix/G8L-203-paper-doll（repo terminal-arpg），head 7a526a4c418c247a126c7a7ef84145f3c00f13a3（a6a92b88 修正 → 0ac91aba 一般 merge main 75e17d4d → 7a526a4c 預算與測試修正），一般 push，遠端 SHA 已核對。main 之後前進到 6f97c755，git merge-tree 無衝突。
+- Worker: claude-opus-5-5 medium（兩輪）。Review: fresh-context claude-sonnet-5-5 medium，對 7a526a4c VERDICT CLEAN（High 0／Medium 0／Low 2）。Runner: Grok Bot executor subagent（Grok Bot, default effort）。
+- 修正：(1) 紙娃娃改用即時 derived.jobId，不再吃落後的 SQL classId，並補齊一轉、二轉的職業對應；(2) 改成統一整數倍率 max(3, min(4, 放得下的最大整數倍))，依全部動作、方向、圖層量外框，框大小不變；(3) 寵物元件會讀並監聽「顯示寵物」設定，關閉時隱藏並停止移動。
+- 本機 CI（7a526a4c）：structure budget PASS、npm test 17 檔 260/260、lint 0、g203 vitest 35/35、g203 瀏覽器測試 PASS、item-optimistic PASS、player-tooling 63/63、gacha 31/0/1 skip、KRM 651/0/1 skip、scenario dry-run PASS。test-canonical-web-offline 4 項失敗與 main 相同（缺私有素材）。GitHub Actions 未執行。
+- 需要決定：目前框內放不下 3 倍。桌機預覽框 188×248，3 倍只容得下 62×82 以內；手機框 352×168，3 倍只容得下高 56 以內，RO 角色約 70–90 px 高。放不下時現在是 3 倍置中、超出部分裁掉。選項：放大框、允許低於 3 倍，或接受裁切。
+- 未做：沒有開 PR（兩 repo 開啟中 PR 已 10 個），沒有正式 runtime 的 BROWSER_UI_PASS。二轉多數職業沒有身體素材，會繼續顯示初心者外觀（不是本卡範圍，不新增美術）。
+- 未合併、未部署。
+
 ## 2026-10-15T11:13:53+08:00 RESULT G8L-242 分支已推、第 2 輪 review CLEAN；PR 因 open-PR 上限 10 排隊中，未開
 - Branch: test/G8L-242-chat-contract-behavior，head f1eecf7144e0bcac51562e8463d626390ada0491（base abcd4556）。test-public-chat-contract.mjs 改測行為（17 checks），dashboard.mjs +5/-3 抽出 buildAgentCommandInsertSql（模板逐字不變）。
 - Author: claude-sonnet-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，第 1 輪 CHANGES_REQUESTED（2 Medium 3 Low），修正後第 2 輪 VERDICT CLEAN。
