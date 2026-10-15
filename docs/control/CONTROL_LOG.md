@@ -1,3 +1,7 @@
+## 2026-10-16T01:09:16.598+08:00 | G8L-112 | RESULT rv-187 Web #187 91ea3958 CHANGES_REQUESTED
+
+G8L-112: RESULT rv-187（START 2e3436dd）。Codex v0.162.1 gpt-6.1-sol ultra read-only 獨立審查 Web #187 head 91ea3958：MAJOR g178-draw-desktop.json:22／g178-draw-phone.json:22 錢包金額用 toLocaleString() 顯示、runner 以 Number() 解析，1,000 會變 NaN，抽獎前即失敗（建議先去千分位）；MAJOR 同兩檔 :30 音效斷言只看資源載入，primeCardSynthesisSound() 點擊時已以音量 0 載入，播放失效仍會通過（建議檢查播放事件、音量、媒體錯誤）。3 份情境 JSON／runner schema 通過，app pin 吻合，Admission 斷言保留，無秘密。VERDICT: CHANGES_REQUESTED。不 merge、不 push。Time: 2026-10-16T01:09:16.598+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:05:39.700+08:00 | G8L-211 | START g211-m6-opus PR #50 M6 full 佇列改位元組預算
 
 G8L-211: START g211-m6-opus。PR #50 fresh re-review（g211-r50-rv2，head 628d8c4）CHANGES_REQUESTED 0H/1M/5L。修 M6：full 佇列每 tick 上限 64（notify.hpp:210、:450-462），1000 個重連 full 需 1.6-3.2 s 違反 1 s；改位元組預算或新 SUB/SNAP 優先佇列，加 fake clock 測試 1000 full 在 1000 ms 內完成（assert resync_ms）；順手修 L7-L11。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. 分支 feat/G8L-211-pa-notify。Start time: 2026-10-16T01:05:39.700+08:00 (Asia/Taipei)。不 merge、不部署、不 force、不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
