@@ -1,3 +1,7 @@
+## 2026-10-15T22:31:07.1782555+08:00 | G8L-105 | BLOCKED AFK stats durable Native source
+
+G8L-105: Web candidate fix/G8L-105-afk-stats from 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953. 發現 Native main 93a21ec1421c44040f8147cd5d7f234a6ab3006d 的 persistent_agent_state.cpp:2997 persistent_agent_combat_maintenance 會刪除超過兩小時及每角色 5000 筆以前的 combat 事件；persistent_agent.cpp:16755 的 MONSTER_ZENY 只寫 combat outlet。現有資料無法證明完整長時間掛機收入，禁止將保留窗合計宣稱本次總額。需要 Native owner 提供持久化、可對應 FARM_SESSION_STARTED 的實際 Zeny 入帳來源，再完成 Web 全 session 統計。卡片可沿既有 Life LOOT_ACQUIRED 計量。Sonnet medium 唯讀審查已找到 schema JOIN 與結束邊界缺陷，正最小修正；另保留 Life CURRENT_TIMESTAMP 與 combat UTC_TIMESTAMP 時區查核缺口。Web suite 305 PASS；tooling 2 fail、KRM closure 1 fail 正做基線核對，其餘 local CI 繼續。正式檔案只讀及 run dir staging，無部署、重啟、DB 寫入或主線推送。下一步：等待中控 Native owner 路由／擴充來源授權；本窗保存來源、review 與精確驗收計畫，不宣稱 PR READY。Model=gpt-6.1-sol effort=ultra（派工 launcher 記錄）；review=claude-sonnet-5-5 effort=medium。
+
 ## 2026-10-15T22:30:49.1410046+08:00 | G8L-274 | RESULT 274-C PR CLEAN STOP
 
 G8L-274: RESULT 274-C PR CLEAN。Own Web PR181 https://github.com/amadiz1988-boop/terminal-arpg/pull/181，OPEN、non-draft、merged=false、mergeable=true。Branch fix/G8L-274-C-supply-status；exact head de90887c0b6f04e986f65cf928e2b64a928242ee，正常推送並 git ls-remote 核對一致；工作樹乾淨、未推送產品提交0。指定基底05ecaef9de81d7b64a579ab34f9ec49bdd9c6953；main 隨其他合併前進046599b681530734420d6eeb1c7e185adabe6e7c，本 head 對新 main merge-tree exit0，未合併或rebase。當次 Web open PR7，全專案進行中 branch count UNKNOWN。完整台北時間 2026-10-15T22:30:49.1410046+08:00。
