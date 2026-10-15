@@ -1,3 +1,7 @@
+## 2026-10-16T02:35:12.220+08:00 | G8L-211 | START g211-web-fix6 notify-web 修 r5 A 3M/1L + B 2M，移除 lingerMs
+
+G8L-211: START g211-web-fix6。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base d6493565。Codex v0.162.1 gpt-6-astra medium（workspace-write）。修 r5-A R1–R4、r5-B F1–F2，並移除無作用的 lingerMs = 60_000 參數。完成後雙 Sol ultra 複審。不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T02:35:12.220+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:33:57.750+08:00 | G8L-211 | RESULT r5-A/r5-B notify-web d6493565 均 CHANGES_REQUESTED
 
 G8L-211: RESULT g211-dualreview r5（Codex gpt-6.1-sol ultra，唯讀，02:22 開始）。Web feat/G8L-211-notify-web head d6493565。A 邏輯／協定（02:28 完成）：CHANGES_REQUESTED 0 HIGH / 3 MEDIUM / 1 LOW（R1 在途 /api/events live 覆蓋較新 delta；R2「在這裡繼續」未恢復 social polling；R3 delta 新槽位缺物品 metadata 導致不顯示；R4 重連 RESUME 遺失 last-seq）。B 效能／併發（02:29 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM（F1 broker 在途 API fallback 於 hub 斷線時送出過期資料；F2 TCP 背壓下未寫出的 fresh SUB 被舊 owner full 誤確認）。前次 fd52b85b 的 16 項：13 項確認已修，A-F2/A-F3/A-F5（B-F3/B-F4）部分修，餘項見上。notify 125/125 PASS；512/1000 連線 full p95 6–13 ms。報告 E:\codex-task-data\g211-dualreview\r5-A\REPORT.md、r5-B\REPORT.md。未過：不開 PR、不合併、不部署。接著 fix6。Time: 2026-10-16T02:33:57.750+08:00 (Asia/Taipei)。
