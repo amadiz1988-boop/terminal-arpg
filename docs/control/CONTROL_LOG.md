@@ -1,3 +1,8 @@
+## 2026-10-15T12:55:26+08:00 START G8L-203 phone paperdoll fractional 1.7x scale (user ruling 12:54)
+- Branch fix/G8L-203-mobile-1p7 off Web main 231cccad (terminal-arpg).
+- Phone 352x168 frame: fractional scale 1.7x (fallback 1.6, then 1.5, largest that fits with the shadow reserved), character never cropped, shadow anchored under the feet, image-rendering: pixelated. Desktop keeps the integer logic (2x in 188x248).
+- Implement: claude-opus-5-5 medium (UI), hidden WMI Claude. Review: claude-sonnet-5-5 medium fresh context to CLEAN. Then PR, MERGE START. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 12:53:42 UTC+8 | G8L-211 | START：Web PR120 更新最新 main 945137f8
 
 實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。開始時間以本筆標頭實際寫入時間為準。
