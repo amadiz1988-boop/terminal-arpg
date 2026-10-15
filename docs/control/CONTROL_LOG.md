@@ -1,3 +1,8 @@
+## 2026-10-15T11:00:17+08:00 RESULT G8L-243 分支已推、review CLEAN；PR 因 open-PR 上限 10 排隊中，未開
+- Branch: fix/G8L-243-chat-mobile-keyboard，head a17ecd25e5421da39c7217a8482f12dd3715bb1d（base abcd4556）。mobile-nav.js +26、mobile-nav.css +2、index.html 快取版本 g243-v1、test-game-glass-contract.mjs 第 64 行同步。
+- Author: claude-opus-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，VERDICT CLEAN（3 Low）。before/after 截圖在 E:\codex-task-data\g186-fix\g243\evidence\（390x500 縮視窗、visualViewport 400 兩情境 before 被遮、after 可見）；未做實機驗證。
+- 本機 CI：npm test 225/225、lint 0、structure budget PASS、test-player-chat-ready PASS；test-public-chat-contract（既有）與 test-game-glass-contract 2 項（既有，glass-v1 版本與 mail 分頁）失敗。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T11:00:17+08:00 RESULT G8L-238 READY_TO_MERGE：Web PR #122 已開，未合併、未部署
 - Branch: fix/G8L-238-chat-unwired-channels，head 1a8796c535ddae22f9a5c2b7452415e9118cd453（base abcd4556；main 已前進到 4c6ea576）。app.js +18/-7、test-player-chat-ready.mjs +22/-2。
 - Author: claude-opus-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，VERDICT CLEAN（3 Low，無需修改）。
