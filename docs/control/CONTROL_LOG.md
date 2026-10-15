@@ -1,3 +1,8 @@
+## 2026-10-15T23:25:41.619+08:00 | G8L-211 | MERGE START Native PR #49 (ghost-island-rathena) head 5c6bf885 (211-SKILL Lv0 skill export)
+- Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (last DEPLOY RESULT G8L171-exchange177-20261015-K 23:18). Native main 93a21ec1 (= PR base).
+- CI substitute: GitHub hosted CI does not run (billing limit; jobs end with 0 steps). Local tests replace CI: test-skill-lv0-export 22/22, Web consumer audit 12/12, rAthena.sln Release x64 build PASS (0 errors), PA contract 949/950 (g125_read_costume_locked fails identically on base). Sonnet claude-sonnet-5-5 medium review CLEAN (2 rounds). mergeable=true.
+- Merge via cursor-github merge_pull_request. Executor: Grok Bot executor.
+
 ## 2026-10-15T23:25:41.617+08:00 | G8L-171 | NOTE #178 Done; world-tree-return deploy READY (2 files, not deployed)
 - G8L-171: NOTE (專案管家 23:24). Runner: Grok Bot executor. Full timestamp 2026-10-15T23:25:41.617+08:00 (Asia/Taipei). Card status unchanged (G8L-171 still has open work, e.g. #177).
 - #178 DONE: merged 046599b6 (MERGE RESULT 6f7d0bf2), deployed G8L171-gacha178-20261015-H (DEPLOY RESULT ec4d4489), prod acceptance all PASS: X 回世界樹 + 代幣不足提示 (NOTE 180bcc94), real draw + slot sound + light orbs on desktop1280/phone390 with G8L-184 tool (NOTE 839d6680). Tokens via PRODWRITE 1923ee43/2a0b9a0f.
