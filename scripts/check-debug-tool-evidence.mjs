@@ -75,6 +75,29 @@ export function gitTrackedPaths(root = ROOT, paths = []) {
   }
 }
 
+const COMMAND_PATH_PATTERN = /(?:ops|scripts|docs)\/[\w./-]+\.(?:mjs|ps1|js|json)/g;
+
+// G8L-192: every repo path named by a command/test/direct* field must exist, unless the tool
+// explicitly declares it in unavailablePaths (with unavailableReason); a declared path that exists is stale.
+function commandPathErrors(tool, label, root) {
+  const errors = [];
+  const declared = new Set(tool.unavailablePaths ?? []);
+  if (declared.size > 0 && isEmpty(tool.unavailableReason)) errors.push(label + ': unavailablePaths requires unavailableReason');
+  const named = new Set();
+  for (const [key, value] of Object.entries(tool)) {
+    if (key !== 'command' && key !== 'test' && !key.startsWith('direct')) continue;
+    for (const match of String(value).matchAll(COMMAND_PATH_PATTERN)) named.add(match[0]);
+  }
+  for (const path of named) {
+    if (!existsSync(join(root, path)) && !declared.has(path)) errors.push(label + ': command path not found ' + path);
+  }
+  for (const path of declared) {
+    if (existsSync(join(root, path))) errors.push(label + ': unavailablePaths entry now exists, remove it ' + path);
+    else if (!named.has(path)) errors.push(label + ': unavailablePaths entry not named by any command ' + path);
+  }
+  return errors;
+}
+
 export function validateRegistry(registry, { root = ROOT, checkPaths = true, trackedPaths = undefined } = {}) {
   const errors = [];
   if (!registry || typeof registry !== 'object') return ['REGISTRY_INVALID: not an object'];
@@ -99,6 +122,7 @@ export function validateRegistry(registry, { root = ROOT, checkPaths = true, tra
       }
     }
     if (isEmpty(tool.command)) errors.push(label + ': command missing');
+    if (checkPaths) errors.push(...commandPathErrors(tool, label, root));
     if (!Array.isArray(tool.layers) || tool.layers.length === 0) errors.push(label + ': layers missing');
     for (const layer of tool.layers ?? []) if (!layers.has(layer)) errors.push(label + ': unknown layer ' + layer);
     if (!Array.isArray(tool.covers) || tool.covers.length === 0) errors.push(label + ': covers missing');

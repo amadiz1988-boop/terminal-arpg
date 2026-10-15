@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g198-exp-next-projection",
+      "status": "READY",
+      "path": "scripts/test-live-exp-next-projection.mjs",
+      "layers": ["DATA_INDEX", "API", "BROWSER"],
+      "covers": ["EXP requirements and independent Native max flags through SQL parser, snapshot, interest projection and header", "Legacy schema, NULL values and unrelated SQL errors"],
+      "command": "node --test scripts/test-live-exp-next-projection.mjs",
+      "test": "node --test scripts/test-live-exp-next-projection.mjs",
+      "limits": "Ten offline cases with actual functions and SQL/DOM doubles. No Native runtime, MariaDB migration, Browser or Player acceptance.",
+      "gapIds": ["GAP-G198-EXP-NEXT"]
+    },
+    {
       "id": "g8l197-hub-destination",
       "status": "READY",
       "path": "scripts/test-world-tree-hub-destination.mjs",
@@ -113,10 +124,10 @@
       "status": "READY",
       "path": "ops/ro-stack/tests/test-restart-map.ps1",
       "layers": ["DEPLOYMENT"],
-      "covers": ["Concurrent shared log reading and writing", "New map PID, generation, fresh char connection log and PID-owned listener with timeout", "G8L-231 actual restart entry and launcher with mocked session-zero task, IgnoreNew, candidate staging, graceful-stop cleanup and no-kill timeouts", "Stopwatch stop-request-to-ready measurements with mocked tasks/processes/port"],
+      "covers": ["Concurrent shared log reading and writing", "New map PID, generation, fresh char login log, PID-owned listener and current PID-owned Established loopback char connection with timeout", "G8L-231 actual restart entry and launcher with mocked session-zero task, IgnoreNew, candidate staging, graceful-stop cleanup and no-kill timeouts", "Stopwatch stop-request-to-ready measurements with mocked tasks/processes/port"],
       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
-      "limits": "GUID Temp fixture only; all task/process/network commands mocked, five-second writer bound, 60ms readiness and one-second restart failure cases. Measurements are mock wall time, not real Windows scheduling, Ctrl+C, rAthena loading, DB connectivity or Production downtime acceptance.",
+      "limits": "GUID Temp fixture only; all task/process/network commands mocked, five-second writer bound, 60ms negative readiness, one-second positive readiness and restart failure cases. Measurements are mock wall time, not real Windows scheduling, Ctrl+C, rAthena loading, DB connectivity or Production downtime acceptance.",
       "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
     },
     {
@@ -257,7 +268,9 @@
     },
     {
       "id": "hunt-skill516-source-config-v1",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-recovery-build.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-skill516-config.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -358,7 +371,9 @@
     },
     {
       "id": "krm-composite-predecessor-current-v2",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-composite-predecessor.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -377,7 +392,9 @@
     },
     {
       "id": "krm-file-metadata-monitor",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-accelerator-hardening.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-live-state-collector.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -395,7 +412,9 @@
     },
     {
       "id": "g8l96-post-reboot-reconciliation",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -415,7 +434,9 @@
     },
     {
       "id": "g8l104-deployment-accelerator",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-rollover.mjs","ops/ro-stack/tests/test-krm-composite-predecessor.mjs","ops/ro-stack/tests/test-krm-rollover-binary-history.mjs","ops/ro-stack/tests/test-krm-accelerator-hardening.mjs","ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-session-runner.ps1","ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs","ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs","ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs","ops/ro-stack/tests/test-krm-authority-adapter.mjs","ops/ro-stack/tests/test-krm-hub-package.mjs","ops/ro-stack/tests/test-krm-g145-failed-closure.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -449,7 +470,9 @@
     },
     {
       "id": "krm-hub-package-admission",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-hub-package.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -469,6 +492,8 @@
     {
       "id": "krm-bound-seal-producer",
       "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -489,7 +514,9 @@
     },
     {
       "id": "hunt-config-hub",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -508,7 +535,9 @@
     },
     {
       "id": "hunt-native-abort-closure",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -577,7 +606,9 @@
     },
     {
       "id": "g106-dashboard-service-recovery",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -626,6 +657,8 @@
     {
       "id": "g145-app-icon-source-policy",
       "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-app-icon-policy.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/web-runtime-source-policy.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -899,6 +932,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G198-EXP-NEXT",
+      "status": "CLOSED",
+      "owner": "G8L-198",
+      "capability": "Bounded offline tracing of authoritative EXP requirements and max flags through Player projection",
+      "layers": ["DATA_INDEX", "API", "BROWSER"],
+      "requiredTool": "Register the existing G8L-198 actual-function regression",
+      "closedBy": ["g198-exp-next-projection"]
+    },
     {
       "id": "GAP-G8L197-HUB-DESTINATION",
       "status": "CLOSED",

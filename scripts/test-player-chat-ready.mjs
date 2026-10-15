@@ -54,7 +54,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
     'let authenticated=env.authenticated,currentCharacterName=env.name,chatReady=false,chatTransportReady=false,chatCapabilities=null,',
     "currentChatSendChannel='public',socialTimer=null,socialPollActive=false,socialPollFailures=0,socialCursor=null,lastState={character:{charId:150105}};",
     "function currentWebInterest(){return authenticated===false||els['#game'].isHidden?'NO_WEB':'COMBAT';}",
-    constSource('chatErrorTexts'), functionSource('chatErrorText'), functionSource('chatCapabilityReady'),
+    constSource('chatErrorTexts'), functionSource('chatErrorText'), functionSource('chatCapabilityReady'), functionSource('chatChannelUnwired'),
     functionSource('chatPrerequisitesMet'), functionSource('chatChannelHint'),
     functionSource('applyChatReadiness'), functionSource('selectChatSendChannel'),
     functionSource('pollSocial'), functionSource('trackChatCommand'), 'const submit=' + submitSource() + ';',
@@ -64,7 +64,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   const stubs = {
     els, env: { authenticated, name },
     $: (selector) => els[selector], show() {},
-    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般' }, private: { label: '密語', target: true } },
+    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' }, private: { label: '密語', target: true }, party: { label: '隊伍', capability: 'partyText' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
     renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
@@ -153,10 +153,12 @@ await check('non_public_channel_emotion_voice_closed', async () => {
   h.run.selectChatSendChannel('private');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  assert.equal(h.els['#chatInput'].placeholder, '此頻道尚未開放');
   assert.equal(h.els['#emotionToggle'].disabled, true);
   assert.equal(h.els['#voiceRecord'].disabled, true);
   h.run.selectChatSendChannel('public');
   assert.equal(enabled(h), true);
+  assert.doesNotMatch(h.els['#chatInput'].placeholder, /尚未開放/);
   assert.equal(h.els['#voiceRecord'].disabled, true);
   assert.equal(h.els['#emotionToggle'].disabled, true);
 });
@@ -167,6 +169,26 @@ await check('send_while_not_ready_rejected_without_request', async () => {
   await h.run.submit({ preventDefault() {} });
   assert.equal(h.calls.length, 0);
   assert.equal(h.els['#chatInput'].value, 'hello');
+});
+// G8L-240: party follows its own server capability; closed until Native receipts exist.
+await check('party_channel_follows_party_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('party');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async (url, options) => url === '/api/social' && options
+    ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
+    : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, partyText: { outbound: true, inbound: true, reason: null } } };
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.match(h.els['#chatStatus'].textContent, /同隊/);
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'party hi';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(JSON.parse(h.calls[0].options.body).channel, 'party');
 });
 await check('send_posts_session_bound_command_without_identity', async () => {
   const h = harness();
@@ -265,6 +287,27 @@ await check('feed_event_replaces_pending_by_command_identity', () => {
   assert.equal(pending.has('11111111-1111-1111-1111-111111111111'), false);
   assert.equal(appended.at(-1).dataset.commandId, '11111111-1111-1111-1111-111111111111');
   assert.match(status.textContent, /已確認/);
+});
+
+await check('unwired_label_follows_capability_key', async () => {
+  const defsStart = app.indexOf('const chatChannelDefs = Object.freeze(');
+  const defs = new Function('return ' + app.slice(app.indexOf('{', defsStart), balanced(app, app.indexOf('{', defsStart))))();
+  const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
+  const open = Object.keys(defs).filter((channel) => !unwired(channel));
+  // G8L-240: party is wired to the server partyText capability (closed until Native receipts).
+  assert.deepEqual(open, ['all', 'public', 'party', 'system']);
+  assert.equal(defs.party.capability, 'partyText');
+  assert.equal(unwired('party'), false);
+  const { capability: _partyCapability, ...unwiredPartyDef } = defs.party;
+  const withoutParty = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(
+    { ...defs, party: unwiredPartyDef });
+  assert.equal(withoutParty('party'), true);
+  const html = await readFile('ops/ro-stack/dashboard/index.html', 'utf8');
+  for (const channel of Object.keys(defs).filter(unwired)) {
+    assert.match(html, new RegExp('data-chat-channel="' + channel + '"'));
+    assert.match(html, new RegExp('<option value="' + channel + '"'));
+  }
+  assert.match(app, /node\.tagName === 'OPTION' \? '（尚未開放）'/);
 });
 
 console.log('PLAYER_CHAT_READY_PASS checks=' + checks);

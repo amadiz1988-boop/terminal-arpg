@@ -56,7 +56,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r005-map-name-index');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r006-g203-second-jobs');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -74,7 +74,7 @@ function loadGameplayModules() {
       ]);
       await Promise.all([
         loadDeferredScript('/mission-interaction-stage.js?v=r002'),
-        loadDeferredScript('/pet-companion.js?v=r011-card-preview-avoid'),
+        loadDeferredScript('/pet-companion.js?v=r012-g203-display-setting'),
       ]);
     })();
   }
@@ -511,9 +511,9 @@ const emotions = [
 const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
-  public: { label: '一般頻道' },
+  public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', target: true },
-  party: { label: '隊伍頻道' },
+  party: { label: '隊伍頻道', capability: 'partyText' },
   guild: { label: '公會頻道' },
   clan: { label: '家族頻道' },
   battleground: { label: '戰場頻道' },
@@ -1679,7 +1679,7 @@ const liveFieldsByStateDomain = Object.freeze({
   vitals: Object.freeze([
     'updatedAt', 'lastCombatAt', 'name', 'jobId', 'baseLevel', 'jobLevel',
     'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'zeny', 'hp', 'maxHp',
-    'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
+    'baseLevelMaxed', 'jobLevelMaxed', 'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
     ...characterBaseStatKeys.map((key) => `${key}Bonus`),
   ]),
   stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
@@ -2455,8 +2455,8 @@ function preloadShowcaseSource(source) {
       source,
       new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = resolve;
-        image.onerror = reject;
+        image.onload = () => resolve(image);
+        image.onerror = (error) => { showcasePreloads.delete(source); reject(error); };
         image.src = source;
       }),
     );
@@ -2483,18 +2483,18 @@ async function preloadCharacterShowcase() {
         if (source) sources.add(source);
     }
   }
-  try {
-    await Promise.all([...sources].map(preloadShowcaseSource));
-    if (generation !== characterShowcase.preloadGeneration) return;
-    characterShowcase.loadedSignature = signature;
-    characterShowcase.assetsReady = true;
-    renderCharacterShowcase();
-  } catch {
-    if (generation === characterShowcase.preloadGeneration)
-      characterShowcase.assetsReady = false;
-  }
+  // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
+    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
+    isCurrent: () => generation === characterShowcase.preloadGeneration });
+  if (!rig?.ready) return;
+  Object.assign(characterShowcase, { fitBounds: rig.fitBounds, loadedSignature: signature, assetsReady: true });
+  applyShowcaseFit();
+  renderCharacterShowcase();
 }
 
+// G8L-203: uniform integer fit of the whole rig inside the existing frame (never resized).
+const applyShowcaseFit = () => window.RoPaperdollFit?.applyFit($('#paperdollSprite'), characterShowcase.fitBounds, characterShowcase.manifest);
 // Attachment basis. HEAD, HAIR, UPPER_HEADGEAR, MID_HEADGEAR and
 // LOWER_HEADGEAR are all ordinary layers of one character rig, so every layer is
 // placed by aligning its own per-frame anchor onto the *body's resolved frame
@@ -2829,6 +2829,7 @@ function renderCharacterSelectionSummary(character) {
 function setupCharacterShowcase() {
   const stage = $('#paperdollStage');
   if (!stage) return;
+  new ResizeObserver(() => applyShowcaseFit()).observe($('#paperdollSprite').parentElement);
   stage.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button, input, label')) return;
     characterShowcase.dragging = true;
@@ -5545,6 +5546,7 @@ async function pollEvents() {
 }
 
 function setCharacterHeader(c, derived) {
+  if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
   window.ServiceEntryContext?.restore(Number(c.charId));
@@ -5594,38 +5596,38 @@ function setCharacterHeader(c, derived) {
   $('#jobName').textContent = job;
   $('#base').textContent = baseLevel;
   $('#jobLevel').textContent = jobLevel;
-  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax);
-  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax);
-  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax);
-  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax);
+  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
+  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
   $('#hpText').textContent =
     hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`;
   $('#spText').textContent =
     sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`;
   $('#hpBar').style.width = pct(hp ?? 0, maxHp ?? 0);
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
-  $('#baseBar').style.width = pct(baseExp ?? 0, baseExpMax ?? 0);
-  $('#jobBar').style.width = pct(jobExp ?? 0, jobExpMax ?? 0);
+  $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
+  $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
 }
-
-function expProgressText(current, required) {
+function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
+  if (maxed) return 'MAX';
   if (!(required > 0)) return `${current.toLocaleString()} EXP · 同步中`;
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(1)}%`;
 }
-function expProgressDetail(current, required) {
+function expProgressDetail(current, required, maxed = false) {
   if (!finiteNumber(current)) return '經驗資料未同步';
+  if (maxed) return '已達最高等級';
   if (!(required > 0)) return '需求經驗同步中';
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   const remaining = Math.max(0, required - current);
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(2)}% · 尚差 ${remaining.toLocaleString()}`;
 }
-
 function setCharacter(c, derived) {
   if (!c) return;
   currentCharacterName = c.name;
@@ -6396,20 +6398,14 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
     await settleExperienceTrace(experienceTrace, { success: false, errorCode: 'ACTION_FAILED' });
   }
 }
-function setEquipment(c, items = []) {
+// G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
+// the novice fallback is only shown for a novice or a job with no showcase body.
+const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
+  c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  // G8L-108: anchored original-palette render (head attached, real hair colour); the older
-  // default-colour paperdoll is only a fallback when the private hair-color set is absent.
-  const paperdollBody = $('#paperdollBody'),
-    hairStyle = Math.max(1, Math.min(42, Number(c.hair) || 1)),
-    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0));
-  paperdollBody.onerror = () => {
-    paperdollBody.onerror = null;
-    if (hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
-    else paperdollBody.removeAttribute('src');
-  };
-  paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
+  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   void preloadCharacterShowcase();
@@ -6977,8 +6973,7 @@ async function selectWorldMap(mapId) {
   $('#worldMapNotice').classList.add('hidden');
   const category = farmMapAvailabilityData.destinationList?.wild?.some((row) => row.map === mapId)
     ? 'wild' : 'caves';
-  if (selectedWorldMapCategory !== category) {
-    $('#worldMapRegionSearch').value = '';
+  if (selectedWorldMapCategory !== category && !$('#worldMapRegionSearch').value.trim()) {
     selectedWorldMapCategory = category;
     renderWorldMapDestinationList();
   }
@@ -7182,7 +7177,7 @@ function renderWorldMapDestinationList() {
       button.setAttribute('aria-selected', String(selectedWorldMapCategory === category.id));
       button.tabIndex = selectedWorldMapCategory === category.id ? 0 : -1;
       button.onclick = () => {
-        if (selectedWorldMapCategory !== category.id) input.value = '';
+        input.value = '';
         $('#worldMapNotice').classList.add('hidden');
         closeWorldMapDetail({ restoreFocus: false });
         selectedWorldMapCategory = category.id;
@@ -7204,13 +7199,14 @@ function renderWorldMapDestinationList() {
     }));
     list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
     list.dataset.category = selectedWorldMapCategory;
-    const query = input.value.trim().toLocaleLowerCase();
     const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
+    // G8L-236: the search box searches items only (rainbow-item-search.js, absent in app.js-only harnesses).
+    if (globalThis.RainbowItemSearch?.mountQuery(list, input, farmMapAvailabilityData, selectWorldMap)) return;
     // Save hubs and service interiors stay server destinations but are not towns.
     const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
       .filter((row) => selectedWorldMapCategory !== 'towns' ||
         (worldMaps[row.map]?.category === 'TOWN' && !/_in\d*$/.test(row.map)));
-    const listed = RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query);
+    const listed = RainbowWorldMap.listRows(rows, worldMaps);
     const nameCount = new Map();
     for (const row of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
     list.replaceChildren(...listed
@@ -10329,14 +10325,18 @@ function chatPrerequisitesMet() {
 function chatChannelHint(channel) {
   return channel === 'public'
     ? '一般文字會送給附近玩家。'
-    : '文字由遊戲伺服器指定頻道收發。';
+    : channel === 'party' ? '隊伍文字只送給同隊成員。' : '文字由遊戲伺服器指定頻道收發。';
 }
-// G8L-71: the server reports each direction. Public text sends through the
-// Native PA command and is read back from Native-confirmed receipts; other
-// channels, emotion and voice stay closed until they have the same proof.
+// G8L-71 / G8L-240: the server reports each direction. Public and party text
+// send through Native PA commands and are read back from Native-confirmed
+// receipts; other channels, emotion and voice stay closed until the same proof.
 function chatCapabilityReady(channel = currentChatSendChannel) {
-  const text = chatCapabilities?.publicText;
-  return channel === 'public' && text?.outbound === true && text?.inbound === true;
+  const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
+  return text?.outbound === true && text?.inbound === true;
+}
+// G8L-238: sendable channels without a capability key are labelled 尚未開放.
+function chatChannelUnwired(channel, definition = chatChannelDefs[channel]) {
+  return Boolean(definition) && channel !== 'all' && !definition.readonly && !definition.capability;
 }
 const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
@@ -10349,8 +10349,8 @@ const chatErrorTexts = {
   CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
-  stale_revision: '角色狀態剛更新，請再送一次',
-  STALE_REVISION: '角色狀態剛更新，請再送一次',
+  PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
+  stale_revision: '角色狀態剛更新，請再送一次', STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
 function chatErrorText(code) {
   return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
@@ -10370,9 +10370,9 @@ function applyChatReadiness(ready, status = null) {
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
-    $('#chatStatus').textContent = currentChatSendChannel === 'public'
-      ? chatErrorText(chatCapabilities?.publicText?.reason)
-      : '此頻道尚未開放，請改用一般頻道';
+    $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
+      ? '此頻道尚未開放，請改用一般頻道'
+      : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
 }
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];
@@ -10382,7 +10382,9 @@ function selectChatSendChannel(channel) {
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);
-  input.placeholder = definition.target
+  input.placeholder = chatChannelUnwired(channel)
+    ? '此頻道尚未開放'
+    : definition.target
     ? '輸入密語內容'
     : `輸入${definition.label}訊息`;
   if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
@@ -10412,6 +10414,11 @@ function renderChatChannelSettings() {
   applyChatFilter();
 }
 renderChatChannelSettings();
+document.querySelectorAll('#chatChannels [data-chat-channel], #chatSendChannel option').forEach((node) => {
+  if (!chatChannelUnwired(node.dataset.chatChannel ?? node.value)) return;
+  node.title = '此頻道尚未開放';
+  node.append(node.tagName === 'OPTION' ? '（尚未開放）' : Object.assign(document.createElement('small'), { textContent: '尚未開放' }));
+});
 if (!visibleChatChannels.has(currentChatChannel))
   currentChatChannel = [...visibleChatChannels][0];
 $('#chatFilterToggle').onclick = () => {

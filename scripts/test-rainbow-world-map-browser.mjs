@@ -182,16 +182,32 @@ else {
    await page.locator('#worldMapDetail:not(.hidden)').waitFor();
    await page.locator('#worldMapDetail .world-map-detail-heading button').filter({hasText:'關閉'}).click();
    await page.locator('#worldMapCategoryTabs [data-category=wild]').click();
-   await page.locator('#worldMapRegionSearch').fill('普隆德拉原野');
-   assert.ok(await page.locator('#worldMapRegionIndex button').count());
    assert.match(await page.locator('#worldMapRegionIndex button').first().innerText(),/（\d+～\d+）/);
+   // G8L-236: the search box finds items by Chinese, English or ID; cards always show 5.00%.
+   for(const query of ['波利卡片','poring card','4001']){
+    await page.locator('#worldMapRegionSearch').fill(query);
+    await page.locator('#worldMapRegionIndex .rainbow-item-result[data-item-id="4001"]').first().waitFor();
+    const items=await page.evaluate(()=>({rates:[...document.querySelectorAll('#worldMapRegionIndex .rainbow-item-rate')].map(e=>e.textContent),
+     rows:document.querySelectorAll('#worldMapRegionIndex .rainbow-item-drop').length,mapRows:document.querySelectorAll('#worldMapRegionIndex .world-map-destination').length,
+     overflow:document.documentElement.scrollWidth>innerWidth,listOverflow:(l=>l.scrollWidth>l.clientWidth+1)(document.querySelector('#worldMapRegionIndex')),
+     clipped:[...document.querySelectorAll('.rainbow-item-drop')].filter(b=>b.getBoundingClientRect().right>innerWidth+0.5).length}));
+    assert.ok(items.rows>0,query);assert.equal(items.mapRows,0,'map name search is gone');
+    assert.ok(items.rates.every(rate=>rate==='5.00%'),query);
+    assert.equal(items.overflow,false);assert.equal(items.listOverflow,false);assert.equal(items.clipped,0);
+    results.push({viewport,itemQuery:query,...items});
+   }
+   await page.screenshot({path:path.join(output,`item-search-${viewport.width}.png`)});
+   await page.locator('#worldMapRegionSearch').fill('');
    await page.locator('#closeWorldMap').click();await open();
    // The app's existing selection and authority waiter run unchanged in the Browser.
    for(const mode of (mediaOnly?['DIRECT']:['DIRECT','SUPPLY','BLOCKED','REJECTED'])){
     Object.assign(travel,{mode,allowArrival:false,command:null});fixture.state.map='prontera';travel.phase='PERSISTENT_IDLE';
     await page.locator('#worldMapCategoryTabs [data-category=wild]').click();
-    await page.locator('#worldMapRegionSearch').fill('普隆德拉原野');
-    await page.locator('#worldMapRegionIndex button').first().click();
+    await page.locator('#worldMapRegionSearch').fill('波利卡片');
+    const drop=page.locator('#worldMapRegionIndex .rainbow-item-drop').first();
+    const dropMap=await drop.getAttribute('data-map-id');
+    await drop.click();
+    assert.match(await page.locator('#worldMapDetailTitle').innerText(),new RegExp(dropMap));
     await page.locator('#worldMapDetail button.primary').click();
     const before=travel.posts.length;await page.locator('#worldMapConfirmSubmit').click();
     for(let i=0;i<30&&travel.posts.length===before;i++)await page.waitForTimeout(100);

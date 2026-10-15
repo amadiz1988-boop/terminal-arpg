@@ -27,7 +27,7 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {PUBLIC_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
@@ -1477,8 +1477,8 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
-  // G8L-71: server-constructed only; see submitPublicChat.
-  PUBLIC_CHAT_ACTION,
+  // G8L-71 / G8L-240: server-constructed only; see submitPublicChat.
+  ...CHAT_ACTIONS,
 ]);
 const rolloutGatedActions = new Set([
   ...Object.keys(AUCTION_ACTIONS),
@@ -2254,6 +2254,7 @@ function persistentAgentReadModelSchemaUnavailable(error) {
 function parseLiveCharacterRow(output) {
   if (!output) return null;
   const row = output.split('\t');
+  const optionalNumber = (value) => value == null || value === '' || value === 'NULL' ? null : Number(value);
   return {
     revision: Number(row[0]),
     inventoryGeneration: Number(row[1]),
@@ -2270,6 +2271,10 @@ function parseLiveCharacterRow(output) {
     luk: Number(row[12]),
     statusPoint: Number(row[13]),
     skillPoint: Number(row[14]),
+    baseExpMax: optionalNumber(row[15]),
+    jobExpMax: optionalNumber(row[16]),
+    baseLevelMaxed: row[17] === '1',
+    jobLevelMaxed: row[18] === '1',
   };
 }
 
@@ -2438,8 +2443,11 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
     const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
       await Promise.all([
         sql(
-          `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
-        ),
+          `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point,base_exp_next,job_exp_next,base_level_maxed,job_level_maxed FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
+        ).catch((error) => {
+          if (!/Unknown column '(?:base_exp_next|job_exp_next|base_level_maxed|job_level_maxed)'/i.test(String(error?.message ?? error))) throw error;
+          return sql(`SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`);
+        }),
         sql(
           `SELECT inventory_index,inventory_generation,item_id,amount,equip_mask,identified,refine,card0,card1,card2,card3${includeItemIdentity ? ',HEX(identity_json)' : ''} FROM persistent_agent_live_inventory WHERE char_id=${Number(charId)} ORDER BY inventory_index;`,
         ),
@@ -2656,6 +2664,10 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
     jobLevel: Number(characterModel?.jobLevel ?? stored.jobLevel),
     baseExp: Number(characterModel?.baseExp ?? stored.baseExp),
     jobExp: Number(characterModel?.jobExp ?? stored.jobExp),
+    baseExpMax: characterModel?.baseExpMax ?? null,
+    jobExpMax: characterModel?.jobExpMax ?? null,
+    baseLevelMaxed: characterModel?.baseLevelMaxed === true,
+    jobLevelMaxed: characterModel?.jobLevelMaxed === true,
     zeny: live.zeny,
     hp: live.hp,
     maxHp: live.maxHp,
@@ -4404,6 +4416,9 @@ async function getOwnershipCommand(account, charId, commandId) {
   return command;
 }
 
+function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+}
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4485,9 +4500,9 @@ async function queueOwnershipCommand(
     if (!nativeSupplyPolicyCommandEnabled)
       throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
-  } else if (action === 'resume_paid_farm_switch' || action === 'social_public') {
+  } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
-    // recovery; session-bound public chat after sanitization/rate limit).
+    // recovery; session-bound public/party chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
@@ -4769,9 +4784,7 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(
-    `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || action === 'social_public' || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`,
-  );
+  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5147,22 +5160,18 @@ DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
 INSERT INTO web_registration_events (client_hash,created_at)
 SELECT '${clientHash}',${now}
 WHERE
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<8
+  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
   AND
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<30;
+  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
 SET @registration_accepted=ROW_COUNT();
 UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
 SELECT @registration_accepted,
   (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
   (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
 COMMIT;`);
-  const [accepted, clientCount] = output.split('\t').map(Number);
+  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-103: formatMysqlResult joins multi-statement rows with commas
   if (accepted === 1) return;
-  throw new HttpError(
-    429,
-    '新帳號建立過於頻繁，請稍後再試',
-    clientCount >= 8 ? 3600 : 600,
-  );
+  throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
 }
 function instanceId(accountId) {
   return `player_${accountId}`;
@@ -5735,7 +5744,8 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
-      } catch {
+      } catch (error) {
+        if (!(error instanceof HttpError)) console.error('registration_gate_error', error?.code ?? error?.message);
         throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
       }
     }
@@ -8087,24 +8097,23 @@ async function productionLegacyOrCapabilityRefusal(account, capabilityCode) {
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
 async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
-  const [stateRow, liveStatus] = await Promise.all([
-    readAgentStateRow(charId),
-    readPersistentAgentLiveStatusView(charId),
-  ]);
-  return { stateRow, ...publicChatCapability({ accountId: account.accountId, charId, stateRow, liveStatus }) };
+  const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
+  const input = { accountId: account.accountId, charId, stateRow, liveStatus };
+  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input) };
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
-  const capability = await readPublicChatCapability(account);
+  const publicCapability = await readPublicChatCapability(account);
+  const capability = request.channel === 'party' ? { ...publicCapability, ...publicCapability.party } : publicCapability;
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, 'chat_public');
+  enforceSocialRateLimit(account.accountId, `chat_${request.channel}`);
   const command = await queueOwnershipCommand(account, charId, {
-    action: PUBLIC_CHAT_ACTION,
+    action: request.action,
     commandId: request.commandId,
     expectedRevision: capability.stateRow.revision,
   }, { message: request.message });
@@ -8115,13 +8124,13 @@ async function submitPublicChat(account, body) {
 async function readPublicChatFeed(account, cursorText) {
   const viewer = Number(account.characterId);
   const output = await sql(
-    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json) FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action='${PUBLIC_CHAT_ACTION}' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
+    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action IN (${enabledChatActions().map((action) => `'${action}'`).join(',')}) AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
   );
   const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
-    const [commandId, charId, at, hex] = line.split('\t');
+    const [commandId, charId, at, hex, action] = line.split('\t');
     let text = '';
     try { text = decodeHexText(hex); } catch { text = ''; }
-    return [commandId, charId, at, text];
+    return [commandId, charId, at, text, action];
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
 }
@@ -12784,6 +12793,7 @@ async function handleDashboardRequest(request, response) {
         socialRevision,
         capabilities: {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          partyText: capability.party,
           emotion: false,
           voice: false,
         },
