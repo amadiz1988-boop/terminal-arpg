@@ -1,3 +1,6 @@
+## 2026-10-15T16:29:00+08:00 | G8L-267 | MERGE RESULT PR #159 MERGED 3548b590
+收斂 MERGE START 0235b223 與 START 0db009a4。GitHub connector 驗證：PR #159（fix/G8L-267-hide-autonomy-afkstats）merged=true，merge commit 3548b5900c297058862526686abed36bcf54f3f7，merged_at 2026-10-15T16:28:22+08:00，head f6bd2df6，2 commits、3 檔（app.js、index.html、styles.css）+21/-2。由專案管家合併。接續單項部署（patch prod 自身副本）。
+
 ## 2026-10-15T16:28:25+08:00 RESULT G8L-269 艾莉絲主題掛機背景研究（只研究，未改任何東西）
 - 現況：game-glass.css L823–872（10374a3a，09-30）。艾莉絲圖只畫在 6 種視窗本身的背景，頁面底圖沒有，空隙會把人像切開；圖以 bottom 對齊、fixed，大小 auto 100vh（手機 88vh），臉落在對話欄底下；白色遮罩 70%→58%→8%，加 40% 白底；圖只有 608×760，會被放大而顯得糊；eris-02 的臉本來就切在上緣。
 - 方案 A：遮罩變薄（72%→42%→0%，底色 26%），圖改成 top 對齊。方案 B：A 再放大成近景（桌機 auto 130vh，手機 118vh）。方案 C：A 再把同一張圖鋪到頁面底圖、疊主題色漸層，人像連續，但會牴觸「底圖歸背景設定」的規則。三個都只改 game-glass.css。
