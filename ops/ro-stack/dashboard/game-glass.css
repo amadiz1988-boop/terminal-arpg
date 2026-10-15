@@ -904,3 +904,80 @@ body:has(#game:not(.hidden)) {
  #worldMapOverlay .world-map-detail-backdrop{display:none}
 }
 #worldMapOverlay .world-map-destination,#worldMapOverlay .world-map-detail{text-shadow:none}
+
+/* G8L-201: the mobile 道具說明 popup joins the glass window language (same
+ * fill, line, blur, title gradient and pills as #game .window). Only the
+ * .mobile sheet changes; the desktop hover tooltip keeps its sysbox frame. */
+#game .card-art-preview.mobile { background: rgb(12 20 36 / 38%); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#game .card-art-preview.mobile .card-art-preview-panel {
+  width: min(360px, calc(100vw - 24px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 10px 28px rgb(10 20 40 / 24%), inset 0 1px 0 rgb(255 255 255 / 55%);
+  color: var(--glass-ink);
+  font-family: var(--glass-font);
+  image-rendering: auto;
+}
+#game .card-art-preview.mobile .card-art-preview-titlebar {
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 40%);
+  background: linear-gradient(rgb(90 130 190 / 62%), rgb(55 90 150 / 62%));
+  color: #fff;
+  font: 700 15px var(--glass-font);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgb(10 20 40 / 45%);
+}
+:root[data-ui-theme]:not([data-ui-theme='default']) #game .card-art-preview.mobile .card-art-preview-titlebar {
+  background: linear-gradient(
+    color-mix(in srgb, var(--ui-theme-bar-top) 72%, transparent),
+    color-mix(in srgb, var(--ui-theme-bar-bottom) 72%, transparent));
+}
+#game .card-art-preview.mobile .card-art-preview-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 55%);
+  color: var(--glass-ink);
+  box-shadow: 0 2px 6px rgb(10 20 40 / 12%);
+}
+#game .card-art-preview.mobile .card-art-preview-close::before { content: '✕'; font: 600 14px/1 var(--glass-font); }
+#game .card-art-preview.mobile .card-art-preview-close:active { background: rgb(255 255 255 / 80%); }
+#game .card-art-preview.mobile .ro-item-detail-body { gap: 8px; padding: 12px 14px 4px; }
+#game .card-art-preview.mobile .ro-item-detail-image { border-radius: 10px; }
+#game .card-art-preview.mobile .ro-item-detail-art--fallback .ro-item-detail-image { background: rgb(255 255 255 / 55%); }
+#game .card-art-preview.mobile .ro-item-detail-name { color: var(--glass-ink); font: 700 16px/1.35 var(--glass-font); }
+#game .card-art-preview.mobile :is(.ro-item-detail-stats, .ro-item-detail-requirements, .item-detail-description, small) {
+  font-family: var(--glass-font);
+  font-size: 13px;
+}
+#game .card-art-preview.mobile .ro-item-detail-stats { color: var(--glass-ink); }
+#game .card-art-preview.mobile .ro-item-detail-stats li > span { color: rgb(28 42 58 / 68%); }
+#game .card-art-preview.mobile .item-detail-description {
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 40%);
+  color: var(--glass-ink);
+}
+#game .card-art-preview.mobile .ro-item-detail-meta { padding: 4px 14px 0; }
+#game .card-art-preview.mobile #cardArtPreviewAction {
+  width: calc(100% - 28px) !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 10px 14px 14px;
+  border-radius: 22px !important;
+  font: 700 15px var(--glass-font) !important;
+  letter-spacing: 0.08em;
+}
