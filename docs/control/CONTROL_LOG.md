@@ -1,3 +1,15 @@
+## 2026-10-15 15:13:31 +08:00 | G8L-258 | PUSH START 創角成功後沿既有流程自動進場
+
+依 DECISIONS.md 最新15:07，範圍只含創角成功後接入既有 enterGame；南門掛機與補給流程維持原樣。整合、驗證與獨立複審 model=claude-sonnet-5-5 effort=medium，fresh review session=490bee3f-bb99-4e39-9960-424dfe921866，VERDICT=CLEAN。既有任務START記載實作 model=gpt-6.1-sol effort=ultra；本次未使用Opus。Cursor CLI先前已回額度不足，使用Claude Code CLI。
+
+branch=fix/G8L-258-onboard-autoenter；head=9268e6a565b5d43cafceae5dc8f5d59460c19d3d；base=b0c1fc96ed8de9eaad602c940633e0108c5453fe。此未推送分支已由Sonnet rebase到當時最新main；5檔+198/-4，產品程式只改app.js三行。主線既有初始配備測試完整保留。推送前main已推進到c7a2f497afb9ea146730b73327254a2fff5d3462，只多LOG CSS、HTML與其測試；git merge-tree預檢exit0，無衝突，HEAD與複審exact head一致，工作樹乾淨。
+
+唯讀根因：正式app.js:9978創角後await enter()；9159/9269/9270會顯示選角並隱藏遊戲，9636的enterGame未接入。git blame指向1e72c7073d53667d203bc0204b1c3365debed361（2026-09-11 22:21:22 +08:00）。未查得移除自動進場的commit／PR，保留【資料不足，無法確認】。伺服器南門自動掛機ecd6972217d042f50742c040a1eec07b99a0c6e0（2026-10-03）仍在，該歷史已由PR #9整合；本項不改該流程。
+
+本機檢查均exit0：test:character-create契約67項及autoenter8項、test-g108-direct-autofarm11項、app.js語法、structure budget violations=0、debug registry、git diff --check。新測試在base的app.js記憶體重播exit1，第一項game.hidden=true，確認缺少進場。來源測試不代表Browser或Native掛機驗收；LIVE_ACCEPTANCE=NOT_RUN，WEB_LATENCY=NOT_MEASURED；14:46補給資金卡點已交管家，本PR不擴修。
+
+寫入當下產品push尚未執行，PR尚未建立。下一步：本條control-log推送成功後一般push此分支，再將本條原文發Linear；開PR後另寫MERGE START與Linear，更新RESULT即停止，等專案管家合併。不force push、不推main、不合併、不部署、不重啟、不改正式檔案、不寫正式DB。未讀conf／.ro-secrets或秘密值。任務分支1條，全專案進行中分支數未確認。
+
 ## 2026-10-15T15:12:46+08:00 | G8L-251 | NOTE review Web #148
 Web PR #148 exact head=06572cef1be3765cc51827c908fbb12b34f37108 (base main 2f682e09). Fresh-context claude-sonnet-5-5 medium review (Claude Code, modelUsage confirmed sonnet-5-5 only, session 83ddc5b2-b818-4d50-80c8-c30a45d8eec4, exit 0). Prompt included the ban on reading production directories, plus no prod DB 3307, no 8788 and no /api/health.
 VERDICT=CLEAN (H0/M0/L3).
