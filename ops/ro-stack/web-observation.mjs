@@ -832,8 +832,10 @@ export function projectNativeFarmStats(parsed, nativeFarm, snapshot) {
   // Both /api/state response paths spread this projection last. The live
   // snapshot supplies the run flag even when ledger statistics are delayed
   // or unavailable; counters and elapsed-session timestamps stay ledger-owned.
-  if (snapshot?.serverAgentReadModel === true)
+  if (snapshot?.serverAgentReadModel === true) {
     base.running = nativeFarmRunning(nativeFarm, false, snapshot);
+    base.zenyGained = null; base.cardsObtained = null;
+  }
   if (!nativeFarm?.available) return base;
   const active = nativeFarm.active === true;
   const currentBase =
@@ -849,6 +851,8 @@ export function projectNativeFarmStats(parsed, nativeFarm, snapshot) {
     kills: Number(nativeFarm.kills ?? 0),
     deaths: Number(nativeFarm.deaths ?? 0),
     items: Array.isArray(nativeFarm.items) ? nativeFarm.items : [],
+    zenyGained: nativeFarm.zenyGained ?? null,
+    cardsObtained: nativeFarm.cardsObtained ?? null,
     baseExpGained: Math.max(0, currentBase - Number(nativeFarm.baseExp ?? 0)),
     jobExpGained: Math.max(0, currentJob - Number(nativeFarm.jobExp ?? 0)),
   };

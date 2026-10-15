@@ -1,3 +1,8 @@
+## 2026-10-15 G8L-105 本次掛機 Zeny 與卡片數量候選，BLOCKED
+
+掛機統計第五、六項改為 Zeny、卡片數量，沿 Native combat ledger 的實際入帳與拾取事件累計；以 Life 掛機起訖時間及同帳號、角色限制範圍，停止後凍結，重新掛機另計。卡片以既有道具索引分類並累加數量。其餘六項、拾取清單與 CSS 維持原樣；事件資料暫缺顯示同步中。
+`scripts/test-afk-session-rewards.mjs` 重播正式 SQL reader、投影與 DOM writer，使用離線記憶體資料，涵蓋跨 session、停止、重讀、5000 筆以上與缺表。這些測試不包含 Native 的實體清除：Native main `93a21ec1` 的 combat maintenance 會刪除兩小時或每角色 5000 筆以前的事件，本候選無法保證完整 session 總額。Native 同時排除 is_test 帳號的 Life session，與指定正式測試角色驗收存在缺口；Life CURRENT_TIMESTAMP 與 combat UTC_TIMESTAMP 的時區亦待核。維持 BLOCKED，由 Native owner 提供持久化且支援測試身分的掛機來源，再修訂候選、複審及驗收。本輪沒有正式功能驗收或部署，若後續准入，部署排在 G8L-271 寵物之後。
+
 ## 2026-10-15 G8L-274-B 待機與補給修正候選
 
 M1 的 NAVIGATING 僅在同 revision 的 Native `_pendingFarmSwitch` 為進行中的補給階段時投影 SUPPLY，保留一般導航的待機判定。蝴蝶翅膀沿既有停止入口取消掛機接續，確認停止後以重新讀取的 revision 及原本道具 identity 送出 use_item。閒置「玩家狩獵」確認補給政策後，等待 live export 的原有重試上限從 1 秒延至 14.75 秒，再接原本傳送、到達、start_farm 協調器。

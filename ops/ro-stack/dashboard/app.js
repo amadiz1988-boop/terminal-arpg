@@ -6461,10 +6461,10 @@ function setServices(s) {
   $('#worldLamp').textContent = ok ? '世界伺服器正常' : '服務異常';
   $('#onlinePlayers').textContent = `${s.onlinePlayers ?? 0} 人在線`;
 }
-function setLoot(items) {
-  $('#itemKinds').textContent = items.length;
+function setLoot(items, zenyGained, cardsObtained) {
+  $('#itemKinds').textContent = zenyGained == null ? '同步中' : zenyGained.toLocaleString();
   $('#lootTotal').textContent =
-    `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
+    cardsObtained == null ? '同步中' : `${cardsObtained.toLocaleString()} 張`;
   $('#lootSummary').replaceChildren(
     ...(items.length ? items : [{ name: '尚未撿取物品', amount: '' }]).map(
       (item) => {
@@ -8939,7 +8939,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
     }
     setServices(state.world);
-    setLoot(state.items);
+    setLoot(state.items, state.zenyGained, state.cardsObtained);
     setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
     syncGrindTargetSummary(state.grindTarget);
   } catch (error) {

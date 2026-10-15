@@ -2228,6 +2228,42 @@ async function readNativeFarmStats(characterId) {
         `WHERE char_id=${charId} AND event_type='LOOT_ACQUIRED' ` +
         `AND event_id >= ${startId}${upperBound} GROUP BY 1;`,
     );
+    // Combat cursors and Life event IDs are separate namespaces. Join the
+    // persisted session timestamps, not the combat log's bounded display tail.
+    let zenyGained = null;
+    let cardsObtained = null;
+    try {
+      const rewardsRaw = await sql(
+        `SELECT c.event_type,COALESCE(CAST(JSON_EXTRACT(c.facts,'$.itemId') AS UNSIGNED),0),` +
+          `SUM(CAST(JSON_EXTRACT(c.facts,'$.amount') AS UNSIGNED)) ` +
+          `FROM persistent_agent_combat_event c ` +
+          `JOIN persistent_life_event b ON b.event_id=${startId} ` +
+          `AND c.char_id=b.char_id ` +
+          `JOIN persistent_life_session s ON s.session_id=b.session_id ` +
+          `AND c.char_id=s.char_id AND c.account_id=s.account_id ` +
+          `LEFT JOIN persistent_life_event t ON t.event_id=${stopId} AND t.session_id=b.session_id ` +
+          `WHERE c.occurred_at>=b.occurred_at ` +
+          `AND c.occurred_at<=LEAST(COALESCE(t.occurred_at,UTC_TIMESTAMP(3)),` +
+          `COALESCE(s.ended_at,UTC_TIMESTAMP(3)),UTC_TIMESTAMP(3)) ` +
+          `AND ((c.event_type='MONSTER_ZENY' AND c.source='rathena.mob.drop' ` +
+          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.attribution'))='SINGLE_DROP_OWNER_DIRECT_CREDIT_V1' ` +
+          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.evidenceKind'))='MOB_DROP_ZENY_CREDITED') ` +
+          `OR (c.event_type='LOOT_ACQUIRED' AND c.source='rathena.inventory.pickup' ` +
+          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.evidenceKind'))='PA_PICKUP_INVENTORY_CONFIRMED')) ` +
+          `AND JSON_TYPE(JSON_EXTRACT(c.facts,'$.amount'))='INTEGER' ` +
+          `AND CAST(JSON_EXTRACT(c.facts,'$.amount') AS SIGNED)>0 GROUP BY 1,2;`,
+      );
+      zenyGained = 0; cardsObtained = 0;
+      for (const row of (rewardsRaw || '').split(/\r?\n/).filter(Boolean)) {
+        const [type, itemId, amount] = row.split('\t');
+        if (type === 'MONSTER_ZENY') zenyGained += Number(amount);
+        else if (resolveItemAsset(Number(itemId)).category === 'card') cardsObtained += Number(amount);
+      }
+      if (!Number.isSafeInteger(zenyGained) || zenyGained < 0) zenyGained = null;
+      if (!Number.isSafeInteger(cardsObtained) || cardsObtained < 0) cardsObtained = null;
+    } catch (error) {
+      if (!/persistent_agent_combat_event.*(?:doesn't exist|does not exist|no such table)|no such table.*persistent_agent_combat_event|Unknown table.*persistent_agent_combat_event/i.test(String(error?.message ?? error))) throw error;
+    }
     const active = sessionStatus === 'ACTIVE' && !stopId;
     const endedAt = stopMs ?? (sessionStatus === 'ACTIVE' ? null : sessionEndedAt);
     const items = (lootRaw ? lootRaw.split(/\r?\n/) : [])
@@ -2252,6 +2288,8 @@ async function readNativeFarmStats(characterId) {
       endJobExp: Number.isFinite(Number(stopFacts.jobExp)) ? Number(stopFacts.jobExp) : null,
       kills: Math.max(0, Number(String(killsRaw).trim()) || 0),
       deaths: Math.max(0, Number(String(deathsRaw).trim()) || 0),
+      zenyGained,
+      cardsObtained,
       items,
     };
   } catch (error) {
