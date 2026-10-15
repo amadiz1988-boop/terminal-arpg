@@ -1,3 +1,15 @@
+## 2026-10-15 15:35:06 +08:00 | G8L-258 | MERGE START 隨機出生 PR #155 待管家合併
+
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/155；branch=fix/G8L-258-random-spawn；head=ac654174b2900226d5720be9198652303e8ab54c；base=b74dace78d9777a3648cbf2341e897c9efb8c2cb。GitHub回讀open、merged=false、mergeable=true，PR當前base main=4a3c93072aa44014e11cb52453f45fa08b9315dd；6檔+74/-36，HEAD與fresh Sonnet複審完全相同。來源只將新創prt_fild08位置交Native 0,0隨機可走格，save point、配備、資金及掛機／補給保留。
+
+PUSH RESULT=SUCCESS：先用E:/codex-task-data/clog-lf.ps1推送PUSH START control-log=b3ded6c5c5edc76165d50f3ed5c3aff3d14fcce2（CONTROL_LOG只新增12行，0刪除）；確認遠端正文後一般git push -u origin fix/G8L-258-random-spawn，遠端head=ac654174。之後原文Linear comment=4fe715c8-75a5-48e6-bf55-103ac9253297，bodyMatches=true，再建立PR #155。START control-log=7e138b3251fbb27d9fef1f115b885b7ef4b13b4e，Linear=98e79126-88ee-4c9c-a038-465784b20492。舊PR #152與其舊分支保持原樣。
+
+實作model=gpt-6.1-sol effort=ultra；fresh review model=claude-sonnet-5-5 effort=medium，Claude Code CLI，session=b976f000-93e0-41de-8ac5-79e0840c6fdf，exit0，VERDICT=CLEAN，modelUsage僅Sonnet，未用Opus。相關本機創角67、autoenter8、direct farm11、Native source10項，以及語法、structure budget violations=0、debug registry、diff --check全PASS；舊SQL記憶體反證ERR_ASSERTION。4項NO_FIX及部署後驗收RETURN_TO_USER均有具名理由，沒有待修功能缺陷。線上CI非gate。
+
+依DECISIONS 15:25／15:26，這是隨機出生後續PR的獨立MERGE START，本窗不合併、不部署、不重啟、不取RESTART-LOCK、不寫正式檔案或DB、不讀conf／.ro-secrets或秘密值、不kill其他程序。不force push、不推main、不gh pr merge。兩個新jobtest_角色不同落點且均掛機的Browser截圖驗收由管家部署後做，Native原生隨機本身不加去重；portal行為遵循原設定，設定值未讀。LIVE_ACCEPTANCE/BROWSER_UI=NOT_RUN；WEB_LATENCY=NOT_MEASURED。
+
+下一步：本條control-log推送成功後原文Linear，寫RESULT並停止等管家合併。部署順序依最新決策：enterGame PR #152 -> 隨機出生PR #155 -> G8L-171轉蛋。產品變更全數已推送，工作樹乾淨；RESULT與review證據留本run，全專案進行中分支數未確認，任務目前後續產品分支1條、共用control-log另計。
+
 ## 2026-10-15 15:33:29 +08:00 | G8L-258 | PUSH START 隨機出生後續 PR
 
 依 DECISIONS.md 15:25／15:26，另開 fix/G8L-258-random-spawn，base=b74dace78d9777a3648cbf2341e897c9efb8c2cb，head=ac654174b2900226d5720be9198652303e8ab54c；新創位置改用prt_fild08 0,0，直接沿既有PA auth -> pc_authok -> pc_setpos隨機可走格。存檔點g8l_hub 19,16、配備、Zeny、掛機與補給流程保留。六檔+74/-36，無Web選格器或去重設計。原PR #152已由管家合併，本窗未修改該PR／分支，也未重寫其收據。
