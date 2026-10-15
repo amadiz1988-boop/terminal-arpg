@@ -1,3 +1,6 @@
+## 2026-10-15T23:17:20.477+08:00 | G8L-171 | MERGE RESULT Web PR #177 MERGED 6dcc39f2
+- main 6dcc39f23cd725b8cb83c1339a85001b1a949fbf (merge of head ebaf4090 onto f67f9352) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #177, then #183-tool acceptance.
+
 ## 2026-10-15T23:17:03.248+08:00 | G8L-274 | START g274d-fix-run (#181 補給中 not shown fix)
 - G8L-274: START g274d-fix-run（專案管家 23:14）。Fix acceptance FAIL NOTE 2467d589: char 150111 supply trip from idle at g8l_hub ran (501x100 bought) but #status went 待機中 -> 掛機中 without 補給中. Branch fix/G8L-274-D-supply-label from origin/main f67f9352; root cause + minimal fix + regression test + npm test + lint; commit only. Then fresh Sonnet review to CLEAN, PUSH START, PR; merge/deploy queued behind MERGE/DEPLOY gates; retest after GM drains 150111 Red Potion to 0, with #183 tool (desktop 1280 / phone 390, seconds).
 - Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe (not Codex), hidden. codex.exe windows 3 (cap 5). Start time: 2026-10-15T23:17:03.248+08:00 (Asia/Taipei). Run: E:\codex-task-data\g274d-fix-run
