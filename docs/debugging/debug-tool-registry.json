@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g198-exp-next-projection",
+      "status": "READY",
+      "path": "scripts/test-live-exp-next-projection.mjs",
+      "layers": ["DATA_INDEX", "API", "BROWSER"],
+      "covers": ["EXP requirements and independent Native max flags through SQL parser, snapshot, interest projection and header", "Legacy schema, NULL values and unrelated SQL errors"],
+      "command": "node --test scripts/test-live-exp-next-projection.mjs",
+      "test": "node --test scripts/test-live-exp-next-projection.mjs",
+      "limits": "Ten offline cases with actual functions and SQL/DOM doubles. No Native runtime, MariaDB migration, Browser or Player acceptance.",
+      "gapIds": ["GAP-G198-EXP-NEXT"]
+    },
+    {
       "id": "g8l197-hub-destination",
       "status": "READY",
       "path": "scripts/test-world-tree-hub-destination.mjs",
@@ -899,6 +910,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G198-EXP-NEXT",
+      "status": "CLOSED",
+      "owner": "G8L-198",
+      "capability": "Bounded offline tracing of authoritative EXP requirements and max flags through Player projection",
+      "layers": ["DATA_INDEX", "API", "BROWSER"],
+      "requiredTool": "Register the existing G8L-198 actual-function regression",
+      "closedBy": ["g198-exp-next-projection"]
+    },
     {
       "id": "GAP-G8L197-HUB-DESTINATION",
       "status": "CLOSED",
