@@ -1,3 +1,7 @@
+## 2026-10-15T14:48:18+08:00 NOTE G8L-260 更正：初始配備最終數量（使用者 14:46）
+- 最終規格：Zeny 8,888；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8。
+- 取代 START 條目裡的 ×100／×10（舊條目不改）。已加進 g-starter-kit-run 的 DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:46:37+08:00 START G8L-260 g-starter-kit-run：初心者創角初始配備（使用者 14:45 定案）
 - 規格：Zeny 8,888（使用者 14:45 更正，不是 10,000）；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×100、Fly Wing 601 ×10、Butterfly Wing 602 ×10。只套用新角色，既有角色不補發。
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。第一步唯讀找出現在發初始物品／Zeny 的機制（可讀玩法 conf，不讀 DB 密碼 conf），再用同一機制修改，從 main 開 feat/G8L-260-starter-kit，CLEAN 後寫 MERGE START。不部署；部署排在 G8L-258 之後，另行核准。Runner: Grok Bot executor subagent。
