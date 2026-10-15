@@ -1,3 +1,7 @@
+## 2026-10-16T03:29:14.162+08:00 | G8L-211 | MERGE RESULT PR #200 → main 263dd147（後補）
+
+G8L-211: MERGE RESULT（後補；MERGE START 03:04:20；GitHub 實際合併 03:04:39）：Web PR #200 已 squash 合併到 main，合併 commit 263dd147d1639fc878d5e1bf2893e5f3be8916d0（head 鎖定 cd020d886089623c151ec47213b595ae75bcb6c4）。內容：dashboard/app.js、dashboard/hunt-settings.js 靜態檔（CSP 安全圖示 fallback；選角不堵 PNG）。依 MERGE START：合併後只部署這兩個整檔，不重啟 dashboard。本筆為後補，不改舊紀錄。Time: 2026-10-16T03:29:14.162+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:22:57.762+08:00 | G8L-211 | MERGE RESULT PR #51 → main d3d07904
 
 G8L-211: MERGE RESULT（MERGE START fb879aad）：Native PR #51 已 squash 合併到 main，合併 commit d3d079043d3acf1b0f8080fd6ceb6a5676319d9e（head 鎖定 e5ba7e3）。未部署，旗標 OFF；上線走 D2（Claude 排程）。D2 正式機驗收清單：map-server 上線且 39110 有開、fd==0 角色 HP 推送、1000 角色零訂閱負載。Time: 2026-10-16T03:22:57.762+08:00 (Asia/Taipei)
