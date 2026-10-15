@@ -1,3 +1,12 @@
+## 2026-10-15T19:15:51.862+08:00 | G8L-112 | NOTE g-zeny-idle-investigate3-run DB addendum (by executor; run exited blocked)
+G8L-112 Zeny idle investigation: read-only root SELECTs via root-select.ps1 (q1-q15, outputs in g-zeny-idle-investigate3-run\q*.out.txt). Findings:
+- 150119 was NOT idle: persistent_agent_state = SERVER_AGENT, AUTO_FARM, task farm/combat, prt_fild08. picklog shows hunting 16:31-17:14 and again from 18:01:13 to 18:57 (loot P, potion 501 use C), one shop S row at 18:41:56. Zeny is now 16,896, still rising.
+- Auction refund ruled out: auction, g8l_auction_*, g8l_ledger, g8l_mail, mail are all 0 rows. GM unlikely (no evidence). Exact source of +180 cannot be proven: ragnarok_log.zenylog has 0 rows (zeny logging off), and picklog has no 150119 rows 17:30-18:01.
+- Most likely source: the farm that was still running (AUTO_FARM, auto supply/sell), not the 112 auction. Ranking: leftover/ongoing hunt + supply selling > GM > auction refund (ruled out).
+- persistent_life_event after 14:29: only chars with a persistent_life_session write events. Only 150100 and 150113 have sessions; both are PERSISTENT_IDLE with zeny 0 and blocked (150113 14:29 SUPPLY_RETURN_FUNDS_BLOCKED; 150100 GOAL_BLOCKED SUPPLY_RESTART_RETRY_REQUIRED at 17:03/18:15/18:25/18:50). 150119 farms with no life session, so its activity is never written. Conclusion: AFK really is not running for the session chars (supply/funds block), and 150119's real farming is not logged (no session). Not a DB write failure.
+- Follow-up suggestions (not done): enable zenylog or a ledger for agent sell/supply; make sure AUTO_FARM chars open a life session; handle zero-zeny supply block for 150100/150113.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15 19:15:06 +08:00 G8L-274 START / PUSH START
 
 G8L-274: Investigate supply trigger, AFK SUPPLY_PREFLIGHT_UNAVAILABLE, idle Zeny +180 for char 150119, and life-event gap with bounded SELECT-only DB and read-only production files. Prior three RESULT.md read. Scope: RCA plus minimal proven fix, tests, fresh claude-sonnet-5-5 medium review, PR CLEAN only. No production writes/deploy/restart/DB writes/main push/merge. This entry authorizes control-log recording only; feature push/PR will receive separate PUSH START entries.
