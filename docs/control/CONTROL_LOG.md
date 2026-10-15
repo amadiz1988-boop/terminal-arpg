@@ -1,3 +1,8 @@
+## 2026-10-15T14:36:34+08:00 START G8L-251 Web 公會聊天接上 Native #33（688332ff）＋G8L-245 聊天上線整合驗收清單（專案管家 14:3x）
+- (1) G8L-251 Web：held 分支 feat/G8L-251-guild-chat 6c404574 merge origin/main 9a3ab644（不 rebase），照 #143（bf9e8ab6）模式接上 Native #33 公會回條；實作 claude-opus-5-5 medium（UI），fresh-context 複審 claude-sonnet-5-5 medium。跑測試＋structure budget，dashboard.mjs 保持 main CRLF。PR 數 <10 才開 PR，CLEAN 後寫 MERGE START。
+- (2) G8L-245 文件：docs/G8L-245-chat-golive-checklist（off main 9a3ab644），claude-sonnet-5-5 medium 撰寫全服／隊伍／公會／密語／語音（15 秒、保留 1 天）／表情／未讀數／系統訊息的旗標（從程式碼讀實名）、開啟順序與依賴、GM 測試角色實測步驟。只寫文件，不動正式機。
+- 不碰 #144、Native 244、#33 RESULT。不部署、不 push main、不 force push。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:35:51 +08:00 | G8L-236 | MERGE START PR 146 正式掉率執行路徑 READY TO MERGE
 
 model=gpt-6.1-sol effort=ultra；PR https://github.com/amadiz1988-boop/terminal-arpg/pull/146；branch=fix/G8L-236-runtime-drop-rates；exact head=858673b7f59ba0c9750fa22de9156a0a0fdfc464；base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。依DECISIONS 14:26／管家14:24接續#141，將六個既有靜態URL切到Git保存的正式原檔，root alias及app來源hash同步；六個payload位元組、掉率、道具資料均未改。五檔+100/-7，普通push成功且遠端SHA一致。GitHub最後讀回open、merged=false、mergeable=true。
