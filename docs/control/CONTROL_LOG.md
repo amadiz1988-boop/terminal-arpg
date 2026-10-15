@@ -1,3 +1,9 @@
+## 2026-10-15T18:49:27.588+08:00 | G8L-271 | MERGE START Web PR #166 head 9a32d86b
+- G8L-271: MERGE START Web PR #166 `https://github.com/amadiz1988-boop/terminal-arpg/pull/166`, head `9a32d86be11a6c7fdc328edeae520c5f712c0c3e` (branch fix/G8L-271-pets-off), PR base `2097db89`; main now `a1ed4719` (#170 squash, disjoint files). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:49:27.588+08:00.
+- Gate: control-log checked; no open MERGE START or DEPLOY START (last: G8L-112 DEPLOY RESULT 18:36:25.983, MERGE RESULT #170 18:34:46.584). PR open, 3 commits, 16 files (+300/-17); GitHub mergeable=unknown at check time.
+- CI comparison: check `test` = failure on head 9a32d86b; same check `test` = failure on main a1ed4719. Failure already present on main, so not blocking per rule (failing test lists not diffed).
+- 專案管家 merges (no gh pr merge here). After merge: stage first-ready-first, deploy with G8L_PETS_ENABLED=0.
+
 ## 2026-10-15T18:49:19.539+08:00 | G8L-171 | DEPLOY START G8L171-switch-20261015-B gacha switch: PERSISTENT_AGENT_GACHA_ENABLED=1 in prod map-launcher.ps1, single item, graceful map restart only
 - G8L-171: DEPLOY START G8L171-switch-20261015-B (專案管家 18:35 decision). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:49:19.539+08:00. main frozen until DEPLOY RESULT.
 - Gate: control-log checked; no open DEPLOY START or MERGE START (last G8L-112 DEPLOY RESULT 18:36:25.983).
