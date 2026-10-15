@@ -1,3 +1,6 @@
+## 2026-10-15T18:50:06.941+08:00 | G8L-112 | CORRECTION g-zeny-idle-investigate2-run: the run (pid 45992) exited 18:38:27 without DB evidence; every read-db.ps1 call was refused as requiring approval, so only code-side ranked candidates are in its RESULT.md, no root cause. Per 專案管家 18:48, relaunching as g-zeny-idle-investigate3-run with MariaDB root SELECT-only access.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:49:27.588+08:00 | G8L-271 | MERGE START Web PR #166 head 9a32d86b
 - G8L-271: MERGE START Web PR #166 `https://github.com/amadiz1988-boop/terminal-arpg/pull/166`, head `9a32d86be11a6c7fdc328edeae520c5f712c0c3e` (branch fix/G8L-271-pets-off), PR base `2097db89`; main now `a1ed4719` (#170 squash, disjoint files). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:49:27.588+08:00.
 - Gate: control-log checked; no open MERGE START or DEPLOY START (last: G8L-112 DEPLOY RESULT 18:36:25.983, MERGE RESULT #170 18:34:46.584). PR open, 3 commits, 16 files (+300/-17); GitHub mergeable=unknown at check time.
