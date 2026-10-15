@@ -1,3 +1,7 @@
+## 2026-10-15 19:50:46 +08:00 G8L-274 PUSH START Native PR
+
+G8L-274: PUSH START open Native PR against main from fix/G8L-274-afk-life-logging exact HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Claude Code CLI claude-sonnet-5-5 medium fresh hidden review 2 CLEAN; review 1 F1/F2 fixed minimally, F3-F6 NO_FIX; review 2 five findings NO_FIX, no required fixes. Tests 23 Native cases and 219 regression checks PASS. Source PR only; no merge, production writes, DB writes, deploy or restart.
+
 ## 2026-10-15 19:50:00 +08:00 G8L-274 PUSH START Web branch
 
 G8L-274: PUSH START terminal-arpg fix/G8L-274-supply-readback HEAD fcbd9ccf7aeaee68ede894df4a00cf73a437cdee. Fresh hidden Claude Code CLI claude-sonnet-5-5 medium review round 2 CLEAN at exact Native/Web heads. RCA, bounded SELECT evidence index, admission regression and test dependency fixes only. Native branch 6647d236dee9e34304451b2baa9d9d7340781e97 published separately. No main push, force push, rebase, merge, production writes, DB writes, deploy or restart.
