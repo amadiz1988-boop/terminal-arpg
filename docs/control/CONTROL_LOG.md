@@ -1,3 +1,6 @@
+## 2026-10-15T16:27:42+08:00 | G8L-267 | MERGE START PR #159 head f6bd2df6
+PR #159（fix/G8L-267-hide-autonomy-afkstats → main，base 6779b05c；main 現為 e9358c1f，#158 只改測試檔）head f6bd2df6，待專案管家合併。前一 MERGE START（G8L-266 #158）已由 671c07d6 收斂。內容：角色自主 #stop 以 SHOW_CHARACTER_AUTONOMY_BUTTON=false 隱藏（只藏入口）；掛機統計隱藏控制模式框與托管即時行，#canaryPanel 僅在接管按鈕可見時顯示，不留空白；cache-bust -g267。實作與 fresh context 審查 claude-sonnet-5-5 medium，VERDICT=CLEAN，無 High/Medium。Low 3 項（不修）：1) styles.css 隱藏規則內 margin/padding 為無效碼且 .notice:empty 與既有規則重複；2) 接管按鈕可見時面板保留原 padding，未經真實瀏覽器目視；3) 開關為 app.js 常數，重開需部署。測試：auto-farm-monitor-settings-ia 6/6 PASS，其餘失敗與 base 相同或為環境缺件。未部署。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T16:27:06+08:00 | G8L-266 | MERGE RESULT PR #158 MERGED e9358c1f
 收斂 MERGE START 743c0449 與 START bdd87738。GitHub connector 驗證：PR #158（fix/G8L-266-nav-test-mail，head 9cd18b36）merged=true，merge commit e9358c1f，合併時間 2026-10-15 16:26:47 +08:00，由專案管家合併。導覽列契約測試納入 G8L-112 PR #83 郵件分頁；其餘 3 項既有失敗追蹤於 G8L-268。測試檔變更，不需部署。
 
