@@ -58,7 +58,7 @@
     "test:player-security": "node scripts/test-player-security.mjs",
     "test:registration-abuse": "node scripts/test-registration-abuse.mjs",
     "test:login-ui": "node scripts/test-login-ui.mjs",
-    "test:character-create": "node scripts/test-character-create-contract.mjs",
+    "test:character-create": "node scripts/test-character-create-contract.mjs && node scripts/test-onboard-autoenter.mjs",
     "test:start-points-backfill": "node scripts/test-start-points-backfill.mjs",
     "test:google-oauth": "node scripts/test-google-oauth-account.mjs",
     "test:social": "node scripts/test-social-chat.mjs",

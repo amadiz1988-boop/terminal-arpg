@@ -1,3 +1,10 @@
+## 2026-10-15 G8L-258 創角成功後自動進場
+
+創角 POST 成功後，重新讀取工作階段並通過原有帳號、Discord 與角色資料檢查，再呼叫既有 `enterGame()`。
+一般登入保留選角，南門掛機沿用 G8L-108 伺服器 reconciler 與 Native 命令，UI 不派送掛機命令。
+`node scripts/test-onboard-autoenter.mjs` 重播真實創角、entry 與進場程式，覆蓋失敗與重複提交。
+本項為來源修復，部署、服務重啟、正式 DB 及 Live Player／Browser 驗收均未執行。
+
 ## 2026-10-14 G8L-105 怪物 Zeny 戰鬥紀錄來源修正
 
 Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金額、單一掉落收款歸屬與實際入帳證據，顯示拾取金額並沿事件 ID 去重。
