@@ -1,3 +1,6 @@
+## 2026-10-15T21:39:58.448+08:00 | G8L-203 | START paperdoll-1.7x-check (model=claude-sonnet-5-5 effort=medium; full time 2026-10-15T21:39:58.448+08:00)
+- 專案管家 21:39: user says equipment paperdoll size unchanged. Ruling 12:54: phone 1.7x fractional + shadow under feet, desktop 2x. Check: PR/merge status (#127/#134/#138/#140), prod file compare (read-only, authorized), screenshots desktop 1280 + phone 390x844 DPR3. If merged-not-live: single-item deploy per skill-1791995287682; if wrong: fix branch + PR. No prod DB, no conf/credential reads, no G8L-171 worktree.
+
 ## 2026-10-15T21:39:29.4239411+08:00 | G8L-211 | START g-statpoint-lag-run 211-STAT stat point allocation lag (read-only)
 
 G8L-211: START g-statpoint-lag-run (211-STAT). 專案管家 21:38 急件，使用者在等：正式機能力值配點（STR/AGI 等 +）仍卡。用 is_test=1 jobtest_ 測試角色量測按 + 到畫面數字更新總時間，拆前端送出／API·Native 處理／畫面回寫，連按是否每下都等往返；找卡點與原因；提出照原流程的修法（先更新畫面再送、批次送出）。唯讀調查：no code swap, no restart, no deploy, no push/PR, root DB SELECT only；不碰 Native 合併佇列、Web gacha。22:00 前回報專案管家。
