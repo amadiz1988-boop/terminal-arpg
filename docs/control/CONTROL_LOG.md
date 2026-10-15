@@ -1,3 +1,11 @@
+## 2026-10-15T08:42:07+08:00 START G8L-171 gacha patch, option (a): context-adapt only the 3 conflicting hunks
+- Runner: Grok Bot executor subagent (Grok Bot, default effort).
+- Patching, import trace and throwaway boot: Claude claude-sonnet-5-5, effort medium, launched hidden.
+- Independent review: a separate hidden claude-sonnet-5-5 medium run with a fresh context. It gets E: copies only, and its prompt bans reading prod directories.
+- Patch scope: 522f8a73, 469b2323 (gacha hunks only) and 73d9d335, applied to prod's current dashboard.mjs and gacha-media.mjs in E:\codex-task-data\g171-gacha-patch.
+- Diff proof: zero removed or modified prod lines, gacha additions only. AUCTION and admin-rescue code stays untouched.
+- Boot: throwaway copy on E:. The only DB allowed is a throwaway local MariaDB on a non-prod port, never 3307. If isolation can't be guaranteed, the boot is skipped. Flags OFF, costume enabled:false.
+- No deploy, no prod writes.
 ## 2026-10-15 08:38:51 +08:00 | G8L-234 | g234-fix-run RESULT 來源與報告完成
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g234-fix-run，依launch-v162.ps1核對，服務端模型未另量測。
