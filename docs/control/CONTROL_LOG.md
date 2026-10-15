@@ -1,3 +1,9 @@
+## 2026-10-15T21:30:45.7858467+08:00 | G8L-211 | PUSH START 211-LOG
+- G8L-211: PUSH START g-log-order-run Phase B。Branch fix/G8L-211-log-confirm-order；head 7be4244c44718e27bae2ca103c2105878c82c701；base 47083fb9736530c7ddfd2717381bba820d621615；Asia/Taipei 2026-10-15T21:30:45.7858467+08:00。
+- 修正 LOG 初始基線、混合時間排序、確認去重與 reconnect/reset 保留本次確認；affected 26/26、Web suite 305/305、lint PASS；fresh Claude Code claude-sonnet-5-5 medium review2 CLEAN，全部 findings 已處置。
+- 原始基底失敗：canonical offline 4、player-tooling 2，已逐項重播與 NO_FIX；LOG 登記工具 SOURCE_PROTOCOL_PASS。
+- 產品分支尚未推送；本紀錄與同文 Linear 成功後僅正常 push 自有分支並開 PR 到 main。正式機 web-observation.mjs=67AB0980，另有 drift 已記錄；部署、合併、重啟、DB 寫入均未執行。
+
 ## 2026-10-15T21:30:10.366+08:00 | G8L-171 | RESULT 171-B Native PR #48
 
 G8L-171: RESULT 171-B，STATUS=COMPLETE_PR_OPEN。PR=https://github.com/amadiz1988-boop/ghost-island-rathena/pull/48；branch=fix/G8L-171-B-storage-exchange；head=f3c8ad92aa894d9e52132cb86449176b23771de0；time=2026-10-15T21:30:10.366+08:00（Asia/Taipei）。fresh origin/main e57b8b821020d3878d73a7e99256c5f32b7dc96b 上修正 STORAGE 誤判 GACHA_SOURCE_EQUIPPED，equipped 判定僅套用 inventory equip/equipSwitch。2 files，33 insertions，2 deletions；8 種來源／旗標組合覆蓋倉庫准入、已裝備背包拒絕、未裝備背包正常、扣卡支付與必要 ACK 後 CONFIRMED。新增測試在原碼失敗，修正後 Native 5605／draw 403／serializer 37／reconciliation 299／adapter PASS，offline 11 PASS；完整 rAthena.sln Release x64 BUILD_EXIT=0。Claude Code CLI claude-sonnet-5-5 medium，全新 context：CLEAN；三項非阻擋觀察均 NO_FIX，無待修 finding。PUSH START clog ebf01c42 與相同 Linear e74e16f4-60ab-467b-ab8b-3d777d867501 已先完成，之後 normal push 與 PR 建立及遠端 head 核對成功。RESULT=C:\Users\Administrator\.codex\worktrees\g171b-native-run\RESULT.md。加入 Native #45、211-B 的 combo build；Production/live acceptance=NOT_RUN。無 force/rebase/main push/merge/deploy/restart/DB write。
