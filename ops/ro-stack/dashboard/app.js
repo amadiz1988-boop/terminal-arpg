@@ -10324,14 +10324,14 @@ function chatPrerequisitesMet() {
 function chatChannelHint(channel) {
   return channel === 'public'
     ? '一般文字會送給附近玩家。'
-    : '文字由遊戲伺服器指定頻道收發。';
+    : channel === 'party' ? '隊伍文字只送給同隊成員。' : '文字由遊戲伺服器指定頻道收發。';
 }
-// G8L-71: the server reports each direction. Public text sends through the
-// Native PA command and is read back from Native-confirmed receipts; other
-// channels, emotion and voice stay closed until they have the same proof.
+// G8L-71 / G8L-240: the server reports each direction. Public and party text
+// send through Native PA commands and are read back from Native-confirmed
+// receipts; other channels, emotion and voice stay closed until the same proof.
 function chatCapabilityReady(channel = currentChatSendChannel) {
-  const text = chatCapabilities?.publicText;
-  return channel === 'public' && text?.outbound === true && text?.inbound === true;
+  const text = chatCapabilities?.[{ public: 'publicText', party: 'partyText' }[channel]];
+  return text?.outbound === true && text?.inbound === true;
 }
 const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
@@ -10344,6 +10344,7 @@ const chatErrorTexts = {
   CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
+  PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
   stale_revision: '角色狀態剛更新，請再送一次',
   STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
@@ -10365,8 +10366,8 @@ function applyChatReadiness(ready, status = null) {
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
-    $('#chatStatus').textContent = currentChatSendChannel === 'public'
-      ? chatErrorText(chatCapabilities?.publicText?.reason)
+    $('#chatStatus').textContent = ['public', 'party'].includes(currentChatSendChannel)
+      ? chatErrorText(chatCapabilities?.[`${currentChatSendChannel}Text`]?.reason)
       : '此頻道尚未開放，請改用一般頻道';
 }
 function selectChatSendChannel(channel) {

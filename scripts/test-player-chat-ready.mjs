@@ -64,7 +64,7 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
   const stubs = {
     els, env: { authenticated, name },
     $: (selector) => els[selector], show() {},
-    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般' }, private: { label: '密語', target: true } },
+    chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般' }, private: { label: '密語', target: true }, party: { label: '隊伍' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
     renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
@@ -167,6 +167,26 @@ await check('send_while_not_ready_rejected_without_request', async () => {
   await h.run.submit({ preventDefault() {} });
   assert.equal(h.calls.length, 0);
   assert.equal(h.els['#chatInput'].value, 'hello');
+});
+// G8L-240: party follows its own server capability; closed until Native receipts exist.
+await check('party_channel_follows_party_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('party');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async (url, options) => url === '/api/social' && options
+    ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
+    : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, partyText: { outbound: true, inbound: true, reason: null } } };
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.match(h.els['#chatStatus'].textContent, /同隊/);
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'party hi';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(JSON.parse(h.calls[0].options.body).channel, 'party');
 });
 await check('send_posts_session_bound_command_without_identity', async () => {
   const h = harness();
