@@ -1,3 +1,7 @@
+## 2026-10-15T12:53:39+08:00 MERGE RESULT G8L-203 Web PR #134 (terminal-arpg) paperdoll shadow: MERGED as 231cccad (PR head 8c8530b7); Web main is now 231cccad. Verified via GitHub connector.
+- Closes MERGE START 77b1fd37 and the earlier START 1c92f107.
+- No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:52:27+08:00 MERGE START G8L-203 Web PR #134 (terminal-arpg) paperdoll shadow
 - Head 8c8530b7 (fix/G8L-203-paperdoll-shadow) = previous head 35025e9d + merge of main 945137f8; auto-merged with no conflicts (index.html cache-bust lines only). Structure budget PASS, test-player-chat-ready 18/18. Trivial merge, so no delta review.
 - Supersedes MERGE START 1c92f107 / Linear eeaca523 (12:15). Rule: scale = min(4, largest fit), may drop to 1x, never crop the character.
