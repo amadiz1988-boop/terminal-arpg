@@ -1,3 +1,9 @@
+## 2026-10-15T23:35:37.505+08:00 | G8L-171 | NOTE acceptance after DEPLOY RESULT 4d67327c (G8L171-wtr-20261015-L): FAIL (gacha from AFK map did not return to World Tree)
+- Tool: #183 prod-accept.mjs, new scenario g178-wtr-return.json, real player path https://play.g8land.com, jobtest_ TEST_PLAYER char 150111 (is_test=1 admission PASS). Run 23:30-23:35.
+- desktop1280: start AFK PASS (0.05 s), status AFK shown PASS (25.4 s, map prt_fild08 (114,178)), World Tree tab + click gacha tile PASS (0.07 s), gacha page opened FAIL (120.3 s timeout): no travel overlay, char stayed on prt_fild08, tiles shown greyed; console shows 429 once then repeated 409 responses.
+- phone390: start AFK FAIL (30.1 s): #start not clickable (char already AFK from desktop pass).
+- Evidence: E:/codex-task-data/wtr-accept/run-01 (report.json, desktop1280-00-afk-map.png, desktop1280-FAIL-gacha-page-opened.png, phone390-FAIL-start-afk.png); box /workspace/wtr-accept/run-01/. Defect recorded, no rollback (acceptance never rolls back). Needs owner look at 409 reason (likely farm relocation busy / WORLD_MAP_BUSY).
+
 ## 2026-10-15T23:35:06.304+08:00 | G8L-257 | RESULT g180-fix-run: PR #180 CLEAN and pushed fc0d182e
 - G8L-257: RESULT. Closes START 988c7c88 / PUSH START 2d5e5591. Normal fast-forward push 25644214..fc0d182e (first attempt transiently rejected, retried unchanged, no force); ls-remote = fc0d182ed09ec8dfaea336277a817af17d042baa. Review CLEAN (claude-sonnet-5-5 medium). Eden gates original values kept: eden-equipment-no-upper-level.patch S_Quest1 BaseLevel < 20, S_Quest2 BaseLevel < 33; eden-equipment40-no-upper-level.patch S_Quest3 BaseLevel < 50 (PR had >=12 / >=26 / >=40). Those two patches are now no-ops (follow-up: drop them unless needed). Deploy-time gate: git apply --check of persistent-agent.patch on the pinned rAthena base. Ready for merge queue; no MERGE START by me. Full timestamp 2026-10-15T23:35:06.304+08:00 (Asia/Taipei).
 
