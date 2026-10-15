@@ -1,3 +1,8 @@
+## 2026-10-15T15:55:27+08:00 START G8L-171 stage refresh (g171-gacha-deploy-run)
+- Scope: refresh the complete prod-based staged patch set per DECISIONS 15:33-15:40, clog e7962ce9 and 686edddc. Existing prod files are copied read-only then receive only the gacha delta; preserve 601/602 and all unrelated commands. New gacha JSON/migration from d7af7b5c; existing map/char artifacts with SHA256.
+- Deliver stage/G8L171-<time>/PLAN.md plus per-file prod/staged hashes, backups planned only, order/restarts/post-check/rollback and JSON/YAML/mjs validation. RESULT target READY_TO_SWAP.
+- Boundary: staging only; STOP before any prod backup, swap, migration, prod DB write or restart. Browser acceptance owns prod; deploy serialization remains with 專案管家. No GM actions. All task files stay inside this run folder.
+
 ## 2026-10-15T15:55:16+08:00 | G8L-231 | START stage g231-stage-run
 - Scope: PROD current bytes -> run-local stage/G8L231-<time>; only Web merge 6f97c755 versus first parent, exactly four restart-map deploy files. Stop on any non-clean hunk; no prod-only hand merge.
 - Verify staged PowerShell parse and g217-map-restart-mock where runnable. Deliver PLAN.md with hashes, backup paths, swap order, RESTART-LOCK, post-restart checks and rollback; RESULT.md records every clog and Linear id.
