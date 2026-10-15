@@ -1,3 +1,6 @@
+## 2026-10-15T15:52:54+08:00 NOTE G8L-251 後續：跨 map-server 公會回條 recipients 可能列入 BG 中的遠端成員
+- Native #37（e0469db1）的 pa-guild-chat-v1 recipients 會列入其他 map-server 上 online 的公會成員；若該成員正在戰場（BG），對方 map-server 依 GUILD_NOBG 不會送達，但仍被列為收件人（本地無法得知遠端 bg_id）。來源：Sonnet 複審 L1。後續可在 PublicChatNativeContract.md 明載，或改由送達端回報。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:52:46+08:00 NOTE G8L-251 Web PR #148 MERGE RESULT 重複
 - #148 有兩筆 MERGE RESULT：925a6b3c 與 130d6a07。130d6a07 是 925a6b3c 的重複，請忽略 130d6a07。舊條目不改。Runner: Grok Bot executor subagent。
 
