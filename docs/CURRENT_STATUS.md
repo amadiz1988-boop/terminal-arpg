@@ -22,6 +22,10 @@ Production、合併、部署、DDL、restart、live/Browser 均未執行；兩 P
 ## 2026-10-14 G8L-105 本機 CI 的 gameplay 分支回歸
 
 Web PR #62 的本機完整 KRM CI 首輪 495 pass／2 fail／1 skip。兩個測試將目前 checkout 固定視為 tooling-only，對 Zeny 的三個 gameplay 檔案產生誤判。成功 rehearsal 改用既有 temp Git fixture 的真實 pin..HEAD；目前 checkout 測試依真實 diff 驗證正確結果，含 gameplay 時仍斷言 Native/tooling continuation 消費端拒絕。原 production 邊界、self-check pin、allowlist 及 runtime 程式保持相同。驗證與逐命令雜湊見 local-ci-run/evidence；不合併、不部署，live／Browser 與玩家體驗量測 NOT_RUN／NOT_MEASURED。
+## 2026-10-15 G8L-235 轉蛋 adapter 來源候選
+
+`/api/gacha` GET 與 queue admission 接入 Native `persistent_agent_live_gacha`，核身分、revision、generation、SQL 時鐘 freshness 與台灣週界。Native 補 draw／redeem 准入；Web 單抽／十連各自沿 Native 判斷。DRAW CONFIRMED 與原 UUID／payload、扣幣／週計數／generation 不變式和完整 Native inventory 增量一致後，才清 pending、刷新錢包並呈現原 reveal 結果。測試包含生產 Native helper 輸出與 Web 契約交叉核對。本項仍為 source candidate，未合併、未部署、未執行 DB 或旗標變更；真實 Player／Browser／Production 驗收未執行。
+
 ## 2026-10-15 G8L-230 音量遷移部分失敗重跑修正
 
 一次性音量 UPDATE 以 sound 欄位定義判斷，接著依序 guarded ALTER sound、music。sound 成功、music 失敗後重跑會略過 UPDATE，保留玩家刻意設定的 40/70。離線測試執行實際啟動片段，涵蓋部分失敗重跑、舊預設、全新與已完成狀態的兩次執行；工具登記為 `g230-guarded-volume-migration`。本批限來源修正與離線驗證，正式 DB、服務、部署與玩家驗收未執行。

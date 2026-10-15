@@ -51,14 +51,13 @@ function fixture() {
     rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/i,
     worldTree: { ownsAction: () => false }, isKafraAction: () => false,
     runtimeMode: 'isolated-test', recordRolloutEvent: async () => {},
-    parseOwnershipCommandRow: (out) => { if (!out) return null; const r = out.split('\t'); return {
-      commandId: r[0], charId: Number(r[1]), action: r[2], expectedRevision: Number(r[3]),
-      status: r[4], reasonCode: r[5] || null, resultingRevision: r[6] ? Number(r[6]) : null, confirmedAt: r[8] || null,
-    }; },
+    parseOwnershipCommandRow: runInNewContext(section('function parseOwnershipCommandRow(', 'async function getOwnershipStatus(') + ';parseOwnershipCommandRow'),
     jobChangeReaders: { readLive: async () => live },
     readGachaEntry: async (viewer, readLive) => { admissions++; return readGachaEntry(viewer, readLive, {
       enabled: true, readNative: async () => ({ available: nativeAvailable, charId: Number(viewer.characterId),
-        accountId: Number(viewer.accountId), admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])) }),
+        accountId: Number(viewer.accountId), revision: 7, inventoryGeneration: 9,
+        admission: Object.fromEntries(gacha.GACHA_ACTIONS.map(a => [a, true])),
+        machines: { refine: { admission: { '1': true, '10': true } } } }),
     }); },
   };
   const functions = runInNewContext(`(function() { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
@@ -178,7 +177,7 @@ test('client retains UUID/payload through timeout and reload; validates rejectio
   const saved = new Map(), sent = [];
   const storage = { getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k) };
   const deps = { storage, newId: randomUUID, request: async (url, options) => { sent.push(JSON.parse(options.body)); throw Error('timeout'); } };
-  const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_draw: true } } };
+  const entry = { available: true, charId: account.characterId, native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } };
   const body = draw(); delete body.commandId; delete body.expectedRevision;
   const c = createGachaClient(deps); await assert.rejects(c.submit('draw', entry, body), /timeout/);
   const retry = createGachaClient(deps); await assert.rejects(retry.submit('draw', entry, body), /timeout/);
@@ -258,6 +257,20 @@ test('ACCEPTED/UNCERTAIN intent receipt parses as pending, never success; contex
   const command = { commandId: r.commandId, charId: r.charId, resultingRevision: 77, status: 'ACCEPTED', action: 'service_gacha_redeem' };
   assert.deepEqual(gacha.parseGachaReceipt(r, { command, account }), r);
   assert.equal(gacha.parseGachaReceipt(r, { command: { ...command, status: 'CONFIRMED' }, account }), null);
+});
+
+test('actual command row parser attaches Native ACCEPTED null revision and CONFIRMED null reason receipts', async () => {
+  for (const status of ['ACCEPTED', 'CONFIRMED']) {
+    const f = fixture(), r = redeemReceipt(status, 'storage', { reason: status === 'ACCEPTED' ? 'GACHA_EXECUTING' : 'OK' });
+    f.rows.set(r.commandId, { commandId: r.commandId, charId: r.charId, action: 'service_gacha_redeem',
+      expectedRevision: 77, status, reasonCode: status === 'CONFIRMED' ? null : 'GACHA_EXECUTING',
+      resultingRevision: status === 'CONFIRMED' ? 77 : null,
+      confirmedAt: status === 'CONFIRMED' ? '2026-10-15T00:00:00Z' : null, receipt: r });
+    const value = await f.getOwnershipCommand(account, r.charId, r.commandId);
+    assert.equal(value.resultingRevision, status === 'CONFIRMED' ? 77 : null);
+    assert.equal(value.reasonCode, status === 'CONFIRMED' ? null : 'GACHA_EXECUTING');
+    assert.deepEqual(value.receipt, r);
+  }
 });
 
 test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without retry', async () => {
@@ -374,7 +387,7 @@ function appHarness(client, liveEntry) {
     assert.ok(a >= 0 && b > a); return appSource.slice(a, b);
   };
   return runInNewContext(`(() => {
-    let busy = false, transactionMessage = '';
+    let busy = false, revealOpen = false, transactionMessage = '';
     ${part('const canTransact =', 'const save =')}
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
@@ -382,7 +395,7 @@ function appHarness(client, liveEntry) {
     refreshEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
-  native: { revision: 7, admission: { service_gacha_draw: true } } });
+  native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } });
 const pageStorage = () => {
   const saved = new Map();
   return { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) };

@@ -29,6 +29,9 @@ jobs:
       - name: Player protocol tooling (offline)
         run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
+      - name: Gacha adapter and transaction contracts (offline)
+        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
+
       - name: KRM tests
         # Windows-only tests are skipped by exact test name so the rest of each
         # file still runs on Linux:

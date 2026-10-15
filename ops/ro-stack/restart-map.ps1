@@ -25,7 +25,9 @@ $receiptPath=Join-Path $logs ($EvidenceName+'-'+[guid]::NewGuid().ToString('N')+
 $info=[ordered]@{time_taiwan=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o');action=$Action;task=$taskName;forced_termination=$false;secrets_read=$false;ready=$false;budget_exceeded=$false;phases=[ordered]@{};milestones=[ordered]@{};recovery='NOT_NEEDED'}
 function Invoke-Phase([string]$Name,[scriptblock]$Body){Invoke-MapPhase -Name $Name -Receipt $info -TimeoutMilliseconds $budget -Body $Body}
 function Request-MapSignal($Process,[switch]$ProbeOnly){
-  $signalTask=New-MapSignalTask -HelperPath $helper -TargetPid $Process.ProcessId -ExpectedPath $mapExe -CreationTicks (([datetime]$Process.CreationDate).ToUniversalTime().Ticks) -LogsRoot $logs -ProbeOnly:$ProbeOnly -DeadlineUtcTicks ([datetime]::UtcNow.AddMilliseconds($budget).Ticks)
+  $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+  Assert-MapTask -Task $task -LauncherPath $launcher
+  $signalTask=New-MapSignalTask -HelperPath $helper -TargetPid $Process.ProcessId -ExpectedPath $mapExe -CreationTicks (([datetime]$Process.CreationDate).ToUniversalTime().Ticks) -LogsRoot $logs -Principal $task.Principal -ProbeOnly:$ProbeOnly -DeadlineUtcTicks ([datetime]::UtcNow.AddMilliseconds($budget).Ticks)
   $signalTasks.Add($signalTask)
   Start-ScheduledTask -TaskName $signalTask.name -ErrorAction Stop
   Wait-MapSignalResult -SignalTask $signalTask -TargetPid $Process.ProcessId -CreationTicks (([datetime]$Process.CreationDate).ToUniversalTime().Ticks) -ProbeOnly:$ProbeOnly -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $budget
@@ -68,7 +70,7 @@ try {
     [IO.File]::Copy((Resolve-Path -LiteralPath $CandidatePath).Path,$staged,$false)
     if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
   }
-  # Real AttachConsole/isolation probe from SYSTEM/session 0, without a signal.
+  # Real AttachConsole/isolation probe under the existing task identity/session 0.
   $info.console_probe=Invoke-Phase 'console_probe' {param($pw);Request-MapSignal $old -ProbeOnly}
   $watch.Start()
   Invoke-Phase 'signal' {
