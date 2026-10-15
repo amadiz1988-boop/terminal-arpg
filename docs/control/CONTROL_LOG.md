@@ -1,3 +1,10 @@
+## 2026-10-15T20:33:42.694625+08:00 | G8L-274 | START g-standby-fix-run G8L-274-B
+
+G8L-274: START g-standby-fix-run G8L-274-B. Three standby/supply fixes under G8L-274 as 274-B per 專案管家 20:33 (b). (1) Web: NAVIGATING + active M1 supply stage => 補給中. (2) Butterfly wing: Web stop_farm before item 602 so standby + 玩家狩獵 enabled. (3) Idle 玩家狩獵 must send start_farm. Own branch from origin/main (e.g. fix/G8L-274-B-standby-supply) and own PR; do NOT push to #45 fix/G8L-274-afk-life-logging or Web #174. Web-first; Native only if unavoidable. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no DB write.
+
+Model: gpt-6.1-sol ultra; review claude-sonnet-5-5 medium. Effort: ultra. Start time: 2026-10-15T20:33:42.694625+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g-standby-fix-run
+
 ## 2026-10-15T20:29:21.275362+08:00 | G8L-273 | NOTE standby-supply check
 
 G8L-273/G8L-274: NOTE 補給中判定與待機入口調查（專案管家 20:12）。唯讀；未改碼、未寫 DB、未部署、未重啟。
