@@ -1,3 +1,10 @@
+## 2026-10-15T12:10:00+08:00 RESULT G8L-250 READY_TO_MERGE（Native 分支已推，PR 排隊未開）
+- Branch: Native feat/G8L-250-party-chat-receipt（ghost-island-rathena），head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4（off main bfeb1d9b），遠端 SHA 已核對。social_party 成功後經 persistent_agent_state_confirm_command_result 寫 pa-party-chat-v1 回條，欄位與 Web 96576ce3 parsePublicChatReceipt 逐一相符；拒絕路徑 PARTY_MEMBERSHIP_OR_NATIVE_REJECT 不變。
+- Coder: claude-opus-5-5 medium（2 輪）；Review: fresh-context claude-sonnet-5-5 medium，r1 CHANGES_REQUESTED（缺 PROD 實測計畫）→ r2 VERDICT CLEAN（Low：recipients 只含本 map-server 上 sd 存在的成員，跨 map-server 與離線 agent 待實測確認）。
+- 本機 CI：test-party-chat-observation PASS(18)、test-public-chat-observation PASS(20)（main 上原本編譯失敗 C3861 result_changed，既有問題）；native-build.ps1 rAthena.sln Release x64 成功（持鎖、/nodeReuse:false）。Web 未改，PARTY_CHAT_NATIVE_RECEIPT 維持 false。
+- Native 實機測試 NOT_RUN（G8L-237 取消；PROD 實測需 Codex 移除 runtime-sentinel 並經使用者確認）。PROD 實測計畫（is_test 角色 A/B 同隊、C 外人、D 無隊，每步附回滾）在 E:\codex-task-data\g186-all\g250\code\REPORT.md。
+- 衝突提醒：G8L-239/241/251 的 Native 分支也改 process_social_command 與回條區塊，後合者需手動解衝突。PR 未開：依序排在 G8L-243/203/242/240/187 之後。Runner: Grok Bot executor subagent（default effort）。未合併、未部署。
+
 ## 2026-10-15 12:07 | G8L-103 | 註冊速率限制改上限 上線 RESULT
 - 部署 id：G8L103-reg-ratelimit-20261015-1206-v2；成功，未回滾
 - dashboard.mjs 7825714E…438151 → 742C5462…8272A0；備份 ro-stack\deploy-backups\G8L103-reg-ratelimit-20261015-1206-v2\prev\
