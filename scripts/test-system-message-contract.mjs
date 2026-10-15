@@ -125,7 +125,8 @@ await check('route_uses_social_feed_without_breaking_chat', () => {
 });
 await check('frontend_renders_system_rows_as_text', async () => {
   const app = (await readFile('ops/ro-stack/dashboard/app.js', 'utf8')).replace(/\r\n/g, '\n');
-  assert.match(app, /system: \{ label: '系統訊息', readonly: true \}/);
+  // #135 moved the channel table out of app.js.
+  assert.match((await readFile('ops/ro-stack/dashboard/chat-channels.js', 'utf8')).replace(/\r\n/g, '\n'), /system: \{ label: '系統訊息', readonly: true \}/);
   assert.match(app, /const query = socialCursor === null \? '' : `\?cursor=\$\{socialCursor\}`/);
   const node = app.slice(app.indexOf('function socialNode('), app.indexOf('function isInternalChatEvent('));
   assert.match(node, /message\.textContent = entry\.message;/);

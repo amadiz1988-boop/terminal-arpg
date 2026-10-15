@@ -10,6 +10,8 @@
     font-family: -apple-system, 'SF Pro Text', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   }
   body.nav-sheet-mode:not(.nav-sheet-open) #game .tabs > button:not(.nav-primary):not(.nav-more-button) { display: none !important; }
+  /* G8L-243: the floating bar would cover the chat input above the on-screen keyboard. */
+  body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
   body.nav-sheet-mode #game .tabs > .nav-more-button { order: 99; }
   /* G8L-108 bar order: 掛機, 世界樹, 道具, 裝備, then the rest inside 更多. */
   body.nav-sheet-mode #game .tabs > button:not(.nav-more-button) { order: 10; }

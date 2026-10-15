@@ -1,12 +1,32 @@
-// G8L-71 authoritative Player public chat. Pure rules shared by the Dashboard
-// route and tests. Outbound: one session-bound social_public PA command.
-// Inbound: only Native-confirmed receipts that rAthena addressed to the viewer.
+// G8L-71 authoritative Player chat (public; party per G8L-240). Pure rules shared
+// by the Dashboard route and tests. Outbound: one session-bound social_* PA
+// command. Inbound: only Native-confirmed receipts that rAthena addressed to the viewer.
 export const PUBLIC_CHAT_ACTION = 'social_public';
 export const PUBLIC_CHAT_RECEIPT_SCHEMA = 'pa-public-chat-v1';
 export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
 export const PUBLIC_CHAT_MAX_CHARS = 80;
 export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
+// G8L-240 party text. Native already executes social_party through
+// party_send_message, but confirms it without a receipt naming the members
+// rAthena addressed, so Web cannot prove party-only visibility. Party stays
+// fail-closed until Native writes PARTY_CHAT_RECEIPT_SCHEMA results.
+export const PARTY_CHAT_ACTION = 'social_party';
+export const PARTY_CHAT_RECEIPT_SCHEMA = 'pa-party-chat-v1';
+export const PARTY_CHAT_NATIVE_RECEIPT = false;
+const chatChannels = Object.freeze({
+  public: { action: PUBLIC_CHAT_ACTION, schema: PUBLIC_CHAT_RECEIPT_SCHEMA,
+    authority: 'rathena.clif_GlobalMessage', scopes: ['area', 'chat_room'] },
+  party: { action: PARTY_CHAT_ACTION, schema: PARTY_CHAT_RECEIPT_SCHEMA,
+    authority: 'rathena.party_send_message', scopes: ['party'] },
+});
+// Server-constructed chat PA actions (never accepted from request JSON).
+export const CHAT_ACTIONS = new Set(Object.values(chatChannels).map((entry) => entry.action));
+const channelByAction = new Map(Object.entries(chatChannels).map(([channel, entry]) => [entry.action, channel]));
+// Actions whose confirmed receipts the feed reads; party joins only with Native receipts.
+export function enabledChatActions(partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  return partyReceipt ? [PUBLIC_CHAT_ACTION, PARTY_CHAT_ACTION] : [PUBLIC_CHAT_ACTION];
+}
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identityFields = ['accountId', 'account', 'charId', 'characterId', 'char', 'actor', 'sender', 'senderCharId'];
 
@@ -18,14 +38,15 @@ export class PublicChatError extends Error {
   }
 }
 
-export function normalizePublicChatRequest(body, newCommandId) {
+export function normalizePublicChatRequest(body, newCommandId, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
   // rejected outright instead of silently ignored.
   if (identityFields.some((key) => Object.hasOwn(body, key)))
     throw new PublicChatError(422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
-  if (body.action !== 'chat' || (body.channel ?? 'public') !== 'public')
+  const channel = body.channel ?? 'public';
+  if (body.action !== 'chat' || !enabledChatActions(partyReceipt).includes(chatChannels[channel]?.action))
     throw new PublicChatError(501, 'CAPABILITY_NOT_NATIVE');
   const message = String(body.message ?? '').trim();
   if (!message) throw new PublicChatError(422, 'CHAT_MESSAGE_EMPTY');
@@ -38,7 +59,8 @@ export function normalizePublicChatRequest(body, newCommandId) {
   const supplied = body.commandId === undefined ? null : String(body.commandId).toLowerCase();
   if (supplied !== null && !commandIdPattern.test(supplied))
     throw new PublicChatError(422, 'invalid_command_id');
-  return { message, commandId: supplied ?? String(newCommandId()).toLowerCase() };
+  return { message, commandId: supplied ?? String(newCommandId()).toLowerCase(), channel,
+    action: chatChannels[channel].action };
 }
 
 // Outbound is ready only for this session's own resident SERVER_AGENT
@@ -56,21 +78,28 @@ export function publicChatCapability({ accountId, charId, stateRow, liveStatus }
     return { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' };
   return { outbound: true, reason: null };
 }
+// Party needs the same resident actor plus Native party receipts (both directions).
+export function partyChatCapability(input, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  if (!partyReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
+  return { ...publicChatCapability(input), inbound: true };
+}
 
 function positiveInteger(value) {
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
-// Row: command_id, char_id, confirmed_at ms, decoded result_json text.
-export function parsePublicChatReceipt([commandId, charId, at, receiptText]) {
+// Row: command_id, char_id, confirmed_at ms, decoded result_json text, PA action.
+// The receipt schema must match the confirmed action's channel.
+export function parsePublicChatReceipt([commandId, charId, at, receiptText, action = PUBLIC_CHAT_ACTION]) {
   const sender = positiveInteger(charId), when = positiveInteger(at);
-  if (!commandIdPattern.test(String(commandId ?? '')) || !sender || !when) return null;
+  const channel = channelByAction.get(action), rules = chatChannels[channel];
+  if (!rules || !commandIdPattern.test(String(commandId ?? '')) || !sender || !when) return null;
   let receipt;
   try { receipt = JSON.parse(receiptText); } catch { return null; }
-  if (receipt?.schema !== PUBLIC_CHAT_RECEIPT_SCHEMA || receipt.channel !== 'public' ||
-      !['area', 'chat_room'].includes(receipt.scope) ||
-      receipt.authority !== 'rathena.clif_GlobalMessage' ||
+  if (receipt?.schema !== rules.schema || receipt.channel !== channel ||
+      !rules.scopes.includes(receipt.scope) || receipt.authority !== rules.authority ||
+      (channel === 'party' && !positiveInteger(receipt.partyId)) ||
       positiveInteger(receipt.charId) !== sender || !positiveInteger(receipt.accountId) ||
       typeof receipt.sender !== 'string' || !receipt.sender ||
       typeof receipt.map !== 'string' || !/^[a-z0-9_@-]{1,31}$/i.test(receipt.map) ||
@@ -78,7 +107,7 @@ export function parsePublicChatReceipt([commandId, charId, at, receiptText]) {
       !Array.isArray(receipt.recipients) || !receipt.recipients.every((id) => positiveInteger(id)))
     return null;
   return {
-    commandId: String(commandId), senderCharId: sender, sender: receipt.sender,
+    commandId: String(commandId), channel, senderCharId: sender, sender: receipt.sender,
     map: receipt.map, message: receipt.message, at: when, scope: receipt.scope,
     recipients: new Set(receipt.recipients.map(Number)),
   };
@@ -88,7 +117,8 @@ export function publicChatVisible(event, viewerCharId) {
   const viewer = Number(viewerCharId);
   if (!event || !positiveInteger(viewer)) return false;
   if (event.senderCharId === viewer) return true;
-  return event.scope === 'area' && event.recipients.has(viewer);
+  // Area chat and party chat reach only the characters rAthena addressed.
+  return ['area', 'party'].includes(event.scope) && event.recipients.has(viewer);
 }
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
@@ -107,11 +137,13 @@ export function decodePublicChatCursor(text) {
 
 // Bounded, deduplicated, ordered inbox for one viewer. Browser output never
 // includes the recipient list or any other character's identity.
-export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT) {
+export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT,
+  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
   const seen = new Set(), visible = [];
   for (const row of rows) {
     const event = parsePublicChatReceipt(row);
-    if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId)) continue;
+    if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId) ||
+        !enabledChatActions(partyReceipt).includes(chatChannels[event.channel].action)) continue;
     seen.add(event.commandId);
     visible.push(event);
   }
@@ -125,7 +157,7 @@ export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUB
     reset: !cursor,
     cursor: last ? encodePublicChatCursor(last) : (cursor ? String(cursorText) : PUBLIC_CHAT_EMPTY_CURSOR),
     events: selected.map((event) => ({
-      type: 'chat', channel: 'public', sender: event.sender, message: event.message,
+      type: 'chat', channel: event.channel, sender: event.sender, message: event.message,
       at: event.at, commandId: event.commandId, map: event.map,
       own: event.senderCharId === Number(viewerCharId),
     })),
