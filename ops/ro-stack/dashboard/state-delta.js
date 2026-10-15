@@ -114,6 +114,7 @@
         }
         if (type !== 'delta') return 'ignored';
         if (epoch === null) return 'wait';
+        if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
         if (data.epoch !== epoch) { epoch = null; last = 0; reconnect(null); return 'epoch'; }
         if (data.seq <= last) return 'dup';
         if (data.seq > last + 1) { reconnect(lastId()); return 'gap'; }

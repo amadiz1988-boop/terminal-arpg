@@ -41,6 +41,7 @@ export class StateSseRollout {
 }
 
 const SAFETY_NET_OFF_MS = 500;
+const MAX_TAKEN_CHARACTERS = 512;
 
 // Timestamps change on every read; they must not count as a state change.
 const VOLATILE_KEYS = new Set(['ageMs', 'freshness', 'updatedAt', 'authoritativeAt', 'generatedAt', 'serverTime']);
@@ -149,22 +150,24 @@ export class StateSseBroker {
         this.rejectTaken(response, characterId, headers);
         return false;
       }
-      // Same node: newest connection wins, immediately (the hub only matters for other nodes).
-      for (const viewer of [...this.viewers])
-        if (viewer.optIn && viewer.characterId === characterId) this.takeFrom(viewer, token);
     } else token = null;
     // A last id from another character is no basis for a replay.
     if (lastCid !== null && lastCid !== undefined && lastCid !== '' && Number(lastCid) !== characterId) lastEventId = null;
-    const sameAccount = [...this.viewers].filter((viewer) => viewer.accountId === Number(accountId)).length;
+    // The limits are judged before anything is taken over: a 429 must not cost the old window its character.
+    // The opt-in viewers this one would replace do not count.
+    const replaced = (viewer) => optIn && viewer.optIn && viewer.characterId === characterId;
+    const sameAccount = [...this.viewers].filter((viewer) => viewer.accountId === Number(accountId) && !replaced(viewer)).length;
     const error =
       sameAccount >= this.maximumViewersPerAccount ? 'state_stream_account_limit'
-        : this.viewers.size >= this.maximumViewers ? 'state_stream_global_limit' : null;
+        : [...this.viewers].filter((viewer) => !replaced(viewer)).length >= this.maximumViewers ? 'state_stream_global_limit' : null;
     if (error) {
       this.metrics.rejected += 1;
       response.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30', ...headers });
       response.end(JSON.stringify({ error }));
       return false;
     }
+    // Same node: newest connection wins, immediately (the hub only matters for other nodes).
+    if (optIn) for (const viewer of [...this.viewers]) if (replaced(viewer)) this.takeFrom(viewer, token);
     response.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-store',
@@ -217,6 +220,8 @@ export class StateSseBroker {
     if (!tokens) this.taken.set(characterId, (tokens = new Map()));
     tokens.set(token, now + this.takenTtlMs);
     while (tokens.size > 8) tokens.delete(tokens.keys().next().value);
+    // Global cap: oldest-inserted characters go first (a dropped entry only loses the `taken` answer to a late resume).
+    while (this.taken.size > MAX_TAKEN_CHARACTERS) this.taken.delete(this.taken.keys().next().value);
   }
 
   takenFrame(characterId) {
@@ -362,7 +367,8 @@ export class StateSseBroker {
         const now = this.clock();
         this.sweepStale(now);
         for (const viewer of [...this.viewers]) {
-          const mirror = viewer.delta ? this.relay.mirror(viewer.characterId) : null;
+          // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
+          const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           if (now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0) && !viewer.congested) {
             try { viewer.response.write(heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }

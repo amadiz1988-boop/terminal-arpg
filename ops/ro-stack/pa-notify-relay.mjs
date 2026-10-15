@@ -24,8 +24,11 @@ export class TcpHubTransport {
   constructor({
     host = '127.0.0.1', port, connect = netConnect, random = Math.random,
     setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
+    clock = Date.now, setTicker = setInterval, clearTicker = clearInterval, pingMs = 5_000, silenceMs = 15_000,
   }) {
-    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs });
+    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs });
+    this.ticker = null;
+    this.lastRxAt = 0;
     this.subscriptions = new Map(); // characterId -> token of the current holder on this node
     this.eventListeners = new Set();
     this.stateListeners = new Set();
@@ -36,7 +39,7 @@ export class TcpHubTransport {
     this.timer = null;
     this.stopped = true;
     this.buffer = '';
-    this.metrics = { reconnects: 0, connects: 0, badLines: 0 };
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0 };
   }
 
   onEvent(listener) { this.eventListeners.add(listener); }
@@ -91,15 +94,18 @@ export class TcpHubTransport {
       this.connected = true;
       this.attempt = 0;
       this.buffer = '';
+      this.lastRxAt = this.clock();
+      this.startPing(socket);
       this.metrics.connects += 1;
       // The hub answers every SUB/RESUME with a full event, so reconnect re-syncs by itself.
       // RESUME, not SUB: another node may have taken the character over while the hub was away.
       for (const [id, token] of this.subscriptions) this.send(subLine(token ? 'RESUME' : 'SUB', id, token));
       this.emitState(true);
     });
-    socket.on('data', (chunk) => this.feed(String(chunk)));
+    socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
     const lost = () => {
       if (this.socket !== socket) return;
+      this.stopPing();
       this.socket = null;
       const wasConnected = this.connected;
       this.connected = false;
@@ -108,6 +114,29 @@ export class TcpHubTransport {
     };
     socket.on('error', () => {});
     socket.on('close', lost);
+  }
+
+  // The hub drops a node after 15 s of upstream silence, so PING every pingMs; no downlink (PONG counts)
+  // for silenceMs means the hub is gone or half-open: destroy the socket and let the backoff reconnect re-SUB.
+  startPing(socket) {
+    this.stopPing();
+    this.ticker = this.setTicker(() => {
+      if (this.socket !== socket || !this.connected) return this.stopPing();
+      if (this.clock() - this.lastRxAt > this.silenceMs) {
+        this.metrics.silenceResets += 1;
+        try { socket.destroy(); } catch {}
+        socket.emit?.('close');
+        return;
+      }
+      this.metrics.pings += 1;
+      this.send('PING');
+    }, this.pingMs);
+    this.ticker?.unref?.();
+  }
+
+  stopPing() {
+    if (this.ticker) this.clearTicker(this.ticker);
+    this.ticker = null;
   }
 
   scheduleReconnect() {
@@ -129,6 +158,7 @@ export class TcpHubTransport {
   }
 
   destroySocket() {
+    this.stopPing();
     const socket = this.socket;
     this.socket = null;
     const wasConnected = this.connected;
@@ -146,6 +176,7 @@ export class TcpHubTransport {
       const line = this.buffer.slice(0, index).replace(/\r$/, '');
       this.buffer = this.buffer.slice(index + 1);
       if (!line) continue;
+      if (line === 'PONG') continue;
       const taken = /^TAKEN (\d+) ([A-Za-z0-9_-]{8,64})$/.exec(line);
       if (taken) { for (const listener of this.takenListeners) listener({ cid: Number(taken[1]), token: taken[2] }); continue; }
       if (!line.startsWith(WIRE_EVENT_PREFIX)) { this.metrics.badLines += 1; continue; }
@@ -260,10 +291,20 @@ export class PaNotifyRelay {
     this.requestSnapshot(channel.cid);
   }
 
+  // The character left the map-server: nothing to mirror until the hub sends a full again.
+  handleGone(channel, event) {
+    this.metrics.events += 1;
+    channel.awaitingFull = true;
+    channel.ring = [];
+    if (channel.epoch === event.epoch && Number.isSafeInteger(event.seq) && event.seq > channel.seq) channel.seq = event.seq;
+    this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected: null, got: event.seq ?? null, reason: 'gone' });
+  }
+
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
     const valid = channel && event.v === 1 && typeof event.epoch === 'string' && event.epoch &&
       Number.isSafeInteger(event.seq) && event.seq >= 0 && isObject(event.f) && (event.t === 'full' || event.t === 'delta');
+    if (channel && event.v === 1 && event.t === 'gone' && typeof event.epoch === 'string' && event.epoch) { this.handleGone(channel, event); return; }
     if (!valid) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const now = this.clock();
