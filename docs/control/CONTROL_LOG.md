@@ -1,3 +1,7 @@
+## 2026-10-16T02:58:50.230+08:00 | G8L-211 | START g211-slow-fix (dashboard 變慢調查 + PR #200 靜態修正)
+
+G8L-211: START g211-slow-fix。調查 dashboard 整組上線後變慢。目前證據：DB 不是原因（dashboard 8 條連線都 Sleep t=0，Innodb_row_lock_waits=0，Slow_queries=0），Cloudflare 也不是（本機直連 127.0.0.1:8788 帶登入 session 一樣慢：/api/state 697–2141 ms，/api/config 4–784 ms）。/api/internal/health：event loop lag p95 379 ms／max 413 ms，DB 查詢 50/s、錯誤 8435/110558（7.6%），combat p50 408 ms，quest p50 1773 ms。原因在 dashboard 主執行緒被同步工作卡住，還沒找到是哪個檔案；dashboard-db.mjs 的 release 路徑檢查過沒有漏，所以不換它。PR #200（只改 app.js、hunt-settings.js 靜態檔）：hunt-settings 圖示改用 capture error listener 取代被 CSP 擋的 inline onerror；選角按鈕不再等 paperdoll PNG。不重啟 dashboard。Time: 2026-10-16T02:58:50.230+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:57:47.901+08:00 | G8L-257 | START d1-build-f798607 + g257-costume150111
 
 G8L-257: START d1-build-f798607 與 g257-costume150111。Native main f798607 已接受 AUCTION（persistent_agent.cpp:9149 service_entry_kind_valid），不需新 PR。(1) d1-build-f798607：Codex v0.162.1 gpt-6.1-sol medium（hidden）在 worktree d1-build-f798607 建 map+char（同一 build），出 build.json 供 d1-group-deploy.ps1；不部署。(2) g257-costume150111：Codex gpt-6.1-sol medium 以 test-fixture 給 150111（is_test=1）20516、20521、轉蛋代幣，1280/390 試穿／穿脫／抽一次＋X 回世界樹；不碰 150075。D1 部署另寫 DEPLOY START，與 dashboard 重啟錯開。Start time: 2026-10-16T02:57:47.901+08:00 (Asia/Taipei)。
