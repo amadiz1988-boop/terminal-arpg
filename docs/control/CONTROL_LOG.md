@@ -1,3 +1,13 @@
+## 2026-10-15T15:00:33+08:00 | G8L-260 | MERGE START g-starter-kit-run
+
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/149 已開，open、merged=false、mergeable=true。分支 feat/G8L-260-starter-kit，exact HEAD=ce022585f11897c243c32ce8e7ea35bdbd3bd238，base main=2f682e096d9f14a86543c8ac88150de5efc2cc9b。PUSH START control-log=a81d01c64ea2c37dc18c326505a65c3c7bb9a462，已推送並同文同步Linear（62ad6f5e-16e0-42e5-9ccc-375d5324134d），之後一般push成功，遠端exact SHA相同。
+
+最終規格：新創初心者 Zeny 8,888；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8。沿用現有Web創角SQL與inventory.equip，既有角色零補發；保留既有券標記，無migration。正式機來源、遊戲玩法conf與裝備位元的唯讀證據列於 C:/Users/Administrator/.codex/worktrees/g-starter-kit-run/RESULT.md。
+
+fresh context claude-sonnet-5-5 effort=medium（Claude Code、實際modelUsage已核、session=531f591d-5bb5-426c-b382-78f3188018d2）複審CLEAN，四項觀察NO_FIX。創角契約67、直接掛機11、Native南門來源8、active入口、structure budget、結構測試11/11、語法及diff --check均PASS。Reviewer獨立指定測試皆exit0。線上CI非gate，完整npm test未跑，LIVE_ACCEPTANCE=NOT RUN。
+
+本窗至PR與MERGE START結束，未合併；不推main、不force push、不部署、不重啟、不寫DB，正式程式檔SHA256前後相同。後續合併由中控處理；部署排在G8L-258之後，由專案管家另行核准。本任務產品分支1條，共用control-log另計；全專案進行中分支數未確認。產品變更已全數推送，RESULT及複審證據留本次工作目錄。
+
 ## 2026-10-15 15:00:06 +08:00 | G8L-211 | RESULT patch七檔來源就緒，依最新順序等待258
 
 model=gpt-6.1-sol effort=ultra（本 run launch-v162.ps1）；run=g211-deploy-run。STATUS=STANDBY_WAIT_G258_DEPLOYMENT；DEPLOYMENT=NOT_DEPLOYED；DONE=NO。最新有效決策為 DECISIONS.md 14:55，來源整檔限制已被正式更正。
