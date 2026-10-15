@@ -162,22 +162,30 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
 
-  // Character bounds: female-swordsman-sized, typical, and a large knight-sized rig.
-  const cases = [[28, 64], [36, 80], [48, 96]];
+  // Character bounds: female-swordsman-sized, typical, a large knight-sized rig
+  // (2x in the desktop frame) and a full-width rig (1x): no 3x floor, no cropping.
+  const cases = [[28, 64], [36, 80], [48, 96], [95, 100]];
   for (const [label, width, height, mobile] of [['desktop', 1280, 900, false], ['mobile', 390, 844, true]]) {
     await open('/doll.html', width, height, mobile);
     results.doll[label] = [];
+    let frame;
     for (const [w, h] of cases) {
       const result = await evaluate(`fitCase(${w}, ${h})`);
       results.doll[label].push({ bounds: `${w}x${h}`, ...result });
-      assert(Number.isInteger(result.scale) && result.scale >= 3 && result.scale <= 4, `${label} ${w}x${h} integer scale 3..4`);
+      assert(Number.isInteger(result.scale) && result.scale >= 1 && result.scale <= 4, `${label} ${w}x${h} integer scale 1..4`);
       assert.equal(result.boxWidth, 96 * result.scale, 'uniform scale on the rig box');
       assert.equal(result.imageRendering, 'pixelated');
       const largestFit = Math.floor(Math.min(result.frame.width / w, result.frame.height / h));
-      assert.equal(result.scale, Math.max(3, Math.min(4, largestFit)), 'scale = min(4, largest fit), >= 3');
-      assert.equal(result.paperdollFit, largestFit >= 3 ? 'fit' : 'overflow');
-      if (largestFit >= 3) assert(result.inside, `${label} ${w}x${h} whole character inside frame`);
+      assert(largestFit >= 1, `${label} ${w}x${h} fits at 1x`);
+      assert.equal(result.scale, Math.min(4, largestFit), 'scale = min(4, largest fit), no 3x floor');
+      assert.equal(result.paperdollFit, 'fit');
+      assert(result.inside, `${label} ${w}x${h} whole character inside frame (no cropping)`);
+      // The frame is never resized to fit the character.
+      frame ??= result.frame;
+      assert.deepEqual(result.frame, frame, `${label} ${w}x${h} frame size unchanged`);
     }
+    for (const scale of [2, 1])
+      assert(results.doll[label].some((entry) => entry.scale === scale), `${label} covers a ${scale}x (below 3x) fit`);
     if (evidence) {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(evidence, `g203-doll-${label}.png`), Buffer.from(shot.data, 'base64'));

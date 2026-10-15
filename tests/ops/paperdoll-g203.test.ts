@@ -74,7 +74,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v2" defer></script>');
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v3" defer></script>');
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
@@ -135,12 +135,32 @@ describe('G8L-203 integer paper doll fit', () => {
     [30, 60, 190, 280, 4, true], // small female swordsman: capped at 4
     [40, 80, 190, 280, 3, true], // floor(min(4.75, 3.5)) = 3
     [40, 80, 160, 330, 4, true],
-    [40, 80, 390, 170, 3, false], // mobile frame: 2x would fit, 3x does not -> overflow flag
+    [40, 80, 390, 170, 2, true], // mobile frame: 3x does not fit -> 2x, no 3x floor
+    [60, 100, 190, 280, 2, true], // floor(min(3.17, 2.8)) = 2
+    [80, 150, 190, 280, 1, true], // floor(min(2.38, 1.87)) = 1
+    [100, 150, 96, 160, 1, false], // wider than the frame even at 1x -> overflow flag
   ])('bounds %ix%i in frame %ix%i -> %ix (fits=%s)', (w, h, fw, fh, scale, fits) => {
     const result = fit.fitScale({ left: 0, top: 0, right: w, bottom: h }, fw, fh);
     expect(result.scale).toBe(scale);
     expect(Number.isInteger(result.scale)).toBe(true);
     expect(result.fits).toBe(fits);
+  });
+
+  it.each([
+    [60, 100, 2],
+    [80, 150, 1],
+  ])('bounds %ix%i drop to %ix inside an unchanged 190x280 frame (no cropping)', (w, h, scale) => {
+    const bounds = { left: 48 - w / 2, top: 108 - h, right: 48 + w / 2, bottom: 108 };
+    const frame = { width: 190, height: 280 };
+    const result = fit.fitScale(bounds, frame.width, frame.height);
+    expect(result).toMatchObject({ scale, fits: true });
+    expect(fit.MIN_SCALE).toBe(1);
+    const { left, top } = fit.placement(bounds, result.scale, frame.width, frame.height, { x: 48, y: 108 });
+    expect(left + bounds.left * scale).toBeGreaterThanOrEqual(0);
+    expect(left + bounds.right * scale).toBeLessThanOrEqual(frame.width);
+    expect(top + bounds.top * scale).toBeGreaterThanOrEqual(0);
+    expect(top + bounds.bottom * scale).toBeLessThanOrEqual(frame.height);
+    expect(frame).toEqual({ width: 190, height: 280 });
   });
 
   it('places feet on the floor line and keeps fitting bounds inside the frame', () => {

@@ -3,7 +3,9 @@
 // every authored frame, so every job/sex shows the whole character at the same
 // pixel density instead of a fixed fractional CSS scale.
 (function (global) {
-  const MIN_SCALE = 3;
+  // G8L-203 ruling (2026-10-15): no 3x floor; small frames drop to 2x/1x
+  // rather than crop the character or resize the frame.
+  const MIN_SCALE = 1;
   const MAX_SCALE = 4;
 
   // Opaque bounds of each frameWidth x frameHeight cell of an RGBA sheet.
@@ -45,8 +47,8 @@
     };
   }
 
-  // scale = min(MAX, largest integer that fits), never below MIN. When even MIN
-  // does not fit, `fits` is false so the caller can surface the overflow.
+  // scale = min(MAX, largest integer that fits), never below MIN (1x). Only when
+  // even 1x does not fit is `fits` false so the caller can surface the overflow.
   function fitScale(bounds, frameWidth, frameHeight) {
     const width = bounds ? bounds.right - bounds.left : 0;
     const height = bounds ? bounds.bottom - bounds.top : 0;
