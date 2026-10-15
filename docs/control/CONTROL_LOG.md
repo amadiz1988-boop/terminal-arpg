@@ -1,3 +1,7 @@
+## 2026-10-15T22:57:34.771+08:00 | G8L-112 | START g112-admission-r2 #187 補修其餘三項測試
+
+G8L-112: START g112-admission-r2。PR #187（fix/G8L-112-admission-test head 3d97d291）追加：service-entry-messages 無 Native 路徑時 fixture 或明確 skip、service-entry-web 1 失敗、pa-command-wakeup 4 失敗（UNAUTHORIZED_APP_IDENTITY、EMOTION_ACTIONS）。只改測試檔；根因若為產品碼 bug 則停並回報。完成後 claude-sonnet-5-5 medium 全新上下文審查。Model: Grok Bot executor。Effort: medium。Start time: 2026-10-15T22:57:34.771+08:00 (Asia/Taipei)。不讀 prod、不連 prod DB、不讀 conf/憑證、不打 8788//api/health、不 force、不推 main、不合併、不部署。
+
 ## 2026-10-15T22:57:17.894+08:00 | G8L-112 | PUSH START g179-fix push fix/G8L-112-mail-panel-auction-return fd977df6
 
 G8L-112: PUSH START g179-fix。即將 fast-forward push fix/G8L-112-mail-panel-auction-return ed7c53c8 → fd977df6（837ef5a0 修 L2/L3/L4 + fd977df6 一般 merge commit 併 origin/main 4a80f91d）。不 force、不推 main。本機測試（合併樹）：mail-panel 4/4、auction-entry-phase 13/13、service-entry-context 38/38、error-frame 3/3、g171-world-tree-return 4/4、gacha-transaction 26/26；game-glass-contract 8/9 與 service-entry-web 55/56 為 G95 app.js pin 不符，origin/main 4a80f91d 上同樣失敗（非 #179）；service-entry-messages 需 native root 未跑；service-entry-admission 0/21 已知 main 問題另案。Time: 2026-10-15T22:57:17.894+08:00
