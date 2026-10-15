@@ -1,3 +1,7 @@
+## 2026-10-16T02:55:19.989+08:00 | G8L-257 | RESULT g257-auction root cause = prod Native map rejects AUCTION (service_kind_invalid)
+
+G8L-257: RESULT g257-auction（START c396c003）。150111 1280/390 重現：POST /api/ro/agents/150111/ownership/commands action=service_enter serviceKind=AUCTION → 202 QUEUED → GET 200 REJECTED reasonCode=invalid_payload，唯讀 SQL 確認 map detail=service_kind_invalid。Web 端 payload 正確；正式 map exe（40095EAC）的 service_entry_kind_valid 只允許 MERCHANT/REFINE/KAFRA，沒有 AUCTION。修法在 Native（D1 group 新 map exe，需 39110 檢查），不是 Web；本線不改 Web runtime，WHOLE_FILE_DEPLOY_LIST 空。分支 fix/G8L-112-auction-entry-prod commit f26494c7（只有測試＋調查文件，未 push）。商人／倉庫 X、手機拍賣背景影片尚未修。報告 E:\codex-task-data\g257-auction\RESULT.md、FAILING.md。Time: 2026-10-16T02:55:19.989+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:51:30.817+08:00 | G8L-211 | PUSH START notify-web d6493565 -> 86b7d30a (fast-forward)
 
 G8L-211: PUSH START feat/G8L-211-notify-web d6493565 -> 86b7d30a（fast-forward，無 force）。內容：90f00295 fix6（Codex gpt-6-astra medium：r5-A R1–R4、r5-B F1–F2，移除無作用 lingerMs = 60_000，新增 scripts/test-g211-review6.mjs）；86b7d30a 合入 origin/main ffc61dad（無衝突）。本機測試：notify 138/138 PASS、vitest 302/302 PASS（排除 clearStaleLock、mapRestart）、npm run lint 0 error。接著雙 Sol ultra 複審 r6。不開/合 PR、不部署。Time: 2026-10-16T02:51:30.817+08:00 (Asia/Taipei)。
