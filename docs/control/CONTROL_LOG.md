@@ -1,3 +1,8 @@
+## 2026-10-15T11:30:00+08:00 NOTE G8L-203 紀錄順序更正
+- 專案管家指出 G8L-203 的紀錄先上 Linear 才上 log。核對結果：START 的 log commit 7d08f64d 推送後，才貼 Linear 留言 bf997203（11:18:02+08:00）；但 log 條目標頭時間寫的是預填的 11:20，比 Linear 留言時間晚，順序看起來顛倒，此為錯誤。另外 G8L-249（二轉身體素材調查卡）建立時沒有先寫 log，本筆補記：G8L-249 於 11:18:17+08:00 建立，relatedTo G8L-203，只建卡。
+- 之後一律先 CONTROL_LOG、後 Linear，標頭時間用實際寫入時間，不預填。
+- Runner: Grok Bot executor subagent (Grok Bot, default effort)。Branch: fix/G8L-203-paper-doll。
+
 ## 2026-10-15 11:28:20 +08:00 | G8L-231 | MERGE RESULT Web PR #121 已合併 → 6f97c755（11:07）
 - 專案管家以連接器合併，MERGE START 11:00:06 已存在。合併後 Web main=6f97c755（之後已前進）。未部署。
 - 執行者：Codex Cli 管家（Grok Bot executor subagent）。
