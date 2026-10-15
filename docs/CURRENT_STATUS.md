@@ -10,6 +10,11 @@ SERVER_AGENT 將 Native 下一級經驗與滿級旗標傳至頂部 EXP；滿級�
 
 # 目前狀態
 
+## 2026-10-15 G8L-260 新創初心者初始配備
+
+- 沿用 Web `newCharacterSql`：新角色 Zeny 8,888，Knife 1201 與 Cotton Shirt 2301 已裝備，背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8，取代舊初心者箱與卡普拉券。
+- 保留既有券標記以阻止啟動流程再發舊券；既有角色不補發，無 migration。來源與本機測試交付，尚未部署或進行正式創角驗收；部署排在 G8L-258 之後，另行核准。
+
 ## 2026-10-15 G8L-197 世界樹導覽傳送接線
 
 世界樹導覽開啟功能面板時，與獨立「回世界樹」按鈕共用既有回程處理器，排程前往 g8l_hub 19,16；補給及掛機戰鬥不阻擋，連按共用鎖與 request ID。`node scripts/test-world-tree-hub-destination.mjs` 補入正式 app 導覽處理器、回程模組 DOM 接線、立即開面板及兩入口去重的離線回歸。Fake DOM 與模擬傳輸只作來源證據；部署、Native 抵達及 Browser／Live Player 驗收未執行。
