@@ -6,6 +6,7 @@ import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
@@ -650,7 +651,7 @@ const webExperienceRegistry = JSON.parse(
 const webExperienceFileHashes = Object.fromEntries(
   [
     ['dashboard.mjs', fileURLToPath(import.meta.url)],
-    ['dashboard/app.js', join(webRoot, 'app.js')],
+    ['dashboard/app.js', productionItemDropFile(root, '/app.js')],
     ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
   ].map(([name, path]) => [
     name,
@@ -10628,7 +10629,7 @@ async function serveFile(pathname, response, request) {
       : pathname === '/'
         ? 'index.html'
         : pathname.slice(1),
-    target = safeTarget(base, requested);
+    target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
