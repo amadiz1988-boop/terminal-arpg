@@ -68,7 +68,8 @@ function harness({ authenticated = true, name = 'Tester', gameHidden = false } =
     els, env: { authenticated, name },
     $: (selector) => els[selector], show() {},
     chatChannelDefs: { all: { label: '全部', readonly: true }, public: { label: '一般', capability: 'publicText' },
-      private: { label: '密語', capability: 'privateText', target: true }, party: { label: '隊伍', capability: 'partyText' }, guild: { label: '公會' } },
+      private: { label: '密語', capability: 'privateText', target: true }, party: { label: '隊伍', capability: 'partyText' },
+      global: { label: '全服', capability: 'globalText' }, guild: { label: '公會' } },
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT' },
     api: (url, options) => { calls.push({ url, options }); return state.apiImpl(url, options); },
     renderSocialDelta() {}, policyForInterest: () => ({ socialPollMs: 1000 }),
@@ -170,6 +171,35 @@ await check('non_public_channel_emotion_voice_closed', async () => {
   assert.doesNotMatch(h.els['#chatInput'].placeholder, /尚未開放/);
   assert.equal(h.els['#voiceRecord'].disabled, true);
   assert.equal(h.els['#emotionToggle'].disabled, false);
+});
+// G8L-239: global follows its own server capability; closed until the Native receipt flag.
+await check('global_channel_follows_global_capability', async () => {
+  const h = harness();
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' } } });
+  await h.run.pollSocial();
+  h.run.selectChatSendChannel('global');
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false, capabilities: READY });
+  await h.run.pollSocial();
+  assert.equal(enabled(h), false);
+  h.state.apiImpl = async (url, options) => url === '/api/social' && options
+    ? { commandId: JSON.parse(options.body).commandId, status: 'QUEUED' }
+    : { cursor: 'c1', events: [], reset: false, capabilities: { ...READY, globalText: { outbound: true, inbound: true, reason: null } } };
+  await h.run.pollSocial();
+  assert.equal(enabled(h), true);
+  assert.match(h.els['#chatStatus'].textContent, /所有在線玩家/);
+  h.calls.length = 0;
+  h.els['#chatInput'].value = 'hi all';
+  await h.run.submit({ preventDefault() {} });
+  assert.equal(JSON.parse(h.calls[0].options.body).channel, 'global');
+  h.state.apiImpl = async () => ({ cursor: 'c1', events: [], reset: false,
+    capabilities: { ...READY, globalText: { outbound: false, inbound: true, reason: 'CHAT_CHARACTER_OFFLINE' } } });
+  await h.run.pollSocial();
+  assert.equal(enabled(h), false);
+  assert.match(h.els['#chatStatus'].textContent, /不在線上/);
+  assert.equal(constSource('chatErrorTexts').includes("CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言"), true);
 });
 await check('send_while_not_ready_rejected_without_request', async () => {
   const h = harness();
@@ -352,10 +382,12 @@ await check('unwired_label_follows_capability_key', async () => {
   const defs = new Function('return ' + app.slice(app.indexOf('{', defsStart), balanced(app, app.indexOf('{', defsStart))))();
   const unwired = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(defs);
   const open = Object.keys(defs).filter((channel) => !unwired(channel));
-  // G8L-240 / G8L-241: party and whisper are wired to server capabilities (closed until Native receipts).
-  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'system']);
+  // G8L-240 / G8L-241 / G8L-239: party, whisper and global are wired to server capabilities (closed until Native receipts).
+  assert.deepEqual(open, ['all', 'public', 'private', 'party', 'global', 'system']);
   assert.equal(defs.party.capability, 'partyText');
+  assert.equal(defs.global.capability, 'globalText');
   assert.equal(unwired('party'), false);
+  assert.equal(unwired('global'), false);
   const { capability: _partyCapability, ...unwiredPartyDef } = defs.party;
   const withoutParty = new Function('chatChannelDefs', functionSource('chatChannelUnwired') + '\nreturn chatChannelUnwired;')(
     { ...defs, party: unwiredPartyDef });

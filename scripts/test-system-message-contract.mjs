@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
   SYSTEM_MESSAGE_FEED_LIMIT, SYSTEM_MESSAGE_WINDOW_MINUTES, joinSocialCursor, parseSystemMessageRow,
-  selectSystemMessageFeed, splitSocialCursor,
+  SYSTEM_MIRROR_HOLD_MS, SYSTEM_MIRROR_WINDOW_MS, selectSystemMessageFeed, splitSocialCursor,
 } from '../ops/ro-stack/dashboard/system-message-contract.mjs';
-import { PUBLIC_CHAT_FEED_LIMIT, PUBLIC_CHAT_WINDOW_MINUTES } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
-import { readSocialFeed, readSystemMessageFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
+import { GLOBAL_CHAT_ACTION, PUBLIC_CHAT_FEED_LIMIT, PUBLIC_CHAT_WINDOW_MINUTES } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { readGlobalChatMirrors, readSocialFeed, readSystemMessageFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 
 // G8L-245 system channel feed + per-channel unread counters. No server, no DB.
 let checks = 0;
@@ -19,7 +19,7 @@ await check('limits_reuse_public_chat_values', () => {
   assert.equal(SYSTEM_MESSAGE_WINDOW_MINUTES, PUBLIC_CHAT_WINDOW_MINUTES);
 });
 await check('row_parse_is_strict', () => {
-  assert.deepEqual(parseSystemMessageRow(row(5, 1000)), { id: 5, at: 1000, message: '伺服器公告' });
+  assert.deepEqual(parseSystemMessageRow(row(5, 1000)), { id: 5, at: 1000, message: '伺服器公告', authority: 'rathena.intif_broadcast' });
   assert.equal(parseSystemMessageRow(row(5, 1000, { authority: 'rathena.intif_broadcast2' })).id, 5);
   for (const bad of [{ schema: 'x' }, { kind: 'chat' }, { scope: 'map' }, { authority: 'web' }, { message: '' },
     { message: '   ' }, { message: 7 }, { message: 'x'.repeat(766) }])
@@ -113,11 +113,88 @@ await check('social_feed_merges_chat_and_system_by_time', async () => {
   assert.deepEqual(missing.systemText, { outbound: false, inbound: false, reason: 'SYSTEM_FEED_UNAVAILABLE' });
   assert.equal(missing.cursor, chatCursor + '~6');
 });
+// G8L-239: a Native global chat line is mirrored into system messages by G8L-245
+// (same intif_broadcast2 text "<sender> : <message>"); the Web feed shows it once.
+const b2 = (id, at, message) => row(id, at, { authority: 'rathena.intif_broadcast2', message });
+const mirror = (sender, message, at) => ({ sender, message, at });
+const OLD = 1_000_000; // far older than the hold window
+await check('global_mirror_suppressed_once_genuine_broadcast_kept', () => {
+  const rows = [b2(1, OLD, 'TEST_PLAYER : hello world'), b2(2, OLD + 10, '維護五分鐘後開始'),
+    row(3, OLD + 20, { message: 'TEST_PLAYER : hello world' })];
+  const out = selectSystemMessageFeed(rows, null, undefined, { mirrors: [mirror('TEST_PLAYER', 'hello world', OLD + 500)], now: OLD + 1e6 });
+  // The legacy-authority row has the same text but is not an intif_broadcast2 mirror: still shown.
+  assert.deepEqual(out.events.map((e) => e.commandId), ['system-2', 'system-3']);
+  assert.equal(out.cursor, 3);
+  // Without the global feed enabled the mirror is the only copy and stays visible.
+  assert.deepEqual(selectSystemMessageFeed(rows, null).events.map((e) => e.commandId), ['system-1', 'system-2', 'system-3']);
+});
+await check('global_mirror_one_receipt_hides_one_row_only', () => {
+  const rows = [b2(1, OLD, 'A : hi'), b2(2, OLD + 5, 'A : hi')];
+  const one = selectSystemMessageFeed(rows, null, undefined, { mirrors: [mirror('A', 'hi', OLD)], now: OLD + 1e6 });
+  assert.deepEqual(one.events.map((e) => e.commandId), ['system-2']);
+  const two = selectSystemMessageFeed(rows, null, undefined, { mirrors: [mirror('A', 'hi', OLD), mirror('A', 'hi', OLD + 5)], now: OLD + 1e6 });
+  assert.deepEqual(two.events, []);
+  assert.equal(two.cursor, 2);
+});
+await check('global_mirror_requires_sender_text_and_time_window', () => {
+  const at = (n) => selectSystemMessageFeed([b2(1, OLD, 'A : hi')], null, undefined, { mirrors: [n], now: OLD + 1e6 }).events.length;
+  assert.equal(at(mirror('A', 'hi', OLD + SYSTEM_MIRROR_WINDOW_MS)), 0);
+  assert.equal(at(mirror('A', 'hi', OLD + SYSTEM_MIRROR_WINDOW_MS + 1)), 1);
+  assert.equal(at(mirror('B', 'hi', OLD)), 1);
+  assert.equal(at(mirror('A', 'hello', OLD)), 1);
+  // Native cuts the packet at 254 bytes.
+  const long = 'x'.repeat(300), cut = ('A : ' + long).slice(0, 254);
+  assert.equal(selectSystemMessageFeed([b2(1, OLD, cut)], null, undefined, { mirrors: [mirror('A', long, OLD)], now: OLD + 1e6 }).events.length, 0);
+});
+await check('global_mirror_young_unmatched_row_is_held_without_losing_order_or_cursor', () => {
+  const now = OLD + 100000;
+  const rows = [b2(1, now - SYSTEM_MIRROR_HOLD_MS - 1, '公告甲'), b2(2, now - 100, 'A : hi'), b2(3, now - SYSTEM_MIRROR_HOLD_MS - 2, '公告乙')];
+  // Receipt not confirmed yet: row 2 (and later row 3) wait; the cursor stops before them.
+  const early = selectSystemMessageFeed(rows, 0, undefined, { mirrors: [], now });
+  assert.deepEqual(early.events.map((e) => e.commandId), ['system-1']);
+  assert.equal(early.cursor, 1);
+  // The receipt arrives: the mirror is dropped, the later broadcast follows in order.
+  const later = selectSystemMessageFeed(rows, early.cursor, undefined, { mirrors: [mirror('A', 'hi', now - 80)], now });
+  assert.deepEqual(later.events.map((e) => e.commandId), ['system-3']);
+  assert.equal(later.cursor, 3);
+  // No receipt ever: released after the hold window, nothing is lost.
+  const expired = selectSystemMessageFeed(rows, early.cursor, undefined, { mirrors: [], now: now + SYSTEM_MIRROR_HOLD_MS + 1 });
+  assert.deepEqual(expired.events.map((e) => e.commandId), ['system-2', 'system-3']);
+  // Everything held on a first read keeps the cursor at its start.
+  assert.equal(selectSystemMessageFeed([b2(1, now, 'A : hi')], null, undefined, { mirrors: [], now }).cursor, 0);
+});
+await check('social_feed_shows_global_line_once_and_keeps_chat_cursor', async () => {
+  const globalFacts = JSON.stringify({ schema: 'pa-global-chat-v1', channel: 'global', scope: 'server',
+    accountId: 2000163, charId: 150105, sender: 'TEST_PLAYER', map: 'g8l_hub', message: 'hello world', mapServerUsers: 3,
+    serverUsers: 7, authority: 'rathena.intif_broadcast2' });
+  const cmd = '00000009-0000-4000-8000-000000000000';
+  const chatCursor = `${OLD + 100}.${cmd}`;
+  const chatEvent = { type: 'chat', channel: 'global', sender: 'TEST_PLAYER', message: 'hello world', at: OLD + 100, commandId: cmd };
+  const env = { sql: [] };
+  const dbq = { sql: async (q) => {
+    env.sql.push(q);
+    return /persistent_agent_command/.test(q)
+      ? [cmd, '150105', String(OLD + 100), hex(globalFacts), 'social_global'].join('\t')
+      : [['5', String(OLD + 50), hex(facts({ authority: 'rathena.intif_broadcast2', message: 'TEST_PLAYER : hello world' }))].join('\t'),
+        ['6', String(OLD + 200), hex(facts({ authority: 'rathena.intif_broadcast2', message: '管理員公告' }))].join('\t')].join('\n');
+  }, decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') };
+  const chatFeed = async () => ({ reset: true, cursor: chatCursor, events: [chatEvent] });
+  const feed = await readSocialFeed(null, chatFeed, dbq, true);
+  assert.deepEqual(feed.events.map((e) => e.commandId), [cmd, 'system-6']);
+  assert.equal(feed.cursor, chatCursor + '~6');
+  assert.match(env.sql.find((q) => /persistent_agent_command/.test(q)), /c\.action='social_global' AND c\.command_status='CONFIRMED'/);
+  // Flag off: no receipt query, the mirror remains the only copy.
+  env.sql.length = 0;
+  const off = await readSocialFeed(null, chatFeed, dbq, false);
+  assert.deepEqual(off.events.map((e) => e.commandId).sort(), [cmd, 'system-5', 'system-6'].sort());
+  assert.equal(env.sql.some((q) => /persistent_agent_command/.test(q)), false);
+  assert.equal((await readGlobalChatMirrors(dbq)).length, 1);
+});
 await check('route_uses_social_feed_without_breaking_chat', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"),
     source.indexOf("url.pathname === '/api/social' && request.method === 'POST'"));
   // G8L-239: the chat reader is wrapped by the emotion feed (a no-op until Native emotion receipts).
-  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\), \{ sql, decodeHexText \}\)/);
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\), \{ sql, decodeHexText \}, enabledChatActions\(\)\.includes\(GLOBAL_CHAT_ACTION\)\)/);
   assert.match(get, /cursor: feed\.cursor,\n\s*reset: feed\.reset,\n\s*events: feed\.events,/);
   assert.match(get, /systemText: feed\.systemText/);
   // System text is read-only: POST still accepts only public chat.

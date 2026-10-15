@@ -27,7 +27,7 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, globalChatCapability, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
@@ -1480,7 +1480,7 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
-  // G8L-71 / G8L-240 / G8L-241: server-constructed only; see submitPublicChat.
+  // G8L-71 / G8L-239 / G8L-240 / G8L-241: server-constructed only; see submitPublicChat.
   ...CHAT_ACTIONS,
   VOICE_ACTION, // G8L-244
 ]);
@@ -4506,7 +4506,7 @@ async function queueOwnershipCommand(
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
   } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
-    // recovery; session-bound public/party/whisper chat after sanitization/rate limit).
+    // recovery; session-bound public/party/whisper/global chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === VOICE_ACTION) {
     throw new HttpError(422, 'invalid_transition'); // G8L-244: voice-message-service only.
@@ -8075,19 +8075,19 @@ async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
   const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
   const input = { accountId: account.accountId, charId, stateRow, liveStatus };
-  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input) };
+  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input), global: globalChatCapability(input) };
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
   const publicCapability = await readPublicChatCapability(account);
-  const capability = { ...publicCapability, ...(request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : null) };
+  const capability = { ...publicCapability, ...(request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : request.channel === 'global' ? publicCapability.global : null) };
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, request.channel === 'party' ? 'chat_party' : 'chat_public'); // One text bucket for public+whisper; party keeps its own.
+  enforceSocialRateLimit(account.accountId, request.channel === 'party' ? 'chat_party' : request.channel === 'global' ? 'chat_global' : 'chat_public'); // One text bucket for public+whisper; party and global keep their own.
   const command = await queueOwnershipCommand(account, charId, {
     action: request.action,
     commandId: request.commandId,
@@ -12662,7 +12662,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }), // G8L-245: + system feed
+        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe + emotion feed
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12677,7 +12677,7 @@ async function handleDashboardRequest(request, response) {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
           systemText: feed.systemText,
           partyText: capability.party,
-          privateText: capability.whisper,
+          privateText: capability.whisper, globalText: capability.global,
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
