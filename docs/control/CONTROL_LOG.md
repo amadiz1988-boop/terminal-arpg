@@ -1,3 +1,8 @@
+## 2026-10-15 12:21:11 +08:00 | G8L-255 | START 工具路徑修正與 GM fixture 安全檢查
+
+model=gpt-6.1-sol effort=ultra；來源為本資料夾 launch-v162.ps1。執行者 g255-fixture-n28-run。正式授權依本次使用者任務卡。來源 main a58e756529816e6bfd7110826078e7ed587effcb，預定分支 fix/G8L-255-tool-paths，工作 push 尚未執行。
+先修兩份索引 29 個路徑並列處置，執行本機 CI 與 fresh-context 複審後建立 PR，停 READY_TO_MERGE。接著查正式 fixture 是否限定 is_test=1；缺限制即停在 B，保留 file:line。具有限制才另寫部署 START，依單項部署及回滾流程操作。Native #28 僅於 B 通過後進行。現在尚未部署、重啟或修改角色資料。
+
 ## 2026-10-15T12:20:50+08:00 START G8L-240 Merge origin/main a58e7565 into fix/G8L-240-party-chat-restore, then review and open PR.
 - Branch: fix/G8L-240-party-chat-restore, worktree E:\codex-task-data\g186-fix\g240\wt. Local head 9f39b3cd (unpushed merge of ecc111ba, done 11:54 before the Opus session limit; its review was interrupted). Remote head still 96576ce3.
 - Trial merge of a58e7565 (G8L-203 #127): no conflicts. Normal merge commit, no rebase, no force, no push to main. Review: fresh-context claude-sonnet-5-5 medium, hidden. PARTY_CHAT_NATIVE_RECEIPT stays false (blocked by G8L-250). PR only if combined open-PR count <= 10. No merge, no deploy. Recorded by Grok Bot executor subagent.
