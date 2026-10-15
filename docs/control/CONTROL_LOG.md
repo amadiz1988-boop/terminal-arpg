@@ -1,3 +1,7 @@
+## 2026-10-15T22:55:06.838+08:00 | G8L-112 | START g179-fix Web PR #179 L2/L3/L4 fix + merge main + fresh review
+
+G8L-112: START g179-fix。PR #179 head ed7c53c8：修 L2（郵件動作失敗後 render）、L3（AUCTION registerServiceEntry 加 close 回呼）、L4（test-auction-entry-phase 亂碼斷言改為真檢查）；L1 不做（專案管家決定）。之後一般 merge commit 併 origin/main 4a80f91d（不 force、不 rebase），本機測試，PUSH START 後 fast-forward push，再以全新 Claude CLI 審查。Model: executor 直接修碼；審查 claude-sonnet-5-5 medium fresh context。Start time: 2026-10-15T22:55:06.838+08:00 (Asia/Taipei)。不合併 PR、不部署、不碰 main、不讀 prod。
+
 ## 2026-10-15T22:54:52.400+08:00 | G8L-112 | START g112-admission service-entry-admission 0/21 修復
 
 G8L-112: START g112-admission。main 4a80f91d 上 scripts/test-service-entry-admission.mjs 0/21（ReferenceError petRouteDisabled / isGachaAction）。初判根因：harness 以 vm 抽取 dashboard.mjs 原始碼並手動注入依賴，G8L-271（#166 petRouteDisabled）與 G8L-125（isGachaAction）新增的模組 import 未注入。分支 fix/G8L-112-admission-test（off origin/main）。Model: Grok Bot executor（直接執行，未開 claude.exe）。Effort: medium。Start time: 2026-10-15T22:54:52.400+08:00 (Asia/Taipei)。不讀 prod、不連 prod DB、不讀 conf/憑證、不打 8788//api/health、不 force、不推 main、不合併。
