@@ -1,3 +1,9 @@
+## 2026-10-15T21:37:25.3461521+08:00 G8L-257 REVIEW START
+- Run: g257-adopt-run; model=claude-sonnet-5-5 effort=medium; Claude Code CLI; fresh context; hidden Win32_Process.
+- Branch: fix/G8L-257-adopt-web; head=25644214923b35e80b8d281bc4c22f4dcd6ccedb; base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953.
+- Scope: exact 13 adopt-to-main Web files; 13/13 source/classify and staged blob hashes match. Tests: structure budget, active entrypoint, expanded first job, PowerShell parse, 4 patch syntax parses, YAML and PNG decode PASS; raw diff check exit 2 on preserved source whitespace.
+- Product push/PR: 尚未執行。Production/DB write/deploy/restart: 未執行。Next: independent read-only Sonnet review; disposition each finding; push and PR only after CLEAN. Four Native baseline failures recorded as maintenance only.
+
 ## 2026-10-15T21:36:42.2759785+08:00 | G8L-269 | START g269-minimap-v3-run G8L-269 minimap v3 redraw
 
 G8L-269: START g269-minimap-v3-run G8L-269 世界樹小地圖 v3 重畫（專案管家 21:35 派，使用者在等）。用 Codex 生圖（image API）畫，非程式畫法、非七福神風格；照使用者參考圖（北歐結繩世界樹）但要像素風、看得出是一棵樹、保留現行小地圖全部元素（據點／按鈕位置、外圈、方位等，對照現行版與 v2/REPORT.md）。出 2–3 張，本機 stage 套進小地圖，桌機 1280＋手機 390 原尺寸截圖交 box /workspace/g-worldtree-minimap/v3/，先給挑、不上線。No deploy, no push to main, no PR, no restart, no DB write; 不碰 Web gacha、不影響 Native 合併佇列。Deadline 22:20。
