@@ -1,3 +1,7 @@
+## 2026-10-16T03:53:31.092+08:00 | G8L-257 | MERGE RESULT PR #201 → main 81381398
+
+G8L-257: MERGE RESULT（MERGE START 1927dc32）：PR #201 squash 合併到 main，合併 commit 81381398af3b9f88f865e2e90e5d0ed803a32cd1（head 鎖定 0fe5e726）。接著整檔部署靜態檔，不重啟。Time: 2026-10-16T03:53:31.092+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:52:37.263+08:00 | G8L-257 | MERGE START PR #201 0fe5e726
 
 G8L-257: MERGE START：PR #201（fix/G8L-257-gacha-x → main）head 0fe5e726812c4894a3e9d938e5f7139726f41e32。依據：Codex gpt-6.1-sol low 複審 CLEAN（前次 1M 已關）；lint PASS、vitest g257-gacha-close 3/3、world-tree/teleport-lock/gacha-transaction 70/70。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。合併後整檔部署 3 個靜態檔（gacha-v1/styles.css、gacha-v1/app.js、dashboard/app.js）與 world-tree-return.mjs，不重啟 dashboard。Time: 2026-10-16T03:52:37.263+08:00 (Asia/Taipei)
