@@ -132,6 +132,13 @@ if(Test-Path -LiteralPath $canaryConfigPath){
     if($null -ne $canary.users){$env:WEB_EXPERIENCE_CANARY_USERS=($canary.users -join ',')}
   }catch{Write-Host "Web Experience canary config ignored: $($_.Exception.Message)"}
 }
+# Windows removes empty environment values. A comma parses as an empty allowlist
+# in dashboard.mjs while retaining the configured variable name in the child.
+foreach($key in @('WEB_EXPERIENCE_CANARY_ACCOUNTS','WEB_EXPERIENCE_CANARY_CHARACTERS','WEB_EXPERIENCE_CANARY_USERS')){
+  if(-not [Environment]::GetEnvironmentVariable($key,'Process')){[Environment]::SetEnvironmentVariable($key,',','Process')}
+}
+if(-not $env:WEB_EXPERIENCE_CANARY_ENABLED){$env:WEB_EXPERIENCE_CANARY_ENABLED='0'}
+if(-not $env:WEB_EXPERIENCE_CANARY_PERCENTAGE){$env:WEB_EXPERIENCE_CANARY_PERCENTAGE='0'}
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N')
 $stdout=Join-Path $runtime "$stamp.out.log";$stderr=Join-Path $runtime "$stamp.err.log"
 $stdin=Join-Path $runtime "$stamp.stdin.log"
@@ -143,13 +150,20 @@ $previousNativeSupplyPolicy=$env:PA_NATIVE_SUPPLY_POLICY_ENABLED
 $previousHuntSafety=$env:PA_HUNT_SAFETY_V1_ENABLED
 $previousM1AcceptanceFixture=$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED
 $previousTestFixtureCommands=$env:RO_TEST_FIXTURE_COMMANDS_ENABLED
+$previousResultWake=$env:PERSISTENT_AGENT_RESULT_WAKE_PORT
+$previousGachaTransactions=$env:GACHA_TRANSACTIONS_ENABLED
+$previousEventPort=$env:PERSISTENT_AGENT_EVENT_PORT
 $stackConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
 $env:PA_NATIVE_SUPPLY_POLICY_ENABLED=if($stackConfig.WebNativeSupplyPolicyEnabled){'1'}else{'0'}
 # HUNT_SETTINGS_V3: enable only together with the matching Native (start_farm huntSafety).
 $env:PA_HUNT_SAFETY_V1_ENABLED=if($stackConfig.WebHuntSafetyEnabled){'1'}else{'0'}
 $env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=if($stackConfig.WebM1AcceptanceFixtureEnabled){'1'}else{'0'}
 $env:RO_TEST_FIXTURE_COMMANDS_ENABLED=if($stackConfig.WebTestFixtureCommandsEnabled){'1'}else{'0'}
+$env:PERSISTENT_AGENT_RESULT_WAKE_PORT=[string]$stackConfig.PersistentAgentResultWakePort
+# G8L-211 notify relay: unset/0 keeps the relay absent (pa-notify-relay.mjs).
+if($stackConfig.PersistentAgentEventPort){$env:PERSISTENT_AGENT_EVENT_PORT=[string]$stackConfig.PersistentAgentEventPort}else{Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}
 $env:RO_DASHBOARD_HOST='127.0.0.1'
+$env:GACHA_TRANSACTIONS_ENABLED='true'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
 $previousOAuth=@{};foreach($key in $oauthKeys){$previousOAuth[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
 try{
@@ -169,7 +183,8 @@ try{
       }
     }
   }
-  $auctionRoot=Resolve-AuctionAssetRoot $stackConfig.AuctionAssetRootRelative $projectRoot
+  # Missing/unadmitted private auction assets must not block dashboard start: warn and run without them.
+  try{$auctionRoot=Resolve-AuctionAssetRoot $stackConfig.AuctionAssetRootRelative $projectRoot}catch{$auctionRoot=$null;Write-Audit 'auction_asset_root_warning' ('reason='+$_.Exception.Message);Write-Warning "Auction private asset root unavailable: $($_.Exception.Message)"}
   if($null -eq $auctionRoot){Remove-Item Env:G8L_AUCTION_ASSET_ROOT -ErrorAction SilentlyContinue}else{$env:G8L_AUCTION_ASSET_ROOT=$auctionRoot}
   $process=Start-Process -FilePath $nodeExe -ArgumentList @('"'+$scriptPath+'"') -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardInput $stdin -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
 }catch{Write-Audit 'start_failed' 'reason=process_launch';throw}finally{
@@ -180,6 +195,9 @@ try{
   if($null -eq $previousHuntSafety){Remove-Item Env:PA_HUNT_SAFETY_V1_ENABLED -ErrorAction SilentlyContinue}else{$env:PA_HUNT_SAFETY_V1_ENABLED=$previousHuntSafety}
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
   if($null -eq $previousTestFixtureCommands){Remove-Item Env:RO_TEST_FIXTURE_COMMANDS_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=$previousTestFixtureCommands}
+  if($null -eq $previousResultWake){Remove-Item Env:PERSISTENT_AGENT_RESULT_WAKE_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_RESULT_WAKE_PORT=$previousResultWake}
+  if($null -eq $previousGachaTransactions){Remove-Item Env:GACHA_TRANSACTIONS_ENABLED -ErrorAction SilentlyContinue}else{$env:GACHA_TRANSACTIONS_ENABLED=$previousGachaTransactions}
+  if($null -eq $previousEventPort){Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_EVENT_PORT=$previousEventPort}
 }
 @{pid=$process.Id;processStartTicks=[string]$process.StartTime.ToUniversalTime().Ticks;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ForEach-Object {Write-State $statePath $_}
 Write-Audit 'child_start' "pid=$($process.Id) port=$Port"
@@ -234,6 +252,10 @@ if($Action -eq 'supervise'){
   exit 0
 }
 
+# G8L-271 supervisor is opt-in (stack.config WebDashboardSupervisorEnabled, default off).
+# Off: legacy single child started directly, as on production before G8L-271.
+$supervisorEnabled=[bool](Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')).WebDashboardSupervisorEnabled
+if($supervisorEnabled){
 if(-not(Get-SupervisorProcess)){
   $id=[guid]::NewGuid().ToString('N')
   $powershell=(Get-Command powershell.exe -ErrorAction Stop).Source
@@ -244,6 +266,7 @@ if(-not(Get-SupervisorProcess)){
   Write-State $supervisorPath @{id=$id;pid=$supervisor.Id;processStartTicks=[string]$supervisor.StartTime.ToUniversalTime().Ticks}
   Write-Audit 'supervisor_start' "pid=$($supervisor.Id) port=$Port"
 }
+}elseif(-not(Get-DashboardProcess)){$null=Start-DashboardChild}
 $deadline=(Get-Date).AddSeconds(30)
 do{try{
   $process=Get-DashboardProcess
