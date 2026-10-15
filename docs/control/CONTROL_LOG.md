@@ -1,3 +1,8 @@
+## 2026-10-15T19:14:30.185+08:00 | G8L-257 | START (PRIORITY per 專案管家 19:14) new branch off ghost-island-rathena main, cherry-pick G8L-211 (wake UDP receiver) and G8L-232 Native commits from 4abaede4 (not 197, already in #34; fc63ffe8 mojibake message noted only); fresh Sonnet review to CLEAN; open PR and report number for 專案管家 to merge. No prod writes.
+- Run: g257-native-cherrypick-run PID 2700 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g257-native-cherrypick-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.2070246+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:13:01+08:00 | G8L-211 | NOTE state SSE scope cut (專案管家 19:11) and implementer restart
 - First Opus run (start 18:54:02) killed at 19:12 before commit (WIP saved g211sse\impl1-wip.diff). New run claude-opus-5-5 effort=medium started 2026-10-15T19:12:48+08:00: /api/state SSE only (no event feed), polling fallback on disconnect, plus #status fixes (自動戰鬥中 shown while AFK; 待機中 flash every ~4.8 s; 待機中/已停止 alternation at World Tree): every #status writer through afkStatusLabel. Deadline: stage by 19:50, stop 19:52.
 
