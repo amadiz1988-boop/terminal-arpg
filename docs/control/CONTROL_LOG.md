@@ -1,3 +1,8 @@
+## 2026-10-15T16:06:50+08:00 | G8L-262 | RESULT MERGE Native #38
+Native PR #38 (fix/G8L-262-harness-stubs) merged by 專案管家. Merge commit 18a620e4; merged head 32e195f5. Closes MERGE START 0759f2d6 / Linear 62c54c35 and START 439a9785.
+Test files only (4 files under tools/pa-command-contract, nothing under src/). Results on 32e195f5: test-service-entry 160/0, test-g112-supply-hub 219/0, test-stuck-farm-switch 22/0. Chat harnesses all failed=0. Test-PaCommandContract.ps1 905/0. Fresh Sonnet review CLEAN (H0/M0/L4).
+Tooling change outside the repo (E:\codex-task-data\g186-all\native-build.ps1: whole rAthena.sln, real exit code) is already in effect. No deploy needed (test-only). PRODUCTION_TOUCHED=NO.
+
 ## 2026-10-15T16:06:28+08:00 | G8L-263 | MERGE START g263-ammo-weight-run (source PR; waiting for steward)
 
 PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/39 已建立；回讀 OPEN、mergedAt=null、MERGEABLE，base main=e0469db126bfed91d8029513d68ff754c60b62da，head=f05486774e3e6a557a79e9aa741cb184675717ab，branch=fix/G8L-263-ammo-weight，1 個 commit、2 檔 +134/-0。產品分支普通 push 僅 1 次，遠端 HEAD 與審查 SHA 相同，工作樹乾淨。線上 mergeStateStatus=UNSTABLE，online CI 非本卡 gate，未等待 CI 或聲稱 CI 通過。
