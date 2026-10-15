@@ -1,3 +1,12 @@
+## 2026-10-15 08:02 UTC+8 | G8L-231 | map 重啟腳本單項部署 START
+
+- 授權：使用者醒著可部署（專案管家 07:56 轉達）；來源 PR #108 merge 833428cc（CLEAN），檔案 bytes 固定 452caf97。
+- 部署 id：G8L-231-map-20261015T080154；執行者：Codex Cli 管家 Grok Bot executor（非 Codex run，model/effort 不適用）。
+- 檔案（5）：graceful-console-signal.ps1、map-launcher.ps1（替換）；map-console.lib.ps1、restart-map.lib.ps1、restart-map.ps1（新增，原本 ABSENT）。
+- 備份：E:\codex-task-data\g231-deploy\G8L-231-map-20261015T080154\prev\。
+- 步驟：換檔 → restart-map.ps1 preflight → 一次 restart（排程 GhostIslandRO-CanonicalMap 維持 Administrator/S4U 不改）→ 量停機秒數。舊 launcher 若被新腳本拒絕就停在停機前，不強制終止。失敗即換回 prev。
+- 同時間無 G8L-197 部署。
+
 ## 2026-10-15 08:00 UTC+8 | G8L-109 | 建立唯讀備份 DB 帳號 START 補記
 
 - 補記 START（1a66be4）：執行者 Codex Cli 管家背景執行程序（Grok Bot executor，非 Codex CLI run）；model/effort 不適用（未使用 Codex）。
