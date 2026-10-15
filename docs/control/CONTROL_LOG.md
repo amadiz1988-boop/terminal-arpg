@@ -1,3 +1,7 @@
+## 2026-10-16T00:25:17.820+08:00 | G8L-211 | START g211-fix50-opus PR #50 M1-M5 修正（Opus 接手）
+
+G8L-211: START g211-fix50-opus。使用者 00:24 核准：PR #50 fresh review（g211-r50-rv，clog 0e94728d）M1-M5（重點 M1 重連/全量同步重設計）改由 Opus 隱藏 CLI 完成。前一輪 Sonnet CLI 已在本機做出 3a92a51（未 push），交由 Opus 審視並補完，新 commit、不 amend。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. 分支 feat/G8L-211-pa-notify（remote 仍 2121363）。Start time: 2026-10-16T00:25:17.820+08:00 (Asia/Taipei)。不 merge、不部署、不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-16T00:25:07.347+08:00 | G8L-257 | DEPLOY RESULT D1cfg-launcher-20261016-D SUCCESS
 - Model=gpt-6.1-sol effort=medium. map-launcher.ps1 prod 4F3E7B54 -> B5D1F8A1 backup=E:\codex-task-data\deploys\D1cfg-launcher-20261016-D\prev\map-launcher.ps1. /api/health {"ok":true}. No restart; takes effect on the D1 map restart.
 
