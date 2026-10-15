@@ -1,3 +1,7 @@
+## 2026-10-16T04:26:46.086+08:00 | G8L-257 | RESULT g257-costume150111 r2: costumes PASS, gacha X FAIL (390 hit-test, AFK-map)
+
+G8L-257: RESULT g257-costume150111 第 2 輪（START 4b917a01；04:00 暫停、04:13 重跑，Codex gpt-6.1-sol medium）。live main b62a383f（#203）含 #201 81381398、#202 0b8f5606。150111 1280/390：20516、20521 API 為 equipment／equippable／canEquip／equipTarget 8192 PASS；預覽、穿上、卸下各 PASS（8 筆 item-action 皆 CONFIRMED，最後兩件都卸下）。轉蛋（只補 60000×5、1 抽 100a56c9 CONFIRMED）：世界樹結果畫面 X 在 1280 直接點 PASS、回 g8l_hub；390 FAIL，X 中心被 gr-show 遮罩擋住（hit-test=false）；重開頁面 X 在 390 PASS。掛機地圖開轉蛋頁後按 X：1280/390 都 FAIL，回到世界樹分頁但 map 仍是 prt_fild08（沒有傳送；無卡住遮罩）。OVERALL: FAIL。證據 E:\codex-task-data\g257-costume150111\RESULT.md、shots-r2；DONE.txt 已寫，150111 交給拍賣測試。未碰 150075、未改正式檔、未重啟。Time: 2026-10-16T04:26:46.086+08:00 (Asia/Taipei)
+
 ## 2026-10-16T04:21:52.653+08:00 | G8L-211 | MERGE RESULT Web PR #205 merged, main f209bb00 -> d8970ea0
 
 G8L-211: MERGE RESULT Web PR #205 feat/G8L-211-notify-web head c052b204 已 squash 合併（cursor-github merge_pull_request，sha 鎖定），main f209bb00 -> d8970ea0。PR 留言「使用者 08:49 授權，以本機 CI 代替」。未部署：等 D2（map+char 同組）。Time: 2026-10-16T04:21:52.653+08:00 (Asia/Taipei)。
