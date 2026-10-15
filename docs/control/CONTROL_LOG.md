@@ -1,3 +1,7 @@
+## 2026-10-16T03:34:37.5299326+08:00 | G8L-211 | PUSH START notify-web fix8 4a09a3ac
+
+G8L-211: PUSH START feat/G8L-211-notify-web f099affb -> 4a09a3ac (fix8, claude-sonnet-5-5 medium): r7 A-R1/B-F1 fallback 不再 accepted、A-R2/B-F2 positionVersion、B-F3 gone 後關 flag 可恢復。notify 152/152、vitest 305/305、lint 0。fast-forward，不 force，不動 main，無 PR/merge/deploy。
+
 ## 2026-10-16T03:34:29.926+08:00 | G8L-257 | PUSH START gacha-x 2eb94c03 + costume-category 709061f2
 
 G8L-257: PUSH START 新分支 fix/G8L-257-gacha-x 2eb94c03（轉蛋結果 gr-show 擋 X、X 回世界樹，只改 pointer-events/z-index 與 close handler，無畫面改版；static-only）與 fix/G8L-257-costume-category 709061f2（equipTarget 改用索引 equipMask；需 dashboard 重啟）。base origin/main 263dd147。Codex gpt-6.1-sol medium 實作；lint PASS、vitest 7/7 與 6/6 PASS。不 force、不推 main；push 後開 PR 交 Codex low 審查。另：服飾 category=etc 的根因是正式機 docs/ro-asset-index/items.json、equipment.json 仍是舊版（缺 G8L-171 ff116c9f 加的服飾項），main 已正確，將整檔自 main 部署（resolver 5 秒自動重載，不需重啟）。Time: 2026-10-16T03:34:29.926+08:00 (Asia/Taipei)
