@@ -101,9 +101,12 @@ same epoch and covered by the 64-entry ring → replay only; otherwise a `full`.
 `full.data = {v,t:"full",cid,epoch,seq,ts,reason,f:<mirror>,state:<GET /api/state body>}`. Any `full` (map change,
 teleport, respawn, reconnect) is an authoritative reset: the client restarts its ids at the full's `seq` and its hot
 fields overwrite what was shown.
+A `full` the hub sends on its own (map change, teleport, respawn) is written to each pushed viewer at once from the mirror, without `state` and
+without waiting for the per-viewer load throttle, and deltas keep flowing; the `/api/state` body follows as a second `full` with the same id
+(`reason:"refresh"`). A viewer already waiting for its connect/resume full is served by that one instead.
 `heartbeat.data = {timestamp,epoch,seq}`; `epoch` and `seq` are left out while the viewer waits for a full (no spurious tail-gap). `taken.data = {v:1,cid}`: this connection lost the character; the server ends the
 stream, the client closes its EventSource, stops reconnecting and polling, and shows the overlay 「已在其他視窗開啟」 with the
-button 「在這裡繼續」, which opens a fresh connection (new token, no `resume`) and so takes the character over again.
+button 「在這裡繼續」, which opens a fresh connection (new token, no `resume`) and so takes the character over again. Logout or loss of the login clears the overlay and the session.
 The account and global viewer limits are checked before any takeover: a request answered with 429 never takes the character from
 the old window, and the opt-in viewers it would replace are not counted. The `taken` memory keeps at most 8 tokens per character
 and 512 characters.
@@ -144,6 +147,8 @@ Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror), delta mode
 NULL columns are `''` on both sides). A mirror lacking any of them is not judged, and neither is a mirror that is untrusted
 (hub down, gap, no full yet). The query also returns the original seven-field string unchanged; non-pushed viewers compare
 only that, so hp/sp/zeny/weight movement never triggers their reload.
+The DB export trails a push by about 0.5-1 s, so a mismatch is judged only when the mirror has applied no event at all (any field,
+hp/sp/zeny/weight included) for 2 s; a character that keeps fighting is never judged against a trailing row.
 
 Flipping `delta` off moves pushed viewers back to the fingerprint path immediately; flipping it on applies to new connections.
 

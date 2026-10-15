@@ -1,5 +1,5 @@
 diff --git a/ops/ro-stack/dashboard.mjs b/ops/ro-stack/dashboard.mjs
-index a5353c4e..3e19d777 100644
+index a5353c4..3e19d77 100644
 --- a/ops/ro-stack/dashboard.mjs
 +++ b/ops/ro-stack/dashboard.mjs
 @@ -454,7 +454,6 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
@@ -40,7 +40,7 @@ index a5353c4e..3e19d777 100644
    const requestStarted = performance.now();
    let requestMetricUrl = null;
 diff --git a/ops/ro-stack/state-sse.mjs b/ops/ro-stack/state-sse.mjs
-index 6ac3b464..ee3049ff 100644
+index a78ab31..55729c3 100644
 --- a/ops/ro-stack/state-sse.mjs
 +++ b/ops/ro-stack/state-sse.mjs
 @@ -1,6 +1,5 @@
@@ -118,7 +118,7 @@ index 6ac3b464..ee3049ff 100644
    }
  
    // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
-@@ -351,8 +329,6 @@ export class StateSseBroker {
+@@ -365,8 +343,6 @@ export class StateSseBroker {
      clearInterval(this.timer);
      clearInterval(this.heartbeatTimer);
      this.timer = this.heartbeatTimer = null;
@@ -127,7 +127,7 @@ index 6ac3b464..ee3049ff 100644
    }
  
    // Runs only while at least one stream is connected.
-@@ -408,26 +384,6 @@ export class StateSseBroker {
+@@ -422,26 +398,6 @@ export class StateSseBroker {
      this.checking = true;
      try {
        if (this.settingsProvider) this.applySettings(await this.settingsProvider());
@@ -154,12 +154,12 @@ index 6ac3b464..ee3049ff 100644
      } catch {
        this.metrics.errors += 1;
      } finally {
-@@ -439,29 +395,6 @@ export class StateSseBroker {
+@@ -453,29 +409,6 @@ export class StateSseBroker {
      await this.flush();
    }
  
 -  // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
--  // so only a mirror that has been stable for safetyGraceMs is judged. A miss is logged,
+-  // so only a mirror with no applied event (any field, hp/sp/zeny/weight included) for safetyGraceMs is judged. A miss is logged,
 -  // counted, and answered with a snapshot + full.
 -  checkSafetyNet(id, dbFingerprint, changed) {
 -    const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
@@ -171,7 +171,7 @@ index 6ac3b464..ee3049ff 100644
 -    }
 -    const mirrored = mirrorFingerprint(mirror.f);
 -    if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
--    if (this.clock() - mirror.changedAt < this.safetyGraceMs) return;
+-    if (this.clock() - mirror.updatedAt < this.safetyGraceMs) return;
 -    const signature = `${dbFingerprint}#${mirrored}`;
 -    if (this.reportedMisses.get(id) === signature) return;
 -    this.reportedMisses.set(id, signature);
@@ -185,7 +185,7 @@ index 6ac3b464..ee3049ff 100644
    // event (the hub never answered, or the mirror is untrusted) so the page still updates.
    writeFull(viewer, body, hash) {
 diff --git a/scripts/test-state-sse-delta.mjs b/scripts/test-state-sse-delta.mjs
-index 3177780b..c8ee3056 100644
+index 02a7cfe..075e3d9 100644
 --- a/scripts/test-state-sse-delta.mjs
 +++ b/scripts/test-state-sse-delta.mjs
 @@ -3,7 +3,7 @@
@@ -226,7 +226,7 @@ index 3177780b..c8ee3056 100644
  }
  const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
  
-@@ -197,76 +194,6 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
+@@ -197,83 +194,6 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
    closeAll(h.broker);
  });
  
@@ -284,6 +284,36 @@ index 3177780b..c8ee3056 100644
 -  }
 -});
 -
+-test('safety net: farming HP/zeny advance in the mirror while the DB export lags, and no miss is logged', async () => {
+-  let now = 100_000;
+-  const base = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12';
+-  let db = base + '|10|5|100|700';
+-  const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, db])) });
+-  h.open();
+-  h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
+-  await sleep(10);
+-  now += 10_000;
+-  await h.broker.tick();
+-  // Each 5 s check follows a hp/zeny-only delta (no phase change) by 0.5 s; the DB export still shows the previous values.
+-  for (let step = 1; step <= 4; step += 1) {
+-    now += 4_500;
+-    h.transport.emit(delta(step + 1, { hp: [10 - step, 10], zeny: 100 + step }));
+-    now += 500;
+-    await h.broker.tick();
+-    db = base + `|${10 - step}|5|${100 + step}|700`;
+-  }
+-  assert.equal(h.broker.metrics.safetyMisses, 0, 'a mirror that keeps advancing is never judged against a trailing DB');
+-  assert.deepEqual(h.logs, []);
+-  closeAll(h.broker);
+-});
+-
+ test('a native full is written from the mirror at once despite the load throttle, and deltas keep flowing', async () => {
+   const h = harness({ minimumLoadIntervalMs: 60_000 });
+   const response = h.open();
+@@ -291,22 +211,6 @@ test('a native full is written from the mirror at once despite the load throttle
+   closeAll(h.broker);
+ });
+ 
 -test('safety net cadence: fingerprint checks run at safetyNetMs, not every tick, while all viewers are pushed', async () => {
 -  let now = 1_000_000;
 -  let checks = 0;
@@ -304,7 +334,7 @@ index 3177780b..c8ee3056 100644
    const h = harness({ delta: false });
    const response = h.open(1, 'e1:2');
 diff --git a/scripts/test-state-sse-takeover.mjs b/scripts/test-state-sse-takeover.mjs
-index 03165cbf..fb01fcaf 100644
+index 03165cb..fb01fca 100644
 --- a/scripts/test-state-sse-takeover.mjs
 +++ b/scripts/test-state-sse-takeover.mjs
 @@ -1,10 +1,9 @@
@@ -418,7 +448,7 @@ index 03165cbf..fb01fcaf 100644
 -  assert.equal(mirrorFingerprint(fields), 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|||1|3|5|6');
 -});
 diff --git a/scripts/test-state-sse.mjs b/scripts/test-state-sse.mjs
-index e78eba4d..d6a7f64a 100644
+index e78eba4..d6a7f64 100644
 --- a/scripts/test-state-sse.mjs
 +++ b/scripts/test-state-sse.mjs
 @@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
