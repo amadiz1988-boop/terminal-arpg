@@ -1,3 +1,7 @@
+## 2026-10-15 19:15:06 +08:00 G8L-274 START / PUSH START
+
+G8L-274: Investigate supply trigger, AFK SUPPLY_PREFLIGHT_UNAVAILABLE, idle Zeny +180 for char 150119, and life-event gap with bounded SELECT-only DB and read-only production files. Prior three RESULT.md read. Scope: RCA plus minimal proven fix, tests, fresh claude-sonnet-5-5 medium review, PR CLEAN only. No production writes/deploy/restart/DB writes/main push/merge. This entry authorizes control-log recording only; feature push/PR will receive separate PUSH START entries.
+
 ## 2026-10-15T19:15:05.983+08:00 | G8L-274 | START investigate together: supply never triggers (4/4), 503 SUPPLY_PREFLIGHT_UNAVAILABLE on AFK start, Zeny rising while idle (150119 12,628->12,808 ~17:45-18:05), no AFK/supply events in persistent_life_event after 14:29. Reads prior g-zeny-idle-investigate*-run RESULTs; DB SELECT-only with time ranges. Fix if found, PR, Sonnet CLEAN. No prod writes.
 - Run: g-supply-zeny-run PID 13988 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-supply-zeny-run. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.0895609+08:00.
