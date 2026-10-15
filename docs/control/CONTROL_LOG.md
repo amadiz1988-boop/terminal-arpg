@@ -1,3 +1,8 @@
+## 2026-10-15T10:45:00+08:00 START G8L-210 備份已核定的 eris-idle-04.png（1440×2560）到素材分支，美術仍暫停
+- Branch: art/G8L-210-eris-idle-final（repo terminal-arpg），from origin/main abcd4556，路徑 art/G8L-210/eris-idle-04.png。只推分支，不開 PR、不合併、不部署。
+- 來源：Grok Bot box 上的 /workspace/eris/eris-idle-04.png（使用者 PC 的美術工作資料夾裡沒找到這個檔），SHA256 0ffed4c424d42f0f93e66e6ccc467f0140d793fbf62ea494dfa3bc30b9d53a89。
+- Runner: Grok Bot executor subagent（Grok Bot, default effort），沒有用 Claude 窗口。
+
 ## 2026-10-15T10:26:36+08:00 PUSH G8L-236 Branch pushed to origin (no PR, no merge, no deploy).
 - Branch: feat/G8L-236-rainbow-item-search, head 29ab4755df41a67ebaf25ba3fc0e3f7b83440274 (4 commits: b30aa92b, 2b8934d1, c4712092, 29ab4755; ahead 4 / behind 3 vs origin/main). Normal push, no force.
 - Worker: claude-opus-5-5 medium (UI); review: claude-sonnet-5-5 medium fresh context. Push by Grok Bot executor subagent (default effort) on request of the project manager agent 10:25.
