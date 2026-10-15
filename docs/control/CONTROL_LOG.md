@@ -1,3 +1,7 @@
+## 2026-10-15T17:00:27+08:00 | G8L-229 | MERGE RESULT Web #162 (merged by 專案管家)
+
+Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/162 squash-merged 2026-10-15 16:59:38 +08:00 as f122c0dc900285d11bec855d98f0640505d46d0c (parent e335d076; MERGE START 468202c867d58819b561ef592fd90ac7de7e7f4f). Docs only: AGENTS.md single-item deploy steps (skill-1791995287682). Nothing to deploy. G8L-229 -> Done.
+
 ## 2026-10-15T17:00:21+08:00 | G8L-270 | NOTE push/PR open record PR #163
 補記（不改舊條目）：本卡 push 與開 PR 當時未寫 PUSH START。2026-10-15 16:55 push 分支 fix/G8L-270-remove-claim-player-control（head eb3d476d，一般 push、非 force、非 main），16:55:51 以 GitHub connector 開 Web PR #163（base main）。fresh context 審查第 1 輪 CHANGES_REQUESTED（與新 main 合併後 3 測試 pin 失效等），16:59 以一般 merge commit 5422d88d 併入 origin/main e335d076 並修正於 f710a623，同日 ~17:00 一般 push eb3d476d..f710a623。第 2 輪審查進行中。未部署。
 
