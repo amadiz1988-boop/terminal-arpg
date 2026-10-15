@@ -1,3 +1,7 @@
+## 2026-10-16 07:50:28 (UTC+8) G8L-112 NOTE PR #212 merge authorization wording
+
+PR #212 (squash-merged 07:47 as b35d0efd) got a new comment: 合併由專案管家決定，使用本機 CI（依使用者 2026-10-14 08:49 授權） (專案管家 07:50). This exact wording replaces the old merge comment from now on. Auction/chat work is now logged under G8L-112 (專案管家 07:47).
+
 ## 2026-10-16 07:49:58 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 3c3893b0..8fe79746
 
 Fast-forward to PR #211 branch. No merge/deploy/reviews by me; dual Sol re-review next.
