@@ -11261,6 +11261,11 @@ async function handleDashboardRequest(request, response) {
     requestMetricUrl = url;
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
+    if (url.pathname.startsWith('/api/admin/') && !isAdminSurfaceHost(request) &&
+        request.headers['x-ro-local-admin-token'] && adminTokenGate.isBlocked(clientAddress(request))) {
+      response.setHeader('retry-after', '300');
+      return json(response, 429, { error: 'admin_auth_throttled' });
+    }
     if (url.pathname.startsWith('/api/admin/') &&
         !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });

@@ -70,6 +70,9 @@ export function createLoginFailureGate({
 export function createAdminTokenGate({ windowMs = 300_000, max = 10, clock = Date.now } = {}) {
   const failures = createFailureLimiter({ windowMs, max, clock });
   return {
+    isBlocked(client) {
+      return failures.isBlocked(String(client));
+    },
     allow(client, supplied, expected) {
       const token = String(expected ?? '');
       const given = String(supplied ?? '');
