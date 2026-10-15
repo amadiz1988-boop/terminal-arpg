@@ -29,14 +29,18 @@ function Read-MapSharedLog {
 }
 
 function Compare-MapProcessIdentity {
-  param($Process,[string]$ExpectedPath,[long]$ExpectedCreationTicks)
-  # Exiting CIM rows can lose their path. Only positive identity conflicts prove
-  # PID reuse; missing fields remain indeterminate until the row disappears.
+  param($Process,[string]$ExpectedPath,[long]$ExpectedCreationTicks,[switch]$Exiting)
+  # Same requires an exact generation match. A partially unreadable exiting CIM
+  # row may remain indeterminate within the tolerance, never positively Same.
   $hasPath=-not [string]::IsNullOrWhiteSpace([string]$Process.ExecutablePath)
   if($hasPath -and $Process.ExecutablePath -ine $ExpectedPath){return 'Different'}
   if($ExpectedCreationTicks -and $Process.CreationDate){
     $ticks=([datetime]$Process.CreationDate).ToUniversalTime().Ticks
-    if([Math]::Abs($ticks-$ExpectedCreationTicks) -gt [TimeSpan]::TicksPerSecond){return 'Different'}
+    if($ticks -ne $ExpectedCreationTicks){
+      if($Exiting -and -not $hasPath -and
+          [Math]::Abs($ticks-$ExpectedCreationTicks) -le [TimeSpan]::TicksPerSecond){return 'Indeterminate'}
+      return 'Different'
+    }
   }
   if(-not $hasPath -or -not $Process.CreationDate){return 'Indeterminate'}
   return 'Same'

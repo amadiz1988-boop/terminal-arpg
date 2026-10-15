@@ -96,6 +96,25 @@ try{
   }
   Reset-Scenario
   [IO.File]::WriteAllText($log,$ready)
+  Assert-Case 'identity-exact-generation-is-same' {
+    $ticks=$mock.mapProcess.CreationDate.ToUniversalTime().Ticks
+    Require ((Compare-MapProcessIdentity $mock.mapProcess 'fixture-map.exe' $ticks) -eq 'Same') 'EXACT_IDENTITY_REJECTED'
+    Require ((Compare-MapProcessIdentity $mock.mapProcess 'fixture-map.exe' $ticks -Exiting) -eq 'Same') 'EXACT_EXITING_IDENTITY_REJECTED'
+  }
+  Assert-Case 'identity-readable-500ms-generation-is-different-in-both-modes' {
+    $process=$mock.mapProcess.PSObject.Copy();$ticks=$process.CreationDate.ToUniversalTime().Ticks
+    $process.CreationDate=$process.CreationDate.AddMilliseconds(500)
+    Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks) -eq 'Different') 'NEW_GENERATION_ACCEPTED'
+    Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks -Exiting) -eq 'Different') 'EXITING_NEW_GENERATION_ACCEPTED'
+  }
+  Assert-Case 'identity-unreadable-path-tolerance-is-exiting-only-and-indeterminate' {
+    foreach($delta in @(-10000000,-1,1,10000000)){
+      $process=$mock.mapProcess.PSObject.Copy();$ticks=$process.CreationDate.ToUniversalTime().Ticks
+      $process.ExecutablePath=$null;$process.CreationDate=$process.CreationDate.AddTicks($delta)
+      Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks) -eq 'Different') 'READY_TOLERATED_GENERATION_CONFLICT'
+      Require ((Compare-MapProcessIdentity $process 'fixture-map.exe' $ticks -Exiting) -eq 'Indeterminate') 'EXITING_UNCERTAINTY_NOT_INDETERMINATE'
+    }
+  }
   Assert-Case 'new-pid-log-owned-listener-ready' {Require ((Wait-Fixture -TimeoutMilliseconds 1000).pid -eq 9002) 'WRONG_READY_PID'}
   Assert-Case 'one-tcp-snapshot-per-ready-iteration' {
     Reset-Scenario
@@ -148,10 +167,21 @@ try{
   Assert-Case 'exit-between-probes-rejected' {[IO.File]::WriteAllText($log,$ready);$mock.vanishAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_EXITED' {Wait-Fixture};Reset-Scenario}
   Assert-Case 'pid-generation-change-between-ready-probes-rejected' {$mock.reuseAfterProbe=$true;Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture};Reset-Scenario}
   Assert-Case 'expected-generation-mismatch-rejected' {Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -ExpectedCreationTicks ([datetime]::UtcNow.Ticks)}}
+  Assert-Case 'ready-same-pid-path-500ms-new-generation-before-probes-rejected' {
+    Reset-Scenario;$ticks=$mock.mapProcess.CreationDate.ToUniversalTime().Ticks
+    $mock.mapProcess.CreationDate=$mock.mapProcess.CreationDate.AddMilliseconds(500)
+    Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -ExpectedCreationTicks $ticks}
+    Require ($mock.probeCalls -eq 1 -and $mock.tcpCalls -eq 0) 'GENERATION_CHANGE_NOT_REJECTED_BEFORE_PROBES'
+  }
+  Assert-Case 'ready-same-pid-path-500ms-new-generation-after-probes-rejected' {
+    Reset-Scenario;$mock.jitterTicks=[TimeSpan]::TicksPerMillisecond*500
+    Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture -TimeoutMilliseconds 1000}
+    Require ($mock.probeCalls -eq 2 -and $mock.tcpCalls -eq 1) 'SECOND_GENERATION_CHECK_NOT_EXERCISED'
+  }
   foreach($delta in @(-10000000,-1,1,10000000)){
-    Assert-Case ('ready-cim-jitter-'+$delta+'-accepted') {
+    Assert-Case ('ready-readable-generation-'+$delta+'-rejected') {
       Reset-Scenario;$mock.jitterTicks=$delta
-      Require ((Wait-Fixture -TimeoutMilliseconds 1000).pid -eq 9002) 'CIM_JITTER_REJECTED'
+      Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture -TimeoutMilliseconds 1000}
     }
   }
   foreach($delta in @(-10000001,10000001)){
@@ -166,7 +196,7 @@ try{
       Expect-Error 'MAP_READY_TIMEOUT' {Wait-Fixture}
     }
   }
-  Assert-Case 'ready-generation-tolerance-stays-pinned' {
+  Assert-Case 'ready-generation-stays-pinned' {
     Reset-Scenario;$mock.jitterPerProbeTicks=8000000;$mock.charAfter=3
     Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture -TimeoutMilliseconds 1000}
   }
@@ -219,6 +249,7 @@ try{
       if($mock.signaled){
         if($mock.ContainsKey('oldPathAfterSignal')){$process.ExecutablePath=$mock.oldPathAfterSignal}
         if($mock.oldJitterTicks){$process.CreationDate=$process.CreationDate.AddTicks($mock.oldJitterTicks)}
+        if($mock.missingOldCreationAfterSignal){$process.CreationDate=$null}
         if($mock.pidReused){$process.CreationDate=[datetime]::UtcNow}
       }
       return $process
@@ -389,32 +420,40 @@ try{
     }
   }
   foreach($delta in @(-10000000,-1,1,10000000)){
-    Assert-Case ('entry-exiting-cim-jitter-'+$delta+'-waits-for-exit') {
-      Reset-Entry;$mock.oldJitterTicks=$delta;$mock.oldExitMs=250
+    Assert-Case ('entry-exiting-unreadable-path-cim-jitter-'+$delta+'-waits-for-exit') {
+      Reset-Entry;$mock.oldPathAfterSignal=$null;$mock.oldJitterTicks=$delta;$mock.oldExitMs=250
       $r=Invoke-Entry|ConvertFrom-Json;Check-Cleanup
       Require ($r.ready -and $r.phases.old_exit.status -eq 'PASS') 'EXITING_CIM_JITTER_REJECTED'
     }
   }
-  foreach($mismatch in @('path','ticks','missing-path-new-generation')){
+  Assert-Case 'entry-exiting-missing-creation-waits-for-exit' {
+    Reset-Entry;$mock.missingOldCreationAfterSignal=$true;$mock.oldExitMs=250
+    $r=Invoke-Entry|ConvertFrom-Json;Check-Cleanup
+    Require ($r.ready -and $r.phases.old_exit.status -eq 'PASS') 'EXITING_CIM_CREATION_REJECTED'
+  }
+  foreach($mismatch in @('path','ticks','missing-path-new-generation','same-path-500ms')){
     Assert-Case ('entry-real-pid-reuse-'+$mismatch+'-rejected') {
       Reset-Entry;$mock.neverExit=$true
       if($mismatch -eq 'path'){$mock.oldPathAfterSignal='other.exe'}
+      elseif($mismatch -eq 'same-path-500ms'){$mock.oldJitterTicks=[TimeSpan]::TicksPerMillisecond*500}
       else{$mock.oldJitterTicks=10000001;if($mismatch -eq 'missing-path-new-generation'){$mock.oldPathAfterSignal=$null}}
       Expect-Error 'OLD_MAP_PID_REUSED' {Invoke-Entry -WithCandidate};Check-Cleanup
       Require ($mock.startCount -eq 0 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe' -and (Last-Receipt).recovery -eq 'FAILED') 'PID_REUSE_NOT_FAIL_CLOSED'
     }
   }
-  foreach($variant in @('null-path','tick-jitter')){
+  foreach($variant in @('null-path','tick-jitter','missing-creation')){
     Assert-Case ('recovery-old-exit-'+$variant+'-waits-for-exit') {
       Reset-Entry;$mock.helperExit=7;$mock.oldExitMs=350
-      if($variant -eq 'null-path'){$mock.oldPathAfterSignal=$null}else{$mock.oldJitterTicks=10000000}
+      if($variant -eq 'missing-creation'){$mock.missingOldCreationAfterSignal=$true}
+      else{$mock.oldPathAfterSignal=$null;if($variant -eq 'tick-jitter'){$mock.oldJitterTicks=10000000}}
       Expect-Error 'GRACEFUL_HELPER_EXIT_FAILED:7' {Invoke-Entry};Check-Cleanup
       $r=Last-Receipt
       Require ($r.recovery -eq 'OLD_VERSION_READY' -and $r.phases.recovery_old_exit.status -eq 'PASS') ('RECOVERY_OLD_EXIT_FAILED:'+ $r.recovery_error)
     }
+    if($variant -eq 'missing-creation'){continue}
     Assert-Case ('recovery-candidate-exit-'+$variant+'-waits-for-exit') {
       Reset-Entry;$mock.candidateNotReady=$true
-      if($variant -eq 'null-path'){$mock.newPathAfterSignal=$null}else{$mock.newJitterTicks=-10000000}
+      $mock.newPathAfterSignal=$null;if($variant -eq 'tick-jitter'){$mock.newJitterTicks=-10000000}
       Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup
       $r=Last-Receipt
       Require ($r.recovery -eq 'OLD_VERSION_READY' -and $r.phases.recovery_exit.status -eq 'PASS' -and $mock.newExitRows -eq 0) ('RECOVERY_CANDIDATE_EXIT_FAILED:'+ $r.recovery_error)
