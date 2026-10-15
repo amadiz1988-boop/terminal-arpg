@@ -1,3 +1,7 @@
+## 2026-10-15T15:33:02+08:00 NOTE G8L-258 deploy queue (專案管家 15:31)
+- Single-item, one at a time, never two deploys at once (專案管家 15:31, supersedes 15:24 order): 1) G8L-258 enterGame (#152, live per 11ca9c16) → 2) G8L-260 starter kit #149, right after the 258 jobtest_ run passes → 3) G8L-258 random-spawn follow-up PR → 4) Claude's G8L-117 #151+#153 static → 5) G8L-171 gacha → 6) G8L-231 → 7) #146 (G8L-236) → 8) #147 (G8L-254) → 9) #154 (G8L-259). G8L-211 goes in any gap that does not overlap another deploy.
+- Written to DECISIONS (top) of g-starter-kit-run, g171-gacha-deploy-run, g211-deploy-run. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:32:54+08:00 MERGE RESULT G8L-251 Web PR #148 (terminal-arpg) guild chat
 - MERGED as 4a3c9307. Per 專案管家. Closes MERGE START 54b1a804; review CLEAN 28c1217d. Not deployed. Native cross-map guild delivery continues separately (a6523560). Runner: Grok Bot executor subagent.
 
