@@ -104,7 +104,7 @@ node scripts/test-check-debug-tool-evidence.mjs
 
 `--report -` 從 stdin 讀取報告。exit code：0 PASS 或非偵錯報告、1 FAIL、2 用法錯誤。
 
-`diagnose-command-contract-parity.mjs` 為靜態比對。payload 由輔助函式組成或分支條件無法解析時回報 `INCONCLUSIVE`（exit 3），這時改用 live scenario 驗證，不得視為 PASS 或 FAIL。
+`diagnose-command-contract-parity.mjs`（目前 main 沒有此檔及其 `scripts/lib/player-scenario/command-contract-parity.mjs`，只存在於未合併分支，見 `G8L-192-path-audit.md`）為靜態比對。payload 由輔助函式組成或分支條件無法解析時回報 `INCONCLUSIVE`（exit 3），這時改用 live scenario 驗證，不得視為 PASS 或 FAIL。
 
 ## 8. 登記表現況（2026-09-29）
 

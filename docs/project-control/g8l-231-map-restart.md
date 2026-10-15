@@ -7,13 +7,13 @@
 ## 操作契約
 
 - canonical task 保持既有 principal、IgnoreNew 及唯一指向 map-launcher.ps1 的 PowerShell action。preflight 接受 Administrator／S4U 及既有 ServiceAccount，核對非空 UserId、無密碼非互動 LogonType 與內嵌 MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2；互動／Password、缺失 principal 與舊 supervisor launcher 在停止前被拒絕。帳號名稱或 SID 保留原值，SYSTEM 非必要。
-- launcher 一次擁有一個 map，子程序退出後 launcher 退出，restart 等 task Ready 才啟動。map 以 CREATE_NEW_CONSOLE 建立獨立隱藏 console，繼承 PA 環境，stdout／stderr 保留在本次唯一新 log。寫 state 前重讀最新 state，保留啟動期間更新的 login／char 及其他欄位。
+- launcher 一次擁有一個 map，子程序退出後 launcher 退出，restart 等 task Ready 才啟動。這是 G8L-231 卡片明載的替代方案；launcher 迴圈與 stop-file 未採用，刻意停機沿用單一子程序退出。map 以 CREATE_NEW_CONSOLE 建立獨立隱藏 console，繼承 PA 環境，stdout／stderr 保留在本次唯一新 log。寫 state 前重讀最新 state，保留啟動期間更新的 login／char 及其他欄位。
 - restart 持有 lifecycle.lock，核對唯一 canonical 路徑、舊 PID、session 0、CreationDate 與 5122 擁有者。候選 SHA256 在原檔、停機前 staged copy，以及 Replace 前各核對一次。
 - 停止前，一次性 GUID helper 排程沿用 canonical task 當下完整 principal（UserId、LogonType、RunLevel），以 NonInteractive／Hidden 執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList 驗證該主機當下權限及 console 隔離。只註冊新 helper，canonical task 不重新註冊或修改；不建新 principal、不提供 User／Password。S4U 無儲存密碼與網路認證，所有 helper 路徑與檔案均使用本機磁碟。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
 - helper 每次附加後只接受 console 成員為目標 map 與 helper 自身；含 launcher、login、char 或任何額外成員時回報 GRACEFUL_SIGNAL_CONSOLE_SHARED，並保持零投遞。再次核對 PID 世代與絕對 deadline 後才送 Ctrl+C。
 - helper 成功及失敗皆發布原子 receipt；主程式也輪詢 LastTaskResult，非 scheduler 正常狀態碼即早期失敗。絕對 deadline 阻止超時後才完成編譯的 helper 遲送信號。復原先等待本次 helper 任務終止，保持零強殺。
 - 舊 PID 退出、5122 釋放、canonical task Ready 與零 map 再核對成立後，File.Replace 使用唯一 .bak 備份路徑保存舊 exe。備份路徑及舊 SHA256 保存在 receipt，成功後保留備份。
-- 新 PID／世代、唯一新 log、char 登入成功、ready 字樣及 5122 owner 全部成立才回報 ready:true。每個階段獨立計時及期限；超時或例外進入自動復原。整體目標超過 30 秒但各階段成功時，回報 ready:true、budget_exceeded:true。
+- 新 PID／世代、唯一新 log、char 登入成功、ready 字樣、5122 owner，以及同一 map PID 當下連向本機 char 的 Established TCP 連線全部成立才回報 ready:true。char_connected 里程碑也需要成功登入字樣與當下連線。char 埠預設6122，launcher沿用stack.config的CharacterPort；遠端位址限127.0.0.1、::1或::ffff:127.0.0.1。每個階段獨立計時及期限；超時或例外進入自動復原。整體目標超過 30 秒但各階段成功時，回報 ready:true、budget_exceeded:true。
 - 復原在停止前失敗且舊 PID 仍存活時，先等其已發起的優雅退出；若仍存活，保留舊版並記 OLD_PROCESS_RETAINED。舊 PID 已退出時，重新等待 vacancy／Ready，再使用原 exe 啟動。
 - 新版啟動或 ready 失敗時，只對本次啟動時間之後、canonical 路徑、session 0、核對世代的單一 map 發送同樣受隔離檢查的優雅停止。退出後驗證 .bak SHA，還原舊版，保留 .bak 與 .failed 候選，再經 canonical task 啟動並驗證舊版 ready。成功記 OLD_VERSION_READY；原始操作仍拋出原始錯誤，另以 recovery_ready 表示復原健康。
 - 遇身分不符、共享 console、程序不優雅退出、未知 listener 或 task 未 Ready，復原停止於明確 recovery_error，保存可回復的 bytes。每個復原階段也有期限。工具不使用 Stop-Process、Stop-ScheduledTask 或強制終止。
@@ -49,7 +49,17 @@ npx vitest run tests/mapRestart.test.ts
 
 fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network、console API 全部 mock。真實 launcher C# interop只編譯，不呼叫 Start。測試不建 OS 任務、不開 socket、不啟遊戲或碰 DB，finally 清理本次 fixture。
 
-測試涵蓋 Administrator／S4U 實際入口與復原、helper 原 principal／RunLevel 與隱藏視窗、零密碼及 canonical task 零修改、既有 ServiceAccount 相容，以及原有 readiness／PID／log／IgnoreNew 回歸、候選備份、啟動失敗及 ready 超時的自動復原、Replace 鎖定、換檔前 SHA tamper、helper 非零早報、console probe 拒絕、逐階段逾時、總目標超時但健康、launcher 啟動期間並發 state 更新，以及 shared console／過期 helper 零投遞。
+測試涵蓋 Administrator／S4U 實際入口與復原、helper 原 principal／RunLevel 與隱藏視窗、零密碼及 canonical task 零修改、既有 ServiceAccount 相容，以及原有 readiness／PID／log／IgnoreNew 回歸、候選備份、啟動失敗及 ready 超時的自動復原、Replace 鎖定、換檔前 SHA tamper、helper 非零早報、console probe 拒絕、逐階段逾時、總目標超時但健康、launcher 啟動期間並發 state 更新，以及 shared console／過期 helper 零投遞。另以成功字樣仍在但char已斷線、錯誤連線owner／state／埠／位址、IPv6 loopback與設定埠驗證當下連線；同時執行真實restart及launcher入口的mock負向案例，確認零MAP_READY及零強殺。
+
+## main 盤點與部署待驗
+
+成功readiness fixture使用1秒期限，涵蓋新增連線probe的初次PowerShell執行成本；斷線等負向案例維持60ms，正式30秒設定維持原值。測試不將fixture執行速度當成正式停機證據。
+
+#97 已完成無強殺、IgnoreNew等Ready後Start、候選備份及復原；#108保留Administrator／S4U principal。本次補當下char連線，維持既有替代方案。2026-10-15 08:04 Linear留言所載15.4秒為未換exe的歷史重啟，未覆蓋換exe驗收。
+
+待正式部署授權後，由專案管家執行換exe，保存舊PID退出至新map登入char的offline_seconds、完整milestones及receipt，核對新exe SHA、新PID／世代／連線、IgnoreNew等Ready順序與整體30秒目標。實機換exe停機秒數本run為NOT_MEASURED，未操作正式程序、排程、埠或DB。
+
+連線查詢語義：[Microsoft Get-NetTCPConnection](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection?view=windowsserver2025-ps)，以State、OwningProcess與RemotePort取目前TCP連線；fixture只證明判定邏輯，實機查詢延遲與停機需另驗。
 
 ## REPORT.md 逐項處置
 

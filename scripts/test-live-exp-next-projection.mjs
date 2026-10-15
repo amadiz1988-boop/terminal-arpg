@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { test } from 'node:test';
+import { projectLiveSnapshot } from '../ops/ro-stack/web-observation.mjs';
+
+const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+function actual(source, name) {
+  const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
+  assert.ok(match, `missing function ${name}`);
+  return match[0];
+}
+function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null } = {}) {
+  const nodes = new Map();
+  const queries = [];
+  const row = [9, 11, 30, 20, 1, 250, 1000, 10, 11, 12, 13, 14, 15, 16, 17];
+  const context = vm.createContext({
+    sql: async (query) => {
+      queries.push(query);
+      if (!query.includes('FROM persistent_agent_live_character')) return '';
+      if (failure) throw failure;
+      if (oldSchema && query.includes('base_exp_next')) throw Error("Unknown column 'base_exp_next' in 'SELECT'");
+      return [...row, ...(oldSchema ? [] : next)].join('\t');
+    },
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_SOURCE: 'fixture', runtimeMode: 'production',
+    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
+      liveStatus: { available: true, fresh: true, revision: 9, ageMs: 0 } }),
+    queryCharacter: async () => ({ name: 'fixture', classId: 1, baseLevel: 1, jobLevel: 1 }),
+    readServerAgentDialog: async () => null, serverAgentInventoryItems: () => [], serverAgentNpcDialog: () => null,
+    $: (selector) => {
+      if (!nodes.has(selector)) nodes.set(selector, { style: {} });
+      return nodes.get(selector);
+    },
+    window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {},
+    pct: (v, m) => `${m > 0 ? Math.min(100, v / m * 100) : 0}%`,
+  });
+  const functions = ['persistentAgentReadModelSchemaUnavailable', 'parseLiveCharacterRow',
+    'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows',
+    'readServerAgentReadModel', 'currentCharacterLiveSnapshot'].map((name) => actual(dashboard, name));
+  functions.push(...['finiteNumber', 'expProgressText', 'expProgressDetail', 'setCharacterHeader'].map((name) => actual(app, name)));
+  vm.runInContext(functions.join('\n'), context);
+  return { context, nodes, queries,
+    snapshot: () => vm.runInContext('currentCharacterLiveSnapshot({accountId:1,characterId:2}, "fixture", 15000)', context),
+    render: (snapshot) => {
+      context.snapshot = snapshot;
+      vm.runInContext('setCharacterHeader({charId:2,name:"fixture",classId:1}, snapshot)', context);
+    },
+  };
+}
+
+test('Native EXP requirements pass through SQL, snapshot, interests and header', async () => {
+  const f = fixture();
+  const snapshot = await f.snapshot();
+  assert.equal(snapshot.baseExpMax, 1000);
+  assert.equal(snapshot.jobExpMax, 2000);
+  for (const interest of ['COMBAT_PAGE', 'IDLE_PAGE', 'INVENTORY_PAGE', 'QUEST_PAGE']) {
+    const projected = projectLiveSnapshot(snapshot, interest);
+    assert.equal(projected.baseExpMax, 1000);
+    assert.equal(projected.jobExpMax, 2000);
+    f.render(projected);
+    assert.match(f.nodes.get('#baseExp').textContent, /25\.0%/);
+    assert.match(f.nodes.get('#jobExp').textContent, /50\.0%/);
+    assert.equal(f.nodes.get('#baseBar').style.width, '25%');
+  }
+  assert.equal(f.queries.filter((q) => q.includes('FROM persistent_agent_live_character')).length, 1);
+});
+
+for (const [baseMax, jobMax] of [[1, 0], [0, 1], [1, 1]]) {
+  test(`Native max flags independently display MAX with positive requirements: ${baseMax}/${jobMax}`, async () => {
+    const f = fixture({ next: [99999999, 999999999, baseMax, jobMax] });
+    const projected = projectLiveSnapshot(await f.snapshot(), 'COMBAT_PAGE');
+    assert.equal(projected.baseLevelMaxed, Boolean(baseMax));
+    assert.equal(projected.jobLevelMaxed, Boolean(jobMax));
+    f.render(projected);
+    for (const [kind, maxed] of [['base', baseMax], ['job', jobMax]]) {
+      const node = f.nodes.get(`#${kind}Exp`);
+      assert.equal(node.textContent === 'MAX', Boolean(maxed));
+      if (maxed) {
+        assert.equal(node.title, '已達最高等級');
+        assert.equal(f.nodes.get(`#${kind}Bar`).style.width, '100%');
+      }
+    }
+  });
+}
+
+for (const next of [['NULL', 'NULL', 'NULL', 'NULL'], [0, 0, 0, 0]]) {
+  test(`missing or zero requirement never infers a level cap: ${next[0]}`, async () => {
+    const f = fixture({ next });
+    f.render(await f.snapshot());
+    assert.match(f.nodes.get('#baseExp').textContent, /同步中/);
+    assert.match(f.nodes.get('#jobExp').textContent, /同步中/);
+    assert.equal(f.nodes.get('#baseBar').style.width, '0%');
+  });
+}
+
+test('old schema preserves existing character read model', async () => {
+  const f = fixture({ oldSchema: true });
+  const snapshot = await f.snapshot();
+  assert.equal(snapshot.baseLevel, 30);
+  assert.equal(snapshot.str, 10);
+  assert.equal(snapshot.baseExpMax, null);
+  assert.equal(snapshot.baseLevelMaxed, false);
+  assert.equal(f.queries.filter((q) => q.includes('FROM persistent_agent_live_character')).length, 2);
+  f.render(snapshot);
+  assert.match(f.nodes.get('#baseExp').textContent, /同步中/);
+});
+
+test('unrelated SQL errors propagate without a legacy fallback', async () => {
+  const error = Error('connection lost');
+  const f = fixture({ failure: error });
+  await assert.rejects(f.snapshot(), /connection lost/);
+  assert.equal(f.queries.filter((q) => q.includes('FROM persistent_agent_live_character')).length, 1);
+});
+
+test('partial browser updates carry both max flags in the vitals domain', () => {
+  const block = app.match(/const liveFieldsByStateDomain = Object\.freeze\(\{[^]*?\n\}\);/)[0];
+  const context = vm.createContext({ characterBaseStatKeys: [] });
+  vm.runInContext(`${block}\nthis.fields = liveFieldsByStateDomain.vitals;`, context);
+  assert.ok(context.fields.includes('baseLevelMaxed'));
+  assert.ok(context.fields.includes('jobLevelMaxed'));
+});
+
+test('migration adds nullable fields without rewriting existing rows', () => {
+  const ddl = readFileSync(new URL('../ops/ro-stack/sql/016-live-character-exp-next.sql', import.meta.url), 'utf8');
+  for (const field of ['base_exp_next', 'job_exp_next', 'base_level_maxed', 'job_level_maxed']) {
+    assert.match(ddl, new RegExp(`ADD COLUMN IF NOT EXISTS .${field}. [^,;]+ NULL`));
+  }
+  assert.doesNotMatch(ddl, /\b(?:UPDATE|DELETE|INSERT|DROP)\b/i);
+});

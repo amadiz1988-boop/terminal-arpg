@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('setup', 'start', 'stop', 'restart', 'health', 'probe', 'guard', 'inventory')]
+  [ValidateSet('setup', 'start', 'stop', 'restart', 'health', 'probe', 'guard', 'inventory', 'clear-stale-lock')]
   [string]$Action,
   [string]$DatabaseRootPassword = $env:RO_DB_ROOT_PASSWORD,
   [switch]$StopDatabase
@@ -291,6 +291,57 @@ function Enter-LifecycleLock {
 
 function Exit-LifecycleLock {
   Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue
+}
+
+# Standalone stale-lock cleanup. Deletes lifecycle.lock only when it is empty,
+# invalid JSON or its owner pid is dead, and the file can be opened exclusively.
+# Live owner -> LIFECYCLE_BUSY (exit 3); file held by another handle -> exit 4.
+function Clear-StaleLifecycleLock {
+  $evidence = [ordered]@{
+    path = $lockPath; existed = $false; size = 0; owner_pid = $null
+    owner_alive = $false; action = 'NONE'; deleted = $false
+  }
+  $code = 0
+  if (Test-Path -LiteralPath $lockPath) {
+    $evidence.existed = $true
+    $text = $null
+    $stream = $null
+    try {
+      $stream = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+      $evidence.size = [int64]$stream.Length
+      $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8, $true, 1024, $true)
+      $text = $reader.ReadToEnd()
+      $reader.Dispose()
+    } catch [System.IO.IOException] {
+      $evidence.action = 'LOCKED_BY_OTHER_HANDLE'
+      $code = 4
+    } finally { if ($stream) { $stream.Dispose() } }
+    if ($code -eq 0) {
+      $existing = $null
+      try { if ($text -and $text.Trim()) { $existing = $text | ConvertFrom-Json } } catch {}
+      if ($existing -and $existing.pid) {
+        $evidence.owner_pid = [int]$existing.pid
+        $evidence.owner_alive = [bool](Get-Process -Id ([int]$existing.pid) -ErrorAction SilentlyContinue)
+      }
+      if ($evidence.owner_alive) {
+        $evidence.action = 'LIFECYCLE_BUSY'
+        $code = 3
+      } else {
+        try {
+          Remove-Item -LiteralPath $lockPath -Force -ErrorAction Stop
+          $evidence.action = 'DELETED_STALE'
+          $evidence.deleted = $true
+        } catch {
+          $evidence.action = 'DELETE_FAILED'
+          $code = 4
+        }
+      }
+    }
+  }
+  $evidence.exists_after = [bool](Test-Path -LiteralPath $lockPath)
+  $evidence | ConvertTo-Json -Compress | Write-Output
+  if ($evidence.action -eq 'LIFECYCLE_BUSY') { Write-Host "LIFECYCLE_BUSY pid=$($evidence.owner_pid)" }
+  exit $code
 }
 
 # Wait until tracked state is gone and all canonical RO ports are released.
@@ -862,6 +913,7 @@ switch ($Action) {
       }
     } finally { Exit-LifecycleLock }
   }
+  'clear-stale-lock' { Clear-StaleLifecycleLock }
   'health' { Get-Health }
   'probe' { Get-Probe }
   'guard' { & (Join-Path $scriptRoot 'runtime-guard.ps1') -Slot Production -Action Guard; exit $LASTEXITCODE }

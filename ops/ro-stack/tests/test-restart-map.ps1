@@ -26,7 +26,11 @@ function Get-CimInstance {
   return $mock.mapProcess
 }
 function Get-NetTCPConnection {
-  param($State,$LocalPort,$ErrorAction)
+  param($State,$LocalPort,$RemotePort,$OwningProcess,$ErrorAction)
+  if($State -eq 'Established'){
+    Require (-not $LocalPort -and $RemotePort -eq $mock.expectedCharPort -and $OwningProcess -eq 9002) 'WRONG_CHAR_CONNECTION_QUERY'
+    return $mock.charConnections
+  }
   Require ($State -eq 'Listen' -and $LocalPort -eq 5122) 'WRONG_LISTENER_QUERY'
   if($mock.portOwner){[pscustomobject]@{OwningProcess=$mock.portOwner}}
 }
@@ -34,10 +38,13 @@ function Reset-Scenario {
   $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath='fixture-map.exe';CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
   $mock.gone=$false;$mock.vanishAfterProbe=$false;$mock.probeCalls=0
   $mock.portOwner=9002
+  $mock.expectedCharPort=6122
+  $mock.charConnections=@([pscustomobject]@{OwningProcess=9002;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'})
   $mock.reuseAfterProbe=$false
 }
 function Wait-Fixture {
-  Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5
+  param([int]$TimeoutMilliseconds=60)
+  Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds $TimeoutMilliseconds -PollMilliseconds 5
 }
 try{
   [IO.Directory]::CreateDirectory($root)|Out-Null
@@ -76,7 +83,27 @@ try{
   }
   Reset-Scenario
   [IO.File]::WriteAllText($log,$ready)
-  Assert-Case 'new-pid-log-owned-listener-ready' {Require ((Wait-Fixture).pid -eq 9002) 'WRONG_READY_PID'}
+  Assert-Case 'new-pid-log-owned-listener-ready' {Require ((Wait-Fixture -TimeoutMilliseconds 1000).pid -eq 9002) 'WRONG_READY_PID'}
+  Assert-Case 'success-log-with-disconnected-char-never-ready' {
+    $mock.charConnections=@();$milestones=[ordered]@{}
+    Expect-Error 'MAP_READY_TIMEOUT' {Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -TimeoutMilliseconds 60 -PollMilliseconds 5 -Milestones $milestones}
+    Require (-not $milestones.Contains('char_connected')) 'FALSE_CHAR_CONNECTED_MILESTONE'
+    Reset-Scenario
+  }
+  foreach($field in @('OwningProcess','State','RemotePort','RemoteAddress')){
+    Assert-Case ('char-connection-wrong-'+$field+'-rejected') {
+      $mock.charConnections[0].$field=switch($field){OwningProcess{7777};State{'CloseWait'};RemotePort{6901};RemoteAddress{'192.0.2.1'}}
+      Expect-Error 'MAP_READY_TIMEOUT' {Wait-Fixture};Reset-Scenario
+    }
+  }
+  foreach($address in @('::1','::ffff:127.0.0.1')){
+    Assert-Case ('char-loopback-'+$address+'-accepted') {$mock.charConnections[0].RemoteAddress=$address;Require ((Wait-Fixture -TimeoutMilliseconds 1000).char_connected) 'LOOPBACK_CHAR_REJECTED';Reset-Scenario}
+  }
+  Assert-Case 'configured-char-port-accepted' {
+    $mock.expectedCharPort=6188;$mock.charConnections[0].RemotePort=6188
+    Require ((Wait-MapReady -NewMapId 9002 -OldMapId 9001 -ExpectedPath 'fixture-map.exe' -LogPath $log -MapPort 5122 -CharPort 6188 -TimeoutMilliseconds 1000).char_connected) 'CONFIGURED_CHAR_PORT_REJECTED'
+    Reset-Scenario
+  }
   Assert-Case 'same-pid-rejected' {Expect-Error 'MAP_PID_NOT_NEW' {Wait-MapReady -NewMapId 9001 -OldMapId 9001 -ExpectedPath x -LogPath $log -MapPort 5122}}
   Assert-Case 'missing-pid-rejected' {$mock.gone=$true;Expect-Error 'REPLACEMENT_MAP_EXITED' {Wait-Fixture};Reset-Scenario}
   Assert-Case 'wrong-image-rejected' {$mock.mapProcess.ExecutablePath='other.exe';Expect-Error 'REPLACEMENT_MAP_IDENTITY_MISMATCH' {Wait-Fixture};Reset-Scenario}
@@ -145,7 +172,12 @@ try{
     if($mock.started -and $Filter -ne 'ProcessId=9001'){return $mock.mapProcess}
   }
   function Get-NetTCPConnection {
-    param($State,$LocalPort,$ErrorAction)
+    param($State,$LocalPort,$RemotePort,$OwningProcess,$ErrorAction)
+    if($State -eq 'Established'){
+      Require (-not $LocalPort -and $RemotePort -eq 6122 -and $OwningProcess -eq $mock.mapProcess.ProcessId) 'WRONG_ENTRY_CHAR_QUERY'
+      if($mock.started -and -not $mock.charDisconnected){return [pscustomobject]@{OwningProcess=$mock.mapProcess.ProcessId;State='Established';RemotePort=6122;RemoteAddress='127.0.0.1'}}
+      return
+    }
     Require ($State -eq 'Listen' -and $LocalPort -eq 5122) 'WRONG_LISTENER_QUERY'
     if($mock.mode -eq 'launcher'){
       if($mock.started -and -not $mock.noListener){return [pscustomobject]@{OwningProcess=9002}};return
@@ -303,6 +335,7 @@ try{
   Assert-Case 'entry-old-log-with-new-pid-rejected' {Reset-Entry;$mock.staleLog=$true;Expect-Error 'REPLACEMENT_MAP_LOG_NOT_NEW' {Invoke-Entry};Check-Cleanup}
   Assert-Case 'entry-ready-log-wrong-port-owner-timeout-no-kill' {Reset-Entry;$mock.wrongOwner=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup}
   Assert-Case 'entry-listener-without-char-connection-timeout' {Reset-Entry;$mock.noConnected=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-success-log-disconnected-char-timeout' {Reset-Entry;$mock.charDisconnected=$true;Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require (-not (Last-Receipt).ready) 'ENTRY_FALSE_READY'}
   Assert-Case 'launcher-old-contract-rejected-before-stop' {
     Reset-Entry;$accepted=[IO.File]::ReadAllText($launcherPath)
     try{[IO.File]::WriteAllText($launcherPath,'# old supervisor');Expect-Error 'MAP_LAUNCHER_VERSION_MISMATCH' {Invoke-Entry};Require (-not $mock.signaled) 'OLD_LAUNCHER_SIGNALED'}finally{[IO.File]::WriteAllText($launcherPath,$accepted)}
@@ -351,7 +384,7 @@ try{
   $fixtureLauncher=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
   Copy-Item -LiteralPath $launcherEntry -Destination $fixtureLauncher
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\restart-map.lib.ps1') -Destination (Join-Path $root 'ops\ro-stack\restart-map.lib.ps1')
-  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;PersistentAgentEnabled=$true}')
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;CharacterPort=6122;PersistentAgentEnabled=$true}')
   [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
   function Start-Process {throw 'FORBIDDEN_PROCESS_START'}
   function New-MapConsoleProcess {
@@ -377,6 +410,13 @@ try{
     Reset-Entry;$mock.mode='launcher';$mock.noListener=$true
     $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 60 -WarningAction SilentlyContinue
     Require (($output -join '') -notlike '*MAP_READY*') 'LAUNCHER_FALSE_READY'
+  }
+  Assert-Case 'actual-launcher-disconnected-char-never-ready-or-kill' {
+    Reset-Entry;$mock.mode='launcher';$mock.charDisconnected=$true
+    $telemetry=Join-Path $logs 'map-launch-telemetry.log'
+    $before=[IO.File]::ReadAllText($telemetry).Length
+    $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 60 -WarningAction SilentlyContinue
+    Require (($output -join '') -notlike '*MAP_READY*' -and [IO.File]::ReadAllText($telemetry).Substring($before) -notmatch ' MAP_READY pid=') 'LAUNCHER_FALSE_CHAR_READY'
   }
   Assert-Case 'actual-launcher-rereads-concurrent-sibling-update' {
     Reset-Entry;$mock.mode='launcher';$mock.concurrentState=$true
