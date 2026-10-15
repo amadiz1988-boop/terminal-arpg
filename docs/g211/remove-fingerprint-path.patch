@@ -1,5 +1,5 @@
 diff --git a/ops/ro-stack/dashboard.mjs b/ops/ro-stack/dashboard.mjs
-index de8efce7..58037cf6 100644
+index a5353c4e..3e19d777 100644
 --- a/ops/ro-stack/dashboard.mjs
 +++ b/ops/ro-stack/dashboard.mjs
 @@ -454,7 +454,6 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
@@ -10,24 +10,28 @@ index de8efce7..58037cf6 100644
    relay: createPaNotifyRelayFromEnv(),
    settingsProvider: () => stateSseRollout.settings(),
  });
-@@ -11188,24 +11187,6 @@ async function loadStateSsePayload(viewer) {
+@@ -11188,28 +11187,6 @@ async function loadStateSsePayload(viewer) {
    return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
  }
  
 -// One statement for every subscribed character, at most every 500 ms and only
--// while a stream is open: the fields behind the AFK label (afkStatusLabel) plus current HP, SP, zeny, weight.
+-// while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
 -async function readStateSseFingerprints(charIds) {
 -  const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
 -  const fingerprints = new Map();
 -  if (!ids.length) return fingerprints;
 -  const output = await sql(
 -    `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
--      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount,hp,sp,zeny,weight) ` +
+-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount),` +
+-      `CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+-      `COALESCE(ownership_state,''),COALESCE(map,''),COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),` +
+-      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,'')) ` +
 -      `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
 -  );
 -  for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
--    const [charId, fingerprint] = line.split('\t');
--    fingerprints.set(Number(charId), fingerprint);
+-    const [charId, legacy, full] = line.split('\t');
+-    // legacy = the original seven fields (what non-pushed viewers compare); full adds hp|sp|zeny|weight (delta safety net only).
+-    fingerprints.set(Number(charId), { legacy, full });
 -  }
 -  return fingerprints;
 -}
@@ -36,7 +40,7 @@ index de8efce7..58037cf6 100644
    const requestStarted = performance.now();
    let requestMetricUrl = null;
 diff --git a/ops/ro-stack/state-sse.mjs b/ops/ro-stack/state-sse.mjs
-index d48e6a7c..68db6e2e 100644
+index bf3b540b..b21d4fec 100644
 --- a/ops/ro-stack/state-sse.mjs
 +++ b/ops/ro-stack/state-sse.mjs
 @@ -1,6 +1,5 @@
@@ -46,8 +50,8 @@ index d48e6a7c..68db6e2e 100644
 +// re-read when the command-result wake fires (no identity: every viewer) or at
  // the regular state poll cadence; a frame is written only when the payload
  // hash changes.
- import { createHash } from 'node:crypto';
-@@ -60,14 +59,6 @@ export function stateHash(value) {
+ import { createHash, randomUUID } from 'node:crypto';
+@@ -60,21 +59,9 @@ export function stateHash(value) {
  const heartbeatFrame = (timestamp, mirror = null) =>
    encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
  
@@ -59,10 +63,17 @@ index d48e6a7c..68db6e2e 100644
 -  return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? '', f.hp[0], f.sp[0], f.zeny, f.weight[0]].map((part) => String(part ?? '')).join('|');
 -}
 -
+ // Session token of one web connection (not a credential): client generated, URL/line safe.
+ export const validToken = (value) => /^[A-Za-z0-9_-]{8,64}$/.test(String(value ?? ''));
+ 
+-// Legacy viewers compare only the original seven fingerprint fields; `full` (delta mode safety net) adds hp|sp|zeny|weight.
+-const fingerprintParts = (value) =>
+-  value && typeof value === 'object' ? { legacy: value.legacy ?? null, full: value.full ?? null } : { legacy: value ?? null, full: value ?? null };
+-
  const parseEventId = (value) => {
    const match = /^([^:\s]+):(\d+)$/.exec(String(value ?? '').trim());
    return match ? { epoch: match[1], seq: Number(match[2]) } : null;
-@@ -76,7 +67,6 @@ const parseEventId = (value) => {
+@@ -83,7 +70,6 @@ const parseEventId = (value) => {
  export class StateSseBroker {
    constructor({
      loadState,
@@ -70,7 +81,7 @@ index d48e6a7c..68db6e2e 100644
      heartbeatMs = 15_000,
      changeCheckMs = 500,
      refreshMs = 5_000,
-@@ -91,20 +81,13 @@ export class StateSseBroker {
+@@ -99,8 +85,6 @@ export class StateSseBroker {
      relay = null,
      settingsProvider = null,
      fullWaitMs = 1_500,
@@ -78,6 +89,8 @@ index d48e6a7c..68db6e2e 100644
 -    log = (line) => console.warn(line),
    }) {
      this.relay = relay;
+     this.congestedCloseMs = congestedCloseMs;
+@@ -109,14 +93,9 @@ export class StateSseBroker {
      this.settingsProvider = settingsProvider;
      this.settings = { delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
      this.fullWaitMs = fullWaitMs;
@@ -86,12 +99,13 @@ index d48e6a7c..68db6e2e 100644
 -    this.lastCheckAt = 0;
 -    this.reportedMisses = new Map();
      relay?.onEvent((event) => this.publish(event));
+     relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
      this.loadState = loadState;
 -    this.checkChanges = checkChanges;
      this.heartbeatMs = heartbeatMs;
      this.changeCheckMs = changeCheckMs;
      this.refreshMs = refreshMs;
-@@ -118,11 +101,10 @@ export class StateSseBroker {
+@@ -129,11 +108,10 @@ export class StateSseBroker {
      this.activeLoads = 0;
      this.clock = clock;
      this.viewers = new Set();
@@ -99,12 +113,12 @@ index d48e6a7c..68db6e2e 100644
      this.timer = null;
      this.heartbeatTimer = null;
      this.checking = false;
--    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, evicted: 0, congested: 0, droppedWrites: 0 };
-+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, evicted: 0, congested: 0, droppedWrites: 0 };
+-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0 };
++    this.metrics = { accepted: 0, rejected: 0, wakes: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0 };
    }
  
-   subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null }) {
-@@ -271,8 +253,6 @@ export class StateSseBroker {
+   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
+@@ -346,8 +324,6 @@ export class StateSseBroker {
      clearInterval(this.timer);
      clearInterval(this.heartbeatTimer);
      this.timer = this.heartbeatTimer = null;
@@ -113,7 +127,7 @@ index d48e6a7c..68db6e2e 100644
    }
  
    // Runs only while at least one stream is connected.
-@@ -308,23 +288,6 @@ export class StateSseBroker {
+@@ -402,26 +378,6 @@ export class StateSseBroker {
      this.checking = true;
      try {
        if (this.settingsProvider) this.applySettings(await this.settingsProvider());
@@ -126,18 +140,21 @@ index d48e6a7c..68db6e2e 100644
 -        const ids = [...new Set([...this.viewers].map((viewer) => viewer.characterId))];
 -        const current = await this.checkChanges(ids);
 -        for (const id of ids) {
--          const next = current.get(id) ?? null;
--          const changed = this.fingerprints.has(id) && this.fingerprints.get(id) !== next;
+-          const next = fingerprintParts(current.get(id));
+-          const before = this.fingerprints.get(id);
+-          // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
+-          const legacyChanged = before !== undefined && before.legacy !== next.legacy;
+-          const fullChanged = before !== undefined && before.full !== next.full;
 -          for (const viewer of this.viewers)
--            if (viewer.characterId === id && !viewer.delta && changed) viewer.dirty = true;
--          this.checkSafetyNet(id, next, changed);
+-            if (viewer.characterId === id && !viewer.delta && legacyChanged) viewer.dirty = true;
+-          this.checkSafetyNet(id, next.full, fullChanged);
 -          this.fingerprints.set(id, next);
 -        }
 -      }
      } catch {
        this.metrics.errors += 1;
      } finally {
-@@ -336,29 +299,6 @@ export class StateSseBroker {
+@@ -433,29 +389,6 @@ export class StateSseBroker {
      await this.flush();
    }
  
@@ -168,11 +185,11 @@ index d48e6a7c..68db6e2e 100644
    // event (the hub never answered, or the mirror is untrusted) so the page still updates.
    writeFull(viewer, body, hash) {
 diff --git a/scripts/test-state-sse-delta.mjs b/scripts/test-state-sse-delta.mjs
-index 0af8994b..6e760507 100644
+index 3177780b..c8ee3056 100644
 --- a/scripts/test-state-sse-delta.mjs
 +++ b/scripts/test-state-sse-delta.mjs
-@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
- import { readFileSync } from 'node:fs';
+@@ -3,7 +3,7 @@
+ import assert from 'node:assert/strict';
  import test from 'node:test';
  import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 -import { StateSseBroker, StateSseRollout, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
@@ -180,7 +197,7 @@ index 0af8994b..6e760507 100644
  import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
  
  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-@@ -23,18 +23,15 @@ const frames = (response, event) => response.writes.filter((chunk) => chunk.incl
+@@ -22,18 +22,15 @@ const frames = (response, event) => response.writes.filter((chunk) => chunk.incl
  const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
  const idOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('id: '))?.slice(4);
  
@@ -200,8 +217,8 @@ index 0af8994b..6e760507 100644
      ...options,
    });
    if (deltaOn) broker.applySettings({ delta: true, safetyNetMs: 5000 });
-@@ -43,7 +40,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
-     broker.subscribe({ response, accountId, characterId, lastEventId });
+@@ -45,7 +42,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
+     broker.subscribe({ response, accountId, characterId, lastEventId, optIn: !legacy, token: `tok-${(tokens += 1)}-aaaaaa`, ...rest });
      return response;
    };
 -  return { broker, relay, transport, open, logs, get loads() { return loads; }, body };
@@ -209,7 +226,7 @@ index 0af8994b..6e760507 100644
  }
  const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
  
-@@ -195,76 +192,6 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
+@@ -197,76 +194,6 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
    closeAll(h.broker);
  });
  
@@ -286,14 +303,119 @@ index 0af8994b..6e760507 100644
  test('flag off: no relay subscription, legacy state frames, ids and Last-Event-ID ignored', async () => {
    const h = harness({ delta: false });
    const response = h.open(1, 'e1:2');
-@@ -347,8 +274,3 @@ test('state-sse-rollout.json absent (production): enabled defaults on but delta
-     await rm(dir, { recursive: true, force: true });
-   }
+diff --git a/scripts/test-state-sse-takeover.mjs b/scripts/test-state-sse-takeover.mjs
+index 03165cbf..fb01fcaf 100644
+--- a/scripts/test-state-sse-takeover.mjs
++++ b/scripts/test-state-sse-takeover.mjs
+@@ -1,10 +1,9 @@
+ // G8L-211 review fixes: hub-down mirror, legacy fingerprint, per-viewer delta opt-in, congested/stale
+ // viewers, and the one-active-connection-per-character rule (taken / resume / cross-node via the hub).
+ import assert from 'node:assert/strict';
+-import { readFileSync } from 'node:fs';
+ import test from 'node:test';
+ import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+-import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
++import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
+ import { FakeHub, FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+ 
+ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+@@ -27,12 +26,10 @@ function node({ hub = null, clock = Date.now, lingerMs = 60_000, flag = true, ..
+   const transport = hub ? hub.connect() : new FakeTransport();
+   const relay = new PaNotifyRelay({ transport, clock, lingerMs });
+   transport.up(true);
+-  const logs = [];
+   let loads = 0;
+   const broker = new StateSseBroker({
+     relay, clock, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 0,
+     loadState: async () => { loads += 1; return { status: 200, body: { ...body } }; },
+-    log: (line) => logs.push(line),
+     ...options,
+   });
+   if (flag) broker.applySettings({ delta: true, safetyNetMs: 5000 });
+@@ -43,13 +40,12 @@ function node({ hub = null, clock = Date.now, lingerMs = 60_000, flag = true, ..
+     broker.subscribe({ response, accountId, characterId, lastEventId, optIn: !legacy, token: `tok-${(count += 1)}-aaaaaa`, ...rest });
+     return response;
+   };
+-  return { transport, relay, broker, open, logs, get loads() { return loads; } };
++  return { transport, relay, broker, open, get loads() { return loads; } };
+ }
+ 
+ test('hub down: the mirror is untrusted, viewers fall back to legacy state frames and no safety miss is counted', async () => {
+   let now = 100_000;
+-  const fingerprint = { legacy: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2', full: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2|10|5|100|700' };
+-  const n = node({ clock: () => now, fullWaitMs: 20, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
++  const n = node({ clock: () => now, fullWaitMs: 20 });
+   const response = n.open();
+   n.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'm', supply: { item: 1, amount: 2 }, hp: [9, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
+   await sleep(10);
+@@ -62,8 +58,6 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
+   await n.broker.tick();
+   await n.broker.tick();
+   await sleep(10);
+-  assert.equal(n.broker.metrics.safetyMisses, 0, 'no miss against a stale mirror');
+-  assert.deepEqual(n.logs, []);
+   assert.ok(frames(response, 'state').length >= 1, 'legacy state frame while the hub is down');
+   assert.equal(frames(response, 'full').length, 1, 'no new full carrying the stale mirror');
+   n.transport.up(true);
+@@ -74,46 +68,6 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
+   delete body.n;
+ });
+ 
+-test('flag off: legacy viewers react only to the original seven fingerprint fields, never to hp/sp/zeny/weight', async () => {
+-  let now = 1_000_000;
+-  let fingerprint = { legacy: 'A|B|C|D|m|1|2', full: 'A|B|C|D|m|1|2|10|5|100|700' };
+-  const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
+-  const response = n.open({ legacy: true });
+-  await sleep(10);
+-  assert.equal(frames(response, 'state').length, 1);
+-  await n.broker.tick(); // baseline
+-  const loadsBefore = n.loads;
+-  for (const tail of ['|9|5|100|700', '|10|4|100|700', '|10|5|99|700', '|10|5|100|699']) {
+-    fingerprint = { ...fingerprint, full: `A|B|C|D|m|1|2${tail}` };
+-    now += 600;
+-    await n.broker.tick();
+-    await sleep(5);
+-  }
+-  assert.equal(n.loads, loadsBefore, 'hp/sp/zeny/weight movement reloads nobody');
+-  fingerprint = { legacy: 'A|B|C|D|m2|1|2', full: 'A|B|C|D|m2|1|2|10|5|100|700' };
+-  now += 600;
+-  await n.broker.tick();
+-  await sleep(10);
+-  assert.ok(n.loads > loadsBefore, 'an original field still reloads');
+-  closeAll(n.broker);
+-});
+-
+-test('flag off: plain-string fingerprints (existing callers) keep working as before', async () => {
+-  let now = 1_000_000;
+-  let fingerprint = 'A|B|C|D|m|1|2';
+-  const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
+-  n.open({ legacy: true });
+-  await sleep(10);
+-  await n.broker.tick();
+-  const loadsBefore = n.loads;
+-  fingerprint = 'A|B|C|D|m2|1|2';
+-  now += 600;
+-  await n.broker.tick();
+-  await sleep(10);
+-  assert.ok(n.loads > loadsBefore);
+-  closeAll(n.broker);
+-});
+-
+ test('delta is opt-in per viewer: an old client stays on legacy state frames while the flag is on, a new one is pushed', async () => {
+   const n = node();
+   const old = n.open({ legacy: true });
+@@ -354,12 +308,3 @@ test('hub reconnect re-sends RESUME for the holder; a holder that lost the chara
+   assert.equal(A.broker.viewers.size, 0);
+   A.relay.stop();
  });
 -
--test('the DB fingerprint query ends with hp, sp, zeny, weight in the order mirrorFingerprint joins them', () => {
+-test('the DB query keeps the original seven-field expression and a COALESCEd extended one in the order mirrorFingerprint joins them', () => {
 -  const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
--  assert.ok(source.includes("supply_item_id,supply_item_amount,hp,sp,zeny,weight) `"));
+-  assert.ok(source.includes("COALESCE(map,''),supply_item_id,supply_item_amount),"), 'legacy expression unchanged');
+-  assert.ok(source.includes("COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),"));
+-  assert.ok(source.includes("COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''))"));
+-  const fields = { phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'm', supply: {}, hp: [1, 2], sp: [3, 4], zeny: 5, weight: [6, 7] };
+-  assert.equal(mirrorFingerprint(fields), 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|||1|3|5|6');
 -});
 diff --git a/scripts/test-state-sse.mjs b/scripts/test-state-sse.mjs
 index e78eba4d..d6a7f64a 100644
