@@ -1,3 +1,11 @@
+## 2026-10-15 14:22:33 UTC+8 | G8L-211 | DEPLOY START：G211單項7檔與啟動寫入8表
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 DEPLOY START，依DECISIONS 14:18轉專案管家14:13「現在開始部署」，原先g197 A已上線並放鎖。#120已送MERGE START三處同步，9dc09e10 exact delta CLEAN；本窗仍不自行合併，換檔前核對GitHub合併狀態。
+部署id=G8L211-result-wake-20261015。只上evidence/stage-manifest.json七檔：dashboard.mjs、command-wakeup.mjs、stat-command-queue.mjs、dashboard-service.ps1、map-launcher.ps1、stack.config.psd1、map-server.exe。來源為正式現況加G211；Dashboard剔除本項後與現行正式原始碼相等，stage-check PASS。Native保留bb16e82a，候選4abaede/hash f5e879bb3f3a95faaf59f72478e198d2e822c6820a527643f7b1b2594294426d；Release x64與五組直接回歸PASS，正式舊exe hash已核對65ce5f4d，preflight通過。
+先備份列明七檔與8張有啟動寫入依據的表：web_account_activity（dashboard.mjs:4872）、web_oauth_state（4915）、web_rate_limit_locks（4937）、web_account_flags（4939）、char（4942與Native正常儲存）、web_preferences（4971/4983/5045）、inventory（5034）、web_character_grants（5040）。只呼叫既有backup-tables.ps1與.ro-secrets/db-backup.json，單次鎖表快照，驗SUCCESS/bytes/SHA256。不備份純CREATE IF NOT EXISTS的其他既存表，不自動整表覆回。
+START雙同步成功後才取得RESTART-LOCK（本run＋實際時間），核對其他run RESULT/DECISIONS及正式7檔前置hash。只用原排程身分/session0 helper優雅停Dashboard/map，所有視窗隱藏，不硬殺；換上後原排程依dashboard-service.ps1 start啟動。1分鐘確認五埠/health/新PID路徑/環境名稱checker/OAuth非503/UDP39111 owner。若重啟仍進行不硬殺；真停機才還原；最新DECISIONS明定缺必要環境名也FAILED還原。smoke分列，不因功能失敗回滾。
+八項基準仍有缺口，詳細表於RESULT.md；能力點5筆426/869ms已完成。150111缺技能點/Zeny/藥，GM入口403已交管家協調；急救箱實際使用被Native拒絕。保持只用is_test=1的150111，未將拒絕當成功樣本；部署後按同方法續量及回報。測試條件缺口不冒充Production PASS。
+
 ## 2026-10-15 14:21:37 +08:00 | G8L-236 | MERGE START 交件核對 PR 141 已由外部合併 STOP
 
 - 本筆是當下交件與停止紀錄，並非補造合併前事件。GitHub 連接器回報 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141 已於台灣時間 2026-10-15 14:19:15 合併，state=closed、merged=true，merge commit=75cc680c586f4ffc5de364547b08a746e6c34bd4。本 run 沒有呼叫合併工具或執行合併 PR 指令；外部合併執行者【資料不足，無法確認】。
