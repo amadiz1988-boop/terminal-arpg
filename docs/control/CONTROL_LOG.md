@@ -1,3 +1,11 @@
+## 2026-10-15T20:56:51.1383895+08:00 | G8L-211 | START g211b-native-run G8L-211-B
+
+G8L-211: START g211b-native-run G8L-211-B. Native latency fix under G8L-211 as 211-B per 專案管家 20:52. (1) After start_farm/stop_farm confirm call export_runtime_live_status(runtime, true) so persistent_agent_live_status updates immediately. (3) Emit PA_RESULT_V1 command-done to result wake port so dashboard SSE reloads at once (match receiver already on main via PR #19 a4463b34). (2) WAKE_PORT NOT this run — set after combo deploy. Fresh worktree from Native origin/main (NOT g232); branch fix/G8L-211-B-live-status-push; own PR. Joins combo after Native #45; if combo ready first, combo deploys without 211-B. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no restart, no DB write.
+
+Model: gpt-6.1-sol ultra; review claude-sonnet-5-5 medium via Claude Code CLI. Effort: ultra. Start time: 2026-10-15T20:56:51.1383895+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g211b-native-run
+Evidence: E:\codex-task-data\clog-g211-3s-note.md (avg 3.02s = 0.11 web + 0.78 pickup + 2.13 confirm→screen).
+
 ## 2026-10-15T20:55:25.674+08:00 | G8L-171 | MERGE START Web PR #173 head d4326e19 (gacha banner by API availability)
 - G8L-171: MERGE START Web PR #173 `https://github.com/amadiz1988-boop/terminal-arpg/pull/173`, branch `fix/G8L-171-gacha-banner`, head `d4326e1943fd14f722c97b0bc1211c2b93578964`. Runner: Grok Bot executor (Codex Cli 绠″). Full timestamp 2026-10-15T20:55:25.674+08:00.
 - Gate: whole control-log scanned; no open DEPLOY START (last: G8L-231 DEPLOY START 20:37:15.392 / RESULT 75cea35f 20:38:46.380). G8L-171 PRODWRITE START 20:42:51.395 has PRODWRITE RESULT 20:43:39.715 SUCCESS (not a DEPLOY gate). No open MERGE START after 18:00 (last: #171 MERGE RESULT 20:04:33, #172 MERGE RESULT 19:56:55). Stale morning MERGE STARTs (#95/#91/#80/#77/#79/#76/G8L-207) ignored per recent gate practice.
