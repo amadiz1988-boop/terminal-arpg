@@ -1,3 +1,11 @@
+## 2026-10-16 06:34:06 (UTC+8) G8L-211 RESULT step 5 prod test (flag ON) PASS on the 3 required items; 1 defect found
+Harness: Playwright bundled Chromium 156 headless, fresh temp profile (E:\codex-task-data\step5\step5pw.mjs), 150111 only, run 06:30:07-06:32. UI login -> character select -> 進入遊戲. In-game in 4.1 s (1280) / 3.9 s (390); HP 170/170 and position loaded first. State stream opened with delta=1 on both.
+1280: AFK push 待機->掛機 1.1 s after start, 掛機->待機 1.6 s after stop: PASS. Relay 39112 ESTABLISHED owner 39512 (dashboard): PASS. Takeover: the second tab entered in 2.5 s, and the old tab showed 「已在其他視窗開啟」 + 「在這裡繼續」 by the first check (<0.5 s); continue re-took in 0.57 s and the second tab showed taken: PASS.
+390: AFK push 1.2 s / stop 1.2 s: PASS. Relay 39112 owner 39512: PASS. Takeover shown <0.5 s, continue 0.67 s: PASS. HP auto-update 170->169->168 without refresh: PASS.
+Resupplying (補給中) state: not observed in the window (supply stayed 尚未啟用): N/A, not forced.
+DEFECT (position): mapPosition updates live without refresh, but about every 5 s (= safetyNetMs 5000) it snaps back to the entry coordinate (1280: (97,174) 6 times in 36 s; 390: (221,166) 4 times), then returns to the live one. Likely the delta-mode safety-net full uses a stale/entry position. Not rolled back (flag stays ON); needs a fix card.
+Cleanup: AFK stopped on each width (202) and verified off; sessions logged out; browser closed; no Edge used. Screenshots: C:\Users\Administrator\step5-runs\pw-063007 (14 png + results.json); checked 1280/390 taken overlays and the AFK HUD visually.
+
 - 2026-10-16 06:28:49 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r6 fix/G8L-257-gacha-x2 665c3173→79de11cf（fast-forward；保護持久傳送標記、新分頁接手時釋放舊分頁遮罩/鎖/pending）。非 main、非 force。
 
 ## 2026-10-16 06:13:15 (UTC+8) G8L-211 NOTE flag ON live + step 5 attempt 1 INCONCLUSIVE
