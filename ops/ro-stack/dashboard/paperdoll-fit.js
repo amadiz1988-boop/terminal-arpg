@@ -7,6 +7,8 @@
   // rather than crop the character or resize the frame.
   const MIN_SCALE = 1;
   const MAX_SCALE = 4;
+  // Ground shadow ellipse in unscaled frame pixels, centred on the feet origin.
+  const SHADOW = Object.freeze({ width: 20, height: 6 });
 
   // Opaque bounds of each frameWidth x frameHeight cell of an RGBA sheet.
   // Returns cells[row][column] = { left, top, right, bottom } (right/bottom
@@ -82,6 +84,37 @@
     return { left: Math.round(left), top: Math.round(top) };
   }
 
+  // Character bounds grown by the shadow ellipse centred on the feet origin,
+  // so the fit reserves room for the shadow's overhang below (and beside) the feet.
+  function shadowBounds(bounds, origin, shadow = SHADOW) {
+    return unionBounds(bounds, {
+      left: origin.x - shadow.width / 2,
+      top: origin.y - shadow.height / 2,
+      right: origin.x + shadow.width / 2,
+      bottom: origin.y + shadow.height / 2,
+    });
+  }
+
+  // Pure layout: integer scale and sprite position fitted to character + shadow,
+  // and the shadow box in viewport pixels. Shadow centre = sprite position +
+  // origin * scale, i.e. exactly under the scaled feet; size = SHADOW * scale.
+  function fitLayout(bounds, viewportWidth, viewportHeight, origin, shadow = SHADOW) {
+    const reserved = bounds ? shadowBounds(bounds, origin, shadow) : null;
+    const result = fitScale(reserved, viewportWidth, viewportHeight);
+    const position = reserved ? placement(reserved, result.scale, viewportWidth, viewportHeight, origin) : { left: 0, top: 0 };
+    const centerX = position.left + origin.x * result.scale;
+    const centerY = position.top + origin.y * result.scale;
+    const width = shadow.width * result.scale;
+    const height = shadow.height * result.scale;
+    return {
+      ...result,
+      width: bounds ? bounds.right - bounds.left : 0,
+      height: bounds ? bounds.bottom - bounds.top : 0,
+      ...position,
+      shadow: { centerX, centerY, width, height, left: centerX - width / 2, top: centerY - height / 2 },
+    };
+  }
+
   const measured = new Map();
   function measureSheet(image, frameWidth, frameHeight) {
     const key = image.currentSrc || image.src;
@@ -130,22 +163,27 @@
     return bounds;
   }
 
-  // Applies the fit to the 96x160 rig element inside its existing viewport
-  // (the frame is never resized). Returns null while the frame is not laid out.
+  // Applies the fit to the 96x160 rig element and its ground shadow inside the
+  // existing viewport (the frame is never resized). Returns null while the frame is not laid out.
   function applyFit(sprite, bounds, manifest) {
     const viewport = sprite?.parentElement;
     if (!viewport || !bounds || !manifest) return null;
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
     if (!width || !height) return null;
-    const result = fitScale(bounds, width, height);
-    const position = placement(bounds, result.scale, width, height, {
+    const result = fitLayout(bounds, width, height, {
       x: Number(manifest.originX ?? 48),
       y: Number(manifest.originY ?? 108),
     });
+    const shadow = viewport.querySelector('.paperdoll-shadow');
+    if (shadow) {
+      const { left, top, width: shadowWidth, height: shadowHeight } = result.shadow;
+      Object.assign(shadow.style, { left: `${left}px`, top: `${top}px`, width: `${shadowWidth}px`, height: `${shadowHeight}px` });
+      shadow.hidden = false;
+    }
     Object.assign(sprite.style, {
-      left: `${position.left}px`,
-      top: `${position.top}px`,
+      left: `${result.left}px`,
+      top: `${result.top}px`,
       transformOrigin: '0 0',
       transform: `scale(${result.scale})`,
     });
@@ -213,7 +251,7 @@
   }
 
   const api = Object.freeze({
-    MIN_SCALE, MAX_SCALE, cellBounds, unionBounds, fitScale, placement, measureSheet,
+    MIN_SCALE, MAX_SCALE, SHADOW, cellBounds, unionBounds, fitScale, placement, shadowBounds, fitLayout, measureSheet,
     measureRig, applyFit, liveCharacter, jobChanged, rigLoaded, loadRig, setFallbackBody,
   });
   if (typeof module === 'object' && module.exports) module.exports = api;
