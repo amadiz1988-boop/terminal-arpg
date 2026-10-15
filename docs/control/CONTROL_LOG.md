@@ -1,3 +1,6 @@
+## 2026-10-16T01:00:12.154+08:00 | G8L-112 | MERGE RESULT Web PR #187 merged, main 90adac37
+- Model=gpt-6.1-sol effort=medium. Merged via connector. No deploy (tests/scenarios only). Restart-map fix opened as PR #195.
+
 ## 2026-10-16T00:59:23.366+08:00 | G8L-257 | PUSH START fix/G8L-257-restart-map-pid-race d0f2dd22 + Web PR
 - Model=gpt-6.1-sol effort=ultra (g257-restartmap-fix). restart-map tolerates the exiting-process CIM row (null path / creation-tick jitter) instead of throwing OLD_MAP_PID_REUSED; real PID reuse still throws. Offline tests 99/99. Normal push of a new branch.
 
