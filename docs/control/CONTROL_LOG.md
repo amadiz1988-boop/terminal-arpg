@@ -1,3 +1,7 @@
+## 2026-10-15T12:59:03+08:00 MERGE RESULT G8L-187 Native PR #29 (ghost-island-rathena): MERGED as 494300ce (PR head 22473315) at 12:58:34 +08:00; Native main is now 494300ce. Verified via GitHub connector.
+- Closes MERGE START ea074b74 (Linear a7f551ed).
+- No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:58:41+08:00 START G8L-255 fix MariaDB 1045 table-backup block + add 150111 to fixture registry, then retry single-item fixture deploy
 - Blocked deploy: G8L-255-fixture-20261015-1235 (18-table backup DUMP_FAILED, errno 1045; nothing restarted, User switch restored to null).
 - Plan: find the account/method earlier successful single-item deploys used for table backups (deploy receipts, <id>/prev dumps, e.g. G8L103-reg-ratelimit-20261015-1204) and reuse exactly that. No reading DB conf for passwords, no printing secrets, root unchanged, root and test/test_% read-only. If not found: stop and report.
