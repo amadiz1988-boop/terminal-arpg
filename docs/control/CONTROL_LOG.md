@@ -1,3 +1,7 @@
+## 2026-10-16T00:00:25.242+08:00 | G8L-222 | START hk-native-14 merge main conflict resolution
+
+G8L-222: START hk-native-14。Model=gpt-6.1-sol effort=ultra（Codex v0.162.1 exec，隱藏視窗）。Native #14 分支 feat/G8L-222-supply-weight-native head 9344195f 一般 merge main 2484e10b（不 rebase、不 force），解衝突：test-g112-supply-hub.cpp/.py。卡片狀態進行中，依專案管家決定合 main。只改本 worktree，不 push（push 前另寫 PUSH START）。Time: 2026-10-16T00:00:25.242+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:58:43.000+08:00 | G8L-211 | START g211-r50-rv Native PR #50 fresh review
 
 G8L-211: START g211-r50-rv：Native PR #50（ghost-island-rathena，feat/G8L-211-pa-notify）head 21213639 全新上下文審查（pa_notify 通知出口 + loopback TCP hub，step 3 / D1）。檢查正確性、執行緒安全、tick 成本、旗標關閉時行為、測試。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Claude Code CLI hidden WMI strict-mcp-config；worktree C:\Users\Administrator\.codex\worktrees\g211-r50-rv（detached 2121363）。Start time: 2026-10-15T23:58:43.000+08:00 (Asia/Taipei)。唯讀審查：不改碼、不 push、不合併、不部署、不讀 prod 目錄、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health。
