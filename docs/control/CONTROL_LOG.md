@@ -1,3 +1,20 @@
+## 2026-10-15T17:14:11+08:00 | G8L-271 | MERGE START PR #166 | CONFLICT_HANDOFF
+
+- 狀態:單次 product push 已完成並驗證,遠端 head 為 e0443ea762f315f41c7fbfd51670220fedd0410c(分支 fix/G8L-271-pets-off)。PR #166 https://github.com/amadiz1988-boop/terminal-arpg/pull/166 為 open,尚未合併。
+- 整合狀態:main 已由 e335d076 前進到 a40bbd6aae0f79c55cd50aafe42b89a335b71314(G8L-269/270/272 併入)。本機 merge-tree 回報 ops/ro-stack/dashboard/app.js 與 index.html 兩檔衝突,與 GitHub mergeable=false 一致。遠端 PR 目前需專案管家整合,不宣稱 mergeable PASS。
+- 來源 CLEAN:原 feature tree 35bda6ebefb16a4900bb07377ad01bc4f0b8b8a6,13 檔 +296/-14,基底 3548b5900c297058862526686abed36bcf54f3f7。
+- 本機 stage 解衝突:未解 tree 071c60605e054652c708c172033e4a10568fc58a,已解 tree 5cbf700695b9b3676ac086025c7e1092a81def0f。已解 tree 僅存在於 wt Git 物件,未 commit、未 push、無 ref 與工作樹變動。相對 a40bbd6a 為 13 檔 +296/-14,語意與原 feature 相同。stage 衝突解決 tree 5cbf700695b9b3676ac086025c7e1092a81def0f 已由獨立審查判定 CLEAN(session 958f9e3b-3d62-4730-8306-680ff36fca80,僅 claude-sonnet-5-5 medium,exit 0,檔案 stage/INTEGRATION-REVIEW.md)。
+- 三處衝突解法:(1) app.js 保留 main 的 getServiceEntryIdentity 只用 lastState 且移除 controllerState 與 getServiceEntryController,並加入 G271 petsEnabled;(2) index.html 保留 styles.css 快取 -g270 並加入 pet-feature.css;(3) app.js 快取後綴合併為 -g270-g271。main 的 game-glass 後綴 g269a 與其他變更全部保留。解法檔:stage/resolve-integration.mjs、stage/conflict-resolution.patch、stage/integration/。
+- 管家須在整合時重新確認當下 main,保留 270 與 269 的變更,並重驗。一次 product push 規則已用完,本視窗禁止第二次 push 與實際合併。
+- PUSH START clog:abea2e7b7f5eedf8c463f41aa2ab86c2c0b8a6be;PUSH START Linear:6a37345a-7d2c-44d9-99a6-e825dfd37f3c
+- START clog:ee143cce6e3ee06f75e64959f5310ea55f5cac1b;START Linear:0a5132c2-19cb-462f-b5c6-528f89b01713
+- 原審查:Claude Code CLI 全新 context,claude-sonnet-5-5 medium,session fa211c35-172a-445e-b9dd-8467c9293bdd,VERDICT:CLEAN,四項發現皆 NO_FIX(歷史 web-asset-classification-v6.json 未列新檔;petFeatureHtml 的 toString/Buffer 小幅優化;preferences GET 保留已存寵物值;Native GM/client 寵物指令超出 Web 範圍)。詳見 stage/REVIEW.md。原審查中文輸出曾亂碼,原輸出保留,以獨立結構化中繼資料確認 CLEAN。
+- 整合審查:全新 claude-sonnet-5-5 medium,詳見 stage/INTEGRATION-REVIEW.md。
+- 來源測試:test-pet-feature.mjs 未設旗標 5/5 與 env=1 5/5;stage 整合單元 5/5;桌面與手機 OFF/ON 靜態 fixture 與 G203 PASS(含整合版);master-volume-preferences 7/7;test-first-load 6/6;結構預算(整體與 staged)、語法、diff --check PASS。Superset 測試 BLOCKED(缺 skill-ui-assets.json,基底 Git tree 亦無),Native 未更動。
+- Production 未存取,無 Production 量測(NOT_MEASURED),Production 瀏覽器與真人玩家 NOT_RUN。UX 未量測。
+- 作者模型:model=gpt-6.1-sol effort=ultra。本文撰寫與整合審查:claude-sonnet-5-5 effort medium。
+- 本則 clog 與 Linear 寫入後,僅寫 RESULT 並停止。不宣稱部署完成,部署由專案管家依排序另行單項執行,且須附桌面與手機截圖。
+
 ## 2026-10-15T17:13:31+08:00 | G8L-269 | NOTE 截圖中「角色自主」按鈕仍可見的原因：截圖用的是舊副本，不是退化
 - red-dress-fix 與 optionA-all 的截圖，都用 16:25 從正式機複製的靜態副本（E:\codex-task-data\alice-theme\stage，app.js mtime 15:26）。這比 G8L-267 部署（DEPLOY START 16:30:39／RESULT 16:31:20）早，所以副本的 app.js 沒有 SHOW_CHARACTER_AUTONOMY_BUTTON（grep 0 筆）。
 - main d389743f：app.js L11055–11056 有 SHOW_CHARACTER_AUTONOMY_BUTTON = false; $('#stop').hidden = !flag，在最上層執行。#163（G8L-270：d98be464、eb3d476d、613b2ded）沒有改這段，只有 .disabled 的寫入。正式機目前的 app.js L11530–11531 也有同樣的程式。
