@@ -1,3 +1,12 @@
+## 2026-10-15 13:01:02 UTC+8 | G8L-211 | START：Web PR120 一般 push d4802776
+
+實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。開始時間以本筆標頭實際寫入時間為準。
+準備一般 fast-forward push：fix/G8L-211-fallback-poll-floor，原遠端 head=3c47c9a8da3b6d0e02b5428008bec1a417610e42，本機新 head=d4802776f54dfacb74777dea19d4a5d522cc3800，已包含最新採用的 main=945137f837461e510f90e02116385ff96018c258。產品 push 尚未執行。
+合併提交 a2beaf0a、d4802776；dashboard 衝突採 main 原始內容並只補回 1000ms 預設，保留 fallback 下限與立即通知；wake fixture 接入 main 正式 CHAT_ACTIONS 與 buildAgentCommandInsertSql，沒有改寫產品 SQL 行為。相對 main 六檔，fallback 1000ms 原意保持。
+候選完整十項本機 CI 均 exit 0，對最新 main 新增失敗 gate=0／測試=0。Vitest 266、Player tooling 63、KRM 832 PASS／6 SKIP、gacha 31 PASS／1 SKIP、wake 14 PASS／1 SKIP；lint、typecheck、structure、scenario、entrypoint 通過。補充 classifier 10 PASS、分類路徑 full、Live EXP 10 PASS。最新 main 僅 wake fixture 4 項既有失敗，候選已消除；原始 c51 基準另有 structure 超限，兩輪原始 log 均保留。
+使用者 08:49 授權，以本機 CI 代替。平台為 Windows／Node v24.12.0；未宣稱 GitHub Ubuntu／Node22、Hosted required check、Browser／Live Player／Production 驗收。
+本筆 control-log 推送與 Linear 同文留言成功後才執行產品 push。其後更新 PR #120，再啟動新的 codex exec fresh-context 複審至 CLEAN，停在 READY_TO_MERGE。不合併 PR、不部署、不推 main、不 force push；Native 建置、正式環境與 DB 均未操作。證據：C:/Users/Administrator/.codex/worktrees/g211-merge-main-run/evidence。
+
 ## 2026-10-15T13:01:01+08:00 NOTE G8L-125 g125-native-run closed: superseded by G8L-235 (Native PR #20 merged as e1ecff3c).
 - Native PR #16 was not open: it was already MERGED 2026-10-15 05:39:43 UTC+8 as 9037fbdc (head f98a7917), so there was nothing to close. Supersede comment posted on #16 for traceability only. Runner: Grok Bot executor subagent.
 
