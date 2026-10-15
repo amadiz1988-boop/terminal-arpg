@@ -1,0 +1,24 @@
+/* G8L-269: enlarge only the World Tree minimap; controls keep their existing anchors. */
+#game:has(.world-tree-minimap) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#hunt:has(.world-tree-minimap) {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#game .map-window.world-tree-minimap {
+  width: min(1240px, calc(100vw - 4px));
+  max-width: none;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0 !important;
+  box-shadow: none;
+}
+#game .map-window.world-tree-minimap .minimap-wrap {
+  padding: 0;
+  background: #10303c;
+}
+#game .map-window.world-tree-minimap canvas {
+  image-rendering: pixelated;
+}
