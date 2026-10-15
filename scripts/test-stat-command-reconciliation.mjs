@@ -17,7 +17,7 @@ function between(source, start, end) {
   assert.ok(a >= 0 && b > a, start);
   return source.slice(a, b);
 }
-function frontend() {
+function frontend(character = { charId: 7 }) {
   const requests = [], notice = { textContent: '' };
   let displayed, display, fixtureNow = Date.now();
   const context = {
@@ -36,7 +36,7 @@ function frontend() {
     stopStatHold() {},
   };
   const api = runInNewContext(`
-    let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(stats())} };
+    let lastState = { character: ${JSON.stringify(character)}, derived: ${JSON.stringify(stats())} };
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
     ({ addStatusPoint, renderStatQueueProjection, statDisplayDerived, reconcilePendingStatCommands,
       observe: value => {
@@ -237,6 +237,161 @@ test('unknown outcome readback is throttled and a nonterminal result keeps its p
   assert.equal(f.pending(), 0);
 });
 
+const missingCommand = () => Object.assign(new Error('command_not_found'), {
+  status: 404, payload: { error: 'command_not_found' },
+});
+async function probe(f, response) {
+  const before = f.requests.length;
+  const readback = f.reconcilePendingStatCommands();
+  assert.equal(f.requests.length, before + 1);
+  if (response instanceof Error) f.requests[before].reject(response);
+  else f.requests[before].resolve(response);
+  await flush();
+  return { readback };
+}
+
+test('M1 repeated absence replays once after 12s plus margin, then frees the slot if still absent', async () => {
+  const f = frontend();
+  const completion = f.addStatusPoint('str');
+  const original = f.requests[0];
+  original.reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  await flush();
+  await probe(f, missingCommand());
+  f.advance(14999);
+  await probe(f, missingCommand());
+  assert.equal(f.requests.filter(r => r.body).length, 1, 'wait through the server window and margin');
+  f.advance(1001);
+  const replayProbe = await probe(f, missingCommand());
+  const replay = f.requests.at(-1);
+  assert.equal(f.requests.filter(r => r.body).length, 2, 're-POST exactly once');
+  assert.deepEqual(replay.body, original.body, 'reuse the original idempotency key and payload');
+  replay.reject(new Error('connection lost'));
+  await replayProbe.readback;
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(f.requests.filter(r => r.body).length, 2, 'the absence replay has no transport retry');
+  f.advance(1001);
+  await probe(f, missingCommand());
+  assert.equal(f.pending(), 1, 'allow the replay its own server wait window');
+  assert.equal(f.displayed().str, 2);
+  f.advance(15000);
+  const finalProbe = await probe(f, missingCommand());
+  await finalProbe.readback;
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 1);
+  assert.equal(f.displayed().statusPoint, 100);
+  assert.equal((await completion).reason, 'command_not_found');
+  void f.addStatusPoint('agi');
+  assert.equal(f.requests.filter(r => r.body).length, 3, 'the next press can use the released slot');
+});
+
+test('M1 absence replay consumes a confirmed result without another allocation or projection', async () => {
+  const f = frontend();
+  const completion = f.addStatusPoint('str');
+  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  await flush();
+  await probe(f, missingCommand());
+  f.advance(15001);
+  const replayProbe = await probe(f, missingCommand());
+  const replay = f.requests.at(-1);
+  assert.equal(replay.body?.commandId, f.requests[0].body.commandId);
+  confirm(replay, stats(2, 98, 2));
+  await replayProbe.readback;
+  assert.equal((await completion).accepted, true);
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 2);
+  assert.equal(f.displayed().statusPoint, 98);
+  assert.equal(f.requests.filter(r => r.body).length, 2);
+});
+
+test('M1 unreadable results remain visible as errors and never count as confirmed absence', async () => {
+  const f = frontend();
+  void f.addStatusPoint('str');
+  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  await flush();
+  f.advance(30000);
+  for (const error of [Object.assign(new Error('proxy not found'), { status: 404 }),
+    Object.assign(new Error('readback unavailable'), { status: 503 }), new Error('readback offline')]) {
+    const check = await probe(f, error);
+    await check.readback;
+    assert.match(f.notice.textContent, /確認.*失敗/);
+    assert.ok(f.notice.textContent.includes(error.message));
+    f.advance(1001);
+  }
+  assert.equal(f.pending(), 1);
+  assert.equal(f.displayed().str, 2);
+  assert.equal(f.requests.filter(r => r.body).length, 1);
+});
+
+test('M2 non-explicit 4xx outcomes await exact terminal readback', async () => {
+  for (const status of [401, 403, 404, 408, 429]) {
+    const f = frontend();
+    void f.addStatusPoint('str');
+    const commandId = f.requests[0].body.commandId;
+    f.requests[0].reject(Object.assign(new Error('edge failure'), {
+      status, ...(status === 403 ? { payload: { error: 'access_denied' } } : {}),
+    }));
+    await flush();
+    assert.equal(f.pending(), 1, `HTTP ${status} alone does not reject a command`);
+    assert.equal(f.displayed().str, 2);
+    const check = await probe(f, { command: { commandId, status: 'CANCELLED' } });
+    await check.readback;
+    assert.equal(f.pending(), 0);
+    assert.equal(f.displayed().str, 1);
+  }
+});
+
+test('M2 explicit rejection bodies roll back independently of the HTTP status', async () => {
+  for (const payload of [{ rejected: true }, { reason: 'insufficient_points' },
+    { accepted: false }, { command: { status: 'REJECTED', reasonCode: 'stat_cap_reached' } }]) {
+    const f = frontend();
+    const completion = f.addStatusPoint('str');
+    f.requests[0].reject(Object.assign(new Error('stat rejected'), { status: 503, payload }));
+    await flush();
+    assert.equal(f.pending(), 0);
+    assert.equal((await completion).accepted, false);
+    assert.equal(f.displayed().str, 1);
+  }
+});
+
+test('L3 switching characters during the network retry delay cancels the retry', async () => {
+  const f = frontend();
+  const completion = f.addStatusPoint('str');
+  f.requests[0].reject(new Error('connection lost'));
+  await flush();
+  f.changeCharacter();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(f.requests.length, 1, 'do not POST an intent removed by character change');
+  assert.equal((await completion).reason, 'character_changed');
+  assert.equal(f.pending(), 0);
+});
+
+test('L5 invalid display character IDs preserve the existing queue and authoritative base', () => {
+  const f = frontend();
+  void f.addStatusPoint('str');
+  const derived = stats();
+  for (const character of [null, {}, { charId: 'invalid' }, { charId: 1.5 },
+    { charId: Number.MAX_SAFE_INTEGER + 1 }]) {
+    assert.equal(f.statDisplayDerived(character, derived), derived);
+    assert.equal(f.pending(), 1);
+  }
+  f.observe(stats());
+  assert.equal(f.displayed().str, 2);
+});
+
+test('L5 a press without a valid loaded character returns character_required', async () => {
+  for (const character of [null, {}, { charId: 'invalid' }, { charId: 1.5 },
+    { charId: Number.MAX_SAFE_INTEGER + 1 }]) {
+    const f = frontend(character);
+    const completion = f.addStatusPoint('str');
+    assert.equal(f.requests.length, 0);
+    const result = await completion;
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'character_required');
+    assert.equal(f.pending(), 0);
+    assert.equal(f.requests.length, 0);
+  }
+});
+
 test('stat allocation does not call waitForLive and all background stat renders use the projection', () => {
   const allocation = between(app, 'async function processStatCommandQueue(', '\nfunction stopStatHold()');
   assert.doesNotMatch(allocation, /waitForLive\(/);
@@ -284,6 +439,20 @@ test('queued and rejected commands never expose a success snapshot', async () =>
     assert.equal(result.rejected, status !== 'QUEUED');
     assert.equal(result.accepted, status === 'QUEUED');
   }
+});
+
+test('L3 stat queue rejects a mismatched body character before any command or state access', async () => {
+  let accesses = 0;
+  const touched = () => { accesses++; throw new Error('unexpected command access'); };
+  const queue = createServerAgentStatQueue({
+    HttpError, baseStats: new Set(keys), commandIdPattern: /^[a-f0-9-]{36}$/,
+    withStatCommandLock: touched, getOwnershipCommand: touched, sql: touched,
+    readAgentStateRow: touched, queueOwnershipCommand: touched, waitForResetCommand: touched,
+  });
+  await assert.rejects(queue({ characterId: 8, accountId: 1 }, 'str', {
+    commandId: randomUUID(), characterId: 7,
+  }), error => error.statusCode === 409 && error.message === 'character_mismatch');
+  assert.equal(accesses, 0);
 });
 
 test('dashboard reader requires a live export covering the command revision and exact character', async () => {

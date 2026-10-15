@@ -10455,6 +10455,7 @@ let statHoldDelay = null,
   statCommandReconcileAt = 0;
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
+const statCommandWaitMs = 15000; // Server wait: 12s, plus 3s transport margin.
 const statHoldTiming = Object.freeze({
   initialDelayMs: 380,
   initialIntervalMs: 220,
@@ -10557,6 +10558,7 @@ async function reconcilePendingStatCommands() {
   try {
     const { command } = await api(`/api/ro/agents/${intent.characterId}/ownership/commands/${intent.commandId}`);
     if (!statCommandQueue.includes(intent) || command?.commandId !== intent.commandId) return;
+    intent.commandNotFoundCount = 0;
     if (['REJECTED', 'CANCELLED'].includes(command.status)) {
       rejectStatIntent(intent, command.reasonCode ?? 'command_rejected');
       $('#statNotice').textContent = '伺服器已拒絕能力配點';
@@ -10565,8 +10567,24 @@ async function reconcilePendingStatCommands() {
       if (intent.reflected) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
     }
     renderStatQueueProjection();
-  } catch {
-    // Unknown or unreadable results stay projected until an authoritative ACK.
+  } catch (error) {
+    if (!statCommandQueue.includes(intent) || intent.confirmed) return;
+    if (error.status === 404 && error.payload?.error === 'command_not_found') {
+      intent.commandNotFoundCount = (intent.commandNotFoundCount ?? 0) + 1;
+      if (intent.commandNotFoundCount >= 2 && Date.now() - intent.lastSentAt >= statCommandWaitMs) {
+        if (!intent.absenceReplay) {
+          intent.absenceReplay = true;
+          intent.commandNotFoundCount = 0;
+          await processStatCommandQueue(intent);
+        } else {
+          rejectStatIntent(intent, 'command_not_found');
+          $('#statNotice').textContent = '能力配點指令未找到，已取消預估配點';
+          renderStatQueueProjection();
+        }
+        return;
+      }
+    } else intent.commandNotFoundCount = 0;
+    $('#statNotice').textContent = `能力配點確認失敗：${error.message}`;
   } finally { intent.checkingCommand = false; }
 }
 function observeStatSnapshot(value, revision) {
@@ -10608,6 +10626,7 @@ function projectStatState() {
 }
 function statDisplayDerived(character, derived) {
   const charId = Number(character?.charId ?? character?.characterId);
+  if (!Number.isSafeInteger(charId)) return derived;
   if (statCharacterId !== charId) {
     for (const intent of [...statCommandQueue])
       settleStatIntent(intent, { accepted: false, reason: 'character_changed' });
@@ -10637,8 +10656,11 @@ async function sendStatIntent(intent, latencyTrace = null) {
       ? { expectedRevision: statAuthoritativeState.statRevision }
       : {}),
   };
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const attempts = intent.absenceReplay ? 1 : 2;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (!statCommandQueue.includes(intent)) return null;
     try {
+      intent.lastSentAt = Date.now();
       return await api('/api/status-point', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -10646,11 +10668,15 @@ async function sendStatIntent(intent, latencyTrace = null) {
         latencyTrace,
       });
     } catch (error) {
-      if (error.status || attempt > 0) throw error;
+      if (error.status || attempt + 1 >= attempts) throw error;
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
   }
   return null;
+}
+function isStatCommandRejection(result) {
+  return result?.rejected === true || result?.accepted === false || Boolean(result?.reason) ||
+    ['REJECTED', 'CANCELLED'].includes(result?.command?.status ?? result?.status);
 }
 async function processStatCommandQueue(intent) {
   try {
@@ -10660,8 +10686,7 @@ async function processStatCommandQueue(intent) {
     if ((result?.commandId && result.commandId !== intent.commandId) ||
         (result?.command?.commandId && result.command.commandId !== intent.commandId))
       throw new Error('能力配點回應識別不符');
-    if (result?.rejected || result?.accepted === false ||
-        ['REJECTED', 'CANCELLED'].includes(result?.command?.status)) {
+    if (isStatCommandRejection(result)) {
       const error = new Error(result.reason ?? result.command?.reasonCode ?? '能力配點遭拒絕');
       error.status = 409;
       error.payload = result;
@@ -10687,7 +10712,7 @@ async function processStatCommandQueue(intent) {
       ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
   } catch (error) {
     if (!statCommandQueue.includes(intent)) return;
-    if (error.status === 409 && !error.payload?.reason &&
+    if (!intent.absenceReplay && error.status === 409 && !error.payload?.reason &&
         error.message === '角色狀態已更新，請重試操作' && !intent.legacyRevisionRetry) {
       intent.legacyRevisionRetry = true;
       statAuthoritativeState.hasStatRevision = false;
@@ -10695,9 +10720,10 @@ async function processStatCommandQueue(intent) {
     }
     // Transport/server failure leaves the outcome unknown. Only a rejection
     // removes its projection; a late live export can still reflect the command.
-    if (error.status >= 400 && error.status < 500) {
-      rejectStatIntent(intent, error.payload?.reason ?? 'command_rejected');
-      if (['insufficient_points', 'stat_cap_reached'].includes(error.payload?.reason)) stopStatHold();
+    if (isStatCommandRejection(error.payload)) {
+      const reason = error.payload.reason ?? error.payload.command?.reasonCode ?? 'command_rejected';
+      rejectStatIntent(intent, reason);
+      if (['insufficient_points', 'stat_cap_reached'].includes(reason)) stopStatHold();
     } else intent.awaitingLive = true;
     $('#statNotice').textContent = error.message;
   }
@@ -10707,6 +10733,9 @@ async function processStatCommandQueue(intent) {
 function addStatusPoint(stat) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
     return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
+  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
+  if (!lastState?.character || !Number.isSafeInteger(charId))
+    return Promise.resolve({ accepted: false, reason: 'character_required' });
   if (statCommandQueue.length >= statCommandQueueLimit) {
     $('#statNotice').textContent = '配點佇列已滿，請等待伺服器確認';
     return Promise.resolve({ accepted: false, reason: 'queue_full' });

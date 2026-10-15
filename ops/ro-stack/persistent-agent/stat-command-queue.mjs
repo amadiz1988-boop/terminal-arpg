@@ -29,6 +29,8 @@ export function createServerAgentStatQueue({
     const charId = Number(account.characterId);
     if (!Number.isSafeInteger(charId) || charId <= 0)
       throw new HttpError(409, 'character_required');
+    if (input.characterId !== undefined && Number(input.characterId) !== charId)
+      throw new HttpError(409, 'character_mismatch');
     const stat = String(statName ?? '').toLowerCase();
     if (!baseStats.has(stat)) throw new HttpError(400, '無效的能力值');
     const commandId = String(input.commandId ?? randomUUID()).toLowerCase();
