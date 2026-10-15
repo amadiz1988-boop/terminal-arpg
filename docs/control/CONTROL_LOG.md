@@ -1,3 +1,8 @@
+## 2026-10-15T14:55:22+08:00 NOTE G8L-211 換檔方式更正：#120 diff 當 patch 套到正式機 7 檔（專案管家 14:54，取代 c6bc62f7 的「內容與 9a3ab644 一致」）
+- 不換整個 9a3ab644 檔（會丟正式機 8 個 import 和 g197 A 需要的環境變數）；把 #120 diff 當 patch 套到正式機現有的 7 個檔，只動這 7 檔。
+- 換之前只備份這 7 檔，先寫 DEPLOY START；換完 dashboard-service.ps1 start 重啟，在實際行程上核對必要環境變數名稱。仍排在 258 之後、用空窗。
+- 部署順序：258 → 171 轉蛋 → 231 → #146 → #147（逐一單項）。已寫入 g211-deploy-run（PID 6160）、g171-gacha-deploy-run 及相關 run 的 DECISIONS 最上方。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:54:14 +08:00 | G8L-211 | RESULT 七檔候選連結失敗，保持正式在線
 
 model=gpt-6.1-sol effort=ultra（本 run launch-v162.ps1）；run=g211-deploy-run；branch=fix/G8L-211-fallback-poll-floor；head=9dc09e10e5ea751d775c2db7948cc6709cf22f17。GitHub connector 已即時核實 #120 merged=true，merge=9a3ab644a655837793f7805f20801fcb7b5ba9b5。沿用已完成本機 CI 與 exact delta CLEAN，沒有重跑完整 CI、沒有新產品提交、沒有產品 push。
