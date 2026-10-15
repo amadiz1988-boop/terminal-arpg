@@ -9,10 +9,10 @@ export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
 // G8L-241 whisper (Web channel 'private'). Native social_whisper delivers through
 // rAthena clif_wis_message and confirms with a receipt naming the one recipient.
-// Requires Native with social_whisper; set false to close whisper again.
+// Closed (false) until Native social_whisper is deployed and PROD-verified; then set true.
 export const WHISPER_CHAT_ACTION = 'social_whisper';
 export const WHISPER_CHAT_RECEIPT_SCHEMA = 'pa-whisper-chat-v1';
-export const WHISPER_CHAT_NATIVE_RECEIPT = true;
+export const WHISPER_CHAT_NATIVE_RECEIPT = false;
 export const WHISPER_TARGET_MAX_BYTES = 23; // Native social_target_valid: < NAME_LENGTH (24).
 const chatChannels = Object.freeze({
   public: { action: PUBLIC_CHAT_ACTION, schema: PUBLIC_CHAT_RECEIPT_SCHEMA, receiptChannel: 'public',
