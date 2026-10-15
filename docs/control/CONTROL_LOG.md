@@ -1,3 +1,10 @@
+## 2026-10-15 12:10 | G8L-103 | 註冊修正補回 repo PUSH START
+- 分支 fix/G8L-103-registration-gate-parse，head a502c0bc1c26f4cc9de3afad1e3bd6f0f8ba6b28（off main a58e7565），只改 ops/ro-stack/dashboard.mjs
+- 只帶 G8L-103 hunk，行為與正式機 742C5462 相同：多語句結果以 tab/逗號切、同 IP 上限 5/小時、全站 600/10 分、429 帶 REGISTRATION_RATE_LIMITED、非 HttpError 記 registration_gate_error
+- 為守 structure budget（dashboard.mjs 不得變長），throw 合成一行、註解移到行尾；邏輯不變
+- 本機 CI：node --check PASS；structure budget 只剩 main 既有 app.js 違規；test-player-security 在乾淨 main 同樣失敗（既有）；test-registration-abuse 缺 .local secrets 無法跑
+- Runner: Grok Bot executor subagent。不合併、不部署
+
 ## 2026-10-15 12:10:21 +08:00 | G8L-197 | RESULT 世界樹 Live smoke
 
 FAIL／BLOCKED：本輪最終使用專用 is_test=1 測試角色 account_id 2000170／char_id 150111、group_id=0。彩虹橋命令 483f0ebe-78eb-4ddf-9c80-87c424cadd7d 終態 REJECTED／SUPPLY_POLICY_UNAVAILABLE，角色仍在 g8l_hub 13,30，AUTO_FARM 攻擊目標未建立。野外回世界樹、野外五服務、戰鬥補給回程均 BLOCKED。玩家案例 PASS=5、FAIL=1、BLOCKED=7、UNTESTED=1。
