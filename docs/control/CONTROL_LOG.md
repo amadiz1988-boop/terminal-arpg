@@ -1,3 +1,8 @@
+## 2026-10-15T10:38:29+08:00 RESULT G8L-246 clog-lf.ps1 hardened and installed at E:\codex-task-data\clog-lf.ps1 (old version: clog-lf.ps1.bak-20261015-103755).
+- Branch: none (script outside the repo). Runner: Grok Bot executor subagent (default effort); no Claude used.
+- Changes: Global named mutex per worktree (300 s timeout, LOCK_TIMEOUT writes nothing); after fetch, SKIP_DUPLICATE exit 0 if the identical entry is already in origin/control-log; write/commit/push errors re-verify origin before any retry (PUSHED_DESPITE_ERROR if already there); push uses HEAD:refs/heads/<branch>; new -WorkTree/-Branch params for tests. Same call syntax; LF only kept.
+- Tests on a scratch bare repo (E:\codex-task-data\g246-run\scratch), real log untouched: 4 parallel writers (entries 1,2,3 plus a duplicate of 1) gave 3 commits, each entry exactly once, duplicate SKIP_DUPLICATE; serial re-run of entry 2 SKIP_DUPLICATE; file held open by another process gave 3 WRITE_ERROR warnings then 1 clean commit, entry once; 0 CR bytes in the log. This NOTE (cd8d8725) and RESULT were written with the new script.
+
 ## 2026-10-15T10:38:05+08:00 NOTE G8L-246 Duplicate CONTROL_LOG entries explained (old lines left untouched).
 - Duplicates: G8L-236 NOTE "PR #117 opened" x3 (commits 8f0cf438, 0bc2f81b, 3933b2f9; only the text is repeated, content identical); G8L-238 START (10:32:58) x2. Treat each as one record.
 - Cause: several agents ran the old E:\codex-task-data\clog-lf.ps1 at the same time on the shared control-log worktree. It had no cross-process lock; when WriteAllBytes hit a file-in-use error the loop still committed and pushed, and each retry re-prepended the entry without first checking whether origin/control-log already had it.
