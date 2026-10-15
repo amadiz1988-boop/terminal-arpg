@@ -1,3 +1,10 @@
+## 2026-10-15T10:06:23+08:00 RESULT G8L-221 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #115, head e307271020cb1e139c7b6b8dabdf4f7f4133dfac.
+- Branch: fix/G8L-221-krm-payload-recovery-residue (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
+- Finding: no residual state (mkdtemp + t.after cleanup); intermittent flake 1/25. Inferred cause (not directly measured): NTFS gate birthtime can read ahead of Date.now(), so the claim looks pre-mkdir. Test now waits until Date.now() > ceil(birthtime)+2ms; +2 lines, test only; no assertion removed.
+- Local CI: card pattern 3 consecutive runs 1/0 each; full file 2 consecutive runs 9/0 each; 60-run stress 0 failures; test-krm-gacha-predispatch 73/0; structure budget PASS.
+- GitHub CI: workflow CI job "test" concluded failure in ~2 s with steps=[] and runner_id=0 (no runner assigned, no log); main c4b3ce8c shows the same failure at 01:21Z, so this is infrastructure, not this change. Needs the Actions runner/billing issue resolved and a re-run before merge.
+- Not merged, not deployed.
+
 ## 2026-10-15T10:06:23+08:00 RESULT G8L-176 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #114, head 179d0fb7c9265a0502a4d2cbeefb1856328c9b2b.
 - Branch: fix/G8L-176-developer-console-routing (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Cause: G8L-156 moved the 16A capabilities line and Browser evidence text to docs/project-control/agents-debugging-acceptance.md; test read only AGENTS.md. Test now reads both; assertions unchanged; AGENTS.md untouched (395 lines).
