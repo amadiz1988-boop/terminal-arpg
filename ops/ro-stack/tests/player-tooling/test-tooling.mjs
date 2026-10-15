@@ -86,7 +86,7 @@ export function defaultProtocolDefinitions(inventory) {
         cursor: 13, combatRevision: 8, timestamp: 1000, lines: [], live: { hp: 600, domainRevisions: { combat: 11 } } },
       declarations: ['rememberCombatEventId', 'mergeCombatLive', 'renderEventDelta', 'mergeProjectedDerived',
         'stateDomainIsFresh', 'mergeDomainRevisions', 'characterBaseStatKeys', 'liveFieldsByStateDomain', 'stateDomainForLiveField'],
-      bindings: { source: 'fixture', combatStream: 'fixture', combatStreamSeenIds: new Set(),
+      bindings: { source: 'fixture', combatStream: 'fixture', combatStreamSeenIds: new Set(), statCommandQueue: [],
         combatStreamSnapshotCursor: 12, combatStreamRevision: 7, combatStreamLastEventId: '', eventCursor: 12,
         lastState: { character: { charId: 1 }, derived: { hp: 1000, domainRevisions: { combat: 10 } } },
         noops: ['setCharacterHeader', 'renderJobChange', 'renderTaskActionLog', 'renderMinimap'],
