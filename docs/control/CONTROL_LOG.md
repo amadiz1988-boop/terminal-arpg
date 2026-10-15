@@ -1,3 +1,6 @@
+## 2026-10-15T14:48:39+08:00 MERGE RESULT G8L-236 Web PR #146 (terminal-arpg) 正式掉率執行路徑: MERGED as 428e1452 (PR head 858673b7); Web main is now 428e1452. Per 專案管家 14:46.
+- Closes MERGE START（2026-10-15 14:35:51 +08:00，g236-main-pr-run）。不部署；部署須在本 RESULT 之後另寫 DEPLOY START，走單項部署（skill-1791995287682）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:48:18+08:00 NOTE G8L-260 更正：初始配備最終數量（使用者 14:46）
 - 最終規格：Zeny 8,888；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8。
 - 取代 START 條目裡的 ×100／×10（舊條目不改）。已加進 g-starter-kit-run 的 DECISIONS。Runner: Grok Bot executor subagent。
