@@ -1,3 +1,7 @@
+## 2026-10-15T16:51:57+08:00 | G8L-251 | MERGE RESULT Web #160 (merged by 專案管家)
+
+Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/160 squash-merged 2026-10-15 16:50:32 +08:00 as e335d0760a0b690e96a55ee4997f9f5f9d6e0766 (parent 8f1f24c0; source head 6b498c67, MERGE START cbabac92). Docs only: contract doc states remote battleground guild recipients are listed but not delivered. No code change, nothing to deploy. G8L-251 -> Done.
+
 ## 2026-10-15T16:51:54.868+08:00 | G8L-112 | START | g112-stage-run
 
 - model=gpt-6.1-sol effort=ultra; task=auction stage UI for go-live.
