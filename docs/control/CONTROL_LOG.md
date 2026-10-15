@@ -1,3 +1,8 @@
+## 2026-10-15T14:37:26+08:00 NOTE G8L-258 新發現：進遊戲後出生在 g8l_hub、沒傳送到掛機目標（專案管家 14:37）
+- 按「進入遊戲」後，qaonb1426 出生在世界樹 g8l_hub (13,20)，不是 prt_fild08。
+- 掛機畫面顯示「掛機正在進行中」（計時 14:29:44 就開始了，早於點擊），但「即時：已停止」，視野內 0 隻怪。掛機目標是普隆德拉原野 08。
+- 所以除了創角後沒自動進場，還有：進場後停在世界樹、沒傳送到掛機目標，掛機狀態和實際不一致。- 已加進 g-onboard-autoenter-run 的 DECISIONS，調查要同時涵蓋兩件事。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:36:34+08:00 START G8L-251 Web 公會聊天接上 Native #33（688332ff）＋G8L-245 聊天上線整合驗收清單（專案管家 14:3x）
 - (1) G8L-251 Web：held 分支 feat/G8L-251-guild-chat 6c404574 merge origin/main 9a3ab644（不 rebase），照 #143（bf9e8ab6）模式接上 Native #33 公會回條；實作 claude-opus-5-5 medium（UI），fresh-context 複審 claude-sonnet-5-5 medium。跑測試＋structure budget，dashboard.mjs 保持 main CRLF。PR 數 <10 才開 PR，CLEAN 後寫 MERGE START。
 - (2) G8L-245 文件：docs/G8L-245-chat-golive-checklist（off main 9a3ab644），claude-sonnet-5-5 medium 撰寫全服／隊伍／公會／密語／語音（15 秒、保留 1 天）／表情／未讀數／系統訊息的旗標（從程式碼讀實名）、開啟順序與依賴、GM 測試角色實測步驟。只寫文件，不動正式機。
