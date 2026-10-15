@@ -1,3 +1,10 @@
+## 2026-10-15T11:10:37+08:00 RESULT G8L-236 READY_TO_MERGE PR #117 head d4d7b448 (Rainbow Bridge item search). Not merged, not deployed.
+- Branch: feat/G8L-236-rainbow-item-search (fast-forward push 29ab4755..d4d7b448, no force). Worker: claude-opus-5-5 medium (hidden runs TASK, TASK2, FIX, FIX2). Reviews: claude-sonnet-5-5 medium fresh context; first review CHANGES_REQUESTED (stale map-search test, app.js cache-bust, Lows); re-review of d4d7b448 VERDICT=CLEAN (3 Lows only). Runner: Grok Bot executor subagent.
+- Spec per user ruling 10:07: all open maps incl. dungeons and MVP maps (boss_monster spawns + normal Drops; MvpDrops not included), each row monster + Lv + rate, sorted ascending by lowest dropping-monster level; cards 5.00% (item_drop_card_min/max=500); map-name search removed intentionally (project manager 10:35).
+- Fixes: stale search test updated; app.js?v=g236-v1; mobLevel 0/missing sorts last; index delivered as deterministic gzip 121,012 B (was 551,708 B) via DecompressionStream with .json fallback, no backend change.
+- Local CI on d4d7b448: test-rainbow-item-search 11/11, item-search browser PASS checks=21 (+gzip/fallback), build --check CURRENT, structure budget PASS, teleport-presentation 10/10. Pre-existing failures identical on clean base c4b3ce8c: test-rainbow-world-map.mjs:62 (service-entry-session drift vs 78dc), standard-farm-map-ui-projection line 260, direct-teleport createTeleportRequestDedupe. Remote checks not claimed.
+- Open questions: MvpDrops display; 177 MVP-only items lack Chinese names; Baphomet Card English tie; sort interpretation; prod conf/import item_rate_* and card 500 not verified in repo; full-app browser test needs prod-only assets; deploy list must include rainbow-item-drops.json(.gz) and rainbow-item-search.js.
+
 ## 2026-10-15 11:11 +08:00 | G8L-211 | SOURCE CLEAN，等待 Native 共用編譯鎖與同步更正
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
