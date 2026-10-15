@@ -1,3 +1,5 @@
+- 2026-10-16 04:42:47 +08:00 [Codex Cli 管家] G8L-257 PUSH START：Web 分支 fix/G8L-257-gacha-x2 @ e987399b（轉蛋 X：390 gr-jet 遮擋 + 掛機地圖 X 未傳送）。非 main、非 force。
+
 ## 2026-10-16 04:37:18 (UTC+8) G8L-257 DEPLOY START D2 map+char e92d0c69
 
 Detached d2-group-deploy.ps1 -Action deploy -RequireWakePort, BuildDir E:\codex-task-data\d2-build-e92d0c6\out (map CB718774, char E204F6E3). map+char only, no extras. Single-item backups; on failure whole-group (map+char) rollback and confirm map online; UDP 39110 must open.
