@@ -1,3 +1,7 @@
+## 2026-10-15T22:43:47.018+08:00 | G8L-112 | START g179-review Web PR #179 fresh review
+
+G8L-112: START g179-review。Web PR #179 head ed7c53c8 全新審查（郵件分頁只顯示郵件、拍賣卡片走 registerServiceEntry/ServiceEntrySession 自動停掛機傳送回世界樹進場、關閉回世界樹且不破壞 #178 046599b6 的 /?return=world-tree、是否需 merge main）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:43:47.018+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不碰 prod DB。
+
 ## 2026-10-15T22:43:47.013+08:00 | G8L-271 | START g271-dash-crash-run dashboard 崩潰修正（子項，高優先）
 
 G8L-271: START g271-dash-crash-run，依專案管家 22:21 裁示（G8L-271 子項，不開新卡）。分支 fix/G8L-271-dashboard-crash from Web origin/main 046599b681530734420d6eeb1c7e185adabe6e7c。範圍：ops/ro-stack/dashboard.mjs reconcileDeferredFarmRestores 計時器接住錯誤＋防重疊、DB pool 佇列上限/逾時調整、dashboard-service.ps1 崩潰後 60 秒內自動重啟。驗收（本機、非正式機）：模擬 pool 滿載程序不退出且 /api/health 回應；模擬程序結束 1 分鐘內自動回來，記秒數。只本機 commit；不 push、不 PR、不部署、不重啟正式機、不碰正式 DB。
