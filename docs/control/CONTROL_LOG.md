@@ -1,3 +1,10 @@
+## 2026-10-15 09:34 UTC+8 | G8L-197 | 使用者確認世界樹例外規則
+
+執行者：Codex Cli 管家（協調者直接寫入）。
+使用者 09:32 確認（經專案管家轉達）：決鬥、PK、PvP、攻城（GvG）、戰場（battleground）仍擋世界樹；其他所有狀態（補給、戰鬥、移動中、掛機）按世界樹一律立刻傳送並開功能畫面。
+後續：g197-native-repr-run 的 main 替代 PR 與 feat/G8L-197-hub-any-state-on-7fa090c9 發佈分支都依此規則補齊戰場檢查（含 mapflag battleground），加測試；發佈分支在 native-build.lock 下編 exe。部署另依單項部署流程準備，由專案管家排程，尚未執行。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15 09:29:49 +08:00 | G8L-197 | g197-native-repr-run START 世界樹替代 PR 與發佈分支
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-native-repr-run。模型欄位依派工設定，服務端未另量測。
