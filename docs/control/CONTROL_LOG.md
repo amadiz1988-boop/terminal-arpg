@@ -1,3 +1,7 @@
+## 2026-10-16T03:35:58.467+08:00 | G8L-211 | RESULT task-priority-normal
+
+G8L-211: RESULT task-priority-normal。5 個排程工作（CanonicalDashboard、CanonicalMap、Tunnel-Admin、Tunnel-Game、CloudflaredTunnels）的 Settings Priority 已改成 6（Normal），從 Export-ScheduledTask 讀回來確認。XML 備份在 E:\codex-task-data\deploys\G8L211-task-priority-20261016。正在跑的行程都是 Normal：map 18904、char 46964、dashboard 36396、cloudflared 3996/4308/24136。公開 /api/health 200，沒有重啟。要注意：CloudflaredTunnels 改之前顯示 Running，改完變 Ready，tunnel-supervisor.ps1 已經沒有行程在跑。它的 log 從 9/19 之後就沒有再寫，3 條 tunnel 都還在跑。有可能是改設定時把它停掉了，我沒有重新啟動它，因為啟動可能會多開重複的 tunnel，要不要重開請專案管家決定。部署規則更新（deploy-rules-update）：之後我自己開的建置、審查、測試行程（cl、msbuild、codex、node 測試）一律用 BelowNormal；正式服務一律 Normal。Time: 2026-10-16T03:35:58.467+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:35:49.546+08:00 | G8L-257 | START charregnum-innodb
 
 G8L-257: START charregnum-innodb。專案管家 03:34/03:35：新 char (f798607) stderr PA_ATOMIC_ENGINE_REJECTED table=char_reg_num engine=MyISAM、PA_ATOMIC_SAVE_DISABLED。僅備份 ragnarok.char_reg_num（148 rows）→ ALTER TABLE char_reg_num ENGINE=InnoDB → detached 重啟 char（map 不動）→ 確認兩行 stderr 消失、150111 存檔 SELECT 驗證。失敗則先驗新 map+舊 char，再僅換回 char。Start time: 2026-10-16T03:35:49.546+08:00 (Asia/Taipei)。
