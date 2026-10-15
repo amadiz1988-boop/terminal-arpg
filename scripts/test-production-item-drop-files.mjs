@@ -22,6 +22,11 @@ const context = vm.createContext({root, webRoot: join(root, 'ops/ro-stack/dashbo
   mime: {'.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8'},
   serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,
+  // serveFile delegates the 200 response to serveStaticContent (outside the sliced source).
+  serveStaticContent: (pathname, target, content, response, request, mimeMap, headers) => {
+    response.writeHead(200, {...headers, 'content-type': mimeMap[extname(target)] ?? 'application/octet-stream'});
+    response.end(content); return true;
+  },
   serveMediaRange: () => {throw new Error('unexpected media route');},
 });
 vm.runInContext(`${safeTarget}\n${serveFile}\nglobalThis.handler = serveFile;`, context);
@@ -33,9 +38,11 @@ async function responseFor(pathname, request = {}) {
   return response;
 }
 
-test('six active responses equal the pinned production bytes; root and cache queries use the same files', async () => {
+const MAIN_SERVED = new Set(['/index.html', '/app.js', '/game-glass.css']);
+test('item-drop responses equal the pinned production bytes; cache queries use the same files', async () => {
   for (const file of manifest.files) {
     const url = urlFor(file.path);
+    if (MAIN_SERVED.has(url)) continue;
     const selected = productionItemDropFile(root, url);
     assert.equal(selected, join(root, file.storedPath));
     const response = await responseFor(`${url}?v=g236`);
@@ -46,8 +53,18 @@ test('six active responses equal the pinned production bytes; root and cache que
     assert.deepEqual(response.content, readFileSync(selected));
     assert.equal(response.headers['content-type'], context.mime[extname(selected)] ?? 'application/octet-stream');
   }
-  assert.equal(hash((await responseFor('/')).content), manifest.files.find(f => f.path.endsWith('/index.html')).sha256);
-  assert.match(source, /\['dashboard\/app\.js', productionItemDropFile\(root, '\/app\.js'\)\]/);
+});
+
+test('G8L-257: /, index.html, app.js and game-glass.css serve main dashboard/ files, not the frozen archive', async () => {
+  const dash = join(root, 'ops/ro-stack/dashboard');
+  for (const [url, name] of [['/', 'index.html'], ['/index.html', 'index.html'], ['/app.js', 'app.js'], ['/game-glass.css', 'game-glass.css'], ['/app.js?v=1', 'app.js']]) {
+    assert.equal(productionItemDropFile(root, url.split('?')[0]), null, url);
+    const response = await responseFor(url);
+    assert.equal(response.status, 200, url);
+    assert.deepEqual(response.content, readFileSync(join(dash, name)), url);
+  }
+  assert.doesNotMatch(source, /productionItemDropFile\(root, '\/app\.js'\)/);
+  assert.match(source, /\['dashboard\/app\.js', fileURLToPath\(new URL\('\.\/dashboard\/app\.js', import\.meta\.url\)\)\]/);
 });
 
 test('admin root and access boundary precede the payload; unrelated files keep their current source', async () => {
