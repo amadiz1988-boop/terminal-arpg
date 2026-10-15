@@ -1,3 +1,7 @@
+## 2026-10-16T01:52:31.067+08:00 | G8L-257 | PUSH START fix/G8L-257-dashboard-group-upstream 141e0bfb + Web PR
+
+G8L-257: PUSH START g257-prereq（START f2a92248）。新分支 fix/G8L-257-dashboard-group-upstream head 141e0bfb（base main a6595320）：TEST_PLAYER_150111 alias、吸收 #192 重做郵件修正（57541e37 cherry-pick）、音量預設維持正式機 40/70、G8L-219 Native LOG 中文化＋test-g219-log-chinese.mjs。本機：vitest 305/305、相關 node --test 153/153、gacha 55 pass、lint exit 0；其餘失敗與 main 基準相同。一般 push 新分支，不 force。Time: 2026-10-16T01:52:31.067+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:52:13.566+08:00 | G8L-211 | START g211-web-fix5 notify-web 修 review4 3H/5M + web-B 7M/1L + 單一連線接手
 
 G8L-211: START g211-web-fix5。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base head fd52b85b。Codex v0.162.1 gpt-6.1-sol ultra。順序：(1) review4 3 HIGH（relay 解析原生 JSON frame、首次連線送 SUB、inventory 逐槽套用帶 gen），首次連線 SUB/RESUME 與單一連線接手（TAKEN、「已在其他視窗開啟」＋「在這裡繼續」）一起設計與測試；再 5 MEDIUM；(2) web-B 7 效能 MEDIUM + 1 LOW（合併前必修）。修完雙 Sol ultra 複審（邏輯／效能），兩份 CLEAN 才算過。只 fast-forward push 到 feature branch；不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T01:52:13.566+08:00 (Asia/Taipei)。
