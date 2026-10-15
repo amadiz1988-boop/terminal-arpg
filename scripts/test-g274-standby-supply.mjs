@@ -39,9 +39,36 @@ test('M1 supply navigation is running and projects 補給中; normal navigation 
   for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
     { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }])
     assert.equal(live({ targetRules }).supplyPhase, null);
-  assert.equal(live({ agentMode: 'PERSISTENT_IDLE' }).supplyPhase, null);
+  assert.equal(live({ agentMode: 'PERSISTENT_IDLE' }).supplyPhase, 'SUPPLY');
   assert.equal(live({ targetRules: { _farmContinuationCancelled: true,
     _pendingFarmSwitch: pending } }).supplyPhase, null);
+});
+
+test('M1 supply stays projected through Hub travel, services and return for farm and idle parents', () => {
+  // Native origin/main e57b8b82 uses HUB_TRAVEL; the live DB also retains it
+  // as stageBeforeBlock. SAVED_TOWN_TRAVEL is the death/older-town route.
+  const stages = ['ACCEPTED', 'HUB_TRAVEL', 'SAVED_TOWN_TRAVEL', 'STORING',
+    'STORED', 'SELLING_AND_BUYING', 'RETURN_PENDING'];
+  for (const agentMode of ['AUTO_FARM', 'PERSISTENT_IDLE']) {
+    for (const runtimePhase of ['NAVIGATING', 'AUTO_FARM', 'IDLE']) {
+      for (const stage of stages) {
+        const row = live({ agentMode, runtimePhase,
+          targetRules: JSON.stringify({ _pendingFarmSwitch: { ...pending, stage } }) });
+        assert.equal(row.supplyPhase, 'SUPPLY', `${agentMode}/${runtimePhase}/${stage}`);
+      }
+    }
+  }
+});
+
+test('M1 projection ends at completion, cancellation or blocking and excludes unrelated navigation', () => {
+  for (const stage of ['BLOCKED', 'ARRIVED_PAID', 'COMPLETED', 'FUTURE_STAGE'])
+    assert.equal(live({ targetRules: { _pendingFarmSwitch: { ...pending, stage } } }).supplyPhase, null);
+  for (const runtimePhase of ['DEAD', 'RESPAWNING', 'RECOVERY_BLOCKED',
+    'SUPPLY_RETURN_FUNDS_BLOCKED', 'RELEASING', 'FUTURE_PHASE'])
+    assert.equal(live({ runtimePhase }).supplyPhase, null);
+  assert.equal(live({ agentMode: 'GO_MAP' }).supplyPhase, null);
+  assert.equal(live({ targetRules: '{malformed' }).supplyPhase, null);
+  assert.equal(live({ targetRules: { _pendingFarmSwitch: { ...pending, kind: 'town' } } }).supplyPhase, null);
 });
 
 test('SQL live-status parser carries the same-revision Native supply rules', async () => {

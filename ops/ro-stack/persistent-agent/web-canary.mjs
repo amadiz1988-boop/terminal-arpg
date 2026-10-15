@@ -75,18 +75,21 @@ export const supplyCyclePhases = new Set([
   'RETURN_TO_FARM',
 ]);
 
-const m1SupplyTravelStages = new Set([
-  'ACCEPTED', 'SAVED_TOWN_TRAVEL', 'STORING', 'STORED',
+const m1SupplyTripStages = new Set([
+  'ACCEPTED', 'HUB_TRAVEL', 'SAVED_TOWN_TRAVEL', 'STORING', 'STORED',
   'SELLING_AND_BUYING', 'RETURN_PENDING',
 ]);
 
-function navigatingSupply(row) {
-  if (row.runtimePhase !== 'NAVIGATING' || row.agentMode !== 'AUTO_FARM') return false;
+function m1SupplyInProgress(row) {
+  // M1 owns the whole trip, including service work between navigation legs.
+  // A Rainbow Bridge farm selection can start supply from PERSISTENT_IDLE.
+  if (!['NAVIGATING', 'AUTO_FARM', 'IDLE'].includes(row.runtimePhase) ||
+      !['AUTO_FARM', 'PERSISTENT_IDLE'].includes(row.agentMode)) return false;
   let rules = row.targetRules;
   try { if (typeof rules === 'string') rules = JSON.parse(rules); } catch { return false; }
   const pending = rules?._pendingFarmSwitch;
   return !rules?._farmContinuationCancelled && ['farm', 'death'].includes(pending?.kind) &&
-    m1SupplyTravelStages.has(pending?.stage);
+    m1SupplyTripStages.has(pending?.stage);
 }
 
 function parseTimestampMs(value) {
@@ -141,7 +144,7 @@ export function createLiveStatusView(row, { now = Date.now(), maxAgeMs = LIVE_ST
       : 'IDLE',
     supplyPhase: supplyCyclePhases.has(String(row.runtimePhase))
       ? String(row.runtimePhase)
-      : navigatingSupply(row) ? 'SUPPLY' : null,
+      : m1SupplyInProgress(row) ? 'SUPPLY' : null,
     supplyItemId: toInteger(row.supplyItemId),
     supplyItemAmount: toInteger(row.supplyItemAmount),
     revision: toInteger(row.revision),

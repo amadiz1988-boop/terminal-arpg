@@ -11219,14 +11219,39 @@ setupCharacterShowcase();
 setupRankings();
 setupCardArtPreview();
 setupCardMergeDialog();
+// G8L-171: a World Tree service page (轉蛋) closes to /?return=world-tree. With a ready character the
+// game is entered and the World Tree page opened; anything else stays on the normal entry screen.
+const worldTreeReturnRequested = consumeWorldTreeReturnParam();
+function consumeWorldTreeReturnParam() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('return') !== 'world-tree') return false;
+  params.delete('return');
+  const query = params.toString();
+  history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+  return true;
+}
+async function returnToWorldTreePage() {
+  if (!gameEntryBootstrap || $('#characterSelectForm').classList.contains('hidden')) return;
+  try {
+    await enterGame();
+  } catch (error) {
+    show($('#game'), false);
+    show($('#auth'));
+    $('#characterSelectError').textContent = error.message;
+    return;
+  }
+  document.querySelector('[data-tab="quests"]')?.click();
+}
 const initialEntryTrace = beginLatencyInteraction('initial_entry', {
   startedAt: 0,
 });
 enter(initialEntryTrace).then(
-  () =>
-    completeLatencyInteraction(initialEntryTrace, {
+  () => {
+    void completeLatencyInteraction(initialEntryTrace, {
       visibleTarget: authenticated ? 'character-select' : 'login',
-    }),
+    });
+    if (worldTreeReturnRequested && authenticated) return returnToWorldTreePage();
+  },
 ).catch((error) => {
   setAuthLoading(false);
   $('#loginServerStatus').textContent = '無法連線';
