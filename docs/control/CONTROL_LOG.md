@@ -1,3 +1,12 @@
+## 2026-10-15T19:31:04.888+08:00 | G8L-171 | DEPLOY RESULT G8L171-costume-20261015-C: SUCCESS (6 costume machines unlocked; graceful map restart, dashboard untouched)
+- G8L-171: DEPLOY RESULT. Closes DEPLOY START clog b91fa803 / Linear 5cf51090 (19:20:13.794). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:31:04.888+08:00. main unfrozen.
+- Backup confirmed before swap: prev\.local\ro-stack\rathena\conf\gacha_policy.json = 23BDD04B.
+- Swap 19:21:22.457: gacha_policy.json -> 99B52797 (verified on disk). Restart log E:\codex-task-data\deploys\G8L171-costume-20261015-C\restart-log.txt: probe OK 19:21:22, graceful signal to map pid 52028 19:21:27.620, exited 19:21:27.683, CanonicalMap Ready 19:21:30.124, Start-ScheduledTask 19:21:30.380, map listening 19:21:35.063. Map downtime about 8 s; dashboard not restarted (pid 38376), site stayed up. No hard kill.
+- Online: exactly 1 map-server pid 21704 session 0, parent CanonicalMap map-launcher.ps1, exe 40095EAC (unchanged). Ports 3307(9348)/6901(27296)/6122(32500)/5122(21704)/8788(38376) LISTEN. Local /api/health ok:true; public play.g8land.com/api/health 200 ok:true; UDP 39111 owned by dashboard 38376.
+- Function: /api/gacha for test char 150119 on g8l_hub: all 7 machines report prices 1=5/10=50; GACHA_COSTUME_LOCKED gone on head_top_a, head_top_b, head_mid, head_low, multi, garment (current reason GACHA_INSUFFICIENT_CURRENCY, char has 0 tokens). Draw acceptance follows separately.
+- Follow-up: main lacks gacha_policy.json; decisionSource text still says costume locked (cosmetic).
+- Rollback (not needed): copy prev back + same graceful map restart.
+
 ## 2026-10-15T19:30:50.4075665+08:00 | G8L-257 | PUSH START publish Native provenance branch
 - Runner=g257-native-cherrypick-run; launch model=gpt-6.1-sol effort=ultra; final fresh hidden Claude Code review=claude-sonnet-5-5 medium CLEAN exact head.
 - Publish only feat/G8L-257-native-232-align, head=6eb1885e88b1895c2306e0208b5d21854085123b, base=e57b8b821020d3878d73a7e99256c5f32b7dc96b. Four source G232 commits retained with -x; all already implemented by main PR18, so file tree is identical. G211/G197/integration picks excluded per latest DECISIONS.
