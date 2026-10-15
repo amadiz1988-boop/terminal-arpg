@@ -1,3 +1,11 @@
+## 2026-10-15T19:16:55.016+08:00 | G8L-263 | DEPLOY RESULT G8L263-ammo-weight-20261015-A: SUCCESS (item_db.yml live; graceful map restart, dashboard untouched)
+- G8L-263: DEPLOY RESULT. Closes DEPLOY START clog 49af7bee / Linear ec73f723 (19:14:46.253). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:16:55.016+08:00. main unfrozen.
+- Backup confirmed before swap: prev\.local\ro-stack\rathena\db\import\item_db.yml = 2062691A (17965 bytes).
+- Swap 19:15:44.462: item_db.yml -> 0BD324A7 (verified on disk). Restart log E:\codex-task-data\deploys\G8L263-ammo-weight-20261015-A\restart-log.txt: probe OK 19:15:44, graceful signal to map pid 33184 19:15:48.973, exited 19:15:48.997, CanonicalMap Ready 19:15:52.21, Start-ScheduledTask 19:15:52.37, map listening 19:16:00.62. Map downtime about 12 s; dashboard not restarted (pid 38376), site stayed up. No hard kill.
+- Online: exactly 1 map-server pid 52028 session 0, parent CanonicalMap map-launcher.ps1, exe 40095EAC (unchanged). Map log 20261015-191554: db/import/item_db.yml loaded 63 entries, connected to char-server. Ports 3307/6901/6122/5122(52028)/8788(38376) LISTEN. Local /api/health ok:true; public play.g8land.com/api/health 200 ok:true; UDP 39111 owned by dashboard 38376.
+- Pre-existing, unrelated: map err log "Group already has command resetstat" (conf/import/groups.yml line 7); not changed by this item.
+- Rollback (not needed): copy prev back + same graceful map restart.
+
 ## 2026-10-15T19:16:25+08:00 | G8L-273 | START / PUSH START g273-status-fix-run
 - model=gpt-6.1-sol effort=ultra (launch-v162.ps1); review=claude-sonnet-5-5 effort=medium, fresh context, hidden Claude Code CLI.
 - Branch fix/G8L-273-status-authority from origin/main d8c382822c1ee527a702bbc876070ad21dcf557a; backend status determination and reproductions only. SSE feat/G8L-211-state-sse WIP read first; its changed/untracked files reserved, no overlap.
