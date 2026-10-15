@@ -1,3 +1,12 @@
+## 2026-10-15 21:51:55 +08:00 RESULT G8L-112 auction audit (g112-auction-audit): DONE, investigate only
+- Closes START 8160ee0a. model claude-sonnet-5-5, effort medium, executed directly. Report /workspace/g112-auction-audit/REPORT.md (box).
+- 1) Mail tab: no standalone mail screen; auction-shell.mjs binds [data-tab=mail] and #mailOpen to /poc/auction-v1/live.html?tab=mail (PR #83, contract test #158).
+- 2) Auction card only checks owner/controller/g8l_hub/IDLE and changes the hint; no stop/teleport flow ever written. Pieces: POST /api/automation stop, world-tree-return.mjs (G8L-197, missing on prod), teleport lock; /api/world-map-teleport g8l_hub returns 409.
+- 3) Not-ready: prod map-server 40095eac lacks Native auction (#15), service_enter AUCTION -> service_kind_invalid (per STAGE RESULT 19:08); prod also lacks world-tree-services/services/auction.json and registry AUCTION. Native #42 merged b1bb40ad 21:35, not deployed.
+- 4) Black background: /api/auction/assets/manifest.json fails; prod lacks docs/project-control/world-tree-auction-v1-private-assets.json and G8L_AUCTION_ASSET_ROOT not in dashboard-service.ps1/stack.config.psd1; no sin assets found on prod.
+- 5) No end-to-end auction acceptance ever: #83 deploy 17:54 SHA-only; #170 acceptance 18:52 entry hint PASS, Native entry FAIL.
+- main vs prod: same auction-service/read-model/media/service-entry-contract; prod missing world-tree-return.mjs, auction.json, private-assets json. Read-only; no DB, no 8788//api/health, no conf, no push.
+
 ## 2026-10-15T21:50:51.4792618+08:00 | G8L-171 | PUSH START g171-bugs-run quote reason
 
 G8L-171: PUSH START g171-bugs-run（PR #178 追加）。Branch fix/G8L-171-gacha-bugs；head 3a66e4999a37de185f23bc10b64205c59d0b1755；parent a1588d44；Asia/Taipei 2026-10-15T21:50:51.4792618+08:00。
