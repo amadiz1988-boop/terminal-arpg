@@ -6,6 +6,11 @@ Web 接受 Native MONSTER_ZENY 事件，驗證 rathena.mob.drop、正整數金�
 
 # 目前狀態
 
+## 2026-10-15 G8L-197 回世界樹目的地修正
+
+世界樹以固定城鎮目的地 g8l_hub、落點 19,16 加入玩家投影，獨立於 Kafra 儲存點、地圖快取及一般目的地資格。回程免費且不受城鎮傳送冷卻限制；既有身分、伺服器權威、冪等與收據流程沿用。`node scripts/test-world-tree-hub-destination.mjs` 執行正式 POST 路由、投影、政策及排程函式，以記憶體傳輸驗證戰鬥、補給、零 Zeny、冷卻中、已在世界樹與無效目的地。本批限來源及離線驗證，正式環境補丁另備，部署、重啟及 Live Player 驗收未執行。
+
+
 ## 2026-10-14 G8L-105 enum 與 Zeny observation 根因修正
 
 KRM 新增登錄的 APPEND_ENUM_VALUE 契約，釘 Native `8635bc91` 的 SQL bytes。

@@ -66,6 +66,9 @@ export function worldMapTeleportDecision({
     return { allowed: false, reason: 'ALREADY_ON_TARGET_MAP', cost: 0, cooldownRemaining: 0 };
   if (kind !== 'farm' && kind !== 'town')
     return { allowed: false, reason: 'INVALID_TELEPORT_KIND' };
+  if (kind === 'town' && targetMap === WORLD_TREE_MAP)
+    return { allowed: true, reason: 'AVAILABLE', cost: 0,
+      cooldownRemaining: 0, cooldownSeconds: 0 };
   if (kind === 'farm' && (!Number.isSafeInteger(minLevel) || minLevel < 1))
     return { allowed: false, reason: 'FARM_MAP_NOT_ELIGIBLE' };
   if (kind === 'farm' && baseLevel < minLevel)
