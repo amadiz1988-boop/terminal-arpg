@@ -1,3 +1,8 @@
+## 2026-10-15T21:49:50.4258209+08:00 | G8L-211 | BLOCKED g176-conflict-run (Claude session limit)
+- G8L-211: BLOCKED g176-conflict-run (closes nothing; START clog 8d63e735 still open). claude.exe claude-sonnet-5-5 medium returned 429 usage_limit_reached (five_hour session limit, resets 22:20 Asia/Taipei) after 7 s. Run exited 21:39:47.
+- Repo state: E:/codex-task-data/g211-log-confirm-order/repo in-progress merge of origin/main 745d8e30 into fix/G8L-211-log-confirm-order (HEAD still 7be4244c); docs/CURRENT_STATUS.md unresolved (UU). Not committed, not pushed. No PUSH START, no push, no deploy/restart/DB write; no Web gacha files touched.
+- Next: resume after 22:20 (same model rule), or per 專案管家 decision.
+
 ## 2026-10-15T21:49:10.7187037+08:00 | G8L-274 | 274-C EVIDENCE REQUEST
 
 G8L-274: 274-C source fix is prepared locally on fix/G8L-274-C-supply-status from 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; not committed/pushed yet. Root evidence: actual 150120 map log contains both M1_FARM_SUPPLY_ACCEPTED leg=5 trips and returns; read-only picklog confirms +21 potion at 21:18:24 and +1 at 21:19:42. A real persisted M1 receipt on 150100 has stageBeforeBlock=HUB_TRAVEL; canonical Native origin/main e57b8b82 sets HUB_TRAVEL, absent from #175's stage whitelist. Full-trip and idle-parent projection gaps reproduced: baseline 3 FAIL, candidate 18/18 PASS. npm 305/305 and lint PASS; Web offline 14/18 with same four prior prerequisites.
