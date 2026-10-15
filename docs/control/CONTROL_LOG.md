@@ -1,3 +1,9 @@
+## 2026-10-15T22:43:00.323+08:00 | G8L-171 | START g177-fix2-run
+
+G8L-171: START g177-fix2-run。修正 Web PR #177 第二次審查（NOTE 5858afd1）N1–N6：重繪後依 key 還原卡片列焦點、+/- 鍵盤操作且 Enter 不冒泡、Esc 關閉確認視窗與數量面板並移入焦點且不可重疊、批次忙碌時顯示訊息且開始前不清除選取、重新對應優先原格位、重繪時清除長按計時器；每項補測試。不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium. Start time: 2026-10-15T22:43:00.323+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:42:49.395+08:00 | G8L-274 | DEPLOY START G8L274C-181 supply status (#181, main 4a80f91d): 1 server module, graceful dashboard restart
 - G8L-274: DEPLOY START G8L274C-181（專案管家 22:34 裁示）。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:42:49.395+08:00 (Asia/Taipei). main frozen until DEPLOY RESULT.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (#181 MERGE START 4d1cbf15 closed by MERGE RESULT 9fec8ef6; #178 DEPLOY RESULT 22:30:15).
