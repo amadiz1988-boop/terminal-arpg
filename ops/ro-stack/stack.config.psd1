@@ -20,6 +20,10 @@
   PersistentAgentEdenCourseAEnabled = $true
   PersistentAgentResultWakePort = 39111
   PersistentAgentWakePort = 39110
+  # G8L-211 notify: Native TCP hub (map, PERSISTENT_AGENT_NOTIFY_*) <- dashboard relay (PERSISTENT_AGENT_EVENT_PORT). Must not be 39110/39111.
+  PersistentAgentNotifyEnabled = $true
+  PersistentAgentNotifyPort = 39112
+  PersistentAgentEventPort = 39112
   PersistentAgentPollMilliseconds = 500
   PersistentAgentFarmMapAllowlist = @('pay_dun00','prt_fild05','prt_fild07')
   PersistentAgentFarmMobAllowlist = @(1076,1052)
