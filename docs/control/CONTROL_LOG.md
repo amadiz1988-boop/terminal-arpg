@@ -1,3 +1,7 @@
+## 2026-10-15T23:09:17.967+08:00 | G8L-203 | DEPLOY RESULT G8L203-paperdoll182-20261015-J: SUCCESS (#182 4 static files live; no restart)
+- Swapped 23:08 (paperdoll-fit.js, game-glass.css, app.js, index.html); post-swap SHA = staged SHA for all 4. Backup E:/codex-task-data/deploys/G8L203-paperdoll182-20261015-J/prev/ verified (3 files + paperdoll-fit.js ABSENT marker).
+- Online: 3307 pid 9348, 6901 pid 27296, 6122 pid 32500, 5122 pid 52168, 8788 pid 38588 (unchanged, no restart), UDP 39111 pid 38588; /api/health local and public ok:true; public /paperdoll-fit.js 200, public index references paperdoll-fit. Rollback = copy prev/ back and delete paperdoll-fit.js. main unfrozen; acceptance with #183 tool next.
+
 ## 2026-10-15T23:08:57.529+08:00 | G8L-271 | PUSH START fix/G8L-271-dashboard-crash head 6fd9f898 (base 046599b6)
 - Commits: 4d7bba3e fix (non-overlapping timers + error capture, RO_DB_ACQUIRE_TIMEOUT_MS=2500, detached supervisor), 9c6b2ac6 notes, 6fd9f898 removes CONTROL_LOG.md change (log kept via clog-lf.ps1). merge-tree vs origin/main: no conflicts.
 - Local acceptance: pool exhaustion does not kill dashboard; supervisor restart 1.7 s. Normal push (no force). Next: open Web PR via cursor-github create_pull_request, then Sonnet review. No merge/deploy. Executor: Grok Bot executor.
