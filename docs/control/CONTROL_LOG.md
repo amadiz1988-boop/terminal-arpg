@@ -1,3 +1,9 @@
+## 2026-10-15T10:48:00+08:00 RESULT G8L-210 eris-idle-04.png 已備份到素材分支
+- Branch: art/G8L-210-eris-idle-final（repo terminal-arpg），commit b8bafaee9e771a4ab25df11e8160011c2b868fe2，parent main abcd4556，一般 push，遠端 SHA 已核對一致。
+- 檔案：art/G8L-210/eris-idle-04.png，1440×2560，SHA256 0ffed4c424d42f0f93e66e6ccc467f0140d793fbf62ea494dfa3bc30b9d53a89（commit 內文也寫了 SHA256）；push 前在 PC 上重算一致。
+- 沒開 PR、沒合併、沒部署；美術工作照決定繼續暫停。
+- Runner: Grok Bot executor subagent（Grok Bot, default effort）。
+
 ## 2026-10-15T10:45:00+08:00 START G8L-210 備份已核定的 eris-idle-04.png（1440×2560）到素材分支，美術仍暫停
 - Branch: art/G8L-210-eris-idle-final（repo terminal-arpg），from origin/main abcd4556，路徑 art/G8L-210/eris-idle-04.png。只推分支，不開 PR、不合併、不部署。
 - 來源：Grok Bot box 上的 /workspace/eris/eris-idle-04.png（使用者 PC 的美術工作資料夾裡沒找到這個檔），SHA256 0ffed4c424d42f0f93e66e6ccc467f0140d793fbf62ea494dfa3bc30b9d53a89。
