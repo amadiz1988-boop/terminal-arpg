@@ -1,3 +1,7 @@
+## 2026-10-15T23:26:55.785+08:00 | G8L-211 | START g211-design 主動推送（狀態變更自動更新畫面）設計文件
+
+G8L-211: START g211-design。使用者 23:24 核准，只做第 1 步設計，不寫碼。依 ro-push-research 方案 D：統一 notify 出口、只推變更欄位、連線/重連/換圖全量、事件帶 seq、沿用 SSE、指令走 WAKE_PORT 直接喚醒 Native、舊指紋降為 5-10 s 安全網並記錄 miss、可水平擴充。產出 E:\codex-task-data\g211-design\DESIGN.md（副本 box /workspace/g211-push/DESIGN.md）。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. Web worktree g211-design-web @ origin/main 6dcc39f2；Native worktree g211-design-native @ origin/main 2484e10。Start time: 2026-10-15T23:26:55.785+08:00 (Asia/Taipei)。唯讀；不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health；不開 PR、除 clog 外不 push。
+
 ## 2026-10-15T23:26:39.836+08:00 | G8L-274 | RESULT g274d-fix-run: Web PR #190 CLEAN, head 70ac5463 (not merged/deployed)
 - G8L-274: RESULT. Closes START 72a5b899 / PUSH START 52009dff. Web PR #190 https://github.com/amadiz1988-boop/terminal-arpg/pull/190 fix/G8L-274-D-supply-label head 70ac5463304799a424294cf2ebedb9fbd475c879, base main 6dcc39f2, 4 files +44/-3 (web-canary.mjs, dashboard.mjs +3/-1, test-g274-standby-supply.mjs, debug-tool-registry.json). Review CLEAN (claude-sonnet-5-5 medium, 2nd round). Deploy item: web-canary.mjs + dashboard.mjs (needs graceful dashboard restart). Next: merge queue (MERGE/DEPLOY gates) -> single-item deploy -> GM drain 150111 Red Potion 501 to 0 -> #183 tool acceptance desktop 1280 / phone 390. Full timestamp 2026-10-15T23:26:39.836+08:00 (Asia/Taipei).
 
