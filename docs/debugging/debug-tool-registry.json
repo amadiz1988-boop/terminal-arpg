@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g254-mysql-result-callers",
+      "status": "READY",
+      "path": "scripts/test-dashboard-db-callers.mjs",
+      "layers": ["DATA_INDEX", "API", "AUTH", "COMMAND_DISPATCH"],
+      "covers": ["Mixed MySQL headers and rows preserve tab columns and newline rows", "Actual quest commit, registration, release and metadata functions with SQL doubles"],
+      "command": "node scripts/test-dashboard-db-callers.mjs",
+      "test": "node scripts/test-dashboard-db-pool.mjs",
+      "limits": "Offline source functions and formatter only. No Dashboard startup, database, service, Native, Browser or Production acceptance.",
+      "gapIds": ["GAP-G254-MYSQL-RESULT"]
+    },
+    {
       "id": "g198-exp-next-projection",
       "status": "READY",
       "path": "scripts/test-live-exp-next-projection.mjs",
@@ -931,6 +942,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G254-MYSQL-RESULT",
+      "status": "CLOSED",
+      "owner": "G8L-254 Web",
+      "capability": "Mixed multi-statement MySQL formatting and the five named Dashboard callers",
+      "layers": ["DATA_INDEX", "API", "AUTH", "COMMAND_DISPATCH"],
+      "requiredTool": "Extend the pool regression and execute the actual callers with SQL doubles",
+      "closedBy": ["g254-mysql-result-callers"]
+    },
     {
       "id": "GAP-G198-EXP-NEXT",
       "status": "CLOSED",
