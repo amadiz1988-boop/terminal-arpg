@@ -1,3 +1,20 @@
+## 2026-10-15T20:39:44.0925094+08:00 | G8L-112 | DECISIONS 專案管家 20:32 (+20:34 G8L-94 art)
+
+G8L-112/231/274/94/257: DECISIONS 專案管家 20:32 (control-check) + 20:34 (G8L-94 art ruling by 使用者):
+1) 231: SSE 實測一交就上，不要再等別的. Deploy 231 as soon as SSE acceptance is in; do not wait for anything else.
+2) combo: re-stage on current 正式機基底 (web-observation SHA256 67ab0980…), wait for testfix then 重建. The three RETURN_TO_USER items are 開發決定 for 專案管家 — do not ask 使用者; change them to RETURN_TO_MANAGER.
+3) Rule: clog and Linear START must be written before opening a run. Launcher must support claude-sonnet-5-5 medium; 測試修正 and 唯讀盤點 must not use ultra.
+4) 94:
+- 900ms budget = 戰鬥畫面 render only; gameplay command LOG out of scope.
+- Assets: only those already in the repo; no assets without rights basis.
+- Screen 設計 → Claude Opus; 整合 by this run.
+- 20:34 使用者 ruling (replaces prior pending on 外觀缺層降級): when art missing, NO 降級顯示 and NO 預設外觀代替. G8L-94 goes live only when art is complete. Scope includes art fill: first list missing sprites (血統, 髮色, 武器), then plan fill. Art setup: Windows Codex 桌面 app, Opus 5.5; reuse prior 背景; no 怪物/其他角色.
+5) 257: add web-observation.mjs diff vs main (G8L-105 and G8L-198 lines) to the 對齊清單.
+
+Launcher: templates launch-noserena-v162.ps1 / launch-dev-v162.ps1 now accept -Model/-Effort (incl. claude-sonnet-5-5 medium). Probe Codex CLI 0.162.1: accepts -m claude-sonnet-5-5 -c model_reasoning_effort=medium (session starts; warns model metadata missing) but Anthropic API via Codex provider returns credit balance too low. Working Sonnet path remains Claude Code CLI (claude.exe). g-combo-testfix-run PID 43324 left on ultra; DECISIONS appended (reviews Sonnet medium; not killed).
+
+- Logged by Grok Bot executor. Full timestamp 2026-10-15T20:39:44.0925094+08:00.
+
 ## 2026-10-15T20:38:46.380+08:00 | G8L-231 | DEPLOY RESULT G8L231-swap-20261015-D: SUCCESS for 4 files (graceful map restart, dashboard untouched); authorized DB write NOT DONE (helper error, window missed)
 - G8L-231: DEPLOY RESULT. Closes DEPLOY START clog 289ed939 / Linear e3860023 (20:37:15.392). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:38:46.380+08:00. main unfrozen.
 - Files now on prod (verified): ops/ro-stack/map-launcher.ps1 909BBBFE -> 4F3E7B54; restart-map.lib.ps1 3B843290 -> 63B89CB2; restart-map.ps1 820D80D5 -> 2896A48A; map-tcp-table.cs ABSENT -> 5C7132AD. Backup E:\codex-task-data\deploys\G8L231-swap-20261015-D\prev\ops\ro-stack\.
