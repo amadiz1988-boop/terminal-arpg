@@ -1,3 +1,9 @@
+## 2026-10-15 12:36:42 UTC+8 | G8L-231 | START 原始碼效能修正 map 重啟 stop→ready <30 秒
+
+執行者：Codex Cli 管家 → g231-perf-run（launch-v162.ps1，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏）。開始時間 2026-10-15 12:36:42 UTC+8，base main c51ba1cc。
+交接自 g231-live-accept-run（現況 30.71 秒／MAP_READY 32.72 秒）。分支 fix/G8L-231-restart-perf，開 PR、fresh-context 複審到 CLEAN，停 READY_TO_MERGE；合併後照單項部署量一次含換 exe 的重啟，用 is_test=1 角色驗證。
+規則：禁用 gh pr merge、不推 main、不 force push、Native 建置排 native-build.lock、不印密鑰、不殺非自己啟動的程式。使用者 t452u/t453u 長期授權。
+
 ## 2026-10-15 12:34:00 +08:00 | G8L-255 | START 正式 GM fixture 單項環境開關部署
 
 model=gpt-6.1-sol effort=ultra；g255-fixture-n28-run。A 已推 fix/G8L-255-tool-paths，HEAD 2f8639cf981fb60bc8a047ed4e8a4a88560d80c0，PR https://github.com/amadiz1988-boop/terminal-arpg/pull/131，fresh-context Opus 5.5 medium CLEAN。路徑／checker 25、Player tooling 63、KRM 831 PASS；完整 CI 保留 app.js structure budget 及 Vitest 五秒逾時，未宣稱全綠。
