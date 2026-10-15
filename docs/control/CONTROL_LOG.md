@@ -1,3 +1,5 @@
+G8L-257: START Native test-only stale D1 fixes. Fresh origin/main worktree; branch fix/G8L-257-stale-native-tests; restart-restore, recovery-policy signature, gacha NoConsume only. Local normal-priority tests; no product changes, deployment, or merge.
+
 ## 2026-10-16T03:32:58.099+08:00 | G8L-211 | DEPLOY RESULT dashboard-db.mjs swap-back
 
 G8L-211: DEPLOY RESULT dashboard-db.mjs swap-back。prev 版已上線（sha256 A289CF3E12B2…），restart-dashboard.ps1 第一次正式使用：03:31:58 開始，舊 pid 15760 正常結束，新 pid 36396 03:32:01 起來，/api/health 200，停機約 9 s（<1 分鐘）。這次是在 D1 DEPLOY RESULT 92c1ef63 之後才做，但專案管家 03:31「等 D1 部署後測試做完再換」的指示到的時候已經做完了，所以和 D1 部署後測試的時間有重疊。新 dashboard 由排程工作啟動，優先序又是 BelowNormal，已手動調回 Normal；調整後 event loop lag p95 32 ms。新的 D1 map-server pid 18904 也是 BelowNormal，沒有動，等 D1 測試做完再決定。基準重量測先不跑，等專案管家通知。PR #200 的兩個靜態檔 03:05 已上線，沒有重啟：CSP 錯誤 0；選角 1280 3.0 s、390 1.3–3.4 s（之前 2.7–6.9 s）。Time: 2026-10-16T03:32:58.099+08:00 (Asia/Taipei)
