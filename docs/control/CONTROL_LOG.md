@@ -1,3 +1,8 @@
+## 2026-10-15T18:33:35.820+08:00 | G8L-231 | START restage against post-171 prod (171 DEPLOY RESULT 18:26, clog f61152e1), based on g231-deploy-run; patch prod own copy, keep 211 PERSISTENT_AGENT_RESULT_WAKE_PORT line in map-launcher.ps1; fresh Sonnet review; stop at READY_TO_SWAP. No prod writes. (g231-restage-run name already used by 17:23 run, so new folder g231-restage2-run.)
+- Run: g231-restage2-run PID 47312 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g231-restage2-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:33:35.820+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:33:27.787+08:00 | G8L-105 | START restage against post-171 prod (171 DEPLOY RESULT 18:26, clog f61152e1), based on g105-restage2-run; patch prod own copy, absent files whole from main, rebuild map-server.exe on post-171 source, stage migration SQL only; fresh Sonnet review; stop at READY_TO_SWAP. No prod writes.
 - Run: g105-restage3-run PID 25152 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g105-restage3-run. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:33:27.787+08:00.
