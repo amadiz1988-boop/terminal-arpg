@@ -1,3 +1,9 @@
+## 2026-10-15T15:32:23+08:00 NOTE G8L-171 gacha token 60000: in d7af7b5c source, not in deploy set
+- Finding (read-only): Native release d7af7b5c (chore/G8L-171-gacha-release) DOES define item 60000 in db/import/item_db.yml (G8L_Gacha_Currency, Name 轉蛋貨幣, Type Etc, Weight 0, Trade NoSell/NoDrop; same entry as Native main db/import/item_db.yml:6). Same file also carries the 19982 script override.
+- But the g171 deploy set does NOT ship it: item 1 deploys only the map-server/char-server exes; evidence/deployment-inputs.json lists only 5 Web .mjs files + migration. evidence/native-config-inputs.json records prod db/import/item_db.yml (SHA256 f68917e1…ec77, only 601/602 overrides) as a read-only input, not a deploy file. Prod gacha_policy.json / gacha_costume_pools.json / gacha_shared_rewards.json are also ABSENT on prod and are likewise not in the deploy list.
+- Decision written to g171-gacha-deploy-run DECISIONS (top): add the existing 60000 entry from d7af7b5c db/import/item_db.yml to the full set, merged into prod's existing db/import/item_db.yml (keep 601/602; back up first; map-server reads it on its planned restart). No new design. The 19982 override and the three gacha conf JSONs are flagged to 專案管家, not decided here.
+- Read-only; no prod file, DB or process touched. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:31:07+08:00 DEPLOY START G8L-117 G8L117-afk-log-20261015-A：#151＋#153 掛機 LOG 背景與字色，靜態單項（不重啟、不動 DB）
 - 前置：control-log 最新 DEPLOY 為 G8L-258 15:30:17 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK。專案管家核准（使用者常設授權）。
 - 清單（2 檔，修改；兩檔一組、一起換一起回）：
