@@ -1,3 +1,7 @@
+## 2026-10-15 13:49:00 | G8L-197 | START OAuth 登入補證與 A 上線後驗收
+
+owner=oauth-login-diag-run。唯讀查核 PR #128 註冊限流、#135 app.js 拆檔及登入按鈕；等待 g197-supply-fix-run 的 A 項上線回件，再核對 OAuth 環境變數名稱、兩入口 302 與測試帳號登入截圖。只產出 RESULT.md 與查核證據；排程及部署由 A 項處理。機密值不輸出；root、test/test_% 唯讀；視窗隱藏。
+
 ## 2026-10-15T13:42:12+08:00 MERGE RESULT G8L-239 Native PR #31 (ghost-island-rathena) social_global 全服聊天: MERGED as a7fd031b (PR head 5bfdd289); Native main is now a7fd031b. Per 專案管家.
 - Closes MERGE START 1b1bd252 / Linear 20d9f1db. 表情 Native 部分另開 PR。Web 去重（全服聊天 vs G8L-245 系統鏡射）於 Web G8L-239 處理。不部署。Native 實測 NOT_RUN。下一張 Native：241。Runner: Grok Bot executor subagent。
 
