@@ -428,6 +428,72 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
   assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
 }
 
+// A controller failure inside the preparation fence must release a proven unqueued intent.
+for (const phase of ['IDLE', 'COMBAT', 'SUPPLY_BUY'])
+for (const restart of [false, true]) {
+  const server = await post({expose:true, mode:phase === 'IDLE' ? 'PERSISTENT_IDLE' : 'AUTO_FARM', phase});
+  const {context} = server;
+  const readController = context.readCharacterControllerStatus;
+  let reads = 0;
+  context.readCharacterControllerStatus = async (...args) => {
+    const controller = await readController(...args);
+    // Route admission passes; fail either before Stop or after its confirmed receipt.
+    return ++reads === (phase === 'IDLE' ? 2 : 3) ? {...controller, available:false} : controller;
+  };
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID()}),
+    error => error.statusCode === 409 && error.message === 'SERVER_AGENT_REQUIRED');
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
+  assert.equal(server.commands.length, phase === 'IDLE' ? 0 : 1);
+  if (phase !== 'IDLE') assert.equal(server.commands[0].status, 'CONFIRMED');
+  assert.equal(server.marker(), null, 'controller refusal clears only proven unqueued work');
+  context.readCharacterControllerStatus = readController;
+  if (restart) {
+    context.farmOperations = createFarmOperationLifecycle();
+    runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  }
+  const automatic = await server.post({mapId:'g8l_hub', requestId:randomUUID(), preservePendingTeleport:true});
+  assert.equal(automatic.statusCode, 202, `${phase}, restart=${restart}: new request is accepted`);
+  assert.equal(automatic.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+}
+console.log(JSON.stringify({result:'PASS', controllerRejectionRecovery:6}));
+
+// The same controller rejection cannot erase unknown/queued commands or another marker.
+for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP', 'QUEUED_STOP',
+  'UNKNOWN_ACTIVATION', 'QUEUED_ACTIVATION', 'OTHER_CHARACTER', 'OTHER_REQUEST', 'OTHER_INTENT']) {
+  const server = await post({expose:true});
+  const {context} = server, requestId = randomUUID();
+  const readController = context.readCharacterControllerStatus, readCommand = context.getOwnershipCommand;
+  let reads = 0, protectedMarker;
+  context.readCharacterControllerStatus = async (...args) => {
+    const controller = await readController(...args);
+    if (++reads !== 2) return controller;
+    if (outcome.startsWith('OTHER_')) {
+      const marker = server.marker();
+      await context.writeJsonAtomic('', {...marker,
+        characterId:outcome === 'OTHER_CHARACTER' ? 999 : marker.characterId,
+        manualIntent:{...marker.manualIntent,
+          ...(outcome === 'OTHER_REQUEST' ? {requestId:randomUUID()} : {}),
+          ...(outcome === 'OTHER_INTENT' ? {intentId:randomUUID()} : {})}});
+    }
+    if (outcome.endsWith('ACTIVATION')) context.farmOperations.recordActivation(2, 'activation');
+    protectedMarker = JSON.stringify(server.marker());
+    context.getOwnershipCommand = async (account, charId, id) => {
+      if ((outcome === 'UNKNOWN' && id === requestId) ||
+          (outcome === 'UNKNOWN_ACTIVATION' && id === 'activation')) throw new HttpError(503, 'unknown');
+      const queuedId = {QUEUED:requestId, QUEUED_SWITCH_STOP:teleportStepCommandId(requestId, 'switch-stop'),
+        QUEUED_STOP:teleportStepCommandId(requestId, 'stop'), QUEUED_ACTIVATION:'activation'}[outcome];
+      if (id === queuedId) return {commandId:id, status:'QUEUED'};
+      return readCommand(account, charId, id);
+    };
+    return {...controller, available:false};
+  };
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId}),
+    error => error.statusCode === 409 && error.message === 'SERVER_AGENT_REQUIRED');
+  assert.equal(JSON.stringify(server.marker()), protectedMarker, outcome);
+  assert.equal(server.commands.length, 0);
+}
+console.log(JSON.stringify({result:'PASS', protectedControllerRejectionMarkers:9}));
+
 // Neither refusal can clear unknown commands, queued steps or another intent's marker.
 for (const reason of ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'])
 for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP', 'OTHER_CHARACTER', 'OTHER_REQUEST', 'OTHER_INTENT']) {

@@ -3868,6 +3868,28 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
     return receipt.resultingRevision;
   };
+  const clearUnqueuedIntent = async () => {
+    if (!requestId) return;
+    // Stop/activation may have settled, but unknown or in-flight work still owns the marker.
+    const terminal = command => ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status);
+    const activationId = farmOperations.activation(charId);
+    const settledWork = await Promise.all([
+      teleportStepCommand(account, charId, requestId, 'stop'),
+      activationId ? getOwnershipCommand(account, charId, activationId) : null,
+    ]).catch(() => null);
+    if (!settledWork || (settledWork[0] !== null && !terminal(settledWork[0])) ||
+        (activationId && !terminal(settledWork[1]))) return;
+    // Only proven unqueued outcomes release this intent. Lookup failure is unknown.
+    const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
+      teleportStepCommand(account, charId, requestId, step))).catch(() => null);
+    if (steps?.every(command => command === null)) {
+      const settled = await readPersistedRelocation(account.accountId);
+      farmOperations.assertCurrent();
+      if (settled?.cancelled && settled.characterId === charId &&
+          settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId)
+        await clearPersistedRelocation(account);
+    }
+  };
   const fence = (work) => (replay ? farmOperations.run(charId, work, { allowStopped: true })
     : farmOperations.cancel(charId, work));
   refusePending();
@@ -3890,8 +3912,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
-      if (!current.available || current.controller !== SERVER_AGENT_OWNER)
+      if (!current.available || current.controller !== SERVER_AGENT_OWNER) {
+        await clearUnqueuedIntent();
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
+      }
       const live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
       const coherent = live?.resident === true && Number.isFinite(live.ageMs) &&
@@ -3953,19 +3977,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     farmOperations.assertCurrent();
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
-    const clearUnqueuedIntent = async () => {
-      if (!requestId) return;
-      // Only proven unqueued outcomes release this intent. Lookup failure is unknown.
-      const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
-        teleportStepCommand(account, charId, requestId, step))).catch(() => null);
-      if (steps?.every(command => command === null)) {
-        const settled = await readPersistedRelocation(account.accountId);
-        farmOperations.assertCurrent();
-        if (settled?.cancelled && settled.characterId === charId &&
-            settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId)
-          await clearPersistedRelocation(account);
-      }
-    };
     try {
       const result = await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
       if (result?.reason === 'ALREADY_ON_TARGET_MAP') await clearUnqueuedIntent();
