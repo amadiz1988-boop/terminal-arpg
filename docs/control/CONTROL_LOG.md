@@ -1,3 +1,14 @@
+## 2026-10-15 12:18:33 +08:00 | G8L-102 | RESULT main lint 已修復 NO_CHANGE_REQUIRED
+
+失敗與限制：完整 npm test 仍因既有 R5_LARGE_FILE_GREW 失敗，ops/ro-stack/dashboard/app.js lines=11818 limit=11811；本輪來源零變更，該產品檔與預算超出四個測試檔範圍，處置 RETURN_TO_USER。最新 main 沒有 27 項 lint 錯誤，本次沒有新 PR，未宣告 READY_TO_MERGE。Live／Browser／Production 健康與延遲未驗證；全專案活動分支數未盤點。
+執行者：Codex Cli 管家；model=gpt-6.1-sol effort=ultra；cli-0.162.1，依 launcher 命令列核對。fresh-context reviewer 以相同 model／effort 參數啟動，精確部署模型／實際 effort 未另量測；reviewer=01a13dc3-43f6-7ef3-ba46-293d23b2c84b，已關閉。
+分支：fix/lint-baseline-tests-20261015，僅本機；HEAD／main=a58e756529816e6bfd7110826078e7ed587effcb；產品變更 0 檔、額外提交 0、產品 push 0。舊目錄與舊分支未覆寫。PR #95 經 GitHub 連接器確認 CLOSED／MERGED，merge=9c77a8af581dafe4ed40e7ec36493630ec4781d9；舊修正 91b2ffd3c5fc635abb3f6beadd5e634bec3a07e5 已為 main 祖先。
+驗證：npm run lint exit 0，JSON diagnostics=[]、41 files、208 rules；直接 Vitest 全套 18 檔、266 passed、0 failed、0 pending；入口靜態檢查 PASS；repo status 與 main..HEAD 無差異。完整 npm test 的 pretest FAIL 與直接 Vitest PASS 分開保存。
+獨立複核：REVIEW_VERDICT=CLEAN，fresh context 實跑 lint JSON、唯讀核對 Git／GitHub、四檔無 disable、既有測試 JSON；CLEAN 僅限本輪零變更查核。歷史診斷 27 列已保存，其中 23 來自舊 lint log，4 項 TS2345 使用歷史單檔及目前依賴在記憶體重現，已標明混合時點限制，未冒稱最新 main 診斷。
+治理：START control-log=4c1c12726329cc3e5c27df2316868250d941aee2，遠端祖先已核對；Linear START=10f968fe-6c3a-456f-9e4d-acd5688485d2，同文讀回一致；start-control-proof.json 證明單檔 prepend 且 parent suffix bytes 完全保留。G8L-102 原 Done 狀態保持。本筆自身提交／推送／Linear 同步尚未執行，收據只補本機 RESULT.md。
+交付：C:/Users/Administrator/.codex/worktrees/lint-baseline2-run/RESULT.md、REVIEW.md、historical-diagnostics.json 及原始 logs／JSON，皆在 repo 外。STATUS=NO_CHANGE_REQUIRED；無待修 lint，不建空 PR；結構預算缺陷交由產品 main 維護工作另行處置。clone 與 npm ci 前未執行後續讀到的 repo 容量 preflight 條款，已如實記錄，沒有回溯合規宣稱。
+邊界：PRODUCTION_TOUCHED=NO；部署／重啟／DB／Native build／合併／main push／force push 均 0；不修改產品、lint 規則或全檔 disable；所有既有工作保留。下一步為本筆正常推送後立即 Linear 同文、核對 readback、補 RESULT 收據並停止。
+
 ## 2026-10-15 12:15:32 +08:00 | G8L-203 | START 紙娃娃影子位置修正（併入 G8L-203）
 - 使用者回報：#127 整數縮放後影子位置不對（手機最明顯）；需求：算整數倍時預留影子空間、影子對齊人物腳底，電腦與手機都要修。
 - 分支 fix/G8L-203-paperdoll-shadow，起點 main a58e7565；工作目錄 E:/codex-task-data/g203s-run/wt。
