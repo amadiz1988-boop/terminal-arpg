@@ -1,3 +1,9 @@
+## 2026-10-16 04:51:04 (UTC+8) G8L-257 NOTE D2 41-char acceptance accepted 39/41 (PM 04:49)
+
+Known FAIL kept on this card (no new card): 150103 E2EThiefmu8hkdxpf65397a7 and 150104 E2EThiefmu8hm8hb819b34e4, 24-char names over NAME_LENGTH 23 -> 'name truncated' -> 'non-existant character id' -> AUTH_SESSION_LOST quarantine. Rename to <=23 chars only after step 5 and only if is_test=1.
+
+TODO: character creation and test tools must reject names longer than 23 characters.
+
 ## 2026-10-16 04:46:49 (UTC+8) G8L-257 DEPLOY RESULT D2G-044327 PASS
 
 D2 map+char e92d0c69 live: char pid 33516 04:43:35, map pid 30220 04:43:37, downtime 14.2 s, verify PASS, UDP 39110 owned by map 30220 (39111 by 44716). Map stderr has no persistent_agent_system_message error. 41-char acceptance (SELECT only) 04:46: PASS 39 / FAIL 2 (baseline PASS 1 / FAIL 40). FAIL 150103, 150104: QUARANTINED AUTH_SESSION_LOST online=0, both names 24 chars (over NAME_LENGTH 23); map stderr 'data of field name was truncated' + 'Requested non-existant character id'. 150069/150075/150097/150098 PASS when re-queried by id (script tab-split mojibake). notify-web on HOLD pending 專案管家 decision.
