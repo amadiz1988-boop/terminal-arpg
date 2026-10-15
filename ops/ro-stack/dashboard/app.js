@@ -8539,23 +8539,16 @@ function syncAdminSurfaceLink(adminSurface) {
   else headerRow.append(link);
 }
 
-async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null, { supplyTarget = null } = {}) {
+async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null, options = {}) {
   let nextCommandPollAt = 0;
   let commandConfirmed = !command?.commandId;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (command?.commandId && command?.charId && Date.now() >= nextCommandPollAt) {
-      const status = await api(`/api/ro/agents/${command.charId}/ownership/commands/${command.commandId}`);
-      if (status.command?.status === 'REJECTED' &&
-          status.command.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED') {
-        command = null; // Web recovery now follows the native paid receipt.
-        commandConfirmed = true;
-      } else if (['REJECTED', 'FAILED'].includes(status.command?.status))
-        throw new Error(status.command.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE');
-      else commandConfirmed = status.command?.status === 'CONFIRMED';
-      if (supplyTarget && status.command?.status === 'ACCEPTED' &&
-          await worldMapTravelPresentation.supplyAdmitted(command, supplyTarget, api)) return { supplyAdmitted: true };
-      nextCommandPollAt = Date.now() + 1000;
+      const step = await worldMapTravelPresentation.readCommand(command, api, options);
+      command = step.command; commandConfirmed = step.confirmed;
+      if (step.admitted) return { supplyAdmitted: true };
+      nextCommandPollAt = Date.now() + (step.next ? 0 : 1000);
     }
     const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
     if (response.ok) {
@@ -8629,11 +8622,12 @@ function selectTownWorldMap(mapId) {
         return;
       }
       confirm.classList.add('hidden');
-      const arrival = await waitForWorldMapAuthority((state) =>
-        state.player?.currentMap === mapId, 30000, result.command);
+      const command = worldMapTravelPresentation.travelCommand(result);
+      await waitForWorldMapAuthority(() => false, 30000, command, { nativeAdmission: true });
       worldMapTravelPresentation.preflightAccepted({
         mapId, name: town.name ?? town.map,
       });
+      const arrival = await waitForWorldMapAuthority(state => state.player?.currentMap === mapId, 30000, command);
       await refresh({ full: false });
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);

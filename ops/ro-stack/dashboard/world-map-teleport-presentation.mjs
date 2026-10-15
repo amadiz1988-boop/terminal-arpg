@@ -67,18 +67,37 @@ export function createWorldMapTeleportPresentation(adapter) {
       return ['HUB_TRAVEL', 'STORING', 'STORED', 'SELLING_AND_BUYING',
         'RETURN_PENDING', 'ARRIVED_PAID'].includes(pending.stage);
     },
+    travelCommand(result) {
+      return result.teleportCommand ? {...result.command, next: result.teleportCommand} : result.command;
+    },
+    async readCommand(command, request, { supplyTarget, nativeAdmission } = {}) {
+      let latest;
+      try { latest = (await request(`/api/ro/agents/${command.charId}/ownership/commands/${command.commandId}`)).command; }
+      catch (error) { if (error.status === 404) return {command, confirmed: false}; throw error; }
+      if (latest?.status === 'REJECTED' && latest.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED')
+        return {command: null, confirmed: true}; // existing paid-receipt recovery
+      if (['REJECTED', 'FAILED'].includes(latest?.status))
+        throw new Error(latest.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE');
+      if (latest?.status === 'CONFIRMED' && command.next)
+        return {command: command.next, confirmed: false, next: true};
+      const admitted = nativeAdmission && latest?.action === 'world_map_teleport' &&
+        ['ACCEPTED', 'CONFIRMED'].includes(latest.status) ||
+        supplyTarget && latest?.status === 'ACCEPTED' && await this.supplyAdmitted(command, supplyTarget, request);
+      return {command, confirmed: latest?.status === 'CONFIRMED', admitted};
+    },
     async confirmFarmTravel(result, nextDestination, waitForAuthority) {
       const {mapId} = nextDestination;
       const timeout = result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000;
       supplying = result.reason === 'WORLD_MAP_SUPPLY_QUEUED';
-      // A queued HTTP response is not Native admission. Resolve the original
-      // command and actual destination before starting any cinematic.
-      await waitForAuthority(s => s.player?.currentMap === mapId, timeout, result.command,
-        supplying ? { supplyTarget: mapId } : undefined);
+      const command = this.travelCommand(result);
+      // Native admission starts the film; confirmed position still gates arrival.
+      await waitForAuthority(s => s.player?.currentMap === mapId, timeout, command,
+        supplying ? { supplyTarget: mapId } : { nativeAdmission: true });
       if (result.reason !== 'WORLD_MAP_FARM_START_QUEUED')
         this.preflightAccepted(nextDestination);
       const arrival = await waitForAuthority(s =>
-        s.player?.currentMap === mapId && s.player?.phase === 'AUTO_FARM', timeout, result.command);
+        s.player?.currentMap === mapId && s.player?.phase === 'AUTO_FARM', timeout,
+        result.farmCommand ? {...(result.teleportCommand || result.command), next: result.farmCommand} : result.command);
       const name = arrival.maps?.find(row => row.map === mapId)?.name || nextDestination.name || mapId;
       if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
         this.preflightRejected();

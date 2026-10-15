@@ -83,6 +83,21 @@ test('Native rejection starts no film and exposes the failure immediately', asyn
   assert.equal(f.count('play'),0); assert.equal(f.count('complete'),0); assert.equal(f.count('failure'),1);
 });
 
+test('Native teleport admission starts the film before arrival without waiting for farm confirmation', async () => {
+  const f=fixture();f.presentation.open();f.presentation.beginSubmission();let finish;let waits=0;
+  const command={commandId:'teleport',charId:150111};
+  const work=f.presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',command},
+    {mapId:'gef_fild00'},async(predicate,timeout,original,options)=>{
+      if(++waits===1){assert.equal(options.nativeAdmission,true);
+        const step=await f.presentation.readCommand(original,async()=>({command:{action:'world_map_teleport',status:'ACCEPTED'}}),options);
+        assert.equal(step.admitted,true);assert.equal(predicate({player:{currentMap:'g8l_hub'}}),false);return {nativeAdmitted:true};}
+      return new Promise(resolve=>{finish=resolve;});
+    });
+  await turn();assert.equal(f.count('play'),1);assert.equal(f.count('complete'),0);
+  finish({player:{currentMap:'gef_fild00',phase:'AUTO_FARM'}});await work;
+  assert.equal(f.count('complete'),0);await f.end();assert.equal(f.count('complete'),1);
+});
+
 test('film end leaves the cinematic while late farm confirmation still cannot fabricate an arrival', async () => {
   const f=fixture(); f.presentation.open(); f.presentation.beginSubmission(); let farm; let waits=0;
   const work=f.presentation.confirmFarmTravel({reason:'WORLD_MAP_TELEPORT_QUEUED',command:{}},
@@ -127,6 +142,27 @@ test('the real authority waiter requires the original command confirmation even 
   assert.equal(admitted.supplyAdmitted,true);
   pending.stage='BLOCKED';pending.reason='SUPPLY_SERVICE_UNAVAILABLE';
   await assert.rejects(wait(()=>false,300000,{commandId:'supply',charId:150111},{supplyTarget:'gef_fild00'}),/SUPPLY_SERVICE_UNAVAILABLE/);
+});
+
+test('the real waiter follows stop to teleport and farm ids, tolerates an unqueued next id and immediately reports refusal',async()=>{
+  const source=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+  const waiter=source.slice(source.indexOf('async function waitForWorldMapAuthority('),source.indexOf('\nfunction showWorldMapArrival('));
+  const f=fixture();let now=0,teleports=0;
+  const context={Date:{now:()=>now},setTimeout:(cb,ms)=>{now+=ms;cb();},worldMapTravelPresentation:f.presentation,
+    farmMapAvailabilityData:null,farmMapAvailabilityLoadedAt:0,
+    fetch:async()=>({ok:true,json:async()=>({player:{currentMap:'g8l_hub'}})}),
+    api:async path=>{if(path.endsWith('/stop'))return {command:{status:'CONFIRMED',action:'stop_farm'}};
+      if(++teleports===1)throw Object.assign(Error('command_not_found'),{status:404});
+      return {command:{action:'world_map_teleport',status:'ACCEPTED'}};}};
+  const wait=runInNewContext(`(${waiter})`,context);
+  const teleport={charId:150111,commandId:'teleport'};
+  const command=f.presentation.travelCommand({command:{charId:150111,commandId:'stop'},teleportCommand:teleport});
+  assert.equal((await wait(()=>false,30000,command,{nativeAdmission:true})).supplyAdmitted,true);
+  assert.ok(now<5000);assert.equal(teleports,2);
+  context.api=async()=>({command:{status:'REJECTED',reasonCode:'WORLD_MAP_DESTINATION_UNAVAILABLE'}});
+  await assert.rejects(wait(()=>false,30000,teleport,{nativeAdmission:true}),/WORLD_MAP_DESTINATION_UNAVAILABLE/);
+  context.api=async path=>({command:{status:path.endsWith('/teleport')?'CONFIRMED':'REJECTED',reasonCode:'PROFILE_INVALID'}});
+  await assert.rejects(wait(()=>false,30000,{...teleport,next:{charId:150111,commandId:'farm'}}),/PROFILE_INVALID/);
 });
 
 test('the real completion adapter switches to hunt and the toast distinguishes arrival from a right-corner error', async () => {

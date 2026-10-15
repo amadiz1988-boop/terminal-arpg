@@ -4051,7 +4051,10 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       attempts: 0, busy: false, deadline: Date.now() + 60_000,
     });
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
-      cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
+      cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command,
+      ...(mode === 'AUTO_FARM' ? { teleportCommand: { charId, action: 'world_map_teleport',
+        commandId: teleportStepCommandId(requestId, 'teleport') } } : {}),
+      ...(activation ? { farmCommand: { charId, action: 'start_farm', commandId: activation.commandId } } : {}) };
   } finally {
     relocationRequests.delete(charId);
   }

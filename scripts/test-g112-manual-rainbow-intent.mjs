@@ -126,7 +126,7 @@ await delayedRevision.run(); assert.equal(delayedRevision.calls[1].revision, 8);
 // The real coordinator must create a new explicit farm activation after the fence.
 const actualQueue = slice('async function queuePlayerWorldMapTeleport(', 'async function queueServerAgentRelocation(');
 const operations = createFarmOperationLifecycle(); let activated = 0;
-const queue = runInNewContext(actualQueue + '\nqueuePlayerWorldMapTeleport', {
+const queueContext = {
   ...teleportDedupe, farmOperations: operations, pendingRelocations: new Map(), relocationRequests: new Set(),
   playerWorldMapProjection: { farmRows: new Map([['field', { kind: 'farm', farmSelectionAvailable: true }]]) },
   mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
@@ -138,10 +138,25 @@ const queue = runInNewContext(actualQueue + '\nqueuePlayerWorldMapTeleport', {
   queueArrivedFarmActivation: async (_, pending) => {
     assert.equal(pending.activation.commandId, 'new-start'); activated++; return { commandId: 'new-start' };
   }, coordinatorDeadlineMsForRouteSteps: () => 1000,
-});
+};
+const queue = runInNewContext(actualQueue + '\nqueuePlayerWorldMapTeleport', queueContext);
 await operations.cancel(2, async () => {});
 await queue(account, { ...state('IDLE', 8), liveStatus: { fresh: true, map: 'field' } }, 'field', 'farm');
 assert.equal(activated, 1); checks++;
+for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
+  const ctx = {...queueContext, farmOperations:createFarmOperationLifecycle(), pendingRelocations:new Map(),
+    relocationRequests:new Set(), nativeSupplyPolicyCommandEnabled:false,
+    playerWorldMapAvailability:async()=>({maps:[{map:'field',buttonState:'AVAILABLE',cost:0,cooldownSeconds:0}]}),
+    queueOwnershipCommand:async(_,__,command)=>({...command,charId:2,status:'QUEUED'}),
+    HttpError:class extends Error{constructor(status,message){super(message);this.status=status;}}};
+  const run=runInNewContext(actualQueue+'\nqueuePlayerWorldMapTeleport',ctx);
+  const requestId='33333333-3333-4333-8333-333333333333';
+  const reply=await run(account,{...state('IDLE'),agentMode:mode,liveStatus:{fresh:true,map:'origin'}},'field','farm',{requestId});
+  const teleportId=teleportDedupe.teleportStepCommandId(requestId,'teleport');
+  assert.equal(reply.farmCommand.commandId,'new-start');assert.equal(reply.farmCommand.charId,2);
+  assert.equal((reply.teleportCommand||reply.command).commandId,teleportId);
+  assert.equal(reply.command.action,mode==='AUTO_FARM'?'stop_farm':'world_map_teleport');checks++;
+}
 const interrupted = setup({ hook: async ({ farmOperations }) => { void farmOperations.cancel(2, async () => {}); } });
 await assert.rejects(interrupted.run(), /farm_intent_cancelled/); assert.equal(interrupted.calls.length, 1); checks++;
 // Exercise actual API handler and readback with injected transports only.
