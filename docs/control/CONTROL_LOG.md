@@ -1,3 +1,11 @@
+## 2026-10-15T23:01:29.944+08:00 | G8L-171 | PRODWRITE RESULT G8L171-dbwrite-20261015-I: SUCCESS (150111 tokens 20 + zeny 5000; graceful map restart ~17 s)
+- G8L-171: PRODWRITE RESULT. Closes PRODWRITE START clog 1923ee43 / Linear 0a89ceda. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:01:29.944+08:00 (Asia/Taipei). Earlier executor turn was interrupted before running (no log, map pid unchanged, no write); this run did it once.
+- Backup: E:\codex-task-data\deploys\G8L171-dbwrite-20261015-I\db\pre-inventory.sql (4 rows, D18BD241), pre-char.sql (1 row, 263AA38B).
+- Restart log E:\codex-task-data\deploys\G8L171-dbwrite-20261015-I\restart-dbwrite-log.txt: old map pid 45808 probe OK 23:00:25.539 -> graceful signal 23:00:30.454 -> exited 23:00:31.477 -> DB write 23:00:31.645 -> Start-ScheduledTask GhostIslandRO-CanonicalMap 23:00:35.801 -> new pid 52168 (session 0) listening 23:00:47.297. Map downtime ~17 s. No hard kill; dashboard untouched.
+- DB: INSERT inventory id 7491 (150111, 60000 x20); UPDATE char zeny 0->5000 (1 row). Verify: inventory 7322:1201x1, 7323:2301x1, 7324:23484x1, 7325:7060x30, 7491:60000x20; zeny 5000. Red Potion 501 not present (0), unchanged.
+- Online: 3307(9348)/6901(27296)/6122(32500)/5122(52168)/8788(38588) LISTEN; UDP 39111 pid 38588; /api/health ok:false right after restart (23:01:12, map reconnect), ok:true locally 23:01:22 and publicly.
+- Restore (not needed): DELETE FROM inventory WHERE id=7491; UPDATE char SET zeny=0 WHERE char_id=150111 (map down). #181 supply acceptance may proceed on 150111 (no second restart).
+
 ## 2026-10-15T23:01:28.800+08:00 | G8L-112 | NOTE g187-review VERDICT CLEAN
 
 G8L-112: NOTE g187-review。Closes START 373e90bf。Web PR #187 head 09160772，claude-sonnet-5-5 medium，fresh context=yes，hidden CLI，exit 0。VERDICT CLEAN（0H/0M/2L）。L1 messages 無 native root 時印 PASS(native SKIPPED) 且 exit 0，CI 應帶 --native-root；L2 --native-root 不帶值時靜默退回 SKIP。g95 pin 驗證：5dda94b7..046599b6 僅 #178 改 app.js（+28/-3），新 pin = HEAD app.js。測試：6 支 node --test 142/141 pass/0 fail/1 既有 skip；messages PASS(native SKIPPED)。報告 E:\codex-task-data\g187-review\REPORT.md。READY_TO_MERGE（未合併、未部署）。
