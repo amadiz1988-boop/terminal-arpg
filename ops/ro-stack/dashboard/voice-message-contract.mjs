@@ -50,7 +50,6 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 // Player-facing text per code; the HTTP body carries both.
 export const VOICE_ERROR_TEXTS = Object.freeze({
   VOICE_NATIVE_UNVERIFIED: '語音訊息尚未開放',
-  VOICE_RETENTION_UNSET: '語音訊息尚未開放',
   VOICE_FORMAT_UNSUPPORTED: '語音格式不支援',
   VOICE_FORMAT_MISMATCH: '語音格式不支援',
   VOICE_DURATION_INVALID: `語音長度需在 ${VOICE_MIN_DURATION_MS / 1000} 至 ${VOICE_MAX_DURATION_MS / 1000} 秒之間`,
@@ -69,7 +68,7 @@ export const VOICE_ERROR_TEXTS = Object.freeze({
   CHAT_REVISION_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
   CAPABILITY_NOT_NATIVE: '此角色尚未切換到伺服器代理，暫時無法傳送語音',
 });
-export const VOICE_FEATURE_CLOSED_REASONS = Object.freeze(['VOICE_NATIVE_UNVERIFIED', 'VOICE_RETENTION_UNSET']);
+export const VOICE_FEATURE_CLOSED_REASONS = Object.freeze(['VOICE_NATIVE_UNVERIFIED']);
 
 export class VoiceError extends Error {
   constructor(statusCode, code) {
@@ -90,14 +89,14 @@ export function isVoiceId(value) {
 }
 
 // Production uses the constants above. Only the isolated test runtime may
-// open the feature, and only with an explicit retention.
+// open the feature; retention always falls back to the shared 24h default.
 export function resolveVoiceConfig({ runtimeMode, env = {} }) {
   const limits = resolveVoiceLimits(env), { maxDurationMs } = limits;
   if (runtimeMode === 'isolated-test' && env.RO_VOICE_TEST_ENABLED === '1') {
     const minutes = Number(env.RO_VOICE_TEST_RETENTION_MINUTES);
     return {
       verified: true,
-      retentionMs: Number.isSafeInteger(minutes) && minutes > 0 ? minutes * 60000 : null,
+      retentionMs: Number.isSafeInteger(minutes) && minutes > 0 ? minutes * 60000 : VOICE_RETENTION_DEFAULT_MS,
       ...limits,
     };
   }
@@ -106,7 +105,6 @@ export function resolveVoiceConfig({ runtimeMode, env = {} }) {
 
 export function voiceFeatureReason(config) {
   if (config?.verified !== true) return 'VOICE_NATIVE_UNVERIFIED';
-  if (!Number.isSafeInteger(config.retentionMs) || config.retentionMs <= 0) return 'VOICE_RETENTION_UNSET';
   return null;
 }
 

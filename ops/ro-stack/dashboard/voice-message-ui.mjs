@@ -2,9 +2,9 @@
 // feed, playback, report (檢舉) and the Web block list. app.js keeps recording
 // and upload; this module only reads /api/social/voice-feed and the
 // report/block routes, so it adds nothing to app.js. While the server reports
-// the feature closed (VOICE_NATIVE_UNVERIFIED / VOICE_RETENTION_UNSET) it
+// the feature closed (VOICE_NATIVE_UNVERIFIED) it
 // renders nothing and only rechecks slowly.
-const FEATURE_CLOSED = new Set(['VOICE_NATIVE_UNVERIFIED', 'VOICE_RETENTION_UNSET']);
+const FEATURE_CLOSED = new Set(['VOICE_NATIVE_UNVERIFIED']);
 // UI refresh cadence (not game content): the background socialPollMs of app.js.
 const VOICE_FEED_POLL_MS = 2500;
 const VOICE_CLOSED_RECHECK_MS = 60000;

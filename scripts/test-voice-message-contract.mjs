@@ -62,9 +62,15 @@ await check('release_flag_and_retention_fail_closed', () => {
   const prod = resolveVoiceConfig({ runtimeMode: 'production', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: '5' } });
   assert.deepEqual(voiceCapability(prod, { outbound: true }), { outbound: false, reason: 'VOICE_NATIVE_UNVERIFIED' });
   const testNoRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1' } });
-  assert.equal(voiceCapability(testNoRetention, { outbound: true }).reason, 'VOICE_RETENTION_UNSET');
+  assert.deepEqual(voiceCapability(testNoRetention, { outbound: true }), { outbound: true, reason: null });
+  const testBadRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: 'abc' } });
   const testOpen = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: '5' } });
   assert.deepEqual(voiceCapability(testOpen, { outbound: true }), { outbound: true, reason: null });
+  assert.equal(testOpen.retentionMs, 300000);
+  for (const c of [prod, testNoRetention, testBadRetention, testOpen, resolveVoiceConfig({ runtimeMode: 'production', env: {} })])
+    assert.ok(Number.isSafeInteger(c.retentionMs) && c.retentionMs > 0);
+  assert.equal(testNoRetention.retentionMs, VOICE_RETENTION_DEFAULT_MS);
+  assert.equal(testBadRetention.retentionMs, VOICE_RETENTION_DEFAULT_MS);
   assert.equal(voiceCapability(testOpen, { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' }).reason, 'CHAT_CHARACTER_OFFLINE');
 });
 await check('upload_headers_are_only_a_hint', () => {

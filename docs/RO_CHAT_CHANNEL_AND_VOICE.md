@@ -48,7 +48,7 @@
 - 讀取 `/api/social/voice-feed`、播放 `/api/social/voice/<uuid>`（支援 Range）只限發話者與回條收件人，並扣除收件人自己的 Web 封鎖名單；播放網址不含檔案路徑、內網 IP 或後台位址。
 - 檢舉：`POST /api/social/voice/<uuid>/report`（騷擾、洗頻廣告、不當內容、其他），寫入 `web_voice_reports`。
 - 封鎖：`POST /api/social/blocks`（以看得到的語音指定對象）、`GET /api/social/blocks`、`POST /api/social/blocks/remove`，上限沿用 rAthena `MAX_IGNORE_LIST` 20。
-- 保存期限：`VOICE_RETENTION_MS` 尚無既有數值（待決），每分鐘清除過期與被 Native 拒絕的檔案；未設定期間功能關閉並清除所有已存檔。
+- 保存期限：`VOICE_RETENTION_MS` 固定 24 小時（`VOICE_RETENTION_DEFAULT_MS`，僅可由 `RO_VOICE_RETENTION_MS` 覆寫，不會為空值），每分鐘清除過期與被 Native 拒絕的檔案；功能未開放期間清除所有已存檔。
 - 發布旗標 `VOICE_NATIVE_LIVE_VERIFIED=false`：Native 實機測試通過前，正式環境錄音鍵維持停用。前端在 `voice-message-ui.mjs`。
 
 ## 2026-09-11 驗收
