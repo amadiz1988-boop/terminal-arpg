@@ -1,3 +1,9 @@
+## 2026-10-15T15:38:13+08:00 NOTE G8L-261 box IDs picked; Gunslinger 2nd box trimmed; final table (專案管家 15:34)
+- Box IDs: 60001 = 1st-job growth box (given with G8L-260 starter kit, opened at 1st job), 60002 = 2nd-job growth box (inside 60001, last box). 60003-60009 reserved for this card. Read-only check: no Id in 60001-60100 in any prod rathena db/**/item_db*.yml (11 files, 29354 ids) nor in Native origin/main item_db/import; 60000 stays gacha currency.
+- Gunslinger 2nd box: dropped 13197 Mini Mei (Lv106) and 28200 End Of The Horizon (Lv110). Kept 13102 Crimson Bolt Lv35, 13151 Cyclone Lv24, 13154 Rolling Stone Lv14 (all <=Lv99). No Zeny-shop Gatling/Grenade <=Lv99 exists in prod shops (TABLE.md), so 3 guns.
+- Star Gladiator keeps 2405 Boots; 悲憫 = Soul Linker -> 1610 Arc Wand (clog b10f9968).
+- Final plain-Chinese table posted on G8L-261 for user approval. No code, no prod write. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:37:27+08:00 NOTE G8L-257 static sync deploy queue (plan)
 - Plan only (專案管家 15:36), read-only, nothing deployed. Full plan: E:\codex-task-data\g257-deploy-queue.md. Each deploy patches prod's own copy with one PR's diff, keeps prod-only assets + skill-ui-assets.json, backs up touched files, writes DEPLOY START/RESULT, then a live check. Slot: after G8L-171, alternating with 231/146/147/259, one at a time.
 - Groups: G1 World Tree return (PR 69 8c661975 + #111). G2 #129 party chat (pre-split). G3 #135 app.js chat split. G4 chat set #136 rest, #137, #139 rest, #143, #144, #148, flags off. G5 G8L-203 #127, #134, #138, #140. G6 the rest, one PR per deploy in merge order (#7, #42, #10, #14, #16, #15, PR 83/84/79/72/75, #85, #88, #80, #91, #93, #95, #99, #116, #119, #112, #122, #125, #117). Pre-October commits: behaviour re-check first, patch only real gaps.
