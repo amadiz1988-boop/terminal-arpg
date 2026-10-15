@@ -1,4 +1,40 @@
 import {registerServiceEntry} from './service-entry.mjs';
+import {serviceRequest} from './service-entry-session.mjs';
+
+// Read-only entry hint. Native still owns admission, receipt and readiness.
+const auctionEntry = document.querySelector('[data-world-tree-service="auction"]');
+let auctionEntryChecking = false, auctionEntryAdmitted = false;
+auctionEntry?.addEventListener('click', async event => {
+  if (auctionEntryAdmitted) return;
+  event.stopImmediatePropagation();
+  if (auctionEntryChecking) return;
+  auctionEntryChecking = true;
+  const hint = auctionEntry.querySelector('small');
+  try {
+    const charId = Number(window.getServiceEntryIdentity?.());
+    if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('AUCTION_ENTRY_NOT_READY');
+    const [{ownership}, controller] = await Promise.all([
+      serviceRequest('/api/ro/agents/' + charId + '/ownership'),
+      serviceRequest('/api/ro/agents/' + charId + '/controller'),
+    ]);
+    const live = controller?.liveStatus;
+    if (Number(window.getServiceEntryIdentity?.()) !== charId ||
+        ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
+        ownership.ownershipState !== 'SERVER_AGENT' || ownership.agentEnabled !== true ||
+        ownership.agentMode !== 'PERSISTENT_IDLE' || !Number.isSafeInteger(ownership.revision) || ownership.revision < 1 ||
+        controller?.charId !== charId || controller.available !== true ||
+        controller.controller !== 'SERVER_AGENT' || controller.ownershipState !== 'SERVER_AGENT' ||
+        controller.agentEnabled !== true || controller.revision !== ownership.revision ||
+        live?.fresh !== true || live.resident !== true || live.revision !== ownership.revision ||
+        live.map !== 'g8l_hub' || live.phase !== 'IDLE') throw Error('AUCTION_ENTRY_NOT_READY');
+    if (hint) hint.textContent = '寄售、收購與交易郵件';
+    auctionEntryAdmitted = true;
+    try { auctionEntry.click(); } finally { auctionEntryAdmitted = false; }
+  } catch {
+    if (hint) hint.textContent = '請先到世界樹並停止掛機，再開啟拍賣';
+  } finally { auctionEntryChecking = false; }
+}, true);
+
 
 // Full-page same-origin navigation preserves Dashboard's DENY frame policy.
 async function refreshBadge() {
