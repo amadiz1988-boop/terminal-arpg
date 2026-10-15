@@ -1,3 +1,12 @@
+## 2026-10-15 14:59:48 +08:00 | G8L-197 | RESULT A 已上線、B 來源 CLEAN，正式驗收 BLOCKED
+
+model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run。Web PR #132 已一般 push d4fcac70d965717252e15a27dcbb0059f9effa09，正常 merge main 9a3ab644；Native 同卡配套 draft PR #34 已一般 push e350275af3d12269a24a439504302b70bebff25d。遠端逐 SHA 相符，產品提交未推送數0；既有 scripts/__pycache__/ 保留未提交，全專案活動分支數未盤點。未合併PR、未push main、未force push。
+A部署 G8L197-dashboard-launch-20261015-A 已上線：舊PID49280正常退出，新PID45668存活，3307/6901/6122/5122/8788、health、15必要環境名稱及7個排程PASS。35秒等待逾時後未硬殺，後續確認在線。只操作本窗前置／helper；自己的RESTART-LOCK已刪。正式OAuth入口實際303到Google/Discord；依14:18不做真登入。smoke失敗時服務健康，未回滾。
+B沿用原命令鏈及補給流程，已補Native負重／格數投影、既有手動存倉接線、Native接納後播片、片尾掛機頁／補給中／已到達、後續命令拒絕立即錯誤與繁中映射。fresh-context Claude Sonnet5.5 medium來源複審CLEAN，最終19增1刪採有界複審並沿用完整前輪。直接23 PASS、原手動52 PASS、相關36 PASS、Native helper8 PASS、結構／入口／工具登錄PASS。基線 frozen-byte 1 FAIL及Native舊整段抽取編譯失敗保留，未宣稱全CI綠。
+正式150111核對is_test=1、group0。需要補給／停用補給兩路各送一次，皆HTTP409 WORLD_MAP_BUSY，未進入傳送命令。補給停用與還原兩筆 configure_supply_policy 均Native CONFIRMED，原supply/combat讀回一致。只走正式玩家API，未SQL修改gameplay、root或test/test_%。
+目前第一個斷點：150111的_farmRestore=version1/STANDBY/SUPPLY_RETURN_FUNDS_BLOCKED/targetMap空，_pendingFarmSwitch=BLOCKED/同一原因；現行Web要求非空一致返場目標而拒絕。需專案管家安排合法Native／fixture測試條件及B配套採用，不能直接改DB／Native收據繞過。隱藏IAB及visibility能力不可用，三類正式畫面／截圖、世界樹14案例及體驗量測尚缺。B未部署。
+SOURCE_REVIEW=CLEAN；A_DEPLOY=PASS；LIVE_ACCEPTANCE=BLOCKED；READY=NO；DONE=NO。PR #132最新metadata mergeable=false（稍早同head曾true），不以本地merge替代遠端准入；Native #34最新mergeable=true且draft。RESULT.md與deploy-plan.md已更新，debug checker --final PASS sha256:9d5101663580d7d5；證據均在本run/evidence。保留同文同步收據於 evidence/final-publication-receipt.json。
+
 ## 2026-10-15T14:59:02+08:00 | G8L-117 | START g-afklog
 使用者 14:39 回報掛機 LOG 區背景變不透明、字不夠清楚。只用 git 歷史調查（未讀正式機目錄）：game-glass.css L139-140 規則 `#game .combat-window > :not(.titlebar)` 同時把 `rgb(12 18 30 / 62%)` 塗在 `#damageFloatLayer`（z-index 6、蓋住整個 log）上，形成第二層煙燻幕，左側等效不透明 ~97%、主題角色幾乎看不見、字色被壓暗（route 字 rgb(119,220,161) 實顯約 rgb(52,95,80)）。此規則由 10374a3a 撰寫，經 PR #9（34d1252c，G8L-117 sync production web，2026-10-12）進入 main；舊版 6e35de21 時 #log 為 #030603 + 97/93/60% 漸層且傷害浮字層透明。10/10 後 #135 app.js 拆檔與紙娃娃 #134/#138/#140 皆未改動 log 樣式（44 個 commit 靜態渲染一致）。
 分支 fix/G8L-117-afk-log-bg 自 Web main 21fb3b66。實作 claude-opus-5-5 medium（UI）：傷害浮字層恢復透明、log 回到單層半透明煙燻玻璃、字色調到約 WCAG AA；審查 claude-sonnet-5-5 medium fresh context。附桌機與手機修改前後截圖。未碰正式機、3307、8788、/api/health、憑證。
