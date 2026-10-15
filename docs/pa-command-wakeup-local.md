@@ -1,34 +1,33 @@
 # G8L-211 astra-wake 備援輪詢
 
-本輪基底已 fetch 核對：Native `83d088ffbb10e4402846e33f965a6dfef68d17db`，
-Web `7163a4e77e4215e91f0ded24db5a634bd5a2cc0e`。兩端變更分支均為
-`feat/G8L-211-astra-wake-fallback-polling`，僅開發、本機測試與推送。
+2026-10-15 現行要求：後端 fallback polling 間隔嚴格大於 500ms，
+通知為主要喚醒路徑。兩端修正分支為 `fix/G8L-211-fallback-poll-floor`。
 
 PA 的啟動、正常重排及 char-server 斷線重排統一採用
-`pa_wake::poll_interval(poll_ms) = min(poll_ms, 400)`。400ms 為 PA 專用上限，
-為 500ms wall-clock 門檻保留 100ms dispatcher 與作業系統排程裕度。
+`pa_wake::poll_interval(poll_ms) = max(poll_ms, 1000)`。1000ms 為安全下限，
+沿用 Native 原設定預設，較長的自訂間隔保留。
 通知埠停用、bind 失敗、關閉及通知遺失時，皆使用同一個備援排程。
 有效通知沿用既有提前 timer、10ms debounce 與合併邏輯。
 
 `PERSISTENT_AGENT_POLL_MS` 原解析維持：未設定預設 1000ms；有設定時
 以 `atoi` 解析並限制於 250 至 10000ms，空字串或非數字得到 250ms。
-本輪額外收緊有效排程上限：250ms 仍為 250ms，500、1000、10000ms
-均排為 400ms。原設定值保留，啟動日誌同時列出 configured 與 effective。
-此上限在 wake 停用時同樣生效，無須新增環境變數。
+有效排程取 1000ms 下限：250、500、1000ms 都排為 1000ms，
+10000ms 仍排為 10000ms。原設定值保留，啟動日誌列出 configured 與 effective。
+此下限在 wake 停用時同樣生效，無須新增環境變數。
 
 採用既有完整 poll callback，保留 authority reconciliation 與 command dispatch
-順序，避免另建執行緒或繞過權威檢查。原 500ms 設定的無通知掃描頻率由
-2 次/秒增至 2.5 次/秒；原 1000ms 預設由 1 次/秒增至 2.5 次/秒。
-較長的自訂間隔也收緊至每 400ms 一次。全域 `timer.cpp`、`socket.cpp`、
+順序，權威檢查照常執行。無通知時，1000ms 下限的掃描頻率為每秒一次。
+全域 `timer.cpp`、`socket.cpp`、
 20ms dispatcher 下限及其他 PA timer 均保持原值。正式 DB 與完整 PA 工作量
-的 CPU 及延遲均未量測，這裡的裕度不構成任意負載下的即時系統保證。
+的 CPU 及延遲均未量測。
 
 本輪 harness 使用同一個 PA polling helper，執行實際 UDP 與 rAthena
 socket/timer。每次備援樣本先重設 deadline，再立即 INSERT，涵蓋完整週期。
 三種情境為 wake 300 次、封包遺失 40 次、埠關閉 40 次；另以啟動時 wake
 port=0 及 poll=1000 測停用 40 次。DB、command pickup、CAS 與 stat 為模擬。
 量測會記錄 p50/p95/max、原始樣本及五秒 idle 的 poll 次數與 process CPU。
-判定採 wake max <50ms、備援每筆 <=500ms；nearest rank 百分位定義不變。
+判定採 wake max <50ms、備援每筆 >500ms，並與有效排程對照；
+nearest rank 百分位定義不變。前輪 400ms 上限與 <=500ms 目標已被本次要求取代。
 
 ```powershell
 node scripts/measure-pa-command-wakeup.mjs <harness.exe> <result.json> 500
@@ -59,7 +58,7 @@ char-server 斷線與 shutdown 時停止通知觸發，shutdown 關閉 socket。
 兩端設定 `PERSISTENT_AGENT_WAKE_PORT`，十進位 1 至 65535；空值、0、無效值
 停用通知。Native bind 失敗維持輪詢。`PERSISTENT_AGENT_POLL_MS` 原本的
 250ms 下限保留；stack config 設為 500ms，Native 未設定 poll env 的預設為
-1000ms。G8L-227 當時沒有變更這些既有值；G8L-211 的有效上限見本文開頭。
+1000ms。G8L-227 當時沒有變更這些既有值；G8L-211 的現行下限見本文開頭。
 
 能力值 producer 使用現有 `withStatCommandLock()`。前一筆取得終態後，下一筆
 才讀取 DB revision。等待讀回以 10ms 間隔進行，上限沿用 12 秒；重置服務
@@ -131,8 +130,9 @@ Web waiters may re-read their own authorized command row when a hint arrives.
 
 Web subscribes before its first DB read and retains hints received during that
 read. It always verifies CONFIRMED / REJECTED / CANCELLED through
-getOwnershipCommand. Stat allocation no longer requests 10ms polling; the 200ms
-fallback and 12-second deadline remain. Missing packets, disabled ports, bind
+getOwnershipCommand. Stat allocation uses a 1000ms fallback minimum and default;
+longer requested intervals and the 12-second deadline remain. A shorter final
+timeout only expires that deadline without another periodic DB read. Missing packets, disabled ports, bind
 failure and Native send failure preserve fallback polling. No ACK, retries or
 result cache are added to the notification transport.
 
