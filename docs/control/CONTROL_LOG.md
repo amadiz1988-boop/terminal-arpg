@@ -1,3 +1,9 @@
+## 2026-10-15 08:59:04 +08:00 | G8L-197 | g197-native-fix2-run START 世界樹任何活動中可進入
+
+model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g197-native-fix2-run。模型欄位依派工設定，服務端未另量測。
+Native 基準 7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c；分支 fix/G8L-197-hub-any-state；來源與產物 E:/codex-task-data/g197-native-fix2-run。修正 service_enter 與目的地 g8l_hub 的 world_map_teleport，導航、補給、m1_switch、AUTO_FARM 戰鬥先受控中斷、釋放相關 lease 再進入，保留決鬥、PK、PvP/GVG/戰場限制及其他目的地行為。沿用既有 CAS 與停止路徑，執行抽取 Native 離線測試、完整編譯及 fresh-context exact-head 獨立複審。
+範圍卡：問題等級正確性；預估 3 至 5 個來源與測試檔、約 250 行，另存證據。編 exe 排隊取得 E:/codex-task-data/native-build.lock，MSBuild /m:2 /p:CL_MPCount=2；嵌入版本並記錄完整 SHA、exe SHA256、dirty 與編譯起訖，完成即釋放。所有產物留本 run E 槽，無部署或正式機覆寫。
+本筆在 control-log 最上方新增，保留舊紀錄；本 START 普通 push 並同步 Linear 成功後才產品 push。開 PR、獨立複審 CLEAN 後停 READY_TO_MERGE，RESULT.md 記完整 head SHA、PR、exe SHA256、測試與複審。禁止任何合併、main 直推、force push、保護設定修改、review bypass、付費工具、他人程序終止、secret 輸出、server conf 取密、權限修改及 transaction/lease/production control 手改。PR #104 無操作。
 ## 2026-10-15 09:00 UTC+8 | G8L-197、G8L-235 | 正式 map-server 基準紀錄＋g197-native-fix-run 補 START/RESULT
 
 執行者：Codex Cli 管家（協調者直接寫入）；g197-native-fix-run 為 gpt-6.1-sol effort=ultra，cli-0.162.1。
