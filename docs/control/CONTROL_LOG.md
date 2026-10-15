@@ -1,3 +1,8 @@
+## 2026-10-15T15:15:20+08:00 NOTE G8L-261 成長箱最終規格（使用者 15:12，三階段）＋開 g261-table-run 只做逐職業物品表
+- 三階段：(1) 出生：初始配備。(2) 一轉一次給：職業商店武器、伊甸 I 全套（5583／15009／2560／2456＋該職業 Lv26 伊甸武器）、弓手全屬性箭各 8 或槍手全屬性子彈各 8（不含 13219）、轉蛋代幣 5。不給飾品。(3) 最後一箱，二轉：二轉職業商店武器，可多把（例：刺客 Katar 1252＋Jamadhar 1254；槍手每種槍各一）。跆拳、拳聖選最接近的商店物品並列出。所有箱子不給藥水、翅膀、Zeny、速度藥水、飾品。
+- 箭／子彈不消耗、零重量沿用正式規則：不消耗＝Native e8f40a5（2026-09-24，src/map/battle.cpp gi_nonconsumable_ammo，AMMO_ARROW／AMMO_BULLET 攻擊不扣數量），已在 Native main。601／602 的零重量＋NoConsume 在正式 rathena db/import/item_db.yml（Weight: 0、Flags.NoConsume）。箭／子彈的零重量在正式 import 裡沒找到，交 g261-table-run 確認。
+- 新開 g261-table-run（launch-v162，隱藏）：唯一工作是卡片上的逐職業最終物品表（轉蛋代幣 ID、各職業 Lv26 伊甸武器、跆拳／拳聖選項）。不寫程式；實作低優先，排在 258／171／231 之後。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:15:10+08:00 MERGE RESULT G8L-260 Web PR #149 (terminal-arpg) 初心者創角初始配備: MERGED as b0c1fc96; Web main is now b0c1fc96 or later. Per 專案管家.
 - 使用者已核准移除舊初心者箱 23484 和卡普拉券 7060（取代 5830b19b 的「#149 暫停」）。不部署；部署排在 G8L-258 之後（單項、不與其他部署重疊），已寫入 g-starter-kit-run DECISIONS 最上方。Runner: Grok Bot executor subagent。
 
