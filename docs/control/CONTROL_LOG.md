@@ -1,3 +1,7 @@
+## 2026-10-15 12:46:15 +08:00 | G8L-256 | 正式機 mob_db 與 repo 不一致（唯讀發現）
+
+正式機 ro-stack\.local\ro-stack\rathena\db\re\mob_db.yml 有 2026-10-08 01:02 的未 commit 改動（git diff +15303/−7799，相對 rAthena e9850061），標記 CI824-ZENY，約 9066 筆彩虹橋索引掉落在正式機改為掉 Zeny（全檔 7636 筆 Zeny 列）。檔案 SHA256 4D725A1F…2AE1E，與 G8L-105 卡上記錄的 deployed mob SHA 完全一致，來源為 terminal-arpg converter 522dad44（分支 codex/refine-drop-preservation-20261008）。正式 map-server.exe（65ce5f4d…0773）內含 SourceItem／Zeny 列解析字串。與 repo 不一致的部分併入分批上線處理。本條只記錄，未改任何檔。
+
 ## 2026-10-15 12:45:50 UTC+8 | G8L-211 | START：Web PR #120 合併最新 main 與本機完整 CI
 
 開始時間：2026-10-15 12:45:50 UTC+8。實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。工作目錄 C:/Users/Administrator/.codex/worktrees/g211-merge-main-run/repo。
