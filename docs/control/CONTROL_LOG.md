@@ -1,3 +1,9 @@
+## 2026-10-15T20:44:20.191701+08:00 (Asia/Taipei) G8L-171 PUSH START
+G8L-171: Native PR #46 TEST-ONLY；branch=fix/G8L-171-gacha-policy-to-main；old head=5d74bc0f22dee2d7fcea9edd8f6a17554eb9dba8；new head=4c5d6be0a9574d692bd1f8072b5d1fe88f9c7399。
+Review CLEAN：claude-sonnet-5-5 medium；session=4568861e-f968-4720-93f9-c26f915e3a81。受影響測試與 fresh local combo 17/17 PASS。
+下一步：相同文字 Linear 留言完成後，執行 git push origin HEAD:fix/G8L-171-gacha-policy-to-main；正常 fast-forward，僅既有 PR 分支。
+B3 僅記錄 BLOCKED_PROD_BASE_DRIFT；正式機與外部 DB 無寫入。
+
 ## 2026-10-15T20:43:39.715+08:00 | G8L-171 | PRODWRITE RESULT G8L171-dbwrite-20261015-E: SUCCESS (150119 tokens 40, 4 cards in 2000181 storage; graceful map restart ~7 s)
 - G8L-171: PRODWRITE RESULT. Closes START clog 7c7fe982 / Linear 89a8e041 (20:42:51.395). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:43:39.715+08:00. main unfrozen.
 - Log E:\codex-task-data\deploys\G8L231-swap-20261015-D\restart-dbwrite-log.txt: probe OK 20:43:12.681, graceful signal map pid 36648 20:43:15.341, exited 20:43:15.385, DB write 20:43:15.611 (exit 0), verify 20:43:15.710: inventory id 7445 amount 40; storage ids 385:4001, 386:4002, 387:4003, 388:4004 x1 (max id before 384). Task started 20:43:18.121, new map pid 45808 listening 20:43:22.669. Downtime about 7 s. No hard kill, no file swap.
