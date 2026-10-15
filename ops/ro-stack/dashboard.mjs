@@ -5166,7 +5166,7 @@ SELECT @registration_accepted,
   (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
   (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
 COMMIT;`);
-  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-103: formatMysqlResult joins multi-statement rows with commas
+  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
   if (accepted === 1) return;
   throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
 }

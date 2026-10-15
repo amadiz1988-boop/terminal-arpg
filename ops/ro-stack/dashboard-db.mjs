@@ -27,8 +27,10 @@ function rowText(row) {
 
 function resultSets(result) {
   if (!Array.isArray(result) || result.length === 0) return [];
-  if (Array.isArray(result[0]) && Array.isArray(result[0][0])) return result;
-  return [result];
+  const arrays = result.filter(Array.isArray);
+  const firstNonEmpty = arrays.find((entry) => entry.length > 0);
+  if (!firstNonEmpty) return [];
+  return Array.isArray(firstNonEmpty[0]) ? arrays : [arrays];
 }
 
 export function formatMysqlResult(result) {
