@@ -11495,7 +11495,7 @@ async function returnToWorldTreePage() {
     return;
   }
   document.querySelector('[data-tab="quests"]')?.dispatchEvent(
-    new CustomEvent('click', { detail: { worldTreePageOnly: true } }),
+    new Event('click'),
   );
 }
 const initialEntryTrace = beginLatencyInteraction('initial_entry', {
