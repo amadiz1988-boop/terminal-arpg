@@ -1,3 +1,15 @@
+## 2026-10-15 13:07:03 UTC+8 | G8L-211 | RESULT：Web PR120 READY_TO_MERGE，複審 CLEAN
+
+STATUS=READY_TO_MERGE；任務 G8L-211。實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；Serena 關閉。
+BRANCH=fix/G8L-211-fallback-poll-floor；HEAD=d4802776f54dfacb74777dea19d4a5d522cc3800；PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/120 。已一般 fast-forward push，遠端讀回一致。兩次 merge 提交 a2beaf0a、d4802776，最終 main 基準 945137f837461e510f90e02116385ff96018c258，原 head 3c47c9a8 保留於祖先鏈。未 rebase、未 force push、未推 main。
+dashboard 衝突保留 main 位元組及所有 main 功能，只補回 fallback 1000ms 預設；1000ms 下限、通知即刻喚醒、權威終態讀回與 12 秒期限保持。wake 測試 fixture 接回 main 正式 CHAT_ACTIONS 與 SQL builder，相對 main 維持六檔、66 新增／27 刪除。
+完整指定十項候選本機 CI 全部 exit 0，對最新 main 新增失敗 gate=0／測試=0。Vitest 266 PASS、Player tooling 63 PASS、KRM 832 PASS／6 SKIP、gacha 31 PASS／1 SKIP、wake 14 PASS／1 SKIP；lint、typecheck、structure、scenario、entrypoint 通過。補充 classifier 10 PASS、實際分類 full、Live EXP 10 PASS。main 的 wake 四項 fixture 既有失敗已消除，初始 main 的 structure 超限紀錄保留。
+REVIEW_VERDICT=CLEAN。新 codex exec fresh-context，model=gpt-6.1-sol effort=ultra cli=0.162.1、Serena 關閉；退出碼 0。獨立核對 GitHub／本機 head、雙親、main merge-base、原始 PR、六檔差異及 CI logs；功能缺陷 0。CRLF 警示 NO_FIX，理由為保持 main 格式且無功能影響。未重跑有效全套 CI。review-1.md、launch receipt 與 JSONL 原始輸出均保留；子程序已結束。
+使用者 08:49 授權，以本機 CI 代替。PR 留言 https://github.com/amadiz1988-boop/terminal-arpg/pull/120#issuecomment-6184817797 已補上新 head、本機 CI 與 CLEAN。
+BLOCKERS：管家合併端待確認。GitHub connector 於本輪讀回 mergeable=false，原因【資料不足，無法確認】；本機 source／CI／獨立複審無阻擋，main 為 head 祖先。新 head workflow runs 未觀測到，未宣稱 Hosted required check 通過；由管家用 connector 處理 GitHub 合併端狀態，本執行者停在 READY_TO_MERGE。
+PRODUCTION_TOUCHED=NO。未合併 PR、未部署、未執行 Native build、未操作 DB、未終止其他 owner 程序。Windows／Node24 本機離線證據，Ubuntu／Node22、Native harness、Browser／Live Player／Production 驗收未完成。測試自產 pycache 與 tsbuildinfo 已依精確清單清理，repo 乾淨；原派工證據與 repo/RESULT.md 原內容保留。全專案進行中分支數未確認。
+結果檔 C:/Users/Administrator/.codex/worktrees/g211-merge-main-run/RESULT.md；完整證據及 SHA256 清單位於同級 evidence。最終 control-log SHA 與 Linear 留言 ID 在同步完成後寫入 RESULT.md，不預填同步成功。
+
 ## 2026-10-15T13:06:56+08:00 MERGE START G8L-241 Web PR #137 (terminal-arpg) 密語 social_whisper
 - Head 03c2f63c（feat/G8L-241-whisper）= 0b20a878 + merge main 945137f8（衝突解決，Sonnet）+ merge 231cccad + dashboard.mjs 還原 CRLF + merge main e83ee277（測試斷言改用 readSocialFeed；submitPublicChat 兩行 capability 合併為一行，使 dashboard.mjs 回到 13397 行上限內）。app.js 11651（上限 11811）。
 - 測試：test-public-chat-contract 25、test-player-chat-ready 22、test-system-message-contract 15、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN（r3）；同步後 delta 審查（至 e83ee277）VERDICT: CLEAN。
