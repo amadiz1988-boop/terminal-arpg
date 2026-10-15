@@ -3,7 +3,9 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v2';
+// Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
+import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 import '../../ro-asset-resolver.js';
 const client = LIVE ? createGachaClient() : null;
 // World Tree playlist. Keep identical to mapMusicPlaylists.g8l_hub in dashboard/app.js (checked by
@@ -50,11 +52,15 @@ const closedReason = (operation, machineId) => {
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
   const admitted = liveEntry.native?.admission?.['service_gacha_' + operation];
   if (liveEntry.available !== true || typeof admitted !== 'boolean') return label + '狀態待同步';
-  if (!admitted) return unavailable(liveEntry.reason);
+  const quote = operation === 'draw' ? liveEntry.native?.machines?.[machineId] : null;
+  // G8L-171: when draw is refused, the selected Native quote carries the real reason (entry.reason is null).
+  const quoteReason = () => quote?.reason ? [quote.reason, quote.prices?.['1']] : quote?.tenReason ? [quote.tenReason, quote.prices?.['10']] : null;
+  const quoteNotice = ([code, price]) => code === 'GACHA_INSUFFICIENT_CURRENCY'
+    ? '轉蛋代幣不足' + (Number.isSafeInteger(price) ? '（需要 ' + price + '）' : '') : unavailable(code);
+  if (!admitted) { const q = quoteReason(); return q ? quoteNotice(q) : unavailable(liveEntry.reason); }
   if (operation === 'draw') {
-    const quote = liveEntry.native?.machines?.[machineId];
     if (typeof quote?.available !== 'boolean') return '抽取狀態待同步';
-    if (!quote.available) return unavailable(quote.reason || quote.tenReason);
+    if (!quote.available) { const q = quoteReason(); return q ? quoteNotice(q) : unavailable(null); }
   }
   return '';
 };
@@ -137,7 +143,7 @@ function decoys(key, count) {
 
 // ---------- reveal: reel timing and endings reused from G8L-106 card-synthesis-reveal.mjs ----------
 const jitter = (v, a) => v + (Math.random() * 2 - 1) * a;
-const MIN_SPIN_MS = 2000, REEL_MS = 15000, MAX_LANES = 8, TEASE_FROM = 0.46;
+const MIN_SPIN_MS = 2000, REEL_MS = 15000, MAX_LANES = 8, TEASE_FROM = 0.46, ENDING_WAIT_MS = 4000;
 const RUN = [[0, 14], [0.12, 10], [0.28, 6.5], [0.46, 3]];
 const ENDINGS = [
   () => [[0.62, jitter(1.2, 0.15)], [0.77, jitter(0.2, 0.05)], [0.88, jitter(-0.55, 0.12)], [0.95, -0.18], [1, 0]],
@@ -167,27 +173,49 @@ class GachaReveal {
     this.stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); this.skip(); } });
     $('#stageHost').append(this.stage); this.stage.focus({preventScroll: true});
     this.lanes = Array.from({length: lanes}, (_, i) => this.lane(i));
-    this.startedAt = Date.now();
+    this.startedAt = Date.now(); this.endings = [];
+    // Effects follow the reel; missing effect assets or WebGL leave the draw itself unchanged.
+    this.effects = new BBCardEffects(this.stage, () => {});
+    this.effects.ready.then(() => {
+      if (this.state !== 'LANDING') { this.effects.dispose(); return; }
+      this.effects.start(this.lanes.map((l) => l.frame));
+      this.lanes.forEach((l, i) => { if (l.lane.classList.contains('gr-landed')) this.endings.push(this.effects.land(i, l.target)); });
+    }, () => {});
   }
   lane(i) {
     const lane = el('div', 'gr-lane'), strip = el('div', 'gr-strip'), marker = el('div', 'gr-marker');
     const before = decoys(this.machine, 30), after = decoys(this.machine, 10), res = this.results[i];
     strip.append(...before.map((x) => itemNode(x)), itemNode(res, true), ...after.map((x) => itemNode(x)));
     lane.append(strip, marker); this.box.append(lane);
+    const target = strip.children[before.length];
+    // Marker geometry in the shape BBCardEffects reads (same as card-synthesis-reveal.mjs lane frames).
+    const frame = {readCardMotion: () => {
+      const r = marker.getBoundingClientRect(), c = strip.firstChild.getBoundingClientRect();
+      return {offset: r.left + r.width / 2 - strip.getBoundingClientRect().left - c.width / 2, step: c.width + 8, clearance: Math.max(0, (r.width - c.width) / 2)};
+    }, getBoundingClientRect: () => {
+      const r = marker.getBoundingClientRect(), c = strip.firstChild.getBoundingClientRect();
+      return {left: r.left + (r.width - c.width) / 2, top: r.top + (r.height - c.height) / 2, width: c.width, height: c.height};
+    }};
     requestAnimationFrame(() => {
-      const target = strip.children[before.length], w = target.getBoundingClientRect().width || 76, step = w + 8, laneW = lane.getBoundingClientRect().width || 320;
+      const w = target.getBoundingClientRect().width || 76, step = w + 8, laneW = lane.getBoundingClientRect().width || 320;
       const end = laneW / 2 - (before.length * step + w / 2), duration = Math.max(1000, REEL_MS - (lanes(this) - 1 - i) * 100);
       const anim = strip.animate(landingProfile().map(([offset, left]) => ({offset, transform: 'translateX(' + (end + left * step) + 'px)', easing: offset < 0.46 ? 'linear' : 'ease-in-out'})), {duration, fill: 'forwards'});
       this.animations.push(anim); anim.finished.then(() => this.hit(i), () => {});
       this.timers.push(setTimeout(() => { if (!lane.classList.contains('gr-landed')) lane.classList.add('gr-teasing'); }, duration * TEASE_FROM));
     });
-    return {lane};
+    return {lane, target, frame};
   }
   hit(i) {
-    const {lane} = this.lanes[i];
+    const {lane, target} = this.lanes[i];
     if (this.state !== 'LANDING' || lane.classList.contains('gr-landed')) return;
     lane.classList.remove('gr-teasing'); lane.classList.add('gr-landed');
-    if (++this.landed === this.lanes.length) { this.state = 'SETTLED'; this.status.textContent = ''; this.timers.push(setTimeout(() => this.show(0), 900)); }
+    this.endings.push(this.effects.land(i, target));
+    if (++this.landed === this.lanes.length) {
+      this.state = 'SETTLED'; this.status.textContent = '';
+      // Let the landing rays and EFF33 finish (as card synthesis does); a blocked sound never holds the result.
+      const endings = Promise.race([Promise.all(this.endings), new Promise((r) => this.timers.push(setTimeout(r, ENDING_WAIT_MS)))]);
+      endings.then(() => { if (this.state === 'SETTLED') this.timers.push(setTimeout(() => this.show(0), 900)); });
+    }
   }
   skip() {
     if (this.state === 'LANDING' && Date.now() - this.startedAt > MIN_SPIN_MS) for (const a of this.animations) a.finish();
@@ -196,7 +224,7 @@ class GachaReveal {
   }
   show(index) {
     if (this.state === 'CLOSED') return;
-    this.state = 'SHOW'; this.index = index; this.showBox?.remove();
+    this.effects.dispose(); this.state = 'SHOW'; this.index = index; this.showBox?.remove();
     const res = this.results[index], total = this.results.length, last = index === total - 1;
     this.panel.classList.add('gr-panel-out');
     const box = el('div', 'gr-show'), rgb = TIER_RGB[res.tier] || TIER_RGB.E; box.style.setProperty('--t', rgb); this.flash.style.setProperty('--t', rgb);
@@ -219,7 +247,7 @@ class GachaReveal {
     this.flash.classList.remove('gr-flash-on'); void this.flash.offsetWidth; this.flash.classList.add('gr-flash-on');
     this.showBox = box; this.stage.append(box);
   }
-  close() { this.state = 'CLOSED'; for (const t of this.timers) clearTimeout(t); for (const a of this.animations) a.cancel(); this.stage.remove(); this.onClose?.(); }
+  close() { this.state = 'CLOSED'; this.effects.dispose(); for (const t of this.timers) clearTimeout(t); for (const a of this.animations) a.cancel(); this.stage.remove(); this.onClose?.(); }
 }
 const lanes = (r) => r.lanes?.length || 1;
 
@@ -387,6 +415,7 @@ function renderGacha() {
   box.append(pulls, hint); root.append(tabs, box); pendingControls(root);
 }
 function pull(key, n) {
+  primeCardSynthesisSound(); // inside the tap, so iOS/Android allow the reveal sounds later
   if (LIVE) return liveTransaction('draw', {machineId: key, drawCount: n, poolVersion: liveEntry?.native?.poolVersion, inventoryGeneration: liveEntry?.native?.inventoryGeneration});
   const c = costFor(key, n); if (busy || state.coins < c) return;
   busy = true; state.coins -= c; if (key === 'refine') state.refineWeek += n; save(); renderGacha(); wallet();
@@ -545,6 +574,10 @@ const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l
 const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none"/></svg>';
 const AUDIO_KEY = 'ghost-island.audio-prefs.preview';
 const audio = (() => { try { return {volume: 60, muted: false, ...JSON.parse(localStorage.getItem(AUDIO_KEY) || '{}')}; } catch { return {volume: 60, muted: false}; } })();
+// Shared sound effects (audio-prefs.mjs) read window.roAudio: here the gacha speaker is the master volume and mute,
+// as the Dashboard speaker is (service-audio.mjs).
+window.roAudio = {get: () => ({masterVolume: audio.volume, muted: audio.muted}),
+  set: (patch) => { if ('masterVolume' in patch) audio.volume = patch.masterVolume; if ('muted' in patch) audio.muted = patch.muted; applyVolume(); }};
 const bgm = new Audio(); bgm.preload = 'auto'; let track = 0; const TRACK_COUNT = LIVE ? WORLD_TREE_BGM.length : 5;
 function applyVolume() {
   bgm.muted = audio.muted; bgm.volume = Math.max(0, Math.min(1, audio.volume / 100 * 0.6));
@@ -568,5 +601,5 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(fa
 applyVolume();
 // ---------- minimize / close (World Tree service window titlebar behaviour) ----------
 $('#minBtn').onclick = () => { if (busy) return; const w = $('#win'), m = !w.classList.contains('minimized'); w.classList.toggle('minimized', m); $('#minBtn').setAttribute('aria-label', m ? '還原' : '最小化'); shockScale(); };
-// Preview only: in the Dashboard this returns to the World Tree page.
-$('#closeBtn').onclick = () => { if (busy) return; if (LIVE) { bgm.pause(); location.assign('/?tab=quests'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };
+// In the Dashboard this returns to the World Tree page (dashboard app.js handles ?return=world-tree).
+$('#closeBtn').onclick = () => { if (busy) return; if (LIVE) { bgm.pause(); location.assign('/?return=world-tree'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };

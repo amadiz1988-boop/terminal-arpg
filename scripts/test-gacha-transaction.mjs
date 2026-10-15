@@ -487,7 +487,18 @@ test('currency and single/ten restrictions do not announce that exchange or all 
   page.renderGacha(); assert.deepEqual(page.buttons().map(b => b.disabled), [false, true]);
   assert.deepEqual(page.hints(), ['']);
   quote.available = false; quote.admission['1'] = false; quote.reason = 'GACHA_INSUFFICIENT_CURRENCY';
-  page.renderGacha(); assert.ok(page.hints()[0].includes('GACHA_INSUFFICIENT_CURRENCY'));
+  page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 5）');
+  page.renderExchange(); assert.equal(page.hints().at(-1), '');
+});
+test('refused draw admission with null entry.reason shows the quote reason and its quoted price', async () => {
+  const entry = await noticeEntry(false, true);
+  assert.equal(entry.reason ?? null, null);
+  Object.assign(entry.native.machines.refine, { reason: 'GACHA_INSUFFICIENT_CURRENCY', tenReason: 'GACHA_INSUFFICIENT_CURRENCY', prices: { '1': 7, '10': 70 } });
+  const page = noticeHarness(entry);
+  page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 7）');
+  delete entry.native.machines.refine.reason; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 70）');
+  entry.native.machines.refine.prices = {}; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足');
+  entry.native.machines.refine.tenReason = 'GACHA_COSTUME_LOCKED'; page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（GACHA_COSTUME_LOCKED）');
   page.renderExchange(); assert.equal(page.hints().at(-1), '');
 });
 test('pending transactions and missing quotes use their own status instead of a preparation notice', async () => {

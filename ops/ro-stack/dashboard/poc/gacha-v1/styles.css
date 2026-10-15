@@ -62,6 +62,8 @@ body.shock .bg video.main { transform: translate(var(--shock-dx), var(--shock-dy
 .gr-stage { position: absolute; inset: 0; pointer-events: auto; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgb(14 20 36 / 45%), rgb(6 10 20 / 78%)); --w: 76px; --h: 76px; outline: none; }
 .gr-panel { width: min(760px, 94vw); border-radius: 22px; padding: 16px; background: rgb(255 255 255 / 12%); backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: 0 20px 60px #000a; transition: opacity .35s ease, transform .35s ease; }
 .gr-panel-out { opacity: 0; transform: scale(.94); pointer-events: none; }
+/* Card synthesis BBOnline effect canvas (card-synthesis-effects.mjs); same box as card-synthesis-ui.css. */
+.gr-stage .csr-bb-effects { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 .gr-title { font-weight: 800; font-size: 17px; text-align: center; margin-bottom: 10px; }
 .gr-lanes { display: grid; gap: 8px; }
 .gr-lanes.grid { grid-template-columns: 1fr 1fr; }
