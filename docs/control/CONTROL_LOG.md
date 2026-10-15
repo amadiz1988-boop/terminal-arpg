@@ -1,3 +1,12 @@
+## 2026-10-15T15:39:38+08:00 DEPLOY START G8L-260 G8L260-starter-kit-20261015-A：#149 新手禮包（b0c1fc96），1 檔＋dashboard 優雅重啟
+- 前置：control-log 最新 DEPLOY 為 G8L-117 15:32:38 RESULT，無進行中 DEPLOY START／RESTART-LOCK。專案管家 15:37 指示（使用者常設授權）。
+- 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs。原因 = 新角色起始物品改為 Knife 1201（右手）、Cotton Shirt 2301（身體）、紅色藥水 501×88、601×8、602×8，移除舊新手箱 23484 與 Kafra 券 7060×30（使用者 15:08 已同意），新角色 zeny=8888。載入：dashboard.mjs 以 ES module import，需重啟 dashboard。
+- #149 其他 3 檔（docs/CURRENT_STATUS.md、scripts/test-*.mjs ×2）為文件／測試，不部署。
+- 來源：Web main b0c1fc96（#149，parent 2f682e09）。正式現檔 SHA256 E39B598E…79FB1C8 與 parent 版相同；以 #149 diff patch 套到正式現檔（git apply 乾淨，2 hunks，node --check 通過），候選 SHA256 029C6AE3…D889B999，在 E:\codex-task-data\deploys\G8L260-starter-kit-20261015-A\stage。
+- 備份：只備份該檔到同 id\prev\ops\ro-stack\persistent-agent\south-gate-spawn.mjs；因重啟 dashboard 會跑啟動建表 SQL，另用 backup-tables.ps1 -AllowTargetOverride（ro_backup，不讀密碼）備份 18 張啟動表至同 id\db。
+- 重啟：只優雅重啟 dashboard（GhostIslandRO-CanonicalDashboard，S4U/session 0），用正式 graceful-console-signal.ps1 同 session helper 送 Ctrl+C，確認舊 PID 退出、8788 釋放、task Ready 後 Start 原 task；不硬殺。map/char/login/DB 不動。
+- 在線：五埠與程序、排程、/api/health、check-dashboard-environment.ps1 只查名稱。Smoke 由專案管家 jobtest_ 瀏覽器測試。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:38:39+08:00 NOTE G8L-257 test-session login mechanism: #70 vs prod support-session (read-only)
 - Web #70 (G8L-184 player-tooling, tests/player-tooling/*, 24 files) has NO login/session endpoint and never uses RO_LOCAL_ADMIN_TOKEN. It makes is_test=1 jobtest_t184_ accounts by direct SQL (env G8L_TEST_DB_*, G8L_TEST_PASSWORD; refuses prod DB unless host is 127.0.0.1/localhost), 15-min leases (max 60), and browser-last.mjs only injects an existing session cookie from env G8L_TEST_SESSION_COOKIE via CDP. It is test tooling, not a dashboard deploy item: not in prod ops/ro-stack/tests (absent), not a G8L-257 web gap.
 - The real mechanism is already LIVE in prod dashboard.mjs + support-session.mjs: POST /api/admin/support-sessions (also GET list, POST .../{id}/revoke). Auth: loopback socket + header x-ro-local-admin-token == RO_LOCAL_ADMIN_TOKEN + RO_LOCAL_ADMIN_ACTOR_ID (both set in user env), or the Cloudflare Access admin host. Body {effectiveCharId, reason(3-256), mode OBSERVE_ONLY|PLAYER_ACTIONS, ttlMinutes 1-60, default 15}. Reply 201 sets HttpOnly cookie ro_session (host-only, SameSite=Lax); token not in the JSON body. Audited in support session events.
