@@ -1,3 +1,6 @@
+## 2026-10-15T13:01:01+08:00 NOTE G8L-125 g125-native-run closed: superseded by G8L-235 (Native PR #20 merged as e1ecff3c).
+- Native PR #16 was not open: it was already MERGED 2026-10-15 05:39:43 UTC+8 as 9037fbdc (head f98a7917), so there was nothing to close. Supersede comment posted on #16 for traceability only. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:00:44+08:00 MERGE RESULT G8L-250 Native PR #28 (ghost-island-rathena) party chat receipt: MERGED as 8f31a371 (head 8f534b93), merged 12:59:54 UTC+8. Verified via GitHub connector.
 - Closes MERGE START 8b0fb332. No deploy in this step. Runner: Grok Bot executor subagent.
 
