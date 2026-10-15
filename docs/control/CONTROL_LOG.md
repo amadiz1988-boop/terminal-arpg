@@ -1,3 +1,6 @@
+## 2026-10-15 19:23:15 +08:00 NOTE G8L-257 / G8L-211
+專案管家 19:20 更正：211 wake 接收端已在 Native main（PR #19 a4463b34），是 g211-cherry-run 只挑 #21 才沒進正式機。g257-native-cherrypick-run 不用為 211 另外 cherry-pick（232 cherry-pick 照舊）。g-native-combo-run 合成 map-server 從 Native main 編（加拍賣→105→261 PR）即帶到接收端；編好後確認 binary 內含 PA_WAKE_V1 並寫進 RESULT；上線後檢查 UDP listener 再補 WAKE_PORT（本窗不部署）。
+
 ## 2026-10-15T19:20:13.794+08:00 | G8L-171 | DEPLOY START G8L171-costume-20261015-C open 6 costume gacha machines: gacha_policy.json costume.enabled false->true, prod-only single item, graceful map restart only
 - G8L-171: DEPLOY START G8L171-costume-20261015-C. Authority: user 2026-10-15 19:06 decision to open all 6 costume machines (head_top_a, head_top_b, head_mid, head_low, multi, garment), relayed by 專案管家; order 專案管家 19:13 (263 -> costume; WAKE_PORT cancelled). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:20:13.794+08:00. main frozen until DEPLOY RESULT.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-263 DEPLOY RESULT 19:16:55.016, G8L-271 MERGE RESULT 18:51:32.193).
