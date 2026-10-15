@@ -1,3 +1,7 @@
+## 2026-10-16T01:51:14.769+08:00 | G8L-257 | START g257-restartmap-fix #195 HIGH 修正（補記／更正）
+
+G8L-257: START g257-restartmap-fix（補記，更正：原 START 漏寫）。執行期間 2026-10-16 01:24–01:29 (Asia/Taipei)，修 Web PR #195 restart-map HIGH（Exiting 容差與同程序判定分開，加同 PID 1 秒內換代拒絕測試），產出 head c385092f。後續 rr195-run CLEAN、已合併（見 01:42/01:43 條目）。本筆寫入時間：2026-10-16T01:51:14.769+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:51:06.057+08:00 | G8L-202 | RESULT fx-native-8 REREVIEW CHANGES_REQUESTED
 
 G8L-202: RESULT fx-native-8 複審 CHANGES_REQUESTED（sandbox helper_unknown_error，複審未能完整讀取）。下一步：重跑可讀的複審，或續修後再審。未 push、未合併、未部署。Time: 2026-10-16T01:51:06.057+08:00 (Asia/Taipei)。
