@@ -1,3 +1,5 @@
+- 2026-10-16 06:28:49 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r6 fix/G8L-257-gacha-x2 665c3173→79de11cf（fast-forward；保護持久傳送標記、新分頁接手時釋放舊分頁遮罩/鎖/pending）。非 main、非 force。
+
 ## 2026-10-16 06:13:15 (UTC+8) G8L-211 NOTE flag ON live + step 5 attempt 1 INCONCLUSIVE
 
 state-sse-rollout.json has been live since 06:07:27 (delta=true). Dashboard health 200. Step 5 attempt 1 ran 06:09:55–06:12 with a headless Edge CDP harness (E:\codex-task-data\step5\step5.mjs) on 150111. Login 200, char 150111. At 1280, after 10 s the page still showed HP 0/0 and 「等待角色位置」, 0 SSE messages, no relay connection to 39112, no DOM change in 40 s after AFK start, and no 「已在其他視窗開啟」 after the second tab opened. The page likely never entered the game view (harness issue, not yet a product verdict). Screenshots: E:\codex-task-data\step5\run-060955. I stopped the harness mid-390 because the headless profile signed into the Windows Edge account and synced tabs and extensions (temp profile deleted). 150111 AFK restored to off (202) and its session logged out. The flag stays ON (legacy viewers unaffected). Rollback = delete the file.
