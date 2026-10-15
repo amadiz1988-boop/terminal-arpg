@@ -1,3 +1,7 @@
+## 2026-10-16T02:56:28.017+08:00 | G8L-211 | PUSH START #51 wire 01235ad (merge main)
+
+G8L-211: PUSH START：feat/G8L-211-pa-notify-wire 快轉 e12a6bf → 01235ad（merge origin/main 425c777c；衝突 persistent_agent.cpp m1_switch_block 保留 main 的 persist/quarantine 再接 notify_phase；notify 兩檔取 wire 版）。MSBuild Release x64 EXIT 0；Test-PaNotify 3×9885 FAILED=0；WireSource 69 FAILED=0。之後 #51 base 改 main。r51v1a NOT CLEAN（0H/3M）、r51v1b NOT CLEAN（0H/1M），交 Astra 修。不 force、不合併、不部署、旗標 OFF。Time: 2026-10-16T02:56:28.017+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:55:19.989+08:00 | G8L-257 | RESULT g257-auction root cause = prod Native map rejects AUCTION (service_kind_invalid)
 
 G8L-257: RESULT g257-auction（START c396c003）。150111 1280/390 重現：POST /api/ro/agents/150111/ownership/commands action=service_enter serviceKind=AUCTION → 202 QUEUED → GET 200 REJECTED reasonCode=invalid_payload，唯讀 SQL 確認 map detail=service_kind_invalid。Web 端 payload 正確；正式 map exe（40095EAC）的 service_entry_kind_valid 只允許 MERCHANT/REFINE/KAFRA，沒有 AUCTION。修法在 Native（D1 group 新 map exe，需 39110 檢查），不是 Web；本線不改 Web runtime，WHOLE_FILE_DEPLOY_LIST 空。分支 fix/G8L-112-auction-entry-prod commit f26494c7（只有測試＋調查文件，未 push）。商人／倉庫 X、手機拍賣背景影片尚未修。報告 E:\codex-task-data\g257-auction\RESULT.md、FAILING.md。Time: 2026-10-16T02:55:19.989+08:00 (Asia/Taipei)。
