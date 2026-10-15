@@ -1,3 +1,7 @@
+## 2026-10-16T00:39:11.526+08:00 | G8L-222 | RESULT rv-native-14 Native #14 ba3f2e32 CHANGES_REQUESTED
+
+G8L-222: RESULT rv-native-14。Native #14 head ba3f2e32，Codex v0.162.1 gpt-6.1-sol ultra read-only 審查。建置：未要求。測試：test-g112-supply-hub 0、test-g222-supply-weight 0。審查（START 740612c7）：MAJOR persistent_agent.cpp:3961 重量模式仍用 minAmount 判缺貨（例：目標 4 瓶但下限 10 仍被擋）；MAJOR :6579/:6823 Zeny 不足部分購買後完成判定仍判缺貨，角色停在 Hub；MAJOR test-stuck-farm-switch.cpp:28、test-storage-route.py:34 fixture 未同步新欄位，抽取現行函式無法編譯。 VERDICT: CHANGES_REQUESTED。未 merge、未 push、未部署。Time: 2026-10-16T00:39:11.526+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:39:01.708+08:00 | G8L-202 | RESULT rv-native-8 Native #8 fe5be0b7 CHANGES_REQUESTED
 
 G8L-202: RESULT rv-native-8。Native #8 head fe5be0b7，Codex v0.162.1 gpt-6.1-sol ultra read-only 審查。建置：rAthena.sln Release x64 完整建置 BUILD_EXIT 0，map-server.exe 00:28 連結成功。測試：PR 宣稱修好的 20 項重跑，13 項 PASS（main 同項皆 FAIL），仍失敗 7 項：build-and-test-pa-contract、Test-RefineNative、test-combat-observation-sql（main 為 PASS＝回歸）、Test-GoalBlockedSource、test-explicit-intent、test-funds-standby-travel、build-and-test-idle-death；run-offline.ps1 exit 1（NATIVE_SOURCE_REGRESSION_FAILED）；test-cr3-direct 需 --case 未跑。審查（START 14bb46cc）：MAJOR test-combat-observation-sql.py:154 比較 101a46e 與 3113c60 必失敗；MAJOR 同檔 :169 對已展開來源要求 include；MAJOR test-funds-standby-travel.py:70 未同步現行 V2；MINOR run-offline.ps1:42 兩個 Python 呼叫未用 Invoke-CiProgram。Native/SQL 與 main 相同。 VERDICT: CHANGES_REQUESTED。未 merge、未 push、未部署。Time: 2026-10-16T00:39:01.708+08:00 (Asia/Taipei)。
