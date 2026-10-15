@@ -1,3 +1,7 @@
+## 2026-10-15T14:35:47+08:00 NOTE G8L-197 撤回 MERGE START e646fedb（PR #145，OAuth 303 規格）（專案管家 14:35 退回）
+- 撤回原因：OAuth source 測試沒有全過（35 PASS／1 FAIL），test-google-oauth-account.mjs:118 還在斷言舊的 ALTER TABLE web_oauth_state SQL 字串。PR #145 不能合併。舊條目不改。
+- 處理方式：oauth-303-spec-run 重開（v162 sol-ultra，隱藏；有空位就開，沒有就排隊）。在同一分支 fix/G8L-197-oauth-303-spec 修好這個過時斷言，source auth 測試要 16/16 通過；一般 push，fresh claude-sonnet-5-5 medium 複審，重新寫 MERGE START 後就停。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:33:56+08:00 START G8L-254 g254-format-run：修共用 formatMysqlResult 多語句串接（專案管家 14:32）
 - model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。PROMPT 允許開分支、push、開 PR。從 Web main 9a3ab644 開 fix/G8L-254-format-mysql-result，CLEAN 後寫 MERGE START，不部署。
 - 取代 root-audit-run 的改派（7abbcc20，那個視窗因 PROMPT 是唯讀而沒做）。空位來自 oauth-303-spec-run 在 14:32:26 結束（exit=0）。Runner: Grok Bot executor subagent。
