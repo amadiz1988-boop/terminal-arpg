@@ -1,3 +1,6 @@
+## 2026-10-15T23:28:17.451+08:00 | G8L-271 | PUSH START fix/G8L-271-dashboard-crash head a875ef2e (PR #188)
+- Fast-forward push of a875ef2e (review fixes M1/L2) on top of 6fd9f898. Normal push, no force. Next: fresh Sonnet review. No merge/deploy. Executor: Grok Bot executor.
+
 ## 2026-10-15T23:28:08.411+08:00 | G8L-271 | RESULT g271-fix1 commit a875ef2e (M1+L2 fixed)
 - Closes START 45b32055. Codex v162 gpt-6.1-sol ultra EXIT 0. a875ef2e on 6fd9f898: dashboard-service.ps1 supervisor backoff 1-2-4-8-16-32-60 s, reset after 60 s uptime, keep newest 20 out/err/stdin logs each; finally stops child only if supervisor.json still own id or removed (L2). test-dashboard-supervisor.ps1 extended. L3-L6 not fixed (accepted/residual).
 - Tests PASS: test-dashboard-supervisor.ps1 (backoff/reset/guard 4 cases/log retention, mocked), test-dashboard-crash 8/8, test-dashboard-db-pool, test-dashboard-service-oauth-env 17 cases (with -LauncherPath). Final -Execute isolated process run NOT re-run (fixture cleanup blocked by policy; test processes exited). No push/merge/deploy, prod untouched. Report E:\codex-task-data\g271-fix1\DONE.md.
