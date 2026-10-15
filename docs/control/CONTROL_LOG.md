@@ -1,3 +1,8 @@
+## 2026-10-15T17:13:31+08:00 | G8L-269 | NOTE 截圖中「角色自主」按鈕仍可見的原因：截圖用的是舊副本，不是退化
+- red-dress-fix 與 optionA-all 的截圖，都用 16:25 從正式機複製的靜態副本（E:\codex-task-data\alice-theme\stage，app.js mtime 15:26）。這比 G8L-267 部署（DEPLOY START 16:30:39／RESULT 16:31:20）早，所以副本的 app.js 沒有 SHOW_CHARACTER_AUTONOMY_BUTTON（grep 0 筆）。
+- main d389743f：app.js L11055–11056 有 SHOW_CHARACTER_AUTONOMY_BUTTON = false; $('#stop').hidden = !flag，在最上層執行。#163（G8L-270：d98be464、eb3d476d、613b2ded）沒有改這段，只有 .disabled 的寫入。正式機目前的 app.js L11530–11531 也有同樣的程式。
+- 用 main 實際跑 app.js 重拍（/api/session、/api/health 只在本機 mock）：#stop hidden=true、display:none，按鈕不見。entry 流程因 mock 缺 sprite 素材（rejection Event）停在登入頁，#game 由截圖腳本強制顯示。檔案：box /workspace/alice-theme/red-dress-fix/main-{desktop,phone}.png。結論：不是退化，不開 PR。
+
 ## 2026-10-15T17:13:10+08:00 | G8L-275 | CARD OPEN #status 已停止／自動戰鬥中 閃爍
 - Source: 專案管家／使用者 2026-10-15 17:10；17:12 steering: align with G8L-273; if fully overlaps, note instead of duplicating.
 - Linear: https://linear.app/g8land/issue/G8L-275/status-已停止自動戰鬥中-閃爍 （Backlog）
