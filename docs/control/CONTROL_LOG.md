@@ -1,3 +1,7 @@
+## 2026-10-15 12:48:38 +08:00 | G8L-236 | 彩虹橋掉率 PUSH START
+
+使用者 12:45 定案：以正式機現行 db/re/mob_db.yml 重建索引，只列真的會掉的道具與機率（一般卡片 5%），改成 Zeny 的不列；MVP 獎勵可搜，MVP 王旁標 MVP Boss。分支 feat/G8L-236-item-drop-rates（基於 feat/G8L-236-prod-port 3f37b67），head b59d37d18b16d1f0a692dbd858c1a804ca0444f6。改動：rainbow-item-search.js、index.html（快取版本 g236-v5）、rainbow-item-drops.json(.gz)、tools/g236/build-prod-drop-index.mjs。索引 1191 項；略過 9066 筆 Zeny 列，保留 5754 筆道具掉落與 129 筆 MVP 獎勵。倍率依正式機 battle conf：item_rate_* 全為 100、mob_item_ratio 空；MVP 獎勵與寶箱用原始 Rate。接著 push、fresh-context 複審到 CLEAN，再單項部署這幾個靜態檔。
+
 ## 2026-10-15 12:48:00 +08:00 | G8L-250 | RESULT Native PR 28 無衝突且本機 CI 通過，可合併
 
 使用者 08:49 授權，以本機 CI 代替。
