@@ -1,3 +1,6 @@
+## 2026-10-15T15:23:55+08:00 | G8L-117 | MERGE RESULT g-afklog38
+PR #153 已由專案管家合併，merge commit 6cbd68d1（head d2ad4b32）。結案 START 9b6562ed／Linear 22a18285 與 MERGE START 91b969f5／Linear a22bd6a1。內容：掛機 LOG 主題漸層右緣恢復原設計 38%（桌機）／35%（手機），保留 #151 字色與 text-shadow，cache-bust -g117r38。部署另行（#151＋#153 合併為一次靜態單項部署）。
+
 ## 2026-10-15T15:22:36+08:00 | G8L-117 | MERGE START g-afklog38
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/153 open，merged=false，分支 fix/G8L-117-afk-log-38，exact head=d2ad4b32fe23e53fa1d5055ec4cd34d5b64872bd，base=c7a2f497（目前 main）。承接 START 9b6562ed／Linear 22a18285。
 修正：game-glass.css 主題 .console 漸層右緣 70%→38%（桌機 92/80/38）、70%→35%（手機 92/78/35），保留提亮字色、text-shadow、浮字層排除；測試改斷言新停點，AA 改於中段停點（≥6.19:1）；右緣遇純白像素約 1.5–2.1:1 不達 AA，為使用者定案取捨；cache-bust -g117r38。
