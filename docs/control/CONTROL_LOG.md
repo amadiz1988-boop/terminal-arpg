@@ -1,3 +1,11 @@
+## 2026-10-15T17:56:55.689+08:00 | G8L-261 | NOTE CORRECTED START PID (supersedes 7e2106fc at 2026-10-15T17:55:35.441+08:00)
+- Correction: prior START used PowerShell automatic $PID (3888) by mistake. Real Win32_Process Create PID for g261-stage-run is 51856 (alive=True).
+- Run: g261-stage-run PID 51856 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g261-stage-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Original START timestamp 2026-10-15T17:55:35.441+08:00; this correction 2026-10-15T17:56:55.689+08:00.
+- DECISIONS: copied latest top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 17:52/17:49 updates. Order note: 112 then 171; 105/231 restage again after 171. 112/171 in flight may change prod 鈥?recheck hashes before READY.
+- Scope: stage only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:56:45+08:00 | G8L-269 | MERGE RESULT PR #169 MERGED 2097db89
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/169 以 merge commit 合併為 2097db89bcb3b99dddd773918f074b5bd1f0f116（GitHub connector 回傳 merged=true，head a1b4ac48）。收尾 MERGE START 07d9bbf0。尚未部署；#166 可接著合併。
 
