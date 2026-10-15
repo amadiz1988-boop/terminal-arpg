@@ -1,3 +1,13 @@
+## 2026-10-15T16:12:33+08:00 DEPLOY RESULT G8L-265 G8L265-login-hint-20261015-D：成功（#157，靜態 1 檔，未重啟）
+- 結案 DEPLOY START f44a9d25／Linear 38a3dae6。
+- 檔案：正式 ...\ro-stack\ops\ro-stack\dashboard\index.html C30B29784F20… → E717E768BC40…（只改 .ro-login-oauth-hint 一行為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」）。
+- 備份：E:\codex-task-data\deploys\G8L265-login-hint-20261015-D\prev\ops\ro-stack\dashboard\index.html，SHA 與原檔一致；換檔前再確認正式現檔未變。
+- 時間：備份與換檔 16:12:06；https://play.g8land.com/ 立即送出新 SHA（200），內含新文字。
+- 重啟：無，未動 DB。
+- 在線（只看監聽，未連 DB、未打 /api/health）：3307 mysqld 9348、6901 login-server 36828、6122 char-server 13668、5122 map-server 30680、8788 node 48408，皆 LISTEN。/api/health=NOT_CHECKED。
+- 截圖：公開登入頁 E:\codex-task-data\g-afklog\liveD\shots\login-{desktop,phone}.png（1280×800、390×844）。
+- 回滾：未執行。如需：備份檔複製回原路徑。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T16:11:48+08:00 DEPLOY START G8L-265 G8L265-login-hint-20261015-D：#157 登入頁 OAuth 提示文字，靜態單項（不重啟、不動 DB）
 - 前置：control-log 最新 DEPLOY 為 G8L-117 C 15:59:23 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK（不與 Codex G8L-171 重疊）。專案管家核准。
 - 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\index.html。原因：.ro-login-oauth-hint「新玩家請用 Google 或 Discord 登入，首次登入自動建立帳號」→「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」（正式檔內恰 1 處，+1/−1）。載入：index.html 本身，無 cache-bust。測試檔不部署。
