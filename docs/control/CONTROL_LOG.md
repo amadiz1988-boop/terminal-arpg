@@ -1,3 +1,11 @@
+## 2026-10-15T16:48:25.1930107+08:00 | G8L-105 | START g105-stage-run
+- model=gpt-6.1-sol effort=ultra; full timestamp=2026-10-15T16:48:25.1930107+08:00. User-directed stage-only run; fresh-context review claude-sonnet-5-5 medium, no Opus.
+- DECISIONS 2026-10-15 16:47 read: deploy serialization 211 -> 105 immediately after 211 -> auction G8L-112 -> 171 -> 263 -> 261 -> 231 -> 257 G1; windows stage/code only.
+- Web #62 fe8a7f02 versus first parent: stage PROD own copies of seven named existing runtime files and apply only #62 hunks; add absent krm-enum-append.mjs. Stop on any failed hunk and report exact lines. Read-only source reasoning for DB enum migration; no DB access.
+- Native: identify 211 build source via g211-deploy-run/evidence/build-receipt.json and F5E879BB; plan source + Native #5 3206c9e9, optional isolated Release x64 build and SHA256/string proof. No prod exe writes.
+- Acceptance: staged node syntax and #62 enum/native-combat-log tests where possible; fresh specified review; PLAN.md per-file hashes/backup/swap order, dashboard+map restart plan, five ports/health/env NAMES/jobtest_ combat-log acceptance/rollback; RESULT.md records all clog SHAs and Linear comment IDs.
+- Work only under this run folder (wt/ and stage/); exception authorized clog push and Linear reporting. No prod deploy/file writes/DB writes/service restarts, no GM, no password/.ro-secrets reads, no secret values, no foreign process kills, no main/force push/rebase/PR merge. STOP before swap; readiness based on actual evidence.
+
 ## 2026-10-15T16:48:33.2773147+08:00 | G8L-229 | PUSH START g-agents-deploy-doc-run
 - 工作完成待推送：分支 docs/G8L-229-agents-deploy-steps，HEAD b9d9cfe30248e7c4b1998dfa9429c24788d883f4，從最新 origin/main 3548b5900c297058862526686abed36bcf54f3f7 開出；推送前 fetch 仍為同一 main。產品工作樹乾淨，遠端本分支尚不存在，產品 push 尚未執行。
 - 只改 AGENTS.md 原單項部署章節，+13/-10、總 400 行；九步補齊八項要求，保留 astra、18 張啟動 SQL 表、優雅啟停、必要變數名稱檢查，並補正式自身副本 patch、缺檔停報、prev 備份、一分鐘五埠與 health、部署紀錄及序列鎖。未改程式及詳細部署文件。
