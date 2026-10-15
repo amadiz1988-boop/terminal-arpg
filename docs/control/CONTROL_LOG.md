@@ -1,3 +1,9 @@
+## 2026-10-15 12:23:41 +08:00 | G8L-103 | MERGE START Web #128 註冊閘門解析修正
+- PR #128 head a502c0bc1c26f4cc9de3afad1e3bd6f0f8ba6b28 → main a58e7565；只改 ops/ro-stack/dashboard.mjs（+6/-9）。
+- 已核對與正式機 dashboard.mjs（SHA256 742C5462…72A0）G8L-103 hunk 一致：最後一行以 tab/逗號切（正式 5142）、同 IP 上限 5/小時（5131）、全站 600/10 分（5133）、429 帶 REGISTRATION_RATE_LIMITED 與 clientCount>=5（5144-5149）、非 HttpError 記 registration_gate_error（5721-5722）。PR 僅把 throw 合為一行，行為相同。
+- CI：使用者 08:49 授權，以本機 CI 代替（node --check PASS；細節見 PR 說明）。
+- 合併由專案管家以連接器執行；不用 gh pr merge、不推 main、不部署（正式機已是此版）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 12:23:21 UTC+8 | G8L-231 | RESULT #121 已部署；停機 27.981 秒，整體／MAP_READY 時序超標
 
 失敗／不確定置前：停止請求至 ready 30.7056101 秒、budget_exceeded=true；舊 PID 退出至 launcher MAP_READY 32.715064 秒。receipt offline_seconds=27.9805668 秒達標；LIVE_ACCEPTANCE=PARTIAL_PASS，STATUS=COMPLETED_WITH_TIMING_FAILURE。未換 exe、未做傳送或 Browser 驗收，未宣告換 exe 的 30 秒驗收完成。
