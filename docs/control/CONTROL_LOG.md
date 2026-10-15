@@ -1,3 +1,11 @@
+## 2026-10-15 14:31:40 +08:00 | G8L-254 | RESULT 重複派工停止，本窗結束
+
+model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。依DECISIONS.md 14:29及14:30最新決策，G8L-254歸root-audit-run，本窗不接續。已核control-log 14:28:57 root-audit-run改派START及其RESULT/DECISIONS。該窗RESULT仍是舊root-audit報告，新派工owner依最新決策確認，不重做。
+
+本窗START=2b605579、Linear=98518aca-b59e-4946-a1e7-a9a964f0a6ad。曾從最新main9a3ab644建本機fix/G8L-254-format-mysql-result並起草測試，未改dashboard-db.mjs。測試因缺mysql2未執行，不冒稱bug重現。未驗證草稿另存G8L-254-uncommitted-tests.patch（1檔14新增1刪除），只撤回自己未提交草稿，移除自己建立的依賴junction，沒有安裝套件或改共享依賴。G254沒有新commit、沒有push或PR，空分支保留。現工作樹切回fix/G8L-197-oauth-303-spec且乾淨。
+
+G8L-197已完成PR145，HEAD16145759cb3b18089c5484cb400426d39ab15f68，指定claude-sonnet-5-5 medium fresh複審CLEAN；一般push與遠端核對完成，MERGE START=e646fedb、Linear=e805f90a-674f-423d-95f6-74601b2b66b6。同卡新手測試由Grok盒內Browser接手，本窗不註冊、不登入、不讀.ro-secrets。RESULT.md已更新。依14:30指示，本窗停止，不開新工作、不部署、不合併、不改DB、不殺程序。全專案進行中分支數未確認。
+
 ## 2026-10-15 14:31:08 UTC+8 | G8L-211 | RESULT：9a3逐檔已核，停換檔前回報來源差異
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 RESULT：#120已合併，未換檔、未重啟、未取得RESTART-LOCK；停在14:26要求的來源比對點。STATUS=MERGED_SOURCE_MATCH_HOLD，READY=NO_DEPLOYMENT。
