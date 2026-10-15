@@ -2184,7 +2184,7 @@ async function readNativeFarmStats(characterId) {
     startRow = await sql(
       `SELECT e.event_id,ROUND(UNIX_TIMESTAMP(e.occurred_at)*1000),e.facts,s.status,` +
         `ROUND(UNIX_TIMESTAMP(s.ended_at)*1000) FROM persistent_life_event e ` +
-        `JOIN persistent_life_session s ON s.session_id=e.session_id ` +
+        `JOIN persistent_life_session s ON s.session_id=e.session_id AND s.char_id=e.char_id ` +
         `WHERE e.char_id=${charId} AND e.event_type='FARM_SESSION_STARTED' ` +
         `ORDER BY e.event_id DESC LIMIT 1;`,
     );
@@ -2201,6 +2201,7 @@ async function readNativeFarmStats(characterId) {
     stopRow = await sql(
       `SELECT event_id,ROUND(UNIX_TIMESTAMP(occurred_at)*1000),facts FROM persistent_life_event ` +
         `WHERE char_id=${charId} AND event_type='FARM_SESSION_STOPPED' AND event_id > ${startId} ` +
+        `AND session_id=(SELECT session_id FROM persistent_life_event WHERE event_id=${startId}) ` +
         `ORDER BY event_id ASC LIMIT 1;`,
     );
     const stop = (stopRow ? stopRow.split(/\r?\n/) : []).filter(Boolean)[0];
@@ -2213,57 +2214,42 @@ async function readNativeFarmStats(characterId) {
       stopMs = stopColumns[1] && stopColumns[1] !== 'NULL' ? Number(stopColumns[1]) : null;
       stopFacts = parseLifeEventFacts(stopColumns[2]);
     }
-    const upperBound = stopId ? ` AND event_id <= ${stopId}` : '';
+    const upperBound = stopId ? ` AND e.event_id <= ${stopId}` : '';
+    // Life IDs, session identity and connection-local timestamps are the single
+    // boundary for loot, rewards, kills and deaths. Combat retention is unrelated.
+    const sessionEvents =
+      `FROM persistent_life_event e JOIN persistent_life_event b ON b.event_id=${startId} ` +
+      `AND e.char_id=b.char_id AND e.session_id=b.session_id ` +
+      `JOIN persistent_life_session s ON s.session_id=b.session_id AND s.char_id=b.char_id ` +
+      `WHERE e.event_id >= ${startId}${upperBound} ` +
+      `AND e.occurred_at<=LEAST(COALESCE(s.ended_at,CURRENT_TIMESTAMP(3)),CURRENT_TIMESTAMP(3)) `;
     killsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='MONSTER_KILL' AND event_id >= ${startId}${upperBound};`,
+      `SELECT COUNT(*) ${sessionEvents}AND e.event_type='MONSTER_KILL';`,
     );
     deathsRaw = await sql(
-      `SELECT COUNT(*) FROM persistent_life_event WHERE char_id=${charId} ` +
-        `AND event_type='PLAYER_DEATH' AND event_id >= ${startId}${upperBound};`,
+      `SELECT COUNT(*) ${sessionEvents}AND e.event_type='PLAYER_DEATH';`,
     );
     lootRaw = await sql(
-      `SELECT CAST(JSON_EXTRACT(facts,'$.itemId') AS UNSIGNED),` +
-        `SUM(CAST(JSON_EXTRACT(facts,'$.amount') AS UNSIGNED)) FROM persistent_life_event ` +
-        `WHERE char_id=${charId} AND event_type='LOOT_ACQUIRED' ` +
-        `AND event_id >= ${startId}${upperBound} GROUP BY 1;`,
+      `SELECT CAST(JSON_EXTRACT(e.facts,'$.itemId') AS UNSIGNED),` +
+        `SUM(CAST(JSON_EXTRACT(e.facts,'$.amount') AS UNSIGNED)) ${sessionEvents}` +
+        `AND e.event_type='LOOT_ACQUIRED' GROUP BY 1;`,
     );
-    // Combat cursors and Life event IDs are separate namespaces. Join the
-    // persisted session timestamps, not the combat log's bounded display tail.
-    let zenyGained = null;
-    let cardsObtained = null;
-    try {
-      const rewardsRaw = await sql(
-        `SELECT c.event_type,COALESCE(CAST(JSON_EXTRACT(c.facts,'$.itemId') AS UNSIGNED),0),` +
-          `SUM(CAST(JSON_EXTRACT(c.facts,'$.amount') AS UNSIGNED)) ` +
-          `FROM persistent_agent_combat_event c ` +
-          `JOIN persistent_life_event b ON b.event_id=${startId} ` +
-          `AND c.char_id=b.char_id ` +
-          `JOIN persistent_life_session s ON s.session_id=b.session_id ` +
-          `AND c.char_id=s.char_id AND c.account_id=s.account_id ` +
-          `LEFT JOIN persistent_life_event t ON t.event_id=${stopId} AND t.session_id=b.session_id ` +
-          `WHERE c.occurred_at>=b.occurred_at ` +
-          `AND c.occurred_at<=LEAST(COALESCE(t.occurred_at,UTC_TIMESTAMP(3)),` +
-          `COALESCE(s.ended_at,UTC_TIMESTAMP(3)),UTC_TIMESTAMP(3)) ` +
-          `AND ((c.event_type='MONSTER_ZENY' AND c.source='rathena.mob.drop' ` +
-          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.attribution'))='SINGLE_DROP_OWNER_DIRECT_CREDIT_V1' ` +
-          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.evidenceKind'))='MOB_DROP_ZENY_CREDITED') ` +
-          `OR (c.event_type='LOOT_ACQUIRED' AND c.source='rathena.inventory.pickup' ` +
-          `AND JSON_UNQUOTE(JSON_EXTRACT(c.facts,'$.evidenceKind'))='PA_PICKUP_INVENTORY_CONFIRMED')) ` +
-          `AND JSON_TYPE(JSON_EXTRACT(c.facts,'$.amount'))='INTEGER' ` +
-          `AND CAST(JSON_EXTRACT(c.facts,'$.amount') AS SIGNED)>0 GROUP BY 1,2;`,
-      );
-      zenyGained = 0; cardsObtained = 0;
-      for (const row of (rewardsRaw || '').split(/\r?\n/).filter(Boolean)) {
-        const [type, itemId, amount] = row.split('\t');
-        if (type === 'MONSTER_ZENY') zenyGained += Number(amount);
-        else if (resolveItemAsset(Number(itemId)).category === 'card') cardsObtained += Number(amount);
-      }
-      if (!Number.isSafeInteger(zenyGained) || zenyGained < 0) zenyGained = null;
-      if (!Number.isSafeInteger(cardsObtained) || cardsObtained < 0) cardsObtained = null;
-    } catch (error) {
-      if (!/persistent_agent_combat_event.*(?:doesn't exist|does not exist|no such table)|no such table.*persistent_agent_combat_event|Unknown table.*persistent_agent_combat_event/i.test(String(error?.message ?? error))) throw error;
+    const rewardsRaw = await sql(
+      `SELECT e.event_type,COALESCE(CAST(JSON_EXTRACT(e.facts,'$.itemId') AS UNSIGNED),0),` +
+        `SUM(CAST(JSON_EXTRACT(e.facts,'$.amount') AS UNSIGNED)) ${sessionEvents}` +
+        `AND e.event_type IN ('ZENY_ACQUIRED','LOOT_ACQUIRED') ` +
+        `AND JSON_TYPE(JSON_EXTRACT(e.facts,'$.amount'))='INTEGER' ` +
+        `AND CAST(JSON_EXTRACT(e.facts,'$.amount') AS SIGNED)>0 GROUP BY 1,2;`,
+    );
+    let zenyGained = 0;
+    let cardsObtained = 0;
+    for (const row of (rewardsRaw || '').split(/\r?\n/).filter(Boolean)) {
+      const [type, itemId, amount] = row.split('\t');
+      if (type === 'ZENY_ACQUIRED') zenyGained += Number(amount);
+      else if (resolveItemAsset(Number(itemId)).category === 'card') cardsObtained += Number(amount);
     }
+    if (!Number.isSafeInteger(zenyGained) || zenyGained < 0) zenyGained = null;
+    if (!Number.isSafeInteger(cardsObtained) || cardsObtained < 0) cardsObtained = null;
     const active = sessionStatus === 'ACTIVE' && !stopId;
     const endedAt = stopMs ?? (sessionStatus === 'ACTIVE' ? null : sessionEndedAt);
     const items = (lootRaw ? lootRaw.split(/\r?\n/) : [])

@@ -1,7 +1,10 @@
-## 2026-10-15 G8L-105 本次掛機 Zeny 與卡片數量候選，BLOCKED
+## 2026-10-15 G8L-105 本次掛機 Zeny 與卡片數量候選
 
-掛機統計第五、六項改為 Zeny、卡片數量，沿 Native combat ledger 的實際入帳與拾取事件累計；以 Life 掛機起訖時間及同帳號、角色限制範圍，停止後凍結，重新掛機另計。卡片以既有道具索引分類並累加數量。其餘六項、拾取清單與 CSS 維持原樣；事件資料暫缺顯示同步中。
-`scripts/test-afk-session-rewards.mjs` 重播正式 SQL reader、投影與 DOM writer，使用離線記憶體資料，涵蓋跨 session、停止、重讀、5000 筆以上與缺表。這些測試不包含 Native 的實體清除：Native main `93a21ec1` 的 combat maintenance 會刪除兩小時或每角色 5000 筆以前的事件，本候選無法保證完整 session 總額。Native 同時排除 is_test 帳號的 Life session，與指定正式測試角色驗收存在缺口；Life CURRENT_TIMESTAMP 與 combat UTC_TIMESTAMP 的時區亦待核。維持 BLOCKED，由 Native owner 提供持久化且支援測試身分的掛機來源，再修訂候選、複審及驗收。本輪沒有正式功能驗收或部署，若後續准入，部署排在 G8L-271 寵物之後。
+統計第五、六項為 Zeny、卡片數量，其餘六項與拾取清單保留。`readNativeFarmStats` 以同 Life session、開始／停止 event_id 及 session 結束時間為共同邊界，累加 `ZENY_ACQUIRED.amount`，卡片由 `LOOT_ACQUIRED.amount` 與既有道具分類累加。讀取獨立於 combat 表及其兩小時／5000筆清除；Life 時間比較全部使用 `CURRENT_TIMESTAMP(3)`，與 Native Life 寫入同一連線時區基準。
+
+相依 Native 分支 `fix/G8L-105-life-zeny` 在實際入帳 observer 補 Life 事件，並以 `PERSISTENT_AGENT_LIFE_TEST_CHAR_IDS` 指定可開 Life session 的 is_test 角色；預設與其他測試角色隔離維持。部署 owner 須讓 Native 與 Web 的 MariaDB 連線時區一致，正式設定尚未量測，既有無 ZENY_ACQUIRED 的歷史 session 不回填。本候選僅適用新 Native 生效後開始的掛機。
+
+`scripts/test-afk-session-rewards.mjs` 使用記憶體 SQL 重播實際 reader／投影／DOM，涵蓋 combat 清空及缺表、5000筆以上、+08:00 Life 時基、同 session 重開、最早結束邊界與指定 is_test 來源。這些是離線契約證據；正式 Player、MariaDB 與延遲驗收尚未執行。PR #184 保留 Draft，本輪只推送，不合併、部署、重啟或寫 DB；G8L-271 之後的部署排程由中控保留。
 
 ## 2026-10-15 G8L-274-B 待機與補給修正候選
 
