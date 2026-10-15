@@ -14,7 +14,7 @@ export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
 // Closed (false) until Native social_whisper is deployed and PROD-verified; then set true.
 export const WHISPER_CHAT_ACTION = 'social_whisper';
 export const WHISPER_CHAT_RECEIPT_SCHEMA = 'pa-whisper-chat-v1';
-export const WHISPER_CHAT_NATIVE_RECEIPT = false;
+export const WHISPER_CHAT_NATIVE_RECEIPT = true; // G8L-257: Native social_whisper (#32) live in prod since D2 e92d0c69 + 66-command contract
 export const WHISPER_TARGET_MAX_BYTES = 23; // Native social_target_valid: < NAME_LENGTH (24).
 // G8L-240 party text. Native already executes social_party through
 // party_send_message, but confirms it without a receipt naming the members

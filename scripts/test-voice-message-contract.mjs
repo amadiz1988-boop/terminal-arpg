@@ -51,7 +51,7 @@ const mp4 = (ms, scale = 1000) => {
 const rejects = (fn, status, code) => assert.throws(fn, (e) => e instanceof VoiceError && e.statusCode === status && e.code === code);
 
 await check('release_flag_and_retention_fail_closed', () => {
-  assert.equal(VOICE_NATIVE_LIVE_VERIFIED, false);
+  assert.equal(VOICE_NATIVE_LIVE_VERIFIED, true);
   assert.equal(VOICE_RETENTION_MS, 86400000);
   assert.equal(VOICE_RETENTION_DEFAULT_MS, 86400000);
   assert.equal(resolveVoiceRetentionMs({}), 86400000);
@@ -60,7 +60,9 @@ await check('release_flag_and_retention_fail_closed', () => {
   assert.equal(resolveVoiceRetentionMs({ RO_VOICE_RETENTION_MS: 'abc' }), 86400000);
   assert.equal(resolveVoiceConfig({ runtimeMode: 'production', env: {} }).retentionMs, 86400000);
   const prod = resolveVoiceConfig({ runtimeMode: 'production', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: '5' } });
-  assert.deepEqual(voiceCapability(prod, { outbound: true }), { outbound: false, reason: 'VOICE_NATIVE_UNVERIFIED' });
+  assert.deepEqual(voiceCapability(prod, { outbound: true }), { outbound: true, reason: null }); // G8L-257: release flag on
+  assert.deepEqual(voiceCapability(prod, { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' }), { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' });
+  assert.deepEqual(voiceCapability({ ...prod, verified: false }, { outbound: true }), { outbound: false, reason: 'VOICE_NATIVE_UNVERIFIED' });
   const testNoRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1' } });
   assert.deepEqual(voiceCapability(testNoRetention, { outbound: true }), { outbound: true, reason: null });
   const testBadRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: 'abc' } });
