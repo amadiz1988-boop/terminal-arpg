@@ -142,6 +142,13 @@ test('one row per open map, every dropper with its rate, maps ascending by lowes
     items: [{id: 1, en: 'X', drops: [['b_map', 1, 100], ['a_map', 2, 100], ['c_map', 1, 100], ['c_map', 3, 50]]}]};
   assert.deepEqual(search.search(tie, '1')[0].rows.map((row) => [row.map, row.level]),
     [['c_map', 5], ['a_map', 10], ['b_map', 10]]);
+  // A missing or 0 Level is unknown: that dropper and its map sort last, never first.
+  const unknown = {maps: {a_map: '乙', b_map: '乙', c_map: '丙'}, mobs: {1: ['A', 0], 2: ['B'], 3: ['C', 30], 4: ['D', 20]},
+    items: [{id: 1, en: 'X', drops: [['a_map', 1, 100], ['b_map', 2, 100], ['c_map', 3, 100], ['c_map', 1, 100], ['c_map', 4, 100]]}]};
+  const [unknownHit] = search.search(unknown, '1');
+  assert.deepEqual(unknownHit.rows.map((row) => [row.map, row.level]),
+    [['c_map', 20], ['a_map', Infinity], ['b_map', Infinity]]);
+  assert.deepEqual(unknownHit.rows[0].droppers.map((d) => d.mobId), [4, 3, 1]);
   assert.deepEqual(search.search(index, '波利卡片', {allowedMaps: new Set(['no_such_map'])}), []);
 });
 

@@ -38,14 +38,15 @@
         rows.set(map, row);
       }
       if (!rows.size) continue;
-      // Maps sort by their lowest-level dropper (rAthena Level), then map name and ID.
-      const level = dropper => dropper.mobLevel ?? Infinity;
+      // Maps sort by their lowest-level dropper (rAthena Level), then map name and ID;
+      // a missing or 0 Level is unknown and sorts last.
+      const level = dropper => dropper.mobLevel > 0 ? dropper.mobLevel : Infinity;
       const list = [...rows.values()].map(row => {
         const droppers = [...row.droppers.values()].map(dropper => ({...dropper,
           rateText: dropper.rates.map(rateText).join('／')}))
-          .sort((a, b) => level(a) - level(b) || a.mobId - b.mobId);
+          .sort((a, b) => (level(a) - level(b) || 0) || a.mobId - b.mobId);
         return {...row, droppers, level: level(droppers[0])};
-      }).sort((a, b) => a.level - b.level || a.mapName.localeCompare(b.mapName, 'zh-Hant') ||
+      }).sort((a, b) => (a.level - b.level || 0) || a.mapName.localeCompare(b.mapName, 'zh-Hant') ||
         a.map.localeCompare(b.map));
       hits.push({score, item, name: itemName(item), card: item.card === true, rows: list});
     }
