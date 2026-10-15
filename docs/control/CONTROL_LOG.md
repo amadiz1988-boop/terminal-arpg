@@ -1,3 +1,9 @@
+## 2026-10-15T22:39:21.564+08:00 PUSH START G8L-184
+- G8L-184: 正式機單項部署驗收入口完成，準備正常 push 並開 PR 到 main；不合併。
+- Branch: feat/G8L-184-prod-accept-entry; HEAD=e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f; start HEAD=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。
+- Review: claude-sonnet-5-5 medium fresh hidden plan context，最終 VERDICT=CLEAN；review2 exit0。離線7/7 PASS、Eris run-06 45/45 PASS、雙視窗8張原尺寸PNG解碼/敏感值掃描/工具hash匹配PASS；evidence-eris 已同步最終run-06。
+- Push=尚未執行；PR=尚未建立；無部署、服務重啟、GM/admin mutation、直接DB寫入、KRM transaction或deployment lease。下一步僅推送此分支及建立 PR。
+
 ## 2026-10-15T22:38:02.566+08:00 REVIEW FIX G8L-184
 - G8L-184: 第一輪指定 Claude reviewer 對 3f4c3f5d 判程式 CLEAN；Eris run-05 正式 Player 45/45 PASS、8 張原尺寸截圖解碼/敏感值掃描 PASS，已複製 evidence-eris。
 - 自檢 finding S1=FIX_MINIMAL：損壞憑證 JSON 的解析診斷會含輸入片段；改用固定 SECRET_DB_CONFIG_INVALID，加入合成秘密負向測試。離線7/7 PASS。
