@@ -1,3 +1,7 @@
+## 2026-10-15T19:49:51+08:00 | G8L-211 | NOTE stage G8L211-statesse-20261015-A READY_TO_SWAP (pre-swap checks a-d)
+- (a) lean /api/state replay includes character.charId (projectionOnly branch) -> no reconnect loop; no PR change. (b) prod combat-sse.mjs exports encodeSseEvent (line 93; sha c9894ae0 = main). (c) SHOW CREATE TABLE ragnarok.persistent_agent_live_status (root, --no-defaults, read-only): char_id PK, runtime_phase, agent_mode, control_owner, ownership_state, map, supply_item_id, supply_item_amount all present.
+- (d) Final stage review claude-sonnet-5-5 medium 19:45:24-19:46:15: CLEAN (stage-base = PR #171 1fc2eb82 + approved option-2 line removal only; test-state-sse 13/13; single #status writer). Staged sha: dashboard.mjs eff59bdd, state-sse.mjs adb14401, app.js 00e1ea26, index.html d8cab598, command-wakeup.mjs 5fb2bb4d. Waiting for #171 merge and deploy slot.
+
 ## 2026-10-15 19:49:27 +08:00 G8L-274 PUSH START Native branch
 
 G8L-274: PUSH START ghost-island-rathena fix/G8L-274-afk-life-logging HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Fresh hidden Claude Code CLI claude-sonnet-5-5 medium review round 2 CLEAN at exact Native/Web heads; Native 23 cases and 219 checks PASS. Publish source branch only. No main push, force push, rebase, merge, production writes, DB writes, deploy or restart. Zenylog remains staged after item 6 / web PR 166 deployment.
