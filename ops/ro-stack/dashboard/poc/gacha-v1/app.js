@@ -290,7 +290,7 @@ async function settleLive(command) {
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
 async function liveTransaction(operation, payload) {
-  if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return {ok: false};
+  if (busy || (client.pending ? !canRetryPending() : !canTransact(operation))) return {ok: false, reason: busy ? '處理中' : client.pending ? '有指令待確認' : '目前無法交易'};
   let outcome = {ok: false};
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
   try {
@@ -319,15 +319,18 @@ async function redeemBatch(picks) {
   redeemBatchRunning = true; let done = 0, coins = 0, cards = 0, stopped = '';
   try {
     for (const p of picks) {
-      await refreshEntry();
-      const choice = gachaRedeemChoices(redeemSnapshot, cardCatalog).find(c => c.source === p.source && c.row.itemId === p.itemId &&
-        JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
-      let payload = null;
-      try { if (choice) payload = gachaRedeemPayload(redeemSnapshot, choice, p.amount); } catch { payload = null; }
-      if (!payload) { stopped = (p.name || '卡片') + ' 數量已變動'; break; }
-      const r = await liveTransaction('redeem', payload);
-      if (!r?.ok) { stopped = transactionMessage || '兌換失敗'; break; }
-      done++; cards += p.amount; coins += r.delta;
+      try {
+        await refreshEntry();
+        const choice = gachaRedeemChoices(redeemSnapshot, cardCatalog).find(c => c.source === p.source && c.row.itemId === p.itemId &&
+          JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
+        let payload = null;
+        try { if (choice) payload = gachaRedeemPayload(redeemSnapshot, choice, p.amount); } catch { payload = null; }
+        if (!payload) { stopped = (p.name || '卡片') + ' 數量已變動'; break; }
+        transactionMessage = ''; // a stop reason must come from this command, never from an earlier one
+        const r = await liveTransaction('redeem', payload);
+        if (!r?.ok) { stopped = r?.reason || transactionMessage || '兌換失敗'; break; }
+        done++; cards += p.amount; coins += r.delta;
+      } catch (e) { stopped = '讀取卡片失敗（' + (e?.message || 'ERROR') + '）'; break; }
     }
   } finally { redeemBatchRunning = false; }
   transactionMessage = done === picks.length ? '兌換完成：' + cards + ' 張，轉蛋貨幣 +' + coins
@@ -426,11 +429,25 @@ function pull(key, n) {
 // items: [{key, name, tier:'NORMAL'|'BOSS'|'MVP', source:'inventory'|'storage', amount, img}]; per command max 50 cards per slot.
 const IOSX_MAX_PER_SLOT = 50;
 const iosxEl = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
-function iosxHoldRepeat(btn, fn) { // tap = once; hold = repeat, accelerating
-  let t = null, d = 0;
-  const stop = () => { clearTimeout(t); t = null; };
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); d = 380; const loop = () => { t = setTimeout(() => { fn(); d = Math.max(60, d * 0.75); loop(); }, d); }; loop(); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+// One hold timer for the whole page. Each step re-renders and detaches the pressed button, so stopping must not rely on
+// the button: window pointerup/pointercancel/blur, document visibilitychange, pointerleave and any outside re-render stop it,
+// and it stops by itself once the value stops changing (0 or the cap).
+let iosxHoldTimer = null, iosxHoldWired = false;
+function iosxStopHold() { if (iosxHoldTimer !== null) clearTimeout(iosxHoldTimer); iosxHoldTimer = null; }
+function iosxWireHoldStop() {
+  if (iosxHoldWired) return; iosxHoldWired = true;
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, iosxStopHold);
+  document.addEventListener('visibilitychange', iosxStopHold);
+}
+function iosxHoldRepeat(btn, fn) { // tap = once; hold = repeat, accelerating; fn() returns false when nothing changed
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); iosxStopHold();
+    if (fn() === false) return;
+    let d = 380;
+    const loop = () => { iosxHoldTimer = setTimeout(() => { if (fn() === false) { iosxStopHold(); return; } d = Math.max(60, d * 0.75); loop(); }, d); };
+    loop();
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, iosxStopHold);
   btn.addEventListener('click', (e) => e.stopPropagation());
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -445,7 +462,8 @@ function renderExchangeIOS(root, opt) {
   const { variant = 'a', items, rates, coinSrc, disabled = false, closedText = '', onConfirm } = opt;
   const sel = opt.selection || (opt.selection = {});
   const cap = (it) => Math.min(it.amount, IOSX_MAX_PER_SLOT);
-  const set = (it, v) => { sel[it.key] = Math.max(0, Math.min(cap(it), v)); draw(); };
+  const set = (it, v) => { const before = sel[it.key] || 0, next = Math.max(0, Math.min(cap(it), v)); sel[it.key] = next; draw(); return next !== before; };
+  iosxWireHoldStop(); iosxStopHold(); // an outside re-render ends any running hold
   const wrap = iosxEl('div', 'iosx iosx-' + variant); root.replaceChildren(wrap);
   let editing = null;
   function totals() { let n = 0, coins = 0; for (const it of items) { const q = sel[it.key] || 0; n += q; coins += q * rates[it.tier]; } return { n, coins }; }
@@ -466,6 +484,7 @@ function renderExchangeIOS(root, opt) {
   function row(it) {
     const q = sel[it.key] || 0, r = iosxEl('div', 'iosx-row tier-' + it.tier.toLowerCase() + (q ? ' sel' : ''));
     r.setAttribute('role', 'button'); r.tabIndex = 0;
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!disabled) set(it, (sel[it.key] || 0) + 1); } });
     const name = iosxEl('div', 'iosx-name'); name.append(iosxEl('span', 'n', it.name), iosxEl('span', 'c', '×' + it.amount));
     r.append(art(it), name);
     if (variant === 'b') { if (q) r.append(iosxEl('span', 'iosx-badge', String(q))); if (editing === it.key) r.append(stepper(it)); }
