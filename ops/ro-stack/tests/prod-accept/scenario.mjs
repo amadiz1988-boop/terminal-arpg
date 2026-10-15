@@ -31,7 +31,7 @@ export function validateScenario(s) {
     if (step.action === 'assert_attr') need(text(step.attr), `ATTR:${step.id}`);
     if (step.action === 'assert_number') need(Number.isFinite(step.expected) && ['eq', 'gte', 'lte'].includes(step.compare ?? 'eq'), `EXPECTED_NUMBER:${step.id}`);
     if (step.action === 'eval_assert') need(text(step.expression), `EXPRESSION:${step.id}`);
-    if (step.action === 'latency_probe') need(['combat_delta', 'state', 'events_poll', 'state_poll'].includes(step.stream) && text(step.target?.selector) && step.target.text === undefined &&
+    if (step.action === 'latency_probe') need(['events_poll', 'state_poll'].includes(step.stream) && text(step.target?.selector) && step.target.text === undefined &&
       Number.isInteger(step.samples) && step.samples > 0 && step.samples <= 200 &&
       (step.minSamples === undefined || (Number.isInteger(step.minSamples) && step.minSamples > 0 && step.minSamples <= step.samples)) &&
       (step.domWaitMs === undefined || (Number.isInteger(step.domWaitMs) && step.domWaitMs > 0 && step.domWaitMs <= 10000)), `LATENCY_PROBE:${step.id}`);

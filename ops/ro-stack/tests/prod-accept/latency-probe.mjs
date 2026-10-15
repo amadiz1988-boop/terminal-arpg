@@ -20,7 +20,8 @@ export function latencyInitScript() {
   // Each field is checked only in its own HUD element, as whole numbers (thousand separators removed).
   const FIELD_SELECTOR = { hp: '#hpText', sp: '#spText', baseExp: '#baseExp', zeny: '#zeny' };
   const numbers = sel => { const n = document.querySelector(sel); return n ? (n.textContent.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+/g) ?? []).map(Number) : []; };
-  const shows = (field, v) => FIELD_SELECTOR[field] && numbers(FIELD_SELECTOR[field]).includes(v);
+  // Only the element's CURRENT value (first number, e.g. 80 in "80 / 100") counts, never the max.
+  const shows = (field, v) => FIELD_SELECTOR[field] && numbers(FIELD_SELECTOR[field])[0] === v;
   const afterFrame = r => requestAnimationFrame(() => setTimeout(() => { r.paint = now(); }, 0));
   let observer = null, pending = [];
   const arm = armed => {
@@ -32,7 +33,7 @@ export function latencyInitScript() {
       for (let i = pending.length - 1; i >= 0; i--) {
         const r = pending[i];
         // Polling/state: a changed field must be visible in its element. combat_delta: new log nodes must be added.
-        const ok = r.expect ? Object.entries(r.expect).some(([k, v]) => shows(k, v)) : (r.stream === 'combat_delta' && added);
+        const ok = Boolean(r.expect) && Object.entries(r.expect).some(([k, v]) => shows(k, v));
         if (!ok) continue;
         r.dom = t; r.changed = true; afterFrame(r);
         for (const older of pending.splice(0, i + 1)) if (older !== r) { older.superseded = true; older.dom = null; older.paint = null; }
@@ -83,7 +84,8 @@ export function latencyInitScript() {
           // Hook app.js's own json(): no extra parse/delay, and the sample is pending before app.js can render it.
           response.json = function () { return json.call(this).then(data => { try { capture(kind, data, recv); } catch {} return data; }); };
           const text = response.text; // app.js api() reads text() then JSON.parse
-          response.text = function () { return text.call(this).then(body => { try { capture(kind, JSON.parse(body), recv); } catch {} return body; }); };
+          // Second JSON.parse of the same body is the probe's only cost; it is timed and reported (probeParseMs).
+          response.text = function () { return text.call(this).then(body => { try { const t = now(); const r = capture(kind, JSON.parse(body), recv); if (r) r.probeParseMs = now() - t; } catch {} return body; }); };
         }
       } catch {}
       return response;
@@ -107,6 +109,7 @@ export function summarizeLatency(records) {
     receiveToDom: stats(seg(done, 'recv', 'dom')),
     domToPaint: stats(seg(done, 'dom', 'paint')),
     negativeClockSamples: withServer.filter(r => r.recv - r.server < -5).length,
+    probeParseMs: stats(records.map(r => r.probeParseMs).filter(Number.isFinite)),
   };
 }
 

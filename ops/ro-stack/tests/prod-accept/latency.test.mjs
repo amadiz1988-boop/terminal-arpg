@@ -8,9 +8,9 @@ import { latencyInitScript, summarizeLatency } from './latency-probe.mjs';
 
 const base = () => loadScenario(fileURLToPath(new URL('./scenarios/eris-theme.json', import.meta.url)));
 test('latency_probe validation is fail-closed', () => {
-  const ok = { id: 'lat', action: 'latency_probe', stream: 'combat_delta', target: { selector: '#log' }, samples: 20, minSamples: 5 };
+  const ok = { id: 'lat', action: 'latency_probe', stream: 'events_poll', target: { selector: '#log' }, samples: 20, minSamples: 5 };
   const s = base(); s.steps.push(ok); assert.equal(validateScenario(s), s);
-  for (const bad of [{ domWaitMs: 0 }, { stream: 'other' }, { samples: 0 }, { samples: 201 }, { minSamples: 21 }, { target: { text: 'x' } }, { samples: 1.5 }]) {
+  for (const bad of [{ stream: 'combat_delta' }, { domWaitMs: 0 }, { stream: 'other' }, { samples: 0 }, { samples: 201 }, { minSamples: 21 }, { target: { text: 'x' } }, { samples: 1.5 }]) {
     const t = base(); t.steps.push({ ...ok, ...bad }); assert.throws(() => validateScenario(t));
   }
 });
@@ -41,17 +41,14 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
     });
     await page.goto('https://prod-accept.invalid/');
     const row = {};
-    await executeStep(page, { action: 'latency_probe', stream: 'combat_delta', target: { selector: '#log' }, samples: 3, timeout: 10000 }, { row, identity: {} });
-    assert.ok(row.latency.completed >= 3); assert.ok(row.latency.screenChanged >= 3);
-    assert.ok(row.latency.stateChangeToScreen.p50Ms >= 0 && row.latency.stateChangeToScreen.maxMs < 10000);
     // Polling path: /api/events response with nested live.updatedAt, rendered after await json().
-    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = k % 2 ? await r.json() : JSON.parse(await r.text()); document.querySelector('#hpText').textContent = d.live.hp + ' / 1000'; }, 150); });
+    await page.evaluate(() => { let k = 0; globalThis.pollTimer = setInterval(async () => { const r = await fetch('/api/events?x=' + (++k)); const d = k % 2 ? await r.json() : JSON.parse(await r.text()); document.querySelector('#hpText').textContent = d.live.hp + ' / 101'; }, 150); });
     const poll = {};
     await executeStep(page, { action: 'latency_probe', stream: 'events_poll', target: { selector: '#hpText' }, samples: 3, timeout: 10000 }, { row: poll, identity: {} });
     assert.ok(poll.latency.completed >= 3 && poll.latency.stateChangeToScreen.count >= 3);
     await page.evaluate(() => clearInterval(globalThis.pollTimer));
     const short = {};
-    await assert.rejects(executeStep(page, { action: 'latency_probe', stream: 'state', target: { selector: '#log' }, samples: 1, timeout: 300 }, { row: short, identity: {} }), /LATENCY_SAMPLES_SHORT/);
+    await assert.rejects(executeStep(page, { action: 'latency_probe', stream: 'state_poll', target: { selector: '#log' }, samples: 1, timeout: 300 }, { row: short, identity: {} }), /LATENCY_SAMPLES_SHORT/);
     assert.equal(short.latency.completed, 0);
   } finally { await browser.close(); }
 });
