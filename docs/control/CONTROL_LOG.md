@@ -1,3 +1,13 @@
+## 2026-10-15T16:03:21+08:00 | G8L-263 | PUSH START g263-ammo-weight-run
+
+Native repo amadiz1988-boop/ghost-island-rathena；branch=fix/G8L-263-ammo-weight；base=e0469db126bfed91d8029513d68ff754c60b62da；exact head=f05486774e3e6a557a79e9aa741cb184675717ab。2 檔 +134/-0：db/import/item_db.yml 新增 59 個 Id/Weight: 0 覆寫（Arrow 27、Bullet 22、Grenade 10、Shell 無資料列，含 1200000），沿用 601/602 的最小覆寫格式；既有 60000、19982 保留，GitHub base 本身未含 601/602，本次未擴充其他物品。
+
+測試 11/11 PASS，新測試先 RED 後 GREEN；10 份 item YAML parse PASS；完整 Renewal 29357 物品比對只改 59 個目標 Weight；git diff --check PASS。fresh-context Claude Code model=claude-sonnet-5-5 effort=medium，session=a654463c-4b9e-49ff-a941-b5a5d51cfec9，exit0、modelUsage 僅 Sonnet、VERDICT CLEAN，完整 HEAD 相同，reviewer 重跑 11 項亦 PASS。2 findings 均 NO_FIX：PreRenewal 缺少的 Renewal ID 依現有 loader 略過且未聲稱該模式 runtime 驗收；註解縮排屬版面且 YAML 解析正常。無待修範圍內功能缺陷。
+
+寫入時產品分支尚未 push、PR 尚未建立；已查無本 run PUSH START，remote 產品分支不存在。下一步本條 clog 推送成功後先原文 Linear，再唯一一次普通 git push 產品分支、開 PR，另寫 MERGE START（clog 再 Linear），寫 RESULT.md 並停止待管家。Online CI 非 gate。
+
+依 DECISIONS，本窗不合併、不部署、不寫正式檔案或 DB、不重啟服務、不操作 GM 或帳號、不讀 conf 密碼或秘密值、不 kill 程序。LIVE_ACCEPTANCE/BROWSER=NOT_RUN；僅 source 與離線證據。所有任務檔案與專用 control-log clone 均在本 run folder，證據 stage/，最後 RESULT.md 含精確 ID 清單與所有 clog/Linear IDs。
+
 ## 2026-10-15T16:02:52+08:00 | G8L-265 | START g265-login-hint
 使用者 16:02 定案（經專案管家，允許開新卡 G8L-265）：登入頁 .ro-login-oauth-hint「新玩家請用 Google 或 Discord 登入，首次登入自動建立帳號」→「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」，只改這一行（ops/ro-stack/dashboard/index.html）＋斷言該文字的測試。分支 fix/G8L-265-login-hint 自 Web main ae2c0812。實作與 fresh context 審查 claude-sonnet-5-5 medium。合併後單項部署 D。未碰正式機目錄、3307、8788、/api/health、憑證。
 
