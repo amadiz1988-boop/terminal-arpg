@@ -1,3 +1,8 @@
+## 2026-10-15T22:35:52.244+08:00 | G8L-274 | MERGE START Web PR #181 head de90887c (274-C 補給中全程顯示)
+- G8L-274: MERGE START Web PR #181 fix/G8L-274-C-supply-status head de90887c0b6f04e986f65cf928e2b64a928242ee（專案管家 22:34 裁示，授權 connector 合併）。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:35:52.244+08:00 (Asia/Taipei).
+- Gate: whole control-log scanned; no open MERGE START or DEPLOY START (#178 DEPLOY RESULT 22:30:15 closed). PR open, mergeable=true; review CLEAN (claude-sonnet-5-5 medium, session 071274b1). Merge via cursor-github merge_pull_request (not gh pr merge). main frozen for this merge until MERGE RESULT.
+- Model: n/a (merge operation). Next: MERGE RESULT, then single-item deploy + prod acceptance（正式工具待補）.
+
 ## 2026-10-15T22:34:47.8185436+08:00 | G8L-203 | PUSH START paperdoll-only prod port
 - Author model=gpt-6.1-sol effort=ultra；Web 分支 fix/G8L-203-paperdoll-port，head caaeb0b8e177416db7369b702151567843cfae99，base 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。分支尚未推送，PR 尚未建立；本筆 clog 及 Linear 同文成功後接續正常 push、開 Web PR to main，不合併。
 - Production 快照 2026-10-15T14:32:20.141Z 僅移植紙娃娃尺寸／shadow／手機腳位，4 檔 stage；完整保留其他窗更新的 G8L-271 OFF 與 G8L-171 返回世界樹入口，無寵物設定、renderer、resolver 或 gacha 檔案增量。run/stage 為 E 槽實體候選的 junction 入口，E 容量 preflight PASS。正式換檔前由管家重新核對 manifest 的 prod-before SHA。
