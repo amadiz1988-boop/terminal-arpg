@@ -1,3 +1,7 @@
+## 2026-10-15 19:51:25 +08:00 G8L-274 PUSH START Web PR
+
+G8L-274: PUSH START open terminal-arpg RCA/regression PR against main from fix/G8L-274-supply-readback exact HEAD fcbd9ccf7aeaee68ede894df4a00cf73a437cdee. Pair Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/45 HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Fresh Claude Code CLI claude-sonnet-5-5 medium round 2 CLEAN; bounded source tests PASS, historical +180 remains UNKNOWN. Stop at PR CLEAN; no merge, production writes, DB writes, deploy or restart.
+
 ## 2026-10-15 19:50:46 +08:00 G8L-274 PUSH START Native PR
 
 G8L-274: PUSH START open Native PR against main from fix/G8L-274-afk-life-logging exact HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Claude Code CLI claude-sonnet-5-5 medium fresh hidden review 2 CLEAN; review 1 F1/F2 fixed minimally, F3-F6 NO_FIX; review 2 five findings NO_FIX, no required fixes. Tests 23 Native cases and 219 regression checks PASS. Source PR only; no merge, production writes, DB writes, deploy or restart.
