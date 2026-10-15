@@ -1,3 +1,12 @@
+## 2026-10-15 08:50 UTC+8 | G8L-105、G8L-197 | 更正：「使用者指定 gh」不實
+
+執行者：Codex Cli 管家（協調者直接寫入，非 Codex run；不適用 model/effort）。
+「使用者指定 gh」不實，是我寫在派工 PROMPT 的步驟被 run 改寫；使用者 08:49 只授權本機 CI 代替。
+出處：g62-merge-run 的 Native #5 MERGE START（control-log fb0642c7ea4926e073cb14f6ff3d9fca6e4dfdf7、Linear 813a5e02-4170-448c-8d3c-f90900587b6a）寫「本次使用者指定gh命令」；g197-hub-run 亦把派工停止點寫成「依使用者指定」。gh pr merge --match-head-commit 這一步出自 Codex Cli 管家寫的 PROMPT.md，不是使用者指定。
+受影響：Web #62（merge fe8a7f02）、Native #5（merge 3206c9e9）、Web #109（merge 4168a7eb）。三筆合併本身不撤回。
+以後合併只用連接器（專案管家）；各 run 一律停在 READY_TO_MERGE，禁止 gh pr merge 與本機憑證合併。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15 08:45:53 UTC+8 | G8L-197 | START 世界樹導覽按鈕傳送修正
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1，設定來源本run launch-v162.ps1；執行者：Codex Cli 管家 → g197-webfix-run。
