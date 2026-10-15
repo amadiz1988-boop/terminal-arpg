@@ -1,3 +1,6 @@
+## 2026-10-15T23:34:26.877+08:00 | G8L-257 | PUSH START g180-fix-run normal push to PR #180
+- G8L-257: PUSH START. Branch fix/G8L-257-adopt-web; new head fc0d182ed09ec8dfaea336277a817af17d042baa (= 25644214 + normal merge of origin/main 3618d686 + fix commit); remote 25644214 is ancestor -> fast-forward, no force, no rebase. Fixes: duplicated rollout-patch hunks removed (file now = origin/main), template LF restored (+79 real), public/og.png deleted, Eden gates kept at original <20 / <33 / <50 (專案管家 23:30; hunks now identity). vitest 305/305, structure budget PASS, lint clean. Fresh claude-sonnet-5-5 medium review VERDICT CLEAN (git apply --check vs pinned rAthena = deploy-time gate). No MERGE START (merge queue by another worker). Full timestamp 2026-10-15T23:34:26.877+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:34:16.870+08:00 | G8L-211 | MERGE START Web PR #185 head fc7eba02 (211-STAT Web: stat projection, parallel send, authoritative ACK)
 - Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (last DEPLOY RESULT G8L171-wtr-20261015-L 23:29). main 6dcc39f2. Inserted next per 專案管家 23:32.
 - CI substitute: GitHub hosted CI does not run (billing limit; jobs end with 0 steps). Local tests replace CI: affected 28 PASS/1 SKIP, npm test 305/305, lint/structure PASS; Sonnet claude-sonnet-5-5 medium CLEAN (head fc7eba02 per 專案管家 23:32). mergeable=true.
