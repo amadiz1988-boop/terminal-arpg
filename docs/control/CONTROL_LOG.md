@@ -1,3 +1,53 @@
+## 2026-10-15T19:59:52.193254+08:00 | G8L-231 | RESULT g231-recheck-run READY_TO_SWAP unchanged
+
+# G8L-231 recheck RESULT
+
+STATUS: READY_TO_SWAP
+
+判定：READY_TO_SWAP unchanged。四個 production 目標無漂移，沿用原 stage。
+
+核對時間：2026-10-15T19:59:52.076076+08:00
+
+Stage path: `E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2`
+
+Production root: `C:\Users\Administrator\ghost-island-production\ro-stack`
+
+清單來源：`C:\Users\Administrator\.codex\worktrees\g231-restage2-run\round2\manifest.json` 的四個 files。old-base 由 prod-snapshot 重算並核對原 manifest；current production 與 staged 均重新計算 SHA256。ABSENT 代表檔案不存在。
+
+| 檔案 | old-base SHA256 | current production SHA256 | staged SHA256 | 漂移 |
+|---|---|---|---|---|
+| ops/ro-stack/restart-map.ps1 | 820D80D5D55605E862D52F43BC4A02CBBA088ABBA48E15B5452E4BE4DCB592E0 | 820D80D5D55605E862D52F43BC4A02CBBA088ABBA48E15B5452E4BE4DCB592E0 | 2896A48A5496CD6CCC8EC1609AB63AF1587813E50B5CBCADC9B34964EEEDF19C | NO |
+| ops/ro-stack/restart-map.lib.ps1 | 3B84329077A69A6D4F84F3387833DE21E102EC984996F0FB3F19D84024F4F6D0 | 3B84329077A69A6D4F84F3387833DE21E102EC984996F0FB3F19D84024F4F6D0 | 63B89CB22412C0089243F7862B29BF4622806408BAA4156B24A3A4E9241865DE | NO |
+| ops/ro-stack/map-launcher.ps1 | 909BBBFE0EB9A6F067918C9FFC89B694667A0D4EF54B5CDB136180D3F1B8DFA0 | 909BBBFE0EB9A6F067918C9FFC89B694667A0D4EF54B5CDB136180D3F1B8DFA0 | 4F3E7B54CD1378305A6E0758C0E6DC7D0AB96292A305B2724BB26CEA1C549EC6 | NO |
+| ops/ro-stack/map-tcp-table.cs | ABSENT | ABSENT | 5C7132AD70228885A919AA60EDACA65DDEA5361B3BB13515139F140BB8ABBECF | NO |
+
+Drift list: []
+
+失敗檢查：[]
+
+額外支援檔：`stage/ops/ro-stack/tests/test-restart-map.ps1`，SHA256 `18560B13B330783237FAC6D4E7C84DE88192FFE4D3ECC0D161273B4363E24F4F`，符合原測試 hash。此檔屬測試支援，未列入四個部署目標。原 deltas、prod-snapshot、stage 全部 12 個檔案雜湊記錄於 initial-artifact-hashes.json 與 recheck.json。
+
+Review verdict: 沿用原審查處置 CLEAN；原 full review verdict 保持 FINDINGS。review model=claude-sonnet-5-5，effort=medium，fresh=true，hidden=true；full session=db3ef138-ba20-4996-b2e0-a5b372ee267c，closure session=a1c1f544-dda7-4d65-bef9-d8f31073bb7b。原審查報告、原始輸出及處置收據 SHA256 已重新核對。本次無新審查。
+
+| Finding | 處置 | 已記錄理由 |
+|---|---|---|
+| F1 | NO_FIX | 171B 的 DEPLOY RESULT 已閉合 launcher 909BBBFE 的來源，候選不需變更。 |
+| F2 | NO_FIX | cs、lib、restart/launcher 就位順序及 ABSENT 回復屬部署側事項，候選無缺陷。 |
+| O1 | RETURN_TO_USER | live native TCP、S4U 與停機秒數留部署 owner 確認，stage_blocker=false。 |
+| O2/O3/O4 | NO_FIX | 原處置記錄為 fail closed 取捨或既有設計，候選無功能缺陷。 |
+
+測試：沿用原 PowerShell parse 6/6 PASS、C# COMPILE_ONLY_PASS、restart-map mock 71/71 PASS MOCK_ONLY。原 validation、測試證據、四檔候選與測試來源 hash 均已核對。本次依無漂移分支保留原測試與審查，未重建 stage。
+
+263 item_db.yml 與 costume gacha_policy.json 未列於 231 manifest。launcher 的舊 base 已為 909BBBFE，本次讀回相同。核對限於 231 指定目標，不推論其他 production 檔案狀態。
+
+Author command: 本 run launch-v162.ps1 指定 gpt-6.1-sol effort=ultra；服務端模型未另量測。
+
+證據：本 run 的 recheck.json、initial-artifact-hashes.json、SCOPE.md、recheck.py；原證據 `C:\Users\Administrator\.codex\worktrees\g231-restage2-run\round2` 下 manifest.json、validation.json、final-audit.json、review-receipt.json、review-result.md、handoffdocs-answer.json、handoffdocs-receipt.json。
+
+Production writes=0；swap=0；deploy=0；restart=0；DB connections=0。原 stage 與 prior run 唯讀；本次沒有產品修改、產品 push 或 PR merge。LIVE_ACCEPTANCE=NOT_RUN；DOWNTIME_LT_30S=NOT_MEASURED。
+
+同步收據：delivery-receipt.json，clog RESULT 成功後再送 Linear 同文並讀回。此檔及 RESULT-clog.md 保留回報結果，完整 per-file hashes 以本表與 recheck.json 為準。
+
 ## 2026-10-15T19:57:19.4039368+08:00 | G8L-257 | NOTE: g231-recheck-run (clog 48badbe6) 與 g257-align-list-run (clog 4e85ec2b) 的 Linear START 於啟動後補寫，違反先 clog+Linear 再啟動順序；兩窗均唯讀/stage 無高風險步驟。
 
 ## 2026-10-15T19:56:55.777+08:00 | G8L-273 | MERGE RESULT Web PR #172 MERGED 1be86b95
