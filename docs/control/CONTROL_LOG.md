@@ -1,3 +1,14 @@
+## 2026-10-15T20:29:21.275362+08:00 | G8L-273 | NOTE standby-supply check
+
+G8L-273/G8L-274: NOTE 補給中判定與待機入口調查（專案管家 20:12）。唯讀；未改碼、未寫 DB、未部署、未重啟。
+A) #45+#174 修不好「補給中」：WONT_FIX。#45 只補 life event（AFK session、SUPPLY_STAGE_CHANGED、SUPPLY_RETURN_CONFIRMED）與 configure_supply_policy 先 export；#174 只有測試/文件。兩者都沒改 Native live_runtime_phase 或 web-observation（prod 67AB0980）。M1 世界樹補給（M1_FARM_SUPPLY_ACCEPTED，relocation leg=5）在 live_runtime_phase 落到 NAVIGATING，不在 supplyCyclePhases，也不在 farmRunningPhases，所以 supplyPhase=null、running=false，畫面顯示待機中。150120 picklog：20:04:52、20:10:23 在 g8l_hub 是低血自動蝴蝶翅膀撤退（BUTTERFLY_RETREAT＋DEATH 維護），不是補給；真正的補給在 20:08:44（S 501 +91 @g8l_hub）。persistent_life_event 在 19:55–20:20 對 150120 是 0 列（測試帳號排除）。修法要另開：Native 對 M1 補給的 relocation leg 輸出 SUPPLY，或 Web 把 NAVIGATING＋m1 補給 stage 對到 補給中。
+B) 停止鈕：#stop（角色自主）是 G8L-267 PR #159 用 SHOW_CHARACTER_AUTONOMY_BUTTON 刻意隱藏，不是藏測試按鈕時誤藏。150120 實測：
+- 彩虹橋飛城鎮（依斯魯得）：可用。stop_farm 20:21:11 → world_map_teleport 20:21:14，約 4 秒顯示待機中，玩家狩獵亮起。
+- 回世界樹（世界樹服務入口 service_enter 20:27:24）：可用。到 g8l_hub，顯示待機中，玩家狩獵亮起。另外沒有名為「回世界樹」的獨立按鈕。
+- 蝴蝶翅膀（道具雙擊，use_item 20:18:41）：BUG。角色傳到 g8l_hub，Native AUTO_FARM_MAP_EXIT action=STOP_FARM 只呼叫 stop_farm_runtime（不改 record.agent_mode），state/live 仍是 agent_mode=AUTO_FARM、runtime_phase=AUTO_FARM、revision 182。畫面停在掛機中，玩家狩獵 disabled，停止鈕又被隱藏，角色卡住，要等其他動作（飛城鎮）才解開。Web 對 602 也沒有像城鎮傳送那樣先送 stop_farm。
+- 另外：待機中在城鎮按玩家狩獵只送了 configure_supply_policy（20:23:34），沒有 start_farm，也沒有任何畫面回饋。要從彩虹橋選野外「設定掛機地圖」才會重新開始掛機（20:26:17/19）。
+截圖：box /workspace/g-standby-check/（wing-*、town-*、tree-*、farm-*、restart-*；桌機 1280、手機 390）。150120 目前在 g8l_hub 待機中。
+
 ## 2026-10-15T20:28:43.394598+08:00 | G8L-274 | START g-combo-testfix-run
 
 G8L-274/G8L-171: START g-combo-testfix-run. Minimal test-only fixes on existing Native PR branches, no product logic changes. B1: PR #45 fix/G8L-274-afk-life-logging, test-combat-observation-sql.py fixture accepts start_life_session returning bool. B2: PR #46 fix/G8L-171-gacha-policy-to-main, test-gacha-native.cpp:299 expects costume machines enabled per policy. Run affected tests + full 17-test combo local suite. Review claude-sonnet-5-5 medium. PUSH START (clog+Linear) before each normal push; no force, no rebase, no merge, no deploy.
