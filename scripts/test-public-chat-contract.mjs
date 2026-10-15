@@ -5,6 +5,7 @@ import {
   enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, parsePublicChatReceipt,
   publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 
 // G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
 let checks = 0;
@@ -336,6 +337,7 @@ const socialRoute = (method, env) => {
   const forbidden = (n) => () => { env.legacy.push(n); throw new Error('legacy path used: ' + n); };
   const deps = { url: new URL('http://x/api/social?cursor=c1'), request: { method }, response: {}, account: env.account,
     json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
+    readSocialFeed, sql: async () => '', decodeHexText: (h) => h, // G8L-245
     readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
     readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
@@ -350,7 +352,7 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
   assert.equal(out.status, 200);
   assert.deepEqual(env.feedArgs, [account, 'c1']);
   assert.deepEqual(out.payload.capabilities, { publicText: { outbound: true, inbound: true, reason: null },
-    partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
+    systemText: { outbound: false, inbound: true, reason: null }, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
@@ -374,7 +376,7 @@ await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
 await check('route_and_queue_source_contract', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
     .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readPublicChatFeed\(account, url\.searchParams\.get\('cursor'\)\)/);
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\)/);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
   assert.match(get, /privateText: capability\.whisper,/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);

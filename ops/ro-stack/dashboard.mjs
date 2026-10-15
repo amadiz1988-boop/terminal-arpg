@@ -29,6 +29,7 @@ import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
+import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -8105,8 +8106,7 @@ async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
   const publicCapability = await readPublicChatCapability(account);
-  const channelCapability = request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : null;
-  const capability = channelCapability ? { ...publicCapability, ...channelCapability } : publicCapability;
+  const capability = { ...publicCapability, ...(request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : null) };
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
@@ -12781,7 +12781,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readPublicChatFeed(account, url.searchParams.get('cursor')),
+        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }), // G8L-245: + system feed
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12794,6 +12794,7 @@ async function handleDashboardRequest(request, response) {
         socialRevision,
         capabilities: {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
+          systemText: feed.systemText,
           partyText: capability.party,
           privateText: capability.whisper,
           emotion: false,
