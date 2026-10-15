@@ -1,3 +1,12 @@
+## 2026-10-15T16:39:07+08:00 MERGE START G8L-251 Web PR #160 BG recipients contract doc
+- model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:39:07+08:00。審查 model=claude-sonnet-5-5 effort=medium fresh-context，Claude Code session 17a45943-368d-492f-8cc5-f24e0f9ed26e，VERDICT: CLEAN，exit 0，modelUsage 僅 claude-sonnet-5-5；四項補充 finding 皆 NO_FIX 並附理由。
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/160，base main 3548b5900c297058862526686abed36bcf54f3f7，head 6b498c671465ea7bcac60d889bc8d06fd54515f5，branch docs/G8L-251-bg-recipients。
+- 僅 docs/RO_CHAT_CHANNEL_AND_VOICE.md 新增 11 行：pa-guild-chat-v1 遠端 BG 成員列入 recipients，但接收端 GUILD_NOBG 不送達；本地 BG 排除、relay／公會資料邊界及回條非逐一送達確認。來源固定 Native #37 e0469db126bfed91d8029513d68ff754c60b62da。
+- git diff --check、pinned 合約／原始碼／連結核對、main merge-tree PASS。review 證據 stage/REVIEW.md 與 stage/review-receipt.json；Online CI 不作 gate。Native build／實機送達／Browser NOT_RUN。
+- PUSH START clog 8348ea9cca3c569f3304726ef6e56e1e590d40ec 與 Linear 7954dc9a-3640-4b78-8966-89a29ee0449c 均先完成；任務分支僅 push 1 次，exit 0，遠端 refs/heads/docs/G8L-251-bg-recipients 已讀回相同 head；PR 已開且 head／單檔／11 行已由 GitHub connector 核對。
+- READY_TO_MERGE，待專案管家合併。本窗完成本條 clog 推送後同文同步 Linear，再完成 g251-contract-doc-run/RESULT.md 即停止；未合併 main、未刪分支、無 force push／rebase。
+- Production 未接觸，無程式變更、部署、正式檔案寫入、服務重啟、DB 或 GM 操作。START clog b88508298d9152f2b9847db771cf4e48f32fde7b，Linear 8f84f4fb-1a7d-44de-a3d9-a9a9f3919a0a。
+
 ## 2026-10-15T16:37:33+08:00 | G8L-270 | START g270-remove-claim-player-control
 使用者 16:36：掛機一律由伺服器執行，沒有「玩家控制」模式。專案管家核准，排在 G8L-268 之前。1) Web 移除 #canaryClaim 按鈕、actCanary('claim_agent') handler 與所有「玩家控制」／「指定掛機」用語。2) 動 claim_agent／canary 後端前先 grep Web、Native（main e57b8b82）、測試 harness、驗收腳本（含 Codex jobtest_）的依賴；有依賴則保留後端只移 UI 並列出，無依賴則同 PR 移除。分支 fix/G8L-270-remove-claim-player-control 自 Web main 3548b590。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行（patch prod 自身副本，不與 Codex 211 重疊）。未碰正式機目錄、3307、8788、/api/health、憑證。
 
