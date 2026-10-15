@@ -1,3 +1,13 @@
+## 2026-10-15T22:25:59.800+08:00 | G8L-171 | RESULT g177-review-run Web PR #177 review CHANGES_REQUESTED
+G8L-171: RESULT g177-review-run。Closes START bd68fa4e。claude-sonnet-5-5 medium（Claude Code CLI，session a77520e0，exit 0，5 turns，只讀碼未跑測試）審 #177 head f31742d30ba0fecf7fa38bb64bf063180fb0c66a vs 05ecaef9：VERDICT CHANGES_REQUESTED（審查未標嚴重度，以下分級由管家依內容標註）。
+- F1 HIGH：iosxHoldRepeat（poc/gacha-v1/app.js:422）每次按壓重建按鈕且 repeat timer 未停止，點一下 +/− 可能自己一路跑到上限或 0。
+- F2 MEDIUM：redeemBatch 的重讀快照與重新對應卡片不在 try/catch 內；refresh 失敗會變成 unhandled rejection 且沒有結果訊息，即使前面幾筆已兌換。
+- F3 MEDIUM：liveTransaction 提早 return 時未更新 transactionMessage，redeemBatch 會拿舊訊息當停止原因。
+- F4 MEDIUM：測試把 renderExchangeIOS 換成 stub，新分割畫面與 hold-repeat 無覆蓋；PR 未附瀏覽器 UI 實測／玩家體驗量測（DoD 要求）。
+- F5 LOW：卡片列可 focus 但沒有 Enter/Space 處理，鍵盤無法選卡（舊版有）。
+- 無問題：依 itemId＋itemIdentity 重新對應格位、第一筆失敗即停。
+需原作者（Claude Opus，Web gacha）修正後重新審查；本窗不改碼。另須在 #178 合併後 rebase 到新 main。worktree 無改動。不寫 MERGE START。
+
 ## 2026-10-15T22:24:40.700+08:00 | G8L-271 | PLAN 22:21 中控裁示（狀態回退、驗收規則、拍賣順序、dashboard 崩潰子項）
 
 G8L-271: PLAN 依專案管家 22:21 裁示，不開新卡。(1) dashboard 崩潰（DB pool 滿、reconcileDeferredFarmRestores 計時器未接錯、崩潰不自動重啟）列為 G8L-271 子項，高優先：接住錯誤、調整 pool 佇列、崩潰後自動重啟；驗收＝模擬 pool 滿載程序不退出＋模擬程序結束 1 分鐘內自動回來。作者 gpt-6.1-sol ultra（v162 Codex），審查 claude-sonnet-5-5 medium；開窗前另寫 START。目前 9 個 Codex 視窗執行中（上限 7），待空出名額才開窗。(2) G8L-184 正式驗收入口 23:15 前完成；之前驗收以瀏覽器走真實玩家路徑，結果註明「正式工具待補」。(3) G8L-203、G8L-271、G8L-112、G8L-105 由 Done 改回 In Progress，正式機以測試工具驗收 PASS 後才可再標 Done。G8L-203 紙娃娃與 G8L-201 彈窗排單項部署，誰先準備好誰先上。(4) 拍賣順序：Native #42 併入 Native combo 版本部署，同時設好素材與 G8L_AUCTION_ASSET_ROOT → Web #179 → 正式機端到端完整驗收。(5) G8L-271 寵物玩家畫面驗收補交中（/workspace/g271-accept 不存在，需重做）。Full timestamp 2026-10-15T22:24:40.700+08:00 (Asia/Taipei)。
