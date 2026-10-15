@@ -1,3 +1,9 @@
+## 2026-10-15T18:55:12.374+08:00 | G8L-112 | START g112-auction-native-run: auction Native defect (service_enter invalid_payload / service_auction_list QUEUED on post-171 map-server)
+- G8L-112: START. Card number G8L-112: tracked under G8L-112 because no new Linear card could be created (free issue limit, HTTP 400; CARD OPEN 30a15d10, blocked NOTE 5570fe92). Moves to its own card when Linear has room. Branch names carry G8L-112.
+- Window: C:\Users\Administrator\.codex\worktrees\g112-auction-native-run, model=claude-sonnet-5-5 effort=medium, hidden, detached via Win32_Process Create with per-run launch-v162.ps1 copy. Full timestamp 2026-10-15T18:55:12.374+08:00.
+- Brief: read-only investigation first (prod map-server.exe 40095eac build source, dashboard command payload, command rows addca1bb / 9fd6be4e read-only, map logs); if cause found, fix, stage on prod's own copy, fresh Sonnet review, stop at READY_TO_SWAP. If char 150121 gets listings later, record and confirm during acceptance.
+- No prod writes, restart, deploy or DB writes. No push to main, force push, rebase or gh pr merge.
+
 ## 2026-10-15T18:54:33.742+08:00 | G8L-171 | DEPLOY RESULT G8L171-switch-20261015-B: SUCCESS (gacha switch live; graceful map restart, dashboard untouched)
 - G8L-171: DEPLOY RESULT. Closes DEPLOY START clog 853fd641 / Linear ccd38d27 (18:49:19.539). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:54:33.742+08:00. main unfrozen.
 - Backup confirmed before swap: prev\ops\ro-stack\map-launcher.ps1 = 2F945EAD (125 lines readable).
