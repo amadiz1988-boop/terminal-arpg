@@ -1,3 +1,7 @@
+## 2026-10-16 06:43:55 (UTC+8) G8L-257 RESULT unquarantine 150103/150104 REJECTED (no change)
+
+06:43:12 150103 and 06:43:15 150104: recover_quarantined_to_idle -> result REJECTED, HTTP 409, error NOT_QUARANTINED (requestIds 48f7e842..., 79193e82...; output in E:\codex-task-data\deploys\G8L257-unq150103-104). Cause: dashboard/admin-quarantine-recovery.mjs:104 requires ownership_state='QUARANTINED' AND runtime_state='QUARANTINED'. These rows are ownership QUARANTINED but runtime ACTIVE (err AUTH_SESSION_LOST, agent_mode PERSISTENT_IDLE, online=0), a mixed state, so the Admin path refuses. 150111 at 03:50 had passed this check. SELECT after: both unchanged (QUARANTINED/ACTIVE/AUTH_SESSION_LOST, offline). Nothing else attempted; no DB writes. Names stay at 23 chars.
+
 ## 2026-10-16 06:42:45 (UTC+8) G8L-257 START unquarantine 150103/150104
 
 專案管家 06:41: keep the new 23-character names; lift the quarantine with the same path as 150111: developer-admin-action.mjs recover_quarantined_to_idle (Admin POST quarantine-recovery). No direct persistent_agent_state write; no other characters. Both is_test=1. Read-only preflight passed for both (SERVER_AGENT/QUARANTINED/ACTIVE). One character at a time; verify by char_id with SELECT only.
