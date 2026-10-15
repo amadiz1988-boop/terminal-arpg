@@ -58,6 +58,43 @@ const worldTreeDom = () => fakeDom([
 ]);
 const memory = () => { const map = new Map();
   return {map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k)}; };
+
+test('automatic return only settles takeover from confirmed teleport and coherent newer live revision', async () => {
+  for (const interim of [
+    {command:{status:'QUEUED'}, revision:9, liveRevision:9, fresh:true},
+    {command:{status:'CONFIRMED'}, revision:9, liveRevision:9, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:8, liveRevision:8, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:7, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:9, fresh:false},
+  ]) {
+    const lock = createTeleportLock({root:worldTreeDom()}), storage = memory();
+    let waited = false, visible = false, reads = 0, posts = 0;
+    const back = createHubReturn({lock, storage, commandPollMs:0,
+      newId:() => '123e4567-e89b-42d3-a456-426614174000',
+      overlay:{show() { visible = true; }, hide() { visible = false; }},
+      wait:async () => {
+        assert.equal(lock.held, true);
+        assert.equal(visible, true);
+        assert.equal(storage.map.size, 1);
+        assert.equal(waited, false, 'one bounded wait before coherent takeover');
+        waited = true;
+      },
+      request:async (path) => {
+        if (path === '/api/world-map-teleport') { posts++; return {command:{commandId:'c1'}}; }
+        if (path.includes('/ownership/commands/'))
+          return {command:waited ? {status:'CONFIRMED', resultingRevision:8} : interim.command};
+        if (++reads === 1) return {liveStatus:{fresh:true, map:'prontera'}};
+        return {revision:waited ? 9 : interim.revision, agentMode:'PERSISTENT_IDLE',
+          liveStatus:{fresh:waited || interim.fresh, map:'payon', revision:waited ? 9 : interim.liveRevision}};
+      }});
+    assert.equal((await back.run(2, {preservePendingTeleport:true})).status, 'SUPERSEDED');
+    assert.equal(waited, true, JSON.stringify(interim));
+    assert.equal(lock.held, false);
+    assert.equal(visible, false);
+    assert.equal(storage.map.size, 0);
+    assert.equal(posts, 1);
+  }
+});
 const CHAR = 150069;
 const AWAY = {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'};
 const HUB_IDLE = {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'};

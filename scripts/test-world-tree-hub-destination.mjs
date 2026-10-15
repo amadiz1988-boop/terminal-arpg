@@ -34,7 +34,7 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
   const commands = [], commandRows = new Map(), account = { accountId: 1, characterId: 2 };
   let marker = null, revision = 7, waits = 0;
   const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
-    liveStatus: { fresh: true, map: currentMap } });
+    liveStatus: { fresh: true, map: currentMap, revision } });
   const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
     teleportStepCommandId, randomUUID, worldMapTeleportDecision, worldMapTeleportCost,
     farmOperations: createFarmOperationLifecycle(), playerWorldMapProjection: projection,
@@ -69,6 +69,7 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
   const handler = runInNewContext(`${availability}\n${queue}\n(async (request, response, url, account) => {${route}})`, context,
     { timeout: 1000 });
   if (expose) return { context, commands, commandRows, account, marker: () => marker,
+    setController: (map, nextRevision) => { currentMap = map; revision = nextRevision; },
     post: body => handler({ method: 'POST', body }, {}, { pathname: '/api/world-map-teleport' }, account) };
   try {
     return { ...await handler({ method: 'POST' }, {}, { pathname: '/api/world-map-teleport' }, account), commands };
@@ -326,3 +327,74 @@ await admissionInterleaving(false);
 await admissionInterleaving(true);
 console.log(JSON.stringify({result:'PASS', admissionInterleavings:2,
   automatic:'409 WORLD_MAP_BUSY', manual:'PAYON_QUEUED_AFTER_STOP'}));
+
+// Restart window: the durable request survives before recovery rebuilds the in-memory relocation.
+{
+  const server = await post({expose:true});
+  const {context, account} = server;
+  context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
+  runInNewContext("playerWorldMapAvailability = async () => ({towns: ['payon', 'g8l_hub'].map(map => ({map, buttonState:'AVAILABLE', cost:0, cooldownSeconds:0}))})", context);
+  const manualId = randomUUID(), autoId = randomUUID();
+  assert.equal((await server.post({mapId:'payon', requestId:manualId})).statusCode, 202);
+  const marker = JSON.stringify(server.marker());
+  context.pendingRelocations.clear();
+  context.farmOperations = createFarmOperationLifecycle();
+  runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  let cancels = 0;
+  const cancel = context.farmOperations.cancel;
+  context.farmOperations.cancel = (...args) => { cancels++; return cancel(...args); };
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true}),
+    error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
+  assert.equal(cancels, 0);
+  assert.equal(JSON.stringify(server.marker()), marker);
+  assert.equal(server.commands.length, 1);
+  assert.equal(server.commandRows.get(manualId).status, 'QUEUED');
+  assert.equal(server.commandRows.has(autoId), false);
+  assert.equal((await server.post({mapId:'payon', requestId:manualId})).statusCode, 202);
+  assert.equal(server.commands.length, 1, 'same request replay preserves its original command');
+}
+console.log(JSON.stringify({result:'PASS', restartWindow:'DURABLE_MARKER_PRESERVED'}));
+
+// A confirms at hub, then B completes a newer explicit destination before A reads its position.
+{
+  const server = await post({expose:true});
+  const {context} = server;
+  context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
+  runInNewContext("playerWorldMapAvailability = async () => ({towns: ['payon', 'g8l_hub'].map(map => ({map, buttonState:'AVAILABLE', cost:0, cooldownSeconds:0}))})", context);
+  const root = {addEventListener() {}, querySelectorAll:() => []};
+  const lock = createTeleportLock({root}), storage = new Map();
+  let visible = false, reads = 0, posts = 0;
+  const tab = createHubReturn({lock, newId:randomUUID,
+    overlay:{show() { visible = true; }, hide() { visible = false; }},
+    storage:{getItem:k => storage.get(k) ?? null, setItem:(k,v) => storage.set(k,v), removeItem:k => storage.delete(k)},
+    wait:async () => { throw Error('superseded return must settle without another wait'); },
+    request:async (url, options) => {
+      if (url.endsWith('/controller')) {
+        if (++reads === 1) return context.readCharacterControllerStatus();
+        assert.equal(visible, true);
+        assert.equal(lock.held, true);
+        server.setController('g8l_hub', 8);
+        assert.equal((await server.post({mapId:'payon', requestId:randomUUID()})).statusCode, 202);
+        Object.assign(server.commands.at(-1), {status:'CONFIRMED', resultingRevision:9});
+        server.setController('payon', 9);
+        return context.readCharacterControllerStatus();
+      }
+      if (url === '/api/world-map-teleport') {
+        posts++;
+        const result = await server.post(JSON.parse(options.body));
+        Object.assign(result.body.command, {status:'CONFIRMED', resultingRevision:8});
+        return result.body;
+      }
+      return {command:server.commandRows.get(url.split('/').at(-1))};
+    }});
+  assert.equal((await tab.run(2, {preservePendingTeleport:true})).status, 'SUPERSEDED');
+  assert.equal(visible, false);
+  assert.equal(lock.held, false);
+  assert.equal(tab.busy, false);
+  assert.equal(storage.size, 0);
+  assert.equal(posts, 1, 'old tab never resends A');
+  assert.equal(server.commands.length, 2);
+  assert.ok(server.commands.every(command => command.status === 'CONFIRMED'));
+  assert.equal(server.marker().targetMap, 'payon');
+}
+console.log(JSON.stringify({result:'PASS', newestTab:'TAKEOVER_RELEASES_OLD_TAB'}));

@@ -3812,9 +3812,9 @@ function teleportStepCommand(account, charId, requestId, step) {
 // Keep a cancelled marker on timeout: background recovery must not revive it.
 async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
   const charId = Number(account.characterId);
-  const refusePending = () => {
+  const refusePending = (durable = null) => {
     // After preparation, the count includes this request; another admission belongs to manual travel.
-    if (preservePendingTeleport && (pendingRelocations.has(charId) || relocationRequests.has(charId) ||
+    if (preservePendingTeleport && (durable || pendingRelocations.has(charId) || relocationRequests.has(charId) ||
         (manualRainbowAdmissions.get(charId) ?? 0) > 1))
       throw new HttpError(409, 'WORLD_MAP_BUSY');
   };
@@ -3843,8 +3843,13 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     const admitted = await readAgentStateRow(charId);
     if (admitted?.revision !== expectedRevision) throw new HttpError(409, 'stale_revision');
   }
+  const durable = await readPersistedRelocation(account.accountId);
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
-    ? await readPersistedRelocation(account.accountId) : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
+    ? durable : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
+  // Recovery may not yet have rebuilt pendingRelocations. Keep another durable intent intact,
+  // including its STOPPING marker; a bare cancellation and this request's replay remain usable.
+  refusePending(!replay && (!durable?.characterId || durable.characterId === charId) &&
+    (!durable?.cancelled || durable.manualIntent) ? durable : null);
   const intentId = manualIntent.intentId;
   // The same press after a restart: its cancel already ran, and its first stop may already exist.
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
