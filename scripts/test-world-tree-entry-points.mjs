@@ -111,7 +111,7 @@ function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = 
   const session = new ServiceEntrySession({ request, storage, attempts, wait: async () => { waits++; },
     update: (state, detail) => events.push(state === 'ERROR' ? `ERROR:${detail}` : state) });
   const play = async () => { events.push('FILM_START'); await Promise.resolve(); events.push('FILM_END'); return 'ended'; };
-  // The view passes the already-rendered controller as hint (window.getServiceEntryController).
+  // The controller hint is passed directly to the session; the Web view no longer supplies one.
   const enter = () => session.enter('MERCHANT', CHAR, play, { controllerHint: controller() });
   return { session, events, play, enter, waits: () => waits };
 }
