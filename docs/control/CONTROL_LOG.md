@@ -1,3 +1,8 @@
+## 2026-10-15T10:54:48+08:00 MERGE START G8L-218 Web PR #118 (terminal-arpg), head bd8b830d8032fa5ecb170630521e660e8d440a0b, base abcd4556 (main now 75e17d4d). Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: fix/G8L-218-clear-stale-lock (ro-stack.ps1 clear-stale-lock). Author: claude-sonnet-5-5 medium. Review: fresh context claude-sonnet-5-5 medium, VERDICT CLEAN (3 Low). Local CI: test-clear-stale-lock 6/6, test-restart-map 58, test-map-console-mock 12, vitest 226 PASS, oxlint PASS, tsc PASS, structure budget PASS; GitHub CI not executed.
+- Deliberately open together with the G8L-201 PR #119 MERGE START; 專案管家 merges sequentially: #119 first, then #118.
+- Note: the earlier G8L-218 records had the Linear comment posted before the CONTROL_LOG entry; fixed going forward (log first, then Linear). Record by Grok Bot executor subagent (default effort).
+
 ## 2026-10-15 10:54 +08:00 | G8L-211 | START Web 新 head 推送與獨立複審
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1 依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
