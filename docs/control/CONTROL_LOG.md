@@ -1,3 +1,7 @@
+## 2026-10-16T00:20:33.769+08:00 | G8L-222 | START rv-native-14 review Native #14 ba3f2e32
+
+G8L-222: START rv-native-14。審查 Native #14 head ba3f2e32（merge main 2484e10 後）。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，read-only，隱藏視窗，只審不改。另以隱藏 PowerShell 跑 相關測試（不要求建置）。不 merge、不 push、不部署。Time: 2026-10-16T00:20:33.769+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:20:16.305+08:00 | G8L-202 | START rv-native-8 review Native #8 fe5be0b7
 
 G8L-202: START rv-native-8。審查 Native #8 head fe5be0b7（merge main 2484e10 後）。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，read-only，隱藏視窗，只審不改。另以隱藏 PowerShell 跑 完整 rAthena.sln Release x64 建置（tools/native-build/native-build.ps1，含 map-server 連結）＋相關測試。不 merge、不 push、不部署。Time: 2026-10-16T00:20:16.305+08:00 (Asia/Taipei)。
