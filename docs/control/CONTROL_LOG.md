@@ -1,3 +1,8 @@
+## 2026-10-15T13:13:35+08:00 START G8L-231 g231-deploy-run
+- After PR #133 (MERGE START af21ba30) is merged: single-item deploy of only restart-map.ps1, restart-map.lib.ps1, map-launcher.ps1, map-tcp-table.cs. Then measure stop->ready incl. exe swap and old-PID-exit->MAP_READY, both must be under 30s.
+- Must not overlap the g197-A, G8L-211 or gacha restarts (order: g197 A, then 211, then the rest); coordinate via the other runs' RESULT/STATUS files.
+- v162 sol ultra, serena off, hidden. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:13:27+08:00 START G8L-211 g211-deploy-run (top priority, user 13:06)
 - PR #120 head d4802776 is NOT mergeable: local merge-tree vs Web main e247ac0d conflicts in docs/debugging/debug-tool-registry.json (main c0eac2a G8L-255 #131 vs PR 3c47c9a/a2beaf0). GitHub mergeable=unknown.
 - Plan: measure baseline now with 150111 (8 items x A/B segments, medians, per g211-merge-main-run DECISIONS 13:06/13:08); merge latest main into fix/G8L-211-fallback-poll-floor (normal push, separate START before push), local CI, fresh-context review to CLEAN, MERGE START; after 專案管家 merges, single-item deploy after g197 A and before gacha/g231; re-measure; before/after table in RESULT.md.
