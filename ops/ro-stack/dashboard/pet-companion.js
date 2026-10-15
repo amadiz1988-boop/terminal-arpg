@@ -46,6 +46,9 @@
   let resting = false;
   let reactionTimer = 0;
   let messageTimer = 0;
+  // G8L-203: the system setting 「顯示寵物」 (pet_companion_enabled) owns visibility.
+  const settings = window.PetCompanionSettings;
+  let enabled = settings?.read?.().pet_companion_enabled !== false;
 
   function clamp(value, minimum, maximum) {
     return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
@@ -250,7 +253,7 @@
   }
 
   function follow(fastScroll = false) {
-    if (game.classList.contains('hidden')) return;
+    if (!enabled || game.classList.contains('hidden')) return;
     const anchor = activeAnchor();
     if (!anchor) return;
     const target = safeTarget(anchor);
@@ -391,6 +394,25 @@
     subtree: true,
   });
 
+  function applyEnabled(next) {
+    enabled = next !== false;
+    layer.hidden = !enabled;
+    layer.dataset.petEnabled = String(enabled);
+    if (enabled) {
+      requestAnimationFrame(() => follow(false));
+      return;
+    }
+    stopMovement();
+    clearTimeout(reactionTimer);
+    clearTimeout(messageTimer);
+    message.hidden = true;
+    message.textContent = '';
+  }
+  addEventListener(
+    settings?.changeEvent ?? 'petcompanion:settingschange',
+    (event) => applyEnabled(event.detail?.settings?.pet_companion_enabled),
+  );
+
   setInterval(updateInactivity, 1000);
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     window.__petCompanionTest = Object.freeze({
@@ -403,5 +425,5 @@
       },
     });
   }
-  requestAnimationFrame(() => follow(false));
+  applyEnabled(enabled);
 })();
