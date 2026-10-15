@@ -1,3 +1,6 @@
+## 2026-10-15T15:32:54+08:00 MERGE RESULT G8L-251 Web PR #148 (terminal-arpg) guild chat
+- MERGED as 4a3c9307. Per 專案管家. Closes MERGE START 54b1a804; review CLEAN 28c1217d. Not deployed. Native cross-map guild delivery continues separately (a6523560). Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:32:39+08:00 MERGE RESULT G8L-239 Native PR #36 emote receipt
 - MERGED as 5e00ddb4 (Native main now 5e00ddb). Per 專案管家. Closes MERGE START de141b5c; review CLEAN 5f487572 (H0/M0/L3), L1 follow-up 36cde242. Not deployed. Runner: Grok Bot executor subagent.
 
