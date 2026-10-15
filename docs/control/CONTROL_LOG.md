@@ -1,3 +1,18 @@
+## 2026-10-15 09:00:14 UTC+8 | G8L-197 | RESULT 世界樹按鈕來源CLEAN，交READY_TO_MERGE，CI阻擋保留
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1，依launch-v162.ps1；執行者：Codex Cli 管家 → g197-webfix-run。
+STATUS=READY_TO_MERGE（來源交件）；MERGE_ELIGIBILITY=BLOCKED_BY_LOCAL_CI_ADDITIONAL_FAILURE_AND_HOSTED_FAILURE。PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/111；branch=fix/G8L-197-world-tree-button；HEAD=a1f9188e428c67fd6e99fa27e1b56ba0e8773229；BASE=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f。產品普通push及遠端SHA核對完成，未推送產品提交0。未合併、未部署、未重啟。
+修正五檔90新增／3刪除，runtime只加世界樹導覽listener兩行及module快取版一行。世界樹導覽與獨立回程共用press、createHubReturn、teleportLock及request ID；沿用既有/api/world-map-teleport的g8l_hub 19,16零費用零冷卻，app.js同步開啟功能面板，補給及掛機戰鬥不阻擋，連按不新增排程。
+舊來源實際重現導覽0次POST，預期1次；修後目的地／路由6情境與按鈕5情境PASS。服務接線94/94、傳送鎖23/23 PASS。fresh-context exact-head獨立reviewer thread=01a13d0a-18e2-72b2-88ab-778b25e0f1ee，SOURCE_REVIEW=CLEAN、範圍內finding0；INDEPENDENT_REVIEW.md SHA256=b2a295a23cfcffe71c4da1ad0cdecbacbb908783c7f7fc3b0163ef888c85ef6a。review保留CI未通過狀態，未假報全綠。
+完整本機CI於同checkout、相同dependencies及Node24.12.0對固定main執行，npm ci exit0。兩邊unit225、Player tooling63、gacha31PASS/1SKIP、lint/types/structure/planner/entrypoint/projection/teleport/teleport-lock PASS。main兩次KRM均653PASS/1FAIL/2SKIP；head兩次均652/2/2。共同token-port hash失敗以外，head額外payload-recovery KRM_EXECUTOR_BUSY；測試及krm-durable-record.mjs的base/head blob各自相同，單檔在兩種Temp環境均9/9PASS，額外整套失敗原因【資料不足，無法確認】。NEW_FAILURES=1、LOCAL_CI_BASELINE_PARITY=NO、ALL_LOCAL_CHECKS_PASS=NO。availability-route兩邊同第165行舊斷言及exit3221226505，stderr位元一致。全部首輪、單檔與整套重播保留，未放寬或略過測試。最後已恢復產品分支及exact head，未另開worktree。
+Hosted CI 38662318371 failure，job無steps/logs、check output無summary；原因【資料不足，無法確認】。連接器annotation端點不支援，未繞過或使用本機GitHub API憑證；未啟用付費工具。CI額外差異處置RETURN_TO_USER，由專案管家路由KRM owner，正式merge gate仍阻擋。
+暫存補丁E:/codex-task-data/g197-hub-deploy已更新file-list.json及buttonFix PR/head來源。正式目前7檔before及staged hashes在開始與最終均7/7一致；只更新staged index.html快取版及world-tree-return.mjs兩行，其餘5檔bytes保持，原PR109六檔部署集合及原樣dashboard參考保留。index SHA256=72fa215b136823c2d500a62a33df83914343a28b6d12033f89c37131603372de；return module SHA256=0a129b3a43bc6344678e69483eb0b10fbefe3898281b9b46dc4095c34e2003e7。208 imports、119 source檔解析與5個mjs語法PASS；正式app.js搭配staged同11情境PASS。沒有以main整檔覆蓋正式index/app，沒有執行Dashboard頂層SQL或另起server。
+Production檔案僅唯讀hash／source／import解析，寫入0、DB操作0、停止／重啟0。Browser、Native抵達與Zeny讀回、Live Player及部署驗收NOT_RUN；首頁載入、API p50/p95、操作反應、long task／掉幀NOT_MEASURED。暫存維持STAGED_NOT_DEPLOYED。
+START control-log=c53fd35a35f064c22e1feca016c5bb734a84df70，Linear=ec8b34a9-d826-45d3-a314-04bb0f98ee94，同文核讀PASS且先於產品push。本筆RESULT自身commit/push與Linear同步尚未執行，完成後收據補RESULT.md，不遞迴新增回報。
+報告C:/Users/Administrator/.codex/worktrees/g197-webfix-run/RESULT.md及E:/codex-task-data/g197-webfix-run/RESULT.md；證據位於同run ci-output，含comparison-first.json、comparison.json、main-final、head-final、main-krm-retry、head-krm-retry、INDEPENDENT_REVIEW.md、stage-button-only.diff與stage-final-readback.json。debug registry/report checker PASS，最終收據補齊後重算report摘要及--final。
+本run產品分支1條，全專案活動分支數未確認；scripts/__pycache__/與tsconfig.tsbuildinfo為CI產物，保留且未提交。未force push、未直推main、未改保護／auto-review／transaction／lease／Production control、未操作PR #104、未讀DB憑證或server conf、未終止他人程序。自啟CI隱藏並自然結束，reviewer已關閉。
+下一步：專案管家處理CI額外差異與Hosted gate後，核對PR #111完整head與獨立來源CLEAN，以連接器合併。本執行者依派工停止於READY_TO_MERGE來源交件點，合併資格保持BLOCKED；遊戲內容待決策無。
+
 ## 2026-10-15T09:00:06+08:00 START G8L-171 option (a) 08:58 decisions: costume check, index.html, flag-on throwaway draw/redeem
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden.
 - 專案管家 decisions at 08:58 +08:00:
