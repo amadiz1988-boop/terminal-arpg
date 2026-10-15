@@ -1,3 +1,7 @@
+## 2026-10-15T18:18:52+08:00 | G8L-211 | START latency before/after measurement (push vs polling)
+- Claude Cli 管家; worker claude-sonnet-5-5 effort=medium (hidden WMI, --strict-mcp-config, < NUL); dir E:\codex-task-data\g211-latency
+- Scope: read-only. Before = 211 stage/review baseline or pre-211 polling interval; After = prod log / event timestamps since 2026-10-15T17:03:31+08:00. No prod file change, no DB 3307, no 8788, no /api/health, no login, no credentials.
+
 ## 2026-10-15T18:18:34.705+08:00 | G8L-269 | START 世界樹小地圖重做設計（Yggdrasil 黑白點陣，2–3 方案＋桌機/手機原尺寸截圖），不開 PR、不推 main
 - 授權：專案管家 18:17（使用者要求，UI 設計）。G8L 免費版卡數上限，記在 G8L-269，不開新卡。
 - 模型：設計 model=claude-opus-5-5 effort=medium；紀錄 Grok Bot executor。完整時間 2026-10-15T18:18:34.705+08:00。
