@@ -1,3 +1,10 @@
+## 2026-10-15T17:55:27.025+08:00 | G8L-105 | START restage2 combat-log Zeny: ABSENT 13 paths + 5 KRM + contract from main (#62) whole; DDL MONSTER_ZENY authorized (deploy backs up touched tables); reuse prior Native exe+4 staged; full fresh Sonnet incl F4/F5/F6; never RETURN_TO_USER; READY_TO_SWAP. No prod writes.
+- Run: g105-restage2-run PID 3888 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g105-restage2-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:55:27.025+08:00.
+- DECISIONS: copied latest top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 17:52/17:49 updates. Order note: 112 then 171; 105/231 restage again after 171. 112/171 in flight may change prod 鈥?recheck hashes before READY.
+- Scope: stage only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:55:18.368+08:00 | G8L-263 | START stage Native #39 (0daa1128 ammo Weight:0) for single-item prod deploy; recheck prod hashes; patch prod copies only; Sonnet review; READY_TO_SWAP. No prod writes.
 - Run: g263-stage-run PID 3888 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g263-stage-run\launch-v162.ps1. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:55:18.368+08:00.
