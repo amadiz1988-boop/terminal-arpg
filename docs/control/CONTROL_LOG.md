@@ -1,3 +1,8 @@
+## 2026-10-15 13:12:16 +08:00 | G8L-236 | 彩虹橋掉率 單項部署 RESULT
+
+部署 id G8L236-drop-rates-e14016c0-20261015-1309 完成，來源 e14016c03d543ccca166aae89df1afa01b3e509e（feat/G8L-236-item-drop-rates，複審 CLEAN）。13:11:13 換檔完成，未重啟、無停機：index.html 2F9E737D→A2FB907C（CRLF，只改 g236-v5）、rainbow-item-search.js 2C879EF9→B91FE3FC、rainbow-item-drops.json 038A350F→E4431799、.json.gz A234E61C→AF6F954D。備份 deploy-backups\G8L236-drop-rates-e14016c0-20261015-1309\prev\。/api/health 200，首頁載入 rainbow-item-search.js?v=g236-v5。
+實測（is_test=1 角色 150111，headless）：4001 波利卡片各怪顯示 5%（mob_db L200 Rate 20，卡片固定 500）；505 藍色藥水顯示「死靈 Lv.77 MVP Boss MVP 獎勵 60%」「塔奧群卡 Lv.110 MVP Boss MVP 獎勵 60%」（L2419、L27069 Rate 6000）；909 Jellopy 顯示「找不到…」，不再列出 Zeny 怪；console 無錯誤。截圖 E:\codex-task-data\g236-livetest\evidence\rates-01-4001.png、rates-02-505.png、rates-03-909.png。
+
 ## 2026-10-15T13:11:28+08:00 MERGE RESULT G8L-241 Web PR #137 (terminal-arpg) 密語: MERGED as e247ac0d (PR head 03c2f63c); Web main is now e247ac0d. Per 專案管家.
 - Closes MERGE START 5e9e9648 / Linear 8c5245a1 and START 11:22:55. 旗標 WHISPER_CHAT_NATIVE_RECEIPT=false 維持關閉，待 Native 241 合併上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
 
