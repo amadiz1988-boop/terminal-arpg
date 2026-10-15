@@ -1,3 +1,62 @@
+## 2026-10-15 13:16:13 +08:00 | G8L-255 | RESULT fixture 已部署，1045解除與正式smoke收據
+
+尚未確認：DB login.group_id=0 與 Native fixture 收據 resolvedGroup=99 的差異原因。is_test=0 的正式 HTTP 證據為未登記角色 allowlist 403；DB 旗標拒絕分支另以正式模組＋真實唯讀 DB 驗證，未把非測試角色放入正式 registry。
+
+STATUS: DEPLOYED_HEALTHY_SMOKE_PASS_WITH_LIMITATIONS
+DEPLOY_ID: G8L-255-fixture-20261015-1305
+DEPLOY_RESULT: DEPLOYED_HEALTHY
+ROLLBACK: NOT_NEEDED，未執行。
+
+1045 原因與成功入口：
+- 上一窗 G8L-255-fixture-20261015-1235 呼叫 backup-tables.ps1 時漏加 -AllowTargetOverride。預設固定使用 rathena_local，卻採用既有 .ro-secrets/db-backup.json 密碼；該檔透過 Resolve-DbSettings 的非秘密 metadata 確認帳號為 ro_backup。Process/User/Machine 均沒有 RO_DB_PASSWORD。
+- CONTROL_LOG 的 G8L-109 2026-10-15 07:55 RESULT 明訂正式備份要加 -AllowTargetOverride；08:33 inspect-tables.ps1 使用同旗標 SUCCESS；G8L-231 12:13/12:23 亦記錄同一錯配改用 ro_backup 後固定 SELECT 成功。本次 CURRENT_USER() 讀回 ro_backup@localhost，唯讀 SQL exit0。
+- G8L-103 1204/1206-v2 的 prev 各只有 dashboard.mjs；G8L-106 config 備份為 battle conf；db-backup-script-run 原 RESULT 明記正式備份 NOT_RUN。查閱的歷史範圍沒有找到成功的正式資料表 dump 收據，不把檔案部署成功當 DB 備份成功。本次沿用明載且驗證成功的既有帳號選擇方式完成真實 dump。
+- 實際指令入口：C:/Users/Administrator/.codex/worktrees/g255-fixture-n28-run/repo/ops/ro-stack/backup-tables.ps1 -Tables <下列22表陣列> -OutputDirectory E:/codex-task-data/g255-backup-1045-run/G8L-255-fixture-20261015-1305/db -MysqldumpPath C:/Program Files/MariaDB 12.3/bin/mysqldump.exe -AllowTargetOverride。密碼僅由既有入口取用，沒有讀 DB server/client conf 拿密碼，沒有改帳密／權限，沒有使用 root 或 test/test_%。
+
+備份：
+- 一次 --lock-tables 單快照，22表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、char、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory；另4張為本次 smoke 命令／授權／狀態／稽核所用 persistent_agent_command、persistent_agent_state、persistent_agent_rollout_event、web_admin_sessions。沒有備份整庫，login 只讀。
+- status SUCCESS，exit0；dump bytes=191570503；SHA256=d2140a9e42568e83cf1dffc2e5d82546b020cf0eac6b3549cf4683765090a855，獨立讀回相符。
+- dump：E:/codex-task-data/g255-backup-1045-run/G8L-255-fixture-20261015-1305/db/20261015T130826-e57c581e68e84835bed4c6d7543255a4/tables.sql。證據根目錄建立時即限制 ACL 為執行身分；容量 guard PASS，1GiB 含暫存預估。
+- 腳本 Console.Out 直接寫出 JSON，父 PowerShell > 導致原 table-backup.json 零位元組。原始成功 JSON 在 codex.log；依實際 emitted receipt、exit0 與獨立 bytes/SHA256 重建 table-backup.json。沒有重跑備份、沒有用空檔宣稱成功。
+
+registry 與部署範圍：
+- 部署前及後唯讀 SQL 均確認 150111/2000170 is_test=1，login.group_id=0；150105/2000163 is_test=1/group0，150106/2000164 is_test=1/group99。
+- 正式 docs/project-control/canonical-test-fixtures.json 新增 TEST_PLAYER_150111 對應 2000170/150111，testFlag=true；原 TEST_SUPERUSER 與 TEST_PLAYER 兩筆原樣保留。正式清單只有三筆已由 SQL 驗證 is_test=1 的角色。
+- 正式 ops/ro-stack/test-fixture-command.mjs 僅在 fixtureRoles Set 加入 TEST_PLAYER_150111 一個字串，既有嚴格欄位、身分查核、權限與命令邏輯保持。候選測試確認其餘模組內容逐字相同，registry 除新增 row 外 deep-equal。
+- User RO_TEST_FIXTURE_COMMANDS_ENABLED 原 null，部署後為字串1；沒有修改 Machine 值或 task action／principal。原子程序環境未直接讀取；正式 API 由503變202證明該 process 開關已生效。
+- 來源為正式現況加本項增量，兩檔 new/prev 與完整前後 SHA 在 deploy-plan.json；產品增量 patch 留本窗。參考 checkout HEAD=2f8639cf981fb60bc8a047ed4e8a4a88560d80c0，正式舊 module 與該 checkout 並非同 bytes，未以其 commit 冒稱本次正式完整來源。未更換 dashboard.mjs、Native exe 或其他產品檔案；未建立產品 commit/PR、未 merge、未 push main/force。
+
+啟停、ports、health：
+- 本次實際優雅重啟一次：舊 dashboard PID51036/session0，原 node dashboard.mjs、GhostIslandRO-CanonicalDashboard／Administrator S4U。
+- 13:12:27.428 +08 同 session helper 送 Ctrl+C；13:12:29.786 已確認舊 PID 退出、8788 釋放、task Ready；13:12:29.794 Start 原 task；13:12:32.783 DEPLOYED_HEALTHY，新 PID49280/session0。這些為 polling 觀測時間，沒有宣稱精確停機秒數。
+- 最終3307=9348、6901=36828、6122=13668、5122=30680、8788=49280，均 LISTEN；四個非 dashboard PID 保持；/api/health ok:true。task action／principal 讀回一致，臨時 helper task 殘留0。沒有硬殺、沒有終止非本窗程序、沒有在重啟中途回滾。
+- 回復方案保留 restart-fixture.ps1 -Rollback，只在服務確認停止且 task Ready 時恢復本項 prev 與原 User 值並原方式啟動。DB 恢復不得在其他寫入者運作時覆回；本次沒有執行 SQL restore。
+
+smoke，與部署脫鉤：
+- LIVE PRODUCTION HTTP：150111 的 TEST_PLAYER_150111/heal 回202 QUEUED；requestId=2ed0a339-f077-42d1-a08e-6450cf1086e7。後續 GET200 到 EXECUTED，permission ALLOW、execution EXECUTED、resolvedGroup99，nativeResultAt=2026-10-15 13:12:46.982。
+- 唯讀 DB durable readback：同 command_id、char150111、action test_fixture_atcommand、expected_revision108、command_status CONFIRMED、resulting_revision109；persistent_agent_state revision109；audit 有 heal、g=99;p=ALLOW;e=EXECUTED。SQL login.group_id 前後仍0，本窗沒有變更帳號權限。此 Native99／SQL0差異原因 UNKNOWN，不由 checkout 源碼推測；超出備份及 fixture transport 範圍，不追加 Native 修改。
+- LIVE PRODUCTION HTTP 負向：以未登記 TEST_PLAYER_150000 請求，HTTP403 fixture_identity_rejected。真實 char150000/account2000000 在唯讀 SQL 為 is_test0，未加入正式 registry，未發出其 Native 命令。此 HTTP403 發生於 allowlist，未宣稱走過正式 HTTP 的 DB is_test0 分支。
+- DB 旗標負向：negative-db-gate.mjs 直接載入已部署正式 transport，以僅記憶體存在的負向 registry 強制測試該分支，SQL 委派同 ro_backup 既有唯讀 helper，真實查得2000000/is_test0；transport 回403 FIXTURE_IDENTITY_REJECTED、Native grants0、SQL query1。audit sink 僅記憶體；正式 registry／非測試角色資料保持。此層是正式模組＋真實DB，沒有稱為正式HTTP端到端。
+- 候選 syntax／精確增量／舊角色保留／未知角色拒絕／任意 actor 欄位拒絕檢查 PASS。未重跑無關 CI；未做 Player Browser 流程，fixture 結果不當作普通玩家驗收。
+
+阻擋與限制：備份1045已解除，部署無阻擋；Native99/SQL0的原因 UNKNOWN；非測試角色未登記，正式HTTP的 DB旗標分支未直接覆蓋，兩層負向證據如上。Linear skill-1791995287682 lookup400、技能清單空；完整九步實際依專案 AGENTS.md 與 single-item-deploy-v2.md 執行，未宣稱取得該連接器 skill。
+
+Review finding 處置：
+| finding | 處置 | 理由 |
+| --- | --- | --- |
+| 1045 帳號與秘密來源錯配 | FIX_MINIMAL | 既有 -AllowTargetOverride 採用 ro_backup，正式 dump SUCCESS |
+| registry 新角色無法被固定兩角色解析器受理 | FIX_MINIMAL | 僅新增一個明確角色字串，保留原映射與 SQL is_test 驗證 |
+| Console.Out 使父 PS redirect 零位元組 | FIX_MINIMAL | 保存實際 emitted metadata 並獨立比對 dump／exit；不重備份 |
+| 本窗 restart 前置誤判 CIM scalar Count 與非原生腳本 LASTEXITCODE | FIX_MINIMAL | 明確陣列及 helper JSON 收據；誤判全部在正式變更／signal前，實際只重啟一次 |
+| 本窗唯讀 helper 單列 rows 被 JSON 序列化成字串 | FIX_MINIMAL | 固定 rows 為陣列，負向實際DB測試第二次PASS，沒有正式角色寫入 |
+| Native resolvedGroup99 與 SQL group0 差異 | RETURN_TO_USER | 原因未知，另屬 Native runtime 身分查核；本窗不修改權限或擴查 |
+| 正式registry只允許is_test1，無法用登記非測試角色覆蓋HTTP DB分支 | NO_FIX | 保持使用者名單限制，分列HTTP allowlist403與正式模組＋唯讀DB403證據 |
+
+範圍卡結算：兩個產品檔案及一個 User 開關完成，帳號與角色條件核實、真實dump／優雅重啟／ports-health／正負向smoke均有收據；原工具／ Native／DB帳密權限不擴修。操作與證據檔超過原3至6份估計，原因為保留備份、同session啟停及分層smoke／失敗紀錄，產品範圍未增加。停止新增review。
+
+證據：本窗 identity-readonly.json、db-preflight.json、table-backup.json、deploy-plan.json、deploy-record.json、dashboard-stop-signal.json、postcheck.json、smoke.json、db-postcheck.json、negative-db-gate.json、candidate-check.json、兩份產品patch；私有 dump、新舊兩檔在 E:/codex-task-data/g255-backup-1045-run/G8L-255-fixture-20261015-1305。
+START control-log=881725ff533bcdfc206d392cc8231d3856c9d077；Linear=7f182187-3525-43a6-bff5-03b972ffd008，同文已核對，均先於備份與正式變更。原 START 311a45f2/a3a641f6保留。本筆RESULT自身control-log commit及Linear id待同步成功後補入RESULT.md，不預報成功。
+
 ## 2026-10-15T13:15:35+08:00 MERGE RESULT G8L-231 Web PR #133 (terminal-arpg) restart perf: MERGED as 27b45e78 (head a23ea941), merged 13:14:55 UTC+8. Verified via GitHub connector.
 - Closes MERGE START af21ba30. Deploy follows in g231-deploy-run (START 9948733d), after g197 A and G8L-211. Runner: Grok Bot executor subagent.
 
