@@ -1,3 +1,7 @@
+## 2026-10-15T14:33:45+08:00 NOTE qaonb1426 is_test 延到下次 fixture 部署一起標（專案管家 14:32）
+- 查了 G8L-255-fixture-20261015-1305：它的 DB 入口只有 backup-tables.ps1（ro_backup 帳號，只做備份），150111 部署前就已經是 is_test=1，那次沒有寫 web_account_flags。沒有通用的寫入入口，所以依決定不硬做：qaonb1426 的 web_account_flags.is_test=1 等下次 fixture 部署一起標（那時先備份 web_account_flags 表，只寫這一列）。
+- 不加前綴規則、不讀 conf。目前 qaonb1426 還不是 is_test，不能把它當成測試帳號用來驗收。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:33:03+08:00 MERGE START G8L-239 Web PR #144 (terminal-arpg) 聊天表情（重寫，取代 234dd648 / 67c2e2bd 的 head 1e8cdaac）
 - 最終 head 790960d9（feat/G8L-239-emotes）= 1e8cdaac + merge main bf9e8ab6（#143 全服聊天＋去重，相鄰行衝突解決：readSocialFeed 同時帶 withEmotionFeed 與全服去重參數）→ c161e4bb + merge main 9a3ab644（無衝突）。dashboard.mjs CRLF（對 main 10+/10-）、結構預算 PASS；app.js 11588（上限 11811）。
 - 測試：test-public-chat-contract 29、test-player-chat-ready 23、test-system-message-contract 20、test-voice-message-contract 27、test-emotion-contract 17、structure budget 全 PASS。Review：claude-sonnet-5-5 medium fresh-context delta（1e8cdaac→790960d9）VERDICT: CLEAN。
