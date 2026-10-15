@@ -1,3 +1,7 @@
+## 2026-10-15T23:57:58.934+08:00 | G8L-257 | NOTE add #185 prod drift to alignment list
+
+G8L-257: NOTE。G8L-257 對齊清單新增（來自 Web #185 部署 clog dac68251）：ops/ro-stack/dashboard.mjs 為手工移植（readConfirmedStatState 移植到已漂移的正式機版本）；ops/ro-stack/dashboard/app.js 為三方合併（保留 CRLF）。兩檔正式機與 main 不同，需對齊。之後遇正式機檔案已與 main 不同，先停下回報專案管家，不自行手工移植。 Time: 2026-10-15T23:57:58.934+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:57:49.504+08:00 | G8L-211 | NOTE notify branches hung on G8L-211 (approved exception)
 
 G8L-211: NOTE。專案管家核准例外：主動通知分支（Native #50 feat/G8L-211-pa-notify、Web g211-notify-web，Claude 負責）因無法開新卡，掛在 G8L-211 底下。 Time: 2026-10-15T23:57:49.504+08:00 (Asia/Taipei)。
