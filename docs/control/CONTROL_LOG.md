@@ -1,3 +1,9 @@
+## 2026-10-15T10:07:00+08:00 NOTE G8L-236 User spec ruling (relayed by the project manager agent), supersedes the conservative defaults in START.
+- Branch: feat/G8L-236-rainbow-item-search. Worker: claude-opus-5-5 medium; review claude-sonnet-5-5 medium (fresh context).
+- List EVERY map that is open/available to players and has a monster dropping the item, including dungeons and MVP maps; exclude closed maps.
+- Every row shows the dropping monster and its drop rate.
+- Sort maps by monster level: interpreted as ascending by the dropping monster level; for a map with several droppers use the lowest level among them (interpretation flagged).
+
 ## 2026-10-15T10:06:23+08:00 RESULT G8L-221 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #115, head e307271020cb1e139c7b6b8dabdf4f7f4133dfac.
 - Branch: fix/G8L-221-krm-payload-recovery-residue (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Finding: no residual state (mkdtemp + t.after cleanup); intermittent flake 1/25. Inferred cause (not directly measured): NTFS gate birthtime can read ahead of Date.now(), so the claim looks pre-mkdir. Test now waits until Date.now() > ceil(birthtime)+2ms; +2 lines, test only; no assertion removed.
