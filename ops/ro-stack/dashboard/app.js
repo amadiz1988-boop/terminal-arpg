@@ -514,7 +514,7 @@ const chatChannelDefs = Object.freeze({
   public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', target: true },
   party: { label: '隊伍頻道' },
-  guild: { label: '公會頻道' },
+  guild: { label: '公會頻道', capability: 'guildText' },
   clan: { label: '家族頻道' },
   battleground: { label: '戰場頻道' },
   map: { label: '地圖頻道' },
@@ -10329,11 +10329,9 @@ function chatPrerequisitesMet() {
 function chatChannelHint(channel) {
   return channel === 'public'
     ? '一般文字會送給附近玩家。'
-    : '文字由遊戲伺服器指定頻道收發。';
+    : channel === 'guild' ? '公會文字只送給在線的公會成員。' : '文字由遊戲伺服器指定頻道收發。';
 }
-// G8L-71: the server reports each direction. Public text sends through the
-// Native PA command and is read back from Native-confirmed receipts; other
-// channels, emotion and voice stay closed until they have the same proof.
+// G8L-71 / G8L-251: per-direction server flags; public/guild text only via Native-confirmed receipts.
 function chatCapabilityReady(channel = currentChatSendChannel) {
   const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
   return text?.outbound === true && text?.inbound === true;
@@ -10353,6 +10351,8 @@ const chatErrorTexts = {
   CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
+  GUILD_MEMBERSHIP_REQUIRED: '尚未加入公會，無法使用公會頻道',
+  GUILD_DATA_UNAVAILABLE: '公會資料尚未載入，請稍後再送', GUILD_NATIVE_REJECT: '遊戲伺服器拒絕此公會訊息',
   stale_revision: '角色狀態剛更新，請再送一次',
   STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
