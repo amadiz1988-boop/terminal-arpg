@@ -1,3 +1,10 @@
+## 2026-10-15T10:06:23+08:00 RESULT G8L-129 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #113, head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d.
+- Branch: fix/G8L-129-admin-token-throttle (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN (3 Low).
+- Precondition: trustedAdminContextFromRequest is not in HEAD; current entrypoint adminActorFromRequest already used secretsMatch (sha256+timingSafeEqual) and createFailureLimiter (081159d8). Change: gate.isBlocked plus 429 admin_auth_throttled (retry-after 300) on /api/admin/* while locked out; lockout/reset test added.
+- Local CI: test-web-auth-throttle 9/9, test-admin-quarantine-recovery 12/12, npm test 225/225, lint 0 errors, node --check dashboard.mjs OK.
+- GitHub CI: workflow CI job "test" concluded failure in ~2 s with steps=[] and runner_id=0 (no runner assigned, no log); main c4b3ce8c shows the same failure at 01:21Z, so this is infrastructure, not this change. Needs the Actions runner/billing issue resolved and a re-run before merge.
+- Not merged, not deployed.
+
 ## 2026-10-15 10:03:56 +08:00 | G8L-223 | 戰鬥觀察契約最小適配與最終 head 驗證 START
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run。
