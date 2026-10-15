@@ -1,3 +1,15 @@
+## 2026-10-15 13:07:34 +08:00 | G8L-255 | START fixture 備份帳號修正與單項部署
+
+執行窗 g255-backup-1045-run，沿用使用者本次明文授權。DEPLOY_ID=G8L-255-fixture-20261015-1305。
+1045 已定位：上一窗未加 -AllowTargetOverride，固定 rathena_local 搭配 .ro-secrets/db-backup.json 的密碼；既有入口解析的檔案帳號為 ro_backup。G8L-109 07:55 RESULT 明訂正式備份需該旗標，08:33 inspect SUCCESS；本次相同 Resolve-DbSettings/Write-OptionFile/Invoke-Client 唯讀 SQL 已 CURRENT_USER=ro_backup@localhost、exit0。G8L-103 兩次 prev 只有 dashboard.mjs；G8L-106 config 只有 battle conf 備份；沒有把這些紀錄稱為成功的 DB dump。
+本次 SQL 確認 2000170/150111 is_test=1、group0；既有 2000163/150105 及 2000164/150106 也均 is_test=1。新增專屬 registry role TEST_PLAYER_150111，既有兩筆原樣保留；test-fixture-command.mjs 只加一個允許角色字串。兩檔來源為正式現況加本項精確增量，候選檢查 PASS，完整前後 SHA 在 deploy-plan.json；沒有以 main 整檔覆蓋正式程式。
+單項清單：PROD/docs/project-control/canonical-test-fixtures.json、PROD/ops/ro-stack/test-fixture-command.mjs，以及 User RO_TEST_FIXTURE_COMMANDS_ENABLED=null→1；原 task action/身分保持。候選位於 E:/codex-task-data/g255-backup-1045-run/G8L-255-fixture-20261015-1305/new；只備份列明兩檔到同 id/prev。
+DB：只呼叫已合併 backup-tables.ps1，-AllowTargetOverride，既有固定秘密入口，帳號 ro_backup。備份18張啟動表 web_sessions/web_support_session_events/web_support_session_action_events/web_account_activity/web_automation/web_accounts/account_external_identity/web_oauth_state/web_account_reauth/web_account_flags/web_rate_limit_locks/web_registration_events/char/web_preferences/web_character_releases/web_character_grants/web_voice_messages/inventory；另備份本次 smoke 確實使用的 persistent_agent_command/persistent_agent_state/persistent_agent_rollout_event/web_admin_sessions，共22表，一次 --lock-tables 單快照。dump 放同 id/db 私有ACL目錄，JSON記bytes/SHA256。容量預估含暫存1GiB，E盤guard PASS。
+只優雅重啟 dashboard PID51036/session0，沿用 GhostIslandRO-CanonicalDashboard Administrator S4U／原node命令；臨時同session helper只送Ctrl+C，確認舊PID退出、8788釋放與task Ready後啟動。禁止硬殺、禁止終止非本窗程序。核3307/6901/6122/5122/8788與/api/health ok:true。原四個服務PID保持並讀回。
+smoke獨立：150111的fixture admission與命令終態分列；其group0保持，由Native裁定GM指令權限，不以HTTP202當成功執行。is_test=0角色不加入正式registry，正式API拒絕未登記角色403，另以隔離adapter查核is_test=0拒絕分支；兩種證據分列。smoke失敗不回滾；僅實證服務掛掉／無法啟動才按本項prev及原User值恢復，DB恢復先處理寫入者，不自動覆回整表。
+完整九步依專案AGENTS.md及docs/project-control/single-item-deploy-v2.md。Linear skill-1791995287682查詢400、skill清單空，未宣稱已取得該連接器技能。沒有讀DB server/client conf拿密碼、沒有輸出秘密、沒有更改root/test或任何帳密權限。新舊服務、備份與功能結果各自保存；不push main、不force、不merge。
+本筆control-log普通push與Linear同文留言成功後才執行備份／正式變更；本筆建立時尚未重啟／修改正式檔案或User值。原始START control-log311a45f2/Linear a3a641f6保留。
+
 ## 2026-10-15T13:07:31+08:00 MERGE START G8L-244 Web PR #139 (terminal-arpg) 語音 social_voice
 - Head 915da9b1（feat/G8L-244-voice）= a9c24b90 + merge main 945137f8（衝突解決，Sonnet）+ merge 231cccad + dashboard.mjs 還原 CRLF（e7ef44ad）+ merge main e83ee277（無衝突自動合併）。app.js 11650（上限 11811）。
 - 測試：test-voice-message-contract 17、test-public-chat-contract 20、test-player-chat-ready 18、test-system-message-contract 15、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN；CRLF 修正後 fresh delta 審查（e7ef44ad）VERDICT: CLEAN；其後 e83ee277 為無衝突合併，未再審。
