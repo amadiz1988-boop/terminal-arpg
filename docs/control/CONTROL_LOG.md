@@ -1,3 +1,17 @@
+## 2026-10-15T15:36:51+08:00 NOTE G8L-171 gacha ships as one complete set (專案管家 15:34)
+- Set = everything release d7af7b5c needs. Files, each with reason:
+  1. map-server.exe (artifacts, SHA256 d1d820d7…6c69): gacha draw/redeem dispatch, persistent_agent_gacha*.
+  2. char-server.exe (artifacts, SHA256 99b01c0b…9652): gacha storage payout ACK 0x388d/0x388e (src/char/int_storage.cpp, gacha_draw.inc); map alone cannot complete storage redeem.
+  3. db/import/item_db.yml: MERGE into prod's own copy (keep 601/602), add 60000 G8L_Gacha_Currency exactly as d7af7b5c. Prod has no 60000 today.
+  4. db/import/item_db.yml same file: 19982 override from d7af7b5c. Finding (read-only): 19982 Costume Santa Hat is a tier-A reward in gacha_shared_rewards.json; prod db/re/item_db_equip.yml gates all 6 bonuses behind gettime(DT_MONTH)==12, so the reward would be bonus-less 11 months a year. The draw itself works without it, but the reward the pool hands out does not match design -> INCLUDE (gacha-only, same six bonuses, only the December guard removed).
+  5-7. conf/gacha_policy.json, conf/gacha_costume_pools.json, conf/gacha_shared_rewards.json: from d7af7b5c as-is; absent on prod; native gacha reads policy/pools/rewards from them.
+  8. conf/persistent_agent_commands.json: MERGE prod copy + d7af7b5c's 2 commands service_gacha_draw / service_gacha_redeem; prod copy has no gacha entry, so the command contract would reject enqueue. Flagged for 專案管家 because it was not in the 15:34 list.
+  9-13. Web: ops/ro-stack/dashboard.mjs, gacha-transaction.mjs, gacha-read-model.mjs, gacha-media.mjs, dashboard/poc/gacha-v1/gacha-client.mjs (backend transaction/read model/media + client).
+  14. sql-files/upgrades/upgrade_20261015_gacha_draw.sql (SHA256 542d62ca…88e1): 2 gacha tables.
+- Backup only touched files: item_db.yml, persistent_agent_commands.json, both exes, dashboard.mjs and the 4 gacha .mjs if present; the 3 new json have no prior file (record ABSENT). DB: only tables the migration touches.
+- Skipped as unrelated to runtime: docs/contracts/*, tools/pa-command-contract/*, .github, .gitignore (source/tests only).
+- Acceptance = user's 3 checks (clog 87eb8143). Read-only checks only; nothing deployed. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:35:36+08:00 NOTE G8L-257 prod Web static drift vs main 4a3c9307
 - Read-only compare of every static file prod serves under ops/ro-stack/dashboard (js/mjs/css/html/json/svg + assets, excl. node_modules) vs Web main HEAD 4a3c9307 (CRLF-normalised blob compare). 43 differ, 50 main-only (23 are poc/ previews), 187 prod-only (186 assets + skill-ui-assets.json).
 - Per merged PR touching a differing file, a hunk-level check of whether its added lines exist in prod. Merged in Oct but missing on prod (in full or almost): #144 G8L-239 emotes, #143 G8L-239 global chat, #137 G8L-241 whisper, #148 G8L-251 guild chat, #135 G8L-252 app.js split, #129 G8L-240 party chat, #122 G8L-238, #134/#138/#140 G8L-203 paperdoll/mobile, #119/#116 G8L-201, #125 G8L-243, #112 G8L-198, #111 G8L-197 world-tree return, #99 G8L-228, #93 G8L-232, #85 G8L-226 attack sfx, #95 G8L-102, #154 G8L-259 (queued), #42/#7 deploy status, #14 G8L-114, #15 G8L-158 pet assets, plus direct-merges PR 83 (G8L-112 auction), PR 84 (G8L-220 admin), PR 69 (G8L-197), PR 75 (G8L-145).
