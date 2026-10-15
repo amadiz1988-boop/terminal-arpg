@@ -1,3 +1,9 @@
+## 2026-10-15T22:22:57.8266965+08:00 | G8L-269 | REVIEW RESULT NOT CLEAN e3fc1eb6
+
+G8L-269: REVIEW RESULT NOT CLEAN V3B minimap head e3fc1eb613465a8dbe427d30a38a6c1a5b402391 (closes REVIEW START 8202b9ba). claude-sonnet-5-5 medium via Claude Code CLI: 2 MAJOR (zoom desync: tree bg/frame painted full-canvas while markers follow zoomed viewportRect; image load retried every live tick on decode failure), MINOR: layout class keyed on map not image-ready, 2px stroke hides route dots, hardcoded crop distorts aspect, PNG no-store + missing from web-asset-classification/release-preservation lists, global :has() grid overrides/100vw overflow risk; NIT: global drawExistingFrame, duplicate smoothing/fill. Local CI: vitest player-tooling test-tooling-protocol.test.ts 2 failed (G8L-184 protocol); others pass. Full text: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run\review1.json. Next: fix round.
+
+Time: 2026-10-15T22:22:57.8266965+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:21:59.6963674+08:00 | G8L-211 | PUSH START 211-STAT Native
 
 G8L-211：211-STAT Window B Native，依專案管家 21:51 裁示完成修正 2 的 Native 部分。準備推送 amadiz1988-boop/ghost-island-rathena 分支 fix/G8L-211-STAT-native，HEAD efed7063a1ab4d7381551dd5f75451d1746c095b，基底 origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。成功加點存檔並確認後立即匯出該角色，失敗不新增匯出，其餘保留節流。既有 persistent_agent_live_character.revision 與能力及 status_point 同次輸出，Web PR 以此提供 statRevision 並比對 command.resulting_revision。
