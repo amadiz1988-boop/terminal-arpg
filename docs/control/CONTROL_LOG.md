@@ -1,3 +1,7 @@
+## 2026-10-16T02:27:54.355+08:00 | G8L-211 | PUSH START #50 ca9a779 + wire e12a6bf
+
+G8L-211: PUSH START：(1) feat/G8L-211-pa-notify 快轉 f5afa9d → ca9a77919932af7f1c0369acb13da53131c4319d（PR #50；4e9779f M6/M8、ca9a779 L18 行長上限/L19 SNAP 去抖；Test-PaNotify 5 輪 9864 checks FAILED=0）。(2) 新分支 feat/G8L-211-pa-notify-wire e12a6bf52085540b13f7fcfd831785fa897fdee9（step 4 接線，合併 ca9a779；map-server/char-server Release x64 連結成功 0 錯誤；Test-PaNotify 3 輪 9885 FAILED=0、WireSource 69 FAILED=0；旗標預設 OFF；未在 map-server 實跑），push 後開 PR。不 force、不推 main、不合併、不部署。Time: 2026-10-16T02:27:54.355+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:26:22.511+08:00 | G8L-257 | DEPLOY RESULT dashboard group main 4e8afc07 SUCCESS (downtime ~4 min)
 
 G8L-257: DEPLOY RESULT（DEPLOY START ef7df25b）。dashboard 整組從 main 4e8afc07 上線：換檔 253 檔（ADD 60／REPLACE 193），hash 全符；備份 E:\codex-task-data\deploys\G8L257-dashgroup-20261016\prev（含整個 dashboard 目錄）＋added-list.txt（60）；3 張語音表不存在，未備份。重啟：第一次 graceful signal 在 session 1 被 helper 擋（SESSION_MISMATCH，未送出）；改用一次性排程工作（同 Canonical 主體）在 02:11 送出 graceful signal，舊 pid 17580 結束，但 wrapper 未接著啟動，02:15:00 手動 Start-ScheduledTask GhostIslandRO-CanonicalDashboard，新 pid 15760，02:15:02 health 200。實際停機約 4 分鐘（超過 <1 分目標）；一次性排程工作已移除。後：health x7 0.019-0.044 s（前 0.021-0.048），node CPU 約 0%、WS 95 MB（前 220 MB）；/、/app.js、/game-glass.css 200，對外 app.js sha E8AE7FD1 = main dashboard/app.js；err log 空；5 個 port 都在聽。smoke（150111 登入＋掛機開／停）PASS。完整驗收進行中。Time: 2026-10-16T02:26:22.511+08:00 (Asia/Taipei)。
