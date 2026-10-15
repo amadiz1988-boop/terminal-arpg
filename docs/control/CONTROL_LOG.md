@@ -1,3 +1,7 @@
+## 2026-10-16T01:36:06.735+08:00 | G8L-257 | PUSH START Web PR #195 d0f2dd22 -> c385092f
+
+G8L-257: PUSH START Web PR #195 fix/G8L-257-restart-map-pid-race d0f2dd22 -> c385092f（fast-forward，Codex v0.162.1 gpt-6.1-sol ultra）：修 HIGH restart-map.lib.ps1:39，身分比對改精確建立時間 ticks 相等，一秒容差僅限 -Exiting 且 CIM 欄位缺失（Indeterminate）；同 PID 同路徑 500ms 換代：退出等待拋 OLD_MAP_PID_REUSED、Wait-MapReady 兩次查核拋 REPLACEMENT_MAP_IDENTITY_MISMATCH。test-restart-map.ps1 107 PASS / 0 FAIL（-ExecutionPolicy Bypass 僅限測試程序）。之後 low 獨立複審。不 force、不 push main、不部署。Time: 2026-10-16T01:36:06.735+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:35:04.974+08:00 | G8L-211 | START g211-latency-probe prod-accept latency_probe + baseline
 
 G8L-211: START g211-latency-probe。#183 prod-accept 原本只有步驟秒數，量不到「狀態變化→畫面更新」。新增 latency_probe 動作（branch fix/G8L-211-latency-probe，tests/prod-accept/latency-probe.mjs）：被動包住 EventSource，記錄 combat_delta/state 事件的伺服器時間戳→瀏覽器收到→app 渲染後 DOM→下一個 paint；瀏覽器在正式機同一台跑，無時鐘偏差。本機 node --test 10/10 PASS。接著用測試角色 150111（is_test=1）在正式機做基線量測（開掛機→量→停掛機），桌機 1280＋手機 390。不碰 150075、不用 GM、不改正式機檔案。Time: 2026-10-16T01:35:04.974+08:00 (Asia/Taipei)。
