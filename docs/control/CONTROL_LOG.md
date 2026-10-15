@@ -1,3 +1,9 @@
+## 2026-10-15T19:47:11.233+08:00 | G8L-171 | PRODWRITE START login.group_id 0->4 for account_id=2000181 (150119 jtwk1630a, is_test=1) per 專案管家 19:45 (a)
+- Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:47:11.233+08:00.
+- (b) checked first: is_test=1 accounts with GM group = 2000164 jobtest_superuser (99), 2000168 jobtest_t184_d3f8cb6c94 (99); no login creds for either in box files or .ro-secrets -> not usable.
+- Backup: mysqldump --where=account_id=2000181 ragnarok login -> E:\codex-task-data\deploys\G8L171-gmtest-2000181\prev\login-2000181.sql (1 row, sha256 prefix EC3458D01526).
+- Statement (root, this one only): UPDATE login SET group_id=4 WHERE account_id=2000181 LIMIT 1. Group 4 = Event Manager (has item command; least privilege vs 99). Stays as dedicated GM test character; no revert.
+
 ## 2026-10-15T19:45:18.596+08:00 | G8L-171 | NOTE 19:43 precheck: 150119 is_test=1 but no GM group -> GM @item STOPPED; 150105 holds no 60000
 - Runner: Grok Bot executor, read-only root SELECT (ragnarok, narrow WHERE). Full timestamp 2026-10-15T19:45:18.596+08:00. No DB writes, no fixture, no group change, no in-game command sent.
 - 150119: account_id=2000181 name=jtwk1630a userid=jobtest_wk1630a, web_account_flags.is_test=1, login.group_id=0 (no GM group) -> in-game @item not available; STOPPED per instruction, awaiting 專案管家 decision. 7-machine pulls NOT RUN.
