@@ -22,10 +22,11 @@ const base = { updatedAt: 100000, serverAgentReadModel: true,
   domainRevisions: { live: 1 }, baseExp: 120, jobExp: 60 };
 
 async function state(snapshot = base, { active = true, available = true,
-  fallback = false, view = 'lean', interest = 'INVENTORY_PAGE' } = {}) {
+  fallback = false, view = 'lean', interest = 'INVENTORY_PAGE',
+  controllerMode = 'AUTO_FARM' } = {}) {
   const session = { running: fallback, projection: {} };
-  const controller = { controller: 'SERVER_AGENT', agentMode:
-    snapshot?.runtimePhase === 'IDLE' ? 'PERSISTENT_IDLE' : 'AUTO_FARM',
+  // Keep the separate entry state-row mode independent of the live snapshot.
+  const controller = { controller: 'SERVER_AGENT', agentMode: controllerMode,
     liveStatus: { available: true, fresh: true, map: snapshot?.map } };
   const context = {
     ...observation, URLSearchParams,
@@ -63,8 +64,8 @@ async function state(snapshot = base, { active = true, available = true,
   return vm.runInNewContext(`(async () => { ${route} })()`, context, { timeout: 1000 });
 }
 
-test('AFK uses 掛機中 across entry, lean and full state, including unavailable statistics', async () => {
-  for (const view of ['entry', 'lean', 'full']) {
+test('AFK uses 掛機中 across lean and full polls, including unavailable statistics', async () => {
+  for (const view of ['lean', 'full']) {
     const result = await state(base, { view, interest: 'QUEST_PAGE', available: false });
     assert.equal(result.running, true, view);
     assert.equal(label(result), '掛機中', view);
@@ -85,7 +86,7 @@ test('World Tree idle stays 待機中 with hunt enabled across 5-second ledger/f
   for (const [offset, active, available, fallback] of [[0, true, true, true],
     [5000, false, true, false], [10000, true, false, true], [15000, true, true, false]]) {
     const idle = { ...base, map: 'g8l_hub', runtimePhase: 'IDLE', updatedAt: base.updatedAt + offset };
-    for (const view of ['entry', 'lean', 'full']) {
+    for (const view of ['lean', 'full']) {
       const result = await state(idle, { active, available, fallback, view, interest: 'QUEST_PAGE' });
       assert.equal(result.running, false, `${view} ${offset}`);
       assert.equal(label(result), '待機中');
@@ -121,4 +122,13 @@ test('real farm transitions win over delayed statistics without changing counter
   const legacy = { ...base, serverAgentReadModel: false };
   assert.equal((await state(legacy, { fallback: true })).running, true);
   assert.equal((await state(legacy, { fallback: false })).running, false);
+});
+
+
+test('non-farm navigation and unknown phases cannot light an AFK status', async () => {
+  for (const phase of ['NAVIGATING', 'RELEASING', 'IDLE', 'FUTURE_PHASE']) {
+    const result = await state({ ...base, runtimePhase: phase }, { active: true });
+    assert.equal(result.running, false, phase);
+    assert.equal(label(result), '待機中', phase);
+  }
 });

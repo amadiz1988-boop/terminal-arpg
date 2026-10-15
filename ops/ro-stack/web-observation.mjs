@@ -152,6 +152,10 @@ const domainsByInterest = Object.freeze({
 
 // Status is shared by every page, including headless/resume responses. Keep
 // explicit null supplyPhase so a finished cycle clears the previous phase.
+const farmRunningPhases = new Set([
+  'AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM',
+]);
+
 const automationLiveFields = Object.freeze([
   'serverAgentReadModel',
   'runtimePhase',
@@ -882,7 +886,7 @@ export function nativeFarmRunning(nativeFarm, fallback = false, snapshot = null)
   // of the running farm even when its normalized runtimePhase is IDLE.
   if (snapshot?.serverAgentReadModel === true)
     return Boolean(snapshot.supplyPhase) ||
-      !['IDLE', 'RELEASING'].includes(snapshot.runtimePhase);
+      farmRunningPhases.has(snapshot.runtimePhase);
   if (!nativeFarm?.available) return fallback;
   return nativeFarm.active === true;
 }
