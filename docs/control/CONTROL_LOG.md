@@ -1,3 +1,17 @@
+## 2026-10-15 08:25:56 UTC+8 | G8L-197 | g197-hub-run MERGE RESULT Web PR #109 MERGED
+
+model=gpt-6.1-sol effort=ultra，依本run launcher。最後獨立merge-proof reviewer model=gpt-6.1-sol effort=medium、fresh-context/read-only/ephemeral，CLI exit0、VERDICT=CLEAN、新增finding0；首輪與第一次整合的review原文及已知包裝器限制完整保留。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/109，GitHub已核讀MERGED，合併時間2026-10-15 08:25:05 UTC+8。REVIEWED/PUSHED_HEAD=5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a；MERGE_SHA=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f；parents=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff、5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a；tree=1f64a8a754b3baa981c7f91de73bd67ad369f2ae。
+實際只執行gh pr merge 109 --merge --match-head-commit 5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a，exit0。無admin、force、main直推、保護變更或auto-review bypass。精確授權留言已核讀：https://github.com/amadiz1988-boop/terminal-arpg/pull/109#issuecomment-6181481857，完整文字「使用者 08:49 授權，以本機 CI 代替」。最新Hosted CI 38659635922因付款/額度限制job未啟動，原failure保留，未改帳務或啟用付費工具。
+來源七檔150新增/7刪除，產品CONTROL_LOG差異0。g8l_hub固定城鎮目的地19,16，回程免費零冷卻；空Kafra/cache、Lv1、零Zeny、戰鬥/補給/城鎮冷卻皆受理。同圖不重送，無效目的地拒絕；HTTP202僅代表入列，Native抵達未證明。兩次普通合併新main完整保留共用紀錄與registry；五個實作/測試blob維持相同。
+最新完整本機CI對fe8a7f02：NEW_FAILURES=0，Player tooling、unit、lint/types、structure、planner、entrypoint、projection、teleport、lock、新六情境PASS。轉蛋三合約兩邊31PASS/0FAIL/1SKIP。KRM兩邊654PASS/1FAIL/1SKIP，同token hash失敗；availability-route同第165行舊savedPoint斷言，main exit3221226505另多一行UV_HANDLE_CLOSING，head exit1沒有該行，移除此main專有末行後stderr位元組一致。原始差異保留，ALL_LOCAL_CHECKS_PASS=NO；兩項既有失敗NO_FIX。MERGE_PROOF.md SHA256=17189b7f876668c7b317c8e02cbc6178528b52d91ff247276f10b3aead8a745e。
+治理順序：START control-log eea1f7194cdbe66d4b0e31ff27cf284dc4a3d923＋Linear 0d18ee61-6dea-4abd-a1bc-95cd5250d75e先於產品push；MERGE START control-log 91200fcb77e3737c185198bfd1361a2882011eb8＋Linear a1a255f0-021a-4f36-a3dd-2f7e8576e576，普通push/readback與Linear同文核對均先於授權留言及合併。
+正式現況最小補丁備於E:/codex-task-data/g197-hub-deploy：六個待寫檔含index按鈕/script及CSS快取、三條overlay CSS、hub row、hub零冷卻、既有world-tree-return模組、缺少的messages；原樣dashboard.mjs只作參考，不列寫入清單。208 imports、5個mjs語法、正式版本mock六情境PASS。七個指定正式來源SHA256/ABSENT在合併後再次核讀一致。file-list.json及RESULT.md完整列每檔理由、正式before與staged after SHA256，未以main整檔覆蓋正式檔案。
+STATUS=READY_PENDING_DB_CREDENTIALS，依使用者指定保留此終點。db-backup.json於08:01確認已出現，但內容/權限/可用性未讀未驗證，不宣稱檔案缺少。18表備份未執行，部署/DB操作/服務停止/重啟皆0；不讀server conf。Browser/Live Player/Native抵達/首頁及API延遲/long task/掉幀皆NOT_RUN/NOT_MEASURED，產品Live DONE=NO。
+RESULT.md同存目前工作目錄、E:/codex-task-data/g197-hub-run與g197-hub-deploy；完整CI、三輪review及原始失敗、授權留言與合併收據均在ci-output。兩個自產CI cache不提交，沒有未推送產品提交。PR #104未開啟或操作，未建置Native或終止他人程序，自啟review/CI皆隱藏並自然結束。
+下一步：本筆置頂單檔普通push/readback並立即Linear同文核對成功後，正常切main、刪本次產品遠端及本機分支，更新RESULT治理收據與debug checker後停止。後續有效憑證、18表備份與部署由另次授權接續；本run不執行。全專案active branch數未確認，遊戲內容待決策：無。
+本筆自身commit/push及Linear尚未執行，最終收據保存RESULT.md。
+
 ## 2026-10-15 08:24:06 UTC+8 | G8L-197 | g197-hub-run MERGE START Web PR #109
 
 model=gpt-6.1-sol effort=ultra，依本run launcher；獨立fresh-context/read-only/ephemeral merge-proof reviewer model=gpt-6.1-sol effort=medium，最新CLI exit0，VERDICT=CLEAN，新增finding0。
