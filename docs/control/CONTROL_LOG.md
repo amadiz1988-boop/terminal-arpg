@@ -1,3 +1,7 @@
+## 2026-10-15T23:28:19.281+08:00 | G8L-211 | START g211-inventory 主動推送第 2 步盤點（Native 寫入點 / Web 讀取與定時刷新 / 欄位對照表）
+
+G8L-211: START g211-inventory。只讀盤點，不改碼、不開 PR。產出 E:\codex-task-data\g211-inventory\INVENTORY.md（副本 box /workspace/g211-push/INVENTORY.md）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Web worktree g211-inv-web @ origin/main 6dcc39f2；Native worktree g211-inv-native @ origin/main 2484e10。Start time: 2026-10-15T23:28:19.281+08:00 (Asia/Taipei)。不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health；除 clog 外不 push。
+
 ## 2026-10-15T23:28:17.451+08:00 | G8L-271 | PUSH START fix/G8L-271-dashboard-crash head a875ef2e (PR #188)
 - Fast-forward push of a875ef2e (review fixes M1/L2) on top of 6fd9f898. Normal push, no force. Next: fresh Sonnet review. No merge/deploy. Executor: Grok Bot executor.
 
