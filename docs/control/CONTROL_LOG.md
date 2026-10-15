@@ -1,3 +1,10 @@
+## 2026-10-15T21:50:51.4792618+08:00 | G8L-171 | PUSH START g171-bugs-run quote reason
+
+G8L-171: PUSH START g171-bugs-run（PR #178 追加）。Branch fix/G8L-171-gacha-bugs；head 3a66e4999a37de185f23bc10b64205c59d0b1755；parent a1588d44；Asia/Taipei 2026-10-15T21:50:51.4792618+08:00。
+- 抽取 admission 被拒時 app.js 原只讀 entry.reason（null）→ 顯示「抽取暫時無法使用」。改讀所選機台 Native 報價 reason／tenReason；GACHA_INSUFFICIENT_CURRENCY 顯示「轉蛋代幣不足（需要 N）」，N 取報價 prices['1']（reason）或 prices['10']（tenReason），缺值則不顯示數字；其他代碼維持「抽取暫時無法使用（CODE）」。
+- ?v= g171-v1→g171-v2（app.js、styles.css、gacha-client.mjs、card-synthesis-effects.mjs）。
+- Tests：test-g171-world-tree-return＋test-gacha-preview＋test-gacha-transaction 31/31（新增 null entry.reason 情境測試）。normal push，不合併、不部署、無 prod/DB。
+
 ## 2026-10-15T21:49:50.4258209+08:00 | G8L-211 | BLOCKED g176-conflict-run (Claude session limit)
 - G8L-211: BLOCKED g176-conflict-run (closes nothing; START clog 8d63e735 still open). claude.exe claude-sonnet-5-5 medium returned 429 usage_limit_reached (five_hour session limit, resets 22:20 Asia/Taipei) after 7 s. Run exited 21:39:47.
 - Repo state: E:/codex-task-data/g211-log-confirm-order/repo in-progress merge of origin/main 745d8e30 into fix/G8L-211-log-confirm-order (HEAD still 7be4244c); docs/CURRENT_STATUS.md unresolved (UU). Not committed, not pushed. No PUSH START, no push, no deploy/restart/DB write; no Web gacha files touched.
