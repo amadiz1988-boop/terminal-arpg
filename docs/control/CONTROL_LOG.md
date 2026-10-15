@@ -1,3 +1,7 @@
+## 2026-10-15T14:04:26+08:00 START G8L-231 root-audit-run：唯讀調查哪些服務／腳本／排程用 root 連 DB（無專屬卡）
+- model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉，launch-v162.ps1，隱藏視窗）；run=C:\Users\Administrator\.codex\worktrees\root-audit-run。
+- 範圍：只看連線設定的 user 欄位，不輸出密碼、不讀 DB conf 取密碼；列 test/test_% 使用者與 grants。不設密碼、不改任何 grant、不改設定、不 push。DB 只用既有唯讀帳號腳本。無專屬 Linear 卡，掛 G8L-231 待辦（root-audit）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:02:26 +08:00 | G8L-236 | MERGE START PR 141 正式掉率原檔 Git 重建
 
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141；分支 feat/G8L-236-item-drop-rates-main；exact head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4；base main 246d72c401a461be29f15d0b971ce2a4ac695f11（含27b45e78）。一般 push 成功，遠端 SHA 已核對；沒有 force push、沒有 push main。
