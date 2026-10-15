@@ -1,3 +1,7 @@
+## 2026-10-15T20:01:30.8775635+08:00 | G8L-94 | START g94-odin-eye-run: READ-ONLY scoping of G8L-94 (Odin's Eye), queued right after proactive notifications, ship ASAP. Read Linear spec + related docs + existing Web/Native code; write SCOPE.md with minimal shippable scope (backend/data pieces, reuse of existing code, risks, PR-sized steps); UI design parts marked as handoff to Claude Opus (no UI design). No code changes, no branch, no push.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1 launch-v162 per-run copy; launcher has no claude-sonnet-5-5, fallback), review model=claude-sonnet-5-5 effort=medium. Hidden via Win32_Process Create. Start time 2026-10-15T20:01:30.8775635+08:00.
+- Logged by Grok Bot executor.
+
 ## 2026-10-15T20:00:31.643+08:00 | G8L-273 | DEPLOY START G8L273-status-20261015-A backend status authority: web-observation.mjs only, graceful dashboard restart only (map untouched)
 - G8L-273: DEPLOY START G8L273-status-20261015-A (專案管家 19:56). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:00:31.643+08:00. main frozen until DEPLOY RESULT.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-273 MERGE RESULT 0ef81355 19:56:55.777, G8L-171 DEPLOY RESULT 19:31:04.888).
