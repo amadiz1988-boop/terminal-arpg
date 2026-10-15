@@ -1,3 +1,11 @@
+## 2026-10-15T17:02:08+08:00 | G8L-211 | DEPLOY START G8L211-push-20261015-A server push notifications (result wake), single item, dashboard + map restart
+- Runner: Grok Bot executor subagent (Codex Cli steward), orchestration model=claude-sonnet-5-5 effort=medium; candidate built by g211-deploy-run gpt-6.1-sol ultra. Full timestamp 2026-10-15T17:02:08+08:00. Standing grant via project steward 17:00 (order 211 -> 105 -> 112 -> 171 -> 263 -> 261 -> 231 -> 257 G1).
+- Precheck: latest DEPLOY in control-log is G8L-267 E RESULT 16:31 (closed); no open DEPLOY START; RESTART-LOCK.txt absent.
+- List (7 files, one group, prod root C:\Users\Administrator\ghost-island-production\ro-stack): ops/ro-stack/dashboard.mjs 742c5462 -> 1e7f9c33 (REPLACE); persistent-agent/command-wakeup.mjs ABSENT -> 97239e59 (ADD); persistent-agent/stat-command-queue.mjs ABSENT -> 446e6322 (ADD); dashboard-service.ps1 9ac957c4 -> 44f9d121; map-launcher.ps1 58f095f4 -> 2f945ead; stack.config.psd1 1d884a25 -> c166fffc (UDP 127.0.0.1:39111); .local/ro-stack/rathena/map-server.exe 65ce5f4d -> f5e879bb (Native 4abaede4 on bb16e82a).
+- Source: prod current copies + #120 (merge 9a3ab644) G211 patch only; rechecked 17:0x: all 5 prod before-hashes unchanged, 2 helpers still ABSENT, candidates match manifest. Launcher OAuth/settings loading kept as-is.
+- Backup: listed files only -> E:\codex-task-data\deploys\G8L211-push-20261015-A\prev\<relpath>, existence+SHA verified before any swap. No new SQL backup (DECISIONS 14:55; 8-table dump 14:25 c4673ee1 retained).
+- Restart: dashboard graceful signal helper -> dashboard-service.ps1 start via CanonicalDashboard task; map via existing restart-map.ps1 (graceful, no hard kill). Online check <=1 min: 5 ports, /api/health, env names GOOGLE_*/DISCORD_*/PA_*/WEB_EXPERIENCE_* (names only), UDP 39111 owner. Rollback only if map/dashboard does not come back or env names missing.
+
 ## 2026-10-15T17:01:21+08:00 | G8L-270 | NOTE merge-tree correction for MERGE START 98448455
 補記（不改舊條目）：MERGE START 98448455 中「merge-tree 預演 exit -1」為腳本取值錯誤（管線覆蓋 exit code）。重新以 git merge-tree --write-tree origin/main f710a623 預演：exit 0、無衝突（tree bd2440bf）。main f122c0dc 相對 e335d076 只多 #162（AGENTS.md），不影響本 PR 的 pin 與程式。
 
