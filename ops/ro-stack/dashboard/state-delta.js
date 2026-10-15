@@ -5,7 +5,7 @@
   const SUPPLY_LABEL = '補給中';
 
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
-  function project(f, cid, previous) {
+  function project(f, cid, previous, full = false) {
     const character = { charId: cid };
     const derived = {};
     // setCharacter reads derived.* before character.*, so a value from a previous full would
@@ -25,10 +25,10 @@
     const out = { character, derived, partial: true };
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
-      // The farming phase supersedes a dashboard-owned supply overlay; other phases leave it to the next full.
-      if (f.phase === 'AUTO_FARM') derived.supplyPhase = null;
+      // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
+      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || full) derived.supplyPhase = null;
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;
-      out.running = Boolean(supplyPhase) || farmRunningPhases.has(f.phase);
+      out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
     if (f.map !== undefined) derived.map = f.map;
     // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
@@ -38,7 +38,19 @@
         if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
       if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
     }
-    if (Array.isArray(f.inv?.d)) out.inventory = f.inv.d;
+    if (Array.isArray(f.inv?.d)) {
+      const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
+      const slots = new Map(full ? [] : old);
+      for (const item of f.inv.d) {
+        const index = item.i ?? item.inventoryIndex, id = item.id ?? item.itemId, amount = item.n ?? item.amount;
+        if (amount === 0) slots.delete(index);
+        else slots.set(index, { ...(old.get(index)?.itemId === id ? old.get(index) : {}), ...item, inventoryIndex: index, itemId: id, amount });
+      }
+      out.inventoryGeneration = f.inv.gen;
+      out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
+      derived.inventory = out.inventory;
+      derived.inventoryGeneration = f.inv.gen;
+    }
     if (Array.isArray(f.equip)) out.equipment = f.equip;
     return out;
   }
@@ -67,6 +79,7 @@
         put(SUPPLY_LABEL);
         arm();
       },
+      cancel() { clearTimer(timer); timer = null; holdUntil = 0; },
       pending: () => timer !== null,
     };
   }
@@ -74,7 +87,11 @@
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
-    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null;
+    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, hot = null, trusted = false, version = 0;
+    const remember = (partial, reset = false) => {
+      version += 1;
+      hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
+    };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
     const lastCid = () => (epoch === null ? null : cid);
@@ -90,6 +107,18 @@
     return {
       lastId,
       lastCid,
+      suspend() { trusted = false; },
+      version: () => version,
+      authoritative(body, since = null) {
+        if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+        const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
+        if (hot.inventory) {
+          const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
+          result.inventory = hot.inventory.map(item => ({ ...(cold.get(item.inventoryIndex)?.itemId === item.itemId ? cold.get(item.inventoryIndex) : {}), ...item }));
+          result.derived.inventory = result.inventory;
+        }
+        return result;
+      },
       handle(type, data) {
         if (!data || typeof data !== 'object') return 'ignored';
         if (type === 'full') {
@@ -98,16 +127,29 @@
           // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
+          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          gone = false; trusted = true;
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
           if (data.state) fullState(data.state, data);
           noteCycles(data.f ?? {});
-          const projected = project(data.f ?? {}, cid, getState());
+          const projected = project(data.f ?? {}, cid, getState(), true);
+          remember(projected, true);
           apply(projected, { type, seq: last });
           return 'full';
         }
-        if (type === 'resync') { reconnect(lastId()); return 'resync'; }
+        if (type === 'gone') {
+          if (cid !== null && data.cid !== cid) return 'ignored';
+          if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
+          if (epoch === data.epoch && data.seq <= last) return 'dup';
+          epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
+          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null }, running: false, partial: true };
+          remember(offline); apply(offline, { type, seq: last });
+          return 'gone';
+        }
+        if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        if (gone) return 'wait';
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq) && data.seq > last) { reconnect(lastId()); return 'tail-gap'; }
           return 'ok';
@@ -115,12 +157,13 @@
         if (type !== 'delta') return 'ignored';
         if (epoch === null) return 'wait';
         if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
-        if (data.epoch !== epoch) { epoch = null; last = 0; reconnect(null); return 'epoch'; }
+        if (data.epoch !== epoch) { trusted = false; epoch = null; last = 0; reconnect(null); return 'epoch'; }
         if (data.seq <= last) return 'dup';
-        if (data.seq > last + 1) { reconnect(lastId()); return 'gap'; }
+        if (data.seq > last + 1) { trusted = false; reconnect(lastId()); return 'gap'; }
         last = data.seq;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState());
+        remember(projected);
         apply(projected, { type, seq: last });
         return 'applied';
       },
@@ -131,17 +174,20 @@
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
-    let token = null, opened = false, taken = false;
+    let token = null, opened = false, taken = false, generation = 0, rejection = false;
     return {
       isTaken: () => taken,
+      generation: () => generation,
+      isRejected: () => rejection,
+      accepted() { opened = true; rejection = false; },
+      rejected() { opened = false; rejection = true; },
       connect() {
         token ??= newToken();
         const resume = opened;
-        opened = true;
         return { token, resume };
       },
-      markTaken() { taken = true; },
-      takeOver() { taken = false; token = null; opened = false; },
+      markTaken() { taken = true; generation += 1; },
+      takeOver() { taken = false; token = null; opened = false; rejection = false; generation += 1; },
     };
   }
 

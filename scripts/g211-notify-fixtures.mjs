@@ -42,7 +42,7 @@ export class FakeHub {
     this.conns.add(conn);
     return conn;
   }
-  fullFor(cid) { return full(this.seq, this.f, this.epoch, cid); }
+  fullFor(cid) { this.seq += 1; return full(this.seq, this.f, this.epoch, cid); }
   push(cid, f) {
     this.seq += 1;
     this.f = { ...this.f, ...f };

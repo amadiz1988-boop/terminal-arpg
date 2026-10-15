@@ -32,7 +32,7 @@ test('project maps Native fields onto the partial /api/state shape', () => {
   assert.equal(out.partial, true);
   assert.equal(project({ phase: 'IDLE' }, 7, null).running, false);
   assert.equal(project({ phase: 'AUTO_FARM' }, 7, { derived: { supplyPhase: 'SUPPLY' } }).derived.supplyPhase, null);
-  assert.equal(project({ phase: 'IDLE' }, 7, { derived: { supplyPhase: 'SUPPLY' } }).running, true, 'dashboard supply overlay keeps the farm running');
+  assert.equal(project({ phase: 'IDLE' }, 7, { derived: { supplyPhase: 'SUPPLY' } }).running, false, 'authoritative stop clears the supply overlay');
   assert.equal('running' in project({ hp: [1, 2] }, 7, null), false, 'hp-only delta does not touch running');
 });
 
@@ -174,7 +174,7 @@ test('flash() replays a missed supply for the minimum time, then shows the curre
 
 test('app.js wiring: full/delta/resync listeners, reopen with the last id, #status only through the hold', () => {
   const source = read('../ops/ro-stack/dashboard/app.js');
-  assert.match(source, /for \(const type of \['full', 'delta', 'resync'\]\)/);
+  assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
   assert.match(source, /stateDeltaClient\?\.handle\(type, JSON\.parse\(event\.data\)\)/);
   assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);
   assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\)\)\s*reopenStateStream/);

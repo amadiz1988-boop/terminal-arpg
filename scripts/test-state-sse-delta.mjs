@@ -18,7 +18,7 @@ function fakeResponse() {
   };
   return response;
 }
-const frames = (response, event) => response.writes.filter((chunk) => chunk.includes(`event: ${event}\n`));
+const frames = (response, event) => response.writes.filter((chunk) => chunk.includes(`event: ${event}\n`) && (event !== 'full' || dataOf(chunk).reason !== 'refresh'));
 const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
 const idOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('id: '))?.slice(4);
 
@@ -74,6 +74,7 @@ test('connect with a ready mirror gets a full immediately, deltas follow with id
   h.transport.emit(full(1));
   await sleep(5);
   const response = h.open(2);
+  h.transport.emit(full(1));
   await sleep(10);
   assert.equal(frames(response, 'full').length, 1);
   h.transport.emit(delta(2, { hp: [4, 10] }));
@@ -90,6 +91,7 @@ test('two tabs of one character: the newer wins, the older gets taken and no mor
   h.transport.emit(full(1));
   await sleep(10);
   const b = h.open(1);
+  h.transport.emit(full(1));
   await sleep(10);
   assert.equal(frames(a, 'taken').length, 1);
   assert.equal(a.writableEnded, true);
@@ -112,7 +114,7 @@ test('Last-Event-ID inside the ring replays missed deltas without a full or a st
   for (let seq = 2; seq <= 6; seq += 1) h.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
   const loadsBefore = h.loads;
-  const response = h.open(1, 'e1:3');
+  const response = h.open(1, 'e1:3', 7, { token: 'tok-1-aaaaaa', resume: true });
   await sleep(10);
   assert.deepEqual(frames(response, 'delta').map(idOf), ['e1:4', 'e1:5', 'e1:6']);
   assert.equal(frames(response, 'full').length, 0);
@@ -128,7 +130,7 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   for (let seq = 1; seq <= 80; seq += 1) h.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
   for (const lastId of ['e1:2', 'zz:80', 'garbage']) {
-    const response = h.open(1, lastId);
+    const response = h.open(1, lastId, 7, { token: 'tok-1-aaaaaa', resume: true });
     await sleep(10);
     assert.equal(frames(response, 'full').length, 1, lastId);
     assert.equal(frames(response, 'delta').length, 0, lastId);
@@ -328,7 +330,7 @@ test('switching the flag off at runtime moves pushed viewers back to the state p
   h.broker.applySettings({ delta: false, safetyNetMs: 500 });
   await sleep(10);
   assert.equal(frames(response, 'state').length, 1);
-  assert.equal(h.transport.subs.size, 1, 'mirror lingers; the viewer detached');
+  assert.equal(h.transport.subs.size, 0, 'flag off immediately unsubscribes');
   h.transport.emit(delta(2, { zeny: 1 }));
   assert.equal(frames(response, 'delta').length, 0);
   closeAll(h.broker);

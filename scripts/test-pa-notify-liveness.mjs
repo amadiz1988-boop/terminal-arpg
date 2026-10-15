@@ -61,6 +61,7 @@ test('15 s without any downlink destroys the socket, reports hub down and reconn
   transport.start();
   transport.subscribe(7, 'tok-aaaaaaaa');
   sockets[0].emit('connect');
+  sockets[0].emit('data', JSON.stringify(full(5)) + '\n');
   advance(10_000);
   sockets[0].emit('data', 'PONG\n'); // activity at t=10 s resets the window
   advance(10_000); // t=20 s: 10 s of silence, still fine
@@ -74,7 +75,7 @@ test('15 s without any downlink destroys the socket, reports hub down and reconn
   transport.timer.fn();
   assert.equal(sockets.length, 2);
   sockets[1].emit('connect');
-  assert.equal(sockets[1].written[0], 'RESUME 7 tok-aaaaaaaa\n');
+  assert.equal(sockets[1].written[0], 'RESUME 7 tok-aaaaaaaa 5\n');
   assert.deepEqual(states, [true, false, true]);
 });
 
@@ -105,8 +106,8 @@ test('gone empties the mirror, clears the ring, resyncs viewers; the next full r
   transport.emit({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 12, ts: 1, r: 'logout' });
   assert.equal(relay.mirror(7), null);
   assert.equal(relay.replay(7, 'e1', 10), null);
-  assert.equal(events.at(-1).type, 'resync');
-  assert.equal(events.at(-1).reason, 'gone');
+  assert.equal(events.at(-1).type, 'gone');
+  assert.equal(events.at(-1).seq, 12);
   assert.equal(relay.metrics.dropped, 0);
   transport.emit(delta(13, { zeny: 6 }));
   assert.equal(relay.mirror(7), null, 'deltas are not trusted until a full');

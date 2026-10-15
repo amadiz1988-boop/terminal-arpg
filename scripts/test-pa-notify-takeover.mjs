@@ -26,7 +26,7 @@ test('SUB, RESUME and UNSUB carry the token; a reconnect re-sends RESUME for eve
   const { transport, sockets } = transportHarness();
   transport.subscribe(7, 'tok-a-aaaaaa');
   sockets[0].emit('connect');
-  assert.deepEqual(sockets[0].written, ['RESUME 7 tok-a-aaaaaa\n']);
+  assert.deepEqual(sockets[0].written, ['SUB 7 tok-a-aaaaaa\n']);
   transport.subscribe(8, 'tok-b-bbbbbb');
   assert.equal(sockets[0].written.at(-1), 'SUB 8 tok-b-bbbbbb\n');
   transport.subscribe(8, 'tok-c-cccccc', true);
@@ -42,7 +42,7 @@ test('TAKEN <cid> <token> lines are delivered; malformed TAKEN lines are bad lin
   transport.onTaken((entry) => taken.push(entry));
   transport.subscribe(7, 'tok-a-aaaaaa');
   sockets[0].emit('connect');
-  sockets[0].emit('data', 'TAKEN 7 tok-a-aaaaaa\nTAKEN x y\nTAKEN 7 short\n');
+  sockets[0].emit('data', 'TAKEN 7 tok-a-aaaaaa\nTAKEN x y\nTAKEN 7 bad/token\n');
   assert.deepEqual(taken, [{ cid: 7, token: 'tok-a-aaaaaa' }]);
   assert.equal(transport.metrics.badLines, 2);
 });
@@ -67,9 +67,8 @@ test('relay: a new token on a live channel sends SUB (takeover), the same token 
   relay.unsubscribe(7);
   relay.unsubscribe(7);
   relay.subscribe(7, 'tok-b-bbbbbb', { resume: false });
-  assert.deepEqual(transport.calls.map((call) => call.join(' ')), ['SUB 7 tok-a-aaaaaa', 'SUB 7 tok-b-bbbbbb']);
+  assert.deepEqual(transport.calls.map((call) => call.join(' ')), ['SUB 7 tok-a-aaaaaa', 'UNSUB 7 tok-a-aaaaaa', 'SUB 7 tok-b-bbbbbb']);
   relay.unsubscribe(7);
-  timers.at(-1).fn();
   assert.deepEqual(transport.calls.at(-1), ['UNSUB', 7, 'tok-b-bbbbbb']);
 });
 

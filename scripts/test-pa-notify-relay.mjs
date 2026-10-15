@@ -125,22 +125,13 @@ test('hub reconnect marks mirrors untrusted until the re-SUB full arrives', () =
   assert.equal(relay.mirror(7).seq, 9);
 });
 
-test('mirror lingers after the last viewer, then the hub subscription is dropped', () => {
-  const { relay, transport, timers } = relayHarness({ lingerMs: 60_000 });
-  relay.subscribe(7);
-  relay.subscribe(7);
-  assert.deepEqual([...transport.subs], [7], 'one hub subscription for two viewers');
-  relay.unsubscribe(7);
-  assert.equal(timers.length, 0, 'no timer while a viewer remains');
-  relay.unsubscribe(7);
-  assert.equal(timers.length, 1);
-  assert.equal(timers[0].ms, 60_000);
-  relay.subscribe(7);
-  timers[0].fn();
-  assert.deepEqual([...transport.subs], [7], 'resubscribed viewer keeps the channel');
-  relay.unsubscribe(7);
-  timers[1].fn();
-  assert.equal(transport.subs.size, 0);
+test('last viewer immediately unsubscribes without a linger timer', () => {
+  const { relay, transport, timers } = relayHarness();
+  relay.subscribe(7); relay.subscribe(7); relay.unsubscribe(7);
+  assert.equal(transport.subs.size, 1);
+  relay.unsubscribe(7); assert.equal(transport.subs.size, 0); assert.equal(relay.channels.size, 0); assert.equal(timers.length, 0);
+  relay.subscribe(7); assert.equal(transport.subs.size, 1); relay.unsubscribe(7);
+  assert.equal(transport.subs.size, 0); relay.stop();
 });
 
 function fakeConnector() {

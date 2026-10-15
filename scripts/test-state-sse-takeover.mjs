@@ -19,7 +19,7 @@ function fakeResponse() {
   };
   return response;
 }
-const frames = (response, event) => response.writes.filter((chunk) => chunk.includes(`event: ${event}\n`));
+const frames = (response, event) => response.writes.filter((chunk) => chunk.includes(`event: ${event}\n`) && (event !== 'full' || !chunk.includes('\"reason\":\"refresh\"')));
 const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
 const body = { character: { charId: 7 }, running: true };
 
@@ -138,6 +138,7 @@ test('flag off + new client: legacy state frames, no hub, but the single-connect
   await sleep(10);
   assert.equal(frames(a, 'state').length, 1);
   const b = n.open();
+  n.transport.emit(full(1));
   await sleep(10);
   assert.equal(frames(a, 'taken').length, 1);
   assert.equal(frames(b, 'state').length, 1);
@@ -154,11 +155,11 @@ test('a last id for another character is ignored and the connect gets a full', a
   n.transport.emit(full(0));
   for (let seq = 1; seq <= 5; seq += 1) n.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
-  const same = n.open({ lastEventId: 'e1:3', lastCid: '7' });
+  const same = n.open({ lastEventId: 'e1:3', lastCid: '7', token: 'tok-1-aaaaaa', resume: true });
   await sleep(10);
   assert.equal(frames(same, 'full').length, 0, 'same character: replay');
   assert.equal(frames(same, 'delta').length, 2);
-  const other = n.open({ lastEventId: 'e1:3', lastCid: '8' });
+  const other = n.open({ lastEventId: 'e1:3', lastCid: '8', token: 'tok-1-aaaaaa', resume: true });
   await sleep(10);
   assert.equal(frames(other, 'full').length, 1, 'another character: no replay');
   assert.equal(frames(other, 'delta').length, 0);
@@ -182,7 +183,7 @@ test('a viewer congested for more than congestedCloseMs is closed and its subscr
   assert.equal(n.broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);
   assert.equal(n.broker.metrics.congestedClosed, 1);
-  assert.equal(n.relay.channels.get(7).refs, 0, 'refcount released');
+  assert.equal(n.relay.channels.has(7), false, 'subscription released immediately');
   n.relay.stop();
 });
 
@@ -217,6 +218,7 @@ test('two tabs: the newer wins, the older gets taken and no more frames; five ta
   n.transport.emit(full(1));
   await sleep(10);
   const b = n.open();
+  n.transport.emit(full(1));
   await sleep(10);
   assert.equal(frames(a, 'taken').length, 1);
   assert.equal(a.writableEnded, true);
@@ -241,6 +243,7 @@ test('takeover button: after being taken, a fresh connection (new token) takes t
   const b = n.open({ token: 'tok-b-bbbbbb' });
   assert.equal(frames(a, 'taken').length, 1);
   const button = n.open({ token: 'tok-c-cccccc' });
+  n.transport.emit(full(1));
   await sleep(10);
   assert.equal(frames(b, 'taken').length, 1, 'the connection that had won now loses');
   assert.equal(frames(button, 'taken').length, 0);
@@ -257,6 +260,7 @@ test('screen off/on: the same token resumes when nobody else took over, and is t
   a.handlers.close(); // phone sleeps: the connection drops
   assert.equal(n.broker.viewers.size, 0);
   const resumed = n.open({ token: 'tok-a-aaaaaa', resume: true });
+  n.transport.emit(full(2));
   await sleep(10);
   assert.equal(frames(resumed, 'taken').length, 0, 'nobody took over: resume works');
   assert.equal(frames(resumed, 'full').length, 1);

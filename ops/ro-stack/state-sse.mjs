@@ -70,7 +70,7 @@ export function mirrorFingerprint(f) {
 }
 
 // Session token of one web connection (not a credential): client generated, URL/line safe.
-export const validToken = (value) => /^[A-Za-z0-9_-]{8,64}$/.test(String(value ?? ''));
+export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value ?? ''));
 
 // Legacy viewers compare only the original seven fingerprint fields; `full` (delta mode safety net) adds hp|sp|zeny|weight.
 const fingerprintParts = (value) =>
@@ -130,6 +130,8 @@ export class StateSseBroker {
     this.activeLoads = 0;
     this.clock = clock;
     this.viewers = new Set();
+    this.byCharacter = new Map();
+    this.pendingLoads = new Set();
     this.fingerprints = new Map();
     this.timer = null;
     this.heartbeatTimer = null;
@@ -166,6 +168,9 @@ export class StateSseBroker {
       response.end(JSON.stringify({ error }));
       return false;
     }
+    // Keep the subscription only across this synchronous replacement, never after the last viewer leaves.
+    const previous = delta && [...this.viewers].find(v => replaced(v) && v.relayAttached);
+    if (previous) this.relay.subscribe(characterId, previous.token);
     // Same node: newest connection wins, immediately (the hub only matters for other nodes).
     if (optIn) for (const viewer of [...this.viewers]) if (replaced(viewer)) this.takeFrom(viewer, token);
     response.writeHead(200, {
@@ -185,13 +190,16 @@ export class StateSseBroker {
       delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
     this.viewers.add(viewer);
+    if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
+    this.byCharacter.get(characterId).add(viewer);
     this.metrics.accepted += 1;
     const close = () => this.close(viewer);
     response.once?.('close', close);
     response.once?.('error', close);
-    if (delta) this.attach(viewer, parseEventId(lastEventId), resume);
+    if (delta) this.attach(viewer, resume ? parseEventId(lastEventId) : null, resume);
+    if (previous) this.relay.unsubscribe(characterId);
     this.start();
-    void this.flush();
+    void this.flush([viewer]);
     return true;
   }
 
@@ -258,9 +266,12 @@ export class StateSseBroker {
   attach(viewer, last, resume = false) {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
     viewer.attaching = true;
-    this.relay.subscribe(viewer.characterId, viewer.token, { resume });
-    viewer.attaching = false;
     viewer.relayAttached = true;
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
+    viewer.attaching = false;
+    if (viewer.closed) return;
+    const terminal = this.relay.terminal(viewer.characterId);
+    if (terminal) { viewer.gone = true; viewer.dirty = false; this.write(viewer, this.deltaFrame(terminal)); return; }
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
@@ -271,6 +282,7 @@ export class StateSseBroker {
       return;
     }
     this.requireFull(viewer, last ? 'resume' : 'connect');
+    if (mirror) this.hotFull(viewer, mirror, viewer.wantFull);
     if (!mirror) this.relay.requestSnapshot(viewer.characterId);
   }
 
@@ -287,54 +299,74 @@ export class StateSseBroker {
   }
 
   deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason } = event;
-    const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f };
-    return encodeSseEvent({ event: type, id: type === 'resync' ? undefined : `${epoch}:${seq}`, data });
+    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
+    const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
+    return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
   // Backpressure: a slow reader gets no further pushes; once drained it receives one full.
   write(viewer, frame) {
     if (viewer.closed) return false;
     if (viewer.congested) { this.metrics.droppedWrites += 1; return false; }
-    if (viewer.response.write(frame) === false) {
+    let accepted;
+    try { accepted = viewer.response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
+    if (accepted === false) {
       viewer.congested = true;
       viewer.congestedAt = this.clock();
       this.metrics.congested += 1;
       viewer.response.once?.('drain', () => {
         viewer.congested = false;
-        if (viewer.delta && !viewer.closed) { this.requireFull(viewer, 'drain'); void this.flush(); }
+        if (viewer.closed) return;
+        if (viewer.delta) {
+          const mirror = this.relay.mirror(viewer.characterId);
+          if (mirror) this.hotFull(viewer, mirror, 'drain');
+          else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+          else this.requireFull(viewer, 'drain');
+        }
+        viewer.hash = null; viewer.dirty = !viewer.gone;
+        void this.flush([viewer]);
       });
     }
     return true;
   }
 
-  // Relay event for one character; serialized once, written to every pushed viewer.
+  // Hot-field baselines bypass API admission and its load throttle.
+  hotFull(viewer, mirror, reason) {
+    if (viewer.closed || viewer.congested) return;
+    viewer.wantFull = null;
+    viewer.gone = false;
+    viewer.fullId = mirror.epoch + ':' + mirror.seq;
+    viewer.lastSuccessAt = this.clock();
+    if (viewer.body) viewer.hash = stateHash(viewer.body);
+    this.metrics.fulls += 1;
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, f: mirror.f, reason, ...(viewer.body ? { state: viewer.body } : {}) } }));
+  }
+
+  // Index by character: one full visits only its viewers, with no global recompute fan-out.
   publish(event) {
     this.metrics.published += 1;
-    const targets = [...this.viewers].filter((viewer) => viewer.delta && !viewer.closed && viewer.characterId === event.cid);
-    if (!targets.length) return;
-    if (event.type === 'full') {
-      // A native-driven full is written from the mirror at once (no 1 s load throttle, deltas keep flowing);
-      // the /api/state body follows as a refresh full. A viewer already waiting for a full keeps waiting.
-      const frameId = `${event.epoch}:${event.seq}`;
-      const frame = encodeSseEvent({ event: 'full', id: frameId, data: { v: 1, t: 'full', cid: event.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.reason, f: event.f } });
-      for (const viewer of targets) {
-        if (viewer.wantFull || viewer.attaching) { viewer.dirty = true; continue; }
-        if (viewer.fullId === frameId) continue;
-        viewer.fullId = frameId;
-        this.metrics.fulls += 1;
-        this.write(viewer, frame);
-        viewer.dirty = true;
-      }
-      void this.flush();
-      return;
-    }
-    const frame = this.deltaFrame(event);
+    const targets = this.byCharacter.get(event.cid);
+    if (!targets) return;
     for (const viewer of targets) {
-      if (event.type === 'resync') this.requireFull(viewer, 'resync');
-      if (event.type === 'resync' || !viewer.wantFull) this.write(viewer, frame);
+      if (!viewer.delta || viewer.closed) continue;
+      if (event.type === 'full') {
+        if (viewer.attaching) continue;
+        const id = event.epoch + ':' + event.seq;
+        if (viewer.fullId === id && !viewer.wantFull) continue;
+        this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
+        viewer.dirty = true;
+        void this.flush([viewer]);
+      } else if (event.type === 'gone') {
+        viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;
+        this.write(viewer, this.deltaFrame(event));
+      } else if (event.type === 'reject') {
+        this.requireFull(viewer, 'reject');
+        this.write(viewer, this.deltaFrame(event));
+      } else {
+        if (event.type === 'resync') this.requireFull(viewer, 'resync');
+        if (event.type === 'resync' || !viewer.wantFull) this.write(viewer, this.deltaFrame(event));
+      }
     }
-    if (event.type === 'resync') void this.flush();
   }
 
   applySettings(settings) {
@@ -359,6 +391,14 @@ export class StateSseBroker {
     viewer.closed = true;
     clearTimeout(viewer.trailing);
     this.viewers.delete(viewer);
+    this.pendingLoads.delete(viewer);
+    const siblings = this.byCharacter.get(viewer.characterId);
+    siblings?.delete(viewer);
+    if (!siblings?.size) {
+      this.byCharacter.delete(viewer.characterId);
+      this.reportedMisses.delete(viewer.characterId);
+      this.fingerprints.delete(viewer.characterId);
+    }
     this.detach(viewer);
     if (!viewer.response.writableEnded) viewer.response.end();
     if (this.viewers.size) return;
@@ -384,7 +424,7 @@ export class StateSseBroker {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           if (now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0) && !viewer.congested) {
-            try { viewer.response.write(heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
+            try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
       }, this.heartbeatMs);
@@ -431,6 +471,7 @@ export class StateSseBroker {
         const ids = [...new Set([...this.viewers].map((viewer) => viewer.characterId))];
         const current = await this.checkChanges(ids);
         for (const id of ids) {
+          if (!this.byCharacter.has(id)) continue;
           const next = fingerprintParts(current.get(id));
           const before = this.fingerprints.get(id);
           // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
@@ -448,13 +489,15 @@ export class StateSseBroker {
       this.checking = false;
     }
     const now = this.clock();
-    for (const viewer of this.viewers)
+    for (const viewer of this.viewers) {
+      if (viewer.gone) continue;
       if (now - viewer.lastLoadAt >= this.refreshFor(viewer) || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
+    }
     await this.flush();
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
-  // so only a mirror with no applied event (any field, hp/sp/zeny/weight included) for safetyGraceMs is judged. A miss is logged,
+  // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is logged,
   // counted, and answered with a snapshot + full.
   checkSafetyNet(id, dbFingerprint, changed) {
     const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
@@ -466,8 +509,11 @@ export class StateSseBroker {
     }
     const mirrored = mirrorFingerprint(mirror.f);
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
-    if (this.clock() - mirror.updatedAt < this.safetyGraceMs) return;
-    const signature = `${dbFingerprint}#${mirrored}`;
+    const keys = ['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight'];
+    const db = dbFingerprint.split('|'), native = mirrored.split('|');
+    const overdue = keys.map((key, i) => db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i + ':' + db[i] + '#' + native[i] : null).filter(Boolean);
+    if (!overdue.length) return;
+    const signature = overdue.join('|');
     if (this.reportedMisses.get(id) === signature) return;
     this.reportedMisses.set(id, signature);
     this.metrics.safetyMisses += 1;
@@ -500,14 +546,29 @@ export class StateSseBroker {
     return true;
   }
 
-  async flush() {
-    await Promise.all([...this.viewers].map((viewer) => this.recompute(viewer)));
+  async flush(targets = this.viewers) {
+    const jobs = [];
+    for (const viewer of targets) {
+      if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) continue;
+      if (this.activeLoads >= this.maximumConcurrentLoads) { this.pendingLoads.add(viewer); continue; }
+      this.pendingLoads.delete(viewer);
+      jobs.push(this.recompute(viewer));
+    }
+    await Promise.all(jobs);
+  }
+
+  pumpLoads() {
+    while (this.pendingLoads.size && this.activeLoads < this.maximumConcurrentLoads) {
+      const viewer = this.pendingLoads.values().next().value;
+      this.pendingLoads.delete(viewer);
+      void this.recompute(viewer);
+    }
   }
 
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
-    if (!viewer.dirty || viewer.computing || viewer.closed) return;
+    if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
     const wait = viewer.lastLoadAt + this.minimumLoadIntervalMs - this.clock();
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
@@ -533,7 +594,7 @@ export class StateSseBroker {
           timer.unref?.();
         }),
       ]);
-      if (viewer.closed) return;
+      if (viewer.closed || viewer.gone) return;
       // Session gone (logout): end the stream; the client falls back to its
       // poll, which handles the auth error as before.
       if (result.status !== 200) return this.close(viewer);
@@ -545,6 +606,7 @@ export class StateSseBroker {
       }
       viewer.failures = 0;
       viewer.lastSuccessAt = this.clock();
+      viewer.body = result.body;
       const hash = stateHash(result.body);
       if (viewer.delta && this.writeFull(viewer, result.body, hash)) return;
       if (hash === viewer.hash) {
@@ -553,7 +615,7 @@ export class StateSseBroker {
       }
       viewer.hash = hash;
       this.metrics.frames += 1;
-      viewer.response.write(encodeSseEvent({ event: 'state', data: result.body }));
+      this.write(viewer, encodeSseEvent({ event: 'state', data: result.body }));
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;
@@ -564,7 +626,7 @@ export class StateSseBroker {
       this.activeLoads -= 1;
       viewer.computing = false;
       if (!viewer.closed && viewer.dirty) void this.recompute(viewer);
-      void this.flush();
+      this.pumpLoads();
     }
   }
 }

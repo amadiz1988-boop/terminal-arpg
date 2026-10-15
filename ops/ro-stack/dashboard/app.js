@@ -1203,6 +1203,7 @@ function flushWebExperienceTelemetry() {
   const events = webExperienceTelemetryQueue.splice(0, webExperienceTelemetryQueue.length);
   webExperienceTelemetryQueuedBytes = 0;
   try {
+    if (stateStreamSession?.isTaken()) return;
     void fetch('/api/web-experience/telemetry', {
       method: 'POST',
       cache: 'no-store',
@@ -1535,7 +1536,10 @@ window.__webLatencyTrace = Object.freeze({
   records: () => structuredClone(webLatencyTrace.records),
   clear: () => webLatencyTrace.records.splice(0),
 });
+let stateStreamSession = null;
 const api = async (url, options = {}) => {
+  const ownershipGeneration = stateStreamSession?.generation?.();
+  if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
     trace = requestOptions.latencyTrace ?? null,
     requestStartedAt = performance.now();
@@ -1560,6 +1564,8 @@ const api = async (url, options = {}) => {
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
     responseText = await r.text();
+  if (stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
+    throw new Error('連線已由其他視窗接管');
   let data = null;
   if (
     /application\/json|\+json/i.test(responseContentType) ||
@@ -5087,6 +5093,7 @@ function scheduleCombatStreamReconnect() {
 }
 
 function startCombatStream() {
+  if (stateStreamSession.isTaken()) return;
   if (
     combatStream ||
     !combatStreamAvailable() ||
@@ -5216,7 +5223,7 @@ function eventApiUrl({ cursor = eventCursor, forceHigh = false } = {}) {
 }
 
 function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
-  if (!authenticated) return Promise.resolve();
+  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
   return fetch('/api/web-presence', {
     method: 'POST',
     cache: 'no-store',
@@ -5236,7 +5243,7 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
 
 const webActivityHeartbeatMs = 25000;
 function reportWebActivityPresence() {
-  if (!authenticated) return Promise.resolve();
+  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
   const visibility =
     document.visibilityState === 'hidden' ? 'hidden' : 'visible';
   const interest = currentWebInterest();
@@ -5301,6 +5308,7 @@ function positionSampleUnchanged(position) {
   );
 }
 function applyLivePosition(position) {
+  if (stateStreamSession.isTaken()) return;
   if (!position?.available || !Number.isFinite(Number(position.x))) return;
   if (positionSampleUnchanged(position)) return;
   const displayedAt = Number(
@@ -5372,9 +5380,9 @@ let stateStream = null,
   stateStreamInterest = null,
   stateStreamSeenAt = 0,
   stateStreamRetryMs = 2_000,
-  stateStreamRetryTimer = null,
+  stateStreamRetryTimer = null;
   // One active web connection per character; 'taken' means another window took the character over.
-  stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
+stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
     connect: () => ({ token: crypto.randomUUID(), resume: false }),
     markTaken() {},
@@ -5387,14 +5395,23 @@ function showStateStreamTaken(visible) {
 function stateStreamTakenOver() {
   stateStreamSession.markTaken();
   closeStateStream();
+  closeCombatStream();
+  stopWebActivityHeartbeat();
+  clearTimeout(positionTimer);
+  clearTimeout(eventTimer);
+  clearTimeout(socialTimer);
+  afkLabelHold?.cancel?.();
   clearInterval(statePoll);
   statePoll = null;
   showStateStreamTaken(true);
 }
 function continueHere() {
   stateStreamSession.takeOver();
+  stateDeltaClient?.suspend();
   showStateStreamTaken(false);
   restartStatePolling({ immediate: true });
+  restartEventPolling();
+  restartWebActivityHeartbeat();
 }
 $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 function stateStreamHealthy() {
@@ -5438,8 +5455,8 @@ function openStateStream(lastId = null) {
   const stream = new EventSource(
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}` +
       (resume ? '&resume=1' : '') +
-      (lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
-      (lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : ''),
+      (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
+      (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5448,13 +5465,16 @@ function openStateStream(lastId = null) {
     stateStreamRetryMs = 2_000;
   };
   stream.addEventListener('heartbeat', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
     try {
       stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
     } catch {}
   });
-  for (const type of ['full', 'delta', 'resync'])
+  for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
+      if (stateStream !== stream || stateStreamSession.isTaken()) return;
+      if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
       seen();
       try {
         stateDeltaClient?.handle(type, JSON.parse(event.data));
@@ -5463,7 +5483,14 @@ function openStateStream(lastId = null) {
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
+  stream.addEventListener('reject', () => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateStreamSession.rejected?.();
+    $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
+  });
   stream.addEventListener('state', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend();
     seen();
     try {
       void refresh({ full: false, pushed: JSON.parse(event.data) });
@@ -5471,6 +5498,7 @@ function openStateStream(lastId = null) {
   });
   stream.onerror = () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend();
     stream.close();
     stateStream = null;
     stateStreamRetryTimer = setTimeout(() => {
@@ -5504,6 +5532,7 @@ function restartStatePolling({ immediate = false } = {}) {
 }
 
 async function pollEvents() {
+  if (stateStreamSession.isTaken()) return;
   const interest = currentWebInterest();
   if (!authenticated || interest === ObservationInterest.NO_WEB) return;
   if (eventPollActive) {
@@ -5515,6 +5544,7 @@ async function pollEvents() {
   const logGeneration = nativeLogGeneration;
   try {
     const data = await api(eventApiUrl());
+    if (stateStreamSession.isTaken()) return;
     if (logGeneration !== nativeLogGeneration) {
       eventPollRestartRequested = true;
     } else {
@@ -6595,6 +6625,7 @@ const afkStatusSupplyStages = Object.freeze([
   'mapRoute',
 ]);
 function afkStatusLabel(state, activeTask = false) {
+  if (state?.derived?.runtimePhase === 'OFFLINE') return '離線';
   if (activeTask || !state?.running) return '待機中';
   const derived = state.derived,
     phase = derived?.runtimePhase,
@@ -6610,7 +6641,7 @@ function afkStatusLabel(state, activeTask = false) {
 }
 // G8L-211: the only writer of the title-bar #status; it accepts nothing but the
 // three AFK labels and skips identical writes so the bar never flickers.
-const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
+const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中', '離線']);
 function setAfkStatus(label) {
   if (!afkStatusLabels.includes(label)) return;
   if (afkLabelHold) afkLabelHold.show(label);
@@ -8957,15 +8988,18 @@ async function beginDiscordLink() {
 }
 
 async function refreshOnce(full, latencyTrace = null, pushed = null) {
+  const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
-    const interest = currentWebInterest(),
-      incoming = pushed ?? await api(
+    const interest = currentWebInterest();
+    let incoming = pushed ?? await api(
         full
           ? `/api/state?view=full&interest=${encodeURIComponent(interest)}`
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
         { latencyTrace },
-      ),
-      state = mergeDashboardState(lastState, incoming, 'state-poll');
+      );
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
+    const state = mergeDashboardState(lastState, incoming, 'state-poll');
     if (lastState?.character?.charId !== state.character?.charId)
       window.dispatchEvent(new Event('merchant-scope-reset'));
     lastState = state;
@@ -8989,7 +9023,9 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     setAfkStatus(afkStatusLabel(state, activeTask));
     $('#start').disabled = activeTask || state.running;
     $('#stop').disabled = activeTask || !state.running;
-    $('#automationNotice').textContent = activeTask
+    $('#automationNotice').textContent = stateStreamSession.isRejected?.()
+      ? '連線名額已滿，稍後自動重試'
+      : activeTask
       ? '目前正在執行任務，完成後會自動恢復掛機。'
       : '';
     $('#kills').textContent = state.kills;
@@ -9023,6 +9059,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
     syncGrindTargetSummary(state.grindTarget);
   } catch (error) {
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
     if (/登入/.test(error.message)) {
       show($('#auth'));
       show($('#game'), false);

@@ -32,15 +32,15 @@ test('full is an authoritative reset: map change / teleport / respawn overwrite 
   client.handle('full', fullEvent(5, { map: 'prt_fild08', x: 10, y: 11, hp: [50, 100], zeny: 7 }));
   client.handle('delta', deltaEvent(6, { hp: [10, 100] }));
   // respawn on another map: the full carries a seq that is not above the last one
-  assert.equal(client.handle('full', fullEvent(2, { map: 'prontera', x: 150, y: 180, hp: [100, 100], sp: [20, 20], zeny: 7 })), 'full');
+  assert.equal(client.handle('full', fullEvent(7, { map: 'prontera', x: 150, y: 180, hp: [100, 100], sp: [20, 20], zeny: 7 })), 'full');
   const projected = plain(log.applied.at(-1).partial);
   assert.equal(projected.character.map, 'prontera');
   assert.equal(projected.derived.playerX, 150);
   assert.equal(projected.character.hp, 100);
   assert.equal(projected.derived.hp, 100, 'derived is written too, so it cannot mask the reset');
-  assert.equal(client.lastId(), 'e1:2');
-  assert.equal(client.handle('delta', deltaEvent(3, { hp: [90, 100] })), 'applied', 'ids continue from the full');
-  assert.equal(client.handle('delta', deltaEvent(3, { hp: [1, 100] })), 'dup');
+  assert.equal(client.lastId(), 'e1:7');
+  assert.equal(client.handle('delta', deltaEvent(8, { hp: [90, 100] })), 'applied', 'ids continue from the full');
+  assert.equal(client.handle('delta', deltaEvent(8, { hp: [1, 100] })), 'dup');
   assert.equal(log.fulls.length, 2);
 });
 
@@ -70,7 +70,7 @@ test('delta application covers zeny, stats, status points, items and equipment',
   assert.equal(out.derived.statusPoint, 4);
   assert.equal(out.character.statusPoint, 4);
   assert.equal(out.character.vit, undefined, 'untouched stats stay out of the partial');
-  const inv = [{ inventoryIndex: 3, itemId: 501, amount: 7 }];
+  const inv = [{ inventoryIndex: 3, itemId: 501, amount: 7, inventoryGeneration: 2 }];
   client.handle('delta', deltaEvent(4, { inv: { gen: 2, d: inv } }));
   assert.deepEqual(plain(log.applied.at(-1).partial.inventory), inv);
   const equip = [{ slot: 'rightHand', itemId: 1201 }];
@@ -114,6 +114,7 @@ test('stream session: one token per connection, resume on reconnect, taken stops
   let n = 0;
   const session = createStreamSession(() => `tok-${(n += 1)}`);
   assert.deepEqual(plain(session.connect()), { token: 'tok-1', resume: false });
+  session.accepted();
   assert.deepEqual(plain(session.connect()), { token: 'tok-1', resume: true }, 'reconnect / screen back on: same token');
   assert.equal(session.isTaken(), false);
   session.markTaken();
