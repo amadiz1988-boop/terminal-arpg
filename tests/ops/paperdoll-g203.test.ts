@@ -74,7 +74,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v5" defer></script>');
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v6" defer></script>');
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
@@ -271,6 +271,50 @@ describe('G8L-203 phone fractional paper doll scale', () => {
     expect(shadow.width).toBeCloseTo(fit.SHADOW.width * scale, 9);
     expect(shadow.height).toBeCloseTo(fit.SHADOW.height * scale, 9);
     expect(shadow.top + shadow.height).toBeLessThanOrEqual(phone.height + 1e-9);
+  });
+
+  it.each([
+    // [bounds w x h, scale, top headroom px, gap under the shadow px]: frame 352x168.
+    [28, 64, 1.7, 48.8, 5.3],
+    [36, 80, 1.7, 21.6, 5.3],
+    [36, 84, 1.7, 14.8, 5.3],
+    [48, 96, 1.6, 5.2, 4.4],
+    [95, 100, 1.6, 0.8, 2.4], // too tall for the floor: lifted only as far as the top needs (fallback)
+  ])('phone 352x168, bounds %ix%i bottom-anchors the feet at %sx: %spx headroom, %spx under the shadow', (w, h, scale, headroom, gap) => {
+    const bounds = standing(w, h);
+    const layout = fit.fitLayout(bounds, phone.width, phone.height, origin, fit.SHADOW, true);
+    expect(layout.scale).toBe(scale);
+    // Floor line = one scaled shadow height above the frame bottom: half for the
+    // shadow overhang below the feet, half as clearance under the ellipse.
+    const floorY = fit.phoneFloorY(phone.height, scale);
+    expect(floorY).toBeCloseTo(phone.height - fit.SHADOW.height * scale, 9);
+    const top = layout.top + bounds.top * scale;
+    expect(top).toBeCloseTo(headroom, 9);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(phone.height - layout.shadow.top - layout.shadow.height).toBeCloseTo(gap, 9);
+    expect(layout.shadow.top + layout.shadow.height).toBeLessThanOrEqual(phone.height);
+    if (top >= 1) expect(Math.abs(layout.shadow.centerY - floorY)).toBeLessThanOrEqual(0.5); // whole-pixel rounding only
+    else expect(layout.top).toBe(Math.ceil(-bounds.top * scale - 1e-9)); // clamp keeps the head inside
+    // The old vertically centred floor (82%) left less room above the head.
+    const centred = fit.placement(fit.shadowBounds(bounds, origin), scale, phone.width, phone.height, origin);
+    expect(layout.top).toBeGreaterThanOrEqual(centred.top);
+  });
+
+  it.each([
+    // [body w x h, hat px above the head]: the hat fits in the bottom-anchored headroom.
+    [36, 80, 12],
+    [28, 64, 20],
+  ])('phone tall-headgear stand-in: body %ix%i with a %ipx hat keeps 1.7x and fits uncropped', (w, h, hat) => {
+    const body = standing(w, h);
+    const hatted = { ...body, left: 48 - 6, right: 48 + 6, top: body.top - hat };
+    const bounds = fit.unionBounds(body, hatted);
+    const bare = fit.fitLayout(body, phone.width, phone.height, origin, fit.SHADOW, true);
+    const layout = fit.fitLayout(bounds, phone.width, phone.height, origin, fit.SHADOW, true);
+    expect(layout).toMatchObject({ scale: 1.7, mode: 'phone', fits: true, top: bare.top });
+    expect(hat * 1.7).toBeLessThanOrEqual(bare.top + body.top * 1.7); // hat height within the bare headroom
+    expect(layout.top + bounds.top * 1.7).toBeGreaterThanOrEqual(0);
+    expect(layout.shadow.top + layout.shadow.height).toBeLessThanOrEqual(phone.height);
+    expect(layout.shadow.centerY).toBeCloseTo(layout.top + 108 * 1.7, 9);
   });
 
   it('a larger phone scale is never chosen when a smaller one is the first that fits', () => {
