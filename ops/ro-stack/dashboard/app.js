@@ -10291,6 +10291,8 @@ $('#logout').onclick = async () => {
 };
 document.querySelectorAll('[data-tab]').forEach((button) =>
   button.addEventListener('click', async () => {
+    // Auction shell owns full-page mail navigation.
+    if (button.dataset.tab === 'mail') return;
     const latencyTrace =
       button.dataset.tab === 'quests'
         ? beginLatencyInteraction('quest_page_open')

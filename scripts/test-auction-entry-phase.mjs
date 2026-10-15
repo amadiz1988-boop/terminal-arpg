@@ -9,11 +9,47 @@ const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../op
 const fallback = process.env.AUCTION_ENTRY_TEST_FALLBACK || root;
 const read = relative => fs.readFileSync(path.join(fs.existsSync(path.join(root,relative))?root:fallback,relative),'utf8');
 const shell = read('dashboard/auction-shell.mjs');
+const dashboardApp = read('dashboard/app.js');
 const bootstrap = read('dashboard/poc/auction-v1/live-bootstrap.mjs');
 const app = read('dashboard/poc/auction-v1/app.js');
 const contractUrl='data:text/javascript;base64,'+Buffer.from(read('dashboard/auction-contract.mjs')).toString('base64');
 const clientSource=read('dashboard/auction-client.mjs').replace("'./auction-contract.mjs'",JSON.stringify(contractUrl));
 const {createAuctionClient}=await import('data:text/javascript;base64,'+Buffer.from(clientSource).toString('base64'));
+
+for (const order of ['app-first', 'shell-first']) test('mail tab navigates without inline panel work: '+order, async()=>{
+ const listeners=[], destinations=[], inlineWork=[];
+ const classList={add(){inlineWork.push('activate');},remove(){inlineWork.push('deactivate');}};
+ const button={dataset:{tab:'mail'},classList,addEventListener(_event,listener){listeners.push(listener);}};
+ const tabStart=dashboardApp.indexOf("document.querySelectorAll('[data-tab]').forEach");
+ const tabEnd=dashboardApp.indexOf("\ndocument.addEventListener('visibilitychange'",tabStart);
+ assert.ok(tabStart>=0 && tabEnd>tabStart);
+ const shellStart=shell.indexOf('export function openAuction(');
+ const shellEnd=shell.indexOf('// ServiceEntrySession',shellStart);
+ assert.ok(shellStart>=0 && shellEnd>shellStart);
+ const tabSource=dashboardApp.slice(tabStart,tabEnd);
+ const navigationSource=shell.slice(shellStart,shellEnd).replace('export function','function');
+ assert.ok(read('dashboard/index.html').includes('id="mail"'));
+ const context={
+  document:{querySelectorAll(selector){
+   if(selector==="[data-tab]")return [button];
+   inlineWork.push(selector);return [button];
+  },querySelector:selector=>selector==='[data-tab="mail"]'?button:null},
+  location:{assign:url=>destinations.push(url)},window:{},
+  currentWebInterest(){inlineWork.push('interest');return 'OTHER';},
+  playCombatSound(){inlineWork.push('sound');},$:()=>({classList}),
+  ObservationInterest:{COMBAT_PAGE:'COMBAT',QUEST_PAGE:'QUEST',INVENTORY_PAGE:'INVENTORY'},
+  reportWebPresence(){inlineWork.push('presence');},
+  restartCombatDelivery(){inlineWork.push('combat');},
+  restartStatePolling(){inlineWork.push('poll');},
+ };
+ for(const source of order==='app-first'?[tabSource,navigationSource]:[navigationSource,tabSource])
+  vm.runInNewContext(source,context);
+ assert.equal(listeners.length,2);
+ await Promise.all(listeners.map(listener=>listener()));
+ assert.deepEqual(destinations,['/poc/auction-v1/live.html?tab=mail']);
+ assert.deepEqual(inlineWork,[]);
+});
+
 function fixture() {
  const ownership={charId:20,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,agentMode:'PERSISTENT_IDLE',revision:8};
  const controller={charId:20,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:8,
