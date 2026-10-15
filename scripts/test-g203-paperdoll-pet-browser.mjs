@@ -13,7 +13,8 @@ import { extname, join, normalize } from 'node:path';
 const web = join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
 const evidenceIndex = process.argv.indexOf('--evidence');
 const evidence = evidenceIndex > 0 ? process.argv[evidenceIndex + 1] : null;
-const read = (name) => readFileSync(join(web, name), 'utf8');
+// Normalise CRLF checkouts (core.autocrlf) so source extraction matches line ends.
+const read = (name) => readFileSync(join(web, name), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
 const app = read('app.js');
 
@@ -53,9 +54,12 @@ function sheet(width, height) {
 window.fitCase = async (width, height) => {
   const src = sheet(width, height);
   const action = { src, frameCounts: Array(8).fill(1), columns: 1, delay: 100, anchors: Array.from({ length: 8 }, () => [{ offsetX: 0, offsetY: -50 }]) };
-  // Same measureRig call shape as preloadCharacterShowcase in app.js.
-  characterShowcase.fitBounds = await window.RoPaperdollFit.measureRig({ ...characterShowcase.manifest, layers: { body: { stand: action } },
-    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource });
+  // Same loadRig call shape as preloadCharacterShowcase in app.js.
+  const rig = await window.RoPaperdollFit.loadRig({ ...characterShowcase.manifest, sources: [src], layers: { body: { stand: action }, hair: { stand: action } },
+    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
+    isCurrent: () => true });
+  if (!rig?.ready) throw new Error('rig not ready');
+  characterShowcase.fitBounds = rig.fitBounds;
   applyShowcaseFit();
   const body = $('#paperdollBodyLayer');
   body.style.backgroundImage = 'url("' + src + '")';

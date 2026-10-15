@@ -182,9 +182,37 @@
     });
   }
 
+  // Settles every sheet of the rig; a missing optional sheet must not pin the
+  // doll on the fallback (body+hair are required). Resolves { ready, fitBounds },
+  // or null once `isCurrent()` reports the preload was superseded.
+  async function loadRig({ sources, isCurrent, ...rig }) {
+    const results = await Promise.allSettled(sources.map(rig.loadImage));
+    if (!isCurrent()) return null;
+    const failed = new Set(sources.filter((_, index) => results[index].status === 'rejected'));
+    if (!rigLoaded(rig.layers, failed, rig.assetFor)) return { ready: false, fitBounds: null };
+    const fitBounds = await measureRig(rig).catch(() => null);
+    return isCurrent() ? { ready: true, fitBounds } : null;
+  }
+
+  // G8L-108 anchored original-palette novice render (head attached, real hair
+  // colour); the default-colour paperdoll is only a fallback when the private
+  // hair-color set is absent. Shown only when `allowed` (a novice, or a job
+  // with no showcase body), so a promoted job never shows the novice body.
+  function setFallbackBody(image, character, allowed, defaultAsset) {
+    const hairStyle = Math.max(1, Math.min(42, Number(character.hair) || 1));
+    const hairTone = Math.max(0, Math.min(8, Number(character.hairColor) || 0));
+    image.onerror = () => {
+      image.onerror = null;
+      if (allowed && hairTone === 0) image.src = defaultAsset(character.sex, character.hair);
+      else image.removeAttribute('src');
+    };
+    if (allowed) image.src = `/ro/client/paperdoll/hair-color/novice-${character.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
+    else image.removeAttribute('src');
+  }
+
   const api = Object.freeze({
     MIN_SCALE, MAX_SCALE, cellBounds, unionBounds, fitScale, placement, measureSheet,
-    measureRig, applyFit, liveCharacter, jobChanged, rigLoaded,
+    measureRig, applyFit, liveCharacter, jobChanged, rigLoaded, loadRig, setFallbackBody,
   });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else global.RoPaperdollFit = api;

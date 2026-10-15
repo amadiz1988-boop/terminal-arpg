@@ -2483,17 +2483,12 @@ async function preloadCharacterShowcase() {
         if (source) sources.add(source);
     }
   }
-  // G8L-203: a missing optional sheet must not pin the doll on the fallback; body+hair are required.
-  const layers = currentShowcaseLayers(), list = [...sources];
-  const results = await Promise.allSettled(list.map(preloadShowcaseSource));
-  if (generation !== characterShowcase.preloadGeneration) return;
-  const failed = new Set(list.filter((_, index) => results[index].status === 'rejected'));
-  if (!(window.RoPaperdollFit?.rigLoaded(layers, failed, showcaseAsset) ?? !failed.size))
-    return void (characterShowcase.assetsReady = false);
-  const fitBounds = await (window.RoPaperdollFit?.measureRig({ ...characterShowcase.manifest, layers, actions: Object.keys(showcaseActionLabels),
-    assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource }) ?? null)?.catch(() => null);
-  if (generation !== characterShowcase.preloadGeneration) return;
-  Object.assign(characterShowcase, { fitBounds, loadedSignature: signature, assetsReady: true });
+  // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
+    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
+    isCurrent: () => generation === characterShowcase.preloadGeneration });
+  if (!rig?.ready) return;
+  Object.assign(characterShowcase, { fitBounds: rig.fitBounds, loadedSignature: signature, assetsReady: true });
   applyShowcaseFit();
   renderCharacterShowcase();
 }
@@ -6410,19 +6405,7 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  // G8L-108: anchored original-palette render (head attached, real hair colour); the older
-  // default-colour paperdoll is only a fallback when the private hair-color set is absent.
-  const paperdollBody = $('#paperdollBody'),
-    hairStyle = Math.max(1, Math.min(42, Number(c.hair) || 1)),
-    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0)),
-    fallback = noviceFallbackAllowed(c);
-  paperdollBody.onerror = () => {
-    paperdollBody.onerror = null;
-    if (fallback && hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
-    else paperdollBody.removeAttribute('src');
-  };
-  if (fallback) paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
-  else paperdollBody.removeAttribute('src');
+  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   void preloadCharacterShowcase();

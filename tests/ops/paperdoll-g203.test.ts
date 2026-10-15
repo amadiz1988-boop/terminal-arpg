@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 // G8L-203: equipment-window paper doll (job body, integer fit) and pet display setting.
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const read = (name: string) => readFileSync(new URL(name, dashboard), 'utf8');
+// Sources are compared by line, so normalise CRLF checkouts (core.autocrlf) to LF.
+const read = (name: string) => readFileSync(new URL(name, dashboard), 'utf8').replace(/\r\n/g, '\n');
 // oxlint-disable-next-line no-explicit-any
 type Any = any;
 
@@ -73,7 +74,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v1" defer></script>');
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v2" defer></script>');
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
@@ -83,6 +84,34 @@ describe('G8L-203 paper doll job body', () => {
     expect(fit.rigLoaded(layers, new Set(['w.png']), assetFor)).toBe(true);
     expect(fit.rigLoaded(layers, new Set(['hf.png']), assetFor)).toBe(false);
     expect(fit.rigLoaded({ hair: layers.hair }, new Set(), assetFor)).toBe(false);
+  });
+
+  it('loadRig settles every sheet, requires body+hair and drops superseded preloads', async () => {
+    const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+    const layers = { body: { stand: { src: 'b.png' } }, hair: { stand: { src: 'h.png' } }, weapon: { stand: { src: 'w.png' } } };
+    const rig = (missing: string[], isCurrent = () => true) => fit.loadRig({
+      sources: ['b.png', 'h.png', 'w.png'], layers, actions: [], frameWidth: 96, frameHeight: 160, isCurrent,
+      assetFor: (layer: Any) => layer?.stand ?? null, anchorOffset: () => ({ x: 0, y: 0 }),
+      loadImage: (src: string) => (missing.includes(src) ? Promise.reject(new Error(src)) : Promise.resolve({})),
+    });
+    expect(await rig(['w.png'])).toEqual({ ready: true, fitBounds: null });
+    expect(await rig(['h.png'])).toEqual({ ready: false, fitBounds: null });
+    expect(await rig([], () => false)).toBeNull();
+  });
+
+  it('setFallbackBody shows the novice bitmap only when allowed', () => {
+    const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+    const image = () => ({ src: '', onerror: null as null | (() => void), removeAttribute(name: string) { if (name === 'src') this.src = ''; } });
+    const novice = image(), knight = image();
+    fit.setFallbackBody(novice, { sex: 'F', hair: 7, hairColor: 0 }, true, (sex: string, hair: number) => `default-${sex}-${hair}.png`);
+    expect(novice.src).toBe('/ro/client/paperdoll/hair-color/novice-female-hair-7-c0.png');
+    novice.onerror?.();
+    expect(novice.src).toBe('default-F-7.png');
+    knight.src = 'stale.png';
+    fit.setFallbackBody(knight, { sex: 'M', hair: 1, hairColor: 0 }, false, () => 'default.png');
+    expect(knight.src).toBe('');
+    knight.onerror?.();
+    expect(knight.src).toBe('');
   });
 });
 
