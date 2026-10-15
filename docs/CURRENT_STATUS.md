@@ -1,3 +1,7 @@
+## 2026-10-16 G8L-171 服飾格位本機 UI
+
+服飾區沿用 game-glass，桌面四欄、手機兩欄，長名稱換行。點開的道具詳情保留至手動關閉或操作，修正桌面 hover 離開時 90ms 關閉計時器誤關點擊視窗。`scripts/test-costume-equipment-browser.mjs` 以真實模板、CSS、renderer 與 popup 函式驗證 1280 及 390 DPR3，含四格、20516 圖文及滑鼠／觸控穿脫意圖；fixture 不啟動 Dashboard、不使用帳號或 DB，角色展示不載入。截圖、量測、測試與正式副本最小 patch 交接保存在 `E:/codex-task-data/g171-costume/ui-result.md`。本項限本機提交與 fixture 證據，正式環境僅讀取，未推送、部署或驗證 Native 穿脫結果。
+
 ## 2026-10-15 G8L-274-B 待機與補給修正候選
 
 M1 的 NAVIGATING 僅在同 revision 的 Native `_pendingFarmSwitch` 為進行中的補給階段時投影 SUPPLY，保留一般導航的待機判定。蝴蝶翅膀沿既有停止入口取消掛機接續，確認停止後以重新讀取的 revision 及原本道具 identity 送出 use_item。閒置「玩家狩獵」確認補給政策後，等待 live export 的原有重試上限從 1 秒延至 14.75 秒，再接原本傳送、到達、start_farm 協調器。

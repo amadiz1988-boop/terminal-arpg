@@ -766,7 +766,7 @@ const equipmentSlotLabels = Object.freeze({
   costumeHeadTop: '服飾頭上',
   costumeHeadMid: '服飾頭中',
   costumeHeadLow: '服飾頭下',
-  costumeGarment: '服飾披肩',
+  costumeGarment: '服飾披風',
   headTop: '頭上',
   headMid: '頭中',
   headLow: '頭下',
@@ -2123,12 +2123,12 @@ function setupCardArtPreview() {
     else inventoryItemClickTimer = setTimeout(() => openCardArtPreview(source, true), 240);
   };
   document.addEventListener('pointerover', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     if (source && source !== cardArtPreviewAnchor) openCardArtPreview(source, false);
   });
   document.addEventListener('pointerout', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     const panel = $('#cardArtPreviewPanel');
     if (panel?.contains(event.relatedTarget)) {
