@@ -1,3 +1,12 @@
+## 2026-10-15T21:30:05.7105535+08:00 | G8L-257 | START g257-adopt-run: adopt 13 files to main
+
+G8L-257: START g257-adopt-run. Bring the 13 adopt-to-main files from g257-classify-run RESULT.md / CLASSIFY-LIST.md back into Web main (amadiz1988-boop/terminal-arpg): 7 npc (eden patches + terminal_*_web / academy templates), 4 db/Native patch/SQL (persistent-agent*.patch, 010-ops-control-plane.sql, terminal_item_db.yml), 2 Web (public/og.png, tunnel-supervisor.ps1). Fresh worktree from origin/main; branch fix/G8L-257-adopt-*; own PR(s). Tests; Sonnet review CLEAN; PUSH START clog→Linear before push. Also record in 257 list the 4 Native main baseline extended scripts that fail (from g211b-native-run RESULT.md RETURN_TO_USER: Test-M1StopContinuation.ps1, test-explicit-intent.py, test-reconnect-live-status.ps1, Test-PaRestartRestore.ps1) as maintenance items — no separate run. Remaining 60 insufficient-data files wait until these 13 are done. No merge, no deploy, no Production/DB write.
+
+Model: gpt-6.1-sol ultra (Codex CLI 0.162.1); review claude-sonnet-5-5 medium via Claude Code CLI. Effort: ultra. Start time: 2026-10-15T21:30:05.7105535+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g257-adopt-run
+Evidence: C:\Users\Administrator\.codex\worktrees\g257-classify-run\RESULT.md; ADOPT-LIST.md; MAINTENANCE-NATIVE-BASELINE.md.
+Logged by Grok Bot executor.
+
 ## 2026-10-15T21:29:08.936+08:00 | G8L-171 | MERGE START Native PR #46 head 4c5d6be0 (gacha_policy.json costume sync to main)
 - G8L-171: MERGE START Native PR #46 `https://github.com/amadiz1988-boop/ghost-island-rathena/pull/46`, branch `fix/G8L-171-gacha-policy-to-main`, head `4c5d6be0a9574d692bd1f8072b5d1fe88f9c7399`. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:29:08.936+08:00.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START after 18:00. Last: G8L-274 #175 DEPLOY RESULT 0605e92f (21:15:17.221 SUCCESS; closes DEPLOY START 6fbbd546). Prior evening MERGE/DEPLOY pairs closed (#173/#175/#171/#172/#231/#211/#273). Stale morning MERGE STARTs (#95/#91/#80/#77/#79/#76/G8L-207) ignored per recent gate practice. 專案管家 21:24: #46 MERGE START after #175 DEPLOY RESULT.
