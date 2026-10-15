@@ -1,3 +1,9 @@
+## 2026-10-15 12:20 +08:00 | G8L-250 | PR OPEN START Native 隊伍聊天收件人回條
+- 依專案管家 12:11 指示開 Native PR：ghost-island-rathena feat/G8L-250-party-chat-receipt → main，head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4（遠端 SHA 已核對）。
+- 分支已在遠端，本輪不再 push；只開 PR，停在 READY_TO_MERGE，不用 gh pr merge，由專案管家以連接器合併。
+- PR 說明註明：之後合併的 G8L-239／241／251 各自解 process_social_command 的衝突。
+- Runner: Grok Bot executor subagent。未合併、未部署。
+
 ## 2026-10-15 12:12:37 +08:00 | G8L-235 | g235-gacha-adapter-run START Native PR20 修正與獨立複審
 
 執行者：Codex Cli 管家 → g235-gacha-adapter-run；launch-v162.ps1 設定 model=gpt-6.1-sol、effort=ultra，已核對 CLI 0.162.1；服務端模型未另量測。
