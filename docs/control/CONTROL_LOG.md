@@ -1,3 +1,12 @@
+## 2026-10-15 14:12:45 UTC+8 | G8L-211 | PUSH RESULT及START：語音合併後wake相依最小修正
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH RESULT／PUSH START。
+上一輪兩個一般push均成功且遠端讀回：Web a85edd32cea505c2669a0f14df6516a47bc8d2b9；Native 4abaede444a152df058040816e8526042da3a811。START雙同步為control-log b5995ee3、Linear 4a45dde8。
+Web 404815a8新main的14組CI完成後，新增的wake fixture在VOICE_ACTION缺綁定而4FAIL。處置FIX_MINIMAL：只在原PR既有測試匯入正式VOICE_ACTION並傳入VM context，不改產品語音或排隊行為；重跑wake 14 PASS/1 Native sender SKIP。新head 9dc09e10e5ea751d775c2db7948cc6709cf22f17，僅該測試2新增1刪除。這筆START授後才一般push原Web分支，未推main、未force、未合併。
+其餘最新CI原始結果保留：Player tooling的definition缺綁定、KRM閉包缺system-message/voice/config entry均為main既存；本機main404隔離重播KRM同樣失敗。使用者08:49授權，以本機CI代替。完整CI未宣稱全綠。
+Native Release x64已完成，dirty前後均空，marker包含完整4abaede；map-server.exe 6933504 bytes，SHA256 f5e879bb3f3a95faaf59f72478e198d2e822c6820a527643f7b1b2594294426d。原生結果通知、三處fallback floor、Hub entry/abuse、map attach、PA contract均通過。未啟動或部署新exe；本run持有的native-build.lock已釋放。
+g197 A已上線且放鎖。本run仍在等待Web最新delta CLEAN與專案管家合併#120，準備正式現況加G211單項清單。150111合法GM前置目前403 fixture_identity_rejected，已在Linear回報，不修改root/test帳號或DB。
+
 ## 2026-10-15 14:11:47 +08:00 | G8L-236 | PR 141 更新 main PUSH 與 fresh REVIEW START
 
 - 分支 feat/G8L-236-item-drop-rates-main，待推 head=0e99fac70f8e7555a1180ced5fe2d03e9ffe8630；已無衝突合入 main=2d5b2f4b5fa513efc32f0645db61195aa7e73fd0，保留原已推 head=3f72f3434889da20c3efcdc57c8160bc5d11f9d4。一般 push 尚未執行。
