@@ -9317,11 +9317,6 @@ async function dismissPersistentLife() {
 // The browser renders the authoritative controller of the character and may
 // only emit the fixed W1 intents. It never decides ownership and never sends
 // raw commands.
-const canaryWebActions = new Set([
-  'claim_agent',
-  'start_farm',
-  'stop_farm',
-]);
 let controllerState = null;
 
 function agentOwnsCharacter() {
@@ -9394,22 +9389,17 @@ function applyControllerUi(status) {
     return;
   }
   const badge = $('#controllerBadge'),
-    claim = $('#canaryClaim'),
     notice = $('#canaryNotice');
   const canaryView = status?.available === true && status.canary === true;
   const playerStatus = playerAutomationStatus(status);
   // Keep the main status in sync with the same authoritative controller phase
   // shown in this panel. Legacy session.running stays false for PA-owned play.
   if (playerStatus) $('#status').textContent = playerStatus.slice('狀態：'.length);
-  const modeLabel =
-    status?.controller === 'SERVER_AGENT' ? '指定掛機' : '玩家控制';
-  // The strip is only rendered when it carries a player-facing status or the
-  // character is a canary with control actions. Otherwise it stays hidden.
-  panel.hidden = !(canaryView || playerStatus !== null);
-  badge.hidden = !canaryView && playerStatus === null;
-  badge.textContent = playerStatus
-    ? `控制模式：${modeLabel}　${playerStatus}`
-    : `控制模式：${modeLabel}`;
+  // AFK is server-run only: the strip never renders a mode label or a claim
+  // action, so it stays hidden and collapsed.
+  panel.hidden = true;
+  badge.hidden = true;
+  badge.textContent = '';
   // Debug/admin instrumentation only: raw fields stay off the visible surface
   // but remain available to runtime diagnostics and the admin API.
   badge.dataset.available = status?.available === true ? '1' : '0';
@@ -9423,9 +9413,6 @@ function applyControllerUi(status) {
   badge.dataset.liveSource = live?.source ?? '';
   badge.dataset.liveReason = live?.reason ?? '';
   badge.dataset.supplyItemAmount = live ? String(live.supplyItemAmount ?? '') : '';
-  claim.hidden = !(canaryView && status.actions?.claim === true);
-  // G8L-267: badge and live line are hidden, so the strip only shows while the claim button does.
-  panel.hidden = claim.hidden;
   $('#start').textContent = '玩家狩獵';
   $('#stop').textContent = '角色自主';
   if (!canaryView) {
@@ -9478,51 +9465,6 @@ async function syncControllerStatus(charId) {
   return controllerState;
 }
 
-async function actCanary(action) {
-  if (!canaryWebActions.has(action)) return;
-  const id = Number(lastState?.character?.charId ?? controllerState?.charId);
-  if (!Number.isSafeInteger(id) || id <= 0) return;
-  const claim = $('#canaryClaim'),
-    notice = $('#canaryNotice');
-  if (claim) claim.disabled = true;
-  if (notice) notice.textContent = '指令已送出，等待伺服器確認。';
-  const postOwnership = () =>
-    api(`/api/ro/agents/${id}/ownership/commands`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        action,
-        expectedRevision: Number(controllerState?.revision ?? 0),
-      }),
-    });
-  try {
-    try {
-      await postOwnership();
-    } catch (error) {
-      if (error.message !== 'stale_revision') throw error;
-      await syncControllerStatus(id);
-      await postOwnership();
-    }
-  } catch (error) {
-    const messages = {
-      rollout_disabled: '自動掛機尚未開放',
-      rollout_not_allowlisted: '此角色尚未開放自動掛機',
-      ownership_conflict: '角色目前由其他控制來源持有',
-      stale_revision: '狀態已更新，請重新整理',
-      idempotency_conflict: '重複指令已拒絕',
-      invalid_transition: '目前狀態不允許此操作',
-    };
-    if (notice)
-      notice.textContent = messages[error.message] ?? `指令失敗：${error.message}`;
-  }
-  await syncControllerStatus(id);
-  setTimeout(() => {
-    if (claim) claim.disabled = false;
-  }, 1500);
-  setTimeout(() => {
-    void refresh();
-  }, 500);
-}
 // ---------------------------------------------------------------------------
 
 async function enterGame(latencyTrace = null) {
@@ -11286,7 +11228,6 @@ $('#start').onclick = () => act('start');
 const SHOW_CHARACTER_AUTONOMY_BUTTON = false;
 $('#stop').hidden = !SHOW_CHARACTER_AUTONOMY_BUTTON;
 $('#stop').onclick = () => act('stop');
-$('#canaryClaim').onclick = () => void actCanary('claim_agent');
 // G8L-212: only these two maps zoom, each inside its own window; the page stays locked.
 globalThis.MapZoom?.attach({ viewport: $('#minimapZoom'), content: $('#minimap'), label: '小地圖' });
 const worldMapZoom = globalThis.MapZoom?.attach({
