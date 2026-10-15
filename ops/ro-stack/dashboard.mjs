@@ -5502,6 +5502,8 @@ function publicErrorMessage(error) {
     'SELF_RECOVERY_SKILL',
     'SUPPLY_',
     'farm_relocation_in_progress',
+    'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE',
+    'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE',
     '登入嘗試過多',
     '新帳號建立過於頻繁',
     '帳號服務忙碌',

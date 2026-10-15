@@ -83,6 +83,18 @@ test('Native rejection starts no film and exposes the failure immediately', asyn
   assert.equal(f.count('play'),0); assert.equal(f.count('complete'),0); assert.equal(f.count('failure'),1);
 });
 
+test('actual API sanitization preserves World Map refusals for the actual Traditional Chinese mapper',async()=>{
+  const server=await readFile('ops/ro-stack/dashboard.mjs','utf8');
+  const app=await readFile('ops/ro-stack/dashboard/app.js','utf8');
+  const sanitize=runInNewContext(`(${server.slice(server.indexOf('function publicErrorMessage('),server.indexOf('\nconst requestBodyCache'))})`,{Error});
+  const start=app.indexOf('const farmTargetRouteBlockerMessages =');
+  const map=runInNewContext(app.slice(start,app.indexOf('\nfunction renderMapInfo(',start))+'; farmTargetBlockedMessage');
+  for(const code of ['WORLD_MAP_BUSY','WORLD_MAP_DESTINATION_UNAVAILABLE','WORLD_MAP_TELEPORT_COOLDOWN','WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE']){
+    assert.equal(sanitize(Error(code)),code);assert.match(map(code),/[\u4e00-\u9fff]/);assert.notEqual(map(code),code);
+  }
+  assert.equal(sanitize(Error('internal secret path')),'伺服器操作失敗');
+});
+
 test('Native teleport admission starts the film before arrival without waiting for farm confirmation', async () => {
   const f=fixture();f.presentation.open();f.presentation.beginSubmission();let finish;let waits=0;
   const command={commandId:'teleport',charId:150111};

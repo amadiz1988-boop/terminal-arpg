@@ -1262,4 +1262,4 @@ Production、TEST_PLAYER、素材發布准入及最終目視尚未完成；G108 
 
 CanonicalDashboard 排程及部署工具統一透過 `dashboard-service.ps1 start` 載入既有旗標與 OAuth；`dashboard-task.ps1` 保留為委派入口。獨立 JSON 列出必要名稱，`check-dashboard-environment.ps1` 唯讀檢查實際 Node 環境，缺名回非零且不輸出值。Windows 回歸覆蓋委派、空 canary 名單、環境名稱、身份、缺名與預設清單。A 單項已上線：PID 45668、五埠與 health 通過，15 名稱齊備；正式 OAuth 入口回 303 至兩供應商。完整登入、gef_fild00 抵達與世界樹循環未完成。
 
-12:45／12:50 彩虹橋來源修正：補給以匹配命令及目標的 Native 已存執行階段接納動畫；一般傳送在 Native 接納後播動畫，沿用既有 Stop、傳送、掛機命令 ID 追蹤，後續拒絕也立即退出。動畫結束切掛機頁，未補完顯示「補給中」，抵達且 AUTO_FARM 後顯示「已到達」。Native 配套 e350275（PR #34）把原背包維護原因併入 supply_required，存倉沿用 prepare_farm_switch。Web 22 項、手動路徑 52 案例及 Native helper 8 項通過；B 尚未部署，三條正式路徑與截圖未完成。
+12:45／12:50 彩虹橋來源修正：補給以匹配命令及目標的 Native 已存執行階段接納動畫；一般傳送在 Native 接納後播動畫，沿用既有 Stop、傳送、掛機命令 ID 追蹤，後續拒絕也立即退出。動畫結束切掛機頁，未補完顯示「補給中」，抵達且 AUTO_FARM 後顯示「已到達」。Native 配套 e350275（PR #34）把原背包維護原因併入 supply_required，存倉沿用 prepare_farm_switch。Web 23 項、手動路徑 52 案例及 Native helper 8 項通過；B 尚未部署，三條正式路徑與截圖未完成。
