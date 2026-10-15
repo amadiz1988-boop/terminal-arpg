@@ -1,3 +1,7 @@
+## 2026-10-16T03:53:40.591+08:00 | G8L-257 | DEPLOY START STAT201-20261016-035340 4 static files from main 81381398 (no restart)
+
+G8L-257: DEPLOY START STAT201-20261016-035340：整檔自 main 81381398 部署 ops/ro-stack/dashboard/poc/gacha-v1/styles.css、poc/gacha-v1/app.js、dashboard/app.js、dashboard/world-tree-return.mjs（前端模組，dashboard.mjs 未 import）。正式機 4 檔部署前皆＝0b8f5606 版。逐檔單項備份到 E:\codex-task-data\deploys\STAT201-20261016-035340\prev。不重啟 dashboard、不碰 map/char；無其他未結 DEPLOY START／重啟。Time: 2026-10-16T03:53:40.591+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:53:31.092+08:00 | G8L-257 | MERGE RESULT PR #201 → main 81381398
 
 G8L-257: MERGE RESULT（MERGE START 1927dc32）：PR #201 squash 合併到 main，合併 commit 81381398af3b9f88f865e2e90e5d0ed803a32cd1（head 鎖定 0fe5e726）。接著整檔部署靜態檔，不重啟。Time: 2026-10-16T03:53:31.092+08:00 (Asia/Taipei)
