@@ -1,3 +1,6 @@
+## 2026-10-15T19:36:45.472008+08:00 | G8L-105 | PUSH START
+G8L-105: PUSH START，授權一般 push feat/G8L-105-combo-main head 2eb6991fc1082c216a43be9485285269aff047df 至 amadiz1988-boop/ghost-island-rathena，隨後開往 main 的第 2 個整合 PR。MSBuild Release x64 與本輪 tests PASS，full fresh claude-sonnet-5-5 medium review CLEAN，session ba4c6a5a-791a-456e-873d-1ddfdb8fada2。由專案管家合併；本窗無 main push、force push、rebase、merge、prod/DB write、deploy、restart。
+
 ## 2026-10-15T19:36:34+08:00 | G8L-273 | RESULT PR CLEAN #172 STOP
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/172 OPEN, non-draft, merged=false, mergeable=true; head 9f463d9cba94bdd45107da93b2edc45342d8b0e9 on fix/G8L-273-status-authority, normal push verified. Author model=gpt-6.1-sol effort=ultra; final fresh hidden Claude Code review model=claude-sonnet-5-5 effort=medium VERDICT=CLEAN.
 - Backend status fix only; four files +206/-8. New regression 6/6 PASS; original baseline 5/5 FAIL. Exact-head local test merge with SSE PR #171 head 5dda94b778a093908bb6c8c5e51ae18f0a2d0298: zero overlap/conflict, 80/80 tests and reconciliation PASS; merge aborted and owned temporary checkout removed.
