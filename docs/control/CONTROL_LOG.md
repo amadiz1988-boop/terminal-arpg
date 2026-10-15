@@ -1,3 +1,8 @@
+## 2026-10-15T11:47:42+08:00 START G8L-240 Merge origin/main ecc111ba into fix/G8L-240-party-chat-restore (head 96576ce3) and resolve conflicts.
+- Branch: fix/G8L-240-party-chat-restore, worktree E:\codex-task-data\g186-fix\g240\wt (clean, no running process). Normal merge commit, no rebase, no force. Worker: claude-opus-5-5 medium, hidden. Fresh-context claude-sonnet-5-5 medium review if resolution is non-trivial. Runner: Grok Bot executor subagent.
+- Trial merge conflicts: ops/ro-stack/dashboard.mjs, ops/ro-stack/dashboard/app.js, scripts/test-player-chat-ready.mjs, scripts/test-public-chat-contract.mjs (aborted, worktree restored). test-public-chat-contract.mjs takes G8L-242 version and keeps G8L-240 intent.
+- PARTY_CHAT_NATIVE_RECEIPT stays false (blocked by G8L-250). Local CI incl. structure budget, chat contract and chat ready tests. PR only if combined open-PR count <= 10. No merge to main, no deploy.
+
 ## 2026-10-15T11:47:31+08:00 START G8L-253 Fix shared rAthena YAML reader (scripts/lib/ro-yaml-records.mjs) mixing MvpDrops into Drops.
 - Branch: fix/G8L-253-yaml-mvpdrops from origin/main ecc111ba (repo terminal-arpg). Work on E:\codex-task-data\g253-run. Worker: claude-opus-5-5 medium, hidden. Review: fresh-context claude-sonnet-5-5 medium until CLEAN. Runner: Grok Bot executor subagent. Max 5 claude.exe.
 - Source: project manager agent 11:45. Acceptance: every other generator using the reader stays byte-identical, or each diff is explained and justified, proven with before/after SHA256.
