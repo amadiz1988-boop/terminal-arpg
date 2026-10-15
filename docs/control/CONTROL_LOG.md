@@ -1,3 +1,7 @@
+## 2026-10-16T01:50:58.085+08:00 | G8L-211 | RESULT Web notify-web fd52b85b review4 + web-B 均 CHANGES_REQUESTED
+
+G8L-211: RESULT。g211-web/review4 CHANGES_REQUESTED 3 HIGH / 5 MEDIUM（head fd52b85b）；g211-dualreview/web-B CHANGES_REQUESTED 7 MEDIUM / 1 LOW。兩份皆未過：不可開 PR、不可合併、不可部署。修正交 feat/G8L-211-notify-web。Time: 2026-10-16T01:50:58.085+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:50:50.004+08:00 | G8L-193 | MERGE RESULT Native #9 976965e8 merged, main 10199a1b（事後補記）
 
 G8L-193: MERGE RESULT（事後補記）。Native PR #9 head 976965e8 已由夜間巡查合進 main 10199a1b。Linear 已留言。未部署。Time: 2026-10-16T01:50:50.004+08:00 (Asia/Taipei)。
