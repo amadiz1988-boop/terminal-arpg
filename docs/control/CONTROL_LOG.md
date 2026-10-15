@@ -1,3 +1,12 @@
+## 2026-10-15T17:31:14.189+08:00 | G8L-105 | START_RESTAGE
+模型：docs/log 由 claude-sonnet-5-5 effort medium 撰寫；launcher 為 gpt-6.1-sol effort ultra。尚未執行 review，不得視為已審。
+證據：basis 產物 SHA 與 prod 寫入前一致（f5e879bb，receipt 0379891d），source 4abaede4，marker 相符；DB 以 ro_backup 連線 exit_code 0，event_type enum 含 COMBAT_HIT、MONSTER_KILL、LOOT_ACQUIRED。
+進度：Native 六項離線測試通過，nativeLocalCommit 83897a03；首次 MSBuild 目標 MSB4057 失敗，現改回 211 既有 solution Build 入口重播中（RUNNING）。
+Web：17 檔，其中 2 檔 CRLF 已修補，CRLF 成功保留原換行。
+阻擋：缺 KRM 5 項與 contract，來源待管家定義。
+Scope：branch chore/G8L-105-stage；產品僅本機建置快照，產品 push NONE，control-log 正常 push；禁止部署，productionWrites NONE。
+下一步：等待 Build 重播結果，依實際輸出記錄成敗。
+
 ## 2026-10-15T17:30:34+08:00 | G8L-273 | MERGE RESULT PR #167 MERGED 48068561
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/167 以 merge commit 合併為 48068561bc5a0ace2260243aa48f04d241bf26d8（GitHub connector 回報 merged=true，head 8159a408）。收尾 MERGE START 456bc7b5。
 - 尚未部署：含伺服器一行（/api/state derived.supplyPhase）＋ app.js／index.html；部署需另排單項。
