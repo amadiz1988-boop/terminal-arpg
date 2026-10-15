@@ -134,6 +134,10 @@ test('app.js wiring: delta=1 + token, taken stops stream and polling, overlay te
   assert.match(source, /if \(stateStream !== stream \|\| stateStreamSession\.isTaken\(\)\) return;/, 'no auto-retry once taken');
   assert.match(source, /if \(stateStreamSession\.isTaken\(\)\) return;\s*if \(options\?\.pushed\)/, 'no refresh while taken');
   assert.match(source, /addEventListener\('click', continueHere\)/);
+  const authLost = source.slice(source.indexOf("if (/登入/.test(error.message))"), source.indexOf("worldLamp').textContent = '無法連線'"));
+  assert.match(authLost, /stateStreamSession\.takeOver\(\);\s*showStateStreamTaken\(false\)/, 'auth loss clears the taken overlay');
+  const logout = source.slice(source.indexOf("$('#logout').onclick"), source.indexOf("location.reload()", source.indexOf("$('#logout').onclick")));
+  assert.match(logout, /stateStreamSession\.takeOver\(\);\s*showStateStreamTaken\(false\)/, 'logout clears the taken overlay');
   const html = read('../ops/ro-stack/dashboard/index.html');
   assert.match(html, /id="stateStreamTakenDialog"[^>]*class="[^"]*hidden/);
   assert.match(html, /<b id="stateStreamTakenTitle">已在其他視窗開啟<\/b>/);

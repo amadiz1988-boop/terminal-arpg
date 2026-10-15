@@ -256,7 +256,10 @@ export class StateSseBroker {
   // Pushed-mode connect: replay from the relay ring when Last-Event-ID is still covered,
   // otherwise queue a full (mirror + /api/state body).
   attach(viewer, last, resume = false) {
+    // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
+    viewer.attaching = true;
     this.relay.subscribe(viewer.characterId, viewer.token, { resume });
+    viewer.attaching = false;
     viewer.relayAttached = true;
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
@@ -311,7 +314,18 @@ export class StateSseBroker {
     const targets = [...this.viewers].filter((viewer) => viewer.delta && !viewer.closed && viewer.characterId === event.cid);
     if (!targets.length) return;
     if (event.type === 'full') {
-      for (const viewer of targets) this.requireFull(viewer, viewer.wantFull ?? 'native');
+      // A native-driven full is written from the mirror at once (no 1 s load throttle, deltas keep flowing);
+      // the /api/state body follows as a refresh full. A viewer already waiting for a full keeps waiting.
+      const frameId = `${event.epoch}:${event.seq}`;
+      const frame = encodeSseEvent({ event: 'full', id: frameId, data: { v: 1, t: 'full', cid: event.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.reason, f: event.f } });
+      for (const viewer of targets) {
+        if (viewer.wantFull || viewer.attaching) { viewer.dirty = true; continue; }
+        if (viewer.fullId === frameId) continue;
+        viewer.fullId = frameId;
+        this.metrics.fulls += 1;
+        this.write(viewer, frame);
+        viewer.dirty = true;
+      }
       void this.flush();
       return;
     }
@@ -440,7 +454,7 @@ export class StateSseBroker {
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
-  // so only a mirror that has been stable for safetyGraceMs is judged. A miss is logged,
+  // so only a mirror with no applied event (any field, hp/sp/zeny/weight included) for safetyGraceMs is judged. A miss is logged,
   // counted, and answered with a snapshot + full.
   checkSafetyNet(id, dbFingerprint, changed) {
     const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
@@ -452,7 +466,7 @@ export class StateSseBroker {
     }
     const mirrored = mirrorFingerprint(mirror.f);
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
-    if (this.clock() - mirror.changedAt < this.safetyGraceMs) return;
+    if (this.clock() - mirror.updatedAt < this.safetyGraceMs) return;
     const signature = `${dbFingerprint}#${mirrored}`;
     if (this.reportedMisses.get(id) === signature) return;
     this.reportedMisses.set(id, signature);
@@ -481,7 +495,8 @@ export class StateSseBroker {
     this.metrics.frames += 1;
     this.metrics.fulls += 1;
     const data = { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, ts: this.clock(), reason, f: mirror.f, state: body };
-    this.write(viewer, encodeSseEvent({ event: 'full', id: `${mirror.epoch}:${mirror.seq}`, data }));
+    viewer.fullId = `${mirror.epoch}:${mirror.seq}`;
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
     return true;
   }
 

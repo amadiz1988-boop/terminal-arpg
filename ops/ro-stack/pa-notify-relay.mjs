@@ -211,7 +211,7 @@ export class PaNotifyRelay {
   subscribe(characterId, token = null, { resume = false } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
-      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0, changedAt: 0, linger: null };
+      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0, linger: null };
       this.channels.set(characterId, channel);
       this.transport.subscribe(characterId, token, resume);
     } else if (channel.token !== token) {
@@ -251,7 +251,7 @@ export class PaNotifyRelay {
   mirror(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
-    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt };
+    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt };
   }
 
   // Events after lastSeq for the same epoch, [] when current, null when the ring cannot bridge it.
@@ -315,7 +315,7 @@ export class PaNotifyRelay {
       channel.seq = event.seq;
       channel.f = { ...event.f };
       channel.awaitingFull = false;
-      channel.updatedAt = channel.changedAt = now;
+      channel.updatedAt = now;
       channel.ring = [];
       this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f });
       return;
@@ -338,11 +338,9 @@ export class PaNotifyRelay {
       this.resync(channel, 'gap', channel.seq + 1, event.seq);
       return;
     }
-    const before = JSON.stringify([channel.f?.phase, channel.f?.mode, channel.f?.owner, channel.f?.own, channel.f?.map, channel.f?.supply?.item, channel.f?.supply?.amount]);
     channel.f = mergeFields(channel.f, event.f);
     channel.seq = event.seq;
     channel.updatedAt = now;
-    if (before !== JSON.stringify([channel.f.phase, channel.f.mode, channel.f.owner, channel.f.own, channel.f.map, channel.f.supply?.item, channel.f.supply?.amount])) channel.changedAt = now;
     const delta = { type: 'delta', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, u: event.u, r: event.r, f: event.f };
     channel.ring.push(delta);
     if (channel.ring.length > this.ringSize) channel.ring.shift();

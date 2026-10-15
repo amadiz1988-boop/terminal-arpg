@@ -9028,6 +9028,9 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       show($('#game'), false);
       clearInterval(statePoll);
       closeStateStream();
+      // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
+      stateStreamSession.takeOver();
+      showStateStreamTaken(false);
       clearTimeout(eventTimer);
       closeCombatStream();
       clearTimeout(socialTimer);
@@ -10356,6 +10359,8 @@ $('#logout').onclick = async () => {
   applyWebExperienceTelemetry({});
   flushWebExperienceTelemetry();
   closeCombatStream();
+  stateStreamSession.takeOver();
+  showStateStreamTaken(false);
   await reportWebPresence(ObservationInterest.NO_WEB);
   await api('/api/account', { method: 'DELETE' });
   location.reload();

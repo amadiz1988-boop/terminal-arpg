@@ -251,6 +251,46 @@ test('safety net: HP, SP, zeny and weight are part of the fingerprint, so a push
   }
 });
 
+test('safety net: farming HP/zeny advance in the mirror while the DB export lags, and no miss is logged', async () => {
+  let now = 100_000;
+  const base = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12';
+  let db = base + '|10|5|100|700';
+  const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, db])) });
+  h.open();
+  h.transport.emit(full(1, { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 12 }, hp: [10, 10], sp: [5, 6], zeny: 100, weight: [700, 2000] }));
+  await sleep(10);
+  now += 10_000;
+  await h.broker.tick();
+  // Each 5 s check follows a hp/zeny-only delta (no phase change) by 0.5 s; the DB export still shows the previous values.
+  for (let step = 1; step <= 4; step += 1) {
+    now += 4_500;
+    h.transport.emit(delta(step + 1, { hp: [10 - step, 10], zeny: 100 + step }));
+    now += 500;
+    await h.broker.tick();
+    db = base + `|${10 - step}|5|${100 + step}|700`;
+  }
+  assert.equal(h.broker.metrics.safetyMisses, 0, 'a mirror that keeps advancing is never judged against a trailing DB');
+  assert.deepEqual(h.logs, []);
+  closeAll(h.broker);
+});
+
+test('a native full is written from the mirror at once despite the load throttle, and deltas keep flowing', async () => {
+  const h = harness({ minimumLoadIntervalMs: 60_000 });
+  const response = h.open();
+  h.transport.emit(full(1));
+  await sleep(20);
+  assert.equal(frames(response, 'full').length, 1);
+  h.transport.emit(full(5, { map: 'prt_fild09' }));
+  assert.equal(frames(response, 'full').length, 2, 'written synchronously, not behind the throttle');
+  assert.equal(idOf(frames(response, 'full')[1]), 'e1:5');
+  assert.equal(dataOf(frames(response, 'full')[1]).f.map, 'prt_fild09');
+  h.transport.emit(delta(6, { zeny: 3 }));
+  assert.equal(frames(response, 'delta').length, 1, 'deltas are not suppressed while the state body is still pending');
+  h.transport.emit(full(5, { map: 'prt_fild09' }));
+  assert.equal(frames(response, 'full').length, 2, 'the same full again is not repeated');
+  closeAll(h.broker);
+});
+
 test('safety net cadence: fingerprint checks run at safetyNetMs, not every tick, while all viewers are pushed', async () => {
   let now = 1_000_000;
   let checks = 0;
