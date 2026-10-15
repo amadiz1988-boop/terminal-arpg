@@ -1,3 +1,7 @@
+## 2026-10-15 12:26:46 +08:00 | G8L-103 | MERGE RESULT Web #128 註冊閘門解析修正
+- PR #128（head a502c0bc）已由專案管家以連接器合併進 main，merge commit 1987e577；MERGE START 為 d9868720（12:23:41）。
+- 正式機已是同版（dashboard.mjs 742C5462），不需部署、未重啟。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 12:26:19 +08:00 | G8L-197 | START 彩虹橋補給 policy 修正
 
 執行者 g197-supply-fix-run。已建立 REASONS.md，逐項列彩虹橋 FAIL 與七項 BLOCKED 的證據及本卡處理範圍。固定 Native main e07d85f6cba86e7c943aaf2a3a9a11918bafa586，工作副本在本資料夾 repo/native。先追查 SUPPLY_POLICY_UNAVAILABLE 的實際失敗條件，再最小修正、回歸、fix/ PR、fresh-context exact head 複審，停 READY_TO_MERGE。合併由專案管家處理；設定修正或 DECISIONS.md 指示成立後才依單項部署及 7fa090c9 加本卡 cherry-pick 上線。正式實測限定 is_test=1 account 2000170／char 150111；戰場 UNTESTED。本 START 為後續產品 push／條件式部署前紀錄，不宣稱已上線。
