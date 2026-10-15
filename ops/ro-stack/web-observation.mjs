@@ -601,7 +601,7 @@ export function coalesceCombatEvents(lines, latestTimestamp = Date.now()) {
   let deathSignals = 0,
     experienceSignals = 0;
   for (const line of lines) {
-    const outgoing = line.match(/You (?:attack|use).*?\(Dmg:\s*(\d+)/i);
+    const outgoing = line.match(/You (?:attack|use).*?\(Dmg:\s*(\d+)/i) ?? line.match(/^攻擊 .+ 造成 (\d+) 傷害$/);
     if (outgoing) {
       delta.damageTotal += Number(outgoing[1]);
       delta.hitCount += 1;
@@ -619,9 +619,9 @@ export function coalesceCombatEvents(lines, latestTimestamp = Date.now()) {
       delta.healTotal += amount;
       delta.hpDelta += amount;
     }
-    if (/Target Monster .+ died/.test(line)) deathSignals += 1;
+    if (/Target Monster .+ died|^擊倒 /.test(line)) deathSignals += 1;
     if (/You have gained \d+\/\d+/.test(line)) experienceSignals += 1;
-    const loot = line.match(/Item added to inventory: (.+?) \(\d+\) x (\d+)/);
+    const loot = line.match(/Item added to inventory: (.+?) \(\d+\) x (\d+)/) ?? line.match(/^拾取 (.+?) \(\d+\) × (\d+)$/);
     if (loot)
       delta.lootSummary[loot[1]] =
         Number(delta.lootSummary[loot[1]] ?? 0) + Number(loot[2]);
@@ -631,6 +631,7 @@ export function coalesceCombatEvents(lines, latestTimestamp = Date.now()) {
 }
 
 export function coalesceCombatEventLines(lines) {
+  const chineseLoot = lines.some((line) => line.startsWith('拾取 '));
   const output = [],
     uniqueOther = new Set(),
     loot = new Map();
@@ -639,12 +640,12 @@ export function coalesceCombatEventLines(lines) {
     sawDeathSignal = false;
   for (const line of lines) {
     if (
-      /You (?:attack|use).*?\(Dmg:|Monster .* attacks you|Target Monster .+ died|You have died|You are now (?:job )?level|Map Change:/i.test(
+      /You (?:attack|use).*?\(Dmg:|Monster .* attacks you|Target Monster .+ died|You have died|You are now (?:job )?level|Map Change:|^(?:攻擊|擊倒) |^切換地圖：/i.test(
         line,
       )
     ) {
       output.push(line);
-      if (/Target Monster .+ died/.test(line)) sawDeathSignal = true;
+      if (/Target Monster .+ died|^擊倒 /.test(line)) sawDeathSignal = true;
       continue;
     }
     const experience = line.match(/You have gained (\d+)\/(\d+)/);
@@ -653,7 +654,7 @@ export function coalesceCombatEventLines(lines) {
       jobExp += Number(experience[2]);
       continue;
     }
-    const item = line.match(/Item added to inventory: (.+?) \((\d+)\) x (\d+)/);
+    const item = line.match(/Item added to inventory: (.+?) \((\d+)\) x (\d+)/) ?? line.match(/^拾取 (.+?) \((\d+)\) × (\d+)$/);
     if (item) {
       const key = `${item[1]}\u0000${item[2]}`;
       loot.set(key, Number(loot.get(key) ?? 0) + Number(item[3]));
@@ -668,7 +669,7 @@ export function coalesceCombatEventLines(lines) {
     output.push(`You have gained ${baseExp}/${jobExp} Exp`);
   for (const [key, amount] of loot) {
     const [name, itemId] = key.split('\u0000');
-    output.push(`Item added to inventory: ${name} (${itemId}) x ${amount}`);
+    output.push(chineseLoot ? `拾取 ${name} (${itemId}) × ${amount}` : `Item added to inventory: ${name} (${itemId}) x ${amount}`);
   }
   return output;
 }
@@ -759,7 +760,7 @@ function monsterLineFields(event) {
   const known = Number.isSafeInteger(mobId) && mobId > 0;
   const name =
     String(event.mobName ?? '').trim() ||
-    (known ? `Monster #${mobId}` : 'Unknown');
+    (known ? `怪物 #${mobId}` : '未知怪物');
   const suffix =
     Number.isSafeInteger(entityId) && entityId > 0 ? ` (${entityId})` : '';
   return { facts, name, suffix };
@@ -774,22 +775,22 @@ export function nativeLifeEventLine(event = {}) {
   switch (type) {
     case 'MONSTER_TARGET': {
       const { name, suffix } = monsterLineFields(event);
-      return `You are now attacking Monster ${name}${suffix}`;
+      return `鎖定 ${name}${suffix}`;
     }
     case 'MONSTER_ATTACK': {
       const { name, suffix } = monsterLineFields(event);
-      return `You attack Monster ${name}${suffix}`;
+      return `攻擊 ${name}${suffix}`;
     }
     case 'MONSTER_HIT': {
       const { name, suffix } = monsterLineFields(event);
       const damage = Number(facts.damage);
-      return `You attack Monster ${name}${suffix} (Dmg: ${
+      return `攻擊 ${name}${suffix} 造成 ${
         Number.isFinite(damage) ? Math.trunc(damage) : 0
-      })`;
+      } 傷害`;
     }
     case 'MONSTER_KILL': {
       const { name, suffix } = monsterLineFields(event);
-      return `Target Monster ${name}${suffix} died`;
+      return `擊倒 ${name}${suffix}`;
     }
     case 'MONSTER_ZENY': {
       const { name } = monsterLineFields(event);
@@ -803,20 +804,20 @@ export function nativeLifeEventLine(event = {}) {
       const name =
         String(event.itemName ?? '').trim() ||
         (Number.isSafeInteger(itemId) && itemId > 0
-          ? `Item #${itemId}`
-          : 'Unknown');
-      return `Item added to inventory: ${name} (${itemId}) x ${amount}`;
+          ? `道具 #${itemId}`
+          : '未知道具');
+      return `拾取 ${name} (${itemId}) × ${amount}`;
     }
     case 'MAP_CHANGED':
-      return `Map Change: ${String(event.map ?? facts.map ?? '').trim() || 'unknown'}`;
+      return `切換地圖：${String(event.map ?? facts.map ?? '').trim() || '未知地圖'}`;
     case 'FLY_WING_RELOCATED':
-      return 'Fly Wing relocated';
+      return '蒼蠅翅膀傳送完成';
     case 'NPC_INTERACTION':
-      return `NPC Interaction: ${String(facts.npc ?? 'npc')}${facts.cancelled ? ' (cancelled)' : ''}`;
+      return `與 ${String(facts.npc ?? '服務人員')} 互動${facts.cancelled ? '（已取消）' : ''}`;
     case 'SESSION_STARTED':
-      return 'Server Agent session started';
+      return '角色自主已開始';
     case 'SESSION_ENDED':
-      return 'Server Agent session ended';
+      return '角色自主已結束';
     default:
       return null;
   }

@@ -79,7 +79,7 @@ http.createServer(async (req, res) => {
     if (p === '/api/rankings') return sendJson(res, { ranking: { entries: [], generatedAt: new Date().toISOString() } });
     if (p === '/api/health') return sendJson(res, { ok: true });
     if (p === '/api/session') return sendJson(res, { account:loggedIn?account:null, character:loggedIn?character:null, equipment: [], discord: { configured: true }, webExperienceTelemetry:{enabled:true,eligible:true} });
-    if (p === '/api/preferences') return sendJson(res, { preferences: { musicEnabled: true, soundEnabled: true, musicVolume: 20, soundVolume: 35 } });
+    if (p === '/api/preferences') return sendJson(res, { preferences: { musicEnabled: true, soundEnabled: true, musicVolume: 40, soundVolume: 70 } });
     if (p === '/api/ro-assets')return sendJson(res,getRoAssetPublicSnapshot());
     if(p==='/api/farm-map-availability')return sendJson(res,{maps:[]});
     if (req.method !== 'GET') return sendJson(res, { ok: true });

@@ -21,6 +21,22 @@ function mountCharacterConfigEditor(characterId) {
   if (window.GhostIslandHuntSettings?.mount) mount();
   else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }
+// G8L-112: prod mobile-nav decorates button contents before the shell reads mail.
+function renderAuctionMailBadge({ detail }) {
+  const { count, unread } = detail || {};
+  if (![count, unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+  const button = document.querySelector('.tabs [data-tab="mail"]');
+  if (!button) return;
+  let badge = document.querySelector('#mainMailBadge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.id = 'mainMailBadge';
+    badge.setAttribute('aria-label', '郵件提醒');
+    button.append(badge);
+  }
+  badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
+}
+window.addEventListener('auction:mail-summary', renderAuctionMailBadge);
 const rememberedAccountStorageKey = 'ghost-island.remembered-account.v1';
 function hydrateRememberedAccount() {
   try {
@@ -228,8 +244,8 @@ const jobNames = {
     musicEnabled: true,
     soundEnabled: true,
     muted: false,
-    musicVolume: 20,
-    soundVolume: 35,
+    musicVolume: 40,
+    soundVolume: 70,
     masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
@@ -3882,9 +3898,15 @@ function localize(line) {
   for (const [from, to] of Object.entries(names))
     line = line.replaceAll(from, to);
   line = line
+    .replace(/^鎖定 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[索敵] 鎖定 ${monsterDisplayName(name)}`)
+    .replace(/^攻擊 (.+?)(?:\s+\(\d+\))?(?: 造成 (.+) 傷害)?$/, (_, name, damage) =>
+      `[攻擊] 攻擊 ${monsterDisplayName(name)}${damage ? ` 造成 ${damage} 傷害` : ''}`)
+    .replace(/^擊倒 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[擊倒] ${monsterDisplayName(name)}`)
+    .replace(/^拾取 (.+?) \(\d+\) × (\d+)$/, '[拾取] $1 × $2')
+    .replace(/^切換地圖：(.+)$/, (_, mapId) => `[地圖] 進入 ${mapDisplayLabel(mapId)}`)
     .replace(/^\[\s*(\d+)\/\s*(\d+)\]\s*/, '[HP $1% · SP $2%] ')
     .replace(
-      /Map Change: ([a-z0-9_@-]+)\.gat(?:\s*\((\d+),\s*(\d+)\))?/i,
+      /Map Change: ([a-z0-9_@-]+)(?:\.gat)?(?:\s*\((\d+),\s*(\d+)\))?/i,
       (_, mapId, x, y) =>
         `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
     )
@@ -3965,6 +3987,10 @@ function localize(line) {
     )
     .replace(/You have died/, '[死亡] 你被擊倒')
     .replace(/Sending respawn\./, '[復活] 返回儲存點')
+    .replace(/^Fly Wing relocated$/, '蒼蠅翅膀傳送完成')
+    .replace(/^Server Agent session started$/, '角色自主已開始')
+    .replace(/^Server Agent session ended$/, '角色自主已結束')
+    .replace(/^NPC Interaction: (.+?)(?: \(cancelled\))?$/, (_, npc) => `與 ${npc} 互動${line.endsWith(' (cancelled)') ? '（已取消）' : ''}`)
     .replace(/\(Dmg: ([^)]+)\)/, '(傷害：$1)')
     .replace(/\(Delay: (\d+)ms\)/, '(延遲：$1ms)');
   return passiveProc
@@ -4006,8 +4032,8 @@ const passiveProcRules = Object.freeze([
   { handle: 'GS_CHAINACTION', hits: 2, name: '連鎖動作' },
 ]);
 function passiveProcName(line) {
-  if (!/You attack Monster/.test(line)) return '';
-  const hits = Number(line.match(/\(Dmg: [^)]+\*(\d+)\)/)?.[1] ?? 0);
+  if (!/You attack Monster|^攻擊 /.test(line)) return '';
+  const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
     (lastState?.derived?.skills ?? [])
@@ -4023,11 +4049,11 @@ function passiveProcName(line) {
 function eventClass(line) {
   if (passiveProcName(line)) return 'passive-proc';
   if (/You use /.test(line)) return 'active-skill';
-  if (/Item |inventory/.test(line)) return 'drop-event';
+  if (/Item |inventory|^拾取 |^\[拾取\]/.test(line)) return 'drop-event';
   if (/gained|level/.test(line)) return 'exp';
-  if (/attacks you|died/.test(line)) return 'hurt';
-  if (/You attack|attacking/.test(line)) return 'hit';
-  if (/route|Moving|Map Change/.test(line)) return 'route';
+  if (/attacks you|died|^擊倒 /.test(line)) return 'hurt';
+  if (/You attack|attacking|^(?:攻擊|鎖定) /.test(line)) return 'hit';
+  if (/route|Moving|Map Change|^切換地圖：/.test(line)) return 'route';
   return 'system';
 }
 const nativeLogPresentationState = {
@@ -4056,15 +4082,15 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
 });
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
-  if (/^(?:You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^You attack Monster /i.test(text)) return true;
+  if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
+  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
 function damageEvent(line) {
-  if (!/You (?:attack|use)/.test(line)) return null;
-  const target = line.match(/Monster (.+?) \((\d+)\)/),
-    damage = line.match(/\(Dmg: ([^)]+)\)/);
+  if (!/You (?:attack|use)|^攻擊 /.test(line)) return null;
+  const target = line.match(/(?:Monster |^攻擊 )(.+?) \((\d+)\)/),
+    damage = line.match(/\(Dmg: ([^)]+)\)/) ?? line.match(/造成 (.+) 傷害$/);
   if (!target || !damage) return null;
   const expression = damage[1].trim();
   if (/^Miss!?$/i.test(expression))
@@ -4135,7 +4161,7 @@ function playMonsterSoundSequence(
     playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
-  if (/^Fly Wing relocated$/.test(line)) {
+  if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
     return;
@@ -4172,6 +4198,8 @@ function equipSoundKey(item) {
   return `equipItem${String((Math.abs(itemId) % 7) + 1).padStart(2, '0')}`;
 }
 function monsterNameFromLine(line, suffix) {
+  const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
+  if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
 }
@@ -4273,7 +4301,7 @@ function presentCombatEvent(row, line) {
       monsterName = monsterNameFromLine(line, ' attacks you');
     playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
     playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died/.test(line)) {
+  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
     const monsterName = monsterNameFromLine(line, ' died');
     playMonsterSoundSequence(monsterName, 'death');
   } else if (/You have died/.test(line))
@@ -4294,7 +4322,7 @@ function renderEventDelta(lines, reset = false) {
   for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
-    if (!reset || !/^Fly Wing relocated$/.test(line))
+    if (!reset || !/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line))
       playInterfaceEventSound(line);
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }

@@ -30,7 +30,7 @@ try {
   try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });
     if (response.ok) saved = { ...saved, ...(await response.json()).preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
   } catch {}
-  let audio = { volume: saved.musicVolume ?? 20, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
+  let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
   function saveAudio(value) {
     if (audio.volume === value.volume && audio.muted === value.muted) return;
     const patch = { musicVolume: value.volume, musicEnabled: !value.muted, muted: value.muted };

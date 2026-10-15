@@ -57,7 +57,7 @@ test('native Fly ledger projects success only, not rejection', () => {
   assert.equal(NATIVE_COMBAT_EVENT_TYPES.includes('FLY_WING_RELOCATED'), true);
   assert.equal(NATIVE_COMBAT_EVENT_TYPES.includes('FLY_WING_REJECTED'), false);
   assert.equal(nativeLifeEventLine({ eventType: 'FLY_WING_RELOCATED' }),
-    'Fly Wing relocated');
+    '蒼蠅翅膀傳送完成');
   assert.equal(nativeLifeEventLine({ eventType: 'FLY_WING_REJECTED' }), null);
 });
 
@@ -69,7 +69,7 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   assert.ok(/if \(confirmed\) \{[\s\S]*?action === 'use' && Number\(before\?\.itemId\) === 601/.test(source),
     'Fly sound follows confirmed item use');
   assert.match(source, /Number\(before\?\.itemId\) === 601/);
-  assert.match(source, /!reset \|\| !\/\^Fly Wing relocated\$\//);
+  assert.match(source, /!reset \|\| !\/\^\(\?:蒼蠅翅膀傳送完成\|Fly Wing relocated\)\$\//);
   assert.match(source, /worldMapTravelPresentation\?\.dispose\(\)/);
   assert.match(source, /session\.source\.onended = \(\) => settle\('ended'\)/);
   assert.match(source, /session\.audio\.onended = \(\) => settle\('ended'\)/);

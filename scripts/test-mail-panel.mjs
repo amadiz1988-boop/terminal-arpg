@@ -150,3 +150,22 @@ test('an initially active mail panel loads without an auction page', async () =>
   assert.equal(f.loads, 1);
   assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
 });
+test('production mail badge preserves decorated tab contents and reuses one badge', () => {
+  const start = appSrc.indexOf('function renderAuctionMailBadge(');
+  assert.ok(start >= 0);
+  const code = appSrc.slice(start, appSrc.indexOf("window.addEventListener('auction:mail-summary'", start));
+  const button = {children:['圖示', '郵件'], append(node) { this.children.push(node); }};
+  let badge;
+  const context = {document:{
+    querySelector: selector => selector === '#mainMailBadge' ? badge : button,
+    createElement: () => badge = {setAttribute() {}},
+  }};
+  vm.createContext(context); vm.runInContext(code, context);
+  const render = detail => context.renderAuctionMailBadge({detail});
+  render({count:-1, unread:0}); assert.equal(button.children.length, 2);
+  render({count:1, unread:1}); assert.equal(badge.textContent, '●');
+  render({count:100, unread:0}); assert.equal(badge.textContent, '!');
+  render({count:2, unread:0}); assert.equal(badge.textContent, '');
+  assert.deepEqual(button.children.slice(0, 2), ['圖示', '郵件']);
+  assert.equal(button.children.length, 3);
+});

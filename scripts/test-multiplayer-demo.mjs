@@ -66,8 +66,8 @@ const sessions = await Promise.all(
         body: JSON.stringify({
           musicEnabled: true,
           soundEnabled: true,
-          musicVolume: 20,
-          soundVolume: 35,
+          musicVolume: 40,
+          soundVolume: 70,
         }),
       },
       session,

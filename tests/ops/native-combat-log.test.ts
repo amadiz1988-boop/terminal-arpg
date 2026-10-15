@@ -38,9 +38,9 @@ describe('native SERVER_AGENT combat log projection', () => {
       facts: { mobId: 1002 },
       mobName: '波利',
     });
-    expect(line).toBe('Target Monster 波利 (1002) died');
-    // The last-good renderer's own regex must still match the native line.
-    expect(/Target Monster (.+?)(?:\s+\(\d+\))? died/.exec(line ?? '')?.[1]).toBe(
+    expect(line).toBe('擊倒 波利 (1002)');
+    // The Chinese renderer keeps the same monster name and entity identity.
+    expect(/^擊倒 (.+?)(?:\s+\(\d+\))?$/.exec(line ?? '')?.[1]).toBe(
       '波利',
     );
   });
@@ -51,7 +51,7 @@ describe('native SERVER_AGENT combat log projection', () => {
         eventType: 'MONSTER_KILL',
         facts: { mobId: 1002 },
       }),
-    ).toBe('Target Monster Monster #1002 (1002) died');
+    ).toBe('擊倒 怪物 #1002 (1002)');
   });
 
   it('renders native LOOT_ACQUIRED into the inventory grammar', () => {
@@ -60,22 +60,22 @@ describe('native SERVER_AGENT combat log projection', () => {
       facts: { itemId: 909, amount: 3 },
       itemName: '傑勒比結晶',
     });
-    expect(line).toBe('Item added to inventory: 傑勒比結晶 (909) x 3');
+    expect(line).toBe('拾取 傑勒比結晶 (909) × 3');
     expect(
-      /Item added to inventory: (.+?) \(\d+\) x (\d+)/.exec(line ?? '')?.slice(1),
+      /^拾取 (.+?) \(\d+\) × (\d+)$/.exec(line ?? '')?.slice(1),
     ).toEqual(['傑勒比結晶', '3']);
   });
 
   it('renders map and npc facts and ignores unknown event types', () => {
     expect(
       nativeLifeEventLine({ eventType: 'MAP_CHANGED', map: 'prt_fild08' }),
-    ).toBe('Map Change: prt_fild08');
+    ).toBe('切換地圖：prt_fild08');
     expect(
       nativeLifeEventLine({
         eventType: 'NPC_INTERACTION',
         facts: { npc: '卡普拉' },
       }),
-    ).toBe('NPC Interaction: 卡普拉');
+    ).toBe('與 卡普拉 互動');
     expect(nativeLifeEventLine({ eventType: 'SOMETHING_ELSE' })).toBeNull();
   });
 
@@ -86,14 +86,14 @@ describe('native SERVER_AGENT combat log projection', () => {
         facts: { mobId: 1002, entityId: 4567, distance: 3 },
         mobName: '波利',
       }),
-    ).toBe('You are now attacking Monster 波利 (4567)');
+    ).toBe('鎖定 波利 (4567)');
     expect(
       nativeLifeEventLine({
         eventType: 'MONSTER_ATTACK',
         facts: { mobId: 1002, entityId: 4567 },
         mobName: '波利',
       }),
-    ).toBe('You attack Monster 波利 (4567)');
+    ).toBe('攻擊 波利 (4567)');
   });
 
   it('renders native HIT with entity identity and damage for the float path', () => {
@@ -108,12 +108,12 @@ describe('native SERVER_AGENT combat log projection', () => {
       },
       mobName: '波利',
     });
-    expect(line).toBe('You attack Monster 波利 (4567) (Dmg: 42)');
-    // The last-good damage renderer must still parse the native HIT line.
-    expect(/Monster (.+?) \((\d+)\)/.exec(line ?? '')?.slice(1)).toEqual([
+    expect(line).toBe('攻擊 波利 (4567) 造成 42 傷害');
+    // Damage floats keep the native entity identity and damage.
+    expect(/^攻擊 (.+?) \((\d+)\)/.exec(line ?? '')?.slice(1)).toEqual([
       '波利',
       '4567',
     ]);
-    expect(/\(Dmg: ([^)]+)\)/.exec(line ?? '')?.[1]).toBe('42');
+    expect(/造成 (.+) 傷害$/.exec(line ?? '')?.[1]).toBe('42');
   });
 });
