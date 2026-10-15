@@ -1,3 +1,7 @@
+## 2026-10-16 06:41:24 (UTC+8) G8L-211 START fix/G8L-211-position-snapback (from main b0fe4a84)
+
+Scope (專案管家 06:40, under G8L-211, no new card): (1) MUST-FIX delta-mode position snap-back every ~5 s (safetyNetMs 5000): a full snapshot must never use a stale position; real map change/teleport fulls still apply; regression test. (2) state push latency 1.1-1.6 s -> <1 s: per-hop timestamps map->relay->dashboard->SSE->screen, find and fix. (3) 補給中 must show >=1.5 s on a real resupply; code + test. Fix in hidden Claude CLI claude-sonnet-5-5 medium; verification claude-opus-5-5 medium. Worktree E:\codex-task-data\g211-web\wt-snapback. Push to fix branch only, no force, no PR/merge/deploy/reviews (dual Sol by Codex). Flag stays ON. No prod dirs/DB/conf/credentials, no 8788 or /api/health.
+
 ## 2026-10-16 06:40:21 (UTC+8) G8L-257 DB RESULT rename 150103/150104 applied; self-recovery NOT observed
 
 06:36:50 UPDATE row_count 1 + 1: 150103 -> E2EThiefmu8hkdxpf65397a (23), 150104 -> E2EThiefmu8hm8hb819b34e (23). Watched 06:37:29-06:39:59 (every 30 s): both still QUARANTINED / ACTIVE / AUTH_SESSION_LOST, online=0. Quarantine appears sticky and does not clear on its own; I did not touch persistent_agent_state (not authorized). Releasing it needs a decision. Rollback = restore the names from backup-char-rows.tsv.
