@@ -1,3 +1,10 @@
+## 2026-10-15 14:00:12 UTC+8 | G8L-211 | RESULT：#120 一般推送與能力點基準
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH RESULT：一般 push 成功，遠端 head 讀回 ef9fc78904b536eb4527eefe12aacc9bd75f44cf；GitHub connector 回報 mergeable=true。main 整合基準 246d72c4，之後遠端 main 前進 404815a8。兩個本機 CI 失敗均已由隔離 main 重現，本卡新增失敗 0；沒有把整體 CI 宣稱全綠。使用者 08:49 授權，以本機 CI 代替。
+第一輪 fresh-context reviewer 因 read-only sandbox helper 初始化失敗不能讀檔而未完成；已在可用 shell 環境啟動第二輪新的 context，仍嚴格唯讀，等待 verdict。狀態 REVIEW_IN_PROGRESS，尚未 READY_TO_MERGE。沒有合併或部署。
+150111 能力點已取得 5 筆序列基準：A 中位數 426ms，B 中位數 869ms；每筆有實際 UI pointerdown、DB CONFIRMED 毫秒與 DOM render/queue readback。完整方法、原始樣本及八項缺測表已寫 g211-deploy-run/RESULT.md、evidence/before-stat.json。其餘七項仍待完成，未填估計值。
+g197-supply-fix-run 於 13:57:16 持有 RESTART-LOCK，本 run 等待其 A 完成。後續依原授權續作 CLEAN、MERGE START 三處同步、每兩分鐘查合併、單項部署與同方法後測。
+
 ## 2026-10-15T14:00:10+08:00 PUSH RESULT G8L-197 fix/G8L-197-dashboard-supply-launch：b19d5089 已在遠端（由 g197 窗推上）
 - 對應 PUSH START 47b1640f。中控的一般 push 被拒（non-fast-forward），沒有 force。原因：g197-supply-fix-run 已在 13:55 自行一般 push，遠端 b179ae01 → ab4c534c（b19d5089 + ab4c534c「G8L-197: 統一 Dashboard 啟動並驗證實際程序環境」）。已核對 b19d5089 是 ab4c534c 的祖先，目標達成。遠端 head＝ab4c534c0af4db968e48609df8541c6b15948124。Runner: Grok Bot executor subagent。
 
