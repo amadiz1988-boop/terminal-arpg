@@ -1,3 +1,17 @@
+## 2026-10-15 09:55:17 +08:00 | G8L-198 | RESULT Web Draft 完成，Native 等待來源 admission
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未獨立量測。
+狀態 WAITING_PC_SOURCE_ADMISSION；READY_TO_MERGE=NO，MERGE_START=NOT_SENT。Web Draft PR #112：https://github.com/amadiz1988-boop/terminal-arpg/pull/112。base=c4b3ce8c80d688ffb353386984ab22ac5e746d6c，完整 head=c1ec85c2206c34bdaccf7221799efb7c80278e3a；connector 與遠端讀回一致，merged=false。
+Web 8檔、172新增／11刪除，補四欄 nullable migration、SQL／snapshot／觀察與局部更新白名單、EXP 百分比與 MAX 接線。新增 EXP 驗收 head 10 PASS，原 main 3 PASS／7 FAIL。經驗表與遊戲數值維持原狀。
+完整本機 workflow 兩端 player tooling 63 PASS、gacha 31 PASS/1 SKIP、KRM 650 PASS/2 SKIP、structure 與 scenario PASS。補充 lint、entrypoint、weight projection PASS。main 單元225 PASS；head首輪224 PASS/1個5000ms timeout，原檔hash相同且未變。原期限交替head/main各兩輪均過，再完整head225 PASS。原始失敗保留；比較JSON最終新增失敗0，初始新增timeout1另列。
+fresh-context fork_context=false reviewer 01a13d3e-f549-7db1-9453-3c34107cd84a：exact-head Web source VERDICT=CLEAN、EXP 10 PASS、diff-check PASS，無範圍內finding；整個Native/Web任務仍OPEN。Reviewer已完成關閉。
+Hosted run38667586994 failure、job116202961513無steps、log取回404 BlobNotFound，原因UNKNOWN；不以本機PASS代替，不繞auto-review。已更新PR描述，保持Draft。
+Native最新main=9aa972404f494bb1a5a72eb4d6769ae3849215c8，隔離checkout未改。舊preflight固定canonical根，對本派工路徑回報NON_CANONICAL_NATIVE_ROOT。已向管家確認admission，尚無答覆；Native修正／CI／編譯／PR未執行，native-build.lock未取得或變動。ROOT_CAUSE：persistent_agent.cpp:15948、persistent_agent_state.cpp:410未匯出EXP上限；pc.cpp:8701/8727滿級仍回傳正需求，需Native明確滿級旗標，無遊戲數值決策。
+管家確認來源後，本owner可直接接續Native writer、struct／SQL與schema相容、回歸、main比較、鎖內編譯、Native PR及獨立exact-head複審，整體CLEAN後才置頂雙同步MERGE START。若發布線保持指定7fa090c9基準，需另行最小移植與編譯；本run未建立發布分支。
+先前control-log誤截斷事故保留：b2cf4d9錯誤，01b17ab追加還原；2456651舊bytes與2dce3e5逐byte相同。事故checkpoint c3bfcc1575b42568c0aa77594620ec4c373cd7eb、Linear d12e56d0-bd9c-49d6-9373-3b5853ab7f6d已同步。START修復push與Linear9293fe11-a686-4ace-831c-ad5763573693均早於產品push。此次僅置頂追加並驗舊blob不變。
+RESULT.md：C:/Users/Administrator/.codex/worktrees/g198-fix-run/RESULT.md；證據：E:/codex-task-data/g198-fix-run/ci-output，含comparison.json、unit-replays.json、全部原始log、Native拒絕收據與INDEPENDENT_REVIEW_WEB.md。
+實際migration、Native runtime、Browser／Live Player、Production均NOT_RUN。未合併、未部署、未碰PR#104、未force/main push、未改保護／帳密／DB權限／transaction／lease／production control、未使用付費工具。待管家來源決策，原scope與owner保留。
+
 ## 2026-10-15 09:53:28 UTC+8 | G8L-171 | BLOCKED Native 七項實測受 sentinel 終止，清理完成
 
 - model=gpt-6.1-sol；effort=ultra；執行者：Codex Cli 管家 → g171-gacha-verify-run。
