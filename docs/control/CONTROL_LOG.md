@@ -1,3 +1,6 @@
+## 2026-10-15T14:17:56+08:00 NOTE G8L-197 專案管家 14:13：A 項驗收改為只測彩虹橋，真實登入由使用者自己做
+- g197-supply-fix-run 用 150111 測彩虹橋「需要補給」「不需要補給」各一次並附截圖。不做 Google／Discord 真實登入，使用者會用自己的帳號登入。已寫入 g197-supply-fix-run DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:17:45+08:00 NOTE G8L-211 專案管家 14:13：g197 A 已上線、鎖已釋放，g211-deploy-run 開始部署
 - 用 150111 在部署前後各量 8 項（傳送、補給、打怪狀態、聊天、小地圖位置、技能點、能力點、使用道具），每項分 A（按下→伺服器處理完）、B（伺服器處理完→畫面更新），回報前後對照表。
 - 部署後的變數名稱檢查屬於「確認上線」步驟，整體在 1 分鐘內完成即算通過。已寫入 g211-deploy-run DECISIONS。Runner: Grok Bot executor subagent。
