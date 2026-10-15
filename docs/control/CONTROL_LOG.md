@@ -1,3 +1,7 @@
+## 2026-10-16T02:47:56.502+08:00 | G8L-257 | NOTE live FAIL ownership + 150075 read-only check
+
+G8L-257: NOTE。g257-live OVERALL FAIL 分工（專案管家 02:47）：(1) /api/state 逾時造成的轉蛋 X（掛機地圖 1280，/api/state 7 s）與拍賣逾時 → 連線變慢負責人（/api/state 延遲）處理，本線不動；(2) 本線（g257-auction）只修 UI／邏輯：拍賣 #q 不可見、「請求資料無效」、手機拍賣背景影片、商人 X／倉庫 X 未回世界樹，逐項修→整檔上線→1280/390 重測。150075 唯讀 SELECT（不登入、不 support-session、未改任何資料）：inventory 有 20516 C_Wings_of_Michael 與 20521 C_BlackCatBag_TW 各 1，equip=0。之後以測試指令把 20516/20521 與轉蛋券給 150111（is_test=1）做試穿與抽取測試。Dashboard 重啟改用 E:\codex-task-data\dash-restart\restart-dashboard.ps1（session 0 一次性 S4U 工作，ProbeOnly 驗證 GRACEFUL_SIGNAL_PROBE_OK）。Time: 2026-10-16T02:47:56.502+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:47:11.107+08:00 | G8L-211 | MERGE RESULT PR #50 → main 425c777c
 
 G8L-211: MERGE RESULT：Native PR #50 已 squash 合併到 main，合併 commit 425c777c7607e7a62e2114acc2c4b1a8236edcb2（head 鎖定 ca9a779）。未部署、旗標 OFF。#51（wire，draft）base 仍是 feat/G8L-211-pa-notify，需改 base 到 main 並處理 squash 後的重疊。Time: 2026-10-16T02:47:11.107+08:00 (Asia/Taipei)
