@@ -1,3 +1,10 @@
+## 2026-10-15T18:05:07.421+08:00 | G8L-112 | START entry-fix restage: accept liveStatus.phase===IDLE for World Tree auction gate (keep g8l_hub/fresh/resident/owner+controller idle); unlock trading/claim lock when gate passes; patch prod copies (auction-shell bb623da5, live-bootstrap e786663c, live.html fc470fe1); wait 171 DEPLOY RESULT then recheck hashes; Sonnet review; Web PR; READY_TO_SWAP. No prod writes.
+- Run: g112-entryfix-run PID 15748 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g112-entryfix-run\launch-v162.ps1. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:05:07.421+08:00.
+- DECISIONS: copied latest top entries from g171-gacha-deploy-run (incl. 17:29 rules) + 18:05 prefix (112 live; 171 deploying; no prod writes from this window). Recheck prod hashes after 171 DEPLOY RESULT before READY.
+- Scope: stage/fix + Web PR only. No prod writes, no deploy, no restart from this window.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:03:09.849+08:00 | G8L-271 | START re-integrate PR #166 onto main after #169 (2097db89); keep -g269c; local CI vs main comparison; Sonnet review; READY_FOR_MANAGER_MERGE. No merge. No prod writes.
 - Run: g271-reintegrate-run PID 37092 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g271-reintegrate-run\launch-v162.ps1. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:02:48.1739591+08:00; this START 2026-10-15T18:03:09.849+08:00.
