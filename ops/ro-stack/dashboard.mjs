@@ -3953,21 +3953,27 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     farmOperations.assertCurrent();
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
-    try {
-      return await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
-    } catch (error) {
-      if (requestId && error?.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN') {
-        // Only a proven pre-dispatch refusal releases this intent. Lookup failure is unknown.
-        const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
-          teleportStepCommand(account, charId, requestId, step))).catch(() => null);
-        if (steps?.every(command => command === null)) {
-          const rejected = await readPersistedRelocation(account.accountId);
-          farmOperations.assertCurrent();
-          if (rejected?.cancelled && rejected.characterId === charId &&
-              rejected.manualIntent?.requestId === requestId && rejected.manualIntent.intentId === intentId)
-            await clearPersistedRelocation(account);
-        }
+    const clearUnqueuedIntent = async () => {
+      if (!requestId) return;
+      // Only proven unqueued outcomes release this intent. Lookup failure is unknown.
+      const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
+        teleportStepCommand(account, charId, requestId, step))).catch(() => null);
+      if (steps?.every(command => command === null)) {
+        const settled = await readPersistedRelocation(account.accountId);
+        farmOperations.assertCurrent();
+        if (settled?.cancelled && settled.characterId === charId &&
+            settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId)
+          await clearPersistedRelocation(account);
       }
+    };
+    try {
+      const result = await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+      if (result?.reason === 'ALREADY_ON_TARGET_MAP') await clearUnqueuedIntent();
+      return result;
+    } catch (error) {
+      if (error?.statusCode === 409 &&
+          ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'].includes(error.message))
+        await clearUnqueuedIntent();
       throw error;
     }
   }, { explicit: true });

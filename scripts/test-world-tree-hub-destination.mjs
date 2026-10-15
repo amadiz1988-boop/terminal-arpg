@@ -401,14 +401,19 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
 }
 console.log(JSON.stringify({result:'PASS', failedStopRecovery:3, protectedStopMarkers:2}));
 
-// Cooldown refusal happens before dispatch; only its own cancelled intent may be cleared.
+// Proven pre-dispatch refusals release only their own cancelled intent.
+for (const reason of ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'])
 for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
   const server = await post({expose:true, mode, phase:mode === 'AUTO_FARM' ? 'SUPPLY_BUY' : 'IDLE'});
   const {context} = server;
   context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
+  const snapshot = context.readPersistentAgentLiveStatusView;
+  if (reason === 'PLAYER_STATE_UNAVAILABLE')
+    context.readPersistentAgentLiveStatusView = async () => ({fresh:false});
   const rejectedId = randomUUID(), autoId = randomUUID();
   await assert.rejects(server.post({mapId:'payon', requestId:rejectedId}),
-    error => error.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN');
+    error => error.statusCode === 409 && error.message === reason);
+  context.readPersistentAgentLiveStatusView = snapshot;
   assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
   assert.equal(server.commands.length, mode === 'AUTO_FARM' ? 1 : 0);
   if (mode === 'AUTO_FARM') assert.equal(server.commands[0].status, 'CONFIRMED');
@@ -423,8 +428,9 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
   assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
 }
 
-// Even a cooldown-shaped transport failure cannot clear an unknown or queued teleport.
-for (const outcome of ['UNKNOWN', 'QUEUED', 'OTHER_REQUEST', 'OTHER_INTENT']) {
+// Neither refusal can clear unknown commands, queued steps or another intent's marker.
+for (const reason of ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'])
+for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP', 'OTHER_CHARACTER', 'OTHER_REQUEST', 'OTHER_INTENT']) {
   const server = await post({expose:true});
   const {context} = server;
   context.playerWorldMapProjection.townRows.set('payon', {...hub, map:'payon'});
@@ -436,26 +442,31 @@ for (const outcome of ['UNKNOWN', 'QUEUED', 'OTHER_REQUEST', 'OTHER_INTENT']) {
     original = JSON.parse(JSON.stringify(server.marker()));
     if (outcome.startsWith('OTHER_')) {
       const manualIntent = {...original.manualIntent,
-        [outcome === 'OTHER_REQUEST' ? 'requestId' : 'intentId']:randomUUID()};
-      await context.writeJsonAtomic('', {...original, manualIntent});
+        ...(outcome === 'OTHER_CHARACTER' ? {} :
+          {[outcome === 'OTHER_REQUEST' ? 'requestId' : 'intentId']:randomUUID()})};
+      await context.writeJsonAtomic('', {...original, manualIntent,
+        ...(outcome === 'OTHER_CHARACTER' ? {characterId:999} : {})});
     }
     protectedMarker = JSON.stringify(server.marker());
     context.getOwnershipCommand = async (account, charId, id) => {
       if (id === requestId && outcome === 'UNKNOWN') throw new HttpError(503, 'transport_unavailable');
+      if (id === teleportStepCommandId(requestId, 'switch-stop') && outcome === 'QUEUED_SWITCH_STOP')
+        return {commandId:id, status:'QUEUED'};
       if (id === requestId && outcome === 'QUEUED') return {commandId:id, status:'QUEUED'};
       return read(account, charId, id);
     };
-    return availability(...args);
+    return reason === 'PLAYER_STATE_UNAVAILABLE' ? {fresh:false} : availability(...args);
   };
   await assert.rejects(server.post({mapId:'payon', requestId}),
-    error => error.statusCode === 409 && error.message === 'WORLD_MAP_TELEPORT_COOLDOWN');
+    error => error.statusCode === 409 && error.message === reason);
   assert.equal(JSON.stringify(server.marker()), protectedMarker, outcome);
   assert.equal(server.commands.length, 0);
+  if (outcome === 'OTHER_CHARACTER') continue; // Another character does not block this one's admission.
   await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID(), preservePendingTeleport:true}),
     error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
   assert.equal(JSON.stringify(server.marker()), protectedMarker, 'auto-return preserves protected marker');
 }
-console.log(JSON.stringify({result:'PASS', cooldownRejectionRecovery:2, protectedCooldownMarkers:4}));
+console.log(JSON.stringify({result:'PASS', preDispatchRejectionRecovery:4, protectedRejectionMarkers:12}));
 
 // A confirms at hub, then B completes a newer explicit destination before A reads its position.
 {
@@ -500,3 +511,80 @@ console.log(JSON.stringify({result:'PASS', cooldownRejectionRecovery:2, protecte
   assert.equal(server.marker().targetMap, 'payon');
 }
 console.log(JSON.stringify({result:'PASS', newestTab:'TAKEOVER_RELEASES_OLD_TAB'}));
+
+// Prefetch sees off-hub, POST sees hub: no-op releases its marker before another return.
+for (const restart of [false, true]) {
+  const server = await post({expose:true, currentMap:'g8l_hub'});
+  const {context} = server;
+  const lock = createTeleportLock({root:{addEventListener() {}, querySelectorAll:() => []}});
+  const storage = new Map(), statuses = [], ids = [];
+  let reads = 0;
+  const clear = context.clearPersistedRelocation;
+  context.clearPersistedRelocation = async (...args) => {
+    assert.equal(context.farmOperations.owns(2), true, 'compare-and-delete holds the character fence');
+    return clear(...args);
+  };
+  const tab = createHubReturn({lock, newId:randomUUID,
+    storage:{getItem:k => storage.get(k) ?? null, setItem:(k,v) => storage.set(k,v), removeItem:k => storage.delete(k)},
+    wait:async () => { throw Error('fixture return must settle without polling'); },
+    request:async (url, options) => {
+      if (url.endsWith('/controller')) {
+        const controller = await context.readCharacterControllerStatus();
+        return ++reads === 1 ? {...controller, liveStatus:{...controller.liveStatus, map:'prontera'}} : controller;
+      }
+      if (url === '/api/world-map-teleport') {
+        const body = JSON.parse(options.body);
+        ids.push(body.requestId);
+        const result = await server.post(body);
+        statuses.push(result.statusCode);
+        if (result.body.reason === 'WORLD_MAP_TELEPORT_QUEUED') {
+          Object.assign(server.commands.at(-1), {status:'CONFIRMED', resultingRevision:9});
+          server.setController('g8l_hub', 9);
+        }
+        return result.body;
+      }
+      return {command:server.commandRows.get(url.split('/').at(-1))};
+    }});
+  assert.equal((await tab.run(2, {preservePendingTeleport:true})).status, 'ALREADY_ON_HUB');
+  assert.equal(server.marker(), null);
+  assert.equal(server.commands.length, 0);
+  assert.equal(lock.held, false);
+  assert.equal(storage.size, 0);
+  if (restart) {
+    context.farmOperations = createFarmOperationLifecycle();
+    runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  }
+  server.setController('prontera', 8);
+  assert.equal((await tab.run(2, {preservePendingTeleport:true})).status, 'ARRIVED');
+  assert.deepEqual(statuses, [202, 202]);
+  assert.notEqual(ids[0], ids[1]);
+  assert.equal(server.commands.length, 1);
+}
+
+// A no-op must keep unknown/queued commands and mismatched durable identities intact.
+for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP', 'OTHER_CHARACTER', 'OTHER_REQUEST', 'OTHER_INTENT']) {
+  const server = await post({expose:true, currentMap:'g8l_hub'});
+  const {context} = server, requestId = randomUUID();
+  const grind = context.readGrindTarget, read = context.getOwnershipCommand;
+  let protectedMarker;
+  context.readGrindTarget = async (...args) => {
+    const marker = server.marker();
+    if (outcome.startsWith('OTHER_')) await context.writeJsonAtomic('', {...marker,
+      ...(outcome === 'OTHER_CHARACTER' ? {characterId:999} :
+        {manualIntent:{...marker.manualIntent,
+          [outcome === 'OTHER_REQUEST' ? 'requestId' : 'intentId']:randomUUID()}})});
+    protectedMarker = JSON.stringify(server.marker());
+    context.getOwnershipCommand = async (account, charId, id) => {
+      if (id === requestId && outcome === 'UNKNOWN') throw new HttpError(503, 'transport_unavailable');
+      if ((id === requestId && outcome === 'QUEUED') ||
+          (id === teleportStepCommandId(requestId, 'switch-stop') && outcome === 'QUEUED_SWITCH_STOP'))
+        return {commandId:id, status:'QUEUED'};
+      return read(account, charId, id);
+    };
+    return grind(...args);
+  };
+  assert.equal((await server.post({mapId:'g8l_hub', requestId})).body.reason, 'ALREADY_ON_TARGET_MAP');
+  assert.equal(JSON.stringify(server.marker()), protectedMarker, outcome);
+  assert.equal(server.commands.length, 0);
+}
+console.log(JSON.stringify({result:'PASS', noOpReturnRecovery:2, protectedNoOpMarkers:6}));
