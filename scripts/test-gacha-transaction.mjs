@@ -403,6 +403,102 @@ const pageStorage = () => {
 const pagePayload = { machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 };
 const pageButtons = (page) => { const buttons = []; page.pendingControls({ append: (...nodes) => buttons.push(...nodes) }); return buttons; };
 
+// Render the actual LIVE draw/exchange functions; only DOM and asset edges are injected.
+function noticeHarness(entry, machineIndex = 0) {
+  const node = (tag, cls = '', text = '') => ({ tag, className: cls, textContent: text, children: [],
+    append(...nodes) { this.children.push(...nodes); }, replaceChildren(...nodes) { this.children = nodes; },
+    setAttribute() {} });
+  const root = node('main'), client = { pending: null };
+  const part = (start, end) => appSource.slice(appSource.indexOf(start), appSource.indexOf(end, appSource.indexOf(start)));
+  const page = runInNewContext(`(() => {
+    let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false;
+    let selectedRedeem = 'storage:3', redeemAmount = 1;
+    ${part('const closedReason =', 'const save =')}
+    ${part('function renderGacha()', "document.querySelectorAll('#pages button')")}
+    return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
+      setMessage: value => { transactionMessage = value; } };
+  })()`, { LIVE: true, entry, client, machineIndex, el: node, $: () => root, playFilm() {}, pendingControls() {},
+    machineKeys: () => ['refine', 'head_top_a'], SRC: {}, GACHA_POLICY, Number, Object,
+    pools: { machines: { refine: { label: '精鍊' }, head_top_a: { label: '頭上服飾' } } },
+    gods: { machines: [{}, {}] }, exchange: { scene: {} }, redeemSnapshot: {}, cardCatalog: {},
+    gachaRedeemChoices: () => [{ source: 'storage', tier: 'NORMAL', row: { storageIndex: 3, itemId: 4001, amount: 2 } }],
+    window: { roAssetResolver: { resolveItemAsset: () => ({ name: '卡片' }) } } });
+  const all = (n = root) => typeof n === 'object' ? [n, ...n.children.flatMap(c => all(c))] : [];
+  return { ...page, client, hints: () => all().filter(n => n.className === 'hint').map(n => n.textContent),
+    buttons: () => all().filter(n => n.tag === 'button' && n.className === 'pull') };
+}
+async function noticeEntry(draw = true, redeem = true) {
+  return readGachaEntry(account, async () => ({ fresh: true, map: 'g8l_hub' }), { enabled: true,
+    readNative: async () => ({ available: true, accountId: account.accountId, charId: account.characterId,
+      admission: { service_gacha_draw: draw, service_gacha_redeem: redeem },
+      machines: Object.fromEntries(['refine', 'head_top_a'].map(key => [key,
+        { available: draw, prices: { '1': 5, '10': 50 }, admission: { '1': draw, '10': draw } }])) }) });
+}
+test('available draw and warehouse exchange render no unavailable notice and enable their controls', async () => {
+  const page = noticeHarness(await noticeEntry());
+  page.renderGacha(); assert.deepEqual(page.hints(), ['']);
+  assert.ok(page.buttons().every(b => b.disabled === false));
+  page.renderExchange(); assert.equal(page.hints().at(-1), '');
+  assert.equal(page.buttons()[0].disabled, false);
+});
+test('unavailable API entries render server reasons and keep both operations closed', async () => {
+  for (const [enabled, map, readNative, reason] of [
+    [false, 'g8l_hub', async () => null, 'GACHA_DISABLED'],
+    [true, 'prontera', async () => null, 'GACHA_WORLD_TREE_REQUIRED'],
+    [true, 'g8l_hub', async () => null, 'GACHA_NATIVE_CONTRACT_PENDING'],
+  ]) {
+    const entry = await readGachaEntry(account, async () => ({ fresh: true, map }), { enabled, readNative });
+    assert.equal(entry.reason, reason);
+    const page = noticeHarness(entry);
+    for (const render of [page.renderGacha, page.renderExchange]) {
+      render(); assert.ok(page.hints().at(-1));
+      assert.ok(page.buttons().every(b => b.disabled === true));
+      if (entry.onHub) assert.ok(page.hints().at(-1).includes(reason));
+      else assert.equal(page.hints().at(-1), '請先前往世界樹');
+    }
+  }
+});
+test('partial availability follows separate draw/redeem admission in either direction', async () => {
+  for (const [draw, redeem] of [[true, false], [false, true]]) {
+    const page = noticeHarness(await noticeEntry(draw, redeem));
+    page.renderGacha(); assert.equal(page.buttons()[0].disabled, !draw);
+    assert.equal(page.hints().at(-1), draw ? '' : '抽取暫時無法使用');
+    page.renderExchange(); assert.equal(page.buttons()[0].disabled, !redeem);
+    assert.equal(page.hints().at(-1), redeem ? '' : '卡片兌換暫時無法使用');
+  }
+});
+test('costume lock text follows the selected Native quote and clears after unlock despite stale metadata', async () => {
+  const entry = await noticeEntry(), quote = entry.native.machines.head_top_a;
+  Object.assign(quote, { available: false, admission: { '1': false, '10': false }, reason: 'GACHA_COSTUME_LOCKED' });
+  entry.native.decisionSource = 'historical costume-locked wording';
+  const page = noticeHarness(entry, 1);
+  page.renderGacha(); assert.ok(page.hints()[0].includes('GACHA_COSTUME_LOCKED'));
+  assert.ok(page.buttons().every(b => b.disabled));
+  Object.assign(quote, { available: true, admission: { '1': true, '10': true } });
+  page.renderGacha(); assert.deepEqual(page.hints(), ['']);
+  assert.ok(page.buttons().every(b => b.disabled === false));
+});
+test('currency and single/ten restrictions do not announce that exchange or all draws are closed', async () => {
+  const entry = await noticeEntry(), quote = entry.native.machines.refine;
+  quote.admission['10'] = false; quote.tenReason = 'GACHA_INSUFFICIENT_CURRENCY';
+  const page = noticeHarness(entry);
+  page.renderGacha(); assert.deepEqual(page.buttons().map(b => b.disabled), [false, true]);
+  assert.deepEqual(page.hints(), ['']);
+  quote.available = false; quote.admission['1'] = false; quote.reason = 'GACHA_INSUFFICIENT_CURRENCY';
+  page.renderGacha(); assert.ok(page.hints()[0].includes('GACHA_INSUFFICIENT_CURRENCY'));
+  page.renderExchange(); assert.equal(page.hints().at(-1), '');
+});
+test('pending transactions and missing quotes use their own status instead of a preparation notice', async () => {
+  const entry = await noticeEntry(), page = noticeHarness(entry);
+  page.client.pending = { charId: account.characterId };
+  page.renderGacha(); assert.deepEqual(page.hints(), ['']);
+  assert.ok(page.buttons().every(b => b.disabled));
+  page.setMessage('原指令收據尚未確認'); page.renderExchange();
+  assert.equal(page.hints().at(-1), '原指令收據尚未確認');
+  page.setMessage(''); page.client.pending = null; delete entry.native.machines.refine;
+  page.renderGacha(); assert.equal(page.hints()[0], '抽取狀態待同步');
+});
+
 test('page retry click resends original UUID/revision/payload after pre-enqueue timeout; query stays reachable', async () => {
   const sent = [], queried = [], entry = pageEntry(), storage = pageStorage();
   const c = createGachaClient({ storage, request: async (url, options) => {

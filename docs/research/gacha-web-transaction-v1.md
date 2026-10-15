@@ -6,7 +6,9 @@
 
 登入後 POST /api/gacha/draw、POST /api/gacha/redeem，沿 queueOwnershipCommand → persistent_agent_command → 單一 Native process_commands。HTTP 202 表示入列；GET /api/gacha/commands/:commandId 與原 ownership command GET 都讀原 row/result_json。UUID、角色、action、expectedRevision 及固定順序 payload 形成原有 SHA-256；相同 UUID 相同內容讀原 row，變更內容回 idempotency_conflict。重送已存在指令先讀原 row，無需重新取得地圖 admission；新指令必須有 fresh=true、map=g8l_hub 及 Native admission。
 
-Web 旗標 GACHA_TRANSACTIONS_ENABLED 僅字串 true 開啟，預設關閉。Native 另有 PERSISTENT_AGENT_GACHA_ENABLED=1。`readGachaEntry` 的 `readNative` 預設回 null，Dashboard 未接入可用的 wallet／prices／admission 讀模型，開旗標仍 available=false。Native 另一窗的政策工作保留 `GACHA_DRAW_EXECUTOR_PENDING`。待 Native owner 交付可讀 snapshot 與 draw 終態契約後才完成對接；卡池、背包、receipt 與環境變數都不能建立 Native admission。
+Web 旗標 GACHA_TRANSACTIONS_ENABLED 僅字串 true 開啟，預設關閉。Native 另有 PERSISTENT_AGENT_GACHA_ENABLED=1。`readGachaEntry` 的 `readNative` 預設回 null；現行 Dashboard 已透過 `readGachaNativeModel` 接入 wallet／prices／admission 讀模型。開旗標仍須通過角色身分、世界樹位置、freshness 與 Native admission；卡池、背包、receipt 與環境變數都不能單獨建立 Native admission。
+
+G8L-171 公告修正：LIVE 抽取與兌換各自讀取 `/api/gacha` 的 `available`、`reason` 及 `native.admission.service_gacha_draw`／`service_gacha_redeem`。抽取另讀選定機台的 `available`、`reason`／`tenReason`；可用時清除停用公告，缺少訊號顯示狀態待同步。Pending 僅限制新指令，不代表服務停用。Web 未使用 `decisionSource` 決定可用性；`GACHA_COSTUME_LOCKED` 僅在機台實際不可用且 API 回傳該原因時顯示。離線測試重播真實 render 函式，覆蓋全開、全關、雙向部分開放、服飾解鎖與貨幣不足。此為來源修正，部署及正式 Browser／Player 驗收未執行。
 
 Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v1）、非零 inventoryGeneration。Redeem 保留 legacy placeholder 供舊指令讀回；新 UI 傳單一來源格位：inventoryGeneration、source、itemId、amount（1～50）、itemIdentity，再帶 inventoryIndex 或 storageIndex／storageGeneration。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
 
