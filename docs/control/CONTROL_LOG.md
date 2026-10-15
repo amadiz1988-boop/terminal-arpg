@@ -1,3 +1,8 @@
+## 2026-10-15T15:25:40+08:00 NOTE G8L-258 隨機出生點改走另一條分支與 PR（專案管家 15:25，取代 3e4f2645 的「改動小就併進 enterGame PR」）
+- enterGame PR 的 head 維持現狀，不推隨機出生點。15:19 MERGE START 若等於現 head 仍有效，否則為只含 enterGame 的 head 重寫。
+- 隨機出生點：同卡 G8L-258 另開後續分支與 PR（off main），Sonnet medium 複審，自己的 MERGE START。
+- 部署順序：enterGame PR → 隨機出生點 PR → 171 轉蛋。已寫入 g-onboard-autoenter-run（PID 24128）DECISIONS 最上方。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:25:01+08:00 | G8L-262 | NOTE harness root cause (read-only)
 Three Native harnesses (ghost-island-rathena tools/pa-command-contract, run as python -I <h>.py --output <dir>) fail on main 480c377a. Read-only investigation, fresh-context claude-sonnet-5-5 medium (session afe81ba5-a301-4d9f-8480-a67b6e93a6df, exit 0). Prompt included the ban on reading production directories, plus no 3307, no 8788 and no /api/health. Runs used git archive in harness-tmp. No tracked-file changes, no MSBuild. All three are TEST BUGs: product refactors landed without updating their offline fixtures/stubs. Nothing points to wrong product behaviour.
 1) test-stuck-farm-switch: COMPILE_FAILED. The Hub-entry branch in process_world_map_teleport (persistent_agent.cpp:11404/11497) uses pa_service_hub::map_name, sd->duel_group, sd->state.killer, npc_data::m, service_entry_teleport_restriction, persistent_agent_state_stop_farm, interrupt_hub_activity and quarantine. None of these are stubbed in the fixture. First bad commit 975aaf4 (G8L-197 #23); passes at 9aa9724. Fix: add the stubs/fields to test-stuck-farm-switch.cpp (or extract the real pa_service_hub header), then re-run and update any behaviour assertions that surface.
