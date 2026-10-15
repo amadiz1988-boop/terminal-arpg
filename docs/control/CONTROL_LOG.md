@@ -1,3 +1,7 @@
+## 2026-10-15T11:15:40+08:00 MERGE START G8L-190 Web PR #124 (terminal-arpg) head bebb0546d00a70e3fd680e3848608b0dd5b7966b → main 6f97c755
+- Branch: chore/G8L-190-local-ci-actions-usage。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN。本機 CI 全過（見 RESULT 3cede251）；GitHub Actions 無法執行，以本機 CI 代替。
+- 互斥說明：#122（G8L-238）與 #117 的 MERGE START 由其他線同時撰寫，屬專案管家指定的並行 START；由專案管家依序合併 #122 → #123 → #124。本筆不合併，合併與 MERGE RESULT 由專案管家執行後補。
+
 ## 2026-10-15T11:15:30+08:00 MERGE START G8L-192 Web PR #123 (terminal-arpg) head c40ef2ad47560c9f09f82edff1941f69e3ee8f32 → main 6f97c755
 - Branch: fix/G8L-192-debug-registry-paths。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN。本機 CI 全過（見 RESULT 332bf913）；GitHub Actions 無法執行，以本機 CI 代替。
 - 互斥說明：#122（G8L-238）與 #117 的 MERGE START 由其他線同時撰寫，屬專案管家指定的並行 START；由專案管家依序合併 #122 → #123 → #124。本筆不合併，合併與 MERGE RESULT 由專案管家執行後補。
