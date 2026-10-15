@@ -1,3 +1,6 @@
+## 2026-10-15T14:25:23+08:00 MERGE RESULT G8L-211 Web PR #120 (terminal-arpg) 結果備援輪詢下限 1000ms：MERGED as 9a3ab644 (PR head 9dc09e10)；Web main is now 9a3ab644. Per 專案管家.
+- Closes MERGE START c31483b8。Verified via GitHub connector（merged_at 2026-10-15 14:24:28 +08:00）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:25:21+08:00 MERGE RESULT G8L-251 Native PR #33 (ghost-island-rathena) social_guild 公會頻道: MERGED as 688332ff (PR head 6d9b36ab); Native main is now 688332ff. Per 專案管家.
 - Closes MERGE START 4e681ca3 / Linear 5690d121. 不部署；Native 實測 NOT_RUN。Web feat/G8L-251-guild-chat 尚待開 PR。下一張 Native：244。Runner: Grok Bot executor subagent。
 
