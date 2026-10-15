@@ -1,3 +1,9 @@
+## 2026-10-15T22:14:31.1925769+08:00 | G8L-105 | START g105-afkstats-run AFK stats Zeny/卡片數量
+
+G8L-105: START g105-afkstats-run (sub-item of G8L-105, 專案管家 22:10, user request). Web repo amadiz1988-boop/terminal-arpg, branch fix/G8L-105-afk-stats from origin/main. AFK stats screen: 撿取種類 -> Zeny (this AFK session), 撿取件數 -> 卡片數量 (cards this session); nothing else changes. Tests + local CI, PUSH START then push, open Web PR, Claude Code CLI claude-sonnet-5-5 medium review CLEAN; stop at PR ready + single-item deploy swap list in RESULT.md (no merge, no deploy; deploy after G8L-271 pets). Acceptance per docs/control/GROK_TEST_TOOL_INDEX.md on prod (PASS/FAIL, op log, seconds; screenshots supporting). No Web gacha, never print secrets.
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T22:14:31.1925769+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g105-afkstats-run
+
 ## 2026-10-15T22:14:28+08:00 | G8L-269 | NOTE 艾莉絲主題解鎖條件＋玩家選單路徑驗收（取代 22:04 dd8b40fe 的 select() 驗收；唯讀＋測試角色，未部署）
 - 解鎖條件：正式機 ui-theme.js 中 heroine-eris 為 access:'OPEN'、entitlement:null，accessible(theme) 對 OPEN 一律 true，註解「OPEN themes are free for every player」。所有玩家都可選，不需修正。22:04 回報的 accessible=false 是我呼叫時誤傳字串 'heroine-eris'（函式要的是 theme 物件），不是鎖住。
 - 測試角色：jtwk1630b（char 150120／account 2000182／jobtest_wk1630b／group 0），ro_backup 唯讀 SELECT web_account_flags.is_test=1。
