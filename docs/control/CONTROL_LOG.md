@@ -1,3 +1,7 @@
+## 2026-10-15 21:17:55+08:00 G8L-269 START World Tree minimap v2（北歐結繩線稿，依使用者參考圖重做）
+- 執行者：Claude Cli 管家；model claude-opus-5-5，effort medium；開始 2026-10-15 21:17:55+08:00
+- 範圍：只做局部預覽（box /workspace/g-worldtree-minimap/v2/），不開 PR、不合併、不上線；不讀 prod 目錄、不連 prod DB。
+
 ## 2026-10-15T21:15:29.3577439+08:00 | G8L-171 | START g171b-native-run G8L-171-B
 
 G8L-171: START g171b-native-run G8L-171-B. Native storage-source gacha exchange fix under G8L-171 as 171-B per 專案管家 21:13. Bug: remote token exchange of cards from STORAGE (account 2000181 storage rows 385–388, char 150119) rejected with GACHA_SOURCE_EQUIPPED though equip=0; backpack exchange works. Fix source check per original flow (storage source allowed; equipped check only for inventory equip flags). Fresh worktree from Native origin/main (NOT g232); branch fix/G8L-171-B-storage-exchange; own PR. Joins combo with Native #45 and 211-B. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no restart, no DB write.
