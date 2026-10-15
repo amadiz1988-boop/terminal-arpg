@@ -1,3 +1,10 @@
+## 2026-10-15T11:14:00+08:00 NOTE G8L-187 g187-run 卡住，已清掉程序並釋放 native-build.lock
+- 狀況：g187-run 從 10:42 持有 native-build.lock（pid 21964）。Claude 經 bash 呼叫 locked.py 時，路徑的反斜線被吃掉，變成 `E:codex-task-datag187-runscriptsci.cmd`，cmd 停在提示字元，ci.log 10:41 後就沒輸出。G8L-211 因此一直等鎖。
+- 處置：11:12 用 taskkill /T 結束整棵程序樹（run.cmd 42468 → claude 33532 → bash → python 21964 → cmd 51808），共 9 個程序；核對後沒有 g187 程序、也沒有 MSBuild 節點留著（父 pid 50084 已不存在）。11:12:54 確認鎖的 owner 是 g187-run、pid 21964 已結束後，才刪除 native-build.lock。
+- 修正：重跑時改用正斜線完整路徑，或用 -File 腳本呼叫，不在雙重跳脫的字串裡組反斜線路徑。
+- 重跑：先讓 G8L-211 拿鎖，之後用 claude-opus-5-5 medium 隱藏重跑 code\TASK.md，Claude 窗口上限 5。已改的程式碼留在 worktree（feat/G8L-187-test-gm-skill-mail），還沒 commit。
+- Runner: Grok Bot executor subagent（Grok Bot, default effort）。
+
 ## 2026-10-15T11:15:00+08:00 RESULT G8L-190 READY_TO_MERGE Web PR #124 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/124
 - Branch: chore/G8L-190-local-ci-actions-usage。Head bebb0546d00a70e3fd680e3848608b0dd5b7966b，base 75e17d4d；對現 main 6f97c755 merge-tree 無衝突。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（3 項 Low：classifier 測試未接進 CI、根目錄 README 算全跑、shallow fetch 失敗回退全跑）。
 - 內容：只改 Web repo。ci.yml 保留單一 test job，新增變更分類步驟；docs-only 只跑 structure budget，其餘、push main、任何失敗或未知一律全跑。新增 scripts/ci-change-classifier.mjs＋10 個測試、docs/LOCAL_CI_SUBSTITUTE.md。Native workflows 未動。
