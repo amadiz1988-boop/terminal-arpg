@@ -1,3 +1,14 @@
+## 2026-10-16 07:58 (UTC+8) G8L-112 DEPLOY RESULT itemA ops/ro-stack/auction-read-model.mjs (main b35d0efd, PR #212) - PASS
+
+- START was posted 07:48:34 under G8L-257 (before the 07:47 order to log auction/chat under G8L-112); this RESULT is logged under G8L-112.
+- Prod file = stage 3A26C215 (whole file from main). Backup of only this file: A911D5AC in E:\codex-task-data\g257-chat-buy\deployA\backup.
+- deploy-item.ps1 worker hung before the restart step again; restart-dashboard.ps1 was launched directly (detached) at 07:49:36. Old dashboard pid 25832 got a graceful signal and exited; new pid 42172.
+- Checks: /api/health 200, UDP 39111 owner = 42172 (node), state-sse rollout still enabled.
+- Buy test (150123 G257審查2158, is_test=1, buying from 150111): #buyGo is enabled at 1280 and at 390 (it was disabled before the fix). Listing 2 SOLD 07:50:19 (1280) and listing 1 SOLD 07:50:55 (390, UI 「交易已確認」); both buyer_char_id=150123.
+- SELECT verification: 150123 zeny 9613 -> 9611 (-2). g8l_ledger has BUY_PAY/ITEM/TAX(0)/NET. g8l_mail: 150123 has 2x @auction.bought with ITEM 501x1 attachments, 150111 has 2x @auction.sold with ZENY 1 attachments, all UNCLAIMED. Inventory and zeny only change when the mail is claimed.
+- No active 150111 listings remain (both SOLD), so there is nothing to unlist.
+- Screenshots: C:\Users\Administrator\step5-runs\auction-buy-074954
+
 ## 2026-10-16 07:52 CST — G8L-211 PR 取代核對（Web #176 / Native #47）
 
 唯讀比對後：
