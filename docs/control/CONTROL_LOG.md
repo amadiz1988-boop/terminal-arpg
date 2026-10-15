@@ -1,3 +1,8 @@
+## 2026-10-16T00:27:12.134+08:00 | G8L-211 | DEPLOY START D1-mapexe-20261016-E map-server.exe from Native main 2484e10 (#42/#43/#49, D1)
+- Model=gpt-6.1-sol effort=medium. Candidate E:\codex-task-data\g211-skill-lv0-run\artifacts\map-server.exe SHA 06ac073f (built from 5c6bf88 = #49 head on main 93a21ec), replaces prod 40095eac. 專案管家 00:03: proceed with main exe despite PA_RESULT_V1 not present as a literal string (code path present in source).
+- Env from stack.config/map-launcher (deployed C/D): PERSISTENT_AGENT_WAKE_PORT=39110, RESULT_WAKE_PORT=39111, POLL_MS=500 (main floors poll at 1000 ms). Ports 39110 UDP/TCP free.
+- restart-map.ps1 -Action restart with candidate (preflight OK, old pid 52168). Baseline command latency before: phone /api/status-point 2327 ms.
+
 ## 2026-10-16T00:25:17.820+08:00 | G8L-211 | START g211-fix50-opus PR #50 M1-M5 修正（Opus 接手）
 
 G8L-211: START g211-fix50-opus。使用者 00:24 核准：PR #50 fresh review（g211-r50-rv，clog 0e94728d）M1-M5（重點 M1 重連/全量同步重設計）改由 Opus 隱藏 CLI 完成。前一輪 Sonnet CLI 已在本機做出 3a92a51（未 push），交由 Opus 審視並補完，新 commit、不 amend。Model: claude-opus-5-5. Effort: medium. Fresh context=yes. 分支 feat/G8L-211-pa-notify（remote 仍 2121363）。Start time: 2026-10-16T00:25:17.820+08:00 (Asia/Taipei)。不 merge、不部署、不讀 prod/DB/conf/憑證、不呼叫 8788 或 /api/health。
