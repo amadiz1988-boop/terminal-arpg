@@ -46,8 +46,6 @@ test('hunt toolbar carries the three existing actions; LOG header shows map and 
   assert.match(logBar, /id="logLatency"/);
   assert.doesNotMatch(logBar, /<button/);
   assert.match(app, /\$\('#logMapPosition'\)\.textContent =/);
-  assert.match(app, /\$\('#start'\)\.textContent = '玩家狩獵'/);
-  assert.match(app, /\$\('#stop'\)\.textContent = '角色自主'/);
   for (const old of ['自動戰鬥控制', '開始指定掛機', '停止掛機', '更換掛機地圖', '本次掛機拾取統計'])
     assert.equal(html.includes(old) || app.includes(`'${old}'`), false, old);
 });

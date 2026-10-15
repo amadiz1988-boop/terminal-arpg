@@ -209,7 +209,6 @@ for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${pha
     if(path.startsWith('/api/merchant'))return {charId:7,revision:21,map:'g8l_hub',consistent:true,available:true,
       shops:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],services:[{npcName:'Tool Dealer',targetMap:'g8l_hub'}],service:{npc:'Tool Dealer',map:'g8l_hub'}};
   }});
-  f.window.getServiceEntryController=()=>controller;
   let mounts=0;
   f.register('MERCHANT',{preview:true,mount:()=>{
     mounts++;

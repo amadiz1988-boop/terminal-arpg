@@ -21,7 +21,8 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   // G8L-268: styles.css and login-ambient.js moved from 86430f46 only through merged official cards, so they are
   // re-pinned to main 3548b590 (PR #159). styles.css: G8L-201 (#116), G8L-245 (#136), G8L-244 (#139),
   // G8L-117 (#156), G8L-267 (#159). login-ambient.js: G8L-259 (#154, 68675e76). Any later edit still fails.
-  const laterBaseline=p=>baseline(p,'3548b590');
+  // G8L-270 (PR #163): the ref moves to eb3d476d, which only removes the .canary-* rules from styles.css (-27 lines).
+  const laterBaseline=p=>baseline(p,'eb3d476d');
   for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
 });

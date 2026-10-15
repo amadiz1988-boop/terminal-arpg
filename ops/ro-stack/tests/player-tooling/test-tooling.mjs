@@ -43,7 +43,7 @@ export function defaultProtocolDefinitions(inventory) {
     'reportInvalidCharacterStatPayload', 'finiteNumber', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
     'stateDomainForLiveField', 'applyCombatStreamState', 'agentOwnsCharacter', 'characterCommandMeta'];
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
-    controllerState: null, sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
+    sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
     lastInvalidCharacterStatSignature: '',
     noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext'], fixedReturns: { 'crypto.randomUUID': id },
     selectors: { '#status': {}, '#start': {}, '#stop': {}, '#automationNotice': {}, '#game': { dataset: {} } } });
