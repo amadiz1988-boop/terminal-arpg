@@ -1,3 +1,9 @@
+## 2026-10-15T18:07:16+08:00 | G8L-269 | DEPLOY START G8L269-theme-20261015-A 主題角色圖（#164 方案 A＋#168 紅洋裝臉＋#169 手機紅洋裝），單項，純前端不重啟
+- 來源：main 1fa98201（#164）、d389743f（#168）、2097db89（#169）。專案管家 17:57 核准合併為一次部署。
+- 清單（2 檔，皆修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\game-glass.css（正式機現行 LF 副本＋三個 PR 的 game-glass.css hunk，offset +3、無 fuzz）；C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\index.html（正式機現行 CRLF 副本，G8L-273 部署後；只把 game-glass.css 快取參數加上 -g269a-g269b-g269c 讓瀏覽器重抓）。PR 沒有新增圖檔或其他資產。沒有整檔複製 main。
+- Stage：E:\codex-task-data\deploys\G8L269-theme-20261015-A\stage；複審 claude-sonnet-5-5 medium 新 session（禁讀正式機目錄）第二輪 VERDICT: CLEAN（第一輪 CLEAN 後因 G8L-273 改了 index.html 而重新 stage）。
+- 備份：E:\codex-task-data\deploys\G8L269-theme-20261015-A\prev\（只備份上述 2 檔）。前端檔，不重啟；驗證只看換檔雜湊與埠在聽。不連 3307、不用 8788、不呼叫 /api/health。
+
 ## 2026-10-15T18:05:49.683+08:00 | G8L-171 | NOTE DEPLOY HOLD before DEPLOY START: r6 restage READY (index/dashboard rebuilt on post-112/273 prod), deploy not started
 - Gate: no open DEPLOY START (last G8L-273 RESULT 18:01:50), no open MERGE START (G8L-269 RESULT 17:56:45), RESTART-LOCK.txt absent. ro-stack\.local\ro-stack\lifecycle.lock exists (0 bytes, mtime 08:02:30, owner unknown).
 - Hash recheck 17:58 + 18:02: 2163/2165 unchanged; drift only dashboard.mjs (1e7f9c33 -> 22d0b4c0, G8L-273) and dashboard/index.html (58e45e01 -> dba6d77b G8L-112 -> b876421b G8L-273). exe/char/item_db/commands/DB YAML/DLL/211 deps unchanged.
