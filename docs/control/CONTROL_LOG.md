@@ -1,3 +1,13 @@
+## 2026-10-15 08:15:03 +08:00 | G8L-105 | g62-merge-run MERGE RESULT Web PR #62 MERGED
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，設定依launch-v162.ps1。Web #62已先行合併，gh pr merge --merge --match-head-commit 5c49d1980351544abcbc7921be8517963f4ab703 exit0，遠端closed/merged=true。
+合併SHA=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff；parents依序8c982244cfc771951156356984c99b7d9509f11e、5c49d1980351544abcbc7921be8517963f4ab703。merge tree與reviewed tree均c1b5cf5e3c999732ab1d724a0a5125e889c06073，origin/main包含merge，讀回PASS。
+初始指定head a75ea4b96fc12a04c14d2a7fff2a628820b0aa31未被他人改動；main前進後普通merge為5c49d198。唯一人工衝突文件CURRENT_STATUS只移除三個marker，917/903行雙方非空行各自完整依序保留；registry自動merge，50tools/31gaps無重複或遺失；其餘2275路徑的blob符合三方預期。全新獨立reviewer 01a13ce5-40e6-7993-8e2a-6310a9db3839 對確切head判定CLEAN，報告ci-output/REVIEW-WEB-MERGE.md。產品CONTROL_LOG相對main零差異，遊戲數值新增變動0。
+本機CI採前輪a75ea4b9對4455462f的完整比較NEW_UNRESOLVED_FAILURES=[]，既存失敗與素材timeout單案回放保留；本輪5c49d198只有merge靜態驗證，完整CI未重跑，不宣稱新head CI全綠。Native exact9af094c0沿前輪PRE/RE build證據，未重編。
+MERGE START control-log=977e96d4b6c094791074f215267879a7acbdb35a、Linear=77378609-955a-438f-9698-4733502b5ff2均先成功並同文讀回。指定授權留言=https://github.com/amadiz1988-boop/terminal-arpg/pull/62#issuecomment-6181341030，原文讀回一致。首次比較遇PowerShell5 UTF8無BOM誤判，當時未合併；已改為明確UTF8檔案比較，沿用原留言，沒有重貼或重送合併。
+僅此Web產品分支fix/G8L-105-zeny-battle-log已刪除本機與遠端，讀回PASS；遠端在合併後即已不存在，本機無upstream，直接branch -d完成。clone與證據保留。共享合併紀錄沒有其他未閉合作業，歷史MERGED採既有不可逆讀回且不查詢#104。本筆僅control-log置頂，自身commit/push及Linear尚未執行，最終收據填RESULT.md。
+Native #5仍OPEN，head=9af094c06a2880e64b7b8f276602727ec9907d2c、base=9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a。下一步完成本筆雙同步，再開始Native MERGE START。全專案活動分支數未盤點；未推送產品項目0。無部署、Production、DB/DDL、保護設定變更、force/main直推、其他程序終止或#104操作，Live/Browser及玩家延遲未量測。待產品決策無。
+
 ## 2026-10-15 08:14 UTC+8 | G8L-109 | START 補記重複說明
 
 - 07:56–08:00 的 4 筆「G8L-109 建立唯讀備份 DB 帳號 START 補記」內容相同，是電腦斷線後重試造成的重複：ac1bc48（07:56:37）、4a9cb91（07:57:26）、e31a25e（07:58:36）、3ebf75d（08:00:49）。
