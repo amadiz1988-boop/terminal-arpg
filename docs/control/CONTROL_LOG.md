@@ -1,3 +1,7 @@
+## 2026-10-15T22:40:16.9792021+08:00 | G8L-105 | PUSH START AFK stats draft candidate
+
+G8L-105: PUSH START。準備推送 fix/G8L-105-afk-stats，head=ef5f41806520d509503561a7db9d542eb0a6d332，base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。只保存 Web 第五／六項統計與測試候選，預計開 Draft PR 到 main；推送尚未執行。受影響測試 37/37、Web suite 305/305、lint、structure、入口 PASS；本機 CI tooling 2 fail 與 KRM closure 1 fail 已在 main 基線重現，額外 offline Web 批次 4 項失敗詳 RESULT.md。claude.exe / claude-sonnet-5-5 / effort medium / fresh context / Read,Grep,Glob 最終 verdict=BLOCKED：兩項最小缺陷已修正；Native combat 實體清除兩小時／5000 筆、is_test Life session 排除、時區 UNKNOWN 使完整 session 驗收未成立，沒有宣稱 CLEAN 或 PR READY。1280/390 原尺寸 source-layout 支援截圖已產生，非正式驗收。正式機只讀與 run dir staging，無 Native 修改、DB 寫入、部署或重啟；不得 merge/deploy，後續排序在 G8L-271 寵物之後。下一步：推送、Draft PR、RESULT.md 完整交接，等中控 Native owner 補持久化可測來源。Model=gpt-6.1-sol effort=ultra（launcher 記錄）。
+
 ## 2026-10-15T22:39:21.564+08:00 PUSH START G8L-184
 - G8L-184: 正式機單項部署驗收入口完成，準備正常 push 並開 PR 到 main；不合併。
 - Branch: feat/G8L-184-prod-accept-entry; HEAD=e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f; start HEAD=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。
