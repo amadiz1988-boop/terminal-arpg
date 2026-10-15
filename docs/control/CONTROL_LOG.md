@@ -1,3 +1,11 @@
+## 2026-10-15 12:45:50 UTC+8 | G8L-211 | START：Web PR #120 合併最新 main 與本機完整 CI
+
+開始時間：2026-10-15 12:45:50 UTC+8。實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。工作目錄 C:/Users/Administrator/.codex/worktrees/g211-merge-main-run/repo。
+分支 fix/G8L-211-fallback-poll-floor，已核對本機、遠端及 PR head=3c47c9a8da3b6d0e02b5428008bec1a417610e42；本次 main 基準 c51ba1cc76cb23fe422dcfd706a9470de3d1220d。
+執行範圍：在原分支 merge origin/main、最小解衝突，保留 fallback 輪詢 1000ms 預設與下限；main 與候選執行 Vitest、Player tooling、KRM、gacha、lint、typecheck、structure、scenario、entrypoint、wake，比較新增失敗。使用者 08:49 授權，以本機 CI 代替。
+本次產品 merge、push 尚未執行。push 前另寫 START 並同步 Linear；一般 push 後以新 codex exec fresh-context 複審至 CLEAN，停在 READY_TO_MERGE。
+不合併 PR、不推 main、不 force push、不部署。正式環境、Native 建置及資料庫均未操作。結果與阻擋記錄至本工作目錄 RESULT.md。
+
 ## 2026-10-15 12:45:16 UTC+8 | G8L-231 | 原始碼效能修正 PUSH START
 
 執行者 g231-perf-run；派工指定 model=gpt-6.1-sol effort=ultra cli-0.162.1，serena 關閉；獨立複審將用相同指定開新 codex exec。
