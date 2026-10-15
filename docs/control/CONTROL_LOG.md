@@ -1,3 +1,19 @@
+## 2026-10-15T10:12:46+08:00 | G8L-207 | START_FIX 傳送持久契約移植與驗證
+
+model=gpt-6.1-sol；effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g207-push-run。
+
+PR #25：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/25。新分支 fix/G8L-207-teleport-durable-ack 初版已核讀 16eb6c7dbb3a0e53fb9ab059f61bb20e833a940e，原source eade537d 與最新main 975aaf43 以普通merge保留。初次START control-log d3d1ca3054dc20b857d017958f5b2739e039f209／Linear b606b764-a518-4b78-a93a-6e697ee4ff45 早於初版push。
+
+本次追加push的START：三項獨立finding均FIX_MINIMAL，8檔174新增／25刪除。F1腳本registry flush走既有角色＋registry共同save、角色dirty保留至精確持久ACK且live snapshot相等；account/login路徑保留。F2有舊committed marker時仍查全部ACCEPTED傳送。F3char提交與readback完成後透過共用既有PA_RESULT_V1 helper通知，ACK遺失不抑制提示。新fixture抽取actual intif／registry／ACK，DB fixture增舊marker＋legacy未知指令與真UDP收到時CONFIRMED核對。
+
+新完整head 431a1000fed7f3056da14f343bd1160b223302d3，parent 16eb6c7dbb3a0e53fb9ab059f61bb20e833a940e，普通追加commit，尚未push。fresh-context reviewer 01a13d49-3151-78b2-9a86-1b50964377f5：原19檔完整review NOT_CLEAN，原報告保留；此exact head僅F1／F2／F3與8檔delta定向複核VERDICT=CLEAN，三項CLOSED_SOURCE，未重開完整review。修正不涉及新增遊戲內容數值決策。
+
+main與初版Release x64全solution exit0，PA source848／C++175 PASS，隔離真MariaDB正式C++存檔＋SQL共同commit、rollback、lost ACK、receipt、migration／fence、MyISAM admission與近32KiB ACK PASS；GoalBlocked與stuck-farm-switch兩端既有失敗，main另四個g138失敗而初版通過。最終head鎖內Release x64 exit0，新增registry 8情境、PA848／175、authority read／reconnect、map attach、g138、result通知及編碼兩端18 checks PASS；增強DB四個歷史wrapper及standalone最後驗證進行中，完成並確認無新增失敗後才push。
+
+Hosted初版9個workflow failure，MSVS job steps空、logs 404 BlobNotFound，原因UNKNOWN，保留原始回應，不以本機PASS替代或繞gate。完整runtime／Browser／Live Player／Production／正式DB ENGINE與alias未驗證。鎖內工作完成finally釋放自己的native-build.lock，不kill他人程序。
+
+此START將先推control-log最上方並同步Linear，再做產品fast-forward push；CLEAN與驗證完成後另推MERGE START並同步Linear，停READY_TO_MERGE，由專案管家透過連接器處理後續。本run不merge、不部署、不碰PR#104、不force或直推main，舊紀錄逐byte保留。
+
 ## 2026-10-15 10:12:00 +08:00 | G8L-211、G8L-171 | sentinel 方案 B 隔離實測 START
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → live-test-window-run（依派工標示）。
