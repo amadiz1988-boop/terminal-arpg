@@ -1,3 +1,8 @@
+## 2026-10-15T12:27:39+08:00 MERGE RESULT G8L-240 Web PR #129 (terminal-arpg): MERGED as 489d3c8b (parents 1987e577 main after #128, 794fa4d4 PR head). Verified via GitHub connector; main later advanced to c51ba1cc (#130).
+- Closes MERGE START 6032c5dc and the open START c70a7b0e.
+- PARTY_CHAT_NATIVE_RECEIPT=false remains; party chat stays fail-closed until G8L-250 (ghost-island-rathena #28, still open) merges and the pa-party-chat-v1 receipt is verified. Native live tests NOT_RUN.
+- No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 12:26:46 +08:00 | G8L-103 | MERGE RESULT Web #128 註冊閘門解析修正
 - PR #128（head a502c0bc）已由專案管家以連接器合併進 main，merge commit 1987e577；MERGE START 為 d9868720（12:23:41）。
 - 正式機已是同版（dashboard.mjs 742C5462），不需部署、未重啟。Runner: Grok Bot executor subagent。
