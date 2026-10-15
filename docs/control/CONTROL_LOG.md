@@ -1,3 +1,7 @@
+## 2026-10-15T17:00:38+08:00 | G8L-262 | NOTE correction: START missing model/effort
+
+The G8L-262 START entry did not state model/effort (old entry unchanged; this NOTE corrects it). Per run folder E:\codex-task-data\g262 meta-script.txt / meta-fix.txt / meta-review.txt, all three steps ran as Claude Code model=claude-sonnet-5-5 effort=medium: script START 2026-10-15T15:27:56+08:00 (exit 0 15:34:22), fix START 15:44:30 (exit 0 15:45:33), review START 15:53:23 (exit 0 15:54:02).
+
 ## 2026-10-15T17:00:33+08:00 | G8L-272 | NOTE 補記推送／開 PR 與審查（未先寫 PUSH START）
 補記（不改舊條目），專案管家指出 #165 推送前未寫 PUSH START，屬本窗疏漏。依序：(1) 實作 claude-sonnet-5-5 medium（隱藏窗，exit 0）：根因 G8L-242 PR #126（79ad7b27）在 dashboard.mjs getOwnershipCommand 與 queueOwnershipCommand 間新增 function buildAgentCommandInsertSql，測試 vm 擷取片段因此 SyntaxError；只改 scripts/test-service-entry-web.mjs 擷取終點（+1/-1），斷言不變；56/0、glass contract 9/0。(2) fresh context claude-sonnet-5-5 medium 審查（提示含禁讀正式機目錄、禁 3307／8788／/api/health）VERDICT APPROVE。(3) 約 16:53 +08:00 commit 9ad245b7 推送分支 fix/G8L-272-service-entry-web-snippet（只推本分支一次，未推 main、未 force），經 GitHub connector 開 Web PR #165。MERGE START 待 G8L-229 進行中合併（16:50:05 MERGE START）收斂後再寫。
 
