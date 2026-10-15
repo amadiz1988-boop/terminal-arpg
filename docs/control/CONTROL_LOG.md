@@ -1,3 +1,12 @@
+## 2026-10-15T21:44:30.8193970+08:00 | G8L-171 | PUSH START g171-bugs-run
+
+G8L-171: PUSH START g171-bugs-run。Branch fix/G8L-171-gacha-bugs；head a1588d447297d5fbada57f22f5f7b36b019ec798；base 05ecaef9（origin/main）；Asia/Taipei 2026-10-15T21:44:30.8193970+08:00。
+- 6) 轉蛋 X（/?tab=quests）與拍賣 X（/）整頁回首頁，首頁 enter() 不自動進遊戲且不讀 ?tab → 選角/登入。改導 /?return=world-tree；dashboard app.js 讀到後 enterGame 並點「世界樹」分頁(data-tab=quests)，失敗退回選角。倉庫/商人/精煉/合成/轉職為首頁內視窗，無整頁跳轉。
+- 7) 轉蛋拉霸重用 card-synthesis-effects.mjs（BBCardEffects 光效、EFF32/EFF33 音效、primeCardSynthesisSound）。
+- 8) #173 後 app.js 已無「轉蛋開放準備中」字串，判定使用者載入舊 app.js；live/index.html 的 app.js、styles.css 與 gacha-client.mjs 加 ?v=g171-v1。prod/CDN 確認未做。
+- Tests：新增 test-g171-world-tree-return 4/4、gacha preview+transaction 26/26（合計 30/30）；auction-entry-phase、card-synthesis-reveal、world-tree-entry/hub-destination/teleport-lock PASS；card-synthesis-effects/web、world-tree-entry-points/service-core、login-ui 在 base 05ecaef9 同樣失敗（baseline）；structure budget PASS。本地靜態替身截圖 8 張（桌機 1280／手機 390 DPR3）。
+- Model claude-opus-5-5 medium 中途額度用盡，其餘由 Grok Bot 直接完成。171-B Native PR #48 未合併，Web 無須改動。不合併、不部署、無 prod/DB。
+
 ## 2026-10-15T21:44:23.508+08:00 | G8L-171 | PUSH START g171-exchange-ios-c
 
 G8L-171: PUSH START g171-exchange-ios-c。Branch feat/G8L-171-exchange-ios-c；head f31742d30ba0fecf7fa38bb64bf063180fb0c66a；base origin/main 05ecaef9；Asia/Taipei 2026-10-15T21:44:23.508+08:00。卡片兌換改為使用者選定的方案 C（背包／倉庫分割畫面、卡名顏色區分種類、+/- 按住連續與長按數量面板、多選高亮與代幣總數、兌換確認視窗）；多選依序送出單筆兌換，每筆前重讀格位並以 itemId＋itemIdentity 重新對應，第一筆失敗即停止，最後合併一個結果畫面。測試：test-gacha-transaction 27/27（基底 25/25，新增 2）、test-gacha-preview 1/1、test-gacha-adapter 11/11；test-krm-web-only-inputs 24/1、test-gacha-web 缺私有素材 manifest，兩者在基底相同失敗。倉庫兌換依賴 Native PR #48（171-B，尚未合併）。截圖 box /workspace/g171-exchange-ui/final/。本紀錄成功後僅 normal push 自有分支並開 PR 至 main；不合併、不部署、不讀 prod、不連 prod DB。
