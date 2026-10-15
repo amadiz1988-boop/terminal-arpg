@@ -1,3 +1,15 @@
+## 2026-10-15 09:19:12 +08:00 | G8L-197 | g197-krm-check-run RESULT KRM 既有偶發與新增失敗零
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-krm-check-run。依 launch-v162.ps1 核對。
+PR #111：https://github.com/amadiz1988-boop/terminal-arpg/pull/111；分支 fix/G8L-197-world-tree-button；HEAD=a1f9188e428c67fd6e99fa27e1b56ba0e8773229。原 main=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f；期間 main 前進，追加固定 main=1767aa40cb9d2b8ba0e291797adca3bc84a25511；最終 git 遠端讀回與已測 SHA 相符。
+判定 FLAKE=YES、REGRESSION_FROM_PR111=NO。兩批各 40 次未加觀測的交替執行共 80 次：head 指定單測20/20、單檔20/20 PASS；原main單測9/10、單檔9/10，刷新main單測10/10、單檔8/10。四次 main 失敗均為同名 legacy empty allocation gate 測試 line54 的 KRM_EXECUTOR_BUSY；逐次 exit、耗時、CPU、記憶體與程序數原始紀錄保留。
+有效 fs 觀測重現：claim startedMs=1792026711283、gate birthtimeMs=1792026711284.4407，mtime已老31001ms；claim比floor(birthtimeMs)早1ms，postMkdir=false，因此既有fail-closed身分條件回報BUSY。負載因果未認定。失敗測試86檔靜態相對匯入在原base/head全同，刷新main新增5檔與86檔無交集；#111五檔diff未改KRM executor、port、temp或lock。初版觀測器30次ESM路徑載入失敗排除統計，修正file URL後首個有效probe即重現，原始輸出保留。
+完整本機CI：head14項、原main13項、刷新main13項全部完成；兩個main比較NEW_FAILURES=0。三套KRM均654 PASS/1 FAIL/1 SKIP，BUSY皆未出現；共同token-port hash失敗保留。availability原main多精確UV_HANDLE_CLOSING cleanup abort，head原斷言相同；raw exit與stderr差異明列並保留嚴格原比較。刷新main與head availability均exit1、stdout/stderr逐byte相同。其餘checks均exit0，ALL_LOCAL_CHECKS_PASS=NO。
+fresh-context exact-head獨立複審CLEAN；reviewer=01a13d1a-06b8-7aa0-bc9a-06cf161c7bcd，fork_context=false，REVIEW_SHA256=58eaf795d9670800a26ada93f23af72d61a7da0c5fc746728455b0bc56102a33。來源範圍內功能缺陷零，finding均具名處置；舊fixture時間邊界與既有基線失敗不在本PR修正，Hosted gate交專案管家。Hosted CI38662318371仍failure、job無steps/logs；Actions額度原因依派工說明，本run未取得可獨立核對的診斷。
+STATUS=READY_TO_MERGE。產品修改／commit／push=0，head保持原值；START af271cc5269da1c70adfb6615bcbcbab217266da與Linear 6b8d40c5-c982-4152-908a-f8a3f927b3ed已同文讀回。此筆僅control-log置頂，推送後立即同文貼Linear並讀回，禁止延後同步。
+結果：C:/Users/Administrator/.codex/worktrees/g197-krm-check-run/RESULT.md；完整證據E:/codex-task-data/g197-krm-check-run/ci-output，含repeat-results.json、refresh-results.json、ci-results.json、comparison.json、comparison-refresh.json、source-audit.json、probe-fixed-1.jsonl與INDEPENDENT_REVIEW.md。未推送項目為本機取證與CI自生cache，不放產品Git。全專案活動分支數未確認。
+本run沒有合併、部署、重啟、Native編譯、DB／權限／正式control檔修改、force push、main直推、保護修改、付費工具、他人程序終止或PR #104操作。Browser／Native抵達／Live Player未驗證。NEXT：專案管家核對完整head及CLEAN／CI比較，用連接器處理合併與遠端gate；本執行者停在READY_TO_MERGE。
+
 ## 2026-10-15 09:18:12 +08:00 | G8L-197 | g197-native-fix2-run RESULT READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g197-native-fix2-run。模型欄位依派工設定，服務端未另量測。START control-log 7aff841c4ebb3bb8c1a3fb34608a93cd4d0f601c、Linear 82d0cf91-c154-4b0f-a532-33528a8e167f 均先於產品 push 完成。
