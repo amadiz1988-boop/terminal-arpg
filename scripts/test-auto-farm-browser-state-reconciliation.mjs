@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   createControllerStatus,
+  createLiveStatusView,
 } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const root = join(fileURLToPath(new URL('..', import.meta.url)));
@@ -146,6 +147,24 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
     assert.equal(afkStatusLabel(st(true, undefined, stage)), '補給中');
   assert.equal(afkStatusLabel(st(true, 'AUTO_FARM', 'mapRoute')), '掛機中');
   assert.equal(afkStatusLabel(st(true, undefined, 'route')), '掛機中');
+  // supplyPhase (projected by /api/state derived) wins over the collapsed IDLE runtimePhase.
+  const sp = (supplyPhase, extra = {}) => ({ running: true, derived: { runtimePhase: 'IDLE', supplyPhase, ...extra } });
+  for (const p of ['INVENTORY_MAINTENANCE', 'SUPPLY_HOME_REQUIRED', 'DEATH_TOWN_MAINTENANCE', 'SUPPLY'])
+    assert.equal(afkStatusLabel(sp(p)), '補給中');
+  assert.equal(afkStatusLabel(sp(null)), '掛機中');
+  // Butterfly wing / 回世界樹 return: farm stopped, or on g8l_hub with no supply phase -> standby.
+  assert.equal(afkStatusLabel({ running: false, derived: { runtimePhase: 'IDLE', supplyPhase: null, map: 'g8l_hub' } }), '待機中');
+  assert.equal(afkStatusLabel(sp(null, { map: 'g8l_hub', supplyCycle: { stage: 'mapRoute' } })), '待機中');
+  assert.equal(afkStatusLabel(sp('SUPPLY', { map: 'g8l_hub' })), '補給中');
+  // Server: the live view carries the real supplyPhase and /api/state derived copies it.
+  const view = (runtimePhase) => createLiveStatusView({ resident: true, ageMs: 100, runtimePhase });
+  assert.equal(view('INVENTORY_MAINTENANCE').phase, 'IDLE');
+  assert.equal(view('INVENTORY_MAINTENANCE').supplyPhase, 'INVENTORY_MAINTENANCE');
+  assert.equal(view('AUTO_FARM').supplyPhase, null);
+  assert.match(
+    dashboardSource,
+    /runtimePhase: live\.phase,\s+supplyPhase: live\.supplyPhase \?\? null,\s+supplyItemId: live\.supplyItemId,\s+supplyItemAmount: live\.supplyItemAmount,\s+\};\s+\}\s+\/\/ -{10}/,
+  );
 }
 // G8L-270: the player Web never polls the controller route; status comes from /api/state only.
 assert.doesNotMatch(appSource, /syncControllerStatus|applyControllerUi|\/controller\b|canaryPanel|canaryClaim/);

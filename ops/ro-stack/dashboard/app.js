@@ -6465,10 +6465,18 @@ const afkStatusSupplyStages = Object.freeze([
 ]);
 function afkStatusLabel(state, activeTask = false) {
   if (activeTask || !state?.running) return '待機中';
-  const phase = state.derived?.runtimePhase;
-  if (afkStatusSupplyPhases.includes(phase)) return '補給中';
+  const derived = state.derived,
+    phase = derived?.runtimePhase,
+    supplyPhase = derived?.supplyPhase,
+    supplyActive =
+      (supplyPhase && supplyPhase !== 'IDLE') ||
+      afkStatusSupplyPhases.includes(phase);
+  if (supplyActive) return '補給中';
   if (phase === 'AUTO_FARM') return '掛機中';
-  return afkStatusSupplyStages.includes(state.derived?.supplyCycle?.stage)
+  // Back on the World Tree (butterfly wing or 回世界樹) with no supply phase:
+  // standby, never supply or farming.
+  if (derived?.map === 'g8l_hub') return '待機中';
+  return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage)
     ? '補給中'
     : '掛機中';
 }
