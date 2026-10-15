@@ -1,3 +1,7 @@
+## 2026-10-16T02:21:45.074+08:00 | G8L-211 | PUSH START notify-web fd52b85b -> d6493565 (fast-forward)
+
+G8L-211: PUSH START feat/G8L-211-notify-web fd52b85b -> d6493565（fast-forward，無 force）。內容：34471f9d fix5（review4 3H/5M、web-B 7M/1L、單一連線接手 SUB/RESUME＋TAKEN＋「在這裡繼續」，新增 scripts/test-g211-review5.mjs）；d6493565 合入 origin/main 4e8afc07（index.html app.js 快取版本字串衝突，合併兩邊後綴）。合併後本機測試：notify 125/125 PASS、vitest 18 檔 302/302 PASS（排除 clearStaleLock、mapRestart 兩檔，需 conf）、npm run lint 0 error。不開/合 PR、不部署。Time: 2026-10-16T02:21:45.074+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:20:39.430+08:00 | G8L-202 | RESULT fx-native-8 re-review head afd16e3b CLEAN
 
 G8L-202: RESULT fx-native-8 複審（START 7456f406；rr2 仍撞 sandbox helper_unknown_error，改 rr3：workspace-write + --add-dir + --skip-git-repo-check）。Codex v0.162.1 gpt-6.1-sol medium 複審本機 head afd16e3b：先前 3 MAJOR + 1 MINOR 全 FIXED（mob baseline 讀現檔、include 查原始編譯單元、V2 travel doubles、CI Invoke-CiProgram）。無新 BLOCKER/MAJOR/MINOR。VERDICT: CLEAN。報告 E:\codex-task-data\fx-native-8\out\REREVIEW3.md。遠端 PR #8 仍為 fe5be0b7（afd16e3b 尚未 push）。未合併、未部署。Time: 2026-10-16T02:20:39.430+08:00 (Asia/Taipei)。
