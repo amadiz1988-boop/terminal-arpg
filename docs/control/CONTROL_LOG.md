@@ -1,3 +1,19 @@
+## 2026-10-15 10:54:03 +08:00 | G8L-198 | MERGE START 雙 repo 來源交件 READY_TO_MERGE
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未另量測。
+Native PR26：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/26；分支fix/G8L-198-exp-next-native；完整head=860879a4a628693c3993df98430b4d4099a84b8d；已測基線975aaf43abdcc179aada4d234892a3163ce2351f。
+Web PR112：https://github.com/amadiz1988-boop/terminal-arpg/pull/112；分支fix/G8L-198-exp-next-web；完整head=32eba38aa5ef2ea7a8006405da5970685c096443；已測基線75e17d4dbb116131b025251a21f8e8a9d24e32e9。普通push與遠端／連接器讀回一致，兩PR皆open、draft=false、merged=false。
+根因與最小解：PA缺EXP需求與滿級匯出。重用pc_nextbaseexp/pc_nextjobexp及pc_is_maxbaselv/pc_is_maxjoblv，四欄nullable migration與SQL/parser/snapshot/interest/局部更新/header MAX接線。舊schema維持角色匯出，經驗表與遊戲內容／數值維持原狀。
+fresh-context獨立reviewer01a13d4f-52cd-74d0-bef6-fbdf3918f757，fork_context=false，SOURCE_VERDICT=CLEAN、CI_RECEIPT=COMPLETED、GROUP_ACCEPTANCE=SOURCE_LOCAL_HANDOFF_READY。初輪finding與限定delta、成品／CI收據均保留。報告SHA256=5ccdb184abfe08264fb57c1a003d872c27dc0fa9784542ac99450d5d94137efc；reviewer已完成關閉。
+Native完整offline main66/95 PASS、29 FAIL；head67/96 PASS、29 FAIL，失敗名稱／exit相同，新增失敗0；canonical兩端相同quarantine stderr提前中止，原RED保留，完整standalone另行跑完。新增EXP main因缺四欄RED，head57個實際抽取C++檢查及SQL/SQLite roundtrip PASS。LOCAL_DELTA_PASS_WITH_LEGACY_FAILURES，不宣稱整套CI綠燈。
+Native main/head全solution Release x64 Rebuild均PASS，253.781／276.828秒，MSBuild /m:2 /p:CL_MPCount=2；head map-server.exe 7251968bytes，SHA256 e2198a332fe63ad01c49ba2feaed0545eb557e07fedc6ebd4f7b852e74dd5363，完整head marker及hash重驗一致。鎖10:23:20取得、10:41:00正常釋放。
+Web最終main9/head10共19入口全部exit0：unit各225、player tooling各63、gacha31 PASS/1 SKIP、KRM650 PASS/2 SKIP、headEXP10 PASS，其餘workflow與補充檢查PASS。G201相鄰物品操作script PASS。最後cache衝突保留兩功能；R5超3行以EXP排版減3行修復，budget未改，原失敗留存。
+HOSTED_CI_GATE=BLOCKED：Native九workflow與最終Web CI均failure，代表job無steps、log404BlobNotFound，根因UNKNOWN。沒有繞過auto-review／保護。本MERGE START為來源交管家紀錄，READY_TO_MERGE=YES只表示來源與本機差異證據已齊；實際合併須由專案管家依GitHub gate用連接器處理。本執行者停在此處，不合併、不部署，禁止gh pr merge及本機憑證合併。
+Native CI期間main前進1269709d209d5da3f210ae4f81c962d370cf2bf6，三方merge-tree乾淨但未由本輪建置，與已測head分列。採7fa090c9發佈線需管家另安排最小移植與該線編譯，本輪依直接派工不自建。舊writer降版保留四欄殘值為明列發佈限制，未增清列／識別機制。MariaDB migration、Native runtime、Browser／Live Player、玩家延遲與Production均未驗收。
+歷史control-log截斷已追加還原並保留事故；本輪搬移首輪失敗已完成來源移動，C槽空hidden .git清理遭安全policy拒絕，保留且未繞過；一次merge訊息未帶卡號保留歷史；首輪unit timeout已原期限重播及後續全套通過。詳見RESULT.md首行全部失敗／未確定事項。
+START1714f3fef83a438694077f31c1453b0ded6e5402／Linear a7e2e0a7-2ad8-45e9-909d-680dbf25bed8早於本輪產品push；WAIT bf74df19e8fc9aa2f5e566b2a1976c2f0002834b／Linear2d2f6c89-a171-4508-a9de-de0f17f28963同文讀回。此筆只置頂新增，舊bytes與順序保留，push前核零刪除，push後立即同文Linear同步，不延後。
+RESULT.md=C:/Users/Administrator/.codex/worktrees/g198-fix-run/RESULT.md；證據E:/codex-task-data/g198-fix-run/ci-output。未碰PR104、3307、正式機／sentinel、root/test權限／transaction／lease／production控制檔；未force/main push、未殺他人程序、未使用付費工具。全專案進行中分支總數未盤點，Native開本PR時同repo7件。
+
 ## 2026-10-15T10:52:17+08:00 RESULT G8L-201 glass restyle READY_TO_MERGE. PR #119 (terminal-arpg), head 16b895473bd7e8594fa5c42c66d1b0665a0bfcc2, base main 75e17d4d (#116 already merged; merge-tree clean).
 - Branch: feat/G8L-201-popup-glass. Decision: 專案管家 10:21/10:22, style as a separate PR, existing iOS liquid-glass tokens/classes only, keep the mobile frame lock. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (0697edd6). Follow-ups by the executor from review notes: 584e2c3a (white label over the #116 colour) and 16b89547 (restore LF; 584e2c3a had rewritten the file as CRLF).
 - Reviews: fresh-context claude-sonnet-5-5 medium. 0697edd6 CLEAN with 1 Low (label colour clash); 584e2c3a CHANGES_REQUESTED (CRLF churn); 16b89547 CLEAN.
