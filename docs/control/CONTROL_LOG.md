@@ -1,3 +1,8 @@
+## 2026-10-15T15:22:36+08:00 | G8L-117 | MERGE START g-afklog38
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/153 open，merged=false，分支 fix/G8L-117-afk-log-38，exact head=d2ad4b32fe23e53fa1d5055ec4cd34d5b64872bd，base=c7a2f497（目前 main）。承接 START 9b6562ed／Linear 22a18285。
+修正：game-glass.css 主題 .console 漸層右緣 70%→38%（桌機 92/80/38）、70%→35%（手機 92/78/35），保留提亮字色、text-shadow、浮字層排除；測試改斷言新停點，AA 改於中段停點（≥6.19:1）；右緣遇純白像素約 1.5–2.1:1 不達 AA，為使用者定案取捨；cache-bust -g117r38。
+實作與 fresh context 審查皆 claude-sonnet-5-5 medium，審查 CLEAN。structure budget PASS、npm test 303/303 PASS（首次有 1 個無關 advanceRoWorld 失敗，重跑兩次皆過，疑既有不穩定）、lint PASS、dashboard.mjs 未動。截圖 E:\codex-task-data\g-afklog\evidence\shots38\。不部署。未碰正式機目錄、3307、8788、/api/health、憑證。等待專案管家合併。
+
 ## 2026-10-15T15:22:20+08:00 PUSH START G8L-259 首頁首次載入來源修正已 CLEAN，準備一般 push
 - model=gpt-6.1-sol effort=ultra；branch=fix/G8L-259-first-load；head=68675e76bea62b1af84c99b5eb7cfb62113ee208；base=b0c1fc96。當下工作分支尚未 push。
 - 7 檔 +364/-13：玩家 JS/CSS/MJS 五分鐘快取、ETag/304，登入裝飾圖與動畫延至 load 後。INVESTIGATION.md 已附正式 GET 與本機前後數據；完整慢載入根因 OPEN，正式候選 Browser 驗收尚未量測。
