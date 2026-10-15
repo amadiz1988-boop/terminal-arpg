@@ -1,3 +1,8 @@
+## 2026-10-16T00:15:45.392+08:00 | G8L-274 | MERGE START Web PR #190 head 70ac5463 into main 475c3923
+- Model=gpt-6.1-sol effort=medium (executor). Review CLEAN on 70ac5463 (clog 23:26 RESULT g274d-fix-run).
+- Hosted CI cannot run (GitHub billing limit). Local: main+#190 auto-merge clean; node --check dashboard.mjs OK; scripts/test-g274-standby-supply.mjs PASS.
+- Merge only; deploy later whole-file from main (dashboard.mjs) after the G8L-257 upstream. Frees a Web PR slot.
+
 ## 2026-10-16T00:15:05.645+08:00 | G8L-269 | MERGE RESULT Web PR #186 merged, main 475c3923
 - Model=gpt-6.1-sol effort=medium. Merged via connector (merge commit 475c392316f534484d45c837a8fd63806c3252bc). Not deployed yet (waits for G8L-257 app.js upstream, then whole-file deploy + minimap acceptance).
 
