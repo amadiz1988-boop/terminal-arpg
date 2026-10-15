@@ -1,3 +1,8 @@
+## 2026-10-15T16:29:35+08:00 START G8L-257: round 2 G1 conflict-resolution plan
+- Runner: g257-sync-run; model=gpt-6.1-sol; effort=ultra; full timestamp=2026-10-15T16:29:35+08:00. PLAN ONLY，已讀 DECISIONS.md 最新 2026-10-15 16:28、16:14 決議與既有 PLAN.md / RESULT.md.prev-1600。
+- 範圍：唯讀比對 prod 現行 index.html 舊1471 hunk、gacha-shell script、service-entry.mjs、service-entry-session.mjs，逐 hunk 提出解法與 G8L-171 相依；唯讀核對 prod dashboard.mjs /api/world-map-teleport requestId 契約；列入 prod r112-lofi-only-g117ts / main g245-v1-g117ts 收斂項。交付 CONFLICT-PLAN.md 與 RESULT.md。
+- 依最新部署順序 211 -> 171 -> 263 -> 231 -> 257 G1；171 上線後由管家重新取正式快照。本輪無 swap candidate、無手工合併、無 prod 寫入、部署、重啟、DB 操作、HTTP 或 Browser；不 push main、不 merge PR。完成計畫即停止。此 clog 先 push，後寫 Linear。
+
 ## 2026-10-15T16:29:29+08:00 | G8L-231 | START round 2 stage #133 four files g231-stage-run
 - Full timestamp: 2026-10-15T16:29:29+08:00. Launcher-configured model=gpt-6.1-sol; effort=ultra. Server-side model/effort not independently measured.
 - DECISIONS newest 2026-10-15 16:28 wins. Source #133 merge 27b45e7855f9c124117bbdccba26ede794b7063c, four-file performance set; skip #121 already on PROD. Order 211 -> 171 -> 263 -> 231 -> 257 G1, managed by 專案管家/管家.
