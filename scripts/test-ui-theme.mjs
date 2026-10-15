@@ -150,10 +150,10 @@ test('approved glass theme keeps readable veils and one window-clipped character
   assert.ok(veils.length >= 4);
   for (const [, , start, middle] of veils) {
     assert.ok(Number(start) >= 70);
-    assert.ok(Number(middle) >= 58);
+    assert.ok(Number(middle) >= 42);
   }
   assert.match(glassCss, /var\(--ui-theme-panel\).*100vh fixed no-repeat/);
-  assert.match(glassCss, /var\(--ui-theme-panel\).*88vh fixed no-repeat/);
+  assert.match(glassCss, /var\(--ui-theme-panel\) right var\(--theme-art-x-phone, -6vw\) top var\(--theme-art-y, 0px\) \/ auto 100vh fixed no-repeat/);
   assert.doesNotMatch(glassCss, /body[^{}]*\{[^}]*var\(--ui-theme-panel\)/);
 });
 

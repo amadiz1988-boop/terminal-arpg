@@ -138,7 +138,7 @@ body:has(#game:not(.hidden)) {
 /* The combat log stays dark, as smoked glass. */
 #game .combat-window,
 #game .combat-window > :not(.titlebar, .damage-float-layer) {
-  background: rgb(12 18 30 / 55%) !important;
+  background: rgb(12 18 30 / 62%) !important;
   color: #e8eef6;
 }
 
@@ -849,6 +849,7 @@ body:has(#game:not(.hidden)) {
     rgb(12 18 30 / 55%) !important;
 }
 /* Desktop: keep the figure over the right half of the content column. */
+/* G8L-269: themed character art is top-aligned; these tune its vertical offset and phone horizontal offset. */
 :root { --theme-art-y: 0px; --theme-art-x-phone: -6vw; }
 @media (min-width: 1200px) { :root { --theme-art-x: calc((100vw - 960px) / 2); } }
 @media (max-width: 720px) {
