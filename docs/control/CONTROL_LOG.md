@@ -1,3 +1,10 @@
+## 2026-10-15T20:41:32.248+08:00 | G8L-171 | NOTE 7-machine gacha acceptance after G8L-231 DEPLOY RESULT 75cea35f: BLOCKED (no tokens, not at World Tree)
+- G8L-171: NOTE acceptance. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:41:32.248+08:00. Never rollback.
+- Prerequisite missing: authorized DB write (150119 item 60000 -> 40, 4 cards into 2000181 storage) was NOT applied in the 231 downtime (see G8L-231 DEPLOY RESULT). 150119 still has 60000 x2 (< 5 per draw); storage 0 cards.
+- /api/gacha for 150119 (20:39): available=false, map prt_fild08, reason GACHA_WORLD_TREE_REQUIRED. Banner/#173 not the blocker observed.
+- 7-machine draws, storage card exchange and 不換: NOT RUN (blocked). Screenshots box /workspace/g171-gacha7-accept/after231-gacha-desktop1280.png, after231-gacha-phone390.png.
+- Next: apply db\write.sql in the next map downtime (fixed helper ready: E:\codex-task-data\deploys\G8L231-swap-20261015-D\restart-dbwrite.ps1, not run), move 150119 to World Tree, rerun acceptance.
+
 ## 2026-10-15T20:39:44.0925094+08:00 | G8L-112 | DECISIONS 專案管家 20:32 (+20:34 G8L-94 art)
 
 G8L-112/231/274/94/257: DECISIONS 專案管家 20:32 (control-check) + 20:34 (G8L-94 art ruling by 使用者):
