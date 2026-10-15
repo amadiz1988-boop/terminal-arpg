@@ -1,3 +1,7 @@
+## 2026-10-15T15:59:31+08:00 NOTE G8L-197 no-money supply-return case seen on non-test char 150113 (for #132 acceptance)
+- Non-test char 150113 got FARM_SESSION_STARTED 14:29:42 but the map log shows M1_FARM_SWITCH_BLOCKED reason=SUPPLY_RETURN_FUNDS_BLOCKED (no zeny for the return warp), and no MONSTER_KILL after it, so it never fought.
+- This is the no-money supply-return case; #132 acceptance should cover it. 150113's data is NOT touched (likely a character from before the starter zeny). Read-only. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:59:31+08:00 NOTE G8L-264 closed (專案管家 15:59, option c)
 - Closed on code reading plus 150075's history: non-test 150075 has 132 MONSTER_KILL rows recorded to 12:40 (FARM_SESSION_STOPPED 12:40:02), so the ledger the panel reads works for real players.
 - Test accounts (web_account_flags.is_test=1) are deliberately excluded from persistent_life_event by Native 07f858c, so their AFK panel shows 0 / 00:00:00 by design. No Native change. No live /api/state comparison (no non-test character AFK, and no session without writes).
