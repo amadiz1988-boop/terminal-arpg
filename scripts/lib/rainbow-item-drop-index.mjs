@@ -8,6 +8,8 @@
 // builder re-reads rAthena and fails on any drift instead of publishing a
 // different number.
 
+import { gzipSync } from 'node:zlib';
+
 // Server-wide product setting (user decision 2026-10-15): item_drop_card_min =
 // item_drop_card_max = 500. rAthena mob_drop_adjust() caps every IT_CARD drop
 // into [min, max] at load (src/map/mob.cpp mob_drop_adjust / IT_CARD case),
@@ -129,4 +131,13 @@ export function buildRainbowItemDropIndex({ details, itemById, mobById = new Map
   return { schemaVersion: 2, kind: 'rainbow-item-drop-index', sources,
     ratePolicy: RATE_POLICY, cardRatePerTenThousand: CARD_DROP_RATE,
     maps, mobs, items: list };
+}
+
+// Reproducible gzip of the index text: level 9, MTIME 0, no file name, OS byte 255
+// (unknown) instead of the build host's, so the header never depends on the machine.
+export function gzipIndex(text) {
+  const gzip = gzipSync(Buffer.from(text, 'utf8'), { level: 9 });
+  gzip.writeUInt32LE(0, 4);
+  gzip[9] = 255;
+  return gzip;
 }

@@ -1,11 +1,13 @@
-// G8L-236: builds public/ro/data/rainbow-item-drops.json for the Rainbow Bridge
+// G8L-236: builds public/ro/data/rainbow-item-drops.json (+ .json.gz, which the client
+// fetches; the dashboard static handler sends no Content-Encoding) for the Rainbow Bridge
 // item search. Usage:
 //   RO_RATHENA_ROOT=<Native checkout> [RO_RATHENA_COMMIT=<sha>] node scripts/build-rainbow-item-drop-index.mjs [--check]
-// --check only compares the committed output with a fresh build.
+// --check only compares the committed output (JSON and gzip) with a fresh build.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { parseYamlRecords } from './lib/ro-yaml-records.mjs';
-import { auditMapInfo, buildRainbowItemDropIndex, parseSpawnCounts } from './lib/rainbow-item-drop-index.mjs';
+import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseSpawnCounts } from './lib/rainbow-item-drop-index.mjs';
 
 const root = process.cwd();
 const rathena = process.env.RO_RATHENA_ROOT;
@@ -64,13 +66,22 @@ const index = buildRainbowItemDropIndex({ details, itemById, mobById, mobNames,
     chineseNames: 'public/ro/data/map-info twRO item/monster names; boss_monster mobs: public/ro/data/monster-names-tw.json; rAthena Name when missing',
   } });
 const text = `${JSON.stringify(index)}\n`;
+const gzip = gzipIndex(text);
 if (process.argv.includes('--check')) {
   const current = await readFile(outputPath, 'utf8').catch(() => '');
   if (current !== text) throw new Error('RAINBOW_ITEM_INDEX_STALE');
-  console.log('RAINBOW_ITEM_INDEX_CURRENT');
+  // Deflate bytes may differ between zlib builds, so the gzip is checked by its normalized
+  // header and decoded content; byte equality with this build is reported only.
+  const currentGzip = await readFile(`${outputPath}.gz`).catch(() => Buffer.alloc(0));
+  let decoded = null;
+  try { decoded = gunzipSync(currentGzip).toString('utf8'); } catch {}
+  if (decoded !== text || !currentGzip.subarray(0, 10).equals(gzip.subarray(0, 10)))
+    throw new Error('RAINBOW_ITEM_INDEX_GZIP_STALE');
+  console.log(`RAINBOW_ITEM_INDEX_CURRENT gzipBytesIdentical=${currentGzip.equals(gzip)}`);
 } else {
   await writeFile(outputPath, text);
+  await writeFile(`${outputPath}.gz`, gzip);
 }
 console.log(`RAINBOW_ITEM_INDEX items=${index.items.length} maps=${Object.keys(index.maps).length} ` +
   `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} cards=${index.items.filter((i) => i.card).length} ` +
-  `mvpMobs=${Object.values(index.mobs).filter((m) => m[2]).length} bytes=${Buffer.byteLength(text)}`);
+  `mvpMobs=${Object.values(index.mobs).filter((m) => m[2]).length} bytes=${Buffer.byteLength(text)} gzipBytes=${gzip.length}`);
