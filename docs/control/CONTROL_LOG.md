@@ -1,3 +1,10 @@
+## 2026-10-15T16:52:10+08:00 | G8L-231 | START round 3 fresh Sonnet re-review #133 incl F1 LF fix
+- Full timestamp: 2026-10-15T16:52:10+08:00. Launcher-configured model=gpt-6.1-sol; effort=ultra. Launcher configuration verified; server-side model/effort not independently measured.
+- DECISIONS newest 2026-10-15 16:51 read first. Review current staged four-file #133 set at stage/G8L231-R2-20261015T163247494068 against PROD copies and source merge 27b45e7855f9c124117bbdccba26ede794b7063c, including prior F1 LF fix. Preserve prior evidence and branch chore/G8L-231-stage-prod-copies.
+- Fresh-context claude-sonnet-5-5 medium review, no Opus; minimally fix concrete in-scope findings in stage and re-review until CLEAN. Verify staged g217 mock and integrity. Target READY_TO_SWAP then STOP before swap. Prior round-2 CHANGES_REQUIRED is not counted as CLEAN.
+- Scope limited to this run folder plus authorized clog-lf.ps1 control-log and Linear updates. No PROD writes, deploy, service stop/start/restart, DB writes, GM changes, secret/conf reads, production acceptance, process kills, main push, force push, rebase or merge. Deployment serialized by 專案管家/管家 per newest order 211 -> 105 -> 112 -> 171 -> 231, then 263, 261, 257 G1.
+- Checked existing control-log for duplicate round-3 START before writing; helper also verifies origin. Push this START via E:/codex-task-data/clog-lf.ps1 before Linear. RESULT.md records every actual clog SHA, Linear comment id and NOT_DONE evidence.
+
 ## 2026-10-15T16:51:57+08:00 | G8L-251 | MERGE RESULT Web #160 (merged by 專案管家)
 
 Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/160 squash-merged 2026-10-15 16:50:32 +08:00 as e335d0760a0b690e96a55ee4997f9f5f9d6e0766 (parent 8f1f24c0; source head 6b498c67, MERGE START cbabac92). Docs only: contract doc states remote battleground guild recipients are listed but not delivered. No code change, nothing to deploy. G8L-251 -> Done.
