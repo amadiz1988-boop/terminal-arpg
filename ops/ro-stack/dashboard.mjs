@@ -9970,7 +9970,7 @@ async function readCharacterResetCooldowns(charId) {
   };
 }
 
-async function waitForResetCommand(account, charId, commandId, pollInterval = 200) {
+async function waitForResetCommand(account, charId, commandId, pollInterval = 1000) {
   return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
 

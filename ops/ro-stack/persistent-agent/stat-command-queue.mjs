@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 200) {
+export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 1000) {
   const deadline = Date.now() + 12000;
-  const fallbackMs = Math.max(200, Number(pollInterval) || 200);
+  // Result notifications wake immediately; periodic recovery stays above 500ms.
+  const fallbackMs = Math.max(1000, Number(pollInterval) || 1000);
   // Subscribe before reading so a completion during the DB read is retained.
   const subscription = resultWake?.subscribe();
   let command;
