@@ -1,3 +1,9 @@
+## 2026-10-15T21:41:27.6341523+08:00 G8L-257 REVIEW WAIT
+- Run: g257-adopt-run; model=claude-sonnet-5-5 effort=medium; Claude Code CLI fresh-context review exit=1, is_error=true; num_turns=56; duration_ms=115805.
+- Exact failure: You've hit your session limit · resets 10:20pm (Asia/Taipei). Reset shown as 2026-10-15T22:20:00+08:00; no CLEAN verdict was produced.
+- Branch: fix/G8L-257-adopt-web; head=25644214923b35e80b8d281bc4c22f4dcd6ccedb; product push/PR=NOT_STARTED. 13 exact file hashes and offline checks remain recorded; raw source whitespace disposition retained.
+- Next: remain in current run, wait for displayed quota reset, then launch a fresh Sonnet medium review; only CLEAN permits PUSH START and PR. No Codex substitute review, no Native fixes, no Production/DB write, no deploy/restart/merge.
+
 ## 2026-10-15T21:39:58.448+08:00 | G8L-203 | START paperdoll-1.7x-check (model=claude-sonnet-5-5 effort=medium; full time 2026-10-15T21:39:58.448+08:00)
 - 專案管家 21:39: user says equipment paperdoll size unchanged. Ruling 12:54: phone 1.7x fractional + shadow under feet, desktop 2x. Check: PR/merge status (#127/#134/#138/#140), prod file compare (read-only, authorized), screenshots desktop 1280 + phone 390x844 DPR3. If merged-not-live: single-item deploy per skill-1791995287682; if wrong: fix branch + PR. No prod DB, no conf/credential reads, no G8L-171 worktree.
 
