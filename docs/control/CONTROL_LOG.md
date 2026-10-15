@@ -1,3 +1,6 @@
+## 2026-10-15T17:56:45+08:00 | G8L-269 | MERGE RESULT PR #169 MERGED 2097db89
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/169 以 merge commit 合併為 2097db89bcb3b99dddd773918f074b5bd1f0f116（GitHub connector 回傳 merged=true，head a1b4ac48）。收尾 MERGE START 07d9bbf0。尚未部署；#166 可接著合併。
+
 ## 2026-10-15T17:56:43.978+08:00 | G8L-105 | NOTE CORRECTED START PID (supersedes 6de973ca at 2026-10-15T17:55:27.025+08:00)
 - Correction: prior START used PowerShell automatic $PID (3888) by mistake. Real Win32_Process Create PID for g105-restage2-run is 41504 (alive=True).
 - Run: g105-restage2-run PID 41504 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g105-restage2-run\launch-v162.ps1. Never Start-Process.
