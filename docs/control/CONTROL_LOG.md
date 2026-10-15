@@ -1,3 +1,11 @@
+## 2026-10-15 13:56:54 +08:00 | G8L-236 | PR 141 fresh context 複審 START
+
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141 已建立。分支 feat/G8L-236-item-drop-rates-main，head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4，一般 push 成功並已讀回同一遠端 SHA；沒有 force push。
+- fresh reviewer：model=anthropic/claude-opus-5-5 effort=medium，使用 ocx-claude-opus-5-5 pinned role；fork_context=false，獨立新上下文，僅審查、不改 repo、不 push、不部署。
+- 六檔原始位元組保存於 archive/G8L-236-production-payload，正式路徑對照附於 manifest。main 執行檔保持基底。此保存方式為本 run 工程選擇，沒有冒記為使用者新裁定。
+- 全新 checkout autocrlf=true 六檔 SHA256 6/6；Git blob 與正式檔 SHA256 6/6；原生資料索引重產 JSON/gzip exact；搜尋 12/12、structure、語法與 diff --check PASS。
+- 審查後每條 finding 記錄處置，範圍內最小修正後另以 fresh context 複審到 CLEAN。CLEAN 後寫 MERGE START，停下；本 run 不部署、不合併。
+
 ## 2026-10-15T13:56:54+08:00 NOTE G8L-171 專案管家 13:25 定案：轉蛋整套一起上（補 control-log，對應 Linear 64d003b6）
 - 範圍：map、char-server（ACK 0x388d/0x388e）、各項旗標、migration、schema 快取。上線前先用一般 push 把候選 release d7af7b5c 推到帶卡號的遠端分支。正式機與 main 的分歧另開 G8L-257 收斂。順序：g197 A → G8L-211 → 轉蛋 → G8L-231。已寫入 g171-gacha-deploy-run DECISIONS。
 - 此筆是 13:53 只寫在 Linear 的 NOTE 的 control-log 鏡像（專案管家 13:51 指示）。Runner: Grok Bot executor subagent。
