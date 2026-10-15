@@ -1,3 +1,9 @@
+## 2026-10-15T22:28:06.314+08:00 | G8L-171 | START g177-fix-run
+
+G8L-171: START g177-fix-run。修正 Web PR #177 審查 47aec16d：F1 HIGH hold-repeat 計時器不停、F2 redeemBatch 例外未攔截、F3 舊訊息當停止原因、F4 測試未涵蓋新畫面（另 F5 LOW 鍵盤 Enter/Space）。先在自有分支 rebase 到 main 046599b6（#178）解決 gacha app.js 重疊，推送時以 merge main 進分支呈現，不 force push。重拍桌機 1280／手機 390 DPR3 截圖至 box /workspace/g171-exchange-ui/final2/。不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium. Start time: 2026-10-15T22:28:06.314+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:27:41.548+08:00 | G8L-171 | MERGE RESULT Web PR #178 MERGED 046599b6
 G8L-171: MERGE RESULT Web PR #178（fix/G8L-171-gacha-bugs head 3a66e4999a37de185f23bc10b64205c59d0b1755）已由專案管家合併，main = 046599b681530734420d6eeb1c7e185adabe6e7c。Closes MERGE START 53aa5211（Linear c87912ff）。未用 gh pr merge。Full timestamp 2026-10-15T22:27:41.548+08:00 (Asia/Taipei)。Next: Web 單項部署 #178 改動檔＋正式機驗收（桌機 1280／手機 390，正式工具待補）。#177 退回 Claude Opus 修正並 rebase。
 
