@@ -1,3 +1,6 @@
+## 2026-10-15T19:32:50.457398+08:00 | G8L-112 | PUSH START
+G8L-112: PUSH START，授權一般 push feat/G8L-112-combo-main head c37ce48f1169d1cf828566b84e9c1e5b58841485 至 amadiz1988-boop/ghost-island-rathena，隨後開往 main 的第 1 個整合 PR。MSBuild Release x64 與本輪 tests PASS，full fresh claude-sonnet-5-5 medium review CLEAN，session b7aac6d3-f954-447d-847c-0671cdc3f517。由專案管家合併；本窗無 main push、force push、rebase、merge、prod/DB write、deploy、restart。
+
 ## 2026-10-15T19:32:46.4045243+08:00 | G8L-257 | RESULT Native PR41 OPEN; STOP
 - PR #41 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/41 ; state=OPEN, head=6eb1885e88b1895c2306e0208b5d21854085123b, branch=feat/G8L-257-native-232-align, base=e57b8b821020d3878d73a7e99256c5f32b7dc96b. GitHub create and readback confirm 4 commits / 0 changed files. mergeable=false API snapshot; no READY_TO_MERGE claim and no merge attempt.
 - Per latest DECISIONS manager 19:20, no additional G211 picks. Four G232 source commits 6c56130c/b8cc9fd2/de3cb349/7fa090c9 retained with -x as empty provenance commits because implementations are already in main PR18. Main and head trees both 110cb06dac14d25842e1f196034d7b08fcef8400. G197 and integration merge excluded; existing history unchanged.
