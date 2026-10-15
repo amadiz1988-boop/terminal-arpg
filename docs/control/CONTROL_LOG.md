@@ -1,3 +1,9 @@
+## 2026-10-16T00:45:08.411+08:00 | G8L-257 | START g257-restartmap-fix + g187-fix-run; REVIEW RESULT #187/#192 CHANGES_REQUESTED
+- Models: gpt-6.1-sol ultra (Codex v162 hidden) for both fixes; review was gpt-6.1-sol medium.
+- restart-map: fix/G8L-257-restart-map-pid-race, false OLD_MAP_PID_REUSED in old_exit probe (2 of 4 prod runs). Prod helper == main, no deploy until merged.
+- #187 (2bcd3e83): F1 empty --native-root not rejected, F2 SKIP still prints PASS, G1 g178-draw-desktop/phone scenarios missing -> fixing.
+- #192 (da52870e): H - the ported mail early-return breaks main's #179 independent mail panel (skips panel activation); M - its tests expect the old auction mail page. The prod-only mail behaviour is superseded by #179, so #192 will be closed unmerged (branch kept); app.js deploys whole from main.
+
 ## 2026-10-16T00:43:17.358+08:00 | G8L-211 | MERGE RESULT Web PR #193 merged, main f8a835de
 - Model=gpt-6.1-sol effort=medium. Merged via connector. Not deployed yet: whole-file dashboard.mjs from main needs 11 modules absent on prod plus 18 direct / 6 indirect differing modules (g257 audit 1f64f62c), to be shipped one by one first.
 
