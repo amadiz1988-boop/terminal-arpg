@@ -1,3 +1,11 @@
+## 2026-10-15T18:01:50+08:00 | G8L-273 | DEPLOY RESULT G8L273-afk-status-20261015-F: SUCCESS（3 檔上線；dashboard 已重啟）
+- 換檔 18:01:07，舊 PID 40668 正常退出（graceful signal）18:01:11，Start-ScheduledTask（dashboard-service.ps1 start）18:01:11，新 PID 15432 session 0，命令列與舊程序相同。
+- 正式機 SHA（前 12 碼）= stage：dashboard.mjs 22D0B4C08DDE、app.js 4FCECC1738E1、index.html B876421B27F7。
+- 備份：同 id\prev\（3 檔，hash 已驗）；DB 18 張表 SUCCESS，路徑 db\20261015T180101-77b5585d…\tables.sql。前幾次嘗試因為 mysqldump 路徑和回執解析失敗中止，當時還沒換檔，那幾次的 dump 也留在 db\。
+- Env 名稱檢查（實際程序 PID 15432，只查名稱）：PASS，15 個在、0 個缺（PA_*、RO_*、WEB_EXPERIENCE_*、GOOGLE_*、DISCORD_*）。
+- Listen 埠：8788/15432、6901/36828、6122/13668、5122/2964、3307/9348。沒有呼叫 /api/health，也沒有連 DB 埠（DB 只由備份腳本連線）。排程：CanonicalDashboard=Ready、CanonicalMap=Running。
+- 不用回滾。功能 smoke 沒跑（另外驗）。
+
 ## 2026-10-15T17:59:43+08:00 | G8L-273 | DEPLOY START G8L273-afk-status-20261015-F AFK 三狀態（/api/state supplyPhase），單項，dashboard 重啟
 - 來源：main 48068561（PR #167）。候選＝112 上線後（DEPLOY RESULT 17:54:41）重新取的正式機現行副本，只加 G8L-273 改動：dashboard.mjs +1 行（derived.supplyPhase）、app.js afkStatusLabel＋#status 寫入、index.html app.js ?v= 加 -g273-v3。共 +34/-9。
 - 複審：全新 context claude-sonnet-5-5 medium，只看快照、禁讀正式機目錄，VERDICT=CLEAN。
