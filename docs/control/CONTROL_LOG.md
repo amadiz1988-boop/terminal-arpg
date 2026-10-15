@@ -1,3 +1,8 @@
+## 2026-10-15T14:49:23+08:00 NOTE G8L-211 換檔範圍定案：照 #120 diff 只換 7 檔（專案管家 14:46）
+- 只換 g211 窗列出的 7 個檔，內容與 9a3ab644 一致；若有檔被 #120 之後合併的 PR 動過，用 #120 合併當下版本，不帶其他改動。
+- 換完走 dashboard-service.ps1 start，做環境變數名稱核對（只核名稱），再量 150111 前後測對照。單項部署照 skill-1791995287682。
+- G8L-258 最優先，211 用剩餘窗。已寫入 g211-deploy-run/DECISIONS.md 最上方（PID 2396 目前不在執行中）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:48:39+08:00 MERGE RESULT G8L-236 Web PR #146 (terminal-arpg) 正式掉率執行路徑: MERGED as 428e1452 (PR head 858673b7); Web main is now 428e1452. Per 專案管家 14:46.
 - Closes MERGE START（2026-10-15 14:35:51 +08:00，g236-main-pr-run）。不部署；部署須在本 RESULT 之後另寫 DEPLOY START，走單項部署（skill-1791995287682）。Runner: Grok Bot executor subagent。
 
