@@ -1,3 +1,11 @@
+## 2026-10-15T22:43:16.765+08:00 | G8L-171 | NOTE acceptance after DEPLOY RESULT ec4d4489: X 回世界樹 PASS, 代幣不足提示 PASS, 抽一次＋音效光珠 BLOCKED（無法給代幣）（正式工具待補）
+- G8L-171: NOTE acceptance #178 (DEPLOY G8L171-gacha178-20261015-H). Runner: Grok Bot executor. Full timestamp 2026-10-15T22:43:16.765+08:00 (Asia/Taipei). Method per 專案管家 22:15: Playwright on PC, real player path on https://play.g8land.com (login -> 進入遊戲 -> 世界樹 -> 轉蛋), no in-page API calls; 正式工具待補. Identity: jobtest_ TEST_PLAYER (test-player.env), char 150111 GachaFixture2…, g8l_hub. Never rollback.
+- (3a) 代幣不足提示 PASS 4.7 s: wallet 0, hint「轉蛋代幣不足（需要 5）」, 抽 1 次 disabled (was generic「抽取暫時無法使用」before #178).
+- (1) 轉蛋頁按 X PASS 21.3 s (click X -> settled; includes re-enter game): URL https://play.g8land.com/, 世界樹 services visible, active tab quests, character select hidden.
+- (3b) 給代幣後實際抽一次 BLOCKED, (2) 拉霸音效＋光珠 BLOCKED (not run): char 150111 has 0 tokens (item 60000) and 0 exchangeable cards; player card exchange cannot grant. No working GM/admin grant path: admin test-fixture transport not accepted (canonical-test-fixtures ready=false, superuser PENDING); earlier token grants were root DB writes during graceful map downtime (PRODWRITE G8L171-dbwrite-20261015-E), outside this no-restart deploy. Not done; needs 專案管家 decision (authorize DB write window for 150111 item 60000, or a char with >=5 tokens and its credential).
+- Console: 18 errors = 14 CSP inline-handler + 3 cloudflareinsights (pre-existing) + 1 resource 502 (URL not captured).
+- Evidence: PC C:\Users\Administrator\g178-accept-out\ (ops-log.txt, results.json, console-errors.json, accept.cjs, shots\i3a-insufficient-*, i1-x-return-*, grant-exchange-* at desktop1280/phone390); box /workspace/g178-accept/.
+
 ## 2026-10-15T22:43:00.323+08:00 | G8L-171 | START g177-fix2-run
 
 G8L-171: START g177-fix2-run。修正 Web PR #177 第二次審查（NOTE 5858afd1）N1–N6：重繪後依 key 還原卡片列焦點、+/- 鍵盤操作且 Enter 不冒泡、Esc 關閉確認視窗與數量面板並移入焦點且不可重疊、批次忙碌時顯示訊息且開始前不清除選取、重新對應優先原格位、重繪時清除長按計時器；每項補測試。不合併、不部署、不讀 prod、不連 prod DB。
