@@ -1,3 +1,18 @@
+## 2026-10-15T17:38:05.2201526+08:00 | G8L-112 | RESULT | g112-restage-run | STAGED_REVIEWED
+- 範圍：拍賣 UI 重新 stage，承接 g112-stage-run（STAGED_WITH_GAPS）。Production 共用檔 service-entry-contract.mjs（加 AUCTION）與 service-entry.mjs（titles AUCTION:'拍賣'）由 Production 自己的快照修補，不用 main 整份檔案。
+- model=gpt-6.1-sol effort=ultra；review/docs/log model=claude-sonnet-5-5 effort=medium。
+- 10 個 swap 檔（6 新增、4 修補）：dashboard/auction-client.mjs、auction-shell.mjs、poc/auction-v1/{live.html,live-bootstrap.mjs,app.js,styles.css}、index.html、app.js、service-entry-contract.mjs、service-entry.mjs。
+- 完整證據：C:\Users\Administrator\.codex\worktrees\g112-restage-run\evidence\stage-manifest.json（stagedPath、prodPath、prod sha before、staged sha）與 C:\Users\Administrator\.codex\worktrees\g112-restage-run\RESULT.md（swap table）。
+- 快照：fresh 22 路徑，16 存在、6 ABSENT，路徑 evidence/snapshot-manifest.json 與 evidence/prod-before/；staging 前 sha256 重驗 prodPreimages=UNCHANGED。
+- 2 個共用檔皆從 Production 自己的副本修補。
+- 入口：世界樹服務 G8L_HubAuction 為唯一拍賣入口，主畫面無拍賣按鈕或 tab；shell 唯讀前置門要求在世界樹且 AFK 已停止（只做 GET，Native 仍裁決命令）。
+- 測試：39 項，pass 39、fail 0、cancelled 0、skipped 0、todo 0；語法 7 項 PASS（stagedFiles 10，3 項 N/A）。
+- Fresh review：claude-sonnet-5-5 medium，判定 REVIEW CLEAN，N1 到 N5 共 5 條 finding 全為 NO_FIX（依據見 RESULT.md Finding 表），無 FIX_MINIMAL、無 RETURN_TO_USER。READY_TO_SWAP=YES，僅代表來源 staging 可交付。
+- 邊界：無 Production 寫入、無 DB 連線或查詢、無 restart、無 deploy、無 main push；無 source commit、無新分支。
+- 狀態：PRODUCT_DONE=NO，LIVE_ACCEPTANCE=NOT_RUN。Native #5 能力、media child env、私有素材准入、真交易、桌機與手機驗收仍未驗。本通知不代表 Production done。
+- 下一步：須另行授權 swap 與部署，之後做 live 驗收。
+- 日誌自身 SHA 與 Linear 同步結果：待本次執行產生，尚未同步。
+
 ## 2026-10-15T17:33:46.148+08:00 | G8L-133 | CLOSE freshness integration tracking card (per g112-stage-run RESULT)
 
 - Authority: 專案管家 17:29 item 6 — close G8L-133 per g112-stage-run RESULT recommendation.
