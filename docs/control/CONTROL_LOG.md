@@ -1,3 +1,7 @@
+## 2026-10-16 05:35:50 (UTC+8) G8L-211 MERGE START Web PR #208 @ 1d513572
+
+Dual Sol 6.1 Ultra CLEAN (rv-web-208 logic 05:14, perf 05:15, head 1d513572). Local tests (CI unavailable): PowerShell parse 0; Import-PowerShellDataFile notify=True port=39112 event=39112; git diff --check pass. Merge via connector, sha-locked.
+
 ## 2026-10-16 05:35:26 (UTC+8) G8L-211 PUSH START PR #207 fix push 4 @ f7ffcb69
 
 Review round 4 (both: 1 MAJOR, blank CommandLine treated as not-owned) fix: blank/null CommandLine throws DASHBOARD_IDENTITY_CHECK_FAILED; regression cases null/''/'  ' (PROCESS_IDENTITY 12 cases PASS). oauth-env PASS 17/581. Fast-forward, no force.
