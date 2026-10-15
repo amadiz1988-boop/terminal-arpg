@@ -11,6 +11,14 @@ START control-log fd3caad1393e185e60eb39ba8d62db6975d5a347，Linear 3d2b3757-0fd
 RESULT.md在C:/Users/Administrator/.codex/worktrees/g211-cherry-run/RESULT.md；完整衝突／source-proof／offline-comparison／build-provenance／SHA及logs在本run E槽ci-output。
 共同baseline failures及gacha前置來源／整合路線交專案管家，RETURN_TO_USER，維持移植範圍。Hosted／其他平台／獨立複審／真DB／Player／Browser／Production未驗證，正式延遲NOT_MEASURED。未開PR、合併、部署、換正式檔、main／force push、auto-review bypass、保護／DB權限／control檔修改或PR #104操作。自啟測試及編譯程序自然退出，停止於分支、成品及RESULT交件。
 
+## 2026-10-15 09:28 UTC+8 | G8L-211、G8L-197 | 更正：#21、#110、#111 合併前缺 MERGE START＋#111 MERGE RESULT＋.gitattributes 例外
+
+執行者：Codex Cli 管家（協調者直接寫入）。
+1. 更正：Native #21、Web #110、Web #111 由專案管家以連接器合併，合併前沒有先推 MERGE START。這是專案管家的疏失（專案管家 09:25 自承）。以後專案管家等我方推好 MERGE START 才合併。
+2. #111 MERGE RESULT：Web PR #111（fix/G8L-197-world-tree-button，head a1f9188e428c67fd6e99fa27e1b56ba0e8773229）由專案管家以連接器合併，merge c4b3ce8c。合併前 g197-krm-check-run 結論：KRM_EXECUTOR_BUSY 為 FLAKE（main 同位置重現，head 各 10/10 通過），對 main 1767aa40 新增失敗 0，fresh-context 獨立複審 CLEAN。未部署。
+3. 例外紀錄：control-log 分支 commit 1087d5a3edca15960d0759dab494f96660dcb62c（G8L-171，08:59:24，將 CONTROL_LOG.md 還原為 LF 並以 .gitattributes 固定 eol=lf，無文字變更）不是置頂新增紀錄、且動到 CONTROL_LOG.md 以外的檔案。依專案管家 09:25 指示保留該 commit 原樣，不回退，僅記此例外。
+本筆只在最上方新增，舊紀錄未修改。
+
 ## 2026-10-15T09:24:02+08:00 RESULT G8L-171 09:12 decisions: READY (no deploy)
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch\patched. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5, effort medium, launched hidden (coder4). Review: a separate fresh-context claude-sonnet-5-5 medium run (review2), given copies only; no classifier interruption.
 - Fixes:
