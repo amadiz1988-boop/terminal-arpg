@@ -1,3 +1,7 @@
+## 2026-10-16 04:46:49 (UTC+8) G8L-257 DEPLOY RESULT D2G-044327 PASS
+
+D2 map+char e92d0c69 live: char pid 33516 04:43:35, map pid 30220 04:43:37, downtime 14.2 s, verify PASS, UDP 39110 owned by map 30220 (39111 by 44716). Map stderr has no persistent_agent_system_message error. 41-char acceptance (SELECT only) 04:46: PASS 39 / FAIL 2 (baseline PASS 1 / FAIL 40). FAIL 150103, 150104: QUARANTINED AUTH_SESSION_LOST online=0, both names 24 chars (over NAME_LENGTH 23); map stderr 'data of field name was truncated' + 'Requested non-existant character id'. 150069/150075/150097/150098 PASS when re-queried by id (script tab-split mojibake). notify-web on HOLD pending 專案管家 decision.
+
 ## 2026-10-16 04:43:10 (UTC+8) G8L-257 DEPLOY START D2 retry map+char e92d0c69
 
 Same BuildDir/out (map CB718774, char E204F6E3), detached, -RequireWakePort with UDP check fix. map+char only; whole-group rollback on failure.
