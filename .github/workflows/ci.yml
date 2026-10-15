@@ -53,6 +53,9 @@ jobs:
       - name: Structure budget
         run: node scripts/check-structure-budget.mjs
 
+      - name: Live EXP projection (offline)
+        run: node scripts/test-live-exp-next-projection.mjs
+
       - name: Player scenario runner (offline dry-run)
         # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
         # offline planner check and needs no runtime or network.

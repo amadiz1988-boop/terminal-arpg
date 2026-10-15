@@ -708,6 +708,7 @@ let authenticated = false,
   inventoryItemClickTimer = null,
   inventoryItems = [],
   pendingItemCommands = new Set(),
+  optimisticItemActions = new Map(),
   inventoryCategory = 'consumable',
   lastEventAt = 0,
   currentRunning = false,
@@ -1678,7 +1679,7 @@ const liveFieldsByStateDomain = Object.freeze({
   vitals: Object.freeze([
     'updatedAt', 'lastCombatAt', 'name', 'jobId', 'baseLevel', 'jobLevel',
     'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'zeny', 'hp', 'maxHp',
-    'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
+    'baseLevelMaxed', 'jobLevelMaxed', 'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
     ...characterBaseStatKeys.map((key) => `${key}Bonus`),
   ]),
   stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
@@ -2135,6 +2136,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
       : action === 'unequip'
         ? '卸下裝備'
         : '使用道具';
+  actionButton.textContent = actionLabel;
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
   actionButton.disabled = false;
@@ -5592,38 +5594,38 @@ function setCharacterHeader(c, derived) {
   $('#jobName').textContent = job;
   $('#base').textContent = baseLevel;
   $('#jobLevel').textContent = jobLevel;
-  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax);
-  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax);
-  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax);
-  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax);
+  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
+  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
   $('#hpText').textContent =
     hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`;
   $('#spText').textContent =
     sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`;
   $('#hpBar').style.width = pct(hp ?? 0, maxHp ?? 0);
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
-  $('#baseBar').style.width = pct(baseExp ?? 0, baseExpMax ?? 0);
-  $('#jobBar').style.width = pct(jobExp ?? 0, jobExpMax ?? 0);
+  $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
+  $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
 }
-
-function expProgressText(current, required) {
+function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
+  if (maxed) return 'MAX';
   if (!(required > 0)) return `${current.toLocaleString()} EXP · 同步中`;
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(1)}%`;
 }
-function expProgressDetail(current, required) {
+function expProgressDetail(current, required, maxed = false) {
   if (!finiteNumber(current)) return '經驗資料未同步';
+  if (maxed) return '已達最高等級';
   if (!(required > 0)) return '需求經驗同步中';
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   const remaining = Math.max(0, required - current);
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(2)}% · 尚差 ${remaining.toLocaleString()}`;
 }
-
 function setCharacter(c, derived) {
   if (!c) return;
   currentCharacterName = c.name;
@@ -7481,9 +7483,12 @@ function renderInventory() {
   renderInventoryList($('#inventoryList'), inventoryCategory);
   renderInventoryList($('#equipmentInventoryList'), 'equipment');
 }
+function equippedItemEntries() {
+  return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
+}
 function setInventory(items = []) {
-  inventoryItems = items;
-  $('#inventoryTotal').textContent = `${items.length} 種`;
+  inventoryItems = globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
+  $('#inventoryTotal').textContent = `${inventoryItems.length} 種`;
   renderInventory();
 }
 const questStatusNames = Object.freeze({
@@ -8943,7 +8948,7 @@ async function refreshOnce(full, latencyTrace = null) {
     const editingChat = document.activeElement === $('#chatInput');
     if (!editingChat) {
       setInventory(state.inventory);
-      setEquipment(state.character, state.equipment);
+      setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
     }
     setServices(state.world);
     setLoot(state.items);
@@ -11575,7 +11580,7 @@ function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
 }
-async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null) {
+async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
   const deadline = Date.now() + 7000;
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
@@ -11624,9 +11629,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       inventoryItems = inventoryItems.filter((item) =>
         !inventoryMatchesIdentity(item, trackedIdentity));
     }
-    const equipment = inventoryItems
-      .filter((item) => item.category === 'equipment' && item.equipped)
-      .map(itemEquipmentEntry);
+    const equipment = equippedItemEntries();
     const domainRevisions = {
       ...(lastState?.domainRevisions ?? {}),
       ...(latestLive?.domainRevisions ?? {}),
@@ -11667,6 +11670,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
   }
+  // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after rollback.
+  if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   void refresh();
   return confirmed;
 }
@@ -11739,6 +11744,14 @@ document.addEventListener('dblclick', async (event) => {
     );
   else if (action === 'card') playCombatSound('uiConfirm', 0, '', 0, 0.5);
   pendingItemCommands.add(pendingKey);
+  if (action !== 'card') {
+    // G8L-201: show the expected result now; the rollback snapshot above restores it on failure.
+    optimisticItemActions.set(pendingKey, { action, matches: (entry) => inventoryMatchesIdentity(entry, trackedIdentity),
+      beforeAmount: Number(before?.amount ?? 0), keepAmount: nonConsumableTravelItemIds.has(Number(before?.itemId)) });
+    setInventory(inventoryItems);
+    setEquipment(lastState?.character, equippedItemEntries());
+    if (experience) experience.visibleAt = performance.now();
+  }
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -11770,7 +11783,7 @@ document.addEventListener('dblclick', async (event) => {
     }
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
-    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience);
+    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);
     if (!confirmed) {
       inventoryItems = rollbackInventory;
       lastState = {
@@ -11786,6 +11799,7 @@ document.addEventListener('dblclick', async (event) => {
       errorCode: confirmed ? null : 'VISIBLE_NOT_CONFIRMED',
     });
   } catch (error) {
+    optimisticItemActions.delete(pendingKey);
     inventoryItems = rollbackInventory;
     lastState = {
       ...lastState,
@@ -11797,6 +11811,7 @@ document.addEventListener('dblclick', async (event) => {
     setItemActionNotice(error.message);
     await settleExperienceTrace(experience, { success: false, errorCode: 'ACTION_FAILED' });
   } finally {
+    optimisticItemActions.delete(pendingKey);
     pendingItemCommands.delete(pendingKey);
     item.classList.remove('pending');
   }

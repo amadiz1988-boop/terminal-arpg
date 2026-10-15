@@ -15,7 +15,10 @@ const cases = [
   ['Life Director 為什麼做出這個決定？', ['capabilities life'], false],
 ];
 const commands = new Set(capabilities.map(row => row.command));
-const governance = fs.readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
+// 16A 規則已由 AGENTS.md 逐字移至主題檔（R3 行數上限），兩者合計為 policy。
+const governance = ['../AGENTS.md', '../docs/project-control/agents-debugging-acceptance.md']
+  .map(file => fs.readFileSync(new URL(file, import.meta.url), 'utf8'))
+  .join('\n');
 assert(governance.includes('ghost-island-dev.mjs capabilities <domain> --json'));
 assert(governance.includes('Browser evidence'));
 for (const [prompt, expected, browser] of cases) {
