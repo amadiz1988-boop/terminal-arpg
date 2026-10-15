@@ -2733,7 +2733,8 @@ async function prepareCharacterSelectionCore(character) {
     {
       classId: character.classId,
       appearance: character,
-      equipment: character.equipment ?? [],
+      // Equipment hydration may have finished first; never repaint stale gear.
+      equipment: characterShowcase.equipment ?? [],
     },
     'stand',
     0,
@@ -9309,6 +9310,8 @@ async function enter(latencyTrace = null, autoEnter = false) {
   setMusicContext('title');
   // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
   const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
+  // Auto-entry keeps the old ordering so the form is never enterable twice.
+  if (autoEnter) await selectionCore;
   setCharacterSelectState('ready');
   $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
@@ -9320,7 +9323,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
   void hydrateCharacterSelectionEquipment(character.charId);
   if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
-  if (autoEnter) { await selectionCore; await enterGame(latencyTrace); } else scheduleGameplayModuleWarmup();
+  if (autoEnter) await enterGame(latencyTrace); else scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 

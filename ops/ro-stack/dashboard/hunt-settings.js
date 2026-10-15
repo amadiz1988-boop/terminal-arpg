@@ -363,12 +363,14 @@ function create(root, getContext, api = createFetchAdapter()) {
   };
   root.addEventListener('click', onClick);
   // CSP forbids inline handlers; image errors do not bubble, so listen in capture.
-  root.addEventListener('error', (event) => {
+  const onIconError = (event) => {
     const img = event.target;
     if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-hs-ico')) return;
     img.parentNode?.classList.add('is-empty');
     img.remove();
-  }, true);
+  };
+  root.addEventListener('error', onIconError, true);
+  sheetHost.addEventListener('error', onIconError, true);
   sheetHost.addEventListener('click', onClick);
   return { load };
 }
