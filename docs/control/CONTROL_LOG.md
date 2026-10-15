@@ -1,3 +1,15 @@
+## 2026-10-15 16:06:57 +08:00 | G8L-197 | RESULT g197-accept132-run 驗收準備完成
+
+狀態 PREPARED；PRODUCTION_BROWSER=NOT_RUN，LOCAL_BROWSER=NOT_RUN，READY_TO_MERGE未授予。model=gpt-6.1-sol effort=ultra（本run launch-v162.ps1設定，服務端未另量測）。固定Web #132 head=d3929aa20281141deb53120ee00ac97b7ec30b1a，Native #34 head=e350275af3d12269a24a439504302b70bebff25d；只建立本run/wt本機docs/G8L-197-accept132-prep來源對照，wt乾淨，沒有產品提交、產品push或PR。全專案活動分支數未確認。
+
+ACCEPT.md、stage/ACCEPT-SCRIPT.md已備新jobtest_帳號註冊、自動is_test核對、新角色、WITH補給物品充足／WITHOUT正常遊玩耗盡至0兩案、桌機1440x900／手機390x844、逐步預期、9張截圖矩陣及PASS／FAIL／BLOCKED。命名明確區分背包物品與需執行補給的命令路徑，修正START的命令路徑命名歧義。兩案均由POST /api/grind-target選掛機地圖；Native接納後才播一次，片尾掛機頁，尚未完成顯示補給中，最終CONFIRMED＋目標AUTO_FARM＋片尾才已到達。包含#132啟動設定／旗標生效的管家唯讀收據前置；只列名稱與結論，不讀值。
+
+stage/check-accept132.mjs只離線查證據包完整性，不開Browser／網路／DB、不授予live PASS；附evidence-template.json。語法及self-check PASS，空白範本負向exit2符合預期。指定fresh-context claude-sonnet-5-5 medium唯讀review exit0、permission_denials=[]，原始NEEDS_FIX兩條F1端點／F2旗標前置均FIX_MINIMAL並直接核源；其餘NO_FIX理由保存在stage/REVIEW.md，未自動重開完整review。
+
+本輪唯讀檢查常用dev埠，只見127.0.0.1:8788/PID48408且屬正式路徑。獨立local/dev未確認，沒有啟動第二runtime或執行Browser。WITHOUT正常遊玩可達性【資料不足，無法確認】；自動補貨或忙碌使耗盡情境無法取得時必須BLOCKED，不關政策、不GM、不DB、不逐列腳本、不support-session。正式註冊／創角／遊玩／截圖、部署、檔案與DB寫入、重啟均未做。實機手機、玩家效能數值均NOT_RUN／NOT_MEASURED。
+
+START clog已先push efa461b7fb800fe64fbd769b9a9ca65a5d9c40df，再Linear c3b95941-f148-4e73-9d5a-6fa3f9f7efd5。交付均在C:/Users/Administrator/.codex/worktrees/g197-accept132-run，下一步僅由獲授權者按清單驗收。本RESULT收據同步後寫RESULT.md並停止；本窗不合併、不部署。control-log僅經指定clog-lf.ps1，新增置頂，保留舊文。
+
 ## 2026-10-15T16:06:50+08:00 | G8L-262 | RESULT MERGE Native #38
 Native PR #38 (fix/G8L-262-harness-stubs) merged by 專案管家. Merge commit 18a620e4; merged head 32e195f5. Closes MERGE START 0759f2d6 / Linear 62c54c35 and START 439a9785.
 Test files only (4 files under tools/pa-command-contract, nothing under src/). Results on 32e195f5: test-service-entry 160/0, test-g112-supply-hub 219/0, test-stuck-farm-switch 22/0. Chat harnesses all failed=0. Test-PaCommandContract.ps1 905/0. Fresh Sonnet review CLEAN (H0/M0/L4).
