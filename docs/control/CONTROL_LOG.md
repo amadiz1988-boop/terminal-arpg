@@ -1,3 +1,9 @@
+## 2026-10-15T19:45:18.596+08:00 | G8L-171 | NOTE 19:43 precheck: 150119 is_test=1 but no GM group -> GM @item STOPPED; 150105 holds no 60000
+- Runner: Grok Bot executor, read-only root SELECT (ragnarok, narrow WHERE). Full timestamp 2026-10-15T19:45:18.596+08:00. No DB writes, no fixture, no group change, no in-game command sent.
+- 150119: account_id=2000181 name=jtwk1630a userid=jobtest_wk1630a, web_account_flags.is_test=1, login.group_id=0 (no GM group) -> in-game @item not available; STOPPED per instruction, awaiting 專案管家 decision. 7-machine pulls NOT RUN.
+- 150119 inventory now: 60000 x2; cards 4001x5 4002x7 4006x13 4040x1 4545x2 (28).
+- 150105 (E2EThiefV3_260919, account 2000163, is_test=1, group_id=0): item 60000 in inventory=0 rows, cart=0 rows, account storage=0 rows. Nothing deleted.
+
 ## 2026-10-15T19:42:45.8475316+08:00 | G8L-171 | PUSH START g-gacha-banner-fix-run branch
 - 推送 fix/G8L-171-gacha-banner 至 origin，head=d4326e1943fd14f722c97b0bc1211c2b93578964，base=d8c382822c1ee527a702bbc876070ad21dcf557a。僅 Web 公告及測試，後續開 PR 至 main 並停止；不合併、不部署。
 - API available、draw/redeem admission 與選定機台 reason 分別驅動公告；decisionSource 不參與開放判斷。回歸 37 PASS / 1 SKIP；語法、入口、結構、diff 檢查 PASS。全庫 npm test/lint 因缺少 vitest/oxlint 為 BLOCKED。
