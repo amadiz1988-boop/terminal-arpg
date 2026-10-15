@@ -1,3 +1,9 @@
+## 2026-10-15T22:50:12.754+08:00 | G8L-105 | START g105-life-impl-run
+
+G8L-105: START g105-life-impl-run（專案管家 22:46 定案 方案1＋(b)）。Native：Zeny 入帳時寫 Life ZENY_ACQUIRED；指定的 is_test=1 測試角色可開 Life session（最小範圍、不關整體隔離）；加測試；PUSH START 後只 push 分支 fix/G8L-105-life-zeny（Native PR 名額已滿）。Web：readNativeFarmStats 改加總本 session Life ZENY_ACQUIRED、卡片由 LOOT_ACQUIRED 依 card 類別篩、時間比較統一同一時區；更新測試；PUSH START 後 push fix/G8L-105-afk-stats 更新 PR #184。不合併、不部署、不寫 DB、不碰 Web 轉蛋。審查、合併、Native/Web 分項單項部署與正式機驗收之後再做。
+Model: gpt-6.1-sol (Codex CLI v0.162.1). Effort: ultra. Start time: 2026-10-15T22:50:12.754+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g105-life-impl-run
+
 ## 2026-10-15T22:49:31.701+08:00 | G8L-105 | NOTE Life 表保存查核：未被修剪
 
 G8L-105: NOTE 專案管家 22:46 定案 方案1＋(b)（GM 只給 is_test=1 角色）。步驟1 唯讀查核 persistent_life_event／persistent_life_session 是否被刪：結論 不會被自動修剪。證據：(1) Native origin/main 93a21ec1 的 src/ 無任何 DELETE/TRUNCATE/DROP 指向這兩張表（combat_maintenance 只刪 persistent_agent_combat_event）；(2) Web origin/main 與正式機 ops/ro-stack（dashboard.mjs、web-observation.mjs、sql/005-persistent-life.sql）無刪除、無 CREATE EVENT、無 ON DELETE CASCADE；(3) Windows 排程沒有任何 DB／清理工作；(4) 唯一的刪除是 Native repo 兩支手動驗收腳本 tools/navigation-authority/live/run-native-pathing-acceptance.ps1:168-169、run-p2c-native-pathing-proof.ps1:177-178，只在手動執行時刪指定測試角色 \，不是排程。未查：正式 MariaDB 的 EVENT 清單（不讀 DB 密碼），repo 內無任何建立 EVENT 的來源。照方案1繼續。ETA：實作（Native ZENY_ACQUIRED＋is_test 指定測試角色開 Life session、Web readNativeFarmStats 改讀 Life、統一時區、測試、push）約 00:30；Sonnet 審查＋合併＋Native/Web 分項單項部署＋正式機驗收 約 02:30（視 Native 合批時程）。
