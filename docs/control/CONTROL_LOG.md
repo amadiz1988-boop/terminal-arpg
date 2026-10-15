@@ -1,3 +1,7 @@
+## 2026-10-15T14:46:37+08:00 START G8L-260 g-starter-kit-run：初心者創角初始配備（使用者 14:45 定案）
+- 規格：Zeny 8,888（使用者 14:45 更正，不是 10,000）；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×100、Fly Wing 601 ×10、Butterfly Wing 602 ×10。只套用新角色，既有角色不補發。
+- model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。第一步唯讀找出現在發初始物品／Zeny 的機制（可讀玩法 conf，不讀 DB 密碼 conf），再用同一機制修改，從 main 開 feat/G8L-260-starter-kit，CLEAN 後寫 MERGE START。不部署；部署排在 G8L-258 之後，另行核准。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:46:26+08:00 | G8L-254 | MERGE START g254-format-run
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/147 已開，open、merged=false、mergeable=true。分支 fix/G8L-254-format-mysql-result，exact head=4a9a5fa90fe504655185bef308f6d68d7d3b1402，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。PUSH START control-log=02931691；之後一般 push 成功，遠端 exact SHA 相同；Linear push receipt=f5d7964b-dc2c-4366-9183-d2ad213433b4。
 
