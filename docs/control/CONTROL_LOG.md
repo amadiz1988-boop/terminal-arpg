@@ -1,3 +1,7 @@
+## 2026-10-16 04:51:13 (UTC+8) G8L-211 DEPLOY START notify-web Web main d8970ea0 (single item)
+
+Whole files from main: ops/ro-stack/dashboard.mjs, dashboard/app.js, dashboard/character-create-glass.css, dashboard/index.html, state-sse.mjs (prod == d8970ea0^ for all 5, pure #205 delta) + new dashboard/state-delta.js, pa-notify-relay.mjs. Backup only the 5 replaced files to E:\codex-task-data\deploys\G8L211-notifyweb-d8970ea0\backup. Detached restart-dashboard.ps1, health 8788. Flag stays OFF (PERSISTENT_AGENT_EVENT_PORT unset -> relay null). Rollback = restore 5, delete 2 new, restart.
+
 ## 2026-10-16 04:51:04 (UTC+8) G8L-257 NOTE D2 41-char acceptance accepted 39/41 (PM 04:49)
 
 Known FAIL kept on this card (no new card): 150103 E2EThiefmu8hkdxpf65397a7 and 150104 E2EThiefmu8hm8hb819b34e4, 24-char names over NAME_LENGTH 23 -> 'name truncated' -> 'non-existant character id' -> AUTH_SESSION_LOST quarantine. Rename to <=23 chars only after step 5 and only if is_test=1.
