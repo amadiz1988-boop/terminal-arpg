@@ -1,3 +1,6 @@
+## 2026-10-15T13:15:35+08:00 MERGE RESULT G8L-231 Web PR #133 (terminal-arpg) restart perf: MERGED as 27b45e78 (head a23ea941), merged 13:14:55 UTC+8. Verified via GitHub connector.
+- Closes MERGE START af21ba30. Deploy follows in g231-deploy-run (START 9948733d), after g197 A and G8L-211. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:13:35+08:00 START G8L-231 g231-deploy-run
 - After PR #133 (MERGE START af21ba30) is merged: single-item deploy of only restart-map.ps1, restart-map.lib.ps1, map-launcher.ps1, map-tcp-table.cs. Then measure stop->ready incl. exe swap and old-PID-exit->MAP_READY, both must be under 30s.
 - Must not overlap the g197-A, G8L-211 or gacha restarts (order: g197 A, then 211, then the rest); coordinate via the other runs' RESULT/STATUS files.
