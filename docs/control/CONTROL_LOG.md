@@ -1,3 +1,10 @@
+## 2026-10-15T12:26:18+08:00 MERGE START G8L-253 Web PR #130 (terminal-arpg), head f2b9f01772816f50435d2c13f1a5e4de2bcd7171, branch fix/G8L-253-yaml-mvpdrops → main a58e7565. Merge by the project manager agent via connector; this runner does NOT merge.
+- Mutex: MERGE STARTs for G8L-103 PR #128 and G8L-240 PR #129 still open. Concurrent STARTs OK; project manager merges in sequence.
+- Branch history: bf4bade4 (work) + f2b9f017 normal merge of origin/main a58e7565, no conflicts (different files). No rebase, no force. Diff vs a58e7565: 6 files +51/-49.
+- Worker: claude-sonnet-5-5 medium. Review: claude-sonnet-5-5 medium, fresh context, VERDICT=CLEAN on bf4bade4 (2 Lows, no fix needed). Runner: Grok Bot executor subagent.
+- Verification: real mob_db Drops 12823 / MvpDrops 516 match; rainbow index --check gzipBytesIdentical=true; 399 generated files before/after SHA256 identical; after merge node --test ro-yaml-records + rainbow-item-search 14 pass / 0 fail.
+- Pre-existing on main, not caused by this branch: app.js 11822 > 11811 structure budget; world-map-teleport-source.json differs from generator output. No deploy.
+
 ## 2026-10-15T12:26:08+08:00 MERGE START G8L-240 Web PR #129 (terminal-arpg), head 794fa4d44fc4cfa28d5eb90b2ca01d838d6fbb60, branch fix/G8L-240-party-chat-restore → main a58e7565. Merge by the project manager agent via connector; this runner does NOT merge.
 - Mutex: MERGE START for G8L-103 PR #128 (12:23:41) still open, and G8L-253 PR #130 START follows. Concurrent STARTs OK; project manager merges in sequence.
 - Branch history: 9f39b3cd merged ecc111ba; 20057747 merged origin/main a58e7565 cleanly; 794fa4d4 kept dashboard.mjs CRLF as on main. Normal merges, no rebase, no force. Diff vs a58e7565: 5 files +172/-63, identical intent to the reviewed delta.
