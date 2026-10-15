@@ -629,6 +629,7 @@ let authenticated = false,
   voiceStream = null,
   voiceChunks = [],
   voiceStartedAt = 0,
+  voiceLimitMs = 0,
   voiceStopTimer = null,
   currentCharacterName = '',
   lastState = null,
@@ -4334,7 +4335,8 @@ function socialNode(entry) {
     minute: '2-digit',
   });
   const sender = document.createElement('b');
-  sender.textContent = entry.sender;
+  // G8L-241: the sender's own whisper names its recipient.
+  sender.textContent = channel === 'private' && entry.target && row.classList.contains('own') ? `${entry.sender} → ${entry.target}` : entry.sender;
   const badge = document.createElement('small');
   badge.className = 'chat-channel-badge';
   badge.textContent = chatChannelBadges[channel] ?? '一般';
@@ -10287,7 +10289,7 @@ $('#chatForm').onsubmit = async (event) => {
     const accepted = await api('/api/social', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'chat', channel, message, commandId }),
+      body: JSON.stringify({ action: 'chat', channel, ...(definition?.target ? { target } : {}), message, commandId }),
     });
     if (accepted.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
     $('#chatStatus').textContent = '已送出，等待遊戲伺服器確認';
@@ -10338,11 +10340,15 @@ async function startVoiceRecording() {
     throw new Error('此瀏覽器不支援錄音');
   const mimeType = preferredVoiceMimeType();
   if (!mimeType) throw new Error('此瀏覽器沒有可用的語音格式');
+  // The server owns every limit (config/voice-limits.json); never guess one.
+  voiceLimitMs = Number(chatCapabilities?.voiceMaxDurationMs);
+  const recorder = chatCapabilities?.voiceRecorder;
+  if (!(voiceLimitMs > 0) || !(recorder?.audioBitsPerSecond > 0)) throw new Error('語音長度上限尚未載入');
   voiceStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
   voiceChunks = [];
-  mediaRecorder = new MediaRecorder(voiceStream, { mimeType });
+  mediaRecorder = new MediaRecorder(voiceStream, { mimeType, audioBitsPerSecond: recorder.audioBitsPerSecond });
   mediaRecorder.ondataavailable = (event) => {
     if (event.data.size) voiceChunks.push(event.data);
   };
@@ -10367,7 +10373,7 @@ async function startVoiceRecording() {
         method: 'POST',
         headers: {
           'content-type': recorderMime,
-          'x-ro-voice-duration': String(Math.min(30000, durationMs)),
+          'x-ro-voice-duration': String(Math.min(voiceLimitMs, durationMs)),
         },
         body: blob,
       });
@@ -10384,8 +10390,8 @@ async function startVoiceRecording() {
   $('#voiceRecord').classList.add('recording');
   $('#voiceRecord').setAttribute('aria-pressed', 'true');
   $('#voiceRecord').textContent = '停止';
-  $('#chatStatus').textContent = '錄音中，最長 30 秒';
-  voiceStopTimer = setTimeout(stopVoiceRecording, 30000);
+  $('#chatStatus').textContent = `錄音中，最長 ${Math.round(voiceLimitMs / 1000)} 秒`;
+  voiceStopTimer = setTimeout(stopVoiceRecording, Math.max(0, voiceLimitMs - recorder.stopLeadMs));
 }
 $('#voiceRecord').onclick = async () => {
   if (mediaRecorder?.state === 'recording') {

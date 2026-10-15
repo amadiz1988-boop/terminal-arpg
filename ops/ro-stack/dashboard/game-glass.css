@@ -558,6 +558,7 @@ body:has(#game:not(.hidden)) {
   background: rgb(255 255 255 / 60%) !important;
 }
 
+/* G8L-203: this breakpoint is the phone layout; RoPaperdollFit.PHONE_QUERY mirrors it to pick the 1.7x paper-doll scale. */
 @media (max-width: 720px) {
   #game .ro-status-window .status-layout { grid-template-columns: 1fr; }
   #game .ro-equipment-window .ro-equipment-scale-content {

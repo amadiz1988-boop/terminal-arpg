@@ -1,7 +1,8 @@
-// G8L-203: integer paper-doll scaling. The equipment preview renders the
-// character rig at one uniform integer scale chosen from the opaque bounds of
-// every authored frame, so every job/sex shows the whole character at the same
-// pixel density instead of a fixed fractional CSS scale.
+// G8L-203: paper-doll scaling. The equipment preview renders the character rig
+// at one uniform scale chosen from the opaque bounds of every authored frame:
+// an integer scale on desktop, and 1.7x (1.6x / 1.5x fallback) on the phone
+// layout with the feet bottom-anchored, so every job/sex shows the whole
+// character uncropped.
 (function (global) {
   // G8L-203 ruling (2026-10-15): no 3x floor; small frames drop to 2x/1x
   // rather than crop the character or resize the frame.
@@ -9,6 +10,14 @@
   const MAX_SCALE = 4;
   // Ground shadow ellipse in unscaled frame pixels, centred on the feet origin.
   const SHADOW = Object.freeze({ width: 20, height: 6 });
+  // G8L-203 ruling (2026-10-15): the phone layout (the stacked equipment window
+  // of game-glass.css `@media (max-width: 720px)`, frame about 352x168) uses a
+  // fractional scale: the first of 1.7 / 1.6 / 1.5 that keeps the character and
+  // its shadow whole, else the integer fit below. Desktop stays integer-only.
+  const PHONE_QUERY = '(max-width: 720px)';
+  const PHONE_SCALES = Object.freeze([1.7, 1.6, 1.5]);
+  // Float noise guard for fractional products such as 108 * 1.7.
+  const EPSILON = 1e-9;
 
   // Opaque bounds of each frameWidth x frameHeight cell of an RGBA sheet.
   // Returns cells[row][column] = { left, top, right, bottom } (right/bottom
@@ -67,21 +76,37 @@
   }
 
   // Top-left of the unscaled frame inside the viewport: feet (origin) sit on
-  // the floor line and the origin is horizontally centred, then the result is
-  // clamped so the opaque bounds stay inside the viewport whenever they fit.
-  function placement(bounds, scale, viewportWidth, viewportHeight, origin, floorRatio = 0.82) {
-    const clamp = (value, low, high) => (low > high ? (low + high) / 2 : Math.min(Math.max(value, low), high));
+  // the floor line `floorY` (default 82% of the height) and the origin is
+  // horizontally centred, then the result is clamped so the opaque bounds stay
+  // inside the viewport whenever they fit. Positions are whole pixels; for
+  // fractional scales the rounded position is pulled back inside [low, high]
+  // (integer scales already land inside).
+  function placement(bounds, scale, viewportWidth, viewportHeight, origin, floorY = viewportHeight * 0.82) {
+    const clamp = (value, low, high) => {
+      if (low > high) return Math.round((low + high) / 2);
+      const rounded = Math.round(Math.min(Math.max(value, low), high));
+      return Math.min(Math.max(rounded, Math.ceil(low - EPSILON)), Math.floor(high + EPSILON));
+    };
     const left = clamp(
       viewportWidth / 2 - origin.x * scale,
       -bounds.left * scale,
       viewportWidth - bounds.right * scale,
     );
     const top = clamp(
-      viewportHeight * floorRatio - origin.y * scale,
+      floorY - origin.y * scale,
       -bounds.top * scale,
       viewportHeight - bounds.bottom * scale,
     );
-    return { left: Math.round(left), top: Math.round(top) };
+    return { left, top };
+  }
+
+  // First phone scale whose reserved bounds fit the frame at a whole-pixel
+  // position on both axes (so placement never crops), or null.
+  function phoneScale(reserved, viewportWidth, viewportHeight) {
+    const fits = (low, high) => Math.ceil(low - EPSILON) <= Math.floor(high + EPSILON);
+    return PHONE_SCALES.find((scale) =>
+      fits(-reserved.left * scale, viewportWidth - reserved.right * scale) &&
+      fits(-reserved.top * scale, viewportHeight - reserved.bottom * scale)) ?? null;
   }
 
   // Character bounds grown by the shadow ellipse centred on the feet origin,
@@ -95,13 +120,29 @@
     });
   }
 
-  // Pure layout: integer scale and sprite position fitted to character + shadow,
-  // and the shadow box in viewport pixels. Shadow centre = sprite position +
-  // origin * scale, i.e. exactly under the scaled feet; size = SHADOW * scale.
-  function fitLayout(bounds, viewportWidth, viewportHeight, origin, shadow = SHADOW) {
+  // G8L-203 ruling (2026-10-15): on the phone the feet are bottom-anchored so
+  // the spare height becomes headroom for tall headgear. The floor line is one
+  // scaled shadow height above the frame bottom: half of it is the shadow's own
+  // overhang below the feet (already reserved by shadowBounds), the other half
+  // is an equal clearance under the ellipse. No separate headroom constant; a
+  // sprite too tall for this floor is lifted by placement's clamp (top kept).
+  function phoneFloorY(viewportHeight, scale, shadow = SHADOW) {
+    return viewportHeight - shadow.height * scale;
+  }
+
+  // Pure layout: scale (integer, or a phone fractional scale when `phone`) and
+  // sprite position fitted to character + shadow, and the shadow box in viewport
+  // pixels. Shadow centre = sprite position + origin * scale, i.e. exactly under
+  // the scaled feet; size = SHADOW * scale.
+  function fitLayout(bounds, viewportWidth, viewportHeight, origin, shadow = SHADOW, phone = false) {
     const reserved = bounds ? shadowBounds(bounds, origin, shadow) : null;
-    const result = fitScale(reserved, viewportWidth, viewportHeight);
-    const position = reserved ? placement(reserved, result.scale, viewportWidth, viewportHeight, origin) : { left: 0, top: 0 };
+    const integer = fitScale(reserved, viewportWidth, viewportHeight);
+    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight) : null;
+    const result = fractional
+      ? { ...integer, scale: fractional, fits: true, mode: 'phone' }
+      : { ...integer, mode: 'integer' };
+    const floorY = result.mode === 'phone' ? phoneFloorY(viewportHeight, result.scale, shadow) : undefined;
+    const position = reserved ? placement(reserved, result.scale, viewportWidth, viewportHeight, origin, floorY) : { left: 0, top: 0 };
     const centerX = position.left + origin.x * result.scale;
     const centerY = position.top + origin.y * result.scale;
     const width = shadow.width * result.scale;
@@ -171,10 +212,11 @@
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
     if (!width || !height) return null;
+    const phone = Boolean(global.matchMedia?.(PHONE_QUERY).matches);
     const result = fitLayout(bounds, width, height, {
       x: Number(manifest.originX ?? 48),
       y: Number(manifest.originY ?? 108),
-    });
+    }, SHADOW, phone);
     const shadow = viewport.querySelector('.paperdoll-shadow');
     if (shadow) {
       const { left, top, width: shadowWidth, height: shadowHeight } = result.shadow;
@@ -189,6 +231,7 @@
     });
     Object.assign(sprite.dataset, {
       paperdollScale: String(result.scale),
+      paperdollMode: result.mode,
       paperdollFit: result.fits ? 'fit' : 'overflow',
       paperdollBounds: `${result.width}x${result.height}`,
       paperdollFrame: `${width}x${height}`,
@@ -251,7 +294,8 @@
   }
 
   const api = Object.freeze({
-    MIN_SCALE, MAX_SCALE, SHADOW, cellBounds, unionBounds, fitScale, placement, shadowBounds, fitLayout, measureSheet,
+    MIN_SCALE, MAX_SCALE, SHADOW, PHONE_QUERY, PHONE_SCALES, cellBounds, unionBounds, fitScale, placement, phoneScale,
+    phoneFloorY, shadowBounds, fitLayout, measureSheet,
     measureRig, applyFit, liveCharacter, jobChanged, rigLoaded, loadRig, setFallbackBody,
   });
   if (typeof module === 'object' && module.exports) module.exports = api;

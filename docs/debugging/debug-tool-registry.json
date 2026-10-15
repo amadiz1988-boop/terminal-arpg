@@ -131,6 +131,16 @@
       "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
     },
     {
+      "id": "g231-map-tcp-performance",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Real PID-owned IPv4 and IPv6 TCP table decoding, port filtering and dual-mode socket comparison with NetTCPIP", "Pinned c51ba1cc ready function versus candidate Stopwatch A/B on already-connected local fixture sockets"],
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "limits": "Only ephemeral local TCP fixtures, mock process identity and temporary log; no map/task/runtime/DB mutation. Cold compilation recorded separately. Already-connected readiness latency is not stop-to-ready or Production downtime acceptance."
+    },
+    {
       "id": "g8l169-gacha-predispatch-close",
       "status": "READY",
       "path": "ops/ro-stack/krm-gacha-predispatch-closure.mjs",
