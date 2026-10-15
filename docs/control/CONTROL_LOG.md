@@ -1,3 +1,14 @@
+## 2026-10-15T18:30:53.702307+08:00 | G8L-263 | STAGE RESULT
+G8L-263 RESULT：STATUS=STAGED_READY_TO_SWAP，READY_TO_SWAP YES。SOURCE 0daa1128722368ec2560b91c55b4149e8e7006a9，Author launch gpt-6.1-sol ultra。
+唯一 swap 檔 src `C:\Users\Administrator\.codex\worktrees\g263-stage-run\stage\G8L263-20261015-181643\files\db\import\item_db.yml` -> prod `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\db\import\item_db.yml`。
+prodShaBefore `2062691a4d98c930e50b05e16aca488d3cd43cd74c3e342b2336688d40d90a64`，stagedSha256 `0bd324a74ed9c79cfaeaf1d820833a4f47e780313bb8bf501ed891983cbe37eb`。
+基底為 171 改動後的 CURRENT prod item_db，只新增 59 個 Id/Weight 0（Arrow 27、Bullet 22、Grenade 10），prefix 17965 bytes 與 601/602/60000/19982 四個 override 完整保留。ITEM_DB_ONLY YES，無 exe/DLL 重建或換檔。
+測試：10 YAML、Renewal 29357 與 Prerenewal 6171 離線模型逐列只有目標 Weight 差異、既有 ammo method 在 prod overlay 1/1 PASS、#39 來源回歸 11/11、冪等與 strict 檢查 PASS。Prerenewal 29 個目標缺 base，本窗無該模式 runtime 證明。
+審查：完整 fresh CLEAN session 179e38ca-13b5-46e3-bcc2-ab9882295ac7，局部 fresh CLEAN session fa577712-7971-4fd5-91df-5c4785c1d1dd，皆 claude-sonnet-5-5 medium。
+171 已確認 2026-10-15T18:26:29.501+08:00 DEPLOY RESULT SUCCESS with outage（outage 已恢復，無 rollback），15 個正式檔 hash 未變。作者交付前再次核對15個正式檔hash與36個鎖定輸入，PASS；核對時間2026-10-15T18:30:36.431345+08:00，controlRef `40d1d088befa42231e595b9311895cf9db04286d`。
+NO Prod write、DB none、restart no、deploy no；READY 不構成部署授權，執行 owner 換檔前須再核 hash 與備份。同文收據見 delivery-receipts.json。
+RESULT：C:\Users\Administrator\.codex\worktrees\g263-stage-run\RESULT.md
+
 ## 2026-10-15T18:28:58.091175+08:00 | G8L-261 | STAGE RESULT READY_TO_SWAP NO
 
 - 關閉本輪 17:55:35.441 開始的 G8L-261 stage START。STATUS: STAGED_BLOCKED,READY_TO_SWAP NO。
