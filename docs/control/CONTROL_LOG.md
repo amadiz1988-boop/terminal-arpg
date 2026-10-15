@@ -1,3 +1,6 @@
+## 2026-10-16T00:22:58.540+08:00 | G8L-257 | START g257-remerge-run: merge main into #188, #179, #187
+- Model=gpt-6.1-sol effort=medium, Codex v162 hidden. After #186/#190/#180/#191 landed: conflicts #188 debug-tool-registry.json, #179 dashboard/index.html, #187 g95-app-pin.mjs + test-pa-command-wakeup.mjs. Normal merge commits, no rebase/force; PUSH START logged before each push. LOGIC conflicts get a fresh Codex review before merge.
+
 ## 2026-10-16T00:21:30.389+08:00 | G8L-257 | MERGE RESULT Web PR #191 merged, main b18b8933
 - Model=gpt-6.1-sol effort=medium. Merged via connector (b18b893332f26b3f0dca75d514f7372253f970bc). stack.config.psd1 and map-launcher.ps1 deploy whole-file from main as part of D1 (one at a time).
 
