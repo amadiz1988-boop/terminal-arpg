@@ -1,4 +1,4 @@
-// G8L-71 authoritative Player chat (public; guild per G8L-251). Pure rules shared
+// G8L-71 authoritative Player chat (public; party per G8L-240; guild per G8L-251). Pure rules shared
 // by the Dashboard route and tests. Outbound: one session-bound social_* PA
 // command. Inbound: only Native-confirmed receipts that rAthena addressed to the viewer.
 export const PUBLIC_CHAT_ACTION = 'social_public';
@@ -7,6 +7,13 @@ export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
 export const PUBLIC_CHAT_MAX_CHARS = 80;
 export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
+// G8L-240 party text. Native already executes social_party through
+// party_send_message, but confirms it without a receipt naming the members
+// rAthena addressed, so Web cannot prove party-only visibility. Party stays
+// fail-closed until Native writes PARTY_CHAT_RECEIPT_SCHEMA results.
+export const PARTY_CHAT_ACTION = 'social_party';
+export const PARTY_CHAT_RECEIPT_SCHEMA = 'pa-party-chat-v1';
+export const PARTY_CHAT_NATIVE_RECEIPT = false;
 // G8L-251 guild text. Native confirms social_guild with a pa-guild-chat-v1
 // receipt naming the online guild members rAthena addressed. Guild stays
 // fail-closed in both directions until that Native receipt is verified live.
@@ -16,15 +23,17 @@ export const GUILD_CHAT_NATIVE_RECEIPT = false;
 const chatChannels = Object.freeze({
   public: { action: PUBLIC_CHAT_ACTION, schema: PUBLIC_CHAT_RECEIPT_SCHEMA,
     authority: 'rathena.clif_GlobalMessage', scopes: ['area', 'chat_room'] },
+  party: { action: PARTY_CHAT_ACTION, schema: PARTY_CHAT_RECEIPT_SCHEMA,
+    authority: 'rathena.party_send_message', scopes: ['party'] },
   guild: { action: GUILD_CHAT_ACTION, schema: GUILD_CHAT_RECEIPT_SCHEMA,
     authority: 'rathena.guild_send_message', scopes: ['guild'] },
 });
 // Server-constructed chat PA actions (never accepted from request JSON).
 export const CHAT_ACTIONS = new Set(Object.values(chatChannels).map((entry) => entry.action));
 const channelByAction = new Map(Object.entries(chatChannels).map(([channel, entry]) => [entry.action, channel]));
-// Actions whose confirmed receipts the feed reads; guild joins only with Native receipts.
-export function enabledChatActions(guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
-  return guildReceipt ? [PUBLIC_CHAT_ACTION, GUILD_CHAT_ACTION] : [PUBLIC_CHAT_ACTION];
+// Actions whose confirmed receipts the feed reads; party/guild join only with Native receipts.
+export function enabledChatActions(partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+  return [PUBLIC_CHAT_ACTION, ...(partyReceipt ? [PARTY_CHAT_ACTION] : []), ...(guildReceipt ? [GUILD_CHAT_ACTION] : [])];
 }
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const identityFields = ['accountId', 'account', 'charId', 'characterId', 'char', 'actor', 'sender', 'senderCharId'];
@@ -37,7 +46,8 @@ export class PublicChatError extends Error {
   }
 }
 
-export function normalizePublicChatRequest(body, newCommandId, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+export function normalizePublicChatRequest(body, newCommandId, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT,
+  guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
@@ -45,8 +55,7 @@ export function normalizePublicChatRequest(body, newCommandId, guildReceipt = GU
   if (identityFields.some((key) => Object.hasOwn(body, key)))
     throw new PublicChatError(422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
   const channel = body.channel ?? 'public';
-  if (body.action !== 'chat' || !Object.hasOwn(chatChannels, channel) ||
-      !enabledChatActions(guildReceipt).includes(chatChannels[channel].action))
+  if (body.action !== 'chat' || !enabledChatActions(partyReceipt, guildReceipt).includes(chatChannels[channel]?.action))
     throw new PublicChatError(501, 'CAPABILITY_NOT_NATIVE');
   const message = String(body.message ?? '').trim();
   if (!message) throw new PublicChatError(422, 'CHAT_MESSAGE_EMPTY');
@@ -78,19 +87,25 @@ export function publicChatCapability({ accountId, charId, stateRow, liveStatus }
     return { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' };
   return { outbound: true, reason: null };
 }
+// Party needs the same resident actor plus Native party receipts (both directions).
+export function partyChatCapability(input, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT) {
+  if (!partyReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
+  return { ...publicChatCapability(input), inbound: true };
+}
 // Guild needs the same resident actor plus Native guild receipts (both directions).
 // Guild membership itself is decided by Native (GUILD_MEMBERSHIP_REQUIRED).
 export function guildChatCapability(input, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
   if (!guildReceipt) return { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' };
   return { ...publicChatCapability(input), inbound: true };
 }
-// Route view: public fields at top level plus the guild direction pair.
-export function chatCapabilities(input, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
-  return { ...publicChatCapability(input), guild: guildChatCapability(input, guildReceipt) };
+// Route view: public fields at top level plus the party and guild direction pairs.
+export function chatCapabilities(input, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+  return { ...publicChatCapability(input), party: partyChatCapability(input, partyReceipt),
+    guild: guildChatCapability(input, guildReceipt) };
 }
 // The outbound decision for one requested channel (keeps stateRow for the revision).
 export function channelCapability(capabilities, channel) {
-  return channel === 'guild' ? { ...capabilities, ...capabilities.guild } : capabilities;
+  return channel === 'party' || channel === 'guild' ? { ...capabilities, ...capabilities[channel] } : capabilities;
 }
 
 function positiveInteger(value) {
@@ -108,6 +123,7 @@ export function parsePublicChatReceipt([commandId, charId, at, receiptText, acti
   try { receipt = JSON.parse(receiptText); } catch { return null; }
   if (receipt?.schema !== rules.schema || receipt.channel !== channel ||
       !rules.scopes.includes(receipt.scope) || receipt.authority !== rules.authority ||
+      (channel === 'party' && !positiveInteger(receipt.partyId)) ||
       (channel === 'guild' && !positiveInteger(receipt.guildId)) ||
       positiveInteger(receipt.charId) !== sender || !positiveInteger(receipt.accountId) ||
       typeof receipt.sender !== 'string' || !receipt.sender ||
@@ -126,8 +142,8 @@ export function publicChatVisible(event, viewerCharId) {
   const viewer = Number(viewerCharId);
   if (!event || !positiveInteger(viewer)) return false;
   if (event.senderCharId === viewer) return true;
-  // Area chat and guild chat reach only the characters rAthena addressed.
-  return ['area', 'guild'].includes(event.scope) && event.recipients.has(viewer);
+  // Area, party and guild chat reach only the characters rAthena addressed.
+  return ['area', 'party', 'guild'].includes(event.scope) && event.recipients.has(viewer);
 }
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
@@ -147,12 +163,12 @@ export function decodePublicChatCursor(text) {
 // Bounded, deduplicated, ordered inbox for one viewer. Browser output never
 // includes the recipient list or any other character's identity.
 export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT,
-  guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
   const seen = new Set(), visible = [];
   for (const row of rows) {
     const event = parsePublicChatReceipt(row);
     if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId) ||
-        !enabledChatActions(guildReceipt).includes(chatChannels[event.channel].action)) continue;
+        !enabledChatActions(partyReceipt, guildReceipt).includes(chatChannels[event.channel].action)) continue;
     seen.add(event.commandId);
     visible.push(event);
   }

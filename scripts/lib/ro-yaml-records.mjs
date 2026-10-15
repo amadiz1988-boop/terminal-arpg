@@ -1,5 +1,7 @@
 // The existing rAthena map-info parser, shared with the World Map teleport
 // source index. This narrow reader tolerates upstream duplicate YAML keys.
+// With includeDrops, mob_db `Drops` and `MvpDrops` (the MVP reward) are read
+// by section into separate lists; otherwise both stay empty.
 export function parseYamlRecords(text, includeDrops = false) {
   const records = [];
   let record = null;
@@ -8,7 +10,7 @@ export function parseYamlRecords(text, includeDrops = false) {
   for (const raw of text.split(/\r?\n/)) {
     let match = raw.match(/^  - Id: (\d+)\s*$/);
     if (match) {
-      record = { Id: Number(match[1]), Drops: [] };
+      record = { Id: Number(match[1]), Drops: [], MvpDrops: [] };
       records.push(record);
       drop = null;
       section = '';
@@ -17,9 +19,9 @@ export function parseYamlRecords(text, includeDrops = false) {
     if (!record || /^\s*#/.test(raw)) continue;
     match = raw.match(/^    ([A-Za-z][A-Za-z0-9]*):\s*(.*?)\s*$/);
     if (match) {
-      if (match[1] === 'Drops') {
-        drop = null;
-        section = 'Drops';
+      drop = null;
+      if (match[1] === 'Drops' || match[1] === 'MvpDrops') {
+        section = match[1];
         continue;
       }
       if (match[1] === 'Modes') {
@@ -28,7 +30,6 @@ export function parseYamlRecords(text, includeDrops = false) {
         continue;
       }
       record[match[1]] = /^\d+$/.test(match[2]) ? Number(match[2]) : match[2];
-      drop = null;
       section = '';
       continue;
     }
@@ -40,8 +41,8 @@ export function parseYamlRecords(text, includeDrops = false) {
     if (!includeDrops) continue;
     match = raw.match(/^      - Item:\s*(\S+)\s*$/);
     if (match) {
-      drop = { Item: match[1] };
-      record.Drops.push(drop);
+      drop = section === 'Drops' || section === 'MvpDrops' ? { Item: match[1] } : null;
+      if (drop) record[section].push(drop);
       continue;
     }
     match = raw.match(/^        Rate:\s*(\d+)\s*$/);
