@@ -1,3 +1,12 @@
+## 2026-10-15 14:06:45 +08:00 | G8L-197 | RESULT A 啟動鏈已上線，環境驗證通過
+
+不確定事項：Google/Discord 完整登入、150111 兩分支、世界樹 14 案例與 Browser 截圖尚未完成；隱藏 IAB 不可用，既有瀏覽器不支援 visibility。正式 OAuth 實際回 303 到 accounts.google.com／discord.com，未宣稱規格中的 302。
+model=gpt-6.1-sol effort=ultra；run=g197-supply-fix-run；branch=fix/G8L-197-dashboard-supply-launch。一般 push 已完成 ab4c534c（含 b19d5089）；checker 預設參數修正 0c33ef44 本機已提交，尚未 push。
+部署 id=G8L197-dashboard-launch-20261015-A。排程改走既有 dashboard-service.ps1 start；正式 launcher 僅加空 canary 名單保留的同一來源增量，新增 checker 與獨立 15 名稱清單。未替換 dashboard.mjs 或 Native exe。14:01:52 正常停舊 PID 49280，14:01:58 啟動新 PID 45668；原 35 秒等待逾時後保留啟動程序，14:03:43 確認監聽，14:04 再核五埠與 health ok:true，15 名稱 PASS。無硬殺重啟程序，無回滾。自己的 RESTART-LOCK 已刪除；g211 可接續部署，smoke 另追。
+13:50:59 已依當時 v2 完成 18 表備份（398109 bytes，SHA256 1bbfb22cb9b079c02198a402dcc0907ffb2b07702ab904838e0ab68ab85cccb8）；13:58 新縮減規則讀到後未再備份，舊備份保留。排程 XML 已備份。首次前置收據序列化卡住時只結束本窗尚未送停止訊號的 preflight；原服務當時完整存活，修正後才正常重啟。
+線上 TEST_PLAYER 2000170／150111 確認：config execution 已由 CONFIG_ONLY 恢復 SAVED_FOR_NEXT_FARM，Native resident、revision116、g8l_hub、is_test 核對沿用並將於 mutation 前重核；未宣稱傳送成功。Windows launcher/checker 三項 PASS，覆蓋真程序環境、缺名失敗、身份不符、值不外洩及預設清單。
+證據=evidence/a-launch/{record.json,ports-after.json,tasks-after.json,environment-after.json,oauth-public.json,source-tests-final.log,dashboard-task-before.xml,dashboard-task-after.xml}。接著 B 與 PR #132，未合併、未推 main、未 force push。
+
 ## 2026-10-15T14:05:49+08:00 MERGE RESULT G8L-197 Web PR #142 (terminal-arpg) 啟動設定保留與確認上線規則：MERGED as 2d5b2f4b (PR head a7611606)；Web main is now 2d5b2f4b. Per 專案管家.
 - Closes MERGE START eabcbd04（START c111ce26）。AGENTS.md＋單項部署流程文件 2 檔 +10/−7；原第 45 行改為審查、rebase、測試、紀錄用 claude-sonnet-5-5 medium，只有 UI 和架構設計用 Opus。不部署。Verified via GitHub connector（merged_at 2026-10-15 14:04:01 +08:00）。Runner: Grok Bot executor subagent。
 
