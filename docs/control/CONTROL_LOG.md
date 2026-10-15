@@ -1,3 +1,7 @@
+## 2026-10-15T19:18:30.934+08:00 | G8L-274 | NOTE 專案管家 19:16 scope expand into this window
+G8L-274: NOTE 專案管家 19:16：以下三項併入本窗 G8L-274：(1) 自動掛機一定開 persistent_life_session、寫 AFK/補給事件（現況 150119 AUTO_FARM 打怪但無 session、無事件）；(2) 沒錢卡補給（150113 SUPPLY_RETURN_FUNDS_BLOCKED、150100 反覆 SUPPLY_RESTART_RETRY_REQUIRED）照原本流程修回，不自創新規則；若原流程沒定義沒錢怎麼辦，停下並在 RESULT 寫 NEEDS_GAME_DECISION 回報（遊戲內容要問使用者）；(3) 開 zenylog（rAthena log 設定），只做 stage，作為單項部署排在⑥（#166 部署）之後，本窗不部署。參考 g-zeny-idle-investigate3-run\RESULT.md 與 q*.out.txt。
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:18:30.934+08:00.
+
 ## 2026-10-15T19:17:28.596179+08:00 | G8L-112 | START
 G8L-112: START g-native-combo-run；按 112、105、261 順序開 Native PR，逐項建置與 full fresh claude-sonnet-5-5 medium review，CLEAN 後立即回報，等待專案管家合併。DECISIONS 19:14 要求最終 build 另包含 G8L-257 wake PR。已核對 current origin/main e57b8b8：6983cf3 拍賣與 3206c9e MONSTER_ZENY 已是 main 祖先，將比對既有候選與 main，保留明確實作及驗證證據，避免覆蓋 main 後續修改。gh 已透過 Git credential 子程序環境取得存取，未輸出憑證。僅 source/build/tests/staging；無 prod write、DB write、deploy、restart，合併由專案管家執行。
 
