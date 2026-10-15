@@ -1,3 +1,7 @@
+## 2026-10-16 06:53:46 (UTC+8) G8L-257 NOTE PR #210 review ISSUES (MAJOR), on hold
+
+Single Sol Ultra review @14ea6cd6: MAJOR. Native (e92d0c69) persistent_agent.cpp:8777 command admission and persistent_agent_state.cpp:1560 recovery transaction still require runtime_state='QUARANTINED', so a queued QUARANTINED+ACTIVE request would come back FAILED. The fix needs a Native change outside the two web files (reviewer: RETURN_TO_USER). Separately, Native's startup recovery scan (persistent_agent_state.cpp ~805) already picks up ownership QUARANTINED + runtime IN (QUARANTINED,ACTIVE) + AUTH_SESSION_LOST + offline at map load, so after the 06:36 rename a map restart may recover 150103/150104 with no code change (not done; needs a decision). Also per 專案管家 06:49: #210 waits for the pa-contract deploy RESULT; no merge or deploy. No DB writes.
+
 ## 2026-10-16 06:53:34 (UTC+8) G8L-257 DEPLOY START item2 auction private assets (22 files) -> .local\ro-stack\private-assets\auction\67f45d8d...
 
 Source C:\Users\Administrator\Pictures\ROIMG\auction-sins: 22/22 match the Web main b0fe4a84 admission json (size+SHA256). New directory only (did not exist; nothing replaced, no backup needed). Copy with relative paths, re-verify 22/22 at destination. No config change, no dashboard restart. Rollback = delete the new directory.
