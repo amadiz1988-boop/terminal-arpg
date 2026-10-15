@@ -1,3 +1,6 @@
+## 2026-10-15 22:00:18 +08:00 PUSH RESULT G8L-112 web fix: Web PR #179 open, head dd6ea608 (closes PUSH START e0d5622a)
+- Waiting review. Deploy note in PR: world-tree-return.mjs (+ teleport lock / service-entry-messages versions) missing on prod, must be on the single-item deploy list. No merge, no deploy, no prod write.
+
 ## 2026-10-15T21:59:45.168+08:00 | G8L-271 | DEPLOY START G8L271-pets-hide-2159 pet hiding (#166 squash d8c38282, Web main) ported onto current prod: 9 files, graceful dashboard restart only (map untouched)
 - G8L-271: DEPLOY START G8L271-pets-hide-2159 (專案管家 21:56, first of Web deploys). Runner: Grok Bot executor (Codex Cli 管家 dispatch), executor model per 管家 = Grok Bot executor; no Codex/Claude window. Full timestamp 2026-10-15T21:59:45.168+08:00. main frozen until DEPLOY RESULT.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: #175 DEPLOY RESULT 0605e92f 21:15:17 closed; Native #43 MERGE RESULT 21:37:52 closed; #44 MERGE START not written). No RESTART-LOCK.
