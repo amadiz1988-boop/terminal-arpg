@@ -511,7 +511,7 @@ const emotions = [
 const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
-  public: { label: '一般頻道' },
+  public: { label: '一般頻道', capability: 'publicText' },
   private: { label: '密語頻道', target: true },
   party: { label: '隊伍頻道' },
   guild: { label: '公會頻道' },
@@ -1679,7 +1679,7 @@ const liveFieldsByStateDomain = Object.freeze({
   vitals: Object.freeze([
     'updatedAt', 'lastCombatAt', 'name', 'jobId', 'baseLevel', 'jobLevel',
     'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'zeny', 'hp', 'maxHp',
-    'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
+    'baseLevelMaxed', 'jobLevelMaxed', 'sp', 'maxSp', 'weight', 'maxWeight', 'skillPoint',
     ...characterBaseStatKeys.map((key) => `${key}Bonus`),
   ]),
   stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
@@ -5596,38 +5596,38 @@ function setCharacterHeader(c, derived) {
   $('#jobName').textContent = job;
   $('#base').textContent = baseLevel;
   $('#jobLevel').textContent = jobLevel;
-  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax);
-  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax);
-  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax);
-  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax);
+  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
+  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
+  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
   $('#hpText').textContent =
     hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`;
   $('#spText').textContent =
     sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`;
   $('#hpBar').style.width = pct(hp ?? 0, maxHp ?? 0);
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
-  $('#baseBar').style.width = pct(baseExp ?? 0, baseExpMax ?? 0);
-  $('#jobBar').style.width = pct(jobExp ?? 0, jobExpMax ?? 0);
+  $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
+  $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
 }
-
-function expProgressText(current, required) {
+function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
+  if (maxed) return 'MAX';
   if (!(required > 0)) return `${current.toLocaleString()} EXP · 同步中`;
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(1)}%`;
 }
-function expProgressDetail(current, required) {
+function expProgressDetail(current, required, maxed = false) {
   if (!finiteNumber(current)) return '經驗資料未同步';
+  if (maxed) return '已達最高等級';
   if (!(required > 0)) return '需求經驗同步中';
   const progress = Math.min(100, Math.max(0, (current / required) * 100));
   const remaining = Math.max(0, required - current);
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(2)}% · 尚差 ${remaining.toLocaleString()}`;
 }
-
 function setCharacter(c, derived) {
   if (!c) return;
   currentCharacterName = c.name;
@@ -10331,8 +10331,12 @@ function chatChannelHint(channel) {
 // Native PA command and is read back from Native-confirmed receipts; other
 // channels, emotion and voice stay closed until they have the same proof.
 function chatCapabilityReady(channel = currentChatSendChannel) {
-  const text = chatCapabilities?.publicText;
-  return channel === 'public' && text?.outbound === true && text?.inbound === true;
+  const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
+  return text?.outbound === true && text?.inbound === true;
+}
+// G8L-238: sendable channels without a capability key are labelled 尚未開放.
+function chatChannelUnwired(channel, definition = chatChannelDefs[channel]) {
+  return Boolean(definition) && channel !== 'all' && !definition.readonly && !definition.capability;
 }
 const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
@@ -10366,9 +10370,9 @@ function applyChatReadiness(ready, status = null) {
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
   else if (chatTransportReady && chatPrerequisitesMet())
-    $('#chatStatus').textContent = currentChatSendChannel === 'public'
-      ? chatErrorText(chatCapabilities?.publicText?.reason)
-      : '此頻道尚未開放，請改用一般頻道';
+    $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
+      ? '此頻道尚未開放，請改用一般頻道'
+      : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
 }
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];
@@ -10378,7 +10382,9 @@ function selectChatSendChannel(channel) {
   show($('#chatRecipientRow'), Boolean(definition.target));
   const input = $('#chatInput');
   applyChatReadiness(chatTransportReady);
-  input.placeholder = definition.target
+  input.placeholder = chatChannelUnwired(channel)
+    ? '此頻道尚未開放'
+    : definition.target
     ? '輸入密語內容'
     : `輸入${definition.label}訊息`;
   if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
@@ -10408,6 +10414,11 @@ function renderChatChannelSettings() {
   applyChatFilter();
 }
 renderChatChannelSettings();
+document.querySelectorAll('#chatChannels [data-chat-channel], #chatSendChannel option').forEach((node) => {
+  if (!chatChannelUnwired(node.dataset.chatChannel ?? node.value)) return;
+  node.title = '此頻道尚未開放';
+  node.append(node.tagName === 'OPTION' ? '（尚未開放）' : Object.assign(document.createElement('small'), { textContent: '尚未開放' }));
+});
 if (!visibleChatChannels.has(currentChatChannel))
   currentChatChannel = [...visibleChatChannels][0];
 $('#chatFilterToggle').onclick = () => {

@@ -28,6 +28,18 @@ test('canonical registry is valid and every path exists', () => {
   assert.deepEqual(validateRegistry(registry), []);
 });
 
+test('registry command paths must exist or be declared unavailable', () => {
+  const broken = structuredClone(registry);
+  broken.tools[0].command += ' scripts/definitely-missing-g8l192.mjs';
+  assert.match(validateRegistry(broken).join('\n'), /command path not found scripts\/definitely-missing-g8l192\.mjs/);
+  broken.tools[0].unavailablePaths = ['scripts/definitely-missing-g8l192.mjs'];
+  assert.match(validateRegistry(broken).join('\n'), /requires unavailableReason/);
+  broken.tools[0].unavailableReason = 'fixture';
+  assert.deepEqual(validateRegistry(broken), []);
+  broken.tools[0].unavailablePaths.push('scripts/check-debug-tool-evidence.mjs');
+  assert.match(validateRegistry(broken).join('\n'), /now exists, remove it/);
+});
+
 test('registry rejects duplicate ids, unknown layers and CLOSED gap without closedBy', () => {
   const broken = structuredClone(registry);
   broken.tools.push({ ...broken.tools[0] });
