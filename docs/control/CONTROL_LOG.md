@@ -1,3 +1,8 @@
+## 2026-10-15T23:00:55.910+08:00 | G8L-211 | START g176-resume2-run (#176 tests on merge d1ebc6f8)
+- G8L-211: START g176-resume2-run. Resumes #176 after g176-conflict-run (8d63e735 resume) finished the normal merge of origin/main into fix/G8L-211-log-confirm-order as local commit d1ebc6f8 (not pushed). This run: affected tests + Web suite + lint on d1ebc6f8, minimal fix commits only if caused by branch/merge. Then separate fresh claude-sonnet-5-5 medium review must be CLEAN, then PUSH START and normal push to PR #176. No rebase, no force, no main push, no deploy/prod/DB.
+- Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe, hidden. Window count before launch: codex.exe 3 (cap 5). Start time: 2026-10-15T23:00:55.910+08:00 (Asia/Taipei).
+- Run: C:\Users\Administrator\.codex\worktrees\g176-resume2-run ; repo E:/codex-task-data/g211-log-confirm-order/repo
+
 ## 2026-10-15T22:59:55.682+08:00 | G8L-112 | START g187-review Web PR #187 fresh review
 
 G8L-112: START g187-review。Web PR #187 head 09160772 全新上下文審查（4 個測試檔修正是否對根因、無削弱斷言、g95 pin 驗證、messages SKIP 行為）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Claude Code CLI hidden WMI strict-mcp-config。Start time: 2026-10-15T22:59:55.682+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不連 prod DB、不讀 conf/憑證、不打 8788//api/health。
