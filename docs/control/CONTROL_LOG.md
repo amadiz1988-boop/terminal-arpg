@@ -1,3 +1,8 @@
+## 2026-10-15T18:50:36.872+08:00 | G8L-112 | START g-zeny-idle-investigate3-run (relaunch of g-zeny-idle-investigate2-run, read-only, 專案管家 18:48): source of test chars Zeny change (char 150119 17:45-18:05) and why persistent_life_event has no AFK/supply events after 14:29 today. MariaDB root SELECT only with time-range filters via run-folder wrapper root-select.ps1 (rejects non-SELECT); no secrets.json; no writes.
+- Run: g-zeny-idle-investigate3-run PID 47512 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate3-run. Never Start-Process.
+- Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); --add-dir prod ro-stack + g255-backup-1045-run (read); Bash allowed only for root-select.ps1. Started 2026-10-15T18:50:36.872+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:50:06.941+08:00 | G8L-112 | CORRECTION g-zeny-idle-investigate2-run: the run (pid 45992) exited 18:38:27 without DB evidence; every read-db.ps1 call was refused as requiring approval, so only code-side ranked candidates are in its RESULT.md, no root cause. Per 專案管家 18:48, relaunching as g-zeny-idle-investigate3-run with MariaDB root SELECT-only access.
 - Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
 
