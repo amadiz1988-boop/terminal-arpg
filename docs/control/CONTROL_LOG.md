@@ -1,3 +1,14 @@
+## 2026-10-15 10:54:54 UTC+8 | G8L-231 | g231-downtime-run START 推送精確來源 head
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g231-downtime-run。依本run launch-v162.ps1核對，服務端模型未另量測。
+分支fix/G8L-231-map-downtime；已提交／測試完整head=fb9c336e4c0a1e74e767cce4e9a4aeacc722a9a9，基準main=75e17d4dbb116131b025251a21f8e8a9d24e32e9。產品尚未push／開PR；本START自身commit/push及Linear同步尚未執行。
+來源修正6檔71新增12刪除：MAP_READY增查同一map PID當下的Established loopback char連線，沿用新PID／世代／成功日誌／listener、IgnoreNew等Ready後Start、單一子程序退出、優雅停止與Administrator／S4U。卡片允許的Ready替代方案保留；不加第二套loop/stop-file。
+完整本機CI：main/head共同13項全exit0，main另npm ci成功；Player63、gacha31 PASS/1 SKIP、KRM650 PASS/2 SKIP、unit225、map58→68、console12；新失敗0。Windows Node24.12.0／npm11.6.2，同一lock/deps與worker2；ci-summary.json及每列raw report綁定上述SHA，tracked tree無drift。先前START估計項數修正為共同13項加一次安裝。
+Before斷線fixture仍回char_connected:true，After同fixture拒絕ready。施工兩次fixture失敗（telemetry把timeout字樣誤判、成功案例60ms超時）已修正並留原始log；正向fixture1秒、負向60ms及正式30秒設定維持。實際6檔83行差異，在範圍卡內。
+最初START control-log622a4ffe821c222a1d9a74f579c92d8e3c2bf787及Linear9ba1bd4d-81d4-4425-9e35-34fdafa54dc9已雙同步並同文讀回。開PR前Web open PR4張，小於10；全專案active branch數未確認。
+下一步：本START置頂普通push/readback與Linear同文讀回後，只普通push此head、開新PR、fresh-context exact-head獨立review；CLEAN後MERGE START雙同步並停READY_TO_MERGE，由專案管家用連接器合併。本run禁止merge、main直推與force。
+PRODUCTION_TOUCHED=NO；部署／正式程序／排程／DB／埠／exe／設定／runtime-sentinel皆未讀寫或操作，Native build未執行；不讀秘密／server conf、不kill他run程序。實機換exe、當下連線查詢耗時與30秒驗收NOT_RUN／NOT_MEASURED；歷史15.4秒為未換exe留言。無遊戲內容／數值決策。證據及RESULT留本run，所有自啟CI hidden並自然退出。
+
 ## 2026-10-15T10:54:48+08:00 MERGE START G8L-218 Web PR #118 (terminal-arpg), head bd8b830d8032fa5ecb170630521e660e8d440a0b, base abcd4556 (main now 75e17d4d). Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-218-clear-stale-lock (ro-stack.ps1 clear-stale-lock). Author: claude-sonnet-5-5 medium. Review: fresh context claude-sonnet-5-5 medium, VERDICT CLEAN (3 Low). Local CI: test-clear-stale-lock 6/6, test-restart-map 58, test-map-console-mock 12, vitest 226 PASS, oxlint PASS, tsc PASS, structure budget PASS; GitHub CI not executed.
 - Deliberately open together with the G8L-201 PR #119 MERGE START; 專案管家 merges sequentially: #119 first, then #118.
