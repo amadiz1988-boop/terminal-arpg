@@ -1,3 +1,9 @@
+## 2026-10-15T13:03:15+08:00 START G8L-239 表情（emotes）併入全服聊天卡，不另開卡
+- Branch: Web feat/G8L-239-emotes（off main e83ee277）。依專案管家 13:01 指示：聊天窗表情功能併入 G8L-239。
+- Coder: claude-opus-5-5 medium（新 UI 設計，隱藏 WMI 窗口）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 合計最多 5 個。
+- 表情清單只用 repo／rAthena 既有資料（emotion 常數），不自訂遊戲數值；沒有來源的列為待決問題。功能預設關閉，Native 實測 NOT_RUN（等 runtime-sentinel 移除後 prod is_test 實測）。
+- PR 等有空位再開；Native 端隨 239 Native PR（順序 245→239→241→251→244）。不合併、不部署、不 force push、不推 main。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:02:31 UTC+8 | G8L-231 | 原始碼效能修正 RESULT READY_TO_MERGE
 
 執行者 g231-perf-run；獨立 codex exec 命令列 model=gpt-6.1-sol effort=ultra cli-0.162.1，serena 關閉；最終 fresh-context thread 01a13ded-06cd-7703-ae91-aab51e5787e9。
