@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   createControllerStatus,
+  createLiveStatusView,
 } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const root = join(fileURLToPath(new URL('..', import.meta.url)));
@@ -126,7 +127,59 @@ assert.match(
 );
 assert.match(webCanarySource, /farmRunning === null/);
 assert.match(webCanarySource, /farmRunning === true/);
-assert.match(appSource, /state\.running\s*\?\s*'掛機中'\s*:\s*'已停止'/s);
+// G8L-273: the title-bar status is exactly 掛機中 / 補給中 / 待機中 and every writer goes through afkStatusLabel.
+assert.equal((appSource.match(/\$\('#status'\)\.textContent = afkStatusLabel\(/g) ?? []).length, 2);
+assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|任務進行中)/);
+{
+  const fnSrc = appSource.slice(
+    appSource.indexOf('const afkStatusSupplyPhases'),
+    appSource.indexOf('function setSupplyCycle'),
+  );
+  const afkStatusLabel = new Function(`${fnSrc}; return afkStatusLabel;`)();
+  const st = (running, runtimePhase, stage) => ({ running, derived: { runtimePhase, supplyCycle: { stage } } });
+  assert.equal(afkStatusLabel(st(false, 'AUTO_FARM')), '待機中');
+  assert.equal(afkStatusLabel(st(true, 'IDLE', 'mapRoute'), true), '待機中');
+  assert.equal(afkStatusLabel(st(true, 'AUTO_FARM')), '掛機中');
+  assert.equal(afkStatusLabel({ running: true }), '掛機中');
+  for (const phase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM'])
+    assert.equal(afkStatusLabel(st(true, phase)), '補給中');
+  for (const stage of ['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'])
+    assert.equal(afkStatusLabel(st(true, undefined, stage)), '補給中');
+  assert.equal(afkStatusLabel(st(true, 'AUTO_FARM', 'mapRoute')), '掛機中');
+  assert.equal(afkStatusLabel(st(true, undefined, 'route')), '掛機中');
+  // supplyPhase (projected by /api/state derived) wins over the collapsed IDLE runtimePhase.
+  const sp = (supplyPhase, extra = {}) => ({ running: true, derived: { runtimePhase: 'IDLE', supplyPhase, ...extra } });
+  for (const p of ['INVENTORY_MAINTENANCE', 'SUPPLY_HOME_REQUIRED', 'DEATH_TOWN_MAINTENANCE', 'SUPPLY'])
+    assert.equal(afkStatusLabel(sp(p)), '補給中');
+  assert.equal(afkStatusLabel(sp(null)), '掛機中');
+  // Town fly / 回世界樹 / butterfly wing: the server stops the farm first (stop_farm, then
+  // world_map_teleport), so running=false and the character idles in town/hub -> standby.
+  for (const map of ['g8l_hub', 'prontera', 'payon'])
+    assert.equal(afkStatusLabel({ running: false, derived: { runtimePhase: 'IDLE', supplyPhase: null, map } }), '待機中');
+  // A real supply phase in the hub (the supply cycle routes through it) is never standby.
+  assert.equal(afkStatusLabel(sp('SUPPLY', { map: 'g8l_hub' })), '補給中');
+  // Rainbow-bridge AFK map pick: running + AUTO_FARM -> 掛機中.
+  assert.equal(afkStatusLabel({ running: true, derived: { runtimePhase: 'AUTO_FARM', supplyPhase: null, map: 'prt_fild08' } }), '掛機中');
+  // 玩家狩獵 (#start): enabled whenever the farm is stopped and no task runs, disabled while farming.
+  assert.match(appSource, /\$\('#start'\)\.disabled = activeTask \|\| state\.running;/);
+  assert.match(appSource, /\$\('#start'\)\.disabled = Boolean\(state\.running\);/);
+  const startDisabled = (state, activeTask = false) => activeTask || state.running;
+  for (const map of ['g8l_hub', 'prontera'])
+    assert.equal(startDisabled({ running: false, derived: { map } }), false);
+  assert.equal(startDisabled({ running: true, derived: { runtimePhase: 'AUTO_FARM' } }), true);
+  // Server flow: a town-kind teleport from AUTO_FARM issues stop_farm first and never restarts the farm.
+  assert.match(dashboardSource, /mode === 'AUTO_FARM'\s+\? await queueOwnershipCommand\(account, charId,\s+\{ action: 'stop_farm'/);
+  assert.match(dashboardSource, /if \(pending\.kind === 'town'\) \{\s+pendingRelocations\.delete\(charId\);/);
+  // Server: the live view carries the real supplyPhase and /api/state derived copies it.
+  const view = (runtimePhase) => createLiveStatusView({ resident: true, ageMs: 100, runtimePhase });
+  assert.equal(view('INVENTORY_MAINTENANCE').phase, 'IDLE');
+  assert.equal(view('INVENTORY_MAINTENANCE').supplyPhase, 'INVENTORY_MAINTENANCE');
+  assert.equal(view('AUTO_FARM').supplyPhase, null);
+  assert.match(
+    dashboardSource,
+    /runtimePhase: live\.phase,\s+supplyPhase: live\.supplyPhase \?\? null,\s+supplyItemId: live\.supplyItemId,\s+supplyItemAmount: live\.supplyItemAmount,\s+\};\s+\}\s+\/\/ -{10}/,
+  );
+}
 // G8L-270: the player Web never polls the controller route; status comes from /api/state only.
 assert.doesNotMatch(appSource, /syncControllerStatus|applyControllerUi|\/controller\b|canaryPanel|canaryClaim/);
 assert.equal(stoppedUi.statusLabel === '已停止' && runningUi.statusLabel === '自動戰鬥中', true);

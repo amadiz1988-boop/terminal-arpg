@@ -2714,6 +2714,7 @@ async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
     source: LIVE_STATUS_SOURCE,
     liveSource: LIVE_STATUS_SOURCE,
     runtimePhase: live.phase,
+    supplyPhase: live.supplyPhase ?? null,
     supplyItemId: live.supplyItemId,
     supplyItemAmount: live.supplyItemAmount,
   };
