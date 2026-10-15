@@ -1,3 +1,9 @@
+## 2026-10-15T19:31:26.8871842+08:00 | G8L-257 | PUSH START open Native provenance PR
+- Open one Native PR: feat/G8L-257-native-232-align -> main. Remote head verified 6eb1885e88b1895c2306e0208b5d21854085123b; remote main unchanged e57b8b821020d3878d73a7e99256c5f32b7dc96b. Normal branch push completed after PUSH START ffb1e38c and identical Linear 650c77a1-8a71-49dc-96a6-1139645213b1.
+- Latest DECISIONS excludes additional G211 picks. Four G232 -x provenance commits only; all implementations already in main PR18, zero file diff and identical tree. G197/integration merge excluded. PR body states these facts; do not add product changes to manufacture a diff. GitHub zero-diff PR acceptance is the remaining check.
+- Full solution Release x64 and final exact-head build/notification PASS; offline G232/PA187/service160/abuse130/socket-timer/isolated UDP PASS. Fresh hidden Claude Code claude-sonnet-5-5 medium CLEAN exact head; author launcher gpt-6.1-sol ultra.
+- NO PR merge, main/force push, rebase, production writes, deploy, restart or real DB access. Report PR number immediately if accepted, or exact API rejection if refused; write RESULT.md and stop. Identical Linear text follows before PR creation.
+
 ## 2026-10-15T19:31:04.888+08:00 | G8L-171 | DEPLOY RESULT G8L171-costume-20261015-C: SUCCESS (6 costume machines unlocked; graceful map restart, dashboard untouched)
 - G8L-171: DEPLOY RESULT. Closes DEPLOY START clog b91fa803 / Linear 5cf51090 (19:20:13.794). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:31:04.888+08:00. main unfrozen.
 - Backup confirmed before swap: prev\.local\ro-stack\rathena\conf\gacha_policy.json = 23BDD04B.
