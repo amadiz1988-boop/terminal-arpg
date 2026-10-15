@@ -1,3 +1,7 @@
+## 2026-10-16T02:51:24.526+08:00 | G8L-222 | MERGE RESULT PR #14 → main f798607a
+
+G8L-222: MERGE RESULT：Native PR #14 已 squash 合併入 main，合併 commit f798607ad623baaeca3cb0ee0167227eceacdd99（head 鎖定 7e70003）。未部署。Time: 2026-10-16T02:51:24.526+08:00 (Asia/Taipei)
+
 ## 2026-10-16T02:50:51.463+08:00 | G8L-222 | MERGE START Native PR #14 head 7e70003
 
 G8L-222: MERGE START：Native PR #14（feat/G8L-222-supply-weight-native → main）head 7e70003e462947a5f9c84d148b6abe149f2cb6e5。依據：merge main 10199a1（#9）後本機 Rebuild+tests CLEAN（g112 273/0、g222 100/0、stuck/storage/total-oracle 0）；使用者 08:49 授權以本機 CI 代替。無未結 MERGE START（#8 MERGE RESULT 4d98d9db 已結）。用 cursor-github merge_pull_request（sha 鎖定）。不部署。Time: 2026-10-16T02:50:51.463+08:00 (Asia/Taipei)
