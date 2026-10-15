@@ -1,3 +1,9 @@
+## 2026-10-15T22:52:56.8864485+08:00 | G8L-269 | REVIEW RESULT CLEAN round 2 fb0f06a8
+
+G8L-269: REVIEW RESULT CLEAN round 2 V3B minimap head fb0f06a83b22584f663e3bfe162f349f19699bf8 (closes REVIEW START fb41c6ea). claude-sonnet-5-5 medium: all round-1 findings fixed/addressed; new: 3 MINOR (first paint after image load may use stale width, explicit imageSmoothingEnabled=true on other maps, reviewer could not run G95 pin check) + 1 NIT (png ?v token). Local CI after merge of origin/main 4a80f91d: test-world-tree-minimap PASS, test-first-load PASS, gacha/debug-evidence/structure-budget/exp/scenario/source-policy PASS; vitest player-tooling 2 failed and test-krm-release-preservation 4 failed — identical on origin/main 4a80f91d (pre-existing; new krm test passes). Full text: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run\review2.json.
+
+Time: 2026-10-15T22:52:56.8864485+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:52:34.917+08:00 | G8L-171 | START g177-fix3 Web PR #177 N-A/N-B fix
 
 G8L-171: START g177-fix3。Web PR #177 branch feat/G8L-171-exchange-ios-c head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653。修 review3 (NOTE d3f9dfe6) N-A MEDIUM（確認框開啟時快照 picks、.iosx-main inert）與 N-B LOW（對話框開啟時 document 層 Esc）。加測試、跑 test-gacha-*。worktree E:\codex-work\g171-exui。不 merge、不 force、不推 main、不讀 prod。
