@@ -1,3 +1,7 @@
+## 2026-10-16T03:57:47.843+08:00 | G8L-257 | DEPLOY RESULT G8L257-gacha201-20261016-035507 PR #201 static 4 files live
+
+G8L-257: DEPLOY RESULT G8L257-gacha201-20261016-035507（DEPLOY START cf335540）：4 靜態檔自 main 81381398 整檔上線（不重啟）。雜湊（SHA256 前 8）prod＝local:8788＝https://play.g8land.com＝main：app.js AED137DB；poc/gacha-v1/app.js 8E4D41FE；poc/gacha-v1/styles.css E249EAA2；world-tree-return.mjs CD98DDC1。備份 E:\codex-task-data\deploys\G8L257-gacha201-20261016-035507\prev。部署時 prod 已與 main 同雜湊（idempotent overwrite）。未部署 #202 dashboard.mjs、未重啟。Time: 2026-10-16T03:57:47.843+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:57:44.031+08:00 | G8L-257 | DEPLOY RESULT sysmsg-table
 
 G8L-257: DEPLOY RESULT sysmsg-table。03:57:34 用 rathena_local 套用 upgrade_20261015_system_message.sql，exit=0；persistent_agent_system_message 已建立（InnoDB, 0 rows），未動任何既有表、未重啟。map stderr 此錯誤共 5 次，皆在 map/char 每次重連做 schema 檢查時，最後一次 03:40:06，之後未再出現。注意：map 18904 只在 char 重連/重啟時重查 schema，所以廣播複製到 Web 要等下次 char 重連或 D2 重啟才啟用。Time: 2026-10-16T03:57:44.031+08:00 (Asia/Taipei)
