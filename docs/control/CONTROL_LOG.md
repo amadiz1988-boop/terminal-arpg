@@ -1,3 +1,7 @@
+## 2026-10-16T01:31:22.207+08:00 | G8L-211 | START g211-notify-web-review4 fresh Codex review of feat/G8L-211-notify-web fd52b85b
+
+- G8L-211: START g211-notify-web-review4. Per user ruling 01:21/01:27 reviews run in Codex. Fresh-context review of feat/G8L-211-notify-web head fd52b85b (fix3 = PING/PONG watchdog + gone + 4 LOW; fix4 = review3 safety-net grace on hp/sp/zeny/weight, native full bypasses throttle, overlay reset on logout; fixes by hidden claude-sonnet-5-5 medium). Pushed fast-forward f9bcadaa and fd52b85b under PUSH START 47bef2b5. review3 (claude-sonnet-5-5 medium, finished before the ruling) was CHANGES_REQUESTED 1M/2L, all fixed in fix4. Model: gpt-6.1-sol (Codex Sol 6.1). Effort: ultra. Fresh context=yes. Hidden window. Start time: 2026-10-16T01:31:22.207+08:00 (Asia/Taipei). Read-only review; no prod dirs/DB/conf/credentials, no 8788 or /api/health, no push/PR/merge/deploy.
+
 ## 2026-10-16T01:30:36.542+08:00 | G8L-222 | START fx2-native-14 fix re-review finding Native #14
 
 G8L-222: START fx2-native-14。複審 rr-native-14 VERDICT: CHANGES_REQUESTED：MAJOR persistent_agent.cpp:6815 部分購買豁免未寫入持久 receipt，ARRIVED_PAID 後重啟於 :7958 被拒（SUPPLY_RESTART_RETRY_REQUIRED）。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，workspace-write，隱藏視窗修正並補恢復路徑測試。不 merge。 Time: 2026-10-16T01:30:36.542+08:00 (Asia/Taipei)。
