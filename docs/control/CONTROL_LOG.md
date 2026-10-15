@@ -1,3 +1,7 @@
+## 2026-10-15T17:21:25+08:00 | G8L-269 | PUSH START fix/G8L-269-red-dress-mobile-face head a1b4ac48
+- 推送新分支（非 main、非 force），之後開小 PR。自 origin/main d389743f。5 檔 +9/-6：game-glass.css 手機區塊改用 --theme-art-y-phone／--theme-art-h-phone（預設沿用原值），紅洋裝手機設 right -22vw／top 15vh／高 64vh；index.html 快取參數 -g269c；3 個測試同步。
+- node --test scripts/test-ui-theme.mjs scripts/test-game-glass-contract.mjs：21/21。截圖（390×844、DPR 3、觸控）：box /workspace/alice-theme/red-dress-mobile-face/phone.png；桌機改前改後逐像素相同（desktop.png／desktop-before.png）。複審待跑。
+
 ## 2026-10-15T17:18:41+08:00 | G8L-269 | START 手機版紅洋裝（妓神）臉完整露出
 - 來源：使用者 2026-10-15 17:1x（經 Claude Cli 管家轉達）：手機版紅洋裝只看到左眼，希望看到完整的臉；往右移、擋到一點頭髮沒關係。桌機不變。
 - 分支：fix/G8L-269-red-dress-mobile-face（自 origin/main d389743f）。範圍：只改 game-glass.css 的 max-width:720px 區塊（紅洋裝專屬變數），加 index.html 快取參數與測試同步。
