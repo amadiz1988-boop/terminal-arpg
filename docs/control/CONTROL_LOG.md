@@ -1,3 +1,6 @@
+## 2026-10-15T16:29:22+08:00 | G8L-262 | START native-build.ps1 入 Git（R1）
+依 R1 發佈工具須在 Git：E:\codex-task-data\g186-all\native-build.ps1 的 G8L-262 修正（預設建置整個 rAthena.sln、快取 process handle 回傳真實 MSBuild exit code、null 視為失敗、建立 log 目錄）目前只在本機。查 Web（terminal-arpg 全分支）與 Native（ghost-island-rathena HEAD）皆無既有 native-build.ps1，故新增於 Native repo tools/native-build/native-build.ps1（逐位元組同 g186-all 現行檔）。分支 fix/G8L-262-native-build-script 自 Native main 0daa112。審查 fresh context claude-sonnet-5-5 medium，提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署、不合併。
+
 ## 2026-10-15T16:29:00+08:00 | G8L-267 | MERGE RESULT PR #159 MERGED 3548b590
 收斂 MERGE START 0235b223 與 START 0db009a4。GitHub connector 驗證：PR #159（fix/G8L-267-hide-autonomy-afkstats）merged=true，merge commit 3548b5900c297058862526686abed36bcf54f3f7，merged_at 2026-10-15T16:28:22+08:00，head f6bd2df6，2 commits、3 檔（app.js、index.html、styles.css）+21/-2。由專案管家合併。接續單項部署（patch prod 自身副本）。
 
