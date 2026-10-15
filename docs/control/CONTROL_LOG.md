@@ -1,3 +1,7 @@
+## 2026-10-15T23:57:49.504+08:00 | G8L-211 | NOTE notify branches hung on G8L-211 (approved exception)
+
+G8L-211: NOTE。專案管家核准例外：主動通知分支（Native #50 feat/G8L-211-pa-notify、Web g211-notify-web，Claude 負責）因無法開新卡，掛在 G8L-211 底下。 Time: 2026-10-15T23:57:49.504+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:57:40.230+08:00 | G8L-211 | NOTE close Web #189 (scenario moved to #187)
 
 G8L-211: NOTE。#189（codex/g8l-211-skill-accept-scenario head 9b36fcce）的 ops/ro-stack/tests/prod-accept/scenarios/skill-point.json 已原樣移入 #187 分支 fix/G8L-112-admission-test（commit f3a65fde，PUSH START clog 6ecf2df5）；#189 以 comment 指向 #187 後關閉，不合併。 Time: 2026-10-15T23:57:40.230+08:00 (Asia/Taipei)。
