@@ -1,3 +1,15 @@
+## 2026-10-15T16:06:28+08:00 | G8L-263 | MERGE START g263-ammo-weight-run (source PR; waiting for steward)
+
+PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/39 已建立；回讀 OPEN、mergedAt=null、MERGEABLE，base main=e0469db126bfed91d8029513d68ff754c60b62da，head=f05486774e3e6a557a79e9aa741cb184675717ab，branch=fix/G8L-263-ammo-weight，1 個 commit、2 檔 +134/-0。產品分支普通 push 僅 1 次，遠端 HEAD 與審查 SHA 相同，工作樹乾淨。線上 mergeStateStatus=UNSTABLE，online CI 非本卡 gate，未等待 CI 或聲稱 CI 通過。
+
+PUSH START 已依 clog -> Linear -> 產品 push -> 開 PR 的順序完成；clog=fd915985c0133a6959ec66f93d9c67a4b32abf17，Linear comment=dd363168-2437-4227-abf3-2f63669b6300。PUSH START 只頂端新增 10 行，既有正文 bytes 保留，新段 LF-only。
+
+資料只在 db/import/item_db.yml 為 Arrow 27、Bullet 22、Grenade 10 共 59 IDs 加 Weight: 0，包含 1200000；Shell 無資料列，沒有填補不存在 ID。既有 60000/19982 與所有其他物品欄位保留；601/602 不在此版 GitHub main，沿用 Id/Weight-only 格式且沒有擴充其他物品。延伸既有 test-gacha-offline.py，11/11 PASS；新測試 RED -> GREEN，10 份 item YAML parse PASS、Renewal 29357 物品有效資料比對 PASS、git diff --check PASS。
+
+fresh-context Claude Code claude-sonnet-5-5 medium，session=a654463c-4b9e-49ff-a941-b5a5d51cfec9，exit0、modelUsage 僅 Sonnet、VERDICT CLEAN，核對同一完整 HEAD，另重跑 11 項測試 PASS。findings 2 項均 NO_FIX：PreRenewal 缺少的 Renewal 專屬 ID 依現有 loader 略過，該模式 runtime 未驗收；註解縮排屬版面且 YAML 解析正常。無待修範圍內功能缺陷。
+
+本條僅待管家合併的交接紀錄，本窗不執行 merge。下一步本條 clog 推送成功後原文 Linear、寫本 run RESULT.md（精確全部 ID、所有 clog commit 與 Linear comment IDs、未做事項）並停止。不部署、不寫正式檔案或 DB、不重啟服務、不改 GM/帳號、不讀秘密值、不 kill 程序。LIVE_ACCEPTANCE/BROWSER=NOT_RUN；無正式環境變更。
+
 ## 2026-10-15T16:06:13+08:00 RESULT G8L-257: G1 stage BLOCKED_CONFLICT
 - Runner: g257-sync-run; launch model=gpt-6.1-sol effort=ultra (launch-v162.ps1). START 8a6c7bc2bb8af6ec00f03462ea86e92828e6317a; Linear START c8ccff24-8163-426e-b209-8f8a5ab36d98. START 原文未列 model，此處依可核實 launch 參數補記，未改舊紀錄。
 - 範圍：G1 World Tree return，#69 8c661975ce794eed8ef4c464c2c4b282d1aa1113、#111 c4b3ce8c80d688ffb353386984ab22ac5e746d6c，第一父差異。分支 chore/G8L-257-g1-static-stage，基線 ae2c0812531bcd3312b1ce85ec4495ea2fff37e7，wt 乾淨，無產品修改或任務 commit，未 push 產品分支；全專案進行中分支數未盤點。
