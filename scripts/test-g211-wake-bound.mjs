@@ -5,11 +5,11 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200 }) {
+function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200, fastReloadsPerSecond }) {
   const loads = new Map();
   const frames = new Map();
   const broker = new StateSseBroker({
-    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs, maximumConcurrentLoads: 8,
+    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs, maximumConcurrentLoads: 8, ...(fastReloadsPerSecond ? { fastReloadsPerSecond } : {}),
     loadState: async (viewer) => {
       loads.set(viewer.characterId, (loads.get(viewer.characterId) ?? 0) + 1);
       await sleep(loadMs);
@@ -74,5 +74,22 @@ test('more than 8 viewers under dense wakes: every viewer is served (waiting que
   const counts = Array.from({ length: 12 }, (_, i) => (loads.get(i + 1) ?? 0) - (baseline.get(i + 1) ?? 0));
   console.log('FAIRNESS loads per viewer', JSON.stringify(counts));
   for (let i = 0; i < 12; i += 1) assert.ok(counts[i] >= 3, `viewer ${i + 1} reloaded ${counts[i]} times`);
+  close();
+});
+
+test('41 viewers whose state changes on every load x 5 identity-free wakes/s: total reload rate stays near baseline + the fast budget', { timeout: 30_000 }, async () => {
+  let n = 0;
+  const { broker, loads, close } = rig({ viewers: 41, loadMs: 10, stateOf: () => (n += 1) });
+  await sleep(300);
+  const baseline = new Map(loads);
+  const total = () => [...loads.values()].reduce((a, b) => a + b, 0) - [...baseline.values()].reduce((a, b) => a + b, 0);
+  const start = Date.now();
+  const wakes = setInterval(() => broker.wake(), 200);
+  await sleep(4000);
+  clearInterval(wakes);
+  const elapsed = (Date.now() - start) / 1000;
+  const perSecond = total() / elapsed;
+  console.log('WAKE-BOUND all-changing', JSON.stringify({ elapsed, perSecond: Math.round(perSecond) }));
+  assert.ok(perSecond < 60, `reload rate ${perSecond}/s must stay near 41/s baseline + 10/s budget`);
   close();
 });

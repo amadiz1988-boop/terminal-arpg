@@ -112,6 +112,7 @@ export class StateSseBroker {
     takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
     wakeLoadIntervalMs = 200,
+    fastReloadsPerSecond = 10,
     trace = false,
     maximumConcurrentLoads = 8,
     loadTimeoutMs = 10_000,
@@ -147,6 +148,10 @@ export class StateSseBroker {
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
     this.expectedWakes = new Map();
+    // Global budget for identity-free fast reloads (token bucket); hinted viewers bypass it.
+    this.fastReloadsPerSecond = fastReloadsPerSecond;
+    this.fastTokens = fastReloadsPerSecond;
+    this.fastTokensAt = clock();
     // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
     this.trace = trace;
     this.latency = new Map();
@@ -634,6 +639,16 @@ export class StateSseBroker {
     return Boolean(viewer.wakeAt) && (viewer.wakeHint || !viewer.wakeQuiet);
   }
 
+  // Identity-free wakes cannot tell whose state changed, so viewers that keep changing share a global fast-reload budget.
+  takeFastToken() {
+    const now = this.clock();
+    this.fastTokens = Math.min(this.fastReloadsPerSecond, this.fastTokens + (now - this.fastTokensAt) * this.fastReloadsPerSecond / 1000);
+    this.fastTokensAt = now;
+    if (this.fastTokens < 1) return false;
+    this.fastTokens -= 1;
+    return true;
+  }
+
   loadIntervalFor(viewer) {
     return this.fastWake(viewer) ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
   }
@@ -642,7 +657,10 @@ export class StateSseBroker {
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
+    let wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
+    if (wait <= 0 && this.activeLoads < this.maximumConcurrentLoads && !viewer.wakeHint && this.clock() - viewer.lastLoadAt < this.minimumLoadIntervalMs && !this.takeFastToken()) {
+      wait = viewer.lastLoadAt + this.minimumLoadIntervalMs - this.clock(); // over budget: fall back to the normal gap
+    }
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
