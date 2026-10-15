@@ -24,6 +24,8 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { installUnhandledRejectionLogging, nonOverlappingTask, startBackgroundInterval } from './dashboard-background.mjs';
+installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
@@ -955,6 +957,7 @@ const databasePool = createDashboardDatabase({
   poolSize: process.env.RO_DB_POOL_SIZE,
   queueLimit: process.env.RO_DB_QUEUE_LIMIT,
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
+  acquireTimeoutMs: process.env.RO_DB_ACQUIRE_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
 });
 
@@ -1414,8 +1417,7 @@ async function consumeQuestRuntimeCallbacks() {
     questCallbackPumpActive = false;
   }
 }
-const questCallbackTimer = setInterval(consumeQuestRuntimeCallbacks, 1_000);
-questCallbackTimer.unref();
+startBackgroundInterval(consumeQuestRuntimeCallbacks, 1_000, 'QUEST_CALLBACK_PUMP_FAILED');
 
 async function readQuestRuntimeForAccount(account) {
   try {
@@ -13314,38 +13316,26 @@ async function shutdownDashboard() {
   await databasePool.close();
   process.exit(0);
 }
-process.once('SIGTERM', () => void shutdownDashboard());
-process.once('SIGINT', () => void shutdownDashboard());
-dashboardServer.listen(port, host, async () => {
+const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
+process.once('SIGTERM', shutdownSafely);
+process.once('SIGINT', shutdownSafely);
+dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
   // W4 relocation coordinator runs in every mode: it only ever advances a Web
   // map selection that a SERVER_AGENT canary character actually made.
-  const relocationTimer = setInterval(() => {
-    void reconcilePersistedRelocations()
-      .then(() => reconcileRelocations())
-      .catch((error) => console.warn(`WEB_RELOCATION_RECOVERY_FAILED: ${error?.message ?? error}`));
-  }, 1000);
-  relocationTimer.unref();
-  const noviceOnboardingTimer = setInterval(() => {
-    void reconcileNoviceOnboarding().catch((error) =>
-      console.warn(`NOVICE_ONBOARDING_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  noviceOnboardingTimer.unref();
+  startBackgroundInterval(async () => {
+    await reconcilePersistedRelocations();
+    await reconcileRelocations();
+  }, 1000, 'WEB_RELOCATION_RECOVERY_FAILED');
+  startBackgroundInterval(reconcileNoviceOnboarding, 1000, 'NOVICE_ONBOARDING_RECONCILE_FAILED');
   // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
-  const directAutoFarmTimer = setInterval(() => {
+  startBackgroundInterval(async () => {
     if (isolatedTestMode) return;
-    void reconcileDirectAutoFarm().catch((error) =>
-      console.warn(`G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  directAutoFarmTimer.unref();
+    await reconcileDirectAutoFarm();
+  }, 1000, 'G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED');
   // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
   // relocation coordinator; runs in every non-isolated mode.
-  const deferredFarmTimer = setInterval(() => {
-    void reconcileDeferredFarmRestores();
-  }, 5000);
-  deferredFarmTimer.unref();
+  startBackgroundInterval(reconcileDeferredFarmRestores, 5000, 'DEFERRED_FARM_RESTORE_FAILED');
   if (isolatedTestMode) {
     if (!isApprovedIsolatedDatabaseName(databaseName))
       console.warn(
@@ -13360,9 +13350,7 @@ dashboardServer.listen(port, host, async () => {
     console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
     return;
   }
-  await restoreAutomationWorkers();
-  const automationRecoveryTimer = setInterval(() => {
-    void reconcileAutomationWorkers();
-  }, 30_000);
-  automationRecoveryTimer.unref();
+  // Register recovery even when initial discovery fails under pool pressure.
+  startBackgroundInterval(reconcileAutomationWorkers, 30_000, 'AUTOMATION_RECOVERY_FAILED');
+  void nonOverlappingTask(restoreAutomationWorkers, 'AUTOMATION_RESTORE_FAILED')();
 });

@@ -42,13 +42,15 @@ function Join-Path {param([string]$Path,[string]$ChildPath);Assert-Test ($ChildP
 function Write-Audit {param([string]$event,[string]$detail);$script:logs+=($event+':'+$detail)}
 function Start-Process {
  param([string]$FilePath,[string[]]$ArgumentList,[string]$WorkingDirectory,[string]$WindowStyle,[string]$RedirectStandardInput,[string]$RedirectStandardOutput,[string]$RedirectStandardError,[switch]$PassThru)
- $script:calls++;Assert-Test ($FilePath -ceq 'fixture-node' -and $ArgumentList.Count -eq 1 -and $ArgumentList[0] -ceq 'fixture-dashboard.mjs') 'original-command'
+ $script:calls++;Assert-Test ($FilePath -ceq 'fixture-node' -and $ArgumentList.Count -eq 1 -and $ArgumentList[0].Trim('"') -ceq 'fixture-dashboard.mjs') 'original-command'
  Assert-Test ($WorkingDirectory -ceq 'fixture-root' -and $WindowStyle -ceq 'Hidden' -and $PassThru) 'original-options'
  Assert-Test ($RedirectStandardInput -ceq 'fixture-in' -and $RedirectStandardOutput -ceq 'fixture-out' -and $RedirectStandardError -ceq 'fixture-err') 'original-redirection'
  $script:child=@{};foreach($key in ($oauthKeys+$otherKeys)){$script:child[$key]=[Environment]::GetEnvironmentVariable($key,'Process')}
  if($script:case.Fail){throw 'FIXTURE_LAUNCH_FAILED'};return [pscustomobject]@{Id=12345}
 }
 try{
+ function Resolve-AuctionAssetRoot {param($relativeRoot,$baseRoot);return $null}
+ $previousAuctionRoot=[Environment]::GetEnvironmentVariable('G8L_AUCTION_ASSET_ROOT','Process')
  $nodeExe='fixture-node';$scriptPath='fixture-dashboard.mjs';$projectRoot='fixture-root';$stdin='fixture-in';$stdout='fixture-out';$stderr='fixture-err';$index=0
  foreach($script:case in $cases){
   $script:supply=($index%2 -eq 0);$index++;$before=@{};$beforePresence=@{};$script:child=$null;$script:calls=0;$script:logs=@();$caught=$null
@@ -75,7 +77,7 @@ try{
 }finally{
  foreach($key in $oauthKeys){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}
  foreach($key in $otherKeys){if($null -eq $original[$key]){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}else{[Environment]::SetEnvironmentVariable($key,$original[$key],'Process')}}
- foreach($name in @('Test-Path','Get-Content','Import-PowerShellDataFile','Join-Path','Write-Audit','Start-Process')){Remove-Item -LiteralPath "Function:$name" -ErrorAction SilentlyContinue}
+ foreach($name in @('Test-Path','Get-Content','Import-PowerShellDataFile','Join-Path','Write-Audit','Start-Process','Resolve-AuctionAssetRoot')){Remove-Item -LiteralPath "Function:$name" -ErrorAction SilentlyContinue}
 }
 foreach($key in $oauthKeys){Assert-Test (-not (Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key))) ('cleanup-'+$key)}
 foreach($key in $otherKeys){Assert-Test ([Environment]::GetEnvironmentVariable($key,'Process') -ceq $original[$key]) ('cleanup-value-'+$key);Assert-Test ((Microsoft.PowerShell.Management\Test-Path -LiteralPath ('Env:'+$key)) -eq $originalPresence[$key]) ('cleanup-presence-'+$key)}
