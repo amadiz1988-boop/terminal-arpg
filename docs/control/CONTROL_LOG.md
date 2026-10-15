@@ -1,3 +1,6 @@
+## 2026-10-15 21:45:13 +08:00 START G8L-203 paperdoll go-live g203-paperdoll-run
+- model gpt-6.1-sol (v162 Codex, ultra), launched 2026-10-15 21:45:13 +08:00 Asia/Taipei. Port ONLY paperdoll size+shadow from Web #127 (a58e756 paperdoll-fit.js) / #134 (shadow under feet) / #138 (phone 1.7x) / #140 onto prod's current app.js, index.html, pet-companion.js, ro-asset-resolver.js; no pet display (pets stay hidden per G8L-271). Desktop 2x, phone 1.7x, shadow under feet. Branch fix/G8L-203-paperdoll-port; PUSH START before push; Web PR; Sonnet 5.5 medium review must be CLEAN; local CI. No merge, no deploy, no prod writes; no Web gacha files; no Native queue impact. Context: Claude clog 482497ff / NOTE d0592169.
+
 ## 2026-10-15T21:44:30.8193970+08:00 | G8L-171 | PUSH START g171-bugs-run
 
 G8L-171: PUSH START g171-bugs-run。Branch fix/G8L-171-gacha-bugs；head a1588d447297d5fbada57f22f5f7b36b019ec798；base 05ecaef9（origin/main）；Asia/Taipei 2026-10-15T21:44:30.8193970+08:00。
