@@ -467,10 +467,6 @@ export class StateSseBroker {
           this.log(`STATE_SSE_LATENCY ${JSON.stringify(Object.fromEntries([...this.latency].map(([hop, e]) => [hop, { n: e.n, avgMs: Math.round(e.sum / e.n), maxMs: Math.round(e.max) }])))}`);
           this.latency.clear();
         }
-        if (this.trace === true && this.latency.size) {
-          this.log(`STATE_SSE_LATENCY ${JSON.stringify(Object.fromEntries([...this.latency].map(([hop, e]) => [hop, { n: e.n, avgMs: Math.round(e.sum / e.n), maxMs: Math.round(e.max) }])))}`);
-          this.latency.clear();
-        }
         for (const viewer of [...this.viewers]) {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;

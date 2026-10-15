@@ -60,3 +60,21 @@ test('a resupply that the stream only reports through cycles.supply (no SUPPLY p
     assert.deepEqual(p.writes.map((w) => w.label), ['掛機中', '補給中', '掛機中']);
   } finally { await rig.close(); }
 });
+
+test('flash() before any show(): after the hold ends the label is not cleared to null/empty', () => {
+  let t = 0;
+  let pending = null;
+  const writes = [];
+  const hold = browserContext.StateDelta.createLabelHold({
+    now: () => t,
+    setTimer: (fn, ms) => { pending = { fn, at: t + ms }; return pending; },
+    clearTimer: () => { pending = null; },
+    write: (label) => writes.push(label),
+  });
+  hold.flash();
+  assert.deepEqual(writes, ['補給中']);
+  t += MIN_MS;
+  pending.fn();
+  assert.deepEqual(writes, ['補給中']);
+  assert.ok(writes.every((label) => label != null && label !== ''));
+});
