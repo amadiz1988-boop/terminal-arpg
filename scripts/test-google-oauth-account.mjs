@@ -44,7 +44,7 @@ test('identity uses the stable subject and filters avatars', async () => {
   const oauth = createGoogleOAuth({ clientId: 'a', clientSecret: 'b', redirectUri: env.GOOGLE_REDIRECT_URI, fetchImpl: async () => json({ sub: '' }) });
   await assert.rejects(oauth.fetchIdentity('t'), { message: 'google_identity_fetch_failed' });
 });
-test('login route redirects to Google with a secure HttpOnly flow cookie scoped to /auth/google', async () => {
+test('login route returns 303 to Google with a secure HttpOnly flow cookie scoped to /auth/google', async () => {
   const auth = createGoogleAccountAuth({ env, store: { createState: async () => {} } });
   const route = createGoogleRouteHandler({ auth, getAccount: async () => null, originAllowed: () => true });
   const res = response();
@@ -115,7 +115,7 @@ test('dashboard gates password self-registration and wires both providers', () =
   assert.match(source, /!request\.headers\['cf-ray'\] && !request\.headers\['cf-connecting-ip'\]/);
   assert.match(source, /if \(await googleRouteHandler\(url, request, response\)\) return;/);
   assert.match(source, /provisionAccount: provisionOAuthAccount,\n/);
-  assert.match(source, /ALTER TABLE web_oauth_state MODIFY intent ENUM\('LOGIN','LINK','REAUTH'\)/);
+  assert.match(source, /await ensureGuardedColumn\(sql, 'oauthIntent'\);/);
   assert.match(source, /characterAutonomy: characterAutonomyEligibility\(\{ google, discord \}\)/);
   assert.ok(source.includes("'帳號密碼註冊已關閉',"));
 });

@@ -224,9 +224,14 @@ const route = createDiscordRouteHandler({
 assert.equal(await route(new URL('http://127.0.0.1:8788/api/account/discord'), { method: 'GET', headers: {} }, response), true);
 assert.equal(response.statusCode, 200);
 
+assert.equal(await route(new URL('http://127.0.0.1:8788/auth/discord'), { method: 'GET', headers: { host: '127.0.0.1:8788' } }, response), true);
+assert.equal(response.statusCode, 303);
+assert.equal(new URL(response.headers.location).host, 'discord.com');
+assert.match(response.headers['set-cookie'], /^gi_discord_flow=/);
+
 console.log(JSON.stringify({
   result: 'DISCORD_OAUTH_ACCOUNT_LINKING_SOURCE_TEST_PASS',
-  checks: 11,
+  checks: 12,
   unknownLogin: 'rejected',
   replay: 'rejected',
   sessionRotation: 'verified',

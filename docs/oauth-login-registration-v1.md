@@ -26,11 +26,13 @@ Google 用戶端需在「已授權的重新導向 URI」登記上述網址，同
 
 | 路由 | 用途 |
 |---|---|
-| `GET /auth/{google,discord}` | 登入；首次登入建立帳號 |
+| `GET /auth/{google,discord}` | 以 HTTP 303 See Other 導向供應商授權頁；首次登入建立帳號 |
 | `GET /auth/{google,discord}/callback` | 回呼，回到 `/?google=…` 或 `/?discord=…` |
 | `POST /api/account/{provider}/link` | 已登入帳號綁定另一種方式 |
 | `POST /api/account/{provider}/reauth` | 刪除角色前重新驗證身分 |
 | `DELETE /api/account/{provider}` | 解除綁定；需保留另一種登入方式 |
+
+OAuth 開始流程的成功狀態固定為 303，`Location` 指向 Google 或 Discord 授權頁，並設定短效 flow cookie。驗收以 303、供應商網址與 flow cookie 為準。
 
 ## 資料
 

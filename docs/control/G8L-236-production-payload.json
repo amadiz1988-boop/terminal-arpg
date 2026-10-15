@@ -112,5 +112,5 @@
       "status": "ABSENT"
     }
   ],
-  "storage": "Exact deployed files are archived at storedPath; path is the original deployment-relative target. Active main files stay at the base version."
+  "storage": "Exact deployed files are archived at storedPath; path is the original deployment-relative target. production-item-drop-files.mjs routes the six active static URLs to these preserved bytes. Other URLs retain their current sources."
 }
