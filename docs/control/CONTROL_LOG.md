@@ -1,3 +1,8 @@
+## 2026-10-15T17:23:47.381+08:00 | G8L-231 | START restage map-launcher.ps1 from prod current copy 2f945ead (keep 211 PERSISTENT_AGENT_RESULT_WAKE_PORT) + 27b45e78, keep prod EOL; other 3 files re-verified; mock tests; Sonnet review; output READY_TO_SWAP. No prod writes.
+- Run: g231-restage-run PID 16124 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1. Per g231-stage-run DECISIONS 17:23:21.
+- Author model=gpt-6.1-sol effort=ultra; review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:47.381+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:23:19.692+08:00 | G8L-112 | START restage auction UI (manager approval 17:22): add prod service-entry-contract.mjs (AUCTION) + service-entry.mjs (AUCTION title) patched from prod copies; entry World Tree G8L_HubAuction only, no main-screen button, AFK stopped at World Tree; Sonnet review; output READY_TO_SWAP. No prod writes.
 - Run: g112-restage-run PID 52908 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:23:19.692+08:00.
