@@ -1,3 +1,12 @@
+## 2026-10-15 17:56:15 +08:00 | G8L-105 | START_RESTAGE2
+- 作者：gpt-6.1-sol effort ultra；本筆文件日誌：claude-sonnet-5-5 medium。任務 g105-restage2-run，僅本機 candidate stage，無產品 push 或 PR。
+- 17:52 授權：正式 ABSENT 路徑及 5 個 KRM 與 contract 從 main 整檔取用；既有正式檔沿用正式 bytes 加 105 hunks。
+- 重用前一次 run 的 exe 及 4 檔，僅 hash drift 時才重建。
+- DDL 僅 stage SQL；部署 owner 先備份觸及表再套用，失敗以 dump 還原。
+- 順序 112 後 171；105 等 171 DEPLOY RESULT 後再 stage；候選 restage-after-171-required=YES。
+- 完整 fresh Sonnet 審查，含 F4/F5/F6。
+- 無 prod writes、restart、deploy；禁止 RETURN_TO_USER。
+
 ## 2026-10-15T17:55:35.441+08:00 | G8L-261 | START stage beginner growth-box (table approved 15:41; deploy after 263 live) for single-item prod deploy; same rules as 263; Sonnet review; READY_TO_SWAP. No prod writes.
 - Run: g261-stage-run PID 3888 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g261-stage-run\launch-v162.ps1. Never Start-Process.
 - Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T17:55:35.441+08:00.
