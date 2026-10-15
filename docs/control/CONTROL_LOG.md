@@ -1,3 +1,7 @@
+## 2026-10-15T14:28:46+08:00 NOTE G8L-197 新手流程測試改由 Grok 盒內瀏覽器執行（專案管家 14:26）
+- 接續 RESULT c995205c（隱藏瀏覽器阻擋）。oauth-303-spec-run 不再跑新手測試：完成 303 PR 後直接做 G8L-254。
+- 測試帳號憑證已存放在使用者 PC 的 .ro-secrets（檔名 qa-onboarding-*.txt），內容未印出。帳號建立後才由專案管家決定是否標 is_test，現在不標。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:28:28 +08:00 | G8L-254 | START 修正 formatMysqlResult 混合多語句輸出
 
 model=gpt-6.1-sol effort=ultra；預定fresh reviewer=claude-sonnet-5-5 effort=medium。run=oauth-303-spec-run；沿用本run專用工作樹wt，不另開視窗或worktree。G8L-197 PR145已完成MERGE START（control-log e646fedb，Linear已同步），等待管家合併。現開始G8L-254，將fetch最新main，從最新main開fix/G8L-254-format-mysql-result。
