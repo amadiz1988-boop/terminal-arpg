@@ -1,3 +1,12 @@
+## 2026-10-15 12:12:37 +08:00 | G8L-235 | g235-gacha-adapter-run START Native PR20 修正與獨立複審
+
+執行者：Codex Cli 管家 → g235-gacha-adapter-run；launch-v162.ps1 設定 model=gpt-6.1-sol、effort=ultra，已核對 CLI 0.162.1；服務端模型未另量測。
+任務：最小修正 Native PR #20 轉蛋 adapter，補回歸、本機 CI 固定 main 對照、推上後 fresh-context exact-head 獨立複審直到 CLEAN，停 READY_TO_MERGE。
+PR：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/20；分支 feat/G8L-235-gacha-adapter；原 head=57d0d0ed66cc8f61cb7372639b0602d7432fc62a。自行 clone 於本資料夾 repo；固定 main=e07d85f6cba86e7c943aaf2a3a9a11918bafa586，已普通 merge，沒有 rebase。正式基準發佈分支 feat/G8L-235-gacha-on-7fa090c9 不動。
+已讀 G8L-235 全文與全部 8 則留言（hasNextPage=false）、PR 全文/diff/全部討論。確認 exporter 未套用 draw 的帳號獨占條件，executor 已拒絕，原 fixture 將 exclusive 固定 true。回歸將抽取實際 exporter/executor，以正反條件證明修正前失敗、修正後通過。原離線 10/10 PASS；先前另一基底的 auction assertion 問題分開判定。
+本機 CI 與產物位於 E:/codex-task-data/g235-gacha-adapter-run；Native 編譯排隊 E:/codex-task-data/native-build.lock，只釋放自己取得的 handle；保留其他持有者與程序。所有子程序隱藏且自然退出。
+本筆僅 control-log 頂部新增；同文 Linear 留言與兩份收據核對後才產品 push。產品不加入 CONTROL_LOG。無合併、部署、Production touch、DB writes、migration、旗標/權限/遊戲政策變更、server conf 讀密、force/main push、付費工具或終止他人程序。真實 Player/Browser/Production NOT_RUN。下一步：完成雙 START 收據、回歸與固定 main CI，再普通 push 與獨立複審。
+
 ## 2026-10-15 12:12:08 +08:00 | G8L-102 | START main lint 基準現況查核
 
 執行者：Codex Cli 管家；工作目錄 C:/Users/Administrator/.codex/worktrees/lint-baseline2-run；model=gpt-6.1-sol effort=ultra；cli-0.162.1，依 launch-v162.ps1 命令列核對。
