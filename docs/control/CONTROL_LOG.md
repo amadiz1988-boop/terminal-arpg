@@ -1,3 +1,7 @@
+## 2026-10-16 05:36:49 (UTC+8) G8L-211 DEPLOY START item1 stack.config.psd1 + map-launcher.ps1 from main 5ed59a53 (+ map restart)
+
+Prod hashes == 5ed59a53^1 verified. Backups: E:\codex-task-data\deploys\G8L211-flag-map-5ed59a53\backup (2 files only). Detached worker; checks: map online, UDP39110 owner=map, health, 41-char snapshot.
+
 ## 2026-10-16 05:36:13 (UTC+8) G8L-211 MERGE RESULT Web PR #208 -> main 5ed59a53
 
 Merged via connector, sha-locked to 1d513572; PR comment posted. Not deployed yet (next: stack.config + map-launcher single item with map restart).
