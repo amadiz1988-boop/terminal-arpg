@@ -1,3 +1,5 @@
+- 2026-10-16 07:50:39 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r9 fix/G8L-257-gacha-x2 997a8b87→a75d0505（fast-forward；ALREADY_ON_TARGET_MAP 與確認未排入的 PLAYER_STATE_UNAVAILABLE 清本次標記）。非 main、非 force。
+
 ## 2026-10-16 07:50:28 (UTC+8) G8L-112 NOTE PR #212 merge authorization wording
 
 PR #212 (squash-merged 07:47 as b35d0efd) got a new comment: 合併由專案管家決定，使用本機 CI（依使用者 2026-10-14 08:49 授權） (專案管家 07:50). This exact wording replaces the old merge comment from now on. Auction/chat work is now logged under G8L-112 (專案管家 07:47).
