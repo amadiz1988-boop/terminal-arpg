@@ -1,3 +1,8 @@
+## 2026-10-15T11:20:32+08:00 NOTE G8L-243 Web PR #125 已開，READY_TO_MERGE，未合併
+- Branch: fix/G8L-243-chat-mobile-keyboard，head 2c629a245d3756015e9d7482969e8428ed1467cf（一般 merge main c69eb23e，無 rebase、無 force；功能 commit a17ecd25）。開 PR 前 open PR 共 7（兩 repo 合計）。
+- merge main 後本機 CI：vitest 17 files／226 tests PASS、lint 0、test-player-chat-ready PASS(17)。main c69eb23e 本身也失敗的既有項：structure budget R5 app.js 11822>11811、test-public-chat-contract（G8L-242 修）、test-game-glass-contract 2 項。
+- Author: claude-opus-5-5 medium；Review: claude-sonnet-5-5 medium VERDICT CLEAN。Runner: Grok Bot executor subagent（default effort）。
+
 ## 2026-10-15T11:20:00+08:00 START G8L-203 接手：紙娃娃縮放取消 3x 下限（專案管家 11:16 裁定選項 ②），停在 READY_TO_MERGE，不合併、不部署
 - Branch: fix/G8L-203-paper-doll，接手 head 7a526a4c，worktree E:\codex-task-data\g203-run\wt。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-opus-5-5 medium（隱藏窗口）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN。claude.exe 同時最多 5 個。
 - 裁定（專案管家 11:16，②）：scale = min(4, 能放下的最大整數)，可以低於 3x；不裁切；框尺寸不變。
