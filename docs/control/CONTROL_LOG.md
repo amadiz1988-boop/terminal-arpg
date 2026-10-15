@@ -1,3 +1,29 @@
+## 2026-10-15T17:40:08.451+08:00 | G8L-231 | RESULT restage HOLD waiting G8L-171 DEPLOY RESULT
+
+STATUS: WAITING_G8L171_DEPLOY_RESULT。READY_TO_SWAP NO。
+
+**最新規則與有限查核證據**
+- DECISIONS 2026-10-15 17:33 條目要求 105 與 231 等 171 的 DEPLOY RESULT 後，以 post171 正式 exe 與 map-launcher.ps1 重新 stage。
+- 目前抓取的控制紀錄中，171 最新紀錄為 2026-10-15T17:22:26+08:00 round4 RESTAGE START，其後 DEPLOY RESULT 未查到。control log checked SHA `bb664307d28451ac14eceb802b3fb700a69be7c1`。
+- 最新 DECISIONS sha256 `16cbb936488db4ef10f54388a02e22a4a3d059afa6ab007a1acd51780733f4a7`，原始（review 當時）`9aba0ad87c60ce1ae4a6cd5092eefddff159e08201b318b7ab3a6a184d0a9733`。
+- 四個正式目標 SHA 讀回仍與本輪 stage base 一致。dependency-gate 讀回 2026-10-15T17:36:51.111267+08:00，final-audit 讀回 17:36:51.223280+08:00，readback_verification PASS，整體 status HOLD_DEPENDENCY。舊的 final-audit PASS 不代表目前可 swap。
+
+**測試與 review 已完成**
+- parse 6/6 PASS、C# COMPILE_ONLY_PASS、g217 mock 71/71 PASS（MOCK_ONLY）。
+- fresh review 由 claude-sonnet-5-5 effort medium 執行，session be0c486c-4f4a-4fd7-acf2-4a74c03c930b，CLEAN，raw sha256 e71e11d8d81221750e4e9d782428a6272f05eb63edf6b7402df5e3ffd683a535，最新 review-report sha256 d2b3082b683ad0cbc22b181b05fe3813c86deaabbc74775d2b2f003c2afe9d76，五個 finding 全為 NO_FIX。
+- 此 review 在 17:33 新決議之前，只對應舊決議下的 source payload，不能當 post171 的就緒證明。
+- 作者 launcher-config 為 gpt-6.1-sol effort ultra。
+
+**READY**
+- READY_TO_SWAP NO。四檔清單僅為候選，受 dependency hold，不是授權。
+- 正式寫入 0，restart 0。live 驗收未執行，live 與停機秒數未量測。無產品 commit／push，沿用來源分支，全專案分支數 UNKNOWN。
+
+**證據路徑**（根目錄 `C:\Users\Administrator\.codex\worktrees\g231-restage-run`）
+`dependency-gate.json`、`dependency-control-evidence.md`、`DECISIONS.latest.snapshot.md`、`final-audit.json`、`manifest.json`、`validation.json`、`review-receipt.json`、`review-result.md`、`prod-snapshot/ops/ro-stack/`、`stage/ops/ro-stack/`。
+
+**下一步**
+交管家，等待可讀回的 G8L-171 DEPLOY RESULT。之後從 post171 正式現況重核 exe 與 launcher 及指定四個目標，依指定增量 stage，重跑受影響 mock，再做 fresh Sonnet review。本次不讀或 stage exe，不操作正式環境。
+
 ## 2026-10-15T17:38:05.2201526+08:00 | G8L-112 | RESULT | g112-restage-run | STAGED_REVIEWED
 - 範圍：拍賣 UI 重新 stage，承接 g112-stage-run（STAGED_WITH_GAPS）。Production 共用檔 service-entry-contract.mjs（加 AUCTION）與 service-entry.mjs（titles AUCTION:'拍賣'）由 Production 自己的快照修補，不用 main 整份檔案。
 - model=gpt-6.1-sol effort=ultra；review/docs/log model=claude-sonnet-5-5 effort=medium。
