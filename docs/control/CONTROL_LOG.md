@@ -1,3 +1,8 @@
+## 2026-10-15T16:28:25+08:00 RESULT G8L-269 艾莉絲主題掛機背景研究（只研究，未改任何東西）
+- 現況：game-glass.css L823–872（10374a3a，09-30）。艾莉絲圖只畫在 6 種視窗本身的背景，頁面底圖沒有，空隙會把人像切開；圖以 bottom 對齊、fixed，大小 auto 100vh（手機 88vh），臉落在對話欄底下；白色遮罩 70%→58%→8%，加 40% 白底；圖只有 608×760，會被放大而顯得糊；eris-02 的臉本來就切在上緣。
+- 方案 A：遮罩變薄（72%→42%→0%，底色 26%），圖改成 top 對齊。方案 B：A 再放大成近景（桌機 auto 130vh，手機 118vh）。方案 C：A 再把同一張圖鋪到頁面底圖、疊主題色漸層，人像連續，但會牴觸「底圖歸背景設定」的規則。三個都只改 game-glass.css。
+- 產出：box /workspace/alice-theme/（README.md、before-*、option-{A,B,C}-after-{desktop,phone}.png、compare.jpg、.diff）。截圖用靜態副本，API 為空，手機用 CDP 行動模擬 390×844。建議另外重出高解析度的圖。等使用者選定方案。
+
 ## 2026-10-15T16:28:14+08:00 | G8L-257 | NOTE correction: model/effort missing from 4 START entries
 
 Per 專案管家 16:27, every clog START must state model + effort + full timestamp. These STARTs missed it (old entries left unchanged; this NOTE corrects them). All four ran via launch-v162.ps1 = Codex CLI 0.162.1, model gpt-6.1-sol, effort ultra; reviews inside used claude-sonnet-5-5 medium:
