@@ -1,3 +1,6 @@
+## 2026-10-16T00:46:22.473+08:00 | G8L-257 | START g257-group-audit (dashboard group, 專案管家 00:44 option 2)
+- Model=gpt-6.1-sol effort=ultra, Codex v162 hidden. Group = dashboard.mjs import closure + tracked ops/ro-stack/dashboard/ from main f8a835de: 309 files, 216 same, 40 differ, 53 absent on prod; 190 prod-only files in dashboard/ stay untouched. Auditing the 38 other differing files for prod-only content and startup prerequisites before the single swap. #192 closed unmerged (superseded by #179).
+
 ## 2026-10-16T00:45:08.411+08:00 | G8L-257 | START g257-restartmap-fix + g187-fix-run; REVIEW RESULT #187/#192 CHANGES_REQUESTED
 - Models: gpt-6.1-sol ultra (Codex v162 hidden) for both fixes; review was gpt-6.1-sol medium.
 - restart-map: fix/G8L-257-restart-map-pid-race, false OLD_MAP_PID_REUSED in old_exit probe (2 of 4 prod runs). Prod helper == main, no deploy until merged.
