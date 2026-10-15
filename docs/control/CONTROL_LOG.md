@@ -1,3 +1,11 @@
+## 2026-10-16T00:34:41.707+08:00 | G8L-257 | PUSH START merge-main commits to PR #188, #179, #187 + Web PR #192 (app.js upstream)
+- Model=gpt-6.1-sol effort=medium. Normal fast-forward pushes, no force/rebase:
+  - #188 fix/G8L-271-dashboard-crash a875ef2e -> 1dce9342 (TRIVIAL: debug-tool-registry.json, both tool sets kept; test-dashboard-crash 8/8, db-pool pass)
+  - #179 fix/G8L-112-mail-panel-auction-return fd977df6 -> 75788de4 (TRIVIAL: index.html loads both mail-panel.css and world-tree-minimap.css; auction-entry 13/13, mail-panel 4/4)
+  - #187 fix/G8L-112-admission-test f3a65fde -> 2bcd3e83 (TRIVIAL: g95 pin re-measured on merged main app.js, wakeup fixture keeps CHAT/VOICE/EMOTION actions)
+  - new branch fix/G8L-257-appjs-prod-upstream da52870e (Codex ultra: 2-line mail-navigation early return ported from prod; other prod-only app.js code superseded by main) -> new PR.
+- Dashboard upstream audit (1f64f62c): 41/41 hunks keep main, no prod-only dashboard.mjs logic to port; no PR opened for it.
+
 ## 2026-10-16T00:33:43.946+08:00 | G8L-211 | DEPLOY RESULT D1-rollback-20261016-G SUCCESS - prod map back on 40095eac
 - Model=gpt-6.1-sol effort=medium. First restart-map attempt hit OLD_MAP_PID_REUSED again (helper recovered to 06ac073f); second attempt exit 0. Map pid 48676 on 40095eac, single char-server login, PersistentAgent active (750 lines), 5122 up, /api/health ok. Outage window with broken PA/char loop: 00:29:14-00:32:49 (~3.5 min).
 - D1 BLOCKED: main map-server needs a matching char-server (and maybe inter-server packet changes) - group deploy must include char-server.exe from the same Native main build. stack.config.psd1/map-launcher.ps1 remain at main (WAKE_PORT env is ignored by the old exe).
