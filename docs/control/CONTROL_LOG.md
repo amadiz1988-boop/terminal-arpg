@@ -1,3 +1,7 @@
+## 2026-10-15T10:16:49+08:00 MERGE RESULT G8L-129 Web PR #113 (terminal-arpg) MERGED by 專案管家 via connector. Head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d, merge commit abcd4556. Merge order: #114 5ffb9d51, #115 87c654de, #113 abcd4556; main is now abcd4556.
+- Branch: fix/G8L-129-admin-token-throttle. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
+- Closes the MERGE START at 10:14:29+08:00. No deploy.
+
 ## 2026-10-15 10:16:00 +08:00 | G8L-211、G8L-171 | sentinel 方案 B 未開窗 RESULT
 
 SENTINEL_ENFORCE_VERIFIED=YES @2026-10-15 10:15:21 +08:00：設定讀回為 PID 3052「-Mode Enforce -Continuous -IntervalSeconds 10、無 DryRun」，排程 Running／Enabled，既有稽核最後於 09:45:46 執行 TERMINATE；失敗／未確認：單一路徑 audit-only 與對應 reload 無可用機制，方案 B BLOCKED／未開窗，A 兩組與 B 七項全部 NOT_RUN，3307 全程監測及新巡檢證據 NOT_MEASURED，排程歷史 LastTaskResult=0x800710E0 原因【資料不足，無法確認】。
