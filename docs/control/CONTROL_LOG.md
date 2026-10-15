@@ -1,3 +1,7 @@
+## 2026-10-16T03:57:14.702+08:00 | G8L-257 | DEPLOY START sysmsg-table
+
+G8L-257: DEPLOY START sysmsg-table。專案管家 03:53 授權。只在正式 DB 套用 sql-files/upgrades/upgrade_20261015_system_message.sql（純 CREATE TABLE IF NOT EXISTS persistent_agent_system_message，InnoDB），不動任何既有表、不重啟。用 rathena_local（map 帳號），非 root。原因：新 map stderr 一直報 Table 'ragnarok.persistent_agent_system_message' doesn't exist。驗收：map stderr 不再出現此錯誤。Start time: 2026-10-16T03:57:14.702+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:56:40.967+08:00 | G8L-211 | MERGE RESULT PR #203 → main b62a383f
 
 G8L-211: MERGE RESULT PR #203 → main b62a383f（ro-asset-resolver.mjs 名稱索引）。還沒部署；要等專案管家核准，用 restart-dashboard.ps1 重啟，而且不能和其他部署同時進行。Time: 2026-10-16T03:56:40.967+08:00 (Asia/Taipei)
