@@ -1,3 +1,19 @@
+## 2026-10-15 09:53:28 UTC+8 | G8L-171 | BLOCKED Native 七項實測受 sentinel 終止，清理完成
+
+- model=gpt-6.1-sol；effort=ultra；執行者：Codex Cli 管家 → g171-gacha-verify-run。
+- 結果：七項 Native 真實驗收全為 FAIL（驗收未通過）、BLOCKED／NOT_RUN，功能結論【資料不足，無法確認】。command／live gacha／weekly rows 均為 0。
+- 輸入：Native head 3104f2f8d0e33c5785d8edbfc66c7e8f5e24f9b2；map exe SHA256 34fda91d7cb64315d0627552e12fa750b24778db9f676b0b045c41411585dc6c 正確；Web patched 五檔與複本雜湊全相符。
+- 阻擋：Enforce sentinel 六筆 TERMINATE 命中本 run login／char／map，reason=NON_CANONICAL_RUNTIME_PATH。停止重啟嘗試，保留正式 sentinel 及控制檔。
+- 補充證據：五個既有編譯 helper 重播 exit=0，native 5605／draw 403／serializer 37／reconciliation 253 checks、adapter PASS；僅 extracted Native＋doubles，未計入七項實測 PASS。
+- Web fixture：缺 portals.txt，ENOENT／exit 1，HTTP 未啟動；Native 阻擋後停止擴建。
+- 隔離：新建 DB 33995／test_g171_native，Native 16995／16195／15195，Web 設定 18895；第二輪 TCP 220 次取樣未記錄 3307，全啟動時段連續監測未取得。
+- 清理：DB 以 SQL SHUTDOWN 關閉，runtime／datadir、Native／Web 複本、helper 暫存 exe、此次 secret 子目錄已刪除；09:51:16 複查，本次 PID 與五個隔離 port 均無殘留。
+- 報告：C:\Users\Administrator\.codex\worktrees\g171-gacha-verify-run\RESULT.md；證據：E:\codex-task-data\g171-gacha-verify-run\evidence；證據雜湊 evidence-manifest.json。
+- 分支：僅 control-log；START 32de3a4353fc8535451024bc19b074a42adf63f4 已推送並同步 Linear。產品 branch／commit／push、PR 均無；全專案分支數未盤點。未部署、未合併、未接觸 PR #104。
+- 下一步：GAP_ROUTED，請專案管家安排獨立主機或 VM，保留拋棄式 DB 及指定 map／char 配對，再續測七項。無本次實測支持的內容／數值問題。
+- 時間更正：阻擋留言 8be25ad8-45af-4545-8a7b-1db4b989ff26 的手填標頭 09:50 有誤，實際 createdAt 為台灣 09:48:51，原事件保留。
+- 本筆日誌提交及推送尚未執行；推送後同文同步 Linear，結果於本回合回報。
+
 ## 2026-10-15 09:50:36 +08:00 | G8L-198 | START 紀錄事故更正與 Web checkpoint
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。
