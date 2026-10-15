@@ -1,3 +1,11 @@
+## 2026-10-15T16:47:36+08:00 | G8L-271 | START pet feature default OFF
+
+- model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:47:36+08:00。依 DECISIONS 2026-10-15 16:46；所有工作位於 g-pets-off-run，Web clone wt/，獨立 clog clone stage/control-log/；分支 fix/G8L-271-pets-off，自最新 origin/main 3548b5900c297058862526686abed36bcf54f3f7。
+- 範圍：查 Web 全部 pet UI/API 與 Native source 呼叫邊界；一個 server-side flag 預設 OFF，隱藏桌機與手機 UI，pet-only API 明確拒絕；ON 保留現有行為。保留 code/assets/data，無 DB change，無玩家開關。
+- 驗證：OFF/ON 測試、相關回歸、structure budget、git diff --check；ACCEPT.md 提供後續單項部署檔案理由、launch env 位置與桌機/手機截圖清單。
+- fresh context claude-sonnet-5-5 medium review 至 CLEAN；PUSH START clog 後 Linear，產品分支只 push 一次、開 PR；MERGE START clog 後 Linear、RESULT.md 停止，待管家合併與後續單項部署。
+- No Production access at all：不讀寫正式目錄、不連正式服務/DB、不部署、不重啟、不改 GM、不讀 conf passwords/.ro-secrets、不輸出秘密值、不終止他人程序。root/test/test_% 僅讀；本輪不存取 DB。
+
 ## 2026-10-15T16:46:49+08:00 | G8L-268 | MERGE START PR #161 head e37537e8
 PR #161（fix/G8L-268-glass-contract-stale-pins → main 3548b590）head e37537e8，待專案管家合併。三項過期斷言逐項查史皆出自已合併正式卡、無回歸：(1) styles.css（G8L-201 #116／245 #136／244 #139／117 #156／267 #159）與 login-ambient.js（G8L-259 #154）改 pin main 3548b590，auth 區塊／ro-ui-kit.css／r017 仍凍結於 86430f46；(2) g95-app-pin 依 G8L-102 慣例更新 app.js 雜湊（G8L-201/198/238/236/203/240/252/241/244/239/258/267），舊值留註解；(3) game-glass.css 精確版本 glass-g201-popup-v1-g236-v3-g203m-g117r38（G8L-201 #119、236 #117、203 #138、117 #151/#153），其餘三資源仍 glass-v1。只改 2 檔（+16/-4），無刪除或放寬斷言。測試 9/0；test-service-entry-web 55/1 為 dashboard.mjs 既有 SyntaxError，非本 PR。作者 claude-sonnet-5-5 medium；審查 fresh context claude-sonnet-5-5 medium（提示含禁讀正式機目錄、禁 3307／8788／/api/health）VERDICT APPROVE。合併互斥檢查：control-log 無未收斂 MERGE START。不需部署。
 
