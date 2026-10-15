@@ -1,3 +1,7 @@
+## 2026-10-15T22:56:09.380+08:00 | G8L-112 | PUSH START g112-admission
+
+G8L-112: PUSH START g112-admission。push fix/G8L-112-admission-test head 3d97d291（off main 4a80f91d）並以 GitHub connector 開 PR 到 main。僅改 scripts/test-service-entry-admission.mjs：注入 petRouteDisabled/petsDisabledBody、isGachaAction、CHAT_ACTIONS、EMOTION_ACTIONS、VOICE_ACTION 真實 import，stub handleAdminRescueRequest、handleGachaRequest、jobChangeReaders、notifyPersistentAgentCommand。本機：admission 21/21、service-entry-context 38/38、error-frame 全過、pet-feature 5/5、public-chat-contract 1/1；service-entry-web 55/1、messages 0/1（NATIVE_ROOT_REQUIRED）、pa-command-wakeup 10/4 與 main 基準相同、非本次引入。不 force、不推 main、不合併。Time: 2026-10-15T22:56:09.380+08:00。
+
 ## 2026-10-15 22:55:35 +08:00 | G8L-211 | START 211-SKILL (g211-skill-lv0-run): skill + buttons disabled with 9 skill points
 - UX audit FAIL: Novice jobtest_ is_test=1 char, Job Lv10, Skill Point 9, all skill + disabled on prod.
 - Root cause (read-only): Native live-skill export (persistent_agent.cpp ~16511) skips lv==0 skills, so unlearned NV_BASIC is never exported; prod Web app.js enables + only when the exported row has upgradable=1.
