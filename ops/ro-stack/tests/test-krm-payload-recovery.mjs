@@ -48,6 +48,8 @@ test('the canonical payload gate rejects unsealed control records before any rec
 });
 test('legacy empty allocation gate needs a matching post-mkdir dead claim AND timeout',t=>{
   const f=fixture(t),gate=path.join(f.txRoot,'.executor-lock-allocation');fs.mkdirSync(gate);
+  // NTFS birthtime can read a few ms ahead of Date.now(); wait it out so the post-mkdir claim is genuinely not older than the gate.
+  while(Date.now()<=Math.ceil(fs.lstatSync(gate).birthtimeMs)+2);
   f.put('.local/ro-stack/krm-transactions/fixture-tx/executor.lock.json',{...f.claim,started_at:new Date().toISOString()});
   assert.throws(()=>assertExecutorAllocationGates(f.txRoot),/KRM_EXECUTOR_BUSY/);
   const old=new Date(Date.now()-EXECUTOR_ALLOCATION_TIMEOUT_MS-1000);fs.utimesSync(gate,old,old);
