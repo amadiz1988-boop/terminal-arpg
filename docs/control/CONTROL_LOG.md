@@ -1,3 +1,9 @@
+## 2026-10-15T19:30:50.4075665+08:00 | G8L-257 | PUSH START publish Native provenance branch
+- Runner=g257-native-cherrypick-run; launch model=gpt-6.1-sol effort=ultra; final fresh hidden Claude Code review=claude-sonnet-5-5 medium CLEAN exact head.
+- Publish only feat/G8L-257-native-232-align, head=6eb1885e88b1895c2306e0208b5d21854085123b, base=e57b8b821020d3878d73a7e99256c5f32b7dc96b. Four source G232 commits retained with -x; all already implemented by main PR18, so file tree is identical. G211/G197/integration picks excluded per latest DECISIONS.
+- Full rAthena.sln Release x64 PASS 249.609s; final exact-head solution build PASS 1.375s; final notification PASS 1.25s. G232/PA187/service160/abuse130/wake/isolated UDP PASS. Worktree clean. Final review findings F1/F2/F3 are NO_FIX; final build/notification unknowns now resolved PASS; zero-diff PR acceptance still UNKNOWN pending API.
+- Normal explicit branch push only. No main/force push, rebase, history rewrite, merge, production write, deploy, restart or real DB access. Earlier mixed candidate stays local. This entry precedes product push; identical Linear text follows before push.
+
 ## 2026-10-15T19:27:05+08:00 | G8L-211 | PUSH START feat/G8L-211-state-sse head 5dda94b7 + open PR
 - Implementer claude-opus-5-5 effort=medium run 2 (19:12:48-19:19:03, EXIT 0, REPORT-impl2.md): /api/state SSE (/api/state-stream) driven by dashboard result wake + shared 500 ms change check while clients connected; browser poll suspended only while SSE healthy; #status single writer setAfkStatus(afkStatusLabel) limited to 掛機中/補給中/待機中. 9 files +535/-26. Local tests: state-sse 7/7, game-glass 9/9, service-entry-web 56/56, reconciliation pass, farm-start-idle 1/1.
 - Review (claude-sonnet-5-5 medium) and stage G8L211-statesse-20261015-A (claude-sonnet-5-5 medium) both started 2026-10-15T19:26:53+08:00 in parallel.
