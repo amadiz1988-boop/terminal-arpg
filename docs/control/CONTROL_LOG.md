@@ -1,3 +1,7 @@
+## 2026-10-16 07:58:12 (UTC+8) G8L-112 DEPLOY START itemC ops/ro-stack/dashboard/voice-message-contract.mjs from main b35d0efd (+ restart-dashboard)
+
+Whole file from main (stage F9C8C1D6); backup of only this prod file (75E2F9FE) in deployC\backup. Turns on VOICE_NATIVE_LIVE_VERIFIED. itemB RESULT is posted. No open G8L-211 DEPLOY START. Detached restart-dashboard.ps1. Checks: health 200, UDP 39111, rollout flag. Rollback: restore the backup and restart the dashboard.
+
 ## 2026-10-16 07:58:04 (UTC+8) G8L-112 DEPLOY RESULT itemB ops/ro-stack/dashboard/public-chat-contract.mjs (main b35d0efd) - PASS (START 07:57:04)
 
 - Prod file is now 5F48C053, the same as stage. Backup 879855BD is in deployB\backup.
