@@ -1,3 +1,7 @@
+## 2026-10-16 05:43:11 (UTC+8) G8L-211 PUSH START PR #207 fix 5 (round-5 perf MAJOR)
+
+Round 5 @f7ffcb69: logic CLEAN; perf MAJOR: Get-Process query or StartTime read errors returned null (could double-start or orphan). Fix: only NoProcessFoundForGivenId or HasExited=true count as gone; anything else throws DASHBOARD_IDENTITY_CHECK_FAILED and state is kept. Regression: PROCESS_IDENTITY cases=15 PASS (query fail, StartTime fail alive, StartTime fail exited). Supervisor dry-run PASS. Push to branch fix/G8L-211-dashboard-service-prod-sync only.
+
 ## 2026-10-16 05:42:01 (UTC+8) G8L-211 DEPLOY RESULT item1 PASS (stack.config + map-launcher @5ed59a53)
 
 restart-map exit 0 at 05:37:11 (offline 7.3s, ready 10.3s, char_connected, listening 5122). map pid 1836; UDP39110 owner 1836; TCP39112 listen 127.0.0.1 owner 1836 (native notify hub live, no relay yet). 41-char snapshot: raw PASS=35 FAIL=6; 4 of the FAILs (150069/150075/150097/150098) are column-shift parse artifacts of garbled CJK names: the row values are SERVER_AGENT/ACTIVE/PERSISTENT_IDLE/online=1, so they are OK. Effective 39/41, same as the baseline. Only 150103/150104 fail (QUARANTINED AUTH_SESSION_LOST, known 24-char names). Evidence: E:\codex-task-data\deploys\G8L211-flag-map-5ed59a53\accept2.txt. Next: item2 dashboard-service after #207 merge.
