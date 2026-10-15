@@ -1,3 +1,7 @@
+## 2026-10-16T00:12:33.210+08:00 | G8L-257 | START prod-only upstream workers dashboard.mjs and app.js
+- Model=gpt-6.1-sol effort=ultra, Codex v162 (hidden). Worktrees g257-dash-upstream-run (branch fix/G8L-257-dashboard-prod-upstream) and g257-app-upstream-run (branch fix/G8L-257-appjs-prod-upstream), both from main 1e651fa7.
+- Goal: put prod-only content of ops/ro-stack/dashboard.mjs (41 hunks, +335/-112 vs main) and dashboard/app.js (+582/-107) into main, per 00:03 option (a), before whole-file deploys. No push/PR yet; PUSH START will be logged separately.
+
 ## 2026-10-16T00:11:56.377+08:00 | G8L-202 | PUSH START Native #8 merge main fe5be0b7
 
 G8L-202: PUSH START。Native #8 分支 fix/G8L-202-native-ci-baseline：a372fd69 → fe5be0b7（一般 merge main 2484e10，非 rebase、非 force；衝突由 gpt-6.1-sol ultra 解，START hk-native-8）。檢查：Python 語法與擷取比對 0；C++ 未完整編譯；git diff --check 0；無衝突標記。一般 push，不 merge PR、不部署。Time: 2026-10-16T00:11:56.377+08:00 (Asia/Taipei)。
