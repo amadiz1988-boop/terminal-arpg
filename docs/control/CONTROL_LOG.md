@@ -1,3 +1,11 @@
+## 2026-10-15T16:42:14.4321629+08:00 | G8L-229 | START g-agents-deploy-doc-run
+- 工作：docs only，對照 DECISIONS.md、Linear G8L-229 描述含 astra 補充及本 run SKILL-1791995287682.md；精簡補齊 AGENTS.md 現有單項部署流程，避免重複或矛盾。
+- 實作 model=gpt-6.1-sol effort=ultra，依本 run launch-v162.ps1 明示設定；fresh-context review model=claude-sonnet-5-5 effort=medium，先 Cursor CLI，額度不足才用 Claude Code CLI，禁用 Opus。
+- 分支 docs/G8L-229-agents-deploy-steps，基準為最新 origin/main 3548b5900c297058862526686abed36bcf54f3f7；遠端舊 G8L-229 分支不存在，未沿用歷史 d3a044ba。工作提交及產品推送尚未執行。
+- 驗收：八項單項部署要求、astra 一行補充、git diff --check 及既有文件／結構檢查、指定模型 review 至 CLEAN。之後先 PUSH START clog 再 Linear，產品分支只 push 一次、開 PR，再 MERGE START clog／Linear 交管家，本窗停止不合併。
+- 邊界：DECISIONS 2026-10-15 16:39 優先；本窗不存取正式環境、不寫正式檔案、不部署、不啟停服務、不寫 DB、不改 GM、不讀 conf 密碼或 .ro-secrets、不印秘密值、不終止其他程序。G8L-211 部署及 Browser 驗收由管家序列管理。
+- 全部工作與 review 證據只在 C:/Users/Administrator/.codex/worktrees/g-agents-deploy-doc-run，wt/ 為產品 clone，stage/ 為證據及獨立 control-log clone。clog 僅用 E:/codex-task-data/clog-lf.ps1，top-only，已查本 run START 無重複。預估產品修改 1 檔約 15 至 25 行；不重寫部署工具。RESULT.md 記錄每筆 clog SHA、Linear 留言 id 與未做項目。
+
 ## 2026-10-15T16:41:08+08:00 RESULT G8L-257: round 2 G1 conflict-resolution plan COMPLETE, WAIT_171_RESNAPSHOT
 - Runner=g257-sync-run; model=gpt-6.1-sol effort=ultra. 已讀最新DECISIONS 16:28/16:14、PLAN.md及RESULT.md.prev-1600。START clog af445b324892b1e08bd18ec8f454d4a468d86806先push，Linear START b99bbc39-9d50-48bf-8071-cfac1bd3b7e3後寫。
 - 交付CONFLICT-PLAN.md與RESULT.md：列prod精確行號、index三個#69 hunks與#111版本增量、service-entry五個hunks、session四個hunks、逐項解法與171相依。171直接內容相依為gacha-shell/script；marker成因未確認；AUCTION、identityFailure、controllerHint與G8L-227分別處理。styles.css prod r112-lofi-only-g117ts-g267 / main g245-v1-g117ts-g267另列收斂，G1保留prod值。
