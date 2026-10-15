@@ -4,7 +4,7 @@ const messages = {
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
   AUCTION_COMMAND_PENDING: '有一筆待確認的交易，請先重新整理查詢結果。',
   AUCTION_READ_MODEL_STALE: '角色資料尚未同步，請重新整理。',
-  AUCTION_WORLD_TREE_REQUIRED: '交易與領取附件需位於世界樹。拍賣場傳送入口尚未接妥。',
+  AUCTION_WORLD_TREE_REQUIRED: '交易與領取附件需位於世界樹，請回到世界樹並停止掛機後再試。',
   MAIL_ALL_NOT_LOADED: '附件未全部載入，請逐封領取。',
   WATCH_LIMIT: '此類追蹤已達 10 筆，請先移除一筆。',
   AUCTION_UNAVAILABLE: '拍賣服務尚未就緒，請稍後重新整理。',
