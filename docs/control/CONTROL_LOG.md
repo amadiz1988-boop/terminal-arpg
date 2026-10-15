@@ -1,3 +1,10 @@
+## 2026-10-15T18:36:25.983+08:00 | G8L-112 | DEPLOY RESULT G8L112-entryfix-20261015-A: SUCCESS (2 static files live; no restart)
+- G8L-112: DEPLOY RESULT. Closes DEPLOY START clog `0fcac088` / Linear `5b7734f8` (18:35:35.556). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:36:25.983+08:00. main unfrozen.
+- Recheck right before swap 18:36:05: prod bb623da5 / e786663c, no drift. Backups hash-verified: E:\codex-task-data\deploys\G8L112-entryfix-20261015-A\prev\ops\ro-stack\dashboard\auction-shell.mjs, ...\prev\ops\ro-stack\dashboard\poc\auction-v1\live-bootstrap.mjs.
+- Swap 18:36:05.851-.852: auction-shell.mjs -> 9d3c61f725e0f0002e43d1dbf51932fff37a7d17fff9dde0ed007881800c04d7; live-bootstrap.mjs -> 3534843dea949ff699f511625b0e1fb7e511d3b578dfc363881a97253812420f (verified on disk). No restart, no DB, downtime 0.
+- Online 18:36:13: 3307/9348, 6901/27296, 6122/32500, 5122/52584, 8788/38376; local /api/health 200 ok:true; public https://play.g8land.com/api/health 200; UDP 39111 owned by 38376 (dashboard). Dashboard PID 38376 unchanged since 171, so env names are as verified then (16/16 PASS at 18:26), not re-read. Served GET /auction-shell.mjs = 9d3c61f7, /poc/auction-v1/live-bootstrap.mjs = 3534843d.
+- Live acceptance (consign / buy / mail claim) follows separately; does not roll back.
+
 ## 2026-10-15T18:36:22.606+08:00 | G8L-112 | START g-zeny-idle-investigate2-run (relaunch of 18:33 run, read-only): char 150119 Zeny 12,628→12,808 while idle; also why persistent_life_event has no supply/AFK events after 14:29 today. Investigate only; RESULT.md only. No prod writes, no DB writes.
 - Run: g-zeny-idle-investigate2-run PID 45992 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate2-run\launch-claude.ps1. Never Start-Process.
 - Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); --add-dir prod ro-stack + g255-backup-1045-run (read); Bash allowed only for read-db.ps1. Started 2026-10-15T18:35 (launch) / logged 2026-10-15T18:36:22.606+08:00.
