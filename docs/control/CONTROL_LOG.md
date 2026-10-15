@@ -1,3 +1,15 @@
+## 2026-10-15 10:43:43 UTC+8 | G8L-231 | g231-downtime-run START map 換 exe 停機缺口盤點與最小修正
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g231-downtime-run。依本 run launch-v162.ps1 核對 CLI 0.162.1 與 model/effort，服務端模型未另量測。
+原始任務：讀 G8L-231 全文、全部12則留言及 #97、#108；從最新 main 修正尚缺項目，隔離測試、完整本機 CI 對照 main、開 PR、fresh-context exact-head 獨立複審 CLEAN 後雙同步 MERGE START，停 READY_TO_MERGE。
+分支 fix/G8L-231-map-downtime；fresh GitHub clone main=75e17d4dbb116131b025251a21f8e8a9d24e32e9；產品提交與推送尚未執行。本筆 control-log commit/push 與 Linear 同步尚未執行，收據回填本 run RESULT.md。
+盤點：#97 merged 858f68457a7db23f9ddc34dfdf44d7cedad77ddd，#108 merged 833428cce68c0da6446af8edc9fc68b3d8cb9ee4。main 採卡片明載的替代方案：single-child launcher 退出，部署等 IgnoreNew 排程 Ready 再 Start；迴圈與 stop-file 未採用，避免與既有替代方案疊加。無 Stop-Process/強殺，S4U principal 保留。現有 readiness 以本次成功字樣及 PID-owned 5122 listener 判定，缺少當下 map→char Established 連線核對。
+範圍卡：正確性；只補 map→char 當下連線，擴充既有 g217-map-restart-mock 負向重現及回歸、操作文件與 registry；預估3至6檔150至300行。Ready替代路徑保留。遊戲內容／數值決策無。
+儲存：repo、ci-output、npm-cache、TEMP/TMP 均在 E:/codex-task-data/g231-downtime-run；4GiB capacity preflight PASS。已讀既有來源及 runner，沿用其13項CI再加現行workflow的gacha步驟；main 基線正在hidden背景執行，測試結果尚未完成。
+現有留言08:04報告15.4秒屬未換exe的歷史重啟，非本run或換exe驗收。正式換exe與停機30秒驗收為待部署項目，本run NOT_RUN/NOT_MEASURED。
+下一步：本 START push/readback與Linear同文核對完成，再做最小修正、固定main/head比較、產品push及PR、exact-head獨立review、CLEAN後雙同步MERGE START。每次新head推送前補新START；禁止本run合併。
+邊界：不部署、不讀寫正式機、DB、正式埠、正式exe/排程/設定，不讀server conf帳密、不碰runtime-sentinel/#104/G8L-129/176/221；不build Native、不殺非本run程序、不main直推或force push。所有自啟工作hidden。全專案進行中分支數尚未確認，開PR前盤點；無待遊戲內容決策。
+
 ## 2026-10-15T10:38:29+08:00 RESULT G8L-246 clog-lf.ps1 hardened and installed at E:\codex-task-data\clog-lf.ps1 (old version: clog-lf.ps1.bak-20261015-103755).
 - Branch: none (script outside the repo). Runner: Grok Bot executor subagent (default effort); no Claude used.
 - Changes: Global named mutex per worktree (300 s timeout, LOCK_TIMEOUT writes nothing); after fetch, SKIP_DUPLICATE exit 0 if the identical entry is already in origin/control-log; write/commit/push errors re-verify origin before any retry (PUSHED_DESPITE_ERROR if already there); push uses HEAD:refs/heads/<branch>; new -WorkTree/-Branch params for tests. Same call syntax; LF only kept.
