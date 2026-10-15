@@ -1,3 +1,9 @@
+## 2026-10-15T22:32:47.680+08:00 | G8L-171 | PUSH START g177-fix-run
+
+G8L-171: PUSH START g177-fix-run（START b7abcaaf；審查 47aec16d）。Branch feat/G8L-171-exchange-ios-c；head 2f86bf20a6312b6857c7addf58bbf0fb228420ec；舊 head f31742d3；以 merge commit 9ee0c34a 併入 main 046599b6（#178，無衝突），非 force push（fast-forward）。修正 F1 長按計時器（全域單一計時器，window pointerup/pointercancel/blur、document visibilitychange、pointerleave、外部重繪與到達上下限都會停止）、F2 redeemBatch 每筆 try/catch 並一定產生結果訊息、F3 每筆前清空訊息並使用 liveTransaction 提早返回的原因、F4 以假 DOM 執行真實 renderExchangeIOS 的 4 項畫面測試＋2 項批次測試、F5 卡片列 Enter/Space。測試：test-gacha-transaction 34/34、test-gacha-preview 1/1、test-g171-world-tree-return 4/4、test-gacha-adapter 11/11；瀏覽器實測長按放開後數值停止（桌機滑鼠、手機觸控）。截圖 box /workspace/g171-exchange-ui/final2/。部署後須依 docs/control/GROK_TEST_TOOL_INDEX.md 以 prod 測試工具驗收（未做）。不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium.
+
 ## 2026-10-15T22:31:07.1782555+08:00 | G8L-105 | BLOCKED AFK stats durable Native source
 
 G8L-105: Web candidate fix/G8L-105-afk-stats from 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953. 發現 Native main 93a21ec1421c44040f8147cd5d7f234a6ab3006d 的 persistent_agent_state.cpp:2997 persistent_agent_combat_maintenance 會刪除超過兩小時及每角色 5000 筆以前的 combat 事件；persistent_agent.cpp:16755 的 MONSTER_ZENY 只寫 combat outlet。現有資料無法證明完整長時間掛機收入，禁止將保留窗合計宣稱本次總額。需要 Native owner 提供持久化、可對應 FARM_SESSION_STARTED 的實際 Zeny 入帳來源，再完成 Web 全 session 統計。卡片可沿既有 Life LOOT_ACQUIRED 計量。Sonnet medium 唯讀審查已找到 schema JOIN 與結束邊界缺陷，正最小修正；另保留 Life CURRENT_TIMESTAMP 與 combat UTC_TIMESTAMP 時區查核缺口。Web suite 305 PASS；tooling 2 fail、KRM closure 1 fail 正做基線核對，其餘 local CI 繼續。正式檔案只讀及 run dir staging，無部署、重啟、DB 寫入或主線推送。下一步：等待中控 Native owner 路由／擴充來源授權；本窗保存來源、review 與精確驗收計畫，不宣稱 PR READY。Model=gpt-6.1-sol effort=ultra（派工 launcher 記錄）；review=claude-sonnet-5-5 effort=medium。
