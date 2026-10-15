@@ -1,3 +1,8 @@
+## 2026-10-15T13:10:45+08:00 START G8L-203 phone paperdoll bottom anchor + headgear headroom (user ruling 13:10)
+- Branch fix/G8L-203-mobile-bottom off Web main e247ac0d (terminal-arpg; includes #138 7f7609b4).
+- Phone: keep 1.7/1.6/1.5 scale logic; anchor feet and shadow as low as the shadow fits with a small margin, never cropped; leave the remaining space as top headroom for tall headgear, derived from frame and shadow geometry (px reported). Desktop unchanged.
+- Implement: claude-opus-5-5 medium (UI), hidden WMI Claude. Review: claude-sonnet-5-5 medium fresh context to CLEAN. Then PR, MERGE START. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:10:19+08:00 MERGE RESULT G8L-245 Native PR #30 (ghost-island-rathena) 系統訊息讀取模型: MERGED as cfe43cf0 (PR head 34cac29c); Native main is now cfe43cf0. Per 專案管家.
 - Closes MERGE START 4c084aa4 / Linear 23f31c1e. 不部署；Native 上線另排。Native 實測 NOT_RUN。下一張 Native 聊天 PR：239。Runner: Grok Bot executor subagent。
 
