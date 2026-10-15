@@ -1,3 +1,10 @@
+## 2026-10-15 10:12:00 +08:00 | G8L-211、G8L-171 | sentinel 方案 B 隔離實測 START
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → live-test-window-run（依派工標示）。
+依使用者 10:05 經專案管家核准的條件，先唯讀調查 PID 3052 sentinel 的程式、設定與文件。單一路徑 audit-only 的文件化設定及套用機制確認後，才準備唯一測試路徑 E:\codex-task-data\live-test-window-run\runtime\、隔離 portals.txt、3307 監測、測試埠與已註冊啟用的 30 分鐘自動回復排程；全部驗證完成才能開窗。
+同窗依序驗 G8L-211 078e9ca3 通知 ON/OFF 延遲與 fallback，再驗 G8L-171 指定 Native/Web 的七項轉蛋行為。任何條件無法滿足或不確定，即不開窗並回報；尚未啟動任何測試程序或變更 sentinel。
+範圍：僅本次隔離測試與證據；不改產品原始碼、遊戲數值、部署或 PR #104，不合併 PR、不 force push。結果寫本工作資料夾 RESULT.md，並以同文 RESULT 更新 control-log 與兩張 Linear 卡。
+
 ## 2026-10-15 10:09:37 +08:00 | G8L-223 | 複審最小修正與最終 Native 回歸 START
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run。
