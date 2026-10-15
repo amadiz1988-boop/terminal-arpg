@@ -1,3 +1,8 @@
+## 2026-10-16 07:32:10 (UTC+8) G8L-257 PUSH START fix/G8L-257-auction-buy-whisper-voice @b89ceb78 (base main 8d412817)
+
+Cause (read-only): (1) Buy blocked for every listing: /api/auction/snapshot returns frozen:"0" (string; MariaDB JSON_OBJECT of EXISTS), auction-v1 app.js:349 treats it as truthy -> enough=false -> 'Zeny insufficient' banner with negative shortfall, #buyGo disabled (buyer 150123 has 9,613 Z, price 1 Z). (2) Whisper CAPABILITY_NOT_NATIVE and voice off are release flags, not auth/config: WHISPER_CHAT_NATIVE_RECEIPT=false (public-chat-contract.mjs:17) and VOICE_NATIVE_LIVE_VERIFIED=false (voice-message-contract.mjs:40), closed until Native #32/#35 are live (CHAT-GOLIVE-CHECKLIST steps 2 and 6). Native whisper/voice are now live (D2 e92d0c69 + 66-command contract, 06:51). voice-feed 401 follows from the closed flag path.
+Fix: decodeAuctionRows normalizes frozen/protected to booleans (+ scripts/test-auction-read-model-flags.mjs); both flags true; tests updated. Local: test-auction-read-model-flags PASS, test-public-chat-contract PASS, test-voice-message-contract PASS, test:active-web-entrypoint PASS, git diff --check PASS; test-emotion-contract / test-chat-channels-ui / test-player-chat-ready fail identically on base main (pre-existing). Normal push to new branch, then PR; one Codex Sol review; no merge yet.
+
 - 2026-10-16 07:25:29 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r8 fix/G8L-257-gacha-x2 7f25a7ec→997a8b87（fast-forward；冷卻拒絕且確認未送出傳送時只清本次 requestId 持久標記）。非 main、非 force。
 
 ## 2026-10-16 07:25:21 (UTC+8) G8L-211 START fix-r1 PR #211 review (head 3c3893b0)
