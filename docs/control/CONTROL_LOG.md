@@ -1,3 +1,9 @@
+## 2026-10-15T21:32:09.033+08:00 | G8L-171 | START g171-exchange-ui options
+
+G8L-171: START g171-exchange-ui. 卡片兌換 UI iOS 風格重設計 2~3 方案（背包／倉庫同頁分區、卡名顏色分種類、+/- 與長按、多選高亮與兌換總數、兌換確認視窗），桌機 1280 與手機 390x844 DPR3 touch 原尺寸截圖存 box /workspace/g171-exchange-ui/。僅本地預覽：不開 PR、不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium. Start time: 2026-10-15T21:32:09.033+08:00 (Asia/Taipei).
+
 ## 2026-10-15T21:30:45.7858467+08:00 | G8L-211 | PUSH START 211-LOG
 - G8L-211: PUSH START g-log-order-run Phase B。Branch fix/G8L-211-log-confirm-order；head 7be4244c44718e27bae2ca103c2105878c82c701；base 47083fb9736530c7ddfd2717381bba820d621615；Asia/Taipei 2026-10-15T21:30:45.7858467+08:00。
 - 修正 LOG 初始基線、混合時間排序、確認去重與 reconnect/reset 保留本次確認；affected 26/26、Web suite 305/305、lint PASS；fresh Claude Code claude-sonnet-5-5 medium review2 CLEAN，全部 findings 已處置。
