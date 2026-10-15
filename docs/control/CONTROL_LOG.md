@@ -1,3 +1,13 @@
+## 2026-10-15 12:39:57 +08:00 | G8L-235 | g235-gacha-adapter-run PUSH START Native PR20 exact head
+
+執行者：Codex Cli 管家 → g235-gacha-adapter-run；launcher 設定 gpt-6.1-sol effort=ultra，CLI 0.162.1 已核對，服務端模型未另量測。
+Native PR #20：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/20；分支 feat/G8L-235-gacha-adapter；即將普通 push exact head=624af53ceda6d4612843a6886b516c062e20d9bd。固定且此刻仍為最新 main=e07d85f6cba86e7c943aaf2a3a9a11918bafa586；遠端原 head=57d0d0ed66cc8f61cb7372639b0602d7432fc62a，已 fetch 核對。普通 merge 9443f530，無 rebase；正式發佈分支 feat/G8L-235-gacha-on-7fa090c9 保持 3104f2f8 不動。
+F1：原 exporter 在 persistent_agent_gacha_draw.inc:196 只將帳號獨占套到 redeem，draw executor:150 已拒絕；最小加入同條件到 draw（現 :202）。F2：原 runner 未抽 exporter，fixture 將 exclusive 固定 true；補 production exporter/executor 正反回歸。修前實際 FAIL ACCOUNT_CONFLICT_CLOSES_DRAW_AND_REDEEM，修後 262 checks PASS、adapter contract PASS。作者新增測試曾誤寫 canDrawOne，已改為正式 canDraw；原失敗保留，最後全組 Native fixtures 重跑 exit0。
+固定 main 對照 8 組 NEW_FAILURES=0：offline/card-economy/card-drop/PA contract/Native fixtures/Release x64 均兩版 exit0；標準 Debug RE/PRE 兩版各 145 筆 C4819、13 unique，正規化錯誤集合一致，仍 RED。Linux/macOS、hosted、真實 DB/Player/Browser/Production 未宣稱通過。Release 建置 head=6396db4e3755647c5b6e78f3783c35ec880dd51d，map SHA256=1e4ac02bc23c4a0ae92c2cc14cec6101180b1a00c45528cf9124bcfc58177c32，embedded SHA 讀回相符、dirty=false；最終 head 只改 fixture 一處，productionSourceDiff 空，未重建未變產品 source。
+全部 Native 編譯持 E:/codex-task-data/native-build.lock，已釋放自己取得的 handle，未刪除其他鎖或終止持有者。大型證據 E:/codex-task-data/g235-gacha-adapter-run/ci；本機 RESULT.md 及 evidence 在目前視窗資料夾。相對 main 6 檔 91 新增/10 刪除，產品 CONTROL_LOG 差異空，工作樹 clean。
+任務 START control-log=dba10da7d889e7ac1e97294c8c233ff2766f4a93、Linear=fb61d81d-4610-4173-b3ee-08b67d9d5e56，已驗證舊內容完整且同文。本筆僅 control-log 置頂新增並同步 Linear，兩份收據成功後才產品 push。推上後以全新 ephemeral read-only gpt-6.1-sol ultra CLI 0.162.1 複審 exact head，尚未宣稱 CLEAN。
+停在 READY_TO_MERGE，不合併、不部署；無 Production touch、DB/權限/旗標/migration/遊戲政策變更、server conf 取密、force/main push 或終止其他程序。轉蛋後端＋migration＋Native 多段部署另行安排。
+
 ## 2026-10-15T12:38:06+08:00 START G8L-252 續作：app.js 拆分改以 Web main c51ba1cc 為基底重做並開 PR
 - 前次 run：refactor/G8L-252-app-js-split HEAD 22d75e97（base ecc111ba），Sonnet fresh-context review CLEAN；但 main 已前進到 c51ba1cc（#129 動到 app.js／index.html／test-player-chat-ready.mjs），main 上 app.js=11818 > 11811。
 - 本次：新分支 refactor/G8L-252-app-js-split-c51 off c51ba1cc（舊分支已推，不 force push），由 claude-opus-5-5 medium 移植拆分並解衝突，再以 claude-sonnet-5-5 medium fresh-context review 到 CLEAN，本機 CI 後開 PR，停 READY_TO_MERGE，不部署。
