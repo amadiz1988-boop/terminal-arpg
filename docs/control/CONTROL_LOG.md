@@ -1,3 +1,7 @@
+## 2026-10-16T00:00:35.406+08:00 | G8L-193 | START hk-native-9 merge main conflict resolution
+
+G8L-193: START hk-native-9。Model=gpt-6.1-sol effort=ultra（Codex v0.162.1 exec，隱藏視窗）。Native #9 分支 fix/G8L-193-afk-loop head cbf84ae1 一般 merge main 2484e10b（不 rebase、不 force），解衝突：db/import/item_db.yml, src/map/persistent_agent.cpp, src/map/persistent_agent_state.cpp。卡片狀態進行中，依專案管家決定合 main。只改本 worktree，不 push（push 前另寫 PUSH START）。Time: 2026-10-16T00:00:35.406+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:00:25.242+08:00 | G8L-222 | START hk-native-14 merge main conflict resolution
 
 G8L-222: START hk-native-14。Model=gpt-6.1-sol effort=ultra（Codex v0.162.1 exec，隱藏視窗）。Native #14 分支 feat/G8L-222-supply-weight-native head 9344195f 一般 merge main 2484e10b（不 rebase、不 force），解衝突：test-g112-supply-hub.cpp/.py。卡片狀態進行中，依專案管家決定合 main。只改本 worktree，不 push（push 前另寫 PUSH START）。Time: 2026-10-16T00:00:25.242+08:00 (Asia/Taipei)。
