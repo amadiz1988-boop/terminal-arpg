@@ -1,3 +1,12 @@
+## 2026-10-15 11:02 +08:00 | G8L-211 | START Native 候選推送與 Draft PR
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
+Native fix/G8L-211-fallback-poll-floor 本地 head=879a4f0a27bba1197098baead5c2fc5ba3110f40，base=1269709d209d5da3f210ae4f81c962d370cf2bf6。3檔15新增／15刪除：共用helper改為max(configured,1000)、啟動log改floor、harness鎖住500/999不觸發與1000觸發，保留喚醒提前與較長設定。
+共享 native-build.lock 仍由g187-run／pid21964存活程序持有，10:42:04取得，11:00:41未釋放。本run main CI自10:46排隊，11:02仍未取得，Native完整CI／編譯與sender聯測均NOT_RUN_LOCK_PENDING。原本先CI再開Native PR的施工順序因共享資源等待調整，先保留可審閱的來源Draft PR；不據此宣稱驗收完成或MERGE就緒。CI仍於原窗排隊，未動他人鎖、程序、來源或正式環境。
+Web PR #120 @3c47c9a8da3b6d0e02b5428008bec1a417610e42，完整本機十項gates均exit0、新增失敗0；fresh-context reviewer獨立Git／remote與wake測試14 PASS／1 SKIP後SOURCE_CLEAN。Web Hosted run38673514163 failure，job116221793765無steps、logs回404 BlobNotFound，原因UNKNOWN，未繞過gate。
+本筆僅control-log最上方新增，舊bytes保留；先一般push並同文Linear讀回，再一般pushNative新head並開Draft PR，接續fresh-context Native exact-head來源複審。所有compile仍需取得共享鎖，MSBuild /m:2 /p:CL_MPCount=2，絕不以static review取代CI。
+全組狀態NOT_READY。沒有MERGE START，沒有任何合併／部署／正式DB／正式埠／exe／排程／設定／sentinel或PR104操作。需要管家協調原owner正常釋放共享鎖後，原窗可直接完成main/head Native CI、配對聯測、CI對比，再依獨立review處置與雙處MERGE START停READY_TO_MERGE。
+
 ## 2026-10-15T11:00:17+08:00 RESULT G8L-243 分支已推、review CLEAN；PR 因 open-PR 上限 10 排隊中，未開
 - Branch: fix/G8L-243-chat-mobile-keyboard，head a17ecd25e5421da39c7217a8482f12dd3715bb1d（base abcd4556）。mobile-nav.js +26、mobile-nav.css +2、index.html 快取版本 g243-v1、test-game-glass-contract.mjs 第 64 行同步。
 - Author: claude-opus-5-5 medium；Review: claude-sonnet-5-5 medium fresh context，VERDICT CLEAN（3 Low）。before/after 截圖在 E:\codex-task-data\g186-fix\g243\evidence\（390x500 縮視窗、visualViewport 400 兩情境 before 被遮、after 可見）；未做實機驗證。
