@@ -1,3 +1,7 @@
+## 2026-10-15T12:51:58+08:00 MERGE RESULT G8L-252 Web PR #135 (terminal-arpg): MERGED as 945137f8 (PR head 9e7fd4b8); Web main is now 945137f8. Verified via GitHub connector.
+- Closes START e64b9e60 and MERGE START 39cc948f.
+- app.js 11818 -> 11650; chat channel block moved to chat-channels.js. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 12:50:31 +08:00 | G8L-235 | g235-gacha-adapter-run RESULT Native PR20 READY_TO_MERGE
 
 STATUS=READY_TO_MERGE；BRANCH=feat/G8L-235-gacha-adapter；HEAD=624af53ceda6d4612843a6886b516c062e20d9bd；PR=https://github.com/amadiz1988-boop/ghost-island-rathena/pull/20；REVIEW_VERDICT=CLEAN；PRODUCTION_TOUCHED=NO。
