@@ -108,7 +108,7 @@ try {
   $pending=$statePath+'.'+$runId+'.pending'
   [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
   [IO.File]::Replace($pending,$statePath,[NullString]::Value)
-  $ready=Wait-MapReady -NewMapId $process.Id -OldMapId $oldId -ExpectedPath $mapExe -LogPath $out -MapPort ([int]$config.MapPort) -TimeoutMilliseconds $ReadyTimeoutMilliseconds
+  $ready=Wait-MapReady -NewMapId $process.Id -OldMapId $oldId -ExpectedPath $mapExe -LogPath $out -MapPort ([int]$config.MapPort) -CharPort ([int]$config.CharacterPort) -TimeoutMilliseconds $ReadyTimeoutMilliseconds
   Write-MapTelemetry "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
   Write-Output "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
 } catch {

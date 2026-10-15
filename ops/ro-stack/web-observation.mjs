@@ -161,6 +161,8 @@ const commonLiveFields = Object.freeze([
   'jobExp',
   'baseExpMax',
   'jobExpMax',
+  'baseLevelMaxed',
+  'jobLevelMaxed',
   'zeny',
   'hp',
   'maxHp',
