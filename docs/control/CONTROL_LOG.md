@@ -1,3 +1,7 @@
+## 2026-10-16 05:08:41 (UTC+8) G8L-211 PUSH START Web fix/G8L-211-notify-flag-projection @ 1d513572
+
+map-launcher.ps1 projects PERSISTENT_AGENT_NOTIFY_ENABLED/NOTIFY_PORT; stack.config.psd1 adds PersistentAgentNotifyEnabled=$true, PersistentAgentNotifyPort=39112, PersistentAgentEventPort=39112 (dashboard relay, needs PR #207). Not main, no force.
+
 ## 2026-10-16 05:06:52 (UTC+8) G8L-211 PUSH START Web fix/G8L-211-dashboard-service-prod-sync @ 9e5506a3
 
 dashboard-service.ps1 prerequisite: prod-only 13 lines (RESULT_WAKE_PORT, GACHA_TRANSACTIONS_ENABLED, canary empty-value) + PERSISTENT_AGENT_EVENT_PORT projection; Resolve-AuctionAssetRoot failure -> warning (prod lacks the private auction root/record); G8L-271 supervisor behind WebDashboardSupervisorEnabled (default off). Not main, no force.
