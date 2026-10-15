@@ -1,3 +1,7 @@
+## 2026-10-16 06:46:49 (UTC+8) G8L-257 PUSH START fix/G8L-257-recover-mixed-quarantine (專案管家 06:44 (a))
+
+admin-quarantine-recovery.mjs: also admit ownership QUARANTINED + runtime ACTIVE + offline (precondition and INSERT guard runtime_state IN ('QUARANTINED','ACTIVE') AND c.online=0). This matches Native persistent_agent_state.cpp, which already recovers that mix. Every other mix stays NOT_QUARANTINED, including the online mix. Tests: test-admin-quarantine-recovery 14/14 (2 new: accepted mix + 5 rejected mixes), test-developer-admin-action 8/8, diff --check pass. Push to the new branch only; then a PR.
+
 ## 2026-10-16 06:45:35 (UTC+8) G8L-257 DEPLOY START item1 rathena conf/persistent_agent_commands.json from Native main e92d0c69 (+ map restart)
 
 Cause: prod contract (24DD3C88, 56 cmds) lacks auction admits, so the map never polls service_auction_*; main 138F40DC (66 cmds, adds 8 auction + social_whisper/social_voice, approved 05:57). Backup only this file: E:\codex-task-data\deploys\G8L257-pa-contract\backup. Detached worker; checks: map online, UDP39110 owner=map, health, 41-char snapshot by id (39/41). Expected: stuck command 2c122025 (expectedRevision 402) polled and REJECTED as stale; not resent.
