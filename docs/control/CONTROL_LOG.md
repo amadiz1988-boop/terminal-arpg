@@ -1,3 +1,8 @@
+## 2026-10-15T15:55:54+08:00 START G8L-257: G1 stage
+- Runner: g257-sync-run. Stage-only G1 World Tree return (G8L-197, Web #69 / 8c661975 and #111 first-parent diff). Read DECISIONS.md and g257 deploy queue/static drift.
+- Build from production's own ops/ro-stack/dashboard files under this run's stage/G1-<time>; preserve prod-only assets and skill-ui-assets.json. Re-check CONFLICT hunks; stop with exact lines if unresolved. Validate staged js/mjs, diff and hashes; PLAN.md / RESULT.md receipts.
+- Boundary: NO prod writes, swap, deploy, restart or DB mutation; no main push or PR merge. READY_TO_SWAP only if all checks succeed; otherwise report conflicts. Linear follows this pushed clog entry.
+
 ## 2026-10-15 15:55:53 +08:00 | G8L-197 | START g197-accept132-run 驗收腳本準備
 
 依本 run PROMPT.md 與 DECISIONS.md，僅準備 PR #132 acceptance script、ACCEPT.md、RESULT.md。已讀 Linear G8L-197 與 Web #132；來源 head=d3929aa20281141deb53120ee00ac97b7ec30b1a，Native #34 配套尚須核對。採新 jobtest_ 帳號／角色，涵蓋 WITH supply（需要補給）與 WITHOUT supply（不需要補給），後者只經正常遊玩取得條件，禁止 GM、DB、逐列腳本、support-session。jobtest_ 自動 is_test 需列來源與後續讀回驗收。
