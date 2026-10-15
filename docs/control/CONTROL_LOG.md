@@ -1,3 +1,8 @@
+## 2026-10-15T15:33:34+08:00 MERGE RESULT G8L-251 Web PR #148 (terminal-arpg) 公會頻道接上 Native #33 social_guild：已合併
+- Merge commit 4a3c9307（專案管家合併），head 06572cef。結案 MERGE START 54b1a804（Linear 8b13701d）與 START b2e0ec73 的 (1) 項。
+- GUILD_CHAT_NATIVE_RECEIPT（env PA_NATIVE_GUILD_CHAT_ENABLED）預設關閉；未部署、Native 實測 NOT_RUN，開啟另行單項部署。
+- 跨 map-server 公會送達追加工作另見 START a6523560（Native feat/G8L-251-guild-cross-map，off Native main 5e00ddb4）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:33:26+08:00 NOTE G8L-261 悲憫 = Soul Linker; table gap filled
 - Gap filled: 「悲憫」 = Taekwon's second 2nd-class besides Star Gladiator = Soul Linker, rAthena Job_Soul_Linker (job id 4049). Prod conf/msg_conf/map_msg.conf:642 "618: Soul Linker", map_msg_chn.conf:587 "618: 悟靈士" (prod has no literal 悲憫; mapped by elimination since Taekwon only branches to SG 617 / SL 618), db/re/job_stats.yml:2870 Soul_Linker.
 - 悲憫 2nd box: 1610 Arc Wand ×1 (Lv24, Jobs incl. SoulLinker E:13246, shop S:112). 1st box unchanged (2405 + 4 Eden armor + 60000×5). Box item IDs remain open. Read-only. Runner: Grok Bot executor subagent.
