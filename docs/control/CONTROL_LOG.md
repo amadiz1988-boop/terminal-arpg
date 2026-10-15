@@ -1,3 +1,13 @@
+## 2026-10-15T15:32:38+08:00 DEPLOY RESULT G8L-117 G8L117-afk-log-20261015-A：成功（#151＋#153，靜態 2 檔，未重啟）
+- 結案 DEPLOY START 64c2cd56／Linear 203e332d。
+- 檔案（正式 C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\）：game-glass.css 5637E020FC3F… → C824F8288520…（正式現檔＋#151/#153 patch，+11/−1）；index.html A2FB907CFB4A… → 1BFC20467B11…（只改 game-glass cache-bust 為 glass-g111-mobile-v2-g236-v3-g117r38）。
+- 備份：E:\codex-task-data\deploys\G8L117-afk-log-20261015-A\prev\ops\ro-stack\dashboard\{game-glass.css,index.html}，備份 SHA 與原檔一致。
+- 時間：備份與換檔 15:31:27；https://play.g8land.com/ 與 /game-glass.css 於換檔後立即送出新 SHA（C824F8288520／1BFC20467B11）。（附記：帶 ?x=亂數 查詢字串的請求回 404，與本次無關，正常 ?v= 版號請求為 200。）
+- 重啟：無（純前端靜態檔，dashboard PID 45668 不動），env 名稱檢查不適用，未動 DB。
+- 在線（只看監聽，未連 DB、未打 /api/health）：3307 mysqld 9348、6901 login-server 36828、6122 char-server 13668、5122 map-server 30680、8788 node 45668，皆 LISTEN，PID 與 G8L-258 部署後相同。/api/health=NOT_CHECKED（依規則不打）。
+- 截圖：未登入（找不到不需讀憑證的既有測試登入機制），公開首頁前後 E:\codex-task-data\g-afklog\live\shots\public-{before,after}-{desktop,phone}.png；LOG 區以「正式實際送出的 index.html/game-glass.css（前、後）＋main 其他靜態檔＋合成主題圖」離線渲染，shots\harness\compare.png。遊戲內登入後實測 NOT_RUN，待專案管家用 GM 角色驗收。
+- 回滾：未執行（服務正常）。如需回滾：把備份兩檔一起複製回原路徑。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:32:31+08:00 NOTE G8L-260 #149 hold lifted by user widget answer 15:08
 - #149 (merged b0c1fc96 at 15:08:39) also removed the old Novice box 23484 and Kafra tickets 7060×30. 專案管家 held the merge to ask the user. The user answered "remove them" via the widget at 15:08, before the merge. The hold was lifted by that answer, not by the 15:10 speed-potion message. Correction-by-addition to the record around de72c630. Runner: Grok Bot executor subagent.
 
