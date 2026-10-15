@@ -1,3 +1,13 @@
+## 2026-10-15 08:07:49 +08:00 | G8L-105 | g62-merge-run MERGE START Web PR #62
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run。模型與effort依本run的launch-v162.ps1命令核對，服務端實際模型未另量測。已讀取task-model-router；例行合併建議Sol Medium 1x，本run保留派工ultra，不宣稱切換模型。
+PR：https://github.com/amadiz1988-boop/terminal-arpg/pull/62；沿用fix/G8L-105-zeny-battle-log。指定與遠端head均為a75ea4b96fc12a04c14d2a7fff2a628820b0aa31，Native #5仍為9af094c06a2880e64b7b8f276602727ec9907d2c。兩端head沒有異動。
+目前Web main=8c982244cfc771951156356984c99b7d9509f11e；Git merge-tree證實只有docs/CURRENT_STATUS.md文字衝突，registry自動合併。先普通merge最新main，逐行保留雙方內容，對更新後確切head做獨立複審；非CLEAN即停止並回報。此步屬合併必要的最小衝突處理，不修改遊戲程式與數值。
+前輪g62-zeny-run之exact-head獨立複審兩端CLEAN、完整本機CI新增未解失敗0；既存失敗與素材timeout單案回放保留，沒有宣稱FULL_CI_GREEN。Native Windows PRE/RE兩端build已PASS；本run不重編譯。容量preflight PASS，repo、governance及ci-output在E槽。
+授權：本次直接使用者指示依序合併Web #62再Native #5，指定gh pr merge與完整match-head。此明示指令優先於產品AGENTS內舊的本機憑證API限制；沿用Git憑證管理員，憑證只在程序記憶體使用，未輸出或落檔。合併前PR將留言「使用者 08:49 授權，以本機 CI 代替」。
+本筆僅在control-log分支置頂、單檔commit與普通push；自身commit/push及Linear尚未執行，最終收據另存RESULT.md。兩者成功後才push產品分支與合併。下一步完成雙同步、普通main同步及獨立確切head複審，再以gh --match-head-commit合併。
+無部署、Production、DB/DDL、保護設定變更、force/main直推或其他程序終止；不操作#104。全專案進行中分支數未盤點。Live/Browser與玩家延遲未量測。待產品決策：無。
+
 ## 2026-10-15T07:56:27+08:00 START (backfill) G8L-90 PR #104
 - This entry is a backfill. The job had no START entry before it ran; the original MERGE START is 22ae89a2 and the RESULT is 8aa8d98d. No earlier lines were changed.
 - Fix commit authors:
