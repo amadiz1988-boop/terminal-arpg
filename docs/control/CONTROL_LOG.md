@@ -1,3 +1,10 @@
+## 2026-10-15T21:35:27.4934517+08:00 | G8L-211 | RESULT 211-LOG Phase B
+- G8L-211: RESULT SOURCE_REVIEW_CLEAN_PR_OPEN。PR #176 https://github.com/amadiz1988-boop/terminal-arpg/pull/176；branch fix/G8L-211-log-confirm-order；head 7be4244c44718e27bae2ca103c2105878c82c701；base 47083fb9736530c7ddfd2717381bba820d621615。自有分支正常 push SUCCESS，遠端 head 已核對，無未推送產品變更。
+- LOG 首次只建立基線，僅接收新確認；戰鬥與確認依來源時間排列，重複批次去重、游標不倒退，reconnect/reset 保留本次確認。8 files，179 insertions，20 deletions。
+- 最終 affected 26/26、Web suite 305/305、lint、結構預算、diff 與 debug checker --final PASS。fresh Claude Code claude-sonnet-5-5 medium review2 CLEAN；R1 F1 FIX_MINIMAL 已關閉，N1/N2 NO_FIX；額外 canonical offline 4 與 player-tooling 2 項基底同樣失敗，均有 NO_FIX 與收據。
+- main 已前進至 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953，GitHub 再次回傳 mergeable=false；依 NO merge／NO rebase 維持指定基底，main 整合待後續處理。正式 web-observation.mjs=67AB0980，dashboard.mjs=85D59195，drift 已記錄。
+- RESULT: C:/Users/Administrator/.codex/worktrees/g-log-order-run/RESULT.md；receipts: E:/codex-task-data/g211-log-confirm-order/；debug checksum 09871b8970d2ed5a。部署、合併、重啟、DB 寫入均未執行；桌面／手機 Browser、TEST_PLAYER 與體驗量測留待部署後。
+
 ## 2026-10-15T21:33:29.900+08:00 | G8L-112 | MERGE START Native PR #42 head c37ce48f (auction Native combo artifacts)
 - G8L-112: MERGE START Native PR #42 `https://github.com/amadiz1988-boop/ghost-island-rathena/pull/42`, branch `feat/G8L-112-combo-main`, head `c37ce48f1169d1cf828566b84e9c1e5b58841485`. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:33:29.900+08:00.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START after 18:00. Last: G8L-171 Native #46 MERGE RESULT 92290d34 (21:32:51.933; closes MERGE START 17eddd97). #175 DEPLOY RESULT 0605e92f closed. Stale morning MERGE STARTs (#95/#91/#80/#77/#79/#76/G8L-207) ignored per recent gate practice. 專案管家 20:49 sequence: #46 done → #42 next.
