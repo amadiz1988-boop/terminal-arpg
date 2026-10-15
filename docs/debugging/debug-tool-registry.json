@@ -268,7 +268,9 @@
     },
     {
       "id": "hunt-skill516-source-config-v1",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-recovery-build.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-skill516-config.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -369,7 +371,9 @@
     },
     {
       "id": "krm-composite-predecessor-current-v2",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-composite-predecessor.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -388,7 +392,9 @@
     },
     {
       "id": "krm-file-metadata-monitor",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-accelerator-hardening.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-live-state-collector.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -406,7 +412,9 @@
     },
     {
       "id": "g8l96-post-reboot-reconciliation",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -426,7 +434,9 @@
     },
     {
       "id": "g8l104-deployment-accelerator",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-rollover.mjs","ops/ro-stack/tests/test-krm-composite-predecessor.mjs","ops/ro-stack/tests/test-krm-rollover-binary-history.mjs","ops/ro-stack/tests/test-krm-accelerator-hardening.mjs","ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-session-runner.ps1","ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs","ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs","ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs","ops/ro-stack/tests/test-krm-authority-adapter.mjs","ops/ro-stack/tests/test-krm-hub-package.mjs","ops/ro-stack/tests/test-krm-g145-failed-closure.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -460,7 +470,9 @@
     },
     {
       "id": "krm-hub-package-admission",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-hub-package.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -480,6 +492,8 @@
     {
       "id": "krm-bound-seal-producer",
       "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -500,7 +514,9 @@
     },
     {
       "id": "hunt-config-hub",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -519,7 +535,9 @@
     },
     {
       "id": "hunt-native-abort-closure",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -588,7 +606,9 @@
     },
     {
       "id": "g106-dashboard-service-recovery",
-      "status": "READY",
+      "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -637,6 +657,8 @@
     {
       "id": "g145-app-icon-source-policy",
       "status": "PARTIAL",
+      "unavailablePaths": ["ops/ro-stack/tests/test-app-icon-policy.mjs"],
+      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
       "path": "ops/ro-stack/web-runtime-source-policy.mjs",
       "layers": [
         "DEPLOYMENT"
