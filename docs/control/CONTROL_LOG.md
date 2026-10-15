@@ -1,3 +1,9 @@
+## 2026-10-15T11:15:00+08:00 RESULT G8L-192 READY_TO_MERGE Web PR #123 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/123
+- Branch: fix/G8L-192-debug-registry-paths。Head c40ef2ad47560c9f09f82edff1941f69e3ee8f32，base abcd4556；對現 main 6f97c755 merge-tree 無衝突。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（2 項 Low：unavailableReason 共用說明、路徑 regex 範圍）。
+- 根因：26 個路徑（原 24＋新檢查多找到 2）皆未被刪除，只在未合併的 codex/* 分支上。7 個測試原樣還原並通過；19 個對 main 失敗或無來源，未還原，12 個 registry 工具標 PARTIAL 並列 unavailablePaths／unavailableReason。新增命令路徑存在檢查。G8L-171 group 2／3 界線與轉蛋部署檔未動。
+- 本機 CI：還原 7 檔 node --test 0 fail；checker tests 24 PASS；registry check PASS；structure budget PASS；vitest 225/225；oxlint、tsc PASS。未編譯 native，以本機 CI 代替 Actions。
+- 不碰遊戲內容、未讀正式機、未合併、未部署。窗口程序皆已結束。
+
 ## 2026-10-15T11:11:31+08:00 RESULT G8L-240 分支已推、review CLEAN；隊伍聊天 Web 端已接線但維持關閉（等 Native 回條）；PR 因 open-PR 上限 10 排隊中，未開
 - Branch: fix/G8L-240-party-chat-restore，head 96576ce3905f7394913e1a1748946b6542ffe84c（base abcd4556）。5 檔 +155/-47：public-chat-contract.mjs 新增 social_party／pa-party-chat-v1、PARTY_CHAT_NATIVE_RECEIPT=false；dashboard.mjs 收送依頻道選 action、/api/social 回報 partyText；app.js 依能力開關隊伍頻道。
 - 缺口（Native，ghost-island-rathena 只讀查證）：social_party 已可執行（persistent_agent.cpp:8890），但確認時不寫收件人回條（只有 social_public 有，:9002），Web 無法證明只有隊員看得到，所以玩家目前仍看到「尚未開放」。需另開 Native 卡補 pa-party-chat-v1 回條後再把旗標改 true 並做雙角色實測。
