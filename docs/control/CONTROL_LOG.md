@@ -1,3 +1,6 @@
+## 2026-10-15T22:59:30.459+08:00 | G8L-105 | NOTE 重複 START 作廢說明
+G8L-105: NOTE。22:50:12 START g105-life-impl-run（clog 96a5a165）與 22:52:16 START Life durable AFK rewards（clog d75b537f）是同一個工作窗 g105-life-impl-run（專案管家 22:46 方案 1＋(b)）的重複 START；d75b537f 是該窗自己由 run dir clog-start.md 再寫一次。作廢：d75b537f。有效：96a5a165。22:14:31 START g105-afkstats-run（clog 185b9b87）是較早的另一個工作窗，已由 RESULT 68815076 結束，不是重複、不作廢。舊紀錄不修改。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:59:30.459+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:59:13.611+08:00 | G8L-112 | PUSH START g112-admission-r2
 
 G8L-112: PUSH START g112-admission-r2。fast-forward push fix/G8L-112-admission-test 3d97d291 -> 09160772（PR #187）。僅測試檔：pa-command-wakeup 注入 EMOTION_ACTIONS；service-entry-web 失敗為 #178（046599b6）改 app.js 未同步 G95 pin，重新 pin dc73d43c…（附前值與原因）；service-entry-messages 無 --native-root 時明確 SKIP Native 段並印原因，Web 段照跑。根因皆為測試未同步，非產品碼 bug。本機：admission 21/21、web 56/56、context 38/38、error-frame 3/3、pa-command-wakeup 14/0（1 既有 skip）、pet-feature 5/5、public-chat 1/1、game-glass 9/9、messages PASS（無 native 時 SKIP；帶 native checkout 全 PASS codes=56）。Time: 2026-10-15T22:59:13.611+08:00。
