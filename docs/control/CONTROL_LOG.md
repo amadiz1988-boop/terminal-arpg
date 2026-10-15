@@ -1,3 +1,7 @@
+## 2026-10-16T03:06:30.400+08:00 | G8L-211 | RESULT r6-A/r6-B notify-web 86b7d30a 均 CHANGES_REQUESTED
+
+G8L-211: RESULT g211-dualreview r6（Codex gpt-6.1-sol ultra，唯讀，02:51 開始）。Web feat/G8L-211-notify-web head 86b7d30a。r5 六項 finding 均確認已修。A 邏輯／協定（02:59 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW（R1 重連以 ring replay 恢復後 authoritative 保護未恢復，舊 events/live 再覆蓋 HP；R2 在途 live-position 回應把較新換圖 full 的地圖／座標寫回舊值）。B 效能／併發（03:00 完成）：CHANGES_REQUESTED 0 HIGH / 1 MEDIUM / 1 LOW（F1 delta 關閉時舊頁面恢復會接管較新頁面；F2 常規 notify/CI 入口漏列 review6 回歸）。notify 138/138 PASS。報告 E:\codex-task-data\g211-dualreview\r6-A\REPORT.md、r6-B\REPORT.md。未過：不開 PR、不合併、不部署。接著 fix7（最後一輪）。Time: 2026-10-16T03:06:30.400+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:04:20.785+08:00 | G8L-211 | MERGE START PR #200 head cd020d88
 
 G8L-211: MERGE START PR #200 head cd020d88（app.js、hunt-settings.js 靜態檔；Codex Sol medium 第 2 輪 CLEAN）。合併後只部署這兩個整檔，不重啟 dashboard。Time: 2026-10-16T03:04:20.785+08:00 (Asia/Taipei)
