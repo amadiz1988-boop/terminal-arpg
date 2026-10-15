@@ -1,3 +1,13 @@
+## 2026-10-15T17:13:10+08:00 | G8L-275 | CARD OPEN #status 已停止／自動戰鬥中 閃爍
+- Source: 專案管家／使用者 2026-10-15 17:10；17:12 steering: align with G8L-273; if fully overlaps, note instead of duplicating.
+- Linear: https://linear.app/g8land/issue/G8L-275/status-已停止自動戰鬥中-閃爍 （Backlog）
+- Symptom: page #status toggles each poll between 「已停止」 and 「自動戰鬥中」.
+- Suspected cause: /api/state returns running:false while controller returns AUTO_FARM; dual sources fight in UI.
+- Align: Claude three-state card G8L-273 (掛機中／補給中／待機中 from /api/state only, no controller poll). Do NOT edit the same status-label surface in parallel.
+- Overlap note: display flicker is likely fully covered by G8L-273 once it ships (status derived only from /api/state). Keep this card for residual dual-source / server consistency investigation after G8L-273; if post-273 deploy flicker is gone, close as duplicate of G8L-273.
+- Related: G8L-273, G8L-274 (idle entry should show 待機中).
+- Deploy (if any) after G8L-112. PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T17:12:44+08:00 | G8L-274 | NOTE correction: CARD retitled to AFK-cycle / idle prod verification (supersedes 17:10 butterfly-only wording)
 - Supersedes prior CARD OPEN 1f52d7eb (17:12:05). Old entry unchanged; this NOTE is the correction.
 - Source: 專案管家 2026-10-15 17:12 (user ruling), replaces 17:10 butterfly-wing-only card scope.
