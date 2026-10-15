@@ -1,3 +1,8 @@
+## 2026-10-15T14:44:20+08:00 NOTE G8L-258 先查「角色狀態卡住」方向，唯讀，先回報再修（專案管家 14:43）
+- 使用者懷疑角色狀態卡住：面板同時顯示「掛機進行中」和「即時：已停止」。
+- g-onboard-autoenter-run 先做唯讀調查：查 jobtest_onb1437 在伺服器端的掛機狀態機、補給狀態「尚未啟用」、PA agent 狀態、角色狀態欄位，找出是哪個狀態卡住、擋住掛機往下走；同樣欄位和一個正常的既有角色比對。
+- 調查完先寫 RESULT 並停下等決定，不先修。這筆優先於 14:43「升為最優先」那筆的第 4 步。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:44:20 +08:00 | G8L-197 | PUSH START 修復 PR #145 Google SQL 過期斷言
 
 model=gpt-6.1-sol effort=ultra；依本窗 launch-v162.ps1 實際啟動參數。run=oauth-303-spec-run；branch=fix/G8L-197-oauth-303-spec；exact HEAD=d5a6b0c1cb66ff1596391d92843082f6984a980b；前版 HEAD=16145759cb3b18089c5484cb400426d39ab15f68。準備一般 push 至同一分支；產品分支 push 尚未執行。
