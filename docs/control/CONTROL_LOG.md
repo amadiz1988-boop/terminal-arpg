@@ -1,3 +1,7 @@
+## 2026-10-15T10:16:49+08:00 MERGE RESULT G8L-221 Web PR #115 (terminal-arpg) MERGED by 專案管家 via connector. Head e307271020cb1e139c7b6b8dabdf4f7f4133dfac, merge commit 87c654de. Merge order: #114 5ffb9d51, #115 87c654de, #113 abcd4556; main is now abcd4556.
+- Branch: fix/G8L-221-krm-payload-recovery-residue. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
+- Closes the MERGE START at 10:14:29+08:00. No deploy.
+
 ## 2026-10-15T10:16:49+08:00 MERGE RESULT G8L-176 Web PR #114 (terminal-arpg) MERGED by 專案管家 via connector. Head 179d0fb7c9265a0502a4d2cbeefb1856328c9b2b, merge commit 5ffb9d51. Merge order: #114 5ffb9d51, #115 87c654de, #113 abcd4556; main is now abcd4556.
 - Branch: fix/G8L-176-developer-console-routing. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Closes the MERGE START at 10:14:29+08:00. No deploy.
