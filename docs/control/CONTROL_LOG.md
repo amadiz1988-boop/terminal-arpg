@@ -1,3 +1,8 @@
+## 2026-10-15T15:24:24+08:00 NOTE G8L-258 追加隨機出生點；開新卡「箭／子彈重量 0」；Linear 狀態更新（使用者 15:23／專案管家 15:24）
+- G8L-258：新角色首次登入改為 prt_fild08 隨機可走格（每角色不同，不再固定 170,375），存檔點不改；用伺服器既有隨機可走格邏輯（同 warp 0,0），不手寫。改動小就併入 enterGame PR，否則同卡緊接著做。驗收：2 個 jobtest_ 角色落點不同且都開始掛機，截圖。已寫入 g-onboard-autoenter-run（PID 36320）DECISIONS 最上方。
+- 開新小卡：所有箭、子彈 ID Weight 0（使用者 10/14 已核准、未完整實作），做法同正式 rathena db/import/item_db.yml 的 601／602。獨立一張卡，G8L-261 依賴它。排在 G8L-231 之後，現在不開始、不派窗。
+- Linear：G8L-254 → Done，G8L-259 → In Progress。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:24:08+08:00 MERGE START G8L-259 PR #154 來源交付完成，交專案管家合併
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/154；branch=fix/G8L-259-first-load；head=68675e76bea62b1af84c99b5eb7cfb62113ee208；一般 push 已成功，git ls-remote 核對同 SHA。PUSH START control-log=53d9b15e，Linear 同文已成功。
 - model=gpt-6.1-sol effort=ultra；fresh-context claude-sonnet-5-5 medium CLEAN（Claude Code，session b989ecb7-46b3-4299-84bb-1d3d2ebd29db）；6/6 首頁回歸、14/14 媒體、語法、structure budget、diff check、debug registry/report PASS。對現行 main 6cbd68d1 的 merge-tree exit 0。線上 CI 非 gate。
