@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g171-costume-equipment",
+      "status": "READY",
+      "path": "scripts/test-costume-equipment.mjs",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "covers": ["2118 costume catalog entries and exact private icon route", "Four costume bits and multi-location equipment rendering", "Actual Native equip/unequip queue identity, revision and stale generation", "Deterministic append-only YAML generator and detail cleanup"],
+      "command": "node --test --test-timeout=15000 scripts/test-costume-equipment.mjs",
+      "test": "node --test --test-timeout=15000 scripts/test-costume-equipment.mjs",
+      "limits": "Requires read-only GACHA_PRIVATE_ASSET_ROOT; VM/SQL and DOM doubles only, no startup SQL, service or DB writes. Native, Browser and Production acceptance remain NOT_RUN.",
+      "gapIds": ["GAP-G171-COSTUME-EQUIPMENT"]
+    },
+    {
       "id": "g211-stat-reconciliation",
       "status": "READY",
       "path": "scripts/test-stat-command-reconciliation.mjs",
@@ -1016,6 +1027,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G171-COSTUME-EQUIPMENT",
+      "capability": "Gacha costume index, slots, private inventory icons and authoritative equip/unequip dispatch",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "owner": "G8L-171",
+      "requiredTool": "Bounded actual-function costume equipment regression with recorded private icons",
+      "status": "CLOSED",
+      "closedBy": ["g171-costume-equipment"]
+    },
     {
       "id": "GAP-G8L211-STAT-RECONCILIATION",
       "status": "CLOSED",

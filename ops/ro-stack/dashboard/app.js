@@ -763,6 +763,10 @@ function roAssetTooltip(resolved, fallback = {}) {
   return lines.join('\n');
 }
 const equipmentSlotLabels = Object.freeze({
+  costumeHeadTop: '服飾頭上',
+  costumeHeadMid: '服飾頭中',
+  costumeHeadLow: '服飾頭下',
+  costumeGarment: '服飾披肩',
   headTop: '頭上',
   headMid: '頭中',
   headLow: '頭下',
@@ -2154,7 +2158,7 @@ function setupCardArtPreview() {
       else openCardArtPreview(trigger, cardArtTouchMode());
       return;
     }
-    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source]');
+    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source], .equip-slot[data-card-art-source]');
     if (inventoryItem) {
       event.preventDefault();
       openInventoryDetail(inventoryItem);
@@ -6404,54 +6408,60 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
     delete slot.dataset.action;
     delete slot.dataset.category;
     delete slot.dataset.iconFallback;
+    for (const key of ['cardArtSource', 'cardArtName', 'cardArtItemId', 'cardArtWidth', 'cardArtHeight',
+      'itemAssetRole', 'itemDescription', 'itemCategory', 'itemBinId', 'itemKey', 'itemAction']) delete slot.dataset[key];
+    delete slot.__roItemDetail;
     slot.removeAttribute('title');
     slot.removeAttribute('tabindex');
     slot.querySelector('b').textContent = '未裝備';
     slot.querySelector('img')?.remove();
   });
   for (const item of items) {
-    const slot = document.querySelector(
-      `.equip-slot[data-slot="${item.slot}"]`,
-    );
-    if (!slot) continue;
-    slot.classList.add('equipped');
-    const live = inventoryItems.find((candidate) =>
-      Number.isInteger(item.inventoryIndex)
-        ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
-        : Number.isInteger(item.binId)
-          ? candidate.binId === item.binId
-          : candidate.itemId === item.itemId && candidate.equipped,
-    );
-    const liveIdentity = inventoryIdentityOf(live);
-    if (hasInventoryIdentity(liveIdentity)) {
-      slot.dataset.binId = live.binId ?? '';
-      slot.dataset.itemKey = live.itemKey ?? '';
-      slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
-        ? String(liveIdentity.inventoryIndex)
-        : '';
-      slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
-        ? String(live.inventoryGeneration)
-        : '';
-      slot.dataset.action = 'unequip';
-      slot.dataset.category = 'equipment';
-      slot.tabIndex = 0;
-    }
-    const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
-    const displayName = resolved?.name ?? item.name;
-    slot.querySelector('b').textContent =
-      `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
-    slot.title = `${equipmentTooltip(resolved, item, item.slot)}\n\n雙擊卸下`;
-    slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
-    if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
-      const icon = document.createElement('img');
-      icon.src = resolved.asset.webPath;
-      icon.alt = displayName;
-      icon.title = equipmentTooltip(resolved, item, item.slot);
-      icon.onerror = () => {
-        slot.dataset.assetStatus = 'missing';
-        icon.remove();
-      };
-      slot.prepend(icon);
+    const costumeSlots = equipmentSlotBits.filter(([bit, name]) => name.startsWith('costume') &&
+      (Number(item.equipMask || item.equipTarget) & bit) !== 0).map(([, name]) => name);
+    for (const name of costumeSlots.length ? costumeSlots : [item.slot]) {
+      const slot = document.querySelector(`.equip-slot[data-slot="${name}"]`);
+      if (!slot) continue;
+      slot.classList.add('equipped');
+      const live = inventoryItems.find((candidate) =>
+        Number.isInteger(item.inventoryIndex)
+          ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
+          : Number.isInteger(item.binId)
+            ? candidate.binId === item.binId
+            : candidate.itemId === item.itemId && candidate.equipped,
+      );
+      const liveIdentity = inventoryIdentityOf(live);
+      if (hasInventoryIdentity(liveIdentity)) {
+        slot.dataset.binId = live.binId ?? '';
+        slot.dataset.itemKey = live.itemKey ?? '';
+        slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
+          ? String(liveIdentity.inventoryIndex)
+          : '';
+        slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
+          ? String(live.inventoryGeneration)
+          : '';
+        slot.dataset.action = 'unequip';
+        slot.dataset.category = 'equipment';
+        slot.tabIndex = 0;
+      }
+      const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
+      attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
+      const displayName = resolved?.name ?? item.name;
+      slot.querySelector('b').textContent =
+        `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
+      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
+      slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
+      if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
+        const icon = document.createElement('img');
+        icon.src = resolved.asset.webPath;
+        icon.alt = displayName;
+        icon.title = equipmentTooltip(resolved, item, item.slot);
+        icon.onerror = () => {
+          slot.dataset.assetStatus = 'missing';
+          icon.remove();
+        };
+        slot.prepend(icon);
+      }
     }
   }
 }
@@ -8572,6 +8582,10 @@ function renderEden(eden, character) {
   $('#edenMilestones').replaceChildren(...milestones);
 }
 const equipmentSlotBits = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],

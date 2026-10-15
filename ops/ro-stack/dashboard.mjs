@@ -7660,6 +7660,10 @@ function equipmentRestriction(itemId, jobId, identified = true) {
   return '';
 }
 const equipSlots = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],
