@@ -1,3 +1,8 @@
+## 2026-10-15 12:23:12 +08:00 | G8L-236 | 正式機移植分支 PUSH START
+- 分支 feat/G8L-236-prod-port（terminal-arpg），head 3f37b6707c62ad262d288d0ae02016c68886ffc7，父 a73cf6a7ce523c41838db0de700ea736fc8a6c87（正式機 dashboard 快照的獨立根 commit，與 main 無共同歷史）
+- 用途：保存 12:19 部署 G8L236-rainbow-search-3f37b67-20261015-1218 的來源 commit；不開 PR、不合併
+- Runner: Grok Bot executor subagent
+
 ## 2026-10-15 12:21:11 +08:00 | G8L-255 | START 工具路徑修正與 GM fixture 安全檢查
 
 model=gpt-6.1-sol effort=ultra；來源為本資料夾 launch-v162.ps1。執行者 g255-fixture-n28-run。正式授權依本次使用者任務卡。來源 main a58e756529816e6bfd7110826078e7ed587effcb，預定分支 fix/G8L-255-tool-paths，工作 push 尚未執行。
