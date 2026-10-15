@@ -155,7 +155,9 @@ export const worldTreeReturn = typeof document === 'undefined' ? null
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());
 if (worldTreeReturn) {
   const button = document.querySelector('#returnWorldTree');
-  const press = async () => {
+  const press = async (event) => {
+    // A service-page return opens the tab; it does not request another teleport.
+    if (event?.detail?.worldTreePageOnly) return;
     if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
     try { await worldTreeReturn.run(currentCharId()); }
     finally { button?.removeAttribute('aria-busy'); sync(); }
