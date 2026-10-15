@@ -115,7 +115,7 @@ test('dashboard gates password self-registration and wires both providers', () =
   assert.match(source, /!request\.headers\['cf-ray'\] && !request\.headers\['cf-connecting-ip'\]/);
   assert.match(source, /if \(await googleRouteHandler\(url, request, response\)\) return;/);
   assert.match(source, /provisionAccount: provisionOAuthAccount,\n/);
-  assert.match(source, /ALTER TABLE web_oauth_state MODIFY intent ENUM\('LOGIN','LINK','REAUTH'\)/);
+  assert.match(source, /await ensureGuardedColumn\(sql, 'oauthIntent'\);/);
   assert.match(source, /characterAutonomy: characterAutonomyEligibility\(\{ google, discord \}\)/);
   assert.ok(source.includes("'帳號密碼註冊已關閉',"));
 });
