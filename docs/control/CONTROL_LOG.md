@@ -1,3 +1,13 @@
+## 2026-10-15T23:14:15+08:00 | G8L-211 | PUSH START 211-SKILL Lv0 技能匯出
+
+Native：amadiz1988-boop/ghost-island-rathena，分支 codex/g8l-211-skill-lv0-export，HEAD 5c6bf885d5ba8300ffa9ddc2cb7183cdae95e174，基準 origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。
+修正：匯出 Native 技能樹已開放的永久 Lv0 技能；排除無法用點數學習的 Lv0 特殊技能，升級提示依職業技能樹上限。保留已學技能的 Native 升級規則，技能點數門檻維持由 Web 檢查。僅修改 persistent_agent.cpp 與 Native 測試，schema 與 Web 維持原狀。
+驗證：Native 22/22、Web 消費端來源擷取測試 12/12；原版缺陷與第一輪 finding 均已重現。Release x64 rAthena.sln 建置 PASS，147 warnings、0 errors。既有 PA contract 949/950，g125_read_costume_locked 在 origin/main 同樣失敗，NO_FIX，範圍外。
+審查：claude.exe，claude-sonnet-5-5，effort medium，唯讀，共兩輪；第一輪 FIX_MINIMAL 已修正，第二輪 CLEAN。
+單項替換：map-server.exe，SHA256 06ac073f70f92c70af521347f443f9bb75d0ae5683f25cc58255d4fbf2877e7f。未部署、未重啟、未寫 Production 或 DB；不建立 PR、不合併、不推 main。
+驗收計畫：jobtest_，is_test=1，Novice 有技能點；確認 Basic Skill 的 + 啟用，實際加一點後檢查 CONFIRMED、revision、receipt、技能等級及剩餘點數讀回。已讀 GROK_TEST_TOOL_INDEX；技能加點正式 scenario 未確認，標記「正式工具待補」，保留 Playwright 真實玩家路徑。Player／Production 驗收 NOT_RUN。
+ready-for-merge：yes，限 211-SKILL 原始碼範圍；既有轉蛋基線失敗與後續 Player 驗收分別留存。證據與 RESULT.md：E:\codex-task-data\g211-skill-lv0-run。
+
 ## 2026-10-15T23:14:04.000+08:00 | G8L-105 | PUSH START Native Life Zeny
 
 Native fix/G8L-105-life-zeny HEAD=5d5e7e6d80ae56dcee9b1c53db9515dcf491b0dd，base=origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。實際入帳補 Life ZENY_ACQUIRED；PERSISTENT_AGENT_LIFE_TEST_CHAR_IDS 限定測試角色；Life 寫入維持 CURRENT_TIMESTAMP(3)。Native observer/policy/source 測試 PASS；完整 rAthena.sln Release x64 PASS，510.183秒，dirty=0、exe內嵌來源與SHA256收據已核對。Sonnet medium read-only=CLEAN，僅來源證據。C槽容量預留不足，完整編譯改用E槽，容量檢查PASS（6GiB估算警告）；成功後精確清理416個中間檔、1853132347 bytes，保留23個exe/pdb。此刻尚未push；完成CONTROL_LOG與Linear同文後，只push本分支，不開Native PR、不合併或部署、重啟、DB寫入。下一步：精確遠端讀回，再處理Web既有PR #184。
