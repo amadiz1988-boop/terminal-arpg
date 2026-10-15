@@ -1,3 +1,6 @@
+## 2026-10-15T23:34:47.547+08:00 | G8L-211 | MERGE RESULT Web PR #185 MERGED 1e651fa7
+- main 1e651fa76cf5bc660b3729db91f50faaf84217fc (merge of head fc7eba02 onto 6dcc39f2) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #185 (3 files per swap list), then #183-tool acceptance.
+
 ## 2026-10-15T23:34:26.877+08:00 | G8L-257 | PUSH START g180-fix-run normal push to PR #180
 - G8L-257: PUSH START. Branch fix/G8L-257-adopt-web; new head fc0d182ed09ec8dfaea336277a817af17d042baa (= 25644214 + normal merge of origin/main 3618d686 + fix commit); remote 25644214 is ancestor -> fast-forward, no force, no rebase. Fixes: duplicated rollout-patch hunks removed (file now = origin/main), template LF restored (+79 real), public/og.png deleted, Eden gates kept at original <20 / <33 / <50 (專案管家 23:30; hunks now identity). vitest 305/305, structure budget PASS, lint clean. Fresh claude-sonnet-5-5 medium review VERDICT CLEAN (git apply --check vs pinned rAthena = deploy-time gate). No MERGE START (merge queue by another worker). Full timestamp 2026-10-15T23:34:26.877+08:00 (Asia/Taipei).
 
