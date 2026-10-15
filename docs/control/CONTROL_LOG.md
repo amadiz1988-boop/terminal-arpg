@@ -1,3 +1,7 @@
+## 2026-10-16T03:44:56.191+08:00 | G8L-257 | MERGE RESULT Native PR #52 → main 91b5c2cc
+
+G8L-257: MERGE RESULT（MERGE START 52bfdcec）：Native PR #52 以 squash 合併入 main，合併 commit 91b5c2cc0c8343d6d400a06b3c08df12f1c752aa（head 鎖定 f6e15bbde371da349647087afd77e4952d02cd55）。內容：三組過期離線測試（restart-restore / recovery-policy #14 signature / gacha NoConsume）。審查 g257-pr52-rv CLEAN。未部署。Time: 2026-10-16T03:44:56.191+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:44:27.635+08:00 | G8L-257 | MERGE START Native PR #52 f6e15bbd
 
 G8L-257: MERGE START：Native PR #52（fix/G8L-257-stale-native-tests → main）head f6e15bbde371da349647087afd77e4952d02cd55，base d3d079043d3acf1b0f8080fd6ceb6a5676319d9e。依據：獨立 Codex gpt-6.1-sol medium 審查 g257-pr52-rv VERDICT: CLEAN（test-only 3 檔；#14 Get-SourceFunction/partial_buy/relocation_rules/clear_supply_routes；gacha Arrow/Bullet NoConsume；restart-restore park_invalid_farm + cancel<standby<pending）。無未結 MERGE START（前一筆 #202 MERGE RESULT 03:42）。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。不部署。Time: 2026-10-16T03:44:27.635+08:00 (Asia/Taipei)
