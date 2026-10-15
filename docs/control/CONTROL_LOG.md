@@ -1,3 +1,7 @@
+## 2026-10-16 06:36:19 (UTC+8) G8L-257 DB START rename 150103/150104 to 23 chars (authorized: only if is_test=1)
+
+Verified: both accounts have web_account_flags.is_test=1 (2000161, 2000162); both offline; names are 24 ASCII chars (char.name truncation). New names drop the last char: 150103 E2EThiefmu8hkdxpf65397a7 -> E2EThiefmu8hkdxpf65397a; 150104 E2EThiefmu8hm8hb819b34e4 -> E2EThiefmu8hm8hb819b34e (23 chars, unique checked). Backup of just those 2 char rows: E:\codex-task-data\deploys\G8L257-rename-150103-104\backup-char-rows.tsv (+columns). Single UPDATE on char.name WHERE char_id AND old name AND online=0. No other tables touched; persistent_agent_state is not modified (currently QUARANTINED/AUTH_SESSION_LOST) and is watched for self-recovery.
+
 ## 2026-10-16 06:34:06 (UTC+8) G8L-211 RESULT step 5 prod test (flag ON) PASS on the 3 required items; 1 defect found
 Harness: Playwright bundled Chromium 156 headless, fresh temp profile (E:\codex-task-data\step5\step5pw.mjs), 150111 only, run 06:30:07-06:32. UI login -> character select -> 進入遊戲. In-game in 4.1 s (1280) / 3.9 s (390); HP 170/170 and position loaded first. State stream opened with delta=1 on both.
 1280: AFK push 待機->掛機 1.1 s after start, 掛機->待機 1.6 s after stop: PASS. Relay 39112 ESTABLISHED owner 39512 (dashboard): PASS. Takeover: the second tab entered in 2.5 s, and the old tab showed 「已在其他視窗開啟」 + 「在這裡繼續」 by the first check (<0.5 s); continue re-took in 0.57 s and the second tab showed taken: PASS.
