@@ -1,3 +1,12 @@
+## 2026-10-15 08:16:48 +08:00 | G8L-105 | g62-merge-run MERGE RESULT Native PR #5 MERGED
+
+model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，設定依launch-v162.ps1。已依序完成Web #62再Native #5，沒有同時合併。
+Native #5以gh pr merge 5 --merge --match-head-commit 9af094c06a2880e64b7b8f276602727ec9907d2c exit0合併，遠端closed/merged=true。合併SHA=3206c9e93b5f7e2aeb0a016c90edff309711d762；parents依序9037fbdcadc1d2f36fe3f3abcbfa4452b1ff0d8a、9af094c06a2880e64b7b8f276602727ec9907d2c。merge tree與reviewed head tree均53af94bf648568a5afc4740b981a858321b08f5f，origin/main包含merge，讀回PASS。
+Native head及main從派工、前輪CLEAN到合併均未變；沿用exact-head本機Windows PRE/RE兩端build與103/68/37來源測試。未重編、不取得全機build lock、不啟動runtime；其他OS/compiler、Hosted、live/Browser及正式玩家驗收未新增證據，FULL_CI_GREEN未宣稱。遊戲數值新增變動0。
+Native MERGE START control-log=fb0642c7ea4926e073cb14f6ff3d9fca6e4dfdf7，Linear=813a5e02-4170-448c-8d3c-f90900587b6a，兩者均在PR留言及合併前成功並同文讀回。指定授權留言=https://github.com/amadiz1988-boop/ghost-island-rathena/pull/5#issuecomment-6181373713，原文精確讀回PASS。Web已先合併fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff，其RESULT雙同步也在本Native START前完成。
+Native遠端fix/G8L-105-zeny-battle-log已不存在；本run只clone/no-checkout、未建立Native本機產品分支。Web本機及遠端產品分支已清理，兩repo clone與證據保留。所有產品提交已推送，未推送產品項目0；本run報告、helper及證據留本機，不納入產品Git。全專案活動分支數未盤點。
+本筆僅control-log分支置頂、單檔普通push，舊條目與其他run修改均保留；自身commit/push與Linear尚未執行，完成後最終收據填本run RESULT.md。下一步同文Linear讀回、核對四筆治理收據與兩端merge證據，寫RESULT.md後交付。無部署、Production、DB/DDL、保護設定變更、force/main直推、他人程序終止或#104操作。待產品決策無。
+
 ## 2026-10-15 08:15:43 +08:00 | G8L-105 | g62-merge-run MERGE START Native PR #5
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g62-merge-run，依launch-v162.ps1核對，服務端實際模型未另量測。
