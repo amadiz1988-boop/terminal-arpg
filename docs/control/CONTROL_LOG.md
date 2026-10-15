@@ -1,3 +1,9 @@
+## 2026-10-15T15:01:40+08:00 NOTE G8L-197／G8L-257 Native 分支整併計畫（專案管家 14:59）：排在 258 之後，交 g197-supply-fix-run
+- 來源以 Native feat/G8L-197-hub-any-state-on-7fa090c9（bb16e82＝正式機）為準，它已包含 fix/G8L-197-hub-any-state（9bb06ba）。
+- 步驟：(1) 把 bb16e82 一般 merge 進 #34 分支 fix/G8L-197-supply-capacity-preflight，不 rebase、不 force；(2) 再把 fix/G8L-197-native-line 的 5c55d56、b526b61 以個別 commit 加在上面；(3) 這兩個不在正式機，要各自有 fresh claude-sonnet-5-5 medium 複審和正式實測，#34 才能合併。
+- 刪分支：#34 合併後、確認 9 個 commit（bb16e82、9bb06ba、63261e2、7fa090c、de3cb34、b8cc9fd、6c56130、5c55d56、b526b61）都在 Native main，才刪這 3 條分支；之前什麼都不刪。
+- 排程：G8L-258 之後開始，接在本窗 #132 收尾之後；不另開窗。已寫入 g197-supply-fix-run/DECISIONS.md 最上方。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:01:03+08:00 START 初心者成長箱 新卡規格（專案管家 14:58，低優先，只寫規格不寫碼；關聯 G8L-260）
 - 使用者 14:58 規格：每個箱子打開給該階段獎勵＋下一個箱子。第 1 階＝G8L-260 初始配備；第 2 階一轉時給該職業武器＋入門飾品（弓手全屬性箭、槍手全屬性子彈各 8，不消耗、零重量）；第 3 階到伊甸裝備穿戴等級給整套伊甸＋速度藥水；第 4 階（最後）二轉給該職業商店武器（例：刺客拳刃），不給高洞野外掉落。所有箱子不給藥水、翅膀、Zeny。
 - 待使用者裁示：第 1 階內容（藥水／翅膀／Zeny）與「不給藥水、翅膀、Zeny」矛盾；第 3 階「速度藥水」同樣與此規則衝突。
