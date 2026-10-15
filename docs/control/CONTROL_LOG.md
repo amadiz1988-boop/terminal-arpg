@@ -1,3 +1,13 @@
+## 2026-10-15 12:13:51 UTC+8 | G8L-231 | START #121 單項部署與一次地圖 30 秒實機驗收
+
+執行者：Codex Cli 管家 → g231-live-accept-run；launch-v162.ps1 設定 model=gpt-6.1-sol effort=ultra cli-0.162.1，服務端模型未獨立量測。
+本次使用者已明文授權正式部署與測試。分支 fix/G8L-231-live-accept；最新 main/HEAD=a58e756529816e6bfd7110826078e7ed587effcb；來源 PR #121 已合併 6f97c755ec0f44825a5555e6daf3a4536989ca12。產品來源無修改、不 push 產品分支、不合併。
+計畫已先寫 g231-live-accept-run/RESULT.md。deploy id=G8L231-ready-20261015T121351；正式根 C:/Users/Administrator/ghost-island-production/ro-stack；本項只替換 ops/ro-stack/restart-map.lib.ps1 與 map-launcher.ps1，現況兩檔各精確等於 #121 父版 Git blobs，其餘三項 runtime 相依與 main Git blobs 完全一致。本項備份 E:/codex-task-data/g231-live-accept-run/G8L231-ready-20261015T121351/prev/<原相對路徑>，保存前後 SHA 與 record.json。只更新當下 map→char Established probe 與 launcher CharacterPort 參數，不換 exe、不改排程設定、不重啟 Dashboard／login／char、不改 DB schema／帳密／flag。
+部署前 rehearsal g217-map-restart-mock 68/68 PASS；真實程序／埠／排程=0。capacity PASS，預估新增 16,795,923 bytes，剩餘 362,829,448,941 bytes。SOURCE/MOCK PASS 不代替正式驗收。
+測試角色 char_id=150105、account_id=2000163；12:13:19 唯讀查詢 group_id=0、is_test=1、online=1、resident=1、SERVER_AGENT／ACTIVE／PERSISTENT_IDLE；map=g8l_hub。正式 map PID=49316，排程 Running／Administrator S4U；lifecycle lock 先前已確認未被持有，換檔及重啟前再核對。readonly DB 由 .ro-secrets/db-backup.json 的 ro_backup 執行固定 SELECT；首次帳號組合錯配 1045 已改用該秘密檔列明 user 後讀回成功，未改任何帳密或權限。不存在的測試生命週期路徑 GET 回 401，未用作驗收證據。
+START 本筆 control-log 普通 push/readback 與 Linear 完整同文成功後才備份、單項換檔及一次 restart-map。記新舊 PID、task Ready→Start、stopwatch／receipt offline_seconds、Established 與 MAP_READY 時序、測試角色同一身份恢復及一次玩家權限傳送（沿用部署 v2）。每階段沿用 30 秒期限；整體超過 30 秒只記驗收失敗，先觀察原子重啟恢復；只有真停機或持續不能連線才用本部署 prev 回滾，保留正在重啟者、不強殺。
+本筆寫入時 PRODUCTION_TOUCHED=NO_MUTATION、LIVE_ACCEPTANCE=NOT_RUN；兩項部署與測試尚未執行。Native build 不執行，無其他進行中部署接管；所有自啟程序隱藏。全專案活動分支數未確認，無遊戲內容待決策。本 START 自身 SHA／Linear ID 於完成後回填 RESULT.md，非事先宣告同步成功。
+
 ## 2026-10-15 12:20 +08:00 | G8L-250 | PR OPEN START Native 隊伍聊天收件人回條
 - 依專案管家 12:11 指示開 Native PR：ghost-island-rathena feat/G8L-250-party-chat-receipt → main，head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4（遠端 SHA 已核對）。
 - 分支已在遠端，本輪不再 push；只開 PR，停在 READY_TO_MERGE，不用 gh pr merge，由專案管家以連接器合併。
