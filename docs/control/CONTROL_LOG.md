@@ -1,3 +1,10 @@
+## 2026-10-15T14:33:03+08:00 MERGE START G8L-239 Web PR #144 (terminal-arpg) 聊天表情（重寫，取代 234dd648 / 67c2e2bd 的 head 1e8cdaac）
+- 最終 head 790960d9（feat/G8L-239-emotes）= 1e8cdaac + merge main bf9e8ab6（#143 全服聊天＋去重，相鄰行衝突解決：readSocialFeed 同時帶 withEmotionFeed 與全服去重參數）→ c161e4bb + merge main 9a3ab644（無衝突）。dashboard.mjs CRLF（對 main 10+/10-）、結構預算 PASS；app.js 11588（上限 11811）。
+- 測試：test-public-chat-contract 29、test-player-chat-ready 23、test-system-message-contract 20、test-voice-message-contract 27、test-emotion-contract 17、structure budget 全 PASS。Review：claude-sonnet-5-5 medium fresh-context delta（1e8cdaac→790960d9）VERDICT: CLEAN。
+- 表情只用 Native social_emotion_allowed() 的 25 個 rAthena emotion id，無自訂數值；EMOTION_NATIVE_RECEIPT=false 預設關閉，回 501、不排指令。
+- Native 依賴：表情收據需另開 Native PR（244 之後）；旗標關閉下可安全合併。Native 實測 NOT_RUN。
+- 不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:32:59 +08:00 | G8L-236 | 正式掉率執行路徑 PUSH 與 fresh REVIEW START
 
 model=gpt-6.1-sol effort=ultra；branch=fix/G8L-236-runtime-drop-rates，exact head=858673b7f59ba0c9750fa22de9156a0a0fdfc464，base=9a3ab644a655837793f7805f20801fcb7b5ba9b5。一般push尚未執行，預計推此新分支並開PR。五檔+100/-7：六個既有URL選取#141封存正式檔，app來源hash同步，文件與離線靜態handler測試；六個payload位元組未改。實際選用檔／HEAD blob／正式現役檔SHA256與大小6/6一致。14 tests、structure budget、entrypoint、debug registry、兩檔語法與一般git diff --check PASS；證據RUNTIME-GATES.json。初次CRLF空白警告只處理三條新增行換行，沒有放寬檢查。
