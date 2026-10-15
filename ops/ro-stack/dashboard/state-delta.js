@@ -59,7 +59,7 @@
   // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
   function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
     let shown = null, latest = null, holdUntil = 0, timer = null;
-    const put = (label) => { if (label !== shown) { shown = label; write(label); } };
+    const put = (label) => { if (label != null && label !== shown) { shown = label; write(label); } };
     const settle = () => {
       timer = null;
       if (now() >= holdUntil) { holdUntil = 0; put(latest); } else arm();
