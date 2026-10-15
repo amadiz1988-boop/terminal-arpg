@@ -9046,7 +9046,7 @@ $('#supportDebugEnd')?.addEventListener('click', async () => {
   window.location.reload();
 });
 
-async function enter(latencyTrace = null) {
+async function enter(latencyTrace = null, autoEnter = false) {
   const [session, health] = await Promise.all([
     api('/api/session?view=entry', { latencyTrace }),
     readLoginHealth(latencyTrace),
@@ -9162,7 +9162,7 @@ async function enter(latencyTrace = null) {
   void hydrateCharacterSelectionEquipment(character.charId);
   if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
-  scheduleGameplayModuleWarmup();
+  if (autoEnter) await enterGame(latencyTrace); else scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 
@@ -9865,7 +9865,7 @@ $('#characterForm').onsubmit = async (event) => {
     });
     created = true;
     clearCharacterCreateDraft();
-    await enter();
+    await enter(null, true);
   } catch (error) {
     characterCreateError(
       created

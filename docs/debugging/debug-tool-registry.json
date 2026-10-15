@@ -28,6 +28,17 @@
       "gapIds": ["GAP-G254-MYSQL-RESULT"]
     },
     {
+      "id": "g258-onboard-autoenter",
+      "status": "READY",
+      "path": "scripts/test-onboard-autoenter.mjs",
+      "layers": ["AUTH", "API", "BROWSER"],
+      "covers": ["Real create handler, entry session gates and enterGame wiring", "Failed creation, stale bootstrap, missing identity, access gate, incomplete character and duplicate submission", "Ordinary login keeps character selection; farming stays server-owned"],
+      "command": "node scripts/test-onboard-autoenter.mjs",
+      "test": "node scripts/test-onboard-autoenter.mjs",
+      "limits": "Eight bounded offline source/DOM cases with injected API edges, JSON results and one-second VM compile bound. No server, DB, real Browser, Native gameplay or Production evidence.",
+      "gapIds": ["GAP-G258-CREATE-ENTRY"]
+    },
+    {
       "id": "g198-exp-next-projection",
       "status": "READY",
       "path": "scripts/test-live-exp-next-projection.mjs",
@@ -950,6 +961,15 @@
       "layers": ["DATA_INDEX", "API", "AUTH", "COMMAND_DISPATCH"],
       "requiredTool": "Extend the pool regression and execute the actual callers with SQL doubles",
       "closedBy": ["g254-mysql-result-callers"]
+    },
+    {
+      "id": "GAP-G258-CREATE-ENTRY",
+      "status": "CLOSED",
+      "owner": "G8L-258",
+      "capability": "Creation success through actual entry gates into existing enterGame",
+      "layers": ["AUTH", "API", "BROWSER"],
+      "requiredTool": "Offline regression of the actual app create, enter and enterGame source blocks",
+      "closedBy": ["g258-onboard-autoenter"]
     },
     {
       "id": "GAP-G198-EXP-NEXT",
