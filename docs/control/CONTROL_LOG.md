@@ -1,3 +1,7 @@
+## 2026-10-16 07:49:45 (UTC+8) G8L-211 PUSH START fix/G8L-211-position-snapback 3c3893b0 -> 8fe79746 (PR #211 review fixes)
+
+e38775e8 r1 publish full carries updatedAt/changedAt + expectWake hint; 5da8b184 r2 identity-free wake fast only while state changes (wakeQuiet), queue fairness; 8fe79746 r3 global fast-reload budget 10/s, LF restored. Fix claude-sonnet-5-5 medium; verify claude-opus-5-5 medium VERDICT CLEAN. notify 171/171, lint 0, vitest 310/310. Probe 41 always-changing viewers x 5 identity-free wakes/s: 195/s -> 49/s. Normal fast-forward push, no force.
+
 ## 2026-10-16 07:48:34 (UTC+8) G8L-257 DEPLOY START itemA ops/ro-stack/auction-read-model.mjs from main b35d0efd (+ restart-dashboard)
 
 Whole file (stage 3A26C215, blob-checked); backup of only this prod file (A911D5AC, prod == pre-merge main ignoring EOL) in E:\codex-task-data\g257-chat-buy\deployA\backup. No open G8L-211 deploy START in clog (211 only running local tests). Detached worker; checks: health 200, UDP39111 owner=dashboard node, state-sse-rollout.json still enabled; then buy test. Rollback = restore backup + restart-dashboard.
