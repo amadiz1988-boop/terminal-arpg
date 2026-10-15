@@ -77,6 +77,8 @@ export function decodeAuctionRows(output) {
     if (!/^(?:[0-9a-f]{2})+$/i.test(line)) throw new Error('AUCTION_READ_ENCODING_INVALID');
     const value = JSON.parse(Buffer.from(line, 'hex').toString('utf8'));
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('AUCTION_READ_ROW_INVALID');
+    // MariaDB JSON_OBJECT can emit EXISTS() as "0"/"1"; a string "0" is truthy in the UI, so normalize to booleans.
+    for (const key of ['frozen', 'protected']) if (key in value) value[key] = value[key] === true || value[key] === 1 || value[key] === '1';
     return value;
   });
 }
