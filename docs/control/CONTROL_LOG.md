@@ -1,3 +1,10 @@
+## 2026-10-15 09:29:49 +08:00 | G8L-197 | g197-native-repr-run START 世界樹替代 PR 與發佈分支
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-native-repr-run。模型欄位依派工設定，服務端未另量測。
+Native main 基準 9aa972404f494bb1a5a72eb4d6769ae3849215c8；替代分支 fix/G8L-197-hub-any-state-main。只移植 #22 的 63261e2 與 9bb06bab 世界樹變更，排除 G8L-232 四筆 commit，逐檔記錄衝突。執行 entry harness、admission C++/SQL、PA contract、headless attach，與 main 對照；開替代 PR 並做 fresh-context exact-head 獨立複審。CLEAN 後先置頂 push MERGE START 並同步 Linear，停在 READY_TO_MERGE，由專案管家用連接器合併。
+發佈分支 feat/G8L-197-hub-any-state-on-7fa090c9 指向 9bb06bab2b9e563f6c9a0578f487becc475283ca，一般 push 後 ls-remote 核對。核實既有 exe SHA256 cb040e407caff6e61fcc75c5a48702369e0a4eaba9b8cfeaaf6220feb984fcef 與嵌入完整 head，相符即沿用。所有 Native 編譯先取得 E:/codex-task-data/native-build.lock；完整建置採 MSBuild /m:2 /p:CL_MPCount=2。
+範圍卡：正確性；五個來源與測試檔約 260 行，另存交件證據。最小解為移植既有兩筆提交及原測試。合併、部署、PvP／決鬥政策修改、G8L-232 進 main、PR #22 關閉、PR #104 操作均不執行。使用者尚未回覆 PvP／決鬥例外，部署保持未授權。保留舊 control-log；本 START push 並同步 Linear 成功後才產品 push；LINEAR_SYNC=SYNCED 後續以收據確認。
+
 ## 2026-10-15 09:27:17 +08:00 | G8L-211 | g211-cherry-run RESULT 指定基底移植與Release成品交件
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-cherry-run，依launch-v162.ps1／派工。
