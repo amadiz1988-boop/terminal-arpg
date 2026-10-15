@@ -1,3 +1,17 @@
+## 2026-10-15 08:24:06 UTC+8 | G8L-197 | g197-hub-run MERGE START Web PR #109
+
+model=gpt-6.1-sol effort=ultra，依本run launcher；獨立fresh-context/read-only/ephemeral merge-proof reviewer model=gpt-6.1-sol effort=medium，最新CLI exit0，VERDICT=CLEAN，新增finding0。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/109；branch=fix/G8L-197-hub-destination；REVIEWED/PUSHED/EXACT_HEAD=5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a；固定最新CI main=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff。產品相對main七檔150新增/7刪除，CONTROL_LOG差異0。首輪head f17ec779已兩次普通merge最新main，CURRENT_STATUS及registry衝突完整保留兩方；五個實作/測試blob與前次受審fb7fc022相同。
+修正：g8l_hub無條件固定城鎮目的地，落點19,16；回程免費零冷卻。正式投影/policy/POST分支/queue重播六情境PASS，空Kafra/cache、Lv1、零Zeny、冷卻、戰鬥及補給受理，同圖無新命令，無效目的地拒絕。HTTP202僅入列，Native抵達未驗證。
+完整本機CI重新對照最新main：Player tooling、unit、lint/types、structure、planner、entrypoint、projection、teleport、lock、新hub回歸皆PASS。新workflow轉蛋三合約兩邊31PASS/0FAIL/1SKIP。KRM head 654PASS/1FAIL/1SKIP，與main同token hash失敗；availability-route同第165行舊savedPoint斷言，main exit3221226505額外一行UV_HANDLE_CLOSING清理中止，head exit1沒有該行。除這條僅main末行外，stderr位元組完全一致；原始raw及不同退出碼保留，不冒稱全相同。NEW_FAILURES=0、LOCAL_CI_BASELINE_PARITY=YES、ALL_LOCAL_CHECKS_PASS=NO。兩項main既有失敗均NO_FIX，未放寬/略過測試。
+前次DELTA_REVIEW已親讀七檔diff、必要呼叫鏈、重播hub及核讀CI，CLEAN/exit0。本次MERGE_PROOF獨立核對最後head父提交、五個blob與工具/gap物件相同、兩方文件完整保留及最新CI，並再播hub，CLEAN。MERGE_PROOF.md SHA256=17189b7f876668c7b317c8e02cbc6178528b52d91ff247276f10b3aead8a745e，逐筆事件與真正CLI exit0均保存。首輪完整review同為CLEAN，但PowerShell因啟動WebSocket426回exit1且工具事件未保全；原始錯誤及限制保留，沒有誤報首輪exit0。
+Hosted CI 38659635922因GitHub帳戶付款/額度限制，test job未啟動，failure原樣保留。依使用者08:49授權以本機CI代替；不操作帳務、不啟用付費工具、不用admin、不改保護、不force、不跳過auto-review。
+START control-log eea1f7194cdbe66d4b0e31ff27cf284dc4a3d923及Linear 0d18ee61-6dea-4abd-a1bc-95cd5250d75e已同文核讀，均先於產品push。
+正式現況最小補丁已備 E:/codex-task-data/g197-hub-deploy：六個待寫檔加原樣dashboard參考，208 imports解析、5個mjs語法與正式版本mock六情境PASS。指定七個正式來源hash/ABSENT核讀一致，沒有main整檔覆蓋，Production寫入/DB操作/部署/停止/重啟皆0。
+db-backup.json於08:01僅確認檔案存在，內容/權限/可用性未讀未測；本run依指示停於18表備份及部署前，最終STATUS=READY_PENDING_DB_CREDENTIALS並明列此限制。Browser/Live Player/首頁及API延遲/long task/掉幀均NOT_MEASURED。
+下一步：本筆control-log單檔置頂普通push/readback及Linear同文核對成功後，PR發精確留言「使用者 08:49 授權，以本機 CI 代替」，僅用gh pr merge 109 --merge --match-head-commit 5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a。核讀MERGED/merge SHA後立即MERGE RESULT雙同步，正常清理本次產品分支，交付RESULT.md並停止。
+本筆自身commit/push及Linear尚未執行。PR #104未開啟或操作，未終止他人程序；自啟review/CI均隱藏並自然結束。Web目前open PR 1條，全專案active branch數未確認。未推送產品提交0；兩個本run CI cache產物保留且不提交。遊戲內容待決策：無。
+
 ## 2026-10-15 08:21:33 +08:00 | G8L-211 | BLOCKED 等待 Native 結果通知範圍確認
 
 model=gpt-6-astra effort=medium；執行者：Codex Cli 管家 → g211-push-run。
