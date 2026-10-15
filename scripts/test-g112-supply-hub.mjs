@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { buildTerminalRoute, buildWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from '../ops/ro-stack/persistent-agent/supply-town-services.mjs';
+import { createTeleportRequestDedupe, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
 // Execute the actual Dashboard functions without starting services or writing fixtures.
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -77,7 +78,7 @@ function admission({ stored = null, applied = true, receipt = 'CONFIRMED',
   let reads = 0, sleeps = 0;
   const hubApi = setup();
   const api = runInNewContext(admissionBody + '\n({ ensureIdleFarmSupplyPolicy, queuePlayerWorldMapTeleport })', {
-    Map, Set, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    Map, Set, Number, Object, createTeleportRequestDedupe, teleportStepCommandId, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     nativeSupplyPolicyCommandEnabled: true,
     farmOperations: { owns: () => true }, pendingRelocations: pending, relocationRequests: new Set(),

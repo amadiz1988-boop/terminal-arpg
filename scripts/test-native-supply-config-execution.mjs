@@ -4,6 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import test from 'node:test';
 import {defaultCanonicalConfig, defaultConfigRow} from '../ops/ro-stack/dashboard/config-schema.mjs';
 import {nativeSupplyPolicy} from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
+import {migratePotionWeights} from '../ops/ro-stack/dashboard/supply-weight-policy.mjs';
 
 // Exercise the actual Dashboard function without executing its server/DB startup.
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -12,7 +13,7 @@ const end = source.indexOf('\nasync function configureSavedNativeSupplyPolicy(',
 assert.ok(begin >= 0 && end > begin);
 const factory = new Function('deps', `const {nativeSupplyPolicyCommandEnabled,
   configOnlyExecution, readCharacterControllerStatus, SERVER_AGENT_OWNER,
-  getOwnershipStatus, nativeSupplyPolicy, m1ConfigExecutionCapabilities, isDeepStrictEqual} = deps;
+  getOwnershipStatus, nativeSupplyPolicy, m1ConfigExecutionCapabilities, isDeepStrictEqual, migratePotionWeights} = deps;
   return (${source.slice(begin, end)});`);
 const config = defaultCanonicalConfig();
 config.supply.services.buy.rules.push({...defaultConfigRow('buy'), item:'502', minAmount:5, maxAmount:20});
@@ -26,7 +27,7 @@ const run = (policy, overrides={}) => factory({
   SERVER_AGENT_OWNER:'SERVER_AGENT',
   getOwnershipStatus:async()=>({agentMode:'AUTO_FARM',targetRules:{supplyPolicy:policy}}),
   nativeSupplyPolicy: c=>nativeSupplyPolicy(c,{healTotal:true}),
-  m1ConfigExecutionCapabilities:()=>({}), isDeepStrictEqual, ...overrides,
+  m1ConfigExecutionCapabilities:()=>({}), isDeepStrictEqual, migratePotionWeights, ...overrides,
 })({characterId:150105},config);
 
 test('Native sorted object keys confirm the saved policy', async()=>{

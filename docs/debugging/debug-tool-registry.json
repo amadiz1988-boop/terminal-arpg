@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g274-supply-admission-source",
+      "status": "READY",
+      "path": "scripts/test-g274-supply-admission.mjs",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
+      "covers": ["Actual idle farm admission with confirmed policy and delayed live revision", "Immediate Native projection before confirmation and unchanged stale/map/revision denials"],
+      "command": "node scripts/test-g274-supply-admission.mjs",
+      "test": "node scripts/test-g274-supply-admission.mjs",
+      "limits": "Offline dependencies only; no runtime, DB, player mutation or historical incident attribution.",
+      "gapIds": ["GAP-G274-SUPPLY-ADMISSION-SOURCE"]
+    },
+    {
       "id": "g258-random-spawn",
       "status": "READY",
       "path": "scripts/test-south-gate-spawn-source.mjs",
@@ -983,6 +994,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G274-SUPPLY-ADMISSION-SOURCE",
+      "capability": "Confirmed supply policy to same-revision live admission",
+      "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
+      "owner": "G8L-274",
+      "requiredTool": "Execute actual idle-policy admission with delayed and immediate projection doubles",
+      "status": "CLOSED",
+      "closedBy": ["g274-supply-admission-source"]
+    },
     {
       "id": "GAP-G258-RANDOM-SPAWN",
       "status": "CLOSED",
