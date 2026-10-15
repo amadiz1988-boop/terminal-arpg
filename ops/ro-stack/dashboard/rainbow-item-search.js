@@ -3,7 +3,7 @@
  * selectWorldMap → /api/grind-target flow. */
 (function(root) {
   'use strict';
-  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v1';
+  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v2';
   // Rates are 1/10000, as in rAthena mob_db.
   const rateText = rate => `${(rate / 100).toFixed(2)}%`;
   const itemName = item => item.zh ?? item.en;
@@ -26,20 +26,27 @@
     for (const item of index.items) {
       const score = rank(item, text, folded);
       if (score === null) continue;
+      // One row per map; each lists every monster there that drops the item.
       const rows = new Map();
       for (const [map, mob, rate] of item.drops) {
         if (allowedMaps && !allowedMaps.has(map)) continue;
-        const key = `${map}:${mob}`;
-        const row = rows.get(key) ?? {map, mapName: mapNames[map] ?? index.maps[map] ?? map,
-          mobId: mob, mobName: index.mobs[mob]?.[0] ?? String(mob), mobLevel: index.mobs[mob]?.[1] ?? null, rates: []};
-        row.rates.push(rate);
-        rows.set(key, row);
+        const row = rows.get(map) ?? {map, mapName: mapNames[map] ?? index.maps[map] ?? map, droppers: new Map()};
+        const [mobName = String(mob), mobLevel = null, mvp] = index.mobs[mob] ?? [];
+        const dropper = row.droppers.get(mob) ?? {mobId: mob, mobName, mobLevel, mvp: mvp === 1, rates: []};
+        dropper.rates.push(rate);
+        row.droppers.set(mob, dropper);
+        rows.set(map, row);
       }
       if (!rows.size) continue;
-      const list = [...rows.values()].map(row => ({...row, rate: Math.max(...row.rates),
-        rateText: row.rates.map(rateText).join('／')}))
-        .sort((a, b) => b.rate - a.rate || a.mapName.localeCompare(b.mapName, 'zh-Hant') ||
-          a.map.localeCompare(b.map) || a.mobId - b.mobId);
+      // Maps sort by their lowest-level dropper (rAthena Level), then map name and ID.
+      const level = dropper => dropper.mobLevel ?? Infinity;
+      const list = [...rows.values()].map(row => {
+        const droppers = [...row.droppers.values()].map(dropper => ({...dropper,
+          rateText: dropper.rates.map(rateText).join('／')}))
+          .sort((a, b) => level(a) - level(b) || a.mobId - b.mobId);
+        return {...row, droppers, level: level(droppers[0])};
+      }).sort((a, b) => a.level - b.level || a.mapName.localeCompare(b.mapName, 'zh-Hant') ||
+        a.map.localeCompare(b.map));
       hits.push({score, item, name: itemName(item), card: item.card === true, rows: list});
     }
     return hits.sort((a, b) => a.score - b.score || a.item.id - b.item.id);
@@ -50,7 +57,9 @@
     .then(response => { if (!response.ok) throw Error(`RAINBOW_ITEM_INDEX_${response.status}`); return response.json(); })
     .then(index => (api.index = index))
     .catch(error => { loading = null; throw error; });
-  // Farm destinations the Rainbow Bridge already offers (server projection); other maps are not shown.
+  // Open maps = farm destinations the Rainbow Bridge offers (server projection destinationList
+  // wild = NORMAL_FIELD, caves = NORMAL_DUNGEON, incl. MVP maps) minus RainbowWorldMap.hidden;
+  // closed maps are not shown.
   function destinationMaps(data) {
     const worldMaps = data?.worldMap?.maps ?? {}, hidden = root.RainbowWorldMap?.hidden ?? (() => false);
     const selectable = new Set((data?.maps ?? []).filter(row => row.farmSelectionAvailable).map(row => row.map));
@@ -78,18 +87,24 @@
       // A single matching item lists every map; several items keep the list short.
       const rows = shown.length === 1 ? hit.rows : hit.rows.slice(0, ROW_LIMIT);
       for (const row of rows) {
-        const button = el('button', null, 'rainbow-item-drop'), mob = `${row.mobName}${row.mobLevel ? ` Lv.${row.mobLevel}` : ''}`;
+        const button = el('button', null, 'rainbow-item-drop');
         button.type = 'button';
         button.dataset.mapId = row.map;
-        button.dataset.mobId = String(row.mobId);
-        button.append(el('span', `${row.mapName} ${row.map}`, 'rainbow-item-map'),
-          el('b', row.rateText, 'rainbow-item-rate'), el('span', mob, 'rainbow-item-mob'));
-        button.setAttribute('aria-label', `${row.mapName} ${row.map}，${mob} 掉落 ${hit.name}，機率 ${row.rateText}`);
+        button.append(el('span', `${row.mapName} ${row.map}`, 'rainbow-item-map'));
+        const spoken = row.droppers.map(dropper => {
+          const mob = `${dropper.mobName}${dropper.mobLevel ? ` Lv.${dropper.mobLevel}` : ''}${dropper.mvp ? ' MVP' : ''}`;
+          const line = el('span', null, 'rainbow-item-mob');
+          line.dataset.mobId = String(dropper.mobId);
+          line.append(el('span', mob), el('b', dropper.rateText, 'rainbow-item-rate'));
+          button.append(line);
+          return `${mob} 機率 ${dropper.rateText}`;
+        });
+        button.setAttribute('aria-label', `${row.mapName} ${row.map}，${hit.name}：${spoken.join('、')}`);
         button.onclick = () => select(row.map);
         group.append(button);
       }
       if (rows.length < hit.rows.length)
-        group.append(el('p', `另有 ${hit.rows.length - rows.length} 筆，輸入完整名稱或編號查看全部`, 'rainbow-item-note'));
+        group.append(el('p', `另有 ${hit.rows.length - rows.length} 張地圖，輸入完整名稱或編號查看全部`, 'rainbow-item-note'));
       return group;
     }));
     if (hits.length > shown.length)

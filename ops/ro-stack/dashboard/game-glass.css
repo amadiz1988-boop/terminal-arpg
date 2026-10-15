@@ -911,8 +911,10 @@ body:has(#game:not(.hidden)) {
 #worldMapOverlay .rainbow-item-result h4{margin:0;font-size:14px;overflow-wrap:anywhere}
 #worldMapOverlay .rainbow-item-result h4 small{font-weight:normal;opacity:.75}
 #worldMapOverlay .rainbow-item-card{padding:0 4px;border-radius:4px;background:#a12d39;color:#fff;font-size:11px}
-#worldMapOverlay .rainbow-item-drop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;min-width:0;height:auto;padding:6px 8px;text-align:left;white-space:normal;background:rgb(255 255 255 / 50%);border:1px solid var(--glass-line);border-radius:6px;color:var(--glass-ink);text-shadow:none}
+#worldMapOverlay .rainbow-item-drop{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;min-width:0;height:auto;padding:6px 8px;text-align:left;white-space:normal;background:rgb(255 255 255 / 50%);border:1px solid var(--glass-line);border-radius:6px;color:var(--glass-ink);text-shadow:none}
 #worldMapOverlay .rainbow-item-map,#worldMapOverlay .rainbow-item-mob{min-width:0;overflow-wrap:anywhere}
-#worldMapOverlay .rainbow-item-mob{grid-column:1 / -1;font-size:12px;opacity:.8}
-#worldMapOverlay .rainbow-item-rate{grid-column:2;grid-row:1;white-space:nowrap}
+#worldMapOverlay .rainbow-item-map{font-weight:bold}
+#worldMapOverlay .rainbow-item-mob{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+#worldMapOverlay .rainbow-item-mob>span{min-width:0;overflow-wrap:anywhere;opacity:.8}
+#worldMapOverlay .rainbow-item-rate{flex:none;white-space:nowrap}
 #worldMapOverlay .rainbow-item-note{margin:0;font-size:12px;overflow-wrap:anywhere}

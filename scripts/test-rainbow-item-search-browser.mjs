@@ -16,9 +16,9 @@ const html = fs.readFileSync(path.join(dashboard, 'index.html'), 'utf8')
   .replace(/<script[^>]*\bsrc="\/app\.js[^"]*"[^>]*><\/script>/, '');
 assert.ok(!html.includes('/app.js'));
 const mapInfo = JSON.parse(fs.readFileSync(path.join(publicRoot, 'ro/data/map-info.json'), 'utf8'));
-const farm = ['prt_fild08', 'pay_fild04', 'gef_fild07', 'prt_maze01'];
+const farm = ['prt_fild08', 'pay_fild04', 'gef_fild07', 'prt_maze01', 'prt_maze03'];
 const data = {maps: farm.map((map) => ({map, farmSelectionAvailable: true})),
-  destinationList: {wild: farm.slice(0, 3).map((map) => ({map})), caves: [{map: 'prt_maze01'}]},
+  destinationList: {wild: farm.slice(0, 3).map((map) => ({map})), caves: [{map: 'prt_maze01'}, {map: 'prt_maze03'}]},
   worldMap: {maps: Object.fromEntries(farm.map((id) => [id, {id, name: mapInfo.maps[id].name}]))}};
 const types = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json'};
 const server = http.createServer((req, res) => {
@@ -64,14 +64,21 @@ try {
     assert.match(meta.viewport, /user-scalable=no/);
     assert.ok(meta.inputFont >= 16, 'iOS focus zoom stays off');
     assert.match(meta.placeholder, /搜尋道具/);
-    for (const [query, itemId, card] of [['波利卡片', 4001, true], ['poring card', 4001, true], ['4001', 4001, true], ['傑勒比結晶', 909, false], ['Jellopy', 909, false]]) {
+    for (const [query, itemId, card] of [['波利卡片', 4001, true], ['poring card', 4001, true], ['4001', 4001, true], ['傑勒比結晶', 909, false], ['Jellopy', 909, false],
+      ['4147', 4147, true], ['923', 923, false]]) {
       await page.locator('#worldMapRegionSearch').fill(query);
       await page.locator(`#worldMapRegionIndex .rainbow-item-result[data-item-id="${itemId}"]`).first().waitFor();
       const state = await page.evaluate(() => {
-        const list = document.querySelector('#worldMapRegionIndex');
+        const list = document.querySelector('#worldMapRegionIndex'), mobs = RainbowItemSearch.index.mobs;
         const rows = [...list.querySelectorAll('.rainbow-item-result')][0].querySelectorAll('.rainbow-item-drop');
+        // Every map row lists each dropper with its rate; rows ascend by the lowest dropper level.
+        const droppers = [...rows].map((row) => [...row.querySelectorAll('.rainbow-item-mob')]);
         return {mode: list.dataset.mode, rows: rows.length,
-          maps: [...rows].map((row) => row.dataset.mapId), rates: [...rows].map((row) => row.querySelector('.rainbow-item-rate').textContent),
+          maps: [...rows].map((row) => row.dataset.mapId),
+          rates: droppers.flat().map((line) => line.querySelector('.rainbow-item-rate')?.textContent),
+          dropperCounts: droppers.map((lines) => lines.length),
+          levels: droppers.map((lines) => Math.min(...lines.map((line) => mobs[line.dataset.mobId][1]))),
+          mobText: droppers.flat().map((line) => line.firstChild.textContent),
           text: rows[0]?.innerText, pageWidth: document.documentElement.scrollWidth,
           overlayOverflow: [...document.querySelectorAll('#worldMapOverlay .world-map-destinations, #worldMapOverlay .world-map-destinations *')]
             .filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length,
@@ -81,8 +88,16 @@ try {
       assert.equal(state.mode, 'items');
       assert.ok(state.rows > 0, query);
       assert.ok(state.maps.every((map) => farm.includes(map)), 'Rainbow Bridge destinations only');
+      assert.equal(new Set(state.maps).size, state.maps.length, 'one row per map');
+      assert.ok(state.dropperCounts.every((n) => n > 0) && state.mobText.every((text) => /\S/.test(text)), 'every row names its dropper');
+      for (let i = 1; i < state.levels.length; i++) assert.ok(state.levels[i - 1] <= state.levels[i], `${query} level order`);
       if (card) assert.ok(state.rates.every((rate) => rate === '5.00%'), query);
       else assert.ok(state.rates.every((rate) => /^\d+\.\d\d%/.test(rate)));
+      if (itemId === 4147 || itemId === 923) {
+        assert.deepEqual(state.maps, ['prt_maze03'], `${query} MVP dungeon is listed`);
+        assert.ok(state.mobText.some((text) => /Lv\.\d+ MVP$/.test(text)), `${query} MVP dropper shown`);
+      }
+      if (itemId === 923) assert.equal(state.dropperCounts[0], 2, 'Baphomet Jr. and Baphomet share the map row');
       assert.equal(state.pageWidth, baseWidth, `${query} search widens the page`);
       assert.equal(state.overlayOverflow, 0, `${query} overlay wider than the viewport`);
       assert.equal(state.listOverflow, false, `${query} list overflow`);

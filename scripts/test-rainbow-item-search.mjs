@@ -15,25 +15,46 @@ const mob = (id, extra = {}) => ({id, name: `怪${id}`, level: 5, count: 3, isMv
 const drop = (itemId, aegisName, rate, name = `物${itemId}`) => ({itemId, aegisName, ratePerTenThousand: rate, name});
 const fixture = [{id: 'f_fild01', name: '測試原野', monsters: [
   mob(1, {drops: [drop(909, 'Jellopy', 7000, '傑勒比結晶'), drop(4001, 'Poring_Card', 20, '波利卡片'), drop(909, 'Jellopy', 50, '傑勒比結晶')]}),
-  mob(2, {isMvp: true, drops: [drop(4002, 'Mvp_Card', 1)]}),
+  mob(2, {isMvp: true, drops: [drop(4002, 'Mvp_Card', 1, '道具 #4002')]}),
   mob(3, {name: '怪物 #3', drops: [drop(13169, 'Thunder_P', 5, '道具 #13169'), drop(512, 'Apple', 0)]}),
 ]}];
 const itemById = new Map([[909, {Name: 'Jellopy', Type: 'Etc'}], [4001, {Name: 'Poring Card', Type: 'Card'}],
   [4002, {Name: 'Mvp Card', Type: 'Card'}], [13169, {Name: 'Thunder P', Type: 'Weapon'}], [512, {Name: 'Apple', Type: 'Healing'}]]);
 
-test('builder: cards display 500, others keep raw rate, MVP mobs and Rate 0 are excluded', () => {
+test('builder: cards display 500, others keep raw rate, MVP normal drops kept, Rate 0 excluded', () => {
   const built = buildRainbowItemDropIndex({details: fixture, itemById, mobById: new Map([[3, {Name: 'Raw Mob'}]]), sources: {}});
   assert.equal(CARD_DROP_RATE, 500);
   const byId = new Map(built.items.map((item) => [item.id, item]));
   assert.deepEqual(byId.get(4001).drops, [['f_fild01', 1, 500, 20]]);
   assert.equal(byId.get(4001).card, true);
   assert.deepEqual(byId.get(909).drops, [['f_fild01', 1, 7000], ['f_fild01', 1, 50]]);
-  assert.ok(!byId.has(4002), 'MVP monster drops are excluded');
+  assert.deepEqual(byId.get(4002).drops, [['f_fild01', 2, 500, 1]], 'MVP monster normal drops are listed');
+  assert.deepEqual(built.mobs[2], ['怪2', 5, 1]);
   assert.ok(!byId.has(512), 'Rate 0 rows never drop');
   assert.equal(byId.get(13169).zh, undefined, 'placeholder zh name is not published');
   assert.equal(byId.get(13169).en, 'Thunder P');
   assert.deepEqual(built.mobs[3], ['Raw Mob', 5]);
-  assert.ok(!built.mobs[2]);
+});
+
+test('builder: boss_monster spawns add mob_db Drops (never MvpDrops) with twRO names', () => {
+  const bossSpawns = parseSpawnCounts(['f_fild01,0,0,0,0\tboss_monster\tBaphomet\t1039,1,3600000,600000,1\n' +
+    'g_fild01\tboss_monster\tX\t1039,1\nf_fild01\tmonster\tP\t1,5'], 'boss_monster');
+  assert.deepEqual([...bossSpawns.get('f_fild01')], [[1039, 1]]);
+  const mobById = new Map([[1039, {AegisName: 'BAPHOMET', Name: 'Baphomet', Level: 81, MvpExp: 1,
+    Drops: [{Item: 'Jellopy', Rate: 5000}, {Item: 'Baphomet_Card', Rate: 1}], MvpDrops: [{Item: 'Apple', Rate: 9000}]}]]);
+  const items = new Map([...itemById, [4147, {AegisName: 'Baphomet_Card', Name: 'Baphomet Card', Type: 'Card'}],
+    [909, {AegisName: 'Jellopy', Name: 'Jellopy', Type: 'Etc'}], [512, {AegisName: 'Apple', Name: 'Apple', Type: 'Healing'}]]);
+  const built = buildRainbowItemDropIndex({details: fixture, itemById: items, mobById, bossSpawns,
+    mobNames: {BAPHOMET: '巴風特'}, sources: {}});
+  const byId = new Map(built.items.map((item) => [item.id, item]));
+  assert.deepEqual(built.mobs[1039], ['巴風特', 81, 1]);
+  assert.deepEqual(byId.get(909).drops.filter((d) => d[1] === 1039), [['f_fild01', 1039, 5000]]);
+  assert.equal(byId.get(909).zh, '傑勒比結晶', 'twRO item name reused from map-info');
+  assert.deepEqual(byId.get(4147).drops, [['f_fild01', 1039, 500, 1]]);
+  assert.equal(byId.get(4147).zh, undefined);
+  assert.ok(!byId.has(512), 'MvpDrops are not monster drops');
+  assert.throws(() => buildRainbowItemDropIndex({details: fixture, itemById: items, mobById: new Map(), bossSpawns, sources: {}}),
+    /BOSS_MOB_NOT_IN_MOB_DB 1039/);
 });
 
 test('audit: spawn count, drop and MVP drift against rAthena are reported', () => {
@@ -51,25 +72,30 @@ test('audit: spawn count, drop and MVP drift against rAthena are reported', () =
   assert.ok(drift.some((row) => row.includes('spawn 2')));
 });
 
-test('committed index: every card shows 5.00%, other rates equal map-info rAthena Rate, no MVP', () => {
+test('committed index: every card shows 5.00%, other rates equal rAthena Rate, MVP normal drops included', () => {
   const raw = new Map();
   for (const detail of details) for (const m of detail.monsters ?? [])
     for (const d of m.drops ?? []) {
       const key = `${detail.id}:${m.id}:${d.itemId}`;
       raw.set(key, [...(raw.get(key) ?? []), d.ratePerTenThousand]);
-      if (m.isMvp) raw.set(`mvp:${detail.id}:${m.id}`, true);
     }
-  let cards = 0;
+  let cards = 0, bossRows = 0;
   for (const item of index.items) for (const [map, mobId, rate, rawRate] of item.drops) {
-    assert.ok(!raw.has(`mvp:${map}:${mobId}`));
     const source = raw.get(`${map}:${mobId}:${item.id}`);
-    assert.ok(source, `${item.id} ${map} ${mobId}`);
-    if (item.card) { cards++; assert.equal(rate, 500); assert.ok(source.includes(rawRate ?? rate)); }
-    else { assert.equal(rawRate, undefined); assert.ok(source.includes(rate)); }
+    // Rows missing from map-info come from boss_monster spawns (MVP/boss), never from MvpDrops.
+    if (!source) { bossRows++; assert.ok(index.mobs[mobId], `${item.id} ${map} ${mobId}`); }
+    if (item.card) { cards++; assert.equal(rate, 500); if (source) assert.ok(source.includes(rawRate ?? rate)); }
+    else { assert.equal(rawRate, undefined); if (source) assert.ok(source.includes(rate)); }
   }
   assert.ok(cards > 400);
+  assert.ok(bossRows > 0);
+  const mvps = Object.entries(index.mobs).filter(([, m]) => m[2] === 1).map(([id]) => Number(id));
+  assert.ok(mvps.includes(1039), 'Baphomet (boss_monster in prt_maze03) is indexed');
+  const evilHorn = index.items.find((item) => item.id === 923);
+  assert.ok(evilHorn.drops.some(([map, mob, rate]) => map === 'prt_maze03' && mob === 1039 && rate === 5000));
   assert.equal(index.cardRatePerTenThousand, 500);
   assert.match(index.ratePolicy.card, /item_drop_card_min = item_drop_card_max = 500/);
+  assert.match(index.ratePolicy.excluded, /MvpDrops/);
 });
 
 test('search by Chinese, English and item ID; cards render 5.00%', () => {
@@ -77,8 +103,8 @@ test('search by Chinese, English and item ID; cards render 5.00%', () => {
     const [hit] = search.search(index, query);
     assert.equal(hit.item.id, 4001, query);
     assert.ok(hit.card);
-    assert.ok(hit.rows.every((row) => row.rateText === '5.00%'));
-    assert.ok(hit.rows.some((row) => row.map === 'prt_fild08' && row.mobName === '波利'));
+    assert.ok(hit.rows.every((row) => row.droppers.every((d) => d.rateText === '5.00%')));
+    assert.ok(hit.rows.some((row) => row.map === 'prt_fild08' && row.droppers.some((d) => d.mobName === '波利')));
   }
   const [jellopy] = search.search(index, '909');
   assert.equal(jellopy.item.zh, '傑勒比結晶');
@@ -86,34 +112,54 @@ test('search by Chinese, English and item ID; cards render 5.00%', () => {
   assert.equal(search.rateText(500), '5.00%');
   assert.equal(search.rateText(1), '0.01%');
   assert.deepEqual(search.search(index, '  '), []);
+  const [baphCard] = search.search(index, '4147');
+  assert.deepEqual(baphCard.rows.map((row) => [row.map, row.droppers.map((d) => [d.mobId, d.mvp, d.rateText])]),
+    [['prt_maze03', [[1039, true, '5.00%']]]]);
 });
 
-test('results keep Rainbow Bridge destinations only and sort by rate, then map name', () => {
-  const allowed = new Set(['prt_fild08', 'pay_fild01']);
+test('one row per open map, every dropper with its rate, maps ascending by lowest dropper level', () => {
+  const allowed = new Set(['prt_fild08', 'pay_fild01', 'prt_maze03', 'gef_dun01']);
   const [hit] = search.search(index, '傑勒比結晶', {allowedMaps: allowed, mapNames: {prt_fild08: '普隆德拉原野 08'}});
-  assert.ok(hit.rows.length > 0);
+  assert.ok(hit.rows.length > 1);
   assert.ok(hit.rows.every((row) => allowed.has(row.map)));
+  assert.equal(new Set(hit.rows.map((row) => row.map)).size, hit.rows.length, 'one row per map');
   assert.equal(hit.rows.find((row) => row.map === 'prt_fild08').mapName, '普隆德拉原野 08');
+  for (const row of hit.rows) {
+    assert.ok(row.droppers.length > 0);
+    assert.equal(row.level, Math.min(...row.droppers.map((d) => d.mobLevel)));
+    for (const d of row.droppers) assert.ok(d.mobName && /^\d+\.\d\d%/.test(d.rateText));
+  }
   for (let i = 1; i < hit.rows.length; i++) {
     const [a, b] = [hit.rows[i - 1], hit.rows[i]];
-    assert.ok(a.rate > b.rate || (a.rate === b.rate && a.mapName.localeCompare(b.mapName, 'zh-Hant') <= 0));
+    assert.ok(a.level < b.level || (a.level === b.level && a.mapName.localeCompare(b.mapName, 'zh-Hant') <= 0));
   }
+  // Evil Horn on prt_maze03: Baphomet Jr. and Baphomet (MVP) on one row, lower level first.
+  const [horn] = search.search(index, '923', {allowedMaps: new Set(['prt_maze03'])});
+  assert.deepEqual(horn.rows[0].droppers.map((d) => [d.mobId, d.rateText]), [[1101, '2.50%'], [1039, '50.00%']]);
+  assert.equal(horn.rows[0].level, index.mobs[1101][1]);
+  // Equal lowest level falls back to the map name, then the map ID.
+  const tie = {maps: {b_map: '乙', a_map: '乙', c_map: '甲'}, mobs: {1: ['A', 10], 2: ['B', 10], 3: ['C', 5]},
+    items: [{id: 1, en: 'X', drops: [['b_map', 1, 100], ['a_map', 2, 100], ['c_map', 1, 100], ['c_map', 3, 50]]}]};
+  assert.deepEqual(search.search(tie, '1')[0].rows.map((row) => [row.map, row.level]),
+    [['c_map', 5], ['a_map', 10], ['b_map', 10]]);
   assert.deepEqual(search.search(index, '波利卡片', {allowedMaps: new Set(['no_such_map'])}), []);
 });
 
 test('a mob listing the same item in two Drops slots shows both rolls', () => {
   const dup = index.items.find((item) => item.drops.some((d, i) => item.drops.findIndex((e) => e[0] === d[0] && e[1] === d[1]) !== i));
   assert.ok(dup);
-  const row = search.search(index, String(dup.id)).find((hit) => hit.item.id === dup.id).rows.find((r) => r.rates.length > 1);
+  const row = search.search(index, String(dup.id)).find((hit) => hit.item.id === dup.id).rows
+    .flatMap((r) => r.droppers).find((d) => d.rates.length > 1);
   assert.equal(row.rateText, row.rates.map(search.rateText).join('／'));
 });
 
-test('destination maps follow the server projection: selectable farm rows only, hidden maps removed', () => {
+test('open maps follow the server projection: wild + caves (dungeon) farm rows, hidden maps removed', () => {
   const data = {maps: [{map: 'prt_fild08', farmSelectionAvailable: true}, {map: 'pay_fild01', farmSelectionAvailable: false},
-    {map: 'jor_twig', farmSelectionAvailable: true}],
-  destinationList: {wild: [{map: 'prt_fild08'}, {map: 'jor_twig'}], caves: [{map: 'pay_fild01'}], towns: [{map: 'prontera'}]},
-  worldMap: {maps: {prt_fild08: {}, pay_fild01: {}, jor_twig: {}, prontera: {}}}};
-  assert.deepEqual([...search.destinationMaps(data)], ['prt_fild08']);
+    {map: 'jor_twig', farmSelectionAvailable: true}, {map: 'prt_maze03', farmSelectionAvailable: true}],
+  destinationList: {wild: [{map: 'prt_fild08'}, {map: 'jor_twig'}], caves: [{map: 'pay_fild01'}, {map: 'prt_maze03'}],
+    towns: [{map: 'prontera'}]},
+  worldMap: {maps: {prt_fild08: {}, pay_fild01: {}, jor_twig: {}, prontera: {}, prt_maze03: {}}}};
+  assert.deepEqual([...search.destinationMaps(data)], ['prt_fild08', 'prt_maze03']);
 });
 
 test('load fetches the index once and keeps it for synchronous redraws', async () => {
