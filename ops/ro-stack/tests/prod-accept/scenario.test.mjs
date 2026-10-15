@@ -12,7 +12,7 @@ test('Eris expands reusable login/select and retains native viewports', () => {
   assert.deepEqual(s.viewports.map(v => [v.width, v.height, v.is_mobile, v.has_touch, v.device_scale_factor]), [[1280, 800, false, false, 1], [390, 844, true, true, 1]]);
   assert.ok(s.steps.some(x => x.expression?.includes('identity.characterId')));
   assert.ok(s.steps.some(x => x.attr === 'aria-checked' && x.expected === 'true'));
-  assert.equal(ACTIONS.length, 11);
+  assert.equal(ACTIONS.length, 12);
 });
 test('validation rejects malformed actions, secrets, origin, timeout, names and numbers', () => {
   for (const mutate of [
