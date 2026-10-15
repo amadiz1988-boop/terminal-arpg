@@ -1,3 +1,8 @@
+## 2026-10-15T15:33:43+08:00 | G8L-239 | RESULT MERGE Native #36
+Native PR #36 (social_emotion receipt pa-emotion-v1) merged by 專案管家. Merge commit 5e00ddb4, now Native main; reviewed head f782ed97. Closes MERGE START de141b5c / 4ff23455 and START e626041f.
+Review: fresh claude-sonnet-5-5 medium CLEAN (H0/M0/L3, CONTROL_LOG 5f487572). Full Release x64 build has 0 errors. test-emotion-observation 21/0. Web test-emotion-contract 17/0. The hosted GitHub Actions "unstable" status is runners that never started, ignored by rule. Follow-up L1 (128-boundary recipientsTruncated) recorded in 36cde242.
+EMOTION_NATIVE_RECEIPT=false is unchanged. Native live test NOT_RUN. No deploy. PRODUCTION_TOUCHED=NO.
+
 ## 2026-10-15T15:33:34+08:00 MERGE RESULT G8L-251 Web PR #148 (terminal-arpg) 公會頻道接上 Native #33 social_guild：已合併
 - Merge commit 4a3c9307（專案管家合併），head 06572cef。結案 MERGE START 54b1a804（Linear 8b13701d）與 START b2e0ec73 的 (1) 項。
 - GUILD_CHAT_NATIVE_RECEIPT（env PA_NATIVE_GUILD_CHAT_ENABLED）預設關閉；未部署、Native 實測 NOT_RUN，開啟另行單項部署。
