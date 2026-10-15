@@ -1,3 +1,12 @@
+## 2026-10-15T14:43:04+08:00 NOTE G8L-258 重測 jobtest_onb1437 仍失敗，斷點在掛機啟動（專案管家 14:42）
+- 用 jobtest_onb1437 重測（在 g197 A 上線後），一樣失敗：
+  - 14:38:47 創角成功（角色列表顯示 prt_fild08）。
+  - 14:38:50 記錄顯示「掛機啟動指令已確認」。
+  - 30 秒內沒有自動進場。
+  - 14:39:48 按「進入遊戲」，14:40:09 出生在 g8l_hub (13,20)。
+  - 之後 90 秒：補給一直是「尚未啟用」（補給 0），沒傳送到 prt_fild08，「即時：已停止」，掛機 00:00:00，0 隻怪。
+- 斷點在掛機啟動：伺服器確認了啟動指令，但角色一直停在世界樹。- 已加進 g-onboard-autoenter-run 的 DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:42:12 UTC+8 | G8L-211 | RESULT：#120已合併，正式未換檔，來源決策待管家
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 RESULT／STANDBY_SOURCE_DECISION，DONE=NO，尚未部署。
