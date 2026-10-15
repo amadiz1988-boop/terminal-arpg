@@ -1,3 +1,9 @@
+## 2026-10-15T22:24:12.757+08:00 ACCEPT START G8L-184
+- G8L-184: Node Playwright 情境入口已實作，離線解析/准入/遮罩資料測試 5/5 PASS；開始第一輪 Eris 正式 Player 驗收（desktop1280 + phone390）。
+- Branch: feat/G8L-184-prod-accept-entry; start HEAD=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; 工作變更尚未提交/推送。
+- Step 0 先以 .ro-secrets 內 ro_backup SELECT 確認指定角色 is_test=1/group0；任何不符即 FAIL 並中止；登入憑證不落報告，截圖遮罩先行。
+- Evidence: E:\codex-task-data\g184-prod-accept-run\eris-run-01；只證明真 Player 路徑，無部署、合併、GM、直接 DB 寫入、KRM 或 lease。
+
 ## 2026-10-15T22:23:57.5098195+08:00 G8L-257 PUSH START
 - Run: g257-adopt-run; author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); reviewer model=claude-sonnet-5-5 effort=medium (Claude Code CLI, fresh context), review-2 exit=0, VERDICT=CLEAN.
 - Branch: fix/G8L-257-adopt-web; head=25644214923b35e80b8d281bc4c22f4dcd6ccedb; base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; target=amadiz1988-boop/terminal-arpg main.
