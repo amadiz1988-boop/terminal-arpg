@@ -1,3 +1,7 @@
+## 2026-10-16T00:08:07.802+08:00 | G8L-257 | DEPLOY RESULT G8L197-projection-20261016-B SUCCESS
+- Model=gpt-6.1-sol effort=medium. player-world-map-projection.mjs = main 7aefc7da (whole file). Backup prev/ verified.
+- Dashboard pid 43896 -> 32676, graceful restart, ~7 s down. Ports up, udp39111 ok, /api/health ok. main freeze released. World-tree-return retest next.
+
 ## 2026-10-16T00:07:32.333+08:00 | G8L-257 | DEPLOY START G8L197-projection-20261016-B whole-file from main 1e651fa7
 - Model=gpt-6.1-sol effort=medium (executor). Rule 00:03 option (a).
 - File: ops/ro-stack/persistent-agent/player-world-map-projection.mjs prod 7b1a7a49 -> main 7aefc7da. Diff: main adds the unconditional g8l_hub town row (f17ec779, G8L-197); prod has no lines main lacks. Imports (kafra-content, world-map-destination-list) unchanged. Dependency policy file already live (G8L197-policy-20261016-A).
