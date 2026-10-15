@@ -1,3 +1,6 @@
+## 2026-10-15T22:40:42.472+08:00 | G8L-274 | MERGE RESULT Web PR #181 MERGED 4a80f91d
+G8L-274: MERGE RESULT Web PR #181（fix/G8L-274-C-supply-status head de90887c0b6f04e986f65cf928e2b64a928242ee）以 cursor-github merge_pull_request（merge commit）合併，main = 4a80f91d3785059b9884115b3147eae95c5ec6b6。Closes MERGE START 4d1cbf15（Linear ddfc8535）。未用 gh pr merge。Full timestamp 2026-10-15T22:40:42.472+08:00 (Asia/Taipei)。Next: 單項部署 #181 改動檔＋正式機補給實測驗收（桌機 1280／手機 390，正式工具待補）。
+
 ## 2026-10-15T22:40:30.000+08:00 | G8L-211 | PUSH START 211-STAT Window A Web 建立 PR
 
 G8L-211: PUSH START。準備以 fix/G8L-211-STAT-web 建立對 main 的 Web PR，不合併。HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b 已推送成功，git ls-remote exact SHA 已核對。前次 PUSH START control-log=156f552c22438d4b1a1b2ecc15a06be04b3e57d7；Linear=2f1c2ef6-71e5-444d-9591-c1e9a07c6646，同文已核對。
