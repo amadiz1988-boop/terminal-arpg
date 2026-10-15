@@ -1,3 +1,8 @@
+## 2026-10-15 11:31:01 +08:00 | G8L-211、G8L-171 | RESULT runtime-sentinel 已改 Detect
+- 11:30:17 停舊排程（PID 3052 已結束）→ 參數改 -Mode Detect → 11:30:35 新 PID 22264，命令列確認 -Mode Detect -Continuous -IntervalSeconds 10。腳本未改。
+- 3307／6901／6122／5122／8788 LISTEN；/api/health 200 ok:true（11:30:47）。
+- 備份：ro-stack/deploy-backups/G8L211-sentinel-detect-20261015-1130/prev/。一鍵換回 Enforce：powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/Administrator/ghost-island-production/ro-stack/deploy-backups/G8L211-sentinel-detect-20261015-1130/restore-enforce.ps1
+
 ## 2026-10-15 11:31:01 +08:00 | G8L-197 | RESULT 世界樹 map 已上線 G8L197-map-bb16e82a-20261015-1127
 - 不確定：世界樹功能 smoke 另跑（見後續 RESULT）；戰場地圖阻擋 UNTESTED。
 - 11:27:23 送正常關閉訊號（無強殺）→ 11:27:29.8 換檔 → 11:27:45 char connected；停機 18.5 秒。舊 PID 21012 → 新 PID 49316。正式 exe SHA256 讀回 65ce5f4d…0773。
