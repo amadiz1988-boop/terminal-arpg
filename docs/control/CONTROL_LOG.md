@@ -1,3 +1,7 @@
+## 2026-10-16 04:43:10 (UTC+8) G8L-257 DEPLOY START D2 retry map+char e92d0c69
+
+Same BuildDir/out (map CB718774, char E204F6E3), detached, -RequireWakePort with UDP check fix. map+char only; whole-group rollback on failure.
+
 ## 2026-10-16 04:43:01 (UTC+8) G8L-257 DEPLOY RESULT D2G-043739 ROLLED_BACK (false negative)
 
 New map pid 25120 / char 36984 started 04:37:50, but verify FAIL WAKE_PORT_39110_CLOSED: script checked TCP Listen while 39110 is UDP; Get-NetUDPEndpoint showed 127.0.0.1:39110 owned by new map pid 25120. Whole-group rollback map+char PASS at 04:42 (139.2 s), map 21452 / char 34088 online, old E43FB6B5/835E6D64. Fix: d2-group-deploy.ps1 wake check now uses Get-NetUDPEndpoint owned by map-server.exe (backup .bak-tcpwake).
