@@ -1,3 +1,11 @@
+## 2026-10-15 12:15:32 +08:00 | G8L-203 | START 紙娃娃影子位置修正（併入 G8L-203）
+- 使用者回報：#127 整數縮放後影子位置不對（手機最明顯）；需求：算整數倍時預留影子空間、影子對齊人物腳底，電腦與手機都要修。
+- 分支 fix/G8L-203-paperdoll-shadow，起點 main a58e7565；工作目錄 E:/codex-task-data/g203s-run/wt。
+- 實作：隱藏 Claude CLI claude-opus-5-5 medium（UI 版面）；之後 fresh-context claude-sonnet-5-5 medium 複審。
+- app.js 不得變長（main 已 11818 > 11811 預算，屬既有違規）；邏輯放 paperdoll-fit.js。
+- 不讀正式目錄、不連 3307／8788、不呼叫 /api/health、不 force、不推 main、不合併、不部署。
+- Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 12:21 +08:00 | G8L-197 | START 補記 世界樹 Live smoke 重跑 g197-smoke-run2
 - 補記：本輪實際開始時間 2026-10-15 11:52:12 +08:00（以 g197-smoke-run2/STARTED_AT.txt 為準）。
 - 模型：v162 sol-ultra（Codex CLI 0.162.1）；工作目錄 C:/Users/Administrator/.codex/worktrees/g197-smoke-run2。
