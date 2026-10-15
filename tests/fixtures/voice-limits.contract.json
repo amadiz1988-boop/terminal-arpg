@@ -1,0 +1,6 @@
+{
+  "source": "ops/ro-stack/config/voice-limits.json",
+  "maxDurationMs": 15000,
+  "minDurationMs": 250,
+  "note": "使用者 2026-10-15 13:16 定案 15 秒"
+}
