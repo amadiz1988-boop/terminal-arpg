@@ -11,6 +11,11 @@ import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/
 import { serviceEntryPayload, parseServiceEntryReceipt } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
+import { petRouteDisabled, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
+import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
+import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -113,7 +118,7 @@ function dashboard(db = database(), limits = {}) {
     worldTree: createWorldTreeServer({ HttpError: Error }),
     rolloutGatedActions: new Set(['service_enter', 'claim_agent']),
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false,
+    SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false, isGachaAction, petRouteDisabled, petsDisabledBody, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
     readPersistentAgentRollout: async () => db.rollout ?? { allowed: true },
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
@@ -121,7 +126,9 @@ function dashboard(db = database(), limits = {}) {
     discordRouteHandler: async () => false, googleRouteHandler: async () => false, mutationOriginAllowed: r => r.originAllowed !== false,
     mutationMethods: new Set(['POST', 'PUT', 'DELETE']),
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
-    handleAdminFixtureNavigationRequest: async () => false, handleAdminTestFixtureCommand: async () => false,
+    handleAdminFixtureNavigationRequest: async () => false, handleAdminRescueRequest: async () => false,
+    handleGachaRequest: async () => false, jobChangeReaders: { readLive: async () => null },
+    notifyPersistentAgentCommand: () => { db.wakes = (db.wakes || 0) + 1; }, handleAdminTestFixtureCommand: async () => false,
     discordAccountAuth: { requiresAccessCheck: false },
     json: (response, status, body, headers = {}) => {
       Object.assign(response, { statusCode: status, body: plain(body), headers });

@@ -21,6 +21,22 @@ function mountCharacterConfigEditor(characterId) {
   if (window.GhostIslandHuntSettings?.mount) mount();
   else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }
+// G8L-112: prod mobile-nav decorates button contents before the shell reads mail.
+function renderAuctionMailBadge({ detail }) {
+  const { count, unread } = detail || {};
+  if (![count, unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+  const button = document.querySelector('.tabs [data-tab="mail"]');
+  if (!button) return;
+  let badge = document.querySelector('#mainMailBadge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.id = 'mainMailBadge';
+    badge.setAttribute('aria-label', '郵件提醒');
+    button.append(badge);
+  }
+  badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
+}
+window.addEventListener('auction:mail-summary', renderAuctionMailBadge);
 const rememberedAccountStorageKey = 'ghost-island.remembered-account.v1';
 function hydrateRememberedAccount() {
   try {
@@ -228,8 +244,8 @@ const jobNames = {
     musicEnabled: true,
     soundEnabled: true,
     muted: false,
-    musicVolume: 20,
-    soundVolume: 35,
+    musicVolume: 40,
+    soundVolume: 70,
     masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
@@ -763,6 +779,10 @@ function roAssetTooltip(resolved, fallback = {}) {
   return lines.join('\n');
 }
 const equipmentSlotLabels = Object.freeze({
+  costumeHeadTop: '服飾頭上',
+  costumeHeadMid: '服飾頭中',
+  costumeHeadLow: '服飾頭下',
+  costumeGarment: '服飾披風',
   headTop: '頭上',
   headMid: '頭中',
   headLow: '頭下',
@@ -2125,12 +2145,12 @@ function setupCardArtPreview() {
     else inventoryItemClickTimer = setTimeout(() => openCardArtPreview(source, true), 240);
   };
   document.addEventListener('pointerover', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     if (source && source !== cardArtPreviewAnchor) openCardArtPreview(source, false);
   });
   document.addEventListener('pointerout', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     const panel = $('#cardArtPreviewPanel');
     if (panel?.contains(event.relatedTarget)) {
@@ -2160,7 +2180,7 @@ function setupCardArtPreview() {
       else openCardArtPreview(trigger, cardArtTouchMode());
       return;
     }
-    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source]');
+    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source], .equip-slot[data-card-art-source]');
     if (inventoryItem) {
       event.preventDefault();
       openInventoryDetail(inventoryItem);
@@ -3884,9 +3904,15 @@ function localize(line) {
   for (const [from, to] of Object.entries(names))
     line = line.replaceAll(from, to);
   line = line
+    .replace(/^鎖定 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[索敵] 鎖定 ${monsterDisplayName(name)}`)
+    .replace(/^攻擊 (.+?)(?:\s+\(\d+\))?(?: 造成 (.+) 傷害)?$/, (_, name, damage) =>
+      `[攻擊] 攻擊 ${monsterDisplayName(name)}${damage ? ` 造成 ${damage} 傷害` : ''}`)
+    .replace(/^擊倒 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[擊倒] ${monsterDisplayName(name)}`)
+    .replace(/^拾取 (.+?) \(\d+\) × (\d+)$/, '[拾取] $1 × $2')
+    .replace(/^切換地圖：(.+)$/, (_, mapId) => `[地圖] 進入 ${mapDisplayLabel(mapId)}`)
     .replace(/^\[\s*(\d+)\/\s*(\d+)\]\s*/, '[HP $1% · SP $2%] ')
     .replace(
-      /Map Change: ([a-z0-9_@-]+)\.gat(?:\s*\((\d+),\s*(\d+)\))?/i,
+      /Map Change: ([a-z0-9_@-]+)(?:\.gat)?(?:\s*\((\d+),\s*(\d+)\))?/i,
       (_, mapId, x, y) =>
         `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
     )
@@ -3967,6 +3993,10 @@ function localize(line) {
     )
     .replace(/You have died/, '[死亡] 你被擊倒')
     .replace(/Sending respawn\./, '[復活] 返回儲存點')
+    .replace(/^Fly Wing relocated$/, '蒼蠅翅膀傳送完成')
+    .replace(/^Server Agent session started$/, '角色自主已開始')
+    .replace(/^Server Agent session ended$/, '角色自主已結束')
+    .replace(/^NPC Interaction: (.+?)(?: \(cancelled\))?$/, (_, npc) => `與 ${npc} 互動${line.endsWith(' (cancelled)') ? '（已取消）' : ''}`)
     .replace(/\(Dmg: ([^)]+)\)/, '(傷害：$1)')
     .replace(/\(Delay: (\d+)ms\)/, '(延遲：$1ms)');
   return passiveProc
@@ -4008,8 +4038,8 @@ const passiveProcRules = Object.freeze([
   { handle: 'GS_CHAINACTION', hits: 2, name: '連鎖動作' },
 ]);
 function passiveProcName(line) {
-  if (!/You attack Monster/.test(line)) return '';
-  const hits = Number(line.match(/\(Dmg: [^)]+\*(\d+)\)/)?.[1] ?? 0);
+  if (!/You attack Monster|^攻擊 /.test(line)) return '';
+  const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
     (lastState?.derived?.skills ?? [])
@@ -4025,11 +4055,11 @@ function passiveProcName(line) {
 function eventClass(line) {
   if (passiveProcName(line)) return 'passive-proc';
   if (/You use /.test(line)) return 'active-skill';
-  if (/Item |inventory/.test(line)) return 'drop-event';
+  if (/Item |inventory|^拾取 |^\[拾取\]/.test(line)) return 'drop-event';
   if (/gained|level/.test(line)) return 'exp';
-  if (/attacks you|died/.test(line)) return 'hurt';
-  if (/You attack|attacking/.test(line)) return 'hit';
-  if (/route|Moving|Map Change/.test(line)) return 'route';
+  if (/attacks you|died|^擊倒 /.test(line)) return 'hurt';
+  if (/You attack|attacking|^(?:攻擊|鎖定) /.test(line)) return 'hit';
+  if (/route|Moving|Map Change|^切換地圖：/.test(line)) return 'route';
   return 'system';
 }
 const nativeLogPresentationState = {
@@ -4058,15 +4088,15 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
 });
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
-  if (/^(?:You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^You attack Monster /i.test(text)) return true;
+  if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
+  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
 function damageEvent(line) {
-  if (!/You (?:attack|use)/.test(line)) return null;
-  const target = line.match(/Monster (.+?) \((\d+)\)/),
-    damage = line.match(/\(Dmg: ([^)]+)\)/);
+  if (!/You (?:attack|use)|^攻擊 /.test(line)) return null;
+  const target = line.match(/(?:Monster |^攻擊 )(.+?) \((\d+)\)/),
+    damage = line.match(/\(Dmg: ([^)]+)\)/) ?? line.match(/造成 (.+) 傷害$/);
   if (!target || !damage) return null;
   const expression = damage[1].trim();
   if (/^Miss!?$/i.test(expression))
@@ -4137,7 +4167,7 @@ function playMonsterSoundSequence(
     playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
-  if (/^Fly Wing relocated$/.test(line)) {
+  if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
     return;
@@ -4174,6 +4204,8 @@ function equipSoundKey(item) {
   return `equipItem${String((Math.abs(itemId) % 7) + 1).padStart(2, '0')}`;
 }
 function monsterNameFromLine(line, suffix) {
+  const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
+  if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
 }
@@ -4275,7 +4307,7 @@ function presentCombatEvent(row, line) {
       monsterName = monsterNameFromLine(line, ' attacks you');
     playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
     playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died/.test(line)) {
+  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
     const monsterName = monsterNameFromLine(line, ' died');
     playMonsterSoundSequence(monsterName, 'death');
   } else if (/You have died/.test(line))
@@ -4296,7 +4328,7 @@ function renderEventDelta(lines, reset = false) {
   for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
-    if (!reset || !/^Fly Wing relocated$/.test(line))
+    if (!reset || !/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line))
       playInterfaceEventSound(line);
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }
@@ -4511,6 +4543,12 @@ function ensureOriginalMinimapManager() {
 }
 async function ensureMap(name) {
   if (!name) return;
+  if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
+    void globalThis.roWorldTreeMinimap.load().then(() => {
+      if (minimapLive?.map === name && !minimapFrame)
+        minimapFrame = requestAnimationFrame(paintMinimap);
+    });
+  }
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
@@ -4762,7 +4800,10 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
+  const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+    && globalThis.roWorldTreeMinimap.ready());
+  canvas.closest('.map-window')?.classList.toggle('world-tree-minimap', treeMap);
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - (treeMap ? 0 : 12));
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -4774,7 +4815,8 @@ function syncMinimapCanvas(canvas) {
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
     naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
+    ratio = (treeMap && Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--world-tree-minimap-ratio')))
+      || (naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1),
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4819,7 +4861,9 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    const originalApi = originalMinimapApi(),
+    const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+        && globalThis.roWorldTreeMinimap.ready()),
+      originalApi = originalMinimapApi(),
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
@@ -4830,7 +4874,7 @@ function paintMinimap(now) {
         background?.mode === 'RO_ORIGINAL'
           ? Number(background.entry?.height)
           : mapField.height,
-      baseRect = originalApi
+      baseRect = treeMap ? { x: 0, y: 0, width, height } : originalApi
         ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
         : { x: 0, y: 0, width, height },
       rect = originalApi
@@ -4842,14 +4886,19 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (background?.mode === 'RO_ORIGINAL' && background.image)
-      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
-    else
-      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
+    if (treeMap)
+      globalThis.roWorldTreeMinimap.paint(ctx, rect);
+    else {
+      ctx.imageSmoothingEnabled = true;
+      if (background?.mode === 'RO_ORIGINAL' && background.image)
+        ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+      else
+        ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    }
+    canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      background?.mode === 'RO_ORIGINAL'
+      treeMap ? '世界樹 V3B 小地圖' : background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
@@ -4861,6 +4910,11 @@ function paintMinimap(now) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
+      if (treeMap && size > 2) {
+        ctx.strokeStyle = '#0a1720';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.fill();
     };
     const route = Array.isArray(live.route) ? live.route : [];
@@ -6498,54 +6552,60 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
     delete slot.dataset.action;
     delete slot.dataset.category;
     delete slot.dataset.iconFallback;
+    for (const key of ['cardArtSource', 'cardArtName', 'cardArtItemId', 'cardArtWidth', 'cardArtHeight',
+      'itemAssetRole', 'itemDescription', 'itemCategory', 'itemBinId', 'itemKey', 'itemAction']) delete slot.dataset[key];
+    delete slot.__roItemDetail;
     slot.removeAttribute('title');
     slot.removeAttribute('tabindex');
     slot.querySelector('b').textContent = '未裝備';
     slot.querySelector('img')?.remove();
   });
   for (const item of items) {
-    const slot = document.querySelector(
-      `.equip-slot[data-slot="${item.slot}"]`,
-    );
-    if (!slot) continue;
-    slot.classList.add('equipped');
-    const live = inventoryItems.find((candidate) =>
-      Number.isInteger(item.inventoryIndex)
-        ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
-        : Number.isInteger(item.binId)
-          ? candidate.binId === item.binId
-          : candidate.itemId === item.itemId && candidate.equipped,
-    );
-    const liveIdentity = inventoryIdentityOf(live);
-    if (hasInventoryIdentity(liveIdentity)) {
-      slot.dataset.binId = live.binId ?? '';
-      slot.dataset.itemKey = live.itemKey ?? '';
-      slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
-        ? String(liveIdentity.inventoryIndex)
-        : '';
-      slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
-        ? String(live.inventoryGeneration)
-        : '';
-      slot.dataset.action = 'unequip';
-      slot.dataset.category = 'equipment';
-      slot.tabIndex = 0;
-    }
-    const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
-    const displayName = resolved?.name ?? item.name;
-    slot.querySelector('b').textContent =
-      `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
-    slot.title = `${equipmentTooltip(resolved, item, item.slot)}\n\n雙擊卸下`;
-    slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
-    if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
-      const icon = document.createElement('img');
-      icon.src = resolved.asset.webPath;
-      icon.alt = displayName;
-      icon.title = equipmentTooltip(resolved, item, item.slot);
-      icon.onerror = () => {
-        slot.dataset.assetStatus = 'missing';
-        icon.remove();
-      };
-      slot.prepend(icon);
+    const costumeSlots = equipmentSlotBits.filter(([bit, name]) => name.startsWith('costume') &&
+      (Number(item.equipMask || item.equipTarget) & bit) !== 0).map(([, name]) => name);
+    for (const name of costumeSlots.length ? costumeSlots : [item.slot]) {
+      const slot = document.querySelector(`.equip-slot[data-slot="${name}"]`);
+      if (!slot) continue;
+      slot.classList.add('equipped');
+      const live = inventoryItems.find((candidate) =>
+        Number.isInteger(item.inventoryIndex)
+          ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
+          : Number.isInteger(item.binId)
+            ? candidate.binId === item.binId
+            : candidate.itemId === item.itemId && candidate.equipped,
+      );
+      const liveIdentity = inventoryIdentityOf(live);
+      if (hasInventoryIdentity(liveIdentity)) {
+        slot.dataset.binId = live.binId ?? '';
+        slot.dataset.itemKey = live.itemKey ?? '';
+        slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
+          ? String(liveIdentity.inventoryIndex)
+          : '';
+        slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
+          ? String(live.inventoryGeneration)
+          : '';
+        slot.dataset.action = 'unequip';
+        slot.dataset.category = 'equipment';
+        slot.tabIndex = 0;
+      }
+      const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
+      attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
+      const displayName = resolved?.name ?? item.name;
+      slot.querySelector('b').textContent =
+        `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
+      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
+      slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
+      if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
+        const icon = document.createElement('img');
+        icon.src = resolved.asset.webPath;
+        icon.alt = displayName;
+        icon.title = equipmentTooltip(resolved, item, item.slot);
+        icon.onerror = () => {
+          slot.dataset.assetStatus = 'missing';
+          icon.remove();
+        };
+        slot.prepend(icon);
+      }
     }
   }
 }
@@ -8673,6 +8733,10 @@ function renderEden(eden, character) {
   $('#edenMilestones').replaceChildren(...milestones);
 }
 const equipmentSlotBits = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],

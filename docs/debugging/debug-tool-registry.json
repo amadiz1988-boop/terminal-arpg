@@ -17,6 +17,39 @@
   ],
   "tools": [
     {
+      "id": "g171-costume-equipment-browser",
+      "status": "READY",
+      "path": "scripts/test-costume-equipment-browser.mjs",
+      "layers": ["BROWSER"],
+      "covers": ["Real equipment template and glass CSS at 1280 and 390 DPR3", "Four costume detail popups, 20516 image and touch equip/unequip UI intents", "Clicked modal remains open beyond hover-close timeout"],
+      "command": "node scripts/test-costume-equipment-browser.mjs --evidence <directory>",
+      "test": "node scripts/test-costume-equipment-browser.mjs",
+      "limits": "Static fixture only; headless Chrome and loopback static server are owned and stopped. Requires read-only GACHA_PRIVATE_ASSET_ROOT for icons; optional G171_FIXTURE_ASSET_ROOT for static art. No Dashboard startup, account, DB, gameplay API or Native success proof.",
+      "gapIds": ["GAP-G171-COSTUME-EQUIPMENT"]
+    },
+    {
+      "id": "g171-costume-equipment",
+      "status": "READY",
+      "path": "scripts/test-costume-equipment.mjs",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "covers": ["2118 costume catalog entries and exact private icon route", "Four costume bits and multi-location equipment rendering", "Actual Native equip/unequip queue identity, revision and stale generation", "Deterministic append-only YAML generator and detail cleanup"],
+      "command": "node --test --test-timeout=15000 scripts/test-costume-equipment.mjs",
+      "test": "node --test --test-timeout=15000 scripts/test-costume-equipment.mjs",
+      "limits": "Requires read-only GACHA_PRIVATE_ASSET_ROOT; VM/SQL and DOM doubles only, no startup SQL, service or DB writes. Native, Browser and Production acceptance remain NOT_RUN.",
+      "gapIds": ["GAP-G171-COSTUME-EQUIPMENT"]
+    },
+    {
+      "id": "g271-dashboard-crash",
+      "status": "READY",
+      "path": "scripts/test-dashboard-crash.mjs",
+      "layers": ["DATA_INDEX", "API", "RECONCILE", "DEPLOYMENT"],
+      "covers": ["Real mysql2 bounded queue and acquisition timeout without sockets", "Non-overlapping dashboard timers and pool rejection handling", "Hidden detached service supervisor and measured child-exit to health recovery"],
+      "command": "node --test scripts/test-dashboard-crash.mjs",
+      "test": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-dashboard-supervisor.ps1 -Execute",
+      "limits": "Local fixture only. Supervisor test defaults to dry-run; -Execute creates and stops only its own isolated processes on an ephemeral loopback port. Actual dashboard source functions and timers, stubbed authority/ports, no real DB, secrets, Native, Browser or Production proof.",
+      "gapIds": ["GAP-G271-DASHBOARD-CRASH"]
+    },
+    {
       "id": "g211-stat-reconciliation",
       "status": "READY",
       "path": "scripts/test-stat-command-reconciliation.mjs",
@@ -32,7 +65,7 @@
       "status": "READY",
       "path": "scripts/test-g274-standby-supply.mjs",
       "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
-      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
+      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Dashboard supply-wait overlay for Hub idle supply", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
       "command": "node scripts/test-g274-standby-supply.mjs --json",
       "test": "node --test scripts/test-g274-standby-supply.mjs",
       "limits": "Offline production functions with transport doubles and a synthetic clock. No SQL, Native execution, Browser, real timing or Production acceptance.",
@@ -1016,6 +1049,24 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G171-COSTUME-EQUIPMENT",
+      "capability": "Gacha costume index, slots, private inventory icons and authoritative equip/unequip dispatch",
+      "layers": ["DATA_INDEX", "API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
+      "owner": "G8L-171",
+      "requiredTool": "Bounded actual-function costume equipment regression with recorded private icons",
+      "status": "CLOSED",
+      "closedBy": ["g171-costume-equipment", "g171-costume-equipment-browser"]
+    },
+    {
+      "id": "GAP-G271-DASHBOARD-CRASH",
+      "status": "CLOSED",
+      "owner": "G8L-271",
+      "capability": "Bounded pool-exhaustion survival and local process-crash recovery timing",
+      "layers": ["DATA_INDEX", "API", "RECONCILE", "DEPLOYMENT"],
+      "requiredTool": "Offline pool/timer regressions plus opt-in isolated dashboard-service supervisor acceptance",
+      "closedBy": ["g271-dashboard-crash"]
+    },
     {
       "id": "GAP-G8L211-STAT-RECONCILIATION",
       "status": "CLOSED",

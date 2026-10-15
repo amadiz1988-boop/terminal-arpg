@@ -1,0 +1,13 @@
+diff --git a/npc/re/quests/eden/eden_quests.txt b/npc/re/quests/eden/eden_quests.txt
+index f62afe8..0fa25d1 100644
+--- a/npc/re/quests/eden/eden_quests.txt
++++ b/npc/re/quests/eden/eden_quests.txt
+@@ -529,7 +529,7 @@ S_Quest2:
+ 	}
+ 	return;
+ S_Quest3:
+-	if (BaseLevel < 50) {
++	if (BaseLevel < 50) {
+ 		mes "You are on the third step of course A.";
+ 		mes "This course is called 'Conquer Orc village!'.";
+ 		mes "Let me see...";

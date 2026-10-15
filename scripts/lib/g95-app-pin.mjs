@@ -20,7 +20,12 @@ import assert from 'node:assert/strict';
 // G8L-273: re-pinned for the three-state AFK status label (afkStatusLabel; app.js only; now reads derived.supplyPhase, no hub-only guard; standby comes from running=false). Previous identity (G8L-270): fe47c010e82064e277ca1e4aa98599dae6551249b746ec032ef3d60298202f3b.
 // G8L-271: pet feature gates only; previous G8L-273 identity 3710e8f32765ec4b8f291aba32b174cebba3111826fe6e88e5405d47440b2d6b.
 // G8L-211: re-pinned for the /api/state SSE client (poll suspended while the stream is healthy) and the single three-label #status writer (setAfkStatus). Previous identity (G8L-271): 89576c753f6745150c11475f2ea99712156c148026941e8c04fa55c9cd149d53.
-export const G95_APP_SHA256 = 'bf45610a93782a64f5e4bc65922d792d6b316baf24892900a2520de906d28421';
+// G8L-171 (PR #178, 046599b6): re-pinned for the /?return=world-tree close path (consumeWorldTreeReturnParam/returnToWorldTreePage; app.js +28/-3, no other change). #178 merged without updating this pin (G8L-112). Previous identity (G8L-211): bf45610a93782a64f5e4bc65922d792d6b316baf24892900a2520de906d28421.
+// G8L-269: approved World Tree minimap presentation and round-1 alignment/fallback fixes only.
+// Previous G8L-211 identity: bf45610a93782a64f5e4bc65922d792d6b316baf24892900a2520de906d28421.
+// G8L-112: merge origin/main b18b8933, retaining G8L-171 return, G8L-269 minimap and G8L-211 stat reconciliation.
+// Re-pin the exact merged main app (unchanged by this PR); previous minimap pin: a3883552e3f45f80983ad3f41a9c03f0a68829f75db5da9749851646d47ccf48.
+export const G95_APP_SHA256 = '3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

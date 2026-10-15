@@ -21,9 +21,11 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
+import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { installUnhandledRejectionLogging, nonOverlappingTask, startBackgroundInterval } from './dashboard-background.mjs';
+installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
@@ -138,6 +140,7 @@ import {
   buildW1CommandPayload,
   createControllerStatus,
   createLiveStatusView,
+  withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
 } from './persistent-agent/web-canary.mjs';
@@ -668,7 +671,7 @@ const webExperienceRegistry = JSON.parse(
 const webExperienceFileHashes = Object.fromEntries(
   [
     ['dashboard.mjs', fileURLToPath(import.meta.url)],
-    ['dashboard/app.js', productionItemDropFile(root, '/app.js')],
+    ['dashboard/app.js', fileURLToPath(new URL('./dashboard/app.js', import.meta.url))],
     ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
   ].map(([name, path]) => [
     name,
@@ -959,6 +962,7 @@ const databasePool = createDashboardDatabase({
   poolSize: process.env.RO_DB_POOL_SIZE,
   queueLimit: process.env.RO_DB_QUEUE_LIMIT,
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
+  acquireTimeoutMs: process.env.RO_DB_ACQUIRE_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
 });
 
@@ -1418,8 +1422,7 @@ async function consumeQuestRuntimeCallbacks() {
     questCallbackPumpActive = false;
   }
 }
-const questCallbackTimer = setInterval(consumeQuestRuntimeCallbacks, 1_000);
-questCallbackTimer.unref();
+startBackgroundInterval(consumeQuestRuntimeCallbacks, 1_000, 'QUEST_CALLBACK_PUMP_FAILED');
 
 async function readQuestRuntimeForAccount(account) {
   try {
@@ -2002,9 +2005,10 @@ async function readPersistentAgentLiveStatusRow(charId) {
 }
 
 async function readPersistentAgentLiveStatusView(charId) {
-  return createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+  const view = createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
+  return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
 }
 // M1 map-switch admission reads a native decision from the same authoritative
 // live-status exporter. The native stop_farm and teleport commands recheck it;
@@ -5004,8 +5008,8 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   music_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   sound_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 20,
-  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 35,
+  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 40,
+  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 70,
   master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100,
   damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14,
@@ -5090,13 +5094,7 @@ SELECT c.char_id,'renewal_novice_kafra_tickets',${Date.now()}
 FROM \`char\` c JOIN web_accounts w ON w.account_id=c.account_id
 WHERE c.char_num=0;
 COMMIT;`);
-// One-time (G8L-230): sound is the UPDATE marker and must be altered first;
-// a failed music ALTER can then resume without overwriting deliberate 40/70.
-if (!(await columnIsCurrentByKey(sql, 'soundVolume'))) {
-  await sql(
-    `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
-  );
-}
+// G8L-257: production defaults are 40/70; preserve every saved preference.
 await ensureGuardedColumn(sql, 'soundVolume');
 await ensureGuardedColumn(sql, 'musicVolume');
 
@@ -7665,6 +7663,10 @@ function equipmentRestriction(itemId, jobId, identified = true) {
   return '';
 }
 const equipSlots = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],
@@ -10276,8 +10278,8 @@ async function setAutomationIntent(accountId, desired) {
 const defaultPreferences = Object.freeze({
   musicEnabled: true,
   soundEnabled: true,
-  musicVolume: 20,
-  soundVolume: 35,
+  musicVolume: 40,
+  soundVolume: 70,
   masterVolume: 100,
   damageFloatsEnabled: true,
   damageFloatSize: 14,
@@ -12621,7 +12623,15 @@ async function handleDashboardRequest(request, response) {
         liveStatus: liveApplied.liveStatus,
         equipment: currentEquipment,
         inventory: mergedInventory,
-        derived: withLiveFreshness(derived, derived),
+        // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
+        // revision as the lean/SSE views; the raw live revision made the browser
+        // drop every later stat snapshot, so confirmed presses never settled.
+        derived: withLiveFreshness(
+          statState
+            ? { ...derived, domainRevisions: { ...(derived?.domainRevisions ?? {}), stat: statState.statRevision } }
+            : derived,
+          derived,
+        ),
         onboarding,
         eden,
         questJournal,
@@ -13329,38 +13339,26 @@ async function shutdownDashboard() {
   await databasePool.close();
   process.exit(0);
 }
-process.once('SIGTERM', () => void shutdownDashboard());
-process.once('SIGINT', () => void shutdownDashboard());
-dashboardServer.listen(port, host, async () => {
+const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
+process.once('SIGTERM', shutdownSafely);
+process.once('SIGINT', shutdownSafely);
+dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
   // W4 relocation coordinator runs in every mode: it only ever advances a Web
   // map selection that a SERVER_AGENT canary character actually made.
-  const relocationTimer = setInterval(() => {
-    void reconcilePersistedRelocations()
-      .then(() => reconcileRelocations())
-      .catch((error) => console.warn(`WEB_RELOCATION_RECOVERY_FAILED: ${error?.message ?? error}`));
-  }, 1000);
-  relocationTimer.unref();
-  const noviceOnboardingTimer = setInterval(() => {
-    void reconcileNoviceOnboarding().catch((error) =>
-      console.warn(`NOVICE_ONBOARDING_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  noviceOnboardingTimer.unref();
+  startBackgroundInterval(async () => {
+    await reconcilePersistedRelocations();
+    await reconcileRelocations();
+  }, 1000, 'WEB_RELOCATION_RECOVERY_FAILED');
+  startBackgroundInterval(reconcileNoviceOnboarding, 1000, 'NOVICE_ONBOARDING_RECONCILE_FAILED');
   // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
-  const directAutoFarmTimer = setInterval(() => {
+  startBackgroundInterval(async () => {
     if (isolatedTestMode) return;
-    void reconcileDirectAutoFarm().catch((error) =>
-      console.warn(`G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  directAutoFarmTimer.unref();
+    await reconcileDirectAutoFarm();
+  }, 1000, 'G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED');
   // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
   // relocation coordinator; runs in every non-isolated mode.
-  const deferredFarmTimer = setInterval(() => {
-    void reconcileDeferredFarmRestores();
-  }, 5000);
-  deferredFarmTimer.unref();
+  startBackgroundInterval(reconcileDeferredFarmRestores, 5000, 'DEFERRED_FARM_RESTORE_FAILED');
   if (isolatedTestMode) {
     if (!isApprovedIsolatedDatabaseName(databaseName))
       console.warn(
@@ -13375,9 +13373,7 @@ dashboardServer.listen(port, host, async () => {
     console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
     return;
   }
-  await restoreAutomationWorkers();
-  const automationRecoveryTimer = setInterval(() => {
-    void reconcileAutomationWorkers();
-  }, 30_000);
-  automationRecoveryTimer.unref();
+  // Register recovery even when initial discovery fails under pool pressure.
+  startBackgroundInterval(reconcileAutomationWorkers, 30_000, 'AUTOMATION_RECOVERY_FAILED');
+  void nonOverlappingTask(restoreAutomationWorkers, 'AUTOMATION_RESTORE_FAILED')();
 });

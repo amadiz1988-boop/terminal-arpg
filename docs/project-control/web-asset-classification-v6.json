@@ -36,7 +36,13 @@
     "ops/ro-stack/dashboard/ro-ui-kit.css",
     "ops/ro-stack/dashboard/ro-ui-kit.js",
     "ops/ro-stack/dashboard/styles.css",
-    "ops/ro-stack/dashboard/world-map-teleport-presentation.mjs"
+    "ops/ro-stack/dashboard/world-map-teleport-presentation.mjs",
+    "ops/ro-stack/dashboard/world-tree-frame.js",
+    "ops/ro-stack/dashboard/world-tree-minimap.js",
+    "ops/ro-stack/dashboard/world-tree-minimap.css"
+  ],
+  "active_presentation_assets": [
+    "ops/ro-stack/dashboard/world-tree-v3b.png"
   ],
   "loaded_asset_indexes": [
     "public/ro/client/showcase/manifest.json",
