@@ -1,3 +1,25 @@
+## 2026-10-15 22:55:20 UTC+8 | G8L-271 | LOCAL ACCEPTANCE COMPLETE
+
+model=UNKNOWN effort=UNKNOWN；派工指定 model=gpt-6.1-sol effort=ultra，session 未提供可核對的實際值。
+工作：完成計時器 rejection／非重疊 guard、DB acquire timeout 與隱藏 detached supervisor；既有 state 相容性、PID／啟動時間／精確路徑辨識與 intentional stop 均有回歸。
+分支：fix/G8L-271-dashboard-crash；產品本機 commit 4d7bba3e760504028984702940bc8e96e1f2a15a，基底 046599b681530734420d6eeb1c7e185adabe6e7c。
+推送／PR／Linear／部署：依使用者 local-only 限制全部未執行；本筆日誌獨立在指定任務分支本機提交，沒有操作共用 control-log 分支。
+測試：npm test 20 檔 305 項 PASS；npm run lint PASS；8 項 crash 回歸、pool 16 格式／2 queryText、10 caller checks、9 process identity 與 OAuth 17 案例／581 斷言全部 PASS；structure budget 及 debug registry PASS。
+本機驗收：port 57433；pool 壅塞 PASS，原 PID 51052 存活，health HTTP 200／0.019 秒；child exit 後 1.670 秒由 PID 52484 恢復 health；hidden／detached／duplicate start／legacy state／stop cleanup 均 PASS。證據位於外層 acceptance-verified/。
+限制：HTTP fixture 執行實際 dashboard source functions／timers 與真實 Windows supervisor，DB 連線數為 0，health body 為 ok:false；完整 DB／Native／Browser／Production 驗收 NOT_RUN。額外舊部署 PS51 stop 測試缺少 pwsh，保留環境限制；本次服務直接在 Windows PowerShell 5.1 驗證。
+下一步：交付外層 RESULT.md 與本機 commit，等待中控處理整合與正式發布；本工作到此停止。
+待決策：無。全專案進行中分支數未盤點；本次僅修改指定一條分支。
+
+## 2026-10-15 22:50:46 UTC+8 | G8L-271 | START
+
+model=UNKNOWN effort=UNKNOWN；派工指定 model=gpt-6.1-sol effort=ultra，session 未提供可核對的實際模型與 effort。
+工作：本機 dashboard pool 壅塞、非重疊計時器與隱藏監督程序修正；8 項離線回歸已通過，本機程序故障驗收進行中。
+分支：fix/G8L-271-dashboard-crash；起點 046599b681530734420d6eeb1c7e185adabe6e7c，尚未建立本次修正 commit。
+推送／Linear／control-log 分支同步：依本次使用者明訂 local commit only，不執行外部寫入與切換共用分支；日誌僅保留本分支本機提交。
+部署：未執行；Production 目錄、DB 與 8788 程序均未操作。
+測試：npm test 20 檔 305 項通過；npm run lint exit 0；OAuth 17 案例 581 斷言通過；既有 PS51 stop-path 測試缺少 pwsh，尚未通過。
+下一步：完成隔離 HTTP pool 與真實測試 child exit 驗收、記錄秒數、建立本機 commit 和 RESULT.md。
+待決策：無。
 ## 2026-10-15 06:53:34 UTC+8 | G8L-231 | MERGE START
 
 model=gpt-6.1-sol effort=ultra；獨立 reviewer 路由 Codex-opus-5-5[1m]，spawn 指定 medium，reviewer 內部實際 effort 未確認。
