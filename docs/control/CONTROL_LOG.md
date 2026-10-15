@@ -1,3 +1,7 @@
+## 2026-10-16T04:05:08.259+08:00 | G8L-211 | DEPLOY RESULT PR203-resolver
+
+G8L-211: DEPLOY RESULT PR203-resolver。ro-asset-resolver.mjs 已換成 main b62a383f 版（hash e24b9343 已確認）。restart-dashboard.ps1：04:04:40 開始，舊 pid 3048 正常結束，新 pid 44716 04:04:42 起來，優先序 Normal，停機約 2 s（腳本總共 12.8 s，<1 分鐘）。本機和公開 /api/health 都是 200，event loop lag p95 45.3 ms。#202 的 dashboard.mjs 03:43 已上線（DASH202，clog 1971c72f），hash 和 main 一樣，沒有再換。接下來跑基準量測。Time: 2026-10-16T04:05:08.259+08:00 (Asia/Taipei)
+
 ## 2026-10-16T04:04:09.397+08:00 | G8L-211 | DEPLOY START PR203-resolver (ro-asset-resolver.mjs)
 
 G8L-211: DEPLOY START PR203-resolver（專案管家 03:58 核准）。只換一個檔：ro-asset-resolver.mjs，用 main b62a383f 的整檔（blob e24b9343）。原檔備份在 E:\codex-task-data\deploys\G8L211-pr203-resolver-20261016\prev。用 restart-dashboard.ps1 重啟。150111 的瀏覽器測試已經停了（g257-retest 有 EXITED.txt，pid 33048 已結束）。#202 的 dashboard.mjs 在 03:43 DASH202 時就已經上線（hash 和 main 一樣），不用再換。dashboard-db.mjs 保留 prev 換回的版本。Time: 2026-10-16T04:04:09.397+08:00 (Asia/Taipei)
