@@ -1,3 +1,7 @@
+## 2026-10-15T23:58:43.000+08:00 | G8L-211 | START g211-r50-rv Native PR #50 fresh review
+
+G8L-211: START g211-r50-rv：Native PR #50（ghost-island-rathena，feat/G8L-211-pa-notify）head 21213639 全新上下文審查（pa_notify 通知出口 + loopback TCP hub，step 3 / D1）。檢查正確性、執行緒安全、tick 成本、旗標關閉時行為、測試。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Claude Code CLI hidden WMI strict-mcp-config；worktree C:\Users\Administrator\.codex\worktrees\g211-r50-rv（detached 2121363）。Start time: 2026-10-15T23:58:43.000+08:00 (Asia/Taipei)。唯讀審查：不改碼、不 push、不合併、不部署、不讀 prod 目錄、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-15T23:58:09.596+08:00 | G8L-211 | PUSH START g211-notify-web branch feat/G8L-211-notify-web (in progress, no PR)
 
 - G8L-211: PUSH START g211-notify-web. Per 專案管家: push work-in-progress branch feat/G8L-211-notify-web to origin, head ab5265dd (5 commits on main 1e651fa7: relay, SSE broker full/delta/resync, client delta + 補給中 1.5 s, no-polling check, unapplied fingerprint removal patch). Later updates are fast-forward pushes to the same branch. No PR (Web PR limit full), no force, nothing to main, no merge/deploy. Start time: 2026-10-15T23:58:09.596+08:00 (Asia/Taipei).
