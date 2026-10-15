@@ -1,3 +1,12 @@
+## 2026-10-15T09:00:06+08:00 START G8L-171 option (a) 08:58 decisions: costume check, index.html, flag-on throwaway draw/redeem
+- Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden.
+- 專案管家 decisions at 08:58 +08:00:
+  1. The import alias in gacha-transaction.mjs is accepted; gacha-media.mjs stays as patched.
+  2. Show with file:line evidence that no costume-machine entry is exposed in the deploy set. Report only; no change.
+  3. Read-only check of prod dashboard/index.html for /gacha-shell.mjs. If it is missing, write an add-one-line-only patch.
+  4. Throwaway env only: port 33994, RO_RUNTIME_MODE=isolated-test, 0 connections to 3307. Flags ON for one draw and one redeem; the Native side is simulated only in the ways the code supports. Flags OFF afterwards, then cleanup. /api/health is never called.
+- No deploy. Stop at READY.
+
 ## 2026-10-15T08:59:38+08:00 START (approval record) G8L-171 gacha patch option (a)
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run.
 - Approval: 專案管家 approved option (a) at 08:41 +08:00 with 5 conditions:
