@@ -1,3 +1,6 @@
+## 2026-10-15T17:03:43+08:00 | G8L-269 | START 妓神（heroine-red-dress）臉部位置小修
+- 專案管家指示：#164 合併後，妓神的臉有一部分被基本訊息視窗蓋住。只調整這個主題的錨點，在 game-glass.css 加 :root[data-ui-theme='heroine-red-dress'] { --theme-art-y: 16vh; }，讓桌機與手機的臉都落在對話欄，本機已試過 16vh／22vh。分支 fix/G8L-269-red-dress-face 從 main 1fa98201 切出，實作與 review 都用 claude-sonnet-5-5 medium（review 另開新 session，prompt 含禁讀正式機目錄）。截圖存 box /workspace/alice-theme/red-dress-fix/。推送前寫 PUSH START，等 #163 的 RESULT 後才寫 MERGE START；不合併、不部署。
+
 ## 2026-10-15T17:03:31+08:00 | G8L-211 | DEPLOY RESULT G8L211-push-20261015-A: SUCCESS (push notifications live; dashboard + map restarted)
 - Closes DEPLOY START e6cc08fa / Linear 30777883. Runner: Grok Bot executor, claude-sonnet-5-5 medium. Full timestamp 2026-10-15T17:03:31+08:00.
 - Files (prod root ...\ghost-island-production\ro-stack): ops/ro-stack/dashboard.mjs 742c5462 -> 1e7f9c33; persistent-agent/command-wakeup.mjs ABSENT -> 97239e59; persistent-agent/stat-command-queue.mjs ABSENT -> 446e6322; dashboard-service.ps1 9ac957c4 -> 44f9d121; map-launcher.ps1 58f095f4 -> 2f945ead; stack.config.psd1 1d884a25 -> c166fffc; .local/ro-stack/rathena/map-server.exe 65ce5f4d -> f5e879bb (readback F5E879BB...).
