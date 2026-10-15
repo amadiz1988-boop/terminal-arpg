@@ -1,3 +1,8 @@
+## 2026-10-15T18:32:47.528+08:00 | G8L-112 | MERGE START Web PR #170 head ad3aa973
+- G8L-112: MERGE START Web PR #170 `https://github.com/amadiz1988-boop/terminal-arpg/pull/170`, head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`, base main `2097db89`. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:32:47.528+08:00.
+- Gate: control-log checked; no open MERGE START or DEPLOY START (last G8L-171 DEPLOY RESULT 18:26:29.501, main unfrozen). PR open, mergeable=true, 2 commits, 3 files (+144/-1).
+- 專案管家 merges (no gh pr merge here). After merge: deploy 2 files (auction-shell.mjs, live-bootstrap.mjs) after re-checking post-171 prod hashes, then live 寄賣/購買/郵件領取 acceptance with desktop + phone screenshots.
+
 ## 2026-10-15T18:31:26.484+08:00 | G8L-112 | STAGE RESULT READY_TO_SWAP YES; Web PR #170
 - G8L-112: STAGE RESULT。author=gpt-6.1-sol effort=ultra，review/docs/logging=claude-sonnet-5-5 medium，full timestamp=2026-10-15T18:31:26.484+08:00。
 - 發佈順序：同一原文先 clog 成功 push，再貼同一原文到 Linear。
