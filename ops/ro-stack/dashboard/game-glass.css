@@ -979,5 +979,7 @@ body:has(#game:not(.hidden)) {
   margin: 10px 14px 14px;
   border-radius: 22px !important;
   font: 700 15px var(--glass-font) !important;
+  /* keep the glass pill's white label above PR #116's mobile label colour */
+  color: #fff !important;
   letter-spacing: 0.08em;
 }
