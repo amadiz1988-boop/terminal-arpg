@@ -28,6 +28,7 @@ import { projectMerchantCategory, merchantSessionScope } from './merchant-catego
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
+import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
@@ -1479,7 +1480,7 @@ const ownershipActions = new Set([
   'stop',
   'stop_farm',
   // G8L-71 / G8L-240: server-constructed only; see submitPublicChat.
-  ...CHAT_ACTIONS,
+  ...CHAT_ACTIONS, ...EMOTION_ACTIONS, // G8L-239: social_emotion via submitEmotion.
 ]);
 const rolloutGatedActions = new Set([
   ...Object.keys(AUCTION_ACTIONS),
@@ -4418,7 +4419,7 @@ async function getOwnershipCommand(account, charId, commandId) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
 }
 async function queueOwnershipCommand(
   account,
@@ -4501,7 +4502,7 @@ async function queueOwnershipCommand(
     if (!nativeSupplyPolicyCommandEnabled)
       throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
-  } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
+  } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
     // recovery; session-bound public/party chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
@@ -8024,10 +8025,9 @@ async function queueItemAction(account, input) {
   );
 }
 
-const allowedEmotionIds = new Set([
-  0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 15, 16, 17, 20, 21, 23, 26, 28, 29, 30,
-  33, 36, 45, 46,
-]);
+// G8L-239 emotes: session-bound social_emotion PA command + Native emotion receipts (emotion-contract.mjs).
+const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER }),
+  withEmotionFeed = createEmotionFeed({ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES });
 const allowedSocialChannels = new Set([
   'public',
   'private',
@@ -12781,7 +12781,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }), // G8L-245: + system feed
+        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }), // G8L-245: + system feed
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12796,7 +12796,7 @@ async function handleDashboardRequest(request, response) {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
           systemText: feed.systemText,
           partyText: capability.party,
-          emotion: false,
+          emotion: emotionCapability(capability), // G8L-239
           voice: false,
         },
       });
@@ -12805,7 +12805,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      return json(response, 202, await submitPublicChat(account, body));
+      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : submitPublicChat)(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
