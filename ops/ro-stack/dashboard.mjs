@@ -27,7 +27,7 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
@@ -1478,7 +1478,7 @@ const ownershipActions = new Set([
   'cancel_task',
   'stop',
   'stop_farm',
-  // G8L-71 / G8L-240: server-constructed only; see submitPublicChat.
+  // G8L-71 / G8L-240 / G8L-241: server-constructed only; see submitPublicChat.
   ...CHAT_ACTIONS,
 ]);
 const rolloutGatedActions = new Set([
@@ -4503,7 +4503,7 @@ async function queueOwnershipCommand(
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
   } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
-    // recovery; session-bound public/party chat after sanitization/rate limit).
+    // recovery; session-bound public/party/whisper chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
   } else if (action === 'start_navigation') {
     if (!Array.isArray(body.route) || body.route.length < 1 || body.route.length > 16)
@@ -8100,24 +8100,24 @@ async function readPublicChatCapability(account) {
   const charId = Number(account.characterId);
   const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
   const input = { accountId: account.accountId, charId, stateRow, liveStatus };
-  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input) };
+  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input) };
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
   const request = normalizePublicChatRequest(body, randomUUID);
   const publicCapability = await readPublicChatCapability(account);
-  const capability = request.channel === 'party' ? { ...publicCapability, ...publicCapability.party } : publicCapability;
+  const capability = { ...publicCapability, ...(request.channel === 'party' ? publicCapability.party : request.channel === 'private' ? publicCapability.whisper : null) };
   if (!capability.outbound) {
     if (capability.reason === 'CAPABILITY_NOT_NATIVE' && capability.stateRow?.controlOwner !== SERVER_AGENT_OWNER)
       throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
     throw new HttpError(409, capability.reason);
   }
-  enforceSocialRateLimit(account.accountId, `chat_${request.channel}`);
+  enforceSocialRateLimit(account.accountId, request.channel === 'party' ? 'chat_party' : 'chat_public'); // One text bucket for public+whisper; party keeps its own.
   const command = await queueOwnershipCommand(account, charId, {
     action: request.action,
     commandId: request.commandId,
     expectedRevision: capability.stateRow.revision,
-  }, { message: request.message });
+  }, request.target === null ? { message: request.message } : { target: request.target, message: request.message });
   return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
 }
 // Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
@@ -12796,6 +12796,7 @@ async function handleDashboardRequest(request, response) {
           publicText: { outbound: capability.outbound, inbound: true, reason: capability.reason },
           systemText: feed.systemText,
           partyText: capability.party,
+          privateText: capability.whisper,
           emotion: false,
           voice: false,
         },
