@@ -1,3 +1,7 @@
+## 2026-10-16 06:01:20 (UTC+8) G8L-211 MERGE START Web PR #207 @ dac12c3e
+
+Round 7 dual Sol 6.1 Ultra: logic CLEAN, perf CLEAN (head dac12c3e). Local tests (CI unavailable): test-dashboard-supervisor dry-run PASS (PROCESS_IDENTITY cases=18, SUPERVISOR_BACKOFF, CLEANUP_GUARD cases=4, LOG_RETENTION); oauth-env PASS 17/581; git diff --check pass; -Execute fixture not run (worktree has no node_modules). Merge via connector, sha-locked.
+
 ## 2026-10-16 05:52:39 (UTC+8) G8L-211 PUSH START PR #207 fix 6 (round-6 logic+perf same MAJOR)
 
 Round 6 @6f359a0c (done 05:45/05:46): both MAJOR at dashboard-service.ps1:66: when CIM returns empty, the recheck Get-Process used SilentlyContinue, so a query failure returned null. Fix: recheck with -ErrorAction Stop; only NoProcessFoundForGivenId or HasExited=true return null, else throw DASHBOARD_IDENTITY_CHECK_FAILED (process_recheck/cim_empty). Regression PROCESS_IDENTITY cases=18 PASS; supervisor dry-run PASS. Push to branch only.
