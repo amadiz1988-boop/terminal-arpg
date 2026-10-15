@@ -1,3 +1,12 @@
+## 2026-10-15 10:00 +08:00 | G8L-198 | START 依管家 admission 接續 Native EXP 修正
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未獨立量測。
+已讀 G8L-198 全文及全部留言、RESULT.md 與 DECISIONS.md 的管家 admission：本 run 的 GitHub Native checkout 可按 remote、最新 main SHA 與 ancestry 作來源證據，優先於舊固定路徑 gate。Native 最新 main=975aaf43abdcc179aada4d234892a3163ce2351f；Web main=c4b3ce8c80d688ffb353386984ab22ac5e746d6c。現有 Web PR #112 head=c1ec85c2206c34bdaccf7221799efb7c80278e3a，沿用有效測試及歷史失敗證據。
+接續範圍：Native writer、struct、SQL schema 相容與回歸，完整本機 CI 對 main 比較、native-build.lock 鎖內編譯（MSBuild /m:2 /p:CL_MPCount=2）、Native PR 及 Native/Web fresh-context exact-head 獨立複審。Native 目前位於本 run C 槽目錄，將移至明文 admission 的 E:/codex-task-data/g198-fix-run/native 並保留 C 槽 junction。產品分支以普通 merge 跟上 main，保留現有提交。
+範圍卡：EXP 上限與滿級投影正確性；兩 repo 預估 8至12檔約350行。重用 pc_nextbaseexp/pc_nextjobexp 與 pc_is_maxbaselv/pc_is_maxjoblv，經驗表及遊戲內容維持原狀。若需內容或數值決策，停交專案管家。
+7fa090c9 發佈分支需求另記錄，依派工維持不建立。整體 CLEAN 後先置頂雙同步 MERGE START，停 READY_TO_MERGE。未授合併或部署；不操作 PR #104、不讀正式 conf 取密碼、不碰 3307、正式機或 runtime-sentinel。
+本筆日誌只置頂新增並核對舊 bytes 全保留，push 與 Linear 同文同步成功後才進行產品 push。尚未執行本輪產品修改或 push。
+
 ## 2026-10-15 09:58:20 +08:00 | G8L-197 | START 世界樹 map 單項部署唯讀調查與計畫
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-deploy-plan-run。設定已核對本 run launch-v162.ps1，服務端未另量測。
