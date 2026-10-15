@@ -5410,10 +5410,10 @@ async function pollLivePosition() {
   ) {
     positionInFlight = true;
     try {
-      const pushVersion = stateDeltaClient?.version();
+      const positionVersion = stateDeltaClient?.positionVersion();
       const position = await api(`/api/live-position?characterId=${id}`);
-      // A push received during this read supersedes its map/coordinates. Keep the next poll armed.
-      if (stateDeltaClient?.version() === pushVersion) applyLivePosition(position);
+      // A push that carried map/coordinates (or a full/gone) during this read supersedes it; unrelated HP deltas do not.
+      if (stateDeltaClient?.positionVersion() === positionVersion) applyLivePosition(position);
     } catch {
       // A failed position probe never disturbs the minimap; the slower polls
       // remain the fallback and the next tick retries.
@@ -5559,7 +5559,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     seen();
     try {
       const body = JSON.parse(event.data);
-      stateStreamSession.accepted?.();
+      // A pushed-mode API fallback (id 'fallback') never confirms Native ownership; only a plain legacy state does.
+      if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.();
       void refresh({ full: false, pushed: body });
     } catch {}
   });

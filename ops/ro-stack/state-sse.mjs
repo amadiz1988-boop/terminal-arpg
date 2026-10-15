@@ -381,7 +381,7 @@ export class StateSseBroker {
     for (const viewer of this.viewers) {
       if (!viewer.delta) continue;
       this.detach(viewer);
-      Object.assign(viewer, { delta: false, wantFull: null, dirty: true });
+      Object.assign(viewer, { delta: false, wantFull: null, gone: false, dirty: true, hash: null });
     }
     void this.flush();
   }
@@ -624,7 +624,8 @@ export class StateSseBroker {
       }
       viewer.hash = hash;
       this.metrics.frames += 1;
-      this.write(viewer, encodeSseEvent({ event: 'state', data: result.body }));
+      // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
+      this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : undefined, data: result.body }));
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;

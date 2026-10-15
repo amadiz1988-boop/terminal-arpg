@@ -87,9 +87,10 @@
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
-    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, hot = null, trusted = false, version = 0;
+    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, hot = null, trusted = false, version = 0, positionVersion = 0;
     const remember = (partial, reset = false) => {
       version += 1;
+      if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionVersion += 1;
       hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
@@ -109,6 +110,7 @@
       lastCid,
       suspend() { trusted = false; },
       version: () => version,
+      positionVersion: () => positionVersion,
       authoritative(body, since = null) {
         if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
