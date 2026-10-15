@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g258-random-spawn",
+      "status": "READY",
+      "path": "scripts/test-south-gate-spawn-source.mjs",
+      "layers": ["API", "RATHENA_AUTHORITY", "RECONCILE"],
+      "covers": ["Creation SQL delegates South Gate random placement through last_point 0,0", "PA auth to pc_authok and pc_setpos random walkable cell contract", "Hub save point and existing direct Auto Farm remain unchanged"],
+      "command": "node scripts/test-south-gate-spawn-source.mjs --native-root <native-root> --json",
+      "test": "node scripts/test-g108-direct-autofarm.mjs",
+      "limits": "Read-only source and map-cache checks plus offline SQL/controller doubles. Requires an explicit canonical Native checkout. No conf or secrets, Native execution, DB, Browser, distinct live landing coordinates or Production evidence.",
+      "gapIds": ["GAP-G258-RANDOM-SPAWN"]
+    },
+    {
       "id": "g259-first-load-get",
       "status": "READY",
       "path": "scripts/measure-first-load.mjs",
@@ -972,6 +983,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G258-RANDOM-SPAWN",
+      "status": "CLOSED",
+      "owner": "G8L-258",
+      "capability": "First-entry South Gate placement delegated to the existing Native random walkable cell path",
+      "layers": ["API", "RATHENA_AUTHORITY", "RECONCILE"],
+      "requiredTool": "Extend existing creation SQL and South Gate Native source regressions without reading conf",
+      "closedBy": ["g258-random-spawn"]
+    },
     {
       "id": "GAP-G259-FIRST-LOAD",
       "status": "CLOSED",

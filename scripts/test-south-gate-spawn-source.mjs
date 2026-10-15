@@ -1,53 +1,67 @@
-// G8L-108 South Gate spawn proof against canonical rAthena source and map data. Read-only.
+// G8L-258 South Gate random spawn contract against canonical rAthena source and map data. Read-only.
+// Source evidence only; live landing coordinates and Auto Farm require postdeploy Browser acceptance.
 // Usage: node scripts/test-south-gate-spawn-source.mjs --native-root <ghost-island-rathena> [--json]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {inflateSync} from 'node:zlib';
-import {SOUTH_GATE_SPAWN, SOUTH_GATE_WARP_SOURCE, SOUTH_GATE_SAVE_POINT, SOUTH_GATE_SAVE_SOURCE, WALKABLE_GAT,
-  parseMapCache, parseWarps, insideWarpTrigger}
+import {SOUTH_GATE_SPAWN, SOUTH_GATE_SAVE_POINT, SOUTH_GATE_SAVE_SOURCE, WALKABLE_GAT, parseMapCache}
   from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const native = path.resolve(arg('--native-root') ?? process.env.G108_NATIVE_ROOT ?? '');
 assert.ok(fs.existsSync(path.join(native, 'src/map/map.cpp')), 'canonical Native root required (--native-root)');
 assert.ok(!/ghost-island-production/i.test(native), 'Production is not source authority');
 const read = rel => fs.readFileSync(path.join(native, rel), 'utf8');
-const {map, x, y} = SOUTH_GATE_SPAWN, evidence = {spawn: SOUTH_GATE_SPAWN, checks: []};
+const {map, x, y} = SOUTH_GATE_SPAWN, evidence = {scope: 'SOURCE_CONTRACT_ONLY', liveAcceptance: 'NOT_RUN',
+  spawn: SOUTH_GATE_SPAWN, checks: [], nativeSources: []};
 let n = 0; const check = (name, fn) => { fn(); n++; evidence.checks.push(name); console.log('PASS', name); };
+const functionSource = (file, signature) => {
+  const source = read(file).replace(/\r\n/g, '\n'), start = source.indexOf(signature);
+  const end = source.indexOf('\n}', start);
+  assert.ok(start >= 0 && end > start, `${file}: ${signature} not found`);
+  evidence.nativeSources.push({file, line: source.slice(0, start).split('\n').length, signature});
+  return source.slice(start, end + 2);
+};
 
-check('South Gate warp in canonical source lands on the spawn tile', () => {
-  const warps = parseWarps(read(SOUTH_GATE_WARP_SOURCE.file));
-  const gate = warps.find(w => w.name === SOUTH_GATE_WARP_SOURCE.name);
-  assert.deepEqual([gate.map, gate.x, gate.y], ['prontera', 156, 22]);
-  assert.deepEqual([gate.dest, gate.dx, gate.dy], [map, x, y]);
-  evidence.warp = {file: SOUTH_GATE_WARP_SOURCE.file, line: read(SOUTH_GATE_WARP_SOURCE.file).split(/\r?\n/).findIndex(l => l.includes('\t' + gate.name + '\t')) + 1};
+check('new character coordinates delegate South Gate cell selection to Native', () => {
+  assert.deepEqual(SOUTH_GATE_SPAWN, {map: 'prt_fild08', x: 0, y: 0});
 });
-check('Renewal loads that warp file (npc/re/scripts_main.conf -> npc/scripts_warps.conf)', () => {
-  assert.match(read('npc/re/scripts_main.conf'), /^import: npc\/scripts_warps\.conf/m);
-  assert.match(read('npc/scripts_warps.conf'), /^npc: npc\/warps\/cities\/prontera\.txt/m);
-  assert.doesNotMatch(read('npc/re/warps/cities/prontera.txt'), new RegExp('\\t' + SOUTH_GATE_WARP_SOURCE.name + '\\t'));
+check('PA loads the character through server-owned chrif authentication', () => {
+  const load = functionSource('src/map/persistent_agent.cpp', 'bool request_load(');
+  assert.match(load, /pc_setnewpc\(sd, record\.account_id, record\.char_id,[\s\S]*?chrif_authreq_server_owned\(sd\)/);
+  const auth = functionSource('src/map/chrif.cpp', 'bool chrif_authreq_server_owned(');
+  assert.match(auth, /WFIFOB\(char_fd,19\) = SERVER_OWNED_AUTH_FLAG/);
+  assert.match(auth, /return chrif_sd_to_auth\(sd, ST_LOGIN\)/);
+});
+check('chrif passes authoritative character status to pc_authok before PA completion', () => {
+  const auth = functionSource('src/map/chrif.cpp', 'void chrif_authok(');
+  assert.match(auth, /status = \(struct mmo_charstatus\*\)RFIFOP\(fd,25\)/);
+  assert.match(auth, /if \(pc_authok\(sd, login_id2, expiration_time, group_id, status, changing_mapservers\)\)\s*\{\s*persistent_agent_on_auth_complete\(sd\)/);
+});
+check('pc_authok restores last_point through pc_setpos', () => {
+  const auth = functionSource('src/map/pc.cpp', 'bool pc_authok(');
+  assert.match(auth, /memcpy\(&sd->status, st, sizeof\(\*st\)\)/);
+  assert.match(auth, /pc_setpos\(\s*sd,\s*mapindex_name2id\(\s*sd->status\.last_point\.map\s*\),\s*sd->status\.last_point\.x,\s*sd->status\.last_point\.y,\s*CLR_OUTSIGHT\s*\)/);
+});
+check('pc_setpos handles 0,0 with Native random walkability and conditional portal checks', () => {
+  const setpos = functionSource('src/map/pc.cpp', 'enum e_setpos pc_setpos(');
+  assert.match(setpos, /if\( x == 0 && y == 0 \)\s*\{[^\n]*\n\s*int32 c=0;\s*do\s*\{\s*x = rnd\(\)%\(mapdata->xs-2\)\+1;\s*y = rnd\(\)%\(mapdata->ys-2\)\+1;[\s\S]*?\} while\(map_getcell\(m,x,y,CELL_CHKNOPASS\) \|\| \(!battle_config\.teleport_on_portal && npc_check_areanpc\(1,m,x,y,1\)\)\);/);
+  assert.match(setpos, /sd->x = sd->ud\.to_x = x;\s*sd->y = sd->ud\.to_y = y;/);
 });
 check('map_gat2cell walkable set matches Native map.cpp', () => {
   const body = read('src/map/map.cpp').split('map_gat2cell(int32 gat)')[1].split('return cell;')[0];
   const walk = [...body.matchAll(/case (\d+): cell\.walkable = (\d)/g)].filter(m => m[2] === '1').map(m => +m[1]);
   assert.deepEqual(walk, [...WALKABLE_GAT]);
 });
-check('spawn tile and its eight neighbours are walkable in db/re/map_cache.dat', () => {
+check('South Gate has multiple walkable interior cells in db/re/map_cache.dat', () => {
   const cache = parseMapCache(fs.readFileSync(path.join(native, 'db/re/map_cache.dat')));
   const field = cache.get(map); assert.ok(field, map + ' in Renewal map cache');
   const cells = inflateSync(field.compressed); assert.equal(cells.length, field.width * field.height);
-  const gat = (cx, cy) => cells[cx + cy * field.width];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
-    assert.ok(WALKABLE_GAT.has(gat(x + dx, y + dy)), `gat ${gat(x + dx, y + dy)} at ${x + dx},${y + dy}`);
-  evidence.mapSize = [field.width, field.height]; evidence.gat = gat(x, y);
-});
-check('spawn tile is outside every warp trigger on the field (no instant return to town)', () => {
-  const warps = ['npc/re/warps/fields/prontera_fild.txt', 'npc/warps/fields/prontera_fild.txt']
-    .filter(f => fs.existsSync(path.join(native, f))).flatMap(f => parseWarps(read(f))).filter(w => w.map === map);
-  assert.ok(warps.length > 0);
-  for (const w of warps) assert.equal(insideWarpTrigger(w, x, y), false, w.name);
-  evidence.nearestWarp = warps.map(w => ({name: w.name, x: w.x, y: w.y, spanX: w.spanX, spanY: w.spanY,
-    distance: Math.max(Math.abs(w.x - x) - w.spanX, Math.abs(w.y - y) - w.spanY)})).sort((a, b) => a.distance - b.distance)[0];
+  let walkableCells = 0;
+  for (let cy = 1; cy < field.height - 1; cy++) for (let cx = 1; cx < field.width - 1; cx++)
+    if (WALKABLE_GAT.has(cells[cx + cy * field.width])) walkableCells++;
+  assert.ok(walkableCells > 1, 'South Gate needs multiple walkable cells');
+  evidence.mapSize = [field.width, field.height]; evidence.walkableInteriorCells = walkableCells;
 });
 check('field is not a town and has authoritative monster spawns', () => {
   for (const f of ['npc/mapflag/town.txt', 'npc/re/mapflag/town.txt'])

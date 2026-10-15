@@ -69,7 +69,9 @@ let checks = 0;
   assert.deepEqual(values.slice(6, 12), ['1', '1', '1', '1', '1', '1'], 'six stats start at 1');
   // G8L-108: no first-job aspiration is stored; the character starts outside the South Gate.
   assert.ok(!writes.some((s) => s.includes('terminal_target_job')), 'no aspiration stored');
-  assert.ok(insert.includes("'prt_fild08',170,375,'g8l_hub',19,16"), 'South Gate spawn and Hub save point');
+  assert.deepEqual(['last_map', 'last_x', 'last_y', 'save_map', 'save_x', 'save_y']
+    .map((column) => values[columns.indexOf(column)]), ["'prt_fild08'", '0', '0', "'g8l_hub'", '19', '16'],
+    'Native random South Gate spawn and original Hub save point');
   checks += 8;
 }
 await rejects(harness().create(account, '鬼島傳說鬼島傳說', 1, 0, 'M', 'mage'), '角色名稱過長'); checks += 1;

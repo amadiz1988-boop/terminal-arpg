@@ -1,8 +1,7 @@
-// G8L-108: new characters start just outside Prontera's South Gate and enter the existing
-// authoritative Auto Farm there. The tile is the rAthena destination of the South Gate warp
-// (npc/warps/cities/prontera.txt, loaded in Renewal through npc/re/scripts_main.conf).
-// Proof lives in scripts/test-south-gate-spawn-source.mjs against the canonical Native files.
-export const SOUTH_GATE_SPAWN = Object.freeze({map: 'prt_fild08', x: 170, y: 375});
+// G8L-258: new characters start on Prontera's South Gate field and enter the existing
+// authoritative Auto Farm there. Coordinates 0,0 let Native pc_setpos pick a random walkable cell.
+// Source contract lives in scripts/test-south-gate-spawn-source.mjs against canonical Native files.
+export const SOUTH_GATE_SPAWN = Object.freeze({map: 'prt_fild08', x: 0, y: 0});
 export const SOUTH_GATE_FARM_MAP = SOUTH_GATE_SPAWN.map;
 export const SOUTH_GATE_WARP_SOURCE = Object.freeze({file: 'npc/warps/cities/prontera.txt', name: 'prt001',
   from: {map: 'prontera', x: 156, y: 22}});
