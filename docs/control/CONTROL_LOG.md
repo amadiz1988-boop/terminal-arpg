@@ -1,3 +1,7 @@
+## 2026-10-15 12:26:19 +08:00 | G8L-197 | START 彩虹橋補給 policy 修正
+
+執行者 g197-supply-fix-run。已建立 REASONS.md，逐項列彩虹橋 FAIL 與七項 BLOCKED 的證據及本卡處理範圍。固定 Native main e07d85f6cba86e7c943aaf2a3a9a11918bafa586，工作副本在本資料夾 repo/native。先追查 SUPPLY_POLICY_UNAVAILABLE 的實際失敗條件，再最小修正、回歸、fix/ PR、fresh-context exact head 複審，停 READY_TO_MERGE。合併由專案管家處理；設定修正或 DECISIONS.md 指示成立後才依單項部署及 7fa090c9 加本卡 cherry-pick 上線。正式實測限定 is_test=1 account 2000170／char 150111；戰場 UNTESTED。本 START 為後續產品 push／條件式部署前紀錄，不宣稱已上線。
+
 ## 2026-10-15T12:26:18+08:00 MERGE START G8L-253 Web PR #130 (terminal-arpg), head f2b9f01772816f50435d2c13f1a5e4de2bcd7171, branch fix/G8L-253-yaml-mvpdrops → main a58e7565. Merge by the project manager agent via connector; this runner does NOT merge.
 - Mutex: MERGE STARTs for G8L-103 PR #128 and G8L-240 PR #129 still open. Concurrent STARTs OK; project manager merges in sequence.
 - Branch history: bf4bade4 (work) + f2b9f017 normal merge of origin/main a58e7565, no conflicts (different files). No rebase, no force. Diff vs a58e7565: 6 files +51/-49.
