@@ -1,3 +1,7 @@
+## 2026-10-15T22:51:18.533+08:00 | G8L-171 | NOTE g177-review3 Web PR #177 fresh review CHANGES_REQUESTED
+
+G8L-171: NOTE g177-review3。Closes START 4dbfc581。Web PR #177 head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653。claude-sonnet-5-5 medium（Claude Code CLI，hidden WMI，strict-mcp-config，no-session-persistence，exit 0，fresh context=yes）：VERDICT CHANGES_REQUESTED。N1 PASS、N2 PASS、N3 部分 PASS、N4 PASS、N5 PASS、N6 PASS。新 N-A MEDIUM：確認框對鍵盤非 modal（無 focus trap／inert），Shift+Tab 回背景列按 Enter 可改選取，draw() keepOv 保留舊確認框文字，yes.onclick 由即時 sel 組 picks，實際兌換數量與確認內容不符（金流路徑）；修法擇一：.iosx-main 設 inert、開確認時快照 picks、overlay 開啟時 draw() 直接返回。N-B LOW：Esc 只在焦點於 overlay 內有效。測試：transaction 40/40、adapter 0 fail（1 skip）、preview 0 fail；test-gacha-web 缺私有素材 ENOENT（非本 diff）。報告 E:\codex-task-data\g177-review3\REPORT.md。不改碼、不 push、不讀 prod。
+
 ## 2026-10-15T22:51:07.0823636+08:00 | G8L-269 | REVIEW START round 2 V3B fb0f06a8
 
 G8L-269: REVIEW START round 2 V3B minimap, branch fix/G8L-269-minimap-v3b head fb0f06a83b22584f663e3bfe162f349f19699bf8 (fix b2c246e0 + merge of current Web origin/main 4a80f91d; diff vs main 13 files +231/-16). Re-review of review1 NOT CLEAN findings (4877d45f). Read-only; no merge, no deploy.
