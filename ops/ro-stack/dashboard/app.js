@@ -5509,6 +5509,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && stateStream && !stateStreamSession.isTaken())
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
+// Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
+function traceStatePush(type, event, receivedAt) {
+  let sent = NaN;
+  try { sent = Number(JSON.parse(event.data).ts); } catch {}
+  (globalThis.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
+  if (globalThis.__stateLatency.length > 200) globalThis.__stateLatency.shift();
+}
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
@@ -5542,9 +5549,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (stateStream !== stream || stateStreamSession.isTaken()) return;
       if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
       seen();
+      const receivedAt = Date.now();
       try {
         stateDeltaClient?.handle(type, JSON.parse(event.data));
       } catch {}
+      if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
     });
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();

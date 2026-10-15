@@ -460,6 +460,7 @@ const stateSseBroker = new StateSseBroker({
   checkChanges: readStateSseFingerprints,
   relay: createPaNotifyRelayFromEnv(),
   settingsProvider: () => stateSseRollout.settings(),
+  trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
 });
 persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;

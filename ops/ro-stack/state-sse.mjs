@@ -111,6 +111,8 @@ export class StateSseBroker {
     congestedCloseMs = 30_000,
     takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
+    wakeLoadIntervalMs = 200,
+    trace = false,
     maximumConcurrentLoads = 8,
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
@@ -142,6 +144,11 @@ export class StateSseBroker {
     this.maximumViewersPerAccount = maximumViewersPerAccount;
     this.maximumViewers = maximumViewers;
     this.minimumLoadIntervalMs = minimumLoadIntervalMs;
+    // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
+    this.wakeLoadIntervalMs = wakeLoadIntervalMs;
+    // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
+    this.trace = trace;
+    this.latency = new Map();
     this.maximumConcurrentLoads = maximumConcurrentLoads;
     this.loadTimeoutMs = loadTimeoutMs;
     this.maximumFailures = maximumFailures;
@@ -364,9 +371,19 @@ export class StateSseBroker {
     this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...(viewer.body ? { state: position.state } : {}) } }));
   }
 
+  // Cheap when `trace` is off: one property test.
+  sample(hop, ms) {
+    if (!this.trace || !Number.isFinite(ms)) return;
+    if (typeof this.trace === 'function') { this.trace(hop, ms); return; }
+    const entry = this.latency.get(hop) ?? { n: 0, sum: 0, max: 0 };
+    entry.n += 1; entry.sum += ms; entry.max = Math.max(entry.max, ms);
+    this.latency.set(hop, entry);
+  }
+
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
   publish(event) {
     this.metrics.published += 1;
+    if (this.trace && event.ts) this.sample('hub-to-dashboard', this.clock() - Number(event.ts));
     const targets = this.byCharacter.get(event.cid);
     if (!targets) return;
     for (const viewer of targets) {
@@ -387,7 +404,10 @@ export class StateSseBroker {
         this.write(viewer, this.deltaFrame(event));
       } else {
         if (event.type === 'resync') this.requireFull(viewer, 'resync');
-        if (event.type === 'resync' || !viewer.wantFull) this.write(viewer, this.deltaFrame(event));
+        if (event.type === 'resync' || !viewer.wantFull) {
+          this.write(viewer, this.deltaFrame(event));
+          if (this.trace && event.ts) this.sample('hub-to-write', this.clock() - Number(event.ts));
+        }
       }
     }
   }
@@ -443,6 +463,14 @@ export class StateSseBroker {
         // A heartbeat vouches for the data; withhold it when loads stop succeeding so the client polls.
         const now = this.clock();
         this.sweepStale(now);
+        if (this.trace === true && this.latency.size) {
+          this.log(`STATE_SSE_LATENCY ${JSON.stringify(Object.fromEntries([...this.latency].map(([hop, e]) => [hop, { n: e.n, avgMs: Math.round(e.sum / e.n), maxMs: Math.round(e.max) }])))}`);
+          this.latency.clear();
+        }
+        if (this.trace === true && this.latency.size) {
+          this.log(`STATE_SSE_LATENCY ${JSON.stringify(Object.fromEntries([...this.latency].map(([hop, e]) => [hop, { n: e.n, avgMs: Math.round(e.sum / e.n), maxMs: Math.round(e.max) }])))}`);
+          this.latency.clear();
+        }
         for (const viewer of [...this.viewers]) {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
@@ -473,8 +501,14 @@ export class StateSseBroker {
   // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
-    for (const viewer of this.viewers)
-      if (characterId === null || viewer.characterId === Number(characterId)) viewer.dirty = true;
+    const now = this.clock();
+    for (const viewer of this.viewers) {
+      if (characterId !== null && viewer.characterId !== Number(characterId)) continue;
+      viewer.dirty = true;
+      viewer.wakeAt ||= now;
+      // A trailing timer armed for the slow (periodic) interval must not hold a wake back.
+      if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+    }
     void this.flush();
   }
 
@@ -593,7 +627,7 @@ export class StateSseBroker {
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    const wait = viewer.lastLoadAt + this.minimumLoadIntervalMs - this.clock();
+    const wait = viewer.lastLoadAt + (viewer.wakeAt ? this.wakeLoadIntervalMs : this.minimumLoadIntervalMs) - this.clock();
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
@@ -608,6 +642,9 @@ export class StateSseBroker {
     viewer.dirty = false;
     viewer.computing = true;
     viewer.lastLoadAt = this.clock();
+    const wakeAt = viewer.wakeAt;
+    viewer.wakeAt = 0;
+    if (wakeAt) this.sample('wake-to-load-start', viewer.lastLoadAt - wakeAt);
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
     let timer;
@@ -620,6 +657,7 @@ export class StateSseBroker {
         }),
       ]);
       if (viewer.closed || viewer.gone) return;
+      if (wakeAt) this.sample('wake-load', this.clock() - viewer.lastLoadAt);
       // Session gone (logout): end the stream; the client falls back to its
       // poll, which handles the auth error as before.
       if (result.status !== 200) return this.close(viewer);
@@ -637,7 +675,11 @@ export class StateSseBroker {
       }
       viewer.body = result.body;
       const hash = stateHash(result.body);
-      if (viewer.delta && this.writeFull(viewer, result.body, hash)) return;
+      const frames = this.metrics.frames;
+      if (viewer.delta && this.writeFull(viewer, result.body, hash)) {
+        if (wakeAt && this.metrics.frames !== frames) this.sample('wake-to-frame', this.clock() - wakeAt);
+        return;
+      }
       if (hash === viewer.hash) {
         this.metrics.unchanged += 1;
         return;
@@ -646,6 +688,7 @@ export class StateSseBroker {
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
       this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
+      if (wakeAt) this.sample('wake-to-frame', this.clock() - wakeAt);
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;
