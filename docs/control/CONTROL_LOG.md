@@ -1,3 +1,9 @@
+## 2026-10-15T10:50:00+08:00 RESULT G8L-218 READY_TO_MERGE Web PR #118 (terminal-arpg) https://github.com/amadiz1988-boop/terminal-arpg/pull/118
+- Branch: fix/G8L-218-clear-stale-lock。Head bd8b830d8032fa5ecb170630521e660e8d440a0b，base abcd4556（現 main 75e17d4d，未衝突檢查以外不重做）。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium（隱藏窗口，1 次嘗試 EXIT=0）。Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN（3 項 Low：非數字 pid 丟例外但不誤刪、handle 釋放到刪除的極小 TOCTOU、pid 重用保守回 BUSY）。
+- 內容：ro-stack.ps1 新增 clear-stale-lock，與 Enter-LifecycleLock 同一 $lockPath；空檔／JSON 無效／無 pid／owner 已死且可獨占開啟才刪；owner 存活回 LIFECYCLE_BUSY exit 3；被佔用 exit 4；輸出前後證據 JSON。start/stop/restart 不變。
+- 本機 CI：test-clear-stale-lock.ps1 6/6、test-restart-map.ps1 58、test-map-console-mock.ps1 12、vitest 17 files/226 PASS、oxlint PASS、tsc --noEmit PASS、structure budget PASS。未編譯 native；GitHub Actions 無法執行，以本機 CI 代替。
+- 不碰遊戲內容、未讀正式機、未合併、未部署。窗口程序皆已結束。
+
 ## 2026-10-15 10:44 +08:00 | G8L-211 | START fallback polling 大於 500ms 修正
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1，依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
