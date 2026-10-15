@@ -1,3 +1,9 @@
+## 2026-10-15T19:17:10.5212178+08:00 | G8L-257 | PUSH START native 211/232 alignment
+- Runner=g257-native-cherrypick-run; launch model=gpt-6.1-sol effort=ultra; review=claude-sonnet-5-5 medium fresh Claude Code hidden.
+- Base=e57b8b821020d3878d73a7e99256c5f32b7dc96b; branch=feat/G8L-257-native-211-232-align; source=4abaede444a152df058040816e8526042da3a811.
+- Cherry-pick with -x only G8L-232 and non-merge G8L-211 commits. Preserve newer main implementations where source changes are already present; retain explicit provenance for redundant picks. Exclude G8L-197 commits and the integration merge. Build/tests/review before product push and PR.
+- NO main/force push, rebase, PR merge, production writes, deploy, restart, DB access or secret output. RESULT.md and evidence remain in this run. Linear receives identical text after control-log write.
+
 ## 2026-10-15T19:16:55.016+08:00 | G8L-263 | DEPLOY RESULT G8L263-ammo-weight-20261015-A: SUCCESS (item_db.yml live; graceful map restart, dashboard untouched)
 - G8L-263: DEPLOY RESULT. Closes DEPLOY START clog 49af7bee / Linear ec73f723 (19:14:46.253). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:16:55.016+08:00. main unfrozen.
 - Backup confirmed before swap: prev\.local\ro-stack\rathena\db\import\item_db.yml = 2062691A (17965 bytes).
