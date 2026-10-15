@@ -1,3 +1,6 @@
+## 2026-10-15T16:50:31+08:00 | G8L-94 | START g94-odin-eye-design-phase1 | model=claude-opus-5-5 effort=medium
+奧丁之眼正式整合 PHASE 1（只做設計與拆工，不寫程式）。讀 POC 分支 codex/odin-eye-rift 7077d9b7 對其 9/30 base 的 diff 與現行 Web main；產出 DESIGN.md：檔案變更、glass UI、LOG 900ms 延遲、系統分頁主題選擇、index.html 載入、284 個 private assets（約 41MB）走 manifest 不進公開 Git（沿用既有 private-asset 機制）、補 1101/1401/1601/1701 武器 index、Native 怪物攻擊玩家事件為選配；風險與小 PR 拆分（Claude Opus UI／Sonnet 雜務／Codex Native）。唯讀 worktree；提示含禁讀正式機目錄、禁 3307／8788／/api/health。專案管家核准前不寫程式、不開 PR、不部署。
+
 ## 2026-10-15T16:50:14+08:00 | G8L-272 | START g272-service-entry-snippet
 乾淨 Web main 8f1f24c0（worktree clean-main）上 scripts/test-service-entry-web.mjs 55/1 可重現：existing API admission 測試（L351）從 dashboard.mjs 擷取的 vm 片段於 buildAgentCommandInsertSql 報 SyntaxError: Unexpected token 'function'。查 dashboard.mjs 該區 git 歷史，若為已合併正式卡造成則只修測試擷取並引用卡／PR；若為產品回歸另開卡不掩蓋。分支 fix/G8L-272-service-entry-web-snippet 自 main 8f1f24c0。實作 claude-sonnet-5-5 medium，另 fresh context Sonnet 審查；提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署（測試檔）。
 
