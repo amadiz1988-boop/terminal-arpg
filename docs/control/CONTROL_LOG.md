@@ -1,3 +1,13 @@
+## 2026-10-15T08:59:38+08:00 START (approval record) G8L-171 gacha patch option (a)
+- Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run.
+- Approval: 專案管家 approved option (a) at 08:41 +08:00 with 5 conditions:
+  1. Adjust context only; no prod line deleted or changed.
+  2. The diff against prod shows only gacha additions.
+  3. Apply all of 522f8a73, 469b2323 (gacha hunks) and 73d9d335, and use an import trace to decide command-wakeup/stat-command-queue.
+  4. A fresh-context independent review plus a dependency audit.
+  5. A throwaway boot with a throwaway DB only, never prod.
+- This supplements the earlier START 8880c47b, which is left unedited.
+
 ## 2026-10-15T08:59:38+08:00 CORRECTION G8L-171 control-log line endings and eaten character
 - Branch: control-log. Runner: Grok Bot executor subagent (Grok Bot, default effort).
 - Cause:
