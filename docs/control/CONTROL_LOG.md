@@ -1,3 +1,13 @@
+## 2026-10-15 18:22:34 +08:00 | G8L-105 | RESULT_RESTAGE2
+- run=C:/Users/Administrator/.codex/worktrees/g105-restage2-run，作者gpt-6.1-sol ultra；docs/log/reviews由claude-sonnet-5-5 medium fresh hidden執行。17個指定檔全部stage，13個缺檔以main whole補入，復用前run的4個檔與Native exe ba7c62fc；swap共19項，含SQL與exe。RESULT.md含19筆完整來源/目標/SHA與證據。
+- 測試：Web 19/19、enum 19/19、nativecombat 8/8、tooling 27 pass 2 skip；8個syntax檢查及helper import皆pass。Live/Browser NOT_RUN，latency NOT_MEASURED。
+- Review：完整fresh review為codeCLEAN，F4/F5/F6已具名NO_FIX；3項文件/標籤finding以FIX_MINIMAL處理，focused review結果CLOSURE_CLEAN，payload bytes未改。
+- MONSTER_ZENY SQL已stage，只動persistent_agent_combat_event。DEPLOY owner的單表dump/apply/SQL失敗restore計畫已列入PLAN與RESULT，本窗未執行DDL。
+- 最後recheck：prod map由f5e879bb變為40095eac，171 DEPLOY START已見，到18:17擷取時無RESULT；本run無prod write/restart/deploy。
+- CURRENT_READY_TO_SWAP NO (PROD_MAP_HASH_DRIFT; RESTAGE_AFTER_171_DEPLOY_RESULT_REQUIRED)，restage-after-171-required=YES；這是既定相依，無需人類決策。
+- 歷史candidate code已審，但不能覆蓋171。171 RESULT後須以當時prod exe source重建，recheck全部hash與map-launcher，並再做fresh Sonnet review。
+- 產品分支chore/G8L-105-stage本輪無產品修改，無push/PR/merge；只有control-log將依既定writer push，再同步同原文至Linear，本筆同步尚未完成。全專案active branch數UNKNOWN。
+
 ## 2026-10-15T18:22:04.897+08:00 | G8L-271 | RESULT PR #166 re-integration / PUSH RESULT
 
 STATUS: INTEGRATION_PUSHED_WAIT_DEPLOY_RESULT
