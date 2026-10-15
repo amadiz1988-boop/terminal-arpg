@@ -1,3 +1,9 @@
+## 2026-10-15 12:06 | G8L-103 | 註冊速率限制改上限 上線 START
+- 部署 id：G8L103-reg-ratelimit-20261015-1206-v2
+- 使用者 t454u 改上限：同 IP 5 次/小時、全站 600 次/10 分（dashboard.mjs 5131/5133/5147）
+- 單項：dashboard.mjs 7825714E…438151 → 742C5462…8272A0，只重啟 dashboard 8788
+- 回滾：僅真停機時換回 prev
+
 ## 2026-10-15 12:06 | G8L-103 | 註冊速率限制解析修正 上線 RESULT
 - 部署 id：G8L103-reg-ratelimit-20261015-1204；結果：成功，未回滾
 - dashboard.mjs 18456F40…7C42F8 → 7825714E…438151；備份 ro-stack\deploy-backups\G8L103-reg-ratelimit-20261015-1204\prev\
