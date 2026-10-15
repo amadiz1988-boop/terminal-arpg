@@ -1,3 +1,5 @@
+- 2026-10-16 05:52:03 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r5 fix/G8L-257-gacha-x2 32c2aef2→665c3173（fast-forward；自動回航在非同步讀取後重查其他 admission，不取消手動傳送）。非 main、非 force。
+
 ## 2026-10-16 05:43:11 (UTC+8) G8L-211 PUSH START PR #207 fix 5 (round-5 perf MAJOR)
 
 Round 5 @f7ffcb69: logic CLEAN; perf MAJOR: Get-Process query or StartTime read errors returned null (could double-start or orphan). Fix: only NoProcessFoundForGivenId or HasExited=true count as gone; anything else throws DASHBOARD_IDENTITY_CHECK_FAILED and state is kept. Regression: PROCESS_IDENTITY cases=15 PASS (query fail, StartTime fail alive, StartTime fail exited). Supervisor dry-run PASS. Push to branch fix/G8L-211-dashboard-service-prod-sync only.
