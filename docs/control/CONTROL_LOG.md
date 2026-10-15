@@ -1,3 +1,6 @@
+## 2026-10-16T01:16:15.235+08:00 | G8L-211 | ROLLBACK START dashboard.mjs (#185) prod-slowness
+- Reason: user 01:12 reported slow prod; /api/health 0.01-1.7s (spike 12.6s) after builds lowered to Idle. Rolling back ONLY ops/ro-stack/dashboard.mjs to pre-#185 backup E:\codex-task-data\deploys\G8L211-stat185-20261015-M\prev\ops\ro-stack\dashboard.mjs. Current prod copy saved first. Graceful signal + scheduled-task restart, target <1 min down. app.js / stat-command-queue.mjs unchanged.
+
 ## 2026-10-16T01:15:29.699+08:00 | G8L-211 | PUSH START Native PR #50 M6 head 8dd8937
 
 G8L-211: PUSH START。Native PR #50 feat/G8L-211-pa-notify 628d8c4 -> 8dd8937（fast-forward，claude-opus-5-5 medium）：M6 full 改位元組預算＋SNAP 優先（sync_fulls_per_tick 預設 0），fake clock 1000 full resync_ms=600（最大尺寸 900），overflow 0；L7-L11（seqs_ 回收、超過 max_owned_chars 回 REJECT、解構順序/單執行緒文件、gone 重複、NOMINMAX）。測試 3 次 PA_NOTIFY_CHECKS 10582-10585 FAILED=0。不 merge、不部署、旗標維持關。Time: 2026-10-16T01:15:29.699+08:00 (Asia/Taipei)。
