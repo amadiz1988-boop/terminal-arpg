@@ -3,6 +3,9 @@
 創角 POST 成功後，重新讀取工作階段並通過原有帳號、Discord 與角色資料檢查，再呼叫既有 `enterGame()`。
 一般登入保留選角，南門掛機沿用 G8L-108 伺服器 reconciler 與 Native 命令，UI 不派送掛機命令。
 `node scripts/test-onboard-autoenter.mjs` 重播真實創角、entry 與進場程式，覆蓋失敗與重複提交。
+後續隨機出生候選沿用創角 SQL，將 `prt_fild08` 首次位置交給 Native `pc_setpos` 的 `0,0` 隨機可走格機制；存檔點仍為 `g8l_hub (19,16)`。
+`test-g108-direct-autofarm.mjs` 與 `test-south-gate-spawn-source.mjs --native-root <native-root> --json` 分別驗證離線創角／掛機契約及 Native 來源銜接。
+部署後由管家以兩個新 `jobtest_` 角色驗收不同落點及掛機，保留 Browser 截圖；本機來源測試未執行該驗收。
 本項為來源修復，部署、服務重啟、正式 DB 及 Live Player／Browser 驗收均未執行。
 
 ## 2026-10-14 G8L-105 怪物 Zeny 戰鬥紀錄來源修正
