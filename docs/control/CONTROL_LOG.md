@@ -1,3 +1,10 @@
+## 2026-10-15T20:58:42.085+08:00 | G8L-171 | DEPLOY RESULT G8L171-gacha173-20261015-F: SUCCESS (#173 app.js live; no restart)
+- G8L-171: DEPLOY RESULT. Closes DEPLOY START clog 4350466d / Linear 52d1672c (20:58:05.287). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:58:42.085+08:00. main unfrozen.
+- Swap 20:58:31.343: ops/ro-stack/dashboard/poc/gacha-v1/app.js 52684C07 -> F6348581 (verified on disk). Backup E:\codex-task-data\deploys\G8L171-gacha173-20261015-F\prev\ops\ro-stack\dashboard\poc\gacha-v1\app.js.
+- Served: local :8788 and public play.g8land.com /poc/gacha-v1/app.js both return the new closedReason(operation, machineId) code; Cache-Control no-store.
+- Online (no restart): ports 3307(9348)/6901(27296)/6122(32500)/5122(45808)/8788(30976) LISTEN; local and public /api/health ok:true; UDP 39111 owned by dashboard node 30976.
+- Rollback (not needed): copy prev back.
+
 ## 2026-10-15T20:58:13.7781149+08:00 | G8L-274 | RESULT 274-B PR CLEAN STOP
 
 G8L-274: RESULT 274-B PR CLEAN. PR #175 https://github.com/amadiz1988-boop/terminal-arpg/pull/175 OPEN, non-draft, merged=false, mergeable=true. Own branch fix/G8L-274-B-standby-supply from origin/main 18679df2841c3b930b4941d2d6f8b63d6ea8a736; exact head 0d75908c8bab982bfa12edeac2a0cfadbe594c1c normal-pushed and remote-verified. Six files +283/-6. Full Taipei result time 2026-10-15T20:58:13.7781149+08:00. Working tree clean, no unpushed product commits; project-wide active branch count UNKNOWN.
