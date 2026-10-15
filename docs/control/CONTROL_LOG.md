@@ -1,3 +1,7 @@
+## 2026-10-16T01:12:56.743+08:00 | G8L-257 | START g257-appmail-run #192 rework F1/F2 on fix/G8L-257-app-mail-fix
+
+G8L-257: START g257-appmail-run（c0342297）。重做已關閉的 Web #192：新分支 fix/G8L-257-app-mail-fix（from main 90adac37）。修 F1（HIGH，mail 全頁 early return 跳過 #179 獨立郵件面板啟動）與 F2（MEDIUM，測試仍斷言已退役的拍賣郵件頁），讓正式機 2 行 app.js 郵件修正以相容獨立面板的方式進 main。Codex v0.162.1 gpt-6.1-sol ultra，fresh context=yes，hidden window。之後 PUSH START→push→開 PR→low 獨立審查。不 merge、不部署、不 push main、不 force。Start time: 2026-10-16T01:12:56.743+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:12:34.072+08:00 | G8L-257 | START rv195-run Web PR #195 d0f2dd22 independent review
 
 G8L-257: START rv195-run（51bbb4ef）。Codex v0.162.1 gpt-6.1-sol low read-only 獨立審查 Web PR #195 fix/G8L-257-restart-map-pid-race head d0f2dd22（base main 90adac37），輸出 CLEAN/CHANGES_REQUESTED。Fresh context=yes，hidden window。不 merge、不 push、不部署。Start time: 2026-10-16T01:12:34.072+08:00 (Asia/Taipei)。
