@@ -1,3 +1,7 @@
+## 2026-10-16 04:37:18 (UTC+8) G8L-257 DEPLOY START D2 map+char e92d0c69
+
+Detached d2-group-deploy.ps1 -Action deploy -RequireWakePort, BuildDir E:\codex-task-data\d2-build-e92d0c6\out (map CB718774, char E204F6E3). map+char only, no extras. Single-item backups; on failure whole-group (map+char) rollback and confirm map online; UDP 39110 must open.
+
 ## 2026-10-16 04:37:10 (UTC+8) G8L-257 NOTE d2-build-e92d0c6 scripts
 
 build.py and build-locked.ps1 in E:\codex-task-data\d2-build-e92d0c6 were overwritten at 04:30:09 and are reconstructions from the d3d0790 template (SHA/path replaced). No original backup exists. The 04:29:47 build run had already loaded the originals.
