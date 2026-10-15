@@ -1,3 +1,7 @@
+## 2026-10-16T01:50:42.004+08:00 | G8L-193 | MERGE START Native #9 head 976965e8 into main（事後補記）
+
+G8L-193: MERGE START（事後補記，late record）。Native PR #9 head 976965e8 由夜間巡查合併進 main。本筆於合併完成後補寫，非即時。Linear 已留言。未部署。Time: 2026-10-16T01:50:42.004+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:49:13.040+08:00 | G8L-211 | PUSH START Native PR #50 M7 head f5afa9d
 
 G8L-211: PUSH START。Native PR #50 feat/G8L-211-pa-notify 8dd8937 -> f5afa9d（fast-forward，claude-opus-5-5 medium）：M7 hub 依位元組預算讀取（真 TCP、token 36/64、100/200 ms tick 1000 full 300-600 ms、overflow 0），L12 full 分道 SNAP>SUB>背景、L13 gone 為終止、L14 delta null 一致、L15 provider 契約、L16 測試。Test-PaNotify 3 次 FAILED=0（10654-10660 checks）。M6(200 ms)/M8 由 g211-m8-opus 續修。不 merge、不部署。Time: 2026-10-16T01:49:13.040+08:00 (Asia/Taipei)。
