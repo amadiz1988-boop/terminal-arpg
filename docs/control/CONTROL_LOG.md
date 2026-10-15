@@ -1,3 +1,7 @@
+## 2026-10-15T22:54:52.400+08:00 | G8L-112 | START g112-admission service-entry-admission 0/21 修復
+
+G8L-112: START g112-admission。main 4a80f91d 上 scripts/test-service-entry-admission.mjs 0/21（ReferenceError petRouteDisabled / isGachaAction）。初判根因：harness 以 vm 抽取 dashboard.mjs 原始碼並手動注入依賴，G8L-271（#166 petRouteDisabled）與 G8L-125（isGachaAction）新增的模組 import 未注入。分支 fix/G8L-112-admission-test（off origin/main）。Model: Grok Bot executor（直接執行，未開 claude.exe）。Effort: medium。Start time: 2026-10-15T22:54:52.400+08:00 (Asia/Taipei)。不讀 prod、不連 prod DB、不讀 conf/憑證、不打 8788//api/health、不 force、不推 main、不合併。
+
 ## 2026-10-15T22:54:04.186+08:00 | G8L-171 | PUSH START g177-fix3 feat/G8L-171-exchange-ios-c ebaf4090
 
 G8L-171: PUSH START g177-fix3。Fast-forward push feat/G8L-171-exchange-ios-c 8b53b307 -> ebaf409032da3869ff8ab1c59d8a0e04329fae6a（Web PR #177）。修 N-A：開確認框時快照 picks，yes 用快照兌換；確認框／數量面板開啟時 .iosx-main inert + aria-hidden，列 keydown／點擊亦擋。修 N-B：對話框開啟期間 document capture 層聽 Esc，關閉後移除。新增 3 測試（還原舊 app.js 時失敗）。test-gacha-transaction 43/43、adapter 11 pass 1 skip、preview 1/1；test-gacha-web 缺私有素材 ENOENT（既有、非本 diff）。不 force、不推 main、不 merge、不讀 prod。
