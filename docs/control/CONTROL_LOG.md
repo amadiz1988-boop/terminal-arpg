@@ -1,3 +1,6 @@
+## 2026-10-15T11:17:13+08:00 MERGE RESULT G8L-238 Web PR #122 (terminal-arpg) MERGED by 專案管家 via connector at 2026-10-15T11:15:25+08:00. Head 1a8796c535ddae22f9a5c2b7452415e9118cd453, merge commit c56aaf8c3a6b8d1cfc2fcf898c3b87f0ec5c28ca.
+- Branch: fix/G8L-238-chat-unwired-channels. Verified via connector get_pull_request (merged=true, merge_commit_sha matches). Merge order #122 c56aaf8c, #123 31670f83, #124 c69eb23e; Web main is now c69eb23e. Entry written by Grok Bot executor subagent (default effort).
+
 ## 2026-10-15T11:15:40+08:00 MERGE START G8L-190 Web PR #124 (terminal-arpg) head bebb0546d00a70e3fd680e3848608b0dd5b7966b → main 6f97c755
 - Branch: chore/G8L-190-local-ci-actions-usage。Runner: Grok Bot executor subagent (Grok Bot, default effort)。Coder: claude-sonnet-5-5 medium；Review: fresh-context claude-sonnet-5-5 medium，VERDICT CLEAN。本機 CI 全過（見 RESULT 3cede251）；GitHub Actions 無法執行，以本機 CI 代替。
 - 互斥說明：#122（G8L-238）與 #117 的 MERGE START 由其他線同時撰寫，屬專案管家指定的並行 START；由專案管家依序合併 #122 → #123 → #124。本筆不合併，合併與 MERGE RESULT 由專案管家執行後補。
