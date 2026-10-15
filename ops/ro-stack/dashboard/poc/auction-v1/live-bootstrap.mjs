@@ -11,7 +11,8 @@ const messages = {
   MAIL_PROTECTED_OR_MISSING: '信件尚有未領附件或已不存在。',
 };
 const message = (code) => messages[code] || `操作未完成：${code}`;
-const close = () => location.assign('/');
+// G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
+const close = () => location.assign('/?return=world-tree');
 function showResult(result) {
   const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易待人工確認，請勿重送', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認' };
   const area = document.querySelector('#sheetBody'); area.replaceChildren();
