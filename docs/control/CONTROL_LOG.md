@@ -1,3 +1,9 @@
+## 2026-10-15 21:53:48 +08:00 START G8L-257 UX-AUDIT (g257-ux-audit-run): full production player-experience audit, test only
+- model gpt-6.1-sol (Codex v162), effort ultra, launched 2026-10-15 21:53:48 +08:00 hidden on PC. Run dir E:\codex-task-data\g257-ux-audit-run; output copied to box /workspace/ux-audit/.
+- Playwright vs https://play.g8land.com with jobtest_ is_test=1 test chars (creds from .ro-secrets only, never printed); every player feature incl. login, all main tabs, World Tree services open/close, rainbow bridge, states, SSE + web push, chat, battle log, new-player flow + starter kit.
+- Per item PASS/FAIL, ms (>1 s laggy), error text, desktop 1280 + phone 390 shots. Web push status by 22:10, PROGRESS.md every 15 min, report by 22:45.
+- No code edits, no merge/push, no prod files, no restarts, no DB writes beyond normal gameplay on test chars. No Claude CLI. Merge queue unaffected.
+
 ## 2026-10-15T21:53:35.7732026+08:00 | G8L-211 | START g211-stat-native-run 211-STAT Window B Native
 
 G8L-211: START g211-stat-native-run (211-STAT, 專案管家 21:51 decision: fixes 1+2, not 3). Native repo amadiz1988-boop/ghost-island-rathena, branch fix/G8L-211-STAT-native from origin/main. Fix 2 Native part: export character immediately after successful stat point (bypass 500ms throttle for that case only). Build PASS, Sonnet medium review CLEAN, PUSH START then push branch only, NO PR (Native PR cap 11/10); joins combo after #48. No gh pr merge, no push to main, no deploy/restart/DB write, no Web gacha files, never print secrets.
