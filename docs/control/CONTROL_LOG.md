@@ -1,3 +1,8 @@
+## 2026-10-15T09:39:55+08:00 START G8L-201 Fix ONLY the empty bottom button text (use/equip/unequip) and the use/equip latency (optimistic update, p50/p95 measured). The style inconsistency is left for the user.
+- Branch: fix/G8L-201-item-popup-button-latency (repo terminal-arpg). Work on E:\codex-task-data\g201-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (UI), launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned.
+- Classification: technical/bug only; no game content. If game content turns out to be involved, STOP and list what is needed.
+- Stop at READY_TO_MERGE. No merge, no deploy. Any compile goes through native-build.lock. Check the open-PR cap (10) before opening a PR. GitHub only through the connector.
+
 ## 2026-10-15 09:38:18 UTC+8 | G8L-171 | START Native 轉蛋隔離實測
 
 - 狀態：START；model=gpt-6.1-sol；effort=ultra；執行者：Codex Cli 管家 → g171-gacha-verify-run。
