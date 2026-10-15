@@ -1,3 +1,9 @@
+## 2026-10-15 12:23:47 +08:00 | G8L-236 | 彩虹橋道具搜尋 上線 RESULT
+- 部署 id：G8L236-rainbow-search-3f37b67-20261015-1218；來源 commit 3f37b6707c62ad262d288d0ae02016c68886ffc7（origin feat/G8L-236-prod-port，父 a73cf6a7）；結果：成功，未回滾（無停機）
+- 12:19:20 換檔完成：app.js C9E7B25E→732D8DBC、index.html 225F2F0D→2F9E737D（CRLF）、game-glass.css AE1A9789→5637E020；新增 rainbow-item-search.js 2C879EF9、rainbow-item-drops.json 038A350F、.json.gz A234E61C；備份 deploy-backups\G8L236-rainbow-search-3f37b67-20261015-1218\prev\；未重啟服務，/api/health 200
+- 複審：fresh-context gpt-6.1-sol ultra VERDICT CLEAN（0 findings）
+- 實測（is_test=1 角色 150111，headless）：搜尋 909 Jellopy → 列出 gef_fild00 等地圖與怪物 PASS；選 gef_fild00 → 設定掛機地圖 → POST /api/grind-target 202 WORLD_MAP_TELEPORT_QUEUED command 3bb9c1ce-2abd-4151-8fa2-95fcc93c1e26（rev 108）；約 1 分鐘後角色仍在世界樹 13,30，傳送未完成。與 12:03 smoke 的 483f0ebe（REJECTED SUPPLY_POLICY_UNAVAILABLE）同一後端問題，非本次靜態檔造成。證據 E:\codex-task-data\g236-livetest\evidence\
+
 ## 2026-10-15 12:23:41 +08:00 | G8L-103 | MERGE START Web #128 註冊閘門解析修正
 - PR #128 head a502c0bc1c26f4cc9de3afad1e3bd6f0f8ba6b28 → main a58e7565；只改 ops/ro-stack/dashboard.mjs（+6/-9）。
 - 已核對與正式機 dashboard.mjs（SHA256 742C5462…72A0）G8L-103 hunk 一致：最後一行以 tab/逗號切（正式 5142）、同 IP 上限 5/小時（5131）、全站 600/10 分（5133）、429 帶 REGISTRATION_RATE_LIMITED 與 clientCount>=5（5144-5149）、非 HttpError 記 registration_gate_error（5721-5722）。PR 僅把 throw 合為一行，行為相同。
