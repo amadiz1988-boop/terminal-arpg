@@ -1,3 +1,7 @@
+## 2026-10-15T20:58:43.441703+08:00 | G8L-94 | START g94-rights-run: READ-ONLY licensed-GRF 2nd-job ACT/SPR presence + odin-eye closed-eye provenance/rights. Decision (a) recorded: asset complete = every player appearance (1st/2nd/special jobs, hair colors, weapons); ship only when complete. Input g94-art-gap-run RESULT.md. No rights basis => redraw list (prior art setup). No code/DB/prod/push.
+- Author model=claude-sonnet-5-5 effort=medium (Claude Code CLI claude.exe; NOT Codex v162 / NOT gpt-6.1-sol ultra). Hidden via Win32_Process Create. Start time 2026-10-15T20:58:43.441703+08:00.
+- Logged by Grok Bot executor.
+
 ## 2026-10-15T20:58:42.085+08:00 | G8L-171 | DEPLOY RESULT G8L171-gacha173-20261015-F: SUCCESS (#173 app.js live; no restart)
 - G8L-171: DEPLOY RESULT. Closes DEPLOY START clog 4350466d / Linear 52d1672c (20:58:05.287). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:58:42.085+08:00. main unfrozen.
 - Swap 20:58:31.343: ops/ro-stack/dashboard/poc/gacha-v1/app.js 52684C07 -> F6348581 (verified on disk). Backup E:\codex-task-data\deploys\G8L171-gacha173-20261015-F\prev\ops\ro-stack\dashboard\poc\gacha-v1\app.js.
