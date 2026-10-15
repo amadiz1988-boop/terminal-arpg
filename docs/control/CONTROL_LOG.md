@@ -1,3 +1,7 @@
+## 2026-10-16T03:55:57.491+08:00 | G8L-211 | MERGE START PR #203 head 26865cee (asset-resolver 卡住 event loop)
+
+G8L-211: MERGE START PR #203 head 26865cee。正式機 dashboard CPU profile（pid 36396，30 秒；用 session 0 一次性排程工作 attach inspector，沒有重啟，量完已關閉 9229）：30.5 秒裡有 30.1 秒都在 queryInventory → resolveItemAsset → ro-asset-resolver.mjs 名稱比對的線性掃描。每一列背包物品只要 id 不在索引裡，就把 5558 筆物品和裝備的所有名稱都用 toLocaleLowerCase('zh-Hant') 重新正規化一次，每次約 220 ms，整個 event loop 被卡住。這就是 /api/state、輪詢和 health 變慢的主因，也是 lag 最高到 60 s 的原因（再加上之前 BelowNormal 優先序和建置搶 CPU）。修正只改 ro-asset-resolver.mjs 一個檔：名稱索引每次載入只建一次，候選順序和原本一樣。和 origin/main 比對 482 個查詢，結果 0 差異，時間 107 s → 0.98 s。Codex Sol medium CLEAN。只合併，不部署（要重啟 dashboard 才會生效）。DB 查詢 7.6% 錯誤的來源這次 profile 沒抓到，還在查。Time: 2026-10-16T03:55:57.491+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:55:25.331+08:00 | G8L-257 | START g257-costume150111 r2 prod retest
 
 G8L-257: START g257-costume150111 第 2 輪正式機重測（Codex gpt-6.1-sol medium，視窗隱藏，03:54 啟動）。只用測試角色 150111：1280/390 服飾 20516、20521 試穿／穿上／卸下，轉蛋結果畫面直接按 X 回世界樹；必要時只對 150111 發 5 個轉蛋代幣做 1 抽。不碰 150075、不改正式檔、不重啟、不推送。證據 E:\codex-task-data\g257-costume150111\RESULT.md、shots-r2。Time: 2026-10-16T03:55:25.331+08:00 (Asia/Taipei)
