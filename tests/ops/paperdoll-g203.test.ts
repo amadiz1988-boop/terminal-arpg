@@ -74,7 +74,7 @@ describe('G8L-203 paper doll job body', () => {
     expect(extractFunction(app, 'setCharacterHeader')).toContain(
       'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
     );
-    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v4" defer></script>');
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v5" defer></script>');
   });
 
   it('a missing optional sheet does not block the body+hair rig', () => {
@@ -227,6 +227,76 @@ describe('G8L-203 paper doll ground shadow', () => {
     expect(layout.scale).toBe(2);
     expect(layout.shadow.top + layout.shadow.height).toBeLessThanOrEqual(170);
     expect(layout.shadow.centerY).toBe(layout.top + 108 * 2);
+  });
+});
+
+describe('G8L-203 phone fractional paper doll scale', () => {
+  const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+  const origin = { x: 48, y: 108 };
+  const standing = (w: number, h: number) => ({ left: 48 - w / 2, top: 108 - h, right: 48 + w / 2, bottom: 108 });
+  const phone = { width: 352, height: 168 };
+  const desktop = { width: 188, height: 248 };
+
+  it('phone rule mirrors the stacked equipment layout breakpoint of game-glass.css', () => {
+    expect(fit.PHONE_QUERY).toBe('(max-width: 720px)');
+    expect([...fit.PHONE_SCALES]).toEqual([1.7, 1.6, 1.5]);
+    expect(read('game-glass.css')).toContain(`@media ${fit.PHONE_QUERY} {
+  #game .ro-status-window .status-layout`);
+    expect(read('paperdoll-fit.js')).toContain('global.matchMedia?.(PHONE_QUERY).matches');
+  });
+
+  it.each([
+    // [bounds w x h, expected phone scale, mode]
+    [28, 64, 1.7, 'phone'],
+    [36, 80, 1.7, 'phone'],
+    [48, 96, 1.6, 'phone'], // reserved 99px tall: 1.7 needs 168.3 > 168
+    [95, 100, 1.6, 'phone'],
+    [48, 102, 1.5, 'phone'], // 1.6 leaves no whole-pixel position inside the frame
+    [48, 110, 1, 'integer'], // 1.5 does not fit -> existing integer fallback
+    [236, 60, 1, 'integer'], // 236 * 1.5 = 354 > 352 wide
+  ])('phone 352x168, bounds %ix%i -> %sx, never cropped, shadow under the feet', (w, h, scale, mode) => {
+    const bounds = standing(w, h);
+    const layout = fit.fitLayout(bounds, phone.width, phone.height, origin, fit.SHADOW, true);
+    expect(layout).toMatchObject({ scale, mode, fits: true });
+    const reserved = fit.shadowBounds(bounds, origin);
+    // Whole character and shadow inside the unchanged frame at whole-pixel positions.
+    expect(Number.isInteger(layout.left) && Number.isInteger(layout.top)).toBe(true);
+    expect(layout.left + reserved.left * scale).toBeGreaterThanOrEqual(0);
+    expect(layout.left + reserved.right * scale).toBeLessThanOrEqual(phone.width + 1e-9);
+    expect(layout.top + reserved.top * scale).toBeGreaterThanOrEqual(0);
+    expect(layout.top + reserved.bottom * scale).toBeLessThanOrEqual(phone.height + 1e-9);
+    const { shadow } = layout;
+    expect(shadow.centerX).toBeCloseTo(layout.left + origin.x * scale, 9);
+    expect(shadow.centerY).toBeCloseTo(layout.top + bounds.bottom * scale, 9);
+    expect(shadow.width).toBeCloseTo(fit.SHADOW.width * scale, 9);
+    expect(shadow.height).toBeCloseTo(fit.SHADOW.height * scale, 9);
+    expect(shadow.top + shadow.height).toBeLessThanOrEqual(phone.height + 1e-9);
+  });
+
+  it('a larger phone scale is never chosen when a smaller one is the first that fits', () => {
+    for (let h = 40; h <= 112; h += 1) {
+      const reserved = fit.shadowBounds(standing(48, h), origin);
+      const scale = fit.phoneScale(reserved, phone.width, phone.height);
+      if (scale === null) continue;
+      for (const larger of fit.PHONE_SCALES.filter((s: number) => s > scale))
+        expect(Math.ceil(-reserved.top * larger - 1e-9)).toBeGreaterThan(Math.floor(phone.height - reserved.bottom * larger + 1e-9));
+    }
+  });
+
+  it.each([[28, 64], [36, 80], [48, 96], [95, 100], [60, 100], [80, 150]])(
+    'desktop 188x248, bounds %ix%i keeps the integer fit exactly',
+    (w, h) => {
+      const bounds = standing(w, h);
+      const legacy = fit.fitLayout(bounds, desktop.width, desktop.height, origin);
+      expect(fit.fitLayout(bounds, desktop.width, desktop.height, origin, fit.SHADOW, false)).toEqual(legacy);
+      const reserved = fit.shadowBounds(bounds, origin);
+      const integer = Math.max(1, Math.min(4, Math.floor(Math.min(desktop.width / (reserved.right - reserved.left), desktop.height / (reserved.bottom - reserved.top)))));
+      expect(legacy).toMatchObject({ scale: integer, mode: 'integer' });
+    },
+  );
+
+  it('desktop 188x248 keeps 2x for a knight-sized rig', () => {
+    expect(fit.fitLayout(standing(48, 96), desktop.width, desktop.height, origin).scale).toBe(2);
   });
 });
 
