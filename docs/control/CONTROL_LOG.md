@@ -1,3 +1,12 @@
+## 2026-10-15 12:48:00 +08:00 | G8L-250 | RESULT Native PR 28 無衝突且本機 CI 通過，可合併
+
+使用者 08:49 授權，以本機 CI 代替。
+最新遠端 HEAD=8f534b93ce79c46dfcd12a1627f09e3950b0a0d4，分支 feat/G8L-250-party-chat-receipt；main=e07d85f6cba86e7c943aaf2a3a9a11918bafa586。2026-10-15 12:46 台灣時間再次 ls-remote 核對相符。git merge-tree --write-tree HEAD origin/main exit0，tree=e92d492255ef8e300501b9ba32a83699996ca460，無衝突，無需 merge 或 push，沒有 rebase／force push。
+本窗先等原持有者正常釋放 native-build.lock，取得自己的 claim 後依序執行：party extracted C++ harness 18 PASS；public extracted C++ harness 20 PASS；MSBuild rAthena.sln /t:Build /p:Configuration=Release /p:Platform=x64 /m:2 exit0。編譯有 C4819 warning，Release 成功；未宣稱 Debug /warnaserror 或跨平台 hosted matrix 通過。本窗 claim 已正常釋放，未刪他人鎖、未終止其他程序。
+四個 server.exe SHA256／bytes、來源 HEAD、命令與完整 log 在 E:/codex-task-data/g255-native28-ci-20261015-1242/result.json。map-server.exe SHA256=95c835d7dd3ec2cfe01e0fbb9d0ac81d63aa45744178ffcca51b070dd07e0958。已再次計算四個 exe hash 並與 receipt 比對相符。產物僅供本機 CI，沒有 Native release promotion、部署或 runtime 啟動。
+清理中間檔的命令遭自動核准審查拒絕，原因僅 blocked by policy，未執行刪除、不繞過。保留本窗 .vs/build 1855852549 bytes、source、exe/dll/pdb、harness、log與receipts；web 自測產生的單一 pycache 同樣保留。兩 repo 無已追蹤檔案修改。
+結論：READY_TO_MERGE，可合併，由專案管家走連接器。PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/28。本執行者不合併、不推 main。START control-log da824228；Linear 002cbdf3-e398-4797-ba01-dca48cf01d72。整體 RESULT 在 C:/Users/Administrator/.codex/worktrees/g255-fixture-n28-run/RESULT.md；G8L-255 B 保留備份帳號 1045 阻擋，正式 fixture 關閉。
+
 ## 2026-10-15 12:46:15 +08:00 | G8L-256 | 正式機 mob_db 與 repo 不一致（唯讀發現）
 
 正式機 ro-stack\.local\ro-stack\rathena\db\re\mob_db.yml 有 2026-10-08 01:02 的未 commit 改動（git diff +15303/−7799，相對 rAthena e9850061），標記 CI824-ZENY，約 9066 筆彩虹橋索引掉落在正式機改為掉 Zeny（全檔 7636 筆 Zeny 列）。檔案 SHA256 4D725A1F…2AE1E，與 G8L-105 卡上記錄的 deployed mob SHA 完全一致，來源為 terminal-arpg converter 522dad44（分支 codex/refine-drop-preservation-20261008）。正式 map-server.exe（65ce5f4d…0773）內含 SourceItem／Zeny 列解析字串。與 repo 不一致的部分併入分批上線處理。本條只記錄，未改任何檔。
