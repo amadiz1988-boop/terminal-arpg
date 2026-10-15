@@ -2521,7 +2521,7 @@ function serverAgentInventoryItems(readModel, jobId = 0) {
       amount: row.amount,
       equipped: row.equipMask !== 0,
       equipMask: row.equipMask,
-      equipTarget: row.equipMask,
+      equipTarget: Number(resolved?.equipMask ?? row.equipMask),
       itemType: -1,
       weaponType: '',
       identified: row.identified,
