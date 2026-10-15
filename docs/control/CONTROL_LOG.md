@@ -1,3 +1,6 @@
+## 2026-10-15 21:59:17 +08:00 PUSH START G8L-112 web fix: branch fix/G8L-112-mail-panel-auction-return head dd6ea608 (base origin/main 05ecaef9) -> Web PR
+- model claude-sonnet-5-5, effort medium. Closes nothing; START 9d8b561b. 9 files: auction-entry-flow.mjs, mail-panel.mjs/.css (new), auction-shell.mjs, index.html, tests (auction-entry-flow 11/11, mail-panel 4/4, auction-entry-phase 30/30, game-glass-contract 9/9, world-tree-teleport-lock 23/23). No merge, no deploy, no prod write.
+
 ## 2026-10-15T21:54:33.335+08:00 | G8L-171 | NOTE g178-review-run HEAD UPDATE
 G8L-171: NOTE g178-review-run HEAD UPDATE。更正 START caf40a4f 的審查標的：專案管家 21:53 指示 #178 head 改為 3a66e4999a37de185f23bc10b64205c59d0b1755（抽取停用改讀 Native 報價原因，代幣不足顯示所需數量），base 仍 05ecaef9。a1588d44 不再審。審查仍為 claude-sonnet-5-5 medium（Claude Code CLI），額度 22:20 恢復後在 PC 立即執行。唯讀；不改碼、不合併、不部署。
 
