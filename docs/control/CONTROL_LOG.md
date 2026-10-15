@@ -1,3 +1,8 @@
+## 2026-10-15T23:16:28.288+08:00 | G8L-171 | MERGE START Web PR #177 head ebaf4090 (gacha card exchange option C + batch redeem)
+- Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (last: DEPLOY RESULT G8L203-paperdoll182-20261015-J 23:09). main f67f9352. Queue per 專案管家 23:15: #177 -> #186 -> #179 -> #187.
+- CI substitute: GitHub hosted CI does not run (billing limit; jobs end with 0 steps). Local tests replace CI: test-gacha-transaction 27/27, test-gacha-preview 1/1, test-gacha-adapter 11/11 (43/43); fresh Sonnet review CLEAN (g177-review4 NOTE 22:57). PR mergeable=true (3 files: poc/gacha-v1 app.js, styles.css, test).
+- Merge via cursor-github merge_pull_request. Executor: Grok Bot executor.
+
 ## 2026-10-15T23:16:19.499+08:00 | G8L-211 | REVIEW START g185-review-run Web PR #185 (211-STAT) head 1bc84642
 - G8L-211: REVIEW START. Fresh read-only review of Web PR #185 (fix/G8L-211-STAT-web, head 1bc84642a95a3bcfde669d0dd7b642956aa2e88b, base main 4a80f91d) per 專案管家 23:15. Model: claude.exe claude-sonnet-5-5, effort medium, hidden window, new detached worktree. Review only: no merge, no deploy, no push. Findings go to a PR review; RESULT follows. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:16:19.499+08:00 (Asia/Taipei).
 
