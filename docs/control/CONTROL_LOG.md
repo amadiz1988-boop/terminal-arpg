@@ -1,3 +1,6 @@
+## 2026-10-15T15:52:29+08:00 MERGE RESULT G8L-245 Web PR #150 (terminal-arpg) 聊天上線整合驗收清單：已合併
+- Merge commit 801908fe，head 9e6b0c49。結案 MERGE START 1b930a2e（Linear 1046e40e）。只有文件，未部署、無正式機變更。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:49:53+08:00 DEPLOY RESULT G8L-258 G8L258-random-spawn-20261015-B：成功（#155 隨機首次出生點，1 檔＋dashboard 優雅重啟）
 - 結案 DEPLOY START d5295c97／Linear ef028340。
 - 檔案：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs，029C6AE3…D889B999 → 6BF2FFE0…17EDF498（正式現檔＋#155 diff 1 hunk，新角色 last_point prt_fild08 0,0）。
