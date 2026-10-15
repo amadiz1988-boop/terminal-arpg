@@ -1,3 +1,9 @@
+## 2026-10-15T19:16:25+08:00 | G8L-273 | START / PUSH START g273-status-fix-run
+- model=gpt-6.1-sol effort=ultra (launch-v162.ps1); review=claude-sonnet-5-5 effort=medium, fresh context, hidden Claude Code CLI.
+- Branch fix/G8L-273-status-authority from origin/main d8c382822c1ee527a702bbc876070ad21dcf557a; backend status determination and reproductions only. SSE feat/G8L-211-state-sse WIP read first; its changed/untracked files reserved, no overlap.
+- Source worktree E:\codex-task-data\g273-status-authority\repo; C: capacity preflight FREE_RESERVE blocked, actual E: destination PASS (333960503296 free bytes; 1073741824 planned bytes). Dedicated log worktree preserves shared control-log concurrent changes.
+- Product push/PR not yet performed. No production writes, deploy, restart or DB writes. Next: bounded regression, local SSE test merge, fresh review until CLEAN, PR and stop.
+
 ## 2026-10-15T19:15:51.862+08:00 | G8L-112 | NOTE g-zeny-idle-investigate3-run DB addendum (by executor; run exited blocked)
 G8L-112 Zeny idle investigation: read-only root SELECTs via root-select.ps1 (q1-q15, outputs in g-zeny-idle-investigate3-run\q*.out.txt). Findings:
 - 150119 was NOT idle: persistent_agent_state = SERVER_AGENT, AUTO_FARM, task farm/combat, prt_fild08. picklog shows hunting 16:31-17:14 and again from 18:01:13 to 18:57 (loot P, potion 501 use C), one shop S row at 18:41:56. Zeny is now 16,896, still rising.
