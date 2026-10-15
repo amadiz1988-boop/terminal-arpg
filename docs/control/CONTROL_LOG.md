@@ -1,3 +1,10 @@
+## 2026-10-15T16:11:48+08:00 DEPLOY START G8L-265 G8L265-login-hint-20261015-D：#157 登入頁 OAuth 提示文字，靜態單項（不重啟、不動 DB）
+- 前置：control-log 最新 DEPLOY 為 G8L-117 C 15:59:23 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK（不與 Codex G8L-171 重疊）。專案管家核准。
+- 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\index.html。原因：.ro-login-oauth-hint「新玩家請用 Google 或 Discord 登入，首次登入自動建立帳號」→「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」（正式檔內恰 1 處，+1/−1）。載入：index.html 本身，無 cache-bust。測試檔不部署。
+- 來源：Web main 6779b05c（#157 head bf32635f），只把該行文字套到正式現檔。正式 index.html C30B29784F20…（＝play.g8land.com 送出）→ E717E768BC40…。
+- 備份：E:\codex-task-data\deploys\G8L265-login-hint-20261015-D\prev\ops\ro-stack\dashboard\index.html。
+- 在線確認只看 3307/6901/6122/5122/8788 監聽，不連 DB、不打 /api/health。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T16:11:30+08:00 | G8L-265 | MERGE RESULT g265-login-hint
 PR #157 已由專案管家合併，merge commit 6779b05c（head bf32635f）。結案 START 68cd0177／Linear d67af3c4 與 MERGE START 7e6c1746／Linear f9eb1663。內容：登入頁 OAuth 提示改為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」。接著部署 G8L265-login-hint-20261015-D。
 
