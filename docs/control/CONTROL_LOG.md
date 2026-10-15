@@ -1,3 +1,10 @@
+## 2026-10-15T22:40:30.000+08:00 | G8L-211 | PUSH START 211-STAT Window A Web 建立 PR
+
+G8L-211: PUSH START。準備以 fix/G8L-211-STAT-web 建立對 main 的 Web PR，不合併。HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b 已推送成功，git ls-remote exact SHA 已核對。前次 PUSH START control-log=156f552c22438d4b1a1b2ecc15a06be04b3e57d7；Linear=2f1c2ef6-71e5-444d-9591-c1e9a07c6646，同文已核對。
+Claude Code CLI claude-sonnet-5-5 effort=medium fresh read-only，最終 HEAD 審查 CLEAN，session=021ed86f-577f-49bc-8ffe-85a3222ace5d。受影響 28 PASS／1 Native harness SKIP；單元 305/305 PASS；鄰近同步 15/15 PASS；lint、structure、registry、syntax PASS。Web 14/18、player-tooling 61/63 保留基底一致失敗，LOCAL_CI=PARTIAL_BASELINE_FAILURES。
+目前建立前 Web open PR=7，未超過 10 上限。main 已新增 #178，保留任務原始基底 05ecaef9，不 rebase／merge。來源只改修正 1 與 2 的 Web 路徑；沒有修正 3、Native 或 gacha 變更。
+沒有部署、重啟、正式程式交換或正式 DB 寫入；Browser 與正式延遲 NOT MEASURED。RESULT.md、swap-list.json 保存單項候選及唯讀 SHA256。實作 model=gpt-6.1-sol effort=ultra；下一步建立 PR 後回報 URL，保留待管家整合。
+
 ## 2026-10-15T22:40:16.9792021+08:00 | G8L-105 | PUSH START AFK stats draft candidate
 
 G8L-105: PUSH START。準備推送 fix/G8L-105-afk-stats，head=ef5f41806520d509503561a7db9d542eb0a6d332，base=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。只保存 Web 第五／六項統計與測試候選，預計開 Draft PR 到 main；推送尚未執行。受影響測試 37/37、Web suite 305/305、lint、structure、入口 PASS；本機 CI tooling 2 fail 與 KRM closure 1 fail 已在 main 基線重現，額外 offline Web 批次 4 項失敗詳 RESULT.md。claude.exe / claude-sonnet-5-5 / effort medium / fresh context / Read,Grep,Glob 最終 verdict=BLOCKED：兩項最小缺陷已修正；Native combat 實體清除兩小時／5000 筆、is_test Life session 排除、時區 UNKNOWN 使完整 session 驗收未成立，沒有宣稱 CLEAN 或 PR READY。1280/390 原尺寸 source-layout 支援截圖已產生，非正式驗收。正式機只讀與 run dir staging，無 Native 修改、DB 寫入、部署或重啟；不得 merge/deploy，後續排序在 G8L-271 寵物之後。下一步：推送、Draft PR、RESULT.md 完整交接，等中控 Native owner 補持久化可測來源。Model=gpt-6.1-sol effort=ultra（launcher 記錄）。
