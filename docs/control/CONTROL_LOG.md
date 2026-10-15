@@ -1,3 +1,7 @@
+## 2026-10-15T11:29:44+08:00 MERGE START G8L-243 Web PR #125 (terminal-arpg), head 2c629a245d3756015e9d7482969e8428ed1467cf, base main c69eb23e (branch already contains a normal merge of c69eb23e). Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: fix/G8L-243-chat-mobile-keyboard. READY_TO_MERGE: author claude-opus-5-5 medium; review claude-sonnet-5-5 medium fresh context VERDICT CLEAN (3 Low); local CI after merging main: vitest 17 files/226 PASS, lint 0, test-player-chat-ready PASS(17). Known pre-existing failure on main c69eb23e itself: structure budget R5 app.js 11822>11811 (separate card).
+- Merge mutex: every earlier MERGE START has a RESULT (#122/#123/#124 at 11:17, #121/#112/Native #26 at 11:28); no merge in flight. Merge order #125 then #126. Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
+
 ## 2026-10-15T11:30:00+08:00 NOTE G8L-203 紀錄順序更正
 - 專案管家指出 G8L-203 的紀錄先上 Linear 才上 log。核對結果：START 的 log commit 7d08f64d 推送後，才貼 Linear 留言 bf997203（11:18:02+08:00）；但 log 條目標頭時間寫的是預填的 11:20，比 Linear 留言時間晚，順序看起來顛倒，此為錯誤。另外 G8L-249（二轉身體素材調查卡）建立時沒有先寫 log，本筆補記：G8L-249 於 11:18:17+08:00 建立，relatedTo G8L-203，只建卡。
 - 之後一律先 CONTROL_LOG、後 Linear，標頭時間用實際寫入時間，不預填。
