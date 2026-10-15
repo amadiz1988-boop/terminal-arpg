@@ -1,3 +1,6 @@
+## 2026-10-15T15:11:40+08:00 | G8L-117 | MERGE RESULT g-afklog
+PR #151 已由專案管家合併，merge commit c7a2f497（head 65c6c9e9）。結案 START c73a693c／Linear 7af1eaec 與 MERGE START eced5232／Linear aedecb68。內容：傷害浮字層恢復透明、log 單層半透明、字色提亮達 AA、text-shadow、cache-bust -g117log。尚未部署（部署另行）。使用者定案右緣回原設計 38%（手機 35%），於 G8L-117 後續 PR 處理。
+
 ## 2026-10-15T15:11:15+08:00 START G8L-259 首頁首次載入唯讀調查與最小修正
 - model=gpt-6.1-sol effort=ultra（launch-v162）；複審指定 claude-sonnet-5-5 medium fresh context，不用 Opus。
 - branch=fix/G8L-259-first-load；base=b0c1fc96；Web fresh clone= g259-first-load-run/wt。已讀 DECISIONS、Linear、control-log 44fdc865 與 6b0d03a9。
