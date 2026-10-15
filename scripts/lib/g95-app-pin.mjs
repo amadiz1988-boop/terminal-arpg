@@ -17,8 +17,8 @@ import assert from 'node:assert/strict';
 // Previous identity: 82890c6ec3657136ed8ec866a9af2c81ebc27abd2415ebdf2e2b98092170045d.
 // G8L-270 (PR #163, eb3d476d): re-pinned after removing the player-Web claim_agent/controller sync and canary UI from app.js
 // (-250 lines; no other app.js change). Previous identity (G8L-268): 7c9ecbad07370e7ed0a52772c6e53aa02f51aad79421900509db3e223d3093fd.
-// G8L-273: re-pinned for the three-state AFK status label (afkStatusLabel; app.js only; now reads derived.supplyPhase and shows standby on g8l_hub). Previous identity (G8L-270): fe47c010e82064e277ca1e4aa98599dae6551249b746ec032ef3d60298202f3b.
-export const G95_APP_SHA256 = '9f7811e5379dd131fe413b4e11c165e23dbda1871109e5879cb36f16c131dd15';
+// G8L-273: re-pinned for the three-state AFK status label (afkStatusLabel; app.js only; now reads derived.supplyPhase, no hub-only guard; standby comes from running=false). Previous identity (G8L-270): fe47c010e82064e277ca1e4aa98599dae6551249b746ec032ef3d60298202f3b.
+export const G95_APP_SHA256 = '3710e8f32765ec4b8f291aba32b174cebba3111826fe6e88e5405d47440b2d6b';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

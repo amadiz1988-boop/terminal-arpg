@@ -152,10 +152,24 @@ assert.doesNotMatch(appSource, /\$\('#status'\)\.textContent = [^;]*(已停止|�
   for (const p of ['INVENTORY_MAINTENANCE', 'SUPPLY_HOME_REQUIRED', 'DEATH_TOWN_MAINTENANCE', 'SUPPLY'])
     assert.equal(afkStatusLabel(sp(p)), '補給中');
   assert.equal(afkStatusLabel(sp(null)), '掛機中');
-  // Butterfly wing / 回世界樹 return: farm stopped, or on g8l_hub with no supply phase -> standby.
-  assert.equal(afkStatusLabel({ running: false, derived: { runtimePhase: 'IDLE', supplyPhase: null, map: 'g8l_hub' } }), '待機中');
-  assert.equal(afkStatusLabel(sp(null, { map: 'g8l_hub', supplyCycle: { stage: 'mapRoute' } })), '待機中');
+  // Town fly / 回世界樹 / butterfly wing: the server stops the farm first (stop_farm, then
+  // world_map_teleport), so running=false and the character idles in town/hub -> standby.
+  for (const map of ['g8l_hub', 'prontera', 'payon'])
+    assert.equal(afkStatusLabel({ running: false, derived: { runtimePhase: 'IDLE', supplyPhase: null, map } }), '待機中');
+  // A real supply phase in the hub (the supply cycle routes through it) is never standby.
   assert.equal(afkStatusLabel(sp('SUPPLY', { map: 'g8l_hub' })), '補給中');
+  // Rainbow-bridge AFK map pick: running + AUTO_FARM -> 掛機中.
+  assert.equal(afkStatusLabel({ running: true, derived: { runtimePhase: 'AUTO_FARM', supplyPhase: null, map: 'prt_fild08' } }), '掛機中');
+  // 玩家狩獵 (#start): enabled whenever the farm is stopped and no task runs, disabled while farming.
+  assert.match(appSource, /\$\('#start'\)\.disabled = activeTask \|\| state\.running;/);
+  assert.match(appSource, /\$\('#start'\)\.disabled = Boolean\(state\.running\);/);
+  const startDisabled = (state, activeTask = false) => activeTask || state.running;
+  for (const map of ['g8l_hub', 'prontera'])
+    assert.equal(startDisabled({ running: false, derived: { map } }), false);
+  assert.equal(startDisabled({ running: true, derived: { runtimePhase: 'AUTO_FARM' } }), true);
+  // Server flow: a town-kind teleport from AUTO_FARM issues stop_farm first and never restarts the farm.
+  assert.match(dashboardSource, /mode === 'AUTO_FARM'\s+\? await queueOwnershipCommand\(account, charId,\s+\{ action: 'stop_farm'/);
+  assert.match(dashboardSource, /if \(pending\.kind === 'town'\) \{\s+pendingRelocations\.delete\(charId\);/);
   // Server: the live view carries the real supplyPhase and /api/state derived copies it.
   const view = (runtimePhase) => createLiveStatusView({ resident: true, ageMs: 100, runtimePhase });
   assert.equal(view('INVENTORY_MAINTENANCE').phase, 'IDLE');
