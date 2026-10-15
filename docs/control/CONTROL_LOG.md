@@ -1,3 +1,9 @@
+## 2026-10-15T22:52:34.917+08:00 | G8L-171 | START g177-fix3 Web PR #177 N-A/N-B fix
+
+G8L-171: START g177-fix3。Web PR #177 branch feat/G8L-171-exchange-ios-c head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653。修 review3 (NOTE d3f9dfe6) N-A MEDIUM（確認框開啟時快照 picks、.iosx-main inert）與 N-B LOW（對話框開啟時 document 層 Esc）。加測試、跑 test-gacha-*。worktree E:\codex-work\g171-exui。不 merge、不 force、不推 main、不讀 prod。
+
+Model: Grok Bot executor (direct edit, no Claude CLI). Effort: medium. Start time: 2026-10-15T22:52:34.917+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:52:16.5773223+08:00 | G8L-105 | START Life durable AFK rewards
 
 model=gpt-6.1-sol effort=ultra（launch-v162.ps1）。依專案管家22:46 option 1 + (b)，本輪只修改來源、離線測試、build與push。Native fix/G8L-105-life-zeny base=93a21ec1421c44040f8147cd5d7f234a6ab3006d；Web fix/G8L-105-afk-stats base=ef5f41806520d509503561a7db9d542eb0a6d332 / PR #184。補寫ZENY_ACQUIRED、指定is_test char allow-list、統一Life時間讀取、改以Life全session統計。尚未產品推送，未部署、重啟、DB寫入、merge或建立PR；gacha保持原樣。下一步：最小修改、驗證，再各自PUSH START。
