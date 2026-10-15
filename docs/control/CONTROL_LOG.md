@@ -1,3 +1,7 @@
+## 2026-10-15T14:59:02+08:00 | G8L-117 | START g-afklog
+使用者 14:39 回報掛機 LOG 區背景變不透明、字不夠清楚。只用 git 歷史調查（未讀正式機目錄）：game-glass.css L139-140 規則 `#game .combat-window > :not(.titlebar)` 同時把 `rgb(12 18 30 / 62%)` 塗在 `#damageFloatLayer`（z-index 6、蓋住整個 log）上，形成第二層煙燻幕，左側等效不透明 ~97%、主題角色幾乎看不見、字色被壓暗（route 字 rgb(119,220,161) 實顯約 rgb(52,95,80)）。此規則由 10374a3a 撰寫，經 PR #9（34d1252c，G8L-117 sync production web，2026-10-12）進入 main；舊版 6e35de21 時 #log 為 #030603 + 97/93/60% 漸層且傷害浮字層透明。10/10 後 #135 app.js 拆檔與紙娃娃 #134/#138/#140 皆未改動 log 樣式（44 個 commit 靜態渲染一致）。
+分支 fix/G8L-117-afk-log-bg 自 Web main 21fb3b66。實作 claude-opus-5-5 medium（UI）：傷害浮字層恢復透明、log 回到單層半透明煙燻玻璃、字色調到約 WCAG AA；審查 claude-sonnet-5-5 medium fresh context。附桌機與手機修改前後截圖。未碰正式機、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T14:58:46+08:00 | G8L-260 | PUSH START g-starter-kit-run
 
 分支 feat/G8L-260-starter-kit；exact HEAD ce022585f11897c243c32ce8e7ea35bdbd3bd238，base main 2f682e096d9f14a86543c8ac88150de5efc2cc9b。新創初心者 Zeny 8,888；已裝備 Knife 1201、Cotton Shirt 2301；背包 Red Potion 501 ×88、Fly Wing 601 ×8、Butterfly Wing 602 ×8。沿用既有 newCharacterSql，取代舊箱與券並保留既有券標記，既有角色零補發，無 migration。
