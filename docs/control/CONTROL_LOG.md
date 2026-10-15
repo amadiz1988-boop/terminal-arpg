@@ -1,3 +1,9 @@
+## 2026-10-15T16:29:23+08:00 START G8L-171 round 3 compat UI media flag staging
+- Full timestamp: 2026-10-15T16:29:23+08:00. Executor: g171-gacha-deploy-run. Model: gpt-6.1-sol. Effort: ultra.
+- Scope: DECISIONS 2026-10-15 16:28 and 16:13/16:14; rebuild prior stage G8L171-20261015-160045 (13 files), add required prod-based UI/media/manifest and dashboard-service.ps1 GACHA_TRANSACTIONS_ENABLED patch, each with reason and prod SHA256 or ABSENT.
+- Deliver: Native prod-base compatibility test, validation, fresh claude-sonnet-5-5 medium review, final readback and full file list in RESULT.md; target READY_TO_SWAP.
+- Boundary: STAGING ONLY. NO production backup/swap/migration/restart, prod file or DB writes, GM changes or process termination. G8L-211 deploy belongs to another executor. Stop before deployment; serialized by 專案管家. All work files remain in this run folder.
+
 ## 2026-10-15T16:29:22+08:00 | G8L-262 | START native-build.ps1 入 Git（R1）
 依 R1 發佈工具須在 Git：E:\codex-task-data\g186-all\native-build.ps1 的 G8L-262 修正（預設建置整個 rAthena.sln、快取 process handle 回傳真實 MSBuild exit code、null 視為失敗、建立 log 目錄）目前只在本機。查 Web（terminal-arpg 全分支）與 Native（ghost-island-rathena HEAD）皆無既有 native-build.ps1，故新增於 Native repo tools/native-build/native-build.ps1（逐位元組同 g186-all 現行檔）。分支 fix/G8L-262-native-build-script 自 Native main 0daa112。審查 fresh context claude-sonnet-5-5 medium，提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署、不合併。
 
