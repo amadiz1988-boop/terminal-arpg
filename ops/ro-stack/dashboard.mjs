@@ -3824,14 +3824,14 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     throw new HttpError(409, 'WORLD_MAP_BUSY');
   manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
   try {
-    return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending);
+    return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport);
   } finally {
     const remaining = manualRainbowAdmissions.get(charId) - 1;
     if (remaining) manualRainbowAdmissions.set(charId, remaining);
     else manualRainbowAdmissions.delete(charId);
   }
 }
-async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending) {
+async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport) {
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3846,10 +3846,15 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   const durable = await readPersistedRelocation(account.accountId);
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
     ? durable : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
-  // Recovery may not yet have rebuilt pendingRelocations. Keep another durable intent intact,
-  // including its STOPPING marker; a bare cancellation and this request's replay remain usable.
-  refusePending(!replay && (!durable?.characterId || durable.characterId === charId) &&
-    (!durable?.cancelled || durable.manualIntent) ? durable : null);
+  // Recovery may not yet have rebuilt pendingRelocations. Protect unknown/in-flight intents,
+  // but a cancelled intent whose stop definitively failed no longer owns pending travel.
+  let pendingDurable = !replay && (!durable?.characterId || durable.characterId === charId) &&
+    (!durable?.cancelled || durable.manualIntent) ? durable : null;
+  if (preservePendingTeleport && pendingDurable?.cancelled && pendingDurable.manualIntent?.requestId) {
+    const stop = await teleportStepCommand(account, charId, pendingDurable.manualIntent.requestId, 'stop');
+    if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status)) pendingDurable = null;
+  }
+  refusePending(pendingDurable);
   const intentId = manualIntent.intentId;
   // The same press after a restart: its cancel already ran, and its first stop may already exist.
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).

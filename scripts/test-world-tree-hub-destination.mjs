@@ -355,6 +355,52 @@ console.log(JSON.stringify({result:'PASS', admissionInterleavings:2,
 }
 console.log(JSON.stringify({result:'PASS', restartWindow:'DURABLE_MARKER_PRESERVED'}));
 
+// A terminal failed stop must not strand later auto-return; unknown/in-flight stops stay protected.
+for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
+  const server = await post({expose:true, mode:'AUTO_FARM', phase:'SUPPLY_BUY'});
+  const {context} = server;
+  const failedId = randomUUID(), autoId = randomUUID();
+  context.waitForResetCommand = async (_, charId, id) =>
+    Object.assign(server.commandRows.get(id), {status, reasonCode:'SUPPLY_IN_PROGRESS'});
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:failedId}),
+    error => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
+  const stop = server.commands[0];
+  assert.equal(stop.action, 'stop_farm');
+  assert.equal(server.marker().cancelled, true);
+  assert.equal(server.marker().manualIntent.requestId, failedId);
+  const marker = JSON.stringify(server.marker());
+  if (status === null) server.commandRows.delete(stop.commandId);
+  // Recovery has reached idle, with no in-memory work; also exercise durable dedupe after restart.
+  server.setController('prontera', 8);
+  context.readCharacterControllerStatus = async () => ({available:true, controller:'SERVER_AGENT',
+    agentMode:'PERSISTENT_IDLE', revision:8, liveStatus:{fresh:true, map:'prontera', revision:8}});
+  context.readPersistentAgentLiveStatusRow = async () =>
+    ({resident:true, ageMs:0, revision:8, hp:100, runtimePhase:'IDLE'});
+  context.farmOperations = createFarmOperationLifecycle();
+  runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  const automatic = () => server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true});
+  if (['REJECTED', 'FAILED', 'CANCELLED'].includes(status)) {
+    const replayFailure = () => assert.rejects(server.post({mapId:'g8l_hub', requestId:failedId}),
+      error => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
+    await replayFailure();
+    assert.equal(JSON.stringify(server.marker()), marker);
+    assert.equal((await automatic()).statusCode, 202, `${status}: idle auto-return is accepted`);
+    assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays acceptance');
+    runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+    await replayFailure();
+    assert.equal((await automatic()).statusCode, 202, 'same requestId also replays after restart');
+    assert.equal(server.commands.length, 2, 'one failed stop and one new teleport');
+    assert.equal(server.commands[1].commandId, autoId);
+    assert.equal(server.commands[1].action, 'world_map_teleport');
+    assert.equal(stop.status, status, 'original failed command is unchanged');
+  } else {
+    await assert.rejects(automatic(), error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
+    assert.equal(JSON.stringify(server.marker()), marker);
+    assert.equal(server.commands.length, 1, 'unknown/in-flight stop cannot be replaced');
+  }
+}
+console.log(JSON.stringify({result:'PASS', failedStopRecovery:3, protectedStopMarkers:2}));
+
 // A confirms at hub, then B completes a newer explicit destination before A reads its position.
 {
   const server = await post({expose:true});
