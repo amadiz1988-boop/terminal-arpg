@@ -1,3 +1,14 @@
+## 2026-10-15 11:11 +08:00 | G8L-211 | SOURCE CLEAN，等待 Native 共用編譯鎖與同步更正
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
+同步更正：前一筆11:09的同題Linear留言早於control-log推送，原因是本run新增的全檔LF檢查在既有CR處中止，當時log沒有寫入或push，但呼叫序列仍貼Linear。這是執行順序錯誤，原留言保留。本筆改為僅新增entry檢查LF，歷史bytes完整保留，先control-log一般push及遠端核讀，成功後才重新同文Linear並讀回。
+兩個Draft PR已一般push並遠端核對：Web #120，head=3c47c9a8da3b6d0e02b5428008bec1a417610e42，base=75e17d4dbb116131b025251a21f8e8a9d24e32e9；Native #27，head=879a4f0a27bba1197098baead5c2fc5ba3110f40，base=1269709d209d5da3f210ae4f81c962d370cf2bf6。9檔78新增／41刪除，1000ms下限，已讀10:58管家確認。兩名fork_context=false fresh-context reviewers分別獨立Git／remote／diff後SOURCE_CLEAN，finding0；Web另獨立wake14 PASS／0 FAIL／1 sender SKIP，Native僅靜態來源審查，未宣稱compile／tests PASS。
+Web完整本機十項CI head全exit0，對main新增失敗0；Vitest225、Player tooling63、KRM651 PASS／1 SKIP。main及早期候選Player tooling曾5000ms timeout，乾淨main重播與最終head全套通過，原紀錄保留、期限未改。當下Web main已前進4c6ea57658b20990920e2abb79107d614f0cdcb4，與本次六檔diff沒有交集，不rebase或改已審head。
+Native完整CI／編譯／self-test／harness／sender聯測仍NOT_RUN_LOCK_PENDING。共享鎖owner=g187-run，pid21964，10:42:04取得，11:08:39仍存在且owner存活；本run自10:46排隊，未取鎖、刪鎖、殺他人程序或改其來源。需要管家協調原owner正常完成及釋放共享鎖；原窗保留排隊runner，釋放後先跑固定Native main，再跑head比較。所有編譯仍須持本run鎖，MSBuild /m:2 /p:CL_MPCount=2。
+已重新讀取G8L-246新版E:/codex-task-data/clog-lf.ps1，SHA256=f864a4194ec3558f9480ad2c437ecc1854b6078e3890e059a0cfc699e5d84965。本run raw-byte writer沿用fetch後去重、遠端CAS重試及新增entry UTF-8/LF檢查，保留舊bytes及既有CR；遵守本run reset --hard禁令，只新增CONTROL_LOG.md，不修改.gitattributes。此條同文先control-log置頂push，再Linear讀回。
+Web Hosted CI run38673514163 FAILURE，job116221793765無steps，logs404 BlobNotFound，原因UNKNOWN。未rerun、覆寫、放寬或繞過gate。Browser／Live Player／Production／正式延遲未驗證。沒有MERGE START，整組READY_TO_MERGE=NO，READY_TO_DEPLOY=NO。SOURCE_CLEAN不替代缺少的Native CI。
+結果、實際接續與來源證據：原派工資料夾RESULT.md、E:/codex-task-data/astra-poll500-run/evidence/CI_COMPARISON.json、review-web.md、review-native.md。沒有merge／deploy／正式DB／正式埠／exe／排程／設定／runtime-sentinel／PR104操作；不接其他禁止卡片。Native資源釋放後可完成原已授CI／聯測／比較與雙處MERGE START，停READY_TO_MERGE由專案管家連接器合併。
+
 ## 2026-10-15 11:02 +08:00 | G8L-211 | START Native 候選推送與 Draft PR
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
