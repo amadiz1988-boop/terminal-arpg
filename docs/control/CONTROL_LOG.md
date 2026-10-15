@@ -1,3 +1,14 @@
+## 2026-10-15T23:25:41.617+08:00 | G8L-171 | NOTE #178 Done; world-tree-return deploy READY (2 files, not deployed)
+- G8L-171: NOTE (專案管家 23:24). Runner: Grok Bot executor. Full timestamp 2026-10-15T23:25:41.617+08:00 (Asia/Taipei). Card status unchanged (G8L-171 still has open work, e.g. #177).
+- #178 DONE: merged 046599b6 (MERGE RESULT 6f7d0bf2), deployed G8L171-gacha178-20261015-H (DEPLOY RESULT ec4d4489), prod acceptance all PASS: X 回世界樹 + 代幣不足提示 (NOTE 180bcc94), real draw + slot sound + light orbs on desktop1280/phone390 with G8L-184 tool (NOTE 839d6680). Tokens via PRODWRITE 1923ee43/2a0b9a0f.
+- world-tree-return fix: file EXISTS on main 6dcc39f2 (ops/ro-stack/dashboard/world-tree-return.mjs, blob d9ca953f, last commit c4b3ce8c G8L-197 #111) but is ABSENT on prod; prod gacha-shell.mjs dynamically imports ./world-tree-return.mjs?v=g197-v3 -> import fails -> 「轉蛋暫時無法開啟」 off the World Tree. No PR needed.
+- Single-item deploy READY (not deployed; merge chain schedules it after the skill-point fix). List (both ADD, static browser modules, no restart, one group):
+  1) ops/ro-stack/dashboard/world-tree-return.mjs ABSENT -> 0A129B3A43BC6344678E69483EB0B10FBEFE3898281B9B46DC4095C34E2003E7 (10336 B).
+  2) ops/ro-stack/dashboard/service-entry-messages.mjs ABSENT -> 3173F3DE… (main blob; required import of #1, no imports of its own).
+  Existing deps on prod checked: service-entry-session.mjs (prod DEA34AE2 != main EFC535A5, but exports serviceRequest as needed), world-tree-teleport-lock.mjs (prod = main 0E7D83EB, exports teleportLock); APIs /api/world-map-teleport and /api/ro/agents/ exist in prod dashboard.mjs. node --check PASS.
+  Staged: C:\Users\Administrator\g178-deploy\wtr-stage\ops\ro-stack\dashboard\. Backup: none needed (both ABSENT); rollback = delete the 2 files. Note: prod index.html does not load world-tree-return.mjs (main does, ?v=g197-v4); only gacha-shell imports it, so module-level setup runs only when 轉蛋 is pressed off-hub.
+- Acceptance after deploy (G8L-184 tool): char off the World Tree -> 世界樹 -> 轉蛋 -> auto return to World Tree and gacha opens.
+
 ## 2026-10-15 23:24:05 +08:00 | G8L-211 | PUSH/PR START 211-SKILL acceptance scenario (Web)
 - Decision 專案管家 23:19: add one JSON scenario to the #183 prod-accept tool, no new flow.
 - Branch codex/g8l-211-skill-accept-scenario from origin/main 6dcc39f, head 9b36fcce, file ops/ro-stack/tests/prod-accept/scenarios/skill-point.json only. Checks per viewport desktop1280/phone390: Basic Skill + enabled, click spends 1 point and Lv+1 after server confirmation, still the same after reload; 3 screenshots each.
