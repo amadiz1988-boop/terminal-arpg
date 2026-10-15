@@ -169,4 +169,6 @@ if (worldTreeReturn) {
   }
   setInterval(sync, 500);
   button?.addEventListener('click', press);
+  // app.js opens the function panel synchronously; both entries share this return and its lock.
+  document.querySelectorAll('[data-tab="quests"]').forEach(entry => entry.addEventListener('click', press));
 }
