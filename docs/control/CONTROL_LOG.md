@@ -1,3 +1,7 @@
+## 2026-10-16T00:10:08.000+08:00 | G8L-211 | NOTE g211-r50-rv VERDICT CHANGES_REQUESTED
+
+G8L-211: NOTE g211-r50-rv：Closes START a936e472。Native PR #50 head 2121363946bea861cc8518a465600f6700e0a5c4，claude-sonnet-5-5 medium，fresh context=yes，hidden CLI，exit 0，VERDICT CHANGES_REQUESTED（0H/5M/6L）。M1 任一訂閱者連線/斷線 generation_++ 使所有角色重送 full，角色多時超過每訂閱者 256KB 上限→drop→再重送的循環（tcp.hpp:157/167，notify.hpp:254-257）；M2 flush 掃全部角色非 O(dirty)（notify.hpp:259-261）；M3 旗標開但無訂閱者時 mark 仍組 JSON；M4 預設 system_clock，時間回撥卡住 SNAP debounce 與合併 deadline（notify.hpp:246/298），應改 steady_clock；M5 Notifier 以 this 註冊 SNAP handler 無解除、未禁複製/移動（notify.hpp:198）。旗標關閉時不開 socket、不配置；單執行緒無資料競爭。測試：審查視窗無權執行，由我在同 worktree 以 Test-PaNotify.ps1 -OutputDirectory（樹外）實跑：兩 header /W4 單獨編譯 OK（僅 C4996 getenv 警告），PA_NOTIFY_CHECKS=164 FAILED=0，rc 0。報告 E:\codex-task-data\g211-r50-rv\REPORT.md。未改碼、未 push、未合併、未部署。NOT READY_TO_MERGE。
+
 ## 2026-10-16T00:10:11.128+08:00 | G8L-171 | RESULT world-tree-return prod acceptance PASS (after G8L-197 deps)
 - Model=gpt-6.1-sol effort=medium. Tool prod-accept, scenario g171-wtr-retest.json, report E:\codex-task-data\wtr-accept\run-02 (PROD_ACCEPT_PASS).
 - Cause of earlier 409: /api/world-map-teleport threw WORLD_MAP_DESTINATION_UNAVAILABLE (masked as a generic error) because prod lacked the g8l_hub town row and policy bypass from main f17ec779. Not WORLD_MAP_BUSY. Fixed by whole-file deploys G8L197-policy-20261016-A and G8L197-projection-20261016-B; no code change needed.
