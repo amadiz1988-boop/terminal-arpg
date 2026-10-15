@@ -1,3 +1,13 @@
+## 2026-10-15T10:25:00+08:00 START G8L-218、G8L-192、G8L-190 積極派工三張純技術卡（Claude 窗口），停在 READY_TO_MERGE，不合併、不部署
+- Runner: Grok Bot executor subagent (Grok Bot, default effort)。Workers: claude-sonnet-5-5 medium（coder），fresh-context claude-sonnet-5-5 medium（reviewer）。窗口上限：本工作流同時最多 2 個 Claude 窗口，coder 與 reviewer 依序；第 3 張等其中一窗完全結束後才開。
+- Base: origin/main abcd45560b06fe8ec66af5359448b400cd1f05b5（或更新）。Worktrees 一律在 E:\codex-task-data\g<id>-run\wt。編譯（若需要）排 E:/codex-task-data/native-build.lock。
+- 挑卡清單：
+  1. G8L-218 ro-stack.ps1 新增 clear-stale-lock 指令。分支 fix/G8L-218-clear-stale-lock。安全理由：純 ops 工具與測試，只處理 lifecycle.lock 殘留，不碰遊戲數值、掉落、道具、劇情或美術；不與 Codex 窗口（g197、g211、g171、g223、g198、g207、sentinel）重疊，本機只在拋棄式暫存目錄測試，不碰正式機。
+  2. G8L-192 釐清失效診斷腳本與 debug registry 的 24 個缺少路徑。分支 fix/G8L-192-debug-registry-paths。安全理由：只動 docs/debugging/debug-tool-registry.json 與診斷/測試路徑的還原或修正，純工具與文件；不碰遊戲內容；保留 G8L-171 group 2／3 部署預檢排除界線，不碰轉蛋部署包。
+  3. G8L-190 CI 免費額度用完：本機 CI 代替流程＋減少 Actions 用量。分支 chore/G8L-190-local-ci-actions-usage。安全理由：只動 CI 腳本／workflow 觸發條件與文件，不碰遊戲內容；第 3 窗，等前兩窗之一結束才開。
+- 排除：G8L-201、G8L-236（彩虹橋道具搜尋）、G8L-129／176／221（已完成）、G8L-203／187／186／210／209／116（待使用者決定）；G8L-200 因涉及世界樹物品白名單、G8L-182 因與 G8L-177／181 Native 工作綁定、G8L-208 因涉及私有素材與轉蛋測試，均不挑。
+- 規則：不 force push、不推 main、不讀正式機目錄、不印帳密；所有窗口隱藏，啟動的程序收尾時全部關閉。若某卡碰到遊戲內容即停並列出需要的項目。PR 只用 GitHub connector 開，開前確認兩 repo 合計 open PR 上限 10（目前 8）。
+
 ## 2026-10-15 10:19 +08:00 | G8L-198 | WAIT_BUILD_LOCK 雙 PR 來源已複審，Native 驗證等待共用鎖
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。
