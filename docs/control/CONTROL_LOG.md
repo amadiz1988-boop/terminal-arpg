@@ -1,3 +1,12 @@
+## 2026-10-15 08:21:33 +08:00 | G8L-211 | BLOCKED 等待 Native 結果通知範圍確認
+
+model=gpt-6-astra effort=medium；執行者：Codex Cli 管家 → g211-push-run。
+已確認 Web main fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff、Native main 3206c9e93b5f7e2aeb0a016c90edff309711d762。Native #19 為 UDP 接收器，Web 為 PA_WAKE_V1 發送端，沒有可供 Web 接收的結果通知 producer。已詢問是否納入 Native 結果通知，等待回答。原短輪詢保持，產品程式未修改。
+R211-1／R211-2 原始來源 native-split-2014-review-run/RESULT.md 已核讀；目前 main 無舊 wake-only 准入，UDP epoll 失敗已有關閉並回傳 -1，兩項 NO_FIX 限 source 判定，未宣稱 gameplay 或 Linux fault injection 通過。
+既有 wake suite 7 項中 3 PASS、4 FAIL：fixture 缺少 isGachaAction。完整 CI、獨立複審、Native build、Browser、Player 均 NOT_RUN；READY=NO。RESULT.md 已寫，debug evidence checker PASS 僅代表報告格式及工具證據欄位有效。
+START control-log 3537e5d388b2561a88ac238b642e4fff893f8f65 與 Linear 5df6c895-d296-498f-bb93-b14c3bc4bd35 同步成功。產品分支 feat/G8L-211-web-wake-receiver 未提交、未推送；PR 未建立，名額未盤點，無合併、部署、重啟、遊戲數值變更或 #104 操作。
+本 run RESULT 與 ci-output 留本機。容量最終 PASS，12GiB 計畫警告；初期 junction CLI 未實際執行與缺 schema 的偏差已在 RESULT 如實列出。下一步由範圍回答決定是否實作 Native producer；本筆提交與 Linear 同步尚未執行，最終收據另回報。
+
 ## 2026-10-15 08:19:06 +08:00 | G8L-211 | START Web wake 接收與既有缺陷核對
 
 model=gpt-6-astra effort=medium；cli-0.162.1，依本 run launcher 核對。執行者：Codex Cli 管家 → g211-push-run。
