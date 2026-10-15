@@ -1,3 +1,8 @@
+## 2026-10-15T13:07:24+08:00 MERGE START G8L-203 Web PR #138 (terminal-arpg) phone paperdoll 1.7x
+- Head b38d4891 (fix/G8L-203-mobile-1p7), base main 231cccad. Phone tries 1.7, then 1.6, then 1.5, with shadow reserved and never cropped; desktop integer logic unchanged (2x in 188x248, 0 differences over 36,720 cases). Normal rigs (up to about 80px tall, incl. 36x84) get 1.7x; 96-101px rigs get 1.6x.
+- CI: structure budget PASS, npm test 292/292, lint, paperdoll browser test PASS. Review: claude-sonnet-5-5 medium fresh context VERDICT: CLEAN (0H/0M/2L). Model: claude-opus-5-5 medium.
+- Closes START 9c49699e at merge. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 13:07:03 UTC+8 | G8L-211 | RESULT：Web PR120 READY_TO_MERGE，複審 CLEAN
 
 STATUS=READY_TO_MERGE；任務 G8L-211。實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；Serena 關閉。
