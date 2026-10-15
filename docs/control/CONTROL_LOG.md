@@ -1,3 +1,7 @@
+## 2026-10-16 07:49:58 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 3c3893b0..8fe79746
+
+Fast-forward to PR #211 branch. No merge/deploy/reviews by me; dual Sol re-review next.
+
 ## 2026-10-16 07:49:45 (UTC+8) G8L-211 PUSH START fix/G8L-211-position-snapback 3c3893b0 -> 8fe79746 (PR #211 review fixes)
 
 e38775e8 r1 publish full carries updatedAt/changedAt + expectWake hint; 5da8b184 r2 identity-free wake fast only while state changes (wakeQuiet), queue fairness; 8fe79746 r3 global fast-reload budget 10/s, LF restored. Fix claude-sonnet-5-5 medium; verify claude-opus-5-5 medium VERDICT CLEAN. notify 171/171, lint 0, vitest 310/310. Probe 41 always-changing viewers x 5 identity-free wakes/s: 195/s -> 49/s. Normal fast-forward push, no force.
