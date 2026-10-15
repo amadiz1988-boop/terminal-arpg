@@ -1,3 +1,6 @@
+## 2026-10-15T20:04:33+08:00 | G8L-211 | MERGE RESULT Web PR #171 MERGED 18679df2 (closes MERGE START 5a3268ff)
+- Merged by 專案管家 via connector with a merge commit; head 1fc2eb82; main = 18679df2841c3b930b4941d2d6f8b63d6ea8a736.
+
 ## 2026-10-15T20:03:18+08:00 | G8L-211 | MERGE START Web PR #171 head 1fc2eb82 (state SSE + single #status writer)
 - Gate: #172 MERGE RESULT 1be86b95 (19:56:55); G8L273-status-20261015-A DEPLOY START 20:00:31 has DEPLOY RESULT 20:01:48; no other open MERGE START / DEPLOY START / RESTART-LOCK at write time.
 - Reviews: review1 CHANGES_REQUESTED (M1-M3) -> fix 1fc2eb82 -> delta review claude-sonnet-5-5 medium CLEAN (19:39:42-19:40:27). Merge by 專案管家 via connector with a merge commit (app.js pin).
