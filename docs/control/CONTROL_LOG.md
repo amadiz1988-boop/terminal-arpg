@@ -1,3 +1,12 @@
+## 2026-10-15 14:31:08 UTC+8 | G8L-211 | RESULT：9a3逐檔已核，停換檔前回報來源差異
+
+model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 RESULT：#120已合併，未換檔、未重啟、未取得RESTART-LOCK；停在14:26要求的來源比對點。STATUS=MERGED_SOURCE_MATCH_HOLD，READY=NO_DEPLOYMENT。
+更正先前14:22:33 DEPLOY START：早於14:24:28合併，僅做候選及八表備份前置；沒有正式7檔、排程或env變更，也沒有送停止訊號。之後重新部署一定另寫合併後START。8表備份本體SUCCESS，151563bytes，SHA256 c4673ee1edd5e1710b2a920984bad7c68d95d9a37cce26704c8f47a615f84233；wrapper未接到Console輸出曾誤判失敗，已核讀原dump的hash/完整標記/8表coverage成功，不重跑備份、不恢復資料。
+依14:26指示，已逐檔核對原候選與Web main 9a3ab644a655837793f7805f20801fcb7b5ba9b5，並將6個Web檔全部從該Git blob重新產生至canonical9a3，重新hash全相等。完整每檔原候選/正式/canonical SHA256及diff分類寫在RESULT.md與evidence/merged-9a3-file-comparison.json。原候選4檔有實質差異（dashboard/service/map-launcher/config），兩個helper僅CRLF；Native exe不在Web repo，單獨由4abaede編譯證據核對。
+管家需處理的確切缺口：9a3完整Dashboard在正式機缺8個直接import，本項兩個helper以外另缺map-field-format、guarded-column-alter、voice-message-contract、voice-message-service、system-message-read-model、gacha-transaction。尚未展開傳遞依賴，不能只補這6個就稱完成。9a3的dashboard-service.ps1還會刪除g197 A的空canary變數保留區塊，與必要環境名稱驗收衝突。因此「所有完整檔案與9a3一致」與「正式現況加G211單項、保留g197 A、不帶G171/voice」目前不能直接同時成立。
+處置RETURN_TO_USER，先路由專案管家做技術範圍決定。請管家決定本次採用的檔案內容與如何保留g197 A，或另行處理main/Production分歧；本窗不自行組主線整套或另擴G171/voice依賴，也不覆寫正式版。這個來源條件滿足後，可在原窗直接續作重新START、取鎖、單項換檔、1分鐘上線確認與同方法後測。
+等待期間繼續150111基準：能力點5筆A/B中位426/869ms；聊天收訊5筆B中位117ms，使用DB confirmed_at與實際DOM非pending列correlation。傳送/補給/打怪/位置/技能/用道具的成功樣本仍缺；GM入口403 fixture_identity_rejected，急救箱Native拒用，保留實測缺口，不填0、不換測其他角色。正式PID仍Dashboard45668/map30680，沒有部署完成宣告。
+
 ## 2026-10-15T14:30:19+08:00 NOTE G8L-254 歸屬：root-audit-run（PID 16168）（專案管家 14:30）
 - G8L-254 只由 root-audit-run 負責（START 7abbcc20）。oauth-303-spec-run 寫完 303 PR 的 MERGE START 後，寫 RESULT 就結束，不接 G8L-254。這筆取代 1bc8a200 裡「完成 303 PR 後做 G8L-254」那句，舊條目不改。Runner: Grok Bot executor subagent。
 
