@@ -1,3 +1,9 @@
+## 2026-10-15T20:43:39.715+08:00 | G8L-171 | PRODWRITE RESULT G8L171-dbwrite-20261015-E: SUCCESS (150119 tokens 40, 4 cards in 2000181 storage; graceful map restart ~7 s)
+- G8L-171: PRODWRITE RESULT. Closes START clog 7c7fe982 / Linear 89a8e041 (20:42:51.395). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:43:39.715+08:00. main unfrozen.
+- Log E:\codex-task-data\deploys\G8L231-swap-20261015-D\restart-dbwrite-log.txt: probe OK 20:43:12.681, graceful signal map pid 36648 20:43:15.341, exited 20:43:15.385, DB write 20:43:15.611 (exit 0), verify 20:43:15.710: inventory id 7445 amount 40; storage ids 385:4001, 386:4002, 387:4003, 388:4004 x1 (max id before 384). Task started 20:43:18.121, new map pid 45808 listening 20:43:22.669. Downtime about 7 s. No hard kill, no file swap.
+- Online: exactly 1 map-server pid 45808 session 0, parent 8016 = CanonicalMap map-launcher.ps1; char-server connected=True. Ports 3307(9348)/6901(27296)/6122(32500)/5122(45808)/8788(30976) LISTEN. Local and public /api/health ok:true. UDP 39111 owned by dashboard node 30976.
+- Backups: db\inventory-150119-pre2.sql, db\storage-2000181-pre2.sql. Restore: UPDATE inventory amount=2 WHERE id=7445; DELETE storage WHERE id IN (385,386,387,388) (map down).
+
 ## 2026-10-15T20:43:33.918585+08:00 (Asia/Taipei) G8L-274 PUSH START
 G8L-274: Native PR #45 TEST-ONLY；branch=fix/G8L-274-afk-life-logging；old head=6647d236dee9e34304451b2baa9d9d7340781e97；new head=4792b5ee17d4260e3af6dcf259abad8623a5c635。
 Review CLEAN：claude-sonnet-5-5 medium；session=4568861e-f968-4720-93f9-c26f915e3a81。受影響測試與 fresh local combo 17/17 PASS。
