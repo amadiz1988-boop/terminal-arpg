@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "G8L-211 latency baseline: AFK state change -> screen update (test char only)",
+  "baseUrl": "https://play.g8land.com",
+  "steps": [
+    { "include": "common/login.json" },
+    { "include": "common/character-select.json" },
+    { "id": "hunt-tab", "action": "click", "target": { "selector": "#gameNavigation button[data-tab=\"hunt\"]" } },
+    { "id": "ensure-afk", "action": "eval_assert", "expression": "(() => { const b = document.querySelector('#start'); if (b && !b.disabled) b.click(); return Boolean(b); })()", "timeout": 10000 },
+    { "id": "afk-running", "action": "wait_for", "target": { "selector": "#start:disabled" }, "state": "attached", "timeout": 30000 },
+    { "id": "afk-checkpoint", "action": "screenshot", "name": "01-afk-running" },
+    { "id": "latency-events", "action": "latency_probe", "stream": "events_poll", "target": { "selector": "#hpText, #spText, #baseExp, #zeny" }, "samples": 20, "minSamples": 5, "timeout": 90000 },
+    { "id": "after-checkpoint", "action": "screenshot", "name": "02-after-probe" }
+  ]
+}
