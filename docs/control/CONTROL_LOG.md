@@ -1,3 +1,8 @@
+## 2026-10-15T23:22:59.789+08:00 | G8L-184 | NOTE sub-item: GM item/token grant function in the test tool
+- G8L-184: NOTE 新增子項（不開新卡）。Runner: Grok Bot executor. Full timestamp 2026-10-15T23:22:59.789+08:00 (Asia/Taipei).
+- 需求：G8L-184 測試工具要有 GM 給道具／轉蛋代幣（item 60000）／zeny 的功能，只限 is_test=1 jobtest_ 角色，走 Native 正式指令路徑（角色在線時也能用），寫入稽核紀錄，以後補代幣不用重啟 map。
+- 原因：#178 驗收要給 150111 代幣，只能在 graceful map restart 停機時直接寫 DB（PRODWRITE G8L171-dbwrite-20261015-I，clog 1923ee43 / 2a0b9a0f，map 停 ~17 s）。admin test-fixture transport 目前 ready=false，superuser PENDING，且只能以 fixture 角色本身權限執行。
+
 ## 2026-10-15T23:22:50.942+08:00 | G8L-171 | NOTE acceptance #178 after PRODWRITE RESULT 2a0b9a0f: 實際抽一次 PASS, 拉霸音效 PASS, 光珠 PASS (G8L-184 tool, desktop1280 + phone390)（正式工具待補）
 - G8L-171: NOTE acceptance. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:22:50.942+08:00 (Asia/Taipei). Tool: G8L-184 prod-accept.mjs (PR #183, worktree E:\codex-task-data\g184-prod-accept-run, source head e4d9a679), new scenarios scenarios\g178-draw-desktop.json / g178-draw-phone.json (UTF-8, uncommitted in that worktree). Real player path on https://play.g8land.com, jobtest_ TEST_PLAYER char 150111. Tool run PROD_ACCEPT_PASS for both viewports. Marked 正式工具待補 (single-item prod entry still being finalized).
 - Path: login -> 進入遊戲 -> 世界樹 -> 商人 (CROSS_MAP to g8l_hub, char was farming on prt_fild08 after #181 acceptance) -> reload -> 進入遊戲 -> 世界樹 -> 轉蛋 -> 抽 1 次 (精鍊材料, price 5).
