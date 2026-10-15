@@ -1,3 +1,7 @@
+## 2026-10-16 04:57:00 (UTC+8) G8L-257 DEPLOY START auction extras (single item)
+
+extras-deploy.ps1 detached: ops/ro-stack/stack.config.psd1 = Web main (only diff vs prod: G8L_HubAuction in PersistentAgentServiceNpcAllowlist) + npc/custom/g8l_service_hub.txt = Native main e92d0c69 (Auction Keeper). Backups in E:\codex-task-data\deploys\G8L257-auction-extras-0457\extras-prev. Then detached restart-map.ps1; verify map online, UDP 39110 by map, health, 41-char snapshot by id (no regression from 39/41). Rollback = extras-deploy rollback + map restart.
+
 ## 2026-10-16 04:52:49 (UTC+8) G8L-211 DEPLOY RESULT notify-web d8970ea0 PASS
 
 7 files swapped 04:51:36 (5 replaced, backups in E:\codex-task-data\deploys\G8L211-notifyweb-d8970ea0\backup; 2 new). restart-dashboard.ps1 ok=True 3.1 s, old pid 44716 graceful, new dashboard owns UDP 39111 (pid 40136). /api/health 200, /state-delta.js 200. Flag OFF (PERSISTENT_AGENT_EVENT_PORT unset). Gacha X deploy may proceed.
