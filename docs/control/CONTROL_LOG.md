@@ -1,3 +1,10 @@
+## 2026-10-15 13:04:57 +08:00 | G8L-171 | START 單項 1 Native 轉蛋 release 建置與部署
+
+執行窗 g171-gacha-deploy-run，既有順序 Native → 後端 → Migration。本項 deploy id=G8L171-native-gacha-20261015-01。
+來源 Native main=8f31a37106c5a75ae815f6ae9af12e8f9ce884c1，已含 e1ecff3c、9037fbdc。main 不含 production base 7fa090c9；正式 map SHA256=65ce5f4d2c120db2402591b377aecef93fa974ad3c13c02c27b6d942087f0773 與 G8L197-map-bb16e82a-20261015-1127 紀錄相同。採 7fa090c9 + 已部署 bb16e82a 世界樹增量，再移植 merged main 的 G125/G235 轉蛋單項差異；不採整份 main。
+候選齊備後只備份本項清單，換 exe 走正式 restart-map.ps1 優雅重啟，排 native-build.lock，所有視窗隱藏。五埠及 /api/health 逐項驗證；smoke 獨立，服務存活時不因 smoke 回滾。
+DB 憑證僅既有 secrets/env 入口，禁止讀 DB conf 取密、禁止印秘密。g255 尚無 RESULT；本項不執行 migration。若實際 Native 載入需要未備妥 schema 或未授 char 配對，先保留候選並記具體阻擋。
+
 ## 2026-10-15T13:04:11+08:00 MERGE START G8L-245 Native PR #30 (ghost-island-rathena) 全服廣播寫入系統訊息讀取模型
 - Head 34cac29c（feat/G8L-245-system-messages）= abb97704 + merge main 8f31a371（含 G8L-250 #28，無衝突，無 rebase）。對 main 8 檔 +207。
 - 測試：test-system-message-observation.py checks=21 failed=0（EXTRACTED_NATIVE_OFFLINE）。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN（非阻擋：直接 clif_broadcast 的 script announce 不鏡射）。未跑完整 MSBuild。
