@@ -1,3 +1,12 @@
+## 2026-10-15T14:58:41+08:00 NOTE G8L-197 #132 收尾交 g197-supply-fix-run；Native #14/#9/#8 同步排隊；197 額外分支都不刪（專案管家 14:57）
+- #132：g197-supply-fix-run（PID 50060）在同分支一般 merge main（不 rebase、不 force），fresh claude-sonnet-5-5 medium 複審 CLEAN，再到正式機做彩虹橋有補給／無補給兩種實測並截圖；兩者都通過才寫 MERGE START。已寫入該窗 DECISIONS 最上方，不另開窗。
+- Native #14、#9、#8 保留開啟。排隊（最低優先，一次一個，在 258／171／231 之後才開始）：#14 → #9 → #8，各自在原分支一般 merge Native main，不 rebase、不 force。現在不開始。
+- 197 額外分支（都在 Native repo，不是 Web）逐一核對「不在 Native main 也不在 #34 分支」的 commit，三條都有，所以都不刪：
+  - fix/G8L-197-native-line（5c55d56）：5c55d56 抵達掛載失敗於扣款前拒絕、b526b61 世界樹出發計價與補給 Stop 即時收尾。
+  - fix/G8L-197-hub-any-state（9bb06ba）：9bb06ba、63261e2（G8L-197），以及 7fa090c、de3cb34、b8cc9fd、6c56130（G8L-232）。
+  - feat/G8L-197-hub-any-state-on-7fa090c9（bb16e82）：bb16e82 加上 hub-any-state 的 6 個。PR #34 說正式 Native 仍是 bb16e82a，這條是正式來源。
+- #148／#36 複審交 Claude，不開窗。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:58:38+08:00 G8L-239 MERGE START Native #36（表情 Native 收據）
 - PR: ghost-island-rathena #36 feat/G8L-239-emotion-receipt → main，head f782ed97435c79c6c1941efd7bda6c12a3b53eb6，base 480c377a。
 - 內容：social_emotion 接受後寫 pa-emotion-v1 回條（AREA_SIZE 收件人，≤128，含發送者），對應 Web parseEmotionReceipt。
