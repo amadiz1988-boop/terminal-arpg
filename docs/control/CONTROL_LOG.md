@@ -1,3 +1,7 @@
+## 2026-10-16T02:57:47.901+08:00 | G8L-257 | START d1-build-f798607 + g257-costume150111
+
+G8L-257: START d1-build-f798607 與 g257-costume150111。Native main f798607 已接受 AUCTION（persistent_agent.cpp:9149 service_entry_kind_valid），不需新 PR。(1) d1-build-f798607：Codex v0.162.1 gpt-6.1-sol medium（hidden）在 worktree d1-build-f798607 建 map+char（同一 build），出 build.json 供 d1-group-deploy.ps1；不部署。(2) g257-costume150111：Codex gpt-6.1-sol medium 以 test-fixture 給 150111（is_test=1）20516、20521、轉蛋代幣，1280/390 試穿／穿脫／抽一次＋X 回世界樹；不碰 150075。D1 部署另寫 DEPLOY START，與 dashboard 重啟錯開。Start time: 2026-10-16T02:57:47.901+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:56:28.017+08:00 | G8L-211 | PUSH START #51 wire 01235ad (merge main)
 
 G8L-211: PUSH START：feat/G8L-211-pa-notify-wire 快轉 e12a6bf → 01235ad（merge origin/main 425c777c；衝突 persistent_agent.cpp m1_switch_block 保留 main 的 persist/quarantine 再接 notify_phase；notify 兩檔取 wire 版）。MSBuild Release x64 EXIT 0；Test-PaNotify 3×9885 FAILED=0；WireSource 69 FAILED=0。之後 #51 base 改 main。r51v1a NOT CLEAN（0H/3M）、r51v1b NOT CLEAN（0H/1M），交 Astra 修。不 force、不合併、不部署、旗標 OFF。Time: 2026-10-16T02:56:28.017+08:00 (Asia/Taipei)
