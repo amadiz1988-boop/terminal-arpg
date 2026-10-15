@@ -1,3 +1,8 @@
+## 2026-10-15T12:58:00+08:00 MERGE START G8L-250 Native PR #28 (ghost-island-rathena) party chat receipt
+- Head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4 (feat/G8L-250-party-chat-receipt), verified unchanged via GitHub connector just before this entry; mergeable=true, base main.
+- Queued after Native #20 and Web #131 (not yet merged at write time); 專案管家 merges one by one (no gh pr merge).
+- No deploy in this step. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:57:51+08:00 MERGE START G8L-255 Web PR #131 (terminal-arpg) tool path fixes + CI path check
 - Head 2f8639cf981fb60bc8a047ed4e8a4a88560d80c0 (fix/G8L-255-tool-paths), verified unchanged via GitHub connector just before this entry; base main.
 - Queued after Native #20 (MERGE START 6c71c154, not yet merged at write time); 專案管家 merges one by one (no gh pr merge).
