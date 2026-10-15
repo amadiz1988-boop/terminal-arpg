@@ -1,3 +1,10 @@
+## 2026-10-15T19:26:02.9192606+08:00 | G8L-257 | PUSH START scope correction and main proof
+- Latest DECISIONS 2026-10-15T19:23:14+08:00 records manager 19:20: no additional G8L-211 cherry-picks; G8L-232 remains in scope.
+- Verified G8L-232 is also already in current Native main via merged PR18 / 658aa2a56de87f8a7cb28609048634fa08d08593. Accepted commits 1e29d9d4, 77cadb5f, 81c62795, 188367fa correspond to source 6c56130c, b8cc9fd2, de3cb349, 7fa090c9.
+- Final branch=feat/G8L-257-native-232-align at 6eb1885e88b1895c2306e0208b5d21854085123b. Four -x provenance commits, all empty after preserving newer main. Its tree equals base e57b8b821020d3878d73a7e99256c5f32b7dc96b exactly. G8L-211 and G8L-197 picks excluded from final branch.
+- Earlier mixed candidate bcbe21136d7778a7a30702ce813baa0bd1f88cde remains local and unmodified for audit. Its full solution build is already running; do not interrupt it. G232/PA187/service160/abuse130/wake/isolated UDP passed, earlier candidate review CLEAN. Final provenance branch still needs fresh review and GitHub PR validation; no product branch pushed yet.
+- model=gpt-6.1-sol effort=ultra (launcher); review=claude-sonnet-5-5 medium fresh hidden. NO production writes, deploy, restart, real DB access, main/force push, rebase or merge. Identical Linear comment follows this control-log write.
+
 ## 2026-10-15 19:23:15 +08:00 NOTE G8L-257 / G8L-211
 專案管家 19:20 更正：211 wake 接收端已在 Native main（PR #19 a4463b34），是 g211-cherry-run 只挑 #21 才沒進正式機。g257-native-cherrypick-run 不用為 211 另外 cherry-pick（232 cherry-pick 照舊）。g-native-combo-run 合成 map-server 從 Native main 編（加拍賣→105→261 PR）即帶到接收端；編好後確認 binary 內含 PA_WAKE_V1 並寫進 RESULT；上線後檢查 UDP listener 再補 WAKE_PORT（本窗不部署）。
 
