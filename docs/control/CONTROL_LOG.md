@@ -1,3 +1,109 @@
+## 2026-10-15T21:23:18.8494396+08:00 | G8L-271 | RESULT g-pets-hide-run Phase B NO_CODE_CHANGE_REQUIRED
+
+# G8L-271 Phase B
+
+STATUS: NO_CODE_CHANGE_REQUIRED_WAIT_MANAGER_DEPLOY
+CODE_CHANGE_NEEDED: NO
+PR: #166，已合併；本輪無新 PR。
+HEAD_SHA: 47083fb9736530c7ddfd2717381bba820d621615（使用者指定的 Web main 審核基準）
+MERGED_SHA: d8c382822c1ee527a702bbc876070ad21dcf557a（#166 squash，2026-10-15T18:50:41+08:00）
+ORIGINAL_PR_HEAD: 9a32d86be11a6c7fdc328edeae520c5f712c0c3e
+DIFF_SUMMARY: 本輪產品程式碼變更 0；只建立本交接與本輪審查紀錄。
+REVIEW_VERDICT: CLEAN；Claude Code CLI，claude-sonnet-5-5 medium，全新 context、隱藏程序、permission-mode plan、exit 0。session dd331a59-1541-40d9-805a-e6f8647062b3，2026-10-15T21:22:07.5459312+08:00。限本輪 no-code source 結論與部署交接；正式候選及玩家驗收尚未完成。完整輸出 E:\codex-task-data\g271-b-pets-hide-handoff\review1.json，文字報告 REVIEW.md。
+
+原始需求：所有 Web 畫面隱藏寵物，玩家無開啟入口，旗標未設定也隱藏，保留系統、程式及資料。驗收為核對既有實作、精確部署交接及 clog／Linear 同文回報。問題等級為正確；最小解為部署已合併的 #166。本輪不新增產品分支、不修改舊分支、不合併、不部署、不重啟、不寫 DB。
+
+LAST_GOOD = #166 已具備伺服器旗標、HTML 預設 OFF、CSS、載入及 API 閘門。
+CURRENT = 指定 main 包含 #166；正式服務仍缺本卡增量。
+FIRST_BROKEN_TRANSITION = 已合併來源 → 正式部署。
+ROOT_CAUSE = 正式檔案與回應沒有本卡旗標，單改環境變數無法補齊程式碼。
+MINIMAL_FIX = 專案管家以正式現況加 #166 功能增量做單項部署。
+FILES_CHANGED = RESULT.md；E:\codex-task-data\g271-b-pets-hide-handoff\ 內的審查及回報紀錄。
+LIVE_ACCEPTANCE = NOT_RUN；依 DECISIONS 由部署後的桌機與手機完整截圖驗收。
+GIT_CHECKPOINT = 既有 #166 squash d8c382822c1ee527a702bbc876070ad21dcf557a。
+PRODUCTION_TOUCHED = READ_ONLY（限定檔案存在／內容查核與 GET /，沒有寫入）。
+READY / DONE = 來源不需修正；部署與正式玩家驗收尚未完成。
+
+本輪事實查核：`git merge-base --is-ancestor d8c382822c1ee527a702bbc876070ad21dcf557a 47083fb9736530c7ddfd2717381bba820d621615` exit 0。Linear G8L-271 的 MERGE RESULT 同樣記錄 #166 已合併。正式根目錄為 `C:\Users\Administrator\ghost-island-production\ro-stack`，下文以 `PROD` 表示。
+
+2026-10-15T21:17:14.5317713+08:00，`GET http://127.0.0.1:8788/` 回 200，HTML 無 `data-pets-enabled`，仍有 `id="petCompanion"`。`PROD\ops\ro-stack\pet-feature.mjs` 與 `PROD\ops\ro-stack\dashboard\pet-feature.css` 均 ABSENT；正式 dashboard.mjs、app.js、index.html 的旗標關鍵字命中數各為 0。
+
+`G8L_PETS_ENABLED` 在 Machine／User 層均未設定，僅記是否存在，未輸出值。執行中程序及實際持久啟動 wrapper 的環境繼承結果：【資料不足，無法確認】。此缺口由管家部署時核對。
+
+既有 Web 涵蓋面：
+
+| 畫面／入口 | 指定 main 的證據 |
+| --- | --- |
+| 主畫面桌寵 | index.html:1430 帶 data-pet-feature；pet-feature.css:2 起隱藏 OFF 元素；app.js:77 OFF 不載入 companion。 |
+| 系統設定、任何面板／選單 | index.html:1025、1212 標記寵物頁籤與面板；app.js:70 起跳過寵物模組；手機沿用同一設定與導覽來源。 |
+| 排行榜 | app.js:3104 受 petsEnabled 限制；CSS 同時隱藏 ranking-pet-showcase。 |
+| 小地圖 | minimap-presence.js 的 pet 僅在避讓註解，沒有寵物 renderer。 |
+| 角色紙娃娃、裝備與背包 | Phase A 來源盤點未發現獨立寵物 renderer；既有 data-pet-anchor 為桌寵避讓定位。正式畫面仍待部署後驗收。 |
+| 玩家自行開啟 | app.js:2 只讀伺服器 HTML 旗標，偏好、localStorage、URL 無權開啟伺服器旗標；寵物專用 API 與偏好寫入受閘門限制。 |
+| 系統／資料保留 | 原程式、素材及 web_preferences 寵物值保留；混合偏好寫入移除寵物欄位，保留原值。 |
+
+Native 客戶端／GM 寵物指令屬既有獨立能力，本卡 Web 旗標不改它們。Native 寵物在原生小地圖的呈現：【資料不足，無法確認】；本交付不宣稱 Native 寵物停用。
+
+部署交接，供專案管家執行，本輪均未執行：
+
+1. 讀最新 DECISIONS，依 `docs/project-control/single-item-deploy-v2.md` 查 control-log 在途 DEPLOY START／RESTART-LOCK。使用單項部署 id，例如 `G8L271-pets-hide-<實際日期批次>`；以當下 Asia/Taipei ISO 時間先由 `E:\codex-task-data\clog-lf.ps1` 寫 DEPLOY START，再留言 Linear G8L-271 相同文字。來源固定 #166 squash，保留正式機已部署其他卡增量。
+2. 以 `git diff d8c382822c1ee527a702bbc876070ad21dcf557a^ d8c382822c1ee527a702bbc876070ad21dcf557a -- <下列來源路徑>` 擷取本卡差異，對正式機列明檔案的離線副本套用及檢查。不要整檔取代正式 dashboard.mjs、app.js、index.html。#166 全提交為 16 檔 +300/-17，包含測試／工具；以下主線功能來源為 10 檔，不能把全提交當作正式換檔清單。
+
+| main 來源路徑 | 正式目的地，相對 PROD | 類型與載入 |
+| --- | --- | --- |
+| ops/ro-stack/pet-feature.mjs | ops\ro-stack\pet-feature.mjs | 新增，ABSENT；後端啟動讀取。 |
+| ops/ro-stack/dashboard.mjs | ops\ro-stack\dashboard.mjs | 修改，加入 API／偏好閘門及下述 HTML 接入。 |
+| ops/ro-stack/dashboard/static-content.mjs | 正式不存在；採第 3 步的既有 inline 接點 | 主線增量的 HTML 旗標注入；不能直接套不存在檔案的 patch。 |
+| ops/ro-stack/dashboard/index.html | ops\ro-stack\dashboard\index.html | 修改，URL /；HTML 預設 OFF、節點標記、CSS 引用與 app 快取版本。 |
+| ops/ro-stack/dashboard/pet-feature.css | ops\ro-stack\dashboard\pet-feature.css | 新增，ABSENT；URL /pet-feature.css。 |
+| ops/ro-stack/dashboard/app.js | ops\ro-stack\dashboard\app.js | 修改，URL /app.js；模組載入、排行與偏好事件閘門。 |
+| ops/ro-stack/dashboard/pet-companion.js | ops\ro-stack\dashboard\pet-companion.js | 修改，URL /pet-companion.js；OFF 早退。 |
+| ops/ro-stack/dashboard/pet-companion-settings.js | ops\ro-stack\dashboard\pet-companion-settings.js | 修改，URL /pet-companion-settings.js；OFF 早退。 |
+| ops/ro-stack/dashboard/pet-showcase.js | ops\ro-stack\dashboard\pet-showcase.js | 修改，URL /pet-showcase.js；OFF 早退。 |
+| ops/ro-stack/dashboard/pet-sprite-source.js | ops\ro-stack\dashboard\pet-sprite-source.js | 修改，URL /pet-sprite-source.js；OFF 早退。 |
+
+3. 已核對正式 dashboard.mjs:10819 的 `serveFile` 仍內嵌回應，正式 `dashboard/static-content.mjs` ABSENT。對離線正式副本，在 #166 的 `./pet-feature.mjs` import 同時加入 `petFeatureHtml`；在 `serveFile` 的 `const content = await readFile(target)` 改用可重新指派的 content，緊接 `if (extname(target).toLowerCase() === '.html') content = petFeatureHtml(content);`，然後沿用原 media handler、headers 與 response.end。此為 #166 HTML 注入的等價接點，不帶入其他卡的 static-content 抽取／快取行為。這條路徑實際換檔為 9 個功能檔。管家在候選上確認相依閉包與語法；無法確認只有本卡增量時停報，不能套整個 main。`web-runtime-source-policy.mjs` 是 #166 的工具清單增量；本部署流程若執行該來源閉包檢查，將 pet-feature 加入對應 allowlist，列入獨立精確清單；不為此覆蓋完整政策檔。測試腳本、app SHA pin 及 ACCEPT.md 留在來源，不當作玩家 runtime 檔案。
+4. 旗標僅由 Node 程序啟動時讀取，只有字串 `1` 啟用。未設定即 OFF；本次在實際持久 launcher／wrapper 內、呼叫 `dashboard-service.ps1 start` 之前設定 `$env:G8L_PETS_ENABLED = '0'`，保留全部既有環境名稱與映射。在互動 shell 設值不會變更已執行程序；若使用排程，設定必須位於排程實際呼叫的 wrapper。wrapper 路徑及其修改必須先納入部署清單，不能以本交接猜定路徑。本次不改成常數 false，不增加玩家端切換。
+5. 候選齊備後，按精確清單備份至 `<id>\prev\<原相對路徑>`，新增檔記原 ABSENT。依單項部署 v2 處理 dashboard 啟動 SQL 的既定 18 表備份與還原計畫；本卡無 DB migration，root 維持 SELECT-only。本輪未執行任何 DB 操作。先完成離線候選預演與候選語法檢查，再換相依檔案。
+6. 僅重啟 Dashboard：管家先核對目前 PID、session、launcher、工作目錄及自動重啟方式，用既有優雅停止程序確認原 PID 已退出及 8788 已釋放，再於保留既有環境的實際 wrapper 經 `PROD\ops\ro-stack\dashboard-service.ps1 start` 啟動。該入口支援 start／stop／health／probe，沒有 restart 動作；其 stop 分支有強制終止行為，不作本交接的優雅停止指令。停止失敗即停報。隱藏執行子程序，保留唯一 Dashboard，不動 login／char／map。
+7. 依 v2 在 1 分鐘內查 `/api/health` 的 ok:true、新 PID／路徑／8788 OwningProcess，以及實際程序所需環境名稱齊備；只記環境名稱與存在性，不印秘密值。部分換檔失敗、服務啟動失敗或必要環境缺失時，依已列還原計畫恢復本項檔案及啟動設定，再報 DEPLOY RESULT。
+8. 功能驗收：GET / 必須含 `data-pets-enabled="false"`；GET /pet-feature.css 必須成功。OFF 的 `/api/pet`、`/api/pets`、`/api/pet-companion`、`/api/pet-showcase` 含子路徑一律 403／PETS_DISABLED，該檢查在認證前，未登入同樣 403。`/api/preferences` 仍走原認證；已登入的寵物專用 POST 回 403，混合一般／寵物偏好僅處理一般欄位並保留舊寵物值。正式驗收不透過 DB 寫入製造條件。
+9. TEST_PLAYER 以桌機 1280×900、手機 390×844 各保存完整截圖：主畫面、系統設定、導覽／更多、排行榜、小地圖、角色紙娃娃、背包／裝備；特別確認 jtwk1630a 於 prt_fild08 原右側綠色桌寵消失。使用已有寵物啟用偏好的帳號重載，確認無玩家開啟入口。硬重新整理並由 Network 確認新版 HTML／CSS／JS；正式現況與主線快取行為有差異，以實際回應為準。補首頁／主要 API、互動與 long task／掉幀量測，然後 DEPLOY RESULT clog 及 Linear 同文，分開記功能結果與服務上線結果。
+
+測試收據及界線：
+
+| 證據 | 結果及歸屬 |
+| --- | --- |
+| 本輪 merge-base 與旗標／正式檔案／HTTP 查核 | 以上當次唯讀結果，未執行 Dashboard startup。 |
+| 既有 #166 寵物 OFF／ON | 各 5/5；既有整合候選 9a32d86be11a6c7fdc328edeae520c5f712c0c3e，非本輪重跑。 |
+| 既有 #166 Web Vitest／lint | 候選 Vitest 20 檔、305/305；lint exit 0。收據：`C:\Users\Administrator\.codex\worktrees\g271-reintegrate-run\ci-comparison-summary.txt` 及 final-facts.json。 |
+| 既有完整 CI 限制 | player-tooling、KRM closure、emotion CRLF、Native extraction 既有失敗如前次結果；不宣稱完整 CI 全綠。 |
+| 本輪 affected／Web suite／lint | NOT_RUN；依使用者「無需改碼則交接停止」分支，未產生新產品候選，沒有重跑既有測試。 |
+| 管家候選驗證指令 | `node --test scripts/test-pet-feature.mjs`；`node scripts/test-g203-paperdoll-pet-browser.mjs --evidence <本項證據目錄>`；`npm test`；`npm run lint`。原寵物測試假定 main 的 static-content 結構，正式 inline 候選另驗證實際 HTML 注入接點、每一畫面與無玩家開關，不把 main 測試通過當作 inline 候選證據。 |
+| 正式 Browser／玩家驗收／UX | NOT_RUN／NOT_MEASURED，待部署後補齊。 |
+
+DEBUG_TOOL_GATE = PHASE_A_REUSED_READONLY_HANDOFF；無新工具、無 live 寫入重現；精確命令與結果列於本交接。原始 source 及正式部署候選證據分開記錄。
+
+Finding 處置：
+
+| # | 摘要 | 證據 | 處置 | 理由 |
+| --- | --- | --- | --- | --- |
+| A1 | Phase A 把功能來源稱 9 檔 | 所列實為 10 個來源路徑 | FIX_MINIMAL | 本交接列 10 個主線來源，分開記 inline 部署的 9 檔。 |
+| A2 | Phase A 對未登入寵物 namespace 說 401 | 指定 main dashboard.mjs:11194 在認證前回 403 | FIX_MINIMAL | 更正部署驗收值，preferences 認證另列。 |
+| A3 | Phase A 未揭露正式 static-content.mjs 缺失 | 正式 serveFile:10819 內嵌處理；檔案 ABSENT | FIX_MINIMAL | 明列正式 inline 等價接點與候選驗證，保留其他卡現況。 |
+| A4 | preferences GET 仍含舊寵物值、靜態素材保留 | 既有來源與 Phase A 盤點 | NO_FIX | 資料與程式保留符合原需求，沒有玩家啟用入口。 |
+| A5 | 將旗標改成永久 false | 目前 env 只由部署方控制 | NO_FIX | 原需求是一個部署旗標預設 OFF，既有設計已符合。 |
+| A6 | Native 客戶端／GM 寵物行為 | Phase A 明列 Web 旗標邊界 | RETURN_TO_USER | 本卡不改 Native，獨立 Native 停用要求由管家記錄及決策。 |
+| R1 | 來源閉包工具是否採用 | reviewer 未量測正式流程是否執行該檢查 | NO_FIX | 工具清單採條件式且獨立列明，未宣稱正式已採用。 |
+| R2 | 舊測試收據 | 收據釘住 9a32d86b，明列非本輪重跑 | NO_FIX | 已區別主線、正式 inline 候選與歷史證據。 |
+| R3 | 持久 wrapper 路徑未知 | 未查核實際啟動環境映射 | NO_FIX | 保持資料不足，要求管家於部署清單定點確認。 |
+| R4 | 待審查占位文字 | 原 REVIEW_VERDICT 為 PENDING | FIX_MINIMAL | 已更新為實際 CLEAN、session、時間及適用界線。 |
+| R5 | reviewer 複核 A4／A5／A6 | 無新 source 功能缺陷，Native 未重新驗證 | NO_FIX | 維持 A4／A5 的 NO_FIX 與 A6 的 RETURN_TO_USER，各項理由保留。 |
+
+延後項目：正式單項部署、持久 wrapper 核對、inline 候選預演、完整桌機／手機玩家驗收與 UX。全專案進行中分支數：未確認。本輪未推送任何產品分支。
+
+來源：[RESULT-A.md](RESULT-A.md)、[DECISIONS.md](DECISIONS.md)、上述精確 Git 物件、[PR #166](https://github.com/amadiz1988-boop/terminal-arpg/pull/166)、[Linear G8L-271](https://linear.app/g8land/issue/G8L-271)、既有 ACCEPT.md、`docs/project-control/single-item-deploy-v2.md`、本輪限定正式檔案與 GET / 查核。
+
 ## 2026-10-15 21:17:55+08:00 G8L-269 START World Tree minimap v2（北歐結繩線稿，依使用者參考圖重做）
 - 執行者：Claude Cli 管家；model claude-opus-5-5，effort medium；開始 2026-10-15 21:17:55+08:00
 - 範圍：只做局部預覽（box /workspace/g-worldtree-minimap/v2/），不開 PR、不合併、不上線；不讀 prod 目錄、不連 prod DB。
