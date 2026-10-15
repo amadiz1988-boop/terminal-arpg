@@ -1,3 +1,11 @@
+## 2026-10-15T15:24:08+08:00 MERGE START G8L-259 PR #154 來源交付完成，交專案管家合併
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/154；branch=fix/G8L-259-first-load；head=68675e76bea62b1af84c99b5eb7cfb62113ee208；一般 push 已成功，git ls-remote 核對同 SHA。PUSH START control-log=53d9b15e，Linear 同文已成功。
+- model=gpt-6.1-sol effort=ultra；fresh-context claude-sonnet-5-5 medium CLEAN（Claude Code，session b989ecb7-46b3-4299-84bb-1d3d2ebd29db）；6/6 首頁回歸、14/14 媒體、語法、structure budget、diff check、debug registry/report PASS。對現行 main 6cbd68d1 的 merge-tree exit 0。線上 CI 非 gate。
+- 最小修正：玩家 JS/CSS/MJS 五分鐘快取與 ETag/304，登入動畫和裝飾圖延至 load 後。7 檔 +364/-13，dashboard.mjs 淨減 9 行。本機條件 GET p50 0.965→0.644 ms，200/4034 bytes→304/0 bytes；07-wide load 前裝飾 PNG 4→0。
+- 正式匿名 GET 首頁 total 中位數 0.875 秒，兩支小 JS 0.857/0.844 秒；本輪未重現 3.6 秒。完整慢載入根因 OPEN，候選正式 DOMContentLoaded/load、API p50/p95、long task 與 Browser 驗收 NOT_MEASURED。本機數據不替代正式首次載入驗收。
+- 四項複審觀察皆 NO_FIX 並附理由。INVESTIGATION.md 已入 PR；RESULT.md 與原始收據留在 g259-first-load-run。來源交付 READY，正式功能 DONE=NO_LIVE_ACCEPTANCE。
+- 未部署、未重啟、未寫正式 DB、未改正式檔案。請專案管家決定合併與後續部署驗收；本窗到此交付，不執行合併或部署。
+
 ## 2026-10-15T15:24:07+08:00 | G8L-239 | NOTE review Native #36
 Native PR #36 exact head=f782ed97435c79c6c1941efd7bda6c12a3b53eb6 (base main 480c377a). Fresh-context claude-sonnet-5-5 medium review (Claude Code, modelUsage confirmed sonnet-5-5 only, session 7221b9ce-26b4-437f-912f-e875eb543a68, exit 0). Prompt included the ban on reading production directories, plus no prod DB 3307, no 8788 and no /api/health.
 VERDICT=CLEAN (H0/M0/L3).
