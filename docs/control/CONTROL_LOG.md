@@ -1,3 +1,7 @@
+## 2026-10-15T14:19:54+08:00 NOTE G8L-197 專案管家 14:18：oauth-303-spec-run 插入「新手上線測試」，排在 G8L-254 前
+- 正式機、新測試帳號：註冊 → 進創角 → 創角成功 → 自動進南門並開始掛機；每步截圖＋計時。斷掉就回報斷點與原本預期流程，不修。帳號標 is_test=1，帳密只放 C:\Users\Administrator\.ro-secrets\，不印。遵守同 IP 每小時 5 次註冊限制，不放寬。
+- 順序：303 規格 PR 若已接近完成就先收尾，否則先做新手測試；之後才做 G8L-254。已寫入 oauth-303-spec-run DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:19:29+08:00 RESULT G8L-197 OAuth 登入：PASS（使用者 14:18 定案）
 - 判定標準：/auth/google、/auth/discord 跳到提供者登入頁即算通過；真實登入由使用者用自己的帳號測。實測（14:0x）：https://play.g8land.com/auth/google → 303 accounts.google.com，/auth/discord → 303 discord.com/oauth2/authorize；PID 45668 環境檢查 PASS（15 個必要名稱全到）。Per 專案管家 14:18。Runner: Grok Bot executor subagent。
 
