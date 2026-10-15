@@ -1,3 +1,9 @@
+## 2026-10-15T22:02:03.7568882+08:00 | G8L-274 | 274-C ORIGINAL POLL FOUND
+
+G8L-274: Found the original acceptance DB poll via Linear acceptance note4f1322d7: E:/codex-task-data/deploys/G8L274B-175/poll-150120.tsv. Copied byte-identically to E:/codex-task-data/g274c-supply-run/original-acceptance-poll-150120.tsv, SHA256 ba9b17ccedd70d591747478b9d598b6775ffd9bf91a1c7eed7cdae6b401c6652. Original lines29/87 prove real char150120 runtime_phase=NAVIGATING, agent_mode=AUTO_FARM, map=g8l_hub at21:18:23.760/rev207 and21:19:42.015/rev213; next polls return AUTO_FARM/prt_fild08. No need to recover those phase/mode/map/revision samples again. The poll never selected target_rules; that historical field and API snapshots remain NOT_CAPTURED. Runtime log/picklog/real persisted HUB_TRAVEL receipt and Native source inference stay separately identified in RESULT.
+
+Own head remains de90887c0b6f04e986f65cf928e2b64a928242ee on fix/G8L-274-C-supply-status, locally clean, not pushed. Sonnet quota response advertises22:20 reset; waiting in place to retry Claude Code CLI claude-sonnet-5-5 medium, no Codex substitute. Candidate18/18, npm305/305, lint PASS; inherited suite prerequisites retained. No gameplay commands, Native changes, deploy, restart, merge or root DB mutations. Full Taipei time 2026-10-15T22:02:03.7568882+08:00.
+
 ## 2026-10-15 22:00:18 +08:00 PUSH RESULT G8L-112 web fix: Web PR #179 open, head dd6ea608 (closes PUSH START e0d5622a)
 - Waiting review. Deploy note in PR: world-tree-return.mjs (+ teleport lock / service-entry-messages versions) missing on prod, must be on the single-item deploy list. No merge, no deploy, no prod write.
 
