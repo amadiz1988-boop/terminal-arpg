@@ -243,6 +243,7 @@ runtime-guard／sentinel 與 `scripts/storage-budget-guard.mjs --plan <exact-pla
 
 本輪已完成能力、位置、manual、版本及採用缺口索引，並連回記憶總索引。測試、runtime、fixture、Browser、production health／evidence_closure、部署及功能驗收全部 NOT_RUN／NOT_MEASURED；沒有新分支或 worktree。
 
+
 ## 11. G8L-184 正式機單項部署驗收入口（Playwright 情境）
 
 入口：`ops/ro-stack/tests/prod-accept/prod-accept.mjs`。以獨立 headless Chromium 對 `https://play.g8land.com` 執行真實 Player 登入、選角與指定操作；供單項部署後驗收使用。本工具本身只執行驗收，不取得 KRM transaction 或 deployment lease，不部署、不重啟服務。證據層級為 `REAL_PLAYER_PATH`；Native 交易與候選版本上線狀態須由對應權威證據另行確認。
