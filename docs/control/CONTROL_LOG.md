@@ -1,3 +1,7 @@
+## 2026-10-15T19:27:05+08:00 | G8L-211 | PUSH START feat/G8L-211-state-sse head 5dda94b7 + open PR
+- Implementer claude-opus-5-5 effort=medium run 2 (19:12:48-19:19:03, EXIT 0, REPORT-impl2.md): /api/state SSE (/api/state-stream) driven by dashboard result wake + shared 500 ms change check while clients connected; browser poll suspended only while SSE healthy; #status single writer setAfkStatus(afkStatusLabel) limited to 掛機中/補給中/待機中. 9 files +535/-26. Local tests: state-sse 7/7, game-glass 9/9, service-entry-web 56/56, reconciliation pass, farm-start-idle 1/1.
+- Review (claude-sonnet-5-5 medium) and stage G8L211-statesse-20261015-A (claude-sonnet-5-5 medium) both started 2026-10-15T19:26:53+08:00 in parallel.
+
 ## 2026-10-15T19:26:02.9192606+08:00 | G8L-257 | PUSH START scope correction and main proof
 - Latest DECISIONS 2026-10-15T19:23:14+08:00 records manager 19:20: no additional G8L-211 cherry-picks; G8L-232 remains in scope.
 - Verified G8L-232 is also already in current Native main via merged PR18 / 658aa2a56de87f8a7cb28609048634fa08d08593. Accepted commits 1e29d9d4, 77cadb5f, 81c62795, 188367fa correspond to source 6c56130c, b8cc9fd2, de3cb349, 7fa090c9.
