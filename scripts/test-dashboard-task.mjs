@@ -30,11 +30,13 @@ test('real canary launcher block retains empty allowlist names with unchanged ef
 test('real process environment checker exposes names only and fails for missing names or wrong identity',windows,()=>{
  const f=fixture();let child;try{
  const script=path.join(f.root,'child.mjs');fs.writeFileSync(script,'setInterval(()=>{},1000);');
- child=spawn(process.execPath,[script],{env:{...process.env,G197_PRESENT:'never-print-this-secret-value'},windowsHide:true,stdio:'ignore'});
+ const canonicalNames=JSON.parse(fs.readFileSync(path.join(stack,'dashboard-required-environment.json'),'utf8'));
+ child=spawn(process.execPath,[script],{env:{...process.env,...Object.fromEntries(canonicalNames.map(name=>[name,'fixture-value'])),G197_PRESENT:'never-print-this-secret-value'},windowsHide:true,stdio:'ignore'});
  const required=path.join(f.root,'names.json');fs.writeFileSync(required,JSON.stringify(['G197_PRESENT']));
  const args=['-TargetPid',String(child.pid),'-ExpectedScriptPath',script,'-RequiredNamesPath',required];
  let out;try{out=launch(path.join(stack,'check-dashboard-environment.ps1'),args).toString();}catch(e){throw Error(e.stdout.toString());}
  assert.equal(out.includes('never-print-this-secret-value'),false);const receipt=JSON.parse(out);assert.equal(receipt.status,'PASS');assert.deepEqual(receipt.present,['G197_PRESENT']);
+ const defaults=JSON.parse(launch(path.join(stack,'check-dashboard-environment.ps1'),args.slice(0,4)).toString());assert.equal(defaults.status,'PASS');assert.deepEqual(defaults.present,canonicalNames);
  fs.writeFileSync(required,JSON.stringify(['G197_PRESENT','G197_ABSENT']));
  assert.throws(()=>launch(path.join(stack,'check-dashboard-environment.ps1'),args),e=>{const r=JSON.parse(e.stdout);assert.deepEqual(r.missing,['G197_ABSENT']);assert.equal(e.stdout.includes('never-print-this-secret-value'),false);return e.status===1;});
  assert.throws(()=>launch(path.join(stack,'check-dashboard-environment.ps1'),args.map(v=>v===script?path.join(f.root,'other.mjs'):v)),e=>e.status===1);

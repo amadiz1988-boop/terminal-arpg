@@ -1,10 +1,12 @@
 [CmdletBinding()]
 param(
   [int]$TargetPid = 0,
-  [string]$RequiredNamesPath = (Join-Path $PSScriptRoot 'dashboard-required-environment.json'),
-  [string]$ExpectedScriptPath = (Join-Path $PSScriptRoot 'dashboard.mjs')
+  [string]$RequiredNamesPath = '',
+  [string]$ExpectedScriptPath = ''
 )
 $ErrorActionPreference = 'Stop'
+if (-not $RequiredNamesPath) {$RequiredNamesPath=Join-Path $PSScriptRoot 'dashboard-required-environment.json'}
+if (-not $ExpectedScriptPath) {$ExpectedScriptPath=Join-Path $PSScriptRoot 'dashboard.mjs'}
 $result = [ordered]@{status='FAILED'; pid=$TargetPid; present=@(); missing=@(); error=$null}
 $stage = 'REQUIRED_NAMES_READ_FAILED'
 try {
