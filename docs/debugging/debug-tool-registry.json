@@ -17,11 +17,22 @@
   ],
   "tools": [
     {
+      "id": "g211-stat-reconciliation",
+      "status": "READY",
+      "path": "scripts/test-stat-command-reconciliation.mjs",
+      "layers": ["BROWSER", "API", "RECONCILE"],
+      "covers": ["Concurrent stat presses and retained pending projections", "Out-of-order command and live revision ACK reconciliation", "Character-scoped confirmed stat export readback"],
+      "command": "node --test scripts/test-stat-command-reconciliation.mjs",
+      "test": "node --test scripts/test-stat-command-reconciliation.mjs scripts/test-pa-command-wakeup.mjs",
+      "limits": "Offline actual source functions with in-memory transport doubles. No Browser rendering, SQL execution, Native execution or Production acceptance.",
+      "gapIds": ["GAP-G8L211-STAT-RECONCILIATION"]
+    },
+    {
       "id": "g274-standby-supply",
       "status": "READY",
       "path": "scripts/test-g274-standby-supply.mjs",
       "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
-      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
+      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Dashboard supply-wait overlay for Hub idle supply", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
       "command": "node scripts/test-g274-standby-supply.mjs --json",
       "test": "node --test scripts/test-g274-standby-supply.mjs",
       "limits": "Offline production functions with transport doubles and a synthetic clock. No SQL, Native execution, Browser, real timing or Production acceptance.",
@@ -1005,6 +1016,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G8L211-STAT-RECONCILIATION",
+      "status": "CLOSED",
+      "owner": "G8L-211 Window A Web",
+      "capability": "Deterministic concurrent stat projection and confirmed export ACK regression",
+      "layers": ["BROWSER", "API", "RECONCILE"],
+      "requiredTool": "Actual stat source functions exercised through in-memory request and live snapshot boundaries",
+      "closedBy": ["g211-stat-reconciliation"]
+    },
     {
       "id": "GAP-G274-STANDBY-SUPPLY",
       "capability": "Reproduce the three standby and supply control-flow failures in one bounded offline replay",

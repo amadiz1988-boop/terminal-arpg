@@ -1,0 +1,5 @@
+[
+  { "id": "select-enter", "action": "click", "target": { "selector": "#selectEnter" }, "timeout": 60000 },
+  { "id": "game-ready", "action": "wait_for", "target": { "selector": "#gameNavigation" }, "timeout": 90000 },
+  { "id": "player-identity", "action": "eval_assert", "expression": "Number(window.getServiceEntryIdentity?.()) === identity.characterId", "timeout": 30000 }
+]
