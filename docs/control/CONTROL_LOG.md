@@ -1,3 +1,8 @@
+## 2026-10-15T19:14:48.358+08:00 | G8L-273 | START fix status flicker (AFK shows 自動戰鬥中 not 掛機中; 待機中 flashes ~240ms every 4.8s; World Tree idle alternates 待機中/已停止 every 5s). Backend status determination only; frontend aligned with feat/G8L-211-state-sse without conflicts. Evidence E:\codex-task-data\g211-status-timing\. Stop at PR CLEAN. No prod writes.
+- Run: g273-status-fix-run PID 31868 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g273-status-fix-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T19:13:52.0913566+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T19:14:46.253+08:00 | G8L-263 | DEPLOY START G8L263-ammo-weight-20261015-A ammo Weight:0 (59 ammo), single item item_db.yml, graceful map restart only
 - G8L-263: DEPLOY START G8L263-ammo-weight-20261015-A (專案管家 19:00/19:13). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:14:46.253+08:00. main frozen until DEPLOY RESULT.
 - Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-171 DEPLOY RESULT 18:54:33.742, G8L-271 MERGE RESULT 18:51:32.193).
