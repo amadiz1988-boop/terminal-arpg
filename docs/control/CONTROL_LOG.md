@@ -1,3 +1,7 @@
+## 2026-10-16 06:40:21 (UTC+8) G8L-257 DB RESULT rename 150103/150104 applied; self-recovery NOT observed
+
+06:36:50 UPDATE row_count 1 + 1: 150103 -> E2EThiefmu8hkdxpf65397a (23), 150104 -> E2EThiefmu8hm8hb819b34e (23). Watched 06:37:29-06:39:59 (every 30 s): both still QUARANTINED / ACTIVE / AUTH_SESSION_LOST, online=0. Quarantine appears sticky and does not clear on its own; I did not touch persistent_agent_state (not authorized). Releasing it needs a decision. Rollback = restore the names from backup-char-rows.tsv.
+
 ## 2026-10-16 06:36:19 (UTC+8) G8L-257 DB START rename 150103/150104 to 23 chars (authorized: only if is_test=1)
 
 Verified: both accounts have web_account_flags.is_test=1 (2000161, 2000162); both offline; names are 24 ASCII chars (char.name truncation). New names drop the last char: 150103 E2EThiefmu8hkdxpf65397a7 -> E2EThiefmu8hkdxpf65397a; 150104 E2EThiefmu8hm8hb819b34e4 -> E2EThiefmu8hm8hb819b34e (23 chars, unique checked). Backup of just those 2 char rows: E:\codex-task-data\deploys\G8L257-rename-150103-104\backup-char-rows.tsv (+columns). Single UPDATE on char.name WHERE char_id AND old name AND online=0. No other tables touched; persistent_agent_state is not modified (currently QUARANTINED/AUTH_SESSION_LOST) and is watched for self-recovery.
