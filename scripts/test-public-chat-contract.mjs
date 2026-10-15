@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  PUBLIC_CHAT_ACTION, PUBLIC_CHAT_EMPTY_CURSOR, PublicChatError, normalizePublicChatRequest,
-  publicChatCapability, parsePublicChatReceipt, publicChatVisible, selectPublicChatFeed,
-  decodePublicChatCursor,
+  CHAT_ACTIONS, PUBLIC_CHAT_ACTION, PUBLIC_CHAT_EMPTY_CURSOR, PublicChatError, WHISPER_CHAT_NATIVE_RECEIPT,
+  enabledChatActions, normalizePublicChatRequest, publicChatCapability, parsePublicChatReceipt,
+  publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 
-// G8L-71 authoritative Player public chat: pure contract + extracted route code.
+// G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
 let checks = 0;
 const check = async (name, fn) => { await fn(); checks += 1; console.log('PASS ' + name); };
 const id = (n) => n.toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
@@ -17,9 +17,14 @@ const receipt = (over = {}) => JSON.stringify({ schema: 'pa-public-chat-v1', cha
   message: 'hello hub', recipients: [150200], addressedCount: 1, recipientsTruncated: false,
   authority: 'rathena.clif_GlobalMessage', ...over });
 const row = (n, at, over = {}, charId = 150105) => [id(n), String(charId), String(at), receipt(over)];
+const whisperReceipt = (over = {}) => JSON.stringify({ schema: 'pa-whisper-chat-v1', channel: 'whisper', scope: 'whisper',
+  accountId: 2000163, charId: 150105, sender: 'TEST_PLAYER', map: 'g8l_hub', target: 'Alice', targetCharId: 150200,
+  message: 'psst', recipients: [150200], authority: 'rathena.clif_wis_message', ...over });
+const wrow = (n, at, over = {}, charId = 150105) => [id(n), String(charId), String(at), whisperReceipt(over), 'social_whisper'];
 
 await check('outbound_valid_request_normalized', () => {
-  assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'public', message: ' hi ' }, fixedId), { message: 'hi', commandId: id(9) });
+  assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'public', message: ' hi ' }, fixedId),
+    { message: 'hi', commandId: id(9), channel: 'public', action: 'social_public', target: null });
   assert.equal(normalizePublicChatRequest({ action: 'chat', message: 'x', commandId: id(3).toUpperCase() }, fixedId).commandId, id(3));
 });
 await check('spoofed_identity_fields_rejected', () => {
@@ -27,8 +32,55 @@ await check('spoofed_identity_fields_rejected', () => {
     rejects(() => normalizePublicChatRequest({ action: 'chat', message: 'x', [key]: 1 }, fixedId), 422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
 });
 await check('unsupported_channel_and_actions_501', () => {
-  for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'emotion', emotionId: 1 }, { action: 'voice' }])
+  for (const body of [{ action: 'chat', channel: 'party', message: 'x' }, { action: 'chat', channel: 'whisper', message: 'x' },
+    { action: 'chat', channel: 'toString', message: 'x' }, { action: 'emotion', emotionId: 1 }, { action: 'voice' }])
     rejects(() => normalizePublicChatRequest(body, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'Alice', message: 'x' }, fixedId, false),
+    501, 'CAPABILITY_NOT_NATIVE');
+});
+await check('whisper_request_names_validated_target', () => {
+  assert.equal(WHISPER_CHAT_NATIVE_RECEIPT, true);
+  assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'private', target: ' Alice ', message: ' hi ' }, fixedId),
+    { message: 'hi', commandId: id(9), channel: 'private', action: 'social_whisper', target: 'Alice' });
+  assert.equal(normalizePublicChatRequest({ action: 'chat', channel: 'private', target: '字'.repeat(7), message: 'x' }, fixedId).target, '字'.repeat(7));
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', message: 'x' }, fixedId), 422, 'CHAT_TARGET_REQUIRED');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: '  ', message: 'x' }, fixedId), 422, 'CHAT_TARGET_REQUIRED');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'a\u0000b', message: 'x' }, fixedId), 422, 'CHAT_TARGET_INVALID');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: '字'.repeat(8), message: 'x' }, fixedId), 422, 'CHAT_TARGET_INVALID');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'public', target: 'Alice', message: 'x' }, fixedId), 422, 'CHAT_TARGET_FORBIDDEN');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'Alice', message: '@kick' }, fixedId), 422, 'CHAT_COMMAND_PREFIX_FORBIDDEN');
+  rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'private', target: 'Alice', message: 'x', senderCharId: 1 }, fixedId), 422, 'CHAT_IDENTITY_FIELD_FORBIDDEN');
+  assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_public', 'social_whisper']);
+  assert.deepEqual(enabledChatActions(false), ['social_public']);
+});
+await check('whisper_capability_fail_closed_without_native_receipt', () => {
+  const stateRow = { charId: 150105, accountId: 2000163, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 7 };
+  const input = { accountId: 2000163, charId: 150105, stateRow, liveStatus: { fresh: true, resident: true } };
+  assert.deepEqual(whisperChatCapability(input), { outbound: true, inbound: true, reason: null });
+  assert.deepEqual(whisperChatCapability(input, false), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
+  assert.equal(whisperChatCapability({ ...input, liveStatus: null }).reason, 'CHAT_CHARACTER_OFFLINE');
+});
+await check('whisper_receipt_exact_and_only_participants_see_it', () => {
+  const e = parsePublicChatReceipt(wrow(1, 1000));
+  assert.equal(e.channel, 'private');
+  assert.equal(e.target, 'Alice');
+  assert.equal(publicChatVisible(e, 150105), true);
+  assert.equal(publicChatVisible(e, 150200), true);
+  assert.equal(publicChatVisible(e, 150300), false);
+  for (const bad of [{ schema: 'pa-public-chat-v1' }, { channel: 'public' }, { scope: 'area' }, { authority: 'rathena.clif_GlobalMessage' },
+    { target: '' }, { targetCharId: 0 }, { recipients: [150200, 150300] }, { recipients: [150300] }, { recipients: [] }, { charId: 1 }])
+    assert.equal(parsePublicChatReceipt(wrow(1, 1000, bad)), null);
+  // A public receipt cannot be read as a whisper and vice versa.
+  assert.equal(parsePublicChatReceipt([...row(1, 1000)].slice(0, 4).concat('social_whisper')), null);
+  assert.equal(parsePublicChatReceipt(wrow(1, 1000).slice(0, 4)), null);
+  assert.equal(parsePublicChatReceipt([...wrow(1, 1000)].slice(0, 4).concat('social_party')), null);
+  const viewers = (viewer) => selectPublicChatFeed([wrow(1, 1000), row(2, 2000)], viewer, null).events;
+  assert.deepEqual(viewers(150300).map((e) => e.commandId), []);
+  const recipient = viewers(150200);
+  assert.deepEqual(recipient.map((e) => [e.channel, e.own, e.target ?? null]), [['private', false, 'Alice'], ['public', false, null]]);
+  assert.equal(recipient.every((e) => !('recipients' in e) && !('targetCharId' in e) && !('senderCharId' in e)), true);
+  assert.deepEqual(viewers(150105).map((e) => [e.channel, e.own]), [['private', true], ['public', true]]);
+  assert.deepEqual(selectPublicChatFeed([wrow(1, 1000)], 150200, null, 120, false).events, []);
 });
 await check('sanitization_matches_native_policy', () => {
   rejects(() => normalizePublicChatRequest({ action: 'chat', message: '   ' }, fixedId), 422, 'CHAT_MESSAGE_EMPTY');
@@ -126,8 +178,8 @@ class HttpError extends Error { constructor(statusCode, message) { super(message
 function routes(env) {
   const code = [fn('readPublicChatCapability'), fn('submitPublicChat'), fn('readPublicChatFeed'),
     'return {submitPublicChat,readPublicChatFeed,readPublicChatCapability};'].join('\n');
-  const deps = { HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: fixedId, PUBLIC_CHAT_ACTION,
-    PUBLIC_CHAT_WINDOW_MINUTES: 30, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed,
+  const deps = { HttpError, SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: fixedId, enabledChatActions,
+    PUBLIC_CHAT_WINDOW_MINUTES: 30, normalizePublicChatRequest, publicChatCapability, selectPublicChatFeed, whisperChatCapability,
     readAgentStateRow: async (c) => env.state(c), readPersistentAgentLiveStatusView: async () => env.live,
     enforceSocialRateLimit: (a, k) => { env.rate.push([a, k]); if (env.rateFail) throw new Error('訊息發送過快'); },
     queueOwnershipCommand: async (...a) => { env.queued.push(a); return { commandId: a[2].commandId, status: 'QUEUED' }; },
@@ -149,6 +201,19 @@ await check('submit_binds_session_actor_and_server_revision', async () => {
   assert.deepEqual(payload, { message: "it's ok" });
   assert.deepEqual(env.rate, [[2000163, 'chat_public']]);
 });
+await check('submit_whisper_queues_target_payload_and_shares_rate_limit', async () => {
+  const env = baseEnv(), r = routes(env);
+  await r.submitPublicChat(account, { action: 'chat', channel: 'private', target: 'Alice', message: 'psst' });
+  const [, charId, body, payload] = env.queued[0];
+  assert.equal(charId, 150105);
+  assert.deepEqual(body, { action: 'social_whisper', commandId: id(9), expectedRevision: 41 });
+  assert.deepEqual(payload, { target: 'Alice', message: 'psst' });
+  assert.deepEqual(env.rate, [[2000163, 'chat_public']]);
+  const offline = { ...baseEnv(), live: { fresh: true, resident: false } };
+  await assert.rejects(routes(offline).submitPublicChat(account, { action: 'chat', channel: 'private', target: 'Alice', message: 'x' }),
+    (e) => e.statusCode === 409 && e.message === 'CHAT_CHARACTER_OFFLINE');
+  assert.equal(offline.queued.length, 0);
+});
 await check('submit_rejects_spoof_offline_legacy_ratelimit_before_queue', async () => {
   for (const [patch, status, message] of [
     [{}, 422, 'CHAT_IDENTITY_FIELD_FORBIDDEN'],
@@ -168,16 +233,18 @@ await check('submit_rejects_spoof_offline_legacy_ratelimit_before_queue', async 
 await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
   const env = baseEnv();
-  env.rows = [[id(1), '150200', '1000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] }))].join('\t'),
-    [id(2), '150300', '2000', hex(receipt({ charId: 150300, accountId: 6, recipients: [150999] }))].join('\t')].join('\n');
+  env.rows = [[id(1), '150200', '1000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public'].join('\t'),
+    [id(2), '150300', '2000', hex(receipt({ charId: 150300, accountId: 6, recipients: [150999] })), 'social_public'].join('\t'),
+    [id(3), '150200', '3000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'TEST_PLAYER', targetCharId: 150105, recipients: [150105] })), 'social_whisper'].join('\t'),
+    [id(4), '150200', '4000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'Bob', targetCharId: 150300, recipients: [150300] })), 'social_whisper'].join('\t')].join('\n');
   const r = routes(env);
   const feed = await r.readPublicChatFeed(account, null);
-  assert.deepEqual(feed.events.map((e) => e.commandId), [id(1)]);
+  assert.deepEqual(feed.events.map((e) => [e.commandId, e.channel]), [[id(1), 'public'], [id(3), 'private']]);
   const q = env.sql[0];
   assert.match(q, /FORCE INDEX \(ix_agent_command_pending\)/);
   assert.match(q, /c\.command_status='CONFIRMED'/);
   assert.match(q, /INTERVAL 30 MINUTE/);
-  assert.match(q, /c\.action='social_public'/);
+  assert.match(q, /c\.action IN \('social_public','social_whisper'\)/);
   assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
   assert.match(q, /LIMIT 600;$/);
 });
@@ -186,10 +253,12 @@ await check('route_and_queue_source_contract', () => {
     .replace(/^\s*\/\/.*$/gm, '');
   assert.match(get, /readPublicChatFeed\(account, url\.searchParams\.get\('cursor'\)\)/);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
+  assert.match(get, /privateText: capability\.whisper,/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
   assert.match(get, /submitPublicChat\(account, body\)/);
-  assert.match(source, /action === 'resume_paid_farm_switch' \|\| action === 'social_public'\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
-  assert.match(source, /isKafraAction\(action\) \|\| action === 'social_public' \? escapeSql\(payload\) : payload/);
+  assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
+  assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\) \? escapeSql\(payload\) : payload/);
+  assert.match(source, /\/\/ G8L-71 \/ G8L-241: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
   assert.doesNotMatch(source, /async function queueSocialAction/);
 });

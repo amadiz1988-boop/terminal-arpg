@@ -512,7 +512,7 @@ const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
 const chatChannelDefs = Object.freeze({
   all: { label: '全部訊息' },
   public: { label: '一般頻道', capability: 'publicText' },
-  private: { label: '密語頻道', target: true },
+  private: { label: '密語頻道', capability: 'privateText', target: true },
   party: { label: '隊伍頻道' },
   guild: { label: '公會頻道' },
   clan: { label: '家族頻道' },
@@ -4398,7 +4398,8 @@ function socialNode(entry) {
     minute: '2-digit',
   });
   const sender = document.createElement('b');
-  sender.textContent = entry.sender;
+  // G8L-241: the sender's own whisper names its recipient.
+  sender.textContent = channel === 'private' && entry.target && row.classList.contains('own') ? `${entry.sender} → ${entry.target}` : entry.sender;
   const badge = document.createElement('small');
   badge.className = 'chat-channel-badge';
   badge.textContent = chatChannelBadges[channel] ?? '一般';
@@ -10327,13 +10328,10 @@ function chatPrerequisitesMet() {
   );
 }
 function chatChannelHint(channel) {
-  return channel === 'public'
-    ? '一般文字會送給附近玩家。'
-    : '文字由遊戲伺服器指定頻道收發。';
+  return { public: '一般文字會送給附近玩家。', private: '密語只送給指定的線上角色。' }[channel] ?? '文字由遊戲伺服器指定頻道收發。';
 }
-// G8L-71: the server reports each direction. Public text sends through the
-// Native PA command and is read back from Native-confirmed receipts; other
-// channels, emotion and voice stay closed until they have the same proof.
+// G8L-71 / G8L-241: the server reports each direction. Public and whisper text send through Native PA
+// commands, read back from Native-confirmed receipts; other channels, emotion and voice stay closed.
 function chatCapabilityReady(channel = currentChatSendChannel) {
   const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
   return text?.outbound === true && text?.inbound === true;
@@ -10353,6 +10351,8 @@ const chatErrorTexts = {
   CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
   LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
   MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
+  CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',
+  WHISPER_TARGET_OFFLINE: '對方不在線上或角色不存在', WHISPER_BLOCKED: '對方已拒收你的密語', WHISPER_SENDER_MUTED: '你目前被禁言，無法密語', WHISPER_RATE_LIMITED: '密語發送過快，請稍後再送',
   stale_revision: '角色狀態剛更新，請再送一次',
   STALE_REVISION: '角色狀態剛更新，請再送一次',
 };
@@ -10507,7 +10507,7 @@ $('#chatForm').onsubmit = async (event) => {
     const accepted = await api('/api/social', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'chat', channel, message, commandId }),
+      body: JSON.stringify({ action: 'chat', channel, ...(definition?.target ? { target } : {}), message, commandId }),
     });
     if (accepted.commandId !== commandId) throw new Error('CHAT_COMMAND_IDENTITY_CHANGED');
     $('#chatStatus').textContent = '已送出，等待遊戲伺服器確認';
