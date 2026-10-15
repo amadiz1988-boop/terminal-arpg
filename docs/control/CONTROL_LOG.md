@@ -1,3 +1,9 @@
+## 2026-10-15T21:36:20.804+08:00 | G8L-105 | MERGE START Native PR #43 head 2eb6991f (MONSTER_ZENY Native combo artifacts)
+- G8L-105: MERGE START Native PR #43 `https://github.com/amadiz1988-boop/ghost-island-rathena/pull/43`, branch `feat/G8L-105-combo-main`, head `2eb6991fc1082c216a43be9485285269aff047df`. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:36:20.804+08:00.
+- Gate: whole control-log scanned; no open DEPLOY START (last #175 DEPLOY RESULT 21:15:17 closed) and no other open MERGE START (Native #42 closed by MERGE RESULT 97111bee, main b1bb40ad). Stale morning MERGE STARTs ignored per recent gate practice.
+- Verify (GitHub connector read-only, after #42 merge): state=open draft=false merged=false mergeable=true mergeable_state=clean rebaseable=true. 2 commits, 20 files +9316/-0.
+- 專案管家 merges (no gh pr merge here). Native, combo-only: no standalone deploy. Next after MERGE RESULT: Native #44.
+
 ## 2026-10-15T21:35:34.147+08:00 | G8L-112 | MERGE RESULT Native PR #42 MERGED b1bb40ad
 - G8L-112: MERGE RESULT. Closes MERGE START clog 0637150f (21:33:29.900). Native PR #42 head c37ce48f merged by 專案管家 at 21:34; main = b1bb40ade404fe30f79c9122219fb6a15c322cf7. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:35:34.147+08:00.
 - No deploy: Native, goes into combo build only (no standalone deploy). Next MERGE START: Native #43.
