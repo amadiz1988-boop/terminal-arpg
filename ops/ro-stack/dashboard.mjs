@@ -666,7 +666,7 @@ const webExperienceRegistry = JSON.parse(
 const webExperienceFileHashes = Object.fromEntries(
   [
     ['dashboard.mjs', fileURLToPath(import.meta.url)],
-    ['dashboard/app.js', productionItemDropFile(root, '/app.js')],
+    ['dashboard/app.js', fileURLToPath(new URL('./dashboard/app.js', import.meta.url))],
     ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
   ].map(([name, path]) => [
     name,
