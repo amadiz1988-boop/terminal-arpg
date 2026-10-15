@@ -1,3 +1,8 @@
+## 2026-10-15T14:37:37+08:00 NOTE G8L-259 補上慢資源清單（專案管家 14:37）
+- 重新載入：DOMContentLoaded 4.11 秒，load 7.75 秒，共 155 個資源。
+- 最慢的 5 個都是小檔，各約 3.6 秒：/ro/client/ui/login-background-lofi-07-wide-poring-2-patch.png、login-background-lofi-07-wide-poring-2.png、login-background-lofi-07-wide-poring-1-patch.png、/game-background.js?v=glass-v1、/mobile-nav.js?v=g108-v4。
+- 小檔也要這麼久，表示是請求排隊或伺服器端，不是檔案大小。另有 CSP 錯誤擋掉 cloudflareinsights beacon。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:37:26+08:00 NOTE G8L-258 新發現：進遊戲後出生在 g8l_hub、沒傳送到掛機目標（專案管家 14:37）
 - 按「進入遊戲」後，qaonb1426 出生在世界樹 g8l_hub (13,20)，不是 prt_fild08。
 - 掛機畫面顯示「掛機正在進行中」（計時 14:29:44 就開始了，早於點擊），但「即時：已停止」，視野內 0 隻怪。掛機目標是普隆德拉原野 08。
