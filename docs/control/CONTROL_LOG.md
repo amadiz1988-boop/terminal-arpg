@@ -1,3 +1,15 @@
+## 2026-10-15 14:21:37 +08:00 | G8L-236 | MERGE START 交件核對 PR 141 已由外部合併 STOP
+
+- 本筆是當下交件與停止紀錄，並非補造合併前事件。GitHub 連接器回報 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141 已於台灣時間 2026-10-15 14:19:15 合併，state=closed、merged=true，merge commit=75cc680c586f4ffc5de364547b08a746e6c34bd4。本 run 沒有呼叫合併工具或執行合併 PR 指令；外部合併執行者【資料不足，無法確認】。
+- 交件 head=0e99fac70f8e7555a1180ced5fe2d03e9ffe8630，分支 feat/G8L-236-item-drop-rates-main；已無衝突合入 main=2d5b2f4b5fa513efc32f0645db61195aa7e73fd0，經 START clog 5db7a6d7 與 Linear 296f1567-62d0-4fe2-9126-0999fffa5072 後一般 push 成功，遠端 head 曾讀回一致。後續唯讀遠端分支查詢已不見該 ref，本 run 未刪分支。
+- SOURCE_REVIEW=CLEAN：fresh context Claude Code model=claude-sonnet-5-5 effort=medium，plan 唯讀模式、no-session-persistence；session=a5818050-e85b-4396-a90f-15c8a0ade5ab、exit0，證據 UPDATE-REVIEW.md。先前 Cursor 因 credits 限制 exit1，依規則轉 Claude Code，沒有購買額度。
+- Reviewer 獨立核對 ancestry、十檔 scope、工作／Git blob／正式六檔完整 SHA256 與大小 6/6 一致、Native 輸入雜湊與記憶體重產 JSON/gzip exact。作者本機 structure、離線搜尋12/12、entrypoint、語音27 checks、debug registry、EXP projection10/10、三檔語法、本任務相對 main 的 diff --check 均 PASS。
+- 合併後另唯讀 fetch main=bf9e8ab639a7610228261a851f64303e8aab93d9，確認 75cc680c 是 ancestor；直接從該 main 讀出六檔 Git blob，SHA256 與大小仍全部符合正式 manifest，證據 verify-merged-main.json。
+- Review 處置：舊分支 blob 非 exact、外部重產依賴、產生器輸出目錄註解均 NO_FIX；main 執行路徑採用掉率版為範圍外 RETURN_TO_USER，留待後續決策。本次 Git 保存沒有待修功能 finding。上游 dashboard.mjs CRLF 空白警告 NO_FIX，本任務未改該檔；沒有放寬測試或結構預算。
+- 使用者定案不用線上 CI（DECISIONS.md 14:06）；hosted CI 結果不擋，未重跑 workflow 或改 CI 設定。六檔保存位於 archive/G8L-236-production-payload，main 執行功能整合掉率版尚未執行，該邊界已寫明於 PR 與重建說明。
+- 本窗 model=gpt-6.1-sol effort=ultra（launch-v162.ps1）。本 run 未部署、未重啟、未寫正式檔或 DB、未 push main、未 force push、未終止程序；全程隱藏視窗，機密不輸出，root 與 test/test_% 唯讀。Browser／Live Player／新部署驗收 NOT RUN，API 與畫面體驗量測 NOT MEASURED。
+- 本機結果 C:/Users/Administrator/.codex/worktrees/g236-main-pr-run/RESULT.md。此筆同步 Linear 後停止，不執行後續產品操作；全專案進行中分支總數未確認。
+
 ## 2026-10-15 14:20:56 +08:00 | G8L-197 | START 正式機新手上線流程測試
 
 model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。依 DECISIONS.md 14:20 專案管家 14:18 使用者定案，先測註冊→創角→南門自動掛機，每步截圖並量測按下至畫面完成。只建一個 is_test=1 帳號，不放寬每 IP 每小時 5 次限制，不連續重試；憑證僅存 C:\Users\Administrator\.ro-secrets\ 新檔且僅目前使用者可讀。遇斷點只記錄、不修程式、不部署、不改 root 或 test/test_% DB 使用者、不殺他人程序。所有新視窗隱藏。OAuth 303 PR 尚未修改，分支 fix/G8L-197-oauth-303-spec base=2d5b2f4b；新分支基底依最新決策改用 bf9e8ab6 或更新 main。測試尚未執行。完成後回 OAuth PR，最後 G8L-254。
