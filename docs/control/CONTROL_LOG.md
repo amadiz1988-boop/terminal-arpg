@@ -1,3 +1,12 @@
+## 2026-10-15T16:31:20+08:00 DEPLOY RESULT G8L-267 G8L267-hide-autonomy-20261015-E：成功（#159，靜態 3 檔，未重啟）
+- 結案 DEPLOY START 9729df1e。
+- 檔案（正式 ...\ro-stack\ops\ro-stack\dashboard\）：app.js E72A254873FE… → 884D40B58B93…；index.html E717E768BC40… → 58E45E01FC1F…；styles.css BCF15A2F8E13… → 4BB11CB8DF19…。只套 G8L-267 改動於正式現檔。
+- 備份：E:\codex-task-data\deploys\G8L267-hide-autonomy-20261015-E\prev\ops\ro-stack\dashboard\{app.js,index.html,styles.css}，3 檔 SHA 與原檔一致。更正 START：START 寫入當下僅 app.js 完成備份（腳本變數大小寫衝突），index.html／styles.css 於換檔前補備並驗證 SHA，換檔前三檔正式現檔均確認未變。
+- 時間：換檔 16:31:00；https://play.g8land.com/ 送出 index 58E45E01…，app.js?v=…-g267 884D40B5…、styles.css?v=…-g267 4BB11CB8…（皆 200）。
+- 重啟：無，未動 DB。
+- 在線（只看監聽，未連 DB、未打 /api/health）：3307 mysqld 9348、6901 login-server 36828、6122 char-server 13668、5122 map-server 30680、8788 node 48408，皆 LISTEN。/api/health=NOT_CHECKED。
+- 回滾：未執行。如需：prev 三檔一起複製回原路徑。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T16:30:39+08:00 DEPLOY START G8L-267 G8L267-hide-autonomy-20261015-E：#159 隱藏角色自主入口與掛機統計控制模式／托管行，靜態單項（不重啟、不動 DB）
 - 前置：control-log 最新 DEPLOY 為 G8L-265 D 16:12:33 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK；Codex 211 尚未開始、171 僅 staging，不重疊。專案管家核准。
 - 清單（3 檔，修改，一組）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\{app.js,index.html,styles.css}。app.js +5（SHOW_CHARACTER_AUTONOMY_BUTTON=false 隱藏 #stop；panel.hidden = claim.hidden）；styles.css +14（隱藏 #controllerBadge/#canaryNotice、.hunt-action[hidden]、.canary-panel[hidden]、空 notice）；index.html 2 行 cache-bust 於正式現值後加 -g267（styles r112-lofi-only-g117ts-g267、app g106-20261007-g236-v2-g267）。載入：index.html 引用，瀏覽器載入，不需重啟。
