@@ -1,3 +1,9 @@
+## 2026-10-15T21:39:29.4239411+08:00 | G8L-211 | START g-statpoint-lag-run 211-STAT stat point allocation lag (read-only)
+
+G8L-211: START g-statpoint-lag-run (211-STAT). 專案管家 21:38 急件，使用者在等：正式機能力值配點（STR/AGI 等 +）仍卡。用 is_test=1 jobtest_ 測試角色量測按 + 到畫面數字更新總時間，拆前端送出／API·Native 處理／畫面回寫，連按是否每下都等往返；找卡點與原因；提出照原流程的修法（先更新畫面再送、批次送出）。唯讀調查：no code swap, no restart, no deploy, no push/PR, root DB SELECT only；不碰 Native 合併佇列、Web gacha。22:00 前回報專案管家。
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1). Effort: ultra. Start time: 2026-10-15T21:39:29.4239411+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g-statpoint-lag-run
+
 ## 2026-10-15T21:39:05.0367839+08:00 | G8L-211 | START g176-conflict-run Web PR #176 main-merge conflict fix
 - G8L-211: START g176-conflict-run (211-LOG). Web PR #176 branch fix/G8L-211-log-confirm-order head 7be4244c conflicts with main 05ecaef9 (only docs/CURRENT_STATUS.md per merge-tree). Resolve by normal merge commit of origin/main INTO the branch; no rebase, no force push, no push to main. Keep behavior; rerun affected tests + Web suite + lint; then fresh claude-sonnet-5-5 medium review must be CLEAN. PUSH START before normal push to PR branch. No Web gacha files, no deploy/restart/DB write.
 - Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe; hidden Win32_Process. Start time: 2026-10-15T21:39:05.0367839+08:00 (Asia/Taipei).
