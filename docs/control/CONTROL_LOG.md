@@ -1,3 +1,9 @@
+## 2026-10-15T22:44:37.185+08:00 | G8L-171 | PUSH START g177-fix2-run
+
+G8L-171: PUSH START g177-fix2-run（START 6cc8f564；審查 NOTE 5858afd1）。Branch feat/G8L-171-exchange-ios-c；head 8b53b30795bd8adadcdd7f0ea87c8e353a4e4653；舊 head 2f86bf20；fast-forward，非 force push。N1 重繪後依 key 還原焦點（卡片列與 +/-，停用時退回卡片列）；N2 +/- 鍵盤 click（detail 0）可用，keydown 不冒泡到卡片列；N3 Esc 關閉確認視窗與數量面板，開啟時焦點移入、關閉後還原，已有覆蓋層時不再開第二個；N4 批次被擋時顯示「未送出兌換：原因，已保留選取」並 render，選取改在批次真正開始時才清除；N5 重新對應優先原格位、再退回任何張數足夠的同卡格位；N6 長按計時器改為全頁單一，每次重繪與外部重繪都清除。每項各 1 測試：test-gacha-transaction 40/40、test-gacha-preview 1/1、test-g171-world-tree-return 4/4、test-gacha-adapter 11/11；瀏覽器鍵盤實測 PASS。部署後須依 docs/control/GROK_TEST_TOOL_INDEX.md 以 prod 測試工具驗收（未做）。不合併、不部署、不讀 prod、不連 prod DB。
+
+Model: claude-opus-5-5. Effort: medium.
+
 ## 2026-10-15T22:44:00.483+08:00 | G8L-112 | START g112-auction-bg-run
 
 G8L-112: START g112-auction-bg-run（專案管家 22:43 裁示：取消 poll.ps1 等待條件、不等 #44 與窗口直接開跑）。範圍：唯讀診斷拍賣場背景全黑（正式機served檔案、G8L_AUCTION_ASSET_ROOT 設定位置、程式解析的素材路徑）＋在 run dir stage\ 準備換檔清單（SHA256）與單項部署計畫 RESULT.md。不寫正式機、不改 env、不重啟、不 push/PR、不碰 Web 轉蛋。部署仍排在 Native #44 MERGE START 之後。
