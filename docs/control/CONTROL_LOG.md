@@ -1,3 +1,12 @@
+## 2026-10-15T16:36:30+08:00 PUSH START G8L-251 contract doc BG recipients
+- model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:36:30+08:00。review model=claude-sonnet-5-5 effort=medium，fresh-context Claude Code session 17a45943-368d-492f-8cc5-f24e0f9ed26e，VERDICT: CLEAN，exit 0，modelUsage 僅 claude-sonnet-5-5。
+- Web branch docs/G8L-251-bg-recipients，base origin/main 3548b5900c297058862526686abed36bcf54f3f7，head 6b498c671465ea7bcac60d889bc8d06fd54515f5。只改 docs/RO_CHAT_CHANNEL_AND_VOICE.md，新增 11 行。
+- 明載遠端 online BG 公會成員列入 pa-guild-chat-v1 recipients，但接收端 GUILD_NOBG 不送達；本地 BG 排除、relay／資料缺失邊界與 recipients 非逐一送達確認一併說明。來源 Native #37 e0469db126bfed91d8029513d68ff754c60b62da。
+- git diff --check PASS，pinned Native 來源與連結核對 PASS，與最新 main merge-tree PASS。四項 review finding 均 NO_FIX：連結路徑已由 GitHub connector 另核對；session／sender 與本需求無涉；clif_guild_message 引用既有 Native 契約；舊更新日期不影響新增契約。
+- Cursor 指定模型額度不足，依規則改用 Claude Code；審查證據 stage/REVIEW.md、stage/review-receipt.json。Online CI 不作 gate，runtime／Browser／Native build NOT_RUN。
+- 本條 clog 推送並同文同步 Linear 後，單次 push HEAD:refs/heads/docs/G8L-251-bg-recipients，再開 PR；任務分支 push 與 PR 於寫入當下尚未執行。之後 MERGE START clog 後同步 Linear，寫 RESULT.md 並停止，待管家合併。
+- Production 未接觸，無 code change、部署、服務重啟、DB 或 GM 操作；START clog b88508298d9152f2b9847db771cf4e48f32fde7b，Linear 8f84f4fb-1a7d-44de-a3d9-a9a9f3919a0a。
+
 ## 2026-10-15T16:35:34+08:00 | G8L-268 | START g268-stale-pins
 處理 scripts/test-game-glass-contract.mjs 三個既有失敗：(1) login／character select／r017／shared styles 不變檢查（styles.css 等對 baseline 86430f46 比對）、(2) G95 app identity（app.js 雜湊 pin，scripts/lib/g95-app-pin.mjs）、(3) floor loader ?v=glass-v1。逐項以 git log／blame／PR 查現值來源，僅在現值出自已合併正式卡時更新斷言並引用卡／PR；真回歸另開卡，不在測試掩蓋。分支 fix/G8L-268-glass-contract-stale-pins 自 Web main 3548b590。調查與修改 claude-sonnet-5-5 medium，另 fresh context Sonnet 審查；提示含禁讀正式機目錄、禁 3307／8788／/api/health。不部署（測試檔）。
 
