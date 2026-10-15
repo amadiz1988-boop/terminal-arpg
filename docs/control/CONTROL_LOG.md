@@ -1,3 +1,7 @@
+## 2026-10-15T13:41:13+08:00 MERGE RESULT G8L-203 Web PR #140 (terminal-arpg) phone paperdoll bottom anchor: MERGED as 246d72c4 (PR head 350c0189); Web main is now 246d72c4. Verified via GitHub connector.
+- Closes MERGE START c6aa3736 and START b2a8728e.
+- No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:23:05+08:00 START G8L-197 AGENTS.md rule: keep launcher env/flags when changing how a service starts
 - 專案管家 13:20. Read-only finding first: GhostIslandRO-CanonicalDashboard task XML unchanged since 2026-09-19 00:09 (created 09-18 23:06), action = node.exe dashboard.mjs directly; restarts through the task (deploy-dashboard-checkpoint.ps1:313-319 Invoke-DashboardOnlyRestart, and single-item deploys incl. G8L-255 881725ff -> PID 49280 at 13:12:29) skip dashboard-service.ps1:96, so PA_NATIVE_SUPPLY_POLICY_ENABLED is absent although stack.config.psd1:79 WebNativeSupplyPolicyEnabled=$true.
 - Change: branch docs/G8L-197-launch-env-rule off Web main 27b45e78, add one 1-2 line rule under AGENTS.md single-item deploy section; fresh-context review to CLEAN, open PR, stop at READY_TO_MERGE (MERGE START only if CLEAN). No deploy, no production change. Runner: Grok Bot executor subagent.
