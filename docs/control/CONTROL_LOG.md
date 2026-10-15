@@ -1,3 +1,15 @@
+## 2026-10-15 15:16:25 +08:00 | G8L-258 | MERGE START PR #152 待專案管家合併
+
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/152；branch=fix/G8L-258-onboard-autoenter；head=9268e6a565b5d43cafceae5dc8f5d59460c19d3d；base=b0c1fc96ed8de9eaad602c940633e0108c5453fe。GitHub回讀PR為open、merged=false、mergeable=true，base main=c7a2f497afb9ea146730b73327254a2fff5d3462。merge_commit_sha欄為GitHub預覽合併物件，不作已合併證據；本窗未執行合併。
+
+PUSH RESULT=SUCCESS：先用E:/codex-task-data/clog-lf.ps1推送PUSH START，control-log commit=6e9bfd6911127556159705c3f337dac0e2dabf10（只新增CONTROL_LOG 12行、舊條目0刪除）；再一般git push -u origin fix/G8L-258-onboard-autoenter，遠端head已核對為9268e6a5；之後原文同步Linear，comment=2361c97e-e059-4296-bce7-0e8935c05698，內容核對一致，最後建立PR #152。沒有force push或推main。
+
+整合／驗證／複審 model=claude-sonnet-5-5 effort=medium；fresh review session=490bee3f-bb99-4e39-9960-424dfe921866，exact head 9268e6a5，VERDICT=CLEAN；未用Opus。5檔+198/-4，產品app.js只改三行，創角後重新讀session通過既有gates再進enterGame，一般登入維持選角。南門掛機與補給沿用現行流程。67項創角契約、8項進場回歸、11項南門掛機、語法、structure budget、debug registry、diff --check均通過；舊碼記憶體重播第一案例exit1。線上CI非gate。
+
+歷史沒有查得移除創角auto-enter的commit／PR，保留【資料不足，無法確認】；可查的await enter()從1e72c707（2026-09-11）即存在。先前14:46 Native SUPPLY_RETURN_FUNDS_BLOCKED證據留RESULT歷史段，由管家另行處理。review兩項finding均NO_FIX：失敗文案偏好不影響成功路徑、離線測試不代表Native端到端，後者保留未驗收狀態。
+
+部署=NOT_RUN；重啟=NOT_RUN；正式檔案變更=NO；正式DB寫入=NO；Browser/Native端到端=NOT_RUN；Web延遲=NOT_MEASURED。未讀conf／.ro-secrets或秘密值，未kill其他程序。後續：本條control-log推送後原文同步Linear，完成RESULT後本窗停止，等專案管家合併；部署與用新jobtest_帳號完整Browser驗收由管家接續。本項來源與PR已交付，全流程產品驗收仍OPEN；任務分支1條，全專案進行中分支數未確認。產品變更全數已推送，RESULT與review證據只留本run。
+
 ## 2026-10-15T15:15:20+08:00 NOTE G8L-261 成長箱最終規格（使用者 15:12，三階段）＋開 g261-table-run 只做逐職業物品表
 - 三階段：(1) 出生：初始配備。(2) 一轉一次給：職業商店武器、伊甸 I 全套（5583／15009／2560／2456＋該職業 Lv26 伊甸武器）、弓手全屬性箭各 8 或槍手全屬性子彈各 8（不含 13219）、轉蛋代幣 5。不給飾品。(3) 最後一箱，二轉：二轉職業商店武器，可多把（例：刺客 Katar 1252＋Jamadhar 1254；槍手每種槍各一）。跆拳、拳聖選最接近的商店物品並列出。所有箱子不給藥水、翅膀、Zeny、速度藥水、飾品。
 - 箭／子彈不消耗、零重量沿用正式規則：不消耗＝Native e8f40a5（2026-09-24，src/map/battle.cpp gi_nonconsumable_ammo，AMMO_ARROW／AMMO_BULLET 攻擊不扣數量），已在 Native main。601／602 的零重量＋NoConsume 在正式 rathena db/import/item_db.yml（Weight: 0、Flags.NoConsume）。箭／子彈的零重量在正式 import 裡沒找到，交 g261-table-run 確認。
