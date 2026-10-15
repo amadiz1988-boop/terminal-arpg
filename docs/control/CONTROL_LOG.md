@@ -1,3 +1,17 @@
+## 2026-10-15T07:56:27+08:00 START (backfill) G8L-90 PR #104
+- This entry is a backfill. The job had no START entry before it ran; the original MERGE START is 22ae89a2 and the RESULT is 8aa8d98d. No earlier lines were changed.
+- Fix commit authors:
+  - 62aafd10 (P2 test fixes) was written by Claude Sonnet 5.5 (claude-sonnet-5-5), effort medium, run headless as claude -p.
+  - de3a2f81 is a plain git merge of origin/main a516366e. No model was involved.
+- Re-review: Claude Sonnet 5.5, effort medium, in a separate claude -p process with a fresh context. It did not share the coding session. Verdict: CLEAN (2 Lows).
+- DISCLOSURE (merge mutex violated):
+  - PR #104 was merged at about 07:45:3x +08:00.
+  - At that moment PR #107 (G8L-102) had an open MERGE START (07:43:52 +08:00) with no RESULT; its RESULT was only written at 07:46:02 +08:00.
+  - I did not check for open MERGE STARTs before merging. From now on, every merge checks control-log for open MERGE STARTs first.
+- DISCLOSURE (CI scope):
+  - Remote GitHub CI did not run on the final head 62aafd10; the only CI baseline was a516366e (main).
+  - Before the merge, local CI ran on E: against the worktree at 62aafd10: lint, tsc, vitest 214/214, Player tooling 63, KRM 631 (+1 skipped), structure/entrypoint checks, and the merchant browser test (desktop and mobile) plus 3 negative controls. No native compile.
+- Merge commit: c16370a0d01ca1173db80edb7883ae796acfc819
 ## 2026-10-15 08:04:40 UTC+8 | G8L-235 | g105-merge-run MERGE RESULT Web PR #105 MERGED
 
 model=gpt-6.1-sol effort=ultra；依 launcher 與全新獨立 codex exec 命令核對。
