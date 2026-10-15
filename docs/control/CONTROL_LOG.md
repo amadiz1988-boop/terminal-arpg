@@ -1,3 +1,10 @@
+## 2026-10-15T21:59:42.5317035+08:00 | G8L-269 | START g269-minimap-v3-run round 2 V3B final
+
+G8L-269: START g269-minimap-v3-run round 2 (V3B final). 使用者選 V3B（專案管家 21:58/21:59）：1) 整個小地圖放大；2) 去掉黑框／黑邊；3) 樹整體放大填滿小地圖框；保留全部現有元素（據點、按鈕位置、外圈、方位）。V3C 取消。整合進真實 Web 原始碼（本機分支 wip/G8L-269-minimap-v3 off origin/main，不 push），用 PC 上真實 g8l_hub 碰撞資料（唯讀）取代 mock；真實 build 截桌機 1280＋手機 390 原尺寸交 box /workspace/g-worldtree-minimap/v3b-final/。No PR, no push, no deploy, no restart, no DB write。前一輪已結束（EXITED），同 run 資料夾重開。Deadline 22:20。
+
+Model: gpt-6.1-sol via v162 Codex (cli-0.162.1) with Codex image generation if regeneration needed (16-colour pixel art). Effort: high. Start time: 2026-10-15T21:59:42.5317035+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g269-minimap-v3-run
+
 ## 2026-10-15 21:59:17 +08:00 PUSH START G8L-112 web fix: branch fix/G8L-112-mail-panel-auction-return head dd6ea608 (base origin/main 05ecaef9) -> Web PR
 - model claude-sonnet-5-5, effort medium. Closes nothing; START 9d8b561b. 9 files: auction-entry-flow.mjs, mail-panel.mjs/.css (new), auction-shell.mjs, index.html, tests (auction-entry-flow 11/11, mail-panel 4/4, auction-entry-phase 30/30, game-glass-contract 9/9, world-tree-teleport-lock 23/23). No merge, no deploy, no prod write.
 
