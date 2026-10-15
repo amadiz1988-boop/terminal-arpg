@@ -1,3 +1,8 @@
+## 2026-10-15T23:14:20.858+08:00 | G8L-257 | RESULT g180-update-run: tests PASS, review CHANGES_REQUESTED, NOT pushed
+- G8L-257: RESULT g180-update-run. Closes START f777e2f2. Local 3618d686 (= PR #180 head 25644214 + normal merge of origin/main f67f9352, clean). npm test 305/305 PASS, lint exit 0. Fresh claude-sonnet-5-5 medium review (plan mode): VERDICT CHANGES_REQUESTED.
+- F1 MEDIUM ops/ro-stack/patches/persistent-agent-rollout.patch:562-627 appended hunks duplicate base persistent-agent.patch (QUARANTINED guard, QUARANTINE_RELEASE_ACCEPTED, classify_release_failure, INNER JOIN char UPDATE with differing SQL) -> ro-stack.ps1:372-396 setup may throw "neither applicable nor already applied"; fix: git apply --check base+rollout on pinned rAthena, drop duplicates. F2 LOW templates/terminal_academy_job_change.txt ~190 lines LF->CRLF churn (real +79). F3 LOW public/og.png 973 KB no consumer found. F4 INFO tunnel-supervisor.ps1 hard-coded tunnel IDs/cred path (no secret values). F5 INFO eden-equipment patches change Eden quest level gates (<20->=12, <33->=26, <50->=40) = game-balance change, needs user confirmation.
+- Not pushed (PR head stays 25644214); no PUSH START, no MERGE START. Needs the author (gpt-6.1-sol, G8L-257 adopt) to fix F1-F3 and the user to confirm F5 (game content). Review text E:\codex-task-data\g180-update-run\REVIEW.md. Full timestamp 2026-10-15T23:14:20.858+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:14:15+08:00 | G8L-211 | PUSH START 211-SKILL Lv0 技能匯出
 
 Native：amadiz1988-boop/ghost-island-rathena，分支 codex/g8l-211-skill-lv0-export，HEAD 5c6bf885d5ba8300ffa9ddc2cb7183cdae95e174，基準 origin/main 93a21ec1421c44040f8147cd5d7f234a6ab3006d。
