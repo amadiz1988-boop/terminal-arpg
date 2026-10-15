@@ -1,3 +1,7 @@
+## 2026-10-16T03:50:00.962+08:00 | G8L-257 | START unquarantine-150111
+
+G8L-257: START unquarantine-150111。專案管家 03:48 (a)：僅 150111（is_test=1）解除 QUARANTINED/AUTH_SESSION_LOST，走既有 admin 路徑 developer-admin-action.mjs recover_quarantined_to_idle（POST /api/admin/characters/150111/quarantine-recovery），preflight 已通過；不寫 DB、不碰其他角色。Start time: 2026-10-16T03:50:00.962+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T03:49:08.465+08:00 | G8L-211 | RESULT r8-A/r8-B notify-web 84a82b2c 均 CHANGES_REQUESTED
 
 G8L-211: RESULT g211-dualreview r8（Codex gpt-6.1-sol ultra，唯讀，03:39 開始，BelowNormal）。Web feat/G8L-211-notify-web head 84a82b2c。r7 五項（A-R1、A-R2、B-F1、B-F2、B-F3）原重現均已修並有回歸；notify 155/155 PASS。A 邏輯／協定（03:48 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW。B 效能／併發（03:48 完成）：CHANGES_REQUESTED 0 HIGH / 2 MEDIUM / 0 LOW。兩份指向同兩項：(1) fallback 的 SSE ID 延續到 flag-off legacy state，舊頁自動重開後搶回較新頁面（state-sse.mjs:628、app.js:5563；測試缺口 test-g211-review8.mjs:86）；(2) 已採用的新位置被後續 events/live 帶回較舊的 hot／notify 位置快取（state-delta.js:116、app.js:5397/:5617/:5639）。報告 E:\codex-task-data\g211-dualreview\r8-A\REPORT.md、r8-B\REPORT.md。未過：不開 PR、不合併、不部署；Codex 未做任何修改，交回 Claude。Time: 2026-10-16T03:49:08.465+08:00 (Asia/Taipei)。
