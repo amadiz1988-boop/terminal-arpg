@@ -1,3 +1,5 @@
+## 2026-10-15T19:57:19.4039368+08:00 | G8L-257 | NOTE: g231-recheck-run (clog 48badbe6) 與 g257-align-list-run (clog 4e85ec2b) 的 Linear START 於啟動後補寫，違反先 clog+Linear 再啟動順序；兩窗均唯讀/stage 無高風險步驟。
+
 ## 2026-10-15T19:56:55.777+08:00 | G8L-273 | MERGE RESULT Web PR #172 MERGED 1be86b95
 - G8L-273: MERGE RESULT. Closes MERGE START clog 5ade9a03 (19:47:29.045). Web PR #172 head 9f463d9c merged by 專案管家; main = 1be86b95a4942d00bccdec716365c26894fc10f7. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:56:55.777+08:00.
 - Overlap with Web PR #171 (G8L-211 SSE): no shared files. #172 = ops/ro-stack/web-observation.mjs, scripts/test-g273-status-authority.mjs, docs/CURRENT_STATUS.md, docs/debugging/debug-tool-registry.json. #171 = dashboard.mjs, dashboard/app.js, dashboard/index.html, persistent-agent/command-wakeup.mjs, state-sse.mjs, web-runtime-source-policy.mjs, scripts/lib/g95-app-pin.mjs, two tests. (#172 test reads dashboard.mjs/app.js source read-only.)
