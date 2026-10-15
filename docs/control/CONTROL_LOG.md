@@ -1,3 +1,8 @@
+## 2026-10-16T00:16:47.127+08:00 | G8L-257 | PUSH START fix/G8L-257-d1-config + Web PR
+- Model=gpt-6.1-sol effort=medium. Branch from main 1e651fa7, 1 commit 52f473a5. Normal push of a new branch, no force.
+- stack.config.psd1 = prod content (prod-only: PersistentAgentResultWakePort=39111, SkillAllowlist 5,516, hub services/NPC/refine/item allowlists, M1Supply/NativeSupplyPolicy/HuntSafety/M1Fixture enabled) + main's AuctionAssetRootRelative + new PersistentAgentWakePort=39110 (D1, 專案管家 23:49).
+- map-launcher.ps1 = main + prod-only PERSISTENT_AGENT_RESULT_WAKE_PORT mapping and PERSISTENT_AGENT_GACHA_ENABLED=1 + new PERSISTENT_AGENT_WAKE_PORT mapping.
+
 ## 2026-10-16T00:16:13.731+08:00 | G8L-274 | MERGE RESULT Web PR #190 merged, main 443420f0
 - Model=gpt-6.1-sol effort=medium. Merged via connector (443420f099a6be734292a84fb35ae90e2833161d). Not deployed yet (whole-file dashboard.mjs deploy after G8L-257 upstream). Open Web PRs now 7.
 
