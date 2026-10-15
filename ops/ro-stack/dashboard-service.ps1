@@ -1,16 +1,24 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health','probe')][string]$Action)
+param(
+  [Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health','probe','supervise')][string]$Action,
+  [ValidateRange(1024,65535)][int]$Port=$(if($env:RO_DASHBOARD_PORT){[int]$env:RO_DASHBOARD_PORT}else{8788}),
+  [string]$SupervisorId=''
+)
 
 $ErrorActionPreference='Stop'
 $projectRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $runtime=Join-Path $projectRoot '.local\ro-stack\dashboard'
 $statePath=Join-Path $runtime 'state.json'
+$supervisorPath=Join-Path $runtime 'supervisor.json'
 $scriptPath=Join-Path $PSScriptRoot 'dashboard.mjs'
+$servicePath=$PSCommandPath
+$origin="http://127.0.0.1:$Port"
+$env:RO_DASHBOARD_PORT=[string]$Port
 $auditPath=Join-Path $runtime 'lifecycle-audit.log'
 function Write-Audit([string]$event,[string]$detail){
   try{
     $parent=(Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction SilentlyContinue).ParentProcessId
-    Add-Content -LiteralPath $auditPath -Encoding utf8 -Value ("{0} event={1} caller_pid={2} caller_parent={3} detail={4}" -f ([DateTimeOffset]::UtcNow.ToString('o')),$event,$PID,$parent,$detail)
+    Add-Content -LiteralPath $auditPath -Encoding utf8 -Value ("{0} event={1} caller_pid={2} caller_parent={3} detail={4}" -f ([DateTimeOffset]::Now.ToOffset([TimeSpan]::FromHours(8)).ToString('o')),$event,$PID,$parent,$detail)
   }catch{}
 }
 
@@ -31,13 +39,48 @@ function Resolve-AuctionAssetRoot([string]$relativeRoot,[string]$baseRoot){
   return $cursor
 }
 
-function Get-DashboardProcess {
-  if(-not(Test-Path $statePath)){return $null}
-  try{$state=Get-Content $statePath -Raw|ConvertFrom-Json;$process=Get-Process -Id ([int]$state.pid) -ErrorAction SilentlyContinue;if($process -and $process.ProcessName -eq 'node'){return $process}}catch{}
+function Read-State([string]$path){
+  try{return Get-Content -LiteralPath $path -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json}catch{return $null}
+}
+function Write-State([string]$path,$value){
+  $temporary="$path.$PID.tmp"
+  $value|ConvertTo-Json|Set-Content -LiteralPath $temporary -Encoding utf8
+  Move-Item -LiteralPath $temporary -Destination $path -Force
+}
+function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[long]$legacyStartedAt=0){
+  if(-not $processId){return $null}
+  try{
+    $process=Get-Process -Id ([int]$processId) -ErrorAction Stop
+    if($process.ProcessName -ne $name){return $null}
+    if($startTicks){
+      if($process.StartTime.ToUniversalTime().Ticks -ne [long]$startTicks){return $null}
+    }else{
+      # Previous launcher recorded wall time immediately after Start-Process.
+      $actualStart=([DateTimeOffset]$process.StartTime).ToUnixTimeMilliseconds()
+      if($legacyStartedAt -lt $actualStart -or $legacyStartedAt -gt ($actualStart+10000)){return $null}
+    }
+    $command=(Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop).CommandLine
+    if($command -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
+  }catch{}
   return $null
+}
+function Get-DashboardProcess {
+  $state=Read-State $statePath
+  return Get-OwnedProcess $state.pid $state.processStartTicks 'node' $scriptPath $state.startedAt
+}
+function Get-SupervisorProcess {
+  $state=Read-State $supervisorPath
+  return Get-OwnedProcess $state.pid $state.processStartTicks 'powershell' $servicePath
 }
 
 if($Action -eq 'stop'){
+  $supervisor=Get-SupervisorProcess
+  # Remove desired state first, so an intentional stop never triggers a restart.
+  Remove-Item -LiteralPath $supervisorPath -Force -ErrorAction SilentlyContinue
+  if($supervisor -and -not $supervisor.WaitForExit(5000)){
+    $owned=Get-OwnedProcess $supervisor.Id $supervisor.StartTime.ToUniversalTime().Ticks 'powershell' $servicePath
+    if($owned){Stop-Process -Id $owned.Id -Force}
+  }
   $process=Get-DashboardProcess
   Write-Audit 'stop' ("target=" + $(if($process){$process.Id}else{'none'}))
   if($process){Stop-Process -Id $process.Id -Force}
@@ -48,8 +91,8 @@ if($Action -eq 'stop'){
 
 if($Action -eq 'health'){
   try{
-    $state=Invoke-RestMethod 'http://127.0.0.1:8788/api/internal/health' -TimeoutSec 3
-    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
+    $state=Invoke-RestMethod "$origin/api/internal/health" -TimeoutSec 3
+    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
     $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0
     if($loopbackOnly -and $state.services.database -and $state.services.login -and $state.services.character -and $state.services.map){Write-Host 'DASHBOARD_HEALTHY';exit 0}
   }catch{}
@@ -59,8 +102,8 @@ if($Action -eq 'health'){
 
 if($Action -eq 'probe'){
   try{
-    $state=Invoke-RestMethod 'http://127.0.0.1:8788/api/internal/probe' -TimeoutSec 3
-    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
+    $state=Invoke-RestMethod "$origin/api/internal/probe" -TimeoutSec 3
+    $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
     $loopbackOnly=$listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0
     if($loopbackOnly -and $state.ok){Write-Host 'DASHBOARD_PROBE_HEALTHY';exit 0}
   }catch{}
@@ -68,8 +111,8 @@ if($Action -eq 'probe'){
   exit 1
 }
 
-if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
 New-Item -ItemType Directory -Force -Path $runtime|Out-Null
+function Start-DashboardChild {
 $canaryConfigPath=Join-Path $runtime 'web-experience-canary.json'
 if(Test-Path -LiteralPath $canaryConfigPath){
   try{
@@ -81,7 +124,7 @@ if(Test-Path -LiteralPath $canaryConfigPath){
     if($null -ne $canary.users){$env:WEB_EXPERIENCE_CANARY_USERS=($canary.users -join ',')}
   }catch{Write-Host "Web Experience canary config ignored: $($_.Exception.Message)"}
 }
-$stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
+$stamp=(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N')
 $stdout=Join-Path $runtime "$stamp.out.log";$stderr=Join-Path $runtime "$stamp.err.log"
 $stdin=Join-Path $runtime "$stamp.stdin.log"
 New-Item -ItemType File -Force -Path $stdin|Out-Null
@@ -120,7 +163,7 @@ try{
   }
   $auctionRoot=Resolve-AuctionAssetRoot $stackConfig.AuctionAssetRootRelative $projectRoot
   if($null -eq $auctionRoot){Remove-Item Env:G8L_AUCTION_ASSET_ROOT -ErrorAction SilentlyContinue}else{$env:G8L_AUCTION_ASSET_ROOT=$auctionRoot}
-  $process=Start-Process -FilePath $nodeExe -ArgumentList @($scriptPath) -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardInput $stdin -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+  $process=Start-Process -FilePath $nodeExe -ArgumentList @('"'+$scriptPath+'"') -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardInput $stdin -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
 }catch{Write-Audit 'start_failed' 'reason=process_launch';throw}finally{
   if($null -eq $previousAuctionRoot){Remove-Item Env:G8L_AUCTION_ASSET_ROOT -ErrorAction SilentlyContinue}else{$env:G8L_AUCTION_ASSET_ROOT=$previousAuctionRoot}
   foreach($key in $oauthKeys){if($null -eq $previousOAuth[$key]){Remove-Item -LiteralPath ('Env:'+$key) -ErrorAction SilentlyContinue}else{[Environment]::SetEnvironmentVariable($key,$previousOAuth[$key],'Process')}}
@@ -130,12 +173,57 @@ try{
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
   if($null -eq $previousTestFixtureCommands){Remove-Item Env:RO_TEST_FIXTURE_COMMANDS_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=$previousTestFixtureCommands}
 }
-@{pid=$process.Id;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ConvertTo-Json|Set-Content $statePath -Encoding utf8
-$deadline=(Get-Date).AddSeconds(10)
+@{pid=$process.Id;processStartTicks=[string]$process.StartTime.ToUniversalTime().Ticks;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ForEach-Object {Write-State $statePath $_}
+Write-Audit 'child_start' "pid=$($process.Id) port=$Port"
+return $process
+}
+
+if($Action -eq 'supervise'){
+  if(-not $SupervisorId){throw 'SUPERVISOR_ID_REQUIRED'}
+  $deadline=(Get-Date).AddSeconds(5)
+  do{
+    $desired=Read-State $supervisorPath
+    if($desired.id -eq $SupervisorId){break}
+    Start-Sleep -Milliseconds 100
+  }while((Get-Date) -lt $deadline)
+  if($desired.id -ne $SupervisorId -or [int]$desired.pid -ne $PID){exit 1}
+  $child=Get-DashboardProcess
+  try{
+    while((Read-State $supervisorPath).id -eq $SupervisorId){
+      try{
+        if(-not $child -or $child.HasExited){
+          if($child){Write-Audit 'child_exit' "pid=$($child.Id) exit=$($child.ExitCode)"}
+          $child=Start-DashboardChild
+        }
+        [void]$child.WaitForExit(1000)
+        if($child.HasExited){Start-Sleep -Seconds 1}
+      }catch{Write-Audit 'supervisor_retry' 'reason=child_launch';Start-Sleep -Seconds 1}
+    }
+  }finally{
+    $owned=if($child){Get-OwnedProcess $child.Id $child.StartTime.ToUniversalTime().Ticks 'node' $scriptPath}else{$null}
+    if($owned){Stop-Process -Id $owned.Id -Force -ErrorAction SilentlyContinue}
+    if((Read-State $statePath).pid -eq $child.Id){Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue}
+    Write-Audit 'supervisor_stop' "pid=$PID"
+  }
+  exit 0
+}
+
+if(-not(Get-SupervisorProcess)){
+  $id=[guid]::NewGuid().ToString('N')
+  $powershell=(Get-Command powershell.exe -ErrorAction Stop).Source
+  $arguments=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$servicePath+'"'),'supervise','-Port',[string]$Port,'-SupervisorId',$id)
+  # ShellExecute creates a detached hidden console. Redirecting this launch
+  # inherits caller pipe handles and can keep a CLI caller waiting after exit.
+  $supervisor=Start-Process -FilePath $powershell -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru
+  Write-State $supervisorPath @{id=$id;pid=$supervisor.Id;processStartTicks=[string]$supervisor.StartTime.ToUniversalTime().Ticks}
+  Write-Audit 'supervisor_start' "pid=$($supervisor.Id) port=$Port"
+}
+$deadline=(Get-Date).AddSeconds(30)
 do{try{
-  $null=Invoke-RestMethod 'http://127.0.0.1:8788/api/health' -TimeoutSec 2
-  $listeners=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction Stop)
-  if($listeners.Count -gt 0 -and @($listeners|Where-Object{$_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0){Write-Audit 'start' "pid=$($process.Id)";Write-Host 'Dashboard started: http://127.0.0.1:8788/';exit 0}
+  $process=Get-DashboardProcess
+  $null=Invoke-RestMethod "$origin/api/health" -TimeoutSec 2
+  $listeners=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Stop)
+  if($process -and $listeners.Count -gt 0 -and @($listeners|Where-Object{$_.OwningProcess -ne $process.Id -or $_.LocalAddress -notin @('127.0.0.1','::1')}).Count -eq 0){Write-Audit 'start' "pid=$($process.Id)";Write-Host "Dashboard started: $origin/";exit 0}
 }catch{Start-Sleep -Milliseconds 250}}while((Get-Date)-lt$deadline)
-Write-Audit 'start_failed' "reason=health_timeout pid=$($process.Id)"
-throw "Dashboard startup timed out. See $stderr"
+Write-Audit 'start_failed' 'reason=health_timeout'
+throw "Dashboard startup timed out. See $runtime"

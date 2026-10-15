@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g271-dashboard-crash",
+      "status": "READY",
+      "path": "scripts/test-dashboard-crash.mjs",
+      "layers": ["DATA_INDEX", "API", "RECONCILE", "DEPLOYMENT"],
+      "covers": ["Real mysql2 bounded queue and acquisition timeout without sockets", "Non-overlapping dashboard timers and pool rejection handling", "Hidden detached service supervisor and measured child-exit to health recovery"],
+      "command": "node --test scripts/test-dashboard-crash.mjs",
+      "test": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-dashboard-supervisor.ps1 -Execute",
+      "limits": "Local fixture only. Supervisor test defaults to dry-run; -Execute creates and stops only its own isolated processes on an ephemeral loopback port. Actual dashboard source functions and timers, stubbed authority/ports, no real DB, secrets, Native, Browser or Production proof.",
+      "gapIds": ["GAP-G271-DASHBOARD-CRASH"]
+    },
+    {
       "id": "g274-standby-supply",
       "status": "READY",
       "path": "scripts/test-g274-standby-supply.mjs",
@@ -1005,6 +1016,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G271-DASHBOARD-CRASH",
+      "status": "CLOSED",
+      "owner": "G8L-271",
+      "capability": "Bounded pool-exhaustion survival and local process-crash recovery timing",
+      "layers": ["DATA_INDEX", "API", "RECONCILE", "DEPLOYMENT"],
+      "requiredTool": "Offline pool/timer regressions plus opt-in isolated dashboard-service supervisor acceptance",
+      "closedBy": ["g271-dashboard-crash"]
+    },
     {
       "id": "GAP-G274-STANDBY-SUPPLY",
       "capability": "Reproduce the three standby and supply control-flow failures in one bounded offline replay",
