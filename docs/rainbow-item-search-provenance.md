@@ -10,7 +10,7 @@
 | 中文名 | map-info 既有 twRO 道具／怪物名；`boss_monster` 怪物用 `public/ro/data/monster-names-tw.json`；缺名時用 rAthena `Name` |
 | 開放地圖 | 伺服器投影 `destinationList.wild`（NORMAL_FIELD）＋`destinationList.caves`（NORMAL_DUNGEON，含 MVP 地圖），即 `ops/ro-stack/persistent-agent/world-map-destination-list.mjs` 的 farmRows，再扣除 `RainbowWorldMap.hidden`（`ops/ro-stack/dashboard/world-map-grid.js` 第 5 行） |
 
-產生：`RO_RATHENA_ROOT=<Native checkout> RO_RATHENA_COMMIT=<sha> node scripts/build-rainbow-item-drop-index.mjs`，輸出 `public/ro/data/rainbow-item-drops.json`；加 `--check` 只比對。產生器逐地圖核對 map-info 的生成數量、掉落列與 MVP 旗標是否等於 rAthena，不一致即失敗，不發布其他數字。
+產生：`RO_RATHENA_ROOT=<Native checkout> RO_RATHENA_COMMIT=<sha> node scripts/build-rainbow-item-drop-index.mjs`，輸出 `public/ro/data/rainbow-item-drops.json` 與其 gzip 檔 `rainbow-item-drops.json.gz`（level 9、MTIME 0、OS byte 255）；加 `--check` 只比對，gzip 以標頭與解壓內容核對。Dashboard 靜態檔不帶 Content-Encoding，前端抓 `.gz` 後用 `DecompressionStream('gzip')` 解壓；瀏覽器不支援（iOS Safari 16.4 以前）或 `.gz` 讀取失敗時，改抓 `.json`。產生器逐地圖核對 map-info 的生成數量、掉落列與 MVP 旗標是否等於 rAthena，不一致即失敗，不發布其他數字。
 
 機率規則：
 
