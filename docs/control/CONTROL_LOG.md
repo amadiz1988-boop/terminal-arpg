@@ -1,3 +1,10 @@
+## 2026-10-15T21:06:44.3918624+08:00 | G8L-94 | RESULT g94-rights-run: RIGHTS_READY（唯讀，授權 GRF 與閉眼圖權利調查）
+- 決策 (a)：素材完整 = 一轉、二轉、特殊職業、髮色、武器全齊才上線，不降級、不用預設外觀替代。
+- (b) data0.grf（sha256 913402AC…678A，與 record 相符）：身體 24 職業鍵 46 組存在（含 11 個二轉共用、bard 僅男、dancer 僅女、taekwon/supernovice/gunslinger/ninja），ACT 2.5 104 動作與 SPR 2.1 檔頭驗證通過；武器含 katar、book、whip、shuriken、revolver 類、item 1117/1361/1460/1461/1613 皆存在；taekwon 無武器檔。髮型 84 組存在。髮色 .pal 不在 data0，在 data.grf（756 中 749，缺 7 組皆色 0 不需要），data.grf 授權範圍待 owner 確認並補雜湊。髮型與武器 ACT 動作內容、盾牌 view 5 以上、三轉職業未逐檔解碼。
+- (c) a/b/c-closed.png 為 imagegen 依 8 張第三方參考圖（帶浮水印署名）重繪，record 與 SOURCE.md 只有「使用者授權」一句，無授權人、範圍、文件、metadata，無明確權利基礎，不得使用，進重繪清單（Windows Codex desktop app、Opus 5.5、沿用既有背景、無怪物與其他角色、不得以現有參考或成品為輸入）。依 (a) 重繪完成前不能上線，留白降級路徑不得採用。
+- 證據：g94-rights-run\RESULT.md、evidence\。Linear 同文留言：本環境無 Linear 工具，待有權限者貼出。
+- Author claude-sonnet-5-5 effort=medium (Claude Code CLI)。
+
 ## 2026-10-15T20:58:43.442707+08:00 | G8L-257 | START g257-classify-run: READ-ONLY continue classifying 202 PARTIAL/insufficient-data files from g257-align-list-run RESULT.md. Player-affecting first (conf, npc, db, Web). No prod/DB writes.
 - Author model=claude-sonnet-5-5 effort=medium (Claude Code CLI claude.exe; NOT Codex v162 / NOT gpt-6.1-sol ultra). Hidden via Win32_Process Create. Start time 2026-10-15T20:58:43.442707+08:00.
 - Logged by Grok Bot executor.
