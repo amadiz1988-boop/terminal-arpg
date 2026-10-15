@@ -5359,22 +5359,79 @@ function restartPositionPolling() {
   void pollLivePosition();
 }
 
+// G8L-211: /api/state push. While the stream is open and has delivered a
+// frame or heartbeat within two heartbeats, the lean state poll tick is
+// skipped; on error or staleness the unchanged poll runs again and the stream
+// retries with backoff.
+const stateStreamHeartbeatMs = 15_000;
+let stateStream = null,
+  stateStreamInterest = null,
+  stateStreamSeenAt = 0,
+  stateStreamRetryMs = 2_000,
+  stateStreamRetryTimer = null;
+function stateStreamHealthy() {
+  return Boolean(
+    stateStream?.readyState === 1 &&
+      Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs,
+  );
+}
+function closeStateStream() {
+  clearTimeout(stateStreamRetryTimer);
+  stateStreamRetryTimer = null;
+  stateStream?.close();
+  stateStream = null;
+}
+function openStateStream() {
+  const interest = currentWebInterest();
+  if (stateStream && stateStreamInterest === interest) return;
+  closeStateStream();
+  if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
+    return;
+  const stream = new EventSource(
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}`,
+  );
+  stateStream = stream;
+  stateStreamInterest = interest;
+  const seen = () => {
+    stateStreamSeenAt = Date.now();
+    stateStreamRetryMs = 2_000;
+  };
+  stream.addEventListener('heartbeat', seen);
+  stream.addEventListener('state', (event) => {
+    seen();
+    try {
+      void refresh({ full: false, pushed: JSON.parse(event.data) });
+    } catch {}
+  });
+  stream.onerror = () => {
+    if (stateStream !== stream) return;
+    stream.close();
+    stateStream = null;
+    stateStreamRetryTimer = setTimeout(() => {
+      stateStreamRetryTimer = null;
+      if (authenticated && !$('#game').classList.contains('hidden'))
+        openStateStream();
+    }, stateStreamRetryMs);
+    stateStreamRetryMs = Math.min(stateStreamRetryMs * 2, 300_000);
+  };
+}
+
 function restartStatePolling({ immediate = false } = {}) {
   restartPositionPolling();
   clearInterval(statePoll);
   statePoll = null;
-  if (!authenticated || $('#game').classList.contains('hidden')) return;
+  if (!authenticated || $('#game').classList.contains('hidden'))
+    return closeStateStream();
   const interval = policyForInterest().statePollMs;
-  if (!interval) return;
-  statePoll = setInterval(
-    () =>
-      void refresh({
-        full:
-          currentWebInterest() === ObservationInterest.QUEST_PAGE &&
-          lastState?.derived?.domainRevisions?.quest === undefined,
-      }),
-    interval,
-  );
+  if (!interval) return closeStateStream();
+  openStateStream();
+  statePoll = setInterval(() => {
+    const full =
+      currentWebInterest() === ObservationInterest.QUEST_PAGE &&
+      lastState?.derived?.domainRevisions?.quest === undefined;
+    if (!full && stateStreamHealthy()) return;
+    void refresh({ full });
+  }, interval);
   if (immediate) void refresh({ full: false });
 }
 
@@ -6477,6 +6534,14 @@ function afkStatusLabel(state, activeTask = false) {
   return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage)
     ? '補給中'
     : '掛機中';
+}
+// G8L-211: the only writer of the title-bar #status; it accepts nothing but the
+// three AFK labels and skips identical writes so the bar never flickers.
+const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
+function setAfkStatus(label) {
+  const element = $('#status');
+  if (!element || !afkStatusLabels.includes(label)) return;
+  if (element.textContent !== label) element.textContent = label;
 }
 function setSupplyCycle(settings, live, inventory = []) {
   supplyCycleSettings = settings;
@@ -8812,10 +8877,10 @@ async function beginDiscordLink() {
   location.assign(result.authorizationUrl);
 }
 
-async function refreshOnce(full, latencyTrace = null) {
+async function refreshOnce(full, latencyTrace = null, pushed = null) {
   try {
     const interest = currentWebInterest(),
-      incoming = await api(
+      incoming = pushed ?? await api(
         full
           ? `/api/state?view=full&interest=${encodeURIComponent(interest)}`
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
@@ -8842,7 +8907,7 @@ async function refreshOnce(full, latencyTrace = null) {
     mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
     syncAdminSurfaceLink(state.account?.adminSurface === true);
     const activeTask = taskInProgress(state.derived);
-    $('#status').textContent = afkStatusLabel(state, activeTask);
+    setAfkStatus(afkStatusLabel(state, activeTask));
     $('#start').disabled = activeTask || state.running;
     $('#stop').disabled = activeTask || !state.running;
     $('#automationNotice').textContent = activeTask
@@ -8882,12 +8947,12 @@ async function refreshOnce(full, latencyTrace = null) {
       show($('#auth'));
       show($('#game'), false);
       clearInterval(statePoll);
+      closeStateStream();
       clearTimeout(eventTimer);
       closeCombatStream();
       clearTimeout(socialTimer);
       applyChatReadiness(false, '請重新登入後使用對話');
     } else {
-      $('#status').textContent = '控制層斷線';
       $('#worldLamp').textContent = '無法連線';
     }
   }
@@ -8897,6 +8962,8 @@ let stateRefreshInFlight = null,
 async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
+  // A pushed frame is applied directly; it never waits on or replaces a poll.
+  if (options?.pushed) return await refreshOnce(false, null, options.pushed);
   if (stateRefreshInFlight) {
     if (full && !stateRefreshInFlightFull) {
       await stateRefreshInFlight;
@@ -8926,7 +8993,7 @@ function applyGameEntryLeanState(incoming) {
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
 
-  $('#status').textContent = afkStatusLabel(state, taskInProgress(state.derived));
+  setAfkStatus(afkStatusLabel(state, taskInProgress(state.derived)));
   $('#start').disabled = Boolean(state.running);
   $('#stop').disabled = !state.running;
   $('#automationNotice').textContent = '';
@@ -8972,7 +9039,7 @@ function normalizeGameEntryState(incoming) {
 function applyGameEntryBootstrap(bootstrap) {
   if (!bootstrap?.account || !bootstrap?.character) return;
 
-  $('#status').textContent = '同步角色狀態';
+  setAfkStatus('待機中');
   $('#start').disabled = true;
   $('#stop').disabled = true;
   $('#automationNotice').textContent = '正在讀取角色即時狀態';
@@ -9374,7 +9441,7 @@ async function act(action) {
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
   if (taskInProgress()) {
-    $('#status').textContent = '待機中';
+    setAfkStatus('待機中');
     $('#automationNotice').textContent =
       '目前正在執行任務，完成後會自動恢復掛機。';
     void completeLatencyInteraction(latencyTrace, {
@@ -9384,7 +9451,6 @@ async function act(action) {
     return;
   }
   $('#start').disabled = $('#stop').disabled = true;
-  $('#status').textContent = '處理中';
   const postAutomation = () =>
     api('/api/automation', {
       method: 'POST',
@@ -9397,7 +9463,8 @@ async function act(action) {
     await refresh({ full: true });
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
-    $('#status').textContent = {
+    setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
+    $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',
     }[error.message] ?? error.message;
     void completeLatencyInteraction(latencyTrace, {
@@ -9447,7 +9514,7 @@ async function runEdenTask(taskId) {
     map: lastState?.character?.map ?? '',
   });
   renderTaskActionLog(lastState?.derived);
-  $('#status').textContent = '待機中';
+  setAfkStatus('待機中');
   $('#start').disabled = $('#stop').disabled = true;
   $('#automationNotice').textContent = '任務指令已送出，正在開始執行。';
   $('#edenNotice').textContent = '正在核對伊甸園原生任務狀態';
@@ -10323,6 +10390,7 @@ window.addEventListener('pagehide', () => {
   clearTimeout(eventTimer);
   clearTimeout(socialTimer);
   clearInterval(statePoll);
+  closeStateStream();
 });
 window.addEventListener('pageshow', () => {
   void reportWebPresence();

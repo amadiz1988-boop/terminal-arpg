@@ -40,6 +40,11 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
   }
   return {
     close,
+    // G8L-211: long-lived listener for the state stream; same identity-free hint.
+    listen(callback) {
+      listeners.add(callback);
+      return () => listeners.delete(callback);
+    },
     subscribe() {
       let pending = false, resolveWait, timer;
       const wake = () => {
