@@ -1,3 +1,18 @@
+## 2026-10-15 08:38:45 UTC+8 | G8L-197 | DEPLOY RESULT 前置規則 (1) 失敗，未部署
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1，依 launch-v162.ps1；執行者：Codex Cli 管家 → g197-deploy-run。
+STATUS=STOPPED_PREFLIGHT_WEB_RULE_1；部署 id=G8L197_20261015T083456_TW。依本次使用者「不符合就停下回報，不部署」，正式換檔、資料庫操作、備份、停機、重啟均0，回滾無須執行。
+SOURCE=PR #109，MERGE_SHA=4168a7ebafe0153dc9e7a2c1ef575b3296c2c35f，HEAD=5c56f415c826290ddaa2aa0a5ed7d413a6a2fc8a。七個正式 before SHA256/ABSENT 與七個 staged SHA256 一致；最終再次讀回七個正式檔未變。實際清單六個待寫檔及一個 REFERENCE_ONLY，產品 push=0。
+失敗證據：暫存 ops/ro-stack/dashboard/index.html:482 的「世界樹」只綁 data-tab="quests"；正式 app.js:10663 至10731 只處理面板導航、presence與refresh；service-entry.mjs:132 至136 的 navigate("quests") 只離開服務並回 true。新增 world-tree-return.mjs:157、182 只綁 #returnWorldTree，未接世界樹導覽傳送。app.js/service-entry.mjs 不在清單內。本缺口屬 Web，不能套用「僅缺 Native 仍可部署 Web」例外。
+規則 (2) SOURCE_PASS：暫存獨立「回世界樹」按鈕、模組載入與 click 接線存在。規則 (3) Web回程 policy=零費用零冷卻；Native行為、SERVICE_ENTRY_COMBAT_RESTRICTED 實際准入及Zeny不扣均UNKNOWN。本次清單無 Native來源/產物；不宣稱正式Native已缺修復或已符合。
+登記工具 g8l197-hub-destination 對實際 staged projection/policy/dashboard source跑6情境，exit0、SOURCE_WITH_MOCK_TRANSPORT_ONLY。命令 node --import file:///E:/codex-task-data/g197-hub-deploy/mock-hooks.mjs C:/Users/Administrator/.codex/worktrees/g197-hub-run/repo/scripts/test-world-tree-hub-destination.mjs，G197_STACK_ROOT指向staged/ops/ro-stack。此PASS不涵蓋導覽點擊、Native、Browser或正式傳送。
+唯讀ONLINE：/api/health ok:true，3307 PID9348、6901 PID36828、6122 PID13668、5122 PID21012、8788 PID37672；dashboard session0，GhostIslandRO-CanonicalDashboard以node dashboard.mjs原排程啟動。未改排程；process environment與同session優雅停止可用性NOT_MEASURED。
+(a)一般、(b)補給、(c)掛機戰鬥、(d)零費用零冷卻連按、(e)商人與離開狀態的正式測試全為NOT_RUN；不將source/API mock作Player PASS。首頁/API p50/p95、操作反應、long task/掉幀NOT_MEASURED。18表備份與ro_backup可用性未測，憑證內容未讀未印，管理token未取用。
+Finding F1處置RETURN_TO_USER：缺少世界樹導覽傳送接線，新增app.js/服務接線超出明列換檔範圍，且使用者要求不符合就停報。交G8L-197 Web作者補齊已定案行為並提供審查後新清單。本run沒有新增功能或改補丁。
+九步均在 C:/Users/Administrator/.codex/worktrees/g197-deploy-run/RESULT.md 逐項記錄，證據 E:/codex-task-data/g197-deploy-run/ci-output/{production-readback.json,world-tree-entry-source-trace.txt,hub-destination-source.txt,online-readonly.json}。
+START control-log=1d8bee3fd849a69765933988d783881a458b4c6b，Linear=d7a82569-15ec-40f3-bcb2-15a892016c5a，已一般push/遠端讀回與Linear同文核對。本RESULT自身commit/push與Linear尚未執行，最終收據補入RESULT.md，不改既有日誌。
+未新建產品分支，未合併、未強推、未直推main、未更動保護或交易/lease/Production control檔；PR #104未操作，未終止任何程序，未啟付費工具或視窗。全專案活動分支數未確認，未推送產品提交0。
+
 ## 2026-10-15T08:37:01+08:00 RESULT G8L-171 gacha private asset root + g121 BGM path read-only investigation
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). No Claude run. Read-only; no prod writes; SQL not applied; no secrets opened.
 - Asset root:
