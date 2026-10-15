@@ -1,3 +1,7 @@
+## 2026-10-16T07:00:08+08:00 PUSH START G8L-187 terminal-arpg PR #209 round 2 (0fefe7c9)
+- New commit 0fefe7c9 on a1552771 (no amend, normal push). Fixes logic-review P2: assert_number now validates strict digit grouping before stripping separators ("1,2,3", ",5", "1,00", "1,,000" fail). Perf review CLEAN on a1552771.
+- Local tests: prod-accept npm test 15/15 PASS, git diff --check PASS. PR title renamed to "G8L-187: ..." per 專案管家 06:49. Next: dual Codex Sol 6.1 Ultra re-review on 0fefe7c9. No merge.
+
 ## 2026-10-16 06:59:32 (UTC+8) G8L-257 DEPLOY START item2c docs/project-control/world-tree-auction-v1-private-assets.json from Web main b0fe4a84 (+ restart-dashboard)
 
 item2b restart at 06:57:44 ok (new dashboard 30404, health 200, UDP39111 owner 30404, rollout flag still enabled) but manifest still 503: lifecycle-audit 06:57:47 auction_asset_root_warning = prod lacks docs\project-control\world-tree-auction-v1-private-assets.json, which Resolve-AuctionAssetRoot requires. Fix: add that one file whole from main (blob 2ff36f29, SHA256 5D00CD23; new file, nothing replaced, rollback = delete it), then restart-dashboard.ps1 detached again. No config change.
