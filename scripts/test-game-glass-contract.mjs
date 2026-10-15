@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 const root=new URL('../',import.meta.url);
 const read=p=>readFileSync(new URL(p,root),'utf8').replace(/\r\n/g,'\n');
-const baseline=p=>execFileSync('git',['show',`86430f46d8ca3623af22688beeccb2277c2cf7f5:${p}`],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}).replace(/\r\n/g,'\n');
+const baseline=(p,ref='86430f46d8ca3623af22688beeccb2277c2cf7f5')=>execFileSync('git',['show',`${ref}:${p}`],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}).replace(/\r\n/g,'\n');
 const web='ops/ro-stack/dashboard/';
 const html=read(web+'index.html');
 test('protected login, character select, r017 shadow and shared styles are unchanged',()=>{
@@ -17,7 +17,12 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   assert.equal(auth(html),auth(baseline(web+'index.html')));
   // G8L-108 (PC: REMOVE_FIRST_JOB_INTENT_FROM_CHARACTER_CREATE): no first-job intent on the create card.
   assert.doesNotMatch(html.slice(html.indexOf('<form id="characterForm"'),html.indexOf('    <main id="game"')),/ro-create-jobs|create-job|name="targetJob"|一轉志願/);
-  for(const f of ['ro-ui-kit.css','styles.css','login-ambient.js'])assert.equal(read(web+f),baseline(web+f),f);
+  assert.equal(read(web+'ro-ui-kit.css'),baseline(web+'ro-ui-kit.css'),'ro-ui-kit.css');
+  // G8L-268: styles.css and login-ambient.js moved from 86430f46 only through merged official cards, so they are
+  // re-pinned to main 3548b590 (PR #159). styles.css: G8L-201 (#116), G8L-245 (#136), G8L-244 (#139),
+  // G8L-117 (#156), G8L-267 (#159). login-ambient.js: G8L-259 (#154, 68675e76). Any later edit still fails.
+  const laterBaseline=p=>baseline(p,'3548b590');
+  for(const f of ['styles.css','login-ambient.js'])assert.equal(read(web+f),laterBaseline(web+f),f);
   assert.match(html,/ro-ui-kit.css\?v=r017-select-shadow/);
 });
 test('character creation uses the approved glass card without a first-job aspiration (G8L-108)',()=>{
@@ -59,7 +64,10 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.doesNotMatch(html,/ro-floor-theme|roFloorTheme|id="accountName"/);
   assert.match(html,/class="game-status-cluster"/);
   assert.match(html,/class="game-background-settings"/);
-  for(const f of ['game-glass.css','game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
+  for(const f of ['game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
+  // G8L-268: game-glass.css cache identity moves with its bytes: G8L-201 #119 (glass-g201-popup-v1), G8L-236 #117 (-g236-v3),
+  // G8L-203 #138 (-g203m), G8L-117 #151/#153 (-g117r38); earlier glass-g111-mobile-v2 came from G8L-111 integration b0a79383.
+  assert.ok(html.includes('/game-glass.css?v=glass-g201-popup-v1-g236-v3-g203m-g117r38'));
   // G8L-108 changed only the mobile nav assets; their cache identities move with their bytes.
   assert.ok(html.includes('/mobile-nav.js?v=g243-v1')); assert.ok(html.includes('/mobile-nav.css?v=g243-v1'));
   assert.ok(!/mobile-nav\.(js|css)\?v=glass-v1/.test(html));
