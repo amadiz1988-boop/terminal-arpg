@@ -1,3 +1,22 @@
+## 2026-10-15 11:46:06 +08:00 | G8L-211 | MERGE START，配對 PR READY_TO_MERGE
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。1000ms已獲10:58專案管家確認。
+準備由專案管家以連接器處理以下exact heads，本執行者不合併：
+- Web PR #120：https://github.com/amadiz1988-boop/terminal-arpg/pull/120；head=3c47c9a8da3b6d0e02b5428008bec1a417610e42；CI base=75e17d4dbb116131b025251a21f8e8a9d24e32e9。
+- Native PR #27：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/27；head=879a4f0a27bba1197098baead5c2fc5ba3110f40；CI base=1269709d209d5da3f210ae4f81c962d370cf2bf6。
+兩端feat舊分支已合併／刪除；本run fix/G8L-211-fallback-poll-floor均一般push、remote及PR讀回exact head，沒有force或main push。兩PR已轉待審、仍OPEN未合併。兩名fresh-context reviewer獨立Git／remote／diff後CLEAN、finding0，Web另獨立wake測試14 PASS／1 sender SKIP；作者後續以exact候選Native成品聯測15/15、0 SKIP，兩層證據分列。source review後產品head未變。
+
+修正9檔78新增41刪除：Native min(configured,400)改max(configured,1000)，startup／normal／disconnect共用；Web預設及下限200改1000。通知提前、權威讀回、較長設定及12秒期限保留；500／999不觸發、1000觸發及通知／deadline回歸鎖住。沒有遊戲內容、費用、成長或UI決策。
+完整本機CI對固定main新增失敗0：Web十項head gates全exit0，Vitest225、Player tooling63、KRM651 PASS／1 SKIP；main及早期候選Player tooling曾5000ms timeout，乾淨main與最終head全套通過，原失敗保留且期限未改。Native官方aggregate第三項stderr中止，原13程式補齊兩端各9 PASS／4 FAIL，失敗名稱、exit與正規化全文相同；strict RE/PRE各145筆C4819，兩端counter完全一致、新增0。兩端Release x64 exit0，持native-build.lock、MSBuild /m:2 /p:CL_MPCount=2，成品及source receipts已驗hash；未把baseline紅燈改成全綠。
+實際UDP/socket/timer元件：通知N300 p50/p95/max=31.23/32.23/34.61ms；lost／closed／disabled共120筆fallback全部>500ms，最大1023.20ms。DB、CAS與stat為模擬；不是實際Native遊戲／DB／Player延遲證據。編譯鎖已正常釋放；清除本run 1020份已驗證中間檔4721595988 bytes，來源、成品、符號與logs保留。其他run程序與鎖未操作。
+
+當下main：Web c69eb23e7a13dd88315b5b4cff3535c5973a032c、Native bfeb1d9b7baae3cceba397f2729ec9db8e8a309a；唯讀merge-tree模擬皆乾淨（Web tree cdeff7408ff1e491515f99f1da6202007ef72952、Native tree96ad197aad9cf37db10a363ee5b794210188853b），沒有建立merge commit或移動ref。CI仍是固定原base對比，沒有宣稱對最新main組合跑完整CI。
+GitHub Hosted仍未通過：Web run38673514163 failure，Native九workflow failure；MSVS RE failure／PRE cancelled，相關job無steps、log404 BlobNotFound，原因【資料不足，無法確認】。本機證據不替代GitHub required checks，Hosted gate由專案管家處理，本run不bypass／覆寫／rerun。READY_TO_MERGE僅表示本機差異及獨立複審已完成的管家交件狀態，沒有宣稱GitHub gate綠燈。
+
+本條先control-log最上方一般push並核舊bytes完整保留，再同文Linear讀回，完成雙同步後停止READY_TO_MERGE。已重新讀取新版clog-lf.ps1，本run raw-byte writer只新增entry、fetch後去重及CAS重試，遵守reset--hard禁令。先前11:09 LF預檢中止後Linear先貼的順序錯誤，已於0a1438be更正並保留原留言。
+沒有merge、deploy、正式DB／正式埠／exe／排程／設定／runtime-sentinel／PR104操作，不接G8L-129／176／221。Browser／Live Player／Production／完整正式負載與正式延遲NOT_RUN／NOT_MEASURED。secret未列印或入log，未讀server conf DB帳密，root及test權限未改。
+RESULT.md位於原派工資料夾；證據E:/codex-task-data/astra-poll500-run/evidence（CI_COMPARISON、review-web/native、measure-*、source receipts、lock receipts、artifacts、cleanup及raw logs）。實際全專案活動分支數UNKNOWN，本run兩條產品分支均已推，沒有待推產品碼。
+
 ## 2026-10-15T11:45:55+08:00 MERGE RESULT G8L-236 Web PR #117 (terminal-arpg) MERGED by the project manager agent via connector at 2026-10-15T11:44:52+08:00. Head ebdbfb00ad93e9ff229845b42129a4b758d2733e, merge commit ecc111bab661fb7b693f14acef429ee7891ce227, branch feat/G8L-236-rainbow-item-search.
 - Verified via GitHub connector (list_pull_requests closed: merged_at + merge_commit_sha). Merge order #125, #126, #117; Web main now ecc111ba. Recorded by Grok Bot executor subagent. No deploy.
 
