@@ -1,3 +1,9 @@
+## 2026-10-15T12:38:06+08:00 START G8L-252 續作：app.js 拆分改以 Web main c51ba1cc 為基底重做並開 PR
+- 前次 run：refactor/G8L-252-app-js-split HEAD 22d75e97（base ecc111ba），Sonnet fresh-context review CLEAN；但 main 已前進到 c51ba1cc（#129 動到 app.js／index.html／test-player-chat-ready.mjs），main 上 app.js=11818 > 11811。
+- 本次：新分支 refactor/G8L-252-app-js-split-c51 off c51ba1cc（舊分支已推，不 force push），由 claude-opus-5-5 medium 移植拆分並解衝突，再以 claude-sonnet-5-5 medium fresh-context review 到 CLEAN，本機 CI 後開 PR，停 READY_TO_MERGE，不部署。
+- 注意：Codex 12:36:52 已開 G8L-102 處理同一個 app.js 超預算問題，兩者重疊，請專案管家擇一合併。
+- 開放 PR 7/10。Runner: Grok Bot executor subagent，Claude 隱藏 WMI 視窗。
+
 ## 2026-10-15 12:36:52 UTC+8 | G8L-102 | START 修 main app.js 超出結構預算 7 行
 
 執行者：Codex Cli 管家 → g102-appjs-budget-run（launch-v162.ps1，model=gpt-6.1-sol，effort=ultra，cli-0.162.1，serena 關閉，視窗隱藏）。開始時間 2026-10-15 12:36:52 UTC+8，base main c51ba1cc。
