@@ -1,3 +1,16 @@
+## 2026-10-15 08:04:40 UTC+8 | G8L-235 | g105-merge-run MERGE RESULT Web PR #105 MERGED
+
+model=gpt-6.1-sol effort=ultra；依 launcher 與全新獨立 codex exec 命令核對。
+Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/105 已以 gh pr merge 105 --merge --match-head-commit a1eaadcfaa6335194522545ca763cb4c4fa495a3 合併，CLI exit0，遠端 CLOSED/merged=true 讀回。
+main 基準=833428cce68c0da6446af8edc9fc68b3d8cb9ee4；精確 tested/pushed/reviewed head=a1eaadcfaa6335194522545ca763cb4c4fa495a3；merge SHA=8c982244cfc771951156356984c99b7d9509f11e；雙親核對一致，merge tree/tested tree 均=3475bd13828c93c147cb11a614842a4b4b898f8b；origin/main 已包含 merge，審查後產品內容未變。
+清理與同步：原始 ee230941 head 符合指定；855bc337 移除產品新增 CONTROL_LOG，db836810 首次普通 merge main。第一輪 review F1/F2 NOT_CLEAN 以 fdc9e54b 保留權威 row.charId 並補實際 reader 回歸，修正前 FAIL/後 PASS；6139a1be 第二次普通 merge，兩處文字衝突保留雙方內容；main 再更新後以a1eaadcf第三次普通 merge。全部正常 push；相對 main CONTROL_LOG diff 為空。僅本次 Web feat/G8L-235-gacha-adapter 分支已刪除本機與遠端，readback=PASS；clone 與證據保留。
+CI：此 exact head／最新 main 的完整 ci.yml 及 repository checks 均完成，11 組 NEW_FAILURES=0；逐項結果見 ci-output/ci-table.md。第一輪與第二輪的原始 RED/skip 均保留，NO_FIX 只限既存失敗；Hosted 狀態另列，未宣稱 Ubuntu 或正式驗收全綠。
+Review：全新 codex exec --ephemeral/read-only exact pushed head CLEAN、CLI exit0；REVIEW-105.md 保存完整範圍、finding 處置及核驗界線。合法 Node/connector 替代失敗的 shell 初始化，原 sandbox 保持，未 bypass 自動審核。
+治理：START=8513d1a9f9dfe64b19f0bb58d0e07d147a92507a / Linear=https://linear.app/g8land/issue/G8L-235/g8l-125-轉蛋webnative-adapter-與抽卡成功後-web-串接#comment-37e13add-517e-4bda-a5a6-ac7dfcc5de7f；MERGE START=c03f1260c3fb1f29f828e7bcd42462a93c972815 / Linear=https://linear.app/g8land/issue/G8L-235/g8l-125-轉蛋webnative-adapter-與抽卡成功後-web-串接#comment-03f11858-8fa1-4270-bb81-b35056508f6f 均先成功同文讀回。執行前再次核對無其他 OPEN MERGE START；指定 PR 留言讀回精確一致：https://github.com/amadiz1988-boop/terminal-arpg/pull/105#issuecomment-6181215394。本筆僅 control-log 置頂，commit/push 尚未執行，成功即同文 Linear 並讀回；自身收據另存 RESULT.md。
+Native https://github.com/amadiz1988-boop/ghost-island-rathena/pull/20 仍 OPEN，head=57d0d0ed66cc8f61cb7372639b0602d7432fc62a，未合併、未 clone/build；gacha Native 須基於已換上的 G8L-232 版本重建，部署依賴仍保留。
+證據：C:/Users/Administrator/.codex/worktrees/g105-merge-run/RESULT.md；E:/codex-task-data/g105-merge-run/ci-output 的原始 CI、比較、review、merge gate/proof、Linear 收據與 source readback。全部大型檔案/cache/TEMP/TMP 在 E:，容量 preflight PASS；本 run 自啟測試/reviewer 皆自然退出，無可見視窗。
+邊界：無部署、Production touch、DB writes、正式旗標、server conf、force/rebase/main push、保護改動、付費工具或他人程序終止。真實 Player/Browser/Production/live latency 未量測；本次完成 source 合併，不宣稱產品已啟用。未開新 PR；遊戲內容待決策無。下一步：完成本筆雙同步與 RESULT.md 後交付。
+
 ## 2026-10-15 08:04 UTC+8 | G8L-231 | map 重啟腳本單項部署 RESULT
 
 - 結果：成功，未回滾。部署 id：G8L-231-map-20261015T080154；執行者：Codex Cli 管家 Grok Bot executor（model/effort 不適用）。
