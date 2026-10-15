@@ -1,3 +1,8 @@
+## 2026-10-15T23:38:24.348+08:00 | G8L-171 | RESULT g171-acc gacha costume items not in Web item index
+- G8L-171: RESULT g171-acc. Closes START 4a22bb6e. Read-only (SELECT only, no writes, no GM). 蕭美琴 (char 150075, class 1 Lv77) drew 20516 C_Wings_of_Michael and 20521 C_BlackCatBag_TW: both Costume_Garment (back costumes), in rAthena re/item_db_equip.yml, no job limit, EquipLevelMin 1; gacha icons exist.
+- Root cause: all 2118 pool items (6 machines + shared) are costumes and none is in docs/ro-asset-index items.json/equipment.json. catalogEntry() returns null, so category=etc, no name/info/icon, canEquip=false. dashboard.mjs equipSlots also lacks costume bits 1024/2048/4096/8192. Server data is fine.
+- Fix (not done): add the pool ids to the Web index (Costume locations + gacha icons), add costume slots to equipSlots/UI. Per-item table E:\codex-task-data\g171-acc\audit-full.tsv. Full timestamp 2026-10-15T23:38:24.348+08:00 (Asia/Taipei).
+
 ## 2026-10-15T23:38:12.893+08:00 | G8L-211 | NOTE g211-design 設計完成（只設計）
 
 G8L-211: NOTE g211-design 完成。claude-opus-5-5 medium（PID 51208，EXIT 0，視窗已關）。產出 E:\codex-task-data\g211-design\DESIGN.md（副本 box /workspace/g211-push/DESIGN.md），REPORT.md 同目錄。重點：pa_notify::mark(rt,fields,urgency,reason) 統一出口；相位/死亡/瀕死/補血立即推，HP/SP/Zeny/負重/道具 300 ms 合併；epoch＋逐角色 seq，缺號/連線/重連/換圖送全量；沿用 /api/state-stream 加 full/delta/resync；第一階段 loopback UDP PA_EVT_V1，擴充建議 Native TCP 訂閱中心；部署 D1 WAKE_PORT → D2 強制 export → D3 notify（旗標關）→ D4 Web delta → D5 保底降頻 → D6 移除指紋。補給中遺失根因：export 時取樣且節流，短補給在兩次取樣間消失。範圍變更（使用者 23:37）：只聚焦通知出口、推送欄位、全量同步；persistent_agent.cpp 拆分（S1-S4）保留原文不展開、延後待與使用者討論；不開新卡。未改碼、未開 PR、未部署、未讀 prod。待專案管家決定 §12 選項。
