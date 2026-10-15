@@ -1,3 +1,8 @@
+## 2026-10-15T10:23:00+08:00 START G8L-201 Glass restyle of the mobile item description popup, as a separate PR per the 專案管家 decision at 10:21/10:22: use the existing iOS liquid-glass design system per the 10/14 original request; existing tokens and classes only; local commit 66a2282 as reference; keep the mobile frame lock.
+- Branch: feat/G8L-201-popup-glass (repo terminal-arpg), from main abcd4556. Work on E:\codex-task-data\g201g-run. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (UI), launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run, with prod directories banned. Claude window cap of 5 checked before launch.
+- Bug-fix PR #116 stays bug-only.
+- Stop at READY_TO_MERGE. No merge, no deploy.
+
 ## 2026-10-15T10:23:00+08:00 RESULT G8L-201 READY_TO_MERGE (bug-only). PR #116 (terminal-arpg), head 6e5795a3e94f72ebf605513a5e112b094b239de9, base main abcd4556.
 - Branch: fix/G8L-201-item-popup-button-latency. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-opus-5-5 medium (commits f76643ad, f8c7d361, 6e5795a3). Review 1: fresh-context claude-sonnet-5-5 medium, CHANGES_REQUESTED (Medium: CSS restyled the button; Low: optimistic entry removal order), fixed in 6e5795a3. Review 2: fresh-context claude-sonnet-5-5 medium on 6e5795a3, VERDICT CLEAN (3 Low).
 - Scope: button label plus use/equip/unequip latency only. Per the 專案管家 decision at 10:22, the style restyle goes in a separate PR (feat/G8L-201-popup-glass).
