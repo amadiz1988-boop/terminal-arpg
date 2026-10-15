@@ -1,3 +1,11 @@
+## 2026-10-15T15:40:42+08:00 DEPLOY RESULT G8L-260 G8L260-starter-kit-20261015-A：成功（#149 新手禮包，1 檔＋dashboard 優雅重啟）
+- 結案 DEPLOY START 34afe309／Linear cbd77886。
+- 檔案：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs，E39B598E…79FB1C8 → 029C6AE3…D889B999（正式現檔＋#149 diff，2 hunks）。
+- 備份：E:\codex-task-data\deploys\G8L260-starter-kit-20261015-A\prev\ops\ro-stack\persistent-agent\south-gate-spawn.mjs（SHA 與原檔一致）；DB 18 張啟動表 backup-tables.ps1 -AllowTargetOverride SUCCESS，同 id\db\20261015T153954-e63257da…\tables.sql，406048 bytes，SHA256 0e8a1265…cc4f2c1。
+- 重啟（只 dashboard，優雅）：舊 PID 45668/session0；15:40:16 probe OK 後換檔；15:40:19 同 session helper 送 Ctrl+C（GRACEFUL_SIGNAL_SENT）；15:40:20 舊 PID 退出、8788 釋放、task Ready；15:40:20 Start GhostIslandRO-CanonicalDashboard；15:40:22 /api/health ok，新 PID 40192/session0，命令列與原相同。無硬殺，臨時 helper 排程已清除。腳本與紀錄：同 id\restart260.ps1、restart-log.txt。
+- 在線：3307 mysqld 9348、6901 login 36828、6122 char 13668、5122 map 30680、8788 node 40192；/api/health {"ok":true}；https://play.g8land.com/api/health 200。env 名稱檢查 check-dashboard-environment.ps1 PASS（15 個必要名稱全在，missing 0，未印值）。排程：CanonicalMap/RuntimeSentinel/Tunnel-Admin/Tunnel-Game Running，CanonicalDashboard/CloudflaredTunnels Ready，WebInfraWatchdog Disabled（既有）。map/char/login/DB PID 未變。
+- Smoke：NOT_RUN，由專案管家 jobtest_ 瀏覽器測試（新角色應有 Knife/Cotton Shirt 裝備、501×88、601×8、602×8、8888 zeny）。回滾：未執行。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:39:33+08:00 NOTE G8L-171 add conf/persistent_agent_commands.json to the gacha set (專案管家 15:39)
 - Approved: the set now includes conf/persistent_agent_commands.json. At deploy time: back up prod's own copy first, then merge in only d7af7b5c's 2 commands (service_gacha_draw, service_gacha_redeem) and keep everything else in that file unchanged. Do not overwrite it with d7af7b5c's whole file.
 - Reason: prod's copy has no gacha commands today, so gacha enqueue would be rejected.
