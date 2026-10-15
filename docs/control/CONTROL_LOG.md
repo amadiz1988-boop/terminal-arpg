@@ -1,3 +1,7 @@
+## 2026-10-16 06:45:35 (UTC+8) G8L-257 DEPLOY START item1 rathena conf/persistent_agent_commands.json from Native main e92d0c69 (+ map restart)
+
+Cause: prod contract (24DD3C88, 56 cmds) lacks auction admits, so the map never polls service_auction_*; main 138F40DC (66 cmds, adds 8 auction + social_whisper/social_voice, approved 05:57). Backup only this file: E:\codex-task-data\deploys\G8L257-pa-contract\backup. Detached worker; checks: map online, UDP39110 owner=map, health, 41-char snapshot by id (39/41). Expected: stuck command 2c122025 (expectedRevision 402) polled and REJECTED as stale; not resent.
+
 ## 2026-10-16 06:43:55 (UTC+8) G8L-257 RESULT unquarantine 150103/150104 REJECTED (no change)
 
 06:43:12 150103 and 06:43:15 150104: recover_quarantined_to_idle -> result REJECTED, HTTP 409, error NOT_QUARANTINED (requestIds 48f7e842..., 79193e82...; output in E:\codex-task-data\deploys\G8L257-unq150103-104). Cause: dashboard/admin-quarantine-recovery.mjs:104 requires ownership_state='QUARANTINED' AND runtime_state='QUARANTINED'. These rows are ownership QUARANTINED but runtime ACTIVE (err AUTH_SESSION_LOST, agent_mode PERSISTENT_IDLE, online=0), a mixed state, so the Admin path refuses. 150111 at 03:50 had passed this check. SELECT after: both unchanged (QUARANTINED/ACTIVE/AUTH_SESSION_LOST, offline). Nothing else attempted; no DB writes. Names stay at 23 chars.
