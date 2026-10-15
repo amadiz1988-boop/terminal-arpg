@@ -1,3 +1,8 @@
+## 2026-10-15T22:44:00.483+08:00 | G8L-112 | START g112-auction-bg-run
+
+G8L-112: START g112-auction-bg-run（專案管家 22:43 裁示：取消 poll.ps1 等待條件、不等 #44 與窗口直接開跑）。範圍：唯讀診斷拍賣場背景全黑（正式機served檔案、G8L_AUCTION_ASSET_ROOT 設定位置、程式解析的素材路徑）＋在 run dir stage\ 準備換檔清單（SHA256）與單項部署計畫 RESULT.md。不寫正式機、不改 env、不重啟、不 push/PR、不碰 Web 轉蛋。部署仍排在 Native #44 MERGE START 之後。
+Model: gpt-6.1-sol (Codex CLI v0.162.1). Effort: ultra. Start time: 2026-10-15T22:44:00.483+08:00 (Asia/Taipei).
+
 ## 2026-10-15T22:43:54.000+08:00 | G8L-211 | RESULT 211-STAT Window A Web PR 已交付
 
 G8L-211: RESULT。來源修正 1 與 2 的 Web 範圍已交付；分支 fix/G8L-211-STAT-web，HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b 已推送並以 git ls-remote 核對。PR https://github.com/amadiz1988-boop/terminal-arpg/pull/185 對 main，最新讀回 open／merged=false／mergeable=true，base/main=4a80f91d3785059b9884115b3147eae95c5ec6b6。未 merge、未 rebase，保留起始基底 05ecaef9。
