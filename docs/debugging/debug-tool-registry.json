@@ -22,7 +22,7 @@
       "path": "scripts/test-g273-status-authority.mjs",
       "layers": ["API", "RECONCILE"],
       "covers": ["Actual api/state lean and full polling route replay", "AFK 4800ms/240ms and World Tree 5000ms conflicting-source regression", "Interest-independent runtime and supply phase projection"],
-      "command": "node --test scripts/test-g273-status-authority.mjs",
+      "command": "node scripts/test-g273-status-authority.mjs --json",
       "test": "node --test scripts/test-g273-status-authority.mjs",
       "limits": "Offline production route and projection functions with read-only transport doubles. No SQL, Dashboard startup, real timers, Native execution, Browser or Production proof.",
       "gapIds": ["GAP-G273-STATUS-AUTHORITY"]

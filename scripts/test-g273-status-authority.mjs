@@ -4,7 +4,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
+
+// Registry diagnostic mode: bounded, offline and hidden on Windows.
+if (process.argv.includes('--json')) {
+  const run = spawnSync(process.execPath,
+    ['--test', '--test-reporter=tap', fileURLToPath(import.meta.url)],
+    { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 128 * 1024 });
+  const passed = run.status === 0;
+  const count = (name) => Number(new RegExp(`# ${name} (\\d+)`).exec(run.stdout ?? '')?.[1] ?? 0);
+  console.log(JSON.stringify({ result: passed ? 'PASS' : 'FAIL',
+    firstBrokenLayer: passed ? null : 'RECONCILE',
+    tests: count('tests'), passed: count('pass'), failed: count('fail'),
+    scope: 'OFFLINE_ROUTE_REPLAY', realTimingMeasured: false }));
+  process.exit(passed ? 0 : 1);
+}
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const dashboard = read('ops/ro-stack/dashboard.mjs');
