@@ -1,3 +1,8 @@
+## 2026-10-15T10:37:00+08:00 START G8L-203 紙娃娃三個 bug：二轉仍顯示初心者、尺寸不一致、寵物顯示關閉仍顯示
+- 專案管家 10:21 決定：自動放大到能看到完整角色。解讀：統一整數倍率，至少 3 倍，取 min(4, 框內放得下的最大整數倍)；若放不下 3 倍會另行回報。照 RO 原版行為，不新增內容。
+- Branch: fix/G8L-203-paper-doll（repo terminal-arpg），from origin/main。Work on E:\codex-task-data\g203-run。Runner: Grok Bot executor subagent（Grok Bot, default effort）。Worker: claude-opus-5-5 medium（UI）。Review: fresh-context claude-sonnet-5-5 medium。Claude 窗口上限 5，啟動前已點數。
+- 停在 READY_TO_MERGE，不合併、不部署。
+
 ## 2026-10-15T10:35:00+08:00 START G8L-187 測試帳號 GM 補缺（任意技能施放、寄信），ghost-island-rathena，停在 READY_TO_MERGE，部署排在轉蛋之後
 - 唯讀查核結論：G8L-232（Native #18，merge 658aa2a5，2026-10-15 04:19 +08:00）已讓 is_test=1 呼叫在單次指令內以 group 99 執行自身範圍 GM，涵蓋大部分 G8L-187 需求，但不是全部：src/map/test_fixture_atcommand.hpp 的拒絕清單仍擋 useskill（任意技能施放），rAthena 也沒有寄信的 atcommand（send 為封包指令且被拒），寄信能力不存在。所以不是重複工作，只補缺口。
 - 範圍：只補 is_test=1 測試帳號、只作用於自己角色的任意技能施放與寄信；一般玩家權限、login.group_id、rAthena groups 設定不變。
