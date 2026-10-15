@@ -1,3 +1,16 @@
+## 2026-10-15T10:16:49+08:00 RESULT G8L-207 STOPPED (duplicate of Codex Native PR #25). This run pushed nothing and opened no PR.
+- Branch: fix/G8L-207-teleport-split (repo ghost-island-rathena), checked out detached at eade537d in E:\codex-task-data\g207-run\wt. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium.
+- Stopped at 10:00+08:00 after finding Draft PR #25 (fix/G8L-207-teleport-durable-ack, head 16eb6c7d, normal merge of eade537d onto main 975aaf43) owned by Codex. My build and review runs were killed and never held native-build.lock.
+- Offline verification notes on eade537d (diff ae20cb6~1..eade537, 19 files +524/-83):
+  - No correctness defect found.
+  - Passed: test-teleport-map-attach 7/0, test-authority-read 9 scenarios, test-g108-source-encoding 18, test-stuck-farm-switch 19/0, cr3-direct 7 cases.
+  - g138_cash_version exited 0 but printed OPEN_CASH_MUTATION_DURABILITY_CUT (not investigated).
+  - g138_cash_fence and g138_baseline_delta failed with FileNotFoundError on candidate-protocol.hpp.
+  - The DB-backed atomic-save tests were not run (no web root and no isolated MariaDB).
+  - Not compiled: the lock was held by another owner.
+- Risks for the Native owner: V2 is permanent with no legacy fallback; migrated characters reject legacy saves; the char_pa_atomic_init return value is unchecked; legacy ACCEPTED rows with no receipt block teleports as PA_LEGACY_CONFIRM_UNKNOWN.
+- Handoff: Codex #25 continues. Nothing for this run to clean up remotely.
+
 ## 2026-10-15T10:16:49+08:00 MERGE RESULT G8L-129 Web PR #113 (terminal-arpg) MERGED by 專案管家 via connector. Head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d, merge commit abcd4556. Merge order: #114 5ffb9d51, #115 87c654de, #113 abcd4556; main is now abcd4556.
 - Branch: fix/G8L-129-admin-token-throttle. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Closes the MERGE START at 10:14:29+08:00. No deploy.
