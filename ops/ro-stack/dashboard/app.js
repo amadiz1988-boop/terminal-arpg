@@ -5395,6 +5395,7 @@ function applyLivePosition(position) {
   if (Number.isFinite(Number(position.statusIntervalMs)))
     merged.statusIntervalMs = Number(position.statusIntervalMs);
   if (lastState) lastState = { ...lastState, derived: merged };
+  stateDeltaClient?.adoptPosition(position);
   renderMinimap(merged, { combatObserved });
 }
 async function pollLivePosition() {

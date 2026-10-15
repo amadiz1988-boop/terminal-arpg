@@ -237,6 +237,41 @@ test('r8 fix8b interleaved: a read older than the displayed sample, and a full m
   }
   assert.deepEqual([c.lastState.character.hp, c.lastState.derived.sp, c.lastState.derived.playerX, c.lastState.derived.map], [43, 2, 93, 'town']);
 });
+function eventsPositionFixture() {
+  const h = positionFixture(), c = h.c;
+  Object.assign(c, { ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE' },
+    eventPollActive: false, eventPollRestartRequested: false, nativeLogGeneration: 1, eventPollFailures: 0, combatStreamActive: false,
+    eventApiUrl: () => '/api/events', eventPollInterval: () => 1000, eventTimer: null, POLL_RETRY_MAX_MS: 30000 });
+  for (const name of ['updateNativeLogMap', 'renderNativeCombatDelta', 'renderNativeLogFreshness', 'renderEventDelta', 'renderGameplayLogDelta', 'setCharacterHeader', 'renderJobChange', 'renderTaskActionLog']) c[name] = () => {};
+  load(c, 'function mergeCombatLive', 'async function recoverCombatStream');
+  load(c, 'async function pollEvents()', 'function setCharacterHeader');
+  return h;
+}
+test('r9 S2 a later events/live response never restores an older cached position', async () => {
+  const h = eventsPositionFixture(), c = h.c, client = h.client;
+  client.handle('full', full(1, { map: 'field', x: 1, y: 1, hp: [10, 100] }));
+  let pending = vm.runInContext('pollLivePosition()', c);
+  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 2000 });
+  await pending;
+  client.handle('delta', delta(2, { hp: [20, 100] }));
+  // events read started after the adopted position, newer sample
+  pending = vm.runInContext('pollEvents()', c);
+  h.resolve({ interest: 'COMBAT_PAGE', lines: [], live: { map: 'field', playerX: 11, playerY: 21, updatedAt: 2100, hp: 20 } });
+  await pending;
+  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp], [11, 21, 20]);
+  // events read already in flight when a newer position is adopted: its older sample must not win
+  const resolvers = [];
+  c.api = () => new Promise(resolve => { resolvers.push(resolve); });
+  pending = vm.runInContext('pollEvents()', c);
+  const read = vm.runInContext('pollLivePosition()', c);
+  resolvers[1]({ available: true, map: 'field', x: 30, y: 40, updatedAt: 3000 });
+  await read;
+  assert.equal(c.lastState.derived.playerX, 30);
+  resolvers[0]({ interest: 'COMBAT_PAGE', lines: [], live: { map: 'field', playerX: 11, playerY: 21, updatedAt: 2100, hp: 20 } });
+  await pending;
+  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY], [30, 40]);
+  assert.equal(c.lastState.character.hp, 20);
+});
 test('r8 B-F3 gone then flag-off returns the viewer to legacy API loading', async () => {
   let now = 100000;
   const b = brokerFixture({ clock: () => now });
