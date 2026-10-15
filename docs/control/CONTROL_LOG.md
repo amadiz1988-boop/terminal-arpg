@@ -1,3 +1,13 @@
+## 2026-10-15T15:31:07+08:00 DEPLOY START G8L-117 G8L117-afk-log-20261015-A：#151＋#153 掛機 LOG 背景與字色，靜態單項（不重啟、不動 DB）
+- 前置：control-log 最新 DEPLOY 為 G8L-258 15:30:17 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK。專案管家核准（使用者常設授權）。
+- 清單（2 檔，修改；兩檔一組、一起換一起回）：
+  1. C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\game-glass.css：原因 = 浮字層排除出煙燻背景（LOG 恢復單層半透明）＋提亮 .event 字色與 text-shadow；主題漸層右緣維持 38%/35%（#151 改 70%、#153 改回，淨零）。載入：index.html link，靜態檔。
+  2. 同目錄 index.html：原因 = 只改 game-glass.css cache-bust（glass-g111-mobile-v2-g236-v3 → glass-g111-mobile-v2-g236-v3-g117r38），其他行不動。
+  #151／#153 改的另一檔 tests/ops/afk-log-glass.test.ts 為測試，不部署。
+- 來源：Web main 6cbd68d1（#151 c7a2f497 head 65c6c9e9、#153 head d2ad4b32）。正式機 game-glass.css 與 main 不同（正式為 glass-g111-mobile-v2-g236-v3 版，SHA256 5637E020FC3F…），依規則以兩個 PR 的 game-glass.css diff patch 套到正式現檔（git apply 乾淨，+11/−1，LF 保持），新檔 SHA256 C824F8288520…；index.html 正式 A2FB907CFB4A… → 新 1BFC20467B11…（1 行）。正式現檔與 https://play.g8land.com 實際送出內容 SHA 一致。
+- 備份：E:\codex-task-data\deploys\G8L117-afk-log-20261015-A\prev\ops\ro-stack\dashboard\{game-glass.css,index.html}。
+- 在線確認只看 3307/6901/6122/5122/8788 監聽與程序，不連 DB、不打 /api/health。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:30:17+08:00 DEPLOY RESULT G8L-258 G8L258-onboard-autoenter-20261015-A：成功（#152 enterGame，僅前端 app.js）
 
 - 檔案：ops/ro-stack/dashboard/app.js（prod 現版 + #152 diff patch，3 hunks 乾淨套用，node --check 通過）
