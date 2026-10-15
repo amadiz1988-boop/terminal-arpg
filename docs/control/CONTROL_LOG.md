@@ -1,3 +1,6 @@
+## 2026-10-15T23:07:25.316+08:00 | G8L-203 | MERGE RESULT Web PR #182 MERGED f67f9352
+- main f67f935275100d9b2e4f038fe272216970a36812 (merge of head caaeb0b8 onto c8a8ac37) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #182 after this RESULT.
+
 ## 2026-10-15T23:06:46.000+08:00 | G8L-203 | MERGE START Web PR #182 head caaeb0b8 (paperdoll prod port)
 - Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (PRODWRITE G8L171-dbwrite-20261015-I RESULT 23:01, #183 MERGE RESULT c8a8ac37 23:05). main c8a8ac37.
 - CI substitute (專案管家 22:52): GitHub hosted CI does not run (billing limit; jobs end with 0 steps, PR run 38753349369). Local tests replace CI: paperdoll 73/73, Vitest 305/305, lint/structure PASS; Sonnet claude-sonnet-5-5 medium CLEAN (session dcbfe384). PR mergeable=true, no conflicts with main.
