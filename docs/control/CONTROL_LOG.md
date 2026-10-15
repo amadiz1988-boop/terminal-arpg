@@ -1,3 +1,10 @@
+## 2026-10-16 07:58:49 (UTC+8) G8L-112 DEPLOY RESULT itemC ops/ro-stack/dashboard/voice-message-contract.mjs (main b35d0efd) - PASS (START 16663d64)
+
+- Prod file is now F9C8C1D6, the same as stage. Backup 75E2F9FE is in deployC\backup.
+- restart-dashboard.ps1 ran detached at 07:58:32. Old pid 3440 got a graceful signal and exited; new UDP 39111 owner is node pid 43196.
+- Checks: /api/health 200, state-sse-rollout enabled=true.
+- Voice functional test goes in the final RESULT.
+
 ## 2026-10-16 07:58:12 (UTC+8) G8L-112 DEPLOY START itemC ops/ro-stack/dashboard/voice-message-contract.mjs from main b35d0efd (+ restart-dashboard)
 
 Whole file from main (stage F9C8C1D6); backup of only this prod file (75E2F9FE) in deployC\backup. Turns on VOICE_NATIVE_LIVE_VERIFIED. itemB RESULT is posted. No open G8L-211 DEPLOY START. Detached restart-dashboard.ps1. Checks: health 200, UDP 39111, rollout flag. Rollback: restore the backup and restart the dashboard.
