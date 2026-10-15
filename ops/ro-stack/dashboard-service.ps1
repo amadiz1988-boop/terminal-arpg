@@ -72,6 +72,14 @@ function Get-SupervisorProcess {
   $state=Read-State $supervisorPath
   return Get-OwnedProcess $state.pid $state.processStartTicks 'powershell' $servicePath
 }
+function Remove-OldDashboardLogs {
+  foreach($kind in @('out','err','stdin')){
+    Get-ChildItem -LiteralPath $runtime -Filter "*.$kind.log" -File -ErrorAction SilentlyContinue|
+      Sort-Object Name -Descending|Select-Object -Skip 20|ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+      }
+  }
+}
 
 if($Action -eq 'stop'){
   $supervisor=Get-SupervisorProcess
@@ -188,21 +196,39 @@ if($Action -eq 'supervise'){
   }while((Get-Date) -lt $deadline)
   if($desired.id -ne $SupervisorId -or [int]$desired.pid -ne $PID){exit 1}
   $child=Get-DashboardProcess
+  $childStartedAt=Get-Date
+  $restartDelay=1
+  $retryNeeded=$false
   try{
     while((Read-State $supervisorPath).id -eq $SupervisorId){
       try{
         if(-not $child -or $child.HasExited){
-          if($child){Write-Audit 'child_exit' "pid=$($child.Id) exit=$($child.ExitCode)"}
-          $child=Start-DashboardChild
+          if($child){
+            Write-Audit 'child_exit' "pid=$($child.Id) exit=$($child.ExitCode)"
+            if(((Get-Date)-$childStartedAt).TotalSeconds -ge 60){$restartDelay=1}
+            $child=$null
+            $retryNeeded=$true
+          }
+          if($retryNeeded){
+            # Stay responsive to stop/handoff even at the 60-second cap.
+            for($waited=0;$waited -lt $restartDelay -and (Read-State $supervisorPath).id -eq $SupervisorId;$waited++){Start-Sleep -Seconds 1}
+            $restartDelay=[Math]::Min(60,$restartDelay*2)
+            if((Read-State $supervisorPath).id -ne $SupervisorId){break}
+          }
+          try{$child=Start-DashboardChild}finally{Remove-OldDashboardLogs}
+          # Redirected Process objects can lose their timing properties on exit.
+          $childStartedAt=Get-Date
+          $retryNeeded=$false
         }
         [void]$child.WaitForExit(1000)
-        if($child.HasExited){Start-Sleep -Seconds 1}
-      }catch{Write-Audit 'supervisor_retry' 'reason=child_launch';Start-Sleep -Seconds 1}
+      }catch{Write-Audit 'supervisor_retry' 'reason=child_launch';$retryNeeded=$true}
     }
   }finally{
-    $owned=if($child){Get-OwnedProcess $child.Id $child.StartTime.ToUniversalTime().Ticks 'node' $scriptPath}else{$null}
-    if($owned){Stop-Process -Id $owned.Id -Force -ErrorAction SilentlyContinue}
-    if((Read-State $statePath).pid -eq $child.Id){Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue}
+    if((Read-State $supervisorPath).id -eq $SupervisorId -or -not(Test-Path -LiteralPath $supervisorPath)){
+      $owned=if($child){Get-OwnedProcess $child.Id $child.StartTime.ToUniversalTime().Ticks 'node' $scriptPath}else{$null}
+      if($owned){Stop-Process -Id $owned.Id -Force -ErrorAction SilentlyContinue}
+      if((Read-State $statePath).pid -eq $child.Id){Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue}
+    }
     Write-Audit 'supervisor_stop' "pid=$PID"
   }
   exit 0

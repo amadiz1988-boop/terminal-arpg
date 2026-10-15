@@ -27,6 +27,99 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   if(Get-OwnedProcess 778 $ticks 'node' $entry){throw 'MISSING_PROCESS_ACCEPTED'}
   Write-Output 'PROCESS_IDENTITY=PASS cases=9 mocked_processes=YES'
 }
+& {
+  $source=[IO.File]::ReadAllText((Join-Path $sourceRoot 'ops\ro-stack\dashboard-service.ps1'))
+  $start=$source.IndexOf('  $child=Get-DashboardProcess')
+  $end=$source.IndexOf('  exit 0',$start)
+  if($start -lt 0 -or $end -le $start){throw 'SUPERVISOR_LOOP_NOT_FOUND'}
+  $loop=[scriptblock]::Create($source.Substring($start,$end-$start))
+  $tokens=$null;$errors=$null
+  $ast=[Management.Automation.Language.Parser]::ParseInput($loop.ToString(),[ref]$tokens,[ref]$errors)
+  $cleanup=$ast.Find({param($node) $node -is [Management.Automation.Language.TryStatementAst] -and $null -ne $node.Finally},$true).Finally
+  $finish=[scriptblock]::Create($cleanup.Extent.Text.Trim().Substring(1,$cleanup.Extent.Text.Trim().Length-2))
+  $SupervisorId='owner';$supervisorPath='fixture-supervisor';$statePath='fixture-state';$scriptPath='fixture-dashboard'
+  function Assert-Case([bool]$value,[string]$message){if(-not $value){throw $message}}
+  function Read-State($path){if($path -eq $supervisorPath){$model.Reads++;if($model.Reads -gt 2000){$model.Desired=@{id='fixture-limit'}};return $model.Desired};return @{pid=777}}
+  function Test-Path {param($LiteralPath);return $model.Exists}
+  function Get-Date {return $model.Now}
+  function Write-Audit {param($event,$detail)}
+  function Get-DashboardProcess {return $null}
+  function Get-OwnedProcess {param($processId,$startTicks,$name,$entry);return $child}
+  function Stop-Process {param($Id,[switch]$Force,$ErrorAction);$model.Stops++}
+  function Remove-Item {param($LiteralPath,[switch]$Force,$ErrorAction);$model.Removes++}
+  function Remove-OldDashboardLogs {$model.Prunes++}
+  function Start-Sleep {
+    param([int]$Seconds,[int]$Milliseconds)
+    $model.Now=$model.Now.AddSeconds($Seconds).AddMilliseconds($Milliseconds)
+    if($model.HandoffDuringSleep){$model.Desired=@{id='successor'}}
+  }
+  function Start-DashboardChild {
+    $model.Starts.Add($model.Now)
+    $attempt=$model.Starts.Count
+    if($attempt -gt 12){$model.Desired=@{id='successor'};throw 'FIXTURE_LOOP_UNBOUNDED'}
+    if($attempt -gt $model.Lives.Count){$model.Desired=@{id='successor'};return $null}
+    if($model.FailLaunch){throw 'FIXTURE_LAUNCH_FAILED'}
+    $process=[pscustomobject]@{Id=777;StartTime=$model.Now;HasExited=$false;ExitCode=1;ExitTime=$model.Now.AddSeconds($model.Lives[$attempt-1])}
+    $process|Add-Member -MemberType ScriptMethod -Name WaitForExit -Value {
+      param($timeout)
+      $model.Now=$this.ExitTime;$this.HasExited=$true
+      $this.StartTime=$null;$this.ExitTime=$null;return $true
+    }
+    return $process
+  }
+  $cases=@(
+    @{Name='growth-cap';Lives=@(0,0,0,0,0,0,0,0);Delays=@(1,2,4,8,16,32,60,60)},
+    @{Name='uptime-reset';Lives=@(0,0,59.999,60,0,61,0);Delays=@(1,2,4,1,2,1,2)},
+    @{Name='launch-failure';Lives=@(0,0,0,0,0,0,0,0);Delays=@(1,2,4,8,16,32,60,60);FailLaunch=$true}
+  )
+  foreach($case in $cases){
+    $model=@{Now=[DateTime]::UtcNow;Desired=@{id=$SupervisorId};Exists=$true;Starts=(New-Object 'Collections.Generic.List[DateTime]');Lives=$case.Lives;FailLaunch=$case.FailLaunch;Stops=0;Removes=0;Prunes=0}
+    & $loop
+    Assert-Case ($model.Starts.Count -eq $case.Lives.Count+1) ($case.Name+':attempt-count')
+    for($i=0;$i -lt $case.Delays.Count;$i++){
+      $uptime=if($case.FailLaunch){0}else{$case.Lives[$i]}
+      $actual=($model.Starts[$i+1]-$model.Starts[$i]).TotalSeconds-$uptime
+      Assert-Case ([Math]::Abs($actual-$case.Delays[$i]) -lt 0.0001) ($case.Name+':delay-'+$i+'='+$actual)
+    }
+    Assert-Case ($model.Prunes -eq $model.Starts.Count) ($case.Name+':prune-every-attempt')
+  }
+  $model=@{Now=[DateTime]::UtcNow;Desired=@{id=$SupervisorId};Exists=$true;Starts=(New-Object 'Collections.Generic.List[DateTime]');Lives=@(0);Stops=0;Removes=0;Prunes=0;HandoffDuringSleep=$true}
+  & $loop
+  Assert-Case ($model.Starts.Count -eq 1 -and $model.Stops -eq 0 -and $model.Removes -eq 0) 'BACKOFF_HANDOFF_RELAUNCHED_OR_STOPPED_CHILD'
+  Write-Output 'SUPERVISOR_BACKOFF=PASS growth=1,2,4,8,16,32,60,60 reset_boundary=59.999/60/61 launch_failures=PASS handoff_interrupt=PASS mocked_clock=YES'
+  foreach($case in @(
+    @{Name='owner';Desired=@{id=$SupervisorId};Exists=$true;Expected=1},
+    @{Name='removed';Desired=$null;Exists=$false;Expected=1},
+    @{Name='successor';Desired=@{id='successor'};Exists=$true;Expected=0},
+    @{Name='unreadable';Desired=$null;Exists=$true;Expected=0}
+  )){
+    $model=@{Desired=$case.Desired;Exists=$case.Exists;Stops=0;Removes=0}
+    $child=[pscustomobject]@{Id=777;StartTime=[DateTime]::UtcNow}
+    & $finish
+    Assert-Case ($model.Stops -eq $case.Expected -and $model.Removes -eq $case.Expected) ('CLEANUP_OWNERSHIP_FAILED:'+ $case.Name)
+  }
+  Write-Output 'SUPERVISOR_CLEANUP_GUARD=PASS cases=4 mocked_processes=YES'
+}
+& {
+  $tokens=$null;$errors=$null
+  $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $sourceRoot 'ops\ro-stack\dashboard-service.ps1'),[ref]$tokens,[ref]$errors)
+  $definition=$ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Remove-OldDashboardLogs'},$true)
+  if(-not $definition){throw 'LOG_PRUNING_NOT_FOUND'}
+  Invoke-Expression $definition.Extent.Text
+  $runtime='fixture-runtime';$files=@();$removed=New-Object 'Collections.Generic.List[string]'
+  foreach($kind in @('out','err','stdin')){foreach($i in 1..25){$files+=[pscustomobject]@{Name=('{0:D3}.{1}.log' -f $i,$kind);FullName=('{0}/{1:D3}.{2}.log' -f $runtime,$i,$kind)}}}
+  $files+=[pscustomobject]@{Name='lifecycle-audit.log';FullName="$runtime/lifecycle-audit.log"}
+  function Get-ChildItem {param($LiteralPath,$Filter,[switch]$File,$ErrorAction);if($LiteralPath -ne $runtime -or -not $File){throw 'PRUNE_SCOPE_CHANGED'};return $files|Where-Object{$_.Name -like $Filter}}
+  function Remove-Item {param($LiteralPath,[switch]$Force,$ErrorAction);$removed.Add($LiteralPath)}
+  Remove-OldDashboardLogs
+  if($removed.Count -ne 15){throw 'LOG_RETENTION_COUNT_FAILED'}
+  foreach($kind in @('out','err','stdin')){foreach($i in 1..25){
+    if($removed.Contains(('{0}/{1:D3}.{2}.log' -f $runtime,$i,$kind)) -ne ($i -le 5)){throw 'LOG_RETENTION_ORDER_FAILED'}
+  }}
+  $files=@();Remove-OldDashboardLogs
+  if($removed.Count -ne 15){throw 'EMPTY_LOG_PRUNE_FAILED'}
+  Write-Output 'DASHBOARD_LOG_RETENTION=PASS newest_per_kind=20 removed=15 unrelated=preserved empty=PASS mocked_files=YES'
+}
 if(-not $Execute){Write-Output 'DRY_RUN: local fixture only; use -Execute to launch and stop owned test processes.';exit 0}
 if(-not $EvidenceRoot){$EvidenceRoot=Join-Path (Split-Path $sourceRoot -Parent) ('acceptance-'+[guid]::NewGuid().ToString('N'))}
 $EvidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
