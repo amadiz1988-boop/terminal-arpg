@@ -24,7 +24,10 @@ export function openAuction(tab = 'market') {
 // G8L-112: the main-screen Mail tab is the standalone mail panel (mail-panel.mjs); it never opens the auction page.
 // ServiceEntrySession owns receipt, controller/readback and complete-media gates.
 // A same-Hub pending mount remains inert until its activation callback is called.
-registerServiceEntry('AUCTION', {preview:true, mount({host, snapshot, pending, isCurrent}) {
+let auctionHost = null;
+// Same close contract as the sibling services: clear the inert pending surface when the session leaves.
+registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, pending, isCurrent}) {
+  auctionHost = host;
   const activate = current => {
     if (!isCurrent()) return;
     if (!current?.available || !current.consistent || current.map !== 'g8l_hub' ||

@@ -25,7 +25,12 @@ function fixture() {
 test('auction card has no auction-only click pre-gate',()=>{
  assert.ok(!shell.includes('stopImmediatePropagation'));assert.ok(!/addEventListener\('click'[^\n]*true\)/.test(shell));
  assert.ok(!shell.includes('world-tree-return'));assert.ok(!shell.includes('auction-entry-flow'));
- assert.ok(!shell.includes('???????????'));
+ // The removed auction-only gate showed this refusal text; it must not come back.
+ assert.ok(!shell.includes('\u8acb\u5148\u5230\u4e16\u754c\u6a39'));
+ assert.ok(!/ownership|getControllerState|controller\.liveStatus/.test(shell));
+});
+test('auction registration has a close callback that clears its surface',()=>{
+ assert.match(shell,/registerServiceEntry\('AUCTION', \{preview:true, close\(\) \{ if \(auctionHost\) auctionHost\.textContent = '';/);
 });
 test('auction registers through the shared service entry with the g8l_hub AUCTION mount check',()=>{
  assert.match(shell,/import \{registerServiceEntry\} from '\.\/service-entry\.mjs'/);

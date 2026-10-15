@@ -59,7 +59,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   }
   async function act(fn, done) {
     try { await fn(); await client.refresh().catch(() => {}); model = mailListModel(auctionProjection(client.raw)); if (done) done(); }
-    catch (error) { say(mailMessage(error.message)); return; }
+    catch (error) { status = mailMessage(error.message); render(); return; }
     render(); say(status);
   }
   function toolbar() {
