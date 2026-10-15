@@ -1,3 +1,7 @@
+## 2026-10-15T20:57:27.981+08:00 | G8L-171 | MERGE RESULT Web PR #173 MERGED 47083fb9
+- G8L-171: MERGE RESULT. Closes MERGE START clog 622b85ce. Web PR #173 head d4326e19 merged by 專案管家; main = 47083fb9736530c7ddfd2717381bba820d621615. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:57:27.981+08:00.
+- Changed files: docs/research/gacha-web-transaction-v1.md, ops/ro-stack/dashboard/poc/gacha-v1/app.js (runtime, static browser file), scripts/test-gacha-transaction.mjs. Deploy follows as single item (app.js only).
+
 ## 2026-10-15T20:56:51.1383895+08:00 | G8L-211 | START g211b-native-run G8L-211-B
 
 G8L-211: START g211b-native-run G8L-211-B. Native latency fix under G8L-211 as 211-B per 專案管家 20:52. (1) After start_farm/stop_farm confirm call export_runtime_live_status(runtime, true) so persistent_agent_live_status updates immediately. (3) Emit PA_RESULT_V1 command-done to result wake port so dashboard SSE reloads at once (match receiver already on main via PR #19 a4463b34). (2) WAKE_PORT NOT this run — set after combo deploy. Fresh worktree from Native origin/main (NOT g232); branch fix/G8L-211-B-live-status-push; own PR. Joins combo after Native #45; if combo ready first, combo deploys without 211-B. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no restart, no DB write.
