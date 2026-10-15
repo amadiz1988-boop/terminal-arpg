@@ -1,3 +1,6 @@
+## 2026-10-15T17:00:33+08:00 | G8L-272 | NOTE 補記推送／開 PR 與審查（未先寫 PUSH START）
+補記（不改舊條目），專案管家指出 #165 推送前未寫 PUSH START，屬本窗疏漏。依序：(1) 實作 claude-sonnet-5-5 medium（隱藏窗，exit 0）：根因 G8L-242 PR #126（79ad7b27）在 dashboard.mjs getOwnershipCommand 與 queueOwnershipCommand 間新增 function buildAgentCommandInsertSql，測試 vm 擷取片段因此 SyntaxError；只改 scripts/test-service-entry-web.mjs 擷取終點（+1/-1），斷言不變；56/0、glass contract 9/0。(2) fresh context claude-sonnet-5-5 medium 審查（提示含禁讀正式機目錄、禁 3307／8788／/api/health）VERDICT APPROVE。(3) 約 16:53 +08:00 commit 9ad245b7 推送分支 fix/G8L-272-service-entry-web-snippet（只推本分支一次，未推 main、未 force），經 GitHub connector 開 Web PR #165。MERGE START 待 G8L-229 進行中合併（16:50:05 MERGE START）收斂後再寫。
+
 ## 2026-10-15T17:00:28+08:00 NOTE G8L-269 補記：PR #164 推送前漏寫 PUSH START
 - 分支 fix/G8L-269-theme-bg-optionA 於 16:56 推送（head 43d0d95b，非 main、非 force push），並開 PR #164，但推送前沒有先寫 PUSH START。此筆為事後補記，不改舊紀錄。內容：game-glass.css 主題圖區塊改為方案 A（套用全部主題），index.html 快取參數加 -g269a，同步更新 3 個測試。
 
