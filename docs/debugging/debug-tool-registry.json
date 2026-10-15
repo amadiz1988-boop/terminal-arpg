@@ -126,8 +126,8 @@
       "layers": ["COMMAND_DISPATCH", "NATIVE_RECEIVE"],
       "covers": ["Loopback wake, lost packet, closed or disabled port wall-clock p50/p95/max", "PA fallback interval and idle dispatcher/CPU observations"],
       "command": "node scripts/measure-pa-command-wakeup.mjs <harness.exe> <result.json> 500",
-      "test": "node scripts/test-pa-command-wakeup.mjs; Native tools/pa-command-wake/build.ps1 self-test",
-      "limits": "Actual UDP and rAthena socket/timer with shared PA polling policy. DB, command pickup, revision CAS and stat execution are simulated. No live DB, Player or Production evidence. Native harness exits within 90 seconds and is stopped through its own STOP message."
+      "test": "node scripts/test-pa-command-wakeup.mjs",
+      "limits": "Actual UDP and rAthena socket/timer with shared PA polling policy. DB, command pickup, revision CAS and stat execution are simulated. No live DB, Player or Production evidence. Native harness exits within 60 seconds plus 90 effective fallback intervals and is stopped through its own STOP message. Native build is a separate repository entry: https://github.com/amadiz1988-boop/ghost-island-rathena/blob/main/tools/pa-command-wake/build.ps1 (not a terminal-arpg command)."
     },
     {
       "id": "g8l227-service-entry-regression",
@@ -159,6 +159,16 @@
       "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-restart-map.ps1",
       "limits": "GUID Temp fixture only; all task/process/network commands mocked, five-second writer bound, 60ms negative readiness, one-second positive readiness and restart failure cases. Measurements are mock wall time, not real Windows scheduling, Ctrl+C, rAthena loading, DB connectivity or Production downtime acceptance.",
       "gapIds": ["GAP-G217-MAP-RESTART-READINESS"]
+    },
+    {
+      "id": "g231-map-tcp-performance",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Real PID-owned IPv4 and IPv6 TCP table decoding, port filtering and dual-mode socket comparison with NetTCPIP", "Pinned c51ba1cc ready function versus candidate Stopwatch A/B on already-connected local fixture sockets"],
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ops/ro-stack/tests/test-map-tcp-table.ps1",
+      "limits": "Only ephemeral local TCP fixtures, mock process identity and temporary log; no map/task/runtime/DB mutation. Cold compilation recorded separately. Already-connected readiness latency is not stop-to-ready or Production downtime acceptance."
     },
     {
       "id": "g8l169-gacha-predispatch-close",
@@ -299,8 +309,7 @@
     {
       "id": "hunt-skill516-source-config-v1",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-recovery-build.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-skill516-config.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -310,8 +319,8 @@
         "Finite seal effective config adoption and rollback preserving approved516",
         "Original595 Native import provenance retained after tool checkpoint"
       ],
-      "command": "node --test --test-name-pattern=\"skill516\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
-      "test": "node --test --test-name-pattern=\"retained595 metadata\" ops/ro-stack/tests/test-krm-recovery-build.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Exact skill516 source amendment for this FINALIZED predecessor and Native e783 APPLY only; offline tests and read-only proof do not grant Production or Browser PASS."
     },
     {
@@ -402,8 +411,7 @@
     {
       "id": "krm-composite-predecessor-current-v2",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-composite-predecessor.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -414,7 +422,7 @@
         "Active failure successor, forged marker, sealed lineage and same/newer fence rejection"
       ],
       "command": "precheckCompositePredecessor(root, [], { details: true, releaseData }) from the registered current source path; read-only actual entry",
-      "test": "node --test --test-name-pattern=\"f34|historical failed closure|HUNT direct failed control|HUNT direct consecutive failed\" ops/ro-stack/tests/test-krm-composite-predecessor.mjs",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Read-only Production precheck and isolated fixture only. Source publication and deployment require exact separate adoption. Historical lower fence requires finalized owner/receipt/bundle/baseline proof; legacy 89-92 entry remains historical.",
       "gapIds": [
         "GAP-G114-F33-HISTORICAL-CLOSURE-CONSUMER"
@@ -423,8 +431,7 @@
     {
       "id": "krm-file-metadata-monitor",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-accelerator-hardening.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-live-state-collector.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -433,8 +440,8 @@
         "Exact deploymentMonitor export; FILE_METADATA_ONLY state/lease/pending and guarded receipt projection",
         "Import without Acorn; actual runtimeClosure still requires admitted Acorn parser"
       ],
-      "command": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
-      "test": "node --test --test-name-pattern=\"^(P1 Acorn|runtimeClosure parser|monitor )\" ops/ro-stack/tests/test-krm-accelerator-hardening.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "SOURCE_AND_ISOLATED_METADATA_FIXTURE only; deploymentMonitor requires runDirectories=[]; NO_FULL_COLLECTOR/runtime/DB/secrets; actual parser tests use existing admitted Acorn8.18.0 context; no G108 P1 invocation until separate PC source/pair ACK and one-attempt admission",
       "gapIds": [
         "GAP-G108-P1-ACORN-ENTRY"
@@ -443,8 +450,7 @@
     {
       "id": "g8l96-post-reboot-reconciliation",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -455,8 +461,8 @@
         "Existing detached Native lifecycle selection and fail-closed ProcDump/job proof",
         "Bounded G95 v2 post-reboot lifecycle: v2 lease guard, tracked stop, detached restart, sentinel ProcDump wait, NO_JOB Dashboard caller-job start, counted attempts"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-post-reboot-lifecycle.ps1",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Isolated fixtures and offline command fixture only until PC paired exact SHA ACK and separate lifecycle authorization; live v2-post-reboot-preflight is read-only; KRM never attaches ProcDump itself",
       "gapIds": [
         "GAP-G8L96-POST-REBOOT-CONTINUATION"
@@ -465,8 +471,7 @@
     {
       "id": "g8l104-deployment-accelerator",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-rollover.mjs","ops/ro-stack/tests/test-krm-composite-predecessor.mjs","ops/ro-stack/tests/test-krm-rollover-binary-history.mjs","ops/ro-stack/tests/test-krm-accelerator-hardening.mjs","ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs","ops/ro-stack/tests/test-krm-session-runner.ps1","ops/ro-stack/tests/test-krm-seal-binding.mjs","ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs","ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs","ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs","ops/ro-stack/tests/test-krm-authority-adapter.mjs","ops/ro-stack/tests/test-krm-hub-package.mjs","ops/ro-stack/tests/test-krm-g145-failed-closure.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -486,11 +491,11 @@
         "APPLIED V2 same-owner forward successor: exact journal/stages/lease/current preimages, retained FINALIZED product, same lease ordered fence transfer, own-bound accepted-baseline adoption and new acceptance only",
         "Current V2 abort published tooling uses returned exact authority; current-workline isolated reverse proof preserves legacy proof/source gates"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs ops/ro-stack/tests/test-krm-rollover.mjs ops/ro-stack/tests/test-krm-composite-predecessor.mjs ops/ro-stack/tests/test-krm-rollover-binary-history.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-accelerator-hardening.mjs ops/ro-stack/tests/test-krm-post-reboot-reconciliation.mjs; powershell -NoProfile -File ops/ro-stack/tests/test-krm-session-runner.ps1; node --test --test-name-pattern=\"G106 SQL|G106 postapply\" ops/ro-stack/tests/test-krm-seal-binding.mjs; node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs; node --test --test-name-pattern=\"G106\" ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-g95-postapply-closure.mjs ops/ro-stack/tests/test-krm-g95-consumed-fence.mjs ops/ro-stack/tests/test-krm-g95-inherited-mp4.mjs",
-      "directAuctionTest": "node --test --test-concurrency=1 --test-name-pattern=auction ops/ro-stack/tests/test-krm-authority-adapter.mjs ops/ro-stack/tests/test-krm-hub-package.mjs",
-      "directAppliedForwardTest": "node --test --test-name-pattern=\"APPLIED forward\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
-      "directG145FailedClosureTest": "node --test --test-concurrency=1 ops/ro-stack/tests/test-krm-g145-failed-closure.mjs",
+      "command": "node --test ops/ro-stack/tests/test-krm-rollover-admission.mjs",
+      "test": "node --test --test-name-pattern=\"SQL|classification\" ops/ro-stack/tests/test-krm-abort.mjs",
+      "directAuctionTest": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "directAppliedForwardTest": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "directG145FailedClosureTest": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "directCurrentV2AbortTest": "node --test --test-concurrency=1 --test-name-pattern=\"Current V2 published abort guard\" ops/ro-stack/tests/test-krm-abort.mjs",
       "directCurrentV2AbortProof": "KRM_CURRENT_V2_ABORT_PROOF=<exact authorized proof output> node --test --test-concurrency=1 --test-name-pattern=\"Current V2 isolated rollback proof\" ops/ro-stack/tests/test-krm-abort.mjs; actual V2 reverse fixture and file restore with isolated Native/SQL/Git facts, current workline assigned before producer binding; no live authority or Production proof",
       "limits": "Source/isolated fixtures; live collector is read-only; only harmless source certification before paired canonical ACK; no product mutation or second journal",
@@ -501,8 +506,7 @@
     {
       "id": "krm-hub-package-admission",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-hub-package.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -512,8 +516,8 @@
         "Hash-bound Hub package and exact NPC allowlist planning with existing KRM validator",
         "Exact ordered G108 fifth G8L_HubJobChange / JOB_CHANGE / display identity, retaining accepted legacy three/four"
       ],
-      "command": "node --test --test-name-pattern=\"G106|G108\" ops/ro-stack/tests/test-krm-hub-package.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-hub-package.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Source/isolated temporary Hub fixtures only; no Production release admission, prepare, lease, runtime mutation or second executor",
       "gapIds": [
         "GAP-G8L106-KRM-HUB-CARD-SYNTH"
@@ -522,8 +526,7 @@
     {
       "id": "krm-bound-seal-producer",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-release-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -535,8 +538,8 @@
         "USER_PROVIDED_AUDIO only for existing public/ro/client/bgm flat MP3 paths",
         "Verified sealed context through V2 admission/apply handoff; exact command/card/job config profile and owned preimage plan; Native rollback execution remains uncertified"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
-      "test": "node --test ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "SOURCE_AND_OFFLINE_FIXTURE_ONLY; NO actual seal/Production/SQL/secrets; current-source admission and operation authority remain independently required",
       "gapIds": [
         "GAP-G108-V2-REAL-SEAL-BINDING"
@@ -545,8 +548,7 @@
     {
       "id": "hunt-config-hub",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -556,8 +558,8 @@
         "Configuration apply skips nine unchanged files; exact absent-key rollback bytes survive an interrupted write",
         "Native APPLY producer separates FINALIZED product from FAILED_CLOSED control and precheck binds the actual terminal revision"
       ],
-      "command": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
-      "test": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY|WebHuntSafetyEnabled|precheck selects unchanged\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "command": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs",
+      "test": "node --test --test-name-pattern=\"HUNT Hub|HUNT failed-control|HUNT Native APPLY|WebHuntSafetyEnabled|precheck selects unchanged\" ops/ro-stack/tests/test-krm-hunt-config-hub.mjs ops/ro-stack/tests/test-krm-hunt-scoped-build.mjs",
       "limits": "Config/source components and tiny isolated fixtures only. No runtime, SQL, live activation or Browser proof. Final Native B1 candidate, binary/config rollback, Dashboard restart and native failed-closure require their own exact acceptance.",
       "gapIds": [
         "GAP-G124-HUNT-CONFIG-HUB"
@@ -566,8 +568,7 @@
     {
       "id": "hunt-native-abort-closure",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-seal-binding.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-hunt-abort-closure.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -578,8 +579,8 @@
         "Foreign payload and proof rejection; closure never repeats Native or Web lifecycle",
         "HUNT producer overlay preimage hash representation; test-krm-overlay-preimage-case.mjs and actual readonly f26/f29 predecessor replay"
       ],
-      "command": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
-      "test": "node --test --test-name-pattern=\"HUNT recovery\" ops/ro-stack/tests/test-krm-seal-binding.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Actual PS1 file operations with isolated Native/SQL runtime facts. Live final candidate, rejected or incomplete abort recovery and Browser acceptance are not proven.",
       "gapIds": [
         "GAP-G124-NATIVE-ABORT-CLOSURE"
@@ -637,8 +638,7 @@
     {
       "id": "g106-dashboard-service-recovery",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-krm-g95-executor.mjs","ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/krm-web-only-executor.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -657,8 +657,8 @@
         "Opaque producer rejection and durable PID evidence; fresh real 600000ms monotonic drain; at-most-one launch and readonly reconciliation",
         "Real Node parent to PS5.1 file entry, durable pre-attempt failure and child output, exact CIM generation comparison, hash-bound admission-only continuation preserving previous records"
       ],
-      "command": "node --test ops/ro-stack/tests/test-krm-g95-executor.mjs ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
-      "test": "$env:G106_REAL_DRAIN='1'; node --test --test-name-pattern=\"G106 service full real\" ops/ro-stack/tests/test-krm-dashboard-stop-generation.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Source and isolated fixtures only until exact publication/admission/runtime authorization. Reconciliation tests start at consumed-start failure and require zero lifecycle callbacks. Full drain remains separate opt-in; no service launched by tests.",
       "gapIds": [
         "GAP-G106-INTERRUPTED-ROLLBACK-SERVICE"
@@ -687,8 +687,7 @@
     {
       "id": "g145-app-icon-source-policy",
       "status": "PARTIAL",
-      "unavailablePaths": ["ops/ro-stack/tests/test-app-icon-policy.mjs"],
-      "unavailableReason": "G8L-192 disposition c: these test files exist only on unmerged side branches and fail against current main, so they are not restored; commands below that name them cannot run until a valid test lands. See docs/debugging/G8L-192-path-audit.md",
+      "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
       "path": "ops/ro-stack/web-runtime-source-policy.mjs",
       "layers": [
         "DEPLOYMENT"
@@ -697,8 +696,8 @@
         "Exact three app-icon PNG source paths and existing manifest; adjacent assets and traversal rejection",
         "Five-file WEB_ONLY ADD metadata and unchanged deployment root guard"
       ],
-      "command": "node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
-      "test": "APP_ICON_SOURCE_ROOT=<exact-source-root> node --test ops/ro-stack/tests/test-app-icon-policy.mjs",
+      "command": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
+      "test": "UNAVAILABLE: G8L-192 tests did not land on main; see docs/debugging/G8L-192-path-audit.md",
       "limits": "Source component checks only. Proposal exercised with explicit loader against frozen T; not adopted tool, release, publication, anonymous resource, Browser or real phone acceptance."
     },
     {

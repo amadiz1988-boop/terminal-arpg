@@ -558,6 +558,7 @@ body:has(#game:not(.hidden)) {
   background: rgb(255 255 255 / 60%) !important;
 }
 
+/* G8L-203: this breakpoint is the phone layout; RoPaperdollFit.PHONE_QUERY mirrors it to pick the 1.7x paper-doll scale. */
 @media (max-width: 720px) {
   #game .ro-status-window .status-layout { grid-template-columns: 1fr; }
   #game .ro-equipment-window .ro-equipment-scale-content {
@@ -591,18 +592,14 @@ body:has(#game:not(.hidden)) {
   top: calc(82% - 92px);
   transform-origin: 50% 0;
 }
-#game .ro-equipment-window #paperdollStage::after {
-  content: '';
+/* G8L-203: ground shadow placed by RoPaperdollFit.applyFit under the scaled feet. */
+#game .ro-equipment-window .paperdoll-shadow {
   position: absolute;
-  left: 50%;
-  bottom: 18%;
-  width: 56px;
-  height: 14px;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(20 30 45 / 45%), rgb(20 30 45 / 0%));
-  transform: translateX(-50%);
   pointer-events: none;
 }
+#game .ro-equipment-window .showcase-fallback .paperdoll-shadow { display: none; }
 #game .ro-equipment-window .paperdoll-rotation-controls button {
   width: 32px !important;
   height: 32px !important;

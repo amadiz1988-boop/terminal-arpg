@@ -61,6 +61,39 @@ fixture 只有 GUID Temp 下的假 exe、state、log；程序、排程、network
 
 連線查詢語義：[Microsoft Get-NetTCPConnection](https://learn.microsoft.com/en-us/powershell/module/nettcpip/get-nettcpconnection?view=windowsserver2025-ps)，以State、OwningProcess與RemotePort取目前TCP連線；fixture只證明判定邏輯，實機查詢延遲與停機需另驗。
 
+## G8L-231 重啟探測效能修正
+
+交接實測停止指令至 ready 30.7056101 秒、舊 PID 結束至 launcher MAP_READY
+32.715064 秒；receipt 的 offline_seconds 27.9805668 秒使用另一段區間。
+來源：`E:/codex-task-data/g231-live-accept-run/acceptance-summary.json`、
+`restart-receipt.json`、`tcp-timeline.jsonl` 與 `deploy-restart.log`。
+
+預設路徑以 `map-tcp-table.cs` 的 `GetExtendedTcpTable` 取代 NetTCPIP CIM provider。
+每輪只取一次 IPv4／IPv6 PID TCP 快照，同時檢查 listener 與當下 Established；
+保留 log、PID、路徑、世代、deadline、IgnoreNew 與 graceful-stop 檢查。
+API 讀取或編譯失敗直接拋錯，空缺不得視為埠已釋放；不使用固定 sleep 延後 ready。
+restart preflight 與 launcher 建立子程序前載入 helper，冷編譯仍計入 launcher 啟動成本。
+
+本機證據 `E:/codex-task-data/g231-perf-run/`：
+
+| 驗證 | 結果 |
+| --- | --- |
+| restart mock | 71 項 PASS；5 次 stop-request→ready 0.444 至 0.476 秒，全部 OS 邊界均為 mock |
+| TCP fixture | IPv4、IPv6、雙模式 socket 與 PID／port 核對 PASS |
+| 已連線 ready A/B，3 次中位數 | c51ba1cc 1961.193 ms；候選 12.3071 ms |
+| 冷編譯及首次 TCP 快照 | 2580.1248 ms，與已連線探測分列 |
+| 正式換 exe、停止指令至 ready、舊 PID 結束至 MAP_READY | 本批 NOT_MEASURED，待合併後單次正式驗收 |
+
+部署相依組合為 `restart-map.ps1`、`restart-map.lib.ps1`、`map-launcher.ps1`、
+`map-tcp-table.cs` 四檔；C# 來源由 PowerShell Add-Type 編譯，沒有修改 rAthena Native。
+合併後遵循 `single-item-deploy-v2.md`，Native 驗收建置使用 production base
+`7fa090c9` 加已接受增量並排 `E:/codex-task-data/native-build.lock`。
+僅記錄超過 30 秒的效能失敗，服務起不來才恢復。
+
+API 與資料配置來源：[GetExtendedTcpTable](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getextendedtcptable)、
+[IPv4 PID row](https://learn.microsoft.com/en-us/windows/win32/api/tcpmib/ns-tcpmib-mib_tcprow_owner_pid)、
+[IPv6 PID row](https://learn.microsoft.com/en-us/windows/win32/api/tcpmib/ns-tcpmib-mib_tcp6row_owner_pid)。
+
 ## REPORT.md 逐項處置
 
 | 項目 | 處置 | 證據與界線 |

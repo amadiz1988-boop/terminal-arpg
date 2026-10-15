@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {auditMapInfo, buildRainbowItemDropIndex, CARD_DROP_RATE, gzipIndex, parseMobDropLists, parseSpawnCounts}
+import {auditMapInfo, buildRainbowItemDropIndex, CARD_DROP_RATE, gzipIndex, parseSpawnCounts}
   from './lib/rainbow-item-drop-index.mjs';
 import '../ops/ro-stack/dashboard/world-map-grid.js';
 import '../ops/ro-stack/dashboard/rainbow-item-search.js';
@@ -38,16 +38,6 @@ test('builder: cards display 500, others keep raw rate, MVP normal drops kept, R
   assert.deepEqual(built.mobs[3], ['Raw Mob', 5]);
 });
 
-test('mob_db Drops and MvpDrops are read as separate lists', () => {
-  const lists = parseMobDropLists(['  - Id: 1039', '    AegisName: BAPHOMET', '    MvpDrops:', '      - Item: Baphomet_Doll',
-    '        Rate: 2500', '    Drops:', '      - Item: Crescent_Scythe', '        Rate: 200', '      - Item: Baphomet_Card',
-    '        Rate: 1', '        StealProtected: true', '    Modes:', '      Mvp: true', '  - Id: 1002', '    Drops:',
-    '#      - Item: Commented', '      - Item: Jellopy', '        Rate: 7000'].join('\r\n'));
-  assert.deepEqual(lists.get(1039), {MvpDrops: [{Item: 'Baphomet_Doll', Rate: 2500}],
-    Drops: [{Item: 'Crescent_Scythe', Rate: 200}, {Item: 'Baphomet_Card', Rate: 1}]});
-  assert.deepEqual(lists.get(1002), {MvpDrops: [], Drops: [{Item: 'Jellopy', Rate: 7000}]});
-});
-
 test('builder: boss_monster spawns add mob_db Drops and MvpDrops (MVP 獎勵) with twRO names', () => {
   const bossSpawns = parseSpawnCounts(['f_fild01,0,0,0,0\tboss_monster\tBaphomet\t1039,1,3600000,600000,1\n' +
     'g_fild01\tboss_monster\tX\t1039,1\nf_fild01\tmonster\tP\t1,5'], 'boss_monster');
@@ -79,9 +69,9 @@ test('builder: boss_monster spawns add mob_db Drops and MvpDrops (MVP 獎勵) wi
 test('audit: spawn count, drop and MVP drift against rAthena are reported', () => {
   const spawnCounts = parseSpawnCounts(['f_fild01,0,0,0,0\tmonster\tA\t1,2,5000\nf_fild01\tmonster\tA\t1,1\n//f_fild01\tmonster\tB\t3,3\nf_fild01,1,1\tmonster\tC\t3,3,0,0']);
   assert.equal(spawnCounts.get('f_fild01').get(1), 3);
-  // map-info (shared reader) lists Drops + MvpDrops together.
-  const mobById = new Map([[1, {Drops: [{Item: 'Jellopy', Rate: 7000}, {Item: 'Poring_Card', Rate: 20}],
-    MvpDrops: [{Item: 'Jellopy', Rate: 50}]}],
+  // map-info (shared reader) lists Drops only; MvpDrops are not compared.
+  const mobById = new Map([[1, {Drops: [{Item: 'Jellopy', Rate: 7000}, {Item: 'Poring_Card', Rate: 20},
+    {Item: 'Jellopy', Rate: 50}], MvpDrops: [{Item: 'Apple', Rate: 9000}]}],
     [3, {Drops: [{Item: 'Thunder_P', Rate: 5}, {Item: 'Apple', Rate: 0}]}]]);
   const clean = [{...fixture[0], monsters: fixture[0].monsters.filter((m) => m.id !== 2)}];
   assert.deepEqual(auditMapInfo({details: clean, mobById, spawnCounts}), []);

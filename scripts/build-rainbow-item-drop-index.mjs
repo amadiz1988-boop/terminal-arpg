@@ -7,7 +7,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { parseYamlRecords } from './lib/ro-yaml-records.mjs';
-import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseMobDropLists, parseSpawnCounts }
+import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseSpawnCounts }
   from './lib/rainbow-item-drop-index.mjs';
 
 const root = process.cwd();
@@ -34,13 +34,12 @@ async function activeRenewalScripts() {
   return [...scripts];
 }
 // Import rows replace the matching base fields, as rAthena's YAML loader does. Mob
-// Drops/MvpDrops come from parseMobDropLists (the shared reader mixes the two).
+// Drops and MvpDrops are the separate lists of the shared reader.
 function byId(texts, includeDrops) {
   const rows = new Map();
   for (const text of texts) {
-    const lists = includeDrops ? parseMobDropLists(text) : new Map();
-    for (const record of parseYamlRecords(text)) {
-      const row = { ...record, ...(lists.get(record.Id) ?? {}) }, base = rows.get(row.Id);
+    for (const row of parseYamlRecords(text, includeDrops)) {
+      const base = rows.get(row.Id);
       rows.set(row.Id, base ? { ...base, ...row,
         Drops: row.Drops?.length ? row.Drops : base.Drops,
         MvpDrops: row.MvpDrops?.length ? row.MvpDrops : base.MvpDrops } : row);

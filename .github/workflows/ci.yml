@@ -71,6 +71,9 @@ jobs:
           --test-skip-pattern="PowerShell stderr isolation"
           ops/ro-stack/tests/test-krm*.mjs
 
+      - name: Debug tool registry paths
+        run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
+
       - name: Structure budget
         run: node scripts/check-structure-budget.mjs
 

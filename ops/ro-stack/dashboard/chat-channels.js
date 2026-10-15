@@ -1,0 +1,176 @@
+// G8L-252: chat channel definitions, filter and send-readiness controls, split from app.js.
+// Classic script loaded before app.js; the functions read app.js chat state when called.
+const chatChannelDefs = Object.freeze({
+  all: { label: '全部訊息' },
+  public: { label: '一般頻道', capability: 'publicText' },
+  private: { label: '密語頻道', capability: 'privateText', target: true },
+  party: { label: '隊伍頻道', capability: 'partyText' },
+  guild: { label: '公會頻道' },
+  clan: { label: '家族頻道' },
+  battleground: { label: '戰場頻道' },
+  map: { label: '地圖頻道' },
+  global: { label: '全服頻道', capability: 'globalText' },
+  trade: { label: '交易頻道' },
+  support: { label: '支援頻道' },
+  ally: { label: '同盟頻道' },
+  system: { label: '系統訊息', readonly: true },
+});
+const chatChannelBadges = Object.freeze({
+  public: '一般',
+  private: '密語',
+  party: '隊伍',
+  guild: '公會',
+  clan: '家族',
+  battleground: '戰場',
+  map: '地圖',
+  global: '全服',
+  trade: '交易',
+  support: '支援',
+  ally: '同盟',
+  system: '系統',
+});
+const defaultVisibleChatChannels = Object.freeze([
+  'all',
+  'public',
+  'private',
+  'party',
+  'guild',
+  'global', // G8L-239: server-wide text is shown by default.
+  'system',
+]);
+function applyChatFilter() {
+  const feed = $('#chatFeed');
+  feed.querySelectorAll('.chat-line').forEach((row) => {
+    row.hidden =
+      !visibleChatChannels.has(row.dataset.chatChannel) ||
+      (currentChatChannel !== 'all' &&
+        row.dataset.chatChannel !== currentChatChannel);
+  });
+  const visible = [...feed.querySelectorAll('.chat-line')].some(
+    (row) => !row.hidden,
+  );
+  feed.querySelector('.chat-empty')?.remove();
+  if (!visible) {
+    const empty = document.createElement('p');
+    empty.className = 'chat-empty';
+    empty.textContent = `${chatChannelDefs[currentChatChannel].label}尚無訊息`;
+    feed.append(empty);
+  }
+}
+function selectChatChannel(channel) {
+  const definition = chatChannelDefs[channel];
+  if (!definition) return;
+  currentChatChannel = channel;
+  $('#chatChannel').textContent = `檢視：${definition.label}`;
+  document
+    .querySelectorAll('#chatChannels [data-chat-channel]')
+    .forEach((button) => {
+    const selected = button.dataset.chatChannel === channel;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', String(selected));
+    });
+  applyChatFilter();
+}
+function chatPrerequisitesMet() {
+  return (
+    authenticated === true &&
+    Boolean(currentCharacterName) &&
+    !$('#game').classList.contains('hidden')
+  );
+}
+function chatChannelHint(channel) {
+  return channel === 'public'
+    ? '一般文字會送給附近玩家。'
+    : channel === 'party' ? '隊伍文字只送給同隊成員。'
+    : channel === 'private' ? '密語只送給指定的線上角色。'
+    : channel === 'global' ? '全服文字會送給所有在線玩家。' : '文字由遊戲伺服器指定頻道收發。';
+}
+// G8L-71 / G8L-239 / G8L-240 / G8L-241: the server reports each direction. Public, party,
+// whisper and global text send through Native PA commands and are read back from Native-confirmed
+// receipts; other channels, emotion and voice stay closed until the same proof.
+function chatCapabilityReady(channel = currentChatSendChannel) {
+  const text = chatCapabilities?.[chatChannelDefs[channel]?.capability];
+  return text?.outbound === true && text?.inbound === true;
+}
+// G8L-238: sendable channels without a capability key are labelled 尚未開放.
+function chatChannelUnwired(channel, definition = chatChannelDefs[channel]) {
+  return Boolean(definition) && channel !== 'all' && !definition.readonly && !definition.capability;
+}
+const chatErrorTexts = {
+  CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
+  CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
+  CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
+  CHAT_COMMAND_PREFIX_FORBIDDEN: '聊天訊息不接受指令字首',
+  CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
+  CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
+  CHAT_REVISION_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',
+  CAPABILITY_NOT_NATIVE: '此頻道尚未開放',
+  LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法發言',
+  MESSAGE_REJECTED_BY_NATIVE_POLICY: '遊戲伺服器拒絕此訊息',
+  CHAT_MUTED_BY_NATIVE_POLICY: '角色目前被禁言，暫時無法發言',
+  PARTY_MEMBERSHIP_OR_NATIVE_REJECT: '尚未加入隊伍，或遊戲伺服器拒絕此訊息',
+  CHAT_TARGET_REQUIRED: '請先輸入密語對象', CHAT_TARGET_INVALID: '密語對象名稱不正確', TARGET_REJECTED_BY_NATIVE_POLICY: '密語對象名稱不正確',
+  WHISPER_TARGET_OFFLINE: '對方不在線上或角色不存在', WHISPER_BLOCKED: '對方已拒收你的密語', WHISPER_SENDER_MUTED: '你目前被禁言，無法密語', WHISPER_RATE_LIMITED: '密語發送過快，請稍後再送',
+  stale_revision: '角色狀態剛更新，請再送一次', STALE_REVISION: '角色狀態剛更新，請再送一次',
+};
+function chatErrorText(code) {
+  return chatErrorTexts[code] ?? (typeof code === 'string' && /[\u4e00-\u9fff]/u.test(code) ? code : '訊息未送出');
+}
+// Single owner of the chat control state. Ready only while the session, the
+// character context, the inbound feed and the outbound capability for the
+// selected channel are all proven; everything else fails closed.
+function applyChatReadiness(ready, status = null) {
+  chatTransportReady = ready === true;
+  if (!chatTransportReady) chatCapabilities = null;
+  chatReady = chatTransportReady && chatPrerequisitesMet() && chatCapabilityReady();
+  const disabled = !chatReady;
+  $('#chatInput').disabled = disabled;
+  $('#chatSend').disabled = disabled;
+  $('#emotionToggle').disabled = disabled || chatCapabilities?.emotion !== true;
+  $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
+  if (status !== null) $('#chatStatus').textContent = status;
+  else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
+  else if (chatTransportReady && chatPrerequisitesMet())
+    $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
+      ? '此頻道尚未開放，請改用一般頻道'
+      : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
+}
+function selectChatSendChannel(channel) {
+  const definition = chatChannelDefs[channel];
+  if (!definition || channel === 'all' || definition.readonly) return;
+  currentChatSendChannel = channel;
+  $('#chatSendChannel').value = channel;
+  show($('#chatRecipientRow'), Boolean(definition.target));
+  const input = $('#chatInput');
+  applyChatReadiness(chatTransportReady);
+  input.placeholder = chatChannelUnwired(channel)
+    ? '此頻道尚未開放'
+    : definition.target
+    ? '輸入密語內容'
+    : `輸入${definition.label}訊息`;
+  if (chatReady) $('#chatStatus').textContent = chatChannelHint(channel);
+  input.focus();
+}
+function renderChatChannelSettings() {
+  const panel = $('#chatChannelSettings');
+  panel.replaceChildren(
+    ...Object.entries(chatChannelDefs).map(([channel, definition]) => {
+      const label = document.createElement('label'),
+        input = document.createElement('input'),
+        text = document.createElement('span');
+      input.type = 'checkbox';
+      input.checked = visibleChatChannels.has(channel);
+      input.dataset.chatVisibility = channel;
+      input.setAttribute('aria-label', `顯示${definition.label}`);
+      text.textContent = definition.label.replace('頻道', '');
+      label.append(input, text);
+      return label;
+    }),
+  );
+  document
+    .querySelectorAll('#chatChannels [data-chat-channel]')
+    .forEach((button) => {
+      button.hidden = !visibleChatChannels.has(button.dataset.chatChannel);
+    });
+  applyChatFilter();
+}

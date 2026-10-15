@@ -35,7 +35,7 @@ function receive(prefix) {
   return new Promise((resolve, reject) => {
     const waiter = { prefix, resolve, timer: setTimeout(() => {
       waiters.splice(waiters.indexOf(waiter), 1); reject(Error('timeout: ' + prefix));
-    }, 2000) };
+    }, Math.max(2000, Number(configuredPoll) + 1000)) };
     waiters.push(waiter);
   });
 }
@@ -59,7 +59,7 @@ let revision = 0, sequence = 0;
 const result = { evidence: 'actual UDP + rAthena socket/timer; simulated DB/command/stat execution',
   latencyDefinition: 'notification send to command ACK received; includes return UDP trip; steady-clock milliseconds',
   fallbackLatencyDefinition: 'simulated INSERT send to command ACK received, immediately after resetting the poll deadline',
-  pollMs: Number(configuredPoll), effectivePollMs: Math.min(400, Math.max(250, Number(configuredPoll))),
+  pollMs: Number(configuredPoll), effectivePollMs: Math.max(1000, Math.min(10000, Number(configuredPoll) || 250)),
   timerMinimumMs: 20, wakePort, insertPort, wakeDisabled, result: 'RUNNING', layer: 'NATIVE_RECEIVE' };
 try {
   await ready;
@@ -125,7 +125,8 @@ try {
       const elapsed = performance.now() - start;
       values.push(elapsed);
       result[mode] = summary(values);
-      assert.ok(elapsed >= result.effectivePollMs - 100 && elapsed <= 500, `poll fallback=${elapsed}`);
+      assert.ok(elapsed > 500 && elapsed >= result.effectivePollMs - 100 &&
+        elapsed <= result.effectivePollMs + 1000, `poll fallback=${elapsed}`);
     }
     result[mode] = summary(values);
   }

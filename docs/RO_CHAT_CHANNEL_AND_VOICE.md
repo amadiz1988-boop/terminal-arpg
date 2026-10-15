@@ -44,10 +44,12 @@
 
 - 瀏覽器以 `MediaRecorder` 取得麥克風，支援 MP4、WebM、Ogg、AAC。
 - 每則 0.25 至 30 秒，最大 1 MB，每帳號至少間隔 3 秒。
-- 第一階段只開放一般頻道，送出當下與發話者位於同一張地圖的在線角色可見。
-- 檔案儲存在本機執行資料夾，資料庫只保存 UUID、角色、地圖、MIME、大小與時間。
-- 播放網址為登入保護的同源 `/api/social/voice/<uuid>`，不含檔案路徑、內網 IP 或後台位址。
-- 公開測試前仍需加入檢舉、封鎖、保存期限、刪除與管理稽核。
+- 只開放一般頻道。G8L-244 起收件人由 Native 決定：Web 先存檔（`web_social_voice`），再排入 PA 指令 `social_voice`（`voiceId`、`durationMs`）；rAthena 確認後寫入回條 `pa-voice-v1`，收件人是與一般聊天相同的 AREA_CHAT_WOC 範圍，扣除以 `/ex`、`/exall` 封鎖發話者的角色。
+- 讀取 `/api/social/voice-feed`、播放 `/api/social/voice/<uuid>`（支援 Range）只限發話者與回條收件人，並扣除收件人自己的 Web 封鎖名單；播放網址不含檔案路徑、內網 IP 或後台位址。
+- 檢舉：`POST /api/social/voice/<uuid>/report`（騷擾、洗頻廣告、不當內容、其他），寫入 `web_voice_reports`。
+- 封鎖：`POST /api/social/blocks`（以看得到的語音指定對象）、`GET /api/social/blocks`、`POST /api/social/blocks/remove`，上限沿用 rAthena `MAX_IGNORE_LIST` 20。
+- 保存期限：`VOICE_RETENTION_MS` 固定 24 小時（`VOICE_RETENTION_DEFAULT_MS`，僅可由 `RO_VOICE_RETENTION_MS` 覆寫，不會為空值），每分鐘清除過期與被 Native 拒絕的檔案；功能未開放期間清除所有已存檔。
+- 發布旗標 `VOICE_NATIVE_LIVE_VERIFIED=false`：Native 實機測試通過前，正式環境錄音鍵維持停用。前端在 `voice-message-ui.mjs`。
 
 ## 2026-09-11 驗收
 
