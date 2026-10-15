@@ -1,3 +1,13 @@
+## 2026-10-15T15:59:23+08:00 DEPLOY RESULT G8L-117 G8L117-afk-log-20261015-C：成功（#156，靜態 2 檔，未重啟）
+- 結案 DEPLOY START 79d724a1／Linear 40f31cab。
+- 檔案（正式 ...\ro-stack\ops\ro-stack\dashboard\）：styles.css BF3F19B5F9CE… → BCF15A2F8E13…（正式現檔＋#156 diff，+6/−4，CRLF 保持）；index.html 1BFC20467B11… → C30B29784F20…（只改 styles.css?v=r112-lofi-only → r112-lofi-only-g117ts）。
+- 備份：E:\codex-task-data\deploys\G8L117-afk-log-20261015-C\prev\ops\ro-stack\dashboard\{styles.css,index.html}，SHA 與原檔一致；換檔前再確認正式現檔未變。
+- 時間：備份與換檔 15:58:40；play.g8land.com 立即送出新 SHA（200）。
+- 重啟：無（純前端靜態檔），未動 DB。
+- 在線（只看監聽，未連 DB、未打 /api/health）：3307 mysqld 9348、6901 login-server 36828、6122 char-server 13668、5122 map-server 30680、8788 node 48408，皆 LISTEN（8788 PID 與 deploy A 時不同，是 G8L-258 B 15:49 重啟 dashboard 所致，本次未動）。/api/health=NOT_CHECKED。
+- 驗證：以正式實際送出檔離線渲染 LOG，時間戳 15:33:27 scrollWidth/clientWidth 手機 44/40→44/44、桌機 51/50→51/51；截圖 E:\codex-task-data\g-afklog\liveC\shots\（public-after-phone.png、harness\compare.png）。遊戲內登入實測 NOT_RUN（未讀憑證），待專案管家用 GM 角色驗收。
+- 回滾：未執行。如需：備份兩檔一起複製回原路徑。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:58:21+08:00 DEPLOY START G8L-117 G8L117-afk-log-20261015-C：#156 手機 LOG 時間戳不截斷，靜態單項（不重啟、不動 DB）
 - 前置：control-log 最新 DEPLOY 為 G8L-258 B 15:49:53 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK（Codex 僅 staging）。專案管家核准。
 - 清單（2 檔，修改；一組一起換一起回），正式 C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\：
