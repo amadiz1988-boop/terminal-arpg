@@ -138,6 +138,7 @@ import {
   buildW1CommandPayload,
   createControllerStatus,
   createLiveStatusView,
+  withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
 } from './persistent-agent/web-canary.mjs';
@@ -1997,9 +1998,10 @@ async function readPersistentAgentLiveStatusRow(charId) {
 }
 
 async function readPersistentAgentLiveStatusView(charId) {
-  return createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+  const view = createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
+  return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
 }
 // M1 map-switch admission reads a native decision from the same authoritative
 // live-status exporter. The native stop_farm and teleport commands recheck it;
