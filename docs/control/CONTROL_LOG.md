@@ -1,3 +1,12 @@
+## 2026-10-15T17:54:40.676+08:00 | G8L-257 | NOTE correction: Native 4abaede4 vs main e57b8b82 are diverged (not simply ahead)
+
+- Corrects Linear comment 688c91fd-98f4-4f0f-bc4d-b2af9249d59a (2026-10-15 17:33+08), which said Native 4abaede4 is 11 commits ahead of main e57b8b82. Old comment unchanged; this NOTE is the correction.
+- Authority: 專案管家 2026-10-15 17:52 (中控核對).
+- Fact: Native `4abaede444a152df058040816e8526042da3a811` and main `e57b8b821020d3878d73a7e99256c5f32b7dc96b` have **diverged**. Relative to main, 4abaede4 is **11 commits ahead and 101 commits behind**.
+- Alignment PR rule (G8L-257): open a **new branch off main**, then **cherry-pick** the G8L-211 and G8L-232 commits onto it. **Never** merge 4abaede4 wholesale into main.
+- Commit messages on that PR must be **UTF-8**. (See separate NOTE on fc63ffe8 mojibake.)
+- 197 already in Native PR #34; do not re-merge. PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium. Logged by Grok Bot executor.
+
 ## 2026-10-15T17:56:55.689+08:00 | G8L-261 | NOTE CORRECTED START PID (supersedes 7e2106fc at 2026-10-15T17:55:35.441+08:00)
 - Correction: prior START used PowerShell automatic $PID (3888) by mistake. Real Win32_Process Create PID for g261-stage-run is 51856 (alive=True).
 - Run: g261-stage-run PID 51856 (alive=True), hidden via Win32_Process Create, per-run launch-v162.ps1 at C:\Users\Administrator\.codex\worktrees\g261-stage-run\launch-v162.ps1. Never Start-Process.
