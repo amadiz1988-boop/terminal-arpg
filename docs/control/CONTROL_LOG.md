@@ -1,3 +1,9 @@
+## 2026-10-15 12:18 | G8L-236 | 彩虹橋道具搜尋 上線 START
+- 部署 id：G8L236-rainbow-search-3f37b67-20261015-1218；patch 3f37b67（g236-prod-port，基底 a73cf6a 已核對與正式機三檔內容相同）
+- 單項靜態：dashboard\app.js C9E7B25E→732D8DBC、index.html 225F2F0D→2F9E737D（皆轉回 CRLF）、game-glass.css AE1A9789→5637E020（正式機原為 LF）；新增 dashboard\rainbow-item-search.js、public\ro\data\rainbow-item-drops.json(.gz)
+- 不重啟任何服務；複審：fresh-context gpt-6.1-sol ultra VERDICT CLEAN（0 findings）
+- 授權：使用者常駐授權 t452u/t453u；回滾：僅真停機時換回 deploy-backups\G8L236-rainbow-search-3f37b67-20261015-1218\prev 並刪新增檔
+
 ## 2026-10-15 12:18:33 +08:00 | G8L-102 | RESULT main lint 已修復 NO_CHANGE_REQUIRED
 
 失敗與限制：完整 npm test 仍因既有 R5_LARGE_FILE_GREW 失敗，ops/ro-stack/dashboard/app.js lines=11818 limit=11811；本輪來源零變更，該產品檔與預算超出四個測試檔範圍，處置 RETURN_TO_USER。最新 main 沒有 27 項 lint 錯誤，本次沒有新 PR，未宣告 READY_TO_MERGE。Live／Browser／Production 健康與延遲未驗證；全專案活動分支數未盤點。
