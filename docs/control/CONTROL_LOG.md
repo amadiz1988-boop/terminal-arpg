@@ -1,3 +1,7 @@
+## 2026-10-15T22:55:14.971+08:00 | G8L-171 | START g177-review4 Web PR #177 fresh review
+
+G8L-171: START g177-review4。Web PR #177 head ebaf409032da3869ff8ab1c59d8a0e04329fae6a 全新審查（核 N-A／N-B 修正，見 g177-review3 REPORT；找新 HIGH/MEDIUM；跑 gacha 測試；box 預覽真實瀏覽器鍵盤檢查）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Start time: 2026-10-15T22:55:14.971+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不連 prod DB、不讀 conf/憑證、不呼叫 8788 或 /api/health。
+
 ## 2026-10-15T22:55:06.838+08:00 | G8L-112 | START g179-fix Web PR #179 L2/L3/L4 fix + merge main + fresh review
 
 G8L-112: START g179-fix。PR #179 head ed7c53c8：修 L2（郵件動作失敗後 render）、L3（AUCTION registerServiceEntry 加 close 回呼）、L4（test-auction-entry-phase 亂碼斷言改為真檢查）；L1 不做（專案管家決定）。之後一般 merge commit 併 origin/main 4a80f91d（不 force、不 rebase），本機測試，PUSH START 後 fast-forward push，再以全新 Claude CLI 審查。Model: executor 直接修碼；審查 claude-sonnet-5-5 medium fresh context。Start time: 2026-10-15T22:55:06.838+08:00 (Asia/Taipei)。不合併 PR、不部署、不碰 main、不讀 prod。
