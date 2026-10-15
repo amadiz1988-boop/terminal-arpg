@@ -1,3 +1,11 @@
+## 2026-10-15 G8L-211 / 211-LOG 新確認與混合時間排序候選
+
+指令 LOG 首次讀取只建立游標，歷史確認不回放；空 ledger 也建立起點，後續第一筆確認仍可送達。
+戰鬥與確認依伺服器時間插入，確認以游標及批次 id 去重，舊回應不倒退游標。
+戰鬥 reconnect/reset 保留本次進場已收到的確認；完整進場或換角仍清空 LOG 並重新建立基線。
+來源回歸見 `scripts/test-log-confirm-order.mjs`，證據層為離線 SQL/DOM fixture。
+SSE 期間確認更新延遲另案；本候選的正式部署及桌面／手機驗收尚未執行。
+
 ## 2026-10-15 G8L-273 後端狀態投影一致性候選
 
 `/api/state` 的完整及部分回應以當次 fresh resident Native snapshot 判定執行狀態；舊 farm session、統計暫缺及 legacy fallback 不覆蓋該狀態。每個 observation interest 保留 runtimePhase、supplyPhase，明確 null 清除補給階段。統計計數及起訖時間仍取自 ledger，前端由 G8L-211 SSE 分支管理，本項未修改其檔案。

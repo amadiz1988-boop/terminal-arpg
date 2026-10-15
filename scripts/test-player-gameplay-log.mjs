@@ -19,16 +19,14 @@ const initial = await readPlayerGameplayCommands(async (statement) => {
   query = statement;
   return [
     `${stopId}\tstop_farm\tCONFIRMED\t${at2}`,
-    `${startId}\tstart_farm\tCONFIRMED\t${at1}`,
   ].join('\n');
 }, account, null);
 assert.match(query, /JOIN `char` ch ON ch\.char_id=c\.char_id AND ch\.account_id=2000138/);
 assert.match(query, /JOIN persistent_agent_state s ON s\.char_id=ch\.char_id AND s\.account_id=ch\.account_id/);
 assert.match(query, /WHERE c\.char_id=150094 AND c\.command_status='CONFIRMED'/);
 assert.match(query, /c\.confirmed_at IS NOT NULL/);
-assert.match(query, /LIMIT 24/);
-assert.deepEqual(initial.events.map((event) => event.id), [startId, stopId]);
-assert.equal(initial.events[0].at, at1);
+assert.match(query, /LIMIT 1;/);
+assert.deepEqual(initial.events, []);
 assert.equal(initial.cursor, `${at2}|${stopId}`);
 
 const next = await readPlayerGameplayCommands(async (statement) => {
@@ -104,15 +102,15 @@ const context = {
   eventNode: (line, at) => ({ line, at }),
 };
 vm.createContext(context);
-vm.runInContext(extractFunction(app, 'renderGameplayLogDelta'), context);
+vm.runInContext(extractFunction(app, 'insertLogRow') + '\n' + extractFunction(app, 'renderGameplayLogDelta'), context);
 context.renderGameplayLogDelta({ ...initial, status: playerGameplayLiveStatus(live, account) });
 assert.equal(context.gameplayLogCursor, initial.cursor);
 assert.deepEqual(rendered.map(({ line }) => line), [
-  '掛機啟動指令已確認', '掛機停止指令已確認', '目前正在掛機',
+  '目前正在掛機',
 ]);
-assert.deepEqual(rendered.map(({ at }) => at), [at1, at2, at2]);
+assert.deepEqual(rendered.map(({ at }) => at), [at2]);
 context.renderGameplayLogDelta({ cursor: initial.cursor, events: [], status: playerGameplayLiveStatus(live, account) });
-assert.equal(rendered.length, 3);
+assert.equal(rendered.length, 1);
 const nodes = [];
 const timeContext = {
   document: { createElement() {
@@ -122,7 +120,7 @@ const timeContext = {
   } },
   eventClass: () => 'system',
   localize: (line) => line,
-  Date: class { constructor() { throw new Error('receipt time must be used'); } },
+  Date: class { static parse = Date.parse; constructor() { throw new Error('receipt time must be used'); } },
 };
 vm.createContext(timeContext);
 const nativeLogSource = await readFile('ops/ro-stack/dashboard/native-log-presentation.js', 'utf8');

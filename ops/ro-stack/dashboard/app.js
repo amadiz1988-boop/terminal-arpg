@@ -4044,6 +4044,7 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
   renderNativeLogFreshness, renderNativeCombatDelta } = window.GhostIslandNativeLog.createPresentation({
   state: nativeLogPresentationState, document, performance, eventLines, nativeCombatEventIds,
   $: (...args) => $(...args), eventClass, localize, mapDisplayName,
+  insertLogRow: (...args) => insertLogRow(...args),
   eventNode: (...args) => eventNode(...args), shouldRenderPlayerLog,
   renderEventDelta: (...args) => renderEventDelta(...args),
   playInterfaceEventSound: (...args) => playInterfaceEventSound(...args),
@@ -4304,18 +4305,33 @@ function renderEventDelta(lines, reset = false) {
 // The ledger ID, not message text or a time window, identifies a combat fact.
 // Poll batches are ordered by ID; replayed/overlapping batches cannot replay a
 // hit, sound or loot row. Different IDs remain distinct even with identical text.
+function insertLogRow(log, row) {
+  const before = Array.from(log.children ?? [])
+    .find(child => Number.isFinite(child.logAt) && child.logAt > row.logAt);
+  if (before) log.insertBefore(row, before);
+  else log.append(row);
+}
 function renderGameplayLogDelta(gameplayLog) {
   if (!gameplayLog) return;
   const log = $('#log');
+  const seen = new Set();
   for (const event of gameplayLog.events ?? []) {
     if (!event?.id || !event?.at || !event?.line) continue;
-    log.append(eventNode(event.line, event.at));
+    const key = `${event.at}|${event.id}`;
+    if (seen.has(event.id) || (gameplayLogCursor && key <= gameplayLogCursor)) continue;
+    seen.add(event.id);
+    const row = eventNode(event.line, event.at);
+    row.gameplayLogEntry = true;
+    insertLogRow(log, row);
   }
   if (gameplayLog.status?.key && gameplayLog.status.key !== gameplayStatusKey) {
-    log.append(eventNode(gameplayLog.status.line, gameplayLog.status.at));
+    const row = eventNode(gameplayLog.status.line, gameplayLog.status.at);
+    row.gameplayLogEntry = true;
+    insertLogRow(log, row);
     gameplayStatusKey = gameplayLog.status.key;
   }
-  gameplayLogCursor = gameplayLog.cursor ?? null;
+  if (gameplayLog.cursor && (!gameplayLogCursor || gameplayLog.cursor > gameplayLogCursor))
+    gameplayLogCursor = gameplayLog.cursor;
   while (log.childElementCount > 220) log.firstElementChild.remove();
   log.scrollTop = log.scrollHeight;
 }

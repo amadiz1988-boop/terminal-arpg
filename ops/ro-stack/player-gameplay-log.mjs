@@ -47,15 +47,17 @@ export async function readPlayerGameplayCommands(sql, account, requestedCursor, 
       `AND c.action IN (${commandActions.map((action) => `'${action}'`).join(',')})` +
       after +
       ` ORDER BY c.confirmed_at ${cursor ? 'ASC' : 'DESC'},` +
-      `c.command_id ${cursor ? 'ASC' : 'DESC'} LIMIT ${boundedLimit};`,
+      `c.command_id ${cursor ? 'ASC' : 'DESC'} LIMIT ${cursor ? boundedLimit : 1};`,
   );
   const events = (output ? output.split(/\r?\n/) : [])
     .filter(Boolean).map(confirmedCommand).filter(Boolean);
-  if (!cursor) events.reverse();
   const newest = events.at(-1);
   return {
-    cursor: newest ? `${newest.at}|${newest.id}` : cursor ? `${cursor.at}|${cursor.id}` : null,
-    events,
+    // An empty ledger still needs a baseline so its first future receipt is
+    // delivered as a delta. This floor is scoped to the selected character.
+    cursor: newest ? `${newest.at}|${newest.id}` : cursor ? `${cursor.at}|${cursor.id}`
+      : '1970-01-01 00:00:00.000000|00000000-0000-0000-0000-000000000000',
+    events: cursor ? events : [],
   };
 }
 

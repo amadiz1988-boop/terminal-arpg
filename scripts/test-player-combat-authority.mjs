@@ -138,6 +138,7 @@ function nativeLogPresentation(context){
     nativeCombatEventIds:context.nativeCombatEventIds,eventClass:context.eventClass,localize:context.localize,
     mapDisplayName:(...args)=>context.mapDisplayName(...args),shouldRenderPlayerLog:(...args)=>context.shouldRenderPlayerLog(...args),
     $:(...args)=>context.$(...args),eventNode:(...args)=>context.eventNode(...args),
+    insertLogRow:(log,row)=>log.append(row),
     renderEventDelta:(...args)=>context.renderEventDelta(...args),playInterfaceEventSound:(...args)=>context.playInterfaceEventSound(...args),
     requestAnimationFrame:(...args)=>context.requestAnimationFrame(...args),presentCombatEvent:(...args)=>context.presentCombatEvent(...args)
   });

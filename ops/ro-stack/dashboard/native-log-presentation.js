@@ -14,6 +14,9 @@
     function eventNode(line, sourceAt) {
       const row = deps.document.createElement('div');
       row.className = `event ${deps.eventClass(line)}`;
+      row.logAt = sourceAt === undefined ? Date.now() : Date.parse(
+        /^\d{4}-\d{2}-\d{2} /.test(String(sourceAt))
+          ? String(sourceAt).replace(' ', 'T').slice(0, 23) + '+08:00' : sourceAt);
       const time = deps.document.createElement('small');
       time.textContent = formatLogTime(sourceAt);
       time.title = /Z$/.test(String(sourceAt)) ? new Date(sourceAt).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : String(sourceAt ?? '');
@@ -49,13 +52,17 @@
         : '目前沒有戰鬥紀錄';
     }
     function renderNativeCombatDelta(events, reset = false) {
+      const log = deps.$('#log');
       if (reset) {
+        // Combat replay replaces only combat history, retaining confirmations
+        // already received during this LOG session and their cursor baseline.
+        const gameplayRows = Array.from(log.children ?? []).filter(row => row.gameplayLogEntry);
         state.nativeCombatEventId = '0';
         deps.nativeCombatEventIds.clear();
         state.nativeLogGroup = '';
         deps.renderEventDelta([], true);
+        for (const row of gameplayRows) log.append(row);
       }
-      const log = deps.$('#log');
       let appended = false;
       const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
       const ordered = events.filter(event => validCursor(event?.cursor))
@@ -75,11 +82,11 @@
         const historical = reset || !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || event.map !== state.nativeLogMap;
         const group = [historical ? '歷史紀錄' : '戰鬥紀錄', event.map, event.executionEpoch].join('|');
         if (group !== state.nativeLogGroup) {
-          log.append(deps.eventNode((historical ? '歷史紀錄' : '戰鬥紀錄') + ' · ' + deps.mapDisplayName(event.map), event.occurredAt));
+          deps.insertLogRow(log, deps.eventNode((historical ? '歷史紀錄' : '戰鬥紀錄') + ' · ' + deps.mapDisplayName(event.map), event.occurredAt));
           state.nativeLogGroup = group;
         }
         const row = deps.eventNode(event.line, event.occurredAt);
-        log.append(row);
+        deps.insertLogRow(log, row);
         state.nativeLogOccurredAt = Math.max(state.nativeLogOccurredAt, Number.isFinite(occurredAt) ? occurredAt : 0);
         appended = true;
         if (!historical) {

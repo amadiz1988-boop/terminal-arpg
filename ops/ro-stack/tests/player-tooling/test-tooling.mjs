@@ -97,7 +97,7 @@ export function defaultProtocolDefinitions(inventory) {
         { expression: 'combatStreamSeenIds.has("fixture-event-1")', equals: true }] });
     if (action.kind !== 'request') continue;
     if (action.owner === 'pollEvents') definitions.push({ actionId: action.id, sourceHash: action.sourceHash,
-      status: 'READY', name: 'log 游標與事件更新', declarations: ['eventApiUrl', 'renderGameplayLogDelta'],
+      status: 'READY', name: 'log 游標與事件更新', declarations: ['eventApiUrl', 'insertLogRow', 'renderGameplayLogDelta'],
       bindings: { eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: '', webViewerId: 'fixture',
         fixedReturns: { currentWebInterest: 'COMBAT_PAGE', currentWebViewMode: 'high', eventNode: { fixtureNode: true } },
         selectors: { '#log': { memoryChildren: true, childElementCount: 0, scrollHeight: 0 } } },
