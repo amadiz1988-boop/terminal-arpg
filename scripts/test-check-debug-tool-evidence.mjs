@@ -52,6 +52,18 @@ test('registry rejects duplicate ids, unknown layers and CLOSED gap without clos
   assert.match(errors, /CLOSED gap requires closedBy/);
 });
 
+test('repository-only CI keeps repo command checks while external tool paths remain separately verified', () => {
+  const sample = structuredClone(registry);
+  sample.tools[0].path = 'C:/g8l255-missing-external/tool.py';
+  sample.tools[1].path = '/g8l255-missing-external/tool.py';
+  assert.match(validateRegistry(sample).join('\n'), /path not found.*g8l255-missing-external/);
+  assert.deepEqual(validateRegistry(sample, { repositoryPathsOnly: true }), []);
+  sample.tools[0].command += ' scripts/definitely-missing-g8l255.mjs';
+  assert.match(validateRegistry(sample, { repositoryPathsOnly: true }).join('\n'), /command path not found scripts\/definitely-missing-g8l255\.mjs/);
+  sample.tools[2].path = 'scripts/definitely-missing-g8l255.mjs';
+  assert.match(validateRegistry(sample, { repositoryPathsOnly: true }).join('\n'), /path not found scripts\/definitely-missing-g8l255\.mjs/);
+});
+
 test('registry rejects a tool path that exists locally but is not tracked in Git', () => {
   const errors = validateRegistry({ ...registry, tools: registry.tools.filter(({ id }) => id === 'storage-budget-guard-v1') }, { trackedPaths: new Set() }).join('\n');
   assert.match(errors, /path not tracked in Git scripts\/storage-budget-guard\.mjs/);

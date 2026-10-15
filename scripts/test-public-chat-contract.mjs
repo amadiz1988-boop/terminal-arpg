@@ -6,6 +6,7 @@ import {
   decodePublicChatCursor, CHAT_ACTIONS, PARTY_CHAT_ACTION, PARTY_CHAT_NATIVE_RECEIPT,
   enabledChatActions, partyChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 
 // G8L-71 authoritative Player public chat: pure contract + extracted route code.
 let checks = 0;
@@ -267,6 +268,7 @@ const socialRoute = (method, env) => {
   const forbidden = (n) => () => { env.legacy.push(n); throw new Error('legacy path used: ' + n); };
   const deps = { url: new URL('http://x/api/social?cursor=c1'), request: { method }, response: {}, account: env.account,
     json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
+    readSocialFeed, sql: async () => '', decodeHexText: (h) => h, // G8L-245
     readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
     readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
@@ -282,7 +284,7 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
   assert.equal(out.status, 200);
   assert.deepEqual(env.feedArgs, [account, 'c1']);
   assert.deepEqual(out.payload.capabilities, { publicText: { outbound: true, inbound: true, reason: null },
-    partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false });
+    systemText: { outbound: false, inbound: true, reason: null }, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
   assert.equal(noChar.status, 409);
