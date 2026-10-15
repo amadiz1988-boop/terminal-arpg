@@ -1,3 +1,11 @@
+## 2026-10-15 12:53:42 UTC+8 | G8L-211 | START：Web PR120 更新最新 main 945137f8
+
+實際 session：model=gpt-6.1-sol effort=ultra cli=0.162.1；serena 關閉。開始時間以本筆標頭實際寫入時間為準。
+原分支 fix/G8L-211-fallback-poll-floor，本機第一輪合併 head=a2beaf0abeabf7a48b2fed90553a2d769207b43d，遠端仍為 3c47c9a8da3b6d0e02b5428008bec1a417610e42。
+main 於驗證期間前進至 945137f837461e510f90e02116385ff96018c258（PR #135），本輪先更新 main 基準完整 CI，再將最新 main merge 回原分支並完整執行候選 CI。此輪 merge 與產品 push 尚未執行。
+初始 c51ba1cc 基準：Vitest 266、Player tooling 63、KRM 832 通過／6 跳過；gacha、lint、typecheck、scenario、entrypoint 通過。structure 的 app.js 超限 7 行與 wake 的四項 fixture 缺相依為既有失敗，原始 log 保留。本機已補入正式 CHAT_ACTIONS 與 buildAgentCommandInsertSql，wake 局部重播 14 通過／1 harness 跳過。
+保持 fallback 1000ms 預設與下限；使用者 08:49 授權，以本機 CI 代替。push 前另寫 START 與 Linear 同文。其後一般 push、新 codex exec fresh-context 複審至 CLEAN，停在 READY_TO_MERGE。不合併 PR、不部署、不推 main、不 force push。正式環境、DB、Native 建置未操作。
+
 ## 2026-10-15T12:53:39+08:00 MERGE RESULT G8L-203 Web PR #134 (terminal-arpg) paperdoll shadow: MERGED as 231cccad (PR head 8c8530b7); Web main is now 231cccad. Verified via GitHub connector.
 - Closes MERGE START 77b1fd37 and the earlier START 1c92f107.
 - No deploy. Runner: Grok Bot executor subagent.
