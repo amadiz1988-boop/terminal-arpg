@@ -417,7 +417,8 @@ const socialRoute = (method, env) => {
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
-    queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl') };
+    queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl'),
+    voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
   return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));
 };
 await check('get_social_uses_native_feed_not_legacy_readers', async () => {
@@ -428,7 +429,8 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
   assert.deepEqual(out.payload.capabilities, { publicText: { outbound: true, inbound: true, reason: null },
     systemText: { outbound: false, inbound: true, reason: null }, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
-    globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false });
+    globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false, voiceMaxDurationMs: 15000,
+    voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300 } });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
   assert.equal(noChar.status, 409);
