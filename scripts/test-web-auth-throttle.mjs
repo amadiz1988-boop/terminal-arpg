@@ -86,3 +86,15 @@ test('admin token gate blocks one key after ten failures', () => {
   now += 300_001;
   assert.equal(gate.allow('a', 'secret', 'secret'), true);
 });
+
+test('admin token gate exposes lockout for 429 and resets after the window', () => {
+  let now = 1_000;
+  const gate = createAdminTokenGate({ clock: () => now, max: 3 });
+  assert.equal(gate.isBlocked('a'), false);
+  for (let i = 0; i < 3; i += 1) gate.allow('a', 'x'.repeat(i + 1), 'secret');
+  assert.equal(gate.isBlocked('a'), true);
+  assert.equal(gate.isBlocked('b'), false);
+  now += 300_001;
+  assert.equal(gate.isBlocked('a'), false);
+  assert.equal(gate.allow('a', 'secret', 'secret'), true);
+});
