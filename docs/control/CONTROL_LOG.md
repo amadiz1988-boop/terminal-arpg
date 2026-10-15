@@ -1,3 +1,7 @@
+## 2026-10-16T00:38:52.756+08:00 | G8L-193 | RESULT rv-native-9 Native #9 39e9f09f CHANGES_REQUESTED
+
+G8L-193: RESULT rv-native-9。Native #9 head 39e9f09f，Codex v0.162.1 gpt-6.1-sol ultra read-only 審查。建置：rAthena.sln Release x64 完整建置 BUILD_EXIT 0，map-server.exe 00:25 連結成功。測試：test-afk-item-rules 0、test-afk-loop 0、test-import-precheck 0、test-restore-disposition 0、test-storage-route 0；test-g112-supply-hub 失敗（HARNESS_COMPILE_FAILED，main 2484e10 同測試通過＝本 PR 回歸）；Test-GoalBlockedSource 失敗（main 同樣失敗，基線）；test-cr3-direct 需 --case 未跑。審查（START b51b670b）：MAJOR persistent_agent_afk_state.inc:75 JOIN 引用不存在的 p.account_id，quarantine 後 claim 停在 ACCEPTED；MAJOR persistent_agent_afk_restore.inc:153（與 :54）重啟傳 record.target_rules 而非 pending.farmRules，IDLE 發起行程導航解析失敗。 VERDICT: CHANGES_REQUESTED。未 merge、未 push、未部署。Time: 2026-10-16T00:38:52.756+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:37:46.673+08:00 | G8L-211 | PUSH START fix/G8L-211-STAT-confirm ac3c18e6 + Web PR
 - Model=gpt-6.1-sol effort=ultra (code). One-line logic fix in ops/ro-stack/dashboard.mjs full view: derived.domainRevisions.stat = statState.statRevision (matches lean/SSE); root cause of stuck '能力配點確認中' after #185. node --check OK; test-stat-command-reconciliation, test-state-sse, test-g273-status-authority, auto-farm reconciliation pass; test-dashboard-state-latency and test-status-command fail identically on plain main (pre-existing).
 
