@@ -1,3 +1,8 @@
+## 2026-10-15T15:59:31+08:00 NOTE G8L-264 closed (專案管家 15:59, option c)
+- Closed on code reading plus 150075's history: non-test 150075 has 132 MONSTER_KILL rows recorded to 12:40 (FARM_SESSION_STOPPED 12:40:02), so the ledger the panel reads works for real players.
+- Test accounts (web_account_flags.is_test=1) are deliberately excluded from persistent_life_event by Native 07f858c, so their AFK panel shows 0 / 00:00:00 by design. No Native change. No live /api/state comparison (no non-test character AFK, and no session without writes).
+- Card moved to Done. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:59:23+08:00 DEPLOY RESULT G8L-117 G8L117-afk-log-20261015-C：成功（#156，靜態 2 檔，未重啟）
 - 結案 DEPLOY START 79d724a1／Linear 40f31cab。
 - 檔案（正式 ...\ro-stack\ops\ro-stack\dashboard\）：styles.css BF3F19B5F9CE… → BCF15A2F8E13…（正式現檔＋#156 diff，+6/−4，CRLF 保持）；index.html 1BFC20467B11… → C30B29784F20…（只改 styles.css?v=r112-lofi-only → r112-lofi-only-g117ts）。
