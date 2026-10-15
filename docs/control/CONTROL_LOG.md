@@ -1,3 +1,7 @@
+## 2026-10-15 19:52:11 +08:00 G8L-171 PUSH START Native PR gacha_policy.json
+
+G8L-171: PUSH START ghost-island-rathena fix/G8L-171-gacha-policy-to-main HEAD 5d74bc0f22dee2d7fcea9edd8f6a17554eb9dba8 from origin/main e57b8b8. conf/gacha_policy.json set to prod bytes (sha256 99B52797..., only diff costume.enabled false->true; no secrets) + test-gacha-offline.py assertion flipped; 11 offline tests PASS. Loader is Native src/map/persistent_agent_gacha.hpp (conf/gacha_policy.json); Web repo path is gitignored and unused, so Native is the correct repo. Open PR into main, merge after Web #172; part of G8L-257 prod-vs-main alignment. No merge, deploy, restart or prod writes. Model claude-sonnet-5-5 medium (executor).
+
 ## 2026-10-15 19:51:25 +08:00 G8L-274 PUSH START Web PR
 
 G8L-274: PUSH START open terminal-arpg RCA/regression PR against main from fix/G8L-274-supply-readback exact HEAD fcbd9ccf7aeaee68ede894df4a00cf73a437cdee. Pair Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/45 HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Fresh Claude Code CLI claude-sonnet-5-5 medium round 2 CLEAN; bounded source tests PASS, historical +180 remains UNKNOWN. Stop at PR CLEAN; no merge, production writes, DB writes, deploy or restart.
