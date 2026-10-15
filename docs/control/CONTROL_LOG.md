@@ -1,3 +1,12 @@
+## 2026-10-15T20:50:23.000+08:00 | G8L-257 | RESULT FINAL g257-align-list-run PARTIAL_CLASSIFICATION; latest list review CLEAN
+- 已落實最新 DECISIONS（管家 20:32）：ALIGN-LIST.md 內嵌 web-observation.mjs 對 main 的實際 diff，包含 G8L-198 的兩個 EXP maxed 欄位及 G8L-105 的 MONSTER_ZENY 事件與入帳文案七行。正規化精確規則、原始 diff、四個歷史 blob 及 explain_web_observation.py 均附證據，正式原始檔未改。
+- 逐檔清單共 9,729 列，0 漏列、0 重複。補回 main 1（gacha_policy.json，covered by Native PR #46）；正式機過時 34；【資料不足，無法確認】202；EOL 等價 172；LFS 等價 14；main 私有 hash 紀錄已涵蓋 9,303；main archive 與 URL 對應已涵蓋 3。私有 hash 紀錄不代表可重建，202 項缺正式採用依據，STATUS 保持 PARTIAL_CLASSIFICATION，卡未關閉。
+- 全新 clone origin/main pin 18679df2841c3b930b4941d2d6f8b63d6ea8a736。Web 10,310 檔，加指定 Native 政策檔 1；其中相同 bytes 582。正式檔 10,311 份於 2026-10-15T20:18:03.268665+08:00 雙讀一致，此後正式機狀態未宣稱。G236 六檔 archive 均核對：rainbow 三檔與 prod 同 hash，index/app/game-glass 不同且保留未知；僅證實 source routing，HTTP NOT_RUN。
+- Author launcher=gpt-6.1-sol effort=ultra。共五輪全新隱藏 Claude Code claude-sonnet-5-5 effort=medium；最新第五輪 exit0、is_error=false、modelUsage canonicalModel 已核實，VERDICT CLEAN。精確 ALIGN-LIST SHA256 077e6274f63f020036e52c6e86e8b9795281ba9d5cdacfeab36ae413ee3e6f31。全部 finding 已具名處置；CLEAN 限清單一致性、分類證據與機密審查，未宣稱原任務二分全部完成。
+- 成品及證據：C:/Users/Administrator/.codex/worktrees/g257-align-list-run/ALIGN-LIST.md、RESULT.md、REVIEW.md、REVIEW-DISPOSITIONS.md、evidence-final/verification.json、inventory.json、changes.json、alignment-rows.json、history-analysis.json、asset-analysis.json、g236-routing-proof.json、native-pr46.json、web-observation-normalized.diff 及五輪 review receipts。
+- 首次回報的中文管線轉碼問題已保留舊紀錄並以 UTF-8 更正，clog ef06ba3edf807065f67f1a365734fcf9d87b9cfa 與 Linear e4feabd3-4271-48cb-9730-2a594e075ba9 已讀回同文。本筆為含最新 DECISIONS diff 及第五輪 CLEAN 的最終版本，亦以 UTF-8 原文核對。
+- 4 個 SKIPPED-SECRET 路徑僅列名稱，0 禁止內容讀取或 secret-pattern finding。無產品 commit/push/PR、既有 worktree 修改、prod 寫入、swap、deploy、restart、DB 操作或他人程序終止。Native runtime、HTTP、Browser、Player、私有素材重建 NOT_RUN。指定控制紀錄例外僅用 E:/codex-task-data/clog-lf.ps1 及本 run 的獨立 clog-snapshot 寫 origin/control-log，再將此原文同步 Linear G8L-257。
+
 ## 2026-10-15T20:49:51.3062550+08:00 | G8L-94 | RESULT g94-art-gap-run: INVENTORY_READY (唯讀盤點，claude-sonnet-5-5 medium，Web main 18679df2 + g94-odin-eye-run SCOPE_READY)
 - (a) 可直接共用（Production 實測）：showcase 身體 120 圖（12 職業鍵 × 2 性別 × stand/walk/sit/attack/bowAttack）、髮型動作 840、裝備 1560（武器 16 鍵、盾 4 類、頭飾 28 view）、紙娃娃靜態 86、髮色靜態 756（僅 novice 站姿 64×112）；resolver resolvePaperDoll 可重用。
 - (b) paperdoll 自身缺：二轉以上 12 職業無身體（僅 knight 有，且無武器盾組合）；髮色無動作表、只用於角色建立預覽；index 1101 缺 paperDollAsset、1401 欄位全空、1601／1701 不存在；Katar／Book／Whip／Shuriken 無圖；garment／robe／mount／costume 為空；武器×職業矩陣稀疏。
