@@ -254,6 +254,7 @@ import {
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
 import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
+import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
@@ -449,9 +450,13 @@ const combatSseBroker = new CombatSseBroker({
   loadFrame: loadCombatSseFrame,
 });
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
+// G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
+// when the rollout `delta` flag (default false) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
+  relay: createPaNotifyRelayFromEnv(),
+  settingsProvider: () => stateSseRollout.settings(),
 });
 persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;
@@ -11782,8 +11787,10 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
-      if (!account.characterId || !(await stateSseRollout.enabled()))
+      const stateSseSettings = await stateSseRollout.settings();
+      if (!account.characterId || !stateSseSettings.enabled)
         throw new HttpError(409, 'state_sse_unavailable');
+      stateSseBroker.applySettings(stateSseSettings);
       const query = new URLSearchParams();
       query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
       if (url.searchParams.has('interest'))
@@ -11795,6 +11802,7 @@ async function handleDashboardRequest(request, response) {
         characterId: account.characterId,
         query: query.toString(),
         headers: securityHeaders,
+        lastEventId: request.headers['last-event-id'] ?? url.searchParams.get('lastEventId'),
       });
       return;
     }
