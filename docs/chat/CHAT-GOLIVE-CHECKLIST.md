@@ -1,6 +1,6 @@
 # 聊天上線整合驗收清單（G8L-245）
 
-> 僅文件。所有旗標名稱與行號皆讀自程式碼（Web：`origin/main` 2f682e09，含 PR #144 表情 21fb3b66；Native：`origin/main` 480c377，含 PR #35 語音；未合併分支另註明：公會 `feat/G8L-251-guild-chat` 06572cef）。
+> 僅文件。所有旗標名稱與行號皆讀自程式碼（Web：`origin/main` c7a2f497，含 PR #144 表情 21fb3b66；Native：`origin/main` 480c377，含 PR #35 語音；未合併分支另註明：公會 `feat/G8L-251-guild-chat` 06572cef）。
 > 行號會隨後續提交位移，上線前請以 `git grep -n <旗標名>` 重新確認。
 > 本文不含帳號、密碼與正式 DB 指令；測試一律使用 `web_account_flags.is_test=1` 的 GM 測試帳號（`ops/ro-stack/dashboard.mjs:4958`，`web_account_flags` 欄位）。
 
@@ -16,8 +16,8 @@
 | 語音保存 | `VOICE_RETENTION_MS`（= `VOICE_RETENTION_DEFAULT_MS` 86400000）；環境變數 `RO_VOICE_RETENTION_MS` 覆寫 | `voice-message-contract.mjs:28-30`、`:37` | 24 小時 | main |
 | 語音長度 | `maxDurationMs` 15000、`minDurationMs` 250；環境變數 `RO_VOICE_MAX_DURATION_MS` 覆寫 | `ops/ro-stack/config/voice-limits.json`、`config/voice-limits.mjs:8,22`；匯出為 `VOICE_MAX_DURATION_MS` `voice-message-contract.mjs:18` | 15 秒 | main |
 | 表情 | `EMOTION_NATIVE_RECEIPT` | `ops/ro-stack/dashboard/emotion-contract.mjs:15` | `false` | main（PR #144，21fb3b66 已合併） |
-| 未讀數 | 無旗標 | 行為在 `ops/ro-stack/dashboard/chat-unread.js`（載入於 `index.html:1496`） | 隨前端部署即生效 | main |
-| 系統訊息 | 無旗標（Native 資料表缺少時 read model 自動退為不可用，`ops/ro-stack/persistent-agent/system-message-read-model.mjs:22`） | `dashboard/system-message-contract.mjs`（`SYSTEM_MESSAGE_SCHEMA` `:8`） | 隨部署即生效 | main |
+| 未讀數 | 無旗標 | 行為在 `ops/ro-stack/dashboard/chat-unread.js`（載入於 `index.html:1497`） | 隨前端部署即生效 | main |
+| 系統訊息 | 無旗標（Native 資料表缺少時 read model 自動退為不可用，`ops/ro-stack/persistent-agent/system-message-read-model.mjs:23`） | `dashboard/system-message-contract.mjs`（`SYSTEM_MESSAGE_SCHEMA` `:8`） | 隨部署即生效 | main |
 
 說明：
 - 前四項是「Native 回執旗標」：`false` 時該頻道在 `enabledChatActions`（`public-chat-contract.mjs:46`）被排除，送出回 `501 CAPABILITY_NOT_NATIVE`，收取也不讀回執。
@@ -61,11 +61,12 @@
 通用前置：
 - 使用 `is_test=1` 的 GM 測試帳號，建立兩個角色：**角色 A**（發送者）、**角色 B**（觀察者）；需要「非成員」時另用角色 C（未入隊／未入公會）。
 - 角色須為駐留代理（SERVER_AGENT）且在線，否則回 `CHAT_CHARACTER_OFFLINE`（`public-chat-contract.mjs:99-110`）。
+- 環境與安全（全服／廣播類測試）：§4.1（全服頻道）與 §4.8（GM 觸發 `intif_broadcast`）的訊息所有在線玩家都看得到。一律先在 staging 或隔離測試（isolated-test）realm 執行；若正式環境無法避免，須先公告測試時段與內容，且只送無害文字（例如「聊天驗收測試，請忽略」）。
 - 通用證據：`persistent_agent_command` 該筆 `command_status='CONFIRMED'`，`result_json` 內 `schema` 與 `channel` 符合下列各項。證據僅以唯讀查詢取得，不貼連線資訊。
 
 ### 4.1 全服（`PA_NATIVE_GLOBAL_CHAT_ENABLED=1` 後）
 1. A、B 皆在線、處於不同地圖。
-2. A 選「全服頻道」送出一則 ≤80 bytes 文字。
+2. 先確認已依「環境與安全」於隔離／staging realm 執行（正式環境須先公告）。A 選「全服頻道」送出一則 ≤80 bytes 無害文字。
 3. 預期 UI：A 端出現自己的行；B 端「全服」分頁出現該行（徽章標「全服」），B 的「系統」分頁不應重複出現同一行（鏡射去重，`readGlobalChatMirrors` `system-message-read-model.mjs:31-41`、`readSocialFeed` `:48`）。
 4. 預期證據：`action='social_global'`、`command_status='CONFIRMED'`，`result_json.schema='pa-global-chat-v1'`、`channel='global'`、`scope='server'`。
 5. 反向：旗標關閉時送出得到「此頻道尚未開放」（`CAPABILITY_NOT_NATIVE`）。
@@ -92,9 +93,9 @@
 
 ### 4.5 語音（Native #35 已合併，須先上線並實機驗證）
 1. 旗標關閉時錄音鍵停用，上傳回 `VOICE_NATIVE_UNVERIFIED`（「語音訊息尚未開放」）。
-2. 開啟後 A 錄 3 秒音訊送出。預期：B 可播放；A、B 以外的在線角色不可見（回執 recipients 為依據）；若 B 已封鎖 A，B 看不到。證據：`web_social_voice` 有該列，`persistent_agent_command.action='social_voice'` CONFIRMED，`schema='pa-voice-v1'`。
+2. 開啟後 A 錄 3 秒音訊送出。預期：B 可播放；語音回執範圍為 `area`（`persistent_agent.cpp:9851`），可見者為發送者與所有回執收件人（排除封鎖者）：同一區域內的其他角色 C 應可見；C 在區域外、或 C 已封鎖 A，則不可見（回執 recipients 為依據）；若 B 已封鎖 A，B 看不到。證據：`web_social_voice` 有該列，`persistent_agent_command.action='social_voice'` CONFIRMED，`schema='pa-voice-v1'`。
 3. 時長限制：錄音達 15 秒自動停止；刻意上傳 >15 秒 → `VOICE_DURATION_INVALID`（「語音長度需在 0.25 至 15 秒之間」）；<0.25 秒同樣拒絕；超過大小 → 413 `VOICE_TOO_LARGE`。
-4. 保存 1 天且過期真刪：過期後（`created_at` 距今 ≥ `VOICE_RETENTION_MS`＝24 小時，掃描間隔 60 秒）播放回 `VOICE_NOT_FOUND`（「語音訊息不存在或已過期」）；證據：`web_social_voice` 列已不存在，磁碟上的對應檔案也已刪除（`purge`，`voice-message-service.mjs:204-228`）。無法等 24 小時時，於**測試環境**用 `RO_VOICE_RETENTION_MS` 縮短驗證，結束後還原，不於正式環境改動。
+4. 保存 1 天且過期真刪：過期後（`created_at` 距今 ≥ `VOICE_RETENTION_MS`＝24 小時，掃描間隔 60 秒）播放回 `VOICE_NOT_FOUND`（「語音訊息不存在或已過期」）；證據：`web_social_voice` 列已不存在，磁碟上的對應檔案也已刪除（`purge`，`voice-message-service.mjs:204-228`）。無法等 24 小時時，於**隔離測試環境**（`isolated-test` 且 `RO_VOICE_TEST_ENABLED=1`）以 `RO_VOICE_TEST_RETENTION_MINUTES` 縮短驗證（該模式下 `RO_VOICE_RETENTION_MS` 會被忽略，`voice-message-contract.mjs:96-101`），結束後還原，不於正式環境改動；正式環境的覆寫變數才是 `RO_VOICE_RETENTION_MS`。
 5. 被 Native 拒絕的語音在一個掃描間隔後同樣被刪。
 
 ### 4.6 表情（PR #144 已合併；須先具備 Native `pa-emotion-v1` 回執）
@@ -112,9 +113,9 @@
 
 ### 4.8 系統訊息（無旗標）
 1. 前置：Native #30 已部署，表 `persistent_agent_system_message` 存在。
-2. 以 GM 在遊戲內觸發一則伺服器廣播（rAthena `intif_broadcast`／`intif_broadcast2`）。
+2. 先確認已依「環境與安全」於隔離／staging realm 執行（正式環境須先公告並用無害文字）。以 GM 在遊戲內觸發一則伺服器廣播（rAthena `intif_broadcast`／`intif_broadcast2`）。
 3. 預期 UI：任何在線角色（含 A、B、C）的「系統」分頁出現該訊息，分頁唯讀、無法送出。
-4. 預期證據：表內新增一列，`kind='BROADCAST'`，`facts` 內 `schema='pa-system-message-v1'`、`scope='all_client'`；超過 30 分鐘的列被 Native 刪除。
+4. 預期證據：表內新增一列，`kind='BROADCAST'`，`facts` 內 `schema='pa-system-message-v1'`、`scope='all_client'`；Web 解析另要求 `facts.kind='broadcast'`（小寫）；超過 30 分鐘的列被 Native 刪除。
 5. 反向：Native 表不存在時，Web 回報系統訊息不可用而非整體失敗。
 
 ## 5. 最終簽核表
