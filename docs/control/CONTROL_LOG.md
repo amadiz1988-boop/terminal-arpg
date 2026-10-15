@@ -1,3 +1,8 @@
+## 2026-10-15T15:10:27+08:00 | G8L-117 | MERGE START g-afklog
+PR https://github.com/amadiz1988-boop/terminal-arpg/pull/151 open，merged=false，分支 fix/G8L-117-afk-log-bg，exact head=65c6c9e948cc8d0b3f06b237e0f40d51d5f51b11，base 21fb3b66；與目前 main b0c1fc96 merge-tree exit0 無衝突（main 之後未動 game-glass.css/index.html）。
+修正：game-glass.css 煙燻規則改 `:not(.titlebar, .damage-float-layer)`，傷害浮字層恢復透明、log 回單層半透明；主題漸層右緣 38%/35%→70%（桌機 92/80/70、手機 92/78/70）；字色提亮（route #91e3b3、hurt #ffc2c2、system #cbd4cf、small #cdd3cf、loot #dfc8ff、active-skill #81deff、drop #e1c7ff），白色主題像素上全部 ≥4.5:1；cache-bust -g117log；新增 tests/ops/afk-log-glass.test.ts。
+實作 claude-opus-5-5 medium；fresh context claude-sonnet-5-5 medium 審查 CLEAN（低度：右緣 70% 比原設計 38% 主題圖較淡，為 AA 取捨，待使用者肉眼驗收）。structure budget PASS、npm test 303/303 PASS、lint PASS、dashboard.mjs 未動。截圖 E:\codex-task-data\g-afklog\evidence\shots\（before/after desktop+phone、compare.png，合成主題圖）。未碰正式機目錄、3307、8788、/api/health、憑證。等待專案管家合併。
+
 ## 2026-10-15 15:10:05 +08:00 | G8L-197 | START PR #132 同分支整合 main 與驗收
 
 model=gpt-6.1-sol effort=ultra（launch-v162.ps1）；run=g197-supply-fix-run。依 DECISIONS.md 14:58/15:01，先完成 #132；Native 整併須待258及本項收尾。
