@@ -1,3 +1,10 @@
+## 2026-10-15T20:42:51.395+08:00 | G8L-171 | PRODWRITE START G8L171-dbwrite-20261015-E test tokens/cards for 150119/2000181 during graceful map restart (專案管家 20:42)
+- G8L-171: PRODWRITE START G8L171-dbwrite-20261015-E. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:42:51.395+08:00. main frozen until RESULT.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-231 DEPLOY RESULT 75cea35f 20:38:46.380).
+- Fresh dump first: E:\codex-task-data\deploys\G8L231-swap-20261015-D\db\inventory-150119-pre2.sql (15 rows, id 7445 item 60000 amount 2), storage-2000181-pre2.sql (0 rows).
+- Write (root, only these rows, map down): UPDATE inventory SET amount=40 WHERE id=7445 AND char_id=150119 AND nameid=60000 AND amount=2; INSERT storage (2000181, cards 4001/4002/4003/4004 x1, identify=1). Restore: db\restore.sql.
+- Restart: E:\codex-task-data\deploys\G8L231-swap-20261015-D\restart-dbwrite.ps1, detached hidden, graceful signal, CanonicalMap Start-ScheduledTask, exactly one map, no file swap, dashboard untouched, target < 1 min. No hard kill.
+
 ## 2026-10-15T20:41:32.248+08:00 | G8L-171 | NOTE 7-machine gacha acceptance after G8L-231 DEPLOY RESULT 75cea35f: BLOCKED (no tokens, not at World Tree)
 - G8L-171: NOTE acceptance. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:41:32.248+08:00. Never rollback.
 - Prerequisite missing: authorized DB write (150119 item 60000 -> 40, 4 cards into 2000181 storage) was NOT applied in the 231 downtime (see G8L-231 DEPLOY RESULT). 150119 still has 60000 x2 (< 5 per draw); storage 0 cards.
