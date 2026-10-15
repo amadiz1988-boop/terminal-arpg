@@ -1,3 +1,6 @@
+## 2026-10-15T16:25:14+08:00 | G8L-236 | MERGE RESULT PR #146 MERGED 428e1452
+補記（不改舊條目）：對應 2026-10-15 14:35:51 MERGE START「PR 146 正式掉率執行路徑」。GitHub connector 驗證：PR #146（fix/G8L-236-runtime-drop-rates）merged=true，merge commit 428e1452，合併時間 2026-10-15 14:46:42 +08:00。專案管家指示補記。
+
 ## 2026-10-15T16:21:31+08:00 | G8L-267 | START g267-hide-autonomy-afkstats
 專案管家核准一卡一 PR（使用者 16:2x 截圖要求）。1) 底部「角色自主」按鈕以 config 開關隱藏（預設關），只藏入口、保留功能程式碼。2)「本次掛機統計」隱藏「控制模式／狀態」框與「角色由系統托管…即時…」行，標題列保留目標地圖與狀態。分支 fix/G8L-267-hide-autonomy-afkstats 自 Web main 6779b05c。實作與 fresh context 審查 claude-sonnet-5-5 medium。部署另行（patch prod 自身副本，不與 171/263 重疊）。未碰正式機目錄、3307、8788、/api/health、憑證。
 
