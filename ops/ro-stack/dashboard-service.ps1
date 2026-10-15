@@ -49,8 +49,9 @@ function Write-State([string]$path,$value){
 }
 function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[long]$legacyStartedAt=0){
   if(-not $processId){return $null}
+  # Only "process gone" means not owned; an identity query failure throws so start/stop abort and keep state.
+  try{$process=Get-Process -Id ([int]$processId) -ErrorAction Stop}catch{return $null}
   try{
-    $process=Get-Process -Id ([int]$processId) -ErrorAction Stop
     if($process.ProcessName -ne $name){return $null}
     if($startTicks){
       if($process.StartTime.ToUniversalTime().Ticks -ne [long]$startTicks){return $null}
@@ -60,9 +61,10 @@ function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[l
       # Legacy launchers wrote startedAt after Start-Process with no bounded delay: only require it not to predate the process.
       if($legacyStartedAt -lt $actualStart){return $null}
     }
-    $command=(Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop).CommandLine
-    if($command -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
-  }catch{}
+  }catch{return $null}
+  try{$cim=Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop}catch{throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"}
+  if(-not $cim){if(Get-Process -Id ([int]$processId) -ErrorAction SilentlyContinue){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"};return $null}
+  if($cim.CommandLine -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
   return $null
 }
 function Get-DashboardProcess {
@@ -276,9 +278,9 @@ if(-not(Get-SupervisorProcess)){
 }
 }else{
   # Legacy (pre-G8L-271) semantics: already running -> immediate success; else one child and a 10 s health wait.
-  if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
   # A supervisor left from WebDashboardSupervisorEnabled=$true would restart its own child: require stop first.
   if(Get-SupervisorProcess){Write-Audit 'start_failed' 'reason=supervisor_running_flag_off';throw 'DASHBOARD_SUPERVISOR_RUNNING_STOP_FIRST'}
+  if(Get-DashboardProcess){Write-Host 'Dashboard already running.';exit 0}
   $null=Start-DashboardChild
 }
 $deadline=(Get-Date).AddSeconds($(if($supervisorEnabled){30}else{10}))
