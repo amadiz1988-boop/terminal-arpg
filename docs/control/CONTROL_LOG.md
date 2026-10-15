@@ -1,3 +1,8 @@
+## 2026-10-15T13:22:12+08:00 MERGE START G8L-203 Web PR #140 (terminal-arpg) phone paperdoll bottom anchor
+- Head 350c0189 (fix/G8L-203-mobile-bottom), base main e247ac0d. Phone scale logic unchanged; feet at H - shadowHeight*scale (gap below shadow = half scaled shadow height, 5.1px at 1.7x), never cropped. Top headroom at 352x168: 28x64 48.8px, 36x80 21.6px, 36x84 14.8px, 48x96 5.2px, 95x100 0.8px (fallback). Tall-headgear stand-in cases stay 1.7x uncropped. Desktop unchanged (0 differences over 1,685,502 cases).
+- CI: structure budget PASS, npm test 299/299, lint, paperdoll browser test PASS. Review: claude-sonnet-5-5 medium fresh context VERDICT: CLEAN (0H/0M/2L). Model: claude-opus-5-5 medium.
+- Closes START b2a8728e at merge. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:21:35+08:00 MERGE START G8L-239 Native PR #31 (ghost-island-rathena) social_global 全服聊天（不含表情）
 - Head 5bfdd289（feat/G8L-239-social-global）= 8b84d6a + merge Native main cfe43cf0（無 rebase）。process_social_command 衝突解決：public/party/global 三種回條並存，其餘一般 confirm；harness 重複定義修正。
 - 測試：離線 harness public+global 32、party 18、system-message 21 全 PASS。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN。未跑完整 MSBuild。
