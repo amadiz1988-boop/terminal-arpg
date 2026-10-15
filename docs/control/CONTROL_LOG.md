@@ -1,3 +1,25 @@
+## 2026-10-15T18:31:26.484+08:00 | G8L-112 | STAGE RESULT READY_TO_SWAP YES; Web PR #170
+- G8L-112: STAGE RESULT。author=gpt-6.1-sol effort=ultra，review/docs/logging=claude-sonnet-5-5 medium，full timestamp=2026-10-15T18:31:26.484+08:00。
+- 發佈順序：同一原文先 clog 成功 push，再貼同一原文到 Linear。
+- 狀態：stage、修碼、Web PR 交付完成。本窗沒有部署授權，換檔由授權部署 owner 執行。
+- Git：branch `fix/G8L-112-world-tree-entry-phase`，head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`，base `2097db89bcb3b99dddd773918f074b5bd1f0f116`。PR Web #170 `https://github.com/amadiz1988-boop/terminal-arpg/pull/170`，open，未合併。無 rewrite、rebase、force push、main push。
+- G8L-171：DEPLOY RESULT G8L171-gacha-20261015-A 於 2026-10-15T18:26:29.501+08:00（SUCCESS with outage）。本窗 18:27:10 DECISIONS 通知後，於 2026-10-15T18:27:56.135+08:00（UTC 10:27:56.135）重讀 prod 全 6 檔 hash，swapListUnchanged=true，allInputsUnchanged=true，全部未漂移（2 swap + 4 checked：live.html `fc470fe1`、auction-client `68c259df`、auction-contract `5407f6b0`、app.js `6d40f5b4`）。不 restage；沒有程式漂移，依通知補做限本 swap list 的 fresh review。prod index（SHA `f850bf5b…717a`）作者唯讀 source 核對：auction 按鈕第 587 行、auction-shell import 第 1486 行，hook 存在，不改 index（不算 Browser 或 live 驗收）。
+- Swap list（2 檔，值取自 stage-manifest.json）：
+  1. src: `E:\codex-task-data\stage\G8L112-entryfix-20261015T100839\candidate\dashboard\auction-shell.mjs`
+     -> prod: `C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\auction-shell.mjs`
+     - prod sha before `bb623da5c47ba8ea3adc860da2b84081599c4baec2fae88b10d552de7fa9b581`
+     - staged sha `9d3c61f725e0f0002e43d1dbf51932fff37a7d17fff9dde0ed007881800c04d7`
+  2. src: `E:\codex-task-data\stage\G8L112-entryfix-20261015T100839\candidate\dashboard\poc\auction-v1\live-bootstrap.mjs`
+     -> prod: `C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\poc\auction-v1\live-bootstrap.mjs`
+     - prod sha before `e786663cd7487115421217ca0704bbd49163362d6291b27c306d2c07a81db82e`
+     - staged sha `3534843dea949ff699f511625b0e1fb7e511d3b578dfc363881a97253812420f`
+- 測試（分列，不合併）：targeted prod snapshot 30/30（before 26 pass 4 fail）；exact Git commit 30/30；兩檔語法 2 PASS；舊 auction 工具 14/14 supplemental；canonical g8l227-service-entry-regression 32/32（skipped 0）；結構預算 11/11。以上為 source 與 isolated 驗證。
+- Review：PATCH_REVIEW CLEAN / POST171_REVIEW CLEAN（session `939e500a-d32a-4356-9839-ac05c5a55107`，claude-sonnet-5-5 medium，fresh context，modelUsage 只有 claude-sonnet-5-5，permission_denials 為空）。Finding 4 項皆 NO_FIX（prod 換行混用、非 hub 文案、app.js 非 hub 舊提示、post171 index selector 推測已由 source 核對解除）。Checker：debug-check-final registry PASS，report PASS，verdict PASS，digest `d895a315ca3ce729`。
+- RESULT：`C:\Users\Administrator\.codex\worktrees\g112-entryfix-run\RESULT.md`
+- LIVE_ACCEPTANCE=NOT_RUN，沒有 Native、Browser、DB、正式 HTTP 驗收。NO production writes / restart / deploy。
+
+READY_TO_SWAP YES
+
 ## 2026-10-15T18:30:53.702307+08:00 | G8L-263 | STAGE RESULT
 G8L-263 RESULT：STATUS=STAGED_READY_TO_SWAP，READY_TO_SWAP YES。SOURCE 0daa1128722368ec2560b91c55b4149e8e7006a9，Author launch gpt-6.1-sol ultra。
 唯一 swap 檔 src `C:\Users\Administrator\.codex\worktrees\g263-stage-run\stage\G8L263-20261015-181643\files\db\import\item_db.yml` -> prod `C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\db\import\item_db.yml`。
