@@ -1,3 +1,7 @@
+## 2026-10-15T16:15:04+08:00 | G8L-263 | MERGE RESULT Native #39 (merged by 專案管家)
+
+Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/39 merged 2026-10-15 16:14:35 +08:00 as 0daa1128722368ec2560b91c55b4149e8e7006a9 (parents 18a620e4 + head f05486774e3e6a557a79e9aa741cb184675717ab, same head as MERGE START db5cc6a8). 2 files +134/-0: db/import/item_db.yml (59 ammo IDs Weight 0: Arrow 27, Bullet 22, Grenade 10), tools/pa-command-contract/test-gacha-offline.py. Not deployed. Deploy: separate step right after G8L-171, patching prod's own db/import/item_db.yml after 171's item_db change. G8L-261 starts after 263 is live.
+
 ## 2026-10-15T16:12:33+08:00 DEPLOY RESULT G8L-265 G8L265-login-hint-20261015-D：成功（#157，靜態 1 檔，未重啟）
 - 結案 DEPLOY START f44a9d25／Linear 38a3dae6。
 - 檔案：正式 ...\ro-stack\ops\ro-stack\dashboard\index.html C30B29784F20… → E717E768BC40…（只改 .ro-login-oauth-hint 一行為「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」）。
