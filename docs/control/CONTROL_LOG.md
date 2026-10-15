@@ -1,3 +1,9 @@
+## 2026-10-15T16:51:54.868+08:00 | G8L-112 | START | g112-stage-run
+
+- model=gpt-6.1-sol effort=ultra; task=auction stage UI for go-live.
+- Scope: clone Web main into wt; stage prod-based UI hooks, schema/contract read-only parity, G8L-133 closure proposal, tests and fresh Sonnet medium review.
+- STOP=READY_TO_SWAP. No production files/DB writes, deployment, service restart, GM changes or live acceptance.
+
 ## 2026-10-15T16:50:31+08:00 | G8L-94 | START g94-odin-eye-design-phase1 | model=claude-opus-5-5 effort=medium
 奧丁之眼正式整合 PHASE 1（只做設計與拆工，不寫程式）。讀 POC 分支 codex/odin-eye-rift 7077d9b7 對其 9/30 base 的 diff 與現行 Web main；產出 DESIGN.md：檔案變更、glass UI、LOG 900ms 延遲、系統分頁主題選擇、index.html 載入、284 個 private assets（約 41MB）走 manifest 不進公開 Git（沿用既有 private-asset 機制）、補 1101/1401/1601/1701 武器 index、Native 怪物攻擊玩家事件為選配；風險與小 PR 拆分（Claude Opus UI／Sonnet 雜務／Codex Native）。唯讀 worktree；提示含禁讀正式機目錄、禁 3307／8788／/api/health。專案管家核准前不寫程式、不開 PR、不部署。
 
