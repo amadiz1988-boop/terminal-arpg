@@ -1,3 +1,6 @@
+## 2026-10-15T13:42:12+08:00 MERGE RESULT G8L-239 Native PR #31 (ghost-island-rathena) social_global 全服聊天: MERGED as a7fd031b (PR head 5bfdd289); Native main is now a7fd031b. Per 專案管家.
+- Closes MERGE START 1b1bd252 / Linear 20d9f1db. 表情 Native 部分另開 PR。Web 去重（全服聊天 vs G8L-245 系統鏡射）於 Web G8L-239 處理。不部署。Native 實測 NOT_RUN。下一張 Native：241。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:41:13+08:00 MERGE RESULT G8L-203 Web PR #140 (terminal-arpg) phone paperdoll bottom anchor: MERGED as 246d72c4 (PR head 350c0189); Web main is now 246d72c4. Verified via GitHub connector.
 - Closes MERGE START c6aa3736 and START b2a8728e.
 - No deploy. Runner: Grok Bot executor subagent.
