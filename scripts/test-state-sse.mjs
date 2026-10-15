@@ -6,12 +6,13 @@ import test from 'node:test';
 import { StateSseBroker, stateHash } from '../ops/ro-stack/state-sse.mjs';
 
 function harness({ authorized = () => true, fingerprints = () => new Map() } = {}) {
-  let state = { running: true, derived: { runtimePhase: 'AUTO_FARM' } };
+  let state = { character: { charId: 7 }, running: true, derived: { runtimePhase: 'AUTO_FARM' } };
   let loads = 0;
   const broker = new StateSseBroker({
     changeCheckMs: 50,
     refreshMs: 60_000,
     heartbeatMs: 60_000,
+    minimumLoadIntervalMs: 0,
     loadState: async () => {
       loads += 1;
       return authorized() ? { status: 200, body: state } : { status: 401, body: null };
@@ -76,7 +77,7 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(h.loads > loadsBefore);
   assert.equal(h.broker.metrics.frames, 1, 'unchanged state is not re-sent');
-  h.set({ running: false, derived: { runtimePhase: 'IDLE' } });
+  h.set({ character: { charId: 7 }, running: false, derived: { runtimePhase: 'IDLE' } });
   h.broker.wake();
   assert.equal((await next('state')).running, false);
   controller.abort();
@@ -97,7 +98,7 @@ test('shared change check marks the character dirty when its fingerprint moves',
   await new Promise((resolve) => setTimeout(resolve, 120));
   const loadsBefore = h.loads;
   phase = 'SUPPLY';
-  h.set({ running: true, derived: { runtimePhase: 'SUPPLY' } });
+  h.set({ character: { charId: 7 }, running: true, derived: { runtimePhase: 'SUPPLY' } });
   assert.equal((await next('state')).derived.runtimePhase, 'SUPPLY');
   assert.ok(h.loads > loadsBefore);
   controller.abort();
@@ -124,6 +125,119 @@ test('per-account cap rejects extra streams', async () => {
   const response = { writeHead: (code) => { status = code; }, end() {} };
   assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7 }), false);
   assert.equal(status, 429);
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const fakeResponse = (writes = []) => ({ writes, writeHead() {}, write: (chunk) => writes.push(String(chunk)), end() { this.writableEnded = true; }, once() {} });
+const sub = (broker, characterId = 7, accountId = 1) => {
+  const response = fakeResponse();
+  broker.subscribe({ response, accountId, characterId });
+  return response;
+};
+
+test('M1: wake bursts are coalesced to one load per viewer per interval (trailing)', async () => {
+  let loads = 0;
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 200, refreshMs: 60_000, heartbeatMs: 60_000,
+    loadState: async () => ({ status: 200, body: { character: { charId: 7 }, n: ++loads } }),
+  });
+  sub(broker);
+  await sleep(20);
+  assert.equal(loads, 1);
+  for (let i = 0; i < 20; i += 1) broker.wake();
+  await sleep(50);
+  assert.equal(loads, 1, 'no immediate reload inside the minimum interval');
+  await sleep(300);
+  assert.equal(loads, 2, 'one trailing reload for the whole burst');
+  for (const viewer of [...broker.viewers]) broker.close(viewer);
+});
+
+test('M1: concurrent replay loads are capped globally', async () => {
+  let active = 0, peak = 0, done = 0;
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 0, maximumConcurrentLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
+    loadState: async () => {
+      active += 1; peak = Math.max(peak, active);
+      await sleep(40);
+      active -= 1; done += 1;
+      return { status: 200, body: { character: { charId: 7 } } };
+    },
+  });
+  for (let i = 0; i < 10; i += 1) sub(broker, 7, i);
+  await sleep(100);
+  assert.ok(peak <= 3, `peak ${peak}`);
+  await sleep(500);
+  assert.equal(done, 10, 'deferred viewers still get loaded');
+  for (const viewer of [...broker.viewers]) broker.close(viewer);
+});
+
+test('M2: heartbeat stops when the last successful load is stale', async () => {
+  let fail = false;
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000,
+    loadState: async () => { if (fail) throw new Error('db'); return { status: 200, body: { character: { charId: 7 } } }; },
+  });
+  const response = sub(broker);
+  await sleep(80);
+  assert.ok(response.writes.some((w) => w.includes('event: heartbeat')), 'healthy: heartbeats');
+  fail = true;
+  await sleep(200);
+  const count = response.writes.filter((w) => w.includes('event: heartbeat')).length;
+  await sleep(150);
+  assert.equal(response.writes.filter((w) => w.includes('event: heartbeat')).length, count, 'no heartbeats while loads fail');
+  broker.close([...broker.viewers][0]);
+});
+
+test('M2: a hung load times out, clears computing, and 3 failures close the viewer', async () => {
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10,
+    loadState: () => new Promise(() => {}),
+  });
+  const response = sub(broker);
+  const viewer = [...broker.viewers][0];
+  await sleep(45);
+  assert.ok(broker.metrics.timeouts >= 1, 'timeout fires and frees the load slot for the next attempt');
+  await sleep(300);
+  assert.equal(viewer.closed, true);
+  assert.equal(broker.viewers.size, 0);
+  assert.equal(response.writableEnded, true);
+  assert.equal(broker.activeLoads, 0);
+});
+
+test('M2: consecutive thrown errors close the viewer; a success resets the count', async () => {
+  let calls = 0;
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 0, refreshMs: 15, heartbeatMs: 60_000, changeCheckMs: 5,
+    loadState: async () => {
+      calls += 1;
+      if (calls === 3) return { status: 200, body: { character: { charId: 7 } } };
+      throw new Error('db');
+    },
+  });
+  sub(broker);
+  const viewer = [...broker.viewers][0];
+  await sleep(40);
+  assert.equal(viewer.closed, false, 'two failures then a success keep it open');
+  await sleep(400);
+  assert.equal(viewer.closed, true);
+});
+
+test('M3: closes the stream when the replay answers for another character', async () => {
+  let charId = 7;
+  const broker = new StateSseBroker({
+    minimumLoadIntervalMs: 0, refreshMs: 60_000, heartbeatMs: 60_000,
+    loadState: async () => ({ status: 200, body: { character: { charId }, n: Math.random() } }),
+  });
+  const response = sub(broker);
+  await sleep(20);
+  assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1);
+  charId = 8;
+  broker.wake();
+  await sleep(20);
+  assert.equal(broker.viewers.size, 0);
+  assert.equal(response.writableEnded, true);
+  assert.equal(broker.metrics.mismatches, 1);
+  assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1, 'no frame for the other character');
 });
 
 test('state hash ignores timestamps only', () => {
