@@ -52,6 +52,7 @@
   let W = 0, H = 0, dpr = 1, mobile = false, scene = null, sceneKey = '', parts = [], raf = 0, last = 0, t = 0;
   let variant = 'wide', fit = { s: 1, ox: 0, oy: 0 };
   const images = new Map();
+  let pageLoaded = document.readyState === 'complete';
   const rnd = (a, b) => a + Math.random() * (b - a);
   const calm = () => !!reduce?.matches;
 
@@ -538,11 +539,11 @@
     last = now; t += dt;
     draw(dt);
   }
-  function start() { if (!raf && scene && visible()) { last = 0; raf = requestAnimationFrame(frame); } }
+  function start() { if (pageLoaded && !raf && scene && visible()) { last = 0; raf = requestAnimationFrame(frame); } }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
   let calmState = calm();
   function preload() {
-    if (!scene) return;
+    if (!pageLoaded || !scene) return;
     img(bgSrc());
     porings.forEach((p) => { img(UI + sceneKey + '-' + variant + '-poring-' + p.i + '.png'); img(UI + sceneKey + '-' + variant + '-poring-' + p.i + '-patch.png'); });
   }
@@ -553,6 +554,7 @@
     scene && visible() ? start() : stop();
   }
   resize();
+  if (!pageLoaded) addEventListener('load', () => { pageLoaded = true; preload(); start(); }, { once: true });
   addEventListener('resize', () => { resize(); preload(); sync(); }, { passive: true });
   document.addEventListener('visibilitychange', sync);
   reduce?.addEventListener?.('change', sync);

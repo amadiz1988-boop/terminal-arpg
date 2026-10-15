@@ -6,6 +6,7 @@ import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {serveStaticContent} from './dashboard/static-content.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
@@ -10636,17 +10637,7 @@ async function serveFile(pathname, response, request) {
     if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
     const content = await readFile(target);
     if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
-    response.writeHead(200, {
-      'content-type':
-        mime[extname(target).toLowerCase()] ?? 'application/octet-stream',
-      'cache-control':
-        isPublic && !pathname.includes('/maps/')
-          ? 'public, max-age=3600'
-          : pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store',
-      ...securityHeaders,
-    });
-    response.end(content);
-    return true;
+    return serveStaticContent(pathname, target, content, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
