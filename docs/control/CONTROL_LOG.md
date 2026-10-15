@@ -1,3 +1,7 @@
+## 2026-10-16T04:19:31.390+08:00 | G8L-211 | PUSH START notify-web 2969ef9e -> c052b204（合入 main b62a383f）
+
+G8L-211: PUSH START feat/G8L-211-notify-web 2969ef9e -> c052b204（fast-forward，無 force）。c052b204 合入 origin/main b62a383f（#201/#202/#203，無衝突，app.js 自動合併）。本機測試：notify 156/156 PASS、lint 0 error、vitest 306/307（唯一失敗 tests/g257-gacha-close.test.ts EPERM 暫存目錄，main 單獨亦失敗，既有問題）。之後開 PR → main，依長期授權以本機 CI 代替後 squash merge。不部署（等 D2）。Time: 2026-10-16T04:19:31.390+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T04:19:13.356+08:00 | G8L-257 | MERGE START PR #204 a21b0d4d
 
 G8L-257: MERGE START PR #204 head a21b0d4d（fix/G8L-257-auction-allowlist：stack.config.psd1 PersistentAgentServiceNpcAllowlist 追加 G8L_HubAuction + 測試）。低階獨立審查 CLEAN；本機 CI 代替（使用者 08:49 授權）。無開啟中的 DEPLOY/MERGE START。不部署（需 map restart，D2 HOLD）。Time: 2026-10-16T04:19:13.356+08:00 (Asia/Taipei)。
