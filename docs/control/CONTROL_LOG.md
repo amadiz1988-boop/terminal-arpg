@@ -1,3 +1,6 @@
+## 2026-10-15T18:53:12.457+08:00 | G8L-112 | NOTE CARD OPEN 30a15d10 blocked: Linear free issue limit (HTTP 400), no card created, window not launched
+- G8L-112: NOTE. Linear save_issue returned 400 "exceeded the free issue limit" (requestId a4ae47268ea4064a) at 2026-10-15T18:53:12.457+08:00. No defect card exists; g<card>-auction-native-run NOT launched. Waiting for 專案管家 decision (free a slot via archive, or track under G8L-112). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:52:36.137+08:00 | G8L-112 | CARD OPEN defect: auction service_enter rejected invalid_payload / service_auction_list stuck QUEUED on post-171 map-server
 - G8L-112: CARD OPEN (new Linear defect card, related G8L-112 and G8L-171; card id reported in the next entry). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:52:36.137+08:00.
 - Evidence: G8L-112 NOTE 27f10c60 (18:52:02.241). service_enter addca1bb-a6ed-411a-b5db-7830e6462c5c REJECTED invalid_payload; service_auction_list 9fd6be4e-62e5-4d49-b218-017af4cdeb03 QUEUED since 18:44; map-server.exe 40095eac (171).
