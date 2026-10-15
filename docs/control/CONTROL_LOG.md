@@ -1,3 +1,7 @@
+## 2026-10-15T23:17:03.248+08:00 | G8L-274 | START g274d-fix-run (#181 補給中 not shown fix)
+- G8L-274: START g274d-fix-run（專案管家 23:14）。Fix acceptance FAIL NOTE 2467d589: char 150111 supply trip from idle at g8l_hub ran (501x100 bought) but #status went 待機中 -> 掛機中 without 補給中. Branch fix/G8L-274-D-supply-label from origin/main f67f9352; root cause + minimal fix + regression test + npm test + lint; commit only. Then fresh Sonnet review to CLEAN, PUSH START, PR; merge/deploy queued behind MERGE/DEPLOY gates; retest after GM drains 150111 Red Potion to 0, with #183 tool (desktop 1280 / phone 390, seconds).
+- Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe (not Codex), hidden. codex.exe windows 3 (cap 5). Start time: 2026-10-15T23:17:03.248+08:00 (Asia/Taipei). Run: E:\codex-task-data\g274d-fix-run
+
 ## 2026-10-15T23:16:28.288+08:00 | G8L-171 | MERGE START Web PR #177 head ebaf4090 (gacha card exchange option C + batch redeem)
 - Whole log scanned: no open DEPLOY/PRODWRITE/MERGE START (last: DEPLOY RESULT G8L203-paperdoll182-20261015-J 23:09). main f67f9352. Queue per 專案管家 23:15: #177 -> #186 -> #179 -> #187.
 - CI substitute: GitHub hosted CI does not run (billing limit; jobs end with 0 steps). Local tests replace CI: test-gacha-transaction 27/27, test-gacha-preview 1/1, test-gacha-adapter 11/11 (43/43); fresh Sonnet review CLEAN (g177-review4 NOTE 22:57). PR mergeable=true (3 files: poc/gacha-v1 app.js, styles.css, test).
