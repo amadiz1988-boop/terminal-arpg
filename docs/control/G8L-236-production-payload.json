@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "task": "G8L-236",
+  "capturedAt": "2026-10-15T05:52:03.084Z",
+  "baseMain": "246d72c401a461be29f15d0b971ce2a4ac695f11",
+  "productionRoot": "C:/Users/Administrator/ghost-island-production/ro-stack",
+  "legacySourceCommit": "e14016c03d543ccca166aae89df1afa01b3e509e",
+  "deploymentIds": [
+    "G8L236-rainbow-search-3f37b67-20261015-1218",
+    "G8L236-drop-rates-e14016c0-20261015-1309"
+  ],
+  "scope": "Six deployed static files only; no runtime deployment or database writes.",
+  "seed": {
+    "ref": "246d72c401a461be29f15d0b971ce2a4ac695f11",
+    "path": "public/ro/data/rainbow-item-drops.json",
+    "sha256": "038a350f1a9114d2d61d75a411017644df99abd2251e95b6f8673c06b99c532b"
+  },
+  "files": [
+    {
+      "path": "ops/ro-stack/dashboard/app.js",
+      "bytes": 487529,
+      "sha256": "732d8dbc2ce5c54982ce635e4b60ff193293d805705359c13512290c01f8f567",
+      "legacyBlobSha256": "a1de7bf93afd36d5bd4dd582598227172109e1d7fe37ac70a26e1097e1d4fe6f",
+      "legacyBlobExact": false,
+      "storedPath": "archive/G8L-236-production-payload/ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/index.html",
+      "bytes": 77321,
+      "sha256": "a2fb907cfb4a1a9cae7ed0c5dfb21f85e8bc1c9121f78a4cf8a390dd2f9a47f3",
+      "legacyBlobSha256": "90d91f69b80f3624823c8da3f6b63aa70c57e955cdfe75d61521008b6b76adba",
+      "legacyBlobExact": false,
+      "storedPath": "archive/G8L-236-production-payload/ops/ro-stack/dashboard/index.html"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/game-glass.css",
+      "bytes": 39782,
+      "sha256": "5637e020fc3f56c03213a4dd9f875462b5809c8171524033e0f23325bb346d2d",
+      "legacyBlobSha256": "5637e020fc3f56c03213a4dd9f875462b5809c8171524033e0f23325bb346d2d",
+      "legacyBlobExact": true,
+      "storedPath": "archive/G8L-236-production-payload/ops/ro-stack/dashboard/game-glass.css"
+    },
+    {
+      "path": "ops/ro-stack/dashboard/rainbow-item-search.js",
+      "bytes": 9804,
+      "sha256": "b91fe3fc6e389a275e17ee63dc97d14e30f0f8553264918a2b0f635a2b4f0d68",
+      "legacyBlobSha256": "b568222e3b740b89a8286bd421f0417fbf108779d0dba6cea8818c3c2d14e675",
+      "legacyBlobExact": false,
+      "storedPath": "archive/G8L-236-production-payload/ops/ro-stack/dashboard/rainbow-item-search.js"
+    },
+    {
+      "path": "public/ro/data/rainbow-item-drops.json",
+      "bytes": 283953,
+      "sha256": "e4431799680b570213cb2992efc15cdbffab5f9db70ba6f1874a3bcc3e2ab5bd",
+      "legacyBlobSha256": "e4431799680b570213cb2992efc15cdbffab5f9db70ba6f1874a3bcc3e2ab5bd",
+      "legacyBlobExact": true,
+      "storedPath": "archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json"
+    },
+    {
+      "path": "public/ro/data/rainbow-item-drops.json.gz",
+      "bytes": 66555,
+      "sha256": "af6f954dc21b6073872923061f48c7bde2318c0e0c0c768d45553c40c936258a",
+      "legacyBlobSha256": "af6f954dc21b6073872923061f48c7bde2318c0e0c0c768d45553c40c936258a",
+      "legacyBlobExact": true,
+      "storedPath": "archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz"
+    }
+  ],
+  "generatorInputRoot": "C:\\Users\\Administrator\\ghost-island-production\\ro-stack\\.local\\ro-stack\\rathena",
+  "generatorInputs": [
+    {
+      "path": "db/re/mob_db.yml",
+      "sha256": "4d725a1f71552c53238a9ae54a4c2806834ee1fffe478f99b981872cc7d2ae1e",
+      "bytes": 2674702
+    },
+    {
+      "path": "db/import/mob_db.yml",
+      "sha256": "5dc1d1d2517f1c0e82c4e465855ee908a6fb22da27a69ba779d7f363a9b22da3",
+      "bytes": 26972
+    },
+    {
+      "path": "db/re/item_db_equip.yml",
+      "sha256": "0ded923764d64ad81ad6fae14880f6c0946d91a91ab931d18cce7d4dbcf75f5f",
+      "bytes": 6155801
+    },
+    {
+      "path": "db/re/item_db_etc.yml",
+      "sha256": "385e14a6ce2a943ee847cc6ae876390cc4aeac484e77491eaf83962f44cac137",
+      "bytes": 2343926
+    },
+    {
+      "path": "db/re/item_db_usable.yml",
+      "sha256": "fb49acd7d7b81ae3075bece7cfa4baf3be1c0d68c0da35240496b933db9d473e",
+      "bytes": 1874935
+    },
+    {
+      "path": "db/import/item_db.yml",
+      "sha256": "f68917e1e4ca03617910ad97807fa41bddb91b3508da0306f9c8cbd80eeaec77",
+      "bytes": 17317
+    },
+    {
+      "path": "conf/battle/drops.conf",
+      "sha256": "f044b07c0da44a46cee7c59fcdc6ff55b23200ee93ef4f293849260236957492",
+      "bytes": 10167
+    },
+    {
+      "path": "conf/import/battle_conf.txt",
+      "sha256": "2d5e88dd02aa741fe686ae04e42bec8925784a02695a01332313fd0411ae4205",
+      "bytes": 251
+    },
+    {
+      "path": "db/re/mob_item_ratio.yml",
+      "status": "ABSENT"
+    }
+  ],
+  "storage": "Exact deployed files are archived at storedPath; path is the original deployment-relative target. Active main files stay at the base version."
+}
