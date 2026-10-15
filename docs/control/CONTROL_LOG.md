@@ -1,3 +1,11 @@
+## 2026-10-15T23:20:51.000+08:00 | G8L-203 | NOTE acceptance after DEPLOY RESULT 8fe08dde (G8L203-paperdoll182-20261015-J): PASS (phone 1.7x measured, desktop 2x measured, shadow at feet)
+- Tool: #183 prod-accept.mjs (main c8a8ac37 tool, worktree E:/codex-task-data/g184-prod-accept-run), scenario g182-paperdoll.json, real player path https://play.g8land.com, jobtest_ TEST_PLAYER char 150111 (is_test=1 admission PASS). Run 23:19-23:20, PROD_ACCEPT_PASS, 36/36 steps.
+- 1 desktop1280 scale 2x: PASS (0.002 s). Measured 1x box 96x160 px -> rendered 192x320 px = 2.00x; data-paperdoll-scale=2, mode integer, fit.
+- 2 phone390 scale 1.7x: PASS (0.002 s). Measured 1x box 96x160 px -> rendered 163.2x272 px = 1.70x; data-paperdoll-scale=1.7, mode phone, fit, frame 352x168.
+- 3 shadow under feet: desktop PASS (0.001 s) shadow 40x12 px (=20x6 x2) centred at feet (94,203) = sprite top -13 + 108x2; phone PASS (0.003 s) shadow 34x10.2 px (=20x6 x1.7) centred at feet (175.6,138.6) = sprite origin (94+48x1.7, -45+108x1.7); inside frame.
+- Seconds: desktop paperdoll render 10.5 s after tab open, phone 9.5 s. Earlier run-01 FAIL on shadow step was a wrong assertion (sprite box extends below feet), fixed in scenario; measure-01 recorded raw numbers.
+- Evidence: E:/codex-task-data/g182-accept/run-02 (report.json, REPORT.md, desktop1280-01-paperdoll.png 1280x800, phone390-01-paperdoll.png 390x844), box /workspace/g182-accept/run-02/.
+
 ## 2026-10-15 23:20:13 +08:00 | G8L-211 | PR START 211-SKILL Native PR
 - Decision 專案管家 23:19: 211-SKILL deploys as its own single item, not in the combo. Native PR has no cap.
 - Opening PR amadiz1988-boop/ghost-island-rathena codex/g8l-211-skill-lv0-export -> main, head 5c6bf885d5ba8300ffa9ddc2cb7183cdae95e174, base 93a21ec1. Review claude-sonnet-5-5 medium CLEAN (round 2). Build PASS, tests 22/22.
