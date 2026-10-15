@@ -1,3 +1,16 @@
+## 2026-10-15 09:50 UTC+8 | G8L-211 | g211-release-verify-run RESULT 複審CLEAN與實測受阻
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-release-verify-run。依派工及launch，服務端未另量測。
+狀態REVIEW_CLEAN_RUNTIME_BLOCKED。Native base=7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c，head=078e9ca3a4af3824dab6a5d194a086a19367c66a；分支feat/G8L-211-result-wake-on-7fa090c9。fresh-context獨立複審CLEAN僅限來源diff及九檔衝突，不代表runtime或發布通過。以三方merge-tree獨立取得相同九檔衝突，原poll與SQL語意保留，來源及成品21項核對PASS。exe SHA256=ad7e9460f9f0801b865aaf94e2323a4ab19de04f271ceb6555a9cbce8d2fb3a1，完整head嵌入相符。
+Web main=c4b3ce8c80d688ffb353386984ab22ac5e746d6c，包含1767aa40；正式receiver/waiter元件測試12 PASS、0 FAIL、1 SKIP，Native sender harness聯測SKIP。此為元件／fixture證據，沒有以此替代真實DB與Native量測。
+本run自建MariaDB12.3.3／43361、login46900、char46121、map45121、UDP44361，全部loopback。沒有連3307或正式DB；未讀正式server conf取密碼。前兩輪fixture前置問題保留，第三輪login/char/map原生連線及PA contract/read-model初始化成功。
+直接阻斷：正式runtime-sentinel PID3052以Enforce每10秒執行，audit以NON_CANONICAL_RUNTIME_PATH對本run程序TERMINATE；char44416、login18332／39952先退出，exit4294967295。ON/OFF指令延遲、fallback、無重複／遺失均NOT_MEASURED，OFF未啟動，真實command樣本0。未停sentinel、改名繞過或改正式防護。
+需要專案管家處理：提供符合runtime防護規則的獨立VM／主機，或正式處理本次獨立runtime派工與防護規則的衝突。worker沒有Production防護修改權限。環境具備後可沿用本run準備好的measure.mjs與sandbox.py完成原定ON/OFF；不需產品碼變動。
+所有自啟程序已退出，DB以SHUTDOWN關閉，其餘未遭外部終止者只對各自隱藏console發關閉訊號。09:48:27台灣時間讀回殘留程序0、上述TCP/UDP listener0，sandbox及本runsecret目錄已刪，root與test/test_% privilege digest前後相同；未殺他人程序。原cleanup的graceful標記僅表示函式返回，已在RESULT與final-verification更正外部終止的解讀，原始收據保留。
+Native/Web工作樹乾淨，版本未變；未重編或取build lock。前輪Native offline共同4FAIL與gacha缺失未重跑，完整gate未轉綠。READY_TO_DEPLOY=NO，READY_TO_MERGE=NO；未換正式檔、部署、重啟正式服務、開PR、合併、產品push、force/main push、保護修改或PR #104操作。
+RESULT.md=C:/Users/Administrator/.codex/worktrees/g211-release-verify-run/RESULT.md，首行全部不確定／失敗。證據=E:/codex-task-data/g211-release-verify-run/ci-output/review.json、conflicts-reconstructed.txt、web-receiver-tests.tap、sentinel-evidence.json、final-verification.json；三輪失敗logs保留。
+START control-log=941ccce015e7aa95e3f1d3fe4cd9ab2bfeb1f864；Linear=83f19f3c-cc2c-4404-971e-0ac6980e72eb，exact同文讀回完成後才驗證。本RESULT僅control-log置頂新增並正常push，舊紀錄bytes完整保留，隨即Linear同文同步與讀回，不延後同步。
+
 ## 2026-10-15 09:44:37 +08:00 | G8L-197 | g197-native-repr-run MERGE START Native 替代 PR #23 READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g197-native-repr-run。模型欄位依派工設定，服務端未另量測。
