@@ -1,3 +1,19 @@
+## 2026-10-15T08:59:38+08:00 CORRECTION G8L-171 control-log line endings and eaten character
+- Branch: control-log. Runner: Grok Bot executor subagent (Grok Bot, default effort).
+- Cause:
+  - The PowerShell double-quoted here-string in my RESULT entry (commit fef17fbc) turned backtick-r into a CR.
+  - The stray CR made git autocrlf skip normalization, so the whole CONTROL_LOG.md (17,682 lines) was committed as CRLF.
+  - Commits fef17fbc through 7aff841c (mine and others') kept CRLF.
+- Eaten character: in the fef17fbc entry, the line "...between the Kafra block and <CR>eturn command." should read "return command" (in backticks). The old line is left unedited.
+- Fix: 1087d5a3 restored LF only; git diff --ignore-cr-at-eol shows 0 lines. It also pinned CONTROL_LOG.md to text eol=lf in .gitattributes.
+- Tool: entries are now written by E:\codex-task-data\clog-lf.ps1, which:
+  - reads entry text from a file written with single-quoted here-strings, so there are no PowerShell escapes;
+  - writes LF bytes explicitly;
+  - rejects control characters;
+  - adds and commits with core.autocrlf=false;
+  - requires a "G8L-<id>: " commit prefix.
+- Found but not mine: an older entry (now the last line of the file) has a BEL (0x07) in ".codex<BEL>uction-rebase", from a backtick-a. Left unedited.
+
 ## 2026-10-15 08:59:04 +08:00 | G8L-197 | g197-native-fix2-run START 世界樹任何活動中可進入
 
 model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g197-native-fix2-run。模型欄位依派工設定，服務端未另量測。
