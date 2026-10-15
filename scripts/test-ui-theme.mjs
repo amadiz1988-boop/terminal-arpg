@@ -153,8 +153,9 @@ test('approved glass theme keeps readable veils and one window-clipped character
     assert.ok(Number(middle) >= 42);
   }
   assert.match(glassCss, /var\(--ui-theme-panel\).*100vh fixed no-repeat/);
-  assert.match(glassCss, /var\(--ui-theme-panel\) right var\(--theme-art-x-phone, -6vw\) top var\(--theme-art-y, 0px\) \/ auto 100vh fixed no-repeat/);
+  assert.match(glassCss, /var\(--ui-theme-panel\) right var\(--theme-art-x-phone, -6vw\) top var\(--theme-art-y-phone, var\(--theme-art-y, 0px\)\) \/ auto var\(--theme-art-h-phone, 100vh\) fixed no-repeat/);
   assert.ok(glassCss.includes(":root[data-ui-theme='heroine-red-dress'] { --theme-art-y: 16vh; }"));
+  assert.ok(glassCss.includes("@media (max-width: 720px) { :root[data-ui-theme='heroine-red-dress'] { --theme-art-x-phone: -22vw; --theme-art-y-phone: 15vh; --theme-art-h-phone: 64vh; } }"));
   assert.doesNotMatch(glassCss, /body[^{}]*\{[^}]*var\(--ui-theme-panel\)/);
 });
 
