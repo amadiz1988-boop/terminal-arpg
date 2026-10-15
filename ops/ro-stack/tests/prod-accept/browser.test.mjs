@@ -7,7 +7,10 @@ test('offline browser: assertions work with production CSP and fail on false evi
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.setContent(`<meta http-equiv="Content-Security-Policy" content="script-src 'self'"><html data-ui-theme="heroine-eris"><body><b id="number">7</b><button role="radio" aria-checked="true">艾莉絲</button></body></html>`);
+    await page.route('https://prod-accept.invalid/**', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',
+      headers: { 'Content-Security-Policy': "script-src 'self'" },
+      body: '<html data-ui-theme="heroine-eris"><body><b id="number">7</b><button role="radio" aria-checked="true">艾莉絲</button></body></html>' }));
+    await page.goto('https://prod-accept.invalid/');
     const context = { identity: { characterId: 123 }, row: {} };
     await executeStep(page, { action: 'eval_assert', expression: "document.documentElement.dataset.uiTheme === 'heroine-eris' && identity.characterId === 123" }, context);
     await executeStep(page, { action: 'assert_text', target: { selector: 'button:visible' }, expected: '艾莉絲' }, context);

@@ -114,9 +114,17 @@ export async function executeStep(page, step, context) {
       }
       break;
     }
-    case 'eval_assert':
+    case 'eval_assert': {
       // Scenarios are reviewed executable test code, not untrusted uploads.
-      await page.waitForFunction(`(() => { const identity = ${JSON.stringify(context.identity)}; return (${step.expression}) === true; })()`, undefined, { timeout }); break;
+      // Compile on the Node side; poll through DevTools evaluation, without page-side eval.
+      const predicate = new Function('identity', `return (${step.expression}) === true`);
+      const start = performance.now();
+      while (await page.evaluate(predicate, context.identity) !== true) {
+        if (performance.now() - start >= timeout) throw Error('EVAL_ASSERT_FALSE');
+        await page.waitForTimeout(50);
+      }
+      break;
+    }
     case 'screenshot': await checkpoint(page, context.out, step.name, context.policy, context.row, step.target); break;
     default: throw Error('UNSUPPORTED_ACTION');
   }
