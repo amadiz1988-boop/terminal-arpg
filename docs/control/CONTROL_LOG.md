@@ -1,3 +1,7 @@
+## 2026-10-16 07:48:34 (UTC+8) G8L-257 DEPLOY START itemA ops/ro-stack/auction-read-model.mjs from main b35d0efd (+ restart-dashboard)
+
+Whole file (stage 3A26C215, blob-checked); backup of only this prod file (A911D5AC, prod == pre-merge main ignoring EOL) in E:\codex-task-data\g257-chat-buy\deployA\backup. No open G8L-211 deploy START in clog (211 only running local tests). Detached worker; checks: health 200, UDP39111 owner=dashboard node, state-sse-rollout.json still enabled; then buy test. Rollback = restore backup + restart-dashboard.
+
 ## 2026-10-16 07:47:59 (UTC+8) G8L-257 MERGE RESULT Web PR #212 -> main b35d0efd (squash)
 
 Squash-merged via connector, sha-locked to b89ceb78; PR comment posted. Next: three single-file deploys (auction-read-model.mjs, public-chat-contract.mjs, voice-message-contract.mjs), each with its own START/RESULT and restart-dashboard.
