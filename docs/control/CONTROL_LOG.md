@@ -1,3 +1,6 @@
+## 2026-10-16T00:24:32.468+08:00 | G8L-257 | DEPLOY START D1cfg-launcher-20261016-D whole-file ops/ro-stack/map-launcher.ps1 from main b18b8933 (D1)
+- Model=gpt-6.1-sol effort=medium. File-only backup, no restart (read at next map launch, which is the D1 exe restart). Content = merged #191.
+
 ## 2026-10-16T00:24:23.814+08:00 | G8L-257 | DEPLOY RESULT D1cfg-psd1-20261016-C SUCCESS
 - Model=gpt-6.1-sol effort=medium. stack.config.psd1 prod C166FFFC -> 41F6C2E7 backup=E:\codex-task-data\deploys\D1cfg-psd1-20261016-C\prev\stack.config.psd1. /api/health {"ok":true}. No restart; takes effect on the D1 map restart.
 
