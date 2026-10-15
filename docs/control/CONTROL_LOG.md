@@ -1,3 +1,9 @@
+## 2026-10-15T15:10:05+08:00 MERGE START G8L-251 Web PR #148 (terminal-arpg) 公會頻道接上 Native #33 social_guild（預設關閉）
+- Head 06572cef（feat/G8L-251-guild-chat）：6c404574 + merge main 9a3ab644（d555732c）+ merge main 21fb3b66（#144 表情），無 rebase、無 force。對 main 5 檔 +158/-37；main 其後 2f682e09／b0c1fc96 merge-tree 無衝突。dashboard.mjs CRLF（7+/7-）、結構預算 PASS；app.js 11588（上限 11811，本分支未改）。
+- 照 #143 模式：GUILD_CHAT_NATIVE_RECEIPT＝env PA_NATIVE_GUILD_CHAT_ENABLED==='1'，預設關閉回 501 CAPABILITY_NOT_NATIVE、feed 不讀 social_guild；回條 pa-guild-chat-v1 欄位與 Native 688332ff guild_chat_receipt 一致並綁定已確認指令 char_id；只給發言者＋recipients 看，不外洩 recipients/guildId；速率鍵 chat_guild。social_guild 不經 intif_broadcast，不需系統鏡射去重。
+- 測試：test-public-chat-contract 33、test-player-chat-ready 24、test-system-message-contract 20、test-voice-message-contract 27、test-emotion-contract 17、structure budget、lint PASS；vitest 299/299（首輪 local-ingest-exclusion 30 秒逾時，單跑與重跑 PASS，與本卡無關）。實作 claude-opus-5-5 medium；Review claude-sonnet-5-5 medium fresh-context（06572cef）VERDICT: CLEAN（0H/0M/2L 資訊性）。
+- Native 實測 NOT_RUN；旗標關閉可安全合併，Native #33 上線＋is_test 實測後另行單項開啟。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:07:38+08:00 START 15:07 重開 g197-supply-fix-run、g-onboard-autoenter-run，新開 g259-first-load-run（專案管家 15:06／15:07）
 - 5 個 Codex 窗都已結束。重開 g197-supply-fix-run（launch-v162，gpt-6.1-sol ultra，隱藏），讀 DECISIONS 最上方：14:58 #132 merge main → claude-sonnet-5-5 medium 複審 → 正式彩虹橋有補給／無補給實測截圖；258 之後再做 Native 197 整併計畫 8831f1b5。
 - G8L-258 範圍已核准（專案管家 15:07），重開 g-onboard-autoenter-run：只在創角成功路徑把 enter() 改呼叫 enterGame()，南門掛機維持原樣。G8L-258 分支開 PR，claude-sonnet-5-5 medium 複審 CLEAN 後寫 MERGE START。部署後驗收由專案管家在 box 瀏覽器用新 jobtest_ 帳號跑完整流程（註冊、創角、到南門掛機）並截圖。
