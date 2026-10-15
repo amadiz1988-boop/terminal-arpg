@@ -1,3 +1,17 @@
+## 2026-10-15T17:54:40.814+08:00 | G8L-271 | NOTE CARD_OPEN_BLOCKED main local CI baseline failures (Linear free issue limit)
+
+- Authority: 專案管家 2026-10-15 17:52 — if main already has these local CI failures, open a **new** card; they do **not** block #166.
+- Attempted: create Linear team G8L card for main's existing local CI failures found in G8L-271 #166 integration. Linear API returned 400: exceeded free issue limit for this workspace (requestId a4adf106bcd6da96). **No new card id.**
+- Proposed title: main 既有本機 CI 失敗（player-tooling／emotion CRLF／KRM import／NATIVE_KIND）
+- Proposed scope (for the card when a free slot exists):
+  1) player-tooling (2 failures)
+  2) emotion CRLF assertion failure
+  3) KRM closure import failures (4)
+  4) Native NATIVE_KIND_EXTRACTION_INCOMPLETE
+- These reproduce on current main; NO_FIX for #166. #166 may merge after 112 DEPLOY RESULT and #169 merge (per 17:25/17:49/17:52), with MERGE START attaching main-vs-#166 CI comparison.
+- Next: 專案管家 free a Linear slot (or upgrade), then re-run CARD OPEN → get G8L-id → clog + identical Linear body.
+- PRODUCTION_TOUCHED=NO. Bookkeeping only; model=claude-sonnet-5-5 effort=medium. Logged by Grok Bot executor.
+
 ## 2026-10-15T17:54:40.752+08:00 | G8L-271 | NOTE fc63ffe8 commit message is mojibake (non-UTF-8); recorded only, not rewritten
 
 - Authority: 專案管家 2026-10-15 17:52 — commit messages must be UTF-8; fc63ffe8 亂碼寫一筆 NOTE 說明就好（不改寫歷史）。
