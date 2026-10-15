@@ -1,3 +1,10 @@
+## 2026-10-15 14:17:16 +08:00 | G8L-236 | PR 141 Claude Code fresh REVIEW START
+
+- PR #141，feat/G8L-236-item-drop-rates-main，exact head=0e99fac70f8e7555a1180ced5fe2d03e9ffe8630；已一般 push，遠端 SHA 相同；已無衝突合入 main=2d5b2f4b5fa513efc32f0645db61195aa7e73fd0。連接器讀回 mergeable=true、open、merged=false、changed_files=10。
+- Cursor Sonnet 5.5 medium 兩個 fresh 會話 exit1，未產出 reviewer verdict。第二次完整診斷為 ActionRequiredError，要求 credits 並明示不可用 weekly usage。沒有購買、沒有變更帳號或計費設定。
+- 依 AGENTS.md 先 Cursor、額度不足轉 Claude Code 的規則，接續隱藏視窗 Claude Code CLI model=claude-sonnet-5-5 effort=medium，新會話、無 resume／continue、plan 唯讀模式，獨立複審同一 exact head；結果待執行。範圍為十檔 Git 重建與六檔 SHA 一致性；不部署、不改 DB、不合併 PR、不寫產品檔。
+- 本窗 model=gpt-6.1-sol effort=ultra，已由 launch-v162.ps1 核對。本機 gate 與六檔工作／Git／正式 SHA 均 PASS。使用者定案不用線上 CI（依 DECISIONS.md 14:06）；fresh review CLEAN 後才新增 MERGE START，再停等專案管家合併。
+
 ## 2026-10-15 14:12:45 UTC+8 | G8L-211 | PUSH RESULT及START：語音合併後wake相依最小修正
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH RESULT／PUSH START。
