@@ -1,3 +1,10 @@
+## 2026-10-15T16:32:05+08:00 START G8L-251 contract doc BG recipients
+- model=gpt-6.1-sol effort=ultra timestamp=2026-10-15T16:32:05+08:00。審查指定 fresh-context claude-sonnet-5-5 medium。
+- Web repo amadiz1988-boop/terminal-arpg；branch docs/G8L-251-bg-recipients，base origin/main 3548b5900c297058862526686abed36bcf54f3f7。工作目錄 g251-contract-doc-run/wt。
+- 文件限定：在既有聊天文件補充 pa-guild-chat-v1 的遠端 BG recipients 已列出但 Native GUILD_NOBG 不送達；依 G8L-251 留言 67a8c8e8-2bc9-4ddd-8132-939fd6f9fef5 及 Native #37 e0469db126bfed91d8029513d68ff754c60b62da。
+- 驗收 git diff --check、指定模型 fresh-context review CLEAN；PUSH START clog 推送後同步 Linear，再單次推送任務分支、開 PR、MERGE START clog 後同步 Linear、RESULT.md 後停止，待管家合併。
+- 任務分支推送／PR 尚未執行；Production 未接觸，無部署、服務重啟或 DB 操作。
+
 ## 2026-10-15T16:31:20+08:00 DEPLOY RESULT G8L-267 G8L267-hide-autonomy-20261015-E：成功（#159，靜態 3 檔，未重啟）
 - 結案 DEPLOY START 9729df1e。
 - 檔案（正式 ...\ro-stack\ops\ro-stack\dashboard\）：app.js E72A254873FE… → 884D40B58B93…；index.html E717E768BC40… → 58E45E01FC1F…；styles.css BCF15A2F8E13… → 4BB11CB8DF19…。只套 G8L-267 改動於正式現檔。
