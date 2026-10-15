@@ -71,7 +71,7 @@ export class TcpHubTransport {
 
   // SUB takes the character over; `resume` (RESUME) only claims it while nobody else holds it.
   subscribe(characterId, token = null, resume = false, lastSeq = null) {
-    const entry = { token, established: resume, seq: lastSeq };
+    const entry = { token, established: resume, seq: lastSeq, sent: false };
     this.subscriptions.set(characterId, entry);
     if (this.connected) this.send(this.subscriptionLine(characterId, entry));
     else if (!this.stopped) this.open();
@@ -124,8 +124,13 @@ export class TcpHubTransport {
       }
       return true;
     }
+    const [verb, cid, token] = line.split(' ');
+    const entry = this.subscriptions.get(Number(cid));
+    const ownerWrite = (verb === 'SUB' || verb === 'RESUME') && entry && (entry.token ?? undefined) === token;
+    // write(false) accepted the bytes; queued lines above have not reached the socket.
+    if (ownerWrite) entry.sent = true;
     try { this.blocked = this.socket.write(line + '\n') === false; return true; }
-    catch { this.socket.destroy(); return false; }
+    catch { if (ownerWrite) entry.sent = false; this.socket.destroy(); return false; }
   }
 
   drain(socket) {
@@ -139,7 +144,10 @@ export class TcpHubTransport {
     }
   }
 
-  clearOutput() { this.blocked = false; this.pending.clear(); this.pendingBytes = 0; }
+  clearOutput() {
+    this.blocked = false; this.pending.clear(); this.pendingBytes = 0;
+    for (const entry of this.subscriptions.values()) entry.sent = false;
+  }
 
   open() {
     if (this.socket || this.timer || this.stopped || !this.subscriptions.size) return;
@@ -249,6 +257,8 @@ export class TcpHubTransport {
       let event;
       try { event = JSON.parse(line.startsWith(WIRE_EVENT_PREFIX) ? line.slice(WIRE_EVENT_PREFIX.length) : line); } catch { this.metrics.badLines += 1; continue; }
       const entry = this.subscriptions.get(Number(event?.cid));
+      // A late old-owner frame cannot acknowledge an ownership command still in pending.
+      if (entry && !entry.sent) continue;
       if (entry && event.v === 1 && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) {
         if ((event.t === 'full' && isObject(event.f)) || event.t === 'gone') {
           if (entry.epoch !== event.epoch || !Number.isSafeInteger(entry.seq) || event.seq >= entry.seq) {
@@ -263,8 +273,8 @@ export class TcpHubTransport {
 }
 
 export class PaNotifyRelay {
-  constructor({ transport, ringSize = 64, lingerMs = 60_000, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
-    Object.assign(this, { transport, ringSize, lingerMs, snapshotRetryMs, clock, setTimer, clearTimer });
+  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer });
     this.channels = new Map();
     this.listeners = new Set();
     this.healthy = false;
@@ -286,7 +296,7 @@ export class PaNotifyRelay {
   subscribe(characterId, token = null, { resume = false, lastSeq = null } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
-      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0, linger: null };
+      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0 };
       this.channels.set(characterId, channel);
       this.transport.subscribe(characterId, token, resume, lastSeq);
     } else if (channel.token !== token) {
@@ -295,7 +305,6 @@ export class PaNotifyRelay {
       channel.token = token;
       this.transport.subscribe(characterId, token, resume, lastSeq);
     }
-    if (channel.linger) { this.clearTimer(channel.linger); channel.linger = null; }
     channel.refs += 1;
   }
 
@@ -313,7 +322,6 @@ export class PaNotifyRelay {
     const channel = this.channels.get(cid);
     if (channel && channel.token === token) {
       if (channel.retry) this.clearTimer(channel.retry);
-      if (channel.linger) this.clearTimer(channel.linger);
       this.channels.delete(cid);
       this.transport.drop?.(cid);
     }
@@ -445,7 +453,6 @@ export class PaNotifyRelay {
 
   stop() {
     for (const channel of this.channels.values()) {
-      if (channel.linger) this.clearTimer(channel.linger);
       if (channel.retry) this.clearTimer(channel.retry);
     }
     this.channels.clear();

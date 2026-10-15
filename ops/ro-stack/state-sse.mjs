@@ -335,6 +335,7 @@ export class StateSseBroker {
     if (viewer.closed || viewer.congested) return;
     viewer.wantFull = null;
     viewer.gone = false;
+    viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
     viewer.fullId = mirror.epoch + ':' + mirror.seq;
     viewer.lastSuccessAt = this.clock();
     if (viewer.body) viewer.hash = stateHash(viewer.body);
@@ -349,6 +350,7 @@ export class StateSseBroker {
     if (!targets) return;
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
+      if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (event.type === 'full') {
         if (viewer.attaching) continue;
         const id = event.epoch + ':' + event.seq;
@@ -585,6 +587,7 @@ export class StateSseBroker {
     viewer.computing = true;
     viewer.lastLoadAt = this.clock();
     this.activeLoads += 1;
+    const hotRevision = viewer.hotRevision ?? 0;
     let timer;
     try {
       const result = await Promise.race([
@@ -606,6 +609,10 @@ export class StateSseBroker {
       }
       viewer.failures = 0;
       viewer.lastSuccessAt = this.clock();
+      if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
+        viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
+        return;
+      }
       viewer.body = result.body;
       const hash = stateHash(result.body);
       if (viewer.delta && this.writeFull(viewer, result.body, hash)) return;

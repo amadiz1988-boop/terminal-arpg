@@ -29,8 +29,8 @@ test('SUB, RESUME and UNSUB carry the token; a reconnect re-sends RESUME for eve
   assert.deepEqual(sockets[0].written, ['SUB 7 tok-a-aaaaaa\n']);
   transport.subscribe(8, 'tok-b-bbbbbb');
   assert.equal(sockets[0].written.at(-1), 'SUB 8 tok-b-bbbbbb\n');
-  transport.subscribe(8, 'tok-c-cccccc', true);
-  assert.equal(sockets[0].written.at(-1), 'RESUME 8 tok-c-cccccc\n');
+  transport.subscribe(8, 'tok-c-cccccc', true, 10);
+  assert.equal(sockets[0].written.at(-1), 'RESUME 8 tok-c-cccccc 10\n');
   transport.unsubscribe(8, 'tok-c-cccccc');
   assert.equal(sockets[0].written.at(-1), 'UNSUB 8 tok-c-cccccc\n');
   sockets[0].emit('close');

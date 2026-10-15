@@ -4452,6 +4452,7 @@ function renderSocialDelta(events, reset = false) {
 }
 async function pollSocial() {
   clearTimeout(socialTimer);
+  if (stateStreamSession?.isTaken()) return;
   const interest = currentWebInterest();
   if (!authenticated || interest === ObservationInterest.NO_WEB) {
     applyChatReadiness(false, '對話尚未連線');
@@ -4463,6 +4464,7 @@ async function pollSocial() {
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`);
+    if (stateStreamSession?.isTaken()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
     socialPollFailures = 0;
@@ -5064,8 +5066,9 @@ function closeCombatStream() {
   combatStreamActive = false;
 }
 
-function mergeCombatLive(live) {
+function mergeCombatLive(live, pushVersion = null) {
   if (!live || !lastState?.character) return;
+  live = stateDeltaClient?.authoritative({ derived: live }, pushVersion).derived ?? live;
   const mergedLive = mergeProjectedDerived(
     lastState.derived,
     live,
@@ -5090,12 +5093,13 @@ async function recoverCombatStream(reason = 'revision_gap', latencyTrace = null)
     combatStreamSeenIds.clear();
     eventCursor = null;
     $('#logLatency').textContent = '同步戰鬥快照';
+    const pushVersion = stateDeltaClient?.version();
     const snapshot = await api('/api/combat-snapshot', { latencyTrace });
     applyCombatStreamState(snapshot.combatStream);
     combatStreamSnapshotCursor = Number(snapshot.cursor ?? 0);
     combatStreamRevision = Number(snapshot.combatRevision ?? 0);
     eventCursor = combatStreamSnapshotCursor;
-    mergeCombatLive(snapshot.live);
+    mergeCombatLive(snapshot.live, pushVersion);
     if (
       authenticated &&
       currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
@@ -5465,6 +5469,7 @@ function continueHere() {
   showStateStreamTaken(false);
   restartStatePolling({ immediate: true });
   restartEventPolling();
+  void pollSocial();
   restartWebActivityHeartbeat();
 }
 $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
@@ -5484,7 +5489,10 @@ function closeStateStream() {
 // the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
 const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
   getState: () => lastState,
-  apply: (partial) => void refresh({ full: false, pushed: partial }),
+  apply: (partial) => {
+    void refresh({ full: false, pushed: partial });
+    if (partial.inventory?.some(item => !item.category)) void fillInventoryMetadata();
+  },
   fullState: (body) => void refresh({ full: false, pushed: body }),
   flashSupply: () => afkLabelHold?.flash(),
   reconnect: (id) => reopenStateStream(id),
@@ -5497,7 +5505,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && stateStream && !stateStreamSession.isTaken())
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
-function openStateStream(lastId = null) {
+function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
   if (stateStream && stateStreamInterest === interest) return;
@@ -5596,9 +5604,11 @@ async function pollEvents() {
   eventPollActive = true;
   const pollStartedAt = performance.now();
   const logGeneration = nativeLogGeneration;
+  const ownershipGeneration = stateStreamSession.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const data = await api(eventApiUrl());
-    if (stateStreamSession.isTaken()) return;
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (data.live) data.live = stateDeltaClient?.authoritative({ derived: data.live }, pushVersion).derived ?? data.live;
     if (logGeneration !== nativeLogGeneration) {
       eventPollRestartRequested = true;
     } else {
@@ -9164,6 +9174,26 @@ async function refresh(options = {}) {
     stateRefreshInFlight = null;
     stateRefreshInFlightFull = false;
   }
+}
+
+// A wire-only slot needs the existing full projection for category/name/action metadata.
+// Wait out older reads; coalesce later wire changes into one follow-up, never a retry loop.
+let inventoryMetadataFill = null, inventoryMetadataRequest = 0;
+function fillInventoryMetadata() {
+  inventoryMetadataRequest += 1;
+  if (inventoryMetadataFill) return inventoryMetadataFill;
+  const generation = stateStreamSession.generation?.();
+  inventoryMetadataFill = (async () => {
+    await stateRefreshInFlight;
+    let requested;
+    do {
+      if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== generation) return;
+      if (!lastState?.inventory?.some(item => !item.category)) return;
+      requested = inventoryMetadataRequest;
+      await refresh({ full: true });
+    } while (requested !== inventoryMetadataRequest);
+  })().finally(() => { inventoryMetadataFill = null; });
+  return inventoryMetadataFill;
 }
 
 function applyGameEntryLeanState(incoming) {
