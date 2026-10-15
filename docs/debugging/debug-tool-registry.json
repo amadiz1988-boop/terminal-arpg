@@ -17,6 +17,26 @@
   ],
   "tools": [
     {
+      "id": "g105-enum-append-regression",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-krm-enum-append.mjs",
+      "layers": [
+        "DEPLOYMENT",
+        "DATA_INDEX",
+        "RECONCILE"
+      ],
+      "covers": [
+        "G8L-105 governed enum append registration, ordered members and complete BEFORE/AFTER information_schema classification",
+        "Exact SQL/source hash, sealed superset, retained schema/data/receipt and reconstruction source declarations"
+      ],
+      "command": "node --test ops/ro-stack/tests/test-krm-enum-append.mjs",
+      "test": "node --test ops/ro-stack/tests/test-krm-enum-append.mjs",
+      "limits": "Real classifier and source/retention functions against isolated metadata. No SQL transport, MariaDB ALTER, runtime, Production or Browser proof. Native readiness and actual writer use the companion pinned offline C++/SQLite harnesses.",
+      "gapIds": [
+        "GAP-G105-ENUM-APPEND-SQL"
+      ]
+    },
+    {
       "id": "g230-guarded-volume-migration",
       "status": "READY",
       "path": "tests/ops/guarded-column-alter.test.ts",
@@ -869,6 +889,21 @@
   ],
   "gaps": [
     {
+      "id": "GAP-G105-ENUM-APPEND-SQL",
+      "status": "CLOSED",
+      "capability": "G8L-105 registered enum append and SQL schema classification",
+      "layers": [
+        "DEPLOYMENT",
+        "DATA_INDEX",
+        "RECONCILE"
+      ],
+      "owner": "G8L-105",
+      "requiredTool": "Extend existing KRM classifier tests with registered append enum BEFORE/AFTER cases",
+      "closedBy": [
+        "g105-enum-append-regression"
+      ]
+      },
+      {
       "id": "GAP-G230-VOLUME-MIGRATION-RESTART",
       "status": "CLOSED",
       "owner": "G8L-230",

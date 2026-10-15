@@ -80,7 +80,7 @@ export function playerGameplayLiveStatus(row, account, maxAgeMs = 15_000) {
 
 // Native Combat Observation Outlet V1. Life enrollment and diary rows are never
 // read here. Fixed schema: combat-outlet-native-contract.json (G8L-25).
-export const PLAYER_COMBAT_EVENT_TYPES = Object.freeze(['COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED']);
+export const PLAYER_COMBAT_EVENT_TYPES = Object.freeze(['COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED','MONSTER_ZENY']);
 const uint64Max = 18446744073709551615n;
 export function combatCursor(value) {
   // Accept legacy safe integers at the function boundary; never round a BIGINT.
@@ -98,7 +98,7 @@ export function encodePlayerCombatCursor(value) {
 }
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
-const sources = {COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup'};
+const sources = {COMBAT_HIT:'rathena.status.damage',MONSTER_KILL:'rathena.mob.dead',LOOT_ACQUIRED:'rathena.inventory.pickup',MONSTER_ZENY:'rathena.mob.drop'};
 export function projectPlayerCombatEvent(event, lineForEvent) {
   if (!event || typeof event.cursor!=='string' || typeof event.producerSequence!=='string' ||
       typeof event.executionEpoch!=='string' || combatCursor(event.cursor)===null || event.cursor==='0' ||
@@ -125,6 +125,10 @@ export function projectPlayerCombatEvent(event, lineForEvent) {
     if (!positive(facts.mobId) || !positive(facts.entityId) ||
         facts.attribution!=='RATHENA_FINAL_KILL_CREDIT' || facts.evidenceKind!=='MOB_DEAD_FINAL') return null;
     keys=['mobId','entityId','attribution','evidenceKind'];
+  } else if (event.eventType==='MONSTER_ZENY') {
+    if (!positive(facts.mobId) || !positive(facts.entityId) || !positive(facts.amount) ||
+        facts.attribution!=='SINGLE_DROP_OWNER_DIRECT_CREDIT_V1' || facts.evidenceKind!=='MOB_DROP_ZENY_CREDITED') return null;
+    keys=['mobId','entityId','amount','attribution','evidenceKind'];
   } else {
     if (!positive(facts.itemId) || !positive(facts.amount) || !nonnegative(facts.floorId) ||
         facts.evidenceKind!=='PA_PICKUP_INVENTORY_CONFIRMED') return null;

@@ -1,5 +1,6 @@
 // Exact existing auction bookkeeping schema. No SQL execution or generic migration registry.
 import {auctionProfile} from './krm-auction-build.mjs';
+import {enumAppend,withoutEnumAppend} from './krm-enum-append.mjs';
 export const AUCTION_WEB_SQL_PATH='ops/ro-stack/auction-web-schema.sql';
 export const AUCTION_WEB_SQL_HASH='235681fbc760f22bba9ea0f530b2cb54d54eec04a6ecc65d4dd891e8f90694a6';
 export function auctionWebSchemaSpec(){
@@ -13,6 +14,7 @@ export function auctionWebSchemaSpec(){
     primary,indexes,checks:[]})),rollback:'RETAIN_ADDITIVE_SCHEMA_AND_TRANSACTION_DATA'};
 }
 export function auctionWebSchema(c){
+  if(enumAppend(c))return auctionWebSchema(withoutEnumAppend(c));
   if(c.sql?.length!==8)return null;const r=c.sql[7];auctionProfile(c);
   if(r.path!==AUCTION_WEB_SQL_PATH||r.git_blob_sha256!==AUCTION_WEB_SQL_HASH||r.source_authority!=='WEB'||
     r.source_sha!==c.web?.accepted_source_sha||!/^[a-f0-9]{40}$/.test(r.source_sha)||

@@ -1,3 +1,4 @@
+-- Source target updated for G8L-105 MONSTER_ZENY enum; no fresh Production capture or ALTER execution.
 /*M!999999\- enable the sandbox mode */ 
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -64,7 +65,7 @@ CREATE TABLE IF NOT EXISTS `persistent_agent_combat_event` (
   `producer_sequence` bigint(20) unsigned NOT NULL,
   `execution_epoch` bigint(20) unsigned NOT NULL,
   `occurred_at` datetime(3) NOT NULL,
-  `event_type` enum('COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED') NOT NULL,
+  `event_type` enum('COMBAT_HIT','MONSTER_KILL','LOOT_ACQUIRED','MONSTER_ZENY') NOT NULL,
   `map` varchar(31) NOT NULL,
   `source` varchar(48) NOT NULL,
   `is_test` tinyint(3) unsigned NOT NULL,

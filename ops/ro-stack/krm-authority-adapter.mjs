@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {enumAppend,enumRegistration,withoutEnumAppend,enumAfterSchema,sqlTypeMatches} from './krm-enum-append.mjs';
 import {isScopedProfile} from './krm-scoped-native-build.mjs';
 import {webColumn} from './krm-web-column.mjs';
 import path from 'node:path';
@@ -73,6 +74,7 @@ const schemas = [
 // The fourth migration is supplied by Native as exact pinned SQL plus a
 // declarative information_schema contract. This module generates no DDL.
 export function krmSqlSchemas(KRM=historicalKrm) {
+  const append=enumAppend(KRM);if(append)return [...krmSqlSchemas(withoutEnumAppend(KRM)),append.schema_contract];
   if(KRM.sql.length===8){krmAdditiveSqlRetention(KRM,7);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,7)}),KRM.sql[7].schema_contract];}
   if(KRM.sql.length===7){krmAdditiveSqlRetention(KRM,6);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,6)}),KRM.sql[6].schema_contract];}
   if(KRM.sql.length===6){krmServiceHistoryIndex(KRM);return [...krmSqlSchemas({...KRM,sql:KRM.sql.slice(0,5)}),webColumn(KRM)];}
@@ -101,11 +103,9 @@ export function krmSqlSchemas(KRM=historicalKrm) {
   return [...schemas,spec,...(service?[service]:[])];
 }
 const sqlTables=(KRM=historicalKrm)=>[...new Set([...tables,...krmSqlSchemas(KRM).slice(3).flatMap(x=>x.tables?x.tables.map(t=>t.table):[x.table])])];
-const type = x => String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase())
-  .join('').replace(/\b(tinyint|smallint|mediumint|int|bigint)\(\d+\)/g,'$1');
 const defaultValue = x => x === 'NULL' || x === null ? null : String(x);
 function columnMatches(actual,expected,resolveCollation=x=>x) {
-  return actual && actual.name===expected.name && type(actual.type)===type(expected.type) &&
+  return actual && actual.name===expected.name && sqlTypeMatches(actual.type,expected.type) &&
     actual.nullable===expected.nullable && defaultValue(actual.default)===expected.default && actual.extra===expected.extra &&
     (!Object.hasOwn(expected,'charset') || actual.charset===expected.charset) &&
     (!Object.hasOwn(expected,'collation') || actual.collation===resolveCollation(expected.collation));
@@ -113,6 +113,11 @@ function columnMatches(actual,expected,resolveCollation=x=>x) {
 const checkClause=x=>String(x).split(/('(?:[^']|'')*')/).map((v,i)=>i%2?v:v.toLowerCase().replace(/\s+/g,'')).join('');
 export function classify(index,rows,KRM=historicalKrm) {
   const spec=krmSqlSchemas(KRM)[index],row=KRM.sql[index];
+  const registered=enumRegistration(KRM);
+  if(spec.kind==='APPEND_ENUM_VALUE')return classifyEnum(spec,rows,row,KRM);
+  if(registered&&index===registered.schema_contract.predecessor_sql_index&&
+    classifyEnum(registered.schema_contract,rows,registered,KRM).state==='AFTER')
+    return classifySchema(enumAfterSchema(spec,registered.schema_contract),rows,row);
   if(spec.kind==='ADDITIVE_TABLE_SET'){
     const results=spec.tables.map(s=>classifySchema(s,rows,row));
     const classification=results.some(r=>r.state==='AMBIGUOUS')?'MISMATCH':
@@ -122,6 +127,13 @@ export function classify(index,rows,KRM=historicalKrm) {
         reasons:['PARTIAL','MISMATCH'].includes(classification)?['AUCTION_TABLE_SET_'+classification]:[],information_schema:rows,measured_at:new Date().toISOString()}};
   }
   return classifySchema(spec,rows,row);
+}
+function classifyEnum(spec,rows,row,KRM){
+  const base=KRM.sql[spec.predecessor_sql_index].schema_contract;
+  const after=classifySchema(enumAfterSchema(base,spec),rows,row);
+  if(after.state==='AFTER')return after;
+  const before=classifySchema(base,rows,row);
+  return before.state==='AFTER'?{...before,state:'BEFORE'}:{...after,state:'AMBIGUOUS'};
 }
 function classifySchema(spec,rows,sqlRow) {
   const reasons=[];
