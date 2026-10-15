@@ -1,3 +1,7 @@
+## 2026-10-16T01:52:13.566+08:00 | G8L-211 | START g211-web-fix5 notify-web 修 review4 3H/5M + web-B 7M/1L + 單一連線接手
+
+G8L-211: START g211-web-fix5。worktree E:\codex-task-data\g211-web\wt，branch feat/G8L-211-notify-web，base head fd52b85b。Codex v0.162.1 gpt-6.1-sol ultra。順序：(1) review4 3 HIGH（relay 解析原生 JSON frame、首次連線送 SUB、inventory 逐槽套用帶 gen），首次連線 SUB/RESUME 與單一連線接手（TAKEN、「已在其他視窗開啟」＋「在這裡繼續」）一起設計與測試；再 5 MEDIUM；(2) web-B 7 效能 MEDIUM + 1 LOW（合併前必修）。修完雙 Sol ultra 複審（邏輯／效能），兩份 CLEAN 才算過。只 fast-forward push 到 feature branch；不開/合 PR、不部署、不碰 main。Start time: 2026-10-16T01:52:13.566+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:51:14.769+08:00 | G8L-257 | START g257-restartmap-fix #195 HIGH 修正（補記／更正）
 
 G8L-257: START g257-restartmap-fix（補記，更正：原 START 漏寫）。執行期間 2026-10-16 01:24–01:29 (Asia/Taipei)，修 Web PR #195 restart-map HIGH（Exiting 容差與同程序判定分開，加同 PID 1 秒內換代拒絕測試），產出 head c385092f。後續 rr195-run CLEAN、已合併（見 01:42/01:43 條目）。本筆寫入時間：2026-10-16T01:51:14.769+08:00 (Asia/Taipei)。
