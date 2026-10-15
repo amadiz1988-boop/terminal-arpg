@@ -12,8 +12,8 @@ export const SOUTH_GATE_SAVE_SOURCE = Object.freeze({file: 'src/map/persistent_a
 // Marks a character whose first entry should start Auto Farm exactly once (web_character_grants).
 export const DIRECT_FARM_GRANT = 'g8l108_direct_autofarm';
 export const DIRECT_FARM_DONE_GRANT = 'g8l108_direct_autofarm_done';
-// Unchanged legacy starter kit (Knife, Cotton Shirt, novice box, Kafra tickets).
-export const STARTER_ITEMS = Object.freeze([[1201, 1, 2], [2301, 1, 16], [23484, 1, 0], [7060, 30, 0]]);
+// G8L-260: item ID, amount, inventory.equip (2 = right hand, 16 = armor, 0 = backpack).
+export const STARTER_ITEMS = Object.freeze([[1201, 1, 2], [2301, 1, 16], [501, 88, 0], [601, 8, 0], [602, 8, 0]]);
 
 const sqlText = value => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // One SQL batch for a new character. No first-job target or onboarding state is written,
@@ -28,8 +28,8 @@ export function newCharacterSql({accountId, name, hair, hairColor, sex, now, sta
   const own = `FROM \`char\` WHERE account_id=${aid} AND char_num=0`;
   return [
     `UPDATE login SET sex='${safeSex}' WHERE account_id=${aid};`,
-    `INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex)`
-      + ` VALUES (${aid},0,'${escape(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,${points},0,${hairId},${color},'${s.map}',${s.x},${s.y},'${p.map}',${p.x},${p.y},'${safeSex}');`,
+    `INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex,zeny)`
+      + ` VALUES (${aid},0,'${escape(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,${points},0,${hairId},${color},'${s.map}',${s.x},${s.y},'${p.map}',${p.x},${p.y},'${safeSex}',8888);`,
     ...STARTER_ITEMS.map(([item, amount, equip]) =>
       `INSERT INTO inventory (char_id,nameid,amount,equip,identify) SELECT char_id,${item},${amount},${equip},1 ${own};`),
     `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) SELECT char_id,'renewal_novice_kafra_tickets',${Number(now)} ${own};`,

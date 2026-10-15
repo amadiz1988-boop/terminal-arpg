@@ -6,6 +6,7 @@ import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
+import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
 import {
   createHmac,
@@ -32,6 +33,7 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
+import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -649,7 +651,7 @@ const webExperienceRegistry = JSON.parse(
 const webExperienceFileHashes = Object.fromEntries(
   [
     ['dashboard.mjs', fileURLToPath(import.meta.url)],
-    ['dashboard/app.js', join(webRoot, 'app.js')],
+    ['dashboard/app.js', productionItemDropFile(root, '/app.js')],
     ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
   ].map(([name, path]) => [
     name,
@@ -1518,7 +1520,7 @@ const worldTree = createWorldTreeServer({
   HttpError,
 });
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
-for (const action of GACHA_ACTIONS) ownershipActions.add(action);
+for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
@@ -4423,7 +4425,7 @@ async function getOwnershipCommand(account, charId, commandId) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
 }
 async function queueOwnershipCommand(
   account,
@@ -4506,7 +4508,7 @@ async function queueOwnershipCommand(
     if (!nativeSupplyPolicyCommandEnabled)
       throw new HttpError(501, 'CAPABILITY_NOT_NATIVE');
     payloadObject = { supplyPolicy: await loadNativeSupplyPolicy(account) };
-  } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action)) {
+  } else if (action === 'resume_paid_farm_switch' || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action)) {
     // Only trusted server paths may construct these payloads (paid-arrival
     // recovery; session-bound public/party/whisper/global chat after sanitization/rate limit).
     throw new HttpError(422, 'invalid_transition');
@@ -5169,7 +5171,7 @@ SELECT @registration_accepted,
   (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
   (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
 COMMIT;`);
-  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-103: formatMysqlResult joins multi-statement rows with commas
+  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
   if (accepted === 1) return;
   throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
 }
@@ -8025,10 +8027,9 @@ async function queueItemAction(account, input) {
   );
 }
 
-const allowedEmotionIds = new Set([
-  0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 15, 16, 17, 20, 21, 23, 26, 28, 29, 30,
-  33, 36, 45, 46,
-]);
+// G8L-239 emotes: session-bound social_emotion PA command + Native emotion receipts (emotion-contract.mjs).
+const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER }),
+  withEmotionFeed = createEmotionFeed({ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES });
 const allowedSocialChannels = new Set([
   'public',
   'private',
@@ -10633,7 +10634,7 @@ async function serveFile(pathname, response, request) {
       : pathname === '/'
         ? 'index.html'
         : pathname.slice(1),
-    target = safeTarget(base, requested);
+    target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
   try {
     // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
@@ -12667,7 +12668,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe
+        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe + emotion feed
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {
@@ -12683,7 +12684,7 @@ async function handleDashboardRequest(request, response) {
           systemText: feed.systemText,
           partyText: capability.party,
           privateText: capability.whisper, globalText: capability.global,
-          emotion: false,
+          emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
           voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs },
@@ -12694,7 +12695,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      return json(response, 202, await submitPublicChat(account, body));
+      return json(response, 202, await (body?.action === 'emotion' ? submitEmotion : submitPublicChat)(account, body));
     }
     if (url.pathname === '/api/social/voice' && request.method === 'POST') {
       if (!account.characterId)
