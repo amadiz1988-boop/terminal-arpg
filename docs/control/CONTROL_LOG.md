@@ -1,3 +1,74 @@
+## 2026-10-15T18:22:04.897+08:00 | G8L-271 | RESULT PR #166 re-integration / PUSH RESULT
+
+STATUS: INTEGRATION_PUSHED_WAIT_DEPLOY_RESULT
+本筆結案本次執行的 START 與 PUSH START。原始碼工作已完成，不合併、不部署。管家須重新檢查閘門後自行寫 MERGE START。
+
+## 推送
+- 分支: fix/G8L-271-pets-off，正常 push 成功，遠端 HEAD 已驗證與本地相同，main 未變動。無 force、無 rebase、無 gh pr merge。
+- commit: 9a32d86be11a6c7fdc328edeae520c5f712c0c3e
+- tree: 0b978b9b1749046575f5f3ab476a70d7db51c93a
+- parents: fad39f194b7ff545366f8741897fcd483a988e88、2097db89bcb3b99dddd773918f074b5bd1f0f116
+- 整合: 自動 merge 無衝突，帶入 #169 的 5 檔 +9/-6。PR 全部差異 16 檔 +300/-17。
+- 保留 -g269c 與 G269/270/272/273。G8L_PETS_ENABLED 只有字串 '1' 啟用，預設 OFF。
+- 工作樹 CLEAN。
+
+## 已知收據（不含本筆 RESULT）
+| 動作 | control-log | Linear |
+| --- | --- | --- |
+| START | d5986e32a00c303daf4301be2811d675cbb0a25c | 95decf69-243d-4991-8739-23c2650de140 |
+| PUSH START | fb3dea51c2c91c63e1cbcdd91b6c25c21fa89ac7 | 9e4849af-3311-49cc-a581-59a92db76f06 |
+
+## 原始碼審查
+claude-sonnet-5-5 medium，session 42cdc6ca-e3e2-4381-a867-2bf06d18ac05，對象 9a32d86b，verdict CLEAN，無 finding，只讀原始碼。
+
+## 本機 CI 比較
+條件: 同一個 worktree 依序執行 main 與候選，依賴 lock 相同，Node v24.12.0，Vitest 使用 --configLoader native --no-cache --maxWorkers 2。GitHub hosted CI 不列入。
+
+| 項目 | main 2097db89 | 候選 9a32d86b | 新增失敗 |
+| --- | --- | --- | --- |
+| structure | exit 0 | exit 0 | 0 |
+| player-tooling | exit 1，61 pass / 2 fail（63） | exit 1，61 pass / 2 fail（63） | 0 |
+| gacha | exit 0，31 pass / 0 fail / 1 skipped（32） | exit 0，31 pass / 0 fail / 1 skipped（32） | 0 |
+| krm | exit 1，831 pass / 1 fail / 6 skipped（838） | exit 1，831 pass / 1 fail / 6 skipped（838） | 0 |
+| debug-registry | exit 0 | exit 0 | 0 |
+| exp-projection | exit 0，10 pass | exit 0，10 pass | 0 |
+| scenario-dry-run | exit 0 | exit 0 | 0 |
+| regression（全部 Vitest） | exit 1，304 pass / 1 fail（305）；1 檔 fail | exit 0，305 pass（305）；20 檔 pass | 0 |
+| lint | exit 0 | exit 0 | 0 |
+| active-entrypoint | exit 0 | exit 0 | 0 |
+| world-tree-native | exit 1，NATIVE_KIND_EXTRACTION_INCOMPLETE | exit 1，NATIVE_KIND_EXTRACTION_INCOMPLETE | 0 |
+| integration-contracts | exit 0，34 pass | exit 0，34 pass | 0 |
+| pets-default-off | N/A（main 無寵物測試） | exit 0，5 pass | 0 |
+| pets-on | N/A（main 無寵物測試） | exit 0，5 pass | 0 |
+| emotion | exit 1，1 fail，斷言 4 !== 0 | exit 1，1 fail，斷言 8 !== 0 | 0 |
+
+新增候選失敗: 0。
+
+## 失敗與處置
+- player-tooling: test-tooling-protocol.test.ts 2 個測試（CLIENT_DECLARATION_MISSING:agentOwnsCharacter；BLOCKED 對 PRIORITY_COVERED），main 與候選相同。NO_FIX（管家指示）。
+- krm: fixed import list 與 recomputed closure 不符，同樣 4 個 OUTSIDE_BOUNDARY import，main 與候選相同。NO_FIX（管家指示）。
+- emotion: 純 CRLF 斷言，main 4 !== 0，候選 8 !== 0，計數不同如實保留。NO_FIX（管家指示）。
+- world-tree-native: NATIVE_KIND_EXTRACTION_INCOMPLETE，唯讀外部 Native head 41a000578ea3edab3ce5cd02c1ef1eae45d9ea7a，main 與候選相同。NO_FIX（管家指示）。
+- regression（僅 main）: tests/game/ro-world.test.ts 的 30-minute accelerated diagnostic，main 失敗，候選通過。NO_FIX。不判定 main 失敗的原因，不主張本 PR 修正它。
+- 不弱化測試，不新建負責卡。先前一次執行嘗試建立 Linear 卡因 workspace 上限失敗，不屬於本次執行。
+
+## 限制
+- 容量預檢 FREE_RESERVE 阻止第二個 worktree 與依賴副本，重用既有 worktree 與依賴 junction，未新增 runtime。
+- Node v24.12.0 與 hosted Node22 不同，屬環境限制，不提出 Node22 結論。
+- GitHub hosted CI 已忽略。
+- Production、真實 Browser、玩家驗收 NOT_RUN，延遲 NOT_MEASURED。
+- G95 app.js 雜湊與 test-web-full-production-superset.mjs 不在本次 CI 比較清單內，未驗證。
+- 無 Production 寫入、重啟、部署。證據保留在本機 evidence/。
+
+## 目前閘門
+方法: 最新明確 mutex-clear 檢查點（G8L-171 DEPLOY START，2026-10-15T18:09:37.469+08:00）加其後所有事件，不重新稽核檢查點之前的歷史項目。預檢 2026-10-15T18:17:02.051+08:00 時 G8L-171 DEPLOY START 開啟中，其後無其他事件。
+最終觀察: checked=2026-10-15T18:22:04.192+08:00; control-log=7d2d3f9be49835423943c421697508ca40e32458; OPEN_DEPLOY=## 2026-10-15T18:09:37.469+08:00 | G8L-171 | DEPLOY START G8L171-gacha-20261015-A gacha (Native map+char, item_db, commands, 3 gacha JSON, migration, dashboard+web, 2145 media), single item, login+char+map+dashboard restart; OPEN_MERGE=NONE，依最新明確 mutex-clear 檢查點及其後所有事件核對; 不重新稽核檢查點之前的歷史項目。
+
+## PR #166
+PR #166 state=open; merged=false; mergeable=true; head=9a32d86be11a6c7fdc328edeae520c5f712c0c3e; base=2097db89bcb3b99dddd773918f074b5bd1f0f116; PR 內文已更新。
+
+READY_FOR_MANAGER_MERGE NO
+
 ## 2026-10-15T18:20:01.245+08:00 | G8L-112 | PUSH START Web entry phase fix
 - G8L-112: PUSH START。author=gpt-6.1-sol effort=ultra，本次 full timestamp=2026-10-15T18:20:01.245+08:00，docs/logging=claude-sonnet-5-5 medium。
 - Branch `fix/G8L-112-world-tree-entry-phase`，head commit `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`（接在 `07fc90cce1472b5aa3c6fbde9765acc3752903e2` 之後，兩個正常串接 commits），base `2097db89bcb3b99dddd773918f074b5bd1f0f116`。
