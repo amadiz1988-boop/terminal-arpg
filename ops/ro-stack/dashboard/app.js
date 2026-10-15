@@ -5409,8 +5409,10 @@ async function pollLivePosition() {
   ) {
     positionInFlight = true;
     try {
+      const pushVersion = stateDeltaClient?.version();
       const position = await api(`/api/live-position?characterId=${id}`);
-      applyLivePosition(position);
+      // A push received during this read supersedes its map/coordinates. Keep the next poll armed.
+      if (stateDeltaClient?.version() === pushVersion) applyLivePosition(position);
     } catch {
       // A failed position probe never disturbs the minimap; the slower polls
       // remain the fallback and the next tick retries.
@@ -5555,7 +5557,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateDeltaClient?.suspend();
     seen();
     try {
-      void refresh({ full: false, pushed: JSON.parse(event.data) });
+      const body = JSON.parse(event.data);
+      stateStreamSession.accepted?.();
+      void refresh({ full: false, pushed: body });
     } catch {}
   });
   stream.onerror = () => {

@@ -151,7 +151,10 @@
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
         if (gone) return 'wait';
         if (type === 'heartbeat') {
-          if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq) && data.seq > last) { reconnect(lastId()); return 'tail-gap'; }
+          if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
+            if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
+            if (data.seq === last) trusted = true;
+          }
           return 'ok';
         }
         if (type !== 'delta') return 'ignored';
@@ -161,6 +164,7 @@
         if (data.seq <= last) return 'dup';
         if (data.seq > last + 1) { trusted = false; reconnect(lastId()); return 'gap'; }
         last = data.seq;
+        trusted = true;
         noteCycles(data.f ?? {});
         const projected = project(data.f ?? {}, cid, getState());
         remember(projected);

@@ -276,6 +276,8 @@ export class StateSseBroker {
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
       for (const event of events) this.write(viewer, this.deltaFrame(event));
+      // Also acknowledge an empty replay so the client can restore hot authority immediately.
+      this.write(viewer, heartbeatFrame(this.clock(), mirror));
       this.metrics.replayed += events.length;
       viewer.dirty = false;
       viewer.lastSuccessAt = viewer.lastLoadAt = this.clock();
