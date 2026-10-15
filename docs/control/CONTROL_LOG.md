@@ -1,3 +1,13 @@
+## 2026-10-15 09:50:36 +08:00 | G8L-198 | START 紀錄事故更正與 Web checkpoint
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。
+本 run 在 START 解並行衝突時錯用 git show 的輸出檔參數，誤將舊 CONTROL_LOG 截斷並以 b2cf4d9b4a1380a624530110bebd22b4e30d4b65 推送。已立即以追加 commit 01b17ab045c499dbe201a45e10f25a5cb9dac845 還原；修復後舊紀錄 2456651 bytes 與事故前 2dce3e5 的 blob 逐 byte 相同。錯誤與修復 commit 保留，未 force push。此為本 run 的實際規則違反，保留事故，不以還原宣稱從未發生。
+START 於 01b17ab 推送並以 Linear 留言 9293fe11-a686-4ace-831c-ad5763573693 同步後才產品 push。
+Web Draft PR #112：https://github.com/amadiz1988-boop/terminal-arpg/pull/112；head=c1ec85c2206c34bdaccf7221799efb7c80278e3a，base=c4b3ce8c80d688ffb353386984ab22ac5e746d6c。最小修正與 10 項 EXP 離線驗收通過；完整 CI 比較與獨立複審進行中。Hosted run 38667586994 failure，job 無步驟，取 log 得 BlobNotFound 404；原因未確認，不等同本機測試失敗。
+Native 最新 main=9aa972404f494bb1a5a72eb4d6769ae3849215c8，隔離 clone 的舊來源 guard 回報 NON_CANONICAL_NATIVE_ROOT。已向管家提出具體 admission 確認，未修改 guard 或 Native 產品來源，未編譯或推送 Native。舊留言的 042ee55／8689867 在所指 canonical 本機 object 庫不可解析，未盲目移植。
+7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c 與目前 Native main 分歧，共同祖先 58350bcbca56f737aa8cd8974a6ccbe5ba822a61；若發布線維持該指定基準，需另行最小移植與編譯。本 run 依派工不建立發布分支。完整任務未 READY_TO_MERGE，未寫 MERGE START，未合併、未部署、未碰 PR #104。
+本筆只置頂追加，publisher 以 bytes 擷取遠端並核對原 blob 完整保留；禁止再把 blob 印到終端或以文字管線重建。
+
 ## 2026-10-15 09:50 UTC+8 | G8L-211 | g211-release-verify-run RESULT 複審CLEAN與實測受阻
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g211-release-verify-run。依派工及launch，服務端未另量測。
