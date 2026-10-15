@@ -1,3 +1,6 @@
+## 2026-10-15T13:00:29+08:00 MERGE RESULT G8L-255 Web PR #131 (terminal-arpg) tool paths: MERGED as bff0651c (head 2f8639cf), merged 12:59:45 UTC+8. Verified via GitHub connector.
+- Closes MERGE START 85b374da. Fixture deploy still tracked under START 311a45f2 (g255-backup-1045-run). Runner: Grok Bot executor subagent.
+
 ## 2026-10-15 13:00:21 +08:00 | G8L-236 | 彩虹橋掉率 修正 PUSH START
 
 fresh-context 複審（gpt-6.1-sol ultra）CHANGES_REQUESTED 兩項 Medium：MVP 判定只看 MvpExp，漏 3505、20419、20601、21301 四隻 MVP 的 9 筆獎勵與 MVP Boss 標記。修正：改依正式 mob_db Modes.Mvp 或 MvpExp>0，怪物 MVP 標記同步正式資料。重建後 MVP 怪 44 隻、MVP 獎勵 138 筆、道具掉落 5754 筆、略過 Zeny 9066 筆、索引 1192 項。分支 feat/G8L-236-item-drop-rates fast-forward 到 e14016c03d543ccca166aae89df1afa01b3e509e，不 force push。接著再複審。
