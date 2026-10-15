@@ -1,3 +1,9 @@
+## 2026-10-15T15:55:16+08:00 | G8L-231 | START stage g231-stage-run
+- Scope: PROD current bytes -> run-local stage/G8L231-<time>; only Web merge 6f97c755 versus first parent, exactly four restart-map deploy files. Stop on any non-clean hunk; no prod-only hand merge.
+- Verify staged PowerShell parse and g217-map-restart-mock where runnable. Deliver PLAN.md with hashes, backup paths, swap order, RESTART-LOCK, post-restart checks and rollback; RESULT.md records every clog and Linear id.
+- DECISIONS 2026-10-15 15:54: prep only; prod browser acceptance in progress. NO swap, prod writes, restart or DB writes. Final target READY_TO_SWAP. PR #121 already merged; no new PR unless current main lacks it.
+- Run: C:/Users/Administrator/.codex/worktrees/g231-stage-run. STOP before swap/restart; deployment remains serialized by 專案管家/管家.
+
 ## 2026-10-15T15:52:54+08:00 NOTE G8L-251 後續：跨 map-server 公會回條 recipients 可能列入 BG 中的遠端成員
 - Native #37（e0469db1）的 pa-guild-chat-v1 recipients 會列入其他 map-server 上 online 的公會成員；若該成員正在戰場（BG），對方 map-server 依 GUILD_NOBG 不會送達，但仍被列為收件人（本地無法得知遠端 bg_id）。來源：Sonnet 複審 L1。後續可在 PublicChatNativeContract.md 明載，或改由送達端回報。Runner: Grok Bot executor subagent。
 
