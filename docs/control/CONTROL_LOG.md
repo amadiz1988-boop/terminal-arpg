@@ -1,3 +1,15 @@
+## 2026-10-15 15:33:29 +08:00 | G8L-258 | PUSH START 隨機出生後續 PR
+
+依 DECISIONS.md 15:25／15:26，另開 fix/G8L-258-random-spawn，base=b74dace78d9777a3648cbf2341e897c9efb8c2cb，head=ac654174b2900226d5720be9198652303e8ab54c；新創位置改用prt_fild08 0,0，直接沿既有PA auth -> pc_authok -> pc_setpos隨機可走格。存檔點g8l_hub 19,16、配備、Zeny、掛機與補給流程保留。六檔+74/-36，無Web選格器或去重設計。原PR #152已由管家合併，本窗未修改該PR／分支，也未重寫其收據。
+
+實作 model=gpt-6.1-sol effort=ultra；獨立複審 model=claude-sonnet-5-5 effort=medium，fresh context Claude Code CLI，session=b976f000-93e0-41de-8ac5-79e0840c6fdf，exact head ac654174，exit0，VERDICT=CLEAN。modelUsage只含claude-sonnet-5-5，未用Opus。Cursor CLI先前額度不足，沿規則使用Claude Code。
+
+本機全exit0：創角契約67項、自動進場8項、南門掛機11項、Native source contract10項、語法、structure budget violations=0、debug registry、git diff --check。舊base模組以data URL記憶體重播新SQL期待時ERR_ASSERTION，實際仍170,375；沒有寫舊檔回工作樹。所有finding均已處置：4項NO_FIX（原生portal條件的未知設定、未用匯出、未重現投影風險、source regex契約）及1項RETURN_TO_USER交管家部署後驗收，沒有範圍內功能缺陷。
+
+main後續4a3c93072aa44014e11cb52453f45fa08b9315dd無本次六檔重疊，merge-tree預檢exit0。HEAD與複審一致、工作樹乾淨。寫入時產品push尚未執行、PR尚未開；下一步本條control-log推送成功後一般push，再原文Linear，另開PR並寫自己的MERGE START。已查無本head的PUSH START重複條目；GitHub查得Web開啟PR2個，未達10上限，全專案進行中分支數未確認。
+
+部署=NOT_RUN；重啟=NOT_RUN；正式檔案／DB寫入=NO；LIVE_ACCEPTANCE/BROWSER_UI=NOT_RUN；WEB_LATENCY=NOT_MEASURED；線上CI非gate。未讀conf／.ro-secrets或秘密值，未kill其他程序。兩個新jobtest_不同落點且都掛機的Browser截圖由管家部署後驗收。完成PR、MERGE START與RESULT後停止，等管家合併；不force push、不推main、不gh pr merge。
+
 ## 2026-10-15T15:33:43+08:00 | G8L-239 | RESULT MERGE Native #36
 Native PR #36 (social_emotion receipt pa-emotion-v1) merged by 專案管家. Merge commit 5e00ddb4, now Native main; reviewed head f782ed97. Closes MERGE START de141b5c / 4ff23455 and START e626041f.
 Review: fresh claude-sonnet-5-5 medium CLEAN (H0/M0/L3, CONTROL_LOG 5f487572). Full Release x64 build has 0 errors. test-emotion-observation 21/0. Web test-emotion-contract 17/0. The hosted GitHub Actions "unstable" status is runners that never started, ignored by rule. Follow-up L1 (128-boundary recipientsTruncated) recorded in 36cde242.
