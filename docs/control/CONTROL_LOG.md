@@ -1,3 +1,7 @@
+## 2026-10-16 06:57:27 (UTC+8) G8L-257 DEPLOY START item2b dashboard restart (restart-dashboard.ps1) so G8L_AUCTION_ASSET_ROOT resolves
+
+Approved 06:57 (#210 closed, no overlap; clog shows no open DEPLOY START). No file changed; restart only, detached. Checks: /api/health 200, UDP39111 owner=dashboard, state-sse-rollout.json still enabled, logged-in /api/auction/assets/manifest.json 200. Then whisper/voice + full auction retest on 150111 (1280/390).
+
 ## 2026-10-16 06:56:45 (UTC+8) G8L-257 DEPLOY RESULT item2 PARTIAL: assets in place 22/22; manifest still 503 (G8L_AUCTION_ASSET_ROOT unset)
 
 06:53:52 copied 22 files to .local\ro-stack\private-assets\auction\67f45d8d... with relative paths; destination re-verified 22/22 SHA256 vs Web main b0fe4a84 admission json. Logged-in GET /api/auction/assets/manifest.json (150111, Playwright Chromium temp profile) = 503 at 06:55. Cause: dashboard pid 39512 started 06:07, before this directory existed, so dashboard-service.ps1 Resolve-AuctionAssetRoot left G8L_AUCTION_ASSET_ROOT unset. No config changed; no dashboard restart done (needs 專案管家 decision and must not overlap the quarantine-recovery deploy). A restart-dashboard.ps1 restart should set it. Hung item1 worker pid 34292 (mine) stopped gracefully with taskkill (no /F) at 06:56.
