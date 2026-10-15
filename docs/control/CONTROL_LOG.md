@@ -1,3 +1,14 @@
+## 2026-10-15T18:52:02.241+08:00 | G8L-112 | NOTE LIVE ACCEPTANCE FAIL after DEPLOY G8L112-entryfix-20261015-A (Native auction commands not processed; no rollback)
+- G8L-112: NOTE. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:52:02.241+08:00. Acceptance never rolls back; Web fix stays live.
+- Test chars (new jobtest_ accounts registered via public site, no GM change, 8888 Zeny each): seller jobtest_g112s1ab3 acct 2000183 char 150121; buyer jobtest_g112bcdcb acct 2000184 char 150122. Credentials only in box file, never printed.
+- Seller reached g8l_hub phase IDLE (AFK stopped; respawn after death; /api/world-map-teleport g8l_hub = 409, World Tree is not a teleport target).
+- PASS: Web entry gate (the #170 fix). World Tree auction entry hint changes to the admitted text on desktop 1440x900 and phone 390x844.
+- FAIL: Native service entry. service_enter command addca1bb-a6ed-411a-b5db-7830e6462c5c REJECTED reasonCode=invalid_payload; UI shows service-not-ready + retry.
+- FAIL: consign. live.html (opened directly) loads; consign 1 item at 100 Z sent service_auction_list command 9fd6be4e-62e5-4d49-b218-017af4cdeb03 at 18:44, still QUEUED at 18:49:54; Zeny unchanged 8888. A second earlier list click may also be queued (id not captured). If Native later processes them, char 150121 may get 1-2 listings.
+- NOT_RUN: buy, mail claim (blocked by the above). Buyer stop_farm queued ~18:49, not confirmed.
+- Likely Native/build scope on post-171 map-server (40095eac), not the Web fix. Defect card to follow.
+- Screenshots (box): /workspace/g112-fix-accept/desk-seller-1..7*.png, phone-seller-1,2,3,5*.png.
+
 ## 2026-10-15T18:51:52+08:00 | G8L-211 | NOTE read-only check: is 211 push live on prod? -> live as designed (server-internal wake); browser polling is unchanged by design
 - Scope of 211 (deploy G8L211-push-20261015-A result-entry.md): dashboard.mjs, persistent-agent/command-wakeup.mjs, stat-command-queue.mjs, dashboard-service.ps1, map-launcher.ps1, stack.config.psd1, map-server.exe. No app.js / index.html was swapped: 211 is a map-server <-> dashboard UDP wake (PA_WAKE_V1 / result wake on 127.0.0.1:39111) that shortens the server-side command-result wait, not a browser stream.
 - Prod now (read-only SHA256 prefixes): command-wakeup.mjs 97239e59 and stat-command-queue.mjs 446e6322 = 211; map-launcher.ps1 2f945ead and stack.config.psd1 c166fffc = 211; dashboard-service.ps1 6747768d (later deploy); dashboard.mjs 9cae90ac still imports and wires the wake (dashboard.mjs:1, :3, :10024 waitForCommandResult resultWake); UDP 127.0.0.1:39111 is bound by the 8788 dashboard PID 38376.
