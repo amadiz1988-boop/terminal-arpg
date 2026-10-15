@@ -20,7 +20,7 @@
       "id": "g197-dashboard-supply-launch",
       "status": "READY",
       "path": "scripts/test-dashboard-task.mjs",
-      "layers": ["DEPLOYMENT", "COMMAND_DISPATCH"],
+      "layers": ["DEPLOYMENT"],
       "covers": ["scheduled Dashboard supply flag inheritance", "missing supply policy reproduction"],
       "command": "node --test scripts/test-dashboard-task.mjs",
       "test": "node --test scripts/test-dashboard-task.mjs",
