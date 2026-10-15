@@ -1,3 +1,7 @@
+## 2026-10-15T23:51:16.373+08:00 | G8L-211 | PUSH START g211-impl step 3 Native feat/G8L-211-pa-notify 2121363 + PR
+
+G8L-211: PUSH START。Native ghost-island-rathena 分支 feat/G8L-211-pa-notify head 2121363（base main 2484e10）：新增 persistent_agent_notify.hpp、persistent_agent_notify_tcp.hpp、test-pa-notify.cpp、Test-PaNotify.ps1；旗標 PERSISTENT_AGENT_NOTIFY_ENABLED 預設關、未接線；測試 PA_NOTIFY_CHECKS=164 FAILED=0（3 次）。即將 push 分支並開 Native PR，不 merge、不部署。D1：Native/Web 程式已能讀 PERSISTENT_AGENT_WAKE_PORT=39110，由 Codex 隨含 #42/#43/#49 的 main exe 一起設定，不另開 PR；Web 分支 feat/G8L-211-d1-wake-port（202e4a1b）僅留本機。Time: 2026-10-15T23:51:16.373+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T23:43:26.000+08:00 | G8L-211 | DEPLOY RESULT Web #185 G8L211-stat185-20261015-M SUCCESS
 - Model=gpt-6.1-sol effort=ultra (executor). Swapped 3 files: ops/ro-stack/dashboard.mjs (manual port of readConfirmedStatState onto drifted prod), dashboard/app.js (3-way merge, CRLF kept), persistent-agent/stat-command-queue.mjs (= main). node --check pass on all 3.
 - File backup verified (prev/). DB backup SUCCESS 18 tables E:\codex-task-data\deploys\G8L211-stat185-20261015-M\db\20261015T234255-d5e292f6a9714bfd8b32f31eda7f64b3\tables.sql. Earlier attempts 23:39/23:40/23:41/23:42 stopped at backup arg-parsing (no swap, prod untouched).
