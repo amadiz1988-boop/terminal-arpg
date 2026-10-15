@@ -1,3 +1,8 @@
+## 2026-10-15T18:36:22.606+08:00 | G8L-112 | START g-zeny-idle-investigate2-run (relaunch of 18:33 run, read-only): char 150119 Zeny 12,628→12,808 while idle; also why persistent_life_event has no supply/AFK events after 14:29 today. Investigate only; RESULT.md only. No prod writes, no DB writes.
+- Run: g-zeny-idle-investigate2-run PID 45992 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate2-run\launch-claude.ps1. Never Start-Process.
+- Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); --add-dir prod ro-stack + g255-backup-1045-run (read); Bash allowed only for read-db.ps1. Started 2026-10-15T18:35 (launch) / logged 2026-10-15T18:36:22.606+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:35:35.556+08:00 | G8L-112 | DEPLOY START G8L112-entryfix-20261015-A World Tree auction entry fix (#170), single item, 2 static browser files, no restart
 - G8L-112: DEPLOY START G8L112-entryfix-20261015-A. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:35:35.556+08:00. main frozen until DEPLOY RESULT.
 - Source: main `a1ed4719` (squash of #170 head `ad3aa973`); stage `E:\codex-task-data\stage\G8L112-entryfix-20261015T100839\candidate` (prod's own copy + change).
