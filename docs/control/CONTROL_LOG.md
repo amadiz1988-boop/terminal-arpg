@@ -1,3 +1,7 @@
+## 2026-10-16 07:57:04 (UTC+8) G8L-112 DEPLOY START itemB ops/ro-stack/dashboard/public-chat-contract.mjs from main b35d0efd (+ restart-dashboard)
+
+Whole file from main (stage 5F48C053); backup of only this prod file (879855BD) in E:\codex-task-data\g257-chat-buy\deployB\backup. Turns on WHISPER_CHAT_NATIVE_RECEIPT. No open G8L-211 DEPLOY START in clog. Restart is detached via restart-dashboard.ps1. Checks: /api/health 200, UDP 39111 owned by dashboard node, rollout flag on. Rollback: restore the backup and restart the dashboard.
+
 ## 2026-10-16 07:58 (UTC+8) G8L-112 DEPLOY RESULT itemA ops/ro-stack/auction-read-model.mjs (main b35d0efd, PR #212) - PASS
 
 - START was posted 07:48:34 under G8L-257 (before the 07:47 order to log auction/chat under G8L-112); this RESULT is logged under G8L-112.
