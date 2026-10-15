@@ -1,3 +1,15 @@
+## 2026-10-15 08:38:51 +08:00 | G8L-234 | g234-fix-run RESULT 來源與報告完成
+
+model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g234-fix-run，依launch-v162.ps1核對，服務端模型未另量測。
+F1已將第5項改為ALREADY_IN_MAIN，Web99 merge6726f3f8為固定main祖先，錯誤畫面3/3通過。F2已更新Web62為MERGED，head5c49d198、mergefe8a7f02；Native5為MERGED，head9af094c0、merge3206c9e9；Web81已CLOSED不再列待關閉。Native8/9/14的head、落後領先與離線衝突收據已刷新，未操作這些PR。
+F3依08:14直接派工只排除拍賣、服裝機、GM指令範圍、手機雙指縮放。依08:33最新DECISIONS（管家08:24決定），原第6項評價為誤植、退回要求撤銷，第6項為排除的拍賣；禁止gh pr merge與本機憑證合併，有PR僅交READY_TO_MERGE供專案管家連接器處理。GM測試帳號已列必做，Web93/Native18在main且接線存在，既有GM／lifecycle離線測試PASS；無新來源缺口，未重作或重開GM指令範圍。第7項不再整項排除，僅排除服裝機，Native20 OPEN及交易未驗證界線保留。
+固定Web已測已審HEAD=fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff，Native來源=3206c9e93b5f7e2aeb0a016c90edff309711d762。Node22.23.3、npm ci成功；完整本機ci.yml步驟與repo checks共19命令exit0：unit225、tooling63、KRM650pass/2skip、gacha31pass/1skip及lint/types/structure/planner/entrypoint/GM/服務等。source34、ancestry3 PASS。GitHub hosted/Ubuntu、Native build/harness、Browser/live/Production及體驗量測未執行，不宣稱正式功能完成。
+全新獨立reviewer01a13cf1-287e-7282-b4a6-13190fd60238對固定來源與原始CI判CLEAN；最新範圍與報告只做必要限定差異複審，VERDICT=CLEAN、SOURCE_DONE_SCOPE=CLEAN、UNRESOLVED_FINDINGS=0，reviewer已關閉。原R1由管家撤銷；原R2係管家改名舊RESULT並追加指示，舊稿雜湊相符、完整新稿已回讀；原審及delta報告均保留。審查後僅補實際行政收據。
+產品分支fix/G8L-234-scope-reconciliation從開工origin/main建立，HEAD維持固定已測SHA；產品diff0、commit0、push0、新PR0、merge0，沒有未推產品變更或待合併PR，不建立空PR。08:29遠端Web main已由原owner合併109前進4168a7eb，明列新main未受本輪CI／來源審查覆蓋；Native仍3206c9e9。最後open PR Web0/Native4，共4組；全專案活動分支總數未盤點。
+START control-log983e8145de8c4d7346c2194374bd074a7fcecef2已先正常push並完整同文同步Linearfc98143d-22d6-41e2-9628-fc341135e655。報告C:/Users/Administrator/.codex/worktrees/g234-fix-run/RESULT.md，完整CI/來源/review/快照在E:/codex-task-data/g234-fix-run；舊RESULT.prev0830及PROMPT.prev0830保留。容量preflight PASS，沒有新Native編譯、runtime、正式機、DB/DDL、flag、部署或重啟。
+本筆僅control-log置頂單檔提交，保留其他run及舊條目；自身commit/push/Linear同步尚未執行，實際收據完成後填RESULT.md。無force/main直推、保護變更、他人程序終止、可見視窗或104專項操作。NEXT=完成本筆雙同步與收據回讀後交付；DONE_SOURCE_REPORT=YES，DEPLOYED_FEATURE_DONE=NOT_ASSESSED。
+
+
 ## 2026-10-15T08:40:37+08:00 RESULT G8L-171 gacha minimal patch: STOPPED_PATCH_CONFLICT
 - Runner: Grok Bot executor subagent (Grok Bot, default effort). Patch extraction and application were run by Claude claude-sonnet-5-5, effort medium, launched hidden. The process has exited.
 - Bases copied from prod to E:\codex-task-data\g171-gacha-patch\base:
