@@ -1,3 +1,7 @@
+## 2026-10-15T23:08:08.031+08:00 | G8L-203 | DEPLOY START G8L203-paperdoll182-20261015-J paperdoll (#182, main f67f9352): 4 static browser files, no restart
+- Swap list: E:/codex-task-data/g203-paperdoll-run-evidence/current-evidence/swap-list.json. Files under ops/ro-stack/dashboard: app.js (modify, prod ab8f9b5a -> 05be4d13), index.html (modify, 5d347160 -> acf2f514), game-glass.css (modify, d1934ad8 -> 9dba4c2c), paperdoll-fit.js (ABSENT -> add, ad1c044b). One group, loaded by browser via index.html.
+- Prod hashes rechecked 23:08: all match prodShaBefore; staged hashes match. Backup to E:/codex-task-data/deploys/G8L203-paperdoll182-20261015-J/prev/. Pure static: no dashboard/map restart. main frozen until DEPLOY RESULT.
+
 ## 2026-10-15T23:07:25.316+08:00 | G8L-203 | MERGE RESULT Web PR #182 MERGED f67f9352
 - main f67f935275100d9b2e4f038fe272216970a36812 (merge of head caaeb0b8 onto c8a8ac37) via cursor-github merge_pull_request. Local tests replaced CI (billing limit). Next: single-item deploy of #182 after this RESULT.
 
