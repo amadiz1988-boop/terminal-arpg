@@ -1,3 +1,7 @@
+## 2026-10-16T04:12:45.064+08:00 | G8L-211 | RESULT g211-slow-fix baseline after #203
+
+G8L-211: RESULT g211-slow-fix 基準量測（#203 上線後，沒有建置在跑，150111，n≥30，04:05–04:12）。狀態變化→畫面更新：1280 p50 660／p95 5976 ms（n=29，p95 被少數幾筆拉高），390 p50 575／p95 957 ms（n=30）。之前最慢的時候是 1280 p50 2941 ms、只拿到 3 筆，現在 1280 拿到 29 筆。選角 1280 1.9 s、390 1.8 s（原本 5.1–6.9 s）。公開網址 n=30：/api/state p50 344／p95 654 ms，背包 p50 312／p95 434 ms，/api/health p50 302／p95 324 ms（之前 6–9 s）。本機 /api/health 18–53 ms。event loop lag p95 32 ms，DB p95 2 ms，DB 錯誤 550/19330（2.8%，來源還沒找到）。原因：ro-asset-resolver.mjs 名稱比對用線性掃描卡住 event loop（#203 已修），加上 BelowNormal 優先序（排程工作已改成 Normal）。請 150111 網頁測試繼續，並重測 AFK 地圖上的扭蛋 X 和拍賣場進入。Time: 2026-10-16T04:12:45.064+08:00 (Asia/Taipei)
+
 ## 2026-10-16 04:09:56 UTC+8 | G8L-257 | START
 工作：AUCTION service-entry allowlist append-only 修正及 supply weight 百分比查核。
 branch=fix/G8L-257-auction-allowlist；HEAD=b62a383f36a8f461a4aaed5edbcc36b1aff352fe；model=gpt-6.1-sol effort=medium（本 run launch.ps1 與 codex.log）。
