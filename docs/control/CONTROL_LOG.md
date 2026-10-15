@@ -1,3 +1,6 @@
+## 2026-10-16T00:37:46.673+08:00 | G8L-211 | PUSH START fix/G8L-211-STAT-confirm ac3c18e6 + Web PR
+- Model=gpt-6.1-sol effort=ultra (code). One-line logic fix in ops/ro-stack/dashboard.mjs full view: derived.domainRevisions.stat = statState.statRevision (matches lean/SSE); root cause of stuck '能力配點確認中' after #185. node --check OK; test-stat-command-reconciliation, test-state-sse, test-g273-status-authority, auto-farm reconciliation pass; test-dashboard-state-latency and test-status-command fail identically on plain main (pre-existing).
+
 ## 2026-10-16T00:36:44.680+08:00 | G8L-112 | MERGE RESULT Web PR #179 merged, main a415d0a7
 - Model=gpt-6.1-sol effort=medium. Merged via connector. No deploy (waits for Native auction/assets).
 
