@@ -12,8 +12,14 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   $fake=[pscustomobject]@{Id=777;ProcessName='node';StartTime=$when}
   $entry='C:\fixture with spaces\dashboard.mjs'
   $command='node.exe "'+$entry+'"'
-  function Get-Process {param($Id,$ErrorAction);if($Id -ne 777){throw 'NOT_FOUND'};return $fake}
-  function Get-CimInstance {param($ClassName,$Filter,$ErrorAction);return [pscustomobject]@{CommandLine=$command}}
+  $aliveBad=[pscustomobject]@{Id=780;ProcessName='node';HasExited=$false};$aliveBad|Add-Member ScriptProperty StartTime {throw 'ACCESS_DENIED'}
+  $exitedBad=[pscustomobject]@{Id=781;ProcessName='node';HasExited=$true};$exitedBad|Add-Member ScriptProperty StartTime {throw 'EXITED'}
+  function Get-Process {param($Id,$ErrorAction)
+    $script:calls[$Id]=1+[int]$script:calls[$Id]
+    switch($Id){777{return $fake};779{throw 'QUERY_FAILED'};780{return $aliveBad};781{return $exitedBad};782{if($script:calls[782] -gt 1){throw 'QUERY_FAILED'};return $fake782};783{if($script:calls[783] -gt 1){break};return $fake783};784{return $fake784}}
+    Write-Error -Message 'NOT_FOUND' -ErrorId 'NoProcessFoundForGivenId' -ErrorAction Stop}
+  $script:calls=@{};$fake782=[pscustomobject]@{Id=782;ProcessName='node';StartTime=$when;HasExited=$false};$fake783=[pscustomobject]@{Id=783;ProcessName='node';StartTime=$when;HasExited=$false};$fake784=[pscustomobject]@{Id=784;ProcessName='node';StartTime=$when;HasExited=$false}
+  function Get-CimInstance {param($ClassName,$Filter,$ErrorAction);if($Filter -match '=78[234]$'){return $null};return [pscustomobject]@{CommandLine=$command}}
   $ticks=$when.ToUniversalTime().Ticks
   $stamp=([DateTimeOffset]$when).ToUnixTimeMilliseconds()
   if(-not(Get-OwnedProcess 777 $ticks 'node' $entry)){throw 'OWNED_IDENTITY_REJECTED'}
@@ -23,9 +29,23 @@ $sourceRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
   if(Get-OwnedProcess 777 $null 'node' $entry){throw 'NO_START_TIME_ACCEPTED'}
   if(-not(Get-OwnedProcess 777 $null 'node' $entry ($stamp+500))){throw 'LEGACY_IDENTITY_REJECTED'}
   if(Get-OwnedProcess 777 $null 'node' $entry ($stamp-1)){throw 'LEGACY_REUSED_PID_ACCEPTED'}
-  if(Get-OwnedProcess 777 $null 'node' $entry ($stamp+10001)){throw 'LEGACY_STALE_TIME_ACCEPTED'}
+  if(-not(Get-OwnedProcess 777 $null 'node' $entry ($stamp+10001))){throw 'LEGACY_DELAYED_STATE_REJECTED'}
   if(Get-OwnedProcess 778 $ticks 'node' $entry){throw 'MISSING_PROCESS_ACCEPTED'}
-  Write-Output 'PROCESS_IDENTITY=PASS cases=9 mocked_processes=YES'
+  foreach($blank in @($null,'','  ')){
+    $command=$blank;$threw=$false
+    try{[void](Get-OwnedProcess 777 $ticks 'node' $entry)}catch{$threw=$_.Exception.Message -like 'DASHBOARD_IDENTITY_CHECK_FAILED*'}
+    if(-not $threw){throw 'BLANK_COMMAND_LINE_NOT_REJECTED'}
+  }
+  $command='node.exe "'+$entry+'"'
+  foreach($badId in @(779,780)){
+    $threw=$false
+    try{[void](Get-OwnedProcess $badId $ticks 'node' $entry)}catch{$threw=$_.Exception.Message -like 'DASHBOARD_IDENTITY_CHECK_FAILED*'}
+    if(-not $threw){throw "IDENTITY_QUERY_FAILURE_NOT_REJECTED pid=$badId"}
+  }
+  if(Get-OwnedProcess 781 $ticks 'node' $entry){throw 'EXITED_PROCESS_ACCEPTED'}
+  foreach($badId in @(782,784)){$threw=$false;try{[void](Get-OwnedProcess $badId $ticks 'node' $entry)}catch{$threw=$_.Exception.Message -like 'DASHBOARD_IDENTITY_CHECK_FAILED*'};if(-not $threw){throw "CIM_EMPTY_NOT_REJECTED pid=$badId"}}
+  if(Get-OwnedProcess 783 $ticks 'node' $entry){throw 'CIM_EMPTY_GONE_ACCEPTED'}
+  Write-Output 'PROCESS_IDENTITY=PASS cases=18 mocked_processes=YES'
 }
 & {
   $source=[IO.File]::ReadAllText((Join-Path $sourceRoot 'ops\ro-stack\dashboard-service.ps1'))
@@ -134,7 +154,7 @@ Copy-Item -LiteralPath (Join-Path $sourceRoot 'scripts\fixtures\dashboard-crash-
 # Force this isolated copy's OAuth path to a nonexistent fixture file; no private config read.
 $text=[IO.File]::ReadAllText($launcher).Replace("'C:\Users\Administrator\.codex\secrets\ghost-island-oauth.json'", "(Join-Path `$runtime 'absent-oauth.json')")
 [IO.File]::WriteAllText($launcher,$text,(New-Object Text.UTF8Encoding($false)))
-[IO.File]::WriteAllText((Join-Path $ops 'stack.config.psd1'), '@{WebNativeSupplyPolicyEnabled=$false;WebHuntSafetyEnabled=$false;WebM1AcceptanceFixtureEnabled=$false;WebTestFixtureCommandsEnabled=$false}')
+[IO.File]::WriteAllText((Join-Path $ops 'stack.config.psd1'), '@{WebNativeSupplyPolicyEnabled=$false;WebHuntSafetyEnabled=$false;WebM1AcceptanceFixtureEnabled=$false;WebTestFixtureCommandsEnabled=$false;WebDashboardSupervisorEnabled=$true}')
 $listener=New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,0)
 $listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop()
 if($port -eq 8788){throw 'RESERVED_PORT_FORBIDDEN'}
