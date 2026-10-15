@@ -1,3 +1,11 @@
+## 2026-10-15 14:11:47 +08:00 | G8L-236 | PR 141 更新 main PUSH 與 fresh REVIEW START
+
+- 分支 feat/G8L-236-item-drop-rates-main，待推 head=0e99fac70f8e7555a1180ced5fe2d03e9ffe8630；已無衝突合入 main=2d5b2f4b5fa513efc32f0645db61195aa7e73fd0，保留原已推 head=3f72f3434889da20c3efcdc57c8160bc5d11f9d4。一般 push 尚未執行。
+- 本機 gate PASS：structure budget、離線搜尋12/12、active Web entrypoint、語音契約27 checks、debug registry、EXP projection10/10、三個 JS 語法與本任務相對 main 的 diff --check。六檔工作／Git blob／正式檔 SHA256 6/6 一致，gzip 解碼相同；main 執行路徑相對 main 無差異。
+- 上游 dashboard.mjs 的既有 CRLF 被相對舊 head 的 diff --check 報空白警告，NO_FIX：來源為上游 main，本任務沒有修改或正規化該檔；相對最新 main 的本任務 diff --check PASS。
+- fresh context reviewer 將以 Cursor CLI model=claude-sonnet-5-5-medium effort=medium 啟動（--list-models 已確認可用），新會話、不 resume／continue、唯讀 ask mode、隱藏視窗；審查 exact head、main ancestry、十檔 scope、正式六檔 SHA 與重建文件，輸出證據與獨立 verdict，待執行。
+- 本窗 model=gpt-6.1-sol effort=ultra（DECISIONS.md 及 launch-v162.ps1 均已核對）。使用者定案不用線上 CI（依 DECISIONS.md 14:06）；hosted 結果不擋。本 run 不部署、不合併 PR、不 push main、不 force push、不操作 DB、不殺程序。
+
 ## 2026-10-15T14:10:54+08:00 MERGE START G8L-239 Web PR #144 (terminal-arpg) 聊天表情（預設關閉）
 - Head 1e8cdaac（feat/G8L-239-emotes）= e7e34ca2、049125f1 + merge main 404815a8（無 rebase）。對 main 11 檔 +789/-95；dashboard.mjs CRLF、結構預算 PASS；app.js ≤ 11811。
 - 表情清單只用 Native social_emotion_allowed() 的 25 個 rAthena emotion id，標籤沿用既有調色盤，無自訂數值。EMOTION_NATIVE_RECEIPT=false：顯示「此功能尚未開放」、回 501、不排指令。
