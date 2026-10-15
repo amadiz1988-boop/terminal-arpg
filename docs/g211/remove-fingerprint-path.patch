@@ -40,7 +40,7 @@ index a5353c4e..3e19d777 100644
    const requestStarted = performance.now();
    let requestMetricUrl = null;
 diff --git a/ops/ro-stack/state-sse.mjs b/ops/ro-stack/state-sse.mjs
-index bf3b540b..b21d4fec 100644
+index 6ac3b464..ee3049ff 100644
 --- a/ops/ro-stack/state-sse.mjs
 +++ b/ops/ro-stack/state-sse.mjs
 @@ -1,6 +1,5 @@
@@ -51,7 +51,7 @@ index bf3b540b..b21d4fec 100644
  // the regular state poll cadence; a frame is written only when the payload
  // hash changes.
  import { createHash, randomUUID } from 'node:crypto';
-@@ -60,21 +59,9 @@ export function stateHash(value) {
+@@ -61,21 +60,9 @@ export function stateHash(value) {
  const heartbeatFrame = (timestamp, mirror = null) =>
    encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
  
@@ -73,7 +73,7 @@ index bf3b540b..b21d4fec 100644
  const parseEventId = (value) => {
    const match = /^([^:\s]+):(\d+)$/.exec(String(value ?? '').trim());
    return match ? { epoch: match[1], seq: Number(match[2]) } : null;
-@@ -83,7 +70,6 @@ const parseEventId = (value) => {
+@@ -84,7 +71,6 @@ const parseEventId = (value) => {
  export class StateSseBroker {
    constructor({
      loadState,
@@ -81,7 +81,7 @@ index bf3b540b..b21d4fec 100644
      heartbeatMs = 15_000,
      changeCheckMs = 500,
      refreshMs = 5_000,
-@@ -99,8 +85,6 @@ export class StateSseBroker {
+@@ -100,8 +86,6 @@ export class StateSseBroker {
      relay = null,
      settingsProvider = null,
      fullWaitMs = 1_500,
@@ -90,7 +90,7 @@ index bf3b540b..b21d4fec 100644
    }) {
      this.relay = relay;
      this.congestedCloseMs = congestedCloseMs;
-@@ -109,14 +93,9 @@ export class StateSseBroker {
+@@ -110,14 +94,9 @@ export class StateSseBroker {
      this.settingsProvider = settingsProvider;
      this.settings = { delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
      this.fullWaitMs = fullWaitMs;
@@ -105,7 +105,7 @@ index bf3b540b..b21d4fec 100644
      this.heartbeatMs = heartbeatMs;
      this.changeCheckMs = changeCheckMs;
      this.refreshMs = refreshMs;
-@@ -129,11 +108,10 @@ export class StateSseBroker {
+@@ -130,11 +109,10 @@ export class StateSseBroker {
      this.activeLoads = 0;
      this.clock = clock;
      this.viewers = new Set();
@@ -118,7 +118,7 @@ index bf3b540b..b21d4fec 100644
    }
  
    // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
-@@ -346,8 +324,6 @@ export class StateSseBroker {
+@@ -351,8 +329,6 @@ export class StateSseBroker {
      clearInterval(this.timer);
      clearInterval(this.heartbeatTimer);
      this.timer = this.heartbeatTimer = null;
@@ -127,7 +127,7 @@ index bf3b540b..b21d4fec 100644
    }
  
    // Runs only while at least one stream is connected.
-@@ -402,26 +378,6 @@ export class StateSseBroker {
+@@ -408,26 +384,6 @@ export class StateSseBroker {
      this.checking = true;
      try {
        if (this.settingsProvider) this.applySettings(await this.settingsProvider());
@@ -154,7 +154,7 @@ index bf3b540b..b21d4fec 100644
      } catch {
        this.metrics.errors += 1;
      } finally {
-@@ -433,29 +389,6 @@ export class StateSseBroker {
+@@ -439,29 +395,6 @@ export class StateSseBroker {
      await this.flush();
    }
  
