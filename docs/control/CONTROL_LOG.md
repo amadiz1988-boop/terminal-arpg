@@ -1,3 +1,7 @@
+## 2026-10-16T03:55:25.331+08:00 | G8L-257 | START g257-costume150111 r2 prod retest
+
+G8L-257: START g257-costume150111 第 2 輪正式機重測（Codex gpt-6.1-sol medium，視窗隱藏，03:54 啟動）。只用測試角色 150111：1280/390 服飾 20516、20521 試穿／穿上／卸下，轉蛋結果畫面直接按 X 回世界樹；必要時只對 150111 發 5 個轉蛋代幣做 1 抽。不碰 150075、不改正式檔、不重啟、不推送。證據 E:\codex-task-data\g257-costume150111\RESULT.md、shots-r2。Time: 2026-10-16T03:55:25.331+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:54:57.050+08:00 | G8L-257 | MERGE RESULT Web PR #201 → main 81381398
 
 G8L-257: MERGE RESULT（MERGE START c542d7d1）：Web PR #201 以 squash 合併入 main，合併 commit 81381398af3b9f88f865e2e90e5d0ed803a32cd1（head 鎖定 0fe5e726812c4894a3e9d938e5f7139726f41e32）。靜態 gacha X 修正。接著單項整檔部署 4 個靜態檔（不重啟、不部署 #202 dashboard.mjs）。Time: 2026-10-16T03:54:57.050+08:00 (Asia/Taipei)
