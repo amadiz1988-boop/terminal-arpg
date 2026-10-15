@@ -1,3 +1,11 @@
+## 2026-10-15T11:37:22+08:00 MERGE START G8L-236 Web PR #117 (terminal-arpg), head ebdbfb00ad93e9ff229845b42129a4b758d2733e, branch feat/G8L-236-rainbow-item-search. Merge by the project manager agent via connector; this runner does NOT merge.
+- Mutex: MERGE STARTs for G8L-243 PR #125 and G8L-242 PR #126 are still open (no RESULT). Concurrent STARTs approved by the project manager agent (same as #119/#118 and #122-#124); merge order: #125, then #126, then #117.
+- Branch history: merge commit 46308f54 merged origin/main 6f97c755 into d4d7b448 (normal merge, no rebase, no force). 3-way conflicts resolved: index.html cache-version strings (game-glass.css, app.js) combined with -g236 suffix; game-glass.css kept both appended blocks (G8L-236 item search + G8L-201 mobile popup intact). app.js structure budget restored to 11811 lines by moving G8L-236 code into rainbow-item-search.js.
+- Trial merge against current main c69eb23e: git merge-tree --write-tree HEAD origin/main = no conflicts (reviewer round 3).
+- Spec changes (project manager 11:11): MvpDrops shown as MVP reward; non-card items show only "will drop" (no %); cards fixed 5.00%; exact display-name matches rank first. Follow-up card G8L-247 (twRO item-name table) created, not worked.
+- Worker: claude-opus-5-5 medium. Review: claude-sonnet-5-5 medium fresh context round 3 on ebdbfb00 VERDICT=CLEAN (2 Lows). Runner: Grok Bot executor subagent.
+- Local CI on ebdbfb00: test-rainbow-item-search 13/13, item-search browser PASS checks=27, build --check CURRENT, structure budget PASS, teleport-presentation 10/10. Failing on main 6f97c755 too (pre-existing): test-rainbow-world-map.mjs (accepted base 78dc), standard-farm-map-ui-projection line 260, direct-teleport createTeleportRequestDedupe. Remote checks not claimed. No deploy.
+
 ## 2026-10-15T11:31:10+08:00 START G8L-252 結構預算：app.js 11822>11811，拆出內聚區塊成獨立模組（專案管家 11:28 指示，排在 203／240／187 之前）
 - Branch: refactor/G8L-252-app-js-split（repo terminal-arpg），from origin/main c69eb23e。做法：把 app.js 一個內聚區塊拆成獨立模組，不靠刪空行；行為不變。流程：開發 → fresh-context review（claude-sonnet-5-5 medium）到 CLEAN → 本機 CI（structure budget、npm test、lint、搬移程式的瀏覽器檢查）→ 開 PR，停在 READY_TO_MERGE。
 - Model: claude-opus-5-5 medium，Claude 隱藏 WMI 視窗。Runner: Grok Bot executor subagent（default effort）。
