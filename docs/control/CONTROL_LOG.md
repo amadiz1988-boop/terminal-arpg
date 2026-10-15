@@ -1,3 +1,9 @@
+## 2026-10-15T22:19:01.501+08:00 IMPLEMENT START G8L-184
+- G8L-184: 續接正式機單項驗收入口。Author model=gpt-6.1-sol effort=ultra（派工指定）；review=claude-sonnet-5-5 medium fresh context。
+- Branch: feat/G8L-184-prod-accept-entry; start HEAD=05ecaef9de81d7b64a579ab34f9ec49bdd9c6953; fresh worktree=E:\codex-task-data\g184-prod-accept-run\repo。
+- 驗收：SELECT-only ro_backup 確認 is_test=1、Eris desktop1280/phone390 真實 Player 流程、情境離線測試、逐步報告與原尺寸截圖。
+- Push=尚未執行；部署=未執行；無 KRM、無 lease、無管理員/GM/直接 DB 寫入；下一步實作與正式機驗收，CLEAN 後僅開 PR。
+
 ## 2026-10-15T22:17:21+08:00 START G8L-184 prod single-item deploy acceptance entry (Playwright scenario runner on play.g8land.com, is_test=1 only).
 - Branch: feat/G8L-184-prod-accept-entry from origin/main (terminal-arpg Web). Run: E:\codex-task-data\g184-prod-accept-run. Ordered by 專案管家 22:15, deadline 23:15.
 - Author model: claude-sonnet-5-5 effort=medium (Claude Code CLI); fallback gpt-6.1-sol effort=ultra (Codex v162) if Claude quota still out. Review: claude-sonnet-5-5 medium until CLEAN. Hidden via Win32_Process Create. Start time 2026-10-15T22:17:21+08:00.
