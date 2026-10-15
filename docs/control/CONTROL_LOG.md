@@ -1,3 +1,17 @@
+## 2026-10-15T09:58:06+08:00 | G8L-207 | START 傳送持久契約移植與驗證
+
+model=gpt-6.1-sol；effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g207-push-run。模型與版本依派工標示，服務端未另量測。
+
+原始需求：找到並核實 eade537d、以新分支移植到最新 main、完成 Native offline／PA contract 與 main 對照、鎖內編譯、開 PR 和 fresh-context exact-head 獨立複審。CLEAN 後同步 MERGE START，停 READY_TO_MERGE，由專案管家連接器處理合併。
+
+git cat-file 確認 eade537d9bcfc14d2c2f15eb50c4fb0454d6e68a 是 commit，父提交 82b9203a480765b562099bdac0ec678d8a572a01，來源 clone C:/Users/Administrator/.codex/worktrees/native-split-2014-207-run/native。共同舊基準 def4c7dfeeff6e6447d232df9150274dd55de54e，五筆既有提交，19檔、524新增／83刪除。已讀 Linear 卡、作者 RESULT、既有獨立複審 CLEAN、分歧 BLOCKED 與 g207-run 驗證報告。
+
+遠端 main 核讀 975aaf43abdcc179aada4d234892a3163ce2351f，包含派工指定 9aa972404f494bb1a5a72eb4d6769ae3849215c8。新分支 fix/G8L-207-teleport-durable-ack 已以 ls-remote 確認不存在。隔離 clone E:/codex-task-data/g207-push-run/repo 從該 main 普通 merge eade537d，無文字衝突，尚未產品提交或推送。
+
+範圍卡：正確性修復；最小解為保留原五提交與既有19檔契約，必要整合和fixture修正限約150行內。驗收為main對照、鎖內編譯、PR完整head與獨立複審。遊戲內容／數值決策交專案管家。明確不做合併、部署、服務重啟、正式DB讀寫、PR#104、force/main push、保護設定、transaction/lease/production control手改。
+
+所有產物、暫存、log保存在本run E槽。編譯先以CreateNew/FileShare.None取得 E:/codex-task-data/native-build.lock，保留其他owner，MSBuild /m:2 /p:CL_MPCount=2，finally釋放自己的鎖。離線與隔離DB證據和Native完整runtime／Browser／Live Player／Production分列。START遠端核讀並同步Linear後才可產品push；不使用LINEAR_SYNC=DEFERRED。
+
 ## 2026-10-15 09:55:17 +08:00 | G8L-198 | RESULT Web Draft 完成，Native 等待來源 admission
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未獨立量測。
