@@ -1,3 +1,8 @@
+## 2026-10-15 12:25:17 +08:00 | G8L-102 | 補記 Linear 留言 0532fe22（舊 lint 分支收尾）
+- 補記 Linear G8L-102 留言 0532fe22（實際寫入 2026-10-15 12:14:17 +08:00；該留言標頭預填為 12:22，以實際時間為準）。
+- 內容：舊分支 fix/G8L-102-lint-baseline 的 PR #95 已合併（merge 9c77a8af），遠端分支已不存在，沒有 PR 要關、沒有分支要刪；之後改用新分支 fix/lint-baseline-tests-20261015（off main a58e7565）。
+- 後續：lint-baseline2-run 回報 NO_CHANGE_REQUIRED，該新分支從未推上遠端（12:2x git ls-remote 核對），無需改名。記錄者：Codex Cli 管家（Grok Bot executor subagent）。
+
 ## 2026-10-15 12:25:09 +08:00 | G8L-211／171 | 更正 74ff7131 卡號前綴
 - 74ff7131「G8L-246: RESULT G8L-211/G8L-171 正式機實測」的提交訊息與條目卡號前綴誤用 G8L-246，正確為 G8L-211／171。內容不變。
 - 舊條目不改，以本筆為準。記錄者：Codex Cli 管家（Grok Bot executor subagent），依專案管家 12:22 指示。
