@@ -1,3 +1,18 @@
+## 2026-10-15T18:16:13.971+08:00 | G8L-271 | PUSH START PR #166 re-integration
+- Linear 任務：G8L-271（PR #166 `fix/G8L-271-pets-off`）。
+- 工作內容：將新 main `2097db89bcb3b99dddd773918f074b5bd1f0f116`（含 #169）以正常 merge 併入 `fix/G8L-271-pets-off`，保留 G269/270/272/273 與寵物預設關閉。
+- 候選 commit：`9a32d86be11a6c7fdc328edeae520c5f712c0c3e`，tree `0b978b9b1749046575f5f3ab476a70d7db51c93a`，parents `fad39f194b7ff545366f8741897fcd483a988e88`（舊 head）與 `2097db89bcb3b99dddd773918f074b5bd1f0f116`（新 main）。
+- 整合內容：自動合併、無衝突；帶入 #169 的 5 個檔案（+9/-6）；PR 差異 16 檔 +300/-17。
+- 推送計畫：正常 push 至 origin/fix/G8L-271-pets-off，尚未執行。不 force push、不 rebase、不 reset。
+- 審查：claude-sonnet-5-5 medium 獨立審查，verdict CLEAN（僅原始碼層面，無發現）。
+- 本機 CI：本機完整 CI 為 FAIL；與 main 2097db89 同環境比較，新增失敗 0。player-tooling 兩項、KRM closure 一項（四個 import）、emotion 換行斷言與 NATIVE_KIND 均在 main 重現。一般回歸候選 305/305 通過，main 304 通過／1 失敗；整合契約 34/34、pets OFF 與 ON 各 5/5 通過；GitHub hosted CI 不作為閘門。管家准許的既有失敗（player-tooling、emotion CRLF、KRM import、NATIVE_KIND）不阻擋，新增失敗另列。
+- 審查限制：未建立第二個 main worktree（容量預檢 FREE_RESERVE），main 與候選序列重用現有 wt；未跑完整 runtime、遊戲全流程、Production 與真實 Browser，不構成 Production 證明。
+- 進行中分支數：未確認。
+- 部署：無。合併 main：未執行。本窗口不寫 MERGE START。Production、DB、重啟：未觸及。
+- 模型：作者 model=gpt-6.1-sol effort=ultra；紀錄 model=claude-sonnet-5-5 effort=medium。
+- 下一步：本筆 clog 推送成功後，同文留言到 Linear G8L-271，兩者都成功才推送產品分支。
+- 待決策事項：無。
+
 ## 2026-10-15T18:09:37.469+08:00 | G8L-171 | DEPLOY START G8L171-gacha-20261015-A gacha (Native map+char, item_db, commands, 3 gacha JSON, migration, dashboard+web, 2145 media), single item, login+char+map+dashboard restart
 - Authority: 專案管家 17:57 + 18:08 decisions. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:09:37.469+08:00. main frozen until DEPLOY RESULT.
 - Gate: no open DEPLOY START (G8L-269 RESULT 18:07:59), no open MERGE START (G8L-269 #169 RESULT 17:56:45), RESTART-LOCK.txt absent, no ro-stack.ps1 process running; stale ro-stack lifecycle.lock (0 bytes) will be MOVED to prev\ (not deleted).
