@@ -1,3 +1,11 @@
+## 2026-10-15T20:58:05.287+08:00 | G8L-171 | DEPLOY START G8L171-gacha173-20261015-F gacha banner fix (#173, main 47083fb9): single static browser file app.js, no restart
+- G8L-171: DEPLOY START G8L171-gacha173-20261015-F (專案管家 20:56). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:58:05.287+08:00. main frozen until DEPLOY RESULT.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: #173 MERGE RESULT 4d0323a5 20:57:27.981; G8L-171 PRODWRITE RESULT 63c4b693 20:43:39.715; G8L-231 DEPLOY RESULT 75cea35f).
+- List: ops/ro-stack/dashboard/poc/gacha-v1/app.js (modify; static browser file served by dashboard, loaded by /poc/gacha-v1/live.html). Other #173 files are docs/tests, not deployed.
+- Source: Web main 47083fb9736530c7ddfd2717381bba820d621615 (PR #173 head d4326e19). Prod 52684C07 == parent 18679df2 blob (no drift) -> stage F6348581.
+- Backup: E:\codex-task-data\deploys\G8L171-gacha173-20261015-F\prev\ops\ro-stack\dashboard\poc\gacha-v1\app.js (52684C07, verified).
+- No dashboard or map restart (pure frontend file per skill step 6).
+
 ## 2026-10-15T20:57:27.981+08:00 | G8L-171 | MERGE RESULT Web PR #173 MERGED 47083fb9
 - G8L-171: MERGE RESULT. Closes MERGE START clog 622b85ce. Web PR #173 head d4326e19 merged by 專案管家; main = 47083fb9736530c7ddfd2717381bba820d621615. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T20:57:27.981+08:00.
 - Changed files: docs/research/gacha-web-transaction-v1.md, ops/ro-stack/dashboard/poc/gacha-v1/app.js (runtime, static browser file), scripts/test-gacha-transaction.mjs. Deploy follows as single item (app.js only).
