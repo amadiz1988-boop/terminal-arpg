@@ -25,7 +25,7 @@ function itemIconPath(itemId) {
   return window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) })?.asset?.webPath ?? null;
 }
 const ico = (src, sym) => src
-  ? '<span class="hs-ico"><img src="' + esc(src) + '" alt="" onerror="this.parentNode.classList.add(\'is-empty\');this.remove()"></span>'
+  ? '<span class="hs-ico"><img src="' + esc(src) + '" alt="" data-hs-ico></span>'
   : sym ? '<span class="hs-ico is-sym">' + sym + '</span>' : '<span class="hs-ico is-empty"></span>';
 
 const POTION_TONES = { 501: 1, 502: 2, 503: 3, 504: 4 };
@@ -362,6 +362,15 @@ function create(root, getContext, api = createFetchAdapter()) {
     render();
   };
   root.addEventListener('click', onClick);
+  // CSP forbids inline handlers; image errors do not bubble, so listen in capture.
+  const onIconError = (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-hs-ico')) return;
+    img.parentNode?.classList.add('is-empty');
+    img.remove();
+  };
+  root.addEventListener('error', onIconError, true);
+  sheetHost.addEventListener('error', onIconError, true);
   sheetHost.addEventListener('click', onClick);
   return { load };
 }

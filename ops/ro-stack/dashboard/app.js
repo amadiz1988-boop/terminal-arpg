@@ -2733,7 +2733,8 @@ async function prepareCharacterSelectionCore(character) {
     {
       classId: character.classId,
       appearance: character,
-      equipment: character.equipment ?? [],
+      // Equipment hydration may have finished first; never repaint stale gear.
+      equipment: characterShowcase.equipment ?? [],
     },
     'stand',
     0,
@@ -9307,7 +9308,10 @@ async function enter(latencyTrace = null, autoEnter = false) {
     `Base ${character.baseLevel} / Job ${character.jobLevel}`;
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
-  await prepareCharacterSelectionCore(character);
+  // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
+  const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
+  // Auto-entry keeps the old ordering so the form is never enterable twice.
+  if (autoEnter) await selectionCore;
   setCharacterSelectState('ready');
   $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
