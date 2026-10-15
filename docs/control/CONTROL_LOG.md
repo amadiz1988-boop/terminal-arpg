@@ -1,3 +1,6 @@
+## 2026-10-15T14:40:03+08:00 MERGE RESULT G8L-239 Web PR #144 (terminal-arpg) 聊天表情: MERGED as 21fb3b66 (PR head 790960d9); Web main is now 21fb3b66. Per 專案管家.
+- Closes MERGE START 1bfa1188 / Linear 55ea8b9c（及作廢的 234dd648 / 67c2e2bd）、START 306e906c。EMOTION_NATIVE_RECEIPT=false 維持關閉，待表情 Native 收據 PR 合併上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:38:54+08:00 MERGE START G8L-244 Native PR #35 (ghost-island-rathena) social_voice 語音契約（15 秒上限）
 - Head 422e77f2（feat/G8L-244-voice-contract）= fc16d98 + 15 秒共用設定（5c69fb2、73eab08）+ merge Native main 688332ff（無 rebase）。回條鏈 public/party/whisper/global/guild/voice 並存、每函式單一定義；修正 ShowStatus 未跳脫換行（C2001）。
 - 上限：conf/voice_limits.json pa_voice_max_duration_ms=15000（使用者 13:16 定案），缺值退回 15000；0 或超過即拒（VOICE_DURATION_EXCEEDS_MAX）；harness 檢查等於 Web 共用設定 fixture。
