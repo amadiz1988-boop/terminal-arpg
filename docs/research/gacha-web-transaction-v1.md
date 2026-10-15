@@ -12,7 +12,7 @@ Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-p
 
 來源為 inventory／storage，倉庫卡片直接扣用。清單沿 `dashboard/card-synthesis-pools.json` 的 709 張：NORMAL 592／BOSS 60／MVP 57；顯示比例 1／10／50。`GACHA_POLICY` 記錄 60000、1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除。前端由同帳號 `/api/kafra` 的 consistent snapshot 選格位，Native 再決定資格、容量、幣額及扣卡／發幣；Web 不先領卡或組合兩筆交易。預覽十抽逐抽累計跨 70／140 級距，週一 00:00 台灣時間重置；LIVE 不計算應付價格。
 
-收據 schema=g8l125-gacha-receipt/1。REJECTED 需 mutated=false／currencyDelta=0；REDEEM 的 CONFIRMED 驗扣卡量、發幣量、前後餘額、generation 與兩筆 N 類 picklog，再核同 UUID、account／character／revision、完整巢狀 itemIdentity、原 payload。最後從 `/api/kafra` 核對庫存 generation、倉庫 generation、來源餘量與 60000 餘額，才清除 pending 並顯示兌換完成。ACCEPTED／UNCERTAIN 跨 reload 保留，禁止重送及普通 REJECTED 解鎖。DRAW 的成功契約未交付，維持拒絕成功宣稱。
+收據 schema=g8l125-gacha-receipt/1。REJECTED 需 mutated=false／currencyDelta=0；REDEEM 的 CONFIRMED 驗扣卡量、發幣量、前後餘額、generation 與兩筆 N 類 picklog，再核同 UUID、account／character／revision、完整巢狀 itemIdentity、原 payload。最後從 `/api/kafra` 核對庫存 generation、倉庫 generation、來源餘量與 60000 餘額，才清除 pending 並顯示兌換完成。ACCEPTED／UNCERTAIN 跨 reload 保留，禁止重送及普通 REJECTED 解鎖。G8L-235 接入 DRAW 成功契約：核扣幣、逐抽價格總和、週計數與 generation；保存送出前 Native inventory，刷新 /api/gacha 後核 exact slot identity 與獎品增量，再清 pending、更新錢包並由原 reveal 顯示 Native rewards。
 
 LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；Preview 數據與抽獎只在本地 preview 分支。Native 決定兌換比例和成功結果。瀏覽器 sessionStorage 保留原 UUID／revision／payload，網路逾時及 reload 讀回同一指令；改動 pending 意圖先回待確認。
 
@@ -62,7 +62,7 @@ LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；P
 
 ## 工程缺口
 
-最新定案已清空產品待裁定清單，保留工程缺口：Native 的 wallet／prices／admission snapshot adapter、帳號週計數與 draw mutation／CONFIRMED 契約。這些由 Native owner 接續，Web 不造新端點或虛構欄位來源。背包容量沿 Native 既有預檢與拒絕規則；私有池沿 SHA-256 `ea021868d4e828e359c2bdbc04db498c3abe1f159f3ba9fcd531ea31f0e98cf9`，不重新選池或改獎品。
+G8L-235 將 /api/gacha GET 與 queue admission 同接 persistent_agent_live_gacha。SQL server 時鐘核 0 至 15000ms 年齡與台灣週界，並與 Native owner／live status／live character／inventory 核身分、revision、generation 與 wallet。單抽／十連依各自 Native admission 開啟，Native 另發布 draw／redeem 頂層准入。Source／offline fixture 不代表部署或 Player 驗收。背包容量沿 Native 既有預檢與拒絕規則；私有池沿 SHA-256 `ea021868d4e828e359c2bdbc04db498c3abe1f159f3ba9fcd531ea31f0e98cf9`，不重新選池或改獎品。
 
 #25 唯讀查證：此 Web main 未含 ops/ro-stack/auction-service.mjs；無法確認舊文件所述 NoAuction 行為，維持 UNKNOWN，修正另開卡。#26 屬 Native run。#27 精鍊 UI 不在範圍。#28 測試貨幣由 GM 另發給測試帳號並記 CONTROL_LOG；本 run 不操作正式機。
 

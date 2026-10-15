@@ -4,6 +4,10 @@
 
 世界樹以固定城鎮目的地 g8l_hub、落點 19,16 加入玩家投影，獨立於 Kafra 儲存點、地圖快取及一般目的地資格。回程免費且不受城鎮傳送冷卻限制；既有身分、伺服器權威、冪等與收據流程沿用。`node scripts/test-world-tree-hub-destination.mjs` 執行正式 POST 路由、投影、政策及排程函式，以記憶體傳輸驗證戰鬥、補給、零 Zeny、冷卻中、已在世界樹與無效目的地。本批限來源及離線驗證，正式環境補丁另備，部署、重啟及 Live Player 驗收未執行。
 
+## 2026-10-15 G8L-235 轉蛋 adapter 來源候選
+
+`/api/gacha` GET 與 queue admission 接入 Native `persistent_agent_live_gacha`，核身分、revision、generation、SQL 時鐘 freshness 與台灣週界。Native 補 draw／redeem 准入；Web 單抽／十連各自沿 Native 判斷。DRAW CONFIRMED 與原 UUID／payload、扣幣／週計數／generation 不變式和完整 Native inventory 增量一致後，才清 pending、刷新錢包並呈現原 reveal 結果。測試包含生產 Native helper 輸出與 Web 契約交叉核對。本項仍為 source candidate，未合併、未部署、未執行 DB 或旗標變更；真實 Player／Browser／Production 驗收未執行。
+
 ## 2026-10-15 G8L-230 音量遷移部分失敗重跑修正
 
 一次性音量 UPDATE 以 sound 欄位定義判斷，接著依序 guarded ALTER sound、music。sound 成功、music 失敗後重跑會略過 UPDATE，保留玩家刻意設定的 40/70。離線測試執行實際啟動片段，涵蓋部分失敗重跑、舊預設、全新與已完成狀態的兩次執行；工具登記為 `g230-guarded-volume-migration`。本批限來源修正與離線驗證，正式 DB、服務、部署與玩家驗收未執行。

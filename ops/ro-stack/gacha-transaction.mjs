@@ -1,7 +1,8 @@
 // G8L-125 transport only. Native owns admission, prices, inventory and outcome.
-import { GACHA_POLICY } from './dashboard/poc/gacha-v1/gacha-client.mjs';
+import { GACHA_POLICY, validGachaDrawReceipt } from './dashboard/poc/gacha-v1/gacha-client.mjs';
 import { readGachaEntry, serveGachaMedia } from './gacha-media.mjs';
 export { GACHA_POLICY };
+export { readGachaNativeModel } from './gacha-read-model.mjs';
 export const GACHA_ACTIONS = ['service_gacha_draw', 'service_gacha_redeem'];
 export const isGachaAction = (action) => GACHA_ACTIONS.includes(action);
 export const gachaEnabled = () => process.env.GACHA_TRANSACTIONS_ENABLED === 'true';
@@ -64,6 +65,13 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
   if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
   if (!entry.available || entry.native?.admission?.[intent.action] !== true)
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING');
+  if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision');
+  if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE');
+  if (intent.action === 'service_gacha_draw') {
+    const quote = entry.native.machines?.[intent.payload.machineId], count = intent.payload.drawCount;
+    if (quote?.admission?.[String(count)] !== true)
+      fail(409, (count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING');
+  }
 }
 
 const plainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -85,10 +93,18 @@ export function parseGachaReceipt(value, context = null) {
       !['GACHA_DRAW', 'GACHA_REDEEM'].includes(r.operation) || !int(r.charId, 1) ||
       !(r.accountId === null || int(r.accountId, 1)) || !int(r.resultingRevision) ||
       typeof r.reason !== 'string' || r.currencyItemId !== 60000 ||
-      !Array.isArray(r.prices) || r.prices.length || !Array.isArray(r.rewards) || r.rewards.length)
+      !Array.isArray(r.prices) || !Array.isArray(r.rewards))
     return null;
+  if ((r.operation !== 'GACHA_DRAW' || r.status === 'REJECTED') && (r.prices.length || r.rewards.length)) return null;
   if (r.status === 'REJECTED') {
     if (r.outcome !== 'REJECTED' || r.mutated !== false || r.currencyDelta !== 0) return null;
+  } else if (r.operation === 'GACHA_DRAW' && r.status === 'CONFIRMED') {
+    if (!validGachaDrawReceipt(r)) return null;
+  } else if (r.operation === 'GACHA_DRAW' && r.status === 'ACCEPTED') {
+    if (r.outcome !== 'UNCERTAIN' || r.mutated !== null || !validGachaDrawReceipt(r.drawCommit) ||
+        r.drawCommit.commandId !== r.commandId || r.drawCommit.accountId !== r.accountId ||
+        r.drawCommit.charId !== r.charId || r.drawCommit.resultingRevision !== r.resultingRevision ||
+        JSON.stringify(r.drawCommit.request) !== JSON.stringify(r.request)) return null;
   } else if (r.operation === 'GACHA_REDEEM' && r.status === 'ACCEPTED') {
     if (r.outcome !== 'UNCERTAIN' || r.mutated !== null || !int(r.currencyDelta, 1) || r.currencyAfter !== null ||
         r.inventoryGenerationAfter !== null || r.picklog !== null || !redeemBlock(r.redeem, true)) return null;
@@ -100,8 +116,9 @@ export function parseGachaReceipt(value, context = null) {
         !Array.isArray(p) || p.length !== 2 || p[0]?.itemId !== x.itemId || p[0].amount !== -x.amount || p[0].type !== 'N' ||
         p[1]?.itemId !== 60000 || p[1].amount !== r.currencyDelta || p[1].type !== 'N') return null;
   } else return null;
+  const commandRevision = context?.command.resultingRevision ?? (r.status === 'ACCEPTED' ? context?.command.expectedRevision : null);
   if (context && (r.commandId !== context.command.commandId || r.charId !== context.command.charId ||
-      r.accountId !== Number(context.account.accountId) || r.resultingRevision !== context.command.resultingRevision ||
+      r.accountId !== Number(context.account.accountId) || r.resultingRevision !== commandRevision ||
       r.status !== context.command.status || r.operation !== (context.command.action === 'service_gacha_draw' ? 'GACHA_DRAW' : 'GACHA_REDEEM')))
     return null;
   return r;
@@ -125,7 +142,7 @@ export async function readGachaCommand(account, commandId, readCommand) {
 
 // G8L-125: authenticated transport; default flag and missing Native admission fail closed.
 export async function handleGachaRequest(request, response, account, url, {
-  HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive,
+  HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive, readNative,
 }) {
   if (['/api/gacha/draw', '/api/gacha/redeem'].includes(url.pathname) && request.method === 'POST') {
     if (!account) throw new HttpError(401, 'login_required');
@@ -141,7 +158,7 @@ export async function handleGachaRequest(request, response, account, url, {
   }
   if (url.pathname === '/api/gacha' && request.method === 'GET') {
     if (!account) throw new HttpError(401, 'login_required');
-    json(response, 200, await readGachaEntry(account, readLive), { 'cache-control': 'private, no-store' });
+    json(response, 200, await readGachaEntry(account, readLive, { readNative }), { 'cache-control': 'private, no-store' });
     return true;
   }
   if (url.pathname.startsWith('/api/gacha/assets/') && ['GET', 'HEAD'].includes(request.method)) {
