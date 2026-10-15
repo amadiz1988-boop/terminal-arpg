@@ -1,3 +1,7 @@
+## 2026-10-16T01:02:29.402+08:00 | G8L-211 | NOTE g211-notify-web interim: branch a9a5997b pushed, review2 CHANGES_REQUESTED, fix3 running
+
+- G8L-211: NOTE g211-notify-web. Fast-forward pushes under PUSH START 47bef2b5: feat/G8L-211-notify-web now a9a5997b (relay flag-off default, SSE full/delta/resync + Last-Event-ID, client delta apply + 補給中 1.5 s label hold, safety net 5-10 s with STATE_SSE_SAFETY_MISS, no-polling guard, unapplied removal patch, single-connection takeover per user ruling 00:30 with TAKEN + overlay). All work by hidden claude-sonnet-5-5 medium CLI. review1 CHANGES_REQUESTED (7 findings, fixed); fresh review2 CHANGES_REQUESTED: HIGH-1 no PING/15 s downlink watchdog, MEDIUM-1 gone frame dropped, LOW x4. fix3 (claude-sonnet-5-5 medium, hidden) started 2026-10-16T01:02:29.402+08:00; then review3. Tests at a9a5997b: g211-notify 96/96, state-sse 13/13, vitest 305/305, lint clean. No PR/merge/deploy.
+
 ## 2026-10-16T01:00:12.154+08:00 | G8L-112 | MERGE RESULT Web PR #187 merged, main 90adac37
 - Model=gpt-6.1-sol effort=medium. Merged via connector. No deploy (tests/scenarios only). Restart-map fix opened as PR #195.
 
