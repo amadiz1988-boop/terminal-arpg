@@ -1,26 +1,3 @@
-## 2026-10-16 00:01:54 UTC+8 | G8L-171 | RESULT LOCAL SOURCE
-
-model=gpt-6.1-sol effort=ultra；來源：本次 launch-v162.ps1 命令列。
-工作：完成 2118 個服飾 ID 的兩份索引、可重跑生成器、私有圖示連結、四格位及最小詳情標記；未改 CSS。
-分支：fix/G8L-171-costume-equip；產品 commit ff116c9f77b2ebef46839198973dfaa660fd3b43；START commit 81693048。
-推送與 Linear：依使用者本次明示只本機提交，全部未推送、未開 PR、未合併；control-log／Linear 同步未執行。日誌獨立提交，本筆尚未提交。
-部署：未執行；五份正式增量 patch 含 dashboard-prod.patch 與合併 costume-prod.patch，在 E:/codex-task-data/g171-costume/prodcopy/ 完成 check、套用與反向還原；正式檔 SHA 保持一致。
-測試：服飾 9/9、Vitest 305/305、轉蛋 Web 6、transaction 43、adapter 11 PASS/1 SKIP、ammo 7、weight 6、localization/schema/入口 PASS；新增腳本 lint 與 staged 結構檢查 PASS，零新增 lint 診斷。
-限制：npm test 預檢被 base 既有 test-gacha-transaction 868 行擋下；整檔既有 lint 79 項，base 80 項；type-aware helper 停滯，使用 JS 規則及語法檢查；舊 detail gate 缺 base 已不存在的 ro-ui-asset-index.json。
-下一步：交接 E:/codex-task-data/g171-costume/codex-result.md；正式 patch 需保留 core.autocrlf=false 並重核現況 SHA，Dashboard 需重啟，本次未操作。
-待決策：無；正式 Browser／Live Player／Production health／玩家效能未驗證，非正式 DONE；全專案進行中分支數未盤點。
-
-## 2026-10-15 23:47:40 UTC+8 | G8L-171 | START
-
-model=gpt-6.1-sol effort=ultra；來源：E:/codex-task-data/g171-costume/launch-v162.ps1 命令列。
-工作：服飾索引、私有圖示、穿脫格位及離線回歸；已完成唯讀查核與修正前測試，8 項中 6 項失敗。
-分支：fix/G8L-171-costume-equip；已知 HEAD 1e651fa76cf5bc660b3729db91f50faaf84217fc。
-推送與 Linear：依本次使用者明示，只本機提交，禁止推送、PR、合併、部署，外部同步未執行；本筆日誌尚未提交。
-部署：未執行；Production 僅唯讀，無 DB 寫入及服務操作。
-測試：新增 source VM 與 Native command SQL doubles，正式服務不啟動；既有 ammo fixture 缺近期依賴，列 FIX_MINIMAL。
-下一步：最小修正、離線測試、精確提交；產出正式檔差異 patch 與 SHA256 交接。
-待決策：無；Live Player、Browser 與正式效能未驗證。
-
 ## 2026-10-15 06:53:34 UTC+8 | G8L-231 | MERGE START
 
 model=gpt-6.1-sol effort=ultra；獨立 reviewer 路由 Codex-opus-5-5[1m]，spawn 指定 medium，reviewer 內部實際 effort 未確認。
