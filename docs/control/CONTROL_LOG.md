@@ -1,3 +1,7 @@
+## 2026-10-16T00:21:02.516+08:00 | G8L-257 | MERGE START Web PR #191 head 52f473a5 (D1 config upstream) into main 8bd737cf
+- Model=gpt-6.1-sol effort=medium (executor). Review: Codex v162 gpt-6.1-sol medium (hidden, g257-d1-review) VERDICT: CLEAN; all prod-only settings preserved, WakePort 39110 mapped like ResultWakePort, both files parse; AuctionAssetRootRelative is unchanged from main and not read by the map launcher (only main's dashboard-service.ps1 reads it; the asset dir is absent on prod - note for any future dashboard-service.ps1 deploy).
+- Hosted CI cannot run (billing limit); local parse checks pass.
+
 ## 2026-10-16T00:20:40.763+08:00 | G8L-257 | MERGE RESULT Web PR #180 merged, main 8bd737cf
 - Model=gpt-6.1-sol effort=medium. Merged via connector (8bd737cf33cde8ba4a01c18d7c1311ac69fed7a5). No deploy (files already on prod).
 
