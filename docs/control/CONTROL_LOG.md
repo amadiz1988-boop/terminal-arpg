@@ -1,3 +1,11 @@
+## 2026-10-15 12:45:16 UTC+8 | G8L-231 | 原始碼效能修正 PUSH START
+
+執行者 g231-perf-run；派工指定 model=gpt-6.1-sol effort=ultra cli-0.162.1，serena 關閉；獨立複審將用相同指定開新 codex exec。
+分支 fix/G8L-231-restart-perf，基底 c51ba1cc76cb23fe422dcfd706a9470de3d1220d。產品提交與 push 尚未執行，PR 尚未建立。
+本項將 NetTCPIP CIM 取樣改為 PID-owned IPv4／IPv6 TCP 表，每輪共用快照；保留 Established、log、PID／世代、埠、graceful signal 與 IgnoreNew 檢查。
+本機 restart mock 71 項 PASS；已連線 ready A/B 三次中位數 1961.193→12.3071 ms；首次編譯及快照 2580.1248 ms。正式 30 秒結果尚未量測。
+下一步：提交及推送本項檔案、建立中文 PR、fresh-context 複審至 CLEAN，停在 READY_TO_MERGE。禁止自行合併。正式機未更動。
+
 ## 2026-10-15 12:44:04 +08:00 | G8L-255 | RESULT A 可審核合併；B 備份驗證失敗而保留關閉
 
 B=BLOCKED_BACKUP_AUTH_1045。18 表必要備份 DUMP_FAILED、inspect-tables 唯讀檢視 INSPECT_FAILED；既有共用 credential/client 函式只執行 SELECT 1 的診斷確認 MariaDB errno=1045，未讀 server conf、未印秘密、未變更 DB 帳號／權限。只暫設 User 開關作同排程身分 probe，已恢復原 null；未重啟 dashboard、未改正式程式或 task action、未改角色。臨時排程全移除。最終五埠原 PID 在線，/api/health ok:true；fixture GET 仍 503 fixture_transport_disabled。原 dashboard PID=51036。
