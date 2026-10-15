@@ -1,3 +1,6 @@
+## 2026-10-15T15:11:56+08:00 | G8L-117 | START g-afklog38
+使用者定案掛機 LOG 主題漸層右緣回原設計：桌機 92/80/38%、手機 92/78/35%（#151 為 70%）。保留 #151 的提亮字色與 text-shadow，同步更新 tests/ops/afk-log-glass.test.ts。分支 fix/G8L-117-afk-log-38 自 Web main c7a2f497。實作與 fresh context 審查皆用 claude-sonnet-5-5 medium（兩個數字的小改）。附桌機與手機修改前後截圖。不部署。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T15:11:40+08:00 | G8L-117 | MERGE RESULT g-afklog
 PR #151 已由專案管家合併，merge commit c7a2f497（head 65c6c9e9）。結案 START c73a693c／Linear 7af1eaec 與 MERGE START eced5232／Linear aedecb68。內容：傷害浮字層恢復透明、log 單層半透明、字色提亮達 AA、text-shadow、cache-bust -g117log。尚未部署（部署另行）。使用者定案右緣回原設計 38%（手機 35%），於 G8L-117 後續 PR 處理。
 
