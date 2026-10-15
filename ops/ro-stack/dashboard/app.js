@@ -5012,7 +5012,10 @@ function mergeCombatLive(live) {
     'combat-stream',
   );
   lastState = { ...lastState, derived: mergedLive };
-  if (statCommandQueue.length) renderStatQueueProjection();
+  if (statCommandQueue.length) {
+    renderStatQueueProjection();
+    void reconcilePendingStatCommands();
+  }
   setCharacterHeader(lastState.character, mergedLive);
   renderJobChange(lastState.character, mergedLive);
   renderTaskActionLog(mergedLive);
@@ -5477,7 +5480,10 @@ async function pollEvents() {
           'event-poll',
         );
         lastState = { ...lastState, derived: mergedLive };
-        if (statCommandQueue.length) renderStatQueueProjection();
+        if (statCommandQueue.length) {
+          renderStatQueueProjection();
+          void reconcilePendingStatCommands();
+        }
         setCharacterHeader(lastState.character, mergedLive);
         renderJobChange(lastState.character, mergedLive);
         renderTaskActionLog(mergedLive);
@@ -8922,6 +8928,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
     $('#duration').textContent = duration(state.startedAt, state.endedAt);
     setCharacter(state.character, state.derived);
+    if (statCommandQueue.length) void reconcilePendingStatCommands();
     renderMinimap(state.derived, {
       combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
     });
@@ -10444,7 +10451,8 @@ let statHoldDelay = null,
   statHoldPointerId = null,
   statHoldButton = null,
   statAuthoritativeState = null,
-  statCharacterId = null;
+  statCharacterId = null,
+  statCommandReconcileAt = 0;
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
 const statHoldTiming = Object.freeze({
@@ -10527,6 +10535,39 @@ function settleStatIntent(intent, outcome) {
   intent.resolve(outcome);
   if (outcome.accepted) $('#statNotice').textContent = statCommandQueue.length
     ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
+}
+function rejectStatIntent(intent, reason) {
+  if (intent.reflected) {
+    const replacement = statCommandQueue.find(other => other !== intent &&
+      other.stat === intent.stat && !other.reflected);
+    if (replacement) replacement.reflected = true;
+  }
+  settleStatIntent(intent, { accepted: false, reason });
+}
+async function reconcilePendingStatCommands() {
+  const now = Date.now();
+  if (now < statCommandReconcileAt) return;
+  const intent = statCommandQueue.filter(entry => entry.awaitingLive &&
+    !entry.confirmed && !entry.checkingCommand)
+    .sort((a, b) => (a.lastCommandCheckAt ?? 0) - (b.lastCommandCheckAt ?? 0))[0];
+  if (!intent) return;
+  statCommandReconcileAt = now + 1000;
+  intent.lastCommandCheckAt = now;
+  intent.checkingCommand = true;
+  try {
+    const { command } = await api(`/api/ro/agents/${intent.characterId}/ownership/commands/${intent.commandId}`);
+    if (!statCommandQueue.includes(intent) || command?.commandId !== intent.commandId) return;
+    if (['REJECTED', 'CANCELLED'].includes(command.status)) {
+      rejectStatIntent(intent, command.reasonCode ?? 'command_rejected');
+      $('#statNotice').textContent = '伺服器已拒絕能力配點';
+    } else if (command.status === 'CONFIRMED') {
+      intent.confirmed = true;
+      if (intent.reflected) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
+    }
+    renderStatQueueProjection();
+  } catch {
+    // Unknown or unreadable results stay projected until an authoritative ACK.
+  } finally { intent.checkingCommand = false; }
 }
 function observeStatSnapshot(value, revision) {
   if (!value || !['str', 'agi', 'vit', 'int', 'dex', 'luk', 'statusPoint']
@@ -10653,12 +10694,7 @@ async function processStatCommandQueue(intent) {
     // Transport/server failure leaves the outcome unknown. Only a rejection
     // removes its projection; a late live export can still reflect the command.
     if (error.status >= 400 && error.status < 500) {
-      if (intent.reflected) {
-        const replacement = statCommandQueue.find(other => other !== intent &&
-          other.stat === intent.stat && !other.reflected);
-        if (replacement) replacement.reflected = true;
-      }
-      settleStatIntent(intent, { accepted: false, reason: error.payload?.reason ?? 'command_rejected' });
+      rejectStatIntent(intent, error.payload?.reason ?? 'command_rejected');
       if (['insufficient_points', 'stat_cap_reached'].includes(error.payload?.reason)) stopStatHold();
     } else intent.awaitingLive = true;
     $('#statNotice').textContent = error.message;

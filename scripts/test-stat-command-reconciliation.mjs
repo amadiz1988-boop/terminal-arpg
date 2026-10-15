@@ -23,8 +23,8 @@ function frontend() {
   const context = {
     crypto: { randomUUID }, performance, setTimeout, clearTimeout,
     $: () => notice,
-    api: (path, options) => new Promise((resolve, reject) => {
-      requests.push({ path, body: JSON.parse(options.body), resolve, reject });
+    api: (path, options = {}) => new Promise((resolve, reject) => {
+      requests.push({ path, body: options.body ? JSON.parse(options.body) : null, resolve, reject });
     }),
     statCost: value => 2 + Math.floor((value - 1) / 10),
     beginExperienceTrace: () => null, markExperienceRequest() {},
@@ -37,7 +37,7 @@ function frontend() {
   const api = runInNewContext(`
     let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(stats())} };
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
-    ({ addStatusPoint, renderStatQueueProjection, statDisplayDerived,
+    ({ addStatusPoint, renderStatQueueProjection, statDisplayDerived, reconcilePendingStatCommands,
       observe: value => {
         lastState.derived = value;
         return renderStatQueueProjection();
@@ -171,6 +171,38 @@ test('network retry preserves the commandId and scalar ACK fields work without s
   assert.equal(f.pending(), 0);
   assert.equal(f.displayed().str, 2);
   assert.equal(f.displayed().statusPoint, 98);
+});
+
+test('background command readback rolls back a late rejection after a queued response', async () => {
+  const f = frontend();
+  void f.addStatusPoint('str');
+  const commandId = f.requests[0].body.commandId;
+  f.requests[0].resolve({ accepted: true, commandId, command: { commandId, status: 'QUEUED' } });
+  await flush();
+  const readback = f.reconcilePendingStatCommands();
+  assert.equal(f.requests[1].path, `/api/ro/agents/7/ownership/commands/${commandId}`);
+  f.requests[1].resolve({ command: { commandId, status: 'REJECTED', reasonCode: 'insufficient_points' } });
+  await readback;
+  assert.equal(f.pending(), 0);
+  assert.equal(f.displayed().str, 1);
+  assert.equal(f.notice.textContent, '伺服器已拒絕能力配點');
+});
+
+test('unknown outcome readback is throttled and a nonterminal result keeps its projection', async () => {
+  const f = frontend();
+  void f.addStatusPoint('str');
+  const commandId = f.requests[0].body.commandId;
+  f.requests[0].reject(Object.assign(new Error('unavailable'), { status: 503 }));
+  await flush();
+  const readback = f.reconcilePendingStatCommands();
+  await f.reconcilePendingStatCommands();
+  assert.equal(f.requests.length, 2, 'one command probe per ordinary background interval');
+  f.requests[1].resolve({ command: { commandId, status: 'ACCEPTED' } });
+  await readback;
+  assert.equal(f.pending(), 1, 'time alone is not a server rejection');
+  assert.equal(f.displayed().str, 2);
+  f.observe(stats(2, 98, 2));
+  assert.equal(f.pending(), 0);
 });
 
 test('stat allocation does not call waitForLive and all background stat renders use the projection', () => {
