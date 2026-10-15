@@ -1,3 +1,6 @@
+## 2026-10-15T14:20:05+08:00 MERGE RESULT G8L-236 Web PR #141 (terminal-arpg) 正式機掉率版本回存 main：MERGED as 75cc680c；Web main 其後為 bf9e8ab6（#143）。Per 專案管家.
+- 分支 feat/G8L-236-item-drop-rates-main（以 main 為基底，專案管家核准）。使用者定案不用線上 CI，以本機 CI 代替。舊分支 feat/G8L-236-item-drop-rates、feat/G8L-236-prod-port、feat/G8L-236-rainbow-item-search 維持 superseded，不刪。之後的新分支以 bf9e8ab6 為基底。不部署（正式機已是此版本）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:19:55+08:00 MERGE RESULT G8L-239 Web PR #143 (terminal-arpg) 全服聊天＋系統鏡射去重: MERGED as bf9e8ab6 (PR head 934e2e3d); Web main is now bf9e8ab6. Per 專案管家.
 - Closes MERGE START 3dcece5d / Linear fcf25fa2 and START 11:22:55. 全服聊天旗標維持關閉，待 Native 上線與 prod is_test 實測。#144 表情接著同步。不部署。Runner: Grok Bot executor subagent。
 
