@@ -1,3 +1,6 @@
+## 2026-10-15T21:46:17.434813+08:00 | G8L-261 | NOTE
+G8L-261: NOTE HOSTED_CI_NOT_RUN。PR #44 仍 OPEN、MERGEABLE；本機 Release x64 map-server 與 fixture/資料核對已 PASS，full fresh Sonnet CLEAN 不變。本窗唯讀核對一個失敗的 GitHub check（build ubuntu-latest/11/PRE），GitHub annotation 回報帳務付款或支出上限限制，job 尚未啟動；該項 HOSTED_CI=NOT_RUN，其他矩陣原因未逐項核對，不宣稱 hosted CI PASS。Finding GH-CI-1=NO_FIX（帳務環境限制，非 Native 功能重現）；不修改帳務、不重跑 hosted jobs。證據 C:/Users/Administrator/.codex/worktrees/g-native-combo-run/evidence/44-hosted-ci-annotations.json，原檢查 https://github.com/amadiz1988-boop/ghost-island-rathena/actions/runs/38728860179/job/116401360975 。#42、#43 已合併，等待專案管家合併 #44 後即從 merged main 建置最終單一 map-server 並 stage；本窗無 deploy、restart、prod/DB write。
+
 ## 2026-10-15 21:45:28 +08:00 RESULT G8L-171 bug8 g171-bug8-cache-run: NOT a cache/deploy problem; no purge
 - Closes START 71672154. model gpt-6.1-sol (v162 Codex, ultra), read-only.
 - 1) prod ops/ro-stack/dashboard/poc/gacha-v1/app.js SHA256 F6348581...7210B (34643 B, mtime 20:57:52) == main 47083fb9 blob (F6348581, last change d4326e19). Contains 0 hits of 開放準備中; no prod dashboard file contains it (only docs/project-control/world-tree-gacha-v1-report.md in repo).
