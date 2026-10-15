@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 const contract = 'data:text/javascript;base64,' + Buffer.from(read('auction-contract.mjs')).toString('base64');
@@ -42,4 +43,110 @@ test('Mail tab is not bound to the auction page any more', () => {
   assert.ok(!html.includes('id="mailOpen"'));
   assert.match(html, /<section id="mail" class="panel">[\s\S]*?<div id="mailPanel" class="mail-panel"/);
   assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v1"/); assert.match(html, /href="\/mail-panel\.css\?v=g112-mail-v1"/);
+});
+
+// G8L-257: replay the actual Dashboard tab handler and independent mail module.
+const {auctionProjection} = await import(client);
+const appSrc = read('app.js');
+const tabHandler = appSrc.match(/document\.querySelectorAll\('\[data-tab\]'\)\.forEach\([\s\S]*?\n\);/);
+assert.ok(tabHandler, 'Dashboard tab handler must be found');
+class MailElement {
+  constructor(className = '', tab = null) {
+    this.className = className; this.dataset = tab ? {tab} : {}; this.children = []; this.listeners = [];
+    this.classList = {
+      contains: value => this.className.split(' ').includes(value),
+      add: value => { if (!this.classList.contains(value)) this.className += ' ' + value; },
+      remove: value => { this.className = this.className.split(' ').filter(x => x !== value).join(' '); },
+    };
+  }
+  append(...nodes) { for (const node of nodes) { node.parentNode = this; this.children.push(node); } }
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+  querySelector(selector) {
+    return this.children.find(n => n.classList.contains(selector.slice(1))) ||
+      this.children.map(n => n.querySelector(selector)).find(Boolean) || null;
+  }
+  addEventListener(type, fn) { assert.equal(type, 'click'); this.listeners.push(fn); }
+  closest(selector) {
+    return selector === '[data-tab="mail"]' && this.dataset.tab === 'mail' ? this : this.parentNode?.closest(selector);
+  }
+}
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
+  const tabs = Object.fromEntries(['hunt', 'mail'].map(tab => [tab, new MailElement(tab === active ? 'active' : '', tab)]));
+  const panels = Object.fromEntries(['hunt', 'mail'].map(tab => [tab, new MailElement('panel' + (tab === active ? ' active' : ''))]));
+  const host = new MailElement('mail-panel'), badge = new MailElement(); tabs.mail.append(badge);
+  const documentClicks = [], summaryEvents = [], navigations = [];
+  let loads = 0, presence = 0, polls = 0;
+  const raw = {items:{}, attachments:[], market:[], myListings:[], orders:[], myOrders:[], inventory:[],
+    watches:[], watchListings:[], watchOrders:[], mail:[{id:'1', sender_kind:'PLAYER', sender_name:'阿修羅',
+      title:'面板測試信件', body:'週末見', read:1, createdAt:1700000000}]};
+  const document = {
+    createElement: () => new MailElement(),
+    querySelector(selector) {
+      if (selector === '#mailPanel') return host;
+      const panel = panels[selector.replace(/^#/, '').replace(/\.active$/, '')];
+      return panel && (!selector.endsWith('.active') || panel.classList.contains('active')) ? panel : null;
+    },
+    querySelectorAll(selector) {
+      assert.ok(['[data-tab]', '[data-tab],.panel'].includes(selector), selector);
+      return selector === '[data-tab]' ? Object.values(tabs) : [...Object.values(tabs), ...Object.values(panels)];
+    },
+    addEventListener(type, fn) { assert.equal(type, 'click'); documentClicks.push(fn); },
+  };
+  const context = {
+    document, $: selector => document.querySelector(selector), auctionProjection,
+    createAuctionClient: () => ({raw, refresh:async () => { loads++; }}),
+    window: {
+      addEventListener(type, fn) { assert.equal(type, 'auction:mail-summary'); summaryEvents.push(fn); },
+      ...(serviceContext ? {ServiceEntryContext:{navigate(tab) { navigations.push(tab); return true; }}} : {}),
+    },
+    location:{assign() { assert.fail('Mail must remain on the Dashboard'); }},
+    fetch() { assert.fail('No network calls in this fixture'); },
+    combatStreamSeenIds:new Set(), combatStreamAvailable:() => false,
+    playCombatSound() {}, currentWebInterest: () => panels.mail.classList.contains('active') ? 'other' : 'combat',
+    ObservationInterest:{COMBAT_PAGE:'combat', QUEST_PAGE:'quest', INVENTORY_PAGE:'inventory'},
+    reportWebPresence() { presence++; }, restartCombatDelivery() {}, restartStatePolling() { polls++; },
+    refresh() { assert.fail('Mail must use its own loader, without a full Dashboard refresh'); },
+  };
+  vm.createContext(context);
+  vm.runInContext(tabHandler[0], context);
+  vm.runInContext(panelSrc.replace(/^import [^\r\n]*\r?\n/gm, '').replace(/^export /gm, ''), context);
+  return {tabs, panels, host, navigations, get loads() { return loads; }, get presence() { return presence; }, get polls() { return polls; },
+    async click(tab, nested = false) {
+      const pending = tabs[tab].listeners.map(fn => fn());
+      for (const fn of documentClicks) fn({target:nested ? badge : tabs[tab]});
+      await Promise.all(pending); await tick();
+    },
+    async summary() { for (const fn of summaryEvents) fn(); await tick(); },
+  };
+}
+for (const serviceContext of [true, false]) test('mail activates and loads the independent panel, service context=' + serviceContext, async () => {
+  const f = mailTabFixture({serviceContext});
+  assert.equal(f.loads, 0);
+  await f.click('mail');
+  assert.equal(f.tabs.mail.classList.contains('active'), true);
+  assert.equal(f.panels.mail.classList.contains('active'), true);
+  assert.equal(f.panels.hunt.classList.contains('active'), false);
+  assert.equal(f.loads, 1); assert.equal(f.presence, 1); assert.equal(f.polls, 1);
+  assert.deepEqual(f.navigations, serviceContext ? ['mail'] : []);
+  assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
+});
+test('nested mail badge clicks and repeated opens still activate and reload the mail panel', async () => {
+  const f = mailTabFixture();
+  await f.click('mail', true); await f.click('hunt'); await f.click('mail', true);
+  assert.equal(f.loads, 2); assert.equal(f.panels.mail.classList.contains('active'), true);
+  assert.equal(f.host.children.length, 3);
+  assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
+});
+test('mail summaries refresh only an opened, active independent panel', async () => {
+  const f = mailTabFixture();
+  await f.summary(); assert.equal(f.loads, 0);
+  await f.click('mail'); await f.summary(); assert.equal(f.loads, 2);
+  await f.click('hunt'); await f.summary(); assert.equal(f.loads, 2);
+  assert.equal(f.panels.hunt.classList.contains('active'), true);
+});
+test('an initially active mail panel loads without an auction page', async () => {
+  const f = mailTabFixture({active:'mail'}); await tick();
+  assert.equal(f.loads, 1);
+  assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
 });
