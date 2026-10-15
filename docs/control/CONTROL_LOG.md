@@ -1,3 +1,7 @@
+## 2026-10-16T01:55:56.630+08:00 | G8L-257 | RESULT g257-prereq-rv Web PR #198 141e0bfb CLEAN
+
+G8L-257: RESULT g257-prereq-rv（START f2a92248）。Codex v0.162.1 gpt-6.1-sol low 獨立審查 Web PR #198 fix/G8L-257-dashboard-prereq head 141e0bfb（base main 2d33c355）：無 HIGH/MAJOR；40/70 預設、郵件修正相容 #179、Native LOG 中文化、小地圖 adapter、test-g219 有效。審查者重跑 node --test 57/57＋52/52、git diff --check PASS。附註：誤推的 PR #197（head 為 control-log commit，分支 fix/G8L-257-dashboard-group-upstream）已關閉，以 #198 取代；#192 由 #198 取代。VERDICT: CLEAN。報告 E:\codex-task-data\g257-prereq-rv\REVIEW.md。Time: 2026-10-16T01:55:56.630+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:53:03.468+08:00 | G8L-211 | START d1-group-rehearsal rollback rehearsal (same exes)
 
 G8L-211: START d1-group-rehearsal。D1 整組部署流程 E:\codex-task-data\d1-group\d1-group-deploy.ps1（map-server.exe＋char-server.exe 同一次 Native main build，一次備份、一次換檔、一次重啟：停 map（canonical task 的 graceful signal）→停 char（graceful signal）→換兩個 exe→起 char→用 GhostIslandRO-CanonicalMap 起 map；驗證 6901/6122/5122（新 build 加 39110）、重連次數、掛機；失敗整組走同一路徑換回）。現在做一次換回演練：備份目前 map 40095EAC／char 99B01C0B，用換回路徑把同樣的 exe 換回去、重啟、驗證，並用測試角色 150111 確認掛機能開。不部署新 exe。停機預估 <1 分鐘，遊戲未公開。Time: 2026-10-16T01:53:03.468+08:00 (Asia/Taipei)。
