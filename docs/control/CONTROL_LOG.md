@@ -1,3 +1,14 @@
+## 2026-10-16 04:18:02 UTC+8 | G8L-257 | RESULT auction-allow
+不確定事項：正式供給 UI 30.0% 缺同次 payload／正式 bytes，UNKNOWN；完整 CI 未綠；部署 D2 HOLD。
+工作：service NPC allowlist 尾端追加 G8L_HubAuction；更新落後 refine／Merchant 契約；重量案例 8100/26300 實際格式化 30.8%，補回歸，未改 UI。
+branch=fix/G8L-257-auction-allowlist；HEAD=a21b0d4d588db17e2fa867334dbc6904c920b0a5；branch push 成功，ls-remote exact match。
+PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/204，OPEN，未合併。gh 未登入，gh pr create 失敗後由核准 GitHub connector 建立；指定授權留言及測試結果已發布並讀回。
+model=gpt-6.1-sol effort=medium；唯一獨立 review session=01a14134-c7ac-7070-8f1b-18d8b003ff0b，model=gpt-6.1-sol effort=low，read-only；最終 CLEAN。初次工具失敗的 CLEAN 不採用，同 session 補完整 exact diff 續審通過，無新增 reviewer。
+測試：refine 30 PASS、allowlist patch 8 PASS、Merchant chain 5 PASS／348 items、weight 69 PASS、service-entry 32 PASS、structure tests 11 PASS、active entry／diff／debug checker PASS。npm pretest 因既有 gacha 868 行 FAIL；lint 缺 oxlint；未修改的舊重量 projection null FAIL，NO_FIX。
+部署／重啟／正式變更：全部未執行；stack.config 生效需 map restart，D2 HOLD；正式 Auction NPC 載入須由部署 owner 處理。Browser／Live=NOT_RUN；首頁/API p50/p95/操作/long task/掉幀=NOT_MEASURED。
+既有 clog START=c0592e8f、PUSH START=78dd8e2e，均已同步 Linear 並核對原文；本筆自身推送及同步尚未執行。
+下一步：caller 審 PR 及處理正式同次 weight payload；不自行 merge。結果 E:/codex-task-data/g257-auction-allow/RESULT.md。全專案進行中分支總數未確認；本輪 1 條產品分支加共用 control-log。無未推送產品變更；本機 log/review/RESULT 依規則留 run dir。
+
 ## 2026-10-16T04:16:55.364+08:00 | G8L-257 | PUSH START auth-session-recover
 
 G8L-257: PUSH START auth-session-recover。專案管家 03:53 授權。推送 fix/G8L-257-auth-session-recover（head 3558961，基於 main 91b5c2cc）到 origin 新分支，不推 main、不 force。根因：新 char f798607 的原子存檔前置條件失敗（char_reg_num 等 MyISAM）時 server-owned auth 回 0x2b27，map chrif_authfail 刪 auth node→39 角色 AUTH_SESSION_LOST；InnoDB 已於 03:36-03:39 處理。修正：authok/authfail/sex 失敗補記錄；啟動時 AUTH_SESSION_LOST 隔離自動回待機。Start time: 2026-10-16T04:16:55.364+08:00 (Asia/Taipei)
