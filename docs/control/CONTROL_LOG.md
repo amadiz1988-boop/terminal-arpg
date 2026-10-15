@@ -1,3 +1,7 @@
+## 2026-10-16T00:54:44.249+08:00 | G8L-112 | RESULT remerge-187 91ea3958 aligned
+
+G8L-112: RESULT remerge-187。g257-remerge-187 HEAD 91ea3958 已與 origin/fix/G8L-112-admission-test 一致（遠端已是 91ea3958，無需再 push，故未寫 PUSH START、未 push）。內容：2bcd3e83 合併 origin/main 並更新驗收程式釘選；91ea3958 修 187-F1（--native-root 空值 exit 1）、187-F2（Native 未跑時 SKIP 摘要）、187-G1（g178-draw desktop/phone 情境逐位元組複製）。main 已超前 14 個 commit，merge-tree 無衝突。下一步 Codex 獨立審查；CLEAN 前不 merge。 Time: 2026-10-16T00:54:44.249+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:53:53.000+08:00 | G8L-211 | START g211-r50-rv2 Native PR #50 fresh re-review head 628d8c4
 
 G8L-211: START g211-r50-rv2：Native PR #50（feat/G8L-211-pa-notify）head 628d8c4d 全新上下文複審（Opus 修 M1-M5，clog RESULT dbdeb655、PUSH START 81097477）。檢查 (a) 前次 M1-M5 與 6 個 L；(b) 使用者裁定：每角色 SUB/UNSUB 不做全域重送、每角色唯一 owner（node+session token）、新 SUB 對前 owner（含跨 node）送 TAKEN 再對新 owner 送 full、token 不符的過期 UNSUB 忽略、node 斷線或心跳逾時清除其 ownership、零訂閱者約零成本、steady_clock；(c) 測試含 1000 角色重連與 1000 角色零訂閱者，Test-PaNotify 由我實跑。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Claude Code CLI hidden WMI strict-mcp-config；worktree C:\Users\Administrator\.codex\worktrees\g211-r50-rv2（detached 628d8c4）。Start time: 2026-10-16T00:53:53.000+08:00 (Asia/Taipei)。唯讀：不改碼、不 push、不合併、不部署、不讀 prod/conf/憑證、不連 prod DB、不呼叫 8788 或 /api/health。
