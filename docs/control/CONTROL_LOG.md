@@ -1,3 +1,7 @@
+## 2026-10-16T03:32:58.099+08:00 | G8L-211 | DEPLOY RESULT dashboard-db.mjs swap-back
+
+G8L-211: DEPLOY RESULT dashboard-db.mjs swap-back。prev 版已上線（sha256 A289CF3E12B2…），restart-dashboard.ps1 第一次正式使用：03:31:58 開始，舊 pid 15760 正常結束，新 pid 36396 03:32:01 起來，/api/health 200，停機約 9 s（<1 分鐘）。這次是在 D1 DEPLOY RESULT 92c1ef63 之後才做，但專案管家 03:31「等 D1 部署後測試做完再換」的指示到的時候已經做完了，所以和 D1 部署後測試的時間有重疊。新 dashboard 由排程工作啟動，優先序又是 BelowNormal，已手動調回 Normal；調整後 event loop lag p95 32 ms。新的 D1 map-server pid 18904 也是 BelowNormal，沒有動，等 D1 測試做完再決定。基準重量測先不跑，等專案管家通知。PR #200 的兩個靜態檔 03:05 已上線，沒有重啟：CSP 錯誤 0；選角 1280 3.0 s、390 1.3–3.4 s（之前 2.7–6.9 s）。Time: 2026-10-16T03:32:58.099+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:31:35.695+08:00 | G8L-211 | DEPLOY START dashboard-db.mjs swap-back (single item)
 
 G8L-211: DEPLOY START dashboard-db.mjs swap-back（單一檔案，30 分鐘規則）。從 G8L257-dashgroup-20261016\prev 換回 dashboard-db.mjs（只差 acquire timeout 包裝與 config.acquireTimeout，和現在 dashboard.mjs 相容）。備份：E:\codex-task-data\deploys\G8L211-dashdb-swap-20261016\prev。用 restart-dashboard.ps1 重啟（第一次正式使用），D1 DEPLOY RESULT 92c1ef63 已出來，不會同時重啟。注意：證據顯示 DB 不是主因（連線都閒置），主因是 dashboard 行程 BelowNormal 優先序加上建置吃 CPU，event loop lag 最高 60 s；重啟後會把優先序調回 Normal。Time: 2026-10-16T03:31:35.695+08:00 (Asia/Taipei)
