@@ -1,3 +1,6 @@
+## 2026-10-15T16:02:52+08:00 | G8L-265 | START g265-login-hint
+使用者 16:02 定案（經專案管家，允許開新卡 G8L-265）：登入頁 .ro-login-oauth-hint「新玩家請用 Google 或 Discord 登入，首次登入自動建立帳號」→「可用 Google 或 Discord 快速登入，首次登入自動建立帳號」，只改這一行（ops/ro-stack/dashboard/index.html）＋斷言該文字的測試。分支 fix/G8L-265-login-hint 自 Web main ae2c0812。實作與 fresh context 審查 claude-sonnet-5-5 medium。合併後單項部署 D。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T15:59:31+08:00 NOTE G8L-197 no-money supply-return case seen on non-test char 150113 (for #132 acceptance)
 - Non-test char 150113 got FARM_SESSION_STARTED 14:29:42 but the map log shows M1_FARM_SWITCH_BLOCKED reason=SUPPLY_RETURN_FUNDS_BLOCKED (no zeny for the return warp), and no MONSTER_KILL after it, so it never fought.
 - This is the no-money supply-return case; #132 acceptance should cover it. 150113's data is NOT touched (likely a character from before the starter zeny). Read-only. Runner: Grok Bot executor subagent.
