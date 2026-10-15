@@ -5012,6 +5012,10 @@ function mergeCombatLive(live) {
     'combat-stream',
   );
   lastState = { ...lastState, derived: mergedLive };
+  if (statCommandQueue.length) {
+    renderStatQueueProjection();
+    void reconcilePendingStatCommands();
+  }
   setCharacterHeader(lastState.character, mergedLive);
   renderJobChange(lastState.character, mergedLive);
   renderTaskActionLog(mergedLive);
@@ -5476,6 +5480,10 @@ async function pollEvents() {
           'event-poll',
         );
         lastState = { ...lastState, derived: mergedLive };
+        if (statCommandQueue.length) {
+          renderStatQueueProjection();
+          void reconcilePendingStatCommands();
+        }
         setCharacterHeader(lastState.character, mergedLive);
         renderJobChange(lastState.character, mergedLive);
         renderTaskActionLog(mergedLive);
@@ -5602,6 +5610,7 @@ function expProgressDetail(current, required, maxed = false) {
 }
 function setCharacter(c, derived) {
   if (!c) return;
+  derived = statDisplayDerived(c, derived);
   currentCharacterName = c.name;
   setCharacterHeader(c, derived);
   const payloadValid = reportInvalidCharacterStatPayload(
@@ -8919,6 +8928,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
     $('#duration').textContent = duration(state.startedAt, state.endedAt);
     setCharacter(state.character, state.derived);
+    if (statCommandQueue.length) void reconcilePendingStatCommands();
     renderMinimap(state.derived, {
       combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
     });
@@ -10440,10 +10450,12 @@ let statHoldDelay = null,
   statHoldToken = 0,
   statHoldPointerId = null,
   statHoldButton = null,
-  statQueueActive = false,
-  statAuthoritativeState = null;
+  statAuthoritativeState = null,
+  statCharacterId = null,
+  statCommandReconcileAt = 0;
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
+const statCommandWaitMs = 15000; // Server wait: 12s, plus 3s transport margin.
 const statHoldTiming = Object.freeze({
   initialDelayMs: 380,
   initialIntervalMs: 220,
@@ -10516,61 +10528,139 @@ function normalizeStatDomainState(value, fallback = currentStatDomainState()) {
     hasStatRevision: value.statRevision !== undefined || fallback.hasStatRevision,
   };
 }
-function renderStatQueueProjection() {
-  if (!statAuthoritativeState) statAuthoritativeState = currentStatDomainState();
-  const projected = { ...statAuthoritativeState },
-    retained = [];
-  for (const intent of statCommandQueue) {
-    const cost = statCost(projected[intent.stat]);
-    if (projected[intent.stat] >= 130 || projected.remainingStatPoints < cost) {
-      intent.resolve({ accepted: false, reason: 'insufficient_points' });
-      continue;
+function settleStatIntent(intent, outcome) {
+  const index = statCommandQueue.indexOf(intent);
+  if (index < 0) return;
+  statCommandQueue.splice(index, 1);
+  markExperienceAuthoritative(intent.experience);
+  intent.resolve(outcome);
+  if (outcome.accepted) $('#statNotice').textContent = statCommandQueue.length
+    ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
+}
+function rejectStatIntent(intent, reason) {
+  if (intent.reflected) {
+    const replacement = statCommandQueue.find(other => other !== intent &&
+      other.stat === intent.stat && !other.reflected);
+    if (replacement) replacement.reflected = true;
+  }
+  settleStatIntent(intent, { accepted: false, reason });
+}
+async function reconcilePendingStatCommands() {
+  const now = Date.now();
+  if (now < statCommandReconcileAt) return;
+  const intent = statCommandQueue.filter(entry => entry.awaitingLive &&
+    !entry.confirmed && !entry.checkingCommand)
+    .sort((a, b) => (a.lastCommandCheckAt ?? 0) - (b.lastCommandCheckAt ?? 0))[0];
+  if (!intent) return;
+  statCommandReconcileAt = now + 1000;
+  intent.lastCommandCheckAt = now;
+  intent.checkingCommand = true;
+  try {
+    const { command } = await api(`/api/ro/agents/${intent.characterId}/ownership/commands/${intent.commandId}`);
+    if (!statCommandQueue.includes(intent) || command?.commandId !== intent.commandId) return;
+    intent.commandNotFoundCount = 0;
+    if (['REJECTED', 'CANCELLED'].includes(command.status)) {
+      rejectStatIntent(intent, command.reasonCode ?? 'command_rejected');
+      $('#statNotice').textContent = '伺服器已拒絕能力配點';
+    } else if (command.status === 'CONFIRMED') {
+      intent.confirmed = true;
+      if (intent.reflected) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
     }
-    intent.cost = cost;
+    renderStatQueueProjection();
+  } catch (error) {
+    if (!statCommandQueue.includes(intent) || intent.confirmed) return;
+    if (error.status === 404 && error.payload?.error === 'command_not_found') {
+      intent.commandNotFoundCount = (intent.commandNotFoundCount ?? 0) + 1;
+      if (intent.commandNotFoundCount >= 2 && Date.now() - intent.lastSentAt >= statCommandWaitMs) {
+        if (!intent.absenceReplay) {
+          intent.absenceReplay = true;
+          intent.commandNotFoundCount = 0;
+          await processStatCommandQueue(intent);
+        } else {
+          rejectStatIntent(intent, 'command_not_found');
+          $('#statNotice').textContent = '能力配點指令未找到，已取消預估配點';
+          renderStatQueueProjection();
+        }
+        return;
+      }
+    } else intent.commandNotFoundCount = 0;
+    $('#statNotice').textContent = `能力配點確認失敗：${error.message}`;
+  } finally { intent.checkingCommand = false; }
+}
+function observeStatSnapshot(value, revision) {
+  if (!value || !['str', 'agi', 'vit', 'int', 'dex', 'luk', 'statusPoint']
+    .every((key) => Number.isFinite(Number(value[key])) && value[key] != null)) return;
+  const next = normalizeStatDomainState({ ...value,
+    remainingStatPoints: value.statusPoint,
+    ...(revision === undefined ? {} : { statRevision: revision }),
+  }, statAuthoritativeState ?? currentStatDomainState());
+  if (statAuthoritativeState?.hasStatRevision &&
+      (!next.hasStatRevision || next.statRevision < statAuthoritativeState.statRevision)) return;
+  if (statAuthoritativeState) {
+    for (const stat of ['str', 'agi', 'vit', 'int', 'dex', 'luk']) {
+      let reflected = Math.max(0, next[stat] - statAuthoritativeState[stat]);
+      for (const intent of statCommandQueue) {
+        if (!reflected) break;
+        if (intent.stat !== stat || intent.reflected) continue;
+        intent.reflected = true;
+        reflected--;
+      }
+    }
+  }
+  statAuthoritativeState = next;
+  // A live delta can belong to another concurrent press. Unknown commands
+  // remain tracked until their exact commandId receives a terminal result.
+  for (const intent of [...statCommandQueue])
+    if (intent.confirmed && intent.reflected)
+      settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
+}
+function projectStatState() {
+  const projected = { ...statAuthoritativeState };
+  for (const intent of statCommandQueue) {
+    if (intent.reflected) continue;
+    const cost = statCost(projected[intent.stat]);
     projected[intent.stat] += 1;
     projected.remainingStatPoints -= cost;
-    retained.push(intent);
-  }
-  statCommandQueue.splice(0, statCommandQueue.length, ...retained);
-  if (lastState?.derived) {
-    lastState = {
-      ...lastState,
-      domainRevisions: {
-        ...(lastState.domainRevisions ?? {}),
-        stat: statAuthoritativeState.statRevision,
-      },
-      derived: {
-        ...lastState.derived,
-        ...Object.fromEntries(
-          ['str', 'agi', 'vit', 'int', 'dex', 'luk'].map((key) => [
-            key,
-            projected[key],
-          ]),
-        ),
-        statusPoint: projected.remainingStatPoints,
-        domainRevisions: {
-          ...(lastState.derived.domainRevisions ?? {}),
-          stat: statAuthoritativeState.statRevision,
-        },
-      },
-    };
-    setCharacter(lastState.character, lastState.derived);
   }
   return projected;
 }
+function statDisplayDerived(character, derived) {
+  const charId = Number(character?.charId ?? character?.characterId);
+  if (!Number.isSafeInteger(charId)) return derived;
+  if (statCharacterId !== charId) {
+    for (const intent of [...statCommandQueue])
+      settleStatIntent(intent, { accepted: false, reason: 'character_changed' });
+    statCharacterId = charId;
+    statAuthoritativeState = null;
+  }
+  observeStatSnapshot(derived ?? character,
+    derived?.domainRevisions?.stat ?? lastState?.domainRevisions?.stat);
+  if (!statAuthoritativeState) return derived;
+  const projected = projectStatState();
+  return { ...derived,
+    ...Object.fromEntries(['str', 'agi', 'vit', 'int', 'dex', 'luk'].map(key => [key, projected[key]])),
+    statusPoint: projected.remainingStatPoints,
+  };
+}
+function renderStatQueueProjection() {
+  if (lastState?.character) setCharacter(lastState.character, lastState.derived);
+  return projectStatState();
+}
+
 async function sendStatIntent(intent, latencyTrace = null) {
   const payload = {
     commandId: intent.commandId,
-    characterId: Number(
-      lastState?.character?.charId ?? lastState?.character?.characterId ?? 0,
-    ),
+    characterId: intent.characterId,
     stat: intent.stat,
     ...(statAuthoritativeState.hasStatRevision
       ? { expectedRevision: statAuthoritativeState.statRevision }
       : {}),
   };
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const attempts = intent.absenceReplay ? 1 : 2;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (!statCommandQueue.includes(intent)) return null;
     try {
+      intent.lastSentAt = Date.now();
       return await api('/api/status-point', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -10578,112 +10668,85 @@ async function sendStatIntent(intent, latencyTrace = null) {
         latencyTrace,
       });
     } catch (error) {
-      if (error.status || attempt > 0) throw error;
+      if (error.status || attempt + 1 >= attempts) throw error;
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
   }
   return null;
 }
-async function processStatCommandQueue() {
-  if (statQueueActive) return;
-  statQueueActive = true;
-  try {
-    while (statCommandQueue.length) {
-      const intent = statCommandQueue[0];
-      try {
-        const result = await sendStatIntent(intent, intent.experience ?? null);
-        markExperienceResponse(intent.experience);
-        if (result?.character) {
-          statAuthoritativeState = normalizeStatDomainState({
-            ...result.character,
-            remainingStatPoints: result.character.statusPoint,
-            statRevision: statAuthoritativeState.statRevision + 1,
-          });
-          lastState = { ...lastState, character: result.character };
-          statCommandQueue.shift();
-          intent.resolve({ accepted: true, legacy: true });
-          $('#statNotice').textContent = '伺服器已確認能力配點';
-        } else if (
-          result?.accepted &&
-          Number.isSafeInteger(Number(result.statRevision))
-        ) {
-          statAuthoritativeState = normalizeStatDomainState(result.statState, {
-            ...statAuthoritativeState,
-            [intent.stat]: Number(result.newValue),
-            remainingStatPoints: Number(result.remainingStatPoints),
-            statRevision: Number(result.statRevision),
-          });
-          statCommandQueue.shift();
-          intent.resolve(result);
-          $('#statNotice').textContent = statCommandQueue.length
-            ? `伺服器已確認，尚有 ${statCommandQueue.length} 筆配點`
-            : '伺服器已確認能力配點';
-        } else if (result?.accepted) {
-          const before = statAuthoritativeState[intent.stat],
-            confirmed = await waitForLive(
-              (live) => Number(live[intent.stat]) > before,
-            );
-          statCommandQueue.shift();
-          if (!confirmed) throw new Error('伺服器尚未確認能力配點');
-          statAuthoritativeState = normalizeStatDomainState({
-            ...confirmed,
-            remainingStatPoints: confirmed.statusPoint,
-            statRevision:
-              confirmed.domainRevisions?.stat ??
-              statAuthoritativeState.statRevision + 1,
-          });
-          intent.resolve({ accepted: true, legacy: true });
-        } else {
-          throw new Error('能力配點結果格式不符');
-        }
-      } catch (error) {
-        if (
-          error.status === 409 &&
-          !error.payload?.reason &&
-          error.message === '角色狀態已更新，請重試操作' &&
-          !intent.legacyRevisionRetry
-        ) {
-          intent.legacyRevisionRetry = true;
-          statAuthoritativeState = {
-            ...statAuthoritativeState,
-            hasStatRevision: false,
-          };
-          continue;
-        }
-        statCommandQueue.shift();
-        statAuthoritativeState = normalizeStatDomainState(
-          error.payload?.statState,
-          statAuthoritativeState,
-        );
-        intent.resolve({
-          accepted: false,
-          reason: error.payload?.reason ?? 'request_failed',
-        });
-        $('#statNotice').textContent = error.message;
-        if (
-          ['insufficient_points', 'stat_cap_reached'].includes(
-            error.payload?.reason,
-          )
-        )
-          stopStatHold();
-      }
-      markExperienceAuthoritative(intent.experience);
-      renderStatQueueProjection();
-    }
-  } finally {
-    statQueueActive = false;
-    if (statCommandQueue.length) void processStatCommandQueue();
-    else statAuthoritativeState = null;
-  }
+function isStatCommandRejection(result) {
+  return result?.rejected === true || result?.accepted === false || Boolean(result?.reason) ||
+    ['REJECTED', 'CANCELLED'].includes(result?.command?.status ?? result?.status);
 }
+async function processStatCommandQueue(intent) {
+  try {
+    const result = await sendStatIntent(intent, intent.experience ?? null);
+    markExperienceResponse(intent.experience);
+    if (!statCommandQueue.includes(intent)) return;
+    if ((result?.commandId && result.commandId !== intent.commandId) ||
+        (result?.command?.commandId && result.command.commandId !== intent.commandId))
+      throw new Error('能力配點回應識別不符');
+    if (isStatCommandRejection(result)) {
+      const error = new Error(result.reason ?? result.command?.reasonCode ?? '能力配點遭拒絕');
+      error.status = 409;
+      error.payload = result;
+      throw error;
+    }
+    intent.confirmed = result?.command?.status === 'CONFIRMED' ||
+      Boolean(result?.character) || Boolean(result?.accepted && !result?.command);
+    intent.awaitingLive = result?.accepted === true;
+    if (result?.statState || result?.character ||
+        (result?.statRevision != null && result?.newValue != null && result?.remainingStatPoints != null)) {
+      const state = normalizeStatDomainState(result.statState ?? result.character, {
+        ...statAuthoritativeState,
+        [intent.stat]: result.newValue ?? statAuthoritativeState[intent.stat],
+        remainingStatPoints: result.remainingStatPoints ?? result.character?.statusPoint ?? statAuthoritativeState.remainingStatPoints,
+        statRevision: result.statRevision ?? statAuthoritativeState.statRevision,
+      });
+      observeStatSnapshot({ ...state, statusPoint: state.remainingStatPoints },
+        result.statRevision ?? state.statRevision);
+    }
+    if (intent.confirmed && intent.reflected)
+      settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
+    $('#statNotice').textContent = statCommandQueue.length
+      ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
+  } catch (error) {
+    if (!statCommandQueue.includes(intent)) return;
+    if (!intent.absenceReplay && error.status === 409 && !error.payload?.reason &&
+        error.message === '角色狀態已更新，請重試操作' && !intent.legacyRevisionRetry) {
+      intent.legacyRevisionRetry = true;
+      statAuthoritativeState.hasStatRevision = false;
+      return processStatCommandQueue(intent);
+    }
+    // Transport/server failure leaves the outcome unknown. Only a rejection
+    // removes its projection; a late live export can still reflect the command.
+    if (isStatCommandRejection(error.payload)) {
+      const reason = error.payload.reason ?? error.payload.command?.reasonCode ?? 'command_rejected';
+      rejectStatIntent(intent, reason);
+      if (['insufficient_points', 'stat_cap_reached'].includes(reason)) stopStatHold();
+    } else intent.awaitingLive = true;
+    $('#statNotice').textContent = error.message;
+  }
+  renderStatQueueProjection();
+}
+
 function addStatusPoint(stat) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
     return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
+  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
+  if (!lastState?.character || !Number.isSafeInteger(charId))
+    return Promise.resolve({ accepted: false, reason: 'character_required' });
   if (statCommandQueue.length >= statCommandQueueLimit) {
     $('#statNotice').textContent = '配點佇列已滿，請等待伺服器確認';
     return Promise.resolve({ accepted: false, reason: 'queue_full' });
   }
-  if (!statAuthoritativeState) statAuthoritativeState = currentStatDomainState();
+  statDisplayDerived(lastState?.character, lastState?.derived);
+  const projected = projectStatState();
+  if (projected[stat] >= 130 || projected.remainingStatPoints < statCost(projected[stat])) {
+    $('#statNotice').textContent = '能力點數不足或能力值已達上限';
+    stopStatHold();
+    return Promise.resolve({ accepted: false, reason: 'insufficient_points' });
+  }
   const statExperience = beginExperienceTrace('stat_allocate');
   markExperienceRequest(statExperience);
   let resolveIntent;
@@ -10693,6 +10756,7 @@ function addStatusPoint(stat) {
     intent = {
       commandId: crypto.randomUUID(),
       stat,
+      characterId: statCharacterId,
       resolve: resolveIntent,
       cost: 0,
       experience: statExperience,
@@ -10706,14 +10770,9 @@ function addStatusPoint(stat) {
         : String(outcome?.reason ?? 'stat_rejected').toUpperCase().slice(0, 64),
     }),
   );
-  const projected = renderStatQueueProjection();
-  if (!statCommandQueue.includes(intent)) {
-    $('#statNotice').textContent = '能力點數不足';
-    stopStatHold();
-    return completion;
-  }
+  renderStatQueueProjection();
   $('#statNotice').textContent = `能力配點確認中（${statCommandQueue.length}）`;
-  void processStatCommandQueue();
+  void processStatCommandQueue(intent);
   return completion;
 }
 function stopStatHold() {
