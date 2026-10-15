@@ -1,3 +1,7 @@
+## 2026-10-16T07:24:07+08:00 MERGE START G8L-187 Web PR #209 @ 0fefe7c9
+- Head 0fefe7c9cf086b7090cf214f9b9d651c403d1729, base main b0fe4a84. Dual Codex Sol 6.1 Ultra reviews CLEAN (logic 07:03, perf 07:04). Local CI: prod-accept npm test 15/15 PASS, git diff --check PASS.
+- Sha-locked connector merge; no open DEPLOY/MERGE START (auction RESULT 07:23). No deploy.
+
 ## 2026-10-16 07:23:08 (UTC+8) G8L-257 RESULT auction fix: manifest 200; auction 1280/390 PASS except buy N/A; whisper + voice FAIL (capability off)
 
 Deploys: item2b restart-dashboard 06:57:44 ok (dashboard 30404) but manifest still 503: prod lacked docs\project-control\world-tree-auction-v1-private-assets.json, which Resolve-AuctionAssetRoot requires. item2c (START 06:59:32) added that one file whole from Web main b0fe4a84 (blob 2ff36f29, new file; rollback = delete) + restart-dashboard 06:59:46 ok=True 3.1 s. Now dashboard 25832, /api/health 200, UDP39111 owner 25832, state-sse-rollout.json still enabled/delta, no asset-root warning, logged-in /api/auction/assets/manifest.json 200 on both widths.
