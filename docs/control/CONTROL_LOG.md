@@ -1,3 +1,9 @@
+## 2026-10-15T18:09:06+08:00 | G8L-269 | NOTE DEPLOY START 052e26f9 補記 model／effort
+- 補充 G8L269-theme-20261015-A 的 DEPLOY START（052e26f9，18:07:16）漏寫的模型資訊；原紀錄不修改。
+- 執行（stage、換檔、紀錄）：Grok Bot executor，model=claude-sonnet-5-5 effort=medium。
+- 複審：claude-sonnet-5-5 effort=medium，新 session，兩輪皆 VERDICT: CLEAN。
+- DEPLOY RESULT 已寫（90526c61，18:07:59），部署槽已釋放。
+
 ## 2026-10-15T18:07:59+08:00 | G8L-269 | DEPLOY RESULT G8L269-theme-20261015-A：成功（#164＋#168＋#169，靜態 2 檔，未重啟）
 - 18:07:49 換上 game-glass.css、index.html；換檔後雜湊與 stage 相同（game-glass.css D1934AD8139B、index.html 4FE95C272B6A）。換前再比對正式機與 prod-snap 相同。
 - 備份：E:\codex-task-data\deploys\G8L269-theme-20261015-A\prev\（game-glass.css C824F8288520、index.html B876421B27F7，已確認可讀且與 prod-snap 相同）。回滾＝把 prev 兩檔複製回去。
