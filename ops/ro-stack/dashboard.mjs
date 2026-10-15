@@ -257,6 +257,7 @@ import {
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
 import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
+import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
@@ -452,9 +453,13 @@ const combatSseBroker = new CombatSseBroker({
   loadFrame: loadCombatSseFrame,
 });
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
+// G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
+// when the rollout `delta` flag (default false) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
+  relay: createPaNotifyRelayFromEnv(),
+  settingsProvider: () => stateSseRollout.settings(),
 });
 persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;
@@ -11186,19 +11191,23 @@ async function loadStateSsePayload(viewer) {
 }
 
 // One statement for every subscribed character, at most every 500 ms and only
-// while a stream is open: the fields behind the AFK label (afkStatusLabel).
+// while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
   if (!ids.length) return fingerprints;
   const output = await sql(
     `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount) ` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount),` +
+      `CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),` +
+      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,'')) ` +
       `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
   );
   for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
-    const [charId, fingerprint] = line.split('\t');
-    fingerprints.set(Number(charId), fingerprint);
+    const [charId, legacy, full] = line.split('\t');
+    // legacy = the original seven fields (what non-pushed viewers compare); full adds hp|sp|zeny|weight (delta safety net only).
+    fingerprints.set(Number(charId), { legacy, full });
   }
   return fingerprints;
 }
@@ -11784,8 +11793,10 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
-      if (!account.characterId || !(await stateSseRollout.enabled()))
+      const stateSseSettings = await stateSseRollout.settings();
+      if (!account.characterId || !stateSseSettings.enabled)
         throw new HttpError(409, 'state_sse_unavailable');
+      stateSseBroker.applySettings(stateSseSettings);
       const query = new URLSearchParams();
       query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
       if (url.searchParams.has('interest'))
@@ -11797,6 +11808,12 @@ async function handleDashboardRequest(request, response) {
         characterId: account.characterId,
         query: query.toString(),
         headers: securityHeaders,
+        lastEventId: request.headers['last-event-id'] ?? url.searchParams.get('lastEventId'),
+        lastCid: url.searchParams.get('lastCid'),
+        // New clients send delta=1 + a per-connection token: one active connection per character.
+        optIn: url.searchParams.get('delta') === '1',
+        token: url.searchParams.get('token'),
+        resume: url.searchParams.get('resume') === '1',
       });
       return;
     }

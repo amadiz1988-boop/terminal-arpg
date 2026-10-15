@@ -1,0 +1,185 @@
+// G8L-211: browser-side apply logic (dashboard/state-delta.js) and its app.js wiring.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const context = { setTimeout, clearTimeout };
+context.globalThis = context;
+vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta.js'), context);
+const { project, createLabelHold, createDeltaClient } = context.StateDelta;
+
+function clientHarness(getState = () => null) {
+  const log = { applied: [], fulls: [], reconnects: [], flashes: 0 };
+  const client = createDeltaClient({
+    getState,
+    apply: (partial, meta) => log.applied.push({ partial, meta }),
+    fullState: (body) => log.fulls.push(body),
+    reconnect: (id) => log.reconnects.push(id),
+    flashSupply: () => { log.flashes += 1; },
+  });
+  return { client, log };
+}
+const fullEvent = (seq, f = {}, epoch = 'e1') => ({ v: 1, t: 'full', cid: 7, epoch, seq, f: { phase: 'AUTO_FARM', hp: [10, 10], ...f }, state: { character: { charId: 7 }, n: seq } });
+const deltaEvent = (seq, f = {}, epoch = 'e1') => ({ v: 1, t: 'delta', cid: 7, epoch, seq, f });
+
+test('project maps Native fields onto the partial /api/state shape', () => {
+  const out = project({ phase: 'SUPPLY', hp: [3, 9], sp: [1, 2], zeny: 50, map: 'prt', x: 1, y: 2 }, 7, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.character)), { charId: 7, hp: 3, maxHp: 9, sp: 1, maxSp: 2, zeny: 50, map: 'prt', x: 1, y: 2 });
+  assert.equal(out.derived.runtimePhase, 'SUPPLY');
+  assert.equal(out.running, true);
+  assert.equal(out.partial, true);
+  assert.equal(project({ phase: 'IDLE' }, 7, null).running, false);
+  assert.equal(project({ phase: 'AUTO_FARM' }, 7, { derived: { supplyPhase: 'SUPPLY' } }).derived.supplyPhase, null);
+  assert.equal(project({ phase: 'IDLE' }, 7, { derived: { supplyPhase: 'SUPPLY' } }).running, false, 'authoritative stop clears the supply overlay');
+  assert.equal('running' in project({ hp: [1, 2] }, 7, null), false, 'hp-only delta does not touch running');
+});
+
+test('hp, sp, zeny and weight deltas reach the fields the UI renders (derived wins over character in setCharacter)', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(1));
+  assert.equal(client.handle('delta', deltaEvent(2, { hp: [4, 9], sp: [5, 6], zeny: 1234, weight: [700, 2000] })), 'applied');
+  const { derived, character } = JSON.parse(JSON.stringify(log.applied.at(-1).partial));
+  assert.deepEqual(derived, { hp: 4, maxHp: 9, sp: 5, maxSp: 6, weight: 700, maxWeight: 2000, zeny: 1234 });
+  assert.deepEqual(character, { charId: 7, hp: 4, maxHp: 9, sp: 5, maxSp: 6, zeny: 1234 });
+  // The renderer prefers derived.* (stale values from the last full would otherwise win) and shows derived weight.
+  const app = read('../ops/ro-stack/dashboard/app.js');
+  assert.match(app, /finiteNumber\(derived\?\.hp \?\? c\.hp\)/);
+  assert.match(app, /\$\('#weight'\)\.textContent = finiteNumber\(derived\?\.weight\)/);
+  // A weight-only delta must not clobber hp.
+  client.handle('delta', deltaEvent(3, { weight: [10, 2000] }));
+  const only = JSON.parse(JSON.stringify(log.applied.at(-1).partial.derived));
+  assert.deepEqual(only, { weight: 10, maxWeight: 2000 });
+});
+
+test('ordering: full sets the baseline, next seq applies, duplicates are ignored', () => {
+  const { client, log } = clientHarness();
+  assert.equal(client.handle('delta', deltaEvent(1)), 'wait', 'no baseline yet');
+  assert.equal(client.handle('full', fullEvent(5)), 'full');
+  assert.equal(client.lastId(), 'e1:5');
+  assert.deepEqual(log.fulls, [{ character: { charId: 7 }, n: 5 }]);
+  assert.equal(client.handle('delta', deltaEvent(6, { zeny: 1 })), 'applied');
+  assert.equal(client.handle('delta', deltaEvent(6, { zeny: 99 })), 'dup');
+  assert.equal(client.handle('delta', deltaEvent(4, { zeny: 99 })), 'dup');
+  assert.equal(client.lastId(), 'e1:6');
+  assert.equal(log.applied.at(-1).partial.character.zeny, 1);
+  assert.equal(log.reconnects.length, 0);
+});
+
+test('a skipped seq reconnects with the last applied id', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(5));
+  client.handle('delta', deltaEvent(6));
+  assert.equal(client.handle('delta', deltaEvent(8)), 'gap');
+  assert.deepEqual(log.reconnects, ['e1:6']);
+  assert.equal(log.applied.length, 2, 'the out-of-order delta is not applied');
+});
+
+test('an epoch change drops local state and reconnects without an id', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(500));
+  assert.equal(client.handle('delta', deltaEvent(1, {}, 'e2')), 'epoch');
+  assert.deepEqual(log.reconnects, [null]);
+  assert.equal(client.lastId(), null);
+  assert.equal(client.handle('delta', deltaEvent(2, {}, 'e2')), 'wait');
+  client.handle('full', fullEvent(2, {}, 'e2'));
+  assert.equal(client.lastId(), 'e2:2');
+});
+
+test('resync event and a heartbeat ahead of the client both reopen the stream', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(5));
+  assert.equal(client.handle('heartbeat', { timestamp: 1, epoch: 'e1', seq: 5 }), 'ok');
+  assert.equal(client.handle('heartbeat', { timestamp: 1 }), 'ok');
+  assert.equal(client.handle('heartbeat', { timestamp: 1, epoch: 'e1', seq: 7 }), 'tail-gap');
+  assert.equal(client.handle('resync', { reason: 'gap' }), 'resync');
+  assert.deepEqual(log.reconnects, ['e1:5', 'e1:5']);
+});
+
+test('deltas are applied without any /api/state read: only apply() is called', () => {
+  const { client, log } = clientHarness(() => ({ derived: {} }));
+  client.handle('full', fullEvent(1));
+  for (let seq = 2; seq < 12; seq += 1) client.handle('delta', deltaEvent(seq, { hp: [seq, 10] }));
+  assert.equal(log.applied.length, 11);
+  assert.equal(log.fulls.length, 1);
+});
+
+test('cycles.supply growing without a SUPPLY phase flashes 補給中 once', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', fullEvent(1, { cycles: { supply: 3 } }));
+  client.handle('delta', deltaEvent(2, { cycles: { supply: 4 }, phase: 'SUPPLY' }));
+  assert.equal(log.flashes, 0, 'the phase was seen: no replay needed');
+  client.handle('delta', deltaEvent(3, { phase: 'AUTO_FARM' }));
+  client.handle('full', fullEvent(9, { cycles: { supply: 6 } }));
+  assert.equal(log.flashes, 1, 'two supplies happened while disconnected');
+  client.handle('delta', deltaEvent(10, { cycles: { supply: 6 } }));
+  assert.equal(log.flashes, 1);
+});
+
+function holdHarness() {
+  let now = 0;
+  const timers = [];
+  const written = [];
+  const hold = createLabelHold({
+    minMs: 1500, now: () => now, write: (label) => written.push(label),
+    setTimer: (fn, ms) => { const timer = { fn, at: now + ms }; timers.push(timer); return timer; },
+    clearTimer: (timer) => { if (timer) timer.cleared = true; },
+  });
+  const advance = (ms) => {
+    now += ms;
+    for (const timer of timers.filter((t) => !t.cleared && !t.fired && t.at <= now)) { timer.fired = true; timer.fn(); }
+  };
+  return { hold, written, advance };
+}
+
+test('補給中 is shown at least 1.5 s even when the phase flips back at once', () => {
+  const { hold, written, advance } = holdHarness();
+  hold.show('掛機中');
+  hold.show('補給中');
+  advance(300);
+  hold.show('掛機中');
+  assert.deepEqual(written, ['掛機中', '補給中'], 'held');
+  advance(1000);
+  assert.deepEqual(written, ['掛機中', '補給中'], 'still held at 1.3 s');
+  advance(300);
+  assert.deepEqual(written, ['掛機中', '補給中', '掛機中']);
+});
+
+test('the hold applies only to 補給中: other labels switch immediately and the latest wins', () => {
+  const { hold, written, advance } = holdHarness();
+  hold.show('待機中');
+  hold.show('掛機中');
+  assert.deepEqual(written, ['待機中', '掛機中']);
+  hold.show('補給中');
+  hold.show('待機中');
+  hold.show('掛機中');
+  advance(1500);
+  assert.deepEqual(written, ['待機中', '掛機中', '補給中', '掛機中']);
+  hold.show('補給中');
+  advance(2000);
+  hold.show('掛機中');
+  assert.equal(written.at(-1), '掛機中', 'after the minimum, no delay');
+});
+
+test('flash() replays a missed supply for the minimum time, then shows the current label', () => {
+  const { hold, written, advance } = holdHarness();
+  hold.show('掛機中');
+  hold.flash();
+  hold.show('掛機中');
+  assert.deepEqual(written, ['掛機中', '補給中']);
+  advance(1500);
+  assert.deepEqual(written, ['掛機中', '補給中', '掛機中']);
+});
+
+test('app.js wiring: full/delta/resync listeners, reopen with the last id, #status only through the hold', () => {
+  const source = read('../ops/ro-stack/dashboard/app.js');
+  assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
+  assert.match(source, /stateDeltaClient\?\.handle\(type, JSON\.parse\(event\.data\)\)/);
+  assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);
+  assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\)\)\s*reopenStateStream/);
+  assert.match(source, /createLabelHold\(\{ write: writeAfkStatus \}\)/);
+  const apply = source.slice(source.indexOf('const stateDeltaClient'), source.indexOf('function reopenStateStream'));
+  assert.doesNotMatch(apply, /api\(|fetch\(/, 'pushed events never reread /api/state');
+  assert.match(read('../ops/ro-stack/dashboard/index.html'), /state-delta\.js[^\n]*defer/);
+});

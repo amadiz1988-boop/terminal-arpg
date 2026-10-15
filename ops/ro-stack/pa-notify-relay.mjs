@@ -1,0 +1,479 @@
+// G8L-211: Web side of the Native active-notify channel. Native (map-server) is
+// the subscription hub; this node subscribes per character that has a live SSE
+// viewer and mirrors the ordered plain-JSON stream. Wire format:
+// docs/g211/notify-wire-protocol.md. The transport is an interface
+// (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
+import { connect as netConnect } from 'node:net';
+
+export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
+const MAX_LINE_BYTES = 64 * 1024;
+
+const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+// Inventory d contains changed slots; other objects merge one level and scalars/arrays replace.
+export function mergeFields(base, patch) {
+  const result = { ...(base ?? {}) };
+  for (const [key, value] of Object.entries(patch ?? {})) {
+    if (key === 'inv' && Array.isArray(value?.d)) {
+      const slots = new Map((result.inv?.d ?? []).map(item => [item.i ?? item.inventoryIndex, item]));
+      for (const item of value.d) {
+        const slot = item.i ?? item.inventoryIndex;
+        if ((item.n ?? item.amount) === 0) slots.delete(slot);
+        else slots.set(slot, { ...slots.get(slot), ...item });
+      }
+      result.inv = { ...result.inv, ...value, d: [...slots.values()] };
+    } else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;
+  }
+  return result;
+}
+
+const subLine = (verb, characterId, token) => (token ? `${verb} ${characterId} ${token}` : `${verb} ${characterId}`);
+
+export class TcpHubTransport {
+  constructor({
+    host = '127.0.0.1', port, connect = netConnect, random = Math.random,
+    setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
+    clock = Date.now, setTicker = setInterval, clearTicker = clearInterval, pingMs = 5_000, silenceMs = 15_000,
+  }) {
+    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs });
+    this.ticker = null;
+    this.lastRxAt = 0;
+    this.subscriptions = new Map(); // characterId -> token, confirmed ownership and last applied seq
+    this.eventListeners = new Set();
+    this.stateListeners = new Set();
+    this.takenListeners = new Set();
+    this.rejectListeners = new Set();
+    this.socket = null;
+    this.connected = false;
+    this.attempt = 0;
+    this.timer = null;
+    this.stopped = true;
+    this.buffer = '';
+    this.blocked = false;
+    this.pending = new Map();
+    this.pendingBytes = 0;
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0 };
+  }
+
+  onEvent(listener) { this.eventListeners.add(listener); }
+  onState(listener) { this.stateListeners.add(listener); }
+  onTaken(listener) { this.takenListeners.add(listener); }
+  onReject(listener) { this.rejectListeners.add(listener); }
+
+  // Nothing is opened until the first subscription: idle cost is zero.
+  start() { this.stopped = false; if (this.subscriptions.size) this.open(); }
+
+  stop() {
+    this.stopped = true;
+    this.clearReconnect();
+    this.destroySocket();
+  }
+
+  // SUB takes the character over; `resume` (RESUME) only claims it while nobody else holds it.
+  subscribe(characterId, token = null, resume = false, lastSeq = null) {
+    const entry = { token, established: resume, seq: lastSeq, sent: false };
+    this.subscriptions.set(characterId, entry);
+    if (this.connected) this.send(this.subscriptionLine(characterId, entry));
+    else if (!this.stopped) this.open();
+  }
+
+  unsubscribe(characterId, token = null) {
+    if (!this.subscriptions.has(characterId)) return;
+    const held = this.subscriptions.get(characterId).token;
+    this.subscriptions.delete(characterId);
+    if (this.connected) this.send(subLine('UNSUB', characterId, token ?? held));
+    if (!this.subscriptions.size) { this.clearReconnect(); this.destroySocket(); }
+  }
+
+  // The hub already moved on (TAKEN): forget the subscription without telling it.
+  drop(characterId) {
+    for (const key of ['OWNER:', 'SNAP:']) {
+      const pending = this.pending.get(key + characterId);
+      if (pending) { this.pendingBytes -= Buffer.byteLength(pending) + 1; this.pending.delete(key + characterId); }
+    }
+    if (!this.subscriptions.delete(characterId) || this.subscriptions.size) return;
+    this.clearReconnect();
+    this.destroySocket();
+  }
+
+  subscriptionLine(id, entry) {
+    const line = subLine(entry.established && entry.token ? 'RESUME' : 'SUB', id, entry.token);
+    return entry.established && entry.token && Number.isSafeInteger(entry.seq) ? line + ' ' + entry.seq : line;
+  }
+
+  requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
+
+  send(line) {
+    if (!this.connected || !this.socket) return false;
+    if (this.blocked) {
+      const [verb, cid] = line.split(' ');
+      const key = verb === 'PING' ? 'PING' : (verb === 'SNAP' ? 'SNAP:' : 'OWNER:') + cid;
+      if (verb === 'SUB' || verb === 'RESUME' || verb === 'UNSUB') {
+        const snap = this.pending.get('SNAP:' + cid);
+        if (snap) { this.pendingBytes -= Buffer.byteLength(snap) + 1; this.pending.delete('SNAP:' + cid); }
+      }
+      const previous = this.pending.get(key);
+      if (previous) this.pendingBytes -= Buffer.byteLength(previous) + 1;
+      this.pending.set(key, line);
+      this.pendingBytes += Buffer.byteLength(line) + 1;
+      if (this.pending.size > 4096 || this.pendingBytes > 262144) {
+        const socket = this.socket;
+        socket.destroy();
+        socket.emit?.('close');
+        return false;
+      }
+      return true;
+    }
+    const [verb, cid, token] = line.split(' ');
+    const entry = this.subscriptions.get(Number(cid));
+    const ownerWrite = (verb === 'SUB' || verb === 'RESUME') && entry && (entry.token ?? undefined) === token;
+    // write(false) accepted the bytes; queued lines above have not reached the socket.
+    if (ownerWrite) entry.sent = true;
+    try { this.blocked = this.socket.write(line + '\n') === false; return true; }
+    catch { if (ownerWrite) entry.sent = false; this.socket.destroy(); return false; }
+  }
+
+  drain(socket) {
+    if (socket !== this.socket) return;
+    this.blocked = false;
+    while (!this.blocked && this.pending.size) {
+      const [key, line] = this.pending.entries().next().value;
+      this.pending.delete(key);
+      this.pendingBytes -= Buffer.byteLength(line) + 1;
+      this.send(line);
+    }
+  }
+
+  clearOutput() {
+    this.blocked = false; this.pending.clear(); this.pendingBytes = 0;
+    for (const entry of this.subscriptions.values()) entry.sent = false;
+  }
+
+  open() {
+    if (this.socket || this.timer || this.stopped || !this.subscriptions.size) return;
+    const socket = this.connect({ host: this.host, port: this.port });
+    this.socket = socket;
+    socket.setEncoding?.('utf8');
+    socket.setNoDelay?.(true);
+    socket.on('connect', () => {
+      if (this.socket !== socket) return;
+      this.connected = true;
+      this.attempt = 0;
+      this.buffer = '';
+      this.lastRxAt = this.clock();
+      this.startPing(socket);
+      this.metrics.connects += 1;
+      // The hub answers every SUB/RESUME with a full event, so reconnect re-syncs by itself.
+      // Fresh intents stay SUB; confirmed holders RESUME so another node can retain a later takeover.
+      this.emitState(true);
+      for (const [id, entry] of this.subscriptions) this.send(this.subscriptionLine(id, entry));
+    });
+    socket.on('drain', () => this.drain(socket));
+    socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
+    const lost = () => {
+      if (this.socket !== socket) return;
+      this.stopPing();
+      this.clearOutput();
+      this.socket = null;
+      const wasConnected = this.connected;
+      this.connected = false;
+      if (wasConnected) this.emitState(false);
+      this.scheduleReconnect();
+    };
+    socket.on('error', () => {});
+    socket.on('close', lost);
+  }
+
+  // The hub drops a node after 15 s of upstream silence, so PING every pingMs; no downlink (PONG counts)
+  // for silenceMs means the hub is gone or half-open: destroy the socket and let the backoff reconnect re-SUB.
+  startPing(socket) {
+    this.stopPing();
+    this.ticker = this.setTicker(() => {
+      if (this.socket !== socket || !this.connected) return this.stopPing();
+      if (this.clock() - this.lastRxAt > this.silenceMs) {
+        this.metrics.silenceResets += 1;
+        try { socket.destroy(); } catch {}
+        socket.emit?.('close');
+        return;
+      }
+      this.metrics.pings += 1;
+      this.send('PING');
+    }, this.pingMs);
+    this.ticker?.unref?.();
+  }
+
+  stopPing() {
+    if (this.ticker) this.clearTicker(this.ticker);
+    this.ticker = null;
+  }
+
+  scheduleReconnect() {
+    if (this.stopped || !this.subscriptions.size || this.timer) return;
+    const ceiling = Math.min(this.maxDelayMs, this.baseDelayMs * 2 ** this.attempt);
+    const delay = Math.round(ceiling / 2 + (this.random() * ceiling) / 2);
+    this.attempt += 1;
+    this.timer = this.setTimer(() => {
+      this.timer = null;
+      this.metrics.reconnects += 1;
+      this.open();
+    }, delay);
+    this.timer?.unref?.();
+  }
+
+  clearReconnect() {
+    if (this.timer) this.clearTimer(this.timer);
+    this.timer = null;
+  }
+
+  destroySocket() {
+    this.stopPing();
+    this.clearOutput();
+    const socket = this.socket;
+    this.socket = null;
+    const wasConnected = this.connected;
+    this.connected = false;
+    try { socket?.destroy(); } catch {}
+    if (wasConnected) this.emitState(false);
+  }
+
+  emitState(up) { for (const listener of this.stateListeners) listener(up); }
+
+  feed(text) {
+    this.buffer += text;
+    let index;
+    while ((index = this.buffer.indexOf('\n')) >= 0) {
+      const line = this.buffer.slice(0, index).replace(/\r$/, '');
+      this.buffer = this.buffer.slice(index + 1);
+      if (!line) continue;
+      if (line === 'PONG') continue;
+      const control = /^(TAKEN|REJECT) (\d+) ([A-Za-z0-9._:-]{1,64})$/.exec(line);
+      if (control) {
+        const cid = Number(control[2]), token = control[3];
+        const entry = this.subscriptions.get(cid);
+        if (control[1] === 'REJECT' && entry?.token === token) entry.established = false;
+        for (const listener of control[1] === 'TAKEN' ? this.takenListeners : this.rejectListeners) listener({ cid, token });
+        continue;
+      }
+      let event;
+      try { event = JSON.parse(line.startsWith(WIRE_EVENT_PREFIX) ? line.slice(WIRE_EVENT_PREFIX.length) : line); } catch { this.metrics.badLines += 1; continue; }
+      const entry = this.subscriptions.get(Number(event?.cid));
+      // A late old-owner frame cannot acknowledge an ownership command still in pending.
+      if (entry && !entry.sent) continue;
+      if (entry && event.v === 1 && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) {
+        if ((event.t === 'full' && isObject(event.f)) || event.t === 'gone') {
+          if (entry.epoch !== event.epoch || !Number.isSafeInteger(entry.seq) || event.seq >= entry.seq) {
+            entry.established = true; entry.epoch = event.epoch; entry.seq = event.seq;
+          }
+        } else if (event.t === 'delta' && isObject(event.f) && entry.epoch === event.epoch && event.seq === entry.seq + 1) entry.seq = event.seq;
+      }
+      for (const listener of this.eventListeners) listener(event);
+    }
+    if (this.buffer.length > MAX_LINE_BYTES) { this.buffer = ''; this.metrics.badLines += 1; }
+  }
+}
+
+export class PaNotifyRelay {
+  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer });
+    this.channels = new Map();
+    this.listeners = new Set();
+    this.healthy = false;
+    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0 };
+    transport.onEvent((event) => this.handle(event));
+    transport.onState((up) => this.hubState(up));
+    this.takenListeners = new Set();
+    transport.onTaken?.((taken) => this.handleTaken(taken));
+    transport.onReject?.((entry) => this.handleReject(entry));
+  }
+
+  get reconnects() { return this.transport.metrics?.reconnects ?? 0; }
+
+  onEvent(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+
+  onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
+
+  // `token` identifies the one web connection that holds the character; a new token takes it over.
+  subscribe(characterId, token = null, { resume = false, lastSeq = null } = {}) {
+    let channel = this.channels.get(characterId);
+    if (!channel) {
+      channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0 };
+      this.channels.set(characterId, channel);
+      this.transport.subscribe(characterId, token, resume, lastSeq);
+    } else if (channel.token !== token) {
+      if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
+      channel.awaitingFull = true; channel.gone = false; channel.ring = [];
+      channel.token = token;
+      this.transport.subscribe(characterId, token, resume, lastSeq);
+    }
+    channel.refs += 1;
+  }
+
+  // Last viewer releases upstream ownership immediately; idle characters produce no notify work.
+  unsubscribe(characterId) {
+    const channel = this.channels.get(characterId);
+    if (!channel || --channel.refs > 0) return;
+    if (channel.retry) this.clearTimer(channel.retry);
+    this.channels.delete(characterId);
+    this.transport.unsubscribe(characterId, channel.token);
+  }
+
+  // The hub says another connection holds the character now: forget our subscription, tell the broker.
+  handleTaken({ cid, token }) {
+    const channel = this.channels.get(cid);
+    if (channel && channel.token === token) {
+      if (channel.retry) this.clearTimer(channel.retry);
+      this.channels.delete(cid);
+      this.transport.drop?.(cid);
+    }
+    for (const listener of this.takenListeners) listener({ cid, token });
+  }
+
+  handleReject({ cid, token }) {
+    const channel = this.channels.get(cid);
+    if (!channel || channel.token !== token) return;
+    channel.awaitingFull = true;
+    this.emit({ type: 'reject', cid, token, retryMs: 5000 });
+    if (!channel.retry) {
+      channel.retry = this.setTimer(() => {
+        channel.retry = null;
+        if (this.channels.get(cid) === channel && channel.refs > 0) this.transport.subscribe(cid, token, false);
+      }, 5000);
+      channel.retry?.unref?.();
+    }
+  }
+
+  // Current mirror, or null while it cannot be trusted (no full yet / gap / hub down).
+  mirror(characterId) {
+    const channel = this.channels.get(characterId);
+    if (!channel || channel.awaitingFull || channel.epoch === null) return null;
+    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt };
+  }
+
+  terminal(characterId) {
+    const channel = this.channels.get(characterId);
+    return channel?.gone ? { type: 'gone', cid: characterId, epoch: channel.epoch, seq: channel.seq } : null;
+  }
+
+  // Events after lastSeq for the same epoch, [] when current, null when the ring cannot bridge it.
+  replay(characterId, epoch, lastSeq) {
+    const channel = this.channels.get(characterId);
+    if (!channel || channel.awaitingFull || channel.epoch !== epoch || !Number.isSafeInteger(lastSeq)) return null;
+    if (lastSeq === channel.seq) return [];
+    if (lastSeq > channel.seq) return null;
+    const first = channel.ring[0];
+    if (!first || first.seq > lastSeq + 1) return null;
+    return channel.ring.filter((entry) => entry.seq > lastSeq);
+  }
+
+  requestSnapshot(characterId) {
+    const channel = this.channels.get(characterId);
+    if (!channel || channel.gone) return false;
+    const now = this.clock();
+    if (channel.lastSnapshotAt && now - channel.lastSnapshotAt < this.snapshotRetryMs) return false;
+    channel.lastSnapshotAt = now;
+    this.metrics.snapshots += 1;
+    return this.transport.requestSnapshot(characterId);
+  }
+
+  hubState(up) {
+    this.healthy = up;
+    // Events are lost while the hub is away, so the mirror is untrusted from the moment it drops
+    // (mirror() is null, viewers fall back to the legacy state frame) until the hub answers the re-SUB with a full.
+    for (const channel of this.channels.values()) { channel.awaitingFull = true; channel.lastSnapshotAt = 0; }
+  }
+
+  emit(event) { for (const listener of this.listeners) listener(event); }
+
+  resync(channel, reason, expected, got) {
+    channel.awaitingFull = true;
+    channel.ring = [];
+    this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected, got, reason });
+    this.requestSnapshot(channel.cid);
+  }
+
+  // The character left the map-server: nothing to mirror until the hub sends a full again.
+  handleGone(channel, event) {
+    if (channel.epoch === event.epoch && event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
+    this.metrics.events += 1;
+    Object.assign(channel, { awaitingFull: true, gone: true, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
+    this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq });
+  }
+
+  handle(event) {
+    const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    const valid = channel && event.v === 1 && typeof event.epoch === 'string' && event.epoch &&
+      Number.isSafeInteger(event.seq) && event.seq >= 0 && isObject(event.f) && (event.t === 'full' || event.t === 'delta');
+    if (channel && event.v === 1 && event.t === 'gone' && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) { this.handleGone(channel, event); return; }
+    if (!valid) { this.metrics.dropped += 1; return; }
+    this.metrics.events += 1;
+    const now = this.clock();
+    if (event.t === 'full') {
+      // A full older than what the mirror already applied (same epoch) is stale.
+      if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
+      channel.epoch = event.epoch;
+      channel.seq = event.seq;
+      channel.f = { ...event.f };
+      channel.awaitingFull = false;
+      channel.gone = false;
+      if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
+      channel.updatedAt = now;
+      channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
+      channel.ring = [];
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f });
+      return;
+    }
+    if (channel.gone) { this.metrics.dropped += 1; return; }
+    if (channel.epoch === null) { this.metrics.dropped += 1; this.requestSnapshot(channel.cid); return; }
+    if (event.epoch !== channel.epoch) {
+      this.metrics.resets += 1;
+      channel.epoch = event.epoch;
+      channel.seq = 0;
+      channel.f = null;
+      this.resync(channel, 'epoch', null, event.seq);
+      this.metrics.dropped += 1;
+      return;
+    }
+    if (channel.awaitingFull) { this.metrics.dropped += 1; this.requestSnapshot(channel.cid); return; }
+    if (event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
+    if (event.seq !== channel.seq + 1) {
+      this.metrics.gaps += 1;
+      this.metrics.dropped += 1;
+      this.resync(channel, 'gap', channel.seq + 1, event.seq);
+      return;
+    }
+    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) (channel.changedAt ??= {})[key] = now;
+    channel.f = mergeFields(channel.f, event.f);
+    channel.seq = event.seq;
+    channel.updatedAt = now;
+    const delta = { type: 'delta', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, u: event.u, r: event.r, f: event.f };
+    channel.ring.push(delta);
+    if (channel.ring.length > this.ringSize) channel.ring.shift();
+    this.emit(delta);
+  }
+
+  stop() {
+    for (const channel of this.channels.values()) {
+      if (channel.retry) this.clearTimer(channel.retry);
+    }
+    this.channels.clear();
+    this.transport.stop?.();
+  }
+}
+
+// No default port: the relay exists only when PERSISTENT_AGENT_EVENT_PORT is set (recommended 39112).
+// 39110 (command WAKE_PORT) and 39111 (RESULT_WAKE, UDP on the dashboard) belong to other channels;
+// a hub port equal to those or to the configured wake ports is refused instead of colliding.
+export const RESERVED_WAKE_PORTS = Object.freeze([39110, 39111]);
+
+export function createPaNotifyRelayFromEnv(env = process.env, options = {}) {
+  const port = /^\d+$/.test(String(env.PERSISTENT_AGENT_EVENT_PORT ?? '')) ? Number(env.PERSISTENT_AGENT_EVENT_PORT) : 0;
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return null;
+  const taken = [...RESERVED_WAKE_PORTS, Number(env.PERSISTENT_AGENT_WAKE_PORT), Number(env.PERSISTENT_AGENT_RESULT_WAKE_PORT)];
+  if (taken.includes(port)) {
+    (options.warn ?? console.warn)(`PA_NOTIFY_PORT_COLLISION PERSISTENT_AGENT_EVENT_PORT=${port} collides with a wake port; relay disabled`);
+    return null;
+  }
+  const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, ...options });
+  transport.start();
+  return new PaNotifyRelay({ transport });
+}
