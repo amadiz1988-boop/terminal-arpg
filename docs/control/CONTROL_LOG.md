@@ -1,3 +1,16 @@
+## 2026-10-15 09:02:00 +08:00 | G8L-211 | END 雙 PR READY_TO_MERGE 交件
+
+model=gpt-6-astra effort=medium；cli-0.162.1，依 launcher 標示；執行者：Codex Cli 管家 → g211-push-run。
+Native PR #21：https://github.com/amadiz1988-boop/ghost-island-rathena/pull/21；head 00b1431dccc813d725cc6f5397460a21e399ca6a。
+Web PR #110：https://github.com/amadiz1988-boop/terminal-arpg/pull/110；head b54fe79bce6b08114f9f193673e32d2c526cb71f。
+完成 loopback UDP 結果提示、Web 提前喚醒與權威讀回、fallback 及 fixture 修復。實際 Native sender 搭配 Web 測試 13/13 PASS；Debug x64 solution PASS；兩端離線 10、PA contract 175、gacha 測試 PASS。Web lint/typecheck、Player tooling 與 KRM 完成；首次 Vitest timeout 於該檔重跑 26/26 PASS，main 完整重跑 225/225 PASS。
+Native strict RE／PRE 仍失敗：head 與 main 的 C4819 compiler error 集合一致，新增為零；main 另有 baseline TEMP 路徑 MSB8029。Hosted CI 兩 PR 均失敗，原因 UNKNOWN。完整記錄保留，未宣稱 CI 全綠。
+各 exact-head 獨立靜態複審 CLEAN；reviewer 工具初始化失敗，獨立 Git／測試 NOT_RUN，採 immutable Git 證據包。Browser／Player／Production 與延遲數據 NOT_RUN／NOT_MEASURED。
+兩 PR 已轉待審，READY_TO_MERGE 僅表示本機差異與靜態複審交件完成，GitHub gate 尚未通過。合併與 Hosted gate 決策交專案管家；本執行者沒有合併、部署、正式 exe 編譯或操作 PR #104。
+已釋放 native-build.lock，產品 worktree 乾淨，清理本輪成功 Debug build 的 239 個 object，保留來源、符號與證據。遠端 refs：Web 274、Native 65；活動任務數未確認。
+RESULT.md 位於 C:/Users/Administrator/.codex/worktrees/g211-push-run/RESULT.md；完整證據於 E:/codex-task-data/g211-push-run/ci-output。本筆 END push 與 Linear 同文同步接續執行，收據寫入 RESULT。
+
+
 ## 2026-10-15T08:59:38+08:00 START (approval record) G8L-171 gacha patch option (a)
 - Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch. Runner: Grok Bot executor subagent (Grok Bot, default effort). Workers: claude-sonnet-5-5, effort medium, launched hidden. Review: a separate fresh-context claude-sonnet-5-5 medium run.
 - Approval: 專案管家 approved option (a) at 08:41 +08:00 with 5 conditions:
