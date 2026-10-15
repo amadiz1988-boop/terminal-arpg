@@ -1,3 +1,9 @@
+## 2026-10-15T17:18:41+08:00 | G8L-269 | START 手機版紅洋裝（妓神）臉完整露出
+- 來源：使用者 2026-10-15 17:1x（經 Claude Cli 管家轉達）：手機版紅洋裝只看到左眼，希望看到完整的臉；往右移、擋到一點頭髮沒關係。桌機不變。
+- 分支：fix/G8L-269-red-dress-mobile-face（自 origin/main d389743f）。範圍：只改 game-glass.css 的 max-width:720px 區塊（紅洋裝專屬變數），加 index.html 快取參數與測試同步。
+- 本機試拍（靜態副本、mock /api）：只往右移時臉仍太大、閉眼的那隻眼落在左側白色遮罩裡；改成手機紅洋裝 right -22vw / top 15vh / 高 64vh 後，閉眼、睜眼、腮紅、嘴都在對話欄內。
+- 執行：Grok Bot executor；model=claude-sonnet-5-5 effort=medium（複審）。不部署、不碰正式機。
+
 ## 2026-10-15T17:17:10.388+08:00 | G8L-112 | RESULT | g112-stage-run | STAGED_WITH_GAPS
 
 G8L-112 拍賣 UI 暫存結果。STATUS=STAGED_WITH_GAPS，READY_TO_SWAP=NO，原驗收未達成。無 prod 寫入、重啟、DB 交易、截圖。
