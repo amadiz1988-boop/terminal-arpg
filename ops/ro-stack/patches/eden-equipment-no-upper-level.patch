@@ -1,0 +1,22 @@
+diff --git a/npc/re/quests/eden/eden_quests.txt b/npc/re/quests/eden/eden_quests.txt
+index 540b72f8c..8e9e331e4 100644
+--- a/npc/re/quests/eden/eden_quests.txt
++++ b/npc/re/quests/eden/eden_quests.txt
+@@ -397,7 +397,7 @@ S_Quest1:
+ 		mes "I'm sorry but those are the rules.";
+ 		close;
+ 	}
+-	if (BaseLevel < 20) {
++	if (BaseLevel < 20) {
+ 		mes "The first step is course A.";
+ 		mes "Course A is called 'Conquer the Desert!'.";
+ 		mes "It's the most proper mission for your level.";
+@@ -470,7 +470,7 @@ S_Quest1:
+ 	}
+ 	return;
+ S_Quest2:
+-	if (BaseLevel < 33) {
++	if (BaseLevel < 33) {
+ 		mes "Cool.";
+ 		mes "Let me choose a proper place for you.";
+ 		next;

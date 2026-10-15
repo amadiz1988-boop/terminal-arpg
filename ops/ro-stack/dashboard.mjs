@@ -140,6 +140,7 @@ import {
   buildW1CommandPayload,
   createControllerStatus,
   createLiveStatusView,
+  withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
 } from './persistent-agent/web-canary.mjs';
@@ -1999,9 +2000,10 @@ async function readPersistentAgentLiveStatusRow(charId) {
 }
 
 async function readPersistentAgentLiveStatusView(charId) {
-  return createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+  const view = createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
+  return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
 }
 // M1 map-switch admission reads a native decision from the same authoritative
 // live-status exporter. The native stop_farm and teleport commands recheck it;
@@ -9779,6 +9781,13 @@ async function savePlayerConfig(account, body) {
 const queueServerAgentStatPoint = createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
+  readConfirmedStatState: async (account, charId, command) => {
+    const output = await sql(`SELECT l.revision,l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000) FROM persistent_agent_live_character l JOIN persistent_agent_state s ON s.char_id=l.char_id WHERE l.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    if (!output || command.resultingRevision == null) return null;
+    const [revision, str, agi, vit, int, dex, luk, statusPoint, updatedAt] = output.split('\t').map(Number);
+    if (!Number.isSafeInteger(revision) || revision < Number(command.resultingRevision)) return null;
+    return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
+  },
 });
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena

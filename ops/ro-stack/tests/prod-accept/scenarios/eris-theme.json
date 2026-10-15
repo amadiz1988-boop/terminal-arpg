@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Eris theme real player acceptance",
+  "baseUrl": "https://play.g8land.com",
+  "viewports": [
+    { "name": "desktop1280", "width": 1280, "height": 800, "is_mobile": false, "has_touch": false, "device_scale_factor": 1 },
+    { "name": "phone390", "width": 390, "height": 844, "is_mobile": true, "has_touch": true, "device_scale_factor": 1 }
+  ],
+  "steps": [
+    { "include": "common/login.json" },
+    { "include": "common/character-select.json" },
+    { "id": "system-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=system]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" }, "timeout": 15000 },
+    { "id": "interface-subtab", "action": "click", "target": { "selector": "button[data-subtab=interface]:visible" } },
+    { "id": "theme-menu-ready", "action": "wait_for", "target": { "selector": "#uiTheme [role=radio]" } },
+    { "id": "theme-menu-checkpoint", "action": "screenshot", "name": "01-theme-menu", "target": { "selector": "#uiTheme" } },
+    { "id": "choose-eris", "action": "click", "target": { "selector": "#uiTheme [role=radio]", "hasText": "艾莉絲" } },
+    { "id": "eris-applied", "action": "eval_assert", "expression": "document.documentElement.dataset.uiTheme === 'heroine-eris'" },
+    { "id": "eris-radio-checked", "action": "assert_attr", "target": { "selector": "#uiTheme [role=radio]", "hasText": "艾莉絲" }, "attr": "aria-checked", "expected": "true" },
+    { "id": "eris-menu-checkpoint", "action": "screenshot", "name": "02-eris-selected-menu" },
+    { "id": "hunt-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=hunt]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" } },
+    { "id": "eris-persists", "action": "eval_assert", "expression": "document.documentElement.dataset.uiTheme === 'heroine-eris'" },
+    { "id": "eris-hunt-checkpoint", "action": "screenshot", "name": "03-eris-hunt" }
+  ]
+}

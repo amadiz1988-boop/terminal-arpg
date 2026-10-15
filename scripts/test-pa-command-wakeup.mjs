@@ -9,6 +9,7 @@ import { createCommandWakeNotifier, createCommandResultWakeReceiver } from '../o
 import { createServerAgentStatQueue, waitForCommandResult } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -68,7 +69,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     '({withStatCommandLock, queueOwnershipCommand})',
   ].join('\n'), {
     HttpError, createHash, randomUUID, statCommandLocks: new Map(),
-    farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION,
+    farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),

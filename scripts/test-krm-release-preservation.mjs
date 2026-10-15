@@ -7,6 +7,19 @@ const base='3b9a02c97befd301b72ecbbe48eb603106181ed6';
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',windowsHide:true});
 const read=p=>readFileSync(p,'utf8').replaceAll('\r\n','\n');
 const dashboard=read('ops/ro-stack/dashboard.mjs');
+const worldTreeAssets=['world-tree-frame.js','world-tree-minimap.js','world-tree-minimap.css','world-tree-v3b.png']
+ .map(name=>'ops/ro-stack/dashboard/'+name);
+
+test('World Tree minimap code and raster remain classified, tracked and reachable from the release entry',()=>{
+ const classification=JSON.parse(read('docs/project-control/web-asset-classification-v6.json'));
+ const classified=[...classification.active_code_files,...classification.active_presentation_assets];
+ const entry=read('ops/ro-stack/dashboard/index.html')+read('ops/ro-stack/dashboard/world-tree-minimap.js');
+ for(const file of worldTreeAssets){
+  assert.ok(classified.includes(file),file);
+  assert.equal(git('ls-files','--',file).trim(),file);
+  assert.ok(entry.includes('/'+file.split('/').pop()),file);
+ }
+});
 test('existing Production runtime files change only at the two service integration surfaces',()=>{
  const old=git('ls-tree','-r','--name-only',base,'--','ops/ro-stack','public','scripts').trim().split('\n');
  const changed=git('diff','--name-only',base,'--','ops/ro-stack','public','scripts').trim().split('\n').filter(Boolean);

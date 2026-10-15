@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createLiveStatusView, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createLiveStatusView, buildW1CommandPayload, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 
@@ -39,9 +39,36 @@ test('M1 supply navigation is running and projects 補給中; normal navigation 
   for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
     { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }])
     assert.equal(live({ targetRules }).supplyPhase, null);
-  assert.equal(live({ agentMode: 'PERSISTENT_IDLE' }).supplyPhase, null);
+  assert.equal(live({ agentMode: 'PERSISTENT_IDLE' }).supplyPhase, 'SUPPLY');
   assert.equal(live({ targetRules: { _farmContinuationCancelled: true,
     _pendingFarmSwitch: pending } }).supplyPhase, null);
+});
+
+test('M1 supply stays projected through Hub travel, services and return for farm and idle parents', () => {
+  // Native origin/main e57b8b82 uses HUB_TRAVEL; the live DB also retains it
+  // as stageBeforeBlock. SAVED_TOWN_TRAVEL is the death/older-town route.
+  const stages = ['ACCEPTED', 'HUB_TRAVEL', 'SAVED_TOWN_TRAVEL', 'STORING',
+    'STORED', 'SELLING_AND_BUYING', 'RETURN_PENDING'];
+  for (const agentMode of ['AUTO_FARM', 'PERSISTENT_IDLE']) {
+    for (const runtimePhase of ['NAVIGATING', 'AUTO_FARM', 'IDLE']) {
+      for (const stage of stages) {
+        const row = live({ agentMode, runtimePhase,
+          targetRules: JSON.stringify({ _pendingFarmSwitch: { ...pending, stage } }) });
+        assert.equal(row.supplyPhase, 'SUPPLY', `${agentMode}/${runtimePhase}/${stage}`);
+      }
+    }
+  }
+});
+
+test('M1 projection ends at completion, cancellation or blocking and excludes unrelated navigation', () => {
+  for (const stage of ['BLOCKED', 'ARRIVED_PAID', 'COMPLETED', 'FUTURE_STAGE'])
+    assert.equal(live({ targetRules: { _pendingFarmSwitch: { ...pending, stage } } }).supplyPhase, null);
+  for (const runtimePhase of ['DEAD', 'RESPAWNING', 'RECOVERY_BLOCKED',
+    'SUPPLY_RETURN_FUNDS_BLOCKED', 'RELEASING', 'FUTURE_PHASE'])
+    assert.equal(live({ runtimePhase }).supplyPhase, null);
+  assert.equal(live({ agentMode: 'GO_MAP' }).supplyPhase, null);
+  assert.equal(live({ targetRules: '{malformed' }).supplyPhase, null);
+  assert.equal(live({ targetRules: { _pendingFarmSwitch: { ...pending, kind: 'town' } } }).supplyPhase, null);
 });
 
 test('SQL live-status parser carries the same-revision Native supply rules', async () => {
@@ -197,4 +224,32 @@ test('Stop or Butterfly Wing cancels the policy wait on its next iteration', asy
   await h.cancelled();
   assert.equal(h.clock(), 250);
   assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy']);
+});
+
+test('Hub idle supply (char 150111 case) stays 補給中 while the Dashboard awaits the prepared farm switch', () => {
+  // Observed: IDLE at g8l_hub, Native completed the whole trip in revisions 193-197
+  // and polling never saw a pending stage. The Dashboard wait stage bridges it.
+  const idleHub = (targetRules) => createLiveStatusView({ resident: true, ageMs: 0, map: 'g8l_hub',
+    runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE', targetRules });
+  for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
+    { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }]) {
+    assert.equal(idleHub(targetRules).supplyPhase, null);
+    for (const stage of ['WAIT_PREPARED_FARM', 'WAIT_PAID_FARM_RESUME']) {
+      const view = withDashboardSupplyPhase(idleHub(targetRules), stage);
+      assert.equal(view.supplyPhase, 'SUPPLY', stage);
+      assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true,
+        runtimePhase: view.phase, supplyPhase: view.supplyPhase }), true);
+    }
+  }
+  const base = idleHub(null);
+  for (const stage of [undefined, 'WAIT_FARM', 'WAIT_WORLD_MAP_ARRIVAL', 'WAIT_WORLD_MAP_IDLE'])
+    assert.equal(withDashboardSupplyPhase(base, stage).supplyPhase, null, String(stage));
+  const stale = createLiveStatusView({ resident: true, ageMs: 60_000, runtimePhase: 'IDLE' });
+  assert.equal(withDashboardSupplyPhase(stale, 'WAIT_PREPARED_FARM').supplyPhase ?? null, null);
+  assert.equal(withDashboardSupplyPhase(null, 'WAIT_PREPARED_FARM'), null);
+});
+
+test('Dashboard applies the supply wait overlay to the shared live-status read', () => {
+  const body = fn('readPersistentAgentLiveStatusView');
+  assert.match(body, /withDashboardSupplyPhase\(view, pendingRelocations\.get\(Number\(charId\)\)\?\.stage\)/);
 });

@@ -1,0 +1,34 @@
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+# User-approved Ghost Island travel policy. The active Renewal item scripts and
+# teleport restrictions remain authoritative; only weight, consumption and
+# player removal rules are overridden.
+Body:
+  - Id: 601
+    Weight: 0
+    Flags:
+      NoConsume: true
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoCart: true
+      NoStorage: true
+      NoGuildStorage: true
+      NoMail: true
+      NoAuction: true
+  - Id: 602
+    Weight: 0
+    Flags:
+      NoConsume: true
+    Trade:
+      NoDrop: true
+      NoTrade: true
+      NoSell: true
+      NoCart: true
+      NoStorage: true
+      NoGuildStorage: true
+      NoMail: true
+      NoAuction: true
