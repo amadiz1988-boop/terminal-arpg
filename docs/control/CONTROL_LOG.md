@@ -1,3 +1,10 @@
+## 2026-10-15T21:32:54.7974526+08:00 | G8L-274 | START g274c-supply-run G8L-274-C
+
+G8L-274: START g274c-supply-run G8L-274-C. After #175 deploy (Web main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953) 補給中 still never shows; two real supply trips on char 150120 (21:18:23 / 21:19:42, ~1.3s) stayed 待機中. Per 專案管家 21:25: first confirm cause from a REAL supply trip (read-only DB SELECT/logs), then fix so 補給中 shows from supply start to end including 彩虹橋「世界樹補給」. Suspected (unconfirmed): #175 keys on target_rules._pendingFarmSwitch. Own branch fix/G8L-274-C-supply-status from Web main; Native only if unavoidable. Review until CLEAN then PUSH START before push/PR. No force, no rebase, no merge, no deploy, no restart; DB writes only GM test-char settings via normal game paths. Slots full — launched by 專案管家 order.
+
+Model: gpt-6.1-sol ultra; review claude-sonnet-5-5 medium via Claude Code CLI. Effort: ultra. Start time: 2026-10-15T21:32:54.7974526+08:00 (Asia/Taipei).
+Run: C:\Users\Administrator\.codex\worktrees\g274c-supply-run
+
 ## 2026-10-15T21:32:51.933+08:00 | G8L-171 | MERGE RESULT Native PR #46 MERGED c8d34e5a
 - G8L-171: MERGE RESULT. Closes MERGE START clog 17eddd97 / Linear 7f09c4aa (21:29:08.936). Native PR #46 head 4c5d6be0 merged by 專案管家; main = c8d34e5aebf45fb7ddcf6212e007cdd75ae7fe59. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:32:51.933+08:00.
 - No deploy: gacha_policy.json already live on prod; this PR syncs main only and enters the Native combo build queue. Next MERGE START: Native #42 (G8L-112) per 20:49 sequence.
