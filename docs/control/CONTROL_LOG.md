@@ -1,3 +1,9 @@
+## 2026-10-15T13:00:36+08:00 MERGE START G8L-245 Web PR #136 (terminal-arpg) 聊天未讀數與系統訊息
+- Head 05ee1666（feat/G8L-245-unread-system）= 原 head 49a77857 + merge main 945137f8（衝突解決，Sonnet）+ merge main 231cccad（無衝突）+ dashboard.mjs 還原 main CRLF 位元組。對 main 8 檔 +467/-3；app.js 11650（上限 11811），未改 app.js/chat-channels.js。
+- 測試：test-system-message-contract 15、test-public-chat-contract 20、test-player-chat-ready 18、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN；同步後 delta 審查第一輪 CHANGES_REQUESTED（dashboard.mjs 整檔換行），修正後第二輪 VERDICT: CLEAN。
+- Native 依賴：Web 可獨立合併，系統分頁在讀取模型不存在時 fail-closed 回空，無新旗標。Native 端 ghost-island-rathena feat/G8L-245-system-messages（abb97704）尚未開 PR，合併上線前系統分頁維持空白。Native 實測 NOT_RUN。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:00:29+08:00 MERGE RESULT G8L-255 Web PR #131 (terminal-arpg) tool paths: MERGED as bff0651c (head 2f8639cf), merged 12:59:45 UTC+8. Verified via GitHub connector.
 - Closes MERGE START 85b374da. Fixture deploy still tracked under START 311a45f2 (g255-backup-1045-run). Runner: Grok Bot executor subagent.
 
