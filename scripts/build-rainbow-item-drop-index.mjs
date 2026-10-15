@@ -1,0 +1,72 @@
+// G8L-236: builds public/ro/data/rainbow-item-drops.json for the Rainbow Bridge
+// item search. Usage:
+//   RO_RATHENA_ROOT=<Native checkout> [RO_RATHENA_COMMIT=<sha>] node scripts/build-rainbow-item-drop-index.mjs [--check]
+// --check only compares the committed output with a fresh build.
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { parseYamlRecords } from './lib/ro-yaml-records.mjs';
+import { auditMapInfo, buildRainbowItemDropIndex, parseSpawnCounts } from './lib/rainbow-item-drop-index.mjs';
+
+const root = process.cwd();
+const rathena = process.env.RO_RATHENA_ROOT;
+if (!rathena) throw new Error('RO_RATHENA_ROOT is required (accepted Native checkout)');
+const detailRoot = join(root, 'public', 'ro', 'data', 'map-info');
+const outputPath = join(root, 'public', 'ro', 'data', 'rainbow-item-drops.json');
+const read = (path) => readFile(join(rathena, ...path.split('/')), 'utf8');
+
+async function activeRenewalScripts() {
+  const scripts = new Set(), visited = new Set();
+  async function visit(path) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    for (const raw of (await read(path)).split(/\r?\n/)) {
+      const match = raw.trim().match(/^(?:npc|import):\s*(\S+)/);
+      if (!match) continue;
+      const target = match[1].replaceAll('\\', '/');
+      if (extname(target) === '.conf') await visit(target);
+      else if (extname(target) === '.txt') scripts.add(target);
+    }
+  }
+  await visit('npc/re/scripts_main.conf');
+  return [...scripts];
+}
+// Import rows replace the matching base fields, as rAthena's YAML loader does.
+function byId(texts, includeDrops) {
+  const rows = new Map();
+  for (const text of texts)
+    for (const row of parseYamlRecords(text, includeDrops)) {
+      const base = rows.get(row.Id);
+      rows.set(row.Id, base ? { ...base, ...row,
+        Drops: row.Drops.length ? row.Drops : base.Drops } : row);
+    }
+  return rows;
+}
+
+const details = await Promise.all((await readdir(detailRoot)).filter((n) => n.endsWith('.json'))
+  .map(async (name) => JSON.parse(await readFile(join(detailRoot, name), 'utf8'))));
+const mobById = byId(await Promise.all(['db/re/mob_db.yml', 'db/import/mob_db.yml'].map(read)), true);
+const itemById = byId(await Promise.all(['db/re/item_db_equip.yml', 'db/re/item_db_etc.yml',
+  'db/re/item_db_usable.yml', 'db/import/item_db.yml'].map(read)), false);
+const scriptTexts = await Promise.all((await activeRenewalScripts()).map(read));
+const drift = auditMapInfo({ details, mobById, spawnCounts: parseSpawnCounts(scriptTexts) });
+if (drift.length) {
+  console.error(drift.slice(0, 50).join('\n'));
+  throw new Error(`MAP_INFO_RATHENA_DRIFT ${drift.length}; rebuild map-info first`);
+}
+const index = buildRainbowItemDropIndex({ details, itemById, mobById, sources: {
+  rathenaCommit: process.env.RO_RATHENA_COMMIT ?? null,
+  spawns: 'npc/re/scripts_main.conf active monster rows (via public/ro/data/map-info)',
+  drops: 'db/re/mob_db.yml + db/import/mob_db.yml Drops (MvpDrops excluded)',
+  englishNames: 'db/re/item_db_{equip,etc,usable}.yml + db/import/item_db.yml Name',
+  chineseNames: 'public/ro/data/map-info (twRO item and monster names; rAthena Name when missing)',
+} });
+const text = `${JSON.stringify(index)}\n`;
+if (process.argv.includes('--check')) {
+  const current = await readFile(outputPath, 'utf8').catch(() => '');
+  if (current !== text) throw new Error('RAINBOW_ITEM_INDEX_STALE');
+  console.log('RAINBOW_ITEM_INDEX_CURRENT');
+} else {
+  await writeFile(outputPath, text);
+}
+console.log(`RAINBOW_ITEM_INDEX items=${index.items.length} maps=${Object.keys(index.maps).length} ` +
+  `drops=${index.items.reduce((n, i) => n + i.drops.length, 0)} cards=${index.items.filter((i) => i.card).length} bytes=${Buffer.byteLength(text)}`);
