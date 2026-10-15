@@ -61,7 +61,7 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
   assert.match(html,/class="game-background-settings"/);
   for(const f of ['game-glass.css','game-background.css','compact-bar.css','game-background.js'])assert.ok(html.includes('/'+f+'?v=glass-v1'));
   // G8L-108 changed only the mobile nav assets; their cache identities move with their bytes.
-  assert.ok(html.includes('/mobile-nav.js?v=g108-v4')); assert.ok(html.includes('/mobile-nav.css?v=g212-v1'));
+  assert.ok(html.includes('/mobile-nav.js?v=g243-v1')); assert.ok(html.includes('/mobile-nav.css?v=g243-v1'));
   assert.ok(!/mobile-nav\.(js|css)\?v=glass-v1/.test(html));
   assert.ok(html.indexOf('/game-glass.css')>html.indexOf('/service-entry.css'));
 });
