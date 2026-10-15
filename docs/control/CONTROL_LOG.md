@@ -1,3 +1,9 @@
+## 2026-10-15 12:07 | G8L-103 | 註冊速率限制改上限 上線 RESULT
+- 部署 id：G8L103-reg-ratelimit-20261015-1206-v2；成功，未回滾
+- dashboard.mjs 7825714E…438151 → 742C5462…8272A0；備份 ro-stack\deploy-backups\G8L103-reg-ratelimit-20261015-1206-v2\prev\
+- 只重啟 dashboard 8788，停機 4 秒，新 PID 51036；3307/6901/6122/5122/8788 在線，/api/health 200
+- 實測：regtest_10151207（accountId 2000174）經公開路徑註冊 200 registered=true，再登入 200
+
 ## 2026-10-15 12:06 | G8L-103 | 註冊速率限制改上限 上線 START
 - 部署 id：G8L103-reg-ratelimit-20261015-1206-v2
 - 使用者 t454u 改上限：同 IP 5 次/小時、全站 600 次/10 分（dashboard.mjs 5131/5133/5147）
