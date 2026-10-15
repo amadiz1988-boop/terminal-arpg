@@ -1,3 +1,6 @@
+## 2026-10-16T00:23:57.082+08:00 | G8L-257 | DEPLOY START D1cfg-psd1-20261016-C whole-file ops/ro-stack/stack.config.psd1 from main b18b8933 (D1)
+- Model=gpt-6.1-sol effort=medium. File-only backup, no restart (read at next map launch, which is the D1 exe restart). Content = merged #191.
+
 ## 2026-10-16T00:22:58.540+08:00 | G8L-257 | START g257-remerge-run: merge main into #188, #179, #187
 - Model=gpt-6.1-sol effort=medium, Codex v162 hidden. After #186/#190/#180/#191 landed: conflicts #188 debug-tool-registry.json, #179 dashboard/index.html, #187 g95-app-pin.mjs + test-pa-command-wakeup.mjs. Normal merge commits, no rebase/force; PUSH START logged before each push. LOGIC conflicts get a fresh Codex review before merge.
 
