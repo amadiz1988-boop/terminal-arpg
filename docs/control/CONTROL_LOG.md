@@ -1,3 +1,10 @@
+## 2026-10-15T13:21:35+08:00 MERGE START G8L-239 Native PR #31 (ghost-island-rathena) social_global 全服聊天（不含表情）
+- Head 5bfdd289（feat/G8L-239-social-global）= 8b84d6a + merge Native main cfe43cf0（無 rebase）。process_social_command 衝突解決：public/party/global 三種回條並存，其餘一般 confirm；harness 重複定義修正。
+- 測試：離線 harness public+global 32、party 18、system-message 21 全 PASS。Review：claude-sonnet-5-5 medium fresh-context VERDICT: CLEAN。未跑完整 MSBuild。
+- 非阻擋：全服聊天經 intif_broadcast2 也被 G8L-245 鏡射為系統訊息，Web 會出現兩次，Web G8L-239 需依 authority 去重。表情 Native 部分不在本 PR，之後另開。
+- 依賴：Web G8L-239 尚未開 PR，Web 全服聊天旗標關閉；Native 可獨立合併。Native 實測 NOT_RUN。順序 245(已合)→239→241→251→244。
+- 不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:21:08 +08:00 | G8L-171 | RESULT 單項1 Native 候選完成，依重啟順序待命
 
 STATUS=STANDBY_WAIT_RESTART_ORDER；DEPLOYED=NO；READY=NO；DONE=NO。最新 DECISIONS.md 13:15 順序為 g197 A → G8L-211 → 轉蛋。本窗沒有換檔、重啟、DB writes 或回滾；後端／Migration 未開始，保持前項驗證通過才續下一項。
