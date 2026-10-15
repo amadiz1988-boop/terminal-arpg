@@ -1,3 +1,9 @@
+## 2026-10-15T13:07:31+08:00 MERGE START G8L-244 Web PR #139 (terminal-arpg) 語音 social_voice
+- Head 915da9b1（feat/G8L-244-voice）= a9c24b90 + merge main 945137f8（衝突解決，Sonnet）+ merge 231cccad + dashboard.mjs 還原 CRLF（e7ef44ad）+ merge main e83ee277（無衝突自動合併）。app.js 11650（上限 11811）。
+- 測試：test-voice-message-contract 17、test-public-chat-contract 20、test-player-chat-ready 18、test-system-message-contract 15、structure budget PASS。Review：claude-sonnet-5-5 medium 卡片審查 CLEAN；CRLF 修正後 fresh delta 審查（e7ef44ad）VERDICT: CLEAN；其後 e83ee277 為無衝突合併，未再審。
+- Native 依賴：旗標 VOICE_NATIVE_LIVE_VERIFIED=false、VOICE_RETENTION_MS=null 預設關閉，可安全合併。開啟前需 Native feat/G8L-244-voice-contract（fc16d98）PR 合併上線（尚未開，Native 順序最後：245 #30→239→241→251→244）、保存期限決定、prod is_test 實測。Native 實測 NOT_RUN。
+- 取代 START（11:22:55）。不部署。等專案管家合併。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:07:24+08:00 MERGE START G8L-203 Web PR #138 (terminal-arpg) phone paperdoll 1.7x
 - Head b38d4891 (fix/G8L-203-mobile-1p7), base main 231cccad. Phone tries 1.7, then 1.6, then 1.5, with shadow reserved and never cropped; desktop integer logic unchanged (2x in 188x248, 0 differences over 36,720 cases). Normal rigs (up to about 80px tall, incl. 36x84) get 1.7x; 96-101px rigs get 1.6x.
 - CI: structure budget PASS, npm test 292/292, lint, paperdoll browser test PASS. Review: claude-sonnet-5-5 medium fresh context VERDICT: CLEAN (0H/0M/2L). Model: claude-opus-5-5 medium.
