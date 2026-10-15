@@ -1,3 +1,7 @@
+## 2026-10-16 06:02:33 (UTC+8) G8L-211 DEPLOY START item2 dashboard-service.ps1 from main b0fe4a84 (+ restart-dashboard) = flag ON
+
+Whole file from main (stage A1B25DB3), single-file backup of prod (6747768D) in E:\codex-task-data\deploys\G8L211-dashsvc-b0fe4a84\backup. No other deploy/gacha restart running. Detached worker; checks: health 8788, UDP39111 owner=dashboard, relay connected to TCP39112.
+
 ## 2026-10-16 06:02:05 (UTC+8) G8L-211 MERGE RESULT Web PR #207 -> main b0fe4a84
 
 Merged via connector, sha-locked to dac12c3e; PR comment posted. Next: item2 dashboard-service deploy.
