@@ -1,3 +1,7 @@
+## 2026-10-15T20:58:43.442707+08:00 | G8L-257 | START g257-classify-run: READ-ONLY continue classifying 202 PARTIAL/insufficient-data files from g257-align-list-run RESULT.md. Player-affecting first (conf, npc, db, Web). No prod/DB writes.
+- Author model=claude-sonnet-5-5 effort=medium (Claude Code CLI claude.exe; NOT Codex v162 / NOT gpt-6.1-sol ultra). Hidden via Win32_Process Create. Start time 2026-10-15T20:58:43.442707+08:00.
+- Logged by Grok Bot executor.
+
 ## 2026-10-15T20:58:43.441703+08:00 | G8L-94 | START g94-rights-run: READ-ONLY licensed-GRF 2nd-job ACT/SPR presence + odin-eye closed-eye provenance/rights. Decision (a) recorded: asset complete = every player appearance (1st/2nd/special jobs, hair colors, weapons); ship only when complete. Input g94-art-gap-run RESULT.md. No rights basis => redraw list (prior art setup). No code/DB/prod/push.
 - Author model=claude-sonnet-5-5 effort=medium (Claude Code CLI claude.exe; NOT Codex v162 / NOT gpt-6.1-sol ultra). Hidden via Win32_Process Create. Start time 2026-10-15T20:58:43.441703+08:00.
 - Logged by Grok Bot executor.
