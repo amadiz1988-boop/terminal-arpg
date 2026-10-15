@@ -1,0 +1,191 @@
+// G8L-203: integer paper-doll scaling. The equipment preview renders the
+// character rig at one uniform integer scale chosen from the opaque bounds of
+// every authored frame, so every job/sex shows the whole character at the same
+// pixel density instead of a fixed fractional CSS scale.
+(function (global) {
+  const MIN_SCALE = 3;
+  const MAX_SCALE = 4;
+
+  // Opaque bounds of each frameWidth x frameHeight cell of an RGBA sheet.
+  // Returns cells[row][column] = { left, top, right, bottom } (right/bottom
+  // exclusive, cell-local) or null for a fully transparent cell.
+  function cellBounds(rgba, width, height, frameWidth, frameHeight) {
+    const columns = Math.floor(width / frameWidth);
+    const rows = Math.floor(height / frameHeight);
+    const cells = Array.from({ length: rows }, () => Array(columns).fill(null));
+    for (let y = 0; y < rows * frameHeight; y += 1) {
+      const row = Math.floor(y / frameHeight);
+      const localY = y - row * frameHeight;
+      for (let x = 0; x < columns * frameWidth; x += 1) {
+        if (rgba[(y * width + x) * 4 + 3] === 0) continue;
+        const column = Math.floor(x / frameWidth);
+        const localX = x - column * frameWidth;
+        const cell = cells[row][column];
+        if (!cell) {
+          cells[row][column] = { left: localX, top: localY, right: localX + 1, bottom: localY + 1 };
+          continue;
+        }
+        if (localX < cell.left) cell.left = localX;
+        if (localX + 1 > cell.right) cell.right = localX + 1;
+        if (localY + 1 > cell.bottom) cell.bottom = localY + 1;
+      }
+    }
+    return cells;
+  }
+
+  function unionBounds(current, next, dx = 0, dy = 0) {
+    if (!next) return current;
+    const moved = { left: next.left + dx, top: next.top + dy, right: next.right + dx, bottom: next.bottom + dy };
+    if (!current) return moved;
+    return {
+      left: Math.min(current.left, moved.left),
+      top: Math.min(current.top, moved.top),
+      right: Math.max(current.right, moved.right),
+      bottom: Math.max(current.bottom, moved.bottom),
+    };
+  }
+
+  // scale = min(MAX, largest integer that fits), never below MIN. When even MIN
+  // does not fit, `fits` is false so the caller can surface the overflow.
+  function fitScale(bounds, frameWidth, frameHeight) {
+    const width = bounds ? bounds.right - bounds.left : 0;
+    const height = bounds ? bounds.bottom - bounds.top : 0;
+    if (!(width > 0 && height > 0 && frameWidth > 0 && frameHeight > 0))
+      return { scale: MIN_SCALE, largestFit: 0, fits: false, width, height };
+    const largestFit = Math.floor(Math.min(frameWidth / width, frameHeight / height));
+    return {
+      scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, largestFit)),
+      largestFit,
+      fits: largestFit >= MIN_SCALE,
+      width,
+      height,
+    };
+  }
+
+  // Top-left of the unscaled frame inside the viewport: feet (origin) sit on
+  // the floor line and the origin is horizontally centred, then the result is
+  // clamped so the opaque bounds stay inside the viewport whenever they fit.
+  function placement(bounds, scale, viewportWidth, viewportHeight, origin, floorRatio = 0.82) {
+    const clamp = (value, low, high) => (low > high ? (low + high) / 2 : Math.min(Math.max(value, low), high));
+    const left = clamp(
+      viewportWidth / 2 - origin.x * scale,
+      -bounds.left * scale,
+      viewportWidth - bounds.right * scale,
+    );
+    const top = clamp(
+      viewportHeight * floorRatio - origin.y * scale,
+      -bounds.top * scale,
+      viewportHeight - bounds.bottom * scale,
+    );
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  const measured = new Map();
+  function measureSheet(image, frameWidth, frameHeight) {
+    const key = image.currentSrc || image.src;
+    if (measured.has(key)) return measured.get(key);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const cells = cellBounds(data, canvas.width, canvas.height, frameWidth, frameHeight);
+    measured.set(key, cells);
+    return cells;
+  }
+
+  // Union of the opaque pixels of every frame the doll can render (each layer
+  // placed by its body anchor), in unscaled frame coordinates. `rig` supplies
+  // the dashboard's own asset lookup and anchor rule so the fit can never
+  // disagree with what is painted. Yields between sheets to avoid long tasks.
+  async function measureRig(rig) {
+    const { layers, actions, frameWidth, frameHeight, assetFor, anchorOffset, loadImage } = rig;
+    let bounds = null;
+    for (const name of ['body', 'hair', 'headTop', 'headMid', 'headLow', 'weapon', 'shield']) {
+      if (!layers?.[name]) continue;
+      for (const action of actions) {
+        const asset = assetFor(layers[name], action);
+        const bodyAsset = assetFor(layers.body, action);
+        if (!asset || !bodyAsset) continue;
+        for (const source of new Set([asset.src, asset.backSrc, asset.frontSrc].filter(Boolean))) {
+          const image = await loadImage(source).catch(() => null);
+          if (!image?.naturalWidth) continue;
+          const cells = measureSheet(image, frameWidth, frameHeight);
+          for (let direction = 0; direction < 8; direction += 1) {
+            const bodyFrames = Math.max(1, Number(bodyAsset.frameCounts?.[direction] ?? 1));
+            const count = Math.max(1, Number(asset.frameCounts?.[direction] ?? 1));
+            for (let frame = 0; frame < bodyFrames; frame += 1) {
+              const safeFrame = Math.min(frame, count - 1);
+              const anchor = anchorOffset(asset, bodyAsset, direction, safeFrame, frame);
+              bounds = unionBounds(bounds, cells[direction]?.[safeFrame], anchor.x, anchor.y);
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve));
+        }
+      }
+    }
+    return bounds;
+  }
+
+  // Applies the fit to the 96x160 rig element inside its existing viewport
+  // (the frame is never resized). Returns null while the frame is not laid out.
+  function applyFit(sprite, bounds, manifest) {
+    const viewport = sprite?.parentElement;
+    if (!viewport || !bounds || !manifest) return null;
+    const width = viewport.clientWidth;
+    const height = viewport.clientHeight;
+    if (!width || !height) return null;
+    const result = fitScale(bounds, width, height);
+    const position = placement(bounds, result.scale, width, height, {
+      x: Number(manifest.originX ?? 48),
+      y: Number(manifest.originY ?? 108),
+    });
+    Object.assign(sprite.style, {
+      left: `${position.left}px`,
+      top: `${position.top}px`,
+      transformOrigin: '0 0',
+      transform: `scale(${result.scale})`,
+    });
+    Object.assign(sprite.dataset, {
+      paperdollScale: String(result.scale),
+      paperdollFit: result.fits ? 'fit' : 'overflow',
+      paperdollBounds: `${result.width}x${result.height}`,
+      paperdollFrame: `${width}x${height}`,
+    });
+    return result;
+  }
+
+  // The live character packet (derived.jobId) is authoritative after a job
+  // change; the SQL-backed character snapshot trails it (same rule as the
+  // dashboard skill tree), so the doll follows the live job.
+  function liveCharacter(character, derived) {
+    const raw = derived?.jobId;
+    const liveJob = raw === null || raw === undefined ? NaN : Number(raw);
+    return Number.isSafeInteger(liveJob) && liveJob >= 0 && liveJob !== Number(character.classId)
+      ? { ...character, classId: liveJob }
+      : character;
+  }
+
+  // True when the live job differs from the job the doll currently shows for
+  // the same character (job change seen on a live-only merge path).
+  function jobChanged(shown, character, derived) {
+    if (!shown || !character || Number(shown.charId) !== Number(character.charId)) return false;
+    return Number(liveCharacter(character, derived).classId) !== Number(shown.classId);
+  }
+
+  // Body and hair are the required rig; optional weapon/headgear sheets may fail.
+  function rigLoaded(layers, failed, assetFor) {
+    return [layers?.body, layers?.hair].every((layer) => {
+      const asset = assetFor(layer, 'stand');
+      return Boolean(asset) && [asset.src, asset.backSrc, asset.frontSrc].filter(Boolean).every((src) => !failed.has(src));
+    });
+  }
+
+  const api = Object.freeze({
+    MIN_SCALE, MAX_SCALE, cellBounds, unionBounds, fitScale, placement, measureSheet,
+    measureRig, applyFit, liveCharacter, jobChanged, rigLoaded,
+  });
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else global.RoPaperdollFit = api;
+})(typeof window === 'undefined' ? globalThis : window);

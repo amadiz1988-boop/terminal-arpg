@@ -1,0 +1,209 @@
+// G8L-203 browser proof (headless Chrome over CDP, no runtime, no API):
+//  - integer paper-doll fit inside the real equipment preview frame (real CSS,
+//    real app.js fit functions, synthetic sprite sheets), desktop + mobile;
+//  - the 「顯示寵物」 system setting hides/shows the real pet companion.
+// Usage: node scripts/test-g203-paperdoll-pet-browser.mjs [--evidence <dir>]
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+
+const web = join(process.cwd(), 'ops', 'ro-stack', 'dashboard');
+const evidenceIndex = process.argv.indexOf('--evidence');
+const evidence = evidenceIndex > 0 ? process.argv[evidenceIndex + 1] : null;
+const read = (name) => readFileSync(join(web, name), 'utf8');
+const html = read('index.html');
+const app = read('app.js');
+
+function extractFunction(name) {
+  const start = app.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  assert(start >= 0, `app.js missing ${name}`);
+  return app.slice(start, app.indexOf('\n}\n', start) + 2);
+}
+const equipmentSection = html
+  .match(/<section id="equipment"[\s\S]*?<\/section>(?=\s*<section id="inventory")/)[0]
+  .replace('class="panel"', 'class="panel active"');
+const petLayer = html.match(/<div id="petCompanion"[\s\S]*?<\/button>\s*<\/div>/)[0];
+const petStorageKey = read('pet-companion-settings.js').match(/STORAGE_KEY = '([^']+)'/)[1];
+
+const dollFixture = `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css">
+<link rel="stylesheet" href="/game-glass.css"></head>
+<body><main id="game" class="desktop">${equipmentSection}</main>
+<script src="/paperdoll-fit.js"></script>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const showcaseActionLabels = { stand: '', walk: '', sit: '', attack: '' };
+const showcasePreloads = new Map();
+const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, equipment: [], fitBounds: null };
+${['preloadShowcaseSource', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
+${app.match(/^const applyShowcaseFit = .*$/m)[0]}
+function sheet(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96; canvas.height = 1280;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#b33';
+  for (let direction = 0; direction < 8; direction += 1)
+    context.fillRect(48 - Math.floor(width / 2), direction * 160 + 108 - height, width, height);
+  return canvas.toDataURL();
+}
+window.fitCase = async (width, height) => {
+  const src = sheet(width, height);
+  const action = { src, frameCounts: Array(8).fill(1), columns: 1, delay: 100, anchors: Array.from({ length: 8 }, () => [{ offsetX: 0, offsetY: -50 }]) };
+  // Same measureRig call shape as preloadCharacterShowcase in app.js.
+  characterShowcase.fitBounds = await window.RoPaperdollFit.measureRig({ ...characterShowcase.manifest, layers: { body: { stand: action } },
+    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource });
+  applyShowcaseFit();
+  const body = $('#paperdollBodyLayer');
+  body.style.backgroundImage = 'url("' + src + '")';
+  body.style.backgroundPosition = '0 0';
+  const sprite = $('#paperdollSprite');
+  const viewport = sprite.parentElement.getBoundingClientRect();
+  const box = sprite.getBoundingClientRect();
+  const scale = Number(sprite.dataset.paperdollScale);
+  const b = characterShowcase.fitBounds;
+  const content = { left: box.left + b.left * scale, top: box.top + b.top * scale, right: box.left + b.right * scale, bottom: box.top + b.bottom * scale };
+  return {
+    ...sprite.dataset, scale,
+    boxWidth: Math.round(box.width), boxHeight: Math.round(box.height),
+    inside: content.left >= viewport.left - 0.5 && content.top >= viewport.top - 0.5 && content.right <= viewport.right + 0.5 && content.bottom <= viewport.bottom + 0.5,
+    frame: { width: Math.round(viewport.width), height: Math.round(viewport.height) },
+    imageRendering: getComputedStyle(body).imageRendering,
+  };
+};
+</script></body></html>`;
+
+const petFixture = `<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/styles.css"></head>
+<body><main id="game" class="desktop"><section id="equipment" class="panel active" data-pet-anchor="equipment" style="display:block;height:320px">裝備欄</section>
+<label><input id="petCompanionToggle" type="checkbox" checked>顯示寵物</label>
+${petLayer}</main>
+<script src="/pet-companion-settings.js"></script><script src="/pet-companion.js"></script>
+<script>window.petState = () => { const layer = document.querySelector('#petCompanion'); const rect = layer.querySelector('.pet-companion').getBoundingClientRect();
+  return { hidden: layer.hidden, display: getComputedStyle(layer).display, width: Math.round(rect.width), toggle: document.querySelector('#petCompanionToggle').checked }; };</script>
+</body></html>`;
+
+const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp' };
+const server = createServer((request, response) => {
+  const path = new URL(request.url, 'http://fixture').pathname;
+  if (path === '/doll.html' || path === '/pet.html') {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return response.end(path === '/doll.html' ? dollFixture : petFixture);
+  }
+  // Static dashboard files only; anything else (incl. /api/*) is a 404.
+  const target = normalize(join(web, path));
+  if (!target.startsWith(web) || path.startsWith('/api/')) return response.writeHead(404).end();
+  try {
+    const body = readFileSync(target);
+    response.writeHead(200, { 'content-type': mime[extname(target)] ?? 'application/octet-stream' });
+    response.end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const profile = mkdtempSync(join(tmpdir(), 'g203-chrome-'));
+const debugPort = 19000 + Math.floor(Math.random() * 900);
+const chrome = spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', [
+  '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run',
+  `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, 'about:blank',
+], { windowsHide: true, stdio: 'ignore' });
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(read, timeout = 20_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const value = await read().catch(() => null);
+    if (value) return value;
+    await sleep(100);
+  }
+  throw new Error('wait timed out');
+}
+
+let socket;
+const results = { doll: {}, pet: {} };
+try {
+  await waitFor(async () => (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok);
+  const target = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json());
+  socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+  const pending = new Map();
+  let id = 0;
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id && pending.has(message.id)) {
+      pending.get(message.id)(message);
+      pending.delete(message.id);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    id += 1;
+    pending.set(id, (message) => (message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result)));
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  };
+  const open = async (path, width, height, mobile = false) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    await send('Page.navigate', { url: `${origin}${path}` });
+    await waitFor(() => evaluate("document.readyState === 'complete'"));
+  };
+  await send('Page.enable');
+  await send('Runtime.enable');
+
+  // Character bounds: female-swordsman-sized, typical, and a large knight-sized rig.
+  const cases = [[28, 64], [36, 80], [48, 96]];
+  for (const [label, width, height, mobile] of [['desktop', 1280, 900, false], ['mobile', 390, 844, true]]) {
+    await open('/doll.html', width, height, mobile);
+    results.doll[label] = [];
+    for (const [w, h] of cases) {
+      const result = await evaluate(`fitCase(${w}, ${h})`);
+      results.doll[label].push({ bounds: `${w}x${h}`, ...result });
+      assert(Number.isInteger(result.scale) && result.scale >= 3 && result.scale <= 4, `${label} ${w}x${h} integer scale 3..4`);
+      assert.equal(result.boxWidth, 96 * result.scale, 'uniform scale on the rig box');
+      assert.equal(result.imageRendering, 'pixelated');
+      const largestFit = Math.floor(Math.min(result.frame.width / w, result.frame.height / h));
+      assert.equal(result.scale, Math.max(3, Math.min(4, largestFit)), 'scale = min(4, largest fit), >= 3');
+      assert.equal(result.paperdollFit, largestFit >= 3 ? 'fit' : 'overflow');
+      if (largestFit >= 3) assert(result.inside, `${label} ${w}x${h} whole character inside frame`);
+    }
+    if (evidence) {
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(evidence, `g203-doll-${label}.png`), Buffer.from(shot.data, 'base64'));
+    }
+  }
+
+  await open('/pet.html', 1280, 900);
+  await evaluate(`localStorage.removeItem(${JSON.stringify(petStorageKey)}), true`);
+  await open('/pet.html', 1280, 900);
+  results.pet.initial = await evaluate('petState()');
+  assert.equal(results.pet.initial.hidden, false);
+  assert.notEqual(results.pet.initial.display, 'none');
+  await evaluate("document.querySelector('#petCompanionToggle').click(), true");
+  results.pet.toggledOff = await evaluate('petState()');
+  assert.equal(results.pet.toggledOff.toggle, false);
+  assert.equal(results.pet.toggledOff.hidden, true, 'pet layer hidden when 顯示寵物 is off');
+  assert.equal(results.pet.toggledOff.display, 'none');
+  await open('/pet.html', 1280, 900);
+  results.pet.reloadedOff = await evaluate('petState()');
+  assert.equal(results.pet.reloadedOff.display, 'none', 'stored off setting honoured on load');
+  await evaluate("window.PetCompanionSettings.hydrateFromApi({ petCompanionEnabled: true }), true");
+  results.pet.accountOn = await evaluate('petState()');
+  assert.equal(results.pet.accountOn.hidden, false, 'account preference re-enables the pet');
+  assert.notEqual(results.pet.accountOn.display, 'none');
+  console.log(JSON.stringify(results, null, 1));
+  console.log('G8L-203 paper doll + pet browser checks passed');
+} finally {
+  socket?.close();
+  chrome.kill();
+  server.close();
+  await sleep(500);
+  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+}

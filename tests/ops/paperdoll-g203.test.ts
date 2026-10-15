@@ -1,0 +1,135 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+
+// G8L-203: equipment-window paper doll (job body, integer fit) and pet display setting.
+const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
+const read = (name: string) => readFileSync(new URL(name, dashboard), 'utf8');
+// oxlint-disable-next-line no-explicit-any
+type Any = any;
+
+function loadBrowserScript(name: string, globalName: string): Any {
+  const window: Record<string, unknown> = {};
+  vm.runInNewContext(read(name), { window });
+  return window[globalName];
+}
+
+// Top-level app.js functions end with a column-0 closing brace.
+function extractFunction(source: string, name: string): string {
+  const start = source.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  if (start < 0) throw new Error(`missing ${name}`);
+  const end = source.indexOf('\n}\n', start);
+  return source.slice(start, end + 2);
+}
+
+const manifest = JSON.parse(
+  readFileSync(new URL('../../public/ro/client/showcase/manifest.json', import.meta.url), 'utf8'),
+);
+
+describe('G8L-203 paper doll job body', () => {
+  const resolver = loadBrowserScript('ro-asset-resolver.js', 'roAssetResolver');
+  const bodyFor = (classId: number, sex: string) =>
+    resolver.resolvePaperDoll({ character: { classId, sex, hair: 1 }, equipment: [] }, manifest).layers.body;
+
+  it.each([
+    [1, 'swordsman'], [2, 'mage'], [3, 'archer'], [4, 'acolyte'], [5, 'merchant'], [6, 'thief'],
+    [7, 'knight'], [4046, 'taekwon'], [23, 'supernovice'], [24, 'gunslinger'], [25, 'ninja'],
+  ])('job %i resolves the %s body for both sexes, never the novice body', (classId, key) => {
+    for (const [sex, suffix] of [['M', 'male'], ['F', 'female']]) {
+      expect(bodyFor(classId, sex)).toBe(manifest.body[`${key}-${suffix}`]);
+      expect(bodyFor(classId, sex)).not.toBe(manifest.body[`novice-${suffix}`]);
+    }
+  });
+
+  it('every manifest body is reachable from a job id', () => {
+    const reachable = new Set<unknown>();
+    for (const classId of [0, ...Array.from({ length: 26 }, (_, i) => i), 4046])
+      for (const sex of ['M', 'F']) reachable.add(bodyFor(classId, sex));
+    for (const body of Object.values(manifest.body)) expect(reachable.has(body)).toBe(true);
+  });
+
+  it.each([
+    [8, 'priest'], [9, 'wizard'], [10, 'blacksmith'], [11, 'hunter'], [12, 'assassin'], [14, 'crusader'],
+    [15, 'monk'], [16, 'sage'], [17, 'rogue'], [18, 'alchemist'], [19, 'bard'], [20, 'dancer'],
+  ])('2nd job %i maps to its own %s body key (null until the asset exists), never another job', (classId, key) => {
+    for (const [sex, suffix] of [['M', 'male'], ['F', 'female']])
+      expect(bodyFor(classId, sex) ?? null).toBe(manifest.body[`${key}-${suffix}`] ?? null);
+  });
+
+  it('live derived.jobId overrides the stale SQL snapshot classId', () => {
+    const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+    const stale = { charId: 9, classId: 0, sex: 'F', hair: 3 };
+    expect(fit.liveCharacter(stale, { jobId: 1 })).toEqual({ ...stale, classId: 1 });
+    expect(fit.liveCharacter({ ...stale, classId: 1 }, { jobId: 7 }).classId).toBe(7);
+    for (const derived of [{}, null, { jobId: null }, { jobId: 0 }, { jobId: 'x' }])
+      expect(fit.liveCharacter(stale, derived)).toBe(stale);
+    // A live-only merge (combat stream / event poll) that carries a new job re-syncs the doll.
+    expect(fit.jobChanged({ charId: 9, classId: 0 }, stale, { jobId: 1 })).toBe(true);
+    expect(fit.jobChanged({ charId: 9, classId: 1 }, stale, { jobId: 1 })).toBe(false);
+    expect(fit.jobChanged({ charId: 8, classId: 0 }, stale, { jobId: 1 })).toBe(false);
+    expect(fit.jobChanged(null, stale, { jobId: 1 })).toBe(false);
+    const app = read('app.js');
+    expect(extractFunction(app, 'setEquipment')).toContain('c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;');
+    expect(extractFunction(app, 'setCharacterHeader')).toContain(
+      'if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);',
+    );
+    expect(read('index.html')).toContain('<script src="/paperdoll-fit.js?v=g203-v1" defer></script>');
+  });
+
+  it('a missing optional sheet does not block the body+hair rig', () => {
+    const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+    const assetFor = (layer: Any) => layer?.stand ?? null;
+    const layers = { body: { stand: { src: 'b.png' } }, hair: { stand: { backSrc: 'hb.png', frontSrc: 'hf.png' } }, weapon: { stand: { src: 'w.png' } } };
+    expect(fit.rigLoaded(layers, new Set(['w.png']), assetFor)).toBe(true);
+    expect(fit.rigLoaded(layers, new Set(['hf.png']), assetFor)).toBe(false);
+    expect(fit.rigLoaded({ hair: layers.hair }, new Set(), assetFor)).toBe(false);
+  });
+});
+
+describe('G8L-203 integer paper doll fit', () => {
+  const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+
+  it('measures opaque bounds per frame cell', () => {
+    const width = 192, height = 320, rgba = new Uint8ClampedArray(width * height * 4);
+    const paint = (x: number, y: number) => { rgba[(y * width + x) * 4 + 3] = 255; };
+    paint(10, 20); paint(30, 90);
+    paint(96 + 40, 160 + 5);
+    const cells = fit.cellBounds(rgba, width, height, 96, 160);
+    expect(cells[0][0]).toEqual({ left: 10, top: 20, right: 31, bottom: 91 });
+    expect(cells[0][1]).toBeNull();
+    expect(cells[1][1]).toEqual({ left: 40, top: 5, right: 41, bottom: 6 });
+    expect(fit.unionBounds(cells[0][0], cells[1][1], 2, -10)).toEqual({ left: 10, top: -5, right: 43, bottom: 91 });
+  });
+
+  it.each([
+    // [bounds w x h, frame w x h, expected scale, fits]
+    [30, 60, 190, 280, 4, true], // small female swordsman: capped at 4
+    [40, 80, 190, 280, 3, true], // floor(min(4.75, 3.5)) = 3
+    [40, 80, 160, 330, 4, true],
+    [40, 80, 390, 170, 3, false], // mobile frame: 2x would fit, 3x does not -> overflow flag
+  ])('bounds %ix%i in frame %ix%i -> %ix (fits=%s)', (w, h, fw, fh, scale, fits) => {
+    const result = fit.fitScale({ left: 0, top: 0, right: w, bottom: h }, fw, fh);
+    expect(result.scale).toBe(scale);
+    expect(Number.isInteger(result.scale)).toBe(true);
+    expect(result.fits).toBe(fits);
+  });
+
+  it('places feet on the floor line and keeps fitting bounds inside the frame', () => {
+    const bounds = { left: 30, top: 30, right: 66, bottom: 108 };
+    const { left, top } = fit.placement(bounds, 3, 190, 280, { x: 48, y: 108 });
+    expect(left + 48 * 3).toBe(95);
+    expect(left + bounds.left * 3).toBeGreaterThanOrEqual(0);
+    expect(left + bounds.right * 3).toBeLessThanOrEqual(190);
+    expect(top + bounds.top * 3).toBeGreaterThanOrEqual(0);
+    expect(top + bounds.bottom * 3).toBeLessThanOrEqual(280);
+  });
+});
+
+describe('G8L-203 pet display setting', () => {
+  it('pet companion consumes pet_companion_enabled and hides its layer', () => {
+    const source = read('pet-companion.js');
+    expect(source).toContain("settings?.changeEvent ?? 'petcompanion:settingschange'");
+    expect(source).toContain('layer.hidden = !enabled;');
+    expect(source).toMatch(/function follow\(fastScroll = false\) \{\s+if \(!enabled \|\|/);
+  });
+});

@@ -56,7 +56,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r005-map-name-index');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r006-g203-second-jobs');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -74,7 +74,7 @@ function loadGameplayModules() {
       ]);
       await Promise.all([
         loadDeferredScript('/mission-interaction-stage.js?v=r002'),
-        loadDeferredScript('/pet-companion.js?v=r011-card-preview-avoid'),
+        loadDeferredScript('/pet-companion.js?v=r012-g203-display-setting'),
       ]);
     })();
   }
@@ -2453,8 +2453,8 @@ function preloadShowcaseSource(source) {
       source,
       new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = resolve;
-        image.onerror = reject;
+        image.onload = () => resolve(image);
+        image.onerror = (error) => { showcasePreloads.delete(source); reject(error); };
         image.src = source;
       }),
     );
@@ -2481,18 +2481,23 @@ async function preloadCharacterShowcase() {
         if (source) sources.add(source);
     }
   }
-  try {
-    await Promise.all([...sources].map(preloadShowcaseSource));
-    if (generation !== characterShowcase.preloadGeneration) return;
-    characterShowcase.loadedSignature = signature;
-    characterShowcase.assetsReady = true;
-    renderCharacterShowcase();
-  } catch {
-    if (generation === characterShowcase.preloadGeneration)
-      characterShowcase.assetsReady = false;
-  }
+  // G8L-203: a missing optional sheet must not pin the doll on the fallback; body+hair are required.
+  const layers = currentShowcaseLayers(), list = [...sources];
+  const results = await Promise.allSettled(list.map(preloadShowcaseSource));
+  if (generation !== characterShowcase.preloadGeneration) return;
+  const failed = new Set(list.filter((_, index) => results[index].status === 'rejected'));
+  if (!(window.RoPaperdollFit?.rigLoaded(layers, failed, showcaseAsset) ?? !failed.size))
+    return void (characterShowcase.assetsReady = false);
+  const fitBounds = await (window.RoPaperdollFit?.measureRig({ ...characterShowcase.manifest, layers, actions: Object.keys(showcaseActionLabels),
+    assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource }) ?? null)?.catch(() => null);
+  if (generation !== characterShowcase.preloadGeneration) return;
+  Object.assign(characterShowcase, { fitBounds, loadedSignature: signature, assetsReady: true });
+  applyShowcaseFit();
+  renderCharacterShowcase();
 }
 
+// G8L-203: uniform integer fit of the whole rig inside the existing frame (never resized).
+const applyShowcaseFit = () => window.RoPaperdollFit?.applyFit($('#paperdollSprite'), characterShowcase.fitBounds, characterShowcase.manifest);
 // Attachment basis. HEAD, HAIR, UPPER_HEADGEAR, MID_HEADGEAR and
 // LOWER_HEADGEAR are all ordinary layers of one character rig, so every layer is
 // placed by aligning its own per-frame anchor onto the *body's resolved frame
@@ -2827,6 +2832,7 @@ function renderCharacterSelectionSummary(character) {
 function setupCharacterShowcase() {
   const stage = $('#paperdollStage');
   if (!stage) return;
+  new ResizeObserver(() => applyShowcaseFit()).observe($('#paperdollSprite').parentElement);
   stage.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button, input, label')) return;
     characterShowcase.dragging = true;
@@ -5543,6 +5549,7 @@ async function pollEvents() {
 }
 
 function setCharacterHeader(c, derived) {
+  if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
   window.ServiceEntryContext?.restore(Number(c.charId));
@@ -6394,20 +6401,26 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
     await settleExperienceTrace(experienceTrace, { success: false, errorCode: 'ACTION_FAILED' });
   }
 }
-function setEquipment(c, items = []) {
+// G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
+// the novice fallback is only shown for a novice or a job with no showcase body.
+const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
+  c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
   // G8L-108: anchored original-palette render (head attached, real hair colour); the older
   // default-colour paperdoll is only a fallback when the private hair-color set is absent.
   const paperdollBody = $('#paperdollBody'),
     hairStyle = Math.max(1, Math.min(42, Number(c.hair) || 1)),
-    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0));
+    hairTone = Math.max(0, Math.min(8, Number(c.hairColor) || 0)),
+    fallback = noviceFallbackAllowed(c);
   paperdollBody.onerror = () => {
     paperdollBody.onerror = null;
-    if (hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
+    if (fallback && hairTone === 0) paperdollBody.src = paperdollAsset(c.sex, c.hair);
     else paperdollBody.removeAttribute('src');
   };
-  paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
+  if (fallback) paperdollBody.src = `/ro/client/paperdoll/hair-color/novice-${c.sex === 'F' ? 'female' : 'male'}-hair-${hairStyle}-c${hairTone}.png`;
+  else paperdollBody.removeAttribute('src');
   characterShowcase.character = c;
   characterShowcase.equipment = items;
   void preloadCharacterShowcase();
