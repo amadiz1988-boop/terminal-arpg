@@ -1,3 +1,12 @@
+## 2026-10-15 14:02:26 +08:00 | G8L-236 | MERGE START PR 141 正式掉率原檔 Git 重建
+
+- PR https://github.com/amadiz1988-boop/terminal-arpg/pull/141；分支 feat/G8L-236-item-drop-rates-main；exact head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4；base main 246d72c401a461be29f15d0b971ce2a4ac695f11（含27b45e78）。一般 push 成功，遠端 SHA 已核對；沒有 force push、沒有 push main。
+- SOURCE_REVIEW=CLEAN：fresh context fork_context=false，model=anthropic/claude-opus-5-5 effort=medium，review agent 01a13e23-43a1-77f0-b8de-078a96891154；REVIEW-1.md 三項邊界註記均 NO_FIX，沒有範圍內待修 finding。本窗 model=gpt-6.1-sol effort=ultra（依專案管家DECISIONS.md）。
+- 十檔保存內容：六個正式原檔位於 archive/G8L-236-production-payload，另有精確路徑 Git 屬性、完整 SHA/正式路徑清單、重建說明、產生器。六檔工作檔／Git blob／正式檔 SHA與大小一致，全新 checkout autocrlf=true 6/6 一致；作者隔離輸出與 reviewer 記憶體重產 JSON/gzip exact。1192 道具、5754 一般列、138 MVP 列；搜尋12/12、structure、語法、diff --check PASS。
+- 保存方式邊界：直接用正式六檔覆蓋 main 會回退其他已合併功能，採封存原檔及還原路徑。main 執行檔不變，main 功能採用掉率版尚未執行。此為本 run 工程選擇，沒有冒記為使用者新裁定；正式六檔已可由此 Git commit 精確取回。
+- HOSTED_CI=FAILURE；MERGE_GATE=UNRESOLVED：run38689542780/job116272015174，steps=[]，logs404 BlobNotFound，失敗原因【資料不足，無法確認】。最新連接器 mergeable=true／merged=false／open；本機對 main404815a8 merge-tree無衝突。這些結果沒有證明 required checks 通過。交專案管家先處理Hosted gate，再決定合併；本run不執行合併。
+- 執行者停在此交件點：不部署、不合併、不重啟、不改正式檔、不操作DB、不終止程序。Browser／Player／API延遲／新部署驗收未執行。三條舊G8L-236分支superseded保留且不再推。RESULT.md 位於 C:/Users/Administrator/.codex/worktrees/g236-main-pr-run；repo工作目錄乾淨；沒有未推送產品變更；全專案進行中分支數未盤點，本任務一條。
+
 ## 2026-10-15 14:00:12 UTC+8 | G8L-211 | RESULT：#120 一般推送與能力點基準
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH RESULT：一般 push 成功，遠端 head 讀回 ef9fc78904b536eb4527eefe12aacc9bd75f44cf；GitHub connector 回報 mergeable=true。main 整合基準 246d72c4，之後遠端 main 前進 404815a8。兩個本機 CI 失敗均已由隔離 main 重現，本卡新增失敗 0；沒有把整體 CI 宣稱全綠。使用者 08:49 授權，以本機 CI 代替。
