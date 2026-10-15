@@ -1,3 +1,7 @@
+## 2026-10-15T23:08:57.529+08:00 | G8L-271 | PUSH START fix/G8L-271-dashboard-crash head 6fd9f898 (base 046599b6)
+- Commits: 4d7bba3e fix (non-overlapping timers + error capture, RO_DB_ACQUIRE_TIMEOUT_MS=2500, detached supervisor), 9c6b2ac6 notes, 6fd9f898 removes CONTROL_LOG.md change (log kept via clog-lf.ps1). merge-tree vs origin/main: no conflicts.
+- Local acceptance: pool exhaustion does not kill dashboard; supervisor restart 1.7 s. Normal push (no force). Next: open Web PR via cursor-github create_pull_request, then Sonnet review. No merge/deploy. Executor: Grok Bot executor.
+
 ## 2026-10-15T23:08:08.031+08:00 | G8L-203 | DEPLOY START G8L203-paperdoll182-20261015-J paperdoll (#182, main f67f9352): 4 static browser files, no restart
 - Swap list: E:/codex-task-data/g203-paperdoll-run-evidence/current-evidence/swap-list.json. Files under ops/ro-stack/dashboard: app.js (modify, prod ab8f9b5a -> 05be4d13), index.html (modify, 5d347160 -> acf2f514), game-glass.css (modify, d1934ad8 -> 9dba4c2c), paperdoll-fit.js (ABSENT -> add, ad1c044b). One group, loaded by browser via index.html.
 - Prod hashes rechecked 23:08: all match prodShaBefore; staged hashes match. Backup to E:/codex-task-data/deploys/G8L203-paperdoll182-20261015-J/prev/. Pure static: no dashboard/map restart. main frozen until DEPLOY RESULT.
