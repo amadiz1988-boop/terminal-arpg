@@ -1,3 +1,7 @@
+## 2026-10-16T02:04:32.940+08:00 | G8L-257 | MERGE RESULT Web PR #199 merged, main 4e8afc07
+
+G8L-257: MERGE RESULT（MERGE START f4fe1e9d）。Web PR #199 head ba3ec9ed 以 connector 合併，main 4e8afc07。/、/index.html、/app.js、/game-glass.css 改由 dashboard/ 提供，不再出凍結 archive。未部署。Time: 2026-10-16T02:04:32.940+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T02:04:05.243+08:00 | G8L-211 | RESULT d1-group-rehearsal PASS downtime 14.9s
 
 G8L-211: RESULT d1-group-rehearsal PASS。換回演練 REH-01（01:53:29–01:55:16）：同一組 exe（map 40095EAC／char 99B01C0B）走換回路徑。停 map 3.0s、停 char 1.5s、換檔 0.25s、起 char 1.2s、起 map 9.0s，停機 14.9 秒。驗證 90 秒 PASS：6901/6122/5122 都在聽，重連 1 行（0.5/分）。測試角色 150111 掛機能開（map log 71 行 PA），之後已停掛機。39110 沒開：目前的舊 map exe 本來就不開，新 build 上線時用 -RequireWakePort 必須開才算過。流程與文件：E:\codex-task-data\d1-group\d1-group-deploy.ps1、README.md，收據 runs\REH-01\receipt.json。#195 合併並上線 restart-map.lib.ps1／graceful-console-signal.ps1 後，流程直接用新版 helper。沒有部署新 exe。Time: 2026-10-16T02:04:05.243+08:00 (Asia/Taipei)。
