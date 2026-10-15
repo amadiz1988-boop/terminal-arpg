@@ -1,3 +1,7 @@
+## 2026-10-15T23:38:12.893+08:00 | G8L-211 | NOTE g211-design 設計完成（只設計）
+
+G8L-211: NOTE g211-design 完成。claude-opus-5-5 medium（PID 51208，EXIT 0，視窗已關）。產出 E:\codex-task-data\g211-design\DESIGN.md（副本 box /workspace/g211-push/DESIGN.md），REPORT.md 同目錄。重點：pa_notify::mark(rt,fields,urgency,reason) 統一出口；相位/死亡/瀕死/補血立即推，HP/SP/Zeny/負重/道具 300 ms 合併；epoch＋逐角色 seq，缺號/連線/重連/換圖送全量；沿用 /api/state-stream 加 full/delta/resync；第一階段 loopback UDP PA_EVT_V1，擴充建議 Native TCP 訂閱中心；部署 D1 WAKE_PORT → D2 強制 export → D3 notify（旗標關）→ D4 Web delta → D5 保底降頻 → D6 移除指紋。補給中遺失根因：export 時取樣且節流，短補給在兩次取樣間消失。範圍變更（使用者 23:37）：只聚焦通知出口、推送欄位、全量同步；persistent_agent.cpp 拆分（S1-S4）保留原文不展開、延後待與使用者討論；不開新卡。未改碼、未開 PR、未部署、未讀 prod。待專案管家決定 §12 選項。
+
 ## 2026-10-15T23:35:37.505+08:00 | G8L-171 | NOTE acceptance after DEPLOY RESULT 4d67327c (G8L171-wtr-20261015-L): FAIL (gacha from AFK map did not return to World Tree)
 - Tool: #183 prod-accept.mjs, new scenario g178-wtr-return.json, real player path https://play.g8land.com, jobtest_ TEST_PLAYER char 150111 (is_test=1 admission PASS). Run 23:30-23:35.
 - desktop1280: start AFK PASS (0.05 s), status AFK shown PASS (25.4 s, map prt_fild08 (114,178)), World Tree tab + click gacha tile PASS (0.07 s), gacha page opened FAIL (120.3 s timeout): no travel overlay, char stayed on prt_fild08, tiles shown greyed; console shows 429 once then repeated 409 responses.
