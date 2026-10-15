@@ -1,3 +1,6 @@
+## 2026-10-15T17:00:21+08:00 | G8L-270 | NOTE push/PR open record PR #163
+補記（不改舊條目）：本卡 push 與開 PR 當時未寫 PUSH START。2026-10-15 16:55 push 分支 fix/G8L-270-remove-claim-player-control（head eb3d476d，一般 push、非 force、非 main），16:55:51 以 GitHub connector 開 Web PR #163（base main）。fresh context 審查第 1 輪 CHANGES_REQUESTED（與新 main 合併後 3 測試 pin 失效等），16:59 以一般 merge commit 5422d88d 併入 origin/main e335d076 並修正於 f710a623，同日 ~17:00 一般 push eb3d476d..f710a623。第 2 輪審查進行中。未部署。
+
 ## 2026-10-15T16:59:51.6707197+08:00 | G8L-105 | RESULT g105-stage-run STOP_HUNK_FAILED，READY_TO_SWAP=NO
 - model=gpt-6.1-sol effort=ultra；完整時間=2026-10-15T16:59:51.6707197+08:00。依最新DECISIONS 16:51，211 -> 105 -> 112 auction -> 171 -> 231（後續263、261、257 G1），視窗只stage/code。
 - Web #62 merge fe8a7f02dd7f9b0cf6b8879fa42fcdccec7be1ff 對first parent 8c982244cfc771951156356984c99b7d9509f11e。stage= C:/Users/Administrator/.codex/worktrees/g105-stage-run/stage/G105-20261015T085112441Z。只複製PROD自身兩個現存檔及preimage，完整patch與manifest已保存；git apply --check exit1，沒有apply。
