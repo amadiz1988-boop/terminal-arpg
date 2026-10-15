@@ -1,3 +1,9 @@
+## 2026-10-15T14:50:38+08:00 NOTE G8L-171 轉蛋部署後驗收條件（使用者 14:49）
+- (1) 用 is_test GM 角色產生大量卡片，再兌換成轉蛋代幣。
+- (2) 用這些代幣在每一台轉蛋機各抽一次，確認每台的動畫和背景動畫都正常播放。
+- (3) 倉庫裡的卡片可以遠端兌換成代幣；選擇不兌換時卡片保持不動。
+- 每一項都要截圖。Smoke 測試跟部署分開，不擋部署。已寫入 g171-gacha-deploy-run/DECISIONS.md 最上方。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:50:30+08:00 MERGE RESULT G8L-254 Web PR #147 (terminal-arpg) formatMysqlResult 多語句串接修正: MERGED as 9bfdc982 (PR head 4a9a5fa9); Web main is now 9bfdc982. Per 專案管家.
 - Closes MERGE START（2026-10-15T14:46:26+08:00，g254-format-run）。不部署。Runner: Grok Bot executor subagent。
 
