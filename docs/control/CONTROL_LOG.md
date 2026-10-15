@@ -1,3 +1,7 @@
+## 2026-10-15 19:49:27 +08:00 G8L-274 PUSH START Native branch
+
+G8L-274: PUSH START ghost-island-rathena fix/G8L-274-afk-life-logging HEAD 6647d236dee9e34304451b2baa9d9d7340781e97. Fresh hidden Claude Code CLI claude-sonnet-5-5 medium review round 2 CLEAN at exact Native/Web heads; Native 23 cases and 219 checks PASS. Publish source branch only. No main push, force push, rebase, merge, production writes, DB writes, deploy or restart. Zenylog remains staged after item 6 / web PR 166 deployment.
+
 ## 2026-10-15T19:48:59.731+08:00 | G8L-171 | PRODWRITE RESULT + NOTE: 2000181 group_id=4 done; web chat rejects @ commands -> 7-machine pulls BLOCKED
 - Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:48:59.731+08:00. Follows START b6d5280d.
 - UPDATE login SET group_id=4 WHERE account_id=2000181 LIMIT 1 -> exit 0; verify SELECT group_id=4 (only that row). Stays dedicated GM test char, no revert. Backup prev\login-2000181.sql.
