@@ -1,3 +1,11 @@
+## 2026-10-15 12:44:04 +08:00 | G8L-255 | RESULT A 可審核合併；B 備份驗證失敗而保留關閉
+
+B=BLOCKED_BACKUP_AUTH_1045。18 表必要備份 DUMP_FAILED、inspect-tables 唯讀檢視 INSPECT_FAILED；既有共用 credential/client 函式只執行 SELECT 1 的診斷確認 MariaDB errno=1045，未讀 server conf、未印秘密、未變更 DB 帳號／權限。只暫設 User 開關作同排程身分 probe，已恢復原 null；未重啟 dashboard、未改正式程式或 task action、未改角色。臨時排程全移除。最終五埠原 PID 在線，/api/health ok:true；fixture GET 仍 503 fixture_transport_disabled。原 dashboard PID=51036。
+指定 2000170/150111 已由唯讀 Admin inspect 確認存在且 resident，但正式 fixture registry 仍只登記兩個舊固定身分，API 禁止任意 actor。is_test=1 成功及 is_test=0 拒絕 live smoke 均未執行，不能報 PASS。rollback-fixture.ps1 已留，現況唯一環境變更已恢復。
+A=READY_TO_MERGE（完整 CI 的失敗另列，未全綠）：fix/G8L-255-tool-paths，HEAD 2f8639cf981fb60bc8a047ed4e8a4a88560d80c0，PR https://github.com/amadiz1988-boop/terminal-arpg/pull/131，已推且遠端相符。29 項＋額外一項逐條處置在 docs/debugging/G8L-255-path-audit.md。fresh-context Claude Code Opus 5.5 medium CLEAN；checker25、Player tooling63、gacha31/skip1、KRM831/skip7/fail0、lint／EXP／scenario／入口／diff PASS。
+保留失敗：起始 main 原有 app.js 11818>11811 structure budget；全套 Vitest265 PASS/1世界模擬5000ms timeout重跑仍失敗。起始 main 的獨立同項26 PASS，故逾時未解，不猜原因、不調期限。最新 Web main c51ba1cc 的 merge-tree 無衝突；未測新 main 組合。範圍外 finding NO_FIX：既有 app.js budget 與 checker 自測未接 CI；本次只將 registry 路徑 checker 接 CI。
+正式 guard證據：test-fixture-command.mjs:122–128／142–144，dashboard.mjs:11106。本機 RESULT 與完整證據在 C:/Users/Administrator/.codex/worktrees/g255-fixture-n28-run。Native #28 的獨立 CI 正排鎖續作。執行者不合併。
+
 ## 2026-10-15 12:42:06 UTC+8 | G8L-102 | NOTE g102-appjs-budget-run 已停止
 
 g102-appjs-budget-run 跟 G8L-252 重複，專案管家決定保留 252，已停止。12:40 寫 DECISIONS STOP，60 秒未停，只結束本窗自己啟動的 launcher 26912 / codex.exe 15308 程序樹。分支 fix/G8L-102-appjs-budget 未 push，未開 PR，未刪分支。
