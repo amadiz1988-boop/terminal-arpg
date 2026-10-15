@@ -1,3 +1,9 @@
+## 2026-10-15T22:38:02.566+08:00 REVIEW FIX G8L-184
+- G8L-184: 第一輪指定 Claude reviewer 對 3f4c3f5d 判程式 CLEAN；Eris run-05 正式 Player 45/45 PASS、8 張原尺寸截圖解碼/敏感值掃描 PASS，已複製 evidence-eris。
+- 自檢 finding S1=FIX_MINIMAL：損壞憑證 JSON 的解析診斷會含輸入片段；改用固定 SECRET_DB_CONFIG_INVALID，加入合成秘密負向測試。離線7/7 PASS。
+- Branch: feat/G8L-184-prod-accept-entry; HEAD=e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f；推送尚未執行。
+- 已對新 HEAD 啟動同指定 claude-sonnet-5-5 medium fresh hidden plan review2；run-06 重跑最終版本雙視窗。待兩者完成後 PUSH START；無部署、合併、服務操作、GM/直接 DB 寫入、KRM 或 lease。
+
 ## 2026-10-15T22:36:42.000+08:00 | G8L-211 | PUSH START 211-STAT Window A Web 分支推送
 
 G8L-211: PUSH START。分支 fix/G8L-211-STAT-web，HEAD 1bc84642a95a3bcfde669d0dd7b642956aa2e88b，基底 origin/main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953。將推送此分支，再另記錄建立對 main 的 Web PR；目前產品推送及 PR 尚未執行。
