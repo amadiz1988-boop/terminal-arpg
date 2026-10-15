@@ -1,3 +1,10 @@
+## 2026-10-15T10:14:29+08:00 MERGE START G8L-129 Web PR #113 (terminal-arpg), head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d, base main c4b3ce8c80d688ffb353386984ab22ac5e746d6c. Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: fix/G8L-129-admin-token-throttle. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
+- Files: ops/ro-stack/dashboard.mjs, ops/ro-stack/web-auth-throttle.mjs, scripts/test-web-auth-throttle.mjs. No overlap with the other two PRs (#113/#114/#115 touch disjoint files), so any order works; suggested order #114, #115, #113 (smallest/test-only first, product-code auth change last).
+- Pre-merge check: an open MERGE START exists without RESULT: G8L-197 Native PR #23 (09:44:37 +08:00, g197-native-repr-run); GitHub shows #23 merged at 2026-10-15T09:55:04+08:00. That run owns its RESULT; it should be recorded before these merges.
+- GitHub CI on this head did not execute (runner_id=0, steps=[]; same on main); local CI green as in the RESULT entry.
+- This executor does not merge or deploy.
+
 ## 2026-10-15T10:14:29+08:00 MERGE START G8L-176 Web PR #114 (terminal-arpg), head 179d0fb7c9265a0502a4d2cbeefb1856328c9b2b, base main c4b3ce8c80d688ffb353386984ab22ac5e746d6c. Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: fix/G8L-176-developer-console-routing. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
 - Files: scripts/test-developer-console-routing.mjs. No overlap with the other two PRs (#113/#114/#115 touch disjoint files), so any order works; suggested order #114, #115, #113 (smallest/test-only first, product-code auth change last).
