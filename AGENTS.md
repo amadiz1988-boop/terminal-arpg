@@ -163,11 +163,11 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 - 換 exe 前：先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放。
 - 換完：等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄）。
 - 本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
-- 確認在線：/api/health 須回 ok:true，並核對新 PID 與各埠（3307、6901、6122、5122、8788）OwningProcess。
+- 確認上線：/api/health 須回 ok:true，核對新 PID、各埠（3307、6901、6122、5122、8788）OwningProcess，並列出正式機應運行的全部程序與排程逐一核對；執行啟動後驗證腳本，依獨立清單核對實際程序中的必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`），只記名稱、不印值；少任一名稱即部署 FAILED，回滾上一項，此為上線檢查。
 - 建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記來源 commit、建置 commit、產物 SHA256。不追查舊 exe 來源。
-- 只測本項（換 map 加測傳送）；smoke 不擋部署。只有服務掛掉才回滾本項，功能失敗往前修。第一行列不確定事項。
+- 只測本項（換 map 加測傳送）；smoke 不擋部署。服務掛掉或上線檢查缺少必要變數名稱時回滾本項，功能失敗往前修。第一行列不確定事項。
 - 改啟動方式（排程、服務、啟動腳本）時，逐項核對並保留原腳本的全部環境變數與旗標；部署後確認實際程序中的 `PA_NATIVE_SUPPLY_POLICY_ENABLED`、OAuth 等設定已生效，查核僅記錄變數名稱，不輸出值。
-- `GhostIslandRO-CanonicalDashboard` 排程須經 `dashboard-service.ps1 start` 啟動，或帶齊該腳本的全部設定；排程重啟與單項部署均須保留這些設定。
+- `GhostIslandRO-CanonicalDashboard` 排程、`deploy-dashboard-checkpoint.ps1` 與單項部署的 Dashboard 重啟步驟，一律經 `dashboard-service.ps1 start` 啟動並保留全部設定；排程直接啟動 node 的方式停用。
 
 ### Storage Growth Containment V1
 
