@@ -1,3 +1,11 @@
+## 2026-10-15 10:09:37 +08:00 | G8L-223 | 複審最小修正與最終 Native 回歸 START
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g223-fix-run。
+fresh-context 獨立複審 01a13d46-dacc-7131-a0c9-afd4ebe12156 對 c4b3259 提出 F1 Quest 共用追擊誤入玩家 standby、F2 SQL 逐字守衛未接納 chase reset，均 FIX_MINIMAL。F2 已於 427b020 修正且 69 checks PASS；F1 現限定 watch 啟動與到期處置為 agent_mode=AUTO_FARM，保留 Quest 既有生命週期，增加 exact-mob／FARM_UNTIL／armed watch 模式切換三個負例。
+最終候選 head b4e0fe8ca70db50b91a7f2c9d4639034d1e95123，共 6 檔 240 新增／1 刪除，未新增遊戲內容或數值政策。新 Native 變更需重新完整 build 與 96 入口 CI，main 9aa9724 的既有 95 入口收據保留。排隊取得 native-build.lock 後 MSBuild /m:2 /p:CL_MPCount=2；補做 427b020 Quest red、新 head green 及 prospective integration chase。
+PR #24 維持 Draft，將一般 push 此 head，再由新 fresh-context exact-final-head reviewer 複審。最終 CI 無新增失敗且 CLEAN 後，置頂同步 MERGE START 到 control-log 與 Linear，停 READY_TO_MERGE。禁止合併、部署、force／main push、繞過 auto-review、修改保護或操作 PR #104；7fa090c9 發佈分支不建立。此 START push 並同步 Linear 後才產品 push；全部舊紀錄保留。
+
+
 ## 2026-10-15T10:07:00+08:00 NOTE G8L-236 User spec ruling (relayed by the project manager agent), supersedes the conservative defaults in START.
 - Branch: feat/G8L-236-rainbow-item-search. Worker: claude-opus-5-5 medium; review claude-sonnet-5-5 medium (fresh context).
 - List EVERY map that is open/available to players and has a monster dropping the item, including dungeons and MVP maps; exclude closed maps.
