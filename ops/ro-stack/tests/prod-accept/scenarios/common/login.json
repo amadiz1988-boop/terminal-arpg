@@ -1,0 +1,9 @@
+[
+  { "id": "login-page", "action": "goto", "url": "/", "timeout": 90000 },
+  { "id": "login-ready", "action": "wait_for", "target": { "selector": "#username" }, "timeout": 60000 },
+  { "id": "login-checkpoint", "action": "screenshot", "name": "00-login-redacted" },
+  { "id": "login-username", "action": "fill-secret", "target": { "selector": "#username" }, "secret": "username" },
+  { "id": "login-password", "action": "fill-secret", "target": { "selector": "#password" }, "secret": "password" },
+  { "id": "login-submit", "action": "click", "target": { "selector": "#loginSubmit" } },
+  { "id": "select-ready", "action": "wait_for", "target": { "selector": "#selectEnter" }, "timeout": 60000 }
+]

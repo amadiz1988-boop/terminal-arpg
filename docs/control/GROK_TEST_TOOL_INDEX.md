@@ -242,3 +242,58 @@ runtime-guard／sentinel 與 `scripts/storage-budget-guard.mjs --plan <exact-pla
 5. SOURCE／MEMORY／SQL／LIVE_READ_ONLY／TEST_PLAYER／Browser／Production 各自寫結果；未執行就是 NOT_RUN，未知前置保留【資料不足，無法確認】。
 
 本輪已完成能力、位置、manual、版本及採用缺口索引，並連回記憶總索引。測試、runtime、fixture、Browser、production health／evidence_closure、部署及功能驗收全部 NOT_RUN／NOT_MEASURED；沒有新分支或 worktree。
+
+## 11. G8L-184 正式機單項部署驗收入口（Playwright 情境）
+
+入口：`ops/ro-stack/tests/prod-accept/prod-accept.mjs`。以獨立 headless Chromium 對 `https://play.g8land.com` 執行真實 Player 登入、選角與指定操作；供單項部署後驗收使用。本工具本身只執行驗收，不取得 KRM transaction 或 deployment lease，不部署、不重啟服務。證據層級為 `REAL_PLAYER_PATH`；Native 交易與候選版本上線狀態須由對應權威證據另行確認。
+
+在 repo 根目錄執行以下命令；`--out` 最後一層目錄必須全新，父目錄須存在且位於 Git 工作樹外：
+
+```powershell
+npm ci --prefix ops/ro-stack/tests/prod-accept --ignore-scripts --no-audit --no-fund
+npx --prefix ops/ro-stack/tests/prod-accept playwright install chromium
+node --test ops/ro-stack/tests/prod-accept/*.test.mjs
+node ops/ro-stack/tests/prod-accept/prod-accept.mjs --scenario ops/ro-stack/tests/prod-accept/scenarios/eris-theme.json --out E:/codex-task-data/g184-prod-accept-run/eris-accept-20261015-230000
+```
+
+依賴鎖定於該目錄的 `package.json`／`package-lock.json`，不修改根 package 或要求安裝整個 Web 專案。Linux 執行機須具備 Playwright Chromium 的系統相依套件。
+
+### 憑證與 step 0
+
+僅從執行者家目錄 `.ro-secrets` 讀取檔案；本機路徑為 `C:/Users/Administrator/.ro-secrets`。`test-player.env` 使用 `RO_TEST_PLAYER_USERNAME`、`RO_TEST_PLAYER_PASSWORD`；`db-backup.json` 使用 `databaseUser`、`databasePassword`、`databaseHost`、`databasePort`、`databaseName`。讀取後只載入本程序的 `RO_ACCEPT_*` 環境變數，結束時移除；不接受情境內直接填入憑證，不輸出原值。
+
+DB 帳號必須為既有唯讀 `ro_backup`。瀏覽器啟動前與每個 viewport 開始前，執行參數化 `SELECT`，以登入帳號連接 `login`、`char`、`web_account_flags`；要求唯一角色、`is_test=1`、`group_id=0`，後續核對同一 char ID。角色缺失、多角色、非測試帳號、GM、連線或查詢失敗均為 step 0 FAIL，立即中止整輪。全程 SQL 僅 SELECT。按 `#selectEnter` 前另以同一瀏覽器 session 的 `GET /api/session?view=entry` 核對 accountId／characterId，進入遊戲後再核對玩家頁面身分。
+
+截圖政策在填寫帳密前建立：所有 input／textarea／contenteditable 與登入憑證文字均遮罩，失敗截圖沿用同一政策。報告及 console 訊息過濾登入憑證與 DB 密碼；不保存 trace、影片、HAR、request body、cookie 或 storage-state。step 0 尚未開啟瀏覽器，沒有畫面時記錄空截圖陣列。
+
+### JSON 情境
+
+`version=1`、`name`、固定 `baseUrl=https://play.g8land.com`、`viewports`、`steps`。省略 viewports 時使用 desktop1280（1280×800，is_mobile=false）與 phone390（390×844，is_mobile=true、has_touch=true）；兩者 `device_scale_factor=1`。情境可列自訂尺寸，但 scale 固定 1。
+
+每個 step 有唯一 `id`、`action`、選用 `timeout`（毫秒，預設 15000，上限 120000）、選用前置 `wait: {target, state}`。`target` 使用 `{selector: "CSS / Playwright selector"}` 或 `{text: "完整可見文字"}`，可加 `hasText` 過濾；多筆符合時取第一筆。文字／屬性／數值斷言會等待符合期待，逾時 FAIL。
+
+| action | 欄位與行為 |
+| --- | --- |
+| goto | `url`，固定 Player origin 內的路徑或網址；等到 domcontentloaded |
+| click | `target`，真實點擊 |
+| fill-secret | `target`、`secret=username或password`，值只由憑證檔提供 |
+| press | `target`、`key`，例如 Enter／Tab |
+| wait_for | `target`、`state=visible/hidden/attached/detached`，預設 visible |
+| assert_text | `target`、字串 `expected`；預設去除首尾空白後全等，`contains=true` 可含字串 |
+| assert_attr | `target`、`attr`、字串 `expected`，嚴格全等 |
+| assert_number | `target`、有限數字 `expected`、`compare=eq/gte/lte`；選填 `attr`，否則讀文字；空值與 NaN 失敗 |
+| eval_assert | `expression`，回傳嚴格布林 true；可讀 `identity.characterId` 與 DOM，遵守站台 CSP |
+| screenshot | 安全檔名 `name`；選填 `target` 先捲動至該元素，保存原生 viewport PNG |
+| navigate_tab | `target`、`more`；目標未顯示時先點更多，再點目標分頁 |
+
+`{include: "common/login.json"}` 與 `{include: "common/character-select.json"}` 展開共用步驟。include 路徑以情境所在目錄為根，只接受根內 JSON 陣列，拒絕循環及逃逸。情境屬須事先審核的可執行測試程式碼，`eval_assert` 只撰寫讀取斷言；情境檔不作不可信上傳入口。
+
+`scenarios/eris-theme.json` 執行：登入 → 選角 → 系統（手機經更多）→ 介面 → 艾莉絲 → 檢查 `uiTheme=heroine-eris` 與 radio `aria-checked=true` → 掛機分頁 → 再檢查主題並記錄 `uiThemeVariant`。本入口不呼叫管理員／GM API；網路攔截阻擋明示的 Admin、KRM、deployment、lease 路徑。新增情境時維持普通測試玩家操作範圍。
+
+### 輸出與限制
+
+每輪新目錄包含 `report.json`、`REPORT.md` 與 `<viewport>-<checkpoint>.png`。逐步欄位：viewport、id、action、PASS／FAIL、三位小數秒數、error、該步 console.error／pageerror、screenshots；失敗會保存 `<viewport>-FAIL-<step>.png`，截圖本身失敗時另記 screenshotError。步驟秒數涵蓋該步操作與截圖耗時。console errors 是觀察資料，獨立列出，步驟判定依動作／斷言結果。
+
+JSON 另含台灣時間、source HEAD、執行器檔案 SHA256、展開後情境 SHA256、唯讀准入身分、viewport 實際 innerWidth／innerHeight／devicePixelRatio、最終 uiTheme／uiThemeVariant。執行中狀態為 RUNNING；全部結束才產生最終 PASS。任一步 FAIL 退出碼 1；當前 viewport 停在失敗點，其餘 viewport 繼續，step 0 身分查核失敗則全部中止。輸入／輸出目錄錯誤同樣回傳非零退出碼。
+
+本工具驗證現場頁面提供的真實玩家路徑，不代表變更已部署、不取代 Native receipt／交易 readback，也不量測完整 p50／p95 或負載穩定性。登入與選角會建立正常玩家 session；直接 DB 操作維持 SELECT-only。
