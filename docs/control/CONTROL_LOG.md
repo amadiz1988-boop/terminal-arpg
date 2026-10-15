@@ -1,3 +1,8 @@
+## 2026-10-15T18:54:25.409+08:00 | G8L-271 | NOTE freeze violation: #166 MERGE START 12502c3d written during open G8L-171 switch-B DEPLOY START 853fd641
+- G8L-271: NOTE. #166 MERGE START 12502c3d was written 8 s after G8L-171 switch-B DEPLOY START 853fd641, and #166 was merged (main d8c38282) while main was frozen. 專案管家 takes responsibility. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:54:25.409+08:00.
+- Impact: switch-B only changes prod map-launcher.ps1 and is unrelated to main; no rollback needed.
+- Rule going forward: before any MERGE START, check for an open DEPLOY START and wait until its DEPLOY RESULT.
+
 ## 2026-10-15T18:53:49+08:00 | G8L-211 | START SSE push of state/supply/battle events to the browser (follow-up; new card blocked by Linear free-plan limit)
 - Claude Cli 管家; implementer claude-opus-5-5 effort=medium (hidden WMI, --strict-mcp-config, < NUL); review/tests claude-sonnet-5-5 effort=medium (fresh context). Start 2026-10-15T18:53:49+08:00.
 - Branch feat/G8L-211-state-sse from main d8c38282; dir E:\codex-task-data\g211sse. Decision by 專案管家 18:52: SSE on existing resultWake (UDP 127.0.0.1:39111), push /api/state changes + event feed; polling only as fallback when SSE is down; no shortened polling.
