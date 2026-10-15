@@ -1,3 +1,9 @@
+## 2026-10-15T12:57:25+08:00 MERGE START G8L-187 Native PR #29 (ghost-island-rathena) is_test self useskill + fixture_mail
+- Head 22473315 (feat/G8L-187-test-gm-skill-mail), base main e07d85f6. Commits 7310bdd + 2247331. Only is_test=1 accounts, own character only; no groups.yml / login.group_id change.
+- CI (local, native-build.lock): G232/G187 harness PASS, PA contract 175/0 FAIL, MSVC Release map-server PASS. Linux workflows and live char/SQL NOT_RUN.
+- Review: claude-opus-5-5 medium found 1M/3L (mail replay duplicate, etc.); fixed by claude-sonnet-5-5 medium in 2247331; fresh-context Sonnet delta review VERDICT: CLEAN.
+- Open PRs 10/10 after opening. Merges last, after the others. Waiting for 專案管家 to merge. No deploy. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T12:55:26+08:00 START G8L-203 phone paperdoll fractional 1.7x scale (user ruling 12:54)
 - Branch fix/G8L-203-mobile-1p7 off Web main 231cccad (terminal-arpg).
 - Phone 352x168 frame: fractional scale 1.7x (fallback 1.6, then 1.5, largest that fits with the shadow reserved), character never cropped, shadow anchored under the feet, image-rendering: pixelated. Desktop keeps the integer logic (2x in 188x248).
