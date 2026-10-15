@@ -46,6 +46,7 @@ test('offline browser: probe measures SSE state change to DOM/paint under produc
     const poll = {};
     await executeStep(page, { action: 'latency_probe', stream: 'events_poll', target: { selector: '#hpText' }, samples: 3, timeout: 10000 }, { row: poll, identity: {} });
     assert.ok(poll.latency.completed >= 3 && poll.latency.stateChangeToScreen.count >= 3);
+    assert.ok(poll.latency.probeParseMs.count >= 1, 'text() path sample carries its parse cost');
     await page.evaluate(() => clearInterval(globalThis.pollTimer));
     const short = {};
     await assert.rejects(executeStep(page, { action: 'latency_probe', stream: 'state_poll', target: { selector: '#log' }, samples: 1, timeout: 300 }, { row: short, identity: {} }), /LATENCY_SAMPLES_SHORT/);

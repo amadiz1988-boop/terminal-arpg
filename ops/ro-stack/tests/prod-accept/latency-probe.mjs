@@ -1,7 +1,6 @@
 // G8L-211: "state change -> screen update" latency probe for the production Player path.
-// Read-only and passive: adds one listener to EventSource and reads a clone of polling
-// responses. Sends no requests, stores no cookies/bodies; records only timings.
-export const LATENCY_STREAMS = { combat_delta: 'sse', state: 'sse', events_poll: '/api/events', state_poll: '/api/state' };
+// Read-only and passive: observes app.js's own parse of polling responses. Sends no requests, stores no cookies/bodies; records only timings.
+export const LATENCY_STREAMS = { events_poll: '/api/events', state_poll: '/api/state' };
 
 // Runs in the page before app.js (context.addInitScript). Per delivery it records:
 // server = newest server-side state timestamp carried by the payload (same host clock as the
@@ -58,19 +57,8 @@ export function latencyInitScript() {
     const r = { stream: kind, server, recv, changed: false, expect };
     probe.records.push(r); pending.push(r);
     setTimeout(() => { const i = pending.indexOf(r); if (i >= 0) { pending.splice(i, 1); r.dom = null; r.paint = null; r.timedOut = true; } }, armed.domWaitMs ?? 3000);
+    return r;
   };
-  const NativeEventSource = globalThis.EventSource;
-  if (typeof NativeEventSource === 'function') {
-    globalThis.EventSource = class ProbedEventSource extends NativeEventSource {
-      constructor(...args) {
-        super(...args);
-        for (const type of ['combat_delta', 'state']) this.addEventListener(type, event => {
-          let data = null; try { data = JSON.parse(event.data); } catch {}
-          capture(type, data);
-        });
-      }
-    };
-  }
   const nativeFetch = globalThis.fetch;
   if (typeof nativeFetch === 'function') {
     const polls = { '/api/events': 'events_poll', '/api/state': 'state_poll' };
