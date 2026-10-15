@@ -1,3 +1,7 @@
+## 2026-10-16T00:54:53.906+08:00 | G8L-112 | START rv-187 independent review Web #187 91ea3958
+
+G8L-112: START rv-187。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，read-only，隱藏視窗，獨立審查 Web #187 head 91ea3958。只審不改，不 merge、不 push。 Time: 2026-10-16T00:54:53.906+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:54:44.249+08:00 | G8L-112 | RESULT remerge-187 91ea3958 aligned
 
 G8L-112: RESULT remerge-187。g257-remerge-187 HEAD 91ea3958 已與 origin/fix/G8L-112-admission-test 一致（遠端已是 91ea3958，無需再 push，故未寫 PUSH START、未 push）。內容：2bcd3e83 合併 origin/main 並更新驗收程式釘選；91ea3958 修 187-F1（--native-root 空值 exit 1）、187-F2（Native 未跑時 SKIP 摘要）、187-G1（g178-draw desktop/phone 情境逐位元組複製）。main 已超前 14 個 commit，merge-tree 無衝突。下一步 Codex 獨立審查；CLEAN 前不 merge。 Time: 2026-10-16T00:54:44.249+08:00 (Asia/Taipei)。
