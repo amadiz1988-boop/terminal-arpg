@@ -1,3 +1,7 @@
+## 2026-10-16 06:52:56 (UTC+8) G8L-257 DEPLOY RESULT item1 PASS persistent_agent_commands.json (Native main e92d0c69, 66 cmds) + map restart
+
+06:48:27 prod conf 24DD3C88 -> 138F40DC (whole file; backup E:\codex-task-data\deploys\G8L257-pa-contract\backup). The detached worker (pid 34292) hung after the copy and never launched restart-map (no child process, CPU idle); left running, not killed. Ran restart-map.ps1 -Action restart detached directly at 06:51:37: ready=true, recovery NOT_NEEDED, old map 1836 -> new 19060, char_connected, offline ~9 s. UDP39110 owner=19060 (map). /api/health 200. Snapshot by char_id (SELECT only): 41/41 SERVER_AGENT+ACTIVE. 150103/150104 recovered on map startup (Native #53 auto-recovery with the 23-char names) at 06:51:55: SERVER_AGENT/ACTIVE/PERSISTENT_IDLE, no error. Stuck command 2c122025 polled -> REJECTED invalid_transition (as expected; not resent). Next: item2 auction private assets.
+
 ## 2026-10-16 06:46:49 (UTC+8) G8L-257 PUSH START fix/G8L-257-recover-mixed-quarantine (專案管家 06:44 (a))
 
 admin-quarantine-recovery.mjs: also admit ownership QUARANTINED + runtime ACTIVE + offline (precondition and INSERT guard runtime_state IN ('QUARANTINED','ACTIVE') AND c.online=0). This matches Native persistent_agent_state.cpp, which already recovers that mix. Every other mix stays NOT_QUARANTINED, including the online mix. Tests: test-admin-quarantine-recovery 14/14 (2 new: accepted mix + 5 rejected mixes), test-developer-admin-action 8/8, diff --check pass. Push to the new branch only; then a PR.
