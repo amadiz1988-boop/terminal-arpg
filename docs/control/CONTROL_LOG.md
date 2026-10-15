@@ -1,3 +1,9 @@
+## 2026-10-15T13:13:18+08:00 START G8L-197 g197-supply-fix-run relaunch (專案管家 13:12)
+- A (before G8L-211 deploy, flag only): single-item deploy so the CanonicalDashboard scheduled task carries the supply flag (prefer dashboard-service.ps1, else add PA_NATIVE_SUPPLY_POLICY_ENABLED to the task). Verify with 150111 that teleport is no longer blocked by SUPPLY_POLICY_UNAVAILABLE, then rerun the full World Tree test. Restarts staggered: A, then g211, then g231/gacha.
+- B: close 12:45/12:50 spec gaps by restoring the original flow (weight 80% into supply_required, manual supply stores to storage, end of animation -> AFK page + 已到達 popup, refusal -> no animation + top-right error, immediate fallback on rejection without waiting for timeout).
+- PR #132: normal push of local b19d5089 (no force), fix CHANGES_REQUIRED + B in the same PR, fresh review to CLEAN, stop at READY_TO_MERGE. Acceptance with 150111: supply needed / not needed / server refusal, with screenshots.
+- v162 sol ultra, serena off, hidden. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T13:12:37+08:00 MERGE START G8L-231 Web PR #133 (terminal-arpg) restart perf
 - Head a23ea941637f8c28cc6db439333b9e99006e4e8f (fix/G8L-231-restart-perf), verified via GitHub connector; local git merge-tree against Web main e247ac0d is clean (exit 0, tree e2d38c63). GitHub mergeable was still "unknown" (recomputing) at write time.
 - Web PR #120 (G8L-211, head d4802776) NOT started: conflicts with main in docs/debugging/debug-tool-registry.json (main side c0eac2a G8L-255 #131 vs PR 3c47c9a/a2beaf0); needs a merge of main into the PR branch first.
