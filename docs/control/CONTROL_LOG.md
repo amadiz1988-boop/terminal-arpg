@@ -1,3 +1,19 @@
+## 2026-10-15T17:45:42.1129326+08:00 | G8L-271 | INTEGRATION PUSHED / CI BLOCKED
+- Linear 任務：G8L-271。run：g271-integrate-run。作者 model=gpt-6.1-sol effort=ultra；審查與紀錄 claude-sonnet-5-5 effort=medium（全新隱藏 Claude Code CLI）。
+- 工作內容：PR #166 併入最新 main 48068561bc5a0ace2260243aa48f04d241bf26d8（G273 已合併），做一般 merge，無 rebase，無 force。
+- 分支與 commit：fix/G8L-271-pets-off，head fad39f194b7ff545366f8741897fcd483a988e88，tree ff48c76e09e3e4b641c83be4b35c66358c3974fa，parents e0443ea762f315f41c7fbfd51670220fedd0410c 與 48068561bc5a0ace2260243aa48f04d241bf26d8。
+- 推送：一般 push 成功，ls-remote 與本機一致。未 push main，未合併 PR。
+- GitHub：PR #166 open，merged=false，mergeable=true，mergeable_state=unstable，對 main 16 檔 +300/-17。
+- 本輪三處最小修正：G95 app SHA256 pin 更新為 89576c75…49d53；IA 測試 parser 允許額外屬性；runtime import 清單只加入 pet-feature。
+- 測試（最終 tree）：寵物未設旗標 5/5，旗標=1 5/5，首次載入 6/6，契約群組 15/15（排除已知基準 emotion），結構預算 PASS。main 回歸 114 通過 1 失敗（Native source parser），KRM 子集 24 通過 1 失敗（4 個基準 import）。
+- 審查：最終審查 CLEAN，僅限原始碼，session 54468137-b922-44c9-a117-f6c42f9b3103，釘住 tree ff48c76e，與提交 tree 相同。更早一輪 NOT_CLEAN 的 F1 已 FIX_MINIMAL 並重審。
+- CI 阻擋：本地 CI FAIL。當前 main 同樣重現 player-tooling 2 失敗、emotion CRLF 斷言失敗、KRM 4 個閉包 import 失敗，以及 Native NATIVE_KIND_EXTRACTION_INCOMPLETE。這些屬 main 與外部問題，NO_FIX，交管家追蹤。完整 CI 未在最終 tree 重跑。
+- 部署：未部署。未重啟，未碰 DB，未寫 Production。live Browser 與 Player 驗收未執行，Production UX NOT_MEASURED。
+- 殘留：未追蹤檔 scripts/__pycache__/local_ingest_policy.cpython-311.pyc，清理被工具安全政策拒絕，未提交。進行中專案分支數 NOT_CONFIRMED。
+- 下一步：manager 判定 CI 失敗歸屬並確認最終 tree 檢查，再依規定先推 MERGE START 並同步 Linear，才能合併。
+- 待決策：main 與外部失敗的 owning card 為 UNKNOWN。READY_FOR_MANAGER_MERGE = NO。
+- 本筆日誌文字產生時尚未推送，也尚未留言 Linear。日誌 SHA 與同步結果待實際完成後在對話回報。
+
 ## 2026-10-15T17:42:31.484+08:00 | G8L-105 | RESULT_RESTAGE
 結果 READY_TO_SWAP NO。分支 chore/G8L-105-stage（本地），source local commit 83897a03，無 push/PR，無 deploy/restart/production write。
 作者 gpt-6.1-sol ultra；fresh review claude-sonnet-5-5 medium，session a4540d67-c846-4b88-82c1-205ae848a062，overall FINDINGS、code CLEAN（限已 staged 範圍）、package NOT_READY；F4/F5/F6 為作者補證，無第二次 review。
