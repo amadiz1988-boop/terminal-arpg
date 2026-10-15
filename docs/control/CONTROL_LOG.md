@@ -1,3 +1,7 @@
+## 2026-10-16T04:05:22.6044027+08:00 | G8L-211 | PUSH START notify-web fix9 S1/S2 2969ef9e
+
+G8L-211: PUSH START feat/G8L-211-notify-web 84a82b2c -> c23906d8 (S1 fallback id 不洩漏到 flag-off legacy) -> 2969ef9e (S2 舊 events/live 回應不還原較舊位置)，各一 commit，claude-sonnet-5-5 medium。notify 156/156、vitest 305/305、lint 0。fast-forward，不 force。
+
 ## 2026-10-16T04:05:08.259+08:00 | G8L-211 | DEPLOY RESULT PR203-resolver
 
 G8L-211: DEPLOY RESULT PR203-resolver。ro-asset-resolver.mjs 已換成 main b62a383f 版（hash e24b9343 已確認）。restart-dashboard.ps1：04:04:40 開始，舊 pid 3048 正常結束，新 pid 44716 04:04:42 起來，優先序 Normal，停機約 2 s（腳本總共 12.8 s，<1 分鐘）。本機和公開 /api/health 都是 200，event loop lag p95 45.3 ms。#202 的 dashboard.mjs 03:43 已上線（DASH202，clog 1971c72f），hash 和 main 一樣，沒有再換。接下來跑基準量測。Time: 2026-10-16T04:05:08.259+08:00 (Asia/Taipei)
