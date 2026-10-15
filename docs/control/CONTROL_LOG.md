@@ -1,3 +1,7 @@
+## 2026-10-15T15:27:24+08:00 START G8L-251 Native 公會聊天跨 map-server 送達（專案管家 15:2x 追加）
+- 目標：social_guild 送達整個公會（含其他 map-server 的在線成員），走原版 rAthena char-server／inter 公會路徑（intif_guild_message → char-server → 各 map guild_recv_message），不只同 map。回條 recipients 要反映跨伺服器實際範圍或明確標示僅本地可證。Web 需要時再跟（#148 不動）。
+- 分支 feat/G8L-251-guild-cross-map（off Native main 5e00ddb，E:\codex-task-data\g186-all\g251\nwt）。設計＋實作 claude-opus-5-5 medium（架構）；複審 claude-sonnet-5-5 medium fresh-context；完整 Release x64 build（native-build.ps1）＋離線契約測試。旗標維持關閉。CLEAN 後開 PR（<10）並寫 MERGE START。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T15:27:20+08:00 DEPLOY START G8L-258 G8L258-onboard-autoenter-20261015-A：#152 enterGame 單項（只換 app.js，不重啟）
 - 前置：control-log 無進行中 DEPLOY START／RESTART-LOCK（14:22:33 G211 那筆已更正為前置準備、未換檔）。
 - 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\dashboard\app.js。原因：創角成功後 enter(null,true) → enterGame()，一般登入仍停選角。載入方式：純前端瀏覽器檔，dashboard（PID 45668，:8788）以 Cache-Control: no-store 送出，不需重啟。docs、debug registry、package.json、測試檔不屬正式執行，不部署。
