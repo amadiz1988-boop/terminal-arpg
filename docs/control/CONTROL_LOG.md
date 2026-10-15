@@ -1,3 +1,11 @@
+## 2026-10-15T17:12:05+08:00 | G8L-274 | CARD OPEN 確認蝴蝶翅膀與世界樹『回世界樹』兩條路徑行為一致
+- 來源：使用者 2026-10-15 17:10 定案（經專案管家轉達），取代「蝴蝶翅膀是 bug」前一則指示。
+- Linear：https://linear.app/g8land/issue/G8L-274/確認蝴蝶翅膀與世界樹回世界樹兩條路徑行為一致 （Backlog）
+- 定案：蝴蝶翅膀不是 bug；與世界樹「回世界樹」同一功能——回到世界樹就待機、不走回原地圖。驗收：回世界樹後停止掛機、狀態顯示待機中、兩路徑行為一致；若已一致只記錄結果。
+- 觀測（17:00 BEFORE 量測）：jtwk1630a/b（cid 150119/150120）用蝴蝶翅膀後停在 g8l_hub，controller 仍報 AUTO_FARM target prt_fild08。
+- 任務：讀正式機現行程式與歷史確認一致性；DEPLOY（若需要）排在 G8L-112 之後。
+- 本筆：Grok Bot executor bookkeeping only；未碰正式機、未部署。model=claude-sonnet-5-5 effort=medium。
+
 ## 2026-10-15T17:09:31+08:00 | G8L-269 | MERGE RESULT Web #168 (merged by 專案管家)
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/168 已於 2026-10-15 17:08:50 +08:00 合併為 d389743fabaf40bced08cbcf6ef2858f3eb54796（已用 GitHub connector 確認 merged=true，head d2a5d686）。hosted CI 依規則略過。收尾 MERGE START 4858ee5d。尚未部署。
 
