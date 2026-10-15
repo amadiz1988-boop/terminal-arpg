@@ -1,3 +1,7 @@
+## 2026-10-15T22:24:40.700+08:00 | G8L-271 | PLAN 22:21 中控裁示（狀態回退、驗收規則、拍賣順序、dashboard 崩潰子項）
+
+G8L-271: PLAN 依專案管家 22:21 裁示，不開新卡。(1) dashboard 崩潰（DB pool 滿、reconcileDeferredFarmRestores 計時器未接錯、崩潰不自動重啟）列為 G8L-271 子項，高優先：接住錯誤、調整 pool 佇列、崩潰後自動重啟；驗收＝模擬 pool 滿載程序不退出＋模擬程序結束 1 分鐘內自動回來。作者 gpt-6.1-sol ultra（v162 Codex），審查 claude-sonnet-5-5 medium；開窗前另寫 START。目前 9 個 Codex 視窗執行中（上限 7），待空出名額才開窗。(2) G8L-184 正式驗收入口 23:15 前完成；之前驗收以瀏覽器走真實玩家路徑，結果註明「正式工具待補」。(3) G8L-203、G8L-271、G8L-112、G8L-105 由 Done 改回 In Progress，正式機以測試工具驗收 PASS 後才可再標 Done。G8L-203 紙娃娃與 G8L-201 彈窗排單項部署，誰先準備好誰先上。(4) 拍賣順序：Native #42 併入 Native combo 版本部署，同時設好素材與 G8L_AUCTION_ASSET_ROOT → Web #179 → 正式機端到端完整驗收。(5) G8L-271 寵物玩家畫面驗收補交中（/workspace/g271-accept 不存在，需重做）。Full timestamp 2026-10-15T22:24:40.700+08:00 (Asia/Taipei)。
+
 ## 2026-10-15T22:24:54.2150815+08:00 | G8L-274 | PUSH START 274-C own PR creation
 
 G8L-274: PUSH START 274-C PR creation. Own Web branch fix/G8L-274-C-supply-status; exact head de90887c0b6f04e986f65cf928e2b64a928242ee; target main 05ecaef9de81d7b64a579ab34f9ec49bdd9c6953. Full Taipei time 2026-10-15T22:24:54.2150815+08:00. Normal product push succeeded; git ls-remote verified this exact head. Pre-push clog1033cf82 and identical Linear abaac826-abf7-45b6-9508-ba769ed7332d both completed before the push. PR has not been created.
