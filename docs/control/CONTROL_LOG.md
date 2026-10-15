@@ -1,3 +1,13 @@
+## 2026-10-15 10:44 +08:00 | G8L-211 | START fallback polling 大於 500ms 修正
+
+model=gpt-6.1-sol effort=ultra；cli-0.162.1，依派工標示；執行者：Codex Cli 管家 → astra-poll500-run。
+已讀 G8L-211 全文與 24 則留言、Web #110 及兩 repo 舊 astra 分支。#19/#98 已合併，遠端同名 feat 分支均不存在；舊目標 <=500ms 由本次 10:39 明文 >500ms 要求取代。Web main=75e17d4dbb116131b025251a21f8e8a9d24e32e9，Native main=1269709d209d5da3f210ae4f81c962d370cf2bf6。
+Native src/map/persistent_agent_wake.hpp:16-18 為 min(configured,400)，實際預設 400ms；啟動 persistent_agent.cpp:16535、斷線及正常重排 persistent_agent_authority_read.inc:136/:290 都使用此 helper。Web stat-command-queue.mjs:3/:5 預設及下限 200ms，dashboard.mjs:9973 wrapper 亦傳 200ms。main 尚未符合。
+範圍卡：正確性；最小調整 Native 與 Web fallback 至 1000ms 下限，沿用 Native 原設定預設 1000ms，保留通知提早喚醒、權威讀回、CAS、12秒等待及較長設定。此數值屬 fallback 工程排程，無遊戲內容／費用／成長改動。預估兩 repo 合計 8 至 10 檔、200 行內，包含直接相依 harness、量測腳本及現有說明更新。
+兩 repo 均從上述最新 origin/main 開 fix/G8L-211-fallback-poll-floor。本機完整 CI 對 main，Native 編譯先 CreateNew 排他取得 E:/codex-task-data/native-build.lock，MSBuild /m:2 /p:CL_MPCount=2。完成後開配對 PR，由 fresh-context reviewer 對 exact head 獨立複審；CLEAN 後先雙處 MERGE START，再停 READY_TO_MERGE，由專案管家連接器合併。本執行者禁止任何合併、main／force push、部署、正式環境／DB／連接埠／exe／排程／設定、sentinel 及 PR #104 操作，不接其他指定禁止卡片。
+source／build／CI 僅 E:/codex-task-data/astra-poll500-run，RESULT.md 寫回原派工資料夾。使用獨立 clone，沒有新 git worktree；不改其他 run。容量 preflight PASS，保守 12GiB 計畫有 NEW_BYTES_LIMIT 警告，free=387603808256、remaining=374718906368 bytes，保留空間足夠，編譯完成依精確清單清本 run compiler intermediates。
+此 START 僅 control-log 最上方新增，舊紀錄 bytes 完整保留；先一般 push 與遠端讀回，再立即同文 Linear 留言並核對，兩處完成後才能推產品新 head。測試、產品 commit／push、PR 及複審目前尚未執行。結果不確定／失敗置於 RESULT.md 首行，source／fixture／hosted／live／Production 分列。
+
 ## 2026-10-15 10:43:43 UTC+8 | G8L-231 | g231-downtime-run START map 換 exe 停機缺口盤點與最小修正
 
 model=gpt-6.1-sol effort=ultra；執行者：Codex Cli 管家 → g231-downtime-run。依本 run launch-v162.ps1 核對 CLI 0.162.1 與 model/effort，服務端模型未另量測。
