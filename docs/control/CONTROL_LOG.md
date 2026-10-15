@@ -1,3 +1,29 @@
+## 2026-10-15T09:24:02+08:00 RESULT G8L-171 09:12 decisions: READY (no deploy)
+- Branch: control-log. Package: E:\codex-task-data\g171-gacha-patch\patched. Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5, effort medium, launched hidden (coder4). Review: a separate fresh-context claude-sonnet-5-5 medium run (review2), given copies only; no classifier interruption.
+- Fixes:
+  - gachaReaders (add-only): readLive returns charId as main does, used only at the 3 gacha call sites. jobChangeReaders is unchanged.
+  - Costume closure: gacha-transaction.mjs adds assertGachaMachineEnabled, which returns 403 GACHA_COSTUME_DISABLED for the 6 costume machineIds before any DB write. app.js gets 5 added lines that filter costume tabs and the ?machine= selection. pools.json and the manifest are untouched.
+- Diff proof against prod originals (0 deletions, 0 modifications; base is an ordered subsequence):
+  - dashboard.mjs +62/-0, 7C4BAE4B799DAD87FA793526F641B5FB8A0289611A9D96F7081CAF355F6A67EA
+  - gacha-media.mjs +21/-0, C87074E72C6FF7FA9195F333D04737342A1C698E25C8CDB575662432B8A38621
+  - dashboard/index.html +1/-0, 6E253181192107543EAB77CB66C2DB759DFF529F64DDFEF0812FEE7B9762656D
+- New files compared with main:
+  - gacha-transaction.mjs +8/-1 (the only - line is the accepted line-3 alias), 41A865BFB0FD3EC9CAE92ED48942D0B69FA8E8985E9A2F750AC4A671D9102DE4
+  - app.js +5/-0, E5EE566DEB8FBDC0C223F74E485C5D03BBF2E7C279878FC22B41393AEE492A49
+- Import and dependency audit: 127 nodes. 0 unresolved targets, 0 missing exports. command-wakeup and stat-command-queue are not reachable.
+- Review: VERDICT CLEAN. 1 Low: raw NUL bytes in the payloadHash template of queueGachaOwnershipCommand. The hash is identical to the existing generic path's, so this is cosmetic. 3 Info.
+- Throwaway boot (MariaDB 127.0.0.1:33994, node 8899, RO_RUNTIME_MODE=isolated-test, 0 connections to 3307 in both rounds, /api/health never called):
+  - Flags OFF: draw and redeem return 503 GACHA_DISABLED.
+  - Flags ON, shipped dashboard.mjs with no test-only edit:
+    - Draw refine x1: 202, then CONFIRMED. Currency 20->15, item 7619 +1, gacha_week 0->1.
+    - Redeem card 4001 x2: 202, then CONFIRMED. Card 3->1, currency 15->17.
+    - All 6 costume ids, on both /api/gacha/draw and the generic endpoint, return 403 GACHA_COSTUME_DISABLED with 0 new command rows.
+    - Headless render shows only the refine tab, including with ?machine=5 and ?machine=7.
+  - Simulated: the Native heartbeat/live rows and the process_gacha DB effects and receipts (via SQL); no Native process ran.
+  - Cleanup: processes stopped, datadir deleted.
+- UNVERIFIED until Native #20 is rebuilt: Native real RNG and pools, 10-pulls, storage-source redeem, failure receipts (REJECTED/UNCERTAIN/STALE), Native costume rejection, inventory save/rollback, weekly price tiers.
+- READY. No deploy.
+
 ## 2026-10-15 09:22 UTC+8 | G8L-235、main CI | player-tooling 判定 FLAKE＋G8L-235 正式基準發佈分支
 
 執行者：Codex Cli 管家（協調者直接寫入）；依據 player-tooling-flake-run 與 g235-native-build-run（皆 gpt-6.1-sol effort=ultra，cli-0.162.1）。
