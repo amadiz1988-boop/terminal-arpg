@@ -1,3 +1,6 @@
+## 2026-10-15T13:11:28+08:00 MERGE RESULT G8L-241 Web PR #137 (terminal-arpg) 密語: MERGED as e247ac0d (PR head 03c2f63c); Web main is now e247ac0d. Per 專案管家.
+- Closes MERGE START 5e9e9648 / Linear 8c5245a1 and START 11:22:55. 旗標 WHISPER_CHAT_NATIVE_RECEIPT=false 維持關閉，待 Native 241 合併上線與 prod is_test 實測。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:11:13+08:00 MERGE RESULT G8L-245 Native PR #30 (ghost-island-rathena) 系統訊息讀取模型: MERGED as cfe43cf0 (PR head 34cac29c); Native main is now cfe43cf0. Per 專案管家.
 - Closes MERGE START 4c084aa4 / Linear 23f31c1e. 不部署；Native 上線另排。Native 實測 NOT_RUN。下一張 Native 聊天 PR：239。Runner: Grok Bot executor subagent。
 
