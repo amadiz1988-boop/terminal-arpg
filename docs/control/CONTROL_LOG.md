@@ -1,3 +1,7 @@
+## 2026-10-15T16:25:16+08:00 START G8L-269 艾莉絲主題掛機背景研究（只研究）
+- 專案管家核准開新卡。範圍：查正式機自己的 ui-theme.css／game-glass.css 中 heroine-eris 主題圖的定位、裁切、不透明度、遮罩與其 git 歷史；提出 2–3 個方案，各附手機 390×844（行動模擬）與桌機 1280×800 改前／改後截圖，存 box /workspace/alice-theme/ 並附 README.md 與 CSS diff。
+- 不改程式、不開 PR、不部署；正式機靜態檔唯讀複製到 E:\codex-task-data\alice-theme\stage，本機改 CSS 截圖；不碰 DB。使用者選定方案前不動任何東西。執行：Grok Bot executor subagent。
+
 ## 2026-10-15T16:25:14+08:00 | G8L-236 | MERGE RESULT PR #146 MERGED 428e1452
 補記（不改舊條目）：對應 2026-10-15 14:35:51 MERGE START「PR 146 正式掉率執行路徑」。GitHub connector 驗證：PR #146（fix/G8L-236-runtime-drop-rates）merged=true，merge commit 428e1452，合併時間 2026-10-15 14:46:42 +08:00。專案管家指示補記。
 
