@@ -1,3 +1,7 @@
+## 2026-10-16T04:04:09.397+08:00 | G8L-211 | DEPLOY START PR203-resolver (ro-asset-resolver.mjs)
+
+G8L-211: DEPLOY START PR203-resolver（專案管家 03:58 核准）。只換一個檔：ro-asset-resolver.mjs，用 main b62a383f 的整檔（blob e24b9343）。原檔備份在 E:\codex-task-data\deploys\G8L211-pr203-resolver-20261016\prev。用 restart-dashboard.ps1 重啟。150111 的瀏覽器測試已經停了（g257-retest 有 EXITED.txt，pid 33048 已結束）。#202 的 dashboard.mjs 在 03:43 DASH202 時就已經上線（hash 和 main 一樣），不用再換。dashboard-db.mjs 保留 prev 換回的版本。Time: 2026-10-16T04:04:09.397+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:57:47.843+08:00 | G8L-257 | DEPLOY RESULT G8L257-gacha201-20261016-035507 PR #201 static 4 files live
 
 G8L-257: DEPLOY RESULT G8L257-gacha201-20261016-035507（DEPLOY START cf335540）：4 靜態檔自 main 81381398 整檔上線（不重啟）。雜湊（SHA256 前 8）prod＝local:8788＝https://play.g8land.com＝main：app.js AED137DB；poc/gacha-v1/app.js 8E4D41FE；poc/gacha-v1/styles.css E249EAA2；world-tree-return.mjs CD98DDC1。備份 E:\codex-task-data\deploys\G8L257-gacha201-20261016-035507\prev。部署時 prod 已與 main 同雜湊（idempotent overwrite）。未部署 #202 dashboard.mjs、未重啟。Time: 2026-10-16T03:57:47.843+08:00 (Asia/Taipei)
