@@ -1,3 +1,6 @@
+## 2026-10-15T14:55:30+08:00 MERGE RESULT G8L-197 Web PR #145 (terminal-arpg) OAuth 303 規格: MERGED as 2f682e09; Web main is now 2f682e09 or later. Per 專案管家 14:54.
+- Closes 重寫的 MERGE START（取代撤回的 e646fedb）。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T14:55:22+08:00 NOTE G8L-211 換檔方式更正：#120 diff 當 patch 套到正式機 7 檔（專案管家 14:54，取代 c6bc62f7 的「內容與 9a3ab644 一致」）
 - 不換整個 9a3ab644 檔（會丟正式機 8 個 import 和 g197 A 需要的環境變數）；把 #120 diff 當 patch 套到正式機現有的 7 個檔，只動這 7 檔。
 - 換之前只備份這 7 檔，先寫 DEPLOY START；換完 dashboard-service.ps1 start 重啟，在實際行程上核對必要環境變數名稱。仍排在 258 之後、用空窗。
