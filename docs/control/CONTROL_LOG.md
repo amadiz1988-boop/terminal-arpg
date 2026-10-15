@@ -1,3 +1,8 @@
+## 2026-10-15T21:39:05.0367839+08:00 | G8L-211 | START g176-conflict-run Web PR #176 main-merge conflict fix
+- G8L-211: START g176-conflict-run (211-LOG). Web PR #176 branch fix/G8L-211-log-confirm-order head 7be4244c conflicts with main 05ecaef9 (only docs/CURRENT_STATUS.md per merge-tree). Resolve by normal merge commit of origin/main INTO the branch; no rebase, no force push, no push to main. Keep behavior; rerun affected tests + Web suite + lint; then fresh claude-sonnet-5-5 medium review must be CLEAN. PUSH START before normal push to PR branch. No Web gacha files, no deploy/restart/DB write.
+- Model: claude-sonnet-5-5 effort=medium via Claude Code CLI claude.exe; hidden Win32_Process. Start time: 2026-10-15T21:39:05.0367839+08:00 (Asia/Taipei).
+- Run: C:\Users\Administrator\.codex\worktrees\g176-conflict-run ; repo E:/codex-task-data/g211-log-confirm-order/repo
+
 ## 2026-10-15T21:37:52.854+08:00 | G8L-105 | MERGE RESULT Native PR #43 MERGED 93a21ec1
 - G8L-105: MERGE RESULT. Closes MERGE START clog 2fa93af5 (21:36:20.804). Native PR #43 head 2eb6991f merged by 專案管家 at 21:36; main = 93a21ec1421c44040f8147cd5d7f234a6ab3006d. Runner: Grok Bot executor (Codex Cli 管家). Full timestamp 2026-10-15T21:37:52.854+08:00.
 - No deploy: Native, goes into combo build only (no standalone deploy). Next MERGE START: Native #44.
