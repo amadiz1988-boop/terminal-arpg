@@ -1,3 +1,8 @@
+## 2026-10-15T18:50:49.195+08:00 | G8L-261 | START g261-stage2-run: continue staging beginner growth-box from g261-stage-run with gunslinger 60002 ruling (專案管家 18:32/18:48: unlock at 2nd job like other jobs, shop-sold gunslinger weapons only); recheck post-171 prod hashes; fresh Sonnet review; stop at READY_TO_SWAP. No prod writes. Deploy order after G8L-263.
+- Run: g261-stage2-run PID 51716 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g261-stage2-run. Never Start-Process.
+- Author model=gpt-6.1-sol effort=ultra (Codex CLI 0.162.1); review model=claude-sonnet-5-5 effort=medium. Started 2026-10-15T18:50:49.195+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:50:36.872+08:00 | G8L-112 | START g-zeny-idle-investigate3-run (relaunch of g-zeny-idle-investigate2-run, read-only, 專案管家 18:48): source of test chars Zeny change (char 150119 17:45-18:05) and why persistent_life_event has no AFK/supply events after 14:29 today. MariaDB root SELECT only with time-range filters via run-folder wrapper root-select.ps1 (rejects non-SELECT); no secrets.json; no writes.
 - Run: g-zeny-idle-investigate3-run PID 47512 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate3-run. Never Start-Process.
 - Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); --add-dir prod ro-stack + g255-backup-1045-run (read); Bash allowed only for root-select.ps1. Started 2026-10-15T18:50:36.872+08:00.
