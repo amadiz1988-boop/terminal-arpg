@@ -1,3 +1,11 @@
+## 2026-10-15 14:09:19 +08:00 | G8L-236 | 更新 main 與 PR 141 複審 START
+
+- 依本資料夾 DECISIONS.md 最新 14:06 指示，延續 feat/G8L-236-item-drop-rates-main／PR #141；目前 head=3f72f3434889da20c3efcdc57c8160bc5d11f9d4。將 fetch 最新 main（至少 2d5b2f4b）並無衝突 merge；若有衝突立即停報。
+- 更新後跑本機 gate、核對六個正式原檔與 Git blob SHA，另筆 PUSH START 後一般 push；fresh context 複審至 CLEAN，確認 mergeable 後新增 MERGE START，再停止等待專案管家合併。
+- 使用者定案不用線上 CI（依 DECISIONS.md 14:06），hosted CI 結果不擋；本機 gate 仍執行。產品 merge commit／push 尚未執行。
+- model=gpt-6.1-sol effort=ultra（本窗設定依 DECISIONS.md 13:58 管家紀錄）；fresh reviewer 依專案要求 Opus 5.5 medium，另記實際 agent 設定。
+- 不部署、不合併 PR、不 push main、不 force push；Production 與 DB 唯讀；機密不輸出；不終止他人或 git 程序；所有操作無可見新視窗。control-log 僅用指定 clog-lf.ps1 最上方新增。
+
 ## 2026-10-15 14:07:27 | G8L-197 | RESULT OAuth 啟動已恢復，完整登入驗收 BLOCKED
 
 owner=oauth-login-diag-run。A 於 14:06:45 回件：G8L197-dashboard-launch-20261015-A 已上線。本線獨立核對 PID 45668 的六個 GOOGLE_*/DISCORD_* 名稱全在；正式及 loopback 兩入口由 503 恢復為 303 到正確供應商，兩個 callback 目標比對通過；精確 302 仍未滿足。#128 影響首次 OAuth 建帳限流，未導致入口 oauth_not_configured；#135 只拆聊天且未進目前正式載入鏈。來源 fixture 15 PASS／1 FAIL（舊 SQL 字串斷言），未修產品。before/after-A 補證 fresh-context review 均 CLEAN。完整 Google／Discord 測試身分登入與截圖 BLOCKED，缺可用隱藏 Browser 與安全測試 session；READY=NO，DONE=NO。
