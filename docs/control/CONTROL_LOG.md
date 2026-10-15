@@ -1,3 +1,7 @@
+## 2026-10-15T18:53:49+08:00 | G8L-211 | START SSE push of state/supply/battle events to the browser (follow-up; new card blocked by Linear free-plan limit)
+- Claude Cli 管家; implementer claude-opus-5-5 effort=medium (hidden WMI, --strict-mcp-config, < NUL); review/tests claude-sonnet-5-5 effort=medium (fresh context). Start 2026-10-15T18:53:49+08:00.
+- Branch feat/G8L-211-state-sse from main d8c38282; dir E:\codex-task-data\g211sse. Decision by 專案管家 18:52: SSE on existing resultWake (UDP 127.0.0.1:39111), push /api/state changes + event feed; polling only as fallback when SSE is down; no shortened polling.
+
 ## 2026-10-15T18:53:12.457+08:00 | G8L-112 | NOTE CARD OPEN 30a15d10 blocked: Linear free issue limit (HTTP 400), no card created, window not launched
 - G8L-112: NOTE. Linear save_issue returned 400 "exceeded the free issue limit" (requestId a4ae47268ea4064a) at 2026-10-15T18:53:12.457+08:00. No defect card exists; g<card>-auction-native-run NOT launched. Waiting for 專案管家 decision (free a slot via archive, or track under G8L-112). Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium.
 
