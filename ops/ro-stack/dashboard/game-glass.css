@@ -146,7 +146,7 @@ body:has(#game:not(.hidden)) {
   background-color: transparent;
 }
 
-/* G8L-117: log text keeps >=4.5:1 over a white art pixel at the 70% right stop. */
+/* G8L-117: log text colours sit on a bright-on-dark scheme; the right edge keeps the original 38%/35% stop. */
 #game .combat-window .console .event { text-shadow: 0 1px 2px #000; }
 #game .combat-window .console .event small { color: #cdd3cf; }
 #game .combat-window .console .event.route { color: #91e3b3; }
@@ -844,7 +844,7 @@ body:has(#game:not(.hidden)) {
 }
 :root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
   background:
-    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 45%, rgb(12 18 30 / 70%) 100%),
+    linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 80%) 45%, rgb(12 18 30 / 38%) 100%),
     var(--ui-theme-panel) right var(--theme-art-x, 12vw) bottom / auto 100vh fixed no-repeat,
     rgb(12 18 30 / 62%) !important;
 }
@@ -862,7 +862,7 @@ body:has(#game:not(.hidden)) {
   }
   :root[data-ui-theme]:not([data-ui-theme='default']) #game .combat-window .console {
     background:
-      linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 78%) 35%, rgb(12 18 30 / 70%) 100%),
+      linear-gradient(90deg, rgb(12 18 30 / 92%) 0%, rgb(12 18 30 / 78%) 35%, rgb(12 18 30 / 35%) 100%),
       var(--ui-theme-panel) right 0 bottom / auto 88vh fixed no-repeat,
       rgb(12 18 30 / 62%) !important;
   }
