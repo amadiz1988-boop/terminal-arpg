@@ -1,3 +1,27 @@
+## 2026-10-15T18:24:04.608+08:00 | G8L-112 | PUSH RESULT Web PR #170 open; waiting G8L-171
+- G8L-112: PUSH RESULT。author=gpt-6.1-sol effort=ultra，docs/logging=claude-sonnet-5-5 medium，full timestamp=2026-10-15T18:24:04.608+08:00。本條為 checkpoint，工作仍在原窗等待 G8L-171，任務未完成。
+- 發佈順序：同一原文先 clog 成功 push，再貼同一原文到 Linear。
+- Git：branch `fix/G8L-112-world-tree-entry-phase`，head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`（接在 `07fc90cce1472b5aa3c6fbde9765acc3752903e2` 之後，兩個正常串接 commits），base `2097db89bcb3b99dddd773918f074b5bd1f0f116`。無 rewrite、rebase、force push、main push。
+- PR：Web #170 `https://github.com/amadiz1988-boop/terminal-arpg/pull/170`，open，未合併，head `ad3aa973`，2 commits，3 files。gh CLI 未登入，PR 由已授權 GitHub connector 建立，未讀秘密。
+- 前置 PUSH START：clog `7d2d3f9b` 於 2026-10-15T18:20:01.245+08:00 先 push；Linear comment `268b557d-999f-4b27-a579-97e7d8e9b9e6` 於 2026-10-15T10:20:21.989Z（18:20:21.989）之後貼出，identicalOriginalText=true，body sha256 `1932269a3aad9bcc736e6729444a75c5ed94ec057327ad551264f1dd65c367bf`，receipt 已存。Product push 在其後成功。
+- 測試（分列，不合併）：targeted prod snapshot 30/30（before 26 pass 4 fail）；exact Git commit 30/30；舊 auction 工具 14/14 supplemental；canonical g8l227-service-entry-regression 32/32（skipped 0）；結構預算 11/11；兩檔語法通過。
+- Review：claude-sonnet-5-5 medium fresh，PATCH_REVIEW CLEAN（含 artifact 補查），NO_FIX 3 項：prod 檔換行混用、非 hub 文案顯示「停止掛機」、app.js 非 hub 舊文案。
+- Checker：debug-check-final registry PASS，report PASS，verdict PASS，digest `d895a315ca3ce729`，來源 canonical 現有 worktree 與 base registry blob 相同。
+- G8L-171：最新觀測無 DEPLOY RESULT，STATUS=PR_OPEN_WAITING_G8L171。
+- Stage 根路徑：`E:\codex-task-data\stage\G8L112-entryfix-20261015T100839`
+- Swap list（2 檔，hash 取自 stage-manifest.json）：
+  1. `dashboard/auction-shell.mjs`
+     - prod before `bb623da5c47ba8ea3adc860da2b84081599c4baec2fae88b10d552de7fa9b581`
+     - staged `9d3c61f725e0f0002e43d1dbf51932fff37a7d17fff9dde0ed007881800c04d7`
+  2. `dashboard/poc/auction-v1/live-bootstrap.mjs`
+     - prod before `e786663cd7487115421217ca0704bbd49163362d6291b27c306d2c07a81db82e`
+     - staged `3534843dea949ff699f511625b0e1fb7e511d3b578dfc363881a97253812420f`
+- 未變檔案：live.html `fc470fe1268d35bdb1b04af2786425bfda868f13326a7789940cf52dc58bcf6f`，app.js 未改。
+- READY_TO_SWAP NO，唯一待辦為 G8L-171 DEPLOY RESULT 後重核兩檔 prod hash；若漂移則由 prod 副本重新 stage 並做 fresh review。
+- 沒有正式 Browser、Native、DB、HTTP 驗收。NO production writes / restart / deploy。
+
+READY_TO_SWAP NO
+
 ## 2026-10-15T18:24:04.437+08:00 | G8L-171 | NOTE OUTAGE RECOVERED dashboard 8788 back 2026-10-15T18:23:27+08:00 (no rollback; new 171 dashboard started)
 - Outage: dashboard stopped 18:13:45 by G8L171-gacha-20261015-A (planned); public 502 reported from 18:21:47; 8788 + /api/health ok:true again 18:23:27.7 (Start-ScheduledTask GhostIslandRO-CanonicalDashboard = dashboard-service.ps1 start at 18:23:25.98).
 - Cause: my deploy runner shell was interrupted during the RO_STACK_START step (18:15:05), so the DASHBOARD_START step never ran. Migration exit 0 and all 2165 files swapped with SHA verified before that. No hard kill.
