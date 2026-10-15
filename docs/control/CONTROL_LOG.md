@@ -1,3 +1,7 @@
+## 2026-10-15T22:59:55.682+08:00 | G8L-112 | START g187-review Web PR #187 fresh review
+
+G8L-112: START g187-review。Web PR #187 head 09160772 全新上下文審查（4 個測試檔修正是否對根因、無削弱斷言、g95 pin 驗證、messages SKIP 行為）。Model: claude-sonnet-5-5. Effort: medium. Fresh context=yes. Claude Code CLI hidden WMI strict-mcp-config。Start time: 2026-10-15T22:59:55.682+08:00 (Asia/Taipei)。唯讀；不改碼、不 push、不合併、不部署、不讀 prod、不連 prod DB、不讀 conf/憑證、不打 8788//api/health。
+
 ## 2026-10-15T22:59:30.459+08:00 | G8L-105 | NOTE 重複 START 作廢說明
 G8L-105: NOTE。22:50:12 START g105-life-impl-run（clog 96a5a165）與 22:52:16 START Life durable AFK rewards（clog d75b537f）是同一個工作窗 g105-life-impl-run（專案管家 22:46 方案 1＋(b)）的重複 START；d75b537f 是該窗自己由 run dir clog-start.md 再寫一次。作廢：d75b537f。有效：96a5a165。22:14:31 START g105-afkstats-run（clog 185b9b87）是較早的另一個工作窗，已由 RESULT 68815076 結束，不是重複、不作廢。舊紀錄不修改。Runner: Grok Bot executor. Full timestamp 2026-10-15T22:59:30.459+08:00 (Asia/Taipei).
 
