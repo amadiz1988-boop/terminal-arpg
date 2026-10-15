@@ -37,9 +37,26 @@ function loadState() {
 }
 const state = loadState();
 if (LIVE) { state.coins = 0; state.cards = {}; }
-// LIVE: server says why transactions are closed (Native contract pending, not on World Tree map, ...).
+// LIVE notices follow server availability, separately for draw, redeem and the selected machine.
 let transactionMessage = '';
-const closedReason = () => !LIVE ? '' : transactionMessage || (liveEntry?.onHub === false ? '請先前往世界樹' : '轉蛋開放準備中，暫時無法抽取與兌換');
+const closedReason = (operation, machineId) => {
+  if (!LIVE) return '';
+  if (transactionMessage) return transactionMessage;
+  if (!liveEntry) return '正在讀取轉蛋狀態';
+  if (liveEntry.onHub === false) return '請先前往世界樹';
+  const label = operation === 'redeem' ? '卡片兌換' : '抽取';
+  const unavailable = reason => label + '暫時無法使用' + (reason ? '（' + reason + '）' : '');
+  if (liveEntry.available === false) return unavailable(liveEntry.reason);
+  const admitted = liveEntry.native?.admission?.['service_gacha_' + operation];
+  if (liveEntry.available !== true || typeof admitted !== 'boolean') return label + '狀態待同步';
+  if (!admitted) return unavailable(liveEntry.reason);
+  if (operation === 'draw') {
+    const quote = liveEntry.native?.machines?.[machineId];
+    if (typeof quote?.available !== 'boolean') return '抽取狀態待同步';
+    if (!quote.available) return unavailable(quote.reason || quote.tenReason);
+  }
+  return '';
+};
 const canTransact = (operation) => LIVE && liveEntry?.available === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -329,7 +346,7 @@ function renderGacha() {
     if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
     small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
     b.append('抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
-    if (LIVE) hint.textContent = transactionMessage || (canTransact('draw') && quote?.available === true ? '' : closedReason());
+    if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
   }
   box.append(pulls, hint); root.append(tabs, box); pendingControls(root);
@@ -366,7 +383,7 @@ function renderExchange() {
     const ok = el('button', 'pull', '兌換'); ok.type = 'button'; ok.disabled = !validSelection();
     ok.onclick = () => { if (validSelection()) void liveTransaction('redeem', gachaRedeemPayload(redeemSnapshot, selected, redeemAmount)); };
     root.append(rates, el('p', 'hint', '每次 1～50 張，無每日上限。已鑲卡裝備、綁定與租借卡片不收。'), grid, amount,
-      el('p', 'hint', transactionMessage || closedReason()), el('div', 'spacer'), ok); pendingControls(root); return;
+      el('p', 'hint', closedReason('redeem')), el('div', 'spacer'), ok); pendingControls(root); return;
   }
   const grid = el('div', 'cards');
   for (const c of CARDS) {
