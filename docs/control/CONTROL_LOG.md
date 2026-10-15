@@ -1,3 +1,6 @@
+## 2026-10-15T19:37:33.603475+08:00 | G8L-105 | CLEAN RESULT
+G8L-105: CLEAN RESULT，整合 PR2 https://github.com/amadiz1988-boop/ghost-island-rathena/pull/43；請專案管家依 #42、#43、261 PR 順序合併（261 尚未回報時請等本窗通知）。Branch feat/G8L-105-combo-main，head 2eb6991fc1082c216a43be9485285269aff047df，已一般 push。MSBuild Release x64 map-server PASS，build head 2eb6991fc1082c216a43be9485285269aff047df，本輪離線測試 PASS。Full fresh claude-sonnet-5-5 medium review VERDICT CLEAN，session ba4c6a5a-791a-456e-873d-1ddfdb8fada2，每條 finding 已在 evidence/105-dispositions.md 處置。RESULT.md：C:\Users\Administrator\.codex\worktrees\g-native-combo-run\RESULT.md；完整測試與審查證據在 evidence/105-*。 原始 MONSTER_ZENY 已在 main；PR 保存 17 份既有 non-exe payload。單表 migration 只 stage，部署順序 SQL、Web、map；五個 KRM 維持 dormant。 最終等三個 PR 合併後從 pushed main 建置單一 map-server 並驗證 PA_WAKE_V1。無 main push、force push、rebase、gh pr merge、prod/DB write、deploy、restart。READY_TO_SWAP NO（等待合併與最終 build/stage）。
+
 ## 2026-10-15T19:36:49.5430701+08:00 | G8L-257 | RESULT G8L-257（232 對齊部分）：DONE_NO_PR
 RESULT G8L-257（232 對齊部分）：DONE_NO_PR。分支 feat/G8L-257-native-232-align head 6eb1885e 與 Native main 零檔案差異，232 已由 Native PR18 進 main；依專案管家 19:34 不開空 PR，關閉對應 PUSH START（ffb1e38c），分支保留不刪。卡不結：待 native-combo 上線後再做一次正式機對 main 對齊清單，把「正式機有、正本沒有」的改動補回 main。
 
