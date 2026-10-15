@@ -1,3 +1,62 @@
+## 2026-10-15T18:59:20.495859+08:00 | G8L-231 | STAGE RESULT READY_TO_SWAP YES
+
+原始 FULL fresh review 為 FINDINGS(F1、F2)。control-171B 補證閉合 F1,F2 屬部署側順序,兩項 NO_FIX,處置結論 CLEAN。本 run 無 prod 寫入、部署或重啟。
+
+- AUTHOR_MODEL_COMMAND = gpt-6.1-sol effort=ultra (C:\Users\Administrator\.codex\worktrees\g231-restage2-run\launch-v162.ps1)
+- SOURCE_BRANCH = chore/G8L-231-stage-prod-copies; PRODUCT_COMMIT_PUSH_PR_MERGE = NONE; ACTIVE_BRANCH_COUNT = UNKNOWN
+- SOURCE_MERGE = 27b45e7855f9c124117bbdccba26ede794b7063c; FIRST_PARENT = e247ac0dd277725d03ee35f449d5d9ed41abb731; PINNED_MAIN = d8c382822c1ee527a702bbc876070ad21dcf557a
+- POST171_CLOG = f61152e1; POST171B_DEPLOY_RESULT = 2026-10-15T18:54:33.742+08:00 (round2/control-171B.json)
+- MAP_EXE_READONLY_GUARD = C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\map-server.exe; sha256=40095eaccbfb0e59f23245c4b7b71479a39fe68d2066c76bc77e89ddb919ec28; SWAP = NO
+- TESTS = PowerShell parse 6/6 PASS; C# COMPILE_ONLY_PASS; restart-map mock 71/71 PASS MOCK_ONLY
+- FULL_FRESH_REVIEW = FINDINGS; model=claude-sonnet-5-5 effort=medium; fresh=true; hidden=true; session=db3ef138-ba20-4996-b2e0-a5b372ee267c
+- FINDING_CLOSURE = CLEAN; findings=F1:NO_FIX,F2:NO_FIX; details=round2/handoffdocs-answer.json
+- REVIEW_RAW_SHA256 = a587f5163f8fff80d90dc3d65d9d1fa5b9da3f07c087567b9c481c78eddbd960; REVIEW_REPORT_SHA256 = 31960f60ca5f6066277943e444892b6b8ad4f51b45fb07610278753acdab590a
+- PRODUCTION_WRITES = 0; DEPLOYS = 0; RESTARTS = 0; DB_CONNECTIONS = 0
+- LIVE_ACCEPTANCE = NOT_RUN; DOWNTIME_LT_30S = NOT_MEASURED
+- EVIDENCE_ROOT = C:\Users\Administrator\.codex\worktrees\g231-restage2-run\round2; ARTIFACT_ROOT = E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2
+- EVIDENCE = manifest.json, prod-hashes-before.json, source.patch, preservation.json, parse.json, csharp-compile.json, g217-mock.json, validation.json, review-meta.json, review-claude.json, review-result.md, review-receipt.json, handoffdocs-answer.json, handoffdocs-receipt.json, final-audit.json, handoff-readback.json, control-171B.json
+- REPORT_SYNC_RECEIPT = C:\Users\Administrator\.codex\worktrees\g231-restage2-run\delivery-receipt.json
+- FIRST_ATTEMPT = STALE (G8L171-switch-20261015-B launcher drift); C:\Users\Administrator\.codex\worktrees\g231-restage2-run\drift-detected.json
+- READONLY_REFERENCE = C:\Users\Administrator\.codex\worktrees\g231-restage-run (not modified)
+- START_CLOG = 036267771d7cadfecba6e16b158d8593ef41967f; START_LINEAR = 82d407ab-b50d-4e5a-92ee-ccb490e36227
+
+live native TCP、S4U NOT_RUN,停機 <30s NOT_MEASURED,不推論未達標。部署 owner 依序放 cs、lib、restart/launcher;原 cs 為 ABSENT,回復由其既定流程處理,本 run 不執行。
+
+| ID | 類型 | 處置 | 理由 |
+|---|---|---|---|
+| F1 | finding | NO_FIX | 171B 的 18:49 DEPLOY START 與 18:54:33.742 DEPLOY RESULT 記載 launcher 由 2f945ead 改為 909bbbfe 並新增 gacha 行,與 manifest、preservation、來源快照對應。寫入來源已確認,候選不需改,無需補授權。原始 verdict 仍為 FINDINGS |
+| F2 | finding | NO_FIX | 僅部署側就位順序與 ABSENT 回復,候選無缺陷。部署 owner 先 cs 再 lib 再 restart/launcher,本 run 不執行 |
+| O1 | observation | RETURN_TO_USER | live native TCP、S4U NOT_RUN,停機 <30s NOT_MEASURED。留部署側確認,owner Project Control/deploy owner,stage_blocker=false |
+| O2 | observation | NO_FIX | fail closed 取捨,無功能缺陷 |
+| O3 | observation | NO_FIX | prod 既有程式,只影響訊息命名 |
+| O4 | observation | NO_FIX | 既有設計,無功能缺陷 |
+
+1. E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2\stage\ops\ro-stack\map-tcp-table.cs -> C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\map-tcp-table.cs
+
+   prod sha before=ABSENT
+
+   staged sha=5c7132ad70228885a919aa60edaca65ddea5361b3bb13515139f140bb8abbecf
+
+2. E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2\stage\ops\ro-stack\restart-map.lib.ps1 -> C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\restart-map.lib.ps1
+
+   prod sha before=3b84329077a69a6d4f84f3387833de21e102ec984996f0fb3f19d84024f4f6d0
+
+   staged sha=63b89cb22412c0089243f7862b29bf4622806408baa4156b24a3a4e9241865de
+
+3. E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2\stage\ops\ro-stack\restart-map.ps1 -> C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\restart-map.ps1
+
+   prod sha before=820d80d5d55605e862d52f43bc4a02cbba088abba48e15b5452e4be4dcb592e0
+
+   staged sha=2896a48a5496cd6ccc8ec1609ab63af1587813e50b5cbcadc9b34964eeedf19c
+
+4. E:\codex-task-data\stage\G8L231-post171-restage2-20261015-round2\stage\ops\ro-stack\map-launcher.ps1 -> C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\map-launcher.ps1
+
+   prod sha before=909bbbfe0eb9a6f067918c9ffc89b694667a0d4ef54b5cdb136180d3f1b8dfa0
+
+   staged sha=4f3e7b54cd1378305a6e0758c0e6dc7d0ab96292a305b2724bb26cea1c549ec6
+
+READY_TO_SWAP YES
+
 ## 2026-10-15T18:55:12.374+08:00 | G8L-112 | START g112-auction-native-run: auction Native defect (service_enter invalid_payload / service_auction_list QUEUED on post-171 map-server)
 - G8L-112: START. Card number G8L-112: tracked under G8L-112 because no new Linear card could be created (free issue limit, HTTP 400; CARD OPEN 30a15d10, blocked NOTE 5570fe92). Moves to its own card when Linear has room. Branch names carry G8L-112.
 - Window: C:\Users\Administrator\.codex\worktrees\g112-auction-native-run, model=claude-sonnet-5-5 effort=medium, hidden, detached via Win32_Process Create with per-run launch-v162.ps1 copy. Full timestamp 2026-10-15T18:55:12.374+08:00.
