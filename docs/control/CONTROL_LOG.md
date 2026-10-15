@@ -1,3 +1,7 @@
+## 2026-10-15T13:50:31+08:00 NOTE G8L-197 專案管家 13:49 定案：dashboard 單一重啟入口＋啟動後驗證
+- (1) 排程、deploy-dashboard-checkpoint.ps1:313-319、單項部署 skill 重啟步驟全部走 dashboard-service.ps1 start，排程不再直接跑 node。(2) 新增啟動後驗證腳本，讀實際程序環境只查名稱不印值；必要清單獨立檔案（GOOGLE_*、DISCORD_*、PA_*、WEB_EXPERIENCE_*）；缺任一＝部署 FAILED 並回滾上一項。(3) 寫進單項部署流程與 AGENTS.md 的「確認上線」步驟（非 smoke），同步核對正式機應在跑的程序與排程。
+- 分工：g197-supply-fix-run 做 (1)(2)；g197-launch-env-rule 做 (3) 文件。已寫入兩窗 DECISIONS。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:50:12 +08:00 | G8L-197 | START A 修復 CanonicalDashboard 完整啟動環境
 
 model=gpt-6.1-sol effort=ultra（launch-v162.ps1）；run=g197-supply-fix-run；branch=fix/G8L-197-dashboard-supply-launch；HEAD=b19d5089f4265a8f682586a8ba1a10c69757820c。
