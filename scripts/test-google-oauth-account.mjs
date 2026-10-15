@@ -44,7 +44,7 @@ test('identity uses the stable subject and filters avatars', async () => {
   const oauth = createGoogleOAuth({ clientId: 'a', clientSecret: 'b', redirectUri: env.GOOGLE_REDIRECT_URI, fetchImpl: async () => json({ sub: '' }) });
   await assert.rejects(oauth.fetchIdentity('t'), { message: 'google_identity_fetch_failed' });
 });
-test('login route redirects to Google with a secure HttpOnly flow cookie scoped to /auth/google', async () => {
+test('login route returns 303 to Google with a secure HttpOnly flow cookie scoped to /auth/google', async () => {
   const auth = createGoogleAccountAuth({ env, store: { createState: async () => {} } });
   const route = createGoogleRouteHandler({ auth, getAccount: async () => null, originAllowed: () => true });
   const res = response();

@@ -35,6 +35,8 @@ GET  /api/account/discord
 POST /api/account/discord/link
 DELETE /api/account/discord
 
+`GET /auth/discord` 成功時回 HTTP 303 See Other，`Location` 指向 Discord 授權頁，並設定短效 flow cookie。
+
 node scripts/test-discord-oauth-account-linking.mjs 驗證 linked login、unknown identity、同一 Discord ID 第二帳號拒絕、state invalid、callback replay、缺 secret、session rotation、安全解除綁定與 DISCORD_LINK_REQUIRED gate。
 
 node --test scripts/test-discord-identity-store.mjs 驗證 state expiry／provider／session／redirect 綁定、transaction rollback、unique-key race、support session 邊界、secret redaction、secure cookie、origin／host gate 與 guild extension seam。
