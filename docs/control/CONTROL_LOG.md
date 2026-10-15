@@ -1,3 +1,9 @@
+## 2026-10-15T14:57:45+08:00 VERIFY G8L-239/G8L-241 Native main 480c377a 完整編譯＋離線測試（補 #31、#32 只跑離線 harness 的缺口）
+- MSBuild rAthena.sln Release x64 /m:2 /nodeReuse:false（native-build.lock）：exit 0、0 error（147 C4819 既有警告）。map-server.exe SHA256 BEB61FA08337C68EAE516C048F888249259055196410543B6788DD04A1E86142。persistent_agent.cpp 每個 process_social_command／*_chat_receipt 只有一份定義。
+- Test-PaCommandContract.ps1 890 PASS；聊天 harness public 32、party 18、system-message 21、whisper 26、guild 22、voice 31 全 PASS；其餘 test-*.py 大多 PASS（gacha-native 5605、combat 103 等）。
+- 3 個 harness 失敗：test-g112-supply-hub（斷言）、test-service-entry、test-stuck-farm-switch（抽取碼編譯失敗）。在聊天 PR 之前的 bfeb1d9b 以同樣方式失敗，腳本與失敗符號在 bfeb1d9b..480c377a 未被改動，判定為既有問題、非聊天 PR 造成（另需卡處理）。cr3-direct 數個 case 因需隔離 MariaDB 為 NOT_RUN。
+- 只驗證，不部署、不啟動。Runner: Grok Bot executor subagent（claude-sonnet-5-5 medium）。
+
 ## 2026-10-15T14:57:03+08:00 NOTE 專案管家 14:54 指示處理狀態：PR #148/#36 已開、#132 不 CLEAN、Native #14/#9/#8 都還沒被 main 涵蓋
 - G8L-251 Web PR https://github.com/amadiz1988-boop/terminal-arpg/pull/148（head 06572cef，對 main 2f682e09 merge-tree 無衝突，5 檔 +158/-37）。G8L-239 Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/36（head f782ed97，off 480c377a，4 檔 +195/-2）。兩個都還要 fresh claude-sonnet-5-5 medium 對 exact head 複審 CLEAN 後才寫 MERGE START；不合併、不部署。
 - G8L-197 PR #132（d4fcac70）：GitHub mergeable=false（dirty，main 已進 2f682e09 等），PR 自述 LIVE_ACCEPTANCE=BLOCKED、READY_TO_MERGE=NO，所以不寫 MERGE START。Native #34 還是 draft，未 ready，不改。
