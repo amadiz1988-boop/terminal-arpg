@@ -481,34 +481,6 @@ let combatAudioContext = null;
 const combatAudioBuffers = new Map();
 const combatAudioBufferLoads = new Map();
 const travelCueSessions = new Map();
-const emotions = [
-  { id: 0, symbol: '❗', label: '驚嘆', source: '*!*' },
-  { id: 1, symbol: '❓', label: '疑問', source: '*?*' },
-  { id: 2, symbol: '♪', label: '開心', source: '*Whistling*' },
-  { id: 3, symbol: '♥', label: '愛心', source: '*Heart*' },
-  { id: 4, symbol: '💧', label: '流汗', source: '*Sweat*' },
-  { id: 5, symbol: '💡', label: '靈感', source: '*Idea*' },
-  { id: 7, symbol: '💢', label: '碎念', source: '*Grumble*' },
-  { id: 9, symbol: '…', label: '無言', source: '*...*' },
-  { id: 10, symbol: '✌', label: '勝利', source: '*Peace*' },
-  { id: 12, symbol: '👋', label: '揮手', source: '*Wave*' },
-  { id: 14, symbol: '💕', label: '喜愛', source: '*Love*' },
-  { id: 15, symbol: '🙏', label: '感謝', source: '*Thanks*' },
-  { id: 16, symbol: '😭', label: '大哭', source: '*Wah*' },
-  { id: 17, symbol: '🙇', label: '抱歉', source: '*Sorry*' },
-  { id: 20, symbol: '🤔', label: '思考', source: '*Hmm*' },
-  { id: 21, symbol: '👍', label: '稱讚', source: '*Nice One*' },
-  { id: 23, symbol: '😲', label: '驚訝', source: '*Omg*' },
-  { id: 26, symbol: '🆘', label: '求救', source: '*Help*' },
-  { id: 28, symbol: '😢', label: '哭泣', source: '*Sob*' },
-  { id: 29, symbol: 'GG', label: '好遊戲', source: '*Good Game*' },
-  { id: 30, symbol: '💋', label: '親吻', source: '*Kiss*' },
-  { id: 33, symbol: '👌', label: '確定', source: '*Ok*' },
-  { id: 36, symbol: '😠', label: '生氣', source: '*Angry*' },
-  { id: 45, symbol: '🥱', label: '打哈欠', source: '*Yawn*' },
-  { id: 46, symbol: '🎉', label: '恭喜', source: '*Congratulations*' },
-];
-const emotionBySource = new Map(emotions.map((entry) => [entry.source, entry]));
 function createWebViewerId() {
   try {
     return crypto.randomUUID
@@ -4380,11 +4352,8 @@ function socialNode(entry) {
     duration.textContent = `${Math.max(1, Math.round(Number(entry.durationMs) / 1000))} 秒`;
     message.append(audio, duration);
   } else if (entry.type === 'emotion') {
-    const emotion = emotionBySource.get(entry.message);
-    message.textContent = emotion
-      ? `${emotion.symbol} ${emotion.label}`
-      : entry.message;
-    message.title = entry.message;
+    // G8L-239: chat-emotes.mjs owns the emote catalog.
+    message.textContent = window.ChatEmotes?.text(entry) ?? entry.message;
   } else {
     message.textContent = entry.message;
   }
@@ -10230,23 +10199,6 @@ document.addEventListener('keydown', () => unlockAudio(true));
 hydrateRememberedAccount();
 setRandomLoginBackground();
 syncAudioControls();
-$('#emotionPalette').replaceChildren(
-  ...emotions.map((emotion) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.emotionId = emotion.id;
-    button.textContent = emotion.symbol;
-    button.title = `${emotion.label} (${emotion.source})`;
-    button.setAttribute('aria-label', emotion.label);
-    return button;
-  }),
-);
-$('#emotionToggle').onclick = () => {
-  const palette = $('#emotionPalette'),
-    opening = palette.classList.contains('hidden');
-  show(palette, opening);
-  $('#emotionToggle').setAttribute('aria-expanded', String(opening));
-};
 renderChatChannelSettings();
 document.querySelectorAll('#chatChannels [data-chat-channel], #chatSendChannel option').forEach((node) => {
   if (!chatChannelUnwired(node.dataset.chatChannel ?? node.value)) return;
@@ -10453,26 +10405,6 @@ $('#voiceRecord').onclick = async () => {
     voiceStream = null;
     mediaRecorder = null;
     $('#chatStatus').textContent = error.message;
-  }
-};
-$('#emotionPalette').onclick = async (event) => {
-  const button = event.target.closest('[data-emotion-id]');
-  if (!button) return;
-  button.disabled = true;
-  $('#chatStatus').textContent = '已送出表情，等待遊戲伺服器回送';
-  try {
-    await api('/api/social', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        action: 'emotion',
-        emotionId: Number(button.dataset.emotionId),
-      }),
-    });
-  } catch (error) {
-    $('#chatStatus').textContent = error.message;
-  } finally {
-    button.disabled = false;
   }
 };
 $('#logout').onclick = async () => {

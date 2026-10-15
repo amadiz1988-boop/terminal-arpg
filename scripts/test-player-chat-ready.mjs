@@ -154,18 +154,23 @@ await check('single_flight_poll', async () => {
 });
 await check('non_public_channel_emotion_voice_closed', async () => {
   const h = harness();
+  h.run.applyChatReadiness(false, '同步');
+  // G8L-239: the emote picker toggle follows the chat connection only.
+  assert.equal(h.els['#emotionToggle'].disabled, true);
   await h.run.pollSocial();
+  assert.equal(h.els['#emotionToggle'].disabled, false);
   h.run.selectChatSendChannel('guild');
   assert.equal(enabled(h), false);
   assert.match(h.els['#chatStatus'].textContent, /尚未開放/);
   assert.equal(h.els['#chatInput'].placeholder, '此頻道尚未開放');
-  assert.equal(h.els['#emotionToggle'].disabled, true);
+  // Emotes are area-scoped: the picker stays openable (it shows 尚未開放 itself).
+  assert.equal(h.els['#emotionToggle'].disabled, false);
   assert.equal(h.els['#voiceRecord'].disabled, true);
   h.run.selectChatSendChannel('public');
   assert.equal(enabled(h), true);
   assert.doesNotMatch(h.els['#chatInput'].placeholder, /尚未開放/);
   assert.equal(h.els['#voiceRecord'].disabled, true);
-  assert.equal(h.els['#emotionToggle'].disabled, true);
+  assert.equal(h.els['#emotionToggle'].disabled, false);
 });
 // G8L-239: global follows its own server capability; closed until the Native receipt flag.
 await check('global_channel_follows_global_capability', async () => {
