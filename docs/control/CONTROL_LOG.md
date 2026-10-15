@@ -1,3 +1,7 @@
+## 2026-10-16T00:20:16.305+08:00 | G8L-202 | START rv-native-8 review Native #8 fe5be0b7
+
+G8L-202: START rv-native-8。審查 Native #8 head fe5be0b7（merge main 2484e10 後）。Codex v0.162.1 exec gpt-6.1-sol effort=ultra，read-only，隱藏視窗，只審不改。另以隱藏 PowerShell 跑 完整 rAthena.sln Release x64 建置（tools/native-build/native-build.ps1，含 map-server 連結）＋相關測試。不 merge、不 push、不部署。Time: 2026-10-16T00:20:16.305+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T00:20:15.055+08:00 | G8L-257 | MERGE START Web PR #180 head fc0d182e into main 443420f0
 - Model=gpt-6.1-sol effort=medium (executor). Review CLEAN on fc0d182e (專案管家 00:15). Adoption-only PR (11 files, +9490/-0).
 - Hosted CI cannot run (GitHub billing limit). Local: main+#180 merge clean; 9/11 files byte-equal (CR-insensitive) to prod; the two eden-equipment patches are non-empty (prod 661/430 bytes) and differ only from prod copy formatting; tunnel-supervisor.ps1 parses.
