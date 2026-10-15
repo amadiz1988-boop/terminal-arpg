@@ -1,3 +1,7 @@
+## 2026-10-15T14:31:44+08:00 START G8L-258 g-onboard-autoenter-run：創角後未自動進南門掛機（專案管家 14:30）
+- model=gpt-6.1-sol effort=ultra（cli-0.162.1，launch-v162，隱藏）；複審 claude-sonnet-5-5 medium，不用 Opus。現象：qaonb1426 創角成功後停在選角畫面（Lv1，prt_fild08）。
+- 第一步唯讀：從正式機現役程式和 git 歷史找出原本是否會自動進場掛機，以及弄壞的 commit。然後還原原流程（不重新設計），從 main 9a3ab644 開 PR，CLEAN 後寫 MERGE START。不部署。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 14:31:40 +08:00 | G8L-254 | RESULT 重複派工停止，本窗結束
 
 model=gpt-6.1-sol effort=ultra；run=oauth-303-spec-run。依DECISIONS.md 14:29及14:30最新決策，G8L-254歸root-audit-run，本窗不接續。已核control-log 14:28:57 root-audit-run改派START及其RESULT/DECISIONS。該窗RESULT仍是舊root-audit報告，新派工owner依最新決策確認，不重做。
