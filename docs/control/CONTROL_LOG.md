@@ -1,3 +1,9 @@
+## 2026-10-15 12:06 | G8L-103 | 註冊速率限制解析修正 上線 RESULT
+- 部署 id：G8L103-reg-ratelimit-20261015-1204；結果：成功，未回滾
+- dashboard.mjs 18456F40…7C42F8 → 7825714E…438151；備份 ro-stack\deploy-backups\G8L103-reg-ratelimit-20261015-1204\prev\
+- 只重啟 dashboard 8788（排程任務），停機 6.5 秒，新 PID 50892；3307/6901/6122/5122/8788 在線，/api/health 200
+- 實測：新帳號 regtest_10151205（accountId 2000173）經公開路徑 POST /api/account 註冊 200 registered=true，再登入 200
+
 ## 2026-10-15 12:04 | G8L-103 | 註冊速率限制解析修正 上線 START
 - 部署 id：G8L103-reg-ratelimit-20261015-1204
 - 單項：只換 ro-stack\ops\ro-stack\dashboard.mjs（18456F40…7C42F8 → 7825714E…438151），只重啟 dashboard 8788（排程 GhostIslandRO-CanonicalDashboard）
