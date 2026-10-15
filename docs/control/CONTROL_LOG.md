@@ -1,3 +1,8 @@
+## 2026-10-15T18:33:19.409+08:00 | G8L-112 | START Zeny idle investigation (read-only): char 150119 Zeny 12,628→12,808 while idle at World Tree during 112 acceptance. Investigate only; RESULT.md only.
+- Run: g-zeny-idle-investigate-run PID 43080 (alive=True), hidden via Win32_Process Create, per-run launcher at C:\Users\Administrator\.codex\worktrees\g-zeny-idle-investigate-run. Never Start-Process.
+- Model=claude-sonnet-5-5 effort=medium (Claude Code CLI); launcher launch-claude.ps1. Started 2026-10-15T18:33:19.409+08:00.
+- Logged by Grok Bot executor; model=claude-sonnet-5-5 effort=medium.
+
 ## 2026-10-15T18:32:47.528+08:00 | G8L-112 | MERGE START Web PR #170 head ad3aa973
 - G8L-112: MERGE START Web PR #170 `https://github.com/amadiz1988-boop/terminal-arpg/pull/170`, head `ad3aa9730fc44c6b7b2c818c37d77f4bd2651e2d`, base main `2097db89`. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T18:32:47.528+08:00.
 - Gate: control-log checked; no open MERGE START or DEPLOY START (last G8L-171 DEPLOY RESULT 18:26:29.501, main unfrozen). PR open, mergeable=true, 2 commits, 3 files (+144/-1).
